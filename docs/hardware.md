@@ -109,16 +109,41 @@ own. Most 2 × 2 quad stands fix the monitors in a grid and cannot do the stagge
   many pixels.
 - **Not supported yet: one window across all four screens.** Fullscreen today fits the whole wall
   onto one monitor, and browser fullscreen covers only one screen. The wall needs a mode in which
-  one window spans the desktop and each panel fills exactly its own monitor.
+  one window spans the desktop and each panel fills exactly its own monitor. It should work with
+  any number of screens from one to four, so that two screens can be tested before four exist.
 
-## Before buying everything
+## Testing with fewer than four monitors
 
-1. Buy the PC first, from a seller with easy returns.
-2. Connect four screens at once (borrowed ones are fine) and check that all four light up.
-3. Run a plain full-screen WebGL page, then the artworks at Balanced, watching the FPS counter. Run
-   `npm run test:soak -- --hours 8` for a long run.
-4. Buy all four monitors together, from one seller, so they match.
-5. Check synchronization between screens as described in
+Testing does not need four real monitors. Each question has a cheaper setup:
+
+| Question | What it takes | How |
+| --- | --- | --- |
+| Do all four outputs work at once? | One screen and three display emulators | See [Display emulators](#display-emulators). |
+| Is the PC fast enough? | One 1080p or 4K screen | Fullscreen, Grid arrangement, High on a 1080p screen or Balanced on a 4K one. Each panel then renders at about 1850 × 1040 (93% of a 1080p screen) on a 3840 × 2160 canvas, close to the wall's load. Keep the emulators plugged in so the PC drives four outputs. Watch the FPS counter, then run `npm run test:soak -- --hours 8`. |
+| How does the whole wall look? | A 4K TV of about 50 inches | With the same settings, the Grid arrangement (1084 × 620 mm of image) shows at about real size: a 50-inch screen is about 1107 × 623 mm. Set the TV to its PC or Game mode to turn off overscan and motion smoothing. |
+| Does the picture line up across a gap? Do neighboring screens look in step? | Two screens | Sync Study's moving bars and diagonals, crossing the gap. Any second screen shows alignment. For timing, use two of the same model ([timing](timing.md#real-hardware-validation)). Needs the four-screen mode under [Settings](#settings-on-the-wall), working with two screens. |
+| Does the arrangement suit the room? | Paper or card | Cut four rectangles at the monitors' outer size and tape them up. |
+
+### Display emulators
+
+HDMI and DisplayPort display emulators ("dummy plugs", sold for headless PCs) cost a few dollars
+each. The PC treats each one as a connected monitor and drives it like one. For the USB4 ports,
+use a USB-C-to-DisplayPort cable with a DisplayPort emulator, or a USB-C-to-HDMI adapter with an
+HDMI emulator. Choose emulators that offer 1920 × 1080 at 60 Hz, and set that mode.
+
+1. Check that the display settings list four screens at once, each at 1920 × 1080 and 60 Hz.
+2. Move the real screen to each port in turn and check that it shows a picture there.
+3. Once the four-screen mode exists, a screenshot of the whole desktop includes the emulated
+   screens and shows what each panel would display.
+
+### Order
+
+1. Buy the PC first, from a seller with easy returns, and run the first two tests within the
+   return period.
+2. Buy monitors as they are needed: two of the recommended model for the seam and timing tests,
+   the other two later. Monitors bought later may come from a different panel batch; match
+   brightness and color by eye in the monitors' menus.
+3. Check synchronization between screens as described in
    [Real hardware validation](timing.md#real-hardware-validation).
 
 ## Open questions
