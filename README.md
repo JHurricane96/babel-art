@@ -44,7 +44,7 @@ Browser storage holds the last working project and saved collection. It is local
 
 WebGL is required. Preview quality controls rendering resolution; the FPS counter measures this browser, not eventual Pi or monitor performance. Browser animation can be throttled in background tabs.
 
-See [Architecture](docs/architecture.md) and [Timing experiments and hardware validation](docs/timing.md).
+See [Architecture](docs/architecture.md), [Timing experiments and hardware validation](docs/timing.md) and [Installation hardware](docs/hardware.md) (recommended PC, monitors, cables and mounting).
 
 ## Autonomous worlds
 
