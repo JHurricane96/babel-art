@@ -8,7 +8,14 @@ import { slotDefs } from "./sprites";
 
 const defs = slotDefs();
 self.onmessage = (e: MessageEvent) => {
-  const job = e.data;
+  // A job that fails says so (the page would otherwise wait for it for ever).
+  try {
+    work(e.data);
+  } catch (err) {
+    (self as any).postMessage({ error: (err as Error)?.stack ?? String(err), job: { ...e.data, data: undefined } });
+  }
+};
+function work(job: any) {
   if (job.type === "land") setLand(job.data);
   else if (job.type === "world") {
     // The world, and at once its land (what the page and the other workers need of it: far less to
@@ -34,4 +41,4 @@ self.onmessage = (e: MessageEvent) => {
     }
     (self as any).postMessage({ slots: out }, transfer);
   }
-};
+}

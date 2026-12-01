@@ -5,7 +5,7 @@ import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { BIOMES as BIOME_MAP, ROCKS } from "../../../engine/strata/world2d";
 import { G, type LandData, biomeAt, ground, groundKind, land, rockAt, setLand, worldSize } from "./land";
 import { type Journey, append, planJourney, refine } from "./journey";
-import { FINE, type GridSpec, GRIDS, KIND, ROUTE, along, cumulative, mulberry } from "./common";
+import { FINE, type GridSpec, GRIDS, KIND, ROUTE, TREE_KINDS, along, cumulative, mulberry } from "./common";
 import { M } from "../../../engine/strata/world";
 import { hex, rampOf, shiftColor } from "./color";
 import { HMAX, type Plan, type SlotPack } from "./pack";
@@ -14,8 +14,10 @@ import { ROCK_KINDS } from "./rocks";
 import { FORMAT, forget, list, load, save } from "./cache";
 
 declare const WORKER_SOURCE: string;
-/** A hash of the code that makes the day's land (build.mjs): what a saved land must have been made by. */
+/** Hashes of the code that makes the day's land and that which draws and packs the sprites
+ * (build.mjs): what a saved land or saved sprites must have been made by. */
 declare const LAND_CODE: string;
+declare const SPRITE_CODE: string;
 const $ = (id: string) => document.getElementById(id)!;
 
 // ---- State ------------------------------------------------------------------------------------
@@ -230,6 +232,7 @@ function buildGrid(gi: number, spec: GridSpec, blocking: boolean) {
 }
 function swapIn(gi: number, b: Build) {
   renderer.swapGrid(gi);
+  redraw = true;
   Object.assign(GRIDS[gi], b.spec);
   spareH[gi] = HGT[gi];
   HGT[gi] = b.h;
@@ -238,14 +241,14 @@ function swapIn(gi: number, b: Build) {
     FINE_K = b.k!;
     FINE_B = b.b!;
     FINE_R = b.r!;
-    // Trees: x, y, z, height, slot (kind * 3 + variant), flipped with the sun.
+    // Trees: x, y, z, height, slot (the kind's first, and one of its drawings), flipped with the sun.
     let n = 0;
     for (const t of b.trees) n += t.length / 6;
     const trees = new Float32Array(n * 6);
     let o = 0;
     for (const t of b.trees)
       for (let i = 0; i < t.length; i += 6) {
-        trees.set([t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4] * 3 + t[i + 5], 2], o);
+        trees.set([t[i], t[i + 1], t[i + 2], t[i + 3], TREE_SLOT0[t[i + 4]] + (t[i + 5] % TREE_KINDS[t[i + 4]].n), 2], o);
         o += 6;
       }
     bucketTrees(trees);
@@ -543,7 +546,11 @@ function renderCamera(): Camera {
 
 // ---- Sprites ----------------------------------------------------------------------------------
 const SLOTS = slotIndex(),
-  DEFS = slotDefs();
+  DEFS = slotDefs(),
+  /** Each tree kind's first slot. */
+  TREE_SLOT0 = TREE_KINDS.map((k) => SLOTS.get(`${k.name} 0`)!),
+  /** The trees' slots come first: those below this. */
+  TREE_END = TREE_SLOT0[TREE_SLOT0.length - 1] + TREE_KINDS[TREE_KINDS.length - 1].n;
 /** Families of drawings placed as one (a rock family's drawings: "boulder 0" ..), by name; anything
  * else a family of one. Their height in the world, for what is low enough to walk through. */
 const FAMILY = new Map<string, number[]>(),
@@ -648,7 +655,7 @@ function buildSprites(packs: SlotPack[]): SpriteData {
     for (const [m, r] of pk.ramps) {
       // Leaves: the tree's own colour (0x8000), and broadleaves may turn for autumn (0x4000).
       // Rocks, grass, shrubs and ferns: the colour of their place (0x2000, see above).
-      const turns = ["oak", "beech", "maple", "birch"].includes(kind),
+      const turns = !!TREE_KINDS.find((k) => k.name === kind)?.turns,
         id =
           tree && m === M.LEAF ? leafFamily(kind) | 0x8000 | (turns ? 0x4000 : 0)
           : isRock(pk.slot) && m === M.ROCK ? rockBase | 0x2000
@@ -663,6 +670,8 @@ function buildSprites(packs: SlotPack[]): SpriteData {
     }
     for (let m = 0; m < 32; m++) if (!pk.ramps.some(([q]) => q === m)) mat[pk.slot * 32 + m] = Math.max(0, first);
   }
+  // (The palette is a texture a ramp a row: WebGL 2 promises 2048 rows.)
+  if (rampRows.length > 2048) console.warn(`sprite palette: ${rampRows.length} ramps, over 2048`);
   const pal = new Uint8Array(rampRows.length * 6 * 4);
   rampRows.forEach((r, i) => r.forEach((c, t) => pal.set([...c.map((v) => Math.round(v * 255)), 255], (i * 6 + t) * 4)));
   // Atlases: shelves 4096 wide, tallest first.
@@ -844,7 +853,8 @@ function partsFrame(c: Camera, lists: { data: Float32Array; near: number; far: n
     draws.push({ slot, partBase: PART_BASE[slot], nc: PART_N[slot], treeBase: k, count: b.length, K: pl.K, T: pl.T, near: l0.near, far: l0.far });
     for (const { l, i } of b) {
       const d = lists[l].data;
-      partTrees.set([d[i], d[i + 1], d[i + 2], d[i + 3], slot, d[i + 5], 0, 0], k * 8);
+      // (Last, which list and which of it: for checks, vista.idFrame.)
+      partTrees.set([d[i], d[i + 1], d[i + 2], d[i + 3], slot, d[i + 5], l, i / 6], k * 8);
       k++;
     }
   }
@@ -922,6 +932,18 @@ function coverFor(b: number, kind: number): [string, number][] {
       else if (FAMILY.has(name)) list.push([name, d]);
     }
   }
+  // Cacti, of the kinds the biome names (sparse where it gives no number): only where it names its
+  // own (every biome inherits "saguaro 1", which is no reason for saguaros among baobabs).
+  if (look.cacti > 0 || (look.cactusKinds && look.cactusKinds !== "saguaro 1")) {
+    const kinds = look.cactusKinds.split(",").map((e) => e.trim().split(" ")).filter((e) => e[0]),
+      sum = kinds.reduce((a, e) => a + Number(e[e.length - 1] ?? 1), 0) || 1,
+      all = (look.cacti || 0.003) * 1.5;
+    // ("prickly pear 1": the name's words run together, as the drawing is named.)
+    for (const e of kinds) {
+      const fam = e.slice(0, -1).join("");
+      if (FAMILY.has(fam)) list.push([fam, (all * Number(e[e.length - 1] ?? 1)) / sum]);
+    }
+  }
   // Boulders, with now and then a slab, a lone big erratic, or a crag (fewer in woods).
   if (look.boulders > 0)
     list.push(
@@ -968,8 +990,9 @@ const lowCover = (list: [string, number][]) => {
 };
 const TILE = 32;
 /** Beyond this, a tile holds only what stands at least FAR_COVER_H tall (each thing by its own
- * height): anything smaller is at most a pixel and a half there, and drawn all but faded out (a
- * sprite fades in from 1 to 3 px). */
+ * height), and a third of its tall grass: the rest is a pixel or two there, and fades out with
+ * distance before it is reached (render.ts NEAR_ONLY_FADE), so tiles turning near or far add or
+ * drop nothing to be seen. */
 const NEAR_COVER = 560,
   FAR_COVER_H = 0.95;
 /** What the ground is on an 8 m lattice over a tile outside the fine grid (from the land itself):
@@ -1051,7 +1074,10 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
             weather = w && ((w & 3) === 3 || bare > 0.25) ? (w & 3) | (Math.max(0, (w >> 2) - less) << 2) : 0;
           info = rockAt(x, z, jit) * 2 + shade + (weather << 7);
         }
-        if (!far || (hgt >= FAR_COVER_H && !thin)) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << 3));
+        // What only near tiles hold is marked (bit 14), and fades out before NEAR_COVER (render.ts),
+        // so a tile turning far (or near) as the camera moves never drops (or adds) a speck.
+        const nearOnly = hgt < FAR_COVER_H || thin;
+        if (!far || !nearOnly) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << 3) | (nearOnly ? 1 << 14 : 0));
         break;
       }
     }
@@ -1119,6 +1145,11 @@ function cullTrees(c: Camera) {
  * NEAR_COVER is ready (a far tile not made yet left out until it is: everything there is a pixel or
  * so), and again once they all are. A tile to be made again (coverStale) is drawn as it was until it
  * is. The first time, and after travelling somewhere new, all at once. */
+/** The ground cover as last handed to the GPU (a view of the buffer it is made in, which stands
+ * until the next list is made; for checks). */
+let lastCover = new Float32Array(0);
+let keepDrawn = false,
+  drawnCover = new Float32Array(0);
 let coverNeed: { tx: number; tz: number; far: boolean; k: number; d: number }[] | null = null,
   coverNearDone = false,
   coverHave = false,
@@ -1296,6 +1327,7 @@ try {
   throw err;
 }
 function layout() {
+  redraw = true;
   const r = area.getBoundingClientRect(),
     aspect = ART_W / ART_H;
   let w = r.width,
@@ -1636,11 +1668,33 @@ for (let k = 0; k < nW; k++) {
       $("loading").textContent = `Making today's world… ${Math.round(worldProgress * 100)}%`;
       return;
     }
+    if (e.data.error) {
+      // A job that failed: said, on the page and in the console, instead of waiting for it.
+      const j = e.data.job;
+      console.error(`Vista: a ${j.type} job failed (${JSON.stringify(j).slice(0, 300)}):\n${e.data.error}`);
+      $("loading").hidden = false;
+      $("loading").textContent = `Something went wrong making ${j.type === "sprites" ? "the sprites" : j.type === "world" ? "today's world" : "the land"}: ${String(e.data.error).split("\n")[0]}`;
+      running.delete(w);
+      idle.push(w);
+      pump();
+      return;
+    }
     const j = running.get(w)!;
     running.delete(w);
     idle.push(w);
-    j.done(e.data);
+    try {
+      j.done(e.data);
+    } catch (err) {
+      // Said on the page, not left showing the last progress for ever.
+      console.error(err);
+      $("loading").hidden = false;
+      $("loading").textContent = `Something went wrong getting ready: ${(err as Error)?.message ?? err}`;
+    }
     pump();
+  };
+  w.onerror = (e) => {
+    console.error(`Vista: a worker failed: ${e.message}`);
+    $("loading").textContent = `Something went wrong in a worker: ${e.message}`;
   };
   workers.push(w);
   idle.push(w);
@@ -1660,20 +1714,35 @@ let buildMs = 0,
 // very code; otherwise made, today's world first so a worker starts on it at once (it sends back the
 // world's land: far less than the world). The sprites take the other workers: trees and shrubs one
 // slot a job (the heavy ones), the rest a dozen at a time.
+/** `?lab=sprites`: the sprites alone, without the land (for checks of sprites: harness/README.md). */
+const LAB = new URLSearchParams(location.search).get("lab") === "sprites";
 const WORLD_N = 512,
   LAND_META = { format: FORMAT, code: typeof LAND_CODE === "string" ? LAND_CODE : "dev", seed: SEED, n: WORLD_N };
-/** Where today's land came from: "saved" (an earlier visit today), "made", or "" until known. */
+/** The sprites hang on the code alone (seed 0; n, how many slots). */
+const SPRITE_META = { format: FORMAT, code: typeof SPRITE_CODE === "string" ? SPRITE_CODE : "dev", seed: 0, n: DEFS.length };
+/** Where today's land and the sprites came from: "saved" (an earlier visit), "made", or "" until known. */
 let landFrom = "",
+  spritesFrom = "",
   forgotten = false;
+/** Do saved sprites look whole: a pack for every slot, each with its images and plan? */
+const isSprites = (v: unknown) =>
+  Array.isArray(v) && v.length === DEFS.length && v.every((p) => p && typeof p.slot === "number" && p.plan && Array.isArray(p.exact) && Array.isArray(p.parts) && Array.isArray(p.ramps));
 /** Does a saved value look like a whole land of this size? */
 const isLand = (v: unknown) => {
   const L = v as LandData | undefined;
   return !!L && L.n === WORLD_N && L.h?.length === WORLD_N * WORLD_N && L.rock?.length === WORLD_N * WORLD_N && !!L.derived && Array.isArray(L.places) && L.places.length > 0;
 };
-void load<LandData>("land", LAND_META, isLand).then((L) => {
-  landFrom = L ? "saved" : "made";
+void Promise.all([LAB ? undefined : load<LandData>("land", LAND_META, isLand), load<SlotPack[]>("sprites", SPRITE_META, isSprites)]).then(([L, packs]) => {
+  landFrom = LAB ? "" : L ? "saved" : "made";
+  spritesFrom = packs ? "saved" : "made";
   if (L) onLand(L);
-  else run({ type: "world", seed: SEED, n: WORLD_N }, (d) => onLand(d.land));
+  else if (!LAB) run({ type: "world", seed: SEED, n: WORLD_N }, (d) => onLand(d.land));
+  if (packs) {
+    spritePacks.push(...packs);
+    spritesDone();
+    void showSaved();
+    return;
+  }
   const nSlots = DEFS.length;
   for (let a = 0; a < nSlots; ) {
     const heavy = DEFS[a].maxClass >= 25 || DEFS[a].name.startsWith("shrub");
@@ -1688,12 +1757,15 @@ void load<LandData>("land", LAND_META, isLand).then((L) => {
   }
   void showSaved();
 });
-/** Save the land just made for the next visit today: once the page is running (writing it takes the
- * main thread a moment), unless it has been forgotten since. */
-function saveLand() {
-  if (landFrom !== "made" || forgotten) return;
-  setTimeout(() => {
-    if (!forgotten) void save("land", LAND_META, land()).then(() => showSaved());
+/** Save what this visit made (the land, for the rest of today; the sprites, until the code that
+ * draws them changes) once the page is running (writing takes the main thread a moment), unless it
+ * has been forgotten since. */
+function saveMade() {
+  if (forgotten || (landFrom !== "made" && spritesFrom !== "made")) return;
+  setTimeout(async () => {
+    if (!forgotten && landFrom === "made") await save("land", LAND_META, land());
+    if (!forgotten && spritesFrom === "made") await save("sprites", SPRITE_META, spritePacks);
+    void showSaved();
   }, 2000);
 }
 /** What this browser has saved, in the Saved readout. */
@@ -1704,20 +1776,21 @@ async function showSaved() {
     el.textContent = "This browser keeps nothing here; the world is made each visit.";
     return;
   }
-  const L = all.find((r) => r.kind === "land");
-  if (!L) {
-    el.textContent = landFrom === "made" && !forgotten ? "Nothing yet: today's land is saved once the walk starts." : "Nothing saved.";
-    return;
-  }
-  const mb = (L.bytes / 1048576).toFixed(1),
-    today = L.seed === SEED && L.code === LAND_META.code;
-  el.textContent = today ? `Today's land, ${mb} MB${landFrom === "saved" ? " (this visit started from it)" : ""}.` : `An older land, ${mb} MB (replaced on the next save).`;
+  const mb = (r: { bytes: number }) => `${(r.bytes / 1048576).toFixed(r.bytes < 1e7 ? 1 : 0)} MB`,
+    L = all.find((r) => r.kind === "land"),
+    Sp = all.find((r) => r.kind === "sprites"),
+    said: string[] = [];
+  if (L) said.push(L.seed === SEED && L.code === LAND_META.code ? `today's land, ${mb(L)}` : `an older land, ${mb(L)} (replaced on the next save)`);
+  if (Sp) said.push(Sp.code === SPRITE_META.code ? `the sprites, ${mb(Sp)}` : `older sprites, ${mb(Sp)} (replaced on the next save)`);
+  const used = [landFrom === "saved" ? "land" : "", spritesFrom === "saved" ? "sprites" : ""].filter(Boolean).join(" and ");
+  if (!said.length) el.textContent = (landFrom === "made" || spritesFrom === "made") && !forgotten ? "Nothing yet: what this visit made is saved once the walk starts." : "Nothing saved.";
+  else el.textContent = `Saved: ${said.join("; ")}.${used ? ` This visit started from the saved ${used}.` : ""}`;
 }
 $("forget").onclick = async () => {
   forgotten = true;
   const ok = await forget();
   await showSaved();
-  if (ok) $("saved-note").textContent = "Forgotten. Today's land will be made again on the next visit.";
+  if (ok) $("saved-note").textContent = "Forgotten. The next visit makes the land and the sprites again.";
 };
 /** The sprites are all here: on to the GPU now (while the land is still being made), and the clouds. */
 function spritesDone() {
@@ -1757,13 +1830,20 @@ function onLand(L: LandData) {
   buildGrid(0, placement(0, a.x, a.z), true);
 }
 function maybeStart() {
-  if (started || !spritesSet || !landReady) return;
+  if (started || !spritesSet || (!landReady && !LAB)) return;
   started = true;
   buildMs = performance.now() - t0;
-  saveLand();
+  saveMade();
   treesList = renderer.sprites(new Float32Array(0));
   coverList = renderer.sprites(new Float32Array(0));
   partyList = renderer.sprites(new Float32Array(0));
+  if (LAB) {
+    // Nothing to walk: ready for vista.walk, .spriteGrowth and the like.
+    $("loading").textContent = "Sprite lab: the sprites alone (window.vista.walk).";
+    hold = true;
+    ready = true;
+    return;
+  }
   $("loading").hidden = true;
   layout();
   ready = true;
@@ -1970,7 +2050,31 @@ let treeVis = new Float32Array(0),
   coverVis = new Float32Array(0);
 let last = 0,
   hold = false,
-  frameLog: number[][] | null = null;
+  frameLog: number[][] | null = null,
+  /** False for a frame that moves everything on but draws nothing (checks: vista.step(dt, false)). */
+  drawThis = true,
+  /** The camera the last frame was made for, and the trees and cover it drew in parts. */
+  lastRc: Camera = { x: 0, y: 0, z: 0, yaw: 0 },
+  lastPartsIn: { data: Float32Array; near: number; far: number }[] = [];
+/** What the last frame drawn while paused showed; set `redraw` when the picture changes otherwise
+ * (a grid swapped in, the page resized). */
+let pausedSig = "",
+  redraw = false,
+  /** Frames drawn so far (not counting those skipped while paused). */
+  framesDrawn = 0;
+/** Draw the world from `rc` as the last frame left it (`ids`: the ID pass, for checks). */
+function drawFrame(rc: Camera, o: { ids?: number }) {
+  renderer.draw(
+    rc,
+    [
+      { sprites: treesList!, near: 10, far: TREE_FAR },
+      { sprites: coverList!, near: 3, far: COVER_FAR },
+      { sprites: partyList!, near: 1.5, far: 20000, ghost: opt.ghost && o.ids === undefined },
+    ],
+    { bands: opt.bands, wall: opt.wall && o.ids === undefined, path: opt.path, time: simTime, ids: o.ids },
+    partsFrame(rc, lastPartsIn),
+  );
+}
 function frame(now: number, forced = -1) {
   if (hold && forced < 0) return;
   const dtReal = forced >= 0 ? forced : Math.min(0.1, (now - last) / 1000 || 0);
@@ -2000,25 +2104,34 @@ function frame(now: number, forced = -1) {
     treeVis = nearSubset(visTrees, rc.x, rc.z, 40);
   }
   const cover = coverAround(rc.x, rc.z, rc.yaw);
+  // Paused, with nothing that changes the picture (the camera, what is shown, the land or its
+  // cover, the page's size): draw nothing, so the GPU rests; look again next frame.
+  if (paused && forced < 0) {
+    const sig = [rc.x, rc.y, rc.z, rc.yaw, rc.hz, s, mode, opt.bands, opt.wall, opt.path, opt.ghost, opt.marker, opt.snap].join();
+    if (sig === pausedSig && !visTrees && !cover && !redraw) {
+      requestAnimationFrame((t) => frame(t));
+      return;
+    }
+    pausedSig = sig;
+  } else pausedSig = "";
+  redraw = false;
   if (cover && coverList) {
+    if (keepDrawn) drawnCover = cover.slice();
+    lastCover = cover;
     renderer.sprites(cover, coverList);
     coverVis = nearSubset(coverNear, rc.x, rc.z, 90);
   }
   if (partyList) renderer.sprites(actors(rc), partyList);
-  renderer.draw(
-    rc,
-    [
-      { sprites: treesList!, near: 10, far: TREE_FAR },
-      { sprites: coverList!, near: 3, far: COVER_FAR },
-      { sprites: partyList!, near: 1.5, far: 20000, ghost: opt.ghost },
-    ],
-    { bands: opt.bands, wall: opt.wall, path: opt.path, time: simTime },
-    partsFrame(rc, [
-      { data: treeVis, near: 10, far: TREE_FAR },
-      { data: coverVis, near: 3, far: COVER_FAR },
-    ]),
-  );
-  drawMap(rc);
+  lastRc = rc;
+  lastPartsIn = [
+    { data: treeVis, near: 10, far: TREE_FAR },
+    { data: coverVis, near: 3, far: COVER_FAR },
+  ];
+  if (drawThis) {
+    drawFrame(rc, {});
+    framesDrawn++;
+    drawMap(rc);
+  }
   const cpuNow = performance.now() - t1;
   cpuMs = cpuMs * 0.9 + cpuNow * 0.1;
   if (frameLog && forced < 0) frameLog.push([dtReal * 1000, cpuNow]);
@@ -2053,6 +2166,12 @@ Object.assign(window, {
       const p = routeAt(s);
       return BIOME_DEFS[biomeAt(p.x, p.z)].name;
     },
+    /** The biome where the walk is v metres along (without going there). */
+    placeAt(v: number) {
+      ensureRoute(v + 100);
+      const p = routeAt(v);
+      return BIOME_DEFS[biomeAt(p.x, p.z)].name;
+    },
     get building() {
       return building.some(Boolean);
     },
@@ -2077,40 +2196,43 @@ Object.assign(window, {
     },
     opt,
     state() {
-      return { s, mode, current, cam: { ...cam }, stats: { ...renderer.stats }, gpuMs: renderer.timer.ms, cpuMs, fps, total: TOTAL };
+      return { s, mode, current, cam: { ...cam }, stats: { ...renderer.stats }, gpuMs: renderer.timer.ms, cpuMs, fps, total: TOTAL, framesDrawn };
     },
-    readArt: () => renderer.readArt(),
+    /** The image as drawn (art pixels, rows bottom first): all of it, or [x, y from the top, w, h]. */
+    readArt: (r?: number[]) => renderer.readArt(r),
     /** How a sprite grows: drawn alone against the sky at each size it should be (px tall), what it
      * draws: its height (from its base to its topmost pixel) and width on screen. */
     spriteGrowth(name: string, wants: number[], crops = false) {
       const slot = SLOTS.get(name);
       if (slot === undefined) return null;
+      // Each size drawn twice: in colour, and as the ID pass (what it covers, exactly: told apart
+      // from the sky by colour, pale stone went missing).
       const H = DEFS[slot].worldH,
         c: Camera = { x: 0, y: 20000, z: 0, yaw: 0, hz: HORIZON },
-        draw = (data: Float32Array) => {
+        draw = (data: Float32Array, ids?: number) => {
           growthList = renderer.sprites(data, growthList ?? undefined);
-          renderer.draw(c, [{ sprites: growthList, near: 0.5, far: 1e7 }], { bands: false, wall: false, time: 0, spritesOnly: true }, partsFrame(c, [{ data, near: 0.5, far: 1e7 }]));
+          renderer.draw(c, [{ sprites: growthList, near: 0.5, far: 1e7 }], { bands: false, wall: false, time: 0, spritesOnly: true, ids }, partsFrame(c, [{ data, near: 0.5, far: 1e7 }]));
           return renderer.readArt();
         },
-        bg = draw(new Float32Array(0)),
         out: number[][] = [];
       for (const want of wants) {
         const d = (H * F) / want,
           base = Math.round(want) + 20,
-          img = draw(Float32Array.of(0, c.y - ((base - HORIZON) * d) / F, d, H, slot, 0));
+          data = Float32Array.of(0, c.y - ((base - HORIZON) * d) / F, d, H, slot, 0),
+          img = crops ? draw(data) : null,
+          mask = draw(data, 0);
         let top = 1e9,
           x0 = 1e9,
           x1 = -1;
         for (let y = 0; y < ART_H; y++)
           for (let x = 0; x < ART_W; x++) {
-            const o = (y * ART_W + x) * 4;
-            if (Math.abs(img[o] - bg[o]) + Math.abs(img[o + 1] - bg[o + 1]) + Math.abs(img[o + 2] - bg[o + 2]) < 6) continue;
+            if (mask[(y * ART_W + x) * 4 + 3] !== 0) continue;
             const row = ART_H - 1 - y;
             if (row < top) top = row;
             if (x < x0) x0 = x;
             if (x > x1) x1 = x;
           }
-        if (crops && x1 >= 0) {
+        if (img && x1 >= 0) {
           // The pixels it drew (others clear), from its top to its base.
           const w = x1 - x0 + 1,
             h = base - top + 1,
@@ -2118,7 +2240,7 @@ Object.assign(window, {
           for (let r = top; r <= base; r++)
             for (let x = x0; x <= x1; x++) {
               const o = ((ART_H - 1 - r) * ART_W + x) * 4,
-                on = Math.abs(img[o] - bg[o]) + Math.abs(img[o + 1] - bg[o + 1]) + Math.abs(img[o + 2] - bg[o + 2]) >= 6;
+                on = mask[o + 3] === 0;
               px.push(on ? img[o] : 0, on ? img[o + 1] : 0, on ? img[o + 2] : 0, on ? 255 : 0);
             }
           out.push([want, h, w, ...px]);
@@ -2129,9 +2251,76 @@ Object.assign(window, {
       return out;
     },
     slotNames: () => DEFS.map((d) => d.name),
+    /**
+     * A sprite walked up to, from where it is first drawn to as near as its list draws it, alone
+     * against the sky but otherwise as the page draws it: with its list's fades (trees from 10 m,
+     * cover from 3 m; `flags` as an instance's, e.g. 1 mirrored, 16384 cover only near tiles hold),
+     * in parts near the camera, and in pixels twice or more the size past its tallest drawing. At
+     * each step (1% nearer, or 0.1 px taller while it is tiny; `step` sets the share), up to `maxPx`
+     * tall: how far it stands (m), how tall it should be (px), and what it drew (from the ID pass):
+     * its height and width (px) and how many pixels. `side` stands it off the middle of the view
+     * (a share of the way to the edge).
+     */
+    walk(name: string, o: { flags?: number; list?: "trees" | "cover"; side?: number; maxPx?: number; step?: number } = {}) {
+      const slot = SLOTS.get(name);
+      if (slot === undefined) return null;
+      const H = DEFS[slot].worldH,
+        list = o.list ?? (slot < TREE_END ? "trees" : "cover"),
+        near = list === "trees" ? 10 : 3,
+        far = list === "trees" ? TREE_FAR : COVER_FAR,
+        maxPx = Math.min(o.maxPx ?? 560, ART_H - 40),
+        step = o.step ?? 0.01,
+        tan = Math.tan(FOV / 2),
+        c: Camera = { x: 0, y: 20000, z: 0, yaw: 0, hz: HORIZON },
+        before = renderer.crop,
+        out: number[][] = [];
+      for (let want = 0.5; want <= maxPx; want = Math.max(want * (1 + step), want + 0.1)) {
+        const d = (H * F) / want;
+        if (d < near * 0.9) break;
+        if (d > far) continue;
+        const base = Math.min(ART_H - 10, Math.round(want) + 20),
+          x = (o.side ?? 0) * d * tan,
+          data = Float32Array.of(x, c.y - ((base - HORIZON) * d) / F, d, H, slot, o.flags ?? 0),
+          cx = Math.round(ART_W / 2 + (F * x) / d),
+          w = Math.min(ART_W, Math.ceil(want * 4 + 40)),
+          x0 = Math.max(0, Math.min(ART_W - w, cx - (w >> 1))),
+          y0 = Math.max(0, Math.floor(base - want * 1.3 - 20)),
+          r = [x0, y0, w, Math.min(ART_H - y0, base + 4 - y0)];
+        growthList = renderer.sprites(data, growthList ?? undefined);
+        // (The whole frame, reading back only round the sprite: under ANGLE on SwiftShader a frame
+        // cropped to part of the view does not always draw its sky there.)
+        renderer.crop = null;
+        renderer.draw(c, [{ sprites: growthList, near, far }], { bands: false, wall: false, time: 0, spritesOnly: true, ids: 0 }, partsFrame(c, [{ data, near, far }]));
+        const img = renderer.readArt(r);
+        let n = 0,
+          top = 1e9,
+          bottom = -1,
+          left = 1e9,
+          right = -1;
+        for (let yy = 0; yy < r[3]; yy++)
+          for (let xx = 0; xx < r[2]; xx++) {
+            if (img[(yy * r[2] + xx) * 4 + 3] !== 0) continue;
+            const row = r[1] + r[3] - 1 - yy;
+            n++;
+            top = Math.min(top, row);
+            bottom = Math.max(bottom, row);
+            left = Math.min(left, xx);
+            right = Math.max(right, xx);
+          }
+        out.push([Math.round(d * 100) / 100, Math.round(want * 100) / 100, n ? bottom - top + 1 : 0, n ? right - left + 1 : 0, n]);
+      }
+      renderer.crop = before;
+      return out;
+    },
     /** The saved land: where this visit's came from ("saved" or "made"), and what is saved now. */
     async saved() {
-      return { landFrom, code: LAND_META.code, records: await list() };
+      return { landFrom, spritesFrom, code: LAND_META.code, spriteCode: SPRITE_META.code, records: await list() };
+    },
+    /** The ground cover as last handed to the GPU (x, y, z, height, slot, flags each), for checks;
+     * kept from the first call on. */
+    drawnCover() {
+      keepDrawn = true;
+      return drawnCover;
     },
     /** Tiles of ground cover the view still waits for (made a few a frame after a seek). */
     get coverPending() {
@@ -2186,8 +2375,115 @@ Object.assign(window, {
     hold() {
       hold = true;
     },
-    step(dt: number) {
-      frame(performance.now(), dt);
+    /** Move on by dt seconds (after hold()), drawing the frame unless `draw` is false (much faster
+     * under software GL: draw only the frames a check looks at). */
+    step(dt: number, draw = true) {
+      drawThis = draw;
+      try {
+        frame(performance.now(), dt);
+      } finally {
+        drawThis = true;
+      }
+    },
+    /**
+     * The ID pass: the last frame drawn again with each sprite of one list (0 trees, 1 ground cover,
+     * 2 the party) and every tree or shrub in parts marking its own pixels; for each that shows (in
+     * the crop, if set): which it is, where it stands, and the pixels it covers (behind what stands
+     * in front of it): their count and its top and bottom rows and leftmost and rightmost columns.
+     * Rows count from the top. (The frame on screen is left as the ID pass drew it.)
+     */
+    idFrame(list = 1) {
+      const rc = lastRc,
+        data = list === 1 ? lastCover : null;
+      drawFrame(rc, { ids: list });
+      const r = renderer.crop ?? [0, 0, ART_W, ART_H],
+        img = renderer.readArt(r),
+        pf = partsFrame(rc, lastPartsIn),
+        at = new Map<number, number[]>();
+      for (let y = 0; y < r[3]; y++)
+        for (let x = 0; x < r[2]; x++) {
+          const o = (y * r[2] + x) * 4;
+          if (img[o + 3] !== 0) continue;
+          const id = img[o] | (img[o + 1] << 8) | (img[o + 2] << 16),
+            row = r[1] + r[3] - 1 - y,
+            col = r[0] + x;
+          let a = at.get(id);
+          if (!a) at.set(id, (a = [0, 1e9, -1, 1e9, -1]));
+          a[0]++;
+          a[1] = Math.min(a[1], row);
+          a[2] = Math.max(a[2], row);
+          a[3] = Math.min(a[3], col);
+          a[4] = Math.max(a[4], col);
+        }
+      const out: { x: number; y: number; z: number; h: number; slot: number; flags: number; parts: boolean; n: number; top: number; bottom: number; left: number; right: number }[] = [];
+      for (const [id, a] of at) {
+        let src: ArrayLike<number> | null, i: number;
+        const parts = id >= 0x800000;
+        if (parts) {
+          const k = id - 0x800000,
+            l = pf.trees[k * 8 + 6];
+          if (l !== list) continue;
+          src = pf.trees;
+          i = k * 8;
+        } else {
+          src = data;
+          i = (id - 1) * 6;
+        }
+        if (!src) continue;
+        out.push({ x: src[i], y: src[i + 1], z: src[i + 2], h: src[i + 3], slot: src[i + 4], flags: src[i + 5], parts, n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] });
+      }
+      return { cam: { ...rc, hz: rc.hz ?? HORIZON }, F, seen: out };
+    },
+    /** The camera the last frame was made for (drawn or not), and the lens (F, px per unit at 1 m). */
+    camera: () => ({ ...lastRc, hz: lastRc.hz ?? HORIZON, F }),
+    /** The ground cover as last handed to the GPU (x, y, z, height, slot, flags each; a copy). */
+    cover: () => lastCover.slice(),
+    /** What the last frame draws in parts: x, y, z, height, slot, flags, list (0 trees, 1 cover)
+     * each; and each slot's sizes in parts (T to K px, T 0 for none). */
+    parts() {
+      const t = partsFrame(lastRc, lastPartsIn).trees,
+        out: number[] = [];
+      for (let k = 0; k < t.length; k += 8) out.push(t[k], t[k + 1], t[k + 2], t[k + 3], t[k + 4], t[k + 5], t[k + 6]);
+      return { trees: out, T: PLANS.map((p) => p?.T ?? 0), K: PLANS.map((p) => p?.K ?? 0) };
+    },
+    /** The ground as drawn for the last frame (its terrain patches) at each point [x, z, ..]: its
+     * height, and the spacing of the patch's vertices there (0 where no patch is drawn). */
+    groundUnder(pts: number[]) {
+      const P = renderer.patches(lastRc),
+        out: number[] = [];
+      // As the terrain's vertex shader reads the grids.
+      const at = (sp: number, x: number, z: number) => (sp < 12 && inside(0, x, z) ? heightIn(0, x, z) : sp < 90 && inside(1, x, z) ? heightIn(1, x, z) : heightIn(2, x, z));
+      for (let j = 0; j < pts.length; j += 2) {
+        const x = pts[j],
+          z = pts[j + 1];
+        let h = NaN,
+          spAt = 0;
+        for (let k = 0; k < P.length; k += 4) {
+          const x0 = P[k],
+            z0 = P[k + 1],
+            size = P[k + 2];
+          if (x < x0 || z < z0 || x >= x0 + size || z >= z0 + size) continue;
+          const sp = size / 32,
+            fi = (x - x0) / sp,
+            fj = (z - z0) / sp,
+            i0 = Math.floor(fi),
+            j0 = Math.floor(fj),
+            u = fi - i0,
+            v = fj - j0,
+            ax = x0 + i0 * sp,
+            az = z0 + j0 * sp,
+            a = at(sp, ax, az),
+            b = at(sp, ax + sp, az),
+            c = at(sp, ax, az + sp),
+            d = at(sp, ax + sp, az + sp);
+          // Each cell is two triangles, split from (i + 1, j) to (i, j + 1).
+          h = u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+          spAt = sp;
+          break;
+        }
+        out.push(h, spAt);
+      }
+      return out;
     },
     crop(r: number[] | null) {
       renderer.crop = r;

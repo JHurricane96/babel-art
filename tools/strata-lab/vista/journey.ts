@@ -181,8 +181,37 @@ export function planJourney(L: LandData): Journey {
           }
       return c;
     };
+  // Which dry cells can be walked between: groups joined across edges and corners, as A* steps.
+  // The tour keeps to the group with the most places in it (it began at the westmost place, and a
+  // day whose westmost place stood on an island had a tour of one place and no walk at all).
+  const group = new Int32Array(n * n).fill(-1);
+  let groups = 0;
+  for (let c0 = 0; c0 < n * n; c0++) {
+    if (group[c0] >= 0 || blocked(c0)) continue;
+    const stack = [c0];
+    group[c0] = groups;
+    while (stack.length) {
+      const c = stack.pop()!,
+        cx = c % n,
+        cy = Math.floor(c / n);
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = cx + dx,
+            y = cy + dy,
+            q = y * n + x;
+          if (x < 0 || y < 0 || x >= n || y >= n || group[q] >= 0 || blocked(q)) continue;
+          group[q] = groups;
+          stack.push(q);
+        }
+    }
+    groups++;
+  }
+  const groupOf = (p: Place) => group[dryNear(cellOf(p.x, p.z))],
+    inGroup = new Map<number, number>();
+  for (const p of L.places) if (groupOf(p) >= 0) inGroup.set(groupOf(p), (inGroup.get(groupOf(p)) ?? 0) + 1);
+  const most = [...inGroup].sort((a, b) => b[1] - a[1])[0]?.[0] ?? -1;
   // The tour: westmost first, then the nearest not yet visited.
-  const left = [...L.places],
+  const left = L.places.filter((p) => most < 0 || groupOf(p) === most),
     tour: Place[] = [];
   left.sort((a, b) => a.x - b.x);
   tour.push(left.shift()!);
@@ -205,6 +234,18 @@ export function planJourney(L: LandData): Journey {
     cells.push(...path.slice(1));
     stopCells.push({ place: p, cell: goal });
     at = goal;
+  }
+  // No two places to walk between: on to the farthest cell that can be walked to.
+  if (cells.length < 2 && group[at] >= 0) {
+    let far = at,
+      fd = 0;
+    for (let c = 0; c < n * n; c++)
+      if (group[c] === group[at]) {
+        const d = Math.hypot((c % n) - (at % n), Math.floor(c / n) - Math.floor(at / n));
+        if (d > fd) (fd = d), (far = c);
+      }
+    const path = far !== at ? astar(n, n, cell, at, far, cost) : null;
+    if (path) cells.push(...path.slice(1));
   }
   const raw: [number, number][] = cells.map((c) => [X(c), Z(c)]),
     coarse = resample(chaikin(raw, 3), 100),
