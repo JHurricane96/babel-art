@@ -19,6 +19,7 @@ node tools/strata-lab/vista/harness/run.mjs walk names="sage 0,shrub"   # one ch
 node tools/strata-lab/vista/harness/run.mjs                              # list the checks
 node tools/strata-lab/vista/harness/run.mjs --status | --stop
 npx tsx tools/strata-lab/vista/harness/sheet.ts "sage,pine 0" 4,5,6,8,16 --parts
+npx tsx tools/strata-lab/vista/harness/journey.ts today --days=14    # can each day's journey be walked?
 ```
 
 Under software GL (SwiftShader: no GPU) a whole world frame costs about 4 s, while frames that are
@@ -32,6 +33,7 @@ cover, sizes and distances are all plain arithmetic. With a GPU, `VISTA_GL=gpu` 
 | --- | --- | --- |
 | `walk` | lab | Each sprite walked up to from where it is first drawn to as near as the page draws it, with its list's fades, in parts near the camera, and in pixels twice the size past its tallest drawing. Flags it **shrinking**, **jumping** in height, **popping in or out** (how full its outline is changing 1.6x at once), and **gaps**, outside the fades meant to be there. `all=1` checks every sprite (about 3 min); `variants=1` adds mirrored, off to the side, and near-only. |
 | `sheet` | lab | A contact sheet (PNG) of sprites as the GPU draws them, at the sizes given. |
+| `journey.ts` | Node | Each day's world and journey as the page makes them (about 11 s a day): flags a day whose tour has fewer than two places or whose walk cannot be refined (the page would stop while building the land). |
 | `ground` | world | Nothing drawn: the ground as drawn (the terrain's patches) under every cover sprite in view, frame to frame. Flags bushes sinking into or rising out of the ground, and bushes big enough to be drawn in parts that the frame's parts leave out. 300 frames take about 8 s. |
 | `pops` | world | The ID pass (`vista.idFrame`): every cover sprite as drawn, behind whatever stands in front of it, frame to frame. Flags size pops and puts each down to parts, ground, front (only its foot end changed: something nearer moving across it), or other. Overlap with neighbours still shows up as other, so use it to look, not as a pass or fail. Slow: about 4 s a frame. |
 
@@ -49,6 +51,9 @@ a check for it here rather than repeating slow whole runs.
   pixels, and its top, bottom, left and right.
 - `groundUnder([x, z, ...])`: the ground's height as the last frame's terrain patches draw it.
 - `camera()`, `cover()`, `readArt([x, y, w, h])`, `setS`, `setMode`, `coverNow`, `saved()`.
+
+A page that is not ready within `VISTA_LOAD_TIMEOUT` seconds (default 300) fails the check with
+what its loading note says; page errors, and jobs that fail in the workers, are printed.
 
 Under ANGLE on SwiftShader, a frame cropped to part of the view (`vista.crop`) does not always draw
 its sky there. Checks draw whole frames and read back only the part they need.

@@ -1668,11 +1668,33 @@ for (let k = 0; k < nW; k++) {
       $("loading").textContent = `Making today's world… ${Math.round(worldProgress * 100)}%`;
       return;
     }
+    if (e.data.error) {
+      // A job that failed: said, on the page and in the console, instead of waiting for it.
+      const j = e.data.job;
+      console.error(`Vista: a ${j.type} job failed (${JSON.stringify(j).slice(0, 300)}):\n${e.data.error}`);
+      $("loading").hidden = false;
+      $("loading").textContent = `Something went wrong making ${j.type === "sprites" ? "the sprites" : j.type === "world" ? "today's world" : "the land"}: ${String(e.data.error).split("\n")[0]}`;
+      running.delete(w);
+      idle.push(w);
+      pump();
+      return;
+    }
     const j = running.get(w)!;
     running.delete(w);
     idle.push(w);
-    j.done(e.data);
+    try {
+      j.done(e.data);
+    } catch (err) {
+      // Said on the page, not left showing the last progress for ever.
+      console.error(err);
+      $("loading").hidden = false;
+      $("loading").textContent = `Something went wrong getting ready: ${(err as Error)?.message ?? err}`;
+    }
     pump();
+  };
+  w.onerror = (e) => {
+    console.error(`Vista: a worker failed: ${e.message}`);
+    $("loading").textContent = `Something went wrong in a worker: ${e.message}`;
   };
   workers.push(w);
   idle.push(w);

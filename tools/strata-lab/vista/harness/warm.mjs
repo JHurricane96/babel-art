@@ -51,13 +51,22 @@ async function pageFor(kind) {
   const t0 = Date.now(),
     page = o && !o.page.isClosed() ? o.page : kind === "world" && ctx.pages()[0]?.url() === "about:blank" ? ctx.pages()[0] : await ctx.newPage();
   if (!o || o.page !== page) {
-    page.on("pageerror", (e) => said?.push(`[page error] ${e.message.split("\n").slice(0, 6).join("\n")}`));
+    page.on("pageerror", (e) => said?.push(`[page error] ${(e.stack ?? e.message).split("\n").slice(0, 8).join("\n")}`));
     page.on("console", (m) => {
       if (m.type() === "error" || m.type() === "warning") said?.push(`[page ${m.type()}] ${m.text()}`);
     });
+    page.on("worker", (wk) => wk.on("console", (m) => m.type() === "error" && said?.push(`[worker error] ${m.text()}`)));
   }
   await page.goto(`http://127.0.0.1:${PAGE_PORT}/vista.html${kind === "lab" ? "?lab=sprites" : ""}`);
-  await page.waitForFunction(() => window.vista?.ready, null, { timeout: 0, polling: 250 });
+  // (Not for ever: a page stuck loading says where it stuck, and the check fails.)
+  const limit = Number(process.env.VISTA_LOAD_TIMEOUT ?? 300) * 1000;
+  try {
+    await page.waitForFunction(() => window.vista?.ready, null, { timeout: limit, polling: 250 });
+  } catch {
+    const note = await page.evaluate(() => document.getElementById("loading")?.textContent ?? "").catch(() => "?");
+    delete open[kind];
+    throw new Error(`the ${kind} page was not ready after ${limit / 1000} s; it says: "${note}"`);
+  }
   await page.evaluate(() => window.vista.hold());
   const saved = await page.evaluate(() => window.vista.saved());
   o = open[kind] = { page, built, loadMs: Date.now() - t0, land: saved.landFrom, sprites: saved.spritesFrom };
