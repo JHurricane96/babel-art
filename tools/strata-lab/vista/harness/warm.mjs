@@ -57,7 +57,9 @@ async function pageFor(kind) {
     });
     page.on("worker", (wk) => wk.on("console", (m) => m.type() === "error" && said?.push(`[worker error] ${m.text()}`)));
   }
-  await page.goto(`http://127.0.0.1:${PAGE_PORT}/vista.html${kind === "lab" ? "?lab=sprites" : ""}`);
+  // ("world:YYYYMMDD": that day's world, for review shots that compare like with like.)
+  const day = kind.startsWith("world:") ? kind.slice(6) : "";
+  await page.goto(`http://127.0.0.1:${PAGE_PORT}/vista.html${kind === "lab" ? "?lab=sprites" : day ? `?seed=${day}` : ""}`);
   // (Not for ever: a page stuck loading says where it stuck, and the check fails.)
   const limit = Number(process.env.VISTA_LOAD_TIMEOUT ?? 300) * 1000;
   try {
@@ -101,7 +103,8 @@ const control = http.createServer((req, res) => {
       const t0 = Date.now();
       try {
         const mod = await import(`${pathToFileURL(check).href}?t=${statSync(check).mtimeMs}`);
-        info = await pageFor(mod.page ?? "world");
+        // (A check's page may hang on its args: `export const page = (args) => ...`.)
+        info = await pageFor((typeof mod.page === "function" ? mod.page(args ?? {}) : mod.page) ?? "world");
         const t1 = Date.now();
         result = await mod.default({ page: info.page, args: args ?? {}, log, out });
         info.checkMs = Date.now() - t1;
