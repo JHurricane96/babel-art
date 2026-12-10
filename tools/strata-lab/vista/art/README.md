@@ -60,6 +60,8 @@ Set `VISTA_HARNESS` to a folder of your own (your scratchpad) for all output.
 | `npx tsx tools/strata-lab/vista/art/studio/sheet.ts oak,boulder [12,24,48,96,192] [--old]` | about 1 s | A contact sheet: each kind at each height, a few variants. `--old` shows the old drawings. |
 | `npx tsx tools/strata-lab/vista/art/studio/diorama.ts [meadow\|dry] [--old]` | about 2 s | A small scene with sprites of every kind at real sizes and distances, hazed. Kinds without a recipe show their old drawing, so the two can be compared side by side. |
 | `node tools/strata-lab/vista/harness/run.mjs sheet names="oak 0,boulder 0" art=1` | seconds | The same through Vista's own renderer and colours (the sprite lab, with every recipe, live or not). |
+| `ART_STYLE=a npx tsx tools/strata-lab/vista/art/studio/connected.ts [KINDS]` | about 8 s | Every sprite in one piece, joined to the ground (or, for kinds in `FLOATS`, just one piece): in the big drawing and as shown at 24 to 160 px. Run it for every direction before showing anything. |
+| `npx tsx tools/strata-lab/vista/art/studio/lineup.ts KINDS [H]` | about 2 s | Sprites standing side by side on one ground line, every variant: for comparing species. |
 | `node tools/strata-lab/vista/harness/run.mjs walk names="oak 0" art=1` | about 1 s a sprite | Each sprite walked up to from far off to right by the camera: flags shrinking, jumps and pops. Must pass before you show anything. |
 | `node tools/strata-lab/vista/art/studio/gallery.mjs OUT.html "Title" a.png "caption" ...` | instant | A page of your pictures, to publish as an artifact or send to the owner. |
 

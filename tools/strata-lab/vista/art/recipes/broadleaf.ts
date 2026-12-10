@@ -30,7 +30,7 @@ export const BROAD: Record<string, Broad> = {
   oak: { habits: { spread: 3, round: 2, lean: 2, twin: 1 }, bark: "furrow", girth: 0.05, leafSize: 0.06, per: 5, loose: 0.3, leaf: "#4a7428", wood: "#5a4636" },
   beech: { habits: { oval: 3, round: 2, twin: 1, vase: 1 }, bark: "smooth", girth: 0.04, leafSize: 0.055, per: 5, loose: 0.15, leaf: "#5d8a2e", wood: "#8a8478" },
   maple: { habits: { round: 3, oval: 1, lean: 1, vase: 1 }, bark: "fissure", girth: 0.042, leafSize: 0.06, per: 5, loose: 0.2, leaf: "#527c2a", wood: "#5e4c3e" },
-  birch: { habits: { oval: 3, lean: 2, twin: 2 }, bark: "birch", girth: 0.026, leafSize: 0.05, per: 5, loose: 0.45, droop: 0.6, leaf: "#86a23e", wood: "#e4e0d4" },
+  birch: { habits: { oval: 3, lean: 2, twin: 2 }, bark: "birch", girth: 0.03, leafSize: 0.05, per: 5, loose: 0.45, droop: 0.6, leaf: "#86a23e", wood: "#e4e0d4" },
   poplar: { habits: { column: 1 }, bark: "fissure", girth: 0.035, leafSize: 0.04, per: 4, loose: 0.2, leaf: "#5e8a30", wood: "#8a8478" },
 };
 
@@ -69,6 +69,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
     r: V3 = [rx, ry, Math.min(rx, 0.32 * H)],
     crown = f.group([c[0], c[1], 0], [r[0] * 1.05, r[1] * 1.05, r[2]], S.key === "b" ? 0.2 : S.key === "c" ? 0.45 : 0.25 + 0.15 * R(), 0.45 + 0.2 * R()),
     tr = H * sp.girth * (0.85 + 0.3 * R()) * (S.key === "c" ? 0.8 : 1);
+  f.minR = u * 1.5;
   // Trunks: one, or two from the foot; each flared by roots.
   const forks: V3[] = [];
   const stems = habit === "twin" ? 2 : 1,
@@ -96,6 +97,8 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
     lobes.push([x, y, z]);
   }
   lobes.push([c[0] + (R() - 0.5) * r[0] * 0.3, c[1] + r[1] * 0.6, 0], [c[0], c[1] - r[1] * 0.05, r[2] * 0.55]);
+  // Open crowns (birch) reach down to the forks, so the crown never hangs apart from its trunk.
+  if (loose > 0.4) for (const fk of forks) lobes.push([fk[0], fk[1] + H * 0.06, fk[2] + r[2] * 0.2]);
   // The middle filled from the front (a crown is a volume, not a ring), less so when loose.
   const inner = 3 + Math.round(3 * (1 - loose));
   for (let k = 0; k < inner; k++) {
@@ -110,8 +113,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
       // (Dense crowns hide their limbs: they end well inside the lobe.)
       // Every limb ends inside its lobe's clusters, a little below their middle: never short of
       // them (clusters floating) nor past them (a bare stub).
-      reachIn = 0.85,
-      end: V3 = [fk[0] + (L[0] - fk[0]) * reachIn, fk[1] + (L[1] - H * sp.leafSize * 0.5 - fk[1]) * reachIn, L[2] * 0.7],
+      end: V3 = [L[0], L[1] - H * sp.leafSize * 0.3, L[2] * 0.8],
       bow = (habit === "vase" ? 0.05 : 0.12) + 0.12 * R();
     if (sp.bark === "furrow" && R() < 0.6) {
       // A crook: the limb turns once on its way.

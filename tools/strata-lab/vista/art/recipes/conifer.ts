@@ -22,7 +22,7 @@ export interface Cone {
 }
 export const CONES: Record<string, Cone> = {
   spruce: { wide: 0.22, tiers: 10, droop: 1.1, lift: 0, open: 0, bark: "plates", leaf: "#24402f", wood: "#4a3a2e" },
-  fir: { wide: 0.18, tiers: 12, droop: 0.3, lift: 0.5, open: 0, bark: "smooth", leaf: "#2a4a3a", wood: "#4a3a30" },
+  fir: { wide: 0.18, tiers: 12, droop: 0.3, lift: 0.3, open: 0, bark: "smooth", leaf: "#2a4a3a", wood: "#4a3a30" },
   larch: { wide: 0.2, tiers: 11, droop: 0.7, lift: 0, open: 0.6, bark: "furrow", leaf: "#6a9a3c", wood: "#6a4a36" },
 };
 
@@ -38,7 +38,9 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
     base = H * (0.07 + 0.04 * R()),
     cone = f.group([0, H * 0.5, 0], [W * 1.05, H * 0.55, W], S.key === "b" ? 0.25 : 0.4, 0.5),
     tr = H * 0.028;
+  f.minR = u * 1.5;
   f.tube([0, 0, 0], [0, H * 0.5, 0], tr, tr * 0.5, M.WOOD);
+  // The leader: the stem goes on, thinning, right up to the tip (which it holds).
   f.tube([-tr * 1.5, 0, 0], [0, H * 0.05, 0], tr * 0.4, tr * 0.7, M.WOOD);
   // Each seed its own profile (straight-sided, or full in the middle), lean of the leader, and a
   // side that grew fuller (more light there once).
@@ -59,10 +61,20 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
       // (Clusters spaced by their own width, so the tips never stand apart.)
       m = Math.max(1, Math.ceil(w / (th * 1.05)));
     // Open species: the branch itself, out to the tier's tips, and some tiers thin.
-    if (sp.open && y > H * 0.14) for (const sd of [-1, 1]) limb(f, [0, y - gap * 0.2, 0], [sd * w * 0.95, y - droop, w * 0.2], tr * 0.35, tr * 0.12, -0.05);
+    // Open species: the branch, along the same droop the tufts follow, so every tuft hangs on it.
+    if (sp.open && y > H * 0.14)
+      for (const sd of [-1, 1])
+        for (let q = 0; q < 4; q++) {
+          const s0 = q / 4,
+            s1 = (q + 1) / 4,
+            at = (t: number): V3 => [sd * t * w, y - droop * t ** 1.6 + gap * sp.lift * t ** 3, 0];
+          f.tube(at(s0), at(s1), tr * (0.4 - 0.25 * s0), tr * (0.4 - 0.25 * s1), M.WOOD);
+        }
     for (let side = -1; side <= 1; side += 2)
       for (let j = 0; j <= m; j++) {
         if (sp.open && j > 0 && R() < sp.open * 0.3) continue;
+        // (No tufts where an open species has no branch to hang them on.)
+        if (sp.open && y <= H * 0.14 && j > 0) continue;
         if (j === 0 && side > 0) continue;
         const s = j / m,
           x = side * s * w * (1 + side * fuller) + (R() - 0.5) * gap * 0.3 + leader * k * k,
@@ -70,11 +82,16 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
           dy = -droop * s ** 1.6 + gap * sp.lift * s ** 3,
           rr = th * (0.85 + 0.3 * R()) * (1 - 0.25 * s);
         if (sp.open)
-          // Open species: soft tufts hung along the branch, not solid shelves.
+          // Open species: soft tufts hung on the branch itself (see below), not solid shelves.
           for (let q = 0; q < 3; q++)
-            f.blob([x + (R() - 0.5) * th, y + dy - rr * 0.3 * q, z + (R() - 0.5) * th], [rr * 0.6, rr * 0.42, rr * 0.5], M.LEAF, { group: cone, ragged: 0.2, seed: seed * 7 + t * 31 + j * 5 + q, bumps: bumps * 0.7, bumpDepth: depth });
+            f.blob([side * s * w + (q - 1) * rr * 0.35, y + dy - rr * 0.25 * q, z * 0.4], [rr * 0.6, rr * 0.42, rr * 0.5], M.LEAF, { group: cone, ragged: 0.2, seed: seed * 7 + t * 31 + j * 5 + q, bumps: bumps * 0.7, bumpDepth: depth });
         else f.blob([x, y + dy, z], [rr * 1.45, rr * 0.8, rr], M.LEAF, { group: cone, ragged: S.key === "b" ? 0.22 : 0.15, seed: seed * 7 + t * 31 + j * 2 + side, bumps, bumpDepth: depth });
       }
+  }
+  for (let q = 0; q < 4; q++) {
+    const a = 0.5 + 0.12 * q,
+      b = a + 0.12;
+    f.tube([leader * a * a, H * a, 0], [leader * b * b, H * Math.min(0.97, b), 0], tr * (0.5 - 0.1 * q), tr * (0.4 - 0.1 * q), M.WOOD);
   }
   // The tip.
   f.blob([leader, H * 0.97, W * 0.05], [H * 0.02, H * 0.045, H * 0.02], M.LEAF, { group: cone });
@@ -105,6 +122,7 @@ export function pine(H: number, seed: number, o: { leaf?: string; wood?: string 
     crownBase = H * (0.45 + 0.2 * R()),
     top: V3 = [lean, H * 0.9, 0],
     g = f.group([lean, (crownBase + H) / 2, 0], [H * 0.3, (H - crownBase) / 2 + H * 0.05, H * 0.25], 0.35, 0.5);
+  f.minR = u * 1.5;
   // The trunk, a slight bend, roots.
   limb(f, [0, 0, 0], top, tr * 1.1, tr * 0.45, 0.02 * (R() - 0.5));
   for (const s of [-1, 1]) f.tube([s * tr * 1.3, 0, 0], [s * tr * 0.1, H * 0.035, 0], tr * 0.4, tr * 0.7, M.WOOD);

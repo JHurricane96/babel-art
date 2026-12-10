@@ -38,6 +38,9 @@ export const RECIPES: Record<string, Recipe> = {
   stone: { draw: (H, s) => rock(H, s, { wide: 1.15 }) },
   saguaro: { draw: (H, s) => saguaro(H, s) },
 };
+/** Kinds meant to float clear of the ground (floating rocks and such): the connected check asks
+ * only that each be one piece, not that it touch the ground. */
+export const FLOATS = new Set<string>([]);
 /** Kinds Vista draws from their recipes. */
 export const LIVE = new Set<string>([]);
 

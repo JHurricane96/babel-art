@@ -151,6 +151,9 @@ export class Form {
   readonly bump: Float32Array;
   readonly groups: Group[] = [];
   private pieces = 0;
+  /** The thinnest a tube may be (px): limbs thinner than this break apart when a big drawing is
+   * shrunk by whole rows and columns. */
+  minR = 0;
   /** How many pieces have been drawn (the next piece's number). */
   get count() {
     return this.pieces;
@@ -244,6 +247,8 @@ export class Form {
   }
   /** A tube from a to b, radius ra at a and rb at b. */
   tube(a: V3, b: V3, ra: number, rb: number, m: number, o: PieceOpts = {}) {
+    ra = Math.max(ra, this.minR);
+    rb = Math.max(rb, this.minR);
     const p = this.pieces++,
       ex = b[0] - a[0],
       ey = b[1] - a[1],
