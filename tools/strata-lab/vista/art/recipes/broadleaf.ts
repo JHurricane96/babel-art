@@ -69,6 +69,8 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
     r: V3 = [rx, ry, Math.min(rx, 0.32 * H)],
     crown = f.group([c[0], c[1], 0], [r[0] * 1.05, r[1] * 1.05, r[2]], S.key === "b" ? 0.2 : S.key === "c" ? 0.45 : 0.25 + 0.15 * R(), 0.45 + 0.2 * R()),
     tr = H * sp.girth * (0.85 + 0.3 * R()) * (S.key === "c" ? 0.8 : 1);
+  // (Thinner limbs break when the drawing is shrunk, and whole crowns come loose; this can come down
+  // if the shrink learns to keep sprites in one piece.)
   f.minR = u * 1.5;
   // Trunks: one, or two from the foot; each flared by roots.
   const forks: V3[] = [];
