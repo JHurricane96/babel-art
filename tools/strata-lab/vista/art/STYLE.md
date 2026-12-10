@@ -36,6 +36,30 @@ entries at the top of each section.
 
 ## Decisions
 
+- **10 Dec, round 2: every pixel considered.** In answer to "too many shortcuts":
+  - The kit lays a material's grain into the light before it is cut into shades (`tex`), so tones
+    form clusters that follow the form rather than flat bands. Each piece or face gets its own
+    small tone (`tone`). Crevices are found from depth and darkened (`cavity`), and the lit edge of
+    every face catches the light, broken here and there (`ridges`). Forms darken where they meet the
+    ground (`contact`).
+  - **Rocks:** mottling and bedding, worn lit ridges, pits with a shaded wall and a lit far lip,
+    cracks with a lit lip, crevices between stones. Every face leans back from the ground.
+  - **Saguaro:** a ribbed surface (`Form.ribbed`), not tubes. Rounded ribs catch the light on one
+    side, with dark grooves between. Areoles sit on the crests at a steady spacing, crowding into a
+    woolly crown. The foot is grey-brown cork, arms leave through a narrowed neck, the column bows
+    and swells, and some carry flowers.
+  - **Bark by species** (`recipes/bark.ts`): furrowed oak, smooth grey beech, fissured maple and
+    poplar, plated orange pine, white birch with lenticels and a dark broken foot (dark marks on
+    white bark use CAP, since a white's six shades can't reach near-black). Knots, crevices at the
+    forks, darker at the foot.
+  - **Trees vary by seed:** each takes a habit (round, oval, spreading, leaning, twin-stemmed,
+    vase, column) weighted by species, its own fork, lean, crooks (oak), lobes and filled middle.
+    Conifers vary in profile, fuller side and leader.
+  - **Species:** oak, beech, maple, birch, poplar, spruce, fir, larch (open tufts on bare
+    branches), pine (tall plated trunk, flat-topped clumps).
+  - Asked the lead for more variants per species and forests that mix more species.
+- **Studio:** `lineup.ts` stands sprites side by side; `forest` scene mixes the species.
+
 - **10 Dec: three directions to compare** (`style.ts`), each a whole set of choices applied by the
   same recipes to broadleaf (oak, beech, maple), conifer (spruce, fir), bush (shrub, shrub2), grass
   (grass, grass2, dry grass), flower (daisy), rock (boulder, stone) and saguaro:
@@ -62,8 +86,9 @@ entries at the top of each section.
 ## Open questions
 
 - Which direction, or what mix? (asked 10 Dec)
-- Draw time: at 256 px a bush takes 45 to 70 ms and an oak about 30 ms (budget about 20 ms). To fix
-  once a direction is chosen.
+- Draw time (round 2): 20 to 80 ms per sprite at full size, against a budget of about 20 ms. To fix
+  once a direction is chosen (the lead has the numbers).
+- Do trees' CAP pixels (birch's dark marks) keep my ramp in Vista? Ask the lead before birch goes live.
 - B's rocks: a few bold faces sometimes leave a vertical side standing on the ground.
 - Distant flowers (12 px and under, made by area) show as loose white specks in thick patches.
 
