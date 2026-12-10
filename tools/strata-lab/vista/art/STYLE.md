@@ -56,7 +56,10 @@ entries at the top of each section.
   (volume, clumps, leaf marks a few px across, evenly spread and lit from the volume); draw each
   tree at a few real sizes instead of shrinking one 256 px drawing. Replaces the round-2/3 patches
   (scallops, tufts, smoothing, minimum limb width, fork knots). Awaiting the owner's go-ahead for a
-  prototype (oak and spruce at 24, 48, 96, 192 px).
+  prototype (oak and spruce at 24, 48, 96, 192 px). Sources read in full (network opened for one
+  turn): leaf marks one consistent shape per species, at least 4 px in area; a dark core under the
+  leaves; 4 to 5 colours per bundle, fewer at small sizes; even (blue-noise) leaf spacing; pipe
+  model r^n = r1^n + r2^n, n 2 to 3.
 
 - **10 Dec, round 2: every pixel considered.** In answer to "too many shortcuts":
   - The kit lays a material's grain into the light before it is cut into shades (`tex`), so tones
