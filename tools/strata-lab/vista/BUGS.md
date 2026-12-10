@@ -13,7 +13,7 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   20261210). Trees are missing at the start of the walk when reached by Go to (round 0 and 1,
   place 8). The owner has also seen cover missing at high speed (not caught by a tester yet).
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
-  band. Round 0: the seek shot.
+  band. Round 0: the seek shot; round 2: a cactus field ending in a line.
 - **Hard edges between ground types.** Crisp or stair-stepped lines where one ground cover meets
   another. Round 0: places 2, 5, 7.
 - **Go to the last place lands at the start of the walk** (the last place lies near the start).
@@ -27,3 +27,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   Round 1 on 20261210, the seek strip.
 - **Far ground in rectangles.** Distant ground breaks into axis-aligned blocks of colour. Round 1:
   place 8.
+- **A faded, see-through rock in the middle distance.** Round 1 and 2: place 7, close shot.
+- **The party as pale ghosts.** Where something stands in front of the party, it is drawn as a
+  pale see-through silhouette, by design, so it can be found. Testers read it as washed-out
+  figures, over grass and through tree crowns alike. Round 2: places 1, 7, 8, the fast strip, and
+  the other day's places 2 and 3. For the owner to decide whether to keep it.
