@@ -27,8 +27,11 @@ export function bush(H: number, seed: number, o: { leaf?: string; wood?: string 
       p: V3 = [c[0] + Math.cos(a) * r[0] * d, H * 0.02 + Math.sin(a) * r[1] * d * 1.3, (R() - 0.3) * r[2] * 0.8];
     cluster(f, p, 3 + Math.floor(R() * 2), rs * (0.8 + 0.35 * R()), rs * 1.1, g, seed * 17 + k, { ragged: S.key === "b" ? 0.25 : 0.12, bumps: u * (S.key === "b" ? 4 : 3), tufts: S.key === "b" ? 1 : 2 });
   }
+  // The body: clusters filling the middle in front, so nothing shows through it.
+  for (let k = 0; k < 3; k++) cluster(f, [(k - 1) * r[0] * 0.4, H * (0.3 + 0.08 * R()), r[2] * 0.35], 3, H * 0.22, H * 0.17, g, seed * 23 + k, { ragged: S.key === "b" ? 0.25 : 0.12, bumps: u * (S.key === "b" ? 4 : 3), tufts: 1 });
   // Low lobes in front, down to the ground, so it sits rather than stands.
-  for (let k = 0; k < 3; k++) cluster(f, [(k - 1) * r[0] * 0.55, rs * 0.5, r[2] * 0.45], 2, rs * 0.75, rs * 0.7, g, seed * 19 + k, { ragged: S.key === "b" ? 0.25 : 0.12, bumps: u * (S.key === "b" ? 4 : 3), tufts: 1 });
+  const low = Math.max(rs, H * 0.2);
+  for (let k = 0; k < 5; k++) cluster(f, [(k - 2) * r[0] * 0.36 + (R() - 0.5) * low * 0.3, low * 0.45, r[2] * 0.5], 2, low * 0.75, low * 0.6, g, seed * 19 + k, { ragged: S.key === "b" ? 0.25 : 0.12, bumps: u * (S.key === "b" ? 4 : 3), tufts: 1 });
   f.cutBelow(0);
   return f.draw({ [M.WOOD]: rampHex(o.wood ?? "#5e4c3c"), [M.LEAF]: rampHex(o.leaf ?? "#4d7a30") }, { seed, unit: u, tone: { [M.LEAF]: 0.05 }, cavity: { [M.WOOD]: 1 }, contact: [3, 0.12] });
 }

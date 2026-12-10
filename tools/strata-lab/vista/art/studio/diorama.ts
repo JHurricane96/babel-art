@@ -96,7 +96,7 @@ const SCENES: Record<string, { ground: number[]; patches: Patch[] }> = {
   desert: {
     ground: [196, 168, 110],
     patches: [
-      { kind: "saguaro", n: 12, d: [18, 110], x: [-40, 40] },
+      { kind: "saguaro", n: 16, d: [14, 70], x: [-25, 25] },
       { kind: "shrub", n: 10, d: [20, 70], x: [-30, 30] },
       { kind: "boulder", n: 4, d: [20, 60], x: [-20, 20] },
       { kind: "stone", n: 12, d: [6, 35], x: [-12, 12] },
