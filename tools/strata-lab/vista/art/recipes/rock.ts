@@ -13,7 +13,8 @@ function stone(f: Form, R: () => number, x0: number, cy: number, z0: number, r: 
   const planes: { n: V3; d: number }[] = [];
   for (let k = 0; k < n; k++) {
     // Faces turned mostly up and toward the viewer (those are the ones seen).
-    const uu = R() * 1.5 - 0.45,
+    // (Every face leans back at least a little: a face standing upright makes a wall at the ground.)
+    const uu = 0.2 + R() * 0.85,
       t = R() * Math.PI * 2,
       s = Math.sqrt(Math.max(0, 1 - uu * uu)),
       nn = norm([s * Math.cos(t), uu, s * Math.sin(t) * 0.8 + 0.35]),
@@ -24,9 +25,14 @@ function stone(f: Form, R: () => number, x0: number, cy: number, z0: number, r: 
     planes.push({ n: bn, d: reach + bn[0] * x0 + bn[1] * cy + bn[2] * z0 });
   }
   // A box round it at 1.2 radii, so a few bold faces never run off far, and the flat bottom.
-  for (const [n, d] of [[[1, 0, 0], x0 + r[0] * 1.2], [[-1, 0, 0], -x0 + r[0] * 1.2], [[0, 1, 0], cy + r[1] * 1.2], [[0, 0, 1], z0 + r[2] * 1.2], [[0, 0, -1], -z0 + r[2] * 1.2], [[0, -1, 0], 0]] as [V3, number][])
-    planes.push({ n, d });
-  f.block(planes, M.ROCK, { group: g, bounds: [x0 - r[0] * 1.25, x0 + r[0] * 1.25, -1, cy + r[1] * 1.25] });
+  for (const [n0, k] of [[[1, 0.35, 0], 0], [[-1, 0.35, 0], 0], [[0, 1, 0], 1], [[0, 0.3, 1], 2], [[0, 0.3, -1], 2]] as [V3, number][]) {
+    const n = norm(n0),
+      reach = Math.hypot(n[0] * r[0], n[1] * r[1], n[2] * r[2]) * 1.15;
+    void k;
+    planes.push({ n, d: reach + n[0] * x0 + n[1] * cy + n[2] * z0 });
+  }
+  planes.push({ n: [0, -1, 0], d: 0 });
+  f.block(planes, M.ROCK, { group: g, bounds: [x0 - r[0] * 1.6, x0 + r[0] * 1.6, -1, cy + r[1] * 1.3] });
 }
 
 /** Cracks: a few dark lines, `u` px wide, wandering down from the top. */
