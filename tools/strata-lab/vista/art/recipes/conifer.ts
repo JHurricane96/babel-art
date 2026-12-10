@@ -49,14 +49,15 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
     leader = (R() - 0.5) * H * 0.04;
   const tiers = Math.round(sp.tiers + (S.key === "b" ? 2 : 0) + R() * 3 - open * 2),
     gap = (H * 0.9 - base) / tiers,
-    bumps = u * (S.key === "b" ? 3 : 2.5),
-    depth = S.key === "b" ? 0.8 : 0.55;
+    bumps = u * (S.key === "b" ? 4.5 : 4),
+    depth = S.key === "b" ? 0.6 : 0.4;
   for (let t = 0; t < tiers; t++) {
     const k = t / (tiers - 1),
       y = base + (H * 0.92 - base) * k ** 0.95,
       w = W * (1 - k) ** shape * (0.75 + 0.5 * R()) + H * 0.02,
       droop = gap * sp.droop * (0.9 + 0.5 * R()) * (1 - k * 0.5),
-      th = gap * (S.key === "c" ? 0.7 : 0.85),
+      // (Tiers thick enough to overlap the next: thin ones, gaps between, break into stripes when shrunk.)
+      th = gap * (sp.lift ? 1.05 : S.key === "c" ? 0.8 : 0.9),
       // Clusters along the tier, from the trunk out to each side, hanging lower toward the tips.
       // (Clusters spaced by their own width, so the tips never stand apart.)
       m = Math.max(1, Math.ceil(w / (th * 1.05)));

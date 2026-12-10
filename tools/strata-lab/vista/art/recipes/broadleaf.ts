@@ -100,7 +100,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
   }
   lobes.push([c[0] + (R() - 0.5) * r[0] * 0.3, c[1] + r[1] * 0.6, 0], [c[0], c[1] - r[1] * 0.05, r[2] * 0.55]);
   // Open crowns (birch) reach down to the forks, so the crown never hangs apart from its trunk.
-  if (loose > 0.4) for (const fk of forks) lobes.push([fk[0], fk[1] + H * 0.06, fk[2] + r[2] * 0.2]);
+  if (sp.droop) for (const fk of forks) lobes.push([fk[0], fk[1] + H * 0.06, fk[2] + r[2] * 0.2]);
   // The middle filled from the front (a crown is a volume, not a ring), less so when loose.
   const inner = 3 + Math.round(3 * (1 - loose));
   for (let k = 0; k < inner; k++) {
