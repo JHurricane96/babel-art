@@ -102,6 +102,7 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
     {
       seed,
       unit: u,
+      smooth: [M.LEAF],
       marks: { [M.WOOD]: barkMarks(sp.bark, u, H) },
       shadows: Math.round(H * 0.12),
       tex: { [M.WOOD]: barkTex(sp.bark), [M.LEAF]: [{ scale: [5, 3], amp: 0.04, oct: 2 }] },
@@ -148,6 +149,7 @@ export function pine(H: number, seed: number, o: { leaf?: string; wood?: string 
     {
       seed,
       unit: u,
+      smooth: [M.LEAF],
       marks: { [M.WOOD]: barkMarks("plates", u, H) },
       shadows: Math.round(H * 0.15),
       tex: { [M.WOOD]: barkTex("plates") },

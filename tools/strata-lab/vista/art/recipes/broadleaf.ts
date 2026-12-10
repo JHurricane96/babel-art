@@ -30,7 +30,7 @@ export const BROAD: Record<string, Broad> = {
   oak: { habits: { spread: 3, round: 2, lean: 2, twin: 1 }, bark: "furrow", girth: 0.05, leafSize: 0.06, per: 5, loose: 0.3, leaf: "#4a7428", wood: "#5a4636" },
   beech: { habits: { oval: 3, round: 2, twin: 1, vase: 1 }, bark: "smooth", girth: 0.04, leafSize: 0.055, per: 5, loose: 0.15, leaf: "#5d8a2e", wood: "#8a8478" },
   maple: { habits: { round: 3, oval: 1, lean: 1, vase: 1 }, bark: "fissure", girth: 0.042, leafSize: 0.06, per: 5, loose: 0.2, leaf: "#527c2a", wood: "#5e4c3e" },
-  birch: { habits: { oval: 3, lean: 2, twin: 2 }, bark: "birch", girth: 0.03, leafSize: 0.05, per: 5, loose: 0.45, droop: 0.6, leaf: "#86a23e", wood: "#e4e0d4" },
+  birch: { habits: { oval: 3, lean: 2, twin: 2 }, bark: "birch", girth: 0.038, leafSize: 0.05, per: 5, loose: 0.45, droop: 0.6, leaf: "#86a23e", wood: "#e4e0d4" },
   poplar: { habits: { column: 1 }, bark: "fissure", girth: 0.035, leafSize: 0.04, per: 4, loose: 0.2, leaf: "#5e8a30", wood: "#8a8478" },
 };
 
@@ -81,7 +81,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
   if (stems === 2) f.tube([0, 0, 0], [0, split, 0], tr * 1.25, tr * 1.1, M.WOOD);
   for (let k = 0; k < stems; k++) {
     const sx = stems === 1 ? 0 : (k ? 1 : -1) * tr * 0.45,
-      top: V3 = [lean * 0.6 + (stems === 1 ? 0 : (k ? 1 : -1) * rx * 0.35), stems === 1 ? forkY : H * (0.35 + 0.1 * R()), (R() - 0.5) * tr];
+      top: V3 = [lean * 0.6 + (stems === 1 ? 0 : (k ? 1 : -1) * rx * (sp.droop ? 0.22 : 0.35)), stems === 1 ? forkY : H * (0.35 + 0.1 * R()), (R() - 0.5) * tr];
     limb(f, [sx, stems === 1 ? 0 : split * 0.7, 0], top, tr * (stems === 1 ? 1.1 : 0.85), tr * 0.7, 0.03 * (R() - 0.3));
     forks.push(top);
   }
@@ -152,6 +152,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
     {
       seed,
       unit: u,
+      smooth: [M.LEAF],
       marks: { [M.WOOD]: barkMarks(sp.bark, u, H) },
       shadows: Math.round(H * 0.2),
       tex: { [M.WOOD]: barkTex(sp.bark) },

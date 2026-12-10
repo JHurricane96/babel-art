@@ -103,6 +103,8 @@ export interface DrawOpts {
   cavity?: Record<number, number>;
   /** Materials whose face edges catch the light. */
   ridges?: number[];
+  /** Materials whose outline is smoothed of spikes and necks narrower than 2 units first. */
+  smooth?: number[];
   /** Darker toward the ground: [height in units, light taken at the foot]. */
   contact?: [number, number];
 }
@@ -422,6 +424,7 @@ export class Form {
       bands = S.bands,
       u = Math.max(1, o.unit ?? 1),
       seed = o.seed ?? 1;
+    if (o.smooth) this.smoothEdges(new Set(o.smooth), Math.max(1, Math.round(u)));
     for (let i = 0; i < N; i++) {
       const m = this.mat[i];
       if (!m) continue;
@@ -477,6 +480,54 @@ export class Form {
       if (drop) out[i] = Math.max(1, shade[i] - Math.min(k, drop));
     }
     shade.set(out);
+  }
+  /** Smooth the outline of these materials: take away anything narrower than about 2r px that
+   * sticks out (an opening: erode by r, grow back by r). A spike or a thin neck a pixel or two wide
+   * comes and goes when a big drawing is shrunk by whole rows and columns, so the sprite seems to
+   * jump in height or shed specks. */
+  smoothEdges(mats: Set<number>, r: number) {
+    const w = this.w,
+      h = this.h,
+      N = w * h,
+      disc: [number, number][] = [];
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.5) disc.push([x, y]);
+    // Kept centres: every pixel of the disc round them drawn (any material).
+    const core = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      if (!mats.has(this.mat[i])) continue;
+      const x = i % w,
+        y = (i - x) / w;
+      let full = true;
+      for (const [dx, dy] of disc) {
+        const X = x + dx,
+          Y = y + dy;
+        if (X < 0 || Y < 0 || X >= w || Y >= h || !this.mat[Y * w + X]) {
+          full = false;
+          break;
+        }
+      }
+      if (full) core[i] = 1;
+    }
+    // Grown back: a pixel of these materials stays if a kept centre lies within r of it.
+    const keep = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      if (!core[i]) continue;
+      const x = i % w,
+        y = (i - x) / w;
+      for (const [dx, dy] of disc) {
+        const X = x + dx,
+          Y = y + dy;
+        if (X >= 0 && Y >= 0 && X < w && Y < h) keep[Y * w + X] = 1;
+      }
+    }
+    for (let i = 0; i < N; i++)
+      if (mats.has(this.mat[i]) && !keep[i]) {
+        this.mat[i] = 0;
+        this.z[i] = -Infinity;
+        this.piece[i] = -1;
+        this.grp[i] = -1;
+        this.facet[i] = -1;
+      }
   }
   /** Ridges: where two flat faces meet, the edge of the one turned more to the light a shade lighter
    * for a unit's width (the way a stone's edges catch the light). */
