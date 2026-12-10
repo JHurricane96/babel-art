@@ -1,0 +1,211 @@
+// Review shots: a pinned day's world (the same world every time, so rounds compare like with like),
+// shot as a visitor sees it at each place on the journey, wide (the camera's own choice) and close
+// behind the party. Then strips of frames in motion: walking (with the blocks that changed in a way
+// no small shift explains outlined in red: pops, flicker), at 100x, and in the seconds after a seek
+// (things missing or arriving late). Each shot whole (980 x 637, the wall's art pixels) and its
+// foreground twice the size; a contact sheet; an index. What the tester
+// (.claude/agents/vista-tester.md) looks at. Each round: the pinned day, and a fresh one
+// (seed=<another day> stops=3), so nothing is tuned to the same frames.
+//
+//   run.mjs lookbook [seed=20261127] [stops=8] [strips=1] [tag=now]     -> OUT/lookbook-TAG/
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { png } from "../lib.mjs";
+
+export const page = (args) => `world:${args.seed ?? 20261127}`;
+const W = 980,
+  H = 637,
+  BS = 8,
+  // The foreground: the middle half across, the lower half down.
+  FG = [245, 318, 490, 319];
+/** The 8 x 8 blocks (their top-left pixel index) whose change from `a` to `b` no whole-pixel shift
+ * of up to 4 across and 2 down or up explains (12 or more of its 64 pixels still differ): pops,
+ * flicker, things appearing; motion alone leaves none. As main.ts's `unexplained`, per block. */
+function unexplainedBlocks(a, b) {
+  const A = new Uint32Array(a.buffer, a.byteOffset, W * H),
+    B = new Uint32Array(b.buffer, b.byteOffset, W * H),
+    out = [];
+  for (let by = 0; by + BS <= H; by += BS)
+    for (let bx = 0; bx + BS <= W; bx += BS) {
+      let best = BS * BS;
+      for (let sy = -2; sy <= 2 && best >= 12; sy++)
+        for (let sx = -4; sx <= 4 && best >= 12; sx++) {
+          if (bx + sx < 0 || by + sy < 0 || bx + sx + BS > W || by + sy + BS > H) continue;
+          let m = 0;
+          for (let y = 0; y < BS && m < best; y++)
+            for (let x = 0; x < BS; x++) if (B[(by + y) * W + bx + x] !== A[(by + y + sy) * W + bx + x + sx]) m++;
+          best = Math.min(best, m);
+        }
+      if (best >= 12) out.push(by * W + bx);
+    }
+  return out;
+}
+/** A red square round the block at pixel index `b`. */
+function outline(img, b) {
+  const bx = b % W,
+    by = Math.floor(b / W);
+  for (let k = 0; k < BS; k++)
+    for (const [x, y] of [[bx + k, by], [bx + k, by + BS - 1], [bx, by + k], [bx + BS - 1, by + k]]) img.set([255, 0, 0, 255], (y * W + x) * 4);
+}
+
+export default async ({ page, args, log, out }) => {
+  const tag = String(args.tag ?? "now"),
+    dir = dirname(out(`lookbook-${tag}/x`)),
+    shots = [];
+  // (A fresh folder: a reused tag left an earlier round's shots beside this one's.)
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const settle = async () => {
+    await page.waitForFunction(() => !window.vista.building, null, { timeout: 0, polling: 200 });
+    await page.evaluate(() => {
+      window.vista.coverNow();
+      for (let k = 0; k < 20; k++) window.vista.step(1 / 30, false);
+    });
+  };
+  const shoot = async (name, note) => {
+    const r = await page.evaluate(() => {
+      const v = window.vista;
+      v.step(1 / 30, true);
+      const a = v.readArt();
+      let s = "";
+      for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192));
+      return { b64: btoa(s), place: v.place, s: Math.round(v.state().s), mode: v.state().current };
+    });
+    const raw = Buffer.from(r.b64, "base64"),
+      img = new Uint8Array(W * H * 4);
+    for (let y = 0; y < H; y++) img.set(raw.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+    const fg = new Uint8Array(FG[2] * FG[3] * 4);
+    for (let y = 0; y < FG[3]; y++) fg.set(img.subarray(((FG[1] + y) * W + FG[0]) * 4, ((FG[1] + y) * W + FG[0] + FG[2]) * 4), y * FG[2] * 4);
+    const file = `${String(shots.length + 1).padStart(2, "0")}-${name}.png`,
+      zoom = file.replace(".png", "-near.png");
+    png(`${dir}/${file}`, W, H, img, 1);
+    png(`${dir}/${zoom}`, FG[2], FG[3], fg, 2);
+    shots.push({ file, zoom, name, note, biome: r.place, s: r.s, camera: r.mode, img });
+    log(`${file}: ${r.place}, ${r.s} m, ${r.mode} (${note})`);
+  };
+  const places = await page.evaluate(() => {
+    const v = window.vista;
+    v.paused = false;
+    v.speed = 1;
+    return v.places;
+  });
+  const stops = Math.min(places.length, Number(args.stops ?? 8));
+  for (let i = 0; i < stops; i++) {
+    await page.evaluate((i) => {
+      window.vista.setMode("auto");
+      window.vista.jump(i);
+    }, i);
+    await settle();
+    await shoot(`place${i + 1}-wide`, `at ${places[i]}, the camera's own choice`);
+    await page.evaluate(() => {
+      window.vista.setMode("trail");
+      for (let k = 0; k < 10; k++) window.vista.step(1 / 30, false);
+    });
+    await shoot(`place${i + 1}-close`, `at ${places[i]}, close behind the party`);
+  }
+  // Strips in motion. Walking: consecutive frames at 1x at two places, and the last with the
+  // 8 x 8 blocks outlined that changed in a way no shift of up to 4 px across and 2 down explains.
+  const strips = [];
+  const strip = async (name, note, times, prep) => {
+    await prep();
+    const frames = [];
+    let t = 0;
+    for (const at of times) {
+      await page.evaluate((dt) => {
+        for (let k = 0; k < Math.round(dt * 30) - 1; k++) window.vista.step(1 / 30, false);
+      }, at - t);
+      t = at;
+      await shoot(`${name}-${String(frames.length + 1)}`, `${note}, ${at.toFixed(2)} s in`);
+      frames.push(shots[shots.length - 1]);
+    }
+    for (const f of frames) f.strip = name;
+    strips.push({ name, note, frames: frames.map((f) => f.file) });
+    return frames;
+  };
+  if (args.strips ?? 1) {
+    for (const i of [0, 2].filter((i) => i < stops)) {
+      const fr = await strip(`walk${i + 1}`, `walking at 1x at ${places[i]}`, [0.033, 0.067, 0.1, 0.133, 0.167, 0.2], async () => {
+        await page.evaluate((i) => {
+          window.vista.setMode("auto");
+          window.vista.speed = 1;
+          window.vista.jump(i);
+        }, i);
+        await settle();
+      });
+      // Where frame to frame change is not motion: outlined on the last frame.
+      const last = Uint8Array.from(fr[fr.length - 1].img),
+        flagged = new Set();
+      for (let k = 1; k < fr.length; k++) for (const b of unexplainedBlocks(fr[k - 1].img, fr[k].img)) flagged.add(b);
+      for (const b of flagged) outline(last, b);
+      const file = fr[fr.length - 1].file.replace(".png", "-changes.png");
+      png(`${dir}/${file}`, W, H, last, 1);
+      strips[strips.length - 1].changes = { file, blocks: flagged.size };
+      log(`${file}: ${flagged.size} blocks changed in a way no small shift explains`);
+    }
+    // At speed and after a seek, what a viewer sees depends on time: the workers build land at
+    // their own pace, while a frame here takes seconds to draw. So the page is moved on at real-time
+    // pace (a frame every 33 ms, not drawn) and only then drawn; and each time after a seek is a
+    // seek of its own, 2 km further each time, so nothing comes from what an earlier one built.
+    const play = async (seconds) => {
+      for (let k = 0; k < Math.round(seconds * 30); k++) {
+        const t0 = Date.now();
+        await page.evaluate(() => window.vista.step(1 / 30, false));
+        await new Promise((r) => setTimeout(r, Math.max(0, 33 - (Date.now() - t0))));
+      }
+    };
+    const timed = async (name, note, times, start, onward = false) => {
+      const frames = [];
+      let total = 0;
+      for (const [k, t] of times.entries()) {
+        await start(k);
+        await play(t);
+        total = onward ? total + t : t;
+        await shoot(`${name}-${k + 1}`, `${note}, ${total} s in (real time)`);
+        frames.push(shots[shots.length - 1]);
+      }
+      for (const f of frames) f.strip = name;
+      strips.push({ name, note, frames: frames.map((f) => f.file) });
+    };
+    await page.evaluate(() => {
+      const v = window.vista;
+      v.setMode("auto");
+      v.speed = 1;
+      v.jump(0);
+    });
+    await settle();
+    // A second of play at 100x before each frame, each from where the last left off.
+    await timed("fast", "walking at 100x", [1, 1, 1], async (k) => {
+      if (k === 0) await page.evaluate(() => (window.vista.speed = 100));
+    }, true);
+    await page.evaluate(() => (window.vista.speed = 1));
+    await timed("seek", "after a 2 km seek", [0.1, 0.5, 1, 2], async () => {
+      await page.evaluate(() => window.vista.setS(window.vista.state().s + 2000));
+    });
+  }
+  // Contact sheets, every shot at half size: the places three across (sheet.png), and each strip in
+  // a row of its own (STRIP-strip.png).
+  const halves = (list, cols, file) => {
+    const tw = W / 2,
+      th = Math.round(H / 2),
+      pad = 4,
+      rows = Math.ceil(list.length / cols),
+      SW = cols * (tw + pad) + pad,
+      SH = rows * (th + pad) + pad,
+      sheet = new Uint8Array(SW * SH * 4).fill(30);
+    list.forEach((sh, k) => {
+      const x0 = pad + (k % cols) * (tw + pad),
+        y0 = pad + Math.floor(k / cols) * (th + pad);
+      for (let y = 0; y < th; y++)
+        for (let x = 0; x < tw; x++) {
+          const s = (y * 2 * W + x * 2) * 4;
+          sheet.set([sh.img[s], sh.img[s + 1], sh.img[s + 2], 255], ((y0 + y) * SW + x0 + x) * 4);
+        }
+    });
+    png(`${dir}/${file}`, SW, SH, sheet, 1);
+  };
+  halves(shots.filter((s) => !s.strip), 3, "sheet.png");
+  for (const st of strips) halves(shots.filter((s) => s.strip === st.name), st.frames.length, `${st.name}-strip.png`);
+  const index = shots.map(({ img, ...rest }) => rest);
+  writeFileSync(`${dir}/index.json`, JSON.stringify({ seed: args.seed ?? 20261127, shots: index, strips }, null, 1));
+  return { dir, shots: shots.length, sheet: `${dir}/sheet.png` };
+};

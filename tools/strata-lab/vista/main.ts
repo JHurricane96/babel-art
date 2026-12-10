@@ -1657,8 +1657,10 @@ function pump() {
     w.postMessage(j.msg);
   }
 }
+// Today's world; or, for review shots that compare like with like, a given day's (?seed=YYYYMMDD).
 const today = new Date(),
-  SEED = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+  seedAsked = new URLSearchParams(location.search).get("seed"),
+  SEED = seedAsked && /^\d{8}$/.test(seedAsked) ? Number(seedAsked) : today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
 let worldProgress = 0;
 for (let k = 0; k < nW; k++) {
   const w = new Worker(workerUrl);
