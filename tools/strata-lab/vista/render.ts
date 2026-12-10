@@ -138,6 +138,12 @@ int biomeRamp(int gi, vec2 xz, int which) {
   int b = int(kindTex(gi, xz).g * 255.0 + 0.5);
   return b == 255 ? -1 : uBiome0 + b * 3 + which;
 }
+// Steep scree shows the rock's beds, judged over 16 m and fraying with the ground's other edges:
+// judged where it is drawn, its edge followed every gully down the slope, in teeth.
+bool faceAt(int gi, vec2 xz) {
+  vec4 nm = inside(uG1, xz) ? nrmAt(1, xz) : nrmAt(gi, xz);
+  return length(nm.rg * 2.0 - 1.0) > 0.62;
+}
 vec3 pal(int ramp, float tone) { return texelFetch(uPal, ivec2(clamp(int(floor(tone)), 0, 5), ramp), 0).rgb; }
 void main() {
   float d = max(vZ, 1.0);
@@ -206,9 +212,11 @@ void main() {
       pat = 0.7 * bn(Q, 3.0, s, 10u) + 0.7 * bn(Q, 0.45, s, 11u) + 0.4 * bn(Q, 0.12, s, 12u);
       light = light * 0.72 - 0.05;
     }
-  } else if (k == 4 || (k == 5 && steep)) { // rock: its beds, uneven, some standing out as ledges
+  } else if (k == 4 || (k == 5 && faceAt(gi, P.xz + warp))) { // rock: its beds, uneven, some standing out as ledges
     float yw = P.y + 0.06 * P.x - 0.045 * P.z + 9.0 * (vnoise(P.xz / 320.0, 13u) - 0.5);
     yw += 2.2 * sin(yw / 6.3) + 1.4 * sin(yw / 2.9 + 1.7) + 1.5 * (vnoise(vec2(u, P.y) / 18.0, 36u) - 0.5);
+    // A bed's edge wavers a little (close to a flat face, one ran across the frame as a straight seam).
+    yw += 0.8 * (vnoise(vec2(u, P.y) / 3.0, 40u) - 0.5);
     float bt = 4.5, bi = floor(yw / bt), bf = fract(yw / bt);
     float bh = hashf(ivec2(int(bi), 3), 5u), ledge = hashf(ivec2(int(bi), 4), 37u);
     ramp = bh < 0.45 ? 6 : bh < 0.78 ? 8 : bh < 0.97 ? 7 : 9;
@@ -253,7 +261,11 @@ void main() {
     ramp = 15;
     pat = 1.0 * (hashf(ti, 31u) - 0.5) * clamp(0.3 / s - 0.5, 0.0, 1.0) + 0.5 * bn(Q, 2.0, s, 32u);
   }
-  float tone = light * 5.0 + 0.3 + pat + dith * 0.9;
+  // On grass the light eases into the top of the ramp, so the pattern still shows on the brightest
+  // of it (a sunlit crest went past it, to one flat colour in a band with straight edges).
+  float lit = light * 5.0 + 0.3;
+  if (k <= 1 && lit > 4.4) lit = 4.4 + 0.6 * (1.0 - exp((4.4 - lit) / 0.6));
+  float tone = lit + pat + dith * 0.9;
   vec3 c = pal(ramp, tone);
   // (Water hazes smoothly: on a flat lake a band's edge read as a seam across it.)
   oColor = vec4(mix(c, uHaze, hazeAt(d, uBands > 0.5 && k != 7 && k != 8)), 1.0);

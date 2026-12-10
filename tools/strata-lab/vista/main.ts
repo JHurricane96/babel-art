@@ -5,7 +5,7 @@ import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { BIOMES as BIOME_MAP, ROCKS } from "../../../engine/strata/world2d";
 import { G, type LandData, biomeAt, ground, groundKind, land, rockAt, setLand, worldSize } from "./land";
 import { type Journey, append, planJourney, refine } from "./journey";
-import { FINE, type GridSpec, GRIDS, KIND, ROUTE, TREE_KINDS, along, cumulative, mulberry } from "./common";
+import { FINE, type GridSpec, GRIDS, KIND, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry } from "./common";
 import { M } from "../../../engine/strata/world";
 import { hex, rampOf, shiftColor } from "./color";
 import { HMAX, type Plan, type SlotPack } from "./pack";
@@ -399,6 +399,8 @@ function hiddenFrom(c: { x: number; y: number; z: number; yaw: number }) {
       for (let i = treeStart[b]; i < treeStart[b + 1]; i++) near.push(i);
     }
   let hid = 0;
+  const cells = solidCells(),
+    seen = new Set<number>();
   for (const [px, py, pz] of pts) {
     const ex = px - c.x,
       ez = pz - c.z,
@@ -426,9 +428,41 @@ function hiddenFrom(c: { x: number; y: number; z: number; yaw: number }) {
         break;
       }
     }
-    // The land in between.
+    // Rocks, shrubs and cacti in the last 25 m before them (from the 16 m cells along the way, and
+    // either side of it).
+    const len = Math.hypot(ex, ez);
+    for (let a = 0; a <= 26 && !blocked; a += 4) {
+      const t0 = Math.max(0, 1 - a / len);
+      for (const side of [-2.5, 0, 2.5]) {
+        if (blocked) break;
+        const k = Math.floor((c.x + ex * t0 + rx * side) / SOLID_CELL) * 100003 + Math.floor((c.z + ez * t0 + rz * side) / SOLID_CELL);
+        for (const i of cells.get(k) ?? []) {
+          if (seen.has(i)) continue;
+          seen.add(i);
+          const tx = lastCover[i] - c.x,
+            tz = lastCover[i + 2] - c.z,
+            dT = tx * fx + tz * fz;
+          if (dT < 3 || dT > dP - 0.4) continue;
+          const t = dT / dP,
+            h = lastCover[i + 3],
+            ry = c.y + t * (py - c.y) - lastCover[i + 1],
+            du = t * lP - (tx * rx + tz * rz);
+          if (ry > 0.05 * h && ry < 0.9 * h && Math.abs(du) < (isRock(lastCover[i + 4]) ? 0.5 : 0.4) * h) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+    }
+    seen.clear();
+    // The land in between, and closely in the last 7 m (a crest just in front of them).
     for (let k = 1; k < 12 && !blocked; k++) {
       const t = k / 12;
+      if (surfaceAt(c.x + ex * t, c.z + ez * t) > c.y + t * (py - c.y)) blocked = true;
+    }
+    for (const a of [1, 2, 3.5, 5, 7]) {
+      const t = 1 - a / len;
+      if (blocked || t <= 0) break;
       if (surfaceAt(c.x + ex * t, c.z + ez * t) > c.y + t * (py - c.y)) blocked = true;
     }
     if (blocked) hid++;
@@ -551,7 +585,47 @@ function frameStats(c: { x: number; y: number; z: number; yaw: number; hz?: numb
   // (Cover, unless the camera stands so high that the foot of anything within 4.5 m is below the
   // frame.)
   if (hz + (F * (c.y - surfaceMax(c.x, c.z, 5))) / 4.5 < ART_H) look(lastCover, 3, 1.5);
-  return { partyIn: inFrame / n, hidden: hiddenFrom(c), sky, nearLand, nearBig, biggest, crowded };
+  // Rocks drawn well past their biggest drawing (in big, blown-up pixels), as the crowns above.
+  let blown = 0;
+  const near: number[] = [],
+    G = solidCells();
+  for (let gz = Math.floor(c.z / SOLID_CELL) - 1; gz <= Math.floor(c.z / SOLID_CELL) + 1; gz++)
+    for (let gx = Math.floor(c.x / SOLID_CELL) - 1; gx <= Math.floor(c.x / SOLID_CELL) + 1; gx++) near.push(...(G.get(gx * 100003 + gz) ?? []));
+  for (const i of near) {
+    const slot = lastCover[i + 4];
+    if (!isRock(slot)) continue;
+    const dx = lastCover[i] - c.x,
+      dz = lastCover[i + 2] - c.z,
+      vz = dx * fx + dz * fz;
+    if (vz < 3 || vz > 60) continue;
+    const px = (lastCover[i + 3] * F) / vz;
+    if (px < 1.5 * (PLANS[slot]?.K ?? 256)) continue;
+    const col = ART_W / 2 + (F * (dx * rx + dz * rz)) / vz,
+      foot = hz - (F * (lastCover[i + 1] - c.y)) / vz;
+    if (col < -px * 0.5 || col > ART_W + px * 0.5 || foot - px > ART_H || foot < 0) continue;
+    blown++;
+  }
+  return { partyIn: inFrame / n, hidden: hiddenFrom(c), sky, nearLand, nearBig, biggest, crowded, blown };
+}
+/** The solid things in the frame's cover (rocks, shrubs and cacti; not grasses, which the party
+ * shows through) by 16 m cells, as indices into it: for frameStats (no rock is blown up past one and
+ * a half times its biggest drawing further than about 15 m from the camera: a crag 5 m tall, drawn
+ * up to 192 px) and hiddenFrom. Made again when the cover is. */
+const SOLID_CELL = 16;
+let solidGrid = new Map<number, number[]>(),
+  solidGridOf: Float32Array | null = null;
+function solidCells() {
+  if (solidGridOf === lastCover) return solidGrid;
+  solidGrid = new Map();
+  solidGridOf = lastCover;
+  for (let i = 0; i < lastCover.length; i += 6) {
+    if (!SLOT_SOLID[lastCover[i + 4]]) continue;
+    const k = Math.floor(lastCover[i] / SOLID_CELL) * 100003 + Math.floor(lastCover[i + 2] / SOLID_CELL),
+      l = solidGrid.get(k);
+    if (l) l.push(i);
+    else solidGrid.set(k, [i]);
+  }
+  return solidGrid;
 }
 /** Trees drawn this near can be blown up past their tallest drawing (crowns in the camera's face:
  * see frameStats); the frame's grid for how much of it they fill. */
@@ -567,9 +641,9 @@ const treeNear = (c: { x: number; y: number; z: number }) => (c.y - surfaceAt(c.
 const treeFade = (c: { x: number; y: number; z: number }) => (c.y - surfaceAt(c.x, c.z) < 9 ? 0.3 : 5);
 /** How good a view is, for choosing between camera spots: the party in frame and seen, some sky,
  * no land, crowns or anything big in the camera's face (crowns blown up in the face are worse
- * than the party hidden under a canopy seen from above). */
+ * than the party hidden under a canopy seen from above), and no rocks blown up. */
 const viewScore = (st: ReturnType<typeof frameStats>) =>
-  st.partyIn * 3 - st.hidden * 3 + Math.min(st.sky, 0.3) * 6 - (st.sky < 0.06 ? 3 : 0) - Math.max(0, st.nearLand - 0.4) * 4 - Math.min(2, st.nearBig) * 2.5 - Math.max(0, st.crowded - 0.2) * 10 - (st.crowded > 0.4 ? 3 : 0);
+  st.partyIn * 3 - st.hidden * 3 + Math.min(st.sky, 0.3) * 6 - (st.sky < 0.06 ? 3 : 0) - Math.max(0, st.nearLand - 0.4) * 4 - Math.min(2, st.nearBig) * 2.5 - Math.max(0, st.crowded - 0.2) * 10 - (st.crowded > 0.4 ? 3 : 0) - Math.min(2, st.blown) * 1.5;
 /** A poor view: worth looking for a better one. */
 const poorView = (st: ReturnType<typeof frameStats>) => st.partyIn < 0.6 || st.hidden > 0.6 || st.sky < 0.06 || st.nearLand > 0.55 || st.nearBig > 0 || st.crowded > 0.4;
 /** Where Follow would put the camera looking along yaw: `depth` back from the party (its usual
@@ -955,6 +1029,9 @@ function maskHit(m: Uint8Array, u: number, v: number, th: number) {
 const SLOT_KIND = DEFS.map((d) => d.name.split(" ")[0]),
   SLOT_ROCK = SLOT_KIND.map((k) => ROCK_KINDS.some((r) => r.kind === k));
 const isRock = (slot: number) => SLOT_ROCK[slot];
+/** What hides the party when it stands in front of them: rocks, shrubs and cacti, not grasses. */
+const SOLID_PLANTS = ["sage", "heather", "cushion", "saguaro", "barrel", "pricklypear"],
+  SLOT_SOLID = SLOT_KIND.map((k, slot) => SLOT_ROCK[slot] || k.startsWith("shrub") || SOLID_PLANTS.includes(k));
 /** What takes its colour from the place: grass (and grasses' and flowers' stems and leaves, and
  * moss) from the biome's grass; bushes, sage, rosettes and ferns from its leaves; flowers from its
  * bloom, each plant one of 16 colours (see buildSprites). */
@@ -1433,6 +1510,16 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
       b = FINE_B[ri];
       kd = FINE_K[ri];
       y = heightIn(0, x, z);
+      // What grows here comes from the biome up to 10 m to one side, so two biomes' plants mix over
+      // 20 m where they meet (taken where each stood, one stopped and the other began along a line).
+      const qx = Math.floor(x * 64),
+        qz = Math.floor(z * 64),
+        bx = x + (hash2(qx, qz, 51) + hash2(qx, qz, 52) - 1) * 10,
+        bz = z + (hash2(qx, qz, 53) + hash2(qx, qz, 54) - 1) * 10;
+      if (inside(0, bx, bz)) {
+        const bj = FINE_B[Math.round((bz - FINE.z0) / FINE.cell) * FINE.n + Math.round((bx - FINE.x0) / FINE.cell)];
+        if (bj !== 255 && b !== 255) b = bj;
+      }
     } else {
       lat ??= latticeKinds(tx, tz);
       const li = Math.min(3, Math.floor((z - tz * TILE) / 8)) * 4 + Math.min(3, Math.floor((x - tx * TILE) / 8));
