@@ -399,8 +399,7 @@ function hiddenFrom(c: { x: number; y: number; z: number; yaw: number }) {
       for (let i = treeStart[b]; i < treeStart[b + 1]; i++) near.push(i);
     }
   let hid = 0;
-  const cells = solidCells(),
-    seen = new Set<number>();
+  const cells = solidCells();
   for (const [px, py, pz] of pts) {
     const ex = px - c.x,
       ez = pz - c.z,
@@ -430,7 +429,9 @@ function hiddenFrom(c: { x: number; y: number; z: number; yaw: number }) {
     }
     // Rocks, shrubs and cacti in the last 25 m before them (from the 16 m cells along the way, and
     // either side of it).
-    const len = Math.hypot(ex, ez);
+    // (Each sprite once per point: the samples along the way share cells.)
+    const len = Math.hypot(ex, ez),
+      seen = new Set<number>();
     for (let a = 0; a <= 26 && !blocked; a += 4) {
       const t0 = Math.max(0, 1 - a / len);
       for (const side of [-2.5, 0, 2.5]) {
@@ -2980,6 +2981,14 @@ Object.assign(window, {
         out: number[] = [];
       for (let k = 0; k < t.length; k += 8) out.push(t[k], t[k + 1], t[k + 2], t[k + 3], t[k + 4], t[k + 5], t[k + 6]);
       return { trees: out, T: PLANS.map((p) => p?.T ?? 0), K: PLANS.map((p) => p?.K ?? 0) };
+    },
+    /** The land as made (per world cell: heights, water), and at a point the ground's height, its
+     * water's level (-1e9 for none), which water (0 none, 1 lake, 2 sea, 3 river) and how far the
+     * nearest river's channel is (its edge 0, negative inside). */
+    land: () => land(),
+    groundAt: (x: number, z: number) => {
+      const h = ground(x, z);
+      return [h, G.level, G.level < h ? 0 : G.lake ? 1 : G.sea ? 2 : 3, G.river - G.rw];
     },
     /** The ground as drawn for the last frame (its terrain patches) at each point [x, z, ..]: its
      * height, and the spacing of the patch's vertices there (0 where no patch is drawn). */
