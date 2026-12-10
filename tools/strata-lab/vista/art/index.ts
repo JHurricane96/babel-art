@@ -7,7 +7,7 @@
 import type { Img } from "../draw";
 import { LEAF_HEX } from "../trees";
 import { broadleaf } from "./recipes/broadleaf";
-import { conifer } from "./recipes/conifer";
+import { conifer, pine } from "./recipes/conifer";
 import { bush } from "./recipes/bush";
 import { saguaro } from "./recipes/cactus";
 import { flower, grass } from "./recipes/herb";
@@ -19,11 +19,15 @@ export interface Recipe {
   draw(H: number, seed: number, variant: number): Img;
 }
 export const RECIPES: Record<string, Recipe> = {
-  oak: { draw: (H, s) => broadleaf(H, s, { leaf: LEAF_HEX.oak }) },
-  beech: { draw: (H, s) => broadleaf(H, s, { leaf: LEAF_HEX.beech }) },
-  maple: { draw: (H, s) => broadleaf(H, s, { leaf: LEAF_HEX.maple }) },
-  spruce: { draw: (H, s) => conifer(H, s, { leaf: LEAF_HEX.spruce }) },
-  fir: { draw: (H, s) => conifer(H, s, { leaf: LEAF_HEX.fir }) },
+  oak: { draw: (H, s) => broadleaf(H, s, { species: "oak", leaf: LEAF_HEX.oak }) },
+  beech: { draw: (H, s) => broadleaf(H, s, { species: "beech", leaf: LEAF_HEX.beech }) },
+  maple: { draw: (H, s) => broadleaf(H, s, { species: "maple", leaf: LEAF_HEX.maple }) },
+  birch: { draw: (H, s) => broadleaf(H, s, { species: "birch", leaf: LEAF_HEX.birch }) },
+  poplar: { draw: (H, s) => broadleaf(H, s, { species: "poplar", leaf: LEAF_HEX.poplar }) },
+  spruce: { draw: (H, s) => conifer(H, s, { species: "spruce", leaf: LEAF_HEX.spruce }) },
+  fir: { draw: (H, s) => conifer(H, s, { species: "fir", leaf: LEAF_HEX.fir }) },
+  larch: { draw: (H, s) => conifer(H, s, { species: "larch", leaf: LEAF_HEX.larch }) },
+  pine: { draw: (H, s) => pine(H, s, { leaf: LEAF_HEX.pine }) },
   shrub: { draw: (H, s) => bush(H, s) },
   shrub2: { draw: (H, s) => bush(H, s + 23) },
   grass: { draw: (H, s) => grass(H, s) },

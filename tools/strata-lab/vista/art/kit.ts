@@ -52,6 +52,12 @@ function atan2(y: number, x: number) {
   if (x < 0) r = 3.14159274 - r;
   return y < 0 ? -r : r;
 }
+const DIRS4 = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
 /** A seeded hash in [0, 1) of integers. */
 export function hash(x: number, y: number, s: number) {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x9e3779b1);
@@ -222,8 +228,13 @@ export class Form {
         q = 1 - d2 / (k * k);
       if (q < 0) return;
       const dz = Math.sqrt(q),
-        [nx, ny, nz] = norm([dx / r[0], dy / r[1], dz / r[2]]);
-      this.put(i, c[2] + r[2] * dz, nx, ny, nz, m, o.group ?? -1, p);
+        ax = dx / r[0],
+        ay = dy / r[1],
+        az = dz / r[2],
+        l = Math.hypot(ax, ay, az) || 1,
+        z = c[2] + r[2] * dz;
+      if (z <= this.z[i]) return;
+      this.put(i, z, ax / l, ay / l, az / l, m, o.group ?? -1, p);
     });
     return p;
   }
@@ -434,15 +445,24 @@ export class Form {
    * groove, where a limb leaves the trunk) a shade or two darker, by material. */
   cavity(shade: Uint8Array, u: number, by: Record<number, number>) {
     const out = shade.slice(),
-      dirs = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
+      w = this.w,
+      h = this.h,
+      // Sixteen samples: eight directions at 1.5 and 3 units, as whole-pixel offsets.
+      offs: [number, number, number][] = [];
+    for (const d of [1.5 * u, 3 * u]) for (let k = 0; k < 8; k++) offs.push([Math.round(Math.cos((k * Math.PI) / 4) * d), Math.round(Math.sin((k * Math.PI) / 4) * d), d * 0.7]);
     for (let i = 0; i < shade.length; i++) {
-      const m = this.mat[i],
-        k = by[m];
+      const k = by[this.mat[i]];
       if (!k) continue;
+      const x = i % w,
+        y = (i - x) / w,
+        zi = this.z[i];
       let occ = 0;
-      for (const d of [1.5 * u, 3 * u]) for (const [dx, dy] of dirs) {
-        const j = this.step(i, dx, dy, d);
-        if (j >= 0 && this.mat[j] && this.z[j] - this.z[i] > d * 0.7) occ++;
+      for (const [dx, dy, lim] of offs) {
+        const X = x + dx,
+          Y = y + dy;
+        if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        const j = Y * w + X;
+        if (this.mat[j] && this.z[j] - zi > lim) occ++;
       }
       const drop = occ >= 9 ? 2 : occ >= 5 ? 1 : 0;
       if (drop) out[i] = Math.max(1, shade[i] - Math.min(k, drop));
@@ -453,22 +473,32 @@ export class Form {
    * for a unit's width (the way a stone's edges catch the light). */
   ridges(shade: Uint8Array, light: Light, u: number, mats: Set<number>) {
     const out = shade.slice(),
-      lam = (i: number) => dot([this.n[i * 3], this.n[i * 3 + 1], this.n[i * 3 + 2]], light.dir);
+      w = this.w,
+      h = this.h,
+      L = light.dir,
+      lam = new Float32Array(shade.length);
+    for (let i = 0; i < shade.length; i++) if (this.facet[i] >= 0) lam[i] = this.n[i * 3] * L[0] + this.n[i * 3 + 1] * L[1] + this.n[i * 3 + 2] * L[2];
     for (let i = 0; i < shade.length; i++) {
       const f = this.facet[i];
       if (f < 0 || !mats.has(this.mat[i]) || shade[i] < 2) continue;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        let hit = false;
-        for (let s = 1; s <= u && !hit; s++) {
-          const j = this.step(i, dx, dy, s);
-          if (j >= 0 && this.facet[j] >= 0 && this.facet[j] !== f && this.piece[j] === this.piece[i] && lam(i) > lam(j) + 0.18) hit = true;
+      const x = i % w,
+        y = (i - x) / w;
+      let hit = false;
+      for (let s = 1; s <= u && !hit; s++)
+        for (const [dx, dy] of DIRS4) {
+          const X = x + dx * s,
+            Y = y + dy * s;
+          if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+          const j = Y * w + X;
+          if (this.facet[j] >= 0 && this.facet[j] !== f && this.piece[j] === this.piece[i] && lam[i] > lam[j] + 0.18) {
+            hit = true;
+            break;
+          }
         }
-        // (Broken along its length, as a worn edge catches the light here and there.)
-        const [x, y] = this.xy(i);
-        if (hit && noise(x / (4 * u), y / (4 * u), f) > 0.38) {
-          out[i] = Math.min(6, shade[i] + 1);
-          break;
-        }
+      // (Broken along its length, as a worn edge catches the light here and there.)
+      if (hit) {
+        const [fx, fy] = this.xy(i);
+        if (noise(fx / (4 * u), fy / (4 * u), f) > 0.38) out[i] = Math.min(6, shade[i] + 1);
       }
     }
     shade.set(out);
@@ -560,13 +590,18 @@ export class Form {
   /** Lone pixels (all four neighbours of its material share another shade) take that shade. */
   clean(shade: Uint8Array) {
     const w = this.w,
-      out = shade.slice();
+      out = shade.slice(),
+      nb = [0, 0, 0, 0];
     for (let i = 0; i < shade.length; i++) {
-      if (!this.mat[i]) continue;
-      const nb = [i - 1, i + 1, i - w, i + w].filter((j) => j >= 0 && j < shade.length && this.mat[j] === this.mat[i]);
-      if (nb.length < 3) continue;
+      const m = this.mat[i];
+      if (!m) continue;
+      let n = 0;
+      for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < shade.length && this.mat[j] === m) nb[n++] = j;
+      if (n < 3) continue;
       const s = shade[nb[0]];
-      if (s !== shade[i] && nb.every((j) => shade[j] === s)) out[i] = s;
+      let same = s !== shade[i];
+      for (let k = 1; k < n && same; k++) same = shade[nb[k]] === s;
+      if (same) out[i] = s;
     }
     shade.set(out);
   }

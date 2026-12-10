@@ -30,5 +30,5 @@ export function bush(H: number, seed: number, o: { leaf?: string; wood?: string 
   // Low lobes in front, down to the ground, so it sits rather than stands.
   for (let k = 0; k < 3; k++) cluster(f, [(k - 1) * r[0] * 0.55, rs * 0.5, r[2] * 0.45], 2, rs * 0.75, rs * 0.7, g, seed * 19 + k, { ragged: S.key === "b" ? 0.25 : 0.12, bumps: u * (S.key === "b" ? 4 : 3), tufts: 1 });
   f.cutBelow(0);
-  return f.draw({ [M.WOOD]: rampHex(o.wood ?? "#5e4c3c"), [M.LEAF]: rampHex(o.leaf ?? "#4d7a30") }, { seed, unit: u });
+  return f.draw({ [M.WOOD]: rampHex(o.wood ?? "#5e4c3c"), [M.LEAF]: rampHex(o.leaf ?? "#4d7a30") }, { seed, unit: u, tone: { [M.LEAF]: 0.05 }, cavity: { [M.WOOD]: 1 }, contact: [3, 0.12] });
 }

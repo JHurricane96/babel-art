@@ -3,51 +3,135 @@
 // own height to width, number of tiers, droop and gaps. The direction sets how slender and full.
 import { M } from "../../../../../engine/strata/world";
 import { Form, type V3, rng } from "../kit";
-import { plates } from "../marks";
 import { rampHex } from "../palette";
 import { style } from "../style";
-import { unitFor } from "./common";
+import { type BarkKind, barkMarks, barkTex } from "./bark";
+import { cluster, limb, unitFor } from "./common";
 
-export function conifer(H: number, seed: number, o: { leaf?: string; wood?: string } = {}) {
+/** Conifers by species: how wide, how many tiers, how far the tiers droop (spruce) or lift at the
+ * tips (fir), how open (larch: thin tiers on bare branches). */
+export interface Cone {
+  wide: number;
+  tiers: number;
+  droop: number;
+  lift: number;
+  open: number;
+  bark: BarkKind;
+  leaf: string;
+  wood: string;
+}
+export const CONES: Record<string, Cone> = {
+  spruce: { wide: 0.22, tiers: 10, droop: 1.1, lift: 0, open: 0, bark: "plates", leaf: "#24402f", wood: "#4a3a2e" },
+  fir: { wide: 0.18, tiers: 12, droop: 0.3, lift: 0.5, open: 0, bark: "smooth", leaf: "#2a4a3a", wood: "#4a3a30" },
+  larch: { wide: 0.2, tiers: 11, droop: 0.7, lift: 0, open: 0.6, bark: "furrow", leaf: "#6a9a3c", wood: "#6a4a36" },
+};
+
+export function conifer(H: number, seed: number, o: { species?: string; leaf?: string; wood?: string } = {}) {
   const S = style(),
-    { open, slender } = S.shape,
+    sp = CONES[o.species ?? "spruce"] ?? CONES.spruce,
+    { slender } = S.shape,
+    open = Math.min(1, S.shape.open + sp.open),
     R = rng(seed * 13 + 5),
     f = Form.forHeight(H, 1.1),
     u = unitFor(H),
-    W = H * (0.2 + 0.06 * R()) / slender,
+    W = (H * (sp.wide * (0.85 + 0.35 * R()))) / slender,
     base = H * (0.07 + 0.04 * R()),
     cone = f.group([0, H * 0.5, 0], [W * 1.05, H * 0.55, W], S.key === "b" ? 0.25 : 0.4, 0.5),
     tr = H * 0.028;
   f.tube([0, 0, 0], [0, H * 0.5, 0], tr, tr * 0.5, M.WOOD);
   f.tube([-tr * 1.5, 0, 0], [0, H * 0.05, 0], tr * 0.4, tr * 0.7, M.WOOD);
-  const tiers = Math.round((S.key === "b" ? 12 : 10) + R() * 3 - open * 2),
+  // Each seed its own profile (straight-sided, or full in the middle), lean of the leader, and a
+  // side that grew fuller (more light there once).
+  const shape = 0.75 + 0.4 * R(),
+    fuller = (R() - 0.5) * 0.5,
+    leader = (R() - 0.5) * H * 0.04;
+  const tiers = Math.round(sp.tiers + (S.key === "b" ? 2 : 0) + R() * 3 - open * 2),
     gap = (H * 0.9 - base) / tiers,
     bumps = u * (S.key === "b" ? 3 : 2.5),
     depth = S.key === "b" ? 0.8 : 0.55;
   for (let t = 0; t < tiers; t++) {
     const k = t / (tiers - 1),
       y = base + (H * 0.92 - base) * k ** 0.95,
-      w = W * (1 - k) ** 0.92 * (0.88 + 0.24 * R()) + H * 0.02,
-      droop = gap * (0.9 + 0.5 * R()) * (1 - k * 0.5),
+      w = W * (1 - k) ** shape * (0.75 + 0.5 * R()) + H * 0.02,
+      droop = gap * sp.droop * (0.9 + 0.5 * R()) * (1 - k * 0.5),
       th = gap * (S.key === "c" ? 0.7 : 0.85),
       // Clusters along the tier, from the trunk out to each side, hanging lower toward the tips.
       // (Clusters spaced by their own width, so the tips never stand apart.)
       m = Math.max(1, Math.ceil(w / (th * 1.05)));
+    // Open species: the branch itself, out to the tier's tips, and some tiers thin.
+    if (sp.open) for (const sd of [-1, 1]) limb(f, [0, y - gap * 0.2, 0], [sd * w * 0.95, y - droop, w * 0.2], tr * 0.35, tr * 0.12, -0.05);
     for (let side = -1; side <= 1; side += 2)
       for (let j = 0; j <= m; j++) {
+        if (sp.open && j > 0 && R() < sp.open * 0.3) continue;
         if (j === 0 && side > 0) continue;
         const s = j / m,
-          x = side * s * w + (R() - 0.5) * gap * 0.3,
+          x = side * s * w * (1 + side * fuller) + (R() - 0.5) * gap * 0.3 + leader * k * k,
           z = Math.sqrt(Math.max(0, 1 - s * s)) * w * 0.55 + (R() - 0.5) * w * 0.25,
-          dy = -droop * s ** 1.6,
+          dy = -droop * s ** 1.6 + gap * sp.lift * s ** 3,
           rr = th * (0.85 + 0.3 * R()) * (1 - 0.25 * s);
-        f.blob([x, y + dy, z], [rr * 1.45, rr * 0.8, rr], M.LEAF, { group: cone, ragged: S.key === "b" ? 0.22 : 0.15, seed: seed * 7 + t * 31 + j * 2 + side, bumps, bumpDepth: depth });
+        if (sp.open)
+          // Open species: soft tufts hung along the branch, not solid shelves.
+          for (let q = 0; q < 3; q++)
+            f.blob([x + (R() - 0.5) * th, y + dy - rr * 0.3 * q, z + (R() - 0.5) * th], [rr * 0.6, rr * 0.42, rr * 0.5], M.LEAF, { group: cone, ragged: 0.2, seed: seed * 7 + t * 31 + j * 5 + q, bumps: bumps * 0.7, bumpDepth: depth });
+        else f.blob([x, y + dy, z], [rr * 1.45, rr * 0.8, rr], M.LEAF, { group: cone, ragged: S.key === "b" ? 0.22 : 0.15, seed: seed * 7 + t * 31 + j * 2 + side, bumps, bumpDepth: depth });
       }
   }
   // The tip.
-  f.blob([0, H * 0.97, W * 0.05], [H * 0.02, H * 0.045, H * 0.02], M.LEAF, { group: cone });
+  f.blob([leader, H * 0.97, W * 0.05], [H * 0.02, H * 0.045, H * 0.02], M.LEAF, { group: cone });
   return f.draw(
-    { [M.WOOD]: rampHex(o.wood ?? "#5a4434"), [M.LEAF]: rampHex(o.leaf ?? "#3f6a4a") },
-    { seed, unit: u, marks: { [M.WOOD]: plates(M.WOOD, u) }, shadows: Math.round(H * 0.12) },
+    { [M.WOOD]: rampHex(o.wood ?? sp.wood), [M.LEAF]: rampHex(o.leaf ?? sp.leaf) },
+    {
+      seed,
+      unit: u,
+      marks: { [M.WOOD]: barkMarks(sp.bark, u, H) },
+      shadows: Math.round(H * 0.12),
+      tex: { [M.WOOD]: barkTex(sp.bark), [M.LEAF]: [{ scale: [5, 3], amp: 0.04, oct: 2 }] },
+      tone: { [M.LEAF]: 0.05 },
+      cavity: { [M.WOOD]: 1, [M.LEAF]: 1 },
+      contact: [3, 0.12],
+    },
+  );
+}
+
+/** A pine: a tall bare trunk of orange plates, a few side limbs, and a flat-topped, broken crown of
+ * needle clumps held out on its limbs, each seed its own height of crown and lean. */
+export function pine(H: number, seed: number, o: { leaf?: string; wood?: string } = {}) {
+  const S = style(),
+    R = rng(seed * 17 + 3),
+    f = Form.forHeight(H, 1.4),
+    u = unitFor(H),
+    lean = (R() - 0.5) * 0.12 * H,
+    tr = H * 0.03 * (0.85 + 0.3 * R()),
+    crownBase = H * (0.45 + 0.2 * R()),
+    top: V3 = [lean, H * 0.9, 0],
+    g = f.group([lean, (crownBase + H) / 2, 0], [H * 0.3, (H - crownBase) / 2 + H * 0.05, H * 0.25], 0.35, 0.5);
+  // The trunk, a slight bend, roots.
+  limb(f, [0, 0, 0], top, tr * 1.1, tr * 0.45, 0.02 * (R() - 0.5));
+  for (const s of [-1, 1]) f.tube([s * tr * 1.3, 0, 0], [s * tr * 0.1, H * 0.035, 0], tr * 0.4, tr * 0.7, M.WOOD);
+  // Limbs out to the clumps: up and out, some long; the clumps flat-topped and wide.
+  const n = 7 + Math.floor(R() * 5);
+  for (let k = 0; k < n; k++) {
+    const t = k / (n - 1),
+      y = crownBase + (H * 0.88 - crownBase) * t,
+      sd = k % 2 ? 1 : -1,
+      reach = H * (0.08 + 0.16 * (1 - t * 0.6) * R() + 0.04),
+      at: V3 = [lean * (y / H), y, 0],
+      end: V3 = [at[0] + sd * reach, y + H * (0.03 + 0.05 * R()), (R() - 0.5) * H * 0.1];
+    limb(f, at, end, tr * 0.4, tr * 0.15, 0.15);
+    cluster(f, [end[0], end[1] + H * 0.02, end[2]], 5 + Math.floor(R() * 3), H * 0.06, H * 0.075, g, seed * 13 + k, { flat: 0.55, bumps: u * 2.5, tufts: S.key === "b" ? 0 : 1, ragged: 0.2 });
+  }
+  cluster(f, [top[0], top[1] + H * 0.03, 0], 6, H * 0.065, H * 0.07, g, seed * 29, { flat: 0.55, bumps: u * 2.5, tufts: 1, ragged: 0.2 });
+  return f.draw(
+    { [M.WOOD]: rampHex(o.wood ?? "#9a6040"), [M.LEAF]: rampHex(o.leaf ?? "#2f4a2c") },
+    {
+      seed,
+      unit: u,
+      marks: { [M.WOOD]: barkMarks("plates", u, H) },
+      shadows: Math.round(H * 0.15),
+      tex: { [M.WOOD]: barkTex("plates") },
+      tone: { [M.LEAF]: 0.05 },
+      cavity: { [M.WOOD]: 1 },
+      contact: [3, 0.12],
+    },
   );
 }

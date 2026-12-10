@@ -71,6 +71,28 @@ const SCENES: Record<string, { ground: number[]; patches: Patch[] }> = {
       { kind: "daisy", n: 80, d: [10, 30], x: [2, 14] },
     ],
   },
+  // A mixed wood: many species together, an understory of bushes, a glade of grass in front.
+  forest: {
+    ground: [92, 118, 58],
+    patches: [
+      { kind: "oak", n: 7, d: [40, 110], x: [-50, -5] },
+      { kind: "beech", n: 6, d: [60, 130], x: [0, 50] },
+      { kind: "maple", n: 4, d: [45, 90], x: [10, 45] },
+      { kind: "birch", n: 7, d: [30, 70], x: [-30, 10] },
+      { kind: "poplar", n: 4, d: [70, 130], x: [-60, -20] },
+      { kind: "spruce", n: 8, d: [90, 160], x: [-40, 40] },
+      { kind: "fir", n: 6, d: [80, 150], x: [20, 80] },
+      { kind: "larch", n: 4, d: [60, 120], x: [-20, 20] },
+      { kind: "pine", n: 5, d: [70, 140], x: [40, 90] },
+      { kind: "shrub", n: 14, d: [20, 60], x: [-30, 30] },
+      { kind: "shrub2", n: 10, d: [25, 70], x: [-25, 35] },
+      { kind: "boulder", n: 2, d: [25, 50], x: [-12, 12] },
+      { kind: "stone", n: 4, d: [8, 25], x: [-10, 10] },
+      { kind: "grass", n: 500, d: [4, 35], x: [-14, 14] },
+      { kind: "grass2", n: 300, d: [4, 35], x: [-14, 14] },
+      { kind: "daisy", n: 80, d: [6, 24], x: [-12, 12] },
+    ],
+  },
   desert: {
     ground: [196, 168, 110],
     patches: [
