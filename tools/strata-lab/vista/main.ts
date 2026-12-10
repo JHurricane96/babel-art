@@ -12,6 +12,12 @@ import { HMAX, type Plan, type SlotPack } from "./pack";
 import { LEAF_HEX, TREE_NAMES, familyOf, slotDefs, slotIndex } from "./sprites";
 import { ROCK_KINDS } from "./rocks";
 import { FORMAT, forget, list, load, save } from "./cache";
+import { previewAll } from "./art";
+import { spriteRamp } from "./art/palette";
+
+/** ?art: every one of the artist's recipes (art/), live or not, in place of the old drawings. */
+const ART_PREVIEW = new URLSearchParams(location.search).has("art");
+if (ART_PREVIEW) previewAll(true);
 
 declare const WORKER_SOURCE: string;
 /** Hashes of the code that makes the day's land and that which draws and packs the sprites
@@ -613,23 +619,23 @@ function buildSprites(packs: SlotPack[]): SpriteData {
       const dL = (R() - 0.5) * 0.09,
         dH = (R() - 0.5) * 0.4,
         ch = 0.8 + 0.35 * R();
-      rampRows.push(rampOf(v === 0 ? hex(LEAF_HEX[name]) : shiftColor(hex(LEAF_HEX[name]), dL, dH, ch)));
+      rampRows.push(spriteRamp(v === 0 ? hex(LEAF_HEX[name]) : shiftColor(hex(LEAF_HEX[name]), dL, dH, ch)));
     }
     family.set(name, base);
     return base;
   };
   const autumn0 = rampRows.length;
-  for (const c of ["#c89a32", "#b8582c", "#a8b040"]) rampRows.push(rampOf(hex(c)));
+  for (const c of ["#c89a32", "#b8582c", "#a8b040"]) rampRows.push(spriteRamp(hex(c)));
   // Colours each thing takes from where it is (spriteColour: a row added to its material's first):
   // rocks by the rock under them, two colours each; grass, shrubs and ferns by their biome.
   const rockBase = rampRows.length;
-  for (const c of ROCK_HEX) rampRows.push(rampOf(hex(c)), rampOf(shiftColor(hex(c), -0.04, 0.12, 1.15)));
+  for (const c of ROCK_HEX) rampRows.push(spriteRamp(hex(c)), spriteRamp(shiftColor(hex(c), -0.04, 0.12, 1.15)));
   const grassBase = rampRows.length;
-  for (const b of BIOME_DEFS) rampRows.push(rampOf(hex(b.grass)));
+  for (const b of BIOME_DEFS) rampRows.push(spriteRamp(hex(b.grass)));
   const leafBase = rampRows.length;
-  for (const b of BIOME_DEFS) rampRows.push(rampOf(hex(b.leaf)));
+  for (const b of BIOME_DEFS) rampRows.push(spriteRamp(hex(b.leaf)));
   const heatherBase = rampRows.length;
-  for (const c of HEATHER_HEX) rampRows.push(rampOf(hex(c)));
+  for (const c of HEATHER_HEX) rampRows.push(spriteRamp(hex(c)));
   // Flowers: 16 colours a biome, most its own bloom a little varied, some white, some yellow, some
   // a companion hue, so a meadow is mixed (each plant picks one by where it stands).
   const flowerBase = rampRows.length;
@@ -641,12 +647,12 @@ function buildSprites(packs: SlotPack[]): SpriteData {
       other = far[Math.floor(R() * far.length)] ?? hex(COMPANIONS[0]);
     for (let v = 0; v < 16; v++) {
       const c = v < 9 ? shiftColor(own, (R() - 0.5) * 0.08, (R() - 0.5) * 0.3, 0.9 + 0.25 * R()) : v < 11 ? shiftColor(hex("#ece6d8"), (R() - 0.5) * 0.04, 0, 1) : v < 13 ? shiftColor(hex("#e6c440"), (R() - 0.5) * 0.06, (R() - 0.5) * 0.2, 1) : shiftColor(other, (R() - 0.5) * 0.06, (R() - 0.5) * 0.2, 1);
-      rampRows.push(rampOf(c));
+      rampRows.push(spriteRamp(c));
     }
   });
   // Weathering on rocks: moss, lichen, snow.
   const weather0 = rampRows.length;
-  for (const c of ["#5f7f38", "#b4ae7a", "#e8eef4"]) rampRows.push(rampOf(hex(c)));
+  for (const c of ["#5f7f38", "#b4ae7a", "#e8eef4"]) rampRows.push(spriteRamp(hex(c)));
   const mat = new Uint16Array(32 * nS);
   for (const pk of packs) {
     const kind = DEFS[pk.slot].name.split(" ")[0],
@@ -1694,6 +1700,7 @@ for (let k = 0; k < nW; k++) {
     }
     pump();
   };
+  if (ART_PREVIEW) w.postMessage({ type: "preview" });
   w.onerror = (e) => {
     console.error(`Vista: a worker failed: ${e.message}`);
     $("loading").textContent = `Something went wrong in a worker: ${e.message}`;
@@ -1721,7 +1728,7 @@ const LAB = new URLSearchParams(location.search).get("lab") === "sprites";
 const WORLD_N = 512,
   LAND_META = { format: FORMAT, code: typeof LAND_CODE === "string" ? LAND_CODE : "dev", seed: SEED, n: WORLD_N };
 /** The sprites hang on the code alone (seed 0; n, how many slots). */
-const SPRITE_META = { format: FORMAT, code: typeof SPRITE_CODE === "string" ? SPRITE_CODE : "dev", seed: 0, n: DEFS.length };
+const SPRITE_META = { format: FORMAT, code: (typeof SPRITE_CODE === "string" ? SPRITE_CODE : "dev") + (ART_PREVIEW ? "+art" : ""), seed: 0, n: DEFS.length };
 /** Where today's land and the sprites came from: "saved" (an earlier visit), "made", or "" until known. */
 let landFrom = "",
   spritesFrom = "",

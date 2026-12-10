@@ -11,7 +11,10 @@ import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { CONTROL_PORT, DIR, GL_ARGS, HTML, PAGE_PORT, out } from "./lib.mjs";
+import { CONTROL_PORT, DIR, GL_ARGS, HTML, PAGE_PORT, harnessCode, out } from "./lib.mjs";
+
+/** The harness's own code this server was started with (run.mjs starts a new one when it changes). */
+const CODE = harnessCode();
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -58,8 +61,10 @@ async function pageFor(kind) {
     page.on("worker", (wk) => wk.on("console", (m) => m.type() === "error" && said?.push(`[worker error] ${m.text()}`)));
   }
   // ("world:YYYYMMDD": that day's world, for review shots that compare like with like.)
-  const day = kind.startsWith("world:") ? kind.slice(6) : "";
-  await page.goto(`http://127.0.0.1:${PAGE_PORT}/vista.html${kind === "lab" ? "?lab=sprites" : day ? `?seed=${day}` : ""}`);
+  // "lab" or "world", then ":YYYYMMDD" for that day's world, ":art" for the artist's recipes.
+  const [base, ...more] = kind.split(":"),
+    q = [base === "lab" ? "lab=sprites" : "", ...more.map((m) => (/^\d{8}$/.test(m) ? `seed=${m}` : m))].filter(Boolean);
+  await page.goto(`http://127.0.0.1:${PAGE_PORT}/vista.html${q.length ? `?${q.join("&")}` : ""}`);
   // (Not for ever: a page stuck loading says where it stuck, and the check fails.)
   const limit = Number(process.env.VISTA_LOAD_TIMEOUT ?? 300) * 1000;
   try {
@@ -81,7 +86,7 @@ const control = http.createServer((req, res) => {
     res.writeHead(code, { "content-type": "application/json" });
     res.end(JSON.stringify(v));
   };
-  if (req.url === "/status") return reply(200, { pid: process.pid, dir: DIR, gl: GL_ARGS, pages: Object.fromEntries(Object.entries(open).map(([k, o]) => [k, { loadMs: o.loadMs, land: o.land, sprites: o.sprites }])) });
+  if (req.url === "/status") return reply(200, { pid: process.pid, code: CODE, dir: DIR, gl: GL_ARGS, pages: Object.fromEntries(Object.entries(open).map(([k, o]) => [k, { loadMs: o.loadMs, land: o.land, sprites: o.sprites }])) });
   if (req.url === "/stop") {
     reply(200, { stopping: true });
     setTimeout(async () => {

@@ -3,6 +3,7 @@
 // grass, sedge, reeds, moss); flowers (daisies, spikes, umbels, cups, cushions); ferns; rocks in six
 // families (rocks.ts); the party; the party's marker; each as a drawing at any height in pixels
 // (drawn with draw.ts). pack.ts turns these into what the GPU draws at each size.
+import { recipeFor, variantOf } from "./art";
 import { M } from "../../../engine/strata/world";
 import { fern } from "../../../engine/strata/art";
 import { hex, rampOf } from "./color";
@@ -796,7 +797,11 @@ export function slotDefs(): SlotDef[] {
       return p.toImg(0, 0);
     },
   });
-  return out;
+  // The artist's recipes (art/), for the kinds that have one live (or all, previewing).
+  return out.map((d) => {
+    const r = recipeFor(d.name);
+    return r ? { ...d, draw: (H: number, seed: number) => r.draw(H, seed, variantOf(d.name)) } : d;
+  });
 }
 /** Slot numbers by name, for placing things. */
 export function slotIndex() {

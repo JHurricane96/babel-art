@@ -14,7 +14,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readdirSync, statSync } from "node:fs";
 import http from "node:http";
 import { isAbsolute, join, resolve } from "node:path";
-import { CONTROL_PORT, DIR, HERE, HTML, REPO, VISTA } from "./lib.mjs";
+import { CONTROL_PORT, DIR, HERE, HTML, REPO, VISTA, harnessCode } from "./lib.mjs";
 
 const argv = process.argv.slice(2);
 const call = (path, body) =>
@@ -62,8 +62,15 @@ if (!existsSync(HTML) || statSync(HTML).mtimeMs < sources) {
   execFileSync(process.execPath, [join(VISTA, "build.mjs"), HTML, "--standalone"], { stdio: ["ignore", "inherit", "inherit"] });
   buildMs = Date.now() - b0;
 }
-// The browser.
+// The browser: a new one if it is not running, or was started with older harness code.
 let startMs = 0;
+if (await up()) {
+  const st = await call("/status");
+  if (st.code !== harnessCode()) {
+    await call("/stop");
+    while (await up()) await new Promise((r) => setTimeout(r, 200));
+  }
+}
 if (!(await up())) {
   const s0 = Date.now(),
     logFile = openSync(join(DIR, "warm.log"), "a");
