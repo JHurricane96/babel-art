@@ -51,7 +51,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
     f = Form.forHeight(H, 1.8),
     u = unitFor(H),
     // (A direction's openness opens each species in proportion: a dense beech stays dense.)
-    loose = Math.min(sp.droop ? 0.6 : 1, sp.loose + open * 0.5 * Math.min(1, sp.loose * 2)),
+    loose = Math.min(sp.droop ? 0.5 : 1, sp.loose + open * 0.4 * Math.min(1, sp.loose * 2)),
     side = R() < 0.5 ? -1 : 1;
   // The crown's envelope and the fork, by habit.
   let rx = 0.36 * H,
@@ -103,7 +103,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
   // A column (poplar) is leafy all the way up its trunk, in front of it: the trunk shows only below.
   if (habit === "column") for (let k = 0; k < 7; k++) lobes.push([c[0] + (R() - 0.5) * r[0] * 0.5, c[1] - r[1] * 0.85 + (k / 6) * r[1] * 1.7, r[2] * (0.6 + 0.3 * R())]);
   // Open crowns (birch) reach down to the forks, so the crown never hangs apart from its trunk.
-  if (sp.droop) for (const fk of forks) lobes.push([fk[0], fk[1] + H * 0.06, fk[2] + r[2] * 0.2], [fk[0], fk[1] + H * 0.015, fk[2] + r[2] * 0.15]);
+  if (sp.droop) for (const fk of forks) lobes.push([fk[0], fk[1] + H * 0.05, fk[2] + r[2] * 0.2]);
   // The middle filled from the front (a crown is a volume, not a ring), less so when loose.
   const inner = 3 + Math.round(3 * (1 - loose));
   for (let k = 0; k < inner; k++) {
@@ -138,7 +138,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
     }
   // The clusters of each lobe; drooping ones (birch) hang below the lobe.
   const rs = H * sp.leafSize * (S.key === "c" ? 0.85 : S.key === "b" ? 1.15 : 1),
-    per = sp.per + (S.key === "b" ? -2 : 0);
+    per = sp.per + (S.key === "b" ? -1 : 0);
   lobes.forEach((L, k) => {
     // (Drooping species hang their clusters from the limb's end, a little lower, and cover it.)
     const hang: V3 = sp.droop ? [L[0], L[1] - rs * sp.droop * 0.15, L[2] + rs * 0.3] : L;
@@ -149,6 +149,9 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
       tufts: S.key === "b" ? 1 : 2,
     });
   });
+  // Drooping crowns (birch): a small leafy knot right on each fork, joining crown and trunk even
+  // when the tree is drawn a few dozen pixels tall.
+  if (sp.droop) for (const fk of forks) f.blob([fk[0], fk[1] + H * 0.01, fk[2] + tr], [H * 0.045, H * 0.075, H * 0.04], M.LEAF, { group: crown, ragged: 0.15, seed: seed + 5, bumps: u * 3 });
   return f.draw(
     { [M.WOOD]: rampHex(o.wood ?? sp.wood), [M.LEAF]: rampHex(o.leaf ?? sp.leaf), [M.CAP]: rampHex(BARK_DARK) },
     {

@@ -50,7 +50,7 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
   const tiers = Math.round(sp.tiers + (S.key === "b" ? 2 : 0) + R() * 3 - open * 2),
     gap = (H * 0.9 - base) / tiers,
     bumps = u * (S.key === "b" ? 4.5 : 4),
-    depth = S.key === "b" ? 0.6 : 0.4;
+    depth = S.key === "b" ? 0.45 : 0.4;
   for (let t = 0; t < tiers; t++) {
     const k = t / (tiers - 1),
       y = base + (H * 0.92 - base) * k ** 0.95,
@@ -69,7 +69,8 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
           const s0 = q / 4,
             s1 = (q + 1) / 4,
             at = (t: number): V3 => [sd * t * w, y - droop * t ** 1.6 + gap * sp.lift * t ** 3, 0];
-          f.tube(at(s0), at(s1), tr * (0.4 - 0.25 * s0), tr * (0.4 - 0.25 * s1), M.WOOD);
+          // (Stopping short of the last tuft: no bare branch end past the green.)
+          f.tube(at(s0 * 0.85), at(s1 * 0.85), tr * (0.4 - 0.25 * s0), tr * (0.4 - 0.25 * s1), M.WOOD);
         }
     for (let side = -1; side <= 1; side += 2)
       for (let j = 0; j <= m; j++) {
@@ -87,7 +88,7 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
           // Open species: soft tufts hung on the branch itself (see below), not solid shelves.
           for (let q = 0; q < 3; q++)
             f.blob([side * s * w + (q - 1) * rr * 0.35, y + dy - rr * 0.25 * q, z * 0.4], [rr * 0.8, rr * 0.55, rr * 0.6], M.LEAF, { group: cone, ragged: 0.2, seed: seed * 7 + t * 31 + j * 5 + q, bumps: bumps * 0.7, bumpDepth: depth });
-        else f.blob([x, y + dy, z], [rr * 1.45, rr * 0.8, rr], M.LEAF, { group: cone, ragged: S.key === "b" ? 0.22 : 0.15, seed: seed * 7 + t * 31 + j * 2 + side, bumps, bumpDepth: depth });
+        else f.blob([x, y + dy, z], [rr * 1.45, rr * 0.8, rr], M.LEAF, { group: cone, ragged: 0.15, seed: seed * 7 + t * 31 + j * 2 + side, bumps, bumpDepth: depth });
       }
   }
   for (let q = 0; q < 4; q++) {
