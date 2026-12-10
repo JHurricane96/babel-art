@@ -96,7 +96,8 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
     f.tube([leader * a * a, H * a, 0], [leader * b * b, H * Math.min(0.97, b), 0], tr * (0.5 - 0.1 * q), tr * (0.4 - 0.1 * q), M.WOOD);
   }
   // The tip.
-  f.blob([leader, H * 0.97, W * 0.05], [H * 0.02, H * 0.045, H * 0.02], M.LEAF, { group: cone });
+  // (Set down into the top tier: a tip on a bare neck of trunk comes and goes when shrunk.)
+  f.blob([leader, H * 0.94, W * 0.05], [H * 0.038, H * 0.065, H * 0.035], M.LEAF, { group: cone });
   return f.draw(
     { [M.WOOD]: rampHex(o.wood ?? sp.wood), [M.LEAF]: rampHex(o.leaf ?? sp.leaf) },
     {
@@ -137,13 +138,14 @@ export function pine(H: number, seed: number, o: { leaf?: string; wood?: string 
       sd = k % 2 ? 1 : -1,
       reach = H * (0.08 + 0.16 * (1 - t * 0.6) * R() + 0.04),
       at: V3 = [lean * (y / H), y, 0],
-      end: V3 = [at[0] + sd * reach, y + H * (0.03 + 0.05 * R()), (R() - 0.5) * H * 0.1];
+      // (Kept below the crown's top clump, so the pine has one top, not several near-equal peaks.)
+      end: V3 = [at[0] + sd * reach, Math.min(H * 0.8, y + H * (0.03 + 0.05 * R())), (R() - 0.5) * H * 0.1];
     limb(f, at, end, tr * 0.4, tr * 0.15, 0.15);
     cluster(f, [end[0], end[1] + H * 0.02, end[2]], 5 + Math.floor(R() * 3), H * 0.06, H * 0.075, g, seed * 13 + k, { flat: 0.55, bumps: u * 2.5, tufts: S.key === "b" ? 0 : 1, ragged: 0.2 });
   }
   // A dark core of needles behind the crown, so gaps between clumps show foliage, not sky.
   f.blob([lean * 0.8, (crownBase + H) / 2 + H * 0.05, -H * 0.06], [H * 0.16, (H - crownBase) * 0.33, H * 0.06], M.LEAF, { group: g, ragged: 0.25, seed: seed * 3, bumps: u * 4, bumpDepth: 0.4 });
-  cluster(f, [top[0], top[1] + H * 0.03, 0], 6, H * 0.065, H * 0.07, g, seed * 29, { flat: 0.55, bumps: u * 2.5, tufts: 1, ragged: 0.2 });
+  cluster(f, [top[0], top[1] - H * 0.01, 0], 7, H * 0.075, H * 0.06, g, seed * 29, { flat: 0.55, bumps: u * 2.5, tufts: 1, ragged: 0.2 });
   return f.draw(
     { [M.WOOD]: rampHex(o.wood ?? "#9a6040"), [M.LEAF]: rampHex(o.leaf ?? "#2f4a2c") },
     {
