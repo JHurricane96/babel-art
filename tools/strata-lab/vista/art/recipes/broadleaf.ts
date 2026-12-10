@@ -31,7 +31,7 @@ export const BROAD: Record<string, Broad> = {
   beech: { habits: { oval: 3, round: 2, twin: 1, vase: 1 }, bark: "smooth", girth: 0.04, leafSize: 0.055, per: 5, loose: 0.15, leaf: "#5d8a2e", wood: "#8a8478" },
   maple: { habits: { round: 3, oval: 1, lean: 1, vase: 1 }, bark: "fissure", girth: 0.042, leafSize: 0.06, per: 5, loose: 0.2, leaf: "#527c2a", wood: "#5e4c3e" },
   birch: { habits: { oval: 3, lean: 2, twin: 2 }, bark: "birch", girth: 0.038, leafSize: 0.05, per: 5, loose: 0.45, droop: 0.6, leaf: "#86a23e", wood: "#e4e0d4" },
-  poplar: { habits: { column: 1 }, bark: "fissure", girth: 0.035, leafSize: 0.04, per: 4, loose: 0.2, leaf: "#5e8a30", wood: "#8a8478" },
+  poplar: { habits: { column: 1 }, bark: "fissure", girth: 0.035, leafSize: 0.052, per: 5, loose: 0.2, leaf: "#5e8a30", wood: "#8a8478" },
 };
 
 function pick(R: () => number, h: Partial<Record<Habit, number>>): Habit {
@@ -100,6 +100,8 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
     lobes.push([x, y, z]);
   }
   lobes.push([c[0] + (R() - 0.5) * r[0] * 0.3, c[1] + r[1] * 0.6, 0], [c[0], c[1] - r[1] * 0.05, r[2] * 0.55]);
+  // A column (poplar) is leafy all the way up its trunk, in front of it: the trunk shows only below.
+  if (habit === "column") for (let k = 0; k < 7; k++) lobes.push([c[0] + (R() - 0.5) * r[0] * 0.5, c[1] - r[1] * 0.85 + (k / 6) * r[1] * 1.7, r[2] * (0.6 + 0.3 * R())]);
   // Open crowns (birch) reach down to the forks, so the crown never hangs apart from its trunk.
   if (sp.droop) for (const fk of forks) lobes.push([fk[0], fk[1] + H * 0.06, fk[2] + r[2] * 0.2], [fk[0], fk[1] + H * 0.015, fk[2] + r[2] * 0.15]);
   // The middle filled from the front (a crown is a volume, not a ring), less so when loose.
