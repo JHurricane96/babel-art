@@ -50,7 +50,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
     habit = pick(R, sp.habits),
     f = Form.forHeight(H, 1.8),
     u = unitFor(H),
-    loose = Math.min(1, sp.loose + open * 0.5),
+    loose = Math.min(sp.droop ? 0.6 : 1, sp.loose + open * 0.5),
     side = R() < 0.5 ? -1 : 1;
   // The crown's envelope and the fork, by habit.
   let rx = 0.36 * H,
@@ -103,12 +103,15 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
       d = 0.45 * Math.sqrt(R());
     lobes.push([c[0] + Math.cos(a) * r[0] * d, c[1] + Math.sin(a) * r[1] * d, r[2] * (0.45 + 0.3 * R())]);
   }
+  const firstLimb = f.count;
   // Limbs from the nearest fork to each lobe, bowed (an oak's crooked), thinner as they go.
   for (const L of lobes) {
     const fk = forks.reduce((a, b) => (Math.abs(b[0] - L[0]) < Math.abs(a[0] - L[0]) ? b : a)),
       // (Dense crowns hide their limbs: they end well inside the lobe.)
-      reachIn = sp.droop ? 0.62 : Math.min(0.72, 0.6 + 0.3 * loose),
-      end: V3 = [fk[0] + (L[0] - fk[0]) * reachIn, fk[1] + (L[1] - H * 0.03 - fk[1]) * reachIn, L[2] * 0.5],
+      // Every limb ends inside its lobe's clusters, a little below their middle: never short of
+      // them (clusters floating) nor past them (a bare stub).
+      reachIn = 0.85,
+      end: V3 = [fk[0] + (L[0] - fk[0]) * reachIn, fk[1] + (L[1] - H * sp.leafSize * 0.5 - fk[1]) * reachIn, L[2] * 0.7],
       bow = (habit === "vase" ? 0.05 : 0.12) + 0.12 * R();
     if (sp.bark === "furrow" && R() < 0.6) {
       // A crook: the limb turns once on its way.
@@ -117,12 +120,15 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
       limb(f, mid, end, tr * 0.38, tr * 0.18, bow * 0.5);
     } else limb(f, fk, end, tr * (sp.droop ? 0.4 : 0.55), tr * 0.2, bow);
   }
+  // A birch is white only on its trunk: its limbs are dark grey (drawn as CAP, a darker bark).
+  if (sp.bark === "birch")
+    for (let i = 0; i < f.mat.length; i++) if (f.mat[i] === M.WOOD && f.piece[i] >= firstLimb) f.mat[i] = M.CAP;
   // The clusters of each lobe; drooping ones (birch) hang below the lobe.
   const rs = H * sp.leafSize * (S.key === "c" ? 0.85 : S.key === "b" ? 1.15 : 1),
     per = sp.per + (S.key === "b" ? -2 : 0);
   lobes.forEach((L, k) => {
     // (Drooping species hang their clusters from the limb's end, a little lower, and cover it.)
-    const hang: V3 = sp.droop ? [L[0], L[1] - rs * sp.droop * 0.25, L[2] + rs * 0.5] : L;
+    const hang: V3 = sp.droop ? [L[0], L[1] - rs * sp.droop * 0.15, L[2] + rs * 0.3] : L;
     cluster(f, hang, per + Math.floor(R() * 2), rs * (0.8 + 0.4 * R()) * (1.15 - loose * 0.3), H * 0.07 * (1 + loose * 0.5), crown, seed * 101 + k, {
       ragged: S.key === "b" ? 0.28 : 0.14,
       flat: sp.droop ? 1.1 : 0.85,

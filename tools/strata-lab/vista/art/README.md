@@ -45,7 +45,8 @@ same seed at every height, with marks at a fixed pixel size.
   sun is on the other side.
 - **Sizes:** Vista draws each kind at many heights. Everything up to 12 px is made by area from your
   13 px drawing. Above that, one big drawing (256 px for trees) is shrunk by whole rows and columns,
-  so make the big drawing well. Keep a draw under about 20 ms at 256 px: all sprites are made in
+  so make the big drawing well. A tree (drawn once per slot at 256 px) may take 30 to 100 ms; kinds drawn at every size (grass and
+  flowers, each height from 13 to 64 px) should stay around 5 ms a draw. All sprites are made in
   about 4 s when a visitor first loads the page.
 - **Kind names** follow Vista's slots: slot `oak 2` is kind `oak`, variant 2. Run `studio/sheet.ts`
   with no arguments to list them.

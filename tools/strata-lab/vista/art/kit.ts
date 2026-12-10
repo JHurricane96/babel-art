@@ -151,6 +151,10 @@ export class Form {
   readonly bump: Float32Array;
   readonly groups: Group[] = [];
   private pieces = 0;
+  /** How many pieces have been drawn (the next piece's number). */
+  get count() {
+    return this.pieces;
+  }
 
   /** A form for a sprite up to `w` x `h` pixels, standing at column `ox`, row `oy` (the row below
    * its lowest pixel). */

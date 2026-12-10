@@ -31,7 +31,7 @@ export function barkTex(kind: BarkKind): Tex[] {
 
 /** Marks for a bark: furrow lines, plate edges, birch's lenticels and dark foot, a few knots. */
 /** The colour of a bark's dark marks (birch), drawn as CAP. */
-export const BARK_DARK = "#3a3430";
+export const BARK_DARK = "#4a4440";
 export function barkMarks(kind: BarkKind, u: number, H: number): Mark {
   return (f, shade, light, seed) => {
     const R = rng(seed * 61 + 5),
