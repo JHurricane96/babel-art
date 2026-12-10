@@ -22,17 +22,19 @@ to be sped up again and again. Keep them fast from the start:
 - **Time checks** (`run.mjs` prints timings). If one takes more than a minute or two, make it faster
   before running it again.
 
-## Reviewing how Vista looks
+## Reviewing what Vista shows
 
-Passing checks is not the same as looking good: problems that a viewer sees within minutes have
-been missed because nobody looked at whole frames. For any change to what Vista shows:
+The owner judges look and feel; bugs should not reach them. For any change to what Vista shows:
 
-- **Shoot the lookbook before and after** (`run.mjs lookbook tag=before` / `tag=after`): fixed
-  review shots of a pinned day's world (`seed=`, default 20261127) at every place on the journey,
-  wide and close, at speed and after a seek.
-- **Have the critic review the after round** (the `vista-critic` agent, `.claude/agents/`), given
-  the folder, and the before folder and its report if there is one. Give it only the frames and the
-  brief (`tools/strata-lab/vista/ART.md`), never your own account of what changed or why.
-- **Fix what it ranks highest** within the change's scope, shoot again, and include its findings
-  (and what you did about them) in the report to the owner.
-- The brief is the owner's: suggest changes to it, don't make them. The owner's eye is final.
+- **Run the checks that apply:** `walk` for sprites, and `ground` or `pops` for the world.
+- **Shoot the lookbook after the change** (`run.mjs lookbook tag=after`), and before it if you will
+  compare. It shows the pinned day's world, and a fresh day (`seed=<another day> stops=3`) so that
+  nothing gets tuned to the same frames.
+- **Have the `vista-tester` agent (`.claude/agents/`) look for defects.** Give it the folders, the
+  check output, `tools/strata-lab/vista/BUGS.md` and its previous report. Give it nothing about
+  what you changed or why.
+- **Fix the defects your change caused or touches; list the rest in `BUGS.md`.** A clean test report
+  means no obvious bugs, not that it looks good.
+- **Then show the owner the change** in whatever view suits it (a studio sheet, the diorama, the
+  sprite lab, the lookbook), for look and feel. They playtest once things look right in isolation.
+  The look is the owner's call: never claim something looks good on the tester's word.
