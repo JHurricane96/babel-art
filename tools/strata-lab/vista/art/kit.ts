@@ -551,7 +551,8 @@ export class Form {
     const L = norm([light.dir[0], light.dir[1], 0]),
       out = shade.slice();
     for (let i = 0; i < shade.length; i++) {
-      if (!this.mat[i] || shade[i] < 3) continue;
+      // (Not wood: limbs seen against the sky under a crown would glow.)
+      if (!this.mat[i] || this.mat[i] === M.WOOD || shade[i] < 3) continue;
       for (let s = 1; s <= u; s++)
         if (this.empty(this.step(i, L[0], -L[1], s))) {
           out[i] = Math.min(6, shade[i] + add);

@@ -107,7 +107,7 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
   for (const L of lobes) {
     const fk = forks.reduce((a, b) => (Math.abs(b[0] - L[0]) < Math.abs(a[0] - L[0]) ? b : a)),
       // (Dense crowns hide their limbs: they end well inside the lobe.)
-      reachIn = sp.droop ? 0.5 : 0.6 + 0.3 * loose,
+      reachIn = sp.droop ? 0.62 : Math.min(0.72, 0.6 + 0.3 * loose),
       end: V3 = [fk[0] + (L[0] - fk[0]) * reachIn, fk[1] + (L[1] - H * 0.03 - fk[1]) * reachIn, L[2] * 0.5],
       bow = (habit === "vase" ? 0.05 : 0.12) + 0.12 * R();
     if (sp.bark === "furrow" && R() < 0.6) {
@@ -115,14 +115,14 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
       const mid: V3 = [(fk[0] + end[0]) / 2 + (R() - 0.5) * H * 0.08, (fk[1] + end[1]) / 2 + (R() - 0.3) * H * 0.05, (fk[2] + end[2]) / 2];
       limb(f, fk, mid, tr * 0.55, tr * 0.38, bow);
       limb(f, mid, end, tr * 0.38, tr * 0.18, bow * 0.5);
-    } else limb(f, fk, end, tr * 0.55, tr * 0.2, bow);
+    } else limb(f, fk, end, tr * (sp.droop ? 0.4 : 0.55), tr * 0.2, bow);
   }
   // The clusters of each lobe; drooping ones (birch) hang below the lobe.
   const rs = H * sp.leafSize * (S.key === "c" ? 0.85 : S.key === "b" ? 1.15 : 1),
     per = sp.per + (S.key === "b" ? -2 : 0);
   lobes.forEach((L, k) => {
     // (Drooping species hang their clusters from the limb's end, a little lower, and cover it.)
-    const hang: V3 = sp.droop ? [L[0], L[1] - rs * sp.droop * 0.5, L[2] + rs * 0.5] : L;
+    const hang: V3 = sp.droop ? [L[0], L[1] - rs * sp.droop * 0.25, L[2] + rs * 0.5] : L;
     cluster(f, hang, per + Math.floor(R() * 2), rs * (0.8 + 0.4 * R()) * (1.15 - loose * 0.3), H * 0.07 * (1 + loose * 0.5), crown, seed * 101 + k, {
       ragged: S.key === "b" ? 0.28 : 0.14,
       flat: sp.droop ? 1.1 : 0.85,

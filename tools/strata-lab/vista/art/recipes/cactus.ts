@@ -79,7 +79,7 @@ export function saguaro(H: number, seed: number, o: { color?: string } = {}) {
       }
   // Marks: areoles on the crests, felt crowding at the tip, cork at the foot.
   const areoles: Mark = (ff, shade, light, sd) => {
-    const step = Math.max(3, Math.round(u * 3.2));
+    const step = Math.max(4, Math.round(u * 4.5));
     for (let i = 0; i < shade.length; i++) {
       if (ff.mat[i] !== M.LEAF) continue;
       let hit: [number, number] | null = null;
@@ -105,7 +105,8 @@ export function saguaro(H: number, seed: number, o: { color?: string } = {}) {
   for (let i = 0; i < f.mat.length; i++) {
     if (f.mat[i] !== M.LEAF) continue;
     const [x, y] = f.xy(i),
-      line = H * (0.04 + 0.08 * fbm(x / (r0 * 0.35), y / (r0 * 0.6), seed, 3)) + (f.bump[i] < -0.1 ? H * 0.02 : 0);
+      // (Ragged by column, higher up the grooves, with patches above the line.)
+      line = H * (0.02 + 0.12 * fbm(x / (r0 * 0.18), 0, seed, 3)) + (f.bump[i] < -0.1 ? H * 0.03 : 0) + (fbm(x / (r0 * 0.3), y / (r0 * 0.4), seed + 5, 2) > 0.62 ? H * 0.05 : 0);
     if (y < line) f.mat[i] = M.WOOD;
   }
   return f.draw(

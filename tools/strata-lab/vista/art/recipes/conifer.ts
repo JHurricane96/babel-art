@@ -59,7 +59,7 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
       // (Clusters spaced by their own width, so the tips never stand apart.)
       m = Math.max(1, Math.ceil(w / (th * 1.05)));
     // Open species: the branch itself, out to the tier's tips, and some tiers thin.
-    if (sp.open) for (const sd of [-1, 1]) limb(f, [0, y - gap * 0.2, 0], [sd * w * 0.95, y - droop, w * 0.2], tr * 0.35, tr * 0.12, -0.05);
+    if (sp.open && y > H * 0.14) for (const sd of [-1, 1]) limb(f, [0, y - gap * 0.2, 0], [sd * w * 0.95, y - droop, w * 0.2], tr * 0.35, tr * 0.12, -0.05);
     for (let side = -1; side <= 1; side += 2)
       for (let j = 0; j <= m; j++) {
         if (sp.open && j > 0 && R() < sp.open * 0.3) continue;
