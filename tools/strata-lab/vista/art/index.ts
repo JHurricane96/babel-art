@@ -7,7 +7,12 @@
 import type { Img } from "../draw";
 import { LEAF_HEX } from "../trees";
 import { broadleaf } from "./recipes/broadleaf";
+import { conifer } from "./recipes/conifer";
+import { bush } from "./recipes/bush";
+import { saguaro } from "./recipes/cactus";
+import { flower, grass } from "./recipes/herb";
 import { rock } from "./recipes/rock";
+import { useStyleRamps } from "./palette";
 
 export interface Recipe {
   /** The sprite at H px tall (in index mode when isIndexMode(): see kit.ts), for a seed and variant. */
@@ -15,14 +20,29 @@ export interface Recipe {
 }
 export const RECIPES: Record<string, Recipe> = {
   oak: { draw: (H, s) => broadleaf(H, s, { leaf: LEAF_HEX.oak }) },
+  beech: { draw: (H, s) => broadleaf(H, s, { leaf: LEAF_HEX.beech }) },
+  maple: { draw: (H, s) => broadleaf(H, s, { leaf: LEAF_HEX.maple }) },
+  spruce: { draw: (H, s) => conifer(H, s, { leaf: LEAF_HEX.spruce }) },
+  fir: { draw: (H, s) => conifer(H, s, { leaf: LEAF_HEX.fir }) },
+  shrub: { draw: (H, s) => bush(H, s) },
+  shrub2: { draw: (H, s) => bush(H, s + 23) },
+  grass: { draw: (H, s) => grass(H, s) },
+  grass2: { draw: (H, s) => grass(H, s + 31) },
+  "dry grass": { draw: (H, s) => grass(H, s, { dry: true }) },
+  daisy: { draw: (H, s) => flower(H, s) },
   boulder: { draw: (H, s) => rock(H, s) },
+  stone: { draw: (H, s) => rock(H, s, { wide: 1.15 }) },
+  saguaro: { draw: (H, s) => saguaro(H, s) },
 };
 /** Kinds Vista draws from their recipes. */
 export const LIVE = new Set<string>([]);
 
 let preview = false;
 /** Use every recipe, live or not (the studio; Vista's ?art). */
-export const previewAll = (on: boolean) => void (preview = on);
+export const previewAll = (on: boolean) => {
+  preview = on;
+  useStyleRamps(on);
+};
 export const kindOf = (slot: string) => slot.replace(/ \d+$/, "");
 export const variantOf = (slot: string) => Number(/ (\d+)$/.exec(slot)?.[1] ?? 0);
 /** The recipe Vista draws a slot with, if any. */

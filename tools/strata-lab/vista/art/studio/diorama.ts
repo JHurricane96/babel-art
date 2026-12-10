@@ -11,6 +11,7 @@ import { TREE_KINDS, mulberry } from "../../common";
 import { ART_H, ART_W, F, HORIZON } from "../../render";
 import { slotDefs } from "../../sprites";
 import { kindOf, previewAll } from "../index";
+import { shown } from "./shown";
 import { hash } from "../kit";
 
 const flags = process.argv.filter((a) => a.startsWith("--")),
@@ -49,6 +50,35 @@ const SCENES: Record<string, { ground: number[]; patches: Patch[] }> = {
       { kind: "daisy", n: 40, d: [6, 18], x: [-10, -2] },
       { kind: "spike", n: 20, d: [10, 22], x: [2, 9] },
       { kind: "umbel", n: 14, d: [14, 26], x: [-14, -6] },
+    ],
+  },
+  // Only the kinds with recipes so far, the meadow as thick as Vista should be able to make it.
+  lush: {
+    ground: [104, 132, 64],
+    patches: [
+      { kind: "oak", n: 8, d: [60, 120], x: [-60, -10] },
+      { kind: "beech", n: 6, d: [70, 130], x: [15, 70] },
+      { kind: "maple", n: 4, d: [50, 90], x: [-20, 20] },
+      { kind: "spruce", n: 12, d: [100, 170], x: [-30, 50] },
+      { kind: "fir", n: 6, d: [90, 150], x: [40, 90] },
+      { kind: "shrub", n: 10, d: [25, 55], x: [-30, 10] },
+      { kind: "shrub2", n: 8, d: [30, 60], x: [12, 40] },
+      { kind: "boulder", n: 2, d: [30, 50], x: [-14, 14] },
+      { kind: "stone", n: 5, d: [8, 30], x: [-10, 10] },
+      { kind: "grass", n: 700, d: [4, 40], x: [-14, 14] },
+      { kind: "grass2", n: 400, d: [4, 40], x: [-14, 14] },
+      { kind: "daisy", n: 160, d: [5, 26], x: [-12, 4] },
+      { kind: "daisy", n: 80, d: [10, 30], x: [2, 14] },
+    ],
+  },
+  desert: {
+    ground: [196, 168, 110],
+    patches: [
+      { kind: "saguaro", n: 12, d: [18, 110], x: [-40, 40] },
+      { kind: "shrub", n: 10, d: [20, 70], x: [-30, 30] },
+      { kind: "boulder", n: 4, d: [20, 60], x: [-20, 20] },
+      { kind: "stone", n: 12, d: [6, 35], x: [-12, 12] },
+      { kind: "dry grass", n: 260, d: [4, 40], x: [-14, 14] },
     ],
   },
   dry: {
@@ -117,7 +147,7 @@ for (const t of things) {
   if (H < 2) continue;
   const key = `${t.slot}:${H}`;
   let im = cache.get(key);
-  if (!im) cache.set(key, (im = defs[t.slot].draw(H, 1000 + t.slot * 131)));
+  if (!im) cache.set(key, (im = shown(defs[t.slot], 1000 + t.slot * 131, H)));
   const sx = Math.round(ART_W / 2 + (F * t.x) / t.d),
     sy = Math.round(HORIZON + (CAM_H * F) / t.d),
     a = haze(t.d);

@@ -55,3 +55,19 @@ export const grain =
       shade[i] = up ? Math.min(6, shade[i] + 1) : Math.max(1, shade[i] - 1);
     }
   };
+
+/** Bark in proportion (for big drawings): furrows `u` px wide about every 3.5 units across the
+ * wood, broken into plates a few units tall, each furrow a shade down. */
+export const plates =
+  (material: number, u: number): Mark =>
+  (f, shade, _light, seed) => {
+    const gap = Math.max(3, Math.round(u * 3.5));
+    for (let i = 0; i < shade.length; i++) {
+      if (f.mat[i] !== material || shade[i] < 2) continue;
+      const x = i % f.w,
+        y = Math.floor(i / f.w),
+        seg = Math.floor(y / (u * 7) + hash(Math.floor(x / gap), 0, seed) * 3),
+        off = Math.floor(hash(seg, Math.floor(x / gap), seed + 5) * gap * 0.5);
+      if ((x + off) % gap < Math.max(1, Math.round(u * 0.75)) && hash(seg, Math.floor((x + off) / gap), seed + 9) < 0.75) shade[i] = Math.max(1, shade[i] - 1);
+    }
+  };

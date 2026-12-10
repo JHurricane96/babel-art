@@ -12,23 +12,14 @@
 // recipe scales its form to that height and leaves marks alone.
 import { M } from "../../../../engine/strata/world";
 import { type Img, isIndexMode, useRamps } from "../draw";
+import { type Light, type V3, norm } from "./kit-light";
+import { style } from "./style";
 
-export type V3 = [number, number, number];
-export const norm = (v: V3): V3 => {
-  const l = Math.hypot(v[0], v[1], v[2]) || 1;
-  return [v[0] / l, v[1] / l, v[2] / l];
-};
+export { type V3, type Light, norm } from "./kit-light";
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-/** The light: where it comes from (toward it, in the sprite's space), and how much is ambient and
- * how much direct. Sprites are drawn lit from the upper left; the engine mirrors them when the
- * sun is on the other side. */
-export interface Light {
-  dir: V3;
-  ambient: number;
-  direct: number;
-}
-export const LIGHT: Light = { dir: norm([-0.6, 0.65, 0.45]), ambient: 0.32, direct: 0.78 };
+/** The light of the direction in force (style.ts): from the upper left. */
+export const LIGHT = (): Light => style().light;
 
 /** Pieces lit together as one volume: an envelope (centre and radii) whose shape gives the light,
  * how much each piece's own shape shows through (0: none, 1: only its own), and how much darker the
@@ -45,8 +36,22 @@ export interface PieceOpts {
   /** A ragged outline: how far the edge wanders (a share of the radius), and its seed. */
   ragged?: number;
   seed?: number;
+  /** A scalloped edge: bumps about this many px across (leafy tufts), and how deep (share of a bump). */
+  bumps?: number;
+  bumpDepth?: number;
 }
 
+/** atan2 to within about 0.01 radians, a good deal faster. */
+function atan2(y: number, x: number) {
+  const ax = Math.abs(x),
+    ay = Math.abs(y),
+    a = Math.min(ax, ay) / (Math.max(ax, ay) || 1),
+    s = a * a;
+  let r = ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * a + a;
+  if (ay > ax) r = 1.57079637 - r;
+  if (x < 0) r = 3.14159274 - r;
+  return y < 0 ? -r : r;
+}
 /** A seeded hash in [0, 1) of integers. */
 export function hash(x: number, y: number, s: number) {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x9e3779b1);
@@ -138,12 +143,21 @@ export class Form {
     const p = this.pieces++,
       rag = o.ragged ?? 0,
       ph = [0, 1, 2].map((k) => hash(p, k, o.seed ?? 7) * 6.283),
-      edge = (a: number) => 1 + rag * (0.5 * Math.sin(3 * a + ph[0]) + 0.3 * Math.sin(5 * a + ph[1]) + 0.2 * Math.sin(9 * a + ph[2]));
+      nb = o.bumps ? Math.max(3, Math.round((Math.PI * (r[0] + r[1])) / o.bumps)) : 0,
+      bd = o.bumps ? Math.min(0.35, ((o.bumpDepth ?? 0.5) * o.bumps) / (r[0] + r[1])) : 0,
+      edge = (a: number) =>
+        (1 + rag * (0.5 * Math.sin(3 * a + ph[0]) + 0.3 * Math.sin(5 * a + ph[1]) + 0.2 * Math.sin(9 * a + ph[2]))) * (nb ? 1 - bd * (1 - Math.abs(Math.sin((nb * a) / 2 + ph[0]))) : 1);
+    const kmax2 = (1 + rag) ** 2,
+      // (The edge round the angle, looked up: finding it for every pixel was most of the cost.)
+      table = Float32Array.from({ length: 512 }, (_, j) => edge((j / 511) * 2 * Math.PI - Math.PI));
     this.box(c[0] - r[0] * (1 + rag), c[0] + r[0] * (1 + rag), c[1] - r[1] * (1 + rag), c[1] + r[1] * (1 + rag), (x, y, i) => {
       const dx = (x - c[0]) / r[0],
         dy = (y - c[1]) / r[1],
-        k = edge(Math.atan2(dy, dx)),
-        q = 1 - (dx * dx + dy * dy) / (k * k);
+        d2 = dx * dx + dy * dy;
+      // (Outside the farthest the edge can wander: no need to find it.)
+      if (d2 > kmax2) return;
+      const k = table[Math.round(((atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * 511)],
+        q = 1 - d2 / (k * k);
       if (q < 0) return;
       const dz = Math.sqrt(q),
         [nx, ny, nz] = norm([dx / r[0], dy / r[1], dz / r[2]]);
@@ -183,10 +197,13 @@ export class Form {
     return p;
   }
   /** A convex block: the space inside every plane (n . p <= d), its faces flat (a rock). */
-  block(planes: { n: V3; d: number }[], m: number, o: PieceOpts = {}) {
+  block(planes: { n: V3; d: number }[], m: number, o: PieceOpts & { bounds?: [number, number, number, number] } = {}) {
     const p = this.pieces++,
-      ext = Math.max(...planes.map((q) => Math.abs(q.d))) * 1.6;
-    this.box(-ext, ext, -ext, ext, (x, y, i) => {
+      // (The whole form: a block's reach is not known until it is cut.)
+      ext = 0;
+    void ext;
+    const [bx0, bx1, by0, by1] = o.bounds ?? [-this.ox, this.w - this.ox - 1, this.oy - this.h, this.oy - 1];
+    this.box(bx0, bx1, by0, by1, (x, y, i) => {
       let hi = Infinity,
         lo = -Infinity,
         face = -1;
@@ -206,6 +223,16 @@ export class Form {
     return p;
   }
 
+  /** Take away everything drawn below height y (a stone sunk in the ground). */
+  cutBelow(y: number) {
+    for (let i = 0; i < this.mat.length; i++)
+      if (this.mat[i] && this.xy(i)[1] < y) {
+        this.mat[i] = 0;
+        this.z[i] = -Infinity;
+        this.piece[i] = -1;
+        this.grp[i] = -1;
+      }
+  }
   /** The normal a pixel is lit by: its own, turned toward its group's envelope. */
   litNormal(i: number): V3 {
     const own: V3 = [this.n[i * 3], this.n[i * 3 + 1], this.n[i * 3 + 2]],
@@ -246,30 +273,124 @@ export class Form {
 
   /**
    * Light it and make the image. Each pixel's light (ambient by how open it is, direct by how it
-   * faces the light, less in shadow) is cut into shades 1 (darkest) to 6; then the marks, by
-   * material; then lone pixels take their neighbours' shade. `aux` gives the image's second channel
-   * (default: for leaves, which piece; for rock, how much it faces up, for moss and snow).
+   * faces the light, less in shadow) is cut into shades 1 (darkest) to 6 at the direction's bands;
+   * then the marks, by material; then the direction's cluster marks (a lit lip on each cluster's
+   * edge toward the light, a shadow under the cluster above), its rim and its outline, `unit` px
+   * wide (draw big drawings with a wider unit, so the marks survive being shrunk); then lone pixels
+   * take their neighbours' shade. `aux` gives the image's second channel (default: for leaves, which
+   * piece; for rock, how much it faces up, for moss and snow).
    */
-  draw(ramps: Record<number, number[][]>, o: { light?: Light; marks?: Record<number, Mark>; seed?: number; shadows?: number; outline?: boolean } = {}): Img {
-    const light = o.light ?? LIGHT,
+  draw(
+    ramps: Record<number, number[][]>,
+    o: { light?: Light; marks?: Record<number, Mark>; seed?: number; shadows?: number; unit?: number; clusters?: number[]; lift?: Record<number, number> } = {},
+  ): Img {
+    const S = style(),
+      light = o.light ?? S.light,
       N = this.w * this.h,
       shade = new Uint8Array(N),
-      reach = o.shadows ?? 0;
+      reach = o.shadows ?? 0,
+      bands = S.bands;
     for (let i = 0; i < N; i++) {
       if (!this.mat[i]) continue;
       const n = this.litNormal(i),
         open = this.openness(i),
         lit = Math.max(0, dot(n, light.dir)) * (reach && this.shadowed(i, light, reach) ? 0.3 : 1),
-        v = light.ambient * open + light.direct * lit * (0.55 + 0.45 * open);
-      shade[i] = 1 + Math.min(5, Math.max(0, Math.floor(v * 6)));
+        v = light.ambient * open + light.direct * lit * (0.55 + 0.45 * open) + (o.lift?.[this.mat[i]] ?? 0);
+      let k = 1;
+      while (k < 6 && v >= bands[k - 1]) k++;
+      shade[i] = k;
     }
-    for (const [m, mark] of Object.entries(o.marks ?? {})) {
-      void m;
-      mark(this, shade, light, o.seed ?? 1);
-    }
+    for (const mark of Object.values(o.marks ?? {})) mark(this, shade, light, o.seed ?? 1);
+    const u = Math.max(1, o.unit ?? 1);
+    this.clusterMarks(shade, light, u, new Set(o.clusters ?? [M.LEAF]));
     this.clean(shade);
-    if (o.outline) this.outline(shade, light);
+    if (S.rim) this.rimLight(shade, light, u, S.rim);
+    if (S.outline === "ink") this.ink(shade, light, u);
     return this.image(shade, ramps);
+  }
+  /** The pixel `s` px from pixel i along (dx, dy) on screen (dy down), or -1. */
+  step(i: number, dx: number, dy: number, s: number) {
+    const x = (i % this.w) + Math.round(dx * s),
+      y = Math.floor(i / this.w) + Math.round(dy * s);
+    return x < 0 || y < 0 || x >= this.w || y >= this.h ? -1 : y * this.w + x;
+  }
+  /** Cluster marks on the materials given: where the next pixel toward the light belongs to another
+   * piece standing in front, a shadow `under` shades deep and 1.5 units wide; where it belongs to
+   * another piece behind (or nothing, for the direction's rim), a lit lip a unit wide. */
+  clusterMarks(shade: Uint8Array, light: Light, u: number, mats: Set<number>) {
+    const S = style(),
+      L = norm([light.dir[0], light.dir[1], 0]),
+      dx = L[0],
+      dy = -L[1],
+      out = shade.slice(),
+      underW = S.outline === "ink" ? u : Math.ceil(u * 1.5);
+    for (let i = 0; i < shade.length; i++) {
+      if (!mats.has(this.mat[i])) continue;
+      const p = this.piece[i];
+      let done = false;
+      if (S.under)
+        for (let s = 1; s <= underW && !done; s++) {
+          const j = this.step(i, dx, dy, s);
+          if (j >= 0 && this.mat[j] && this.piece[j] !== p && this.z[j] > this.z[i]) {
+            out[i] = Math.max(1, shade[i] - S.under);
+            done = true;
+          }
+        }
+      if (done || !S.lip || shade[i] < 3) continue;
+      for (let s = 1; s <= u; s++) {
+        const j = this.step(i, dx, dy, s);
+        if (j >= 0 && this.mat[j] && this.piece[j] !== p && this.z[j] < this.z[i]) {
+          out[i] = Math.min(6, shade[i] + S.lip);
+          break;
+        }
+      }
+    }
+    shade.set(out);
+  }
+  /** Is pixel j empty (outside the image counts)? */
+  empty(j: number) {
+    return j < 0 || !this.mat[j];
+  }
+  /** A lit rim, `u` px wide, along the silhouette where it faces the light. */
+  rimLight(shade: Uint8Array, light: Light, u: number, add: number) {
+    const L = norm([light.dir[0], light.dir[1], 0]),
+      out = shade.slice();
+    for (let i = 0; i < shade.length; i++) {
+      if (!this.mat[i] || shade[i] < 3) continue;
+      for (let s = 1; s <= u; s++)
+        if (this.empty(this.step(i, L[0], -L[1], s))) {
+          out[i] = Math.min(6, shade[i] + add);
+          break;
+        }
+    }
+    shade.set(out);
+  }
+  /** The ink line: the silhouette `u` px wide, darkest on the side away from the light, and on the
+   * side toward it two shades down from what it was. */
+  ink(shade: Uint8Array, light: Light, u: number) {
+    const L = norm([light.dir[0], light.dir[1], 0]),
+      out = shade.slice(),
+      dirs = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ];
+    for (let i = 0; i < shade.length; i++) {
+      if (!this.mat[i]) continue;
+      let edge = 0;
+      for (const [dx, dy] of dirs)
+        for (let s = 1; s <= u; s++)
+          if (this.empty(this.step(i, dx, dy, s))) {
+            // Facing away from the light (or down): the dark side.
+            const away = dx * L[0] - dy * L[1] < 0.2;
+            edge = Math.max(edge, away ? 2 : 1);
+            break;
+          }
+      if (edge === 2) out[i] = 1;
+      else if (edge === 1) out[i] = Math.max(1, Math.min(shade[i] - 2, 3));
+    }
+    shade.set(out);
   }
   /** Lone pixels (all four neighbours of its material share another shade) take that shade. */
   clean(shade: Uint8Array) {
@@ -283,21 +404,6 @@ export class Form {
       if (s !== shade[i] && nb.every((j) => shade[j] === s)) out[i] = s;
     }
     shade.set(out);
-  }
-  /** The edge on the side away from the light a shade darker. */
-  outline(shade: Uint8Array, light: Light) {
-    const w = this.w;
-    for (let i = 0; i < shade.length; i++) {
-      if (!this.mat[i]) continue;
-      const x = i % w;
-      const away = [
-        [x > 0 ? i - 1 : -1, -1, 0],
-        [x < w - 1 ? i + 1 : -1, 1, 0],
-        [i - w, 0, 1],
-        [i + w, 0, -1],
-      ].some(([j, dx, dy]) => (j < 0 || j >= shade.length || !this.mat[j]) && dx * light.dir[0] + dy * light.dir[1] < 0);
-      if (away) shade[i] = Math.max(1, shade[i] - 1);
-    }
   }
   /** Crop to what was drawn: in materials and shades (index mode: red material x 8 + shade, green
    * the second channel) or in colour. */

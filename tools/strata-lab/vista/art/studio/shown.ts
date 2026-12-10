@@ -1,0 +1,60 @@
+// A sprite as Vista shows it at a height, in Node: the way pack.ts makes it (drawn at that size; or
+// one big drawing shrunk by whole rows and columns; or, at 12 px and under, made by area from the
+// smallest of those), then coloured from its ramps. The studio's sheets and dioramas use this so
+// what is judged is what the wall shows, not the drawing at each size.
+import { type Img, indexMode, lastRamps } from "../../draw";
+import { colsFor, cut, kept, orderOf } from "../../grow";
+import { SMALL, areaShrink, planOf } from "../../pack";
+import type { SlotDef } from "../../sprites";
+
+/** Colour an image drawn in index mode (red: material x 8 + shade) from its ramps. */
+export function colour(im: Img, ramps: Record<number, number[][]>): Img {
+  const data = new Uint8ClampedArray(im.w * im.h * 4),
+    first = Object.values(ramps)[0];
+  for (let k = 0; k < im.w * im.h; k++) {
+    if (!im.data[k * 4 + 3]) continue;
+    const v = im.data[k * 4],
+      c = (ramps[v >> 3] ?? first)[Math.max(0, (v & 7) - 1)];
+    data.set([c[0] * 255, c[1] * 255, c[2] * 255, 255], k * 4);
+  }
+  return { ...im, data };
+}
+
+const cache = new Map<string, { src: Img; ramps: Record<number, number[][]>; order: ReturnType<typeof orderOf> }>();
+/** The sprite of slot def (seed as Vista gives it) as Vista shows it H px tall. */
+export function shown(def: SlotDef, seed: number, H: number): Img {
+  const plan = planOf(def),
+    drawIdx = (h: number) => {
+      indexMode(true);
+      const im = def.draw(h, seed),
+        ramps = { ...(lastRamps() ?? {}) };
+      indexMode(false);
+      return { im, ramps };
+    };
+  // Strokes drawn at every size (and the people): as drawn.
+  if (plan.direct || (plan.E > SMALL && H <= plan.E)) {
+    if (H > SMALL || plan.direct) {
+      const { im, ramps } = drawIdx(H);
+      return colour(im, ramps);
+    }
+    const { im, ramps } = drawIdx(SMALL + 1);
+    return colour(areaShrink(im, H, SMALL + 1) as unknown as Img, ramps);
+  }
+  // One big drawing (K px, standing for N), shrunk by rows and columns.
+  const key = `${def.name}:${seed}`;
+  let c = cache.get(key);
+  if (!c) {
+    const big = plan.E > SMALL ? plan.E : plan.K,
+      { im, ramps } = drawIdx(big);
+    c = { src: im, ramps, order: orderOf(im) };
+    cache.set(key, c);
+  }
+  const N = plan.E > SMALL ? plan.E : plan.N,
+    at = (h: number) => {
+      const r = Math.min(c.src.h, Math.max(1, Math.round((c.src.h / N) * h))),
+        k = kept(c.src, c.order, r, colsFor(c.src, r));
+      return cut(c.src, k.rows, k.cols);
+    };
+  if (H > SMALL) return colour(at(Math.min(H, plan.K)), c.ramps);
+  return colour(areaShrink(at(SMALL + 1), H, SMALL + 1) as unknown as Img, c.ramps);
+}
