@@ -73,7 +73,8 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
         }
     for (let side = -1; side <= 1; side += 2)
       for (let j = 0; j <= m; j++) {
-        if (sp.open && j > 0 && R() < sp.open * 0.3) continue;
+        // (Never the last: a branch's tip always carries a tuft, so no bare tips.)
+        if (sp.open && j > 0 && j < m && R() < sp.open * 0.3) continue;
         // (No tufts where an open species has no branch to hang them on.)
         if (sp.open && y <= H * 0.14 && j > 0) continue;
         if (j === 0 && side > 0) continue;
@@ -85,7 +86,7 @@ export function conifer(H: number, seed: number, o: { species?: string; leaf?: s
         if (sp.open)
           // Open species: soft tufts hung on the branch itself (see below), not solid shelves.
           for (let q = 0; q < 3; q++)
-            f.blob([side * s * w + (q - 1) * rr * 0.35, y + dy - rr * 0.25 * q, z * 0.4], [rr * 0.6, rr * 0.42, rr * 0.5], M.LEAF, { group: cone, ragged: 0.2, seed: seed * 7 + t * 31 + j * 5 + q, bumps: bumps * 0.7, bumpDepth: depth });
+            f.blob([side * s * w + (q - 1) * rr * 0.35, y + dy - rr * 0.25 * q, z * 0.4], [rr * 0.8, rr * 0.55, rr * 0.6], M.LEAF, { group: cone, ragged: 0.2, seed: seed * 7 + t * 31 + j * 5 + q, bumps: bumps * 0.7, bumpDepth: depth });
         else f.blob([x, y + dy, z], [rr * 1.45, rr * 0.8, rr], M.LEAF, { group: cone, ragged: S.key === "b" ? 0.22 : 0.15, seed: seed * 7 + t * 31 + j * 2 + side, bumps, bumpDepth: depth });
       }
   }
@@ -139,6 +140,8 @@ export function pine(H: number, seed: number, o: { leaf?: string; wood?: string 
     limb(f, at, end, tr * 0.4, tr * 0.15, 0.15);
     cluster(f, [end[0], end[1] + H * 0.02, end[2]], 5 + Math.floor(R() * 3), H * 0.06, H * 0.075, g, seed * 13 + k, { flat: 0.55, bumps: u * 2.5, tufts: S.key === "b" ? 0 : 1, ragged: 0.2 });
   }
+  // A dark core of needles behind the crown, so gaps between clumps show foliage, not sky.
+  f.blob([lean * 0.8, (crownBase + H) / 2 + H * 0.05, -H * 0.06], [H * 0.16, (H - crownBase) * 0.33, H * 0.06], M.LEAF, { group: g, ragged: 0.25, seed: seed * 3, bumps: u * 4, bumpDepth: 0.4 });
   cluster(f, [top[0], top[1] + H * 0.03, 0], 6, H * 0.065, H * 0.07, g, seed * 29, { flat: 0.55, bumps: u * 2.5, tufts: 1, ragged: 0.2 });
   return f.draw(
     { [M.WOOD]: rampHex(o.wood ?? "#9a6040"), [M.LEAF]: rampHex(o.leaf ?? "#2f4a2c") },
