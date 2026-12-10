@@ -52,7 +52,7 @@ export function barkMarks(kind: BarkKind, u: number, H: number): Mark {
       } else if (kind === "birch") {
         // The foot gone dark and rough, in tongues reaching up.
         // Solid at the ground, breaking up into patches higher.
-        const k = y / (H * 0.08),
+        const k = y / (H * 0.04),
           patch = noise(x / (1.5 * u), y / (2.5 * u), seed + 2);
         if (k < 1 && patch > 0.4 + 0.5 * k) (f.mat[i] = M.CAP), (shade[i] = Math.max(1, Math.min(shade[i], 4)));
       }

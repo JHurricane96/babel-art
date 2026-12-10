@@ -4,7 +4,7 @@
 // stemmed, vase), drawn from its species' likely habits, and its own fork, lean, lobes and gaps;
 // the species sets the bark, the trunk's girth, the size and looseness of its clusters.
 import { M } from "../../../../../engine/strata/world";
-import { Form, type V3, rng } from "../kit";
+import { Form, type V3, hash, rng } from "../kit";
 import { rampHex } from "../palette";
 import { style } from "../style";
 import { BARK_DARK, type BarkKind, barkMarks, barkTex } from "./bark";
@@ -122,7 +122,13 @@ export function broadleaf(H: number, seed: number, o: { species?: string; leaf?:
   }
   // A birch is white only on its trunk: its limbs are dark grey (drawn as CAP, a darker bark).
   if (sp.bark === "birch")
-    for (let i = 0; i < f.mat.length; i++) if (f.mat[i] === M.WOOD && f.piece[i] >= firstLimb) f.mat[i] = M.CAP;
+    // (White near the trunk, darkening only a little way out along each limb.)
+    for (let i = 0; i < f.mat.length; i++) {
+      if (f.mat[i] !== M.WOOD || f.piece[i] < firstLimb) continue;
+      const [x, y] = f.xy(i),
+        near = Math.min(...forks.map((fk) => Math.hypot(x - fk[0], y - fk[1])));
+      if (near > H * (0.07 + 0.04 * hash(f.piece[i], 1, seed))) f.mat[i] = M.CAP;
+    }
   // The clusters of each lobe; drooping ones (birch) hang below the lobe.
   const rs = H * sp.leafSize * (S.key === "c" ? 0.85 : S.key === "b" ? 1.15 : 1),
     per = sp.per + (S.key === "b" ? -2 : 0);
