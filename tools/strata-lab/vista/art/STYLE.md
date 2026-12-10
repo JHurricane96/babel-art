@@ -50,6 +50,14 @@ entries at the top of each section.
 
 ## Decisions
 
+- **10 Dec, owner on round 3: "some of these look like just blobs"; research and propose.**
+  Proposal (doc: "Strata Vista: tree sprites proposal", claude.ai/artifact/UU69uv9ygfqHDgPsPgVfng):
+  grow each tree's skeleton by space colonization in a species outline; foliage in three levels
+  (volume, clumps, leaf marks a few px across, evenly spread and lit from the volume); draw each
+  tree at a few real sizes instead of shrinking one 256 px drawing. Replaces the round-2/3 patches
+  (scallops, tufts, smoothing, minimum limb width, fork knots). Awaiting the owner's go-ahead for a
+  prototype (oak and spruce at 24, 48, 96, 192 px).
+
 - **10 Dec, round 2: every pixel considered.** In answer to "too many shortcuts":
   - The kit lays a material's grain into the light before it is cut into shades (`tex`), so tones
     form clusters that follow the form rather than flat bands. Each piece or face gets its own
