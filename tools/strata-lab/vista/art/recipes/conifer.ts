@@ -32,7 +32,7 @@ export function conifer(H: number, seed: number, o: { leaf?: string; wood?: stri
       th = gap * (S.key === "c" ? 0.7 : 0.85),
       // Clusters along the tier, from the trunk out to each side, hanging lower toward the tips.
       // (Clusters spaced by their own width, so the tips never stand apart.)
-      m = Math.max(1, Math.ceil(w / (th * 1.6)));
+      m = Math.max(1, Math.ceil(w / (th * 1.05)));
     for (let side = -1; side <= 1; side += 2)
       for (let j = 0; j <= m; j++) {
         if (j === 0 && side > 0) continue;
