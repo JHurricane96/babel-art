@@ -18,24 +18,29 @@ const W = 980,
   BS = 8,
   // The foreground: the middle half across, the lower half down.
   FG = [245, 318, 490, 319];
-/** The 8 x 8 blocks (their top-left pixel index) whose change from `a` to `b` no whole-pixel shift
- * of up to 4 across and 2 down or up explains (12 or more of its 64 pixels still differ): pops,
- * flicker, things appearing; motion alone leaves none. As main.ts's `unexplained`, per block. */
+/** The 8 x 8 blocks (their top-left pixel index) whose change from `a` to `b` no whole-pixel shifts
+ * of up to 4 across and 2 down or up explain, each row of the block shifted on its own (as the
+ * ground moves under a camera walking forward: nearer rows further), with 12 or more of its 64
+ * pixels left differing: pops, flicker, things appearing; motion alone leaves few. */
 function unexplainedBlocks(a, b) {
   const A = new Uint32Array(a.buffer, a.byteOffset, W * H),
     B = new Uint32Array(b.buffer, b.byteOffset, W * H),
     out = [];
   for (let by = 0; by + BS <= H; by += BS)
     for (let bx = 0; bx + BS <= W; bx += BS) {
-      let best = BS * BS;
-      for (let sy = -2; sy <= 2 && best >= 12; sy++)
-        for (let sx = -4; sx <= 4 && best >= 12; sx++) {
-          if (bx + sx < 0 || by + sy < 0 || bx + sx + BS > W || by + sy + BS > H) continue;
-          let m = 0;
-          for (let y = 0; y < BS && m < best; y++)
-            for (let x = 0; x < BS; x++) if (B[(by + y) * W + bx + x] !== A[(by + y + sy) * W + bx + x + sx]) m++;
-          best = Math.min(best, m);
-        }
+      let left = 0;
+      for (let y = 0; y < BS && left < 12; y++) {
+        let best = BS;
+        for (let sy = -2; sy <= 2 && best > 0; sy++)
+          for (let sx = -4; sx <= 4 && best > 0; sx++) {
+            if (bx + sx < 0 || by + y + sy < 0 || bx + sx + BS > W || by + y + sy >= H) continue;
+            let m = 0;
+            for (let x = 0; x < BS && m < best; x++) if (B[(by + y) * W + bx + x] !== A[(by + y + sy) * W + bx + x + sx]) m++;
+            best = Math.min(best, m);
+          }
+        left += best;
+      }
+      const best = left;
       if (best >= 12) out.push(by * W + bx);
     }
   return out;

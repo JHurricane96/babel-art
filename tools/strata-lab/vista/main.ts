@@ -40,9 +40,9 @@ const cam: Camera = { x: 0, y: 0, z: 0, yaw: 0 };
 let snap = true,
   autoPick: Shot = "follow",
   lastEval = -1e9,
-  hiddenRun = 0,
-  clearRun = 0,
   trailFrom = 0,
+  /** For how many seconds running what Follow shows has been poor (looked at each second). */
+  followPoor = 0,
   followYaw = 0,
   followFx = 0.27,
   current: Shot = "follow";
@@ -405,69 +405,289 @@ function hiddenFrom(c: { x: number; y: number; z: number; yaw: number }) {
   }
   return hid / pts.length;
 }
-/** Where Follow would put the camera now (for Auto to ask whether it would see the party). */
-function followSpot() {
+/** The horizon's row that keeps the party in frame from camera c (as frameParty aims for). */
+function hzFor(c: { x: number; y: number; z: number; yaw: number }) {
   const L = routeAt(s),
-    yaw = stretch(s, 600).yaw,
-    x = L.x - Math.sin(yaw) * 120,
-    z = L.z - Math.cos(yaw) * 120;
-  return { x, z, yaw, y: Math.max(surfaceMax(x, z, 22) + 6, partyY(s) + 14 + 120 * 0.13) };
+    depth = Math.max(5, (L.x - c.x) * Math.sin(c.yaw) + (L.z - c.z) * Math.cos(c.yaw)),
+    row = HORIZON + (F * (c.y - partyY(s) - 0.9)) / depth,
+    lo = ART_H * 0.3,
+    hi = ART_H * 0.82,
+    want = row > hi ? HORIZON - (row - hi) : row < lo ? HORIZON + (lo - row) : HORIZON;
+  return Math.max(-ART_H * 0.8, Math.min(ART_H * 0.75, want));
+}
+/**
+ * What a camera at c would show (arithmetic, nothing drawn): how much of the party is in frame
+ * (points at foot and head of each walker), how much is hidden from it (by trees or the land), how
+ * much of the frame is sky above the land's skyline, how much is land within 40 m, and the things
+ * near enough to the camera to be fading out (see-through) and over 120 px tall: how many, and the
+ * tallest (px). `cols`: how many columns the skyline is sampled in.
+ */
+function frameStats(c: { x: number; y: number; z: number; yaw: number; hz?: number }, cols = 24) {
+  const hz = c.hz ?? hzFor(c),
+    fx = Math.sin(c.yaw),
+    fz = Math.cos(c.yaw),
+    rx = Math.cos(c.yaw),
+    rz = -Math.sin(c.yaw);
+  let inFrame = 0,
+    n = 0;
+  for (let m = 0; m < 4; m++) {
+    const v = Math.max(0, s - m * 2.8),
+      p = routeAt(v),
+      y = partyY(v);
+    for (const up of [0.2, 1.6]) {
+      const dx = p.x - c.x,
+        dz = p.z - c.z,
+        vz = dx * fx + dz * fz,
+        col = ART_W / 2 + (F * (dx * rx + dz * rz)) / vz,
+        row = hz - (F * (y + up - c.y)) / vz;
+      n++;
+      if (vz > 1 && col >= 0 && col < ART_W && row >= 0 && row < ART_H) inFrame++;
+    }
+  }
+  // The land's skyline and the land within 40 m, column by column.
+  let sky = 0,
+    nearLand = 0;
+  for (let k = 0; k < cols; k++) {
+    const q = ((k + 0.5) / cols - 0.5) * (ART_W / F);
+    let top = ART_H,
+      nearTop = ART_H;
+    for (let d = 2; d < 30000; d *= 1.06) {
+      const row = hz - (F * (surfaceAt(c.x + (fx + rx * q) * d, c.z + (fz + rz * q) * d) - c.y)) / d;
+      top = Math.min(top, row);
+      if (d <= 40) nearTop = Math.min(nearTop, row);
+    }
+    sky += Math.min(ART_H, Math.max(0, top)) / ART_H / cols;
+    nearLand += (ART_H - Math.min(ART_H, Math.max(0, nearTop))) / ART_H / cols;
+  }
+  // Big things in the fade by the camera (see treeNear and treeFade; cover from 3 to 4.5 m).
+  let nearBig = 0,
+    biggest = 0;
+  const look = (d: Float32Array, near: number, fade: number, from = 0, to = d.length / 6) => {
+    for (let i = from * 6; i < to * 6; i += 6) {
+      const dx = d[i] - c.x,
+        dz = d[i + 2] - c.z,
+        vz = dx * fx + dz * fz;
+      if (vz < near || vz > near + fade) continue;
+      const px = (d[i + 3] * F) / vz,
+        col = ART_W / 2 + (F * (dx * rx + dz * rz)) / vz,
+        foot = hz - (F * (d[i + 1] - c.y)) / vz;
+      // (On screen: across, and from its foot up to its top.)
+      if (px < 120 || col < -px * 0.3 || col > ART_W + px * 0.3 || foot - px > ART_H || foot < 0) continue;
+      nearBig++;
+      biggest = Math.max(biggest, Math.round(px));
+    }
+  };
+  // (Trees from the 128 m buckets around the camera.)
+  const tn = treeNear(c),
+    tf = treeFade(c),
+    r = tn + tf,
+    bx0 = Math.max(0, Math.floor((c.x - r - FINE.x0) / TBK)),
+    bx1 = Math.min(TNB - 1, Math.floor((c.x + r - FINE.x0) / TBK)),
+    bz0 = Math.max(0, Math.floor((c.z - r - FINE.z0) / TBK)),
+    bz1 = Math.min(TNB - 1, Math.floor((c.z + r - FINE.z0) / TBK));
+  for (let bz = bz0; bz <= bz1; bz++) for (let bx = bx0; bx <= bx1; bx++) look(treeAll, tn, tf, treeStart[bz * TNB + bx], treeStart[bz * TNB + bx + 1]);
+  // (Cover, unless the camera stands so high that the foot of anything within 4.5 m is below the
+  // frame.)
+  if (hz + (F * (c.y - surfaceMax(c.x, c.z, 5))) / 4.5 < ART_H) look(lastCover, 3, 1.5);
+  return { partyIn: inFrame / n, hidden: hiddenFrom(c), sky, nearLand, nearBig, biggest };
+}
+/** How near the camera trees are drawn (they fade out over the next half as far again): down to
+ * 4 m when the camera is low (Trail, on the path through a wood: trunks either side stay solid),
+ * 10 m when it stands high (it may be among crowns). */
+const treeNear = (c: { x: number; y: number; z: number }) => (c.y - surfaceAt(c.x, c.z) < 9 ? 4 : 10);
+/** Over how many metres trees fade in beyond that: low, at once (a trunk that near is leaving the
+ * frame at its edge, and a see-through checkerboard as it went read as broken); high, 5 m. */
+const treeFade = (c: { x: number; y: number; z: number }) => (c.y - surfaceAt(c.x, c.z) < 9 ? 0.3 : 5);
+/** How good a view is, for choosing between camera spots: the party in frame and seen, some sky,
+ * no land or anything big in the camera's face. */
+const viewScore = (st: ReturnType<typeof frameStats>) =>
+  st.partyIn * 3 - st.hidden * 3 + Math.min(st.sky, 0.3) * 6 - (st.sky < 0.06 ? 3 : 0) - Math.max(0, st.nearLand - 0.4) * 4 - Math.min(2, st.nearBig) * 2.5;
+/** A poor view: worth looking for a better one. */
+const poorView = (st: ReturnType<typeof frameStats>) => st.partyIn < 0.6 || st.hidden > 0.6 || st.sky < 0.06 || st.nearLand > 0.55 || st.nearBig > 0;
+/** Where Follow would put the camera looking along yaw: `depth` back from the party (its usual
+ * distance unless given), with the party left of the middle as Follow frames them, and above them
+ * (by `up` m more than usual: over a wood's canopy, or a slope). */
+function followSpot(yaw = followYaw, up = followUp, depth = followBack(up)) {
+  const L = routeAt(s),
+    across = ((followFx - 0.5) * ART_W * depth) / F,
+    x = L.x - Math.sin(yaw) * depth - Math.cos(yaw) * across,
+    z = L.z - Math.cos(yaw) * depth + Math.sin(yaw) * across;
+  return { x, z, yaw, y: Math.max(surfaceMax(x, z, 22) + 6, partyY(s) + 14 + depth * 0.13 + up) };
+}
+/** How far back Follow stands: further when higher, so the horizon stays in frame. */
+const followBack = (up: number) => 120 + up * 2;
+/** How much farther back Follow lets the party walk away into the scene before following. */
+const FOLLOW_LAG = 140;
+/** Follow's direction: the way the route goes over the next 600 m, or turned up to 60 degrees
+ * either side, and higher, where that shows the party and the land better (not into a slope or a
+ * wood). Its score, to weigh against Trail's. Each view is judged from its usual distance, the
+ * farthest the camera lets the party walk away to (see updateCamera) and half way, by the worst:
+ * the camera may stand anywhere between. */
+function chooseFollow() {
+  const base = stretch(s, 600).yaw;
+  let best = { yaw: base, up: 0, score: -Infinity, base, poor: true };
+  for (const up of [0, 40])
+    for (const off of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.57, -1.57]) {
+      // (Loyal to the view in use: another must be clearly better to take its place.)
+      const same = Math.abs(Math.atan2(Math.sin(base + off - followYaw), Math.cos(base + off - followYaw))) < 0.2 && up === followUp,
+        st = [0, 0.5, 1]
+          .map((k) => frameStats(followSpot(base + off, up, followBack(up) + FOLLOW_LAG * k), 12))
+          .reduce((a, b) => (viewScore(b) < viewScore(a) ? b : a)),
+        score = viewScore(st) - Math.abs(off) * 0.8 - up * 0.01 + (same ? 0.5 : 0);
+      if (score > best.score) best = { yaw: base + off, up, score, base, poor: poorView(st) };
+    }
+  return best;
+}
+/** Trail's spots to choose between: how far back, to the side and up from the party (m). The
+ * first is the usual one. */
+const TRAIL_TRY: [number, number, number][] = [
+  [TRAIL_BACK, TRAIL_SIDE, TRAIL_UP],
+  [TRAIL_BACK, -TRAIL_SIDE, TRAIL_UP],
+  [24, 3, 5],
+  [TRAIL_BACK, TRAIL_SIDE, 12],
+  [50, 6, 10],
+  [TRAIL_BACK, TRAIL_SIDE, 20],
+  [24, 3, 14],
+  [60, 8, 18],
+  // On the path itself (kept clear of trees), looking down it.
+  [30, 0, 4],
+  [18, 0, 3],
+  // Over a wood's canopy, far enough back that the horizon stays in frame.
+  [100, 10, 30],
+  [150, 12, 45],
+];
+let trailPick = 0,
+  trailEval = -1e9,
+  followEval = -1e9,
+  followUp = 0,
+  /** The way the route went when Follow's view was chosen (chosen again once it turns). */
+  followBase = 0,
+  /** The frame the director last weighed its spots in: at most every 15 frames, whatever the speed. */
+  weighedAt = -1e9,
+  frameNo = 0;
+/** Where Trail puts the camera, for one of TRAIL_TRY: behind the party on the way they came (or,
+ * where the route folds back on itself here, straight back from the way they face), to one side,
+ * above them, looking the way they go but never so far off them that they leave the frame. */
+function trailSpot(k: number) {
+  const [back, side, up] = TRAIL_TRY[k],
+    L = routeAt(s),
+    Ly = partyY(s),
+    P = routeAt(Math.max(0, s - 8)),
+    A = routeAt(s + 30),
+    hy = Math.atan2(A.x - P.x, A.z - P.z),
+    v = s - back,
+    B0 = routeAt(Math.max(0, v)),
+    onRoute = v < 0 ? { x: B0.x + B0.hx * v, z: B0.z + B0.hz * v } : B0,
+    // (Folded: the route behind does not lie behind the way they face.)
+    folded = Math.cos(Math.atan2(L.x - onRoute.x, L.z - onRoute.z) - hy) < 0.6 || Math.hypot(L.x - onRoute.x, L.z - onRoute.z) < back * 0.6,
+    B = folded ? { x: L.x - Math.sin(hy) * back, z: L.z - Math.cos(hy) * back } : onRoute,
+    bx = B.x + Math.cos(hy) * side,
+    bz = B.z - Math.sin(hy) * side,
+    toParty = Math.atan2(L.x - bx, L.z - bz);
+  let d = Math.atan2(A.x - bx, A.z - bz) - toParty;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return { x: bx, z: bz, y: Math.max(surfaceMax(bx, bz, 4) + 2, Ly + up), yaw: toParty + Math.max(-0.25, Math.min(0.25, d)) };
+}
+/** Trail's spot: the usual, unless another shows the party and the land clearly better; and its
+ * score, to weigh against Follow's. */
+function chooseTrail() {
+  let best = { k: trailPick, score: -Infinity };
+  for (let k = 0; k < TRAIL_TRY.length; k++) {
+    // (The usual spot unless another is clearly better; on the path, low, only where it is much
+    // better: in a wood, looking down the path.)
+    const onPath = TRAIL_TRY[k][1] === 0,
+      score = viewScore(frameStats(trailSpot(k), 12)) - (k === 0 ? 0 : onPath ? 0.9 : 0.25) + (k === trailPick ? 0.4 : 0);
+    if (score > best.score) best = { k, score };
+  }
+  return best;
 }
 function updateCamera(dt: number) {
   const L = routeAt(s),
     Ly = partyY(s);
-  // Auto: Follow, looking ahead into the land; Trail, close behind the party, while Follow would
-  // lose them behind trees or a hill.
-  if (mode === "auto") {
-    if (snap) {
-      autoPick = hiddenFrom(followSpot()) > 0.6 ? "trail" : "follow";
-      hiddenRun = clearRun = 0;
-      trailFrom = s;
-      lastEval = s;
-    } else if (s - lastEval > 6) {
-      lastEval = s;
-      if (autoPick === "follow") {
-        hiddenRun = hiddenFrom(cam) > 0.6 ? hiddenRun + 1 : 0;
-        if (hiddenRun >= 2) {
-          autoPick = "trail";
-          trailFrom = s;
-          hiddenRun = 0;
-        }
-      } else {
-        clearRun = hiddenFrom(followSpot()) < 0.25 ? clearRun + 1 : 0;
-        if (clearRun >= 4 && s - trailFrom > 60) {
-          autoPick = "follow";
-          clearRun = 0;
-        }
-      }
+  // Auto: Follow, the wide view over the land, unless its best view is poor (the party lost or
+  // hidden, no sky, a slope in its face), or what it shows has been poor for 3 s (turning, or
+  // drawn back, it shows less than its best), and Trail's is better; back to Follow once its view
+  // is good again (Trail kept for at least 60 m once chosen). Into Trail from far off, a cut: the
+  // camera gliding 200 m in and down went through the trees.
+  const now = ++frameNo;
+  let seen: ReturnType<typeof frameStats> | null = null;
+  if (mode === "auto" && current === "follow" && !snap && now % 30 === 0) {
+    seen = frameStats(cam, 12);
+    followPoor = poorView(seen) ? followPoor + 1 : 0;
+  }
+  if (mode === "auto" && (snap || (s - lastEval > 6 && now - weighedAt > 15) || (seen && followPoor === 3))) {
+    lastEval = s;
+    weighedAt = now;
+    if (snap) followPoor = 0;
+    const f = chooseFollow(),
+      t = chooseTrail(),
+      stay = snap ? 0 : 0.5,
+      longPoor = followPoor >= 3 && current === "follow";
+    const fScore = longPoor && seen ? Math.min(f.score, viewScore(seen)) : f.score,
+      pick: Shot = autoPick === "trail" ? (!f.poor && s - trailFrom > 60 ? "follow" : "trail") : (f.poor || longPoor) && t.score > fScore + stay ? "trail" : "follow";
+    if (pick === "trail" && autoPick !== "trail") {
+      const T = trailSpot(t.k);
+      if (Math.hypot(T.x - cam.x, T.z - cam.z) > TRAIL_BACK * 3) snap = true;
     }
+    if (pick === "trail" && (autoPick !== "trail" || snap)) {
+      trailFrom = s;
+      followPoor = 0;
+    }
+    autoPick = pick;
+    followYaw = f.yaw;
+    followUp = f.up;
+    followBase = f.base;
+    followEval = s;
+    trailPick = t.k;
+    trailEval = s;
   }
   const m: Shot = mode === "auto" ? autoPick : mode;
-  if (m !== current || snap) {
-    if (m === "follow") followYaw = stretch(s, 600).yaw;
-    current = m;
+  if ((m !== current || snap) && mode !== "auto") {
+    if (m === "follow") {
+      const f = chooseFollow();
+      followYaw = f.yaw;
+      followUp = f.up;
+      followBase = f.base;
+      followEval = s;
+    }
+    if (m === "trail") {
+      trailPick = 0;
+      trailPick = chooseTrail().k;
+      trailEval = s;
+    }
   }
-  // Follow looks again where the way ahead has turned well away from where it looks.
+  current = m;
+  // Follow looks again where the way ahead has turned well away from where it looks, or where
+  // what it shows has become poor (into a slope or a wood, the party lost).
   if (m === "follow") {
-    const ahead = stretch(s, 600).yaw;
-    let d = ahead - followYaw;
-    while (d > Math.PI) d -= 2 * Math.PI;
-    while (d < -Math.PI) d += 2 * Math.PI;
-    if (Math.abs(d) > 0.6) followYaw = ahead;
+    // (Turned: the route's own way since the view was chosen, not the view's way, which may look
+    // across it on purpose.)
+    const ahead = stretch(s, 600).yaw,
+      d = Math.atan2(Math.sin(ahead - followBase), Math.cos(ahead - followBase));
+    if ((Math.abs(d) > 0.6 || (s - followEval > 12 && poorView(frameStats(cam, 12)))) && now - weighedAt > 15) {
+      const f = chooseFollow();
+      followYaw = f.yaw;
+      followUp = f.up;
+      followBase = f.base;
+      followEval = s;
+      weighedAt = now;
+    } else if (s - followEval > 12) followEval = s;
   }
   if (m === "trail") {
     // Behind the party on the way they came, a little to one side (so they read as a file, not one
-    // figure), looking the way they are going.
-    // (Near the journey's start, back along its first heading.)
-    const back = s - TRAIL_BACK,
-      B0 = routeAt(Math.max(0, back)),
-      B = back < 0 ? { x: B0.x + B0.hx * back, z: B0.z + B0.hz * back } : B0,
-      A = routeAt(s + 30),
-      hy = Math.atan2(A.x - B.x, A.z - B.z),
-      bx = B.x + Math.cos(hy) * TRAIL_SIDE,
-      bz = B.z - Math.sin(hy) * TRAIL_SIDE,
-      tYaw = Math.atan2(A.x - bx, A.z - bz),
-      ty = Math.max(surfaceMax(bx, bz, 4) + 2, Ly + TRAIL_UP);
+    // figure), looking the way they are going: of a few such spots, the one that shows them and the
+    // land best, looked at again every 8 m walked.
+    if (s - trailEval > 8 && now - weighedAt > 15) {
+      trailPick = chooseTrail().k;
+      trailEval = s;
+      weighedAt = now;
+    }
+    const T = trailSpot(trailPick),
+      bx = T.x,
+      bz = T.z,
+      tYaw = T.yaw,
+      ty = T.y;
     cam.yaw = snap ? tYaw : angleTo(cam.yaw, tYaw, ease(dt, 3));
     cam.x = snap ? bx : cam.x + (bx - cam.x) * ease(dt, 2.5);
     cam.z = snap ? bz : cam.z + (bz - cam.z) * ease(dt, 2.5);
@@ -493,16 +713,17 @@ function updateCamera(dt: number) {
   let cf = cam.x * fx + cam.z * fz,
     cr = cam.x * rx + cam.z * rz;
   if (snap) {
-    cf = Lf - 120;
+    cf = Lf - (m === "follow" ? followBack(followUp) : 120);
     cr = Lr;
   }
   let depth = Lf - cf;
   if (m === "follow") {
     // Let the party walk away into the scene (or towards us) before following.
     // (Eased when closer, so coming out of Trail the camera draws back rather than jumps.)
-    if (depth > 260) cf = Lf - 260;
+    const back = followBack(followUp);
+    if (depth > back + FOLLOW_LAG) cf = Lf - back - FOLLOW_LAG;
     else if (depth < 55) cf += (Lf - 55 - cf) * ease(dt, 2);
-    else cf += (Lf - 120 - cf) * ease(dt, 90);
+    else cf += (Lf - back - cf) * ease(dt, followUp ? 6 : 90);
     const ahead = routeAt(s + 120),
       across = (ahead.x - L.x) * rx + (ahead.z - L.z) * rz;
     if (Math.abs(across) > 25) followFx += ((across > 0 ? LEAD_FX : 1 - LEAD_FX) - followFx) * ease(dt, 10);
@@ -518,7 +739,7 @@ function updateCamera(dt: number) {
   cam.x = fx * cf + rx * cr;
   cam.z = fz * cf + rz * cr;
   const floor = surfaceMax(cam.x, cam.z, 22) + 6,
-    ty = Math.max(floor, Ly + 14 + depth * 0.13);
+    ty = Math.max(floor, Ly + 14 + depth * 0.13 + (m === "follow" ? followUp : 0));
   cam.y = snap ? ty : cam.y + (ty - cam.y) * ease(dt, 3);
   if (cam.y < floor) cam.y = floor;
   frameParty(dt);
@@ -531,7 +752,7 @@ function frameParty(dt: number) {
     depth = Math.max(5, (L.x - cam.x) * Math.sin(cam.yaw) + (L.z - cam.z) * Math.cos(cam.yaw)),
     row = HORIZON + (F * (cam.y - partyY(s) - 0.9)) / depth,
     lo = ART_H * 0.3,
-    hi = ART_H * 0.72,
+    hi = ART_H * 0.82,
     want = row > hi ? HORIZON - (row - hi) : row < lo ? HORIZON + (lo - row) : HORIZON,
     target = Math.max(-ART_H * 0.8, Math.min(ART_H * 0.75, want));
   cam.hz = snap || cam.hz === undefined ? target : cam.hz + (target - cam.hz) * ease(dt, 1.5);
@@ -544,7 +765,11 @@ function renderCamera(): Camera {
     fz = Math.cos(yaw),
     rx = Math.cos(yaw),
     rz = -Math.sin(yaw),
-    step = (current === "trail" ? TRAIL_BACK : 120) / F,
+    // (Steps sized for the nearest ground in view as well as the party: a camera low over the
+    // ground, stepped for the party 34 m off, jolted the ground at its feet by several pixels.)
+    above = Math.max(0.5, cam.y - surfaceAt(cam.x, cam.z)),
+    nearest = (above * F) / Math.max(40, ART_H - (cam.hz ?? HORIZON)),
+    step = Math.min(current === "trail" ? TRAIL_BACK : 120, Math.max(2, nearest)) / F,
     cf = cam.x * fx + cam.z * fz,
     cr = Math.round((cam.x * rx + cam.z * rz) / step) * step;
   return { x: fx * cf + rx * cr, z: fz * cf + rz * cr, y: Math.round(cam.y / step) * step, yaw, hz: Math.round(cam.hz ?? HORIZON) };
@@ -824,7 +1049,7 @@ function nearSubset(d: Float32Array, cx: number, cz: number, margin: number) {
 /** Trees and shrubs near enough this frame to be drawn in parts: grouped by slot, for one draw each. */
 let partTrees = new Float32Array(4096 * 8);
 let growthList: Sprites | null = null;
-function partsFrame(c: Camera, lists: { data: Float32Array; near: number; far: number }[]): PartsFrame {
+function partsFrame(c: Camera, lists: { data: Float32Array; near: number; far: number; fade?: number }[]): PartsFrame {
   const fx = Math.sin(c.yaw),
     fz = Math.cos(c.yaw),
     rx = Math.cos(c.yaw),
@@ -856,7 +1081,7 @@ function partsFrame(c: Camera, lists: { data: Float32Array; near: number; far: n
   for (const [slot, b] of bySlot) {
     const pl = PLANS[slot],
       l0 = lists[b[0].l];
-    draws.push({ slot, partBase: PART_BASE[slot], nc: PART_N[slot], treeBase: k, count: b.length, K: pl.K, T: pl.T, near: l0.near, far: l0.far });
+    draws.push({ slot, partBase: PART_BASE[slot], nc: PART_N[slot], treeBase: k, count: b.length, K: pl.K, T: pl.T, near: l0.near, far: l0.far, fade: l0.fade });
     for (const { l, i } of b) {
       const d = lists[l].data;
       // (Last, which list and which of it: for checks, vista.idFrame.)
@@ -2064,7 +2289,7 @@ let last = 0,
   drawThis = true,
   /** The camera the last frame was made for, and the trees and cover it drew in parts. */
   lastRc: Camera = { x: 0, y: 0, z: 0, yaw: 0 },
-  lastPartsIn: { data: Float32Array; near: number; far: number }[] = [];
+  lastPartsIn: { data: Float32Array; near: number; far: number; fade?: number }[] = [];
 /** What the last frame drawn while paused showed; set `redraw` when the picture changes otherwise
  * (a grid swapped in, the page resized). */
 let pausedSig = "",
@@ -2076,7 +2301,7 @@ function drawFrame(rc: Camera, o: { ids?: number }) {
   renderer.draw(
     rc,
     [
-      { sprites: treesList!, near: 10, far: TREE_FAR },
+      { sprites: treesList!, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
       { sprites: coverList!, near: 3, far: COVER_FAR },
       { sprites: partyList!, near: 1.5, far: 20000, ghost: opt.ghost && o.ids === undefined },
     ],
@@ -2133,7 +2358,7 @@ function frame(now: number, forced = -1) {
   if (partyList) renderer.sprites(actors(rc), partyList);
   lastRc = rc;
   lastPartsIn = [
-    { data: treeVis, near: 10, far: TREE_FAR },
+    { data: treeVis, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
     { data: coverVis, near: 3, far: COVER_FAR },
   ];
   if (drawThis) {
@@ -2205,7 +2430,7 @@ Object.assign(window, {
     },
     opt,
     state() {
-      return { s, mode, current, cam: { ...cam }, stats: { ...renderer.stats }, gpuMs: renderer.timer.ms, cpuMs, fps, total: TOTAL, framesDrawn };
+      return { s, mode, current, cam: { ...cam }, follow: { yaw: followYaw, up: followUp, depth: (routeAt(s).x - cam.x) * Math.sin(cam.yaw) + (routeAt(s).z - cam.z) * Math.cos(cam.yaw) }, stats: { ...renderer.stats }, gpuMs: renderer.timer.ms, cpuMs, fps, total: TOTAL, framesDrawn };
     },
     /** The image as drawn (art pixels, rows bottom first): all of it, or [x, y from the top, w, h]. */
     readArt: (r?: number[]) => renderer.readArt(r),
@@ -2442,6 +2667,25 @@ Object.assign(window, {
         out.push({ x: src[i], y: src[i + 1], z: src[i + 2], h: src[i + 3], slot: src[i + 4], flags: src[i + 5], parts, n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] });
       }
       return { cam: { ...rc, hz: rc.hz ?? HORIZON }, F, seen: out };
+    },
+    /**
+     * How the camera's frame stands (for checks; arithmetic, nothing drawn): how much of the party
+     * is in frame (points at foot and head of each walker), how much is hidden from the camera
+     * (by trees or the land), how much of the frame is sky above the land's skyline, how much is
+     * land within 40 m, and the things near enough to the camera to be fading out (see-through)
+     * and over 120 px tall: how many, and the tallest (px).
+     */
+    cameraReport(why = true) {
+      const rc = renderCamera();
+      if (!why) return { s: Math.round(s), shot: current, place: BIOME_DEFS[biomeAt(routeAt(s).x, routeAt(s).z)].name, ...frameStats(rc) };
+      // (And what the other shot would show from its best spot, and the scores Auto weighs.)
+      const t0 = performance.now(),
+        f = chooseFollow(),
+        t1 = performance.now(),
+        t = chooseTrail(),
+        ms = [t1 - t0, performance.now() - t1],
+        other = current === "trail" ? frameStats(followSpot(f.yaw, f.up), 12) : frameStats(trailSpot(t.k), 12);
+      return { s: Math.round(s), shot: current, place: BIOME_DEFS[biomeAt(routeAt(s).x, routeAt(s).z)].name, ...frameStats(rc), other, followScore: f.score, trailScore: t.score, ms };
     },
     /** The camera the last frame was made for (drawn or not), and the lens (F, px per unit at 1 m). */
     camera: () => ({ ...lastRc, hz: lastRc.hz ?? HORIZON, F }),

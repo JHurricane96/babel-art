@@ -36,6 +36,7 @@ cover, sizes and distances are all plain arithmetic. With a GPU, `VISTA_GL=gpu` 
 | `lookbook` | world (a pinned day) | Review shots for the tester (`.claude/agents/vista-tester.md`): the same day's world every time (`seed=`, default 20261127), at each place on the journey wide and close; strips in motion (walking at 1x with unexplained changes outlined in red, at 100x, after a seek); each shot whole and its foreground at 2x, contact sheets and an index, in `out/lookbook-TAG/`. Also run it on a fresh day (`seed=YYYYMMDD stops=3`). About 4 minutes. |
 | `journey.ts` | Node | Each day's world and journey as the page makes them (about 11 s a day): flags a day whose tour has fewer than two places or whose walk cannot be refined (the page would stop while building the land). |
 | `ground` | world | Nothing drawn: the ground as drawn (the terrain's patches) under every cover sprite in view, frame to frame. Flags bushes sinking into or rising out of the ground, and bushes big enough to be drawn in parts that the frame's parts leave out. 300 frames take about 8 s. |
+| `camera` | world (a pinned day) | Nothing drawn: the camera along the journey (every 600 m, and each place), as a viewer would see it walking on there (5 s to settle, then each second for 5 s). Flags the party **out of frame** or **hidden** by trees or land, **no sky**, **land in the face**, something big **fading** by the camera, and **jitter** (turning back and forth). `why=1`: what the other shot would have shown, and the scores the director weighed. About 70 s a day; run it on a fresh day too (`seed=YYYYMMDD to=12000`). |
 | `pops` | world | The ID pass (`vista.idFrame`): every cover sprite as drawn, behind whatever stands in front of it, frame to frame. Flags size pops and puts each down to parts, ground, front (only its foot end changed: something nearer moving across it), or other. Overlap with neighbours still shows up as other, so use it to look, not as a pass or fail. Slow: about 4 s a frame. |
 
 A check is a module: `export const page = "lab" | "world"` and
@@ -51,6 +52,8 @@ a check for it here rather than repeating slow whole runs.
 - `idFrame(list)`: the last frame drawn again as IDs. For each sprite shown: where it stands, its
   pixels, and its top, bottom, left and right.
 - `groundUnder([x, z, ...])`: the ground's height as the last frame's terrain patches draw it.
+- `cameraReport(why = true)`: what the camera shows now (party in frame and hidden, sky, land
+  near, things fading), and with `why`, what the other shot would show and the director's scores.
 - `camera()`, `cover()`, `readArt([x, y, w, h])`, `setS`, `setMode`, `coverNow`, `saved()`.
 
 A page that is not ready within `VISTA_LOAD_TIMEOUT` seconds (default 300) fails the check with
