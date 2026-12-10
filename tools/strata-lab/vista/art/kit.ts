@@ -71,6 +71,60 @@ export function rng(seed: number) {
   };
 }
 
+/** Grain on a material: value noise (fbm) of cells `scale` units across (x, y), moving the light by
+ * up to `amp` before it is cut into shades. */
+export interface Tex {
+  scale: [number, number];
+  amp: number;
+  oct?: number;
+  seed?: number;
+}
+export interface DrawOpts {
+  light?: Light;
+  marks?: Record<number, Mark>;
+  seed?: number;
+  /** Cast shadows: how far (px) to look toward the light. */
+  shadows?: number;
+  /** Width of marks in px (big drawings: unitFor(H)). */
+  unit?: number;
+  /** Materials whose pieces get the cluster marks (default leaves). */
+  clusters?: number[];
+  lift?: Record<number, number>;
+  tex?: Record<number, Tex[]>;
+  /** Each piece or face moved by up to this much light, by material. */
+  tone?: Record<number, number>;
+  /** Crevices darkened by up to this many shades, by material. */
+  cavity?: Record<number, number>;
+  /** Materials whose face edges catch the light. */
+  ridges?: number[];
+  /** Darker toward the ground: [height in units, light taken at the foot]. */
+  contact?: [number, number];
+}
+/** Smooth value noise in [0, 1]. */
+export function noise(x: number, y: number, s: number) {
+  const xi = Math.floor(x),
+    yi = Math.floor(y),
+    fx = x - xi,
+    fy = y - yi,
+    sx = fx * fx * (3 - 2 * fx),
+    sy = fy * fy * (3 - 2 * fy),
+    a = hash(xi, yi, s),
+    b = hash(xi + 1, yi, s),
+    c = hash(xi, yi + 1, s),
+    d = hash(xi + 1, yi + 1, s);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+/** Noise in octaves (each half the size, half the weight), in [0, 1]. */
+export function fbm(x: number, y: number, s: number, oct = 2) {
+  let v = 0,
+    w = 0,
+    k = 1;
+  for (let o = 0; o < oct; o++, k *= 0.5) {
+    v += noise(x / k, y / k, s + o * 101) * k;
+    w += k;
+  }
+  return v / w;
+}
 /** A mark: changes shades over pixels of its material, after the light (see marks.ts). */
 export type Mark = (f: Form, shade: Uint8Array, light: Light, seed: number) => void;
 
@@ -85,6 +139,10 @@ export class Form {
   readonly mat: Uint8Array;
   readonly grp: Int16Array;
   readonly piece: Int32Array;
+  /** Which flat face of a block a pixel shows (-1: not a block). */
+  readonly facet: Int32Array;
+  /** A per-pixel light offset a recipe may add before the light is cut into shades (a dent, a scar). */
+  readonly bump: Float32Array;
   readonly groups: Group[] = [];
   private pieces = 0;
 
@@ -100,6 +158,8 @@ export class Form {
     this.mat = new Uint8Array(w * h);
     this.grp = new Int16Array(w * h).fill(-1);
     this.piece = new Int32Array(w * h).fill(-1);
+    this.facet = new Int32Array(w * h).fill(-1);
+    this.bump = new Float32Array(w * h);
   }
   /** A form big enough for something H px tall and up to `wide` times as wide. */
   static forHeight(H: number, wide = 1.2) {
@@ -121,8 +181,10 @@ export class Form {
     this.groups.push({ c, r, own, inside });
     return this.groups.length - 1;
   }
-  private put(i: number, z: number, nx: number, ny: number, nz: number, m: number, g: number, p: number) {
+  put(i: number, z: number, nx: number, ny: number, nz: number, m: number, g: number, p: number, f = -1) {
     if (z <= this.z[i]) return;
+    this.facet[i] = f;
+    this.bump[i] = 0;
     this.z[i] = z;
     this.n[i * 3] = nx;
     this.n[i * 3 + 1] = ny;
@@ -186,6 +248,57 @@ export class Form {
     });
     return p;
   }
+  /**
+   * A ribbed tube (a cactus stem) from a to b, radius ra to rb, rounded at both ends, with `ribs`
+   * ribs all round it: each rib a rounded ridge (its normal turned across it, so one side catches
+   * the light and the other falls away) and a groove between ribs set back by `depth` of the
+   * radius. Returns, for marks, a function giving the rib coordinate (-0.5 to 0.5, 0 on a crest)
+   * and the place along the tube (px from a) of a pixel it drew, or null.
+   */
+  ribbed(a: V3, b: V3, ra: number, rb: number, ribs: number, m: number, o: PieceOpts & { depth?: number; twist?: number } = {}) {
+    const p = this.pieces++,
+      ex = b[0] - a[0],
+      ey = b[1] - a[1],
+      L = Math.hypot(ex, ey) || 1e-6,
+      ax = ex / L,
+      ay = ey / L,
+      // The perpendicular across the tube on screen (pointing right of the axis).
+      px = ay,
+      py = -ax,
+      depth = o.depth ?? 0.12,
+      R = Math.max(ra, rb),
+      info = new Map<number, [number, number]>();
+    this.box(Math.min(a[0], b[0]) - R, Math.max(a[0], b[0]) + R, Math.min(a[1], b[1]) - R, Math.max(a[1], b[1]) + R, (x, y, i) => {
+      const along = (x - a[0]) * ax + (y - a[1]) * ay,
+        t = Math.min(1, Math.max(0, along / L)),
+        r = ra + (rb - ra) * t,
+        d = (x - a[0]) * px + (y - a[1]) * py,
+        over = along < 0 ? along : along > L ? along - L : 0,
+        d2 = d * d + over * over;
+      if (d2 > r * r) return;
+      // Round the tube: the angle across it, and (at the ends) the angle over the cap.
+      const ac = Math.sqrt(Math.max(0, r * r - over * over)),
+        th = Math.asin(Math.max(-1, Math.min(1, d / (ac || 1e-6)))),
+        be = Math.asin(Math.max(-1, Math.min(1, over / r))),
+        phase = ((th / Math.PI + 0.5) * ribs) / 2 + (o.twist ?? 0),
+        q = phase - Math.floor(phase) - 0.5,
+        // Rounded ribs: the surface turns across each, steeply near the groove.
+        tilt = -Math.sin(Math.PI * 2 * q) * 0.55 - Math.sign(q) * Math.max(0, Math.abs(q) - 0.36) * 4,
+        tn = th + tilt,
+        cb = Math.cos(be),
+        nx = px * Math.sin(tn) * cb + ax * Math.sin(be),
+        ny = py * Math.sin(tn) * cb + ay * Math.sin(be),
+        nz = Math.cos(tn) * cb,
+        groove = (1 - Math.cos(Math.PI * 2 * q)) / 2,
+        z = a[2] + (b[2] - a[2]) * t + Math.sqrt(Math.max(0, r * r - d2)) * (1 - depth * groove);
+      if (z <= this.z[i]) return;
+      this.put(i, z, nx, ny, nz, m, o.group ?? -1, p);
+      // The groove's floor in shadow whichever way it faces.
+      this.bump[i] = groove > 0.82 ? -0.2 : groove > 0.6 ? -0.07 : 0;
+      info.set(i, [q, along]);
+    });
+    return (i: number) => (this.piece[i] === p ? (info.get(i) ?? null) : null);
+  }
   /** A flat disc of radius r at c, facing `facing` (a flower head, a pad). */
   disc(c: V3, r: number, facing: V3, m: number, o: PieceOpts = {}) {
     const p = this.pieces++,
@@ -218,7 +331,7 @@ export class Form {
       }
       if (hi < lo || face < 0) return;
       const fn = planes[face].n;
-      this.put(i, hi, fn[0], fn[1], fn[2], m, o.group ?? -1, p);
+      this.put(i, hi, fn[0], fn[1], fn[2], m, o.group ?? -1, p, p * 64 + face);
     });
     return p;
   }
@@ -280,33 +393,85 @@ export class Form {
    * take their neighbours' shade. `aux` gives the image's second channel (default: for leaves, which
    * piece; for rock, how much it faces up, for moss and snow).
    */
-  draw(
-    ramps: Record<number, number[][]>,
-    o: { light?: Light; marks?: Record<number, Mark>; seed?: number; shadows?: number; unit?: number; clusters?: number[]; lift?: Record<number, number> } = {},
-  ): Img {
+  draw(ramps: Record<number, number[][]>, o: DrawOpts = {}): Img {
     const S = style(),
       light = o.light ?? S.light,
       N = this.w * this.h,
       shade = new Uint8Array(N),
       reach = o.shadows ?? 0,
-      bands = S.bands;
+      bands = S.bands,
+      u = Math.max(1, o.unit ?? 1),
+      seed = o.seed ?? 1;
     for (let i = 0; i < N; i++) {
-      if (!this.mat[i]) continue;
+      const m = this.mat[i];
+      if (!m) continue;
       const n = this.litNormal(i),
         open = this.openness(i),
-        lit = Math.max(0, dot(n, light.dir)) * (reach && this.shadowed(i, light, reach) ? 0.3 : 1),
-        v = light.ambient * open + light.direct * lit * (0.55 + 0.45 * open) + (o.lift?.[this.mat[i]] ?? 0);
+        lit = Math.max(0, dot(n, light.dir)) * (reach && this.shadowed(i, light, reach) ? 0.3 : 1);
+      let v = light.ambient * open + light.direct * lit * (0.55 + 0.45 * open) + (o.lift?.[m] ?? 0) + this.bump[i];
+      // The material's own grain, shaped before the light is cut, so its tones form clusters.
+      const [x, y] = this.xy(i);
+      for (const t of o.tex?.[m] ?? []) v += t.amp * (fbm(x / (t.scale[0] * u), y / (t.scale[1] * u), seed + (t.seed ?? 0), t.oct ?? 2) - 0.5) * 2;
+      // Each piece (a clump, a stone) or flat face a little lighter or darker than its neighbours.
+      const tone = o.tone?.[m];
+      if (tone) v += tone * (hash(this.facet[i] >= 0 ? this.facet[i] : this.piece[i], 17, seed) - 0.5) * 2;
+      // Darker where it meets the ground.
+      if (o.contact) v -= o.contact[1] * Math.max(0, 1 - y / (o.contact[0] * u));
       let k = 1;
       while (k < 6 && v >= bands[k - 1]) k++;
       shade[i] = k;
     }
-    for (const mark of Object.values(o.marks ?? {})) mark(this, shade, light, o.seed ?? 1);
-    const u = Math.max(1, o.unit ?? 1);
+    for (const mark of Object.values(o.marks ?? {})) mark(this, shade, light, seed);
+    if (o.cavity) this.cavity(shade, u, o.cavity);
+    if (o.ridges) this.ridges(shade, light, u, new Set(o.ridges));
     this.clusterMarks(shade, light, u, new Set(o.clusters ?? [M.LEAF]));
     this.clean(shade);
     if (S.rim) this.rimLight(shade, light, u, S.rim);
     if (S.outline === "ink") this.ink(shade, light, u);
     return this.image(shade, ramps);
+  }
+  /** Crevices: a pixel with nearer surfaces close round it on several sides (between stones, in a
+   * groove, where a limb leaves the trunk) a shade or two darker, by material. */
+  cavity(shade: Uint8Array, u: number, by: Record<number, number>) {
+    const out = shade.slice(),
+      dirs = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
+    for (let i = 0; i < shade.length; i++) {
+      const m = this.mat[i],
+        k = by[m];
+      if (!k) continue;
+      let occ = 0;
+      for (const d of [1.5 * u, 3 * u]) for (const [dx, dy] of dirs) {
+        const j = this.step(i, dx, dy, d);
+        if (j >= 0 && this.mat[j] && this.z[j] - this.z[i] > d * 0.7) occ++;
+      }
+      const drop = occ >= 9 ? 2 : occ >= 5 ? 1 : 0;
+      if (drop) out[i] = Math.max(1, shade[i] - Math.min(k, drop));
+    }
+    shade.set(out);
+  }
+  /** Ridges: where two flat faces meet, the edge of the one turned more to the light a shade lighter
+   * for a unit's width (the way a stone's edges catch the light). */
+  ridges(shade: Uint8Array, light: Light, u: number, mats: Set<number>) {
+    const out = shade.slice(),
+      lam = (i: number) => dot([this.n[i * 3], this.n[i * 3 + 1], this.n[i * 3 + 2]], light.dir);
+    for (let i = 0; i < shade.length; i++) {
+      const f = this.facet[i];
+      if (f < 0 || !mats.has(this.mat[i]) || shade[i] < 2) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        let hit = false;
+        for (let s = 1; s <= u && !hit; s++) {
+          const j = this.step(i, dx, dy, s);
+          if (j >= 0 && this.facet[j] >= 0 && this.facet[j] !== f && this.piece[j] === this.piece[i] && lam(i) > lam(j) + 0.18) hit = true;
+        }
+        // (Broken along its length, as a worn edge catches the light here and there.)
+        const [x, y] = this.xy(i);
+        if (hit && noise(x / (4 * u), y / (4 * u), f) > 0.38) {
+          out[i] = Math.min(6, shade[i] + 1);
+          break;
+        }
+      }
+    }
+    shade.set(out);
   }
   /** The pixel `s` px from pixel i along (dx, dy) on screen (dy down), or -1. */
   step(i: number, dx: number, dy: number, s: number) {

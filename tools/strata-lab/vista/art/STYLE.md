@@ -5,6 +5,11 @@ entries at the top of each section.
 
 ## The owner's direction so far (December 2026)
 
+- **On the three directions (10 Dec): too many shortcuts.** Rocks, cacti and trunks shade large
+  parts with one colour. Every pixel should be thoughtfully designed and coloured; much more care.
+  The saguaro "looks like a bunch of green tubes". Trees of one species need more variation in
+  structure and shading, and forests need far more species. (No direction chosen yet.)
+
 - **The world (10 Dec):** a fantasy with fantastical elements (floating rocks, giant bones), but its
   people are not magical: fishermen, traders. The art should be somewhat fantastical but grounded.
   Read as: plants grow like real plants (trunks bear weight, branches taper, rocks sit in the
