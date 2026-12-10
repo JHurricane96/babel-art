@@ -67,15 +67,17 @@ export default async ({ page, args, log, out }) => {
       for (let k = 0; k < 20; k++) window.vista.step(1 / 30, false);
     });
   };
-  const shoot = async (name, note) => {
+  const shoot = async (name, note0) => {
     const r = await page.evaluate(() => {
       const v = window.vista;
       v.step(1 / 30, true);
       const a = v.readArt();
       let s = "";
       for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192));
-      return { b64: btoa(s), place: v.place, s: Math.round(v.state().s), mode: v.state().current };
+      return { b64: btoa(s), place: v.place, s: Math.round(v.state().s), mode: v.state().current, arriving: v.state().arriving };
     });
+    // (Still building the land after a seek: the page holds its last frame, under a loading note.)
+    const note = r.arriving ? `${note0}; the land there still being built: the page shows its last frame and "Building the land…"` : note0;
     const raw = Buffer.from(r.b64, "base64"),
       img = new Uint8Array(W * H * 4);
     for (let y = 0; y < H; y++) img.set(raw.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
@@ -101,6 +103,8 @@ export default async ({ page, args, log, out }) => {
       window.vista.jump(i);
     }, i);
     await settle();
+    // (Its name once the walk there is known: the ground the walk reaches there.)
+    places[i] = await page.evaluate((i) => window.vista.places[i], i);
     await shoot(`place${i + 1}-wide`, `at ${places[i]}, the camera's own choice`);
     await page.evaluate(() => {
       window.vista.setMode("trail");
@@ -163,6 +167,14 @@ export default async ({ page, args, log, out }) => {
       let total = 0;
       for (const [k, t] of times.entries()) {
         await start(k);
+        // ("built": as soon as the land there is built, the first frame the page draws there.)
+        if (t === "built") {
+          const t0 = Date.now();
+          while ((await page.evaluate(() => window.vista.state().arriving)) && Date.now() - t0 < 30000) await play(1 / 30);
+          await shoot(`${name}-${k + 1}`, `${note}, as soon as the land there is built (${((Date.now() - t0) / 1000).toFixed(1)} s in)`);
+          frames.push(shots[shots.length - 1]);
+          continue;
+        }
         await play(t);
         total = onward ? total + t : t;
         await shoot(`${name}-${k + 1}`, `${note}, ${total} s in (real time)`);
@@ -183,7 +195,7 @@ export default async ({ page, args, log, out }) => {
       if (k === 0) await page.evaluate(() => (window.vista.speed = 100));
     }, true);
     await page.evaluate(() => (window.vista.speed = 1));
-    await timed("seek", "after a 2 km seek", [0.1, 0.5, 1, 2], async () => {
+    await timed("seek", "after a 2 km seek", [0.1, 0.5, 1, 2, "built"], async () => {
       await page.evaluate(() => window.vista.setS(window.vista.state().s + 2000));
     });
   }

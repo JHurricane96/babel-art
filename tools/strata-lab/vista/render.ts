@@ -56,12 +56,13 @@ vec4 project(vec3 p, out float vz) {
 }
 const float BAND0 = 15.0, LOGR = 0.89944;
 float bandOf(float d) { return clamp(floor(log(max(d, 1.0) / BAND0) / LOGR), 0.0, 7.0); }
-float hazeT(float d) {
+float hazeAt(float d, bool bands) {
   float layer, dd;
-  if (uBands > 0.5) { layer = bandOf(d) + 0.5; dd = BAND0 * exp(layer * LOGR); }
+  if (bands) { layer = bandOf(d) + 0.5; dd = BAND0 * exp(layer * LOGR); }
   else { layer = max(0.0, log(max(d, 1.0) / BAND0) / LOGR); dd = d; }
   return min(0.9, 0.028 * layer + 0.86 * (1.0 - exp(-dd / 15000.0)));
 }
+float hazeT(float d) { return hazeAt(d, uBands > 0.5); }
 uint hashu(uvec2 v) {
   uint h = v.x * 1597334677u ^ v.y * 3812015801u;
   h = (h ^ (h >> 16)) * 2246822519u;
@@ -168,9 +169,17 @@ void main() {
   vec3 n = vec3(nr.r * 2.0 - 1.0, 0.0, nr.g * 2.0 - 1.0);
   n.y = sqrt(max(0.05, 1.0 - dot(n.xz, n.xz)));
   float hollow = nr.b, forest = nr.a;
-  // What the ground is: boundaries wander a little (no 2 m staircases); roads come from their distance.
-  vec2 warp = gi == 0 ? (vec2(vnoise(P.xz / 3.1, 33u), vnoise(P.xz / 3.1, 34u)) - 0.5) * 2.6 : vec2(0.0);
-  int k = kindAt(gi, P.xz + warp);
+  // What the ground is: boundaries wander a little (no 2 m staircases), and fray into specks over a
+  // metre or so (a texel or two far off), one ground dithered into the next as pixel art does (a
+  // crisp line read as a hard edge); on the coarse grids over a cell's width (no 16 m or 96 m
+  // staircases). Not the water's edge: water does not come in specks. Roads come from their distance.
+  vec2 wander = gi == 0 ? (vec2(vnoise(P.xz / 3.1, 33u), vnoise(P.xz / 3.1, 34u)) - 0.5) * 2.6 : vec2(0.0),
+    warp = wander + (vec2(hashf(ti, 38u), hashf(ti, 39u)) - 0.5) * max(gi == 0 ? 1.2 : gi == 1 ? uG1.z : uG2.z, 2.0 * s);
+  int k = kindAt(gi, P.xz + warp), k0 = kindAt(gi, P.xz + wander);
+  if ((k == 7 || k == 8) != (k0 == 7 || k0 == 8)) {
+    k = k0;
+    warp = wander;
+  }
   if (gi == 0) {
     float rd = texture(uRoad, ((P.xz - uG0.xy) / uG0.z + 0.5) / uG0.w).r * 12.75;
     if (uPath > 0.5 && rd < 1.75 + 0.35 * (vnoise(P.xz / 1.3, 35u) - 0.5) && k != 7 && k != 8) k = 9;
@@ -246,7 +255,8 @@ void main() {
   }
   float tone = light * 5.0 + 0.3 + pat + dith * 0.9;
   vec3 c = pal(ramp, tone);
-  oColor = vec4(mix(c, uHaze, hazeT(d)), 1.0);
+  // (Water hazes smoothly: on a flat lake a band's edge read as a seam across it.)
+  oColor = vec4(mix(c, uHaze, hazeAt(d, uBands > 0.5 && k != 7 && k != 8)), 1.0);
 }`;
 
 // Sprites, at their exact height in whole pixels (pack.ts): small ones as images made for each

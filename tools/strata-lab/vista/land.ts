@@ -389,10 +389,12 @@ export function ground(x: number, z: number) {
 
 /** The biome at a point (its borders wander a little), never water. */
 export function biomeAt(x: number, z: number) {
+  // (The map's cells are 200 m squares: their edges wander at every scale from kilometres down to a
+  // few metres, or seen from afar a staircase of cells was a long straight line, and blocks of colour.)
   const d = L!,
     n = d.n,
-    wx = x + 280 * (vnoise(x / 430, z / 430, 71) - 0.5) + 90 * (vnoise(x / 110, z / 110, 75) - 0.5),
-    wz = z + 280 * (vnoise(x / 430, z / 430, 73) - 0.5) + 90 * (vnoise(x / 110, z / 110, 77) - 0.5),
+    wx = x + 500 * (vnoise(x / 1600, z / 1600, 61) - 0.5) + 280 * (vnoise(x / 430, z / 430, 71) - 0.5) + 120 * (vnoise(x / 150, z / 150, 75) - 0.5) + 50 * (vnoise(x / 55, z / 55, 91) - 0.5) + 20 * (vnoise(x / 19, z / 19, 95) - 0.5),
+    wz = z + 500 * (vnoise(x / 1600, z / 1600, 63) - 0.5) + 280 * (vnoise(x / 430, z / 430, 73) - 0.5) + 120 * (vnoise(x / 150, z / 150, 77) - 0.5) + 50 * (vnoise(x / 55, z / 55, 93) - 0.5) + 20 * (vnoise(x / 19, z / 19, 97) - 0.5),
     u = Math.round(wx / d.cell - 0.5),
     v = Math.round(n - wz / d.cell - 0.5);
   for (let r = 0; r < 4; r++)
