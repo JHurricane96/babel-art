@@ -13,7 +13,7 @@ export function broadleaf(H: number, seed: number, o: { leaf?: string; wood?: st
   const S = style(),
     { open, slender, round } = S.shape,
     R = rng(seed * 7 + 3),
-    f = Form.forHeight(H, 1.15),
+    f = Form.forHeight(H, 1.6),
     u = unitFor(H),
     wide = (0.9 + 0.3 * R()) / slender,
     lean = (R() - 0.5) * 0.1 * H,

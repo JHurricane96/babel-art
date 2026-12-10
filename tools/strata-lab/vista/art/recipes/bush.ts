@@ -10,7 +10,7 @@ export function bush(H: number, seed: number, o: { leaf?: string; wood?: string 
   const S = style(),
     { open, slender } = S.shape,
     R = rng(seed * 11 + 9),
-    f = Form.forHeight(H, 1.8),
+    f = Form.forHeight(H, 3.2),
     u = unitFor(H),
     wide = (0.75 + 0.25 * R()) / slender,
     c: V3 = [0, H * 0.5, 0],

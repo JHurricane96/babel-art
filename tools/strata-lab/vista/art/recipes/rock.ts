@@ -23,8 +23,10 @@ function stone(f: Form, R: () => number, x0: number, cy: number, z0: number, r: 
     const bn: V3 = [nn[0], nn[1], -nn[2]];
     planes.push({ n: bn, d: reach + bn[0] * x0 + bn[1] * cy + bn[2] * z0 });
   }
-  planes.push({ n: [0, -1, 0], d: 0 });
-  f.block(planes, M.ROCK, { group: g, bounds: [x0 - r[0] * 1.05, x0 + r[0] * 1.05, Math.max(-1, cy - r[1] * 1.05), cy + r[1] * 1.05] });
+  // A box round it at 1.2 radii, so a few bold faces never run off far, and the flat bottom.
+  for (const [n, d] of [[[1, 0, 0], x0 + r[0] * 1.2], [[-1, 0, 0], -x0 + r[0] * 1.2], [[0, 1, 0], cy + r[1] * 1.2], [[0, 0, 1], z0 + r[2] * 1.2], [[0, 0, -1], -z0 + r[2] * 1.2], [[0, -1, 0], 0]] as [V3, number][])
+    planes.push({ n, d });
+  f.block(planes, M.ROCK, { group: g, bounds: [x0 - r[0] * 1.25, x0 + r[0] * 1.25, -1, cy + r[1] * 1.25] });
 }
 
 /** Cracks: a few dark lines, `u` px wide, wandering down from the top. */
@@ -50,13 +52,13 @@ const cracks =
 export function rock(H: number, seed: number, o: { color?: string; wide?: number } = {}) {
   const S = style(),
     R = rng(seed * 19 + 1),
-    f = new Form(Math.ceil(H * 2.6) + 8, Math.ceil(H * 1.4) + 8, Math.ceil(H * 1.3) + 4, Math.ceil(H * 1.4) + 5),
+    f = new Form(Math.ceil(H * 4.4) + 8, Math.ceil(H * 1.4) + 8, Math.ceil(H * 2.2) + 4, Math.ceil(H * 1.4) + 5),
     u = unitFor(H),
     rx = H * (0.8 + 0.25 * R()) * (o.wide ?? 1),
     ry = H * 0.5,
     rz = H * 0.7,
     cy = H * 0.4,
-    faces = S.key === "b" ? 9 : S.key === "a" ? 15 : 26,
+    faces = S.key === "b" ? 12 : S.key === "a" ? 15 : 26,
     g = f.group([0, cy, 0], [rx, ry, rz], S.key === "c" ? 0.5 : 0.85, 0.2);
   stone(f, R, 0, cy, 0, [rx, ry, rz], faces, g);
   // A smaller stone or two against it.

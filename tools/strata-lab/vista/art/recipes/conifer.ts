@@ -12,7 +12,7 @@ export function conifer(H: number, seed: number, o: { leaf?: string; wood?: stri
   const S = style(),
     { open, slender } = S.shape,
     R = rng(seed * 13 + 5),
-    f = Form.forHeight(H, 0.8),
+    f = Form.forHeight(H, 1.1),
     u = unitFor(H),
     W = H * (0.2 + 0.06 * R()) / slender,
     base = H * (0.07 + 0.04 * R()),
@@ -35,7 +35,6 @@ export function conifer(H: number, seed: number, o: { leaf?: string; wood?: stri
     for (let side = -1; side <= 1; side += 2)
       for (let j = 0; j <= m; j++) {
         if (j === 0 && side > 0) continue;
-        if (S.key === "c" && j > 0 && j < m && R() < open * 0.25) continue;
         const s = j / m,
           x = side * s * w + (R() - 0.5) * gap * 0.3,
           z = Math.sqrt(Math.max(0, 1 - s * s)) * w * 0.55 + (R() - 0.5) * w * 0.25,

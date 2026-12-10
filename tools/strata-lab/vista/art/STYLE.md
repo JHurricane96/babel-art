@@ -5,6 +5,15 @@ entries at the top of each section.
 
 ## The owner's direction so far (December 2026)
 
+- **The world (10 Dec):** a fantasy with fantastical elements (floating rocks, giant bones), but its
+  people are not magical: fishermen, traders. The art should be somewhat fantastical but grounded.
+  Read as: plants grow like real plants (trunks bear weight, branches taper, rocks sit in the
+  ground); colour and light carry the wonder (coloured shadows, warm lights), not odd shapes; the
+  everyday sprites stay calm so the strange landmarks stand out.
+- **Keep an organized page of art direction** to refer to: the "Strata Vista: art direction" doc
+  (claude.ai/artifact/6JYpgshrw5RxBit8FFxPtZ) holds the brief, rules, directions and decisions;
+  this file is the working log.
+
 - **The land, camera and biome generation are good.** The sprites are what let it down: trees look
   copy-pasted, trunks simplistic and ugly, leaf clusters copy-pasted, and the light doesn't agree
   from one clump or tree to the next. It isn't only the trees.
@@ -22,12 +31,35 @@ entries at the top of each section.
 
 ## Decisions
 
-(none yet)
+- **10 Dec: three directions to compare** (`style.ts`), each a whole set of choices applied by the
+  same recipes to broadleaf (oak, beech, maple), conifer (spruce, fir), bush (shrub, shrub2), grass
+  (grass, grass2, dry grass), flower (daisy), rock (boulder, stone) and saguaro:
+  - **A, Clustered and soft:** no outline; six shades, shadows to blue-violet, lights to warm
+    yellow; one light over the whole form, broken into clusters each with a lit lip and a shadow
+    under the one above; round, sturdy shapes.
+  - **B, Strong edges:** a coloured ink line round each form (darkest away from the light) and
+    under each cluster; stronger contrast; blades with an inked edge; bolder faces on rocks;
+    slightly taller, stiffer build.
+  - **C, Light and airy:** lifted, lower-contrast ramp, shadows toward the sky's blue; a lit rim on
+    the light side; smaller clusters, open crowns with limbs showing, many-faced smooth stones.
+- **Marks in proportion on big drawings:** trees, bushes, rocks and cacti are drawn once big and
+  shrunk by whole rows and columns, so their lips, shadows, rims and bark are drawn a unit wide
+  (H / 64 px), not one pixel. Grass and flowers are redrawn at each size, at fixed pixel widths.
+- **Studio shows what the wall shows:** `studio/shown.ts` makes each size the way pack.ts does
+  (shrunk from the big drawing, or by area at 12 px and under), so sheets and dioramas are honest.
+- **The live world keeps the old ramp** until a direction is approved (`useStyleRamps`, on only in
+  the studio and with ?art).
 
 ## Tried and dropped
 
 (none yet)
 
 ## Open questions
+
+- Which direction, or what mix? (asked 10 Dec)
+- Draw time: at 256 px a bush takes 45 to 70 ms and an oak about 30 ms (budget about 20 ms). To fix
+  once a direction is chosen.
+- B's rocks: a few bold faces sometimes leave a vertical side standing on the ground.
+- Distant flowers (12 px and under, made by area) show as loose white specks in thick patches.
 
 - A statement of what the wall should feel like, in the owner's words.
