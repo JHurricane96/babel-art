@@ -59,6 +59,11 @@ entries at the top of each section.
     branches), pine (tall plated trunk, flat-topped clumps).
   - Asked the lead for more variants per species and forests that mix more species.
 - **Studio:** `lineup.ts` stands sprites side by side; `forest` scene mixes the species.
+- **Colours in Vista (the lead, 10 Dec):** only a tree's LEAF, rocks' ROCK, grasses' GRASS, some
+  bushes' LEAF and some flowers' FLOWER take a place colour; every other material keeps the ramp
+  the drawing recorded, fixed per slot (so vary birch marks or cactus colour across variants). Keep
+  a material's ramp the same at every size.
+- **6 variants** of each common forest species, and forests of 4 to 6 species in groves (the lead).
 
 - **10 Dec: three directions to compare** (`style.ts`), each a whole set of choices applied by the
   same recipes to broadleaf (oak, beech, maple), conifer (spruce, fir), bush (shrub, shrub2), grass
@@ -88,7 +93,7 @@ entries at the top of each section.
 - Which direction, or what mix? (asked 10 Dec)
 - Draw time (round 2): 20 to 80 ms per sprite at full size, against a budget of about 20 ms. To fix
   once a direction is chosen (the lead has the numbers).
-- Do trees' CAP pixels (birch's dark marks) keep my ramp in Vista? Ask the lead before birch goes live.
+
 - B's rocks: a few bold faces sometimes leave a vertical side standing on the ground.
 - Distant flowers (12 px and under, made by area) show as loose white specks in thick patches.
 
