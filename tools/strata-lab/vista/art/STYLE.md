@@ -34,6 +34,20 @@ entries at the top of each section.
 - **The owner judges the look.** Show work in isolation (sheets, dioramas) before it goes into the
   world; they playtest only once things look right in isolation.
 
+## How work is checked before the owner sees it
+
+- **Owner, 10 Dec:** "The birch literally has floating tufts of leaves. What's the point in me
+  reviewing them?" The tester had reported it (a split birch crown, rounds 4 to 7) and I judged
+  it a loose crown instead of fixing it. Never again:
+  - `studio/connected.ts` runs for every direction before anything is shown: every sprite in one
+    piece and joined to the ground (kinds in `FLOATS` need only be one piece), in the big drawing
+    and as shown at 24 to 160 px. Nothing loose in a big drawing; at shown sizes only specks from
+    the shrink, logged here and on their way out.
+  - A tester report that something is broken (floating, detached, cut off, see-through) is fixed,
+    or taken to the owner with a specific reason. It is never waved off as style.
+- **The world may float things on purpose** (floating rocks, giant bones): those kinds go in
+  `FLOATS`.
+
 ## Decisions
 
 - **10 Dec, round 2: every pixel considered.** In answer to "too many shortcuts":
@@ -94,6 +108,9 @@ entries at the top of each section.
 - Draw time (round 2): 20 to 80 ms per sprite at full size, against a budget of about 20 ms. To fix
   once a direction is chosen (the lead has the numbers).
 
+- Loose specks from the shrink (up to 14 px at 24 to 48 px; fir and larch tier tips, scallop
+  necks): asked the lead for a shrink that keeps sprites in one piece. Until then broadleaf and
+  conifer limbs keep a minimum width (1.5 units), which makes them heavy at mid sizes.
 - Known minor defects (tester, round 2): a small vertical step on one of B's boulders where a side
   stone meets the ground; the saguaro's spine pads can read as speckle at mid sizes; the
   saguaro's cork foot reads as a brown band from far off (intended, but maybe too even).
