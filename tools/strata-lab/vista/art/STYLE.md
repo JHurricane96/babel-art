@@ -94,7 +94,9 @@ entries at the top of each section.
 - Draw time (round 2): 20 to 80 ms per sprite at full size, against a budget of about 20 ms. To fix
   once a direction is chosen (the lead has the numbers).
 
-- B's rocks: a few bold faces sometimes leave a vertical side standing on the ground.
+- Known minor defects (tester, round 2): a small vertical step on one of B's boulders where a side
+  stone meets the ground; the saguaro's spine pads can read as speckle at mid sizes; the
+  saguaro's cork foot reads as a brown band from far off (intended, but maybe too even).
 - Distant flowers (12 px and under, made by area) show as loose white specks in thick patches.
 
 - A statement of what the wall should feel like, in the owner's words.
