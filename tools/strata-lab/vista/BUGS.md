@@ -13,7 +13,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   it). Round 8: slopes over most of places 3 and 7 (both shots), the second walking strip, and the
   other day's place 1 and fast strip; still no sky at the other day's place 2. Round 9: the same,
   with places 3 and 7 (both shots), place 8 close (sky only in its top left corner), the third
-  walking strip, and the other day's places 1 and 2 and fast strip.
+  walking strip, and the other day's places 1 and 2 and fast strip. Round 10: the same, but the
+  other day's place 2 wide now looks down a valley with sky (its close shot still has none).
 - **In dense woods the party is hidden from every spot.** Under a spruce or larch canopy, the
   camera above the trees sees only crowns; a camera among them, crowns in its face, drawn in
   coarse, blown-up pixels (far past their largest drawing). Round 3: place 6 close (from inside a
@@ -34,7 +35,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   crown over the top right of place 2 close, the tan rock at place 5 close, boulders at the other
   day's place 1 close. Round 9: the oak crown at place 2 close, a yellow-green conifer filling the
   bottom of place 6 close, oaks over the right of the other day's place 2 (both shots), the tan rock
-  at place 5 close, the boulders at the other day's place 1 close. For the sprite art session.
+  at place 5 close, the boulders at the other day's place 1 close. Round 10: also crowns along the
+  bottom of the other day's place 2 wide. For the sprite art session.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
   band. Round 0: the seek shot; round 2: a cactus field ending in a line.
 - **Hard edges between ground types.** Crisp or stair-stepped lines where one ground cover meets
@@ -48,7 +50,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   other day's place 1 and seek strip. Round 9: the sagebrush line at place 1 and in the walking
   strips (a few bushes now grow below it); the ribbon in the fast strip; the darker patch at the
   other day's place 2; in the seek strip's last frame, shingle meeting grass along a clean curve
-  and a lagoon's shore in teeth.
+  and a lagoon's shore in teeth. Round 10: also brown heath meeting meadow on a clean curve in the
+  other day's last seek frame.
 - **A flat untextured patch.** A beige shape with straight and stair-stepped edges over the bottom
   left of the tundra view. Round 1: place 5. Round 8: a flat beige spit in a lake at the other
   day's place 3 close. Round 9: a flat white patch with sharp edges on the slope at place 7 wide.
@@ -65,7 +68,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **A faded, see-through rock in the middle distance.** Round 1 and 2: place 7, close shot.
 - **Plaid on steep slopes.** Evenly spaced vertical streaks cross the horizontal bands and read as
   a grid. Round 3: the other day's fast strip; place 7 wide. Round 9: place 3 close, place 7 (both
-  shots: the bands broken into rectangles), the other day's fast strip.
+  shots: the bands broken into rectangles), the other day's fast strip. Round 10: the other day's
+  place 2 wide, where the whole grass slope on the right is in even green and grey stripes running
+  downhill.
 - **A bare slope.** No grass or shrubs anywhere on the slope at place 3 (Grass steppe/Sagebrush).
   Round 3.
 - **The party as pale ghosts.** Where something stands in front of the party, it is drawn as a
@@ -77,5 +82,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **White specks at the party's feet.** Round 9: place 3 close, place 5 close, the other day's
   place 3 close.
 - **The page holds its last frame for seconds after a seek.** While the land there is built: about
-  3 s for a 2 km seek here, and after a burst of seeks (the seek check). Round 9: 9 s in the seek
-  strip.
+  3 s for a 2 km seek here, and after a burst of seeks (the seek check); 2.7 s in round 10's seek
+  strips.
