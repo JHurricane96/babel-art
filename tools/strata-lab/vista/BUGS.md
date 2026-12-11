@@ -77,5 +77,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **White specks at the party's feet.** Round 9: place 3 close, place 5 close, the other day's
   place 3 close.
 - **The page holds its last frame for seconds after a seek.** While the land there is built: about
-  5 s for a 2 km seek on the pinned day here (the seek check), 9 s in round 9's seek strip, where
-  the seeks come one after another.
+  3 s for a 2 km seek here, and after a burst of seeks (the seek check). Round 9: 9 s in the seek
+  strip.

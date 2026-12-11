@@ -211,6 +211,9 @@ function buildGrid(gi: number, spec: GridSpec, blocking: boolean) {
     h = spareH[gi]?.length === N ? spareH[gi]! : new Float32Array(N),
     b: Build = { spec, left: 0, total: 0, h, trees: [], blocking };
   spareH[gi] = null;
+  // (The bands of a build this one overtakes, still waiting for a worker, are dropped before they
+  // run: seek after seek, each seek's land waited behind all the land the seeks before it asked for.)
+  for (let q = queue.length - 1; q >= 0; q--) if (queue[q].msg.type === "band" && queue[q].msg.gi === gi) queue.splice(q, 1);
   if (gi === 0) {
     const [k, bb, r] = spareFine ?? [new Uint8Array(N), new Uint8Array(N), new Uint8Array(N)];
     Object.assign(b, { k, b: bb, r });
