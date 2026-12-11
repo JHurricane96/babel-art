@@ -38,7 +38,7 @@ for (const kind of kinds) {
       (times[`${kind} ${H}`] ??= []).push(performance.now() - t);
       const l = loose(im);
       if (looseEnds) (bad++, console.log(`${d.name} new ${H}: ${looseEnds} limb ends in the open`));
-      if (l.length) (bad++, console.log(`${d.name} new ${H}: ${l.length} loose (${l.map((p) => p[0]).join(", ")} px)`));
+      if (l.length) (bad++, console.log(`${d.name} new ${H}: ${l.length} loose (${l.map((p) => `${p[0]} px at ${p[1]},${p[2]} of ${im.w}x${im.h}`).join("; ")})`));
       row.push(im);
     }
     if (current) for (const H of sizes) row.push(shown(d, seed, H));

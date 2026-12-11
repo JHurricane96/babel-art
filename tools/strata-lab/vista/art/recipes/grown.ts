@@ -279,7 +279,9 @@ function limbsInto(f: Form, nodes: Node[], H: number, g: number, crownBase: numb
     kids[m.parent]++;
     piece[i] = f.count;
     f.tube([p.p[0] * H, p.p[1] * H, p.p[2] * H], [m.p[0] * H, m.p[1] * H, m.p[2] * H], Math.min(p.r, m.r * 1.4) * H, m.r * H, M.WOOD, {
-      group: m.p[1] > crownBase ? g : -1,
+      // (Not the stems: lit as the crown where they enter it, their shading would break in a hard line.)
+      // (Nor limbs until well in under the leaves, where the change of light is hidden.)
+      group: i >= stems && m.p[1] > crownBase && under(p.p[0], p.p[1]) > 0.35 ? g : -1,
       behind: behind(m) || behind(p) ? H : 0,
     });
   }
@@ -320,6 +322,8 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
       // (Cast shadows short: the crown's own volume already darkens its far side.)
       shadows: Math.round(H * 0.06),
       shadowWide: Math.max(2, H * 0.025),
+      // (Not on the trunk: the crown's shadow across it falls as a hard band, a collar.)
+      shadowOn: [M.LEAF],
       tone: { [M.LEAF]: 0.04 },
       // (Light: deep creases where limbs part read as black notches.)
       cavity: { [M.WOOD]: 0.5 },
@@ -342,7 +346,7 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
 export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
   const R = rng(seed * 101 + 17),
     S = style(),
-    f = Form.forHeight(H, 2.1),
+    f = Form.forHeight(H, 2.5),
     habit = ["round", "spread", "spread", "lean", "oval", "twin"][Math.floor(R() * 6)],
     wide = (0.85 + 0.3 * R()) / S.shape.slender,
     side = R() < 0.5 ? -1 : 1,
@@ -391,8 +395,14 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
     cl = clumps(nodes, size).map((p, k) => {
       // Clumps of uneven size: a few large masses among smaller ones.
       // (Never smaller than reaches its farthest twig tip, so no twig pokes out.)
-      const r = Math.max(size * (0.6 + 0.7 * hash(k, 1, seed) ** 2), p[3] / 0.75 + 0.012);
-      return { p, r };
+      // (One standing out past the crown's outline reads as a knob stuck on: drawn back to the
+      // outline, and grown by as much, so it still covers its twigs.)
+      const e = Math.hypot((p[0] - c[0]) / rad[0], (p[1] - c[1]) / rad[1]),
+        pull = e > 1 ? 1 / e : 1,
+        q: [number, number, number, number] = [c[0] + (p[0] - c[0]) * pull, c[1] + (p[1] - c[1]) * pull, p[2], p[3]],
+        moved = Math.hypot(q[0] - p[0], q[1] - p[1]),
+        r = Math.max(size * (0.6 + 0.7 * hash(k, 1, seed) ** 2), (p[3] + moved) / 0.75 + 0.012);
+      return { p: q, r };
     }),
     core: V3 = [rad[0] * 0.75, rad[1] * 0.7, 0];
   // Under the foliage: inside a clump (well in from its edge) or the core.
@@ -407,8 +417,12 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
   // sits on its trunk (small, the limbs that would join them are too thin to draw).
   for (let i = 0; i < stems; i++) {
     if (nodes.some((n, j) => j < stems && n.parent === i)) continue;
-    const t = nodes[i];
-    f.tube([t.p[0] * H, t.p[1] * H, t.p[2] * H], [c[0] * H, c[1] * H, t.p[2] * H], t.r * H, t.r * 0.6 * H, M.WOOD, { behind: H });
+    // (Straight on, the way it was going: bent toward the crown's middle, its top shows as a cap.)
+    const t = nodes[i],
+      q = nodes[Math.max(0, t.parent)],
+      d = norm([t.p[0] - q.p[0], t.p[1] - q.p[1], 0]),
+      k = Math.max(0, c[1] - t.p[1]) / Math.max(0.2, d[1]);
+    f.tube([t.p[0] * H, t.p[1] * H, t.p[2] * H], [(t.p[0] + d[0] * k) * H, (t.p[1] + d[1] * k) * H, t.p[2] * H], t.r * H, t.r * 0.7 * H, M.WOOD, { behind: H });
   }
   // The inside of the crown: clumps too, set back and so darker, each of bunches like the rest, so no
   // part of the crown is one smooth shape (a single core blob reads as a flat, unfinished patch).
@@ -452,7 +466,8 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   const trunkAt = (y: number) => Math.min(nodes.length - 1, Math.round(y / D));
   // Whorls of branches, shorter toward the top, drooping and turning up at the tips; side shoots.
   let last = base;
-  for (let y = base; y < top - 0.04; y += 0.04 + 0.035 * R()) {
+  // (Whorls closer together toward the top, up to it: a spruce's tip is a few short tiers, not a cone set on.)
+  for (let y = base; y < top - 0.02; y += (0.04 + 0.035 * R()) * (1 - 0.55 * ((y - base) / (top - base)))) {
     last = y;
     const t = (y - base) / (top - base),
       L = W * (1 - t) ** 0.85 * (0.8 + 0.4 * R()) + 0.02,
@@ -496,13 +511,14 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   }
   nodes.forEach((m, i) => {
     if (i === 0 || m.p[0] === 0) return;
-    const pad = 0.03 * (0.8 + 0.4 * hash(i, 2, seed)) * H;
+    // (Smaller up toward the tip, so the top narrows to a point.)
+    const pad = 0.03 * (0.8 + 0.4 * hash(i, 2, seed)) * Math.min(1, Math.max(0.3, (top - m.p[1]) / 0.3)) * H;
     f.blob([m.p[0] * H, m.p[1] * H, m.p[2] * H], [pad * 1.5, pad * 0.6, pad], M.LEAF, { group: g, ragged: 0.12, seed: seed + i });
   });
   // The tip.
   // (Narrow, and set down into the last whorl: a round tip reads as a bud sitting on top.)
   // (From the last whorl to the top: no bare leader between them.)
   // (A small cone, widening down into the last whorl: not an oval on a stalk.)
-  f.tube([0, (last - 0.02) * H, 0], [0, top * H, 0], Math.max(0.065 * H, 2), Math.max(0.006 * H, 0.6), M.LEAF, { group: g });
+  f.tube([0, (last - 0.01) * H, 0], [0, top * H, 0], Math.max(0.022 * H, 1.4), Math.max(0.006 * H, 1.1), M.LEAF, { group: g });
   return finish(f, H, seed, o.leaf ?? "#24402f", "#4a3a2e", "plates", "needle");
 }

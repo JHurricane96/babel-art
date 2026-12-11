@@ -97,6 +97,8 @@ export interface DrawOpts {
   /** How wide (px) a gap between occluders must be to let light through (0: any gap). A crown's
    * shadows then fall as whole shapes, not streaked with light along every thin gap. */
   shadowWide?: number;
+  /** Only these materials take cast shadows (default all). */
+  shadowOn?: number[];
   /** Width of marks in px (big drawings: unitFor(H)). */
   unit?: number;
   /** Materials whose pieces get the cluster marks (default leaves). */
@@ -443,7 +445,7 @@ export class Form {
       if (!m) continue;
       const n = this.litNormal(i),
         open = this.openness(i),
-        lit = Math.max(0, dot(n, light.dir)) * (reach && this.shadowed(i, light, reach, o.shadowWide ?? 0) ? 0.3 : 1);
+        lit = Math.max(0, dot(n, light.dir)) * (reach && (!o.shadowOn || o.shadowOn.includes(m)) && this.shadowed(i, light, reach, o.shadowWide ?? 0) ? 0.3 : 1);
       let v = light.ambient * open + light.direct * lit * (0.55 + 0.45 * open) + (o.lift?.[m] ?? 0) + this.bump[i];
       // The material's own grain, shaped before the light is cut, so its tones form clusters.
       const [x, y] = this.xy(i);
