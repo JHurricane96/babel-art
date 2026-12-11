@@ -193,6 +193,8 @@ let L: LandData | null = null;
 /** Per world cell, smoothed: how much the land breaks into benches and cliffs, and into mesas. */
 let TERR: Float32Array = new Float32Array(0),
   MESA: Float32Array = new Float32Array(0);
+/** Per world cell: a lake or the sea within two cells (where its bank can reach). */
+let WETNEAR: Uint8Array = new Uint8Array(0);
 const BUCKET = 400;
 let bucketN = 0,
   bucketStart: Int32Array = new Int32Array(0),
@@ -200,6 +202,13 @@ let bucketN = 0,
 /** Use this land (in each thread that asks). */
 export function setLand(d: LandData) {
   L = d;
+  WETNEAR = new Uint8Array(d.n * d.n);
+  for (let i = 0; i < d.n * d.n; i++)
+    if (d.wet[i] > -1e8) {
+      const x = i % d.n,
+        y = (i / d.n) | 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) WETNEAR[clampI(y + dy, d.n) * d.n + clampI(x + dx, d.n)] = 1;
+    }
   if (d.derived) {
     ({ terr: TERR, mesa: MESA, bucketN, bucketStart, bucketList } = d.derived);
     return;
@@ -302,13 +311,13 @@ export function ground(x: number, z: number) {
     iv = Math.floor(v);
   let lake = -1e9,
     sea = false,
-    near = 0;
+    wet = 0;
   for (let k = 0; k < 4; k++) {
     // (The corners (0, 0), (1, 0), (0, 1), (1, 1).)
     const c = clampI(iv + (k >> 1), n) * n + clampI(iu + (k & 1), n),
       wl = d.wet[c];
     if (wl > -1e8) {
-      near++;
+      wet += (k & 1 ? u - iu : 1 - u + iu) * (k >> 1 ? v - iv : 1 - v + iv);
       if (d.sea[c]) sea = true;
       else lake = Math.max(lake, wl);
     }
@@ -341,7 +350,8 @@ export function ground(x: number, z: number) {
   }
   // Relief the world is too coarse to hold: more where it is rugged, quiet by water.
   const fp = rw * 3 + 45,
-    quiet = (dr < fp ? smooth(rw, fp, dr) : 1) * (1 - 0.22 * near),
+        // (Quiet by how much the wet corners weigh: by how many there were, it stepped at cells' edges.)
+    quiet = (dr < fp ? smooth(rw, fp, dr) : 1) * (1 - 0.88 * wet),
     detail =
       (14 + 150 * rough) * (fbm(x / 1100, z / 1100, 61, 3) - 0.5) +
       (3 + 42 * rough) * (Math.abs(fbm(x / 260, z / 260, 63, 3) - 0.5) * -2 + 0.5) +
@@ -371,9 +381,37 @@ export function ground(x: number, z: number) {
       h += (S * (i + smooth(e, 1, f) - off) - h) * tw * patch;
     }
   }
+  // Where the water's reach ends (more than a cell from a lake's or the sea's cell), lower land
+  // stood under a wall of water along the cell's edge. The land rises over the water towards that
+  // edge, from a wandering line so the shore does not run straight, and falls back beyond it.
+  let bankH = 0,
+    bankB = 0,
+    bankW = 0;
+  if (WETNEAR[clampI(Math.round(v), n) * n + clampI(Math.round(u), n)]) {
+    let dmin = 9,
+      tw = 0,
+      tl = 0;
+    for (let cv = iv - 1; cv <= iv + 2; cv++)
+      for (let cu = iu - 1; cu <= iu + 2; cu++) {
+        const wl = d.wet[clampI(cv, n) * n + clampI(cu, n)];
+        if (wl < -1e8) continue;
+        const dc = Math.max(Math.abs(u - cu), Math.abs(v - cv));
+        dmin = Math.min(dmin, dc);
+        if (dc < 1.6) (tw += 1.6 - dc), (tl += (1.6 - dc) * wl);
+      }
+    if (dmin < 1.6) {
+      const top = tl / tw + 1.5,
+        lo = 0.3 + 0.55 * vnoise(x / 80, z / 80, 105),
+        b = dmin < 1 ? 1 - (1 - smooth(lo, 1, dmin)) ** 3 : 1 - smooth(1, 1.6, dmin);
+      if (h < top) h += (top - h) * b;
+      (bankH = h), (bankB = b), (bankW = top - 1.5);
+    }
+  }
   // The river: a flat floodplain, then the channel.
   if (dr < fp) h = Math.min(h, lv + 1.2 + Math.max(0, dr - rw) * 0.05 + (h - lv) * smooth(rw * 2, fp, dr));
   if (dr < rw) h = Math.min(h, lv - 0.3 - 1.8 * (1 - (dr / rw) ** 2));
+  // (A river in a hollow below the water beside it would cut the bank, and that water stand over it.)
+  if (bankB > 0 && h < bankH) h += (bankH - h) * bankB * smooth(0, 1, bankW - 0.3 - lv);
   let level = -1e9;
   if (lake > -1e8 && h < lake) level = lake;
   if (sea && h < 0) level = Math.max(level, 0);
@@ -389,10 +427,12 @@ export function ground(x: number, z: number) {
 
 /** The biome at a point (its borders wander a little), never water. */
 export function biomeAt(x: number, z: number) {
+  // (The map's cells are 200 m squares: their edges wander at every scale from kilometres down to a
+  // few metres, or seen from afar a staircase of cells was a long straight line, and blocks of colour.)
   const d = L!,
     n = d.n,
-    wx = x + 280 * (vnoise(x / 430, z / 430, 71) - 0.5) + 90 * (vnoise(x / 110, z / 110, 75) - 0.5),
-    wz = z + 280 * (vnoise(x / 430, z / 430, 73) - 0.5) + 90 * (vnoise(x / 110, z / 110, 77) - 0.5),
+    wx = x + 500 * (vnoise(x / 1600, z / 1600, 61) - 0.5) + 280 * (vnoise(x / 430, z / 430, 71) - 0.5) + 120 * (vnoise(x / 150, z / 150, 75) - 0.5) + 50 * (vnoise(x / 55, z / 55, 91) - 0.5) + 20 * (vnoise(x / 19, z / 19, 95) - 0.5),
+    wz = z + 500 * (vnoise(x / 1600, z / 1600, 63) - 0.5) + 280 * (vnoise(x / 430, z / 430, 73) - 0.5) + 120 * (vnoise(x / 150, z / 150, 77) - 0.5) + 50 * (vnoise(x / 55, z / 55, 93) - 0.5) + 20 * (vnoise(x / 19, z / 19, 97) - 0.5),
     u = Math.round(wx / d.cell - 0.5),
     v = Math.round(n - wz / d.cell - 0.5);
   for (let r = 0; r < 4; r++)
@@ -442,7 +482,9 @@ export function kindOf(x: number, z: number, h: number, slope: number, b: number
   if (slope > 0.95) return KIND.ROCK;
   if (look.ground === "rock") return slope > 0.5 ? KIND.ROCK : KIND.SCREE;
   if (look.ground === "gravel" || look.ground === "ash") return KIND.SCREE;
-  if (slope > 0.7) return KIND.SCREE;
+  // Scree comes in as a sprinkle that thickens with the slope, patchy over a few metres: at one
+  // slope it left grey islands wherever the ground wavered across it.
+  if (slope > 0.58 + 0.3 * (0.6 * hash2(Math.floor(x / 2), Math.floor(z / 2), 41) + 0.4 * vnoise(x / 9, z / 9, 43))) return KIND.SCREE;
   const { dense, conifer } = woodsOf(b);
   if (dense > 0.004) {
     const fm = fbm(x / 380, z / 380, 21, 4),

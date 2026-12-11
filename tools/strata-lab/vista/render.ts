@@ -56,12 +56,13 @@ vec4 project(vec3 p, out float vz) {
 }
 const float BAND0 = 15.0, LOGR = 0.89944;
 float bandOf(float d) { return clamp(floor(log(max(d, 1.0) / BAND0) / LOGR), 0.0, 7.0); }
-float hazeT(float d) {
+float hazeAt(float d, bool bands) {
   float layer, dd;
-  if (uBands > 0.5) { layer = bandOf(d) + 0.5; dd = BAND0 * exp(layer * LOGR); }
+  if (bands) { layer = bandOf(d) + 0.5; dd = BAND0 * exp(layer * LOGR); }
   else { layer = max(0.0, log(max(d, 1.0) / BAND0) / LOGR); dd = d; }
   return min(0.9, 0.028 * layer + 0.86 * (1.0 - exp(-dd / 15000.0)));
 }
+float hazeT(float d) { return hazeAt(d, uBands > 0.5); }
 uint hashu(uvec2 v) {
   uint h = v.x * 1597334677u ^ v.y * 3812015801u;
   h = (h ^ (h >> 16)) * 2246822519u;
@@ -137,6 +138,12 @@ int biomeRamp(int gi, vec2 xz, int which) {
   int b = int(kindTex(gi, xz).g * 255.0 + 0.5);
   return b == 255 ? -1 : uBiome0 + b * 3 + which;
 }
+// Steep scree shows the rock's beds, judged over 16 m and fraying with the ground's other edges:
+// judged where it is drawn, its edge followed every gully down the slope, in teeth.
+bool faceAt(int gi, vec2 xz) {
+  vec4 nm = inside(uG1, xz) ? nrmAt(1, xz) : nrmAt(gi, xz);
+  return length(nm.rg * 2.0 - 1.0) > 0.62;
+}
 vec3 pal(int ramp, float tone) { return texelFetch(uPal, ivec2(clamp(int(floor(tone)), 0, 5), ramp), 0).rgb; }
 void main() {
   float d = max(vZ, 1.0);
@@ -168,9 +175,17 @@ void main() {
   vec3 n = vec3(nr.r * 2.0 - 1.0, 0.0, nr.g * 2.0 - 1.0);
   n.y = sqrt(max(0.05, 1.0 - dot(n.xz, n.xz)));
   float hollow = nr.b, forest = nr.a;
-  // What the ground is: boundaries wander a little (no 2 m staircases); roads come from their distance.
-  vec2 warp = gi == 0 ? (vec2(vnoise(P.xz / 3.1, 33u), vnoise(P.xz / 3.1, 34u)) - 0.5) * 2.6 : vec2(0.0);
-  int k = kindAt(gi, P.xz + warp);
+  // What the ground is: boundaries wander a little (no 2 m staircases), and fray into specks over a
+  // metre or so (a texel or two far off), one ground dithered into the next as pixel art does (a
+  // crisp line read as a hard edge); on the coarse grids over a cell's width (no 16 m or 96 m
+  // staircases). Not the water's edge: water does not come in specks. Roads come from their distance.
+  vec2 wander = gi == 0 ? (vec2(vnoise(P.xz / 3.1, 33u), vnoise(P.xz / 3.1, 34u)) - 0.5) * 2.6 : vec2(0.0),
+    warp = wander + (vec2(hashf(ti, 38u), hashf(ti, 39u)) - 0.5) * max(gi == 0 ? 1.2 : gi == 1 ? uG1.z : uG2.z, 2.0 * s);
+  int k = kindAt(gi, P.xz + warp), k0 = kindAt(gi, P.xz + wander);
+  if ((k == 7 || k == 8) != (k0 == 7 || k0 == 8)) {
+    k = k0;
+    warp = wander;
+  }
   if (gi == 0) {
     float rd = texture(uRoad, ((P.xz - uG0.xy) / uG0.z + 0.5) / uG0.w).r * 12.75;
     if (uPath > 0.5 && rd < 1.75 + 0.35 * (vnoise(P.xz / 1.3, 35u) - 0.5) && k != 7 && k != 8) k = 9;
@@ -197,9 +212,11 @@ void main() {
       pat = 0.7 * bn(Q, 3.0, s, 10u) + 0.7 * bn(Q, 0.45, s, 11u) + 0.4 * bn(Q, 0.12, s, 12u);
       light = light * 0.72 - 0.05;
     }
-  } else if (k == 4 || (k == 5 && steep)) { // rock: its beds, uneven, some standing out as ledges
+  } else if (k == 4 || (k == 5 && faceAt(gi, P.xz + warp))) { // rock: its beds, uneven, some standing out as ledges
     float yw = P.y + 0.06 * P.x - 0.045 * P.z + 9.0 * (vnoise(P.xz / 320.0, 13u) - 0.5);
     yw += 2.2 * sin(yw / 6.3) + 1.4 * sin(yw / 2.9 + 1.7) + 1.5 * (vnoise(vec2(u, P.y) / 18.0, 36u) - 0.5);
+    // A bed's edge wavers a little (close to a flat face, one ran across the frame as a straight seam).
+    yw += 0.8 * (vnoise(vec2(u, P.y) / 3.0, 40u) - 0.5);
     float bt = 4.5, bi = floor(yw / bt), bf = fract(yw / bt);
     float bh = hashf(ivec2(int(bi), 3), 5u), ledge = hashf(ivec2(int(bi), 4), 37u);
     ramp = bh < 0.45 ? 6 : bh < 0.78 ? 8 : bh < 0.97 ? 7 : 9;
@@ -244,9 +261,14 @@ void main() {
     ramp = 15;
     pat = 1.0 * (hashf(ti, 31u) - 0.5) * clamp(0.3 / s - 0.5, 0.0, 1.0) + 0.5 * bn(Q, 2.0, s, 32u);
   }
-  float tone = light * 5.0 + 0.3 + pat + dith * 0.9;
+  // On grass the light eases into the top of the ramp, so the pattern still shows on the brightest
+  // of it (a sunlit crest went past it, to one flat colour in a band with straight edges).
+  float lit = light * 5.0 + 0.3;
+  if (k <= 1 && lit > 4.4) lit = 4.4 + 0.6 * (1.0 - exp((4.4 - lit) / 0.6));
+  float tone = lit + pat + dith * 0.9;
   vec3 c = pal(ramp, tone);
-  oColor = vec4(mix(c, uHaze, hazeT(d)), 1.0);
+  // (Water hazes smoothly: on a flat lake a band's edge read as a seam across it.)
+  oColor = vec4(mix(c, uHaze, hazeAt(d, uBands > 0.5 && k != 7 && k != 8)), 1.0);
 }`;
 
 // Sprites, at their exact height in whole pixels (pack.ts): small ones as images made for each
@@ -312,7 +334,7 @@ in vec2 aCorner;
 in vec4 iPos;
 in vec2 iInfo;
 uniform highp usampler2D uEntry;
-uniform float uSunFlip, uFar2, uNear2;
+uniform float uSunFlip, uFar2, uNear2, uFade;
 out vec2 vP;
 flat out ivec4 vRect, vMap;
 flat out ivec2 vA;
@@ -343,7 +365,7 @@ void main() {
   int mode = int(e1.x & 15u);
   if (mode == 0 || mode == 3) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 sc = vec2(uRes.x * 0.5 + uF * dot(v.xz, uRight) / vz, uHz - uF * v.y / vz);
-  float vis = clamp((want - 1.0) / 2.0, 0.0, 1.0) * clamp((vz - uNear2) / (uNear2 * 0.5), 0.0, 1.0) * clamp((uFar2 - vz) / (uFar2 * 0.15), 0.0, 1.0);
+  float vis = clamp((want - 1.0) / 2.0, 0.0, 1.0) * clamp((vz - uNear2) / uFade, 0.0, 1.0) * clamp((uFar2 - vz) / (uFar2 * 0.15), 0.0, 1.0);
   // Cover only near tiles hold (flag 16384): gone by NEAR_ONLY_FADE (main.ts holds it within
   // NEAR_COVER, 560 m), fading over the 100 m before.
   if ((flags & 16384) != 0) vis *= clamp((${NEAR_ONLY_FADE.toFixed(1)} - length(v.xz)) / 100.0, 0.0, 1.0);
@@ -397,7 +419,7 @@ in vec2 aCorner;
 uniform highp usampler2D uMeta, uPer;
 uniform sampler2D uTrees;
 uniform int uNC, uPartBase, uTreeBase, uK, uT;
-uniform float uSunFlip, uFar2, uNear2;
+uniform float uSunFlip, uFar2, uNear2, uFade;
 out vec2 vP;
 flat out ivec4 vRect;
 flat out ivec2 vOrg, vTab;
@@ -439,7 +461,7 @@ void main() {
   vRect = ivec4(int(m0.x & 0xffffu), int(m0.x >> 16), nc, h);
   vOrg = ivec2(x, y);
   vTab = ivec2(int(pe.x), int(pe.y));
-  vVis = clamp((vz - uNear2) / (uNear2 * 0.5), 0.0, 1.0) * clamp((uFar2 - vz) / (uFar2 * 0.15), 0.0, 1.0);
+  vVis = clamp((vz - uNear2) / uFade, 0.0, 1.0) * clamp((uFar2 - vz) / (uFar2 * 0.15), 0.0, 1.0);
   vDepth = vz;
   vFlip = flip ? 1 : 0;
   vSeed = treeSeed(tp.xyz);
@@ -552,7 +574,7 @@ export interface SpriteData {
 /** Trees drawn in parts this frame: one draw per slot. */
 export interface PartsFrame {
   trees: Float32Array;
-  draws: { slot: number; partBase: number; nc: number; treeBase: number; count: number; K: number; T: number; near: number; far: number }[];
+  draws: { slot: number; partBase: number; nc: number; treeBase: number; count: number; K: number; T: number; near: number; far: number; fade?: number }[];
 }
 export interface Sprites {
   buf: WebGLBuffer;
@@ -924,7 +946,8 @@ export class Renderer {
    * which they are instead of their colours, with alpha 0 (the rest as usual): a sprite as its
    * index in its list plus 1, a tree or shrub in parts as 0x800000 + its index in `parts.trees`.
    */
-  draw(cam: Camera, lists: { sprites: Sprites; near: number; far: number; ghost?: boolean }[], opt: { bands: boolean; wall: boolean; path?: boolean; time: number; spritesOnly?: boolean; ids?: number }, parts?: PartsFrame) {
+  /** (Each list drawn from `near` m, fading in over the next `fade` m: half as far again by default.) */
+  draw(cam: Camera, lists: { sprites: Sprites; near: number; far: number; fade?: number; ghost?: boolean }[], opt: { bands: boolean; wall: boolean; path?: boolean; time: number; spritesOnly?: boolean; ids?: number }, parts?: PartsFrame) {
     const gl = this.gl,
       t = this.timer;
     if (t.ext && !t.q) {
@@ -995,6 +1018,7 @@ export class Renderer {
         gl.uniform1f(this.u(p, "uIds"), opt.ids === li ? 1 : 0);
         if (!l.sprites.count) return;
         gl.uniform1f(this.u(p, "uNear2"), l.near);
+        gl.uniform1f(this.u(p, "uFade"), l.fade ?? l.near * 0.5);
         gl.uniform1f(this.u(p, "uFar2"), l.far);
         gl.bindVertexArray(l.sprites.vao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.sprites.count);
@@ -1034,6 +1058,7 @@ export class Renderer {
           gl.uniform1i(this.u(p, "uK"), d.K);
           gl.uniform1i(this.u(p, "uT"), d.T);
           gl.uniform1f(this.u(p, "uNear2"), d.near);
+          gl.uniform1f(this.u(p, "uFade"), d.fade ?? d.near * 0.5);
           gl.uniform1f(this.u(p, "uFar2"), d.far);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, d.count * d.nc);
           this.stats.parts += d.count * d.nc;
@@ -1054,6 +1079,7 @@ export class Renderer {
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         for (const l of ghosts) {
           gl.uniform1f(this.u(p, "uNear2"), l.near);
+          gl.uniform1f(this.u(p, "uFade"), l.fade ?? l.near * 0.5);
           gl.uniform1f(this.u(p, "uFar2"), l.far);
           gl.bindVertexArray(l.sprites.vao);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.sprites.count);

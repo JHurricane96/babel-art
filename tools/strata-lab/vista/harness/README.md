@@ -33,9 +33,11 @@ cover, sizes and distances are all plain arithmetic. With a GPU, `VISTA_GL=gpu` 
 | --- | --- | --- |
 | `walk` | lab | Each sprite walked up to from where it is first drawn to as near as the page draws it, with its list's fades, in parts near the camera, and in pixels twice the size past its tallest drawing. Flags it **shrinking**, **jumping** in height, **popping in or out** (how full its outline is changing 1.6x at once), and **gaps**, outside the fades meant to be there. `all=1` checks every sprite (about 3 min); `variants=1` adds mirrored, off to the side, and near-only. |
 | `sheet` | lab | A contact sheet (PNG) of sprites as the GPU draws them, at the sizes given. `art=1` (for `walk` too): with every recipe in `../art/`, live or not. |
-| `lookbook` | world (a pinned day) | Review shots for the tester (`.claude/agents/vista-tester.md`): the same day's world every time (`seed=`, default 20261127), at each place on the journey wide and close; strips in motion (walking at 1x with unexplained changes outlined in red, at 100x, after a seek); each shot whole and its foreground at 2x, contact sheets and an index, in `out/lookbook-TAG/`. Also run it on a fresh day (`seed=YYYYMMDD stops=3`). About 4 minutes. |
+| `lookbook` | world (a pinned day) | Review shots for the tester (`.claude/agents/vista-tester.md`): the same day's world every time (`seed=`, default 20261127), at each place on the journey wide and close; strips in motion (walking at 1x with unexplained changes outlined in red, at 100x, after a seek and as soon as the land there is built; a shot taken while the land is still being built is the frame the page holds under its loading note, and says so); each shot whole and its foreground at 2x, contact sheets and an index, in `out/lookbook-TAG/`. Also run it on a fresh day (`seed=YYYYMMDD stops=3`). About 4 minutes. |
 | `journey.ts` | Node | Each day's world and journey as the page makes them (about 11 s a day): flags a day whose tour has fewer than two places or whose walk cannot be refined (the page would stop while building the land). |
 | `ground` | world | Nothing drawn: the ground as drawn (the terrain's patches) under every cover sprite in view, frame to frame. Flags bushes sinking into or rising out of the ground, and bushes big enough to be drawn in parts that the frame's parts leave out. 300 frames take about 8 s. |
+| `camera` | world (a pinned day) | Nothing drawn: the camera along the journey (every 600 m, and each place), as a viewer would see it walking on there (5 s to settle, then each second for 5 s). Flags the party **out of frame** or **hidden** by trees or land, **no sky**, **land in the face**, something big **fading** by the camera, rocks **blown up** in coarse pixels, **jitter** (turning back and forth), and a poor first view **on arrival** (0.7 s in, as the lookbook shoots it). `why=1`: what the other shot would have shown, and the scores the director weighed. About 70 s a day; run it on a fresh day too (`seed=YYYYMMDD to=12000`). |
+| `shores` | world | Nothing drawn: the land alone, on transects from lake and sea cells out across where their water's reach ends (each map cell's water stands over the ground for a cell round it), every metre. Flags **walls of water** (water, then land below its level with none over it; lake or sea, and river apart) and **steps** in the dry land (a jump no slope makes). `seed=`, `cells=` (shore cells sampled, default 300). About 5 s. |
 | `pops` | world | The ID pass (`vista.idFrame`): every cover sprite as drawn, behind whatever stands in front of it, frame to frame. Flags size pops and puts each down to parts, ground, front (only its foot end changed: something nearer moving across it), or other. Overlap with neighbours still shows up as other, so use it to look, not as a pass or fail. Slow: about 4 s a frame. |
 
 A check is a module: `export const page = "lab" | "world"` and
@@ -51,6 +53,11 @@ a check for it here rather than repeating slow whole runs.
 - `idFrame(list)`: the last frame drawn again as IDs. For each sprite shown: where it stands, its
   pixels, and its top, bottom, left and right.
 - `groundUnder([x, z, ...])`: the ground's height as the last frame's terrain patches draw it.
+- `cameraReport(why = true)`: what the camera shows now (party in frame and hidden, sky, land
+  near, things fading), and with `why`, what the other shot would show and the director's scores.
+- `followCheck()`: Follow's camera as it stands, against the spot chosen for it at the same
+  distance, and what each shows (when the camera check flags Follow and its scores say its view is
+  good: the camera is not where it was judged).
 - `camera()`, `cover()`, `readArt([x, y, w, h])`, `setS`, `setMode`, `coverNow`, `saved()`.
 
 A page that is not ready within `VISTA_LOAD_TIMEOUT` seconds (default 300) fails the check with

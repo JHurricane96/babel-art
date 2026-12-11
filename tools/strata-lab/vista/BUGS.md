@@ -3,32 +3,53 @@
 Open defects that the owner or a tester has seen and that are not fixed yet. A tester marks each
 defect it sees as known or new against this list; whoever fixes one removes it here.
 
-- **Things near the camera turn see-through.** Big sprites close by (boulders, trunks, crowns) fade
-  out as a coarse checkerboard. Round 0: tundra (place 5), the oak wood (place 4).
 - **The camera looks into the land.** Many frames have no horizon, or are mostly a slope, scree,
   terraces or forest floor a few metres away; in woods the view is a wall of trunks. Round 0:
-  places 3, 4, 5, 6, 7.
-- **Cover and trees missing.** Just after a seek the ground is bare: no cover at 0.1 and 0.5 s
-  (round 1, seek strip), and a spruce forest with no spruce 1 and 2 s after (round 1 on
-  20261210). Trees are missing at the start of the walk when reached by Go to (round 0 and 1,
-  place 8). The owner has also seen cover missing at high speed (not caught by a tester yet).
+  places 3, 4, 5, 6, 7. Round 3: no sky at place 7 (a scree basin: no spot there has any), slopes
+  filling most of the frame at place 3 and on the other day's place 1. Round 4: place 8 close is
+  nearly all scree slope. Round 5: no sky at place 5 close and place 7 (both shots); slopes in
+  most of place 3, the second walking strip, and the other day's place 1 and seek strip. Round 7:
+  sky only in a corner at place 8 close; no sky at the other day's place 2 (the camera check flags
+  it).
+- **In dense woods the party is hidden from every spot.** Under a spruce or larch canopy, the
+  camera above the trees sees only crowns; a camera among them, crowns in its face, drawn in
+  coarse, blown-up pixels (far past their largest drawing). Round 3: place 6 close (from inside a
+  crown), the other day's place 2 close. Round 4: the party a smear inside a crown at place 6
+  close; canopy over two-thirds of the fast strip; crowns filling the frame after a seek into
+  spruce forest on the other day. Round 5: pale blobs under the canopy at place 6 (both shots),
+  the other day's place 2 close, and after its seek into spruce forest. The camera check flags the
+  same (place 6; on 20261210 at 4800 m, 10200 m and place 5, Larch ridge).
+- **The party hidden outside woods.** Behind a rock or among rubble, or just over a crest, the party
+  shows as a marker and a pale blob, or a figure or two. Round 6: place 4 and 8 wide. Round 7: place
+  5 wide (behind a big rock), place 8 wide (among rubble).
+- **Rocks by the camera look coarse.** Near the camera a big rock's drawing shows big flat facets and
+  blotches of lichen, like blown-up pixels, though it is drawn no bigger than its drawing. Round 7:
+  place 5 close, place 6 close (a tan slab), the other day's place 1. For the sprite art session.
+- **Rocks on crags far off stand above the land.** 1 to 1.5 km off, a rock on a sharp crag stands up
+  to 5 px above the land as drawn there (drawn coarser than where it stands). Measured by the ground
+  check (its negative counts), not yet seen in a shot.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
   band. Round 0: the seek shot; round 2: a cactus field ending in a line.
 - **Hard edges between ground types.** Crisp or stair-stepped lines where one ground cover meets
-  another. Round 0: places 2, 5, 7.
-- **Go to the last place lands at the start of the walk** (the last place lies near the start).
-- **The party out of frame.** In close shots ("close behind the party") the party is often not in
-  the picture at all, or pressed to the edge behind a tree. Round 1: places 4, 5, 6; 20261210
-  places 2 and 3.
+  another. Round 0: places 2, 5, 7. Round 5: an ellipse of yellow grass with a clean curved edge
+  against a brown hill (place 4 wide); grass against scree at place 8. Round 7: the meadow patch at
+  place 2 close, place 4 wide, place 6, the other day's place 1 (a lichen edge in teeth), the
+  sagebrush stopping on a line at place 1.
 - **A flat untextured patch.** A beige shape with straight and stair-stepped edges over the bottom
   left of the tundra view. Round 1: place 5.
-- **A seam across a lake.** Light above, darker below, the whole width. Round 1 on 20261210, place 3.
+- **A lake's edge in steps.** The water's edge steps in blocks, with a beige strip under it.
+  Round 4: the seek strip's last frame, left side. Round 5: the same.
 - **The far horizon in flat streaks.** A stack of horizontal bands where the hills should be.
-  Round 1 on 20261210, the seek strip.
+  Round 1 on 20261210, the seek strip. Round 5: place 6.
 - **Far ground in rectangles.** Distant ground breaks into axis-aligned blocks of colour. Round 1:
   place 8.
 - **A faded, see-through rock in the middle distance.** Round 1 and 2: place 7, close shot.
+- **Plaid on steep slopes.** Evenly spaced vertical streaks cross the horizontal bands and read as
+  a grid. Round 3: the other day's fast strip; place 7 wide.
+- **A bare slope.** No grass or shrubs anywhere on the slope at place 3 (Grass steppe/Sagebrush).
+  Round 3.
 - **The party as pale ghosts.** Where something stands in front of the party, it is drawn as a
   pale see-through silhouette, by design, so it can be found. Testers read it as washed-out
   figures, over grass and through tree crowns alike. Round 2: places 1, 7, 8, the fast strip, and
-  the other day's places 2 and 3. For the owner to decide whether to keep it.
+  the other day's places 2 and 3. For the owner to decide whether to keep it. Round 3: also where
+  nothing seems to stand in front of them (place 5 close, the fast strip).
