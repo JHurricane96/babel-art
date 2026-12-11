@@ -12,7 +12,7 @@
 // - Size: a tree is drawn at the size asked. Small drawings get fewer shades and smaller or no
 //   leaf marks; the skeleton, clumps and light are the same at every size.
 import { M } from "../../../../../engine/strata/world";
-import { Form, type Mark, type V3, hash, norm, rng } from "../kit";
+import { Form, type Mark, type V3, hash, noise, norm, rng } from "../kit";
 import { rampHex } from "../palette";
 import { style } from "../style";
 import { type BarkKind, barkMarks, barkTex } from "./bark";
@@ -294,7 +294,11 @@ function leafPaint(H: number): Mark | undefined {
         const x = i % W,
           y = (i - x) / W;
         let m = depth[i];
-        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m = Math.min(m, on(x + a, y + b) ? depth[(y + b) * W + x + a] + 1 : 1);
+        // (Wood next to it is not the crown's edge: no sky opens round a limb.)
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const j = (y + b) * W + x + a;
+          m = Math.min(m, !on(x + a, y + b) ? 1 : f.mat[j] === M.WOOD ? 9 : depth[j] + 1);
+        }
         depth[i] = m;
       }
     // Where the leaves go: evenly, close enough to overlap (dart throwing; a cell holds one leaf).
@@ -373,6 +377,45 @@ function leafPaint(H: number): Mark | undefined {
         shade[i] = Math.max(1, Math.min(6, lit[i] + mass(x, (i - x) / W)) - 2);
       }
       else (f.mat[i] = 0), (shade[i] = 0);
+    }
+  };
+}
+
+/** Oak bark, pixel by pixel: across each run of trunk, ridges about four pixels wide, each with a
+ * dark furrow at its shadowed side and a lit edge on the side toward the light; the furrows wander
+ * and now and then a ridge breaks across, so the bark reads as long, broken plates. */
+function ridgeBark(H: number): Mark | undefined {
+  if (H < 64) return undefined;
+  const pitch = H < 140 ? 3.2 : 4.5;
+  return (f, shade, _l, seed) => {
+    const W = f.w;
+    for (let y = 0; y < f.h; y++) {
+      let x = 0;
+      while (x < W) {
+        if (f.mat[y * W + x] !== M.WOOD) {
+          x++;
+          continue;
+        }
+        let e = x;
+        while (e < W && f.mat[y * W + e] === M.WOOD) e++;
+        const n = e - x;
+        // (Limbs a few pixels across: no room for ridges, their own light is enough.)
+        if (n >= 6) {
+          const k = Math.max(2, Math.round(n / pitch));
+          for (let c = x; c < e; c++) {
+            const i = y * W + c,
+              u = (c - x + 0.5) / n,
+              // Round the trunk: ridges crowd toward its sides.
+              a = (Math.asin(Math.max(-1, Math.min(1, u * 2 - 1))) / Math.PI + 0.5) * k + 0.35 * (noise(y / (6 * pitch), u * 3, seed) - 0.5) * 2,
+              r = Math.floor(a),
+              v = a - r,
+              broken = noise(y / (1.6 * pitch), r * 7.3, seed + 3) > 0.78;
+            if (v > 0.8 && !broken) shade[i] = Math.max(1, Math.min(shade[i], 4) - 2);
+            else if (v < 0.22 && shade[i] >= 2 && !broken) shade[i] = Math.min(6, shade[i] + 1);
+          }
+        }
+        x = e;
+      }
     }
   };
 }
@@ -475,7 +518,7 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
     {
       seed,
       unit: u,
-      marks: { [M.WOOD]: barkMarks(bark, u, H) },
+      marks: { [M.WOOD]: bark === "furrow" && H >= 64 ? () => {} : barkMarks(bark, u, H) },
       tex: { [M.WOOD]: barkTex(bark) },
       // (Cast shadows short: the crown's own volume already darkens its far side.)
       shadows: Math.round(H * 0.06),
@@ -486,7 +529,7 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
       // (Light: deep creases where limbs part read as black notches.)
       cavity: { [M.WOOD]: 0.5 },
       contact: [3, 0.12],
-      after: both(both(bounce(H), kind === "broad" ? leafPaint(H) : leafMarks(kind, H)), fewerShades(H)),
+      after: both(both(both(bounce(H), kind === "broad" ? leafPaint(H) : leafMarks(kind, H)), bark === "furrow" ? ridgeBark(H) : undefined), fewerShades(H)),
     },
   );
   // Each limb end must lie under leaves: a limb that stops in the open leads nowhere.
