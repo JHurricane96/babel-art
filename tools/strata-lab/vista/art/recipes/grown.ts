@@ -202,6 +202,23 @@ function bunches(f: Form, c: V3, r: V3, H: number, g: number, seed: number) {
   }
 }
 
+/** Light thrown back up from the ground into the crown's shadow: in the darkest shades, each clump's
+ * and bunch's own face turned down toward the ground a shade lighter, so a shadowed crown still shows
+ * its bunches rather than lying as one flat dark patch. */
+function bounce(H: number): Mark | undefined {
+  if (H < 48) return undefined;
+  return (f, shade) => {
+    for (let i = 0; i < shade.length; i++) {
+      if (f.mat[i] !== M.LEAF || shade[i] > 2) continue;
+      const ny = f.n[i * 3 + 1],
+        nz = f.n[i * 3 + 2],
+        nx = f.n[i * 3];
+      // (Toward the ground and a little toward the viewer, away from the sun's side.)
+      if (-ny * 0.6 + nz * 0.5 + nx * 0.3 > 0.62) shade[i]++;
+    }
+  };
+}
+
 /** Fewer shades for small drawings: a few clear shapes, not a speckle. */
 function fewerShades(H: number): Mark | undefined {
   const map = H < 32 ? [0, 1, 2, 2, 4, 4, 5] : H < 64 ? [0, 1, 2, 3, 4, 5, 5] : null;
@@ -241,13 +258,9 @@ function limbsInto(f: Form, nodes: Node[], H: number, g: number, crownBase: numb
     kids = new Uint16Array(nodes.length),
     piece = new Int32Array(nodes.length);
   drawn[0] = 1;
-  // Each point one depth: under the foliage it sits behind it, so a limb there shows only through
-  // gaps, whole, and never lies over the leaves. Limbs run on to their twig tips (each inside its
-  // clump), so none stops short in the open.
-  // (Eased in: a limb that steps back all at once shows a seam where its shading jumps.)
-  // (Not the trunk and main limbs: they stay whole where they enter the crown, the clumps in front of
-  // them; stepping back, their tops would show as caps.)
-  const z = (n: Node) => (n.p[2] - 0.25 * Math.min(1, Math.max(0, under(n.p[0], n.p[1])) * 2.5) * Math.min(1, Math.max(0, 1 - (n.r * H - 1.5) / 3))) * H;
+  // In the crown, every limb lies behind every leaf: seen only through the gaps, its edges there the
+  // clumps' leafy outlines, never a flat cut where a limb happens to pass into a clump.
+  const behind = (n: Node) => under(n.p[0], n.p[1]) > -0.05;
   // A limb is drawn only if it is wide enough to see and it, or a limb grown from it, reaches in under
   // the foliage: cut off for thinness short of that, it would stop in the open.
   const thick = (n: Node) => n.r * H >= (H < 64 ? 0.9 : 0.5),
@@ -265,7 +278,10 @@ function limbsInto(f: Form, nodes: Node[], H: number, g: number, crownBase: numb
     drawn[i] = 1;
     kids[m.parent]++;
     piece[i] = f.count;
-    f.tube([p.p[0] * H, p.p[1] * H, z(p)], [m.p[0] * H, m.p[1] * H, z(m)], Math.min(p.r, m.r * 1.4) * H, m.r * H, M.WOOD, { group: m.p[1] > crownBase ? g : -1 });
+    f.tube([p.p[0] * H, p.p[1] * H, p.p[2] * H], [m.p[0] * H, m.p[1] * H, m.p[2] * H], Math.min(p.r, m.r * 1.4) * H, m.r * H, M.WOOD, {
+      group: m.p[1] > crownBase ? g : -1,
+      behind: behind(m) || behind(p) ? H : 0,
+    });
   }
   ends = [];
   // (Not the stems' tops: they run on into the crown, drawn after.)
@@ -303,11 +319,12 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
       tex: { [M.WOOD]: barkTex(bark) },
       // (Cast shadows short: the crown's own volume already darkens its far side.)
       shadows: Math.round(H * 0.06),
+      shadowWide: Math.max(2, H * 0.025),
       tone: { [M.LEAF]: 0.04 },
       // (Light: deep creases where limbs part read as black notches.)
       cavity: { [M.WOOD]: 0.5 },
       contact: [3, 0.12],
-      after: both(leafMarks(kind, H), fewerShades(H)),
+      after: both(both(bounce(H), leafMarks(kind, H)), fewerShades(H)),
     },
   );
   // Each limb end must lie under leaves: a limb that stops in the open leads nowhere.
@@ -391,9 +408,26 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
   for (let i = 0; i < stems; i++) {
     if (nodes.some((n, j) => j < stems && n.parent === i)) continue;
     const t = nodes[i];
-    f.tube([t.p[0] * H, t.p[1] * H, t.p[2] * H], [c[0] * H, c[1] * H, -rad[2] * 0.3 * H], t.r * H, t.r * 0.6 * H, M.WOOD, { group: g });
+    f.tube([t.p[0] * H, t.p[1] * H, t.p[2] * H], [c[0] * H, c[1] * H, t.p[2] * H], t.r * H, t.r * 0.6 * H, M.WOOD, { behind: H });
   }
-  f.blob([c[0] * H, c[1] * H, -rad[2] * H * 0.35], [rad[0] * H * 0.75, rad[1] * H * 0.7, rad[2] * H * 0.5], M.LEAF, { group: g, ragged: 0.12, seed });
+  // The inside of the crown: clumps too, set back and so darker, each of bunches like the rest, so no
+  // part of the crown is one smooth shape (a single core blob reads as a flat, unfinished patch).
+  {
+    const step = size * 1.5,
+      Rr = rng(seed + 5);
+    for (let y = c[1] - core[1]; y <= c[1] + core[1]; y += step * 0.8)
+      for (let x = c[0] - core[0]; x <= c[0] + core[0]; x += step) {
+        const jx = x + (Rr() - 0.5) * step * 0.6,
+          jy = y + (Rr() - 0.5) * step * 0.5;
+        if (((jx - c[0]) / core[0]) ** 2 + ((jy - c[1]) / core[1]) ** 2 > 1) continue;
+        // (Not under the crown's middle: there the main limbs show, climbing into it.)
+        if (H >= 64 && jy < c[1] - core[1] * 0.25 && Math.abs(jx - c[0]) < core[0] * 0.55) continue;
+        const r = step * (0.75 + 0.3 * Rr()) * H,
+          z = -rad[2] * (0.2 + 0.2 * Rr()) * H;
+        f.blob([jx * H, jy * H, z], [r * 1.15, r * 0.9, r], M.LEAF, { group: g, ragged: 0.1, seed: seed + 900 + Math.round(x * 997 + y * 131) });
+        bunches(f, [jx * H, jy * H, z], [r * 1.15, r * 0.9, r], H, g, seed + 700 + Math.round(x * 991 + y * 137));
+      }
+  }
   cl.forEach(({ p, r: rr }, k) => {
     const r = rr * H;
     f.blob([p[0] * H, p[1] * H, p[2] * H], [r * 1.15, r * 0.9, r], M.LEAF, { group: g, ragged: 0.1, seed: seed + k });

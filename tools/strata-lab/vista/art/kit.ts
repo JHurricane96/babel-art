@@ -39,6 +39,9 @@ export interface PieceOpts {
   /** A scalloped edge: bumps about this many px across (leafy tufts), and how deep (share of a bump). */
   bumps?: number;
   bumpDepth?: number;
+  /** Drawn this far behind where it is (px): which pieces cover which, without bending its shape or
+   * its light (a limb kept behind the leaves it passes among). */
+  behind?: number;
 }
 
 /** atan2 to within about 0.01 radians, a good deal faster. */
@@ -91,6 +94,9 @@ export interface DrawOpts {
   seed?: number;
   /** Cast shadows: how far (px) to look toward the light. */
   shadows?: number;
+  /** How wide (px) a gap between occluders must be to let light through (0: any gap). A crown's
+   * shadows then fall as whole shapes, not streaked with light along every thin gap. */
+  shadowWide?: number;
   /** Width of marks in px (big drawings: unitFor(H)). */
   unit?: number;
   /** Materials whose pieces get the cluster marks (default leaves). */
@@ -268,7 +274,7 @@ export class Form {
         d2 = dx * dx + dy * dy;
       if (d2 > r * r) return;
       const hz = Math.sqrt(r * r - d2);
-      this.put(i, a[2] + (b[2] - a[2]) * t + hz, dx / r, dy / r, hz / r, m, o.group ?? -1, p);
+      this.put(i, a[2] + (b[2] - a[2]) * t + hz - (o.behind ?? 0), dx / r, dy / r, hz / r, m, o.group ?? -1, p);
     });
     return p;
   }
@@ -396,15 +402,20 @@ export class Form {
     return 1 - G.inside * depth;
   }
   /** Is pixel i in another piece's shadow? Marches toward the light over the depths drawn. */
-  shadowed(i: number, light: Light, reach: number) {
+  shadowed(i: number, light: Light, reach: number, wide = 0) {
     const [x, y] = this.xy(i),
       z = this.z[i],
-      L = light.dir;
-    for (let s = 1.5; s < reach; s += 1) {
-      const j = this.at(x + L[0] * s, y + L[1] * s);
-      if (j < 0) return false;
-      if (this.piece[j] !== this.piece[i] && this.z[j] > z + L[2] * s + 1) return true;
-    }
+      L = light.dir,
+      // (Across the light's path on screen.)
+      l = Math.hypot(L[0], L[1]) || 1,
+      px = -L[1] / l,
+      py = L[0] / l;
+    for (const o of wide ? [-wide / 2, 0, wide / 2] : [0])
+      for (let s = 1.5; s < reach; s += 1) {
+        const j = this.at(x + L[0] * s + px * o, y + L[1] * s + py * o);
+        if (j < 0) break;
+        if (this.piece[j] !== this.piece[i] && this.z[j] > z + L[2] * s + 1) return true;
+      }
     return false;
   }
 
@@ -432,7 +443,7 @@ export class Form {
       if (!m) continue;
       const n = this.litNormal(i),
         open = this.openness(i),
-        lit = Math.max(0, dot(n, light.dir)) * (reach && this.shadowed(i, light, reach) ? 0.3 : 1);
+        lit = Math.max(0, dot(n, light.dir)) * (reach && this.shadowed(i, light, reach, o.shadowWide ?? 0) ? 0.3 : 1);
       let v = light.ambient * open + light.direct * lit * (0.55 + 0.45 * open) + (o.lift?.[m] ?? 0) + this.bump[i];
       // The material's own grain, shaped before the light is cut, so its tones form clusters.
       const [x, y] = this.xy(i);
