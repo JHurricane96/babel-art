@@ -128,3 +128,23 @@ entries at the top of each section.
 - Distant flowers (12 px and under, made by area) show as loose white specks in thick patches.
 
 - A statement of what the wall should feel like, in the owner's words.
+
+## Round 4 (grown prototype)
+
+- **Owner:** C looks good, but may read washed out; C's ramp and light now have deeper darks
+  (`dark` 0.2, `lift` 0.03, `ambient` 0.36).
+- **Owner:** oaks have short, stout trunks and big crowns. The grown oak's crown is now wider
+  than the tree is tall, its base a quarter of the way up, and its trunk foot is 0.065 H.
+- **Owner:** the C oaks' limbs were "mangled… lead to nowhere". Limbs now pass behind every leaf
+  in the crown and show only through gaps.
+  - `proto.ts` fails any limb that ends in the open (`looseEnds`), alongside the one-piece check.
+  - What caused it: limbs cut off by height or thinness short of the foliage, and limbs crossing
+    in front of leaves.
+- **Owner:** every pixel must matter. Big flat areas are defects. The causes found so far, and
+  their fixes:
+  - a single smooth core blob: the crown is now built of clumps throughout;
+  - a shadow side of one shade: light is bounced up from the ground into the shadow;
+  - streaks of light along gaps between clumps: shadows now let light through only wide gaps
+    (`shadowWide`);
+  - the crown's shadow as a hard collar on the trunk: cast shadows now fall on leaves only
+    (`shadowOn`).
