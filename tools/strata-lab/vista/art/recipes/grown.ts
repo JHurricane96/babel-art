@@ -125,6 +125,8 @@ function leafMarks(kind: "broad" | "needle", H: number): Mark | undefined {
       const x = i % f.w,
         y = (i - x) / f.w;
       if (y < top + spacing * 2) continue;
+      // (Needles hang from under each tier, not out of its sides, where they read as loose dashes.)
+      if (kind === "needle" && !(y + 1 < f.h && f.mat[i + f.w] !== L)) continue;
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => x + a < 0 || y + b < 0 || x + a >= f.w || y + b >= f.h || f.mat[(y + b) * f.w + x + a] !== L)) cand.push(i);
     }
     cand.sort((a, b) => hash(a, 3, seed) - hash(b, 3, seed));
@@ -387,9 +389,6 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   // (Narrow, and set down into the last whorl: a round tip reads as a bud sitting on top.)
   // (From the last whorl to the top: no bare leader between them.)
   // (A small cone, widening down into the last whorl: not an oval on a stalk.)
-  for (let y = top - 0.015, k = 0; y > last - 0.03; y -= 0.014, k++) {
-    const w = (0.012 + 0.35 * (top - y) * W) * H;
-    f.blob([0, y * H, 0], [w, 0.018 * H, w], M.LEAF, { group: g, ragged: 0.08, seed: seed + 50 + k });
-  }
+  f.tube([0, (last - 0.02) * H, 0], [0, top * H, 0], Math.max(0.045 * H, 2), Math.max(0.006 * H, 0.6), M.LEAF, { group: g });
   return finish(f, H, seed, o.leaf ?? "#24402f", "#4a3a2e", "plates", "needle");
 }
