@@ -219,6 +219,123 @@ function bounce(H: number): Mark | undefined {
   };
 }
 
+/** Oak leaves, each a few pixels: lobed, pointing every way (y down). */
+const OAK: Record<string, string[][]> = {
+  small: [["##", "##"], [".#", "##"], ["##", "#."]],
+  big: [[".##.", "####", ".##."], [".##", "###", "##."], ["##.", "###", ".##"], [".#.", "###", "###", ".#."]],
+  large: [
+    [".##..", "#####", ".####", "..##."],
+    ["..##.", "#####", "####.", ".##.."],
+    [".#.#.", "#####", ".###.", "..#.."],
+    ["..#..", ".###.", "#####", ".#.#."],
+    [".##.", "####", "####", ".##.", "..#."],
+    [".##.", "####", "####", ".##.", ".#.."],
+  ],
+};
+
+/** The crown painted as leaves. The lit crown (clumps, bunches, bounce) only decides each leaf's
+ * tone: leaves are laid over it back to front, each flat at the tone under its middle, its top edge a
+ * shade lighter where the crown is lit, a dark line under it where it overlaps what is behind. The
+ * outline is the leaves' own edges. Where no leaf falls, deep inside is a dark gap and near the edge
+ * the sky shows through. */
+function leafPaint(H: number): Mark | undefined {
+  if (H < 40) return undefined;
+  const set = (H < 72 ? OAK.small : H < 140 ? OAK.big : OAK.large).map((rows) =>
+      rows.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === "#" ? [[x - (row.length >> 1), y - (rows.length >> 1)] as [number, number]] : []))),
+    ),
+    size = H < 72 ? 2 : H < 140 ? 3 : 4.5,
+    spacing = size * 0.75;
+  return (f, shade, _light, seed) => {
+    const L = M.LEAF,
+      W = f.w,
+      on = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < f.h,
+      mask = new Uint8Array(f.mat.length);
+    for (let i = 0; i < mask.length; i++) mask[i] = f.mat[i] === L ? 1 : 0;
+    // How far in from the crown's edge each leaf pixel is (a few px is all that matters).
+    const depth = new Uint8Array(mask.length);
+    for (let i = 0; i < mask.length; i++) depth[i] = mask[i] ? 9 : 0;
+    for (let pass = 0; pass < 4; pass++)
+      for (let i = 0; i < mask.length; i++) {
+        if (!mask[i]) continue;
+        const x = i % W,
+          y = (i - x) / W;
+        let m = depth[i];
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m = Math.min(m, on(x + a, y + b) ? depth[(y + b) * W + x + a] + 1 : 1);
+        depth[i] = m;
+      }
+    // Where the leaves go: evenly, close enough to overlap (dart throwing in a grid).
+    const cand: number[] = [];
+    for (let i = 0; i < mask.length; i++) if (mask[i]) cand.push(i);
+    cand.sort((a, b) => hash(a, 3, seed) - hash(b, 3, seed));
+    // (A cell holds at most one leaf when it is spacing/√2 across.)
+    const cs = spacing / Math.SQRT2,
+      gw = Math.ceil(W / cs) + 1,
+      gh = Math.ceil(f.h / cs) + 1,
+      cell = new Int32Array(gw * gh).fill(-1),
+      reach = Math.ceil(spacing / cs),
+      leaves: number[] = [];
+    for (const i of cand) {
+      const x = i % W,
+        y = (i - x) / W,
+        cx = Math.floor(x / cs),
+        cy = Math.floor(y / cs);
+      let ok = true;
+      for (let gy = Math.max(0, cy - reach); gy <= Math.min(gh - 1, cy + reach) && ok; gy++)
+        for (let gx = Math.max(0, cx - reach); gx <= Math.min(gw - 1, cx + reach) && ok; gx++) {
+          const j = cell[gy * gw + gx];
+          if (j < 0) continue;
+          const jx = j % W,
+            jy = (j - jx) / W;
+          if ((jx - x) ** 2 + (jy - y) ** 2 < spacing * spacing) ok = false;
+        }
+      if (!ok) continue;
+      leaves.push(i);
+      cell[cy * gw + cx] = i;
+    }
+    // Back to front.
+    leaves.sort((a, b) => f.z[a] - f.z[b]);
+    const lit = shade.slice(),
+      out = new Uint8Array(shade.length),
+      painted = new Uint8Array(shade.length);
+    for (const i of leaves) {
+      const x = i % W,
+        y = (i - x) / W,
+        t = lit[i],
+        shape = set[Math.floor(hash(i, 7, seed) * set.length)],
+        body = new Set(shape.map(([dx, dy]) => dx * 64 + dy));
+      for (const [dx, dy] of shape) {
+        const X = x + dx,
+          Y = y + dy;
+        if (!on(X, Y)) continue;
+        const j = Y * W + X;
+        // (Past the crown's edge only by joining it: the outline is made of leaves, never loose.)
+        if (!mask[j] && !(painted[j] || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => on(X + a, Y + b) && mask[(Y + b) * W + X + a]))) continue;
+        const top = !body.has(dx * 64 + dy - 1);
+        out[j] = Math.min(6, t + (top && t >= 3 ? 1 : 0));
+        painted[j] = 1;
+        if (!mask[j]) (f.mat[j] = L), (f.z[j] = f.z[i]), (f.grp[j] = f.grp[i]), (f.piece[j] = f.piece[i]);
+      }
+      // The line under it, on whatever lies behind (not past the crown).
+      for (const [dx, dy] of shape) {
+        if (body.has(dx * 64 + dy + 1)) continue;
+        const X = x + dx,
+          Y = y + dy + 1;
+        if (!on(X, Y)) continue;
+        const j = Y * W + X;
+        // (Only out of the sun: in the light, leaves part by their lit edges, so a lit mass stays light.)
+        if (t <= 3 && painted[j] && f.mat[j] === L) out[j] = Math.max(1, Math.min(out[j], t) - 1);
+      }
+    }
+    for (let i = 0; i < mask.length; i++) {
+      if (f.mat[i] !== L) continue;
+      if (painted[i]) shade[i] = out[i];
+      // Unpainted: deep in, a dark gap among the leaves; near the edge, sky through the crown.
+      else if (depth[i] > 2) shade[i] = 1;
+      else (f.mat[i] = 0), (shade[i] = 0);
+    }
+  };
+}
+
 /** Fewer shades for small drawings: a few clear shapes, not a speckle. */
 function fewerShades(H: number): Mark | undefined {
   const map = H < 32 ? [0, 1, 2, 2, 4, 4, 5] : H < 64 ? [0, 1, 2, 3, 4, 5, 5] : null;
@@ -328,7 +445,7 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
       // (Light: deep creases where limbs part read as black notches.)
       cavity: { [M.WOOD]: 0.5 },
       contact: [3, 0.12],
-      after: both(both(bounce(H), leafMarks(kind, H)), fewerShades(H)),
+      after: both(both(bounce(H), kind === "broad" ? leafPaint(H) : leafMarks(kind, H)), fewerShades(H)),
     },
   );
   // Each limb end must lie under leaves: a limb that stops in the open leads nowhere.
