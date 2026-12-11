@@ -11,7 +11,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   most of place 3, the second walking strip, and the other day's place 1 and seek strip. Round 7:
   sky only in a corner at place 8 close; no sky at the other day's place 2 (the camera check flags
   it). Round 8: slopes over most of places 3 and 7 (both shots), the second walking strip, and the
-  other day's place 1 and fast strip; still no sky at the other day's place 2.
+  other day's place 1 and fast strip; still no sky at the other day's place 2. Round 9: the same,
+  with places 3 and 7 (both shots), place 8 close (sky only in its top left corner), the third
+  walking strip, and the other day's places 1 and 2 and fast strip.
 - **In dense woods the party is hidden from every spot.** Under a spruce or larch canopy, the
   camera above the trees sees only crowns; a camera among them, crowns in its face, drawn in
   coarse, blown-up pixels (far past their largest drawing). Round 3: place 6 close (from inside a
@@ -23,15 +25,16 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **The party hidden outside woods.** Behind a rock or among rubble, or just over a crest, the party
   shows as a marker and a pale blob, or a figure or two. Round 6: place 4 and 8 wide. Round 7: place
   5 wide (behind a big rock), place 8 wide (among rubble). Round 8: the same two, and the other
-  day's fast strip (only the marker, in lichen tundra). The camera check flags none of these.
+  day's fast strip (only the marker, in lichen tundra). Round 9: place 5 wide (the marker, a figure
+  and a pale blob), place 8 wide (only the marker), the other day's fast strip (the marker and a
+  grey speck). The camera check flags none of these.
 - **Things by the camera look coarse.** Near the camera a big rock's drawing shows big flat facets
   and blotches of lichen, like blown-up pixels, though it is drawn no bigger than its drawing.
   Round 7: place 5 close, place 6 close (a tan slab), the other day's place 1. Round 8: an oak's
   crown over the top right of place 2 close, the tan rock at place 5 close, boulders at the other
-  day's place 1 close. For the sprite art session.
-- **Rocks on crags far off stand above the land.** 1 to 1.5 km off, a rock on a sharp crag stands up
-  to 5 px above the land as drawn there (drawn coarser than where it stands). Measured by the ground
-  check (its negative counts), not yet seen in a shot.
+  day's place 1 close. Round 9: the oak crown at place 2 close, a yellow-green conifer filling the
+  bottom of place 6 close, oaks over the right of the other day's place 2 (both shots), the tan rock
+  at place 5 close, the boulders at the other day's place 1 close. For the sprite art session.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
   band. Round 0: the seek shot; round 2: a cactus field ending in a line.
 - **Hard edges between ground types.** Crisp or stair-stepped lines where one ground cover meets
@@ -42,10 +45,13 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   walking strip; a narrow ribbon of sagebrush and dark rocks across the middle distance in the fast
   strip (grass steppe into sagebrush); a darker patch with a straight lower edge at the other day's
   place 2; dithered but still sharp patch edges at place 6, the seek strip's last frame, and the
-  other day's place 1 and seek strip.
+  other day's place 1 and seek strip. Round 9: the sagebrush line at place 1 and in the walking
+  strips (a few bushes now grow below it); the ribbon in the fast strip; the darker patch at the
+  other day's place 2; in the seek strip's last frame, shingle meeting grass along a clean curve
+  and a lagoon's shore in teeth.
 - **A flat untextured patch.** A beige shape with straight and stair-stepped edges over the bottom
   left of the tundra view. Round 1: place 5. Round 8: a flat beige spit in a lake at the other
-  day's place 3 close.
+  day's place 3 close. Round 9: a flat white patch with sharp edges on the slope at place 7 wide.
 - **River water above the land beside it.** Where a river runs over flat land by the coast, its
   water stands up to 0.5 m over the ground just outside its channel; and on a floodplain the ground
   steps by up to 0.5 m where the river's level changes from one stretch to the next. Measured by
@@ -58,11 +64,18 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   place 8.
 - **A faded, see-through rock in the middle distance.** Round 1 and 2: place 7, close shot.
 - **Plaid on steep slopes.** Evenly spaced vertical streaks cross the horizontal bands and read as
-  a grid. Round 3: the other day's fast strip; place 7 wide.
+  a grid. Round 3: the other day's fast strip; place 7 wide. Round 9: place 3 close, place 7 (both
+  shots: the bands broken into rectangles), the other day's fast strip.
 - **A bare slope.** No grass or shrubs anywhere on the slope at place 3 (Grass steppe/Sagebrush).
   Round 3.
 - **The party as pale ghosts.** Where something stands in front of the party, it is drawn as a
   pale see-through silhouette, by design, so it can be found. Testers read it as washed-out
   figures, over grass and through tree crowns alike. Round 2: places 1, 7, 8, the fast strip, and
   the other day's places 2 and 3. For the owner to decide whether to keep it. Round 3: also where
-  nothing seems to stand in front of them (place 5 close, the fast strip).
+  nothing seems to stand in front of them (place 5 close, the fast strip). Round 9: place 6 (both
+  shots: one pale blob, two figures washed white).
+- **White specks at the party's feet.** Round 9: place 3 close, place 5 close, the other day's
+  place 3 close.
+- **The page holds its last frame for seconds after a seek.** While the land there is built: about
+  5 s for a 2 km seek on the pinned day here (the seek check), 9 s in round 9's seek strip, where
+  the seeks come one after another.

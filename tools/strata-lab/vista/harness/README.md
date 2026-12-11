@@ -38,6 +38,7 @@ cover, sizes and distances are all plain arithmetic. With a GPU, `VISTA_GL=gpu` 
 | `ground` | world | Nothing drawn: the ground as drawn (the terrain's patches) under every cover sprite in view, frame to frame. Flags bushes sinking into or rising out of the ground, and bushes big enough to be drawn in parts that the frame's parts leave out. 300 frames take about 8 s. |
 | `camera` | world (a pinned day) | Nothing drawn: the camera along the journey (every 600 m, and each place), as a viewer would see it walking on there (5 s to settle, then each second for 5 s). Flags the party **out of frame** or **hidden** by trees or land, **no sky**, **land in the face**, something big **fading** by the camera, rocks **blown up** in coarse pixels, **jitter** (turning back and forth), and a poor first view **on arrival** (0.7 s in, as the lookbook shoots it). `why=1`: what the other shot would have shown, and the scores the director weighed. About 70 s a day; run it on a fresh day too (`seed=YYYYMMDD to=12000`). |
 | `shores` | world | Nothing drawn: the land alone, on transects from lake and sea cells out across where their water's reach ends (each map cell's water stands over the ground for a cell round it), every metre. Flags **walls of water** (water, then land below its level with none over it; lake or sea, and river apart) and **steps** in the dry land (a jump no slope makes). `seed=`, `cells=` (shore cells sampled, default 300). About 5 s. |
+| `seek` | world | Nothing drawn: 2 km seeks, the page moved on at real-time pace until the land there is built. Reports how long a viewer waits on the last frame (about every other seek leaves the fine grid and waits; the rest are quick), and flags a wait over `max=` (default 8 s). Times depend on the machine: compare old code against new on the same one, in a worktree with its own `VISTA_HARNESS`. On the pinned day about 4.5 to 5 s a wait here, today's 2.5 to 3.5 s; the whole check under a minute. |
 | `pops` | world | The ID pass (`vista.idFrame`): every cover sprite as drawn, behind whatever stands in front of it, frame to frame. Flags size pops and puts each down to parts, ground, front (only its foot end changed: something nearer moving across it), or other. Overlap with neighbours still shows up as other, so use it to look, not as a pass or fail. Slow: about 4 s a frame. |
 
 A check is a module: `export const page = "lab" | "world"` and
@@ -55,6 +56,9 @@ a check for it here rather than repeating slow whole runs.
 - `groundUnder([x, z, ...])`: the ground's height as the last frame's terrain patches draw it.
 - `cameraReport(why = true)`: what the camera shows now (party in frame and hidden, sky, land
   near, things fading), and with `why`, what the other shot would show and the director's scores.
+- `views()`: every spot the director weighs here (Follow's turns, heights and distances, and
+  Trail's spots), each with its place, horizon row, score and stats: why the camera chose what it did.
+- `land()`, `groundAt(x, z)`: the land as made, and the ground's height and water at a point.
 - `followCheck()`: Follow's camera as it stands, against the spot chosen for it at the same
   distance, and what each shows (when the camera check flags Follow and its scores say its view is
   good: the camera is not where it was judged).

@@ -644,7 +644,7 @@ const treeFade = (c: { x: number; y: number; z: number }) => (c.y - surfaceAt(c.
  * no land, crowns or anything big in the camera's face (crowns blown up in the face are worse
  * than the party hidden under a canopy seen from above), and no rocks blown up. */
 const viewScore = (st: ReturnType<typeof frameStats>) =>
-  st.partyIn * 3 - st.hidden * 3 + Math.min(st.sky, 0.3) * 6 - (st.sky < 0.06 ? 3 : 0) - Math.max(0, st.nearLand - 0.4) * 4 - Math.min(2, st.nearBig) * 2.5 - Math.max(0, st.crowded - 0.2) * 10 - (st.crowded > 0.4 ? 3 : 0) - Math.min(2, st.blown) * 1.5;
+  st.partyIn * 3 - st.hidden * 4.5 + Math.min(st.sky, 0.3) * 6 - (st.sky < 0.06 ? 3 : 0) - Math.max(0, st.nearLand - 0.4) * 4 - Math.min(2, st.nearBig) * 2.5 - Math.max(0, st.crowded - 0.2) * 10 - (st.crowded > 0.4 ? 3 : 0) - Math.min(2, st.blown) * 1.5;
 /** A poor view: worth looking for a better one. */
 const poorView = (st: ReturnType<typeof frameStats>) => st.partyIn < 0.6 || st.hidden > 0.6 || st.sky < 0.06 || st.nearLand > 0.55 || st.nearBig > 0 || st.crowded > 0.4;
 /** Where Follow would put the camera looking along yaw: `depth` back from the party (its usual
@@ -668,26 +668,34 @@ function fxFor(yaw: number) {
 }
 /** How far back Follow stands: further when higher, so the horizon stays in frame. */
 const followBack = (up: number) => 120 + up * 2;
-/** How much farther back Follow lets the party walk away into the scene before following. */
+/** How much farther back Follow lets the party walk away into the scene before following, at most;
+ * and for the view in use (see chooseFollow). */
 const FOLLOW_LAG = 140;
+let followLag = FOLLOW_LAG;
 /** Follow's direction: the way the route goes over the next 600 m, or turned up to 60 degrees
  * either side, and higher, where that shows the party and the land better (not into a slope or a
  * wood). Its score, to weigh against Trail's. Each view is judged from its usual distance, the
  * farthest the camera lets the party walk away to (see updateCamera) and half way, by the worst:
- * the camera may stand anywhere between. */
+ * the camera may stand anywhere between. Where only the farther of those are poor (on a slope, a
+ * ridge or a wood comes between), the camera keeps the party nearer: it lets them walk half as far
+ * away, or none, for a little less score (it follows more of the time). */
 function chooseFollow() {
   const base = stretch(s, 600).yaw;
-  let best = { yaw: base, up: 0, score: -Infinity, base, poor: true };
+  let best = { yaw: base, up: 0, score: -Infinity, base, poor: true, lag: FOLLOW_LAG };
   const tryAll = (offs: number[]) => {
     for (const up of [0, 40])
       for (const off of offs) {
         // (Loyal to the view in use: another must be clearly better to take its place.)
         const same = Math.abs(Math.atan2(Math.sin(base + off - followYaw), Math.cos(base + off - followYaw))) < 0.2 && up === followUp,
-          st = [0, 0.5, 1]
-            .map((k) => frameStats(followSpot(base + off, up, followBack(up) + FOLLOW_LAG * k), 12))
-            .reduce((a, b) => (viewScore(b) < viewScore(a) ? b : a)),
-          score = viewScore(st) - Math.abs(off) * 0.8 - up * 0.01 + (same ? 0.5 : 0);
-        if (score > best.score) best = { yaw: base + off, up, score, base, poor: poorView(st) };
+          sts = [0, 0.5, 1].map((k) => frameStats(followSpot(base + off, up, followBack(up) + FOLLOW_LAG * k), 12)),
+          scores = sts.map(viewScore),
+          bonus = -Math.abs(off) * 0.8 - up * 0.01 + (same ? 0.5 : 0);
+        for (let j = 2; j >= 0; j--) {
+          let w = 0;
+          for (let i = 1; i <= j; i++) if (scores[i] < scores[w]) w = i;
+          const score = scores[w] + bonus - (2 - j) * 0.3;
+          if (score > best.score) best = { yaw: base + off, up, score, base, poor: poorView(sts[w]), lag: (FOLLOW_LAG * j) / 2 };
+        }
       }
   };
   tryAll([0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.57, -1.57]);
@@ -777,14 +785,18 @@ function pickTrail(k: number) {
  * gliding there went through the trees, or down through a wood's canopy. */
 /** Follow's view as chosen. Shown now (`shown`), a long way round from where the camera looks, or
  * another view where what it shows now is poor: a cut (going round, or up, over several seconds, it
- * showed views no one judged, or more of the poor one: a slope, the party lost). */
-function setFollow(f: { yaw: number; up: number; base: number }, shown: boolean) {
+ * showed views no one judged, or more of the poor one: a slope, the party lost). Also a cut where
+ * the camera stands farther back than the new view lets it (it would jump there). */
+function setFollow(f: { yaw: number; up: number; base: number; lag: number }, shown: boolean) {
   if (shown && current === "follow" && !snap) {
-    const turn = Math.abs(Math.atan2(Math.sin(f.yaw - cam.yaw), Math.cos(f.yaw - cam.yaw)));
-    if (turn > 1 || ((turn > 0.1 || f.up !== followUp) && poorView(frameStats(cam, 12)))) cut();
+    const turn = Math.abs(Math.atan2(Math.sin(f.yaw - cam.yaw), Math.cos(f.yaw - cam.yaw))),
+      L = routeAt(s),
+      depth = (L.x - cam.x) * Math.sin(f.yaw) + (L.z - cam.z) * Math.cos(f.yaw);
+    if (turn > 1 || ((turn > 0.1 || f.up !== followUp) && poorView(frameStats(cam, 12))) || depth > followBack(f.up) + f.lag + 10) cut();
   }
   followYaw = f.yaw;
   followUp = f.up;
+  followLag = f.lag;
   followBase = f.base;
   followEval = s;
 }
@@ -914,7 +926,7 @@ function updateCamera(dt: number) {
     // Let the party walk away into the scene (or towards us) before following.
     // (Eased when closer, so coming out of Trail the camera draws back rather than jumps.)
     const back = followBack(followUp);
-    if (depth > back + FOLLOW_LAG) cf = Lf - back - FOLLOW_LAG;
+    if (depth > back + followLag) cf = Lf - back - followLag;
     else if (depth < 55) cf += (Lf - 55 - cf) * ease(dt, 2);
     else cf += (Lf - back - cf) * ease(dt, followUp ? 6 : 90);
     const ahead = routeAt(s + 120),
@@ -2970,6 +2982,27 @@ Object.assign(window, {
         ms = [t1 - t0, performance.now() - t1],
         other = current === "trail" ? frameStats(followSpot(f.yaw, f.up), 12) : frameStats(trailSpot(t.k), 12);
       return { s: Math.round(s), shot: current, place: BIOME_DEFS[biomeAt(routeAt(s).x, routeAt(s).z)].name, ...frameStats(rc), other, followScore: f.score, trailScore: t.score, followPick: { yaw: f.yaw, up: f.up, poor: f.poor }, trailPick: t.k, ms };
+    },
+    /** Every spot the director weighs here, each with its place, horizon row and stats: Follow's
+     * (turned `off` from the route's way, `up` m higher, judged from `back` m as chooseFollow does)
+     * and Trail's (TRAIL_TRY's k). */
+    views() {
+      const base = stretch(s, 600).yaw,
+        out: Record<string, unknown>[] = [],
+        party = { ...routeAt(s), y: partyY(s) };
+      for (const up of [0, 40])
+        for (const off of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.6, -2.6, Math.PI])
+          for (const k of [0, 0.5, 1]) {
+            const c = followSpot(base + off, up, followBack(up) + FOLLOW_LAG * k),
+              st = frameStats(c, 12);
+            out.push({ shot: "follow", off, up, k, x: c.x, y: c.y, z: c.z, hz: hzFor(c), score: viewScore(st), ...st });
+          }
+      for (let k = 0; k < TRAIL_TRY.length; k++) {
+        const c = trailSpot(k),
+          st = frameStats(c, 12);
+        out.push({ shot: "trail", k, x: c.x, y: c.y, z: c.z, hz: hzFor(c), score: viewScore(st), ...st });
+      }
+      return { party: { x: party.x, y: party.y, z: party.z }, base, views: out };
     },
     /** The camera the last frame was made for (drawn or not), and the lens (F, px per unit at 1 m). */
     camera: () => ({ ...lastRc, hz: lastRc.hz ?? HORIZON, F }),
