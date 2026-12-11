@@ -398,7 +398,7 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
       // (One standing out past the crown's outline reads as a knob stuck on: drawn back to the
       // outline, and grown by as much, so it still covers its twigs.)
       const e = Math.hypot((p[0] - c[0]) / rad[0], (p[1] - c[1]) / rad[1]),
-        pull = e > 1 ? 1 / e : 1,
+        pull = e > 0.85 ? 0.85 / e : 1,
         q: [number, number, number, number] = [c[0] + (p[0] - c[0]) * pull, c[1] + (p[1] - c[1]) * pull, p[2], p[3]],
         moved = Math.hypot(q[0] - p[0], q[1] - p[1]),
         r = Math.max(size * (0.6 + 0.7 * hash(k, 1, seed) ** 2), (p[3] + moved) / 0.75 + 0.012);
