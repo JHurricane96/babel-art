@@ -89,32 +89,44 @@ function pipe(nodes: Node[], n: number, foot: number) {
 type Shape = [number, number][];
 const grid = (rows: string[]): Shape => rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "#" ? [[x - (row.length >> 1), y - (rows.length >> 1)] as [number, number]] : [])));
 const LEAVES: Record<string, { small: Shape[]; big: Shape[]; large: Shape[] }> = {
-  // Rounded lobes for broadleaves.
+  // Broad leaves: almonds, some tipped one way or the other.
   broad: {
-    small: [grid(["##", "##"]), grid(["###", ".#."]), grid([".#", "##", "#."])],
-    big: [grid([".##.", "####", ".##."]), grid([".#.", "###", "##."]), grid(["##.", "###", ".##"])],
-    large: [grid([".##..", "####.", "#####", ".###."]), grid(["..##.", ".####", "#####", ".##.."]), grid([".###.", "#####", "####.", ".#..."])],
+    small: [grid(["##", "##"]), grid([".##", "##."]), grid(["##.", ".##"])],
+    big: [grid([".##.", "####", ".##.", ".#.."]), grid(["..##", ".###", ".##.", ".#.."]), grid(["##..", "###.", ".##.", "..#."])],
+    large: [grid([".###.", "#####", "#####", ".###.", "..#.."]), grid(["..##.", ".####", "####.", ".##..", ".#..."]), grid([".##..", ".####", "..###", "...##", "...#."]), grid(["####.", "#####", ".###.", "..#.."])],
   },
-  // Short drooping strokes for needles.
+  // Needles: short sprays drooping outward.
   needle: {
-    small: [grid(["##.", "..#"]), grid([".##", "#.."]), grid(["###"])],
-    big: [grid(["##..", ".##.", "...#"]), grid(["..##", ".##.", "#..."]), grid(["###.", "...#"]), grid([".###", "#..."])],
-    large: [grid(["###...", ".####.", "....##"]), grid(["...###", ".####.", "##...."]), grid(["#####.", "...###"]), grid([".#####", "###..."])],
+    small: [grid(["##.", ".##"]), grid([".##", "##."]), grid(["###"])],
+    big: [grid(["###.", ".###"]), grid([".###", "###."]), grid(["####"])],
+    large: [grid(["####..", ".#####", "....##"]), grid(["..####", "#####.", "##...."]), grid(["#####.", ".#####"]), grid([".#####", "#####."])],
   },
 };
 
-/** Leaf marks over the foliage, `spacing` px apart (dart throwing), each lit from the shade under
- * it: its pixels at that shade, those exposed toward the light (up-left) one lighter, a pixel cast
- * below-right one darker. Marks may grow past the foliage's edge by joining it, never apart. */
+/** Leaves over the foliage, `spacing` px apart (dart throwing), close enough to overlap. Each is
+ * painted at the shade under it, its edges toward the light (up and left) a shade lighter on the lit
+ * side of the crown, and a dark line under it where it overhangs the leaf below. Painted top to
+ * bottom, each leaf lies over the one above it, so they read as overlapping leaves, not dots. Leaves
+ * may grow past the foliage's edge by joining it, never apart. */
 function leafMarks(kind: "broad" | "needle", H: number): Mark | undefined {
   if (H < 32) return undefined;
   const set = H < 72 ? LEAVES[kind].small : H < 140 ? LEAVES[kind].big : LEAVES[kind].large,
-    // (Close enough that leaves cover most of a clump, the darker ground showing only between them.)
-    spacing = H < 72 ? 2.2 : H < 140 ? 2.8 : 3.6;
+    spacing = H < 72 ? 2 : H < 140 ? 3 : 4;
   return (f, shade, _light, seed) => {
     const L = M.LEAF,
       cand: number[] = [];
-    for (let i = 0; i < shade.length; i++) if (f.mat[i] === L) cand.push(i);
+    // Only along the crown's outline: leaf shapes break its edge, so the silhouette reads as leaves;
+    // inside, the bunches carry the form.
+    // (Not at the very top: a leaf there sticks out of the tip like a flag.)
+    let top = 0;
+    while (top < f.h && !f.mat.subarray(top * f.w, (top + 1) * f.w).includes(L)) top++;
+    for (let i = 0; i < shade.length; i++) {
+      if (f.mat[i] !== L) continue;
+      const x = i % f.w,
+        y = (i - x) / f.w;
+      if (y < top + spacing * 2) continue;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => x + a < 0 || y + b < 0 || x + a >= f.w || y + b >= f.h || f.mat[(y + b) * f.w + x + a] !== L)) cand.push(i);
+    }
     cand.sort((a, b) => hash(a, 3, seed) - hash(b, 3, seed));
     const cell = new Map<number, number[]>(),
       key = (x: number, y: number) => Math.floor(x / spacing) * 4096 + Math.floor(y / spacing),
@@ -135,11 +147,11 @@ function leafMarks(kind: "broad" | "needle", H: number): Mark | undefined {
       const k = key(x, y);
       cell.set(k, [...(cell.get(k) ?? []), i]);
     }
-    // The foliage between leaves a shade down: the leaves carry the light (leaves over a dark core).
+    // Top to bottom: lower leaves overlap the ones above.
+    marks.sort((a, b) => Math.floor(a / f.w) - Math.floor(b / f.w) || a - b);
     const lit = shade.slice(),
       out = shade.slice(),
       on = (x: number, y: number) => x >= 0 && y >= 0 && x < f.w && y < f.h;
-    for (let i = 0; i < out.length; i++) if (f.mat[i] === L) out[i] = Math.max(1, lit[i] - (lit[i] >= 3 ? 1 : 0));
     for (const i of marks) {
       const x = i % f.w,
         y = (i - x) / f.w,
@@ -159,16 +171,33 @@ function leafMarks(kind: "broad" | "needle", H: number): Mark | undefined {
           f.piece[j] = f.piece[i];
           f.grp[j] = f.grp[i];
         }
-        // The leaf's top catches the light.
-        const edge = !body.has(`${dx},${dy - 1}`);
-        // (Leaves on the lit side of the crown a shade brighter, so the volume still reads through them.)
-        out[j] = Math.max(1, Math.min(6, s + (s >= 4 ? 1 : 0) + (edge && s < 5 ? 1 : 0)));
+        // Edges toward the light catch it, on the lit side of the crown only (shadow stays a mass).
+        out[j] = Math.max(out[j], s);
       }
     }
     shade.set(out);
     // (No lone pixels: a pixel whose neighbours all share another shade takes it.)
     f.clean(shade);
   };
+}
+
+/** Leaf bunches over a clump's face (the third level, between clump and leaf): small blobs, each
+ * lit as its own round mass within the crown's light, so the clump reads as bunches of leaves. */
+function bunches(f: Form, c: V3, r: V3, H: number, g: number, seed: number) {
+  const br = 0.03 * H;
+  if (br < 2.5) return;
+  const R = rng(seed),
+    n = Math.round(((r[0] * r[1]) / (br * br)) * 0.6);
+  for (let k = 0; k < n; k++) {
+    // On the clump's surface, facing out toward the viewer.
+    const a = R() * Math.PI * 2,
+      t = Math.sqrt(R()) * 0.85,
+      x = Math.cos(a) * t,
+      y = Math.sin(a) * t,
+      z = Math.sqrt(Math.max(0, 1 - x * x - y * y)),
+      s = br * (0.75 + 0.5 * R());
+    f.blob([c[0] + x * r[0], c[1] + y * r[1], c[2] + z * r[2] * 0.85], [s * 1.2, s * 0.9, s], M.LEAF, { group: g, ragged: 0.15, seed: seed + k });
+  }
 }
 
 /** Fewer shades for small drawings: a few clear shapes, not a speckle. */
@@ -286,6 +315,7 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
     // (Never smaller than reaches its farthest twig tip, so no twig pokes out.)
     const r = Math.max(size * (0.6 + 0.7 * hash(k, 1, seed) ** 2), p[3] / 0.85 + 0.01) * H;
     f.blob([p[0] * H, p[1] * H, p[2] * H], [r * 1.15, r * 0.9, r], M.LEAF, { group: g, ragged: 0.1, seed: seed + k });
+    bunches(f, [p[0] * H, p[1] * H, p[2] * H], [r * 1.15, r * 0.9, r], H, g, seed + k * 31);
   });
   return finish(f, H, seed, o.leaf ?? "#4a7428", "#5a4636", "furrow", "broad");
 }
