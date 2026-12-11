@@ -476,7 +476,9 @@ function limbsInto(f: Form, nodes: Node[], H: number, g: number, crownBase: numb
   for (let i = nodes.length - 1; i > 0; i--) {
     const m = nodes[i];
     // (In the open below the crown, only limbs wide enough to read as limbs: thinner ones show as stubs.)
-    const open = under(m.p[0], m.p[1]) <= 0 && H >= 64 && m.r * H < 1.5;
+    // (Nor any limb out past the leaves high in the crown: where a clump was drawn back to the crown's
+    // outline, its twigs would poke out bare.)
+    const open = under(m.p[0], m.p[1]) <= 0 && ((H >= 64 && m.r * H < 1.5) || m.p[1] > crownBase + 0.1);
     // (The trunk and stems always: the crown stands on them.)
     if (i < stems || (thick(m) && !open && (reaches[i] || under(m.p[0], m.p[1]) > 0.15))) reaches[i] = 1;
     if (reaches[i]) reaches[m.parent] = 1;
@@ -567,7 +569,9 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
     c: V3 = [lean, habit === "spread" ? 0.64 : 0.6, 0],
     rad: V3 =
       habit === "spread" ? [0.66 * wide, 0.34, 0.5 * wide] : habit === "oval" ? [0.44 * wide, 0.4, 0.36 * wide] : [0.54 * wide, 0.38, 0.44 * wide],
-    base = c[1] - rad[1] * (habit === "spread" ? 1.15 : 0.9),
+    // (The trunk forks inside the crown, above its lower edge: forking at the edge, the stretch
+    // between fork and leaves shows as knobs and stubs.)
+    base = c[1] - rad[1] * (habit === "spread" ? 0.75 : 0.6),
     nodes: Node[] = [];
   // The trunk, up into the crown.
   const D = 0.025;
@@ -646,8 +650,6 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
         const jx = x + (Rr() - 0.5) * step * 0.6,
           jy = y + (Rr() - 0.5) * step * 0.5;
         if (((jx - c[0]) / core[0]) ** 2 + ((jy - c[1]) / core[1]) ** 2 > 1) continue;
-        // (Not under the crown's middle: there the main limbs show, climbing into it.)
-        if (H >= 64 && jy < c[1] - core[1] * 0.25 && Math.abs(jx - c[0]) < core[0] * 0.55) continue;
         const r = step * (0.75 + 0.3 * Rr()) * H,
           z = -rad[2] * (0.2 + 0.2 * Rr()) * H;
         f.blob([jx * H, jy * H, z], [r * 1.15, r * 0.9, r], M.LEAF, { group: g, ragged: 0.1, seed: seed + 900 + Math.round(x * 997 + y * 131) });
