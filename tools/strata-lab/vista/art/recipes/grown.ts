@@ -182,7 +182,9 @@ function fewerShades(H: number): Mark | undefined {
 const both = (a?: Mark, b?: Mark): Mark | undefined => (a && b ? (f, s, l, sd) => (a(f, s, l, sd), b(f, s, l, sd)) : (a ?? b));
 
 /** Draw the limbs of a grown skeleton, H px tall. */
-function limbs(f: Form, nodes: Node[], H: number, g: number, crownBase: number) {
+/** The limbs, up to `hideAbove` into the crown; above that the foliage hides them (drawn, they show
+ * only as brown stubs in the gaps between clumps). */
+function limbs(f: Form, nodes: Node[], H: number, g: number, crownBase: number, hideAbove = 1) {
   for (let i = 1; i < nodes.length; i++) {
     const m = nodes[i],
       p = nodes[m.parent];
@@ -190,6 +192,7 @@ function limbs(f: Form, nodes: Node[], H: number, g: number, crownBase: number) 
     if (m.r * H < 0.35 && m.kids === 0) continue;
     // (Inside the crown, limbs under a pixel and a half would show only as brown specks between clumps.)
     if (m.p[1] > crownBase + 0.04 && m.r * H < 1.5) continue;
+    if (p.p[1] > crownBase + hideAbove) continue;
     // Limbs in the crown lit with it: shaded where the crown is deep, not bright as the open trunk.
     f.tube([p.p[0] * H, p.p[1] * H, p.p[2] * H], [m.p[0] * H, m.p[1] * H, m.p[2] * H], Math.min(p.r, m.r * 1.4) * H, m.r * H, M.WOOD, { group: m.p[1] > crownBase ? g : -1 });
   }
@@ -275,7 +278,7 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
   pipe(nodes, 2.4, 0.042 * (0.9 + 0.2 * R()));
   // The volume: one group over the crown; the limbs in it; a dark core behind; clumps on the twigs.
   const g = f.group([c[0] * H, c[1] * H, 0], [rad[0] * H * 1.1, rad[1] * H * 1.15, rad[2] * H], S.key === "c" ? 0.45 : 0.3, 0.35);
-  limbs(f, nodes, H, g, base + 0.03);
+  limbs(f, nodes, H, g, base + 0.03, 0.08);
   f.blob([c[0] * H, c[1] * H, -rad[2] * H * 0.35], [rad[0] * H * 0.75, rad[1] * H * 0.7, rad[2] * H * 0.5], M.LEAF, { group: g, ragged: 0.12, seed });
   const size = 0.07;
   clumps(nodes, size).forEach((p, k) => {
@@ -339,8 +342,12 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   pipe(nodes, 2.5, 0.03);
   // The volume: a cone; the leader and branches in it; a dark core along the leader; pads of needles.
   const g = f.group([0, 0.52 * H, 0], [W * H * 1.05, 0.5 * H, W * H], 0.4, 0.35);
-  limbs(f, nodes, H, g, base);
-  f.blob([0, 0.45 * H, -W * H * 0.3], [W * H * 0.45, 0.4 * H, W * H * 0.3], M.LEAF, { group: g, ragged: 0.1, seed });
+  limbs(f, nodes, H, g, base, 0.02);
+  // (The core, a narrow cone of needles, stands where the leader is, so no trunk shows between tiers.)
+  for (let y = base; y < top - 0.06; y += 0.05) {
+    const t = (y - base) / (top - base);
+    f.blob([0, y * H, 0], [W * H * 0.35 * (1 - t) + 0.02 * H, 0.04 * H, W * H * 0.3 * (1 - t) + 0.02 * H], M.LEAF, { group: g, ragged: 0.1, seed: seed + y * 1000 });
+  }
   nodes.forEach((m, i) => {
     if (i === 0 || m.p[0] === 0) return;
     const pad = 0.03 * (0.8 + 0.4 * hash(i, 2, seed)) * H;
@@ -349,6 +356,10 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   // The tip.
   // (Narrow, and set down into the last whorl: a round tip reads as a bud sitting on top.)
   // (From the last whorl to the top: no bare leader between them.)
-  f.blob([0, ((last + top) / 2) * H, 0], [0.018 * H, ((top - last) / 2 + 0.01) * H, 0.018 * H], M.LEAF, { group: g, ragged: 0.1, seed });
+  // (A small cone, widening down into the last whorl: not an oval on a stalk.)
+  for (let y = top - 0.015, k = 0; y > last - 0.03; y -= 0.02, k++) {
+    const w = (0.012 + 0.35 * (top - y) * W) * H;
+    f.blob([0, y * H, 0], [w, 0.018 * H, w], M.LEAF, { group: g, ragged: 0.08, seed: seed + 50 + k });
+  }
   return finish(f, H, seed, o.leaf ?? "#24402f", "#4a3a2e", "plates", "needle");
 }
