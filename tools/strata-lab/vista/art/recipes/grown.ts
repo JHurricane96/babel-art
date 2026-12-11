@@ -88,16 +88,18 @@ function pipe(nodes: Node[], n: number, foot: number) {
 /** A leaf mark: the pixels of one leaf, (dx, dy) from its centre, y down. */
 type Shape = [number, number][];
 const grid = (rows: string[]): Shape => rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === "#" ? [[x - (row.length >> 1), y - (rows.length >> 1)] as [number, number]] : [])));
-const LEAVES: Record<string, { small: Shape[]; big: Shape[] }> = {
+const LEAVES: Record<string, { small: Shape[]; big: Shape[]; large: Shape[] }> = {
   // Rounded lobes for broadleaves.
   broad: {
     small: [grid(["##", "##"]), grid(["###", ".#."]), grid([".#", "##", "#."])],
     big: [grid([".##.", "####", ".##."]), grid([".#.", "###", "##."]), grid(["##.", "###", ".##"])],
+    large: [grid([".##..", "####.", "#####", ".###."]), grid(["..##.", ".####", "#####", ".##.."]), grid([".###.", "#####", "####.", ".#..."])],
   },
   // Short drooping strokes for needles.
   needle: {
     small: [grid(["##.", "..#"]), grid([".##", "#.."]), grid(["###"])],
     big: [grid(["##..", ".##.", "...#"]), grid(["..##", ".##.", "#..."]), grid(["###.", "...#"]), grid([".###", "#..."])],
+    large: [grid(["###...", ".####.", "....##"]), grid(["...###", ".####.", "##...."]), grid(["#####.", "...###"]), grid([".#####", "###..."])],
   },
 };
 
@@ -106,9 +108,9 @@ const LEAVES: Record<string, { small: Shape[]; big: Shape[] }> = {
  * below-right one darker. Marks may grow past the foliage's edge by joining it, never apart. */
 function leafMarks(kind: "broad" | "needle", H: number): Mark | undefined {
   if (H < 32) return undefined;
-  const set = H < 72 ? LEAVES[kind].small : LEAVES[kind].big,
+  const set = H < 72 ? LEAVES[kind].small : H < 140 ? LEAVES[kind].big : LEAVES[kind].large,
     // (Close enough that leaves cover most of a clump, the darker ground showing only between them.)
-    spacing = H < 72 ? 2.2 : H < 140 ? 2.8 : 3.2;
+    spacing = H < 72 ? 2.2 : H < 140 ? 2.8 : 3.6;
   return (f, shade, _light, seed) => {
     const L = M.LEAF,
       cand: number[] = [];
@@ -158,19 +160,14 @@ function leafMarks(kind: "broad" | "needle", H: number): Mark | undefined {
           f.grp[j] = f.grp[i];
         }
         // The leaf's top catches the light.
-        const edge = !body.has(`${dx},${dy - 1}`) && hash(j, 5, seed) < 0.75;
+        const edge = !body.has(`${dx},${dy - 1}`);
         // (Leaves on the lit side of the crown a shade brighter, so the volume still reads through them.)
         out[j] = Math.max(1, Math.min(6, s + (s >= 4 ? 1 : 0) + (edge && s < 5 ? 1 : 0)));
       }
-      for (const [dx, dy] of shape) {
-        const X = x + dx + 1,
-          Y = y + dy + 1;
-        if (body.has(`${dx + 1},${dy + 1}`) || !on(X, Y)) continue;
-        const j = Y * f.w + X;
-        if (f.mat[j] === L) out[j] = Math.max(1, Math.min(out[j], s - 1));
-      }
     }
     shade.set(out);
+    // (No lone pixels: a pixel whose neighbours all share another shade takes it.)
+    f.clean(shade);
   };
 }
 
@@ -185,28 +182,35 @@ function fewerShades(H: number): Mark | undefined {
 const both = (a?: Mark, b?: Mark): Mark | undefined => (a && b ? (f, s, l, sd) => (a(f, s, l, sd), b(f, s, l, sd)) : (a ?? b));
 
 /** Draw the limbs of a grown skeleton, H px tall. */
-function limbs(f: Form, nodes: Node[], H: number) {
+function limbs(f: Form, nodes: Node[], H: number, g: number, crownBase: number) {
   for (let i = 1; i < nodes.length; i++) {
     const m = nodes[i],
       p = nodes[m.parent];
-    f.tube([p.p[0] * H, p.p[1] * H, p.p[2] * H], [m.p[0] * H, m.p[1] * H, m.p[2] * H], Math.min(p.r, m.r * 1.4) * H, m.r * H, M.WOOD);
+    // (Twigs under a pixel wide only make specks between the leaves of a small tree.)
+    if (m.r * H < 0.35 && m.kids === 0) continue;
+    // (Inside the crown, limbs under a pixel and a half would show only as brown specks between clumps.)
+    if (m.p[1] > crownBase + 0.04 && m.r * H < 1.5) continue;
+    // Limbs in the crown lit with it: shaded where the crown is deep, not bright as the open trunk.
+    f.tube([p.p[0] * H, p.p[1] * H, p.p[2] * H], [m.p[0] * H, m.p[1] * H, m.p[2] * H], Math.min(p.r, m.r * 1.4) * H, m.r * H, M.WOOD, { group: m.p[1] > crownBase ? g : -1 });
   }
 }
 
-/** Twig tips gathered into clumps `size` apart: the clumps' centres. */
-function clumps(nodes: Node[], size: number): V3[] {
+/** Twig tips gathered into clumps `size` apart: each clump's centre, and (fourth) how far its
+ * farthest tip lies from it, so the clump can be drawn to cover every tip. */
+function clumps(nodes: Node[], size: number): [number, number, number, number][] {
   const tips = nodes.filter((m, i) => i > 0 && m.kids === 0).map((m) => m.p),
     used = new Uint8Array(tips.length),
     out: V3[] = [];
   const order = tips.map((_, i) => i).sort((a, b) => tips[b][1] - tips[a][1]);
   for (const i of order) {
     if (used[i]) continue;
-    const c: V3 = [0, 0, 0];
-    let n = 0;
+    const c: V3 = [0, 0, 0],
+      mine: V3[] = [];
     tips.forEach((t, j) => {
-      if (!used[j] && d3(t, tips[i]) < size) (used[j] = 1), (c[0] += t[0]), (c[1] += t[1]), (c[2] += t[2]), n++;
+      if (!used[j] && d3(t, tips[i]) < size) (used[j] = 1), (c[0] += t[0]), (c[1] += t[1]), (c[2] += t[2]), mine.push(t);
     });
-    out.push([c[0] / n, c[1] / n, c[2] / n]);
+    const m: V3 = [c[0] / mine.length, c[1] / mine.length, c[2] / mine.length];
+    out.push([m[0], m[1], m[2], Math.max(...mine.map((t) => Math.hypot(t[0] - m[0], t[1] - m[1])))]);
   }
   return out;
 }
@@ -269,14 +273,15 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
   }
   colonize(pts, nodes, D, 0.24, 0.05, [0, 0.12, 0]);
   pipe(nodes, 2.4, 0.042 * (0.9 + 0.2 * R()));
-  limbs(f, nodes, H);
-  // The volume: one group over the crown; a dark core behind; clumps on the twigs.
+  // The volume: one group over the crown; the limbs in it; a dark core behind; clumps on the twigs.
   const g = f.group([c[0] * H, c[1] * H, 0], [rad[0] * H * 1.1, rad[1] * H * 1.15, rad[2] * H], S.key === "c" ? 0.45 : 0.3, 0.35);
+  limbs(f, nodes, H, g, base + 0.03);
   f.blob([c[0] * H, c[1] * H, -rad[2] * H * 0.35], [rad[0] * H * 0.75, rad[1] * H * 0.7, rad[2] * H * 0.5], M.LEAF, { group: g, ragged: 0.12, seed });
   const size = 0.07;
   clumps(nodes, size).forEach((p, k) => {
     // Clumps of uneven size: a few large masses among smaller ones.
-    const r = size * (0.6 + 0.7 * hash(k, 1, seed) ** 2) * H;
+    // (Never smaller than reaches its farthest twig tip, so no twig pokes out.)
+    const r = Math.max(size * (0.6 + 0.7 * hash(k, 1, seed) ** 2), p[3] / 0.85 + 0.01) * H;
     f.blob([p[0] * H, p[1] * H, p[2] * H], [r * 1.15, r * 0.9, r], M.LEAF, { group: g, ragged: 0.1, seed: seed + k });
   });
   return finish(f, H, seed, o.leaf ?? "#4a7428", "#5a4636", "furrow", "broad");
@@ -297,7 +302,9 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   for (let k = 0; k < nodes.length - 1; k++) nodes[k].kids = 1;
   const trunkAt = (y: number) => Math.min(nodes.length - 1, Math.round(y / D));
   // Whorls of branches, shorter toward the top, drooping and turning up at the tips; side shoots.
+  let last = base;
   for (let y = base; y < top - 0.04; y += 0.04 + 0.035 * R()) {
+    last = y;
     const t = (y - base) / (top - base),
       L = W * (1 - t) ** 0.85 * (0.8 + 0.4 * R()) + 0.02,
       k = 3 + Math.floor(R() * 4),
@@ -330,9 +337,9 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
     }
   }
   pipe(nodes, 2.5, 0.03);
-  limbs(f, nodes, H);
-  // The volume: a cone; a dark core along the leader; pads of needles on every branch step.
+  // The volume: a cone; the leader and branches in it; a dark core along the leader; pads of needles.
   const g = f.group([0, 0.52 * H, 0], [W * H * 1.05, 0.5 * H, W * H], 0.4, 0.35);
+  limbs(f, nodes, H, g, base);
   f.blob([0, 0.45 * H, -W * H * 0.3], [W * H * 0.45, 0.4 * H, W * H * 0.3], M.LEAF, { group: g, ragged: 0.1, seed });
   nodes.forEach((m, i) => {
     if (i === 0 || m.p[0] === 0) return;
@@ -341,6 +348,7 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   });
   // The tip.
   // (Narrow, and set down into the last whorl: a round tip reads as a bud sitting on top.)
-  f.blob([0, (top - 0.025) * H, 0], [0.014 * H, 0.045 * H, 0.014 * H], M.LEAF, { group: g });
+  // (From the last whorl to the top: no bare leader between them.)
+  f.blob([0, ((last + top) / 2) * H, 0], [0.018 * H, ((top - last) / 2 + 0.01) * H, 0.018 * H], M.LEAF, { group: g, ragged: 0.1, seed });
   return finish(f, H, seed, o.leaf ?? "#24402f", "#4a3a2e", "plates", "needle");
 }
