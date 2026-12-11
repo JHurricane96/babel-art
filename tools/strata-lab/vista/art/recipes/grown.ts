@@ -219,44 +219,77 @@ function bounce(H: number): Mark | undefined {
   };
 }
 
-/** Oak leaves, each a few pixels: lobed, pointing every way (y down). */
+/** Oak leaves drawn pixel by pixel, drooping and leaning out (y down). Each pixel has a job:
+ * h the leaf's top catching the light, # its body, d its tip turning into shadow. Leaves on the right
+ * of the crown are these mirrored. */
 const OAK: Record<string, string[][]> = {
-  small: [["##", "##"], [".#", "##"], ["##", "#."]],
-  big: [[".##.", "####", ".##."], [".##", "###", "##."], ["##.", "###", ".##"], [".#.", "###", "###", ".#."]],
+  big: [
+    [".h.", "h#h", "##d", ".d."],
+    [".h.", "h##", ".#d"],
+    ["hh.", "h#h", ".#d"],
+  ],
   large: [
-    [".##..", "#####", ".####", "..##."],
-    ["..##.", "#####", "####.", ".##.."],
-    [".#.#.", "#####", ".###.", "..#.."],
-    ["..#..", ".###.", "#####", ".#.#."],
-    [".##.", "####", "####", ".##.", "..#."],
-    [".##.", "####", "####", ".##.", ".#.."],
+    [".hh.", "h##h", "####", ".##.", ".#d."],
+    ["..h..", ".h#h.", "h###h", ".###.", "..d.."],
+    [".hh..", "h##h.", ".###.", "..#d."],
+    [".hh.", "h##h", "###.", ".#d."],
   ],
 };
+type Px = [number, number, number]; // dx, dy, role: 1 lit top, 0 body, -1 tip in shadow
+const leafSet = (rows: string[][]) =>
+  rows.map((r) => {
+    const px: Px[] = r.flatMap((row, y) =>
+      [...row].flatMap((ch, x) => (ch === "." ? [] : [[x - (row.length >> 1), y - (r.length >> 1), ch === "h" ? 1 : ch === "d" ? -1 : 0] as Px])),
+    );
+    return { left: px, right: px.map(([x, y, k]) => [-x, y, k] as Px) };
+  });
 
-/** The crown painted as leaves. The lit crown (clumps, bunches, bounce) only decides each leaf's
- * tone: leaves are laid over it back to front, each flat at the tone under its middle, its top edge a
- * shade lighter where the crown is lit, a dark line under it where it overlaps what is behind. The
- * outline is the leaves' own edges. Where no leaf falls, deep inside is a dark gap and near the edge
- * the sky shows through. */
+/** The crown painted as leaves. The lit crown (clumps, bunches, bounce) decides each leaf's tone and
+ * which way it leans; leaves are laid over it back to front, close enough to overlap like scales:
+ * each its lit top a shade up where the crown is in light, its tip a shade down, a dark gap under it
+ * where it overhangs. The outline is the leaves' own points. Where no leaf falls, deep inside is a
+ * dark gap, and near the edge the sky shows through. */
 function leafPaint(H: number): Mark | undefined {
   // (Smaller, leaves of a pixel or two only speckle: the bunches carry it.)
   if (H < 64) return undefined;
-  const set = (H < 72 ? OAK.small : H < 140 ? OAK.big : OAK.large).map((rows) =>
-      rows.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === "#" ? [[x - (row.length >> 1), y - (rows.length >> 1)] as [number, number]] : []))),
-    ),
-    size = H < 72 ? 2 : H < 140 ? 3 : 4.5,
-    spacing = size * 0.75;
+  const set = leafSet(H < 140 ? OAK.big : OAK.large),
+    spacing = H < 140 ? 2.1 : 2.8;
   return (f, shade, _light, seed) => {
     const L = M.LEAF,
       W = f.w,
+      N = f.mat.length,
       on = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < f.h,
-      mask = new Uint8Array(f.mat.length);
-    for (let i = 0; i < mask.length; i++) mask[i] = f.mat[i] === L ? 1 : 0;
+      mask = new Uint8Array(N);
+    let sx = 0,
+      sy = 0,
+      sn = 0,
+      x0 = W,
+      x1 = 0,
+      y0 = f.h,
+      y1 = 0;
+    for (let i = 0; i < N; i++)
+      if (f.mat[i] === L) {
+        const x = i % W,
+          y = (i - x) / W;
+        (mask[i] = 1), (sx += x), (sy += y), sn++;
+        (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
+      }
+    const cx = sx / Math.max(1, sn),
+      cy = sy / Math.max(1, sn),
+      rx = Math.max(1, (x1 - x0) / 2),
+      ry = Math.max(1, (y1 - y0) / 2);
+    // The crown as one mass in the light: its upper side toward the sun up to two shades lighter, its
+    // underside away from it two darker, so the whole reads before its leaves do.
+    const mass = (x: number, y: number) => {
+      const u = (x - cx) / rx,
+        w = (y - cy) / ry;
+      return Math.max(-2, Math.min(2, Math.round((-u * 0.55 - w * 0.85) * 1.6)));
+    };
     // How far in from the crown's edge each leaf pixel is (a few px is all that matters).
-    const depth = new Uint8Array(mask.length);
-    for (let i = 0; i < mask.length; i++) depth[i] = mask[i] ? 9 : 0;
+    const depth = new Uint8Array(N);
+    for (let i = 0; i < N; i++) depth[i] = mask[i] ? 9 : 0;
     for (let pass = 0; pass < 4; pass++)
-      for (let i = 0; i < mask.length; i++) {
+      for (let i = 0; i < N; i++) {
         if (!mask[i]) continue;
         const x = i % W,
           y = (i - x) / W;
@@ -264,11 +297,11 @@ function leafPaint(H: number): Mark | undefined {
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m = Math.min(m, on(x + a, y + b) ? depth[(y + b) * W + x + a] + 1 : 1);
         depth[i] = m;
       }
-    // Where the leaves go: evenly, close enough to overlap (dart throwing in a grid).
+    // Where the leaves go: evenly, close enough to overlap (dart throwing; a cell holds one leaf).
+    const order = new Float64Array(N);
     const cand: number[] = [];
-    for (let i = 0; i < mask.length; i++) if (mask[i]) cand.push(i);
-    cand.sort((a, b) => hash(a, 3, seed) - hash(b, 3, seed));
-    // (A cell holds at most one leaf when it is spacing/√2 across.)
+    for (let i = 0; i < N; i++) if (mask[i]) (cand.push(i), (order[i] = hash(i, 3, seed)));
+    cand.sort((a, b) => order[a] - order[b]);
     const cs = spacing / Math.SQRT2,
       gw = Math.ceil(W / cs) + 1,
       gh = Math.ceil(f.h / cs) + 1,
@@ -278,11 +311,11 @@ function leafPaint(H: number): Mark | undefined {
     for (const i of cand) {
       const x = i % W,
         y = (i - x) / W,
-        cx = Math.floor(x / cs),
-        cy = Math.floor(y / cs);
+        gx0 = Math.floor(x / cs),
+        gy0 = Math.floor(y / cs);
       let ok = true;
-      for (let gy = Math.max(0, cy - reach); gy <= Math.min(gh - 1, cy + reach) && ok; gy++)
-        for (let gx = Math.max(0, cx - reach); gx <= Math.min(gw - 1, cx + reach) && ok; gx++) {
+      for (let gy = Math.max(0, gy0 - reach); gy <= Math.min(gh - 1, gy0 + reach) && ok; gy++)
+        for (let gx = Math.max(0, gx0 - reach); gx <= Math.min(gw - 1, gx0 + reach) && ok; gx++) {
           const j = cell[gy * gw + gx];
           if (j < 0) continue;
           const jx = j % W,
@@ -291,47 +324,54 @@ function leafPaint(H: number): Mark | undefined {
         }
       if (!ok) continue;
       leaves.push(i);
-      cell[cy * gw + cx] = i;
+      cell[gy0 * gw + gx0] = i;
     }
-    // Back to front.
-    leaves.sort((a, b) => f.z[a] - f.z[b]);
+    // Back to front; and top to bottom, so each leaf lies over the one above it, like scales.
+    leaves.sort((a, b) => f.z[a] - f.z[b] || a - b);
     const lit = shade.slice(),
-      out = new Uint8Array(shade.length),
-      painted = new Uint8Array(shade.length);
+      out = new Uint8Array(N),
+      painted = new Uint8Array(N),
+      body = new Set<number>();
     for (const i of leaves) {
       const x = i % W,
         y = (i - x) / W,
-        t = lit[i],
-        shape = set[Math.floor(hash(i, 7, seed) * set.length)],
-        body = new Set(shape.map(([dx, dy]) => dx * 64 + dy));
-      for (const [dx, dy] of shape) {
+        t = Math.max(1, Math.min(6, lit[i] + mass(x, y))),
+        v = set[Math.floor(hash(i, 7, seed) * set.length)],
+        // (Leaning out from the crown's middle; near the middle, either way.)
+        shape = Math.abs(x - cx) < W * 0.04 ? (hash(i, 8, seed) < 0.5 ? v.left : v.right) : x < cx ? v.left : v.right;
+      body.clear();
+      for (const [dx, dy] of shape) body.add(dx * 64 + dy);
+      for (const [dx, dy, k] of shape) {
         const X = x + dx,
           Y = y + dy;
         if (!on(X, Y)) continue;
         const j = Y * W + X;
         // (Past the crown's edge only by joining it: the outline is made of leaves, never loose.)
         if (!mask[j] && !(painted[j] || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => on(X + a, Y + b) && mask[(Y + b) * W + X + a]))) continue;
-        const top = !body.has(dx * 64 + dy - 1);
-        out[j] = Math.min(6, t + (top && t >= 3 ? 1 : 0));
+        out[j] = Math.max(1, Math.min(6, t + (k > 0 && t >= 3 ? 1 : k < 0 ? -1 : 0)));
         painted[j] = 1;
         if (!mask[j]) (f.mat[j] = L), (f.z[j] = f.z[i]), (f.grp[j] = f.grp[i]), (f.piece[j] = f.piece[i]);
       }
-      // The line under it, on whatever lies behind (not past the crown).
+      // The gap under it, where it overhangs what is behind (not past the crown).
       for (const [dx, dy] of shape) {
         if (body.has(dx * 64 + dy + 1)) continue;
         const X = x + dx,
           Y = y + dy + 1;
         if (!on(X, Y)) continue;
         const j = Y * W + X;
-        // (Only out of the sun: in the light, leaves part by their lit edges, so a lit mass stays light.)
-        if (t <= 3 && painted[j] && f.mat[j] === L) out[j] = Math.max(1, Math.min(out[j], t) - 1);
+        // (Not in full light: there a leaf is set off by its lit top, and dark gaps would only speckle.)
+        if (t <= 4 && painted[j] && f.mat[j] === L) out[j] = Math.max(1, Math.min(out[j], t) - 1);
       }
     }
-    for (let i = 0; i < mask.length; i++) {
+    for (let i = 0; i < N; i++) {
       if (f.mat[i] !== L) continue;
       if (painted[i]) shade[i] = out[i];
       // Unpainted: deep in, a dark gap among the leaves; near the edge, sky through the crown.
-      else if (depth[i] > 2) shade[i] = 1;
+      // (Dark by what is around it: in the light a gap is a soft shade down, not a black pock.)
+      else if (depth[i] > 1) {
+        const x = i % W;
+        shade[i] = Math.max(1, Math.min(6, lit[i] + mass(x, (i - x) / W)) - 2);
+      }
       else (f.mat[i] = 0), (shade[i] = 0);
     }
   };
@@ -508,7 +548,7 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
     f.tube([0, r0 * 2.4 * H, 0], [k * r0 * H, 0, 0], r0 * H, r0 * 1.45 * H, M.WOOD);
   }
   // The volume: one group over the crown; the limbs in it; a dark core behind; clumps on the twigs.
-  const g = f.group([c[0] * H, c[1] * H, 0], [rad[0] * H * 1.1, rad[1] * H * 1.15, rad[2] * H], S.key === "c" ? 0.45 : 0.3, 0.35);
+  const g = f.group([c[0] * H, c[1] * H, 0], [rad[0] * H * 1.1, rad[1] * H * 1.15, rad[2] * H], S.key === "c" ? 0.3 : 0.22, 0.35);
   const size = 0.07,
     cl = clumps(nodes, size).map((p, k) => {
       // Clumps of uneven size: a few large masses among smaller ones.
