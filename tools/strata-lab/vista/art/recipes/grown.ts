@@ -28,7 +28,9 @@ const d3 = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** Grow `nodes` toward the points (space colonization): each node grows a step D toward the mean
  * direction of the points within `di` that are nearer to it than to any other node; a point is
  * removed once a node comes within `dk`. `g` biases growth (up, out). */
-function colonize(pts: V3[], nodes: Node[], D: number, di: number, dk: number, g: V3, maxIter = 120) {
+/** `from`: which of the starting nodes may grow (default all); nodes grown later always may. */
+function colonize(pts: V3[], nodes: Node[], D: number, di: number, dk: number, g: V3, maxIter = 120, from?: (n: number) => boolean) {
+  const start = nodes.length;
   const near = new Int32Array(pts.length).fill(-1),
     dist = new Float64Array(pts.length).fill(Infinity),
     alive = new Uint8Array(pts.length).fill(1),
@@ -38,6 +40,7 @@ function colonize(pts: V3[], nodes: Node[], D: number, di: number, dk: number, g
     for (let k = 0; k < pts.length; k++) {
       if (!alive[k]) continue;
       for (let n = seen; n < nodes.length; n++) {
+        if (from && n < start && !from(n)) continue;
         const d = d3(pts[k], nodes[n].p);
         if (d < dist[k]) (dist[k] = d), (near[k] = n);
       }
@@ -597,7 +600,10 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
     pts.push([c[0] + q[0] * rad[0], c[1] + q[1] * rad[1], q[2] * rad[2]]);
   }
   const stems = nodes.length;
-  colonize(pts, nodes, D, 0.24, 0.05, [0, 0.12, 0]);
+  // (Limbs grow only from the stems' tops, inside the crown: one leaving the trunk lower down shows,
+  // between trunk and leaves, as a knob or stub.)
+  const tops = new Set(nodes.map((_, i) => i).filter((i) => !nodes.some((n, j) => j < stems && n.parent === i)));
+  colonize(pts, nodes, D, 0.24, 0.05, [0, 0.12, 0], 120, (n) => tops.has(n));
   pipe(nodes, 2.4, 0.065 * (0.9 + 0.2 * R()));
   // The foot: the trunk widening into the ground, a little more on one side, so it stands in it.
   {
@@ -684,7 +690,7 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   for (let y = base; y < top - 0.02; y += (0.04 + 0.035 * R()) * (1 - 0.55 * ((y - base) / (top - base)))) {
     last = y;
     const t = (y - base) / (top - base),
-      L = W * (1 - t) ** 0.85 * (0.8 + 0.4 * R()) + 0.02,
+      L = W * (1 - t) ** 0.85 * (0.88 + 0.24 * R()) + 0.02,
       k = 3 + Math.floor(R() * 4),
       turn = R() * Math.PI * 2;
     for (let b = 0; b < k; b++) {
