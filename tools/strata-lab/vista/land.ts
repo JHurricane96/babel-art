@@ -482,9 +482,10 @@ export function kindOf(x: number, z: number, h: number, slope: number, b: number
   if (slope > 0.95) return KIND.ROCK;
   if (look.ground === "rock") return slope > 0.5 ? KIND.ROCK : KIND.SCREE;
   if (look.ground === "gravel" || look.ground === "ash") return KIND.SCREE;
-  // Scree comes in as a sprinkle that thickens with the slope, patchy over a few metres: at one
-  // slope it left grey islands wherever the ground wavered across it.
-  if (slope > 0.58 + 0.3 * (0.6 * hash2(Math.floor(x / 2), Math.floor(z / 2), 41) + 0.4 * vnoise(x / 9, z / 9, 43))) return KIND.SCREE;
+  // Scree comes in patches that thicken with the slope, a few metres across: at one slope it left
+  // grey islands wherever the ground wavered across it; picked cell by cell, a lone cell of it
+  // showed as a smudge.
+  if (slope > 0.58 + 0.3 * (0.55 * vnoise(x / 4, z / 4, 41) + 0.45 * vnoise(x / 11, z / 11, 43))) return KIND.SCREE;
   const { dense, conifer } = woodsOf(b);
   if (dense > 0.004) {
     const fm = fbm(x / 380, z / 380, 21, 4),

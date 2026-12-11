@@ -1511,12 +1511,13 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
       b = FINE_B[ri];
       kd = FINE_K[ri];
       y = heightIn(0, x, z);
-      // What grows here comes from the biome up to 10 m to one side, so two biomes' plants mix over
-      // 20 m where they meet (taken where each stood, one stopped and the other began along a line).
+      // What grows here comes from the biome up to 30 m to one side (mostly within 15 m), so two
+      // biomes' plants mix over 60 m where they meet (taken where each stood, one stopped and the
+      // other began along a line; mixed over 20 m, from a low camera it still read as one).
       const qx = Math.floor(x * 64),
         qz = Math.floor(z * 64),
-        bx = x + (hash2(qx, qz, 51) + hash2(qx, qz, 52) - 1) * 10,
-        bz = z + (hash2(qx, qz, 53) + hash2(qx, qz, 54) - 1) * 10;
+        bx = x + (hash2(qx, qz, 51) + hash2(qx, qz, 52) - 1) * 30,
+        bz = z + (hash2(qx, qz, 53) + hash2(qx, qz, 54) - 1) * 30;
       if (inside(0, bx, bz)) {
         const bj = FINE_B[Math.round((bz - FINE.z0) / FINE.cell) * FINE.n + Math.round((bx - FINE.x0) / FINE.cell)];
         if (bj !== 255 && b !== 255) b = bj;

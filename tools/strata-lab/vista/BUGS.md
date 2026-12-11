@@ -10,7 +10,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   nearly all scree slope. Round 5: no sky at place 5 close and place 7 (both shots); slopes in
   most of place 3, the second walking strip, and the other day's place 1 and seek strip. Round 7:
   sky only in a corner at place 8 close; no sky at the other day's place 2 (the camera check flags
-  it).
+  it). Round 8: slopes over most of places 3 and 7 (both shots), the second walking strip, and the
+  other day's place 1 and fast strip; still no sky at the other day's place 2.
 - **In dense woods the party is hidden from every spot.** Under a spruce or larch canopy, the
   camera above the trees sees only crowns; a camera among them, crowns in its face, drawn in
   coarse, blown-up pixels (far past their largest drawing). Round 3: place 6 close (from inside a
@@ -21,10 +22,13 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   same (place 6; on 20261210 at 4800 m, 10200 m and place 5, Larch ridge).
 - **The party hidden outside woods.** Behind a rock or among rubble, or just over a crest, the party
   shows as a marker and a pale blob, or a figure or two. Round 6: place 4 and 8 wide. Round 7: place
-  5 wide (behind a big rock), place 8 wide (among rubble).
-- **Rocks by the camera look coarse.** Near the camera a big rock's drawing shows big flat facets and
-  blotches of lichen, like blown-up pixels, though it is drawn no bigger than its drawing. Round 7:
-  place 5 close, place 6 close (a tan slab), the other day's place 1. For the sprite art session.
+  5 wide (behind a big rock), place 8 wide (among rubble). Round 8: the same two, and the other
+  day's fast strip (only the marker, in lichen tundra). The camera check flags none of these.
+- **Things by the camera look coarse.** Near the camera a big rock's drawing shows big flat facets
+  and blotches of lichen, like blown-up pixels, though it is drawn no bigger than its drawing.
+  Round 7: place 5 close, place 6 close (a tan slab), the other day's place 1. Round 8: an oak's
+  crown over the top right of place 2 close, the tan rock at place 5 close, boulders at the other
+  day's place 1 close. For the sprite art session.
 - **Rocks on crags far off stand above the land.** 1 to 1.5 km off, a rock on a sharp crag stands up
   to 5 px above the land as drawn there (drawn coarser than where it stands). Measured by the ground
   check (its negative counts), not yet seen in a shot.
@@ -34,11 +38,20 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   another. Round 0: places 2, 5, 7. Round 5: an ellipse of yellow grass with a clean curved edge
   against a brown hill (place 4 wide); grass against scree at place 8. Round 7: the meadow patch at
   place 2 close, place 4 wide, place 6, the other day's place 1 (a lichen edge in teeth), the
-  sagebrush stopping on a line at place 1.
+  sagebrush stopping on a line at place 1. Round 8: the sagebrush line at place 1 and in the first
+  walking strip; a narrow ribbon of sagebrush and dark rocks across the middle distance in the fast
+  strip (grass steppe into sagebrush); a darker patch with a straight lower edge at the other day's
+  place 2; dithered but still sharp patch edges at place 6, the seek strip's last frame, and the
+  other day's place 1 and seek strip.
 - **A flat untextured patch.** A beige shape with straight and stair-stepped edges over the bottom
-  left of the tundra view. Round 1: place 5.
-- **A lake's edge in steps.** The water's edge steps in blocks, with a beige strip under it.
-  Round 4: the seek strip's last frame, left side. Round 5: the same.
+  left of the tundra view. Round 1: place 5. Round 8: a flat beige spit in a lake at the other
+  day's place 3 close.
+- **River water above the land beside it.** Where a river runs over flat land by the coast, its
+  water stands up to 0.5 m over the ground just outside its channel; and on a floodplain the ground
+  steps by up to 0.5 m where the river's level changes from one stretch to the next. Measured by
+  the shores check, not yet seen in a shot.
+- **Two plants jump in height as they come nearer.** heather 2 from 17 to 20 px, cup 1 from 31 to
+  34 px (the walk check).
 - **The far horizon in flat streaks.** A stack of horizontal bands where the hills should be.
   Round 1 on 20261210, the seek strip. Round 5: place 6.
 - **Far ground in rectangles.** Distant ground breaks into axis-aligned blocks of colour. Round 1:
