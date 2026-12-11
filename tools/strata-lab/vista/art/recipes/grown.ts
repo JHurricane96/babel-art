@@ -239,7 +239,8 @@ const OAK: Record<string, string[][]> = {
  * outline is the leaves' own edges. Where no leaf falls, deep inside is a dark gap and near the edge
  * the sky shows through. */
 function leafPaint(H: number): Mark | undefined {
-  if (H < 40) return undefined;
+  // (Smaller, leaves of a pixel or two only speckle: the bunches carry it.)
+  if (H < 64) return undefined;
   const set = (H < 72 ? OAK.small : H < 140 ? OAK.big : OAK.large).map((rows) =>
       rows.flatMap((row, y) => [...row].flatMap((ch, x) => (ch === "#" ? [[x - (row.length >> 1), y - (rows.length >> 1)] as [number, number]] : []))),
     ),
