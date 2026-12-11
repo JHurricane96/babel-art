@@ -227,15 +227,15 @@ function bounce(H: number): Mark | undefined {
  * of the crown are these mirrored. */
 const OAK: Record<string, string[][]> = {
   big: [
-    [".h.", "h#h", "##d", ".d."],
-    [".h.", "h##", ".#d"],
-    ["hh.", "h#h", ".#d"],
+    [".hh..", "hh##.", "h###d", ".##d.", "..d.."],
+    ["..hh.", ".hh#h", "h###d", ".#dd.", ".d..."],
+    [".hhh.", "hh##h", "####d", ".#d#.", ".d.d."],
   ],
   large: [
-    [".hh.", "h##h", "####", ".##.", ".#d."],
-    ["..h..", ".h#h.", "h###h", ".###.", "..d.."],
-    [".hh..", "h##h.", ".###.", "..#d."],
-    [".hh.", "h##h", "###.", ".#d."],
+    ["..hh...", ".hhh#..", "hh####.", "h#####d", ".####d.", "..#dd..", "...d..."],
+    ["...hh..", "..hh##.", ".hh###.", "h####d.", "####dd.", ".#dd...", ".d....."],
+    ["..hhh..", ".hh###.", "hh####d", "######d", ".##d##.", "..d..d."],
+    [".hh....", "hhh#...", "h####..", "#####d.", ".####d.", "..##dd.", "....d.."],
   ],
 };
 type Px = [number, number, number]; // dx, dy, role: 1 lit top, 0 body, -1 tip in shadow
@@ -256,7 +256,8 @@ function leafPaint(H: number): Mark | undefined {
   // (Smaller, leaves of a pixel or two only speckle: the bunches carry it.)
   if (H < 64) return undefined;
   const set = leafSet(H < 140 ? OAK.big : OAK.large),
-    spacing = H < 140 ? 2.1 : 2.8;
+    // (Close enough that each tuft overlaps the next like scales.)
+    spacing = H < 140 ? 3 : 4.2;
   return (f, shade, _light, seed) => {
     const L = M.LEAF,
       W = f.w,
@@ -343,7 +344,8 @@ function leafPaint(H: number): Mark | undefined {
     for (const i of leaves) {
       const x = i % W,
         y = (i - x) / W,
-        t = Math.max(1, Math.min(6, lit[i] + mass(x, y))),
+        // (Never the darkest: that is for the gaps, so in the deepest shade a leaf still shows.)
+        t = Math.max(2, Math.min(6, lit[i] + mass(x, y))),
         v = set[Math.floor(hash(i, 7, seed) * set.length)],
         // (Leaning out from the crown's middle; near the middle, either way.)
         shape = Math.abs(x - cx) < W * 0.04 ? (hash(i, 8, seed) < 0.5 ? v.left : v.right) : x < cx ? v.left : v.right;
@@ -421,6 +423,39 @@ function ridgeBark(H: number): Mark | undefined {
         }
         x = e;
       }
+    }
+  };
+}
+
+/** Bits of limb seen through a gap no bigger than a few pixels, joined to nothing else seen: read
+ * as specks, not limbs. Each becomes the dark of the gap it shows through. */
+function woodSpecks(H: number): Mark {
+  const most = Math.max(3, Math.round(H * 0.03));
+  return (f, shade) => {
+    const W = f.w,
+      seen = new Uint8Array(f.mat.length);
+    for (let s0 = 0; s0 < f.mat.length; s0++) {
+      if (seen[s0] || f.mat[s0] !== M.WOOD) continue;
+      const part: number[] = [s0];
+      seen[s0] = 1;
+      let leafy = true;
+      for (let k = 0; k < part.length && part.length <= most + 1; k++) {
+        const i = part[k],
+          x = i % W,
+          y = (i - x) / W;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const X = x + dx,
+              Y = y + dy;
+            if (X < 0 || Y < 0 || X >= W || Y >= f.h) continue;
+            const j = Y * W + X;
+            if (f.mat[j] === M.WOOD) {
+              if (!seen[j]) (seen[j] = 1), part.push(j);
+            } else if (f.mat[j] !== M.LEAF) leafy = false;
+          }
+      }
+      if (part.length > most || !leafy) continue;
+      for (const i of part) (f.mat[i] = M.LEAF), (shade[i] = 1);
     }
   };
 }
@@ -545,7 +580,7 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
       // (Light: deep creases where limbs part read as black notches.)
       cavity: { [M.WOOD]: 0.5 },
       contact: [3, 0.12],
-      after: both(both(both(bounce(H), kind === "broad" ? leafPaint(H) : leafMarks(kind, H)), bark === "furrow" ? ridgeBark(H) : undefined), fewerShades(H)),
+      after: both(both(both(both(bounce(H), kind === "broad" ? leafPaint(H) : leafMarks(kind, H)), bark === "furrow" ? ridgeBark(H) : undefined), kind === "broad" ? woodSpecks(H) : undefined), fewerShades(H)),
     },
   );
   // Each limb end must lie under leaves: a limb that stops in the open leads nowhere.
