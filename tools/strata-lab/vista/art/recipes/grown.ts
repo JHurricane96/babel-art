@@ -460,6 +460,117 @@ function woodSpecks(H: number): Mark {
   };
 }
 
+/** The leaves to lay over the crown once it is lit: where (form units), how deep, which way, how
+ * long, and how its clump's own roundness lights it (-1 away from the sun .. 1 toward it). */
+let plan: { x: number; y: number; z: number; a: number; len: number; face: number }[] = [];
+const SUN: V3 = norm([-0.55, 0.6, 0.6]);
+
+/** A clump's leaves: spread over the side of it that faces us, each pointing out from the clump's
+ * middle and drooping, some way off; enough to cover it with overlap. */
+function planLeaves(c: V3, r: number, H: number, seed: number) {
+  const R = rng(seed),
+    len = H >= 140 ? 8 + R() * 1.5 : 5.5,
+    rx = r * 1.15,
+    ry = r * 0.95,
+    n = Math.round(((Math.PI * rx * ry) / (len * len * 0.28)) * 1.1);
+  for (let k = 0; k < n; k++) {
+    const t = Math.sqrt(R()),
+      th = R() * Math.PI * 2,
+      u = Math.cos(th) * t,
+      v = Math.sin(th) * t,
+      w = Math.sqrt(Math.max(0, 1 - t * t)),
+      // Out from the middle (screen y down), drooping a little, turned at random.
+      out = Math.atan2(-v, u),
+      a = Math.atan2(Math.sin(out) + 0.5, Math.cos(out)) + (R() - 0.5) * 1.1,
+      face = u * SUN[0] + v * SUN[1] + w * SUN[2];
+    plan.push({ x: c[0] + u * rx, y: c[1] + v * ry, z: c[2] + w * r * 0.9, a, len: len * (0.85 + 0.3 * R()), face });
+  }
+}
+
+/** Lay the planned leaves: the crown already lit and drawn is first sunk to a dark core (its light
+ * kept, to tone the leaves); then the leaves, back to front, each a pointed oval with a lit half
+ * and a shaded half split by its midrib, toned by where it lies in the crown's light and by which
+ * way its clump faces; each lays a one-pixel shadow on what lies below it. */
+function layLeaves(H: number): Mark | undefined {
+  if (H < 64) return undefined;
+  return (f, shade) => {
+    const L = M.LEAF,
+      W = f.w,
+      N = f.mat.length,
+      lit = shade.slice();
+    let x0 = W,
+      x1 = 0,
+      y0 = f.h,
+      y1 = 0;
+    for (let i = 0; i < N; i++)
+      if (f.mat[i] === L) {
+        const x = i % W,
+          y = (i - x) / W;
+        (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
+        // The core: dark, a little less so where the crown is lit.
+        shade[i] = lit[i] >= 4 ? 2 : 1;
+      }
+    const cx = (x0 + x1) / 2,
+      cy = (y0 + y1) / 2,
+      hx = Math.max(1, (x1 - x0) / 2),
+      hy = Math.max(1, (y1 - y0) / 2),
+      sun2 = [-0.7, -0.7];
+    const leaves = plan
+      .map((p) => {
+        const i = f.at(p.x, p.y);
+        return i < 0 ? null : { ...p, px: (i % W) + ((p.x % 1) + 1) % 1, py: Math.floor(i / W) + 0.5 };
+      })
+      .filter((p) => p !== null)
+      .sort((a, b) => a.z - b.z);
+    for (const p of leaves) {
+      // Its tone: the crown as one mass in the sun, the clump's own roundness, then its own place.
+      const m = (-(p.px - cx) / hx) * 0.55 + (-(p.py - cy) / hy) * 0.85,
+        base = Math.max(2, Math.min(5, Math.round(3.2 + m * 1.5 + p.face * 1.2))),
+        d = [Math.cos(p.a), Math.sin(p.a)],
+        nrm = [-d[1], d[0]],
+        litSide = Math.sign(nrm[0] * sun2[0] + nrm[1] * sun2[1]) || 1,
+        wid = p.len * 0.48,
+        inside = (qx: number, qy: number) => {
+          const rx = qx - p.px,
+            ry = qy - p.py,
+            u = (rx * d[0] + ry * d[1]) / p.len + 0.5,
+            v = rx * nrm[0] + ry * nrm[1];
+          if (u < 0 || u > 1) return null;
+          const half = 0.5 * wid * Math.sin(Math.PI * Math.pow(u, 0.85)) ** 0.75;
+          return Math.abs(v) <= half ? { u, v } : null;
+        },
+        mine: number[] = [],
+        R = Math.ceil(p.len / 2 + 1);
+      for (let y = Math.floor(p.py - R); y <= p.py + R; y++)
+        for (let x = Math.floor(p.px - R); x <= p.px + R; x++) {
+          if (x < 0 || y < 0 || x >= W || y >= f.h) continue;
+          const q = inside(x + 0.5, y + 0.5);
+          if (!q) continue;
+          const j = y * W + x;
+          // (Over the crown, or joining it: a leaf never hangs loose in the sky.)
+          // (A limb behind the leaf is hidden by it; one in front of it stays.)
+          if (f.mat[j] !== L && f.mat[j] !== 0 && !(f.mat[j] === M.WOOD && f.z[j] < p.z)) continue;
+          if (f.mat[j] === 0 && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => f.mat[(y + b) * W + x + a] === L)) continue;
+          const sideLit = Math.sign(q.v) === litSide,
+            rim = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !inside(x + a + 0.5, y + b + 0.5));
+          let t = sideLit ? base + 1 : base;
+          if (rim) t = sideLit ? base + 1 : base - 1;
+          if (p.len >= 7 && Math.abs(q.v) < 0.55 && q.u > 0.15 && q.u < 0.8) t = base;
+          if (f.mat[j] !== L) (f.mat[j] = L), (f.grp[j] = -1), (f.piece[j] = 0);
+          shade[j] = Math.max(1, Math.min(6, t));
+          f.z[j] = p.z;
+          mine.push(j);
+        }
+      // Its shadow, down and right, on leaves already laid (not on itself, not on the sky).
+      const own = new Set(mine);
+      for (const j of mine) {
+        const k = j + W + 1;
+        if (k < N && !own.has(k) && f.mat[k] === L && f.z[k] < p.z) shade[k] = Math.max(1, shade[k] - 1);
+      }
+    }
+  };
+}
+
 /** Fewer shades for small drawings: a few clear shapes, not a speckle. */
 function fewerShades(H: number): Mark | undefined {
   const map = H < 32 ? [0, 1, 2, 2, 4, 4, 5] : H < 64 ? [0, 1, 2, 3, 4, 5, 5] : null;
@@ -580,7 +691,7 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
       // (Light: deep creases where limbs part read as black notches.)
       cavity: { [M.WOOD]: 0.5 },
       contact: [3, 0.12],
-      after: both(both(both(both(bounce(H), kind === "broad" ? leafPaint(H) : leafMarks(kind, H)), bark === "furrow" ? ridgeBark(H) : undefined), kind === "broad" ? woodSpecks(H) : undefined), fewerShades(H)),
+      after: both(both(both(both(bounce(H), kind === "broad" ? layLeaves(H) : leafMarks(kind, H)), bark === "furrow" ? ridgeBark(H) : undefined), kind === "broad" ? woodSpecks(H) : undefined), fewerShades(H)),
     },
   );
   // Each limb end must lie under leaves: a limb that stops in the open leads nowhere.
@@ -600,6 +711,7 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
  * leads to leaves and every clump hangs on a limb: nothing floats and nothing stops in the open,
  * whatever the size. Limbs and leaves are drawn at their own depths; which hides which is only that. */
 function branchesWithLeaves(f: Form, nodes: Node[], H: number, g: number, crownBase: number, seed: number) {
+  plan = [];
   const minW = H < 64 ? 0.35 : 0.6,
     n = nodes.length,
     drawn = new Uint8Array(n),
@@ -644,8 +756,14 @@ function branchesWithLeaves(f: Form, nodes: Node[], H: number, g: number, crownB
       q = nodes[m.parent].p,
       d = norm([m.p[0] - q[0], m.p[1] - q[1], m.p[2] - q[2]]),
       cc: V3 = [(m.p[0] + d[0] * r * 0.3 / H) * H, (m.p[1] + d[1] * r * 0.3 / H) * H, (m.p[2] + d[2] * r * 0.3 / H) * H];
-    f.blob(cc, [r * 1.15, r * 0.9, r], M.LEAF, { group: g, ragged: 0.1, seed: seed + k });
-    bunches(f, cc, [r * 1.15, r * 0.9, r], H, g, seed + k * 31);
+    if (H >= 64) {
+      // Big enough for leaves to read: a dark core, and leaves laid over it (after the light).
+      f.blob(cc, [r * 0.85, r * 0.7, r * 0.75], M.LEAF, { group: g, ragged: 0.1, seed: seed + k });
+      planLeaves(cc, r, H, seed + k * 31);
+    } else {
+      f.blob(cc, [r * 1.15, r * 0.9, r], M.LEAF, { group: g, ragged: 0.1, seed: seed + k });
+      bunches(f, cc, [r * 1.15, r * 0.9, r], H, g, seed + k * 31);
+    }
     ends.push([m.p, piece[i]]);
     k++;
   }
