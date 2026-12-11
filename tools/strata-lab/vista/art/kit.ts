@@ -105,6 +105,8 @@ export interface DrawOpts {
   ridges?: number[];
   /** Materials whose outline is smoothed of spikes and necks narrower than 2 units first. */
   smooth?: number[];
+  /** A mark laid on after everything else but the rim and ink (leaf marks). */
+  after?: Mark;
   /** Darker toward the ground: [height in units, light taken at the foot]. */
   contact?: [number, number];
 }
@@ -449,6 +451,8 @@ export class Form {
     if (o.ridges) this.ridges(shade, light, u, new Set(o.ridges));
     this.clusterMarks(shade, light, u, new Set(o.clusters ?? [M.LEAF]));
     this.clean(shade);
+    // Marks laid on last (leaf marks): after the clean, which would take away their single lit pixels.
+    if (o.after) o.after(this, shade, light, seed);
     if (S.rim) this.rimLight(shade, light, u, S.rim);
     if (S.outline === "ink") this.ink(shade, light, u);
     return this.image(shade, ramps);
