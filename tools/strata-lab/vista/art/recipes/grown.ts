@@ -465,41 +465,28 @@ function woodSpecks(H: number): Mark {
 let plan: { x: number; y: number; z: number; a: number; len: number; face: number }[] = [];
 const SUN: V3 = norm([-0.55, 0.6, 0.6]);
 
-/** A clump's leaves, grown along sprays: from the clump's middle, sprays reach out every way (most
- * toward the sides and down, as twigs hang), each carrying leaves on alternate sides, angled forward
- * along it and drooping a little, so neighbours lean together and the clump has one flow. */
+/** A clump's leaves: spread evenly over the side of it facing us (a jittered grid, close enough to
+ * overlap), each toned by which way that part of the clump faces the sun. Which way a leaf points is
+ * not chosen here: every leaf in the crown hangs the same way (see layLeaves), so the crown reads as
+ * one, not as a burst of leaves round each clump. */
 function planLeaves(c: V3, r: number, H: number, seed: number) {
   const R = rng(seed),
     len = H >= 140 ? 5.5 : 4,
     rx = r * 1.15,
     ry = r * 0.95,
-    // (Enough sprays that their leaves meet at the clump's edge.)
-    sprays = Math.max(5, Math.round((2 * Math.PI * Math.max(rx, ry)) / (len * 1.5))),
-    turn = R() * Math.PI * 2;
-  for (let k = 0; k < sprays; k++) {
-    const th = turn + (k / sprays) * Math.PI * 2 + (R() - 0.5) * 0.35,
-      // Screen direction of the spray (y down), bent down a little: sprays hang.
-      sx0 = Math.cos(th),
-      sy0 = -Math.sin(th) * 0.95,
-      sl = Math.hypot(sx0, sy0 + 0.25),
-      sx = sx0 / sl,
-      sy = (sy0 + 0.25) / sl,
-      along = Math.atan2(sy, sx),
-      steps = Math.max(2, Math.round(Math.hypot(sx0 * rx, sy0 * ry) / (len * 0.7)));
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps,
-        side = s % 2 ? 1 : -1,
-        // Each leaf angled forward off the spray, the last one along it.
-        a = along + (s === steps ? 0 : side * 0.6) + (R() - 0.5) * 0.25,
-        px = sx * t * rx * 0.95 + -sy * side * len * 0.35,
-        py = sy * t * ry * 0.95 + sx * side * len * 0.35,
+    step = len * 0.62;
+  for (let gy = -ry; gy <= ry; gy += step)
+    for (let gx = -rx; gx <= rx; gx += step) {
+      const px = gx + (R() - 0.5) * step * 0.8,
+        py = gy + (R() - 0.5) * step * 0.8,
         u = px / rx,
-        v = -py / ry,
-        w = Math.sqrt(Math.max(0, 1 - Math.min(1, u * u + v * v))),
+        v = py / ry,
+        d = u * u + v * v;
+      if (d > 1) continue;
+      const w = Math.sqrt(1 - d),
         face = u * SUN[0] + v * SUN[1] + w * SUN[2];
-      plan.push({ x: c[0] + px, y: c[1] - py, z: c[2] + w * r * 0.9 + t, a, len: len * (0.9 + 0.2 * R()), face });
+      plan.push({ x: c[0] + px, y: c[1] + py, z: c[2] + w * r * 0.9, a: (R() - 0.5) * 0.3, len: len * (0.9 + 0.2 * R()), face });
     }
-  }
 }
 
 /** Lay the planned leaves: the crown already lit and drawn is first sunk to a dark core (its light
@@ -540,11 +527,15 @@ function layLeaves(H: number): Mark | undefined {
     for (const p of leaves) {
       // Its tone: the crown as one mass in the sun, the clump's own roundness, then its own place.
       const m = (-(p.px - cx) / hx) * 0.55 + (-(p.py - cy) / hy) * 0.85,
-        base = Math.max(2, Math.min(5, Math.round(3.2 + m * 1.5 + p.face * 1.2))),
-        d = [Math.cos(p.a), Math.sin(p.a)],
+        base = Math.max(2, Math.min(5, Math.round(3.2 + m * 1.2 + p.face * 1.7))),
+        // Every leaf hangs: pointing down, leaning out toward its side of the crown, a little more
+        // the further out it is (screen y down); p.a only nudges it.
+        ang = Math.PI / 2 - 0.95 * ((p.px - cx) / hx) + p.a * 2,
+        d = [Math.cos(ang), Math.sin(ang)],
         nrm = [-d[1], d[0]],
         litSide = Math.sign(nrm[0] * sun2[0] + nrm[1] * sun2[1]) || 1,
-        wid = p.len * 0.48,
+        // (Broad: an oak leaf is round-ended, not a blade.)
+        wid = p.len * 0.66,
         inside = (qx: number, qy: number) => {
           const rx = qx - p.px,
             ry = qy - p.py,
