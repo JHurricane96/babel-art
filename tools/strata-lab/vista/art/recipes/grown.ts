@@ -283,7 +283,8 @@ function leafPaint(H: number): Mark | undefined {
     const mass = (x: number, y: number) => {
       const u = (x - cx) / rx,
         w = (y - cy) / ry;
-      return Math.max(-2, Math.min(2, Math.round((-u * 0.55 - w * 0.85) * 1.6)));
+      // (Down by one at most: two would sink the shadow side into one flat dark.)
+      return Math.max(-1, Math.min(2, Math.round((-u * 0.55 - w * 0.85) * 1.6)));
     };
     // How far in from the crown's edge each leaf pixel is (a few px is all that matters).
     const depth = new Uint8Array(N);
@@ -352,7 +353,8 @@ function leafPaint(H: number): Mark | undefined {
         const j = Y * W + X;
         // (Past the crown's edge only by joining it: the outline is made of leaves, never loose.)
         if (!mask[j] && !(painted[j] || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => on(X + a, Y + b) && mask[(Y + b) * W + X + a]))) continue;
-        out[j] = Math.max(1, Math.min(6, t + (k > 0 && t >= 3 ? 1 : k < 0 ? -1 : 0)));
+        // (Lit tops in the shade too, a shade up from the dark: the shadow side keeps its leaves.)
+        out[j] = Math.max(1, Math.min(6, t + (k > 0 && t >= 2 ? 1 : k < 0 && t >= 3 ? -1 : 0)));
         painted[j] = 1;
         if (!mask[j]) (f.mat[j] = L), (f.z[j] = f.z[i]), (f.grp[j] = f.grp[i]), (f.piece[j] = f.piece[i]);
       }
@@ -465,11 +467,18 @@ function limbsInto(f: Form, nodes: Node[], H: number, g: number, crownBase: numb
   // A limb is drawn only if it is wide enough to see and it, or a limb grown from it, reaches in under
   // the foliage: cut off for thinness short of that, it would stop in the open.
   const thick = (n: Node) => n.r * H >= (H < 64 ? 0.9 : 0.5),
-    reaches = new Uint8Array(nodes.length);
+    reaches = new Uint8Array(nodes.length),
+    main = new Int32Array(nodes.length).fill(-1);
+  for (let i = 1; i < nodes.length; i++) {
+    const q = nodes[i].parent;
+    if (main[q] < 0 || nodes[i].r > nodes[main[q]].r) main[q] = i;
+  }
   for (let i = nodes.length - 1; i > 0; i--) {
     const m = nodes[i];
+    // (In the open below the crown, only limbs wide enough to read as limbs: thinner ones show as stubs.)
+    const open = under(m.p[0], m.p[1]) <= 0 && H >= 64 && m.r * H < 1.5;
     // (The trunk and stems always: the crown stands on them.)
-    if (i < stems || (thick(m) && (reaches[i] || under(m.p[0], m.p[1]) > 0.15))) reaches[i] = 1;
+    if (i < stems || (thick(m) && !open && (reaches[i] || under(m.p[0], m.p[1]) > 0.15))) reaches[i] = 1;
     if (reaches[i]) reaches[m.parent] = 1;
   }
   for (let i = 1; i < nodes.length; i++) {
@@ -479,7 +488,9 @@ function limbsInto(f: Form, nodes: Node[], H: number, g: number, crownBase: numb
     drawn[i] = 1;
     kids[m.parent]++;
     piece[i] = f.count;
-    f.tube([p.p[0] * H, p.p[1] * H, p.p[2] * H], [m.p[0] * H, m.p[1] * H, m.p[2] * H], Math.min(p.r, m.r * 1.4) * H, m.r * H, M.WOOD, {
+    // (A fork's thickest limb carries on at the full width it leaves: the trunk flows into it, its
+    // rounded top never showing as a knob.)
+    f.tube([p.p[0] * H, p.p[1] * H, p.p[2] * H], [m.p[0] * H, m.p[1] * H, m.p[2] * H], (main[m.parent] === i ? p.r : Math.min(p.r, m.r * 1.4)) * H, m.r * H, M.WOOD, {
       // (Not the stems: lit as the crown where they enter it, their shading would break in a hard line.)
       // (Nor limbs until well in under the leaves, where the change of light is hidden.)
       group: i >= stems && m.p[1] > crownBase && under(p.p[0], p.p[1]) > 0.35 ? g : -1,
@@ -679,7 +690,8 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
       if (R() < 0.12) continue;
       const a = turn + (b / k) * Math.PI * 2 + (R() - 0.5) * 0.7,
         dir: V3 = [Math.cos(a), 0, Math.sin(a)],
-        bl = L * (0.7 + 0.5 * R()),
+        // (Never much past its tier: one long branch reads as a stray streak.)
+        bl = L * (0.8 + 0.25 * R()),
         droop = 0.25 + 0.25 * R(),
         steps = Math.max(2, Math.ceil(bl / D));
       let prev = trunkAt(y);
@@ -720,6 +732,6 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   // (Narrow, and set down into the last whorl: a round tip reads as a bud sitting on top.)
   // (From the last whorl to the top: no bare leader between them.)
   // (A small cone, widening down into the last whorl: not an oval on a stalk.)
-  f.tube([0, (last - 0.01) * H, 0], [0, top * H, 0], Math.max(0.022 * H, 1.4), Math.max(0.006 * H, 1.1), M.LEAF, { group: g });
+  f.tube([0, (last - 0.04) * H, 0], [0, top * H, 0], Math.max(0.022 * H, 1.4), Math.max(0.006 * H, 1.1), M.LEAF, { group: g });
   return finish(f, H, seed, o.leaf ?? "#24402f", "#4a3a2e", "plates", "needle");
 }
