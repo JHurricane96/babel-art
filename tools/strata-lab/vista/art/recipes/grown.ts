@@ -389,6 +389,6 @@ export function grownSpruce(H: number, seed: number, o: { leaf?: string } = {}) 
   // (Narrow, and set down into the last whorl: a round tip reads as a bud sitting on top.)
   // (From the last whorl to the top: no bare leader between them.)
   // (A small cone, widening down into the last whorl: not an oval on a stalk.)
-  f.tube([0, (last - 0.02) * H, 0], [0, top * H, 0], Math.max(0.045 * H, 2), Math.max(0.006 * H, 0.6), M.LEAF, { group: g });
+  f.tube([0, (last - 0.02) * H, 0], [0, top * H, 0], Math.max(0.065 * H, 2), Math.max(0.006 * H, 0.6), M.LEAF, { group: g });
   return finish(f, H, seed, o.leaf ?? "#24402f", "#4a3a2e", "plates", "needle");
 }
