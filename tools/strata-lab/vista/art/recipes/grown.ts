@@ -465,25 +465,40 @@ function woodSpecks(H: number): Mark {
 let plan: { x: number; y: number; z: number; a: number; len: number; face: number }[] = [];
 const SUN: V3 = norm([-0.55, 0.6, 0.6]);
 
-/** A clump's leaves: spread over the side of it that faces us, each pointing out from the clump's
- * middle and drooping, some way off; enough to cover it with overlap. */
+/** A clump's leaves, grown along sprays: from the clump's middle, sprays reach out every way (most
+ * toward the sides and down, as twigs hang), each carrying leaves on alternate sides, angled forward
+ * along it and drooping a little, so neighbours lean together and the clump has one flow. */
 function planLeaves(c: V3, r: number, H: number, seed: number) {
   const R = rng(seed),
-    len = H >= 140 ? 8 + R() * 1.5 : 5.5,
+    len = H >= 140 ? 5.5 : 4,
     rx = r * 1.15,
     ry = r * 0.95,
-    n = Math.round(((Math.PI * rx * ry) / (len * len * 0.28)) * 1.1);
-  for (let k = 0; k < n; k++) {
-    const t = Math.sqrt(R()),
-      th = R() * Math.PI * 2,
-      u = Math.cos(th) * t,
-      v = Math.sin(th) * t,
-      w = Math.sqrt(Math.max(0, 1 - t * t)),
-      // Out from the middle (screen y down), drooping a little, turned at random.
-      out = Math.atan2(-v, u),
-      a = Math.atan2(Math.sin(out) + 0.5, Math.cos(out)) + (R() - 0.5) * 1.1,
-      face = u * SUN[0] + v * SUN[1] + w * SUN[2];
-    plan.push({ x: c[0] + u * rx, y: c[1] + v * ry, z: c[2] + w * r * 0.9, a, len: len * (0.85 + 0.3 * R()), face });
+    // (Enough sprays that their leaves meet at the clump's edge.)
+    sprays = Math.max(5, Math.round((2 * Math.PI * Math.max(rx, ry)) / (len * 1.5))),
+    turn = R() * Math.PI * 2;
+  for (let k = 0; k < sprays; k++) {
+    const th = turn + (k / sprays) * Math.PI * 2 + (R() - 0.5) * 0.35,
+      // Screen direction of the spray (y down), bent down a little: sprays hang.
+      sx0 = Math.cos(th),
+      sy0 = -Math.sin(th) * 0.95,
+      sl = Math.hypot(sx0, sy0 + 0.25),
+      sx = sx0 / sl,
+      sy = (sy0 + 0.25) / sl,
+      along = Math.atan2(sy, sx),
+      steps = Math.max(2, Math.round(Math.hypot(sx0 * rx, sy0 * ry) / (len * 0.7)));
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps,
+        side = s % 2 ? 1 : -1,
+        // Each leaf angled forward off the spray, the last one along it.
+        a = along + (s === steps ? 0 : side * 0.6) + (R() - 0.5) * 0.25,
+        px = sx * t * rx * 0.95 + -sy * side * len * 0.35,
+        py = sy * t * ry * 0.95 + sx * side * len * 0.35,
+        u = px / rx,
+        v = -py / ry,
+        w = Math.sqrt(Math.max(0, 1 - Math.min(1, u * u + v * v))),
+        face = u * SUN[0] + v * SUN[1] + w * SUN[2];
+      plan.push({ x: c[0] + px, y: c[1] - py, z: c[2] + w * r * 0.9 + t, a, len: len * (0.9 + 0.2 * R()), face });
+    }
   }
 }
 
