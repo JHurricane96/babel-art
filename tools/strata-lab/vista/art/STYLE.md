@@ -119,9 +119,9 @@ entries at the top of each section.
 - Draw time (round 2): 20 to 80 ms per sprite at full size, against a budget of about 20 ms. To fix
   once a direction is chosen (the lead has the numbers).
 
-- Loose specks from the shrink (up to 14 px at 24 to 48 px; fir and larch tier tips, scallop
-  necks): asked the lead for a shrink that keeps sprites in one piece. Until then broadleaf and
-  conifer limbs keep a minimum width (1.5 units), which makes them heavy at mid sizes.
+- The lead's one-piece shrink (11 Dec) cleared the last loose specks: all 376 images in one piece in
+  every direction. The minimum limb width (1.5 units) is still in; it can come down, or go with the
+  tree proposal.
 - Known minor defects (tester, round 2): a small vertical step on one of B's boulders where a side
   stone meets the ground; the saguaro's spine pads can read as speckle at mid sizes; the
   saguaro's cork foot reads as a brown band from far off (intended, but maybe too even).

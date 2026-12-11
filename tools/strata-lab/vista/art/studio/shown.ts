@@ -14,7 +14,9 @@ export function colour(im: Img, ramps: Record<number, number[][]>): Img {
   for (let k = 0; k < im.w * im.h; k++) {
     if (!im.data[k * 4 + 3]) continue;
     const v = im.data[k * 4],
-      c = (ramps[v >> 3] ?? first)[Math.max(0, (v & 7) - 1)];
+      ramp = ramps[v >> 3] ?? first,
+      // (A drawing that recorded no ramps: show its shades in grey rather than fail.)
+      c = ramp ? ramp[Math.max(0, (v & 7) - 1)] : [((v & 7) / 7) * 0.8, ((v & 7) / 7) * 0.8, ((v & 7) / 7) * 0.8];
     data.set([c[0] * 255, c[1] * 255, c[2] * 255, 255], k * 4);
   }
   return { ...im, data };
