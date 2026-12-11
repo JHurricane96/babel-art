@@ -9,6 +9,7 @@ import { slotDefs } from "../../sprites";
 import { kindOf, previewAll } from "../index";
 import { grownOak, grownSpruce } from "../recipes/grown";
 import { loose } from "./loose";
+import { looseEnds } from "../recipes/grown";
 import { shown } from "./shown";
 
 const flags = process.argv.filter((a) => a.startsWith("--")),
@@ -36,6 +37,7 @@ for (const kind of kinds) {
         im = GROW[kind](H, seed);
       (times[`${kind} ${H}`] ??= []).push(performance.now() - t);
       const l = loose(im);
+      if (looseEnds) (bad++, console.log(`${d.name} new ${H}: ${looseEnds} limb ends in the open`));
       if (l.length) (bad++, console.log(`${d.name} new ${H}: ${l.length} loose (${l.map((p) => p[0]).join(", ")} px)`));
       row.push(im);
     }

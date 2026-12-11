@@ -229,6 +229,49 @@ function limbs(f: Form, nodes: Node[], H: number, g: number, crownBase: number, 
   }
 }
 
+/** Limbs that end where the foliage covers them, never in the open: a limb is drawn only when the
+ * limb it grows from is drawn and has not yet gone under the foliage (`covered`, in units of H), so
+ * every limb seen runs from the trunk until it disappears into a clump. The ends are kept, to check
+ * after drawing that the foliage did cover each one. */
+let ends: [V3, number][] = [];
+/** How many limb ends the last drawing left in the open (each a stub "leading nowhere"); 0 is right. */
+export let looseEnds = 0;
+function limbsInto(f: Form, nodes: Node[], H: number, g: number, crownBase: number, under: (x: number, y: number) => number, stems: number) {
+  const drawn = new Uint8Array(nodes.length),
+    kids = new Uint16Array(nodes.length),
+    piece = new Int32Array(nodes.length);
+  drawn[0] = 1;
+  // Each point one depth: under the foliage it sits behind it, so a limb there shows only through
+  // gaps, whole, and never lies over the leaves. Limbs run on to their twig tips (each inside its
+  // clump), so none stops short in the open.
+  // (Eased in: a limb that steps back all at once shows a seam where its shading jumps.)
+  // (Not the trunk and main limbs: they stay whole where they enter the crown, the clumps in front of
+  // them; stepping back, their tops would show as caps.)
+  const z = (n: Node) => (n.p[2] - 0.25 * Math.min(1, Math.max(0, under(n.p[0], n.p[1])) * 2.5) * Math.min(1, Math.max(0, 1 - (n.r * H - 1.5) / 3))) * H;
+  // A limb is drawn only if it is wide enough to see and it, or a limb grown from it, reaches in under
+  // the foliage: cut off for thinness short of that, it would stop in the open.
+  const thick = (n: Node) => n.r * H >= (H < 64 ? 0.9 : 0.5),
+    reaches = new Uint8Array(nodes.length);
+  for (let i = nodes.length - 1; i > 0; i--) {
+    const m = nodes[i];
+    // (The trunk and stems always: the crown stands on them.)
+    if (i < stems || (thick(m) && (reaches[i] || under(m.p[0], m.p[1]) > 0.15))) reaches[i] = 1;
+    if (reaches[i]) reaches[m.parent] = 1;
+  }
+  for (let i = 1; i < nodes.length; i++) {
+    const m = nodes[i],
+      p = nodes[m.parent];
+    if (!drawn[m.parent] || !reaches[i]) continue;
+    drawn[i] = 1;
+    kids[m.parent]++;
+    piece[i] = f.count;
+    f.tube([p.p[0] * H, p.p[1] * H, z(p)], [m.p[0] * H, m.p[1] * H, z(m)], Math.min(p.r, m.r * 1.4) * H, m.r * H, M.WOOD, { group: m.p[1] > crownBase ? g : -1 });
+  }
+  ends = [];
+  // (Not the stems' tops: they run on into the crown, drawn after.)
+  for (let i = stems; i < nodes.length; i++) if (drawn[i] && !kids[i]) ends.push([nodes[i].p, piece[i]]);
+}
+
 /** Twig tips gathered into clumps `size` apart: each clump's centre, and (fourth) how far its
  * farthest tip lies from it, so the clump can be drawn to cover every tip. */
 function clumps(nodes: Node[], size: number): [number, number, number, number][] {
@@ -251,7 +294,7 @@ function clumps(nodes: Node[], size: number): [number, number, number, number][]
 
 function finish(f: Form, H: number, seed: number, leaf: string, wood: string, bark: BarkKind, kind: "broad" | "needle") {
   const u = H >= 150 ? 2 : 1;
-  return f.draw(
+  const im = f.draw(
     { [M.WOOD]: rampHex(wood), [M.LEAF]: rampHex(leaf) },
     {
       seed,
@@ -261,26 +304,37 @@ function finish(f: Form, H: number, seed: number, leaf: string, wood: string, ba
       // (Cast shadows short: the crown's own volume already darkens its far side.)
       shadows: Math.round(H * 0.06),
       tone: { [M.LEAF]: 0.04 },
-      cavity: { [M.WOOD]: 1 },
+      // (Light: deep creases where limbs part read as black notches.)
+      cavity: { [M.WOOD]: 0.5 },
       contact: [3, 0.12],
       after: both(leafMarks(kind, H), fewerShades(H)),
     },
   );
+  // Each limb end must lie under leaves: a limb that stops in the open leads nowhere.
+  looseEnds = 0;
+  // (Its own limb seen at its end point: another limb in front of it there hides the end.)
+  for (const [e, pc] of ends) {
+    const i = f.at(e[0] * H, e[1] * H);
+    if (i >= 0 && f.mat[i] === M.WOOD && f.piece[i] === pc) (looseEnds++, process.env.DEBUG_ENDS && console.log('end', H, e.map((v) => v.toFixed(3)).join(','), 'trunk?', pc));
+  }
+  ends = [];
+  return im;
 }
 
 /** An oak, grown. */
 export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
   const R = rng(seed * 101 + 17),
     S = style(),
-    f = Form.forHeight(H, 1.8),
+    f = Form.forHeight(H, 2.1),
     habit = ["round", "spread", "spread", "lean", "oval", "twin"][Math.floor(R() * 6)],
     wide = (0.85 + 0.3 * R()) / S.shape.slender,
     side = R() < 0.5 ? -1 : 1,
     lean = habit === "lean" ? side * (0.08 + 0.06 * R()) : (R() - 0.5) * 0.06,
-    c: V3 = [lean, habit === "spread" ? 0.62 : habit === "oval" ? 0.58 : 0.6, 0],
+    // An oak: a short, stout trunk under a crown wider than the tree is tall (its base a quarter up).
+    c: V3 = [lean, habit === "spread" ? 0.64 : 0.6, 0],
     rad: V3 =
-      habit === "spread" ? [0.5 * wide, 0.27, 0.4 * wide] : habit === "oval" ? [0.3 * wide, 0.38, 0.28 * wide] : [0.4 * wide, 0.33, 0.34 * wide],
-    base = c[1] - rad[1] * (habit === "spread" ? 1.1 : 0.85),
+      habit === "spread" ? [0.66 * wide, 0.34, 0.5 * wide] : habit === "oval" ? [0.44 * wide, 0.4, 0.36 * wide] : [0.54 * wide, 0.38, 0.44 * wide],
+    base = c[1] - rad[1] * (habit === "spread" ? 1.15 : 0.9),
     nodes: Node[] = [];
   // The trunk, up into the crown.
   const D = 0.025;
@@ -305,17 +359,43 @@ export function grownOak(H: number, seed: number, o: { leaf?: string } = {}) {
     if (q[0] ** 2 + q[1] ** 2 + q[2] ** 2 > 1 || (q[1] < -0.2 && R() < 0.5)) continue;
     pts.push([c[0] + q[0] * rad[0], c[1] + q[1] * rad[1], q[2] * rad[2]]);
   }
+  const stems = nodes.length;
   colonize(pts, nodes, D, 0.24, 0.05, [0, 0.12, 0]);
-  pipe(nodes, 2.4, 0.042 * (0.9 + 0.2 * R()));
+  pipe(nodes, 2.4, 0.065 * (0.9 + 0.2 * R()));
+  // The foot: the trunk widening into the ground, a little more on one side, so it stands in it.
+  {
+    const r0 = nodes[0].r,
+      k = 0.15 * (R() - 0.5);
+    f.tube([0, r0 * 2.4 * H, 0], [k * r0 * H, 0, 0], r0 * H, r0 * 1.45 * H, M.WOOD);
+  }
   // The volume: one group over the crown; the limbs in it; a dark core behind; clumps on the twigs.
   const g = f.group([c[0] * H, c[1] * H, 0], [rad[0] * H * 1.1, rad[1] * H * 1.15, rad[2] * H], S.key === "c" ? 0.45 : 0.3, 0.35);
-  limbs(f, nodes, H, g, base + 0.03, 0.08);
+  const size = 0.07,
+    cl = clumps(nodes, size).map((p, k) => {
+      // Clumps of uneven size: a few large masses among smaller ones.
+      // (Never smaller than reaches its farthest twig tip, so no twig pokes out.)
+      const r = Math.max(size * (0.6 + 0.7 * hash(k, 1, seed) ** 2), p[3] / 0.75 + 0.012);
+      return { p, r };
+    }),
+    core: V3 = [rad[0] * 0.75, rad[1] * 0.7, 0];
+  // Under the foliage: inside a clump (well in from its edge) or the core.
+  // How far in under the foliage a point is: 0 at the edge of the core or a clump, 1 at a centre.
+  const under = (x: number, y: number) =>
+    Math.max(
+      1 - Math.sqrt(((x - c[0]) / core[0]) ** 2 + ((y - c[1]) / core[1]) ** 2),
+      ...cl.map(({ p, r }) => 1 - Math.sqrt(((x - p[0]) / (r * 1.15)) ** 2 + ((y - p[1]) / (r * 0.9)) ** 2)),
+    );
+  limbsInto(f, nodes, H, g, base + 0.03, under, stems);
+  // Each stem runs on up into the middle of the crown, behind its leaves, so at any size the crown
+  // sits on its trunk (small, the limbs that would join them are too thin to draw).
+  for (let i = 0; i < stems; i++) {
+    if (nodes.some((n, j) => j < stems && n.parent === i)) continue;
+    const t = nodes[i];
+    f.tube([t.p[0] * H, t.p[1] * H, t.p[2] * H], [c[0] * H, c[1] * H, -rad[2] * 0.3 * H], t.r * H, t.r * 0.6 * H, M.WOOD, { group: g });
+  }
   f.blob([c[0] * H, c[1] * H, -rad[2] * H * 0.35], [rad[0] * H * 0.75, rad[1] * H * 0.7, rad[2] * H * 0.5], M.LEAF, { group: g, ragged: 0.12, seed });
-  const size = 0.07;
-  clumps(nodes, size).forEach((p, k) => {
-    // Clumps of uneven size: a few large masses among smaller ones.
-    // (Never smaller than reaches its farthest twig tip, so no twig pokes out.)
-    const r = Math.max(size * (0.6 + 0.7 * hash(k, 1, seed) ** 2), p[3] / 0.85 + 0.01) * H;
+  cl.forEach(({ p, r: rr }, k) => {
+    const r = rr * H;
     f.blob([p[0] * H, p[1] * H, p[2] * H], [r * 1.15, r * 0.9, r], M.LEAF, { group: g, ragged: 0.1, seed: seed + k });
     bunches(f, [p[0] * H, p[1] * H, p[2] * H], [r * 1.15, r * 0.9, r], H, g, seed + k * 31);
   });

@@ -72,8 +72,8 @@ export const STYLES: Record<StyleKey, Style> = {
   c: {
     key: "c",
     name: "Light and airy",
-    ramp: { dark: 0.13, light: 0.13, lift: 0.05, cool: [-0.018, -0.04], warm: [0.002, 0.04], chroma: [0.75, 0.95, 0.7] },
-    light: { dir: norm([-0.55, 0.7, 0.45]), ambient: 0.42, direct: 0.7 },
+    ramp: { dark: 0.2, light: 0.13, lift: 0.03, cool: [-0.018, -0.04], warm: [0.002, 0.04], chroma: [0.75, 0.95, 0.7] },
+    light: { dir: norm([-0.55, 0.7, 0.45]), ambient: 0.36, direct: 0.75 },
     bands: [0.2, 0.42, 0.58, 0.74, 0.92],
     outline: "none",
     lip: 1,
