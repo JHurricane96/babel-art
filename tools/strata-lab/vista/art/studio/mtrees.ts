@@ -25,28 +25,37 @@ const rng = (seed: number) => {
 /** An oak: a short, stout trunk under a broad crown of a big mass and lumps round its upper rim. */
 export function oak(H: number, seed: number): Prim[] {
   const R = rng(seed),
-    lean = (R() - 0.5) * 0.12 * H,
+    // (No two alike in build: lean, how low the crown sits, how wide, how thick the trunk.)
+    lean = (R() - 0.5) * 0.22 * H,
     // (An oak: short and stout, the crown wider than the tree is tall, low on the trunk.)
-    cy = (0.5 + 0.06 * R()) * H,
-    rx = (0.42 + 0.1 * R()) * H,
-    ry = (0.3 + 0.06 * R()) * H,
-    tw = (0.07 + 0.025 * R()) * H,
-    fork = cy - ry * 0.7,
+    cy = (0.46 + 0.12 * R()) * H,
+    rx = (0.34 + 0.2 * R()) * H,
+    ry = (0.26 + 0.1 * R()) * H,
+    tw = (0.06 + 0.035 * R()) * H,
+    fork = cy - ry * (0.55 + 0.3 * R()),
     tint = ["foliage", "foliageWarm", "foliageCool"][Math.floor(R() * 3)],
-    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork, r0: tw, r1: tw * 0.78, mat: "bark" }];
+    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork, r0: tw, r1: tw * 0.66, mat: "bark" }];
   // The crown: three to five big clusters round the top of the trunk, overlapping but with gaps,
   // each its own volume; a limb from the fork to each, seen in the gaps between them.
   const n = 3 + Math.floor(R() * 3),
     clusters: { c: V3; r: number }[] = [];
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? 0.5 : i / (n - 1),
-      a = Math.PI * (0.92 - 0.84 * t) + (R() - 0.5) * 0.35,
-      d = 0.55 + 0.25 * R(),
-      r = (0.42 + 0.22 * R()) * ry * (i === Math.floor(n / 2) ? 1.25 : 1);
+      // (Spread round from one side, down a little lower on the sides, so the underside is ragged.)
+      a = Math.PI * (1.05 - 1.1 * t) + (R() - 0.5) * 0.45,
+      d = 0.55 + 0.2 * R(),
+      // (Big enough to overlap its neighbours: a crown, not balls on sticks.)
+      r = (0.5 + 0.16 * R()) * ry * (i === Math.floor(n / 2) ? 1.2 : 1) * (n <= 3 ? 1.12 : 1);
     clusters.push({ c: [lean + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d * 0.9 - ry * 0.1, (R() - 0.5) * rx * 0.4], r });
   }
-  for (const k of clusters)
-    prims.push({ k: "trunk", x0: lean, x1: k.c[0], y0: fork - tw * 0.4, y1: k.c[1], r0: tw * 0.55, r1: tw * 0.25, mat: "bark" });
+  // Each limb leaves the trunk at its own height (lower for the outer ones), thicker for a bigger
+  // cluster, tapering as it climbs.
+  for (const k of clusters) {
+    const out = Math.abs(k.c[0] - lean) / rx,
+      y0 = fork - tw * (0.2 + 1.6 * out * R()),
+      f = Math.max(0, Math.min(1, y0 / fork));
+    prims.push({ k: "trunk", x0: lean * f, x1: k.c[0], y0, y1: k.c[1], r0: tw * (0.35 + 0.5 * (k.r / ry)), r1: tw * 0.22, mat: "bark" });
+  }
   for (const k of clusters) {
     prims.push({ k: "ell", c: k.c, r: [k.r * 1.3, k.r, k.r * 1.1], mat: tint, leafy: true });
     // Two smaller lumps on its rim, so its outline isn't one smooth oval.
@@ -64,7 +73,7 @@ export function spruce(H: number, seed: number): Prim[] {
   const R = rng(seed);
   return [
     { k: "trunk", x0: 0, x1: 0, y0: 0, y1: 0.2 * H, r0: 0.035 * H, r1: 0.025 * H, mat: "bark" },
-    { k: "cone", x: 0, y0: 0.07 * H, y1: H, r0: (0.24 + 0.04 * R()) * H, mat: "needles", tiers: 6 + Math.floor(R() * 3) },
+    { k: "cone", x: 0, y0: (0.05 + 0.05 * R()) * H, y1: H, r0: (0.2 + 0.1 * R()) * H, mat: "needles", tiers: 6 + Math.floor(R() * 4) },
   ];
 }
 
@@ -98,7 +107,7 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
           if (py < P.y0 || py > P.y1) return;
           const f = (P.y1 - py) / (P.y1 - P.y0);
           // Tiers: the edge drooping out and back up again, wandering a little.
-          const tier = P.tiers ? ((f * P.tiers + 0.3 * value3(px * 0.2, py * 0.1, 0, seed)) % 1) : 1,
+          const tier = P.tiers ? ((f * P.tiers + 0.3 * value3(px * 0.2, py * 0.1, 0, seed) + 0.35 * value3(Math.floor(f * P.tiers) * 7.7, 0, 3, seed)) % 1) : 1,
             // (Each tier's edge reaching out at its foot, tucked in under the tier above.)
             // (Each tier its own reach on each side: a spruce is never a ruled cone.)
             ti = Math.floor(f * (P.tiers ?? 1)),
@@ -108,7 +117,7 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
           const dx = px - P.x,
             z = Math.sqrt(r * r - dx * dx);
           // Each tier: its upper face turned to the sky (lit), its drooping foot turned down (dark).
-          const up = tier < 0.65 ? 0.6 : tier < 0.85 ? 0.05 : -0.8;
+          const up = tier < 0.65 ? 0.6 : tier < 0.82 ? 0.05 : -1.6;
           if (z > best) (best = z), (n = norm([dx / r, P.r0 / (P.y1 - P.y0) + up, z / r])), (hit = idx);
         } else {
           if (py < P.y0 || py > P.y1) return;
@@ -163,7 +172,28 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
       const [b, k] = [...counts].sort((a, c) => c[1] - a[1])[0];
       if (k >= 3) res[i] = b;
     }
-  return { shade: res, which };
+  // Leaves: clusters, not speckle. A leaf pixel whose shade appears nowhere else among its eight
+  // neighbours (of the same material) takes the shade most of them have.
+  const out = res.slice();
+  for (let y = 1; y < Hh - 1; y++)
+    for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      if (!res[i] || which[i] < 0 || !prims[which[i]].mat.startsWith("foliage")) continue;
+      const counts = new Map<number, number>();
+      let same = 0;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const j = i + dy * W + dx;
+          if (!res[j] || which[j] < 0 || prims[which[j]].mat !== prims[which[i]].mat) continue;
+          if (res[j] === res[i]) same++;
+          counts.set(res[j], (counts.get(res[j]) ?? 0) + 1);
+        }
+      if (same > 0 || !counts.size) continue;
+      const [b, k] = [...counts].sort((a, c) => c[1] - a[1])[0];
+      if (k >= 4) out[i] = b;
+    }
+  return { shade: out, which };
 }
 
 if (process.argv[1]?.endsWith("mtrees.ts")) {
@@ -172,7 +202,7 @@ if (process.argv[1]?.endsWith("mtrees.ts")) {
     H = Number(args.find((a) => a.startsWith("--h="))?.split("=")[1] ?? 96),
     S = Number(args.find((a) => a.startsWith("--scale="))?.split("=")[1] ?? 4),
     trees = [oak(H, 1), oak(H, 2), oak(H, 3), spruce(H, 1), spruce(H, 2)],
-    cw = Math.round(H * 1.3) + 4,
+    cw = Math.round(H * 1.6) + 4,
     ch = H + 6,
     W1 = cw * trees.length,
     Wt = W1 + 8 + W1 * S,
