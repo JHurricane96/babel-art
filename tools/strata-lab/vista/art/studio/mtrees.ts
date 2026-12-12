@@ -117,7 +117,7 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
           const dx = px - P.x,
             z = Math.sqrt(r * r - dx * dx);
           // Each tier: its upper face turned to the sky (lit), its drooping foot turned down (dark).
-          const up = tier < 0.65 ? 0.6 : tier < 0.82 ? 0.05 : -1.6;
+          const up = tier < 0.65 ? 0.3 : tier < 0.82 ? 0 : -1.6;
           if (z > best) (best = z), (n = norm([dx / r, P.r0 / (P.y1 - P.y0) + up, z / r])), (hit = idx);
         } else {
           if (py < P.y0 || py > P.y1) return;
@@ -156,7 +156,9 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
         const reach = 0.18 * Hh;
         if (py > under - reach) l -= 0.4 * Math.min(1, (py - (under - reach)) / reach);
       }
-      shade[y * W + x] = Math.max(1, Math.min(7, Math.round(l * 6.2 + m.nudge * amt + 0.5)));
+      // (Foliage clumps: their three tones hold everywhere but in the deepest shade.)
+      const nudge = P.mat.startsWith("foliage") ? m.nudge * (form < 0.35 ? 0.5 : 1) : m.nudge * amt;
+      shade[y * W + x] = Math.max(1, Math.min(7, Math.round(l * 6.2 + nudge + 0.5)));
       which[y * W + x] = hit;
     }
   // Lone pixels take their neighbours' shade.

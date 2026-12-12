@@ -80,16 +80,18 @@ export const MATS: Record<string, Mat> = {
   // Foliage: clusters (cells about 5 px), each a little dome lit by itself and by the whole form;
   // between clusters, dark gaps.
   foliage(p, n, s) {
-    // Clumps of two sizes: big masses here and there among smaller ones (one size reads as scales).
-    const big = fbm([p[0] * 0.06, p[1] * 0.06, p[2] * 0.06], s + 21, 2) > 0.55,
-      k = big ? 11 : 6.5,
-      q: V3 = [p[0] / k, p[1] / (k * 0.87), p[2] / k],
+    // Leaf clumps, each shaded in three clean tones from its own roundness: a lit crescent toward the
+    // sun, its body, a shadow crescent away from it; a dark seam where clumps meet. No grain: the
+    // form's light sets the tone, the clumps break it into deliberate shapes.
+    const big = fbm([p[0] * 0.05, p[1] * 0.05, p[2] * 0.05], s + 21, 2) > 0.5,
+      k = big ? 12 : 8,
+      q: V3 = [p[0] / k, p[1] / (k * 0.85), p[2] / k],
       c = cells(q, s + (big ? 31 : 0)),
-      bulge = norm([q[0] - c.c[0], q[1] - c.c[1], q[2] - c.c[2]]),
-      // The cluster's own dome, tipped toward the form's normal.
-      m = norm([n[0] * 1.5 + bulge[0] * 0.75, n[1] * 1.5 + bulge[1] * 0.75 - 0.1, n[2] * 1.5 + bulge[2] * 0.75]),
-      gap = Math.max(0, 1 - (c.f2 - c.f1) / 0.2);
-    return { n: m, ao: gap, nudge: 0 };
+      dome = norm([q[0] - c.c[0], q[1] - c.c[1], q[2] - c.c[2] + 0.3]),
+      d = dome[0] * SUN[0] + dome[1] * SUN[1],
+      seam = c.f2 - c.f1 < 0.1,
+      term = seam ? -1.2 : d > 0.32 ? 1 : d < -0.3 ? -1 : 0;
+    return { n, ao: 0, nudge: term };
   },
   // Needles: sprays (cells stretched sideways), each a drooping shelf: its top lit, its underside
   // dark, its lower edge ragged with hanging needles; short needle strokes across it lean out and
