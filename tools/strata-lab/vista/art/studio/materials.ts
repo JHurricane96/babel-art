@@ -84,13 +84,16 @@ export const MATS: Record<string, Mat> = {
     // sun, its body, a shadow crescent away from it; a dark seam where clumps meet. No grain: the
     // form's light sets the tone, the clumps break it into deliberate shapes.
     const big = fbm([p[0] * 0.05, p[1] * 0.05, p[2] * 0.05], s + 21, 2) > 0.5,
-      k = big ? 12 : 8,
+      k = big ? 16 : 11,
       q: V3 = [p[0] / k, p[1] / (k * 0.85), p[2] / k],
       c = cells(q, s + (big ? 31 : 0)),
       dome = norm([q[0] - c.c[0], q[1] - c.c[1], q[2] - c.c[2] + 0.3]),
       d = dome[0] * SUN[0] + dome[1] * SUN[1],
-      seam = c.f2 - c.f1 < 0.1,
-      term = seam ? -1.2 : d > 0.32 ? 1 : d < -0.3 ? -1 : 0;
+      // How the crown itself faces the sun here: crescents of light only where it is lit.
+      lit = n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2],
+      // The dark pocket only under a clump (its side away from the sun), not round all of it.
+      seam = c.f2 - c.f1 < 0.12 && d < 0,
+      term = seam ? -1.2 : d > 0.45 && lit > 0.25 ? 1 : d < -0.4 ? -1 : 0;
     return { n, ao: 0, nudge: term };
   },
   // Needles: sprays (cells stretched sideways), each a drooping shelf: its top lit, its underside
