@@ -6,23 +6,23 @@
 //   npx tsx tools/strata-lab/vista/art/studio/materials.ts OUT.png
 import { png } from "../../harness/lib.mjs";
 
-type V3 = [number, number, number];
-const norm = (v: V3): V3 => {
+export type V3 = [number, number, number];
+export const norm = (v: V3): V3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 };
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // The sun: upper left, toward us (x right, y up, z toward the viewer).
-const SUN = norm([-0.55, 0.62, 0.56]);
+export const SUN = norm([-0.55, 0.62, 0.56]);
 
 // ---- noise ----
-function hash3(x: number, y: number, z: number, s: number) {
+export function hash3(x: number, y: number, z: number, s: number) {
   let n = (x * 374761393 + y * 668265263 + z * 1440662683 + s * 2246822519) | 0;
   n = Math.imul(n ^ (n >>> 13), 1274126177);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 const fade = (t: number) => t * t * (3 - 2 * t);
-function value3(x: number, y: number, z: number, s: number) {
+export function value3(x: number, y: number, z: number, s: number) {
   const X = Math.floor(x),
     Y = Math.floor(y),
     Z = Math.floor(z),
@@ -33,7 +33,7 @@ function value3(x: number, y: number, z: number, s: number) {
     h = (i: number, j: number, k: number) => hash3(X + i, Y + j, Z + k, s);
   return L(L(L(h(0, 0, 0), h(1, 0, 0), fx), L(h(0, 1, 0), h(1, 1, 0), fx), fy), L(L(h(0, 0, 1), h(1, 0, 1), fx), L(h(0, 1, 1), h(1, 1, 1), fx), fy), fz);
 }
-function fbm(p: V3, s: number, oct = 3) {
+export function fbm(p: V3, s: number, oct = 3) {
   let a = 0.5,
     f = 1,
     t = 0;
@@ -41,7 +41,7 @@ function fbm(p: V3, s: number, oct = 3) {
   return t / (1 - Math.pow(0.5, oct));
 }
 /** Cells: the nearest and second-nearest feature points, and the nearest's centre and id. */
-function cells(p: V3, s: number) {
+export function cells(p: V3, s: number) {
   const X = Math.floor(p[0]),
     Y = Math.floor(p[1]),
     Z = Math.floor(p[2]);
@@ -61,8 +61,8 @@ function cells(p: V3, s: number) {
 }
 
 // ---- ramps: darkest to lightest, by hand ----
-const hex = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-const RAMPS: Record<string, string[]> = {
+export const hex = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+export const RAMPS: Record<string, string[]> = {
   foliage: ["#142a26", "#1f3d2e", "#2e5534", "#446f37", "#5f8a39", "#82a63f", "#adc457"],
   needles: ["#0f2324", "#17332f", "#22463a", "#305a42", "#43714a", "#5d8a52", "#82a663"],
   bark: ["#1d1617", "#2f2420", "#47362b", "#614a36", "#7b6143", "#977b55", "#b49a6c"],
@@ -74,28 +74,38 @@ const RAMPS: Record<string, string[]> = {
 /** A material: given the point on the surface (in px, 3D), the surface normal, and a seed, the normal
  * to light (the surface bent by the material's relief), a darkening for crevices (0..1), and a tone
  * nudge (in shades). */
-type Mat = (p: V3, n: V3, s: number) => { n: V3; ao: number; nudge: number };
-const MATS: Record<string, Mat> = {
+export type Mat = (p: V3, n: V3, s: number) => { n: V3; ao: number; nudge: number };
+export const MATS: Record<string, Mat> = {
   // Foliage: clusters (cells about 5 px), each a little dome lit by itself and by the whole form;
   // between clusters, dark gaps.
   foliage(p, n, s) {
-    const q: V3 = [p[0] / 4.2, p[1] / 3.6, p[2] / 4.2],
-      c = cells(q, s),
+    // Clumps of two sizes: big masses here and there among smaller ones (one size reads as scales).
+    const big = fbm([p[0] * 0.06, p[1] * 0.06, p[2] * 0.06], s + 21, 2) > 0.55,
+      k = big ? 11 : 6.5,
+      q: V3 = [p[0] / k, p[1] / (k * 0.87), p[2] / k],
+      c = cells(q, s + (big ? 31 : 0)),
       bulge = norm([q[0] - c.c[0], q[1] - c.c[1], q[2] - c.c[2]]),
       // The cluster's own dome, tipped toward the form's normal.
-      m = norm([n[0] + bulge[0] * 0.9, n[1] + bulge[1] * 0.9 - 0.15, n[2] + bulge[2] * 0.9]),
-      gap = Math.max(0, 1 - (c.f2 - c.f1) / 0.18);
-    return { n: m, ao: gap * 0.9, nudge: (c.id - 0.5) * 0.7 };
+      m = norm([n[0] * 1.5 + bulge[0] * 0.75, n[1] * 1.5 + bulge[1] * 0.75 - 0.1, n[2] * 1.5 + bulge[2] * 0.75]),
+      gap = Math.max(0, 1 - (c.f2 - c.f1) / 0.2);
+    return { n: m, ao: gap, nudge: 0 };
   },
-  // Needles: sprays stretched sideways and drooping, layered like tiers.
+  // Needles: sprays (cells stretched sideways), each a drooping shelf: its top lit, its underside
+  // dark, its lower edge ragged with hanging needles; short needle strokes across it lean out and
+  // down. Sprays overlap irregularly, so there are no continuous bands.
   needles(p, n, s) {
-    const q: V3 = [p[0] / 6, p[1] / 2.2, p[2] / 6],
+    const side = Math.sign(p[0]) || 1,
+      q: V3 = [p[0] / 7, (p[1] + Math.abs(p[0]) * 0.3) / 3.2, p[2] / 7],
       c = cells(q, s),
-      t = norm([0, q[1] - c.c[1], 0.4]),
-      m = norm([n[0] * 0.8, n[1] * 0.5 + t[1] * 0.8 - 0.1, n[2] + 0.2]),
-      gap = Math.max(0, 1 - (c.f2 - c.f1) / 0.14),
-      streak = fbm([p[0] * 0.9, p[1] * 0.25, p[2] * 0.9], s + 4, 2);
-    return { n: m, ao: gap * 0.8, nudge: (streak - 0.5) * 1.6 + (c.id - 0.5) * 0.6 };
+      // Where in its spray, top (1) to bottom (0), the bottom edge ragged.
+      dy = q[1] - c.c[1] + (value3(p[0] * 0.8, p[1] * 0.4, p[2] * 0.8, s + 6) - 0.5) * 0.35,
+      tilt = Math.max(-1, Math.min(1, dy * 2.2)),
+      u = p[0] * 0.75 - side * p[1] * 0.75,
+      v = p[0] * 0.75 + side * p[1] * 0.75,
+      stroke = value3(u * 1.2, v * 0.3, p[2] * 0.5, s + 4),
+      m = norm([n[0], n[1] * 0.6 + tilt * 0.7, n[2]]),
+      gap = Math.max(0, 1 - (c.f2 - c.f1) / 0.12);
+    return { n: m, ao: gap * 0.8, nudge: (stroke - 0.5) * 1.6 };
   },
   // Bark: vertical ridges, wandering, broken across now and then; furrows dark, ridge tops lit.
   bark(p, n, s) {
@@ -115,11 +125,23 @@ const MATS: Record<string, Mat> = {
   stone(p, n, s) {
     const q: V3 = [p[0] / 9, p[1] / 9, p[2] / 9],
       c = cells(q, s),
-      tilt: V3 = [(hash3(Math.round(c.c[0] * 99), 1, 2, s) - 0.5) * 0.9, (hash3(Math.round(c.c[1] * 99), 3, 4, s) - 0.5) * 0.9, 0],
+      tilt: V3 = [(hash3(Math.round(c.c[0] * 99), 1, 2, s) - 0.5) * 0.55, (hash3(Math.round(c.c[1] * 99), 3, 4, s) - 0.5) * 0.55, 0],
       m = norm([n[0] + tilt[0], n[1] + tilt[1], n[2]]),
       crack = Math.max(0, 1 - (c.f2 - c.f1) / 0.05),
+      // Just below a crack its lower face's edge catches the light: a lit lip.
+      below = cells([q[0], q[1] + 0.09, q[2]], s),
+      lip = crack === 0 && below.f2 - below.f1 < 0.05 ? 0.9 : 0,
+      mottle = fbm([p[0] * 0.25, p[1] * 0.25, p[2] * 0.25], s + 3, 2),
       speck = hash3(Math.round(p[0]), Math.round(p[1]), Math.round(p[2]), s + 7);
-    return { n: m, ao: crack, nudge: (c.id - 0.5) * 0.8 + (speck > 0.92 ? 0.8 : speck < 0.06 ? -0.8 : 0) };
+    // Each facet's rim: toward the light lit, away from it dark (the facet stands proud).
+    const rim = c.f2 - c.f1 < 0.24 && crack === 0,
+      toC: V3 = [c.c[0] - q[0], c.c[1] - q[1], 0],
+      litRim = rim && toC[0] * SUN[0] + toC[1] * SUN[1] < 0;
+    return {
+      n: m,
+      ao: crack,
+      nudge: (c.id - 0.5) * 0.3 + (mottle - 0.5) * 0.35 + lip * 0.6 + (rim ? (litRim ? 0.9 : -0.9) : 0) + 0 * speck,
+    };
   },
   // Moss: soft, fine bumps; a few brighter tufts catching the light.
   moss(p, n, s) {
@@ -128,15 +150,19 @@ const MATS: Record<string, Mat> = {
       h0 = f(p[0], p[1], p[2]),
       gx = f(p[0] + e, p[1], p[2]) - h0,
       gy = f(p[0], p[1] + e, p[2]) - h0,
-      m = norm([n[0] - gx * 3, n[1] - gy * 3, n[2]]),
-      tuft = cells([p[0] / 3, p[1] / 3, p[2] / 3], s + 5);
-    return { n: m, ao: (1 - h0) * 0.5, nudge: tuft.f1 < 0.22 && tuft.id > 0.6 ? 1 : 0 };
+      tuft = cells([p[0] / 4, p[1] / 3.5, p[2] / 4], s + 5),
+      dome = norm([p[0] / 4 - tuft.c[0], p[1] / 3.5 - tuft.c[1], p[2] / 4 - tuft.c[2]]),
+      // Soft tufts, each a low mound with its own light, the fine fuzz on top of them.
+      m = norm([n[0] * 1.6 + dome[0] * 0.5 - gx * 1.5, n[1] * 1.6 + dome[1] * 0.5 - gy * 1.5, n[2] * 1.6 + dome[2] * 0.5]);
+    return { n: m, ao: Math.max(0, 1 - (tuft.f2 - tuft.f1) / 0.12) * 0.5, nudge: 0 };
   },
   // Sand: ripples across, bent by the wind, and a fine grain.
   sand(p, n, s) {
-    const w = fbm([p[0] * 0.05, p[1] * 0.05, p[2] * 0.05], s, 2) * 8,
-      a = (p[1] + w) * 0.9,
-      slope = Math.cos(a) * 0.45,
+    const w = fbm([p[0] * 0.06, p[1] * 0.04, p[2] * 0.06], s, 2) * 14 + p[0] * 0.25,
+      // Ripples: a long gentle side facing the wind, a short steep lee; spacing wanders.
+      per = 5 + 2 * fbm([p[0] * 0.03, 0, p[2] * 0.03], s + 1, 1),
+      f = ((((p[1] + w) / per) % 1) + 1) % 1,
+      slope = f < 0.7 ? 0.12 : f < 0.8 ? 0.45 : -0.28,
       m = norm([n[0], n[1] + slope, n[2]]),
       grain = hash3(Math.round(p[0]), Math.round(p[1]), Math.round(p[2]), s + 3);
     return { n: m, ao: 0, nudge: grain > 0.9 ? 0.7 : grain < 0.08 ? -0.7 : 0 };
@@ -166,9 +192,16 @@ function render(kind: "sphere" | "cylinder", W: number, H: number, mat: Mat, see
         p = [px, py, z];
       }
       const m = mat(p, n, seed),
-        // Form shadow: the whole shape's own light, then the material's relief, then its crevices.
-        l = 0.22 + 0.78 * Math.max(0, dot(m.n, SUN)) * (0.6 + 0.4 * Math.max(0, dot(n, SUN) + 0.4)) - m.ao * 0.28,
-        v = l * 6.2 + m.nudge;
+        // The form's own light, from the plain shape.
+        // (Light wrapped a little past the terminator, so light turns to shadow over a band.)
+        wrap = (d: number) => Math.pow(Math.max(0, (d + 0.35) / 1.35), 1.2),
+        form = 0.22 + 0.78 * wrap(dot(n, SUN)),
+        // How much the material's detail shows: most in the half-lights, less in full light and
+        // least in deep shadow (detail as strong in shadow as in light flattens the form).
+        amt = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, Math.max(0, form))),
+        relief = 0.22 + 0.78 * wrap(dot(m.n, SUN)),
+        l = form + (relief - form) * amt - m.ao * 0.28 * amt,
+        v = l * 6.2 + m.nudge * amt;
       out[y * W + x] = Math.max(1, Math.min(7, Math.round(v + 0.5)));
     }
   // Lone pixels take their neighbours' shade: shapes of tone, not grain.
@@ -178,7 +211,11 @@ function render(kind: "sphere" | "cylinder", W: number, H: number, mat: Mat, see
       const i = y * W + x;
       if (!out[i]) continue;
       const nb = [out[i - 1], out[i + 1], out[i - W], out[i + W]].filter((v) => v);
-      if (nb.length === 4 && nb.every((v) => v !== out[i]) && nb.every((v) => v === nb[0])) res[i] = nb[0];
+      if (nb.length < 4 || nb.some((v) => v === out[i])) continue;
+      const counts = new Map<number, number>();
+      for (const v of nb) counts.set(v, (counts.get(v) ?? 0) + 1);
+      const [best, k] = [...counts].sort((a, b) => b[1] - a[1])[0];
+      if (k >= 3) res[i] = best;
     }
   return res;
 }
