@@ -19,11 +19,19 @@ const rng = (seed: number) => {
 /** An oak: a short, stout trunk under a broad crown of a big mass and lumps round its upper rim. */
 export function oak(H: number, seed: number): Prim[] {
   const R = rng(seed),
-    lean = (R() - 0.5) * 0.06 * H,
-    cy = 0.6 * H,
-    rx = (0.4 + 0.06 * R()) * H,
-    ry = 0.28 * H,
-    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: cy, r0: 0.075 * H, r1: 0.045 * H, mat: "bark" }];
+    lean = (R() - 0.5) * 0.12 * H,
+    cy = (0.56 + 0.08 * R()) * H,
+    rx = (0.34 + 0.14 * R()) * H,
+    ry = (0.24 + 0.08 * R()) * H,
+    tw = (0.06 + 0.025 * R()) * H,
+    fork = cy - ry * 0.75,
+    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork, r0: tw, r1: tw * 0.75, mat: "bark" }];
+  // The trunk forks into two or three limbs that climb into the crown.
+  const limbs = 2 + Math.floor(R() * 2);
+  for (let i = 0; i < limbs; i++) {
+    const a = (i / (limbs - 1) - 0.5) * 1.3 + (R() - 0.5) * 0.3;
+    prims.push({ k: "trunk", x0: lean, x1: lean + Math.sin(a) * rx * 0.55, y0: fork - tw * 0.3, y1: fork + ry * 0.9, r0: tw * 0.62, r1: tw * 0.3, mat: "bark" });
+  }
   prims.push({ k: "ell", c: [lean, cy, 0], r: [rx, ry, rx * 0.8], mat: "foliage", leafy: true });
   const n = 4 + Math.floor(R() * 4);
   for (let i = 0; i < n; i++) {
@@ -80,7 +88,9 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
           if (Math.abs(px - P.x) >= r) return;
           const dx = px - P.x,
             z = Math.sqrt(r * r - dx * dx);
-          if (z > best) (best = z), (n = norm([dx / r, P.r0 / (P.y1 - P.y0), z / r])), (hit = idx);
+          // Each tier: its upper face turned to the sky (lit), its drooping foot turned down (dark).
+          const up = tier < 0.65 ? 0.9 : tier < 0.85 ? 0.1 : -0.9;
+          if (z > best) (best = z), (n = norm([dx / r, P.r0 / (P.y1 - P.y0) + up, z / r])), (hit = idx);
         } else {
           if (py < P.y0 || py > P.y1) return;
           const f = (py - P.y0) / (P.y1 - P.y0),
@@ -103,12 +113,20 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
         form = 0.22 + 0.78 * wrap(dot(n, SUN)),
         amt = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, Math.max(0, form))),
         relief = 0.22 + 0.78 * wrap(dot(m.n, SUN));
-      let l = form + (relief - form) * amt - m.ao * 0.28 * amt;
+      // Foliage: the masses' light first, the clusters' texture second.
+      const tex = P.mat === "foliage" ? 0.6 : 1;
+      let l = form + (relief - form) * amt * tex - m.ao * 0.28 * amt * tex;
+      // The crown's underside, out of the sun and shaded by the crown above it.
+      if (P.k === "ell") {
+        const v = (py - P.c[1]) / P.r[1];
+        if (v < -0.2) l -= 0.1 * Math.min(1, (-0.2 - v) / 0.6);
+      }
       // The crown's shade on the trunk under it.
       if (P.k === "trunk") {
         const crown = prims.find((q) => q.k === "ell" || q.k === "cone");
         const under = crown ? (crown.k === "ell" ? crown.c[1] - crown.r[1] : crown.y0) : 1e9;
-        if (py > under - 0.25 * (P.y1 - P.y0)) l -= 0.25 * Math.min(1, (py - (under - 0.25 * (P.y1 - P.y0))) / (0.25 * (P.y1 - P.y0)));
+        const reach = 0.18 * Hh;
+        if (py > under - reach) l -= 0.4 * Math.min(1, (py - (under - reach)) / reach);
       }
       shade[y * W + x] = Math.max(1, Math.min(7, Math.round(l * 6.2 + m.nudge * amt + 0.5)));
       which[y * W + x] = hit;
