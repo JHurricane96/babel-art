@@ -9,8 +9,8 @@ import { MATS, RAMPS, SUN, type V3, cells, dot, hex, norm, value3 } from "./mate
 // Individual trees a little warmer or cooler than others.
 MATS.foliageWarm = MATS.foliage;
 MATS.foliageCool = MATS.foliage;
-RAMPS.foliageWarm = ["#16282a", "#203f33", "#315835", "#4c7334", "#719232", "#a0b23a", "#d4d660"];
-RAMPS.foliageCool = ["#0d2330", "#14383a", "#1f503f", "#346b40", "#52863f", "#7aa245", "#acc464"];
+RAMPS.foliageWarm = ["#13232d", "#1d3b37", "#2d5438", "#486e37", "#6a8a38", "#93a647", "#c2c370"];
+RAMPS.foliageCool = ["#0b1f33", "#11343f", "#1b4c45", "#2f6745", "#4c8145", "#719c4e", "#a2ba72"];
 
 type Prim =
   | { k: "ell"; c: V3; r: V3; mat: string; leafy?: boolean }
@@ -71,9 +71,10 @@ export function oak(H: number, seed: number): Prim[] {
 /** A spruce: a narrow cone, its edge drooping in tiers, on a short trunk. */
 export function spruce(H: number, seed: number): Prim[] {
   const R = rng(seed);
+  // (No two alike: some slim, some broad, some shorter; the lowest tiers set higher on some.)
   return [
-    { k: "trunk", x0: 0, x1: 0, y0: 0, y1: 0.2 * H, r0: 0.035 * H, r1: 0.025 * H, mat: "bark" },
-    { k: "cone", x: 0, y0: (0.05 + 0.05 * R()) * H, y1: H, r0: (0.2 + 0.1 * R()) * H, mat: "needles", tiers: 6 + Math.floor(R() * 4) },
+    { k: "trunk", x0: 0, x1: 0, y0: 0, y1: (0.15 + 0.12 * R()) * H, r0: 0.035 * H, r1: 0.025 * H, mat: "bark" },
+    { k: "cone", x: 0, y0: (0.05 + 0.1 * R()) * H, y1: (0.85 + 0.15 * R()) * H, r0: (0.17 + 0.15 * R()) * H, mat: "needles", tiers: 5 + Math.floor(R() * 6) },
   ];
 }
 
@@ -100,6 +101,11 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
             e += (c.f1 - 0.35) * 0.35 * Math.min(1, e * 1.2);
           }
           if (e >= 1) return;
+          // Now and then the sky through the crown, near its rim.
+          if (P.leafy && e > 0.55 && e < 0.9) {
+            const hc = cells([px / 5, py / 5, 7], seed + idx * 3);
+            if (hc.id > 0.88 && hc.f1 < 0.32) return;
+          }
           const t = Math.sqrt(1 - Math.min(1, u * u + v * v)),
             z = P.c[2] + P.r[2] * t;
           if (z > best) (best = z), (n = norm([u / P.r[0], v / P.r[1], t / P.r[2]])), (hit = idx);
@@ -203,7 +209,7 @@ if (process.argv[1]?.endsWith("mtrees.ts")) {
     outFile = args.find((a) => !a.startsWith("--")) ?? "/tmp/mtrees.png",
     H = Number(args.find((a) => a.startsWith("--h="))?.split("=")[1] ?? 96),
     S = Number(args.find((a) => a.startsWith("--scale="))?.split("=")[1] ?? 4),
-    trees = [oak(H, 1), oak(H, 2), oak(H, 3), spruce(H, 1), spruce(H, 2)],
+    trees = [oak(H, 1), oak(H, 2), oak(H, 3), spruce(H, 1), spruce(H, 2), spruce(H, 5)],
     cw = Math.round(H * 1.6) + 4,
     ch = H + 6,
     W1 = cw * trees.length,

@@ -64,7 +64,7 @@ export function cells(p: V3, s: number) {
 export const hex = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 export const RAMPS: Record<string, string[]> = {
   // (Hue shifted: shadows toward teal, lights toward yellow.)
-  foliage: ["#10262b", "#183b35", "#265439", "#3f6f37", "#618d34", "#8eab3a", "#c4cf5a"],
+  foliage: ["#0e2130", "#16373a", "#22503d", "#3a6a3b", "#5a863b", "#83a145", "#b3bd6c"],
   needles: ["#0b1d26", "#122f31", "#1c4438", "#2b5a3d", "#427343", "#618c4b", "#8faa5d"],
   bark: ["#1d1617", "#2f2420", "#47362b", "#614a36", "#7b6143", "#977b55", "#b49a6c"],
   stone: ["#232631", "#353846", "#4b4e5a", "#646670", "#7f7f86", "#9c9a9c", "#bdb8b1"],
