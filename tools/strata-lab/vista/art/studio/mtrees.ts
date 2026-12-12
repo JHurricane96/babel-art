@@ -6,6 +6,12 @@
 import { png } from "../../harness/lib.mjs";
 import { MATS, RAMPS, SUN, type V3, cells, dot, hex, norm, value3 } from "./materials";
 
+// Individual trees a little warmer or cooler than others.
+MATS.foliageWarm = MATS.foliage;
+MATS.foliageCool = MATS.foliage;
+RAMPS.foliageWarm = ["#16282a", "#203f33", "#315835", "#4c7334", "#719232", "#a0b23a", "#d4d660"];
+RAMPS.foliageCool = ["#0d2330", "#14383a", "#1f503f", "#346b40", "#52863f", "#7aa245", "#acc464"];
+
 type Prim =
   | { k: "ell"; c: V3; r: V3; mat: string; leafy?: boolean }
   | { k: "cone"; x: number; y0: number; y1: number; r0: number; mat: string; tiers?: number }
@@ -20,25 +26,35 @@ const rng = (seed: number) => {
 export function oak(H: number, seed: number): Prim[] {
   const R = rng(seed),
     lean = (R() - 0.5) * 0.12 * H,
-    cy = (0.56 + 0.08 * R()) * H,
-    rx = (0.34 + 0.14 * R()) * H,
-    ry = (0.24 + 0.08 * R()) * H,
-    tw = (0.06 + 0.025 * R()) * H,
-    fork = cy - ry * 0.75,
-    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork, r0: tw, r1: tw * 0.75, mat: "bark" }];
-  // The trunk forks into two or three limbs that climb into the crown.
-  const limbs = 2 + Math.floor(R() * 2);
-  for (let i = 0; i < limbs; i++) {
-    const a = (i / (limbs - 1) - 0.5) * 1.3 + (R() - 0.5) * 0.3;
-    prims.push({ k: "trunk", x0: lean, x1: lean + Math.sin(a) * rx * 0.55, y0: fork - tw * 0.3, y1: fork + ry * 0.9, r0: tw * 0.62, r1: tw * 0.3, mat: "bark" });
-  }
-  prims.push({ k: "ell", c: [lean, cy, 0], r: [rx, ry, rx * 0.8], mat: "foliage", leafy: true });
-  const n = 4 + Math.floor(R() * 4);
+    // (An oak: short and stout, the crown wider than the tree is tall, low on the trunk.)
+    cy = (0.5 + 0.06 * R()) * H,
+    rx = (0.42 + 0.1 * R()) * H,
+    ry = (0.3 + 0.06 * R()) * H,
+    tw = (0.07 + 0.025 * R()) * H,
+    fork = cy - ry * 0.7,
+    tint = ["foliage", "foliageWarm", "foliageCool"][Math.floor(R() * 3)],
+    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork, r0: tw, r1: tw * 0.78, mat: "bark" }];
+  // The crown: three to five big clusters round the top of the trunk, overlapping but with gaps,
+  // each its own volume; a limb from the fork to each, seen in the gaps between them.
+  const n = 3 + Math.floor(R() * 3),
+    clusters: { c: V3; r: number }[] = [];
   for (let i = 0; i < n; i++) {
-    // Lumps round the upper rim and sides, uneven in size and spacing: no two crowns alike.
-    const a = Math.PI * (-0.1 + 1.2 * (i + R() * 0.8) / n),
-      s = (0.3 + 0.35 * R()) * ry;
-    prims.push({ k: "ell", c: [lean + Math.cos(a) * rx * 0.72, cy + Math.sin(a) * ry * 0.72, (R() - 0.3) * rx * 0.3], r: [s * 1.25, s, s * 1.1], mat: "foliage", leafy: true });
+    const t = n === 1 ? 0.5 : i / (n - 1),
+      a = Math.PI * (0.92 - 0.84 * t) + (R() - 0.5) * 0.35,
+      d = 0.55 + 0.25 * R(),
+      r = (0.42 + 0.22 * R()) * ry * (i === Math.floor(n / 2) ? 1.25 : 1);
+    clusters.push({ c: [lean + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d * 0.9 - ry * 0.1, (R() - 0.5) * rx * 0.4], r });
+  }
+  for (const k of clusters)
+    prims.push({ k: "trunk", x0: lean, x1: k.c[0], y0: fork - tw * 0.4, y1: k.c[1], r0: tw * 0.55, r1: tw * 0.25, mat: "bark" });
+  for (const k of clusters) {
+    prims.push({ k: "ell", c: k.c, r: [k.r * 1.3, k.r, k.r * 1.1], mat: tint, leafy: true });
+    // Two smaller lumps on its rim, so its outline isn't one smooth oval.
+    for (let j = 0; j < 2; j++) {
+      const a = R() * Math.PI * 2,
+        s2 = k.r * (0.45 + 0.2 * R());
+      prims.push({ k: "ell", c: [k.c[0] + Math.cos(a) * k.r * 0.95, k.c[1] + Math.sin(a) * k.r * 0.7, k.c[2] + k.r * 0.2], r: [s2 * 1.2, s2, s2], mat: tint, leafy: true });
+    }
   }
   return prims;
 }
@@ -84,12 +100,15 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
           // Tiers: the edge drooping out and back up again, wandering a little.
           const tier = P.tiers ? ((f * P.tiers + 0.3 * value3(px * 0.2, py * 0.1, 0, seed)) % 1) : 1,
             // (Each tier's edge reaching out at its foot, tucked in under the tier above.)
-            r = P.r0 * f * (0.68 + 0.32 * tier ** 0.7) * (0.92 + 0.16 * value3(px * 0.5, py * 0.5, 1, seed));
+            // (Each tier its own reach on each side: a spruce is never a ruled cone.)
+            ti = Math.floor(f * (P.tiers ?? 1)),
+            reachT = 0.82 + 0.3 * value3(ti * 3.1, Math.sign(px - P.x) * 5, 2, seed),
+            r = P.r0 * f * (0.68 + 0.32 * tier ** 0.7) * reachT * (0.94 + 0.12 * value3(px * 0.5, py * 0.5, 1, seed));
           if (Math.abs(px - P.x) >= r) return;
           const dx = px - P.x,
             z = Math.sqrt(r * r - dx * dx);
           // Each tier: its upper face turned to the sky (lit), its drooping foot turned down (dark).
-          const up = tier < 0.65 ? 0.9 : tier < 0.85 ? 0.1 : -0.9;
+          const up = tier < 0.65 ? 0.6 : tier < 0.85 ? 0.05 : -0.8;
           if (z > best) (best = z), (n = norm([dx / r, P.r0 / (P.y1 - P.y0) + up, z / r])), (hit = idx);
         } else {
           if (py < P.y0 || py > P.y1) return;
@@ -114,7 +133,7 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
         amt = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, Math.max(0, form))),
         relief = 0.22 + 0.78 * wrap(dot(m.n, SUN));
       // Foliage: the masses' light first, the clusters' texture second.
-      const tex = P.mat === "foliage" ? 0.6 : 1;
+      const tex = P.mat.startsWith("foliage") ? 0.6 : 1;
       let l = form + (relief - form) * amt * tex - m.ao * 0.28 * amt * tex;
       // The crown's underside, out of the sun and shaded by the crown above it.
       if (P.k === "ell") {
@@ -153,7 +172,7 @@ if (process.argv[1]?.endsWith("mtrees.ts")) {
     H = Number(args.find((a) => a.startsWith("--h="))?.split("=")[1] ?? 96),
     S = Number(args.find((a) => a.startsWith("--scale="))?.split("=")[1] ?? 4),
     trees = [oak(H, 1), oak(H, 2), oak(H, 3), spruce(H, 1), spruce(H, 2)],
-    cw = Math.round(H * 1.0) + 4,
+    cw = Math.round(H * 1.3) + 4,
     ch = H + 6,
     W1 = cw * trees.length,
     Wt = W1 + 8 + W1 * S,
