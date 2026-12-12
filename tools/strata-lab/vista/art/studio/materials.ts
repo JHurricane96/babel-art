@@ -70,6 +70,16 @@ export const RAMPS: Record<string, string[]> = {
   stone: ["#232631", "#353846", "#4b4e5a", "#646670", "#7f7f86", "#9c9a9c", "#bdb8b1"],
   moss: ["#1b2c1c", "#2a4122", "#3d5a27", "#56742b", "#729032", "#93ab3f", "#b9c65a"],
   sand: ["#5b4432", "#77593c", "#937246", "#ad8c53", "#c4a464", "#d9bd7b", "#ecd79a"],
+  // Birch: chalk white, cool grey in shade; its marks near black.
+  birch: ["#1e1d22", "#3b3a42", "#6e6d76", "#9d9ca2", "#c3c1c0", "#dddad2", "#f1eee3"],
+  // Beech: smooth silver-grey, faintly green in shade.
+  beech: ["#262a2c", "#3c4243", "#565c5b", "#727674", "#8f918b", "#adada3", "#cbc8bb"],
+  // Pine: grey-brown low down, warm orange high up (the ramp runs dark to the orange).
+  pine: ["#231915", "#3d2a20", "#5b3c28", "#7c5131", "#9c6a3b", "#bb8449", "#d6a25f"],
+  // Light, yellow-green leaves (birch, poplar).
+  foliageLight: ["#152a2c", "#1f4237", "#335c39", "#507838", "#76953a", "#a2b248", "#cfcf74"],
+  // Deep, glossy green (beech).
+  foliageDeep: ["#0b1d2b", "#123236", "#1b483a", "#2b613a", "#457b3a", "#6a9741", "#9cb565"],
 };
 
 /** A material: given the point on the surface (in px, 3D), the surface normal, and a seed, the normal
@@ -114,6 +124,29 @@ export const MATS: Record<string, Mat> = {
     return { n: m, ao: gap * 0.8, nudge: (stroke - 0.5) * 1.6 };
   },
   // Bark: vertical ridges, wandering, broken across now and then; furrows dark, ridge tops lit.
+  // Birch: white, with dark horizontal lenticels and black patches that grow toward the foot.
+  birch(p, n, s) {
+    const len = value3(p[0] * 0.25, p[1] * 1.6, p[2] * 0.25, s),
+      foot = Math.max(0, 1 - p[1] / 40),
+      patch = fbm([p[0] * 0.15, p[1] * 0.18, p[2] * 0.15], s + 3, 2);
+    let nudge = 0;
+    if (len > 0.7) nudge = -3; // a lenticel: a short dark dash across the trunk
+    if (patch < 0.3 + 0.45 * foot) nudge = -4; // dark rough bark, mostly low down
+    return { n, ao: 0, nudge };
+  },
+  // Beech: smooth, a faint mottle and the odd horizontal ring.
+  beech(p, n, s) {
+    const m = fbm([p[0] * 0.12, p[1] * 0.08, p[2] * 0.12], s, 2),
+      ring = value3(p[0] * 0.3, p[1] * 0.9, p[2] * 0.3, s + 5) > 0.82;
+    return { n, ao: 0, nudge: (m - 0.5) * 1.4 - (ring ? 1 : 0) };
+  },
+  // Pine: plates of bark separated by dark seams, warmer and smoother up the trunk.
+  pine(p, n, s) {
+    const c = cells([p[0] / 4, p[1] / 7, p[2] / 4], s),
+      seam = c.f2 - c.f1 < 0.12,
+      up = Math.min(1, p[1] / 70);
+    return { n, ao: seam ? 0.9 * (1 - up * 0.6) : 0, nudge: (c.id - 0.5) * 1.2 + up * 1.4 - 0.6 };
+  },
   bark(p, n, s) {
     const warp = fbm([p[0] * 0.08, p[1] * 0.05, p[2] * 0.08], s, 2) * 6,
       a = Math.atan2(p[2], p[0]) * 9 + warp,
