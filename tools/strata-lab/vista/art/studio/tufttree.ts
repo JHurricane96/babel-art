@@ -29,6 +29,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 // Screen space: x right, y DOWN, z toward the viewer. Light from the upper left, a little in front.
 const SUN = norm([-0.62, -0.62, 0.48]);
+const FILL = norm([0.75, -0.25, 0.6]); // sky light from the far side, faint
 
 type Lobe = { c: V3; r: number; k: number; w: number[] }; // k: how big its tufts are; w: its outline's wobble
 type Seg = { a: P2; b: P2; ra: number; rb: number; z: number; s0: number; root?: boolean }; // s0: length along the limb so far
@@ -64,7 +65,8 @@ export function tuftTree(H: number, seed: number) {
       len = (0.24 + 0.08 * R()) * H * (1 - 0.15 * Math.abs(Math.cos(a))),
       z = (i % 2 ? 1 : -1) * (0.3 + 0.7 * R()) * 0.1 * H,
       mid: P2 = [fork[0] + Math.sin(a) * len * 0.55, fork[1] - Math.cos(a) * len * 0.35 - 0.02 * H],
-      end: P2 = [fork[0] + Math.sin(a) * len, fork[1] - Math.cos(a) * len * 0.9 - 0.1 * H],
+      // (Outer limbs end lower, each by its own amount, so the crown's underside is no straight shelf.)
+      end: P2 = [fork[0] + Math.sin(a) * len, fork[1] - Math.cos(a) * len * 0.9 - 0.1 * H + Math.abs(Math.sin(a)) * (0.02 + 0.08 * R()) * H],
       rl = tw * (0.5 + 0.12 * R());
     segs.push({ a: fork, b: mid, ra: rl, rb: rl * 0.8, z: z * 0.5, s0: 0 });
     segs.push({ a: mid, b: end, ra: rl * 0.8, rb: rl * 0.5, z: z * 0.8, s0: len * 0.6 });
@@ -74,7 +76,8 @@ export function tuftTree(H: number, seed: number) {
     lobes.push({ c: [end[0], end[1] - r * 0.25, z], r, k: 1.0 + 0.35 * R(), w: [R() * 7, R() * 7] });
     const kids = 1 + Math.floor(R() * 2);
     for (let j = 0; j < kids; j++) {
-      const b = a + (R() - 0.5) * 2.2,
+      // (Side clumps of the outer limbs mostly hang outward and down.)
+      const b = a + (R() - 0.5) * 2.2 + Math.sign(a) * Math.abs(Math.sin(a)) * 1.1 * R(),
         rr = r * (0.5 + 0.25 * R()),
         kc: P2 = [end[0] + Math.sin(b) * r * 0.7, end[1] - r * 0.25 - Math.cos(b) * r * 0.6];
       // (Joined to its parent, and on a twig of its own: nothing floats.)
@@ -115,7 +118,9 @@ export function tuftTree(H: number, seed: number) {
       gx = (x - C[0]) / CR[0],
       gy = (y - C[1]) / CR[1],
       gn = norm([gx, gy, Math.sqrt(Math.max(0.05, 1 - Math.min(1, gx * gx + gy * gy)))]);
-    let l = 0.58 * dot(gn, SUN) + 0.42 * dot(ln, SUN);
+    let l = 0.64 * dot(gn, SUN) + 0.36 * dot(ln, SUN);
+    // (The shade side is not one flat dark: the open sky on the far side lights its rims a little.)
+    l += 0.16 * Math.max(0, dot(ln, FILL)) * Math.max(0, -dot(gn, SUN) + 0.2);
     // A clump nearer the viewer and toward the sun from here casts its shade on this one.
     for (const M of lobes) {
       if (M === L || M.c[2] <= L.c[2] + 1) continue;
@@ -153,13 +158,19 @@ export function tuftTree(H: number, seed: number) {
       }
     tufts.sort((a, b) => b[0] * 0.6 + b[1] - (a[0] * 0.6 + a[1]));
     for (const [tx, ty] of tufts) {
-      const sv = idx(lobeLight(L, tx, ty)) + (R() - 0.5) * 0.7,
+      const lt = lobeLight(L, tx, ty),
+        big = 0.7 + 0.65 * R() * R() + (R() < 0.08 ? 0.3 : 0), // mostly small, a few large
+        // (Now and then one tuft stands out of the mass and catches more light than its neighbours.)
+        sv = idx(lt) + (R() - 0.5) * 0.7 + (R() < 0.1 ? 1 : 0),
+        quiet = lt < 0.28 ? 0.55 : 1, // in deep shade the tufts merge into quiet dark shapes
+        // (The lowest tufts of a clump hang longer: its underside is a fringe, not a cut.)
+        hang = 1 + 0.5 * clamp(((ty - L.c[1]) / L.r - 0.45) / 0.5),
         // A tuft points out from the middle of its clump, and hangs.
         ang = Math.atan2((ty - L.c[1]) / L.r + 0.4, (tx - L.c[0]) / L.r) + (R() - 0.5) * 0.6,
         dx = Math.cos(ang),
         dy = Math.sin(ang),
-        Lt = (4.5 + 3 * R()) * k,
-        Wt = (1.6 + 0.8 * R()) * k,
+        Lt = (4.5 + 3 * R()) * k * big * hang,
+        Wt = (1.6 + 0.8 * R()) * k * Math.sqrt(big),
         side = -dy * SUN[0] + dx * SUN[1] > 0 ? 1 : -1, // which way across the tuft the sun is
         pix: [number, number, number][] = [],
         m = Math.ceil(Lt + 2);
@@ -173,7 +184,7 @@ export function tuftTree(H: number, seed: number) {
           // A teardrop: widest a third of the way along, drawn to a point.
           const w = Wt * Math.sin(Math.PI * Math.pow(Math.max(0.02, (u + 0.5) / (Lt + 0.5)), 0.62));
           if (Math.abs(v) > w) continue;
-          pix.push([xx, yy, v > w - 1.0 * k ? 1 : v < -(w - 0.9 * k) ? -1.1 : 0]);
+          pix.push([xx, yy, (v > w - 1.0 * k ? 1 : v < -(w - 0.9 * k) ? -1.1 : 0) * quiet]);
         }
       for (const [xx, yy] of pix) setLeaf(xx + 1, yy + 1, sv - 2.6, true); // its shadow on what is behind
       for (const [xx, yy, tone] of pix) setLeaf(xx, yy, sv + tone);
