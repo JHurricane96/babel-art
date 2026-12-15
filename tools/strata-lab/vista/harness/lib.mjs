@@ -1,6 +1,6 @@
 // What the harness's pieces share: where it keeps things, its ports, how Chromium draws, and a PNG
 // writer for checks that make pictures.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,5 +53,8 @@ export function png(path, w, h, rgba, scale = 1) {
   writeFileSync(path, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]));
   return path;
 }
+/** When the warm browser's own code (warm.mjs, lib.mjs) last changed: a server started before that
+ * is stale and run.mjs replaces it. */
+export const harnessCode = () => Math.max(...["warm.mjs", "lib.mjs"].map((f) => statSync(join(HERE, f)).mtimeMs));
 /** A path in the harness's output folder. */
 export const out = (name) => join(OUT, name);

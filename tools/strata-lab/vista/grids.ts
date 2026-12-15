@@ -127,11 +127,12 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         woods = k === KIND.FOREST || k === KIND.CONIFER,
         want = woods ? p < Math.min(0.24, dense * 2.6) * (0.35 + 0.65 * forest) : p < dense * 0.09;
       if (!want) continue;
-      const tk = pickTree(b, hash2(wc, wr, 17)),
+      const tk = pickTree(b, hash2(wc, wr, 17), x, z),
         jx = x + (hash2(wc, wr, 12) - 0.5) * cell * 0.9,
         jz = z + (hash2(wc, wr, 13) - 0.5) * cell * 0.9,
         [h0, h1] = TREE_KINDS[tk].h;
-      trees.push(jx, gh - 0.3, jz, h0 + (h1 - h0) * hash2(wc, wr, 15), tk, Math.floor(hash2(wc, wr, 16) * 3));
+      // (Which drawing: any of the kind's, main.ts takes it modulo how many it has.)
+      trees.push(jx, gh - 0.3, jz, h0 + (h1 - h0) * hash2(wc, wr, 15), tk, Math.floor(hash2(wc, wr, 16) * 720));
     }
   }
   return { gi, r0, r1, h, nrm, road, kind, trees: gi === 0 ? Float32Array.from(trees) : undefined };

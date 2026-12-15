@@ -16,6 +16,7 @@
 // how open it is to the sky, for moss, lichen or snow), so the renderer can colour each one its own
 // way. People are drawn in colour.
 import { type Order, before, colsFor, cut, kept, orderOf, vdc } from "./grow";
+import { recipeFor } from "./art";
 import { ROCK_KINDS } from "./rocks";
 import { type Img, type Part, type SlotDef, HERB_KINDS, PLANT_KINDS, TREE_NAMES, drawParts, indexMode, lastRamps } from "./sprites";
 
@@ -51,6 +52,9 @@ export interface Plan {
 export const SMALL = 12;
 export function planOf(def: SlotDef): Plan {
   const kind = def.name.split(" ")[0];
+  // Drawn from an artist's recipe (art/): trees and shrubs too grow by rows and columns of one
+  // drawing, not in parts (the parts come from the old drawing kit).
+  if (recipeFor(def.name) && (TREE_NAMES.includes(kind) || kind.startsWith("shrub"))) return { E: SMALL, T: 0, K: 256, N: 256, direct: false };
   // Trees, shrubs and rocks grow from one drawing by whole rows and columns (each height the one
   // below and a row or column more), so they never change their look as they grow; trees under 6 px
   // are drawn at their own size, the rest under SMALL px made by area. Grass, flowers and ferns are

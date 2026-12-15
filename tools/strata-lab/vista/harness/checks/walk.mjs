@@ -9,7 +9,8 @@
 //   run.mjs walk names="sage 0,shrub"   (or match=REGEX, or all=1)
 //                [flags=N] [side=0.6] [step=0.01] [variants=1: also mirrored, off to the side,
 //                and for cover only near tiles hold] [show=N events per sprite, default 4]
-export const page = "lab";
+// (art=1: with the artist's recipes, live or not.)
+export const page = (args) => (args.art ? "lab:art" : "lab");
 
 /** Where it fades by design (dithered, so its outline wavers there): within 1.5x its list's near
  * limit, past 85% of its far one, 425-525 m for cover only near tiles hold, and under 3 px. */

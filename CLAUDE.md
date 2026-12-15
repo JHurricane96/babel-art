@@ -38,3 +38,8 @@ The owner judges look and feel; bugs should not reach them. For any change to wh
 - **Then show the owner the change** in whatever view suits it (a studio sheet, the diorama, the
   sprite lab, the lookbook), for look and feel. They playtest once things look right in isolation.
   The look is the owner's call: never claim something looks good on the tester's word.
+
+## Sprite art
+
+How sprites look belongs to the sprite artist's session and lives in `tools/strata-lab/vista/art/`
+(its README is the whole interface). Change it only through that session or with the owner.

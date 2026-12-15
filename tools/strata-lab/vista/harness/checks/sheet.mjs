@@ -5,7 +5,8 @@
 //   (or match=REGEX)
 import { png } from "../lib.mjs";
 
-export const page = "lab";
+// (art=1: with the artist's recipes, live or not.)
+export const page = (args) => (args.art ? "lab:art" : "lab");
 
 export default async ({ page, args, out }) => {
   const names = await page.evaluate(() => window.vista.slotNames()),

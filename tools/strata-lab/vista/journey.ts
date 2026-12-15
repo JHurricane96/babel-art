@@ -250,15 +250,20 @@ export function planJourney(L: LandData): Journey {
   const raw: [number, number][] = cells.map((c) => [X(c), Z(c)]),
     coarse = resample(chaikin(raw, 3), 100),
     coarseAt = cumulativeOf(coarse),
-    stops = stopCells.map(({ place, cell: c }) => {
-      let best = 0,
-        bd = Infinity;
-      coarse.forEach(([x, z], i) => {
-        const d = Math.hypot(x - X(c), z - Z(c));
-        if (d < bd) (bd = d), (best = i);
-      });
-      return { ...place, at: coarseAt[best] };
-    });
+    // Each stop where the walk passes nearest it after the stop before (a walk that comes back
+    // near the start passed the last stop's spot once already, at the start).
+    stops: (Place & { at: number })[] = [];
+  let from = 0;
+  for (const { place, cell: c } of stopCells) {
+    let best = from,
+      bd = Infinity;
+    for (let i = from; i < coarse.length; i++) {
+      const d = Math.hypot(coarse[i][0] - X(c), coarse[i][1] - Z(c));
+      if (d < bd) (bd = d), (best = i);
+    }
+    stops.push({ ...place, at: coarseAt[best] });
+    from = best;
+  }
   return { coarse, coarseAt, stops };
 }
 

@@ -30,7 +30,9 @@ export default async ({ page, args, log }) => {
       moved = 0,
       big = 0,
       nearN = 0,
-      missing = 0;
+      missing = 0,
+      cuts = 0,
+      lastCam = null;
     const hist = {},
       ev = [];
     for (let f = 0; f < frames; f++) {
@@ -43,6 +45,12 @@ export default async ({ page, args, log }) => {
         rz = -Math.sin(c.yaw),
         pts = [],
         idx = [];
+      // (A cut, the camera somewhere else at once: nothing to compare with the frame before.)
+      if (lastCam && Math.hypot(c.x - lastCam.x, c.y - lastCam.y, c.z - lastCam.z) > 2) {
+        prev = new Map();
+        cuts++;
+      }
+      lastCam = c;
       for (let i = 0; i < cover.length; i += 6) {
         const ex = cover[i] - c.x,
           ez = cover[i + 2] - c.z,
@@ -90,11 +98,11 @@ export default async ({ page, args, log }) => {
       });
       prev = now;
     }
-    return { n, moved, big, hist, ev, nearN, missing, s: Math.round(v.state().s) };
+    return { n, moved, big, hist, ev, nearN, missing, cuts, s: Math.round(v.state().s) };
   }, frames);
   log(`from ${at} m to ${r.s} m, ${frames} frames, ${r.n} sprite-frames in view: the ground under a sprite moved 1 px or more ${r.moved} times (2 px or more ${r.big})`);
   log(`ground above a sprite's foot (px, rounded, -3..3): ${JSON.stringify(r.hist)}`);
   log(`bushes near enough to be drawn in parts: ${r.nearN} sprite-frames, ${r.missing} of them left out of the parts`);
   for (const e of r.ev.slice(0, args.show ?? 10)) log(JSON.stringify(e));
-  return { ok: r.big === 0 && r.missing === 0, moved: r.moved, big: r.big, missing: r.missing };
+  return { ok: r.big === 0 && r.missing === 0, moved: r.moved, big: r.big, missing: r.missing, cuts: r.cuts };
 };
