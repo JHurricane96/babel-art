@@ -16,7 +16,7 @@ const finer = (k: number) => (p: V3, n: V3, s: number) => MATS.foliage([p[0] * k
 MATS.foliageLight = finer(1.5); // birch, poplar: small leaves, fine and light
 MATS.foliageDeep = MATS.foliage; // beech
 MATS.foliagePine = finer(1.3);
-MATS.foliagePoplar = finer(1.6); // small leaves, darker than a birch's
+MATS.foliagePoplar = finer(1.15); // small leaves, darker than a birch's
 RAMPS.foliagePoplar = ["#0f2230", "#183a3b", "#25543d", "#3b6e3d", "#5a883f", "#80a24a", "#adbd6d"]; // pine: needle tufts
 RAMPS.foliagePine = RAMPS.needles;
 
@@ -112,7 +112,9 @@ function padCrown(R: () => number, o: Crown): Prim[] {
       x = E.c[0] + Math.cos(a) * E.r[0] * rr * flameW * (1 + (lobe ? 0 : (o.skew ?? 0)) * Math.sign(Math.cos(a))),
       y = E.c[1] + vy * E.r[1],
       side = Math.abs(x - E.c[0]) < E.r[0] * (o.cross ?? 0.12) * R() * 2 ? (R() < 0.5 ? -1 : 1) : Math.sign(x - E.c[0]),
-      L = (o.L[0] + (o.L[1] - o.L[0]) * R()) * (0.75 + 0.4 * rr),
+      // (Sprays at the rim are shorter and hang more: the outline tucks under, no shards stick out.)
+      rim = Math.max(0, (rr - 0.7) / 0.3),
+      L = (o.L[0] + (o.L[1] - o.L[0]) * R()) * (0.75 + 0.4 * rr) * (1 - 0.4 * rim),
       h = o.h[0] + (o.h[1] - o.h[0]) * R(),
       // (The spray's middle sits on the sampled point: its base is half a length back toward the trunk.)
       bx = x - side * L * (0.55 - 0.35 * (o.spread ?? 0.5)),
@@ -130,7 +132,7 @@ function padCrown(R: () => number, o: Crown): Prim[] {
         [tw.x0, tw.x1] = [bx, near[0]];
       }
     }
-    prims.push({ k: "pad", b, side, L, h, rise: o.rise + (R() - 0.5) * 0.2, droop: o.droop * (0.7 + 0.6 * R()), mat: o.mat, env, lobe });
+    prims.push({ k: "pad", b, side, L, h, rise: o.rise + (R() - 0.5) * 0.2, droop: o.droop * (0.7 + 0.6 * R()) * (1 + 0.8 * rim), mat: o.mat, env, lobe });
   }
   return prims;
 }
@@ -147,7 +149,7 @@ export function oak(H: number, seed: number): Prim[] {
     tint = ["foliage", "foliageWarm", "foliageCool"][Math.floor(R() * 3)];
   return [
     { k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork + tw, r0: tw, r1: tw * 0.7, mat: "bark", flare: 0.7 },
-    ...padCrown(R, { c: [lean, cy, 0], r: [rx, ry, rx * 0.7], n: 80 + Math.floor(R() * 20), L: [0.12 * H, 0.2 * H], h: [0.035 * H, 0.055 * H], rise: 0.1, droop: 0.35, mat: tint, bark: "bark", tx: lean, fork, tw: tw * 0.8, limbs: 4 + Math.floor(R() * 2), core: true, spread: 0.6, skew: (R() - 0.5) * 0.4, lobes: true }),
+    ...padCrown(R, { c: [lean, cy, 0], r: [rx, ry, rx * 0.7], n: 80 + Math.floor(R() * 20), L: [0.12 * H, 0.2 * H], h: [0.035 * H, 0.055 * H], rise: 0.1, droop: 0.35, mat: tint, bark: "bark", tx: lean, fork, tw: tw * 0.8, limbs: 3 + Math.floor(R() * 2), core: true, spread: 0.6, skew: (R() - 0.5) * 0.4, lobes: true }),
   ];
 }
 
@@ -159,7 +161,7 @@ export function birch(H: number, seed: number): Prim[] {
     fork = (0.28 + 0.18 * R()) * H,
     ry = ((0.95 - fork / H) / 2) * (0.92 + 0.08 * R()) * H,
     rx = (0.16 + 0.11 * R()) * H,
-    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork + ry * 1.7, r0: tw, r1: tw * 0.35, mat: "birch", flare: 0.4 }];
+    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork + ry * 1.7, r0: tw, r1: tw * 0.4, mat: "birch", flare: 0.6 }];
   // (Birches often grow in twos from one foot: a thinner stem leaning away, with its own crown.)
   if (R() < 0.5) {
     const l2 = -Math.sign(lean || 1) * (0.12 + 0.1 * R()) * H,
@@ -176,12 +178,14 @@ export function beech(H: number, seed: number): Prim[] {
   const R = rng(seed),
     tw = (0.042 + 0.012 * R()) * H,
     fork = (0.26 + 0.08 * R()) * H,
-    rx = (0.24 + 0.2 * R()) * H,
-    ry = (0.26 + 0.12 * R()) * H,
+    // (Three habits: tall and domed, wide and spreading, or with long sweeping lower boughs.)
+    habit = Math.floor(R() * 2),
+    rx = [0.25, 0.42, 0.34][habit] * (0.92 + 0.16 * R()) * H,
+    ry = [0.37, 0.25, 0.31][habit] * (0.92 + 0.16 * R()) * H,
     off = (R() - 0.5) * 0.12 * H;
   return [
     { k: "trunk", x0: 0, x1: off, y0: 0, y1: fork + tw, r0: tw, r1: tw * 0.7, mat: "beech", flare: 0.65 },
-    ...padCrown(R, { c: [off, fork + ry * 1.05, 0], r: [rx, ry, rx * 0.7], n: 90 + Math.floor(R() * 20), L: [0.11 * H, 0.17 * H], h: [0.03 * H, 0.045 * H], rise: 0.02, droop: 0.5, mat: "foliageDeep", bark: "beech", tx: off, fork, tw: tw * 0.8, limbs: 3 + Math.floor(R() * 3), core: true, spread: 0.5, skew: (R() - 0.5) * 0.6, lobes: true }),
+    ...padCrown(R, { c: [off, Math.min(fork + ry * (habit === 2 ? 0.85 : 1.05), 0.95 * H - ry), 0], r: [rx, ry, rx * 0.7], n: Math.round((90 + 20 * R()) * Math.sqrt((rx * ry) / (0.1 * H * H))), L: [0.11 * H, 0.17 * H], h: [0.03 * H, 0.045 * H], rise: habit === 2 ? -0.15 : 0.02, droop: habit === 2 ? 1.0 : 0.5, mat: "foliageDeep", bark: "beech", tx: off, fork, tw: tw * 0.8, limbs: 3 + Math.floor(R() * 3), core: true, spread: 0.5, skew: (R() - 0.5) * 0.6, lobes: true }),
   ];
 }
 
@@ -207,11 +211,12 @@ export function pine(H: number, seed: number): Prim[] {
       w = (0.09 + 0.05 * R() + 0.05 * t) * H,
       cx = along + side * (0.08 + 0.08 * R()) * H,
       // (A bough from the trunk out to the shelf, rising: seen under it.)
-      by = y - (0.05 + 0.04 * R()) * H,
+      sy = w * (0.36 + 0.12 * R()),
+      by = y - sy - (0.06 + 0.06 * R()) * H,
       bAlong = by < kneeY ? (kneeX * by) / kneeY : kneeX + ((lean - kneeX) * (by - kneeY)) / (top - 0.1 * H - kneeY);
     if (side) prims.push({ k: "trunk", x0: bAlong, x1: cx, y0: by, y1: y, r0: tw * 0.6, r1: tw * 0.4, mat: "pine" });
     // (Each shelf a low cushion, not a plate: domed on top, its sprays drooping at the rim.)
-    prims.push(...padCrown(R, { c: [cx, y, 0], r: [w, w * (0.36 + 0.12 * R()), w * 0.6], n: 26 + Math.floor(R() * 8), L: [0.06 * H, 0.1 * H], h: [0.026 * H, 0.036 * H], rise: 0.1, droop: 0.45, mat: "foliagePine", bark: "pine", tx: cx, fork: y - 0.03 * H, tw: tw * 0.55, limbs: 3, core: true, spread: 0.55, skew: (R() - 0.5) * 0.5, limbW: 0.8 }));
+    prims.push(...padCrown(R, { c: [cx, y, 0], r: [w, sy, w * 0.6], n: 26 + Math.floor(R() * 8), L: [0.06 * H, 0.1 * H], h: [0.026 * H, 0.036 * H], rise: 0.1, droop: 0.45, mat: "foliagePine", bark: "pine", tx: cx, fork: y - 0.03 * H, tw: tw * 0.55, limbs: 3, core: true, spread: 0.55, skew: (R() - 0.5) * 0.5, limbW: 0.001 }));
   }
   return prims;
 }
@@ -225,7 +230,7 @@ export function poplar(H: number, seed: number): Prim[] {
     lean = (R() - 0.5) * 0.08 * H;
   return [
     { k: "trunk", x0: 0, x1: lean * 0.4, y0: 0, y1: 0.4 * H, r0: tw, r1: tw * 0.6, mat: "bark", flare: 0.5 },
-    ...padCrown(R, { c: [lean * 0.5, 0.95 * H - ry, 0], r: [rx, ry, rx * 0.8], n: Math.round((170 + 30 * R()) * (rx / (0.11 * H))), L: [0.045 * H, 0.07 * H], h: [0.03 * H, 0.04 * H], rise: 0.9, droop: 0.2, flame: true, mat: "foliagePoplar", bark: "bark", tx: 0, fork: 0.2 * H, tw: tw * 0.7, limbs: 4, core: false, spread: 0.2, cross: 1.5, limbW: 0.25, skew: (R() - 0.5) * 0.4 }),
+    ...padCrown(R, { c: [lean * 0.5, 0.95 * H - ry, 0], r: [rx, ry, rx * 0.8], n: Math.round((170 + 30 * R()) * (rx / (0.11 * H))), L: [0.045 * H, 0.07 * H], h: [0.03 * H, 0.04 * H], rise: 0.9, droop: 0.2, flame: true, mat: "foliagePoplar", bark: "bark", tx: 0, fork: 0.2 * H, tw: tw * 0.7, limbs: 4, core: false, spread: 0.2, cross: 1.5, limbW: 0.001, skew: (R() - 0.5) * 0.4 }),
   ];
 }
 
@@ -360,12 +365,16 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
       }
       // The crown's shade on the trunk under it.
       if (P.k === "trunk") {
+        // (Wood is round: its lit side and its shadow side split clearly.)
+        l = 0.5 + (l - 0.5) * 1.35;
         const crown = prims.find((q) => q.k === "ell" || q.k === "cone" || q.k === "core" || q.k === "pad");
         const under = !crown ? 1e9 : crown.k === "ell" || crown.k === "core" ? crown.c[1] - crown.r[1] : crown.k === "cone" ? crown.y0 : crown.env.c[1] - crown.env.r[1];
         const reach = 0.18 * Hh;
-        if (py > under - reach) l -= 0.4 * Math.min(1, (py - (under - reach)) / reach);
+        // (A pine's crown is thin and high: its upper trunk stays lit, the orange showing.)
+        const dim = P.mat === "pine" ? 0.12 : 0.4;
+        if (py > under - reach) l -= dim * Math.min(1, (py - (under - reach)) / reach);
         // Limbs inside the crown: in its deep shade, seen as dark shapes, not pale wire.
-        if (!P.flare && P.y0 > 0) l -= 0.25 * Math.min(1, Math.max(0, (py - under) / (0.08 * Hh)));
+        if (!P.flare && P.y0 > 0 && P.mat !== "pine") l -= 0.25 * Math.min(1, Math.max(0, (py - under) / (0.08 * Hh)));
         // The foot, in the grass and its own shadow.
         if (P.flare) l -= 0.22 * Math.max(0, 1 - py / (P.r0 * 1.6));
       }
@@ -425,6 +434,55 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
       const [b, k] = [...counts].sort((a, c) => c[1] - a[1])[0];
       if (k >= 4) out[i] = b;
     }
+  // Specks: a pixel whose material differs from at least 7 of its 8 neighbours, which share one
+  // material, becomes that material (bark glimpsed through leaves reads as a stray dot).
+  for (let y = 1; y < Hh - 1; y++)
+    for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      if (!out[i] || which[i] < 0) continue;
+      const counts = new Map<string, number[]>();
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const j = i + dy * W + dx;
+          if ((!dx && !dy) || !out[j] || which[j] < 0) continue;
+          const m = prims[which[j]].mat;
+          if (m === prims[which[i]].mat) continue;
+          (counts.get(m) ?? counts.set(m, []).get(m)!).push(j);
+        }
+      for (const js of counts.values())
+        if (js.length >= 7) {
+          out[i] = out[js[0]];
+          which[i] = which[js[0]];
+        }
+    }
+  // One piece: any bit of foliage not joined to the tree (8-connected) is dropped, never left floating.
+  const comp = new Int32Array(W * Hh).fill(-1),
+    sizes: number[] = [];
+  for (let i0 = 0; i0 < W * Hh; i0++) {
+    if (!out[i0] || comp[i0] >= 0) continue;
+    const id = sizes.length,
+      stack = [i0];
+    comp[i0] = id;
+    let n = 0;
+    while (stack.length) {
+      const i = stack.pop()!,
+        x = i % W,
+        y = (i - x) / W;
+      n++;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx,
+            yy = y + dy,
+            j = yy * W + xx;
+          if (xx < 0 || yy < 0 || xx >= W || yy >= Hh || !out[j] || comp[j] >= 0) continue;
+          comp[j] = id;
+          stack.push(j);
+        }
+    }
+    sizes.push(n);
+  }
+  const main = sizes.indexOf(Math.max(...sizes));
+  for (let i = 0; i < W * Hh; i++) if (out[i] && comp[i] !== main) (out[i] = 0), (which[i] = -1);
   return { shade: out, which };
 }
 
