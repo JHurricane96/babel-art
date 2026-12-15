@@ -46,7 +46,7 @@ export function tuftTree(H: number, seed: number) {
   const segs: Seg[] = [],
     lobes: Lobe[] = [],
     tw = (0.05 + 0.015 * R()) * H,
-    lean = (R() - 0.5) * 0.14 * H,
+    lean = (R() < 0.5 ? -1 : 1) * (0.05 + 0.06 * R()) * H,
     forkY = (0.56 + 0.06 * R()) * H,
     foot: P2 = [cx - lean * 0.5, H - 1],
     knee: P2 = [cx - lean * 0.5 + lean * 0.9, H * 0.8],
@@ -55,8 +55,18 @@ export function tuftTree(H: number, seed: number) {
   segs.push({ a: [foot[0], H + tw], b: [foot[0], H * 0.92], ra: tw * 1.7, rb: tw * 1.12, z: 0, s0: 0, root: true });
   // (Roots: one out to each side, running into the ground.)
   for (const sd of [-1, 1]) segs.push({ a: [foot[0] + sd * tw * 0.5, H * 0.93], b: [foot[0] + sd * tw * (2.4 + 0.8 * R()), H + tw * 0.3], ra: tw * 0.75, rb: tw * 0.4, z: 0.02 * sd, s0: 0 });
-  segs.push({ a: [foot[0], H * 0.92], b: knee, ra: tw * 1.12, rb: tw * 0.95, z: 0, s0: H * 0.07 });
-  segs.push({ a: knee, b: fork, ra: tw * 0.95, rb: tw * 0.8, z: 0, s0: H * 0.2 });
+  // (One smooth bend from the foot through the knee to the fork: a curve, never an elbow.)
+  {
+    const p0: P2 = [foot[0], H * 0.92],
+      n = 6;
+    let prev = p0;
+    for (let i = 1; i <= n; i++) {
+      const t = i / n,
+        q: P2 = [(1 - t) ** 2 * p0[0] + 2 * t * (1 - t) * knee[0] + t * t * fork[0], (1 - t) ** 2 * p0[1] + 2 * t * (1 - t) * knee[1] + t * t * fork[1]];
+      segs.push({ a: prev, b: q, ra: tw * (1.12 - 0.32 * ((i - 1) / n)), rb: tw * (1.12 - 0.32 * t), z: 0, s0: H * (0.07 + 0.33 * ((i - 1) / n)) });
+      prev = q;
+    }
+  }
   // Limbs: fanned from the fork, each out first and then up, ending in a clump.
   const nL = 4 + Math.floor(R() * 2);
   for (let i = 0; i < nL; i++) {
@@ -66,7 +76,7 @@ export function tuftTree(H: number, seed: number) {
       z = (i % 2 ? 1 : -1) * (0.3 + 0.7 * R()) * 0.1 * H,
       mid: P2 = [fork[0] + Math.sin(a) * len * 0.55, fork[1] - Math.cos(a) * len * 0.35 - 0.02 * H],
       // (Outer limbs end lower, each by its own amount, so the crown's underside is no straight shelf.)
-      end: P2 = [fork[0] + Math.sin(a) * len, fork[1] - Math.cos(a) * len * 0.9 - 0.1 * H + Math.abs(Math.sin(a)) * (0.02 + 0.08 * R()) * H],
+      end: P2 = [fork[0] + Math.sin(a) * len, fork[1] - Math.cos(a) * len * 0.9 - 0.1 * H + Math.abs(Math.sin(a)) * (0.02 + 0.05 * R()) * H],
       rl = tw * (0.5 + 0.12 * R());
     segs.push({ a: fork, b: mid, ra: rl, rb: rl * 0.8, z: z * 0.5, s0: 0 });
     segs.push({ a: mid, b: end, ra: rl * 0.8, rb: rl * 0.5, z: z * 0.8, s0: len * 0.6 });
@@ -87,7 +97,7 @@ export function tuftTree(H: number, seed: number) {
   }
   // A crowning clump over the fork, toward the viewer.
   const rt = (0.21 + 0.04 * R()) * H; // the biggest mass of the crown
-  lobes.push({ c: [fork[0] + (R() - 0.5) * 0.1 * H, fork[1] - 0.3 * H, 0.12 * H], r: rt, k: 1.35, w: [R() * 7, R() * 7] });
+  lobes.push({ c: [fork[0] + (R() - 0.5) * 0.1 * H, fork[1] - 0.2 * H - rt * 0.75, 0.12 * H], r: rt, k: 1.35, w: [R() * 7, R() * 7] });
   // Keep the whole crown inside the picture.
   const topMost = Math.min(...lobes.map((l) => l.c[1] - l.r)) - 7 * u1;
   if (topMost < 0) for (const l of lobes) l.c[1] -= topMost;
@@ -126,7 +136,7 @@ export function tuftTree(H: number, seed: number) {
       if (M === L || M.c[2] <= L.c[2] + 1) continue;
       for (const d of [0.25, 0.6]) {
         if (inLobe(M, x - SUN[0] * M.r * d, y - SUN[1] * M.r * d)) {
-          l -= 0.2;
+          l -= 0.11;
           break;
         }
       }
