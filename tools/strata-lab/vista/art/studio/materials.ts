@@ -73,7 +73,7 @@ export const RAMPS: Record<string, string[]> = {
   // Birch: chalk white, cool grey in shade; its marks near black.
   birch: ["#1e1d22", "#3b3a42", "#6e6d76", "#9d9ca2", "#c3c1c0", "#dddad2", "#f1eee3"],
   // Beech: smooth silver-grey, faintly green in shade.
-  beech: ["#262a2c", "#3c4243", "#565c5b", "#727674", "#8f918b", "#adada3", "#cbc8bb"],
+  beech: ["#1f2224", "#33393a", "#4a514e", "#62695f", "#7f8475", "#9fa08f", "#c0bda9"],
   // Pine: grey-brown low down, warm orange high up (the ramp runs dark to the orange).
   pine: ["#231915", "#3d2a20", "#5b3c28", "#7c5131", "#9c6a3b", "#bb8449", "#d6a25f"],
   // Light, yellow-green leaves (birch, poplar).
@@ -138,7 +138,11 @@ export const MATS: Record<string, Mat> = {
   beech(p, n, s) {
     const m = fbm([p[0] * 0.12, p[1] * 0.08, p[2] * 0.12], s, 2),
       ring = value3(p[0] * 0.3, p[1] * 0.9, p[2] * 0.3, s + 5) > 0.82;
-    return { n, ao: 0, nudge: (m - 0.5) * 1.4 - (ring ? 1 : 0) };
+    // (Vertical streaks of lichen and the odd dark scar: smooth, but not a plain cylinder.)
+    const streak = value3(p[0] * 0.9, p[1] * 0.06, p[2] * 0.9, s + 8);
+    // (And the bole's slight flutes: shallow ridges running up it.)
+    const flute = Math.sin(Math.atan2(n[0], n[2]) * 7 + value3(p[1] * 0.05, 0, 0, s) * 3) * 0.6;
+    return { n: norm([n[0] + flute * 0.25, n[1], n[2]]), ao: 0, nudge: (m - 0.5) * 2.4 + (streak - 0.5) * 1.6 - (ring ? 1.4 : 0) };
   },
   // Pine: plates of bark separated by dark seams, warmer and smoother up the trunk.
   pine(p, n, s) {
