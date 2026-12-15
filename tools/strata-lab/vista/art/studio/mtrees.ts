@@ -16,15 +16,19 @@ const finer = (k: number) => (p: V3, n: V3, s: number) => MATS.foliage([p[0] * k
 MATS.foliageLight = finer(1.5); // birch, poplar: small leaves, fine and light
 MATS.foliageDeep = MATS.foliage; // beech
 MATS.foliagePine = finer(1.3);
-MATS.foliagePoplar = finer(1.15); // small leaves, darker than a birch's
+MATS.foliagePoplar = finer(0.95); // small leaves, darker than a birch's
 RAMPS.foliagePoplar = ["#0f2230", "#183a3b", "#25543d", "#3b6e3d", "#5a883f", "#80a24a", "#adbd6d"]; // pine: needle tufts
-RAMPS.foliagePine = RAMPS.needles;
+// (Pine needles: cooler and bluer than any broadleaf.)
+RAMPS.foliagePine = ["#0a1c2a", "#10303a", "#184640", "#255c48", "#387352", "#558c5f", "#7fa878"];
+// (Oak: deep, a little olive.)
+RAMPS.foliageOak = ["#101f24", "#18332f", "#244a31", "#365f2f", "#4f7631", "#718f3c", "#9aa95e"];
+MATS.foliageOak = MATS.foliage;
 
 type Prim =
   | { k: "ell"; c: V3; r: V3; mat: string; leafy?: boolean }
   // A spray: a shelf of leaves on a twig, reaching out to one side, drooping at its tip, its edge in
   // tufts; lit on top, dark underneath. `env` is the crown it belongs to, for the crown's own light.
-  | { k: "pad"; b: V3; side: number; L: number; h: number; rise: number; droop: number; mat: string; env: { c: V3; r: V3 }; lobe?: { c: V3; r: V3 } }
+  | { k: "pad"; b: V3; side: number; L: number; h: number; rise: number; droop: number; mat: string; env: { c: V3; r: V3 }; lobe?: { c: V3; r: V3 }; ew?: number }
   // The crown's dark inside, seen through the gaps between sprays.
   | { k: "core"; c: V3; r: V3; mat: string }
   | { k: "cone"; x: number; y0: number; y1: number; r0: number; mat: string; tiers?: number }
@@ -64,6 +68,7 @@ type Crown = {
   skew?: number; // -1..1: one side of the crown reaching further than the other
   cross?: number; // 0..1: how far from the axis sprays may still point either way
   limbW?: number; // limb thickness, times tw
+  envW?: number; // how much the crown's own volume sets a spray's light (default 0.55)
   flame?: boolean; // a flame-shaped envelope: widest a third of the way up, tapering to a point
   lobes?: boolean; // group the sprays into big clumps, one at each limb's end and one on top
 };
@@ -132,7 +137,7 @@ function padCrown(R: () => number, o: Crown): Prim[] {
         [tw.x0, tw.x1] = [bx, near[0]];
       }
     }
-    prims.push({ k: "pad", b, side, L, h, rise: o.rise + (R() - 0.5) * 0.2, droop: o.droop * (0.7 + 0.6 * R()) * (1 + 0.8 * rim), mat: o.mat, env, lobe });
+    prims.push({ k: "pad", b, side, L, h, rise: o.rise + (R() - 0.5) * 0.2, droop: o.droop * (0.7 + 0.6 * R()) * (1 + 0.8 * rim), mat: o.mat, env, lobe, ew: o.envW });
   }
   return prims;
 }
@@ -146,7 +151,7 @@ export function oak(H: number, seed: number): Prim[] {
     rx = (0.4 + 0.12 * R()) * H,
     ry = (0.26 + 0.06 * R()) * H,
     cy = fork + ry * (0.95 + 0.2 * R()),
-    tint = ["foliage", "foliageWarm", "foliageCool"][Math.floor(R() * 3)];
+    tint = ["foliageOak", "foliageOak", "foliageWarm"][Math.floor(R() * 3)];
   return [
     { k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork + tw, r0: tw, r1: tw * 0.7, mat: "bark", flare: 0.7 },
     ...padCrown(R, { c: [lean, cy, 0], r: [rx, ry, rx * 0.7], n: 80 + Math.floor(R() * 20), L: [0.12 * H, 0.2 * H], h: [0.035 * H, 0.055 * H], rise: 0.1, droop: 0.35, mat: tint, bark: "bark", tx: lean, fork, tw: tw * 0.8, limbs: 3 + Math.floor(R() * 2), core: true, spread: 0.6, skew: (R() - 0.5) * 0.4, lobes: true }),
@@ -157,11 +162,11 @@ export function oak(H: number, seed: number): Prim[] {
 export function birch(H: number, seed: number): Prim[] {
   const R = rng(seed),
     lean = (R() - 0.5) * 0.2 * H,
-    tw = (0.032 + 0.012 * R()) * H,
+    tw = (0.038 + 0.012 * R()) * H,
     fork = (0.28 + 0.18 * R()) * H,
     ry = ((0.95 - fork / H) / 2) * (0.92 + 0.08 * R()) * H,
     rx = (0.16 + 0.11 * R()) * H,
-    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork + ry * 1.7, r0: tw, r1: tw * 0.4, mat: "birch", flare: 0.6 }];
+    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork + ry * 1.7, r0: tw, r1: tw * 0.3, mat: "birch", flare: 0.6 }];
   // (Birches often grow in twos from one foot: a thinner stem leaning away, with its own crown.)
   if (R() < 0.5) {
     const l2 = -Math.sign(lean || 1) * (0.12 + 0.1 * R()) * H,
@@ -169,7 +174,7 @@ export function birch(H: number, seed: number): Prim[] {
     prims.push({ k: "trunk", x0: tw * 0.3, x1: l2, y0: 0, y1: top2, r0: tw * 0.75, r1: tw * 0.3, mat: "birch" });
     prims.push(...padCrown(R, { c: [l2 * 0.85, top2 - ry * 0.55, -rx * 0.3], r: [rx * 0.6, ry * 0.6, rx * 0.5], n: 35, L: [0.06 * H, 0.1 * H], h: [0.02 * H, 0.03 * H], rise: -0.05, droop: 0.6, mat: "foliageLight", bark: "birch", tx: l2 * 0.6, fork: top2 * 0.6, tw: tw * 0.6, limbs: 2, core: true, spread: 0.8 }));
   }
-  prims.push(...padCrown(R, { c: [lean, fork + ry * 1.12, 0], r: [rx, ry, rx * 0.7], n: Math.round((70 + 30 * R()) * (rx / (0.22 * H))), L: [0.07 * H, 0.11 * H], h: [0.022 * H, 0.032 * H], rise: -0.05 - 0.15 * R(), droop: 0.45 + 0.4 * R(), mat: "foliageLight", bark: "birch", tx: lean * 0.6, fork, tw: tw * 0.8, limbs: 3, core: true, spread: 0.8, skew: (R() - 0.5) * 0.6, lobes: true, limbW: 1.4 }));
+  prims.push(...padCrown(R, { c: [lean, fork + ry * 1.3, 0], r: [rx, ry, rx * 0.7], n: Math.round((70 + 30 * R()) * (rx / (0.22 * H))), L: [0.07 * H, 0.11 * H], h: [0.022 * H, 0.032 * H], rise: -0.05 - 0.15 * R(), droop: 0.45 + 0.4 * R(), mat: "foliageLight", bark: "birch", tx: lean * 0.6, fork, tw: tw * 0.8, limbs: 3, core: true, spread: 0.8, skew: (R() - 0.5) * 0.6, lobes: true, limbW: 1.4 }));
   return prims;
 }
 
@@ -202,12 +207,13 @@ export function pine(H: number, seed: number): Prim[] {
       { k: "trunk", x0: kneeX, x1: lean, y0: kneeY, y1: top - 0.1 * H, r0: tw * 0.78, r1: tw * 0.32, mat: "pine" },
     ];
   // Two to four flat shelves, each a cluster of sprays round a limb tip.
-  const shelves = 3 + Math.floor(R() * 3);
+  const shelves = 3 + Math.floor(R() * 3),
+    start = R() < 0.5 ? 0 : 1;
   for (let i = 0; i < shelves; i++) {
     const t = shelves === 1 ? 1 : i / (shelves - 1),
       y = top - 0.06 * H - (1 - t) * (0.13 + 0.05 * R()) * H * (shelves - 1),
       along = y < kneeY ? (kneeX * y) / kneeY : kneeX + ((lean - kneeX) * (y - kneeY)) / (top - 0.1 * H - kneeY),
-      side = i === shelves - 1 ? 0 : R() < 0.5 ? 1 : -1,
+      side = i === shelves - 1 ? 0 : (i + start) % 2 ? 1 : -1,
       w = (0.09 + 0.05 * R() + 0.05 * t) * H,
       cx = along + side * (0.08 + 0.08 * R()) * H,
       // (A bough from the trunk out to the shelf, rising: seen under it.)
@@ -230,7 +236,7 @@ export function poplar(H: number, seed: number): Prim[] {
     lean = (R() - 0.5) * 0.08 * H;
   return [
     { k: "trunk", x0: 0, x1: lean * 0.4, y0: 0, y1: 0.4 * H, r0: tw, r1: tw * 0.6, mat: "bark", flare: 0.5 },
-    ...padCrown(R, { c: [lean * 0.5, 0.95 * H - ry, 0], r: [rx, ry, rx * 0.8], n: Math.round((170 + 30 * R()) * (rx / (0.11 * H))), L: [0.045 * H, 0.07 * H], h: [0.03 * H, 0.04 * H], rise: 0.9, droop: 0.2, flame: true, mat: "foliagePoplar", bark: "bark", tx: 0, fork: 0.2 * H, tw: tw * 0.7, limbs: 4, core: false, spread: 0.2, cross: 1.5, limbW: 0.001, skew: (R() - 0.5) * 0.4 }),
+    ...padCrown(R, { c: [lean * 0.5, 0.95 * H - ry, 0], r: [rx, ry, rx * 1.1], n: Math.round((170 + 30 * R()) * (rx / (0.11 * H))), L: [0.045 * H, 0.07 * H], h: [0.03 * H, 0.04 * H], rise: 0.9, droop: 0.2, flame: true, mat: "foliagePoplar", bark: "bark", tx: 0, fork: 0.2 * H, tw: tw * 0.7, limbs: 4, core: false, spread: 0.2, cross: 1.5, limbW: 0.001, envW: 0.8, skew: (R() - 0.5) * 0.4 }),
   ];
 }
 
@@ -352,7 +358,7 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
             // (Where a clump meets the next, deep in the crease: shade.)
             crease = Math.max(0, Math.min(1, (lu * lu + lv * lv - 0.55) / 0.45));
           l = 0.2 * l + 0.55 * lf + 0.25 * cf - 0.26 * crease * (lv < 0.3 ? 1 : 0.4);
-        } else l = 0.45 * l + 0.55 * cf;
+        } else l = (1 - (P.ew ?? 0.55)) * l + (P.ew ?? 0.55) * cf;
         // (Sprays deep in the crown, behind others, in its shade.)
         l -= 0.3 * Math.max(0, Math.min(1, -P.b[2] / (E.r[2] * 0.6)));
       }

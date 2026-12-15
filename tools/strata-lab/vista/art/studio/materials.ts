@@ -77,7 +77,7 @@ export const RAMPS: Record<string, string[]> = {
   // Pine: grey-brown low down, warm orange high up (the ramp runs dark to the orange).
   pine: ["#231915", "#3d2a20", "#5b3c28", "#7c5131", "#9c6a3b", "#bb8449", "#d6a25f"],
   // Light, yellow-green leaves (birch, poplar).
-  foliageLight: ["#142a2e", "#1d4239", "#2e5b3b", "#48763b", "#6a923e", "#8fac4c", "#b8c46e"],
+  foliageLight: ["#172b28", "#24443a", "#395f3a", "#56793a", "#7a953c", "#a1b04a", "#c9c870"],
   // Deep, glossy green (beech).
   foliageDeep: ["#0b1d2b", "#123236", "#1b483a", "#2b613a", "#457b3a", "#6a9741", "#9cb565"],
 };
