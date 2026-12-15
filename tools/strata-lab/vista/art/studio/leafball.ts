@@ -25,7 +25,7 @@ const rng = (seed: number) => {
 const SUN = norm([-0.62, -0.62, 0.48]);
 
 // Dark to light. The hue turns as it climbs: blue-black, deep green, leaf green, yellow.
-export const LEAF = ["#07141a", "#0d2620", "#153b24", "#215425", "#357024", "#528a24", "#7ba42a", "#a6bc36", "#cdd060"];
+export const LEAF = ["#07141a", "#0d2620", "#153b24", "#215425", "#357024", "#4f8528", "#739c30", "#98b040", "#bcc466"];
 export const WOOD = ["#150c14", "#27151f", "#3f2327", "#5a372b", "#775033", "#946d44", "#b39062"];
 
 type Ball = { c: V3; r: number };

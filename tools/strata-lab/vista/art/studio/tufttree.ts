@@ -51,7 +51,9 @@ export function tuftTree(H: number, seed: number) {
     knee: P2 = [cx - lean * 0.5 + lean * 0.9, H * 0.8],
     fork: P2 = [cx + lean * 0.4, forkY];
   // The trunk: a flared foot, then two leaning lengths.
-  segs.push({ a: [foot[0], H + tw], b: [foot[0], H * 0.92], ra: tw * 2.3, rb: tw * 1.12, z: 0, s0: 0, root: true });
+  segs.push({ a: [foot[0], H + tw], b: [foot[0], H * 0.92], ra: tw * 1.7, rb: tw * 1.12, z: 0, s0: 0, root: true });
+  // (Roots: one out to each side, running into the ground.)
+  for (const sd of [-1, 1]) segs.push({ a: [foot[0] + sd * tw * 0.5, H * 0.93], b: [foot[0] + sd * tw * (2.4 + 0.8 * R()), H + tw * 0.3], ra: tw * 0.75, rb: tw * 0.4, z: 0.02 * sd, s0: 0 });
   segs.push({ a: [foot[0], H * 0.92], b: knee, ra: tw * 1.12, rb: tw * 0.95, z: 0, s0: H * 0.07 });
   segs.push({ a: knee, b: fork, ra: tw * 0.95, rb: tw * 0.8, z: 0, s0: H * 0.2 });
   // Limbs: fanned from the fork, each out first and then up, ending in a clump.
@@ -67,18 +69,22 @@ export function tuftTree(H: number, seed: number) {
     segs.push({ a: fork, b: mid, ra: rl, rb: rl * 0.8, z: z * 0.5, s0: 0 });
     segs.push({ a: mid, b: end, ra: rl * 0.8, rb: rl * 0.5, z: z * 0.8, s0: len * 0.6 });
     // Its clump, and one or two smaller ones beside it.
-    const r = (0.15 + 0.045 * R()) * H;
+    // (Unequal on purpose: the outer limbs carry smaller clumps, and no two the same.)
+    const r = (0.1 + 0.07 * R() + 0.03 * (1 - Math.abs(2 * t - 1))) * H;
     lobes.push({ c: [end[0], end[1] - r * 0.25, z], r, k: 1.0 + 0.35 * R(), w: [R() * 7, R() * 7] });
     const kids = 1 + Math.floor(R() * 2);
     for (let j = 0; j < kids; j++) {
       const b = a + (R() - 0.5) * 2.2,
-        rr = r * (0.6 + 0.2 * R());
-      lobes.push({ c: [end[0] + Math.sin(b) * r * 0.85, end[1] - r * 0.25 - Math.cos(b) * r * 0.7, z + (R() - 0.3) * 0.06 * H], r: rr, k: 0.85 + 0.3 * R(), w: [R() * 7, R() * 7] });
+        rr = r * (0.5 + 0.25 * R()),
+        kc: P2 = [end[0] + Math.sin(b) * r * 0.7, end[1] - r * 0.25 - Math.cos(b) * r * 0.6];
+      // (Joined to its parent, and on a twig of its own: nothing floats.)
+      segs.push({ a: end, b: kc, ra: rl * 0.45, rb: rl * 0.3, z: z * 0.8, s0: len });
+      lobes.push({ c: [kc[0], kc[1], z + (R() - 0.3) * 0.06 * H], r: rr, k: 0.7 + 0.3 * R(), w: [R() * 7, R() * 7] });
     }
   }
   // A crowning clump over the fork, toward the viewer.
-  const rt = (0.17 + 0.03 * R()) * H;
-  lobes.push({ c: [fork[0] + (R() - 0.5) * 0.1 * H, fork[1] - 0.3 * H, 0.12 * H], r: rt, k: 1.25, w: [R() * 7, R() * 7] });
+  const rt = (0.21 + 0.04 * R()) * H; // the biggest mass of the crown
+  lobes.push({ c: [fork[0] + (R() - 0.5) * 0.1 * H, fork[1] - 0.3 * H, 0.12 * H], r: rt, k: 1.35, w: [R() * 7, R() * 7] });
   // Keep the whole crown inside the picture.
   const topMost = Math.min(...lobes.map((l) => l.c[1] - l.r)) - 7 * u1;
   if (topMost < 0) for (const l of lobes) l.c[1] -= topMost;
@@ -100,7 +106,7 @@ export function tuftTree(H: number, seed: number) {
 
   // ---------- light ----------
   const N = LEAF.length,
-    idx = (l: number) => 0.7 + (N - 2.1) * Math.pow(l, 1.1);
+    idx = (l: number) => 0.7 + (N - 2.5) * Math.pow(l, 1.15);
   /** Light on a clump at a point: the crown's facing, the clump's own facing, and shade cast by clumps in front. */
   const lobeLight = (L: Lobe, x: number, y: number): number => {
     const dx = (x - L.c[0]) / L.r,
@@ -109,7 +115,7 @@ export function tuftTree(H: number, seed: number) {
       gx = (x - C[0]) / CR[0],
       gy = (y - C[1]) / CR[1],
       gn = norm([gx, gy, Math.sqrt(Math.max(0.05, 1 - Math.min(1, gx * gx + gy * gy)))]);
-    let l = 0.42 * dot(gn, SUN) + 0.58 * dot(ln, SUN);
+    let l = 0.58 * dot(gn, SUN) + 0.42 * dot(ln, SUN);
     // A clump nearer the viewer and toward the sun from here casts its shade on this one.
     for (const M of lobes) {
       if (M === L || M.c[2] <= L.c[2] + 1) continue;
@@ -209,7 +215,10 @@ export function tuftTree(H: number, seed: number) {
   };
   const order: ({ z: number; lobe: Lobe } | { z: number; seg: Seg })[] = [...lobes.map((lobe) => ({ z: lobe.c[2], lobe })), ...segs.map((seg) => ({ z: seg.z - 0.01, seg }))];
   order.sort((a, b) => a.z - b.z);
-  for (const o of order) "lobe" in o ? paintLobe(o.lobe) : paintSeg(o.seg);
+  // (All the wood first, then the clumps back to front: a limb shows in the gaps and under the
+  // crown, and never lies across the leaves in front of it.)
+  for (const o of order) if ("seg" in o) paintSeg(o.seg);
+  for (const o of order) if ("lobe" in o) paintLobe(o.lobe);
   return { W, H, shade, kind };
 }
 
