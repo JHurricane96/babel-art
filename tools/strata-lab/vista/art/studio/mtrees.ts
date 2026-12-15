@@ -22,6 +22,11 @@ RAMPS.foliagePine = RAMPS.needles;
 
 type Prim =
   | { k: "ell"; c: V3; r: V3; mat: string; leafy?: boolean }
+  // A spray: a shelf of leaves on a twig, reaching out to one side, drooping at its tip, its edge in
+  // tufts; lit on top, dark underneath. `env` is the crown it belongs to, for the crown's own light.
+  | { k: "pad"; b: V3; side: number; L: number; h: number; rise: number; droop: number; mat: string; env: { c: V3; r: V3 } }
+  // The crown's dark inside, seen through the gaps between sprays.
+  | { k: "core"; c: V3; r: V3; mat: string }
   | { k: "cone"; x: number; y0: number; y1: number; r0: number; mat: string; tiers?: number }
   | { k: "trunk"; x0: number; x1: number; y0: number; y1: number; r0: number; r1: number; mat: string; flare?: number };
 
@@ -29,52 +34,6 @@ const rng = (seed: number) => {
   let s = seed * 9301 + 49297;
   return () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
 };
-
-/** An oak: a short, stout trunk under a broad crown of a big mass and lumps round its upper rim. */
-export function oak(H: number, seed: number): Prim[] {
-  const R = rng(seed),
-    // (No two alike in build: lean, how low the crown sits, how wide, how thick the trunk.)
-    lean = (R() - 0.5) * 0.22 * H,
-    // (An oak: short and stout, the crown wider than the tree is tall, low on the trunk.)
-    cy = (0.46 + 0.12 * R()) * H,
-    rx = (0.34 + 0.2 * R()) * H,
-    ry = (0.26 + 0.1 * R()) * H,
-    tw = (0.06 + 0.035 * R()) * H,
-    fork = cy - ry * (0.55 + 0.3 * R()),
-    tint = ["foliage", "foliageWarm", "foliageCool"][Math.floor(R() * 3)],
-    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork, r0: tw, r1: tw * 0.66, mat: "bark", flare: 0.7 }];
-  // The crown: three to five big clusters round the top of the trunk, overlapping but with gaps,
-  // each its own volume; a limb from the fork to each, seen in the gaps between them.
-  const n = 3 + Math.floor(R() * 3),
-    clusters: { c: V3; r: number }[] = [];
-  for (let i = 0; i < n; i++) {
-    const t = n === 1 ? 0.5 : i / (n - 1),
-      // (Spread round from one side, down a little lower on the sides, so the underside is ragged.)
-      a = Math.PI * (1.05 - 1.1 * t) + (R() - 0.5) * 0.45,
-      d = 0.55 + 0.2 * R(),
-      // (Big enough to overlap its neighbours: a crown, not balls on sticks.)
-      r = (0.5 + 0.16 * R()) * ry * (i === Math.floor(n / 2) ? 1.2 : 1) * (n <= 3 ? 1.12 : 1);
-    clusters.push({ c: [lean + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d * 0.9 - ry * 0.1, (R() - 0.5) * rx * 0.4], r });
-  }
-  // Each limb leaves the trunk at its own height (lower for the outer ones), thicker for a bigger
-  // cluster, tapering as it climbs.
-  for (const k of clusters) {
-    const out = Math.abs(k.c[0] - lean) / rx,
-      y0 = fork - tw * (0.2 + 1.6 * out * R()),
-      f = Math.max(0, Math.min(1, y0 / fork));
-    prims.push({ k: "trunk", x0: lean * f, x1: k.c[0], y0, y1: k.c[1], r0: tw * (0.35 + 0.5 * (k.r / ry)), r1: tw * 0.22, mat: "bark" });
-  }
-  for (const k of clusters) {
-    prims.push({ k: "ell", c: k.c, r: [k.r * 1.3, k.r, k.r * 1.1], mat: tint, leafy: true });
-    // Two smaller lumps on its rim, so its outline isn't one smooth oval.
-    for (let j = 0; j < 2; j++) {
-      const a = R() * Math.PI * 2,
-        s2 = k.r * (0.45 + 0.2 * R());
-      prims.push({ k: "ell", c: [k.c[0] + Math.cos(a) * k.r * 0.95, k.c[1] + Math.sin(a) * k.r * 0.7, k.c[2] + k.r * 0.2], r: [s2 * 1.2, s2, s2], mat: tint, leafy: true });
-    }
-  }
-  return prims;
-}
 
 /** A spruce: a narrow cone, its edge drooping in tiers, on a short trunk. */
 export function spruce(H: number, seed: number): Prim[] {
@@ -86,128 +45,146 @@ export function spruce(H: number, seed: number): Prim[] {
   ];
 }
 
-/** Crown clusters joined by limbs to a trunk: shared by the broadleaves. */
-function crown(prims: Prim[], R: () => number, o: { tx: number; fork: number; tw: number; ks: { c: V3; r: V3 }[]; mat: string; lumps: number; bark: string }) {
-  for (const k of o.ks) {
-    const y0 = o.fork - o.tw * (0.2 + 1.4 * R()) * Math.min(1, Math.abs(k.c[0] - o.tx) / (o.tw * 4));
-    prims.push({ k: "trunk", x0: o.tx, x1: k.c[0], y0, y1: k.c[1], r0: o.tw * 0.55, r1: o.tw * 0.2, mat: o.bark });
-  }
-  for (const k of o.ks) {
-    prims.push({ k: "ell", c: k.c, r: k.r, mat: o.mat, leafy: true });
-    for (let j = 0; j < o.lumps; j++) {
-      const a = R() * Math.PI * 2,
-        s2 = k.r[1] * (0.45 + 0.2 * R());
-      prims.push({ k: "ell", c: [k.c[0] + Math.cos(a) * k.r[0] * 0.8, k.c[1] + Math.sin(a) * k.r[1] * 0.75, k.c[2] + k.r[2] * 0.2], r: [s2 * 1.2, s2, s2], mat: o.mat, leafy: true });
-    }
-  }
-}
+type Crown = {
+  c: V3; // centre of the crown
+  r: V3; // its half-sizes
+  n: number; // sprays
+  L: [number, number]; // spray length range
+  h: [number, number]; // spray thickness range
+  rise: number; // how a spray climbs as it reaches out (negative: hangs)
+  droop: number; // how its tip falls
+  mat: string;
+  bark: string;
+  tx: number; // trunk top
+  fork: number;
+  tw: number; // trunk radius at the fork
+  limbs: number;
+  core?: boolean;
+  spread?: number; // 0..1: how much the sprays reach out of the envelope
+};
 
-/** A birch: a slender white trunk, slightly leaning, under a light, loose, open crown of small clumps. */
-export function birch(H: number, seed: number): Prim[] {
-  const R = rng(seed),
-    lean = (R() - 0.5) * 0.16 * H,
-    tw = (0.028 + 0.01 * R()) * H,
-    top = (0.94 + 0.05 * R()) * H,
-    base = (0.3 + 0.1 * R()) * H,
-    prims: Prim[] = [{ k: "trunk", x0: 0, x1: lean, y0: 0, y1: top - 0.08 * H, r0: tw, r1: tw * 0.35, mat: "birch", flare: 0.4 }],
-    ks: { c: V3; r: V3 }[] = [];
-  // Many small clumps up a narrow oval, loosely: the sky shows between them.
-  const n = 10 + Math.floor(R() * 5);
-  for (let i = 0; i < n; i++) {
-    const t = (i + R() * 0.8) / n,
-      y = base + (top - base) * (0.12 + 0.76 * t),
-      half = Math.sin(Math.PI * (0.15 + 0.85 * t)) * (0.2 + 0.05 * R()) * H,
-      x = lean * (y / top) + (R() < 0.5 + Math.sign(lean) * 0.2 ? 1 : -1) * half * (0.3 + 0.75 * R()),
-      r = (0.055 + 0.035 * R()) * H;
-    // (Birch twigs hang: each clump a little longer than tall, drooping at its outer end.)
-    ks.push({ c: [x, y, (R() - 0.5) * 0.15 * H], r: [r * 1.35, r * 0.85, r] });
+/** A crown of sprays: limbs from the fork, twigs from the limbs, a spray on each twig. */
+function padCrown(R: () => number, o: Crown): Prim[] {
+  const prims: Prim[] = [],
+    env = { c: o.c, r: o.r };
+  // Limbs: from the fork up and out to points half way to the crown's edge.
+  const tips: V3[] = [];
+  for (let i = 0; i < o.limbs; i++) {
+    const t = o.limbs === 1 ? 0.5 : i / (o.limbs - 1),
+      a = Math.PI * (0.92 - 0.84 * t) + (R() - 0.5) * 0.3,
+      d = 0.45 + 0.25 * R(),
+      tip: V3 = [o.c[0] + Math.cos(a) * o.r[0] * d, o.c[1] + Math.sin(a) * o.r[1] * d, (R() - 0.5) * o.r[2] * 0.4];
+    tips.push(tip);
+    prims.push({ k: "trunk", x0: o.tx, x1: tip[0], y0: o.fork - o.tw * R(), y1: tip[1], r0: o.tw * 0.6, r1: o.tw * 0.28, mat: o.bark });
   }
-  crown(prims, R, { tx: lean * 0.5, fork: base + 0.05 * H, tw: tw * 0.9, ks, mat: "foliageLight", lumps: 0, bark: "birch" });
+  if (o.core) prims.push({ k: "core", c: [o.c[0], o.c[1] - o.r[1] * 0.05, -o.r[2] * 0.6], r: [o.r[0] * 0.62, o.r[1] * 0.6, o.r[2] * 0.5], mat: o.mat });
+  // Sprays: scattered through the envelope, each reaching outward from the middle, on a twig from
+  // the nearest limb tip.
+  for (let i = 0; i < o.n; i++) {
+    const a = Math.PI * 2 * R(),
+      rr = Math.sqrt(0.1 + 0.9 * R()),
+      x = o.c[0] + Math.cos(a) * o.r[0] * rr,
+      y = o.c[1] + Math.sin(a) * o.r[1] * rr,
+      side = Math.abs(x - o.c[0]) < o.r[0] * 0.12 ? (R() < 0.5 ? -1 : 1) : Math.sign(x - o.c[0]),
+      L = (o.L[0] + (o.L[1] - o.L[0]) * R()) * (0.75 + 0.4 * rr),
+      h = o.h[0] + (o.h[1] - o.h[0]) * R(),
+      // (The spray's middle sits on the sampled point: its base is half a length back toward the trunk.)
+      bx = x - side * L * (0.55 - 0.35 * (o.spread ?? 0.5)),
+      // (Outer sprays in front, inner ones behind: the crown is round.)
+      z = o.r[2] * (Math.sqrt(Math.max(0, 1 - rr * rr)) * (R() < 0.75 ? 1 : -0.6) + (R() - 0.5) * 0.3),
+      b: V3 = [bx, y, z];
+    let near = tips[0];
+    for (const t of tips) if (Math.hypot(t[0] - bx, t[1] - y) < Math.hypot(near[0] - bx, near[1] - y)) near = t;
+    prims.push({ k: "trunk", x0: near[0], x1: bx, y0: Math.min(near[1], y), y1: Math.max(near[1], y) + 0.01, r0: o.tw * 0.22, r1: o.tw * 0.14, mat: o.bark });
+    // (A trunk prim runs bottom to top; flip the ends when the twig climbs downward.)
+    if (near[1] > y) {
+      const tw = prims[prims.length - 1] as Extract<Prim, { k: "trunk" }>;
+      [tw.x0, tw.x1] = [bx, near[0]];
+    }
+    prims.push({ k: "pad", b, side, L, h, rise: o.rise + (R() - 0.5) * 0.2, droop: o.droop * (0.7 + 0.6 * R()), mat: o.mat, env });
+  }
   return prims;
 }
 
-/** A beech: a smooth grey trunk, taller than an oak's, under a tall, dense, rounded crown. */
+/** An oak: a short, stout trunk; heavy limbs reaching out more than up; a broad crown of wide, level sprays. */
+export function oak(H: number, seed: number): Prim[] {
+  const R = rng(seed),
+    lean = (R() - 0.5) * 0.12 * H,
+    tw = (0.065 + 0.025 * R()) * H,
+    fork = (0.26 + 0.08 * R()) * H,
+    rx = (0.4 + 0.12 * R()) * H,
+    ry = (0.26 + 0.06 * R()) * H,
+    cy = fork + ry * (0.95 + 0.2 * R()),
+    tint = ["foliage", "foliageWarm", "foliageCool"][Math.floor(R() * 3)];
+  return [
+    { k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork + tw, r0: tw, r1: tw * 0.7, mat: "bark", flare: 0.7 },
+    ...padCrown(R, { c: [lean, cy, 0], r: [rx, ry, rx * 0.7], n: 80 + Math.floor(R() * 20), L: [0.12 * H, 0.2 * H], h: [0.035 * H, 0.055 * H], rise: 0.1, droop: 0.35, mat: tint, bark: "bark", tx: lean, fork, tw: tw * 0.8, limbs: 4 + Math.floor(R() * 2), core: true, spread: 0.6 }),
+  ];
+}
+
+/** A birch: a slender white trunk, a narrow open crown of small sprays hanging from fine twigs. */
+export function birch(H: number, seed: number): Prim[] {
+  const R = rng(seed),
+    lean = (R() - 0.5) * 0.14 * H,
+    tw = (0.026 + 0.01 * R()) * H,
+    fork = (0.36 + 0.08 * R()) * H,
+    ry = (0.3 + 0.04 * R()) * H,
+    rx = (0.2 + 0.07 * R()) * H;
+  return [
+    { k: "trunk", x0: 0, x1: lean, y0: 0, y1: fork + ry * 1.7, r0: tw, r1: tw * 0.35, mat: "birch", flare: 0.4 },
+    ...padCrown(R, { c: [lean, fork + ry * 0.95, 0], r: [rx, ry, rx * 0.7], n: 95 + Math.floor(R() * 20), L: [0.07 * H, 0.11 * H], h: [0.022 * H, 0.032 * H], rise: -0.05, droop: 0.55, mat: "foliageLight", bark: "birch", tx: lean * 0.6, fork, tw: tw * 0.8, limbs: 3, core: true, spread: 0.8 }),
+  ];
+}
+
+/** A beech: a smooth grey trunk; a tall, dense, domed crown of layered sprays, the lowest sweeping down. */
 export function beech(H: number, seed: number): Prim[] {
   const R = rng(seed),
     tw = (0.042 + 0.012 * R()) * H,
-    fork = (0.3 + 0.06 * R()) * H,
-    cy = (0.56 + 0.1 * R()) * H,
-    rx = (0.24 + 0.18 * R()) * H,
-    ry = (0.28 + 0.1 * R()) * H,
-    prims: Prim[] = [{ k: "trunk", x0: 0, x1: 0, y0: 0, y1: fork + 0.05 * H, r0: tw, r1: tw * 0.7, mat: "beech", flare: 0.35 }],
-    ks: { c: V3; r: V3 }[] = [];
-  // A big mass and clusters round it, close together: one crown, its outline lumpy, not puffs.
-  const off = (R() - 0.5) * 0.12 * H;
-  ks.push({ c: [off, cy, 0], r: [rx * 0.8, ry * 0.8, rx * 0.6] });
-  const n = 5 + Math.floor(R() * 3);
-  for (let i = 0; i < n; i++) {
-    const a = Math.PI * (1.12 - 1.24 * (i / (n - 1))) + (R() - 0.5) * 0.3,
-      r = (0.36 + 0.1 * R()) * ry;
-    ks.push({ c: [off + Math.cos(a) * rx * (0.5 + 0.25 * R()), cy + Math.sin(a) * ry * (0.45 + 0.3 * R()) - 0.04 * H, rx * 0.15], r: [r * 1.2, r, r] });
-  }
-  crown(prims, R, { tx: 0, fork, tw, ks, mat: "foliageDeep", lumps: 1, bark: "beech" });
-  return prims;
+    fork = (0.26 + 0.08 * R()) * H,
+    rx = (0.28 + 0.12 * R()) * H,
+    ry = (0.3 + 0.06 * R()) * H,
+    off = (R() - 0.5) * 0.08 * H;
+  return [
+    { k: "trunk", x0: 0, x1: off, y0: 0, y1: fork + tw, r0: tw, r1: tw * 0.7, mat: "beech", flare: 0.35 },
+    ...padCrown(R, { c: [off, fork + ry * 1.05, 0], r: [rx, ry, rx * 0.7], n: 90 + Math.floor(R() * 20), L: [0.11 * H, 0.17 * H], h: [0.03 * H, 0.045 * H], rise: 0.02, droop: 0.5, mat: "foliageDeep", bark: "beech", tx: off, fork, tw: tw * 0.8, limbs: 4, core: true, spread: 0.5 }),
+  ];
 }
 
-/** A Scots pine: a tall bare trunk, orange up high, under a high, flat-topped crown of a few flat shelves. */
+/** A Scots pine: a tall bare trunk, orange up high, bending once; a few flat sprays high up on limbs. */
 export function pine(H: number, seed: number): Prim[] {
   const R = rng(seed),
     lean = (R() < 0.5 ? -1 : 1) * (0.06 + 0.14 * R()) * H,
     tw = (0.035 + 0.012 * R()) * H,
     top = (0.86 + 0.12 * R()) * H,
-    base = (0.45 + 0.17 * R()) * H,
-    // (A pine's trunk is never ruled straight: it bends once, part way up.)
     kneeY = (0.35 + 0.2 * R()) * H,
     kneeX = -lean * (0.2 + 0.3 * R()),
     prims: Prim[] = [
       { k: "trunk", x0: 0, x1: kneeX, y0: 0, y1: kneeY + tw, r0: tw, r1: tw * 0.8, mat: "pine", flare: 0.5 },
       { k: "trunk", x0: kneeX, x1: lean, y0: kneeY, y1: top - 0.1 * H, r0: tw * 0.8, r1: tw * 0.5, mat: "pine" },
-    ],
-    ks: { c: V3; r: V3 }[] = [];
-  const along = (y: number) => (y < kneeY ? (kneeX * y) / kneeY : kneeX + ((lean - kneeX) * (y - kneeY)) / (top - 0.1 * H - kneeY));
-  // Flat shelves, each off to one side of the trunk, the top one widest and flattest.
-  const n = 2 + Math.floor(R() * 3);
-  for (let i = 0; i < n; i++) {
-    const t = n === 1 ? 1 : i / (n - 1),
-      y = base + (top - base - 0.06 * H) * t,
-      w = (0.13 + 0.07 * R() + 0.06 * t) * H,
-      side = i === n - 1 ? Math.sign(lean) * 0.05 * H : (R() < 0.5 ? 1 : -1) * (0.1 + 0.12 * R()) * H;
-    ks.push({ c: [Math.min(Math.max(along(y), -1e9), 1e9) + side, y, (R() - 0.5) * 0.1 * H], r: [w, w * (0.36 + 0.1 * R()), w * 0.7] });
-  }
-  // Each pad on its own limb from the trunk below it, climbing out.
-  for (const k of ks) {
-    const y0 = k.c[1] - 0.06 * H;
-    prims.push({ k: "trunk", x0: along(y0), x1: k.c[0], y0, y1: k.c[1] - k.r[1] * 0.3, r0: tw * 0.45, r1: tw * 0.25, mat: "pine" });
-  }
-  for (const k of ks) {
-    prims.push({ k: "ell", c: k.c, r: k.r, mat: "foliagePine", leafy: true });
-    for (let j = 0; j < 2; j++) {
-      const a = R() * Math.PI * 2,
-        s2 = k.r[1] * (0.6 + 0.2 * R());
-      prims.push({ k: "ell", c: [k.c[0] + Math.cos(a) * k.r[0] * 0.7, k.c[1] + Math.sin(a) * k.r[1] * 0.5, k.c[2] + k.r[2] * 0.2], r: [s2 * 1.6, s2, s2], mat: "foliagePine", leafy: true });
-    }
+    ];
+  // Two to four flat shelves, each a cluster of sprays round a limb tip.
+  const shelves = 2 + Math.floor(R() * 3);
+  for (let i = 0; i < shelves; i++) {
+    const t = shelves === 1 ? 1 : i / (shelves - 1),
+      y = top - 0.06 * H - (1 - t) * (0.16 + 0.1 * R()) * H * shelves * 0.5,
+      along = y < kneeY ? (kneeX * y) / kneeY : kneeX + ((lean - kneeX) * (y - kneeY)) / (top - 0.1 * H - kneeY),
+      side = i === shelves - 1 ? 0 : R() < 0.5 ? 1 : -1,
+      w = (0.12 + 0.06 * R() + 0.04 * t) * H,
+      cx = along + side * (0.08 + 0.08 * R()) * H;
+    prims.push(...padCrown(R, { c: [cx, y, 0], r: [w, w * 0.28, w * 0.6], n: 16 + Math.floor(R() * 6), L: [0.07 * H, 0.11 * H], h: [0.028 * H, 0.04 * H], rise: 0.05, droop: 0.2, mat: "foliagePine", bark: "pine", tx: along, fork: y - 0.06 * H, tw: tw * 0.55, limbs: 2, core: false, spread: 0.6 }));
   }
   return prims;
 }
 
-/** A Lombardy poplar: a narrow column of upswept clumps, bottom to top. */
+/** A Lombardy poplar: a narrow flame of short sprays all sweeping upward, close to the trunk. */
 export function poplar(H: number, seed: number): Prim[] {
   const R = rng(seed),
     tw = (0.035 + 0.01 * R()) * H,
-    w = (0.11 + 0.04 * R()) * H,
-    prims: Prim[] = [{ k: "trunk", x0: 0, x1: 0, y0: 0, y1: 0.4 * H, r0: tw, r1: tw * 0.6, mat: "bark", flare: 0.5 }],
-    ks: { c: V3; r: V3 }[] = [];
-  const n = 11 + Math.floor(R() * 4);
-  for (let i = 0; i < n; i++) {
-    const t = i / (n - 1),
-      y = (0.2 + 0.7 * t) * H,
-      // (A flame: widest a third of the way up, tapering to a point.)
-      half = w * Math.min(1, (t + 0.25) / 0.55) * (1 - t) ** 0.7 * 1.2 + 0.015 * H,
-      r = half * (0.55 + 0.25 * R());
-    ks.push({ c: [(i % 2 ? 1 : -1) * half * (0.25 + 0.3 * R()), y, (R() - 0.5) * w * 0.3], r: [r, r * 1.9, r] });
-  }
-  crown(prims, R, { tx: 0, fork: 0.25 * H, tw: tw * 0.7, ks, mat: "foliagePoplar", lumps: 1, bark: "bark" });
-  return prims;
+    rx = (0.1 + 0.03 * R()) * H;
+  return [
+    { k: "trunk", x0: 0, x1: 0, y0: 0, y1: 0.85 * H, r0: tw, r1: tw * 0.3, mat: "bark", flare: 0.5 },
+    ...padCrown(R, { c: [0, 0.56 * H, 0], r: [rx, 0.38 * H, rx * 0.8], n: 110 + Math.floor(R() * 20), L: [0.05 * H, 0.08 * H], h: [0.02 * H, 0.03 * H], rise: 1.2, droop: 0.15, mat: "foliagePoplar", bark: "bark", tx: 0, fork: 0.2 * H, tw: tw * 0.7, limbs: 4, core: true, spread: 0.4 }),
+  ];
 }
 
 /** Light a scene of forms in its materials; returns shade indices and which material each pixel is. */
@@ -241,6 +218,35 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
           const t = Math.sqrt(1 - Math.min(1, u * u + v * v)),
             z = P.c[2] + P.r[2] * t;
           if (z > best) (best = z), (n = norm([u / P.r[0], v / P.r[1], t / P.r[2]])), (hit = idx);
+        } else if (P.k === "pad") {
+          const sx = (px - P.b[0]) * P.side,
+            ty = py - P.b[1];
+          if (sx < -P.h * 0.4 || sx > P.L * 1.3) return;
+          const q = Math.max(0, sx) / P.L,
+            t = ty - (sx * P.rise - P.droop * P.L * q * q),
+            sd = seed + idx * 13;
+          // A ragged tip: the spray's reach varies across it, in fingers.
+          const tipL = P.L * (0.78 + 0.4 * value3(t / 1.8, 3.3, 9, sd));
+          if (sx > tipL) return;
+          const qq = Math.min(1, Math.max(0, sx) / tipL),
+            prof = Math.sin(Math.PI * (0.14 + 0.86 * qq)) ** 0.55,
+            // Its edges in tufts, pointing out along the spray, and hanging below it.
+            top = P.h * prof * (0.75 + 0.6 * value3(sx / 2.3, t / 6, 3, sd)),
+            bot = P.h * 0.6 * prof * (0.55 + 0.9 * value3(sx / 1.9, t / 5, 5, sd));
+          if (t > top || t < -bot) return;
+          const f = (t + bot) / (top + bot),
+            bulge = Math.sqrt(Math.max(0, 1 - (2 * f - 1) ** 2)),
+            z = P.b[2] + P.h * 0.8 * bulge;
+          // Its top turned to the sky, its hanging underside turned down, its tip turned out.
+          const ny = f > 0.55 ? 0.6 : f > 0.3 ? 0.05 : -1.3;
+          if (z > best) (best = z), (n = norm([0.45 * P.side * qq, ny, 0.55 + 0.5 * bulge])), (hit = idx);
+        } else if (P.k === "core") {
+          const u = (px - P.c[0]) / P.r[0],
+            v = (py - P.c[1]) / P.r[1],
+            e = u * u + v * v + (value3(px / 3, py / 3, 4, seed) - 0.5) * 0.3;
+          if (e >= 1) return;
+          const z = P.c[2] + P.r[2] * Math.sqrt(Math.max(0, 1 - e));
+          if (z > best) (best = z), (n = norm([u, v, 1])), (hit = idx);
         } else if (P.k === "cone") {
           if (py < P.y0 || py > P.y1) return;
           const f = (P.y1 - py) / (P.y1 - P.y0);
@@ -282,6 +288,20 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
       // Foliage: the masses' light first, the clusters' texture second.
       const tex = P.mat.startsWith("foliage") ? 0.6 : 1;
       let l = form + (relief - form) * amt * tex - m.ao * 0.28 * amt * tex;
+      // A spray takes the light of the crown it is part of as much as its own: one mass, not a heap.
+      if (P.k === "pad") {
+        const E = P.env,
+          u = (px - E.c[0]) / E.r[0],
+          v = (py - E.c[1]) / E.r[1],
+          w = Math.sqrt(Math.max(0, 1 - u * u - v * v)),
+          en = norm([u / E.r[0], v / E.r[1], w / E.r[2]]),
+          cf = 0.22 + 0.78 * wrap(dot(en, SUN));
+        l = 0.45 * l + 0.55 * cf;
+        // (Sprays deep in the crown, behind others, in its shade.)
+        l -= 0.16 * Math.max(0, Math.min(1, -P.b[2] / (E.r[2] * 0.6)));
+      }
+      // The crown's inside: deep shade, barely any texture.
+      if (P.k === "core") l = 0.2 + 0.16 * form;
       // The crown's underside, out of the sun and shaded by the crown above it.
       if (P.k === "ell") {
         const v = (py - P.c[1]) / P.r[1];
@@ -289,15 +309,16 @@ export function draw(prims: Prim[], W: number, Hh: number, seed: number) {
       }
       // The crown's shade on the trunk under it.
       if (P.k === "trunk") {
-        const crown = prims.find((q) => q.k === "ell" || q.k === "cone");
-        const under = crown ? (crown.k === "ell" ? crown.c[1] - crown.r[1] : crown.y0) : 1e9;
+        const crown = prims.find((q) => q.k === "ell" || q.k === "cone" || q.k === "core" || q.k === "pad");
+        const under = !crown ? 1e9 : crown.k === "ell" || crown.k === "core" ? crown.c[1] - crown.r[1] : crown.k === "cone" ? crown.y0 : crown.env.c[1] - crown.env.r[1];
         const reach = 0.18 * Hh;
         if (py > under - reach) l -= 0.4 * Math.min(1, (py - (under - reach)) / reach);
         // The foot, in the grass and its own shadow.
         if (P.flare) l -= 0.22 * Math.max(0, 1 - py / (P.r0 * 1.6));
       }
       // (Foliage clumps: their three tones hold everywhere but in the deepest shade.)
-      const nudge = P.mat.startsWith("foliage") ? m.nudge * (form < 0.35 ? 0.5 : 1) : m.nudge * amt;
+      // (The inside still leafy, just deep in shade: its clumps faint, not a flat hole.)
+      const nudge = P.k === "core" ? Math.min(0, m.nudge) * 0.7 + Math.max(0, m.nudge) * 0.5 : P.mat.startsWith("foliage") ? m.nudge * (form < 0.35 ? 0.5 : 1) * (P.k === "pad" ? 0.6 : 1) : m.nudge * amt;
       shade[y * W + x] = Math.max(1, Math.min(7, Math.round(l * 6.2 + nudge + 0.5)));
       which[y * W + x] = hit;
     }
