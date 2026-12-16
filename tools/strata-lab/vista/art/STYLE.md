@@ -125,6 +125,40 @@ verdict on the review page.
 - **Cost** as pack.ts plans them: ferns about 210 ms a sprite (drawn at every height), heather 97,
   sage 84, moss 66, outcrop 103, the rest under 55. The lead has the numbers.
 
+### Review round 3 (16 Dec): the 11 redrawn trees and the 23 new entries
+
+On the review page (same address, version 3). Two blind reviewers a kind, three sets (trees; small
+plants; cacti and rocks). The 13 live kinds were not shown again and keep their round 2 scores.
+
+- **Trees, round 2 to round 3:** acacia 8 to 8.5, spruce 5.25 to 7.5, maple 4.75 to 7.25, tree fern
+  6.25 to 6.5, birch 4 to 6, cypress 5.75 to 6, baobab 4.75 to 5.25, juniper 4 to 5 (6.5 and 3.5:
+  the reviewers split), fan palm 4 to 4.75, poplar 6.25 to 5, Joshua tree 5.75 to 5.
+  Still named: limbs as straight sticks of one width; trunks cut square at the ground; patterned
+  barks that read as masonry (baobab, Joshua tree, fan palm); the three columns (cypress, poplar,
+  juniper) read as one kind in three tints; the tree fern's fronds look vector-drawn beside the
+  dabbed trees, and nobody has ever called it a tree fern.
+- **New kinds as the reviewers saw them:** sage 7.75, rosette 7.5, barrel 7.25, fern 7, rubble
+  6.75, outcrop 6.75, tall grass 6, grass 5.75, saguaro 5.5, prickly pear 5.5, umbel 5.5, sedge
+  5.5, spike 5.25, heather 5.25, moss 5.25, cushion 5.25, reed 5.25, stone 5, boulder 4.75, daisy
+  4, slab 4, erratic 4, cup 3.5.
+- **Faults both reviewers named, fixed the same day** (the page says so under each; none of these
+  has been scored again):
+  - Every tuft had a flat dark right half behind a pale left half. A blade leaning from the light
+    now darkens only toward its root.
+  - Flower heads that are one stamp: daisies as square blobs (now eight rays, some tipped back),
+    cups with a dark bar that read as a bucket's rim (now a bowl with two lobes and a dark heart),
+    spikes as stacked bars (now florets with slanting gaps).
+  - Stalks drawn over the clump look pasted on: they go in between the back blades and the front.
+  - Mounds cut flat along the picture's bottom, in level bands: `hem` ends them raggedly, and
+    sprays tilt with the dome. Flowers scattered singly are confetti: they go in drifts.
+  - Saguaro ribs ran as rings round the tips (the nearest-point painter makes a cap of circles):
+    past an end of its path a stem is a dome with the ribs meeting at its tip.
+  - Rocks: a lit line on every edge is a wire frame; a near-black shade face is a doorway. Both
+    removed. What is left is the flat faces themselves (slab, erratic, stone, boulder under 5).
+    **Rocks need a painter of their own**, as the cacti got; not started.
+- **The lone-score noise holds:** juniper drew 6.5 and 3.5, prickly pear 4.5 and 6.5, cypress 7
+  and 5, from the same pictures.
+
 Painter rules added on the way:
 - A fan is a filled sector with a stepped, fingered rim and a fold every few blades. Random
   hair-thin blades make it a mop.

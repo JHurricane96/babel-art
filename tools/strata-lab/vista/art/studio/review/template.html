@@ -1,5 +1,5 @@
 <title>Vista tree review</title>
-<meta name="claude:search" content="A review board for the pixel-art trees and shrubs of Strata Vista. Each of 24 kinds has a close-up picture, a strip showing it far away, two blind reviewers' scores and the faults they found. The owner picks a verdict for each kind (make it live, another pass, or drop it), can give a score and a note, and the choices are saved for the artist to read.">
+<meta name="claude:search" content="A review board for the pixel-art sprites of Strata Vista: trees, shrubs, small plants, grasses and flowers, cacti and rocks. Each of 47 entries has a close-up picture, a strip showing it far away, two blind reviewers' scores and the faults they found. The owner picks a verdict for each kind (make it live, another pass, or drop it), can give a score and a note, and the choices are saved for the artist to read.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&family=Silkscreen&display=swap">
 <style>
@@ -111,7 +111,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
 <div class="wrap">
   <header class="top">
     <div class="meta" id="roundmeta"></div>
-    <h1>Vista tree review</h1>
+    <h1>Vista sprite review</h1>
     <p class="lede">Every kind has a <strong>close-up</strong> and a strip showing it <strong>far away</strong>, as the wall will. Two blind reviewers scored each close-up without being told what it was; a kind that was not touched still moves by a point or so from round to round, so read the scores as a ranking, not a measure. Kinds scored <strong>under 6</strong> are on my list to redo, so you only need to speak up there if you disagree or want something particular. For the rest, pick a verdict. Everything you choose is saved as you go.</p>
   </header>
 
@@ -174,7 +174,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     }
     h.appendChild(el("span", "plan" + (k.mean < T ? " redo" : ""), k.mean < T ? "On my list to redo" : "Not planned unless you say"));
     a.appendChild(h);
-    a.appendChild(shot(k.close, "sky", "Close up: four individuals, each sprite pixel shown as 3. Scroll sideways if it runs off."));
+    a.appendChild(shot(k.close, "sky", "Close up: every drawing of the kind (for a tree, four individuals), enlarged. Scroll sideways if it runs off."));
     a.appendChild(shot(k.small, "sage", "Far away, as the wall will show it."));
     const cols = el("div", "cols"), rev = el("section", "rev"), you = el("section", "you");
     rev.appendChild(el("h3", "", "Blind reviewers"));
