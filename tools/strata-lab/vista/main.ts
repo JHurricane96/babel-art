@@ -1017,7 +1017,8 @@ const MASK_W = 16,
   MASK_V = 1.2;
 let SLOT_MASK: (Uint8Array | null)[] = [];
 function maskOf(pk: SlotPack): Uint8Array | null {
-  const pic = pk.span?.pic;
+  // (The biggest drawing.)
+  const pic = pk.spans[pk.spans.length - 1]?.pic;
   if (!pic) return null;
   const H = pic.ay + 1,
     n = new Float32Array(MASK_W * MASK_H),
@@ -1171,7 +1172,7 @@ function buildSprites(packs: SlotPack[]): SpriteData {
     };
   const slotItems = packs.map((pk) => ({
     exact: pk.exact.map((q) => item(q, pk.plan.direct)),
-    span: pk.span ? item(pk.span.pic, pk.plan.direct) : null,
+    spans: pk.spans.map((sp) => item(sp.pic, pk.plan.direct)),
     parts: pk.parts.map((q) => item(q.pic, false)),
   }));
   const shelve = (list: Item[]) => {
@@ -1233,18 +1234,18 @@ function buildSprites(packs: SlotPack[]): SpriteData {
       entry.set([xy(it), wh(q.w, q.h), wh(q.w, q.h), anc(q.ax, q.ay)], e(H, 0));
       entry.set([1 | ((pl.direct ? 1 : 0) << 4), 0, 0, 0], e(H, 1));
     }
-    if (pk.span && si.span) {
-      const sp = pk.span,
+    pk.spans.forEach((sp, q) => {
+      const it = si.spans[q],
         rb = tab.length;
       for (const v of sp.rows) tab.push(v);
       const cb = tab.length;
       for (const v of sp.cols) tab.push(v);
       for (let H = sp.h0; H <= sp.h1; H++) {
         const o = (H - sp.h0) * 6;
-        entry.set([xy(si.span), wh(sp.pic.w, sp.pic.h), wh(sp.per[o + 3], sp.per[o + 2]), anc(sp.per[o + 4], sp.per[o + 5])], e(H, 0));
+        entry.set([xy(it), wh(sp.pic.w, sp.pic.h), wh(sp.per[o + 3], sp.per[o + 2]), anc(sp.per[o + 4], sp.per[o + 5])], e(H, 0));
         entry.set([2 | ((pl.direct ? 1 : 0) << 4), rb + sp.per[o], cb + sp.per[o + 1], 0], e(H, 1));
       }
-    }
+    });
     PART_BASE[pk.slot] = nParts;
     PART_N[pk.slot] = pk.parts.length;
     if (pl.T > 0) for (let H = pl.T; H <= pl.K; H++) entry.set([3, 0, 0, 0], e(H, 1));

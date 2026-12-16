@@ -19,6 +19,7 @@ node tools/strata-lab/vista/harness/run.mjs walk names="sage 0,shrub"   # one ch
 node tools/strata-lab/vista/harness/run.mjs                              # list the checks
 node tools/strata-lab/vista/harness/run.mjs --status | --stop
 npx tsx tools/strata-lab/vista/harness/sheet.ts "sage,pine 0" 4,5,6,8,16 --parts
+npx tsx tools/strata-lab/vista/harness/sheet.ts "oak 0,poplar 0" 31,32,33 --packed --art   # as packed, artist's recipes
 npx tsx tools/strata-lab/vista/harness/journey.ts today --days=14    # can each day's journey be walked?
 ```
 

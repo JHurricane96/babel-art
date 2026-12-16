@@ -3,7 +3,8 @@
 //
 // - exact: small sizes drawn (or, for trees, shrunk from small drawings) one image per height;
 // - span: one drawing grown and shrunk by whole rows and columns (grow.ts), as tables of the
-//   rows and columns each height keeps, so the GPU draws any height from the one image;
+//   rows and columns each height keeps, so the GPU draws any height from the one image (a recipe
+//   may be drawn at several heights: a span from each, for the heights up to it);
 // - parts: trees and shrubs near the camera taken apart into groups of leaf clumps (and their
 //   trunk and branches), each group put back at its own exact place and shrunk by its own rows
 //   and columns, so a tree grows evenly instead of jerking in blocks.
@@ -40,6 +41,9 @@ export interface Plan {
   K: number;
   N: number;
   direct: boolean;
+  /** The heights a recipe is drawn at (ascending, the last K): each height above SMALL is made from
+   * the smallest of them at least that tall. None: one drawing, K px. */
+  sizes?: number[];
 }
 /**
  * Sprites up to this many px tall (all but trees and people) are made from the sprite as it is
@@ -50,11 +54,23 @@ export interface Plan {
  * and 5 at 4), and seemed to swell and shrink as the walk went on.
  */
 export const SMALL = 12;
+/** The heights a recipe asks to be drawn at (its `sizes`, see art/README.md): whole numbers above
+ * SMALL and up to HMAX, in order; [256] when it asks for none. */
+export function recipeSizes(recipe: object): number[] {
+  const asked = (recipe as { sizes?: unknown }).sizes,
+    ok = Array.isArray(asked) ? [...new Set(asked.filter((s): s is number => Number.isInteger(s) && s > SMALL && s <= HMAX))].sort((a, b) => a - b) : [];
+  return ok.length ? ok : [256];
+}
 export function planOf(def: SlotDef): Plan {
   const kind = def.name.split(" ")[0];
-  // Drawn from an artist's recipe (art/): trees and shrubs too grow by rows and columns of one
-  // drawing, not in parts (the parts come from the old drawing kit).
-  if (recipeFor(def.name) && (TREE_NAMES.includes(kind) || kind.startsWith("shrub"))) return { E: SMALL, T: 0, K: 256, N: 256, direct: false };
+  // Drawn from an artist's recipe (art/): trees and shrubs too grow by rows and columns, not in
+  // parts (the parts come from the old drawing kit); from one drawing 256 px tall, or from the
+  // drawings at the heights the recipe asks for (its sizes).
+  const recipe = recipeFor(def.name);
+  if (recipe && (TREE_NAMES.includes(kind) || kind.startsWith("shrub"))) {
+    const sizes = recipeSizes(recipe);
+    return { E: SMALL, T: 0, K: sizes[sizes.length - 1], N: sizes[sizes.length - 1], direct: false, sizes };
+  }
   // Trees, shrubs and rocks grow from one drawing by whole rows and columns (each height the one
   // below and a row or column more), so they never change their look as they grow; trees under 6 px
   // are drawn at their own size, the rest under SMALL px made by area. Grass, flowers and ferns are
@@ -103,7 +119,8 @@ export interface SlotPack {
   slot: number;
   plan: Plan;
   exact: Pic[];
-  span: Span | null;
+  /** In order of height, each starting the height after the last ends (the last the biggest). */
+  spans: Span[];
   parts: PartPack[];
   ramps: [number, number[][]][];
 }
@@ -196,6 +213,16 @@ export function areaShrink(src: Img, H: number, ref: number): Pic {
 function spanAt(src: Img, sp: Span, H: number): Img {
   const o = (H - sp.h0) * 6;
   return cut(src, Array.from(sp.rows.subarray(sp.per[o], sp.per[o] + sp.per[o + 2])), Array.from(sp.cols.subarray(sp.per[o + 1], sp.per[o + 1] + sp.per[o + 3])));
+}
+/** A slot as the GPU draws it at H px from its exact images or spans (in index form; not its
+ * parts, from T px: see assemble), or null past them. */
+export function packedAt(pk: SlotPack, H: number): Img | null {
+  if (H <= pk.plan.E) {
+    const q = pk.exact[H - 1];
+    return q ? { ...q, data: new Uint8ClampedArray(q.data.buffer, q.data.byteOffset, q.data.length) } : null;
+  }
+  const sp = pk.spans.find((p) => H >= p.h0 && H <= p.h1);
+  return sp ? spanAt({ ...sp.pic, data: new Uint8ClampedArray(sp.pic.data.buffer, sp.pic.data.byteOffset, sp.pic.data.length) }, sp, H) : null;
 }
 /** The order to take a grown image's lines out in: the repeats first, spread evenly, so down to
  * its first size every line of the drawing it was grown from stays. */
@@ -293,7 +320,7 @@ export function packSlot(slot: number, def: SlotDef): SlotPack {
   indexMode(!plan.direct);
   const exact: Pic[] = [],
     isTree = plan.T > 0;
-  let span: Span | null = null;
+  const spans: Span[] = [];
   const parts: PartPack[] = [];
   if (isTree) {
     // Small: drawn at their own size under 6 px, then shrunk from drawings made for 12 and 24 px.
@@ -340,15 +367,24 @@ export function packSlot(slot: number, def: SlotDef): SlotPack {
     }
     // Mid: the parts put together at T px, grown and shrunk by rows and columns from E + 1 to T - 1.
     const whole = assemble(parts, plan.T, plan.K);
-    span = makeSpan(whole, plan.E + 1, plan.T - 1, plan.T);
+    spans.push(makeSpan(whole, plan.E + 1, plan.T - 1, plan.T));
     // (Shrubs: the smallest by area from the span's first height.)
-    if (plan.E === SMALL) exact.push(...smalls(spanAt(whole, span, SMALL + 1)));
+    if (plan.E === SMALL) exact.push(...smalls(spanAt(whole, spans[0], SMALL + 1)));
     note();
   } else if (plan.E === SMALL) {
-    // The smallest by area from the span's first height.
-    const src = draw(plan.K);
-    span = makeSpan(src, SMALL + 1, plan.K, plan.N);
-    exact.push(...smalls(spanAt(src, span, SMALL + 1)));
+    // Each height from the smallest drawing at least that tall (a recipe's sizes; else one drawing,
+    // K px), so a drawing is never shrunk past the next one down: shrunk four or eight times by
+    // rows and columns, thin limbs broke and a crown lost a side. The smallest by area from the
+    // first span's first height.
+    let from = SMALL + 1,
+      first: Img | null = null;
+    for (const S of plan.sizes ?? [plan.K]) {
+      const src = draw(S);
+      spans.push(makeSpan(src, from, S, S));
+      first ??= src;
+      from = S + 1;
+    }
+    exact.push(...smalls(spanAt(first!, spans[0], SMALL + 1)));
   } else if (!plan.direct && plan.E > SMALL) {
     // Strokes: drawn at every size above SMALL; the smallest by area from the first of those.
     exact.push(...smalls(draw(SMALL + 1)));
@@ -360,15 +396,15 @@ export function packSlot(slot: number, def: SlotDef): SlotPack {
       // half its pixels and its heads all at once.
       const last = draw(plan.E),
         g = grown(last, plan.K / plan.E);
-      span = makeSpan(g.im, plan.E + 1, plan.K, plan.N, last.h / plan.E, g.order);
+      spans.push(makeSpan(g.im, plan.E + 1, plan.K, plan.N, last.h / plan.E, g.order));
     }
   } else {
     // People and the marker: drawn at every size.
     for (let H = 1; H <= plan.E; H++) exact.push(toPic(draw(H)));
-    if (plan.K > plan.E) span = makeSpan(draw(plan.K), plan.E + 1, plan.K, plan.N);
+    if (plan.K > plan.E) spans.push(makeSpan(draw(plan.K), plan.E + 1, plan.K, plan.N));
   }
   indexMode(false);
-  return { slot, plan, exact, span, parts, ramps: [...ramps] };
+  return { slot, plan, exact, spans, parts, ramps: [...ramps] };
 }
 
 /** The parts put together as they stand when the tree is H px tall (exactly as the GPU places them). */
