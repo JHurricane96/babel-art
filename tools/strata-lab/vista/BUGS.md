@@ -46,7 +46,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   A 384 px drawing brings it to 4x for 50% more packing, and the crown still reads as blocks.
 - **A willow reads as a see-through veil.** In a meadow 118 m off (about 70 px), the recipe
   willow's flat yellow-green is close to the hazed grass and it has no edge, so it looks like a
-  pale ghost of a tree. Round 11: place 6 wide, left of the big conifer. For the sprite art session.
+  pale ghost of a tree. Round 11: place 6 wide, left of the big conifer. Waiting on the owner: the
+  willow was approved as it is; deeper strands are offered on its review card (shot at place 6,
+  they darken it about 2 levels of 255, against the meadow's 135, and it still reads as a veil).
 - **Small far sprites flicker in width.** A slab, moss or sedge 2 to 6 px tall loses or gains a
   third of its width from one frame to the next, drawn alone too (the pops check: 7 in 150 frames
   from 1620 m on 20261216, the same with the old drawings and the artist's).
