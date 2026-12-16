@@ -2570,7 +2570,12 @@ $("check").onclick = () => void runCheck();
 // ---- The loop ---------------------------------------------------------------------------------------
 let routeAt0 = 0;
 let treeVis = new Float32Array(0),
-  coverVis = new Float32Array(0);
+  coverVis = new Float32Array(0),
+  /** The trees as last handed to the GPU (a view of the buffer they are culled into; for checks). */
+  lastTrees = new Float32Array(0),
+  /** For vista.idSolo: one sprite, and none. */
+  soloList: Sprites | null = null,
+  soloNone: Sprites | null = null;
 let last = 0,
   hold = false,
   frameLog: number[][] | null = null,
@@ -2625,6 +2630,7 @@ function frame(now: number, forced = -1) {
   const visTrees = cullTrees(rc);
   if (visTrees && treesList) {
     renderer.sprites(visTrees, treesList);
+    lastTrees = visTrees;
     treeVis = nearSubset(visTrees, rc.x, rc.z, 40);
   }
   // (Arriving somewhere new, the land there not built yet: nothing drawn, the last frame stays up
@@ -2701,6 +2707,8 @@ Object.assign(window, {
     get building() {
       return building.some(Boolean);
     },
+    /** The grids being built (0 fine, 1 mid, 2 far): whether the page waits for each, and its bands left. */
+    builds: () => building.map((b, gi) => b && { gi, blocking: b.blocking, left: b.left, total: b.total }).filter(Boolean),
     /** Seek to the next (1) or previous (-1) river crossing. */
     crossing: (dir: 1 | -1) => goCrossing(dir),
     crossingAt: (from: number, dir: 1 | -1) => crossing(from, dir),
@@ -2920,7 +2928,7 @@ Object.assign(window, {
      */
     idFrame(list = 1) {
       const rc = lastRc,
-        data = list === 1 ? lastCover : null;
+        data = list === 1 ? lastCover : list === 0 ? lastTrees : null;
       drawFrame(rc, { ids: list });
       const r = renderer.crop ?? [0, 0, ART_W, ART_H],
         img = renderer.readArt(r),
@@ -2959,6 +2967,46 @@ Object.assign(window, {
         out.push({ x: src[i], y: src[i + 1], z: src[i + 2], h: src[i + 3], slot: src[i + 4], flags: src[i + 5], parts, n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] });
       }
       return { cam: { ...rc, hz: rc.hz ?? HORIZON }, F, seen: out };
+    },
+    /**
+     * One ground-cover sprite of the last frame drawn alone (no other sprites, trees or party; the
+     * land still in front of it), measured as idFrame measures: its pixels, top, bottom, left and
+     * right. Null if it is not in the last frame's cover, or shows nothing alone (drawn in parts
+     * near the camera, or behind the land). For checks: a sprite that shrinks in the world but not
+     * alone was covered by something in front of it.
+     */
+    idSolo(x: number, z: number, slot: number) {
+      const rc = lastRc;
+      let i = -1;
+      for (let k = 0; k < lastCover.length && i < 0; k += 6) if (Math.abs(lastCover[k] - x) < 0.005 && Math.abs(lastCover[k + 2] - z) < 0.005 && lastCover[k + 4] === slot) i = k;
+      if (i < 0) return null;
+      soloNone ??= renderer.sprites(new Float32Array(0));
+      soloList = renderer.sprites(lastCover.slice(i, i + 6), soloList ?? undefined);
+      renderer.draw(
+        rc,
+        [
+          { sprites: soloNone, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
+          { sprites: soloList, near: 3, far: COVER_FAR },
+          { sprites: soloNone, near: 1.5, far: 20000 },
+        ],
+        { bands: opt.bands, wall: false, path: opt.path, time: simTime, ids: 1 },
+        partsFrame(rc, []),
+      );
+      const r = renderer.crop ?? [0, 0, ART_W, ART_H],
+        img = renderer.readArt(r),
+        a = [0, 1e9, -1, 1e9, -1];
+      for (let y = 0; y < r[3]; y++)
+        for (let x = 0; x < r[2]; x++) {
+          if (img[(y * r[2] + x) * 4 + 3] !== 0) continue;
+          const row = r[1] + r[3] - 1 - y,
+            col = r[0] + x;
+          a[0]++;
+          a[1] = Math.min(a[1], row);
+          a[2] = Math.max(a[2], row);
+          a[3] = Math.min(a[3], col);
+          a[4] = Math.max(a[4], col);
+        }
+      return a[0] ? { n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] } : null;
     },
     /**
      * How the camera's frame stands (for checks; arithmetic, nothing drawn): how much of the party

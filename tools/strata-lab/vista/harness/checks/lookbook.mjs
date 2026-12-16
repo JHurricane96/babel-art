@@ -20,8 +20,11 @@ const W = 980,
   FG = [245, 318, 490, 319];
 /** The 8 x 8 blocks (their top-left pixel index) whose change from `a` to `b` no whole-pixel shifts
  * of up to 4 across and 2 down or up explain, each row of the block shifted on its own (as the
- * ground moves under a camera walking forward: nearer rows further), with 12 or more of its 64
- * pixels left differing: pops, flicker, things appearing; motion alone leaves few. */
+ * ground moves under a camera walking forward: nearer rows further), and each pixel left let off
+ * if its colour is next to where the shift puts it (the ground is drawn afresh at every pixel, so
+ * a camera moving a fraction of a pixel redraws busy ground, a field of stones, a pixel off here
+ * and there), with 12 or more of its 64 pixels left differing: pops, flicker, things appearing;
+ * motion alone leaves few. */
 function unexplainedBlocks(a, b) {
   const A = new Uint32Array(a.buffer, a.byteOffset, W * H),
     B = new Uint32Array(b.buffer, b.byteOffset, W * H),
@@ -30,15 +33,31 @@ function unexplainedBlocks(a, b) {
     for (let bx = 0; bx + BS <= W; bx += BS) {
       let left = 0;
       for (let y = 0; y < BS && left < 12; y++) {
-        let best = BS;
+        let best = BS,
+          at = [0, 0];
         for (let sy = -2; sy <= 2 && best > 0; sy++)
           for (let sx = -4; sx <= 4 && best > 0; sx++) {
             if (bx + sx < 0 || by + y + sy < 0 || bx + sx + BS > W || by + y + sy >= H) continue;
             let m = 0;
             for (let x = 0; x < BS && m < best; x++) if (B[(by + y) * W + bx + x] !== A[(by + y + sy) * W + bx + x + sx]) m++;
-            best = Math.min(best, m);
+            if (m < best) (best = m), (at = [sx, sy]);
           }
-        left += best;
+        // (What the best shift leaves: a pixel whose colour is a pixel off from where it puts it.)
+        if (best > 0)
+          for (let x = 0; x < BS; x++) {
+            const v = B[(by + y) * W + bx + x],
+              ax = bx + x + at[0],
+              ay = by + y + at[1];
+            if (v === A[ay * W + ax]) continue;
+            let near = false;
+            for (let dy = -1; dy <= 1 && !near; dy++)
+              for (let dx = -1; dx <= 1 && !near; dx++) {
+                const qx = ax + dx,
+                  qy = ay + dy;
+                if (qx >= 0 && qy >= 0 && qx < W && qy < H && A[qy * W + qx] === v) near = true;
+              }
+            if (!near) left++;
+          }
       }
       const best = left;
       if (best >= 12) out.push(by * W + bx);

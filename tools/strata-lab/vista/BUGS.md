@@ -15,6 +15,7 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   with places 3 and 7 (both shots), place 8 close (sky only in its top left corner), the third
   walking strip, and the other day's places 1 and 2 and fast strip. Round 10: the same, but the
   other day's place 2 wide now looks down a valley with sky (its close shot still has none).
+  Round 11: the same (places 3, 7 and 8; the other day's places 1 and 2, no sky in its close shot).
 - **In dense woods the party is hidden from every spot.** Under a spruce or larch canopy, the
   camera above the trees sees only crowns; a camera among them, crowns in its face, drawn in
   coarse, blown-up pixels (far past their largest drawing). Round 3: place 6 close (from inside a
@@ -28,7 +29,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   5 wide (behind a big rock), place 8 wide (among rubble). Round 8: the same two, and the other
   day's fast strip (only the marker, in lichen tundra). Round 9: place 5 wide (the marker, a figure
   and a pale blob), place 8 wide (only the marker), the other day's fast strip (the marker and a
-  grey speck). The camera check flags none of these.
+  grey speck). The camera check flags none of these. Round 11: places 5 and 8 wide (at 8 only the
+  marker), the fast strip, and the other day's place 2 wide, first walking strip and fast strip.
 - **Things by the camera look coarse.** Near the camera a big rock's drawing shows big flat facets
   and blotches of lichen, like blown-up pixels, though it is drawn no bigger than its drawing.
   Round 7: place 5 close, place 6 close (a tan slab), the other day's place 1. Round 8: an oak's
@@ -36,7 +38,25 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   day's place 1 close. Round 9: the oak crown at place 2 close, a yellow-green conifer filling the
   bottom of place 6 close, oaks over the right of the other day's place 2 (both shots), the tan rock
   at place 5 close, the boulders at the other day's place 1 close. Round 10: also crowns along the
-  bottom of the other day's place 2 wide. For the sprite art session.
+  bottom of the other day's place 2 wide. For the sprite art session. Round 11, with the artist's
+  recipe trees live (their branch): worse for trees. A recipe tree's biggest drawing is 256 px (the
+  old trees': 384, and in parts), so a beech 1,460 px tall by the camera is drawn in 6x pixels
+  (the old: 4x), and the new crowns spread low across the view: on 20261216 at place 6, a trunk
+  and crown over the left half of the frame in big flat blocks; an autumn crown at place 2 close.
+  A 384 px drawing brings it to 4x for 50% more packing, and the crown still reads as blocks.
+- **A willow reads as a see-through veil.** In a meadow 118 m off (about 70 px), the recipe
+  willow's flat yellow-green is close to the hazed grass and it has no edge, so it looks like a
+  pale ghost of a tree. Round 11: place 6 wide, left of the big conifer. Waiting on the owner: the
+  willow was approved as it is; deeper strands are offered on its review card (shot at place 6,
+  they darken it about 2 levels of 255, against the meadow's 135, and it still reads as a veil).
+- **Small far sprites flicker in width.** A slab, moss or sedge 2 to 6 px tall loses or gains a
+  third of its width from one frame to the next, drawn alone too (the pops check: 7 in 150 frames
+  from 1620 m on 20261216, the same with the old drawings and the artist's).
+- **Floating white dashes.** Level 1 px white dashes with no stem, a white-flowered herb's old
+  drawing. Round 11 (the artist's review): place 4 close. For the sprite art session.
+- **Dry grass in even rows of arcs.** By the camera, the dry grass reads as a tiled pattern of the
+  same arc. Round 11: the bottom quarter of place 1 wide and the first walking strip (the same in
+  the build before); the artist's review saw grass tufts in a lattice in the same shots.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
   band. Round 0: the seek shot; round 2: a cactus field ending in a line.
 - **Hard edges between ground types.** Crisp or stair-stepped lines where one ground cover meets
@@ -78,9 +98,10 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   figures, over grass and through tree crowns alike. Round 2: places 1, 7, 8, the fast strip, and
   the other day's places 2 and 3. For the owner to decide whether to keep it. Round 3: also where
   nothing seems to stand in front of them (place 5 close, the fast strip). Round 9: place 6 (both
-  shots: one pale blob, two figures washed white).
+  shots: one pale blob, two figures washed white). Round 11: place 6 (two figures washed white in
+  the close shot, one in the wide).
 - **White specks at the party's feet.** Round 9: place 3 close, place 5 close, the other day's
-  place 3 close.
+  place 3 close. Round 11: also place 1 close, and the other day's places 1 and 2.
 - **The page holds its last frame for seconds after a seek.** While the land there is built: about
   3 s for a 2 km seek here, and after a burst of seeks (the seek check); 2.7 s in round 10's seek
-  strips.
+  strips; round 11, 3.0 s and 3.5 s (the seek check: 2.9 s).
