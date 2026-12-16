@@ -52,6 +52,12 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Small far sprites flicker in width.** A slab, moss or sedge 2 to 6 px tall loses or gains a
   third of its width from one frame to the next, drawn alone too (the pops check: 7 in 150 frames
   from 1620 m on 20261216, the same with the old drawings and the artist's).
+- **Rocks and plants off the ground's colours.** Rock drawings take their bedrock's colour, more
+  saturated than the ground drawn for the same rock: rust-orange rocks on tan red-bed ground,
+  near-black rocks on pale ground. Leafy cover takes the land's leaf colour wherever it grows:
+  near-black ferns and bushes on bright meadow, saturated green bushes on dry yellow steppe.
+  Round 12 (the artist's review): the other day 20261217, places 1 and 2 and the fast strip. A look
+  question for the owner.
 - **Floating white dashes.** Level 1 px white dashes with no stem, a white-flowered herb's old
   drawing. Round 11 (the artist's review): place 4 close. For the sprite art session.
 - **Dry grass in even rows of arcs.** By the camera, the dry grass reads as a tiled pattern of the

@@ -1456,12 +1456,14 @@ function coverFor(b: number, kind: number): [string, number][] {
 const COVER_PATH: [string, number][] = [["stone", 0.01]];
 /** Weathering on rocks (render.ts spriteColour: 1 moss, 2 lichen, 3 snow, and how much, 0..3, in
  * the bits above) by the climate and the ground: moss in wet woods, lichen where it is cold or by
- * the sea, snow on snow; bare in dry lands. */
+ * the sea, snow on snow; bare in dry lands. (Snow only where the ground is drawn as snow: in a
+ * snowy land, rocks on its bare scree and slopes stood white-capped on brown ground.) */
 function weatherFor(b: number, kind: number) {
   const look = BIOME_DEFS[b],
     z = look.zone,
     woods = kind === KIND.FOREST || kind === KIND.CONIFER;
-  if (kind === KIND.SNOW || look.ground === "snow" || z === ZONE.ICE) return 3 | (3 << 2);
+  if (kind === KIND.SNOW) return 3 | (3 << 2);
+  if (look.ground === "snow" || z === ZONE.ICE) return 2 | (2 << 2);
   if (z === ZONE.RAINFOREST || z === ZONE.MONSOON || z === ZONE.OCEANIC) return 1 | ((woods ? 3 : 2) << 2);
   if (z === ZONE.BOREAL || z === ZONE.CONTINENTAL) return woods || look.ground === "moss" ? 1 | (2 << 2) : 2 | (1 << 2);
   if (z === ZONE.TUNDRA || z === ZONE.ALPINE) return 2 | (2 << 2);
