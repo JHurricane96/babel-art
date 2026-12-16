@@ -46,6 +46,24 @@ Still open in the art (minor, from the defect rounds): a stem window low in one 
 of stem in the top of some larches; sky holes with a dark rim in a beech and an olive; the fan
 palm's collar where trunk meets head; trunks of palms, tree fern and banana end flat at the ground.
 
+**The review page (16 Dec, the owner asked for it):** "I don't know which images to review. Give me
+some review tool. Also you'll have to iterate on the ones the reviewer gave you a low score on."
+It is an Artifact, https://claude.ai/artifact/2cybUpmnEhpa1ckwHtaFeu : every kind with a close-up,
+a far-away strip, two blind reviewers' scores and faults, and the owner's verdict, score and note,
+saved in the page's database (collection `verdicts`, one document per kind id, plus `general`).
+Read them back before each round. `studio/review/build.py` holds each round's scores and builds
+the page; the pictures come from `studio/bough.ts` and `studio/lineup.ts`.
+- Round 1 means: fan palm 2.5, shrub 3.5, taller shrub 4, willow 4, poplar 4.25, banana 4.75,
+  larch 5, birch 5.25, snag 5.25, juniper 5.5, maple, stone pine, spruce, baobab, Joshua tree 5.75,
+  cypress 6, fir 6.5, tree fern 6.5, beech 6.75, pine 6.75, palm 7.25, oak, acacia, olive 7.5.
+- Round 2, after redrawing the low ones: larch 7, willow 6.25, poplar 6.25, banana 6.25, shrubs
+  5.75, fan palm 4; birch fell to 4 (flat slabs of hanging leaves in one tone: fixed after, not
+  scored again). Kinds not touched moved by up to 1.5 (juniper 5.5 to 4, baobab 5.75 to 4.75,
+  maple 5.75 to 4.75, fir 6.5 to 5.5): that is the noise floor of two reviewers. Read rankings.
+- Faults both rounds agree on, across kinds: limbs are straight rods of one width with no taper;
+  the four individuals of a kind are too alike; trunks of the conifers and palms are flat-cut
+  stubs; the dark conifers are muddy inside.
+
 Painter rules added on the way:
 - A fan is a filled sector with a stepped, fingered rim and a fold every few blades. Random
   hair-thin blades make it a mop.

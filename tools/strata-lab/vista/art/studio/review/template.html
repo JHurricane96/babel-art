@@ -84,6 +84,7 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .rev { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .rev ul { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .rev .took, .rev .works { color: var(--muted); }
+.rev .after { border-left: 3px solid var(--again); padding-left: 10px; }
 .rev .took b, .rev .works b { color: var(--ink); font-weight: 600; }
 
 .you { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -111,7 +112,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
   <header class="top">
     <div class="meta" id="roundmeta"></div>
     <h1>Vista tree review</h1>
-    <p class="lede">Every kind has a <strong>close-up</strong> and a strip showing it <strong>far away</strong>, as the wall will. Two blind reviewers scored each close-up without being told what it was. Kinds they scored <strong>under 6</strong> are already on my list to redo, so you only need to speak up there if you disagree or want something particular. For the rest, pick a verdict. Everything you choose is saved as you go.</p>
+    <p class="lede">Every kind has a <strong>close-up</strong> and a strip showing it <strong>far away</strong>, as the wall will. Two blind reviewers scored each close-up without being told what it was; a kind that was not touched still moves by a point or so from round to round, so read the scores as a ranking, not a measure. Kinds scored <strong>under 6</strong> are on my list to redo, so you only need to speak up there if you disagree or want something particular. For the rest, pick a verdict. Everything you choose is saved as you go.</p>
   </header>
 
   <div class="bar">
@@ -180,6 +181,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     const took = el("p", "took"); took.appendChild(el("b", "", "Took it for: ")); took.appendChild(document.createTextNode(k.took)); rev.appendChild(took);
     const ul = el("ul"); k.defects.forEach((d) => ul.appendChild(el("li", "", d))); rev.appendChild(ul);
     const w = el("p", "works"); w.appendChild(el("b", "", "Works: ")); w.appendChild(document.createTextNode(k.works)); rev.appendChild(w);
+    if (k.after) { const n = el("p", "after"); n.appendChild(el("b", "", "Since then: ")); n.appendChild(document.createTextNode(k.after)); rev.appendChild(n); }
     you.appendChild(el("h3", "", "Your call"));
     const vs = el("div", "verdicts");
     Object.keys(VERDICT).forEach((v) => { const bt = el("button", "vbtn", VERDICT[v]); bt.type = "button"; bt.dataset.v = v; bt.setAttribute("aria-pressed", "false"); vs.appendChild(bt); });
