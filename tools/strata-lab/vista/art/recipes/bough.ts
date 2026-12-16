@@ -82,6 +82,7 @@ type Look = {
   barkLight?: number; // how light the bark gets (default 0.72)
   dab?: "leaf" | "broad" | "needle" | "fine"; // the shape of a leaf mark (default "leaf")
   shadeDeep?: number; // how many tones a bough's cast shade takes off (default 2)
+  dripWide?: boolean; // hanging strings two leaves wide
   lift?: number; // 0..1: how much light reaches the crown's lower and far parts anyway (tall narrow trees)
 };
 type Kit = {
@@ -111,7 +112,7 @@ const LOOKS: Record<string, Look> = {
   acacia: { leaf: "#6a8a3a", bark: "timber", aspect: 1.9, sprigs: [2, 3, 2, 4], drips: [1, 2, 2, 3], under: 0.3, air: true, dab: "fine" },
   "stone-pine": { leaf: "#3a5a30", bark: "pinebark", aspect: 1.5, sprigs: [4, 4, 3, 6], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle" },
   olive: { leaf: "#7a8a5a", bark: "greybark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "fine" },
-  willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [9, 6, 14, 34], under: 0.5, air: true, dab: "fine" },
+  willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true },
   poplar: { leaf: "#5e8a30", bark: "timber", aspect: 0.75, sprigs: [2, 2, 4, 8], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.2 },
 };
 
@@ -156,10 +157,13 @@ function conical(
         bx = o[0] + sd * half * 0.55,
         by = y + (R() - 0.5) * 0.025 * H,
         z = (R() - 0.5) * 0.7;
-      bough(bx, by, z, sd * (p.droop[0] + p.droop[1] * R()), w, hh * (0.85 + 0.3 * R()));
-      curve([o[0], y - 0.015 * H], [o[0] + sd * half * 0.3, y - 0.02 * H], [bx + sd * w * 0.4, by], 3, tw * 0.3, tw * 0.12, z - 0.05);
+      const tiltOf = p.droop[0] + p.droop[1] * R();
+      bough(bx, by, z, sd * tiltOf, w, hh * (0.85 + 0.3 * R()));
+      // (Its limb runs along the bough's own line, inside it: seen between tiers it would be a crossbar.)
+      const ys = by + (o[0] - bx) * Math.tan(sd * tiltOf);
+      curve([o[0], ys], [(o[0] + bx) / 2, (ys + by) / 2], [bx, by], 2, tw * 0.22, tw * 0.1, z - 0.05);
     }
-    if (i % p.front === 0) bough(o[0] + (R() - 0.5) * half * 0.35, y - 0.014 * H, 0.75 + 0.2 * R(), (R() - 0.5) * 0.3, half * (0.4 + 0.12 * R()), hh);
+    if (i % p.front === 0) bough(o[0] + (R() - 0.5) * half * 0.3, y - 0.014 * H, 0.75 + 0.2 * R(), (R() - 0.5) * 0.3, half * (0.5 + 0.12 * R()), hh * 1.1);
   }
   // (The tip: a small upright tuft over the leader's end.)
   bough(top[0], top[1] + 0.012 * H, 0.95, (R() - 0.5) * 0.2, p.tuft[0] * H, p.tuft[1] * H);
@@ -217,6 +221,7 @@ function forked(
     twig: boolean;
     tops: [number, number];
     topSpread: number;
+    cover?: boolean; // a bough in front of the leader where each limb leaves it (a dense crown hides its stem)
     flat?: [number, number]; // every bough at one level (and how much they stray): an umbrella
     roots?: number;
     sway?: number; // how far the trunk swings out before the fork
@@ -253,7 +258,10 @@ function forked(
     bough(end[0], end[1] - 0.02 * H, z, p.tilt * sd + (R() - 0.5) * 0.15, W1(), H1());
     const mid = at(o, ctl, end, 0.6);
     if (p.mid) bough(mid[0] + (R() - 0.5) * 0.05 * H, level(mid[0], mid[1] - 0.05 * H), z + 0.3 * (R() - 0.3), p.tilt * sd, W1() * 0.9, H1() * 0.9);
-    curve(o, ctl, end, 5, tw * ((p.limbW ?? 0.6) - 0.2 * up), tw * 0.26, z - 0.05);
+    // (Under a flat roof the limbs stand bare against the sky their whole length: stouter to the
+    // end, or they break into dashes when the tree is small.)
+    curve(o, ctl, end, 5, tw * ((p.limbW ?? 0.6) - 0.2 * up), tw * (p.flat ? 0.4 : 0.26), z - 0.05);
+    if (p.cover && i > 0) bough(o[0] + sd * 0.02 * H, o[1] - 0.045 * H, 0.6 + 0.3 * R(), p.tilt * sd * 0.5, W1() * 0.8, H1() * 0.9);
     if (p.twig) {
       const b = a + (R() < 0.5 ? -1 : 1) * (0.5 + 0.5 * R()),
         t2 = (0.1 + 0.07 * R()) * H,
@@ -261,7 +269,7 @@ function forked(
         te: P2 = [tx, level(tx, mid[1] - Math.cos(b) * t2 * 0.8 - 0.02 * H) + (p.flat ? 0.03 * H : 0)],
         tz = z + (R() - 0.5) * 0.6;
       bough(te[0], te[1] - 0.015 * H, tz, p.tilt * Math.sign(Math.sin(b)), W1() * 0.8, H1() * 0.8);
-      curve(mid, [(mid[0] + te[0]) / 2, Math.min(mid[1], te[1]) - 0.01 * H], te, 3, tw * 0.26, tw * 0.15, Math.min(z, tz) - 0.05);
+      curve(mid, [(mid[0] + te[0]) / 2, Math.min(mid[1], te[1]) - 0.01 * H], te, 3, tw * (p.flat ? 0.36 : 0.26), tw * (p.flat ? 0.3 : 0.15), Math.min(z, tz) - 0.05);
     }
   }
   const nT = p.tops[0] + Math.floor(R() * (p.tops[1] + 1));
@@ -269,7 +277,9 @@ function forked(
     const x = tip[0] + ((i + 0.5) / nT - 0.5) * p.topSpread * H + (R() - 0.5) * 0.06 * H,
       y = level(x, tip[1] - (0.1 + 0.08 * R()) * H + Math.abs(x - tip[0]) * 0.3);
     bough(x, y, 0.2 + 0.8 * R(), ((x - tip[0]) / (0.4 * H)) * p.tilt, W1() * 1.05, H1() * 1.05);
-    curve(tip, [(tip[0] + x) / 2, Math.max(tip[1], y + 0.04 * H)], [x, y + 0.035 * H], 3, tw * 0.3, tw * 0.14, -0.9);
+    // (Under a flat roof a twig from the tip would run level like a wire: there the roof's own
+    // overlapping boughs join it to the limbs.)
+    if (!p.flat) curve(tip, [(tip[0] + x) / 2, Math.max(tip[1], y + 0.04 * H)], [x, y + 0.035 * H], 3, tw * 0.3, tw * 0.14, -0.9);
   }
 }
 
@@ -354,7 +364,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
   spruce: (k) => conical(k, { tw: [0.026, 0.005], tiers: [8, 5], reach: [0.17, 0.12], taper: 0.85, droop: [0.36, 0.16], thick: [0.03, 0.024], front: 1, top: 0.085, tuft: [0.026, 0.034], lean: 0.04 }),
   // A fir: narrower and neater than a spruce; its tiers level, their tips turned a little up; it
   // holds its width higher and ends in a blunt top.
-  fir: (k) => conical(k, { tw: [0.026, 0.005], tiers: [9, 5], reach: [0.12, 0.07], taper: 0.65, droop: [-0.12, 0.34], thick: [0.034, 0.02], front: 1, top: 0.07, tuft: [0.028, 0.03], lean: 0.05 }),
+  fir: (k) => conical(k, { tw: [0.03, 0.006], tiers: [10, 4], reach: [0.12, 0.07], taper: 0.65, droop: [-0.12, 0.34], thick: [0.042, 0.024], front: 1, top: 0.07, tuft: [0.028, 0.03], lean: 0.05 }),
   // A larch: open and thin. Few tiers, far apart, long and hanging, with strings of fine needles
   // under them; the trunk shows between the tiers, and the tip nods.
   larch: (k) => conical(k, { tw: [0.024, 0.005], tiers: [9, 3], reach: [0.19, 0.07], taper: 1.0, droop: [0.42, 0.2], thick: [0.022, 0.012], front: 2, top: 0.07, tuft: [0.022, 0.03], lean: 0.1 }),
@@ -400,7 +410,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
   // taller than it is wide, of thick big-leaved boughs. (The oak is wide and open and shows its
   // limbs; the maple is tall and full and hides them.)
   maple: (k) =>
-    forked(k, { tw: [0.032, 0.007], lean: [0.01, 0.04], fork: [0.76, 0.04], tip: [0.2, 0.05], limbs: [8, 3], angle: [1.05, 0.3], len: [0.2, 0.08], lenUp: 0.4, rise: 0.85, ctl: [0.6, 0.3, 0], w: [0.09, 0.05], h: [0.06, 0.03], tilt: 0.25, mid: true, twig: true, tops: [2, 2], topSpread: 0.25, roots: 1, sway: 0.5 }),
+    forked(k, { tw: [0.032, 0.007], lean: [0.01, 0.04], fork: [0.76, 0.04], tip: [0.2, 0.05], limbs: [8, 3], angle: [1.05, 0.3], len: [0.2, 0.08], lenUp: 0.4, rise: 0.85, ctl: [0.6, 0.3, 0], w: [0.09, 0.05], h: [0.06, 0.03], tilt: 0.25, mid: true, twig: true, tops: [2, 2], topSpread: 0.25, roots: 1, sway: 0.5, cover: true }),
 
   // A birch: a slender white trunk in a slow S; thin limbs sweeping up and arching over; small
   // boughs at their ends with long strings of leaves hanging from them.
@@ -444,7 +454,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
     curve(foot, ctl, top, 10, tw * 1.2, tw * 0.12, -9, H * 0.05);
     const n = 22 + Math.floor(R() * 8),
       girth = (0.06 + 0.06 * R()) * H,
-      base = 0.9 + 0.035 * R(), // how low the leaves start: nearly at the ground
+      base = 0.87 + 0.035 * R(), // how low the leaves start: nearly at the ground
       fuller = R() < 0.5 ? -1 : 1; // the side that carries more
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5 * R()) / n,
@@ -493,7 +503,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
       lean = (R() - 0.5) * 0.05 * H,
       foot: P2 = [cx - lean * 0.3, H * 0.95];
     roots(foot, tw, 0.2);
-    flame(k, { foot, top: [cx + lean * 0.7, (0.04 + 0.2 * R() * R()) * H], ctl: [cx + lean * 0.6, H * 0.5], tw: tw * 1.2, girth: (0.035 + 0.035 * R()) * H, n: 28 + Math.floor(R() * 8), bare: 0.04, skip: 0.03, steep: [1.25, 0.15], len: [0.05, 0.03], thick: [0.022, 0.012], fuller: R() < 0.5 ? -1 : 1, z: 0 });
+    flame(k, { foot, top: [cx + lean * 0.7, (0.04 + 0.2 * R() * R()) * H], ctl: [cx + lean * 0.6, H * 0.5], tw: tw * 1.2, girth: (0.045 + 0.035 * R()) * H, n: 28 + Math.floor(R() * 8), bare: 0.1, skip: 0.03, steep: [1.25, 0.15], len: [0.05, 0.03], thick: [0.022, 0.012], fuller: R() < 0.5 ? -1 : 1, z: 0 });
   },
 
   // A juniper: two or three flames of different heights leaning apart from one twisted foot, the
@@ -503,7 +513,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
       tw = (0.026 + 0.006 * R()) * H,
       n = 2 + Math.floor(R() * 2),
       side = R() < 0.5 ? -1 : 1;
-    roots([cx, H * 0.95], tw, 0.9);
+    roots([cx, H * 0.95], tw, 0.3);
     for (let i = 0; i < n; i++) {
       // (The tallest first, upright; the others shorter, leaning further out to either side.)
       const out = i === 0 ? side * 0.03 : (i % 2 ? -side : side) * (0.12 + 0.1 * R()),
@@ -519,7 +529,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
   // An umbrella acacia: a leaning trunk dividing into a few limbs that spread up and out to one
   // level, and there a wide, thin, flat roof of fine leaves; open underneath.
   acacia: (k) =>
-    forked(k, { tw: [0.028, 0.006], lean: [0.03, 0.07], fork: [0.58, 0.08], tip: [0.32, 0.05], limbs: [4, 2], angle: [1.2, 0.55], len: [0.36, 0.12], lenUp: 0.3, rise: 0.8, ctl: [0.4, 0.45, 0], w: [0.16, 0.08], h: [0.032, 0.016], tilt: 0.06, mid: true, twig: false, tops: [4, 2], topSpread: 0.85, flat: [0.2, 0.05], roots: 0.9, limbW: 0.72 }),
+    forked(k, { tw: [0.028, 0.006], lean: [0.03, 0.07], fork: [0.58, 0.08], tip: [0.32, 0.05], limbs: [4, 2], angle: [1.2, 0.55], len: [0.36, 0.12], lenUp: 0.3, rise: 0.8, ctl: [0.4, 0.45, 0], w: [0.17, 0.08], h: [0.045, 0.02], tilt: 0.06, mid: true, twig: false, tops: [4, 2], topSpread: 0.8, flat: [0.2, 0.05], roots: 0.9, limbW: 0.72 }),
 
   // A stone pine: a tall bare red trunk; limbs fanning from high up into a wide, shallow dome,
   // flat underneath: an umbrella of needles.
@@ -534,7 +544,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
   // A weeping willow: a stout leaning trunk; limbs that rise and arch over; small boughs along
   // their tops, and from every bough long strings of narrow leaves hanging nearly to the ground.
   willow: (k) =>
-    forked(k, { tw: [0.036, 0.008], lean: [0.03, 0.06], fork: [0.6, 0.06], tip: [0.3, 0.05], limbs: [5, 2], angle: [1.1, 0.45], len: [0.3, 0.1], lenUp: 0.3, rise: 0.6, ctl: [0.45, 1.0, 0.03], w: [0.09, 0.05], h: [0.035, 0.02], tilt: 0.35, mid: true, twig: true, tops: [3, 2], topSpread: 0.4, roots: 1 }),
+    forked(k, { tw: [0.036, 0.008], lean: [0.03, 0.06], fork: [0.6, 0.06], tip: [0.3, 0.05], limbs: [5, 2], angle: [1.1, 0.45], len: [0.3, 0.1], lenUp: 0.3, rise: 0.6, ctl: [0.45, 1.0, 0.03], w: [0.09, 0.05], h: [0.035, 0.02], tilt: 0.35, mid: true, twig: true, tops: [3, 2], topSpread: 0.4, roots: 1, cover: true }),
 };
 
 export const BOUGH_KINDS = Object.keys(LOOKS);
@@ -742,7 +752,11 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
       const lx = (R() * 2 - 1) * b.w * 0.85,
         [sx, sy] = world(b, lx, profile(b, lx).bot),
         len = (look.drips[2] + (look.drips[3] - look.drips[2]) * R()) * u1;
-      for (let t = 0; t <= 1.001; t += step(len)) dabs.unshift({ x: sx + Math.sin(t * 3 + k) * 0.6 * u1, y: sy + len * t, f: 0.5 - 0.25 * t, u: lx / b.w });
+      for (let t = 0; t <= 1.001; t += step(len)) {
+        const dx = sx + Math.sin(t * 3 + k) * 0.6 * u1;
+        dabs.unshift({ x: dx, y: sy + len * t, f: 0.5 - 0.25 * t, u: lx / b.w });
+        if (look.dripWide && t < 0.8) dabs.unshift({ x: dx + u1, y: sy + len * t, f: 0.42 - 0.25 * t, u: lx / b.w });
+      }
     }
     for (const d of dabs) {
       const // (Leaves vary most where the light is; the underside is quiet.)
@@ -817,12 +831,15 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           n = norm([-uy * u, ux * u, Math.sqrt(Math.max(0, 1 - u * u))]),
           along = (S.s0 + len * t) / u1,
           thick = r > 2.2 * u1,
-          inside = y + 0.5 < y1 ? 0.22 : 0, // within the crown the wood is in its shade
+          // Within the crown the wood is in its shade. The shade's edge falls across the trunk on a
+          // slant, lower on the side away from the sun, and ragged: a level edge reads as a box.
+          edge = y1 + ox * 0.55 + (vn((x / u1) * 0.45 + seed * 1.7) - 0.5) * 5 * u1,
+          inside = y + 0.5 < edge ? (look.marks === "birch" ? 0.1 : 0.22) : 0,
           l = clamp((dot(n, SUN) + 0.35) / 1.3) * (look.barkLight ?? 0.72) - inside;
         let mark = 0;
         if (look.marks === "birch") {
           // White bark: short dark dashes across it, and rough black bark toward the foot.
-          const dash = vn(along * 0.85 + seed * 3) > 0.7 && Math.abs(u - (vn(along * 0.31 + 7) - 0.5) * 1.6) < 0.45;
+          const dash = thick && vn(along * 0.85 + seed * 3) > 0.7 && Math.abs(u - (vn(along * 0.31 + 7) - 0.5) * 1.6) < 0.45;
           if (dash) mark = -2.6;
           // (Patches, with white still showing between them: a foot, not a black spike.)
           const low = S.root ? 1 : clamp(1 - along / (22 * (0.6 + 0.8 * vn(seed * 5))));
@@ -847,18 +864,79 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   // foliage reads as a line on top of it, or as a loose fragment where a nearer bough cuts it.)
   const order: ({ z: number; bi: number } | { z: number; seg: Seg })[] = [...boughs.map((b, bi) => ({ z: b.z, bi })), ...segs.map((seg) => ({ z: Math.min(seg.z, -5), seg }))];
   order.sort((a, b) => a.z - b.z);
-  for (const o of order) "seg" in o ? paintSeg(o.seg) : paintBough(boughs[o.bi], o.bi);
+  // (Wood from thin to thick: a limb's blunt start is covered by the trunk it leaves, not laid on it.)
+  for (const g of [...segs].sort((a, b) => Math.max(a.ra, a.rb) - Math.max(b.ra, b.rb))) paintSeg(g);
+  for (const o of order) if (!("seg" in o)) paintBough(boughs[o.bi], o.bi);
 
   // No pinholes: a single bare, wood or near-black pixel ringed on all four sides by lighter leaves
   // reads as an error, not as a gap. It takes the darkest of its neighbours' tones.
-  for (let y = 1; y < H - 1; y++)
-    for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x,
-        nb = [i - 1, i + 1, i - W, i + W];
-      if (!nb.every((k) => kind[k] === 1)) continue;
-      const lo = Math.min(...nb.map((k) => shade[k]));
-      if (kind[i] !== 1 || shade[i] < lo - 1) (shade[i] = Math.max(1, lo - (kind[i] === 1 ? 1 : 0))), (kind[i] = 1), (owner[i] = owner[nb[0]]);
+  // (Twice, and with three sides enough for a bare or wood pixel: holes two pixels wide close too.)
+  for (let pass = 0; pass < 2 * Math.max(1, Math.round(u1)); pass++)
+    for (let y = 1; y < H - 1; y++)
+      for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x;
+        let n = 0,
+          lo = 9,
+          from = -1;
+        if (kind[i - 1] === 1) n++, (from = i - 1), (lo = shade[i - 1]);
+        if (kind[i + 1] === 1) n++, (from = from < 0 ? i + 1 : from), (lo = Math.min(lo, shade[i + 1]));
+        if (kind[i - W] === 1) n++, (from = from < 0 ? i - W : from), (lo = Math.min(lo, shade[i - W]));
+        if (kind[i + W] === 1) n++, (from = from < 0 ? i + W : from), (lo = Math.min(lo, shade[i + W]));
+        if (n < (kind[i] === 1 ? 4 : 3)) continue;
+        if (kind[i] !== 1 || shade[i] < lo - 1) (shade[i] = Math.max(1, lo - (kind[i] === 1 ? 1 : 0))), (kind[i] = 1), (owner[i] = owner[from]);
+      }
+  // Small holes too: a patch of sky or wood of a few pixels, shut in by leaves on every side, is
+  // filled with the darkest leaf tone round it. (Bigger gaps stay: they show sky and limbs.)
+  {
+    const seen = new Uint8Array(W * H),
+      maxHole = Math.round(10 * u1 * u1);
+    // (First, crumbs of wood: a few pixels of limb showing between leaves, or at their edge, are specks.)
+    for (let i0 = 0; i0 < W * H; i0++) {
+      if (kind[i0] !== 2 || seen[i0]) continue;
+      const cells = [i0];
+      seen[i0] = 1;
+      let lo = 9,
+        own = -1;
+      for (let c = 0; c < cells.length; c++) {
+        const i = cells[c],
+          x = i % W,
+          y = (i - x) / W;
+        if (x === 0 || y === 0 || x === W - 1 || y === H - 1) continue;
+        for (const j of [i - 1, i + 1, i - W, i + W]) {
+          if (kind[j] === 1) {
+            if (shade[j] < lo) (lo = shade[j]), (own = owner[j]);
+          } else if (kind[j] === 2 && !seen[j]) (seen[j] = 1), cells.push(j);
+        }
+      }
+      if (cells.length > 5 * u1 * u1 || lo > 8) continue;
+      for (const i of cells) (shade[i] = lo), (kind[i] = 1), (owner[i] = own);
     }
+    seen.fill(0);
+    for (let i0 = 0; i0 < W * H; i0++) {
+      if (kind[i0] === 1 || seen[i0]) continue;
+      const cells = [i0];
+      seen[i0] = 1;
+      let open = false,
+        lo = 9,
+        own = -1;
+      for (let c = 0; c < cells.length; c++) {
+        const i = cells[c],
+          x = i % W,
+          y = (i - x) / W;
+        if (x === 0 || y === 0 || x === W - 1 || y === H - 1) {
+          open = true;
+          continue;
+        }
+        for (const j of [i - 1, i + 1, i - W, i + W]) {
+          if (kind[j] === 1) {
+            if (shade[j] < lo) (lo = shade[j]), (own = owner[j]);
+          } else if (!seen[j]) (seen[j] = 1), cells.push(j);
+        }
+      }
+      if (open || cells.length > maxHole || lo > 8) continue;
+      for (const i of cells) (shade[i] = lo), (kind[i] = 1), (owner[i] = own);
+    }
+  }
   // One piece: anything not joined to the tree is dropped.
   const comp = new Int32Array(W * H).fill(-1),
     sizes: number[] = [];
