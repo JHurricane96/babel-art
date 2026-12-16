@@ -65,13 +65,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   Round 12 (the artist's review): the other day 20261217, places 1 and 2 and the fast strip; dark
   blobs of about 10 px with a pale speck on the floodplain meadow (20261224 place 7 close: stones
   and a boulder, by the ID pass). A look question for the owner.
-- **The low shrub reads as a hollow shell.** A fan of thin twigs under the arch with the ground or
-  a rock showing between. Round 12 (the artist's): 20270102 place 1 close, 20261217 places 2 and 4
-  close. The sprite art session's shrub, as approved; a fuller body waits on the owner as a
-  proposal on its review card.
 - **A leaning pad cactus.** A prickly pear leaning about 40 degrees, and another drawn over a thorn
   bush's crown like a patch. Round 12 (the artist's): 20261217 place 4 close. The old prickly pear
-  drawing; for the sprite art session.
+  drawing, since replaced by the sprite art session's (not yet seen there).
 - **Big bushes in sagebrush.** A shrub 1.6 m tall and about twice as wide stands as tall as the
   party, 21 m off (shrubs there are 0.7 to 1.9 m). Round 12 (the artist's): 20270102 place 1
   close. The width is the drawing's, the height the land's; a look question for the owner.
