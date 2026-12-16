@@ -89,7 +89,7 @@ export function boughTree(H: number, seed: number) {
   curve(fork, bend, tip, 5, tw * 0.85, tw * 0.3, -8, H * 0.4);
   // Limbs: each runs out before it climbs; a bough at its end, one part-way along, one on a twig.
   const addBough = (x: number, y: number, z: number, a: number, big = 1) => {
-    boughs.push({ x, y, z, w: (0.12 + 0.08 * R()) * H * big, h: (0.06 + 0.035 * R()) * H * big, tilt: 0.3 * Math.sin(a) + (R() - 0.5) * 0.15, s: R() * 50 });
+    boughs.push({ x, y, z, w: (0.105 + 0.07 * R()) * H * big, h: (0.055 + 0.032 * R()) * H * big, tilt: 0.3 * Math.sin(a) + (R() - 0.5) * 0.15, s: R() * 50 });
     return boughs.length - 1;
   };
   const nL = 5 + Math.floor(R() * 2);
@@ -124,6 +124,20 @@ export function boughTree(H: number, seed: number) {
     addBough(x, y, z, (x - tip[0]) / (0.4 * H), 1.05);
     curve(tip, [(tip[0] + x) / 2, tip[1] - 0.04 * H], [x, y + 0.02 * H], 3, tw * 0.3, tw * 0.14, -0.9);
   }
+  // Air between the layers: two boughs lying nearly on top of each other are eased apart, one up
+  // and one down, so the crown keeps gaps to the sky and never closes into one solid dome.
+  for (let pass = 0; pass < 4; pass++)
+    for (let i = 0; i < boughs.length; i++)
+      for (let j = i + 1; j < boughs.length; j++) {
+        const p = boughs[i],
+          q = boughs[j],
+          dx = Math.abs(p.x - q.x) / ((p.w + q.w) * 0.5),
+          dy = (p.y - q.y) / ((p.h + q.h) * 0.75);
+        if (dx > 0.8 || Math.abs(dy) > 1) continue;
+        const push = (1 - Math.abs(dy)) * (1 - dx / 0.8) * 0.35 * (p.h + q.h) * 0.5 * (dy >= 0 ? 1 : -1);
+        p.y += push;
+        q.y -= push;
+      }
   // Keep the crown in the picture.
   for (const b of boughs) {
     b.y = Math.max(b.y, b.h + 6 * u1);
