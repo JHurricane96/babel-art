@@ -604,8 +604,10 @@ const BUILD: Record<string, (k: Kit) => void> = {
         by = y - w * 0.45,
         z = (R() - 0.5) * 1.2;
       if (R() < 0.1) continue; // (a spray missing: a notch in the outline)
-      bough(bx, by, z, -sd * steep, w, (0.016 + 0.01 * R()) * H);
-      curve([o[0], y + 0.02 * H], [o[0] + sd * half * 0.3, y], [bx, by + w * 0.3], 3, tw * 0.32, tw * 0.12, z < 0 ? -5 : z - 0.05);
+      bough(bx, by, z, -sd * steep, w, Math.max((0.016 + 0.01 * R()) * H, 1.3));
+      // (Its twig only on a tree big enough for the spray to cover it: on a small one the sprays
+      // are a pixel thick and the twigs stood out beside the crown as black blocks.)
+      if (H >= 48) curve([o[0], y + 0.02 * H], [o[0] + sd * half * 0.3, y], [bx, by + w * 0.3], 3, tw * 0.32, tw * 0.12, z < 0 ? -5 : z - 0.05);
       // (And every so often one up the middle, in front: the trunk shows in glimpses, not as a stripe.)
       if (i % 2 === 0) bough(o[0] + (R() - 0.5) * half * 0.5, y - w * 0.5, 0.7 + 0.25 * R(), -1.45 + (R() - 0.5) * 0.3, w * 0.9, (0.02 + 0.01 * R()) * H);
     }

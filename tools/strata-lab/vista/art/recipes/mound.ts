@@ -1,20 +1,20 @@
-// Low mounds, painted pixel by pixel: moss, a cushion plant, heather.
+// Heather, painted pixel by pixel.
 //
-// (They were first drawn with the trees' painter, as small crowns of boughs. Every reviewer read
-// that as tubes, cords or noodles, with a dark skirting board where the boughs' shade met the
-// ground. A mound is not a crown: it is one surface, and what says which plant it is is the
-// grain of that surface.)
+// (Moss and the cushion plant were tried here too, as domes with a velvet stipple and with packed
+// rosettes. Two blind reviewers scored both under the bough-painted ones they were to replace:
+// "hills at the wrong scale", "cobblestones", "confetti". They are back on the trees' painter;
+// see STYLE.md, Tried and dropped.)
+//
+// (Heather was first drawn with the trees' painter, as small crowns of boughs. Every reviewer read
+// that as fat tubes in one mauve: a heap of cords. Here it is tufts of upright shoots.)
 //
 //   form     A mound is two or three low domes run together, the smaller in front. A dome meets
 //            the ground at a slope, not upright, and is shaded as one form under the one light.
-//   moss     Velvet: a fine stipple, small swellings, thread-like capsules standing off the top.
-//   cushion  Packed rosettes: small cells, each lighter at its middle, drawn in to the dome's
-//            edge; flowers sit in some cells, four petals round an eye, in drifts.
 //   heather  Upright shoots, green below and in flower above, so its top is a haze of flower and
 //            its outline is bristles. Two materials: the shoots' leaves keep their own dark green,
 //            and the flower takes the colour Vista gives that plant (in bloom, rusty or dark).
 //
-// Sizes are in design pixels (H / 64 for moss and the cushion, H / 128 for heather).
+// Sizes are in design pixels of H / 128.
 import { M } from "../../../../../engine/strata/world";
 import type { Img } from "../../draw";
 import { rng } from "../kit";
@@ -94,119 +94,7 @@ function hitAt(domes: Dome[], x: number, up: number, out: Hit) {
   out.lum = l > 0 ? 0.3 + 0.7 * l : 0.3 + 0.12 * l;
   return true;
 }
-/** Is another dome in front close by? (Its edge shades the one behind: a crease, not an outline.) */
-function crease(domes: Dome[], me: Dome, x: number, up: number, r: number) {
-  for (const d of domes) {
-    if (d === me || d.z <= me.z) continue;
-    if (up <= topAt(d, x - r) + r || up <= topAt(d, x + r) + r) return true;
-  }
-  return false;
-}
 const newHit = (): Hit => ({ d: undefined as unknown as Dome, t: 0, v: 0, n: [0, 0, 1], lum: 0 });
-
-/** Moss: a mat of pillows, two broad low ones behind and smaller ones crowding their feet;
- * velvet, with capsules on threads off its top. */
-export function moss(H: number, seed: number): Img {
-  const R = rng(seed * 53 + 7),
-    u = H / 64,
-    domes: Dome[] = [],
-    side = R() < 0.5 ? -1 : 1,
-    a0 = H * (1.2 + 0.3 * R()),
-    dome = (cx: number, a: number, h: number): void => void domes.push({ cx, a, h, z: domes.length, skew: (R() - 0.5) * 0.5, lump: 0.1 + 0.12 * R(), s: domes.length + 1 });
-  dome(side * H * 0.25 * R(), a0, H * 0.9);
-  dome(-side * a0 * (0.7 + 0.2 * R()), a0 * (0.6 + 0.2 * R()), H * (0.5 + 0.2 * R()));
-  for (let k = 0, n = 3 + Math.floor(R() * 3); k < n; k++) dome((R() * 2 - 1) * a0 * 1.15, a0 * (0.2 + 0.2 * R()), H * (0.2 + 0.22 * R()));
-  const x0 = Math.floor(Math.min(...domes.map((d) => d.cx - d.a))) - 3,
-    x1 = Math.ceil(Math.max(...domes.map((d) => d.cx + d.a))) + 3,
-    W = x1 - x0 + 1,
-    p = new Pic(W, H + 8, -x0, H + 7),
-    hit = newHit();
-  for (let x = x0; x <= x1; x++)
-    for (let up = 0.5; up < H; up++) {
-      if (!hitAt(domes, x, up, hit)) continue;
-      let tone = 1.6 + 4.2 * hit.lum;
-      // Velvet: soft swellings, and over them the tips of the shoots as fine light dots.
-      const g = 3 * u,
-        sw = noise(x / g + 9, up / g, seed + 1) - noise((x + 1.2 * u) / g + 9, (up - 1.2 * u) / g, seed + 1);
-      tone += sw * 2.4 + (h2(x, Math.floor(up), seed + 2) < 0.2 ? 0.9 : h2(x, Math.floor(up), seed + 3) < 0.14 ? -0.8 : 0);
-      if (crease(domes, hit.d, x, up, 1.6 * u)) tone -= 1.5;
-      // Damp where it meets the ground, in places (all along, it is a skirting board).
-      if (up < (0.6 + 2.4 * noise(x / (6 * u), 3, seed + 4)) * u) tone -= 1;
-      p.set(x, -Math.floor(up), M.LEAF, clamp(Math.round(tone), 2, 6));
-    }
-  // Capsules: a few thin threads off the upper surface, each with a bead at its end.
-  for (let k = 0, n = 5 + Math.floor(R() * 6); k < n; k++) {
-    const d = domes[Math.floor(R() * domes.length)],
-      x = Math.round(d.cx + (R() - 0.5) * 1.3 * d.a),
-      len = Math.round((3 + 4 * R()) * u),
-      lean = R() < 0.5 ? -1 : 1;
-    let base = 0;
-    for (const q of domes) base = Math.max(base, topAt(q, x));
-    if (base < H * 0.2) continue;
-    for (let q = 0; q <= len; q++) p.set(x + (q > len * 0.6 ? lean : 0), -Math.floor(base) - q, M.STALK, q === len ? 5 : 3);
-  }
-  return p.img({ [M.LEAF]: rampHex("#5f8a34"), [M.STALK]: rampHex("#a8703a") }, seed);
-}
-
-/** A cushion plant: one tight dome of packed rosettes (sometimes a smaller one against it), with
- * flowers in drifts, most toward the light. */
-export function cushion(H: number, seed: number): Img {
-  const R = rng(seed * 61 + 3),
-    u = H / 64,
-    domes: Dome[] = [],
-    a0 = H * (1.0 + 0.25 * R()),
-    side = R() < 0.5 ? -1 : 1;
-  domes.push({ cx: 0, a: a0, h: H * 0.92, z: 0, skew: (R() - 0.5) * 0.4, lump: 0.06 + 0.06 * R(), s: 1 });
-  if (R() < 0.6) domes.push({ cx: side * a0 * (0.8 + 0.2 * R()), a: a0 * (0.4 + 0.15 * R()), h: H * (0.36 + 0.2 * R()), z: 1, skew: (R() - 0.5) * 0.4, lump: 0.08, s: 2 });
-  const x0 = Math.floor(Math.min(...domes.map((d) => d.cx - d.a))) - 3,
-    x1 = Math.ceil(Math.max(...domes.map((d) => d.cx + d.a))) + 3,
-    W = x1 - x0 + 1,
-    p = new Pic(W, H + 8, -x0, H + 7),
-    hit = newHit(),
-    cell = 4.6 * u;
-  for (let x = x0; x <= x1; x++)
-    for (let up = 0.5; up < H; up++) {
-      if (!hitAt(domes, x, up, hit)) continue;
-      const d = hit.d,
-        di = domes.indexOf(d),
-        // Rosettes: cells on the dome's own surface, so they draw in toward its edges.
-        cu = (Math.asin(clamp(hit.t, -0.999, 0.999)) * d.a) / cell,
-        cv = (Math.asin(clamp(hit.v, 0, 0.999)) * d.h * 1.15) / cell;
-      let d1 = 9,
-        d2 = 9,
-        ci = 0,
-        cj = 0,
-        ox = 0,
-        oy = 0;
-      for (let j = -1; j <= 1; j++)
-        for (let i = -1; i <= 1; i++) {
-          // (Rows set off from one another by half a cell, and each rosette well off its place:
-          // in a square grid they are bricks.)
-          const gj = Math.floor(cv) + j,
-            off = gj & 1 ? 0.5 : 0,
-            gi = Math.floor(cu - off) + i,
-            px = gi + off + 0.1 + 0.8 * h2(gi, gj, seed + 11 + di),
-            py = gj + 0.1 + 0.8 * h2(gi, gj, seed + 12 + di),
-            q = Math.hypot(cu - px, cv - py);
-          if (q < d1) (d2 = d1), (d1 = q), (ci = gi), (cj = gj), (ox = cu - px), (oy = cv - py);
-          else if (q < d2) d2 = q;
-        }
-      let tone = 1.6 + 4.0 * hit.lum + (d1 < 0.28 ? 0.9 : 0) - (d2 - d1 < 0.16 ? 1.1 : 0);
-      if (crease(domes, d, x, up, 1.2 * u)) tone -= 1.3;
-      if (up < (0.8 + 2.4 * noise(x / (6 * u), 3, seed + 4)) * u) tone -= 1;
-      let m: number = M.LEAF;
-      // Flowers, in the cells of a drift: four petals round a dark eye, lighter toward the light.
-      const drift = noise(ci / 3.2 + 5, cj / 3.2, seed + 21 + di) + 0.16 * hit.n[1] - 0.12 * hit.n[0];
-      if (drift > 0.58 && h2(ci, cj, seed + 22 + di) < 0.55 && hit.v > 0.12) {
-        const r = Math.hypot(ox, oy),
-          ang = Math.atan2(oy, ox) + h2(ci, cj, seed + 23) * 1.5;
-        if (r < 0.12) tone = 2;
-        else if (r < 0.16 + 0.24 * Math.abs(Math.cos(ang * 2))) (m = M.FLOWER), (tone = 3.4 + 3.0 * hit.lum + (ox - oy < 0 ? 0.6 : -0.6));
-      }
-      p.set(x, -Math.floor(up), m, clamp(Math.round(tone), 2, 6));
-    }
-  return p.img({ [M.LEAF]: rampHex("#5f8a34"), [M.FLOWER]: rampHex("#e87aa8") }, seed);
-}
 
 /** Heather: a low bristling mat of two or three mounds, of upright shoots, green below and in
  * flower above. */

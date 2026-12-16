@@ -8,7 +8,7 @@ import type { Img } from "../draw";
 import { LEAF_HEX } from "../trees";
 import { boughTree } from "./recipes/bough";
 import { barrel, pricklypear, saguaro } from "./recipes/succulent";
-import { cushion, heather, moss } from "./recipes/mound";
+import { heather } from "./recipes/mound";
 import { cup, flower, grass, reed, sedge, spike, tallgrass, umbel } from "./recipes/herb";
 import { rockOf } from "./recipes/stonework";
 import { useStyleRamps } from "./palette";
@@ -55,8 +55,8 @@ export const RECIPES: Record<string, Recipe> = {
   heather: { draw: (H, s) => heather(H, s) },
   sage: { draw: (H, s) => boughTree(H, s, "sage") },
   rosette: { draw: (H, s, v) => boughTree(H, s, "rosette", { variant: v }) },
-  moss: { draw: (H, s) => moss(H, s) },
-  cushion: { draw: (H, s) => cushion(H, s) },
+  moss: { draw: (H, s) => boughTree(H, s, "moss") },
+  cushion: { draw: (H, s) => boughTree(H, s, "cushion") },
   fern: { draw: (H, s) => boughTree(H, s, "fern") },
   fern2: { draw: (H, s) => boughTree(H, s, "fern2") },
   grass: { draw: (H, s) => grass(H, s) },
@@ -96,7 +96,11 @@ export const LIVE = new Set<string>([
   "rubble", "erratic",
   // On the artist's call, 16 Dec ("For the others I'll leave to your judgment for now"): the open
   // cards whose two blind reviewers averaged 6 or more. The owner can overrule on the review page.
-  "tree-fern", "cypress", "birch", "pricklypear", "outcrop",
+  "tree-fern", "birch", "pricklypear", "outcrop",
+  // The same rule after the next pass and its blind review (16 Dec, the owner: "go ahead with the
+  // next pass"). Cypress came out again: reviewed twice more as a comparison, it scored 5 and 5,
+  // which puts its four reviews at 5.5.
+  "boulder", "baobab", "umbel",
 ]);
 
 let preview = false;

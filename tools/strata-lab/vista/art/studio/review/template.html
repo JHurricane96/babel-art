@@ -135,6 +135,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     <h1>Vista sprite review</h1>
     <p class="lede">Every kind has a <strong>close-up</strong> and a strip showing it <strong>far away</strong>, as the wall will. Two blind reviewers scored each close-up without being told what it was; a kind that was not touched still moves by a point or so from round to round, so read the scores as a ranking, not a measure. Kinds scored <strong>under 6</strong> are on my list to redo, so you only need to speak up there if you disagree or want something particular. For the rest, pick a verdict. Everything you choose is saved as you go.</p>
     <p class="lede"><strong>Where things stand.</strong> The cards below are grouped this way, and each says on it where it stands. A kind you approved is never changed in the world without your say. Every card ends with a button back up here.</p>
+    <p class="lede" id="rnote"></p>
     <ul class="since" id="since" aria-label="Since your last pass"></ul>
   </header>
 
@@ -192,6 +193,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
   $("roundmeta").textContent = "Round " + DATA.round.n + " · " + DATA.round.date + " · " + KINDS.length + " kinds";
   $("total").textContent = KINDS.length;
   function summary() {
+    $("rnote").textContent = DATA.round.note || "";
     const ul = $("since"); ul.textContent = "";
     GROUPS.forEach((g) => {
       const n = KINDS.filter((k) => groupKey(k) === g[0]).length; if (!n) return;
@@ -221,14 +223,14 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     h.appendChild(el("span", "plan" + (k.mean < T ? " redo" : ""), k.mean < T ? "On my list to redo" : "Not planned unless you say"));
     a.appendChild(h);
     const shut = el("button", "shut", "Close, back to the list"); shut.type = "button"; a.appendChild(shut);
-    if (k.before) a.appendChild(shot(k.before, "sky", "Before: the drawing you saw in round " + k.before[3] + "."));
+    if (k.before) a.appendChild(shot(k.before, "sky", "Before: the drawing on this page in round " + k.before[3] + "."));
     a.appendChild(shot(k.close, "sky", (k.before ? "Now: redrawn. " : k.proposal ? "The drawing you approved, as the world shows it. " : "") + "Close up: every drawing of the kind (for a tree, four individuals), enlarged. Scroll sideways if it runs off."));
     a.appendChild(shot(k.small, "sage", "Far away, as the wall will show it."));
     if (k.proposal) {
       const p = el("section", "prop");
       p.appendChild(el("h3", "", "Proposed change, not live"));
       p.appendChild(el("p", "", k.proposal.text));
-      p.appendChild(shot(k.proposal.close, "sky", "Proposed: the same four individuals with the change. Compare with the close-up above, which is the drawing you approved."));
+      p.appendChild(shot(k.proposal.close, "sky", "Proposed: the same drawings with the change. Compare with the close-up above, which is the drawing you approved."));
       p.appendChild(shot(k.proposal.far, "sage", k.proposal.farText));
       const ch = el("div", "choose");
       [["keep", "Keep the drawing I approved"], ["take", "Take the change"]].forEach(([v, t]) => { const bt = el("button", "pbtn", t); bt.type = "button"; bt.dataset.p = v; bt.setAttribute("aria-pressed", "false"); ch.appendChild(bt); });

@@ -326,6 +326,68 @@ and box beside each shot): 20261221 place 8 (dry wash), 20261224 place 7 (floodp
     way, and ease the lean (the lower trunk runs 1.6 × `lean` off upright in 0.4 H). Any kind
     with a lean wants the same look: check a kind's world variants side by side, not four seeds.
 
+### Owner, 16 Dec, night: "Yeah go ahead with the next pass" (round 6)
+
+The thirteen kinds held back on my call, and the birch's lean. Fixes batched, one blind review
+(two reviewers a set; rocks, small plants, trees; approved kinds among them as yardsticks).
+
+| kind | before | now | what was done |
+|---|---|---|---|
+| boulder | 4.75 | **6.25** | second rock painter; shoulders on the stone; live |
+| outcrop | 5.5 | **6.5** | second rock painter; beds step the outline; stays live |
+| baobab | 5.25 | **6.25** | a bottle that divides into its limbs; live |
+| umbel | 5.25 | **6.25** | heads of clusters on rays; live |
+| birch | 6 | 6 | leans by variant number, half as far (a world defect, not a score) |
+| stone | 5.75 | 5.75 | second rock painter, three builds |
+| joshua tree | 5.0 | 5.75 | one arm forks twice; heads point along their arm |
+| heather | 4.25 | 5.25 | a painter of its own (`recipes/mound.ts`): tufts of shoots, two colours |
+| slab | 5.25 | 5.25 | second rock painter; stepped ends |
+| fan palm | 5.25 | 5.25 | pleated fans, stouter stalks, bent trunk |
+| cup | 5.25 | 5.0 | side-view cups, open ones, buds |
+| poplar | 5.0 | 4.75 | many small sprays, slim grey trunk |
+| juniper | 5.0 | 4.25 | one cone with points off its shoulders |
+| moss | 5.25 | (4.0) | **undone**: see Tried and dropped |
+| cushion | 5.5 | (4.25) | **undone**: see Tried and dropped |
+
+- **Yardsticks:** acacia 7.5 and 7; sage 7 and 7.5; daisy 6 and 6; cypress 5 and 5; approved
+  rubble 5 and 5 and erratic 4.5 and 4.5 (against 6.75 and 4 in round 3: the same drawings).
+- **Live on the same rule as before** (a mean of 6 or more): boulder, baobab and umbel added.
+  **Cypress taken out**: its four reviews now average 5.5.
+- **The second rock painter** (`Style` in `stonework.ts`; the first is kept bit for bit for the
+  approved kinds). What moved the scores: a face keeps its own tone (roughness may darken a
+  spot but never lights one on a face in shade); faces are bowed, more on a boulder; shade
+  lightens toward the ground; cast shade is one tone under form shade and never the darkest;
+  blocks of one `group` join without a dark line; beds are looked up a little along the
+  bedding, bed by bed, so the outline steps; breaks are cuts in space that wander.
+  Still named on every rock: a base cut flat, stones in front that look pasted on (a stone in a
+  dark arch is "a doorway"), shade with a straight edge, bedding as strokes.
+- **Proposals on approved kinds:** rubble and erratic on the second painter
+  (`PROPOSED.rocks2`). Both reviewers, shown both unlabelled, said they were the same rocks and
+  preferred the proposed one of each (rubble 5.75 against 5, erratic 5.75 against 4.5). On their
+  cards for the owner to take or decline.
+- **The three columns** (poplar, cypress, juniper) are the weakest trees and "would be confused
+  with one another on the wall": all three are the `flame` builder and differ mostly in colour;
+  both reviewers call the leaf "noise". Adjusting them has now failed twice. They need a
+  different way of drawing a column of leaves (and three different outlines), not a third pass
+  of settings.
+- **Heather in the world:** its flower is `M.LEAF`, which Vista recolours per plant (in bloom,
+  rusty, dark); its shoots' leaf is `M.GRASS` with the drawing's own green, which Vista leaves
+  alone for this kind. Not live, so not yet seen there.
+- **Mistakes of mine this round, and what catches them:**
+  - Replacing a recipe by cutting text between two markers removed seven other recipes that sat
+    between them. The one-piece check passed, because it only drew the kinds I named. **After
+    any edit to a painter, hash every kind** (`kindhash.mts ROOT`, `rockhash.mts`) and compare
+    with the commit before: only the kinds meant to change may differ.
+  - The poplar's twigs showed as black blocks beside the crown at 12 and 24 px once its sprays
+    were made thinner. Both tree reviewers saw it in the small strip; I had not looked at the
+    small strips of the trees before sending them. **Look at every small strip yourself first.**
+  - `kindhash.mts` needs the repo root as its argument; without it, it fails and the comparison
+    after it reads an empty file. A check that prints an error has not passed.
+- **Measured against the world's present drawings** (`measure1.mts`, old and new in separate
+  runs: `shown` keeps drawings between calls): boulder 1.25 × the area and 13 px wider at 24 px;
+  umbel 1.7 × (more white); stone 1.4 ×, slab 1.25 ×, cup 1.9 × (none of these three live).
+  The trees cannot be compared this way: the old tree drawings are not H px tall.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
@@ -571,7 +633,18 @@ Painter rules added on the way:
 
 ## Tried and dropped
 
-(none yet)
+- **Moss and the cushion plant as painted domes** (16 Dec, round 6; the code is in git at the
+  commit "Mounds: a painter of their own"). Moss as a mat of low domes with a velvet stipple and
+  capsules on threads; the cushion as a dome of packed cells with flowers in some of them. Both
+  reviewers scored them under the bough-painted drawings they were to replace (moss 4 and 4
+  against 5.5 and 5; cushion 4 and 4.5 against 5 and 6). What they saw: smooth geometric domes
+  that read as hills at the wrong scale; stipple as noise; cells as cobblestones or brickwork;
+  flowers as confetti, the same size and density to the edge; creases as lines drawn on. The
+  earlier drawings are back. What the next try needs: an outline no dome has (ragged, lobed,
+  spilling at the ground), a texture with structure at the plant's own scale, and flowers that
+  follow the light and thin toward the rim.
+- **A fan palm with more and bigger fans** (round 6, same day): a dozen at 0.1 H ran together
+  into a mop, the owner's fault with round 3. Ten at 0.09 H on separate stalks were kept.
 
 ## Open questions
 
