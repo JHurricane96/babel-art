@@ -51,7 +51,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   they darken it about 2 levels of 255, against the meadow's 135, and it still reads as a veil).
 - **Small far sprites flicker in width.** A slab, moss or sedge 2 to 6 px tall loses or gains a
   third of its width from one frame to the next, drawn alone too (the pops check: 7 in 150 frames
-  from 1620 m on 20261216, the same with the old drawings and the artist's).
+  from 1620 m on 20261216, the same with the old drawings and the artist's). Not the drawings: as
+  packed, every small kind's width grows steadily with its height from 1 to 14 px. Round 12: a
+  grass tuft 55 m off shown 6 wide, then 3 (alone, 3).
 - **Rocks and plants off the ground's colours.** Rock drawings take their bedrock's colour, more
   saturated than the ground drawn for the same rock: rust-orange rocks on tan red-bed ground,
   near-black rocks on pale ground. Leafy cover takes the land's leaf colour wherever it grows:
