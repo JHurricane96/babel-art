@@ -579,7 +579,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
       lean = (R() - 0.5) * 0.05 * H,
       foot: P2 = [cx - lean * 0.3, H * 0.95];
     roots(foot, tw, 0.2);
-    flame(k, { foot, top: [cx + lean * 0.7, (0.04 + 0.2 * R() * R()) * H], ctl: [cx + lean * 0.6, H * 0.5], tw: tw * 1.2, girth: (0.045 + 0.035 * R()) * H, n: 28 + Math.floor(R() * 8), bare: 0.1, skip: 0.03, steep: [1.25, 0.15], len: [0.05, 0.03], thick: [0.022, 0.012], fuller: R() < 0.5 ? -1 : 1, z: 0 });
+    flame(k, { foot, top: [cx + lean * 0.7, (0.04 + 0.2 * R() * R()) * H], ctl: [cx + lean * 0.6, H * 0.5], tw: tw * 1.2, girth: Math.max((0.045 + 0.035 * R()) * H, 1.5), n: 28 + Math.floor(R() * 8), bare: 0.1, skip: 0.03, steep: [1.25, 0.15], len: [0.05, 0.03], thick: [0.022, 0.012], fuller: R() < 0.5 ? -1 : 1, z: 0 });
   },
 
   // A juniper: two or three flames of different heights leaning apart from one twisted foot, the
@@ -1006,6 +1006,38 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
     WN = 6;
   /** A leaf's tone (0 darkest .. 5): how lit the crown is there, and how far up its bough it sits. */
   const leafTone = (c: number, f: number, back: number) => 0.6 + 1.4 * c - back + (0.95 + 2.25 * c) * Math.pow(clamp(f), 0.7);
+  // A leaf mark's shapes, for leaves hanging to the left and to the right (made once, not per leaf).
+  const stampsFor = (sd: number): number[][][] =>
+        // A broad leaf is a small block; a needle spray is a thin stroke, level or slanting down
+        // and out; fine foliage is single pixels and pairs.
+          look.dab === "needle"
+            ? [
+                [[0, 0], [1, 0], [2, 0]],
+                [[0, 0], [sd, 0], [2 * sd, 1]],
+                [[0, 0], [sd, 1], [2 * sd, 1]],
+                [[0, 0], [1, 0]],
+                [[0, 0], [sd, 1]],
+              ]
+            : look.dab === "fine"
+              ? [[[0, 0]], [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [sd, 1]]]
+              : look.dab === "broad"
+                ? [
+                    [[0, 0], [1, 0], [0, 1], [1, 1]],
+                    [[0, 0], [1, 0], [0, 1]],
+                    [[0, 0], [1, 0], [1, 1], [2, 1]],
+                    [[0, 0], [1, 0], [0, 1], [sd, 2]],
+                    [[0, 0], [1, 0], [1, 1]],
+                  ]
+              : [
+                  [[0, 0], [1, 0]],
+                  [[0, 0], [0, 1]],
+                  [[0, 0], [1, 0], [0, 1]],
+                  [[0, 0], [1, 0], [1, 1]],
+                  [[0, 0], [sd, 1]],
+                  [[0, 0], [sd, 1], [sd, 2]],
+                  [[0, 0], [1, 0], [sd > 0 ? 1 : 0, 1]],
+                ];
+  const STAMPS = [stampsFor(-1), stampsFor(1)];
   const paintBough = (b: Bough, bi: number) => {
     const m = Math.ceil(Math.max(b.w, b.h) + 4 * u1),
       back = b.z < -0.2 ? 0.12 : 0; // boughs on the far side of the crown sit a little in its shade
@@ -1051,15 +1083,22 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         dabs.push({ x: px, y: py, f: p.f, u: p.u });
       }
     dabs.sort((p, q) => p.f - q.f);
-    const step = (len: number) => 1 / Math.max(1, Math.round(len / (1.6 * u1)));
+    // (A sprig's leaves touch along it. With gaps between them its end is a loose piece at some
+    // heights and not at others, and loose pieces are dropped: the outline changed with the size.)
+    const step = (len: number) => 1 / Math.max(1, Math.round(len / (1.0 * u1)));
+    // (Sprigs and hanging leaves are the bough's outline: they come from the bough's own random
+    // numbers, the same at every height the tree is drawn at. Drawn from the shared run, which
+    // the leaf marks use up at a rate that depends on the size, the tree had another outline at
+    // each height, and jumped where one drawing hands over to the next.)
+    const Rb = rng(seed * 7919 + bi * 104729 + 17);
     // Sprigs: twig ends standing out of the bough's top and ends, a few leaves on each. They break
     // its outline into points, so no bough is a smooth pad.
-    const nS = look.sprigs[0] + Math.floor(R() * (look.sprigs[1] + 1));
+    const nS = look.sprigs[0] + Math.floor(Rb() * (look.sprigs[1] + 1));
     for (let k = 0; k < nS; k++) {
-      const lx = (R() < 0.5 ? -1 : 1) * (0.25 + 0.75 * Math.sqrt(R())) * b.w * 0.95,
+      const lx = (Rb() < 0.5 ? -1 : 1) * (0.25 + 0.75 * Math.sqrt(Rb())) * b.w * 0.95,
         pr = profile(b, lx),
-        ang = (lx / b.w) * 1.1 + (R() - 0.5) * 0.6, // leaning outward
-        len = (look.sprigs[2] + (look.sprigs[3] - look.sprigs[2]) * R()) * u1;
+        ang = (lx / b.w) * 1.1 + (Rb() - 0.5) * 0.6, // leaning outward
+        len = (look.sprigs[2] + (look.sprigs[3] - look.sprigs[2]) * Rb()) * u1;
       for (let t = 0; t <= 1.001; t += step(len)) {
         const [wx, wy] = world(b, lx + Math.sin(ang) * len * t, pr.top - 0.5 * u1 + Math.cos(ang) * len * t);
         dabs.push({ x: wx, y: wy, f: 1 - 0.25 * t, u: lx / b.w });
@@ -1067,19 +1106,19 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
     }
     // Drips: leaves hanging below the underside, so it is a fringe and not a cut edge. They hang
     // straight down whatever the bough's tilt.
-    const nD = look.drips[0] + Math.floor(R() * (look.drips[1] + 1));
+    const nD = look.drips[0] + Math.floor(Rb() * (look.drips[1] + 1));
     for (let k = 0; k < nD; k++) {
-      const lx = (R() * 2 - 1) * b.w * 0.85,
+      const lx = (Rb() * 2 - 1) * b.w * 0.85,
         [sx, sy] = world(b, lx, profile(b, lx).bot),
         // (A willow's long strands are the crown's hem. High in the crown they are short: there
         // they would hang in the open sky as a slab with straight sides.)
         reach = look.dripWide ? 0.3 + 0.7 * clamp((b.y - y0) / Math.max(1, y1 - y0) / 0.75) : 1,
-        len = (look.drips[2] + (look.drips[3] - look.drips[2]) * R()) * u1 * reach,
+        len = (look.drips[2] + (look.drips[3] - look.drips[2]) * Rb()) * u1 * reach,
         // (A curtain is strands, each a little lighter or darker than the next: not one flat sheet.)
-        own = look.dripWide ? (R() - 0.5) * 0.3 : 0,
+        own = look.dripWide ? (Rb() - 0.5) * 0.3 : 0,
         // (Each strand hangs a little off the plumb, its own way: a row of them is not a wall.)
-        sway = look.dripWide ? (R() - 0.5) * 0.3 * len + (lx / b.w) * 0.1 * len : 0,
-        ph = R() * 6;
+        sway = look.dripWide ? (Rb() - 0.5) * 0.3 * len + (lx / b.w) * 0.1 * len : 0,
+        ph = Rb() * 6;
       let n = 0;
       for (let t = 0; t <= 1.001; t += step(len), n++) {
         const dx = sx + Math.sin(t * 3 + k) * 0.6 * u1 + sway * t * t;
@@ -1102,36 +1141,7 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         tone = leafTone(crownLight(d.x, d.y), d.f, back) + (R() - 0.5) * (0.15 + 0.35 * clamp(d.f)),
         sd = d.u >= 0 ? 1 : -1, // leaves hang outward
         vy = look.up ? -1 : 1,
-        // A broad leaf is a small block; a needle spray is a thin stroke, level or slanting down
-        // and out; fine foliage is single pixels and pairs.
-        stamps =
-          look.dab === "needle"
-            ? [
-                [[0, 0], [1, 0], [2, 0]],
-                [[0, 0], [sd, 0], [2 * sd, 1]],
-                [[0, 0], [sd, 1], [2 * sd, 1]],
-                [[0, 0], [1, 0]],
-                [[0, 0], [sd, 1]],
-              ]
-            : look.dab === "fine"
-              ? [[[0, 0]], [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [0, 1]], [[0, 0], [sd, 1]]]
-              : look.dab === "broad"
-                ? [
-                    [[0, 0], [1, 0], [0, 1], [1, 1]],
-                    [[0, 0], [1, 0], [0, 1]],
-                    [[0, 0], [1, 0], [1, 1], [2, 1]],
-                    [[0, 0], [1, 0], [0, 1], [sd, 2]],
-                    [[0, 0], [1, 0], [1, 1]],
-                  ]
-              : [
-                  [[0, 0], [1, 0]],
-                  [[0, 0], [0, 1]],
-                  [[0, 0], [1, 0], [0, 1]],
-                  [[0, 0], [1, 0], [1, 1]],
-                  [[0, 0], [sd, 1]],
-                  [[0, 0], [sd, 1], [sd, 2]],
-                  [[0, 0], [1, 0], [sd > 0 ? 1 : 0, 1]],
-                ],
+        stamps = d.u >= 0 ? STAMPS[1] : STAMPS[0],
         stamp0 = stamps[Math.floor(R() * stamps.length)],
         stamp = small ? stamp0.slice(0, u1 < 0.3 || R() < 0.6 ? 1 : 2) : stamp0,
         v = 1 + clamp(Math.round(tone), 0, N - 1);

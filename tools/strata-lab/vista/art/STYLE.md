@@ -17,10 +17,18 @@ the defect tester, no blockers in any; what they found and what was done:
 - crossbar limbs (larch), stems showing through crowns (willow, larch, poplar), boxes where the
   crown's shade crossed a trunk on a level line, wire twigs (acacia), pinholes and slits, a black
   stem line in the birch: fixed in the painter (see the commit messages).
-- **Small sizes are the open problem, and it is the engine's:** every size under 256 px is the big
-  drawing shrunk by whole rows and columns. Under about 48 px that breaks these drawings (a poplar
-  is a broken line, crowns lose a side, trunks come out fat). The recipe draws a clean tree at 12,
-  24 or 48 px if asked for one at that height. Put to the lead session; waiting for its answer.
+- **Small sizes (settled with the lead the same day):** shrunk from one 256 px drawing by whole
+  rows and columns, these trees broke up under about 48 px (a poplar a broken line, crowns losing
+  a side, trunks fat). The lead gave recipes `sizes`; the trees are now drawn at 14 to 32 px in
+  steps of two, then 36, 40, 48, 64, 96, 128 and 256, and shrunk only to the next height down.
+  About 100 ms a tree for all of them (37 ms for the 256 px drawing alone). What it took in the
+  recipe for the walk check to pass at every hand-over:
+  - a bough's sprigs and hanging leaves come from the bough's own random numbers, not the shared
+    run (which is used up at a rate that depends on the size), so the outline is the same tree at
+    every height;
+  - a sprig's leaves touch, so its end is never a loose piece dropped at one height and kept at
+    the next;
+  - under about 75 px a leaf mark is one pixel; a cypress is never under 3 px wide.
 
 **Later the same day:** seven more kinds on a second block, the **frond** (a rib lined with
 leaflets, a broad blade, or a fan or rosette of blades about a point; lit like a bough, and casting

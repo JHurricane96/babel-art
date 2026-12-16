@@ -56,21 +56,26 @@ export function shown(def: SlotDef, seed: number, H: number): Img {
       }
     return colour({ w, h, ax: Math.round(im.ax * k), ay: Math.round(im.ay * k), data }, ramps);
   }
-  // One big drawing (K px, standing for N), shrunk by rows and columns.
-  const key = `${def.name}:${seed}`;
-  let c = cache.get(key);
-  if (!c) {
-    const big = plan.E > SMALL ? plan.E : plan.K,
-      { im, ramps } = drawIdx(big);
-    c = { src: im, ramps, order: orderOf(im) };
-    cache.set(key, c);
+  // One big drawing (K px, standing for N), shrunk by rows and columns; or, for a recipe that asks
+  // for several heights (its `sizes`), each height from the smallest drawing at least that tall.
+  const from = (h: number) => {
+    const S = plan.sizes ? (plan.sizes.find((s) => s >= h) ?? plan.sizes[plan.sizes.length - 1]) : plan.E > SMALL ? plan.E : plan.K,
+      key = `${def.name}:${seed}:${S}`;
+    let c = cache.get(key);
+    if (!c) {
+      const { im, ramps } = drawIdx(S);
+      c = { src: im, ramps, order: orderOf(im) };
+      cache.set(key, c);
+    }
+    const N = plan.sizes ? S : plan.E > SMALL ? plan.E : plan.N,
+      r = Math.min(c.src.h, Math.max(1, Math.round((c.src.h / N) * h))),
+      k = kept(c.src, c.order, r, colsFor(c.src, r));
+    return { im: cut(c.src, k.rows, k.cols), ramps: c.ramps };
+  };
+  if (H > SMALL) {
+    const a = from(Math.min(H, plan.K));
+    return colour(a.im, a.ramps);
   }
-  const N = plan.E > SMALL ? plan.E : plan.N,
-    at = (h: number) => {
-      const r = Math.min(c.src.h, Math.max(1, Math.round((c.src.h / N) * h))),
-        k = kept(c.src, c.order, r, colsFor(c.src, r));
-      return cut(c.src, k.rows, k.cols);
-    };
-  if (H > SMALL) return colour(at(Math.min(H, plan.K)), c.ramps);
-  return colour(areaShrink(at(SMALL + 1), H, SMALL + 1) as unknown as Img, c.ramps);
+  const a = from(SMALL + 1);
+  return colour(areaShrink(a.im, H, SMALL + 1) as unknown as Img, a.ramps);
 }

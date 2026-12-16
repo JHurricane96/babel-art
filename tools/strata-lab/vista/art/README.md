@@ -45,7 +45,13 @@ same seed at every height, with marks at a fixed pixel size.
   sun is on the other side.
 - **Sizes:** Vista draws each kind at many heights. Everything up to 12 px is made by area from your
   13 px drawing. Above that, one big drawing (256 px for trees) is shrunk by whole rows and columns,
-  so make the big drawing well. A tree (drawn once per slot at 256 px) may take 30 to 100 ms; kinds drawn at every size (grass and
+  so make the big drawing well. A tree or shrub recipe may give `sizes`, the heights it is drawn at
+  (whole numbers from 13 to 384): each height shown is then the smallest of those at least that
+  tall, shrunk by rows and columns, so a small tree is drawn small and not shrunk from a big one.
+  The recipe must draw the same tree at every height for a seed (its outline from random numbers
+  that do not depend on the height), and the walk check must pass across every hand-over.
+  `harness/sheet.ts NAMES HEIGHTS OUT.png --packed --art` shows your drawing at a height beside
+  what Vista packs at it. A tree (drawn once per slot at 256 px) may take 30 to 100 ms; kinds drawn at every size (grass and
   flowers, each height from 13 to 64 px) should stay around 5 ms a draw. All sprites are made in
   about 4 s when a visitor first loads the page.
 - **Kind names** follow Vista's slots: slot `oak 2` is kind `oak`, variant 2. Run `studio/sheet.ts`

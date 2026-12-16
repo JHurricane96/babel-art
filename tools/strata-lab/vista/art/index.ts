@@ -15,33 +15,40 @@ import { useStyleRamps } from "./palette";
 export interface Recipe {
   /** The sprite at H px tall (in index mode when isIndexMode(): see kit.ts), for a seed and variant. */
   draw(H: number, seed: number, variant: number): Img;
+  /** The heights Vista draws it at (trees and shrubs; whole numbers from 13 to 384). Each height
+   * shown is the smallest of these at least that tall, shrunk by rows and columns. None: 256 only. */
+  sizes?: number[];
 }
+// A tree drawn once at 256 px and shrunk to 24 is scraps: it is drawn at each of these heights, by
+// the same recipe (the same tree at any height for a seed), and shrunk only to the next one down.
+const SIZES = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 48, 64, 96, 128, 256];
+const tree = (kind: string): Recipe => ({ draw: (H, s) => boughTree(H, s, kind), sizes: SIZES });
 export const RECIPES: Record<string, Recipe> = {
   // The bough style (STYLE.md, approved 16 Dec).
-  oak: { draw: (H, s) => boughTree(H, s, "oak") },
-  beech: { draw: (H, s) => boughTree(H, s, "beech") },
-  maple: { draw: (H, s) => boughTree(H, s, "maple") },
-  birch: { draw: (H, s) => boughTree(H, s, "birch") },
-  poplar: { draw: (H, s) => boughTree(H, s, "poplar") },
-  spruce: { draw: (H, s) => boughTree(H, s, "spruce") },
-  fir: { draw: (H, s) => boughTree(H, s, "fir") },
-  larch: { draw: (H, s) => boughTree(H, s, "larch") },
-  pine: { draw: (H, s) => boughTree(H, s, "pine") },
-  "stone-pine": { draw: (H, s) => boughTree(H, s, "stone-pine") },
-  cypress: { draw: (H, s) => boughTree(H, s, "cypress") },
-  juniper: { draw: (H, s) => boughTree(H, s, "juniper") },
-  acacia: { draw: (H, s) => boughTree(H, s, "acacia") },
-  olive: { draw: (H, s) => boughTree(H, s, "olive") },
-  willow: { draw: (H, s) => boughTree(H, s, "willow") },
-  palm: { draw: (H, s) => boughTree(H, s, "palm") },
-  "fan-palm": { draw: (H, s) => boughTree(H, s, "fan-palm") },
-  "tree-fern": { draw: (H, s) => boughTree(H, s, "tree-fern") },
-  banana: { draw: (H, s) => boughTree(H, s, "banana") },
-  baobab: { draw: (H, s) => boughTree(H, s, "baobab") },
-  "joshua-tree": { draw: (H, s) => boughTree(H, s, "joshua-tree") },
-  snag: { draw: (H, s) => boughTree(H, s, "snag") },
-  shrub: { draw: (H, s) => boughTree(H, s, "shrub") },
-  shrub2: { draw: (H, s) => boughTree(H, s, "shrub2") },
+  oak: tree("oak"),
+  beech: tree("beech"),
+  maple: tree("maple"),
+  birch: tree("birch"),
+  poplar: tree("poplar"),
+  spruce: tree("spruce"),
+  fir: tree("fir"),
+  larch: tree("larch"),
+  pine: tree("pine"),
+  "stone-pine": tree("stone-pine"),
+  cypress: tree("cypress"),
+  juniper: tree("juniper"),
+  acacia: tree("acacia"),
+  olive: tree("olive"),
+  willow: tree("willow"),
+  palm: tree("palm"),
+  "fan-palm": tree("fan-palm"),
+  "tree-fern": tree("tree-fern"),
+  banana: tree("banana"),
+  baobab: tree("baobab"),
+  "joshua-tree": tree("joshua-tree"),
+  snag: tree("snag"),
+  shrub: tree("shrub"),
+  shrub2: tree("shrub2"),
   grass: { draw: (H, s) => grass(H, s) },
   grass2: { draw: (H, s) => grass(H, s + 31) },
   "dry grass": { draw: (H, s) => grass(H, s, { dry: true }) },
