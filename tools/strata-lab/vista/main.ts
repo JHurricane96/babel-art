@@ -2570,7 +2570,9 @@ $("check").onclick = () => void runCheck();
 // ---- The loop ---------------------------------------------------------------------------------------
 let routeAt0 = 0;
 let treeVis = new Float32Array(0),
-  coverVis = new Float32Array(0);
+  coverVis = new Float32Array(0),
+  /** The trees as last handed to the GPU (a view of the buffer they are culled into; for checks). */
+  lastTrees = new Float32Array(0);
 let last = 0,
   hold = false,
   frameLog: number[][] | null = null,
@@ -2625,6 +2627,7 @@ function frame(now: number, forced = -1) {
   const visTrees = cullTrees(rc);
   if (visTrees && treesList) {
     renderer.sprites(visTrees, treesList);
+    lastTrees = visTrees;
     treeVis = nearSubset(visTrees, rc.x, rc.z, 40);
   }
   // (Arriving somewhere new, the land there not built yet: nothing drawn, the last frame stays up
@@ -2920,7 +2923,7 @@ Object.assign(window, {
      */
     idFrame(list = 1) {
       const rc = lastRc,
-        data = list === 1 ? lastCover : null;
+        data = list === 1 ? lastCover : list === 0 ? lastTrees : null;
       drawFrame(rc, { ids: list });
       const r = renderer.crop ?? [0, 0, ART_W, ART_H],
         img = renderer.readArt(r),

@@ -52,8 +52,8 @@ a check for it here rather than repeating slow whole runs.
 
 - `hold()` and `step(dt, draw = true)`: stop the loop, then move it on with or without drawing.
 - `walk(name, opts)`, `spriteGrowth(name, sizes, crops)`: one sprite alone at many sizes.
-- `idFrame(list)`: the last frame drawn again as IDs. For each sprite shown: where it stands, its
-  pixels, and its top, bottom, left and right.
+- `idFrame(list)`: the last frame drawn again as IDs (list 0 trees, 1 ground cover, 2 the party).
+  For each sprite shown: where it stands, its pixels, and its top, bottom, left and right.
 - `groundUnder([x, z, ...])`: the ground's height as the last frame's terrain patches draw it.
 - `cameraReport(why = true)`: what the camera shows now (party in frame and hidden, sky, land
   near, things fading), and with `why`, what the other shot would show and the director's scores.
