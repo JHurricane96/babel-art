@@ -6,7 +6,7 @@ from PIL import Image
 # (bough.ts and lineup.ts); this script and template.html live in the repo, the output does not.
 R = os.environ.get("REVIEW_OUT", os.path.dirname(os.path.abspath(__file__))) + "/"
 HERE = os.path.dirname(os.path.abspath(__file__)) + "/"
-ROUND = {"n": 3, "date": "16 Dec 2026", "note": "Two blind reviewers per kind saw the 11 trees redrawn since round 2 and the 23 new entries: small plants, grasses and flowers, cacti, rocks. They saw only the close-up and were not told what it was. The 13 kinds you made live keep their round 2 scores and were not shown again."}
+ROUND = {"n": 4, "date": "16 Dec 2026", "note": "Round 4 follows your round 3 notes: three kinds are redrawn, the ones you approved are live, and the rest wait for your call. Reviewer scores are from the round each card names; nothing was scored again this round."}
 
 # kind: (display name, family, [score, score], took it for, [defects], works)
 K = {
@@ -326,12 +326,24 @@ KEPT = set(PREV) - CHANGED
 ORDER = ["oak", "beech", "maple", "birch", "poplar", "willow", "olive", "acacia", "pine", "stone-pine", "spruce", "fir", "larch", "cypress", "juniper", "palm", "fan-palm", "tree-fern", "banana", "baobab", "joshua-tree", "snag", "shrub", "shrub2",
          "sage", "rosette", "fern", "heather", "moss", "cushion", "grass", "tallgrass", "sedge", "reed", "spike", "umbel", "daisy", "cup", "saguaro", "barrel", "pricklypear", "stone", "boulder", "slab", "rubble", "erratic", "outcrop"]
 assert set(ORDER) == set(K)
-# Where each kind stands since the owner's last pass (round 2). Checked, not assumed: every tree
-# kind's drawing was compared with the code those verdicts were made on (commit a5439f5).
-ASKED = {"acacia", "poplar", "cypress", "baobab", "fan-palm", "joshua-tree", "tree-fern"}  # the owner marked "another pass"
-MINE = {"birch", "maple", "spruce", "juniper"}  # the owner skipped them; sent back on the artist's call
+# The round each kind's current drawing first appeared in, and the round its reviewers saw.
+ASKED = {"acacia", "poplar", "cypress", "baobab", "fan-palm", "joshua-tree", "tree-fern"}  # round 2: "another pass"
+MINE = {"birch", "maple", "spruce", "juniper"}  # round 2: skipped; sent back on the artist's call
 assert ASKED | MINE == CHANGED
-# Changes to kinds the owner approved: not live, shown beside the approved drawing for a yes or no.
+R4 = {"tree-fern": "Redrawn on your note. The fronds are combs of leaflets with air between, as the ground fern has them, where they were flat blades. The two brown things were old fronds standing out sideways under the head; they are now a short skirt hanging close down the trunk.",
+      "fan-palm": "Redrawn on your note that the fans were harder to read once bigger and overlapping. There are fewer of them, a little smaller and set further apart, so each shows its own fingered rim. A first try went too far (small fans on long sticks) and was pulled back to this.",
+      "outcrop": "Redrawn on your note that the lines were too evenly spaced. Beds are now of unequal thickness: each groove sits off its even place, about a third are missing, and they differ in depth.",
+      "slab": "Changed with the outcrop, whose bedding it shares: its grooves are unevenly spaced now. You had not given a verdict on it."}
+DRAWN = {k: 4 if k in R4 else 2 if k in KEPT else 3 for k in K}
+SCORED = {k: 2 if k in KEPT else 3 for k in K}
+# Kinds the world draws from these recipes (the cards whose kinds are all in LIVE in ../../index.ts).
+import re
+_live = set(re.findall(r'"([^"]+)"', open(HERE + "../../index.ts").read().split("export const LIVE = new Set<string>([")[1].split("]);")[0]))
+CARD_KINDS = {"grass": ["grass", "grass2", "dry grass"], "fern": ["fern", "fern2"]}
+LIVE_CARDS = {k for k in K if all(q in _live for q in CARD_KINDS.get(k, [k]))}
+# Before pictures: the drawing the owner last saw, for cards redrawn this round or still undecided
+# after an earlier redraw. kind: round of the before picture.
+BEFORE = {"tree-fern": 3, "fan-palm": 3, "outcrop": 3, "slab": 3, "baobab": 2, "cypress": 2, "joshua-tree": 2, "poplar": 2, "birch": 2, "juniper": 2}
 PROPOSAL = {}  # kind: {"close": picture, "far": picture, "text": why}
 def pic(path):
     w, h = Image.open(R + path).size
@@ -340,13 +352,13 @@ def pic(path):
 kinds = []
 for i, k in enumerate(ORDER):
     name, fam, sc, took, defects, works = K[k][:6]
-    after = K[k][6] if len(K[k]) > 6 else ""
+    after = R4.get(k) or (K[k][6] if len(K[k]) > 6 else "")
     cw, ch = Image.open(R + f"img/close-{k}.png").size
     sw, sh = Image.open(R + f"img/small-{k}.png").size
     kinds.append({"id": k, "name": name, "family": fam, "order": i, "scores": sc, "mean": round(sum(sc) / len(sc), 2), "took": took, "defects": defects, "works": works,
                   "prev": PREV.get(k), "changed": k in CHANGED, "after": after,
-                  "status": "proposal" if k in PROPOSAL else "asked" if k in ASKED else "mine" if k in MINE else "kept" if k in KEPT else "new",
-                  "before": pic(f"img/before-{k}.png") if k in CHANGED else None,
+                  "drawn": DRAWN[k], "scored": SCORED[k], "live": k in LIVE_CARDS, "afterKind": "note" if k in KEPT else "since",
+                  "before": pic(f"img/before-{k}.png") + [BEFORE[k]] if k in BEFORE else None,
                   "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"]} if k in PROPOSAL else None,
                   "close": [f"img/close-{k}.png", cw, ch], "small": [f"img/small-{k}.png", sw, sh]})
 data = {"round": ROUND, "kinds": kinds, "threshold": 6}

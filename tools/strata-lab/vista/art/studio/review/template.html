@@ -76,8 +76,10 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .group { font-family: var(--display); font-weight: 400; font-size: 17px; margin-top: 14px; scroll-margin-top: 12px; }
 .group small { display: block; font-family: var(--body); font-size: 13px; color: var(--muted); margin-top: 3px; max-width: 78ch; }
 .stat { font-size: 13px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--ink); }
-.stat.kept { color: var(--go); border-color: var(--go); }
-.stat.proposal, .stat.asked, .stat.mine { color: var(--again); border-color: var(--again); }
+.stat.live { color: var(--go); border-color: var(--go); }
+.stat.redrawn, .stat.open, .stat.again { color: var(--again); border-color: var(--again); }
+.totop { align-self: flex-end; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; font-weight: 500; }
+.totop:hover { border-color: var(--ink); color: var(--ink); }
 .prop { border: 1px solid var(--again); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .prop h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--again); }
 .prop .choose { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -131,7 +133,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     <div class="meta" id="roundmeta"></div>
     <h1>Vista sprite review</h1>
     <p class="lede">Every kind has a <strong>close-up</strong> and a strip showing it <strong>far away</strong>, as the wall will. Two blind reviewers scored each close-up without being told what it was; a kind that was not touched still moves by a point or so from round to round, so read the scores as a ranking, not a measure. Kinds scored <strong>under 6</strong> are on my list to redo, so you only need to speak up there if you disagree or want something particular. For the rest, pick a verdict. Everything you choose is saved as you go.</p>
-    <p class="lede"><strong>Since your last pass.</strong> The cards below are grouped this way, and each says on it where it stands. A kind you approved is never changed in the world without your say.</p>
+    <p class="lede"><strong>Where things stand.</strong> The cards below are grouped this way, and each says on it where it stands. A kind you approved is never changed in the world without your say. Every card ends with a button back up here.</p>
     <ul class="since" id="since" aria-label="Since your last pass"></ul>
   </header>
 
@@ -139,7 +141,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     <div class="progress"><b id="done">0</b> of <span id="total">0</span> decided</div>
     <div class="tools">
       <label for="sort">Order</label>
-      <select id="sort"><option value="since">By what happened since your last pass</option><option value="score">Lowest reviewer score first</option><option value="family">By family</option><option value="open">Not yet decided first</option></select>
+      <select id="sort"><option value="since">By where each card stands</option><option value="score">Lowest reviewer score first</option><option value="family">By family</option><option value="open">Not yet decided first</option></select>
     </div>
   </div>
   <div class="notice" id="notice" hidden></div>
@@ -169,25 +171,33 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
   const band = (m) => (m < 5 ? "lo" : m < T + 0.5 ? "mid" : "hi");
   const fmt = (n) => String(Math.round(n * 100) / 100);
   const get = (id) => state[id] || (state[id] = { verdict: "", score: null, note: "", proposal: "" });
-  const LAST = DATA.round.n - 1;
-  // Where a kind stands since the owner's last pass: the groups, in the order they are listed.
+  const NOW = DATA.round.n;
+  // Where a card stands, from the drawing's round and the verdict saved for it: the groups, in
+  // the order they are listed.
   const GROUPS = [
-    ["proposal", "Approved, with a change proposed", "You approved these. The drawing you approved is the one the world shows. A change is proposed on each card, for a yes or no.", "Approved drawing unchanged; a change is proposed"],
-    ["asked", "Redrawn since you asked for another pass", "Each card shows the drawing you saw in round " + LAST + " and the new one. Your earlier call is quoted and the card is open again.", "Redrawn since you asked for another pass"],
-    ["mine", "Redrawn on my call", "You skipped these in round " + LAST + " and left them to me; I sent them back. Before and after on each card.", "Redrawn on my call (you skipped it)"],
-    ["new", "New this round", "Never shown to you before.", "New this round"],
-    ["kept", "Approved and unchanged", "Pixel for pixel the drawings you approved: each was compared with the code your verdicts were made on. Nothing to do here unless you have changed your mind.", "Unchanged since you approved it"],
+    ["redrawn", "Redrawn since your notes", "Each card shows the drawing you commented on and the new one, with your note quoted under the buttons. Open again."],
+    ["open", "Waiting for your call", "No verdict from you on the current drawing."],
+    ["again", "Sent back, not yet redrawn", "You asked for another pass on these, or to drop them. Nothing new to see yet."],
+    ["live", "Approved", "The drawings you approved, unchanged since. Nothing to do here unless you have changed your mind."],
   ];
-  const groupOf = (k) => GROUPS.find((g) => g[0] === k.status);
+  const groupKey = (k) => { const v = get(k.id).verdict; return !v ? (k.drawn === NOW ? "redrawn" : "open") : v === "live" ? "live" : "again"; };
+  const statText = (k) => {
+    const g = groupKey(k), v = get(k.id).verdict;
+    return g === "redrawn" ? "Redrawn this round" : g === "open" ? (k.before ? "Redrawn in round " + k.drawn + "; waiting for your call" : "Waiting for your call")
+      : g === "live" ? (k.live ? "Approved; live in the world" : "Approved; goes live when I next pick up your verdicts") : v === "drop" ? "You said: drop it" : "You asked for another pass";
+  };
 
   $("roundmeta").textContent = "Round " + DATA.round.n + " · " + DATA.round.date + " · " + KINDS.length + " kinds";
   $("total").textContent = KINDS.length;
-  GROUPS.forEach((g) => {
-    const n = KINDS.filter((k) => k.status === g[0]).length; if (!n) return;
-    const li = el("li"), a = el("a", "", g[1]); a.href = "#g-" + g[0];
-    li.appendChild(el("b", "", String(n))); li.appendChild(document.createTextNode(" ")); li.appendChild(a);
-    $("since").appendChild(li);
-  });
+  function summary() {
+    const ul = $("since"); ul.textContent = "";
+    GROUPS.forEach((g) => {
+      const n = KINDS.filter((k) => groupKey(k) === g[0]).length; if (!n) return;
+      const li = el("li"), a = el("a", "", g[1]); a.href = "#g-" + g[0];
+      li.appendChild(el("b", "", String(n))); li.appendChild(document.createTextNode(" ")); li.appendChild(a);
+      ul.appendChild(li);
+    });
+  }
 
   function shot(pic, cls, caption) {
     const f = el("figure", "shot"), s = el("div", "scroll " + cls), im = document.createElement("img");
@@ -201,19 +211,16 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     const h = el("div", "head");
     h.appendChild(el("h2", "", k.name));
     h.appendChild(el("span", "fam", k.family));
-    h.appendChild(el("span", "stat " + k.status, groupOf(k)[3]));
+    const stt = el("span", "stat"); stt.id = "stat-" + k.id; h.appendChild(stt);
     const sc = el("span", "score " + band(k.mean)); const b = el("b", "", fmt(k.mean)); sc.appendChild(b);
     sc.appendChild(document.createTextNode(" / 10  (" + k.scores.map(fmt).join(" and ") + ")"));
     h.appendChild(sc);
-    if (k.prev != null) {
-      const d = Math.round((k.mean - k.prev) * 100) / 100;
-      h.appendChild(el("span", "was" + (d > 0.4 ? " up" : d < -0.4 ? " down" : ""), k.changed ? "the earlier drawing scored " + fmt(k.prev) + " in round " + LAST : "scored in round " + LAST + "; not shown to reviewers again"));
-    }
+    h.appendChild(el("span", "was", "reviewers saw it in round " + k.scored + (k.scored < k.drawn ? ", before it was redrawn" : "")));
     h.appendChild(el("span", "plan" + (k.mean < T ? " redo" : ""), k.mean < T ? "On my list to redo" : "Not planned unless you say"));
     a.appendChild(h);
     const shut = el("button", "shut", "Close, back to the list"); shut.type = "button"; a.appendChild(shut);
-    if (k.before) a.appendChild(shot(k.before, "sky", "Before: the drawing you saw in round " + LAST + "."));
-    a.appendChild(shot(k.close, "sky", (k.before ? "Now: redrawn. " : k.status === "proposal" ? "The drawing you approved, as the world shows it. " : "") + "Close up: every drawing of the kind (for a tree, four individuals), enlarged. Scroll sideways if it runs off."));
+    if (k.before) a.appendChild(shot(k.before, "sky", "Before: the drawing you saw in round " + k.before[3] + "."));
+    a.appendChild(shot(k.close, "sky", (k.before ? "Now: redrawn. " : k.proposal ? "The drawing you approved, as the world shows it. " : "") + "Close up: every drawing of the kind (for a tree, four individuals), enlarged. Scroll sideways if it runs off."));
     a.appendChild(shot(k.small, "sage", "Far away, as the wall will show it."));
     if (k.proposal) {
       const p = el("section", "prop");
@@ -227,11 +234,11 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
       a.appendChild(p);
     }
     const cols = el("div", "cols"), rev = el("section", "rev"), you = el("section", "you");
-    rev.appendChild(el("h3", "", "Blind reviewers"));
+    rev.appendChild(el("h3", "", k.scored < k.drawn ? "Blind reviewers, on the earlier drawing" : "Blind reviewers"));
     const took = el("p", "took"); took.appendChild(el("b", "", "Took it for: ")); took.appendChild(document.createTextNode(k.took)); rev.appendChild(took);
     const ul = el("ul"); k.defects.forEach((d) => ul.appendChild(el("li", "", d))); rev.appendChild(ul);
     const w = el("p", "works"); w.appendChild(el("b", "", "Works: ")); w.appendChild(document.createTextNode(k.works)); rev.appendChild(w);
-    if (k.after) { const n = el("p", "after"); n.appendChild(el("b", "", k.status === "kept" ? "Note: " : "Since then: ")); n.appendChild(document.createTextNode(k.after)); rev.appendChild(n); }
+    if (k.after) { const n = el("p", "after"); n.appendChild(el("b", "", k.drawn === NOW ? "What changed: " : k.scored < k.drawn || k.afterKind === "since" ? "Since then: " : "Note: ")); n.appendChild(document.createTextNode(k.after)); rev.appendChild(n); }
     you.appendChild(el("h3", "", "Your call"));
     const vs = el("div", "verdicts");
     Object.keys(VERDICT).forEach((v) => { const bt = el("button", "vbtn", VERDICT[v]); bt.type = "button"; bt.dataset.v = v; bt.setAttribute("aria-pressed", "false"); vs.appendChild(bt); });
@@ -243,6 +250,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     you.appendChild(ta);
     const st = el("div", "status"); st.id = "status-" + k.id; you.appendChild(st);
     cols.appendChild(rev); cols.appendChild(you); a.appendChild(cols);
+    const up = el("button", "totop", "\u2191 Back to the top"); up.type = "button"; a.appendChild(up);
     return a;
   }
   function chip(k) {
@@ -264,7 +272,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     cards.querySelectorAll(".group").forEach((g) => g.remove());
     if (how === "since") {
       GROUPS.forEach((g) => {
-        const mine = ks.filter((k) => k.status === g[0]); if (!mine.length) return;
+        const mine = ks.filter((k) => groupKey(k) === g[0]); if (!mine.length) return;
         const hd = el("h2", "group", g[1] + " (" + mine.length + ")"); hd.id = "g-" + g[0]; hd.appendChild(el("small", "", g[2]));
         cards.appendChild(hd);
         mine.forEach((k) => { cards.appendChild(nodes[k.id]); index.appendChild(chips[k.id]); });
@@ -280,12 +288,14 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     n.querySelectorAll(".vbtn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === s.verdict)));
     n.querySelectorAll(".nbtn").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.n) === s.score)));
     n.querySelectorAll(".pbtn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.p === s.proposal)));
+    const kk = KINDS.find((q) => q.id === id), st = $("stat-" + id);
+    if (kk && st) { st.textContent = statText(kk); st.className = "stat " + groupKey(kk); }
     const ta = $("note-" + id); if (document.activeElement !== ta) ta.value = s.note || "";
     const c = chips[id]; c.dataset.v = s.verdict || "";
     const kd = KINDS.find((q) => q.id === id);
     c.querySelector(".vd").textContent = (s.verdict ? VERDICT[s.verdict] : "Not decided") + (s.score ? " · your " + s.score : "") + (kd && kd.proposal ? (s.proposal === "take" ? " · change taken" : s.proposal === "keep" ? " · change declined" : " · change proposed") : "");
   }
-  function count() { $("done").textContent = KINDS.filter((k) => get(k.id).verdict).length; }
+  function count() { $("done").textContent = KINDS.filter((k) => get(k.id).verdict).length; summary(); }
   function status(id, text, bad) { const s = $("status-" + id); if (s) { s.textContent = text; s.classList.toggle("bad", !!bad); } }
   function lock(on) { document.querySelectorAll(".vbtn, .nbtn, .pbtn, textarea").forEach((e) => (e.disabled = on)); }
 
@@ -314,6 +324,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     const b = ev.target.closest("button"); if (!b) return;
     const inCard = b.closest(".card"); if (!inCard || !inCard.dataset.id) return;
     if (b.classList.contains("shut")) { order(); return; }
+    if (b.classList.contains("totop")) { go(document.querySelector(".top"), null); return; }
     const id = inCard.dataset.id, s = get(id);
     if (b.classList.contains("vbtn")) s.verdict = s.verdict === b.dataset.v ? "" : b.dataset.v;
     else if (b.classList.contains("nbtn")) s.score = s.score === Number(b.dataset.n) ? null : Number(b.dataset.n);
@@ -396,7 +407,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
         // A choice made on an earlier round's pictures of a kind that has been redrawn since is
         // not this round's choice: the card is open again, and says what was chosen before.
         const kind = KINDS.find((q) => q.id === id),
-          stale = kind && kind.changed && typeof v.round === "number" && v.round < DATA.round.n;
+          stale = kind && typeof v.round === "number" && v.round < kind.drawn;
         if (stale) {
           state[id] = { verdict: "", score: null, note: "", proposal: "" };
           paint(id);
@@ -409,7 +420,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
         paint(id);
       });
       count();
-      if (first) { first = false; canSave = true; lock(false); if ($("sort").value === "open") order(); }
+      if (first) { first = false; canSave = true; lock(false); if ($("sort").value === "open" || $("sort").value === "since") order(); }
     }, (err) => { clearTimeout(slow); lock(false); say("Your saved choices can't be reached in this view, so new ones won't be saved."); });
   }
   if (window.claude && typeof window.claude.use === "function") window.claude.use("db").then(start, () => start(null));

@@ -186,10 +186,13 @@ function paint(blocks: Block[], W: number, H: number, ox: number, seed: number, 
         qd = Math.hypot(x - qx, (y - qy) * 1.4);
       if (h3(cx, cy, bi, seed + 24) < 0.3 && qd < qr) h -= 1.6 * u * (1 - qd / qr);
       if (b.bed) {
-        // Bedding: a groove every so often along the beds, missing in places.
-        const s = (x * b.bed[0] + y * b.bed[1] + (noise3(x / (20 * u), y / (20 * u), 0, seed + 3) - 0.5) * 5 * u) / b.bed[2],
-          f = s - Math.floor(s);
-        if (f < (1.4 * u) / b.bed[2] + 0.02 && noise3(x / (14 * u), Math.floor(s) * 3.3, bi, seed + 5) > 0.32) h -= 1.7 * u;
+        // Bedding: grooves along the beds. Beds are of unequal thickness (each groove sits off
+        // its even place, and some are missing altogether), a groove is deeper or shallower than
+        // the next, and each breaks off in places. Evenly spaced, they are ruled lines.
+        const sb = (x * b.bed[0] + y * b.bed[1] + (noise3(x / (20 * u), y / (20 * u), 0, seed + 3) - 0.5) * 6 * u) / b.bed[2],
+          kb = Math.round(sb),
+          at = kb + (h3(kb, bi, 0, seed + 31) - 0.5) * 0.8;
+        if (Math.abs(sb - at) < (0.8 * u) / b.bed[2] + 0.012 && h3(kb, bi, 1, seed + 32) > 0.38 && noise3(x / (14 * u), kb * 3.3, bi, seed + 5) > 0.3) h -= (0.9 + 1.5 * h3(kb, bi, 2, seed + 33)) * u;
       }
       hh[i] = h;
     }
@@ -339,7 +342,7 @@ function build(kind: Kind, H: number, R: () => number): { blocks: Block[]; wide:
     const far = Math.abs(k - peak) / Math.max(1, n - 1),
       tall = H * (1 - 0.62 * far - (k === peak ? 0 : 0.1 * R())),
       x = (k - (n - 1) / 2) * pitch + (R() - 0.5) * H * 0.07;
-    one(x, tall * 0.5, (k % 2 ? 0.12 : -0.12) * H, [pitch * (0.62 + 0.22 * R()), tall * 0.7, H * (0.4 + 0.15 * R())], 8, { top: dip, bed: [-dip, 1, H * (0.13 + 0.06 * R())] });
+    one(x, tall * 0.5, (k % 2 ? 0.12 : -0.12) * H, [pitch * (0.62 + 0.22 * R()), tall * 0.7, H * (0.4 + 0.15 * R())], 8, { top: dip, bed: [-dip, 1, H * (0.1 + 0.05 * R())] });
   }
   for (let k = 0, m = 2 + Math.floor(R() * 3); k < m; k++) foot((R() - 0.5) * 2 * pitch * (n / 2 + 0.35), H * (0.07 + 0.07 * R()));
   return { blocks, wide: pitch * (n / 2 + 0.9), cracks: 3 + Math.floor(R() * 2) };

@@ -87,6 +87,12 @@ export const LIVE = new Set<string>([
   // Approved by the owner on the review page, round 2 (16 Dec); larch on the artist's call for a
   // kind the owner skipped ("I'll go with your judgement").
   "oak", "beech", "olive", "willow", "pine", "stone-pine", "fir", "larch", "palm", "banana", "snag", "shrub", "shrub2",
+  // Approved on the review page, round 3 (16 Dec).
+  "acacia", "maple", "spruce",
+  "sage", "rosette", "fern", "fern2",
+  "grass", "grass2", "dry grass", "tallgrass", "sedge", "reed", "daisy", "spike",
+  "saguaro", "barrel",
+  "rubble", "erratic",
 ]);
 
 let preview = false;

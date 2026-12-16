@@ -159,6 +159,35 @@ plants; cacti and rocks). The 13 live kinds were not shown again and keep their 
 - **The lone-score noise holds:** juniper drew 6.5 and 3.5, prickly pear 4.5 and 6.5, cypress 7
   and 5, from the same pictures.
 
+### The owner's round 3 verdicts (16 Dec, evening) and what followed
+
+Read from the review page's `verdicts` collection.
+
+- **Make it live (new):** acacia, maple, spruce; sagebrush, rosette, ferns; grass (all three),
+  tall grass, sedge, reed, daisy, flower spike; saguaro, barrel cactus; rubble, erratic. Larch
+  and the taller shrub confirmed. All of these are in `LIVE` now.
+- **Another pass, with notes:**
+  - Tree fern: "The leaves are like banana leaves, completely flat. You have a good fern bush
+    already, could use a similar style. Also the two brown things jutting out might be too big,
+    not sure what those are". Done: combed fronds (`gap`), and the old fronds are a short skirt
+    close under the head. Read as: when one kind of thing is drawn well somewhere (the ground
+    fern), its relatives use the same marks; and nothing goes on a tree that cannot be named.
+  - Outcrop: "Lines might be too regularly spaced". Done: each groove off its even place, a
+    third missing, depths differing. Anything repeated at one interval reads as ruled.
+- **A note without a verdict:** fan palm: "Fan shapes are harder to read now that leaves are
+  bigger and overlapping". Done: fewer, a little smaller, further apart. A first try (small fans
+  on long stalks) was the round 2 lollipops again; the size that works is between the two. Read
+  as: a part with a shape of its own (a fan) must be seen whole at least a few times in the
+  crown.
+- **No verdict yet on the current drawing:** baobab, cypress, Joshua tree, poplar (his round 2
+  "another pass" was on the older drawings), birch, juniper, heather, moss, cushion, umbel, cup,
+  prickly pear, stone, boulder, slab. Not assumed either way: on the page as waiting.
+- **Owner: "For next round of review add option to take me back to top after each card".** Every
+  card ends with a "Back to the top" button.
+- **The page from round 4 on** works out each card's group from the saved verdict and the round
+  its drawing dates from (`drawn` in build.py): redrawn this round; waiting; sent back; approved.
+  A verdict older than the drawing is quoted and the card opens again.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no

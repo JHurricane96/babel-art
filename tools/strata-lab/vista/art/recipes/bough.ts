@@ -152,7 +152,7 @@ const LOOKS: Record<string, Look> = {
   // (Kinds built of fronds, or of wood alone.)
   palm: { leaf: "#4f7f2f", bark: "palmbark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "rings", barkLight: 0.8, lift: 0.25 },
   "fan-palm": { leaf: "#5a8236", bark: "palmbark", aspect: 1.0, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "boots", barkLight: 0.8, lift: 0.45 },
-  "tree-fern": { leaf: "#4f8a34", bark: "fernbark", aspect: 1.6, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 1.0, lift: 0.2 },
+  "tree-fern": { leaf: "#4f8a34", bark: "fernbark", aspect: 1.6, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 1.0, lift: 0.2, comb: true },
   banana: { leaf: "#6a9a34", bark: "stemgreen", aspect: 1.6, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "sheath", barkLight: 0.85, lift: 0.2 },
   baobab: { leaf: "#5a7a30", bark: "baobark", aspect: 1.3, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.42, air: true, barkLight: 0.8 },
   "joshua-tree": { leaf: "#6a7a3a", bark: "greybark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 0.8, lift: 0.4, holes: 5 },
@@ -724,17 +724,19 @@ const BUILD: Record<string, (k: Kit) => void> = {
       frond({ x: top[0] + (i - (m - 1) / 2) * tw * 0.5, y: top[1] + 0.01 * H, ang: Math.PI + (i - (m - 1) / 2) * 0.22 + (R() - 0.5) * 0.15, len: (0.08 + 0.05 * R()) * H, droop: 0, z: -0.9, leaf: 0, shape: "fan", span: 0.45 + 0.2 * R(), wood: true });
     // Two rings of small fans on stalks of two lengths, so each fan is seen whole against the sky
     // or against another: an outer ring behind, an inner ring in front, those low down hanging.
-    const n = 11 + Math.floor(R() * 4);
+    // (Few enough, small enough and far enough apart that each is seen as a fan with its own
+    // fingered rim: bigger and overlapping, they run together into one mass.)
+    const n = 9 + Math.floor(R() * 3);
     for (let i = 0; i < n; i++) {
       const ang = ((i + 0.5 * (R() - 0.5)) / (n - 1) - 0.5) * 2 * 2.3,
         outer = i % 2 === 0,
-        pl = (outer ? 0.155 + 0.045 * R() : 0.065 + 0.035 * R()) * H, // its stalk
+        pl = (outer ? 0.175 + 0.045 * R() : 0.075 + 0.03 * R()) * H, // its stalk
         hx = top[0] + Math.sin(ang) * pl,
         hy = top[1] - Math.cos(ang) * pl * 0.9 - 0.01 * H;
       curve(top, [(top[0] + hx) / 2, (top[1] + hy) / 2 - 0.02 * H], [hx, hy], 3, tw * 0.22, tw * 0.15, -1);
-      frond({ x: hx, y: hy, ang: ang * 0.9, len: (0.08 + 0.035 * R()) * H, droop: 0, z: (outer ? -0.5 : 0.4) + 0.2 * R(), leaf: 0, shape: "fan", span: 2.3 + 0.6 * R() });
+      frond({ x: hx, y: hy, ang: ang * 0.9, len: (0.088 + 0.02 * R()) * H, droop: 0, z: (outer ? -0.5 : 0.4) + 0.2 * R(), leaf: 0, shape: "fan", span: 2.1 + 0.4 * R() });
     }
-    frond({ x: top[0] + (R() - 0.5) * 0.03 * H, y: top[1] - 0.045 * H, ang: (R() - 0.5) * 0.4, len: 0.075 * H, droop: 0, z: 0.95, leaf: 0, shape: "fan", span: 2.9 });
+    frond({ x: top[0] + (R() - 0.5) * 0.03 * H, y: top[1] - 0.05 * H, ang: (R() - 0.5) * 0.4, len: 0.08 * H, droop: 0, z: 0.95, leaf: 0, shape: "fan", span: 2.4 });
   },
 
   // A tree fern: a thick fibrous trunk; from its top long fronds arching out level and dipping at
@@ -749,18 +751,22 @@ const BUILD: Record<string, (k: Kit) => void> = {
     curve(foot, [cx - lean * 0.2, H * 0.7], top, 6, tw * 1.25, tw * 0.9, -9, H * 0.05);
     for (let i = 0, m = 2 + Math.floor(R() * 3); i < m; i++) {
       const sd = i % 2 ? 1 : -1;
-      frond({ x: top[0] + sd * tw * 0.5, y: top[1] + 0.01 * H, ang: sd * (2.6 + 0.3 * R()), len: (0.1 + 0.08 * R()) * H, droop: 0.3, z: -0.1, leaf: 3, shape: "fern", wood: true });
+      // (Old fronds: a short skirt hanging close down the trunk under the head. Longer, and
+      // standing out to the sides, they are two brown things that nobody can name.)
+      frond({ x: top[0] + sd * tw * 0.45, y: top[1] + 0.02 * H, ang: sd * (2.9 + 0.15 * R()), len: (0.05 + 0.04 * R()) * H, droop: 0.1, z: -0.1, leaf: 2, shape: "fern", wood: true });
     }
     const n = 8 + Math.floor(R() * 4);
     for (let i = 0; i < n; i++) {
       const ang = (i / (n - 1) - 0.5) * 2 * 1.55 + (R() - 0.5) * 0.2,
         low = Math.min(1, Math.abs(ang) / 1.55);
-      frond({ x: top[0] + Math.sin(ang) * tw * 0.6, y: top[1] + 0.01 * H, ang: ang * 0.75, len: (0.38 + 0.1 * R()) * H * (1 - 0.1 * low), droop: Math.min(0.45 + 0.8 * low + 0.3 * R(), 2.6 - Math.abs(ang * 0.75)), z: (i % 2 ? 0.5 : -0.5) * (0.3 + R()), leaf: 8 + 2.5 * R(), shape: "fern" });
+      frond({ x: top[0] + Math.sin(ang) * tw * 0.6, y: top[1] + 0.01 * H, ang: ang * 0.75, len: (0.38 + 0.1 * R()) * H * (1 - 0.1 * low), droop: Math.min(0.45 + 0.8 * low + 0.3 * R(), 2.6 - Math.abs(ang * 0.75)), z: (i % 2 ? 0.5 : -0.5) * (0.3 + R()), leaf: 11 + 3.5 * R(), shape: "fern", gap: 2.4 });
     }
-    for (let i = 0; i < 2; i++) frond({ x: top[0], y: top[1], ang: (R() - 0.5) * 0.9, len: (0.13 + 0.06 * R()) * H, droop: 0.3, z: 0.95, leaf: 4.5, shape: "fern" });
+    // (Fronds as the ground fern has them: a comb of leaflets with air between, tapering to the
+    // tip. Drawn solid they are banana leaves.)
+    for (let i = 0; i < 2; i++) frond({ x: top[0], y: top[1], ang: (R() - 0.5) * 0.9, len: (0.13 + 0.06 * R()) * H, droop: 0.3, z: 0.95, leaf: 6, shape: "fern", gap: 2.4 });
     // (And two coming toward the viewer, seen short, hanging in front of the trunk's top: the
     // head is a round thing, not a flat fan.)
-    for (const sd of [-1, 1]) frond({ x: top[0] + sd * tw * 0.3, y: top[1], ang: sd * (1.7 + 0.5 * R()), len: (0.13 + 0.05 * R()) * H, droop: 0.9, z: 0.97, leaf: 6, shape: "fern" });
+    for (const sd of [-1, 1]) frond({ x: top[0] + sd * tw * 0.3, y: top[1], ang: sd * (1.7 + 0.5 * R()), len: (0.13 + 0.05 * R()) * H, droop: 0.9, z: 0.97, leaf: 8, shape: "fern", gap: 2.4 });
   },
 
   // A banana: a thick green stem of wrapped leaf stalks, the stalks parting at its top; huge
