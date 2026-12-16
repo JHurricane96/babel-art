@@ -224,6 +224,14 @@ The engine's items went to the lead. For the art:
   - **The page says where every card stands since the owner's last pass:** approved and
     unchanged; approved with a change proposed; redrawn since "another pass" (the earlier call
     quoted, the card open again); redrawn on the artist's call; new. Grouped in that order.
+  - **Owner, 16 Dec: "Tapping on a thing (e.g. larch) doesn't take me to it."** It worked in a
+    plain browser and failed where he was reading. A page cannot know how it is shown (scrolling
+    itself, framed at full height with the view scrolling round it, on a phone where a smooth
+    jump of 40,000 px is cut short). So the index now jumps at once with no smooth scrolling,
+    asks the browser whether the card is really on screen (IntersectionObserver), jumps again if
+    not, and if it never arrives opens the card under the name that was tapped. Test page
+    navigation in three set-ups before publishing: the page alone, the page with scrolling
+    disabled, and the page in a frame as tall as its content.
   - **Before and after, like for like.** A redrawn kind shows the drawing the owner saw and the
     new one, rendered the same way (trees: `bough.ts --h=128 --scale=3 --seeds=1,2,3,4`; the
     shrubs at `--h=96`). And every picture on the page is compared with a fresh render before
