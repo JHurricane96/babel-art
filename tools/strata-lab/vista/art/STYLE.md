@@ -251,6 +251,24 @@ Days 20270102, 20261217 (4 stops) and 20261220, on the lead's pointers, then vis
 - The pad cactus the tester saw leaning and pasted over a bush is the old drawing (prickly pear
   is not live). Its sagebrush scale remark and the dark upright plants went to the lead.
 
+### Aimed shots: the kinds not yet seen close up (16 Dec, late)
+
+With the lead's tools (`harness/journey.ts SEED --places` lists a day's places with what grows
+there; `lookbook seed= places=N strips=0 ids=1` shoots one place and writes every sprite's name
+and box beside each shot): 20261221 place 8 (dry wash), 20261224 place 7 (floodplain),
+20270114 place 2 (rocky desert). vista-tester, then my own crops from the ids files.
+
+- **Sound in the world, kinds confirmed by ids:** saguaro (5 to 7 m against the party, arms
+  attached, grounded), rosette with and without its stalk, sagebrush, rubble, reeds, sedge,
+  daisy, tall grass. No box, no see-through, nothing detached.
+- **Still not seen close:** barrel cactus (none within range at any place shot), erratic (20 to
+  30 px only), fern (only as dark splats earlier), flower spike (tiny, earlier).
+- **Sagebrush as a dwarf acacia** (tester, low confidence): flat-topped on a visible stem, 2.3
+  wide for its height, in the acacias' green. Not acted on; with the hollow shrub it says the
+  same thing: low bushes want to be mounds that reach the ground.
+- For the tester, trim an ids file to the kinds asked about: it reads 256 KB at most, and a
+  place's list runs to 2 MB.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
