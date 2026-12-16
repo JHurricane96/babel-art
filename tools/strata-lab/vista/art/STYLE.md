@@ -6,7 +6,29 @@ entries at the top of each section.
 ## The style in force: boughs (approved 16 Dec)
 
 **Owner, 16 Dec, on the five-kind sheet (oak, Scots pine, spruce, birch, poplar): "This is good,
-let's keep going with this style."** The code is `studio/bough.ts`.
+let's keep going with this style."** The code is `recipes/bough.ts` (`boughTree`); `studio/bough.ts`
+shows it close up.
+
+**Where it stands (16 Dec, evening):** 15 kinds have recipes in this style: oak, beech, maple,
+birch, poplar, willow, olive, acacia, pine, stone pine, spruce, fir, larch, cypress, juniper. None
+is live; the owner has seen the first five. Checks: walk ok on all 68 variants, connected ok.
+Blind reviews named every kind (weakest: maple taken for an oak, larch, juniper). Four rounds of
+the defect tester, no blockers in any; what they found and what was done:
+- crossbar limbs (larch), stems showing through crowns (willow, larch, poplar), boxes where the
+  crown's shade crossed a trunk on a level line, wire twigs (acacia), pinholes and slits, a black
+  stem line in the birch: fixed in the painter (see the commit messages).
+- **Small sizes are the open problem, and it is the engine's:** every size under 256 px is the big
+  drawing shrunk by whole rows and columns. Under about 48 px that breaks these drawings (a poplar
+  is a broken line, crowns lose a side, trunks come out fat). The recipe draws a clean tree at 12,
+  24 or 48 px if asked for one at that height. Put to the lead session; waiting for its answer.
+
+Painter rules added on the way:
+- A gap one pixel wide between hanging leaves is closed: strings side by side are a curtain with a
+  ragged hem, not a comb.
+- A shut-in gap of a few pixels is filled; a bigger one is sky. Dense spires fill bigger ones.
+- The crown's shade crosses a trunk on a ragged slant, never a level line.
+- Wood is painted thin to thick, so a trunk covers the blunt start of each limb.
+- A thin tip does not survive the shrink and makes the height jump: every spire ends in a stout tuft.
 
 - **The block:** a crown is a stack of flat, irregular layers of leaves (boughs), each on a limb or
   twig. A bough is broken on top, ragged underneath, with sprigs standing out of it and leaves
