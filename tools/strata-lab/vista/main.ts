@@ -1046,29 +1046,6 @@ function maskHit(m: Uint8Array, u: number, v: number, th: number) {
 const SLOT_KIND = DEFS.map((d) => d.name.split(" ")[0]),
   SLOT_ROCK = SLOT_KIND.map((k) => ROCK_KINDS.some((r) => r.kind === k));
 const isRock = (slot: number) => SLOT_ROCK[slot];
-/** How wide a rock's drawing is for its height (its opaque box, drawn small once, as pack.ts draws
- * it), for sinking a wide rock into a slope. */
-const ROCK_ASPECT: number[] = [];
-function rockAspect(slot: number) {
-  let a = ROCK_ASPECT[slot];
-  if (a === undefined) {
-    const q = DEFS[slot].draw(32, 1000 + slot * 131);
-    let l = 1e9,
-      r = -1,
-      t = 1e9,
-      b = -1;
-    for (let y = 0; y < q.h; y++)
-      for (let x = 0; x < q.w; x++)
-        if (q.data[(y * q.w + x) * 4 + 3]) {
-          l = Math.min(l, x);
-          r = Math.max(r, x);
-          t = Math.min(t, y);
-          b = Math.max(b, y);
-        }
-    ROCK_ASPECT[slot] = a = r < 0 ? 1 : (r - l + 1) / (b - t + 1);
-  }
-  return a;
-}
 /** What hides the party when it stands in front of them: rocks, shrubs and cacti, not grasses. */
 const SOLID_PLANTS = ["sage", "heather", "cushion", "saguaro", "barrel", "pricklypear"],
   SLOT_SOLID = SLOT_KIND.map((k, slot) => SLOT_ROCK[slot] || k.startsWith("shrub") || SOLID_PLANTS.includes(k));
@@ -1601,16 +1578,7 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
         // What only near tiles hold is marked (bit 14), and fades out before NEAR_COVER (render.ts),
         // so a tile turning far (or near) as the camera moves never drops (or adds) a speck.
         const nearOnly = hgt < FAR_COVER_H || thin;
-        // A rock stands on its flat foot: on a slope, sunk by the fall of the ground across its width
-        // (a wide one stood half on air over a steep slope), and none where that would bury most of it.
-        let sink = 0.05;
-        if (rock) {
-          const hw = 0.5 * hgt * rockAspect(slot),
-            drop = y - Math.min(surfaceAt(x + hw, z), surfaceAt(x - hw, z), surfaceAt(x, z + hw), surfaceAt(x, z - hw));
-          if (drop > hgt * 0.8) break;
-          sink = Math.max(sink, drop);
-        }
-        if (!far || !nearOnly) out.push(x, y - sink, z, hgt, slot, 2 | (info << 3) | (nearOnly ? 1 << 14 : 0));
+        if (!far || !nearOnly) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << 3) | (nearOnly ? 1 << 14 : 0));
         break;
       }
     }
