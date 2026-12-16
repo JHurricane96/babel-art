@@ -61,7 +61,11 @@ export const RECIPES: Record<string, Recipe> = {
  * only that each be one piece, not that it touch the ground. */
 export const FLOATS = new Set<string>([]);
 /** Kinds Vista draws from their recipes. */
-export const LIVE = new Set<string>([]);
+export const LIVE = new Set<string>([
+  // Approved by the owner on the review page, round 2 (16 Dec); larch on the artist's call for a
+  // kind the owner skipped ("I'll go with your judgement").
+  "oak", "beech", "olive", "willow", "pine", "stone-pine", "fir", "larch", "palm", "banana", "snag", "shrub", "shrub2",
+]);
 
 let preview = false;
 /** Use every recipe, live or not (the studio; Vista's ?art). */

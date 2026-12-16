@@ -64,6 +64,19 @@ the page; the pictures come from `studio/bough.ts` and `studio/lineup.ts`.
   the four individuals of a kind are too alike; trunks of the conifers and palms are flat-cut
   stubs; the dark conifers are muddy inside.
 
+**The owner's verdicts on round 2 (16 Dec, from the review page):**
+- **Make it live:** oak (their score 7), beech, olive (8), willow, pine, stone pine, fir, palm,
+  banana, snag, shrub, taller shrub.
+- **Another pass:** acacia (5: "Leaves floating above branch"), poplar, cypress, baobab, fan palm,
+  Joshua tree, tree fern.
+- **Skipped, "I'll go with your judgement":** larch (made live: 7 from both reviewers), birch,
+  maple, spruce, juniper (another pass, the artist's call).
+- **What they like, on the olive:** "Unique, thick base with winding trunk and branches are full
+  of character, leaves have different green for color palette". So: a trunk with a shape of its
+  own, limbs with character, and a leaf colour that sets the kind apart.
+- And: **"Let's also finish redoing the rest of the sprites"** (grass, flowers, rocks, cacti and
+  the other small plants).
+
 Painter rules added on the way:
 - A fan is a filled sector with a stepped, fingered rim and a fold every few blades. Random
   hair-thin blades make it a mop.
