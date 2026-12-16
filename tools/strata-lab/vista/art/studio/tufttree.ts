@@ -188,7 +188,7 @@ export function tuftTree(H: number, seed: number, style: "tufts" | "masses" = "t
       if (M === L || M.c[2] <= L.c[2] + 1) continue;
       if (style === "masses") {
         // (Soft-edged: it deepens over a few pixels instead of falling in one step.)
-        for (const d of [0.15, 0.3, 0.45, 0.6]) if (inLobe(M, x - SUN[0] * M.r * d, y - SUN[1] * M.r * d)) l -= 0.03;
+        for (const d of [0.15, 0.3, 0.45, 0.6]) if (inLobe(M, x - SUN[0] * M.r * d, y - SUN[1] * M.r * d)) l -= 0.05;
         continue;
       }
       for (const d of [0.25, 0.6]) {
@@ -301,8 +301,16 @@ export function tuftTree(H: number, seed: number, style: "tufts" | "masses" = "t
           mn = norm([cl.dx / 0.8, cl.dy / 0.8, Math.sqrt(Math.max(0.08, 1 - (cl.d1 / 0.8) ** 2))]),
           bunch = clamp((dot(mn, SUN) + 0.4) / 1.32),
           // (Bunches show most in the half-light; the brightest caps and the deepest shade stay quieter.)
-          mw = 0.1 + 0.16 * Math.sin(Math.PI * clamp(0.55 * base + 0.45 * puff));
-        let l = (0.68 - mw) * base + 0.32 * puff + mw * bunch;
+          // How the crown as a whole faces the sun here, whatever the puffs do.
+          gx = (px - C[0]) / CR[0],
+          gy = (py - C[1]) / CR[1],
+          cg = clamp((dot(norm([gx, gy, Math.sqrt(Math.max(0.05, 1 - Math.min(1, gx * gx + gy * gy)))]), SUN) + 0.4) / 1.32),
+          // (On the crown's lit side the puffs and bunches go quieter, so the light gathers into a
+          // few broad masses instead of a highlight on every puff.)
+          hl = clamp((cg - 0.58) / 0.3),
+          mw = (0.1 + 0.16 * Math.sin(Math.PI * clamp(0.55 * base + 0.45 * puff))) * (1 - 0.35 * hl),
+          pw = 0.32 * (1 - 0.3 * hl);
+        let l = (1 - pw - mw) * base + pw * puff + mw * bunch;
         // Each puff's underside, where it turns away from the sun over the puff below: a dark rim.
         // (It deepens gradually toward the puff's edge: a soft turn into shade, not a hard band.)
         if (pn[0] * SUN[0] + pn[1] * SUN[1] < -0.05) l -= 0.1 * clamp((0.55 - pn[2]) / 0.55);
@@ -314,6 +322,12 @@ export function tuftTree(H: number, seed: number, style: "tufts" | "masses" = "t
         // Light thrown back up from the ground onto the undersides: they are dark, never dead.
         if (pn[1] > 0.45) l += 0.06 * clamp((pn[1] - 0.45) / 0.4) * clamp((py - C[1]) / CR[1] + 0.6);
         // (A firmer light: the lit side lighter, the shade side properly dark.)
+        // Deep shade only where it belongs: under the crown, on the faces that look down.
+        if (pn[1] > 0.2) l -= 0.15 * clamp((pn[1] - 0.2) / 0.6) * clamp((gy + 0.1) / 0.7);
+        // (And the palest tones only where the crown itself faces the sun: a puff on the shade
+        // side can catch some light, never a full highlight.)
+        const top = 0.58 + 0.42 * clamp((cg - 0.4) / 0.4);
+        if (l > top) l = top + (l - top) * 0.25;
         l = Math.pow(clamp(l), 1.18); // (a little more of the crown in half-light, without forcing the contrast)
         // (And a soft shoulder: the palest tones only on the caps that face the sun squarely, so the
         // lit side keeps its bunches instead of bleaching flat.)
