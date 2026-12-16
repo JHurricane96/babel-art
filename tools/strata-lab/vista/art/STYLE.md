@@ -155,9 +155,51 @@ plants; cacti and rocks). The 13 live kinds were not shown again and keep their 
     past an end of its path a stem is a dome with the ribs meeting at its tip.
   - Rocks: a lit line on every edge is a wire frame; a near-black shade face is a doorway. Both
     removed. What is left is the flat faces themselves (slab, erratic, stone, boulder under 5).
-    **Rocks need a painter of their own**, as the cacti got; not started.
+    Rocks needed a painter of their own, as the cacti got: see below.
 - **The lone-score noise holds:** juniper drew 6.5 and 3.5, prickly pear 4.5 and 6.5, cypress 7
   and 5, from the same pictures.
+
+### The rock painter (16 Dec, after round 3; not scored yet)
+
+`recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
+longer used). It is on the review page with the old drawings' scores and a note saying so.
+
+- A rock is blocks cut by flat faces, painted per pixel from the faces themselves. What makes it
+  stone and not a low-poly model:
+  - **Worn edges.** Near where two faces meet the surface turns from one to the other, so the
+    light rolls over the edge. No line is drawn along any edge.
+  - **Rough faces.** Lumps about 12 design pixels across, smaller ones on them, a little grain,
+    and a chip here and there, all fixed to the stone; they bend the light, so a face breaks into
+    two or three tones that follow the form. Grain alone is sandpaper; lumps come first.
+  - **Wandering edges.** The place looked up is a pixel or two off, differently all over, so the
+    outline and the joins are never ruled.
+  - **Shade with light in it.** A face turned from the sun is two or three tones down, never
+    black. Black is for cracks, for cast shade and for the seam where one block stands in front of
+    another.
+  - **Beds.** Slabs and outcrops carry grooves along their bedding, broken in places; an
+    outcrop's blocks all dip one way.
+  - **Cracks** run 14 to 44 design pixels, each its own, some forking. Short ones are squiggles.
+- **Speed traps found:** a helper function made inside a per-pixel loop (and the noise function
+  making one on every call) cost more than the arithmetic; a hash through `Math.sin` asked for
+  dozens of times a pixel; drawing every block over the whole picture. With those gone the 28 rock
+  drawings take about 1.1 s in all (25 to 76 ms each), as the kit's did.
+
+### The live kinds in the world (16 Dec)
+
+Lookbook on the pinned day and on 20261216, pops, ground and walk, then vista-tester. No blockers.
+The engine's items went to the lead. For the art:
+
+- **Shrub pops:** the pops check counts 25 size pops for the shrub with the recipe live and 11
+  with the old drawing (run both ways). The walk check passes for it alone. Probably more overlap
+  with neighbours (the new shrub is wider), which that check cannot tell from a pop; asked the
+  lead. Open.
+- **The shrub's underside reads as an open fan of spokes** (tester, low confidence; the round 2
+  reviewers said spokes too). For the shrub's next pass: `bushy` with `fill`, as the mounds have.
+- **Far off, thin kinds go down to one pixel:** oak, pine, olive, acacia, palm and snag show 0.08
+  of the wanted height at the far end of the walk, where most kinds keep 0.41. Asked the lead
+  whether the 14 px drawings should be stouter. Open.
+- A broadleaf by the camera showed pale flat yellow-green patches in its crown (pinned
+  `04-place2-close`): likely filled gaps a tone too light at that size. Open, minor.
 
 Painter rules added on the way:
 - A fan is a filled sector with a stepped, fingered rim and a fold every few blades. Random

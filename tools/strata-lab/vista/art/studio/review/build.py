@@ -130,7 +130,7 @@ K = {
   "Separate tiers with sky between them: airy and readable."),
 }
 # Round 3: the 11 trees redrawn after round 2, and the kinds that are new this round.
-ROCKNOTE = "Changed after the reviewers saw it: the lit line along every edge is gone and shade faces are no longer near-black. The flat faces remain. Rocks are still in the older faceted style; a new rock painter is the next step if you want one."
+ROCKNOTE = "Repainted after the reviewers saw it, on a new rock painter: worn edges that the light turns over, rough faces in two or three tones, no ruled seams, cracks each their own. The score and faults here are for the older faceted drawing; the pictures above are the new one, not scored yet."
 MOUND = "Redrawn after the reviewers saw it: sprays follow the dome instead of lying level, and the lower edge ends raggedly at the ground."
 K.update({
  "acacia": ("Acacia", "Broadleaves", [8.5, 8.5], "an umbrella acacia (95%, 95%)",

@@ -9,7 +9,7 @@ import { LEAF_HEX } from "../trees";
 import { boughTree } from "./recipes/bough";
 import { barrel, pricklypear, saguaro } from "./recipes/succulent";
 import { cup, flower, grass, reed, sedge, spike, tallgrass, umbel } from "./recipes/herb";
-import { erratic, outcrop, rock, rubble, slab } from "./recipes/rock";
+import { rockOf } from "./recipes/stonework";
 import { useStyleRamps } from "./palette";
 
 export interface Recipe {
@@ -68,12 +68,13 @@ export const RECIPES: Record<string, Recipe> = {
   spike: { draw: (H, s) => spike(H, s) },
   umbel: { draw: (H, s) => umbel(H, s) },
   cup: { draw: (H, s) => cup(H, s) },
-  boulder: { draw: (H, s) => rock(H, s) },
-  stone: { draw: (H, s) => rock(H, s, { wide: 1.15 }) },
-  slab: { draw: (H, s) => slab(H, s) },
-  rubble: { draw: (H, s) => rubble(H, s) },
-  erratic: { draw: (H, s) => erratic(H, s) },
-  outcrop: { draw: (H, s) => outcrop(H, s) },
+  // Rocks on their own painter (recipes/stonework.ts; recipes/rock.ts is the older faceted kit stone).
+  boulder: { draw: (H, s) => rockOf("boulder", H, s) },
+  stone: { draw: (H, s) => rockOf("stone", H, s) },
+  slab: { draw: (H, s) => rockOf("slab", H, s) },
+  rubble: { draw: (H, s) => rockOf("rubble", H, s) },
+  erratic: { draw: (H, s) => rockOf("erratic", H, s) },
+  outcrop: { draw: (H, s) => rockOf("outcrop", H, s) },
   saguaro: { draw: (H, s) => saguaro(H, s) },
   barrel: { draw: (H, s) => barrel(H, s) },
   pricklypear: { draw: (H, s) => pricklypear(H, s) },
