@@ -10,8 +10,9 @@
 //   run.mjs lookbook [seed=20261127] [stops=8] [strips=1] [tag=now]     -> OUT/lookbook-TAG/
 //   run.mjs lookbook seed=20270102 places=1,4 strips=0    (only those places, numbered as the
 //   page's journey has them: journey.ts --places lists them with their biomes)
-//   ids=1: beside each shot, NN-name-ids.json: every tree and cover sprite in it, by name, with
-//   its box on the shot, so a thing seen at a pixel can be named (one more frame drawn a shot)
+//   ids=1: beside each shot, NN-name-ids.tsv: every tree and cover sprite in it, by name, with
+//   its box on the shot, so a thing seen at a pixel can be named (one more frame drawn a shot);
+//   ids=saguaro,barrel only those kinds; idsMin=16 the fewest pixels a sprite shows to be listed
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { png } from "../lib.mjs";
@@ -110,11 +111,15 @@ export default async ({ page, args, log, out }) => {
       zoom = file.replace(".png", "-near.png");
     png(`${dir}/${file}`, W, H, img, 1);
     png(`${dir}/${zoom}`, FG[2], FG[3], fg, 2);
-    // (ids=1: what stands where in the shot, trees and ground cover: each sprite's name, its box
-    // on the shot (left, top, right, bottom, in its pixels), how far it is and how many pixels show.)
+    // (ids=1: what stands where in the shot, trees and ground cover, one sprite a line, the
+    // largest first: its name, tree or cover, how far (m), how tall (m), its box on the shot (left,
+    // top, right, bottom, in the shot's pixels) and how many pixels show. Only sprites showing
+    // idsMin pixels or more (default 16); ids=saguaro,barrel keeps only those kinds.)
     let ids;
     if (args.ids) {
-      ids = file.replace(".png", "-ids.json");
+      ids = file.replace(".png", "-ids.tsv");
+      const kinds = /^(1|true)$/.test(String(args.ids)) ? null : String(args.ids).split(","),
+        min = Number(args.idsMin ?? 16);
       const seen = await page.evaluate(() => {
         const v = window.vista,
           names = v.slotNames(),
@@ -122,11 +127,12 @@ export default async ({ page, args, log, out }) => {
         for (const [list, kind] of [[0, "tree"], [1, "cover"]]) {
           const f = v.idFrame(list);
           for (const e of f.seen)
-            out.push({ name: names[e.slot], kind, dist: Math.round(Math.hypot(e.x - f.cam.x, e.z - f.cam.z) * 10) / 10, h: e.h, box: [e.left, e.top, e.right, e.bottom], px: e.n, parts: e.parts || undefined });
+            out.push([names[e.slot], kind + (e.parts ? " (in parts)" : ""), Math.round(Math.hypot(e.x - f.cam.x, e.z - f.cam.z) * 10) / 10, Math.round(e.h * 100) / 100, `${e.left},${e.top},${e.right},${e.bottom}`, e.n]);
         }
-        return out.sort((a, b) => b.px - a.px);
+        return out;
       });
-      writeFileSync(`${dir}/${ids}`, JSON.stringify(seen));
+      const rows = seen.filter((e) => e[5] >= min && (!kinds || kinds.some((k) => e[0].startsWith(k)))).sort((a, b) => b[5] - a[5]);
+      writeFileSync(`${dir}/${ids}`, ["name\tkind\tdist m\theight m\tleft,top,right,bottom\tpixels", ...rows.map((e) => e.join("\t"))].join("\n") + "\n");
     }
     shots.push({ file, zoom, ids, name, note, biome: r.place, s: r.s, camera: r.mode, img });
     log(`${file}: ${r.place}, ${r.s} m, ${r.mode} (${note})`);
