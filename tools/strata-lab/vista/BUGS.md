@@ -53,11 +53,11 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   pale ghost of a tree. Round 11: place 6 wide, left of the big conifer. Waiting on the owner: the
   willow was approved as it is; deeper strands are offered on its review card (shot at place 6,
   they darken it about 2 levels of 255, against the meadow's 135, and it still reads as a veil).
-- **Small far sprites flicker in width.** A slab, moss or sedge 2 to 6 px tall loses or gains a
-  third of its width from one frame to the next, drawn alone too (the pops check: 7 in 150 frames
-  from 1620 m on 20261216, the same with the old drawings and the artist's). Not the drawings: as
-  packed, every small kind's width grows steadily with its height from 1 to 14 px. Round 12: a
-  grass tuft 55 m off shown 6 wide, then 3 (alone, 3).
+- **A small far sprite changes width with nothing in front of it.** Most of what the pops check
+  flagged here was a sprite partly behind the land stepping a row behind it as the camera moves
+  (the land's edge is smooth, the sprite on whole pixels): parallax, not a pop, and the check now
+  says so. Left: one in 150 frames, a rubble 2 px tall 228 m off, 4 px wide, then 1 (alone, 2), at
+  place 7 on 20261127 (pops at=200900).
 - **Rocks and plants off the ground's colours.** Rock drawings take their bedrock's colour, more
   saturated than the ground drawn for the same rock: rust-orange rocks on tan red-bed ground,
   near-black rocks on pale ground. Leafy cover takes the land's leaf colour wherever it grows:

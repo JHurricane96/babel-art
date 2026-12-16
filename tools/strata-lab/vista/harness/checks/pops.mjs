@@ -9,6 +9,9 @@
 //   behind  drawn alone (vista.idSolo: the land, and no other sprite) it is no smaller than it
 //           showed in either frame (its distance hardly changed, so alone it is the same size in
 //           both): only how much of it a neighbour, the party or a tree covers changed; not a pop
+//   land    partly behind the land (drawn alone with no land at all, it is bigger), and only a row
+//           more or less of it shows at either end: the land's edge is smooth and the sprite on
+//           whole pixels, so as the camera moves it steps behind the land a row at a time; not a pop
 //   edge    it touches the frame's edge in either frame: going out of the frame, or coming in
 //   other   none of those: the sprite itself
 // Only the frames measured are drawn (vista.step(dt, false) between), so it runs at a few frames a
@@ -76,6 +79,10 @@ export default async ({ page, args, log }) => {
                 within = (q) => q.h <= ah + Math.max(1, 0.1 * ah) && q.w <= aw + Math.max(1, 0.1 * aw);
               solo = `${ah}x${aw}`;
               if (within(p) && within(cur)) cause = "behind";
+              // (Partly behind the land, a row more or less of it showing: the land's edge is drawn
+              // smooth and the sprite on whole pixels, so as the camera moves it steps behind the
+              // land a row at a time.)
+              else if (a.whole && a.whole.bottom - a.whole.top > a.bottom - a.top && Math.abs(cur.top - p.top) <= 1 && Math.abs(cur.bottom - p.bottom) <= 1) cause = "land";
             }
           }
           P.ev.push({ f, name: P.names[s.slot], cause, solo, dist: Math.round(vz), want: +want.toFixed(1), h: `${p.h}->${cur.h}`, w: `${p.w}->${cur.w}`, top: `${p.top}->${cur.top}`, bottom: `${p.bottom}->${cur.bottom}`, buried: `${p.buried.toFixed(1)}->${buried.toFixed(1)} px`, patch: `${p.sp}->${cur.sp} m` });
@@ -93,11 +100,11 @@ export default async ({ page, args, log }) => {
     by[`${e.cause} ${e.name}`] = (by[`${e.cause} ${e.name}`] ?? 0) + 1;
     causes[e.cause] = (causes[e.cause] ?? 0) + 1;
   }
-  const notPop = (c) => c === "front" || c === "behind" || c === "edge",
+  const notPop = (c) => c === "front" || c === "behind" || c === "land" || c === "edge",
     pops = P.ev.filter((e) => !notPop(e.cause));
-  log(`from ${at} m to ${P.s} m, ${frames} frames, ${P.tracked} sprite-frames: ${pops.length} pops (and ${(causes.front ?? 0) + (causes.behind ?? 0)} changes from what stands in front, ${causes.edge ?? 0} at the frame's edge); the ground under a sprite 2 px or taller moved 1 px or more ${P.ground} times`);
+  log(`from ${at} m to ${P.s} m, ${frames} frames, ${P.tracked} sprite-frames: ${pops.length} pops (and ${(causes.front ?? 0) + (causes.behind ?? 0)} changes from what stands in front, ${causes.land ?? 0} a row behind the land, ${causes.edge ?? 0} at the frame's edge); the ground under a sprite 2 px or taller moved 1 px or more ${P.ground} times`);
   log(`by cause: ${JSON.stringify(causes)}`);
   if (pops.length) log(`pops by cause and sprite: ${JSON.stringify(Object.fromEntries(Object.entries(by).filter(([k]) => !notPop(k.split(" ")[0]))))}`);
   for (const e of pops.slice(0, args.show ?? 12)) log(`  ${JSON.stringify(e)}`);
-  return { ok: pops.length === 0, pops: pops.length, front: causes.front ?? 0, behind: causes.behind ?? 0, edge: causes.edge ?? 0 };
+  return { ok: pops.length === 0, pops: pops.length, front: causes.front ?? 0, behind: causes.behind ?? 0, land: causes.land ?? 0, edge: causes.edge ?? 0 };
 };

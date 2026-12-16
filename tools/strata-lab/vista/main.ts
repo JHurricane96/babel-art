@@ -1046,6 +1046,29 @@ function maskHit(m: Uint8Array, u: number, v: number, th: number) {
 const SLOT_KIND = DEFS.map((d) => d.name.split(" ")[0]),
   SLOT_ROCK = SLOT_KIND.map((k) => ROCK_KINDS.some((r) => r.kind === k));
 const isRock = (slot: number) => SLOT_ROCK[slot];
+/** How wide a rock's drawing is for its height (its opaque box, drawn small once, as pack.ts draws
+ * it), for sinking a wide rock into a slope. */
+const ROCK_ASPECT: number[] = [];
+function rockAspect(slot: number) {
+  let a = ROCK_ASPECT[slot];
+  if (a === undefined) {
+    const q = DEFS[slot].draw(32, 1000 + slot * 131);
+    let l = 1e9,
+      r = -1,
+      t = 1e9,
+      b = -1;
+    for (let y = 0; y < q.h; y++)
+      for (let x = 0; x < q.w; x++)
+        if (q.data[(y * q.w + x) * 4 + 3]) {
+          l = Math.min(l, x);
+          r = Math.max(r, x);
+          t = Math.min(t, y);
+          b = Math.max(b, y);
+        }
+    ROCK_ASPECT[slot] = a = r < 0 ? 1 : (r - l + 1) / (b - t + 1);
+  }
+  return a;
+}
 /** What hides the party when it stands in front of them: rocks, shrubs and cacti, not grasses. */
 const SOLID_PLANTS = ["sage", "heather", "cushion", "saguaro", "barrel", "pricklypear"],
   SLOT_SOLID = SLOT_KIND.map((k, slot) => SLOT_ROCK[slot] || k.startsWith("shrub") || SOLID_PLANTS.includes(k));
@@ -1578,7 +1601,16 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
         // What only near tiles hold is marked (bit 14), and fades out before NEAR_COVER (render.ts),
         // so a tile turning far (or near) as the camera moves never drops (or adds) a speck.
         const nearOnly = hgt < FAR_COVER_H || thin;
-        if (!far || !nearOnly) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << 3) | (nearOnly ? 1 << 14 : 0));
+        // A rock stands on its flat foot: on a slope, sunk by the fall of the ground across its width
+        // (a wide one stood half on air over a steep slope), and none where that would bury most of it.
+        let sink = 0.05;
+        if (rock) {
+          const hw = 0.5 * hgt * rockAspect(slot),
+            drop = y - Math.min(surfaceAt(x + hw, z), surfaceAt(x - hw, z), surfaceAt(x, z + hw), surfaceAt(x, z - hw));
+          if (drop > hgt * 0.8) break;
+          sink = Math.max(sink, drop);
+        }
+        if (!far || !nearOnly) out.push(x, y - sink, z, hgt, slot, 2 | (info << 3) | (nearOnly ? 1 << 14 : 0));
         break;
       }
     }
@@ -2975,7 +3007,8 @@ Object.assign(window, {
      * land still in front of it), measured as idFrame measures: its pixels, top, bottom, left and
      * right. Null if it is not in the last frame's cover, or shows nothing alone (drawn in parts
      * near the camera, or behind the land). For checks: a sprite that shrinks in the world but not
-     * alone was covered by something in front of it.
+     * alone was covered by something in front of it. `whole`: the same drawn with no land, so one
+     * partly behind the land shows as bigger there.
      */
     idSolo(x: number, z: number, slot: number) {
       const rc = lastRc;
@@ -2984,31 +3017,36 @@ Object.assign(window, {
       if (i < 0) return null;
       soloNone ??= renderer.sprites(new Float32Array(0));
       soloList = renderer.sprites(lastCover.slice(i, i + 6), soloList ?? undefined);
-      renderer.draw(
-        rc,
-        [
-          { sprites: soloNone, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
-          { sprites: soloList, near: 3, far: COVER_FAR },
-          { sprites: soloNone, near: 1.5, far: 20000 },
-        ],
-        { bands: opt.bands, wall: false, path: opt.path, time: simTime, ids: 1 },
-        partsFrame(rc, []),
-      );
-      const r = renderer.crop ?? [0, 0, ART_W, ART_H],
-        img = renderer.readArt(r),
-        a = [0, 1e9, -1, 1e9, -1];
-      for (let y = 0; y < r[3]; y++)
-        for (let x = 0; x < r[2]; x++) {
-          if (img[(y * r[2] + x) * 4 + 3] !== 0) continue;
-          const row = r[1] + r[3] - 1 - y,
-            col = r[0] + x;
-          a[0]++;
-          a[1] = Math.min(a[1], row);
-          a[2] = Math.max(a[2], row);
-          a[3] = Math.min(a[3], col);
-          a[4] = Math.max(a[4], col);
-        }
-      return a[0] ? { n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] } : null;
+      const measure = (spritesOnly: boolean) => {
+        renderer.draw(
+          rc,
+          [
+            { sprites: soloNone!, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
+            { sprites: soloList!, near: 3, far: COVER_FAR },
+            { sprites: soloNone!, near: 1.5, far: 20000 },
+          ],
+          { bands: opt.bands, wall: false, path: opt.path, time: simTime, ids: 1, spritesOnly },
+          partsFrame(rc, []),
+        );
+        const r = renderer.crop ?? [0, 0, ART_W, ART_H],
+          img = renderer.readArt(r),
+          a = [0, 1e9, -1, 1e9, -1];
+        for (let y = 0; y < r[3]; y++)
+          for (let x = 0; x < r[2]; x++) {
+            if (img[(y * r[2] + x) * 4 + 3] !== 0) continue;
+            const row = r[1] + r[3] - 1 - y,
+              col = r[0] + x;
+            a[0]++;
+            a[1] = Math.min(a[1], row);
+            a[2] = Math.max(a[2], row);
+            a[3] = Math.min(a[3], col);
+            a[4] = Math.max(a[4], col);
+          }
+        return a[0] ? { n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] } : null;
+      };
+      // (And with no land at all: whole, so a check can tell a sprite partly behind the land.)
+      const withLand = measure(false);
+      return withLand ? { ...withLand, whole: measure(true) } : null;
     },
     /**
      * How the camera's frame stands (for checks; arithmetic, nothing drawn): how much of the party
