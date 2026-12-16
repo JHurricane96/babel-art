@@ -3,6 +3,52 @@
 The artist keeps this: the owner's direction, decisions made, what was tried and dropped. Newest
 entries at the top of each section.
 
+## The style in force: boughs (approved 16 Dec)
+
+**Owner, 16 Dec, on the five-kind sheet (oak, Scots pine, spruce, birch, poplar): "This is good,
+let's keep going with this style."** The code is `studio/bough.ts`.
+
+- **The block:** a crown is a stack of flat, irregular layers of leaves (boughs), each on a limb or
+  twig. A bough is broken on top, ragged underneath, with sprigs standing out of it and leaves
+  hanging below. Limbs leave a leader at different heights; all wood is behind all leaves and shows
+  in the gaps; boughs lying on top of each other are eased apart so there is air between layers.
+- **The light:** one light over the whole crown sets how bright a bough can get; inside a bough the
+  light climbs from underside to top. A layer is told from the next by its dark underside and the
+  shade it casts on the layer below. Nothing is shaded as a ball and nothing has its own highlight.
+- **The texture:** leaf dabs of two to four pixels, thick on top and thinning toward the underside,
+  so tones meet by scatter. A kind has its own dab: blocks (broadleaf), thin strokes (needles),
+  single pixels and pairs (fine foliage).
+- **A kind** is an arrangement of limbs and boughs, a leaf ramp, a bark and a dab.
+
+**What the owner rejected on the way here, in their words:**
+- "Everything except spruce looks like stiff blobs." (ellipsoid crowns)
+- "Black hole in middle seems nonsensical." (a dark slab inside the crown)
+- "Looks much worse, lot of contrast and sharp changes in lighting." (ten tones pushed to high
+  contrast, a dark rim round every puff)
+- "Honestly this all looks like broccoli." (every version that built the crown from round lumps,
+  each shaded like a ball, on a thick trunk: clusters, lobes, puffs, at any tone count or softness)
+- Individual leaves are not required ("it might be too difficult to have a version with good
+  leaves"); pointed leaf tufts were passed over for the leafless cluster version, which then failed
+  as broccoli.
+- The three reference pictures show "what I meant by detailed sprites and what I think looks nice".
+  They are a standard (detail at every scale, a strong coherent light, shaped marks, wood with
+  character), never a template to copy or pick between.
+
+**Rules that came out of it:**
+- **Never build foliage from round lumps with a highlight each.** That is broccoli whatever the
+  palette. Check: the what-is-it test below.
+- **The what-is-it test, before the owner sees a new kind:** a blind reviewer is shown one sprite
+  and asked only what it resembles (three guesses with percentages, and whether any part looks like
+  a food or an object). The owner's references score "tree, no food"; the puff versions scored
+  broccoli. A kind that draws a food guess over about 10% goes back.
+- **Reviewers compare, they don't score alone.** A lone reviewer's score swings by two points on
+  the same picture (the owner's own reference got 5.5 and 8). Use at least two per round, show
+  several things side by side, read the ranking and the defects they agree on. They catch defects;
+  the owner decides whether it is good.
+- **More tones is not more contrast.** When asked for more tones, use them for gentler steps.
+- **Thick pale trunks read as stalks.** Trunks are slim and dark unless the kind is known for its
+  trunk (pine's red bark, birch's white).
+
 ## The owner's direction so far (December 2026)
 
 - **On the three directions (10 Dec): too many shortcuts.** Rocks, cacti and trunks shade large
