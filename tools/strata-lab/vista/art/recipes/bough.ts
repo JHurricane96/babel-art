@@ -102,7 +102,7 @@ type Look = {
   dab?: "leaf" | "broad" | "needle" | "fine"; // the shape of a leaf mark (default "leaf")
   shadeDeep?: number; // how many tones a bough's cast shade takes off (default 2)
   dripWide?: boolean; // hanging strings two leaves wide
-  holes?: number; // the biggest shut-in gap that is filled, in design pixels of area (default 20; a dense spire: more)
+  holes?: number; // the biggest shut-in gap that is filled, in design pixels of area (default 45; a dense spire: more)
   lift?: number; // 0..1: how much light reaches the crown's lower and far parts anyway (tall narrow trees)
 };
 type Kit = {
@@ -133,7 +133,7 @@ const LOOKS: Record<string, Look> = {
   acacia: { leaf: "#6a8a3a", bark: "timber", aspect: 1.9, sprigs: [2, 3, 2, 4], drips: [1, 2, 2, 3], under: 0.3, air: true, dab: "fine" },
   "stone-pine": { leaf: "#3a5a30", bark: "pinebark", aspect: 1.5, sprigs: [4, 4, 3, 6], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle" },
   olive: { leaf: "#7a8a5a", bark: "greybark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "fine" },
-  willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 36 },
+  willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 70 },
   poplar: { leaf: "#5e8a30", bark: "timber", aspect: 0.75, sprigs: [2, 2, 4, 8], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.2, holes: 90 },
   // (Kinds built of fronds, or of wood alone.)
   palm: { leaf: "#4f7f2f", bark: "palmbark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "rings", barkLight: 0.8 },
@@ -1270,7 +1270,9 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   // No slits: a gap one design pixel wide between leaves to its left and right, closed above, is
   // filled on down (to where one side ends). Strings of leaves hanging side by side are then a
   // curtain with a ragged hem, not a comb with sky between its teeth.
-  {
+  // (Only for a willow's curtain: under other trees the few hanging leaves are told apart by the
+  // sky between them, and closed up they are flat blocks.)
+  if (look.dripWide) {
     const maxW = Math.max(1, Math.round(1.5 * u1));
     for (let y = 1; y < H; y++)
       for (let x = 1; x < W - 1; x++) {
@@ -1290,7 +1292,7 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   // filled with the darkest leaf tone round it. (Bigger gaps stay: they show sky and limbs.)
   {
     const seen = new Uint8Array(W * H),
-      maxHole = Math.round((look.holes ?? 20) * u1 * u1);
+      maxHole = Math.round((look.holes ?? 45) * u1 * u1);
     // (First, crumbs of wood: a few pixels of limb showing between leaves, or at their edge, are specks.)
     for (let i0 = 0; i0 < W * H; i0++) {
       if (kind[i0] !== 2 || seen[i0]) continue;
