@@ -226,7 +226,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     const took = el("p", "took"); took.appendChild(el("b", "", "Took it for: ")); took.appendChild(document.createTextNode(k.took)); rev.appendChild(took);
     const ul = el("ul"); k.defects.forEach((d) => ul.appendChild(el("li", "", d))); rev.appendChild(ul);
     const w = el("p", "works"); w.appendChild(el("b", "", "Works: ")); w.appendChild(document.createTextNode(k.works)); rev.appendChild(w);
-    if (k.after) { const n = el("p", "after"); n.appendChild(el("b", "", "Since then: ")); n.appendChild(document.createTextNode(k.after)); rev.appendChild(n); }
+    if (k.after) { const n = el("p", "after"); n.appendChild(el("b", "", k.status === "kept" ? "Note: " : "Since then: ")); n.appendChild(document.createTextNode(k.after)); rev.appendChild(n); }
     you.appendChild(el("h3", "", "Your call"));
     const vs = el("div", "verdicts");
     Object.keys(VERDICT).forEach((v) => { const bt = el("button", "vbtn", VERDICT[v]); bt.type = "button"; bt.dataset.v = v; bt.setAttribute("aria-pressed", "false"); vs.appendChild(bt); });

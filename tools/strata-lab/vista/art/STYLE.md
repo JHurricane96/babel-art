@@ -189,29 +189,34 @@ longer used). It is on the review page with the old drawings' scores and a note 
 Lookbook on the pinned day and on 20261216, pops, ground and walk, then vista-tester. No blockers.
 The engine's items went to the lead. For the art:
 
-- **Shrub pops:** the pops check counts 25 size pops for the shrub with the recipe live and 11
-  with the old drawing (run both ways). The walk check passes for it alone. Probably more overlap
-  with neighbours (the new shrub is wider), which that check cannot tell from a pop; asked the
-  lead. Open.
+- **Shrub pops: not real.** The pops check counted 25 size pops for the shrub with the recipe
+  live and 11 with the old drawing. The lead taught the check to redraw a changed sprite alone
+  (`vista.idSolo`): all of them were the shrub being covered by something in front, none a pop.
+  Seven pops remain on either branch, the same seven, none from recipe kinds. Closed.
 - **The shrub's underside reads as an open fan of spokes** (tester, low confidence; the round 2
   reviewers said spokes too). For the shrub's next pass: `bushy` with `fill`, as the mounds have.
 - **Far off, thin kinds go down to one pixel:** oak, pine, olive, acacia, palm and snag show 0.08
-  of the wanted height at the far end of the walk, where most kinds keep 0.41. Asked the lead
-  whether the 14 px drawings should be stouter. Open.
+  of the wanted height at the far end of the walk, where most kinds keep 0.41. The lead: that is
+  the far fade (about 12 px wanted at 1,400 m and beyond, where a sprite dithers in), not the
+  under-13 px path; no need for stouter 14 px drawings. Closed.
 - **The willow as a veil (the lead and the tester, both):** on the pinned day at place 6, a
   willow about 70 px tall against a hazed meadow read as a see-through ghost with no edge. In the
-  world's own colours its curtain is one pale sheet (tones 3 to 5, nothing below). A fix exists
-  (every third strand deeper, about 0.36 down in tone) but **is not live**: see the owner's
-  remark below. Lesson for the eye: look at a kind in the world's ramp at 60 to 80 px
+  world's own colours its curtain is one pale sheet (tones 3 to 5, nothing below). I tried
+  every third strand deeper (about 0.36 down in tone). The lead reshot the place and measured
+  it: mean brightness over the willow 128 to 126, beside a meadow at 135, the same spread; still
+  a veil. So that change is **withdrawn** and out of the code, and the defect is open on the
+  willow's card as a note. A real fix has to darken the crown as a whole (it sits at the
+  meadow's own brightness with less texture), which changes the approved look close up: only as
+  a proposal, if the owner asks. Measure a far-off fix in the world before offering it. Lesson for the eye: look at a kind in the world's ramp at 60 to 80 px
   (`lineup.ts ... --old`), not only in the studio's.
 - **Owner, 16 Dec: "Didn't you also change something that I'd already approved? Can you do a
   proper job of updating the review page?"** I had put that willow fix live and left his
   "make it live" standing on the card with a note. Both wrong. What holds from now on:
   - **An approved kind's drawing does not change without the owner's say**, whoever flagged a
-    defect in it. The change is built behind a switch (`PROPOSED` in `recipes/bough.ts`, off by
-    default), shown on the kind's card beside the approved drawing with the evidence, and taken
-    or declined there (`proposal: "take" | "keep"` in the card's saved verdict). When taken, the
-    switch goes and the change becomes the drawing.
+    defect in it. The change is built behind a switch (`PROPOSED` in `recipes/bough.ts`, empty
+    now), shown on the kind's card beside the approved drawing with the evidence (`PROPOSAL` in
+    `studio/review/build.py`), and taken or declined there (`proposal: "take" | "keep"` in the
+    card's saved verdict). When taken, the switch goes and the change becomes the drawing.
   - **Check, don't assume, what changed.** Before publishing a round, compare every kind's
     output with the code the owner's verdicts were made on (a worktree at that commit, a hash per
     kind over several sizes and seeds). On 16 Dec that showed the willow as the only approved

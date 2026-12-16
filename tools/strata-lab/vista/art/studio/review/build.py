@@ -40,7 +40,8 @@ K = {
   ["The top of the crown is lumpy level shelves, like an ordinary broadleaf, and fights the hanging strands below it.",
    "The hem is evenly toothed single-pixel streaks that can read as drips.",
    "The third has a sky hole in the middle with a bare branch across it."],
-  "The streaked curtain and the yellow-to-green run sell the weeping habit."),
+  "The streaked curtain and the yellow-to-green run sell the weeping habit.",
+  "Open in the world, with your approved drawing untouched: about 70 px tall against a hazed meadow, this willow reads as a pale veil with no edge (the defect tester and the engine session both flagged it). I tried deepening every third strand. The engine session measured that in the world and it barely moved: mean brightness 128 to 126, beside a meadow at 135, with the same spread. So that change is withdrawn, not proposed. A real fix would darken the crown as a whole, which would change it close up as well. Say in your note here if you want me to try; it would come back to this card as a proposal, not go live."),
  "olive": ("Olive", "Broadleaves", [7.5, 7.5], "an old olive or gnarled juniper (50%, 70%)",
   ["Upper branches are straight bare rods of even width that do not match the twisting trunk.",
    "The trunk is shaded in smooth lengthwise bands with no bark: plasticine.",
@@ -331,8 +332,7 @@ ASKED = {"acacia", "poplar", "cypress", "baobab", "fan-palm", "joshua-tree", "tr
 MINE = {"birch", "maple", "spruce", "juniper"}  # the owner skipped them; sent back on the artist's call
 assert ASKED | MINE == CHANGED
 # Changes to kinds the owner approved: not live, shown beside the approved drawing for a yes or no.
-PROPOSAL = {"willow": {"close": "img/proposal-willow.png", "far": "img/proposal-willow-far.png",
-  "text": "In the world, about 70 px tall against a hazed meadow, this willow read as a see-through veil with no edge; the defect tester and the engine session both flagged it. The change: every third strand hangs deeper in the curtain, a tone or two down. I had put this change live without asking you. That was wrong, and it is undone: the world draws the willow you approved."}}
+PROPOSAL = {}  # kind: {"close": picture, "far": picture, "text": why}
 def pic(path):
     w, h = Image.open(R + path).size
     return [path, w, h]
