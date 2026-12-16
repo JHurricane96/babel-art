@@ -66,6 +66,8 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .head .fam { font-size: 12px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
 .score { font-family: var(--mono); font-size: 13px; }
 .score b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.was { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.was.up { color: var(--go); } .was.down { color: var(--drop); }
 .plan { font-size: 13px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
 .plan.redo { border-color: var(--again); color: var(--again); background: var(--again-bg); }
 
@@ -165,6 +167,10 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     const sc = el("span", "score " + band(k.mean)); const b = el("b", "", fmt(k.mean)); sc.appendChild(b);
     sc.appendChild(document.createTextNode(" / 10  (" + k.scores.map(fmt).join(" and ") + ")"));
     h.appendChild(sc);
+    if (k.prev != null) {
+      const d = Math.round((k.mean - k.prev) * 100) / 100;
+      h.appendChild(el("span", "was" + (d > 0.4 ? " up" : d < -0.4 ? " down" : ""), (k.changed ? "redrawn since round " : "unchanged since round ") + (DATA.round.n - 1) + ", when it scored " + fmt(k.prev)));
+    }
     h.appendChild(el("span", "plan" + (k.mean < T ? " redo" : ""), k.mean < T ? "On my list to redo" : "Not planned unless you say"));
     a.appendChild(h);
     a.appendChild(shot(k.close, "sky", "Close up: four individuals, each sprite pixel shown as 3. Scroll sideways if it runs off."));
@@ -282,6 +288,9 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
         const id = d.id, v = d.data(); if (!v || dirty[id] || busy[id]) return;
         state[id] = { verdict: v.verdict || "", score: typeof v.score === "number" ? v.score : null, note: typeof v.note === "string" ? v.note : "" };
         paint(id);
+        // (A choice made on an earlier round's pictures says so, where the kind has been redrawn.)
+        const kind = KINDS.find((q) => q.id === id);
+        if (kind && kind.changed && typeof v.round === "number" && v.round < DATA.round.n && (v.verdict || v.score || v.note)) status(id, "You chose this in round " + v.round + ", before it was redrawn. Change it if the new pictures change your mind.");
       });
       count();
       if (first) { first = false; canSave = true; lock(false); if ($("sort").value === "open") order(); }

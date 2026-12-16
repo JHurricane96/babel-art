@@ -130,6 +130,9 @@ K = {
    "Every one is the same level bands with the same gradient; no overall form."],
   "Fine, consistent leaf texture."),
 }
+# The round before: each kind's mean score then, and which kinds were redrawn since.
+PREV = {}
+CHANGED = set()
 ORDER = ["oak", "beech", "maple", "birch", "poplar", "willow", "olive", "acacia", "pine", "stone-pine", "spruce", "fir", "larch", "cypress", "juniper", "palm", "fan-palm", "tree-fern", "banana", "baobab", "joshua-tree", "snag", "shrub", "shrub2"]
 assert set(ORDER) == set(K)
 
@@ -139,6 +142,7 @@ for i, k in enumerate(ORDER):
     cw, ch = Image.open(R + f"img/close-{k}.png").size
     sw, sh = Image.open(R + f"img/small-{k}.png").size
     kinds.append({"id": k, "name": name, "family": fam, "order": i, "scores": sc, "mean": round(sum(sc) / len(sc), 2), "took": took, "defects": defects, "works": works,
+                  "prev": PREV.get(k), "changed": k in CHANGED,
                   "close": [f"img/close-{k}.png", cw, ch], "small": [f"img/small-{k}.png", sw, sh]})
 data = {"round": ROUND, "kinds": kinds, "threshold": 6}
 html = open(HERE + "template.html").read().replace("/*DATA*/", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
