@@ -230,6 +230,27 @@ and on 20261217; vista-tester: no blockers, no pop in any walking strip.
   are new names in that list. Sent to the lead.
 - **Not seen in any shot:** cacti, rosettes, reeds, daisies. Live but untested in the world.
 
+### Three more days in the world (16 Dec, late): the shrubs are hollow
+
+Days 20270102, 20261217 (4 stops) and 20261220, on the lead's pointers, then vista-tester.
+
+- **The shrub as a hollow shell: major, plain this time** (third sighting). Under the arch of
+  leaves there is only a fan of thin twigs, and the ground or a rock shows between them; in the
+  grey-blue of sagebrush steppe it is the first thing seen. Both shrubs are approved, so the fix
+  is a **proposal on their cards** (`PROPOSED.shrubBody`, off): `bushy` with `fill` and `core`
+  (the two inner rings of deep boughs, no row on the ground), which makes the middle solid,
+  leaves the rim its air and keeps the stems at the foot. A first try with the full body made a
+  green mound with no stems: too much. Shown at 40 px on dry ground beside the approved one.
+  **What a kind stands in front of matters: test a shrub on the ground it will grow on, not on
+  sky.** On the studio's sky the gaps read as airiness; on ground they read as holes.
+- **Coverage is still thin.** The stops the lookbook made were sagebrush, thorn scrub and larch
+  ridge, not the desert, floodplain and alpine meadow asked for. Rosettes (sound), plumed grass
+  (sound), flower spikes (sound, tiny), sedges (sound) were seen; reeds only 5 px tall; column
+  and globe cacti, daisies and ferns not at all. Asked the lead how to aim the camera at a
+  biome.
+- The pad cactus the tester saw leaning and pasted over a bush is the old drawing (prickly pear
+  is not live). Its sagebrush scale remark and the dark upright plants went to the lead.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no

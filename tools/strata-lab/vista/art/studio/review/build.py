@@ -409,11 +409,16 @@ LIVE_CARDS = {k for k in K if all(q in _live for q in CARD_KINDS.get(k, [k]))}
 # Before pictures: the drawing the owner last saw, for cards redrawn this round or still undecided
 # after an earlier redraw. kind: round of the before picture.
 BEFORE = {"tree-fern": 3, "fan-palm": 3, "outcrop": 3, "slab": 3, "heather": 3, "moss": 3, "cushion": 3, "baobab": 2, "cypress": 2, "joshua-tree": 2, "poplar": 2, "birch": 2, "juniper": 2}
-PROPOSAL = {}  # kind: {"close": picture, "far": picture, "text": why}
+SHRUB_WHY = "In the world the defect tester has now read this shrub as a hollow shell three times, the last time as a major defect: under the arch of leaves there is only a fan of thin twigs, and the ground (or a rock, or the plant behind) shows between them. The change gives it a body: deep boughs in shade behind the sprays in its middle, as the mounds have, while the rim keeps its air and the stems still show at the foot. The sprays themselves are the same ones, in the same places."
+PROPOSAL = {  # kind: {"close": picture, "far": picture, "farText": caption, "text": why}
+  "shrub": {"close": "img/proposal-shrub.png", "far": "img/proposal-shrub-far.png", "text": SHRUB_WHY,
+            "farText": "About 40 px tall on dry ground, in the world's own colours: the drawing you approved (left), the proposed one (right)."},
+  "shrub2": {"close": "img/proposal-shrub2.png", "far": "img/proposal-shrub2-far.png", "text": SHRUB_WHY,
+             "farText": "About 40 px tall on dry ground, in the world's own colours: the drawing you approved (left), the proposed one (right)."},
+}
 # Things seen in the world on approved kinds. Notes only: an approved drawing is not changed
 # without the owner's say.
-WORLD = {"fern": "Open in the world, with your approved drawing untouched: the defect tester saw ferns on bright meadow as near-black splats. Ferns take the place's leaf colour, which is much darker than its grass, and this fern covers about twice the area of the old one at 24 px, so it is a bigger dark mass. I have put the colour question to the engine session. If you would rather I lightened the drawing itself, say so in your note here and it will come back as a proposal.",
-         "shrub": "Open in the world, with your approved drawing untouched: twice now the defect tester has read this shrub as hollow, an arch of leaves on a fan of bare spokes with the ground showing through underneath. The mounds have since been given a solid body, and the same could be done here. Say in your note if you want that as a proposal."}
+WORLD = {"fern": "Open in the world, with your approved drawing untouched: the defect tester saw ferns on bright meadow as near-black splats. Ferns take the place's leaf colour, which is much darker than its grass, and this fern covers about twice the area of the old one at 24 px, so it is a bigger dark mass. I have put the colour question to the engine session. If you would rather I lightened the drawing itself, say so in your note here and it will come back as a proposal."}
 def pic(path):
     w, h = Image.open(R + path).size
     return [path, w, h]
@@ -428,7 +433,7 @@ for i, k in enumerate(ORDER):
                   "prev": PREV4.get(k, PREV.get(k)), "changed": k in CHANGED, "after": after,
                   "drawn": DRAWN[k], "scored": SCORED[k], "live": k in LIVE_CARDS, "afterKind": "note" if k in KEPT or k in WORLD else "since",
                   "before": pic(f"img/before-{k}.png") + [BEFORE[k]] if k in BEFORE else None,
-                  "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"]} if k in PROPOSAL else None,
+                  "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"], "farText": PROPOSAL[k]["farText"]} if k in PROPOSAL else None,
                   "close": [f"img/close-{k}.png", cw, ch], "small": [f"img/small-{k}.png", sw, sh]})
 data = {"round": ROUND, "kinds": kinds, "threshold": 6}
 html = open(HERE + "template.html").read().replace("/*DATA*/", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))

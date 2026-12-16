@@ -226,8 +226,8 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
       const p = el("section", "prop");
       p.appendChild(el("h3", "", "Proposed change, not live"));
       p.appendChild(el("p", "", k.proposal.text));
-      p.appendChild(shot(k.proposal.close, "sky", "Proposed: the same four individuals with the change."));
-      p.appendChild(shot(k.proposal.far, "sage", "About 70 px tall, in the world's own colours: the approved drawing (left pair), the proposed one (right pair)."));
+      p.appendChild(shot(k.proposal.close, "sky", "Proposed: the same four individuals with the change. Compare with the close-up above, which is the drawing you approved."));
+      p.appendChild(shot(k.proposal.far, "sage", k.proposal.farText));
       const ch = el("div", "choose");
       [["keep", "Keep the drawing I approved"], ["take", "Take the change"]].forEach(([v, t]) => { const bt = el("button", "pbtn", t); bt.type = "button"; bt.dataset.p = v; bt.setAttribute("aria-pressed", "false"); ch.appendChild(bt); });
       p.appendChild(ch);

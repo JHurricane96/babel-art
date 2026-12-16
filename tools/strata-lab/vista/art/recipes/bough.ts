@@ -356,7 +356,7 @@ function forked(
  */
 function bushy(
   { R, H, cx: cx0, curve, bough }: Kit,
-  p: { stems: [number, number]; wide: [number, number]; tall: [number, number]; n: [number, number]; w: [number, number]; rmin?: number; tw?: number; sit?: boolean; flat?: number; fill?: number; twigs?: boolean; spread?: number; tilt?: number; jit?: number },
+  p: { stems: [number, number]; wide: [number, number]; tall: [number, number]; n: [number, number]; w: [number, number]; rmin?: number; tw?: number; sit?: boolean; flat?: number; fill?: number; twigs?: boolean; spread?: number; tilt?: number; jit?: number; core?: boolean },
   at: { dx: number; s: number } = { dx: 0, s: 1 },
 ) {
   const cx = cx0 + at.dx * H,
@@ -394,7 +394,9 @@ function bushy(
   // no daylight or stem shows between them.)
   // (In three rings out from the foot, and a row along the ground: no arch of daylight under it.)
   if (p.fill) {
-    for (const [r, k] of [[0.3, 0.6], [0.55, 1], [0.78, 1.5]]) {
+    // (`core`: only the two inner rings and no row on the ground, so the middle is solid while
+    // the rim keeps its air and the stems still show at the foot.)
+    for (const [r, k] of p.core ? [[0.3, 0.6], [0.55, 1]] : [[0.3, 0.6], [0.55, 1], [0.78, 1.5]]) {
       const m = Math.max(2, Math.round(p.fill * k));
       for (let i = 0; i < m; i++) {
         const a = ((i + 0.5) / m - 0.5) * 2 * (p.spread ?? 1.42) * 0.92,
@@ -402,7 +404,7 @@ function bushy(
         bough(q[0], Math.min(q[1], H * 0.87), -3 - r, a * 0.45, (wide * r * 2.4) / m + 0.04 * H, tall * 0.2);
       }
     }
-    if (p.sit !== false) for (let i = 0; i < 4; i++) bough(cx + ((i + 0.5) / 4 - 0.5) * 2 * wide * 0.8, H * 0.89, -2.5, 0, wide * 0.3, tall * 0.14);
+    if (p.sit !== false && !p.core) for (let i = 0; i < 4; i++) bough(cx + ((i + 0.5) / 4 - 0.5) * 2 * wide * 0.8, H * 0.89, -2.5, 0, wide * 0.3, tall * 0.14);
   }
   // (And where the outermost sprays meet the ground, one each side lying on it: the bush sits.)
   if (p.sit !== false) for (const sd of [-1, 1]) bough(cx + sd * wide * (0.8 + 0.12 * R()), H * (0.89 + 0.02 * R()), 0.6, sd * 0.35, (p.w[0] + p.w[1] * R()) * H, (p.w[0] + p.w[1] * R()) * H * 0.45);
@@ -679,8 +681,11 @@ const BUILD: Record<string, (k: Kit) => void> = {
     forked(k, { tw: [0.036, 0.008], lean: [0.03, 0.06], fork: [0.6, 0.06], tip: [0.3, 0.05], limbs: [5, 2], angle: [1.1, 0.45], len: [0.3, 0.1], lenUp: 0.3, rise: 0.6, ctl: [0.45, 1.0, 0.03], w: [0.09, 0.05], h: [0.035, 0.02], tilt: 0.35, mid: true, twig: true, tops: [3, 2], topSpread: 0.4, roots: 1, cover: true }),
 
   // A shrub: a low wide mound. And a second, taller and more open, of finer leaves.
-  shrub: (k) => bushy(k, { stems: [5, 2], wide: [0.78, 0.2], tall: [0.78, 0.1], n: [30, 8], w: [0.14, 0.06] }),
-  shrub2: (k) => bushy(k, { stems: [5, 3], wide: [0.5, 0.12], tall: [0.8, 0.1], n: [26, 8], w: [0.11, 0.05] }),
+  // (Proposed, not live, for both: a body of deep boughs behind the sprays, as the mounds have.
+  // Without it the ground shows between the twigs under the arch, and in the world the shrub
+  // reads as a hollow shell.)
+  shrub: (k) => bushy(k, { stems: [5, 2], wide: [0.78, 0.2], tall: [0.78, 0.1], n: [30, 8], w: [0.14, 0.06], fill: PROPOSED.shrubBody ? 4 : undefined, core: true }),
+  shrub2: (k) => bushy(k, { stems: [5, 3], wide: [0.5, 0.12], tall: [0.8, 0.1], n: [26, 8], w: [0.11, 0.05], fill: PROPOSED.shrubBody ? 3 : undefined, core: true }),
 
   // A coconut palm: a slim ringed trunk in one long curve, a little swollen at the foot; at its top
   // a head of long fronds, the upper ones standing, the lower ones arching over and hanging, and
