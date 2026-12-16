@@ -7,7 +7,6 @@
 import type { Img } from "../draw";
 import { LEAF_HEX } from "../trees";
 import { boughTree } from "./recipes/bough";
-import { bush } from "./recipes/bush";
 import { saguaro } from "./recipes/cactus";
 import { flower, grass } from "./recipes/herb";
 import { rock } from "./recipes/rock";
@@ -41,8 +40,8 @@ export const RECIPES: Record<string, Recipe> = {
   baobab: { draw: (H, s) => boughTree(H, s, "baobab") },
   "joshua-tree": { draw: (H, s) => boughTree(H, s, "joshua-tree") },
   snag: { draw: (H, s) => boughTree(H, s, "snag") },
-  shrub: { draw: (H, s) => bush(H, s) },
-  shrub2: { draw: (H, s) => bush(H, s + 23) },
+  shrub: { draw: (H, s) => boughTree(H, s, "shrub") },
+  shrub2: { draw: (H, s) => boughTree(H, s, "shrub2") },
   grass: { draw: (H, s) => grass(H, s) },
   grass2: { draw: (H, s) => grass(H, s + 31) },
   "dry grass": { draw: (H, s) => grass(H, s, { dry: true }) },

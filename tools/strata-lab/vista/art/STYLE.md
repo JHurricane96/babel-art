@@ -22,7 +22,25 @@ the defect tester, no blockers in any; what they found and what was done:
   is a broken line, crowns lose a side, trunks come out fat). The recipe draws a clean tree at 12,
   24 or 48 px if asked for one at that height. Put to the lead session; waiting for its answer.
 
+**Later the same day:** seven more kinds on a second block, the **frond** (a rib lined with
+leaflets, a broad blade, or a fan or rosette of blades about a point; lit like a bough, and casting
+one tone of shade on the fronds behind it): palm, fan palm, tree fern, banana, baobab, Joshua tree,
+snag. And two shrubs made of the same boughs on many thin stems (`bushy`), replacing the round-lump
+bush. Two blind reviewers named all seven odd kinds; weakest were the fan palm ("a fuzzy mop with
+earmuffs") and the banana ("vector-smooth, a cucumber trunk"), both reworked since and not
+reviewed again. 24 kinds in all; walk ok on 85 sprites, connected ok on 425 images. None live; the
+owner has been sent the sheets and has not yet answered.
+
+Still open in the art (minor, from the defect rounds): a stem window low in one poplar; a thin dash
+of stem in the top of some larches; sky holes with a dark rim in a beech and an olive; the fan
+palm's collar where trunk meets head; trunks of palms, tree fern and banana end flat at the ground.
+
 Painter rules added on the way:
+- A fan is a filled sector with a stepped, fingered rim and a fold every few blades. Random
+  hair-thin blades make it a mop.
+- No regular light-dark beat along a row of leaflets: it reads as a weave.
+- A root is solid to the ground: a curve with wood in shade under it. A wedge with straight edges
+  is a tent; an arc with daylight under it is a wire hoop (tried both).
 - A gap one pixel wide between hanging leaves is closed: strings side by side are a curtain with a
   ragged hem, not a comb.
 - A shut-in gap of a few pixels is filled; a bigger one is sky. Dense spires fill bigger ones.

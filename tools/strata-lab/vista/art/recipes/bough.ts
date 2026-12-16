@@ -86,7 +86,7 @@ type Frond = {
   span?: number; // a fan's or rosette's spread, in radians
   wood?: boolean; // dead: drawn in the bark's tones
 };
-type Seg = { a: P2; b: P2; ra: number; rb: number; s0: number; z: number; root?: boolean };
+type Seg = { a: P2; b: P2; ra: number; rb: number; s0: number; z: number; root?: boolean; side?: boolean };
 /** What a species gives the painter, besides its limbs and boughs. */
 type Look = {
   leaf: string; // the leaf colour when Vista gives none (the studio)
@@ -135,13 +135,16 @@ const LOOKS: Record<string, Look> = {
   olive: { leaf: "#7a8a5a", bark: "greybark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "fine" },
   willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 70 },
   poplar: { leaf: "#5e8a30", bark: "timber", aspect: 0.75, sprigs: [2, 2, 4, 8], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.2, holes: 90 },
+  // (Bushes: the same boughs, on many thin stems from one foot.)
+  shrub: { leaf: "#4d7a30", bark: "timber", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [2, 2, 2, 4], under: 0.42, air: true },
+  shrub2: { leaf: "#4d7a30", bark: "greybark", aspect: 1.6, sprigs: [4, 3, 3, 6], drips: [1, 2, 2, 3], under: 0.36, air: true, dab: "fine" },
   // (Kinds built of fronds, or of wood alone.)
   palm: { leaf: "#4f7f2f", bark: "palmbark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "rings", barkLight: 0.8, lift: 0.25 },
   "fan-palm": { leaf: "#5a8236", bark: "palmbark", aspect: 1.0, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "boots", barkLight: 0.8, lift: 0.45 },
   "tree-fern": { leaf: "#4f8a34", bark: "fernbark", aspect: 1.6, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 1.0, lift: 0.2 },
   banana: { leaf: "#6a9a34", bark: "stemgreen", aspect: 1.6, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "sheath", barkLight: 0.85, lift: 0.2 },
   baobab: { leaf: "#5a7a30", bark: "baobark", aspect: 1.3, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.42, air: true, dab: "fine", marks: "smooth", barkLight: 0.85 },
-  "joshua-tree": { leaf: "#6a7a3a", bark: "greybark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 0.8, lift: 0.4 },
+  "joshua-tree": { leaf: "#6a7a3a", bark: "greybark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 0.8, lift: 0.4, holes: 5 },
   snag: { leaf: "#4a5a30", bark: "bone", aspect: 1.1, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "dead", barkLight: 0.95 },
 };
 
@@ -309,6 +312,43 @@ function forked(
     // (Under a flat roof a twig from the tip would run level like a wire: there the roof's own
     // overlapping boughs join it to the limbs.)
     if (!p.flat) curve(tip, [(tip[0] + x) / 2, Math.max(tip[1], y + 0.04 * H)], [x, y + 0.035 * H], 3, tw * 0.3, tw * 0.14, -0.9);
+  }
+}
+
+/**
+ * A bush: thin stems fanning from one foot to the points of a low dome, a bough on the end of
+ * each and one along it; boughs over the top, and low ones in front, down to the ground, so it
+ * sits and does not stand on legs.
+ */
+function bushy({ R, H, cx, curve, at, bough, roots }: Kit, p: { stems: [number, number]; wide: [number, number]; fan: number; w: [number, number]; h: [number, number]; low: number }) {
+  const tw = (0.015 + 0.004 * R()) * H,
+    n = p.stems[0] + Math.floor(R() * (p.stems[1] + 1)),
+    wide = (p.wide[0] + p.wide[1] * R()) * H,
+    foot: P2 = [cx, H * 0.95],
+    W1 = () => (p.w[0] + p.w[1] * R()) * H,
+    H1 = () => (p.h[0] + p.h[1] * R()) * H;
+  roots(foot, tw * 0.5, 0);
+  for (let i = 0; i < n; i++) {
+    const u = ((i + 0.4 * (R() - 0.5)) / (n - 1) - 0.5) * 2, // from the far left (-1) to the far right
+      a = u * p.fan,
+      tall = (0.55 + 0.2 * R()) * (1 - 0.3 * Math.abs(u)),
+      end: P2 = [cx + Math.sin(a) * wide * (0.8 + 0.2 * R()), foot[1] - Math.cos(a) * H * tall],
+      ctl: P2 = [cx + Math.sin(a) * wide * 0.2, foot[1] - H * tall * 0.55],
+      z = (i % 2 ? 0.5 : -0.5) * (0.3 + 0.7 * R());
+    curve([foot[0] + u * tw * 1.5, foot[1]], ctl, end, 5, tw * (0.7 - 0.2 * Math.abs(u)), tw * 0.22, z - 0.05);
+    bough(end[0], end[1] - 0.02 * H, z, 0.3 * u + (R() - 0.5) * 0.2, W1(), H1());
+    const m = at([foot[0], foot[1]], ctl, end, 0.62);
+    bough(m[0] + (R() - 0.5) * 0.08 * H, m[1] - 0.04 * H, z + 0.2, 0.25 * u, W1() * 0.9, H1() * 0.9);
+  }
+  for (let i = 0, m = 2 + Math.floor(R() * 2); i < m; i++) bough(cx + ((i + 0.5) / m - 0.5) * wide * 0.9 + (R() - 0.5) * 0.06 * H, H * (0.3 + 0.1 * R()), 0.3 + 0.5 * R(), (R() - 0.5) * 0.2, W1(), H1());
+  // (A row through the middle, and a row along the ground: the stems show only in glimpses.)
+  for (let i = 0, m = p.low + Math.floor(R() * 2); i < m; i++) {
+    const u = ((i + 0.5) / m - 0.5) * 2;
+    bough(cx + u * wide * 0.6 + (R() - 0.5) * 0.08 * H, H * (0.6 + 0.07 * R()), 0.6 + 0.1 * R(), 0.2 * u, W1(), H1());
+  }
+  for (let i = 0, m = p.low + 2 + Math.floor(R() * 2); i < m; i++) {
+    const u = ((i + 0.5) / m - 0.5) * 2;
+    bough(cx + u * wide * 0.95 + (R() - 0.5) * 0.06 * H, H * (0.895 + 0.03 * R()), 0.8 + 0.1 * R(), 0.15 * u, W1() * 0.9, H1() * 0.9);
   }
 }
 
@@ -577,6 +617,10 @@ const BUILD: Record<string, (k: Kit) => void> = {
   willow: (k) =>
     forked(k, { tw: [0.036, 0.008], lean: [0.03, 0.06], fork: [0.6, 0.06], tip: [0.3, 0.05], limbs: [5, 2], angle: [1.1, 0.45], len: [0.3, 0.1], lenUp: 0.3, rise: 0.6, ctl: [0.45, 1.0, 0.03], w: [0.09, 0.05], h: [0.035, 0.02], tilt: 0.35, mid: true, twig: true, tops: [3, 2], topSpread: 0.4, roots: 1, cover: true }),
 
+  // A shrub: a low wide mound. And a second, taller and more open, of finer leaves.
+  shrub: (k) => bushy(k, { stems: [5, 2], wide: [0.6, 0.2], fan: 1.2, w: [0.14, 0.07], h: [0.075, 0.035], low: 3 }),
+  shrub2: (k) => bushy(k, { stems: [5, 3], wide: [0.42, 0.14], fan: 0.95, w: [0.11, 0.06], h: [0.06, 0.03], low: 2 }),
+
   // A coconut palm: a slim ringed trunk in one long curve, a little swollen at the foot; at its top
   // a head of long fronds, the upper ones standing, the lower ones arching over and hanging, and
   // under the head a few nuts.
@@ -687,8 +731,8 @@ const BUILD: Record<string, (k: Kit) => void> = {
       lean = (R() - 0.5) * 0.04 * H,
       foot: P2 = [cx, H * 0.95],
       top: P2 = [cx + lean, (0.42 + 0.05 * R()) * H];
-    roots(foot, tw * 0.85, 0.6);
-    curve(foot, [cx + lean * 0.5, H * 0.7], top, 7, tw * 1.05, tw * 0.6, -9, H * 0.05);
+    roots(foot, tw * 0.95, 0);
+    curve(foot, [cx + lean * 0.5, H * 0.7], top, 7, tw * 1.12, tw * 0.6, -9, H * 0.05);
     const n = 5 + Math.floor(R() * 3);
     for (let i = 0; i < n; i++) {
       const ang = ((i + 0.3 * (R() - 0.5)) / (n - 1) - 0.5) * 2 * 1.3,
@@ -808,7 +852,7 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   let footX = cx;
   const roots = (foot: P2, tw: number, spread = 1) => {
     footX = foot[0];
-    segs.push({ a: [foot[0], H + tw], b: foot, ra: tw * (1.2 + 0.6 * spread), rb: tw * 1.15, s0: 0, z: -9, root: true });
+    segs.push({ a: [foot[0], H + tw], b: foot, ra: tw * (1.15 + 0.25 * spread), rb: tw * 1.15, s0: 0, z: -9, root: true });
     // (Roots: one or two a side, each its own length and angle; no two feet the same.)
     if (spread >= 0.5)
       for (const sd of [-1, 1])
@@ -819,8 +863,8 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
             a: P2 = [foot[0] + sd * tw * 0.35, H * (0.93 + 0.015 * k)],
             m: P2 = [foot[0] + sd * (tw * 0.5 + reach * 0.55), H * (0.962 + 0.01 * R())],
             b: P2 = [foot[0] + sd * (tw * 0.5 + reach), H + tw * 0.3];
-          segs.push({ a, b: m, ra: tw * (0.62 - 0.15 * k), rb: tw * 0.42, s0: 0, z: -9 + 0.01 * k, root: true });
-          segs.push({ a: m, b, ra: tw * 0.42, rb: tw * 0.2, s0: 0, z: -9 + 0.01 * k, root: true });
+          segs.push({ a, b: m, ra: tw * (0.62 - 0.15 * k), rb: tw * 0.42, s0: 0, z: -9 + 0.01 * k, root: true, side: true });
+          segs.push({ a: m, b, ra: tw * 0.42, rb: tw * 0.2, s0: 0, z: -9 + 0.01 * k, root: true, side: true });
         }
   };
   const bough = (x: number, y: number, z: number, tilt: number, w: number, h: number) => void boughs.push({ x, y, z, w, h, tilt, s: R() * 50 });
@@ -1209,6 +1253,7 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
       put(p.x, p.y, leafTone(crownLight(p.x, p.y), 1.05, back) + (f.shape === "blade" ? 0.8 : f.shape === "fern" ? 0.5 : 0));
     }
   };
+  const sideRoot = new Uint8Array(W * H);
   const paintSeg = (S: Seg) => {
     const ax = S.a[0],
       ay = S.a[1],
@@ -1269,10 +1314,9 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           const q = Math.sin(along * 0.16 + u * 1.5 + seed);
           mark = Math.abs(q) < 0.12 ? -1.2 : q > 0.75 ? 0.5 : 0;
         } else if (look.marks === "dead" && r > 1.2 * u1) {
-          // Dead wood: deep cracks along it, and now and then a knot hole.
+          // Dead wood: deep cracks along it.
           const g0 = Math.sin(u * 3.1 + along * 0.13 + seed + 1.5 * Math.sin(along * 0.07));
           mark = Math.abs(g0) < 0.22 ? -1.6 : g0 > 0.8 ? 0.5 : 0;
-          if (thick && vn(along * 0.21 + seed * 3) > 0.86 && Math.abs(u) < 0.45) mark = -2.4;
         } else if (look.marks === "smooth" && thick) {
           // Smooth bark: a few long shallow folds, nothing else.
           const g0 = Math.sin(u * 2.6 + along * 0.05 + seed + 0.8 * Math.sin(along * 0.06));
@@ -1286,6 +1330,7 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         shade[y * W + x] = 1 + clamp(Math.round(0.4 + l * (WN - 1.2) + mark), 0, WN - 1);
         kind[y * W + x] = 2;
         owner[y * W + x] = -1;
+        if (S.side) sideRoot[y * W + x] = 1;
       }
   };
   // Back to front: the trunk, then each limb just before the bough it carries.
@@ -1295,6 +1340,16 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   order.sort((a, b) => a.z - b.z);
   // (Wood from thin to thick: a limb's blunt start is covered by the trunk it leaves, not laid on it.)
   for (const g of [...segs].sort((a, b) => Math.max(a.ra, a.rb) - Math.max(b.ra, b.rb))) paintSeg(g);
+  // A root is solid to the ground: under its curve there is wood in shade, never daylight. (An
+  // arc with sky under it is a hoop, and the tree stands on wire.)
+  for (let x = 0; x < W; x++) {
+    let under = 0;
+    for (let y = Math.floor(H * 0.9); y < H; y++) {
+      const i = y * W + x;
+      if (sideRoot[i]) under = shade[i];
+      else if (under && !shade[i]) (shade[i] = Math.max(1, under - 1)), (kind[i] = 2), (owner[i] = -1);
+    }
+  }
   for (const o of order) {
     if ("bi" in o) paintBough(boughs[o.bi], o.bi);
     else if ("fi" in o) paintFrond(fronds[o.fi], o.fi);
