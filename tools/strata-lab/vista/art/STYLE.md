@@ -261,8 +261,10 @@ and box beside each shot): 20261221 place 8 (dry wash), 20261224 place 7 (floodp
 - **Sound in the world, kinds confirmed by ids:** saguaro (5 to 7 m against the party, arms
   attached, grounded), rosette with and without its stalk, sagebrush, rubble, reeds, sedge,
   daisy, tall grass. No box, no see-through, nothing detached.
-- **Still not seen close:** barrel cactus (none within range at any place shot), erratic (20 to
-  30 px only), fern (only as dark splats earlier), flower spike (tiny, earlier).
+- **Barrel cactus,** found later with `ids=barrel` (20261223 place 3, the nearest at 31 m, 19 px
+  tall): a ribbed green globe with its spine dots and flowers on top, on the sand; sound.
+- **Still not seen close:** erratic (20 to 30 px only), fern (only as dark splats earlier),
+  flower spike (tiny, earlier).
 - **Sagebrush as a dwarf acacia** (tester, low confidence): flat-topped on a visible stem, 2.3
   wide for its height, in the acacias' green. Not acted on; with the hollow shrub it says the
   same thing: low bushes want to be mounds that reach the ground.
