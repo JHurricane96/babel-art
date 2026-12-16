@@ -313,44 +313,85 @@ export function spike(H: number, seed: number, o: { bloom?: string } = {}): Img 
   return c.toImg({ [M.GRASS]: rampHex("#6f9a3c"), [M.FLOWER]: rampHex(o.bloom ?? "#8a6ac8") }, 0, 0);
 }
 
-/** Umbels (cow parsley): thin stems that branch into rays like an umbrella's ribs, each carrying a
- * flat lace cap of tiny white flowers. */
+/** A small leaf off a flower's stem: a few pixels out and up, its tip turning down. */
+function stemLeaf(c: MatCanvas, x: number, y: number, side: number, len: number) {
+  // (Two pixels deep: one deep, it breaks into loose specks when Vista shows it smaller.)
+  for (let s = 1; s <= len; s++) {
+    const yy = y - Math.round(s * 0.7 - (s * s * 0.5) / Math.max(1, len));
+    c.set(x + side * s, yy, M.GRASS, s === len ? 5 : 4);
+    c.set(x + side * s, yy + 1, M.GRASS, 3);
+  }
+}
+
+/** Umbels (cow parsley, yarrow): stems that branch into rays like an umbrella's ribs, each ray
+ * carrying a small cluster of white flowers, the clusters set in a shallow dome with air between.
+ * (As one solid lens the head was a plate, and three on one axis a cake stand: every head here
+ * stands off the others' line, and is made of its clusters.) */
 export function umbel(H: number, seed: number): Img {
   const S = style(),
     R = rng(seed * 53 + 23),
     u = unit(H),
     c = canvas(H, seed, 2.2);
   skirt(c, R, H, H * 0.35, 16, [0.2, 0.2], S.key);
-  const n = 2 + Math.floor(R() * 3);
+  const n = 2 + Math.floor(R() * 3),
+    // (Each head over its own part of the clump, the tallest anywhere.)
+    order = [...Array(n).keys()].sort(() => R() - 0.5),
+    heads: { hx: number; top: number }[] = [];
   for (let k = 0; k < n; k++) {
     const x0 = (R() * 2 - 1) * H * 0.1,
-      top = H * (k === 0 ? 0.99 : 0.55 + 0.4 * R()),
-      hx = Math.round(x0 + (R() - 0.5) * H * 0.55),
-      uw = Math.max(1, Math.round(H * (0.12 + 0.07 * R()))),
-      uh = Math.max(1, Math.round(uw * 0.42)),
-      rl = Math.max(1, Math.round(uw * 0.75)),
-      pts = stem(c, x0, hx, top - uh - rl, Math.max(1, u - 1), M.GRASS, 2, 4),
+      hx = Math.round(((order[k] + 0.2 + 0.6 * R()) / n - 0.5) * H * 0.95),
+      uw = Math.max(1, Math.round(H * (0.11 + 0.06 * R()))),
+      uh = Math.max(1, Math.round(uw * 0.4)),
+      rl = Math.max(2, Math.round(uw * 0.7)),
+      m = uw < 3 ? 1 : uw < 5 ? 3 : uw < 9 ? 5 : 7,
+      // (Clusters touch their neighbours: with air between, the outer ones hang on a thread of
+      // ray and come loose at small sizes. Each is still told from the next by its own light.)
+      r = m === 1 ? Math.max(1, uw - 1) : Math.max(1, Math.ceil((2 * uw * 0.92) / (m - 1) / 2)),
+      back = m >= 5,
+      // (How deep the head is, from its top to the foot of its lowest cluster.)
+      deep = 2 * r + 1 + Math.round(uh * 0.7) + (back ? r : 0);
+    // (No head right over or under another: at least a head's height between tops that overlap.)
+    let top = H * (k === 0 ? 0.99 : 0.5 + 0.42 * R());
+    for (const q of heads) if (Math.abs(q.hx - hx) < uw * 2.4 && Math.abs(q.top - top) < deep + rl) top = Math.max(H * 0.42, q.top - deep - rl - 1);
+    heads.push({ hx, top });
+    const pts = stem(c, x0, hx, top - deep - rl, Math.max(1, u - 1), M.GRASS, 3, 5),
       [bx, by] = pts[pts.length - 1],
       capY = Math.round(-1 - top);
-    // Rays from the stem's top to the cap's underside.
-    for (let r = 0, nr = uw < 3 ? 2 : uw < 7 ? 3 : 5; r < nr; r++) {
-      const tx = hx + (nr > 1 ? (r / (nr - 1) - 0.5) * 2 * uw * 0.8 : 0);
-      for (let s = 0; s <= rl; s++) c.set(bx + ((tx - bx) * s) / rl, by - ((by - (capY + uh)) * s) / rl, M.GRASS, 3);
-    }
-    // The cap: a shallow dome, lace below (every other flower missing), lit from the left.
-    for (let y = 0; y <= uh; y++) {
-      const w = Math.round(uw * Math.sqrt(Math.max(0, 1 - ((uh - y) / (uh + 0.5)) ** 2)));
-      for (let x = -w; x <= w; x++) {
-        if (y > uh * 0.5 && uw >= 3 && (x + y + k) % 2 === 0) continue;
-        c.set(hx + x, capY + y, M.FLOWER, (x < -w * 0.25 ? 6 : x > w * 0.5 ? 4 : 5) - (y === uh && uh > 1 ? 1 : 0));
+    // Leaves off the stem, a side each.
+    if (H >= 20) for (let j = 0, side = R() < 0.5 ? -1 : 1; j < 2; j++, side = -side) stemLeaf(c, pts[Math.floor(pts.length * (0.42 + 0.22 * j))][0], pts[Math.floor(pts.length * (0.42 + 0.22 * j))][1], side, Math.max(2, Math.round(H * 0.06)));
+    // Its clusters: a row along the front of the dome, and a shorter row behind and above it.
+    const dot = (x: number, y: number, lit: number) => {
+        for (let dy = -r; dy <= r; dy++)
+          for (let dx = -r; dx <= r; dx++) {
+            if (dx * dx + dy * dy > r * r + (r > 1 ? 0.6 : 1)) continue;
+            c.set(x + dx, y + dy, M.FLOWER, lit + (dx + dy < 0 ? 0 : -1) - (dy === r && r > 1 ? 1 : 0));
+          }
+      };
+    for (let row = back ? 1 : 0; row >= 0; row--) {
+      const mm = row ? m - 2 : m;
+      for (let i = 0; i < mm; i++) {
+        const fx = mm > 1 ? (i / (mm - 1) - 0.5) * 2 : 0,
+          x = Math.round(hx + fx * uw * (row ? 0.6 : 0.92)),
+          y = Math.round(capY + r + uh * fx * fx * (row ? 0.3 : 0.7) + (row || !back ? 0 : r));
+        // A ray to each cluster, from where the stem ends.
+        // (Two pixels wide where it runs flatter than it rises, so it stays in one piece.)
+        for (let q = 0, len = Math.max(1, by - (y + r), Math.abs(x - bx)); q <= len; q++) {
+          const rx = Math.round(bx + ((x - bx) * q) / len),
+            ry = Math.round(by - ((by - (y + r)) * q) / len);
+          c.set(rx, ry, M.GRASS, 4);
+          if (Math.abs(x - bx) > by - (y + r)) c.set(rx, ry - 1, M.GRASS, 4);
+        }
+        dot(x, y, fx < -0.2 ? 6 : fx > 0.5 ? 5 : row ? 5 : 6);
       }
     }
   }
   return c.toImg({ [M.GRASS]: rampHex("#6f9a3c"), [M.FLOWER]: rampHex("#f0eee0") }, 0, 0);
 }
 
-/** Cups (poppies, tulips): thin stems, each ending in an open cup of petals: a scalloped rim, the
- * dark inside showing over it, the bowl lit from the left; a bud or two still shut. */
+/** Cups (poppies, tulips): each stem ends in a cup of petals seen from the side: wide at the rim,
+ * round below; the far petals' inside shows dark over the near rim, the near petals are lit from
+ * the left and part down the middle. One or two are open toward us, with a dark heart; a bud or
+ * two still shut and nodding. No two are the same size or tilt. */
 export function cup(H: number, seed: number, o: { bloom?: string } = {}): Img {
   const S = style(),
     R = rng(seed * 59 + 29),
@@ -358,27 +399,49 @@ export function cup(H: number, seed: number, o: { bloom?: string } = {}): Img {
     c = canvas(H, seed, 1.8);
   skirt(c, R, H, H * 0.35, 18, [0.2, 0.22], S.key);
   const n = 3 + Math.floor(R() * 3),
-    hr = H < 14 ? 0 : H < 24 ? 1 : H < 40 ? 2 : H < 60 ? 3 : H < 100 ? 4 : 11;
+    hr0 = H < 14 ? 0 : H < 24 ? 1 : H < 40 ? 2 : H < 60 ? 3 : H < 100 ? 4 : 11,
+    // (Feet and heads in the same order across the clump, so no two stems cross.)
+    feet = Array.from({ length: n }, () => (R() * 2 - 1) * H * 0.1).sort((a, b) => a - b),
+    order = [...Array(n).keys()].sort(() => R() - 0.5);
   for (let k = 0; k < n; k++) {
-    const x0 = (R() * 2 - 1) * H * 0.1,
+    const slot = order[k],
+      hr = hr0 >= 3 && k > 0 && R() < 0.5 ? hr0 - 1 : hr0,
       top = H * (k === 0 ? 0.995 : 0.5 + 0.44 * R()) - hr,
-      hx = Math.round(x0 + (R() - 0.5) * H * 0.5),
+      hx = Math.round(((slot + 0.2 + 0.6 * R()) / n - 0.5) * H * 0.8),
       bud = k > 0 && R() < 0.22,
-      pts = stem(c, x0, hx, top - hr, Math.max(1, u - 1), M.GRASS, 2, 4),
+      open = !bud && R() < 0.3,
+      pts = stem(c, feet[slot], hx, top - hr, Math.max(1, u - 1), M.GRASS, 3, 5),
       [X, Y0] = pts[pts.length - 1],
-      Y = Y0 - hr; // the cup's middle row
+      Y = Y0 - hr, // the cup's middle row
+      tilt = Math.sign(hx - feet[slot]) * (hr >= 3 && R() < 0.6 ? 1 : 0);
+    if (H >= 20 && k < 2) stemLeaf(c, pts[Math.floor(pts.length * 0.4)][0], pts[Math.floor(pts.length * 0.4)][1], k ? 1 : -1, Math.max(2, Math.round(H * 0.07)));
     if (bud || hr === 0) {
-      for (let y = 0; y <= (bud ? Math.max(1, hr) : 0); y++) c.set(X, Y0 - 1 - y, bud ? M.GRASS : M.FLOWER, bud ? 4 : 6);
+      // (A bud: an oval, nodding over at the end of its stem.)
+      const bh = bud ? Math.max(1, hr) : 0;
+      for (let y = 0; y <= bh; y++) for (let x = hr >= 3 && y > 0 && y < bh ? -1 : 0; x <= 0; x++) c.set(X + x + (bud && hr >= 2 ? 1 : 0), Y0 - 1 - y + (bud && hr >= 2 ? 1 : 0), bud ? M.GRASS : M.FLOWER, bud ? (x < 0 ? 5 : 4) : 6);
       continue;
     }
-    // A bowl of petals seen a little from the side: round below, two lobes at the top with a dip
-    // between them, the near petal lit and the far one a tone down; a small dark heart low in it.
     for (let dy = -hr; dy <= hr; dy++) {
-      const w = Math.round(hr * Math.sqrt(Math.max(0, 1 - (dy / (hr + 0.45)) ** 2)) * (dy < 0 ? 1 : 0.92));
+      const f = dy / hr,
+        // (A cup: full width at the rim and a third of the way down, then drawing in to its foot.
+        // Open toward us: a disc.)
+        w = open ? Math.round(hr * Math.sqrt(Math.max(0, 1 - (dy / (hr + 0.45)) ** 2))) : Math.max(hr >= 2 ? 1 : 0, Math.round(hr * (f < -0.2 ? 1 : Math.sqrt(Math.max(0, 1 - ((f + 0.2) / 1.25) ** 2))))),
+        sx = Math.round((-f * tilt * hr) / 3);
       for (let dx = -w; dx <= w; dx++) {
-        if (dy === -hr && hr >= 2 && dx === 0) continue;
-        const heart = hr >= 3 && Math.abs(dx) <= Math.round(hr * 0.2) && dy >= 0 && dy <= Math.round(hr * 0.3);
-        c.set(X + dx, Y + dy, M.FLOWER, heart ? 2 : (dx < -w * 0.3 ? 6 : dx > w * 0.45 ? 4 : 5) - (dy > hr * 0.45 ? 1 : 0));
+        let tone: number;
+        if (open) {
+          const heart = hr >= 2 && Math.abs(dx) <= Math.round(hr * 0.22) && Math.abs(dy) <= Math.round(hr * 0.22),
+            // (Petals part along four lines from the heart.)
+            part = hr >= 3 && !heart && (dx === 0 || dy === 0) && Math.abs(dx) + Math.abs(dy) > hr * 0.35;
+          tone = heart ? 1 : (dx + dy < -hr * 0.3 ? 6 : dx + dy > hr * 0.6 ? 4 : 5) - (part ? 1 : 0);
+        } else {
+          // The rim dips between petals; over it, the far petals' inside in shade.
+          if (dy === -hr && hr >= 2 && (dx === 0 || (hr >= 4 && Math.abs(dx) === w))) continue;
+          const inside = hr >= 3 && dy <= -hr + Math.max(1, Math.round(hr * 0.3)) && Math.abs(dx) < w - (dy === -hr ? 0 : 1) && Math.abs(dx) > 0,
+            part = hr >= 3 && dx === Math.round(hr * 0.15) && dy > -hr * 0.4;
+          tone = inside ? 3 : (dx < -w * 0.25 ? 6 : dx > w * 0.5 ? 4 : 5) - (part ? 1 : 0) - (dy > hr * 0.55 ? 1 : 0);
+        }
+        c.set(X + dx + sx, Y + dy, M.FLOWER, tone);
       }
     }
   }
