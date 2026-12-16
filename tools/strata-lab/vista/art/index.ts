@@ -8,6 +8,7 @@ import type { Img } from "../draw";
 import { LEAF_HEX } from "../trees";
 import { boughTree } from "./recipes/bough";
 import { barrel, pricklypear, saguaro } from "./recipes/succulent";
+import { cushion, heather, moss } from "./recipes/mound";
 import { cup, flower, grass, reed, sedge, spike, tallgrass, umbel } from "./recipes/herb";
 import { rockOf } from "./recipes/stonework";
 import { useStyleRamps } from "./palette";
@@ -51,11 +52,11 @@ export const RECIPES: Record<string, Recipe> = {
   shrub2: tree("shrub2"),
   // Low plants on the same painter. (Heather, sage and rosettes are drawn once at 128 px, moss and
   // cushions at 64; ferns at every height.)
-  heather: { draw: (H, s) => boughTree(H, s, "heather") },
+  heather: { draw: (H, s) => heather(H, s) },
   sage: { draw: (H, s) => boughTree(H, s, "sage") },
   rosette: { draw: (H, s, v) => boughTree(H, s, "rosette", { variant: v }) },
-  moss: { draw: (H, s) => boughTree(H, s, "moss") },
-  cushion: { draw: (H, s) => boughTree(H, s, "cushion") },
+  moss: { draw: (H, s) => moss(H, s) },
+  cushion: { draw: (H, s) => cushion(H, s) },
   fern: { draw: (H, s) => boughTree(H, s, "fern") },
   fern2: { draw: (H, s) => boughTree(H, s, "fern2") },
   grass: { draw: (H, s) => grass(H, s) },

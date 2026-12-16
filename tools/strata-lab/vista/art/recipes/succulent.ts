@@ -34,7 +34,7 @@ const vn = (x: number) => {
 };
 
 /** The picture being painted: material and tone per pixel, foot at (ox, oy), y down. */
-class Pic {
+export class Pic {
   m: Uint8Array;
   t: Uint8Array;
   constructor(public w: number, public h: number, public ox: number, public oy: number) {
