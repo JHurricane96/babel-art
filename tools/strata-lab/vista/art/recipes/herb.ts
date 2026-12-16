@@ -24,7 +24,8 @@ interface Blade {
 /** A blade from (x0, foot) at `lean` (radians from upright, negative to the left), `len` px long,
  * curling by `curl`, `w` px wide; shaded by the direction. */
 function blade(c: MatCanvas, x0: number, lean: number, len: number, curl: number, w: number, m: number, back: boolean, key: string, ink: boolean) {
-  const n = Math.max(1, Math.ceil(len * 1.4)),
+  // (More steps for a blade that curls hard: its tip must not break off as loose pixels.)
+  const n = Math.max(1, Math.ceil(len * 1.4 * (1 + 2 * Math.abs(curl)))),
     toward = lean < -0.08 ? 1 : lean > 0.12 ? -1 : 0;
   let px = NaN,
     py = NaN;
@@ -107,11 +108,257 @@ export function flower(H: number, seed: number, o: { bloom?: string } = {}): Img
       for (let x = -hr; x <= hr; x++) {
         const d = x * x + y * y;
         if (d > hr * hr + hr * 0.8) continue;
-        // Lit upper left, a darker eye in the middle (bigger heads), B: ink on the lower right.
+        // Lit upper left; a yellow eye in the middle; on bigger heads the rim is rays, every
+        // other one missing, so the head is a daisy and not a disc.
         const side = -x - y,
           rim = d > (hr - 1) * (hr - 1) + 0.5,
-          tone = hr >= 2 && d <= 0.5 ? 2 : side > 0 ? 6 : side < 0 ? (S.key === "c" ? 5 : 4) : 5;
-        c.set(hx + x, hy + y, M.FLOWER, S.key === "b" && rim && side < -1 ? 2 : tone);
+          eye = hr >= 1 && d <= (hr >= 4 ? 2 : hr >= 3 ? 1 : 0.5);
+        if (hr >= 3 && rim && (Math.round(Math.atan2(y, x) / (Math.PI / (hr >= 4 ? 6 : 4))) + 16) % 2 === 1) continue;
+        if (eye) c.set(hx + x, hy + y, M.CAP, side >= 0 ? 5 : 3);
+        else c.set(hx + x, hy + y, M.FLOWER, S.key === "b" && rim && side < -1 ? 2 : side > 0 ? 6 : side < 0 ? 4 : 5);
       }
-  return c.toImg({ [M.GRASS]: rampHex("#6f9a3c"), [M.FLOWER]: rampHex(o.bloom ?? "#e8e0f0") }, 0, 0);
+  return c.toImg({ [M.GRASS]: rampHex("#6f9a3c"), [M.FLOWER]: rampHex(o.bloom ?? "#f0eef4"), [M.CAP]: rampHex("#e0aa28") }, 0, 0);
+}
+
+// ---------- taller grasses and flowers ----------
+// The same strokes, with heads. A stroke's width is a whole number of pixels by size; a head's
+// size steps by a pixel at a time, so a pixel of height never changes a plant by more than one.
+const unit = (H: number) => Math.max(1, Math.round(H / 40));
+const canvas = (H: number, seed: number, wide = 2.2) => {
+  const W = Math.ceil(H * wide) + 12;
+  return new MatCanvas(W, H + 10, Math.floor(W / 2), H + 7, seed);
+};
+/** A stem from (x0, 0) to (x1, -top), leaning more as it rises; `w` px wide, tone t0 low and t1
+ * high, its right edge a tone down. Its points from the foot up. */
+function stem(c: MatCanvas, x0: number, x1: number, top: number, w: number, m: number, t0: number, t1: number): [number, number][] {
+  const n = Math.max(1, Math.ceil(top)),
+    pts: [number, number][] = [];
+  let last = Math.round(x0);
+  for (let s = 0; s <= n; s++) {
+    const t = s / n,
+      X = Math.round(x0 + (x1 - x0) * t * t),
+      Y = -1 - s;
+    // (Where it leans more than a pixel a row, the row runs on to meet the one below: one piece.)
+    for (let x = Math.min(X, last + Math.sign(X - last)); x <= Math.max(X, last + Math.sign(X - last)) + w - 1; x++) c.set(x, Y, m, (t < 0.35 ? t0 : t1) - (x === Math.max(X, last + Math.sign(X - last)) + w - 1 && w > 1 ? 1 : 0));
+    last = X;
+    pts.push([X, Y]);
+  }
+  return pts;
+}
+/** Short leaves at the foot, the back half darker. */
+function skirt(c: MatCanvas, R: () => number, H: number, wide: number, n: number, len: [number, number], key: string) {
+  for (let k = 0; k < n; k++) {
+    const x = (R() * 2 - 1) * wide * 0.8;
+    blade(c, x, (x / wide) * 0.9 + (R() - 0.5) * 0.4, H * (len[0] + len[1] * R()), (R() - 0.5) * 0.8, H >= 24 ? Math.max(2, unit(H)) : 1, M.GRASS, k < n / 2, key, false);
+  }
+}
+/** A clump of blades from a narrow foot: `back` of them first and darker. */
+function clump(c: MatCanvas, R: () => number, H: number, n: number, back: number, wide: number, fan: number, len: [number, number], curl: [number, number], key: string) {
+  const bs: Blade[] = [];
+  for (let k = 0; k < n; k++) {
+    const x = (R() * 2 - 1) * wide,
+      lean = (x / wide) * fan + (R() - 0.5) * 0.45;
+    bs.push({ x, lean, len: H * (len[0] + len[1] * R()) * (1 - 0.22 * Math.min(1, Math.abs(lean))), curl: Math.sign(lean || 1) * (curl[0] + curl[1] * R()), back: k < back });
+  }
+  bs.sort((a, b) => Number(b.back) - Number(a.back));
+  for (const b of bs) blade(c, b.x, b.lean, b.len, b.curl, b.back ? (H >= 24 ? Math.max(2, unit(H)) : 1) : H >= 40 ? Math.max(2, unit(H)) : 1, M.GRASS, b.back, key, false);
+}
+/** A plume: from (x, y) it rises `len` px and nods over toward `dir`, feathered either side of its
+ * axis; the side toward the light pale, the other a tone down, its edge ragged. */
+function plume(c: MatCanvas, x: number, y: number, len: number, lean: number, dir: number, pw: number, m: number) {
+  const n = Math.max(1, Math.ceil(len));
+  let fx = x,
+    fy = y;
+  for (let s = 1; s <= n; s++) {
+    const t = s / n,
+      a = lean + dir * t * t * 1.5,
+      w = Math.round(pw * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.7));
+    fx += Math.sin(a);
+    fy -= Math.cos(a);
+    for (let j = -w; j <= w; j++) {
+      if (w >= 2 && Math.abs(j) === w && (s + j) % 2 === 0) continue;
+      c.set(fx + Math.cos(a) * j, fy + Math.sin(a) * j + (j > 0 ? j * 0.35 : 0), m, j * dir < 0 ? 6 : j === 0 ? 5 : 4);
+    }
+  }
+}
+
+/** Tall grass: a fountain of arching blades, and culms above it carrying nodding plumes. */
+export function tallgrass(H: number, seed: number): Img {
+  const S = style(),
+    R = rng(seed * 37 + 11),
+    u = unit(H),
+    c = canvas(H, seed);
+  clump(c, R, H, 30, 12, H * 0.15, 0.55, [0.4, 0.36], [0.5, 0.9], S.key);
+  const n = 3 + Math.floor(R() * 3);
+  for (let k = 0; k < n; k++) {
+    const x0 = (R() * 2 - 1) * H * 0.06,
+      lean = (R() - 0.5) * 0.5,
+      top = H * (k === 0 ? 1.0 : 0.68 + 0.28 * R()),
+      dir = lean + (R() - 0.5) * 0.2 >= 0 ? 1 : -1,
+      pts = stem(c, x0, x0 + lean * top * 0.45, top * 0.72, Math.max(1, u - 1), M.STALK, 3, 4),
+      [px, py] = pts[pts.length - 1];
+    plume(c, px, py, top * 0.3, lean * 0.6, dir, H * 0.034, M.STALK);
+  }
+  return c.toImg({ [M.GRASS]: rampHex("#6f9a3c"), [M.STALK]: rampHex("#d8c890") }, 0, 0);
+}
+
+/** A sedge: a tussock of stiff narrow blades fanning all round, with small brown spikelets on thin stems among their tips. */
+export function sedge(H: number, seed: number): Img {
+  const S = style(),
+    R = rng(seed * 41 + 13),
+    u = unit(H),
+    c = canvas(H, seed, 2.4);
+  clump(c, R, H, 46, 18, H * 0.16, 0.95, [0.5, 0.45], [0.08, 0.3], S.key);
+  const n = 4 + Math.floor(R() * 3),
+    sz = H < 20 ? 1 : H < 44 ? 2 : H < 100 ? 3 : 8;
+  for (let k = 0; k < n; k++) {
+    const lean = k === 0 ? (R() - 0.5) * 0.3 : (R() - 0.5) * 1.3,
+      len = H * (k === 0 ? 0.99 : 0.72 + 0.24 * R()),
+      x0 = (R() * 2 - 1) * H * 0.05,
+      pts = stem(c, x0, x0 + Math.sin(lean) * len, Math.cos(lean) * len - sz, Math.max(1, u - 1), M.GRASS, 2, 4);
+    // Two or three spikelets near its top, either side of it.
+    for (let j = 0, m = 2 + Math.floor(R() * 2); j < m; j++) {
+      const [px, py] = pts[Math.max(0, pts.length - 1 - Math.round(j * sz * 1.6))],
+        sx = j % 2 ? -sz + 1 : 1;
+      for (let y = 0; y < sz + (sz > 1 ? 1 : 0); y++) for (let x = 0; x < sz; x++) c.set(px + sx + x - (j === 0 ? 1 : 0), py - sz + y + 1, M.STALK, x === 0 && y === 0 ? 6 : x === sz - 1 || y === sz ? 3 : 5 - (y > 0 ? 1 : 0));
+    }
+  }
+  return c.toImg({ [M.GRASS]: rampHex("#56883a"), [M.STALK]: rampHex("#8a6238") }, 0, 0);
+}
+
+/** Reeds: tall straight stems and long blades; on the stems dark cattail heads, each with a thin
+ * spike above it, or (`plume`) feathery heads leaning with the wind. */
+export function reed(H: number, seed: number, o: { plume?: boolean } = {}): Img {
+  const S = style(),
+    R = rng(seed * 43 + 17),
+    u = unit(H),
+    c = canvas(H, seed, 1.8);
+  clump(c, R, H, 18, 7, H * 0.13, 0.32, [0.5, 0.4], [0.1, 0.5], S.key);
+  const n = 3 + Math.floor(R() * 3),
+    tw = H < 22 ? 1 : H < 36 ? 2 : H < 60 ? 3 : H < 100 ? 4 : 11,
+    wind = R() < 0.5 ? -1 : 1;
+  for (let k = 0; k < n; k++) {
+    const x0 = (R() * 2 - 1) * H * 0.11,
+      lean = (R() - 0.5) * 0.24,
+      top = H * (k === 0 ? 0.995 : 0.66 + 0.3 * R()),
+      at = (t: number) => Math.round(x0 + lean * top * t * t);
+    if (o.plume) {
+      const pts = stem(c, x0, x0 + lean * top * 0.6, top * 0.74, u, M.GRASS, 3, 4),
+        [px, py] = pts[pts.length - 1];
+      plume(c, px, py, top * 0.27, lean, wind, H * 0.045, M.STALK);
+      continue;
+    }
+    stem(c, x0, x0 + lean * top, top, 1, M.STALK, 3, 4); // (the spike above the head is its top)
+    stem(c, x0, x0 + lean * top * 0.5, top * 0.7, u, M.GRASS, 3, 4);
+    // The head: a cylinder, lit down its left side, rounded top and bottom.
+    const y0 = Math.round(top * 0.7),
+      y1 = Math.round(top * 0.9);
+    for (let y = y0; y <= y1; y++) {
+      const X = at(y / top) - Math.floor((tw - 1) / 2),
+        end = tw >= 3 && (y === y0 || y === y1);
+      for (let j = end ? 1 : 0; j < tw - (end ? 1 : 0); j++) c.set(X + j, -1 - y, M.REED, tw === 1 ? 4 : j === 0 ? 5 : j < tw / 2 ? 4 : j < tw - 1 ? 3 : 2);
+    }
+  }
+  return c.toImg({ [M.GRASS]: rampHex("#5f8f3a"), [M.STALK]: rampHex(o.plume ? "#c8b48a" : "#b8a870"), [M.REED]: rampHex("#6a4428") }, 0, 0);
+}
+
+/** Flower spikes (a lupin's): leaves at the foot, upright stems, each closed in whorls of florets
+ * up its top half, tapering to a green tip of buds. */
+export function spike(H: number, seed: number, o: { bloom?: string } = {}): Img {
+  const S = style(),
+    R = rng(seed * 47 + 19),
+    u = unit(H),
+    c = canvas(H, seed, 1.8);
+  skirt(c, R, H, H * 0.4, 20, [0.2, 0.2], S.key);
+  const n = 2 + Math.floor(R() * 3),
+    fw = H < 18 ? 0 : H < 30 ? 1 : H < 52 ? 2 : H < 100 ? 3 : 8;
+  for (let k = 0; k < n; k++) {
+    const x0 = (R() * 2 - 1) * H * 0.14,
+      top = H * (k === 0 ? 0.99 : 0.58 + 0.38 * R()),
+      pts = stem(c, x0, x0 + (R() - 0.5) * H * 0.3, top, u, M.GRASS, 2, 4),
+      i0 = Math.floor(pts.length * 0.5),
+      tip = Math.max(1, Math.round(top * 0.05));
+    for (let i = i0; i < pts.length - tip; i++) {
+      const t = (i - i0) / Math.max(1, pts.length - tip - i0),
+        w = Math.round(fw * Math.pow(1 - t, 0.75) * Math.min(1, 0.5 + t * 6)),
+        [X, Y] = pts[i],
+        seam = i % 3 === 0;
+      for (let j = -w; j <= w + u - 1; j++) {
+        if (w >= 2 && (j === -w || j === w + u - 1) && i % 2 === 0) continue;
+        c.set(X + j, Y, M.FLOWER, (j < 0 ? 6 : j <= u - 1 ? 5 : 4) - (seam ? 1 : 0));
+      }
+    }
+  }
+  return c.toImg({ [M.GRASS]: rampHex("#6f9a3c"), [M.FLOWER]: rampHex(o.bloom ?? "#8a6ac8") }, 0, 0);
+}
+
+/** Umbels (cow parsley): thin stems that branch into rays like an umbrella's ribs, each carrying a
+ * flat lace cap of tiny white flowers. */
+export function umbel(H: number, seed: number): Img {
+  const S = style(),
+    R = rng(seed * 53 + 23),
+    u = unit(H),
+    c = canvas(H, seed, 2.2);
+  skirt(c, R, H, H * 0.35, 16, [0.2, 0.2], S.key);
+  const n = 2 + Math.floor(R() * 3);
+  for (let k = 0; k < n; k++) {
+    const x0 = (R() * 2 - 1) * H * 0.1,
+      top = H * (k === 0 ? 0.99 : 0.55 + 0.4 * R()),
+      hx = Math.round(x0 + (R() - 0.5) * H * 0.55),
+      uw = Math.max(1, Math.round(H * (0.12 + 0.07 * R()))),
+      uh = Math.max(1, Math.round(uw * 0.42)),
+      rl = Math.max(1, Math.round(uw * 0.75)),
+      pts = stem(c, x0, hx, top - uh - rl, Math.max(1, u - 1), M.GRASS, 2, 4),
+      [bx, by] = pts[pts.length - 1],
+      capY = Math.round(-1 - top);
+    // Rays from the stem's top to the cap's underside.
+    for (let r = 0, nr = uw < 3 ? 2 : uw < 7 ? 3 : 5; r < nr; r++) {
+      const tx = hx + (nr > 1 ? (r / (nr - 1) - 0.5) * 2 * uw * 0.8 : 0);
+      for (let s = 0; s <= rl; s++) c.set(bx + ((tx - bx) * s) / rl, by - ((by - (capY + uh)) * s) / rl, M.GRASS, 3);
+    }
+    // The cap: a shallow dome, lace below (every other flower missing), lit from the left.
+    for (let y = 0; y <= uh; y++) {
+      const w = Math.round(uw * Math.sqrt(Math.max(0, 1 - ((uh - y) / (uh + 0.5)) ** 2)));
+      for (let x = -w; x <= w; x++) {
+        if (y > uh * 0.5 && uw >= 3 && (x + y + k) % 2 === 0) continue;
+        c.set(hx + x, capY + y, M.FLOWER, (x < -w * 0.25 ? 6 : x > w * 0.5 ? 4 : 5) - (y === uh && uh > 1 ? 1 : 0));
+      }
+    }
+  }
+  return c.toImg({ [M.GRASS]: rampHex("#6f9a3c"), [M.FLOWER]: rampHex("#f0eee0") }, 0, 0);
+}
+
+/** Cups (poppies, tulips): thin stems, each ending in an open cup of petals: a scalloped rim, the
+ * dark inside showing over it, the bowl lit from the left; a bud or two still shut. */
+export function cup(H: number, seed: number, o: { bloom?: string } = {}): Img {
+  const S = style(),
+    R = rng(seed * 59 + 29),
+    u = unit(H),
+    c = canvas(H, seed, 1.8);
+  skirt(c, R, H, H * 0.35, 18, [0.2, 0.22], S.key);
+  const n = 3 + Math.floor(R() * 3),
+    hr = H < 14 ? 0 : H < 24 ? 1 : H < 40 ? 2 : H < 60 ? 3 : H < 100 ? 4 : 11;
+  for (let k = 0; k < n; k++) {
+    const x0 = (R() * 2 - 1) * H * 0.1,
+      top = H * (k === 0 ? 0.995 : 0.5 + 0.44 * R()) - hr,
+      hx = Math.round(x0 + (R() - 0.5) * H * 0.5),
+      bud = k > 0 && R() < 0.22,
+      pts = stem(c, x0, hx, top - hr, Math.max(1, u - 1), M.GRASS, 2, 4),
+      [X, Y0] = pts[pts.length - 1],
+      Y = Y0 - hr; // the cup's middle row
+    if (bud || hr === 0) {
+      for (let y = 0; y <= (bud ? Math.max(1, hr) : 0); y++) c.set(X, Y0 - 1 - y, bud ? M.GRASS : M.FLOWER, bud ? 4 : 6);
+      continue;
+    }
+    for (let dy = -hr; dy <= hr; dy++) {
+      const w = dy <= 0 ? hr : Math.round(hr * Math.sqrt(1 - (dy / (hr + 0.3)) ** 2));
+      for (let dx = -w; dx <= w; dx++) {
+        // (The rim: petal tips, every other one a pixel lower. Under it the dark inside, between two lit lips.)
+        if (dy === -hr && hr >= 2 && (dx + hr) % 2 === 1) continue;
+        const inside = hr >= 2 && dy > -hr && dy <= -hr + Math.max(1, Math.round(hr * 0.5)) && Math.abs(dx) < w;
+        c.set(X + dx, Y + dy, M.FLOWER, inside ? 2 : dx < -w * 0.3 ? 6 : dx > w * 0.4 ? 4 : 5);
+      }
+    }
+  }
+  return c.toImg({ [M.GRASS]: rampHex("#6f9a3c"), [M.FLOWER]: rampHex(o.bloom ?? "#e0584a") }, 0, 0);
 }

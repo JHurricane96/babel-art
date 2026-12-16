@@ -7,9 +7,9 @@
 import type { Img } from "../draw";
 import { LEAF_HEX } from "../trees";
 import { boughTree } from "./recipes/bough";
-import { saguaro } from "./recipes/cactus";
-import { flower, grass } from "./recipes/herb";
-import { rock } from "./recipes/rock";
+import { barrel, pricklypear, saguaro } from "./recipes/succulent";
+import { cup, flower, grass, reed, sedge, spike, tallgrass, umbel } from "./recipes/herb";
+import { erratic, outcrop, rock, rubble, slab } from "./recipes/rock";
 import { useStyleRamps } from "./palette";
 
 export interface Recipe {
@@ -61,10 +61,22 @@ export const RECIPES: Record<string, Recipe> = {
   grass: { draw: (H, s) => grass(H, s) },
   grass2: { draw: (H, s) => grass(H, s + 31) },
   "dry grass": { draw: (H, s) => grass(H, s, { dry: true }) },
+  tallgrass: { draw: (H, s) => tallgrass(H, s) },
+  sedge: { draw: (H, s) => sedge(H, s) },
+  reed: { draw: (H, s, v) => reed(H, s, { plume: v === 1 }) },
   daisy: { draw: (H, s) => flower(H, s) },
+  spike: { draw: (H, s) => spike(H, s) },
+  umbel: { draw: (H, s) => umbel(H, s) },
+  cup: { draw: (H, s) => cup(H, s) },
   boulder: { draw: (H, s) => rock(H, s) },
   stone: { draw: (H, s) => rock(H, s, { wide: 1.15 }) },
+  slab: { draw: (H, s) => slab(H, s) },
+  rubble: { draw: (H, s) => rubble(H, s) },
+  erratic: { draw: (H, s) => erratic(H, s) },
+  outcrop: { draw: (H, s) => outcrop(H, s) },
   saguaro: { draw: (H, s) => saguaro(H, s) },
+  barrel: { draw: (H, s) => barrel(H, s) },
+  pricklypear: { draw: (H, s) => pricklypear(H, s) },
 };
 /** Kinds meant to float clear of the ground (floating rocks and such): the connected check asks
  * only that each be one piece, not that it touch the ground. */
