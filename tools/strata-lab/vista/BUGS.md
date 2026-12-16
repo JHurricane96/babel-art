@@ -47,9 +47,14 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **A willow reads as a see-through veil.** In a meadow 118 m off (about 70 px), the recipe
   willow's flat yellow-green is close to the hazed grass and it has no edge, so it looks like a
   pale ghost of a tree. Round 11: place 6 wide, left of the big conifer. For the sprite art session.
+- **Small far sprites flicker in width.** A slab, moss or sedge 2 to 6 px tall loses or gains a
+  third of its width from one frame to the next, drawn alone too (the pops check: 7 in 150 frames
+  from 1620 m on 20261216, the same with the old drawings and the artist's).
+- **Floating white dashes.** Level 1 px white dashes with no stem, a white-flowered herb's old
+  drawing. Round 11 (the artist's review): place 4 close. For the sprite art session.
 - **Dry grass in even rows of arcs.** By the camera, the dry grass reads as a tiled pattern of the
   same arc. Round 11: the bottom quarter of place 1 wide and the first walking strip (the same in
-  the build before).
+  the build before); the artist's review saw grass tufts in a lattice in the same shots.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
   band. Round 0: the seek shot; round 2: a cactus field ending in a line.
 - **Hard edges between ground types.** Crisp or stair-stepped lines where one ground cover meets
