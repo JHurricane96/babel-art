@@ -186,9 +186,14 @@ export function tuftTree(H: number, seed: number, style: "tufts" | "masses" = "t
     // A clump nearer the viewer and toward the sun from here casts its shade on this one.
     for (const M of lobes) {
       if (M === L || M.c[2] <= L.c[2] + 1) continue;
+      if (style === "masses") {
+        // (Soft-edged: it deepens over a few pixels instead of falling in one step.)
+        for (const d of [0.15, 0.3, 0.45, 0.6]) if (inLobe(M, x - SUN[0] * M.r * d, y - SUN[1] * M.r * d)) l -= 0.03;
+        continue;
+      }
       for (const d of [0.25, 0.6]) {
         if (inLobe(M, x - SUN[0] * M.r * d, y - SUN[1] * M.r * d)) {
-          l -= style === "masses" ? 0.17 : 0.11;
+          l -= 0.11;
           break;
         }
       }
@@ -297,19 +302,19 @@ export function tuftTree(H: number, seed: number, style: "tufts" | "masses" = "t
           bunch = clamp((dot(mn, SUN) + 0.4) / 1.32),
           // (Bunches show most in the half-light; the brightest caps and the deepest shade stay quieter.)
           mw = 0.1 + 0.16 * Math.sin(Math.PI * clamp(0.55 * base + 0.45 * puff));
-        let l = (0.6 - mw) * base + 0.4 * puff + mw * bunch;
+        let l = (0.68 - mw) * base + 0.32 * puff + mw * bunch;
         // Each puff's underside, where it turns away from the sun over the puff below: a dark rim.
-        if (pn[2] < 0.45 && pn[0] * SUN[0] + pn[1] * SUN[1] < -0.05) l -= 0.2;
+        // (It deepens gradually toward the puff's edge: a soft turn into shade, not a hard band.)
+        if (pn[0] * SUN[0] + pn[1] * SUN[1] < -0.05) l -= 0.1 * clamp((0.55 - pn[2]) / 0.55);
         // The gap between two bunches, on the side away from the sun: a small dark notch.
         // (Only under the bunch, never all round it: a ring of notches would read as cracks.)
-        if (cl.d2 - cl.d1 < 0.12 && cl.dx * SUN[0] + cl.dy * SUN[1] < -0.22) l -= 0.08;
+        if (cl.d2 - cl.d1 < 0.12 && cl.dx * SUN[0] + cl.dy * SUN[1] < -0.22) l -= 0.04;
         // Puffs deep inside the clump sit in the shade of those round them.
         l -= 0.1 * clamp((L.r * 0.55 - bz) / L.r);
         // Light thrown back up from the ground onto the undersides: they are dark, never dead.
         if (pn[1] > 0.45) l += 0.06 * clamp((pn[1] - 0.45) / 0.4) * clamp((py - C[1]) / CR[1] + 0.6);
         // (A firmer light: the lit side lighter, the shade side properly dark.)
-        l = Math.pow(clamp(l), 1.3); // (more of the crown in half-light and shade, less of it bleached)
-        l = 0.5 + (l - 0.5) * 1.36;
+        l = Math.pow(clamp(l), 1.18); // (a little more of the crown in half-light, without forcing the contrast)
         // (And a soft shoulder: the palest tones only on the caps that face the sun squarely, so the
         // lit side keeps its bunches instead of bleaching flat.)
         if (l > 0.66) l = 0.66 + (l - 0.66) * 0.6;
@@ -364,6 +369,22 @@ export function tuftTree(H: number, seed: number, style: "tufts" | "masses" = "t
   for (const o of order) if ("seg" in o) paintSeg(o.seg);
   for (const o of order) if ("lobe" in o) style === "masses" ? paintMass(o.lobe) : paintLobe(o.lobe);
   if (style === "masses") {
+    // Gentle turns: where a leaf pixel stands three or more tones from the average of its
+    // neighbours, it moves a step or two toward them. Edges between puffs stay, but as a short
+    // gradation and not a jump.
+    for (let pass = 0; pass < 2; pass++) {
+      const prev = shade.slice();
+      for (let y = 1; y < H - 1; y++)
+        for (let x = 1; x < W - 1; x++) {
+          const i = y * W + x;
+          if (kind[i] !== 3) continue;
+          const nb = [i - 1, i + 1, i - W, i + W].filter((k) => kind[k] === 3).map((k) => prev[k]);
+          if (nb.length < 3) continue;
+          const mean = nb.reduce((a, b) => a + b, 0) / nb.length,
+            d = mean - prev[i];
+          if (Math.abs(d) >= 1.5) shade[i] = Math.round(prev[i] + d * 0.5);
+        }
+    }
     // No stray pixels: a leaf pixel whose tone none of its four neighbours share takes theirs.
     const prev = shade.slice();
     for (let y = 1; y < H - 1; y++)
