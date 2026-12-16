@@ -49,6 +49,15 @@ export const RECIPES: Record<string, Recipe> = {
   snag: tree("snag"),
   shrub: tree("shrub"),
   shrub2: tree("shrub2"),
+  // Low plants on the same painter. (Heather, sage and rosettes are drawn once at 128 px, moss and
+  // cushions at 64; ferns at every height.)
+  heather: { draw: (H, s) => boughTree(H, s, "heather") },
+  sage: { draw: (H, s) => boughTree(H, s, "sage") },
+  rosette: { draw: (H, s, v) => boughTree(H, s, "rosette", { variant: v }) },
+  moss: { draw: (H, s) => boughTree(H, s, "moss") },
+  cushion: { draw: (H, s) => boughTree(H, s, "cushion") },
+  fern: { draw: (H, s) => boughTree(H, s, "fern") },
+  fern2: { draw: (H, s) => boughTree(H, s, "fern2") },
   grass: { draw: (H, s) => grass(H, s) },
   grass2: { draw: (H, s) => grass(H, s + 31) },
   "dry grass": { draw: (H, s) => grass(H, s, { dry: true }) },
