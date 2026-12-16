@@ -41,7 +41,7 @@ function work(job: any) {
       const p = packSlot(s, defs[s]);
       out.push(p);
       for (const q of p.exact) transfer.push(q.data.buffer);
-      if (p.span) transfer.push(p.span.pic.data.buffer, p.span.rows.buffer, p.span.cols.buffer, p.span.per.buffer);
+      for (const q of p.spans) transfer.push(q.pic.data.buffer, q.rows.buffer, q.cols.buffer, q.per.buffer);
       for (const q of p.parts) transfer.push(q.pic.data.buffer, q.rows.buffer, q.cols.buffer, q.per.buffer);
     }
     (self as any).postMessage({ slots: out }, transfer);
