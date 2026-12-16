@@ -292,6 +292,33 @@ and box beside each shot): 20261221 place 8 (dry wash), 20261224 place 7 (floodp
   - Another pass: fan palm, slab, stone, boulder, heather, moss, cushion, baobab, Joshua tree,
     poplar, juniper, umbel, cup. Stone (5.75) held back with the other rocks because the fault
     both reviewers name is the painter's (the flat cold-grey shade face), not the stone's.
+- **The world after those calls** (defect tester on the pinned day, a fresh day and an aimed shot,
+  37 kinds live): no blockers; the shrubs read as solid; prickly pear and cypress sound; no tree
+  fern on those days. New and mine:
+  - **The outcrop was cut off:** a straight upright wall and a square corner on one side, by the
+    camera at the pinned day's place 7. The round 4 reviewers had named the same fault ("end in
+    straight vertical edges, as if cut by the frame") and I put it live anyway. A fault that two
+    reviewers both name on a rock by the camera is a defect, not a matter of score.
+  - Cause: a block is painted only inside a box guessed from its radii (1.2 × its half width). A
+    tall narrow block's sides lean out past that near the ground, so the painter stopped at the
+    box. Not the picture's width, which I mended first and which changed nothing. Fix: `fit` in
+    `block()` measures how far the block really runs; the outcrop's beds ask for it. Its area is
+    up 2% and its width 6%, the shade the same; walk and one-piece checks clean; the place re-shot
+    and the wall is gone. Blind again: 6 and 5, ranked first and second of four rocks, and neither
+    named a cut side. Kept live on my call with the lower score said on its card.
+  - **The other rocks keep the guessed box**, pixel for pixel (`rockhash.mts`: the same hashes as
+    before for stone, boulder, slab, rubble, erratic), because rubble and erratic are approved.
+    `PROPOSED.rockFit` turns `fit` on for every block. It mends a clipped right side on one
+    erratic of three and changes little on the stone, whose "sliced" dark side is the steep side
+    face itself. For the rock pass: stone, boulder and slab take `fit` outright; the erratic's
+    comes as a proposal on its card, with whatever mends the notch low on its left.
+  - Still open on the outcrop, from the same reviewers: bedding as pen strokes and not ledges;
+    shade in blotches; a base cut flat with nothing buried; long ruler-straight sloping sides.
+  - Not mine, sent to the lead: a wide rock on steep ground shows its level base hanging over the
+    slope (the far outcrop at place 7); the yellow speckle on near outcrops is the engine's
+    lichen, already in `BUGS.md`.
+  - Minor, on the list for the shrubs: a black notch at the middle of the base and small black
+    dashes on the crown. Birches all lean one way by 15 to 20 degrees.
 
 ### The rock painter (16 Dec, after round 3; not scored yet)
 

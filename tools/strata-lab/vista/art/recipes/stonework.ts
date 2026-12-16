@@ -16,6 +16,7 @@
 import { M } from "../../../../../engine/strata/world";
 import { type Img, isIndexMode, useRamps } from "../../draw";
 import { rng } from "../kit";
+import { PROPOSED } from "./bough";
 import { rampHex } from "../palette";
 
 type V3 = [number, number, number];
@@ -62,7 +63,7 @@ function noise3(x: number, y: number, z: number, s: number) {
 
 /** A block: flat faces cut round an ellipsoid at c with radii r, and its twin faces at the back.
  * `top`: a flat top, tilted by that much. `keen`: 0 worn round .. 1 freshly broken (fewer, bolder faces). */
-function block(R: () => number, c: V3, r: V3, faces: number, o: { top?: number; bed?: [number, number, number] } = {}): Block {
+function block(R: () => number, c: V3, r: V3, faces: number, o: { top?: number; bed?: [number, number, number]; side?: number; ramp?: number; fit?: boolean } = {}): Block {
   const planes: Plane[] = [],
     add = (n: V3, k: number) => planes.push({ n, d: Math.hypot(n[0] * r[0], n[1] * r[1], n[2] * r[2]) * k + n[0] * c[0] + n[1] * c[1] + n[2] * c[2] });
   if (o.top !== undefined) add(norm([o.top, 1, 0.12]), 0.74);
@@ -75,8 +76,25 @@ function block(R: () => number, c: V3, r: V3, faces: number, o: { top?: number; 
     add(n, reach);
     add([n[0], n[1], -n[2]], reach);
   }
-  for (const n0 of [[1, 0.3, 0.05], [-1, 0.3, 0.05], [0, 1, 0.05], [0, 0.3, 1], [0, 0.3, -1]] as V3[]) add(norm(n0), 1.1);
-  return { planes, bed: o.bed, box: [c[0] - r[0] * 1.2, c[0] + r[0] * 1.2, 0, c[1] + r[1] * 1.2] };
+  // (The sides that close it off lean in by `side`. Standing nearly upright on a tall block they
+  // are a straight wall with a square corner at the ground; `ramp` gives one side a slope that
+  // runs down into the ground instead, as the end of a bed of rock does.)
+  const sd = o.side ?? 0.3;
+  for (const n0 of [[1, sd, 0.05], [-1, sd, 0.05], [0, 1, 0.05], [0, 0.3, 1], [0, 0.3, -1]] as V3[]) add(norm(n0), 1.1);
+  if (o.ramp) add(norm([o.ramp * 0.78, 0.7, 0.1]), 0.8);
+  const b: Block = { planes, bed: o.bed, box: [c[0] - r[0] * 1.2, c[0] + r[0] * 1.2, 0, c[1] + r[1] * 1.2] };
+  // (That box is a guess, and a tall block's leaning sides run out past it near the ground: the
+  // painter then stops at the box, which shows as a straight upright wall. `fit` measures how far
+  // the block really runs. Only the outcrop asks for it so far: the other kinds' drawings were
+  // approved as the guess painted them.)
+  if (o.fit) {
+    const lim = Math.max(r[0], r[1]) * 4;
+    for (let y = 0.5; y < b.box[3]; y += Math.max(1, r[1] / 24)) {
+      while (b.box[0] > c[0] - lim && hit(b, b.box[0], y)) b.box[0] -= 1;
+      while (b.box[1] < c[0] + lim && hit(b, b.box[1], y)) b.box[1] += 1;
+    }
+  }
+  return b;
 }
 
 /** Is the place (x, y) inside a block's outline, and how near the viewer is its surface there? */
@@ -100,7 +118,7 @@ function topOf(blocks: Block[], H: number) {
 }
 
 /** Paint the blocks into a picture W x H with the foot at column ox on the bottom row. */
-function paint(blocks: Block[], W: number, H: number, ox: number, seed: number, u: number) {
+function paint(blocks: Block[], W: number, H: number, ox: number, seed: number, u: number, phase: number) {
   const N = W * H,
     zb = new Float32Array(N).fill(-1e9),
     id = new Int16Array(N).fill(-1),
@@ -237,7 +255,8 @@ function paint(blocks: Block[], W: number, H: number, ox: number, seed: number, 
       }
       if (seam) lum -= 0.16;
       // The ground: damp and dark where the stone meets it.
-      lum -= 0.14 * clamp(1 - y / ((2.5 + 3 * noise3(px / (5 * u), 0, 0, seed + 11)) * u));
+      // (Measured from the foot, plus a fixed offset: the picture's width must not move it.)
+      lum -= 0.14 * clamp(1 - y / ((2.5 + 3 * noise3((px - ox + phase) / (5 * u), 0, 0, seed + 11)) * u));
       tone[i] = clamp(Math.round(1 + lum * 5.3), seam || shaded ? 1 : 2, 6);
       up[i] = Math.round(Math.max(0, n1) * 255);
     }
@@ -273,7 +292,7 @@ type Kind = "stone" | "boulder" | "slab" | "rubble" | "erratic" | "outcrop";
 /** The blocks of a rock H px tall, about its foot (x right, y up, z toward the viewer). */
 function build(kind: Kind, H: number, R: () => number): { blocks: Block[]; wide: number; cracks: number } {
   const blocks: Block[] = [],
-    one = (x: number, y: number, z: number, r: V3, faces: number, o: { top?: number; bed?: [number, number, number] } = {}) => void blocks.push(block(R, [x, y, z], r, faces, o)),
+    one = (x: number, y: number, z: number, r: V3, faces: number, o: { top?: number; bed?: [number, number, number]; side?: number; ramp?: number; fit?: boolean } = {}) => void blocks.push(block(R, [x, y, z], r, faces, PROPOSED.rockFit ? { ...o, fit: true } : o)),
     // (A small stone at the foot, half in the ground.)
     foot = (x: number, s: number) => one(x, s * 0.35, H * 0.3 + s, [s, s * (0.7 + 0.2 * R()), s * 0.8], 9);
   if (kind === "stone" || kind === "boulder") {
@@ -342,7 +361,7 @@ function build(kind: Kind, H: number, R: () => number): { blocks: Block[]; wide:
     const far = Math.abs(k - peak) / Math.max(1, n - 1),
       tall = H * (1 - 0.62 * far - (k === peak ? 0 : 0.1 * R())),
       x = (k - (n - 1) / 2) * pitch + (R() - 0.5) * H * 0.07;
-    one(x, tall * 0.5, (k % 2 ? 0.12 : -0.12) * H, [pitch * (0.62 + 0.22 * R()), tall * 0.7, H * (0.4 + 0.15 * R())], 8, { top: dip, bed: [-dip, 1, H * (0.1 + 0.05 * R())] });
+    one(x, tall * 0.5, (k % 2 ? 0.12 : -0.12) * H, [pitch * (0.62 + 0.22 * R()), tall * 0.7, H * (0.4 + 0.15 * R())], 8, { top: dip, bed: [-dip, 1, H * (0.1 + 0.05 * R())], fit: true });
   }
   for (let k = 0, m = 2 + Math.floor(R() * 3); k < m; k++) foot((R() - 0.5) * 2 * pitch * (n / 2 + 0.35), H * (0.07 + 0.07 * R()));
   return { blocks, wide: pitch * (n / 2 + 0.9), cracks: 3 + Math.floor(R() * 2) };
@@ -352,16 +371,20 @@ function build(kind: Kind, H: number, R: () => number): { blocks: Block[]; wide:
 export function rockOf(kind: Kind, H: number, seed: number, o: { color?: string } = {}): Img {
   const R = rng(seed * 83 + kind.length * 7 + 5),
     u = H / 128,
-    made = build(kind, H, R),
-    W = 2 * Math.ceil(made.wide * 1.3 + 6 * u) + 8,
-    ox = Math.floor(W / 2);
+    made = build(kind, H, R);
   // Stand the full height: scaled about its foot until its top is at the picture's top.
   const k = clamp((H - 1) / Math.max(1, topOf(made.blocks, H)), 0.75, 1.3);
   for (const b of made.blocks) {
     for (const p of b.planes) p.d *= k;
     b.box = [b.box[0] * k, b.box[1] * k, 0, b.box[3] * k];
   }
-  const P = paint(made.blocks, W, H, ox, seed, u);
+  // The picture as wide as the blocks reach, once scaled, and a little over for their wandering
+  // edges. (Sized from a guess, it cut wide rocks off along its side: a straight wall and a square
+  // corner where the stone should have run on.)
+  const reach = Math.max(...made.blocks.map((b) => Math.max(-b.box[0], b.box[1]))),
+    W = 2 * Math.ceil(reach + 5 * u) + 8,
+    ox = Math.floor(W / 2),
+    P = paint(made.blocks, W, H, ox, seed, u, Math.ceil(made.wide * 1.3 + 6 * u) + 4);
   cracks(P.tone, P.id, W, H, R, u, made.cracks);
   const ramp = rampHex(o.color ?? "#8c7e70"),
     ramps = { [M.ROCK]: ramp };

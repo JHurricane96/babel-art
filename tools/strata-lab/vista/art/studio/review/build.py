@@ -420,6 +420,14 @@ K5 = {
    "The same flat dark band along the ground as the moss, with stray pale pixels in it.",
    "Edges that drop in near-vertical cuts; an evenly lit, almost symmetric dome on the first."],
   "Pink on green is a clear, appealing accent that makes the kind readable at once."),
+ # (Reviewed again on 16 Dec after the cut sides were mended: see R4 and JUDGED.)
+ "outcrop": ([6.0, 5.0], "tilted, bedded rock crags (85%, 85%)",
+  ["Bedding lines are even dark pen strokes, not ledges with a lit lip and a shadow under it; some run straight across a join between faces and stop in mid-face.",
+   "Shade is in blotches like camouflage (the cleft in the middle of the first, the right of the third) and does not model the form.",
+   "Every base is cut dead flat along the ground: nothing buried, no fallen stone, no shade at the foot.",
+   "Some sides are long ruler-straight slopes (the right of the second, the left of the third).",
+   "At 24 px the lines turn to dark specks, and at 12 px it is a mottled tan lump."],
+  "Varied, peaked outlines with slabs standing in front of one another; the curved bedding of the second describes its form."),
 }
 PREV5 = {k: round(sum(K[k][2]) / 2, 2) for k in K5}
 for k, (sc, took, defects, works) in K5.items():
@@ -430,7 +438,7 @@ for k, (sc, took, defects, works) in K5.items():
 JUDGED = {
  "pricklypear": ("live", "Both reviewers put it top of its set (8 and 7.5), and both knew it at once."),
  "tree-fern": ("live", "7 and 6.5, and for the first time both reviewers called it a tree fern. The frond comb you asked for is what did it."),
- "outcrop": ("live", "6 from both, the best of the rocks, with the bedding you asked to have made uneven. It shares the rock faults named on its card, which the next rock pass will take up."),
+ "outcrop": ("live", "A weaker case than when I first made this call. It went live on 6 from both reviewers. The defect tester then found it in the world with a straight upright wall and a square corner on one side; the reviewers had named that same fault and I had passed over it. The sides are mended and it has been reviewed again: 6 and 5, which is under the bar of 6 I set for going live. I have kept it live all the same, because the drawing is the one that scored 6 less a defect, and both reviewers ranked it level with or above the rubble and erratic you approved. Say so here if you would rather it came out until the rock pass."),
  "cypress": ("live", "7 and 5: one reviewer saw a believable cypress, the other noise inside it. On the line; I took the mean of 6."),
  "birch": ("live", "6 from both, up from 4, and both knew it as a birch at once. The black foot is the fault to fix on a later pass."),
  "fan-palm": ("again", "5.5 and 5. Each fan is still a flat wedge with no fold, and one hangs far out on a hair-thin stalk. Your note on reading the fans is only half answered."),
@@ -454,12 +462,13 @@ MINE = {"birch", "maple", "spruce", "juniper"}  # round 2: skipped; sent back on
 assert ASKED | MINE == CHANGED
 R4 = {"tree-fern": "Redrawn on your note. The fronds are combs of leaflets with air between, as the ground fern has them, where they were flat blades. The two brown things were old fronds standing out sideways under the head; they are now a short skirt hanging close down the trunk.",
       "fan-palm": "Redrawn on your note that the fans were harder to read once bigger and overlapping. There are fewer of them, a little smaller and set further apart, so each shows its own fingered rim. A first try went too far (small fans on long sticks) and was pulled back to this.",
-      "outcrop": "Redrawn on your note that the lines were too evenly spaced. Beds are now of unequal thickness: each groove sits off its even place, about a third are missing, and they differ in depth.",
+      "outcrop": "Redrawn on your note that the lines were too evenly spaced. Beds are now of unequal thickness: each groove sits off its even place, about a third are missing, and they differ in depth. Since then its sides are mended too: each bed was painted only as far as a guessed width, which cut a tall one off in a straight upright wall with a square corner at the ground. The beds now run out to their true sloping sides.",
       "slab": "Changed with the outcrop, whose bedding it shares: its grooves are unevenly spaced now. You had not given a verdict on it.",
       "heather": MOUND4 + " It is still one colour and one texture, and was the lowest of its set.",
       "moss": MOUND4,
       "cushion": MOUND4 + " Its flowers are in drifts that run together into blossom, all over the dome."}
 DRAWN = {k: 4 if k in R4 else 2 if k in KEPT else 3 for k in K}
+DRAWN["outcrop"] = 5
 SCORED = {k: 5 if k in K5 else 4 if k in K4 else 2 if k in KEPT else 3 for k in K}
 # Kinds the world draws from these recipes (the cards whose kinds are all in LIVE in ../../index.ts).
 import re
