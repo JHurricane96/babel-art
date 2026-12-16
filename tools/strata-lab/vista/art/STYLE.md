@@ -318,7 +318,13 @@ and box beside each shot): 20261221 place 8 (dry wash), 20261224 place 7 (floodp
     slope (the far outcrop at place 7); the yellow speckle on near outcrops is the engine's
     lichen, already in `BUGS.md`.
   - Minor, on the list for the shrubs: a black notch at the middle of the base and small black
-    dashes on the crown. Birches all lean one way by 15 to 20 degrees.
+    dashes on the crown.
+  - **Birches all lean one way** by 15 to 20 degrees. It is the drawings: the side is drawn by
+    lot from the seed, and of the six the world uses four lean hard right and two a little left.
+    (Every tree is its variant's drawing, and all flip together with the sun, so a kind's leans
+    never mix by chance.) For the tree pass: take the side from the variant number, three each
+    way, and ease the lean (the lower trunk runs 1.6 × `lean` off upright in 0.4 H). Any kind
+    with a lean wants the same look: check a kind's world variants side by side, not four seeds.
 
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
