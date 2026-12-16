@@ -83,6 +83,7 @@ type Look = {
   dab?: "leaf" | "broad" | "needle" | "fine"; // the shape of a leaf mark (default "leaf")
   shadeDeep?: number; // how many tones a bough's cast shade takes off (default 2)
   dripWide?: boolean; // hanging strings two leaves wide
+  holes?: number; // the biggest shut-in gap that is filled, in design pixels of area (default 20; a dense spire: more)
   lift?: number; // 0..1: how much light reaches the crown's lower and far parts anyway (tall narrow trees)
 };
 type Kit = {
@@ -101,19 +102,19 @@ type Kit = {
 const LOOKS: Record<string, Look> = {
   oak: { leaf: "#4a7428", bark: "timber", aspect: 1.6, sprigs: [4, 4, 2.5, 6], drips: [3, 3, 2, 5], under: 0.38, air: true },
   pine: { leaf: "#2f4a2c", bark: "pinebark", aspect: 1.25, sprigs: [5, 4, 3, 6.5], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle" },
-  spruce: { leaf: "#24402f", bark: "timber", aspect: 0.95, sprigs: [1, 2, 2, 4], drips: [4, 4, 2.5, 6], under: 0.5, air: false, dab: "needle", lift: 0.3 },
+  spruce: { leaf: "#24402f", bark: "timber", aspect: 0.95, sprigs: [1, 2, 2, 4], drips: [4, 4, 2.5, 6], under: 0.5, air: false, dab: "needle", lift: 0.3, holes: 40 },
   birch: { leaf: "#86a23e", bark: "birchbark", aspect: 1.1, sprigs: [1, 2, 2, 4], drips: [6, 5, 5, 12], under: 0.45, air: true, marks: "birch", barkLight: 1.05, dab: "fine" },
   beech: { leaf: "#3f6f2c", bark: "beechbark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [3, 3, 2, 5], under: 0.35, air: true, barkLight: 0.78 },
   maple: { leaf: "#5a8a2e", bark: "greybark", aspect: 1.25, sprigs: [4, 4, 3, 6], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "broad" },
-  fir: { leaf: "#2a4a38", bark: "greybark", aspect: 0.8, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.35, air: false, dab: "needle", lift: 0.3, barkLight: 0.55 },
-  larch: { leaf: "#7a9a40", bark: "timber", aspect: 1.0, sprigs: [1, 2, 2, 4], drips: [4, 3, 3, 7], under: 0.5, air: false, dab: "fine", lift: 0.25 },
-  cypress: { leaf: "#2c4a34", bark: "greybark", aspect: 0.55, sprigs: [1, 2, 3, 6], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.08, dab: "fine" },
+  fir: { leaf: "#2a4a38", bark: "greybark", aspect: 0.8, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.35, air: false, dab: "needle", lift: 0.3, barkLight: 0.55, holes: 40 },
+  larch: { leaf: "#7a9a40", bark: "timber", aspect: 1.0, sprigs: [1, 2, 2, 4], drips: [4, 3, 3, 7], under: 0.5, air: false, dab: "fine", lift: 0.25, holes: 70 },
+  cypress: { leaf: "#2c4a34", bark: "greybark", aspect: 0.55, sprigs: [1, 2, 3, 6], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.08, dab: "fine", holes: 90 },
   juniper: { leaf: "#3a5a40", bark: "greybark", aspect: 1.0, sprigs: [2, 2, 3, 6], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.08, dab: "fine" },
   acacia: { leaf: "#6a8a3a", bark: "timber", aspect: 1.9, sprigs: [2, 3, 2, 4], drips: [1, 2, 2, 3], under: 0.3, air: true, dab: "fine" },
   "stone-pine": { leaf: "#3a5a30", bark: "pinebark", aspect: 1.5, sprigs: [4, 4, 3, 6], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle" },
   olive: { leaf: "#7a8a5a", bark: "greybark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "fine" },
-  willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true },
-  poplar: { leaf: "#5e8a30", bark: "timber", aspect: 0.75, sprigs: [2, 2, 4, 8], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.2 },
+  willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 60 },
+  poplar: { leaf: "#5e8a30", bark: "timber", aspect: 0.75, sprigs: [2, 2, 4, 8], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.2, holes: 90 },
 };
 
 /**
@@ -367,7 +368,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
   fir: (k) => conical(k, { tw: [0.03, 0.006], tiers: [10, 4], reach: [0.12, 0.07], taper: 0.65, droop: [-0.12, 0.34], thick: [0.042, 0.024], front: 1, top: 0.07, tuft: [0.028, 0.03], lean: 0.05 }),
   // A larch: open and thin. Few tiers, far apart, long and hanging, with strings of fine needles
   // under them; the trunk shows between the tiers, and the tip nods.
-  larch: (k) => conical(k, { tw: [0.024, 0.005], tiers: [9, 3], reach: [0.19, 0.07], taper: 1.0, droop: [0.42, 0.2], thick: [0.022, 0.012], front: 2, top: 0.07, tuft: [0.022, 0.03], lean: 0.1 }),
+  larch: (k) => conical(k, { tw: [0.024, 0.005], tiers: [9, 3], reach: [0.19, 0.07], taper: 1.0, droop: [0.42, 0.2], thick: [0.022, 0.012], front: 1, top: 0.07, tuft: [0.022, 0.03], lean: 0.1 }),
 
   // A beech: a smooth grey trunk, nearly straight, carrying on as a leader almost to the top; many
   // limbs, level low down and rising higher up, each arching over; wide thin boughs in tiers,
@@ -453,7 +454,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
     roots(foot, tw, 0.25);
     curve(foot, ctl, top, 10, tw * 1.2, tw * 0.12, -9, H * 0.05);
     const n = 22 + Math.floor(R() * 8),
-      girth = (0.06 + 0.06 * R()) * H,
+      girth = (0.072 + 0.06 * R()) * H,
       base = 0.87 + 0.035 * R(), // how low the leaves start: nearly at the ground
       fuller = R() < 0.5 ? -1 : 1; // the side that carries more
     for (let i = 0; i < n; i++) {
@@ -462,7 +463,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
         o = at(foot, ctl, top, clamp((H * 0.95 - y) / (H * 0.95 - top[1]))),
         // (A spindle: it swells quickly from the foot and draws slowly to the point.)
         sd = i % 2 ? 1 : -1,
-        half = 0.012 * H + girth * Math.pow(Math.sin(Math.PI * Math.pow(0.04 + 0.94 * t, 0.7)), 0.75) * (0.75 + 0.5 * R()) * (sd === fuller ? 1.15 : 0.85),
+        half = 0.018 * H + girth * Math.pow(Math.sin(Math.PI * Math.pow(0.04 + 0.94 * t, 0.7)), 0.75) * (0.75 + 0.5 * R()) * (sd === fuller ? 1.15 : 0.85),
         w = (0.05 + 0.035 * R()) * H * (0.6 + 0.5 * (half / (0.1 * H))), // its length, standing up
         steep = 1.12 + 0.22 * R(),
         bx = o[0] + sd * half * 0.55,
@@ -474,6 +475,8 @@ const BUILD: Record<string, (k: Kit) => void> = {
       // (And every so often one up the middle, in front: the trunk shows in glimpses, not as a stripe.)
       if (i % 2 === 0) bough(o[0] + (R() - 0.5) * half * 0.5, y - w * 0.5, 0.7 + 0.25 * R(), -1.45 + (R() - 0.5) * 0.3, w * 0.9, (0.02 + 0.01 * R()) * H);
     }
+    // (The point: stout enough to survive the shrink to small sizes, or the tree's height would jump.)
+    bough(top[0], top[1] + 0.02 * H, 0.95, -1.5, Math.max(0.04 * H, girth * 0.5), 0.028 * H);
     // Often a second stem beside the first, shorter, with its own point: two spires, not one column.
     if (R() < 0.55) {
       const s2 = -fuller,
@@ -720,7 +723,7 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
     // they climb. Laid from the underside up, so the upper ones overlap.
     const g = (look.dab === "fine" ? 1.7 : look.dab === "broad" ? 2.7 : 2.3) * u1,
       bs = Math.max(1, Math.round(u1)),
-      dabs: { x: number; y: number; f: number; u: number }[] = [];
+      dabs: { x: number; y: number; f: number; u: number; drip?: boolean }[] = [];
     for (let y = b.y - m; y <= b.y + m; y += g)
       for (let x = b.x - m; x <= b.x + m; x += g) {
         const px = x + (R() - 0.5) * g,
@@ -751,11 +754,15 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
     for (let k = 0; k < nD; k++) {
       const lx = (R() * 2 - 1) * b.w * 0.85,
         [sx, sy] = world(b, lx, profile(b, lx).bot),
-        len = (look.drips[2] + (look.drips[3] - look.drips[2]) * R()) * u1;
+        len = (look.drips[2] + (look.drips[3] - look.drips[2]) * R()) * u1,
+        // (A curtain is strands, each a little lighter or darker than the next: not one flat sheet.)
+        own = look.dripWide ? (R() - 0.5) * 0.3 : 0;
       for (let t = 0; t <= 1.001; t += step(len)) {
         const dx = sx + Math.sin(t * 3 + k) * 0.6 * u1;
-        dabs.unshift({ x: dx, y: sy + len * t, f: 0.5 - 0.25 * t, u: lx / b.w });
-        if (look.dripWide && t < 0.8) dabs.unshift({ x: dx + u1, y: sy + len * t, f: 0.42 - 0.25 * t, u: lx / b.w });
+        // (Leaves hanging under an ordinary bough pass behind the wood; a willow's curtain hangs in front.)
+        dabs.unshift({ x: dx, y: sy + len * t, f: 0.5 + own - 0.25 * t, u: lx / b.w, drip: !look.dripWide });
+        if (look.dripWide) dabs.unshift({ x: dx + u1, y: sy + len * t, f: 0.42 + own - 0.25 * t, u: lx / b.w });
+        if (look.dripWide && t < 0.5) dabs.unshift({ x: dx - u1, y: sy + len * t, f: 0.56 + own - 0.25 * t, u: lx / b.w });
       }
     }
     for (const d of dabs) {
@@ -800,7 +807,7 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           for (let bx = 0; bx < bs; bx++) {
             const xi = Math.round(d.x) + ox * bs + bx,
               yi = Math.round(d.y) + oy * vy * bs + by;
-            if (xi < 0 || yi < 0 || xi >= W || yi >= H) continue;
+            if (xi < 0 || yi < 0 || xi >= W || yi >= H || (d.drip && kind[yi * W + xi] === 2)) continue;
             shade[yi * W + xi] = v;
             kind[yi * W + xi] = 1;
             owner[yi * W + xi] = bi;
@@ -835,7 +842,9 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           // slant, lower on the side away from the sun, and ragged: a level edge reads as a box.
           edge = y1 + ox * 0.55 + (vn((x / u1) * 0.45 + seed * 1.7) - 0.5) * 5 * u1,
           inside = y + 0.5 < edge ? (look.marks === "birch" ? 0.1 : 0.22) : 0,
-          l = clamp((dot(n, SUN) + 0.35) / 1.3) * (look.barkLight ?? 0.72) - inside;
+          l0 = clamp((dot(n, SUN) + 0.35) / 1.3) * (look.barkLight ?? 0.72) - inside,
+          // (A thin white stem has no room for a shade side: all dark, it is a black line in the crown.)
+          l = look.marks === "birch" && !thick ? Math.max(l0, 0.6) : l0;
         let mark = 0;
         if (look.marks === "birch") {
           // White bark: short dark dashes across it, and rough black bark toward the foot.
@@ -885,11 +894,30 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         if (n < (kind[i] === 1 ? 4 : 3)) continue;
         if (kind[i] !== 1 || shade[i] < lo - 1) (shade[i] = Math.max(1, lo - (kind[i] === 1 ? 1 : 0))), (kind[i] = 1), (owner[i] = owner[from]);
       }
+  // No slits: a gap one design pixel wide between leaves to its left and right, closed above, is
+  // filled on down (to where one side ends). Strings of leaves hanging side by side are then a
+  // curtain with a ragged hem, not a comb with sky between its teeth.
+  {
+    const maxW = Math.max(1, Math.round(1.5 * u1));
+    for (let y = 1; y < H; y++)
+      for (let x = 1; x < W - 1; x++) {
+        const i = y * W + x;
+        if (kind[i] !== 0 || kind[i - 1] !== 1) continue;
+        let x1 = x;
+        while (x1 < W - 1 && kind[y * W + x1] === 0 && x1 - x < maxW) x1++;
+        if (kind[y * W + x1] !== 1) continue;
+        let shut = true;
+        for (let xx = x; xx < x1; xx++) if (kind[(y - 1) * W + xx] !== 1) shut = false;
+        if (!shut) continue;
+        const lo = Math.min(shade[i - 1], shade[y * W + x1]);
+        for (let xx = x; xx < x1; xx++) (shade[y * W + xx] = lo), (kind[y * W + xx] = 1), (owner[y * W + xx] = owner[i - 1]);
+      }
+  }
   // Small holes too: a patch of sky or wood of a few pixels, shut in by leaves on every side, is
   // filled with the darkest leaf tone round it. (Bigger gaps stay: they show sky and limbs.)
   {
     const seen = new Uint8Array(W * H),
-      maxHole = Math.round(10 * u1 * u1);
+      maxHole = Math.round((look.holes ?? 20) * u1 * u1);
     // (First, crumbs of wood: a few pixels of limb showing between leaves, or at their edge, are specks.)
     for (let i0 = 0; i0 < W * H; i0++) {
       if (kind[i0] !== 2 || seen[i0]) continue;
