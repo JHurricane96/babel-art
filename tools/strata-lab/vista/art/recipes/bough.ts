@@ -64,9 +64,28 @@ export const BARKS: Record<string, number[][]> = {
   birchbark: ["#1b191f", "#46444b", "#817f85", "#b3b1b1", "#d9d6cf", "#efece2"].map(hex3), // chalk white
   beechbark: ["#1a1c1e", "#33383a", "#4f5653", "#6e756c", "#8f9486", "#b0b3a0"].map(hex3), // smooth grey, a little green
   greybark: ["#17131a", "#2c2529", "#463a38", "#615248", "#7d6c5a", "#9a8870"].map(hex3), // grey-brown
+  palmbark: ["#1c1614", "#3a2e28", "#5a4a3c", "#7a6852", "#9a866a", "#b8a484"].map(hex3), // grey-tan
+  fernbark: ["#120d0c", "#231915", "#36271e", "#4a3728", "#5f4832", "#755a3e"].map(hex3), // dark fibre
+  baobark: ["#1f171b", "#3e2f31", "#5f4b48", "#836a60", "#a58a7a", "#c4aa96"].map(hex3), // pinkish grey, smooth
+  bone: ["#1e1c20", "#3c3838", "#5e5852", "#827a6e", "#a69c8a", "#c6bca6"].map(hex3), // dead wood, weathered
+  stemgreen: ["#141c0e", "#28381a", "#3f5524", "#5a7330", "#78913e", "#98ad52"].map(hex3), // a banana's stem
 };
 
 type Bough = { x: number; y: number; z: number; w: number; h: number; tilt: number; s: number };
+/** A frond: a rib that leaves a point at an angle and bends over, lined with leaflets (a palm's,
+ * a fern's), or one broad blade (a banana's); or a fan or rosette of blades about a point. */
+type Frond = {
+  x: number;
+  y: number;
+  ang: number; // its heading where it starts, from straight up (to the right: positive)
+  len: number;
+  droop: number; // how far its heading turns toward the ground along it
+  z: number;
+  leaf: number; // a leaflet's length, in design pixels
+  shape: "palm" | "fern" | "blade" | "fan" | "spike";
+  span?: number; // a fan's or rosette's spread, in radians
+  wood?: boolean; // dead: drawn in the bark's tones
+};
 type Seg = { a: P2; b: P2; ra: number; rb: number; s0: number; z: number; root?: boolean };
 /** What a species gives the painter, besides its limbs and boughs. */
 type Look = {
@@ -78,7 +97,7 @@ type Look = {
   under: number; // how deep a bough's underside hangs, as a share of its height
   air: boolean; // ease overlapping boughs apart
   up?: boolean; // leaves point up, not down (poplar)
-  marks?: "birch" | "pine";
+  marks?: "birch" | "pine" | "rings" | "boots" | "shag";
   barkLight?: number; // how light the bark gets (default 0.72)
   dab?: "leaf" | "broad" | "needle" | "fine"; // the shape of a leaf mark (default "leaf")
   shadeDeep?: number; // how many tones a bough's cast shade takes off (default 2)
@@ -96,6 +115,7 @@ type Kit = {
   curve: (p0: P2, c: P2, p1: P2, n: number, r0: number, r1: number, z: number, s0?: number) => void;
   at: (p0: P2, c: P2, p1: P2, t: number) => P2;
   bough: (x: number, y: number, z: number, tilt: number, w: number, h: number) => void;
+  frond: (f: Frond) => void;
   roots: (foot: P2, tw: number, spread?: number) => void;
 };
 
@@ -115,6 +135,14 @@ const LOOKS: Record<string, Look> = {
   olive: { leaf: "#7a8a5a", bark: "greybark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "fine" },
   willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 36 },
   poplar: { leaf: "#5e8a30", bark: "timber", aspect: 0.75, sprigs: [2, 2, 4, 8], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.2, holes: 90 },
+  // (Kinds built of fronds, or of wood alone.)
+  palm: { leaf: "#4f7f2f", bark: "palmbark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "rings", barkLight: 0.8 },
+  "fan-palm": { leaf: "#5a8236", bark: "palmbark", aspect: 1.0, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "boots", barkLight: 0.8, lift: 0.3 },
+  "tree-fern": { leaf: "#4f8a34", bark: "fernbark", aspect: 1.6, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 0.85 },
+  banana: { leaf: "#6a9a34", bark: "stemgreen", aspect: 1.6, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, barkLight: 0.85 },
+  baobab: { leaf: "#5a7a30", bark: "baobark", aspect: 1.3, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.35, air: true, dab: "fine", barkLight: 0.85 },
+  "joshua-tree": { leaf: "#6a7a3a", bark: "greybark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 0.8 },
+  snag: { leaf: "#4a5a30", bark: "bone", aspect: 1.0, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, barkLight: 0.9 },
 };
 
 /**
@@ -548,6 +576,183 @@ const BUILD: Record<string, (k: Kit) => void> = {
   // their tops, and from every bough long strings of narrow leaves hanging nearly to the ground.
   willow: (k) =>
     forked(k, { tw: [0.036, 0.008], lean: [0.03, 0.06], fork: [0.6, 0.06], tip: [0.3, 0.05], limbs: [5, 2], angle: [1.1, 0.45], len: [0.3, 0.1], lenUp: 0.3, rise: 0.6, ctl: [0.45, 1.0, 0.03], w: [0.09, 0.05], h: [0.035, 0.02], tilt: 0.35, mid: true, twig: true, tops: [3, 2], topSpread: 0.4, roots: 1, cover: true }),
+
+  // A coconut palm: a slim ringed trunk in one long curve, a little swollen at the foot; at its top
+  // a head of long fronds, the upper ones standing, the lower ones arching over and hanging.
+  palm({ R, H, cx, curve, roots, frond }) {
+    const tw = (0.02 + 0.004 * R()) * H,
+      lean = (R() < 0.5 ? -1 : 1) * (0.05 + 0.13 * R()) * H,
+      foot: P2 = [cx - lean * 0.55, H * 0.95],
+      top: P2 = [cx + lean * 0.45, (0.3 + 0.05 * R()) * H];
+    roots(foot, tw * 1.2, 0.2);
+    curve(foot, [cx - lean * 0.5, H * 0.55], top, 9, tw * 1.25, tw * 0.8, -9, H * 0.05);
+    const n = 8 + Math.floor(R() * 3);
+    for (let i = 0; i < n; i++) {
+      // (From the far left round over the top to the far right. Long and well apart: the sky
+      // between its fronds is half of what makes a palm.)
+      const ang = (i / (n - 1) - 0.5) * 2 * 2.0 + (R() - 0.5) * 0.3,
+        low = Math.min(1, Math.abs(ang) / 2.0);
+      frond({ x: top[0] + Math.sin(ang) * tw, y: top[1] + 0.01 * H, ang: ang * 0.72, len: (0.31 + 0.1 * R()) * H * (1 - 0.12 * low), droop: Math.min(0.75 + 0.9 * low + 0.35 * R(), 2.85 - Math.abs(ang * 0.72)), z: (i % 2 ? 0.5 : -0.5) * (0.4 + R()), leaf: 5.5 + 2 * R(), shape: "palm" });
+    }
+    // (One or two young fronds standing in the middle, in front.)
+    for (let i = 0, m = 1 + Math.floor(R() * 2); i < m; i++) frond({ x: top[0], y: top[1], ang: (R() - 0.5) * 0.8, len: (0.22 + 0.06 * R()) * H, droop: 0.4 + 0.4 * R(), z: 0.9, leaf: 4.5, shape: "palm" });
+  },
+
+  // A fan palm: a stout straight trunk in a lattice of old leaf bases; a round head of stiff fans
+  // on stalks; under the head a skirt of dead fans hanging against the trunk.
+  "fan-palm"({ R, H, cx, curve, roots, frond }) {
+    const tw = (0.03 + 0.005 * R()) * H,
+      lean = (R() - 0.5) * 0.06 * H,
+      foot: P2 = [cx - lean * 0.5, H * 0.95],
+      top: P2 = [cx + lean * 0.5, (0.34 + 0.05 * R()) * H];
+    roots(foot, tw, 0.2);
+    curve(foot, [cx, H * 0.6], top, 7, tw * 1.1, tw * 0.9, -9, H * 0.05);
+    // (The skirt: straw-pale, narrow, close against the trunk.)
+    for (let i = 0, m = 4 + Math.floor(R() * 3); i < m; i++)
+      frond({ x: top[0] + (R() - 0.5) * tw * 1.6, y: top[1] + (0.0 + 0.04 * R()) * H, ang: Math.PI + (R() - 0.5) * 0.9, len: (0.07 + 0.04 * R()) * H, droop: 0, z: -0.6, leaf: 0, shape: "fan", span: 0.6 + 0.3 * R(), wood: true });
+    // (A ring of fans on long stalks, seen from the side as wedges, with sky between them; and in
+    // front, over the hub, two or three seen flat on: discs of blades.)
+    const n = 7 + Math.floor(R() * 3);
+    for (let i = 0; i < n; i++) {
+      const ang = ((i + 0.4 * (R() - 0.5)) / (n - 1) - 0.5) * 2 * 2.15,
+        pl = (0.13 + 0.05 * R()) * H * (i % 2 ? 1 : 0.8), // its stalk
+        hx = top[0] + Math.sin(ang) * pl,
+        hy = top[1] - Math.cos(ang) * pl * 0.85 + 0.01 * H;
+      curve(top, [(top[0] + hx) / 2, (top[1] + hy) / 2 - 0.015 * H], [hx, hy], 3, tw * 0.2, tw * 0.14, -1);
+      frond({ x: hx, y: hy, ang: ang * 0.95, len: (0.1 + 0.03 * R()) * H, droop: 0, z: -0.5 + 0.2 * R(), leaf: 0, shape: "fan", span: 1.9 + 0.5 * R() });
+    }
+    for (let i = 0, m = 2 + Math.floor(R() * 2); i < m; i++) {
+      const ang = ((i + 0.5) / m - 0.5) * 1.8 + (R() - 0.5) * 0.3,
+        pl = (0.05 + 0.05 * R()) * H;
+      frond({ x: top[0] + Math.sin(ang) * pl, y: top[1] - Math.cos(ang) * pl - 0.01 * H, ang, len: (0.085 + 0.02 * R()) * H, droop: 0, z: 0.9 + 0.01 * i, leaf: 0, shape: "fan", span: 5.3 + 0.5 * R() });
+    }
+  },
+
+  // A tree fern: a thick dark fibrous trunk; from its top long lacy fronds arching out level and
+  // dipping at their ends, each a long triangle.
+  "tree-fern"({ R, H, cx, curve, roots, frond }) {
+    const tw = (0.04 + 0.008 * R()) * H,
+      lean = (R() - 0.5) * 0.12 * H,
+      foot: P2 = [cx - lean * 0.5, H * 0.95],
+      top: P2 = [cx + lean * 0.5, (0.42 + 0.08 * R()) * H];
+    roots(foot, tw * 1.1, 0.3);
+    curve(foot, [cx - lean * 0.2, H * 0.7], top, 6, tw * 1.2, tw * 0.85, -9, H * 0.05);
+    const n = 9 + Math.floor(R() * 4);
+    for (let i = 0; i < n; i++) {
+      const ang = (i / (n - 1) - 0.5) * 2 * 1.45 + (R() - 0.5) * 0.2,
+        low = Math.min(1, Math.abs(ang) / 1.45);
+      frond({ x: top[0] + Math.sin(ang) * tw * 0.6, y: top[1] + 0.01 * H, ang: ang * 0.75, len: (0.4 + 0.1 * R()) * H * (1 - 0.1 * low), droop: Math.min(0.45 + 0.75 * low + 0.3 * R(), 2.5 - Math.abs(ang * 0.75)), z: (i % 2 ? 0.5 : -0.5) * (0.3 + R()), leaf: 10 + 3 * R(), shape: "fern" });
+    }
+  },
+
+  // A banana: a thick green stem of wrapped leaf stalks; a few huge paddle leaves, the young ones
+  // standing, the old ones bent over and torn across by the wind.
+  banana({ R, H, cx, curve, roots, frond }) {
+    const tw = (0.042 + 0.008 * R()) * H,
+      lean = (R() - 0.5) * 0.08 * H,
+      foot: P2 = [cx - lean * 0.5, H * 0.95],
+      top: P2 = [cx + lean * 0.5, (0.5 + 0.06 * R()) * H];
+    roots(foot, tw * 1.1, 0.2);
+    curve(foot, [cx, H * 0.75], top, 5, tw * 1.25, tw * 0.75, -9, H * 0.05);
+    const n = 5 + Math.floor(R() * 2);
+    for (let i = 0; i < n; i++) {
+      const ang = (i / (n - 1) - 0.5) * 2 * 1.5 + (R() - 0.5) * 0.3,
+        low = Math.min(1, Math.abs(ang) / 1.5);
+      frond({ x: top[0], y: top[1], ang: ang * 0.72, len: (0.36 + 0.1 * R()) * H, droop: Math.min(0.35 + 0.6 * low + 0.9 * low * R(), 2.5 - Math.abs(ang * 0.72)), z: (i % 2 ? 0.5 : -0.5) * (0.3 + R()), leaf: 5.5 + 2 * R(), shape: "blade" });
+    }
+    // (The newest leaf, standing, still half furled.)
+    frond({ x: top[0], y: top[1], ang: (R() - 0.5) * 0.3, len: 0.3 * H, droop: 0.12, z: 0.9, leaf: 3.5, shape: "blade" });
+  },
+
+  // A baobab: a vast bottle of a trunk; at its top a few stubby crooked limbs, like roots in the
+  // air, with small tufts of leaves at their ends.
+  baobab({ R, H, cx, curve, at, bough, roots }) {
+    const tw = (0.11 + 0.03 * R()) * H,
+      lean = (R() - 0.5) * 0.04 * H,
+      foot: P2 = [cx, H * 0.95],
+      top: P2 = [cx + lean, (0.4 + 0.06 * R()) * H];
+    roots(foot, tw * 0.9, 0.5);
+    curve(foot, [cx + lean * 0.5, H * 0.7], top, 6, tw * 1.05, tw * 0.72, -9, H * 0.05);
+    const n = 5 + Math.floor(R() * 3);
+    for (let i = 0; i < n; i++) {
+      const ang = ((i + 0.3 * (R() - 0.5)) / (n - 1) - 0.5) * 2 * 1.25,
+        o: P2 = [top[0] + Math.sin(ang) * tw * 0.55, top[1] + 0.03 * H],
+        len = (0.2 + 0.1 * R()) * H,
+        mid: P2 = [o[0] + Math.sin(ang) * len * 0.6, o[1] - Math.cos(ang) * len * 0.35 - 0.03 * H],
+        a2 = ang * 0.5 + (R() - 0.5) * 0.6,
+        end: P2 = [mid[0] + Math.sin(a2) * len * 0.5, mid[1] - Math.cos(a2) * len * 0.5],
+        z = i % 2 ? 0.4 : -0.4;
+      curve(o, mid, end, 4, tw * 0.3, tw * 0.1, z);
+      bough(end[0], end[1] - 0.02 * H, z, (R() - 0.5) * 0.3, (0.06 + 0.035 * R()) * H, (0.028 + 0.014 * R()) * H);
+      if (R() < 0.7) {
+        const m = at(o, mid, end, 0.55),
+          tx = m[0] + (R() - 0.5) * 0.12 * H,
+          ty = m[1] - (0.07 + 0.05 * R()) * H;
+        curve(m, [(m[0] + tx) / 2, m[1] - 0.03 * H], [tx, ty], 2, tw * 0.12, tw * 0.07, z);
+        bough(tx, ty - 0.015 * H, z + 0.2, (R() - 0.5) * 0.3, (0.05 + 0.03 * R()) * H, (0.024 + 0.012 * R()) * H);
+      }
+    }
+  },
+
+  // A Joshua tree: a shaggy trunk forking into thick arms that go out, turn up and fork again; on
+  // the end of each a ball of bayonets, with dead ones hanging under it as thatch.
+  "joshua-tree"({ R, H, cx, curve, roots, frond }) {
+    const tw = (0.038 + 0.008 * R()) * H,
+      lean = (R() - 0.5) * 0.08 * H,
+      foot: P2 = [cx - lean * 0.5, H * 0.95],
+      fork: P2 = [cx + lean * 0.5, (0.5 + 0.1 * R()) * H];
+    roots(foot, tw, 0.4);
+    curve(foot, [cx - lean * 0.3, H * 0.75], fork, 5, tw * 1.2, tw, -9, H * 0.05);
+    const arm = (o: P2, ang: number, len: number, w: number, depth: number, z: number) => {
+      const a2 = ang * (0.25 + 0.3 * R()), // it turns up
+        mid: P2 = [o[0] + Math.sin(ang) * len * 0.55, o[1] - Math.cos(ang) * len * 0.5],
+        end: P2 = [mid[0] + Math.sin(a2) * len * 0.5, mid[1] - Math.cos(a2) * len * 0.55];
+      curve(o, mid, end, 4, w, w * 0.8, z);
+      if (depth > 0 && R() < 0.75) {
+        const sp = 0.5 + 0.4 * R();
+        arm(end, a2 - sp, len * (0.6 + 0.2 * R()), w * 0.8, depth - 1, z - 0.1);
+        arm(end, a2 + sp * (0.7 + 0.5 * R()), len * (0.6 + 0.2 * R()), w * 0.8, depth - 1, z + 0.1);
+      } else {
+        frond({ x: end[0], y: end[1] + 0.02 * H, ang: Math.PI + a2, len: 0.045 * H, droop: 0, z: z + 0.2, leaf: 0, shape: "spike", span: 1.6, wood: true });
+        frond({ x: end[0], y: end[1] - 0.005 * H, ang: a2, len: (0.075 + 0.025 * R()) * H, droop: 0, z: z + 0.5, leaf: 0, shape: "spike", span: 3.6 + 0.6 * R() });
+      }
+    };
+    const n = 2 + Math.floor(R() * 2);
+    for (let i = 0; i < n; i++) arm(fork, ((i + 0.5) / n - 0.5) * 2 * 0.9 + (R() - 0.5) * 0.3, (0.2 + 0.08 * R()) * H, tw * 0.85, 1 + (R() < 0.4 ? 1 : 0), i % 2 ? 0.3 : -0.3);
+  },
+
+  // A snag: a dead tree, bleached. Its top is broken off in splinters; a few bare limbs are left,
+  // some broken short, some still forked.
+  snag({ R, H, cx, curve, at, roots }) {
+    const tw = (0.038 + 0.01 * R()) * H,
+      lean = (R() < 0.5 ? -1 : 1) * (0.04 + 0.1 * R()) * H,
+      foot: P2 = [cx - lean * 0.5, H * 0.95],
+      top: P2 = [cx + lean * 0.5, (0.1 + 0.14 * R()) * H],
+      ctl: P2 = [cx - lean * 0.9, H * 0.5];
+    roots(foot, tw, 1.2);
+    curve(foot, ctl, top, 9, tw * 1.3, tw * 0.6, -9, H * 0.05);
+    for (let i = 0, m = 3 + Math.floor(R() * 2); i < m; i++) curve(top, [top[0] + (i - 1) * tw * 0.3, top[1] - 0.02 * H], [top[0] + ((i + 0.5) / m - 0.5) * tw * 1.1, top[1] - (0.03 + 0.06 * R()) * H], 2, tw * 0.3, tw * 0.16, -8);
+    const n = 4 + Math.floor(R() * 3);
+    let sd = R() < 0.5 ? 1 : -1;
+    for (let i = 0; i < n; i++) {
+      if (R() < 0.8) sd = -sd;
+      const t = 0.3 + (0.6 * (i + R() * 0.6)) / n,
+        o = at(foot, ctl, top, t),
+        a = sd * (0.7 + 0.6 * R()),
+        broken = R() < 0.35,
+        len = (broken ? 0.05 + 0.06 * R() : 0.18 + 0.14 * R()) * H * (1.25 - 0.6 * t),
+        end: P2 = [o[0] + Math.sin(a) * len, o[1] - Math.cos(a) * len * (0.7 + 0.6 * R())],
+        ctl2: P2 = [o[0] + Math.sin(a) * len * 0.7, o[1] - 0.005 * H],
+        w = tw * (0.68 - 0.28 * t);
+      curve(o, ctl2, end, 5, w, broken ? w * 0.75 : w * 0.32, -5);
+      if (!broken && R() < 0.8) {
+        const m = at(o, ctl2, end, 0.55),
+          b = a + (R() < 0.5 ? -1 : 1) * (0.5 + 0.4 * R()),
+          l2 = len * (0.35 + 0.25 * R());
+        curve(m, [m[0] + Math.sin(b) * l2 * 0.5, m[1] - Math.cos(b) * l2 * 0.4], [m[0] + Math.sin(b) * l2, m[1] - Math.cos(b) * l2], 2, w * 0.5, w * 0.25, -5);
+      }
+    }
+  },
 };
 
 export const BOUGH_KINDS = Object.keys(LOOKS);
@@ -564,7 +769,8 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
 
   // ---------- structure ----------
   const segs: Seg[] = [],
-    boughs: Bough[] = [];
+    boughs: Bough[] = [],
+    fronds: Frond[] = [];
   const at = (p0: P2, c: P2, p1: P2, t: number): P2 => [(1 - t) ** 2 * p0[0] + 2 * t * (1 - t) * c[0] + t * t * p1[0], (1 - t) ** 2 * p0[1] + 2 * t * (1 - t) * c[1] + t * t * p1[1]];
   const curve = (p0: P2, c: P2, p1: P2, n: number, r0: number, r1: number, z: number, s0 = 0) => {
     let prev = p0,
@@ -588,7 +794,32 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         segs.push({ a: [foot[0] + sd * tw * 0.4, H * (0.945 + 0.015 * k)], b: [foot[0] + sd * tw * (1.2 + (0.8 + 1.6 * R()) * spread * (k ? 0.6 : 1)), H + tw * (0.1 + 0.4 * R())], ra: tw * (0.85 - 0.25 * k), rb: tw * 0.35, s0: 0, z: -9 + 0.01 * k, root: true });
   };
   const bough = (x: number, y: number, z: number, tilt: number, w: number, h: number) => void boughs.push({ x, y, z, w, h, tilt, s: R() * 50 });
-  BUILD[species]({ R, H, W, cx, segs, boughs, curve, at, bough, roots });
+  const frond = (f: Frond) => void fronds.push({ ...f });
+  BUILD[species]({ R, H, W, cx, segs, boughs, curve, at, bough, frond, roots });
+  /** A frond's rib: points half a design pixel apart, each with its heading. */
+  const ribOf = (f: Frond) => {
+    const pts: { x: number; y: number; a: number; t: number }[] = [],
+      ds = 0.5 * u1,
+      n = Math.max(2, Math.ceil(f.len / ds)),
+      sg = f.ang >= 0 ? 1 : -1;
+    let x = f.x,
+      y = f.y;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n,
+        a = f.ang + sg * f.droop * Math.pow(t, 1.5);
+      pts.push({ x, y, a, t });
+      x += Math.sin(a) * ds;
+      y -= Math.cos(a) * ds;
+    }
+    return pts;
+  };
+  /** A frond's reach: [left, top, right, bottom]. */
+  const frondBox = (f: Frond): [number, number, number, number] => {
+    if (f.shape === "fan" || f.shape === "spike") return [f.x - f.len, f.y - f.len, f.x + f.len, f.y + f.len];
+    const pts = ribOf(f),
+      m = f.leaf * u1 * 0.8;
+    return [Math.min(...pts.map((p) => p.x)) - m, Math.min(...pts.map((p) => p.y)) - m, Math.max(...pts.map((p) => p.x)) + m, Math.max(...pts.map((p) => p.y)) + m];
+  };
 
   // Air between the layers: two boughs lying nearly on top of each other are eased apart, one up
   // and one down, so the crown keeps gaps to the sky and never closes into one solid dome.
@@ -609,11 +840,14 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   // is scaled about its foot until its top is a few pixels under the picture's top edge.
   {
     const F = H * 0.95,
-      topNow = Math.min(...boughs.map((b) => b.y - b.h * 1.1 - look.sprigs[3] * u1 * 0.6)),
+      leafTop = Math.min(...boughs.map((b) => b.y - b.h * 1.1 - look.sprigs[3] * u1 * 0.6), ...fronds.filter((f) => !f.wood).map((f) => frondBox(f)[1])),
+      // (A tree with no leaves stands as tall as its wood.)
+      topNow = Number.isFinite(leafTop) ? leafTop : Math.min(...segs.map((g) => Math.min(g.a[1] - g.ra, g.b[1] - g.rb))),
       k = clamp((F - 5 * u1) / (F - topNow), 0.8, 1.35),
       sx = (x: number) => footX + (x - footX) * k,
       sy = (y: number) => F - (F - y) * k;
     for (const b of boughs) (b.x = sx(b.x)), (b.y = sy(b.y)), (b.w *= k), (b.h *= k);
+    for (const f of fronds) (f.x = sx(f.x)), (f.y = sy(f.y)), (f.len *= k), (f.leaf *= k);
     for (const g of segs) {
       // (The foot itself stays as it is: roots run below the picture's bottom edge.)
       g.a = [sx(g.a[0]), g.a[1] > F ? g.a[1] : sy(g.a[1])];
@@ -629,10 +863,12 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   }
 
   // The crown as a whole, for its light.
-  const x0 = Math.min(...boughs.map((b) => b.x - b.w)),
-    x1 = Math.max(...boughs.map((b) => b.x + b.w)),
-    y0 = Math.min(...boughs.map((b) => b.y - b.h)),
-    y1 = Math.max(...boughs.map((b) => b.y + b.h)),
+  const fb = fronds.filter((f) => !f.wood).map(frondBox),
+    x0 = Math.min(...boughs.map((b) => b.x - b.w), ...fb.map((q) => q[0])),
+    x1 = Math.max(...boughs.map((b) => b.x + b.w), ...fb.map((q) => q[2])),
+    y0 = Math.min(...boughs.map((b) => b.y - b.h), ...fb.map((q) => q[1])),
+    // (Fronds that hang do not carry the crown's shade down the trunk with them.)
+    y1 = Math.max(...boughs.map((b) => b.y + b.h), ...fronds.filter((f) => !f.wood).map((f) => f.y + f.len * 0.2)),
     C: P2 = [(x0 + x1) / 2, (y0 + y1) / 2],
     CR: P2 = [(x1 - x0) / 2, (y1 - y0) / 2];
   const crownLight = (x: number, y: number) => {
@@ -832,6 +1068,110 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           }
     }
   };
+  // A frond: its rib, and leaflets down both sides of it. The side toward the sun is light and
+  // overlaps the other, which hangs and dims toward its tips; fronds on the far side of the head
+  // are dimmer throughout. Leaflets are single strokes a design pixel wide, so the frond's edge is
+  // their ends: a comb, not a contour.
+  const BS = Math.max(1, Math.round(u1)),
+    shadedBy = new Int16Array(W * H).fill(-1);
+  const paintFrond = (f: Frond, fi: number) => {
+    // (First its shade on the fronds behind it, a little down and to the right: one tone. That,
+    // and not an outline, is what tells one frond from the next where they overlap.)
+    if (!f.wood) frondMarks(f, fi, true);
+    frondMarks(f, fi, false);
+  };
+  const frondMarks = (f: Frond, fi: number, cast: boolean) => {
+    const back = f.z < -0.2 ? (f.shape === "fan" ? 0.55 : 0.9) : 0,
+      own = boughs.length + fi,
+      put = (x: number, y: number, tone: number) => {
+        const xi = Math.round(x + (cast ? 1.5 * u1 : 0)),
+          yi = Math.round(y + (cast ? 2.5 * u1 : 0)),
+          v = f.wood ? 1 + clamp(Math.round(tone * 0.5 + 2.1), 0, WN - 1) : 1 + clamp(Math.round(tone), 0, N - 1);
+        for (let by = 0; by < BS; by++)
+          for (let bx = 0; bx < BS; bx++) {
+            const X = xi + bx,
+              Y = yi + by;
+            if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+            const i = Y * W + X;
+            if (cast) {
+              if (kind[i] === 1 && owner[i] !== own && shadedBy[i] !== own) (shade[i] = Math.max(1, shade[i] - 1)), (shadedBy[i] = own);
+              continue;
+            }
+            shade[i] = v;
+            kind[i] = f.wood ? 2 : 1;
+            owner[i] = f.wood ? -1 : own;
+          }
+      },
+      stroke = (x: number, y: number, vx: number, vy: number, L: number, tone: (s: number) => number, sag = 0) => {
+        const n = Math.max(1, Math.round(L / (0.7 * u1)));
+        for (let k = 0; k <= n; k++) {
+          const s = k / n;
+          put(x + vx * L * s, y + vy * L * s + sag * s * s * L, tone(s));
+        }
+      };
+    if (f.shape === "fan" || f.shape === "spike") {
+      // Blades about a point: those that stand are lit, those that lie level or hang are dimmer;
+      // every third is a fold in shade. A fan's side blades droop at their tips; bayonets do not.
+      const span = f.span ?? 2.6,
+        n = Math.max(5, Math.round((span * f.len) / ((f.shape === "spike" ? 3.2 : 1.3) * u1))),
+        ks = Array.from({ length: n }, (_, k) => k).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
+      for (const k of ks) {
+        const th = f.ang + (k / (n - 1) - 0.5) * span + (R() - 0.5) * 0.05,
+          // (Every other blade is shorter: the rim is fingers, not an arc.)
+          L = f.len * (0.85 + 0.15 * R()) * (k % 2 ? 1 : f.shape === "fan" ? 0.74 : 0.86),
+          vx = Math.sin(th),
+          vy = -Math.cos(th),
+          c = crownLight(f.x + vx * L * 0.6, f.y + vy * L * 0.6),
+          base = (f.shape === "fan" ? 0.56 + 0.3 * -vy : 0.5 + 0.4 * -vy) - 0.15 * vx - (k % 3 === 0 ? 0.2 : 0);
+        stroke(f.x, f.y, vx, vy, L, (s) => leafTone(c, clamp(f.shape === "spike" ? base - 0.3 + 0.55 * s : base + (s > 0.7 ? -0.2 : 0)), back) - (s < 0.15 ? 0.8 : 0), f.shape === "fan" ? 0.35 * Math.abs(vx) : 0);
+      }
+      return;
+    }
+    const pts = ribOf(f),
+      stepN = f.shape === "blade" ? 1 : 2,
+      // (A banana leaf's tears: a leaflet's width missing here and there, a dark fold before it.)
+      torn = pts.map((p) => f.shape === "blade" && p.t > 0.15 && R() < 0.022);
+    for (const pass of [0, 1])
+      for (let i = 0, j = 0; i < pts.length; i += stepN, j++) {
+        const p = pts[i],
+          tx = Math.sin(p.a),
+          ty = -Math.cos(p.a),
+          c = crownLight(p.x, p.y);
+        for (const side of [-1, 1]) {
+          const px = Math.cos(p.a) * side,
+            py = Math.sin(p.a) * side,
+            lit = px * SUN[0] + py * SUN[1] > 0;
+          if ((pass === 1) !== lit) continue;
+          let vx: number, vy: number, L: number, tone: (s: number) => number;
+          if (f.shape === "palm") {
+            const rhythm = j % 3 === 0 ? -0.5 : 0;
+            vx = tx * 0.55 + px * 0.85;
+            vy = ty * 0.55 + py * 0.85 + (lit ? 0.15 : 0.55);
+            L = f.leaf * u1 * Math.pow(Math.sin(Math.PI * clamp(0.1 + 0.9 * p.t)), 0.5) * (1 - 0.4 * p.t) * (0.75 + 0.5 * R());
+            tone = (s) => leafTone(c, lit ? 0.95 - 0.3 * s : 0.6 - 0.5 * s, back) + rhythm;
+          } else if (f.shape === "fern") {
+            const rhythm = j % 2 ? -1 : 0;
+            vx = tx * 0.25 + px;
+            vy = ty * 0.25 + py + (lit ? 0.05 : 0.25);
+            L = f.leaf * u1 * Math.pow(1 - p.t, 0.75) * Math.min(1, p.t / 0.07) * (0.85 + 0.3 * R());
+            tone = (s) => leafTone(c, lit ? 0.9 - 0.3 * s : 0.6 - 0.4 * s, back) + rhythm;
+          } else {
+            const gap = torn[i] || torn[i - 1],
+              fold = torn[i + 1] ? -1 : 0;
+            vx = tx * 0.15 + px;
+            vy = ty * 0.15 + py + (lit ? 0 : 0.12);
+            L = f.leaf * u1 * Math.pow(Math.sin(Math.PI * clamp(0.03 + 0.97 * p.t)), 0.55) * (gap ? 0.35 : 1) * (0.95 + 0.1 * R());
+            tone = (s) => leafTone(c, lit ? 1 - 0.2 * s : 0.58 - 0.3 * s, back) + fold;
+          }
+          const l = Math.hypot(vx, vy) || 1;
+          stroke(p.x, p.y, vx / l, vy / l, L, tone);
+        }
+      }
+    for (const p of pts) {
+      if (p.t > 0.92) break;
+      put(p.x, p.y, leafTone(crownLight(p.x, p.y), f.shape === "fern" ? 0.25 : 1.05, back) + (f.shape === "blade" ? 0.8 : 0));
+    }
+  };
   const paintSeg = (S: Seg) => {
     const ax = S.a[0],
       ay = S.a[1],
@@ -876,6 +1216,17 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           // Plates of bark with dark seams; grey-brown low on the trunk, the orange only higher up.
           const seam = Math.abs(Math.sin(along * 0.33 + Math.sin(u * 2.3 + seed) * 1.6)) < 0.16 || Math.abs(Math.sin(u * 2.6 + along * 0.07 + seed)) < 0.13;
           mark = (seam ? -1.4 : 0) - 1.2 * clamp(1 - along / 55);
+        } else if (look.marks === "rings" && thick) {
+          // A palm's trunk: a dark ring every few pixels up it, a lighter band above each.
+          const q = (((along + u * 0.8) % 4.2) + 4.2) % 4.2;
+          mark = q < 1 ? -1.2 : q < 2 ? 0.4 : 0;
+        } else if (look.marks === "boots" && thick) {
+          // Old leaf bases: a lattice of dark lines crossing both ways.
+          mark = Math.abs(Math.sin(along * 0.75 + u * 2.4)) < 0.22 || Math.abs(Math.sin(along * 0.75 - u * 2.4)) < 0.22 ? -1.2 : 0;
+        } else if (look.marks === "shag" && r > 1.2 * u1) {
+          // Shag: dark flecks and pale ones, short, lying down the stem.
+          const g = vn(along * 1.1 + u * 4.3 + seed);
+          mark = g < 0.3 ? -1.3 : g > 0.75 ? 0.6 : 0;
         } else if (thick) {
           // The grain runs along the limb and winds slowly round it: dark furrows, a lit ridge by each.
           const g0 = Math.sin(u * 3.4 + along * 0.2 + seed + 1.2 * Math.sin(along * 0.09));
@@ -890,11 +1241,14 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   // Back to front: the trunk, then each limb just before the bough it carries.
   // (All the wood goes behind all the leaves and shows only in the gaps. A limb drawn across
   // foliage reads as a line on top of it, or as a loose fragment where a nearer bough cuts it.)
-  const order: ({ z: number; bi: number } | { z: number; seg: Seg })[] = [...boughs.map((b, bi) => ({ z: b.z, bi })), ...segs.map((seg) => ({ z: Math.min(seg.z, -5), seg }))];
+  const order: ({ z: number; bi: number } | { z: number; fi: number } | { z: number; seg: Seg })[] = [...boughs.map((b, bi) => ({ z: b.z, bi })), ...fronds.map((f, fi) => ({ z: f.z, fi })), ...segs.map((seg) => ({ z: Math.min(seg.z, -5), seg }))];
   order.sort((a, b) => a.z - b.z);
   // (Wood from thin to thick: a limb's blunt start is covered by the trunk it leaves, not laid on it.)
   for (const g of [...segs].sort((a, b) => Math.max(a.ra, a.rb) - Math.max(b.ra, b.rb))) paintSeg(g);
-  for (const o of order) if (!("seg" in o)) paintBough(boughs[o.bi], o.bi);
+  for (const o of order) {
+    if ("bi" in o) paintBough(boughs[o.bi], o.bi);
+    else if ("fi" in o) paintFrond(fronds[o.fi], o.fi);
+  }
 
   // No pinholes: a single bare, wood or near-black pixel ringed on all four sides by lighter leaves
   // reads as an error, not as a gap. It takes the darkest of its neighbours' tones.

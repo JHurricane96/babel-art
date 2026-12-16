@@ -6,8 +6,6 @@
 // with ?art in its address, show every recipe whether live or not.
 import type { Img } from "../draw";
 import { LEAF_HEX } from "../trees";
-import { broadleaf } from "./recipes/broadleaf";
-import { conifer } from "./recipes/conifer";
 import { boughTree } from "./recipes/bough";
 import { bush } from "./recipes/bush";
 import { saguaro } from "./recipes/cactus";
@@ -36,6 +34,13 @@ export const RECIPES: Record<string, Recipe> = {
   acacia: { draw: (H, s) => boughTree(H, s, "acacia") },
   olive: { draw: (H, s) => boughTree(H, s, "olive") },
   willow: { draw: (H, s) => boughTree(H, s, "willow") },
+  palm: { draw: (H, s) => boughTree(H, s, "palm") },
+  "fan-palm": { draw: (H, s) => boughTree(H, s, "fan-palm") },
+  "tree-fern": { draw: (H, s) => boughTree(H, s, "tree-fern") },
+  banana: { draw: (H, s) => boughTree(H, s, "banana") },
+  baobab: { draw: (H, s) => boughTree(H, s, "baobab") },
+  "joshua-tree": { draw: (H, s) => boughTree(H, s, "joshua-tree") },
+  snag: { draw: (H, s) => boughTree(H, s, "snag") },
   shrub: { draw: (H, s) => bush(H, s) },
   shrub2: { draw: (H, s) => bush(H, s + 23) },
   grass: { draw: (H, s) => grass(H, s) },
