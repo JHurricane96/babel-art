@@ -52,7 +52,7 @@ type Seg = { a: P2; b: P2; ra: number; rb: number; s0: number; z: number; root?:
 
 export function boughTree(H: number, seed: number) {
   const R = rng(seed),
-    W = Math.round(H * 1.45),
+    W = Math.round(H * 1.6),
     cx = W / 2,
     u1 = H / 128,
     shade = new Uint8Array(W * H), // 0 = empty, else 1 + index
@@ -62,7 +62,7 @@ export function boughTree(H: number, seed: number) {
   // ---------- structure ----------
   const segs: Seg[] = [],
     boughs: Bough[] = [],
-    tw = (0.034 + 0.008 * R()) * H,
+    tw = (0.029 + 0.007 * R()) * H, // slim: a thick pale stalk under a crown is a vegetable
     lean = (R() < 0.5 ? -1 : 1) * (0.04 + 0.06 * R()) * H,
     foot: P2 = [cx - lean * 0.6, H * 0.94],
     fork: P2 = [cx + lean * 0.4, (0.66 + 0.04 * R()) * H];
@@ -158,6 +158,16 @@ export function boughTree(H: number, seed: number) {
     return { u: lx / b.w, f: (ly - bot) / Math.max(0.5, top - bot), in: Math.abs(lx) < b.w && ly < top && ly > bot };
   };
 
+  /** A bough's top and underside at a place along it, and the picture point for a local one. */
+  const profile = (b: Bough, lx: number) => {
+    const q = clamp(Math.abs(lx) / b.w);
+    return {
+      top: b.h * Math.pow(1 - q * q, 0.55) * (0.75 + 0.45 * vn(lx / (b.w * 0.42) + b.s)),
+      bot: -b.h * 0.38 * Math.pow(1 - q * q, 0.4) * (0.5 + 0.9 * vn(lx / (b.w * 0.28) + b.s + 9)),
+    };
+  };
+  const world = (b: Bough, lx: number, ly: number): P2 => [b.x + lx * Math.cos(b.tilt) + ly * Math.sin(b.tilt), b.y + lx * Math.sin(b.tilt) - ly * Math.cos(b.tilt)];
+
   // ---------- painting ----------
   const N = LEAVES.length;
   const paintBough = (b: Bough, bi: number) => {
@@ -201,9 +211,34 @@ export function boughTree(H: number, seed: number) {
         dabs.push({ x: px, y: py, f: p.f, u: p.u });
       }
     dabs.sort((p, q) => p.f - q.f);
+    // Sprigs: twig ends standing out of the bough's top and ends, a few leaves on each. They break
+    // its outline into points, so no bough is a smooth pad.
+    const nS = 4 + Math.floor(R() * 4);
+    for (let k = 0; k < nS; k++) {
+      const lx = (R() < 0.5 ? -1 : 1) * (0.25 + 0.75 * Math.sqrt(R())) * b.w * 0.95,
+        pr = profile(b, lx),
+        ang = (lx / b.w) * 1.1 + (R() - 0.5) * 0.6, // leaning outward
+        len = (2.5 + 3.5 * R()) * u1;
+      for (let t = 0; t <= 1.001; t += 1 / Math.max(1, Math.round(len / (1.6 * u1)))) {
+        const [wx, wy] = world(b, lx + Math.sin(ang) * len * t, pr.top - 0.5 * u1 + Math.cos(ang) * len * t);
+        dabs.push({ x: wx, y: wy, f: 1 - 0.25 * t, u: lx / b.w });
+      }
+    }
+    // Drips: a few leaves hanging below the underside, so it is a fringe and not a cut edge.
+    const nD = 3 + Math.floor(R() * 3);
+    for (let k = 0; k < nD; k++) {
+      const lx = (R() * 2 - 1) * b.w * 0.85,
+        pr = profile(b, lx),
+        len = (2 + 3 * R()) * u1;
+      for (let t = 0; t <= 1.001; t += 1 / Math.max(1, Math.round(len / (1.6 * u1)))) {
+        const [wx, wy] = world(b, lx, pr.bot - len * t);
+        dabs.unshift({ x: wx, y: wy, f: 0.12, u: lx / b.w });
+      }
+    }
     for (const d of dabs) {
       const c = crownLight(d.x, d.y),
-        tone = 1.0 + 2.2 * c - back + (1.5 + 3.6 * c) * Math.pow(clamp(d.f), 0.7) + (R() - 0.5) * 0.8,
+        // (Leaves vary most where the light is; the underside is quiet.)
+        tone = 1.0 + 2.2 * c - back + (1.5 + 3.6 * c) * Math.pow(clamp(d.f), 0.7) + (R() - 0.5) * (0.25 + 0.75 * clamp(d.f)),
         sd = d.u >= 0 ? 1 : -1, // leaves hang outward
         stamp = [
           [[0, 0], [1, 0]],
@@ -256,7 +291,7 @@ export function boughTree(H: number, seed: number) {
           grain = r > 2.2 * u1 ? (Math.abs(g0) < 0.2 ? -1.3 : g0 > 0.78 ? 0.6 : 0) : 0,
           toe = S.root && t < 0.5 && Math.abs(Math.sin(u * 4.5 + seed)) < 0.25 ? -1.3 : 0,
           inside = y + 0.5 < y1 ? 0.22 : 0, // within the crown the wood is in its shade
-          l = clamp((dot(n, SUN) + 0.35) / 1.3) * 0.95 - inside;
+          l = clamp((dot(n, SUN) + 0.35) / 1.3) * 0.82 - inside;
         shade[y * W + x] = 1 + clamp(Math.round(0.5 + l * (WN - 1.5) + grain + toe), 0, WN - 1);
         kind[y * W + x] = 2;
         owner[y * W + x] = -1;
