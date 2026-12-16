@@ -17,7 +17,7 @@ const args = process.argv.slice(2),
   bg = [1, 3, 5].map((i) => parseInt(arg("bg", "#9fb4c4").slice(i, i + 2), 16));
 useStyleRamps(true);
 const t0 = performance.now(),
-  rows = kinds.map((k) => seeds.map((s) => boughTree(H, s, k))),
+  rows = kinds.map((k) => seeds.map((s, i) => boughTree(H, s, k, { variant: i }))),
   ms = (performance.now() - t0) / (kinds.length * seeds.length),
   gap = 8,
   rowW = rows.map((r) => r.reduce((a, t) => a + t.w + gap, gap)),

@@ -140,12 +140,12 @@ const LOOKS: Record<string, Look> = {
   fir: { leaf: "#2a4a38", bark: "greybark", aspect: 0.8, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.35, air: false, dab: "needle", lift: 0.3, barkLight: 0.55, holes: 40 },
   larch: { leaf: "#7a9a40", bark: "timber", aspect: 1.0, sprigs: [2, 2, 2, 5], drips: [2, 2, 2, 4], under: 0.42, air: false, dab: "fine", lift: 0.25, holes: 30 },
   cypress: { leaf: "#2c4a34", bark: "greybark", aspect: 0.6, sprigs: [1, 2, 3, 6], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.1, grad: 0.75, barkLight: 0.5, holes: 90 },
-  juniper: { leaf: "#3a5a40", bark: "greybark", aspect: 1.0, sprigs: [2, 2, 3, 6], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.22, grad: 0.75, holes: 90 },
+  juniper: { leaf: "#3a5a40", bark: "greybark", aspect: 1.0, sprigs: [2, 2, 3, 6], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.12, grad: 0.75, barkLight: 0.5, holes: 90 },
   acacia: { leaf: "#6a8a3a", bark: "timber", aspect: 1.9, sprigs: [2, 3, 2, 4], drips: [1, 2, 2, 3], under: 0.3, air: true, dab: "fine" },
   "stone-pine": { leaf: "#3a5a30", bark: "pinebark", aspect: 1.5, sprigs: [4, 4, 3, 6], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle", lift: 0.3 },
   olive: { leaf: "#7a8a5a", bark: "greybark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "fine" },
   willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 130 },
-  poplar: { leaf: "#5e8a30", bark: "timber", aspect: 0.75, sprigs: [2, 2, 4, 8], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.06, grad: 0.5, holes: 90 },
+  poplar: { leaf: "#5e8a30", bark: "greybark", aspect: 0.75, sprigs: [3, 3, 2.5, 5], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.1, grad: 0.8, barkLight: 0.6, holes: 90 },
   // (Bushes: the same boughs, on many thin stems from one foot.)
   shrub: { leaf: "#4d7a30", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [2, 2, 2, 4], under: 0.42, air: false, holes: 60, barkLight: 0.5 },
   shrub2: { leaf: "#4d7a30", bark: "greybark", aspect: 1.6, sprigs: [4, 3, 3, 6], drips: [1, 2, 2, 3], under: 0.36, air: false, dab: "fine", holes: 40, barkLight: 0.5 },
@@ -154,7 +154,7 @@ const LOOKS: Record<string, Look> = {
   "fan-palm": { leaf: "#5a8236", bark: "palmbark", aspect: 1.0, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "boots", barkLight: 0.8, lift: 0.45 },
   "tree-fern": { leaf: "#4f8a34", bark: "fernbark", aspect: 1.6, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 1.0, lift: 0.2, comb: true },
   banana: { leaf: "#6a9a34", bark: "stemgreen", aspect: 1.6, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "sheath", barkLight: 0.85, lift: 0.2 },
-  baobab: { leaf: "#5a7a30", bark: "baobark", aspect: 1.3, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.42, air: true, barkLight: 0.8 },
+  baobab: { leaf: "#5a7a30", bark: "baobark", aspect: 1.3, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.42, air: true, barkLight: 0.8, marks: "smooth" },
   "joshua-tree": { leaf: "#6a7a3a", bark: "greybark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "shag", barkLight: 0.8, lift: 0.4, holes: 5 },
   snag: { leaf: "#4a5a30", bark: "bone", aspect: 1.1, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "dead", barkLight: 0.95 },
   // (Low plants: the same boughs and fronds, with no trunk.)
@@ -541,9 +541,13 @@ const BUILD: Record<string, (k: Kit) => void> = {
 
   // A birch: a slender white trunk in a slow S; thin limbs sweeping up and arching over; small
   // boughs at their ends with long strings of leaves hanging from them.
-  birch({ R, H, cx, curve, at, bough, roots }) {
+  birch({ R, H, cx, curve, at, bough, roots, variant }) {
+    // (Which way it leans goes by its number among the kind's drawings, half each way. By lot,
+    // four of the six the world uses leaned right, and since every tree of a kind is one of
+    // those drawings, a birch wood all leaned one way. And less of a lean: it stood 20 degrees
+    // off upright low down.)
     const tw = (0.023 + 0.004 * R()) * H,
-      lean = (R() < 0.5 ? -1 : 1) * (0.04 + 0.05 * R()) * H,
+      lean = (R() < 2 && variant % 2 ? -1 : 1) * (0.02 + 0.035 * R()) * H,
       foot: P2 = [cx - lean * 0.5, H * 0.95],
       top: P2 = [cx + lean * 0.5, (0.1 + 0.04 * R()) * H],
       knee: P2 = [cx + lean * 1.1, H * 0.55];
@@ -575,16 +579,17 @@ const BUILD: Record<string, (k: Kit) => void> = {
   // upward close to the trunk. The boughs are long thin sprays standing nearly upright, so the crown
   // is a spindle of upward streaks: narrow at the foot, widest a third of the way up, a point on top.
   poplar({ R, H, cx, curve, at, bough, roots }) {
-    const tw = (0.024 + 0.005 * R()) * H,
+    const tw = (0.019 + 0.004 * R()) * H,
       lean = (R() - 0.5) * 0.07 * H,
       foot: P2 = [cx - lean * 0.3, H * 0.95],
       top: P2 = [cx + lean * 0.7, (0.06 + 0.12 * R()) * H],
       ctl: P2 = [cx + lean * 0.6, H * 0.5];
-    roots(foot, tw, 0.3);
+    roots(foot, tw, 0.2);
     curve(foot, ctl, top, 10, tw * 1.2, tw * 0.12, -9, H * 0.05);
-    const n = 22 + Math.floor(R() * 8),
+    // (Many small sprays, not a few broad ones: broad, each was a flat patch of one green.)
+    const n = 32 + Math.floor(R() * 10),
       girth = (0.072 + 0.06 * R()) * H,
-      base = 0.82 + 0.04 * R(), // how low the leaves start: a short length of trunk shows
+      base = 0.87 + 0.03 * R(), // how low the leaves start: a short length of trunk shows
       fuller = R() < 0.5 ? -1 : 1; // the side that carries more
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5 * R()) / n,
@@ -593,13 +598,13 @@ const BUILD: Record<string, (k: Kit) => void> = {
         // (A spindle: it swells quickly from the foot and draws slowly to the point.)
         sd = i % 2 ? 1 : -1,
         half = 0.018 * H + girth * Math.pow(Math.sin(Math.PI * Math.pow(0.04 + 0.94 * t, 0.7)), 0.75) * (0.75 + 0.5 * R()) * (sd === fuller ? 1.15 : 0.85),
-        w = (0.05 + 0.035 * R()) * H * (0.6 + 0.5 * (half / (0.1 * H))), // its length, standing up
+        w = (0.042 + 0.03 * R()) * H * (0.6 + 0.5 * (half / (0.1 * H))), // its length, standing up
         steep = 1.12 + 0.22 * R(),
         bx = o[0] + sd * half * 0.55,
         by = y - w * 0.45,
         z = (R() - 0.5) * 1.2;
       if (R() < 0.1) continue; // (a spray missing: a notch in the outline)
-      bough(bx, by, z, -sd * steep, w, (0.022 + 0.012 * R()) * H);
+      bough(bx, by, z, -sd * steep, w, (0.016 + 0.01 * R()) * H);
       curve([o[0], y + 0.02 * H], [o[0] + sd * half * 0.3, y], [bx, by + w * 0.3], 3, tw * 0.32, tw * 0.12, z < 0 ? -5 : z - 0.05);
       // (And every so often one up the middle, in front: the trunk shows in glimpses, not as a stripe.)
       if (i % 2 === 0) bough(o[0] + (R() - 0.5) * half * 0.5, y - w * 0.5, 0.7 + 0.25 * R(), -1.45 + (R() - 0.5) * 0.3, w * 0.9, (0.02 + 0.01 * R()) * H);
@@ -638,25 +643,28 @@ const BUILD: Record<string, (k: Kit) => void> = {
     flame(k, { foot, top: [cx + lean * 0.7, (0.04 + 0.2 * R() * R()) * H], ctl: [cx + lean * 0.6, H * 0.5], tw: tw * 1.2, girth: Math.max((0.04 + 0.06 * R()) * H, 1.5), n: 28 + Math.floor(R() * 8), bare: 0.08 + 0.06 * R(), skip: 0.03, steep: [1.25, 0.15], len: [0.05, 0.03], thick: [0.022, 0.012], fuller: R() < 0.5 ? -1 : 1, z: 0 });
   },
 
-  // A juniper: two or three flames of different heights leaning apart from one twisted foot, the
-  // wood bare and showing low down.
+  // A juniper: one broad ragged cone, leafy nearly to the ground, with two or three lesser points
+  // standing off its shoulders. (Each a flame from the foot, it was two trees side by side: a
+  // mitten. The lesser ones now leave the main stem part-way up and keep close in front of it.)
   juniper(k) {
-    const { R, H, cx, roots } = k,
+    const { R, H, cx, roots, at } = k,
       tw = (0.026 + 0.006 * R()) * H,
-      n = 2 + Math.floor(R() * 2),
-      side = R() < 0.5 ? -1 : 1;
-    roots([cx, H * 0.95], tw, 0.3);
-    for (let i = 0; i < n; i++) {
-      // (The tallest first, upright; the others shorter, leaning further out to either side.)
-      // (The others close in beside it, their tops at its shoulders: one bushy cone with several
-      // points. Leaning far out they were arms, and the tree a cactus.)
-      const out = i === 0 ? side * 0.03 : (i % 2 ? -side : side) * (0.055 + 0.05 * R()),
-        topY = i === 0 ? 0.08 + 0.08 * R() : 0.28 + 0.22 * R(),
-        foot: P2 = [cx + out * 0.12 * H, H * 0.95],
-        top: P2 = [cx + out * H, topY * H],
-        // (Out early and then up: an arc that keeps to its own side.)
-        ctl: P2 = [cx + out * H * (0.75 + 0.2 * R()), H * (0.72 + 0.08 * R())];
-      flame(k, { foot, top, ctl, tw: tw * (i ? 0.8 : 1.15), girth: (0.06 + 0.04 * R()) * H * (i ? 0.8 : 1), n: Math.round((16 + 6 * R()) * (1 - topY)), bare: 0.2 + 0.12 * R(), skip: 0.08, steep: [1.0, 0.3], len: [0.05, 0.035], thick: [0.026, 0.014], fuller: out > 0 ? 1 : -1, z: i ? -0.4 : 0.2 });
+      side = R() < 0.5 ? -1 : 1,
+      lean = side * (0.01 + 0.03 * R()) * H,
+      foot: P2 = [cx - lean, H * 0.95],
+      top: P2 = [cx + lean, (0.06 + 0.08 * R()) * H],
+      ctl: P2 = [cx + lean * 1.6, H * 0.55],
+      girth = (0.085 + 0.035 * R()) * H;
+    roots(foot, tw, 0.3);
+    flame(k, { foot, top, ctl, tw: tw * 1.15, girth, n: 20 + Math.floor(R() * 6), bare: 0.07 + 0.05 * R(), skip: 0.06, steep: [1.0, 0.3], len: [0.05, 0.035], thick: [0.026, 0.014], fuller: side, z: 0 });
+    for (let i = 0, n = 2 + Math.floor(R() * 2); i < n; i++) {
+      const sd = i % 2 ? -side : side,
+        t0 = 0.22 + 0.25 * R(), // where on the main stem it leaves
+        o = at(foot, ctl, top, t0),
+        tall = (0.2 + 0.22 * R()) * H,
+        t2: P2 = [o[0] + sd * (0.06 + 0.05 * R()) * H, o[1] - tall],
+        c2: P2 = [o[0] + sd * (0.07 + 0.04 * R()) * H, o[1] - tall * 0.35];
+      flame(k, { foot: o, top: t2, ctl: c2, tw: tw * 0.6, girth: girth * (0.5 + 0.2 * R()), n: 8 + Math.floor(R() * 4), bare: 0.1, skip: 0.06, steep: [1.0, 0.3], len: [0.045, 0.03], thick: [0.024, 0.012], fuller: sd, z: 0.5 + 0.2 * i });
     }
   },
 
@@ -719,30 +727,31 @@ const BUILD: Record<string, (k: Kit) => void> = {
   // fans, each a pleated wedge with a fingered rim; those low on the head hang; under it a beard
   // of dead fans, straw-pale, against the trunk.
   "fan-palm"({ R, H, cx, curve, roots, frond }) {
-    const tw = (0.03 + 0.005 * R()) * H,
-      lean = (R() - 0.5) * 0.06 * H,
+    const tw = (0.026 + 0.004 * R()) * H,
+      lean = (R() - 0.5) * 0.1 * H,
       foot: P2 = [cx - lean * 0.5, H * 0.95],
       top: P2 = [cx + lean * 0.5, (0.36 + 0.05 * R()) * H];
-    roots(foot, tw * 1.15, 0.45);
-    curve(foot, [cx + lean * 1.2, H * 0.6], top, 7, tw * 1.2, tw * 0.8, -9, H * 0.05);
+    roots(foot, tw * 1.25, 0.6);
+    // (A slow bend, stouter at the foot: a straight even post is a pole.)
+    curve(foot, [cx + lean * 1.4, H * 0.62], top, 7, tw * 1.35, tw * 0.8, -9, H * 0.05);
     // (The beard first, behind everything, narrow, close down the trunk.)
     for (let i = 0, m = 3 + Math.floor(R() * 2); i < m; i++)
       frond({ x: top[0] + (i - (m - 1) / 2) * tw * 0.5, y: top[1] + 0.01 * H, ang: Math.PI + (i - (m - 1) / 2) * 0.22 + (R() - 0.5) * 0.15, len: (0.08 + 0.05 * R()) * H, droop: 0, z: -0.9, leaf: 0, shape: "fan", span: 0.45 + 0.2 * R(), wood: true });
-    // Two rings of small fans on stalks of two lengths, so each fan is seen whole against the sky
-    // or against another: an outer ring behind, an inner ring in front, those low down hanging.
-    // (Few enough, small enough and far enough apart that each is seen as a fan with its own
-    // fingered rim: bigger and overlapping, they run together into one mass.)
-    const n = 9 + Math.floor(R() * 3);
+    // A round head: a ring of fans behind on longer stalks, dimmer, and a ring in front on short
+    // ones, each turned the way its stalk goes, those low on the head hanging. Small enough and
+    // far enough apart that each is seen whole, as the owner asked (a dozen bigger ones ran
+    // together into a mop); each is pleated, with a fingered rim, and the stalks are stout.
+    const n = 10 + Math.floor(R() * 2);
     for (let i = 0; i < n; i++) {
       const ang = ((i + 0.5 * (R() - 0.5)) / (n - 1) - 0.5) * 2 * 2.3,
         outer = i % 2 === 0,
-        pl = (outer ? 0.175 + 0.045 * R() : 0.075 + 0.03 * R()) * H, // its stalk
+        pl = (outer ? 0.16 + 0.03 * R() : 0.07 + 0.025 * R()) * H, // its stalk
         hx = top[0] + Math.sin(ang) * pl,
         hy = top[1] - Math.cos(ang) * pl * 0.9 - 0.01 * H;
-      curve(top, [(top[0] + hx) / 2, (top[1] + hy) / 2 - 0.02 * H], [hx, hy], 3, tw * 0.22, tw * 0.15, -1);
-      frond({ x: hx, y: hy, ang: ang * 0.9, len: (0.088 + 0.02 * R()) * H, droop: 0, z: (outer ? -0.5 : 0.4) + 0.2 * R(), leaf: 0, shape: "fan", span: 2.1 + 0.4 * R() });
+      curve(top, [(top[0] + hx) / 2, (top[1] + hy) / 2 - 0.02 * H], [hx, hy], 3, tw * 0.3, tw * 0.2, -1);
+      frond({ x: hx, y: hy, ang: ang * 0.9, len: (0.09 + 0.02 * R()) * H, droop: 0, z: (outer ? -0.5 : 0.4) + 0.2 * R(), leaf: 0, shape: "fan", span: 2.0 + 0.35 * R() });
     }
-    frond({ x: top[0] + (R() - 0.5) * 0.03 * H, y: top[1] - 0.05 * H, ang: (R() - 0.5) * 0.4, len: 0.08 * H, droop: 0, z: 0.95, leaf: 0, shape: "fan", span: 2.4 });
+    frond({ x: top[0] + (R() - 0.5) * 0.03 * H, y: top[1] - 0.05 * H, ang: (R() - 0.5) * 0.4, len: 0.08 * H, droop: 0, z: 0.95, leaf: 0, shape: "fan", span: 2.3 });
   },
 
   // A tree fern: a thick fibrous trunk; from its top long fronds arching out level and dipping at
@@ -808,19 +817,24 @@ const BUILD: Record<string, (k: Kit) => void> = {
       lean = (R() - 0.5) * 0.04 * H,
       foot: P2 = [cx, H * 0.95],
       top: P2 = [cx + lean, (0.42 + 0.05 * R()) * H];
-    roots(foot, tw * 0.9, 0.45);
-    curve(foot, [cx + lean * 0.5, H * 0.7], top, 7, tw * 1.12, tw * 0.6, -9, H * 0.05);
+    roots(foot, tw * 0.5, 0.3);
+    // (A bottle: nearly its full width to the shoulder, then drawing in to a narrow top, where
+    // it divides into its limbs. With a broad round top and the limbs leaving from under it,
+    // they were handles stuck on behind a dome.)
+    const sh: P2 = [cx + lean * 0.6, top[1] + (H * 0.95 - top[1]) * 0.34];
+    curve(foot, [cx + lean * 0.3, H * 0.75], sh, 5, tw * 1.15, tw * 0.98, -9, H * 0.05);
+    curve(sh, [(sh[0] + top[0]) / 2, (sh[1] + top[1]) / 2], top, 4, tw * 0.98, tw * 0.46, -9);
     const n = 5 + Math.floor(R() * 3);
     for (let i = 0; i < n; i++) {
       const ang = ((i + 0.3 * (R() - 0.5)) / (n - 1) - 0.5) * 2 * 1.3,
-        o: P2 = [top[0] + Math.sin(ang) * tw * 0.4, top[1] + 0.05 * H],
+        o: P2 = [top[0] + Math.sin(ang) * tw * 0.3, top[1] + 0.012 * H],
         len = (0.2 + 0.1 * R()) * H,
         mid: P2 = [o[0] + Math.sin(ang) * len * 0.6, o[1] - Math.cos(ang) * len * 0.45 - 0.03 * H],
         a2 = ang * 0.45 + (R() - 0.5) * 0.7,
         end: P2 = [mid[0] + Math.sin(a2) * len * 0.5, mid[1] - Math.cos(a2) * len * 0.5],
         z = i % 2 ? 0.4 : -0.4,
         tilt = (R() - 0.5) * 0.3;
-      curve(o, [o[0] + Math.sin(ang) * len * 0.3, o[1] - 0.02 * H], mid, 3, tw * 0.3, tw * 0.15, z);
+      curve(o, [o[0] + Math.sin(ang) * len * 0.3, o[1] - 0.02 * H], mid, 3, tw * 0.36, tw * 0.15, z);
       curve(mid, [mid[0] + Math.sin(a2) * len * 0.15, mid[1] - len * 0.3], end, 3, tw * 0.15, tw * 0.06, z);
       // (And a fork at the elbow, the other way: limbs that divide, not fingers.)
       {
@@ -855,15 +869,26 @@ const BUILD: Record<string, (k: Kit) => void> = {
         mid: P2 = [o[0] + Math.sin(ang) * len * 0.55, o[1] - Math.cos(ang) * len * 0.5],
         end: P2 = [mid[0] + Math.sin(a2) * len * 0.5, mid[1] - Math.cos(a2) * len * 0.55];
       curve(o, mid, end, 4, w, w * 0.8, z);
-      if (depth > 0 && R() < 0.75) {
+      if (depth > 0 && (depth > 1 || R() < 0.75)) {
         const sp = 0.55 + 0.4 * R();
         arm(end, a2 - sp, len * (0.6 + 0.2 * R()), w * 0.8, depth - 1, z - 0.1);
         arm(end, a2 + sp * (0.7 + 0.5 * R()), len * (0.6 + 0.2 * R()), w * 0.8, depth - 1, z + 0.1);
-      } else frond({ x: end[0] + Math.sin(a2) * 0.02 * H, y: end[1] - Math.cos(a2) * 0.02 * H, ang: a2, len: (0.095 + 0.035 * R()) * H, droop: 0, z: z + 0.5, leaf: 0, shape: "spike", span: 5.3 + 0.6 * R() });
+      } else {
+        // A head of bayonets on the arm's end, pointing the way the arm goes and spreading back
+        // past level either side; under it a short skirt of last year's, hanging down the arm.
+        // (A full ball of them, every one alike, was a pom-pom.)
+        const hx = end[0] + Math.sin(a2) * 0.02 * H,
+          hy = end[1] - Math.cos(a2) * 0.02 * H,
+          len = (0.085 + 0.06 * R()) * H;
+        frond({ x: hx, y: hy + 0.02 * H, ang: a2 + Math.PI, len: len * 0.55, droop: 0, z: z + 0.3, leaf: 0, shape: "spike", span: 1.6 + 0.5 * R(), wood: true });
+        frond({ x: hx, y: hy, ang: a2, len, droop: 0, z: z + 0.5, leaf: 0, shape: "spike", span: 3.5 + 0.7 * R() });
+      }
     };
-    const n = 2 + Math.floor(R() * 2);
-    // (No two arms alike: a long one and a short one, one nearly upright: not a slingshot.)
-    for (let i = 0; i < n; i++) arm(fork, ((i + 0.5) / n - 0.5) * 2 * 0.95 + (R() - 0.5) * 0.7, (0.15 + 0.16 * R()) * H, tw * (0.7 + 0.25 * R()), 1 + (R() < 0.5 ? 1 : 0), i % 2 ? 0.3 : -0.3);
+    const n = 2 + Math.floor(R() * 2),
+      // (One arm always forks twice: a bare Y with a head on each tip is a slingshot.)
+      twice = Math.floor(R() * n);
+    // (No two arms alike: a long one and a short one, one nearly upright.)
+    for (let i = 0; i < n; i++) arm(fork, ((i + 0.5) / n - 0.5) * 2 * 0.95 + (R() - 0.5) * 0.7, (0.15 + 0.16 * R()) * H, tw * (0.7 + 0.25 * R()), i === twice || R() < 0.4 ? 2 : 1, i % 2 ? 0.3 : -0.3);
   },
 
   // A snag: a dead tree, bleached and cracked. Its top is broken off in splinters; its limbs are
@@ -1391,11 +1416,14 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         // A fan's rim is fingers: its blades step long, shorter, short, shorter, and the short
         // one lies in a fold, a tone down. No blade is random: hairs make a fan a mop.
         const th = f.ang + (k / (n - 1) - 0.5) * span + (fan ? 0 : (R() - 0.5) * 0.05),
-          L = f.len * (fan ? [1, 0.93, 0.84, 0.93][k % 4] : (0.85 + 0.15 * R()) * (k % 2 ? 1 : 0.86)),
+          // (Each pleat of a fan is three blades: a lit one, the next a little shorter, and a short
+          // one down in the fold, in shade. So the fan has ribs out from its heart and its rim is
+          // fingers. Evenly lit with an even rim it is a paper cut-out.)
+          L = f.len * (fan ? [1, 0.9, 0.74][k % 3] : (0.85 + 0.15 * R()) * (k % 2 ? 1 : 0.86)),
           vx = Math.sin(th),
           vy = -Math.cos(th),
           c = crownLight(f.x + vx * L * 0.6, f.y + vy * L * 0.6),
-          base = (fan ? 0.66 + 0.22 * -vy - (k % 4 === 2 ? 0.34 : 0) : 0.5 + 0.4 * -vy - (k % 3 === 0 ? 0.2 : 0)) - 0.15 * vx;
+          base = (fan ? 0.7 + 0.2 * -vy - (k % 3 === 2 ? 0.5 : k % 3 === 1 ? 0.14 : 0) : 0.5 + 0.4 * -vy - (k % 3 === 0 ? 0.2 : 0)) - 0.15 * vx;
         stroke(f.x, f.y, vx, vy, L, (s) => leafTone(c, clamp(fan ? base : base - 0.3 + 0.55 * s), back) - (s < (fan ? 0.3 : 0.15) ? 0.9 : 0), fan ? 0.35 * Math.abs(vx) : 0);
       }
       return;

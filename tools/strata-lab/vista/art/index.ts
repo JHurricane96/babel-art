@@ -23,7 +23,7 @@ export interface Recipe {
 // A tree drawn once at 256 px and shrunk to 24 is scraps: it is drawn at each of these heights, by
 // the same recipe (the same tree at any height for a seed), and shrunk only to the next one down.
 const SIZES = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 48, 64, 96, 128, 256];
-const tree = (kind: string): Recipe => ({ draw: (H, s) => boughTree(H, s, kind), sizes: SIZES });
+const tree = (kind: string): Recipe => ({ draw: (H, s, v) => boughTree(H, s, kind, { variant: v }), sizes: SIZES });
 export const RECIPES: Record<string, Recipe> = {
   // The bough style (STYLE.md, approved 16 Dec).
   oak: tree("oak"),
