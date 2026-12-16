@@ -356,7 +356,7 @@ function forked(
  */
 function bushy(
   { R, H, cx: cx0, curve, bough }: Kit,
-  p: { stems: [number, number]; wide: [number, number]; tall: [number, number]; n: [number, number]; w: [number, number]; rmin?: number; tw?: number; sit?: boolean; flat?: number; fill?: number; twigs?: boolean; spread?: number; tilt?: number },
+  p: { stems: [number, number]; wide: [number, number]; tall: [number, number]; n: [number, number]; w: [number, number]; rmin?: number; tw?: number; sit?: boolean; flat?: number; fill?: number; twigs?: boolean; spread?: number; tilt?: number; jit?: number },
   at: { dx: number; s: number } = { dx: 0, s: 1 },
 ) {
   const cx = cx0 + at.dx * H,
@@ -385,7 +385,7 @@ function bushy(
       r = i % 3 === 0 ? 0.75 + 0.25 * R() : rmin + (0.98 - rmin) * R(),
       q = on(a, r),
       w = (p.w[0] + p.w[1] * R()) * H * (0.8 + 0.3 * r);
-    bough(q[0], Math.min(q[1], H * 0.9), 1 - r + 0.4 * (R() - 0.5), a * (p.tilt ?? 0.5) + (R() - 0.5) * 0.3, w, w * (0.42 + 0.14 * R()) * (p.flat ?? 1));
+    bough(q[0], Math.min(q[1], H * 0.9), 1 - r + 0.4 * (R() - 0.5), a * (p.tilt ?? 0.5) + (R() - 0.5) * (p.jit ?? 0.3), w, w * (0.42 + 0.14 * R()) * (p.flat ?? 1));
     // (Each on a twig of its own from the foot: a spray that only leans on its neighbours is a
     // loose piece at some heights, and is dropped there.)
     if (p.twigs !== false) curve([foot[0] + Math.sin(a) * tw * 2, foot[1] + tw], [cx + Math.sin(a) * wide * r * 0.3, foot[1] - tall * r * 0.45], [q[0], Math.min(q[1], H * 0.9)], 4, tw * 0.45, tw * 0.22, -1);
@@ -903,7 +903,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
   heather(k) {
     const { R } = k,
       side = R() < 0.5 ? -1 : 1,
-      p = { stems: [0, 0] as [number, number], wide: [0.6, 0.12] as [number, number], tall: [0.8, 0.08] as [number, number], n: [40, 8] as [number, number], w: [0.075, 0.035] as [number, number], flat: 1.2, fill: 4, twigs: false, tilt: 0.95 };
+      p = { stems: [0, 0] as [number, number], wide: [0.6, 0.12] as [number, number], tall: [0.8, 0.08] as [number, number], n: [40, 8] as [number, number], w: [0.075, 0.035] as [number, number], flat: 1.2, fill: 4, twigs: false, tilt: 0.6, jit: 1.1 };
     bushy(k, p, { dx: -side * (0.14 + 0.1 * R()), s: 1 });
     bushy(k, { ...p, n: [24, 6], fill: 3 }, { dx: side * (0.42 + 0.1 * R()), s: 0.62 + 0.14 * R() });
     if (R() < 0.6) bushy(k, { ...p, n: [16, 4], fill: 2 }, { dx: -side * (0.62 + 0.08 * R()), s: 0.42 + 0.12 * R() });
@@ -914,7 +914,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
   // Moss: one long low mat of three humps, tight and fine, no stem to be seen.
   moss(k) {
     const { R } = k,
-      p = { stems: [0, 0] as [number, number], wide: [0.72, 0.16] as [number, number], tall: [0.78, 0.1] as [number, number], n: [60, 12] as [number, number], w: [0.05, 0.03] as [number, number], flat: 1.1, fill: 4, twigs: false, tilt: 0.95 };
+      p = { stems: [0, 0] as [number, number], wide: [0.72, 0.16] as [number, number], tall: [0.78, 0.1] as [number, number], n: [60, 12] as [number, number], w: [0.05, 0.03] as [number, number], flat: 1.1, fill: 4, twigs: false, tilt: 0.6, jit: 1.1 };
     bushy(k, p, { dx: (R() - 0.5) * 0.3, s: 1 });
     bushy(k, p, { dx: -(0.72 + 0.12 * R()), s: 0.55 + 0.25 * R() });
     bushy(k, p, { dx: 0.72 + 0.12 * R(), s: 0.55 + 0.25 * R() });
@@ -924,15 +924,17 @@ const BUILD: Record<string, (k: Kit) => void> = {
     const { R, H, cx, bloom } = k,
       wide = 1.02 + 0.14 * R(),
       tall = 0.82 + 0.05 * R();
-    bushy(k, { stems: [0, 0], wide: [wide, 0], tall: [tall, 0], n: [110, 20], w: [0.05, 0.025], flat: 1.1, fill: 6, twigs: false, tilt: 0.95 });
+    bushy(k, { stems: [0, 0], wide: [wide, 0], tall: [tall, 0], n: [110, 20], w: [0.05, 0.025], flat: 1.1, fill: 6, twigs: false, tilt: 0.6, jit: 1.1 });
     // (In drifts of a few together, most on the lit side: scattered singly they are confetti.)
-    for (let g = 0, ng = 4 + Math.floor(R() * 3); g < ng; g++) {
-      const a0 = (R() - 0.62) * 2 * 1.0,
-        r0 = 0.55 + 0.4 * R();
-      for (let i = 0, n = 4 + Math.floor(R() * 5); i < n; i++) {
-        const a = a0 + (R() - 0.5) * 0.3,
-          r = r0 + (R() - 0.5) * 0.16;
-        bloom(cx + Math.sin(a) * wide * H * r, H * 0.95 - Math.cos(a) * tall * H * r, ((1.6 + 0.9 * R()) * H) / 128, true);
+    for (let g = 0, ng = 6 + Math.floor(R() * 4); g < ng; g++) {
+      // (All over the dome, more toward the light; each drift close enough to run together into
+      // a patch of blossom.)
+      const a0 = (R() - 0.56) * 2 * 1.1,
+        r0 = 0.5 + 0.45 * R();
+      for (let i = 0, n = 5 + Math.floor(R() * 5); i < n; i++) {
+        const a = a0 + (R() - 0.5) * 0.2,
+          r = r0 + (R() - 0.5) * 0.1;
+        bloom(cx + Math.sin(a) * wide * H * r, H * 0.95 - Math.cos(a) * tall * H * r, ((2.2 + 1.1 * R()) * H) / 128, true);
       }
     }
   },
@@ -1701,8 +1703,14 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   });
   if (look.hem)
     for (let x = 0; x < W; x++) {
-      const yb = H * 0.95 + (vn(x / (2.5 * u1) + seed * 3.1) - 0.3) * 5 * u1;
+      // (On the ground along nearly all its length, with a notch up here and there. A fringe that
+      // mostly stops short of the ground leaves the mound hovering over it.)
+      const yb = H * 0.95 + 2 * u1 - Math.max(0, vn(x / (2.5 * u1) + seed * 3.1) - 0.62) * 9 * u1;
       for (let y = Math.max(0, Math.ceil(yb)); y < H; y++) (shade[y * W + x] = 0), (kind[y * W + x] = 0);
+      // (And a column that stops a little short of the ground is carried down to it, in shade.)
+      let low = -1;
+      for (let y = Math.min(H - 1, Math.ceil(yb) - 1); y >= H * 0.95 - 9 * u1 && y >= 0; y--) if (shade[y * W + x]) { low = y; break; }
+      if (low >= 0) for (let y = low + 1; y < Math.ceil(yb) && y < H; y++) (shade[y * W + x] = Math.max(1, shade[low * W + x] - 1)), (kind[y * W + x] = 1), (owner[y * W + x] = owner[low * W + x]);
     }
   // One piece: anything not joined to the tree is dropped.
   const comp = new Int32Array(W * H).fill(-1),

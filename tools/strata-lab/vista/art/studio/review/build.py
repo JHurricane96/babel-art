@@ -6,7 +6,7 @@ from PIL import Image
 # (bough.ts and lineup.ts); this script and template.html live in the repo, the output does not.
 R = os.environ.get("REVIEW_OUT", os.path.dirname(os.path.abspath(__file__))) + "/"
 HERE = os.path.dirname(os.path.abspath(__file__)) + "/"
-ROUND = {"n": 4, "date": "16 Dec 2026", "note": "Round 4 follows your round 3 notes: three kinds are redrawn, the ones you approved are live, and the rest wait for your call. Reviewer scores are from the round each card names; nothing was scored again this round."}
+ROUND = {"n": 4, "date": "16 Dec 2026", "note": "Round 4 follows your round 3 notes: the kinds you approved are live, three are redrawn on your notes, and the rest wait for your call. Two blind reviewers scored the eleven cards whose current drawing had never been scored; every other score is from the round its card names."}
 
 # kind: (display name, family, [score, score], took it for, [defects], works)
 K = {
@@ -326,6 +326,68 @@ KEPT = set(PREV) - CHANGED
 ORDER = ["oak", "beech", "maple", "birch", "poplar", "willow", "olive", "acacia", "pine", "stone-pine", "spruce", "fir", "larch", "cypress", "juniper", "palm", "fan-palm", "tree-fern", "banana", "baobab", "joshua-tree", "snag", "shrub", "shrub2",
          "sage", "rosette", "fern", "heather", "moss", "cushion", "grass", "tallgrass", "sedge", "reed", "spike", "umbel", "daisy", "cup", "saguaro", "barrel", "pricklypear", "stone", "boulder", "slab", "rubble", "erratic", "outcrop"]
 assert set(ORDER) == set(K)
+# Round 4: two blind reviewers on the eleven cards whose current drawing had never been scored.
+MOUND4 = "Changed after the reviewers saw it: it sits on the ground along its whole length, and its sprays lie at mixed angles, so they no longer comb into arches."
+K4 = {
+ "slab": ([5.0, 5.5], "low bedded sandstone slabs (85%, 85%); also slabs of cake or bread",
+  ["One blotchy mottle covers every face at one scale and ignores the planes: a camouflage print.",
+   "The pebbly top face ends in a hard line against the side: gravel laid on a table.",
+   "Bases are cut dead flat, with no rubble or shade at the ground; the small blocks beside it look pasted on and cast nothing."],
+  "Long bedding lines and the low wedge say layered slab at once."),
+ "pricklypear": ([8.0, 7.5], "a prickly pear (97%, 92%)",
+  ["Spines are single white pixels on a near-regular grid: polka dots.",
+   "One or two joints are long thin sausages, a finger or a bean pod, not pads; one pad on the first is striped like a gherkin.",
+   "Fruits are flat blobs, and the shading is smoother and more cartoon than the rest of its set."],
+  "Pad on pad with a dark shade line under each overlap: real volume and an unmistakable outline. Top of its set for both reviewers."),
+ "stone": ([5.5, 6.0], "sandstone boulders (95%, 90%); also bread loaves",
+  ["The shade face is a flat cold-grey strip with a hard, nearly straight edge: a pasted panel, and a jump in hue from the warm tan.",
+   "The same mottle on every face, at one scale.",
+   "Cracks are hairline pen scribbles (an X on the first); bases are cut flat."],
+  "Three clear planes, lit top, front and dark side, give each a heavy mass; the outlines vary."),
+ "moss": ([6.0, 5.5], "a low mounded green shrub (85%, 85%); also a heap of moss, a haystack",
+  ["Drawn as arching combed strands: thatch, hair, with no leaf shapes.",
+   "It hovered: the ragged base stopped a few pixels above the ground.",
+   "On the second, the dark gaps are evenly spaced bands."],
+  "A lobed outline with light crowns and a darker base gives dome volume."),
+ "cushion": ([5.5, 4.5], "a flowering mound shrub (85%, 80%); also a haystack with confetti",
+  ["Flowers were scattered one- and two-pixel specks in one flat pink, on the upper left only: confetti, a paint spill.",
+   "It hovered above the ground.",
+   "A plain single dome in the same combed texture as the moss."],
+  "Pink on olive green is a clear accent."),
+ "boulder": ([4.5, 5.0], "large rounded sandstone boulders (93%, 88%); also bread loaves, potatoes",
+  ["The darkest shade is a flat cold-grey wedge with a hard edge: a cave mouth (second of the lower row; the right edge of the top right one).",
+   "Small stones are pasted on and cast no shade; one leans like a plank (third of the lower row).",
+   "One mottle everywhere; the big round faces have no smaller forms: inflated blobs with a texture fill."],
+  "Big, heavy, readable outlines under one consistent light."),
+ "outcrop": ([6.0, 6.0], "tilted bedded crags (85%, 88%); also sliced loaves, knuckles",
+  ["Bedding lines are even dark strokes laid on the surface, the same weight in light and in shade; they do not step the outline, so the beds have no thickness.",
+   "Two of the groups end in straight vertical edges, as if cut by the frame; a hard dark bar stands near one of them.",
+   "On the first, the shade between the peaks is a blotchy grey patch: a stain."],
+  "The best outlines of the rocks: leaning fins of different heights with one consistent dip."),
+ "heather": ([4.5, 4.0], "a purple mounded shrub, heather or sage (60%, 60%); also tangled yarn, a wig, worms",
+  ["Ropey arching strands with a fuzzy edge: cord or hair, with no leaf, flower or twig to say plant.",
+   "One purple with near-black gaps scattered evenly: no focus, no second hue.",
+   "It hovered above the ground; the three are one mass reshaped."],
+  "A lumpy, many-domed outline that differs between the three."),
+ "tree-fern": ([7.0, 6.5], "a tree fern (80%, 85%). The first round in which anybody said tree fern.",
+  ["Where fronds cross in the middle of the head, the one-pixel teeth turn to buzz and the fronds merge into a mop.",
+   "The trunk ends in a bulbous foot, like a boot or a plinth.",
+   "The four are near clones, with little shade on the trunk under the head."],
+  "Frond tips with feathered, drooping leaflets, light above and dark below."),
+ "fan-palm": ([5.5, 5.0], "a fan palm (65%, 70%); also a papaya, ginkgo leaves, paper fans on a pole",
+  ["Each leaf is the same flat wedge with a fringed edge and no ribs or folds: paper fans on sticks, and too few for the head.",
+   "On the third, one fan hangs far out on a hair-thin stalk and the top one stands on a stick like a flag.",
+   "The trunk is a thick straight post, cut flat at the ground."],
+  "Pale fans in front of darker ones give the head some depth."),
+ "cup": ([6.5, 4.0], "red poppies in a grass tuft (90%, 80%); also lollipops, map pins",
+  ["Heads are identical flat discs with a dark centre, all facing the viewer: buttons. No petals, no side view.",
+   "Stems are one-pixel hairlines, kinked and stair-stepped, too thin for the heads; two cross and tangle on the first.",
+   "The tuft's centre is near-black, and outlying blades sit apart on the first."],
+  "Read at a glance: red on green, on tall thin stems. The reviewers were two and a half points apart."),
+}
+PREV4 = {k: round(sum(K[k][2]) / 2, 2) for k in K4}
+for k, (sc, took, defects, works) in K4.items():
+    K[k] = (K[k][0], K[k][1], sc, took, defects, works)
 # The round each kind's current drawing first appeared in, and the round its reviewers saw.
 ASKED = {"acacia", "poplar", "cypress", "baobab", "fan-palm", "joshua-tree", "tree-fern"}  # round 2: "another pass"
 MINE = {"birch", "maple", "spruce", "juniper"}  # round 2: skipped; sent back on the artist's call
@@ -333,9 +395,12 @@ assert ASKED | MINE == CHANGED
 R4 = {"tree-fern": "Redrawn on your note. The fronds are combs of leaflets with air between, as the ground fern has them, where they were flat blades. The two brown things were old fronds standing out sideways under the head; they are now a short skirt hanging close down the trunk.",
       "fan-palm": "Redrawn on your note that the fans were harder to read once bigger and overlapping. There are fewer of them, a little smaller and set further apart, so each shows its own fingered rim. A first try went too far (small fans on long sticks) and was pulled back to this.",
       "outcrop": "Redrawn on your note that the lines were too evenly spaced. Beds are now of unequal thickness: each groove sits off its even place, about a third are missing, and they differ in depth.",
-      "slab": "Changed with the outcrop, whose bedding it shares: its grooves are unevenly spaced now. You had not given a verdict on it."}
+      "slab": "Changed with the outcrop, whose bedding it shares: its grooves are unevenly spaced now. You had not given a verdict on it.",
+      "heather": MOUND4 + " It is still one colour and one texture, and was the lowest of its set.",
+      "moss": MOUND4,
+      "cushion": MOUND4 + " Its flowers are in drifts that run together into blossom, all over the dome."}
 DRAWN = {k: 4 if k in R4 else 2 if k in KEPT else 3 for k in K}
-SCORED = {k: 2 if k in KEPT else 3 for k in K}
+SCORED = {k: 4 if k in K4 else 2 if k in KEPT else 3 for k in K}
 # Kinds the world draws from these recipes (the cards whose kinds are all in LIVE in ../../index.ts).
 import re
 _live = set(re.findall(r'"([^"]+)"', open(HERE + "../../index.ts").read().split("export const LIVE = new Set<string>([")[1].split("]);")[0]))
@@ -343,7 +408,7 @@ CARD_KINDS = {"grass": ["grass", "grass2", "dry grass"], "fern": ["fern", "fern2
 LIVE_CARDS = {k for k in K if all(q in _live for q in CARD_KINDS.get(k, [k]))}
 # Before pictures: the drawing the owner last saw, for cards redrawn this round or still undecided
 # after an earlier redraw. kind: round of the before picture.
-BEFORE = {"tree-fern": 3, "fan-palm": 3, "outcrop": 3, "slab": 3, "baobab": 2, "cypress": 2, "joshua-tree": 2, "poplar": 2, "birch": 2, "juniper": 2}
+BEFORE = {"tree-fern": 3, "fan-palm": 3, "outcrop": 3, "slab": 3, "heather": 3, "moss": 3, "cushion": 3, "baobab": 2, "cypress": 2, "joshua-tree": 2, "poplar": 2, "birch": 2, "juniper": 2}
 PROPOSAL = {}  # kind: {"close": picture, "far": picture, "text": why}
 def pic(path):
     w, h = Image.open(R + path).size
@@ -356,7 +421,7 @@ for i, k in enumerate(ORDER):
     cw, ch = Image.open(R + f"img/close-{k}.png").size
     sw, sh = Image.open(R + f"img/small-{k}.png").size
     kinds.append({"id": k, "name": name, "family": fam, "order": i, "scores": sc, "mean": round(sum(sc) / len(sc), 2), "took": took, "defects": defects, "works": works,
-                  "prev": PREV.get(k), "changed": k in CHANGED, "after": after,
+                  "prev": PREV4.get(k, PREV.get(k)), "changed": k in CHANGED, "after": after,
                   "drawn": DRAWN[k], "scored": SCORED[k], "live": k in LIVE_CARDS, "afterKind": "note" if k in KEPT else "since",
                   "before": pic(f"img/before-{k}.png") + [BEFORE[k]] if k in BEFORE else None,
                   "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"]} if k in PROPOSAL else None,

@@ -175,7 +175,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
   // Where a card stands, from the drawing's round and the verdict saved for it: the groups, in
   // the order they are listed.
   const GROUPS = [
-    ["redrawn", "Redrawn since your notes", "Each card shows the drawing you commented on and the new one, with your note quoted under the buttons. Open again."],
+    ["redrawn", "Redrawn this round", "Each card shows the drawing you last saw and the new one, and says what changed. Where you left a note or a verdict on the earlier drawing, it is quoted under the buttons."],
     ["open", "Waiting for your call", "No verdict from you on the current drawing."],
     ["again", "Sent back, not yet redrawn", "You asked for another pass on these, or to drop them. Nothing new to see yet."],
     ["live", "Approved", "The drawings you approved, unchanged since. Nothing to do here unless you have changed your mind."],
@@ -215,7 +215,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     const sc = el("span", "score " + band(k.mean)); const b = el("b", "", fmt(k.mean)); sc.appendChild(b);
     sc.appendChild(document.createTextNode(" / 10  (" + k.scores.map(fmt).join(" and ") + ")"));
     h.appendChild(sc);
-    h.appendChild(el("span", "was", "reviewers saw it in round " + k.scored + (k.scored < k.drawn ? ", before it was redrawn" : "")));
+    h.appendChild(el("span", "was", "reviewers saw it in round " + k.scored + (k.scored < k.drawn ? ", before it was redrawn" : "") + (k.scored === NOW && k.prev != null ? " (" + fmt(k.prev) + " the round before)" : "")));
     h.appendChild(el("span", "plan" + (k.mean < T ? " redo" : ""), k.mean < T ? "On my list to redo" : "Not planned unless you say"));
     a.appendChild(h);
     const shut = el("button", "shut", "Close, back to the list"); shut.type = "button"; a.appendChild(shut);

@@ -188,6 +188,29 @@ Read from the review page's `verdicts` collection.
   its drawing dates from (`drawn` in build.py): redrawn this round; waiting; sent back; approved.
   A verdict older than the drawing is quoted and the card opens again.
 
+### Blind round 4 (16 Dec): the eleven cards never scored on their current drawing
+
+Two reviewers, one set. Prickly pear 7.75 (from 5.5), tree fern 6.75 (and for the first time both
+said tree fern), outcrop 6, stone 5.75, moss 5.75, slab 5.25, fan palm 5.25, cup 5.25 (6.5 and
+4), cushion 5, boulder 4.75, heather 4.25.
+
+- **Mounds hovered.** `hem` cut a ragged edge that mostly stopped short of the ground, so
+  heather, moss and cushion floated over the line. Now the edge is on the ground along nearly
+  all its length with a notch here and there, and a column that stops short is carried down in
+  shade. Check ground contact on the lineup's ground line, not on the cropped sprite.
+- **Sprays that all follow the dome comb into arches** (thatch, hair, worms: heather fell a
+  point). Level sprays were strata. Mixed angles (`tilt` 0.6, `jit` 1.1) are neither.
+- **Rocks, both reviewers, every rock card:** one mottle at one scale on every face, ignoring
+  the planes (a camouflage print); the shade face a flat cold-grey panel with a hard edge and a
+  jump in hue from the warm tan; bases cut flat with nothing at the ground; small stones pasted
+  on, casting nothing; cracks as hairline pen marks; bedding as even strokes that neither catch
+  the light nor step the outline. Open. Rubble and erratic are approved and share the painter,
+  so the next rock pass has to leave their output alone (a switch per kind) or come as a
+  proposal.
+- **Fan palm:** each fan the same flat wedge with no ribs or folds; one hanging far out on a
+  hair-thin stalk. **Cup:** identical flat discs facing the viewer. **Heather:** one colour, one
+  texture. All on their cards, waiting for the owner.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
