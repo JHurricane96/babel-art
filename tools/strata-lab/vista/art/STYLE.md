@@ -77,6 +77,54 @@ the page; the pictures come from `studio/bough.ts` and `studio/lineup.ts`.
 - And: **"Let's also finish redoing the rest of the sprites"** (grass, flowers, rocks, cacti and
   the other small plants).
 
+### The rest of the sprites (16 Dec, after that instruction)
+
+Every slot kind now has a recipe. None of the kinds below is live: each waits for the owner's
+verdict on the review page.
+
+- **Owner, mid-way: "I thought we already had made some revisions to things like rocks and cactus?
+  The cactus in your last image was the original simplistic set of tubes."** The revised saguaro
+  (ribbed, 10 Dec) was what he saw, at a size where its ribs vanish. Read as: a drawing that only
+  works close up has not been revised. The cacti were repainted; check every kind at the sizes
+  Vista shows it, not only enlarged.
+- **Low plants on the bough painter** (`recipes/bough.ts`): heather, sage, moss, cushion (the
+  `bushy` builder), fern, fern2 (`ferny`), rosette.
+  - A mound needs a body. Sprays alone on twigs read as umbrellas on sticks (first heather and
+    sage) or as a cloud-pruned bonsai (first moss). `bushy` with `fill` lays broad boughs deep
+    inside in shade (three rings and a row on the ground), so the sprays are texture on something
+    solid and no daylight shows under the mound. Moss and cushion show no wood at all (`leafy`).
+  - A bush whose leaves start well above the ground on a bare fan of stems is a small tree. Sage
+    comes down nearly to the ground, with its stems glimpsed at the foot.
+  - A fern is a comb. Leaflets drawn touching make a plain blade (a bromeliad). `gap` on a frond
+    draws one leaflet a pixel wide every two pixels or more, with air between, and `comb` stops the
+    pinhole pass closing those gaps. A comb's leaflets take their length from their place on the
+    rib, not from the run of random numbers, so a fern is the same at every height.
+  - Rosette: the `sword` frond, a blade of two faces either side of a keel, tapering to one
+    pixel. Variant 2 is in flower: H is the stalk's height, the leaves 0.45 of it (the engine's
+    SPIKE_K).
+  - Flowers are a third pixel kind in the painter (`bloom`, material FLOWER), painted after the
+    leaves; on a cushion only where there is leaf under them.
+- **Strokes** (`recipes/herb.ts`): tallgrass (plumes), sedge (spikelets), reed (cattails; variant 1
+  plumes), spike, umbel, cup; daisies got rays and a yellow eye. Head sizes step by a pixel with
+  height. Two traps, both caught by the one-piece check: a blade that curls hard needs more steps
+  or its tip breaks off; a stem that leans more than a pixel a row must run each row on to meet
+  the last.
+- **Cacti** (`recipes/succulent.ts`, a painter of its own; `recipes/cactus.ts` is the old one):
+  - A stem is pleated: each rib a lit flank, a crest and a groove in shade, crowding toward the
+    stem's edges. Spine pads sit along the crests only where the rib is lit. Pale dots all over a
+    green column are chicken pox, and a pale spine at every pad along the outline is a halo.
+  - A barrel cactus is a globe with ribs as meridians. A short fat stem painted as a path gave
+    concentric rings (a target).
+  - A prickly pear's joints are flat: one tone on the face, a lit rim toward the sun, a dark one
+    opposite, and each joint's shade on the one behind.
+  - A saguaro under about 0.14 H across is a line at 13 px and pops in and out as it shrinks (the
+    walk check's "out"). Keep the column stout.
+- **Rocks** (`recipes/rock.ts`, the kit's faceted stone): slab, rubble, erratic, outcrop, built
+  from the same `stone` with a flat tilted top where wanted. They are in the 10 Dec rock style,
+  not a new one; whether rocks need a new painter is the owner's call on the review page.
+- **Cost** as pack.ts plans them: ferns about 210 ms a sprite (drawn at every height), heather 97,
+  sage 84, moss 66, outcrop 103, the rest under 55. The lead has the numbers.
+
 Painter rules added on the way:
 - A fan is a filled sector with a stepped, fingered rim and a fold every few blades. Random
   hair-thin blades make it a mop.
