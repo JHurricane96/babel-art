@@ -119,7 +119,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     <div class="progress"><b id="done">0</b> of <span id="total">0</span> decided</div>
     <div class="tools">
       <label for="sort">Order</label>
-      <select id="sort"><option value="score">Lowest reviewer score first</option><option value="family">By family</option><option value="open">Not yet decided first</option></select>
+      <select id="sort"><option value="open">New and redrawn first</option><option value="score">Lowest reviewer score first</option><option value="family">By family</option></select>
     </div>
   </div>
   <div class="notice" id="notice" hidden></div>
@@ -288,11 +288,20 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
       if (!snap.metadata.fromCache) { clearTimeout(slow); say(""); }
       snap.docs.forEach((d) => {
         const id = d.id, v = d.data(); if (!v || dirty[id] || busy[id]) return;
+        // A choice made on an earlier round's pictures of a kind that has been redrawn since is
+        // not this round's choice: the card is open again, and says what was chosen before.
+        const kind = KINDS.find((q) => q.id === id),
+          stale = kind && kind.changed && typeof v.round === "number" && v.round < DATA.round.n;
+        if (stale) {
+          state[id] = { verdict: "", score: null, note: "" };
+          paint(id);
+          const said = [v.verdict ? VERDICT[v.verdict] : "", typeof v.score === "number" ? "score " + v.score : "", v.note ? "\u201c" + String(v.note).trim() + "\u201d" : ""].filter(Boolean).join(", ");
+          if (said) status(id, "Redrawn since. On the round " + v.round + " drawing you said: " + said + ". Open again for the new pictures.");
+          chips[id].querySelector(".vd").textContent = "Redrawn, look again";
+          return;
+        }
         state[id] = { verdict: v.verdict || "", score: typeof v.score === "number" ? v.score : null, note: typeof v.note === "string" ? v.note : "" };
         paint(id);
-        // (A choice made on an earlier round's pictures says so, where the kind has been redrawn.)
-        const kind = KINDS.find((q) => q.id === id);
-        if (kind && kind.changed && typeof v.round === "number" && v.round < DATA.round.n && (v.verdict || v.score || v.note)) status(id, "You chose this in round " + v.round + ", before it was redrawn. Change it if the new pictures change your mind.");
       });
       count();
       if (first) { first = false; canSave = true; lock(false); if ($("sort").value === "open") order(); }
