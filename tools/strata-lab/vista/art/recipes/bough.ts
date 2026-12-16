@@ -124,7 +124,7 @@ const LOOKS: Record<string, Look> = {
   oak: { leaf: "#4a7428", bark: "timber", aspect: 1.6, sprigs: [4, 4, 2.5, 6], drips: [3, 3, 2, 5], under: 0.38, air: true },
   pine: { leaf: "#2f4a2c", bark: "pinebark", aspect: 1.25, sprigs: [5, 4, 3, 6.5], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle", lift: 0.26 },
   spruce: { leaf: "#24402f", bark: "timber", aspect: 0.95, sprigs: [1, 2, 2, 4], drips: [4, 4, 2.5, 6], under: 0.5, air: false, dab: "needle", lift: 0.45, barkLight: 0.5, holes: 40 },
-  birch: { leaf: "#86a23e", bark: "birchbark", aspect: 1.1, sprigs: [1, 2, 2, 4], drips: [4, 4, 4, 9], under: 0.45, air: true, marks: "birch", barkLight: 1.05, dab: "fine" },
+  birch: { leaf: "#86a23e", bark: "birchbark", aspect: 1.1, sprigs: [1, 2, 2, 4], drips: [4, 4, 4, 9], under: 0.45, air: true, marks: "birch", barkLight: 1.05, dab: "fine", holes: 6 },
   beech: { leaf: "#3f6f2c", bark: "beechbark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [3, 3, 2, 5], under: 0.35, air: true, barkLight: 0.78 },
   maple: { leaf: "#5a8a2e", bark: "greybark", aspect: 1.25, sprigs: [4, 4, 3, 6], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "broad" },
   fir: { leaf: "#2a4a38", bark: "greybark", aspect: 0.8, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.35, air: false, dab: "needle", lift: 0.3, barkLight: 0.55, holes: 40 },
@@ -1127,7 +1127,9 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         const dx = sx + Math.sin(t * 3 + k) * 0.6 * u1 + sway * t * t;
         // (Leaves hanging under an ordinary bough pass behind the wood; a willow's curtain hangs in front.)
         if (!look.dripWide) {
-          dabs.unshift({ x: dx, y: sy + len * t, f: 0.5 - 0.25 * t, u: lx / b.w, drip: true });
+          // (Each hanging string a little lighter or darker than the next: side by side in one
+          // tone they are a flat slab with square ends.)
+          dabs.unshift({ x: dx, y: sy + len * t, f: 0.5 + (vn(lx * 7.3 + b.s) - 0.5) * 0.7 - 0.25 * t, u: lx / b.w, drip: true });
           continue;
         }
         // A willow's strand: light where it leaves the bough, dim at its end, two leaves wide and
