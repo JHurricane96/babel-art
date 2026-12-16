@@ -63,7 +63,7 @@ export const RECIPES: Record<string, Recipe> = {
   "dry grass": { draw: (H, s) => grass(H, s, { dry: true }) },
   tallgrass: { draw: (H, s) => tallgrass(H, s) },
   sedge: { draw: (H, s) => sedge(H, s) },
-  reed: { draw: (H, s, v) => reed(H, s, { plume: v === 1 }) },
+  reed: { draw: (H, s) => reed(H, s) }, // (cattails on both drawings: a plumed one beside them read as another plant)
   daisy: { draw: (H, s) => flower(H, s) },
   spike: { draw: (H, s) => spike(H, s) },
   umbel: { draw: (H, s) => umbel(H, s) },

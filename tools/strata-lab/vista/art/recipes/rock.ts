@@ -129,7 +129,8 @@ function finish(f: Form, H: number, seed: number, u: number, color?: string) {
       unit: u,
       clusters: S.key === "b" ? [] : [M.ROCK],
       marks: { [M.ROCK]: (f, sh, l, sd) => (cracks(u, S.key === "c" ? 1 : 2)(f, sh, l, sd), pits(u, Math.round(2 + H / 48))(f, sh, l, sd)) },
-      light: { dir: L.dir, ambient: L.ambient + 0.12, direct: L.direct * 0.72 },
+      // (Soft: a face turned from the light is in shade, never a black hole in the stone.)
+      light: { dir: L.dir, ambient: L.ambient + 0.24, direct: L.direct * 0.64 },
       // Mottling in clusters, bedding along the stone, each face its own tone; lit ridges, dark
       // crevices, darker at the ground.
       tex: {
@@ -140,7 +141,8 @@ function finish(f: Form, H: number, seed: number, u: number, color?: string) {
       },
       tone: { [M.ROCK]: S.key === "c" ? 0.04 : 0.07 },
       cavity: { [M.ROCK]: 2 },
-      ridges: S.key === "c" ? [] : [M.ROCK],
+      // (No lit line along every edge: on flat faces that is a wire frame.)
+      ridges: [],
       contact: [4, 0.14],
     },
   );

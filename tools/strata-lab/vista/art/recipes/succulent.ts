@@ -111,7 +111,9 @@ function paintStem(p: Pic, s: Stem, u: number) {
         bo: P2 = [0, 0],
         br = 1,
         bs = 0,
-        bside = 1;
+        bside = 1,
+        bu: P2 = [0, -1],
+        end = false;
       for (let k = 0; k + 1 < pts.length; k++) {
         const ax = pts[k][0],
           ay = pts[k][1],
@@ -123,16 +125,24 @@ function paintStem(p: Pic, s: Stem, u: number) {
           oy = y - ay - dy * t,
           r = rad[k] + (rad[k + 1] - rad[k]) * t,
           d = Math.hypot(ox, oy) / r;
-        if (d < best) (best = d), (bo = [ox / r, oy / r]), (br = r), (bs = cum[k] + Math.sqrt(L2) * t), (bside = ox * dy - oy * dx >= 0 ? 1 : -1);
+        if (d < best) {
+          const L = Math.sqrt(L2);
+          (best = d), (bo = [ox / r, oy / r]), (br = r), (bs = cum[k] + L * t), (bside = ox * dy - oy * dx >= 0 ? 1 : -1), (bu = [dx / L, dy / L]);
+          end = (k === 0 && t === 0) || (k === pts.length - 2 && t === 1);
+        }
       }
+      // (Past an end of the path the stem is a dome: its ribs run on over it and meet at the tip.)
+      const au = end ? clamp(bo[0] * bu[0] + bo[1] * bu[1], -1, 1) : 0,
+        cphi = Math.sqrt(Math.max(1e-3, 1 - au * au)),
+        cu = bo[0] * bu[1] - bo[1] * bu[0];
       // Which rib, and where across it (0.5: its crest).
-      const uu = clamp(best, 0, 1) * bside,
+      const uu = end ? clamp(cu / cphi, -1, 1) : clamp(best, 0, 1) * bside,
         th = Math.asin(uu),
         ph = (th / Math.PI) * s.ribs + s.phase,
         rib = Math.floor(ph),
         f = ph - rib,
         // (Pads along the crest, every `gap`, each rib half a step from the next.)
-        sp = bs / s.gap + (rib % 2) * 0.5,
+        sp = (bs + Math.asin(au) * br) / s.gap + (rib % 2) * 0.5,
         near = Math.abs(sp - Math.round(sp)) * s.gap;
       if (best > 1) {
         // Outside it: a spine, where a pad sits at the outline.
@@ -142,7 +152,7 @@ function paintStem(p: Pic, s: Stem, u: number) {
       const bump = Math.cos(2 * Math.PI * (f - 0.5)), // 1 on the crest, -1 in the groove
         th2 = th + Math.sin(2 * Math.PI * (f - 0.5)) * (Math.PI / s.ribs) * 1.5,
         on = best > 1e-6 ? Math.sin(Math.abs(th2)) / best : 0,
-        n = [bo[0] * on, bo[1] * on, Math.cos(th2)],
+        n = end ? [bu[1] * Math.sin(th2) * cphi + bu[0] * au, -bu[0] * Math.sin(th2) * cphi + bu[1] * au, Math.cos(th2) * cphi] : [bo[0] * on, bo[1] * on, Math.cos(th2)],
         l = clamp((n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2] + 0.35) / 1.3),
         tone = 1.5 + l * 4.3 + (bump - 1) * 0.85 + (bump > 0.8 ? 0.4 : 0) - (s.dim ?? 0);
       // (A pad shows only where its rib is in the light: in shade it is lost, as it is in life.)
@@ -193,7 +203,7 @@ export function saguaro(H: number, seed: number, o: { color?: string } = {}): Im
   for (let k = 0; k <= 9; k++) {
     const t = k / 9;
     col.push([lean * t * t + Math.sin(t * 3 + seed) * r0 * 0.18, -top * t]);
-    crad.push(r0 * (0.94 + 0.1 * Math.sin(t * 6 + seed * 1.3) + 0.07 * Math.sin(t * 15 + seed) - 0.1 * t * t) * (k === 0 ? 0.9 : 1));
+    crad.push(r0 * (0.98 + 0.05 * Math.sin(t * 5 + seed * 1.3) - 0.1 * t * t) * (k === 0 ? 0.92 : 1));
   }
   const stems: (Stem & { front: boolean })[] = [],
     tips: P2[] = [col[9]],
@@ -202,19 +212,19 @@ export function saguaro(H: number, seed: number, o: { color?: string } = {}): Im
   for (let k = 0; k < arms; k++) {
     const side = (k + Math.floor(seed)) % 2 ? 1 : -1,
       at = 0.3 + 0.34 * R();
-    if (used.some((v) => Math.abs(v - at * side) < 0.09)) continue;
-    used.push(at * side);
+    if (used.some((v) => Math.abs(v - at) < 0.07)) continue;
+    used.push(at);
     const ar = r0 * (0.58 + 0.24 * R()),
       reach = r0 * 1.1 + ar + r0 * (0.3 + 1.5 * R()),
       bud = R() < 0.2,
-      rise = bud ? ar * (0.3 + 0.8 * R()) : Math.min(top * (0.93 - at), H * (0.1 + 0.3 * R())),
+      rise = bud ? ar * (1.2 + 0.8 * R()) : Math.min(top * (0.93 - at), H * (0.1 + 0.3 * R())),
       c0 = col[Math.round(at * 9)],
       a: P2 = [c0[0] + side * r0 * 0.5, -top * at],
       elbow: P2 = [c0[0] + side * reach, -top * at + ar * (0.4 + 0.5 * R())],
       b: P2 = [c0[0] + side * (reach + (R() - 0.5) * r0 * 0.6), -top * at - rise],
       path = [...bez(a, elbow, [elbow[0], elbow[1] - ar * 1.4], 5), ...bez([elbow[0], elbow[1] - ar * 1.4], [(elbow[0] + b[0]) / 2 + side * ar * 0.3, (elbow[1] + b[1]) / 2], b, 5).slice(1)],
       front = R() < 0.55;
-    stems.push({ pts: path, rad: path.map((_, j) => ar * (j === 0 ? 0.62 : j === 1 ? 0.8 : j === 2 ? 0.95 : 1 - 0.06 * (j / path.length))), ribs: ribs - 3, phase: R(), gap: 6.5 * u, spine: 1.3 * u, front, dim: front ? 0 : 0.7 });
+    stems.push({ pts: path, rad: path.map((_, j) => ar * (j === 0 ? 0.82 : j === 1 ? 0.9 : j === 2 ? 0.97 : 1 - 0.06 * (j / path.length))), ribs: ribs - 3, phase: R(), gap: 6.5 * u, spine: 1.3 * u, front, dim: front ? 0 : 0.7 });
     if (!bud) tips.push(b);
   }
   for (const s of stems) if (!s.front) paintStem(p, s, u);
@@ -244,7 +254,7 @@ export function barrel(H: number, seed: number): Img {
     squat = 0.9 + 0.2 * R(), // how wide for its height
     rr = H * 0.44 * squat,
     lean = (R() - 0.5) * 0.06 * H,
-    ry = H * 0.52,
+    ry = H * 0.6, // (well sunk: at the ground it is still nearly its full width, not an egg on its point)
     cy = -(H - 1 - ry),
     ribs = 13 + Math.floor(R() * 5),
     phase = R(),
@@ -265,7 +275,8 @@ export function barrel(H: number, seed: number): Img {
         sp = ((Math.asin(clamp(Y, -1, 1)) + Math.PI / 2) * ry) / gap + (rib % 2) * 0.5,
         near = Math.abs(sp - Math.round(sp)) * gap;
       if (d > 1) {
-        if ((d - 1) * rr < spine && near < 0.4 * u + 0.01 && Math.abs(f - 0.5) < 0.35 && p.at(x, y) >= 0 && !p.m[p.at(x, y)]) p.set(x, y, M.CAP, (d - 1) * rr < spine * 0.5 ? 5 : 4);
+        // (Not round the crown, where the ribs crowd: there the spines run together into a pale halo.)
+        if ((d - 1) * rr < spine && Y > -0.72 && near < 0.4 * u + 0.01 && Math.abs(f - 0.5) < 0.35 && p.at(x, y) >= 0 && !p.m[p.at(x, y)]) p.set(x, y, M.CAP, (d - 1) * rr < spine * 0.5 ? 5 : 4);
         continue;
       }
       const bump = Math.cos(2 * Math.PI * (f - 0.5)),
@@ -283,7 +294,6 @@ export function barrel(H: number, seed: number): Img {
   const tx = lean * 0.9,
     ty = -(H - 1) + rr * 0.06,
     red = R() < 0.5;
-  for (let dx = -Math.round(rr * 0.2); dx <= rr * 0.2; dx++) for (let dy = 0; dy <= rr * 0.07; dy++) if (vn(dx * 1.7 + dy * 5.3 + seed) > 0.4) p.set(tx + dx, ty + rr * 0.03 + dy + Math.abs(dx) * 0.2, M.CAP, dx < 0 ? 6 : 5);
   for (let k = 0, n = 3 + Math.floor(R() * 4); k < n; k++) {
     const a = ((k + 0.5) / n - 0.5) * 2.4;
     head(p, tx + Math.sin(a) * rr * 0.42, ty + rr * 0.04 + Math.abs(Math.sin(a)) * rr * 0.1, Math.max(1, (2.6 + R()) * u), M.FLOWER, M.STALK);
@@ -317,12 +327,12 @@ export function pricklypear(H: number, seed: number): Img {
       } else {
         // (From a place on its parent's upper rim, heading on outward.)
         const da = ((k + 0.5) / n - 0.5) * 2 * 1.05 + (R() - 0.5) * 0.35,
-          a = par.a + da * 0.9,
+          a = par.a * 0.7 + da * 0.9,
           rl = par.rl * (0.68 + 0.26 * R()),
           bx = par.x + Math.sin(par.a + da) * par.rl * 0.82,
           by = par.y - Math.cos(par.a + da) * par.rl * 0.82;
-        if (Math.abs(a) > 1.75) continue;
-        pad = { x: bx + Math.sin(a) * rl * 0.8, y: by - Math.cos(a) * rl * 0.8, a, rl, rw: rl * (0.66 + 0.16 * R()), face: R() - 0.5, tip: true };
+        if (Math.abs(a) > 1.2) continue; // (no joint lying out level with nothing under it)
+        pad = { x: bx + Math.sin(a) * rl * 0.8, y: by - Math.cos(a) * rl * 0.8, a, rl, rw: rl * (R() < 0.25 ? 0.42 : 0.66 + 0.16 * R()), face: (R() - 0.5) * 2, tip: true };
         par.tip = false;
       }
       pads.push(pad);
@@ -337,7 +347,7 @@ export function pricklypear(H: number, seed: number): Img {
   const reach = Math.max(...pads.map((q) => Math.abs(q.x) + q.rl)),
     W = 2 * Math.ceil(reach + 6 * u) + 8,
     p = new Pic(W, H + 6, Math.floor(W / 2), H + 2);
-  const g = 6 * u; // the lattice of spine pads
+  const g = 8 * u; // the lattice of spine pads
   pads.forEach((q, qi) => {
     const sa = Math.sin(q.a),
       ca = Math.cos(q.a),
@@ -353,7 +363,7 @@ export function pricklypear(H: number, seed: number): Img {
       for (let x = Math.floor(q.x - m); x <= q.x + m; x++) {
         if (shape(x, y).e > 1) continue;
         const i = p.at(x + 2 * u, y + 3 * u);
-        if (i >= 0 && p.m[i] === M.LEAF && shape(x + 2 * u, y + 3 * u).e > 1) p.t[i] = Math.max(1, Math.min(p.t[i], 3) - (p.t[i] <= 3 ? 0 : 0));
+        if (i >= 0 && (p.m[i] === M.LEAF || p.m[i] === M.CAP) && shape(x + 2 * u, y + 3 * u).e > 1) (p.m[i] = M.LEAF), (p.t[i] = Math.min(p.t[i], shape(x + 0.8 * u, y + 1.2 * u).e > 1 ? 1 : 2));
       }
     for (let y = Math.floor(q.y - m); y <= q.y + m; y++)
       for (let x = Math.floor(q.x - m); x <= q.x + m; x++) {
@@ -363,7 +373,6 @@ export function pricklypear(H: number, seed: number): Img {
           col = ly / g - (row % 2 ? 0.5 : 0),
           dot = Math.abs(lx - row * g) < 0.6 * u && Math.abs(col - Math.round(col)) * g < 0.6 * u;
         if (e > 1) {
-          if ((e - 1) * q.rw < Math.max(1.2, 1.6 * u) && dot && p.at(x, y) >= 0 && !p.m[p.at(x, y)]) p.set(x, y, M.CAP, 5);
           continue;
         }
         // A flat face, its rim turned: lit where the rim faces the sun, dark opposite.
@@ -374,16 +383,16 @@ export function pricklypear(H: number, seed: number): Img {
           l = clamp(((ex / el) * rim * SUN[0] + (ey / el) * rim * SUN[1] + Math.sqrt(1 - rim * rim * 0.95) * SUN[2] + 0.35) / 1.3),
           tone = 1.2 + l * 5.2 + q.face * 0.9 + (vn(lx / (5 * u) + qi * 7) - 0.5) * 0.5;
         if (dot && e < 0.9) {
-          p.set(x, y, M.CAP, tone >= 3.5 ? 6 : 5);
-          if (u >= 1.5) p.set(x + u, y + u, M.LEAF, Math.max(1, tone - 1.5));
-        } else p.set(x, y, M.LEAF, tone);
+          if (tone >= 3) p.set(x, y, M.CAP, tone >= 4.5 ? 5 : 4);
+          else p.set(x, y, M.LEAF, tone + 1);
+        } else p.set(x, y, M.LEAF, tone - (e > 0.9 && ex * SUN[0] + ey * SUN[1] < 0 ? 0.8 : 0));
       }
   });
   // Fruit: along the top rim of some of the youngest joints.
   const yellow = R() < 0.4;
   for (const q of pads) {
     if (!q.tip || R() < 0.35) continue;
-    for (let j = 0, n = 1 + Math.floor(R() * 3); j < n; j++) {
+    for (let j = 0, n = 2 + Math.floor(R() * 3); j < n; j++) {
       const da = ((j + 0.5) / n - 0.5) * 1.5 + (R() - 0.5) * 0.3,
         fx = q.x + Math.sin(q.a + da) * q.rl * 0.98,
         fy = q.y - Math.cos(q.a + da) * q.rl * 0.98;
