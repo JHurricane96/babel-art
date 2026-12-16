@@ -85,11 +85,11 @@ export function boughTree(H: number, seed: number) {
   // The leader: the trunk carries on up into the crown, thinning. Limbs leave it at different
   // heights (a fan from one point is an umbrella, not a tree).
   const tip: P2 = [cx + lean * 0.1 + (R() - 0.5) * 0.06 * H, (0.36 + 0.05 * R()) * H],
-    bend: P2 = [fork[0] - lean * 0.5, (fork[1] + tip[1]) / 2];
+    bend: P2 = [fork[0] - lean * 1.1, (fork[1] + tip[1]) / 2];
   curve(fork, bend, tip, 5, tw * 0.85, tw * 0.3, -8, H * 0.4);
   // Limbs: each runs out before it climbs; a bough at its end, one part-way along, one on a twig.
   const addBough = (x: number, y: number, z: number, a: number, big = 1) => {
-    boughs.push({ x, y, z, w: (0.1 + 0.07 * R()) * H * big, h: (0.07 + 0.04 * R()) * H * big, tilt: 0.3 * Math.sin(a) + (R() - 0.5) * 0.15, s: R() * 50 });
+    boughs.push({ x, y, z, w: (0.12 + 0.08 * R()) * H * big, h: (0.06 + 0.035 * R()) * H * big, tilt: 0.3 * Math.sin(a) + (R() - 0.5) * 0.15, s: R() * 50 });
     return boughs.length - 1;
   };
   const nL = 5 + Math.floor(R() * 2);
@@ -144,6 +144,17 @@ export function boughTree(H: number, seed: number) {
   };
 
   // ---------- a bough's shape ----------
+  /** A bough's top and underside at a place along it, and the picture point for a local one. */
+  const profile = (b: Bough, lx: number) => {
+    const q = clamp(Math.abs(lx) / b.w);
+    return {
+      // (Flat across the middle and broken into small rises: never one smooth arch.)
+      top: b.h * Math.pow(1 - q * q * q, 0.5) * (0.55 + 0.4 * vn(lx / (b.w * 0.5) + b.s) + 0.3 * vn(lx / (b.w * 0.17) + b.s + 4)),
+      bot: -b.h * 0.38 * Math.pow(1 - q * q, 0.4) * (0.5 + 0.9 * vn(lx / (b.w * 0.28) + b.s + 9)),
+    };
+  };
+  const world = (b: Bough, lx: number, ly: number): P2 => [b.x + lx * Math.cos(b.tilt) + ly * Math.sin(b.tilt), b.y + lx * Math.sin(b.tilt) - ly * Math.cos(b.tilt)];
+
   /** Where a point sits in a bough: along it (-1..1), and from its underside (0) to its top (1). */
   const place = (b: Bough, x: number, y: number) => {
     const dx = x - b.x,
@@ -151,22 +162,10 @@ export function boughTree(H: number, seed: number) {
       ct = Math.cos(b.tilt),
       st = Math.sin(b.tilt),
       lx = dx * ct + dy * st,
-      ly = -(-dx * st + dy * ct), // up is positive
-      q = clamp(Math.abs(lx) / b.w),
-      top = b.h * Math.pow(1 - q * q, 0.55) * (0.75 + 0.45 * vn(lx / (b.w * 0.42) + b.s)),
-      bot = -b.h * 0.38 * Math.pow(1 - q * q, 0.4) * (0.5 + 0.9 * vn(lx / (b.w * 0.28) + b.s + 9));
+      ly = dx * st - dy * ct, // up is positive
+      { top, bot } = profile(b, lx);
     return { u: lx / b.w, f: (ly - bot) / Math.max(0.5, top - bot), in: Math.abs(lx) < b.w && ly < top && ly > bot };
   };
-
-  /** A bough's top and underside at a place along it, and the picture point for a local one. */
-  const profile = (b: Bough, lx: number) => {
-    const q = clamp(Math.abs(lx) / b.w);
-    return {
-      top: b.h * Math.pow(1 - q * q, 0.55) * (0.75 + 0.45 * vn(lx / (b.w * 0.42) + b.s)),
-      bot: -b.h * 0.38 * Math.pow(1 - q * q, 0.4) * (0.5 + 0.9 * vn(lx / (b.w * 0.28) + b.s + 9)),
-    };
-  };
-  const world = (b: Bough, lx: number, ly: number): P2 => [b.x + lx * Math.cos(b.tilt) + ly * Math.sin(b.tilt), b.y + lx * Math.sin(b.tilt) - ly * Math.cos(b.tilt)];
 
   // ---------- painting ----------
   const N = LEAVES.length;
@@ -291,7 +290,7 @@ export function boughTree(H: number, seed: number) {
           grain = r > 2.2 * u1 ? (Math.abs(g0) < 0.2 ? -1.3 : g0 > 0.78 ? 0.6 : 0) : 0,
           toe = S.root && t < 0.5 && Math.abs(Math.sin(u * 4.5 + seed)) < 0.25 ? -1.3 : 0,
           inside = y + 0.5 < y1 ? 0.22 : 0, // within the crown the wood is in its shade
-          l = clamp((dot(n, SUN) + 0.35) / 1.3) * 0.82 - inside;
+          l = clamp((dot(n, SUN) + 0.35) / 1.3) * 0.72 - inside;
         shade[y * W + x] = 1 + clamp(Math.round(0.5 + l * (WN - 1.5) + grain + toe), 0, WN - 1);
         kind[y * W + x] = 2;
         owner[y * W + x] = -1;
