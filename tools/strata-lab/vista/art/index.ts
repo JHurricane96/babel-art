@@ -93,6 +93,9 @@ export const LIVE = new Set<string>([
   "grass", "grass2", "dry grass", "tallgrass", "sedge", "reed", "daisy", "spike",
   "saguaro", "barrel",
   "rubble", "erratic",
+  // On the artist's call, 16 Dec ("For the others I'll leave to your judgment for now"): the open
+  // cards whose two blind reviewers averaged 6 or more. The owner can overrule on the review page.
+  "tree-fern", "cypress", "birch", "pricklypear", "outcrop",
 ]);
 
 let preview = false;

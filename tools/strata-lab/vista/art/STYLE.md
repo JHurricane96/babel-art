@@ -271,6 +271,28 @@ and box beside each shot): 20261221 place 8 (dry wash), 20261224 place 7 (floodp
 - For the tester, trim an ids file to the kinds asked about: it reads 256 KB at most, and a
   place's list runs to 2 MB.
 
+### Owner, 16 Dec, late: "You can fix the shrubs. Some of the open cards hadn't gone through review for the latest version so at least do that. For the others I'll leave to your judgment for now"
+
+- **Shrubs fixed:** the body of deep boughs is the drawing now (the switch is gone); pale pixels
+  on the stems taken off after both reviewers read them as glitches. Blind scores 7 and 6.5,
+  from 5.75 each. Still named: the wood is one small wedge wider at the top (a flowerpot), and
+  twig stubs show in the gaps at the rim.
+- **A card is not ready for the owner until its latest drawing has been through the blind
+  reviewers.** Every change after a review makes the card unreviewed again; say so on the card,
+  and review it before asking for a verdict. Do not fix-after-review in a loop: batch the fixes,
+  then review once.
+- **Blind round 5** (heather, moss, cushion, umbel and the two shrubs): heather 4.25 again
+  (fat tubes, one mauve: it needs leaf shapes and a second hue, not adjustment); moss 5.25 and
+  cushion 5.5 (a flat dark band at the ground like a skirting board: carrying columns down to
+  the ground in one dark tone traded hovering for a slab; flowers as stickers); umbel 5.25
+  (heads stacked like plates, each a solid lens).
+- **My calls on the 18 open cards** (in `JUDGED` in build.py, shown on the page as mine, each
+  open to overrule): a mean of 6 or more goes live, under 6 gets another pass.
+  - Live: prickly pear 7.75, tree fern 6.75, outcrop 6, cypress 6, birch 6.
+  - Another pass: fan palm, slab, stone, boulder, heather, moss, cushion, baobab, Joshua tree,
+    poplar, juniper, umbel, cup. Stone (5.75) held back with the other rocks because the fault
+    both reviewers name is the painter's (the flat cold-grey shade face), not the stone's.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no

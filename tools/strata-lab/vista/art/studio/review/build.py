@@ -6,7 +6,7 @@ from PIL import Image
 # (bough.ts and lineup.ts); this script and template.html live in the repo, the output does not.
 R = os.environ.get("REVIEW_OUT", os.path.dirname(os.path.abspath(__file__))) + "/"
 HERE = os.path.dirname(os.path.abspath(__file__)) + "/"
-ROUND = {"n": 4, "date": "16 Dec 2026", "note": "Round 4 follows your round 3 notes: the kinds you approved are live, three are redrawn on your notes, and the rest wait for your call. Two blind reviewers scored the eleven cards whose current drawing had never been scored; every other score is from the round its card names."}
+ROUND = {"n": 5, "date": "16 Dec 2026", "note": "Round 5: the shrubs are fixed on your word, the six cards whose latest drawing had not been reviewed have been, and the cards you left to me carry my calls."}
 
 # kind: (display name, family, [score, score], took it for, [defects], works)
 K = {
@@ -388,6 +388,66 @@ K4 = {
 PREV4 = {k: round(sum(K[k][2]) / 2, 2) for k in K4}
 for k, (sc, took, defects, works) in K4.items():
     K[k] = (K[k][0], K[k][1], sc, took, defects, works)
+# Round 5: two blind reviewers on the six cards whose latest drawing had not been reviewed.
+K5 = {
+ "heather": ([4.5, 4.0], "a low mauve shrub mound, heather or a bramble thicket (50%, 55%); also a heap of worms, yarn, noodles",
+  ["Fat intertwined tubes, with no leaf or twig-tip shape anywhere: a pile of cords.",
+   "The base is a flat, ruler-straight dark band with comb-like ticks and boxy corners: cropped, not rooted.",
+   "One mauve at one stroke size from crown to base; no large masses of light and shade; the three are interchangeable."],
+  "A coherent purple ramp and a lumpy outline with real mass."),
+ "umbel": ([6.0, 4.5], "an umbel in a grass tuft: cow parsley, yarrow (85%, 80%); also flat-capped mushrooms, cocktail parasols",
+  ["On the second, three near-identical heads stack on one axis like plates, and their stems are lost behind them.",
+   "Each head is a solid cream lens with a checkerboard underside: a cap or lampshade, not a cluster of florets.",
+   "Stems are one-pixel lines in the grass's own green that vanish into the tuft, with no stem leaves."],
+  "Read at once; the tuft has a dark core and light tips."),
+ "moss": ([5.5, 5.0], "a dense low green shrub or hedge clump (80%, 85%); also a moss cushion, broccoli",
+  ["A flat dark band with regular notches along the ground, like a skirting board.",
+   "On the second, the upper-left outline climbs in long straight stair-steps: machine-clipped.",
+   "Evenly speckled inside, with dark holes sprinkled uniformly and no clear light side, so the lobes are mushy."],
+  "Natural greens, and the first one's two-hump outline reads as a bush from a distance."),
+ "shrub2": ([6.5, 6.5], "a broad tree or shrub with tiered foliage pads (65%, 80%); also a bonsai in a flowerpot",
+  ["The only wood is a short dark wedge wider at the top than at the bottom: a pot, a basket.",
+   "On the fourth, the top pad stands on a few thin straight sticks, like a roof on stilts.",
+   "The lowest foliage sags to the ground at both sides, so it seems to rest on its leaves."],
+  "Layered pads with lit tops and dark undersides, with depth between them; four clearly different individuals."),
+ "shrub": ([7.0, 7.0], "a wide domed tree or giant shrub with drooping layered boughs (65%, 80%); also a potted bush",
+  ["The same tiny pot-shaped wedge of a trunk under a canopy eight times its width.",
+   "Pale pixels and strokes on the dark stems of the first and third read as glitches.",
+   "Dark twig stubs of a few pixels float in the gaps at the rim, joined to nothing (first, second, third)."],
+  "Sweeping bough arcs with dark undercuts: the best form and light of its set, for both reviewers."),
+ "cushion": ([5.0, 6.0], "a flowering shrub with pink blossom: azalea, rhododendron (80%, 90%); also a cake with sprinkles",
+  ["The pink clusters are flat two-tone blobs laid on top like stickers, with no leaves over them and no petal shape.",
+   "The same flat dark band along the ground as the moss, with stray pale pixels in it.",
+   "Edges that drop in near-vertical cuts; an evenly lit, almost symmetric dome on the first."],
+  "Pink on green is a clear, appealing accent that makes the kind readable at once."),
+}
+PREV5 = {k: round(sum(K[k][2]) / 2, 2) for k in K5}
+for k, (sc, took, defects, works) in K5.items():
+    K[k] = (K[k][0], K[k][1], sc, took, defects, works)
+# The owner, 16 Dec: "For the others I'll leave to your judgment for now". My calls on the cards
+# with no verdict of his on the current drawing: a mean of 6 or more from the two blind reviewers
+# goes live; under 6 gets another pass. kind: (call, why).
+JUDGED = {
+ "pricklypear": ("live", "Both reviewers put it top of its set (8 and 7.5), and both knew it at once."),
+ "tree-fern": ("live", "7 and 6.5, and for the first time both reviewers called it a tree fern. The frond comb you asked for is what did it."),
+ "outcrop": ("live", "6 from both, the best of the rocks, with the bedding you asked to have made uneven. It shares the rock faults named on its card, which the next rock pass will take up."),
+ "cypress": ("live", "7 and 5: one reviewer saw a believable cypress, the other noise inside it. On the line; I took the mean of 6."),
+ "birch": ("live", "6 from both, up from 4, and both knew it as a birch at once. The black foot is the fault to fix on a later pass."),
+ "fan-palm": ("again", "5.5 and 5. Each fan is still a flat wedge with no fold, and one hangs far out on a hair-thin stalk. Your note on reading the fans is only half answered."),
+ "slab": ("again", "5 and 5.5. One mottle on every face, a pebbly top that ends on a hard line, a base cut flat."),
+ "stone": ("again", "5.5 and 6: close. But both name the shade face as a flat cold-grey panel, which is a fault of the painter I should fix before any more rocks go live."),
+ "boulder": ("again", "4.5 and 5: the weakest rock. Shade wedges that read as cave mouths, stones pasted on, big faces with nothing on them."),
+ "heather": ("again", "4.5 and 4, twice running. It reads as a heap of cords, in one colour. It needs leaves and a second hue, not another adjustment."),
+ "moss": ("again", "5.5 and 5. A flat dark band at the ground and a mushy inside; nobody takes it for moss."),
+ "cushion": ("again", "5 and 6. The flowers are stickers and the base is a band. Near the line, but both faults are plain."),
+ "baobab": ("again", "5.5 and 5. Bark in patchwork rectangles, limbs stuck on behind a dome, cut square at the ground."),
+ "joshua-tree": ("again", "4.5 and 5.5. Every tuft is one starburst, and one tree is a bare Y with two balls."),
+ "poplar": ("again", "6 and 4, down from 6.25. Flat patches of green with no leaf texture, on a red stump."),
+ "juniper": ("again", "6.5 and 3.5: the reviewers split by three points. One sees two trees or a mitten in the first. Not settled enough to go live."),
+ "umbel": ("again", "6 and 4.5. Heads stacked like plates on the second, each one a solid lens."),
+ "cup": ("again", "6.5 and 4: split. Both say the heads are identical flat discs, all facing the viewer."),
+}
+SHRUB_NOTE = "Changed on your word, 16 Dec (\u201cYou can fix the shrubs\u201d): a body of deep boughs behind the sprays in its middle, so the ground no longer shows through under the arch; the rim keeps its air and the stems show at the foot. The picture above the close-up is the one you approved before. The reviewers then saw the fixed drawing; after them I took the pale pixels off the stems, which both had read as glitches."
 # The round each kind's current drawing first appeared in, and the round its reviewers saw.
 ASKED = {"acacia", "poplar", "cypress", "baobab", "fan-palm", "joshua-tree", "tree-fern"}  # round 2: "another pass"
 MINE = {"birch", "maple", "spruce", "juniper"}  # round 2: skipped; sent back on the artist's call
@@ -400,7 +460,7 @@ R4 = {"tree-fern": "Redrawn on your note. The fronds are combs of leaflets with 
       "moss": MOUND4,
       "cushion": MOUND4 + " Its flowers are in drifts that run together into blossom, all over the dome."}
 DRAWN = {k: 4 if k in R4 else 2 if k in KEPT else 3 for k in K}
-SCORED = {k: 4 if k in K4 else 2 if k in KEPT else 3 for k in K}
+SCORED = {k: 5 if k in K5 else 4 if k in K4 else 2 if k in KEPT else 3 for k in K}
 # Kinds the world draws from these recipes (the cards whose kinds are all in LIVE in ../../index.ts).
 import re
 _live = set(re.findall(r'"([^"]+)"', open(HERE + "../../index.ts").read().split("export const LIVE = new Set<string>([")[1].split("]);")[0]))
@@ -408,17 +468,11 @@ CARD_KINDS = {"grass": ["grass", "grass2", "dry grass"], "fern": ["fern", "fern2
 LIVE_CARDS = {k for k in K if all(q in _live for q in CARD_KINDS.get(k, [k]))}
 # Before pictures: the drawing the owner last saw, for cards redrawn this round or still undecided
 # after an earlier redraw. kind: round of the before picture.
-BEFORE = {"tree-fern": 3, "fan-palm": 3, "outcrop": 3, "slab": 3, "heather": 3, "moss": 3, "cushion": 3, "baobab": 2, "cypress": 2, "joshua-tree": 2, "poplar": 2, "birch": 2, "juniper": 2}
-SHRUB_WHY = "In the world the defect tester has now read this shrub as a hollow shell three times, the last time as a major defect: under the arch of leaves there is only a fan of thin twigs, and the ground (or a rock, or the plant behind) shows between them. The change gives it a body: deep boughs in shade behind the sprays in its middle, as the mounds have, while the rim keeps its air and the stems still show at the foot. The sprays themselves are the same ones, in the same places."
-PROPOSAL = {  # kind: {"close": picture, "far": picture, "farText": caption, "text": why}
-  "shrub": {"close": "img/proposal-shrub.png", "far": "img/proposal-shrub-far.png", "text": SHRUB_WHY,
-            "farText": "About 40 px tall on dry ground, in the world's own colours: the drawing you approved (left), the proposed one (right)."},
-  "shrub2": {"close": "img/proposal-shrub2.png", "far": "img/proposal-shrub2-far.png", "text": SHRUB_WHY,
-             "farText": "About 40 px tall on dry ground, in the world's own colours: the drawing you approved (left), the proposed one (right)."},
-}
+BEFORE = {"shrub": 2, "shrub2": 3, "tree-fern": 3, "fan-palm": 3, "outcrop": 3, "slab": 3, "heather": 3, "moss": 3, "cushion": 3, "baobab": 2, "cypress": 2, "joshua-tree": 2, "poplar": 2, "birch": 2, "juniper": 2}
+PROPOSAL = {}  # kind: {"close": picture, "far": picture, "farText": caption, "text": why}
 # Things seen in the world on approved kinds. Notes only: an approved drawing is not changed
 # without the owner's say.
-WORLD = {"fern": "Open in the world, with your approved drawing untouched: the defect tester saw ferns on bright meadow as near-black splats. Ferns take the place's leaf colour, which is much darker than its grass, and this fern covers about twice the area of the old one at 24 px, so it is a bigger dark mass. I have put the colour question to the engine session. If you would rather I lightened the drawing itself, say so in your note here and it will come back as a proposal."}
+WORLD = {"shrub": SHRUB_NOTE, "shrub2": SHRUB_NOTE, "fern": "Open in the world, with your approved drawing untouched: the defect tester saw ferns on bright meadow as near-black splats. Ferns take the place's leaf colour, which is much darker than its grass, and this fern covers about twice the area of the old one at 24 px, so it is a bigger dark mass. I have put the colour question to the engine session. If you would rather I lightened the drawing itself, say so in your note here and it will come back as a proposal."}
 def pic(path):
     w, h = Image.open(R + path).size
     return [path, w, h]
@@ -430,7 +484,8 @@ for i, k in enumerate(ORDER):
     cw, ch = Image.open(R + f"img/close-{k}.png").size
     sw, sh = Image.open(R + f"img/small-{k}.png").size
     kinds.append({"id": k, "name": name, "family": fam, "order": i, "scores": sc, "mean": round(sum(sc) / len(sc), 2), "took": took, "defects": defects, "works": works,
-                  "prev": PREV4.get(k, PREV.get(k)), "changed": k in CHANGED, "after": after,
+                  "prev": PREV5.get(k, PREV4.get(k, PREV.get(k))),
+                  "judged": JUDGED[k][0] if k in JUDGED else None, "judgeWhy": JUDGED[k][1] if k in JUDGED else "", "changed": k in CHANGED, "after": after,
                   "drawn": DRAWN[k], "scored": SCORED[k], "live": k in LIVE_CARDS, "afterKind": "note" if k in KEPT or k in WORLD else "since",
                   "before": pic(f"img/before-{k}.png") + [BEFORE[k]] if k in BEFORE else None,
                   "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"], "farText": PROPOSAL[k]["farText"]} if k in PROPOSAL else None,

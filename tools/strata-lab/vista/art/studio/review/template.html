@@ -77,7 +77,8 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .group small { display: block; font-family: var(--body); font-size: 13px; color: var(--muted); margin-top: 3px; max-width: 78ch; }
 .stat { font-size: 13px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--ink); }
 .stat.live { color: var(--go); border-color: var(--go); }
-.stat.redrawn, .stat.open, .stat.again { color: var(--again); border-color: var(--again); }
+.stat.redrawn, .stat.open, .stat.again, .stat.judged { color: var(--again); border-color: var(--again); }
+.mycall { border-left: 3px solid var(--again); padding-left: 10px; margin-bottom: 10px; }
 .totop { align-self: flex-end; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; font-weight: 500; }
 .totop:hover { border-color: var(--ink); color: var(--ink); }
 .prop { border: 1px solid var(--again); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
@@ -177,13 +178,14 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
   const GROUPS = [
     ["redrawn", "Redrawn this round", "Each card shows the drawing you last saw and the new one, and says what changed. Where you left a note or a verdict on the earlier drawing, it is quoted under the buttons."],
     ["open", "Waiting for your call", "No verdict from you on the current drawing."],
+    ["judged", "Decided on my judgement", "You left these to me. Each card says what I decided and why. Pick a verdict on any of them to overrule mine."],
     ["again", "Sent back, not yet redrawn", "You asked for another pass on these, or to drop them. Nothing new to see yet."],
     ["live", "Approved", "The drawings you approved, unchanged since. Nothing to do here unless you have changed your mind."],
   ];
-  const groupKey = (k) => { const v = get(k.id).verdict; return !v ? (k.drawn === NOW ? "redrawn" : "open") : v === "live" ? "live" : "again"; };
+  const groupKey = (k) => { const v = get(k.id).verdict; return !v ? (k.judged ? "judged" : k.drawn === NOW ? "redrawn" : "open") : v === "live" ? "live" : "again"; };
   const statText = (k) => {
     const g = groupKey(k), v = get(k.id).verdict;
-    return g === "redrawn" ? "Redrawn this round" : g === "open" ? (k.before ? "Redrawn in round " + k.drawn + "; waiting for your call" : "Waiting for your call")
+    return g === "judged" ? (k.judged === "live" ? (k.live ? "Live on my call" : "To go live on my call") : "Another pass on my call") : g === "redrawn" ? "Redrawn this round" : g === "open" ? (k.before ? "Redrawn in round " + k.drawn + "; waiting for your call" : "Waiting for your call")
       : g === "live" ? (k.live ? "Approved; live in the world" : "Approved; goes live when I next pick up your verdicts") : v === "drop" ? "You said: drop it" : "You asked for another pass";
   };
 
@@ -240,6 +242,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     const w = el("p", "works"); w.appendChild(el("b", "", "Works: ")); w.appendChild(document.createTextNode(k.works)); rev.appendChild(w);
     if (k.after) { const n = el("p", "after"); n.appendChild(el("b", "", k.drawn === NOW ? "What changed: " : k.scored < k.drawn || k.afterKind === "since" ? "Since then: " : "Note: ")); n.appendChild(document.createTextNode(k.after)); rev.appendChild(n); }
     you.appendChild(el("h3", "", "Your call"));
+    if (k.judged) { const m = el("p", "mycall"); m.appendChild(el("b", "", k.judged === "live" ? "My call: make it live. " : "My call: another pass. ")); m.appendChild(document.createTextNode(k.judgeWhy + " Pick a verdict below to overrule this.")); you.appendChild(m); }
     const vs = el("div", "verdicts");
     Object.keys(VERDICT).forEach((v) => { const bt = el("button", "vbtn", VERDICT[v]); bt.type = "button"; bt.dataset.v = v; bt.setAttribute("aria-pressed", "false"); vs.appendChild(bt); });
     you.appendChild(vs);

@@ -147,8 +147,8 @@ const LOOKS: Record<string, Look> = {
   willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 130 },
   poplar: { leaf: "#5e8a30", bark: "timber", aspect: 0.75, sprigs: [2, 2, 4, 8], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.06, grad: 0.5, holes: 90 },
   // (Bushes: the same boughs, on many thin stems from one foot.)
-  shrub: { leaf: "#4d7a30", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [2, 2, 2, 4], under: 0.42, air: false, holes: 60 },
-  shrub2: { leaf: "#4d7a30", bark: "greybark", aspect: 1.6, sprigs: [4, 3, 3, 6], drips: [1, 2, 2, 3], under: 0.36, air: false, dab: "fine", holes: 40 },
+  shrub: { leaf: "#4d7a30", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [2, 2, 2, 4], under: 0.42, air: false, holes: 60, barkLight: 0.5 },
+  shrub2: { leaf: "#4d7a30", bark: "greybark", aspect: 1.6, sprigs: [4, 3, 3, 6], drips: [1, 2, 2, 3], under: 0.36, air: false, dab: "fine", holes: 40, barkLight: 0.5 },
   // (Kinds built of fronds, or of wood alone.)
   palm: { leaf: "#4f7f2f", bark: "palmbark", aspect: 1.3, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "rings", barkLight: 0.8, lift: 0.25 },
   "fan-palm": { leaf: "#5a8236", bark: "palmbark", aspect: 1.0, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, marks: "boots", barkLight: 0.8, lift: 0.45 },
@@ -681,11 +681,12 @@ const BUILD: Record<string, (k: Kit) => void> = {
     forked(k, { tw: [0.036, 0.008], lean: [0.03, 0.06], fork: [0.6, 0.06], tip: [0.3, 0.05], limbs: [5, 2], angle: [1.1, 0.45], len: [0.3, 0.1], lenUp: 0.3, rise: 0.6, ctl: [0.45, 1.0, 0.03], w: [0.09, 0.05], h: [0.035, 0.02], tilt: 0.35, mid: true, twig: true, tops: [3, 2], topSpread: 0.4, roots: 1, cover: true }),
 
   // A shrub: a low wide mound. And a second, taller and more open, of finer leaves.
-  // (Proposed, not live, for both: a body of deep boughs behind the sprays, as the mounds have.
-  // Without it the ground shows between the twigs under the arch, and in the world the shrub
-  // reads as a hollow shell.)
-  shrub: (k) => bushy(k, { stems: [5, 2], wide: [0.78, 0.2], tall: [0.78, 0.1], n: [30, 8], w: [0.14, 0.06], fill: PROPOSED.shrubBody ? 4 : undefined, core: true }),
-  shrub2: (k) => bushy(k, { stems: [5, 3], wide: [0.5, 0.12], tall: [0.8, 0.1], n: [26, 8], w: [0.11, 0.05], fill: PROPOSED.shrubBody ? 3 : undefined, core: true }),
+  // (Both have a body of deep boughs behind the sprays in their middle, as the mounds have; the
+  // rim keeps its air and the stems show at the foot. Without it the ground shows between the
+  // twigs under the arch, and in the world the shrub reads as a hollow shell. Taken by the owner
+  // on 16 Dec: "You can fix the shrubs".)
+  shrub: (k) => bushy(k, { stems: [5, 2], wide: [0.78, 0.2], tall: [0.78, 0.1], n: [30, 8], w: [0.14, 0.06], fill: 4, core: true }),
+  shrub2: (k) => bushy(k, { stems: [5, 3], wide: [0.5, 0.12], tall: [0.8, 0.1], n: [26, 8], w: [0.11, 0.05], fill: 3, core: true }),
 
   // A coconut palm: a slim ringed trunk in one long curve, a little swollen at the foot; at its top
   // a head of long fronds, the upper ones standing, the lower ones arching over and hanging, and
