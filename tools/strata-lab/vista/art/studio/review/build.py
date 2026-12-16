@@ -40,8 +40,7 @@ K = {
   ["The top of the crown is lumpy level shelves, like an ordinary broadleaf, and fights the hanging strands below it.",
    "The hem is evenly toothed single-pixel streaks that can read as drips.",
    "The third has a sky hole in the middle with a bare branch across it."],
-  "The streaked curtain and the yellow-to-green run sell the weeping habit.",
-  "Changed after you made it live: in the world, about 70 px tall against a hazed meadow, it read as a see-through veil with no edge (the defect tester and the engine session both flagged it). Every third strand now hangs deeper in the curtain, a tone or two down. The pictures above are the new one; say if you want the old back."),
+  "The streaked curtain and the yellow-to-green run sell the weeping habit."),
  "olive": ("Olive", "Broadleaves", [7.5, 7.5], "an old olive or gnarled juniper (50%, 70%)",
   ["Upper branches are straight bare rods of even width that do not match the twisting trunk.",
    "The trunk is shaded in smooth lengthwise bands with no bark: plasticine.",
@@ -326,6 +325,17 @@ KEPT = set(PREV) - CHANGED
 ORDER = ["oak", "beech", "maple", "birch", "poplar", "willow", "olive", "acacia", "pine", "stone-pine", "spruce", "fir", "larch", "cypress", "juniper", "palm", "fan-palm", "tree-fern", "banana", "baobab", "joshua-tree", "snag", "shrub", "shrub2",
          "sage", "rosette", "fern", "heather", "moss", "cushion", "grass", "tallgrass", "sedge", "reed", "spike", "umbel", "daisy", "cup", "saguaro", "barrel", "pricklypear", "stone", "boulder", "slab", "rubble", "erratic", "outcrop"]
 assert set(ORDER) == set(K)
+# Where each kind stands since the owner's last pass (round 2). Checked, not assumed: every tree
+# kind's drawing was compared with the code those verdicts were made on (commit a5439f5).
+ASKED = {"acacia", "poplar", "cypress", "baobab", "fan-palm", "joshua-tree", "tree-fern"}  # the owner marked "another pass"
+MINE = {"birch", "maple", "spruce", "juniper"}  # the owner skipped them; sent back on the artist's call
+assert ASKED | MINE == CHANGED
+# Changes to kinds the owner approved: not live, shown beside the approved drawing for a yes or no.
+PROPOSAL = {"willow": {"close": "img/proposal-willow.png", "far": "img/proposal-willow-far.png",
+  "text": "In the world, about 70 px tall against a hazed meadow, this willow read as a see-through veil with no edge; the defect tester and the engine session both flagged it. The change: every third strand hangs deeper in the curtain, a tone or two down. I had put this change live without asking you. That was wrong, and it is undone: the world draws the willow you approved."}}
+def pic(path):
+    w, h = Image.open(R + path).size
+    return [path, w, h]
 
 kinds = []
 for i, k in enumerate(ORDER):
@@ -335,6 +345,9 @@ for i, k in enumerate(ORDER):
     sw, sh = Image.open(R + f"img/small-{k}.png").size
     kinds.append({"id": k, "name": name, "family": fam, "order": i, "scores": sc, "mean": round(sum(sc) / len(sc), 2), "took": took, "defects": defects, "works": works,
                   "prev": PREV.get(k), "changed": k in CHANGED, "after": after,
+                  "status": "proposal" if k in PROPOSAL else "asked" if k in ASKED else "mine" if k in MINE else "kept" if k in KEPT else "new",
+                  "before": pic(f"img/before-{k}.png") if k in CHANGED else None,
+                  "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"]} if k in PROPOSAL else None,
                   "close": [f"img/close-{k}.png", cw, ch], "small": [f"img/small-{k}.png", sw, sh]})
 data = {"round": ROUND, "kinds": kinds, "threshold": 6}
 html = open(HERE + "template.html").read().replace("/*DATA*/", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))

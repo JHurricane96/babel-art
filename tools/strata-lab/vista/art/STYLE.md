@@ -200,10 +200,29 @@ The engine's items went to the lead. For the art:
   whether the 14 px drawings should be stouter. Open.
 - **The willow as a veil (the lead and the tester, both):** on the pinned day at place 6, a
   willow about 70 px tall against a hazed meadow read as a see-through ghost with no edge. In the
-  world's own colours its curtain was one pale sheet (tones 3 to 5, nothing below). Every third
-  strand now hangs deeper, about 0.36 down in tone. A live, approved kind was changed for this:
-  its card on the review page says so and shows the new pictures. Lesson: look at a kind in the
-  world's ramp at 60 to 80 px (`lineup.ts ... --old`), not only in the studio's.
+  world's own colours its curtain is one pale sheet (tones 3 to 5, nothing below). A fix exists
+  (every third strand deeper, about 0.36 down in tone) but **is not live**: see the owner's
+  remark below. Lesson for the eye: look at a kind in the world's ramp at 60 to 80 px
+  (`lineup.ts ... --old`), not only in the studio's.
+- **Owner, 16 Dec: "Didn't you also change something that I'd already approved? Can you do a
+  proper job of updating the review page?"** I had put that willow fix live and left his
+  "make it live" standing on the card with a note. Both wrong. What holds from now on:
+  - **An approved kind's drawing does not change without the owner's say**, whoever flagged a
+    defect in it. The change is built behind a switch (`PROPOSED` in `recipes/bough.ts`, off by
+    default), shown on the kind's card beside the approved drawing with the evidence, and taken
+    or declined there (`proposal: "take" | "keep"` in the card's saved verdict). When taken, the
+    switch goes and the change becomes the drawing.
+  - **Check, don't assume, what changed.** Before publishing a round, compare every kind's
+    output with the code the owner's verdicts were made on (a worktree at that commit, a hash per
+    kind over several sizes and seeds). On 16 Dec that showed the willow as the only approved
+    kind changed; the other twelve were identical.
+  - **The page says where every card stands since the owner's last pass:** approved and
+    unchanged; approved with a change proposed; redrawn since "another pass" (the earlier call
+    quoted, the card open again); redrawn on the artist's call; new. Grouped in that order.
+  - **Before and after, like for like.** A redrawn kind shows the drawing the owner saw and the
+    new one, rendered the same way (trees: `bough.ts --h=128 --scale=3 --seeds=1,2,3,4`; the
+    shrubs at `--h=96`). And every picture on the page is compared with a fresh render before
+    publishing: this caught the redrawn trees rendered at another size than round 2's.
 - **Trees by the camera are coarser than the old ones** (the lead): a tree 1,460 px tall on
   screen is 6x blocks from a 256 px drawing, where the old trees reached 384 px. The lead is
   taking it to the owner as an engine question; nothing asked of the art yet.
