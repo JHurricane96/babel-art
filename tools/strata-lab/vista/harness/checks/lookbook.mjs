@@ -8,6 +8,10 @@
 // (seed=<another day> stops=3), so nothing is tuned to the same frames.
 //
 //   run.mjs lookbook [seed=20261127] [stops=8] [strips=1] [tag=now]     -> OUT/lookbook-TAG/
+//   run.mjs lookbook seed=20270102 places=1,4 strips=0    (only those places, numbered as the
+//   page's journey has them: journey.ts --places lists them with their biomes)
+//   ids=1: beside each shot, NN-name-ids.json: every tree and cover sprite in it, by name, with
+//   its box on the shot, so a thing seen at a pixel can be named (one more frame drawn a shot)
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { png } from "../lib.mjs";
@@ -106,7 +110,25 @@ export default async ({ page, args, log, out }) => {
       zoom = file.replace(".png", "-near.png");
     png(`${dir}/${file}`, W, H, img, 1);
     png(`${dir}/${zoom}`, FG[2], FG[3], fg, 2);
-    shots.push({ file, zoom, name, note, biome: r.place, s: r.s, camera: r.mode, img });
+    // (ids=1: what stands where in the shot, trees and ground cover: each sprite's name, its box
+    // on the shot (left, top, right, bottom, in its pixels), how far it is and how many pixels show.)
+    let ids;
+    if (args.ids) {
+      ids = file.replace(".png", "-ids.json");
+      const seen = await page.evaluate(() => {
+        const v = window.vista,
+          names = v.slotNames(),
+          out = [];
+        for (const [list, kind] of [[0, "tree"], [1, "cover"]]) {
+          const f = v.idFrame(list);
+          for (const e of f.seen)
+            out.push({ name: names[e.slot], kind, dist: Math.round(Math.hypot(e.x - f.cam.x, e.z - f.cam.z) * 10) / 10, h: e.h, box: [e.left, e.top, e.right, e.bottom], px: e.n, parts: e.parts || undefined });
+        }
+        return out.sort((a, b) => b.px - a.px);
+      });
+      writeFileSync(`${dir}/${ids}`, JSON.stringify(seen));
+    }
+    shots.push({ file, zoom, ids, name, note, biome: r.place, s: r.s, camera: r.mode, img });
     log(`${file}: ${r.place}, ${r.s} m, ${r.mode} (${note})`);
   };
   const places = await page.evaluate(() => {
@@ -115,8 +137,10 @@ export default async ({ page, args, log, out }) => {
     v.speed = 1;
     return v.places;
   });
-  const stops = Math.min(places.length, Number(args.stops ?? 8));
-  for (let i = 0; i < stops; i++) {
+  const stops = Math.min(places.length, Number(args.stops ?? 8)),
+    only = args.places ? String(args.places).split(",").map((n) => Number(n) - 1).filter((i) => i >= 0 && i < places.length) : null,
+    which = only ?? [...Array(stops).keys()];
+  for (const i of which) {
     await page.evaluate((i) => {
       window.vista.setMode("auto");
       window.vista.jump(i);
@@ -151,7 +175,7 @@ export default async ({ page, args, log, out }) => {
     return frames;
   };
   if (args.strips ?? 1) {
-    for (const i of [0, 2].filter((i) => i < stops)) {
+    for (const i of [which[0], which[2]].filter((i) => i !== undefined)) {
       const fr = await strip(`walk${i + 1}`, `walking at 1x at ${places[i]}`, [0.033, 0.067, 0.1, 0.133, 0.167, 0.2], async () => {
         await page.evaluate((i) => {
           window.vista.setMode("auto");

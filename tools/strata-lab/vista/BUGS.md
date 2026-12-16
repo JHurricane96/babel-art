@@ -58,6 +58,16 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   near-black ferns and bushes on bright meadow, saturated green bushes on dry yellow steppe.
   Round 12 (the artist's review): the other day 20261217, places 1 and 2 and the fast strip. A look
   question for the owner.
+- **The low shrub reads as a hollow shell.** A fan of thin twigs under the arch with the ground or
+  a rock showing between. Round 12 (the artist's): 20270102 place 1 close, 20261217 places 2 and 4
+  close. The sprite art session's shrub, as approved; a fuller body waits on the owner as a
+  proposal on its review card.
+- **A leaning pad cactus.** A prickly pear leaning about 40 degrees, and another drawn over a thorn
+  bush's crown like a patch. Round 12 (the artist's): 20261217 place 4 close. The old prickly pear
+  drawing; for the sprite art session.
+- **Big bushes in sagebrush.** A shrub 1.6 m tall and about twice as wide stands as tall as the
+  party, 21 m off (shrubs there are 0.7 to 1.9 m). Round 12 (the artist's): 20270102 place 1
+  close. The width is the drawing's, the height the land's; a look question for the owner.
 - **Floating white dashes.** Level 1 px white dashes with no stem, a white-flowered herb's old
   drawing. Round 11 (the artist's review): place 4 close. For the sprite art session.
 - **Dry grass in even rows of arcs.** By the camera, the dry grass reads as a tiled pattern of the
