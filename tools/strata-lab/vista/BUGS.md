@@ -16,6 +16,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   walking strip, and the other day's places 1 and 2 and fast strip. Round 10: the same, but the
   other day's place 2 wide now looks down a valley with sky (its close shot still has none).
   Round 11: the same (places 3, 7 and 8; the other day's places 1 and 2, no sky in its close shot).
+  Round 13: no sky at all at 20270114 place 1 close; slopes over most of places 3, 7 and 8 and
+  that day's places 1 and 2, its walking and fast strips.
 - **In dense woods the party is hidden from every spot.** Under a spruce or larch canopy, the
   camera above the trees sees only crowns; a camera among them, crowns in its face, drawn in
   coarse, blown-up pixels (far past their largest drawing). Round 3: place 6 close (from inside a
@@ -31,6 +33,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   and a pale blob), place 8 wide (only the marker), the other day's fast strip (the marker and a
   grey speck). The camera check flags none of these. Round 11: places 5 and 8 wide (at 8 only the
   marker), the fast strip, and the other day's place 2 wide, first walking strip and fast strip.
+  Round 13: places 5 and 8 wide, the fast strip; on 20270114 places 1 and 2 wide, the first walking
+  strip and the last seek frame.
 - **Things by the camera look coarse.** Near the camera a big rock's drawing shows big flat facets
   and blotches of lichen, like blown-up pixels, though it is drawn no bigger than its drawing.
   Round 7: place 5 close, place 6 close (a tan slab), the other day's place 1. Round 8: an oak's
@@ -76,9 +80,6 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   For the sprite art session.
 - **Floating white dashes.** Level 1 px white dashes with no stem, a white-flowered herb's old
   drawing. Round 11 (the artist's review): place 4 close. For the sprite art session.
-- **Dry grass in even rows of arcs.** By the camera, the dry grass reads as a tiled pattern of the
-  same arc. Round 11: the bottom quarter of place 1 wide and the first walking strip (the same in
-  the build before); the artist's review saw grass tufts in a lattice in the same shots.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
   band. Round 0: the seek shot; round 2: a cactus field ending in a line.
 - **Hard edges between ground types.** Crisp or stair-stepped lines where one ground cover meets
@@ -108,6 +109,7 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Far ground in rectangles.** Distant ground breaks into axis-aligned blocks of colour. Round 1:
   place 8.
 - **A faded, see-through rock in the middle distance.** Round 1 and 2: place 7, close shot.
+  Round 13: boulders with no shading among crisp ones at place 2 close and place 2 wide.
 - **Plaid on steep slopes.** Evenly spaced vertical streaks cross the horizontal bands and read as
   a grid. Round 3: the other day's fast strip; place 7 wide. Round 9: place 3 close, place 7 (both
   shots: the bands broken into rectangles), the other day's fast strip. Round 10: the other day's
@@ -121,9 +123,10 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   the other day's places 2 and 3. For the owner to decide whether to keep it. Round 3: also where
   nothing seems to stand in front of them (place 5 close, the fast strip). Round 9: place 6 (both
   shots: one pale blob, two figures washed white). Round 11: place 6 (two figures washed white in
-  the close shot, one in the wide).
+  the close shot, one in the wide). Round 13: place 6 (both shots), and 20270114 places 1 and 3
+  close, the only figure seen washed white.
 - **White specks at the party's feet.** Round 9: place 3 close, place 5 close, the other day's
   place 3 close. Round 11: also place 1 close, and the other day's places 1 and 2.
 - **The page holds its last frame for seconds after a seek.** While the land there is built: about
   3 s for a 2 km seek here, and after a burst of seeks (the seek check); 2.7 s in round 10's seek
-  strips; round 11, 3.0 s and 3.5 s (the seek check: 2.9 s).
+  strips; round 11, 3.0 s and 3.5 s (the seek check: 2.9 s); round 13, 2.7 s and 2.4 s.
