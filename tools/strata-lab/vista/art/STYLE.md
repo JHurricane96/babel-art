@@ -21,8 +21,11 @@ the defect tester, no blockers in any; what they found and what was done:
   rows and columns, these trees broke up under about 48 px (a poplar a broken line, crowns losing
   a side, trunks fat). The lead gave recipes `sizes`; the trees are now drawn at 14 to 32 px in
   steps of two, then 36, 40, 48, 64, 96, 128 and 256, and shrunk only to the next height down.
-  About 100 ms a tree for all of them (37 ms for the 256 px drawing alone). What it took in the
-  recipe for the walk check to pass at every hand-over:
+  About 106 ms a tree for all of them (39 ms for the 256 px drawing alone). The lead measured
+  the whole: a cold load 2.1 s longer (paid once per change to the drawings; the browser saves
+  the packed sprites), the sprite atlas 43% smaller than the old trees'. **Agreed budget: about
+  110 ms a tree for all heights.** If a kind goes past it, measure before adding heights, and cut
+  36 and 40 first. What it took in the recipe for the walk check to pass at every hand-over:
   - a bough's sprigs and hanging leaves come from the bough's own random numbers, not the shared
     run (which is used up at a rate that depends on the size), so the outline is the same tree at
     every height;
