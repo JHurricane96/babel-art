@@ -147,6 +147,9 @@ bool faceAt(int gi, vec2 xz) {
 vec3 pal(int ramp, float tone) { return texelFetch(uPal, ivec2(clamp(int(floor(tone)), 0, 5), ramp), 0).rgb; }
 void main() {
   float d = max(vZ, 1.0);
+  // How far on the ground one art pixel steps, across and down the screen (far off, down the screen
+  // it spans many texels: the ground is foreshortened).
+  vec2 wdx = dFdx(vW.xz), wdy = dFdy(vW.xz);
   // Texels: a power of two of metres, at least an art pixel across.
   float s = exp2(ceil(log2(max(d / uF, 1.0 / 64.0))));
   int gi = (s < 4.0 && inside(uG0, vW.xz)) ? 0 : (s < 48.0 && inside(uG1, vW.xz)) ? 1 : 2;
@@ -246,8 +249,17 @@ void main() {
     ramp = k == 7 ? 12 : 13;
     n = vec3(0.0, 1.0, 0.0);
     light = 0.45 + 0.35 * clamp(d / 2500.0, 0.0, 1.0);
-    vec2 R = vec2(Q.x * 0.6, Q.y * 2.2) + vec2(0.0, uTime * (k == 7 ? -0.6 : 0.15));
-    pat = 1.1 * bn(R, 1.6, s, 21u) + 0.8 * bn(R, 6.0, s, 22u);
+    vec2 R = vec2(Q.x * 0.6, Q.y * 2.2) + vec2(0.0, uTime * (k == 7 ? -0.6 : 0.15)),
+      st = vec2(0.6, 2.2);
+    // The ripples fade by how far a pixel steps over them (the pattern squeezed 2.2 times north to
+    // south), and where a pixel steps over more than a texel and a half the dither is the screen's:
+    // the texels' 4 x 4 dither, sampled a few texels apart, drew curved bands of moire across the sea.
+    float sr = max(s * 2.2, max(length(wdx * st), length(wdy * st))),
+      foot = max(length(wdx), length(wdy));
+    // (And broad swells, that still show where the small ripples have faded: without them the sea
+    // far off was one flat colour.)
+    pat = 1.1 * bn(R, 1.6, sr, 21u) + 0.8 * bn(R, 6.0, sr, 22u) + 0.6 * bn(R, 30.0, sr, 25u) + 0.45 * bn(R, 110.0, sr, 26u);
+    if (foot > 1.5 * s) dith = bayer(ivec2(gl_FragCoord.xy)) - 0.5;
     hollow = 0.5;
   } else if (k == 9) { // the road
     ramp = 14;
