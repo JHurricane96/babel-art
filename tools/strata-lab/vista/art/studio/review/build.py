@@ -410,6 +410,10 @@ LIVE_CARDS = {k for k in K if all(q in _live for q in CARD_KINDS.get(k, [k]))}
 # after an earlier redraw. kind: round of the before picture.
 BEFORE = {"tree-fern": 3, "fan-palm": 3, "outcrop": 3, "slab": 3, "heather": 3, "moss": 3, "cushion": 3, "baobab": 2, "cypress": 2, "joshua-tree": 2, "poplar": 2, "birch": 2, "juniper": 2}
 PROPOSAL = {}  # kind: {"close": picture, "far": picture, "text": why}
+# Things seen in the world on approved kinds. Notes only: an approved drawing is not changed
+# without the owner's say.
+WORLD = {"fern": "Open in the world, with your approved drawing untouched: the defect tester saw ferns on bright meadow as near-black splats. Ferns take the place's leaf colour, which is much darker than its grass, and this fern covers about twice the area of the old one at 24 px, so it is a bigger dark mass. I have put the colour question to the engine session. If you would rather I lightened the drawing itself, say so in your note here and it will come back as a proposal.",
+         "shrub": "Open in the world, with your approved drawing untouched: twice now the defect tester has read this shrub as hollow, an arch of leaves on a fan of bare spokes with the ground showing through underneath. The mounds have since been given a solid body, and the same could be done here. Say in your note if you want that as a proposal."}
 def pic(path):
     w, h = Image.open(R + path).size
     return [path, w, h]
@@ -417,12 +421,12 @@ def pic(path):
 kinds = []
 for i, k in enumerate(ORDER):
     name, fam, sc, took, defects, works = K[k][:6]
-    after = R4.get(k) or (K[k][6] if len(K[k]) > 6 else "")
+    after = R4.get(k) or WORLD.get(k) or (K[k][6] if len(K[k]) > 6 else "")
     cw, ch = Image.open(R + f"img/close-{k}.png").size
     sw, sh = Image.open(R + f"img/small-{k}.png").size
     kinds.append({"id": k, "name": name, "family": fam, "order": i, "scores": sc, "mean": round(sum(sc) / len(sc), 2), "took": took, "defects": defects, "works": works,
                   "prev": PREV4.get(k, PREV.get(k)), "changed": k in CHANGED, "after": after,
-                  "drawn": DRAWN[k], "scored": SCORED[k], "live": k in LIVE_CARDS, "afterKind": "note" if k in KEPT else "since",
+                  "drawn": DRAWN[k], "scored": SCORED[k], "live": k in LIVE_CARDS, "afterKind": "note" if k in KEPT or k in WORLD else "since",
                   "before": pic(f"img/before-{k}.png") + [BEFORE[k]] if k in BEFORE else None,
                   "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"]} if k in PROPOSAL else None,
                   "close": [f"img/close-{k}.png", cw, ch], "small": [f"img/small-{k}.png", sw, sh]})

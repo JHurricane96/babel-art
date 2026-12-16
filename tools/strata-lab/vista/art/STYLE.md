@@ -211,6 +211,25 @@ said tree fern), outcrop 6, stone 5.75, moss 5.75, slab 5.25, fan palm 5.25, cup
   hair-thin stalk. **Cup:** identical flat discs facing the viewer. **Heather:** one colour, one
   texture. All on their cards, waiting for the owner.
 
+### The world with 32 kinds live (16 Dec, evening)
+
+Walk ok on all 153 sprites bar the two known old drawings; ground ok; lookbook on the pinned day
+and on 20261217; vista-tester: no blockers, no pop in any walking strip.
+
+- **Ferns as near-black splats on bright meadow** (tester, new). At 24 px in the world's ramp on
+  meadow green the new fern's mean brightness is 92 against the old one's 100 and the grass's
+  140, and it covers nearly twice the area. The colour is the place's leaf colour (the lead's);
+  the mass is mine. The fern is approved, so: a note on its card, the colour question to the
+  lead, no change. **Measure a new kind's brightness and area against the old one at world size
+  before it goes live.**
+- **The shrub reads hollow** (tester, second time). A note on its card; `bushy` with `fill` is the
+  fix if the owner wants it.
+- **Snow-capped, rust-orange rocks on bare ground** on the fresh day (tester, major): the cap
+  and colour are the place's; sent to the lead with the question whether recipe rocks cap more.
+- **Pops:** 15 in 150 frames, all sprites 2 to 8 px tall losing width; grass (6) and rubble (3)
+  are new names in that list. Sent to the lead.
+- **Not seen in any shot:** cacti, rosettes, reeds, daisies. Live but untested in the world.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
