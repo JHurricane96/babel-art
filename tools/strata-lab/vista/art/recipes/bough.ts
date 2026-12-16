@@ -113,7 +113,7 @@ const LOOKS: Record<string, Look> = {
   acacia: { leaf: "#6a8a3a", bark: "timber", aspect: 1.9, sprigs: [2, 3, 2, 4], drips: [1, 2, 2, 3], under: 0.3, air: true, dab: "fine" },
   "stone-pine": { leaf: "#3a5a30", bark: "pinebark", aspect: 1.5, sprigs: [4, 4, 3, 6], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle" },
   olive: { leaf: "#7a8a5a", bark: "greybark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "fine" },
-  willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 60 },
+  willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 36 },
   poplar: { leaf: "#5e8a30", bark: "timber", aspect: 0.75, sprigs: [2, 2, 4, 8], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.2, holes: 90 },
 };
 
@@ -721,7 +721,9 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
       }
     // Its leaves: small dabs, thick toward the top and thinning toward the underside, brighter as
     // they climb. Laid from the underside up, so the upper ones overlap.
-    const g = (look.dab === "fine" ? 1.7 : look.dab === "broad" ? 2.7 : 2.3) * u1,
+    // (Drawn small, a leaf mark is one pixel, and they need be no closer than the pixels are.)
+    const small = u1 < 0.6,
+      g = Math.max(0.85, (look.dab === "fine" ? 1.7 : look.dab === "broad" ? 2.7 : 2.3) * u1),
       bs = Math.max(1, Math.round(u1)),
       dabs: { x: number; y: number; f: number; u: number; drip?: boolean }[] = [];
     for (let y = b.y - m; y <= b.y + m; y += g)
@@ -754,15 +756,30 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
     for (let k = 0; k < nD; k++) {
       const lx = (R() * 2 - 1) * b.w * 0.85,
         [sx, sy] = world(b, lx, profile(b, lx).bot),
-        len = (look.drips[2] + (look.drips[3] - look.drips[2]) * R()) * u1,
+        // (A willow's long strands are the crown's hem. High in the crown they are short: there
+        // they would hang in the open sky as a slab with straight sides.)
+        reach = look.dripWide ? 0.3 + 0.7 * clamp((b.y - y0) / Math.max(1, y1 - y0) / 0.75) : 1,
+        len = (look.drips[2] + (look.drips[3] - look.drips[2]) * R()) * u1 * reach,
         // (A curtain is strands, each a little lighter or darker than the next: not one flat sheet.)
-        own = look.dripWide ? (R() - 0.5) * 0.3 : 0;
-      for (let t = 0; t <= 1.001; t += step(len)) {
-        const dx = sx + Math.sin(t * 3 + k) * 0.6 * u1;
+        own = look.dripWide ? (R() - 0.5) * 0.3 : 0,
+        // (Each strand hangs a little off the plumb, its own way: a row of them is not a wall.)
+        sway = look.dripWide ? (R() - 0.5) * 0.3 * len + (lx / b.w) * 0.1 * len : 0,
+        ph = R() * 6;
+      let n = 0;
+      for (let t = 0; t <= 1.001; t += step(len), n++) {
+        const dx = sx + Math.sin(t * 3 + k) * 0.6 * u1 + sway * t * t;
         // (Leaves hanging under an ordinary bough pass behind the wood; a willow's curtain hangs in front.)
-        dabs.unshift({ x: dx, y: sy + len * t, f: 0.5 + own - 0.25 * t, u: lx / b.w, drip: !look.dripWide });
-        if (look.dripWide) dabs.unshift({ x: dx + u1, y: sy + len * t, f: 0.42 + own - 0.25 * t, u: lx / b.w });
-        if (look.dripWide && t < 0.5) dabs.unshift({ x: dx - u1, y: sy + len * t, f: 0.56 + own - 0.25 * t, u: lx / b.w });
+        if (!look.dripWide) {
+          dabs.unshift({ x: dx, y: sy + len * t, f: 0.5 - 0.25 * t, u: lx / b.w, drip: true });
+          continue;
+        }
+        // A willow's strand: light where it leaves the bough, dim at its end, two leaves wide and
+        // then one, with a narrow leaf standing off it now to one side, now the other.
+        const f = 0.72 + own - 0.62 * t;
+        dabs.unshift({ x: dx, y: sy + len * t, f, u: lx / b.w });
+        if (t < 0.75) dabs.unshift({ x: dx + u1, y: sy + len * t, f: f - 0.1, u: lx / b.w });
+        if (t < 0.35) dabs.unshift({ x: dx - u1, y: sy + len * t, f: f + 0.05, u: lx / b.w });
+        if ((n + Math.floor(ph)) % 3 === 0) dabs.unshift({ x: dx + (n % 2 ? 2 : -1) * u1, y: sy + len * t - u1, f: f + 0.18, u: lx / b.w });
       }
     }
     for (const d of dabs) {
@@ -800,7 +817,8 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
                   [[0, 0], [sd, 1], [sd, 2]],
                   [[0, 0], [1, 0], [sd > 0 ? 1 : 0, 1]],
                 ],
-        stamp = stamps[Math.floor(R() * stamps.length)],
+        stamp0 = stamps[Math.floor(R() * stamps.length)],
+        stamp = small ? stamp0.slice(0, u1 < 0.3 || R() < 0.6 ? 1 : 2) : stamp0,
         v = 1 + clamp(Math.round(tone), 0, N - 1);
       for (const [ox, oy] of stamp)
         for (let by = 0; by < bs; by++)
@@ -851,7 +869,8 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           const dash = thick && vn(along * 0.85 + seed * 3) > 0.7 && Math.abs(u - (vn(along * 0.31 + 7) - 0.5) * 1.6) < 0.45;
           if (dash) mark = -2.6;
           // (Patches, with white still showing between them: a foot, not a black spike.)
-          const low = S.root ? 1 : clamp(1 - along / (22 * (0.6 + 0.8 * vn(seed * 5))));
+          // (On the trunk only: a limb's first pixels are not the tree's foot.)
+          const low = S.root ? 1 : thick ? clamp(1 - along / (22 * (0.6 + 0.8 * vn(seed * 5)))) : 0;
           if (low > 0 && vn(along * 0.42 + u * 2.3 + seed) < 0.25 + 0.45 * low) mark = Math.min(mark, -1.8 - 1.2 * vn(along * 0.9 + u * 4));
         } else if (look.marks === "pine" && thick) {
           // Plates of bark with dark seams; grey-brown low on the trunk, the orange only higher up.
@@ -962,7 +981,9 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         }
       }
       if (open || cells.length > maxHole || lo > 8) continue;
-      for (const i of cells) (shade[i] = lo), (kind[i] = 1), (owner[i] = own);
+      // (A bigger gap takes a tone above the darkest round it: filled black it is a dark square.)
+      const v = cells.length > 6 * u1 * u1 ? Math.min(lo + 1, 6) : lo;
+      for (const i of cells) (shade[i] = v), (kind[i] = 1), (owner[i] = own);
     }
   }
   // One piece: anything not joined to the tree is dropped.
