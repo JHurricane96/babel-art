@@ -1,0 +1,293 @@
+<title>Vista tree review</title>
+<meta name="claude:search" content="A review board for the pixel-art trees and shrubs of Strata Vista. Each of 24 kinds has a close-up picture, a strip showing it far away, two blind reviewers' scores and the faults they found. The owner picks a verdict for each kind (make it live, another pass, or drop it), can give a score and a note, and the choices are saved for the artist to read.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&family=Silkscreen&display=swap">
+<style>
+/* Layout: a contact-sheet index up top (every kind, its score, your verdict), then one full-width
+   card per kind: pictures on their own grounds, reviewers on the left, your call on the right. */
+:root {
+  --bg: #eceee7; --panel: #f8f9f4; --ink: #1a221c; --muted: #5b675e; --line: #d2d7cb;
+  --accent: #2c6a3a; --accent-ink: #ffffff;
+  --go: #2c7a3c; --again: #9a5f0c; --drop: #a13828;
+  --go-bg: #dcefdc; --again-bg: #f5e6c8; --drop-bg: #f6d9d3;
+  --sky: #9fb4c4; --sage: #c3c8b8;
+  --display: "Silkscreen", "Courier New", monospace;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #131915; --panel: #1b231e; --ink: #e5eae2; --muted: #9aa69c; --line: #2f3b33;
+  --accent: #7cc489; --accent-ink: #0f1711;
+  --go: #74c682; --again: #e2ab55; --drop: #e58373;
+  --go-bg: #1d3a24; --again-bg: #3d2f12; --drop-bg: #43201a;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #131915; --panel: #1b231e; --ink: #e5eae2; --muted: #9aa69c; --line: #2f3b33;
+  --accent: #7cc489; --accent-ink: #0f1711;
+  --go: #74c682; --again: #e2ab55; --drop: #e58373;
+  --go-bg: #1d3a24; --again-bg: #3d2f12; --drop-bg: #43201a;
+  color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3, p, ul, figure { margin: 0; }
+h1 { font-family: var(--display); font-weight: 400; font-size: 28px; letter-spacing: 0.01em; text-wrap: balance; }
+.lede { max-width: 68ch; color: var(--muted); }
+.lede strong { color: var(--ink); font-weight: 600; }
+.top { display: flex; flex-direction: column; gap: 10px; }
+.meta { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+.bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.progress { font-family: var(--mono); font-size: 13px; }
+.progress b { font-size: 20px; font-weight: 600; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tools label { font-size: 13px; color: var(--muted); }
+select, textarea, button { font: inherit; color: inherit; }
+select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.notice { font-size: 13px; padding: 8px 12px; border: 1px solid var(--again); color: var(--again); background: var(--again-bg); border-radius: 6px; }
+
+/* The index: one chip per kind. */
+.index { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; }
+.chip { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 7px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; text-align: left; cursor: pointer; min-width: 0; }
+.chip:hover { border-color: var(--accent); }
+.chip .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .sc { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.chip .vd { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.chip[data-v="live"] { border-color: var(--go); } .chip[data-v="live"] .vd { color: var(--go); }
+.chip[data-v="again"] { border-color: var(--again); } .chip[data-v="again"] .vd { color: var(--again); }
+.chip[data-v="drop"] { border-color: var(--drop); } .chip[data-v="drop"] .vd { color: var(--drop); }
+.lo { color: var(--drop); } .mid { color: var(--again); } .hi { color: var(--go); }
+
+/* A kind. */
+.cards { display: flex; flex-direction: column; gap: 22px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 12px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.head h2 { font-family: var(--display); font-weight: 400; font-size: 21px; }
+.head .fam { font-size: 12px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.score { font-family: var(--mono); font-size: 13px; }
+.score b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.plan { font-size: 13px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.plan.redo { border-color: var(--again); color: var(--again); background: var(--again-bg); }
+
+.shot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.shot figcaption { font-size: 12px; color: var(--muted); }
+.scroll { overflow-x: auto; border-radius: 4px; border: 1px solid var(--line); }
+.scroll.sky { background: var(--sky); } .scroll.sage { background: var(--sage); }
+.scroll img { display: block; max-width: none; image-rendering: pixelated; }
+.scroll:focus-visible, .chip:focus-visible, button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; }
+@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.cols h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.rev { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rev ul { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.rev .took, .rev .works { color: var(--muted); }
+.rev .took b, .rev .works b { color: var(--ink); font-weight: 600; }
+
+.you { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.verdicts { display: flex; flex-wrap: wrap; gap: 6px; }
+.vbtn { padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-weight: 500; }
+.vbtn:hover { border-color: var(--ink); }
+.vbtn[aria-pressed="true"][data-v="live"] { background: var(--go-bg); border-color: var(--go); color: var(--go); }
+.vbtn[aria-pressed="true"][data-v="again"] { background: var(--again-bg); border-color: var(--again); color: var(--again); }
+.vbtn[aria-pressed="true"][data-v="drop"] { background: var(--drop-bg); border-color: var(--drop); color: var(--drop); }
+.nums { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.nums .lab { font-size: 13px; color: var(--muted); margin-right: 6px; }
+.nbtn { width: 30px; height: 30px; border-radius: 5px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-family: var(--mono); font-size: 13px; }
+.nbtn:hover { border-color: var(--ink); }
+.nbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.status { font-size: 12px; color: var(--muted); min-height: 18px; }
+.status.bad { color: var(--drop); }
+button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
+.general { display: flex; flex-direction: column; gap: 8px; }
+.general h2 { font-family: var(--display); font-weight: 400; font-size: 18px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="meta" id="roundmeta"></div>
+    <h1>Vista tree review</h1>
+    <p class="lede">Every kind has a <strong>close-up</strong> and a strip showing it <strong>far away</strong>, as the wall will. Two blind reviewers scored each close-up without being told what it was. Kinds they scored <strong>under 6</strong> are already on my list to redo, so you only need to speak up there if you disagree or want something particular. For the rest, pick a verdict. Everything you choose is saved as you go.</p>
+  </header>
+
+  <div class="bar">
+    <div class="progress"><b id="done">0</b> of <span id="total">0</span> decided</div>
+    <div class="tools">
+      <label for="sort">Order</label>
+      <select id="sort"><option value="score">Lowest reviewer score first</option><option value="family">By family</option><option value="open">Not yet decided first</option></select>
+    </div>
+  </div>
+  <div class="notice" id="notice" hidden></div>
+
+  <nav class="index" id="index" aria-label="All kinds"></nav>
+  <main class="cards" id="cards"></main>
+
+  <section class="card general" id="k-general">
+    <h2>Anything about all of them</h2>
+    <p class="lede">The style as a whole, something that recurs, what to do next.</p>
+    <textarea id="note-general" data-id="general" placeholder="Your note"></textarea>
+    <div class="status" id="status-general"></div>
+  </section>
+</div>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function () {
+  const DATA = JSON.parse(document.getElementById("data").textContent);
+  const KINDS = DATA.kinds, T = DATA.threshold;
+  const VERDICT = { live: "Good, make it live", again: "Another pass", drop: "Drop this kind" };
+  const state = {};            // id -> { verdict, score, note }
+  const dirty = {}, busy = {}; // unsaved local changes; a write in flight
+  let db = null, canSave = false;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const band = (m) => (m < 5 ? "lo" : m < T + 0.5 ? "mid" : "hi");
+  const fmt = (n) => String(Math.round(n * 100) / 100);
+  const get = (id) => state[id] || (state[id] = { verdict: "", score: null, note: "" });
+
+  $("roundmeta").textContent = "Round " + DATA.round.n + " · " + DATA.round.date + " · " + KINDS.length + " kinds";
+  $("total").textContent = KINDS.length;
+
+  function shot(pic, cls, caption) {
+    const f = el("figure", "shot"), s = el("div", "scroll " + cls), im = document.createElement("img");
+    s.tabIndex = 0;
+    im.src = pic[0]; im.width = pic[1]; im.height = pic[2]; im.loading = "lazy"; im.alt = caption;
+    s.appendChild(im); f.appendChild(s); f.appendChild(el("figcaption", "", caption));
+    return f;
+  }
+  function card(k) {
+    const a = el("article", "card"); a.id = "k-" + k.id; a.dataset.id = k.id;
+    const h = el("div", "head");
+    h.appendChild(el("h2", "", k.name));
+    h.appendChild(el("span", "fam", k.family));
+    const sc = el("span", "score " + band(k.mean)); const b = el("b", "", fmt(k.mean)); sc.appendChild(b);
+    sc.appendChild(document.createTextNode(" / 10  (" + k.scores.map(fmt).join(" and ") + ")"));
+    h.appendChild(sc);
+    h.appendChild(el("span", "plan" + (k.mean < T ? " redo" : ""), k.mean < T ? "On my list to redo" : "Not planned unless you say"));
+    a.appendChild(h);
+    a.appendChild(shot(k.close, "sky", "Close up: four individuals, each sprite pixel shown as 3. Scroll sideways if it runs off."));
+    a.appendChild(shot(k.small, "sage", "Far away, as the wall will show it."));
+    const cols = el("div", "cols"), rev = el("section", "rev"), you = el("section", "you");
+    rev.appendChild(el("h3", "", "Blind reviewers"));
+    const took = el("p", "took"); took.appendChild(el("b", "", "Took it for: ")); took.appendChild(document.createTextNode(k.took)); rev.appendChild(took);
+    const ul = el("ul"); k.defects.forEach((d) => ul.appendChild(el("li", "", d))); rev.appendChild(ul);
+    const w = el("p", "works"); w.appendChild(el("b", "", "Works: ")); w.appendChild(document.createTextNode(k.works)); rev.appendChild(w);
+    you.appendChild(el("h3", "", "Your call"));
+    const vs = el("div", "verdicts");
+    Object.keys(VERDICT).forEach((v) => { const bt = el("button", "vbtn", VERDICT[v]); bt.type = "button"; bt.dataset.v = v; bt.setAttribute("aria-pressed", "false"); vs.appendChild(bt); });
+    you.appendChild(vs);
+    const ns = el("div", "nums"); ns.appendChild(el("span", "lab", "Your score, if you like"));
+    for (let n = 1; n <= 10; n++) { const bt = el("button", "nbtn", String(n)); bt.type = "button"; bt.dataset.n = n; bt.setAttribute("aria-pressed", "false"); ns.appendChild(bt); }
+    you.appendChild(ns);
+    const ta = document.createElement("textarea"); ta.id = "note-" + k.id; ta.dataset.id = k.id; ta.placeholder = "What to change, or what you like"; ta.setAttribute("aria-label", "Your note on " + k.name);
+    you.appendChild(ta);
+    const st = el("div", "status"); st.id = "status-" + k.id; you.appendChild(st);
+    cols.appendChild(rev); cols.appendChild(you); a.appendChild(cols);
+    return a;
+  }
+  function chip(k) {
+    const c = el("button", "chip"); c.type = "button"; c.id = "chip-" + k.id; c.dataset.id = k.id;
+    c.appendChild(el("span", "nm", k.name));
+    c.appendChild(el("span", "sc " + band(k.mean), fmt(k.mean)));
+    c.appendChild(el("span", "vd", "Not decided"));
+    return c;
+  }
+  const cards = $("cards"), index = $("index");
+  const nodes = {}, chips = {};
+  KINDS.forEach((k) => { nodes[k.id] = card(k); chips[k.id] = chip(k); });
+
+  function order() {
+    const how = $("sort").value, ks = KINDS.slice();
+    if (how === "score") ks.sort((a, b) => a.mean - b.mean || a.order - b.order);
+    else if (how === "open") ks.sort((a, b) => (get(a.id).verdict ? 1 : 0) - (get(b.id).verdict ? 1 : 0) || a.mean - b.mean);
+    else ks.sort((a, b) => a.order - b.order);
+    ks.forEach((k) => { cards.appendChild(nodes[k.id]); index.appendChild(chips[k.id]); });
+  }
+  function paint(id) {
+    const s = get(id);
+    if (id === "general") { const ta = $("note-general"); if (document.activeElement !== ta) ta.value = s.note || ""; return; }
+    const n = nodes[id]; if (!n) return;
+    n.querySelectorAll(".vbtn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === s.verdict)));
+    n.querySelectorAll(".nbtn").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.n) === s.score)));
+    const ta = $("note-" + id); if (document.activeElement !== ta) ta.value = s.note || "";
+    const c = chips[id]; c.dataset.v = s.verdict || "";
+    c.querySelector(".vd").textContent = (s.verdict ? VERDICT[s.verdict] : "Not decided") + (s.score ? " · your " + s.score : "");
+  }
+  function count() { $("done").textContent = KINDS.filter((k) => get(k.id).verdict).length; }
+  function status(id, text, bad) { const s = $("status-" + id); if (s) { s.textContent = text; s.classList.toggle("bad", !!bad); } }
+  function lock(on) { document.querySelectorAll(".vbtn, .nbtn, textarea").forEach((e) => (e.disabled = on)); }
+
+  // Saving: one write at a time for a kind; a change made while one is in flight goes out after it.
+  async function save(id) {
+    dirty[id] = true;
+    if (!canSave) { try { localStorage.setItem("vista-review-draft", JSON.stringify(state)); } catch (e) {} status(id, "Kept in this browser only: it can't be saved from this view.", true); return; }
+    if (busy[id]) return;
+    busy[id] = true;
+    while (dirty[id]) {
+      dirty[id] = false;
+      const s = get(id);
+      status(id, "Saving…");
+      try {
+        await db.doc("verdicts/" + id).set({ verdict: s.verdict || "", score: s.score || null, note: s.note || "", round: DATA.round.n, at: new Date().toISOString() });
+        status(id, "Saved");
+      } catch (e) {
+        status(id, e && e.code === "invalid_argument" ? "Not saved: this view can't write. Only the owner can." : "Not saved. Change it again to retry.", true);
+        break;
+      }
+    }
+    busy[id] = false;
+  }
+
+  cards.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    const id = b.closest(".card").dataset.id, s = get(id);
+    if (b.classList.contains("vbtn")) s.verdict = s.verdict === b.dataset.v ? "" : b.dataset.v;
+    else if (b.classList.contains("nbtn")) s.score = s.score === Number(b.dataset.n) ? null : Number(b.dataset.n);
+    else return;
+    paint(id); count(); save(id);
+  });
+  const timers = {};
+  document.addEventListener("input", (ev) => {
+    const ta = ev.target; if (ta.tagName !== "TEXTAREA") return;
+    const id = ta.dataset.id; get(id).note = ta.value; dirty[id] = true; status(id, "…");
+    clearTimeout(timers[id]); timers[id] = setTimeout(() => save(id), 900);
+  });
+  document.addEventListener("focusout", (ev) => {
+    const ta = ev.target; if (ta.tagName !== "TEXTAREA") return;
+    const id = ta.dataset.id; if (dirty[id]) { clearTimeout(timers[id]); save(id); }
+  });
+  index.addEventListener("click", (ev) => { const c = ev.target.closest(".chip"); if (c) nodes[c.dataset.id].scrollIntoView({ block: "start" }); });
+  $("sort").addEventListener("change", order);
+
+  order(); KINDS.forEach((k) => paint(k.id)); count();
+  lock(true);
+  const notice = $("notice");
+  const say = (t) => { notice.textContent = t; notice.hidden = !t; };
+
+  function start(got) {
+    db = got;
+    if (!db) {
+      lock(false);
+      try { const d = JSON.parse(localStorage.getItem("vista-review-draft") || "{}"); Object.keys(d).forEach((id) => { state[id] = d[id]; paint(id); }); count(); } catch (e) {}
+      say("Your choices can't be saved from this view. Open the page on claude.ai, signed in, and they will be.");
+      return;
+    }
+    let first = true;
+    const slow = setTimeout(() => say("Your saved choices can't be reached yet. Still trying."), 10000);
+    db.collection("verdicts").onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) { clearTimeout(slow); say(""); }
+      snap.docs.forEach((d) => {
+        const id = d.id, v = d.data(); if (!v || dirty[id] || busy[id]) return;
+        state[id] = { verdict: v.verdict || "", score: typeof v.score === "number" ? v.score : null, note: typeof v.note === "string" ? v.note : "" };
+        paint(id);
+      });
+      count();
+      if (first) { first = false; canSave = true; lock(false); if ($("sort").value === "open") order(); }
+    }, (err) => { clearTimeout(slow); lock(false); say("Your saved choices can't be reached in this view, so new ones won't be saved."); });
+  }
+  if (window.claude && typeof window.claude.use === "function") window.claude.use("db").then(start, () => start(null));
+  else start(null);
+})();
+</script>
