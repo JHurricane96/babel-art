@@ -1292,7 +1292,9 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         // then one, with a narrow leaf standing off it now to one side, now the other.
         // (Not darker and darker down its length: a curtain shaded top to bottom is a gradient
         // with a flat band at its foot. Each strand keeps about one tone, its own.)
-        const f = 0.62 + own * 2.2 - 0.22 * t;
+        // (And every third strand hangs deeper in the curtain, in its shade. Without those the
+        // curtain is one pale sheet, and far off, against a hazed meadow, the tree is a veil.)
+        const f = 0.62 + own * 2.2 - 0.22 * t - ((k + bi) % 3 === 0 ? 0.36 : 0);
         dabs.unshift({ x: dx, y: sy + len * t, f, u: lx / b.w });
         if (t < 0.75) dabs.unshift({ x: dx + u1, y: sy + len * t, f: f - 0.1, u: lx / b.w });
         if (t < 0.35) dabs.unshift({ x: dx - u1, y: sy + len * t, f: f + 0.05, u: lx / b.w });

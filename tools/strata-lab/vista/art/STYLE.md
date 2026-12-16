@@ -198,6 +198,15 @@ The engine's items went to the lead. For the art:
 - **Far off, thin kinds go down to one pixel:** oak, pine, olive, acacia, palm and snag show 0.08
   of the wanted height at the far end of the walk, where most kinds keep 0.41. Asked the lead
   whether the 14 px drawings should be stouter. Open.
+- **The willow as a veil (the lead and the tester, both):** on the pinned day at place 6, a
+  willow about 70 px tall against a hazed meadow read as a see-through ghost with no edge. In the
+  world's own colours its curtain was one pale sheet (tones 3 to 5, nothing below). Every third
+  strand now hangs deeper, about 0.36 down in tone. A live, approved kind was changed for this:
+  its card on the review page says so and shows the new pictures. Lesson: look at a kind in the
+  world's ramp at 60 to 80 px (`lineup.ts ... --old`), not only in the studio's.
+- **Trees by the camera are coarser than the old ones** (the lead): a tree 1,460 px tall on
+  screen is 6x blocks from a 256 px drawing, where the old trees reached 384 px. The lead is
+  taking it to the owner as an engine question; nothing asked of the art yet.
 - A broadleaf by the camera showed pale flat yellow-green patches in its crown (pinned
   `04-place2-close`): likely filled gaps a tone too light at that size. Open, minor.
 
