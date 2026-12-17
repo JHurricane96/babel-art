@@ -10,8 +10,8 @@ import { boughTree } from "./recipes/bough";
 import { barrel, pricklypear, saguaro } from "./recipes/succulent";
 import { heather } from "./recipes/mound";
 import { cup, flower, grass, reed, sedge, spike, tallgrass, umbel } from "./recipes/herb";
-import { rockOf } from "./recipes/stonework";
-import { useStyleRamps } from "./palette";
+import { type Lith, rockOf } from "./recipes/stonework";
+import { useStyleRamps, useRockColour } from "./palette";
 
 export interface Recipe {
   /** The sprite at H px tall (in index mode when isIndexMode(): see kit.ts), for a seed and variant. */
@@ -25,6 +25,8 @@ export interface Recipe {
 const SIZES = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 48, 64, 96, 128, 256];
 const tree = (kind: string): Recipe => ({ draw: (H, s, v) => boughTree(H, s, kind, { variant: v }), sizes: SIZES });
 const bush = (kind: string, top: number): Recipe => ({ draw: (H, s, v) => boughTree(H, s, kind, { variant: v }), sizes: [...SIZES.filter((h) => h < top && h !== 128), top] });
+const LITHS: Lith[] = ["granite", "sandstone", "limestone", "basalt", "shale"],
+  ROLES = ["stone", "boulder", "slab", "rubble", "erratic", "outcrop"] as const;
 export const RECIPES: Record<string, Recipe> = {
   // The bough style (STYLE.md, approved 16 Dec).
   oak: tree("oak"),
@@ -89,6 +91,9 @@ export const RECIPES: Record<string, Recipe> = {
   rubble: { draw: (H, s) => rockOf("rubble", H, s) },
   erratic: { draw: (H, s) => rockOf("erratic", H, s) },
   outcrop: { draw: (H, s) => rockOf("outcrop", H, s) },
+  // The same six roles in each kind of stone (`boulder-granite`, `slab-basalt`, ...): the shape a rock
+  // takes comes from what it is made of.
+  ...Object.fromEntries(LITHS.flatMap((lith) => ROLES.map((role) => [`${role}-${lith}`, { draw: (H: number, s: number) => rockOf(role, H, s, { lith }) }] as [string, Recipe]))),
   saguaro: { draw: (H, s) => saguaro(H, s) },
   barrel: { draw: (H, s) => barrel(H, s) },
   pricklypear: { draw: (H, s) => pricklypear(H, s) },
@@ -121,6 +126,7 @@ let preview = false;
 export const previewAll = (on: boolean) => {
   preview = on;
   useStyleRamps(on);
+  useRockColour(on);
 };
 export const kindOf = (slot: string) => slot.replace(/ \d+$/, "");
 export const variantOf = (slot: string) => Number(/ (\d+)$/.exec(slot)?.[1] ?? 0);
