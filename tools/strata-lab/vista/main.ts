@@ -764,17 +764,28 @@ let trailPick = 0,
   poorFor = 0,
   lookedAt = -1e9,
   lastSeen: ReturnType<typeof frameStats> | null = null,
+  /** New views taken to get away from a poor one that came out poor too, running (see mayCut), and
+   * whether the view in use was taken to get away from one (and is not yet judged). */
+  missed = 0,
+  escaping = false,
+  /** For how many seconds running what the camera shows has been good. */
+  goodFor = 0,
   /** Follow's height over the usual and how far it lets the party walk away, as shown: eased to
    * the chosen view's over seconds watched. */
   viewUp = 0,
   viewLag = FOLLOW_LAG;
 /** How long a shot is held before the director may cut to another: 20 s watched (at speed, also
  * 400 m walked, but at least 4 s); 12 s (or 150 m) where what it shows has been poor for 2 s and
- * the new view is not poor. */
+ * the new view is not poor. Twice as long for each view running taken to get away from a poor one
+ * that was poor too, up to 4 times (in a wood that hides the party from nearly every spot, the
+ * few clear ones are gaps between trees that close as the party walks on: the director chased
+ * them, a new view every 12 s, each as hidden as the last); not while the party is out of frame. */
 function mayCut(toPoor: boolean) {
   const poor = poorFor >= 2 && !toPoor,
-    age = watched - shotAt;
-  return age >= (poor ? 12 : 20) || (age >= 4 && s - shotS >= (poor ? 150 : 400));
+    age = watched - shotAt,
+    lost = poorFor >= 2 && !!lastSeen && lastSeen.partyIn < 0.6,
+    k = lost ? 1 : 2 ** missed;
+  return age >= (poor ? 12 : 20) * k || (age >= 4 && s - shotS >= (poor ? 150 : 400) * k);
 }
 /** Is a camera spot far enough from where the camera stands to cut to rather than glide (gliding
  * there went through the trees, or down through a wood's canopy)? */
@@ -874,7 +885,8 @@ function cut(why: string) {
  * from now (see mayCut). */
 function newView(why: string) {
   viewAt = watched;
-  cutLog.push({ s, t: simTime, why, glide: true, left: lastSeen ? poorWhy(lastSeen) : "" });
+  cutLog.push({ s, t: simTime, why, glide: true, left: lastSeen ? poorWhy(lastSeen) : "", missed });
+  escaping = !!lastSeen && poorView(lastSeen);
   if (cutLog.length > 400) cutLog.shift();
   shotAt = watched;
   shotS = s;
@@ -883,7 +895,7 @@ function newView(why: string) {
 }
 /** The camera's cuts and new views, for checks: where (s), when (sim seconds), why, and whether
  * the camera glided there or jumped. */
-const cutLog: { s: number; t: number; why: string; glide: boolean; left?: string }[] = [];
+const cutLog: { s: number; t: number; why: string; glide: boolean; left?: string; missed?: number }[] = [];
 /** Where the party stood at the last frame: the camera is carried with them as they walk, and eased
  * only the rest of the way (over seconds watched, at 6x it fell behind). */
 let carriedFrom: { x: number; y: number; z: number } | null = null,
@@ -894,7 +906,9 @@ let carriedFrom: { x: number; y: number; z: number } | null = null,
  * many seconds watched. (At the height of the view it left, it went through the crowns between, or
  * lost the party behind them.) */
 const GLIDE_LIFT = 30,
-  GLIDE_S = 8;
+  GLIDE_S = 8,
+  /** The fastest Trail turns, radians a second watched (25 degrees). */
+  TRAIL_TURN = 0.44;
 const glideLift = (depth: number) => {
   const k = (watched - viewAt) / GLIDE_S;
   return k >= 1 ? 0 : Math.min(GLIDE_LIFT, depth * 0.4) * Math.sqrt(Math.sin(Math.PI * k));
@@ -917,7 +931,16 @@ function updateCamera(dt: number) {
     lookedAt = watched;
     looked = true;
     lastSeen = frameStats(cam, 12);
-    poorFor = poorView(lastSeen) ? poorFor + 1 : 0;
+    const isPoor = poorView(lastSeen);
+    poorFor = isPoor ? poorFor + 1 : 0;
+    goodFor = isPoor ? 0 : goodFor + 1;
+    // (A view taken to get away from a poor one, judged 2 s after the camera arrives; and any view
+    // good for 10 s running, the director's chase over.)
+    if (escaping && watched - viewAt >= GLIDE_S + 2) {
+      escaping = false;
+      missed = isPoor ? Math.min(2, missed + 1) : 0;
+    }
+    if (goodFor >= 10) missed = 0;
   }
   if (mode === "auto" && (snap || (s - lastEval > 6 && now - weighedAt > 15) || (looked && current === "follow" && poorFor === 3))) {
     lastEval = s;
@@ -1023,7 +1046,11 @@ function updateCamera(dt: number) {
       fromHere = toParty + Math.max(-0.25, Math.min(0.25, d)),
       w = smooth(10, 40, Math.hypot(bx - cam.x, bz - cam.z)),
       tYaw = snap ? T.yaw : T.yaw + Math.atan2(Math.sin(fromHere - T.yaw), Math.cos(fromHere - T.yaw)) * w;
-    cam.yaw = snap ? tYaw : angleTo(cam.yaw, tYaw, ease(dtw, 1));
+    // (Eased, and no faster than TRAIL_TURN: where the way doubles back at 6x, its spot turned over
+    // 90 degrees a second watched.)
+    const ny = angleTo(cam.yaw, tYaw, ease(dtw, 1)),
+      turn = Math.atan2(Math.sin(ny - cam.yaw), Math.cos(ny - cam.yaw));
+    cam.yaw = snap ? tYaw : cam.yaw + Math.max(-TRAIL_TURN * dtw, Math.min(TRAIL_TURN * dtw, turn));
     frameParty(dtw);
     clearOfLand(1.5);
     shown();
@@ -1111,6 +1138,9 @@ function shown() {
     shotAt = watched;
     shotS = s;
     poorFor = 0;
+    goodFor = 0;
+    missed = 0;
+    escaping = false;
     lookedAt = watched;
   }
   snap = false;

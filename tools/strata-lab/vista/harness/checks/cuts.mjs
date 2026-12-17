@@ -14,15 +14,17 @@
 //            in the view it settles on (its last second: a poor view to arrive at is the camera
 //            check's business)
 //   whips    the camera turning over 30 degrees within a second watched, without a cut
-// and the shortest and median time between new views (s watched). Flags views closer together than
-// `gap` s (the director holds a view 20 s, or 12 s where it shows poorly), and any cut, jump, whip or
-// glide through trees or land. Also says how fast the fastest glide went (m/s watched, beyond the
+// and the shortest and median time between new views (s watched), and what made each view the
+// camera left poor (party hidden, no sky...; "fine" when it was not). Flags views closer together
+// than `gap` s (the director holds a view 20 s, or 12 s where it shows poorly), more than `rate` new
+// views a minute (default 2, at 6x or slower: through a wood that hid the party from nearly every
+// spot, the director took one every 12 s), and any cut, jump, whip or glide through trees or land. Also says how fast the fastest glide went (m/s watched, beyond the
 // party's own walking, and degrees a second).
 // About 20 s for 3 km at 6x. The first run after the page loads differs a little from the next
 // (the land is built at other moments as the party waits for it).
 //
 //   run.mjs cuts [seed=20261127] [from=0] [dist=4000] [speed=6] [mode=auto] [move=3] [turn=1.5]
-//                [gap=12] [show=20]
+//                [gap=12] [rate=2] [show=20]
 export const page = (args) => `world:${args.seed ?? 20261127}`;
 
 export default async ({ page, args, log }) => {
@@ -32,7 +34,8 @@ export default async ({ page, args, log }) => {
     mode = args.mode ?? "auto",
     move = Number(args.move ?? 3),
     turn = (Number(args.turn ?? 1.5) * Math.PI) / 180,
-    gap = Number(args.gap ?? 12);
+    gap = Number(args.gap ?? 12),
+    rate = Number(args.rate ?? (speed <= 6 ? 2 : Infinity));
   await page.evaluate(([from, speed, mode]) => {
     const v = window.vista;
     v.paused = false;
@@ -78,7 +81,7 @@ export default async ({ page, args, log }) => {
             fwd = (c.x - p.x) * Math.sin(c.yaw) + (c.z - p.z) * Math.cos(c.yaw),
             side = (c.x - p.x) * Math.cos(c.yaw) - (c.z - p.z) * Math.sin(c.yaw);
           const jumped = cuts.filter((x) => !x.glide);
-          const viewed = cuts.filter((x) => x.glide).map((x) => ({ why: x.why, left: x.left ?? "" }));
+          const viewed = cuts.filter((x) => x.glide).map((x) => ({ why: x.why, left: x.left ?? "", missed: x.missed ?? 0 }));
           if (viewed.length) gliding = 300;
           out.push({ s: now.s, walked: ds > 0, yaw: c.yaw, cut: jumped.map((x) => x.why), view: viewed, seen, shot: now.current, moved, ds, d, fwd, side, up: c.y - p.y, jump: !jumped.length && (moved - Math.abs(ds) > move || Math.abs(d) > turn) });
           prev = now;
@@ -92,7 +95,7 @@ export default async ({ page, args, log }) => {
       frames++;
       yaws.push({ t: frames / 30, yaw: f.yaw, cut: f.cut.length > 0 });
       for (const why of f.cut) events.push({ t: frames / 30, s: f.s, kind: "cut", why, shot: f.shot });
-      for (const { why, left } of f.view) events.push((glideOf = { t: frames / 30, s: f.s, kind: "view", why, left, shot: f.shot, seen: [], through: [] }));
+      for (const { why, left, missed } of f.view) events.push((glideOf = { t: frames / 30, s: f.s, kind: "view", why, left, missed, shot: f.shot, seen: [], through: [] }));
       // (What it showed on the way there.)
       const st = f.seen;
       if (st && glideOf) glideOf.seen.push([st.crowded > 0.4 && "crowns", st.nearBig > 0 && "fading", st.nearLand > 0.55 && "land", st.partyIn < 0.5 && "party out", st.hidden > 0.6 && "party hidden"].filter(Boolean));
@@ -171,6 +174,7 @@ export default async ({ page, args, log }) => {
   if (gaps.length) log(`  between views: shortest ${gaps[0].toFixed(1)} s, median ${gaps[gaps.length >> 1].toFixed(1)} s; ${close} under ${gap} s`);
   log(`  jumps ${jumps.length} (${(jumps.length / mins).toFixed(1)} a minute), whips ${whips} (${(whips / mins).toFixed(1)} a minute); the fastest glide ${fastM.toFixed(0)} m/s ${fastAt ?? ""} and ${fastD.toFixed(0)} degrees/s watched`);
   log(`  glides through: ${through.length} of ${views.length}${through.length ? ` (${through.map((e) => `${e.s.toFixed(0)} m ${e.why}: ${e.through.join(", ")}`).join("; ")})` : ""}`);
-  for (const e of events.slice(0, Number(args.show ?? 20))) log(`    ${e.t.toFixed(1).padStart(6)} s  ${e.s === null ? "" : `${e.s.toFixed(0)} m`.padEnd(8)} ${e.kind.padEnd(5)} ${e.why}${e.shot ? ` (${e.shot})` : ""}${e.left ? ` [left: ${e.left}]` : ""}${e.through?.length ? `, through ${e.through.join(", ")}` : ""}`);
-  return { ok: close === 0 && cuts.length === 0 && jumps.length === 0 && whips === 0 && through.length === 0, secs: +(mins * 60).toFixed(0), views: views.length, perMin: +(views.length / mins).toFixed(1), cuts: cuts.length, close, jumps: jumps.length, whips, through: through.length, byLeft, fastest: { m: +fastM.toFixed(1), deg: +fastD.toFixed(1) }, byWhy };
+  for (const e of events.slice(0, Number(args.show ?? 20))) log(`    ${e.t.toFixed(1).padStart(6)} s  ${e.s === null ? "" : `${e.s.toFixed(0)} m`.padEnd(8)} ${e.kind.padEnd(5)} ${e.why}${e.shot ? ` (${e.shot})` : ""}${e.left ? ` [left: ${e.left}]` : ""}${e.missed ? ` (held x${2 ** e.missed})` : ""}${e.through?.length ? `, through ${e.through.join(", ")}` : ""}`);
+  if (views.length / mins > rate) log(`  RESTLESS: ${(views.length / mins).toFixed(1)} new views a minute (over ${rate})`);
+  return { ok: close === 0 && views.length / mins <= rate && cuts.length === 0 && jumps.length === 0 && whips === 0 && through.length === 0, secs: +(mins * 60).toFixed(0), views: views.length, perMin: +(views.length / mins).toFixed(1), cuts: cuts.length, close, jumps: jumps.length, whips, through: through.length, byLeft, fastest: { m: +fastM.toFixed(1), deg: +fastD.toFixed(1) }, byWhy };
 };
