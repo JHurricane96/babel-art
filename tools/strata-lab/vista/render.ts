@@ -307,7 +307,7 @@ vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
   if (v.r == 0u) return vec4(0.0);
   uint m = v.r >> 3, t = v.r & 7u;
   uint re = texelFetch(uMat, ivec2(int(m), slot), 0).r;
-  int ramp = int(re & 0x1fffu);
+  int ramp = int(re & 0xfffu);
   if ((re & 0x2000u) != 0u) {
     // (With 0x8000 too, each value has 16 rows, and the 0x8000 below picks one per plant.)
     ramp += info.x * ((re & 0x8000u) != 0u ? 16 : 1);
@@ -330,10 +330,12 @@ vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
   }
   if ((re & 0x8000u) != 0u) {
     ramp += int(seed & 15u);
-    // About one broadleaf in ten turning: some of its cells, all in one shade.
+    // About one broadleaf in ten turning: some of its cells, all in one shade (a larch all of it,
+    // gold).
     if (m == 11u && (re & 0x4000u) != 0u && ((seed >> 8) & 255u) < 26u) {
       float a = 0.15 + float((seed >> 16) & 255u) / 255.0 * 0.35;
-      if (float(hashu(uvec2(v.g, seed)) & 1023u) / 1024.0 < a) ramp = uAutumn0 + int((seed >> 24) % 3u);
+      if ((re & 0x1000u) != 0u) ramp = uAutumn0;
+      else if (float(hashu(uvec2(v.g, seed)) & 1023u) / 1024.0 < a) ramp = uAutumn0 + int((seed >> 24) % 3u);
     }
   }
   // (Shade 0 is the darkest shade too: some big drawings shade a pixel right down.)

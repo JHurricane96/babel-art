@@ -1141,11 +1141,12 @@ function buildSprites(packs: SlotPack[]): SpriteData {
       tree = TREE_NAMES.includes(kind);
     let first = -1;
     for (const [m, r] of pk.ramps) {
-      // Leaves: the tree's own colour (0x8000), and broadleaves may turn for autumn (0x4000).
-      // Rocks, grass, shrubs and ferns: the colour of their place (0x2000, see above).
-      const turns = !!TREE_KINDS.find((k) => k.name === kind)?.turns,
+      // Leaves: the tree's own colour (0x8000), and broadleaves may turn for autumn (0x4000; with
+      // 0x1000, all of it). Rocks, grass, shrubs and ferns: the colour of their place (0x2000, see
+      // above). (The row is the low 12 bits: there are at most 2048.)
+      const turns = TREE_KINDS.find((k) => k.name === kind)?.turns,
         id =
-          tree && m === M.LEAF ? leafFamily(kind) | 0x8000 | (turns ? 0x4000 : 0)
+          tree && m === M.LEAF ? leafFamily(kind) | 0x8000 | (turns ? 0x4000 : 0) | (turns === "whole" ? 0x1000 : 0)
           : isRock(pk.slot) && m === M.ROCK ? rockBase | 0x2000
           : GRASSY.includes(kind) && m === M.GRASS ? grassBase | 0x2000
           : MOSSY.includes(kind) && m === M.LEAF ? grassBase | 0x2000
@@ -1153,7 +1154,7 @@ function buildSprites(packs: SlotPack[]): SpriteData {
           : LEAFY.includes(kind) && m === M.LEAF ? leafBase | 0x2000
           : kind === "heather" && m === M.LEAF ? heatherBase | 0x2000
           : addRamp(r);
-      if (first < 0) first = id & 0x1fff;
+      if (first < 0) first = id & 0xfff;
       mat[pk.slot * 32 + m] = id;
     }
     for (let m = 0; m < 32; m++) if (!pk.ramps.some(([q]) => q === m)) mat[pk.slot * 32 + m] = Math.max(0, first);
