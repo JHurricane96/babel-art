@@ -8,6 +8,11 @@
 // (seed=<another day> stops=3), so nothing is tuned to the same frames.
 //
 //   run.mjs lookbook [seed=20261127] [stops=8] [strips=1] [tag=now]     -> OUT/lookbook-TAG/
+//   run.mjs lookbook seed=20270102 places=1,4 strips=0    (only those places, numbered as the
+//   page's journey has them: journey.ts --places lists them with their biomes)
+//   ids=1: beside each shot, NN-name-ids.tsv: every tree and cover sprite in it, by name, with
+//   its box on the shot, so a thing seen at a pixel can be named (one more frame drawn a shot);
+//   ids=saguaro,barrel only those kinds; idsMin=16 the fewest pixels a sprite shows to be listed
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { png } from "../lib.mjs";
@@ -20,8 +25,11 @@ const W = 980,
   FG = [245, 318, 490, 319];
 /** The 8 x 8 blocks (their top-left pixel index) whose change from `a` to `b` no whole-pixel shifts
  * of up to 4 across and 2 down or up explain, each row of the block shifted on its own (as the
- * ground moves under a camera walking forward: nearer rows further), with 12 or more of its 64
- * pixels left differing: pops, flicker, things appearing; motion alone leaves few. */
+ * ground moves under a camera walking forward: nearer rows further), and each pixel left let off
+ * if its colour is next to where the shift puts it (the ground is drawn afresh at every pixel, so
+ * a camera moving a fraction of a pixel redraws busy ground, a field of stones, a pixel off here
+ * and there), with 12 or more of its 64 pixels left differing: pops, flicker, things appearing;
+ * motion alone leaves few. */
 function unexplainedBlocks(a, b) {
   const A = new Uint32Array(a.buffer, a.byteOffset, W * H),
     B = new Uint32Array(b.buffer, b.byteOffset, W * H),
@@ -30,15 +38,31 @@ function unexplainedBlocks(a, b) {
     for (let bx = 0; bx + BS <= W; bx += BS) {
       let left = 0;
       for (let y = 0; y < BS && left < 12; y++) {
-        let best = BS;
+        let best = BS,
+          at = [0, 0];
         for (let sy = -2; sy <= 2 && best > 0; sy++)
           for (let sx = -4; sx <= 4 && best > 0; sx++) {
             if (bx + sx < 0 || by + y + sy < 0 || bx + sx + BS > W || by + y + sy >= H) continue;
             let m = 0;
             for (let x = 0; x < BS && m < best; x++) if (B[(by + y) * W + bx + x] !== A[(by + y + sy) * W + bx + x + sx]) m++;
-            best = Math.min(best, m);
+            if (m < best) (best = m), (at = [sx, sy]);
           }
-        left += best;
+        // (What the best shift leaves: a pixel whose colour is a pixel off from where it puts it.)
+        if (best > 0)
+          for (let x = 0; x < BS; x++) {
+            const v = B[(by + y) * W + bx + x],
+              ax = bx + x + at[0],
+              ay = by + y + at[1];
+            if (v === A[ay * W + ax]) continue;
+            let near = false;
+            for (let dy = -1; dy <= 1 && !near; dy++)
+              for (let dx = -1; dx <= 1 && !near; dx++) {
+                const qx = ax + dx,
+                  qy = ay + dy;
+                if (qx >= 0 && qy >= 0 && qx < W && qy < H && A[qy * W + qx] === v) near = true;
+              }
+            if (!near) left++;
+          }
       }
       const best = left;
       if (best >= 12) out.push(by * W + bx);
@@ -67,6 +91,7 @@ export default async ({ page, args, log, out }) => {
       for (let k = 0; k < 20; k++) window.vista.step(1 / 30, false);
     });
   };
+  let lastShown = null;
   const shoot = async (name, note0) => {
     const r = await page.evaluate(() => {
       const v = window.vista;
@@ -78,16 +103,45 @@ export default async ({ page, args, log, out }) => {
     });
     // (Still building the land after a seek: the page holds its last frame, under a loading note.)
     const note = r.arriving ? `${note0}; the land there still being built: the page shows its last frame and "Building the land…"` : note0;
-    const raw = Buffer.from(r.b64, "base64"),
-      img = new Uint8Array(W * H * 4);
+    const raw = Buffer.from(r.b64, "base64");
+    let img = new Uint8Array(W * H * 4);
     for (let y = 0; y < H; y++) img.set(raw.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+    // (The page draws nothing then: what is on its canvas is whatever was drawn last, here the ID
+    // pass of the shot before when ids=1, sprites in flat colours. A viewer sees the last frame
+    // shown: the last shot's.)
+    if (r.arriving && lastShown) img = lastShown.slice();
+    else lastShown = img;
     const fg = new Uint8Array(FG[2] * FG[3] * 4);
     for (let y = 0; y < FG[3]; y++) fg.set(img.subarray(((FG[1] + y) * W + FG[0]) * 4, ((FG[1] + y) * W + FG[0] + FG[2]) * 4), y * FG[2] * 4);
     const file = `${String(shots.length + 1).padStart(2, "0")}-${name}.png`,
       zoom = file.replace(".png", "-near.png");
     png(`${dir}/${file}`, W, H, img, 1);
     png(`${dir}/${zoom}`, FG[2], FG[3], fg, 2);
-    shots.push({ file, zoom, name, note, biome: r.place, s: r.s, camera: r.mode, img });
+    // (ids=1: what stands where in the shot, trees and ground cover, one sprite a line, the
+    // largest first: its name, tree or cover, how far (m), how tall (m), its box on the shot (left,
+    // top, right, bottom, in the shot's pixels) and how many pixels show. Only sprites showing
+    // idsMin pixels or more (default 16); ids=saguaro,barrel keeps only those kinds. None for a
+    // shot of the frame held while the land is built: nothing was drawn for it.)
+    let ids;
+    if (args.ids && !r.arriving) {
+      ids = file.replace(".png", "-ids.tsv");
+      const kinds = /^(1|true)$/.test(String(args.ids)) ? null : String(args.ids).split(","),
+        min = Number(args.idsMin ?? 16);
+      const seen = await page.evaluate(() => {
+        const v = window.vista,
+          names = v.slotNames(),
+          out = [];
+        for (const [list, kind] of [[0, "tree"], [1, "cover"]]) {
+          const f = v.idFrame(list);
+          for (const e of f.seen)
+            out.push([names[e.slot], kind + (e.parts ? " (in parts)" : ""), Math.round(Math.hypot(e.x - f.cam.x, e.z - f.cam.z) * 10) / 10, Math.round(e.h * 100) / 100, `${e.left},${e.top},${e.right},${e.bottom}`, e.n]);
+        }
+        return out;
+      });
+      const rows = seen.filter((e) => e[5] >= min && (!kinds || kinds.some((k) => e[0].startsWith(k)))).sort((a, b) => b[5] - a[5]);
+      writeFileSync(`${dir}/${ids}`, ["name\tkind\tdist m\theight m\tleft,top,right,bottom\tpixels", ...rows.map((e) => e.join("\t"))].join("\n") + "\n");
+    }
+    shots.push({ file, zoom, ids, name, note, biome: r.place, s: r.s, camera: r.mode, img });
     log(`${file}: ${r.place}, ${r.s} m, ${r.mode} (${note})`);
   };
   const places = await page.evaluate(() => {
@@ -96,8 +150,10 @@ export default async ({ page, args, log, out }) => {
     v.speed = 1;
     return v.places;
   });
-  const stops = Math.min(places.length, Number(args.stops ?? 8));
-  for (let i = 0; i < stops; i++) {
+  const stops = Math.min(places.length, Number(args.stops ?? 8)),
+    only = args.places ? String(args.places).split(",").map((n) => Number(n) - 1).filter((i) => i >= 0 && i < places.length) : null,
+    which = only ?? [...Array(stops).keys()];
+  for (const i of which) {
     await page.evaluate((i) => {
       window.vista.setMode("auto");
       window.vista.jump(i);
@@ -132,7 +188,7 @@ export default async ({ page, args, log, out }) => {
     return frames;
   };
   if (args.strips ?? 1) {
-    for (const i of [0, 2].filter((i) => i < stops)) {
+    for (const i of [which[0], which[2]].filter((i) => i !== undefined)) {
       const fr = await strip(`walk${i + 1}`, `walking at 1x at ${places[i]}`, [0.033, 0.067, 0.1, 0.133, 0.167, 0.2], async () => {
         await page.evaluate((i) => {
           window.vista.setMode("auto");

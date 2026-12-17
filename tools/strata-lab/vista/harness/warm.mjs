@@ -66,13 +66,19 @@ async function pageFor(kind) {
     q = [base === "lab" ? "lab=sprites" : "", ...more.map((m) => (/^\d{8}$/.test(m) ? `seed=${m}` : m))].filter(Boolean);
   await page.goto(`http://127.0.0.1:${PAGE_PORT}/vista.html${q.length ? `?${q.join("&")}` : ""}`);
   // (Not for ever: a page stuck loading says where it stuck, and the check fails.)
+  // (Nor after an error it throws while loading: 5 s more to be ready, or the check fails then.)
   const limit = Number(process.env.VISTA_LOAD_TIMEOUT ?? 300) * 1000;
+  let threw = null, onError;
+  const broke = new Promise((_, no) => page.on("pageerror", (onError = (e) => { threw ??= e; setTimeout(() => no(e), 5000); })));
+  broke.catch(() => {});
   try {
-    await page.waitForFunction(() => window.vista?.ready, null, { timeout: limit, polling: 250 });
+    await Promise.race([page.waitForFunction(() => window.vista?.ready, null, { timeout: limit, polling: 250 }), broke]);
   } catch {
     const note = await page.evaluate(() => document.getElementById("loading")?.textContent ?? "").catch(() => "?");
     delete open[kind];
-    throw new Error(`the ${kind} page was not ready after ${limit / 1000} s; it says: "${note}"`);
+    throw new Error(threw ? `the ${kind} page threw while loading (${threw.message}); it says: "${note}"` : `the ${kind} page was not ready after ${limit / 1000} s; it says: "${note}"`);
+  } finally {
+    page.off("pageerror", onError);
   }
   await page.evaluate(() => window.vista.hold());
   const saved = await page.evaluate(() => window.vista.saved());
