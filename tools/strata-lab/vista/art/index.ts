@@ -24,6 +24,7 @@ export interface Recipe {
 // the same recipe (the same tree at any height for a seed), and shrunk only to the next one down.
 const SIZES = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 48, 64, 96, 128, 256];
 const tree = (kind: string): Recipe => ({ draw: (H, s, v) => boughTree(H, s, kind, { variant: v }), sizes: SIZES });
+const bush = (kind: string, top: number): Recipe => ({ draw: (H, s, v) => boughTree(H, s, kind, { variant: v }), sizes: [...SIZES.filter((h) => h < top && h !== 128), top] });
 export const RECIPES: Record<string, Recipe> = {
   // The bough style (STYLE.md, approved 16 Dec).
   oak: tree("oak"),
@@ -50,6 +51,18 @@ export const RECIPES: Record<string, Recipe> = {
   snag: tree("snag"),
   shrub: tree("shrub"),
   shrub2: tree("shrub2"),
+  // Bush species (17 Dec; not live). A bush is drawn no bigger than it is ever seen: the low
+  // ones to 96 px, the middling to 160, the tall to 256.
+  gorse: bush("gorse", 160),
+  mastic: bush("mastic", 256),
+  lavender: bush("lavender", 96),
+  rabbitbrush: bush("rabbitbrush", 160),
+  thornbush: bush("thornbush", 256),
+  "dwarf-birch": bush("dwarf-birch", 96),
+  "mountain-pine": bush("mountain-pine", 256),
+  bramble: bush("bramble", 160),
+  lantana: bush("lantana", 160),
+  aroid: bush("aroid", 160),
   // Low plants on the same painter. (Heather, sage and rosettes are drawn once at 128 px, moss and
   // cushions at 64; ferns at every height.)
   heather: { draw: (H, s) => heather(H, s) },
