@@ -661,6 +661,9 @@ const treeFade = (c: { x: number; y: number; z: number }) => (c.y - surfaceAt(c.
  * than the party hidden under a canopy seen from above), and no rocks blown up. */
 const viewScore = (st: ReturnType<typeof frameStats>) =>
   st.partyIn * 3 - st.hidden * 4.5 + Math.min(st.sky, 0.3) * 6 - (st.sky < 0.06 ? 3 : 0) - Math.max(0, st.nearLand - 0.4) * 4 - Math.min(2, st.nearBig) * 2.5 - Math.max(0, st.crowded - 0.2) * 10 - (st.crowded > 0.4 ? 3 : 0) - Math.min(2, st.blown) * 1.5;
+/** What makes a view poor, in words (for the cuts check: what the view left was). */
+const poorWhy = (st: ReturnType<typeof frameStats>) =>
+  [st.partyIn < 0.6 && "party out", st.hidden > 0.6 && "party hidden", st.sky < 0.06 && "no sky", st.nearLand > 0.55 && "land", st.nearBig > 0 && "fading", st.crowded > 0.4 && "crowns"].filter(Boolean).join(", ");
 /** A poor view: worth looking for a better one. */
 const poorView = (st: ReturnType<typeof frameStats>) => st.partyIn < 0.6 || st.hidden > 0.6 || st.sky < 0.06 || st.nearLand > 0.55 || st.nearBig > 0 || st.crowded > 0.4;
 /** Where Follow would put the camera looking along yaw: `depth` back from the party (its usual
@@ -871,7 +874,7 @@ function cut(why: string) {
  * from now (see mayCut). */
 function newView(why: string) {
   viewAt = watched;
-  cutLog.push({ s, t: simTime, why, glide: true });
+  cutLog.push({ s, t: simTime, why, glide: true, left: lastSeen ? poorWhy(lastSeen) : "" });
   if (cutLog.length > 400) cutLog.shift();
   shotAt = watched;
   shotS = s;
@@ -880,7 +883,7 @@ function newView(why: string) {
 }
 /** The camera's cuts and new views, for checks: where (s), when (sim seconds), why, and whether
  * the camera glided there or jumped. */
-const cutLog: { s: number; t: number; why: string; glide: boolean }[] = [];
+const cutLog: { s: number; t: number; why: string; glide: boolean; left?: string }[] = [];
 /** Where the party stood at the last frame: the camera is carried with them as they walk, and eased
  * only the rest of the way (over seconds watched, at 6x it fell behind). */
 let carriedFrom: { x: number; y: number; z: number } | null = null,

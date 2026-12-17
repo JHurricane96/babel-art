@@ -78,7 +78,7 @@ export default async ({ page, args, log }) => {
             fwd = (c.x - p.x) * Math.sin(c.yaw) + (c.z - p.z) * Math.cos(c.yaw),
             side = (c.x - p.x) * Math.cos(c.yaw) - (c.z - p.z) * Math.sin(c.yaw);
           const jumped = cuts.filter((x) => !x.glide);
-          const viewed = cuts.filter((x) => x.glide).map((x) => x.why);
+          const viewed = cuts.filter((x) => x.glide).map((x) => ({ why: x.why, left: x.left ?? "" }));
           if (viewed.length) gliding = 300;
           out.push({ s: now.s, walked: ds > 0, yaw: c.yaw, cut: jumped.map((x) => x.why), view: viewed, seen, shot: now.current, moved, ds, d, fwd, side, up: c.y - p.y, jump: !jumped.length && (moved - Math.abs(ds) > move || Math.abs(d) > turn) });
           prev = now;
@@ -92,7 +92,7 @@ export default async ({ page, args, log }) => {
       frames++;
       yaws.push({ t: frames / 30, yaw: f.yaw, cut: f.cut.length > 0 });
       for (const why of f.cut) events.push({ t: frames / 30, s: f.s, kind: "cut", why, shot: f.shot });
-      for (const why of f.view) events.push((glideOf = { t: frames / 30, s: f.s, kind: "view", why, shot: f.shot, seen: [], through: [] }));
+      for (const { why, left } of f.view) events.push((glideOf = { t: frames / 30, s: f.s, kind: "view", why, left, shot: f.shot, seen: [], through: [] }));
       // (What it showed on the way there.)
       const st = f.seen;
       if (st && glideOf) glideOf.seen.push([st.crowded > 0.4 && "crowns", st.nearBig > 0 && "fading", st.nearLand > 0.55 && "land", st.partyIn < 0.5 && "party out", st.hidden > 0.6 && "party hidden"].filter(Boolean));
@@ -159,14 +159,18 @@ export default async ({ page, args, log }) => {
     jumps = events.filter((e) => e.kind === "jump"),
     byWhy = {};
   for (const c of views) byWhy[c.why] = (byWhy[c.why] ?? 0) + 1;
+  // (What made the view left poor, when it was.)
+  const byLeft = {};
+  for (const c of views) for (const w of c.left ? c.left.split(", ") : ["fine"]) byLeft[w] = (byLeft[w] ?? 0) + 1;
   const changes = events.filter((e) => e.kind !== "jump" && e.kind !== "whip"),
     gaps = changes.slice(1).map((c, i) => c.t - changes[i].t).sort((a, b) => a - b),
     close = gaps.filter((g) => g < gap).length;
   log(`${(dist / 1000).toFixed(1)} km from ${from} m at ${speed}x (${mode}): ${(mins * 60).toFixed(0)} s watched`);
   log(`  new views ${views.length} (${(views.length / mins).toFixed(1)} a minute): ${Object.entries(byWhy).map(([k, n]) => `${k} ${n}`).join(", ") || "none"}; cuts ${cuts.length}${cuts.length ? ` (${cuts.map((c) => c.why).join(", ")})` : ""}`);
+  if (views.length) log(`  the views left: ${Object.entries(byLeft).map(([k, n]) => `${k} ${n}`).join(", ")}`);
   if (gaps.length) log(`  between views: shortest ${gaps[0].toFixed(1)} s, median ${gaps[gaps.length >> 1].toFixed(1)} s; ${close} under ${gap} s`);
   log(`  jumps ${jumps.length} (${(jumps.length / mins).toFixed(1)} a minute), whips ${whips} (${(whips / mins).toFixed(1)} a minute); the fastest glide ${fastM.toFixed(0)} m/s ${fastAt ?? ""} and ${fastD.toFixed(0)} degrees/s watched`);
   log(`  glides through: ${through.length} of ${views.length}${through.length ? ` (${through.map((e) => `${e.s.toFixed(0)} m ${e.why}: ${e.through.join(", ")}`).join("; ")})` : ""}`);
-  for (const e of events.slice(0, Number(args.show ?? 20))) log(`    ${e.t.toFixed(1).padStart(6)} s  ${e.s === null ? "" : `${e.s.toFixed(0)} m`.padEnd(8)} ${e.kind.padEnd(5)} ${e.why}${e.shot ? ` (${e.shot})` : ""}${e.through?.length ? `, through ${e.through.join(", ")}` : ""}`);
-  return { ok: close === 0 && cuts.length === 0 && jumps.length === 0 && whips === 0 && through.length === 0, secs: +(mins * 60).toFixed(0), views: views.length, perMin: +(views.length / mins).toFixed(1), cuts: cuts.length, close, jumps: jumps.length, whips, through: through.length, fastest: { m: +fastM.toFixed(1), deg: +fastD.toFixed(1) }, byWhy };
+  for (const e of events.slice(0, Number(args.show ?? 20))) log(`    ${e.t.toFixed(1).padStart(6)} s  ${e.s === null ? "" : `${e.s.toFixed(0)} m`.padEnd(8)} ${e.kind.padEnd(5)} ${e.why}${e.shot ? ` (${e.shot})` : ""}${e.left ? ` [left: ${e.left}]` : ""}${e.through?.length ? `, through ${e.through.join(", ")}` : ""}`);
+  return { ok: close === 0 && cuts.length === 0 && jumps.length === 0 && whips === 0 && through.length === 0, secs: +(mins * 60).toFixed(0), views: views.length, perMin: +(views.length / mins).toFixed(1), cuts: cuts.length, close, jumps: jumps.length, whips, through: through.length, byLeft, fastest: { m: +fastM.toFixed(1), deg: +fastD.toFixed(1) }, byWhy };
 };
