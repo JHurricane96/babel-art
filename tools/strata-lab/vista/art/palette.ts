@@ -54,38 +54,3 @@ export function spriteRamp(base: number[]): number[][] {
 }
 /** A ramp from a colour written as #rrggbb. */
 export const rampHex = (c: string) => spriteRamp(hex(c));
-
-let rockTies = false;
-/** Use `rockColour` (the studio, Vista's ?art). Off, Vista's rocks keep the colours they have: the
- * rocks in the world were approved in those, and a change to them is the owner's to take. */
-export const useRockColour = (on: boolean) => void (rockTies = on);
-/** How each kind of stone weathers: the colour its older faces turn toward, and how far. */
-const WEATHERS: Record<string, [string, number]> = {
-  granite: ["#8a7c70", 0.3], // greyed and iron-stained
-  sandstone: ["#8a5a3c", 0.28], // desert varnish: darker and redder
-  limestone: ["#9a9c98", 0.34], // fresh it is cream; rain turns it grey
-  basalt: ["#6a5648", 0.3], // rusts brown
-  shale: ["#7a6c5a", 0.26], // ochre along its partings
-};
-const mixHex = (a: string, b: string, t: number) => {
-  const A = oklab(hex(a)),
-    B = oklab(hex(b)),
-    c = srgb(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t);
-  return "#" + c.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
-};
-/**
- * The two colours a rock is drawn in where it lies (each rock takes one): its bedrock's own colour
- * tied a little toward the earth of its biome, as dust and staining tie a rock to its ground, and
- * that colour weathered as its kind of stone weathers. Lightness is the bedrock's: only the hue
- * leans, so a pale limestone stays pale on dark earth.
- */
-export function rockColour(bedrock: { name: string; hex: string; lithology: string }, place: { biome: string; zone: number; grass: string; earth: string; ground: string }): [string, string] | undefined {
-  if (!rockTies) return undefined;
-  const own = oklab(hex(bedrock.hex)),
-    earth = oklab(hex(place.earth)),
-    t = 0.16,
-    tied = srgb(own[0], own[1] + (earth[1] - own[1]) * t, own[2] + (earth[2] - own[2]) * t),
-    fresh = "#" + tied.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join(""),
-    [to, far] = WEATHERS[bedrock.lithology] ?? WEATHERS.granite;
-  return [fresh, mixHex(fresh, to, far)];
-}
