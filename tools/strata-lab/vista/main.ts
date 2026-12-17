@@ -1023,7 +1023,8 @@ function updateCamera(dt: number) {
       bz = T.z,
       ty = T.y + glideLift(Math.hypot(L.x - cam.x, L.z - cam.z));
     // (Gliding to a new view, eased and no faster than 25 m/s watched across and 10 up or down: the
-    // glide into Trail from Follow's spot 160 m back went at over 60 m/s.)
+    // glide into Trail from Follow's spot 160 m back went at over 60 m/s. Paused, no time passes
+    // and the camera stays: the limit was a step over the time, 0 / 0, and the camera was lost.)
     const gliding = watched - viewAt < GLIDE_S;
     if (snap) Object.assign(cam, { x: bx, z: bz, y: ty });
     else {
@@ -1031,10 +1032,11 @@ function updateCamera(dt: number) {
         gx = (bx - cam.x - carry.x) * k,
         gz = (bz - cam.z - carry.z) * k,
         gy = (ty - cam.y - carry.y) * ease(dtw, gliding ? 3 : 2),
-        over = gliding ? Math.max(1, Math.hypot(gx, gz) / (25 * dtw)) : 1;
+        across = Math.hypot(gx, gz),
+        over = gliding && across > 25 * dtw ? across / (25 * dtw) : 1;
       cam.x += carry.x + gx / over;
       cam.z += carry.z + gz / over;
-      cam.y += carry.y + gy / (gliding ? Math.max(1, Math.abs(gy) / (10 * dtw)) : 1);
+      cam.y += carry.y + (gliding ? Math.max(-10 * dtw, Math.min(10 * dtw, gy)) : gy);
     }
     // Looking as trailSpot looks from its spot; but far from it (gliding there), at the party from
     // where the camera is, as trailSpot would there (looking from the spot it was going to, it lost
@@ -2954,6 +2956,14 @@ function frame(now: number, forced = -1) {
   }
   stream();
   updateCamera(dt);
+  // (Should the camera ever be lost, not a number, the frame would be blank from then on: cut to
+  // its view again, and say so, for the checks: a cut "camera lost".)
+  if (![cam.x, cam.y, cam.z, cam.yaw].every(Number.isFinite)) {
+    console.error("Vista: the camera was lost (not a number); cut back to its view");
+    Object.assign(cam, lastRc);
+    cut("camera lost");
+    updateCamera(0);
+  }
   const rc = renderCamera();
   const visTrees = cullTrees(rc);
   if (visTrees && treesList) {

@@ -29,7 +29,8 @@ The owner judges look and feel; bugs should not reach them. For any change to wh
 - **Run the checks that apply:** `walk` for sprites, and `ground` or `pops` for the world. Anything
   that changes what is drawn where also gets `blinks` (sprites coming and going as the walk goes
   on, at 6x and 30x): stills never show a pop. Anything that moves the camera gets `underground`
-  (the camera inside the land, every frame, every mode and speed), `camera` and `cuts`.
+  (the camera inside the land, every frame, every mode and speed), `camera`, `cuts` and `pause`
+  (pause and play mid-glide).
 - **Check the day the owner will see.** The page shows today's world, a new one every day, so
   before publishing a preview run `underground` and `blinks` on today's (`seed=YYYYMMDD`) as well
   as the pinned day: bugs that the pinned day's land never triggers show up on someone else's.
