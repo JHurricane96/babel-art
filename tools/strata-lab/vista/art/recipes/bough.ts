@@ -1337,7 +1337,10 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         // then one, with a narrow leaf standing off it now to one side, now the other.
         // (Not darker and darker down its length: a curtain shaded top to bottom is a gradient
         // with a flat band at its foot. Each strand keeps about one tone, its own.)
-        const f = 0.62 + own * 2.2 - 0.22 * t;
+        // (Proposed, `willowDeep`: every third strand hangs deeper in the curtain, in its shade.
+        // Tried on 16 Dec and withdrawn: in the world it did not lift the far-off veil. Kept as a
+        // switch so the owner can see the two side by side.)
+        const f = 0.62 + own * 2.2 - 0.22 * t - (PROPOSED.willowDeep && (k + bi) % 3 === 0 ? 0.36 : 0);
         dabs.unshift({ x: dx, y: sy + len * t, f, u: lx / b.w });
         if (t < 0.75) dabs.unshift({ x: dx + u1, y: sy + len * t, f: f - 0.1, u: lx / b.w });
         if (t < 0.35) dabs.unshift({ x: dx - u1, y: sy + len * t, f: f + 0.05, u: lx / b.w });

@@ -402,6 +402,59 @@ The thirteen kinds held back on my call, and the birch's lean. Fixes batched, on
     from the acacias round them. Not seen close. Umbels: the meadow at the pinned day's place 4
     was a clean frame to the tester; I did not pick the umbels out in it.
 
+### Owner, 17 Dec: "we need to try to decrease token usage quite a bit" (the reviewers' cost)
+
+- **What a blind reviewer costs is its set-up, not its model.** The round 6 tree set (eight
+  pictures and six small strips, brief unchanged) was scored again by pairs of reviewers:
+
+  | Reviewer | Tokens a run | Mean against round 6's pair (Fable, high) | Over the bar of 6 |
+  | --- | --- | --- | --- |
+  | Round 6 (general-purpose agent, Fable high) | about 73k | (the yardstick) | birch, baobab, acacia |
+  | general-purpose, Fable medium | 72k | +0.5 | those, and Joshua tree, cypress |
+  | general-purpose, Opus medium | 74k | -0.25 | baobab, acacia (birch 5.5) |
+  | general-purpose, Sonnet medium | 71k | +1.4 | all eight |
+  | read-only agent, Opus medium | 17k | -0.1 (birch 6, baobab 6, poplar 5, fan palm 4.5, Joshua tree 6, acacia 7.25, cypress 4, juniper 5) | birch, baobab, Joshua tree, acacia |
+
+  The fourteen pictures are about 5k tokens. The rest of the 72k was the general-purpose agent's
+  own tools and instructions, read on every turn. An agent that can only read pictures does the
+  same job for a quarter.
+- **Sonnet is not usable against a fixed bar:** it found the faults (the poplar's black blocks at
+  12 px, the birch's dark foot) but scored everything 0.5 to 2.5 points higher and flattened the
+  ranking (cypress third, where every other reviewer had it fifth to eighth).
+- **From now on:** blind reviewers run as `sprite-reviewer` (`.claude/agents/sprite-reviewer.md`,
+  read-only, Opus at medium effort), two a set, brief unchanged. In a session started before that
+  file existed the agent is not listed; there, the `vista-tester` agent with the brief and one line
+  saying that this time it does score gives the same cost.
+- **The defect tester** (same comparison the day before, one run each on the round 6 lookbooks):
+  Fable high about 96k tokens, Fable medium 55k and missed only the striped larch, Opus and Sonnet
+  medium 39k and missed more. None invented a defect.
+- **Faults the eight extra reviews agreed on** (for the next pass; nothing changed for them):
+  the birch's foot is a dark wedge like a rock (all eight); the baobab's trunk is cut flat at the
+  ground and shaded in two flat tones (seven); the fan palm's fans float clear of their stalks (seven)
+  and the four are near copies (six); the three column trees share one noisy fill and cannot be told
+  apart (five); the Joshua tree's dark stubs poke through its tufts (six).
+
+### 17 Dec: the willow's darker strands as a switch, and drawings above 256 px
+
+- **The willow.** The owner (through the lead) asked to see the approved willow and the darker
+  strands side by side. The withdrawn change is back as a switch, `PROPOSED.willowDeep`, off: with
+  it off every kind's drawing is the same as before (hash of all tree kinds). The pair is on the
+  willow's card and in `studio/review/willow-deep.png`: on its own at 128, 72, 48 and 24 px, and
+  in the world on the pinned day at places 4 and 6 (willows 73 to 198 m off), the same frames.
+  Measured again over five willows: mean brightness falls by about 1.2 in 255. It does not cure
+  the veil. To shoot the world with a switch on: set it in `PROPOSED`, run the lookbook, set it
+  back, and hash the kinds.
+- **Asked by the lead: is `draw(H)` safe up to 1024 px?** Every tree and shrub draws in one piece
+  at 512 and 1024 px with no error. A tree takes 0.2 to 0.8 s at 1024 px in Node (shrubs 1.1 and
+  1.6 s), about four times its 256 px time. Two limits:
+  - **The tree fern breaks above 512 px:** at 1024 its fronds lose their leaflets and become bare
+    ribs (cover falls from 0.27 to 0.18). Not fixed yet.
+  - **A bigger drawing is not a finer one.** Everything is sized in units of H/128, so at 1024 px
+    a leaf dab is an 8 px square while limbs and the edges of masses are smooth at full
+    resolution: two grains in one picture, and no more detail than the 256 px drawing enlarged
+    four times. Whether near trees should be the 256 px drawing in bigger pixels or a new, finer
+    drawing is a question of look, for the owner.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
