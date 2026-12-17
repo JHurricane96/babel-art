@@ -487,14 +487,16 @@ export function groundKind(x: number, z: number, h: number, slope: number, b: nu
   const k = kindOf(x, z, h, slope, b);
   return [k, GK.forest];
 }
-/** What the last kindOf() call learnt besides the kind: how dense the woods are (0..1). */
-export const GK = { forest: 0 };
+/** What the last kindOf() call learnt besides the kind: how dense the woods are (0..1), and
+ * outside them, how near their edge (1 at it, 0 some tens of metres out, and away from woods). */
+export const GK = { forest: 0, edge: 0 };
 /** What kind of ground a point is (and in GK, how dense its woods): groundKind without the array. */
 export function kindOf(x: number, z: number, h: number, slope: number, b: number): number {
   const look = BIOME_DEFS[b],
     zone = look.zone,
     nz5 = vnoise(x / 180, z / 180, 5);
   GK.forest = 0;
+  GK.edge = 0;
   if (look.ground === "snow") return slope > 0.6 ? KIND.ROCK : slope > 0.35 && nz5 > 0.55 ? KIND.SCREE : KIND.SNOW;
   if (slope > 0.95) return KIND.ROCK;
   if (look.ground === "rock") return slope > 0.5 ? KIND.ROCK : KIND.SCREE;
@@ -512,6 +514,8 @@ export function kindOf(x: number, z: number, h: number, slope: number, b: number
       GK.forest = smooth(thr, thr + 0.1, fm);
       return conifer ? KIND.CONIFER : KIND.FOREST;
     }
+    // (Just outside, trees thin out into the open: grids.ts.)
+    GK.edge = smooth(thr - 0.08, thr, fm);
   }
   if (look.ground === "sand") return KIND.SAND;
   return zone === ZONE.ALPINE || zone === ZONE.TUNDRA || (zone === ZONE.ICE && nz5 > 0.3) ? KIND.ALPINE : KIND.GRASS;
