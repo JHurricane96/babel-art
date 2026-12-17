@@ -330,8 +330,8 @@ vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
   }
   if ((re & 0x8000u) != 0u) {
     ramp += int(seed & 15u);
-    // About one broadleaf in ten turning: some of its cells, all in one shade (a larch all of it,
-    // gold).
+    // About one broadleaf in ten turning: some of its cells, all in one shade (a larch or willow all
+    // of it, gold).
     if (m == 11u && (re & 0x4000u) != 0u && ((seed >> 8) & 255u) < 26u) {
       float a = 0.15 + float((seed >> 16) & 255u) / 255.0 * 0.35;
       if ((re & 0x1000u) != 0u) ramp = uAutumn0;

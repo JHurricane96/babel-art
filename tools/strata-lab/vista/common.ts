@@ -150,8 +150,8 @@ export const KIND = {
 export const KIND_COUNT = 12;
 
 /** The trees Vista draws (trees.ts): heights in metres, how many drawings, leaf and bark colours,
- * whether the leaves turn in autumn (a few clumps, or "whole": the larch, whose clumps are its tiers
- * of boughs, so turning some would stripe it; it turns all over, gold). Slot names are `${name} ${drawing}`, so a name is one word.
+ * whether the leaves turn in autumn (a few clumps, or "whole": the larch and the willow, whose clumps
+ * are tiers or hanging boughs, so turning some would stripe them; they turn all over, gold). Slot names are `${name} ${drawing}`, so a name is one word.
  * The common forest trees have six drawings each, so a wood of one kind does not repeat itself. */
 export const TREE_KINDS: { name: string; h: [number, number]; n: number; leaf: string; bark: string; turns?: true | "whole" }[] = [
   { name: "oak", h: [13, 21], n: 6, leaf: "#4a7428", bark: "#5a4636", turns: true },
@@ -169,7 +169,7 @@ export const TREE_KINDS: { name: string; h: [number, number]; n: number; leaf: s
   { name: "juniper", h: [3, 7], n: 3, leaf: "#3f5c44", bark: "#6a4a38" },
   { name: "cypress", h: [12, 22], n: 2, leaf: "#2c4a2e", bark: "#5a4636" },
   { name: "poplar", h: [18, 30], n: 6, leaf: "#5e8a30", bark: "#8a8478", turns: true },
-  { name: "willow", h: [9, 15], n: 2, leaf: "#7a9a3a", bark: "#5e5040", turns: true },
+  { name: "willow", h: [9, 15], n: 2, leaf: "#7a9a3a", bark: "#5e5040", turns: "whole" },
   { name: "olive", h: [4, 8], n: 2, leaf: "#7a8a5e", bark: "#6a6050" },
   { name: "baobab", h: [10, 18], n: 2, leaf: "#5a7a30", bark: "#9a8a7a" },
   { name: "joshua-tree", h: [4, 9], n: 2, leaf: "#6a7a3a", bark: "#6a5a48" },
