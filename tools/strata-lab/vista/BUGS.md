@@ -27,7 +27,10 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   close; canopy over two-thirds of the fast strip; crowns filling the frame after a seek into
   spruce forest on the other day. Round 5: pale blobs under the canopy at place 6 (both shots),
   the other day's place 2 close, and after its seek into spruce forest. The camera check flags the
-  same (place 6; on 20261210 at 4800 m, 10200 m and place 5, Larch ridge).
+  same (place 6; on 20261210 at 4800 m, 10200 m and place 5, Larch ridge). Round 15: on 20261202,
+  the fast strip (a crown in 8-10 px blocks over the bottom 40% of its third frame, the party only
+  its marker) and the seek strip (crowns over the right half, the party three white ghosts); the
+  camera check, the pinned day at 600 m (spruce) and 20261204 at 1200 m, 3000 m and place 8.
 - **The party hidden outside woods.** Behind a rock or among rubble, or just over a crest, the party
   shows as a marker and a pale blob, or a figure or two. Round 6: place 4 and 8 wide. Round 7: place
   5 wide (behind a big rock), place 8 wide (among rubble). Round 8: the same two, and the other
@@ -60,7 +63,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   flagged here was a sprite partly behind the land stepping a row behind it as the camera moves
   (the land's edge is smooth, the sprite on whole pixels): parallax, not a pop, and the check now
   says so. Left: one in 150 frames, a rubble 2 px tall 228 m off, 4 px wide, then 1 (alone, 2), at
-  place 7 on 20261127 (pops at=200900).
+  place 7 on 20261127 (pops at=200900). Round 15, at 1620 m on the same day: 5 in 150 frames,
+  rubble 2-3 px tall 197-249 m off from 5-6 px wide to 1-3, and a slab 306 m off from 6 to 3.
 - **Rocks and plants off the ground's colours.** Rock drawings take their bedrock's colour, more
   saturated than the ground drawn for the same rock: rust-orange rocks on tan red-bed ground,
   near-black rocks on pale ground. Leafy cover takes the land's leaf colour wherever it grows:
@@ -84,7 +88,10 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   place 7 close, its right half over the sea. Not mended by where rocks are put. Sunk into the
   slope, rocks went behind the ground in front wherever the slope faces the camera. Left out on
   steep slopes, scree went bare (both tried, round 14). Only the camera's view tells where the gap
-  shows: say, rows below a rock's foot in its own colours, which the ground in front hides.
+  shows: say, rows below a rock's foot in its own colours, which the ground in front hides. Round
+  15: on a slope facing the camera the level foot shows too, as a straight cut: two outcrops (4.3
+  and 4.7 m, drawn standing on a flat base of tilted beds) at the pinned day's place 7 close, 19 m
+  and 46 m off, end in a flat bottom edge across the slope and read as rocks cut off by a line.
 - **Floating white dashes.** Level 1 px white dashes with no stem, a white-flowered herb's old
   drawing. Round 11 (the artist's review): place 4 close. For the sprite art session.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
