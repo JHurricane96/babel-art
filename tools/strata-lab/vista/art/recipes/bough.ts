@@ -156,11 +156,11 @@ const LOOKS: Record<string, Look> = {
   shrub2: { leaf: "#4d7a30", bark: "greybark", aspect: 1.6, sprigs: [4, 3, 3, 6], drips: [1, 2, 2, 3], under: 0.36, air: false, dab: "fine", holes: 40, barkLight: 0.5 },
   // (Bush species, 17 Dec: each its own build, leaf and colours. See BUILD.)
   gorse: { leaf: "#38562a", bark: "greybark", aspect: 2.1, sprigs: [6, 4, 3.5, 8], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "needle", holes: 60, lift: 0.2, bloom: "#f2c81c", barkLight: 0.5, thin: true },
-  mastic: { leaf: "#46592f", bark: "cane", aspect: 2.4, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.4, air: false, holes: 90, bloom: "#a8302a", barkLight: 0.6, thin: true },
+  mastic: { leaf: "#46592f", bark: "cane", aspect: 2.4, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.3, air: false, holes: 90, lift: 0.3, bloom: "#b4322a", shadeDeep: 1, barkLight: 0.6, thin: true },
   lavender: { leaf: "#8d9b84", bark: "sagestem", aspect: 2.2, sprigs: [3, 3, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "fine", holes: 60, lift: 0.3, bloom: "#8a6ad0", shadeDeep: 1, open: true, barkLight: 0.9},
   rabbitbrush: { leaf: "#94a070", bark: "thornbark", aspect: 1.9, sprigs: [4, 3, 3, 6], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "fine", holes: 40, lift: 0.3, bloom: "#ecc22c", shadeDeep: 1, barkLight: 0.8, thin: true },
   thornbush: { leaf: "#74865a", bark: "thornbark", aspect: 2.0, sprigs: [1, 2, 1.5, 3], drips: [0, 1, 1, 2], under: 0.25, air: true, dab: "fine", holes: 6, lift: 0.3, barkLight: 0.9 },
-  "dwarf-birch": { leaf: "#6f9438", bark: "darktwig", aspect: 2.6, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: true, up: true, holes: 10, lift: 0.25, barkLight: 0.7 },
+  "dwarf-birch": { leaf: "#6a8a3a", bark: "darktwig", aspect: 2.6, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, holes: 160, lift: 0.25, barkLight: 0.7 },
   "mountain-pine": { leaf: "#2c4a30", bark: "pinebark", aspect: 2.3, sprigs: [5, 4, 3, 6.5], drips: [0, 1, 1, 2], under: 0.35, air: false, up: true, dab: "needle", holes: 40, lift: 0.26, barkLight: 0.6 },
   bramble: { leaf: "#3d6a30", bark: "cane", aspect: 2.5, sprigs: [2, 3, 2, 4.5], drips: [1, 2, 2, 3.5], under: 0.35, air: false, holes: 140, bloom: "#f4e4ec", barkLight: 0.8, thin: true },
   lantana: { leaf: "#4c8636", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [1, 2, 2, 3], under: 0.4, air: false, dab: "broad", holes: 60, bloom: "#f2743c", barkLight: 0.5, thin: true },
@@ -999,7 +999,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
     for (const L of lobes) {
       const i0 = k.boughs.length;
       bushy(k, { stems: [0, 0], wide: [L.wide, 0], tall: [L.tall, 0], n: [Math.round(46 * (0.4 + 0.6 * L.tall)), 8], w: [0.055, 0.03], flat: 1.3, rmin: 0.25, fill: 4, twigs: false, tilt: 0.5, jit: 0.7, spread: 1.3, ground: 0.935, rag: 0.04 }, { dx: L.dx, s: 1 });
-      onTops(k, i0, [0.5, 0.32, 0.18][variant % 3], [4, 4], [1.15, 0.5], 1, undefined, true);
+      onTops(k, i0, [0.42, 0.32, 0.24][variant % 3], [4, 4], [1.15, 0.5], 1, undefined, true);
     }
   },
   // Mastic: dense dark domes of leathery leaves, two or three grown into one, shut to the ground;
@@ -1015,7 +1015,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
     for (const L of lobes) {
       const i0 = k.boughs.length;
       bushy(k, { stems: [0, 0], wide: [L.wide, 0], tall: [L.tall, 0], n: [Math.round(34 * (0.45 + 0.55 * L.tall)), 8], w: [0.12, 0.05], rmin: 0.2, fill: 5, twigs: false, jit: 0.5, ground: 0.935, rag: 0.035 }, { dx: L.dx, s: 1 });
-      onTops(k, i0, [0.24, 0.13, 0.06][variant % 3], [4, 4], [1.05, 0.4], 0.6, undefined, true);
+      onTops(k, i0, [0.36, 0.27, 0.2][variant % 3], [4, 4], [1.1, 0.4], 0.7, undefined, true);
     }
   },
   // Lavender: a low grey-green cushion, and standing out of it all over, on bare thin stalks of
@@ -1045,7 +1045,9 @@ const BUILD: Record<string, (k: Kit) => void> = {
       // (The stalk stops where its flower starts: seen through the flower it is a burnt match.)
       curve(p0, at(p0, c, p1, t0 * 0.5), at(p0, c, p1, t0), 4, 0.55 * u, 0.45 * u, z);
       // (The spike: whorls of flower up the last part of the stalk, touching, thickest at its middle.)
-      for (let j = 0, m = 9 + Math.floor(R() * 5); j < m; j++) {
+      // (Close enough to touch at every size: whorls apart are beads on a wire, and at some sizes
+      // loose pieces, which are dropped, so the spike would end short there.)
+      for (let j = 0, m = Math.max(9, Math.ceil(((1 - t0) * len) / (1.3 * u))); j < m; j++) {
         const sp = j / (m - 1),
           q = at(p0, c, p1, t0 + (1 - t0) * sp);
         bloom(q[0] + (R() - 0.5) * 0.5 * u, q[1], (0.95 + 0.8 * Math.sin(Math.PI * (0.1 + 0.78 * sp))) * u);
@@ -1059,7 +1061,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
       side = R() < 0.5 ? -1 : 1,
       lobes = [
         { dx: -side * (0.1 + 0.06 * R()), wide: 0.48 + 0.08 * R(), tall: 0.86 + 0.05 * R(), n: 44 },
-        { dx: side * (0.4 + 0.1 * R()), wide: 0.3 + 0.06 * R(), tall: 0.5 + 0.16 * R(), n: 20 },
+        { dx: side * (0.3 + 0.08 * R()), wide: 0.34 + 0.06 * R(), tall: 0.58 + 0.14 * R(), n: 22 },
       ];
     for (const L of lobes) {
       const i0 = k.boughs.length,
@@ -1137,70 +1139,59 @@ const BUILD: Record<string, (k: Kit) => void> = {
       }
     }
   },
-  // Dwarf birch: a low thicket: a mat of small bright leaves on the ground, and standing out of
-  // it all along, wiry dark shoots of every height, leaning this way and that, with short side
-  // twigs and a tuft of round leaves on each; daylight between the shoots.
+  // Dwarf birch: a low mat of small round leaves, two or three mounds run together, wider than
+  // tall; short wiry shoots stand out of it all over, leafy to their tips.
   "dwarf-birch"(k) {
     const { R, H, cx, curve, at, bough } = k,
-      tw = (0.01 + 0.003 * R()) * H,
-      ns = 13 + Math.floor(R() * 5),
-      half = (0.78 + 0.16 * R()) * H,
-      peak = (R() - 0.5) * 0.8, // where along it the thicket stands tallest
-      pad = (x: number, y: number, z: number, tilt: number, w: number) => bough(x, y, z, tilt, w * H, w * H * (0.55 + 0.15 * R()));
-    // (The mat: a low mound of leaves in front of the shoots' feet, deepest under the tall ones.
-    // Shoots bare to the ground are a row of saplings.)
-    bushy(k, { stems: [0, 0], wide: [(half / H) * 0.62, 0], tall: [0.4, 0.06], n: [26, 6], w: [0.06, 0.03], rmin: 0.25, fill: 4, twigs: false, tilt: 0.45, jit: 0.9, flat: 1.1, ground: 0.935, rag: 0.03 }, { dx: peak * 0.3, s: 1 });
-    bushy(k, { stems: [0, 0], wide: [(half / H) * 0.42, 0], tall: [0.24, 0.06], n: [12, 4], w: [0.06, 0.03], rmin: 0.25, fill: 3, twigs: false, tilt: 0.45, jit: 0.9, flat: 1.1, ground: 0.935, rag: 0.03 }, { dx: -Math.sign(peak || 1) * (half / H) * 0.55, s: 1 });
-    for (let i = 0; i < ns; i++) {
-      const a = ((i + 0.5 + 0.7 * (R() - 0.5)) / ns - 0.5) * 2,
-        foot: P2 = [cx + a * half * 0.72, H * 0.94],
-        tall = H * (0.34 + 0.56 * Math.max(0, 1 - Math.abs(a - peak) * 0.75) * (0.55 + 0.45 * R())),
-        lean = a * 0.35 + (R() - 0.5) * 0.7,
-        end: P2 = [foot[0] + Math.sin(lean) * tall, foot[1] - Math.cos(lean) * tall],
-        c: P2 = [foot[0] + (end[0] - foot[0]) * 0.3 + (R() - 0.5) * 0.12 * H, (foot[1] + end[1]) / 2],
-        z = (i % 2 ? 0.5 : -0.5) * (0.3 + 0.7 * R());
-      curve(foot, c, end, 6, tw, tw * 0.4, -3 + 0.1 * i);
-      pad(end[0], end[1] - 0.01 * H, z, lean * 0.3, 0.05 + 0.02 * R());
-      for (let t = 0.32 + 0.12 * R(), j = 0; t < 0.97; t += 0.12 + 0.1 * R(), j++) {
-        // (Side twigs, one side then the other, each up and a little out; a tuft at its end and
-        // one half way, touching the twig.)
-        const o = at(foot, c, end, t),
-          sd = j % 2 ? 1 : -1,
-          len = (0.06 + 0.08 * R()) * H * (1.1 - 0.4 * t),
-          ang = lean * 0.6 + sd * (0.5 + 0.5 * R()),
-          te: P2 = [o[0] + Math.sin(ang) * len, o[1] - Math.cos(ang) * len],
-          tz = z + (R() - 0.5) * 0.6;
-        curve(o, [(o[0] + te[0]) / 2, (o[1] + te[1]) / 2], te, 2, tw * 0.5, tw * 0.3, tz - 0.05);
-        pad(te[0], te[1] - 0.008 * H, tz, ang * 0.3, 0.042 + 0.028 * R());
-        if (R() < 0.7) pad((o[0] + te[0]) / 2 + sd * 0.01 * H, (o[1] + te[1]) / 2, tz - 0.1, ang * 0.3, 0.036 + 0.02 * R());
+      tw = (0.008 + 0.002 * R()) * H,
+      side = R() < 0.5 ? -1 : 1,
+      lobes = [
+        { dx: -side * (0.1 + 0.1 * R()), wide: 0.6 + 0.1 * R(), tall: 0.6 + 0.1 * R(), n: 40 },
+        { dx: side * (0.48 + 0.12 * R()), wide: 0.4 + 0.08 * R(), tall: 0.38 + 0.12 * R(), n: 20 },
+      ];
+    if (R() < 0.6) lobes.push({ dx: -side * (0.66 + 0.08 * R()), wide: 0.26 + 0.06 * R(), tall: 0.26 + 0.08 * R(), n: 12 });
+    for (const L of lobes) {
+      bushy(k, { stems: [0, 0], wide: [L.wide, 0], tall: [L.tall, 0], n: [L.n, 6], w: [0.05, 0.025], rmin: 0.25, fill: 5, twigs: false, tilt: 0.4, jit: 0.9, flat: 1.15, ground: 0.935, rag: 0.035 }, { dx: L.dx, s: 1 });
+      // (Shoots: short wiry twigs standing out of the mat, each from inside it, small round
+      // leaves close along it to its tip. None comes from the ground on a bare leg.)
+      const x0 = cx + L.dx * H;
+      for (let i = 0, m = Math.round(L.n / 5) + Math.floor(R() * 3); i < m; i++) {
+        const a = (R() - 0.5) * 2 * 1.0,
+          r0 = 0.7 + 0.2 * R(),
+          p0: P2 = [x0 + Math.sin(a) * L.wide * H * r0, H * 0.95 - Math.cos(a) * L.tall * H * r0],
+          len = (0.09 + 0.13 * R()) * H,
+          ang = a * 0.7 + (R() - 0.5) * 0.5,
+          p1: P2 = [p0[0] + Math.sin(ang) * len, p0[1] - Math.cos(ang) * len],
+          c: P2 = [(p0[0] + p1[0]) / 2 + (R() - 0.5) * 0.03 * H, (p0[1] + p1[1]) / 2],
+          z = 0.3 + 0.5 * R();
+        curve(p0, c, p1, 3, tw, tw * 0.6, z - 0.05);
+        for (let t = 0.3, j = 0; t <= 1.01; t += 0.235, j++) {
+          const q = at(p0, c, p1, Math.min(1, t)),
+            w = (0.034 + 0.016 * R()) * H * (1.1 - 0.25 * t);
+          bough(q[0] + (j % 2 ? 1 : -1) * 0.008 * H * (t < 0.99 ? 1 : 0), q[1] - 0.004 * H, z + 0.02 * j, ang * 0.3, w, w * (0.6 + 0.15 * R()));
+        }
       }
     }
   },
-  // A mountain pine: many stems from one foot, the outer ones lying out along the ground and
-  // turning up, each clothed in dark needles up its standing end, a blunt plume; the plumes of
-  // all heights, so its top is a row of blunt points with dark gaps between, over a dark body.
+  // A mountain pine: one low dark mass wider than tall, two or three mounds grown together, its
+  // shoots all swept upward; the top a row of blunt shoot tips of uneven height. No stem shows.
   "mountain-pine"(k) {
-    const { R, H, cx, curve, at, bough } = k,
-      tw = (0.019 + 0.004 * R()) * H,
-      ns = 8 + Math.floor(R() * 3),
-      skew = (R() - 0.5) * 0.6;
-    bushy(k, { stems: [0, 0], wide: [0.6, 0.1], tall: [0.56, 0.08], n: [18, 4], w: [0.09, 0.04], flat: 1.3, rmin: 0.3, fill: 5, twigs: false, tilt: 0.3, jit: 0.5, spread: 1.35, ground: 0.935, rag: 0.035 });
-    for (let i = 0; i < ns; i++) {
-      const a = ((i + 0.5 + 0.5 * (R() - 0.5)) / ns - 0.5) * 2,
-        out = Math.abs(a),
-        foot: P2 = [cx + a * 0.3 * H, H * 0.93],
-        end: P2 = [cx + a * (0.16 + 0.6 * out + 0.1 * R()) * H, H * (0.1 + 0.36 * out * out + 0.14 * R() + skew * a * 0.15)],
-        // (Out low, then up: the stem's end stands whatever way it set out.)
-        c: P2 = [end[0] - a * 0.04 * H, foot[1] - (0.04 + 0.1 * (1 - out)) * H],
-        z = (i % 2 ? 0.6 : -0.4) * (0.4 + 0.6 * R()),
-        w = (0.105 + 0.035 * R()) * H;
-      curve(foot, c, end, 8, tw * 0.9, tw * 0.45, -1.5 + 0.05 * i);
-      // (The plume: tufts close together all up the stem's standing end, touching, each narrower
-      // than the one under it, the top one a blunt point. No bare stem between them.)
-      for (let t = 0.5, j = 0; j < 6; j++, t += 0.1) {
-        const q = at(foot, c, end, Math.min(1, t)),
-          kk = 1 - 0.09 * j;
-        bough(q[0] + (R() - 0.5) * 0.02 * H, q[1] - 0.012 * H * j * 0.3, z + 0.04 * j, a * (0.3 - 0.04 * j), w * kk, w * (0.55 + 0.02 * j));
+    const { R, H, cx, bough } = k,
+      side = R() < 0.5 ? -1 : 1,
+      lobes = [
+        { dx: -side * (0.1 + 0.08 * R()), wide: 0.56 + 0.08 * R(), tall: 0.72 + 0.08 * R(), n: 40 },
+        { dx: side * (0.42 + 0.1 * R()), wide: 0.36 + 0.07 * R(), tall: 0.46 + 0.14 * R(), n: 22 },
+      ];
+    if (R() < 0.55) lobes.push({ dx: -side * (0.6 + 0.08 * R()), wide: 0.26 + 0.06 * R(), tall: 0.3 + 0.1 * R(), n: 12 });
+    for (const L of lobes) {
+      bushy(k, { stems: [0, 0], wide: [L.wide, 0], tall: [L.tall, 0], n: [L.n, 6], w: [0.075, 0.035], flat: 1.25, rmin: 0.25, fill: 5, twigs: false, tilt: -0.3, jit: 0.6, spread: 1.35, ground: 0.935, rag: 0.035 }, { dx: L.dx, s: 1 });
+      // (Shoot tips: small upright tufts half sunk in the mound's top edge, some standing a
+      // little prouder than others. Sunk in it, none has a stalk to stand on.)
+      for (let i = 0, m = Math.round(L.wide * 16) + Math.floor(R() * 3); i < m; i++) {
+        const a = ((i + R()) / m - 0.5) * 2 * 1.05,
+          r = 0.9 + 0.12 * R() * R(),
+          w = (0.045 + 0.02 * R()) * H;
+        bough(cx + L.dx * H + Math.sin(a) * L.wide * H * r, H * 0.95 - Math.cos(a) * L.tall * H * r, 0.2 + 0.5 * R(), a * 0.35, w, w * (1.15 + 0.35 * R()));
       }
     }
   },
@@ -1229,10 +1220,11 @@ const BUILD: Record<string, (k: Kit) => void> = {
         long = i < 2 ? 1 : 0.45 + 0.5 * R(),
         // (Low arches from its shoulders, landing just past its edge: a tall hoop standing clear
         // of the heap with the ground seen under it is a croquet hoop.)
-        p0: P2 = [cx + sd * (0.15 + 0.45 * R()) * wide * H, H * (0.95 - tall * (0.4 + 0.3 * R()))],
-        span = sd * (0.34 + 0.3 * R()) * wide * H * long,
+        p0: P2 = [cx + sd * (0.05 + 0.3 * R()) * wide * H, H * (0.95 - tall * (0.5 + 0.3 * R()))],
+        span = sd * (0.3 + 0.28 * R()) * wide * H * long,
         rise = (0.04 + 0.1 * R()) * H * long,
-        p1: P2 = [p0[0] + span, H * (0.9 + 0.04 * R())],
+        // (Its end comes down on the heap's flank, not out on the ground: no daylight under it.)
+        p1: P2 = [p0[0] + span, Math.min(H * 0.9, p0[1] + (0.1 + 0.2 * R()) * H)],
         // (The arch's top a third of the way out; the far side falls steeper.)
         c: P2 = [p0[0] + span * (0.5 + 0.2 * R()), p0[1] - rise * 2.2],
         z = i < 3 ? 0.8 : -0.5;
@@ -1293,7 +1285,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
         c: P2 = [cx + Math.sin(a) * plen * 0.2, foot[1] - plen * 0.62],
         z = (i % 2 ? 0.5 : -0.5) * (0.3 + R()),
         sd = a === 0 ? 1 : Math.sign(a) * (out < 0.25 && R() < 0.5 ? -1 : 1);
-      curve([foot[0] + a * 8 * u, foot[1] + 2 * u], c, top, 6, 1.8 * u, 1.1 * u, z > 0 ? 1 + 0.01 * i : -1 + 0.01 * i);
+      curve([foot[0] + a * 22 * u, foot[1] + 2 * u], [c[0] + a * 12 * u, c[1]], top, 6, 1.8 * u, 1.1 * u, z > 0 ? 1 + 0.01 * i : -1 + 0.01 * i);
       frond({ x: top[0], y: top[1], ang: sd * (1.9 + 0.7 * R() - 0.5 * out), len: (0.3 + 0.12 * R()) * H, droop: 0.15 + 0.3 * R(), z, leaf: 13 + 5 * R(), shape: "heart" });
     }
     // (Young leaves low at the foot, each side and in front: short stalks, small blades. The clump
@@ -1302,7 +1294,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
       const sd = i % 2 ? 1 : -1,
         x = cx + sd * (0.06 + 0.22 * R()) * H,
         top: P2 = [x, H * (0.62 + 0.16 * R())];
-      curve([foot[0] + sd * 5 * u, foot[1] + 2 * u], [(foot[0] + x) / 2, H * 0.8], top, 4, 1.5 * u, 0.9 * u, 2);
+      curve([foot[0] + sd * (10 + 14 * R()) * u, foot[1] + 2 * u], [(foot[0] + x) / 2 + sd * 6 * u, H * 0.8], top, 4, 1.5 * u, 0.9 * u, 2);
       frond({ x: top[0], y: top[1], ang: sd * (2.3 + 0.6 * R()), len: (0.17 + 0.07 * R()) * H, droop: 0.1, z: 0.95, leaf: 9 + 4 * R(), shape: "heart" });
     }
   },

@@ -24,7 +24,9 @@ export interface Recipe {
 // the same recipe (the same tree at any height for a seed), and shrunk only to the next one down.
 const SIZES = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 48, 64, 96, 128, 256];
 const tree = (kind: string): Recipe => ({ draw: (H, s, v) => boughTree(H, s, kind, { variant: v }), sizes: SIZES });
-const bush = (kind: string, top: number): Recipe => ({ draw: (H, s, v) => boughTree(H, s, kind, { variant: v }), sizes: [...SIZES.filter((h) => h < top && h !== 128), top] });
+// (`more`: extra heights to draw. A plant of thin spikes loses a tip when a drawing is shown much
+// smaller than it was made, so it is drawn at closer steps.)
+const bush = (kind: string, top: number, more: number[] = []): Recipe => ({ draw: (H, s, v) => boughTree(H, s, kind, { variant: v }), sizes: [...SIZES.filter((h) => h < top && h !== 128), ...more, top].sort((x, y) => x - y) });
 const LITHS: Lith[] = ["granite", "sandstone", "limestone", "basalt", "shale"],
   ROLES = ["stone", "boulder", "slab", "rubble", "erratic", "outcrop"] as const;
 export const RECIPES: Record<string, Recipe> = {
@@ -57,7 +59,7 @@ export const RECIPES: Record<string, Recipe> = {
   // ones to 96 px, the middling to 160, the tall to 256.
   gorse: bush("gorse", 160),
   mastic: bush("mastic", 256),
-  lavender: bush("lavender", 96),
+  lavender: bush("lavender", 96, [34, 38, 44, 56, 80]),
   rabbitbrush: bush("rabbitbrush", 160),
   thornbush: bush("thornbush", 256),
   "dwarf-birch": bush("dwarf-birch", 96),
