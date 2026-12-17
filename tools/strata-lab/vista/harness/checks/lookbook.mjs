@@ -91,6 +91,7 @@ export default async ({ page, args, log, out }) => {
       for (let k = 0; k < 20; k++) window.vista.step(1 / 30, false);
     });
   };
+  let lastShown = null;
   const shoot = async (name, note0) => {
     const r = await page.evaluate(() => {
       const v = window.vista;
@@ -102,9 +103,14 @@ export default async ({ page, args, log, out }) => {
     });
     // (Still building the land after a seek: the page holds its last frame, under a loading note.)
     const note = r.arriving ? `${note0}; the land there still being built: the page shows its last frame and "Building the land…"` : note0;
-    const raw = Buffer.from(r.b64, "base64"),
-      img = new Uint8Array(W * H * 4);
+    const raw = Buffer.from(r.b64, "base64");
+    let img = new Uint8Array(W * H * 4);
     for (let y = 0; y < H; y++) img.set(raw.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+    // (The page draws nothing then: what is on its canvas is whatever was drawn last, here the ID
+    // pass of the shot before when ids=1, sprites in flat colours. A viewer sees the last frame
+    // shown: the last shot's.)
+    if (r.arriving && lastShown) img = lastShown.slice();
+    else lastShown = img;
     const fg = new Uint8Array(FG[2] * FG[3] * 4);
     for (let y = 0; y < FG[3]; y++) fg.set(img.subarray(((FG[1] + y) * W + FG[0]) * 4, ((FG[1] + y) * W + FG[0] + FG[2]) * 4), y * FG[2] * 4);
     const file = `${String(shots.length + 1).padStart(2, "0")}-${name}.png`,
@@ -114,9 +120,10 @@ export default async ({ page, args, log, out }) => {
     // (ids=1: what stands where in the shot, trees and ground cover, one sprite a line, the
     // largest first: its name, tree or cover, how far (m), how tall (m), its box on the shot (left,
     // top, right, bottom, in the shot's pixels) and how many pixels show. Only sprites showing
-    // idsMin pixels or more (default 16); ids=saguaro,barrel keeps only those kinds.)
+    // idsMin pixels or more (default 16); ids=saguaro,barrel keeps only those kinds. None for a
+    // shot of the frame held while the land is built: nothing was drawn for it.)
     let ids;
-    if (args.ids) {
+    if (args.ids && !r.arriving) {
       ids = file.replace(".png", "-ids.tsv");
       const kinds = /^(1|true)$/.test(String(args.ids)) ? null : String(args.ids).split(","),
         min = Number(args.idsMin ?? 16);

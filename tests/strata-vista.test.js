@@ -113,19 +113,23 @@ test("vista packs: every height has an image, spans grow by whole rows, parts st
     const slot = defs.findIndex((d) => d.name === name),
       p = packSlot(slot, defs[slot]),
       pl = p.plan;
-    // Exact images up to E, the span from E + 1, parts from T, to K.
+    // Exact images up to E, spans from E + 1 (each from the height after the last; a recipe drawn
+    // at several sizes has one from each), parts from T, to K.
     assert.equal(p.exact.length, pl.E, `${name}: an image for each small height`);
+    const first = p.spans[0],
+      top = p.spans[p.spans.length - 1];
+    for (let i = 1; i < p.spans.length; i++) assert.equal(p.spans[i].h0, p.spans[i - 1].h1 + 1, `${name}: span ${i} starts the height after the last ends`);
     if (pl.T) {
-      assert.equal(p.span.h0, pl.E + 1);
-      assert.equal(p.span.h1, pl.T - 1, `${name}: the span runs up to where parts take over`);
+      assert.equal(first.h0, pl.E + 1);
+      assert.equal(top.h1, pl.T - 1, `${name}: the spans run up to where parts take over`);
       assert.ok(p.parts.length > 10 && p.parts.length < 400, `${name}: ${p.parts.length} parts`);
-    } else if (pl.K > pl.E) assert.deepEqual([p.span.h0, p.span.h1], [pl.E + 1, pl.K], `${name}: the span runs to K`);
+    } else if (pl.K > pl.E) assert.deepEqual([first.h0, top.h1], [pl.E + 1, pl.K], `${name}: the spans run to K`);
     // A span: each height keeps every row it kept below, and rows in proportion to its height (the
-    // drawing stands for N px whatever its own height): a pixel more of sprite puts back about as
-    // many rows as the drawing has per pixel (one, for a drawing as tall as it stands for).
-    if (p.span) {
-      const sp = p.span,
-        k = sp.pic.h / (pl.T || pl.N),
+    // drawing stands for a height whatever its own: a tree's, T px, where the parts take over;
+    // anything else's, the span's last): a pixel more of sprite puts back about as many rows as the
+    // drawing has per pixel (one, for a drawing as tall as it stands for).
+    for (const sp of p.spans) {
+      const k = sp.pic.h / (pl.T || sp.h1),
         rowsAt = (H) => {
           const o = (H - sp.h0) * 6;
           return new Set(sp.rows.subarray(sp.per[o], sp.per[o] + sp.per[o + 2]));
@@ -150,9 +154,9 @@ test("vista packs: every height has an image, spans grow by whole rows, parts st
     // Where parts take over, they make the span's own drawing (so the hand-over changes nothing).
     if (pl.T) {
       const at = assemble(p.parts, pl.T, pl.K);
-      assert.deepEqual([at.w, at.h], [p.span.pic.w, p.span.pic.h], `${name}: the same size at ${pl.T} px`);
+      assert.deepEqual([at.w, at.h], [top.pic.w, top.pic.h], `${name}: the same size at ${pl.T} px`);
       let diff = 0;
-      for (let i = 0; i < at.w * at.h; i++) if (at.data[i * 4] !== p.span.pic.data[i * 4] || (at.data[i * 4 + 3] > 0) !== (p.span.pic.data[i * 4 + 3] > 0)) diff++;
+      for (let i = 0; i < at.w * at.h; i++) if (at.data[i * 4] !== top.pic.data[i * 4] || (at.data[i * 4 + 3] > 0) !== (top.pic.data[i * 4 + 3] > 0)) diff++;
       assert.equal(diff, 0, `${name}: the same pixels at ${pl.T} px`);
     }
   }

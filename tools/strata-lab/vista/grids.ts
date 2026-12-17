@@ -104,10 +104,11 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       // What the ground is.
       const b = biomeAt(x, z);
       let k: number = KIND.GRASS,
-        forest = 0;
+        forest = 0,
+        edge = 0;
       if (water) k = water === 2 ? KIND.LAKE : KIND.RIVER;
       else if (DR[i] < 4 && cell <= 16) k = KIND.SHORE;
-      else (k = kindOf(x, z, gh, slope, b)), (forest = GK.forest);
+      else (k = kindOf(x, z, gh, slope, b)), (forest = GK.forest), (edge = GK.edge);
       h[o] = surf[i];
       nrm[o * 4] = Math.round((nx * 0.5 + 0.5) * 255);
       nrm[o * 4 + 1] = Math.round((nz * 0.5 + 0.5) * 255);
@@ -120,14 +121,28 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       // Trees hang on the world's own cells (not the grid's), so a grid laid elsewhere grows the
       // same trees where it overlaps.
       const wc = c + ac,
-        wr = r + ar;
-      const { dense } = woodsOf(b);
+        wr = r + ar,
+        p = hash2(wc, wr, 11);
+      // (No tree is likelier than this anywhere: below.)
+      if (p >= 0.24) continue;
+      // Where two biomes meet, their trees mix over some 50 m (each cell's from a point up to 25 m
+      // off), as their cover does: woods stopped at the line, and the open land's few trees began.
+      let bt = b,
+        kt = k,
+        ft = forest,
+        et = edge;
+      const bo = biomeAt(x + (hash2(wc, wr, 18) - 0.5) * 50, z + (hash2(wc, wr, 19) - 0.5) * 50);
+      if (bo !== b && k !== KIND.SHORE) (bt = bo), (kt = kindOf(x, z, gh, slope, bo)), (ft = GK.forest), (et = GK.edge);
+      const { dense } = woodsOf(bt);
       if (dense <= 0) continue;
-      const p = hash2(wc, wr, 11),
-        woods = k === KIND.FOREST || k === KIND.CONIFER,
-        want = woods ? p < Math.min(0.24, dense * 2.6) * (0.35 + 0.65 * forest) : p < dense * 0.09;
+      // Thick in the woods, thinning to their edge; outside, a wood thins out into the open over some
+      // tens of metres (from a third of its density at its edge), not from all to a few at a line.
+      const woods = kt === KIND.FOREST || kt === KIND.CONIFER,
+        thick = Math.min(0.24, dense * 2.6),
+        open = dense * 0.09,
+        want = woods ? p < thick * (0.35 + 0.65 * ft) : p < open + Math.max(0, thick * 0.35 - open) * et * et;
       if (!want) continue;
-      const tk = pickTree(b, hash2(wc, wr, 17), x, z),
+      const tk = pickTree(bt, hash2(wc, wr, 17), x, z),
         jx = x + (hash2(wc, wr, 12) - 0.5) * cell * 0.9,
         jz = z + (hash2(wc, wr, 13) - 0.5) * cell * 0.9,
         [h0, h1] = TREE_KINDS[tk].h;

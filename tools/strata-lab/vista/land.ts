@@ -487,14 +487,16 @@ export function groundKind(x: number, z: number, h: number, slope: number, b: nu
   const k = kindOf(x, z, h, slope, b);
   return [k, GK.forest];
 }
-/** What the last kindOf() call learnt besides the kind: how dense the woods are (0..1). */
-export const GK = { forest: 0 };
+/** What the last kindOf() call learnt besides the kind: how dense the woods are (0..1), and
+ * outside them, how near their edge (1 at it, 0 some tens of metres out, and away from woods). */
+export const GK = { forest: 0, edge: 0 };
 /** What kind of ground a point is (and in GK, how dense its woods): groundKind without the array. */
 export function kindOf(x: number, z: number, h: number, slope: number, b: number): number {
   const look = BIOME_DEFS[b],
     zone = look.zone,
     nz5 = vnoise(x / 180, z / 180, 5);
   GK.forest = 0;
+  GK.edge = 0;
   if (look.ground === "snow") return slope > 0.6 ? KIND.ROCK : slope > 0.35 && nz5 > 0.55 ? KIND.SCREE : KIND.SNOW;
   if (slope > 0.95) return KIND.ROCK;
   if (look.ground === "rock") return slope > 0.5 ? KIND.ROCK : KIND.SCREE;
@@ -512,6 +514,8 @@ export function kindOf(x: number, z: number, h: number, slope: number, b: number
       GK.forest = smooth(thr, thr + 0.1, fm);
       return conifer ? KIND.CONIFER : KIND.FOREST;
     }
+    // (Just outside, trees thin out into the open: grids.ts.)
+    GK.edge = smooth(thr - 0.08, thr, fm);
   }
   if (look.ground === "sand") return KIND.SAND;
   return zone === ZONE.ALPINE || zone === ZONE.TUNDRA || (zone === ZONE.ICE && nz5 > 0.3) ? KIND.ALPINE : KIND.GRASS;
@@ -540,14 +544,16 @@ export function treesOf(b: number): [number, number][] {
  * Which kind of tree grows at (x, z), by the biome's mix (r in [0, 1)), in groves: each kind is
  * weighted up where its own slow noise is high (patches some 50 to 150 m across) and down where
  * it is low, so a mixed wood is stands of one kind blending into the next, not a scatter of all.
+ * (Weighted more sharply than it was: a wood's few birches or larches stood alone among the
+ * spruces one in five times, a light tree peppered in the dark; now one in ten.)
  */
 export function pickTree(b: number, r: number, x: number, z: number) {
   const m = treesOf(b);
   if (m.length === 1) return m[0][0];
   let total = 0;
   const w = m.map(([k, v]) => {
-    const n = vnoise(x / 70, z / 70, 1000 + k * 77) * 0.7 + vnoise(x / 23, z / 23, 2000 + k * 77) * 0.3,
-      e = v * Math.exp(4.5 * (n - 0.5));
+    const n = vnoise(x / 70, z / 70, 1000 + k * 77) * 0.85 + vnoise(x / 23, z / 23, 2000 + k * 77) * 0.15,
+      e = v * Math.exp(9 * (n - 0.5));
     total += e;
     return e;
   });
