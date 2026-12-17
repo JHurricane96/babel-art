@@ -134,7 +134,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   strips (a few bushes now grow below it); the ribbon in the fast strip; the darker patch at the
   other day's place 2; in the seek strip's last frame, shingle meeting grass along a clean curve
   and a lagoon's shore in teeth. Round 10: also brown heath meeting meadow on a clean curve in the
-  other day's last seek frame.
+  other day's last seek frame. Round 22: a straight line across the whole frame where cover changes
+  in the seek strip (frames 30 and 31), with a row of dark specks along it in 31; dense plume
+  grass starting on a diagonal through the party at place 4 close.
 - **Ground cover frays down cliffs.** Where grass or forest floor meets a cliff, a band of
   salt-and-pepper speckle (the two grounds dithered into each other) runs down the rock face.
   Round 14: on 20261219, 70 px wide at place 2 close (560-700 across, the party standing in it),
