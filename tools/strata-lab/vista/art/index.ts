@@ -86,7 +86,7 @@ export const RECIPES: Record<string, Recipe> = {
   spike: { draw: (H, s) => spike(H, s) },
   umbel: { draw: (H, s) => umbel(H, s) },
   cup: { draw: (H, s) => cup(H, s) },
-  // Rocks on their own painter (recipes/stonework.ts; recipes/rock.ts is the older faceted kit stone).
+  // Rocks on their own painter (recipes/stonework.ts).
   boulder: { draw: (H, s) => rockOf("boulder", H, s) },
   stone: { draw: (H, s) => rockOf("stone", H, s) },
   slab: { draw: (H, s) => rockOf("slab", H, s) },

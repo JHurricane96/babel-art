@@ -9,9 +9,8 @@ this page is the whole interface.
 | File | What it is |
 | --- | --- |
 | `kit.ts` | The medium: a sprite built as a small 3D form (blobs, tubes, flat-faced blocks, discs), lit, cut into six shades, marked and cleaned. Change it as the style needs, the lighting model included. |
-| `marks.ts` | Texture laid on after the light at a fixed size in pixels (leaves, bark, grain). |
 | `palette.ts` | How a base colour becomes a material's six shades. Every sprite colour in Vista passes through `spriteRamp`, including the colours of places. |
-| `recipes/` | One drawing per kind. `broadleaf.ts` and `rock.ts` are worked examples of the kit, not finished art. |
+| `recipes/` | The painters. `bough.ts`: trees, shrubs, ferns and the low mounds. `stonework.ts`: rocks. `herb.ts`: grasses and flowers. `mound.ts`: heather. `succulent.ts`: cacti. |
 | `index.ts` | `RECIPES` (kind → recipe) and `LIVE` (the kinds Vista draws from their recipe; the rest keep their old drawings). |
 | `studio/` | Tools to see your work and show it. |
 | `STYLE.md` | Your log: the owner's direction, decisions, what was tried and dropped. |
