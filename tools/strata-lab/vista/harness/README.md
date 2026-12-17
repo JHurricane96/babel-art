@@ -67,6 +67,7 @@ a check for it here rather than repeating slow whole runs.
 - `views()`: every spot the director weighs here (Follow's turns, heights and distances, and
   Trail's spots), each with its place, horizon row, score and stats: why the camera chose what it did.
 - `land()`, `groundAt(x, z)`: the land as made, and the ground's height and water at a point.
+- `kindAt(x, z)`: the ground kind (`KIND`) and biome the ground cover sees there, from the fine grid.
 - `followCheck()`: Follow's camera as it stands, against the spot chosen for it at the same
   distance, and what each shows (when the camera check flags Follow and its scores say its view is
   good: the camera is not where it was judged).

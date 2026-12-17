@@ -1551,6 +1551,22 @@ const ON_ROCK: [string, number][] = [["stone", 0.015], ["rubble", 0.005], ["slab
  * view, more than the grass on a grass steppe, and mostly specks of a few pixels: noise.) */
 const ROCK_PATCHED = new Set(["stone", "rubble", "slab", "boulder", "outcrop"]),
   rockPatch = (x: number, z: number) => smooth(0.55, 0.75, vnoise(x / 70, z / 70, 61) * 0.75 + vnoise(x / 20, z / 20, 62) * 0.25);
+/** Bushes, flowers and ferns grow in drifts, each kind in its own, tens of metres across, with
+ * thinner ground between (`floor`: what is left there of what would grow); so each species holds
+ * its own patches and the ground between is open. (Scattered evenly, every view was the same mix
+ * at the same spacing: noise, and same-y.) */
+const FLOWER_FORMS = new Set(["cushion", "daisy", "spike", "umbel", "cup"]),
+  gatherSeeds = new Map<string, { seed: number; floor: number } | null>();
+function gatherOf(name: string) {
+  let g = gatherSeeds.get(name);
+  if (g !== undefined) return g;
+  const ck = COVER_KIND.get(name),
+    seed = 70 + ([...(name === "fern2" ? "fern" : name)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 977) * 2;
+  g = FLOWER_FORMS.has(name) ? { seed, floor: 0.05 } : name === "fern" || name === "fern2" ? { seed, floor: 0.15 } : (ck && ck.species >= 0) || name === "heather" ? { seed, floor: 0.12 } : null;
+  gatherSeeds.set(name, g);
+  return g;
+}
+const drift = (x: number, z: number, seed: number) => smooth(0.45, 0.7, vnoise(x / 40, z / 40, seed) * 0.7 + vnoise(x / 11, z / 11, seed + 1) * 0.3);
 function coverFor(b: number, kind: number): [string, number][] {
   if (kind === KIND.ROCK) return ON_ROCK;
   if (kind === KIND.SCREE) return ON_SCREE;
@@ -1586,7 +1602,8 @@ function coverFor(b: number, kind: number): [string, number][] {
   if (look.reeds > 0) list.push(["sedge", look.reeds * 0.06]);
   if (look.reeds >= 0.6) list.push(["reed", look.reeds * 0.012]);
   // Flowers of the kinds the climate has, coloured by the biome's bloom.
-  if (look.flowers > 0) for (const [name, share] of flowerForms(look.zone)) list.push([name, Math.min(0.14, look.flowers * 1.4) * share]);
+  // (In drifts, twice as thick as they grew evenly, and as many in all: drift.)
+  if (look.flowers > 0) for (const [name, share] of flowerForms(look.zone)) list.push([name, Math.min(0.3, look.flowers * 3) * share]);
   // Bushes of the species the biome grows (BUSHES_OF; else what biomes.ts names, a plain "bush"
   // being its zone's), in its proportions.
   if (look.shrubs > 0) {
@@ -1750,6 +1767,9 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
       if ((r -= d) < 0) {
         // (Out of a patch, no rock: nothing grows in its place.)
         if (ROCK_PATCHED.has(name) && hash2(Math.floor(x * 64), Math.floor(z * 64), 63) >= (kd === KIND.SCREE ? 0.3 + 0.7 * rockPatch(x, z) : rockPatch(x, z))) break;
+        // (Out of its drift, a bush, flower or fern only now and then.)
+        const gather = gatherOf(name);
+        if (gather && hash2(Math.floor(x * 64), Math.floor(z * 64), 64) >= gather.floor + (1 - gather.floor) * drift(x, z, gather.seed)) break;
         // Which drawing, how big, and its colour and weathering: a rock of the rock under it (its
         // shapes, if the art has drawn them for that rock, and its colours there, one of two),
         // moss or lichen on some; a bush its species' size and colour; a plant its biome's colour.
