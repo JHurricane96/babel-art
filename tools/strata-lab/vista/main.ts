@@ -1,19 +1,19 @@
 // Strata Vista: the page. Makes today's world and its land in workers, packs the sprites,
 // walks the party along the route at a place, directs the camera, and draws.
-import { ART_H, ART_W, F, FOV, HORIZON, Renderer, type Camera, type PartsFrame, type Sprites, type SpriteData } from "./render";
+import { ART_H, ART_W, F, FLAG_INFO, FLAG_NEAR_ONLY, FLAG_WEATHER, FOV, HORIZON, MAT_PER_PLANT, MAT_PLACE, MAT_ROW, MAT_TURNS, MAT_WHOLE, PAL_RAMPS, Renderer, type Camera, type PartsFrame, type Sprites, type SpriteData } from "./render";
 import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { BIOMES as BIOME_MAP, ROCKS } from "../../../engine/strata/world2d";
 import { G, type LandData, biomeAt, ground, groundKind, land, rockAt, setLand, worldSize } from "./land";
 import { type Journey, append, planJourney, refine } from "./journey";
-import { FINE, type GridSpec, GRIDS, KIND, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry } from "./common";
+import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry } from "./common";
 import { M } from "../../../engine/strata/world";
 import { hex, rampOf, shiftColor } from "./color";
 import { HMAX, type Plan, type SlotPack } from "./pack";
-import { LEAF_HEX, TREE_NAMES, familyOf, slotDefs, slotIndex } from "./sprites";
-import { ROCK_KINDS } from "./rocks";
+import { BUSH_SPECIES, LEAF_HEX, TREE_NAMES, familyOf, rockRoleOf, slotDefs, slotIndex } from "./sprites";
 import { FORMAT, forget, list, load, save } from "./cache";
 import { previewAll } from "./art";
-import { spriteRamp } from "./art/palette";
+import * as artPalette from "./art/palette";
+const { spriteRamp } = artPalette;
 
 /** ?art: every one of the artist's recipes (art/), live or not, in place of the old drawings. */
 const ART_PREVIEW = new URLSearchParams(location.search).has("art");
@@ -1044,22 +1044,38 @@ function maskHit(m: Uint8Array, u: number, v: number, th: number) {
 }
 /** Each slot's kind (its name's first word), and which are rocks. */
 const SLOT_KIND = DEFS.map((d) => d.name.split(" ")[0]),
-  SLOT_ROCK = SLOT_KIND.map((k) => ROCK_KINDS.some((r) => r.kind === k));
+  SLOT_ROCK = SLOT_KIND.map((k) => !!rockRoleOf(k));
 const isRock = (slot: number) => SLOT_ROCK[slot];
 /** What hides the party when it stands in front of them: rocks, shrubs and cacti, not grasses. */
 const SOLID_PLANTS = ["sage", "heather", "cushion", "saguaro", "barrel", "pricklypear"],
-  SLOT_SOLID = SLOT_KIND.map((k, slot) => SLOT_ROCK[slot] || k.startsWith("shrub") || SOLID_PLANTS.includes(k));
+  SLOT_SOLID = SLOT_KIND.map((k, slot) => SLOT_ROCK[slot] || k.startsWith("shrub") || SOLID_PLANTS.includes(k) || BUSH_SPECIES.includes(k));
 /** What takes its colour from the place: grass (and grasses' and flowers' stems and leaves, and
- * moss) from the biome's grass; bushes, sage, rosettes and ferns from its leaves; flowers from its
- * bloom, each plant one of 16 colours (see buildSprites). */
+ * moss) from the biome's grass; ferns from its leaves; flowers from its bloom, each plant one of 16
+ * colours (see buildSprites). Bushes take their species' colour (BUSH_KINDS), each plant one of 16
+ * shades of it, in their own drawings or in the old ones standing in for them (SPECIES_DRAWN). */
 const GRASSY = ["grass", "grass2", "dry", "tallgrass", "sedge", "reed", "daisy", "spike", "umbel", "cup"],
   MOSSY = ["moss", "cushion"],
   BLOOMING = ["daisy", "spike", "cup", "cushion"],
-  LEAFY = ["fern", "fern2", "shrub", "shrub2", "sage", "rosette"];
+  LEAFY = ["fern", "fern2"],
+  SPECIES_DRAWN = ["shrub", "shrub2", "sage", "rosette", ...BUSH_SPECIES];
+/** What a name in a cover list places: a family's drawings, and for a bush species its heights (if
+ * its own) and colour (its index in BUSH_KINDS). A species with no drawing of its own yet is placed
+ * as the old drawing it names (`stand`), at its own size and colour. */
+const COVER_KIND = new Map<string, { slots: number[]; h?: [number, number]; species: number }>();
+for (const [name, slots] of FAMILY) COVER_KIND.set(name, { slots, species: -1 });
+BUSH_KINDS.forEach((b, i) => COVER_KIND.set(b.name, { slots: FAMILY.get(b.name) ?? FAMILY.get(b.stand)!, h: b.h, species: i }));
+/** The tallest a cover name stands (m): a species its own, else its drawing's. */
+const coverTallest = (name: string) => COVER_KIND.get(name)?.h?.[1] ?? FAMILY_H.get(name)!;
 /** Flowers' companion colours: purple, blue, pink, red, orange. */
 const COMPANIONS = ["#8a5ab8", "#5a78d0", "#d878a8", "#c84a3a", "#e08a3a"];
 /** Heather's own colours (whatever the biome), one per plant: in bloom, rusty, dark. */
 const HEATHER_HEX = ["#7a4a6a", "#8a5a78", "#6e4a3a", "#4f5236"];
+/** How a rock sits in its biome, if the art says (art/palette.ts `rockColour`): the two colours a
+ * rock of this bedrock is drawn in there (each rock one of them), or none for the bedrock's own. */
+type RockColour = (
+  bedrock: { name: string; hex: string; lithology: string },
+  place: { biome: string; zone: number; grass: string; earth: string; ground: string },
+) => [string, string] | undefined;
 /** Rocks as they look in the sun at sprite size, by world2d ROCKS (the map colours are too dark or
  * too bright for that: coal, basalt, salt): each in two colours, a little darker and warmer the second. */
 const ROCK_HEX = ["#6f6c76", "#a6918c", "#57545c", "#b2aa98", "#b6b09a", "#6c707c", "#b8956a", "#8c7e70", "#a4644a", "#c8a474", "#4c4846", "#968a7c", "#93979b", "#c8c4be", "#9a9182"];
@@ -1108,10 +1124,32 @@ function buildSprites(packs: SlotPack[]): SpriteData {
   };
   const autumn0 = rampRows.length;
   for (const c of ["#c89a32", "#b8582c", "#a8b040"]) rampRows.push(spriteRamp(hex(c)));
+  // Bushes by species: 16 shades of each one's leaf colour (BUSH_KINDS), one per plant.
+  const speciesBase = rampRows.length;
+  BUSH_KINDS.forEach((b, i) => {
+    const R = mulberry(i * 7907 + 17);
+    for (let v = 0; v < 16; v++) {
+      const dL = (R() - 0.5) * 0.08,
+        dH = (R() - 0.5) * 0.3,
+        ch = 0.85 + 0.3 * R();
+      rampRows.push(spriteRamp(v === 0 ? hex(b.leaf) : shiftColor(hex(b.leaf), dL, dH, ch)));
+    }
+  });
   // Colours each thing takes from where it is (spriteColour: a row added to its material's first):
-  // rocks by the rock under them, two colours each; grass, shrubs and ferns by their biome.
-  const rockBase = rampRows.length;
-  for (const c of ROCK_HEX) rampRows.push(spriteRamp(hex(c)), spriteRamp(shiftColor(hex(c), -0.04, 0.12, 1.15)));
+  // rocks by the rock under them in the biome they lie in, two colours each (the art's rockColour,
+  // if it gives one: how a rock sits in its biome; else the rock's own); grass and ferns by their biome.
+  const rockBase = rampRows.length,
+    rockColour = (artPalette as { rockColour?: RockColour }).rockColour;
+  // (A rock's row is its info, 11 bits: render.ts FLAG_INFO.)
+  if (BIOME_DEFS.length * ROCKS.length * 2 > 2048) throw new Error("too many rock colours for a sprite's info");
+  BIOME_DEFS.forEach((look) =>
+    ROCKS.forEach((rk, r) => {
+      const own = ROCK_HEX[r],
+        two = rockColour?.({ name: rk.name, hex: own, lithology: LITHOLOGY_OF_ROCK[rk.name] }, { biome: look.name, zone: look.zone, grass: look.grass, earth: look.earth, ground: look.ground });
+      if (two) rampRows.push(spriteRamp(hex(two[0])), spriteRamp(hex(two[1])));
+      else rampRows.push(spriteRamp(hex(own)), spriteRamp(shiftColor(hex(own), -0.04, 0.12, 1.15)));
+    }),
+  );
   const grassBase = rampRows.length;
   for (const b of BIOME_DEFS) rampRows.push(spriteRamp(hex(b.grass)));
   const leafBase = rampRows.length;
@@ -1135,33 +1173,37 @@ function buildSprites(packs: SlotPack[]): SpriteData {
   // Weathering on rocks: moss, lichen, snow.
   const weather0 = rampRows.length;
   for (const c of ["#5f7f38", "#b4ae7a", "#e8eef4"]) rampRows.push(spriteRamp(hex(c)));
-  const mat = new Uint16Array(32 * nS);
+  const mat = new Uint32Array(32 * nS);
   for (const pk of packs) {
     const kind = DEFS[pk.slot].name.split(" ")[0],
       tree = TREE_NAMES.includes(kind);
     let first = -1;
     for (const [m, r] of pk.ramps) {
-      // Leaves: the tree's own colour (0x8000), and broadleaves may turn for autumn (0x4000).
-      // Rocks, grass, shrubs and ferns: the colour of their place (0x2000, see above).
-      const turns = !!TREE_KINDS.find((k) => k.name === kind)?.turns,
+      // Leaves: the tree's own colour (MAT_PER_PLANT), and broadleaves may turn for autumn
+      // (MAT_TURNS; with MAT_WHOLE, all of it). Rocks, grass, bushes and ferns: the colour of their
+      // place or species (MAT_PLACE: a row picked by the instance, see above). (The row is the low 24 bits.)
+      const turns = TREE_KINDS.find((k) => k.name === kind)?.turns,
         id =
-          tree && m === M.LEAF ? leafFamily(kind) | 0x8000 | (turns ? 0x4000 : 0)
-          : isRock(pk.slot) && m === M.ROCK ? rockBase | 0x2000
-          : GRASSY.includes(kind) && m === M.GRASS ? grassBase | 0x2000
-          : MOSSY.includes(kind) && m === M.LEAF ? grassBase | 0x2000
-          : BLOOMING.includes(kind) && m === M.FLOWER ? flowerBase | 0x2000 | 0x8000
-          : LEAFY.includes(kind) && m === M.LEAF ? leafBase | 0x2000
-          : kind === "heather" && m === M.LEAF ? heatherBase | 0x2000
+          tree && m === M.LEAF ? leafFamily(kind) | MAT_PER_PLANT | (turns ? MAT_TURNS : 0) | (turns === "whole" ? MAT_WHOLE : 0)
+          : isRock(pk.slot) && m === M.ROCK ? rockBase | MAT_PLACE
+          : GRASSY.includes(kind) && m === M.GRASS ? grassBase | MAT_PLACE
+          : MOSSY.includes(kind) && m === M.LEAF ? grassBase | MAT_PLACE
+          : BLOOMING.includes(kind) && m === M.FLOWER ? flowerBase | MAT_PLACE | MAT_PER_PLANT
+          : SPECIES_DRAWN.includes(kind) && m === M.LEAF ? speciesBase | MAT_PLACE | MAT_PER_PLANT
+          : LEAFY.includes(kind) && m === M.LEAF ? leafBase | MAT_PLACE
+          : kind === "heather" && m === M.LEAF ? heatherBase | MAT_PLACE
           : addRamp(r);
-      if (first < 0) first = id & 0x1fff;
+      if (first < 0) first = id & MAT_ROW;
       mat[pk.slot * 32 + m] = id;
     }
     for (let m = 0; m < 32; m++) if (!pk.ramps.some(([q]) => q === m)) mat[pk.slot * 32 + m] = Math.max(0, first);
   }
-  // (The palette is a texture a ramp a row: WebGL 2 promises 2048 rows.)
-  if (rampRows.length > 2048) console.warn(`sprite palette: ${rampRows.length} ramps, over 2048`);
-  const pal = new Uint8Array(rampRows.length * 6 * 4);
-  rampRows.forEach((r, i) => r.forEach((c, t) => pal.set([...c.map((v) => Math.round(v * 255)), 255], (i * 6 + t) * 4)));
+  // (The palette is a texture PAL_RAMPS ramps across, as many rows as it takes: WebGL 2 promises
+  // 2048 rows, so up to 16384 ramps.)
+  const palH = Math.ceil(rampRows.length / PAL_RAMPS);
+  if (palH > 2048) console.warn(`sprite palette: ${rampRows.length} ramps, over ${2048 * PAL_RAMPS}`);
+  const pal = new Uint8Array(palH * PAL_RAMPS * 6 * 4);
+  rampRows.forEach((r, i) => r.forEach((c, t) => pal.set([...c.map((v) => Math.round(v * 255)), 255], (((i / PAL_RAMPS) | 0) * PAL_RAMPS * 6 + (i % PAL_RAMPS) * 6 + t) * 4)));
   // Atlases: shelves 4096 wide, tallest first.
   type Item = { pic: { w: number; h: number; data: Uint8Array }; rgb: boolean; x: number; y: number };
   const items: Item[] = [],
@@ -1277,7 +1319,7 @@ function buildSprites(packs: SlotPack[]): SpriteData {
     tab: wrap4096(tab, Uint16Array, 1),
     ptab: wrap4096(ptab, Uint8Array, 1),
     mat: { w: 32, h: nS, data: mat },
-    pal: { h: rampRows.length, data: pal },
+    pal: { w: PAL_RAMPS * 6, h: palH, data: pal },
     meta: wrap4096(meta, Uint32Array, 4),
     per: wrap4096(per, Uint32Array, 4),
     autumn0,
@@ -1408,16 +1450,17 @@ function coverFor(b: number, kind: number): [string, number][] {
   if (look.reeds >= 0.6) list.push(["reed", look.reeds * 0.012]);
   // Flowers of the kinds the climate has, coloured by the biome's bloom.
   if (look.flowers > 0) for (const [name, share] of flowerForms(look.zone)) list.push([name, Math.min(0.14, look.flowers * 1.4) * share]);
-  // Bushes of the kinds the biome names, in its proportions (bush, fern, heather, sage, rosette).
+  // Bushes of the species the biome grows (BUSHES_OF; else what biomes.ts names, a plain "bush"
+  // being its zone's), in its proportions.
   if (look.shrubs > 0) {
     const all = Math.min(0.12, look.shrubs * 0.35) + Math.min(0.06, look.shrubs * 0.15),
-      kinds = look.bushes.split(",").map((e) => e.trim().split(" ")).filter((e) => e[0]),
+      kinds = (BUSHES_OF[look.name] ?? look.bushes).split(",").map((e) => e.trim().split(" ")).filter((e) => e[0]),
       sum = kinds.reduce((a, e) => a + Number(e[1] ?? 1), 0) || 1;
     for (const [name, w] of kinds) {
-      const d = (all * Number(w ?? 1)) / sum;
-      if (name === "bush") list.push(["shrub", d * 0.67], ["shrub2", d * 0.33]);
-      else if (name === "fern") list.push(["fern", d * 0.6], ["fern2", d * 0.4]);
-      else if (FAMILY.has(name)) list.push([name, d]);
+      const d = (all * Number(w ?? 1)) / sum,
+        sp = name === "bush" ? BUSH_OF_ZONE[look.zone] : name;
+      if (name === "fern") list.push(["fern", d * 0.6], ["fern2", d * 0.4]);
+      else if (sp && COVER_KIND.has(sp)) list.push([sp, d]);
     }
   }
   // Cacti, of the kinds the biome names (sparse where it gives no number): only where it names its
@@ -1454,6 +1497,20 @@ function coverFor(b: number, kind: number): [string, number][] {
   return list;
 }
 const COVER_PATH: [string, number][] = [["stone", 0.01]];
+/** The bush a zone grows where a biome not in BUSHES_OF names just "bush". */
+const BUSH_OF_ZONE: Record<number, string> = {
+  [ZONE.TUNDRA]: "dwarf-birch",
+  [ZONE.BOREAL]: "bilberry",
+  [ZONE.ALPINE]: "mountain-pine",
+  [ZONE.OCEANIC]: "hazel",
+  [ZONE.CONTINENTAL]: "hawthorn",
+  [ZONE.MEDITERRANEAN]: "mastic",
+  [ZONE.STEPPE]: "rabbitbrush",
+  [ZONE.DESERT]: "creosote",
+  [ZONE.SAVANNA]: "thornbush",
+  [ZONE.MONSOON]: "lantana",
+  [ZONE.RAINFOREST]: "aroid",
+};
 /** Weathering on rocks (render.ts spriteColour: 1 moss, 2 lichen, 3 snow, and how much, 0..3, in
  * the bits above) by the climate and the ground: moss in wet woods, lichen where it is cold or by
  * the sea, snow on snow; bare in dry lands. (Snow only where the ground is drawn as snow: in a
@@ -1475,7 +1532,7 @@ const COVER_FAR = 1400;
 const lowLists = new Map<[string, number][], [string, number][]>();
 const lowCover = (list: [string, number][]) => {
   let low = lowLists.get(list);
-  if (!low) lowLists.set(list, (low = list.filter(([name]) => FAMILY_H.get(name)! < 0.6)));
+  if (!low) lowLists.set(list, (low = list.filter(([name]) => coverTallest(name) < 0.6)));
   return low;
 };
 const TILE = 32;
@@ -1553,32 +1610,39 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
     let r = R() * COVER_ROOM;
     for (const [name, d] of list) {
       if ((r -= d) < 0) {
-        // Which drawing, how big, and its colour and weathering: a rock the colour of the rock
-        // under it (one of two), moss or lichen on some; a plant its biome's colour. (As many
-        // numbers drawn whatever it is, near or far, so a far tile is the near one thinned.)
-        const fam = FAMILY.get(name)!,
-          slot = fam[Math.min(fam.length - 1, Math.floor(R() * fam.length))],
-          rock = isRock(slot),
-          kind = SLOT_KIND[slot],
-          hgt = DEFS[slot].worldH * (rock ? 0.6 + 0.8 * R() : 0.75 + 0.5 * R()) * (kind === "tallgrass" ? TALL_SCALE[b] : 1),
+        // Which drawing, how big, and its colour and weathering: a rock of the rock under it (its
+        // shapes, if the art has drawn them for that rock, and its colours there, one of two),
+        // moss or lichen on some; a bush its species' size and colour; a plant its biome's colour.
+        // (As many numbers drawn whatever it is, near or far, so a far tile is the near one thinned.)
+        const ck = COVER_KIND.get(name)!,
+          pick = R(),
+          sz = R(),
           jit = R(),
           shade = R() < 0.5 ? 1 : 0,
           bare = R(),
           less = R() < 0.5 ? 1 : 0,
+          bed = SLOT_ROCK[ck.slots[0]] ? rockAt(x, z, jit) : -1,
+          fam = bed >= 0 ? (FAMILY.get(`${SLOT_KIND[ck.slots[0]]}-${LITHOLOGY_OF_ROCK[ROCKS[bed].name]}`) ?? ck.slots) : ck.slots,
+          slot = fam[Math.min(fam.length - 1, Math.floor(pick * fam.length))],
+          rock = bed >= 0,
+          kind = SLOT_KIND[slot],
+          hgt = ck.h ? ck.h[0] + (ck.h[1] - ck.h[0]) * sz : DEFS[slot].worldH * (rock ? 0.6 + 0.8 * sz : 0.75 + 0.5 * sz) * (kind === "tallgrass" ? TALL_SCALE[b] : 1),
           // (Far off, grasses are a pixel or two of texture: a third of them is as good as all.)
           thin = (kind === "tallgrass" || kind === "reed") && R() > 0.34;
-        let info = b;
-        if (kind === "heather") info = Math.floor(jit * HEATHER_HEX.length);
+        let info = b,
+          weather = 0;
+        if (ck.species >= 0) info = ck.species;
+        else if (kind === "heather") info = Math.floor(jit * HEATHER_HEX.length);
         else if (rock) {
           // (Snow on every rock where there is snow; moss or lichen on three in four.)
-          const w = weatherFor(b, kd),
-            weather = w && ((w & 3) === 3 || bare > 0.25) ? (w & 3) | (Math.max(0, (w >> 2) - less) << 2) : 0;
-          info = rockAt(x, z, jit) * 2 + shade + (weather << 7);
+          const w = weatherFor(b, kd);
+          weather = w && ((w & 3) === 3 || bare > 0.25) ? (w & 3) | (Math.max(0, (w >> 2) - less) << 2) : 0;
+          info = (b * ROCKS.length + bed) * 2 + shade;
         }
-        // What only near tiles hold is marked (bit 14), and fades out before NEAR_COVER (render.ts),
-        // so a tile turning far (or near) as the camera moves never drops (or adds) a speck.
+        // What only near tiles hold is marked, and fades out before NEAR_COVER (render.ts), so a
+        // tile turning far (or near) as the camera moves never drops (or adds) a speck.
         const nearOnly = hgt < FAR_COVER_H || thin;
-        if (!far || !nearOnly) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << 3) | (nearOnly ? 1 << 14 : 0));
+        if (!far || !nearOnly) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << FLAG_INFO) | (nearOnly ? FLAG_NEAR_ONLY : 0) | (weather << FLAG_WEATHER));
         break;
       }
     }
@@ -2270,9 +2334,9 @@ void Promise.all([LAB ? undefined : load<LandData>("land", LAND_META, isLand), l
   }
   const nSlots = DEFS.length;
   for (let a = 0; a < nSlots; ) {
-    const heavy = DEFS[a].maxClass >= 25 || DEFS[a].name.startsWith("shrub");
+    const heavy = DEFS[a].maxClass >= 25 || DEFS[a].name.startsWith("shrub") || BUSH_SPECIES.includes(SLOT_KIND[a]);
     let to = a + 1;
-    if (!heavy) while (to < Math.min(nSlots, a + 12) && !(DEFS[to].maxClass >= 25 || DEFS[to].name.startsWith("shrub"))) to++;
+    if (!heavy) while (to < Math.min(nSlots, a + 12) && !(DEFS[to].maxClass >= 25 || DEFS[to].name.startsWith("shrub") || BUSH_SPECIES.includes(SLOT_KIND[to]))) to++;
     spritesLeft++;
     run({ type: "sprites", from: a, to }, (d) => {
       spritePacks.push(...d.slots);
@@ -2975,7 +3039,8 @@ Object.assign(window, {
      * land still in front of it), measured as idFrame measures: its pixels, top, bottom, left and
      * right. Null if it is not in the last frame's cover, or shows nothing alone (drawn in parts
      * near the camera, or behind the land). For checks: a sprite that shrinks in the world but not
-     * alone was covered by something in front of it.
+     * alone was covered by something in front of it. `whole`: the same drawn with no land, so one
+     * partly behind the land shows as bigger there.
      */
     idSolo(x: number, z: number, slot: number) {
       const rc = lastRc;
@@ -2984,31 +3049,36 @@ Object.assign(window, {
       if (i < 0) return null;
       soloNone ??= renderer.sprites(new Float32Array(0));
       soloList = renderer.sprites(lastCover.slice(i, i + 6), soloList ?? undefined);
-      renderer.draw(
-        rc,
-        [
-          { sprites: soloNone, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
-          { sprites: soloList, near: 3, far: COVER_FAR },
-          { sprites: soloNone, near: 1.5, far: 20000 },
-        ],
-        { bands: opt.bands, wall: false, path: opt.path, time: simTime, ids: 1 },
-        partsFrame(rc, []),
-      );
-      const r = renderer.crop ?? [0, 0, ART_W, ART_H],
-        img = renderer.readArt(r),
-        a = [0, 1e9, -1, 1e9, -1];
-      for (let y = 0; y < r[3]; y++)
-        for (let x = 0; x < r[2]; x++) {
-          if (img[(y * r[2] + x) * 4 + 3] !== 0) continue;
-          const row = r[1] + r[3] - 1 - y,
-            col = r[0] + x;
-          a[0]++;
-          a[1] = Math.min(a[1], row);
-          a[2] = Math.max(a[2], row);
-          a[3] = Math.min(a[3], col);
-          a[4] = Math.max(a[4], col);
-        }
-      return a[0] ? { n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] } : null;
+      const measure = (spritesOnly: boolean) => {
+        renderer.draw(
+          rc,
+          [
+            { sprites: soloNone!, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
+            { sprites: soloList!, near: 3, far: COVER_FAR },
+            { sprites: soloNone!, near: 1.5, far: 20000 },
+          ],
+          { bands: opt.bands, wall: false, path: opt.path, time: simTime, ids: 1, spritesOnly },
+          partsFrame(rc, []),
+        );
+        const r = renderer.crop ?? [0, 0, ART_W, ART_H],
+          img = renderer.readArt(r),
+          a = [0, 1e9, -1, 1e9, -1];
+        for (let y = 0; y < r[3]; y++)
+          for (let x = 0; x < r[2]; x++) {
+            if (img[(y * r[2] + x) * 4 + 3] !== 0) continue;
+            const row = r[1] + r[3] - 1 - y,
+              col = r[0] + x;
+            a[0]++;
+            a[1] = Math.min(a[1], row);
+            a[2] = Math.max(a[2], row);
+            a[3] = Math.min(a[3], col);
+            a[4] = Math.max(a[4], col);
+          }
+        return a[0] ? { n: a[0], top: a[1], bottom: a[2], left: a[3], right: a[4] } : null;
+      };
+      // (And with no land at all: whole, so a check can tell a sprite partly behind the land.)
+      const withLand = measure(false);
+      return withLand ? { ...withLand, whole: measure(true) } : null;
     },
     /**
      * How the camera's frame stands (for checks; arithmetic, nothing drawn): how much of the party

@@ -8,6 +8,7 @@
 //   with what its biome grows: cacti, reeds, bushes, flowers. (The lookbook names a place by the
 //   ground the walk reaches there where the walk misses a narrow biome: a river's meadow.)
 import { BIOMES } from "../../../../engine/strata/biomes";
+import { BUSHES_OF } from "../common";
 import { generateWorld } from "../../../../engine/strata/world2d";
 import { append, cumulativeOf, planJourney, refine } from "../journey";
 import { landFromWorld, setLand } from "../land";
@@ -58,7 +59,7 @@ for (let d = 0; d < days; d++) {
           : [
               (b.cacti > 0 || (b.cactusKinds && b.cactusKinds !== "saguaro 1")) && `cacti ${b.cactusKinds}`,
               b.reeds > 0 && `reeds ${b.reeds}`,
-              b.shrubs > 0 && b.bushes && `bushes ${b.bushes}`,
+              b.shrubs > 0 && `bushes ${BUSHES_OF[b.name] ?? b.bushes}`,
               b.flowers > 0 && `flowers ${b.flowers}`,
             ]
               .filter(Boolean)

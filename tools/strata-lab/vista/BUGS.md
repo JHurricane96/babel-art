@@ -17,7 +17,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   other day's place 2 wide now looks down a valley with sky (its close shot still has none).
   Round 11: the same (places 3, 7 and 8; the other day's places 1 and 2, no sky in its close shot).
   Round 13: no sky at all at 20270114 place 1 close; slopes over most of places 3, 7 and 8 and
-  that day's places 1 and 2, its walking and fast strips.
+  that day's places 1 and 2, its walking and fast strips. Round 14: on 20261219, no sky at place 2
+  close (forest floor and a cliff wall), canyon walls over 85-90% of places 1 and 2, the walking
+  and the fast strips.
 - **In dense woods the party is hidden from every spot.** Under a spruce or larch canopy, the
   camera above the trees sees only crowns; a camera among them, crowns in its face, drawn in
   coarse, blown-up pixels (far past their largest drawing). Round 3: place 6 close (from inside a
@@ -34,7 +36,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   grey speck). The camera check flags none of these. Round 11: places 5 and 8 wide (at 8 only the
   marker), the fast strip, and the other day's place 2 wide, first walking strip and fast strip.
   Round 13: places 5 and 8 wide, the fast strip; on 20270114 places 1 and 2 wide, the first walking
-  strip and the last seek frame.
+  strip and the last seek frame. Round 14: the same on the pinned day; on 20261219 place 1 and the
+  first walking strip (the marker and a white blob), the last seek frame (behind a boulder).
 - **Things by the camera look coarse.** Near the camera a big rock's drawing shows big flat facets
   and blotches of lichen, like blown-up pixels, though it is drawn no bigger than its drawing.
   Round 7: place 5 close, place 6 close (a tan slab), the other day's place 1. Round 8: an oak's
@@ -53,11 +56,11 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   pale ghost of a tree. Round 11: place 6 wide, left of the big conifer. Waiting on the owner: the
   willow was approved as it is; deeper strands are offered on its review card (shot at place 6,
   they darken it about 2 levels of 255, against the meadow's 135, and it still reads as a veil).
-- **Small far sprites flicker in width.** A slab, moss or sedge 2 to 6 px tall loses or gains a
-  third of its width from one frame to the next, drawn alone too (the pops check: 7 in 150 frames
-  from 1620 m on 20261216, the same with the old drawings and the artist's). Not the drawings: as
-  packed, every small kind's width grows steadily with its height from 1 to 14 px. Round 12: a
-  grass tuft 55 m off shown 6 wide, then 3 (alone, 3).
+- **A small far sprite changes width with nothing in front of it.** Most of what the pops check
+  flagged here was a sprite partly behind the land stepping a row behind it as the camera moves
+  (the land's edge is smooth, the sprite on whole pixels): parallax, not a pop, and the check now
+  says so. Left: one in 150 frames, a rubble 2 px tall 228 m off, 4 px wide, then 1 (alone, 2), at
+  place 7 on 20261127 (pops at=200900).
 - **Rocks and plants off the ground's colours.** Rock drawings take their bedrock's colour, more
   saturated than the ground drawn for the same rock: rust-orange rocks on tan red-bed ground,
   near-black rocks on pale ground. Leafy cover takes the land's leaf colour wherever it grows:
@@ -74,6 +77,14 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Sagebrush read as a dwarf acacia.** Flat-topped on a visible stem, 2.3 wide for its height, in
   the acacias' green (low confidence). Round 12 (the artist's): 20261221 place 8 close (sage 1).
   For the sprite art session.
+- **A big rock on a skyline stands on air.** A rock is drawn upright on a level foot at the ground
+  under its middle. On a slope, its downhill side stands clear of the ground, but where the slope
+  behind it shows (most views) that fills the gap. Where the land falls away behind it, against the
+  sky or the sea, the gap shows. Round 13 (the artist's): an outcrop 64 m off at the pinned day's
+  place 7 close, its right half over the sea. Not mended by where rocks are put. Sunk into the
+  slope, rocks went behind the ground in front wherever the slope faces the camera. Left out on
+  steep slopes, scree went bare (both tried, round 14). Only the camera's view tells where the gap
+  shows: say, rows below a rock's foot in its own colours, which the ground in front hides.
 - **Floating white dashes.** Level 1 px white dashes with no stem, a white-flowered herb's old
   drawing. Round 11 (the artist's review): place 4 close. For the sprite art session.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
@@ -91,6 +102,11 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   other day's place 2; in the seek strip's last frame, shingle meeting grass along a clean curve
   and a lagoon's shore in teeth. Round 10: also brown heath meeting meadow on a clean curve in the
   other day's last seek frame.
+- **Ground cover frays down cliffs.** Where grass or forest floor meets a cliff, a band of
+  salt-and-pepper speckle (the two grounds dithered into each other) runs down the rock face.
+  Round 14: on 20261219, 70 px wide at place 2 close (560-700 across, the party standing in it),
+  down the ledge walls at place 2 wide and place 3 close; brown soil frays into the cliff at place
+  5 close (also in round 13).
 - **A flat untextured patch.** A beige shape with straight and stair-stepped edges over the bottom
   left of the tundra view. Round 1: place 5. Round 8: a flat beige spit in a lake at the other
   day's place 3 close. Round 9: a flat white patch with sharp edges on the slope at place 7 wide.
@@ -125,4 +141,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   place 3 close. Round 11: also place 1 close, and the other day's places 1 and 2.
 - **The page holds its last frame for seconds after a seek.** While the land there is built: about
   3 s for a 2 km seek here, and after a burst of seeks (the seek check); 2.7 s in round 10's seek
-  strips; round 11, 3.0 s and 3.5 s (the seek check: 2.9 s); round 13, 2.7 s and 2.4 s.
+  strips; round 11, 3.0 s and 3.5 s (the seek check: 2.9 s); round 13, 2.7 s and 2.4 s; round 14,
+  2.7 s and 2.0 s.

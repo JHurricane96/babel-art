@@ -12,7 +12,7 @@ import { ROCK_KINDS, rockImg } from "./rocks";
 import { type Img, type MatCanvas, type SlotDef, CLASS_H, NC, blade, canvasFor, crownV, hashCell, isIndexMode, useRamps } from "./draw";
 import { branch } from "../../../engine/strata/art";
 import { treeDraw } from "./trees";
-import { TREE_KINDS } from "./common";
+import { BUSH_KINDS, LITHOLOGIES, TREE_KINDS } from "./common";
 export { type Img, type Part, type SlotDef, CLASS_H, NC, drawParts, indexMode, lastRamps } from "./draw";
 export { LEAF_HEX, TREE_NAMES } from "./trees";
 
@@ -736,10 +736,16 @@ export const PLANT_KINDS = [
   { kind: "sage", n: 3, worldH: 0.9 },
   { kind: "rosette", n: 3, worldH: 0.7 },
 ];
+/** The bush species (BUSH_KINDS with their own heights): drawn from their recipes once live. */
+export const BUSH_SPECIES = BUSH_KINDS.filter((b) => b.h).map((b) => b.name);
+/** The rock role a kind plays (stone, boulder ..), whether plain or of a lithology ("boulder-granite"). */
+export function rockRoleOf(kind: string) {
+  return ROCK_KINDS.find((r) => kind === r.kind || LITHOLOGIES.some((l) => kind === `${r.kind}-${l}`));
+}
 /** Families placed as one (any of their drawings, as they come): rocks and bushes, by kind. */
 export function familyOf(name: string) {
   const kind = name.split(" ")[0];
-  return ROCK_KINDS.some((r) => r.kind === kind) || PLANT_KINDS.some((p) => p.kind === kind) || HERB_KINDS.some((p) => p.kind === kind) ? kind : name;
+  return rockRoleOf(kind) || PLANT_KINDS.some((p) => p.kind === kind) || HERB_KINDS.some((p) => p.kind === kind) || BUSH_SPECIES.includes(kind) ? kind : name;
 }
 
 export function slotDefs(): SlotDef[] {
@@ -798,10 +804,27 @@ export function slotDefs(): SlotDef[] {
     },
   });
   // The artist's recipes (art/), for the kinds that have one live (or all, previewing).
-  return out.map((d) => {
+  const drawn = out.map((d) => {
     const r = recipeFor(d.name);
     return r ? { ...d, draw: (H: number, seed: number) => r.draw(H, seed, variantOf(d.name)) } : d;
   });
+  // Kinds that are only drawn from a recipe: bush species, and rocks of a lithology. Each only once
+  // its recipe is live (till then the old drawing it stands for is placed instead); after all the
+  // rest, so no slot before them moves; each drawn with a seed of its own name and drawing, so which
+  // others are live changes nothing.
+  const own = (kind: string, n: number, worldH: number) => {
+    if (!recipeFor(`${kind} 0`)) return;
+    let h = 7;
+    for (const c of kind) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
+    for (let v = 0; v < n; v++) {
+      const r = recipeFor(`${kind} ${v}`)!,
+        seed = 1000 + (h % 50000) + v * 131;
+      drawn.push({ name: `${kind} ${v}`, worldH, maxClass: 18, sunFlip: true, draw: (H: number) => r.draw(H, seed, v) });
+    }
+  };
+  for (const b of BUSH_KINDS) if (b.h) own(b.name, b.n, (b.h[0] + b.h[1]) / 2);
+  for (const r of ROCK_KINDS) for (const l of LITHOLOGIES) own(`${r.kind}-${l}`, r.n, r.worldH);
+  return drawn;
 }
 /** Slot numbers by name, for placing things. */
 export function slotIndex() {

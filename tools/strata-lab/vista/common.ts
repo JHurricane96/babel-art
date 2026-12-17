@@ -150,9 +150,10 @@ export const KIND = {
 export const KIND_COUNT = 12;
 
 /** The trees Vista draws (trees.ts): heights in metres, how many drawings, leaf and bark colours,
- * whether the leaves turn in autumn. Slot names are `${name} ${drawing}`, so a name is one word.
+ * whether the leaves turn in autumn (a few clumps, or "whole": the larch and the willow, whose clumps
+ * are tiers or hanging boughs, so turning some would stripe them; they turn all over, gold). Slot names are `${name} ${drawing}`, so a name is one word.
  * The common forest trees have six drawings each, so a wood of one kind does not repeat itself. */
-export const TREE_KINDS: { name: string; h: [number, number]; n: number; leaf: string; bark: string; turns?: boolean }[] = [
+export const TREE_KINDS: { name: string; h: [number, number]; n: number; leaf: string; bark: string; turns?: true | "whole" }[] = [
   { name: "oak", h: [13, 21], n: 6, leaf: "#4a7428", bark: "#5a4636", turns: true },
   { name: "beech", h: [18, 28], n: 6, leaf: "#5d8a2e", bark: "#8a8478", turns: true },
   { name: "maple", h: [11, 17], n: 6, leaf: "#527c2a", bark: "#5e4c3e", turns: true },
@@ -161,14 +162,14 @@ export const TREE_KINDS: { name: string; h: [number, number]; n: number; leaf: s
   { name: "fir", h: [15, 26], n: 6, leaf: "#2a4a3a", bark: "#4a3a30" },
   { name: "pine", h: [13, 22], n: 6, leaf: "#2f4a2c", bark: "#9a6040" },
   { name: "stone-pine", h: [10, 18], n: 2, leaf: "#35552e", bark: "#8a5a3a" },
-  { name: "larch", h: [16, 28], n: 6, leaf: "#6a9a3c", bark: "#6a4a36", turns: true },
+  { name: "larch", h: [16, 28], n: 6, leaf: "#6a9a3c", bark: "#6a4a36", turns: "whole" },
   { name: "palm", h: [10, 20], n: 3, leaf: "#4f7f2f", bark: "#8a7a62" },
   { name: "fan-palm", h: [8, 16], n: 2, leaf: "#5a8236", bark: "#7a6a54" },
   { name: "acacia", h: [6, 11], n: 3, leaf: "#5c7a30", bark: "#5a4a3a" },
   { name: "juniper", h: [3, 7], n: 3, leaf: "#3f5c44", bark: "#6a4a38" },
   { name: "cypress", h: [12, 22], n: 2, leaf: "#2c4a2e", bark: "#5a4636" },
   { name: "poplar", h: [18, 30], n: 6, leaf: "#5e8a30", bark: "#8a8478", turns: true },
-  { name: "willow", h: [9, 15], n: 2, leaf: "#7a9a3a", bark: "#5e5040", turns: true },
+  { name: "willow", h: [9, 15], n: 2, leaf: "#7a9a3a", bark: "#5e5040", turns: "whole" },
   { name: "olive", h: [4, 8], n: 2, leaf: "#7a8a5e", bark: "#6a6050" },
   { name: "baobab", h: [10, 18], n: 2, leaf: "#5a7a30", bark: "#9a8a7a" },
   { name: "joshua-tree", h: [4, 9], n: 2, leaf: "#6a7a3a", bark: "#6a5a48" },
@@ -183,6 +184,103 @@ export const TREE_OF: Record<string, string> = {
   pine: "pine", "stone pine": "stone-pine", larch: "larch", palm: "palm", "fan palm": "fan-palm", acacia: "acacia",
   "dragon tree": "acacia", juniper: "juniper", cypress: "cypress", poplar: "poplar", bamboo: "poplar", willow: "willow",
   olive: "olive", baobab: "baobab", "joshua tree": "joshua-tree", "tree fern": "tree-fern", banana: "banana", snag: "snag",
+};
+
+/** Bushes by species (what each biome grows: BUSHES_OF): heights in metres (none: the drawing's
+ * own, as for sage and rosettes), how many drawings, the leaf colour (each plant one of 16 shades
+ * of it, whatever the biome), and the old drawing that stands in, at the species' size and colour,
+ * until the species has a recipe live (art/). The leaf colours are the sprite artist's to change. */
+export const BUSH_KINDS: { name: string; h?: [number, number]; n: number; leaf: string; stand: "shrub" | "shrub2" | "sage" | "rosette" }[] = [
+  { name: "sage", n: 3, leaf: "#7e8a76", stand: "sage" },
+  { name: "rosette", n: 3, leaf: "#6a7a5c", stand: "rosette" },
+  { name: "gorse", h: [0.6, 1.8], n: 3, leaf: "#3f5a2a", stand: "shrub2" },
+  { name: "mastic", h: [1, 2.5], n: 3, leaf: "#3e5230", stand: "shrub" },
+  { name: "lavender", h: [0.3, 0.7], n: 3, leaf: "#86907a", stand: "sage" },
+  { name: "rabbitbrush", h: [0.5, 1.3], n: 3, leaf: "#8a966a", stand: "sage" },
+  { name: "thornbush", h: [1.5, 3.5], n: 3, leaf: "#6a7448", stand: "shrub" },
+  { name: "dwarf-birch", h: [0.3, 1], n: 3, leaf: "#6a8a3a", stand: "shrub2" },
+  { name: "mountain-pine", h: [1, 2.5], n: 3, leaf: "#2c4430", stand: "shrub" },
+  { name: "bramble", h: [0.5, 1.3], n: 3, leaf: "#3a5a2a", stand: "shrub2" },
+  { name: "lantana", h: [0.8, 1.8], n: 3, leaf: "#4f7a30", stand: "shrub2" },
+  { name: "aroid", h: [0.8, 1.8], n: 3, leaf: "#3f8a30", stand: "rosette" },
+  { name: "bilberry", h: [0.15, 0.4], n: 3, leaf: "#5a8a34", stand: "shrub2" },
+  { name: "juniper-shrub", h: [0.5, 1.5], n: 3, leaf: "#4a6656", stand: "shrub2" },
+  { name: "alder", h: [2, 4], n: 3, leaf: "#3a5a2c", stand: "shrub" },
+  { name: "alpine-rose", h: [0.4, 0.9], n: 3, leaf: "#34502c", stand: "shrub2" },
+  { name: "holly", h: [2, 5], n: 3, leaf: "#2a4a28", stand: "shrub" },
+  { name: "hazel", h: [2, 5], n: 3, leaf: "#5a7e32", stand: "shrub" },
+  { name: "hawthorn", h: [2, 4.5], n: 3, leaf: "#4f7030", stand: "shrub" },
+  { name: "wild-rose", h: [0.8, 2], n: 3, leaf: "#4f6e34", stand: "shrub2" },
+  { name: "oleander", h: [1.5, 3.5], n: 3, leaf: "#566e48", stand: "shrub" },
+  { name: "saltbush", h: [0.3, 1], n: 3, leaf: "#8a9488", stand: "sage" },
+  { name: "creosote", h: [1, 2.2], n: 3, leaf: "#6e7a3a", stand: "shrub2" },
+  { name: "brittlebush", h: [0.4, 0.9], n: 3, leaf: "#9aa088", stand: "sage" },
+  { name: "willow-scrub", h: [0.6, 2], n: 3, leaf: "#6a7e58", stand: "shrub2" },
+  { name: "palmetto", h: [1, 2.5], n: 3, leaf: "#4a7a3a", stand: "rosette" },
+];
+/** The bushes each biome grows (by biome name), with weights, as Vista draws them: species from
+ * BUSH_KINDS, heather and ferns. (biomes.ts names its bushes more loosely, "bush" for any.) A biome
+ * not listed grows its zone's bush (BUSH_OF_ZONE) where biomes.ts says "bush". */
+export const BUSHES_OF: Record<string, string> = {
+  "Moss and sedge tundra": "heather 1, dwarf-birch 1, bilberry 1",
+  "Lichen tundra": "dwarf-birch 1, bilberry 1",
+  "Permafrost bog": "bilberry 2, dwarf-birch 1",
+  "Shrub tundra": "dwarf-birch 3, willow-scrub 2, heather 1",
+  "Spruce forest": "bilberry 2, fern 1",
+  Bog: "heather 2, bilberry 1",
+  "Birch and alder valley": "alder 2, fern 1",
+  Treeline: "mountain-pine 2, alpine-rose 1, juniper-shrub 1",
+  "Oak and beech woods": "holly 1, hazel 1, bramble 1, fern 2",
+  "Temperate rainforest": "fern 3, bilberry 1",
+  "Heath and moor": "heather 4, gorse 1.5, bilberry 1",
+  "Bracken and bluebell glades": "fern 3, bramble 1",
+  "Fen and reedbed": "willow-scrub 1",
+  "Sea cliffs and coastal grass": "gorse 1, heather 1",
+  "Oak and maple woods": "hazel 1, hawthorn 1, fern 1",
+  "Birch and aspen groves": "wild-rose 1, fern 1",
+  Prairie: "wild-rose 1",
+  "Limestone grassland": "hawthorn 1, juniper-shrub 1",
+  "Dense scrub": "mastic 2, lavender 2, rosette 0.3",
+  "Evergreen oak woodland": "mastic 1, lavender 1",
+  "Bare limestone and herbs": "lavender 3, rosette 0.5",
+  "Pine woods on sand": "mastic 1, lavender 1",
+  "Oleander gully": "oleander 3, mastic 1",
+  "Steppe in flower": "rabbitbrush 1, sage 1",
+  "Grass steppe": "sage 1, rabbitbrush 1",
+  Sagebrush: "sage 4, rabbitbrush 1",
+  "Salt steppe": "saltbush 2, sage 0.5",
+  "Silt bluffs and ravines": "sage 1, saltbush 1",
+  "Gravel plain": "creosote 2, brittlebush 1, rosette 0.5",
+  "Dry wash with acacias": "brittlebush 1, creosote 1, rosette 0.5",
+  Oasis: "oleander 1, rosette 1",
+  "Tree savanna": "thornbush 1",
+  "Thorn scrub": "thornbush 2, rosette 1",
+  "Dry deciduous forest": "lantana 2",
+  "Bamboo thickets": "fern 1, lantana 1",
+  "Red laterite scrub": "lantana 2, thornbush 1, rosette 1",
+  "Vine tangle and wild bananas": "fern 3, aroid 1",
+  "Lowland rainforest": "fern 3, aroid 1, palmetto 1",
+};
+/** Rocks by what they are made of: the shapes a rock takes come from the bedrock under it
+ * (world2d ROCKS, by index), in five families, each with its own drawings where the artist has made
+ * them (kind `${role}-${lithology}`, as "boulder-granite"), else the plain role's. */
+export const LITHOLOGIES = ["granite", "sandstone", "limestone", "basalt", "shale"] as const;
+export const LITHOLOGY_OF_ROCK: Record<string, (typeof LITHOLOGIES)[number]> = {
+  "Basement gneiss": "granite",
+  Granite: "granite",
+  Basalt: "basalt",
+  "Volcanic ash": "sandstone",
+  Limestone: "limestone",
+  Shale: "shale",
+  Sandstone: "sandstone",
+  Mudstone: "shale",
+  "Red beds": "sandstone",
+  "Dune sandstone": "sandstone",
+  Coal: "shale",
+  Conglomerate: "sandstone",
+  "Glacial till": "granite",
+  Salt: "limestone",
+  "Gravel and silt": "granite",
 };
 
 // ---- Walking the route ----------------------------------------------------------------------
