@@ -192,7 +192,9 @@ const building: (Build | null)[] = [null, null, null],
   built = [false, false, false],
   spareH: (Float32Array | null)[] = [null, null, null];
 let spareFine: Uint8Array[] | null = null,
-  landReady = false;
+  landReady = false,
+  /** Fine grids swapped in so far (for checks). */
+  fineSwaps = 0;
 /** Where a grid lies centred on (x, z), kept inside the world (the far grid: over all of it). */
 function placement(gi: number, x: number, z: number): GridSpec {
   const g = GRIDS[gi],
@@ -269,6 +271,7 @@ function swapIn(gi: number, b: Build) {
   spareH[gi] = HGT[gi];
   HGT[gi] = b.h;
   if (gi === 0) {
+    fineSwaps++;
     spareFine = [FINE_K, FINE_B, FINE_R];
     FINE_K = b.k!;
     FINE_B = b.b!;
@@ -293,7 +296,7 @@ function swapIn(gi: number, b: Build) {
       const base = Math.floor(k / 2),
         tz = Math.floor(base / 100000),
         tx = base - tz * 100000;
-      if (inside(0, tx * TILE + TILE / 2, tz * TILE + TILE / 2)) coverStale.add(k);
+      if (tileFine(tx, tz)) coverStale.add(k);
     }
     coverKey = "";
   }
@@ -1778,14 +1781,20 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
  * and which were made from the fine grid. */
 const coverCache = new Map<number, Float32Array>(),
   coverFine = new Set<number>();
+/** Is a cover tile made wholly from the fine grid: every point of it, and the biomes it borrows
+ * from up to 30 m off (see coverTile)? (A tile across the grid's edge, judged by its middle, was
+ * taken as made from it and never made again; the next grid made it otherwise, and as it turned
+ * near or far the rocks on it came and went.) */
+const tileFine = (tx: number, tz: number) => inside(0, tx * TILE - 30, tz * TILE - 30) && inside(0, tx * TILE + TILE + 30, tz * TILE + TILE + 30);
 let coverKey = "";
-/** Is a disc (centre x, z, radius r) at all in view of a camera at (cx, cz) facing yaw, within far? */
-function inView(x: number, z: number, r: number, cx: number, cz: number, yaw: number, far: number) {
+/** Is a disc (centre x, z, radius r) at all in view of a camera at (cx, cz) facing yaw, within far
+ * (and `spare` radians to either side, for the camera turning on)? */
+function inView(x: number, z: number, r: number, cx: number, cz: number, yaw: number, far: number, spare = 0.15) {
   const ex = x - cx,
     ez = z - cz,
     d = ex * Math.sin(yaw) + ez * Math.cos(yaw),
     l = ex * Math.cos(yaw) - ez * Math.sin(yaw);
-  return d > -r && d < far + r && Math.abs(l) < Math.max(0, d) * Math.tan(FOV / 2 + 0.15) + r * 1.5;
+  return d > -r && d < far + r && Math.abs(l) < Math.max(0, d) * Math.tan(FOV / 2 + spare) + r * 1.5;
 }
 
 // Trees, kept by 128 m buckets so a frame hands the GPU only those in view. Beyond about 1.2 km
@@ -1845,6 +1854,8 @@ let coverNeed: { tx: number; tz: number; far: boolean; k: number; d: number }[] 
   coverHave = false,
   coverBuf = new Float32Array(0);
 const coverStale = new Set<number>();
+/** The tiles the view needs (as coverNeed, kept once they are all made; for checks). */
+let coverNeedAll: { tx: number; tz: number; far: boolean }[] | null = null;
 /** The cover near enough (150 m) to hold anything drawn in parts, from the last list made. */
 let coverNear = new Float32Array(0);
 function coverAround(x: number, z: number, yaw: number) {
@@ -1852,53 +1863,73 @@ function coverAround(x: number, z: number, yaw: number) {
   const key = `${Math.floor(x / TILE)},${Math.floor(z / TILE)},${Math.round(yaw * 8)}`;
   if (key !== coverKey) {
     coverKey = key;
-    const RAD = (COVER_FAR + 2 * TILE) / 1.6,
-      cx = x + Math.sin(yaw) * RAD * 0.6,
-      cz = z + Math.cos(yaw) * RAD * 0.6,
-      t0x = Math.floor((cx - RAD) / TILE),
-      t1x = Math.floor((cx + RAD) / TILE),
-      t0z = Math.floor((cz - RAD) / TILE),
-      t1z = Math.floor((cz + RAD) / TILE);
+    // Every tile in view out to COVER_FAR (a square round a point ahead, not turning with the
+    // view, left the far corners out at a slant: far rocks came and went at the frame's sides),
+    // from anywhere in the camera's tile (seen from a point behind it: moving sideways, tiles by
+    // the frame's edge came into view before the camera crossed into another tile and they were
+    // made), and with room to turn a good way, so a tile is made before it comes into the frame.
+    const SPARE = 0.2,
+      back = (TILE * 1.5) / Math.sin(FOV / 2 + SPARE),
+      ax = x - Math.sin(yaw) * back,
+      az = z - Math.cos(yaw) * back,
+      RAD = (COVER_FAR + TILE) / Math.cos(FOV / 2 + SPARE) + TILE,
+      t0x = Math.floor((x - RAD) / TILE),
+      t1x = Math.floor((x + RAD) / TILE),
+      t0z = Math.floor((z - RAD) / TILE),
+      t1z = Math.floor((z + RAD) / TILE);
     coverNeed = [];
     for (let tz = t0z; tz <= t1z; tz++)
       for (let tx = t0x; tx <= t1x; tx++) {
         const mx = tx * TILE + TILE / 2,
           mz = tz * TILE + TILE / 2;
-        if (!inView(mx, mz, TILE, x, z, yaw, COVER_FAR + TILE)) continue;
+        if (!inView(mx, mz, TILE, ax, az, yaw, COVER_FAR + TILE + back, SPARE)) continue;
         // Near or far by the tile's nearest point (and a tile's width to spare as the camera moves on).
         const far = Math.hypot(mx - x, mz - z) - TILE > NEAR_COVER;
         coverNeed.push({ tx, tz, far, k: (tz * 100000 + tx) * 2 + (far ? 1 : 0), d: Math.hypot(mx - x, mz - z) });
       }
     coverNeed.sort((a, b) => a.d - b.d);
+    coverNeedAll = coverNeed;
     coverNearDone = false;
   }
   if (!coverNeed) return null;
   // (A few milliseconds a frame; more at speed, where many tiles come into view each frame.)
   const t0 = performance.now(),
     budget = Math.min(16, 2 + speed * 0.15);
-  let waiting: (typeof coverNeed)[0] | null = null;
+  // (A tile turning near or far is drawn as it was, the other way, until it is made again: the
+  // near tile is the far one with only what fades out before NEAR_COVER added, so either shows the
+  // same there; dropped meanwhile, everything on it went for a few frames, and came back.)
+  const other = (t: { k: number; far: boolean }) => (t.far ? t.k - 1 : t.k + 1);
+  let waiting: (typeof coverNeed)[0] | null = null,
+    missing: (typeof coverNeed)[0] | null = null;
   for (const t of coverNeed)
     if (!coverCache.has(t.k) || coverStale.has(t.k)) {
       if (coverHave && performance.now() - t0 > budget) {
-        waiting = t;
-        break;
+        waiting ??= t;
+        if (!coverCache.has(t.k) && !coverCache.has(other(t))) {
+          missing = t;
+          break;
+        }
+        continue;
       }
       coverCache.set(t.k, coverTile(t.tx, t.tz, t.far));
       coverStale.delete(t.k);
-      if (inside(0, t.tx * TILE + TILE / 2, t.tz * TILE + TILE / 2)) coverFine.add(t.k);
+      if (tileFine(t.tx, t.tz)) coverFine.add(t.k);
       else coverFine.delete(t.k);
     }
-  // Not all made: draw what there is once everything near is (and not again until all is).
-  if (waiting && (coverNearDone || waiting.d - TILE < NEAR_COVER)) return null;
+  // Not all made: draw what there is once everything near is, one way or the other (and not again
+  // until all is).
+  if (waiting && (coverNearDone || (missing && missing.d - TILE < NEAR_COVER))) return null;
   if (waiting) coverNearDone = true;
+  const tileOf = (t: { k: number; far: boolean }) => coverCache.get(t.k) ?? coverCache.get(other(t));
   let n = 0,
     nn = 0;
   for (const t of coverNeed) {
-    const p = coverCache.get(t.k);
+    const p = tileOf(t);
     if (!p) continue;
     // (Kept as the most recently used.)
-    coverCache.delete(t.k);
-    coverCache.set(t.k, p);
+    const k = coverCache.has(t.k) ? t.k : other(t);
+    coverCache.delete(k);
+    coverCache.set(k, p);
     n += p.length;
     if (t.d < 150) nn += p.length;
   }
@@ -1908,7 +1939,7 @@ function coverAround(x: number, z: number, yaw: number) {
   n = 0;
   nn = 0;
   for (const t of coverNeed) {
-    const p = coverCache.get(t.k);
+    const p = tileOf(t);
     if (!p) continue;
     coverBuf.set(p, n);
     n += p.length;
@@ -3059,6 +3090,17 @@ Object.assign(window, {
     coverNow() {
       coverHave = false;
     },
+    /** Forget every tile of ground cover made so far, as a page just opened has none: the next
+     * frame makes those in view all at once, as on arriving, and the rest are made as the view
+     * needs them (for checks that walk a stretch already walked, so it shows as it does the first
+     * time). */
+    forgetCover() {
+      coverCache.clear();
+      coverStale.clear();
+      coverFine.clear();
+      coverKey = "";
+      coverHave = false;
+    },
     /** What the 32 m tile of ground cover at a point holds, by drawing (and its flags, as given). */
     coverAt(x: number, z: number) {
       const t = coverTile(Math.floor(x / TILE), Math.floor(z / TILE), false),
@@ -3261,6 +3303,40 @@ Object.assign(window, {
     camera: () => ({ ...lastRc, hz: lastRc.hz ?? HORIZON, F }),
     /** The ground cover as last handed to the GPU (x, y, z, height, slot, flags each; a copy). */
     cover: () => lastCover.slice(),
+    /**
+     * What the last frame drew (or would have): the trees and the cover as handed to the GPU (the
+     * buffers themselves, not copies: they stand only until the next list is made; x, y, z,
+     * height, slot, flags each), each list's fades (near, the fade's length, far; the far fade is
+     * its last 15%), the camera and lens, and for telling what changed: how many fine grids have
+     * been swapped in so far, tiles waiting to be made again, and whether some far tiles are still
+     * left out.
+     */
+    drawn: () => ({
+      cam: { ...lastRc, hz: lastRc.hz ?? HORIZON },
+      F,
+      trees: lastTrees,
+      cover: lastCover,
+      treeFades: [treeNear(lastRc), treeFade(lastRc), TREE_FAR],
+      coverFades: [3, 1.5, COVER_FAR],
+      fineSwaps,
+      fine: { x0: GRIDS[0].x0, z0: GRIDS[0].z0, span: GRIDS[0].cell * GRIDS[0].n },
+      stale: coverStale.size,
+      farLeft: coverNearDone && coverNeed !== null,
+      /** Was the cover tile at (tx, tz) as drawn made from the fine grid (or from the land's
+       * coarse kinds, beyond it)? */
+      madeFine: (tx: number, tz: number) => coverFine.has((tz * 100000 + tx) * 2) || coverFine.has((tz * 100000 + tx) * 2 + 1),
+      /** The cover tile at (tx, tz): each way made (near, far): whether it is, from the fine grid,
+       * and waiting to be made again; and which way the view wants it (null: not in view). */
+      tileState(tx: number, tz: number) {
+        const k = (tz * 100000 + tx) * 2,
+          w = coverNeedAll?.find((t) => t.tx === tx && t.tz === tz);
+        return {
+          near: [coverCache.has(k), coverFine.has(k), coverStale.has(k)],
+          far: [coverCache.has(k + 1), coverFine.has(k + 1), coverStale.has(k + 1)],
+          want: w ? (w.far ? "far" : "near") : null,
+        };
+      },
+    }),
     /** What the last frame draws in parts: x, y, z, height, slot, flags, list (0 trees, 1 cover)
      * each; and each slot's sizes in parts (T to K px, T 0 for none). */
     parts() {

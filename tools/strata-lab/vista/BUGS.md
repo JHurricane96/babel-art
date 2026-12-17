@@ -31,6 +31,10 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   the fast strip (a crown in 8-10 px blocks over the bottom 40% of its third frame, the party only
   its marker) and the seek strip (crowns over the right half, the party three white ghosts); the
   camera check, the pinned day at 600 m (spruce) and 20261204 at 1200 m, 3000 m and place 8.
+  Round 16 (the camera glides to each new view in watched time): the cuts check finds some glides
+  pass on the way through crowns or a moment with the party hidden, though each ends in a clear
+  view: the pinned day at 6x, 2 of 7 (268 m crowns; 644 m the party hidden, crowns, something
+  fading by the camera); 20261204, about 6 of 23, mostly the party hidden for a moment in woods.
 - **The party hidden outside woods.** Behind a rock or among rubble, or just over a crest, the party
   shows as a marker and a pale blob, or a figure or two. Round 6: place 4 and 8 wide. Round 7: place
   5 wide (behind a big rock), place 8 wide (among rubble). Round 8: the same two, and the other
@@ -65,6 +69,10 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   says so. Left: one in 150 frames, a rubble 2 px tall 228 m off, 4 px wide, then 1 (alone, 2), at
   place 7 on 20261127 (pops at=200900). Round 15, at 1620 m on the same day: 5 in 150 frames,
   rubble 2-3 px tall 197-249 m off from 5-6 px wide to 1-3, and a slab 306 m off from 6 to 3.
+- **At 100x a far rock can blink as the fine grid catches up.** Running far ahead of the land
+  built, cover beyond the fine grid is made from the land's coarse kinds, and made again from the
+  fine grid once it comes; a rock on such a tile can go or come then. The blinks check at 100x on
+  20261127: one in 4 km, an outcrop 2.9 px at 1.2 km. None at 30x or less.
 - **Rocks and plants off the ground's colours.** Rock drawings take their bedrock's colour, more
   saturated than the ground drawn for the same rock: rust-orange rocks on tan red-bed ground,
   near-black rocks on pale ground. Leafy cover takes the land's leaf colour wherever it grows:

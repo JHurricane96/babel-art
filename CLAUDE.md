@@ -26,7 +26,9 @@ to be sped up again and again. Keep them fast from the start:
 
 The owner judges look and feel; bugs should not reach them. For any change to what Vista shows:
 
-- **Run the checks that apply:** `walk` for sprites, and `ground` or `pops` for the world.
+- **Run the checks that apply:** `walk` for sprites, and `ground` or `pops` for the world. Anything
+  that changes what is drawn where also gets `blinks` (sprites coming and going as the walk goes
+  on, at 6x and 30x): stills never show a pop.
 - **Shoot the lookbook after the change** (`run.mjs lookbook tag=after`), and before it if you will
   compare. It shows the pinned day's world, and a fresh day (`seed=<another day> stops=3`) so that
   nothing gets tuned to the same frames.
