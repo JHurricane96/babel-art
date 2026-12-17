@@ -801,9 +801,10 @@ function chooseTrail() {
     if (k === trailPick) cur = { score, poor: poorView(st) };
     if (score > best.score) best = { k, score, poor: poorView(st) };
   }
-  // Loyal to the spot in use while what it shows is not poor: another only where it is clearly
-  // better, and not within 10 s watched of the last change (a far one is a cut, held to mayCut).
-  if (best.k !== trailPick && !cur.poor && (best.score < cur.score + 1.2 || watched - trailPicked < 10)) return { k: trailPick, score: cur.score, poor: false };
+  // Loyal to the spot in use while what it shows is not poor (each change is a glide, in a wood up
+  // through the canopy or down through it: taken whenever another was clearly better, eight in
+  // 300 m of spruce).
+  if (best.k !== trailPick && !cur.poor) return { k: trailPick, score: cur.score, poor: false };
   return best;
 }
 /** Set Trail's spot (noting where it changed). */
@@ -811,20 +812,19 @@ function pickTrail(k: number) {
   if (k !== trailPick) trailPicked = watched;
   trailPick = k;
 }
-/** Trail's spot k, shown now: gliding there if near, else a cut once mayCut allows (else the spot
- * in use is kept). */
+/** Trail's spot k, shown now: the camera glides there; a far one only once mayCut allows (else the
+ * spot in use is kept), as a new view. */
 function moveTrail(k: number, poor: boolean) {
   if (k === trailPick || snap) return pickTrail(k);
   if (!far(trailSpot(k))) return pickTrail(k);
   if (!mayCut(poor)) return;
-  cut("trail spot");
+  newView("trail spot");
   pickTrail(k);
 }
 /** Follow's view as chosen. Shown now (`shown`), a long way round from where the camera looks, or
- * another view where what it shows now is poor: a cut (going round, or up, over several seconds, it
- * showed views no one judged, or more of the poor one: a slope, the party lost), once mayCut
- * allows; until then the view in use is kept (false). Otherwise the camera glides to it, turning,
- * rising and drawing in or back over seconds watched. */
+ * another view where what it shows now is poor: a new view, once mayCut allows (until then the view
+ * in use is kept: false). Either way the camera glides to it, turning, rising and drawing in or
+ * back over seconds watched. */
 function setFollow(f: { yaw: number; up: number; base: number; lag: number; poor: boolean }, shown: boolean) {
   followAt = watched;
   if (shown && current === "follow" && !snap) {
@@ -832,7 +832,7 @@ function setFollow(f: { yaw: number; up: number; base: number; lag: number; poor
       why = turn > 1 ? "follow turned" : (turn > 0.1 || f.up !== followUp) && poorView(frameStats(cam, 12)) ? "follow poor" : "";
     if (why) {
       if (!mayCut(f.poor)) return false;
-      cut(why);
+      newView(why);
     }
   }
   followYaw = f.yaw;
@@ -841,16 +841,46 @@ function setFollow(f: { yaw: number; up: number; base: number; lag: number; poor
   followBase = f.base;
   return true;
 }
-/** Cut to a new view: the camera jumps there, and the cover there is made all at once (a few tiles a
- * frame, the far land would fill in for a second or two after the cut). */
+/** Cut to a new view (arriving somewhere new, a seek, a check's change of mode): the camera jumps
+ * there, and the cover there is made all at once (a few tiles a frame, the far land would fill in
+ * for a second or two after the cut). */
 function cut(why: string) {
   snap = true;
   coverHave = false;
-  cutLog.push({ s, t: simTime, why });
+  viewAt = -1e9;
+  cutLog.push({ s, t: simTime, why, glide: false });
   if (cutLog.length > 400) cutLog.shift();
 }
-/** The latest cuts, for checks: where (s), when (sim seconds) and why. */
-const cutLog: { s: number; t: number; why: string }[] = [];
+/** A new view, chosen by the director or the mode buttons: the camera glides there (updateCamera's
+ * easing, over seconds watched; cut to, the director's views read as snaps), and the view is held
+ * from now (see mayCut). */
+function newView(why: string) {
+  viewAt = watched;
+  cutLog.push({ s, t: simTime, why, glide: true });
+  if (cutLog.length > 400) cutLog.shift();
+  shotAt = watched;
+  shotS = s;
+  poorFor = 0;
+  lookedAt = watched;
+}
+/** The camera's cuts and new views, for checks: where (s), when (sim seconds), why, and whether
+ * the camera glided there or jumped. */
+const cutLog: { s: number; t: number; why: string; glide: boolean }[] = [];
+/** Where the party stood at the last frame: the camera is carried with them as they walk, and eased
+ * only the rest of the way (over seconds watched, at 6x it fell behind). */
+let carriedFrom: { x: number; y: number; z: number } | null = null,
+  /** When the camera last set off for a new view (seconds watched). */
+  viewAt = -1e9;
+/** Gliding to a new view, the camera rises over the trees first and comes down to the view at the
+ * end: up to this many metres (less near the party, who it would look straight down on), over this
+ * many seconds watched. (At the height of the view it left, it went through the crowns between, or
+ * lost the party behind them.) */
+const GLIDE_LIFT = 30,
+  GLIDE_S = 8;
+const glideLift = (depth: number) => {
+  const k = (watched - viewAt) / GLIDE_S;
+  return k >= 1 ? 0 : Math.min(GLIDE_LIFT, depth * 0.4) * Math.sqrt(Math.sin(Math.PI * k));
+};
 function updateCamera(dt: number) {
   const L = routeAt(s),
     Ly = partyY(s),
@@ -860,8 +890,10 @@ function updateCamera(dt: number) {
   // hidden, no sky, a slope in its face), or what it shows has been poor for 3 s (turning, or
   // drawn back, it shows less than its best), and Trail's is better; back to Follow once its view
   // is good again or better than Trail's (Trail kept for at least 60 m once chosen, unless poor).
-  // From one to the other, a cut, once the shot has been held long enough (see mayCut).
-  const now = ++frameNo;
+  // From one to the other, a glide, once the view has been held long enough (see mayCut).
+  const now = ++frameNo,
+    carry = snap || !carriedFrom ? { x: 0, y: 0, z: 0 } : { x: L.x - carriedFrom.x, y: Ly - carriedFrom.y, z: L.z - carriedFrom.z };
+  carriedFrom = { x: L.x, y: Ly, z: L.z };
   let looked = false;
   if (!snap && watched - lookedAt >= 1) {
     lookedAt = watched;
@@ -894,7 +926,7 @@ function updateCamera(dt: number) {
       const toPoor = pick === "trail" ? t.poor : f.poor;
       if (!far(pick === "trail" ? trailSpot(t.k) : followSpot(f.yaw, f.up))) {
         // (Near enough to glide.)
-      } else if (mayCut(toPoor)) cut(pick === "trail" ? "to trail" : "to follow");
+      } else if (mayCut(toPoor)) newView(pick === "trail" ? "to trail" : "to follow");
       else pick = was;
     }
     if (pick === "trail" && (was !== "trail" || snap)) trailFrom = s;
@@ -931,9 +963,10 @@ function updateCamera(dt: number) {
       weighedAt = now;
     }
   }
-  // Follow's height and lag as shown, eased to the view's (over seconds watched).
-  viewUp += (followUp - viewUp) * ease(dtw, 3);
-  viewLag += (followLag - viewLag) * ease(dtw, 3);
+  // Follow's height and lag as shown, eased to the view's over seconds watched (in 3 s, drawing in
+  // 140 m began at 47 m/s).
+  viewUp += (followUp - viewUp) * ease(dtw, 8);
+  viewLag += (followLag - viewLag) * ease(dtw, 8);
   if (m === "trail") {
     // Behind the party on the way they came, a little to one side (so they read as a file, not one
     // figure), looking the way they are going: of a few such spots, the one that shows them and the
@@ -947,13 +980,33 @@ function updateCamera(dt: number) {
     const T = trailSpot(trailPick),
       bx = T.x,
       bz = T.z,
-      tYaw = T.yaw,
-      ty = T.y;
-    cam.yaw = snap ? tYaw : angleTo(cam.yaw, tYaw, ease(dt, 3));
-    cam.x = snap ? bx : cam.x + (bx - cam.x) * ease(dt, 2.5);
-    cam.z = snap ? bz : cam.z + (bz - cam.z) * ease(dt, 2.5);
-    cam.y = snap ? ty : cam.y + (ty - cam.y) * ease(dt, 2);
-    frameParty(dt);
+      ty = T.y + glideLift(Math.hypot(L.x - cam.x, L.z - cam.z));
+    // (Gliding to a new view, eased and no faster than 25 m/s watched across and 10 up or down: the
+    // glide into Trail from Follow's spot 160 m back went at over 60 m/s.)
+    const gliding = watched - viewAt < GLIDE_S;
+    if (snap) Object.assign(cam, { x: bx, z: bz, y: ty });
+    else {
+      const k = ease(dtw, gliding ? 4 : 2.5),
+        gx = (bx - cam.x - carry.x) * k,
+        gz = (bz - cam.z - carry.z) * k,
+        gy = (ty - cam.y - carry.y) * ease(dtw, gliding ? 3 : 2),
+        over = gliding ? Math.max(1, Math.hypot(gx, gz) / (25 * dtw)) : 1;
+      cam.x += carry.x + gx / over;
+      cam.z += carry.z + gz / over;
+      cam.y += carry.y + gy / (gliding ? Math.max(1, Math.abs(gy) / (10 * dtw)) : 1);
+    }
+    // Looking as trailSpot looks from its spot; but far from it (gliding there), at the party from
+    // where the camera is, as trailSpot would there (looking from the spot it was going to, it lost
+    // them). (From where the camera is, always, it swung 90 degrees a second as the party passed
+    // by it at a hairpin.)
+    const A = routeAt(s + 30),
+      toParty = Math.atan2(L.x - cam.x, L.z - cam.z),
+      d = Math.atan2(Math.sin(Math.atan2(A.x - cam.x, A.z - cam.z) - toParty), Math.cos(Math.atan2(A.x - cam.x, A.z - cam.z) - toParty)),
+      fromHere = toParty + Math.max(-0.25, Math.min(0.25, d)),
+      w = smooth(10, 40, Math.hypot(bx - cam.x, bz - cam.z)),
+      tYaw = snap ? T.yaw : T.yaw + Math.atan2(Math.sin(fromHere - T.yaw), Math.cos(fromHere - T.yaw)) * w;
+    cam.yaw = snap ? tYaw : angleTo(cam.yaw, tYaw, ease(dtw, 1));
+    frameParty(dtw);
     shown();
     return;
   }
@@ -963,7 +1016,7 @@ function updateCamera(dt: number) {
       fwd = routeAt(s + 260);
     tYaw = Math.atan2(-(fwd.z - back.z), fwd.x - back.x);
   } else tYaw = followYaw;
-  cam.yaw = snap ? tYaw : m === "turn" ? angleTo(cam.yaw, tYaw, ease(dt, 20)) : angleTo(cam.yaw, tYaw, ease(dtw, 8));
+  cam.yaw = snap ? tYaw : m === "turn" ? angleTo(cam.yaw, tYaw, ease(dt, 20)) : angleTo(cam.yaw, tYaw, ease(dtw, 12));
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw),
     rx = Math.cos(cam.yaw),
@@ -983,8 +1036,10 @@ function updateCamera(dt: number) {
     // (Eased when closer, so coming out of Trail the camera draws back rather than jumps.)
     const back = followBack(viewUp);
     if (depth > back + viewLag) cf = Lf - back - viewLag;
-    else if (depth < 55) cf += (Lf - 55 - cf) * ease(dt, 2);
-    else cf += (Lf - back - cf) * ease(dt, viewUp > 1 ? 6 : 90);
+    else if (depth < 55) cf += (Lf - 55 - cf) * ease(dtw, 2);
+    // (Drawing back, to a new view: over seconds watched; following the party as they walk away:
+    // in the walk's time.)
+    else cf += (Lf - back - cf) * ease(depth < back ? dtw : dt, viewUp > 1 ? 6 : 90);
     const ahead = routeAt(s + 120),
       across = (ahead.x - L.x) * rx + (ahead.z - L.z) * rz;
     if (Math.abs(across) > 25) followFx += ((across > 0 ? LEAD_FX : 1 - LEAD_FX) - followFx) * ease(dtw, 8);
@@ -995,16 +1050,21 @@ function updateCamera(dt: number) {
   depth = Lf - cf;
   const tr = Lr - ((followFx - 0.5) * ART_W * depth) / F;
   // (On a cut, straight to the side it was judged from: centred, it showed a view no one judged.)
-  cr += snap ? tr - cr : (tr - cr) * ease(dt, m === "turn" ? 4 : 6);
+  // (Carried across with the party as they walk, eased the rest of the way over seconds watched.)
+  const carryR = carry.x * rx + carry.z * rz;
+  cr += snap ? tr - cr : m === "turn" ? (tr - cr) * ease(dt, 4) : carryR + (tr - cr - carryR) * ease(dtw, 6);
   const half = depth * Math.tan(FOV / 2) * 0.85;
   cr = Math.min(Lr + half, Math.max(Lr - half, cr));
   cam.x = fx * cf + rx * cr;
   cam.z = fz * cf + rz * cr;
   const floor = surfaceMax(cam.x, cam.z, 22) + 6,
-    ty = Math.max(floor, Ly + 14 + depth * 0.13 + (m === "follow" ? viewUp : 0));
-  cam.y = snap ? ty : cam.y + (ty - cam.y) * ease(dt, 3);
-  if (cam.y < floor) cam.y = floor;
-  frameParty(dt);
+    ty = Math.max(floor, Ly + 14 + depth * 0.13 + (m === "follow" ? viewUp : 0)) + glideLift(depth);
+  cam.y = snap ? ty : cam.y + carry.y + (ty - cam.y - carry.y) * ease(dtw, 3);
+  // (Never into the ground; up to the floor, which keeps clear of the land round about, by easing:
+  // come from Trail, low among the trees, it jumped 8 m up in a frame.)
+  if (snap) cam.y = Math.max(cam.y, floor);
+  else cam.y = Math.max(cam.y, surfaceAt(cam.x, cam.z) + 3);
+  frameParty(dtw);
   shown();
 }
 /** The frame's camera placed: after a cut, a new shot (held from now: see mayCut). */
@@ -1027,7 +1087,8 @@ function frameParty(dt: number) {
     hi = ART_H * 0.82,
     want = row > hi ? HORIZON - (row - hi) : row < lo ? HORIZON + (lo - row) : HORIZON,
     target = Math.max(-ART_H * 0.8, Math.min(ART_H * 0.75, want));
-  cam.hz = snap || cam.hz === undefined ? target : cam.hz + (target - cam.hz) * ease(dt, 1.5);
+  // (Quicker while gliding to a new view: rising over the trees, it lost the party off the bottom.)
+  cam.hz = snap || cam.hz === undefined ? target : cam.hz + (target - cam.hz) * ease(dt, watched - viewAt < GLIDE_S ? 0.4 : 1.5);
 }
 /** The size of the render camera's steps (log2, in metres at 1 m from it: see renderCamera). */
 let snapLevel = 5;
@@ -2120,7 +2181,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(
   (b) =>
     (b.onclick = () => {
       mode = b.dataset.mode as typeof mode;
-      cut("mode");
+      newView("mode");
       setPressed("[data-mode]", b);
       $("mode-note").textContent = NOTES[mode];
     }),
