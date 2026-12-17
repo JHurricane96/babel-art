@@ -540,14 +540,16 @@ export function treesOf(b: number): [number, number][] {
  * Which kind of tree grows at (x, z), by the biome's mix (r in [0, 1)), in groves: each kind is
  * weighted up where its own slow noise is high (patches some 50 to 150 m across) and down where
  * it is low, so a mixed wood is stands of one kind blending into the next, not a scatter of all.
+ * (Weighted more sharply than it was: a wood's few birches or larches stood alone among the
+ * spruces one in five times, a light tree peppered in the dark; now one in ten.)
  */
 export function pickTree(b: number, r: number, x: number, z: number) {
   const m = treesOf(b);
   if (m.length === 1) return m[0][0];
   let total = 0;
   const w = m.map(([k, v]) => {
-    const n = vnoise(x / 70, z / 70, 1000 + k * 77) * 0.7 + vnoise(x / 23, z / 23, 2000 + k * 77) * 0.3,
-      e = v * Math.exp(4.5 * (n - 0.5));
+    const n = vnoise(x / 70, z / 70, 1000 + k * 77) * 0.85 + vnoise(x / 23, z / 23, 2000 + k * 77) * 0.15,
+      e = v * Math.exp(9 * (n - 0.5));
     total += e;
     return e;
   });

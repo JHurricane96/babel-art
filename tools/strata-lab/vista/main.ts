@@ -1239,11 +1239,13 @@ function buildSprites(packs: SlotPack[]): SpriteData {
     let base = family.get(name);
     if (base !== undefined) return base;
     base = rampRows.length;
+    // (Trees of a kind differ a little, as a stand does: half the hue and colourfulness they once
+    // did, when a stand of one kind read as a scatter of kinds.)
     const R = mulberry(TREE_NAMES.indexOf(name) * 7919 + 3);
     for (let v = 0; v < 16; v++) {
       const dL = (R() - 0.5) * 0.09,
-        dH = (R() - 0.5) * 0.4,
-        ch = 0.8 + 0.35 * R();
+        dH = (R() - 0.5) * 0.2,
+        ch = 0.9 + 0.18 * R();
       rampRows.push(spriteRamp(v === 0 ? hex(LEAF_HEX[name]) : shiftColor(hex(LEAF_HEX[name]), dL, dH, ch)));
     }
     family.set(name, base);

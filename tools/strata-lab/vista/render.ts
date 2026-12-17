@@ -95,6 +95,13 @@ float vnoise(vec2 p, uint salt) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hashf(c, salt), hashf(c + ivec2(1, 0), salt), f.x), mix(hashf(c + ivec2(0, 1), salt), hashf(c + ivec2(1, 1), salt), f.x), f.y);
 }
+// Autumn comes to a stand at once, not to one tree in ten anywhere: how many of the trees that turn
+// have turned here (0 to 0.9), in patches some hundreds of metres across over about a fifth of the
+// land, fading out over a hundred metres or so at their edges (about one in eight trees in all).
+float autumnAt(vec2 p) {
+  float f = vnoise(p / 520.0, 71u) * 0.75 + vnoise(p / 160.0, 72u) * 0.25;
+  return smoothstep(0.62, 0.75, f) * 0.9;
+}
 // Band-limited: a pattern of wavelength wl fades out as texels (s) grow toward it.
 float bn(vec2 P, float wl, float s, uint salt) {
   float k = clamp(wl / s * 0.5 - 1.0, 0.0, 1.0);
@@ -320,7 +327,7 @@ ivec2 wrap(int i) { return ivec2(i & 4095, i >> 12); }
 // info: the instance's own colour (a row added to its material's first, for materials that take
 // one: a rock's bedrock in its biome, a plant's biome, a bush's species), and its weathering (1 moss, 2 lichen, 3 snow; and how
 // much, 0..3, in the bits above), laid where the drawing is open to the sky (green: 0..255).
-vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
+vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info, float turn) {
   if (atlas == 1) return texelFetch(uRgb, src, 0);
   uvec2 v = texelFetch(uIdx, src, 0).rg;
   if (v.r == 0u) return vec4(0.0);
@@ -349,10 +356,12 @@ vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
   }
   if ((re & ${MAT_PER_PLANT}u) != 0u) {
     ramp += int(seed & 15u);
-    // About one broadleaf in ten turning: some of its cells, all in one shade (a larch or willow all
-    // of it, gold).
-    if (m == 11u && (re & ${MAT_TURNS}u) != 0u && ((seed >> 8) & 255u) < 26u) {
-      float a = 0.15 + float((seed >> 16) & 255u) / 255.0 * 0.35;
+    // Where autumn has come (turn, autumnAt), that many of the trees that turn: some of a
+    // broadleaf's cells, all in one shade (a larch or willow all of it, gold).
+    // (A broadleaf turns more of itself the deeper it stands in the patch: at its heart a crown
+    // reads as autumn, not as a few specks of it.)
+    if (m == 11u && (re & ${MAT_TURNS}u) != 0u && float((seed >> 8) & 255u) / 256.0 < turn) {
+      float a = clamp(0.2 + 0.75 * turn + (float((seed >> 16) & 255u) / 255.0 - 0.5) * 0.3, 0.15, 0.95);
       if ((re & ${MAT_WHOLE}u) != 0u) ramp = uAutumn0;
       else if (float(hashu(uvec2(v.g, seed)) & 1023u) / 1024.0 < a) ramp = uAutumn0 + int((seed >> 24) % 3u);
     }
@@ -374,6 +383,7 @@ flat out ivec2 vA;
 flat out float vVis, vDepth;
 flat out int vFlip, vSlot;
 flat out uint vSeed;
+flat out float vTurn;
 flat out ivec2 vInfo;
 flat out int vId;
 uint treeSeed(vec3 p) { return hashu(uvec2(ivec2(floor(p.xz * 4.0)) + ivec2(1 << 20))); }
@@ -418,6 +428,7 @@ void main() {
   vFlip = flip ? 1 : 0;
   vSlot = slot;
   vSeed = treeSeed(iPos.xyz);
+  vTurn = autumnAt(iPos.xz);
 }`;
 const SPRITE_FS = /* glsl */ `${COMMON}${SPRITE_COLOUR}
 in vec2 vP;
@@ -426,6 +437,7 @@ flat in ivec2 vA;
 flat in float vVis, vDepth;
 flat in int vFlip, vSlot;
 flat in uint vSeed;
+flat in float vTurn;
 flat in ivec2 vInfo;
 flat in int vId;
 uniform highp usampler2D uTab;
@@ -437,7 +449,7 @@ void main() {
   if (l.x < 0 || l.y < 0 || l.x >= vRect.z || l.y >= vRect.w) discard;
   ivec2 s = l;
   if (vMap.x == 2) s = ivec2(int(texelFetch(uTab, wrap(vMap.w + l.x), 0).r), int(texelFetch(uTab, wrap(vMap.z + l.y), 0).r));
-  vec4 c = spriteColour(vMap.y, vRect.xy + s, vSlot, vSeed, vInfo);
+  vec4 c = spriteColour(vMap.y, vRect.xy + s, vSlot, vSeed, vInfo, vTurn);
   if (c.a < 0.5) discard;
   if (uIds > 0.5) { oColor = idColour(vId + 1); return; }
   // The party seen through what stands in front of them: a pale silhouette.
@@ -459,6 +471,7 @@ flat out ivec2 vOrg, vTab;
 flat out float vVis, vDepth;
 flat out int vFlip;
 flat out uint vSeed;
+flat out float vTurn;
 flat out ivec2 vInfo;
 flat out int vId;
 ivec2 wrap(int i) { return ivec2(i & 4095, i >> 12); }
@@ -498,6 +511,7 @@ void main() {
   vDepth = vz;
   vFlip = flip ? 1 : 0;
   vSeed = treeSeed(tp.xyz);
+  vTurn = autumnAt(tp.xz);
 }`;
 const PARTS_FS = /* glsl */ `${COMMON}${SPRITE_COLOUR}
 in vec2 vP;
@@ -506,6 +520,7 @@ flat in ivec2 vOrg, vTab;
 flat in float vVis, vDepth;
 flat in int vFlip;
 flat in uint vSeed;
+flat in float vTurn;
 flat in ivec2 vInfo;
 flat in int vId;
 uniform highp usampler2D uPTab;
@@ -517,7 +532,7 @@ void main() {
   ivec2 l = ivec2(vFlip == 1 ? -vOrg.x - 1 - p.x : p.x - vOrg.x, p.y - vOrg.y);
   if (l.x < 0 || l.y < 0 || l.x >= vRect.z || l.y >= vRect.w) discard;
   ivec2 s = ivec2(int(texelFetch(uPTab, wrap(vTab.y + l.x), 0).r), int(texelFetch(uPTab, wrap(vTab.x + l.y), 0).r));
-  vec4 c = spriteColour(0, vRect.xy + s, uSlot, vSeed, vInfo);
+  vec4 c = spriteColour(0, vRect.xy + s, uSlot, vSeed, vInfo, vTurn);
   if (c.a < 0.5) discard;
   if (uIds > 0.5) { oColor = idColour(0x800000 | vId); return; }
   oColor = vec4(mix(c.rgb, uHaze, hazeT(vDepth)), 1.0);
