@@ -414,10 +414,15 @@ The thirteen kinds held back on my call, and the birch's lean. Fixes batched, on
   | general-purpose, Opus medium | 74k | -0.25 | baobab, acacia (birch 5.5) |
   | general-purpose, Sonnet medium | 71k | +1.4 | all eight |
   | read-only agent, Opus medium | 17k | -0.1 (birch 6, baobab 6, poplar 5, fan palm 4.5, Joshua tree 6, acacia 7.25, cypress 4, juniper 5) | birch, baobab, Joshua tree, acacia |
+  | read-only agent, Fable medium (added later the same day, two runs) | 16k | +0.2 (birch 7, baobab 6.5, poplar 4.5, fan palm 5, Joshua tree 6, acacia 8, cypress 5, juniper 4) | birch, baobab, Joshua tree, acacia |
 
   The fourteen pictures are about 5k tokens. The rest of the 72k was the general-purpose agent's
   own tools and instructions, read on every turn. An agent that can only read pictures does the
   same job for a quarter.
+- **Read-only Fable and read-only Opus cost the same and pass the same four kinds.** The model
+  does not move the token count; it moves only the price of each token. Opus stays as the
+  reviewer's default because it is the cheaper tier. One run of `sprite-reviewer` itself at that
+  default: 18k tokens, scores 6, 6.5, 4.5, 4, 6, 8, 6, 5.5.
 - **Sonnet is not usable against a fixed bar:** it found the faults (the poplar's black blocks at
   12 px, the birch's dark foot) but scored everything 0.5 to 2.5 points higher and flattened the
   ranking (cypress third, where every other reviewer had it fifth to eighth).
@@ -454,6 +459,29 @@ The thirteen kinds held back on my call, and the birch's lean. Fixes batched, on
     resolution: two grains in one picture, and no more detail than the 256 px drawing enlarged
     four times. Whether near trees should be the 256 px drawing in bigger pixels or a new, finer
     drawing is a question of look, for the owner.
+
+### 17 Dec: near trees drawn at their real size (prototype, switch `fineNear`, off)
+
+- **Asked by the lead for the owner**, who chose "draw near trees at their real size, so they stay
+  sharp up close". The mode: above 256 px a mark stays the size it has at 256 px (2 px) and there
+  are more of them. Each coarse leaf mark becomes a tuft of small marks in the same place and
+  tone, so the masses and the light are the 256 px drawing's; the dark under a bough has its edge
+  and tone broken into bits of two marks; thick wood gets a finer grain line.
+- **Two attempts dropped on the way:** laying marks on a finer grid with a smooth clump tone made
+  every bough a felt pad of even stipple; tufts over the smooth dark left wavy dark bands between
+  them.
+- **Shown** in `studio/review/near/`: oak and spruce, each whole (256 px enlarged 4x beside the
+  1024 px drawing) and as a 980 x 637 frame on the lower crown and trunk.
+- **Checked:** with the switch off every kind draws as before (hash of all kinds). With it on, oak,
+  spruce, beech, pine, birch and shrub are in one piece at 256, 512 and 1024 px. Time in Node at
+  512 and 1024 px: oak 243 and 671 ms, spruce 155 and 508, beech 161 and 645, pine 126 and 406,
+  birch 103 and 338, shrub 537 and 2134.
+- **Not checked:** the other tree kinds with the switch on, the walk check, and the world. The
+  engine cannot show these yet.
+- **Risks for the owner to weigh:** a near tree has 2 px marks while a far one has 1 px marks and
+  near rocks, bushes and grass are still coarse drawings enlarged, so two grains meet in one
+  frame; a tree changes drawing where the engine swaps from one to the other; the spruce's small
+  marks read as fluffy leaf more than needles; the trunk's bark is still broad flat planes.
 
 ### The rock painter (16 Dec, after round 3; not scored yet)
 

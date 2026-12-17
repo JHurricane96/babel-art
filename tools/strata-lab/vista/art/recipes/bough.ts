@@ -1033,6 +1033,11 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
     W = Math.round(H * look.aspect),
     cx = W / 2,
     u1 = H / 128, // one "design pixel": everything is sized for a 128 px tree and scales from it
+    // (Proposed, `fineNear`: above 256 px the marks (leaf dabs, needles, bark grain) keep the size
+    // they have at 256 px, two pixels, and there are more of them; the masses, limbs and outline
+    // keep their form. Without it a 1024 px tree is the 256 px one with marks four times the size.)
+    um = PROPOSED.fineNear && u1 > 2 ? 2 : u1,
+    fine = um < u1,
     shade = new Uint8Array(W * H), // 0 = empty, else 1 + index
     kind = new Uint8Array(W * H), // 1 leaf, 2 wood
     owner = new Int16Array(W * H).fill(-1);
@@ -1244,7 +1249,12 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   const paintBough = (b: Bough, bi: number) => {
     const m = Math.ceil(Math.max(b.w, b.h) + 4 * u1),
       // (Boughs on the far side of the crown sit a little in its shade; the body of a mound, deep in it.)
-      back = b.z < -1.5 ? 1.0 : b.z < -0.2 ? 0.12 : 0;
+      back = b.z < -1.5 ? 1.0 : b.z < -0.2 ? 0.12 : 0,
+      // (A number 0..1 for the two-mark cell a pixel is in.)
+      cell = (x: number, y: number, k: number) => {
+        const n = Math.sin(Math.floor(x / (2 * um)) * 127.1 + Math.floor(y / (2 * um)) * 311.7 + k * 74.7 + bi) * 43758.5453;
+        return n - Math.floor(n);
+      };
     // Its shade on whatever is already there below it (other boughs, the wood): this, and not a
     // highlight, is what separates one layer from the next.
     for (let y = Math.floor(b.y - m); y <= b.y + m + b.h * 1.2; y++)
@@ -1263,10 +1273,14 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
     for (let y = Math.floor(b.y - m); y <= b.y + m; y++)
       for (let x = Math.floor(b.x - m); x <= b.x + m; x++) {
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
-        const p = place(b, x + 0.5, y + 0.5);
+        // (Fine: the dark's edge and tone are broken into bits two marks wide. Smooth, it shows
+        // between the small marks as a felt pad with a drawn outline.)
+        const jx = fine ? (cell(x, y, 1) - 0.5) * 1.3 * u1 : 0,
+          jy = fine ? (cell(x, y, 2) - 0.5) * 1.3 * u1 : 0,
+          p = place(b, x + 0.5 + jx, y + 0.5 + jy);
         if (!p.in) continue;
         const i = y * W + x;
-        shade[i] = 1 + clamp(Math.round(leafTone(crownLight(x + 0.5, y + 0.5), p.f, back) - 0.8), 0, N - 1);
+        shade[i] = 1 + clamp(Math.round(leafTone(crownLight(x + 0.5, y + 0.5), p.f, back) - 0.8 + (fine ? (cell(x, y, 3) - 0.5) * 0.9 : 0)), 0, N - 1);
         kind[i] = 1;
         owner[i] = bi;
       }
@@ -1276,6 +1290,8 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
     const small = u1 < 0.6,
       g = Math.max(0.85, (look.dab === "fine" ? 1.7 : look.dab === "broad" ? 2.7 : 2.3) * u1),
       bs = Math.max(1, Math.round(u1)),
+      fs = Math.max(1, Math.round(um)), // a fine mark's pixel size
+      perCell = Math.round(((u1 * u1) / (um * um)) * 0.7),
       dabs: { x: number; y: number; f: number; u: number; drip?: boolean }[] = [];
     for (let y = b.y - m; y <= b.y + m; y += g)
       for (let x = b.x - m; x <= b.x + m; x += g) {
@@ -1356,6 +1372,31 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         stamp0 = stamps[Math.floor(R() * stamps.length)],
         stamp = small ? stamp0.slice(0, u1 < 0.3 || R() < 0.6 ? 1 : 2) : stamp0,
         v = 1 + clamp(Math.round(tone), 0, N - 1);
+      if (fine) {
+        // Fine: each mark of the 256 px drawing is a tuft of small ones, where it was and about
+        // its tone: lit along its top, dim at its foot, ragged all round, the layer under it
+        // showing between them. So the crown keeps the 256 px drawing's clumps and is not even stipple.
+        const rows = 1 + Math.max(...stamp.map((c) => c[1]));
+        for (const [ox, oy] of stamp)
+          for (let q = 0; q < perCell; q++) {
+            const rx = R() * 1.3 - 0.15,
+              ry = R() * 1.3 - 0.15,
+              fv = 1 + clamp(Math.round(tone + 0.75 - (1.5 * (oy + ry)) / rows + (R() - 0.5) * 0.7), 0, N - 1),
+              x0 = Math.round(d.x + (ox + rx) * bs),
+              y0 = Math.round(d.y + (oy + ry) * vy * bs),
+              tall = R() < 0.5 ? 2 : 1;
+            for (let by = 0; by < fs * tall; by++)
+              for (let bx = 0; bx < fs; bx++) {
+                const xi = x0 + bx + (by >= fs ? sd : 0),
+                  yi = y0 + by;
+                if (xi < 0 || yi < 0 || xi >= W || yi >= H || (d.drip && kind[yi * W + xi] === 2)) continue;
+                shade[yi * W + xi] = fv;
+                kind[yi * W + xi] = 1;
+                owner[yi * W + xi] = bi;
+              }
+          }
+        continue;
+      }
       for (const [ox, oy] of stamp)
         for (let by = 0; by < bs; by++)
           for (let bx = 0; bx < bs; bx++) {
@@ -1588,6 +1629,11 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           mark = Math.abs(g0) < 0.2 ? -1.1 : g0 > 0.78 ? 0.5 : 0;
           if (S.root && t < 0.5 && Math.abs(Math.sin(u * 4.5 + seed)) < 0.25) mark -= 1.1;
         }
+        // (Fine: a second, finer grain between the furrows, at the size the furrows have at 256 px.)
+        if (fine && thick) {
+          const gf = vn(along * (u1 / um) * 0.5 + u * 9 + seed * 2.3);
+          if (mark > -1) mark += gf < 0.2 ? -0.7 : gf > 0.84 ? 0.4 : 0;
+        }
         shade[y * W + x] = 1 + clamp(Math.round(0.4 + l * (WN - 1.2) + mark), 0, WN - 1);
         kind[y * W + x] = 2;
         owner[y * W + x] = -1;
@@ -1626,7 +1672,7 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   // No pinholes: a single bare, wood or near-black pixel ringed on all four sides by lighter leaves
   // reads as an error, not as a gap. It takes the darkest of its neighbours' tones.
   // (Twice, and with three sides enough for a bare or wood pixel: holes two pixels wide close too.)
-  for (let pass = 0; pass < (look.comb ? 0 : 2 * Math.max(1, Math.round(u1))); pass++)
+  for (let pass = 0; pass < (look.comb ? 0 : 2 * Math.max(1, Math.round(um))); pass++)
     for (let y = 1; y < H - 1; y++)
       for (let x = 1; x < W - 1; x++) {
         const i = y * W + x;
