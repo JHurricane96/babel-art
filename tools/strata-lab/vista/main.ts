@@ -1,6 +1,6 @@
 // Strata Vista: the page. Makes today's world and its land in workers, packs the sprites,
 // walks the party along the route at a place, directs the camera, and draws.
-import { ART_H, ART_W, F, FLAG_INFO, FLAG_NEAR_ONLY, FLAG_WEATHER, FOV, HORIZON, MAT_PER_PLANT, MAT_PLACE, MAT_ROW, MAT_TURNS, MAT_WHOLE, PAL_RAMPS, Renderer, type Camera, type PartsFrame, type Sprites, type SpriteData } from "./render";
+import { ART_H, ART_W, F, FLAG_INFO, FLAG_NEAR_ONLY, FLAG_WEATHER, FOV, HORIZON, MAT_PER_PLANT, NEAR, MAT_PLACE, MAT_ROW, MAT_TURNS, MAT_WHOLE, PAL_RAMPS, Renderer, type Camera, type PartsFrame, type Sprites, type SpriteData } from "./render";
 import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { BIOMES as BIOME_MAP, ROCKS } from "../../../engine/strata/world2d";
 import { G, type LandData, biomeAt, ground, groundKind, land, rockAt, setLand, worldSize } from "./land";
@@ -1022,6 +1022,7 @@ function updateCamera(dt: number) {
       tYaw = snap ? T.yaw : T.yaw + Math.atan2(Math.sin(fromHere - T.yaw), Math.cos(fromHere - T.yaw)) * w;
     cam.yaw = snap ? tYaw : angleTo(cam.yaw, tYaw, ease(dtw, 1));
     frameParty(dtw);
+    clearOfLand(1.5);
     shown();
     return;
   }
@@ -1078,9 +1079,28 @@ function updateCamera(dt: number) {
   // (Never into the ground; up to the floor, which keeps clear of the land round about, by easing:
   // come from Trail, low among the trees, it jumped 8 m up in a frame.)
   if (snap) cam.y = Math.max(cam.y, floor);
-  else cam.y = Math.max(cam.y, surfaceAt(cam.x, cam.z) + 3);
   frameParty(dtw);
+  clearOfLand(3);
   shown();
+}
+/** Keep the camera out of the land, in every mode, whatever it is easing or gliding to: `up` metres
+ * over the ground round it, and the slice of the view where the terrain is clipped (render.ts NEAR,
+ * 1 m in front), from the frame's bottom row up, wholly over the ground there, 0.3 m to spare.
+ * (Trail kept no such floor: gliding to its spot, or carried along with the party, it went through
+ * a crest, and the whole frame looked into the land for two seconds. Above the ground under it, a
+ * camera nose to a slope still clipped the slope: the frame's lower half was the land's inside.) */
+function clearOfLand(up: number) {
+  const fx = Math.sin(cam.yaw),
+    fz = Math.cos(cam.yaw),
+    rx = Math.cos(cam.yaw),
+    rz = -Math.sin(cam.yaw),
+    below = ((ART_H - (cam.hz ?? HORIZON)) * NEAR) / F;
+  let need = surfaceMax(cam.x, cam.z, 1.5) + up;
+  for (let k = 0; k <= 6; k++) {
+    const l = ((k / 6 - 0.5) * ART_W * NEAR * 1.1) / F;
+    need = Math.max(need, surfaceAt(cam.x + fx * NEAR + rx * l, cam.z + fz * NEAR + rz * l) + below + 0.3);
+  }
+  if (cam.y < need) cam.y = need;
 }
 /** The frame's camera placed: after a cut, a new shot (held from now: see mayCut). */
 function shown() {
