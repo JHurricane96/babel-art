@@ -1,6 +1,7 @@
 // A contact sheet of sprites in Node (no browser, about a second): each kind at each height, a few
 // variants, coloured as drawn (index-mode colours come from the place in Vista; here each recipe's
-// own sample colours). With --old, the old drawings instead, to compare.
+// own sample colours), as Vista shows them (studio/shown.ts; --drawn: as drawn at each size). With
+// --old, the old drawings instead, to compare. ART_STYLE=a|b|c picks the direction (style.ts).
 //
 //   npx tsx tools/strata-lab/vista/art/studio/sheet.ts KINDS [HEIGHTS] [OUT.png] [--old] [--variants=3] [--scale=3]
 //   KINDS: comma-separated kinds or slot names ("oak,boulder", "sage 1"); HEIGHTS: px (default 12,24,48,96,192).
@@ -8,6 +9,7 @@ import { out, png } from "../../harness/lib.mjs";
 import { indexMode } from "../../draw";
 import { slotDefs } from "../../sprites";
 import { kindOf, previewAll } from "../index";
+import { shown } from "./shown";
 
 const flags = process.argv.filter((a) => a.startsWith("--")),
   [kindsArg, heightsArg, file] = process.argv.slice(2).filter((a) => !a.startsWith("--")),
@@ -27,7 +29,7 @@ if (!picked.length) {
 const rows: { name: string; slot: number }[] = [];
 for (const w of want) rows.push(...picked.filter(({ d }) => d.name === w || kindOf(d.name) === w).slice(0, variants).map(({ d, slot }) => ({ name: d.name, slot })));
 indexMode(false);
-const cells = rows.map(({ slot }) => heights.map((H) => defs[slot].draw(H, 1000 + slot * 131))),
+const cells = rows.map(({ slot }) => heights.map((H) => (flags.includes("--drawn") ? defs[slot].draw(H, 1000 + slot * 131) : shown(defs[slot], 1000 + slot * 131, H)))),
   pad = 8,
   colW = heights.map((_, j) => Math.max(...cells.map((r) => r[j].w))),
   rowH = cells.map((r) => Math.max(...r.map((im) => im.h))),
