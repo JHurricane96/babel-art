@@ -140,6 +140,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **A flat untextured patch.** A beige shape with straight and stair-stepped edges over the bottom
   left of the tundra view. Round 1: place 5. Round 8: a flat beige spit in a lake at the other
   day's place 3 close. Round 9: a flat white patch with sharp edges on the slope at place 7 wide.
+  Round 20: a smooth beige oval with no shading on the grey cliff at 20261229 place 2 close, about
+  (740-800, 385-410), there in round 19 too.
 - **River water above the land beside it.** Where a river runs over flat land by the coast, its
   water stands up to 0.5 m over the ground just outside its channel; and on a floodplain the ground
   steps by up to 0.5 m where the river's level changes from one stretch to the next. Measured by
