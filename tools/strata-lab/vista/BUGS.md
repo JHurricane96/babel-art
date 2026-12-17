@@ -20,7 +20,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   that day's places 1 and 2, its walking and fast strips. Round 14: on 20261219, no sky at place 2
   close (forest floor and a cliff wall), canyon walls over 85-90% of places 1 and 2, the walking
   and the fast strips. Round 17: on 20261223, no sky at place 3 wide; slopes over about 85% of its
-  place 2 close and the third walking strip, a terraced slope over the left 60% of place 1 wide.
+  place 2 close and the third walking strip, a terraced slope over the left 60% of place 1 wide. Round 18: on 20261229, no sky at places 2 close and 3 (both shots; a cliff wall over the top
+  half of place 3), canyon walls over about 93% of the first frame after a seek, terraces over 75%
+  of place 1 wide; on the pinned day, slopes over 65-75% of places 3, 4, 7 and 8.
 - **In dense woods the party is hidden from every spot.** Under a spruce or larch canopy, the
   camera above the trees sees only crowns; a camera among them, crowns in its face, drawn in
   coarse, blown-up pixels (far past their largest drawing). Round 3: place 6 close (from inside a
@@ -127,6 +129,10 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   Round 14: on 20261219, 70 px wide at place 2 close (560-700 across, the party standing in it),
   down the ledge walls at place 2 wide and place 3 close; brown soil frays into the cliff at place
   5 close (also in round 13).
+- **A faint outline in the ground.** A small pale rectangle with a knob on top, about 12 x 13 px,
+  outlined in a lighter shade of the ground, solid nowhere. Round 18: place 1 close at about
+  (545-557, 477-490), and at the same spot in round 17, though the bush and rock round it there
+  have gone; the ID pass finds no sprite on it, so it is drawn in the ground.
 - **A flat untextured patch.** A beige shape with straight and stair-stepped edges over the bottom
   left of the tundra view. Round 1: place 5. Round 8: a flat beige spit in a lake at the other
   day's place 3 close. Round 9: a flat white patch with sharp edges on the slope at place 7 wide.

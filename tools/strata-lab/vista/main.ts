@@ -474,14 +474,26 @@ function hiddenFrom(c: { x: number; y: number; z: number; yaw: number }) {
   }
   return hid / pts.length;
 }
-/** The horizon's row that keeps the party in frame from camera c (as frameParty aims for). */
+/** The horizon's row that keeps the party in frame from camera c (as frameParty aims for): the
+ * leader inside the middle of the frame, and the walkers behind with their feet above its bottom
+ * while the leader's head stays below its top. (By the leader alone, on a steep climb the walkers
+ * behind, lower and nearer, walked off the bottom of the frame.) */
 function hzFor(c: { x: number; y: number; z: number; yaw: number }) {
   const L = routeAt(s),
-    depth = Math.max(5, (L.x - c.x) * Math.sin(c.yaw) + (L.z - c.z) * Math.cos(c.yaw)),
+    fx = Math.sin(c.yaw),
+    fz = Math.cos(c.yaw),
+    depth = Math.max(5, (L.x - c.x) * fx + (L.z - c.z) * fz),
     row = HORIZON + (F * (c.y - partyY(s) - 0.9)) / depth,
     lo = ART_H * 0.3,
-    hi = ART_H * 0.82,
-    want = row > hi ? HORIZON - (row - hi) : row < lo ? HORIZON + (lo - row) : HORIZON;
+    hi = ART_H * 0.82;
+  let want = row > hi ? HORIZON - (row - hi) : row < lo ? HORIZON + (lo - row) : HORIZON,
+    feet = -1e9;
+  for (let m = 1; m < 4; m++) {
+    const v = Math.max(0, s - m * 2.8),
+      p = routeAt(v);
+    feet = Math.max(feet, (F * (c.y - partyY(v))) / Math.max(3, (p.x - c.x) * fx + (p.z - c.z) * fz));
+  }
+  want = Math.max(Math.min(want, ART_H * 0.9 - feet), ART_H * 0.06 - (F * (c.y - partyY(s) - 1.7)) / depth);
   return Math.max(-ART_H * 0.8, Math.min(ART_H * 0.75, want));
 }
 /**
@@ -1083,15 +1095,12 @@ function shown() {
 /** Keep the party in frame: where the camera must stand well above them (or below), shift the
  * horizon (a lens shift, so verticals stay vertical) until they sit inside the middle of the frame. */
 function frameParty(dt: number) {
-  const L = routeAt(s),
-    depth = Math.max(5, (L.x - cam.x) * Math.sin(cam.yaw) + (L.z - cam.z) * Math.cos(cam.yaw)),
-    row = HORIZON + (F * (cam.y - partyY(s) - 0.9)) / depth,
-    lo = ART_H * 0.3,
-    hi = ART_H * 0.82,
-    want = row > hi ? HORIZON - (row - hi) : row < lo ? HORIZON + (lo - row) : HORIZON,
-    target = Math.max(-ART_H * 0.8, Math.min(ART_H * 0.75, want));
-  // (Quicker while gliding to a new view: rising over the trees, it lost the party off the bottom.)
-  cam.hz = snap || cam.hz === undefined ? target : cam.hz + (target - cam.hz) * ease(dt, watched - viewAt < GLIDE_S ? 0.4 : 1.5);
+  const target = hzFor(cam);
+  // (Quicker while gliding to a new view: rising over the trees, it lost the party off the bottom.
+  // Over 10x, in step with the walk: eased over watched seconds alone, at 100x a climb left the
+  // framing behind by a second, the party out of the bottom of the frame.)
+  const k = dt * Math.max(1, speed / 10);
+  cam.hz = snap || cam.hz === undefined ? target : cam.hz + (target - cam.hz) * ease(k, watched - viewAt < GLIDE_S ? 0.4 : 1.5);
 }
 /** The size of the render camera's steps (log2, in metres at 1 m from it: see renderCamera). */
 let snapLevel = 5;
@@ -1541,16 +1550,19 @@ const TALL_SCALE = BIOME_DEFS.map((b) => (b.tall >= 8 ? 1.7 : b.tall >= 6 ? 1.3 
 const coverLists = new Map<number, [string, number][]>();
 // (Rocks by family: each placed rock one of the family's drawings, as they come. All but erratics
 // only where rockPatch lets them: these are their shares in a patch's core.)
-const ON_ROCK: [string, number][] = [["stone", 0.015], ["rubble", 0.005], ["slab", 0.003], ["boulder", 0.003], ["outcrop", 0.001]],
+const ON_ROCK: [string, number][] = [["stone", 0.02], ["rubble", 0.007], ["slab", 0.003], ["boulder", 0.003], ["outcrop", 0.001]],
   ON_SCREE: [string, number][] = [["stone", 0.055], ["rubble", 0.02], ["slab", 0.01], ["boulder", 0.009], ["erratic", 0.001]],
   ON_SHORE: [string, number][] = [["stone", 0.075], ["rubble", 0.02], ["slab", 0.008], ["boulder", 0.0035]],
   ON_SNOW: [string, number][] = [["stone", 0.005], ["boulder", 0.0015]];
 /** Rocks lie in patches with open ground between, about a third of the land and thickest in a fifth
- * of it (rockPatch: how far into one, 0 to 1), and on scree thinly between them too; erratics lie
- * alone anywhere. (Scattered evenly at their old shares they were a third of all that showed in a
- * view, more than the grass on a grass steppe, and mostly specks of a few pixels: noise.) */
+ * of it (rockPatch: how far into one, 0 to 1); on scree and bare rock thinly between them too, and
+ * in a stony biome (a scree slope, bare peaks, rocky desert) all but thickly; erratics lie alone
+ * anywhere. (Scattered evenly at their old shares they were a third of all that showed in a view,
+ * more than the grass on a grass steppe, and mostly specks of a few pixels: noise. Patched alike
+ * everywhere, a scree slope went bare.) */
 const ROCK_PATCHED = new Set(["stone", "rubble", "slab", "boulder", "outcrop"]),
-  rockPatch = (x: number, z: number) => smooth(0.55, 0.75, vnoise(x / 70, z / 70, 61) * 0.75 + vnoise(x / 20, z / 20, 62) * 0.25);
+  rockPatch = (x: number, z: number) => smooth(0.55, 0.75, vnoise(x / 70, z / 70, 61) * 0.75 + vnoise(x / 20, z / 20, 62) * 0.25),
+  rockFloor = (b: number, kind: number) => (kind !== KIND.SCREE && kind !== KIND.ROCK ? 0 : BIOME_DEFS[b].scree >= 1 ? 0.7 : 0.3);
 /** Bushes, flowers and ferns grow in drifts, each kind in its own, tens of metres across, with
  * thinner ground between (`floor`: what is left there of what would grow); so each species holds
  * its own patches and the ground between is open. (Scattered evenly, every view was the same mix
@@ -1766,7 +1778,10 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
     for (const [name, d] of list) {
       if ((r -= d) < 0) {
         // (Out of a patch, no rock: nothing grows in its place.)
-        if (ROCK_PATCHED.has(name) && hash2(Math.floor(x * 64), Math.floor(z * 64), 63) >= (kd === KIND.SCREE ? 0.3 + 0.7 * rockPatch(x, z) : rockPatch(x, z))) break;
+        if (ROCK_PATCHED.has(name)) {
+          const fl = rockFloor(b, kd);
+          if (hash2(Math.floor(x * 64), Math.floor(z * 64), 63) >= fl + (1 - fl) * rockPatch(x, z)) break;
+        }
         // (Out of its drift, a bush, flower or fern only now and then.)
         const gather = gatherOf(name);
         if (gather && hash2(Math.floor(x * 64), Math.floor(z * 64), 64) >= gather.floor + (1 - gather.floor) * drift(x, z, gather.seed)) break;
