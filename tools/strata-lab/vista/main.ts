@@ -5,7 +5,7 @@ import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { BIOMES as BIOME_MAP, ROCKS } from "../../../engine/strata/world2d";
 import { G, type LandData, biomeAt, ground, groundKind, land, rockAt, setLand, worldSize } from "./land";
 import { type Journey, append, planJourney, refine } from "./journey";
-import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry } from "./common";
+import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry, smooth } from "./common";
 import { M } from "../../../engine/strata/world";
 import { hex, rampOf, shiftColor } from "./color";
 import { HMAX, type Plan, type SlotPack } from "./pack";
@@ -41,8 +41,6 @@ let snap = true,
   autoPick: Shot = "follow",
   lastEval = -1e9,
   trailFrom = 0,
-  /** For how many seconds running what Follow shows has been poor (looked at each second). */
-  followPoor = 0,
   followYaw = 0,
   followFx = 0.27,
   current: Shot = "follow";
@@ -303,7 +301,7 @@ function swapIn(gi: number, b: Build) {
   // Arrived somewhere new (Go to, a long seek), all its land built: all the cover at once, behind
   // the loading note, and the camera's views chosen again (chosen on leaving, or with only some of
   // the land there built, they were judged by the land left).
-  if (b.blocking && !building.some((x) => x?.blocking)) cut();
+  if (b.blocking && !building.some((x) => x?.blocking)) cut("arrived");
   built[gi] = true;
   if (!landReady && built.every(Boolean)) {
     landReady = true;
@@ -725,16 +723,44 @@ const TRAIL_TRY: [number, number, number][] = [
   [150, 12, 45],
 ];
 let trailPick = 0,
-  /** Where Trail's spot last changed. */
+  /** When Trail's spot last changed (watched seconds). */
   trailPicked = -1e9,
   trailEval = -1e9,
-  followEval = -1e9,
   followUp = 0,
   /** The way the route went when Follow's view was chosen (chosen again once it turns). */
   followBase = 0,
+  /** When Follow's view was last chosen, or looked for and kept (watched seconds). */
+  followAt = -1e9,
   /** The frame the director last weighed its spots in: at most every 15 frames, whatever the speed. */
   weighedAt = -1e9,
-  frameNo = 0;
+  frameNo = 0,
+  /** Seconds watched: the walk's time over its speed, what a viewer sees go by. The camera's
+   * changes of view are timed in these, not in the walk's time: at 6x it cut and swung six times
+   * as often, a cut every second or two and a new view's 40 m rise in under a second. */
+  watched = 0,
+  /** The shot shown: since when (watched) and where along the walk (its last cut). */
+  shotAt = -1e9,
+  shotS = -1e9,
+  /** What the camera shows, looked at each second watched: for how many seconds running it has
+   * been poor, and how it was. */
+  poorFor = 0,
+  lookedAt = -1e9,
+  lastSeen: ReturnType<typeof frameStats> | null = null,
+  /** Follow's height over the usual and how far it lets the party walk away, as shown: eased to
+   * the chosen view's over seconds watched. */
+  viewUp = 0,
+  viewLag = FOLLOW_LAG;
+/** How long a shot is held before the director may cut to another: 20 s watched (at speed, also
+ * 400 m walked, but at least 4 s); 12 s (or 150 m) where what it shows has been poor for 2 s and
+ * the new view is not poor. */
+function mayCut(toPoor: boolean) {
+  const poor = poorFor >= 2 && !toPoor,
+    age = watched - shotAt;
+  return age >= (poor ? 12 : 20) || (age >= 4 && s - shotS >= (poor ? 150 : 400));
+}
+/** Is a camera spot far enough from where the camera stands to cut to rather than glide (gliding
+ * there went through the trees, or down through a wood's canopy)? */
+const far = (to: { x: number; y: number; z: number }) => Math.hypot(to.x - cam.x, to.z - cam.z, to.y - cam.y) > 10;
 /** Where Trail puts the camera, for one of TRAIL_TRY: behind the party on the way they came (or,
  * where the route folds back on itself here, straight back from the way they face), to one side,
  * above them, looking the way they go but never so far off them that they leave the frame. */
@@ -748,9 +774,11 @@ function trailSpot(k: number) {
     v = s - back,
     B0 = routeAt(Math.max(0, v)),
     onRoute = v < 0 ? { x: B0.x + B0.hx * v, z: B0.z + B0.hz * v } : B0,
-    // (Folded: the route behind does not lie behind the way they face.)
-    folded = Math.cos(Math.atan2(L.x - onRoute.x, L.z - onRoute.z) - hy) < 0.6 || Math.hypot(L.x - onRoute.x, L.z - onRoute.z) < back * 0.6,
-    B = folded ? { x: L.x - Math.sin(hy) * back, z: L.z - Math.cos(hy) * back } : onRoute,
+    // (Folded: the route behind does not lie behind the way they face. Moved over by degrees, as
+    // it folds: chosen one way or the other, the spot jumped 80 m across where the route bent, and
+    // the camera swung after it.)
+    onLine = Math.min(smooth(0.45, 0.75, Math.cos(Math.atan2(L.x - onRoute.x, L.z - onRoute.z) - hy)), smooth(0.45, 0.75, Math.hypot(L.x - onRoute.x, L.z - onRoute.z) / back)),
+    B = { x: L.x - Math.sin(hy) * back + (onRoute.x - L.x + Math.sin(hy) * back) * onLine, z: L.z - Math.cos(hy) * back + (onRoute.z - L.z + Math.cos(hy) * back) * onLine },
     bx = B.x + Math.cos(hy) * side,
     bz = B.z - Math.sin(hy) * side,
     toParty = Math.atan2(L.x - bx, L.z - bz);
@@ -774,87 +802,109 @@ function chooseTrail() {
     if (score > best.score) best = { k, score, poor: poorView(st) };
   }
   // Loyal to the spot in use while what it shows is not poor: another only where it is clearly
-  // better, and not within 40 m of the last change (each is a cut, and at 6x they came every few
-  // seconds).
-  if (best.k !== trailPick && !cur.poor && (best.score < cur.score + 1.2 || s - trailPicked < 40)) return { k: trailPick, score: cur.score, poor: false };
+  // better, and not within 10 s watched of the last change (a far one is a cut, held to mayCut).
+  if (best.k !== trailPick && !cur.poor && (best.score < cur.score + 1.2 || watched - trailPicked < 10)) return { k: trailPick, score: cur.score, poor: false };
   return best;
 }
 /** Set Trail's spot (noting where it changed). */
 function pickTrail(k: number) {
-  if (k !== trailPick) trailPicked = s;
+  if (k !== trailPick) trailPicked = watched;
   trailPick = k;
 }
-/** Cut (rather than glide) to a camera spot more than a few metres from where the camera stands:
- * gliding there went through the trees, or down through a wood's canopy. */
+/** Trail's spot k, shown now: gliding there if near, else a cut once mayCut allows (else the spot
+ * in use is kept). */
+function moveTrail(k: number, poor: boolean) {
+  if (k === trailPick || snap) return pickTrail(k);
+  if (!far(trailSpot(k))) return pickTrail(k);
+  if (!mayCut(poor)) return;
+  cut("trail spot");
+  pickTrail(k);
+}
 /** Follow's view as chosen. Shown now (`shown`), a long way round from where the camera looks, or
  * another view where what it shows now is poor: a cut (going round, or up, over several seconds, it
- * showed views no one judged, or more of the poor one: a slope, the party lost). Also a cut where
- * the camera stands farther back than the new view lets it (it would jump there). */
-function setFollow(f: { yaw: number; up: number; base: number; lag: number }, shown: boolean) {
+ * showed views no one judged, or more of the poor one: a slope, the party lost), once mayCut
+ * allows; until then the view in use is kept (false). Otherwise the camera glides to it, turning,
+ * rising and drawing in or back over seconds watched. */
+function setFollow(f: { yaw: number; up: number; base: number; lag: number; poor: boolean }, shown: boolean) {
+  followAt = watched;
   if (shown && current === "follow" && !snap) {
     const turn = Math.abs(Math.atan2(Math.sin(f.yaw - cam.yaw), Math.cos(f.yaw - cam.yaw))),
-      L = routeAt(s),
-      depth = (L.x - cam.x) * Math.sin(f.yaw) + (L.z - cam.z) * Math.cos(f.yaw);
-    if (turn > 1 || ((turn > 0.1 || f.up !== followUp) && poorView(frameStats(cam, 12))) || depth > followBack(f.up) + f.lag + 10) cut();
+      why = turn > 1 ? "follow turned" : (turn > 0.1 || f.up !== followUp) && poorView(frameStats(cam, 12)) ? "follow poor" : "";
+    if (why) {
+      if (!mayCut(f.poor)) return false;
+      cut(why);
+    }
   }
   followYaw = f.yaw;
   followUp = f.up;
   followLag = f.lag;
   followBase = f.base;
-  followEval = s;
-}
-function cutIfFar(to: { x: number; y: number; z: number }) {
-  if (Math.hypot(to.x - cam.x, to.z - cam.z, to.y - cam.y) > 10) cut();
+  return true;
 }
 /** Cut to a new view: the camera jumps there, and the cover there is made all at once (a few tiles a
  * frame, the far land would fill in for a second or two after the cut). */
-function cut() {
+function cut(why: string) {
   snap = true;
   coverHave = false;
+  cutLog.push({ s, t: simTime, why });
+  if (cutLog.length > 400) cutLog.shift();
 }
+/** The latest cuts, for checks: where (s), when (sim seconds) and why. */
+const cutLog: { s: number; t: number; why: string }[] = [];
 function updateCamera(dt: number) {
   const L = routeAt(s),
-    Ly = partyY(s);
+    Ly = partyY(s),
+    dtw = dt / Math.max(1, speed);
+  watched += dtw;
   // Auto: Follow, the wide view over the land, unless its best view is poor (the party lost or
   // hidden, no sky, a slope in its face), or what it shows has been poor for 3 s (turning, or
   // drawn back, it shows less than its best), and Trail's is better; back to Follow once its view
-  // is good again or better than Trail's (Trail kept for at least 60 m once chosen, unless poor). From one to the other, a cut (see
-  // cutIfFar).
+  // is good again or better than Trail's (Trail kept for at least 60 m once chosen, unless poor).
+  // From one to the other, a cut, once the shot has been held long enough (see mayCut).
   const now = ++frameNo;
-  let seen: ReturnType<typeof frameStats> | null = null;
-  if (mode === "auto" && current === "follow" && !snap && now % 30 === 0) {
-    seen = frameStats(cam, 12);
-    followPoor = poorView(seen) ? followPoor + 1 : 0;
+  let looked = false;
+  if (!snap && watched - lookedAt >= 1) {
+    lookedAt = watched;
+    looked = true;
+    lastSeen = frameStats(cam, 12);
+    poorFor = poorView(lastSeen) ? poorFor + 1 : 0;
   }
-  if (mode === "auto" && (snap || (s - lastEval > 6 && now - weighedAt > 15) || (seen && followPoor === 3))) {
+  if (mode === "auto" && (snap || (s - lastEval > 6 && now - weighedAt > 15) || (looked && current === "follow" && poorFor === 3))) {
     lastEval = s;
     weighedAt = now;
-    if (snap) followPoor = 0;
     const f = chooseFollow(),
       t = chooseTrail(),
       stay = snap ? 0 : 0.5,
-      longPoor = followPoor >= 3 && current === "follow";
-    const fScore = longPoor && seen ? Math.min(f.score, viewScore(seen)) : f.score,
-      // (Back from Trail once Follow's view is good, or clearly better than Trail's; after 60 m,
-      // unless what Trail shows is poor.)
-      pick: Shot =
-        autoPick === "trail"
-          ? (!f.poor || f.score > t.score + stay) && (s - trailFrom > 60 || t.poor)
-            ? "follow"
-            : "trail"
-          : (f.poor || longPoor) && t.score > fScore + stay
-            ? "trail"
-            : "follow";
-    // (To another shot, or another of Trail's spots, far from where the camera stands: a cut.)
-    if (!snap && pick !== autoPick) cutIfFar(pick === "trail" ? trailSpot(t.k) : followSpot(f.yaw, f.up));
-    else if (!snap && pick === "trail" && t.k !== trailPick) cutIfFar(trailSpot(t.k));
-    if (pick === "trail" && (autoPick !== "trail" || snap)) {
-      trailFrom = s;
-      followPoor = 0;
+      longPoor = poorFor >= 3 && current === "follow" && !snap;
+    const fScore = longPoor && lastSeen ? Math.min(f.score, viewScore(lastSeen)) : f.score,
+      was = autoPick;
+    // (Back from Trail once Follow's view is good, or clearly better than Trail's; after 60 m,
+    // unless what Trail shows is poor.)
+    let pick: Shot =
+      autoPick === "trail"
+        ? (!f.poor || f.score > t.score + stay) && (s - trailFrom > 60 || t.poor)
+          ? "follow"
+          : "trail"
+        : (f.poor || longPoor) && t.score > fScore + stay
+          ? "trail"
+          : "follow";
+    // (To another shot far from where the camera stands: a cut, or, until the shot in use has been
+    // held long enough, not yet.)
+    if (!snap && pick !== was) {
+      const toPoor = pick === "trail" ? t.poor : f.poor;
+      if (!far(pick === "trail" ? trailSpot(t.k) : followSpot(f.yaw, f.up))) {
+        // (Near enough to glide.)
+      } else if (mayCut(toPoor)) cut(pick === "trail" ? "to trail" : "to follow");
+      else pick = was;
     }
+    if (pick === "trail" && (was !== "trail" || snap)) trailFrom = s;
     autoPick = pick;
-    setFollow(f, pick === "follow");
-    pickTrail(t.k);
+    // Follow's view: taken as chosen while it is not shown, or when the cut is to it; while it is
+    // shown, chosen again only as Follow itself does (below): the route turned, or what it shows
+    // poor (taken each time it was weighed here, it swung between views about as good).
+    if (pick !== "follow" || was !== "follow" || snap) setFollow(f, false);
+    if (pick === "trail" && was === "trail" && !snap) moveTrail(t.k, t.poor);
+    else pickTrail(t.k);
     trailEval = s;
   }
   const m: Shot = mode === "auto" ? autoPick : mode;
@@ -869,25 +919,28 @@ function updateCamera(dt: number) {
   }
   current = m;
   // Follow looks again where the way ahead has turned well away from where it looks, or where
-  // what it shows has become poor (into a slope or a wood, the party lost).
-  if (m === "follow") {
+  // what it shows has been poor for 2 s (into a slope or a wood, the party lost); at most every
+  // 2 s watched.
+  if (m === "follow" && !snap) {
     // (Turned: the route's own way since the view was chosen, not the view's way, which may look
     // across it on purpose.)
     const ahead = stretch(s, 600).yaw,
       d = Math.atan2(Math.sin(ahead - followBase), Math.cos(ahead - followBase));
-    if ((Math.abs(d) > 0.6 || (s - followEval > 12 && poorView(frameStats(cam, 12)))) && now - weighedAt > 15) {
+    if ((Math.abs(d) > 0.6 || poorFor >= 2) && watched - followAt >= 2 && now - weighedAt > 15) {
       setFollow(chooseFollow(), true);
       weighedAt = now;
-    } else if (s - followEval > 12) followEval = s;
+    }
   }
+  // Follow's height and lag as shown, eased to the view's (over seconds watched).
+  viewUp += (followUp - viewUp) * ease(dtw, 3);
+  viewLag += (followLag - viewLag) * ease(dtw, 3);
   if (m === "trail") {
     // Behind the party on the way they came, a little to one side (so they read as a file, not one
     // figure), looking the way they are going: of a few such spots, the one that shows them and the
     // land best, looked at again every 8 m walked.
-    if (s - trailEval > 8 && now - weighedAt > 15) {
-      const k = chooseTrail().k;
-      if (k !== trailPick) cutIfFar(trailSpot(k));
-      pickTrail(k);
+    if (s - trailEval > 8 && now - weighedAt > 15 && !snap) {
+      const c = chooseTrail();
+      moveTrail(c.k, c.poor);
       trailEval = s;
       weighedAt = now;
     }
@@ -901,7 +954,7 @@ function updateCamera(dt: number) {
     cam.z = snap ? bz : cam.z + (bz - cam.z) * ease(dt, 2.5);
     cam.y = snap ? ty : cam.y + (ty - cam.y) * ease(dt, 2);
     frameParty(dt);
-    snap = false;
+    shown();
     return;
   }
   let tYaw: number;
@@ -910,7 +963,7 @@ function updateCamera(dt: number) {
       fwd = routeAt(s + 260);
     tYaw = Math.atan2(-(fwd.z - back.z), fwd.x - back.x);
   } else tYaw = followYaw;
-  cam.yaw = snap ? tYaw : angleTo(cam.yaw, tYaw, ease(dt, m === "turn" ? 20 : 10));
+  cam.yaw = snap ? tYaw : m === "turn" ? angleTo(cam.yaw, tYaw, ease(dt, 20)) : angleTo(cam.yaw, tYaw, ease(dtw, 8));
   const fx = Math.sin(cam.yaw),
     fz = Math.cos(cam.yaw),
     rx = Math.cos(cam.yaw),
@@ -921,20 +974,20 @@ function updateCamera(dt: number) {
   let cf = cam.x * fx + cam.z * fz,
     cr = cam.x * rx + cam.z * rz;
   if (snap) {
-    cf = Lf - (m === "follow" ? followBack(followUp) : 120);
+    cf = Lf - (m === "follow" ? followBack(viewUp) : 120);
     cr = Lr;
   }
   let depth = Lf - cf;
   if (m === "follow") {
     // Let the party walk away into the scene (or towards us) before following.
     // (Eased when closer, so coming out of Trail the camera draws back rather than jumps.)
-    const back = followBack(followUp);
-    if (depth > back + followLag) cf = Lf - back - followLag;
+    const back = followBack(viewUp);
+    if (depth > back + viewLag) cf = Lf - back - viewLag;
     else if (depth < 55) cf += (Lf - 55 - cf) * ease(dt, 2);
-    else cf += (Lf - back - cf) * ease(dt, followUp ? 6 : 90);
+    else cf += (Lf - back - cf) * ease(dt, viewUp > 1 ? 6 : 90);
     const ahead = routeAt(s + 120),
       across = (ahead.x - L.x) * rx + (ahead.z - L.z) * rz;
-    if (Math.abs(across) > 25) followFx += ((across > 0 ? LEAD_FX : 1 - LEAD_FX) - followFx) * ease(dt, 10);
+    if (Math.abs(across) > 25) followFx += ((across > 0 ? LEAD_FX : 1 - LEAD_FX) - followFx) * ease(dtw, 8);
   } else {
     cf += (Lf - 115 - cf) * ease(dt, 4);
     followFx += (LEAD_FX - followFx) * ease(dt, 6);
@@ -948,10 +1001,20 @@ function updateCamera(dt: number) {
   cam.x = fx * cf + rx * cr;
   cam.z = fz * cf + rz * cr;
   const floor = surfaceMax(cam.x, cam.z, 22) + 6,
-    ty = Math.max(floor, Ly + 14 + depth * 0.13 + (m === "follow" ? followUp : 0));
+    ty = Math.max(floor, Ly + 14 + depth * 0.13 + (m === "follow" ? viewUp : 0));
   cam.y = snap ? ty : cam.y + (ty - cam.y) * ease(dt, 3);
   if (cam.y < floor) cam.y = floor;
   frameParty(dt);
+  shown();
+}
+/** The frame's camera placed: after a cut, a new shot (held from now: see mayCut). */
+function shown() {
+  if (snap) {
+    shotAt = watched;
+    shotS = s;
+    poorFor = 0;
+    lookedAt = watched;
+  }
   snap = false;
 }
 /** Keep the party in frame: where the camera must stand well above them (or below), shift the
@@ -1139,7 +1202,8 @@ function buildSprites(packs: SlotPack[]): SpriteData {
   // rocks by the rock under them in the biome they lie in, two colours each (the art's rockColour,
   // if it gives one: how a rock sits in its biome; else the rock's own); grass and ferns by their biome.
   const rockBase = rampRows.length,
-    rockColour = (artPalette as { rockColour?: RockColour }).rockColour;
+    // (Looked up by name, so the build does not warn while the art has none.)
+    rockColour = (Object.assign({}, artPalette) as { rockColour?: RockColour }).rockColour;
   // (A rock's row is its info, 11 bits: render.ts FLAG_INFO.)
   if (BIOME_DEFS.length * ROCKS.length * 2 > 2048) throw new Error("too many rock colours for a sprite's info");
   BIOME_DEFS.forEach((look) =>
@@ -2056,7 +2120,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach(
   (b) =>
     (b.onclick = () => {
       mode = b.dataset.mode as typeof mode;
-      cut();
+      cut("mode");
       setPressed("[data-mode]", b);
       $("mode-note").textContent = NOTES[mode];
     }),
@@ -2786,7 +2850,11 @@ Object.assign(window, {
     },
     setMode(m: typeof mode) {
       mode = m;
-      cut();
+      cut("mode");
+    },
+    /** The camera's cuts since asked last (see cut). */
+    cuts() {
+      return cutLog.splice(0);
     },
     set speed(v: number) {
       speed = v;
