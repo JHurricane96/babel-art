@@ -823,7 +823,9 @@ export function slotDefs(): SlotDef[] {
     }
   };
   for (const b of BUSH_KINDS) if (b.h) own(b.name, b.n, (b.h[0] + b.h[1]) / 2);
-  for (const r of ROCK_KINDS) for (const l of LITHOLOGIES) own(`${r.kind}-${l}`, r.n, r.worldH);
+  // (A lithology's rocks: half as many drawings as the role's, rounded up, as there are five of
+  // them: all thirty kinds come to about 3 s of the first load's drawing.)
+  for (const r of ROCK_KINDS) for (const l of LITHOLOGIES) own(`${r.kind}-${l}`, Math.ceil(r.n / 2), r.worldH);
   return drawn;
 }
 /** Slot numbers by name, for placing things. */
