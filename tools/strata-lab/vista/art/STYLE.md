@@ -563,6 +563,10 @@ went live on my call where he left it to me.
   darker strands, the second rock painter for rubble and erratic) and the recipes of kinds not in
   `LIVE`. Taking those out would mean cutting into painters the live kinds share.
 - Every live kind's drawing was hashed before and after: the same.
+- **Done, 17 Dec:** the owner said "Open and ask the lead to review and merge". PR #22 went into
+  main as 4376789, squash-merged by the lead after its world checks (ground, blinks, underground,
+  tester round 22: clean). The held-back kinds are restored on this branch (6a53131); their
+  drawings hash the same as before they were taken out.
 
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
