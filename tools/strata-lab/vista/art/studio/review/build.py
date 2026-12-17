@@ -6,7 +6,7 @@ from PIL import Image
 # (bough.ts and lineup.ts); this script and template.html live in the repo, the output does not.
 R = os.environ.get("REVIEW_OUT", os.path.dirname(os.path.abspath(__file__))) + "/"
 HERE = os.path.dirname(os.path.abspath(__file__)) + "/"
-ROUND = {"n": 6, "date": "16 Dec 2026", "note": "Round 6: the next pass on the thirteen kinds I had held back, and the birch. Fifteen cards are redrawn and reviewed; two redraws scored lower than what they replaced and are undone; your approved rubble and erratic each carry a proposal. Added 17 Dec: the willow carries one too, the darker strands you asked to see beside the approved drawing."}
+ROUND = {"n": 7, "date": "17 Dec 2026", "note": "Round 7: fifteen new cards, at the top. Ten bush species to take the place of the one generic bush, each on the grass colour of the country it grows in, and rocks in five kinds of stone. None of them is in the world yet. Each went past two blind reviewers; their scores and faults are on the cards with my recommendation, and I stopped redrawing after three rounds so that you see them before I go further. A \u201cGood, make it live\u201d from you starts the world checks for that kind (the walk, the lookbook and the defect tester), and it goes live after those. The round 6 cards you have not ruled on are still open below, unchanged."}
 
 # kind: (display name, family, [score, score], took it for, [defects], works)
 K = {
@@ -325,6 +325,148 @@ CHANGED = {"acacia", "poplar", "cypress", "baobab", "fan-palm", "joshua-tree", "
 KEPT = set(PREV) - CHANGED
 ORDER = ["oak", "beech", "maple", "birch", "poplar", "willow", "olive", "acacia", "pine", "stone-pine", "spruce", "fir", "larch", "cypress", "juniper", "palm", "fan-palm", "tree-fern", "banana", "baobab", "joshua-tree", "snag", "shrub", "shrub2",
          "sage", "rosette", "fern", "heather", "moss", "cushion", "grass", "tallgrass", "sedge", "reed", "spike", "umbel", "daisy", "cup", "saguaro", "barrel", "pricklypear", "stone", "boulder", "slab", "rubble", "erratic", "outcrop"]
+
+# Round 7: bush species and rocks by kind of stone. Not in the world; they go live when the owner
+# approves. NEW: kind -> (what it is, recommendation, why, caption close, caption far).
+BUSH, STONE = "Bush species (new)", "Rocks by kind of stone (new)"
+K.update({
+ "gorse": ("Gorse", BUSH, [6, 6], "gorse, by both (also forsythia, broom)",
+  ["The flowers are evenly scattered yellow specks, like confetti; real gorse flowers in dense masses along the stems.",
+   "The leaves are dark clumpy noise with near-black holes: nothing says spines or upright stems.",
+   "The second is lopsided with a bald lower left; the three differ only in outline.",
+   "At small sizes it is nearly the rabbitbrush."],
+  "The bright yellow carries it at every size, down to the smallest."),
+ "mastic": ("Mastic", BUSH, [5, 5], "a shrub with red flowers: oleander, pomegranate, grevillea. Nobody said mastic.",
+  ["The leaves are one drooping arc repeated everywhere: fleece, fish scales or draped cloth, not leaves.",
+   "The red is meant as berries. It reads as flowers when large and as specks or noise when small, with no clusters.",
+   "The second has its red only low on the left; the third has so little that it is the mountain pine in another green.",
+   "The base is nearly black."],
+  "The red dots survive at the smallest size, so it reads as a bush with something red on it."),
+ "lavender": ("Lavender", BUSH, [7, 7], "lavender, by both",
+  ["Close up the spikes are long, straight and evenly splayed, like a hairbrush; the outer ones stand out sideways like antennae.",
+   "The flower heads are one flat lilac with no shading, on thin dark stems that vanish against the ground.",
+   "Dark teal pockets under the cushion read as holes.",
+   "The third is sparse: about a dozen spikes on a big mound."],
+  "A purple haze over a grey mound reads at every size. Top or second of the plants for both."),
+ "rabbitbrush": ("Rabbitbrush", BUSH, [6, 5], "a grey shrub with yellow flowers: Jerusalem sage, santolina. Nobody said rabbitbrush.",
+  ["The leaves are pale sage noise with little form: dusty fuzz.",
+   "The flowers are random yellow squares, not gathered into heads.",
+   "The third has nearly upright sides: a clipped hedge.",
+   "The dark teal base is out of key with the warm colours."],
+  "Reads as a pale bush with yellow specks at the small sizes."),
+ "thornbush": ("Thornbush", BUSH, [7, 7], "an umbrella acacia, by both: a tree, not a bush",
+  ["Both said it reads as a tree: tall bare stems with the canopy held well off the ground.",
+   "The stems pinch together to a point at the ground, like a whisk, and run parallel with little forking.",
+   "On the first, one shelf of the canopy reaches out on a thin branch and looks unsupported.",
+   "At small sizes it is a flat cap on a stalk: a mushroom."],
+  "The strongest outline of the ten; the three differ well. Best of the bushes for one reviewer, second for the other.",
+  "Nothing. This is the drawing they saw, in the second of the three bush rounds."),
+ "dwarf-birch": ("Dwarf birch", BUSH, [4, 4], "a lime-green shrub neither could name",
+  ["Tufts standing up along the top read as pasted-on little trees or florets, not growth from the bush.",
+   "The third is two lumps, a tall one and a low one: two plants.",
+   "The lime green is loud beside the other plants; the texture is busy and light on light.",
+   "Nothing identifies it: no flower, leaf shape or stem."],
+  "Reads as a light green bush at small sizes, and nothing more.",
+  "I took off one stray dark pixel they both found on a shoot's tip. Nothing else."),
+ "mountain-pine": ("Mountain pine", BUSH, [5, 4], "a plain evergreen shrub: yew, box, juniper",
+  ["It is a green bush and nothing more: no needles, branch or outline says pine. One reviewer called it a placeholder.",
+   "The same shelves of leaf as the other mounds, with near-black pockets beneath.",
+   "On the first the top bump looks like a second bush stacked on; the third is a flat hump with a step.",
+   "At the smallest size it could be any bush, or a mossy rock."],
+  "It reads as a bush, in one piece, at every size."),
+ "bramble": ("Bramble", BUSH, [5, 4], "a dark dome with white flowers: myrtle, hawthorn, rock rose",
+  ["Close up the flowers are flat pure-white squares, the brightest thing on the sheet: paper scraps, snow, bird droppings.",
+   "On the first they bunch at the top left; on the second they line up in a band.",
+   "The three are the same dome three times. No arching canes show.",
+   "Dark streaks hang from the lower edge like drips."],
+  "The white dots work at small sizes, better than close up.",
+  "I darkened its leaf a step, so that it stands off the woodland's grass (they saw it on a neutral ground). The pictures here are the darker one."),
+ "lantana": ("Lantana", BUSH, [6, 6], "an azalea or lantana, by both",
+  ["The outline is an almost perfect half-dome, and the shelves of leaf across it repeat too evenly.",
+   "The flowers are single salmon blobs spread evenly, with no clusters.",
+   "On the first, a dark bulge on the right flank reads as a dent, or an eye.",
+   "The three are nearly the same shape."],
+  "A green dome with orange dots: reads as a flowering shrub at every size.",
+  "Nothing. This is the drawing they saw, in the second of the three bush rounds."),
+ "aroid": ("Aroid (elephant ear)", BUSH, [7, 7], "taro or elephant ear, by both",
+  ["The stalks are bundles of straight parallel lines from one point: bars, or bamboo poles.",
+   "On the first, the top leaf floats with no stalk to be seen.",
+   "Every leaf is the same pointed oval at the same angle, with no notch where the stalk joins.",
+   "The leaves stack in flat tiers like shingles."],
+  "The broad-leaf outline survives to the smallest size. Top or second of the plants for both.",
+  "Nothing in the drawing. I only made the painter draw the same leaves faster."),
+ "rock-granite": ("Granite", STONE, [6, 5], "granite, by both: rounded boulders and a stacked tor",
+  ["The speckle is even salt and pepper everywhere, with no grain or joints.",
+   "The erratic is one smooth cone: a haystack.",
+   "The tor's slabs are too regular, like loaves, with dark gaps all one thickness.",
+   "Boulder and erratic are nearly the same idea; the slab is a plain lozenge.",
+   "Small pebbles lie loose along the foot, one well off to the side."],
+  "The tor reads well far away, as a tidy stack."),
+ "rock-sandstone": ("Sandstone", STONE, [7, 7], "desert sandstone, by both, with a hoodoo",
+  ["The rock's colour is close to the ground's here, so edges get lost.",
+   "On the first outcrop a rectangular block in the middle looks pasted on.",
+   "The top stone of the rubble has a dark level slit like a mouth.",
+   "On the small stones the bedding is faint scribble."],
+  "The hoodoo is clear even far away: one reviewer's best single formation in any rock picture. First and second of the rocks."),
+ "rock-limestone": ("Limestone", STONE, [5, 6], "pale limestone in blocks, by both",
+  ["On the second outcrop the tall block has ruled lines round its top and side: a doorframe, man-made.",
+   "The first outcrop's columns are upright rectangles of one width: tombstones in a row.",
+   "Low contrast: cream rock and grey-blue shade wash out against the ground.",
+   "Cracks are straight single-pixel uprights; the slabs are flat-topped loaves."],
+  "The boulder, erratic and outcrop read when far."),
+ "rock-basalt": ("Basalt", STONE, [7, 7], "columnar basalt, by both",
+  ["The boulder and the stone are smooth pale domes that belong with the granite, not here.",
+   "The columns are flat-topped rectangles, all upright and one width: posts or planks, with no polygon tops.",
+   "The slab's row of stumps reads as a fence, or as writing when far.",
+   "A lone pebble sits apart from the first erratic."],
+  "The stand of columns and the ranked outcrop are strong and read well far away. First and second of the rocks."),
+ "rock-shale": ("Shale", STONE, [7, 6], "steeply tilted slate or schist, by both",
+  ["On the outcrop the dipping stripes are long, straight and evenly spaced, some running across separate fins: wallpaper.",
+   "The boulder's level beds contradict the steep dip of the erratic and outcrop.",
+   "The rubble's dark pockets make a muddle in its middle.",
+   "The light faces are a flat fill."],
+  "The upended slab and the fins read as jagged peaks far away."),
+})
+BIOME = {"gorse": "heath and moor", "mastic": "dense scrub", "lavender": "dense scrub", "rabbitbrush": "steppe in flower", "thornbush": "tree savanna", "dwarf-birch": "shrub tundra",
+         "mountain-pine": "the treeline", "bramble": "oak and beech woods", "lantana": "dry deciduous forest", "aroid": "lowland rainforest"}
+TALL = {"gorse": "0.6 to 1.8 m", "mastic": "1 to 2.5 m", "lavender": "0.3 to 0.7 m", "rabbitbrush": "0.5 to 1.3 m", "thornbush": "1.5 to 3.5 m", "dwarf-birch": "0.3 to 1 m",
+        "mountain-pine": "1 to 2.5 m", "bramble": "0.5 to 1.3 m", "lantana": "0.8 to 1.8 m", "aroid": "0.8 to 1.8 m"}
+BUILT = {"gorse": "A dark spiny mound in yellow flower.", "mastic": "A dense evergreen mound with red berries.", "lavender": "A grey cushion with flower spikes standing over it.",
+         "rabbitbrush": "A pale grey-green bush with yellow heads on top.", "thornbush": "A flat-topped thorn scrub on several bare stems.", "dwarf-birch": "A low mat with short wiry shoots.",
+         "mountain-pine": "Two or three dark mounds with upright tufts in their tops.", "bramble": "A heap of arching canes in white flower.", "lantana": "A bright green dome with orange flower heads.",
+         "aroid": "A clump of great heart-shaped leaves on stalks."}
+REC = {  # kind: (recommendation, why)
+ "gorse": ("live", "6 from both, and both named it. The confetti flowers are a fault it shares with every flowering bush here; I would mend that across all of them in one go."),
+ "mastic": ("again", "5 and 5, and neither took it for mastic. The berries need to sit in clusters, and the leaf needs to be a leaf of its own."),
+ "lavender": ("live", "7 from both, and both named it. The hairbrush spikes are the thing to mend, and only show close up."),
+ "rabbitbrush": ("again", "6 and 5: just under my line. The boxy third drawing and the square flowers are what I would mend."),
+ "thornbush": ("live", "7 from both. But both took it for a tree, which may be right for a thorn scrub up to 3.5 m among savanna trees, or may not be what you want from a bush. That is yours to say."),
+ "dwarf-birch": ("again", "4 and 4, the lowest here, after two rebuilds. It needs an idea, not another adjustment: I would try catkins or autumn colour to give it something of its own."),
+ "mountain-pine": ("again", "5 and 4. It is a green mound; it needs needles and candles that say pine."),
+ "bramble": ("again", "5 and 4. The white flowers are too big and too white close up, and the canes do not show."),
+ "lantana": ("live", "6 from both, and both said lantana or azalea. Plain, but it does its job."),
+ "aroid": ("live", "7 from both, and both named it. The stalks like bars are the thing to mend."),
+ "rock-granite": ("again", "6 and 5. The haystack erratic and the even speckle pull it down; the tor is liked."),
+ "rock-sandstone": ("live", "7 from both, with the hoodoo their favourite formation."),
+ "rock-limestone": ("again", "5 and 6. The ruled doorframe on one outcrop is a plain fault, and the whole is washed out."),
+ "rock-basalt": ("live", "7 from both. Its boulder and stone are domes that belong to granite; I would redraw those two as broken column pieces whichever way you rule."),
+ "rock-shale": ("live", "7 and 6. The too-even stripes on the outcrop are the first thing for its next pass."),
+}
+NEW = {}
+for k in BIOME:
+    NEW[k] = (f"{BUILT[k]} {TALL[k]} tall; it grows in {BIOME[k]}, and the ground in these pictures is that country's grass colour. Three drawings.",
+              f"Close up: its three drawings at 96 px, the largest the world keeps, enlarged three times, on the grass colour of {BIOME[k]}. Scroll sideways if it runs off. Nearer the camera than that, it would be shown in coarser pixels for now.",
+              "Far away, as the wall would show it: the three drawings at 48, 24 and 14 px on the same ground.")
+ROLES_TEXT = "Rows, from the top: stone, slab, rubble, boulder, erratic, outcrop."
+for k, what in {"rock-granite": "Rounded and speckled: cobbles, a core stone, a whaleback, a heap of round boulders, an egg-shaped erratic, a tor of stacked pillows.",
+                "rock-sandstone": "Bedded and warm: blocks, a ledge, fallen blocks, an erratic that is a pillar or a mushroom rock, an outcrop of stepped ledges.",
+                "rock-limestone": "Pale, jointed and fluted: blocks, a pavement of flat clints, a fluted standing block, a scar of jointed blocks.",
+                "rock-basalt": "Dark and columnar: angular blocks, a causeway of column stumps, a stand of columns, ranks of columns.",
+                "rock-shale": "Thin-bedded and tilted: plates, a slab like slipped cards, a heap of flakes, an upended slab, dipping fins."}.items():
+    NEW[k] = (what + " One card for the six kinds of rock in this stone. The colour is the stone's own; in the world a rock takes the colour of the bedrock where it lies.",
+              "Close up (40 px to the metre): two drawings of each. " + ROLES_TEXT + " Scroll sideways if it runs off.",
+              "Far away (13 px to the metre): the same rows.")
+ORDER = list(NEW) + ORDER
 assert set(ORDER) == set(K)
 # Round 4: two blind reviewers on the eleven cards whose current drawing had never been scored.
 MOUND4 = "Changed after the reviewers saw it: it sits on the ground along its whole length, and its sprays lie at mixed angles, so they no longer comb into arches."
@@ -579,6 +721,8 @@ R4 = {**R4, **R6}
 DRAWN = {k: 4 if k in R4 and k not in R6 else 2 if k in KEPT else 3 for k in K}
 DRAWN.update({"outcrop": 6, "moss": 4, "cushion": 4, "heather": 6, **{k: 6 for k in ("boulder", "stone", "slab", "umbel", "cup", "poplar", "juniper", "fan-palm", "baobab", "joshua-tree", "birch")}})
 SCORED = {k: 6 if k in K6 else 5 if k in K5 else 4 if k in K4 else 2 if k in KEPT else 3 for k in K}
+DRAWN.update({k: 7 for k in NEW})
+SCORED.update({k: 7 for k in NEW})
 # Kinds the world draws from these recipes (the cards whose kinds are all in LIVE in ../../index.ts).
 import re
 _live = set(re.findall(r'"([^"]+)"', open(HERE + "../../index.ts").read().split("export const LIVE = new Set<string>([")[1].split("]);")[0]))
@@ -613,6 +757,8 @@ for i, k in enumerate(ORDER):
                   "drawn": DRAWN[k], "scored": SCORED[k], "live": k in LIVE_CARDS, "afterKind": "note" if k in KEPT or k in WORLD or k in ("rubble", "erratic", "moss", "cushion", "cypress") else "since",
                   "before": pic(f"img/before-{k}.png") + [BEFORE[k]] if k in BEFORE else None,
                   "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"], "farText": PROPOSAL[k]["farText"]} if k in PROPOSAL else None,
+                  "isNew": k in NEW, "what": NEW[k][0] if k in NEW else "", "closeText": NEW[k][1] if k in NEW else "", "smallText": NEW[k][2] if k in NEW else "",
+                  "rec": REC[k][0] if k in NEW else None, "recWhy": REC[k][1] if k in NEW else "",
                   "close": [f"img/close-{k}.png", cw, ch], "small": [f"img/small-{k}.png", sw, sh]})
 data = {"round": ROUND, "kinds": kinds, "threshold": 6}
 html = open(HERE + "template.html").read().replace("/*DATA*/", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))

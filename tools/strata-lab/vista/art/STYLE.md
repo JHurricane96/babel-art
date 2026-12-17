@@ -483,6 +483,68 @@ The thirteen kinds held back on my call, and the birch's lean. Fixes batched, on
   frame; a tree changes drawing where the engine swaps from one to the other; the spruce's small
   marks read as fluffy leaf more than needles; the trunk's bark is still broad flat planes.
 
+### 17 Dec: bush species and rocks by kind of stone (round 7; none live)
+
+The lead relayed the owner's plan: real species in place of the one generic bush, and rocks in five
+kinds of stone. Nothing here is in the world. Each goes live when the owner approves it on the
+review page, after the walk, the lookbook and the defect tester.
+
+**Bushes, batch 1** (recipes in `index.ts`, built in `recipes/bough.ts`, three drawings each, leaf
+colours in `BUSH_KINDS` in `../common.ts`): gorse, mastic, lavender, rabbitbrush, thornbush,
+dwarf-birch, mountain-pine, bramble, lantana, aroid. Each is judged on its own country's grass
+colour. Three blind rounds, two reviewers each; I stopped there so that the owner sees them before
+more redrawing (his rule: batch fixes, review once, no fix-after-review loop).
+
+| Kind | Scores (latest) | Taken for | Main faults |
+| --- | --- | --- | --- |
+| thornbush | 7, 7 (round 2 of 3, unchanged since) | umbrella acacia: a tree, not a bush | stems pinch to a point; reads as a tree |
+| lavender | 7, 7 | lavender | spikes splay like a hairbrush; flat lilac heads |
+| aroid | 7, 7 | taro, elephant ear | stalks like bars; leaves all alike; one floats |
+| gorse | 6, 6 | gorse | confetti flowers; no spines |
+| lantana | 6, 6 (round 2 of 3, unchanged since) | azalea or lantana | a perfect dome; evenly spread blobs |
+| rabbitbrush | 6, 5 | Jerusalem sage, santolina | fuzz for leaves; third drawing boxy |
+| mastic | 5, 5 | oleander, pomegranate | berries read as flowers or specks; arcs for leaves |
+| mountain-pine | 5, 4 | yew, box, juniper | a placeholder mound; nothing says pine |
+| bramble | 5, 4 | myrtle, hawthorn | pure-white square flowers; no canes; one dome three times |
+| dwarf-birch | 4, 4 | nobody could name it | tufts like pasted trees; third is two plants; lime green |
+
+Faults across the set, for the next pass: every mound shares one leaf drawing (stacked arcs over a
+near-black base), so only flower colour tells them apart; flowers are flat blobs or confetti.
+
+What was learned drawing them:
+- A stem that carries a tuft outside the mass reads as a sapling growing out of a hedge (dwarf
+  birch and mountain pine, twice). Shoots must come out of the mass and stay half sunk in it.
+- A thin spike loses its tip when a drawing is shown much smaller than it was made: lavender
+  shrank on the walk check at about 40 px. Mended with continuous spikes and five more drawn
+  heights (34, 38, 44, 56, 80). The Node check of shown heights did not catch it; the walk did.
+- Loose marks (berries, whorls, a twig's end) are dropped or show as stray pixels at some sizes.
+
+**Time budget (the lead's): about 4 s for the thirty bushes, about 3.2 s for the rocks.** The engine
+makes every live kind once per sprite-code version, not per day. Timings must be taken on a plain
+bundle (`esbuild`), not under `tsx`, whose transform adds about a quarter. The bushes went from
+6.9 s to 4.0 s: top packed size 96 px for all ten (nearer than that they show in coarse pixels
+until near drawings are made on demand), and two changes to the painter that leave every drawing
+the same pixel for pixel (a frond's stroke works out only the sample that shows on each pixel; a
+bough keeps its table and its tilt's sine and cosine). Hashes of the 24 older kinds and the ten
+species were compared before and after.
+
+**Rocks by kind of stone** (`recipes/stonework.ts`: `LITH`, `buildLith`, `rockOf(..., { lith })`;
+kinds `${role}-${lith}`). Granite, sandstone, limestone, basalt, shale, each with all six roles.
+One blind round: basalt 7, 7; sandstone 7, 7; shale 7, 6; granite 6, 5; limestone 5, 6. All five
+were named correctly. Faults for the next pass: in every stone the stone, slab, rubble and boulder
+are much the same formations, and only the erratic and outcrop carry the stone's character; far
+views of the three small roles are specks; basalt's boulder and stone are granite domes; limestone
+has a ruled "doorframe" and tombstone columns and is washed out; granite's speckle is even noise,
+its erratic a haystack, its tor too regular; shale's stripes are too even and its boulder's level
+beds contradict the dip; the rubble's top stone has a dark slot like a mouth. The plain roles
+draw bit for bit as before. Counts are to be halved by the lead (stone 3, boulder 4, slab 2,
+rubble 2, erratic 2, outcrop 2), which makes all five in about 3.2 s.
+
+**`rockColour` (in `palette.ts`)** ties a rock's colour a little toward its place's earth and
+weathers it by its stone. The engine calls it for every rock, so it would recolour the approved
+live rocks: it returns nothing unless previewing. It goes to the owner as a proposal with before
+and after pictures, not as part of this round.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
