@@ -5,7 +5,7 @@ import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { BIOMES as BIOME_MAP, ROCKS } from "../../../engine/strata/world2d";
 import { G, type LandData, biomeAt, ground, groundKind, land, rockAt, setLand, worldSize } from "./land";
 import { type Journey, append, planJourney, refine } from "./journey";
-import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry, smooth } from "./common";
+import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry, smooth, vnoise } from "./common";
 import { M } from "../../../engine/strata/world";
 import { hex, rampOf, shiftColor } from "./color";
 import { HMAX, type Plan, type SlotPack } from "./pack";
@@ -1539,11 +1539,18 @@ function flowerForms(zone: number): [string, number][] {
 /** How tall a biome's tall grass stands (its `tall`: 1, turf, to 9, head-high), as a factor. */
 const TALL_SCALE = BIOME_DEFS.map((b) => (b.tall >= 8 ? 1.7 : b.tall >= 6 ? 1.3 : b.tall >= 5 ? 1 : 0.8));
 const coverLists = new Map<number, [string, number][]>();
-// (Rocks by family: each placed rock one of the family's drawings, as they come.)
-const ON_ROCK: [string, number][] = [["stone", 0.03], ["rubble", 0.01], ["slab", 0.006], ["boulder", 0.006], ["outcrop", 0.002]],
-  ON_SCREE: [string, number][] = [["stone", 0.16], ["rubble", 0.06], ["slab", 0.03], ["boulder", 0.025], ["erratic", 0.002]],
-  ON_SHORE: [string, number][] = [["stone", 0.22], ["rubble", 0.06], ["slab", 0.025], ["boulder", 0.01]],
-  ON_SNOW: [string, number][] = [["stone", 0.01], ["boulder", 0.003]];
+// (Rocks by family: each placed rock one of the family's drawings, as they come. All but erratics
+// only where rockPatch lets them: these are their shares in a patch's core.)
+const ON_ROCK: [string, number][] = [["stone", 0.015], ["rubble", 0.005], ["slab", 0.003], ["boulder", 0.003], ["outcrop", 0.001]],
+  ON_SCREE: [string, number][] = [["stone", 0.055], ["rubble", 0.02], ["slab", 0.01], ["boulder", 0.009], ["erratic", 0.001]],
+  ON_SHORE: [string, number][] = [["stone", 0.075], ["rubble", 0.02], ["slab", 0.008], ["boulder", 0.0035]],
+  ON_SNOW: [string, number][] = [["stone", 0.005], ["boulder", 0.0015]];
+/** Rocks lie in patches with open ground between, about a third of the land and thickest in a fifth
+ * of it (rockPatch: how far into one, 0 to 1), and on scree thinly between them too; erratics lie
+ * alone anywhere. (Scattered evenly at their old shares they were a third of all that showed in a
+ * view, more than the grass on a grass steppe, and mostly specks of a few pixels: noise.) */
+const ROCK_PATCHED = new Set(["stone", "rubble", "slab", "boulder", "outcrop"]),
+  rockPatch = (x: number, z: number) => smooth(0.55, 0.75, vnoise(x / 70, z / 70, 61) * 0.75 + vnoise(x / 20, z / 20, 62) * 0.25);
 function coverFor(b: number, kind: number): [string, number][] {
   if (kind === KIND.ROCK) return ON_ROCK;
   if (kind === KIND.SCREE) return ON_SCREE;
@@ -1605,15 +1612,16 @@ function coverFor(b: number, kind: number): [string, number][] {
       if (FAMILY.has(fam)) list.push([fam, (all * Number(e[e.length - 1] ?? 1)) / sum]);
     }
   }
-  // Boulders, with now and then a slab, a lone big erratic, or a crag (fewer in woods).
+  // Boulders, with now and then a slab, a lone big erratic, or a crag (fewer in woods); stones where
+  // the biome is stony (more than the scree every biome has unless it says otherwise) or sandy.
   if (look.boulders > 0)
     list.push(
-      ["boulder", Math.min(0.025, look.boulders * 2.5)],
-      ["slab", Math.min(0.008, look.boulders * 0.8)],
-      ["erratic", Math.min(0.0025, look.boulders * 0.25)],
-      ["outcrop", woods ? 0 : Math.min(0.0015, look.boulders * 0.15)],
+      ["boulder", Math.min(0.012, look.boulders * 1.2)],
+      ["slab", Math.min(0.004, look.boulders * 0.4)],
+      ["erratic", Math.min(0.001, look.boulders * 0.1)],
+      ["outcrop", woods ? 0 : Math.min(0.0008, look.boulders * 0.08)],
     );
-  if (look.scree > 0.5 || kind === KIND.SAND) list.push(["stone", 0.015 * look.scree + (kind === KIND.SAND ? 0.01 : 0)], ["rubble", 0.004 * look.scree]);
+  if (look.scree >= 0.8 || kind === KIND.SAND) list.push(["stone", 0.0075 * look.scree + (kind === KIND.SAND ? 0.005 : 0)], ["rubble", 0.002 * look.scree]);
   // The shares must leave room under COVER_ROOM (coverTile picks down the list from a number below
   // it, so what comes last would never be picked): too much, and the grasses give way.
   const sum = (l: [string, number][]) => l.reduce((a, [, d]) => a + d, 0),
@@ -1740,6 +1748,8 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
     let r = R() * COVER_ROOM;
     for (const [name, d] of list) {
       if ((r -= d) < 0) {
+        // (Out of a patch, no rock: nothing grows in its place.)
+        if (ROCK_PATCHED.has(name) && hash2(Math.floor(x * 64), Math.floor(z * 64), 63) >= (kd === KIND.SCREE ? 0.3 + 0.7 * rockPatch(x, z) : rockPatch(x, z))) break;
         // Which drawing, how big, and its colour and weathering: a rock of the rock under it (its
         // shapes, if the art has drawn them for that rock, and its colours there, one of two),
         // moss or lichen on some; a bush its species' size and colour; a plant its biome's colour.
@@ -3354,6 +3364,12 @@ Object.assign(window, {
     groundAt: (x: number, z: number) => {
       const h = ground(x, z);
       return [h, G.level, G.level < h ? 0 : G.lake ? 1 : G.sea ? 2 : 3, G.river - G.rw];
+    },
+    /** The ground kind (KIND) and biome the ground cover sees at x, z, from the fine grid (-1 outside it). */
+    kindAt: (x: number, z: number) => {
+      if (!inside(0, x, z)) return [-1, -1];
+      const ri = Math.round((z - FINE.z0) / FINE.cell) * FINE.n + Math.round((x - FINE.x0) / FINE.cell);
+      return [FINE_K[ri], FINE_B[ri]];
     },
     /** The ground as drawn for the last frame (its terrain patches) at each point [x, z, ..]: its
      * height, and the spacing of the patch's vertices there (0 where no patch is drawn). */
