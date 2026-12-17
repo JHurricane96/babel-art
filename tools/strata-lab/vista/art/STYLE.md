@@ -545,6 +545,25 @@ weathers it by its stone. The engine calls it for every rock, so it would recolo
 live rocks: it returns nothing unless previewing. It goes to the owner as a proposal with before
 and after pictures, not as part of this round.
 
+### 17 Dec, evening: cleaning up for a merge to main
+
+The lead relayed the owner: "let's merge your changes and ask the artist to clean up their changes
+and merge whatever has been approved as well." No verdicts had been saved on the review page since
+16 Dec, so "approved" is the kinds in `LIVE`: his verdicts of rounds 2 and 3, and the kinds that
+went live on my call where he left it to me.
+
+- **Main merged into this branch** (main's side for every engine file).
+- **Dropped for good:** the older recipes the present painters replaced (broadleaf, bush, cactus,
+  conifer, grown, bark, common, rock), `marks.ts`, and the studio prototypes (clumps, leafball,
+  leaves, materials, mtrees, tufttree, proto, lint). Nothing imported them.
+- **Held back in one commit, to be restored here after the merge (revert it):** the ten bush
+  species, rocks in five kinds of stone, `rockColour`, and my leaf colours for the species in
+  `../common.ts`. They wait for the owner's round 7 verdicts.
+- **Left in, switched off:** the `PROPOSED` switches inside the painters (`fineNear`, the willow's
+  darker strands, the second rock painter for rubble and erratic) and the recipes of kinds not in
+  `LIVE`. Taking those out would mean cutting into painters the live kinds share.
+- Every live kind's drawing was hashed before and after: the same.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
