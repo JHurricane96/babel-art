@@ -387,6 +387,20 @@ The thirteen kinds held back on my call, and the birch's lean. Fixes batched, on
   runs: `shown` keeps drawings between calls): boulder 1.25 × the area and 13 px wider at 24 px;
   umbel 1.7 × (more white); stone 1.4 ×, slab 1.25 ×, cup 1.9 × (none of these three live).
   The trees cannot be compared this way: the old tree drawings are not H px tall.
+- **The world with 39 kinds live** (walk on all 153 sprites: only heather 2 and cup 1 fail, the
+  old drawings; ground clean; defect tester on the pinned day and 20270105): no blockers.
+  - "Big rocks cut off by straight edges", called new and major (pinned place 7 close; the other
+    day's place 3). I looked at each: no outcrop is cut now. What is seen is a long side that is
+    still too straight (mine, on the outcrop's card) and the level base standing out over
+    falling ground (the engine's: "A big rock on a skyline stands on air" in `BUGS.md`).
+  - A conifer with red bands across its crown (the other day, after the first seek): a larch,
+    by its tiers, turning by the bough. The colour is the engine's; sent to the lead.
+  - Still there: the black notch and ticks on the low shrub; white dashes; the willow's veil.
+  - Aimed shots: the new boulders sit well at 20 to 60 m in baobab woodland (20261231 place 8),
+    where no baobab stood within sight. Baobabs seen only far off, at 350 m and beyond, about
+    20 px tall (20270102 place 5, tree savanna): a stout trunk under a flat cap, told at once
+    from the acacias round them. Not seen close. Umbels: the meadow at the pinned day's place 4
+    was a clean frame to the tester; I did not pick the umbels out in it.
 
 ### The rock painter (16 Dec, after round 3; not scored yet)
 

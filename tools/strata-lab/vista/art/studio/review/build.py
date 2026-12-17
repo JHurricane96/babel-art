@@ -528,7 +528,7 @@ for k, (sc, took, defects, works) in K6.items():
 JUDGED = {
  "pricklypear": ("live", "Both reviewers put it top of its set (8 and 7.5), and both knew it at once."),
  "tree-fern": ("live", "7 and 6.5, and for the first time both reviewers called it a tree fern. The frond comb you asked for is what did it."),
- "outcrop": ("live", "7 and 6 on the new rock painter, up from 6 and 5: one reviewer ranked it first of the eight rocks, the other third. The beds now step the outline. Its lines are still strokes and not ledges, which is the next thing to mend."),
+ "outcrop": ("live", "7 and 6 on the new rock painter, up from 6 and 5: one reviewer ranked it first of the eight rocks, the other third. The beds now step the outline. Its lines are still strokes and not ledges, which is the next thing to mend. In the world the defect tester again saw big outcrops end on straight edges. I looked: the sides slope now and are not cut, but a long side is still too straight (mine), and on steep ground the level base stands out over the slope (the engine's, on its list)."),
  "boulder": ("live", "6 and 6.5, up from 4.5 and 5: one reviewer's best rock. Rounded faces and shoulders on the big stone did it. The stones standing in front of it still look pasted on."),
  "baobab": ("live", "6.5 and 6, up from 5.5 and 5; both knew it at 95%. It is a bottle that divides into its limbs now. Both say it is cut flat at the ground: I took too much off its roots, and that is the first thing for its next pass."),
  "umbel": ("live", "6 and 6.5, up from 6 and 4.5. Heads made of clusters on rays, none over another. Every head is still the same side-on fan."),
