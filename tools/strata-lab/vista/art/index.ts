@@ -57,16 +57,16 @@ export const RECIPES: Record<string, Recipe> = {
   shrub2: tree("shrub2"),
   // Bush species (17 Dec; not live). A bush is drawn no bigger than it is ever seen: the low
   // ones to 96 px, the middling to 160, the tall to 256.
-  gorse: bush("gorse", 160),
-  mastic: bush("mastic", 256),
+  gorse: bush("gorse", 96),
+  mastic: bush("mastic", 96),
   lavender: bush("lavender", 96, [34, 38, 44, 56, 80]),
-  rabbitbrush: bush("rabbitbrush", 160),
-  thornbush: bush("thornbush", 256),
+  rabbitbrush: bush("rabbitbrush", 96),
+  thornbush: bush("thornbush", 96),
   "dwarf-birch": bush("dwarf-birch", 96),
-  "mountain-pine": bush("mountain-pine", 256),
-  bramble: bush("bramble", 160),
-  lantana: bush("lantana", 160),
-  aroid: bush("aroid", 160),
+  "mountain-pine": bush("mountain-pine", 96),
+  bramble: bush("bramble", 96),
+  lantana: bush("lantana", 96),
+  aroid: bush("aroid", 96),
   // Low plants on the same painter. (Heather, sage and rosettes are drawn once at 128 px, moss and
   // cushions at 64; ferns at every height.)
   heather: { draw: (H, s) => heather(H, s) },

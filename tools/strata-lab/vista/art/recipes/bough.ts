@@ -162,7 +162,7 @@ const LOOKS: Record<string, Look> = {
   thornbush: { leaf: "#74865a", bark: "thornbark", aspect: 2.0, sprigs: [1, 2, 1.5, 3], drips: [0, 1, 1, 2], under: 0.25, air: true, dab: "fine", holes: 6, lift: 0.3, barkLight: 0.9 },
   "dwarf-birch": { leaf: "#6a8a3a", bark: "darktwig", aspect: 2.6, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, holes: 160, lift: 0.25, barkLight: 0.7 },
   "mountain-pine": { leaf: "#2c4a30", bark: "pinebark", aspect: 2.3, sprigs: [5, 4, 3, 6.5], drips: [0, 1, 1, 2], under: 0.35, air: false, up: true, dab: "needle", holes: 40, lift: 0.26, barkLight: 0.6 },
-  bramble: { leaf: "#3d6a30", bark: "cane", aspect: 2.5, sprigs: [2, 3, 2, 4.5], drips: [1, 2, 2, 3.5], under: 0.35, air: false, holes: 140, bloom: "#f4e4ec", barkLight: 0.8, thin: true },
+  bramble: { leaf: "#33582a", bark: "cane", aspect: 2.5, sprigs: [2, 3, 2, 4.5], drips: [1, 2, 2, 3.5], under: 0.35, air: false, holes: 140, bloom: "#f4e4ec", barkLight: 0.8, thin: true },
   lantana: { leaf: "#4c8636", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [1, 2, 2, 3], under: 0.4, air: false, dab: "broad", holes: 60, bloom: "#f2743c", barkLight: 0.5, thin: true },
   aroid: { leaf: "#3f8a3a", bark: "stemgreen", aspect: 2.2, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, lift: 0.3, barkLight: 0.85 },
   // (Kinds built of fronds, or of wood alone.)
@@ -1164,7 +1164,8 @@ const BUILD: Record<string, (k: Kit) => void> = {
           p1: P2 = [p0[0] + Math.sin(ang) * len, p0[1] - Math.cos(ang) * len],
           c: P2 = [(p0[0] + p1[0]) / 2 + (R() - 0.5) * 0.03 * H, (p0[1] + p1[1]) / 2],
           z = 0.3 + 0.5 * R();
-        curve(p0, c, p1, 3, tw, tw * 0.6, z - 0.05);
+        // (The twig stops short of its last leaves: run to the tip it shows as a dark pixel on top.)
+        curve(p0, c, at(p0, c, p1, 0.8), 3, tw, tw * 0.6, z - 0.05);
         for (let t = 0.3, j = 0; t <= 1.01; t += 0.235, j++) {
           const q = at(p0, c, p1, Math.min(1, t)),
             w = (0.034 + 0.016 * R()) * H * (1.1 - 0.25 * t);
@@ -1532,33 +1533,43 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
     };
   };
   // (The same from a table per bough, a third of a pixel apart: this is asked for every pixel.)
-  const tables = new Map<Bough, { top: Float32Array; bot: Float32Array; n: number }>();
-  const profile = (b: Bough, lx: number) => {
-    let t = tables.get(b);
+  // (Kept on the bough itself, with the sine and cosine of its tilt: looked up, not worked out, for
+  // every pixel. Same numbers, so the same drawing.)
+  type Tab = { top: Float32Array; bot: Float32Array; n: number; tilt: number; ct: number; st: number };
+  const tableOf = (b: Bough): Tab => {
+    let t = (b as Bough & { tab?: Tab }).tab;
     if (!t) {
       const n = Math.ceil(b.w * 6) + 2;
-      t = { top: new Float32Array(n), bot: new Float32Array(n), n };
+      t = { top: new Float32Array(n), bot: new Float32Array(n), n, tilt: b.tilt, ct: Math.cos(b.tilt), st: Math.sin(b.tilt) };
       for (let k = 0; k < n; k++) {
         const p = profile0(b, ((k / (n - 1)) * 2 - 1) * b.w);
         t.top[k] = p.top;
         t.bot[k] = p.bot;
       }
-      tables.set(b, t);
+      (b as Bough & { tab?: Tab }).tab = t;
     }
-    const k = Math.round((clamp(lx / b.w, -1, 1) * 0.5 + 0.5) * (t.n - 1));
+    if (t.tilt !== b.tilt) (t.tilt = b.tilt), (t.ct = Math.cos(b.tilt)), (t.st = Math.sin(b.tilt));
+    return t;
+  };
+  const profile = (b: Bough, lx: number) => {
+    const t = tableOf(b),
+      k = Math.round((clamp(lx / b.w, -1, 1) * 0.5 + 0.5) * (t.n - 1));
     return { top: t.top[k], bot: t.bot[k] };
   };
   /** The picture point for a point given along a bough and up from its middle. */
   const world = (b: Bough, lx: number, ly: number): P2 => [b.x + lx * Math.cos(b.tilt) + ly * Math.sin(b.tilt), b.y + lx * Math.sin(b.tilt) - ly * Math.cos(b.tilt)];
   /** Where a point sits in a bough: along it (-1..1), and from its underside (0) to its top (1). */
   const place = (b: Bough, x: number, y: number) => {
-    const dx = x - b.x,
+    const t = tableOf(b),
+      dx = x - b.x,
       dy = y - b.y,
-      ct = Math.cos(b.tilt),
-      st = Math.sin(b.tilt),
+      ct = t.ct,
+      st = t.st,
       lx = dx * ct + dy * st,
       ly = dx * st - dy * ct, // up is positive
-      { top, bot } = profile(b, lx);
+      k = Math.round((clamp(lx / b.w, -1, 1) * 0.5 + 0.5) * (t.n - 1)),
+      top = t.top[k],
+      bot = t.bot[k];
     return { u: lx / b.w, f: (ly - bot) / Math.max(0.5, top - bot), in: Math.abs(lx) < b.w && ly < top && ly > bot };
   };
 
@@ -1798,10 +1809,24 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           }
       },
       stroke = (x: number, y: number, vx: number, vy: number, L: number, tone: (s: number) => number, sag = 0) => {
-        const n = Math.max(1, Math.round(L / (0.7 * u1)));
+        // (A small drawing has many samples to a pixel, and the last one on a pixel is the one that
+        // shows: only that one is worked out. The drawing is the same, made in a fraction of the time.)
+        const n = Math.max(1, Math.round(L / (0.7 * u1))),
+          ox = cast ? 1.5 * u1 : 0,
+          oy = cast ? 2.5 * u1 : 0;
+        let nx = Math.round(x + ox),
+          ny = Math.round(y + oy);
         for (let k = 0; k <= n; k++) {
-          const s = k / n;
-          put(x + vx * L * s, y + vy * L * s + sag * s * s * L, tone(s));
+          const s = k / n,
+            px = nx,
+            py = ny;
+          if (k < n) {
+            const s1 = (k + 1) / n;
+            nx = Math.round(x + vx * L * s1 + ox);
+            ny = Math.round(y + vy * L * s1 + sag * s1 * s1 * L + oy);
+            if (nx === px && ny === py) continue;
+          }
+          put(x + vx * L * s, y + vy * L * s + sag * s * s * L, cast ? 0 : tone(s));
         }
       };
     if (f.shape === "fan" || f.shape === "spike") {
