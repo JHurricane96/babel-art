@@ -1563,6 +1563,11 @@ const ON_ROCK: [string, number][] = [["stone", 0.02], ["rubble", 0.007], ["slab"
 const ROCK_PATCHED = new Set(["stone", "rubble", "slab", "boulder", "outcrop"]),
   rockPatch = (x: number, z: number) => smooth(0.55, 0.75, vnoise(x / 70, z / 70, 61) * 0.75 + vnoise(x / 20, z / 20, 62) * 0.25),
   rockFloor = (b: number, kind: number) => (kind !== KIND.SCREE && kind !== KIND.ROCK ? 0 : BIOME_DEFS[b].scree >= 1 ? 0.7 : 0.3);
+/** Big rocks lie only where the ground is under about 37 degrees (its rise over 4 m each way): drawn
+ * upright on a level foot, on steeper ground one stood on air where the land fell away behind it, or
+ * its foot showed as a straight cut across the slope (BUGS.md). Stones and rubble lie anywhere. */
+const BIG_ROCK = new Set(["slab", "boulder", "outcrop", "erratic"]),
+  tooSteep = (x: number, z: number) => Math.hypot(surfaceAt(x + 2, z) - surfaceAt(x - 2, z), surfaceAt(x, z + 2) - surfaceAt(x, z - 2)) / 4 > 0.75;
 /** Bushes, flowers and ferns grow in drifts, each kind in its own, tens of metres across, with
  * thinner ground between (`floor`: what is left there of what would grow); so each species holds
  * its own patches and the ground between is open. (Scattered evenly, every view was the same mix
@@ -1782,6 +1787,7 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
           const fl = rockFloor(b, kd);
           if (hash2(Math.floor(x * 64), Math.floor(z * 64), 63) >= fl + (1 - fl) * rockPatch(x, z)) break;
         }
+        if (BIG_ROCK.has(name) && tooSteep(x, z)) break;
         // (Out of its drift, a bush, flower or fern only now and then.)
         const gather = gatherOf(name);
         if (gather && hash2(Math.floor(x * 64), Math.floor(z * 64), 64) >= gather.floor + (1 - gather.floor) * drift(x, z, gather.seed)) break;

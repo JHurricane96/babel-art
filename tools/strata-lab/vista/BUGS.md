@@ -105,6 +105,10 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   15: on a slope facing the camera the level foot shows too, as a straight cut: two outcrops (4.3
   and 4.7 m, drawn standing on a flat base of tilted beds) at the pinned day's place 7 close, 19 m
   and 46 m off, end in a flat bottom edge across the slope and read as rocks cut off by a line.
+  Round 19: the same at place 7 (rocks back on the slope). Since then big rocks (slabs, boulders,
+  outcrops, erratics) lie only where the ground is under about 37 degrees, stones and rubble
+  anywhere: place 7 shows neither the cut nor a rock on air. Still possible below that slope, where
+  the land falls away behind a big rock.
 - **Floating white dashes.** Level 1 px white dashes with no stem, a white-flowered herb's old
   drawing. Round 11 (the artist's review): place 4 close. For the sprite art session.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
