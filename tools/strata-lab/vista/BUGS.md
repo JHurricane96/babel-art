@@ -38,6 +38,13 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   pass on the way through crowns or a moment with the party hidden, though each ends in a clear
   view: the pinned day at 6x, 2 of 7 (268 m crowns; 644 m the party hidden, crowns, something
   fading by the camera); 20261204, about 6 of 23, mostly the party hidden for a moment in woods.
+  Round 21: on 20261217, lowland rainforest at stop 3 (both shots and the walking strip: canopy,
+  sky about 8%, the party the marker and one white ghost; crowns in big blocks at the bottom
+  left); the camera check flags it and 21600, 26400, 31800 and 35400 m. From 24 to 28 km (treeline
+  spruce) nearly every spot the director weighs has the party hidden: the director now holds a
+  view longer after each new view that came out as hidden as the last (up to 48 s), so it takes
+  1.7 new views a minute there, not 3.5, but shows the party hidden 61% of the time, not 49%; 8 of
+  its 19 glides pass a moment with the party hidden.
 - **The party hidden outside woods.** Behind a rock or among rubble, or just over a crest, the party
   shows as a marker and a pale blob, or a figure or two. Round 6: place 4 and 8 wide. Round 7: place
   5 wide (behind a big rock), place 8 wide (among rubble). Round 8: the same two, and the other
@@ -168,7 +175,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   nothing seems to stand in front of them (place 5 close, the fast strip). Round 9: place 6 (both
   shots: one pale blob, two figures washed white). Round 11: place 6 (two figures washed white in
   the close shot, one in the wide). Round 13: place 6 (both shots), and 20270114 places 1 and 3
-  close, the only figure seen washed white.
+  close, the only figure seen washed white. Round 21: on 20261217 place 1 (both shots and the
+  first walking strip), one see-through figure on open scree with nothing seen in front.
 - **White specks at the party's feet.** Round 9: place 3 close, place 5 close, the other day's
   place 3 close. Round 11: also place 1 close, and the other day's places 1 and 2.
 - **The page holds its last frame for seconds after a seek.** While the land there is built: about
