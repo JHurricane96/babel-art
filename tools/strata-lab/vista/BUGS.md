@@ -19,7 +19,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   Round 13: no sky at all at 20270114 place 1 close; slopes over most of places 3, 7 and 8 and
   that day's places 1 and 2, its walking and fast strips. Round 14: on 20261219, no sky at place 2
   close (forest floor and a cliff wall), canyon walls over 85-90% of places 1 and 2, the walking
-  and the fast strips.
+  and the fast strips. Round 17: on 20261223, no sky at place 3 wide; slopes over about 85% of its
+  place 2 close and the third walking strip, a terraced slope over the left 60% of place 1 wide.
 - **In dense woods the party is hidden from every spot.** Under a spruce or larch canopy, the
   camera above the trees sees only crowns; a camera among them, crowns in its face, drawn in
   coarse, blown-up pixels (far past their largest drawing). Round 3: place 6 close (from inside a
@@ -58,6 +59,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   (the old: 4x), and the new crowns spread low across the view: on 20261216 at place 6, a trunk
   and crown over the left half of the frame in big flat blocks; an autumn crown at place 2 close.
   A 384 px drawing brings it to 4x for 50% more packing, and the crown still reads as blocks.
+  Round 17: on 20261223 at place 1 close, a beech 35 m off, 26.6 m tall, over a quarter of the
+  frame in big blocks, the party behind it only its marker and one pale figure.
 - **A willow reads as a see-through veil.** In a meadow 118 m off (about 70 px), the recipe
   willow's flat yellow-green is close to the hazed grass and it has no edge, so it looks like a
   pale ghost of a tree. Round 11: place 6 wide, left of the big conifer. Waiting on the owner: the
@@ -103,7 +106,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Floating white dashes.** Level 1 px white dashes with no stem, a white-flowered herb's old
   drawing. Round 11 (the artist's review): place 4 close. For the sprite art session.
 - **Where detail ends shows.** Past where ground cover stops, the land is bare, along a visible
-  band. Round 0: the seek shot; round 2: a cactus field ending in a line.
+  band. Round 0: the seek shot; round 2: a cactus field ending in a line. (Until round 17 the far
+  corners of a slanting view had no cover past about 1.1 km; now cover reaches 1.4 km across the
+  view, and trees 1.45 km. Woods beyond are drawn as canopy on the ground; open land is bare.)
 - **Hard edges between ground types.** Crisp or stair-stepped lines where one ground cover meets
   another. Round 0: places 2, 5, 7. Round 5: an ellipse of yellow grass with a clean curved edge
   against a brown hill (place 4 wide); grass against scree at place 8. Round 7: the meadow patch at
