@@ -18,8 +18,7 @@
 // way. People are drawn in colour.
 import { type Order, before, colsFor, cut, kept, orderOf, vdc } from "./grow";
 import { recipeFor } from "./art";
-import { ROCK_KINDS } from "./rocks";
-import { type Img, type Part, type SlotDef, HERB_KINDS, PLANT_KINDS, TREE_NAMES, drawParts, indexMode, lastRamps } from "./sprites";
+import { type Img, type Part, type SlotDef, BUSH_SPECIES, HERB_KINDS, PLANT_KINDS, TREE_NAMES, drawParts, indexMode, lastRamps, rockRoleOf } from "./sprites";
 
 export const HMAX = 384;
 /** Pixels of an image: RGBA bytes (in index form: red the material and shade, green the cell). */
@@ -67,7 +66,7 @@ export function planOf(def: SlotDef): Plan {
   // parts (the parts come from the old drawing kit); from one drawing 256 px tall, or from the
   // drawings at the heights the recipe asks for (its sizes).
   const recipe = recipeFor(def.name);
-  if (recipe && (TREE_NAMES.includes(kind) || kind.startsWith("shrub"))) {
+  if (recipe && (TREE_NAMES.includes(kind) || kind.startsWith("shrub") || BUSH_SPECIES.includes(kind))) {
     const sizes = recipeSizes(recipe);
     return { E: SMALL, T: 0, K: sizes[sizes.length - 1], N: sizes[sizes.length - 1], direct: false, sizes };
   }
@@ -80,7 +79,7 @@ export function planOf(def: SlotDef): Plan {
   if (kind.startsWith("shrub")) return { E: SMALL, T: 64, K: 256, N: 64, direct: false };
   // Rocks: drawn as big as they are ever seen before they grow by whole pixels (a stone is 96 px
   // tall only 4 m from the camera; a crag, 192 px at 20 m).
-  if (ROCK_KINDS.some((r) => r.kind === kind)) {
+  if (rockRoleOf(kind)) {
     const K = def.worldH < 1 ? 96 : def.worldH < 2 ? 128 : 192;
     return { E: SMALL, T: 0, K, N: K, direct: false };
   }

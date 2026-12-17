@@ -186,6 +186,103 @@ export const TREE_OF: Record<string, string> = {
   olive: "olive", baobab: "baobab", "joshua tree": "joshua-tree", "tree fern": "tree-fern", banana: "banana", snag: "snag",
 };
 
+/** Bushes by species (what each biome grows: BUSHES_OF): heights in metres (none: the drawing's
+ * own, as for sage and rosettes), how many drawings, the leaf colour (each plant one of 16 shades
+ * of it, whatever the biome), and the old drawing that stands in, at the species' size and colour,
+ * until the species has a recipe live (art/). The leaf colours are the sprite artist's to change. */
+export const BUSH_KINDS: { name: string; h?: [number, number]; n: number; leaf: string; stand: "shrub" | "shrub2" | "sage" | "rosette" }[] = [
+  { name: "sage", n: 3, leaf: "#7e8a76", stand: "sage" },
+  { name: "rosette", n: 3, leaf: "#6a7a5c", stand: "rosette" },
+  { name: "gorse", h: [0.6, 1.8], n: 3, leaf: "#3f5a2a", stand: "shrub2" },
+  { name: "mastic", h: [1, 2.5], n: 3, leaf: "#3e5230", stand: "shrub" },
+  { name: "lavender", h: [0.3, 0.7], n: 3, leaf: "#86907a", stand: "sage" },
+  { name: "rabbitbrush", h: [0.5, 1.3], n: 3, leaf: "#8a966a", stand: "sage" },
+  { name: "thornbush", h: [1.5, 3.5], n: 3, leaf: "#6a7448", stand: "shrub" },
+  { name: "dwarf-birch", h: [0.3, 1], n: 3, leaf: "#6a8a3a", stand: "shrub2" },
+  { name: "mountain-pine", h: [1, 2.5], n: 3, leaf: "#2c4430", stand: "shrub" },
+  { name: "bramble", h: [0.5, 1.3], n: 3, leaf: "#3a5a2a", stand: "shrub2" },
+  { name: "lantana", h: [0.8, 1.8], n: 3, leaf: "#4f7a30", stand: "shrub2" },
+  { name: "aroid", h: [0.8, 1.8], n: 3, leaf: "#3f8a30", stand: "rosette" },
+  { name: "bilberry", h: [0.15, 0.4], n: 3, leaf: "#5a8a34", stand: "shrub2" },
+  { name: "juniper-shrub", h: [0.5, 1.5], n: 3, leaf: "#4a6656", stand: "shrub2" },
+  { name: "alder", h: [2, 4], n: 3, leaf: "#3a5a2c", stand: "shrub" },
+  { name: "alpine-rose", h: [0.4, 0.9], n: 3, leaf: "#34502c", stand: "shrub2" },
+  { name: "holly", h: [2, 5], n: 3, leaf: "#2a4a28", stand: "shrub" },
+  { name: "hazel", h: [2, 5], n: 3, leaf: "#5a7e32", stand: "shrub" },
+  { name: "hawthorn", h: [2, 4.5], n: 3, leaf: "#4f7030", stand: "shrub" },
+  { name: "wild-rose", h: [0.8, 2], n: 3, leaf: "#4f6e34", stand: "shrub2" },
+  { name: "oleander", h: [1.5, 3.5], n: 3, leaf: "#566e48", stand: "shrub" },
+  { name: "saltbush", h: [0.3, 1], n: 3, leaf: "#8a9488", stand: "sage" },
+  { name: "creosote", h: [1, 2.2], n: 3, leaf: "#6e7a3a", stand: "shrub2" },
+  { name: "brittlebush", h: [0.4, 0.9], n: 3, leaf: "#9aa088", stand: "sage" },
+  { name: "willow-scrub", h: [0.6, 2], n: 3, leaf: "#6a7e58", stand: "shrub2" },
+  { name: "palmetto", h: [1, 2.5], n: 3, leaf: "#4a7a3a", stand: "rosette" },
+];
+/** The bushes each biome grows (by biome name), with weights, as Vista draws them: species from
+ * BUSH_KINDS, heather and ferns. (biomes.ts names its bushes more loosely, "bush" for any.) A biome
+ * not listed grows its zone's bush (BUSH_OF_ZONE) where biomes.ts says "bush". */
+export const BUSHES_OF: Record<string, string> = {
+  "Moss and sedge tundra": "heather 1, dwarf-birch 1, bilberry 1",
+  "Lichen tundra": "dwarf-birch 1, bilberry 1",
+  "Permafrost bog": "bilberry 2, dwarf-birch 1",
+  "Shrub tundra": "dwarf-birch 3, willow-scrub 2, heather 1",
+  "Spruce forest": "bilberry 2, fern 1",
+  Bog: "heather 2, bilberry 1",
+  "Birch and alder valley": "alder 2, fern 1",
+  Treeline: "mountain-pine 2, alpine-rose 1, juniper-shrub 1",
+  "Oak and beech woods": "holly 1, hazel 1, bramble 1, fern 2",
+  "Temperate rainforest": "fern 3, bilberry 1",
+  "Heath and moor": "heather 4, gorse 1.5, bilberry 1",
+  "Bracken and bluebell glades": "fern 3, bramble 1",
+  "Fen and reedbed": "willow-scrub 1",
+  "Sea cliffs and coastal grass": "gorse 1, heather 1",
+  "Oak and maple woods": "hazel 1, hawthorn 1, fern 1",
+  "Birch and aspen groves": "wild-rose 1, fern 1",
+  Prairie: "wild-rose 1",
+  "Limestone grassland": "hawthorn 1, juniper-shrub 1",
+  "Dense scrub": "mastic 2, lavender 2, rosette 0.3",
+  "Evergreen oak woodland": "mastic 1, lavender 1",
+  "Bare limestone and herbs": "lavender 3, rosette 0.5",
+  "Pine woods on sand": "mastic 1, lavender 1",
+  "Oleander gully": "oleander 3, mastic 1",
+  "Steppe in flower": "rabbitbrush 1, sage 1",
+  "Grass steppe": "sage 1, rabbitbrush 1",
+  Sagebrush: "sage 4, rabbitbrush 1",
+  "Salt steppe": "saltbush 2, sage 0.5",
+  "Silt bluffs and ravines": "sage 1, saltbush 1",
+  "Gravel plain": "creosote 2, brittlebush 1, rosette 0.5",
+  "Dry wash with acacias": "brittlebush 1, creosote 1, rosette 0.5",
+  Oasis: "oleander 1, rosette 1",
+  "Tree savanna": "thornbush 1",
+  "Thorn scrub": "thornbush 2, rosette 1",
+  "Dry deciduous forest": "lantana 2",
+  "Bamboo thickets": "fern 1, lantana 1",
+  "Red laterite scrub": "lantana 2, thornbush 1, rosette 1",
+  "Vine tangle and wild bananas": "fern 3, aroid 1",
+  "Lowland rainforest": "fern 3, aroid 1, palmetto 1",
+};
+/** Rocks by what they are made of: the shapes a rock takes come from the bedrock under it
+ * (world2d ROCKS, by index), in five families, each with its own drawings where the artist has made
+ * them (kind `${role}-${lithology}`, as "boulder-granite"), else the plain role's. */
+export const LITHOLOGIES = ["granite", "sandstone", "limestone", "basalt", "shale"] as const;
+export const LITHOLOGY_OF_ROCK: Record<string, (typeof LITHOLOGIES)[number]> = {
+  "Basement gneiss": "granite",
+  Granite: "granite",
+  Basalt: "basalt",
+  "Volcanic ash": "sandstone",
+  Limestone: "limestone",
+  Shale: "shale",
+  Sandstone: "sandstone",
+  Mudstone: "shale",
+  "Red beds": "sandstone",
+  "Dune sandstone": "sandstone",
+  Coal: "shale",
+  Conglomerate: "sandstone",
+  "Glacial till": "granite",
+  Salt: "limestone",
+  "Gravel and silt": "granite",
+};
+
 // ---- Walking the route ----------------------------------------------------------------------
 export function cumulative(pts: [number, number][]) {
   const c = [0];

@@ -19,6 +19,25 @@ import { GRIDS, type GridSpec, KIND_COUNT } from "./common";
 /** Ground cover only near tiles hold has faded out by this distance (m), short of where main.ts
  * stops holding it (NEAR_COVER, 560 m, less a tile's reach). */
 export const NEAR_ONLY_FADE = 525;
+/** A sprite material's colour (the slot's material table, main.ts buildSprites, read by
+ * spriteColour): the first palette row in the low 24 bits, and what picks a row from there: the
+ * instance (MAT_PLACE: its place or species, info.x rows on, and its weathering), the plant (MAT_PER_PLANT:
+ * one of 16 rows on, by its seed), autumn (MAT_TURNS: some leaf clumps of a turning tree; with
+ * MAT_WHOLE, all its leaves). */
+export const MAT_ROW = 0xffffff,
+  MAT_WHOLE = 1 << 24,
+  MAT_PLACE = 1 << 25,
+  MAT_TURNS = 1 << 26,
+  MAT_PER_PLANT = 1 << 27;
+/** Ramps across a row of the sprite palette (each 6 shades): rows wrap, so it holds 2048 x this. */
+export const PAL_RAMPS = 8;
+/** A sprite's flags (its instance's second number): bit 0 flipped, 1 flips with the sun, 2 drawn on
+ * top (the marker); its info (FLAG_INFO, 11 bits: a row on from its material's first, see MAT_PLACE);
+ * bit 14 only near tiles hold it; its weathering (FLAG_WEATHER, 4 bits: 1 moss, 2 lichen, 3 snow,
+ * how much in the two above). */
+export const FLAG_INFO = 3,
+  FLAG_NEAR_ONLY = 1 << 14,
+  FLAG_WEATHER = 15;
 export const ART_W = 980,
   ART_H = 637,
   FOV = Math.PI / 3,
@@ -299,7 +318,7 @@ uniform float uIds;
 vec4 idColour(int i) { return vec4(float(i & 255), float((i >> 8) & 255), float((i >> 16) & 255), 0.0) / 255.0; }
 ivec2 wrap(int i) { return ivec2(i & 4095, i >> 12); }
 // info: the instance's own colour (a row added to its material's first, for materials that take
-// one: a rock's bedrock, a plant's biome), and its weathering (1 moss, 2 lichen, 3 snow; and how
+// one: a rock's bedrock in its biome, a plant's biome, a bush's species), and its weathering (1 moss, 2 lichen, 3 snow; and how
 // much, 0..3, in the bits above), laid where the drawing is open to the sky (green: 0..255).
 vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
   if (atlas == 1) return texelFetch(uRgb, src, 0);
@@ -307,10 +326,10 @@ vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
   if (v.r == 0u) return vec4(0.0);
   uint m = v.r >> 3, t = v.r & 7u;
   uint re = texelFetch(uMat, ivec2(int(m), slot), 0).r;
-  int ramp = int(re & 0xfffu);
-  if ((re & 0x2000u) != 0u) {
-    // (With 0x8000 too, each value has 16 rows, and the 0x8000 below picks one per plant.)
-    ramp += info.x * ((re & 0x8000u) != 0u ? 16 : 1);
+  int ramp = int(re & ${MAT_ROW}u);
+  if ((re & ${MAT_PLACE}u) != 0u) {
+    // (With MAT_PER_PLANT too, each value has 16 rows, and the one below picks one per plant.)
+    ramp += info.x * ((re & ${MAT_PER_PLANT}u) != 0u ? 16 : 1);
     int wk = info.y & 3;
     if (wk > 0 && v.g > 0u) {
       // Patterns on the drawing's own pixels (so they stay put as it grows), different on each rock:
@@ -328,18 +347,18 @@ vec4 spriteColour(int atlas, ivec2 src, int slot, uint seed, ivec2 info) {
       if (on) ramp = uWeather0 + wk - 1;
     }
   }
-  if ((re & 0x8000u) != 0u) {
+  if ((re & ${MAT_PER_PLANT}u) != 0u) {
     ramp += int(seed & 15u);
     // About one broadleaf in ten turning: some of its cells, all in one shade (a larch or willow all
     // of it, gold).
-    if (m == 11u && (re & 0x4000u) != 0u && ((seed >> 8) & 255u) < 26u) {
+    if (m == 11u && (re & ${MAT_TURNS}u) != 0u && ((seed >> 8) & 255u) < 26u) {
       float a = 0.15 + float((seed >> 16) & 255u) / 255.0 * 0.35;
-      if ((re & 0x1000u) != 0u) ramp = uAutumn0;
+      if ((re & ${MAT_WHOLE}u) != 0u) ramp = uAutumn0;
       else if (float(hashu(uvec2(v.g, seed)) & 1023u) / 1024.0 < a) ramp = uAutumn0 + int((seed >> 24) % 3u);
     }
   }
   // (Shade 0 is the darkest shade too: some big drawings shade a pixel right down.)
-  return vec4(texelFetch(uSPal, ivec2(max(int(t) - 1, 0), ramp), 0).rgb, 1.0);
+  return vec4(texelFetch(uSPal, ivec2((ramp % ${PAL_RAMPS}) * 6 + max(int(t) - 1, 0), ramp / ${PAL_RAMPS}), 0).rgb, 1.0);
 }
 uint treeSeed(vec3 p) { return hashu(uvec2(ivec2(floor(p.xz * 4.0)) + ivec2(1 << 20))); }
 `;
@@ -363,7 +382,7 @@ void main() {
   float vz;
   project(iPos.xyz, vz);
   int flags = int(iInfo.y + 0.5);
-  vInfo = ivec2((flags >> 3) & 127, (flags >> 10) & 15);
+  vInfo = ivec2((flags >> ${FLAG_INFO}) & 2047, (flags >> ${FLAG_WEATHER}) & 15);
   bool top = (flags & 4) == 4;
   vec3 v = iPos.xyz - uCam;
   float want = iPos.w * uF / max(vz, 0.01);
@@ -382,7 +401,7 @@ void main() {
   float vis = clamp((want - 1.0) / 2.0, 0.0, 1.0) * clamp((vz - uNear2) / uFade, 0.0, 1.0) * clamp((uFar2 - vz) / (uFar2 * 0.15), 0.0, 1.0);
   // Cover only near tiles hold (flag 16384): gone by NEAR_ONLY_FADE (main.ts holds it within
   // NEAR_COVER, 560 m), fading over the 100 m before.
-  if ((flags & 16384) != 0) vis *= clamp((${NEAR_ONLY_FADE.toFixed(1)} - length(v.xz)) / 100.0, 0.0, 1.0);
+  if ((flags & ${FLAG_NEAR_ONLY}) != 0) vis *= clamp((${NEAR_ONLY_FADE.toFixed(1)} - length(v.xz)) / 100.0, 0.0, 1.0);
   if (top) vis = 1.0;
   bool flip = (flags & 1) == 1;
   if ((flags & 2) == 2 && uSunFlip > 0.5) flip = !flip;
@@ -464,7 +483,7 @@ void main() {
   int cx = int(m0.z & 0xffffu) - 32768, cy = int(m0.z >> 16) - 32768;
   int x = int(floor(float((2 * cx + 1) * H) / float(2 * uK))) - ci, y = int(floor(float((2 * cy + 1) * H) / float(2 * uK))) - ri;
   int flags = int(tq.y + 0.5);
-  vInfo = ivec2((flags >> 3) & 127, (flags >> 10) & 15);
+  vInfo = ivec2((flags >> ${FLAG_INFO}) & 2047, (flags >> ${FLAG_WEATHER}) & 15);
   bool flip = (flags & 1) == 1;
   if ((flags & 2) == 2 && uSunFlip > 0.5) flip = !flip;
   vec2 sc = vec2(uRes.x * 0.5 + uF * dot(v.xz, uRight) / vz, uHz - uF * v.y / vz);
@@ -577,8 +596,8 @@ export interface SpriteData {
   entry: { w: number; h: number; data: Uint32Array };
   tab: { w: number; h: number; data: Uint16Array };
   ptab: { w: number; h: number; data: Uint8Array };
-  mat: { w: number; h: number; data: Uint16Array };
-  pal: { h: number; data: Uint8Array };
+  mat: { w: number; h: number; data: Uint32Array };
+  pal: { w: number; h: number; data: Uint8Array };
   meta: { w: number; h: number; data: Uint32Array };
   per: { w: number; h: number; data: Uint32Array };
   autumn0: number;
@@ -813,8 +832,8 @@ export class Renderer {
       entry: t(gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT, d.entry),
       tab: t(gl.R16UI, gl.RED_INTEGER, gl.UNSIGNED_SHORT, d.tab),
       ptab: t(gl.R8UI, gl.RED_INTEGER, gl.UNSIGNED_BYTE, d.ptab),
-      mat: t(gl.R16UI, gl.RED_INTEGER, gl.UNSIGNED_SHORT, d.mat),
-      pal: t(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, { w: 6, h: d.pal.h, data: d.pal.data }),
+      mat: t(gl.R32UI, gl.RED_INTEGER, gl.UNSIGNED_INT, d.mat),
+      pal: t(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, d.pal),
       meta: t(gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT, d.meta),
       per: t(gl.RGBA32UI, gl.RGBA_INTEGER, gl.UNSIGNED_INT, d.per),
     };
