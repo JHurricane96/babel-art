@@ -325,7 +325,7 @@ function stemLeaf(c: MatCanvas, x: number, y: number, side: number, len: number)
 
 // (18 Dec: the owner looked at the redraw of 16 Dec beside this one (each head a dome of round
 // clusters, leaves on the stems) and said "Redrawn looks worse". This is the earlier drawing, put
-// back as it was; the redraw is in the history at 3368fe7.)
+// back as it was; the redraw is in the history at 3368fe7. That earlier drawing is at 5a482e3.)
 /** Umbels (cow parsley): thin stems that branch into rays like an umbrella's ribs, each carrying a
  * flat lace cap of tiny white flowers. */
 export function umbel(H: number, seed: number): Img {
@@ -334,28 +334,68 @@ export function umbel(H: number, seed: number): Img {
     u = unit(H),
     c = canvas(H, seed, 2.2);
   skirt(c, R, H, H * 0.35, 16, [0.2, 0.2], S.key);
-  const n = 2 + Math.floor(R() * 3);
+  // (18 Dec, later: the owner sent this earlier drawing back too. What was wrong with it, by the
+  // blind reviewers: each head a flat disc with a hard straight lower edge, "a mushroom cap, a
+  // plate"; heads one over another "like a cake stand"; stems that fade into the grass. So the
+  // head keeps its lightness but is made of small clusters, one at the end of each ray, set along
+  // a shallow dome: its top and its underside are both scalloped, sky shows between the clusters
+  // underneath, and the head tips a little the way its stem leans. Heads stand side by side at
+  // different heights, never one over another.)
+  const n = 2 + Math.floor(R() * 3),
+    feet = Array.from({ length: n }, () => (R() * 2 - 1) * H * 0.1).sort((a, b) => a - b),
+    order = [...Array(n).keys()].sort(() => R() - 0.5),
+    // (Heights: the first the tallest, the rest stepping down by a clear share each.)
+    tops = Array.from({ length: n }, (_, k) => (k === 0 ? 0.99 : 0.9 - ((k - 1 + 0.7 * R()) / Math.max(1, n - 1)) * 0.36));
   for (let k = 0; k < n; k++) {
-    const x0 = (R() * 2 - 1) * H * 0.1,
-      top = H * (k === 0 ? 0.99 : 0.55 + 0.4 * R()),
-      hx = Math.round(x0 + (R() - 0.5) * H * 0.55),
-      uw = Math.max(1, Math.round(H * (0.12 + 0.07 * R()))),
+    const slot = order[k],
+      x0 = feet[slot],
+      top = H * tops[k],
+      hx = Math.round(((slot + 0.25 + 0.5 * R()) / n - 0.5) * H * 0.95),
+      uw = Math.max(1, Math.round(H * (0.1 + 0.06 * R()) * (k === 0 ? 1.1 : 1))),
       uh = Math.max(1, Math.round(uw * 0.42)),
-      rl = Math.max(1, Math.round(uw * 0.75)),
-      pts = stem(c, x0, hx, top - uh - rl, Math.max(1, u - 1), M.GRASS, 2, 4),
+      rl = Math.max(1, Math.round(uw * 0.8)),
+      pts = stem(c, x0, hx, top - uh - rl, Math.max(1, u - 1), M.GRASS, 1, 3),
       [bx, by] = pts[pts.length - 1],
       capY = Math.round(-1 - top);
-    // Rays from the stem's top to the cap's underside.
-    for (let r = 0, nr = uw < 3 ? 2 : uw < 7 ? 3 : 5; r < nr; r++) {
-      const tx = hx + (nr > 1 ? (r / (nr - 1) - 0.5) * 2 * uw * 0.8 : 0);
-      for (let s = 0; s <= rl; s++) c.set(bx + ((tx - bx) * s) / rl, by - ((by - (capY + uh)) * s) / rl, M.GRASS, 3);
+    if (uw < 4) {
+      // (Small: a cap of a few pixels on two or three rays, as before.)
+      for (let r = 0, nr = uw < 3 ? 2 : 3; r < nr; r++) {
+        const tx = hx + (r / (nr - 1) - 0.5) * 2 * uw * 0.8;
+        for (let s = 0; s <= rl; s++) c.set(bx + ((tx - bx) * s) / rl, by - ((by - (capY + uh)) * s) / rl, M.GRASS, 3);
+      }
+      for (let y = 0; y <= uh; y++) {
+        const w = Math.round(uw * Math.sqrt(Math.max(0, 1 - ((uh - y) / (uh + 0.5)) ** 2)));
+        for (let x = -w; x <= w; x++) {
+          if (y === uh && uw >= 3 && (x + k) % 2 === 0) continue;
+          c.set(hx + x, capY + y, M.FLOWER, (x < -w * 0.25 ? 6 : x > w * 0.5 ? 4 : 5) - (y === uh && uh > 1 ? 1 : 0));
+        }
+      }
+      continue;
     }
-    // The cap: a shallow dome, lace below (every other flower missing), lit from the left.
-    for (let y = 0; y <= uh; y++) {
-      const w = Math.round(uw * Math.sqrt(Math.max(0, 1 - ((uh - y) / (uh + 0.5)) ** 2)));
-      for (let x = -w; x <= w; x++) {
-        if (y > uh * 0.5 && uw >= 3 && (x + y + k) % 2 === 0) continue;
-        c.set(hx + x, capY + y, M.FLOWER, (x < -w * 0.25 ? 6 : x > w * 0.5 ? 4 : 5) - (y === uh && uh > 1 ? 1 : 0));
+    const nu = uw < 6 ? 4 : uw < 9 ? 5 : 7,
+      tip = Math.sign(hx - x0) * (Math.abs(hx - x0) > H * 0.12 ? 0.16 : 0.05),
+      rx = Math.max(1, (uw / nu) * 1.12),
+      ry = Math.max(1, rx * 0.8),
+      heads: [number, number][] = [];
+    for (let i = 0; i < nu; i++) {
+      const fx = (i / (nu - 1) - 0.5) * 2;
+      heads.push([hx + fx * (uw - rx * 0.6), capY + ry + uh * 0.9 * fx * fx + tip * fx * uw + (i % 2 ? 0.4 : 0)]);
+    }
+    // Rays from the stem's top, one to the underside of each cluster.
+    for (const [tx, ty] of heads) {
+      const len = Math.max(1, Math.round(Math.hypot(tx - bx, ty + ry - by)));
+      for (let s = 0; s <= len; s++) c.set(bx + ((tx - bx) * s) / len, by + ((ty + ry - by) * s) / len, M.GRASS, s > len * 0.6 ? 4 : 3);
+    }
+    // The clusters: each a small dome, lit from the left, its underside a tone down and narrower.
+    for (let i = 0; i < nu; i++) {
+      const [tx, ty] = heads[i],
+        fx = (i / (nu - 1) - 0.5) * 2;
+      for (let y = -Math.ceil(ry); y <= Math.ceil(ry * 0.6); y++) {
+        const w = rx * Math.sqrt(Math.max(0, 1 - (y / (y < 0 ? ry + 0.4 : ry * 0.6 + 0.6)) ** 2)) * (y > 0 ? 0.8 : 1);
+        for (let x = -Math.round(w); x <= Math.round(w); x++) {
+          const edge = x === Math.round(w) && i < nu - 1; // the side that the next cluster shades
+          c.set(Math.round(tx) + x, Math.round(ty) + y, M.FLOWER, y > 0 ? (fx > 0.3 ? 3 : 4) : edge ? 4 : fx + x / (rx * 3) < -0.15 || y === -Math.ceil(ry) ? 6 : fx > 0.55 ? 4 : 5);
+        }
       }
     }
   }

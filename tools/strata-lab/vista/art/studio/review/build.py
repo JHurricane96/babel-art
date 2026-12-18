@@ -924,6 +924,90 @@ D8 = ("fan-palm", "joshua-tree", "baobab", "tree-fern", "juniper", "cypress", "p
 DRAWN.update({k: 8 for k in D8})
 SCORED.update({k: 8 for k in K8})
 assert set(D8) == set(R8) and set(D8) <= set(K8)
+# ---- Round 9 (18 Dec, on the owner's round 8 verdicts and notes) ----
+ROUND = {"n": 9, "date": "18 Dec 2026", "note": "Round 9, on your round 8 notes. Done as you said: the fan palm is the original drawing again, the prickly pear keeps its original shading, and the Joshua tree and juniper are live. Six cards are redrawn and open again at the top: tree fern (the fern bush's own fronds, on a trunk), mastic (no longer lopsided), cypress, poplar, gorse and umbel. Bramble, rabbitbrush and mountain pine are not touched this round and are not live. Your other round 8 approvals stand as you left them."}
+K9 = {
+ "tree-fern": ([6.5, 6.5], "a tree fern (80%, 85%)",
+  ["The head sits on the trunk like a hat: no frond bases and no skirt of old fronds where they meet.",
+   "The leaflets are evenly spaced teeth, so the frond edges look like combs.",
+   "The four are alike, each on the same root mound; the first has a notch where trunk meets head."],
+  "Arching fronds, light on top and dark below, give the head real depth; it is clearly a fern's."),
+ "gorse": ([6.0, 6.0], "a yellow-flowered shrub: broom or gorse (65%, 55%)",
+  ["The flowers are flat squares of one yellow in chains, like confetti laid on top.",
+   "The leaf is a muddy olive that sinks into a dark band in its lower half.",
+   "The base is a nearly straight cut on every drawing."],
+  "The flowers follow the upright shoots, which gives it a clear habit; the three outlines differ."),
+ "umbel": ([5.5, 6.0], "an umbellifer: cow parsley, Queen Anne's lace, yarrow (75%, 70%)",
+  ["The base is a tuft of grass blades and not the plant's own ferny leaves, so it reads as flowers stuck in grass.",
+   "The heads are flat and much of a size; the rays and the small clusters are hard to see.",
+   "The stems are single-pixel lines with stiff bends."],
+  "Tall stems arching out with flat heads at different heights: light and airy, a meadow plant."),
+ "mastic": ([6.5, 6.0], "a spreading evergreen tree with red fruit: strawberry tree, pomegranate, live oak (40%, 40%)",
+  ["The leaf comes to the ground at both sides and the stems show only in an arch in the middle: a hedge with a doorway.",
+   "The berries are scattered specks of two to five pixels that read as noise, and do not get smaller with the bush.",
+   "The three are much alike: the same half dome, the same shelves of leaf."],
+  "Shelves of leaf, light on top and nearly black beneath, with dark plum stems forking in the hollow: real depth."),
+ "cypress": ([5.5, 5.5], "an Italian cypress (90%, 90%)",
+  ["At the two smallest sizes it is a flat-topped bar: a post, not a tree.",
+   "The four are nearly copies of each other, and the top is a blunt frayed knob where it wants a long point.",
+   "Ragged single-pixel edges, and black specks in lines down the middle that read as holes."],
+  "The tall narrow column in dark cool greens is unmistakable; both knew it at 90%."),
+ "poplar": ([6.0, 6.0], "a Lombardy poplar or a columnar conifer (50%, 35%)",
+  ["At the smallest size it is a stubby flat-topped block.",
+   "The tips fray into pale wisps of a pixel or two.",
+   "The flared feet differ in weight from tree to tree, and the crown cuts in sharply above them."],
+  "Bright layered yellow-greens with dark clefts give it volume, and each of the four has its own lean and bulge."),
+}
+PREV9 = {k: round(sum(K[k][2]) / 2, 2) for k in K9}
+for k, (sc, took, defects, works) in K9.items():
+    K[k] = (K[k][0], K[k][1], sc, took, defects, works)
+PREV8 = {**PREV8, **PREV9}
+TWICE = " Two pairs of reviewers saw it this round: the first pair's faults were mended once, and the score is the second pair's, for the drawing shown."
+R9 = {
+ "tree-fern": "Redrawn on your note (\u201cFern bush was fine, not sure what the struggle is here\u201d). The head is now the fern bush you approved, set on the trunk: the same fronds, from one point, the outer ones arching over and down, two young ones standing in front. The trunk is a little shorter to give the head room. I should have done this the first time. It was live when you sent it back, so this drawing is what the branch's world shows now.",
+ "mastic": "Changed on your note (\u201cIs it supposed to be this lopsided? If not fix.\u201d). It was not meant to be: the dome stood off to one side of its stems, with a low mound on one side only. The dome now sits over its stems with a low mound either side, and the stems show in a narrow hollow between them. It is live, so this drawing is what the branch's world shows now." + TWICE + " The first pair gave it 5.5 and 5.5 with the mounds set wide apart, which they saw as a cave.",
+ "cypress": "Redrawn after you sent it back. A new build for the column trees: rows of short upswept tufts that overlap like the scales of a cone, round a dark core, on a short flared stem. The plumes before were each half the tree tall, which made the streaks, the ragged sides and the forked foot. It is lit from the side as a column and is full nearly to the ground." + TWICE + " The first pair gave it 5 and 5.5, for a peg of a trunk and no lit side.",
+ "poplar": "Redrawn after you sent it back, on the same new build as the cypress: rows of short upswept tufts swept up and a little out, a spindle widest a third of the way up, on a short flared trunk." + TWICE + " Between the two pairs only the foot changed (it was a plain block); the first pair gave it 6 and 6.5.",
+ "gorse": "Redrawn after you sent it back. The flower is now a knot of small blossoms on each spray of a shoot's upper part, with leaf showing between the knots; before, it was packed along each shoot as thick as the shoot, which drew yellow bars laid on the bush. Every shoot carries at least a few blossoms, and the body is a little less dark.",
+ "umbel": "Redrawn after you sent it back. I kept the lightness of the drawing you preferred and changed the heads: each is five to seven small clusters, one at the end of each ray, along a shallow dome, so the top and the underside are both scalloped and nothing is a flat plate. Heads stand side by side at stepped heights and tip the way their stems lean; the stems are a tone darker. The kind is live, so this drawing is what the branch's world shows now.",
+}
+R4 = {**R4, **R9}
+TWEAK = {**TWEAK, "fan-palm": "Put back on your note (\u201cIf fans were not floating not sure why you changed anything. The pale stalks look worse, revert to original and then good to go.\u201d). This is the original drawing again, pixel for pixel (checked by hash against the round 7 code); the picture above it is the one with the pale stalks. You were right that nothing was floating: I changed a drawing to mend a fault it did not have."}
+WORLD = {**WORLD,
+ "dwarf-birch": "Your question (\u201cI assume the gaps between the branches at the base are on purpose. If not fix.\u201d): yes, on purpose. It is several stems, each rising from the ground by itself, and the gaps are the ground seen between them. Nothing was changed.",
+ "pricklypear": "As you said (\u201cLet's go with original shading, new shading is worse\u201d): the proposal is withdrawn and this drawing stays. Nothing was changed.",
+ "joshua-tree": "Approved by you in round 8 and in the world since then.",
+ "juniper": "Approved by you in round 8 and in the world since then."}
+for k in ("dwarf-birch", "pricklypear"):  # his question and his decision are answered first on the card
+    R4[k] = WORLD[k]
+TWEAK_SINCE = {"fan-palm": 8}
+PROPOSAL.pop("pricklypear", None)
+JUDGED = {k: v for k, v in JUDGED.items() if k not in ("fan-palm", "mastic", "dwarf-birch", "lantana", "rock-granite", "rock-limestone", "pricklypear", "cypress", "poplar")}
+JUDGED.update({
+ "rabbitbrush": ("again", "Not touched this round. " + JUDGED["rabbitbrush"][1]),
+ "mountain-pine": ("again", "Not touched this round. " + JUDGED["mountain-pine"][1]),
+})
+JSTAT = {}
+JHEAD = {}
+REC8 = {
+ "tree-fern": ("live", "6.5 from both (5.5 and 6.5 for the last one). It is the fern you approved, on a trunk. In the world already."),
+ "mastic": ("live", "6.5 and 6 for the drawing shown, over my line, so I have left it in the world. Both reviewers still take it for a tree and not a bush, and both name the hollow where the stems show; say if you would rather it were shut to the ground."),
+ "gorse": ("live", "6 from both, on my line, up from 5.5 and 5. Not in the world until you say, since you sent the last two back."),
+ "poplar": ("live", "6 from both pairs (5.5 and 6 for the last one). Not in the world until you say."),
+ "umbel": ("again", "5.5 and 6: just under my line, a little better than the drawing you preferred (5.5 and 5). It is in the world, as that one was. The reviewers' first fault now is the grass at its foot, which is the same tuft as before. Your call."),
+ "cypress": ("again", "5.5 from both, up from 4 and 4 but still under my line. The column is right and both knew it at 90%; the faults left are a blunt top, four trees too alike, and a bar at the smallest sizes. Not in the world."),
+ "bramble": ("again", "Not touched this round: 5 and 5.5. You left no verdict on it in round 8. Not in the world."),
+}
+BUILT9 = {"mastic": "A dense evergreen bush, a dome over short forking stems, with red berries."}
+for k, b in BUILT9.items():
+    NEW[k] = (NEW[k][0].replace(BUILT8[k], b),) + NEW[k][1:]
+    assert b in NEW[k][0]
+D9 = ("tree-fern", "mastic", "cypress", "poplar", "gorse", "umbel")
+DRAWN.update({k: 9 for k in D9})
+SCORED.update({k: 9 for k in K9})
+BEFORE.update({k: 8 for k in D9 + ("fan-palm",)})
+assert set(D9) == set(R9) == set(K9)
+
 def pic(path):
     w, h = Image.open(R + path).size
     return [path, w, h]
@@ -936,7 +1020,7 @@ for i, k in enumerate(ORDER):
     sw, sh = Image.open(R + f"img/small-{k}.png").size
     kinds.append({"id": k, "name": name, "family": fam, "order": i, "scores": sc, "mean": round(sum(sc) / len(sc), 2), "took": took, "defects": defects, "works": works,
                   "prev": PREV8.get(k, PREV6.get(k, PREV5.get(k, PREV4.get(k, PREV.get(k))))),
-                  "judged": JUDGED[k][0] if k in JUDGED else None, "judgeWhy": JUDGED[k][1] if k in JUDGED else "", "judgeStat": JSTAT.get(k), "judgeHead": JHEAD.get(k), "tweak": TWEAK.get(k), "plain": k in NEW, "changed": k in CHANGED, "after": after,
+                  "judged": JUDGED[k][0] if k in JUDGED else None, "judgeWhy": JUDGED[k][1] if k in JUDGED else "", "judgeStat": JSTAT.get(k), "judgeHead": JHEAD.get(k), "tweak": TWEAK.get(k), "tweakSince": TWEAK_SINCE.get(k, 7), "plain": k in NEW, "changed": k in CHANGED, "after": after,
                   "drawn": DRAWN[k], "scored": SCORED[k], "live": k in LIVE_CARDS, "afterKind": "note" if k in KEPT or k in WORLD or k in ("rubble", "erratic", "moss", "cushion", "cypress") else "since",
                   "before": pic(f"img/before-{k}.png") + [BEFORE[k]] if k in BEFORE else None,
                   "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"], "farText": PROPOSAL[k]["farText"]} if k in PROPOSAL else None,

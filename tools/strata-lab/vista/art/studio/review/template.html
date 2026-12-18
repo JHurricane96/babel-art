@@ -182,7 +182,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     ["open", "Waiting for your call", "No verdict from you on the current drawing."],
     ["judged", "Decided on my judgement", "You left these to me. Each card says what I decided and why. Pick a verdict on any of them to overrule mine."],
     ["again", "Sent back, not yet redrawn", "You asked for another pass on these, or to drop them. Nothing new to see yet."],
-    ["tweaked", "Approved, then changed on your note", "You approved these. Since then the cracks on them were made lighter, on your note on the boulder. Each card shows the drawing you approved and the drawing now. Your approval stands unless you change it here."],
+    ["tweaked", "Approved, then changed on your note", "You approved these, and each has changed since on a note of yours: the fan palm is back to its original drawing, and the rocks have lighter cracks. Each card says what changed and shows the drawing before and the drawing now. Your approval stands unless you change it here."],
     ["live", "Approved", "The drawings you approved, unchanged since. Nothing to do here unless you have changed your mind."],
   ];
   const groupKey = (k) => { const v = get(k.id).verdict; return !v ? (k.isNew ? "new" : k.judged ? "judged" : k.drawn === NOW ? "redrawn" : "open") : v === "live" ? (k.tweak ? "tweaked" : "live") : "again"; };
@@ -245,7 +245,7 @@ button:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
     const ul = el("ul"); k.defects.forEach((d) => ul.appendChild(el("li", "", d))); rev.appendChild(ul);
     const w = el("p", "works"); w.appendChild(el("b", "", "Works: ")); w.appendChild(document.createTextNode(k.works)); rev.appendChild(w);
     if (k.what) { const n = el("p", "after"); n.appendChild(el("b", "", "What it is: ")); n.appendChild(document.createTextNode(k.what)); rev.insertBefore(n, rev.children[1] || null); }
-    if (k.tweak) { const n = el("p", "after"); n.appendChild(el("b", "", "Since round " + (NOW - 1) + ": ")); n.appendChild(document.createTextNode(k.tweak)); rev.appendChild(n); }
+    if (k.tweak) { const n = el("p", "after"); n.appendChild(el("b", "", "Since round " + (k.tweakSince || NOW - 1) + ": ")); n.appendChild(document.createTextNode(k.tweak)); rev.appendChild(n); }
     if (k.after) { const n = el("p", "after"); n.appendChild(el("b", "", k.isNew ? "Since the reviewers saw it: " : k.drawn === NOW ? "What changed: " : k.scored < k.drawn || k.afterKind === "since" ? "Since then: " : "Note: ")); n.appendChild(document.createTextNode(k.after)); rev.appendChild(n); }
     you.appendChild(el("h3", "", "Your call"));
     if (k.judged) { const m = el("p", "mycall"); m.appendChild(el("b", "", k.judgeHead || (k.judged === "live" ? "My call: make it live. " : "My call: another pass. "))); m.appendChild(document.createTextNode(k.judgeWhy + " Pick a verdict below to overrule this.")); you.appendChild(m); }

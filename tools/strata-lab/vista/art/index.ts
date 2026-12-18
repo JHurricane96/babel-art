@@ -135,6 +135,13 @@ export const LIVE = new Set<string>([
   // each. The owner can overrule on the review page.
   "mastic", "dwarf-birch", "lantana",
   ...["granite", "limestone"].flatMap((lith) => ROLES.map((role) => `${role}-${lith}`)),
+  // Approved by the owner on the review page, round 8 (18 Dec): the Joshua tree and the juniper.
+  // He approved these then too, live already: baobab, boulder, dwarf birch, lantana, the granite
+  // and limestone rocks, the fan palm (as the original drawing, put back on his word) and the
+  // prickly pear (with its original shading; the smoother skin was declined). Mastic is live on
+  // the artist's call still; tree fern and umbel he sent back, and their redraws are live on the
+  // same rule as before.
+  "joshua-tree", "juniper",
 ]);
 
 let preview = false;

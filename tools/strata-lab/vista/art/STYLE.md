@@ -694,6 +694,85 @@ Open after this round:
 - Baobab's roots are flat wedges; tree fern's leaflets are combs; fan palm's four are near copies.
 - Batch 2 bushes: not started, and only on the owner's say.
 
+### Owner, 18 Dec: round 8 verdicts and notes ("Left some notes. What is batch 2 brushes?") (round 9)
+
+His verdicts on the round 8 page, word for word:
+
+- **Live, no note:** baobab, boulder, Joshua tree, juniper, lantana, rock-granite, rock-limestone.
+- **Dwarf birch, live:** "I assume the gaps between the branches at the base are on purpose. If not
+  fix."
+- **Fan palm, live:** "If fans were not floating not sure why you changed anything. The pale stalks
+  look worse, revert to original and then good to go."
+- **Mastic** (no verdict): "Is it supposed to be this lopsided? If not fix."
+- **Prickly pear, live:** "Let's go with original shading, new shading is worse"
+- **Tree fern, again:** "Fern bush was fine, not sure what the struggle is here"
+- **Again, no note:** cypress, gorse, poplar, umbel.
+- No verdict or note: bramble, rabbitbrush, mountain pine, and the rock cards changed by the
+  lighter cracks.
+
+What was done:
+
+- **Fan palm** is the round 7 drawing again, pixel for pixel (hash equal to the round 7 code). His
+  round 7 note had been "Fix floating fans then I think it's good to go"; none was floating, and I
+  changed the drawing anyway. Lesson: when a note names a fault, look for the fault first; if it
+  is not there, say so and change nothing.
+- **Tree fern:** the head is the fern bush he approved (`ferny`'s numbers at the size of the head)
+  set on the trunk; the trunk is a little shorter so the head has room. Two redraws had tried to
+  invent a head for it while the approved one stood on the next card. Lesson: when he has approved
+  a drawing of the same thing, reuse it before designing another.
+- **Mastic:** it was lopsided by construction (the dome stood off its foot and had a low mound at
+  one side only). The dome now sits over its stems with a mound at each side.
+- **Dwarf birch:** the gaps at the base are on purpose (several stems, each rising from the ground
+  by itself); no change. Said so on its card.
+- **Prickly pear:** the smoother skin is declined; the switch `pearSkin` stays off.
+- **Joshua tree and juniper** are in `LIVE`.
+- **Cypress and poplar:** a new build, `spire`: short upswept tufts in rows that overlap like the
+  scales of a cone, round a dark core, on a short bare stem. The plumes of round 8 were each half
+  the tree tall, which is what made the streaks, the ragged sides and the forked foot.
+- **Gorse:** flower is a knot of small blossoms on each spray of a shoot's upper part, with leaf
+  between the knots. It had been packed along the shoot as thick as the shoot: a yellow bar. (The
+  first try at knots was too thin: specks. Blossoms of 1.5 to 2.4 design pixels, five to nine a
+  knot, hold together.)
+- **Umbel:** each head is five to seven small clusters, one at the end of each ray, along a shallow
+  dome; top and underside both scalloped; the head tips the way its stem leans; heads stand side
+  by side at stepped heights; stems a tone darker. Under 4 px of half-width the head is the old
+  small cap.
+- **Not done this pass:** bramble, rabbitbrush, mountain pine (no verdict from him; under 6 from the
+  reviewers; rabbitbrush 0 still fails the walk). None is live.
+
+Blind review (two `sprite-reviewer` agents a set; reports in the session's scratchpad):
+
+| kind | round 8 | round 9 | where it stands |
+|---|---|---|---|
+| tree fern | 5.5, 6.5 | 6.5, 6.5 | live (as before) |
+| mastic | 7, 6 | 5.5, 5.5 first; **6.5, 6** after one fix | live (as before) |
+| poplar | 5.5, 6 | 6, 6.5 first; **6, 6** with a flared foot | not live: his to say |
+| gorse | 5.5, 5 | 6, 6 | not live: his to say |
+| umbel | 5.5, 5 | 5.5, 6 | live (as the last one was) |
+| cypress | 4, 4 | 5, 5.5 first; **5.5, 5.5** after one fix | not live |
+
+Yardsticks: oak 7.5 and 7.5; sage 7 and 7; lavender, which he approved, 5 and 5 (it has had 7 and
+7, then 6 and 5): a reviewer's score on one drawing moves two points between sets.
+
+- **One fix after the first review, then a second look at three cards, and no more.** The first
+  pair saw the mastic's two mounds as "a hedge with a tunnel" (my fix for the lopsidedness had set
+  them wide apart), the cypress as "a carrot on a peg" with no lit side, and both column trees'
+  trunks as flat rectangles. Mended: mounds close in; the cypress full nearly to the ground and lit
+  as a column (new look option `column`, which damps the height term of the crown's light; only
+  the cypress uses it); a flared foot on both. The poplar's crown was left as reviewed.
+- **Open faults, by the reviewers:** cypress and poplar are flat-topped bars at 12 px, and the
+  cypress's top is blunt; the mastic's berries are specks; the gorse's blossoms are one flat
+  yellow; the umbel stands in a tuft of grass and not its own leaves; the tree fern's head sits on
+  the trunk like a hat (no skirt of old fronds).
+
+Checks on the final code: `tsc` clean. Hash of every recipe against commit d91fc5c: only cypress,
+fan-palm, gorse, mastic, poplar, tree-fern and umbel differ, and fan-palm equals the round 7 code.
+Gorse and mastic each one piece at every size. `walk art=1` on the changed and newly live kinds
+(36 sprites): none bad. Mastic against the generic bush that stood in for it: area 0.97 to 0.98,
+brightness 80 to 88 against 98 to 102. `blinks`: pinned day 0; `seed=20261218` 2, both far oaks of
+2.7 px (ok, under 3 px; not art). `underground`: 0 frames into the land on both days. `ground`: 0
+moved. Lookbooks shot for both days.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no

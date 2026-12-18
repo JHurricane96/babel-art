@@ -382,6 +382,8 @@ export function pricklypear(H: number, seed: number): Img {
           // (Proposed, 18 Dec, on the owner's note that its "shading is smoother than others": the
           // face swells a little all the way across, so the light grades over the whole pad and
           // not only round its rim, and the skin is mottled in soft patches a few pixels across.)
+          // (Declined by the owner, 18 Dec: "Let's go with original shading, new shading is worse". The
+          // switch stays off; it is kept so that the comparison can be drawn again.)
           skin = PROPOSED.pearSkin,
           rim = skin ? Math.max(Math.pow(e, 4), 0.5 * e) : Math.pow(e, 4),
           el = Math.hypot(ex, ey) || 1,
