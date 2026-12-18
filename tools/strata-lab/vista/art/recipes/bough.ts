@@ -83,10 +83,10 @@ type Frond = {
   y: number;
   ang: number; // its heading where it starts, from straight up (to the right: positive)
   len: number;
-  droop: number; // how far its heading turns toward the ground along it
+  droop: number; // how far its heading turns toward the ground along it (a stalk: how far it sags at its end, as a share of its length)
   z: number;
   leaf: number; // a leaflet's length, in design pixels
-  shape: "palm" | "fern" | "blade" | "fan" | "spike" | "sword" | "heart";
+  shape: "palm" | "fern" | "blade" | "fan" | "spike" | "sword" | "heart" | "stalk"; // stalk: a bare leaf stalk, a line from its start as far as `len`
   span?: number; // a fan's or rosette's spread, in radians
   wood?: boolean; // dead: drawn in the bark's tones
   gap?: number; // leaflets this far apart (design px, at least two pixels), with air between: a comb
@@ -780,21 +780,32 @@ const BUILD: Record<string, (k: Kit) => void> = {
     // (The beard first, behind everything, narrow, close down the trunk.)
     for (let i = 0, m = 3 + Math.floor(R() * 2); i < m; i++)
       frond({ x: top[0] + (i - (m - 1) / 2) * tw * 0.5, y: top[1] + 0.01 * H, ang: Math.PI + (i - (m - 1) / 2) * 0.22 + (R() - 0.5) * 0.15, len: (0.08 + 0.05 * R()) * H, droop: 0, z: -0.9, leaf: 0, shape: "fan", span: 0.45 + 0.2 * R(), wood: true });
-    // A round head: a ring of fans behind on longer stalks, dimmer, and a ring in front on short
-    // ones, each turned the way its stalk goes, those low on the head hanging. Small enough and
-    // far enough apart that each is seen whole, as the owner asked (a dozen bigger ones ran
-    // together into a mop); each is pleated, with a fingered rim, and the stalks are stout.
+    // A round head. The fans on short stalks sit close round the top of the trunk, behind and
+    // dimmer; the fans on long stalks stand out past them, in front, and each one's stalk is
+    // seen the whole way from the top of the trunk to the heart of its fan, pale across the fans
+    // behind it. (18 Dec, the owner: "Fix floating fans". The long-stalked fans were the ring
+    // behind, so the near fans covered their stalks and they hung in the air beside the head.)
+    // Small enough and far enough apart that each is seen whole, as the owner asked before (a
+    // dozen bigger ones ran together into a mop); each is pleated, with a fingered rim.
     const n = 10 + Math.floor(R() * 2);
     for (let i = 0; i < n; i++) {
       const ang = ((i + 0.5 * (R() - 0.5)) / (n - 1) - 0.5) * 2 * 2.3,
         outer = i % 2 === 0,
         pl = (outer ? 0.16 + 0.03 * R() : 0.07 + 0.025 * R()) * H, // its stalk
         hx = top[0] + Math.sin(ang) * pl,
-        hy = top[1] - Math.cos(ang) * pl * 0.9 - 0.01 * H;
-      curve(top, [(top[0] + hx) / 2, (top[1] + hy) / 2 - 0.02 * H], [hx, hy], 3, tw * 0.3, tw * 0.2, -1);
-      frond({ x: hx, y: hy, ang: ang * 0.9, len: (0.09 + 0.02 * R()) * H, droop: 0, z: (outer ? -0.5 : 0.4) + 0.2 * R(), leaf: 0, shape: "fan", span: 2.0 + 0.35 * R() });
+        hy = top[1] - Math.cos(ang) * pl * 0.9 - 0.01 * H,
+        z = (outer ? 0.4 : -0.5) + 0.2 * R();
+      // (The stalk runs a little way into the fan, to its heart, so no gap opens between them
+      // when the drawing is shrunk.)
+      // (It bows under the fan's weight, the more the nearer level it runs. For a stalk, `droop`
+      // is that bow: how far it sags at its end, as a share of its length.)
+      const sy = top[1] - 0.005 * H,
+        sl = Math.hypot(hx - top[0], hy - sy),
+        sag = 0.16 * Math.abs(hx - top[0]) / (sl || 1);
+      frond({ x: top[0], y: sy, ang: Math.atan2(hx - top[0], sy - (hy - sag * sl)), len: Math.hypot(hx - top[0], hy - sag * sl - sy), droop: sag, z: z - 0.02, leaf: 0, shape: "stalk" });
+      frond({ x: hx, y: hy, ang: ang * 0.9, len: (0.09 + 0.02 * R()) * H, droop: 0, z, leaf: 0, shape: "fan", span: 2.0 + 0.35 * R() });
     }
-    frond({ x: top[0] + (R() - 0.5) * 0.03 * H, y: top[1] - 0.05 * H, ang: (R() - 0.5) * 0.4, len: 0.08 * H, droop: 0, z: 0.95, leaf: 0, shape: "fan", span: 2.3 });
+    frond({ x: top[0] + (R() - 0.5) * 0.03 * H, y: top[1] - 0.05 * H, ang: (R() - 0.5) * 0.4, len: 0.08 * H, droop: 0, z: -0.15, leaf: 0, shape: "fan", span: 2.3 });
   },
 
   // A tree fern: a thick fibrous trunk; from its top long fronds arching out level and dipping at
@@ -900,6 +911,9 @@ const BUILD: Record<string, (k: Kit) => void> = {
 
   // A Joshua tree: a shaggy trunk forking into thick arms that go out, turn up and fork again; on
   // the end of each a ball of bayonets pointing every way, dark at its heart, pale at the points.
+  // (18 Dec: this is the first drawing the owner saw, put back on his word: "First version with
+  // smaller heads was better". Two later tries are in the history: bigger balls at af2afd7, and at
+  // c4ee0f4 more arms with heads that point along their arm over a skirt of dead leaves.)
   "joshua-tree"({ R, H, cx, curve, roots, frond }) {
     const tw = (0.038 + 0.008 * R()) * H,
       lean = (R() - 0.5) * 0.08 * H,
@@ -912,26 +926,14 @@ const BUILD: Record<string, (k: Kit) => void> = {
         mid: P2 = [o[0] + Math.sin(ang) * len * 0.55, o[1] - Math.cos(ang) * len * 0.5],
         end: P2 = [mid[0] + Math.sin(a2) * len * 0.5, mid[1] - Math.cos(a2) * len * 0.55];
       curve(o, mid, end, 4, w, w * 0.8, z);
-      if (depth > 0 && (depth > 1 || R() < 0.75)) {
+      if (depth > 0 && R() < 0.75) {
         const sp = 0.55 + 0.4 * R();
         arm(end, a2 - sp, len * (0.6 + 0.2 * R()), w * 0.8, depth - 1, z - 0.1);
         arm(end, a2 + sp * (0.7 + 0.5 * R()), len * (0.6 + 0.2 * R()), w * 0.8, depth - 1, z + 0.1);
-      } else {
-        // A head of bayonets on the arm's end, pointing the way the arm goes and spreading back
-        // past level either side; under it a short skirt of last year's, hanging down the arm.
-        // (A full ball of them, every one alike, was a pom-pom.)
-        const hx = end[0] + Math.sin(a2) * 0.02 * H,
-          hy = end[1] - Math.cos(a2) * 0.02 * H,
-          len = (0.085 + 0.06 * R()) * H;
-        frond({ x: hx, y: hy + 0.02 * H, ang: a2 + Math.PI, len: len * 0.55, droop: 0, z: z + 0.3, leaf: 0, shape: "spike", span: 1.6 + 0.5 * R(), wood: true });
-        frond({ x: hx, y: hy, ang: a2, len, droop: 0, z: z + 0.5, leaf: 0, shape: "spike", span: 3.5 + 0.7 * R() });
-      }
+      } else frond({ x: end[0] + Math.sin(a2) * 0.02 * H, y: end[1] - Math.cos(a2) * 0.02 * H, ang: a2, len: (0.07 + 0.025 * R()) * H, droop: 0, z: z + 0.5, leaf: 0, shape: "spike", span: 5.3 + 0.6 * R() });
     };
-    const n = 2 + Math.floor(R() * 2),
-      // (One arm always forks twice: a bare Y with a head on each tip is a slingshot.)
-      twice = Math.floor(R() * n);
-    // (No two arms alike: a long one and a short one, one nearly upright.)
-    for (let i = 0; i < n; i++) arm(fork, ((i + 0.5) / n - 0.5) * 2 * 0.95 + (R() - 0.5) * 0.7, (0.15 + 0.16 * R()) * H, tw * (0.7 + 0.25 * R()), i === twice || R() < 0.4 ? 2 : 1, i % 2 ? 0.3 : -0.3);
+    const n = 2 + Math.floor(R() * 2);
+    for (let i = 0; i < n; i++) arm(fork, ((i + 0.5) / n - 0.5) * 2 * 0.95 + (R() - 0.5) * 0.3, (0.21 + 0.08 * R()) * H, tw * 0.85, 1 + (R() < 0.4 ? 1 : 0), i % 2 ? 0.3 : -0.3);
   },
 
   // A snag: a dead tree, bleached and cracked. Its top is broken off in splinters; its limbs are
@@ -1829,13 +1831,23 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
           put(x + vx * L * s, y + vy * L * s + sag * s * s * L, cast ? 0 : tone(s));
         }
       };
+    if (f.shape === "stalk") {
+      // A bare leaf stalk: a pale line, its underside a tone or two down where there is room for
+      // one. It casts its line of shade on the leaves behind it like any frond.
+      const vx = Math.sin(f.ang),
+        vy = -Math.cos(f.ang),
+        c = crownLight(f.x + vx * f.len * 0.5, f.y + vy * f.len * 0.5);
+      if (BS > 1 || u1 >= 0.75) stroke(f.x, f.y + Math.max(1, BS), vx, vy, f.len, () => leafTone(c, 0.3, back), f.droop);
+      stroke(f.x, f.y, vx, vy, f.len, (t) => leafTone(c, 0.72 + 0.2 * t, back), f.droop);
+      return;
+    }
     if (f.shape === "fan" || f.shape === "spike") {
       // Blades about a point: those that stand are lit, those that lie level or hang are dimmer;
       // every third is a fold in shade. A fan's side blades droop at their tips; bayonets do not.
       const span = f.span ?? 2.6,
         fan = f.shape === "fan",
         // (A fan is a filled sector: its blades touch at the rim. Bayonets stand apart.)
-        n = Math.max(5, Math.round((span * f.len) / ((fan ? 0.9 : 2.7) * u1))),
+        n = Math.max(5, Math.round((span * f.len) / ((fan ? 0.9 : 3.2) * u1))),
         ks = Array.from({ length: n }, (_, k) => k).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
       for (const k of ks) {
         // A fan's rim is fingers: its blades step long, shorter, short, shorter, and the short

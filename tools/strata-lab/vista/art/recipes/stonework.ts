@@ -415,13 +415,18 @@ function relief2(b: Block, bi: number, f: number, x: number, y: number, z1: numb
         d = J.n[0] * x + J.n[1] * y + J.n[2] * z1 - J.d + (noise3(x / (11 * u), y / (11 * u), q * 3.1 + bi, seed + 62) - 0.5) * 7 * u + (noise3(x / (4 * u), y / (4 * u), q * 3.1 + bi, seed + 63) - 0.5) * 2 * u;
       if (d > 0) h += J.step * u;
       // (Open along part of its run only: a break that crosses the whole block cuts it in two.)
-      if (Math.abs(d) < Math.max(0.75 * u, 0.6) && noise3(x / (40 * u), y / (40 * u), q * 7.7 + bi, seed + 61) > 0.4) h -= 1.6 * u;
+      // (Not deep: at 1.6 its shaded wall fell two and three tones under a lit face, a black hair
+      // on the stone, darker than the breaks that are only a step. The owner's note of 18 Dec.)
+      if (Math.abs(d) < Math.max(0.75 * u, 0.6) && noise3(x / (40 * u), y / (40 * u), q * 7.7 + bi, seed + 61) > 0.4) h -= 0.85 * u;
     }
   return h;
 }
 
-/** Cracks: a few dark lines wandering down a block from high on it, each its own length, one
- * sometimes forking; the edge below each catches the light. */
+/** Cracks: a few lines wandering down a block from high on it, each its own length, one sometimes
+ * forking; the edge below each catches the light. A crack is a tone or two under the face it
+ * crosses and no more. (Laid in at one near-black tone whatever the face, a hairline on a lit
+ * face stood three and four tones under the stone round it, darker than any break or seam on the
+ * rock: the owner's note of 18 Dec.) */
 function cracks(tone: Uint8Array, id: Int16Array, W: number, H: number, R: () => number, u: number, n: number) {
   const cells: number[] = [];
   for (let i = 0; i < tone.length; i++) if (tone[i] >= 3 && Math.floor(i / W) < H * 0.6) cells.push(i);
@@ -433,7 +438,7 @@ function cracks(tone: Uint8Array, id: Int16Array, W: number, H: number, R: () =>
       if (i < 0 || i >= tone.length || id[i] !== who) break;
       for (let w = 0; w < Math.max(1, Math.round(u)); w++) {
         if (id[i + w] !== who) continue;
-        tone[i + w] = Math.max(1, Math.min(tone[i + w] - 2, 2));
+        tone[i + w] = Math.min(tone[i + w], Math.max(2, tone[i + w] - (tone[i + w] >= 5 ? 2 : 1)));
         const lip = i + w + W + (dx > 0 ? 1 : -1);
         if (lip < tone.length && id[lip] === who && tone[lip] >= 3) tone[lip] = Math.min(6, tone[lip] + 1);
       }
