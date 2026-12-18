@@ -20,9 +20,11 @@ test("vista sprites draw at every size class, growing with the class", () => {
     const big = imgs[imgs.length - 1].h,
       small = imgs[Math.min(2, imgs.length - 1)].h;
     assert.ok(big >= small, `${d.name}: bigger classes are bigger (${small} -> ${big})`);
-    // A sprite fills roughly its class's height (people, trees and plants alike).
-    const k = imgs.length - 1;
-    assert.ok(imgs[k].h >= CLASS_H[k] * 0.5 && imgs[k].h <= CLASS_H[k] * 1.6, `${d.name}: ${imgs[k].h} px at class ${CLASS_H[k]}`);
+    // A sprite fills roughly its class's height (people, trees and plants alike; a stag's antlers
+    // and a deer mid-bound rise above the doe's head height deer are scaled by).
+    const k = imgs.length - 1,
+      over = d.name.startsWith("deer stag") ? 1.8 : 1.6;
+    assert.ok(imgs[k].h >= CLASS_H[k] * 0.5 && imgs[k].h <= CLASS_H[k] * over, `${d.name}: ${imgs[k].h} px at class ${CLASS_H[k]}`);
   }
 });
 

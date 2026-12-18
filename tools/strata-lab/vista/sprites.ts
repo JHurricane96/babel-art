@@ -13,6 +13,7 @@ import { type Img, type MatCanvas, type SlotDef, CLASS_H, NC, blade, canvasFor, 
 import { branch } from "../../../engine/strata/art";
 import { treeDraw } from "./trees";
 import { BUSH_KINDS, LITHOLOGIES, TREE_KINDS } from "./common";
+import { DEER_H, deerSlots } from "./fauna/deer";
 export { type Img, type Part, type SlotDef, CLASS_H, NC, drawParts, indexMode, lastRamps } from "./draw";
 export { LEAF_HEX, TREE_NAMES } from "./trees";
 
@@ -826,6 +827,8 @@ export function slotDefs(): SlotDef[] {
   // (A lithology's rocks: half as many drawings as the role's, rounded up, as there are five of
   // them: all thirty kinds come to about 3 s of the first load's drawing.)
   for (const r of ROCK_KINDS) for (const l of LITHOLOGIES) own(`${r.kind}-${l}`, Math.ceil(r.n / 2), r.worldH);
+  // Animals (fauna/): after everything else, so no slot before them moves.
+  for (const d of deerSlots()) drawn.push({ name: d.name, worldH: DEER_H, maxClass: 18, sunFlip: false, draw: (H: number) => d.draw(H) });
   return drawn;
 }
 /** Slot numbers by name, for placing things. */

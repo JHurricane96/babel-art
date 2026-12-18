@@ -206,3 +206,40 @@ Each ends with the owner's review, in the lab and then in the world.
    because they are cheap and touch nothing, but they leave the real unknowns untested (animals
    on slopes, behind trees, in herds, reacting to the party, readable at a few pixels), and they
    prove the populations and plans no better than a herd does.
+
+## F1 as built (2026-12-18)
+
+- **Deer** (`tools/strata-lab/vista/fauna/deer.ts`): hinds and stags drawn with the artist's kit in
+  the style in force, outside `art/` as the engine's stand-in. Walk and run in four frames, graze,
+  stand; side-on and three-quarters toward and away, mirrored for left (seen end-on a deer broke
+  up into a post at small sizes, so it is drawn three-quarters). Drawn at every height from 14 to
+  40 px and a few above, so nothing jumps as it nears (`walk` check clean).
+- **Herds** (`fauna/herds.ts`): one chance a 420 m cell, more where deer like the land (temperate
+  zones, open grass and woods' edges, dry ground; they graze no spot inside woods, where the camera
+  above the crowns never sees them). A deer is moved off any tree trunk it would stand in, and
+  fades out within a few metres of the camera, as trees do. Each herd's day planned from dawn: grazing a
+  spot 4 to 20 minutes, ambling 40 to 190 m to another within 260 m of home. Within 40 to 80 m of
+  the party a herd runs 150 to 270 m away from it, stands and watches, then grazes on from there;
+  it lifts its heads when the party is nearer than about twice that. Each deer wanders a few
+  metres, grazes and looks up on its own, closes up as the herd moves.
+- **The journey's clock** (`main.ts journeyClock`): seconds since dawn as the party walks, slower
+  on slopes, a function of where the party is. A seek finds every herd where walking there would
+  have left it (the party's path is looked over from dawn, skipping the times it is far off).
+- **Seeing them**: the Deer buttons (◀ Deer, Deer ▶) seek to where the walk passes the last or
+  next herd. The fauna lab was not built: the Deer buttons, the `fauna` check's shots and the
+  contact sheet answered the first question in the real world instead.
+- **Checks**: Node tests (`tests/strata-fauna.test.js`: the same herds from the same seed, no deer
+  in water, none faster than a run or moving backwards, a seek agrees with a walk) and the `fauna`
+  check in the harness.
+
+What it showed:
+
+- Deer read as deer from about 12 px, a hind from a stag from about 16; below 8 px they are brown
+  specks.
+- Most herds are seen small (4 to 15 px, about the party's size at the same distance) or hidden by
+  woods (on 20261218, a wooded day, the fauna check's ID pass found none showing): the camera knows
+  nothing of them, so they are found by chance. Finding and framing them is F5's (the party watches), and the
+  director's cutaways (F4).
+- Some worlds have no deer for the first 30 km (today's starts in river bottoms, savanna and thorn
+  scrub, where deer do not live): the cast by zone (F3) fills those.
+- Deer stop still while the party waits for the land to be built: the clock follows the party.

@@ -46,6 +46,7 @@ cover, sizes and distances are all plain arithmetic. With a GPU, `VISTA_GL=gpu` 
 | `underground` | world | Nothing drawn: every frame of stretches of the walk at 1x, 6x, 30x and 100x in Auto, and in Trail, Follow and Turn, then the seconds after seeks (`runs=speed:mode:metres,...`, `seeks=`). Flags the camera **inside the land**: below the ground as drawn under it, or the slice of the view where the terrain is clipped (1 m in front) under the ground there, so rows of the frame look into the land. Run it for any change that moves the camera, and on today's world before a preview. About 2.5 min a day. |
 | `pause` | world | Nothing drawn: in each mode, taken with its button (so the camera glides there), at 1x, 6x and 30x, the page paused a moment into the glide, half way and after it, stepped paused, then played. Flags the camera **lost** (not a number: the frame blank, white, from then on), **moving while paused**, and the page's safety net cutting to a lost camera's view. Run it for any change that moves the camera. About 15 s. |
 | `clutter` | world (a pinned day) | How busy each view is: at each place (wide and close), every tree and cover sprite that shows in the ID pass, counted and its pixels summed by kind (rocks, grasses, flowers, bushes, ferns, reeds, cacti, trees), with specks (2 to 20 px) apart and rocks by the ground under them. For changes to how much grows where. About 45 s for 8 places. |
+| `fauna` | world | The deer (`fauna/`): the first `herds=` places the walk passes a herd (from `from=`), each walked at 1x from 300 m before to 300 m after, nothing drawn. Every deer handed to the GPU, each step: **float** or **sink** (its foot off the ground as drawn), **wet** (in a lake, the sea or a river), **fast** (over 15 m/s), **backwards** (drawn side-on facing one way, moving the other across its line of sight), **sliding** (moving while drawn grazing or standing), **blink** (2 px or taller, there one step and gone the next), **in a tree** (within 0.6 m of a trunk). Also how near the party comes, how long deer show 6 px or taller, each herd's flights, and a seek away and back (each deer where it was). Shots in `out/fauna-TAG/`: each herd when its deer first show, running, and the nearest they show as the ID pass (`idFrame(3)`) finds them (not behind trees), the deer beside each at 2x. Today's world may have no herds for many kilometres: the walk is searched to its end. About 30 s a herd. |
 
 A check is a module: `export const page = "lab" | "world"` and
 `export default async ({ page, args, log, out }) => result`. `page` is a Playwright page, so
@@ -69,6 +70,10 @@ a check for it here rather than repeating slow whole runs.
 - `views()`: every spot the director weighs here (Follow's turns, heights and distances, and
   Trail's spots), each with its place, horizon row, score and stats: why the camera chose what it did.
 - `land()`, `groundAt(x, z)`: the land as made, and the ground's height and water at a point.
+- `animals()`: the deer as last handed to the GPU (herd, pose, frame, facing, where) and the
+  journey's clock; `herds(x, z, r)`: the herds there, with their flights; `herdAlong(from, dir)`:
+  where the walk next passes a herd; `deer(dir)`: seek there, as the Deer buttons do;
+  `clockAt(v)`, `walkAt(t)`: the journey's clock and back. `idFrame(3)`: the deer as IDs.
 - `kindAt(x, z)`: the ground kind (`KIND`) and biome the ground cover sees there, from the fine grid.
 - `followCheck()`: Follow's camera as it stands, against the spot chosen for it at the same
   distance, and what each shows (when the camera check flags Follow and its scores say its view is

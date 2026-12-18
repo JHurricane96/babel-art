@@ -185,3 +185,13 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   3 s for a 2 km seek here, and after a burst of seeks (the seek check); 2.7 s in round 10's seek
   strips; round 11, 3.0 s and 3.5 s (the seek check: 2.9 s); round 13, 2.7 s and 2.4 s; round 14,
   2.7 s and 2.0 s.
+- **Deer stand still while the party waits for the land.** Their clock is the party's walk
+  (`journeyClock`), so when the party waits at the edge of the land built so far, a running deer
+  stops mid-stride until it walks on. Rare at 1x; found reading the code (F1).
+- **At 30x, far trees pop in as the fine grid moves on.** The blinks check on 20261218 from 34 km
+  at 30x: 58 trees in at once over 6 km (18 of 3 to 6 px, beech, maple and oak at 1.3 to 1.4 km),
+  each time a fine grid is swapped in. The same without the deer (2026-12-18).
+- **Seeking back to the start, the view's trees all come at once, seconds later.** The blinks
+  check at 30x on the pinned day, run after the 6x one (so it seeks back from 3 km to the start):
+  10351 trees in at once at 2 m, 211 frames in, when the fine grid is swapped in; cover made again
+  from it a frame later. The same without the deer (2026-12-18).
