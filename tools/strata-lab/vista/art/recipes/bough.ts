@@ -166,8 +166,8 @@ const LOOKS: Record<string, Look> = {
   rabbitbrush: { leaf: "#94a070", bark: "sagestem", aspect: 1.9, sprigs: [4, 3, 3, 6], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "fine", holes: 40, lift: 0.3, bloom: "#ecc22c", shadeDeep: 1, barkLight: 0.8, thin: true },
   thornbush: { leaf: "#74865a", bark: "thornbark", aspect: 2.0, sprigs: [1, 2, 1.5, 3], drips: [0, 1, 1, 2], under: 0.25, air: true, dab: "fine", holes: 6, lift: 0.3, barkLight: 0.9 },
   "dwarf-birch": { leaf: "#607e38", bark: "darktwig", aspect: 2.6, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: true, up: true, holes: 6, lift: 0.25, barkLight: 0.7 },
-  "mountain-pine": { leaf: "#2c4a30", bark: "pinebark", aspect: 2.3, sprigs: [5, 4, 3, 6.5], drips: [0, 1, 1, 2], under: 0.35, air: false, up: true, dab: "needle", holes: 40, lift: 0.26, barkLight: 0.6 },
-  bramble: { leaf: "#33582a", bark: "cane", aspect: 2.5, sprigs: [2, 3, 2, 4.5], drips: [1, 2, 2, 3.5], under: 0.35, air: false, holes: 140, bloom: "#ecd6de", barkLight: 0.8, thin: true },
+  "mountain-pine": { leaf: "#2f4a2c", bark: "pinebark", aspect: 2.3, sprigs: [5, 4, 3, 6.5], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle", lift: 0.26 },
+  bramble: { leaf: "#33582a", bark: "cane", aspect: 2.5, sprigs: [2, 3, 2, 4.5], drips: [1, 2, 2, 3.5], under: 0.35, air: false, holes: 140, bloom: "#d9bfc9", barkLight: 0.8, thin: true },
   lantana: { leaf: "#4c8636", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [1, 2, 2, 3], under: 0.4, air: false, dab: "broad", holes: 60, bloom: "#f2743c", barkLight: 0.5, thin: true },
   aroid: { leaf: "#3f8a3a", bark: "stemgreen", aspect: 2.2, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, lift: 0.3, barkLight: 0.85 },
   // (Kinds built of fronds, or of wood alone.)
@@ -287,8 +287,8 @@ function plumes(
   // (Leafy to the ground: one stout plume up the front of its foot, over the stem, so the stem is
   // not a stripe between the lowest plumes.)
   if (p.from < 0.05) {
-    const L0 = (0.2 + 0.06 * R()) * H;
-    bough(p.foot[0] + (R() - 0.5) * p.girth * 0.3, p.foot[1] - L0 * 0.36, p.z + 1.6, -1.5 * (R() < 0.5 ? -1 : 1), L0, Math.max(p.girth * 0.55, p.tw * 1.6, 1.8));
+    const L0 = (0.24 + 0.06 * R()) * H;
+    bough(p.foot[0] + (R() - 0.5) * p.girth * 0.3, p.foot[1] - L0 * 0.36, p.z + 1.6, -1.5 * (R() < 0.5 ? -1 : 1), L0, Math.max(p.girth * 0.85, p.tw * 2, 2));
   }
   for (let i = 0; i < p.n; i++) {
     const t = (i + 0.6 * R()) / p.n, // 0 the lowest plume .. 1 the highest
@@ -301,7 +301,7 @@ function plumes(
       // (The lowest stand close in and start below where they leave the stem, so their feet run
       // together into the ground and are not three legs with the stem between.)
       low = t < 0.28 && p.from < 0.05,
-      mx = o[0] + sd * (low ? Math.max(half, p.girth * 0.5) * 0.42 : half * (0.5 + 0.25 * R())) + Math.sin(a) * L * 0.2,
+      mx = o[0] + sd * (low ? Math.max(half, p.girth * 0.5) * 0.3 : half * (0.5 + 0.25 * R())) + Math.sin(a) * L * (low ? 0 : 0.2),
       my = o[1] - L * (low ? 0.34 : 0.5),
       z = p.z + (sd === 0 ? 0.5 : 0) + (1 - t) * 0.9 + (R() - 0.5) * 0.2;
     if (p.limbs && sd && H >= 48) curve([o[0], o[1] + 0.03 * H], [o[0] + sd * half * 0.5, o[1]], [mx, my + L * 0.3], 3, p.tw * 0.34, p.tw * 0.14, -5);
@@ -1040,8 +1040,8 @@ const BUILD: Record<string, (k: Kit) => void> = {
         a = ((i + 0.5 + 0.7 * (R() - 0.5)) / n - 0.5) * 2,
         out = Math.abs(a),
         p0: P2 = [cx + a * wide * 0.62 * H, H * (0.95 - (front ? 0.1 + 0.1 * R() : 0.2 + 0.14 * R()) * (1 - 0.5 * out))],
-        len = (front ? 0.3 + 0.2 * R() : 0.48 + 0.3 * R()) * H * (1 - 0.42 * out * out),
-        ang = a * 0.62 + lean + (R() - 0.5) * 0.22,
+        len = (front ? 0.3 + 0.2 * R() : 0.48 + 0.3 * R()) * H * (1 - 0.6 * out * out),
+        ang = a * 0.8 + lean + (R() - 0.5) * 0.22,
         bow = (R() - 0.5) * 0.12 * len,
         p1: P2 = [p0[0] + Math.sin(ang) * len, p0[1] - Math.cos(ang) * len],
         c: P2 = [(p0[0] + p1[0]) / 2 + bow, (p0[1] + p1[1]) / 2],
@@ -1067,7 +1067,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
           w = w0 * (1 - 0.62 * t) * 0.8,
           // (Thin where it starts, thick by a third of the way up.)
           full = Math.min(1, (t - t0) / 0.18 + 0.35);
-        for (let j = 0; j < 2; j++) if (R() < 0.8 * full) bloom(q[0] + (R() - 0.5) * 2 * w * full, q[1] + (R() - 0.5) * 2 * u, (1.15 + 0.7 * R()) * u, true);
+        for (let j = 0; j < 2; j++) if (R() < 0.95 * full) bloom(q[0] + (R() - 0.5) * 1.5 * w * full, q[1] + (R() - 0.5) * 2 * u, (1.5 + 0.7 * R()) * u * (0.7 + 0.3 * full));
       }
     }
   },
@@ -1190,7 +1190,7 @@ const BUILD: Record<string, (k: Kit) => void> = {
         out = Math.abs(a),
         foot: P2 = [cx + a * 0.11 * H, H * 0.95],
         k1 = short ? 0.45 + 0.3 * R() : 0.86 + 0.14 * R(),
-        tip: P2 = [cx + (a * wide * (0.92 + 0.16 * R()) + lean * k1) * H * k1, H * 0.95 - (H * 0.95 - top) * Math.sqrt(1 - 0.62 * a * a) * k1],
+        tip: P2 = [cx + (a * wide * (0.92 + 0.08 * R()) + lean * k1) * H * k1, H * 0.95 - (H * 0.95 - top) * Math.sqrt(1 - 0.62 * a * a) * k1],
         c: P2 = [foot[0] + (tip[0] - foot[0]) * 0.62, foot[1] + (tip[1] - foot[1]) * 0.38],
         z = short ? 0.6 + 0.3 * R() : (i % 2 ? 0.2 : -0.5) + 0.2 * R(),
         len = Math.hypot(tip[0] - foot[0], tip[1] - foot[1]),
@@ -1198,17 +1198,19 @@ const BUILD: Record<string, (k: Kit) => void> = {
       curve(foot, c, at(foot, c, tip, 0.92), 6, 0.85 * u, 0.5 * u, z - 0.05);
       // (Narrow leaf close up the stem's upper part, thinning downward to nothing: the lower
       // third of the bush is its bare pale stems.)
-      for (let t = 1, j = 0; t > (short ? 0.5 : 0.56) + 0.1 * R(); t -= (0.05 * H) / len, j++) {
+      for (let t = 1, j = 0; t > (short ? 0.36 : 0.4 + 0.2 * (1 - out)) + 0.08 * R(); t -= (0.05 * H) / len, j++) {
         const q = at(foot, c, tip, t),
           w = (0.03 + 0.012 * R()) * H * (0.6 + 0.6 * t);
         bough(q[0] + (j % 2 ? 1 : -1) * 0.006 * H, q[1], z + 0.01 * j, ang * 0.6, w, w * (0.9 + 0.3 * R()));
       }
       // (Flower: one flat-topped head on the end of the stem, a few florets wide.)
       if (R() < share) {
-        const hw = (3.2 + 1.8 * R()) * u;
-        for (let j = 0, m = 8 + Math.floor(R() * 4); j < m; j++) {
-          const fx = (j / (m - 1) - 0.5) * 2;
-          bloom(tip[0] + fx * hw, tip[1] - (2.0 - 1.6 * fx * fx) * u * (j % 2 ? 1 : 0.2) + (R() - 0.5) * 0.8 * u, (1.25 + 0.5 * R()) * u);
+        // (A low dome of florets, no two heads of a size, a little tilted with its stem.)
+        const hw = (2.4 + 3.2 * R() * R()) * u;
+        for (let j = 0, m = Math.round(5 + hw / u * 2.2); j < m; j++) {
+          const fx = (R() - 0.5) * 2,
+            fy = R();
+          bloom(tip[0] + fx * hw + Math.sin(ang) * 1.5 * u, tip[1] - fy * (1 - fx * fx) * hw * 0.7 + Math.abs(fx) * Math.sin(ang) * u, (1.1 + 0.6 * R()) * u);
         }
       }
     }
@@ -1337,49 +1339,45 @@ const BUILD: Record<string, (k: Kit) => void> = {
       }
     }
   },
-  // A mountain pine: wider than tall, on several stems that lie out along the ground and turn up
-  // like hooks, the bark seen on the bends; upright brushes of dark needles up each risen stem
-  // and on short shoots off it, so the top is a row of brushes of uneven height.
+  // A mountain pine: a pine that never makes a trunk. Several stout stems lean out from one foot
+  // and curve up, in red-brown bark that shows between the needles; on them level pads of dark
+  // needles in tiers, as the pine tree has, the lowest sweeping the ground at the sides. Wider
+  // than tall, with sky between its stems.
   "mountain-pine"(k) {
     const { R, H, cx, curve, at, bough } = k,
-      u = H / 128,
-      tw = (0.024 + 0.006 * R()) * H,
-      ns = 5 + Math.floor(R() * 3),
-      lean = (R() - 0.5) * 0.2,
-      // (A brush: needles standing round a shoot's end, taller than wide.)
-      brush = (q: P2, z: number, k1 = 1, tilt = 0) => {
-        const w = (0.05 + 0.016 * R()) * H * k1;
-        bough(q[0], q[1] - w * 0.7, z, tilt, w, w * (1.4 + 0.4 * R()));
+      tw = (0.026 + 0.006 * R()) * H,
+      ns = 5 + Math.floor(R() * 2),
+      lean = (R() - 0.5) * 0.24,
+      pad = (q: P2, z: number, k1 = 1, tilt = 0) => {
+        const w = (0.1 + 0.04 * R()) * H * k1;
+        bough(q[0], q[1] - w * 0.16, z, tilt, w, w * (0.4 + 0.1 * R()));
       };
-    // (A dark body low in the middle, so no daylight shows between the stems' feet.)
-    bushy(k, { stems: [0, 0], wide: [0.5 + 0.06 * R(), 0], tall: [0.4 + 0.06 * R(), 0], n: [16, 4], w: [0.075, 0.03], flat: 1.25, rmin: 0.25, fill: 5, core: true, twigs: false, tilt: -0.3, jit: 0.6, spread: 1.35, ground: 0.935, rag: 0.035 });
     for (let i = 0; i < ns; i++) {
-      // (Each stem out along the ground, then turning up like a hook to stand: the outer ones
-      // lie longest and stand shortest. Bark shows on the bend; the needles are on the risen part.)
       const a = ((i + 0.5 + 0.5 * (R() - 0.5)) / ns - 0.5) * 2,
         out = Math.abs(a),
-        foot: P2 = [cx + a * 0.26 * H, H * 0.95 + tw * 0.5],
-        end: P2 = [cx + (a * (0.82 + 0.14 * R()) + lean * (1 - out)) * H, H * (0.12 + 0.3 * out * out + 0.14 * R())],
-        c: P2 = [cx + a * (0.9 + 0.2 * R()) * H * (0.35 + 0.65 * out), H * (0.97 - 0.12 * (1 - out))],
-        z = (i % 2 ? 0.5 : -0.5) * (0.3 + 0.7 * R()) + 0.3 * (1 - out);
-      curve(foot, c, end, 10, tw * (1.1 - 0.25 * out), tw * 0.35, -6 + 0.1 * i);
-      brush(end, z + 0.1, 1.1);
-      // (Up the risen part: brushes close on the stem, and short shoots off it each side that
-      // turn up to a brush of their own.)
-      for (let t = 0.42 + 0.08 * R(), j = 0; t < 0.99; t += 0.1 + 0.04 * R(), j++) {
-        const o = at(foot, c, end, t);
-        brush([o[0] + (j % 2 ? 1 : -1) * 0.012 * H, o[1]], z + 0.01 * j, 0.95);
-        if (j % 2 === 0 || R() < 0.4) {
-          const sd = (j % 4 < 2 ? 1 : -1) * (R() < 0.85 ? 1 : -1),
-            len = (0.09 + 0.09 * R()) * H * (1.2 - 0.5 * t),
-            te: P2 = [o[0] + sd * len * 0.8, o[1] - len * (0.7 + 0.4 * R())],
-            m: P2 = [o[0] + sd * len * 0.75, o[1] - len * 0.1];
-          curve(o, m, te, 3, tw * 0.4, tw * 0.25, z - 0.3);
-          brush(te, z + (R() - 0.5) * 0.6, 0.9, sd * 0.15);
-          brush(at(o, m, te, 0.6), z - 0.1, 0.8, sd * 0.3);
-        }
+        foot: P2 = [cx + a * 0.14 * H, H * 0.95 + tw * 0.5],
+        end: P2 = [cx + (a * (0.72 + 0.14 * R()) + lean * (1 - out)) * H, H * (0.16 + 0.34 * out * out + 0.1 * R())],
+        // (Out first, then up: a bow, the outer stems the flattest.)
+        c: P2 = [cx + a * (0.62 + 0.14 * R()) * H * (0.5 + 0.5 * out), H * (0.8 - 0.14 * (1 - out) + 0.08 * R())],
+        z = (i % 2 ? 0.5 : -0.5) * (0.3 + 0.7 * R());
+      curve(foot, c, end, 10, tw * (1.1 - 0.25 * out), tw * 0.4, -6 + 0.1 * i);
+      pad(end, z + 0.2, 1.05, a * 0.12);
+      // (Tiers up the stem: a pad each side by turns on a short shoot, wider low down.)
+      for (let t = 0.34 + 0.08 * R(), j = 0; t < 0.93; t += 0.14 + 0.05 * R(), j++) {
+        const o = at(foot, c, end, t),
+          sd = (j % 2 ? 1 : -1) * (a < 0 ? -1 : 1),
+          len = (0.1 + 0.08 * R()) * H * (1.25 - 0.6 * t),
+          te: P2 = [o[0] + sd * len, o[1] - len * (0.25 + 0.3 * R())],
+          m: P2 = [o[0] + sd * len * 0.6, o[1] + 0.01 * H];
+        curve(o, m, te, 3, tw * 0.42, tw * 0.25, z - 0.3);
+        pad(te, z + (R() - 0.5) * 0.6, 1.15 - 0.3 * t, sd * 0.14);
+        if (j % 2 === 0) pad([o[0], o[1] - 0.01 * H], z + 0.3, 0.8, a * 0.1);
       }
     }
+    // (Low pads at each side and in front of the foot: it sits, and the stems' feet show only
+    // in glimpses between them.)
+    for (const sd of [-1, 1]) pad([cx + sd * (0.34 + 0.14 * R()) * H, H * (0.91 + 0.015 * R())], 0.9, 1.0, sd * 0.2);
+    pad([cx + (R() - 0.5) * 0.12 * H, H * 0.9], 1.1, 0.9);
   },
   // A bramble: a low thicket, wider than tall, and standing out of it long canes that rise, arch
   // over and hang their tips, leaves in ones and twos along them with the cane seen between;
@@ -1405,8 +1403,8 @@ const BUILD: Record<string, (k: Kit) => void> = {
       const sd = i % 2 ? 1 : -1,
         long = i < 2 ? 1 : 0.5 + 0.5 * R(),
         p0: P2 = [cx + (-side * 0.06 + (-sd * 0.25 + (i < 2 ? 0.1 : 0.6) * (R() - 0.3) * sd) * wide) * H, H * (0.95 - tall * (0.5 + 0.3 * R()))],
-        span = sd * (0.75 + 0.4 * R()) * wide * H * long,
-        top = H * (0.95 - tall - (0.07 + 0.2 * R()) * (0.4 + 0.6 * long)),
+        span = sd * (0.7 + 0.3 * R()) * wide * H * long,
+        top = H * (0.95 - tall - (0.02 + 0.11 * R()) * (0.4 + 0.6 * long)),
         p1: P2 = [p0[0] + span, Math.min(H * 0.84, top + (0.14 + 0.22 * R()) * H * long)],
         c: P2 = [p0[0] + span * (0.45 + 0.15 * R()), 2 * top - 0.5 * (p0[1] + p1[1])],
         z = i % 3 === 2 ? -0.5 : 0.8 + 0.05 * i;
@@ -1681,9 +1679,14 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         }
   // Stand the full height: Vista asks for a tree H tall, so the whole tree (limbs, boughs, widths)
   // is scaled about its foot until its top is a few pixels under the picture's top edge.
+  const upright = new Set<Bough>();
   {
+    // (A bough stood on end, as a column tree's plumes are, reaches up by its length, not its
+    // thickness. Till 18 Dec it was measured by its thickness, so a cypress's top ran out of the
+    // picture and was cut off flat.)
+    for (const b of boughs) if (Math.abs(b.tilt) > 1.3) upright.add(b);
     const F = H * 0.95,
-      leafTop = Math.min(...boughs.map((b) => b.y - b.h * 1.1 - look.sprigs[3] * u1 * 0.6), ...fronds.filter((f) => !f.wood).map((f) => frondBox(f)[1]), ...blooms.map((q) => q.y - q.r)),
+      leafTop = Math.min(...boughs.map((b) => b.y - (upright.has(b) ? b.w * Math.abs(Math.sin(b.tilt)) * 1.02 : b.h * 1.1) - look.sprigs[3] * u1 * 0.6), ...fronds.filter((f) => !f.wood).map((f) => frondBox(f)[1]), ...blooms.map((q) => q.y - q.r)),
       // (A tree with no leaves stands as tall as its wood.)
       topNow = Number.isFinite(leafTop) ? leafTop : Math.min(...segs.map((g) => Math.min(g.a[1] - g.ra, g.b[1] - g.rb))),
       k = clamp((F - 5 * u1) / (F - topNow), 0.8, 1.35),
@@ -1702,7 +1705,7 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
   }
   // Keep the crown in the picture.
   for (const b of boughs) {
-    b.y = Math.max(b.y, b.h + 7 * u1);
+    b.y = Math.max(b.y, (upright.has(b) ? b.w * Math.abs(Math.sin(b.tilt)) : b.h) + (upright.has(b) ? 3 : 7) * u1);
     b.x = clamp(b.x, b.w + 6 * u1, W - b.w - 6 * u1);
   }
 

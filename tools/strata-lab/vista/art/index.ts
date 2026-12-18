@@ -121,6 +121,10 @@ export const LIVE = new Set<string>([
   // next pass"). Cypress came out again: reviewed twice more as a comparison, it scored 5 and 5,
   // which puts its four reviews at 5.5.
   "boulder", "baobab", "umbel",
+  // Approved by the owner on the review page, round 7 (18 Dec): three bushes, and the rocks of
+  // three stones (every role of each). Birch and outcrop, live already, were approved then too.
+  "aroid", "thornbush", "lavender",
+  ...["basalt", "shale", "sandstone"].flatMap((lith) => ROLES.map((role) => `${role}-${lith}`)),
 ]);
 
 let preview = false;

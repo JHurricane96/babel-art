@@ -596,7 +596,7 @@ function build(kind: Kind, H: number, R: () => number, v2: boolean): { blocks: B
 export type Lith = "granite" | "sandstone" | "limestone" | "basalt" | "shale";
 /** How each kind of rock is worked, and the colour it is shown in when no place gives one. */
 const LITH: Record<Lith, { style: Style; color: string }> = {
-  granite: { style: { worn: 7, rough: 0.75, round: 0.55, step: 0, speck: 0.2 }, color: "#a6958e" },
+  granite: { style: { worn: 7, rough: 0.75, round: 0.55, step: 0, speck: 0.14 }, color: "#a6958e" },
   sandstone: { style: { worn: 5, rough: 0.9, round: 0.2, step: 5 }, color: "#b8956a" },
   limestone: { style: { worn: 3, rough: 0.8, round: 0.1, step: 1.6, pits: 0.45 }, color: "#aca690" },
   basalt: { style: { worn: 1.3, rough: 0.6, round: 0.02, step: 0, facet: 0.16 }, color: "#5b5860" },
@@ -681,11 +681,13 @@ function buildLith(kind: Kind, lith: Lith, H: number, R: () => number): { blocks
       const rx = H * (0.5 + 0.08 * R()),
         ry = H * (0.36 + 0.05 * R()),
         lean = (R() - 0.5) * 0.1 * H,
-        q1 = H * (0.2 + 0.05 * R()),
-        q2 = H * (0.15 + 0.05 * R());
-      one(-sd * rx * (0.42 + 0.1 * R()), q1 * 0.55, 0.1 * H, [q1 * (1.2 + 0.3 * R()), q1 * 0.8, q1], 16, { side: 0.85 });
-      one(sd * rx * (0.46 + 0.12 * R()), q2 * 0.55, 0.14 * H, [q2 * (1.2 + 0.3 * R()), q2 * 0.8, q2], 14, { side: 0.85 });
-      one(lean, H - ry * 1.02, 0, [rx, ry, rx * 0.8], 26, { side: 0.75, joints: 1, under: 0.86 });
+        // (The stones under it nearly as wide as it is, and it sunk a little between them: with
+        // small ones and a deep overhang it was a mushroom.)
+        q1 = H * (0.3 + 0.05 * R()),
+        q2 = H * (0.24 + 0.05 * R());
+      one(-sd * rx * (0.5 + 0.1 * R()), q1 * 0.55, 0.1 * H, [q1 * (1.25 + 0.3 * R()), q1 * 0.8, q1], 16, { side: 0.85 });
+      one(sd * rx * (0.56 + 0.12 * R()), q2 * 0.55, 0.14 * H, [q2 * (1.25 + 0.3 * R()), q2 * 0.8, q2], 14, { side: 0.85 });
+      one(lean, H - ry * 1.02, 0, [rx * 0.92, ry, rx * 0.8], 26, { side: 0.75, joints: 1, under: 0.9 });
       if (R() < 0.6) {
         const q = H * (0.12 + 0.06 * R());
         one(sd * rx * (1.1 + 0.15 * R()), q * 0.5, 0.2 * H, [q * 1.2, q * 0.8, q], 12, { side: 0.85 });
