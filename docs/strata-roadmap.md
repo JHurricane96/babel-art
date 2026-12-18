@@ -1,0 +1,98 @@
+# Strata roadmap
+
+Where Strata is going and where it stands. Keep it short and current: update it in the same change
+as the work. Detail lives elsewhere: open defects in
+[`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
+[`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
+
+_Updated 2026-12-18._
+
+## The idea
+
+A whole generated world on the four-screen wall, new every day. A small party walks a journey
+through it, and a director films it like a nature documentary. Something changes at every scale,
+from a flicker to an era, so the wall rewards a glance from across the room and an hour of
+watching. Variety comes from processes (geology, climate, life, history), not palettes. Every
+design must fit the mini PC (Radeon 780M) at 60 fps.
+
+## Order
+
+1. **The world** · done
+2. **A living landscape** (Vista) · in progress: the land, sprites, camera
+3. **Fauna** · next: [proposal](strata-fauna.md) for review
+4. **People and civilization**: cultures with their own styles, towns, roads and mines built and
+   lost over centuries, ruins with names and reasons, expeditions with destinations
+5. **A world that changes while you watch**: over days and weeks villages grow, forests burn and
+   regrow, a mine runs dry; one idea is that each world ends at the sea and the crossing to the
+   next is a voyage
+6. **Wonders**: a few impossible things fed into the systems as if natural (floating skystone,
+   giant skeletons exposed by erosion, living crystal, the Deep); no wizards
+
+## Done
+
+- **The world** (`engine/strata/world2d.ts`, the Atlas): about 100 km of land from plates, ranges,
+  rifts, rivers, ice ages and salt basins; a game world's climate, so ice, forest, steppe, desert
+  and jungle lie within a day's walk; 65 biomes; a new world each day, seeded by the date.
+- **Vista**: that world at the wall's resolution on the GPU. A party of four walks a journey through
+  its places (about 40 km, eight hours at 1x; speeds to 250x, seeks). Trees of every species the
+  biomes name out to 1.45 km, ground cover to 1.4 km. A camera director (Auto, Follow, Trail, Turn)
+  that keeps the party seen and glides between views. The day's land and sprites saved in the
+  browser. Live on GitHub Pages (#16 to #22).
+- **Sprites by the artist** (#22): bough-style trees, shrubs, grasses, flowers, cacti and rocks, each
+  approved on the review page.
+- **Process**: a warm test harness with checks for each kind of bug found (pops, blinks, the camera
+  in the land, pause, cuts, clutter), a tester agent for obvious defects, and the rules in
+  `CLAUDE.md`.
+
+## Now: finishing the landscape
+
+**Sprites** (the owner and the artist):
+
+- **Close up, sprites look coarse.** Anything nearer than its biggest drawing is blown up in big
+  blocks. Near trees drawn at their real size is prototyped (`fineNear`, off), waiting on a verdict.
+- **Nothing moves but the party.** No wind in trees or grass.
+- **Forests look same-y and boring.** The same few drawings repeat, and stands are too even.
+- **Waiting on verdicts:** the round 7 cards (ten bush species, five kinds of stone); kinds not yet
+  live (cypress, juniper, poplar, fan palm, Joshua tree, moss, cushion, heather, cup, stone, slab);
+  the willow's darker strands.
+
+**Engine** (the lead), worst first; each is in `BUGS.md` with sightings:
+
+1. **Views into the land**: many views are mostly a slope a few metres off, with little or no sky.
+2. **The far distance**: ground cover stops on a visible line at 1.4 km; far ground breaks into
+   rectangles; far hills sometimes flatten into streaks.
+3. **The ground**: hard or stair-stepped edges between ground types, plaid on steep slopes, cover
+   fraying down cliffs, flat untextured patches, river water above the land beside it.
+4. **The party seen**: hidden from every spot in thick woods; drawn as pale ghosts behind things
+   (keep or drop: the owner's call).
+5. **Running unattended**: the page picks the day's world once, at load, so it shows yesterday's
+   until reloaded; nothing recovers a lost GPU context; never run for a whole day.
+6. **Speed on the mini PC**: never measured (not bought yet). The cloud has no GPU.
+7. **Smaller**: the last frame held 2 to 3 s after a seek.
+
+## From the original vision, not decided
+
+The first vision (below) was a side-on cross-section. Vista replaced that with a walk across the
+land seen in perspective. These parts of it are open; keep or drop:
+
+- Caves and the world underground (half of the cross-section)
+- Materials you can watch: fire spreading, water flowing, collapse (Noita-style)
+- Weather, day and night, seasons (needed by fauna: see its proposal)
+- A party that plays a real game: climbing, digging, ropes and bridges, failure and legacy
+- The four screens as four shots at big moments, like comic panels
+- Title cards naming places and chapters
+- Rarity tiers: something new every hour, evening, week and few months
+
+## Decisions waiting on the owner
+
+- The artist's open cards and `fineNear` (above)
+- The party as pale ghosts: keep or drop
+- In woods, how long the camera may hold a view with the party hidden: 48 s (now), 24 s, or none
+- The fauna proposal's questions
+
+## Earlier documents
+
+This replaces them; they are kept for the reasoning:
+[Strata: an ideal Terrarium](https://claude.ai/artifact/7XrbsjTcqLwUeFMAuT27vs) (the vision),
+[Strata: foundations and stage 1](https://claude.ai/artifact/2jeJeqjdnrugy1nooTLLpn) (hardware,
+budget, the first plan), and the Strata sections once in [`backlog.md`](backlog.md).

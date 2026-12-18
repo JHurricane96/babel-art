@@ -1,5 +1,11 @@
 # Working in this repo
 
+## The Strata roadmap
+
+`docs/strata-roadmap.md` is the one place for where Strata is going and where it stands. Keep it
+short and current: when work starts, finishes or changes the plan, update it in the same change.
+Defects go in `tools/strata-lab/vista/BUGS.md`; bigger proposals get their own doc linked from it.
+
 ## Testing what Vista draws
 
 Cloud sessions have no GPU. Chromium draws in software (SwiftShader), so a whole world frame takes
