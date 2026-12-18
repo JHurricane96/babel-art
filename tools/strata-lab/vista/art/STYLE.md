@@ -868,6 +868,63 @@ trunk as a thin grey bar (pinned place 4; the poplar recipe is not live, so that
 drawing), and crowns at the left edge that may change tone between walk frames on today's
 world. The known engine items are as before.
 
+### Owner, 18 Dec: round 10 verdicts ("Left reviews") (round 11)
+
+His verdicts on the round 10 page: **live, with no note, for gorse, rabbitbrush, tree fern and
+umbel** (and live again for the basalt and sandstone rocks, which were live already). No verdict
+on poplar, cypress, bramble or mountain pine, the four I had recommended another pass for; I
+took that as agreement and did the pass. He did not answer whether to rework the column trees'
+light, so I did.
+
+What was done:
+
+- **Gorse and rabbitbrush are in `LIVE`.**
+- **Poplar and cypress, the light as one form** (`look.side`, a pass after all the boughs are
+  painted): a leaf's tone is taken again, mostly from where it stands across the column at its
+  height (brightest a third of the way in from the sun's side, a core of shade past the
+  middle, a little light back at the far edge, a little lighter toward the top), with what the
+  boughs made of it kept at 0.42 strength as texture. The boughs and outlines are the round 10
+  ones. This is the change of model the round 10 lesson called for.
+- **Mountain pine, fourth build:** few large round tufts (rows of six, five and four round the
+  dome, back to front, and a skirt of four along the ground), each with its own light top and
+  shaded underside, over the old mound pushed back a tone as the dark mass. No shoot ends
+  standing out of it. Leaf `#2c4e38` in `LOOKS` and `common.ts` (told the lead). Sprigs
+  shortened to 2 to 3.5: at 2.5 to 5 one sprig over-topped the dome at one engine size and the
+  walk saw a 3 px jump.
+- **Bramble:** three leaves in four hang under their cane and one stands over, so the cane runs
+  in one piece along the top of its leaves; by turns over and under, it showed only as short
+  sticks.
+
+Blind scores, one pair, once, and nothing changed afterwards (yardstick fir 7 and 7):
+
+| kind | round 10 | round 11 |
+| --- | --- | --- |
+| poplar | 5, 5.5 | 6, 5.5 |
+| cypress | 5.5, 6 | 5, 6.5 |
+| bramble | 6, 5.5 | 5.5, 6 |
+| mountain pine | 4.5, 5 | 4.5, 4.5 |
+
+None reaches 6. All four are on the page as "another pass" with what I think and his choices
+(take it, say what he sees, or for the mountain pine drop the kind). **The blind reviewers have
+scored the column trees between 5 and 6 through three builds and two lights, and the mountain
+pine at 4.5 to 5 through four builds: their score has stopped telling these drawings apart,
+and what moves these cards now is what the owner sees.**
+
+Checks on the final code: `tsc` clean; hash against round 10, only bramble, cypress, mountain
+pine and poplar changed; the two mounds one piece at every size; `walk art=1` 20 sprites
+(the four, gorse and rabbitbrush), none bad; `underground` 0 bad frames on both days; `ground`
+0 moved; `blinks` 0 on the pinned day; lookbooks shot for both days.
+
+**`blinks` on `seed=20261218` is flagged, and making gorse and rabbitbrush live is what tipped
+it:** one tree in by the grid at 904 m, "poplar 1" (the old drawing; the recipe is not live),
+3.2 px at 1402 m, the same on two runs alone. With the two kinds taken out of `LIVE` again it is
+what it was in rounds 9 and 10: two oaks, 2.7 px at 1392 m, under the 3 px line. The drawings
+are not the cause (neither kind is a tree): cover lists made go from 454 to about 480 and the
+far trees come in at a different moment. Far trees coming in by the grid at about 1400 m is the
+engine's; told the lead with the figures. The two kinds stay live on the owner's word. (A run
+made while another program was busy gave a third answer, a poplar at 4.8 px: run `blinks`
+alone.) TESTER11
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no

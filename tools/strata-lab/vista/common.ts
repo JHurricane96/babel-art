@@ -199,7 +199,7 @@ export const BUSH_KINDS: { name: string; h?: [number, number]; n: number; leaf: 
   { name: "rabbitbrush", h: [0.5, 1.3], n: 3, leaf: "#869468", stand: "sage" },
   { name: "thornbush", h: [1.5, 3.5], n: 3, leaf: "#74865a", stand: "shrub" },
   { name: "dwarf-birch", h: [0.3, 1], n: 3, leaf: "#607e38", stand: "shrub2" },
-  { name: "mountain-pine", h: [1, 2.5], n: 3, leaf: "#34583a", stand: "shrub" },
+  { name: "mountain-pine", h: [1, 2.5], n: 3, leaf: "#2c4e38", stand: "shrub" },
   { name: "bramble", h: [0.5, 1.3], n: 3, leaf: "#33582a", stand: "shrub2" },
   { name: "lantana", h: [0.8, 1.8], n: 3, leaf: "#4c8636", stand: "shrub2" },
   { name: "aroid", h: [0.8, 1.8], n: 3, leaf: "#3f8a3a", stand: "rosette" },

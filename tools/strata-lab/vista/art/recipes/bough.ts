@@ -151,13 +151,13 @@ const LOOKS: Record<string, Look> = {
   maple: { leaf: "#5a8a2e", bark: "greybark", aspect: 1.45, sprigs: [4, 4, 3, 6], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "broad" },
   fir: { leaf: "#2a4a38", bark: "greybark", aspect: 0.8, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.35, air: false, dab: "needle", lift: 0.3, barkLight: 0.55, holes: 40 },
   larch: { leaf: "#7a9a40", bark: "timber", aspect: 1.0, sprigs: [2, 2, 2, 5], drips: [2, 2, 2, 4], under: 0.42, air: false, dab: "fine", lift: 0.25, holes: 30 },
-  cypress: { leaf: "#2c4a34", bark: "greybark", aspect: 0.6, sprigs: [1, 2, 1.5, 3], drips: [0, 1, 1, 2], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.1, side: 1, grad: 0.45, barkLight: 0.7, holes: 90 },
+  cypress: { leaf: "#2c4a34", bark: "greybark", aspect: 0.6, sprigs: [1, 2, 1.5, 3], drips: [0, 1, 1, 2], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.1, side: 1, grad: 0.6, barkLight: 0.7, holes: 90 },
   juniper: { leaf: "#3a5a40", bark: "greybark", aspect: 1.15, sprigs: [3, 3, 2.5, 5], drips: [0, 1, 2, 3], under: 0.4, air: true, up: true, marks: "shag", dab: "fine", lift: 0.12 },
   acacia: { leaf: "#6a8a3a", bark: "timber", aspect: 1.9, sprigs: [2, 3, 2, 4], drips: [1, 2, 2, 3], under: 0.3, air: true, dab: "fine" },
   "stone-pine": { leaf: "#3a5a30", bark: "pinebark", aspect: 1.5, sprigs: [4, 4, 3, 6], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle", lift: 0.3 },
   olive: { leaf: "#7a8a5a", bark: "greybark", aspect: 1.4, sprigs: [3, 3, 2.5, 5], drips: [2, 3, 2, 4], under: 0.38, air: true, dab: "fine" },
   willow: { leaf: "#7a9a3a", bark: "greybark", aspect: 1.5, sprigs: [1, 2, 2, 4], drips: [12, 7, 14, 34], under: 0.5, air: true, dab: "fine", dripWide: true, holes: 130 },
-  poplar: { leaf: "#5e8a30", bark: "greybark", aspect: 0.75, sprigs: [3, 3, 2.5, 5], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.08, side: 1, grad: 0.5, barkLight: 0.8, holes: 90 },
+  poplar: { leaf: "#5e8a30", bark: "greybark", aspect: 0.75, sprigs: [3, 3, 2.5, 5], drips: [0, 1, 2, 3], under: 0.4, air: false, up: true, shadeDeep: 1, lift: 0.08, side: 1, grad: 0.6, barkLight: 0.8, holes: 90 },
   // (Bushes: the same boughs, on many thin stems from one foot.)
   shrub: { leaf: "#4d7a30", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [2, 2, 2, 4], under: 0.42, air: false, holes: 60, barkLight: 0.5 },
   shrub2: { leaf: "#4d7a30", bark: "greybark", aspect: 1.6, sprigs: [4, 3, 3, 6], drips: [1, 2, 2, 3], under: 0.36, air: false, dab: "fine", holes: 40, barkLight: 0.5 },
@@ -168,7 +168,7 @@ const LOOKS: Record<string, Look> = {
   rabbitbrush: { leaf: "#869468", bark: "sagestem", aspect: 1.9, sprigs: [3, 3, 2, 5], drips: [0, 1, 1, 2], under: 0.36, air: false, up: true, dab: "fine", holes: 40, lift: 0.2, bloom: "#ecc22c", shadeDeep: 2, barkLight: 0.8, thin: true },
   thornbush: { leaf: "#74865a", bark: "thornbark", aspect: 2.0, sprigs: [1, 2, 1.5, 3], drips: [0, 1, 1, 2], under: 0.25, air: true, dab: "fine", holes: 6, lift: 0.3, barkLight: 0.9 },
   "dwarf-birch": { leaf: "#607e38", bark: "darktwig", aspect: 2.6, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: true, up: true, holes: 18, lift: 0.25, barkLight: 0.7 },
-  "mountain-pine": { leaf: "#34583a", bark: "pinebark", aspect: 2.3, sprigs: [4, 3, 2.5, 5], drips: [0, 1, 1, 3], under: 0.26, air: false, up: true, holes: 70, barkLight: 0.76, marks: "pine", dab: "needle", lift: 0.16, shadeDeep: 1 },
+  "mountain-pine": { leaf: "#2c4e38", bark: "pinebark", aspect: 2.3, sprigs: [5, 4, 2, 3.5], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, holes: 70, barkLight: 0.76, marks: "pine", dab: "needle", lift: 0.2, shadeDeep: 2 },
   bramble: { leaf: "#33582a", bark: "cane", aspect: 2.5, sprigs: [2, 3, 2, 4.5], drips: [1, 2, 2, 3.5], under: 0.35, air: false, holes: 140, bloom: "#d9bfc9", barkLight: 0.8, thin: true },
   lantana: { leaf: "#4c8636", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [1, 2, 2, 3], under: 0.4, air: false, dab: "broad", holes: 60, bloom: "#f2743c", barkLight: 0.5, thin: true },
   aroid: { leaf: "#3f8a3a", bark: "stemgreen", aspect: 2.2, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, lift: 0.3, barkLight: 0.85 },
@@ -1382,12 +1382,12 @@ const BUILD: Record<string, (k: Kit) => void> = {
   // needles in tiers, as the pine tree has, the lowest sweeping the ground at the sides. Wider
   // than tall, with sky between its stems.
   "mountain-pine"(k) {
-    // (18 Dec: the third build. The one before was pads of needles on bare red stems, which the
-    // blind reviewers saw as a bonsai, or coral. A dwarf pine on a mountain is a dense low mound:
-    // dark needles in close sprays, shut nearly to the ground, lumpy (a main mound and a lower
-    // one at its side), bristling all over its top with upturned shoot ends. No stems show: the
-    // bits of red stem under it read as stains to both blind reviewers, and its black shade as
-    // gashes, so it is shut to the ground and its shade is one tone, not two.)
+    // (18 Dec, the fourth build. The third was a mound of forty small sprays: too dark it was mud
+    // with black gashes, lighter it melted into its ground, and either way nothing in it could be
+    // told from anything else. A dwarf pine is a dome of a dozen or so great tufts, each the
+    // brush of needles on a branch end: so it is built of few, large, round clumps in three rows,
+    // back to front, each with its own light top and shaded underside, over a dark mass that
+    // shuts it to the ground. No stems show and nothing stands up out of it.)
     const { R, H, cx, bough } = k,
       side = R() < 0.5 ? -1 : 1,
       wide = 0.6 + 0.1 * R(),
@@ -1395,18 +1395,25 @@ const BUILD: Record<string, (k: Kit) => void> = {
       dx = -side * (0.05 + 0.04 * R()),
       on = (d: number, a: number, r: number, s = 1): P2 => [cx + d * H + Math.sin(a) * wide * H * r * s, H * 0.95 - Math.cos(a) * tall * H * r * s],
       mounds: [number, number][] = [[dx, 1], [dx + side * wide * (0.56 + 0.06 * R()), 0.58 + 0.1 * R()]];
-    for (const [d, s1] of mounds)
-      bushy(k, { stems: [0, 0], wide: [wide, 0], tall: [tall, 0], n: [Math.round(30 * s1), 5], w: [0.085, 0.04], rmin: s1 === 1 ? 0.34 : 0.2, fill: 5, twigs: false, tilt: 0.4, jit: 0.85, ground: 0.935, rag: 0.05 }, { dx: d, s: s1 });
-    for (const [d, s1] of mounds)
-      for (let i = 0, n = Math.round((15 + 4 * R()) * s1); i < n; i++) {
-        // (Shoot ends: short upright tufts, on the outline and, every third, on the face.)
-        const face = i % 3 === 1,
-          a = ((i + 0.5 + 0.6 * (R() - 0.5)) / n - 0.5) * 2 * 1.2,
-          q = on(d, a * (face ? 0.7 : 1), face ? 0.5 + 0.35 * R() : 0.95 + 0.07 * R(), s1),
-          w = (0.04 + 0.02 * R()) * H,
-          tl = a * 0.45 + (R() - 0.5) * 0.3;
-        bough(q[0], q[1] - w * 0.35, face ? 0.85 : 0.3 - 0.3 * Math.abs(a), tl >= 0 ? -Math.PI / 2 + tl : Math.PI / 2 + tl, w, Math.max(0.02 * H, 1.3));
+    for (const [d, s1] of mounds) {
+      // (The dark mass: the old mound, a little smaller, pushed back into shade.)
+      const b0 = k.boughs.length;
+      bushy(k, { stems: [0, 0], wide: [wide * 0.92, 0], tall: [tall * 0.9, 0], n: [Math.round(22 * s1), 4], w: [0.1, 0.04], rmin: 0.25, fill: 5, twigs: false, tilt: 0.4, jit: 0.8, ground: 0.935, rag: 0.05 }, { dx: d, s: s1 });
+      for (let i = b0; i < k.boughs.length; i++) k.boughs[i].z = -1.6 - 0.001 * i;
+      // (The tufts: a back row round the top, a middle row, a front row low down; each row's
+      // tufts overlap their neighbours and the row behind.)
+      // (And a skirt along the ground, in front of all: without it the dark mass is a black band there.)
+      for (const [row, r, n, z] of [[0, 0.86, 6, 0.1], [1, 0.6, 5, 0.5], [2, 0.34, 4, 0.9], [3, 0, 4, 1.3]] as const) {
+        const m = Math.max(2, Math.round(n * (0.6 + 0.4 * s1)));
+        for (let i = 0; i < m; i++) {
+          const a = ((i + 0.5 + 0.5 * (R() - 0.5)) / m - 0.5) * 2 * (row === 0 ? 1.15 : row === 1 ? 1.2 : 1.3),
+            q: P2 = row === 3 ? [cx + d * H + a * 0.6 * wide * H * s1, H * 0.9] : on(d, a, r * (0.94 + 0.12 * R()), s1),
+            w = (0.125 + 0.035 * R()) * H * (0.75 + 0.25 * s1) * (row >= 2 ? 1.15 : 1),
+            h = (0.1 + 0.03 * R()) * H * (0.8 + 0.2 * s1) * (row === 3 ? 0.8 : 1);
+          bough(q[0], Math.min(q[1], H * 0.9 - h * 0.25), z + 0.2 * R() - 0.25 * Math.abs(a), a * 0.3 + (R() - 0.5) * 0.2, w, h);
+        }
       }
+    }
   },
   // A bramble: a low thicket, wider than tall, and standing out of it long canes that rise, arch
   // over and hang their tips, leaves in ones and twos along them with the cane seen between;
@@ -1455,8 +1462,11 @@ const BUILD: Record<string, (k: Kit) => void> = {
           h = w * (0.6 + 0.15 * R());
         // (By turns over and under the cane and clear of it, so the cane is seen running
         // between its leaves.)
-        bough(q[0], q[1] + (j % 2 ? 1 : -1) * (h * 0.8 + 0.5 * u), z + 0.1 * R(), slope * 0.6 + (j % 2 ? 0.35 : -0.35), w, h);
-        if (tt > 0.5 && R() < flowers) bunch(q[0] + (R() - 0.5) * 3 * u, q[1] + (j % 2 ? 1 : -1) * (h * 0.8 + 0.5 * u) - 1.5 * u);
+        // (19 Dec: three in four hang under it and one stands over. By turns over and under, the
+        // cane showed only in bits between them: short sticks that joined nothing.)
+        const ov = j % 4 === 2 ? -1 : 1;
+        bough(q[0], q[1] + ov * (h * 0.8 + 0.5 * u), z + 0.1 * R(), slope * 0.6 + (j % 2 ? 0.35 : -0.35), w, h);
+        if (tt > 0.5 && R() < flowers) bunch(q[0] + (R() - 0.5) * 3 * u, q[1] + ov * (h * 0.8 + 0.5 * u) - 1.5 * u);
       }
     }
   },
@@ -2467,6 +2477,32 @@ export function boughTree(H: number, seed: number, species = "oak", o: { leaf?: 
         owner[i] = -1;
       }
   });
+  if (look.side) {
+    // A column's light, as one form (19 Dec). Each bough is painted with its own light top and
+    // dark underside and lays its shade on the next; on a narrow column of small upswept boughs
+    // that is blotches at random and no lit side, whatever light the crown is given (eight blind
+    // reviewers, four drawings). So when all is painted, a leaf's tone is taken again: mostly
+    // from where it stands across the column at its height (light on the sun's side, a core of
+    // shade past the middle, a little light back at the far edge), and what the boughs made
+    // of it is kept at under half strength, as texture.
+    const x0 = new Int32Array(H).fill(W), x1 = new Int32Array(H).fill(-1);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (kind[y * W + x] === 1) { if (x < x0[y]) x0[y] = x; x1[y] = x; }
+    const span = Math.max(1, Math.round(3 * u1));
+    for (let y = 0; y < H; y++) {
+      let a = W, b = -1;
+      for (let yy = Math.max(0, y - span); yy <= Math.min(H - 1, y + span); yy++) if (x1[yy] >= 0) { a = Math.min(a, x0[yy]); b = Math.max(b, x1[yy]); }
+      if (b < 0) continue;
+      const mid = (a + b + 1) / 2, half = Math.max(1, (b - a + 1) / 2);
+      for (let x = x0[y]; x <= x1[y]; x++) {
+        const i = y * W + x;
+        if (kind[i] !== 1) continue;
+        const g = clamp((x + 0.5 - mid) / half, -1, 1),
+          // (0 darkest .. 5: brightest a third of the way in from the sun's side.)
+          form = 4.3 - 2.9 * clamp((g + 0.45) / 1.0) - 0.9 * clamp((-0.45 - g) / 0.55) + 0.7 * clamp((g - 0.72) / 0.28) - 0.5 * (y / H - 0.5);
+        shade[i] = 1 + clamp(Math.round(form * look.side + (1 - look.side) * (shade[i] - 1) + look.side * 0.42 * (shade[i] - 1 - 2.6)), 0, N - 1);
+      }
+    }
+  }
   if (look.hem)
     for (let x = 0; x < W; x++) {
       // (On the ground along nearly all its length, with a notch up here and there. A fringe that

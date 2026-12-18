@@ -1089,6 +1089,65 @@ BEFORE.update({k: 9 for k in ("tree-fern", "poplar", "cypress", "umbel")})
 BEFORE.update({k: 8 for k in ("rabbitbrush", "mountain-pine", "bramble")})
 assert set(D10) == set(R10) == set(K10)
 
+# ---- Round 11 (19 Dec, on the owner's round 10 verdicts) ----
+ROUND = {"n": 11, "date": "19 Dec 2026", "note": "Round 11, on your round 10 verdicts. Done as you said: gorse and rabbitbrush are live, and the tree fern and umbel stay live as redrawn. You left no verdict on poplar, cypress, bramble and mountain pine, the four I had recommended another pass for, so I took that as agreement: those four are redrawn and open again at the top. One pair of reviewers saw them, once, and nothing was changed afterwards. None of the four reaches my line. Nothing else has changed since round 10."}
+K11 = {
+ "poplar": ([6.0, 5.5], "a Lombardy poplar (70%, 55%)",
+  ["The pale yellow-green flecks are scattered over the whole crown and do not follow the form, so it reads as speckled more than as lit from one side.",
+   "The tips of the first and fourth are ragged hooks that flag off to the right, like damage.",
+   "The trunks are short dark blocks under the leaf with no flare; at the smallest size it is a flat-topped green box."],
+  "A fresh bright palette and a tall narrow spindle, each tree with its own outline: clearly not one of the dark evergreens."),
+ "cypress": ([5.0, 6.5], "an Italian cypress (75%, 85%)",
+  ["The four are nearly the same narrow spindle: the same width, height and taper.",
+   "Both sides are sawtoothed with one-pixel jags and stray pixels that read as noise, not tufts.",
+   "A low-contrast olive with little difference between its light side and its shade side; at the smallest size the pair read as cacti or posts."],
+  "A strong, unmistakable narrow flame that tapers to a convincing point."),
+ "bramble": ([5.5, 6.0], "a wild rose or bramble in flower (60%, 60%)",
+  ["The flowers are flat pale clumps crowded along the top, like stickers or tufts of cotton, with no petals or shading.",
+   "The red canes still show only as thin broken lines near the top and do not run into the body.",
+   "The body is the same banded mound with a hard dark band along its foot; its right half fades to dark mush."],
+  "The arching mound with canes and blossom on top has a clear character of its own."),
+ "mountain-pine": ([4.5, 4.5], "a low dense evergreen shrub: boxwood, yew, a trunkless live oak (55%, 40%)",
+  ["The dome is stacked in level pancake bands, like ledges of cloud; it reads as stamped and shows no branches or growth.",
+   "Near-black blocks at the ends and on the right flank read as holes, and a flat near-black strip runs along the whole foot.",
+   "The greens are close together and close to the ground's, so the forms blur; the smallest are grey-green lumps that could be rocks."],
+  "The layered dome and the light from above are believable at a glance, and the palette is calm."),
+}
+PREV11 = {k: round(sum(K[k][2]) / 2, 2) for k in K11}
+for k, (sc, took, defects, works) in K11.items():
+    K[k] = (K[k][0], K[k][1], sc, took, defects, works)
+PREV8 = {**PREV8, **PREV11}
+ONCE = " One pair of reviewers saw this drawing, once; nothing was changed afterwards."
+R11 = {
+ "poplar": "Redrawn again (you left no verdict in round 10 and I had recommended another pass). The shapes are the round 10 ones; what is new is the light. It is now painted as one form after the clumps are done: brightest a third of the way in from the left, a core of shade past the middle, a little light back at the right edge, with the clumps kept at under half strength as texture. Round 10's dark blotches came from each clump being lit by itself. To my eye this has the lit side the last one lacked; the reviewers moved from 5 and 5.5 to 6 and 5.5, and one still calls the light speckled." + ONCE,
+ "cypress": "Redrawn again, with the same change as the poplar: the light painted as one form across the column, the clumps as texture on it. The shapes are the round 10 ones. The reviewers split: 5 and 6.5, against 5.5 and 6 for the last one." + ONCE,
+ "mountain-pine": "Redrawn again, a fourth build, from the different idea I said it needed: few large round tufts (the brush of needles on each branch end) in three rows round the dome and a skirt along the ground, each with its own light top and shaded underside, over a dark mass. Nothing stands up out of it and no stems show. The reviewers score it exactly as they did the last one, 4.5 and 4.5, and now fault the tufts as level bands." + ONCE,
+ "bramble": "Changed again: three leaves in four now hang under their cane and one stands over, so that the cane runs in one piece along the top of its leaves. By turns over and under, it showed only as short sticks. The reviewers still see broken lines, and score it as before (5.5 and 6, against 6 and 5.5)." + ONCE,
+}
+R4 = {**R4, **R11}
+WORLD = {**WORLD,
+ "gorse": "Approved by you in round 10 and in the world since then.",
+ "rabbitbrush": "Approved by you in round 10 and in the world since then.",
+ "tree-fern": "Approved by you in round 10 as redrawn; in the world.",
+ "umbel": "Approved by you in round 10 as redrawn; in the world."}
+for _k in ("gorse", "rabbitbrush", "tree-fern", "umbel"):
+    R4[_k] = WORLD[_k]
+REC8 = {
+ "poplar": ("again", "6 and 5.5: just under my line, where the drawing you first sent back was (6 and 6). I think this is the nicest of the three poplars I have shown you, because it has a lit side; the reviewers do not score it higher. I have now changed how the column trees are built and how they are lit, and the score has stayed between 5 and 6 throughout, so I do not expect another pass of the same kind to move it. If you like it, make it live; if not, tell me what you see wrong, which will help me more than their list. Not in the world."),
+ "cypress": ("again", "5 and 6.5: on average just under my line, as it has been for three rounds. The same position as the poplar: say what you see, or take it. Not in the world."),
+ "bramble": ("again", "5.5 and 6: just under my line and not moving (6 and 5.5 last round). The canes and the flat blossoms are what they name each time. Not in the world."),
+ "mountain-pine": ("again", "4.5 and 4.5 after four builds; it has never passed 5. I think this build is the first that looks like a dwarf pine, but I have been wrong about this card before. Your choices: take it, send it back with what you see, or drop the kind, in which case the treeline keeps the generic bush that stands in for it now. Not in the world."),
+}
+BUILT11 = {"mountain-pine": "A low dome of large round tufts of dark needles, shut to the ground."}
+for k, b in BUILT11.items():
+    NEW[k] = (NEW[k][0].replace(BUILT10[k], b),) + NEW[k][1:]
+    assert b in NEW[k][0]
+D11 = ("poplar", "cypress", "mountain-pine", "bramble")
+DRAWN.update({k: 11 for k in D11})
+SCORED.update({k: 11 for k in K11})
+BEFORE.update({k: 10 for k in D11})
+assert set(D11) == set(R11) == set(K11)
+
 def pic(path):
     w, h = Image.open(R + path).size
     return [path, w, h]
