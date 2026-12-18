@@ -773,6 +773,17 @@ brightness 80 to 88 against 98 to 102. `blinks`: pinned day 0; `seed=20261218` 2
 2.7 px (ok, under 3 px; not art). `underground`: 0 frames into the land on both days. `ground`: 0
 moved. Lookbooks shot for both days.
 
+`vista-tester` on both lookbooks: nothing new and nothing from this round's changes; every defect it
+lists is the engine's and known to the lead (told again). It could not place the newly live Joshua
+tree and juniper in any shot: neither day's places have their country. A lead from it, not from
+this round (the same in round 8's walks): four sprites (fan-palm 0, joshua-tree 1, juniper 2,
+tree-fern 0) report a lowest h/want of 0.08 in the walk where their siblings report 0.41; the check
+passes it as fading. Passed to the lead.
+
+The review page is at round 9 (artifact version 19): six redrawn cards open at the top; the fan
+palm under "Approved, then changed on your note"; his dwarf birch question and prickly pear
+decision answered first on their cards.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
