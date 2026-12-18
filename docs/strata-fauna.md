@@ -242,7 +242,11 @@ What it showed:
   size and colour round it), and the camera (nothing in Auto looks for animals; Follow looks down
   the path, herds are mostly to the side, and in woods it sees the canopy). A camera mode of its
   own for deer was tried and dropped (the owner: a view generally good at fauna is wanted, not a
-  mode per animal). Next: the owner's choice of how (below, open). Finding and framing them is F5's (the party watches), and the
+  mode per animal). The owner wants animals as small as rabbits clearly visible, and is open to
+  a less realistic, more game-like world for it: fewer sprites, sizes off-scale, camerawork that
+  gives both vistas and good views of what lives there. Mockups of those (three scenes, each eight
+  ways; rabbits as a deer drawn 0.3 m tall): https://claude.ai/artifact/N8rw8Thn9HHF5WbUmTymjh.
+  Next: the owner's choice. Finding and framing them is F5's (the party watches), and the
   director's cutaways (F4).
 - Some worlds have no deer for the first 30 km (today's starts in river bottoms, savanna and thorn
   scrub, where deer do not live): the cast by zone (F3) fills those.
