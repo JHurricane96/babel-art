@@ -209,16 +209,20 @@ export function deer(H: number, kind: DeerKind, pose: DeerPose, frame: number, f
   }
   if (stag) {
     // Antlers: a beam curving up and back from the crown, a brow tine forward, and a crown of points.
+    // (Muzzle down, grazing, they would turn with the head to lie along the ground ahead of it, a
+    // stick, or loose dots when small: they tip no further than with the muzzle 50 degrees down, a
+    // rack rising ahead of the lowered head.)
+    const sa = Math.max(g.snout, rad(-50)),
+      ua = sa + Math.PI / 2,
+      rot = (fwd: number, upw: number): P2 => [hc[0] + Math.cos(sa) * fwd + Math.cos(ua) * upw, hc[1] + Math.sin(sa) * fwd + Math.sin(ua) * upw];
     for (const side of [1, -1]) {
-      const p0 = rot(-0.02, 0.08),
-        beam: [number, number, number][] = [
+      const beam: [number, number, number][] = [
           [-0.0, 0.0, 0.05],
           [-0.1, 0.22, 0.17],
           [-0.1, 0.44, 0.26],
           [-0.02, 0.6, 0.27],
         ],
         P = beam.map(([fw, u, z]) => [...rot(-0.02 + fw, 0.08 + u), side * z] as V3);
-      void p0;
       for (let j = 0; j < P.length - 1; j++) tube(P[j], P[j + 1], 0.04 - j * 0.007, 0.033 - j * 0.007, ANTLER);
       const tine = (from: number, fw: number, u: number) => {
         const q = P[from],

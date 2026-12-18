@@ -168,8 +168,9 @@ export default async ({ page, args, log, out }) => {
                 [h, level, water, river] = v.groundAt(d.x, d.z),
                 was = A.last.get(key);
               now.set(key, { ...d, px: onScreen ? px : 0 });
-              if (onScreen && px >= 6) seen6 = true;
-              if (onScreen && px > biggest) biggest = px;
+              // (Deer fade out within 6 m of the camera, gone by 3 m, as the page's list does.)
+              if (onScreen && dep >= 6 && px >= 6) seen6 = true;
+              if (onScreen && dep >= 6 && px > biggest) biggest = px;
               if (d.mode === "run" && onScreen && px >= 6) running = true;
               if (px >= 2 && onScreen && Number.isFinite(g) && Math.abs(d.y - g) > 0.15) flag(d.y > g ? "float" : "sink", d, `${Math.abs(d.y - g).toFixed(2)} m`);
               if (water && (level >= h || river < 0)) flag("wet", d, water === 3 ? "in a river" : "in a lake or the sea");

@@ -193,5 +193,6 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   each time a fine grid is swapped in. The same without the deer (2026-12-18).
 - **Seeking back to the start, the view's trees all come at once, seconds later.** The blinks
   check at 30x on the pinned day, run after the 6x one (so it seeks back from 3 km to the start):
-  10351 trees in at once at 2 m, 211 frames in, when the fine grid is swapped in; cover made again
-  from it a frame later. The same without the deer (2026-12-18).
+  10351 trees in at once at 2 m, 211 frames in, when the fine grid is swapped in; the cover made
+  again from it at frame 240 (698 things go, among them an erratic 27.8 px tall 92 m off, 556
+  come, 182 move). The same without the deer (2026-12-18).
