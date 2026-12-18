@@ -1008,6 +1008,87 @@ SCORED.update({k: 9 for k in K9})
 BEFORE.update({k: 8 for k in D9 + ("fan-palm",)})
 assert set(D9) == set(R9) == set(K9)
 
+# ---- Round 10 (18 Dec, on the owner's round 9 verdicts and notes) ----
+ROUND = {"n": 10, "date": "18 Dec 2026", "note": "Round 10, on your round 9 notes. Seven cards are redrawn and open again: tree fern (its fronds on bare stalks, as you said), poplar and cypress (rebuilt to look nicer: clumps with light and shade, a lit side, a point on top), and the four that were under my line and that you left to me: rabbitbrush, mountain pine, bramble and the umbel. Mastic is live on your word. Gorse is not changed and still waits for your word. Nothing else has changed since round 9. Batch 2 bushes come after these."}
+K10 = {
+ "tree-fern": ([7.0, 6.5], "a tree fern (80%, 75%)",
+  ["The trunk is smooth, curved and swells at the foot like a palm's; a tree fern's is straighter and shaggy.",
+   "The head is flat on top: every frond springs from one level, with no young fronds rising in the middle.",
+   "The leaflets are short upright ticks whichever way the frond points, so the drooping fronds look like combs."],
+  "The fronds: their small leaflets and the light-to-dark layering are the best detail in the set, and each tree has its own lean."),
+ "umbel": ([6.5, 6.0], "Queen Anne's lace or wild carrot (75%, 70%)",
+  ["The leaves at the foot still read as grass blades, stiff and spiky, more than as cut, lacy leaves.",
+   "The heads are flat white patches with only a hint of rays; one in the second drawing is a pom-pom.",
+   "The stems are single-pixel lines with stiff bends."],
+  "Tall airy stems with flat white heads over a low tuft: a meadow flower at a glance, unlike anything else here."),
+ "poplar": ([5.0, 5.5], "a Lombardy poplar (60%, 75%)",
+  ["Dark green blotches sit inside the crowns at random (the middle of the third, the right of the first two) and read as stains, not shade; no one lit side.",
+   "The fourth tree's top is broken: pale square blocks stand out at its upper right as if pasted on.",
+   "At the smallest size it is a small green rectangle, a post; the trunks are short square stubs."],
+  "Fresh yellow-green and a leafy, brushy texture set it apart from the dark evergreens; the four outlines differ."),
+ "cypress": ([5.5, 6.0], "an Italian cypress (85%, 70%)",
+  ["Dark speckle from top to bottom and no clear lit side, so the column reads as a flat strip and not a round form.",
+   "The four are nearly the same spindle, each with a ragged one-pixel tip.",
+   "The trunks are the same small square block under each; at the smallest size it is a squat dark lump."],
+  "The narrow dense flame in dark cool greens reads at once as a column of evergreen."),
+ "rabbitbrush": ([6.0, 6.5], "a yellow-flowered shrub: gorse, broom, perhaps rabbitbrush (50%, 45%)",
+  ["The top flowers stand on thin bare stalks above the dome and look pinned on.",
+   "The dome is built of curved dark bands, strongest low down, that read as combed grass more than as twigs and leaf.",
+   "The grey-green leaf is close to its ground in tone, so the outline is soft at the sides."],
+  "A round dome with a sunlit top and a dark foot; the yellow gathers toward the top and names it at once."),
+ "mountain-pine": ([4.5, 5.0], "a low spreading evergreen: juniper, yew, mugo pine (40%, 45%)",
+  ["No readable structure: sprays, clumps and the main masses cannot be told apart, and the dark gaps look like tears.",
+   "The leaf is close to its ground in tone, so the top and the sides lose their outline.",
+   "The pale shoot ends along the top read as noise, and the dark strip along the foot as a cut band."],
+  "The low, wide, heavy outline is its own and sits well on the ground."),
+ "bramble": ([6.0, 5.5], "a bramble or wild rose in flower (55%, 45%)",
+  ["The dark red canes at the upper left are short sticks that do not run back into the bush.",
+   "The flowers are flat pale blobs with no centres, crowded at the top left of two drawings and thin elsewhere.",
+   "Under the flowers the leaf is the same level banding as the other mounds, cut off flat at the foot."],
+  "White flowers on dark green are a clear focus, and the long low arching outline suits a scrambler."),
+}
+PREV10 = {k: round(sum(K[k][2]) / 2, 2) for k in K10}
+for k, (sc, took, defects, works) in K10.items():
+    K[k] = (K[k][0], K[k][1], sc, took, defects, works)
+PREV8 = {**PREV8, **PREV10}
+FOUR = " Four pairs of reviewers saw it this round, three more than the one review your rule gives a round: I mended the first pair's faults, then a fault the walk check found, then the light. The score is the last pair's, for the drawing shown."
+TWICE10 = " Two pairs of reviewers saw it this round: the first pair's faults were mended once, and the score is for the drawing shown."
+R10 = {
+ "tree-fern": "Redrawn on your note (\u201cNevermind the leaves do need stalks. Keep trying\u201d). The fronds are the fern bush's still, and each now stands on a bare stalk for the first fifth of its length before the leaflets begin; they are a tenth longer and arch over further, so the stalks show under the head. It was live when you sent it back, so this drawing is what the branch's world shows now.",
+ "poplar": "Redrawn on your note (\u201cMake it look nicer\u201d). Built again as the fir is built: tiers of leafy clumps up one leader, every clump swept upward, each with a light top and a shaded underside, on a short plain trunk; lit from the left as one column, and coming to a point at every size. The two builds you sent back stood long thin sprays on end, which the painter turns to speckle. I have to tell you the blind reviewers do not find this one nicer: 5 and 5.5, against 6 and 6 for the drawing you sent back. They like its colour and texture and fault its light, as above." + FOUR + " The earlier pairs gave it 6 and 5.5, then 6 and 5, then 5 and 5.",
+ "cypress": "Redrawn on your note (\u201cSimilar with poplar make it look nicer\u201d). The same new build as the poplar: tiers of small dense clumps swept steeply up one leader, a narrow flame on a short plain trunk, lit from the left as one column, with a point on top at every size. The reviewers score it as they did the one you sent back: 5.5 and 6, against 5.5 and 5.5." + FOUR + " The earlier pairs gave it 5.5 and 6, then 5.5 and 5.5, then 6 and 5.5.",
+ "rabbitbrush": "Redrawn: you left it to me and it was under my line (5 and 4.5). The third build. The two before were stems from one foot with leaf up them, which the reviewers saw as a whisk on a handle. This one is a full round dome of grey-green sprays, shut to the ground, with fine upright shoot ends round its top and flat-topped heads of yellow florets over the top and on its face. Its leaf is a little darker and greener than before (it was the tone of its ground)." + TWICE10 + " The first pair gave it 6 and 5.5, for flowers on the top edge only and stubs of stem under it.",
+ "mountain-pine": "Redrawn: you left it to me and it was under my line (4.5 and 5). The third build: a dense low mound of dark needles, a main mound and a lower one at its side, bristling with upturned shoot ends. It is still under my line, and by more than any other card." + TWICE10 + " The first pair gave it 4.5 and 4.5 for being muddy, with black streaks; I made the shade one tone and the leaf lighter, and the second pair then lost its outline against the ground. It needs a different idea, not another adjustment.",
+ "bramble": "Changed: you left no verdict on it and it was under my line (5 and 5.5). The blossoms are bigger and in bunches of four to seven, on the heaps as well as the canes; the canes are stouter and the heaps are of smaller, more tilted sprays.",
+ "umbel": "Changed: you left no verdict on the round 9 drawing and it was just under my line (5.5 and 6). The reviewers' first fault was the grass at its foot, so it now has its own leaves there: four or five arching ribs with short leaflets either side, and half the grass. The heads are as they were. The kind is live, so this drawing is what the branch's world shows now.",
+}
+R4 = {**R4, **R10}
+WORLD = {**WORLD, "mastic": "Approved by you in round 9 and in the world since then."}
+JUDGED = {k: v for k, v in JUDGED.items() if k not in ("rabbitbrush", "mountain-pine")}
+REC8 = {
+ "tree-fern": ("live", "7 and 6.5, its best yet (6.5 and 6.5 for the last one). In the world already."),
+ "umbel": ("live", "6.5 and 6, over my line for the first time (5.5 and 6 before). In the world already, as the last one was."),
+ "rabbitbrush": ("live", "6 and 6.5 for the drawing shown, up from 5 and 4.5. Not in the world until you say."),
+ "poplar": ("again", "5 and 5.5: under my line, and under the 6 and 6 of the drawing you sent back. I changed it four times this round and the score did not rise, so adjusting it further is not the way. What every reviewer names is the light: the painter shades each clump by itself, and on a narrow column of small clumps that makes blotches. Next I would paint a column tree's light as one form first, with the clumps only as texture on it. Tell me if you see it differently. Not in the world."),
+ "cypress": ("again", "5.5 and 6: just under my line, the same as the one you sent back. The same fault as the poplar and the same next step. Not in the world."),
+ "bramble": ("again", "6 and 5.5: just under my line, up from 5 and 5.5. The fault to mend next is the canes, which do not join the bush. Not in the world."),
+ "mountain-pine": ("again", "4.5 and 5, no better than the last one. I would start it again from a different idea (fewer, larger clumps of needles with clear light on each). Not in the world."),
+ "gorse": ("live", "Not changed this round: 6 from both, on my line. You left no verdict on it in round 9. Not in the world until you say, since you sent the two before it back."),
+}
+BUILT10 = {
+ "rabbitbrush": "A round grey-green dome, shut to the ground, with flat heads of yellow florets over its top.",
+ "mountain-pine": "A dense low mound of dark needles, bristling with upturned shoot ends.",
+}
+for k, b in BUILT10.items():
+    NEW[k] = (NEW[k][0].replace(BUILT8[k], b),) + NEW[k][1:]
+    assert b in NEW[k][0]
+D10 = ("tree-fern", "poplar", "cypress", "rabbitbrush", "mountain-pine", "bramble", "umbel")
+DRAWN.update({k: 10 for k in D10})
+SCORED.update({k: 10 for k in K10})
+BEFORE.update({k: 9 for k in ("tree-fern", "poplar", "cypress", "umbel")})
+BEFORE.update({k: 8 for k in ("rabbitbrush", "mountain-pine", "bramble")})
+assert set(D10) == set(R10) == set(K10)
+
 def pic(path):
     w, h = Image.open(R + path).size
     return [path, w, h]

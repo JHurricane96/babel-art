@@ -326,6 +326,23 @@ function stemLeaf(c: MatCanvas, x: number, y: number, side: number, len: number)
 // (18 Dec: the owner looked at the redraw of 16 Dec beside this one (each head a dome of round
 // clusters, leaves on the stems) and said "Redrawn looks worse". This is the earlier drawing, put
 // back as it was; the redraw is in the history at 3368fe7. That earlier drawing is at 5a482e3.)
+/** A divided leaf (cow parsley, carrot) from a plant's foot: a thin rib that arches out and over,
+ * with short leaflets above and below it, longest near its middle. */
+function lacyLeaf(c: MatCanvas, x0: number, dir: number, len: number, rise: number) {
+  for (let s = 0; s <= len; s++) {
+    const t = s / len,
+      x = Math.round(x0 + dir * s * 0.85),
+      y = -1 - Math.round(rise * Math.sin(t * Math.PI * 0.62));
+    c.set(x, y, M.GRASS, 3);
+    if (s < 2 || s % 2) continue;
+    const l = Math.max(1, Math.round(len * 0.2 * Math.sin(t * Math.PI)));
+    for (let j = 1; j <= l; j++) {
+      c.set(x, y - j, M.GRASS, j === l ? 5 : 4);
+      if (y + j <= -1 && j < l) c.set(x, y + j, M.GRASS, 2);
+    }
+  }
+}
+
 /** Umbels (cow parsley): thin stems that branch into rays like an umbrella's ribs, each carrying a
  * flat lace cap of tiny white flowers. */
 export function umbel(H: number, seed: number): Img {
@@ -333,7 +350,14 @@ export function umbel(H: number, seed: number): Img {
     R = rng(seed * 53 + 23),
     u = unit(H),
     c = canvas(H, seed, 2.2);
-  skirt(c, R, H, H * 0.35, 16, [0.2, 0.2], S.key);
+  // (Its own leaves at its foot, among a little grass: two blind reviewers saw the tuft of grass
+  // alone as "flowers stuck into a grass clump".)
+  skirt(c, R, H, H * 0.3, 8, [0.2, 0.2], S.key);
+  if (H >= 20)
+    for (let i = 0, nl = 4 + Math.floor(R() * 2); i < nl; i++) {
+      const dir = i % 2 ? 1 : -1;
+      lacyLeaf(c, Math.round((R() - 0.5) * H * 0.08), dir, Math.round(H * (0.14 + 0.12 * R())), H * (0.07 + 0.1 * R()));
+    }
   // (18 Dec, later: the owner sent this earlier drawing back too. What was wrong with it, by the
   // blind reviewers: each head a flat disc with a hard straight lower edge, "a mushroom cap, a
   // plate"; heads one over another "like a cake stand"; stems that fade into the grass. So the

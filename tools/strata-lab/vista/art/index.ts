@@ -142,6 +142,9 @@ export const LIVE = new Set<string>([
   // the artist's call still; tree fern and umbel he sent back, and their redraws are live on the
   // same rule as before.
   "joshua-tree", "juniper",
+  // Round 9 (18 Dec): the owner approved the mastic as redrawn (it was live on the artist's call).
+  // Gorse stays out: he sent its last two drawings back and left no verdict on the third (6 and
+  // 6 from the blind reviewers), and the review page told him it waits for his word.
 ]);
 
 let preview = false;
