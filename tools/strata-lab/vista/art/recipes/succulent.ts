@@ -14,6 +14,7 @@ import { M } from "../../../../../engine/strata/world";
 import { MatCanvas, type Img } from "../../draw";
 import { rng } from "../kit";
 import { rampHex } from "../palette";
+import { PROPOSED } from "./bough";
 
 type P2 = [number, number];
 const SUN = (() => {
@@ -378,10 +379,16 @@ export function pricklypear(H: number, seed: number): Img {
         // A flat face, its rim turned: lit where the rim faces the sun, dark opposite.
         const ex = (x - q.x) / q.rl,
           ey = (y - q.y) / q.rl,
-          rim = Math.pow(e, 4),
+          // (Proposed, 18 Dec, on the owner's note that its "shading is smoother than others": the
+          // face swells a little all the way across, so the light grades over the whole pad and
+          // not only round its rim, and the skin is mottled in soft patches a few pixels across.)
+          skin = PROPOSED.pearSkin,
+          rim = skin ? Math.max(Math.pow(e, 4), 0.5 * e) : Math.pow(e, 4),
           el = Math.hypot(ex, ey) || 1,
           l = clamp(((ex / el) * rim * SUN[0] + (ey / el) * rim * SUN[1] + Math.sqrt(1 - rim * rim * 0.95) * SUN[2] + 0.35) / 1.3),
-          tone = 1.2 + l * 5.2 + q.face * 0.9 + (vn(lx / (5 * u) + qi * 7) - 0.5) * 0.5;
+          // (Three runs of it lying three ways: two at right angles are a plaid.)
+          mottle = skin ? (vn((lx * 0.8 + ly * 0.6) / (4.2 * u) + qi * 3.7) + vn((ly * 0.87 - lx * 0.5) / (3.1 * u) + qi * 9.1) + vn((lx * 0.2 - ly * 0.98) / (5.3 * u) + qi * 5.3) - 1.5) * 1.0 : 0,
+          tone = 1.2 + l * 5.2 + q.face * 0.9 + (vn(lx / (5 * u) + qi * 7) - 0.5) * 0.5 + mottle;
         if (dot && e < 0.9) {
           if (tone >= 3) p.set(x, y, M.CAP, tone >= 4.5 ? 5 : 4);
           else p.set(x, y, M.LEAF, tone + 1);
