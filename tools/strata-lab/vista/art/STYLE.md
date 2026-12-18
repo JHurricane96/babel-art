@@ -859,7 +859,14 @@ Checks on the final code: `tsc` clean; hash against 3acbe66, only bramble, cypre
 pine, poplar, rabbitbrush, tree fern and umbel changed; the three mounds one piece at every
 size; `walk art=1` 21 sprites and then 8 (the column trees, final), none bad; `blinks` 0 on the
 pinned day and 2 on `seed=20261218` (far oaks, 2.7 px at 1392 m, as in round 9); `underground`
-0 bad frames on both days; `ground` 0 moved; lookbooks shot for both days. TESTER10
+0 bad frames on both days; `ground` 0 moved; lookbooks shot for both days.
+
+`vista-tester` on trimmed folders (25 place shots, no near shots or strips: 53k tokens against
+124k last round): no clearly new defect and nothing from the art. Three low-confidence items,
+all passed to the lead: a yellow-and-black streak on a cliff face (pinned place 5), a poplar's
+trunk as a thin grey bar (pinned place 4; the poplar recipe is not live, so that is the old
+drawing), and crowns at the left edge that may change tone between walk frames on today's
+world. The known engine items are as before.
 
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
