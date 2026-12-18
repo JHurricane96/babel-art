@@ -106,6 +106,14 @@ top of it. Game scale fixes legibility everywhere and simply. The page gives the
 grandeur back without fighting scale. 2 is the most work for legibility only some of the time. 4 is
 a different piece.
 
+## Mockups
+
+Round 2 of the [mockups](https://claude.ai/artifact/N8rw8Thn9HHF5WbUmTymjh) (2026-12-18) shows 1
+and 3 on the three scenes: walkers 1.25x, deer 1.6x, rabbits 3x, trees half as tall and under half
+as many, grass at 12%, animals outlined, the camera 32 m behind the walkers, 12 m aside and 11 m up;
+and the wall's four screens with that view on three and a field camera 22 m from the herd on the
+fourth. Rabbits in pairs, true size and game size.
+
 ## Next
 
 Stills of 1 (re-scaled, re-densified, outlined, at the main view's 50 m) and a mock page of 3 (a
