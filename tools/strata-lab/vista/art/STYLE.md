@@ -923,7 +923,12 @@ are not the cause (neither kind is a tree): cover lists made go from 454 to abou
 far trees come in at a different moment. Far trees coming in by the grid at about 1400 m is the
 engine's; told the lead with the figures. The two kinds stay live on the owner's word. (A run
 made while another program was busy gave a third answer, a poplar at 4.8 px: run `blinks`
-alone.) TESTER11
+alone.)
+
+`vista-tester` on trimmed folders (25 place shots; 50k tokens): the one new item is that blink.
+One unconfirmed item for the lead, wider than last round: on today's world the forest looks
+teal in walk frame 1 and yellower green in frames 3 and 5. Nothing from the drawings; the
+known engine items are as before.
 
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
