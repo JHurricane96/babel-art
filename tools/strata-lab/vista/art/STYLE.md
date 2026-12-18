@@ -930,6 +930,15 @@ One unconfirmed item for the lead, wider than last round: on today's world the f
 teal in walk frame 1 and yellower green in frames 3 and 5. Nothing from the drawings; the
 known engine items are as before.
 
+The lead's answers (18 Dec). The blink is the engine's known far-tree pop ("At 30x, far trees
+pop in as the fine grid moves on" in `BUGS.md`): on main with no art changes it counted 58 such
+trees in 6 km on this day, 18 of them 3 to 6 px, and which one crosses the 3 px line on a 6x run
+depends on the moment the grid is swapped. It is the lead's to fix; gorse and rabbitbrush stay
+live. The teal-then-yellow forest is not real: the walk frames average the same to within half
+a level in the two spots the tester named and over the whole lower frame, on main and on this
+branch (walk 1 and walk 3 of the 18 Dec lookbook). A tester's colour claim between frames can be
+settled by averaging the boxes before anyone is told.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no
