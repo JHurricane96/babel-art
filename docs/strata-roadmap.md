@@ -19,7 +19,8 @@ design must fit the mini PC (Radeon 780M) at 60 fps.
 
 1. **The world** · done
 2. **A living landscape** (Vista) · in progress: the land, sprites, camera
-3. **Fauna** · next: [proposal](strata-fauna.md) for review
+3. **Fauna** · next: [proposal](strata-fauna.md), agreed. One herd first, then the journey as a
+   day (dawn to dusk), the cast by zone, predators and hunts, the party watching
 4. **People and civilization**: cultures with their own styles, towns, roads and mines built and
    lost over centuries, ruins with names and reasons, expeditions with destinations
 5. **A world that changes while you watch**: over days and weeks villages grow, forests burn and
@@ -77,7 +78,7 @@ land seen in perspective. These parts of it are open; keep or drop:
 
 - Caves and the world underground (half of the cross-section)
 - Materials you can watch: fire spreading, water flowing, collapse (Noita-style)
-- Weather, day and night, seasons (needed by fauna: see its proposal)
+- Weather and seasons (day and night are now part of fauna)
 - A party that plays a real game: climbing, digging, ropes and bridges, failure and legacy
 - The four screens as four shots at big moments, like comic panels
 - Title cards naming places and chapters
@@ -88,7 +89,6 @@ land seen in perspective. These parts of it are open; keep or drop:
 - The artist's open cards and `fineNear` (above)
 - The party as pale ghosts: keep or drop
 - In woods, how long the camera may hold a view with the party hidden: 48 s (now), 24 s, or none
-- The fauna proposal's questions
 
 ## Earlier documents
 

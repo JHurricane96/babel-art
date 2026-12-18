@@ -1,9 +1,9 @@
 # Strata fauna: a proposal
 
-Animals for Vista, designed as a system before any is built. For review: the questions for the
-owner are at the end. Part of the [roadmap](strata-roadmap.md).
+Animals for Vista, designed as a system before any is built. The owner's decisions are at the end.
+Part of the [roadmap](strata-roadmap.md).
 
-_Proposed 2026-12-18._
+_Proposed 2026-12-18; decisions the same day._
 
 ## What was agreed
 
@@ -91,11 +91,12 @@ circling a kill are a sign that reads from a long way off.
 ## The party among them
 
 Today the party walks a fixed route at a fixed pace. Animals give them reasons to change it, in
-three steps:
+three steps, of which only the first is planned for now:
 
 1. **They notice:** stop to watch a herd, point, go around one.
-2. **They hunt:** one leaves the path, stalks, shoots, and the party carries meat on.
-3. **They are in danger:** a bear or a pack shadows them; they bunch up, back away, or drive it off.
+2. Later, **they hunt:** one leaves the path, stalks, shoots, and the party carries meat on.
+3. Later, **they are in danger:** a bear or a pack shadows them; they bunch up, back away, or drive
+   it off.
 
 Every stop and detour becomes part of the journey's timeline, worked out in advance like the
 animals' plans, so seeks still land in the same place.
@@ -103,15 +104,19 @@ animals' plans, so seeks still land in the same place.
 ## Time of day and seasons
 
 Animals live by the clock: most move at dawn and dusk, predators hunt in low light, herds rest
-in the heat. Vista has no time of day: the sun never moves. Fauna can run on a hidden clock, but
-it would be far richer with a visible one, and the journey already fits a day: about eight hours at
-1x. Seasons matter for migration and young; one option is a season for each world. Both are the
-owner's call (questions 1 and 2), and the light is work of its own: sky, shadows and sprites at
-dawn, dusk and night.
+in the heat. Vista has no time of day yet: the sun never moves.
+
+**The journey is one day** (decided): it starts at dawn and ends at dusk, about eight hours at 1x,
+and the animals' plans run on that clock. Until the light follows it, the clock is hidden. Making
+the light follow it is work of its own, across the whole picture: the sun's path, the sky, shadows
+and sprites at dawn and dusk, and what the wall shows after dusk (a camp at night).
+
+**No seasons for now** (decided): migrations are herds on the move.
 
 ## The cast
 
-A first cast, by zone; real animals the world's biomes would hold:
+A first cast, by zone; real animals the world's biomes would hold. Each world also gets a few
+invented animals of ordinary size in its own style (a made-up antelope, say), alongside these:
 
 | Zone | Grazers | Hunters | Others |
 | --- | --- | --- | --- |
@@ -128,8 +133,8 @@ A first cast, by zone; real animals the world's biomes would hold:
 
 Everywhere: small birds in flocks, crows, raptors turning on thermals, geese in a V.
 
-**Fantastic creatures**, grounded (no wizards) and rare, each fed into the same system as if
-natural. Some ideas to pick from:
+**Fantastic creatures** wait until later (decided). Grounded (no wizards) and rare, each fed into
+the same system as if natural. Ideas kept for then:
 
 - **Colossi:** grazers tens of metres tall, slow as weather, seen across a plain. One 40 m tall is
   11 px at 3 km, so they could live in the far distance, which is empty now.
@@ -166,20 +171,21 @@ Animals bring new ways to fail. The checks come before the animals they test:
 
 Each ends with the owner's review, in the lab and then in the world.
 
-- **F1 Sky and water.** Flocks, raptors, birds on lakes, fish rising. Everywhere, cheap, and nothing
-  to collide with. Proves populations, plans, frames and the fauna check.
-- **F2 One herd.** One grazer (deer) with its frames from the kit; grazing, walking, fleeing the
-  party. The fauna lab.
-- **F3 The cast.** Grazers and small animals for every zone; days with water, rest and safety.
-  The time of day, if chosen.
-- **F4 Predators.** Hunts, scavengers, and the director going to film them.
-- **F5 The party among them.** Watching, going around, hunting, danger.
-- **F6 Fantastic creatures.**
+- **F1 One herd.** One grazer (deer): populations, the day's plan, the near animals grazing,
+  walking and fleeing the party; the fauna lab and the fauna check. Engine-drawn stand-in frames
+  until the artist's deer. Answers first whether animals read on the ground at these sizes.
+- **F2 The day.** The light follows the journey's clock: dawn, noon, dusk, and the night after.
+- **F3 The cast.** Grazers and small animals for every zone, a few invented ones in each world,
+  birds and water life; days with water, rest and safety.
+- **F4 Predators.** Hunts shown through the catch and the feeding, scavengers, and the director
+  going to film them.
+- **F5 The party watches.** Stopping to watch, pointing, going around a herd.
+- **Later:** the party hunting and in danger, seasons, fantastic creatures.
 
 ## Risks
 
 - **Specks that read as noise.** At 3 to 15 px an animal is a few pixels; the silhouette and the
-  motion have to carry it. F1 and F2 test this at real sizes in the lab before anything else.
+  motion have to carry it. F1 tests this at real sizes in the lab before anything else.
 - **A new source of pops and blinks.** The fauna check exists from F1.
 - **The director chasing animals and losing the party.** Animals add to a view's score only up to a
   point; animal shots are cutaways of 10 to 20 s.
@@ -188,17 +194,15 @@ Each ends with the owner's review, in the lab and then in the world.
 - **Scope.** "Lives simulated" can grow forever. Four needs (food, water, rest, safety) to start.
 - **Load time and memory.** Species made only for the day's biomes, and only as the party nears.
 
-## Questions for the owner
+## Decided (2026-12-18)
 
-1. **Time of day:** (a) the journey is one day, dawn to dusk, with a camp at night; (b) the wall
-   follows the room's clock; (c) none for now, animals on a hidden clock. I suggest (a): it suits
-   the journey's length, gives animals dawn and dusk, and night scenes later.
-2. **Seasons:** (a) each world has a season (from the real date, or by chance); (b) none for now;
-   migrations are just herds on the move. I suggest (b) for now.
-3. **Which animals:** (a) Earth's, by zone (the cast above); (b) invented ones in the world's
-   style; (c) mostly Earth's, with a few invented ones in each world. I suggest (c).
-4. **Hunts on screen:** (a) the chase and the catch, then feeding, as in a documentary; (b) the
-   chase, with the catch out of sight; (c) no kills.
-5. **The party:** watchers only, hunters too, or also in danger (hurt, chased, losing things).
-6. **Fantastic creatures:** which of the ideas above, or others, and how rare.
-7. **Where to start:** F1, the sky and water (I suggest this), or straight to a herd (F2).
+1. **Time of day:** the journey is one day, dawn to dusk.
+2. **Seasons:** none for now.
+3. **Which animals:** mostly Earth's, with a few invented ones in each world.
+4. **Hunts:** shown through the catch, then the feeding, as in a documentary.
+5. **The party:** watches only, for now.
+6. **Fantastic creatures:** later.
+7. **Where to start:** on land, with one herd. Birds and water life were first in the proposal
+   because they are cheap and touch nothing, but they leave the real unknowns untested (animals
+   on slopes, behind trees, in herds, reacting to the party, readable at a few pixels), and they
+   prove the populations and plans no better than a herd does.
