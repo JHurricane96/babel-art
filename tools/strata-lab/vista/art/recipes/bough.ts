@@ -161,13 +161,13 @@ const LOOKS: Record<string, Look> = {
   shrub2: { leaf: "#4d7a30", bark: "greybark", aspect: 1.6, sprigs: [4, 3, 3, 6], drips: [1, 2, 2, 3], under: 0.36, air: false, dab: "fine", holes: 40, barkLight: 0.5 },
   // (Bush species, 17 Dec: each its own build, leaf and colours. See BUILD.)
   gorse: { leaf: "#38562a", bark: "greybark", aspect: 2.1, sprigs: [6, 4, 3.5, 8], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "needle", holes: 60, lift: 0.2, bloom: "#f2c81c", barkLight: 0.5, thin: true },
-  mastic: { leaf: "#46592f", bark: "cane", aspect: 2.4, sprigs: [2, 2, 2, 4], drips: [1, 2, 2, 3], under: 0.3, air: false, holes: 90, lift: 0.3, bloom: "#b4322a", shadeDeep: 1, barkLight: 0.6, thin: true },
+  mastic: { leaf: "#46592f", bark: "cane", aspect: 2.4, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: false, dab: "fine", holes: 30, lift: 0.3, bloom: "#b4322a", shadeDeep: 1, barkLight: 0.6, thin: true },
   lavender: { leaf: "#8d9b84", bark: "sagestem", aspect: 2.2, sprigs: [3, 3, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "fine", holes: 60, lift: 0.3, bloom: "#8a6ad0", shadeDeep: 1, open: true, barkLight: 0.9},
-  rabbitbrush: { leaf: "#94a070", bark: "thornbark", aspect: 1.9, sprigs: [4, 3, 3, 6], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "fine", holes: 40, lift: 0.3, bloom: "#ecc22c", shadeDeep: 1, barkLight: 0.8, thin: true },
+  rabbitbrush: { leaf: "#94a070", bark: "sagestem", aspect: 1.9, sprigs: [4, 3, 3, 6], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "fine", holes: 40, lift: 0.3, bloom: "#ecc22c", shadeDeep: 1, barkLight: 0.8, thin: true },
   thornbush: { leaf: "#74865a", bark: "thornbark", aspect: 2.0, sprigs: [1, 2, 1.5, 3], drips: [0, 1, 1, 2], under: 0.25, air: true, dab: "fine", holes: 6, lift: 0.3, barkLight: 0.9 },
-  "dwarf-birch": { leaf: "#6a8a3a", bark: "darktwig", aspect: 2.6, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, holes: 160, lift: 0.25, barkLight: 0.7 },
+  "dwarf-birch": { leaf: "#607e38", bark: "darktwig", aspect: 2.6, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: true, up: true, holes: 6, lift: 0.25, barkLight: 0.7 },
   "mountain-pine": { leaf: "#2c4a30", bark: "pinebark", aspect: 2.3, sprigs: [5, 4, 3, 6.5], drips: [0, 1, 1, 2], under: 0.35, air: false, up: true, dab: "needle", holes: 40, lift: 0.26, barkLight: 0.6 },
-  bramble: { leaf: "#33582a", bark: "cane", aspect: 2.5, sprigs: [2, 3, 2, 4.5], drips: [1, 2, 2, 3.5], under: 0.35, air: false, holes: 140, bloom: "#f4e4ec", barkLight: 0.8, thin: true },
+  bramble: { leaf: "#33582a", bark: "cane", aspect: 2.5, sprigs: [2, 3, 2, 4.5], drips: [1, 2, 2, 3.5], under: 0.35, air: false, holes: 140, bloom: "#ecd6de", barkLight: 0.8, thin: true },
   lantana: { leaf: "#4c8636", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [1, 2, 2, 3], under: 0.4, air: false, dab: "broad", holes: 60, bloom: "#f2743c", barkLight: 0.5, thin: true },
   aroid: { leaf: "#3f8a3a", bark: "stemgreen", aspect: 2.2, sprigs: [0, 0, 1, 1], drips: [0, 0, 1, 1], under: 0.3, air: false, lift: 0.3, barkLight: 0.85 },
   // (Kinds built of fronds, or of wood alone.)
@@ -1020,36 +1020,119 @@ const BUILD: Record<string, (k: Kit) => void> = {
   // silver leaves; the sprays close into a ragged cap, wider than it is tall.
   sage: (k) => bushy(k, { stems: [5, 2], wide: [0.62, 0.14], tall: [0.64, 0.08], n: [34, 6], w: [0.1, 0.05], rmin: 0.3, tw: 1.5, sit: false, fill: 4, twigs: false, spread: 1.4 }),
   // ---- Bush species (17 Dec) ----
-  // Gorse: two or three upright clumps run together, each a mass of spines standing up and out,
-  // so the outline is all points; yellow pea-flowers in bunches along the tops of its shoots.
+  // Gorse: a dark spiny bush of upright shoots of many heights standing out of a low body; the
+  // yellow flower packed along the upper part of the shoots.
   gorse(k) {
-    const { R, variant } = k,
-      side = R() < 0.5 ? -1 : 1,
-      lobes = [
-        { dx: -side * (0.1 + 0.08 * R()), wide: 0.4 + 0.08 * R(), tall: 0.86 + 0.06 * R() },
-        { dx: side * (0.36 + 0.1 * R()), wide: 0.3 + 0.06 * R(), tall: 0.56 + 0.14 * R() },
-      ];
-    if (R() < 0.6) lobes.push({ dx: -side * (0.5 + 0.08 * R()), wide: 0.2 + 0.06 * R(), tall: 0.36 + 0.12 * R() });
-    for (const L of lobes) {
-      const i0 = k.boughs.length;
-      bushy(k, { stems: [0, 0], wide: [L.wide, 0], tall: [L.tall, 0], n: [Math.round(46 * (0.4 + 0.6 * L.tall)), 8], w: [0.055, 0.03], flat: 1.3, rmin: 0.25, fill: 4, twigs: false, tilt: 0.5, jit: 0.7, spread: 1.3, ground: 0.935, rag: 0.04 }, { dx: L.dx, s: 1 });
-      onTops(k, i0, [0.42, 0.32, 0.24][variant % 3], [4, 4], [1.15, 0.5], 1, undefined, true);
+    const { R, H, cx, curve, at, bough, bloom, variant } = k,
+      u = H / 128,
+      wide = 0.56 + 0.1 * R(),
+      lean = (R() - 0.5) * 0.24,
+      // (How much of it is in flower: the three drawings differ, from a blaze to a few candles.)
+      share = [1, 0.72, 0.45][variant % 3];
+    // (Its foot: a low dark body of the same spiny leaf, shut to the ground, that the shoots
+    // stand out of. None of them comes from the ground on a bare leg.)
+    bushy(k, { stems: [0, 0], wide: [wide * 0.92, 0], tall: [0.4 + 0.06 * R(), 0], n: [22, 5], w: [0.06, 0.03], flat: 1.3, rmin: 0.25, fill: 4, twigs: false, tilt: 0.5, jit: 0.7, spread: 1.35, ground: 0.935, rag: 0.04 });
+    const n = 13 + Math.floor(R() * 4);
+    for (let i = 0; i < n; i++) {
+      // (Two ranks: the back one tall, the front one about half its height and in front of it,
+      // so the bush is spires at the top and solid below. No two of a height.)
+      const front = i % 3 === 1,
+        a = ((i + 0.5 + 0.7 * (R() - 0.5)) / n - 0.5) * 2,
+        out = Math.abs(a),
+        p0: P2 = [cx + a * wide * 0.62 * H, H * (0.95 - (front ? 0.1 + 0.1 * R() : 0.2 + 0.14 * R()) * (1 - 0.5 * out))],
+        len = (front ? 0.3 + 0.2 * R() : 0.48 + 0.3 * R()) * H * (1 - 0.42 * out * out),
+        ang = a * 0.62 + lean + (R() - 0.5) * 0.22,
+        bow = (R() - 0.5) * 0.12 * len,
+        p1: P2 = [p0[0] + Math.sin(ang) * len, p0[1] - Math.cos(ang) * len],
+        c: P2 = [(p0[0] + p1[0]) / 2 + bow, (p0[1] + p1[1]) / 2],
+        z = front ? 0.5 + 0.3 * R() : -0.6 + 0.4 * R(),
+        w0 = (0.062 + 0.02 * R()) * H * (front ? 0.9 : 1),
+        fl = R() < share,
+        t0 = 0.22 + 0.3 * R();
+      curve(p0, c, at(p0, c, p1, 0.85), 4, 0.9 * u, 0.5 * u, z - 0.05);
+      // (The shoot: short spiny sprays close up its length, each a little smaller than the one
+      // under it, the last a point.)
+      const m = Math.max(4, Math.round(len / (0.045 * H)));
+      for (let j = 0; j <= m; j++) {
+        const t = j / m,
+          q = at(p0, c, p1, t),
+          w = w0 * (1 - 0.62 * t);
+        bough(q[0] + (j % 2 ? 1 : -1) * w * 0.22 * (j < m ? 1 : 0), q[1], z + 0.01 * j, ang * 0.5 + (j % 2 ? 0.35 : -0.35), w, w * (0.62 + 0.2 * R()));
+      }
+      if (!fl) continue;
+      // (Flower: packed along the shoot's upper part, thick as the shoot, the leaf showing
+      // through between. Not specks all over the bush.)
+      for (let t = t0; t <= 0.98; t += (1.25 * u) / len) {
+        const q = at(p0, c, p1, t),
+          w = w0 * (1 - 0.62 * t) * 0.8,
+          // (Thin where it starts, thick by a third of the way up.)
+          full = Math.min(1, (t - t0) / 0.18 + 0.35);
+        for (let j = 0; j < 2; j++) if (R() < 0.8 * full) bloom(q[0] + (R() - 0.5) * 2 * w * full, q[1] + (R() - 0.5) * 2 * u, (1.15 + 0.7 * R()) * u, true);
+      }
     }
   },
-  // Mastic: dense dark domes of leathery leaves, two or three grown into one, shut to the ground;
-  // small bunches of red berries.
+  // Mastic: an old evergreen, wider than tall: a dense dark roof of small leathery leaves that
+  // comes down to the ground at its sides, and under its middle, in shade, the short crooked
+  // stems that carry it; red berries in a few tight bunches.
   mastic(k) {
-    const { R, variant } = k,
+    const { R, H, cx, curve, bough, bloom, variant } = k,
+      u = H / 128,
       side = R() < 0.5 ? -1 : 1,
-      lobes = [
-        { dx: -side * (0.12 + 0.08 * R()), wide: 0.52 + 0.08 * R(), tall: 0.82 + 0.06 * R() },
-        { dx: side * (0.42 + 0.1 * R()), wide: 0.36 + 0.07 * R(), tall: 0.54 + 0.12 * R() },
-      ];
-    if (R() < 0.5) lobes.push({ dx: -side * (0.58 + 0.08 * R()), wide: 0.24 + 0.06 * R(), tall: 0.34 + 0.1 * R() });
-    for (const L of lobes) {
-      const i0 = k.boughs.length;
-      bushy(k, { stems: [0, 0], wide: [L.wide, 0], tall: [L.tall, 0], n: [Math.round(34 * (0.45 + 0.55 * L.tall)), 8], w: [0.12, 0.05], rmin: 0.2, fill: 5, twigs: false, jit: 0.5, ground: 0.935, rag: 0.035 }, { dx: L.dx, s: 1 });
-      onTops(k, i0, [0.36, 0.27, 0.2][variant % 3], [4, 4], [1.1, 0.4], 0.7, undefined, true);
+      dx = -side * (0.08 + 0.06 * R()),
+      wide = 0.74 + 0.1 * R(),
+      tall = 0.84 + 0.06 * R(),
+      tw = (0.02 + 0.005 * R()) * H,
+      x0 = cx + dx * H,
+      on = (a: number, r: number): P2 => [x0 + Math.sin(a) * wide * H * r, H * 0.95 - Math.cos(a) * tall * H * r],
+      i0 = k.boughs.length;
+    // (Stems: four to six from a foot a hand wide, crooked, forking once, into the roof.)
+    for (let i = 0, ns = 4 + Math.floor(R() * 3); i < ns; i++) {
+      const a = ((i + 0.5 + 0.4 * (R() - 0.5)) / ns - 0.5) * 2 * 0.95,
+        foot: P2 = [x0 + a * 0.1 * H, H * 0.95 + tw],
+        elbow = on(a * 0.8 + (R() - 0.5) * 0.3, 0.22 + 0.08 * R()),
+        end = on(a + (R() - 0.5) * 0.2, 0.5 + 0.1 * R());
+      curve(foot, [foot[0] + (R() - 0.5) * 0.06 * H, (foot[1] + elbow[1]) / 2], elbow, 4, tw * (1.1 - 0.2 * Math.abs(a)), tw * 0.75, -6 + 0.1 * i);
+      curve(elbow, [(elbow[0] + end[0]) / 2 + (R() - 0.5) * 0.08 * H, (elbow[1] + end[1]) / 2], end, 4, tw * 0.75, tw * 0.4, -6 + 0.1 * i);
+      const e2 = on(a * 0.5 + (R() - 0.5) * 0.5, 0.5 + 0.1 * R());
+      curve(elbow, [(elbow[0] + e2[0]) / 2, (elbow[1] + e2[1]) / 2 + 0.02 * H], e2, 3, tw * 0.6, tw * 0.35, -6 + 0.1 * i);
+    }
+    // (The roof: sprays in three shells, the outer in front at the sides and coming to the
+    // ground there, the inner behind and in shade; none below a third of its height in the
+    // middle, where the stems show. Tilted every way: no one arc repeated.)
+    // (Behind them a solid body in shade, in two rings, so no daylight shows through the roof:
+    // it is dense, with one dark hollow low in the middle.)
+    for (const [r, m] of [[0.56, 7], [0.78, 10]] as const)
+      for (let i = 0; i < m; i++) {
+        const a = ((i + 0.5) / m - 0.5) * 2 * 1.42,
+          q = on(a, r);
+        bough(q[0], Math.min(q[1], H * 0.9), -3 - r, a * 0.45, (wide * H * r * 2.6) / m + 0.04 * H, tall * H * 0.17);
+      }
+    const n = 58 + Math.floor(R() * 8);
+    for (let i = 0; i < n; i++) {
+      const a = ((i + R()) / n - 0.5) * 2 * 1.5,
+        out = Math.abs(a) / 1.5,
+        shell = i % 3,
+        r = shell === 0 ? 0.88 + 0.12 * R() : shell === 1 ? 0.66 + 0.18 * R() : Math.max(0.44 + 0.16 * R(), out * 0.9),
+        q = on(a, r),
+        w = (0.07 + 0.04 * R()) * H * (0.8 + 0.3 * r);
+      bough(q[0], Math.min(q[1], H * (0.93 - 0.03 * R() * R())), (shell === 2 ? -1.2 : 1 - r) + 0.4 * (R() - 0.5), a * 0.5 + (R() - 0.5) * 0.9, w, w * (0.55 + 0.2 * R()));
+    }
+    // (A second, lower mound grown into its side.)
+    bushy(k, { stems: [0, 0], wide: [0.34 + 0.07 * R(), 0], tall: [0.46 + 0.12 * R(), 0], n: [16, 4], w: [0.1, 0.045], rmin: 0.2, fill: 4, twigs: false, jit: 0.9, ground: 0.935, rag: 0.035 }, { dx: dx + side * (wide * 0.72 + 0.06 * R()), s: 1 });
+    // (Berries: a few bunches, each a dozen close together on a spray that faces the viewer.)
+    const want = [7, 5, 3][variant % 3] + Math.floor(R() * 2),
+      sites: P2[] = [];
+    for (let tries = 0; tries < 200 && sites.length < want; tries++) {
+      const b = k.boughs[i0 + Math.floor(R() * (k.boughs.length - i0))];
+      if (b.z < -0.6 || sites.some((h) => Math.hypot(h[0] - b.x, h[1] - b.y) < 26 * u)) continue;
+      sites.push([b.x, b.y]);
+      const bx = b.x + (R() - 0.5) * b.w,
+        by = b.y - b.h * 0.1;
+      for (let j = 0, m = 8 + Math.floor(R() * 5); j < m; j++) {
+        const ang = R() * Math.PI * 2,
+          d = Math.sqrt(R()) * 3.6 * u;
+        bloom(bx + Math.cos(ang) * d * 1.2, by + Math.sin(ang) * d * 0.75, (0.85 + 0.35 * R()) * u, true);
+      }
     }
   },
   // Lavender: a low grey-green cushion, and standing out of it all over, on bare thin stalks of
@@ -1088,21 +1171,49 @@ const BUILD: Record<string, (k: Kit) => void> = {
       }
     }
   },
-  // Rabbitbrush: a round pale head of fine standing sprays, shut to the ground, a smaller head
-  // grown into its side; flat bunches of yellow flower on the tops of its shoots.
+  // Rabbitbrush: a broom of many slender pale stems from one narrow foot, bare below and close
+  // with narrow leaf above, ending on a dome; a flat head of yellow flower on the ends of the stems.
   rabbitbrush(k) {
-    const { R, H, cx, variant } = k,
-      side = R() < 0.5 ? -1 : 1,
-      lobes = [
-        { dx: -side * (0.1 + 0.06 * R()), wide: 0.48 + 0.08 * R(), tall: 0.86 + 0.05 * R(), n: 44 },
-        { dx: side * (0.3 + 0.08 * R()), wide: 0.34 + 0.06 * R(), tall: 0.58 + 0.14 * R(), n: 22 },
-      ];
-    for (const L of lobes) {
-      const i0 = k.boughs.length,
-        x0 = cx + L.dx * H;
-      bushy(k, { stems: [0, 0], wide: [L.wide, 0], tall: [L.tall, 0], n: [L.n, 6], w: [0.06, 0.03], flat: 1.35, rmin: 0.22, fill: 5, twigs: false, spread: 1.4, tilt: 0.3, jit: 0.55, ground: 0.935, rag: 0.035 }, { dx: L.dx, s: 1 });
-      onTops(k, i0, [0.9, 0.55, 0.28][variant % 3], [4, 3], [1.2, 0.5], 1, (b) => Math.hypot((b.x - x0) / (L.wide * H), (H * 0.95 - b.y) / (L.tall * H)) > 0.6 && b.y < H * 0.95 - L.tall * H * 0.42, true);
+    const { R, H, cx, curve, at, bough, bloom, variant } = k,
+      u = H / 128,
+      wide = 0.5 + 0.1 * R(),
+      top = H * (0.1 + 0.06 * R()),
+      lean = (R() - 0.5) * 0.16,
+      share = [0.95, 0.7, 0.42][variant % 3],
+      n = 24 + Math.floor(R() * 7);
+    for (let i = 0; i < n; i++) {
+      // (Each stem from the one narrow foot, nearly straight, bowing out a little: a broom
+      // standing on its handle. Every third is short and in front, so the middle is full; the
+      // long ones end on a dome.)
+      const short = i % 3 === 1,
+        a = ((i + 0.5 + 0.6 * (R() - 0.5)) / n - 0.5) * 2,
+        out = Math.abs(a),
+        foot: P2 = [cx + a * 0.11 * H, H * 0.95],
+        k1 = short ? 0.45 + 0.3 * R() : 0.86 + 0.14 * R(),
+        tip: P2 = [cx + (a * wide * (0.92 + 0.16 * R()) + lean * k1) * H * k1, H * 0.95 - (H * 0.95 - top) * Math.sqrt(1 - 0.62 * a * a) * k1],
+        c: P2 = [foot[0] + (tip[0] - foot[0]) * 0.62, foot[1] + (tip[1] - foot[1]) * 0.38],
+        z = short ? 0.6 + 0.3 * R() : (i % 2 ? 0.2 : -0.5) + 0.2 * R(),
+        len = Math.hypot(tip[0] - foot[0], tip[1] - foot[1]),
+        ang = Math.atan2(tip[0] - c[0], c[1] - tip[1]);
+      curve(foot, c, at(foot, c, tip, 0.92), 6, 0.85 * u, 0.5 * u, z - 0.05);
+      // (Narrow leaf close up the stem's upper part, thinning downward to nothing: the lower
+      // third of the bush is its bare pale stems.)
+      for (let t = 1, j = 0; t > (short ? 0.5 : 0.56) + 0.1 * R(); t -= (0.05 * H) / len, j++) {
+        const q = at(foot, c, tip, t),
+          w = (0.03 + 0.012 * R()) * H * (0.6 + 0.6 * t);
+        bough(q[0] + (j % 2 ? 1 : -1) * 0.006 * H, q[1], z + 0.01 * j, ang * 0.6, w, w * (0.9 + 0.3 * R()));
+      }
+      // (Flower: one flat-topped head on the end of the stem, a few florets wide.)
+      if (R() < share) {
+        const hw = (3.2 + 1.8 * R()) * u;
+        for (let j = 0, m = 8 + Math.floor(R() * 4); j < m; j++) {
+          const fx = (j / (m - 1) - 0.5) * 2;
+          bloom(tip[0] + fx * hw, tip[1] - (2.0 - 1.6 * fx * fx) * u * (j % 2 ? 1 : 0.2) + (R() - 0.5) * 0.8 * u, (1.25 + 0.5 * R()) * u);
+        }
+      }
     }
+    // (And low sprays at the foot, each side: it sits on the ground.)
+    for (const sd of [-1, 1]) bough(cx + sd * (0.1 + 0.05 * R()) * H, H * (0.925 + 0.01 * R()), 0.9, sd * 0.3, 0.07 * H, 0.03 * H);
   },
   // A thornbush: many thin pale crooked stems from a wide foot, forking low, opening like a vase
   // to a flat roof of small leaves much wider than it is tall, with sprays down its flanks to
@@ -1173,135 +1284,193 @@ const BUILD: Record<string, (k: Kit) => void> = {
       }
     }
   },
-  // Dwarf birch: a low mat of small round leaves, two or three mounds run together, wider than
-  // tall; short wiry shoots stand out of it all over, leafy to their tips.
+  // Dwarf birch: a low open shrub, wider than tall: dark wiry branches spread from the foot and
+  // turn up, crooked, with short twigs each side; small round leaves in little bunches on the
+  // twigs, the ground seen between.
   "dwarf-birch"(k) {
     const { R, H, cx, curve, at, bough } = k,
-      tw = (0.008 + 0.002 * R()) * H,
-      side = R() < 0.5 ? -1 : 1,
-      lobes = [
-        { dx: -side * (0.1 + 0.1 * R()), wide: 0.6 + 0.1 * R(), tall: 0.6 + 0.1 * R(), n: 40 },
-        { dx: side * (0.48 + 0.12 * R()), wide: 0.4 + 0.08 * R(), tall: 0.38 + 0.12 * R(), n: 20 },
-      ];
-    if (R() < 0.6) lobes.push({ dx: -side * (0.66 + 0.08 * R()), wide: 0.26 + 0.06 * R(), tall: 0.26 + 0.08 * R(), n: 12 });
-    for (const L of lobes) {
-      bushy(k, { stems: [0, 0], wide: [L.wide, 0], tall: [L.tall, 0], n: [L.n, 6], w: [0.05, 0.025], rmin: 0.25, fill: 5, twigs: false, tilt: 0.4, jit: 0.9, flat: 1.15, ground: 0.935, rag: 0.035 }, { dx: L.dx, s: 1 });
-      // (Shoots: short wiry twigs standing out of the mat, each from inside it, small round
-      // leaves close along it to its tip. None comes from the ground on a bare leg.)
-      const x0 = cx + L.dx * H;
-      for (let i = 0, m = Math.round(L.n / 5) + Math.floor(R() * 3); i < m; i++) {
-        const a = (R() - 0.5) * 2 * 1.0,
-          r0 = 0.7 + 0.2 * R(),
-          p0: P2 = [x0 + Math.sin(a) * L.wide * H * r0, H * 0.95 - Math.cos(a) * L.tall * H * r0],
-          len = (0.09 + 0.13 * R()) * H,
-          ang = a * 0.7 + (R() - 0.5) * 0.5,
-          p1: P2 = [p0[0] + Math.sin(ang) * len, p0[1] - Math.cos(ang) * len],
-          c: P2 = [(p0[0] + p1[0]) / 2 + (R() - 0.5) * 0.03 * H, (p0[1] + p1[1]) / 2],
-          z = 0.3 + 0.5 * R();
-        // (The twig stops short of its last leaves: run to the tip it shows as a dark pixel on top.)
-        curve(p0, c, at(p0, c, p1, 0.8), 3, tw, tw * 0.6, z - 0.05);
-        for (let t = 0.3, j = 0; t <= 1.01; t += 0.235, j++) {
-          const q = at(p0, c, p1, Math.min(1, t)),
-            w = (0.034 + 0.016 * R()) * H * (1.1 - 0.25 * t);
-          bough(q[0] + (j % 2 ? 1 : -1) * 0.008 * H * (t < 0.99 ? 1 : 0), q[1] - 0.004 * H, z + 0.02 * j, ang * 0.3, w, w * (0.6 + 0.15 * R()));
+      u = H / 128,
+      tw = (0.011 + 0.003 * R()) * H,
+      ns = 7 + Math.floor(R() * 3),
+      lean = (R() - 0.5) * 0.3,
+      // (A few small round leaves on a twig's end, and the twig a hair behind them.)
+      tuft = (q: P2, z: number, k1 = 1) => {
+        const w = (0.04 + 0.016 * R()) * H * k1;
+        bough(q[0], q[1] - 0.006 * H, z, (R() - 0.5) * 0.5, w, w * (0.62 + 0.14 * R()));
+      };
+    for (let i = 0; i < ns; i++) {
+      // (Each branch out from the foot and low, then turning up: crooked, in two or three
+      // bends. The outer ones lie along the ground before they rise.)
+      const a = ((i + 0.5 + 0.5 * (R() - 0.5)) / ns - 0.5) * 2,
+        out = Math.abs(a),
+        foot: P2 = [cx + a * 0.34 * H, H * 0.95 + tw],
+        end: P2 = [cx + (a * (0.84 + 0.16 * R()) + lean * (1 - out)) * H, H * (0.2 + 0.4 * out * out + 0.16 * R())],
+        elbow: P2 = [cx + (a * (0.62 + 0.1 * R()) + (R() - 0.5) * 0.14) * H, H * (0.95 - (0.1 + 0.2 * R()) * (1 - 0.6 * out))],
+        c1: P2 = [(foot[0] + elbow[0]) / 2 + (R() - 0.5) * 0.06 * H, Math.min(H * 0.95, (foot[1] + elbow[1]) / 2 + 0.05 * H * out)],
+        c2: P2 = [elbow[0] + (end[0] - elbow[0]) * (0.7 - 0.3 * out) + (R() - 0.5) * 0.1 * H, elbow[1] + (end[1] - elbow[1]) * (0.25 + 0.3 * out)],
+        z = (i % 2 ? 0.5 : -0.5) * (0.4 + 0.6 * R());
+      curve(foot, c1, elbow, 5, tw * (1.2 - 0.3 * out), tw * 0.8, -6 + 0.1 * i);
+      curve(elbow, c2, end, 6, tw * 0.8, tw * 0.4, -6 + 0.1 * i);
+      tuft(end, z);
+      // (Twigs: by turns each side all along the branch, short, each bent once, each with leaf
+      // at its end and one tuft half way; longer low down, where they reach up into the gaps.)
+      for (let t = 0.12 + 0.08 * R(), j = 0; t < 0.97; t += 0.1 + 0.05 * R(), j++) {
+        const o = at(elbow, c2, end, t),
+          sd = (j % 2 ? 1 : -1) * (a < 0 ? -1 : 1),
+          len = (0.2 - 0.1 * t + 0.08 * R()) * H,
+          ang = a * 0.5 + sd * (0.5 + 0.4 * R()),
+          te: P2 = [o[0] + Math.sin(ang) * len, Math.max(H * 0.06, o[1] - Math.abs(Math.cos(ang)) * len - 0.02 * H)],
+          m: P2 = [(o[0] + te[0]) / 2 + sd * 0.03 * H, (o[1] + te[1]) / 2 + 0.015 * H],
+          zz = z + (R() - 0.5) * 0.8;
+        curve(o, m, te, 3, Math.max(tw * 0.5, 0.7 * u), Math.max(tw * 0.3, 0.55 * u), zz - 0.05);
+        tuft(te, zz);
+        tuft(at(o, m, te, 0.5 + 0.15 * R()), zz + 0.02, 0.8);
+      }
+      // (And on the lower branch, twigs straight up into the bush's middle.)
+      for (let j = 0, m2 = 2 + Math.floor(R() * 2); j < m2; j++) {
+        const o = at(foot, c1, elbow, 0.35 + 0.6 * R()),
+          te: P2 = [o[0] + (R() - 0.5) * 0.16 * H, o[1] - (0.12 + 0.22 * R()) * H * (1 - 0.4 * out)],
+          m: P2 = [(o[0] + te[0]) / 2 + (R() - 0.5) * 0.05 * H, (o[1] + te[1]) / 2];
+        curve(o, m, te, 3, Math.max(tw * 0.5, 0.7 * u), Math.max(tw * 0.3, 0.55 * u), 0.6);
+        tuft(te, 0.7 + 0.2 * R());
+        tuft(at(o, m, te, 0.55), 0.65, 0.8);
+      }
+    }
+  },
+  // A mountain pine: wider than tall, on several stems that lie out along the ground and turn up
+  // like hooks, the bark seen on the bends; upright brushes of dark needles up each risen stem
+  // and on short shoots off it, so the top is a row of brushes of uneven height.
+  "mountain-pine"(k) {
+    const { R, H, cx, curve, at, bough } = k,
+      u = H / 128,
+      tw = (0.024 + 0.006 * R()) * H,
+      ns = 5 + Math.floor(R() * 3),
+      lean = (R() - 0.5) * 0.2,
+      // (A brush: needles standing round a shoot's end, taller than wide.)
+      brush = (q: P2, z: number, k1 = 1, tilt = 0) => {
+        const w = (0.05 + 0.016 * R()) * H * k1;
+        bough(q[0], q[1] - w * 0.7, z, tilt, w, w * (1.4 + 0.4 * R()));
+      };
+    // (A dark body low in the middle, so no daylight shows between the stems' feet.)
+    bushy(k, { stems: [0, 0], wide: [0.5 + 0.06 * R(), 0], tall: [0.4 + 0.06 * R(), 0], n: [16, 4], w: [0.075, 0.03], flat: 1.25, rmin: 0.25, fill: 5, core: true, twigs: false, tilt: -0.3, jit: 0.6, spread: 1.35, ground: 0.935, rag: 0.035 });
+    for (let i = 0; i < ns; i++) {
+      // (Each stem out along the ground, then turning up like a hook to stand: the outer ones
+      // lie longest and stand shortest. Bark shows on the bend; the needles are on the risen part.)
+      const a = ((i + 0.5 + 0.5 * (R() - 0.5)) / ns - 0.5) * 2,
+        out = Math.abs(a),
+        foot: P2 = [cx + a * 0.26 * H, H * 0.95 + tw * 0.5],
+        end: P2 = [cx + (a * (0.82 + 0.14 * R()) + lean * (1 - out)) * H, H * (0.12 + 0.3 * out * out + 0.14 * R())],
+        c: P2 = [cx + a * (0.9 + 0.2 * R()) * H * (0.35 + 0.65 * out), H * (0.97 - 0.12 * (1 - out))],
+        z = (i % 2 ? 0.5 : -0.5) * (0.3 + 0.7 * R()) + 0.3 * (1 - out);
+      curve(foot, c, end, 10, tw * (1.1 - 0.25 * out), tw * 0.35, -6 + 0.1 * i);
+      brush(end, z + 0.1, 1.1);
+      // (Up the risen part: brushes close on the stem, and short shoots off it each side that
+      // turn up to a brush of their own.)
+      for (let t = 0.42 + 0.08 * R(), j = 0; t < 0.99; t += 0.1 + 0.04 * R(), j++) {
+        const o = at(foot, c, end, t);
+        brush([o[0] + (j % 2 ? 1 : -1) * 0.012 * H, o[1]], z + 0.01 * j, 0.95);
+        if (j % 2 === 0 || R() < 0.4) {
+          const sd = (j % 4 < 2 ? 1 : -1) * (R() < 0.85 ? 1 : -1),
+            len = (0.09 + 0.09 * R()) * H * (1.2 - 0.5 * t),
+            te: P2 = [o[0] + sd * len * 0.8, o[1] - len * (0.7 + 0.4 * R())],
+            m: P2 = [o[0] + sd * len * 0.75, o[1] - len * 0.1];
+          curve(o, m, te, 3, tw * 0.4, tw * 0.25, z - 0.3);
+          brush(te, z + (R() - 0.5) * 0.6, 0.9, sd * 0.15);
+          brush(at(o, m, te, 0.6), z - 0.1, 0.8, sd * 0.3);
         }
       }
     }
   },
-  // A mountain pine: one low dark mass wider than tall, two or three mounds grown together, its
-  // shoots all swept upward; the top a row of blunt shoot tips of uneven height. No stem shows.
-  "mountain-pine"(k) {
-    const { R, H, cx, bough } = k,
-      side = R() < 0.5 ? -1 : 1,
-      lobes = [
-        { dx: -side * (0.1 + 0.08 * R()), wide: 0.56 + 0.08 * R(), tall: 0.72 + 0.08 * R(), n: 40 },
-        { dx: side * (0.42 + 0.1 * R()), wide: 0.36 + 0.07 * R(), tall: 0.46 + 0.14 * R(), n: 22 },
-      ];
-    if (R() < 0.55) lobes.push({ dx: -side * (0.6 + 0.08 * R()), wide: 0.26 + 0.06 * R(), tall: 0.3 + 0.1 * R(), n: 12 });
-    for (const L of lobes) {
-      bushy(k, { stems: [0, 0], wide: [L.wide, 0], tall: [L.tall, 0], n: [L.n, 6], w: [0.075, 0.035], flat: 1.25, rmin: 0.25, fill: 5, twigs: false, tilt: -0.3, jit: 0.6, spread: 1.35, ground: 0.935, rag: 0.035 }, { dx: L.dx, s: 1 });
-      // (Shoot tips: small upright tufts half sunk in the mound's top edge, some standing a
-      // little prouder than others. Sunk in it, none has a stalk to stand on.)
-      for (let i = 0, m = Math.round(L.wide * 16) + Math.floor(R() * 3); i < m; i++) {
-        const a = ((i + R()) / m - 0.5) * 2 * 1.05,
-          r = 0.9 + 0.12 * R() * R(),
-          w = (0.045 + 0.02 * R()) * H;
-        bough(cx + L.dx * H + Math.sin(a) * L.wide * H * r, H * 0.95 - Math.cos(a) * L.tall * H * r, 0.2 + 0.5 * R(), a * 0.35, w, w * (1.15 + 0.35 * R()));
-      }
-    }
-  },
-  // A bramble: a heap of leaves, and out of it canes that rise a little, arch over and come
-  // down to the ground beyond it, leafy all along; white flowers in bunches.
+  // A bramble: a low thicket, wider than tall, and standing out of it long canes that rise, arch
+  // over and hang their tips, leaves in ones and twos along them with the cane seen between;
+  // small pale flowers in bunches toward the ends of the canes.
   bramble(k) {
     const { R, H, cx, curve, at, bough, bloom, variant } = k,
       u = H / 128,
-      wide = 0.7 + 0.12 * R(),
-      tall = 0.7 + 0.08 * R(),
-      i0 = k.boughs.length;
-    bushy(k, { stems: [0, 0], wide: [wide, 0], tall: [tall, 0], n: [36, 8], w: [0.09, 0.045], rmin: 0.25, fill: 6, twigs: false, jit: 0.7, ground: 0.935, rag: 0.02 });
-    const nc = 4 + Math.floor(R() * 3),
-      flowers = [0.6, 0.38, 0.2][variant % 3],
+      side = R() < 0.5 ? -1 : 1,
+      wide = 0.6 + 0.1 * R(),
+      tall = 0.4 + 0.08 * R(),
+      flowers = [0.75, 0.5, 0.25][variant % 3],
       bunch = (x: number, y: number) => {
-        for (let j = 0, m = 2 + Math.floor(R() * 3); j < m; j++) bloom(x + (R() - 0.5) * 6 * u, y + (R() - 0.5) * 4 * u, (1.7 + 0.8 * R()) * u, true);
+        for (let j = 0, m = 3 + Math.floor(R() * 3); j < m; j++) bloom(x + (R() - 0.5) * 5 * u, y + (R() - 0.5) * 3.5 * u, (1.0 + 0.5 * R()) * u);
       };
-    for (let i = i0; i < k.boughs.length; i++) {
-      const b = k.boughs[i];
-      if (b.z >= -1 && R() < flowers * 0.3) bunch(b.x + (R() - 0.5) * b.w, b.y - b.h * 0.3);
-    }
+    // (The thicket: two heaps of different heights run together, shut to the ground.)
+    bushy(k, { stems: [0, 0], wide: [wide, 0], tall: [tall, 0], n: [30, 6], w: [0.085, 0.04], rmin: 0.25, fill: 6, twigs: false, jit: 0.8, ground: 0.935, rag: 0.03 }, { dx: -side * 0.06, s: 1 });
+    bushy(k, { stems: [0, 0], wide: [wide * 0.6, 0], tall: [tall * (0.55 + 0.2 * R()), 0], n: [14, 4], w: [0.08, 0.04], rmin: 0.25, fill: 4, twigs: false, jit: 0.8, ground: 0.935, rag: 0.03 }, { dx: side * (wide * 0.62 + 0.06 * R()), s: 1 });
+    const nc = 7 + Math.floor(R() * 3);
     for (let i = 0; i < nc; i++) {
-      // (From high in the heap: up a little, over, and down a long way out. The first two go one
-      // each way; the rest as they come, some short.)
-      const sd = i === 0 ? -1 : i === 1 ? 1 : R() < 0.5 ? -1 : 1,
-        long = i < 2 ? 1 : 0.45 + 0.5 * R(),
-        // (Low arches from its shoulders, landing just past its edge: a tall hoop standing clear
-        // of the heap with the ground seen under it is a croquet hoop.)
-        p0: P2 = [cx + sd * (0.05 + 0.3 * R()) * wide * H, H * (0.95 - tall * (0.5 + 0.3 * R()))],
-        span = sd * (0.3 + 0.28 * R()) * wide * H * long,
-        rise = (0.04 + 0.1 * R()) * H * long,
-        // (Its end comes down on the heap's flank, not out on the ground: no daylight under it.)
-        p1: P2 = [p0[0] + span, Math.min(H * 0.9, p0[1] + (0.1 + 0.2 * R()) * H)],
-        // (The arch's top a third of the way out; the far side falls steeper.)
-        c: P2 = [p0[0] + span * (0.5 + 0.2 * R()), p0[1] - rise * 2.2],
-        z = i < 3 ? 0.8 : -0.5;
-      curve(p0, c, p1, 12, 1.2 * u, 0.6 * u, z > 0 ? 3 : -1);
-      for (let t = 0.08 + 0.05 * R(), last = false; !last; t += 0.065 + 0.04 * R()) {
-        last = t >= 1;
-        const q = at(p0, c, p1, Math.min(1, t)),
-          q2 = at(p0, c, p1, Math.min(1, t + 0.05)),
-          slope = Math.atan2(q2[1] - q[1], Math.abs(q2[0] - q[0]) + 1e-6) * Math.sign(q2[0] - q[0] || 1);
-        bough(q[0], q[1] - 0.012 * H, z + 0.1 * R(), slope * 0.6, (0.06 + 0.035 * R()) * H, (0.034 + 0.016 * R()) * H);
-        if (R() < flowers * 0.6) bunch(q[0], q[1] - (2 + 3 * R()) * u);
+      // (Each from in the thicket: up, over in a long low arch, and its tip hanging beyond the
+      // thicket's edge or over its flank, short of the ground. They start all across it and go
+      // both ways, crossing; no two tops at one height.)
+      const sd = i % 2 ? 1 : -1,
+        long = i < 2 ? 1 : 0.5 + 0.5 * R(),
+        p0: P2 = [cx + (-side * 0.06 + (-sd * 0.25 + (i < 2 ? 0.1 : 0.6) * (R() - 0.3) * sd) * wide) * H, H * (0.95 - tall * (0.5 + 0.3 * R()))],
+        span = sd * (0.75 + 0.4 * R()) * wide * H * long,
+        top = H * (0.95 - tall - (0.07 + 0.2 * R()) * (0.4 + 0.6 * long)),
+        p1: P2 = [p0[0] + span, Math.min(H * 0.84, top + (0.14 + 0.22 * R()) * H * long)],
+        c: P2 = [p0[0] + span * (0.45 + 0.15 * R()), 2 * top - 0.5 * (p0[1] + p1[1])],
+        z = i % 3 === 2 ? -0.5 : 0.8 + 0.05 * i;
+      curve(p0, c, p1, 14, 1.2 * u, 0.7 * u, z > 0 ? 3 : -1);
+      for (let t = 0.14 + 0.05 * R(), j = 0; t < 1.05; t += (0.075 + 0.035 * R()) / long, j++) {
+        const tt = Math.min(1, t),
+          q = at(p0, c, p1, tt),
+          q2 = at(p0, c, p1, Math.min(1, tt + 0.05)),
+          slope = Math.atan2(q2[1] - q[1], Math.abs(q2[0] - q[0]) + 1e-6) * Math.sign(q2[0] - q[0] || 1),
+          w = (0.036 + 0.018 * R()) * H * (1 - 0.25 * tt),
+          h = w * (0.6 + 0.15 * R());
+        // (By turns over and under the cane and clear of it, so the cane is seen running
+        // between its leaves.)
+        bough(q[0], q[1] + (j % 2 ? 1 : -1) * (h * 0.8 + 0.5 * u), z + 0.1 * R(), slope * 0.6 + (j % 2 ? 0.35 : -0.35), w, h);
+        if (tt > 0.5 && R() < flowers) bunch(q[0] + (R() - 0.5) * 3 * u, q[1] + (j % 2 ? 1 : -1) * (h * 0.8 + 0.5 * u) - 1.5 * u);
       }
     }
   },
-  // Lantana: a round, full bush of broad leaves, a smaller one grown into its side; flat round
-  // heads of orange flower in twos and threes at the ends of some shoots, leaf between.
+  // Lantana: a sprawling bush of broad leaves, a tall mound and a lower one, with long leafy
+  // shoots reaching out of it up and to the sides; on the ends of the shoots, in pairs, flat
+  // round heads of orange flower, each a disc of many small florets.
   lantana(k) {
-    const { R, H, bloom, variant } = k,
+    const { R, H, cx, curve, at, bough, bloom, variant } = k,
       u = H / 128,
       side = R() < 0.5 ? -1 : 1,
-      dx = -side * (0.08 + 0.06 * R()),
-      wide = 0.6 + 0.1 * R(),
-      tall = 0.84 + 0.05 * R(),
-      i0 = k.boughs.length;
-    bushy(k, { stems: [0, 0], wide: [wide, 0], tall: [tall, 0], n: [30, 8], w: [0.12, 0.05], fill: 4, twigs: false, jit: 0.5, ground: 0.935, rag: 0.04 }, { dx, s: 1 });
-    bushy(k, { stems: [0, 0], wide: [wide * 0.55, 0], tall: [tall * 0.55, 0], n: [16, 4], w: [0.1, 0.045], fill: 3, twigs: false, jit: 0.5, ground: 0.935, rag: 0.04 }, { dx: dx + side * (wide * 0.8 + 0.05 * R()), s: 1 });
-    // (Heads at the top of a spray, where the shoot ends: two or three together, of different
-    // sizes, then none for a good way.)
-    const sites: P2[] = [],
-      share = [0.6, 0.4, 0.24][variant % 3];
-    for (let i = i0; i < k.boughs.length; i++) {
-      const b = k.boughs[i];
-      if (b.z < -1 || R() > share) continue;
-      const lx = (R() - 0.5) * 1.0 * b.w,
-        q: P2 = [b.x + lx * Math.cos(b.tilt), b.y + lx * Math.sin(b.tilt) - b.h * (0.3 + 0.3 * R())];
-      if (sites.some((h) => Math.hypot(h[0] - q[0], h[1] - q[1]) < 21 * u)) continue;
-      sites.push(q);
-      for (let j = 0, m = 1 + Math.floor(R() * 3); j < m; j++) {
-        const ang = R() * Math.PI * 2,
-          d = j ? (5 + 2.5 * R()) * u : 0;
-        bloom(q[0] + Math.cos(ang) * d, q[1] + Math.sin(ang) * d * 0.6, (j ? 2.3 + 1.0 * R() : 3.2 + 1.0 * R()) * u, true, 0.72);
+      dx = -side * (0.1 + 0.08 * R()),
+      wide = 0.5 + 0.08 * R(),
+      tall = 0.68 + 0.08 * R(),
+      x0 = cx + dx * H,
+      // (A head: florets packed in a disc wider than tall, domed a little.)
+      head = (x: number, y: number, r: number) => {
+        for (let j = 0, m = Math.round(7 + r * r * 1.1); j < m; j++) {
+          const ang = R() * Math.PI * 2,
+            d = Math.sqrt(R());
+          bloom(x + Math.cos(ang) * d * r, y + Math.sin(ang) * d * r * 0.55 - (1 - d) * 0.3 * r, (0.9 + 0.4 * R()) * u);
+        }
+      };
+    bushy(k, { stems: [0, 0], wide: [wide, 0], tall: [tall, 0], n: [26, 6], w: [0.11, 0.05], fill: 4, twigs: false, jit: 0.8, ground: 0.935, rag: 0.04 }, { dx, s: 1 });
+    bushy(k, { stems: [0, 0], wide: [wide * (0.6 + 0.15 * R()), 0], tall: [tall * (0.45 + 0.2 * R()), 0], n: [14, 4], w: [0.1, 0.045], fill: 3, twigs: false, jit: 0.8, ground: 0.935, rag: 0.04 }, { dx: dx + side * (wide * 0.85 + 0.08 * R()), s: 1 });
+    const ns = [8, 6, 5][variant % 3] + Math.floor(R() * 2);
+    for (let i = 0; i < ns; i++) {
+      // (Shoots: from in the mound, out past its edge by a quarter of its height or more, each
+      // bowing a little under its flower. Spread round it unevenly; no two of a length.)
+      const a = ((i + 0.5 + 0.8 * (R() - 0.5)) / ns - 0.5) * 2 * 1.25,
+        p0: P2 = [x0 + Math.sin(a) * wide * H * 0.6, H * 0.95 - Math.cos(a) * tall * H * 0.6],
+        len = (0.26 + 0.24 * R()) * H + 0.4 * (1 - Math.cos(a)) * wide * H * 0.5,
+        ang = a * 0.95 + (R() - 0.5) * 0.3,
+        p1: P2 = [p0[0] + Math.sin(ang) * len, Math.min(H * 0.86, p0[1] - Math.cos(ang) * len + 0.04 * H * Math.abs(Math.sin(ang)))],
+        c: P2 = [p0[0] + Math.sin(ang) * len * 0.55, p0[1] - Math.cos(ang) * len * 0.62 - 0.03 * H],
+        z = i % 3 === 0 ? -0.4 : 0.7 + 0.05 * i;
+      curve(p0, c, at(p0, c, p1, 0.94), 5, 0.95 * u, 0.6 * u, z - 0.05);
+      // (Leaves in pairs up the shoot, one each side, smaller toward its end.)
+      for (let t = 0.3, j = 0; t < 0.9; t += 0.2, j++) {
+        const q = at(p0, c, p1, t),
+          w = (0.055 + 0.02 * R()) * H * (1.1 - 0.4 * t),
+          nx = Math.cos(ang),
+          ny = Math.sin(ang);
+        for (const sd of [-1, 1]) bough(q[0] + sd * nx * w * 0.8, q[1] + sd * ny * w * 0.8, z + 0.02 * j, ang * 0.3 + sd * 0.5, w, w * (0.55 + 0.1 * R()));
       }
+      // (The heads: two side by side at the shoot's end, one smaller, a small leaf under them.)
+      const r1 = (4.2 + 1.4 * R()) * u;
+      bough(p1[0], p1[1] + 0.012 * H, z + 0.1, ang * 0.3, 0.05 * H, 0.026 * H);
+      head(p1[0] - Math.cos(ang) * r1 * 0.7, p1[1] - 0.02 * H - Math.sin(ang) * r1 * 0.5, r1);
+      if (R() < 0.75) head(p1[0] + Math.cos(ang) * r1 * 0.9, p1[1] - 0.012 * H + Math.sin(ang) * r1 * 0.6, r1 * (0.6 + 0.2 * R()));
     }
   },
   // An aroid (elephant's ear): a clump of long stalks from a foot a hand wide, each carrying

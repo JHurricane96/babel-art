@@ -326,9 +326,12 @@ function paint(blocks: Block[], W: number, H: number, ox: number, seed: number, 
       // (Each face a shade its own: stone is not one colour through.)
       lum += (h3(id[i] * 7.1, Math.round(nx[i] * 9), Math.round(ny[i] * 9), seed) - 0.5) * (st?.facet ?? 0.07);
       if (st?.speck) {
-        const sp = h3(px - ox, py, 3, seed + 77);
-        if (sp < 0.085) lum -= st.speck;
-        else if (sp > 0.94) lum += st.speck * 0.7;
+        // (In drifts, thick here and thin there, as crystals lie in the rock: the same count
+        // everywhere is salt and pepper shaken over it.)
+        const sp = h3(px - ox, py, 3, seed + 77),
+          dr = clamp(noise3((px - ox) / (9 * u), py / (6 * u), 5, seed + 78) * 2.2 - 0.55);
+        if (sp < 0.015 + 0.11 * dr) lum -= st.speck;
+        else if (sp > 0.985 - 0.07 * dr) lum += st.speck * 0.7;
       }
       // Cast shade: toward the light, is something nearer in the way?
       let shaded = false;
@@ -595,7 +598,7 @@ export type Lith = "granite" | "sandstone" | "limestone" | "basalt" | "shale";
 const LITH: Record<Lith, { style: Style; color: string }> = {
   granite: { style: { worn: 7, rough: 0.75, round: 0.55, step: 0, speck: 0.2 }, color: "#a6958e" },
   sandstone: { style: { worn: 5, rough: 0.9, round: 0.2, step: 5 }, color: "#b8956a" },
-  limestone: { style: { worn: 3, rough: 0.8, round: 0.1, step: 3, pits: 0.45 }, color: "#b9b4a0" },
+  limestone: { style: { worn: 3, rough: 0.8, round: 0.1, step: 1.6, pits: 0.45 }, color: "#aca690" },
   basalt: { style: { worn: 1.3, rough: 0.6, round: 0.02, step: 0, facet: 0.16 }, color: "#5b5860" },
   shale: { style: { worn: 1.8, rough: 0.8, round: 0.05, step: 7 }, color: "#6c707c" },
 };
@@ -672,14 +675,23 @@ function buildLith(kind: Kind, lith: Lith, H: number, R: () => number): { blocks
       return done(span * 1.75);
     }
     if (kind === "erratic") {
-      // A great egg of a boulder left standing, a smaller one leaning on it.
-      const rx = H * (0.42 + 0.1 * R()),
-        lean = (R() - 0.5) * 0.12 * H,
-        q = rx * (0.45 + 0.2 * R());
-      one(lean, H * 0.46, 0, [rx, H * 0.6, rx * 0.95], 26, { side: 0.7, joints: 1 });
-      one(sd * rx * (0.85 + 0.15 * R()), q * 0.6, rx * 0.3, [q, q * (0.9 + 0.2 * R()), q * 0.85], 16, { side: 0.85 });
-      litter(rx * 1.5, 2 + fl(3));
-      return done(rx * 2.2);
+      // A perched boulder: one great round stone, wider than tall, left by the ice on two or
+      // three smaller ones, dark under its belly where it does not touch.
+      // (Till 18 Dec it was one egg standing on end, and was taken for a haystack.)
+      const rx = H * (0.5 + 0.08 * R()),
+        ry = H * (0.36 + 0.05 * R()),
+        lean = (R() - 0.5) * 0.1 * H,
+        q1 = H * (0.2 + 0.05 * R()),
+        q2 = H * (0.15 + 0.05 * R());
+      one(-sd * rx * (0.42 + 0.1 * R()), q1 * 0.55, 0.1 * H, [q1 * (1.2 + 0.3 * R()), q1 * 0.8, q1], 16, { side: 0.85 });
+      one(sd * rx * (0.46 + 0.12 * R()), q2 * 0.55, 0.14 * H, [q2 * (1.2 + 0.3 * R()), q2 * 0.8, q2], 14, { side: 0.85 });
+      one(lean, H - ry * 1.02, 0, [rx, ry, rx * 0.8], 26, { side: 0.75, joints: 1, under: 0.86 });
+      if (R() < 0.6) {
+        const q = H * (0.12 + 0.06 * R());
+        one(sd * rx * (1.1 + 0.15 * R()), q * 0.5, 0.2 * H, [q * 1.2, q * 0.8, q], 12, { side: 0.85 });
+      }
+      litter(rx * 1.3, 2 + fl(3));
+      return done(rx * 1.6);
     }
     // A tor: stacks of worn blocks like pillows, the stacks of different heights, a dark crack
     // between each block and the next.
@@ -799,7 +811,7 @@ function buildLith(kind: Kind, lith: Lith, H: number, R: () => number): { blocks
   }
   if (lith === "limestone") {
     // (Flutes: rain has cut runnels straight down its faces. They are drawn as beds stood on end.)
-    const flute = (k = 1): [number, number, number] => [1, (R() - 0.5) * 0.16, H * (0.13 + 0.07 * R()) * k],
+    const flute = (k = 1): [number, number, number] => [1, (R() - 0.5) * 0.34, H * (0.12 + 0.12 * R()) * k],
       scree = (x: number, s: number) => one(x, s * 0.15, H * 1.1 + s, [s * (1 + 0.4 * R()), s * (0.6 + 0.3 * R()), s * 0.8], 7, { side: 0.6, top: (R() - 0.5) * 0.7 }),
       litter = (span: number, n: number) => {
         for (let k = 0; k < n; k++) scree((R() - 0.5) * 2 * span, H * (0.03 + 0.05 * R()));
@@ -872,9 +884,12 @@ function buildLith(kind: Kind, lith: Lith, H: number, R: () => number): { blocks
       const n = Math.max(2, Math.round((b - a) / (H * (0.42 + 0.2 * R()))));
       let x = a;
       for (let k = 0; k < n; k++) {
-        const w = ((b - a) / n) * (0.75 + 0.5 * R()) * 0.5;
+        // (No two blocks of a width or a height, their tops tilted this way and that, some of
+        // their sides leaning: a row of equal uprights is a row of tombstones.)
+        const w = ((b - a) / n) * (0.55 + 0.9 * R()) * 0.5,
+          th = (y1 - y0) * (0.72 + 0.28 * R());
         x += w;
-        one(x, y0 + (y1 - y0) * 0.5, z + (k % 2 ? 0.05 : -0.05) * H, [w * 0.93, (y1 - y0) * 0.68 * (0.9 + 0.1 * R()), H * 0.5], 5, { top: (R() - 0.5) * 0.14, side: 0.06 + 0.08 * R(), bed: flute(), joints: R() < 0.4 ? 1 : 0 });
+        one(x, y0 + th * 0.5, z + (k % 2 ? 0.05 : -0.05) * H, [w * 0.93, th * 0.68, H * 0.5], 6, { top: (R() - 0.5) * 0.5, side: 0.06 + 0.2 * R(), bed: R() < 0.6 ? flute() : undefined, joints: R() < 0.5 ? 1 : 0 });
         x += w;
       }
     }
