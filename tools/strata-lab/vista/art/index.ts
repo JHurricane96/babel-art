@@ -124,7 +124,17 @@ export const LIVE = new Set<string>([
   // Approved by the owner on the review page, round 7 (18 Dec): three bushes, and the rocks of
   // three stones (every role of each). Birch and outcrop, live already, were approved then too.
   "aroid", "thornbush", "lavender",
+  // The fan palm on the owner's word of 18 Dec ("Fix floating fans then I think it's good to
+  // go"): every long-stalked fan is now on a stalk that is drawn, and two blind reviewers of the
+  // fixed drawing reported no floating fan (they scored it 6 and 5.5).
+  "fan-palm",
   ...["basalt", "shale", "sandstone"].flatMap((lith) => ROLES.map((role) => `${role}-${lith}`)),
+  // On the artist's call, 18 Dec ("ones where I didn't [leave notes] are up to your judgment"):
+  // the cards the owner skipped whose two blind reviewers of the latest drawing averaged 6 or
+  // more. Mastic 6.5, dwarf birch 6.25, lantana 6.5; granite 6.25 and limestone 6, every role of
+  // each. The owner can overrule on the review page.
+  "mastic", "dwarf-birch", "lantana",
+  ...["granite", "limestone"].flatMap((lith) => ROLES.map((role) => `${role}-${lith}`)),
 ]);
 
 let preview = false;

@@ -165,7 +165,7 @@ const LOOKS: Record<string, Look> = {
   lavender: { leaf: "#8d9b84", bark: "sagestem", aspect: 2.2, sprigs: [3, 3, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "fine", holes: 60, lift: 0.3, bloom: "#8a6ad0", shadeDeep: 1, open: true, barkLight: 0.9},
   rabbitbrush: { leaf: "#94a070", bark: "sagestem", aspect: 1.9, sprigs: [4, 3, 3, 6], drips: [0, 1, 1, 2], under: 0.3, air: false, up: true, dab: "fine", holes: 40, lift: 0.3, bloom: "#ecc22c", shadeDeep: 1, barkLight: 0.8, thin: true },
   thornbush: { leaf: "#74865a", bark: "thornbark", aspect: 2.0, sprigs: [1, 2, 1.5, 3], drips: [0, 1, 1, 2], under: 0.25, air: true, dab: "fine", holes: 6, lift: 0.3, barkLight: 0.9 },
-  "dwarf-birch": { leaf: "#607e38", bark: "darktwig", aspect: 2.6, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: true, up: true, holes: 6, lift: 0.25, barkLight: 0.7 },
+  "dwarf-birch": { leaf: "#607e38", bark: "darktwig", aspect: 2.6, sprigs: [2, 2, 2, 4], drips: [0, 1, 1, 2], under: 0.3, air: true, up: true, holes: 18, lift: 0.25, barkLight: 0.7 },
   "mountain-pine": { leaf: "#2f4a2c", bark: "pinebark", aspect: 2.3, sprigs: [5, 4, 3, 6.5], drips: [1, 2, 2, 4], under: 0.3, air: true, barkLight: 0.76, marks: "pine", dab: "needle", lift: 0.26 },
   bramble: { leaf: "#33582a", bark: "cane", aspect: 2.5, sprigs: [2, 3, 2, 4.5], drips: [1, 2, 2, 3.5], under: 0.35, air: false, holes: 140, bloom: "#d9bfc9", barkLight: 0.8, thin: true },
   lantana: { leaf: "#4c8636", bark: "greybark", aspect: 2.0, sprigs: [3, 3, 2.5, 5], drips: [1, 2, 2, 3], under: 0.4, air: false, dab: "broad", holes: 60, bloom: "#f2743c", barkLight: 0.5, thin: true },

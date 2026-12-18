@@ -568,6 +568,132 @@ went live on my call where he left it to me.
   tester round 22: clean). The held-back kinds are restored on this branch (6a53131); their
   drawings hash the same as before they were taken out.
 
+### Owner, 17 to 18 Dec: round 7 verdicts and notes ("Left some notes, ones where I didn't are up to your judgment") (round 8)
+
+His verdicts and notes on the round 7 page, word for word:
+
+- **Live:** outcrop, birch, rock-basalt, rock-shale, rock-sandstone, aroid, thornbush, lavender.
+- **Again, no note:** bramble, gorse.
+- **Boulder** (no verdict): "Some cracks here and in some other rock sprites are too dark unlike the
+  other cracks, they stand out a bit too much"
+- **Prickly pear** (no verdict): "Pretty good but agree that shading is smoother than others. Bit
+  worried it won't be harmonious with other sprites"
+- **Umbel** (no verdict): "Redrawn looks worse"
+- **Joshua tree** (no verdict): "First version (don't think it's here) with smaller heads was better,
+  not sure how much I like the changes"
+- **Baobab, again:** "Trunk looks worse in redrawing, but in general trunk is the weak part, it needs
+  more detail and bit more realism. Joining with the branches looks abrupt."
+- **Fan palm** (no verdict): "Fix floating fans then I think it's good to go"
+- **Tree fern, again:** "Leaves overlap a lot and there's a weird green mass in the center"
+- **Juniper** (no verdict): "All trees like this are weakest: they look like weird green mass on a
+  stick."
+- Skipped, so mine to judge: mastic, rabbitbrush, dwarf-birch, mountain-pine, lantana, rock-granite,
+  rock-limestone.
+
+What was done (commits 5a482e3, ee85897, a4bc151, 22befad and the one that adds this section):
+
+- **Cracks, every rock.** A hairline is a tone or two under the face it crosses (it was near-black
+  whatever the face); a break cut into a block is shallower (`relief2` joint dents `0.85 u`). This
+  changed approved drawings on his word: rubble, erratic, outcrop, and some rows of basalt, shale
+  and sandstone. Their cards show the approved drawing and the drawing now in a group of their
+  own ("Approved, then changed on your note"); his approvals stand unless he changes them.
+- **Umbel and Joshua tree put back** to the drawings he preferred (the Joshua tree pixel for pixel).
+- **Fan palm:** long-stalked fans stand in front on stalks drawn from trunk top to fan heart.
+- **Baobab:** three or four stems grown into one trunk, each going on as a limb; wrinkled skin; roots.
+- **Tree fern:** six or seven fronds on bare stalks with sky between, young fronds in the heart.
+- **Column trees.** Juniper is a gnarled tree with pads of leaf on climbing limbs. Cypress and poplar
+  are a few big upright plumes. The first plumes were cut flat at the top of the picture: the
+  painter's fit measured an upright bough by its thickness, not its length (mended in `bough.ts`,
+  the `upright` set).
+- **Seven bushes rebuilt**, each with a build of its own in `BUILD`: gorse, bramble, mastic,
+  dwarf birch, lantana, rabbitbrush, mountain pine. Granite's erratic and speckle, and limestone's
+  flutes, blocks and colour, were redrawn.
+- **Prickly pear:** a mottled, stepped skin behind the switch `pearSkin`, shown as a proposal.
+
+Blind review, once, two reviewers a set; a second pair only for the seven kinds where the first
+pair found real faults that I then mended (scores are for the latest drawing):
+
+| Kind | Scores | Kind | Scores |
+| --- | --- | --- | --- |
+| baobab | 7.5, 7 | mastic | 7, 6 |
+| juniper | 7, 7 | lantana | 6, 7 |
+| Joshua tree | 6.5, 6.5 | dwarf birch | 6.5, 6 |
+| tree fern | 5.5, 6.5 | gorse | 5.5, 5 (4.5, 4 first) |
+| fan palm | 6, 5.5 | bramble | 5, 5.5 (5.5, 5 first) |
+| poplar | 5.5, 6 (4, 4 first) | rabbitbrush | 5, 4.5 (5, 5 first) |
+| cypress | 4, 4 (3, 3.5 first) | mountain pine | 4.5, 5 (4, 3 first) |
+| boulder | 7, 7 | granite | 6.5, 6 (5, 5 first) |
+| umbel (put back) | 5.5, 5 | limestone | 6, 6 |
+| prickly pear proposal | 6.5, 5.5 | sandstone, lighter cracks | 5.5, 6.5 |
+
+Yardsticks shown again, unchanged: acacia 8, 7.5 and 7.5, 7.5; thornbush 7, 6.5 and 6, 6 (7, 7 in
+round 7); lavender 6, 5 (7, 7 in round 7). **The same drawing moves a point or two between pairs of
+reviewers.** A score is a rough sorting, not a measurement; a change of one point between rounds
+is noise.
+
+Live on the branch after this round, and why:
+
+- **On his verdicts:** aroid, thornbush, lavender; all six kinds of rock in basalt, shale, sandstone.
+- **On his word:** the fan palm ("Fix floating fans then I think it's good to go"). Two blind
+  reviewers of the fixed drawing reported no floating fan.
+- **On my call** (cards he skipped; mean of 6 or more): mastic 6.5, dwarf birch 6.25, lantana 6.5,
+  granite 6.25, limestone 6. Measured against the generic bush each stood in for, at 12 to 48 px:
+  mastic the same area and darker (86 against 102); dwarf birch a fifth bigger and a little
+  brighter; lantana a quarter to nearly a half bigger and about as bright.
+- **Still out:** gorse and bramble (his "again"; 5.25 each after two tries), rabbitbrush (4.75),
+  mountain pine (4.75), cypress (4), poplar (5.75), Joshua tree and juniper (6.5 and 7, but his
+  notes were doubtful, so they wait for his verdict).
+- **Live in a drawing he has not approved:** baobab and tree fern (live on my call when he sent
+  them back; the redraws took their place) and umbel (the drawing he preferred, which scores
+  under my line). Each card says so and asks.
+
+Lessons:
+
+- **A build of its own.** The approved bushes (aroid, thornbush, lavender) each have a structure
+  no other kind has. The seven sent back were all one mound with different trimmings. Rebuilding
+  each from its own habit (shoots, canes, stems, pads) lifted three over the line at once.
+- **A column of leaf needs a few big parts.** Thirty small sprays up a pole is "a green mass on a
+  stick". The juniper worked by ceasing to be a column. Cypress and poplar are still open: the
+  cypress needs a foot, a dense smooth outline and tone in its lower third.
+- **Reviewers and owner can disagree.** Gorse: the owner sent back a drawing the reviewers gave 6
+  and 6, with no note. Tree fern: the redraw answers his note and scores lower than before.
+  Where they disagree his eye rules; where he leaves no note, ask for one.
+- **The warm browser serves the build it was started with.** I set `VISTA_HARNESS` to a folder of
+  my own for some runs: `run.mjs` built the page there, while the browser already open went on
+  serving the older build from the default folder. A walk and two world checks "passed" on stale
+  code, and the walk's one real failure (rabbitbrush) only showed when everything was run again.
+  Leave `VISTA_HARNESS` alone once the browser is up, and read the first line of a check's output
+  (the sprite code) after any change to the art.
+- **Fixing a glitch after review.** The reviewers saw dark ring marks on the dwarf birch (tiny
+  shut-in gaps in the leaf). `holes: 18` fills them, about 80 pixels a drawing at 96 px; the hash
+  check showed no other kind changed.
+
+Checks on the final set: walk (100 sprites of the changed kinds with every
+recipe on: all pass but rabbitbrush 0, which is not live); every bush in one piece; hashes (40 of
+90 kinds differ from the round 7 code, each accounted for above; the prickly pear, aroid,
+thornbush and lavender are pixel for pixel the same); `blinks` 0 on the pinned day and 2 small
+ones on today's world (`seed=20261218`: two oaks 2.7 px at 1.4 km coming in with the tree grid,
+under the flag line and not a kind of this round; passed to the lead); `underground` 0 frames into
+the land on both days; `ground` 0 moved. Drawing time on a plain bundle: the thirty bush drawings
+4.4 s against the lead's 4 s (gorse and bramble are the slow two, and neither is live; the six
+live species take 2.6 s); the rocks about 7% slower than in round 7, about 3.1 s at the lead's
+halved counts. The defect tester
+(pinned day and today's world) found nothing on the kinds that went live this round, and says
+the boulders cut off by straight edges, the speckled dark slabs and the black ticks on bush
+crowns of its last report are gone. New and minor: a trunk like a flat grey post with a square
+foot in today's river bottomland (the old poplar drawing close to the camera; the poplar is not
+live, which is one more reason to get it over the line), the rabbitbrush walk failure, and the
+two far oaks. The rest are the engine's known ones (the camera in dense forest, the party washed
+white, coarse crowns by the camera) and went to the lead.
+
+Open after this round:
+
+- Rabbitbrush: the walk flags drawing 0 (3% shorter at two changes of size); mend in its next pass.
+- Dwarf birch's outer branches lie flat and bare; lantana's flowers sit on the outline; mastic is
+  taken for a tree; granite's tor is stacked loaves; limestone's small slabs are square.
+- Baobab's roots are flat wedges; tree fern's leaflets are combs; fan palm's four are near copies.
+- Batch 2 bushes: not started, and only on the owner's say.
+
 ### The rock painter (16 Dec, after round 3; not scored yet)
 
 `recipes/stonework.ts` draws all six rock kinds (`recipes/rock.ts`, the kit's faceted stone, is no

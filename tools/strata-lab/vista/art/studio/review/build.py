@@ -726,21 +726,204 @@ SCORED.update({k: 7 for k in NEW})
 # Kinds the world draws from these recipes (the cards whose kinds are all in LIVE in ../../index.ts).
 import re
 _live = set(re.findall(r'"([^"]+)"', open(HERE + "../../index.ts").read().split("export const LIVE = new Set<string>([")[1].split("]);")[0]))
+_block = open(HERE + "../../index.ts").read().split("export const LIVE = new Set<string>([")[1].split("]);")[0]
+_liths = {l for grp in re.findall(r'\.\.\.\[([^\]]+)\]\.flatMap\(\(lith\)', _block) for l in re.findall(r'"([^"]+)"', grp)}
 CARD_KINDS = {"grass": ["grass", "grass2", "dry grass"], "fern": ["fern", "fern2"]}
-LIVE_CARDS = {k for k in K if all(q in _live for q in CARD_KINDS.get(k, [k]))}
+LIVE_CARDS = {k for k in K if (k[5:] in _liths if k.startswith("rock-") else all(q in _live for q in CARD_KINDS.get(k, [k])))}
 # Before pictures: the drawing the owner last saw, for cards redrawn this round or still undecided
 # after an earlier redraw. kind: round of the before picture.
 BEFORE = {"shrub": 2, "shrub2": 3, "tree-fern": 3, "moss": 3, "cushion": 3, "cypress": 2,
-          **{k: 5 for k in ("boulder", "stone", "slab", "outcrop", "heather", "umbel", "cup", "poplar", "juniper", "fan-palm", "baobab", "joshua-tree", "birch")}}
+          **{k: 5 for k in ("boulder", "stone", "slab", "outcrop", "heather", "umbel", "cup", "poplar", "juniper", "fan-palm", "baobab", "joshua-tree", "birch")},
+          # Round 8: the round 7 drawing of every card whose drawing has changed since.
+          **{k: 7 for k in ("baobab", "boulder", "bramble", "cypress", "dwarf-birch", "erratic", "fan-palm", "gorse", "joshua-tree", "juniper", "lantana", "mastic", "mountain-pine", "outcrop", "poplar", "rabbitbrush", "rubble", "slab", "stone", "tree-fern", "umbel", "rock-granite", "rock-limestone", "rock-basalt", "rock-sandstone", "rock-shale")}}
 ROCKPROP = "A proposal, not a change: your approved drawing above is what the world shows. Below are the same drawings on the second rock painter (each face keeps a tone of its own, faces are bowed a little, shade lightens toward the ground, and no block is cut off at a guessed width). Two blind reviewers were shown both, unlabelled, among the other rocks. Both said without being asked that the pairs were the same rocks, and both preferred this one: "
 PROPOSAL = {  # kind: {"close": picture, "far": picture, "farText": caption, "text": why}
  "willow": {"close": "img/prop-willow.png", "far": "img/propfar-willow.png", "farText": "In the world, the same frames both ways, each pair one above the other: first a willow 73 m off and one 118 m off in the birch and alder valley, then the same valley from close behind the party. (The rust patches are the willow turning for autumn, which the engine colours; they are the same in both.)", "text": "A proposal, not a change: your approved drawing above is what the world shows. Below, every third strand of the curtain hangs one step deeper in shade. Close up the curtain gains a little depth. In the world it changes very little: over the five willows I measured, mean brightness drops by about 1 in 255 (for example 127.8 to 126.5 on the one 73 m off). It has not been through the blind reviewers. My view: it does not cure the veil, so there is little reason to take it unless you prefer it close up."},
  "rubble": {"close": "img/prop-rubble.png", "far": "img/propfar-rubble.png", "farText": "Proposed, far away.", "text": ROCKPROP + "6 and 5.5 against 5 and 5 for the approved one, whose diagonal mottle on every face they faulted. They fault both for scribbled cracks, which this proposal does not change."},
+ "pricklypear": {"close": "img/prop-pricklypear.png", "far": "img/propfar-pricklypear.png", "farText": "Proposed, far away.", "text": "A proposal, on your note (\u201cPretty good but agree that shading is smoother than others. Bit worried it won't be harmonious with other sprites\u201d). The drawing above is what the world shows. Below are the same pads with a mottled skin and the light stepped across each pad, nearer to how the trees and rocks are shaded. Two blind reviewers saw the proposal among rocks and flowers and gave it 6.5 and 5.5; the smooth one had 8 and 7.5 in an earlier round among other plants, so that is not a like-for-like test. What they faulted was not the skin: spine dots on an even grid, two drawings nearly alike, a pinched neck between two pads. My view: the smooth one is the better drawing on its own, and the mottled one sits better beside the rest. Which matters more on the wall is yours to say."},
  "erratic": {"close": "img/prop-erratic.png", "far": "img/propfar-erratic.png", "farText": "Proposed, far away.", "text": ROCKPROP + "5.5 and 6 against 4.5 and 4.5 for the approved one, where they saw blotches breaking up the planes and dark streaks at the edges. They fault both for squiggled cracks and the stone stuck on at the foot, which this proposal does not change."},
 }
 # Things seen in the world on approved kinds. Notes only: an approved drawing is not changed
 # without the owner's say.
 WORLD = {"shrub": SHRUB_NOTE, "shrub2": SHRUB_NOTE, "fern": "Open in the world, with your approved drawing untouched: the defect tester saw ferns on bright meadow as near-black splats. Ferns take the place's leaf colour, which is much darker than its grass, and this fern covers about twice the area of the old one at 24 px, so it is a bigger dark mass. I have put the colour question to the engine session. If you would rather I lightened the drawing itself, say so in your note here and it will come back as a proposal."}
+# ---- Round 8 (18 Dec 2026): on the owner's notes of 17-18 Dec. ----
+ROUND = {"n": 8, "date": "18 Dec 2026", "note": "Round 8, on your notes of 18 Dec. What you approved is live on the art branch: aroid, thornbush, lavender, every rock of basalt, shale and sandstone, and the fan palm with its fans on stalks. Redrawn on your notes, each with the round 7 drawing above it: baobab, tree fern, juniper, Joshua tree (the first drawing put back), umbel (the earlier drawing put back), gorse, bramble, and the boulder, whose cracks are lighter. That crack change is on every rock, six cards you had approved among them: they have a group of their own, with before and after. The cards you left to me I decided by the same rule as before: mastic, dwarf birch, lantana, granite and limestone go live on 6 or more from the blind reviewers; rabbitbrush, mountain pine, cypress and poplar get another pass. The prickly pear carries a proposal for a rougher skin. Every changed drawing went past two blind reviewers once, and seven went past a second pair after I mended real faults the first pair found; I stopped there, so the scores are on the cards as they stand."}
+K8 = {
+ "fan-palm": ([6.0, 5.5], "a fan palm, or a ginkgo-leaved tree (55%, 55%)",
+  ["The four are near copies: the same lean, the same trunk, the same fans in almost the same places.",
+   "The pale fans at the top of each crown look pasted on; the fans' edges are fuzzy with dither, like tissue paper.",
+   "The foot flares into the same bell on all four; the pale stalks spread across the middle of the crown like spokes and flatten it."],
+  "The trunk: a gentle curve, believable bark, a solid foot. Neither reviewer reported a fan hanging in the air."),
+ "joshua-tree": ([6.5, 6.5], "a Joshua tree or a dragon tree (65%, 60%)",
+  ["The tufts are round fuzzy pom-poms of one size, with no spiky leaves.",
+   "On the third the tufts pile up and cross the branches, and one hangs in front of the fork.",
+   "Three of the four fork the same way at the same height, on the same flat foot."],
+  "The forking reads clearly, and the limbs have solid form with a clear dark side."),
+ "baobab": ([7.5, 7.0], "a baobab (85%, 85%)",
+  ["The roots either side of the foot are flat dark wedges that look stuck on.",
+   "The marks on the trunk read as scribbled curved strokes or seams, not folds of bark; a dark band runs down one trunk like a seam.",
+   "The crown's edge breaks into stray pixels; on the first the crown hides where the middle limb ends."],
+  "Unmistakable: a massive bottle trunk, short spreading limbs, a clumped crown with real light and dark."),
+ "tree-fern": ([5.5, 6.5], "a tree fern (60%, 70%), or a young palm",
+  ["The leaflets are evenly spaced upright strokes whichever way the frond points: combs, a barcode.",
+   "No clear place where the fronds join the trunk: the crown sits on it as a flat cap with a dark blot in the middle.",
+   "The same stubby flared foot on all four; one trunk is a straight cylinder."],
+  "Depth in the crown, dark under and light over; leaning trunks with a readable pattern of leaf scars."),
+ "juniper": ([7.0, 7.0], "a windswept pine or juniper, like a bonsai (70%, 60%)",
+  ["On the first the pads of leaf run together into one tall column with no sky between.",
+   "The twisted lower trunks of the second and third coil like rope.",
+   "On the fourth a low pad sits out on a branch so thin that it looks to be floating."],
+  "Trunks with character and layered pads with dark undersides; the four differ from one another more than any other tree's."),
+ "cypress": ([4.0, 4.0], "an Italian cypress or other column conifer (75%, 60%)",
+  ["No trunk or foot on any of the four: they end in a flat cut at the ground.",
+   "The second splits into two prongs at the bottom, with the ground showing between.",
+   "Near-black and muddy in the lower third, with a ragged outline; none has the dense smooth spire the tree needs."],
+  "Tall narrow proportions, and light from the upper left that is the same on all four."),
+ "poplar": ([5.5, 6.0], "a Lombardy poplar (80%, 70%)",
+  ["The trunk is a stub of two or three pixels, so the tree stands on a pin.",
+   "The same upright streaks from top to bottom, with no clumps or tiers inside the column, and a darker seam down the middle.",
+   "Ragged single-pixel steps down both sides; the fourth has a notch and a narrow waist."],
+  "A clear bright top shading to deep green at the foot; told at once from the cypress."),
+ "mastic": ([7.0, 6.0], "a broad spreading tree such as a live oak (70%, 70%)",
+  ["Both took it for a tree, not a bush: the leaf hangs to the ground on both sides like a tent, split by a notch where the stems show.",
+   "On one the stems stand far to one side, so it looks like two bushes leaning on a trunk; the stems are flat dark maroon.",
+   "The red berries are sparse specks that read as noise."],
+  "The leaf: sweeping layered strokes with a clear light top and dark underside. One reviewer's best brushwork in the set."),
+ "dwarf-birch": ([6.5, 6.0], "an open twiggy shrub such as hazel or dogwood (60%, 70%)",
+  ["The branches spread from one place like a fountain; the outermost lie almost flat and end in long bare arcs.",
+   "The leaf tufts are one small stamp repeated.",
+   "A few dark ring-shaped marks near the top of one drawing read as glitches."],
+  "The branches are clean and believable, and the ground shows between the tufts, so it feels airy."),
+ "lantana": ([6.0, 7.0], "a flowering mound such as lantana or azalea (55%, 75%)",
+  ["The orange flowers sit almost only on the outline, with none inside.",
+   "On the third the outline climbs in steps with a low lobe, like two bushes pushed together.",
+   "The bottom is a flat near-black line; a dark arch inside the middle one reads as a hole."],
+  "Rich greens and rounded layered masses, light at the top to dark at the foot. One reviewer's best leaf shading in the set."),
+ "gorse": ([5.5, 5.0], "a shrub with yellow flower spikes: goldenrod, broom (70%, 65%)",
+  ["The flower spikes are stiff bars of one width with no taper, like sticks laid on the leaf.",
+   "The third has few spikes with empty stretches between, and looks unfinished beside the first.",
+   "Under them the leaf is a dark mass on a near-black band, cut flat at the base."],
+  "A dark shaded base, a ragged believable outline, and a yellow that carries."),
+ "rabbitbrush": ([5.0, 4.5], "a yellow-flowered shrub: rabbitbrush, broom (55%, 55%)",
+  ["The stems at the foot are a fan of straight, evenly spaced lines, like a whisk or a broom.",
+   "The leaf is one even pale speckle with no light and shade, and its edge melts into the colour of the ground.",
+   "The flowers are dabs of one size sprinkled evenly, not in clusters."],
+  "Rounded outlines that differ believably from bush to bush."),
+ "mountain-pine": ([4.5, 5.0], "a cloud-pruned tree, pine or juniper, like a bonsai (60%, 55%)",
+  ["Pads of needles float on short stalks that join nothing.",
+   "The branches are saturated red-brown with kinks and no taper, splayed from one point: coral, spider legs.",
+   "Dark green pads on mid-green ground with little between them in tone, all of one size and spacing."],
+  "The wide low spread of the stems reads clearly and differs between the three."),
+ "bramble": ([5.0, 5.5], "a bramble or wild rose thicket (65%, 60%)",
+  ["The canes are thin lines like wire, partly bare, with flowers threaded on like beads.",
+   "The lower mass is stacked arcs of one width, like shingles, unrelated to the canes above.",
+   "The flowers are specks of two or three pixels, only along the top."],
+  "A low wide sprawl with canes breaking the top edge, on strong dark mounds."),
+ "rock-granite": ([6.5, 6.0], "pale granite or sandstone boulders and tors (90%, 85%)",
+  ["The big formations are rounded pillows with a dark band of one width between each: stacked loaves.",
+   "The same fine speckle on every face at every size, so scale does not read; the small stones are plain domes.",
+   "The perched boulder sits on its stones with no shadow where they meet."],
+  "A clear run of sizes from pebble to tor, and the same light on all of them."),
+ "rock-limestone": ([6.0, 6.0], "pale limestone boulders and standing pillars (75%, 85%)",
+  ["The small slabs have flat tops and square sides: loaves, blocks of cheese.",
+   "The flutes on the standing blocks are straight even lines nearly the full height, like ruler marks.",
+   "In one outcrop the blocks are lit from different sides and their tops are level: stacked crates."],
+  "The pillar groups have readable planes, warm cream against cool grey shade."),
+ "boulder": ([7.0, 7.0], "large weathered boulders (90%, 90%)",
+  ["The smaller stone in front looks pasted on: hard straight edges, and no shadow where it meets the boulder.",
+   "The shading is hard-edged blotches of one size everywhere; a near-black notch on two of them reads as a hole.",
+   "The eight share one outline, a dome leaning right; the pebbles at the foot are identical beads."],
+  "Wide planes of light and shade give solid mass: the best of its set for both reviewers. Neither named the cracks."),
+ "rock-sandstone": ([5.5, 6.5], "layered sandstone: hoodoos and bedded outcrops (80%, 90%)",
+  ["The hoodoos are four or five like lenses with an even dark groove between each: a stack of pancakes.",
+   "A few dark slanting streaks at the right edge of one outcrop read as stray hairs.",
+   "A small block outlined by a dark seam on one outcrop looks pasted on."],
+  "The fine level bedding and warm sand colour read as sandstone at every size."),
+ "umbel": ([5.5, 5.0], "an umbellifer: Queen Anne's lace, yarrow (80%, 80%)",
+  ["Each head is a flat white disc with a hard straight lower edge: a mushroom cap, a plate.",
+   "On one plant three heads stand one over another like a cake stand.",
+   "The stems are single-pixel lines that fade into the grass."],
+  "The tuft of grass under it: a good range of greens, and blades that fan out naturally."),
+}
+PREV8 = {k: round(sum(K[k][2]) / 2, 2) for k in K8}
+for k, (sc, took, defects, works) in K8.items():
+    K[k] = (K[k][0], K[k][1], sc, took, defects, works)
+COLUMN = " The first try stood with its top cut off flat at the top of the picture, which the first pair of reviewers caught: I had fitted an upright plume by its thickness and not its length. That is mended, and the score here is the second pair's, for the mended drawing."
+R8 = {
+ "fan-palm": "Changed on your note. The long-stalked fans now stand in front on pale stalks that are drawn from the top of the trunk to the heart of each fan; none hangs in the air. Nothing else was moved.",
+ "joshua-tree": "Put back on your note. This is the first drawing, with the smaller heads, pixel for pixel; the picture above it is the redraw you liked less.",
+ "baobab": "Redrawn on your note. The trunk is three or four stems grown into one: each shows as a swelling on the trunk and goes on up as a limb, so no limb is joined on. The skin is wrinkled where it was smooth, and there is a root either side of the foot. It was live when you sent it back, so this drawing is what the branch's world shows now; if you would rather Vista's old baobab stood in until you are happy with this one, say so in your note.",
+ "tree-fern": "Redrawn on your note. Six or seven fronds on bare stalks with sky between them, two or three dimmer ones behind, and rolled young fronds in the heart. No frond lies over the middle, which is what made the green mass. The reviewers like it no better than the last one (6 against 6.75): they now fault the leaflets as combs. It was live when you sent it back, so this drawing is what the branch's world shows now.",
+ "juniper": "Redrawn on your note that trees like this are a green mass on a stick. It is a gnarled tree now: a twisted trunk, limbs that climb, and pads of leaf on them with sky between. Neither reviewer called it a mass or a column; both took it for a windswept pine or juniper.",
+ "cypress": "Redrawn on the same note of yours: a few big upright plumes, each with a point of its own, where there were thirty small sprays." + COLUMN,
+ "poplar": "Redrawn on your note about the trees of this build: a few big upright plumes, each with a point of its own, where there were many small sprays." + COLUMN,
+ "umbel": "Put back on your note (\u201cRedrawn looks worse\u201d). This is the earlier drawing; the picture above it is the redraw. The kind was live in the redraw, so the branch's world now shows this one.",
+ "boulder": "Changed on your note about the cracks. A hairline crack is now a tone or two darker than the face it crosses (it was near-black whatever the face), and a break cut into a stone is shallower, so neither stands darker than the stone's other lines. Compare the two pictures: the dark strokes on the lit faces are what changed. The same change is on every rock.",
+ "gorse": "Rebuilt after you sent it back. A low dark body with thirteen to sixteen upright shoots in two ranks, each tapering to a point, and flower packed along the upper part of some of them: thickly on the first drawing, thinly on the third. The first pair of reviewers saw the spikes as broken and jagged (4.5 and 4); I redrew the spikes, and the score is the second pair's.",
+ "bramble": "Rebuilt after you sent it back. Two low heaps with seven to nine long canes arching over them, leaves either side of each cane, and small flowers toward the cane ends, smaller and less white than before. After the first pair of reviewers I lowered the canes onto the heap; the score is the second pair's.",
+ "mastic": "Rebuilt. Short crooked stems that fork, a dense roof of leaf in three shells with shade behind it, a second lower mound beside it, and red berries in tight bunches.",
+ "dwarf-birch": "Rebuilt as an open twiggy shrub: seven to nine dark wiry branches that run low and then turn up, with small leaf tufts on side twigs. Its leaf in the world is a little darker and less yellow than before. After the reviewers saw it I filled the smallest shut-in gaps in the leaf, which were the dark ring marks they called glitches (about 80 pixels a drawing at this size); nothing else moved.",
+ "lantana": "Rebuilt. A tall mound and a lower one, long leafy shoots reaching out of them, and a pair of orange flower heads at the end of each shoot.",
+ "rabbitbrush": "Rebuilt. Two dozen slender stems from a narrow foot, bare below and leafy above, each ending in a domed head of yellow florets. After the first pair of reviewers (5 and 5) I took off the stray outer stems and varied the heads; the second pair liked it no better.",
+ "mountain-pine": "Rebuilt twice. The first build, a bowl of leaf on stems along the ground, got 4 and 3. This one is a low pine of five or six stout stems that lean out and curve up, with level pads of needles in tiers.",
+ "rock-granite": "Changed. The erratic is a great round boulder resting on two stones (the first pair of reviewers called my first try a mushroom cap; the stones under it are wider now). The speckle is lighter and lies in drifts instead of evenly. Cracks are lighter, as on every rock. The score is the second pair's.",
+ "rock-limestone": "Changed. The flutes differ in length and spacing; the outcrop's blocks are of unequal width and height, with tilted tops and leaning sides; the stone is a shade deeper so that it is less washed out. Cracks are lighter, as on every rock.",
+}
+R4 = {**R4, **R8}
+CRACK = "On your note on the boulder (\u201cSome cracks here and in some other rock sprites are too dark unlike the other cracks, they stand out a bit too much\u201d) I made the cracks lighter on every rock: a hairline is a tone or two darker than the face it crosses, where it was near-black whatever the face, and a break cut into a stone is shallower. "
+SEEN = "The picture above the close-up is the drawing you approved."
+TWEAK = {
+ "outcrop": CRACK + SEEN,
+ "rubble": CRACK + SEEN + " The proposal below is drawn with the lighter cracks too.",
+ "erratic": CRACK + SEEN + " The proposal below is drawn with the lighter cracks too.",
+ "rock-basalt": CRACK + "On this card it shows on the boulders only (the fourth row); the other five rows are pixel for pixel what you approved. " + SEEN,
+ "rock-shale": CRACK + "On this card it shows on the slab, boulder, erratic and outcrop rows; the stone and rubble rows are pixel for pixel what you approved. " + SEEN,
+ "rock-sandstone": CRACK + "On this card it shows on the slab, boulder and outcrop rows; the other three are pixel for pixel what you approved. " + SEEN + " I showed this card to the reviewers again as a yardstick: 5.5 and 6.5, where an earlier pair gave the drawing you approved 7 and 7. The faults they name are on the card and none is about cracks, so I put the difference down to the reviewers and not the change; but look at the pair of pictures yourself.",
+ "stone": CRACK + "The reviewers have not seen it since: the score is for the drawing above.",
+ "slab": CRACK + "The reviewers have not seen it since: the score is for the drawing above.",
+}
+YARD = {"lavender": "No change to the drawing you approved. Shown to this round's reviewers again as a yardstick, it got 6 and 5 (7 and 7 in round 7): the same drawing can move a point or two between pairs of reviewers, which is worth keeping in mind when reading every score here.",
+        "thornbush": "No change to the drawing you approved. Shown to this round's reviewers again as a yardstick, it got 7 and 6.5 from one pair and 6 and 6 from another (7 and 7 in round 7).",
+        "acacia": "No change to the drawing you approved. Shown to this round's reviewers again as a yardstick, it got 8 and 7.5 from one pair and 7.5 from both of another."}
+WORLD = {**WORLD, **YARD}
+BEST = "By the rule you left me (two blind reviewers averaging 6 or more goes live; under 6 gets another pass): "
+JUDGED = {k: v for k, v in JUDGED.items() if k not in ("tree-fern", "outcrop", "boulder", "baobab", "umbel", "birch", "joshua-tree", "juniper")}
+JUDGED.update({
+ "fan-palm": ("live", "You wrote \u201cFix floating fans then I think it's good to go\u201d. The fans are on stalks, two blind reviewers of the fixed drawing reported no floating fan, and it passed its world checks, so it is in the branch's world. They scored it 6 and 5.5, the same as before, for faults you had not named: the four are near copies of each other, and the pale top fans look pasted on. Those are first on its list if you want more from it."),
+ "mastic": ("live", BEST + "7 and 6, up from 5 and 5. Both reviewers took it for a spreading tree and not a bush. At 1 to 2.5 m among scrub I think that reads right in the world, but it is the thing to look at. Measured against the generic bush that stood in for it, it covers the same area and is darker (brightness 86 against 102 at 12 px)."),
+ "dwarf-birch": ("live", BEST + "6.5 and 6, up from 4 and 4. An open shrub with air in it at last. It is a fifth bigger in area and a little brighter (114 against 106 at 12 px) than the generic bush that stood in for it."),
+ "lantana": ("live", BEST + "6 and 7 (6 and 6 before). The flowers sit mostly on the outline, which is the next thing to mend. Against the generic bush that stood in for it, it is a quarter bigger in area far away and nearly half as big again close to, and about as bright."),
+ "rock-granite": ("live", BEST + "6.5 and 6, up from 6 and 5, every kind of rock in this stone. The tor still reads as stacked loaves and the speckle is the same at every size: those are next."),
+ "rock-limestone": ("live", BEST + "6 and 6, up from 5 and 6, every kind of rock in this stone. Right on the line. The small slabs are too square and the flutes too ruled: those are next."),
+ "rabbitbrush": ("again", BEST + "5 and 4.5 after two tries this round. The whisk of stems at the foot and the flat pale leaf are the faults; it needs a body with light and shade under the flowers. The walk check also flags one of its three drawings (it comes out 3% shorter at two changes of size), to mend in the same pass. Not in the world."),
+ "mountain-pine": ("again", BEST + "4.5 and 5 after two rebuilds. Pads that float, branches too red, and too little tone between it and its ground. Not in the world."),
+ "cypress": ("again", BEST + "4 and 4, the lowest card here. The plumes gave it points but not a spire: it has no foot, one drawing forks at the ground, and the lower third is near-black. It needs a build of its own. Not in the world."),
+ "poplar": ("again", BEST + "5.5 and 6, up from 5 and 4.5: just under the line. The column reads and is told from the cypress at once; it stands on a pin of a trunk and has no clumps inside. Not in the world."),
+ "pricklypear": ("live", "Unchanged, and still live on my earlier call (8 and 7.5 from its reviewers). Your note on it, that the shading is smoother than the others and may not sit with them, is answered by the proposal under the pictures: take it or keep this one there."),
+})
+JSTAT = {"fan-palm": "Live on your word"}
+JHEAD = {"fan-palm": "On your word: it is live. "}
+REC8 = {
+ "joshua-tree": ("live", "6.5 from both, over my line, and it is the drawing you said was better. I have not put it in the world because you were not sure of it."),
+ "juniper": ("live", "7 from both, up from 4.5 and 4. Not in the world until you say, since the note was yours."),
+ "baobab": ("live", "7.5 and 7, up from 6.5 and 6; both knew it at 85%. The roots are the weak part now."),
+ "boulder": ("live", "7 from both, and neither named the cracks. It is in the world in this drawing."),
+ "umbel": ("again", "5.5 and 5 for the drawing you preferred, under my line. I left it in the world because you preferred it to the one that was there. I would give it another pass that keeps this build and mends the plate-like heads; say drop if you would rather it left the world meanwhile."),
+ "gorse": ("again", "5.5 and 5 after two tries. You sent the last one back without a note, so if this is nearer what you want, or further, a word on what you are after would help most. Not in the world."),
+ "bramble": ("again", "5 and 5.5 after two tries. As with the gorse, you left no note: a word on what you want from it would help most. Not in the world."),
+}
+BUILT8 = {"gorse": "A dark spiny bush of upright shoots in yellow flower.", "mastic": "A dense evergreen bush on short forking stems, with red berries.",
+          "rabbitbrush": "A pale grey-green bush of slender stems with yellow heads on top.", "dwarf-birch": "A low open shrub of wiry branches with small leaf tufts.",
+          "mountain-pine": "A low pine of several leaning stems with pads of needles.", "bramble": "Low heaps of leaf with arching canes in flower.",
+          "lantana": "A bright green mound with shoots ending in orange flower heads."}
+for k, b in BUILT8.items():
+    NEW[k] = (NEW[k][0].replace(BUILT[k], b),) + NEW[k][1:]
+    assert b in NEW[k][0]
+NEW["rock-granite"] = (NEW["rock-granite"][0].replace("an egg-shaped erratic", "a perched erratic"),) + NEW["rock-granite"][1:]
+D8 = ("fan-palm", "joshua-tree", "baobab", "tree-fern", "juniper", "cypress", "poplar", "umbel", "boulder", "gorse", "bramble", "mastic", "dwarf-birch", "lantana", "rabbitbrush", "mountain-pine", "rock-granite", "rock-limestone")
+DRAWN.update({k: 8 for k in D8})
+SCORED.update({k: 8 for k in K8})
+assert set(D8) == set(R8) and set(D8) <= set(K8)
 def pic(path):
     w, h = Image.open(R + path).size
     return [path, w, h]
@@ -752,13 +935,13 @@ for i, k in enumerate(ORDER):
     cw, ch = Image.open(R + f"img/close-{k}.png").size
     sw, sh = Image.open(R + f"img/small-{k}.png").size
     kinds.append({"id": k, "name": name, "family": fam, "order": i, "scores": sc, "mean": round(sum(sc) / len(sc), 2), "took": took, "defects": defects, "works": works,
-                  "prev": PREV6.get(k, PREV5.get(k, PREV4.get(k, PREV.get(k)))),
-                  "judged": JUDGED[k][0] if k in JUDGED else None, "judgeWhy": JUDGED[k][1] if k in JUDGED else "", "changed": k in CHANGED, "after": after,
+                  "prev": PREV8.get(k, PREV6.get(k, PREV5.get(k, PREV4.get(k, PREV.get(k))))),
+                  "judged": JUDGED[k][0] if k in JUDGED else None, "judgeWhy": JUDGED[k][1] if k in JUDGED else "", "judgeStat": JSTAT.get(k), "judgeHead": JHEAD.get(k), "tweak": TWEAK.get(k), "plain": k in NEW, "changed": k in CHANGED, "after": after,
                   "drawn": DRAWN[k], "scored": SCORED[k], "live": k in LIVE_CARDS, "afterKind": "note" if k in KEPT or k in WORLD or k in ("rubble", "erratic", "moss", "cushion", "cypress") else "since",
                   "before": pic(f"img/before-{k}.png") + [BEFORE[k]] if k in BEFORE else None,
                   "proposal": {"close": pic(PROPOSAL[k]["close"]), "far": pic(PROPOSAL[k]["far"]), "text": PROPOSAL[k]["text"], "farText": PROPOSAL[k]["farText"]} if k in PROPOSAL else None,
-                  "isNew": k in NEW, "what": NEW[k][0] if k in NEW else "", "closeText": NEW[k][1] if k in NEW else "", "smallText": NEW[k][2] if k in NEW else "",
-                  "rec": REC[k][0] if k in NEW else None, "recWhy": REC[k][1] if k in NEW else "",
+                  "isNew": False, "what": NEW[k][0] if k in NEW else "", "closeText": NEW[k][1] if k in NEW else "", "smallText": NEW[k][2] if k in NEW else "",
+                  "rec": REC8[k][0] if k in REC8 else None, "recWhy": REC8[k][1] if k in REC8 else "",
                   "close": [f"img/close-{k}.png", cw, ch], "small": [f"img/small-{k}.png", sw, sh]})
 data = {"round": ROUND, "kinds": kinds, "threshold": 6}
 html = open(HERE + "template.html").read().replace("/*DATA*/", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
