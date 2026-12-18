@@ -3,11 +3,12 @@
 import { ART_H, ART_W, F, FLAG_INFO, FLAG_NEAR_ONLY, FLAG_WEATHER, FOV, HORIZON, MAT_PER_PLANT, NEAR, MAT_PLACE, MAT_ROW, MAT_TURNS, MAT_WHOLE, PAL_RAMPS, Renderer, type Camera, type PartsFrame, type Sprites, type SpriteData } from "./render";
 import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { BIOMES as BIOME_MAP, ROCKS } from "../../../engine/strata/world2d";
-import { G, GK, type LandData, biomeAt, ground, groundKind, kindOf, land, rockAt, setLand, worldSize } from "./land";
+import { G, GK, type LandData, biomeAt, ground, groundKind, kindOf, land, rockAt, setLand, treesOf, worldSize } from "./land";
+import { treeAtCell } from "./grids";
 import { DEER_H } from "./fauna/deer";
 import { type FaunaLand, Herds, animalAt } from "./fauna/herds";
 import { type Journey, append, planJourney, refine } from "./journey";
-import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry, smooth, vnoise } from "./common";
+import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, KIND_COUNT, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry, smooth, vnoise } from "./common";
 import { M } from "../../../engine/strata/world";
 import { hex, rampOf, shiftColor } from "./color";
 import { HMAX, type Plan, type SlotPack } from "./pack";
@@ -1977,7 +1978,7 @@ function latticeKinds(tx: number, tz: number) {
  * shrubs, boulders, scree) and on the ground (woods, rock, scree, shore, the walked line). A far
  * tile is the same tile with only its taller things, so a tile coming nearer only adds what was too
  * small to see. */
-function coverTile(tx: number, tz: number, far: boolean): Float32Array {
+function coverTile(tx: number, tz: number, far: boolean, names?: Set<string>): Float32Array {
   const out: number[] = [],
     R = mulberry(tx * 92821 + tz * 68917 + 7),
     n = Math.round(TILE * TILE * 0.65);
@@ -2061,6 +2062,7 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
         // tile turning far (or near) as the camera moves never drops (or adds) a speck.
         const nearOnly = hgt < FAR_COVER_H || thin;
         if (!far || !nearOnly) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << FLAG_INFO) | (nearOnly ? FLAG_NEAR_ONLY : 0) | (weather << FLAG_WEATHER));
+        names?.add(name);
         break;
       }
     }
@@ -2576,34 +2578,136 @@ function crossing(from: number, dir: 1 | -1) {
   if (dir < 0) while (v > 0 && inRiver(v - step)) v -= step;
   return v;
 }
-function goCrossing(dir: 1 | -1) {
-  if (!journey) return;
-  const v = crossing(dir > 0 ? s + 100 : s + 40, dir);
+// ---- Find ------------------------------------------------------------------------------------
+// One list of every kind of thing drawn in the world (trees, bushes, plants, rocks, animals) and
+// river crossings, with ◀ and ▶ to seek to the last or next place the walk passes one: any sprite
+// looked at where it grows, without scrolling for it, and no button of its own for each.
+type FindKind = { name: string; group: string };
+let findList: FindKind[] | null = null;
+/** For each kind, the biomes that may grow it: stretches of the walk with none near are passed
+ * over at a glance. */
+const findBiomes = new Map<string, Set<number>>();
+function findKinds(): FindKind[] {
+  if (findList) return findList;
+  const group = new Map<string, string>(),
+    add = (name: string, g: string, b: number) => {
+      group.set(name, g);
+      let bs = findBiomes.get(name);
+      if (!bs) findBiomes.set(name, (bs = new Set()));
+      bs.add(b);
+    };
+  for (let b = 0; b < BIOME_DEFS.length; b++) {
+    for (const [tk] of treesOf(b)) add(TREE_KINDS[tk].name, "Trees", b);
+    for (let k = 0; k < KIND_COUNT; k++)
+      for (const [name] of coverFor(b, k)) {
+        const ck = COVER_KIND.get(name);
+        add(name, ck && ck.species >= 0 ? "Bushes" : ck && SLOT_ROCK[ck.slots[0]] ? "Rocks" : "Plants", b);
+      }
+  }
+  const order = ["Animals", "Trees", "Bushes", "Plants", "Rocks", "Places"];
+  findList = [{ name: "deer", group: "Animals" }, ...[...group].map(([name, g]) => ({ name, group: g })), { name: "river crossing", group: "Places" }].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.name.localeCompare(b.name));
+  return findList;
+}
+/** What a 32 m tile grows, its ground cover's kinds and its trees' (kept: the land never changes). */
+const tileCover = new Map<number, Set<string>>(),
+  tileTrees = new Map<number, Set<string>>();
+function coverKindsIn(tx: number, tz: number) {
+  const key = tz * 100000 + tx;
+  let set = tileCover.get(key);
+  if (!set) {
+    if (tileCover.size > 50000) tileCover.clear();
+    coverTile(tx, tz, false, (set = new Set()));
+    tileCover.set(key, set);
+  }
+  return set;
+}
+function treeKindsIn(tx: number, tz: number) {
+  const key = tz * 100000 + tx;
+  let set = tileTrees.get(key);
+  if (set) return set;
+  if (tileTrees.size > 50000) tileTrees.clear();
+  set = new Set();
+  // Each world cell of the fine grid in the tile, as buildBand grows trees on it (from the world's
+  // own heights: the grid's are the same).
+  const c = FINE.cell;
+  for (let wr = Math.ceil((tz * TILE) / c); wr * c < (tz + 1) * TILE; wr++)
+    for (let wc = Math.ceil((tx * TILE) / c); wc * c < (tx + 1) * TILE; wc++) {
+      if (hash2(wc, wr, 11) >= 0.24) continue;
+      const x = wc * c,
+        z = wr * c,
+        gh = ground(x, z);
+      if (G.level > gh) continue;
+      const shore = G.river - G.rw < 4,
+        slope = Math.hypot(ground(x + c, z) - ground(x - c, z), ground(x, z + c) - ground(x, z - c)) / (2 * c);
+      if (slope > 0.9) continue;
+      const b = biomeAt(x, z),
+        k = shore ? KIND.SHORE : kindOf(x, z, gh, slope, b),
+        t = treeAtCell(wc, wr, x, z, gh, slope, b, k, shore ? 0 : GK.forest, shore ? 0 : GK.edge, c);
+      if (t) set.add(TREE_KINDS[t[4]].name);
+    }
+  tileTrees.set(key, set);
+  return set;
+}
+/** How far before a thing of a kind a seek puts the party, so they walk up to it (a herd runs from
+ * them at 40 to 80 m). */
+const findLead = (name: string) => (name === "deer" ? 250 : name === "river crossing" ? 60 : 50);
+/** Where the walk next (dir 1) or last (dir -1) passes a thing of a kind within about 40 m (a
+ * herd's home within 250 m; a river crossing as crossing() finds it), from `from` metres along: to
+ * the journey's end or its start; null if it never does. */
+function findAlong(name: string, from: number, dir: 1 | -1): number | null {
+  if (name === "deer") return herdAlong(from, dir)?.v ?? null;
+  if (name === "river crossing") return crossing(from, dir);
+  findKinds();
+  const bs = findBiomes.get(name),
+    tree = TREE_KINDS.some((t) => t.name === name);
+  if (!bs) return null;
+  for (let v = Math.max(0, from); dir > 0 ? !journeyDone() || v < TOTAL - 1 : v > 0; v += 24 * dir) {
+    if (dir > 0 && v > TOTAL - 1) ensureRoute(v + 2500);
+    if (v > TOTAL - 1) break;
+    const p = routeAt(v);
+    // (Passed over where no biome within 40 m of the walk grows it.)
+    let near = false;
+    for (const [dx, dz] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]]) if (bs.has(biomeAt(p.x + dx, p.z + dz))) near = true;
+    if (!near) continue;
+    for (let tz = Math.floor((p.z - 24) / TILE); tz <= Math.floor((p.z + 24) / TILE); tz++)
+      for (let tx = Math.floor((p.x - 24) / TILE); tx <= Math.floor((p.x + 24) / TILE); tx++) if ((tree ? treeKindsIn(tx, tz) : coverKindsIn(tx, tz)).has(name)) return v;
+  }
+  return null;
+}
+const findEl = $("find") as HTMLSelectElement;
+function findOptions() {
+  const groups = new Map<string, HTMLOptGroupElement>();
+  for (const k of findKinds()) {
+    let g = groups.get(k.group);
+    if (!g) {
+      g = document.createElement("optgroup");
+      g.label = k.group;
+      groups.set(k.group, g);
+    }
+    const o = document.createElement("option");
+    o.value = o.textContent = k.name;
+    g.append(o);
+  }
+  findEl.replaceChildren(...groups.values());
+}
+/** Seek to the next (1) or last (-1) place the walk passes a thing of the kind chosen in Find, a
+ * little before it. */
+function goFind(dir: 1 | -1, name = findEl.value) {
+  if (!journey || !name) return null;
+  const lead = findLead(name),
+    // (On from the one the party was last taken to: it stands `lead` metres ahead.)
+    v = findAlong(name, dir > 0 ? s + lead + 40 : s + lead - 40, dir);
   if (v === null) {
-    routeNote = dir > 0 ? "No river crossing ahead" : "No river crossing behind";
+    routeNote = `No ${name} ${dir > 0 ? "ahead" : "behind"}`;
     routeNoteUntil = performance.now() + 4000;
     showRoute();
-    return;
+    return null;
   }
-  // A little before it, so the party walks into it.
-  seekTo(Math.max(0, v - 60));
+  seekTo(Math.max(0, v - lead));
+  return v;
 }
-$("cross-prev").onclick = () => goCrossing(-1);
-$("cross-next").onclick = () => goCrossing(1);
-/** Seek to where the walk next passes a herd (a little before, so the party walks up to it). */
-function goHerd(dir: 1 | -1) {
-  if (!journey) return;
-  const h = herdAlong(dir > 0 ? s + 300 : s - 300, dir);
-  if (!h) {
-    routeNote = dir > 0 ? "No deer ahead" : "No deer behind";
-    routeNoteUntil = performance.now() + 4000;
-    showRoute();
-    return;
-  }
-  seekTo(Math.max(0, h.v - 250));
-}
-$("deer-prev").onclick = () => goHerd(-1);
-$("deer-next").onclick = () => goHerd(1);
+$("find-prev").onclick = () => goFind(-1);
+$("find-next").onclick = () => goFind(1);
 /** Go to where the journey passes a stop. */
 function goStop(i: number) {
   if (!journey) return;
@@ -2875,6 +2979,7 @@ function onLand(L: LandData) {
   ensureRoute(6000);
   buildMap();
   placeButtons();
+  findOptions();
   s = 0;
   snap = true;
   const a = routeAt(300);
@@ -3250,10 +3355,13 @@ Object.assign(window, {
     },
     /** The grids being built (0 fine, 1 mid, 2 far): whether the page waits for each, and its bands left. */
     builds: () => building.map((b, gi) => b && { gi, blocking: b.blocking, left: b.left, total: b.total }).filter(Boolean),
-    /** Seek to the next (1) or previous (-1) river crossing. */
-    crossing: (dir: 1 | -1) => goCrossing(dir),
-    /** Seek to the next (1) or previous (-1) herd, as the Deer buttons do. */
-    deer: (dir: 1 | -1) => goHerd(dir),
+    /** Seek to the next (1) or previous (-1) river crossing (Find's "river crossing"). */
+    crossing: (dir: 1 | -1) => goFind(dir, "river crossing"),
+    /** Find: every kind it lists; where the walk next (1) or last (-1) passes one, from `from`
+     * metres (no seek); and seek there, as its buttons do (the place found, or null). */
+    findKinds: () => findKinds(),
+    findAt: (name: string, from: number, dir: 1 | -1) => findAlong(name, from, dir),
+    find: (name: string, dir: 1 | -1) => goFind(dir, name),
     /** Where the walk next (1) or last (-1) passes a herd's home within 200 m, from `from` metres. */
     herdAlong: (from: number, dir: 1 | -1) => herdAlong(from, dir),
     /** The animals as last handed to the GPU (with what each is doing), and the journey's clock. */

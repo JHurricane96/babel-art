@@ -72,7 +72,9 @@ a check for it here rather than repeating slow whole runs.
 - `land()`, `groundAt(x, z)`: the land as made, and the ground's height and water at a point.
 - `animals()`: the deer as last handed to the GPU (herd, pose, frame, facing, where) and the
   journey's clock; `herds(x, z, r)`: the herds there, with their flights; `herdAlong(from, dir)`:
-  where the walk next passes a herd; `deer(dir)`: seek there, as the Deer buttons do;
+  where the walk next passes a herd; `findKinds()`, `findAt(name, from, dir)`, `find(name, dir)`:
+  the page's Find (every kind of sprite, and river crossings): where the walk next passes one, and
+  a seek there;
   `clockAt(v)`, `walkAt(t)`: the journey's clock and back. `idFrame(3)`: the deer as IDs.
 - `kindAt(x, z)`: the ground kind (`KIND`) and biome the ground cover sees there, from the fine grid.
 - `followCheck()`: Follow's camera as it stands, against the spot chosen for it at the same

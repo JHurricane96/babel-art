@@ -225,9 +225,8 @@ Each ends with the owner's review, in the lab and then in the world.
 - **The journey's clock** (`main.ts journeyClock`): seconds since dawn as the party walks, slower
   on slopes, a function of where the party is. A seek finds every herd where walking there would
   have left it (the party's path is looked over from dawn, skipping the times it is far off).
-- **Seeing them**: the Deer buttons (◀ Deer, Deer ▶) seek to where the walk passes the last or
-  next herd. The fauna lab was not built: the Deer buttons, the `fauna` check's shots and the
-  contact sheet answered the first question in the real world instead.
+- **Seeing them**: Find (the page's Go to row) seeks to the next or last place the walk passes
+  any kind of sprite, deer and river crossings included. The fauna lab was not built.
 - **Checks**: Node tests (`tests/strata-fauna.test.js`: the same herds from the same seed, no deer
   in water, none faster than a run or moving backwards, a seek agrees with a walk) and the `fauna`
   check in the harness.
@@ -236,9 +235,14 @@ What it showed:
 
 - Deer read as deer from about 12 px, a hind from a stag from about 16; below 8 px they are brown
   specks.
-- Most herds are seen small (4 to 15 px, about the party's size at the same distance) or hidden by
-  woods (on 20261218, a wooded day, the fauna check's ID pass found none showing): the camera knows
-  nothing of them, so they are found by chance. Finding and framing them is F5's (the party watches), and the
+- In the world as watched, deer are almost never seen (the owner saw none). On 20261218, Find's
+  herds watched for 4 minutes each at 1x in Auto: the first never in frame, the second 2 to 3 px
+  specks, the third never in frame. Three causes: size (at real scale, from Follow's 120 to 200 m a
+  deer is 6 to 12 px, as big as the party, a sage bush or a rock), noise (hundreds of blobs that
+  size and colour round it), and the camera (nothing in Auto looks for animals; Follow looks down
+  the path, herds are mostly to the side, and in woods it sees the canopy). A camera mode of its
+  own for deer was tried and dropped (the owner: a view generally good at fauna is wanted, not a
+  mode per animal). Next: the owner's choice of how (below, open). Finding and framing them is F5's (the party watches), and the
   director's cutaways (F4).
 - Some worlds have no deer for the first 30 km (today's starts in river bottoms, savanna and thorn
   scrub, where deer do not live): the cast by zone (F3) fills those.
