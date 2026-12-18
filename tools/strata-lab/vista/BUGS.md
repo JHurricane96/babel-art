@@ -45,6 +45,12 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   view longer after each new view that came out as hidden as the last (up to 48 s), so it takes
   1.7 new views a minute there, not 3.5, but shows the party hidden 61% of the time, not 49%; 8 of
   its 19 glides pass a moment with the party hidden.
+  Round 23: on 20261218, which opens in dense river bottomland, place 1 close (a trunk over the
+  middle third, no sky, the party its marker and one ghost) and the fast strip (crowns in big
+  blocks over about 85%); the artist's tester saw the same on their branch, trunks in 8 px blocks.
+- **A trunk as a flat grey rectangle.** With a square-cut foot, by the camera at 20261218 place 1
+  close (755-790, 345-465; river bottomland: poplar, willow, oak, maple, alder). The artist's tester
+  saw it on their branch and takes it for the old poplar drawing, which is still live.
 - **The party hidden outside woods.** Behind a rock or among rubble, or just over a crest, the party
   shows as a marker and a pale blob, or a figure or two. Round 6: place 4 and 8 wide. Round 7: place
   5 wide (behind a big rock), place 8 wide (among rubble). Round 8: the same two, and the other
