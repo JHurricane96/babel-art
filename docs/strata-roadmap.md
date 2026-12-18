@@ -20,9 +20,10 @@ design must fit the mini PC (Radeon 780M) at 60 fps.
 1. **The world** · done
 2. **A living landscape** (Vista) · in progress: the land, sprites, camera
 3. **Fauna** · in progress: [proposal](strata-fauna.md), agreed. F1, one herd (deer), is built, but
-   in the world as watched the deer are almost never seen (too small, lost among other sprites, and
-   the camera never looks for them): how to fix that is the owner's call. Then the journey as a day
-   (dawn to dusk), the cast by zone, predators and hunts, the party watching
+   in the world as watched the deer are almost never seen. Making life legible, down to rabbits,
+   needs a rethink of scale, density and camera: [proposals](strata-legibility.md), waiting on the
+   owner. Then the journey as a day (dawn to dusk), the cast by zone, predators and hunts, the
+   party watching
 4. **People and civilization**: cultures with their own styles, towns, roads and mines built and
    lost over centuries, ruins with names and reasons, expeditions with destinations
 5. **A world that changes while you watch**: over days and weeks villages grow, forests burn and
