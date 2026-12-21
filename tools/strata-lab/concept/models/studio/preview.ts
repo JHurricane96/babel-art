@@ -2,7 +2,7 @@
 // GPU) that puts models on rolling ground under one sun with cast shadows and haze, so that a
 // model is looked at in a frame from its first hour. The rig (../../rig) makes the real pictures.
 //
-//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|near|sky|grove|hill]
+//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|near|gait|sky|grove|hill]
 //       [--models=spruce,fir,birch,alder] [--seed=1] [--detail=2] [--sun=az,el] [--w=1280 --h=720]
 //       [--ss=2] [--wind=0] [--crowd=0.3] [--ages=0.08,0.3,0.6,1]
 //
@@ -100,6 +100,23 @@ if (VIEW === "row") {
   fov = 52;
   shadowHalf = 16;
   far = 70;
+} else if (VIEW === "gait") {
+  // one animal through a stride, or in each of its ways of standing: side on, like a film strip
+  const gaits = opt("gaits", "stand,alert,graze,walk,trot,gallop").split(","),
+    frames = Number(opt("frames", "1")),
+    sexes = opt("sex", "hind").split(",");
+  const n = gaits.length * frames;
+  for (let i = 0; i < n; i++) {
+    const g = gaits[Math.floor(i / frames)],
+      x = (i - (n - 1) / 2) * 2.6;
+    insts.push({ meshes: make(NAMES[0], SEED, { detail: DETAIL, gait: g, phase: frames > 1 ? (i % frames) / frames : 0.1, sex: sexes[Math.floor(i / frames) % sexes.length] }), x, y: ground(x, 0), z: 0, scale: 1, turn: 0 });
+  }
+  const span = n * 2.6;
+  eye = [span * 0.1, 1.5, span * 1.25 + 4];
+  look = [0, 0.75, 0];
+  fov = 13;
+  shadowHalf = span * 0.6 + 4;
+  far = span * 2 + 30;
 } else if (VIEW === "sky") {
   // things that float, seen from the ground under them
   const n = Number(opt("n", "2"));
