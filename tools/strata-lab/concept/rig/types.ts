@@ -1,0 +1,58 @@
+// The concept rig's interface (README.md): models as code, scenes as JSON.
+
+/** A mesh in metres, y up, its foot at the origin, facing +x. `colors` are base colours, rgb 0 to 1
+ * per vertex, with no light painted in (the rig lights it). `wind` is 0 to 1 per vertex: how much
+ * the wind moves it (0 at a trunk's foot, about 1 at leaf tips). Normals are computed if missing. */
+export interface MeshData {
+  positions: Float32Array;
+  colors: Float32Array;
+  indices?: Uint32Array;
+  normals?: Float32Array;
+  kind?: "solid" | "foliage" | "bark" | "water" | "emissive";
+  wind?: Float32Array;
+}
+/** A model: code that makes a mesh (or several, one per material kind) from a seed and params. */
+export type Model = (seed: number, params: Record<string, number | string>) => MeshData | MeshData[];
+
+/** One thing placed in a scene. `y` defaults to the ground there; `turn` is degrees about y; `lean`
+ * degrees toward x and z; `tint` multiplies its colours. */
+export interface Instance {
+  model: string;
+  x: number;
+  z: number;
+  y?: number;
+  scale?: number;
+  turn?: number;
+  lean?: [number, number];
+  seed?: number;
+  params?: Record<string, number | string>;
+  tint?: string;
+}
+/** Things placed by rule round a point: a village's houses, a herd, a flock. */
+export interface Group {
+  kind: "village" | "herd" | "flock" | "party" | "skystone";
+  x: number;
+  z: number;
+  n?: number;
+  radius?: number;
+  y?: number;
+  seed?: number;
+  /** For a party, which way it walks (degrees). */
+  heading?: number;
+}
+export interface Scene {
+  name: string;
+  /** The world the land comes from (the Atlas: engine/strata/world2d.ts). */
+  world: { seed: number; n?: number };
+  camera: { x: number; z: number; up: number; yaw: number; pitch: number; fov: number };
+  /** The sun: azimuth (degrees, as camera yaw: 0 toward +z), elevation (degrees). */
+  sun: { azimuth: number; elevation: number; color?: string; intensity?: number };
+  sky?: { zenith?: string; horizon?: string; haze?: number };
+  /** Trees grown by the land's own rules round the camera (Vista's treeAtCell), out to `far` m,
+   * none within `clear` m of the camera. */
+  trees?: { near?: number; far?: number; clear?: number };
+  /** Tone mapping exposure (default 1.35). */
+  exposure?: number;
+  instances?: Instance[];
+  groups?: Group[];
+}

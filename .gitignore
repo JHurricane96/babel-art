@@ -5,3 +5,4 @@ artifacts/
 dist/
 .venv-lab/
 __pycache__/
+tools/strata-lab/concept/rig/.page.html

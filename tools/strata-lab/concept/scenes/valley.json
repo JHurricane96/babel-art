@@ -1,0 +1,74 @@
+{
+ "name": "The valley at evening",
+ "world": {
+  "seed": 20261127,
+  "n": 512
+ },
+ "camera": {
+  "x": 81281,
+  "z": 64094,
+  "up": 55,
+  "yaw": 118,
+  "pitch": -4,
+  "fov": 44
+ },
+ "sun": {
+  "azimuth": 250,
+  "elevation": 7,
+  "color": "#ffc68a",
+  "intensity": 3.4
+ },
+ "sky": {
+  "zenith": "#3f6cb8",
+  "horizon": "#f3d2ad",
+  "haze": 3.6e-05
+ },
+ "trees": {
+  "near": 1200,
+  "far": 3200,
+  "clear": 70
+ },
+ "groups": [
+  {
+   "kind": "village",
+   "x": 81768,
+   "z": 63963,
+   "n": 16,
+   "radius": 110,
+   "seed": 3
+  },
+  {
+   "kind": "herd",
+   "x": 81331,
+   "z": 63775,
+   "n": 9,
+   "radius": 25,
+   "seed": 5
+  },
+  {
+   "kind": "party",
+   "x": 81330,
+   "z": 64075,
+   "heading": 110
+  },
+  {
+   "kind": "flock",
+   "x": 81425,
+   "z": 63894,
+   "n": 9,
+   "radius": 60,
+   "y": 90,
+   "heading": 100,
+   "seed": 7
+  },
+  {
+   "kind": "skystone",
+   "x": 86882,
+   "z": 59031,
+   "n": 5,
+   "radius": 90,
+   "y": 700,
+   "seed": 2
+  }
+ ]
+}

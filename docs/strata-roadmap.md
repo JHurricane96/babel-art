@@ -52,7 +52,8 @@ design must fit the mini PC (Radeon 780M) at 60 fps.
 
 The owner is not satisfied with the art: the Vista views work (verticality, several biomes in one
 view), the sprites and the flat, same-y forests do not. Before more engine work, concept stills and
-videos in several styles, then a choice: [plan](strata-concept-art.md), draft for the owner. Engine
+videos in several styles, then a choice: [plan](strata-concept-art.md), approved; day 1 (a grey box of
+the valley) under way. Sprite work is parked. Engine
 work on Vista pauses meanwhile; the items below wait on that choice.
 
 ## Before that: finishing the landscape
