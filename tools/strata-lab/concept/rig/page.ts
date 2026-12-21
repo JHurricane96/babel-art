@@ -115,9 +115,15 @@ function modelGeoms(name: string, seed = 0, params: Record<string, number | stri
   const made = m(seed, params),
     list: MeshData[] = Array.isArray(made) ? made : [made];
   out = list.map((d) => {
-    const g = new THREE.BufferGeometry();
+    const g = new THREE.BufferGeometry(),
+      lin = new Float32Array(d.colors.length);
+    // (Models give sRGB colours; the renderer lights in linear.)
+    for (let k = 0; k < lin.length; k++) {
+      const c = d.colors[k];
+      lin[k] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }
     g.setAttribute("position", new THREE.BufferAttribute(d.positions, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(d.colors, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(lin, 3));
     if (d.indices) g.setIndex(new THREE.BufferAttribute(d.indices, 1));
     if (d.normals) g.setAttribute("normal", new THREE.BufferAttribute(d.normals, 3));
     else g.computeVertexNormals();
@@ -126,7 +132,7 @@ function modelGeoms(name: string, seed = 0, params: Record<string, number | stri
   meshCache.set(key, out);
   return out;
 }
-type Placed = { x: number; y: number; z: number; scale: number; turn: number; lean: [number, number]; tint: THREE.Color };
+type Placed = { x: number; y: number; z: number; scale: number; turn: number; lean: [number, number]; tint: THREE.Color; near?: number };
 /** Everything placed, by model (and seed): drawn as instanced meshes, foliage tinted per instance. */
 function instanced(by: Map<string, { name: string; seed: number; params: Record<string, number | string>; items: Placed[] }>, scene3: THREE.Scene) {
   const m4 = new THREE.Matrix4(),
@@ -135,7 +141,8 @@ function instanced(by: Map<string, { name: string; seed: number; params: Record<
     white = new THREE.Color(1, 1, 1);
   for (const { name, seed, params, items } of by.values())
     for (const { geom, kind } of modelGeoms(name, seed, params)) {
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true }),
+      if (!items.length) continue;
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: kind === "foliage" ? THREE.DoubleSide : THREE.FrontSide }),
         mesh = new THREE.InstancedMesh(geom, mat, items.length);
       items.forEach((it, i) => {
         e.set(it.lean[0] * deg, it.turn * deg, it.lean[1] * deg);
@@ -151,12 +158,13 @@ function instanced(by: Map<string, { name: string; seed: number; params: Record<
 }
 
 // ---- The scene ----------------------------------------------------------------------------------------
-function place(by: Map<string, { name: string; seed: number; params: Record<string, number | string>; items: Placed[] }>, inst: Instance) {
+function place(by: Map<string, { name: string; seed: number; params: Record<string, number | string>; items: Placed[] }>, inst: Instance & { near?: number }) {
   const seed = inst.seed ?? 0,
     key = `${inst.model}:${seed}:${JSON.stringify(inst.params ?? {})}`;
   let e = by.get(key);
   if (!e) by.set(key, (e = { name: inst.model, seed, params: inst.params ?? {}, items: [] }));
   e.items.push({
+    near: (inst as Instance & { near?: number }).near,
     x: inst.x,
     z: inst.z,
     y: inst.y ?? ground(inst.x, inst.z),
@@ -208,6 +216,30 @@ function groupInstances(g: Group): Instance[] {
     }
   return out;
 }
+/** Variants of an artist's tree model: for a height, the age whose tree is nearest it in height
+ * (an old tree scaled down is not a young one), scaled by up to 15% to match; six seeds each. */
+const AGES = [0.12, 0.3, 0.5, 0.7, 0.9],
+  variantH = new Map<string, number>();
+function treeVariant(name: string, h: number, crowd: number, detail: number, slot: number) {
+  let best = { age: AGES[0], h: 1 },
+    bd = Infinity;
+  for (const age of AGES) {
+    const key = `${name}:${slot}:${age}:${crowd}`;
+    let vh = variantH.get(key);
+    if (vh === undefined) {
+      // (Its height, from the far detail: quick to make, the same tree.)
+      let top = 0;
+      for (const { geom } of modelGeoms(name, slot, { age, crowd, detail: 0 })) {
+        geom.computeBoundingBox();
+        top = Math.max(top, geom.boundingBox!.max.y);
+      }
+      variantH.set(key, (vh = top));
+    }
+    const dd = Math.abs(Math.log(h / vh));
+    if (dd < bd) (bd = dd), (best = { age, h: vh });
+  }
+  return { seed: slot, params: { age: best.age, crowd, detail }, scale: Math.max(0.85, Math.min(1.15, h / best.h)) };
+}
 /** Trees by Vista's own rule (treeAtCell) in the camera's view: every 2 m cell out to `near`, every
  * other one out to `far` (drawn a little larger, so the woods keep their look). */
 function scatterTrees(sc: Scene, by: Map<string, { name: string; seed: number; params: Record<string, number | string>; items: Placed[] }>) {
@@ -244,10 +276,21 @@ function scatterTrees(sc: Scene, by: Map<string, { name: string; seed: number; p
       if (!t) continue;
       const kind = TREE_KINDS[t[4]],
         nm = kind.name,
-        model = /spruce|fir|pine|larch|juniper|cypress/.test(nm) ? "conifer" : /birch|aspen/.test(nm) ? "birch" : "broadleaf",
-        v = hash2(wc, wr, 31);
-      tint.set(kind.leaf).multiplyScalar(0.82 + 0.36 * v);
-      place(by, { model, x: t[0], z: t[2], y: t[1], scale: t[3] * (step > 1 ? 1.15 : 1), turn: hash2(wc, wr, 32) * 360, lean: [(hash2(wc, wr, 33) - 0.5) * 6, (hash2(wc, wr, 34) - 0.5) * 6], tint: `#${tint.getHexString()}` });
+        v = hash2(wc, wr, 31),
+        turn = hash2(wc, wr, 32) * 360,
+        lean: [number, number] = [(hash2(wc, wr, 33) - 0.5) * 4, (hash2(wc, wr, 34) - 0.5) * 4];
+      if (MODELS[nm]) {
+        // The artist's model of the species: its age from the height the land gives the tree, its
+        // crowding from whether it stands in the wood or at an edge, its detail by distance.
+        const crowd = (k === KIND.FOREST || k === KIND.CONIFER) && GK.forest > 0.5 ? 0.8 : 0.25,
+          detail = d < 250 ? 1 : 0,
+          pick = treeVariant(nm, t[3], crowd, detail, Math.floor(v * 6));
+        place(by, { model: nm, x: t[0], z: t[2], y: t[1], scale: pick.scale, turn, lean, seed: pick.seed, params: pick.params, near: d });
+      } else {
+        const model = /spruce|fir|pine|larch|juniper|cypress/.test(nm) ? "conifer" : /birch|aspen/.test(nm) ? "birch" : "broadleaf";
+        tint.set(kind.leaf).multiplyScalar(0.82 + 0.36 * v);
+        place(by, { model, x: t[0], z: t[2], y: t[1], scale: t[3] * (step > 1 ? 1.15 : 1), turn, lean, tint: `#${tint.getHexString()}` });
+      }
       n++;
     }
   return n;
@@ -322,6 +365,21 @@ async function render(sc: Scene, w: number, h: number) {
   // Trees, groups and set pieces.
   const by = new Map<string, { name: string; seed: number; params: Record<string, number | string>; items: Placed[] }>(),
     nTrees = scatterTrees(sc, by);
+  // The dozen nearest of the artist's trees, each a tree of its own at full detail.
+  const near: { key: string; i: number; d: number }[] = [];
+  for (const [key, e] of by) if (MODELS[e.name]) e.items.forEach((it, i) => it.near !== undefined && near.push({ key, i, d: it.near }));
+  near.sort((a, b) => a.d - b.d);
+  const take = new Set(near.slice(0, 12).map((q) => `${q.key}#${q.i}`));
+  for (const [key, e] of [...by]) {
+    if (!MODELS[e.name]) continue;
+    const keep: Placed[] = [];
+    e.items.forEach((it, i) => {
+      if (!take.has(`${key}#${i}`)) return keep.push(it);
+      const seed = 100 + i + Math.floor(it.x * 7 + it.z * 13) % 1000;
+      place(by, { model: e.name, x: it.x, z: it.z, y: it.y, scale: it.scale, turn: it.turn, lean: it.lean, seed, params: { ...e.params, detail: 2 } });
+    });
+    e.items = keep;
+  }
   for (const g of sc.groups ?? []) for (const i of groupInstances(g)) place(by, i);
   for (const i of sc.instances ?? []) place(by, i);
   instanced(by, s3);

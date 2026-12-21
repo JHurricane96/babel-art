@@ -4,7 +4,7 @@
   "camera": { "x": 8500, "z": 7500, "up": 5, "yaw": 40, "pitch": -7, "fov": 50 },
   "sun": { "azimuth": 200, "elevation": 55, "color": "#fff4e0", "intensity": 3.0 },
   "sky": { "zenith": "#4f7fc8", "horizon": "#cfe0ee", "haze": 6e-5 },
-  "trees": { "near": 500, "far": 900, "clear": 4 },
+  "trees": { "near": 500, "far": 600, "clear": 4 },
   "groups": [
     { "kind": "party", "x": 8506, "z": 7507, "heading": 40 }
   ]

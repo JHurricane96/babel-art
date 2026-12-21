@@ -4,6 +4,7 @@
     "vista/*.ts",
     "atlas/*.ts",
     "../../engine/**/*.ts",
-    "concept/**/*.ts"
+    "concept/rig/*.ts",
+    "concept/models/*.ts"
   ]
 }

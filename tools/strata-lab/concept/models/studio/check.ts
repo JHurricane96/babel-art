@@ -1,0 +1,82 @@
+// Checks every model, at every detail and a spread of ages and seeds, for the faults a picture
+// would not show at once: bad numbers, triangles that point at vertices that are not there, a foot
+// off the origin, wind weights out of range or a stem that moves at the ground, a far model that
+// is too heavy. Prints the triangle counts and the time to make each.
+//
+//   npx tsx tools/strata-lab/concept/models/studio/check.ts
+
+import { MODELS, type MeshData } from "../index";
+import { bounds } from "../mesh";
+
+const BUDGET = [1500, 9000, 32000]; // triangles a model may have at detail 0, 1, 2
+let bad = 0;
+const fail = (msg: string) => {
+  bad++;
+  console.log("  FAIL " + msg);
+};
+function scan(tag: string, meshes: MeshData[]): number {
+  let tris = 0;
+  for (const m of meshes) {
+    const nv = m.positions.length / 3;
+    if (m.colors.length !== nv * 3) fail(`${tag}: colours do not match vertices`);
+    if (m.normals && m.normals.length !== nv * 3) fail(`${tag}: normals do not match vertices`);
+    if (m.wind && m.wind.length !== nv) fail(`${tag}: wind does not match vertices`);
+    for (const [what, arr] of [["positions", m.positions], ["colours", m.colors], ["normals", m.normals], ["wind", m.wind]] as const)
+      if (arr) for (let i = 0; i < arr.length; i++) if (!Number.isFinite(arr[i])) return fail(`${tag}: ${what} holds a bad number at ${i}`), tris;
+    for (let i = 0; i < m.colors.length; i++) if (m.colors[i] < 0 || m.colors[i] > 1) fail(`${tag}: a colour out of 0-1`);
+    if (m.normals)
+      for (let i = 0; i < nv; i++) {
+        const l = Math.hypot(m.normals[i * 3], m.normals[i * 3 + 1], m.normals[i * 3 + 2]);
+        if (Math.abs(l - 1) > 0.02) {
+          fail(`${tag}: a normal of length ${l.toFixed(3)}`);
+          break;
+        }
+      }
+    if (m.indices) {
+      if (m.indices.length % 3) fail(`${tag}: indices are not whole triangles`);
+      for (let i = 0; i < m.indices.length; i++) if (m.indices[i] >= nv) return fail(`${tag}: an index past the last vertex`), tris;
+      tris += m.indices.length / 3;
+    } else tris += nv / 3;
+    if (m.wind)
+      for (let i = 0; i < nv; i++) {
+        if (m.wind[i] < 0 || m.wind[i] > 1) fail(`${tag}: wind out of 0-1`);
+        // nothing at the ground may move
+        if (m.kind === "bark" && m.positions[i * 3 + 1] <= 0.01 && m.wind[i] > 0.001) fail(`${tag}: the stem moves at the ground`);
+      }
+    // foliage must not reach under the ground
+    if (m.kind === "foliage") for (let i = 0; i < nv; i++) if (m.positions[i * 3 + 1] < -0.05) return fail(`${tag}: foliage under the ground`), tris;
+  }
+  return tris;
+}
+console.log("model      detail  triangles (min-max over ages and seeds)   height m     ms each");
+for (const [name, model] of Object.entries(MODELS))
+  for (const detail of [0, 1, 2]) {
+    let lo = 1e9,
+      hi = 0,
+      hmin = 1e9,
+      hmax = 0,
+      ms = 0,
+      n = 0;
+    for (const age of [0.05, 0.3, 0.6, 1])
+      for (const crowd of [0, 0.8])
+        for (const seed of [1, 2, 3]) {
+          const t0 = performance.now();
+          const r = model(seed, { age, crowd, detail });
+          ms += performance.now() - t0;
+          n++;
+          const meshes: MeshData[] = Array.isArray(r) ? r : [r];
+          const tag = `${name} seed ${seed} age ${age} crowd ${crowd} detail ${detail}`;
+          const tris = scan(tag, meshes);
+          const [bl, bh] = bounds(meshes);
+          if (bl[1] > 0) fail(`${tag}: the foot is above the ground`);
+          if (Math.hypot((bl[0] + bh[0]) / 2, (bl[2] + bh[2]) / 2) > 0.35 * (bh[1] - bl[1])) fail(`${tag}: the model is far off its origin`);
+          if (tris > BUDGET[detail]) fail(`${tag}: ${tris} triangles, over ${BUDGET[detail]}`);
+          lo = Math.min(lo, tris);
+          hi = Math.max(hi, tris);
+          hmin = Math.min(hmin, bh[1]);
+          hmax = Math.max(hmax, bh[1]);
+        }
+    console.log(`${name.padEnd(10)} ${detail}       ${String(lo).padStart(6)} - ${String(hi).padEnd(6)}                     ${hmin.toFixed(1).padStart(5)} - ${hmax.toFixed(1).padEnd(5)} ${(ms / n).toFixed(1).padStart(6)}`);
+  }
+console.log(bad ? `${bad} FAILED` : "all models pass");
+process.exit(bad ? 1 : 0);

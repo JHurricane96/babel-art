@@ -1,6 +1,13 @@
-// The artist's models, by name (README.md). A model here replaces the rig's grey-box stand-in of
-// the same name (rig/standins.ts: conifer, broadleaf, birch, house, bridge, deer, person, skystone,
-// bird, rock).
-import type { Model } from "../rig/types";
+// The concept models, by name. The rig looks a scene's instances up here.
 
-export const MODELS: Record<string, Model> = {};
+import type { Model } from "./types";
+import { alder, birch, fir, spruce } from "./tree";
+
+export type { MeshData, MeshKind, Model, Params } from "./types";
+
+export const MODELS: Record<string, Model> = {
+  spruce,
+  fir,
+  birch,
+  alder,
+};
