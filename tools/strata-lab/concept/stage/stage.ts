@@ -372,12 +372,19 @@ function pass(frag: string, uniforms: Record<string, { value: unknown }>) {
   return { scene: s, m };
 }
 
-export function renderStage(s: Stage, w: number, h: number, ss: number) {
-  const t0 = performance.now(),
-    canvas = document.getElementById("c") as HTMLCanvasElement,
-    W = Math.round(w * ss),
-    H = Math.round(h * ss);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
+/** The parts of a frame that can be left out, to see what each costs. */
+export interface Parts {
+  /** Draw the shadows again (they are always drawn the first time). */
+  shadows?: boolean;
+  /** Draw what the water mirrors again. */
+  mirror?: boolean;
+}
+/** A stage, built and ready to draw: once for a still, or again and again (live.ts). The land and the
+ * grass are made for where the camera starts, so it can sway a little but not walk off. */
+export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: number, ss: number, still = true) {
+  const t0 = performance.now();
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: still, powerPreference: "high-performance" });
+  renderer.info.autoReset = false;
   renderer.setSize(w, h, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -444,56 +451,98 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
   sky.frustumCulled = false;
   sky.renderOrder = -1;
   world.add(sky);
-  const t1 = performance.now();
   const half = { type: THREE.HalfFloatType } as const,
-    main = new THREE.WebGLRenderTarget(W, H, { ...half, samples: ss > 1 ? 0 : 4, depthTexture: new THREE.DepthTexture(W, H, THREE.FloatType) }),
-    flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  if (s.water) {
+    flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+    look = new THREE.Vector3(...s.camera.look),
+    reflM = new THREE.Matrix4(),
+    fog = new THREE.FogExp2(0, s.air.density * 0.8),
+    above = s.water ? [new THREE.Plane(new THREE.Vector3(0, 1, 0), -s.water.level + 0.02)] : [],
+    water = s.water && waterMesh(s, new THREE.Texture(), reflM, sunDir);
+  fog.color.copy(lin(s.air.color));
+  if (water) world.add(water);
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  const pipe = (w: number, h: number) => pipeline(renderer, { s, world, cam, sun, sunDir, look, reflM, fog, above, water, flat, half }, w, h, ss);
+  return { renderer, world, cam, look, sky, mats, tagged, tris: cast.tris, pipe, ms: performance.now() - t0 };
+}
+interface Kit {
+  s: Stage;
+  world: THREE.Scene;
+  cam: THREE.PerspectiveCamera;
+  sun: THREE.DirectionalLight;
+  sunDir: THREE.Vector3;
+  look: THREE.Vector3;
+  reflM: THREE.Matrix4;
+  fog: THREE.FogExp2;
+  above: THREE.Plane[];
+  water?: THREE.Mesh;
+  flat: THREE.OrthographicCamera;
+  half: { type: typeof THREE.HalfFloatType };
+}
+/** Everything one frame of a given size needs. The last step (shade, air, shafts, glow, grade) is made
+ * after the first drawing, since it reads the shadows. */
+function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, look, reflM, fog, above, water, flat, half }: Kit, w: number, h: number, ss: number) {
+  const W = Math.round(w * ss),
+    H = Math.round(h * ss),
+    made: { dispose(): void }[] = [],
+    target = (w: number, h: number, o: THREE.RenderTargetOptions) => {
+      const t = new THREE.WebGLRenderTarget(w, h, o);
+      made.push(t);
+      return t;
+    },
+    main = target(W, H, { ...half, samples: ss > 1 ? 0 : 4, depthTexture: new THREE.DepthTexture(W, H, THREE.FloatType) }),
+    rt = water && target(Math.round(w * Math.min(ss, 1)), Math.round(h * Math.min(ss, 1)), { ...half, samples: 4 }),
+    rc = cam.clone();
+  cam.aspect = rc.aspect = w / h;
+  cam.updateProjectionMatrix();
+  rc.updateProjectionMatrix();
+  if (water) (water.material as THREE.ShaderMaterial).uniforms.refl.value = rt!.texture;
+  const mirror = () => {
     // What the water mirrors: the scene from the eye's reflection, with only what stands above it.
-    const L = s.water.level,
-      rt = new THREE.WebGLRenderTarget(Math.round(w * Math.min(ss, 1)), Math.round(h * Math.min(ss, 1)), { ...half, samples: 4 }),
-      rc = cam.clone();
+    const L = s.water!.level;
     rc.position.set(cam.position.x, 2 * L - cam.position.y, cam.position.z);
     rc.up.set(0, -1, 0);
-    rc.lookAt(s.camera.look[0], 2 * L - s.camera.look[1], s.camera.look[2]);
+    rc.lookAt(look.x, 2 * L - look.y, look.z);
     rc.updateMatrixWorld();
-    renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -L + 0.02)];
-    world.fog = new THREE.FogExp2(0, s.air.density * 0.8);
-    (world.fog as THREE.FogExp2).color.copy(lin(s.air.color));
-    renderer.setRenderTarget(rt);
+    renderer.clippingPlanes = above;
+    world.fog = fog;
+    water!.visible = false;
+    renderer.setRenderTarget(rt!);
     renderer.render(world, rc);
     renderer.clippingPlanes = [];
     world.fog = null;
-    renderer.shadowMap.autoUpdate = false;
-    world.add(waterMesh(s, rt.texture, new THREE.Matrix4().multiplyMatrices(rc.projectionMatrix, rc.matrixWorldInverse), sunDir));
-  }
-  renderer.setRenderTarget(main);
-  renderer.render(world, cam);
-  renderer.shadowMap.autoUpdate = false;
+    water!.visible = true;
+    reflM.multiplyMatrices(rc.projectionMatrix, rc.matrixWorldInverse);
+  };
   // The glow round bright things: what is over white, blurred at three sizes.
-  const blurs: THREE.Texture[] = [];
+  const blurs: THREE.Texture[] = [],
+    glow: (() => void)[] = [];
   let src: THREE.Texture = main.texture;
   for (const [k, div] of [[0, 4], [1, 10], [2, 24]] as const) {
     const bw = Math.ceil(w / div),
       bh = Math.ceil(h / div),
-      a = new THREE.WebGLRenderTarget(bw, bh, half),
-      b = new THREE.WebGLRenderTarget(bw, bh, half),
+      a = target(bw, bh, half),
+      b = target(bw, bh, half),
       cut = pass(`uniform sampler2D t; uniform vec2 px; uniform float th; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) c += min(texture2D(t, vUv + vec2(i, j) * px * 0.2).rgb, vec3(12.0)); c /= 25.0; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * max(0.0, l - th) / max(l, 1e-3), 1.0); }`, { t: { value: src }, px: { value: new THREE.Vector2(1 / bw, 1 / bh) }, th: { value: k === 0 ? 1.0 : 0 } }),
       blur = pass(`uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); float s = 0.0; for (int i = -8; i <= 8; i++) { float g = exp(-float(i * i) / 24.0); c += g * texture2D(t, vUv + d * float(i)).rgb; s += g; } gl_FragColor = vec4(c / s, 1.0); }`, { t: { value: null }, d: { value: new THREE.Vector2() } });
-    renderer.setRenderTarget(a);
-    renderer.render(cut.scene, flat);
-    for (const [from, to, d] of [[a, b, new THREE.Vector2(1 / bw, 0)], [b, a, new THREE.Vector2(0, 1 / bh)]] as const) {
-      blur.m.uniforms.t.value = from.texture;
-      blur.m.uniforms.d.value = d;
-      renderer.setRenderTarget(to);
-      renderer.render(blur.scene, flat);
-    }
+    glow.push(() => {
+      renderer.setRenderTarget(a);
+      renderer.render(cut.scene, flat);
+      for (const [from, to, d] of [[a, b, new THREE.Vector2(1 / bw, 0)], [b, a, new THREE.Vector2(0, 1 / bh)]] as const) {
+        blur.m.uniforms.t.value = from.texture;
+        blur.m.uniforms.d.value = d;
+        renderer.setRenderTarget(to);
+        renderer.render(blur.scene, flat);
+      }
+    });
     blurs.push(a.texture);
     src = a.texture;
   }
   const g = s.grade ?? {},
-    air = s.air;
-  const last = pass(
+    air = s.air,
+    reach = s.sun.reach,
+    inv = new THREE.Matrix4();
+  const finish = () => pass(
     `#include <common>
     #include <packing>
     uniform sampler2D img, dep, shm, b0, b1, b2; uniform mat4 shM, inv, proj; uniform vec3 eye, sd, sc, ac, ag, gs, gl; uniform vec2 px;
@@ -540,7 +589,7 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
     }`,
     {
       img: { value: main.texture }, dep: { value: main.depthTexture }, shm: { value: sun.shadow.map!.texture }, b0: { value: blurs[0] }, b1: { value: blurs[1] }, b2: { value: blurs[2] },
-      shM: { value: sun.shadow.matrix }, inv: { value: new THREE.Matrix4().multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse) }, proj: { value: cam.projectionMatrix },
+      shM: { value: sun.shadow.matrix }, inv: { value: inv }, proj: { value: cam.projectionMatrix },
       eye: { value: cam.position }, sd: { value: sunDir }, sc: { value: lin(s.sun.color) }, ac: { value: lin(air.color) }, ag: { value: lin(air.glow ?? air.color) }, px: { value: new THREE.Vector2(1 / W, 1 / H) },
       gs: { value: lin(g.shadows ?? "#ffffff") }, gl: { value: lin(g.lights ?? "#ffffff") },
       focus: { value: air.focus ?? 5 }, skyAir: { value: air.skyAir ?? 3000 }, spread: { value: air.spread ?? 0.12 }, skyLit: { value: air.skyLit ?? 1 }, asky: { value: air.sky ?? 1 }, dens: { value: air.density }, base: { value: air.base ?? 0 }, fall: { value: air.fall ?? 60 }, start: { value: air.start ?? 0 }, k: { value: air.shafts ?? 0 }, far: { value: reach },
@@ -548,12 +597,43 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
     },
   );
   // Drawn at the full size, then brought down to the picture's.
-  const out = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  renderer.setRenderTarget(out);
-  renderer.render(last.scene, flat);
-  const copy = pass(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); ${ss > 1 ? "for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) c += 0.25 * texture2D(t, vUv + (vec2(i, j) - 0.5) * px).rgb;" : "c = texture2D(t, vUv).rgb;"} gl_FragColor = vec4(c, 1.0); }`, { t: { value: out.texture }, px: { value: new THREE.Vector2(1 / W, 1 / H) } });
-  renderer.setRenderTarget(null);
-  renderer.render(copy.scene, flat);
+  const out = target(W, H, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }),
+    copy = pass(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); ${ss > 1 ? "for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) c += 0.25 * texture2D(t, vUv + (vec2(i, j) - 0.5) * px).rgb;" : "c = texture2D(t, vUv).rgb;"} gl_FragColor = vec4(c, 1.0); }`, { t: { value: out.texture }, px: { value: new THREE.Vector2(1 / W, 1 / H) } });
+  let last: ReturnType<typeof pass> | null = null,
+    drawn = false;
+  return {
+    out,
+    /** Draw one frame. Leave a part out and the frame keeps what that part last drew. */
+    frame(o: Parts = { shadows: true, mirror: true }) {
+      cam.updateMatrixWorld();
+      inv.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
+      if (o.shadows) renderer.shadowMap.needsUpdate = true;
+      if (water) (water.material as THREE.ShaderMaterial).uniforms.eye.value.copy(cam.position);
+      if (water && (o.mirror || !drawn)) mirror();
+      renderer.setRenderTarget(main);
+      renderer.render(world, cam);
+      for (const f of glow) f();
+      renderer.setRenderTarget(out);
+      renderer.render((last ??= finish()).scene, flat);
+      renderer.setRenderTarget(null);
+      renderer.render(copy.scene, flat);
+      drawn = true;
+    },
+    /** What the last step does: shade in the corners, and shafts of light, each on or off. */
+    shade(ao: boolean, shafts: boolean) {
+      if (!last) return;
+      last.m.uniforms.ao.value = ao ? (s.ao ?? 1) : 0;
+      last.m.uniforms.k.value = shafts ? (air.shafts ?? 0) : 0;
+    },
+    dispose: () => made.forEach((t) => t.dispose()),
+  };
+}
+
+export function renderStage(s: Stage, w: number, h: number, ss: number) {
+  const canvas = document.getElementById("c") as HTMLCanvasElement,
+    { renderer, world, cam, sky, mats, tagged, tris, pipe, ms } = openStage(s, canvas, w, h, ss),
+    t1 = performance.now();
+  pipe(w, h).frame();
   const png = canvas.toDataURL("image/png"),
     t2 = performance.now(),
     shows: Record<string, number> = {},
@@ -571,5 +651,5 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
     for (const t of tags) shows[t] = 0;
     for (let i = 0; i < px.length; i += 4) if (px[i]) shows[tags[px[i] - 1]]++;
   }
-  return { png, tris: cast.tris, shows, ms: { build: t1 - t0, draw: t2 - t1 } };
+  return { png, tris, shows, ms: { build: ms, draw: t2 - t1 } };
 }

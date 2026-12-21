@@ -21,6 +21,10 @@ node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoo
   side by side; `scenes/models.ts`: the artist's models.
 - `entries/a`, `entries/b`: two answers to one brief (a flat forest worth stopping for), made apart from
   the rest and from each other, each with its own kit. Draw `entries/a/scene.ts`. Not typechecked.
+- `../live/`: the speed test. `bench.ts` draws three scenes live at one screen's pixels and at four, and
+  times each part of a frame by leaving it out; `node tools/strata-lab/concept/live/build.mjs OUTDIR` makes
+  the page (published at https://claude.ai/artifact/6KdfdHaJo5QFjbMsJY6TRa; it saves each run to its
+  database, collection `results`). `openStage` in `stage.ts` is what it runs on.
 - `scenes/test.ts`: a small scene that uses each part once. Copy it to start.
 - In `build(s)`: `s.model(name, seed, params, { x, z, turn, scale, lean, tint, tag })` stands one of
   the artist's models (`../models/README.md`) on the ground; `s.add(meshes, { at, turn, ... })` puts

@@ -56,7 +56,8 @@ videos in several styles, then a choice: [plan](strata-concept-art.md), approved
 is fine-ish; the flat spruce wood was rejected (2026-12-21: too many trees, one kind, nothing going
 on). Decided the same day: combine four answers, namely far fewer and more varied trees, land that is
 never flat for long, landmarks, and living things to come across. All four stand in one land on the
-stage (`tools/strata-lab/concept/stage/scenes/one-wood.ts`), waiting on the owner's verdict. Sprite
+stage (`tools/strata-lab/concept/stage/scenes/one-wood.ts`); the owner likes them. No faces, nothing
+cutesy. Next: a fishing village, then the rest of the wish list, and a speed test on real machines. Sprite
 work is parked. Engine work on Vista pauses meanwhile; the items below wait on that choice.
 
 ## Before that: finishing the landscape

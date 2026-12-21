@@ -201,8 +201,8 @@ their natural size for hares and foxes).
 **Would it run live?** A guess, nothing measured: on a Radeon 780M with four 1080p screens (as many
 pixels as one 4K screen), about 75% likely at 30 fps or at a lower resolution scaled up, 15-20% at
 full resolution and 60 fps; one 1080p screen at 60 fps, about 90%. A view is 1 to 2 million triangles,
-drawn again for shadows and reflections. The way to know is a live page of `one-wood` with a frame
-counter, opened on a machine with that graphics chip. The harder problem is making land this well
+drawn again for shadows and reflections. The way to know is the speed test (`concept/live`,
+https://claude.ai/artifact/6KdfdHaJo5QFjbMsJY6TRa), run on real machines; no run yet. The harder problem is making land this well
 composed without a hand placing it.
 
 The stage replaced the rig for one-off pictures (the rig still shows real land).
