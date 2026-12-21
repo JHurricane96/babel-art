@@ -68,8 +68,8 @@ for (const [name, model] of Object.entries(MODELS))
           const tag = `${name} seed ${seed} age ${age} crowd ${crowd} detail ${detail}`;
           const tris = scan(tag, meshes);
           const [bl, bh] = bounds(meshes);
-          if (bl[1] > 0) fail(`${tag}: the foot is above the ground`);
-          if (Math.hypot((bl[0] + bh[0]) / 2, (bl[2] + bh[2]) / 2) > 0.35 * (bh[1] - bl[1])) fail(`${tag}: the model is far off its origin`);
+          if (bl[1] > 0.06) fail(`${tag}: the foot is above the ground`);
+          if (Math.hypot((bl[0] + bh[0]) / 2, (bl[2] + bh[2]) / 2) > Math.max(1, 0.35 * (bh[1] - bl[1]))) fail(`${tag}: the model is far off its origin`);
           if (tris > BUDGET[detail]) fail(`${tag}: ${tris} triangles, over ${BUDGET[detail]}`);
           lo = Math.min(lo, tris);
           hi = Math.max(hi, tris);

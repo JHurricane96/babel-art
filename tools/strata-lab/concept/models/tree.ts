@@ -12,18 +12,18 @@
 import type { MeshData, Model, Params } from "./types";
 import { Mesh, type Limb, type V3, UP, along, at, clamp, cross, hex, lerp, limbLength, mix, mul, norm, rng, smooth, sub, tone, tube } from "./mesh";
 
-const num = (p: Params, k: string, d: number) => (p[k] === undefined || p[k] === "" ? d : Number(p[k]));
-const DOWN: V3 = [0, -1, 0];
+export const num = (p: Params, k: string, d: number) => (p[k] === undefined || p[k] === "" ? d : Number(p[k]));
+export const DOWN: V3 = [0, -1, 0];
 /** Height for age: fast when young, slow when old. */
-const growth = (age: number) => (1 - Math.exp(-3.2 * age)) / (1 - Math.exp(-3.2));
-const jit = (c: V3, R: () => number, k: number): V3 => tone(c, 1 + (R() - 0.5) * 2 * k);
-const flat = (az: number): V3 => [Math.cos(az), 0, Math.sin(az)];
+export const growth = (age: number) => (1 - Math.exp(-3.2 * age)) / (1 - Math.exp(-3.2));
+export const jit = (c: V3, R: () => number, k: number): V3 => tone(c, 1 + (R() - 0.5) * 2 * k);
+export const flat = (az: number): V3 => [Math.cos(az), 0, Math.sin(az)];
 
 // ---------------------------------------------------------------- stems
 
-type Stem = { pos: (t: number) => V3; rad: (t: number) => number; wind: (t: number) => number; H: number; r0: number };
+export type Stem = { pos: (t: number) => V3; rad: (t: number) => number; wind: (t: number) => number; H: number; r0: number };
 
-function stem(R: () => number, H: number, r0: number, o: { lean: number; wob: number; taper: number; sway: number; leanTo?: number }): Stem {
+export function stem(R: () => number, H: number, r0: number, o: { lean: number; wob: number; taper: number; sway: number; leanTo?: number }): Stem {
   const lv = flat(o.leanTo ?? R() * 6.283),
     a = flat(R() * 6.283),
     b = flat(R() * 6.283),
@@ -48,7 +48,7 @@ function stem(R: () => number, H: number, r0: number, o: { lean: number; wob: nu
 }
 
 /** The stem as a limb for `tube`, with roots that go under the ground so nothing floats on a slope. */
-function stemLimb(s: Stem, ts: number[]): Limb {
+export function stemLimb(s: Stem, ts: number[]): Limb {
   const flare = clamp(0.02 * s.H, 0.08, 0.6);
   const l: Limb = { p: [[0, -Math.max(0.4, flare * 1.5), 0]], r: [s.r0 * 1.75], w: [0] };
   l.p.push([0, 0, 0]);
@@ -67,7 +67,7 @@ function stemLimb(s: Stem, ts: number[]): Limb {
   return l;
 }
 
-function branch(
+export function branch(
   R: () => number,
   base: V3,
   az: number,
@@ -95,19 +95,19 @@ function branch(
 
 // ---------------------------------------------------------------- bark
 
-const hash = (a: number, b: number, c: number) => {
+export const hash = (a: number, b: number, c: number) => {
   const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
   return x - Math.floor(x);
 };
 
-type BarkKind = "plates" | "smooth" | "paper" | "fissured";
+export type BarkKind = "plates" | "smooth" | "paper" | "fissured";
 
 /**
  * A stem's surface: its colour in plates, streaks or patches the way the species' bark breaks up,
  * lichen higher up, moss on one side of the foot, and a little relief so the light catches it.
  * In a wood seen from eye height the stems are most of the picture.
  */
-function barkLook(kind: BarkKind, seed: number, H: number, base: V3, sides: number) {
+export function barkLook(kind: BarkKind, seed: number, H: number, base: V3, sides: number) {
   const plateH = kind === "plates" ? 0.45 : kind === "fissured" ? 1.1 : 0.8,
     mossTo = 0.5 + 1.6 * hash(seed, 1, 2),
     mossAz = hash(seed, 3, 4) * 6.283,
@@ -408,13 +408,13 @@ function conifer(seed: number, P: Params, S: Conifer): MeshData[] {
 
 // ---------------------------------------------------------------- broadleaf foliage
 
-type Leafage = { top: V3; mid: V3; under: V3; pale: V3 };
+export type Leafage = { top: V3; mid: V3; under: V3; pale: V3 };
 
 /**
  * A pad of leaves: a low dome, wider than deep, ragged at the rim, its edge hanging. The mass of a
  * broadleaf crown is these, set along the limbs with air between them.
  */
-function pad(
+export function pad(
   m: Mesh,
   R: () => number,
   c: V3,
@@ -467,7 +467,7 @@ function pad(
 }
 
 /** One leaf (a spray of leaves, at this size): a four-cornered blade. `hang` 0 lies on the surface, 1 hangs point down. */
-function leafAt(m: Mesh, R: () => number, p: V3, n: V3, size: number, hang: number, col: Leafage, wind: number, open: number) {
+export function leafAt(m: Mesh, R: () => number, p: V3, n: V3, size: number, hang: number, col: Leafage, wind: number, open: number) {
   const rnd = norm([R() - 0.5, R() - 0.5, R() - 0.5]);
   const lie = norm(cross(n, rnd)),
     e1 = norm(along(mul(lie, 1 - hang), DOWN, hang, rnd, 0.25)),

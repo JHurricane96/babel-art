@@ -30,7 +30,7 @@ export interface Instance {
 }
 /** Things placed by rule round a point: a village's houses, a herd, a flock. */
 export interface Group {
-  kind: "village" | "herd" | "flock" | "party" | "skystone";
+  kind: "village" | "herd" | "flock" | "party" | "skystone" | "gap" | "floor";
   x: number;
   z: number;
   n?: number;
@@ -49,8 +49,9 @@ export interface Scene {
   sun: { azimuth: number; elevation: number; color?: string; intensity?: number };
   sky?: { zenith?: string; horizon?: string; haze?: number };
   /** Trees grown by the land's own rules round the camera (Vista's treeAtCell), out to `far` m,
-   * none within `clear` m of the camera. */
-  trees?: { near?: number; far?: number; clear?: number };
+   * none within `clear` m of the camera. `mixed`: a share of trees in woods made younger (poles and
+   * young trees among the grown), for stands of every age. */
+  trees?: { near?: number; far?: number; clear?: number; mixed?: number };
   /** Tone mapping exposure (default 1.35). */
   exposure?: number;
   instances?: Instance[];

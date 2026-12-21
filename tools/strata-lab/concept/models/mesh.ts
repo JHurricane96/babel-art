@@ -154,7 +154,7 @@ export function tube(
   l: Limb,
   sides: number,
   colour: (i: number, k: number, p: V3) => V3,
-  o: { open?: number; lobes?: (i: number) => number; capColour?: V3; relief?: (i: number, k: number, p: V3) => number } = {},
+  o: { open?: number; lobes?: (i: number) => number; capColour?: V3; capRim?: V3; capStart?: boolean; relief?: (i: number, k: number, p: V3) => number } = {},
 ) {
   const n = l.p.length;
   if (n < 2) return;
@@ -193,12 +193,16 @@ export function tube(
       else m.quad(a[k], a[k1], b[k1], b[k]);
     }
   }
-  const end = rings[n - 1];
-  if (end.length > 1) {
-    const t = norm(sub(l.p[n - 1], l.p[n - 2]));
-    const c = m.v(l.p[n - 1], o.capColour ?? colour(n - 1, 0, l.p[n - 1]), t, l.w[n - 1], o.open ?? 1);
-    for (let k = 0; k < sides; k++) m.tri(end[k], end[(k + 1) % sides], c);
-  }
+  // flat ends: a cut or broken face, with its own colours (the heart, and the rim)
+  const cap = (ring: number[], i: number, t: V3, flip: boolean) => {
+    if (ring.length < 2) return;
+    const cc = o.capColour ?? colour(i, 0, l.p[i]),
+      c = m.v(l.p[i], cc, t, l.w[i], o.open ?? 1),
+      rim = ring.map((v) => m.v([m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]], o.capRim ?? cc, t, l.w[i], o.open ?? 1));
+    for (let k = 0; k < sides; k++) flip ? m.tri(rim[(k + 1) % sides], rim[k], c) : m.tri(rim[k], rim[(k + 1) % sides], c);
+  };
+  cap(rings[n - 1], n - 1, norm(sub(l.p[n - 1], l.p[n - 2])), false);
+  if (o.capStart) cap(rings[0], 0, norm(sub(l.p[0], l.p[1])), true);
 }
 
 /** Bounds of some meshes: [min, max]. */

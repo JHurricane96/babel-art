@@ -207,6 +207,27 @@ function groupInstances(g: Group): Instance[] {
   else if (g.kind === "party") {
     const hd = (g.heading ?? 0) * deg;
     for (let k = 0; k < 4; k++) out.push({ model: "person", x: g.x - Math.sin(hd) * k * 2.6, z: g.z - Math.cos(hd) * k * 2.6, turn: -(g.heading ?? 0) + 90, seed: k });
+  } else if (g.kind === "gap") {
+    // A gap in a wood: saplings and poles round its edge and in it, ferns in drifts on its floor.
+    const sp = String((g as Group & { species?: string }).species ?? "spruce");
+    for (let k = 0; k < n; k++) {
+      const a = r(k, 1) * Math.PI * 2,
+        d = R * Math.sqrt(r(k, 2)) * 1.1;
+      out.push({ model: sp, x: g.x + Math.cos(a) * d, z: g.z + Math.sin(a) * d, seed: k % 6, turn: r(k, 3) * 360, params: { age: 0.04 + 0.2 * r(k, 4), crowd: 0.2, detail: 1 } });
+    }
+    out.push(...ferns(g, R * 0.8, 4 + Math.floor(n / 3)));
+  } else if (g.kind === "floor") {
+    // The floor of a wood round a point: a snag, logs, stumps, shrubs, ferns in drifts.
+    const at = (k: number, s: number) => {
+      const a = r(k, s) * Math.PI * 2,
+        d = R * (0.25 + 0.75 * Math.sqrt(r(k, s + 1)));
+      return { x: g.x + Math.cos(a) * d, z: g.z + Math.sin(a) * d };
+    };
+    for (let k = 0; k < 2; k++) out.push({ model: "snag", ...at(k, 10), seed: k, turn: r(k, 12) * 360, params: { age: 0.6 + 0.3 * r(k, 13), broken: 0.3 + 0.5 * r(k, 14), detail: 2 } });
+    for (let k = 0; k < 3; k++) out.push({ model: "log", ...at(k, 20), seed: k, turn: r(k, 22) * 360, params: { length: 8 + 14 * r(k, 23), girth: 0.2 + 0.25 * r(k, 24), roots: r(k, 25) < 0.4 ? 1 : 0, detail: 2 } });
+    for (let k = 0; k < 3; k++) out.push({ model: "stump", ...at(k, 30), seed: k, turn: r(k, 32) * 360, params: { girth: 0.25 + 0.25 * r(k, 33), height: 0.3 + 0.8 * r(k, 34), cut: 0, detail: 2 } });
+    for (let k = 0; k < 4; k++) out.push({ model: "shrub", ...at(k, 40), seed: k, turn: r(k, 42) * 360, params: { size: 0.2 + 0.5 * r(k, 43), leaf: "#4f6a34", detail: 1 } });
+    out.push(...ferns(g, R, 6 + Math.floor(n / 2)));
   } else if (g.kind === "skystone")
     for (let k = 0; k < n; k++) {
       const s = k === 0 ? 1 : 0.25 + 0.3 * r(k, 1),
@@ -240,6 +261,24 @@ function treeVariant(name: string, h: number, crowd: number, detail: number, slo
   }
   return { seed: slot, params: { age: best.age, crowd, detail }, scale: Math.max(0.85, Math.min(1.15, h / best.h)) };
 }
+/** Ferns in drifts of 5 to 12 round a point, `drifts` of them within `R`. */
+function ferns(g: Group, R: number, drifts: number): Instance[] {
+  const out: Instance[] = [],
+    r = (k: number, s: number) => hash2(k, s, (g.seed ?? 1) + 77);
+  for (let j = 0; j < drifts; j++) {
+    const a = r(j, 1) * Math.PI * 2,
+      d = R * Math.sqrt(r(j, 2)),
+      cx = g.x + Math.cos(a) * d,
+      cz = g.z + Math.sin(a) * d,
+      m = 5 + Math.floor(r(j, 3) * 8);
+    for (let k = 0; k < m; k++) {
+      const b = r(j * 31 + k, 4) * Math.PI * 2,
+        e = 2.5 * Math.sqrt(r(j * 31 + k, 5));
+      out.push({ model: "fern", x: cx + Math.cos(b) * e, z: cz + Math.sin(b) * e, seed: k % 4, turn: r(j * 31 + k, 6) * 360, params: { size: 0.5 + 0.5 * r(j * 31 + k, 7), season: 0.1 * r(j, 8), detail: 1 } });
+    }
+  }
+  return out;
+}
 /** Trees by Vista's own rule (treeAtCell) in the camera's view: every 2 m cell out to `near`, every
  * other one out to `far` (drawn a little larger, so the woods keep their look). */
 function scatterTrees(sc: Scene, by: Map<string, { name: string; seed: number; params: Record<string, number | string>; items: Placed[] }>) {
@@ -249,6 +288,7 @@ function scatterTrees(sc: Scene, by: Map<string, { name: string; seed: number; p
     cz = sc.camera.z,
     yaw = sc.camera.yaw * deg,
     half = (sc.camera.fov * deg * 1.6) / 2 + 0.15,
+    gaps = (sc.groups ?? []).filter((g) => g.kind === "gap"),
     cell = 2,
     tint = new THREE.Color();
   let n = 0;
@@ -260,6 +300,7 @@ function scatterTrees(sc: Scene, by: Map<string, { name: string; seed: number; p
         dz = z - cz,
         d = Math.hypot(dx, dz);
       if (d > far || d < (sc.trees?.clear ?? 3)) continue;
+      if (gaps.some((g) => Math.hypot(x - g.x, z - g.z) < (g.radius ?? 15))) continue;
       const step = d < near ? 1 : 2;
       if (step > 1 && (wc % 2 || wr % 2)) continue;
       if (hash2(wc, wr, 11) >= 0.24) continue;
@@ -284,7 +325,8 @@ function scatterTrees(sc: Scene, by: Map<string, { name: string; seed: number; p
         // crowding from whether it stands in the wood or at an edge, its detail by distance.
         const crowd = (k === KIND.FOREST || k === KIND.CONIFER) && GK.forest > 0.5 ? 0.8 : 0.25,
           detail = d < 250 ? 1 : 0,
-          pick = treeVariant(nm, t[3], crowd, detail, Math.floor(v * 6));
+          young = crowd > 0.5 && hash2(wc, wr, 35) < (sc.trees?.mixed ?? 0),
+          pick = treeVariant(nm, young ? t[3] * (0.25 + 0.4 * hash2(wc, wr, 36)) : t[3], crowd, detail, Math.floor(v * 6));
         place(by, { model: nm, x: t[0], z: t[2], y: t[1], scale: pick.scale, turn, lean, seed: pick.seed, params: pick.params, near: d });
       } else {
         const model = /spruce|fir|pine|larch|juniper|cypress/.test(nm) ? "conifer" : /birch|aspen/.test(nm) ? "birch" : "broadleaf";
@@ -380,7 +422,9 @@ async function render(sc: Scene, w: number, h: number) {
     });
     e.items = keep;
   }
-  for (const g of sc.groups ?? []) for (const i of groupInstances(g)) place(by, i);
+  // (Nothing tall within 9 m of the camera: up close a sapling's boughs fill the frame. Ferns may.)
+  const tall = (m: string) => m !== "fern" && m !== "person" && m !== "bird" && m !== "skystone" && m !== "house" && m !== "bridge";
+  for (const g of sc.groups ?? []) for (const i of groupInstances(g)) if (!tall(i.model) || Math.hypot(i.x - C.x, i.z - C.z) > 9) place(by, i);
   for (const i of sc.instances ?? []) place(by, i);
   instanced(by, s3);
   const tt = performance.now();
