@@ -61,6 +61,7 @@ export const walker: Model = (seed, P): MeshData[] => {
     Z: V3 = [0, 0, 1];
 
   // legs: the feet are placed, the knees solved
+  let kneeX = 0; // how far forward a knee comes: a cloak hangs over it
   for (let i = 0; i < 2; i++) {
     const sd = i ? -1 : 1,
       z = sd * 0.095;
@@ -79,6 +80,7 @@ export const walker: Model = (seed, P): MeshData[] => {
       }
     }
     const leg = reach([0, hipY], [fx, fy], 0.42, 0.41, 1);
+    kneeX = Math.max(kneeX, leg.mid[0]);
     loft(m, [ring(P3(0, hipY, z), 0.082, 0.088), ring(P3(leg.mid[0], leg.mid[1], z), 0.06, 0.064), ring(P3(leg.end[0], leg.end[1], z), 0.046, 0.05)], sides, Z, plain(trousers), trousers);
     const [ax, ay] = leg.end;
     loft(m, [ring(P3(ax - 0.075, ay - 0.03, z), 0.042, 0.045), ring(P3(ax + 0.02, ay - 0.03, z), 0.05, 0.05), ring(P3(ax + 0.17, ay - 0.05, z), 0.044, 0.03)], sides, UP, plain(boot), boot);
@@ -93,10 +95,12 @@ export const walker: Model = (seed, P): MeshData[] => {
     // the hem trails and sways with the stride, and opens when the legs are apart
     const trail = walk ? -0.07 + 0.05 * Math.sin(2 * w2) : -0.02,
       sway = walk ? 0.03 * Math.sin(w2) : 0,
-      open = walk ? 0.07 * Math.abs(Math.cos(w2 - 0.3)) : 0;
+      open = walk ? 0.05 + 0.04 * Math.abs(Math.cos(w2 - 0.3)) : 0,
+      // the cloth is pushed out by the knee that swings forward
+      over = walk ? Math.max(0, kneeX + 0.1 - (trail * 0.45 + open * 0.5 - 0.3 * lean + 0.235 + open * 0.9)) : 0;
     body = sit
       ? [ring(sp(-0.3, 0.2), 0.33, 0.3), ring(sp(-0.07, 0.1), 0.32, 0.31), ring(sp(0.04, 0.02), 0.27, 0.22)]
-      : [ring(sp(-0.6, trail, sway), 0.37, 0.28 + open), ring(sp(-0.56, trail * 0.9, sway), 0.365, 0.275 + open), ring(sp(-0.3, trail * 0.45, sway * 0.4), 0.31, 0.235), ring(sp(0.04, -0.01), 0.265, 0.2)];
+      : [ring(sp(-0.6, trail + open * 0.5 + over * 0.35, sway), 0.37, 0.28 + open + over * 0.35), ring(sp(-0.56, trail * 0.9 + open * 0.5 + over * 0.4, sway), 0.365, 0.275 + open + over * 0.4), ring(sp(-0.3, trail * 0.45 + open * 0.5 + over * 0.5, sway * 0.4), 0.31, 0.235 + open * 0.9 + over * 0.5), ring(sp(0.04, -0.01), 0.265, 0.2)];
     body.push(ring(sp(0.3, -0.01), 0.25, 0.175), ring(sp(0.45, -0.005), 0.245, 0.155), ring(sp(0.52), 0.2, 0.13), ring(sp(0.57), 0.12, 0.095), ring(sp(0.61), 0.07, 0.065));
   } else {
     body = sit
@@ -112,7 +116,7 @@ export const walker: Model = (seed, P): MeshData[] => {
     hs = hood ? 1.36 : 1.2,
     hu = (u: number) => 0.6 + (u - 0.6) * 1.17, // the head is a fifth bigger than life: it is what is looked at
     tilt = (t: number) => -look * 0.075 * t,
-    face = (i: number, a: number) => i >= 1 && i <= 2 && a > (hood ? 0.14 : 0.06) && a < (hood ? 0.36 : 0.44);
+    face = (i: number, a: number) => i >= 1 && i <= 2 && a > (hood ? 0.09 : 0.06) && a < (hood ? 0.41 : 0.44);
   const head: Ring[] = [
     [0.6, 0.05, 0.055],
     [0.665, 0.076, 0.09],
@@ -121,7 +125,10 @@ export const walker: Model = (seed, P): MeshData[] => {
     [0.857, 0.036, 0.046],
   ].map(([u, w, h], i) => ring(sp(hu(u) + (i > 2 ? look * 0.012 : 0), 0.012 + tilt((u - 0.6) / 0.26)), w * hs, h * hs));
   loft(m, head, sides, [1, 0, 0], (i, a) => (face(i, a) ? skin : hood ? tone(coat, 0.92) : hair), hair);
-  if (hood) loft(m, [ring(sp(hu(0.8), -0.08 + tilt(0.7)), 0.085, 0.085, coat), ring(sp(hu(0.74), -0.165 + tilt(0.7)), 0.03, 0.03, tone(coat, 0.85))], Math.max(4, sides - 3), UP, plain(coat), coat);
+  // a hood is loose: it stands off the back of the head and falls in a fold to the shoulders, so
+  // that from behind it is a hood and not a bald head of the cloak's colour
+  if (hood) loft(m, [ring(sp(hu(0.84), -0.05 + tilt(0.8)), 0.07, 0.06), ring(sp(hu(0.79), -0.1 + tilt(0.7)), 0.125, 0.085), ring(sp(hu(0.7), -0.135 + tilt(0.4)), 0.15, 0.08, tone(coat, 0.9)), ring(sp(0.6, -0.125), 0.17, 0.075, tone(coat, 0.84)), ring(sp(0.5, -0.1), 0.15, 0.05, tone(coat, 0.8))], sides, [1, 0, 0], plain(coat), coat);
+  if (hood) loft(m, [ring(sp(hu(0.8), -0.1 + tilt(0.7)), 0.07, 0.07, coat), ring(sp(hu(0.74), -0.2 + tilt(0.7)), 0.026, 0.026, tone(coat, 0.85))], Math.max(4, sides - 3), UP, plain(coat), coat);
   if (headKind === "hat") {
     const hx = 0.012 + tilt(0.85);
     loft(m, [ring(sp(hu(0.812), hx), 0.235, 0.235), ring(sp(hu(0.826), hx), 0.225, 0.225), ring(sp(hu(0.832), hx), 0.112, 0.118), ring(sp(hu(0.91), hx - 0.01), 0.082, 0.088), ring(sp(hu(0.925), hx - 0.01), 0.035, 0.035)], sides, [1, 0, 0], plain(hat), hat);
