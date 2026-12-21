@@ -19,6 +19,8 @@ node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoo
   day (`--view=mist | meadow | over | home`). A scene may export a function from a view's name.
 - `scenes/forest-*.ts`: the four answers to the flat forest, one each. `scenes/lineup.ts`: the kit's trees
   side by side; `scenes/models.ts`: the artist's models.
+- `entries/a`, `entries/b`: two answers to one brief (a flat forest worth stopping for), made apart from
+  the rest and from each other, each with its own kit. Draw `entries/a/scene.ts`. Not typechecked.
 - `scenes/test.ts`: a small scene that uses each part once. Copy it to start.
 - In `build(s)`: `s.model(name, seed, params, { x, z, turn, scale, lean, tint, tag })` stands one of
   the artist's models (`../models/README.md`) on the ground; `s.add(meshes, { at, turn, ... })` puts

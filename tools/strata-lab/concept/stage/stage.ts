@@ -18,6 +18,8 @@ export interface Put {
   tint?: string;
   /** Things with a tag are counted: the render prints how many pixels of each tag show. */
   tag?: string;
+  /** False: casts no shadow (far things that would shade the whole stage). */
+  shadow?: boolean;
 }
 /** Colours are sRGB everywhere: "#rrggbb", or three numbers 0 to 1. Metres; y up. */
 export interface Stage {
@@ -30,8 +32,12 @@ export interface Stage {
   sky: { top: string; low: string; glow?: string; glowPower?: number; clouds?: number; cloudColor?: string; cloudShade?: string; stars?: number };
   ambient: { sky: string; ground: string; power: number };
   /** `density` per metre at height `base`, falling by e every `fall` metres up; `glow`, its colour
-   * toward the sun; `start`, metres of clear air before it; `shafts`, light it scatters (about 0.01). */
-  air: { color: string; glow?: string; density: number; base?: number; fall?: number; start?: number; shafts?: number; /** How much of the air lies in front of the sky (1; less for a clear day). */ sky?: number };
+   * toward the sun; `start`, metres of clear air before it; `shafts`, light it scatters (about 0.01);
+   * `spread`, how much of that shows away from the sun (0.12); `focus`, how tightly `glow` keeps to the sun
+   * (5); `skyAir`, metres of air before the sky (3000); `skyLit`, how much of the shafts shows on the sky (1). */
+  air: { color: string; glow?: string; density: number; base?: number; fall?: number; start?: number; shafts?: number; spread?: number; focus?: number; skyAir?: number; skyLit?: number; /** How much of the air lies in front of the sky (1; less for a clear day). */ sky?: number };
+  /** Soft light with no shadows, from the direction it comes from (like `sun`). */
+  fills?: { az: number; el: number; color: string; power: number }[];
   /** Water wherever the ground is below `level`. */
   water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number };
   ground: { y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
@@ -56,7 +62,7 @@ const lin = (c: V3 | string) => {
 };
 
 type Part = { pos: Float32Array; nor: Float32Array; col: Float32Array; open: Float32Array; idx: Uint32Array };
-const KINDS = ["solid", "bark", "foliage", "emissive", "water"] as const;
+const KINDS = ["solid", "bark", "foliage", "emissive", "water", "beam"] as const;
 /** What stands on the stage. Everything is copied in where it is put, so no two things need share a
  * shape: give each its own seed. */
 export class Cast {
@@ -125,7 +131,7 @@ export class Cast {
         nor.set(g.getAttribute("normal").array as Float32Array);
         idx = Uint32Array.from(g.index!.array);
       }
-      const key = `${d.kind ?? "solid"}|${p.tag ?? ""}`;
+      const key = `${d.kind ?? "solid"}|${p.tag ?? ""}|${p.shadow === false ? "n" : ""}`;
       let list = this.parts.get(key);
       if (!list) this.parts.set(key, (list = []));
       list.push({ pos, nor, col, open: o ? Float32Array.from(o) : new Float32Array(n).fill(1), idx });
@@ -396,6 +402,12 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
   sun.shadow.normalBias = reach / 1300;
   sun.shadow.radius = 1.6;
   world.add(sun, sun.target);
+  for (const f of s.fills ?? []) {
+    const d = new THREE.DirectionalLight(lin(f.color), f.power);
+    d.position.set(Math.sin(f.az * deg) * Math.cos(f.el * deg), Math.sin(f.el * deg), -Math.cos(f.az * deg) * Math.cos(f.el * deg)).multiplyScalar(100).add(centre);
+    d.target.position.copy(centre);
+    world.add(d, d.target);
+  }
   for (const l of s.lamps ?? []) {
     const p = new THREE.PointLight(lin(l.color), l.power, l.reach ?? 40, 2);
     p.position.set(...l.at);
@@ -413,15 +425,18 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
       foliage: leafMaterial(),
       emissive: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(5, 5, 5) }),
       water: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
+      // light in the air: added to what is behind it, so black is nothing
+      beam: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
     },
     tagged: Record<string, THREE.Mesh[]> = {};
   for (const [key, parts] of cast.parts) {
-    const [kind, tag] = key.split("|") as [(typeof KINDS)[number], string],
+    const [kind, tag, dim] = key.split("|") as [(typeof KINDS)[number], string, string],
       mesh = new THREE.Mesh(merged(parts), mats[kind]);
-    mesh.castShadow = kind !== "emissive" && kind !== "water";
+    mesh.castShadow = !dim && kind !== "emissive" && kind !== "water" && kind !== "beam";
     mesh.receiveShadow = kind !== "emissive";
     mesh.frustumCulled = false;
     world.add(mesh);
+    if (kind === "beam") mesh.renderOrder = 5;
     if (tag) (tagged[tag] ??= []).push(mesh);
   }
   cast.parts.clear();
@@ -482,11 +497,11 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
     `#include <common>
     #include <packing>
     uniform sampler2D img, dep, shm, b0, b1, b2; uniform mat4 shM, inv, proj; uniform vec3 eye, sd, sc, ac, ag, gs, gl; uniform vec2 px;
-    uniform float asky, dens, base, fall, start, k, far, bloom, ao, expo, con, sat, vig; varying vec2 vUv;
+    uniform float focus, skyAir, spread, skyLit, asky, dens, base, fall, start, k, far, bloom, ao, expo, con, sat, vig; varying vec2 vUv;
     vec3 at(vec2 uv){ vec4 p = inv * vec4(uv * 2.0 - 1.0, texture2D(dep, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
     void main(){
       float D = texture2D(dep, vUv).r; bool sky = D >= 1.0;
-      vec3 c = texture2D(img, vUv).rgb, p = at(vUv), ray = p - eye; float len = length(ray); ray /= len; if (sky) len = 3000.0;
+      vec3 c = texture2D(img, vUv).rgb, p = at(vUv), ray = p - eye; float len = length(ray); ray /= len; if (sky) len = skyAir;
       float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       if (ao > 0.0 && !sky && len < 400.0) {
         vec3 px1 = at(vUv + vec2(px.x, 0.0)) - p, px2 = p - at(vUv - vec2(px.x, 0.0)), py1 = at(vUv + vec2(0.0, px.y)) - p, py2 = p - at(vUv - vec2(0.0, px.y));
@@ -502,7 +517,7 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
       }
       float mu = max(dot(ray, sd), 0.0), L = max(0.0, len - start), dy = ray.y * L / fall, od = dens * exp(-(eye.y + ray.y * min(start, len) - base) / fall) * L * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy);
       if (sky) od *= asky;
-      vec3 fog = mix(ac, ag, 0.75 * pow(mu, 5.0) + 0.15 * mu);
+      vec3 fog = mix(ac, ag, 0.75 * pow(mu, focus) + 0.15 * mu);
       c = mix(fog, c, exp(-min(od, 30.0)));
       if (k > 0.0) {
         float lit = 0.0, ml = min(len, far * 1.3); const int N = 64;
@@ -512,7 +527,8 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
           float on = (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) ? 0.0 : step(u.z - 0.0003, unpackRGBAToDepth(texture2D(shm, u.xy)));
           lit += on * 2.0 * sqrt(t / max(ml, 1e-3)) * ml / float(N) * exp(-t / (far * 0.8)) * exp(-max(0.0, w.y - base) / (fall * 2.0));
         }
-        c += sc * lit * k * (0.12 + 1.7 * pow(mu, 5.0));
+        if (sky) lit *= skyLit;
+        c += sc * lit * k * (spread + 1.7 * pow(mu, focus));
       }
       c += bloom * (0.5 * texture2D(b0, vUv).rgb + 0.45 * texture2D(b1, vUv).rgb + 0.5 * texture2D(b2, vUv).rgb);
       c *= expo; c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
@@ -527,7 +543,7 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
       shM: { value: sun.shadow.matrix }, inv: { value: new THREE.Matrix4().multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse) }, proj: { value: cam.projectionMatrix },
       eye: { value: cam.position }, sd: { value: sunDir }, sc: { value: lin(s.sun.color) }, ac: { value: lin(air.color) }, ag: { value: lin(air.glow ?? air.color) }, px: { value: new THREE.Vector2(1 / W, 1 / H) },
       gs: { value: lin(g.shadows ?? "#ffffff") }, gl: { value: lin(g.lights ?? "#ffffff") },
-      asky: { value: air.sky ?? 1 }, dens: { value: air.density }, base: { value: air.base ?? 0 }, fall: { value: air.fall ?? 60 }, start: { value: air.start ?? 0 }, k: { value: air.shafts ?? 0 }, far: { value: reach },
+      focus: { value: air.focus ?? 5 }, skyAir: { value: air.skyAir ?? 3000 }, spread: { value: air.spread ?? 0.12 }, skyLit: { value: air.skyLit ?? 1 }, asky: { value: air.sky ?? 1 }, dens: { value: air.density }, base: { value: air.base ?? 0 }, fall: { value: air.fall ?? 60 }, start: { value: air.start ?? 0 }, k: { value: air.shafts ?? 0 }, far: { value: reach },
       bloom: { value: s.bloom ?? 1 }, ao: { value: s.ao ?? 1 }, expo: { value: g.exposure ?? 1 }, con: { value: g.contrast ?? 1.05 }, sat: { value: g.saturation ?? 1.1 }, vig: { value: g.vignette ?? 0.25 },
     },
   );
@@ -546,7 +562,7 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
     // How much of each tagged thing shows: everything drawn flat, each tag in its own colour.
     const black = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide }),
       idt = new THREE.WebGLRenderTarget(w, h);
-    world.traverse((o) => o instanceof THREE.Mesh && (o === sky ? (o.visible = false) : (o.material = black)));
+    world.traverse((o) => o instanceof THREE.Mesh && (o === sky || o.material === mats.beam ? (o.visible = false) : (o.material = black)));
     tags.forEach((t, i) => tagged[t].forEach((o) => (o.material = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB((i + 1) / 255, 0, 0, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide }))));
     renderer.setRenderTarget(idt);
     renderer.render(world, cam);
