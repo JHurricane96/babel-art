@@ -131,6 +131,15 @@ No browser and no GPU: these run in Node in seconds.
   ages; `near` small things from standing height; `gait` an animal's poses or a stride as a film strip; `sky` things that float; `grove` a mixed stand from its edge at eye height; `hill` several hundred far trees;
   `--wind=1` leans everything in a gust.
 
+## No faces
+
+The owner, 21 Dec: "I don't like the excessively cutesy vibe. We probably don't need eyes, mouth, etc
+on faces." So no eyes and no mouths, on people or animals; a walker's face is a plain shape in the
+shade of a hood or a brim. Animals keep close to their natural proportions and are told apart by
+outline and markings. What the owner judges by is detail and light: at detail 1 and 2 `coatOf`
+(`creature.ts`) lays a coat of fur or feathers over the body, close to the skin in tone (light tips
+read as speckle). A four-legged animal is about 18,000 triangles at detail 2, 2,300 at 1.
+
 ## Rules (from the sprites)
 
 - A model is looked at in a frame (ground, sun, shadow, neighbours) from its first hour, never

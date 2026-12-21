@@ -4,7 +4,7 @@
 
 import { Mesh, type Limb, type V3, UP, along, clamp, hex, lerp, mix, norm, rng, smooth, tone, tube } from "./mesh";
 import { hash, num } from "./tree";
-import { loft, reach, type Ring } from "./creature";
+import { coatOf, loft, reach, setFine, type Ring } from "./creature";
 import type { MeshData, Model } from "./types";
 
 /**
@@ -69,6 +69,7 @@ export const heron: Model = (seed, P): MeshData[] => {
     flightC = egret ? hex("#e2e2dc") : hex("#353a42"),
     bill = hex(egret ? "#e0b030" : "#d9a23a"),
     legC = hex(egret ? "#2a2a28" : "#8a7d4e");
+  setFine(detail);
   const m = new Mesh("solid"),
     wingC = tone(grey, 0.9);
   const th = fly ? 0.04 : stalk ? 0.24 : 0.62,
@@ -183,7 +184,10 @@ export const heron: Model = (seed, P): MeshData[] => {
         wingC,
       );
   }
-  return [m.done()];
+  const skin = m.done();
+  if (detail === 0) return [skin];
+  // feathers: broad short cards, lying back
+  return [skin, coatOf(skin, seed, { n: [0, 260, 1700][detail], len: [0, 0.06, 0.042][detail] * k, slim: 0.55, lift: 0.1, flow: fly ? [-1, 0, 0] : [-0.45, -1, 0], keep: (p) => (fly ? smooth(-0.34 * k, -0.24 * k, p[0]) : smooth(0.42, 0.52, p[1])) * (Math.hypot(p[0] - hd[0] * k, p[1] - hd[1] * k) < 0.3 * k && (p[0] - hd[0] * k) * dir[0] + (p[1] - hd[1] * k) * dir[1] > -0.02 * k ? 0 : 1) })];
 };
 
 /**
@@ -204,9 +208,9 @@ export const owl: Model = (seed, P): MeshData[] => {
     cream = hex("#e2d2b0"),
     darkb = hex("#3e2c1e"),
     disc = hex("#dcc7a4"),
-    eye = hex("#14100c"),
     beak = hex("#b9ad7a"),
     wingB = tone(brown, 0.8);
+  setFine(detail);
   const m = new Mesh("solid");
   // the bird's own frame (u from feet to head, f to its front, z to its side) to the model's
   const M = (u: number, f: number, z = 0): V3 => (fly ? [(u - 0.2) * k, -f * k, z * k] : [f * k, u * k, z * k]),
@@ -252,7 +256,7 @@ export const owl: Model = (seed, P): MeshData[] => {
     (i, a) => plumage(i + 5, a),
     brown,
   );
-  // the face: a pale disc with a dark rim, dark eyes, a small bill
+  // the face: a pale disc with a dark rim and a small bill, and no eyes (the owner's rule: no faces)
   {
     const n = detail === 0 ? 8 : 12,
       c = m.v(at3(0.09, 0, -0.004), disc, F, 0, 1),
@@ -264,12 +268,6 @@ export const owl: Model = (seed, P): MeshData[] => {
       rim.push(m.v(at3(0.057, Math.cos(t) * rr, Math.sin(t) * rr * 1.02), mix(disc, darkb, 0.62), norm([F[0] + Sd[0] * Math.cos(t) * 0.5, Math.sin(t) * 0.5, F[2] + Sd[2] * Math.cos(t) * 0.5]), 0, 1));
     }
     for (let i = 0; i < n; i++) m.tri(c, rim[i], rim[(i + 1) % n]);
-    for (const sd of [-1, 1]) {
-      const e = m.v(at3(0.084, sd * 0.027, 0.012), eye, F, 0, 1),
-        ring: number[] = [];
-      for (let i = 0; i < 6; i++) ring.push(m.v(at3(0.081, sd * 0.027 + Math.cos(i * 1.047) * 0.013, 0.012 + Math.sin(i * 1.047) * 0.013), eye, F, 0, 1));
-      for (let i = 0; i < 6; i++) m.tri(e, ring[i], ring[(i + 1) % 6]);
-    }
     m.tri(m.v(at3(0.088, -0.008, 0.002), beak, F, 0, 1), m.v(at3(0.088, 0.008, 0.002), beak, F, 0, 1), m.v(at3(0.098, 0, -0.028), tone(beak, 0.8), F, 0, 1));
   }
 
@@ -294,5 +292,8 @@ export const owl: Model = (seed, P): MeshData[] => {
       loft(m, [{ c: [0.0, 0.03 * k, sd * 0.028 * k], w: 0.016 * k, h: 0.016 * k, col: cream }, { c: [0.012 * k, 0.008 * k, sd * 0.028 * k], w: 0.014 * k, h: 0.012 * k, col: hex("#8a8270") }, { c: [0.03 * k, 0.0, sd * 0.028 * k], w: 0.008 * k, h: 0.006 * k, col: hex("#3a3630") }], 5, [1, 0, 0], (_i, _a, own) => own, cream);
     }
   }
-  return [m.done()];
+  const skin = m.done();
+  if (detail === 0) return [skin];
+  // feathers: broad short cards, lying back
+  return [skin, coatOf(skin, seed, { n: [0, 260, 1700][detail], len: [0, 0.045, 0.03][detail] * k, slim: 0.55, lift: 0.1, flow: fly ? [-1, 0, 0] : [-0.45, -1, 0], keep: (p) => (!fly && p[1] < 0.05 * k ? 0 : 1) * (Math.hypot(p[0] - hc[0] - F[0] * 0.08 * k, p[1] - hc[1], p[2] - hc[2] - F[2] * 0.08 * k) < 0.075 * k ? 0 : 1) })];
 };

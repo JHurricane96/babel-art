@@ -3,7 +3,7 @@
 // one from another is large: the colour of the coat, a pack, a staff, a hat or a hood.
 
 import { Mesh, type V3, UP, clamp, hex, lerp, mix, norm, rng, sub, tone, tube } from "./mesh";
-import { type Ring, loft, reach } from "./creature";
+import { type Ring, loft, reach, setFine } from "./creature";
 import { num } from "./tree";
 import type { MeshData, Model } from "./types";
 
@@ -49,6 +49,7 @@ export const walker: Model = (seed, P): MeshData[] => {
     ph = ((num(P, "phase", r[11]) % 1) + 1) % 1,
     w2 = ph * 6.283;
 
+  setFine(detail);
   const m = new Mesh("solid"),
     glow = new Mesh("emissive");
   const hipY = sit ? num(P, "seat", 0.45) + 0.09 : walk ? 0.875 - 0.025 * Math.cos(2 * w2) : 0.9, // highest over the standing leg, which is then nearly straight
@@ -117,6 +118,8 @@ export const walker: Model = (seed, P): MeshData[] => {
     hu = (u: number) => 0.6 + (u - 0.6) * 1.17, // the head is a fifth bigger than life: it is what is looked at
     tilt = (t: number) => -look * 0.075 * t,
     face = (i: number, a: number) => i >= 1 && i <= 2 && a > (hood ? 0.09 : 0.06) && a < (hood ? 0.41 : 0.44);
+  // no features: a plain shape, in the shadow of a hood or a brim
+  const shade = tone(skin, hood ? 0.42 : headKind === "hat" ? 0.68 : 0.88);
   const head: Ring[] = [
     [0.6, 0.05, 0.055],
     [0.665, 0.076, 0.09],
@@ -124,7 +127,7 @@ export const walker: Model = (seed, P): MeshData[] => {
     [0.81, 0.076, 0.092],
     [0.857, 0.036, 0.046],
   ].map(([u, w, h], i) => ring(sp(hu(u) + (i > 2 ? look * 0.012 : 0), 0.012 + tilt((u - 0.6) / 0.26)), w * hs, h * hs));
-  loft(m, head, sides, [1, 0, 0], (i, a) => (face(i, a) ? skin : hood ? tone(coat, 0.92) : hair), hair);
+  loft(m, head, sides, [1, 0, 0], (i, a) => (face(i, a) ? shade : hood ? tone(coat, 0.92) : hair), hair);
   // a hood is loose: it stands off the back of the head and falls in a fold to the shoulders, so
   // that from behind it is a hood and not a bald head of the cloak's colour
   if (hood) loft(m, [ring(sp(hu(0.84), -0.05 + tilt(0.8)), 0.07, 0.06), ring(sp(hu(0.79), -0.1 + tilt(0.7)), 0.125, 0.085), ring(sp(hu(0.7), -0.135 + tilt(0.4)), 0.15, 0.08, tone(coat, 0.9)), ring(sp(0.6, -0.125), 0.17, 0.075, tone(coat, 0.84)), ring(sp(0.5, -0.1), 0.15, 0.05, tone(coat, 0.8))], sides, [1, 0, 0], plain(coat), coat);
