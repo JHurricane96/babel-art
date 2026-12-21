@@ -6,7 +6,7 @@
 //
 // North is -z. The flooded lowland runs east and west between a bluff (south) and the scarp (north).
 import type { Cast, Stage, V3 } from "../stage";
-import { KINDS, animals, ball, bird, box, grass, leaf, leaves, tree } from "../kit";
+import { KINDS, ball, bird, box, grass, leaf, leaves, tree } from "../kit";
 import { hollowOak, ropeBridge, strider, tallTree } from "../places";
 import { Mesh, clamp, hex, lerp, mix, norm, rng, smooth, tone, tube } from "../../models/mesh";
 import { vnoise } from "../../../vista/common";
@@ -103,7 +103,7 @@ const steep = (x: number, z: number) => Math.hypot(y(x + 0.8, z) - y(x - 0.8, z)
 
 // ---- What grows: kinds in loose company, far apart. One list for the whole land, whatever the view.
 type Plant = { kind: string; x: number; z: number; h: number; seed: number; r: number };
-const FRESH: Record<string, string[]> = { oak: ["#33561f", "#5d8a2c", "#93b040", "#c4cc5c"], beech: ["#4a7a28", "#7aa838", "#b0cc50", "#dce480"], birch: ["#7a9a2c", "#a8c040", "#d0d860", "#ecec94"], larch: ["#4c7a30", "#7aa040", "#a8c058", "#d4dc84"], rowan: ["#3f6a24", "#6f9434", "#a0b444", "#ccc85c"] };
+const FRESH: Record<string, string[]> = { oak: ["#33561f", "#5d8a2c", "#93b040", "#c4cc5c"], beech: ["#4a7a28", "#7aa838", "#b0cc50", "#dce480"], birch: ["#7a9a2c", "#a8c040", "#d0d860", "#ecec94"], larch: ["#3e6438", "#5f8848", "#86a458", "#b4c078"], rowan: ["#3f6a24", "#6f9434", "#a0b444", "#ccc85c"] };
 const freshAt = (x: number, z: number) => n01(x / 60, z / 60, 70) > 0.56;
 const TALL: [number, number, number][] = [];
 const plants: Plant[] = [];
@@ -150,6 +150,20 @@ for (const p of plants) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j
 }
 const shed = (p: Plant): V3 => mix(hex((freshAt(p.x, p.z) && FRESH[p.kind] ? FRESH[p.kind] : KINDS[p.kind].leaf)[2]), hex((freshAt(p.x, p.z) && FRESH[p.kind] ? FRESH[p.kind] : KINDS[p.kind].leaf)[1]), 0.35);
 
+/** The grass of the high meadows, in drifts: close turf, tall straw gone to seed, rusty sedge, dark
+ * damp hollows. `c` its colour, `h` its height, `k` how far it is from plain turf. */
+const DRIFTS: [string, number][] = [["#7f9a44", 0.2], ["#d6b878", 0.72], ["#b8794a", 0.5], ["#4e7446", 0.34]];
+/** The straw's number is picked so that it stands to either side of the ordinary stretch, not in front. */
+const SEEDS = [0, 2297, 132, 133];
+const drift = (x: number, z: number): { c: V3; h: number; k: number } => {
+  let c: V3 = hex(DRIFTS[0][0]), h = DRIFTS[0][1], k = 0;
+  const high = smooth(-100, -112, z);
+  for (let i = 1; i < DRIFTS.length; i++) {
+    const w = high * smooth(0.54, 0.66, n01(x / 11 + 0.25 * z / 11, z / 7, SEEDS[i]));
+    c = mix(c, hex(DRIFTS[i][0]), w); h = lerp(h, DRIFTS[i][1], w); k = Math.max(k, w);
+  }
+  return { c, h, k: high * (0.45 + 0.55 * k) };
+};
 const colour = (x: number, z: number, h: number, slope: number): V3 => {
   const r = Math.hypot(x, z);
   if (r > 560) {
@@ -162,6 +176,8 @@ const colour = (x: number, z: number, h: number, slope: number): V3 => {
     lowland = h < 4 && z > -64;
   let c = mix(mix(hex("#84983e"), hex("#b49c46"), smooth(0.32, 0.7, n01(x / 15, z / 15, 95))), hex("#54803c"), 0.75 * smooth(0.48, 0.72, n01(x / 27, z / 27, 96)));
   if (lowland) c = mix(mix(mix(hex("#5f8a38"), hex("#93a040"), q), hex("#b8703a"), 0.6 * smooth(0.52, 0.72, n01(x / 9, z / 9, 97))), hex("#c08ab0"), 0.45 * smooth(0.6, 0.72, n01(x / 8 + 40, z / 8, 99)));
+  const g = drift(x, z);
+  if (g.k > 0) c = mix(c, tone(g.c, 0.86), 0.7 * g.k);
   c = tone(c, 0.92 + 0.16 * q);
   for (const p of cells.get(`${Math.floor(x / 12)},${Math.floor(z / 12)}`) ?? []) {
     if (p.kind === "dead") continue;
@@ -217,8 +233,9 @@ function furnish(s: Cast, o: { grass: { x: [number, number]; z: [number, number]
     const h = y(x, z);
     if (steep(x, z) > 0.6 || trod(x, z) < 1.1 || h < (z > -62 ? 0.02 : poolAt(z) + 0.05)) return null;
     const reed = z > -62 && h < 0.5 && q() < 0.6,
-      m = n01(x / 9, z / 9, 101);
-    return { c: mix(colour(x, z, h, 0), hex(reed ? "#c4b468" : "#b8bc58"), 0.32), h: reed ? 0.95 : 0.16 + 0.36 * n01(x / 6, z / 6, 102), dense: reed ? 1 : 0.3 + 0.7 * n01(x / 8, z / 8, 103), flower: m > 0.6 && q() < 0.5 ? (n01(x / 30, z / 30, 104) > 0.5 ? "#b080d8" : "#f4a0b8") : m < 0.36 && q() < 0.45 ? "#fff4dc" : undefined };
+      m = n01(x / 9, z / 9, 101),
+      g = drift(x, z);
+    return { c: mix(mix(colour(x, z, h, 0), hex(reed ? "#c4b468" : "#b8bc58"), 0.32), g.c, 0.8 * g.k), h: reed ? 0.95 : lerp(0.16 + 0.36 * n01(x / 6, z / 6, 102), g.h * (0.7 + 0.6 * q()), g.k), dense: reed ? 1 : 0.3 + 0.7 * n01(x / 8, z / 8, 103), flower: m > 0.6 && q() < 0.5 ? (n01(x / 30, z / 30, 104) > 0.5 ? "#b080d8" : "#f4a0b8") : m < 0.36 && q() < 0.45 ? "#fff4dc" : undefined };
   }, o.grass.reach);
   // Reeds and low bushes on the islets, drawn larger the farther they are.
   const low = new Mesh("foliage", true);
@@ -405,7 +422,7 @@ const views: Record<string, () => Stage> = {
         file(s, BLUFF_PATH, 43, 3, { scale: 1.45 });
         flock(s, R, 18, [10, 17, -10], [34, 10, 50]);
         s.add(tree(KINDS.maple, 71, 20, { h: 7.6 }), { at: [-20.3, s.ground(-20.3, 101) - 0.1, 101], tag: "trees" });
-        ([["fox", -8.6, 97.6, 10], ["hare", -14.2, 98.6, 200], ["hare", -12.6, 97.2, 150]] as [string, number, number, number][]).forEach(([a, x, z, t], i) => s.add(animals[a](i), { at: [x, s.ground(x, z), z], turn: t, scale: a === "fox" ? 1.6 : 1.7, tag: a }));
+        ([["fox", -8.6, 97.6, 10], ["hare", -14.2, 98.6, 200], ["hare", -12.6, 97.2, 150]] as [string, number, number, number][]).forEach(([a, x, z, t], i) => s.model(a, i + 1, { gait: a === "fox" ? "trot" : ["", "alert", "gallop"][i], phase: 0.3 }, { x, z, turn: t, scale: 2.1, tag: a }));
         ([[-8, 42, "stag", "alert", 330], [-11.5, 38, "hind", "graze", 20], [-14.5, 42, "hind", "walk", 60], [-10, 46, "fawn", "stand", 200], [-17, 36, "hind", "graze", 140]] as [number, number, string, string, number][]).forEach(([x, z, sex, gait, turn], i) => s.model("deer", i, { sex, gait, phase: 0.2 * i, detail: 1 }, { x, z, y: Math.max(-0.2, s.ground(x, z)), turn, scale: 1.5, tag: "deer" }));
       },
     }),
@@ -454,9 +471,9 @@ const views: Record<string, () => Stage> = {
           /** So far along the view and so far to its right. */
           to = (d: number, r: number): [number, number] => [cx + Math.sin(a0) * d - Math.cos(a0) * r, cz + Math.cos(a0) * d + Math.sin(a0) * r],
           face = (deg: number) => (-(a0 * 180) / Math.PI + 90) * -1 + deg;
-        ([["fox", 9.5, 3.7, 150, 1.25], ["hare", 7.4, -3.3, 30, 1.25], ["hare", 8.6, -4.4, -40, 1.2], ["boar", 24, 9.5, 170, 1.3], ["boar", 25.5, 11.6, 190, 0.7], ["boar", 26.5, 10.4, 160, 0.7], ["boar", 24.6, 12.6, 200, 0.7]] as [string, number, number, number, number][]).forEach(([a, d, r, t, k], i) => {
+        ([["fox", 9.5, 3.7, 128, 1.6], ["hare", 7.6, -2.5, 62, 1.7], ["hare", 6.7, -3.7, 60, 1.7], ["boar", 24, 9.5, 125, 1.3], ["boar", 25.5, 11.6, 190, 0.7], ["boar", 26.5, 10.4, 160, 0.7], ["boar", 24.6, 12.6, 200, 0.7]] as [string, number, number, number, number][]).forEach(([a, d, r, t, k], i) => {
           const [x, z] = to(d, r);
-          s.add(animals[a](i), { at: [x, s.ground(x, z), z], turn: face(t), scale: k, tag: a });
+          s.model(a, i + 1, { gait: ["alert", "alert", "stand", "graze", "walk", "stand", "graze"][i], phase: 0.2 * i, ...(a === "boar" && k < 1 ? { young: 1 } : {}) }, { x, z, turn: face(t), scale: a === "boar" && k < 1 ? 1.2 : k, tag: a });
         });
         ([["stag", "alert", 30, -9, 40], ["hind", "graze", 33, -12, 10], ["hind", "walk", 28, -13, -20], ["fawn", "stand", 29.5, -10.8, 90]] as [string, string, number, number, number][]).forEach(([sex, gait, d, r, t], i) => {
           const [x, z] = to(d, r);
@@ -495,4 +512,4 @@ const views: Record<string, () => Stage> = {
   }),
 };
 export default (v: string): Stage => (views[v || "over"] ?? (() => { throw new Error(`no view "${v}" (${Object.keys(views).join(", ")})`); }))();
-void animals, leaves;
+void leaves;

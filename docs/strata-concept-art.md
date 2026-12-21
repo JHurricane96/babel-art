@@ -188,6 +188,10 @@ generator keeps flat stretches short; landmarks and living things are what you c
 one land along one day's walk, `scenes/one-wood.ts`: daybreak over the gorge (`mist`), an ordinary
 stretch on foot (`meadow`), all of it from the bluff (`over`), and sundown at the oak (`home`).
 How often a landmark or an event should come is still open.
+Learned while redrawing them: ground cover in drifts (close turf, tall straw, rusty sedge, dark hollows)
+does as much for an ordinary stretch as more trees; people and small animals only read at picture size
+when drawn larger than life (a cloak in one strong colour, big heads and ears, bold markings, about twice
+their natural size for hares and foxes).
 
 **Would it run live?** A guess, nothing measured: on a Radeon 780M with four 1080p screens (as many
 pixels as one 4K screen), about 75% likely at 30 fps or at a lower resolution scaled up, 15-20% at

@@ -97,6 +97,9 @@ type Kind = {
   earW: number;
   earOut?: number; // 0 upright, 1 out to the sides
   earBack?: number; // laid back along the neck
+  earSolid?: string; // ears with a width from every side, and the colour of their backs
+  bib?: boolean; // white cheeks, throat and chest
+  socks?: boolean; // legs dark from the knee down
   tail: { len: number; fat?: number; bushy?: boolean; tip?: string; up?: Record<string, number> };
   coat: [string, string];
   belly: string;
@@ -187,7 +190,9 @@ function quad(seed: number, P: Params, K: Kind): MeshData[] {
       cy = lerp(lerp(nb[1], lerp(nb[1], hb[1], 0.35), t), lerp(lerp(nb[1], hb[1], 0.35), hb[1], t), t);
     neck.push({ c: B(cx, cy, look * 0.1 * t * t), w: lerp(0.105, 0.062, t) * nw * K.neckThick * K.wide * k, h: lerp(0.17, 0.085, t) * nw * K.neckThick * K.deep * k, col: stag ? mix(coat, dark, 0.35 * (1 - t)) : undefined });
   }
-  loft(m, neck, sides, [-0.5, 0.86, 0], shade(coat), coat);
+  // a bib: the pale of the belly comes well up the sides of the throat and the face
+  const front = K.bib ? (_i: number, a: number, own: V3) => mix(own ?? coat, hex(K.belly), smooth(0.49, 0.56, a) * smooth(1.01, 0.94, a)) : shade(coat);
+  loft(m, neck, sides, [-0.5, 0.86, 0], front, coat);
   const hd: [number, number] = [Math.cos(G.nose), Math.sin(G.nose)],
     H = (f: number, up = 0, z = 0): V3 => B(hb[0] + (hd[0] * f - hd[1] * up) * K.head, hb[1] + (hd[1] * f + hd[0] * up) * K.head, (z + look * (0.1 + f * 0.5)) * K.head * K.headW);
   const head: Ring[] = [
@@ -198,7 +203,7 @@ function quad(seed: number, P: Params, K: Kind): MeshData[] {
     { c: H(0.29, -0.03), w: 0.036, h: 0.04, col: mix(coat, dark, 0.4) },
     { c: H(0.32, -0.03), w: 0.022, h: 0.026, col: hoof },
   ].map((r, i) => ({ ...r, w: r.w * K.head * K.headW * (i >= 3 ? K.snout : 1) * k, h: r.h * K.head * (i >= 3 ? K.snout : 1) * k }));
-  loft(m, head, Math.max(5, sides - 2), [-hd[1], hd[0], 0], shade(coat), coat);
+  loft(m, head, Math.max(5, sides - 2), [-hd[1], hd[0], 0], front, coat);
   // ears: forward when it listens, out to the sides when it feeds
   for (const sd of [-1, 1]) {
     const base = H(-0.02, 0.075, sd * 0.05),
@@ -208,6 +213,15 @@ function quad(seed: number, P: Params, K: Kind): MeshData[] {
       b = along(base, norm(sub(H(-0.08, 0.1, sd * 0.06), base)), 0.035 * K.earW * k),
       n: V3 = [0.3, 0.3, sd],
       inner = mix(belly, hex("#d8a89a"), 0.4);
+    if (K.earSolid) {
+      // a cone with a width from every side: pale in the cup, which faces forward, dark behind
+      const fw = norm(sub(H(0.1, 0, 0), H(0, 0, 0))),
+        backC = hex(K.earSolid),
+        w = 0.03 * K.earW * k,
+        mid = lerp3(base, tip, 0.42);
+      loft(m, [{ c: base, w, h: w * 0.62 }, { c: [mid[0], mid[1], mid[2] + sd * w * 0.25], w: w * 0.86, h: w * 0.5 }, { c: tip, w: w * 0.1, h: w * 0.08, col: backC }], 6, fw, (_i, a2, own) => (own !== coat ? own : a2 > 0.08 && a2 < 0.42 ? inner : backC), coat);
+      continue;
+    }
     m.tri(m.v(a, coat, norm(n), 0, 1), m.v(b, coat, norm(n), 0, 1), m.v(tip, dark, norm(n), 0, 1));
     const inN = norm([1, 0.2, -sd * 0.3]),
       clear = 0.004 * K.ear * k; // the inner face stands just clear of the outer, so the two do not fight
@@ -221,7 +235,7 @@ function quad(seed: number, P: Params, K: Kind): MeshData[] {
       b = along(a, [-Math.cos(up), Math.sin(up), 0], T.len * k),
       f = (T.fat ?? 1) * k,
       tip = hex(T.tip ?? "#ffffff");
-    if (T.bushy) loft(m, [{ c: a, w: 0.035 * k, h: 0.035 * k }, { c: lerp3(a, b, 0.3), w: 0.085 * f, h: 0.085 * f }, { c: lerp3(a, b, 0.7), w: 0.1 * f, h: 0.1 * f }, { c: lerp3(a, b, 0.92), w: 0.06 * f, h: 0.06 * f, col: tip }, { c: b, w: 0.015 * k, h: 0.015 * k, col: tip }], Math.max(5, sides - 3), [0.2, 1, 0], (_i, _t, own) => own, coat);
+    if (T.bushy) loft(m, [{ c: a, w: 0.035 * k, h: 0.035 * k }, { c: lerp3(a, b, 0.3), w: 0.085 * f, h: 0.085 * f }, { c: lerp3(a, b, 0.7), w: 0.1 * f, h: 0.1 * f }, { c: lerp3(a, b, 0.8), w: 0.092 * f, h: 0.092 * f, col: tip }, { c: lerp3(a, b, 0.93), w: 0.06 * f, h: 0.06 * f, col: tip }, { c: b, w: 0.015 * k, h: 0.015 * k, col: tip }], Math.max(5, sides - 3), [0.2, 1, 0], (_i, _t, own) => own, coat);
     else loft(m, [{ c: a, w: 0.03 * f, h: 0.03 * f }, { c: lerp3(a, b, 0.5), w: 0.04 * f, h: 0.02 * f }, { c: b, w: 0.012 * f, h: 0.01 * f }], 5, [1, 0.2, 0], (_i, t) => (t > 0.5 ? rump : dark), dark);
   }
 
@@ -272,7 +286,7 @@ function quad(seed: number, P: Params, K: Kind): MeshData[] {
         { c: J(between(r.end, foot, 0.86)), w: 0.024, h: 0.03, col: dark },
         { c: J(between(r.end, foot, 0.93)), w: 0.027, h: 0.036, col: hoof },
         { c: J(foot), w: 0.024, h: 0.034, col: hoof },
-      ].map((q) => ({ ...q, w: q.w * K.limb * k, h: q.h * K.limb * k }));
+      ].map((q, qi) => ({ ...q, ...(K.socks && qi >= 3 ? { col: mix(hex(K.dark), coat, qi === 3 ? 0.45 : 0.08) } : {}), w: q.w * K.limb * k, h: q.h * K.limb * k }));
     loft(m, detail === 0 ? rings.filter((_, i) => i % 2 === 1) : rings, Math.max(4, sides - 4), [1, 0, 0], (_i, _a, own) => own, coat);
   }
 
@@ -323,22 +337,27 @@ const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], 
 export const deer: Model = (seed, P) => quad(seed, P, DEER);
 
 // A red fox: long and low, a sharp face, big upright ears, black legs, and a brush with a white tip.
+// Drawn larger than life where it tells: the head half as big again, broad ears, a thick brush,
+// a white bib and black socks, so that it can be named from its outline at sixty pixels.
 const FOX: Kind = {
   scale: 0.5,
   long: 0.9,
   wide: 0.78,
   deep: 0.72,
   leg: 0.58,
-  limb: 1.15,
+  limb: 1.3,
   neck: 0.6,
-  neckThick: 0.95,
-  head: 1,
+  neckThick: 1.3,
+  head: 1.5,
   headW: 1.3,
-  snout: 0.85,
-  ear: 2.1,
-  earW: 2.2,
-  earOut: 0.12,
-  tail: { len: 0.66, fat: 1.2, bushy: true, tip: "#f4efe4", up: { stand: -0.7, alert: -0.5, graze: -0.55, walk: -0.4, trot: -0.15, gallop: 0.1, sit: -0.1 } },
+  snout: 0.8,
+  ear: 1.75,
+  earW: 2.5,
+  earOut: 0.5,
+  earSolid: "#1c1714",
+  bib: true,
+  socks: true,
+  tail: { len: 0.7, fat: 1.7, bushy: true, tip: "#f4efe4", up: { stand: -0.7, alert: -0.5, graze: -0.55, walk: -0.4, trot: -0.15, gallop: 0.1, sit: -0.1 } },
   coat: ["#a55c36", "#8f4d2e"],
   belly: "#efe8dc",
   bellyMix: 0.85,
@@ -393,17 +412,18 @@ export const hare: Model = (seed, P): MeshData[] => {
   // the scut
   {
     const a = X2(-0.1, 0.005),
-      b = X2(-0.135, 0.03);
-    loft(m, [{ c: V(a), w: 0.012 * k, h: 0.012 * k }, { c: V([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), w: 0.022 * k, h: 0.022 * k }, { c: V(b), w: 0.01 * k, h: 0.01 * k }], 6, [-sp, cp, 0], (_i, a2) => (a2 > 0.05 && a2 < 0.45 ? dark : white), white);
+      b = X2(-0.15, 0.04);
+    loft(m, [{ c: V(a), w: 0.02 * k, h: 0.02 * k }, { c: V([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), w: 0.036 * k, h: 0.036 * k }, { c: V(b), w: 0.016 * k, h: 0.016 * k }], 6, [-sp, cp, 0], (_i, a2) => (a2 > 0.05 && a2 < 0.45 ? dark : white), white);
   }
   // the head, and where it looks
   const N = X2(0.28, 0.035),
-    hOff: [number, number] = up ? [0.025, 0.05] : g === "graze" ? [0.05, -0.045] : [0.04, 0.03],
+    hOff: [number, number] = up ? [0.03, 0.062] : g === "graze" ? [0.06, -0.045] : [0.05, 0.04],
+    hs = 1.4, // the head and ears are larger than life: they are what names it from far off
     hc: [number, number] = [N[0] + hOff[0], N[1] + hOff[1]],
     na = up ? -0.08 : g === "graze" ? -0.9 : run ? 0.05 : -0.08,
     hd: [number, number] = [Math.cos(na), Math.sin(na)],
     hu: [number, number] = [-hd[1], hd[0]],
-    Hp = (f: number, u2 = 0, z = 0): V3 => V([hc[0] + hd[0] * f + hu[0] * u2, hc[1] + hd[1] * f + hu[1] * u2], z);
+    Hp = (f: number, u2 = 0, z = 0): V3 => V([hc[0] + (hd[0] * f + hu[0] * u2) * hs, hc[1] + (hd[1] * f + hu[1] * u2) * hs], z * hs);
   loft(
     m,
     [
@@ -412,7 +432,7 @@ export const hare: Model = (seed, P): MeshData[] => {
       { c: Hp(0.035, -0.002), w: 0.026, h: 0.028 },
       { c: Hp(0.062, -0.006), w: 0.016, h: 0.017 },
       { c: Hp(0.076, -0.008), w: 0.007, h: 0.007, col: dark },
-    ].map((r) => ({ ...r, w: r.w * k, h: r.h * k })),
+    ].map((r) => ({ ...r, w: r.w * hs * k, h: r.h * hs * k })),
     Math.max(6, sides - 2),
     [hu[0], hu[1], 0],
     under(coat),
@@ -421,7 +441,7 @@ export const hare: Model = (seed, P): MeshData[] => {
   if (detail > 0)
     for (const sd of [-1, 1]) {
       const c = Hp(0.012, 0.012, sd * 0.029),
-        e = 0.007 * k,
+        e = 0.011 * k,
         n: V3 = [0.2, 0.2, sd];
       m.quad(m.v(along(c, [1, 0, 0], -e), dark, norm(n), 0, 1), m.v(along(c, UP, -e), dark, norm(n), 0, 1), m.v(along(c, [1, 0, 0], e), dark, norm(n), 0, 1), m.v(along(c, UP, e), dark, norm(n), 0, 1));
     }
@@ -430,11 +450,11 @@ export const hare: Model = (seed, P): MeshData[] => {
   for (const sd of [-1, 1]) {
     const ea = na + Math.PI / 2 + back,
       ed: [number, number] = [Math.cos(ea), Math.sin(ea)],
-      prof = [0.006, 0.012, 0.014, 0.011, 0.003],
+      prof = [0.01, 0.019, 0.022, 0.017, 0.005],
       rings: Ring[] = prof.map((h, i) => {
         const t = i / (prof.length - 1),
-          q = Hp(-0.012, 0.03, sd * (0.016 + 0.014 * t * (up ? 1.6 : 1)));
-        return { c: [q[0] + ed[0] * 0.135 * t * k, q[1] + ed[1] * 0.135 * t * k, q[2]] as V3, w: 0.005 * k, h: h * k, col: t > 0.7 ? dark : mix(coat, hex("#c9a58f"), 0.25) };
+          q = Hp(-0.012, 0.028, sd * (0.017 + 0.02 * t * (up ? 1.5 : 1)));
+        return { c: [q[0] + ed[0] * 0.2 * t * k, q[1] + ed[1] * 0.2 * t * k, q[2]] as V3, w: h * 0.62 * k, h: h * k, col: t > 0.55 ? dark : mix(coat, hex("#c9a58f"), 0.25) };
       });
     loft(m, rings, 6, [ed[1], -ed[0], 0], (_i, _a, own) => own, coat);
   }
@@ -508,8 +528,9 @@ const BOAR: Kind = {
   hump: 1.32,
   rumpSize: 0.8,
   ear: 0.75,
-  earW: 1.6,
-  earOut: 0.25,
+  earW: 1.5,
+  earOut: 0.4,
+  earSolid: "#191512",
   tail: { len: 0.24, fat: 0.6, up: { stand: -1.2, gallop: 0.9 } },
   coat: ["#4b4038", "#3a322c"],
   belly: "#3a322c",
