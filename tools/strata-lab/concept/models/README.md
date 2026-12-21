@@ -73,8 +73,8 @@ And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangle
 
 Detail 2 is for the trees within about 40 m of the camera (up to 40,000 triangles for an old fir; a
 bough there has side shoots and twigs, so it reads as needles). Detail 1 reads as a bough's outline
-from about 40 m out; nearer, its sheets look like big leaves. Detail 2 was first meant for the dozen trees nearest the camera, detail 1 out to where a tree is a few hundred
-pixels tall, detail 0 beyond. A model takes 1 to 20 ms to make.
+from about 40 m out; nearer, its sheets look like big leaves. Detail 0 is for where a tree is under
+a few hundred pixels tall. A model takes 1 to 45 ms to make.
 
 ## Tools
 
