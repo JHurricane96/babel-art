@@ -2,7 +2,7 @@
 // GPU) that puts models on rolling ground under one sun with cast shadows and haze, so that a
 // model is looked at in a frame from its first hour. The rig (../../rig) makes the real pictures.
 //
-//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|near|gait|sky|grove|hill]
+//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|near|gait|ground|sky|grove|hill]
 //       [--models=spruce,fir,birch,alder] [--seed=1] [--detail=2] [--sun=az,el] [--w=1280 --h=720]
 //       [--ss=2] [--wind=0] [--crowd=0.3] [--ages=0.08,0.3,0.6,1]
 //
@@ -117,6 +117,18 @@ if (VIEW === "row") {
   fov = 13;
   shadowHalf = span * 0.6 + 4;
   far = span * 2 + 30;
+} else if (VIEW === "ground") {
+  // small things on the ground, in a row, from a standing person's eye
+  const n = NAMES.length;
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * 2.3;
+    insts.push({ meshes: make(NAMES[i], SEED + i, { detail: DETAIL }), x, y: ground(x, 0), z: 0, scale: 1, turn: i * 1.3 });
+  }
+  eye = [0.3, ground(0, 0) + 1.5, 2 + n * 0.55];
+  look = [0, ground(0, 0) + 0.1, 0];
+  fov = 36;
+  shadowHalf = n * 1.4 + 3;
+  far = 60;
 } else if (VIEW === "sky") {
   // things that float, seen from the ground under them
   const n = Number(opt("n", "2"));

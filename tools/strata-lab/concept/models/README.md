@@ -75,6 +75,8 @@ And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangle
 | `stump` | a stump with its root flare and moss | `girth`, `height` in metres, `cut` 1 sawn, 0 broken |
 | `fern` | fronds arching from one crown, cut into pinnae | `size` frond length in metres, `season` 0 green to 1 rust |
 | `shrub` | thin stems fanning from a stool, leaves in small pads | `size` 0-1 (0.8 to 3.2 m), `leaf` "#rrggbb" |
+| `bilberry` | a knee-high mat of wiry shoots and small bright leaves, the commonest thing on the floor of a northern conifer wood; 100-170 / 260-540 / 1,600-3,500 triangles | `size` patch radius in metres (0.3-1.5), `season` "autumn" turns it red |
+| `litter` | what falls and stays: dead twigs, some forked, and spruce cones; 36-45 / 120-300 / 310-1,130 triangles | `size` patch radius in metres (0.3-1.5) |
 
 Rocks (`rock.ts`), each with `rock` (what it is made of: `granite`, `sandstone`, `limestone`, `basalt`,
 `shale`, as Vista's `LITHOLOGY_OF_ROCK` gives it), `size` in metres across and `moss` 0-1:

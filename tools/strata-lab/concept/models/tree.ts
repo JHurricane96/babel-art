@@ -846,17 +846,9 @@ function broadleaf(seed: number, P: Params, S: Broadleaf, into?: { bark: Mesh; f
       });
       return;
     }
-    pad(fol, Rf, c, fwd, a, b, a * (birch ? 0.5 : 0.55), {
-      droop: birch ? 1.5 : 0.5,
-      col,
-      crown,
-      wind: clamp(w + 0.05),
-      open: opn,
-      leaves: birch ? [0, 4, 8][detail] : [0, 4, 8][detail],
-      leaf: birch ? [0, 0.5, 0.32][detail] : [0, 0.55, 0.36][detail],
-      hang: birch ? 0.7 : 0.15,
-      sides: detail === 2 ? 7 : 5,
-    });
+    // far off: the same tuft in a few big leaves, so that the crown keeps its colour and its
+    // broken edge when the tree comes nearer
+    tuft(fol, Rf, c, fwd, a, b, a * (birch ? 0.55 : 0.5), { n: birch ? clamp(Math.round(3 * a * a), 6, 14) : clamp(Math.round(2.2 * a * a), 5, 11), leaf: clamp(a * 0.85, 0.7, 2.4), hang: birch ? 0.65 : 0.2, droop: birch ? 1.3 : 0.5, col, crown, wind: clamp(w + 0.05), open: opn });
   }
   function hangFrom(l: Limb, L: number, u: number, from: number, rate: number) {
     const n = Math.max(1, Math.round((detail === 2 ? 1.0 : 0.5) * rate * (1.6 + L * 1.3) * (0.4 + 0.6 * vigour)));

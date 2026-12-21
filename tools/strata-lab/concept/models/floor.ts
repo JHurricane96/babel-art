@@ -6,7 +6,7 @@
 
 import type { Model } from "./types";
 import { Mesh, type Limb, type V3, UP, along, at, clamp, cross, hex, lerp, mix, norm, rng, smooth, tone, tube } from "./mesh";
-import { type Leafage, barkLook, branch, flat, growth, hash, jit, num, pad, stem, stemLimb } from "./tree";
+import { type Leafage, barkLook, branch, flat, growth, hash, jit, leafAt, num, pad, stem, stemLimb, tuft } from "./tree";
 
 const WOOD = hex("#a69c8c"), // weathered, barkless
   HEART = hex("#8a6a4a"),
@@ -332,4 +332,174 @@ export const shrub: Model = (seed, P) => {
     }
   }
   return [bark.done(), fol.done()];
+};
+
+// ---- small things on the ground: a patch 1 to 2 m across, to be scattered by rule ----
+
+/** A low dome of moss. */
+function cushion(m: Mesh, R: () => number, c: V3, a: number, b: number, h: number, yaw: number, top: V3, rim: V3, detail: number, fuzz?: Mesh) {
+  const n = [5, 8, 11][detail],
+    K = [1, 2, 3][detail],
+    cy = Math.cos(yaw),
+    sy = Math.sin(yaw),
+    lump = Array.from({ length: n }, () => 0.82 + 0.36 * R());
+  const ring: number[][] = [];
+  for (let k = 1; k <= K; k++) {
+    const f = k / K, // 0 at the crown, 1 at the ground
+      ph = (f * Math.PI) / 2,
+      row: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const th = (i / n) * 6.283,
+        q = lump[i] * (k === K ? 1 : 0.94 + 0.12 * R()),
+        x = Math.cos(th) * a * Math.sin(ph) * q,
+        z = Math.sin(th) * b * Math.sin(ph) * q,
+        y = k === K ? 0 : h * Math.cos(ph) * (0.9 + 0.2 * R()),
+        nx = (Math.cos(th) * Math.sin(ph)) / a,
+        nz = (Math.sin(th) * Math.sin(ph)) / b,
+        ny = Math.cos(ph) / h + 0.25 / a;
+      row.push(m.v([c[0] + x * cy - z * sy, c[1] + y, c[2] + x * sy + z * cy], jit(mix(top, rim, f * f), R, 0.05), norm([nx * cy - nz * sy, ny, nx * sy + nz * cy]), 0, lerp(1, 0.55, f)));
+    }
+    ring.push(row);
+  }
+  const crown = m.v([c[0], c[1] + h, c[2]], jit(top, R, 0.04), [0, 1, 0], 0, 1);
+  for (let i = 0; i < n; i++) m.tri(crown, ring[0][i], ring[0][(i + 1) % n]);
+  for (let k = 0; k + 1 < K; k++) for (let i = 0; i < n; i++) m.quad(ring[k][i], ring[k + 1][i], ring[k + 1][(i + 1) % n], ring[k][(i + 1) % n]);
+  if (!fuzz) return;
+  // the shoots that stand off its surface: they break the smooth edge and carry the light
+  const nF = Math.round(clamp(700 * a * b, 14, 110) * (detail === 2 ? 1 : 0.3)),
+    sz = detail === 2 ? 0.055 : 0.1,
+    col: Leafage = { top: tone(top, 1.18), mid: mix(top, rim, 0.45), under: tone(rim, 0.85), pale: mix(top, hex("#d8d890"), 0.6) };
+  for (let i = 0; i < nF; i++) {
+    const th = R() * 6.283,
+      ph = Math.acos(1 - 0.92 * R()),
+      x = Math.cos(th) * a * Math.sin(ph) * 0.96,
+      z = Math.sin(th) * b * Math.sin(ph) * 0.96,
+      nn = norm([(Math.cos(th) * Math.sin(ph)) / a, Math.cos(ph) / h + 0.25 / a, (Math.sin(th) * Math.sin(ph)) / b]);
+    leafAt(fuzz, R, [c[0] + x * cy - z * sy + nn[0] * sz * 0.3, c[1] + h * Math.cos(ph) + sz * 0.3, c[2] + x * sy + z * cy + nn[2] * sz * 0.3], [nn[0] * cy - nn[2] * sy, nn[1], nn[0] * sy + nn[2] * cy], sz * (0.7 + 0.6 * R()), 0, col, 0, lerp(1, 0.6, ph / 1.57), clamp(1 - ph / 1.4 + (R() - 0.5) * 0.5));
+  }
+}
+
+/** Moss: a few cushions grown together, bright where the light reaches. `size` is the patch's radius in metres. */
+export const moss: Model = (seed, P) => {
+  const R = rng(seed),
+    detail = clamp(Math.round(num(P, "detail", 1)), 0, 2),
+    size = clamp(num(P, "size", 0.45 + 0.5 * R()), 0.2, 1.5),
+    hue = R(),
+    top = mix(hex("#7fa53a"), hex("#a3b848"), hue),
+    rim = mix(hex("#3f5c26"), hex("#55682a"), hue);
+  const m = new Mesh("solid"),
+    fuzz = detail > 0 ? new Mesh("foliage") : undefined;
+  const n = [2, 5, 9][detail] + Math.round(size * [1, 3, 6][detail]);
+  cushion(m, R, [0, 0, 0], size * 0.5, size * 0.38, size * (0.1 + 0.06 * R()), R() * 3.14, top, rim, detail, fuzz);
+  for (let i = 1; i < n; i++) {
+    const th = i * 2.39996 + R(),
+      r = size * (0.25 + 0.6 * Math.sqrt(i / n)) * (0.8 + 0.4 * R()),
+      a = size * (0.12 + 0.2 * R()),
+      t2 = mix(top, hex(R() < 0.5 ? "#5d8a30" : "#b3b84c"), 0.5 * R());
+    cushion(m, R, [Math.cos(th) * r, 0, Math.sin(th) * r], a, a * (0.55 + 0.45 * R()), a * (0.22 + 0.25 * R()), R() * 3.14, t2, rim, detail, fuzz);
+  }
+  return fuzz ? [m.done(), fuzz.done()] : m.done();
+};
+
+/**
+ * Bilberry: a knee-high mat of wiry green shoots with small bright leaves, the commonest thing on the
+ * floor of a northern conifer wood. `size` is the patch's radius in metres; `season` "autumn" turns
+ * it red.
+ */
+export const bilberry: Model = (seed, P) => {
+  const R = rng(seed),
+    Rf = rng(seed * 7919 + 13),
+    detail = clamp(Math.round(num(P, "detail", 1)), 0, 2),
+    size = clamp(num(P, "size", 0.7 + 0.5 * R()), 0.3, 1.5),
+    autumn = P.season === "autumn",
+    leaf = jit(hex(autumn ? "#a5432a" : "#4f7d2e"), R, 0.05),
+    col: Leafage = { top: mix(leaf, hex(autumn ? "#d9783a" : "#93b548"), 0.55), mid: leaf, under: tone(leaf, 0.6), pale: mix(leaf, hex(autumn ? "#e0a050" : "#c4d48a"), 0.5) },
+    shoot = hex(autumn ? "#6a5a30" : "#5f8a36");
+  const fol = new Mesh("foliage"),
+    wood = new Mesh("bark");
+  const n = Math.round([7, 16, 30][detail] * size * size * (0.8 + 0.4 * R())) + 3,
+    k1 = 2 + Math.floor(R() * 3),
+    p1 = R() * 6.283;
+  for (let i = 0; i < n; i++) {
+    const th = i * 2.39996 + R() * 0.8,
+      edge = size * (0.72 + 0.28 * Math.sin(k1 * th + p1)),
+      f = Math.sqrt((i + 0.5) / n),
+      r = edge * f,
+      x = Math.cos(th) * r,
+      z = Math.sin(th) * r,
+      h = lerp(0.36, 0.14, f * f) * (0.7 + 0.6 * R()),
+      a = [0.3, 0.22, 0.17][detail] * (0.8 + 0.5 * R());
+    if (detail === 2)
+      for (let j = 0; j < 2; j++) {
+        const az = R() * 6.283,
+          lb = branch(R, [x + Math.cos(az) * 0.03, -0.02, z + Math.sin(az) * 0.03], az, 1.25 - 0.3 * R(), h * (0.55 + 0.2 * R()), { bend: -0.3, tipUp: 0.2, curl: (R() - 0.5) * 2, r0: 0.004, r1: 0.002, w0: 0, flex: 0.8, segs: 2, floor: 0.02 });
+        tube(wood, lb, 3, () => jit(shoot, R, 0.08), { open: 0.6 });
+      }
+    tuft(fol, Rf, [x, h * 0.62, z], flat(th), a, a, h * 0.6, { n: [5, 9, 26][detail], leaf: [0.22, 0.13, 0.07][detail], hang: 0.1, droop: 0.3, col, crown: [x * 0.5, -0.4, z * 0.5], wind: 0.25, open: lerp(1, 0.75, f) });
+    // the lowest leaves, down at the ground
+    leafAt(fol, Rf, [x, 0.03, z], UP, [0.2, 0.1, 0.06][detail], 0, col, 0.05, 0.6, 0.2);
+  }
+  return detail === 2 ? [wood.done(), fol.done()] : fol.done();
+};
+
+/**
+ * What falls from the trees and stays: dead twigs and spruce cones. `size` is the patch's radius in
+ * metres.
+ */
+export const litter: Model = (seed, P) => {
+  const R = rng(seed),
+    detail = clamp(Math.round(num(P, "detail", 1)), 0, 2),
+    size = clamp(num(P, "size", 0.6 + 0.5 * R()), 0.3, 1.5);
+  const wood = new Mesh("bark"),
+    cones = new Mesh("solid");
+  const twigC = hex("#6e5a48"),
+    grey = hex("#8f8678"),
+    coneC = hex("#8a5f3a");
+  const nT = Math.round([3, 6, 10][detail] * (0.6 + size)),
+    nC = detail === 0 ? 0 : Math.round([0, 3, 7][detail] * (0.5 + size) * R() * 1.4);
+  const spot = (): V3 => {
+    const th = R() * 6.283,
+      r = size * Math.sqrt(R());
+    return [Math.cos(th) * r, 0, Math.sin(th) * r];
+  };
+  for (let i = 0; i < nT; i++) {
+    const p = spot(),
+      az = R() * 6.283,
+      L = 0.25 + 0.7 * R() * R(),
+      r0 = 0.006 + 0.012 * R(),
+      c = mix(twigC, grey, R()),
+      lb = branch(R, [p[0], r0 + 0.004, p[2]], az, 0.02, L, { bend: 0, tipUp: 0.05, curl: (R() - 0.5) * 1.6, r0, r1: r0 * 0.4, w0: 0, flex: 0, segs: detail === 2 ? 3 : 2, floor: 0.008 });
+    tube(wood, lb, 3, () => jit(c, R, 0.07), { open: 0.6 });
+    if (detail > 0 && R() < 0.6) {
+      const q = at(lb, 0.3 + 0.4 * R()),
+        l2 = branch(R, q.p, az + (R() < 0.5 ? 1 : -1) * (0.5 + 0.5 * R()), 0.12, L * (0.3 + 0.3 * R()), { bend: 0, tipUp: 0, curl: 0, r0: q.r * 0.6, r1: 0.002, w0: 0, flex: 0, segs: 2, floor: 0.008 });
+      tube(wood, l2, 3, () => jit(c, R, 0.07), { open: 0.6 });
+    }
+  }
+  // a spruce cone: a spindle 10 to 14 cm long, lying where it fell, its scales in rings
+  for (let i = 0; i < nC; i++) {
+    const p = spot(),
+      az = R() * 6.283,
+      len = 0.1 + 0.05 * R(),
+      rad = len * 0.17,
+      ax: V3 = [Math.cos(az), 0.05, Math.sin(az)],
+      sd: V3 = [-Math.sin(az), 0, Math.cos(az)],
+      c = jit(coneC, R, 0.08),
+      rows = detail === 2 ? 6 : 4,
+      sides = detail === 2 ? 6 : 4,
+      ring: number[][] = [];
+    for (let k = 0; k <= rows; k++) {
+      const t = k / rows,
+        rr = rad * Math.sin(Math.PI * (0.08 + 0.87 * t)) * (0.9 + 0.2 * (k % 2)),
+        row: number[] = [];
+      for (let s = 0; s < sides; s++) {
+        const th = (s / sides) * 6.283 + k * 0.5,
+          o = along([0, 0, 0], sd, Math.cos(th), UP, Math.sin(th));
+        row.push(cones.v(along([p[0], rad + 0.004, p[2]], ax, (t - 0.5) * len, o, rr), tone(c, k % 2 ? 1.12 : 0.86), norm(along(o, ax, (t - 0.5) * 0.8)), 0, 0.8));
+      }
+      ring.push(row);
+    }
+    for (let k = 0; k < rows; k++) for (let s = 0; s < sides; s++) cones.quad(ring[k][s], ring[k + 1][s], ring[k + 1][(s + 1) % sides], ring[k][(s + 1) % sides]);
+  }
+  return nC ? [wood.done(), cones.done()] : wood.done();
 };

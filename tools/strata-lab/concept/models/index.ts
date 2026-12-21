@@ -2,7 +2,7 @@
 
 import type { Model } from "./types";
 import { alder, birch, fir, spruce } from "./tree";
-import { fern, log, shrub, snag, stump } from "./floor";
+import { fern, log, shrub, snag, stump, bilberry, litter } from "./floor";
 import { outcrop, rock, scree, skystone, slab } from "./rock";
 import { deer } from "./creature";
 import { beech, maple, oak, poplar, willow } from "./crown";
@@ -24,6 +24,8 @@ export const MODELS: Record<string, Model> = {
   stump,
   fern,
   shrub,
+  bilberry,
+  litter,
   rock,
   slab,
   outcrop,
