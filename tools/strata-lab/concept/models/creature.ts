@@ -7,7 +7,7 @@ import { Mesh, type Limb, type V3, UP, along, clamp, cross, hex, lerp, mix, norm
 import { hash, num } from "./tree";
 import type { MeshData, Model } from "./types";
 
-type Ring = { c: V3; w: number; h: number; col?: V3 };
+export type Ring = { c: V3; w: number; h: number; col?: V3 };
 
 /**
  * A body part: rings of an oval section along a path, closed at both ends. `ref` is the way a
@@ -15,7 +15,7 @@ type Ring = { c: V3; w: number; h: number; col?: V3 };
  * `colour` gets the ring, the place round it (0 at the side, a quarter at the top, three quarters
  * underneath) and the ring's own colour.
  */
-function loft(m: Mesh, rings: Ring[], sides: number, ref: V3, colour: (i: number, a: number, c: V3) => V3, fallback: V3) {
+export function loft(m: Mesh, rings: Ring[], sides: number, ref: V3, colour: (i: number, a: number, c: V3) => V3, fallback: V3) {
   const rows: number[][] = [];
   for (let i = 0; i < rings.length; i++) {
     const r = rings[i],
@@ -44,7 +44,7 @@ function loft(m: Mesh, rings: Ring[], sides: number, ref: V3, colour: (i: number
 }
 
 /** The middle joint of a two-part limb from `a` toward `t`, bent forward (+1) or back (-1); and where its end gets to. */
-function reach(a: [number, number], t: [number, number], l1: number, l2: number, bend: number): { mid: [number, number]; end: [number, number] } {
+export function reach(a: [number, number], t: [number, number], l1: number, l2: number, bend: number): { mid: [number, number]; end: [number, number] } {
   let dx = t[0] - a[0],
     dy = t[1] - a[1],
     d = Math.hypot(dx, dy);

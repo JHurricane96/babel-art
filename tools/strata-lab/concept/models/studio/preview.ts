@@ -29,6 +29,14 @@ const VIEW = opt("view", "row"),
   SS = +opt("ss", "2"),
   WIND = +opt("wind", "0"),
   SEASON = opt("season", ""),
+  // --params=coat:red,pack:1 goes to every model made
+  EXTRA: Record<string, string | number> = Object.fromEntries(
+    opt("params", "")
+      .split(",")
+      .filter(Boolean)
+      .map((kv) => kv.split(":"))
+      .map(([k, v]) => [k, v !== "" && !isNaN(Number(v)) ? Number(v) : v]),
+  ),
   CROWD = +opt("crowd", "0.3"),
   AGES = opt("ages", "0.08,0.3,0.6,1").split(",").map(Number),
   [SUN_AZ, SUN_EL] = opt("sun", VIEW === "hill" ? "200,18" : "215,24").split(",").map(Number);
@@ -46,7 +54,7 @@ const t0 = Date.now();
 let made = 0,
   madeTris = 0;
 const make = (name: string, seed: number, params: Record<string, number | string>): MeshData[] => {
-  const r = MODELS[name](seed, SEASON ? { ...params, season: SEASON } : params),
+  const r = MODELS[name](seed, { ...params, ...(SEASON ? { season: SEASON } : {}), ...EXTRA }),
     ms = Array.isArray(r) ? r : [r];
   made++;
   for (const m of ms) madeTris += (m.indices?.length ?? m.positions.length / 3) / 3;
@@ -110,7 +118,7 @@ if (VIEW === "row") {
   for (let i = 0; i < n; i++) {
     const g = gaits[Math.floor(i / frames)],
       x = (i - (n - 1) / 2) * 2.6;
-    insts.push({ meshes: make(NAMES[0], SEED, { detail: DETAIL, gait: g, phase: frames > 1 ? (i % frames) / frames : 0.1, sex: sexes[Math.floor(i / frames) % sexes.length] }), x, y: ground(x, 0), z: 0, scale: 1, turn: 0 });
+    insts.push({ meshes: make(NAMES[0], SEED, { detail: DETAIL, gait: g, phase: frames > 1 ? (i % frames) / frames : 0.1, sex: sexes[Math.floor(i / frames) % sexes.length] }), x, y: ground(x, 0), z: 0, scale: 1, turn: +opt("turn", "0") });
   }
   const span = n * 2.6;
   eye = [span * 0.1, 1.5, span * 1.25 + 4];
