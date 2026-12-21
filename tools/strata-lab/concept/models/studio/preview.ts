@@ -2,25 +2,26 @@
 // GPU) that puts models on rolling ground under one sun with cast shadows and haze, so that a
 // model is looked at in a frame from its first hour. The rig (../../rig) makes the real pictures.
 //
-//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|grove|hill]
+//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|near|grove|hill]
 //       [--models=spruce,fir,birch,alder] [--seed=1] [--detail=2] [--sun=az,el] [--w=1280 --h=720]
 //       [--ss=2] [--wind=0] [--crowd=0.3] [--ages=0.08,0.3,0.6,1]
 //
 //   row    each model at several ages, side by side, with a 1.8 m post for scale
+//   near   small things (ferns, logs, shrubs) from standing height a few steps away
 //   grove  a mixed stand seen from its edge at eye height (near trees at detail 2, far at 0)
 //   hill   several hundred far trees on a slope, all at detail 0
 
 import { deflateSync } from "node:zlib";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { MODELS, type MeshData } from "../index";
+import { MODELS, TREES, type MeshData } from "../index";
 import { Mesh, type V3, UP, clamp, cross, dot, hex, lerp, mix, norm, rng, sub, bounds } from "../mesh";
 
 const args = process.argv.slice(2);
 const opt = (k: string, d: string) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).split("=")[1];
 const out = args.find((a) => !a.startsWith("--")) ?? "/tmp/concept-preview.png";
 const VIEW = opt("view", "row"),
-  NAMES = opt("models", Object.keys(MODELS).join(",")).split(","),
+  NAMES = opt("models", TREES.join(",")).split(","),
   SEED = +opt("seed", "1"),
   DETAIL = +opt("detail", "2"),
   W0 = +opt("w", "1280"),
@@ -43,7 +44,7 @@ let eye: V3, look: V3, fov: number, shadowHalf: number, far: number;
 const t0 = Date.now();
 let made = 0,
   madeTris = 0;
-const make = (name: string, seed: number, params: Record<string, number>): MeshData[] => {
+const make = (name: string, seed: number, params: Record<string, number | string>): MeshData[] => {
   const r = MODELS[name](seed, params),
     ms = Array.isArray(r) ? r : [r];
   made++;
@@ -79,6 +80,21 @@ if (VIEW === "row") {
   look = [x / 2, tallest * 0.46, 0];
   shadowHalf = Math.max(x * 0.6, tallest);
   far = dist * 3;
+} else if (VIEW === "near") {
+  // small things, from standing height a few steps away
+  const R = rng(SEED);
+  const n = NAMES.length * 2;
+  for (let i = 0; i < n; i++) {
+    const name = NAMES[i % NAMES.length],
+      x = ((i + 0.5) / n - 0.5) * 13 + (R() - 0.5),
+      z = -5.5 - (i % 2) * 3.5 - R() * 1.5;
+    insts.push({ meshes: make(name, SEED * 10 + i, name === "shrub" ? { detail: DETAIL, size: 0.2 + 0.6 * R() } : { detail: DETAIL, age: 0.5 }), x, y: ground(x, z), z, scale: 1, turn: R() * 6.283 });
+  }
+  eye = [0, ground(0, 3) + 1.7, 3];
+  look = [0, 0.5, -7];
+  fov = 52;
+  shadowHalf = 16;
+  far = 70;
 } else if (VIEW === "grove") {
   const R = rng(SEED);
   const pts: [number, number][] = [];
@@ -100,6 +116,25 @@ if (VIEW === "row") {
       ms = make(name, SEED * 100 + i, { age, crowd: clamp(CROWD + 0.5 - 0.5 * edge), detail: d < 28 ? 2 : d < 55 ? 1 : 0 });
     insts.push({ meshes: ms, x: px, y: ground(px, pz), z: pz, scale: 1, turn: R() * 6.283 });
     trunks.push([px, pz]);
+  }
+  // the floor of the wood: dead wood, ferns in drifts, shrubs, saplings
+  if (opt("floor", "1") === "1") {
+    const put = (name: string, x: number, z: number, params: Record<string, number | string>, seed: number) => {
+      if (trunks.some((t) => Math.hypot(t[0] - x, t[1] - z) < 0.7)) return;
+      const d = Math.hypot(x - eye[0], z - eye[2]);
+      insts.push({ meshes: make(name, seed, { ...params, detail: d < 18 ? 2 : d < 40 ? 1 : 0 }), x, y: ground(x, z), z, scale: 1, turn: R() * 6.283 });
+    };
+    for (let c = 0; c < 9; c++) {
+      const cx = (R() - 0.5) * 60,
+        cz = -2 - R() * 50,
+        n = 5 + Math.floor(R() * 9);
+      for (let i = 0; i < n; i++) put("fern", cx + (R() - 0.5) * 7, cz + (R() - 0.5) * 7, {}, SEED * 1000 + c * 50 + i);
+    }
+    for (let i = 0; i < 16; i++) put("shrub", (R() - 0.5) * 70, -3 - R() * 55, { size: R() }, SEED * 2000 + i);
+    for (let i = 0; i < 5; i++) put("log", (R() - 0.5) * 40, -4 - R() * 35, {}, SEED * 3000 + i);
+    for (let i = 0; i < 6; i++) put("stump", (R() - 0.5) * 50, -3 - R() * 40, {}, SEED * 4000 + i);
+    for (let i = 0; i < 4; i++) put("snag", (R() - 0.5) * 60, -8 - R() * 45, { age: 0.4 + 0.6 * R() }, SEED * 5000 + i);
+    for (let i = 0; i < 14; i++) put(NAMES[Math.floor(R() * NAMES.length)], (R() - 0.5) * 60, -4 - R() * 50, { age: 0.03 + 0.1 * R(), crowd: 0.2 }, SEED * 6000 + i);
   }
   fov = 55;
   shadowHalf = 60;
