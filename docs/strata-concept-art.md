@@ -183,7 +183,20 @@ of ours, each drawn as a scene in `tools/strata-lab/concept/stage/scenes/`:
 | `forest-gorge` | no flat forest: the land steps down, so trees have air behind them | a limit in the land generator, plus cliffs, falls and ledges |
 | `forest-strider` | an open wood where something happens: some of the trunks are legs | events as well as scenery; big creatures |
 
-They can be combined. The stage replaced the rig for one-off pictures (the rig still shows real land).
+**Decided (2026-12-21): a combination.** Sparse, varied woodland is the ordinary forest; the land
+generator keeps flat stretches short; landmarks and living things are what you come across. Drawn as
+one land along one day's walk, `scenes/one-wood.ts`: daybreak over the gorge (`mist`), an ordinary
+stretch on foot (`meadow`), all of it from the bluff (`over`), and sundown at the oak (`home`).
+How often a landmark or an event should come is still open.
+
+**Would it run live?** A guess, nothing measured: on a Radeon 780M with four 1080p screens (as many
+pixels as one 4K screen), about 75% likely at 30 fps or at a lower resolution scaled up, 15-20% at
+full resolution and 60 fps; one 1080p screen at 60 fps, about 90%. A view is 1 to 2 million triangles,
+drawn again for shadows and reflections. The way to know is a live page of `one-wood` with a frame
+counter, opened on a machine with that graphics chip. The harder problem is making land this well
+composed without a hand placing it.
+
+The stage replaced the rig for one-off pictures (the rig still shows real land).
 
 ## Questions put to the owner (answered above)
 

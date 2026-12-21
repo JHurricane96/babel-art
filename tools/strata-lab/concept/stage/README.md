@@ -13,7 +13,11 @@ node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoo
   ground, lamps, grade, `build`). Every field is documented there.
 - `kit.ts`: things to stand on it: twelve kinds of tree (`tree(KINDS.maple, seed, dist)`), grass and
   flowers, walkers, birds, small animals, and shapes to build with. Every call grows its own.
-- `scenes/forest-*.ts`: four answers to the flat forest. `scenes/lineup.ts`: the kit's trees
+- `places.ts`: the big one-off things, to stand anywhere: the hollow oak, the strider, the flooded
+  wood's tall trees, a rope bridge.
+- `scenes/one-wood.ts`: the four forest answers in one land, with a view for each of four times of
+  day (`--view=mist | meadow | over | home`). A scene may export a function from a view's name.
+- `scenes/forest-*.ts`: the four answers to the flat forest, one each. `scenes/lineup.ts`: the kit's trees
   side by side; `scenes/models.ts`: the artist's models.
 - `scenes/test.ts`: a small scene that uses each part once. Copy it to start.
 - In `build(s)`: `s.model(name, seed, params, { x, z, turn, scale, lean, tint, tag })` stands one of

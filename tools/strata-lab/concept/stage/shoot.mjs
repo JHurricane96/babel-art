@@ -1,8 +1,8 @@
 // Draw a stage scene (README.md) to a PNG.
 //
-//   node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png [--w=1600] [--h=1040] [--final]
+//   node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png [--w=1600] [--h=1040] [--final] [--view=NAME]
 //
-// SCENE.ts has a Stage as its default export. --final draws at twice the size and brings it down (smoother; slower).
+// SCENE.ts has a Stage as its default export, or a function from a view's name to one. --final draws at twice the size and brings it down (smoother; slower).
 import { build } from "esbuild";
 import { createRequire } from "node:module";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -17,10 +17,11 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   [scene, out] = args.filter((a) => !a.startsWith("--")),
   w = flag("w", 1600),
   h = flag("h", 1040),
-  ss = args.includes("--final") ? 2 : 1;
+  ss = args.includes("--final") ? 2 : 1,
+  view = args.find((a) => a.startsWith("--view="))?.slice(7) ?? "";
 if (!scene || !out) throw new Error("shoot.mjs SCENE.ts OUT.png [--w=] [--h=] [--final]");
 const t0 = Date.now(),
-  entry = `import { renderStage } from ${JSON.stringify(join(HERE, "stage.ts"))}; import s from ${JSON.stringify(resolve(scene))}; window.shoot = (w, h, ss) => renderStage(s, w, h, ss);`,
+  entry = `import { renderStage } from ${JSON.stringify(join(HERE, "stage.ts"))}; import s from ${JSON.stringify(resolve(scene))}; window.shoot = (w, h, ss) => renderStage(typeof s === "function" ? s(${JSON.stringify(view)}) : s, w, h, ss);`,
   js = (await build({ stdin: { contents: entry, resolveDir: HERE, loader: "ts" }, bundle: true, format: "iife", write: false, target: "es2022", logLevel: "error" })).outputFiles[0].text,
   dir = mkdtempSync(join(tmpdir(), "stage-")),
   html = join(dir, "page.html");

@@ -35,8 +35,10 @@ export interface Stage {
   /** Water wherever the ground is below `level`. */
   water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number };
   ground: { y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
+    /** Where the land needs a finer mesh (cliffs far off): from, to, metres from the camera, and the step. */
+    fine?: [number, number, number];
     /** Rock in level beds wherever the ground is steep: their colours, and how thick each is (m). */
-    beds?: { colours: string[]; thick: number; from?: number } };
+    beds?: { colours: string[]; thick: number; from?: number; /** How far off they still show (m). */ reach?: number } };
   lamps?: { at: V3; color: string; power: number; reach?: number }[];
   /** How far bright things glow (1 is usual) and how dark corners get (1 is usual). */
   bloom?: number;
@@ -214,7 +216,7 @@ function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"]) 
           float yy = vP.y / ${beds.thick.toFixed(3)} + 1.3 * vn(vec2(along * 0.09, vP.y * 0.08)) + 0.25 * vn(vec2(along * 0.6, vP.y * 0.7)) + 200.0, bi = floor(yy), bf = fract(yy);
           int k = int(mod(bi * 7.0 + floor(h21(vec2(bi, 3.0)) * 5.0), ${beds.colours.length.toFixed(1)}));
           vec3 rock = bedC[k] * (0.82 + 0.36 * vn(vec2(along * 1.7, vP.y * 5.0))) * (1.0 - 0.45 * smoothstep(0.82, 1.0, bf)) * (1.0 - 0.3 * step(0.86, vn(vec2(along * 1.1 + bi * 5.0, bi))));
-          diffuseColor.rgb = mix(diffuseColor.rgb, rock, side * (1.0 - smoothstep(220.0, 420.0, distance(vP, eyeW)))); }`
+          diffuseColor.rgb = mix(diffuseColor.rgb, rock, side * (1.0 - smoothstep(${(beds.reach ?? 220).toFixed(1)}, ${((beds.reach ?? 220) * 1.9).toFixed(1)}, distance(vP, eyeW)))); }`
             : ""
         }
         { float d = distance(vP, eyeW); vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * vP.xz;
@@ -232,14 +234,21 @@ function groundMesh(s: Stage, w: number, h: number) {
     yaw = Math.atan2(look[0] - at[0], look[2] - at[2]),
     half = Math.min(Math.PI, Math.atan(Math.tan((fov * deg) / 2) * (w / h)) + 0.35),
     far = s.ground.far ?? 900,
-    rows = 520,
     cols = 760,
     r0 = 0.6,
+    radii = [r0],
+    grow = (far / r0) ** (1 / 519) - 1;
+  while (radii[radii.length - 1] < far) {
+    const r = radii[radii.length - 1],
+      f = s.ground.fine;
+    radii.push(r + (f && r > f[0] && r < f[1] ? Math.min(r * grow, f[2]) : r * grow));
+  }
+  const rows = radii.length,
     pos = new Float32Array(rows * cols * 3),
     col = new Float32Array(rows * cols * 3),
     idx: number[] = [];
   for (let j = 0; j < rows; j++) {
-    const r = r0 * (far / r0) ** (j / (rows - 1));
+    const r = radii[j];
     for (let i = 0; i < cols; i++) {
       const a = yaw - half + (2 * half * i) / (cols - 1),
         x = at[0] + Math.sin(a) * r - Math.sin(yaw) * 2,

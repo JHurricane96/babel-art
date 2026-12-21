@@ -54,10 +54,10 @@ The owner is not satisfied with the art: the Vista views work (verticality, seve
 view), the sprites and the flat, same-y forests do not. Before more engine work, concept stills and
 videos in several styles, then a choice: [plan](strata-concept-art.md), approved. The valley view
 is fine-ish; the flat spruce wood was rejected (2026-12-21: too many trees, one kind, nothing going
-on). Four answers to it are drawn on the stage (`tools/strata-lab/concept/stage/`), waiting on the
-owner: ten times fewer trees, a crafted centrepiece, land that is never flat, and a wood with
-something in it. Sprite work is parked. Engine
-work on Vista pauses meanwhile; the items below wait on that choice.
+on). Decided the same day: combine four answers, namely far fewer and more varied trees, land that is
+never flat for long, landmarks, and living things to come across. All four stand in one land on the
+stage (`tools/strata-lab/concept/stage/scenes/one-wood.ts`), waiting on the owner's verdict. Sprite
+work is parked. Engine work on Vista pauses meanwhile; the items below wait on that choice.
 
 ## Before that: finishing the landscape
 

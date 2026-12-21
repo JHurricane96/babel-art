@@ -114,7 +114,7 @@ export function tree(k: Kind, seed: number, dist = 30, o: { h?: number; leaf?: s
     shift = (R() - 0.5) * 0.24,
     cols = (o.leaf ?? k.leaf).map((c) => tone(hex(c), 1 + shift)),
     accent = k.accent ? hex(k.accent) : undefined,
-    size = Math.max(k.size ?? 0.16, dist * 0.0032),
+    size = Math.max(dist < 26 ? Math.min(k.size ?? 0.16, 0.055 + dist * 0.0042) : k.size ?? 0.16, dist * 0.0032),
     sides = dist < 30 ? 14 : dist < 80 ? 9 : 6,
     spread = k.spread * h * (0.85 + 0.35 * R()),
     girth = k.girth * h * (0.85 + 0.4 * R()),
