@@ -114,15 +114,16 @@ if (VIEW === "row") {
   const gaits = opt("gaits", "stand,alert,graze,walk,trot,gallop").split(","),
     frames = Number(opt("frames", "1")),
     sexes = opt("sex", "hind").split(",");
-  const n = gaits.length * frames;
+  const n = gaits.length * frames,
+    sz = +opt("size", "1"); // the animal's size against a deer's: the strip closes in on a small one
   for (let i = 0; i < n; i++) {
     const g = gaits[Math.floor(i / frames)],
-      x = (i - (n - 1) / 2) * 2.6;
+      x = (i - (n - 1) / 2) * 2.6 * sz;
     insts.push({ meshes: make(NAMES[0], SEED, { detail: DETAIL, gait: g, phase: frames > 1 ? (i % frames) / frames : 0.1, sex: sexes[Math.floor(i / frames) % sexes.length] }), x, y: ground(x, 0), z: 0, scale: 1, turn: +opt("turn", "0") });
   }
-  const span = n * 2.6;
-  eye = [span * 0.1, 1.5, span * 1.25 + 4];
-  look = [0, 0.75, 0];
+  const span = n * 2.6 * sz;
+  eye = [span * 0.1, Math.max(ground(0, 0), ground(span * 0.1, span * 1.25 + 4 * sz)) + 1.5 * sz, span * 1.25 + 4 * sz];
+  look = [0, ground(0, 0) + 0.75 * sz, 0];
   fov = 13;
   shadowHalf = span * 0.6 + 4;
   far = span * 2 + 30;
