@@ -1,0 +1,78 @@
+# Concept models
+
+Models for the concept art ([plan](../../../../docs/strata-concept-art.md)): things grown by rule
+as meshes, for the concept rig (`../rig`) to place, light and render. This folder is the artist's;
+the rig is the lead's. The interface between them is `types.ts` and `index.ts`.
+
+## The interface
+
+```ts
+import { MODELS } from "tools/strata-lab/concept/models";
+const meshes = MODELS["spruce"](seed, { age: 0.7, crowd: 0.5, detail: 2 }); // MeshData | MeshData[]
+```
+
+- Metres, y up, the foot at the origin. Stems go about half a metre **under** the origin, so a
+  tree on a slope does not float.
+- `colors` are the surface's own colour, **sRGB 0 to 1** (convert if the rig works in linear
+  light). No light is painted in. Colour differences are pigment: new growth at a bough's tip, old
+  needles by the stem, moss and lichen on bark.
+- `kind` is `"bark"` or `"foliage"` for trees.
+- `normals` are always given.
+  - **Foliage: please use them, do not flat-shade it.** They are not the triangles' own normals:
+    each points up and out of the crown, so a tree takes the light as one form, not as a thousand
+    facets (the owner dislikes hard jumps in light). Foliage is thin sheets: render it
+    **double-sided**. Letting some light through from behind (the check renderer adds
+    `0.3 * max(0, -n.l)`) keeps a crown against the sun from going black.
+  - Bark at `detail: 2` has normals worked out from its relief, so the plates catch the light.
+- `wind` is 0 at the ground, small up the stem, and rises along each limb to about 1 at leaf tips.
+  Where a limb joins its parent the weights match, so nothing tears (checked in `--wind=1`).
+- `open` (extra, optional): 0 buried in the crown to 1 outside it. Not light: something to scale
+  the sky's light by if the rig has no ambient shading of its own.
+
+## Parameters
+
+Every tree takes:
+
+| | | default |
+| --- | --- | --- |
+| `age` | 0 to 1: sapling, pole, grown, old. Sets height, girth, how much stem is bare, the top's shape. **Use age, not `scale`, to make small trees**: a scaled-down old tree is not a young one. | 0.6 |
+| `crowd` | 0 grown in the open (a low, wide crown) to 1 in a stand (a long bare stem, a small high crown, dead stubs under it). Give trees inside a wood 0.6 to 0.9 and trees at its edge or alone 0 to 0.3. | 0.3 |
+| `detail` | 2 near, 1 middle, 0 far. The same seed is the same tree at each. | 1 |
+
+`alder` also takes `stems` (1 to 3; by seed if not given): by water it stands as a clump.
+
+## The models
+
+Triangles are the range over ages and seeds (`studio/check.ts` prints them).
+
+| name | what | height | detail 0 | detail 1 | detail 2 |
+| --- | --- | --- | --- | --- | --- |
+| `spruce` | Norway spruce: a narrow cone, boughs in tiers that sag and turn up at the tip, side shoots hanging | to 39 m | 290-540 | 2,700-6,800 | 6,100-16,000 |
+| `fir` | silver fir: level plates of boughs, a grey smooth stem, an old top that flattens | to 44 m | 310-630 | 3,100-8,100 | 6,900-19,100 |
+| `birch` | silver birch: a white stem with black marks, limbs that rise and arch over, hanging twigs | to 26 m | 690-1,430 | 1,800-6,000 | 5,000-28,000 |
+| `alder` | alder: a dark straight stem (or a clump), limbs in tiers, dark round-leaved pads | to 25 m | 650-1,190 | 2,400-6,600 | 8,600-25,600 |
+
+Detail 2 is for the dozen trees nearest the camera, detail 1 out to where a tree is a few hundred
+pixels tall, detail 0 beyond. A model takes 1 to 20 ms to make.
+
+## Tools
+
+No browser and no GPU: these run in Node in seconds.
+
+- `npx tsx tools/strata-lab/concept/models/studio/check.ts` checks every model at every detail,
+  over ages and seeds: bad numbers, bad indices, a foot off the origin, foliage under the ground,
+  a stem that moves at the ground, a model over its triangle budget. Run it after any change.
+- `npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png --view=row|grove|hill ...` is
+  a small software renderer: models on rolling ground under one sun, with cast shadows and haze.
+  It is a check, not the look: the rig makes the real pictures. `row` shows each model at several
+  ages; `grove` a mixed stand from its edge at eye height; `hill` several hundred far trees;
+  `--wind=1` leans everything in a gust.
+
+## Rules (from the sprites)
+
+- A model is looked at in a frame (ground, sun, shadow, neighbours) from its first hour, never
+  alone on a card.
+- No light in the colours.
+- Variety comes from `seed`, `age` and `crowd`, and from the rig's turn and lean. No two trees in
+  a frame should be the same model with the same seed.
+- The look is the owner's call.

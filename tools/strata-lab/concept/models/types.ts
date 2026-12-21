@@ -1,0 +1,22 @@
+// The interface between the concept models (this folder) and the concept rig (../rig).
+//
+// A model is code: given a seed and a few parameters it returns one or more meshes. Metres, y up,
+// the foot at the origin, facing +x. Colours are the surface's own colour only (sRGB, 0 to 1): no
+// light is painted in, the rig lights the scene.
+
+export type MeshKind = "solid" | "foliage" | "bark" | "water" | "emissive";
+
+export type MeshData = {
+  positions: Float32Array; // xyz per vertex, metres
+  colors: Float32Array; // rgb per vertex, sRGB 0-1, base colour only
+  indices?: Uint32Array; // triangles; without it, every three vertices are one
+  normals?: Float32Array; // xyz per vertex; see README: foliage normals are meant to be used
+  kind?: MeshKind;
+  wind?: Float32Array; // 0-1 per vertex: how far the wind moves it (0 at a trunk's foot, 1 at leaf tips)
+  // Extra, optional: how open to the sky the vertex is, 0 (buried in the crown) to 1 (outside).
+  // Not light: geometry the rig can use for cheap ambient shading if it has no other.
+  open?: Float32Array;
+};
+
+export type Params = Record<string, number | string>;
+export type Model = (seed: number, params: Params) => MeshData | MeshData[];
