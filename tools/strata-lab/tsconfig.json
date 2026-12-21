@@ -5,6 +5,6 @@
     "atlas/*.ts",
     "../../engine/**/*.ts",
     "concept/rig/*.ts",
-    "concept/models/*.ts"
+    "concept/models/*.ts", "concept/stage/*.ts", "concept/stage/scenes/*.ts"
   ]
 }

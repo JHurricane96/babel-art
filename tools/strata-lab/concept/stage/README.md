@@ -1,0 +1,24 @@
+# The stage
+
+One-off concept pictures ([plan](../../../../docs/strata-concept-art.md)): a scene is code, and
+nothing in it has to scale to the simulator. (The rig next door, `../rig`, shows the real land; the
+stage makes its own ground.)
+
+```sh
+node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png            # a draft, about 6 to 15 s
+node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoother edges, slower
+```
+
+- `stage.ts`: the renderer and the `Stage` interface (camera, sun, sky, ambient light, air, water,
+  ground, lamps, grade, `build`). Every field is documented there.
+- `scenes/test.ts`: a small scene that uses each part once. Copy it to start.
+- In `build(s)`: `s.model(name, seed, params, { x, z, turn, scale, lean, tint, tag })` stands one of
+  the artist's models (`../models/README.md`) on the ground; `s.add(meshes, { at, turn, ... })` puts
+  anything you build yourself (`MeshData`: positions, colours, normals, `kind`).
+- `../models/mesh.ts` has the tools to build with: vectors, a seeded random, `Mesh`, and `tube` (a
+  tapering limb along a curve).
+- `kind`: `solid` and `bark` are plain surfaces; `foliage` is lit by the normals you give it, on both
+  faces, and glows when the sun is behind it (give leaves normals that point out of the crown);
+  `emissive` is light itself, and glows; `water` is for falls (still water is the stage's `water`).
+- Colours are sRGB. The camera looks along -z if you put it at positive z looking at the origin.
+- Anything with a `tag` is counted: the render prints how many pixels of it show.
