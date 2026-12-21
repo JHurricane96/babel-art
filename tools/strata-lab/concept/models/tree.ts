@@ -136,7 +136,7 @@ export function barkLook(kind: BarkKind, seed: number, H: number, base: V3, side
 }
 
 /** Where the stem's rings go: close together in the part seen from the ground, wider above. */
-function stemRings(H: number, detail: number, upTo: number): number[] {
+export function stemRings(H: number, detail: number, upTo: number): number[] {
   if (detail < 2) return Array.from({ length: [5, 9][detail] }, (_, i) => Math.pow((i + 1) / [5, 9][detail], 1.1));
   const ts: number[] = [];
   let y = 0.5;
@@ -656,7 +656,7 @@ export function leafAt(m: Mesh, R: () => number, p: V3, n: V3, size: number, han
 }
 
 /** A hanging twig with its leaves, as a birch's outer crown is made of. */
-function strand(
+export function strand(
   fol: Mesh,
   bark: Mesh | null,
   R: () => number,

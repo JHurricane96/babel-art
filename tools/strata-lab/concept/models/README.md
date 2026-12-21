@@ -39,6 +39,8 @@ Every tree takes:
 | `crowd` | 0 grown in the open (a low, wide crown) to 1 in a stand (a long bare stem, a small high crown, dead stubs under it). Give trees inside a wood 0.6 to 0.9 and trees at its edge or alone 0 to 0.3. | 0.3 |
 | `detail` | 2 near, 1 middle, 0 far. The same seed is the same tree at each. | 1 |
 
+The last five (`crown.ts`) are trees whose trunk gives out into limbs that fork and fork again, with the leaves in sprays at the twig ends and a shaded layer of leaves further in. Far off (detail 0) the same sprays are drawn as a few big leaves, so the crown keeps its colour and its broken edge as the tree comes nearer.
+
 `alder` also takes `stems` (1 to 3; by seed if not given): by water it stands as a clump.
 
 ## The models
@@ -51,6 +53,11 @@ Triangles are the range over ages and seeds (`studio/check.ts` prints them).
 | `fir` | silver fir: level plates of boughs, a grey smooth stem, an old top that flattens | to 44 m | 310-630 | 3,100-8,100 | 6,900-19,100 |
 | `birch` | silver birch: a white stem with black marks, limbs that rise and arch over, hanging twigs | to 26 m | 690-1,430 | 1,800-6,000 | 5,000-28,000 |
 | `alder` | alder: a dark straight stem (or a clump), limbs in tiers, dark round-leaved pads | to 25 m | 650-1,190 | 2,400-6,600 | 8,600-25,600 |
+| `oak` | oak: a short stout trunk that gives out into a few great crooked limbs, a wide round crown you can see into | to 30 m | 420-1,320 | 1,700-7,500 | 12,300-46,300 |
+| `maple` | maple: a straighter trunk, limbs that climb, a taller oval crown | to 26 m | 420-1,310 | 1,700-7,300 | 12,300-38,900 |
+| `beech` | beech: a tall smooth grey trunk, limbs that reach out level, leaves in flat layers | to 36 m | 420-1,320 | 1,700-7,500 | 12,300-48,100 |
+| `willow` | willow: a short thick trunk, limbs that arch over, long hanging twigs of pale leaves | to 21 m | 320-1,040 | 1,700-13,200 | 13,100-52,500 |
+| `poplar` | poplar: a column, every limb climbing close beside the trunk | to 36 m | 370-920 | 3,000-14,500 | 8,500-31,600 |
 
 **One species is not one tree copied.** A conifer's character comes from its seed: about a third of
 the older ones have a top that snapped (with a bough turned up in its place), died (a bare spike over

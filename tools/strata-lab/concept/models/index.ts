@@ -5,6 +5,7 @@ import { alder, birch, fir, spruce } from "./tree";
 import { fern, log, shrub, snag, stump } from "./floor";
 import { outcrop, rock, scree, skystone, slab } from "./rock";
 import { deer } from "./creature";
+import { beech, maple, oak, poplar, willow } from "./crown";
 
 export type { MeshData, MeshKind, Model, Params } from "./types";
 
@@ -13,6 +14,11 @@ export const MODELS: Record<string, Model> = {
   fir,
   birch,
   alder,
+  oak,
+  maple,
+  beech,
+  willow,
+  poplar,
   snag,
   log,
   stump,
@@ -27,4 +33,4 @@ export const MODELS: Record<string, Model> = {
 };
 
 /** The living trees among them, for a rig that wants to scatter a wood. */
-export const TREES = ["spruce", "fir", "birch", "alder"];
+export const TREES = ["spruce", "fir", "birch", "alder", "oak", "maple", "beech", "willow", "poplar"];
