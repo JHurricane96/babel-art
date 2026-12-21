@@ -6,7 +6,7 @@
 //
 // North is -z. The flooded lowland runs east and west between a bluff (south) and the scarp (north).
 import type { Cast, Stage, V3 } from "../stage";
-import { KINDS, animals, ball, bird, box, grass, leaf, leaves, tree, walker } from "../kit";
+import { KINDS, animals, ball, bird, box, grass, leaf, leaves, tree } from "../kit";
 import { hollowOak, ropeBridge, strider, tallTree } from "../places";
 import { Mesh, clamp, hex, lerp, mix, norm, rng, smooth, tone, tube } from "../../models/mesh";
 import { vnoise } from "../../../vista/common";
@@ -367,13 +367,14 @@ const SPAN: [V3, V3] = (() => {
   return [[a, y(a, z) + 0.15, z], [b, y(b, z) + 0.15, z]];
 })();
 const party = ["#d0402a", "#2f6ea0", "#e6aa2e", "#54844a"];
+const WHO = (k: number, coat: string) => ({ gait: "walk", cloak: 1, phase: [0.05, 0.55, 0.3, 0.8][k], coat, pack: 1, staff: k % 3 === 0 ? 1 : 0, lantern: k === 1 ? 1 : 0, head: ["hood", "hat", "hood", "hat"][k] });
 /** Walkers in a file along a line of points, from its `i`th, facing along it. */
 const file = (s: Cast, l: [number, number][], i: number, gap: number, o: { scale?: number; back?: boolean; on?: (x: number, z: number) => number; n?: number }) => {
   party.slice(0, o.n ?? 4).forEach((cloak, k) => {
     const a = l[clamp(i - k * gap, 1, l.length - 2)],
       b = l[clamp(i - k * gap + 1, 2, l.length - 1)],
       t = (Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * 180) / Math.PI;
-    s.add(walker(k, { cloak, staff: k % 3 === 0, light: k === 1, step: k % 2 ? 0.24 : -0.2 }), { at: [a[0], o.on?.(a[0], a[1]) ?? s.ground(a[0], a[1]), a[1]], turn: o.back ? t + 180 : t, scale: o.scale ?? 1.35, tag: "walkers" });
+    s.model("walker", k + 1, WHO(k, cloak), { x: a[0], z: a[1], y: o.on?.(a[0], a[1]), turn: o.back ? t + 180 : t, scale: o.scale ?? 1.35, tag: "walkers" });
   });
 };
 const boards = (x: number, z: number) => Math.max(0.75, y(x, z) + 0.12) + 0.05;
@@ -427,7 +428,7 @@ const views: Record<string, () => Stage> = {
         const [a, b] = SPAN;
         party.forEach((cloak, k) => {
           const u = [0.75, 0.675, 0.6, 0.36][k];
-          s.add(walker(k, { cloak, staff: k % 3 === 0, light: k === 1, step: k % 2 ? 0.24 : -0.2 }), { at: [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - 2.4 * 4 * u * (1 - u) + 0.05, a[2]], turn: k === 2 ? -70 : 0, scale: 1.4, tag: "walkers" });
+          s.model("walker", k + 1, { ...WHO(k, cloak), ...(k === 2 ? { gait: "stand" } : {}) }, { x: lerp(a[0], b[0], u), z: a[2], y: lerp(a[1], b[1], u) - 2.4 * 4 * u * (1 - u) + 0.05, turn: k === 2 ? -70 : 0, scale: 1.4, tag: "walkers" });
         });
         flock(s, R, 22, [-8, 22, -50], [40, 12, 50]);
       },
