@@ -1,6 +1,6 @@
 # Strata: concept art plan
 
-_Draft, 2026-12-21, for the owner, with the sprite artist's review folded in. Linked from the
+_2026-12-21: approved by the owner; the sprite artist's review folded in. Linked from the
 [roadmap](strata-roadmap.md)._
 
 ## Why
@@ -42,10 +42,13 @@ the trees, village and herd. Shown to the owner before anything is made five tim
 ## Phase 1: style sampler (about a week)
 
 Two frames per style. **The valley at evening** is the best case: height, several biomes, low
-light. **A flat forest edge at midday, at the party's height,** with only what such a place really
-has (species, ages, dead wood, undergrowth, a clearing, one animal) is the failure the owner named,
-and **it is the frame that decides.** A style that only works on the valley would hit the same wall
-in phase 2.
+light. **A flat forest of one kind of tree, at midday, at the party's height,** is the worst case,
+and **it is the frame that decides.** The owner: the worst views are flat forests where it is the
+same tree copied over and nothing else is visible but flat land. So: a real flat stretch of a
+single-species wood from the world, made compelling with only what such a place really has: one
+species at every age and size, dead standing and fallen trees, gaps where light comes down,
+undergrowth and saplings, small rises and hollows in the ground, mist, one animal. A style that
+only works on the valley would hit the same wall in phase 2.
 
 | | Style | Like | How it is made |
 | --- | --- | --- | --- |
@@ -155,7 +158,19 @@ two or three days; the set two to three weeks; the owner's reviews in between.
 The artist has four sprite cards open with the owner (poplar, cypress, bramble, mountain pine) and
 will not start new sprite work or change role until the owner says so directly.
 
-## Questions for the owner
+## Decided (2026-12-21)
+
+- **The plan:** approved.
+- **Rendering:** Google Cloud for videos and fast iteration. Without keys in the cloud session: a
+  GPU machine in the owner's own Google Cloud project runs Claude Code's Remote Control, and the
+  session connects to it as a computer. Billing stays in the owner's account; the machine is
+  stopped when idle. Day 1 and the style tests run in the container.
+- **The owner wants to see:** a fishing village; a city; floating rocks; very dynamic wildlife;
+  vegetation blowing in the wind; a thunderstorm. Wind and the storm are for video; the wildlife
+  moves in every video.
+- **Sprite work:** parked, the four open cards with it.
+
+## Questions put to the owner (answered above)
 
 1. The styles for the sampler (A to F): drop or add any?
 2. A cloud GPU: yes, and whose account (Google Cloud, AWS, other)? Or your PC?
