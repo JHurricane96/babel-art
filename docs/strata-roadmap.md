@@ -5,7 +5,7 @@ as the work. Detail lives elsewhere: open defects in
 [`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
 [`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
 
-_Updated 2026-12-18._
+_Updated 2026-12-21._
 
 ## The idea
 
@@ -48,7 +48,14 @@ design must fit the mini PC (Radeon 780M) at 60 fps.
   in the land, pause, cuts, clutter), a tester agent for obvious defects, and the rules in
   `CLAUDE.md`.
 
-## Now: finishing the landscape
+## Now: concept art
+
+The owner is not satisfied with the art: the Vista views work (verticality, several biomes in one
+view), the sprites and the flat, same-y forests do not. Before more engine work, concept stills and
+videos in several styles, then a choice: [plan](strata-concept-art.md), draft for the owner. Engine
+work on Vista pauses meanwhile; the items below wait on that choice.
+
+## Before that: finishing the landscape
 
 **Sprites** (the owner and the artist):
 
