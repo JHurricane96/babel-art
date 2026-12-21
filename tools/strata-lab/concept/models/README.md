@@ -69,6 +69,27 @@ And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangle
 | `fern` | fronds arching from one crown, cut into pinnae | `size` frond length in metres, `season` 0 green to 1 rust |
 | `shrub` | thin stems fanning from a stool, leaves in small pads | `size` 0-1 (0.8 to 3.2 m), `leaf` "#rrggbb" |
 
+Rocks (`rock.ts`), each with `rock` (what it is made of: `granite`, `sandstone`, `limestone`, `basalt`,
+`shale`, as Vista's `LITHOLOGY_OF_ROCK` gives it), `size` in metres across and `moss` 0-1:
+
+| name | what |
+| --- | --- |
+| `rock` | a boulder, part sunk; `form` can turn it into any of the others |
+| `slab` | a flat stone |
+| `outcrop` | ledges of one tilted bed with rubble at the foot (5-11 m) |
+| `scree` | small stones scattered over a patch |
+| `skystone` | a rock that floats: turf and a few trees on top, ledges tapering to hanging points below, creepers at the rim, pieces adrift round it. Its top is at the origin. `size` is the top's radius (22), `trees` 0 leaves it bare, `fall` 1 runs a stream off the rim (a mesh of kind `water`) |
+
+Animals (`creature.ts`) are posed by rule. `gait` says what the animal is doing and `phase` (0 to 1)
+where it is in the stride; to make it move, ask for the model again each frame with the phase run on
+(a deer takes 2 to 4 ms). Feet are placed first and the legs solved to them, so a foot on the ground
+stays put while the body passes over it: move the instance forward by the gait's stride each cycle
+(walk 0.62 m, trot 0.95 m, gallop 1.5 m, times the animal's scale).
+
+| name | what | parameters |
+| --- | --- | --- |
+| `deer` | a red deer, 1.2 m at the shoulder | `sex` `"hind"`, `"stag"` (antlers) or `"fawn"` (small, spotted); `gait` `"stand"`, `"alert"`, `"graze"`, `"walk"`, `"trot"`, `"gallop"`; `phase` 0-1 |
+
 `TREES` in `index.ts` lists the living trees. Saplings are trees at `age` under 0.1.
 
 Detail 2 is for the trees within about 40 m of the camera (up to 40,000 triangles for an old fir; a
@@ -86,7 +107,7 @@ No browser and no GPU: these run in Node in seconds.
 - `npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png --view=row|grove|hill ...` is
   a small software renderer: models on rolling ground under one sun, with cast shadows and haze.
   It is a check, not the look: the rig makes the real pictures. `row` shows each model at several
-  ages; `near` small things from standing height; `grove` a mixed stand from its edge at eye height; `hill` several hundred far trees;
+  ages; `near` small things from standing height; `gait` an animal's poses or a stride as a film strip; `sky` things that float; `grove` a mixed stand from its edge at eye height; `hill` several hundred far trees;
   `--wind=1` leans everything in a gust.
 
 ## Rules (from the sprites)

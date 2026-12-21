@@ -2,7 +2,7 @@
 // GPU) that puts models on rolling ground under one sun with cast shadows and haze, so that a
 // model is looked at in a frame from its first hour. The rig (../../rig) makes the real pictures.
 //
-//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|near|grove|hill]
+//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|near|gait|sky|grove|hill]
 //       [--models=spruce,fir,birch,alder] [--seed=1] [--detail=2] [--sun=az,el] [--w=1280 --h=720]
 //       [--ss=2] [--wind=0] [--crowd=0.3] [--ages=0.08,0.3,0.6,1]
 //
@@ -90,13 +90,46 @@ if (VIEW === "row") {
     const name = NAMES[i % NAMES.length],
       x = ((i + 0.5) / n - 0.5) * 13 + (R() - 0.5),
       z = -5.5 - (i % 2) * 3.5 - R() * 1.5;
-    insts.push({ meshes: make(name, SEED * 10 + i, name === "shrub" ? { detail: DETAIL, size: 0.2 + 0.6 * R() } : { detail: DETAIL, age: 0.5 }), x, y: ground(x, z), z, scale: 1, turn: R() * 6.283 });
+    const kinds = opt("rocks", "").split(",").filter(Boolean),
+      extra: Record<string, string | number> = kinds.length ? { rock: kinds[Math.floor(i / 2) % kinds.length] } : {};
+    if (opt("size", "")) extra.size = Number(opt("size", "")) * (name === "outcrop" || name === "scree" ? 2.2 : 1);
+    insts.push({ meshes: make(name, SEED * 10 + i, name === "shrub" ? { detail: DETAIL, size: 0.2 + 0.6 * R() } : { detail: DETAIL, age: 0.5, ...extra }), x, y: ground(x, z), z, scale: 1, turn: R() * 6.283 });
   }
   eye = [0, ground(0, 3) + 1.7, 3];
   look = [0, 0.5, -7];
   fov = 52;
   shadowHalf = 16;
   far = 70;
+} else if (VIEW === "gait") {
+  // one animal through a stride, or in each of its ways of standing: side on, like a film strip
+  const gaits = opt("gaits", "stand,alert,graze,walk,trot,gallop").split(","),
+    frames = Number(opt("frames", "1")),
+    sexes = opt("sex", "hind").split(",");
+  const n = gaits.length * frames;
+  for (let i = 0; i < n; i++) {
+    const g = gaits[Math.floor(i / frames)],
+      x = (i - (n - 1) / 2) * 2.6;
+    insts.push({ meshes: make(NAMES[0], SEED, { detail: DETAIL, gait: g, phase: frames > 1 ? (i % frames) / frames : 0.1, sex: sexes[Math.floor(i / frames) % sexes.length] }), x, y: ground(x, 0), z: 0, scale: 1, turn: 0 });
+  }
+  const span = n * 2.6;
+  eye = [span * 0.1, 1.5, span * 1.25 + 4];
+  look = [0, 0.75, 0];
+  fov = 13;
+  shadowHalf = span * 0.6 + 4;
+  far = span * 2 + 30;
+} else if (VIEW === "sky") {
+  // things that float, seen from the ground under them
+  const n = Number(opt("n", "2"));
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * 75,
+      z = -110 - (i % 2) * 40;
+    insts.push({ meshes: make(NAMES[i % NAMES.length], SEED + i, { detail: DETAIL, rock: opt("rocks", "granite").split(",")[i % opt("rocks", "granite").split(",").length], fall: i % 2 }), x, y: 75 + (i % 2) * 18, z, scale: 1, turn: 0 });
+  }
+  eye = [0, ground(0, 20) + 1.7, 20];
+  look = [0, 48, -110];
+  fov = 55;
+  shadowHalf = 110;
+  far = 500;
 } else if (VIEW === "grove") {
   const R = rng(SEED);
   const pts: [number, number][] = [];
@@ -439,7 +472,7 @@ const sunCol: V3 = evening ? [3.4, 2.5, 1.5] : [3.0, 2.9, 2.6],
   skyCol: V3 = evening ? [0.42, 0.52, 0.78] : [0.5, 0.66, 0.95],
   bounce: V3 = [0.2, 0.2, 0.12],
   hazeCol: V3 = evening ? [0.86, 0.74, 0.62] : [0.72, 0.82, 0.95],
-  hazeK = VIEW === "hill" ? 0.0016 : VIEW === "row" ? 0.22 / far : 0.006;
+  hazeK = VIEW === "hill" ? 0.0016 : VIEW === "sky" ? 0.0012 : VIEW === "row" ? 0.22 / far : 0.006;
 const img = new Float32Array(W * H * 3);
 const tShade0 = Date.now();
 for (let y = 0; y < H; y++)

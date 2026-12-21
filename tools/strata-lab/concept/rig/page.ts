@@ -1,11 +1,11 @@
 // The concept rig's page (README.md): a scene file in, a lit frame out. Bundled with three.js, the
 // Atlas and Vista's land rules by render.mjs, and run in Chromium.
 import * as THREE from "three";
-import { generateWorld } from "../../../../engine/strata/world2d";
+import { ROCKS, generateWorld } from "../../../../engine/strata/world2d";
 import { BIOMES as BIOME_DEFS } from "../../../../engine/strata/biomes";
-import { G, GK, biomeAt, ground, groundKind, kindOf, landFromWorld, setLand } from "../../vista/land";
+import { G, GK, biomeAt, ground, groundKind, kindOf, landFromWorld, rockAt, setLand } from "../../vista/land";
 import { treeAtCell } from "../../vista/grids";
-import { KIND, TREE_KINDS, hash2, vnoise } from "../../vista/common";
+import { KIND, LITHOLOGY_OF_ROCK, TREE_KINDS, hash2, vnoise } from "../../vista/common";
 import { STANDINS } from "./standins";
 import { MODELS } from "../models/index";
 import type { Group, Instance, MeshData, Scene } from "./types";
@@ -215,7 +215,7 @@ function instanced(by: Things, scene3: THREE.Scene) {
   for (const { name, seed, params, items, tag } of by.values())
     for (const { geom, kind } of modelGeoms(name, seed, params)) {
       if (!items.length) continue;
-      const mat = kind === "foliage" ? foliageMaterial(!!geom.getAttribute("open")) : new THREE.MeshLambertMaterial({ vertexColors: true }),
+      const mat = kind === "foliage" ? foliageMaterial(!!geom.getAttribute("open")) : new THREE.MeshLambertMaterial({ vertexColors: true, ...(kind === "water" ? { transparent: true, opacity: 0.8, side: THREE.DoubleSide } : {}) }),
         mesh = new THREE.InstancedMesh(geom, mat, items.length);
       mesh.userData.tag = tag;
       mesh.frustumCulled = false;
@@ -271,7 +271,13 @@ function groupInstances(g: Group): Instance[] {
     for (let k = 0; k < n; k++) {
       const a = r(k, 1) * Math.PI * 2,
         d = R * Math.sqrt(r(k, 2));
-      out.push({ model: "deer", x: g.x + Math.cos(a) * d, z: g.z + Math.sin(a) * d, turn: r(k, 3) * 360, scale: 0.9 + 0.2 * r(k, 4) });
+      // Mostly heads down; one in four up and looking at the camera's side; one stag, a fawn or two.
+      const x = g.x + Math.cos(a) * d,
+        z = g.z + Math.sin(a) * d,
+        q = r(k, 5),
+        gait = q < 0.25 ? "alert" : q < 0.72 ? "graze" : q < 0.86 ? "stand" : "walk",
+        turn = gait === "alert" ? Math.atan2(z - OZ, OX - x) / deg + (r(k, 6) - 0.5) * 50 : r(k, 3) * 360;
+      out.push({ model: "deer", x, z, turn, scale: 0.92 + 0.16 * r(k, 4), seed: k, params: { sex: k === 0 ? "stag" : r(k, 7) < 0.2 ? "fawn" : "hind", gait, phase: Math.round(r(k, 8) * 8) / 8, detail: 2 } });
     }
   else if (g.kind === "flock")
     for (let k = 0; k < n; k++) {
@@ -307,8 +313,9 @@ function groupInstances(g: Group): Instance[] {
     for (let k = 0; k < n; k++) {
       const s = k === 0 ? 1 : 0.25 + 0.3 * r(k, 1),
         a = r(k, 2) * Math.PI * 2,
-        d = k === 0 ? 0 : R * (0.6 + r(k, 3));
-      out.push({ model: "skystone", x: g.x + Math.cos(a) * d, z: g.z + Math.sin(a) * d, y: ground(g.x, g.z) + (g.y ?? 600) + (k ? (r(k, 4) - 0.5) * 120 : 0), scale: s * ((g.radius ?? 60) / 22), seed: k });
+        size = g.radius ?? 60,
+        d = k === 0 ? 0 : size * (1.7 + 2.4 * r(k, 3));
+      out.push({ model: "skystone", x: g.x + Math.cos(a) * d, z: g.z + Math.sin(a) * d, y: ground(g.x, g.z) + (g.y ?? 600) + (k ? (r(k, 4) - 0.45) * size * 1.6 : 0), seed: k, params: { size: size * s, fall: k === 0 ? 1 : 0, rock: lithology(g.x, g.z), detail: 2 } });
     }
   return out;
 }
@@ -353,6 +360,40 @@ function ferns(g: Group, R: number, drifts: number): Instance[] {
     }
   }
   return out;
+}
+/** What the bedrock is made of at a point, as the artist's rocks name it. */
+const lithology = (x: number, z: number) => LITHOLOGY_OF_ROCK[ROCKS[rockAt(x, z)].name] ?? "granite";
+/** Rocks where the land is rocky (outcrops and scree on rock and scree, a boulder here and there on
+ * grass), of their own bedrock, in the camera's view out to 900 m. */
+function scatterRocks(sc: Scene, by: Things) {
+  const cx = sc.camera.x,
+    cz = sc.camera.z,
+    yaw = sc.camera.yaw * deg,
+    half = (sc.camera.fov * deg * 1.6) / 2 + 0.1,
+    cell = 7,
+    far = 900;
+  let n = 0;
+  for (let j = Math.floor((cz - far) / cell); j <= (cz + far) / cell; j++)
+    for (let i = Math.floor((cx - far) / cell); i <= (cx + far) / cell; i++) {
+      const x = (i + 0.1 + 0.8 * hash2(i, j, 81)) * cell,
+        z = (j + 0.1 + 0.8 * hash2(i, j, 82)) * cell,
+        d = Math.hypot(x - cx, z - cz),
+        a = Math.atan2(x - cx, z - cz) - yaw,
+        p = hash2(i, j, 83);
+      if (p > 0.4 || d > far || d < 7 || Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > half) continue;
+      const h = ground(x, z);
+      if (G.level > h) continue;
+      const slope = Math.hypot(ground(x + 3, z) - ground(x - 3, z), ground(x, z + 3) - ground(x, z - 3)) / 6,
+        k = groundKind(x, z, h, slope, biomeAt(x, z))[0],
+        rocky = k === KIND.ROCK || k === KIND.SCREE;
+      if (p > (rocky ? 0.4 : k === KIND.SHORE ? 0.12 : 0.012)) continue;
+      const q = hash2(i, j, 84),
+        model = !rocky ? "rock" : k === KIND.SCREE ? (q < 0.6 ? "scree" : "rock") : q < 0.45 ? "outcrop" : q < 0.7 ? "slab" : "rock",
+        size = model === "outcrop" ? 5 + 5 * hash2(i, j, 85) : 0.7 + 2.6 * hash2(i, j, 85) ** 2;
+      place(by, { model, x, z, turn: hash2(i, j, 86) * 360, seed: Math.floor(q * 64) % 6, params: { rock: lithology(x, z), size: Math.round(size), moss: rocky ? 0.1 : 0.5, detail: d < 60 ? 2 : d < 300 ? 1 : 0 } }, "rocks");
+      n++;
+    }
+  return n;
 }
 /** Trees by Vista's own rule (treeAtCell) in the camera's view: every 2 m cell out to `near`, every
  * other one out to `far` (drawn a little larger, so the woods keep their look). */
@@ -562,6 +603,7 @@ async function render(sc: Scene, w: number, h: number) {
   // (Nothing tall within 9 m of the camera: up close a sapling's boughs fill the frame. Ferns may.)
   const tall = (m: string) => m !== "fern" && m !== "person" && m !== "bird" && m !== "skystone" && m !== "house" && m !== "bridge";
   const tags = (sc.groups ?? []).map((g, i) => `${g.kind} ${i + 1}`);
+  if (scatterRocks(sc, by)) tags.push("rocks");
   (sc.groups ?? []).forEach((g, gi) => {
     for (const i of groupInstances(g)) if (!tall(i.model) || Math.hypot(i.x - C.x, i.z - C.z) > 9) place(by, i, tags[gi]);
   });

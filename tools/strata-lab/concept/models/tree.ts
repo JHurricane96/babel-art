@@ -618,13 +618,35 @@ export function pad(
   }
 }
 
+/**
+ * A tuft of leaves with air in it: small leaves over the shell of a low dome, lighter on top and
+ * darker under, and no sheet behind them. Near the camera a crown is made of these, so that it
+ * reads as leaves and the sky shows through.
+ */
+export function tuft(m: Mesh, R: () => number, c: V3, fwd: V3, a: number, b: number, h: number, o: { n: number; leaf: number; hang: number; droop: number; col: Leafage; crown: V3; wind: number; open: number }) {
+  const F = norm([fwd[0], fwd[1] * 0.5, fwd[2]]),
+    S = norm(cross(UP, F)),
+    U = norm(cross(F, S)),
+    core = along(c, U, -h * 0.8);
+  for (let i = 0; i < o.n; i++) {
+    const th = R() * 6.283,
+      z = R() * 1.6 - 0.6,
+      rr = Math.sqrt(Math.max(0.05, 1 - z * z)),
+      q = 0.5 + 0.5 * Math.sqrt(R()),
+      p = along(along(c, F, a * q * rr * Math.cos(th), S, b * q * rr * Math.sin(th), U, h * q * (z < 0 ? z * 0.6 : z)), UP, z < 0.15 ? -o.droop * h * R() * 0.6 : 0),
+      n = norm(along(mul(norm(sub(p, core)), 0.6), norm(sub(p, o.crown)), 0.4, UP, 0.15)),
+      up = clamp(0.5 + 0.5 * z);
+    leafAt(m, R, p, n, o.leaf * (0.75 + 0.5 * R()), o.hang, o.col, clamp(o.wind + 0.1), o.open * lerp(0.6, 1, up), clamp(up + (R() - 0.5) * 0.4));
+  }
+}
+
 /** One leaf (a spray of leaves, at this size): a four-cornered blade. `hang` 0 lies on the surface, 1 hangs point down. */
-export function leafAt(m: Mesh, R: () => number, p: V3, n: V3, size: number, hang: number, col: Leafage, wind: number, open: number) {
+export function leafAt(m: Mesh, R: () => number, p: V3, n: V3, size: number, hang: number, col: Leafage, wind: number, open: number, shade?: number) {
   const rnd = norm([R() - 0.5, R() - 0.5, R() - 0.5]);
   const lie = norm(cross(n, rnd)),
     e1 = norm(along(mul(lie, 1 - hang), DOWN, hang, rnd, 0.25)),
     e2 = norm(cross(e1, norm(along(n, rnd, 0.5))));
-  const c = R() < 0.1 ? col.pale : jit(mix(col.mid, col.top, R()), R, 0.08),
+  const c = R() < 0.1 ? col.pale : jit(shade === undefined ? mix(col.mid, col.top, R()) : shade < 0.5 ? mix(col.under, col.mid, shade / 0.5) : mix(col.mid, col.top, (shade - 0.5) / 0.5), R, 0.08),
     ct = tone(c, 1.06);
   const a = m.v(along(p, e1, -size * 0.45), c, n, wind, open),
     b = m.v(along(p, e2, size * 0.3), c, n, wind, open),
@@ -697,13 +719,17 @@ function broadleaf(seed: number, P: Params, S: Broadleaf, into?: { bark: Mesh; f
   const st = stem(R, H, r0, { lean: into ? into.lean : S.lean * (0.2 + R()), wob: S.wob * (0.5 + R()), taper: 0.9, sway: 0.22, leanTo: into?.leanTo });
   const bark = into?.bark ?? new Mesh("bark"),
     fol = into?.fol ?? new Mesh("foliage");
-  const leaf = hex(S.leaf),
+  // the tree's character, by seed: how full its crown is, how wide, its own green
+  const Rc = rng(seed * 104729 + 71),
+    vigour = clamp(num(P, "vigour", 1 - 0.5 * Math.pow(Rc(), 2.2)), 0.3, 1),
+    wide = lerp(0.82, 1.2, Rc());
+  const leaf = jit(hex(S.leaf), Rc, 0.05),
     col: Leafage = { top: mix(leaf, hex(S.light), 0.6), mid: leaf, under: tone(leaf, 0.7), pale: mix(leaf, hex("#c9d6a0"), 0.55) };
   const barkC = mix(hex(S.bark[0]), hex(S.bark[1]), smooth(0.25, 0.95, age)),
     twig = hex(S.twig);
 
   const clear = clamp(lerp(S.clear[0], S.clear[1], crowd) * (0.45 + 0.55 * age) + (R() - 0.5) * 0.06, 0.05, 0.8),
-    reach = lerp(S.reach[0], S.reach[1], crowd) * (0.9 + 0.2 * R()),
+    reach = lerp(S.reach[0], S.reach[1], crowd) * (0.9 + 0.2 * R()) * wide,
     nLimb = Math.round(lerp(S.limbs[0], S.limbs[1], age) * (into?.limbs ?? 1)),
     az0 = R() * 6.283,
     asym = 0.1 + 0.25 * R() + 0.15 * crowd,
@@ -798,8 +824,29 @@ function broadleaf(seed: number, P: Params, S: Broadleaf, into?: { bark: Mesh; f
 
   function leafPad(p: V3, t: V3, L: number, w: number, u: number, k: number) {
     const a = (birch ? clamp(0.38 + 0.11 * L, 0.38, 1.2) : clamp(0.62 + 0.2 * L, 0.6, 2.3)) * k * [1.9, 1.4, 1][detail],
-      opn = lerp(0.7, 1, u);
-    pad(fol, Rf, along(p, UP, birch ? -0.1 * a : 0.05 * a), Math.abs(t[1]) > 0.95 ? flat(Rf() * 6.283) : t, a, a * (0.72 + 0.25 * Rf()), a * (birch ? 0.5 : 0.55), {
+      opn = lerp(0.7, 1, u),
+      c = along(p, UP, birch ? -0.1 * a : 0.05 * a),
+      fwd = Math.abs(t[1]) > 0.95 ? flat(Rf() * 6.283) : t,
+      b = a * (0.72 + 0.25 * Rf());
+    if (Rf() > vigour + 0.25 * u) return;
+    if (detail > 0) {
+      // near and middle: leaves, and in an alder a dark heart behind them; no sheet. In the middle
+      // distance the leaves are fewer and larger.
+      const near = detail === 2;
+      if (!birch) pad(fol, Rf, c, fwd, a * 0.6, b * 0.6, a * 0.3, { droop: 0.4, col: { ...col, top: col.mid, mid: col.under }, crown, wind: clamp(w + 0.05), open: opn * 0.7, leaves: 0, leaf: 0, hang: 0, sides: near ? 6 : 5 });
+      tuft(fol, Rf, c, fwd, a, b, a * (birch ? 0.55 : 0.5), {
+        n: near ? clamp(Math.round((birch ? 66 : 20) * a * a), 12, birch ? 50 : 40) : clamp(Math.round((birch ? 13 : 6) * a * a), 7, birch ? 20 : 16),
+        leaf: (birch ? 0.2 : 0.3) * (near ? 1 : 1.9),
+        hang: birch ? 0.65 : 0.2,
+        droop: birch ? 1.3 : 0.5,
+        col,
+        crown,
+        wind: clamp(w + 0.05),
+        open: opn,
+      });
+      return;
+    }
+    pad(fol, Rf, c, fwd, a, b, a * (birch ? 0.5 : 0.55), {
       droop: birch ? 1.5 : 0.5,
       col,
       crown,
@@ -812,7 +859,7 @@ function broadleaf(seed: number, P: Params, S: Broadleaf, into?: { bark: Mesh; f
     });
   }
   function hangFrom(l: Limb, L: number, u: number, from: number, rate: number) {
-    const n = Math.max(1, Math.round((detail === 2 ? 1.25 : 0.5) * rate * (1.6 + L * 1.3)));
+    const n = Math.max(1, Math.round((detail === 2 ? 1.0 : 0.5) * rate * (1.6 + L * 1.3) * (0.4 + 0.6 * vigour)));
     for (let i = 0; i < n; i++) {
       const s = lerp(from, 1, (i + Rf()) / n),
         q = at(l, s),
@@ -820,7 +867,7 @@ function broadleaf(seed: number, P: Params, S: Broadleaf, into?: { bark: Mesh; f
         out = norm(along([q.t[0], 0, q.t[2]], cross(q.t, UP), sd * (0.3 + 0.8 * Rf()))),
         Ls = Math.min(q.p[1] - 1.2, (0.5 + (0.6 + 2.2 * age) * Rf()) * Math.min(1, H / 12));
       if (Ls < 0.3) continue;
-      strand(fol, detail === 2 ? bark : null, Rf, q.p, out, Ls, q.w, { col, crown, twig, leaf: detail === 2 ? 0.34 : 0.55, gap: detail === 2 ? 0.27 : 0.5, open: lerp(0.7, 1, u), fall: 0.3 + 0.25 * age });
+      strand(fol, detail === 2 ? bark : null, Rf, q.p, out, Ls, q.w, { col, crown, twig, leaf: detail === 2 ? 0.22 : 0.4, gap: detail === 2 ? 0.2 : 0.42, open: lerp(0.7, 1, u), fall: 0.3 + 0.25 * age });
     }
   }
   return into ? [] : [bark.done(detail === 2), fol.done()];
@@ -877,8 +924,8 @@ const BIRCH: Broadleaf = {
   shape: (u) => Math.pow(Math.sin(Math.PI * Math.pow(0.1 + 0.88 * u, 0.85)), 0.7) * 0.9 + 0.1,
   el: [0.45, 1.05],
   bend: [-0.3, -1.15],
-  leaf: "#7f9e3c",
-  light: "#a8bf4e",
+  leaf: "#6f9434",
+  light: "#9dbb47",
   bark: ["#e4dfd2", "#ebe7dc"],
   twig: "#4a3936",
   lean: 0.05,
