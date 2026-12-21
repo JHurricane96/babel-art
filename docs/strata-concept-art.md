@@ -170,6 +170,21 @@ will not start new sprite work or change role until the owner says so directly.
   moves in every video.
 - **Sprite work:** parked, the four open cards with it.
 
+## The flat forest (2026-12-21)
+
+The owner on the lit spruce wood: still crowded; a flat forest needs far more kinds of tree and far
+more activity, nothing copied; if concept art can't captivate, nothing will. Their options, and one
+of ours, each drawn as a scene in `tools/strata-lab/concept/stage/scenes/`:
+
+| scene | the idea | what it would ask of the simulator |
+| --- | --- | --- |
+| `forest-sparse` | over ten times fewer trees, small, each its own shape and colour | cheapest: fewer things drawn; needs many kinds of tree and a raised camera |
+| `forest-hollow` | a crafted place with one subject and everyone on their way to it | places designed by rule, not scattered: one landmark per stretch of wood |
+| `forest-gorge` | no flat forest: the land steps down, so trees have air behind them | a limit in the land generator, plus cliffs, falls and ledges |
+| `forest-strider` | an open wood where something happens: some of the trunks are legs | events as well as scenery; big creatures |
+
+They can be combined. The stage replaced the rig for one-off pictures (the rig still shows real land).
+
 ## Questions put to the owner (answered above)
 
 1. The styles for the sampler (A to F): drop or add any?

@@ -52,8 +52,11 @@ design must fit the mini PC (Radeon 780M) at 60 fps.
 
 The owner is not satisfied with the art: the Vista views work (verticality, several biomes in one
 view), the sprites and the flat, same-y forests do not. Before more engine work, concept stills and
-videos in several styles, then a choice: [plan](strata-concept-art.md), approved; the two sampler
-scenes stand in the concept rig (`tools/strata-lab/concept/`), rough. Sprite work is parked. Engine
+videos in several styles, then a choice: [plan](strata-concept-art.md), approved. The valley view
+is fine-ish; the flat spruce wood was rejected (2026-12-21: too many trees, one kind, nothing going
+on). Four answers to it are drawn on the stage (`tools/strata-lab/concept/stage/`), waiting on the
+owner: ten times fewer trees, a crafted centrepiece, land that is never flat, and a wood with
+something in it. Sprite work is parked. Engine
 work on Vista pauses meanwhile; the items below wait on that choice.
 
 ## Before that: finishing the landscape

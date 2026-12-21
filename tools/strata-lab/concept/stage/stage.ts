@@ -31,10 +31,12 @@ export interface Stage {
   ambient: { sky: string; ground: string; power: number };
   /** `density` per metre at height `base`, falling by e every `fall` metres up; `glow`, its colour
    * toward the sun; `start`, metres of clear air before it; `shafts`, light it scatters (about 0.01). */
-  air: { color: string; glow?: string; density: number; base?: number; fall?: number; start?: number; shafts?: number };
+  air: { color: string; glow?: string; density: number; base?: number; fall?: number; start?: number; shafts?: number; /** How much of the air lies in front of the sky (1; less for a clear day). */ sky?: number };
   /** Water wherever the ground is below `level`. */
-  water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number };
-  ground: { y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number };
+  water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number };
+  ground: { y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
+    /** Rock in level beds wherever the ground is steep: their colours, and how thick each is (m). */
+    beds?: { colours: string[]; thick: number; from?: number } };
   lamps?: { at: V3; color: string; power: number; reach?: number }[];
   /** How far bright things glow (1 is usual) and how dark corners get (1 is usual). */
   bloom?: number;
@@ -193,19 +195,31 @@ function leafMaterial() {
   return m;
 }
 /** The ground, with grain finer than its vertices. */
-function groundMaterial(grain: number, eye: V3) {
+function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"]) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.eyeW = { value: new THREE.Vector3(...eye) };
-    sh.vertexShader = "varying vec3 vP;\n" + swap(sh.vertexShader, "#include <begin_vertex>", "#include <begin_vertex>\nvP = position;");
+    sh.vertexShader = "varying vec3 vP, vN;\n" + swap(sh.vertexShader, "#include <begin_vertex>", "#include <begin_vertex>\nvP = position; vN = normal;");
+    if (beds) sh.uniforms.bedC = { value: beds.colours.map((c) => lin(c)) };
     sh.fragmentShader =
-      `varying vec3 vP; uniform vec3 eyeW;\n${NOISE}` +
+      `varying vec3 vP, vN; uniform vec3 eyeW; ${beds ? `uniform vec3 bedC[${beds.colours.length}];` : ""}\n${NOISE}` +
       swap(
         sh.fragmentShader,
         "#include <color_fragment>",
         `#include <color_fragment>
+        float steep = 1.0 - normalize(vN).y;
+        ${
+          beds
+            ? `{ float along = vP.x * 0.7 + vP.z * 0.7, side = smoothstep(${(beds.from ?? 0.22).toFixed(3)}, ${((beds.from ?? 0.22) + 0.16).toFixed(3)}, steep + 0.12 * (vn(vP.xz * 0.9) - 0.5));
+          float yy = vP.y / ${beds.thick.toFixed(3)} + 1.3 * vn(vec2(along * 0.09, vP.y * 0.08)) + 0.25 * vn(vec2(along * 0.6, vP.y * 0.7)) + 200.0, bi = floor(yy), bf = fract(yy);
+          int k = int(mod(bi * 7.0 + floor(h21(vec2(bi, 3.0)) * 5.0), ${beds.colours.length.toFixed(1)}));
+          vec3 rock = bedC[k] * (0.82 + 0.36 * vn(vec2(along * 1.7, vP.y * 5.0))) * (1.0 - 0.45 * smoothstep(0.82, 1.0, bf)) * (1.0 - 0.3 * step(0.86, vn(vec2(along * 1.1 + bi * 5.0, bi))));
+          diffuseColor.rgb = mix(diffuseColor.rgb, rock, side * (1.0 - smoothstep(220.0, 420.0, distance(vP, eyeW)))); }`
+            : ""
+        }
         { float d = distance(vP, eyeW); vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * vP.xz;
           float near = 1.0 - smoothstep(20.0, 160.0, d), fine = 1.0 - smoothstep(5.0, 30.0, d);
+          near *= 1.0 - smoothstep(0.2, 0.5, steep); fine *= 1.0 - smoothstep(0.2, 0.5, steep);
           float v = 1.0 + ${grain.toFixed(3)} * (near * ((vn(q * 1.3) - 0.5) * 0.5 + (vn(q * 4.7 + 9.0) - 0.5) * 0.4) + fine * ((vn(q * 13.0 + 3.0) - 0.5) * 0.45 + (vn(q * 37.0 + 17.0) - 0.5) * 0.45));
           diffuseColor.rgb *= max(v, 0.15); }`,
       );
@@ -295,14 +309,15 @@ function waterMesh(s: Stage, refl: THREE.Texture, reflM: THREE.Matrix4, sunDir: 
     for (let i = 0; i < n; i++) {
       const x = cx + (i / (n - 1) - 0.5) * size,
         z = cz + (j / (n - 1) - 0.5) * size;
-      pos.push(x, wa.level, z);
-      dep.push(wa.level - s.ground.y(x, z));
+      const lv = wa.at?.(x, z) ?? wa.level;
+      pos.push(x, lv, z);
+      dep.push(lv - s.ground.y(x, z));
     }
   for (let j = 1; j < n; j++)
     for (let i = 1; i < n; i++) {
       const p = j * n + i,
         q = [p, p - 1, p - n, p - n - 1];
-      if (q.every((k) => dep[k] < -0.05)) continue;
+      if (q.every((k) => dep[k] < -0.05) || Math.abs(pos[p * 3 + 1] - pos[(p - n - 1) * 3 + 1]) > 0.4 || Math.abs(pos[(p - 1) * 3 + 1] - pos[(p - n) * 3 + 1]) > 0.4) continue;
       idx.push(p - n - 1, p - 1, p - n, p - n, p - 1, p);
     }
   const g = new THREE.BufferGeometry();
@@ -377,7 +392,7 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
     p.position.set(...l.at);
     world.add(p);
   }
-  const land = new THREE.Mesh(groundMesh(s, w, h), groundMaterial(s.ground.grain ?? 1, s.camera.at));
+  const land = new THREE.Mesh(groundMesh(s, w, h), groundMaterial(s.ground.grain ?? 1, s.camera.at, s.ground.beds));
   land.receiveShadow = land.castShadow = true;
   land.frustumCulled = false;
   world.add(land);
@@ -458,7 +473,7 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
     `#include <common>
     #include <packing>
     uniform sampler2D img, dep, shm, b0, b1, b2; uniform mat4 shM, inv, proj; uniform vec3 eye, sd, sc, ac, ag, gs, gl; uniform vec2 px;
-    uniform float dens, base, fall, start, k, far, bloom, ao, expo, con, sat, vig; varying vec2 vUv;
+    uniform float asky, dens, base, fall, start, k, far, bloom, ao, expo, con, sat, vig; varying vec2 vUv;
     vec3 at(vec2 uv){ vec4 p = inv * vec4(uv * 2.0 - 1.0, texture2D(dep, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
     void main(){
       float D = texture2D(dep, vUv).r; bool sky = D >= 1.0;
@@ -477,6 +492,7 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
         c *= pow(clamp(1.0 - 1.35 * occ / float(N), 0.0, 1.0), 1.4 * ao);
       }
       float mu = max(dot(ray, sd), 0.0), L = max(0.0, len - start), dy = ray.y * L / fall, od = dens * exp(-(eye.y + ray.y * min(start, len) - base) / fall) * L * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy);
+      if (sky) od *= asky;
       vec3 fog = mix(ac, ag, 0.75 * pow(mu, 5.0) + 0.15 * mu);
       c = mix(fog, c, exp(-min(od, 30.0)));
       if (k > 0.0) {
@@ -502,7 +518,7 @@ export function renderStage(s: Stage, w: number, h: number, ss: number) {
       shM: { value: sun.shadow.matrix }, inv: { value: new THREE.Matrix4().multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse) }, proj: { value: cam.projectionMatrix },
       eye: { value: cam.position }, sd: { value: sunDir }, sc: { value: lin(s.sun.color) }, ac: { value: lin(air.color) }, ag: { value: lin(air.glow ?? air.color) }, px: { value: new THREE.Vector2(1 / W, 1 / H) },
       gs: { value: lin(g.shadows ?? "#ffffff") }, gl: { value: lin(g.lights ?? "#ffffff") },
-      dens: { value: air.density }, base: { value: air.base ?? 0 }, fall: { value: air.fall ?? 60 }, start: { value: air.start ?? 0 }, k: { value: air.shafts ?? 0 }, far: { value: reach },
+      asky: { value: air.sky ?? 1 }, dens: { value: air.density }, base: { value: air.base ?? 0 }, fall: { value: air.fall ?? 60 }, start: { value: air.start ?? 0 }, k: { value: air.shafts ?? 0 }, far: { value: reach },
       bloom: { value: s.bloom ?? 1 }, ao: { value: s.ao ?? 1 }, expo: { value: g.exposure ?? 1 }, con: { value: g.contrast ?? 1.05 }, sat: { value: g.saturation ?? 1.1 }, vig: { value: g.vignette ?? 0.25 },
     },
   );
