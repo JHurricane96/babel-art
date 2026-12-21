@@ -296,6 +296,7 @@ type Conifer = {
   droop: number; // how the side shoots hang, radians
   leaf: string;
   fresh: string; // new growth at the tips
+  autumn?: [string, string]; // a larch turns: needles, tips
   bark: [string, string]; // young, old
   lean: number;
   tiers: number; // how close the tiers stand: 1 is a spruce's
@@ -328,8 +329,9 @@ function conifer(seed: number, P: Params, S: Conifer): MeshData[] {
   const st = stem(R, H, r0, { lean: S.lean * (0.3 + R()) + (cLean > 0.85 ? 0.03 + 0.3 * (cLean - 0.85) : 0), wob: 0.004 + 0.006 * R(), taper: 1.05, sway: 0.16 });
   const bark = new Mesh("bark"),
     fol = new Mesh("foliage");
-  const leaf = jit(hex(S.leaf), Rc, 0.05),
-    greens: Greens = { inner: tone(leaf, 0.74), mid: leaf, tip: mix(leaf, hex(S.fresh), 0.55) };
+  const [leaf0, fresh0] = leafOf(P, Rc, [S.leaf, S.fresh], S.autumn),
+    leaf = jit(leaf0, Rc, 0.05),
+    greens: Greens = { inner: tone(leaf, 0.74), mid: leaf, tip: mix(leaf, fresh0, 0.55) };
   const barkC = mix(hex(S.bark[0]), hex(S.bark[1]), smooth(0.2, 0.9, age)),
     deadC = mix(barkC, hex("#8f8a7e"), 0.55);
 
@@ -623,7 +625,7 @@ export function pad(
  * darker under, and no sheet behind them. Near the camera a crown is made of these, so that it
  * reads as leaves and the sky shows through.
  */
-export function tuft(m: Mesh, R: () => number, c: V3, fwd: V3, a: number, b: number, h: number, o: { n: number; leaf: number; hang: number; droop: number; col: Leafage; crown: V3; wind: number; open: number }) {
+export function tuft(m: Mesh, R: () => number, c: V3, fwd: V3, a: number, b: number, h: number, o: { n: number; leaf: number; hang: number; droop: number; col: Leafage; crown: V3; wind: number; open: number; slim?: number }) {
   const F = norm([fwd[0], fwd[1] * 0.5, fwd[2]]),
     S = norm(cross(UP, F)),
     U = norm(cross(F, S)),
@@ -636,12 +638,26 @@ export function tuft(m: Mesh, R: () => number, c: V3, fwd: V3, a: number, b: num
       p = along(along(c, F, a * q * rr * Math.cos(th), S, b * q * rr * Math.sin(th), U, h * q * (z < 0 ? z * 0.6 : z)), UP, z < 0.15 ? -o.droop * h * R() * 0.6 : 0),
       n = norm(along(mul(norm(sub(p, core)), 0.6), norm(sub(p, o.crown)), 0.4, UP, 0.15)),
       up = clamp(0.5 + 0.5 * z);
-    leafAt(m, R, p, n, o.leaf * (0.75 + 0.5 * R()), o.hang, o.col, clamp(o.wind + 0.1), o.open * lerp(0.6, 1, up), clamp(up + (R() - 0.5) * 0.4));
+    leafAt(m, R, p, n, o.leaf * (0.75 + 0.5 * R()), o.hang, o.col, clamp(o.wind + 0.1), o.open * lerp(0.6, 1, up), clamp(up + (R() - 0.5) * 0.4), o.slim ?? 1);
   }
 }
 
 /** One leaf (a spray of leaves, at this size): a four-cornered blade. `hang` 0 lies on the surface, 1 hangs point down. */
-export function leafAt(m: Mesh, R: () => number, p: V3, n: V3, size: number, hang: number, col: Leafage, wind: number, open: number, shade?: number) {
+/**
+ * The leaf colour for the season. `leaf` "#rrggbb" wins; `season` "autumn" (or 0 to 1) turns the
+ * tree toward its autumn colours, each tree by its own amount, as they do.
+ */
+export function leafOf(P: Params, Rc: () => number, summer: [string, string], autumn?: [string, string]): [V3, V3] {
+  if (typeof P.leaf === "string" && P.leaf.startsWith("#")) {
+    const c = hex(P.leaf);
+    return [c, mix(c, hex("#fff2b8"), 0.35)];
+  }
+  const s = P.season === "autumn" ? 1 : typeof P.season === "number" ? clamp(P.season) : 0;
+  if (!s || !autumn) return [hex(summer[0]), hex(summer[1])];
+  const a = clamp(s * (0.62 + 0.6 * Rc()));
+  return [mix(hex(summer[0]), hex(autumn[0]), a), mix(hex(summer[1]), hex(autumn[1]), a)];
+}
+export function leafAt(m: Mesh, R: () => number, p: V3, n: V3, size: number, hang: number, col: Leafage, wind: number, open: number, shade?: number, slim = 1) {
   const rnd = norm([R() - 0.5, R() - 0.5, R() - 0.5]);
   const lie = norm(cross(n, rnd)),
     e1 = norm(along(mul(lie, 1 - hang), DOWN, hang, rnd, 0.25)),
@@ -649,9 +665,9 @@ export function leafAt(m: Mesh, R: () => number, p: V3, n: V3, size: number, han
   const c = R() < 0.1 ? col.pale : jit(shade === undefined ? mix(col.mid, col.top, R()) : shade < 0.5 ? mix(col.under, col.mid, shade / 0.5) : mix(col.mid, col.top, (shade - 0.5) / 0.5), R, 0.08),
     ct = tone(c, 1.06);
   const a = m.v(along(p, e1, -size * 0.45), c, n, wind, open),
-    b = m.v(along(p, e2, size * 0.3), c, n, wind, open),
+    b = m.v(along(p, e2, size * 0.3 * slim), c, n, wind, open),
     d = m.v(along(p, e1, size * 0.55), ct, n, clamp(wind + 0.05), open),
-    e = m.v(along(p, e2, -size * 0.3), c, n, wind, open);
+    e = m.v(along(p, e2, -size * 0.3 * slim), c, n, wind, open);
   m.quad(a, b, d, e);
 }
 
@@ -723,8 +739,9 @@ function broadleaf(seed: number, P: Params, S: Broadleaf, into?: { bark: Mesh; f
   const Rc = rng(seed * 104729 + 71),
     vigour = clamp(num(P, "vigour", 1 - 0.5 * Math.pow(Rc(), 2.2)), 0.3, 1),
     wide = lerp(0.82, 1.2, Rc());
-  const leaf = jit(hex(S.leaf), Rc, 0.05),
-    col: Leafage = { top: mix(leaf, hex(S.light), 0.6), mid: leaf, under: tone(leaf, 0.7), pale: mix(leaf, hex("#c9d6a0"), 0.55) };
+  const [leaf0, light0] = leafOf(P, Rc, [S.leaf, S.light], S.kind === "birch" ? ["#d2a82a", "#f0d24a"] : ["#7d7a30", "#a89a40"]),
+    leaf = jit(leaf0, Rc, 0.05),
+    col: Leafage = { top: mix(leaf, light0, 0.6), mid: leaf, under: tone(leaf, 0.7), pale: mix(leaf, hex("#c9d6a0"), 0.55) };
   const barkC = mix(hex(S.bark[0]), hex(S.bark[1]), smooth(0.25, 0.95, age)),
     twig = hex(S.twig);
 
@@ -943,6 +960,27 @@ const ALDER: Broadleaf = {
   wob: 0.006,
 };
 
+// A larch is built as a spruce is, but it is light: thin boughs, pale soft needles that turn gold
+// and fall.
+const LARCH: Conifer = {
+  ...SPRUCE,
+  height: 34,
+  clear: [0.1, 0.55],
+  reach: [0.2, 0.13],
+  shape: (u) => Math.pow(1 - u, 0.9) * (0.55 + 0.45 * smooth(0, 0.2, u)) + 0.03,
+  el: [-0.25, 0.45],
+  bend: -0.22,
+  tipUp: 0.3,
+  half: 0.3,
+  droop: 0.75,
+  leaf: "#5f8c3a",
+  fresh: "#94b550",
+  autumn: ["#c8962a", "#ecc546"],
+  bark: ["#7c5c4a", "#684a3e"],
+  lean: 0.02,
+  tiers: 1.15,
+};
+export const larch: Model = (seed, P) => conifer(seed, P, LARCH);
 export const spruce: Model = (seed, P) => conifer(seed, P, SPRUCE);
 export const fir: Model = (seed, P) => conifer(seed, P, FIR);
 export const birch: Model = (seed, P) => broadleaf(seed, P, BIRCH);

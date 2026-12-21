@@ -1,4 +1,4 @@
-// The artist's models side by side on the stage: trees in two rows (two of each), small things in front.
+// The artist's models side by side on the stage: broadleaves in autumn (two of each), the rest behind, small things in front.
 import type { Stage } from "../stage";
 
 const scene: Stage = {
@@ -10,11 +10,12 @@ const scene: Stage = {
   air: { color: "#dfe6e6", density: 0.0008 },
   ground: { y: () => 0, colour: () => "#7a7a4a" },
   build(s) {
-    ["oak", "maple", "beech", "willow", "poplar", "birch", "alder", "spruce", "fir"].forEach((n, i) => {
-      const back = i >= 5,
-        x = back ? (i - 6.5) * 17 : (i - 2) * 14;
-      for (const k of [0, 1]) s.model(n, i * 7 + k + 1, { age: back ? 0.6 : 0.35 + 0.15 * k, crowd: 0.1, detail: 2 }, { x: x + k * 6 - 3, z: back ? -26 : 14 - k * 5, tag: n });
+    // In front, the broadleaves turning; behind, the rest in summer.
+    ["oak", "maple", "beech", "rowan", "birch", "larch"].forEach((n, i) => {
+      for (const k of [0, 1]) s.model(n, i * 7 + k + 1, { age: 0.35 + 0.15 * k, crowd: 0.1, detail: 2, season: "autumn" }, { x: (i - 2.5) * 11 + k * 5 - 2.5, z: 12 - k * 6, tag: n });
     });
+    s.model("ancient-oak", 3, { detail: 2 }, { x: 0, z: -34, turn: 270, tag: "ancient oak" });
+    ["pine", "willow", "poplar", "fir"].forEach((n, i) => s.model(n, i + 40, { age: 0.6, crowd: 0.1, detail: 2 }, { x: [-38, -22, 24, 38][i], z: -32, tag: n }));
     ["bilberry", "litter", "fern", "shrub"].forEach((n, i) => s.model(n, i + 1, { detail: 2 }, { x: -7.5 + i * 5, z: 44, tag: n }));
   },
 };

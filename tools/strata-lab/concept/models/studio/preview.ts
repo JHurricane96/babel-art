@@ -2,7 +2,7 @@
 // GPU) that puts models on rolling ground under one sun with cast shadows and haze, so that a
 // model is looked at in a frame from its first hour. The rig (../../rig) makes the real pictures.
 //
-//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|near|gait|ground|sky|grove|hill]
+//   npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png [--view=row|near|portrait|gait|ground|sky|grove|hill]
 //       [--models=spruce,fir,birch,alder] [--seed=1] [--detail=2] [--sun=az,el] [--w=1280 --h=720]
 //       [--ss=2] [--wind=0] [--crowd=0.3] [--ages=0.08,0.3,0.6,1]
 //
@@ -28,6 +28,7 @@ const VIEW = opt("view", "row"),
   H0 = +opt("h", "720"),
   SS = +opt("ss", "2"),
   WIND = +opt("wind", "0"),
+  SEASON = opt("season", ""),
   CROWD = +opt("crowd", "0.3"),
   AGES = opt("ages", "0.08,0.3,0.6,1").split(",").map(Number),
   [SUN_AZ, SUN_EL] = opt("sun", VIEW === "hill" ? "200,18" : "215,24").split(",").map(Number);
@@ -45,7 +46,7 @@ const t0 = Date.now();
 let made = 0,
   madeTris = 0;
 const make = (name: string, seed: number, params: Record<string, number | string>): MeshData[] => {
-  const r = MODELS[name](seed, params),
+  const r = MODELS[name](seed, SEASON ? { ...params, season: SEASON } : params),
     ms = Array.isArray(r) ? r : [r];
   made++;
   for (const m of ms) madeTris += (m.indices?.length ?? m.positions.length / 3) / 3;
@@ -117,6 +118,15 @@ if (VIEW === "row") {
   fov = 13;
   shadowHalf = span * 0.6 + 4;
   far = span * 2 + 30;
+} else if (VIEW === "portrait") {
+  // one tree, from a standing person's eye some steps off: is it a subject for a picture?
+  const d = +opt("dist", "14");
+  insts.push({ meshes: make(NAMES[0], SEED, { detail: DETAIL, age: AGES[0], crowd: CROWD }), x: 0, y: ground(0, 0), z: 0, scale: 1, turn: +opt("turn", "0") });
+  eye = [d * 0.35, ground(d * 0.35, d) + 1.7, d];
+  look = [0, ground(0, 0) + +opt("lookup", "4.5"), 0];
+  fov = 62;
+  shadowHalf = 24;
+  far = 300;
 } else if (VIEW === "ground") {
   // small things on the ground, in a row, from a standing person's eye
   const n = NAMES.length;

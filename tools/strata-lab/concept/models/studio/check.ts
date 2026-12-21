@@ -10,7 +10,7 @@ import { bounds } from "../mesh";
 
 const BUDGET = [1500, 13500, 40000];
 const ALOFT = ["skystone"]; // these hang in the air: the rules about the ground do not apply, and they carry trees
-const ROOMY: Record<string, number> = { skystone: 3, willow: 1.5, beech: 1.3, oak: 1.2, maple: 1.15, poplar: 1.1 }; // triangles a model may have at detail 0, 1, 2
+const ROOMY: Record<string, number> = { skystone: 3, willow: 1.5, beech: 1.3, oak: 1.2, maple: 1.15, poplar: 1.1, pine: 1.2, "ancient-oak": 3.2 }; // triangles a model may have at detail 0, 1, 2
 let bad = 0;
 const fail = (msg: string) => {
   bad++;

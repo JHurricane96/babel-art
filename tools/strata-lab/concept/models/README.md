@@ -41,6 +41,8 @@ Every tree takes:
 
 The last five (`crown.ts`) are trees whose trunk gives out into limbs that fork and fork again, with the leaves in sprays at the twig ends and a shaded layer of leaves further in. Far off (detail 0) the same sprays are drawn as a few big leaves, so the crown keeps its colour and its broken edge as the tree comes nearer.
 
+**Seasons.** Every broadleaf and the larch take `season`: "autumn" (or a number 0 to 1), which turns each tree toward its own autumn colour by its own amount (oak russet, maple and rowan red to orange, beech copper to gold, birch, poplar and larch gold, willow yellow), so a stand in autumn is not one colour. `leaf` "#rrggbb" sets the leaf colour outright.
+
 `alder` also takes `stems` (1 to 3; by seed if not given): by water it stands as a clump.
 
 ## The models
@@ -58,6 +60,10 @@ Triangles are the range over ages and seeds (`studio/check.ts` prints them).
 | `beech` | beech: a tall smooth grey trunk, limbs that reach out level, leaves in flat layers | to 36 m | 420-1,320 | 1,700-7,500 | 12,300-48,100 |
 | `willow` | willow: a short thick trunk, limbs that arch over, long hanging twigs of pale leaves | to 21 m | 320-1,040 | 1,700-13,200 | 13,100-52,500 |
 | `poplar` | poplar: a column, every limb climbing close beside the trunk | to 36 m | 370-920 | 3,000-14,500 | 8,500-31,600 |
+| `rowan` | rowan: a small light tree with feathery leaves and bunches of red berries | to 9 m | 200-400 | 1,300-2,600 | 3,400-6,900 |
+| `pine` | Scots pine: a tall bare leaning stem, grey plates below and orange above, a few crooked limbs carrying flat clouds of needles | to 34 m | 300-1,020 | 1,500-8,400 | 8,800-46,100 |
+| `larch` | larch: built as a spruce but light and pale, and gold in autumn | to 38 m | 320-1,100 | 2,700-12,400 | 5,400-34,700 |
+| `ancient-oak` | a veteran oak, the one tree a picture can be about: a huge short bole with buttress roots, ridged bark, burrs, moss and a hollow; great limbs reaching out low and level; dead limbs standing out of the top. 15 to 20 m across. It ignores `age` and `crowd`. The hollow faces +x, and the low limbs keep clear of that side. Detail 2 is heavy on purpose (many small leaves), for one tree near the camera | 13-17 m | 1,400-1,700 | 8,000-9,500 | 82,500-112,800 |
 
 **One species is not one tree copied.** A conifer's character comes from its seed: about a third of
 the older ones have a top that snapped (with a bough turned up in its place), died (a bare spike over
