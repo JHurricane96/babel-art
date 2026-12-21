@@ -297,6 +297,7 @@ type Conifer = {
   leaf: string;
   fresh: string; // new growth at the tips
   autumn?: [string, string]; // a larch turns: needles, tips
+  skirt?: number; // 0: no skirt of old needles under the tiers (a larch is light all through)
   bark: [string, string]; // young, old
   lean: number;
   tiers: number; // how close the tiers stand: 1 is a spruce's
@@ -433,7 +434,7 @@ function conifer(seed: number, P: Params, S: Conifer): MeshData[] {
       // under the boughs of a tier, the older needles nearer the stem: a ragged skirt that closes
       // the crown, so the stem is seen in glimpses and not as a pole with fins. A thin crown has
       // fewer of them.
-      if (rim.length >= 3 && hash(seed + salt, j, 5) < (vigour - 0.35) / 0.45 && !(detail === 2 && j < 2)) {
+      if ((S.skirt ?? 1) > 0 && rim.length >= 3 && hash(seed + salt, j, 5) < (vigour - 0.35) / 0.45 && !(detail === 2 && j < 2)) {
         rim.sort((a, b) => a.az - b.az);
         const c = s.pos(tierT + 0.012),
           hub = fol.v(c, greens.inner, UP, s.wind(tierT), 0.3),
@@ -850,6 +851,8 @@ function broadleaf(seed: number, P: Params, S: Broadleaf, into?: { bark: Mesh; f
       // near and middle: leaves, and in an alder a dark heart behind them; no sheet. In the middle
       // distance the leaves are fewer and larger.
       const near = detail === 2;
+      // a birch is airy, but not empty: older, darker leaves further in
+      if (birch) tuft(fol, Rf, along(c, UP, 0.12 * a), fwd, a * 0.75, b * 0.75, a * 0.4, { n: near ? clamp(Math.round(16 * a * a), 5, 16) : clamp(Math.round(5 * a * a), 3, 7), leaf: 0.2 * (near ? 2.1 : 3.3), hang: 0.5, droop: 1, col: { top: col.mid, mid: tone(col.mid, 0.72), under: tone(col.mid, 0.55), pale: col.mid }, crown, wind: clamp(w + 0.05), open: opn * 0.55 });
       if (!birch) pad(fol, Rf, c, fwd, a * 0.6, b * 0.6, a * 0.3, { droop: 0.4, col: { ...col, top: col.mid, mid: col.under }, crown, wind: clamp(w + 0.05), open: opn * 0.7, leaves: 0, leaf: 0, hang: 0, sides: near ? 6 : 5 });
       tuft(fol, Rf, c, fwd, a, b, a * (birch ? 0.55 : 0.5), {
         n: near ? clamp(Math.round((birch ? 66 : 20) * a * a), 12, birch ? 50 : 40) : clamp(Math.round((birch ? 13 : 6) * a * a), 7, birch ? 20 : 16),
@@ -971,14 +974,15 @@ const LARCH: Conifer = {
   el: [-0.25, 0.45],
   bend: -0.22,
   tipUp: 0.3,
-  half: 0.3,
-  droop: 0.75,
+  half: 0.2,
+  droop: 1.25,
+  skirt: 0,
   leaf: "#5f8c3a",
   fresh: "#94b550",
   autumn: ["#c8962a", "#ecc546"],
   bark: ["#7c5c4a", "#684a3e"],
   lean: 0.02,
-  tiers: 1.15,
+  tiers: 0.72,
 };
 export const larch: Model = (seed, P) => conifer(seed, P, LARCH);
 export const spruce: Model = (seed, P) => conifer(seed, P, SPRUCE);

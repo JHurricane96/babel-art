@@ -62,7 +62,8 @@ function spreading(seed: number, P: Params, S: Spread): MeshData[] {
     [leaf0, light0] = leafOf(P, Rc, [S.leaf, S.light], S.autumn),
     leaf = jit(leaf0, Rc, 0.05),
     col: Leafage = { top: mix(leaf, light0, 0.6), mid: leaf, under: tone(leaf, 0.58), pale: mix(leaf, hex("#c9d6a0"), 0.5) },
-    heart: Leafage = { top: tone(leaf, 0.72), mid: tone(leaf, 0.56), under: tone(leaf, 0.45), pale: leaf };
+    heart: Leafage = { top: tone(leaf, 0.72), mid: tone(leaf, 0.56), under: tone(leaf, 0.45), pale: leaf },
+    core: Leafage = { top: tone(leaf, 0.56), mid: tone(leaf, 0.44), under: tone(leaf, 0.34), pale: tone(leaf, 0.66) };
   const H = S.height * growth(age) * (0.88 + 0.24 * R()),
     r0 = H * lerp(S.girth[0], S.girth[1], age) * (0.9 + 0.2 * R()),
     clear = clamp(lerp(S.clear[0], S.clear[1], crowd) * (0.6 + 0.4 * age) + (R() - 0.5) * 0.05, 0.06, 0.7),
@@ -135,9 +136,10 @@ function spreading(seed: number, P: Params, S: Spread): MeshData[] {
     tubeTo = [1, 2, 4][detail], // how deep the wood is drawn
     leavesAt = Math.min(DEPTH, [DEPTH === 3 ? 1 : 2, 3, 4][detail]), // the forks whose ends are gathered into one mass of leaves
     heartAt = Math.max(1, [1, 2, 3][detail] - (4 - DEPTH)),
+    coreAt = Math.max(1, heartAt - 1),
     needles = !!S.slim && S.slim < 0.32,
     leafR = 0.35 + 0.05 * H, // a spray's reach beyond the twig it sits on
-    thin = (ancient ? 0.72 : lerp(1, 0.46, smooth(0.4, 1, age))) * (S.weep > 0 ? 0.6 : 1); // old trees have many more sprays, so fewer leaves in each
+    thin = (ancient ? 0.72 : lerp(1, 0.6, smooth(0.4, 1, age))) * (S.weep > 0 ? 0.6 : 1); // old trees have many more sprays, so fewer leaves in each
   const tubeSides = (d: number) => (detail === 2 ? [0, 6, 5, 4, 3][d] : detail === 1 ? [0, 4, 3, 3, 3][d] : 3);
 
   const leaves = (ends: End[], depth: number) => {
@@ -162,7 +164,7 @@ function spreading(seed: number, P: Params, S: Spread): MeshData[] {
       r = a + (near ? 1 : 1.25) * leafR;
     tuft(fol, Rf, c, fwd, r, r * (0.8 + 0.2 * Rf()), r * S.flatness, {
       slim: S.slim,
-      n: Math.round((needles ? 1.7 : 1) * (near ? (ancient ? clamp(Math.round(40 * r * r), 24, 96) : clamp(Math.round(15 * thin * r * r), 8, 30)) : clamp(Math.round((DEPTH === 3 ? 4 : 6) * r * r), 5, 16))),
+      n: Math.round((needles ? 1.7 : 1) * (near ? (ancient ? clamp(Math.round(40 * r * r), 24, 96) : clamp(Math.round(26 * thin * r * r), 12, 54)) : clamp(Math.round((DEPTH === 3 ? 4 : 6) * r * r), 5, 16))),
       leaf: S.leafSize * (near ? (ancient ? 0.62 : 1) : 1.9),
       hang: S.hang,
       droop: 0.5 + S.hang,
@@ -201,14 +203,38 @@ function spreading(seed: number, P: Params, S: Spread): MeshData[] {
       near = detail === 2;
     tuft(fol, Rf, along(c, UP, -0.2 * leafR), Math.hypot(out[0], out[2]) < 0.05 ? [1, 0, 0] : norm([out[0], 0, out[2]]), r, r * 0.9, r * (0.3 + 0.5 * S.flatness), {
       slim: detail === 0 ? 1 : S.slim,
-      n: detail === 0 ? clamp(Math.round(0.5 * r * r), 4, 9) : near ? (ancient ? clamp(Math.round(18 * r * r), 12, 80) : clamp(Math.round(8 * thin * r * r), 6, 36)) : clamp(Math.round(3 * r * r), 4, 16),
-      leaf: detail === 0 ? clamp(r * 0.8, 1.2, 3) : S.leafSize * (near ? (ancient ? 0.75 : 1.25) : 2.3),
+      n: detail === 0 ? clamp(Math.round(0.5 * r * r), 4, 9) : near ? (ancient ? clamp(Math.round(18 * r * r), 12, 80) : clamp(Math.round(11 * r * r), 8, 44)) : clamp(Math.round(4.5 * r * r), 5, 18),
+      leaf: detail === 0 ? clamp(r * 0.8, 1.2, 3) : S.leafSize * (near ? (ancient ? 0.75 : 1.9) : 2.9),
       hang: S.hang,
       droop: 0.4,
       col: heart,
       crown: crownC,
       wind: clamp(ends[0].w * 0.8),
       open: 0.5,
+    });
+  };
+
+  // and deepest in, round the limbs, the crown's own shade: a few large dark leaves. This is what
+  // gives the crown a mass and an outline against the sky; the sprays outside it carry the light.
+  const coreOf = (ends: End[]) => {
+    if (ends.length < 2 || detail === 0) return;
+    const c: V3 = [0, 0, 0];
+    for (const e of ends) for (let i = 0; i < 3; i++) c[i] += e.p[i] / ends.length;
+    let a = 0;
+    for (const e of ends) a = Math.max(a, Math.hypot(e.p[0] - c[0], e.p[1] - c[1], e.p[2] - c[2]));
+    const out = sub(c, crownC),
+      r = a * 0.62 + 0.15 * leafR,
+      big = S.leafSize * (detail === 2 ? 2.5 : 3.6);
+    tuft(fol, Rf, along(c, UP, -0.15 * r), Math.hypot(out[0], out[2]) < 0.05 ? [1, 0, 0] : norm([out[0], 0, out[2]]), r, r * 0.9, r * (0.35 + 0.45 * S.flatness), {
+      slim: needles ? 0.5 : S.slim,
+      n: detail === 2 ? clamp(Math.round(5 * r * r), 6, 40) : clamp(Math.round(2.4 * r * r), 4, 16),
+      leaf: big,
+      hang: S.hang,
+      droop: 0.4,
+      col: core,
+      crown: crownC,
+      wind: clamp(ends[0].w * 0.7),
+      open: 0.35,
     });
   };
 
@@ -277,6 +303,7 @@ function spreading(seed: number, P: Params, S: Spread): MeshData[] {
       }
     }
     if (depth === heartAt) heartOf(ends);
+    if (depth === coreAt) coreOf(ends);
     if (depth === leavesAt) leaves(ends, depth);
     return ends;
   };
