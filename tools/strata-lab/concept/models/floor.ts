@@ -239,10 +239,10 @@ export const fern: Model = (seed, P) => {
   const size = num(P, "size", 0.8 + 0.8 * R()),
     season = clamp(num(P, "season", 0));
   const fol = new Mesh("foliage");
-  const green = hex("#4f7d34"),
+  const green = hex("#3f6a30"),
     rust = hex("#a0652a"),
     base = mix(green, rust, season),
-    light = mix(hex("#86a84a"), hex("#c98f3e"), season);
+    light = mix(hex("#6d9242"), hex("#c98f3e"), season);
   const nF = [5, 8, 11][detail] + Math.floor(R() * 3),
     segs = [3, 5, 9][detail];
   for (let f = 0; f < nF; f++) {
@@ -300,8 +300,8 @@ export const shrub: Model = (seed, P) => {
     detail = clamp(Math.round(num(P, "detail", 1)), 0, 2);
   const size = clamp(num(P, "size", 0.5)),
     h = lerp(0.8, 3.2, size) * (0.85 + 0.3 * R()),
-    leaf = hex(typeof P.leaf === "string" && P.leaf.startsWith("#") ? P.leaf : "#4f7a35"),
-    col: Leafage = { top: mix(leaf, hex("#9ab850"), 0.45), mid: leaf, under: tone(leaf, 0.7), pale: mix(leaf, hex("#c9d6a0"), 0.5) },
+    leaf = hex(typeof P.leaf === "string" && P.leaf.startsWith("#") ? P.leaf : "#42692f"),
+    col: Leafage = { top: mix(leaf, hex("#8aa84a"), 0.3), mid: leaf, under: tone(leaf, 0.7), pale: mix(leaf, hex("#c9d6a0"), 0.5) },
     wood = hex("#4a3c32");
   const bark = new Mesh("bark"),
     fol = new Mesh("foliage");
