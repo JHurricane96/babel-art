@@ -170,6 +170,11 @@ will not start new sprite work or change role until the owner says so directly.
   moves in every video.
 - **Sprite work:** parked, the four open cards with it.
 
+**No faces, nothing cutesy (2026-12-21).** The owner chose picture A (`stage/entries/a`) over B for its
+detail and light, and not for its charm: "I don't like the excessively cutesy vibe. We probably don't
+need eyes, mouth, etc on faces." So people and creatures have no eyes, mouths or smiles, and there are
+no toy-like characters. Character comes from outline, pose, markings, light and fine detail.
+
 ## The flat forest (2026-12-21)
 
 The owner on the lit spruce wood: still crowded; a flat forest needs far more kinds of tree and far

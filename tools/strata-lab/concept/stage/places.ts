@@ -203,7 +203,6 @@ export function strider(s: Cast, spot: Spot, R: Rand) {
     // ---- The strider. Legs like trunks, a back like a hill with a wood of its own.
     const b = new Mesh("bark"),
       bf = new Mesh("foliage", true),
-      eyes = new Mesh("emissive"),
       hips: [V3, V3, V3][] = [
         [[-4.2, 13.2, 1.3], [-5.4, 7.6, 2.3], [-4.6, 0, 2.7]],
         [[-3.6, 13.2, -1.4], [-2.2, 7.4, -2.4], [-3.0, 0, -2.8]],
@@ -265,7 +264,6 @@ export function strider(s: Cast, spot: Spot, R: Rand) {
     const pale = hex("#e2d6b4"),
       face: [number, number, number, number][] = [[-13.7, 8.3, 2.9, 0.5], [-14.1, 7.5, 3.1, 0.78], [-14.7, 6.6, 3.35, 0.72], [-15.3, 5.7, 3.6, 0.5], [-15.75, 5.0, 3.8, 0.3], [-15.9, 4.75, 3.85, 0.1]];
     loft(b, face, (u, k) => tone(pale, 0.92 + 0.08 * Math.sin(k * 3 + u * 9)), 18);
-    for (const [dx, dz] of [[-0.35, 0.62], [-0.62, -0.3]]) ball(eyes, [-14.55 + dx, 6.95, 3.3 + dz], [0.13, 0.17, 0.13], hex("#fff0b0"), 9);
     // (Branches for antlers, with leaves still on.)
     for (const sg of [1, -1])
       for (let k = 0; k < 4; k++) {
@@ -283,7 +281,7 @@ export function strider(s: Cast, spot: Spot, R: Rand) {
         }
         tube(b, l, 7, () => hex("#8a7a58"));
       }
-    s.add([b.done(), bf.done(), eyes.done()], { ...p.put, tag: "strider" });
+    s.add([b.done(), bf.done()], { ...p.put, tag: "strider" });
     // (The wood on its back.)
     ([["pine", 0.28, 0.6, 6.5], ["maple", 0.45, -0.5, 4.6], ["birch", 0.58, 0.7, 6], ["larch", 0.7, -0.4, 6.5], ["cherry", 0.82, 0.4, 3.8], ["blue", 0.38, -0.9, 5], ["rowan", 0.17, 0.2, 3.2]] as [string, number, number, number][]).forEach(([k, u, dz, h], i) => {
       const [x, hh, r] = hull(u);
