@@ -55,12 +55,16 @@ export class Mesh {
   wnd: number[] = [];
   opn: number[] = [];
   idx: number[] = [];
-  constructor(public kind: MeshKind) {}
+  /** `aloft`: a thing in the air, with no ground under it to keep its leaves above. */
+  constructor(
+    public kind: MeshKind,
+    public aloft = false,
+  ) {}
   /** A vertex: place, colour, normal, wind weight, openness to the sky. Returns its index. */
   v(p: V3, c: V3, n: V3, wind = 0, open = 1): number {
     const i = this.pos.length / 3;
     // leaves lie on the ground; they do not go under it
-    this.pos.push(p[0], this.kind === "foliage" ? Math.max(0.03, p[1]) : p[1], p[2]);
+    this.pos.push(p[0], this.kind === "foliage" && !this.aloft ? Math.max(0.03, p[1]) : p[1], p[2]);
     this.col.push(c[0], c[1], c[2]);
     this.nor.push(n[0], n[1], n[2]);
     this.wnd.push(clamp(wind));

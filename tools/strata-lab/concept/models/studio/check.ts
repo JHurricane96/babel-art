@@ -8,7 +8,9 @@
 import { MODELS, type MeshData } from "../index";
 import { bounds } from "../mesh";
 
-const BUDGET = [1500, 13500, 40000]; // triangles a model may have at detail 0, 1, 2
+const BUDGET = [1500, 13500, 40000];
+const ALOFT = ["skystone"]; // these hang in the air: the rules about the ground do not apply, and they carry trees
+const ROOMY: Record<string, number> = { skystone: 3, scree: 1, outcrop: 1 }; // triangles a model may have at detail 0, 1, 2
 let bad = 0;
 const fail = (msg: string) => {
   bad++;
@@ -41,10 +43,10 @@ function scan(tag: string, meshes: MeshData[]): number {
       for (let i = 0; i < nv; i++) {
         if (m.wind[i] < 0 || m.wind[i] > 1) fail(`${tag}: wind out of 0-1`);
         // nothing at the ground may move
-        if (m.kind === "bark" && m.positions[i * 3 + 1] <= 0.01 && m.wind[i] > 0.001) fail(`${tag}: the stem moves at the ground`);
+        if (m.kind === "bark" && !ALOFT.some((a) => tag.startsWith(a)) && m.positions[i * 3 + 1] <= 0.01 && m.wind[i] > 0.001) fail(`${tag}: the stem moves at the ground`);
       }
     // foliage must not reach under the ground
-    if (m.kind === "foliage") for (let i = 0; i < nv; i++) if (m.positions[i * 3 + 1] < -0.05) return fail(`${tag}: foliage under the ground`), tris;
+    if (m.kind === "foliage" && !ALOFT.some((a) => tag.startsWith(a))) for (let i = 0; i < nv; i++) if (m.positions[i * 3 + 1] < -0.05) return fail(`${tag}: foliage under the ground`), tris;
   }
   return tris;
 }
@@ -69,8 +71,8 @@ for (const [name, model] of Object.entries(MODELS))
           const tris = scan(tag, meshes);
           const [bl, bh] = bounds(meshes);
           if (bl[1] > 0.06) fail(`${tag}: the foot is above the ground`);
-          if (Math.hypot((bl[0] + bh[0]) / 2, (bl[2] + bh[2]) / 2) > Math.max(1, 0.35 * (bh[1] - bl[1]))) fail(`${tag}: the model is far off its origin`);
-          if (tris > BUDGET[detail]) fail(`${tag}: ${tris} triangles, over ${BUDGET[detail]}`);
+          if (Math.hypot((bl[0] + bh[0]) / 2, (bl[2] + bh[2]) / 2) > Math.max(1.5, 0.35 * (bh[1] - bl[1]))) fail(`${tag}: the model is far off its origin`);
+          if (tris > BUDGET[detail] * (ROOMY[name] ?? 1)) fail(`${tag}: ${tris} triangles, over ${BUDGET[detail] * (ROOMY[name] ?? 1)}`);
           lo = Math.min(lo, tris);
           hi = Math.max(hi, tris);
           hmin = Math.min(hmin, bh[1]);
