@@ -1,11 +1,11 @@
 // The concept models, by name. The rig looks a scene's instances up here.
 
 import type { Model } from "./types";
-import { alder, birch, fir, spruce } from "./tree";
+import { larch, alder, birch, fir, spruce } from "./tree";
 import { fern, log, shrub, snag, stump, bilberry, litter } from "./floor";
 import { outcrop, rock, scree, skystone, slab } from "./rock";
 import { deer } from "./creature";
-import { beech, maple, oak, poplar, willow } from "./crown";
+import { ancientOak, beech, maple, oak, pine, poplar, rowan, willow } from "./crown";
 
 export type { MeshData, MeshKind, Model, Params } from "./types";
 
@@ -19,6 +19,10 @@ export const MODELS: Record<string, Model> = {
   beech,
   willow,
   poplar,
+  rowan,
+  pine,
+  larch,
+  "ancient-oak": ancientOak,
   snag,
   log,
   stump,
@@ -35,4 +39,4 @@ export const MODELS: Record<string, Model> = {
 };
 
 /** The living trees among them, for a rig that wants to scatter a wood. */
-export const TREES = ["spruce", "fir", "birch", "alder", "oak", "maple", "beech", "willow", "poplar"];
+export const TREES = ["spruce", "fir", "birch", "alder", "oak", "maple", "beech", "willow", "poplar", "rowan", "pine", "larch"];
