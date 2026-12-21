@@ -104,6 +104,11 @@ stays put while the body passes over it: move the instance forward by the gait's
 | name | what | parameters |
 | --- | --- | --- |
 | `deer` | a red deer, 1.2 m at the shoulder | `sex` `"hind"`, `"stag"` (antlers) or `"fawn"` (small, spotted); `gait` `"stand"`, `"alert"`, `"graze"`, `"walk"`, `"trot"`, `"gallop"`; `phase` 0-1 |
+| `fox` | a red fox, 0.4 m at the shoulder: sharp face, big ears, dark legs, a brush with a white tip | `gait` `"stand"`, `"alert"`, `"graze"` (nose down), `"walk"`, `"trot"`, `"gallop"`, `"sit"`; `phase` 0-1 |
+| `hare` | a hare, 0.5 m long: round back, long folded hind legs, long black-tipped ears | `gait` `"stand"` (crouched), `"alert"` (up on its haunches), `"graze"`, `"walk"`, `"gallop"` (a bound to a phase of 0-1); `phase` |
+| `boar` | a wild boar, 0.9 m at its high shoulder: a wedge of a head carried low, a narrow rump | `gait` as the deer (`"graze"` roots); `phase`; `young` 1 for a striped piglet, a third the size |
+| `heron` | a grey heron, 0.95 m standing | `gait` `"stand"`, `"stalk"` (wading, neck out; two 0.3 m steps to a phase of 0-1), `"fly"` (a wingbeat to a phase; **the body is at the origin**, so place it in the air); `white` 1 for an egret |
+| `owl` | a tawny owl, 0.38 m | `gait` `"perch"` (feet at the origin: stand it on a branch or post), `"fly"` (as the heron); `look` -1 to 1 turns the head a quarter turn either way; `phase` |
 | `walker` | a person on foot, about 1.7 m: a long coat, and by seed a pack with a rolled blanket, a staff, a hat or a hood. Made to be told apart small and from behind. 400-940 triangles | `gait` `"stand"`, `"walk"` (1 m to a phase of 0-1), `"sit"` (on something `seat` metres high, 0.45); `phase` 0-1; `look` `"up"`, `"down"` or -1 to 1; `coat` `"red"`, `"blue"`, `"yellow"`, `"green"` or `"#rrggbb"`; `pack`, `staff`, `lantern` 1 or 0 (the flame is a second mesh of kind `emissive`); `head` `"hood"`, `"hat"`, `"bare"`; `height` in metres |
 
 `TREES` in `index.ts` lists the living trees. Saplings are trees at `age` under 0.1.

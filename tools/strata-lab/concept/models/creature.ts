@@ -5,7 +5,7 @@
 
 import { Mesh, type Limb, type V3, UP, along, clamp, cross, hex, lerp, mix, norm, rng, smooth, sub, tone, tube } from "./mesh";
 import { hash, num } from "./tree";
-import type { MeshData, Model } from "./types";
+import type { MeshData, Model, Params } from "./types";
 
 export type Ring = { c: V3; w: number; h: number; col?: V3 };
 
@@ -59,7 +59,7 @@ export function reach(a: [number, number], t: [number, number], l1: number, l2: 
   return { mid: [a[0] + (dx * u) / d + (bend * h * -dy) / d, a[1] + (dy * u) / d + (bend * h * dx) / d], end: [a[0] + dx, a[1] + dy] };
 }
 
-type Gait = { duty: number; stride: number; lift: number; off: [number, number, number, number]; bob: number; pitch: number; head: [number, number]; nose: number };
+type Gait = { duty: number; stride: number; lift: number; off: [number, number, number, number]; bob: number; pitch: number; head: [number, number]; nose: number; pivot?: [number, number]; drop?: number };
 // leg order: left hind, right hind, left fore, right fore
 const GAITS: Record<string, Gait> = {
   stand: { duty: 1, stride: 0, lift: 0, off: [0, 0, 0, 0], bob: 0, pitch: 0, head: [0.33, 0.46], nose: -0.3 },
@@ -68,26 +68,68 @@ const GAITS: Record<string, Gait> = {
   walk: { duty: 0.64, stride: 0.62, lift: 0.1, off: [0, 0.5, 0.25, 0.75], bob: 0.012, pitch: 0.01, head: [0.4, 0.38], nose: -0.35 },
   trot: { duty: 0.46, stride: 0.95, lift: 0.16, off: [0, 0.5, 0.5, 0], bob: 0.03, pitch: 0.015, head: [0.42, 0.48], nose: -0.3 },
   gallop: { duty: 0.3, stride: 1.5, lift: 0.3, off: [0, 0.12, 0.5, 0.62], bob: 0.1, pitch: 0.13, head: [0.47, 0.27], nose: -0.2 },
+  // on its haunches: the body turned up about the hips, which are down by the ground
+  sit: { duty: 1, stride: 0, lift: 0, off: [0, 0, 0, 0], bob: 0, pitch: 0.72, head: [0.3, 0.14], nose: -1.0, pivot: [-0.44, 0.98], drop: 0.5 },
 };
+
+/**
+ * A four-legged animal as a deer re-proportioned: the same skeleton and the same gaits, with the
+ * body, legs, neck, head, ears and tail scaled each on its own. All 1 is the deer.
+ */
+type Kind = {
+  deer?: boolean;
+  scale: number;
+  young?: number; // a young one's size over a grown one's
+  long: number; // body length
+  wide: number;
+  deep: number;
+  leg: number; // how high the belly is carried
+  hind?: number; // hind legs longer than fore (a hare)
+  limb: number; // leg thickness
+  neck: number; // how far the head is carried from the chest
+  neckThick: number;
+  head: number;
+  headW: number;
+  snout: number; // 1 a deer's fine muzzle; more is blunter
+  hump?: number; // a boar's high shoulder
+  rumpSize?: number; // and its narrow hindquarters
+  ear: number;
+  earW: number;
+  earOut?: number; // 0 upright, 1 out to the sides
+  earBack?: number; // laid back along the neck
+  tail: { len: number; fat?: number; bushy?: boolean; tip?: string; up?: Record<string, number> };
+  coat: [string, string];
+  belly: string;
+  bellyMix?: number;
+  rump: string;
+  dark: string;
+  gait?: string; // what it does if not told
+  poses?: Record<string, Partial<Gait>>;
+  pattern?: (a: number, c: V3, young: boolean) => V3; // round the body: 0 a side, a quarter the back
+  extra?: (o: { m: Mesh; H: (f: number, up?: number, z?: number) => V3; k: number; detail: number; young: boolean }) => void;
+};
+const DEER: Kind = { deer: true, scale: 1, long: 1, wide: 1, deep: 1, leg: 1, limb: 1, neck: 1, neckThick: 1, head: 1, headW: 1, snout: 1, ear: 1, earW: 1, tail: { len: 0.15 }, coat: ["#8a6548", "#745846"], belly: "#d9c2a0", rump: "#e6d7b6", dark: "#3a2c24" };
 
 /**
  * A deer. `sex` is "hind", "stag" (antlers, a heavier neck) or "fawn" (small, spotted); `gait` is
  * "stand", "alert", "graze", "walk", "trot" or "gallop"; `phase` runs 0 to 1 through a stride (or,
  * standing, through a slow look round). About 1.2 m at the shoulder, facing +x.
  */
-export const deer: Model = (seed, P): MeshData[] => {
+function quad(seed: number, P: Params, K: Kind): MeshData[] {
   const R = rng(seed),
     detail = clamp(Math.round(num(P, "detail", 1)), 0, 2),
-    sex = typeof P.sex === "string" ? P.sex : R() < 0.3 ? "stag" : "hind",
-    G = GAITS[typeof P.gait === "string" ? P.gait : "stand"] ?? GAITS.stand,
+    sex = K.deer ? (typeof P.sex === "string" ? P.sex : R() < 0.3 ? "stag" : "hind") : "adult",
+    young = !K.deer && Number(P.young) > 0,
+    gaitName = typeof P.gait === "string" && GAITS[P.gait] ? P.gait : (K.gait ?? "stand"),
+    G: Gait = { ...GAITS[gaitName], ...(K.poses?.[gaitName] ?? {}) },
     ph = ((num(P, "phase", R()) % 1) + 1) % 1,
-    k = (sex === "stag" ? 1.12 : sex === "fawn" ? 0.55 : 1) * (0.94 + 0.12 * R()),
+    k = K.scale * (young ? (K.young ?? 0.4) : 1) * (sex === "stag" ? 1.12 : sex === "fawn" ? 0.55 : 1) * (0.94 + 0.12 * R()),
     m = new Mesh("solid");
   const sides = [5, 8, 12][detail];
-  const coat = tone(mix(hex("#9b6a45"), hex("#7d5a44"), R()), 0.92 + 0.16 * R()),
-    belly = mix(coat, hex("#d9c2a0"), 0.6),
-    rump = hex("#e6d7b6"),
-    dark = mix(coat, hex("#3a2c24"), 0.6),
+  const coat = tone(mix(hex(K.coat[0]), hex(K.coat[1]), R()), 0.92 + 0.16 * R()),
+    belly = mix(coat, hex(K.belly), K.bellyMix ?? 0.6),
+    rump = hex(K.rump),
+    dark = mix(coat, hex(K.dark), 0.6),
     hoof = hex("#2a231e"),
     bone = hex("#cdbb96");
   const moving = G.stride > 0,
@@ -98,7 +140,12 @@ export const deer: Model = (seed, P): MeshData[] => {
   const cp = Math.cos(pitch),
     sp = Math.sin(pitch);
   /** Body space (x forward, y up, z to the left) to the model's, at the model's scale. */
-  const B = (x: number, y: number, z = 0): V3 => [(x * cp - (y - 1) * sp) * k, ((x * sp + (y - 1) * cp) + 1 + bob) * k, z * k];
+  const [pvx, pvy] = G.pivot ?? [0, 1],
+    drop = G.drop ?? 0,
+    // legs and body are scaled apart: below the belly line by `leg`, above it by `deep`
+    yMap = (y: number) => (y <= 0.78 ? y * K.leg : 0.78 * K.leg + (y - 0.78) * K.deep),
+    ls = yMap(0.98) / 0.98;
+  const B = (x: number, y: number, z = 0): V3 => [(pvx + (x - pvx) * cp - (y - pvy) * sp) * K.long * k, yMap(pvy + (x - pvx) * sp + (y - pvy) * cp + bob - drop) * k, z * K.wide * k];
 
   const shade = (c: V3) => (_i: number, a: number, own: V3) => {
     const under = smooth(0.6, 0.72, a) * smooth(0.9, 0.78, a);
@@ -115,13 +162,21 @@ export const deer: Model = (seed, P): MeshData[] => {
     { c: B(0.38, 0.97), w: 0.2, h: 0.29 },
     { c: B(0.54, 1.02), w: 0.15, h: 0.24 },
     { c: B(0.64, 1.06), w: 0.07, h: 0.13 },
-  ].map((r) => ({ ...r, w: r.w * k, h: r.h * k }));
-  loft(m, detail === 0 ? trunk.filter((_, i) => i % 2 === 0) : trunk, sides, UP, shade(coat), coat);
+  ].map((r, i) => {
+    // a high shoulder lifts the back there, and leaves the belly where it was; a narrow rump tapers behind
+    const hump = i >= 4 && i <= 7 ? (K.hump ?? 1) : 1,
+      rump = i <= 3 ? (K.rumpSize ?? 1) : 1,
+      h = r.h * K.deep * hump * rump * k;
+    return { ...r, c: [r.c[0], r.c[1] + (h - r.h * K.deep * k) * 0.9, r.c[2]] as V3, w: r.w * K.wide * rump * k, h };
+  });
+  const sh0 = shade(coat),
+    pat = K.pattern;
+  loft(m, detail === 0 ? trunk.filter((_, i) => i % 2 === 0) : trunk, sides, UP, pat ? (i, a, own) => pat(a, sh0(i, a, own), young) : sh0, coat);
 
   // the neck and head: where the head is says what the animal is doing
   const look = moving ? 0 : Math.sin(w2) * 0.5,
     nb: [number, number] = [0.52, 1.14],
-    hb: [number, number] = [nb[0] + G.head[0] + (moving ? 0.02 * Math.cos(2 * w2) : 0), nb[1] + G.head[1] + (moving ? 0.02 * Math.sin(2 * w2 + 1) : 0)],
+    hb: [number, number] = [nb[0] + G.head[0] * K.neck + (moving ? 0.02 * Math.cos(2 * w2) : 0), nb[1] + G.head[1] * K.neck + (moving ? 0.02 * Math.sin(2 * w2 + 1) : 0)],
     stag = sex === "stag",
     nw = stag ? 1.3 : 1;
   const neck: Ring[] = [];
@@ -130,11 +185,11 @@ export const deer: Model = (seed, P): MeshData[] => {
       // a curve that leaves the chest going forward and comes to the head from below
       cx = lerp(lerp(nb[0], nb[0] + 0.16, t), lerp(nb[0] + 0.16, hb[0], t), t),
       cy = lerp(lerp(nb[1], lerp(nb[1], hb[1], 0.35), t), lerp(lerp(nb[1], hb[1], 0.35), hb[1], t), t);
-    neck.push({ c: B(cx, cy, look * 0.1 * t * t), w: lerp(0.105, 0.062, t) * nw * k, h: lerp(0.17, 0.085, t) * nw * k, col: stag ? mix(coat, dark, 0.35 * (1 - t)) : undefined });
+    neck.push({ c: B(cx, cy, look * 0.1 * t * t), w: lerp(0.105, 0.062, t) * nw * K.neckThick * K.wide * k, h: lerp(0.17, 0.085, t) * nw * K.neckThick * K.deep * k, col: stag ? mix(coat, dark, 0.35 * (1 - t)) : undefined });
   }
   loft(m, neck, sides, [-0.5, 0.86, 0], shade(coat), coat);
   const hd: [number, number] = [Math.cos(G.nose), Math.sin(G.nose)],
-    H = (f: number, up = 0, z = 0): V3 => B(hb[0] + hd[0] * f - hd[1] * up, hb[1] + hd[1] * f + hd[0] * up, z + look * (0.1 + f * 0.5));
+    H = (f: number, up = 0, z = 0): V3 => B(hb[0] + (hd[0] * f - hd[1] * up) * K.head, hb[1] + (hd[1] * f + hd[0] * up) * K.head, (z + look * (0.1 + f * 0.5)) * K.head * K.headW);
   const head: Ring[] = [
     { c: H(-0.07, 0.01), w: 0.05, h: 0.06 },
     { c: H(0.0, 0.02), w: 0.075, h: 0.085 },
@@ -142,26 +197,32 @@ export const deer: Model = (seed, P): MeshData[] => {
     { c: H(0.2, -0.02), w: 0.045, h: 0.05 },
     { c: H(0.29, -0.03), w: 0.036, h: 0.04, col: mix(coat, dark, 0.4) },
     { c: H(0.32, -0.03), w: 0.022, h: 0.026, col: hoof },
-  ].map((r) => ({ ...r, w: r.w * k, h: r.h * k }));
+  ].map((r, i) => ({ ...r, w: r.w * K.head * K.headW * (i >= 3 ? K.snout : 1) * k, h: r.h * K.head * (i >= 3 ? K.snout : 1) * k }));
   loft(m, head, Math.max(5, sides - 2), [-hd[1], hd[0], 0], shade(coat), coat);
   // ears: forward when it listens, out to the sides when it feeds
   for (const sd of [-1, 1]) {
     const base = H(-0.02, 0.075, sd * 0.05),
-      out = G === GAITS.alert ? 0.25 : G === GAITS.gallop ? 0.2 : 0.75,
-      tip = along(base, norm(sub(H(-0.1, 0.3, sd * (0.1 + out * 0.25)), base)), 0.16 * k),
-      a = along(base, norm(sub(H(0.06, 0.1, sd * 0.06), base)), 0.035 * k),
-      b = along(base, norm(sub(H(-0.08, 0.1, sd * 0.06), base)), 0.035 * k),
+      out = K.earOut ?? (gaitName === "alert" ? 0.25 : gaitName === "gallop" ? 0.2 : 0.75),
+      tip = along(base, norm(sub(H(-0.1 - (K.earBack ?? 0), 0.3, sd * (0.1 + out * 0.25)), base)), 0.16 * K.ear * k),
+      a = along(base, norm(sub(H(0.06, 0.1, sd * 0.06), base)), 0.035 * K.earW * k),
+      b = along(base, norm(sub(H(-0.08, 0.1, sd * 0.06), base)), 0.035 * K.earW * k),
       n: V3 = [0.3, 0.3, sd],
       inner = mix(belly, hex("#d8a89a"), 0.4);
     m.tri(m.v(a, coat, norm(n), 0, 1), m.v(b, coat, norm(n), 0, 1), m.v(tip, dark, norm(n), 0, 1));
-    m.tri(m.v(a, inner, norm([1, 0.2, -sd * 0.3]), 0, 1), m.v(tip, inner, norm([1, 0.2, -sd * 0.3]), 0, 1), m.v(b, inner, norm([1, 0.2, -sd * 0.3]), 0, 1));
+    const inN = norm([1, 0.2, -sd * 0.3]),
+      clear = 0.004 * K.ear * k; // the inner face stands just clear of the outer, so the two do not fight
+    m.tri(m.v(along(a, inN, clear), inner, inN, 0, 1), m.v(along(tip, inN, clear), inner, inN, 0, 1), m.v(along(b, inN, clear), inner, inN, 0, 1));
   }
-  // the tail, pale underneath; it goes up when the animal runs
+  // the tail: a deer's is pale underneath and goes up when it runs; a fox's is a brush
   {
-    const up = G === GAITS.gallop ? 0.9 : G === GAITS.alert ? 0.4 : -0.7,
+    const T = K.tail,
+      up = T.up?.[gaitName] ?? T.up?.stand ?? (gaitName === "gallop" ? 0.9 : gaitName === "alert" ? 0.4 : -0.7),
       a = B(-0.74, 1.14),
-      b = along(a, [-Math.cos(up) * cp, Math.sin(up), 0], 0.15 * k);
-    loft(m, [{ c: a, w: 0.03 * k, h: 0.03 * k }, { c: lerp3(a, b, 0.5), w: 0.04 * k, h: 0.02 * k }, { c: b, w: 0.012 * k, h: 0.01 * k }], 5, [1, 0.2, 0], (_i, t) => (t > 0.5 ? rump : dark), dark);
+      b = along(a, [-Math.cos(up), Math.sin(up), 0], T.len * k),
+      f = (T.fat ?? 1) * k,
+      tip = hex(T.tip ?? "#ffffff");
+    if (T.bushy) loft(m, [{ c: a, w: 0.035 * k, h: 0.035 * k }, { c: lerp3(a, b, 0.3), w: 0.085 * f, h: 0.085 * f }, { c: lerp3(a, b, 0.7), w: 0.1 * f, h: 0.1 * f }, { c: lerp3(a, b, 0.92), w: 0.06 * f, h: 0.06 * f, col: tip }, { c: b, w: 0.015 * k, h: 0.015 * k, col: tip }], Math.max(5, sides - 3), [0.2, 1, 0], (_i, _t, own) => own, coat);
+    else loft(m, [{ c: a, w: 0.03 * f, h: 0.03 * f }, { c: lerp3(a, b, 0.5), w: 0.04 * f, h: 0.02 * f }, { c: b, w: 0.012 * f, h: 0.01 * f }], 5, [1, 0.2, 0], (_i, t) => (t > 0.5 ? rump : dark), dark);
   }
 
   // the legs: each foot is put where the stride has it, then the leg is solved to it
@@ -175,27 +236,29 @@ export const deer: Model = (seed, P): MeshData[] => {
     const p = (ph + leg.off) % 1,
       top3 = leg.hind ? B(-0.44, 0.98, leg.z) : B(0.4, 0.9, leg.z),
       top: [number, number] = [top3[0] / k, top3[1] / k],
-      x0 = (leg.hind ? -0.5 : 0.41) + (moving ? 0 : (hash(seed, li, 2) - 0.5) * 0.1 + (G === GAITS.graze && !leg.hind ? (leg.z > 0 ? 0.12 : -0.08) : 0)),
-      [l1, l2, l3] = leg.hind ? [0.3, 0.36, 0.43] : [0.25, 0.31, 0.37];
+      sitting = !!G.pivot,
+      x0 = sitting ? top[0] + (leg.hind ? 0.24 : 0.02) * K.long : (leg.hind ? -0.5 : 0.41) * K.long + (moving ? 0 : (hash(seed, li, 2) - 0.5) * 0.1 * K.long + (gaitName === "graze" && !leg.hind ? (leg.z > 0 ? 0.12 : -0.08) * K.long : 0)),
+      [l1, l2, l3] = (leg.hind ? [0.3, 0.36, 0.43] : [0.25, 0.31, 0.37]).map((l) => l * ls * (leg.hind ? (K.hind ?? 1) : 1)),
+      stride = G.stride * K.long;
     let fx = x0,
       fy = 0,
-      fold = leg.hind ? 0.12 : 0.02; // the cannon's lean: the foot ahead of the joint above it
+      fold = sitting && leg.hind ? 1.25 : leg.hind ? 0.12 : 0.02; // the cannon's lean: the foot ahead of the joint above it
     if (moving) {
-      if (p < G.duty) fx = x0 + G.stride * (0.5 - p / G.duty);
+      if (p < G.duty) fx = x0 + stride * (0.5 - p / G.duty);
       else {
         const s = (p - G.duty) / (1 - G.duty),
           e = s * s * (3 - 2 * s);
-        fx = x0 + G.stride * (-0.5 + e);
-        fy = G.lift * Math.sin(Math.PI * s) * (leg.hind ? 0.8 : 1);
+        fx = x0 + stride * (-0.5 + e);
+        fy = G.lift * ls * Math.sin(Math.PI * s) * (leg.hind ? 0.8 : 1);
         fold -= (leg.hind ? 0.8 : 1.15) * Math.sin(Math.PI * Math.min(1, s * 1.15)) * Math.min(1, G.lift / 0.16 + 0.3);
       }
-      fold += leg.hind ? 0.25 * ((fx - x0) / Math.max(0.3, G.stride)) : 0.15 * ((fx - x0) / Math.max(0.3, G.stride));
+      fold += leg.hind ? 0.25 * ((fx - x0) / Math.max(0.3 * K.long, stride)) : 0.15 * ((fx - x0) / Math.max(0.3 * K.long, stride));
     }
     const dir: [number, number] = [Math.sin(fold), -Math.cos(fold)],
       want: [number, number] = [fx - dir[0] * l3, fy + 0.0 - dir[1] * l3],
       r = reach(top, want, l1, l2, leg.hind ? 1 : -1),
       foot: [number, number] = [r.end[0] + dir[0] * l3, Math.max(0, r.end[1] + dir[1] * l3)],
-      J = (q: [number, number]): V3 => [q[0] * k, q[1] * k, leg.z * k],
+      J = (q: [number, number]): V3 => [q[0] * k, q[1] * k, leg.z * K.wide * k],
       between = (a: [number, number], b: [number, number], t: number): [number, number] => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
     const up = leg.hind ? [0.085, 0.15] : [0.065, 0.1],
       rings: Ring[] = [
@@ -209,7 +272,7 @@ export const deer: Model = (seed, P): MeshData[] => {
         { c: J(between(r.end, foot, 0.86)), w: 0.024, h: 0.03, col: dark },
         { c: J(between(r.end, foot, 0.93)), w: 0.027, h: 0.036, col: hoof },
         { c: J(foot), w: 0.024, h: 0.034, col: hoof },
-      ].map((q) => ({ ...q, w: q.w * k, h: q.h * k }));
+      ].map((q) => ({ ...q, w: q.w * K.limb * k, h: q.h * K.limb * k }));
     loft(m, detail === 0 ? rings.filter((_, i) => i % 2 === 1) : rings, Math.max(4, sides - 4), [1, 0, 0], (_i, _a, own) => own, coat);
   }
 
@@ -246,7 +309,220 @@ export const deer: Model = (seed, P): MeshData[] => {
       m.quad(m.v(along(c, [1, 0, 0], -s), spot, norm(n), 0, 1), m.v(along(c, UP, -s), spot, norm(n), 0, 1), m.v(along(c, [1, 0, 0], s), spot, norm(n), 0, 1), m.v(along(c, UP, s), spot, norm(n), 0, 1));
     }
   }
+  K.extra?.({ m, H, k, detail, young });
+  return [m.done()];
+}
+
+const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+
+/**
+ * A deer. `sex` is "hind", "stag" (antlers, a heavier neck) or "fawn" (small, spotted); `gait` is
+ * "stand", "alert", "graze", "walk", "trot" or "gallop"; `phase` runs 0 to 1 through a stride (or,
+ * standing, through a slow look round). About 1.2 m at the shoulder, facing +x.
+ */
+export const deer: Model = (seed, P) => quad(seed, P, DEER);
+
+// A red fox: long and low, a sharp face, big upright ears, black legs, and a brush with a white tip.
+const FOX: Kind = {
+  scale: 0.5,
+  long: 0.9,
+  wide: 0.78,
+  deep: 0.72,
+  leg: 0.58,
+  limb: 1.15,
+  neck: 0.6,
+  neckThick: 0.95,
+  head: 1,
+  headW: 1.3,
+  snout: 0.85,
+  ear: 2.1,
+  earW: 2.2,
+  earOut: 0.12,
+  tail: { len: 0.66, fat: 1.2, bushy: true, tip: "#f4efe4", up: { stand: -0.7, alert: -0.5, graze: -0.55, walk: -0.4, trot: -0.15, gallop: 0.1, sit: -0.1 } },
+  coat: ["#a55c36", "#8f4d2e"],
+  belly: "#efe8dc",
+  bellyMix: 0.85,
+  rump: "#a55c36",
+  dark: "#1c1714",
+  poses: { stand: { head: [0.36, 0.3], nose: -0.2 }, alert: { head: [0.3, 0.5], nose: -0.05 }, graze: { head: [0.42, -0.5], nose: -0.9 }, sit: { head: [0.3, 0.16], nose: -0.92 } },
+};
+/** A fox. `gait` "stand", "alert", "graze" (nose to the ground), "walk", "trot", "gallop" or "sit"; `phase` 0 to 1. About 0.4 m at the shoulder. */
+export const fox: Model = (seed, P) => quad(seed, P, FOX);
+
+/**
+ * A hare, about 0.5 m long. It is not a small deer, so it has a body of its own: a round back over
+ * long folded hind legs, short forelegs, a round head, long black-tipped ears, a white scut.
+ * `gait` is "stand" (crouched), "alert" (up on its haunches), "graze", or "walk" and "gallop"
+ * (bounds; `phase` 0 to 1 is one bound, from gathered to stretched out in the air and back).
+ */
+export const hare: Model = (seed, P): MeshData[] => {
+  const R = rng(seed + 77),
+    detail = clamp(Math.round(num(P, "detail", 1)), 0, 2),
+    sides = [6, 8, 12][detail],
+    g = typeof P.gait === "string" ? P.gait : "stand",
+    ph = ((num(P, "phase", 0) % 1) + 1) % 1,
+    k = 0.92 + 0.16 * R();
+  const coat = tone(mix(hex("#927b5c"), hex("#7c6a52"), R()), 0.94 + 0.12 * R()),
+    belly = hex("#e6dccb"),
+    dark = hex("#2a221c"),
+    white = hex("#f2ece0");
+  const m = new Mesh("solid");
+  const run = g === "gallop" || g === "walk",
+    amp = g === "walk" ? 0.45 : 1,
+    s = run ? 0.5 - 0.5 * Math.cos(ph * 6.283) : 0, // 0 gathered on the ground, 1 stretched out in the air
+    up = g === "alert" || g === "sit",
+    pitch = up ? 1.0 : run ? lerp(-0.2, 0.08, s) * amp : g === "graze" ? -0.1 : 0,
+    stretch = 1 + 0.22 * s * amp,
+    hip: [number, number] = [-0.1, 0.095 + (run ? 0.1 * amp * s : 0)],
+    cp = Math.cos(pitch),
+    sp = Math.sin(pitch);
+  const X2 = (u: number, v: number): [number, number] => [hip[0] + u * stretch * cp - v * sp, hip[1] + u * stretch * sp + v * cp],
+    V = (q: [number, number], z = 0): V3 => [q[0] * k, q[1] * k, z * k],
+    under = (c: V3) => (_i: number, a: number, own: V3) => mix(own ?? c, belly, smooth(0.6, 0.72, a) * smooth(0.9, 0.78, a) * 0.85);
+  const body: Ring[] = (
+    [
+      [-0.085, 0.0, 0.02, 0.025],
+      [-0.04, 0.02, 0.05, 0.06],
+      [0.05, 0.04, 0.056, 0.068],
+      [0.15, 0.03, 0.05, 0.06],
+      [0.23, 0.02, 0.042, 0.05],
+      [0.28, 0.03, 0.03, 0.036],
+    ] as number[][]
+  ).map(([u, v, w, h]) => ({ c: V(X2(u, v)), w: w * k, h: h * k }));
+  loft(m, body, sides, [-sp, cp, 0], under(coat), coat);
+  // the scut
+  {
+    const a = X2(-0.1, 0.005),
+      b = X2(-0.135, 0.03);
+    loft(m, [{ c: V(a), w: 0.012 * k, h: 0.012 * k }, { c: V([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), w: 0.022 * k, h: 0.022 * k }, { c: V(b), w: 0.01 * k, h: 0.01 * k }], 6, [-sp, cp, 0], (_i, a2) => (a2 > 0.05 && a2 < 0.45 ? dark : white), white);
+  }
+  // the head, and where it looks
+  const N = X2(0.28, 0.035),
+    hOff: [number, number] = up ? [0.025, 0.05] : g === "graze" ? [0.05, -0.045] : [0.04, 0.03],
+    hc: [number, number] = [N[0] + hOff[0], N[1] + hOff[1]],
+    na = up ? -0.08 : g === "graze" ? -0.9 : run ? 0.05 : -0.08,
+    hd: [number, number] = [Math.cos(na), Math.sin(na)],
+    hu: [number, number] = [-hd[1], hd[0]],
+    Hp = (f: number, u2 = 0, z = 0): V3 => V([hc[0] + hd[0] * f + hu[0] * u2, hc[1] + hd[1] * f + hu[1] * u2], z);
+  loft(
+    m,
+    [
+      { c: Hp(-0.04), w: 0.02, h: 0.022 },
+      { c: Hp(0), w: 0.03, h: 0.034 },
+      { c: Hp(0.035, -0.002), w: 0.026, h: 0.028 },
+      { c: Hp(0.062, -0.006), w: 0.016, h: 0.017 },
+      { c: Hp(0.076, -0.008), w: 0.007, h: 0.007, col: dark },
+    ].map((r) => ({ ...r, w: r.w * k, h: r.h * k })),
+    Math.max(6, sides - 2),
+    [hu[0], hu[1], 0],
+    under(coat),
+    coat,
+  );
+  if (detail > 0)
+    for (const sd of [-1, 1]) {
+      const c = Hp(0.012, 0.012, sd * 0.029),
+        e = 0.007 * k,
+        n: V3 = [0.2, 0.2, sd];
+      m.quad(m.v(along(c, [1, 0, 0], -e), dark, norm(n), 0, 1), m.v(along(c, UP, -e), dark, norm(n), 0, 1), m.v(along(c, [1, 0, 0], e), dark, norm(n), 0, 1), m.v(along(c, UP, e), dark, norm(n), 0, 1));
+    }
+  // the ears: up when it listens, laid back when it runs
+  const back = up ? 0.12 : g === "graze" ? 0.85 : run ? lerp(0.9, 1.3, s) : 0.45 + 0.2 * R();
+  for (const sd of [-1, 1]) {
+    const ea = na + Math.PI / 2 + back,
+      ed: [number, number] = [Math.cos(ea), Math.sin(ea)],
+      prof = [0.006, 0.012, 0.014, 0.011, 0.003],
+      rings: Ring[] = prof.map((h, i) => {
+        const t = i / (prof.length - 1),
+          q = Hp(-0.012, 0.03, sd * (0.016 + 0.014 * t * (up ? 1.6 : 1)));
+        return { c: [q[0] + ed[0] * 0.135 * t * k, q[1] + ed[1] * 0.135 * t * k, q[2]] as V3, w: 0.005 * k, h: h * k, col: t > 0.7 ? dark : mix(coat, hex("#c9a58f"), 0.25) };
+      });
+    loft(m, rings, 6, [ed[1], -ed[0], 0], (_i, _a, own) => own, coat);
+  }
+  // hind legs: the long foot is put down first, and the leg folded to it
+  for (const sd of [-1, 1]) {
+    const hj: [number, number] = X2(-0.01, -0.005),
+      gathered: [number, number] = [hj[0] + 0.17, 0.02],
+      out: [number, number] = [hj[0] - 0.21, hj[1] - 0.03],
+      heel: [number, number] = run ? [lerp(gathered[0], out[0], s), Math.max(0.02, lerp(gathered[1], out[1], s))] : [hip[0] - 0.005, 0.02],
+      fa = run ? lerp(0, 2.7, s) : 0,
+      toe: [number, number] = [heel[0] + Math.cos(fa) * 0.1, Math.max(0.008, heel[1] - 0.012 - Math.sin(fa) * 0.03)],
+      r = reach(hj, heel, 0.105, 0.115, 1),
+      z = sd * 0.05,
+      mid2 = (a: [number, number], b: [number, number], t: number): [number, number] => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+    loft(
+      m,
+      [
+        { c: V(mid2(hj, r.mid, -0.15), z * 0.8), w: 0.016, h: 0.028 },
+        { c: V(mid2(hj, r.mid, 0.25), z), w: 0.022, h: 0.04 },
+        { c: V(mid2(hj, r.mid, 0.7), z), w: 0.018, h: 0.028 },
+        { c: V(r.mid, z), w: 0.013, h: 0.018 },
+        { c: V(mid2(r.mid, r.end, 0.6), z), w: 0.01, h: 0.012 },
+        { c: V(r.end, z), w: 0.009, h: 0.01 },
+        { c: V(mid2(r.end, toe, 0.5), z), w: 0.009, h: 0.007 },
+        { c: V(toe, z), w: 0.008, h: 0.005, col: mix(coat, belly, 0.4) },
+      ].map((q) => ({ ...q, w: q.w * k, h: q.h * k })),
+      Math.max(5, sides - 3),
+      [1, 0, 0],
+      (_i, _a, own) => own,
+      coat,
+    );
+  }
+  // forelegs: short and straight
+  for (const sd of [-1, 1]) {
+    const sj: [number, number] = X2(0.235, -0.015),
+      paw: [number, number] = up ? [sj[0] + 0.045, sj[1] - 0.085] : run ? [sj[0] + lerp(-0.05, 0.12, s), Math.max(0.008, sj[1] + lerp(-0.11, -0.05, s))] : [sj[0] + 0.02 + sd * 0.012, 0.008],
+      r = reach(sj, paw, 0.06, 0.07, -1),
+      z = sd * 0.03;
+    loft(
+      m,
+      [
+        { c: V(sj, z), w: 0.013, h: 0.016 },
+        { c: V(r.mid, z), w: 0.01, h: 0.011 },
+        { c: V(r.end, z), w: 0.008, h: 0.008 },
+        { c: V([r.end[0] + 0.014, Math.max(0.006, r.end[1] - 0.004)], z), w: 0.007, h: 0.005 },
+      ].map((q) => ({ ...q, w: q.w * k, h: q.h * k })),
+      5,
+      [1, 0, 0],
+      (_i, _a, own) => own,
+      coat,
+    );
+  }
   return [m.done()];
 };
 
-const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+// A wild boar: a wedge. A huge head carried low with no neck to speak of, a high shoulder, a narrow
+// rump, short legs. The young are pale with stripes along them.
+const BOAR: Kind = {
+  scale: 1.02,
+  young: 0.36,
+  long: 0.95,
+  wide: 1.1,
+  deep: 1,
+  leg: 0.56,
+  limb: 1.5,
+  neck: 0.45,
+  neckThick: 1.55,
+  head: 1.75,
+  headW: 0.95,
+  snout: 1.2,
+  hump: 1.32,
+  rumpSize: 0.8,
+  ear: 0.75,
+  earW: 1.6,
+  earOut: 0.25,
+  tail: { len: 0.24, fat: 0.6, up: { stand: -1.2, gallop: 0.9 } },
+  coat: ["#4b4038", "#3a322c"],
+  belly: "#3a322c",
+  bellyMix: 0.5,
+  rump: "#3a322c",
+  dark: "#191512",
+  poses: { stand: { head: [0.45, -0.35], nose: -0.45 }, alert: { head: [0.48, -0.1], nose: -0.2 }, graze: { head: [0.42, -0.9], nose: -0.95 }, walk: { head: [0.45, -0.4], nose: -0.48 }, trot: { head: [0.47, -0.3], nose: -0.35 }, gallop: { head: [0.5, -0.2], nose: -0.22 } },
+  pattern: (a, c, young) => (young ? (a < 0.5 && Math.sin(a * 6.283 * 5) > 0.35 ? mix(hex("#b89468"), hex("#f0e2c0"), 0.75) : hex("#a07a50")) : c),
+  extra: ({ m, H, k, detail, young }) => {
+    if (young || detail === 0) return;
+    const ivory = hex("#e6dcc0");
+    for (const sd of [-1, 1]) tube(m, { p: [H(0.2, -0.03, sd * 0.035), H(0.235, 0.0, sd * 0.05), H(0.225, 0.05, sd * 0.055)], r: [0.012 * k, 0.009 * k, 0.003 * k], w: [0, 0, 0] }, 3, () => ivory, { open: 1 });
+  },
+};
+/** A wild boar. `gait` "stand", "alert", "graze" (rooting), "walk", "trot" or "gallop"; `phase` 0 to 1; `young` 1 for a striped piglet. About 0.9 m at the shoulder. */
+export const boar: Model = (seed, P) => quad(seed, P, BOAR);

@@ -4,7 +4,8 @@ import type { Model } from "./types";
 import { larch, alder, birch, fir, spruce } from "./tree";
 import { fern, log, shrub, snag, stump, bilberry, litter } from "./floor";
 import { outcrop, rock, scree, skystone, slab } from "./rock";
-import { deer } from "./creature";
+import { boar, deer, fox, hare } from "./creature";
+import { heron, owl } from "./bird";
 import { walker } from "./people";
 import { ancientOak, beech, maple, oak, pine, poplar, rowan, willow } from "./crown";
 
@@ -37,6 +38,11 @@ export const MODELS: Record<string, Model> = {
   scree,
   skystone,
   deer,
+  fox,
+  hare,
+  boar,
+  heron,
+  owl,
   walker,
 };
 
