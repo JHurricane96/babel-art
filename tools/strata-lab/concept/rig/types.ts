@@ -46,12 +46,25 @@ export interface Scene {
   world: { seed: number; n?: number };
   camera: { x: number; z: number; up: number; yaw: number; pitch: number; fov: number };
   /** The sun: azimuth (degrees, as camera yaw: 0 toward +z), elevation (degrees). */
-  sun: { azimuth: number; elevation: number; color?: string; intensity?: number };
-  sky?: { zenith?: string; horizon?: string; haze?: number };
+  sun: {
+    azimuth: number;
+    elevation: number;
+    color?: string;
+    intensity?: number;
+    /** How far shadows are cast (m, half the square they cover; default 1300): less is sharper. */
+    reach?: number;
+    /** Light scattered in the air, in shafts where a canopy breaks it (0, none, by default; 0.01 or
+     * so in a wood). */
+    shafts?: number;
+  };
+  /** `light` and `bounce`: how strong the sky's light is, and the colour the ground throws back. */
+  sky?: { zenith?: string; horizon?: string; haze?: number; light?: number; bounce?: string };
   /** Trees grown by the land's own rules round the camera (Vista's treeAtCell), out to `far` m,
    * none within `clear` m of the camera. `mixed`: a share of trees in woods made younger (poles and
-   * young trees among the grown), for stands of every age. */
-  trees?: { near?: number; far?: number; clear?: number; mixed?: number };
+   * young trees among the grown), for stands of every age. `wild` (0 to 1): woods as they grow when
+   * left alone: gaps where trees came down, younger trees in patches, a few dead and standing. `only`: every tree
+   * in woods of this one kind. */
+  trees?: { near?: number; far?: number; clear?: number; mixed?: number; wild?: number; only?: string };
   /** Tone mapping exposure (default 1.35). */
   exposure?: number;
   instances?: Instance[];

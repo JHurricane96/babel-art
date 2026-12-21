@@ -9,7 +9,11 @@ node tools/strata-lab/concept/rig/render.mjs tools/strata-lab/concept/scenes/val
 npx tsx tools/strata-lab/concept/rig/scan.ts [seed] [n]   # river valleys with high ground nearby
 ```
 
-A frame takes about 12 s here (most of it making the world); `VISTA_GL=gpu` uses a GPU.
+A frame takes 20 to 30 s here; scenes can be rendered side by side. `VISTA_GL=gpu` uses a GPU.
+
+**Read what it prints.** For each group, how many pixels of it show (the frame drawn again without
+it, and compared). `NOT SHOWING` means out of the frame or hidden: the first valley sent to the owner
+had neither its herd nor its walkers in it, and nobody had noticed.
 
 ## Who owns what
 
@@ -29,8 +33,11 @@ A frame takes about 12 s here (most of it making the world); `VISTA_GL=gpu` uses
   moves it). Metres, y up, foot at the origin, facing +x.
 - **Scene:** the world (seed, size), the camera (`x`, `z`, height `up` over the ground, `yaw` and
   `pitch` in degrees, vertical `fov`), the sun (`azimuth` as a yaw, `elevation`), the sky (zenith
-  and horizon colours, `haze`), `trees` (`near`, `far`, `clear` radii for Vista's trees),
-  `groups` placed by rule (`village`, `herd`, `flock`, `party`, `skystone`) and `instances` placed
+  and horizon colours, `haze`), `trees` (`near`, `far`, `clear` radii for Vista's trees;
+  `wild` 0 to 1, woods left to themselves: gaps, younger trees in patches, a few dead and standing;
+  `only`, one kind for every tree in a wood), the sun's `reach` (how far shadows are cast: less is
+  sharper) and `shafts` (light scattered in the air, about 0.014 in a wood),
+  `groups` placed by rule (`village`, `herd`, `flock`, `party`, `skystone`, `gap`, `floor`) and `instances` placed
   one by one (`model`, `x`, `z`, optional `y`, `scale`, `turn`, `lean`, `seed`, `params`, `tint`).
 
 Stand-ins today: conifer, broadleaf, birch, house, bridge, deer, person, skystone, bird, rock.

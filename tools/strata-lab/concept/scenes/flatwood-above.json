@@ -13,20 +13,25 @@
   "fov": 45
  },
  "sun": {
-  "azimuth": 200,
-  "elevation": 55,
+  "azimuth": 120,
+  "elevation": 42,
   "color": "#fff4e0",
-  "intensity": 3.0
+  "intensity": 4.4,
+  "reach": 500
  },
  "sky": {
-  "zenith": "#4f7fc8",
-  "horizon": "#cfe0ee",
-  "haze": 6e-05
+  "zenith": "#3b6db5",
+  "horizon": "#b9cfdf",
+  "haze": 0.00011,
+  "light": 1.5,
+  "bounce": "#8a7a4e"
  },
  "trees": {
   "near": 600,
   "far": 1400,
-  "clear": 4
+  "clear": 26,
+  "wild": 1,
+  "only": "spruce"
  },
  "groups": [
   {
@@ -35,5 +40,6 @@
    "z": 7500,
    "heading": 40
   }
- ]
+ ],
+ "exposure": 1.2
 }

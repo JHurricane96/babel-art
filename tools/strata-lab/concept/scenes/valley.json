@@ -7,26 +7,28 @@
  "camera": {
   "x": 81281,
   "z": 64094,
-  "up": 55,
+  "up": 4.6,
   "yaw": 118,
-  "pitch": -4,
-  "fov": 44
+  "pitch": -5,
+  "fov": 46
  },
  "sun": {
   "azimuth": 250,
   "elevation": 7,
-  "color": "#ffc68a",
-  "intensity": 3.4
+  "color": "#ffb877",
+  "intensity": 4.4
  },
  "sky": {
-  "zenith": "#3f6cb8",
-  "horizon": "#f3d2ad",
-  "haze": 3.6e-05
+  "zenith": "#27508f",
+  "horizon": "#d9925c",
+  "haze": 3.4e-05,
+  "light": 1.9
  },
  "trees": {
   "near": 1200,
   "far": 3200,
-  "clear": 70
+  "clear": 125,
+  "wild": 0.8
  },
  "groups": [
   {
@@ -39,25 +41,25 @@
   },
   {
    "kind": "herd",
-   "x": 81331,
-   "z": 63775,
-   "n": 9,
-   "radius": 25,
+   "x": 81321.7,
+   "z": 64091.6,
+   "n": 8,
+   "radius": 9,
    "seed": 5
   },
   {
    "kind": "party",
-   "x": 81330,
-   "z": 64075,
-   "heading": 110
+   "x": 81298.0,
+   "z": 64083.3,
+   "heading": 100
   },
   {
    "kind": "flock",
-   "x": 81425,
-   "z": 63894,
+   "x": 81445.3,
+   "z": 63955.7,
    "n": 9,
    "radius": 60,
-   "y": 90,
+   "y": 62,
    "heading": 100,
    "seed": 7
   },
