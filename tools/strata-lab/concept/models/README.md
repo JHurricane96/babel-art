@@ -52,6 +52,13 @@ Triangles are the range over ages and seeds (`studio/check.ts` prints them).
 | `birch` | silver birch: a white stem with black marks, limbs that rise and arch over, hanging twigs | to 26 m | 690-1,430 | 1,800-6,000 | 5,000-28,000 |
 | `alder` | alder: a dark straight stem (or a clump), limbs in tiers, dark round-leaved pads | to 25 m | 650-1,190 | 2,400-6,600 | 8,600-25,600 |
 
+**One species is not one tree copied.** A conifer's character comes from its seed: about a third of
+the older ones have a top that snapped (with a bough turned up in its place), died (a bare spike over
+the live crown) or forked; crowns run from full to thin, narrow to wide; boughs hang more or less;
+a few stems lean. So give a stand many seeds (sixteen or more), not six. A scene can also say it:
+`top` is `"whole"`, `"broken"`, `"dead"` or `"fork"`, and `vigour` runs 0.3 (thin) to 1 (full).
+In a stand (`crowd` high) the live crown sits high and the stem below keeps its dead boughs.
+
 And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangles, detail 2 at most 2,700.
 
 | name | what | its own parameters |
@@ -64,7 +71,9 @@ And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangle
 
 `TREES` in `index.ts` lists the living trees. Saplings are trees at `age` under 0.1.
 
-Detail 2 is for the dozen trees nearest the camera, detail 1 out to where a tree is a few hundred
+Detail 2 is for the trees within about 40 m of the camera (up to 40,000 triangles for an old fir; a
+bough there has side shoots and twigs, so it reads as needles). Detail 1 reads as a bough's outline
+from about 40 m out; nearer, its sheets look like big leaves. Detail 2 was first meant for the dozen trees nearest the camera, detail 1 out to where a tree is a few hundred
 pixels tall, detail 0 beyond. A model takes 1 to 20 ms to make.
 
 ## Tools

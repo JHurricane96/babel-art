@@ -151,6 +151,7 @@ function stemRings(H: number, detail: number, upTo: number): number[] {
 // ---------------------------------------------------------------- conifer foliage
 
 type Greens = { inner: V3; mid: V3; tip: V3 };
+const lerp3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 
 /**
  * A conifer bough: the limb's needles as a flat spray, widest a third of the way out and running
@@ -183,7 +184,8 @@ function spray(
 
   if (o.blades <= 0) {
     const us = [0, 0.3, 0.7];
-    let prev: number[] | null = null;
+    let prev: number[] | null = null,
+      prevP: [V3, V3] | null = null;
     for (const u of us) {
       const f = fr(s0 + (1 - s0) * u),
         w = wid(u),
@@ -194,11 +196,19 @@ function spray(
         rp = along(f.p, f.S, w, UP, -drop),
         mp = along(f.p, f.U, 0.02 * L);
       const row = [m.v(lp, ce, nrm(lp, along(UP, f.S, -0.6)), f.w + 0.1, opn(u)), m.v(mp, c, nrm(mp, UP), f.w, opn(u)), m.v(rp, ce, nrm(rp, along(UP, f.S, 0.6)), f.w + 0.1, opn(u))];
-      if (prev) {
+      if (prev && prevP) {
         m.quad(prev[0], prev[1], row[1], row[0]);
         m.quad(prev[1], prev[2], row[2], row[1]);
+        // a tooth on each edge, so the outline is a bough's and not a leaf's
+        for (const sd of [0, 1]) {
+          const a = prevP[sd],
+            b = sd ? rp : lp,
+            ap = along(lerp3(a, b, 0.5), f.S, (sd ? 1 : -1) * w * 0.5, UP, -drop * 0.7 - 0.05 * L, f.t, -0.04 * L);
+          m.tri(prev[sd * 2], row[sd * 2], m.v(ap, ce, nrm(ap, along(UP, f.S, sd ? 0.6 : -0.6)), clamp(f.w + 0.15), opn(u)));
+        }
       }
       prev = row;
+      prevP = [lp, rp];
     }
     const e = fr(1),
       tp = along(e.p, e.t, 0.05 * L),
@@ -226,26 +236,38 @@ function spray(
     }
     prev = row;
   }
-  // side shoots
-  for (let i = 0; i < nb; i++)
+  // side shoots, each a tapering blade with its twigs: the twigs hang in a spruce and lie level,
+  // to both sides, in a fir. Near the camera a bough has to read as needles, not as paper leaves.
+  const ns = clamp(Math.round((L * (1 - s0)) / 0.27), 4, 11);
+  for (let i = 0; i < ns; i++)
     for (const sd of [-1, 1]) {
-      const u = clamp((i + 0.25 + 0.5 * R()) / nb),
+      const u = clamp((i + 0.2 + 0.6 * R()) / ns),
         f = fr(s0 + (1 - s0) * u),
         ell = wid(u) * (0.8 + 0.4 * R()),
-        dr = o.droop * (0.6 + 0.8 * R()),
-        tip = along(f.p, f.t, 0.5 * ell, f.S, sd * ell * Math.cos(dr), UP, -ell * Math.sin(dr)),
+        dr = o.droop * (0.3 + 0.3 * R()),
+        tip = along(f.p, f.t, 0.55 * ell, f.S, sd * ell * Math.cos(dr), UP, -ell * Math.sin(dr)),
         ax = sub(tip, f.p),
-        m1 = along(f.p, ax, 0.42, f.t, 0.3 * ell),
-        m2 = along(f.p, ax, 0.52, f.t, -0.22 * ell),
-        face = norm(cross(sub(m1, f.p), ax)),
-        cb = jit(colAt(u * 0.55), R, 0.06),
-        cm = jit(colAt(0.5 + u * 0.25), R, 0.07),
-        ct = jit(o.c.tip, R, 0.07);
-      const b = m.v(f.p, cb, nrm(f.p, UP), f.w, opn(u) * 0.8),
-        t1 = m.v(m1, cm, nrm(m1, face), clamp(f.w + 0.08), opn(u)),
-        tt = m.v(tip, ct, nrm(tip, face), clamp(f.w + 0.15), o.open),
-        t2 = m.v(m2, cm, nrm(m2, face), clamp(f.w + 0.08), opn(u));
-      m.quad(b, t2, tt, t1);
+        axn = norm(ax),
+        perp = norm(cross(axn, f.U)),
+        bw = 0.05 * ell + 0.02,
+        cb = jit(colAt(u * 0.5), R, 0.06),
+        cm = jit(colAt(0.45 + u * 0.3), R, 0.07);
+      const b1 = m.v(along(f.p, f.t, -bw), cb, nrm(f.p, f.U), f.w, opn(u) * 0.8),
+        b2 = m.v(along(f.p, f.t, bw), cb, nrm(f.p, f.U), f.w, opn(u) * 0.8),
+        tt = m.v(tip, jit(o.c.tip, R, 0.07), nrm(tip, f.U), clamp(f.w + 0.15), o.open);
+      m.tri(b1, b2, tt);
+      const K = clamp(Math.round(ell / 0.19), 2, 4);
+      for (let k = 0; k < K; k++) {
+        const v = (k + 0.3 + 0.4 * R()) / K,
+          q = along(f.p, ax, v),
+          hw = (0.34 / K) * ell,
+          d2 = Math.min(1.45, o.droop * (0.9 + 0.5 * R()) + 0.05),
+          len = ell * (0.3 + 0.3 * R()) * (1 - 0.45 * v) + 0.04,
+          apex = along(q, perp, (k % 2 ? 1 : -1) * len * Math.cos(d2), UP, -len * Math.sin(d2), axn, 0.3 * len),
+          fa = norm(cross(axn, sub(apex, q))),
+          w = clamp(f.w + 0.08 + 0.07 * v);
+        m.tri(m.v(along(q, axn, -hw), cm, nrm(q, fa), w, opn(u)), m.v(along(q, axn, hw), cm, nrm(q, fa), w, opn(u)), m.v(apex, jit(mix(o.c.mid, o.c.tip, 0.7), R, 0.08), nrm(apex, fa), clamp(w + 0.1), o.open));
+      }
     }
   // the end shoot
   {
@@ -282,125 +304,255 @@ type Conifer = {
 
 function conifer(seed: number, P: Params, S: Conifer): MeshData[] {
   const R = rng(seed),
-    Rf = rng(seed * 7919 + 13);
+    Rf = rng(seed * 7919 + 13),
+    Rc = rng(seed * 104729 + 71);
   const age = clamp(num(P, "age", 0.6), 0.02, 1),
     crowd = clamp(num(P, "crowd", 0.3)),
     detail = clamp(Math.round(num(P, "detail", 1)), 0, 2);
+  // The tree's character, by seed unless the scene says: what has happened to its top, how full
+  // its crown is, how wide, how its boughs hang, whether it leans. One species in a stand is not
+  // one tree copied: this is where the difference comes from.
+  const cTop = Rc(),
+    cVig = Rc(),
+    cWide = Rc(),
+    cLean = Rc(),
+    cHang = Rc(),
+    cAt = Rc(),
+    old = smooth(0.25, 0.7, age);
+  const topKind = typeof P.top === "string" ? P.top : cTop < 0.1 * old ? "broken" : cTop < 0.2 * old ? "dead" : cTop < 0.32 * old ? "fork" : "whole",
+    vigour = clamp(num(P, "vigour", 1 - 0.6 * Math.pow(cVig, 2.2) * (0.35 + 0.65 * crowd)), 0.3, 1),
+    wide = lerp(0.8, 1.22, cWide),
+    hang = (cHang - 0.5) * 0.3;
   const H = S.height * growth(age) * (0.9 + 0.2 * R()),
     r0 = H * lerp(S.girth[0], S.girth[1], age) * (0.9 + 0.2 * R());
-  const st = stem(R, H, r0, { lean: S.lean * (0.3 + R()), wob: 0.004 + 0.006 * R(), taper: 1.05, sway: 0.16 });
+  const st = stem(R, H, r0, { lean: S.lean * (0.3 + R()) + (cLean > 0.85 ? 0.03 + 0.3 * (cLean - 0.85) : 0), wob: 0.004 + 0.006 * R(), taper: 1.05, sway: 0.16 });
   const bark = new Mesh("bark"),
     fol = new Mesh("foliage");
-  const leaf = hex(S.leaf),
+  const leaf = jit(hex(S.leaf), Rc, 0.05),
     greens: Greens = { inner: tone(leaf, 0.74), mid: leaf, tip: mix(leaf, hex(S.fresh), 0.55) };
-  const barkC = mix(hex(S.bark[0]), hex(S.bark[1]), smooth(0.2, 0.9, age));
+  const barkC = mix(hex(S.bark[0]), hex(S.bark[1]), smooth(0.2, 0.9, age)),
+    deadC = mix(barkC, hex("#8f8a7e"), 0.55);
 
-  const clear = clamp(lerp(S.clear[0], S.clear[1], crowd) * (0.3 + 0.7 * age) + (R() - 0.5) * 0.06, 0.02, 0.8),
-    reach = lerp(S.reach[0], S.reach[1], crowd) * (0.9 + 0.2 * R()) * lerp(1.3, 1, smooth(0, 0.5, age)),
+  const clear = clamp(lerp(S.clear[0], S.clear[1], crowd) * (0.45 + 0.55 * smooth(0.05, 0.6, age)) + (R() - 0.5) * 0.06, 0.02, 0.8),
+    reach = lerp(S.reach[0], S.reach[1], crowd) * (0.9 + 0.2 * R()) * lerp(1.3, 1, smooth(0, 0.5, age)) * wide,
     tiers = Math.round(lerp(10, 30, age) * S.tiers),
     az0 = R() * 6.283,
     asym = 0.08 + 0.2 * R() + 0.1 * crowd;
   const Rb = rng(seed + 5);
+  // where the stem ends (a snapped top), and where its living part ends (a dead top)
+  const tEnd = topKind === "broken" ? 0.6 + 0.24 * cAt : 1,
+    tLive = topKind === "dead" ? 0.7 + 0.18 * cAt : tEnd,
+    tFork = 0.5 + 0.25 * cAt;
+
   // the stem
   {
     const sides = [5, 7, 12][detail],
       look = barkLook(S.barkKind, seed, H, [0, 0, 0], sides),
-      sl = stemLimb(st, stemRings(H, detail, clear + 0.1));
-    tube(bark, sl, sides, (_i, k, p) => look.colour(mix(tone(barkC, 0.82), barkC, smooth(0, 0.12 * H, p[1])), k, p), {
-      lobes: (i) => (i <= 1 ? 0.2 : i === 2 ? 0.06 : 0),
-      open: 0.8,
-      relief: detail === 2 ? look.relief : undefined,
-    });
+      ts = stemRings(H, detail, clear + 0.1).filter((t) => t < tEnd - 0.01);
+    if (tEnd < 1) ts.push(tEnd);
+    const sl = stemLimb(st, ts),
+      yDead = tLive < tEnd ? tLive * H : Infinity,
+      wood = hex("#b89a72");
+    tube(
+      bark,
+      sl,
+      sides,
+      (_i, k, p) => {
+        const c = look.colour(mix(tone(barkC, 0.82), barkC, smooth(0, 0.12 * H, p[1])), k, p);
+        return p[1] > yDead ? mix(c, jit(deadC, Rb, 0.08), smooth(yDead, yDead + 0.05 * H, p[1])) : c;
+      },
+      {
+        lobes: (i) => (i <= 1 ? 0.2 : i === 2 ? 0.06 : 0),
+        open: 0.8,
+        relief: detail === 2 ? look.relief : undefined,
+        capColour: tEnd < 1 ? tone(wood, 0.7) : undefined,
+        capRim: tEnd < 1 ? wood : undefined,
+      },
+    );
+    if (tEnd < 1) {
+      // the break: splinters standing on the snapped end
+      const c = st.pos(tEnd),
+        rr = st.rad(tEnd),
+        n = detail === 0 ? 1 : 4;
+      for (let i = 0; i < n; i++) {
+        const a = Rb() * 6.283,
+          q = along(c, flat(a), rr * 0.6),
+          hh = rr * (1.5 + 3.5 * Rb());
+        tube(bark, { p: [along(q, UP, -rr * 0.3), along(q, UP, hh * 0.5), along(q, UP, hh)], r: [rr * 0.35, rr * 0.22, 0.004], w: [st.wind(tEnd), st.wind(tEnd), st.wind(tEnd)] }, 3, (ii) => (ii === 2 ? wood : tone(wood, 0.8)), { open: 1 });
+      }
+    }
   }
 
-  // near: every bough with its side shoots. Middle: every bough as one folded sheet, so the
-  // outline keeps its tiers. Far: every third tier, wide.
+  // near: every bough with its side shoots and their twigs. Middle: every bough as one toothed
+  // sheet, so the outline keeps its tiers. Far: every third tier, wide.
   const tStep = [3, 1, 1][detail],
     blades = [0, 0, 6][detail],
     half = S.half * [1.6, 1.05, 1][detail];
 
-  for (let j = 0; j < tiers; j++) {
-    const nbr = 5 + Math.floor(R() * 3),
-      tierAz = R() * 6.283,
-      keepTier = (tiers - 1 - j) % tStep === 0,
-      tierU = clamp((j + 0.35) / tiers),
-      tierT = clear + (0.965 - clear) * (1 - Math.pow(1 - tierU, 1.22));
-    const rim: { az: number; p: V3; L: number; w: number }[] = [];
-    for (let k = 0; k < nbr; k++) {
-      const u = clamp((j + 0.7 * R()) / tiers),
-        t = clear + (0.965 - clear) * (1 - Math.pow(1 - u, 1.22)),
-        az = tierAz + (k / nbr) * 6.283 + (R() - 0.5) * 0.5,
-        side = 1 + asym * Math.cos(az - az0),
-        L = Math.max(0.25, H * reach * S.shape(u, age) * (0.8 + 0.4 * R()) * side),
-        el = lerp(S.el[0], S.el[1], Math.pow(u, 0.8)) + (R() - 0.5) * 0.16,
-        gap = R() < 0.03 + 0.07 * age,
-        curl = (R() - 0.5) * 0.5;
-      const base = st.pos(t),
-        lb = branch(R, base, az, el, L, {
-          bend: S.bend * (1 - 0.6 * u),
-          tipUp: S.tipUp * (1 - 0.7 * u),
-          curl,
-          r0: Math.min(st.rad(t) * 0.5, 0.012 + L * 0.02),
-          r1: 0.006,
-          w0: st.wind(t),
-          flex: 0.75,
-          segs: detail === 0 ? 3 : 5,
-          floor: Math.min(0.35, 0.04 * H),
-        });
-      if (!keepTier) continue;
-      const q = at(lb, 0.66);
-      rim.push({ az, p: q.p, L, w: q.w });
-      if (gap || (detail === 0 && k % 2 === 1)) continue;
-      if (detail > 0) tube(bark, lb, detail === 2 ? 4 : 3, () => jit(tone(barkC, 0.85), Rb, 0.1), { open: 0.5 });
-      spray(fol, Rf, lb, 0.14, { half, blades, droop: S.droop * (1 - 0.5 * u), c: greens, axis: base, open: lerp(0.7, 1, u) });
-    }
-    // under the boughs of a tier, the older needles nearer the stem: a ragged skirt that closes the
-    // crown, so the stem is seen in glimpses and not as a pole with fins
-    if (rim.length >= 3) {
-      rim.sort((a, b) => a.az - b.az);
-      const c = st.pos(tierT + 0.012),
-        hub = fol.v(c, greens.inner, UP, st.wind(tierT), 0.3),
-        deep = S.droop * 0.25 + (tStep - 1) * 0.3,
-        ring: number[] = [];
-      for (let k = 0; k < rim.length; k++) {
-        const a = rim[k],
-          b = rim[(k + 1) % rim.length],
-          out = norm([a.p[0] - c[0], 0, a.p[2] - c[2]]),
-          pa = along(a.p, UP, -a.L * (0.06 + deep * 0.5)),
-          azm = a.az + (((b.az - a.az + 6.283) % 6.283) || 6.283) / 2,
-          rm = 0.36 * (a.L + b.L) * 0.5,
-          pm = along([c[0], Math.min(a.p[1], b.p[1]) - rm * (0.35 + deep), c[2]], flat(azm), rm);
-        ring.push(fol.v(pa, jit(mix(greens.inner, greens.mid, 0.45), Rf, 0.06), norm(along(mul(UP, 0.55), out, 0.6)), a.w, 0.55));
-        ring.push(fol.v(pm, jit(greens.inner, Rf, 0.06), norm(along(mul(UP, 0.4), flat(azm), 0.6)), a.w * 0.6, 0.4));
+  /** A crown on a stem (the tree's, or a second leader's): tiers of boughs from t0 to t1. */
+  const crownOn = (s: Stem, t0: number, t1: number, n: number, Lref: number, uMax: number, salt: number) => {
+    for (let j = 0; j < n; j++) {
+      const nbr = 5 + Math.floor(R() * 3),
+        tierAz = R() * 6.283,
+        keepTier = (n - 1 - j) % tStep === 0,
+        tierU = clamp((j + 0.35) / n),
+        tierT = t0 + (t1 * 0.965 - t0) * (1 - Math.pow(1 - tierU, 1.22));
+      const rim: { az: number; p: V3; L: number; w: number }[] = [];
+      for (let k = 0; k < nbr; k++) {
+        const u = clamp((j + 0.7 * R()) / n),
+          t = t0 + (t1 * 0.965 - t0) * (1 - Math.pow(1 - u, 1.22)),
+          az = tierAz + (k / nbr) * 6.283 + (R() - 0.5) * 0.5,
+          side = 1 + asym * Math.cos(az - az0),
+          L = Math.max(Math.min(0.25, 0.1 + 0.02 * H), Lref * S.shape(u * uMax, age) * (0.8 + 0.4 * R()) * side),
+          el = lerp(S.el[0], S.el[1], Math.pow(u * uMax, 0.8)) + (R() - 0.5) * 0.16 + hang * (1 - u),
+          gap = R() < 0.03 + 0.07 * age + 0.5 * (1 - vigour),
+          curl = (R() - 0.5) * 0.5;
+        const base = s.pos(t),
+          lb = branch(R, base, az, el, L, {
+            bend: S.bend * (1 - 0.6 * u),
+            tipUp: S.tipUp * (1 - 0.7 * u),
+            curl,
+            r0: Math.min(s.rad(t) * 0.5, 0.012 + L * 0.02),
+            r1: 0.006,
+            w0: s.wind(t),
+            flex: 0.75,
+            segs: detail === 0 ? 3 : 5,
+            floor: Math.min(0.35, 0.04 * H),
+          });
+        if (!keepTier) continue;
+        // the skirt is narrow low in the crown, where it is seen from below and where a wide one
+        // would shut out the sun
+        const q = at(lb, lerp(0.34, 0.66, smooth(0.1, 0.6, tierU)));
+        if (!gap) rim.push({ az, p: q.p, L, w: q.w });
+        if (gap || (detail === 0 && k % 2 === 1)) continue;
+        if (detail > 0) tube(bark, lb, detail === 2 ? 4 : 3, () => jit(tone(barkC, 0.85), Rb, 0.1), { open: 0.5 });
+        spray(fol, Rf, lb, 0.14, { half, blades, droop: S.droop * (1 - 0.5 * u), c: greens, axis: base, open: lerp(0.7, 1, u) });
       }
-      for (let k = 0; k < ring.length; k++) fol.tri(hub, ring[k], ring[(k + 1) % ring.length]);
+      // under the boughs of a tier, the older needles nearer the stem: a ragged skirt that closes
+      // the crown, so the stem is seen in glimpses and not as a pole with fins. A thin crown has
+      // fewer of them.
+      if (rim.length >= 3 && hash(seed + salt, j, 5) < (vigour - 0.35) / 0.45 && !(detail === 2 && j < 2)) {
+        rim.sort((a, b) => a.az - b.az);
+        const c = s.pos(tierT + 0.012),
+          hub = fol.v(c, greens.inner, UP, s.wind(tierT), 0.3),
+          deep = S.droop * 0.25 + (tStep - 1) * 0.3,
+          ring: number[] = [];
+        for (let k = 0; k < rim.length; k++) {
+          const a = rim[k],
+            b = rim[(k + 1) % rim.length],
+            out = norm([a.p[0] - c[0], 0, a.p[2] - c[2]]),
+            pa = along(a.p, UP, -a.L * (0.06 + deep * 0.5)),
+            azm = a.az + (((b.az - a.az + 6.283) % 6.283) || 6.283) / 2,
+            rm = 0.36 * (a.L + b.L) * 0.5,
+            pm = along([c[0], Math.min(a.p[1], b.p[1]) - rm * (0.35 + deep), c[2]], flat(azm), rm);
+          ring.push(fol.v(pa, jit(mix(greens.inner, greens.mid, 0.45), Rf, 0.06), norm(along(mul(UP, 0.55), out, 0.6)), a.w, 0.55));
+          ring.push(fol.v(pm, jit(greens.inner, Rf, 0.06), norm(along(mul(UP, 0.4), flat(azm), 0.6)), a.w * 0.6, 0.4));
+        }
+        for (let k = 0; k < ring.length; k++) fol.tri(hub, ring[k], ring[(k + 1) % ring.length]);
+        // its edge is ragged, in hanging points, so that close by it is foliage and not a sheet
+        if (detail > 0)
+          for (let k = 0; k < rim.length; k++) {
+            const a = rim[k],
+              b = rim[(k + 1) % rim.length],
+              azm = a.az + (((b.az - a.az + 6.283) % 6.283) || 6.283) / 2,
+              rm = 0.36 * (a.L + b.L) * 0.5;
+            for (const [i0, i1, az] of [[2 * k, 2 * k + 1, lerp(a.az, azm, 0.5)], [2 * k + 1, (2 * k + 2) % ring.length, azm + (azm - a.az) * 0.5]] as [number, number, number][]) {
+              const p0 = [fol.pos[ring[i0] * 3], fol.pos[ring[i0] * 3 + 1], fol.pos[ring[i0] * 3 + 2]] as V3,
+                p1 = [fol.pos[ring[i1] * 3], fol.pos[ring[i1] * 3 + 1], fol.pos[ring[i1] * 3 + 2]] as V3,
+                ap = along(lerp3(p0, p1, 0.5), flat(az), rm * (0.3 + 0.3 * Rf()), UP, -rm * (0.25 + 0.35 * Rf()) * (0.4 + S.droop));
+              fol.tri(ring[i0], ring[i1], fol.v(ap, jit(greens.mid, Rf, 0.07), norm(along(mul(UP, 0.5), flat(az), 0.6)), clamp(a.w + 0.1), 0.6));
+            }
+          }
+      }
     }
-  }
+  };
 
-  // the top: the leader in needles, and a ring of short shoots under it
-  {
-    const lead: Limb = { p: [st.pos(0.95), st.pos(0.98), along(st.pos(1), UP, 0.01 * H)], r: [0.02 * Math.sqrt(H), 0.014 * Math.sqrt(H), 0.004], w: [st.wind(0.95), st.wind(0.98), st.wind(1) + 0.05] };
+  /** The growing tip of a stem: the leader in needles over a ring of short shoots that reach up. */
+  const tipOn = (s: Stem) => {
+    const r = clamp(0.0035 * H, 0.012, 0.045),
+      lead: Limb = { p: [s.pos(0.95), s.pos(0.98), along(s.pos(1), UP, 0.008 * H)], r: [r, r * 0.7, 0.004], w: [s.wind(0.95), s.wind(0.98), clamp(s.wind(1) + 0.05)] };
     tube(fol, lead, 4, () => jit(greens.mid, Rf, 0.06), { open: 1 });
     const n = detail === 0 ? 3 : 5;
     for (let k = 0; k < n; k++) {
       const az = (k / n) * 6.283 + R() * 0.8,
-        t = 0.968 + 0.012 * R(),
-        base = st.pos(t),
-        lb = branch(R, base, az, 0.35 + 0.3 * R(), H * (0.014 + 0.01 * R()) + 0.12, { bend: -0.1, tipUp: 0.2, curl: 0, r0: 0.01, r1: 0.004, w0: st.wind(t), flex: 0.6, segs: 3 });
+        t = 0.962 + 0.014 * R(),
+        base = s.pos(t),
+        lb = branch(R, base, az, 0.7 + 0.3 * R(), clamp(0.02 * H, 0.14, 0.42) * (0.7 + 0.6 * R()), { bend: -0.1, tipUp: 0.25, curl: 0, r0: 0.008, r1: 0.004, w0: s.wind(t), flex: 0.6, segs: 3 });
       spray(fol, Rf, lb, 0.05, { half: 0.3, blades: 0, droop: 0.2, c: greens, axis: base, open: 1 });
+    }
+  };
+
+  /** A second leader: a bough that turned up and became a stem of its own. */
+  const leaderFrom = (t0: number, az: number, len: number, out: number): Stem => {
+    const b = st.pos(t0),
+      d = flat(az),
+      rb = st.rad(t0) * 0.6;
+    return {
+      H: len,
+      r0: rb,
+      pos: (t) => along(b, d, out * len * (1 - Math.exp(-4 * t)), UP, len * t),
+      rad: (t) => rb * Math.pow(Math.max(0, 1 - t), 1.05) + 0.008,
+      wind: (t) => clamp(st.wind(t0) + 0.3 * t * t),
+    };
+  };
+  const leaderStem = (s: Stem) => {
+    const n = detail === 0 ? 4 : 8,
+      l: Limb = { p: [], r: [], w: [] };
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * 0.96;
+      l.p.push(s.pos(t));
+      l.r.push(s.rad(t));
+      l.w.push(s.wind(t));
+    }
+    tube(bark, l, detail === 2 ? 6 : 4, () => jit(tone(barkC, 0.9), Rb, 0.08), { open: 0.6 });
+  };
+
+  const Lref = H * reach;
+  crownOn(st, clear, tLive, tiers, Lref, topKind === "broken" ? 0.78 : topKind === "dead" ? 0.88 : 1, 0);
+  if (topKind === "whole" || topKind === "fork") tipOn(st);
+  if (topKind === "fork") {
+    const s2 = leaderFrom(tFork, R() * 6.283, (1 - tFork) * H * (0.7 + 0.25 * R()), 0.16 + 0.12 * R());
+    leaderStem(s2);
+    crownOn(s2, 0.1, 1, Math.max(3, Math.round(tiers * (1 - tFork) * 0.8)), Lref * (1 - tFork) * 1.05, 1, 1);
+    tipOn(s2);
+  }
+  if (topKind === "broken") {
+    // a bough under the break has turned up to take the leader's place
+    const s2 = leaderFrom(tEnd - 0.04, R() * 6.283, H * (0.07 + 0.07 * R()), 0.22);
+    leaderStem(s2);
+    crownOn(s2, 0.1, 1, Math.max(4, Math.round(tiers * 0.2)), Lref * 0.34, 1, 2);
+    tipOn(s2);
+  }
+  if (topKind === "dead" && detail > 0) {
+    // the dead top keeps the stubs of its boughs
+    const n = Math.round((1 - tLive) * H * 1.1) + 3;
+    for (let i = 0; i < n; i++) {
+      const t = lerp(tLive, 0.97, R()),
+        base = st.pos(t),
+        L = Lref * S.shape(0.85, age) * (0.4 + 1.2 * R()) * (1.2 - t),
+        lb = branch(R, base, R() * 6.283, 0.1 + (R() - 0.5) * 0.5, Math.max(0.2, L), { bend: -0.2 * R(), tipUp: 0, curl: (R() - 0.5) * 0.6, r0: Math.min(st.rad(t) * 0.4, 0.03), r1: 0.006, w0: st.wind(t), flex: 0.1, segs: 3 });
+      tube(bark, lb, 3, () => jit(deadC, Rb, 0.1), { open: 1 });
     }
   }
 
-  // below the crown, a tree in a stand keeps the stubs of the boughs it has shed
-  if (detail > 0 && clear > 0.16 && age > 0.3) {
-    const n = Math.round(clear * H * 0.5 * (0.5 + crowd));
-    const grey = mix(barkC, hex("#8a8478"), 0.5);
+  // below the crown, a tree in a stand keeps the boughs it has shaded out: bare, grey, longer
+  // toward the crown, short stubs low down
+  if (detail > 0 && clear > 0.12 && age > 0.15) {
+    const n = Math.min(40, Math.round((clear - 0.06) * H * 1.7 * (0.4 + crowd)));
     for (let i = 0; i < n; i++) {
-      const t = lerp(0.07, clear, Math.pow(R(), 0.7)),
+      const f = Math.pow(R(), 0.6),
+        t = lerp(0.06, clear, f),
         base = st.pos(t),
-        L = (0.3 + 1.9 * R() * (t / clear)) * Math.min(1, H / 20),
-        lb = branch(R, base, R() * 6.283, -0.05 + (R() - 0.5) * 0.4, L, { bend: -0.25 * R(), tipUp: 0, curl: (R() - 0.5) * 0.6, r0: Math.min(st.rad(t) * 0.3, 0.02 + L * 0.012), r1: 0.012, w0: st.wind(t), flex: 0.08, segs: 3, floor: 0.3 });
-      tube(bark, lb, 3, () => jit(grey, Rb, 0.12), { open: 0.7 });
+        L = Math.max(0.25, Lref * S.shape(0, age) * lerp(0.06, 0.7, Math.pow(f, 2)) * (0.5 + 0.8 * R())),
+        az = R() * 6.283,
+        lb = branch(R, base, az, S.el[0] * 0.7 * f + (R() - 0.5) * 0.4, L, { bend: S.bend * 0.8 * R(), tipUp: 0, curl: (R() - 0.5) * 0.6, r0: Math.min(st.rad(t) * 0.3, 0.018 + L * 0.014), r1: 0.008, w0: st.wind(t), flex: 0.08, segs: 4, floor: 0.3 });
+      tube(bark, lb, 3, () => jit(deadC, Rb, 0.12), { open: 0.7 });
+      const twigs = L > 1 ? 2 + Math.floor(R() * 3) : 0;
+      for (let k = 0; k < twigs; k++) {
+        const q = at(lb, 0.35 + 0.6 * R()),
+          tw = branch(R, q.p, az + (R() < 0.5 ? -1 : 1) * (0.7 + 0.5 * R()), -0.5 * R(), L * (0.15 + 0.2 * R()), { bend: -0.3, tipUp: 0, curl: 0, r0: 0.008, r1: 0.003, w0: q.w, flex: 0.05, segs: 2, floor: 0.3 });
+        if (detail === 2) tube(bark, tw, 3, () => jit(deadC, Rb, 0.12), { open: 0.8 });
+      }
     }
   }
   return [bark.done(detail === 2), fol.done()];
@@ -689,7 +841,7 @@ const SPRUCE: Conifer = {
   droop: 0.95,
   leaf: "#24402f",
   fresh: "#4d7040",
-  bark: ["#6e4c3a", "#5a4840"],
+  bark: ["#6a5345", "#5c5048"],
   lean: 0.015,
   tiers: 1,
   barkKind: "plates",

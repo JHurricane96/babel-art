@@ -58,7 +58,9 @@ if (VIEW === "row") {
   let tallest = 0;
   for (const name of NAMES)
     for (const [i, age] of AGES.entries()) {
-      const ms = make(name, SEED + i * 17, { age, crowd: CROWD, detail: DETAIL });
+      const tops = opt("tops", "").split(",").filter(Boolean),
+        extra: Record<string, string> = tops.length ? { top: tops[i % tops.length] } : {};
+      const ms = make(name, SEED + i * 17, { age, crowd: CROWD, detail: DETAIL, ...extra });
       const [lo, hi] = bounds(ms);
       x += -lo[0] + gap * 0.5;
       insts.push({ meshes: ms, x, y: ground(x, 0), z: 0, scale: 1, turn: 0 });

@@ -110,6 +110,28 @@ export class Mesh {
         }
       }
     }
+    // every triangle is wound to face the way its normals point, so a renderer that tells front
+    // from back by winding (and turns the normal round on backs) agrees with the model
+    for (let t = 0; t < this.idx.length; t += 3) {
+      const a = this.idx[t] * 3,
+        b = this.idx[t + 1] * 3,
+        c = this.idx[t + 2] * 3;
+      const ux = this.pos[b] - this.pos[a],
+        uy = this.pos[b + 1] - this.pos[a + 1],
+        uz = this.pos[b + 2] - this.pos[a + 2],
+        vx = this.pos[c] - this.pos[a],
+        vy = this.pos[c + 1] - this.pos[a + 1],
+        vz = this.pos[c + 2] - this.pos[a + 2];
+      const gx = uy * vz - uz * vy,
+        gy = uz * vx - ux * vz,
+        gz = ux * vy - uy * vx;
+      const d = gx * (this.nor[a] + this.nor[b] + this.nor[c]) + gy * (this.nor[a + 1] + this.nor[b + 1] + this.nor[c + 1]) + gz * (this.nor[a + 2] + this.nor[b + 2] + this.nor[c + 2]);
+      if (d < 0) {
+        const k = this.idx[t + 1];
+        this.idx[t + 1] = this.idx[t + 2];
+        this.idx[t + 2] = k;
+      }
+    }
     return {
       positions: new Float32Array(this.pos),
       colors: new Float32Array(this.col),

@@ -8,7 +8,7 @@
 import { MODELS, type MeshData } from "../index";
 import { bounds } from "../mesh";
 
-const BUDGET = [1500, 9000, 32000]; // triangles a model may have at detail 0, 1, 2
+const BUDGET = [1500, 13500, 40000]; // triangles a model may have at detail 0, 1, 2
 let bad = 0;
 const fail = (msg: string) => {
   bad++;
@@ -59,7 +59,7 @@ for (const [name, model] of Object.entries(MODELS))
       n = 0;
     for (const age of [0.05, 0.3, 0.6, 1])
       for (const crowd of [0, 0.8])
-        for (const seed of [1, 2, 3]) {
+        for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
           const t0 = performance.now();
           const r = model(seed, { age, crowd, detail });
           ms += performance.now() - t0;
