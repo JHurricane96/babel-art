@@ -1,0 +1,119 @@
+// Looking a day's land over by arithmetic, nothing drawn: what a view from a place is like, and whether a scene could be
+// staged in it. (concept/views.ts counts a day's; the page finds the places it shows.) World metres: x east, z north; an
+// azimuth is radians from north toward east.
+import { KIND } from "../vista/common";
+import { G, biomeAt, ground, groundKind } from "../vista/land";
+
+export const RAYS = 36,
+  /** Rays in a view: 70 degrees. */
+  WIDE = 7,
+  /** The eye's height (m). */
+  UP = 4;
+const DIST: number[] = [];
+for (let d = 4; d < 12000; d *= 1.12) DIST.push(d);
+
+/** Shares: land in the face, ground seen well below; ridges seen one behind another; how far (m); the skyline's height (degrees). */
+export interface View {
+  face: number;
+  below: number;
+  ridges: number;
+  far: number;
+  sky: number;
+}
+/** One line of sight over land whose height is `at`. */
+export function look(at: (x: number, z: number) => number, x: number, z: number, az: number, reach = 12000): View {
+  const eye = at(x, z) + UP,
+    s = Math.sin(az),
+    c = Math.cos(az);
+  let top = -Infinity,
+    face = 0,
+    below = 0,
+    ridges = 0,
+    far = 0,
+    hidden = 0;
+  for (const d of DIST) {
+    if (d > reach) break;
+    const h = at(x + s * d, z + c * d),
+      a = (h - eye) / d;
+    if (a > top) {
+      if (hidden > 0.12 * d) ridges++;
+      hidden = 0;
+      if (d < 60 && a > 0.05) face = 1;
+      if (d > 90 && d < 900 && eye - h > 18) below = 1;
+      top = a;
+      far = d;
+    } else hidden += d * 0.12;
+  }
+  return { face, below, ridges, far, sky: (Math.atan(top) * 180) / Math.PI };
+}
+export const mean = (r: View[]): View => {
+  const m = (k: keyof View) => r.reduce((a, x) => a + x[k], 0) / r.length;
+  return { face: m("face"), below: m("below"), ridges: m("ridges"), far: m("far"), sky: m("sky") };
+};
+/** The views round a place, one every 20 degrees, with the azimuth each looks along. */
+export function round(x: number, z: number): { az: number; v: View }[] {
+  const rays = Array.from({ length: RAYS }, (_, i) => look(ground, x, z, (i * 2 * Math.PI) / RAYS));
+  return Array.from({ length: RAYS / 2 }, (_, j) => ({ az: ((2 * j + 3) * 2 * Math.PI) / RAYS, v: mean(Array.from({ length: WIDE }, (_, k) => rays[(2 * j + k) % RAYS])) }));
+}
+/** A view with a scene's bones: open before you, land well below over a good part of it, and depth. */
+export const grand = (v: View) => v.face < 0.15 && v.below >= 0.55 && v.ridges >= 1 && v.far > 1200 && v.sky < 14,
+  /** With less: open, some depth. */
+  fair = (v: View) => v.face < 0.15 && v.ridges >= 0.8 && v.far > 1000 && v.sky < 14,
+  score = (v: View) => v.below + 0.35 * Math.min(4, v.ridges) + 0.05 * Math.min(12, v.far / 1000) - v.face * 2;
+/** Could a scene be put into this view? Grass to stand on, nearly level round the camera, and before it ground that a
+ * herd could come up: nowhere too steep for 220 m, dry, and a valley to come out of. */
+export function stage(x: number, z: number, az: number) {
+  const h0 = ground(x, z),
+    s = Math.sin(az),
+    c = Math.cos(az);
+  for (let i = 0; i < 8; i++) if (Math.abs(ground(x + 16 * Math.cos(i * 0.785), z + 16 * Math.sin(i * 0.785)) - h0) > 4.5) return false;
+  let last = h0,
+    low = 0,
+    grass = 0;
+  for (let d = 10; d <= 220; d += 10) {
+    const px = x + s * d,
+      pz = z + c * d,
+      h = ground(px, pz);
+    if (G.level > h || Math.abs(h - last) > 5) return false;
+    const k = groundKind(px, pz, h, Math.abs(h - last) / 10, biomeAt(px, pz))[0];
+    if (k === KIND.GRASS || k === KIND.ALPINE || k === KIND.PATH) grass++;
+    last = h;
+    low = Math.max(low, h0 - h);
+  }
+  return grass >= 16 && low > 14;
+}
+/** A place with something to see: where, which way to look, what grows there, and whether a scene can be staged. */
+export interface Spot {
+  /** Metres along the day's walk. */
+  at: number;
+  x: number;
+  z: number;
+  az: number;
+  staged: boolean;
+  biome: number;
+  score: number;
+}
+/** The best places along a walk (`point` gives where it is `s` metres along), each at least `apart` metres from the next. */
+export function spots(point: (s: number) => [number, number], total: number, step = 400, apart = 3500): Spot[] {
+  const all: Spot[] = [];
+  for (let s = 0; s < total; s += step) {
+    const [x0, z0] = point(s),
+      [x1, z1] = point(Math.min(total, s + 20)),
+      l = Math.hypot(x1 - x0, z1 - z0) || 1;
+    for (const off of [0, -90, 90]) {
+      const x = x0 - ((z1 - z0) / l) * off,
+        z = z0 + ((x1 - x0) / l) * off;
+      const h = ground(x, z);
+      if (G.level > h) continue;
+      for (const { az, v } of round(x, z)) {
+        if (!grand(v)) continue;
+        const staged = stage(x, z, az);
+        all.push({ at: s, x, z, az, staged, biome: biomeAt(x, z), score: score(v) + (staged ? 1.5 : 0) + (v.sky > 2.5 && v.sky < 12 ? 0.9 : 0) });
+      }
+    }
+  }
+  all.sort((a, b) => b.score - a.score);
+  const kept: Spot[] = [];
+  for (const o of all) if (kept.length < 12 && kept.every((k) => Math.abs(k.at - o.at) >= apart)) kept.push(o);
+  return kept.sort((a, b) => a.at - b.at);
+}

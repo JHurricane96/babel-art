@@ -1,6 +1,13 @@
 # Strata: Vista in paint
 
-_Proposed 2026-12-22, for the owner's word. Linked from the [roadmap](strata-roadmap.md)._
+_Proposed 2026-12-22. The owner said yes to stage 1 the same day, and that the artist moves from sprites to painted assets.
+Linked from the [roadmap](strata-roadmap.md)._
+
+**Where it stands: stage 1, a first version is up** ([`painted/`](../tools/strata-lab/painted/), preview at
+https://claude.ai/artifact/2R3P1jRZiPfXCqvc9zxv94). It finds the day's best places by itself, lights each for what lies before you, and draws
+it live: 87 frames a second on four screens on the cloud card (60 was asked). The artist's first five trees
+(oak, pine, spruce, birch, acacia) are in, and rivers wind. Still short of the film: the other seventeen kinds of tree are stand-ins, and
+nobody is there yet.
 
 The owner chose the painted style (2026-12-22: "I think we should go with painted, the film looks great") and asked for a
 roadmap to bring it to Vista: the live page, a new generated world every day, looking like the films. Their worry: "these
@@ -77,12 +84,13 @@ Stage 5 is the hard one, so its first part (the survey and the recipe form) runs
 
 ## Decisions for the owner
 
-1. **The stages and their order:** agreed?
+1. **The smear:** the owner told the concept session they are "more interested in smears that actually look like deforming rather
+   than just trails"; the storm and the river hunt filmed that way are with them.
 2. **30 frames a second instead of 60?** The roadmap says 60 on a Radeon 780M. Painted on four screens that is out of reach there: the
    estimate is 25 to 44, drawn at 0.7. The films are 30 a second. Proposed: 30, held steady; or a stronger mini PC (Radeon
    8060S class) for 60.
-3. **The sprites go** once the painted page is ready: agreed?
-4. **The artist's work turns from sprites to 3D trees:** they wait for the owner's own word before changing role.
+
+Decided 2026-12-22: stage 1 goes ahead; sprite work stops, and the artist makes the painted assets, trees first.
 
 ## Risks
 
