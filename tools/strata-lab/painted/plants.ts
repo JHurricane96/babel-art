@@ -265,9 +265,9 @@ export class Wood {
  * and no edge walks along with us; tiles of `size` m with `per` tufts, blades to a tuft, pieces to a blade. The fewer reach the further. */
 interface Ring { near: number; to: number; size: number; per: number; blades: number; seg: number; wide: number; tall: number }
 const RINGS: Ring[] = [
-  { near: 11, to: 36, size: 4, per: 130, blades: 14, seg: 4, wide: 0.32, tall: 0.6 },
-  { near: 30, to: 96, size: 8, per: 150, blades: 8, seg: 3, wide: 0.5, tall: 0.62 },
-  { near: 70, to: 235, size: 24, per: 200, blades: 6, seg: 2, wide: 1.2, tall: 0.66 },
+  { near: 11, to: 36, size: 4, per: 118, blades: 14, seg: 4, wide: 0.32, tall: 0.6 },
+  { near: 30, to: 96, size: 8, per: 125, blades: 8, seg: 3, wide: 0.5, tall: 0.62 },
+  { near: 70, to: 235, size: 24, per: 160, blades: 6, seg: 2, wide: 1.2, tall: 0.66 },
 ];
 /** How dark a blade is at its foot and how light at its tip, of the colour of its ground: so chosen that a meadow is as light as its ground alone
  * would be; less so where it stands thin, and its feet would be seen (`walk.mjs grass` says how far off that is). */

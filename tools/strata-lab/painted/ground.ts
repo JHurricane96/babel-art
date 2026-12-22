@@ -7,7 +7,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { ROCKS } from "../../../engine/strata/world2d";
 import { GRIDS, type GridSpec, KIND } from "../vista/common";
 import { AIR, GUST } from "../concept/stage/wind";
-import { WADE } from "./wade";
+import { STEPS, WADE } from "./wade";
 
 const lin = (h: string) => new THREE.Color(h); // (three's colours are linear once parsed)
 const mix = (a: string, b: string, t: number) => lin(a).lerp(lin(b), t);
@@ -59,6 +59,8 @@ function rockTable() {
   t.needsUpdate = true;
   return t;
 }
+/** The largest patch (m): the whole world and more. */
+const ROOT = 131072;
 /** One laying of a grid: its numbers, and the same on the card. */
 export interface Laid {
   spec: GridSpec;
@@ -68,6 +70,9 @@ export interface Laid {
   tex: [THREE.DataTexture, THREE.DataTexture, THREE.DataTexture];
   /** Of its squares of 32 x 32 cells, which have water in them. */
   pools: Uint8Array;
+  /** How wrong its shape is with fewer points (wade.ts, `coarser`), for the whole grid; and the worst of the last. */
+  off: Float32Array[];
+  most: number;
 }
 /** The three grids. The fine and the middle one are laid anew as the walk goes on: each has a second laying, filled band by band
  * while the first is drawn, and then the two change places. */
@@ -90,7 +95,7 @@ export class Grids {
           heights = new Float32Array(N),
           nrm = new Uint8Array(N * 4),
           kinds = new Uint8Array(N * 2);
-        return { spec: { ...g }, heights, kinds, nrm, pools: new Uint8Array((g.n / 32) ** 2), tex: [make(heights, g.n, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter), make(nrm, g.n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter), make(kinds, g.n, THREE.RGFormat, THREE.UnsignedByteType, THREE.NearestFilter)] };
+        return { spec: { ...g }, heights, kinds, nrm, pools: new Uint8Array((g.n / 32) ** 2), off: STEPS.map((k) => new Float32Array((g.n / (32 * k)) * (g.n / Math.min(32 * k, 128)))), most: 0, tex: [make(heights, g.n, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter), make(nrm, g.n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter), make(kinds, g.n, THREE.RGFormat, THREE.UnsignedByteType, THREE.NearestFilter)] };
       };
     this.now = GRIDS.map(lay);
     this.next = [lay(GRIDS[0]), lay(GRIDS[1]), null];
@@ -101,10 +106,11 @@ export class Grids {
   /** The laying being filled for a grid (the far one, the whole world, has only one). */
   back = (gi: number) => this.next[gi] ?? this.now[gi];
   /** A band a worker made goes into it, and straight on to the card. `only`: just its heights (0), slopes (1) or kinds (2), to spread it over frames. */
-  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array }, only?: number) {
+  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array; off?: Float32Array[] }, only?: number) {
     const l = this.back(gi),
       n = l.spec.n,
       gl = this.gl;
+    if (only !== 1 && only !== 2) b.off?.forEach((o, i) => l.off[i].set(o, (r0 / Math.min(32 * STEPS[i], 128)) * (n / (32 * STEPS[i]))));
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -128,9 +134,75 @@ export class Grids {
     const b = this.next[gi];
     if (b) (this.next[gi] = this.now[gi]), (this.now[gi] = b);
     this.now[gi].spec = { ...spec };
+    if (gi < 2) this.now[gi].most = this.now[gi].off[2].reduce((a, v) => Math.max(a, v), 0);
+    else this.farOff();
     Object.assign(GRIDS[gi], spec);
     this.place();
   }
+  /** The same for the far grid, whose points do not fall on the patches' own: for patches of 128 m between points, 256 and so on up. */
+  private world: Float32Array[] = [];
+  private farOff() {
+    const { heights: H, spec: g } = this.now[2],
+      X0 = (g.cell * g.n) / 2 - ROOT / 2,
+      at = (x: number, z: number) => {
+        const u = Math.min(g.n - 1.001, Math.max(0, x / g.cell)),
+          v = Math.min(g.n - 1.001, Math.max(0, z / g.cell)),
+          c = u | 0,
+          r = v | 0,
+          i = r * g.n + c;
+        return (H[i] * (1 - u + c) + H[i + 1] * (u - c)) * (1 - v + r) + (H[i + g.n] * (1 - u + c) + H[i + g.n + 1] * (u - c)) * (v - r);
+      };
+    this.world = [0, 1, 2, 3, 4, 5].map((j) => {
+      const sp = 128 << j,
+        m = ROOT / sp,
+        V = new Float32Array((m + 1) * (m + 1)),
+        out = new Float32Array((m / 32) ** 2);
+      for (let r = 0; r <= m; r++) for (let c = 0; c <= m; c++) V[r * (m + 1) + c] = at(X0 + c * sp, X0 + r * sp);
+      for (let r = 0; r < g.n; r++)
+        for (let c = 0; c < g.n; c++) {
+          const u = (c * g.cell - X0) / sp,
+            v = (r * g.cell - X0) / sp,
+            a = u | 0,
+            b = v | 0,
+            i = b * (m + 1) + a,
+            off = Math.abs(H[r * g.n + c] - ((V[i] * (1 - u + a) + V[i + 1] * (u - a)) * (1 - v + b) + (V[i + m + 1] * (1 - u + a) + V[i + m + 2] * (u - a)) * (v - b))),
+            o = (b >> 5) * (m / 32) + (a >> 5);
+          if (off > out[o]) out[o] = off;
+        }
+      return out;
+    });
+  }
+  /** How wrong (m) a patch would be, from the origin at x, z and `s` metres wide, drawn as it is. */
+  off = (x: number, z: number, s: number) => {
+    const sp = s / 32;
+    let e = 0;
+    x += this.origin.x;
+    z += this.origin.z;
+    for (const gi of [0, 1]) {
+      const { spec: g, off, most } = this.now[gi],
+        W = g.cell * g.n,
+        x0 = x - g.x0,
+        z0 = z - g.z0;
+      if (x0 >= W || z0 >= W || x0 + s <= 0 || z0 + s <= 0) continue;
+      const k = STEPS.indexOf(sp / g.cell);
+      if (sp <= g.cell) continue;
+      if (k < 0) e = Math.max(e, most);
+      else if (x0 < 0 || z0 < 0 || x0 + s > W || z0 + s > W) e = Math.max(e, most);
+      else {
+        const w = s / g.cell,
+          c = Math.floor(x0 / s),
+          m = g.n / w;
+        if (w <= 128) e = Math.max(e, off[k][Math.floor(z0 / s) * m + c]);
+        else for (const h of [0, 1]) e = Math.max(e, off[k][(Math.floor(z0 / s) * 2 + h) * m + c]);
+      }
+    }
+    if (sp >= 128) {
+      const X0 = (this.now[2].spec.cell * this.now[2].spec.n) / 2 - ROOT / 2,
+        m = ROOT / s;
+      e = Math.max(e, this.world[Math.log2(sp / 128)][Math.round((z - X0) / s) * m + Math.round((x - X0) / s)]);
+    }
+    return e;
+  };
   origin = { x: 0, z: 0 };
   /** Where a grid lies from the origin, as the shaders are told. */
   at = (s: GridSpec) => new THREE.Vector4(s.x0 - this.origin.x, s.z0 - this.origin.z, s.cell, s.n);
@@ -270,7 +342,7 @@ export const groundShader = { code: GROUND, uniforms: OWN };
 /** The land's mesh. `near`: the camera (from the origin) and which way it looks; call `aim` each frame. */
 export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<string, THREE.IUniform>, skyAt: string) {
   const g = patch(),
-    most = 900,
+    most = 2600,
     at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute("patchAt", at);
   const m = new THREE.MeshLambertMaterial(),
@@ -354,8 +426,10 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
   wm.customProgramCacheKey = () => "water";
   const water = new THREE.Mesh(wg, lit(wm));
   for (const o of [mesh, water]) (o.frustumCulled = false), (o.receiveShadow = true);
-  /** Choose the patches for a camera (metres from the origin; `yaw` from north toward east): finer near it, none outside the view. */
-  const aim = (cam: { x: number; z: number; yaw: number }, half: number, detail: number, pools: (x: number, z: number, s: number) => boolean) => {
+  /** Choose the patches for a camera (metres from the origin; `yaw` from north toward east), none outside the view: each as coarse as it can be without its
+   * shape being out by more than `tell.px` pixels, `px` of them to a radian. (By water a little finer, for its bed.) */
+  const tell = { px: 1.3, drawn: 0, wanted: 0 };
+  const aim = (cam: { x: number; z: number; yaw: number }, half: number, px: number, grids: Grids) => {
     const out: number[] = [],
       fx = Math.sin(cam.yaw),
       fz = Math.cos(cam.yaw),
@@ -373,12 +447,12 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
         const dist = Math.max(1, Math.hypot(Math.max(x - cam.x, 0, cam.x - x - s), Math.max(z - cam.z, 0, cam.z - z - s))),
           sp = s / 32,
           least = over(LAND.g0.value, x, z, s) ? 2 : over(LAND.g1.value, x, z, s) ? 16 : 96;
-        if (sp > least && sp / dist > detail) {
+        if (sp > least && ((grids.off(x, z, s) * px) / dist > tell.px || (sp <= 16 && sp / dist > 0.009 && grids.wet(x, z, s)))) {
           const h = s / 2;
           visit(x, z, h), visit(x + h, z, h), visit(x, z + h, h), visit(x + h, z + h, h);
         } else out.push(x, z, s, dist);
       },
-      R = 131072,
+      R = ROOT,
       f = LAND.g2.value;
     visit(f.x + (f.z * f.w) / 2 - R / 2, f.y + (f.z * f.w) / 2 - R / 2, R);
     const n = Math.min(most, out.length / 4),
@@ -386,15 +460,17 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     for (let i = 0; i < n; i++) (at.array as Float32Array).set(out.slice(order[i] * 4, order[i] * 4 + 4), i * 4);
     g.instanceCount = n;
     at.needsUpdate = true;
+    tell.wanted = out.length / 4;
+    tell.drawn = n;
     let k = 0;
     for (let i = 0; i < n; i++) {
       const [x, z, s] = (at.array as Float32Array).subarray(i * 4, i * 4 + 3);
-      if (s < 32 * 12 && pools(x, z, s)) (wat.array as Float32Array).set([x, z, s, 0], k++ * 4);
+      if (s < 32 * 12 && grids.wet(x, z, s)) (wat.array as Float32Array).set([x, z, s, 0], k++ * 4);
     }
     wg.instanceCount = k;
     water.visible = k > 0;
     wat.needsUpdate = true;
     return n;
   };
-  return { mesh, water, aim };
+  return { mesh, water, aim, tell };
 }

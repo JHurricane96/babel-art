@@ -7,7 +7,7 @@ import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
 import { landFromWorld, setLand } from "../vista/land";
 import { spots } from "./survey";
 import { grown } from "./trees";
-import { WADE } from "./wade";
+import { WADE, coarser } from "./wade";
 
 /** Of Vista's trees, how many stand here: few, so that each is seen (the owner: "like 10x" fewer). They keep together: a wood
  * is where many of its cells keep theirs, with clearings, not an even thinning. */
@@ -59,7 +59,7 @@ function work(job: any) {
       T = b.trees;
     if (T) for (let i = 0; i < T.length; i += 6) if (keeps(T[i], T[i + 2], b.nrm[(Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n * 4 + Math.round((T[i] - job.spec.x0) / job.spec.cell) * 4 + 3] ?? 0)) if (clear(way, T[i], T[i + 2], 3 + 0.45 * T[i + 3])) few.push(...T.subarray(i, i + 6));
     b.trees = T && Float32Array.from(few);
-    post({ band: b }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : [])]);
+    post({ band: { ...b, off: job.gi < 2 ? coarser(b.h, job.spec.n) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : [])]);
   } else if (job.type === "tree") {
     const m = grown(job.kind, job.seed, job.lod);
     post({ tree: m }, [m.pos.buffer, m.nor.buffer, m.col.buffer, m.more.buffer, m.idx.buffer]);

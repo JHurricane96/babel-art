@@ -203,7 +203,7 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   const at = { x: eye.x, z: eye.z, yaw: eye.yaw };
-  land.aim(at, half(), 5.5 / (size.h * 1.2), grids.wet);
+  land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids); // (the brushes work at 1080 lines at most)
   wood.see(at, half());
   grass.see(renderer, at, half(), rough());
   const f = flash(time);
@@ -659,7 +659,7 @@ start().catch(fail);
     Q.set("w", String(w)), Q.set("h", String(h));
     resize();
   },
-  stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
+  stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, patches: land.tell, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
   renderer,
   wood: () => wood,
   parts: { light, land, grass, grids, sky, cam },
