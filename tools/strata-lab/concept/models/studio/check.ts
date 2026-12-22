@@ -10,11 +10,14 @@ import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { MODELS, type MeshData } from "../index";
 import { bounds } from "../mesh";
+import { PAINT_BUDGET } from "../painted";
 
 const BUDGET = [1500, 13500, 40000];
 const ALOFT = ["skystone"]; // these hang in the air: the rules about the ground do not apply, and they carry trees
 // the broadleaves are heavier than the conifers near the camera: their crowns are leaves all through
 const ROOMY: Record<string, number> = { skystone: 3, willow: 2.4, beech: 2.4, oak: 2.4, maple: 2.2, poplar: 1.8, pine: 2.4, birch: 1.4, "ancient-oak": 3.6, house: 1.8, townhouse: 1.13 }; // triangles a model may have at detail 0, 1, 2
+// the painted trees have triangles of their own; that they are one tree at every distance is sheet.ts's to check
+const budget = (name: string, detail: number) => (name.startsWith("painted-") ? PAINT_BUDGET[detail] : BUDGET[detail] * (ROOMY[name] ?? 1));
 let bad = 0;
 const fail = (msg: string) => {
   bad++;
@@ -126,7 +129,7 @@ for (const [name, model] of asked.map((n) => [n, MODELS[n]] as const))
           const [bl, bh] = bounds(meshes);
           if (bl[1] > 0.06) fail(`${tag}: the foot is above the ground`);
           if (name !== "jetty" && Math.hypot((bl[0] + bh[0]) / 2, (bl[2] + bh[2]) / 2) > Math.max(1.5, 0.35 * (bh[1] - bl[1]))) fail(`${tag}: the model is far off its origin`);
-          if (tris > BUDGET[detail] * (ROOMY[name] ?? 1)) fail(`${tag}: ${tris} triangles, over ${BUDGET[detail] * (ROOMY[name] ?? 1)}`);
+          if (tris > budget(name, detail)) fail(`${tag}: ${tris} triangles, over ${budget(name, detail)}`);
           lo = Math.min(lo, tris);
           hi = Math.max(hi, tris);
           hmin = Math.min(hmin, bh[1]);
