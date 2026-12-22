@@ -94,7 +94,8 @@ export const PULLED = (o: { front: number; back: number; mid: number; /** Where 
       // (a leg trails behind its own top, as a whole, and only a little of it is drawn out; a head keeps its shape; hair goes by its length, and thin hard things, whose hair.y is under 0, whip back as one)
       float k = 0.34 * long1 + 0.5 * low + trail * (0.1 + 0.9 * streak * streak) * mix(1.0, 0.42, limb) * (1.0 - 0.85 * head) - 0.1 * lead * (1.0 - limb) * (1.0 - head);
       if (hair.x > 0.0) k = 0.34 * long1 + 0.6 * hair.x * (0.35 + 1.2 * s); if (hair.y < 0.0) k = -0.55 * hair.y * hair.y;
-      wetK = smoothstep(0.12, 0.62, k);
+      // (hair and tails keep most of themselves, or they are gone; in slow motion there is less of all of it)
+      wetK = smoothstep(0.12, 0.62, k) * (hair.x > 0.0 ? 0.62 : 1.0) * sqrt(clamp(pace, 0.0, 1.0));
       float L = deform * 0.075 * sqrt(clamp(pace, 0.0, 1.0)) * (${o.far}) / ${APART.toFixed(3)};
       vec3 there; stand(t + clamp(k * L, -0.4, 2.6), size, there, m); p = there;
       // what it gains in length it loses in depth
