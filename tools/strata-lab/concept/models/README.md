@@ -105,7 +105,8 @@ Made the same way, one plant or rock in three versions, and named as Vista names
   (`LITHOLOGIES`). At most 40 / 180 / 1,300 triangles, twice that for an erratic, two to four times for rubble, three
   times for an outcrop. `tint` sets the stone's colour, `moss` (0 to 1) how much of it is grown over, `earth` the colour at
   its foot. Loose rocks are single blocks whose layers show as bands; only outcrops are built bed on bed.
-- **Sink rocks** about an eighth of their height into the ground, so they lie in the turf and not on it.
+- **Sink rocks** about an eighth of their height into the ground, so they lie in the turf and not on it. On a slope
+  sink them deeper, by the slope times half their width as well: stood upright on a steep side they stick out like pegs.
 - **Swap by size, not by distance alone:** near to about 24 m times the square root of the height in metres, middle to 80 m
   times it. Beyond 130 m, things under half a metre can be left out.
 - `studio/sheet.ts` takes `shrubs`, `rocks` or any of their names, as for the trees.
