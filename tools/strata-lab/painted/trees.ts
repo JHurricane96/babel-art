@@ -1,0 +1,296 @@
+// Trees for the painted page: light stand-ins until the artist's are in (../concept/models). The brushwork wants masses, so
+// a crown is a few closed clumps with a dark underside and a broken edge, not leaves. Each tree has three versions made
+// from the same clumps, so its outline stays as it comes nearer. All are 1 tall and scaled when they are planted.
+import { TREE_KINDS } from "../vista/common";
+import { type V3, add, along, clamp, cross, hex, lerp, mix, norm, rng, smooth, sub, tone } from "../concept/models/mesh";
+
+type Form = "round" | "cone" | "column" | "pads" | "umbrella" | "weep" | "palm" | "fern" | "baobab" | "spikes" | "bare";
+interface Shape {
+  form: Form;
+  /** The crown's half width, and where it begins, as shares of the height. */
+  wide: number;
+  from: number;
+  clumps: number;
+  girth: number;
+  lean?: number;
+}
+const SHAPE: Record<string, Shape> = {
+  oak: { form: "round", wide: 0.5, from: 0.3, clumps: 11, girth: 0.05 },
+  beech: { form: "round", wide: 0.36, from: 0.26, clumps: 11, girth: 0.034 },
+  maple: { form: "round", wide: 0.38, from: 0.28, clumps: 9, girth: 0.034 },
+  birch: { form: "weep", wide: 0.2, from: 0.3, clumps: 9, girth: 0.016, lean: 0.05 },
+  spruce: { form: "cone", wide: 0.19, from: 0.07, clumps: 9, girth: 0.02 },
+  fir: { form: "cone", wide: 0.2, from: 0.1, clumps: 8, girth: 0.022 },
+  larch: { form: "cone", wide: 0.18, from: 0.16, clumps: 8, girth: 0.018 },
+  pine: { form: "pads", wide: 0.3, from: 0.5, clumps: 7, girth: 0.024, lean: 0.12 },
+  "stone-pine": { form: "umbrella", wide: 0.48, from: 0.66, clumps: 7, girth: 0.03, lean: 0.06 },
+  acacia: { form: "umbrella", wide: 0.72, from: 0.6, clumps: 8, girth: 0.03, lean: 0.1 },
+  poplar: { form: "column", wide: 0.1, from: 0.08, clumps: 7, girth: 0.02 },
+  cypress: { form: "column", wide: 0.075, from: 0.04, clumps: 6, girth: 0.018 },
+  juniper: { form: "column", wide: 0.24, from: 0.05, clumps: 5, girth: 0.05, lean: 0.12 },
+  willow: { form: "weep", wide: 0.5, from: 0.2, clumps: 12, girth: 0.06, lean: 0.08 },
+  olive: { form: "round", wide: 0.5, from: 0.32, clumps: 8, girth: 0.09, lean: 0.12 },
+  palm: { form: "palm", wide: 0.32, from: 0.86, clumps: 11, girth: 0.02, lean: 0.16 },
+  "fan-palm": { form: "palm", wide: 0.2, from: 0.84, clumps: 12, girth: 0.03, lean: 0.03 },
+  "tree-fern": { form: "fern", wide: 0.5, from: 0.7, clumps: 12, girth: 0.045, lean: 0.06 },
+  banana: { form: "fern", wide: 0.42, from: 0.5, clumps: 8, girth: 0.05 },
+  baobab: { form: "baobab", wide: 0.42, from: 0.66, clumps: 9, girth: 0.15 },
+  "joshua-tree": { form: "spikes", wide: 0.34, from: 0.45, clumps: 8, girth: 0.05 },
+  snag: { form: "bare", wide: 0.2, from: 0.4, clumps: 6, girth: 0.035, lean: 0.08 },
+};
+
+export interface Grown {
+  pos: Float32Array;
+  nor: Float32Array;
+  col: Float32Array;
+  /** Leaf (1) or bark (0); how far the wind moves it (0 to 1); how open to the sky it is. */
+  more: Float32Array;
+  idx: Uint32Array;
+}
+const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+/** A ball of triangles, each split `n` times. */
+const balls = new Map<number, { v: V3[]; f: [number, number, number][] }>();
+function ball(n: number) {
+  let b = balls.get(n);
+  if (b) return b;
+  const t = (1 + Math.sqrt(5)) / 2,
+    v: V3[] = ([[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]] as V3[]).map(norm);
+  let f: [number, number, number][] = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  for (let k = 0; k < n; k++) {
+    const seen = new Map<number, number>(),
+      half = (a: number, c: number) => {
+        const key = Math.min(a, c) * 65536 + Math.max(a, c);
+        let i = seen.get(key);
+        if (i === undefined) (i = v.length), v.push(norm(add(v[a], v[c]))), seen.set(key, i);
+        return i;
+      };
+    f = f.flatMap(([a, c, d]) => {
+      const x = half(a, c), y = half(c, d), z = half(d, a);
+      return [[a, x, z], [c, y, x], [d, z, y], [x, y, z]] as [number, number, number][];
+    });
+  }
+  balls.set(n, (b = { v, f }));
+  return b;
+}
+/** Smooth noise in space, 0 to 1. */
+function rough(x: number, y: number, z: number, s: number) {
+  const h = (i: number, j: number, k: number) => {
+      const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7 + s * 53.3) * 43758.5453;
+      return v - Math.floor(v);
+    },
+    [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)],
+    e = (t: number) => t * t * (3 - 2 * t),
+    [u, v, w] = [e(x - i), e(y - j), e(z - k)],
+    l = (a: number, b: number, t: number) => a + (b - a) * t;
+  return l(l(l(h(i, j, k), h(i + 1, j, k), u), l(h(i, j + 1, k), h(i + 1, j + 1, k), u), v), l(l(h(i, j, k + 1), h(i + 1, j, k + 1), u), l(h(i, j + 1, k + 1), h(i + 1, j + 1, k + 1), u), v), w);
+}
+
+export function grown(kind: number, seed: number, lod: number): Grown {
+  const T = TREE_KINDS[kind],
+    S = SHAPE[T.name] ?? SHAPE.oak,
+    R = rng(kind * 100 + seed + 1),
+    pos: number[] = [],
+    nor: number[] = [],
+    col: number[] = [],
+    more: number[] = [],
+    idx: number[] = [],
+    // (duller than the species' own green: a warm sun brings it back)
+    leaf = mix(hex(T.leaf), [0.2, 0.25, 0.16], 0.34),
+    bark = hex(T.bark),
+    dark = mix(leaf, [0.05, 0.09, 0.1], 0.55),
+    light = mix(tone(leaf, 1.28), [0.62, 0.62, 0.36], 0.16),
+    v = (p: V3, n: V3, c: V3, part: number, wind: number, open: number) => {
+      pos.push(...p), nor.push(...n), col.push(srgb(clamp(c[0])), srgb(clamp(c[1])), srgb(clamp(c[2]))), more.push(part, wind, open);
+      return pos.length / 3 - 1;
+    },
+    windAt = (y: number) => clamp(y) ** 2;
+  /** A tapering limb through points. */
+  const limb = (p: V3[], r0: number, r1: number, c: V3 = bark) => {
+    const k = [7, 5, 3][lod],
+      pts = lod === 2 ? [p[0], p[p.length - 1]] : p,
+      rows: number[][] = [];
+    pts.forEach((q, i) => {
+      const t = norm(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)])),
+        a = norm(cross(t, Math.abs(t[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])),
+        b = cross(t, a),
+        r = lerp(r0, r1, i / (pts.length - 1)) * (i === 0 && q[1] < 0.02 ? 1.5 : 1);
+      rows.push(Array.from({ length: k }, (_, j) => {
+        const an = (j / k) * 6.2832,
+          n = along([0, 0, 0], a, Math.cos(an), b, Math.sin(an));
+        return v(along(q, n, r), n, tone(c, 0.82 + 0.3 * rough(q[0] * 20 + j, q[1] * 14, j, seed)), 0, windAt(q[1]), 0.75);
+      }));
+    });
+    for (let i = 1; i < rows.length; i++) for (let j = 0; j < k; j++) idx.push(rows[i - 1][j], rows[i][j], rows[i - 1][(j + 1) % k], rows[i - 1][(j + 1) % k], rows[i][j], rows[i][(j + 1) % k]);
+  };
+  const heart: V3 = [0, (S.from + 1) / 2, 0];
+  /** A clump of leaves: a ball pushed out and in, flat and dark below, its edge broken. */
+  const clump = (c: V3, r: V3, id: number, flat = 0.55, ragged = 0.34) => {
+    const b = ball([2, 1, 0][lod]),
+      at: number[] = [];
+    for (const d of b.v) {
+      const big = rough(d[0] * 1.6 + id * 7, d[1] * 1.6, d[2] * 1.6, seed) - 0.5,
+        small = lod < 2 ? rough(d[0] * 4.3 + id * 3, d[1] * 4.3, d[2] * 4.3, seed + 5) - 0.5 : 0,
+        k = 1 + ragged * 1.5 * big + ragged * small,
+        dn: V3 = [d[0], d[1] < 0 ? d[1] * flat : d[1], d[2]],
+        p: V3 = [c[0] + dn[0] * r[0] * k, c[1] + dn[1] * r[1] * k, c[2] + dn[2] * r[2] * k],
+        out = norm(sub(p, heart)),
+        n = norm(along(norm([d[0] / r[0], d[1] / r[1], d[2] / r[2]]), out, 0.45, [0, 1, 0], 0.12)),
+        up = clamp(0.5 + 0.5 * d[1]),
+        t = clamp(0.18 + 0.72 * up + 0.5 * small + 0.4 * big);
+      at.push(v(p, n, t < 0.5 ? mix(dark, leaf, t * 2) : mix(leaf, light, t * 2 - 1), 1, windAt(p[1]), clamp(0.2 + 0.8 * up)));
+    }
+    for (const [i, j, k] of b.f) idx.push(at[i], at[j], at[k]);
+    // near by, sprays of leaves stand out of it
+    if (lod === 0)
+      for (let i = 0; i < 34; i++) {
+        const a = R() * 6.2832,
+          y = R() * 1.7 - 0.7,
+          h = Math.sqrt(Math.max(0, 1 - y * y)),
+          d: V3 = [Math.cos(a) * h, y, Math.sin(a) * h],
+          k = 1 + ragged * 1.5 * (rough(d[0] * 1.6 + id * 7, d[1] * 1.6, d[2] * 1.6, seed) - 0.5),
+          q: V3 = [c[0] + d[0] * r[0] * k, c[1] + (d[1] < 0 ? d[1] * flat : d[1]) * r[1] * k, c[2] + d[2] * r[2] * k],
+          s = 0.32 * Math.min(r[0], r[1] * 1.6) * (0.6 + 0.7 * R()),
+          u = norm(cross(d, [R() - 0.5, R() - 0.5, R() - 0.5])),
+          n = norm(along(d, [0, 1, 0], 0.35)),
+          t = clamp(0.35 + 0.5 * d[1] + 0.4 * R()),
+          cc = t < 0.5 ? mix(dark, leaf, t * 2) : mix(leaf, light, t * 2 - 1),
+          tip = along(q, d, s * 0.9, u, s * (R() - 0.5)),
+          x = v(along(q, u, s * 0.5, d, -s * 0.2), n, cc, 1, windAt(q[1]), 0.8), y2 = v(along(q, u, -s * 0.5, d, -s * 0.2), n, cc, 1, windAt(q[1]), 0.8), z = v(tip, n, tone(cc, 1.1), 1, windAt(q[1]) + 0.05, 1);
+        idx.push(x, y2, z);
+      }
+  };
+  const bend = (S.lean ?? 0.03) * (0.4 + 1.2 * R()),
+    way = R() * 6.2832,
+    mid = (y: number): V3 => [Math.cos(way) * bend * y * y + 0.02 * Math.sin(y * 7 + seed), y, Math.sin(way) * bend * y * y + 0.02 * Math.cos(y * 6 + seed)],
+    stem = (top: number, r1 = 0.3) => limb(Array.from({ length: 6 }, (_, i) => mid((i / 5) * top - (i ? 0 : 0.03))), S.girth, S.girth * r1),
+    n = lod === 2 ? Math.ceil(S.clumps * 0.62) : S.clumps;
+  // (far off some clumps go; which ones, and how big the rest are, keeps the outline)
+  const grow = lod === 2 ? 1.16 : 1;
+  switch (S.form) {
+    case "cone": {
+      stem(0.95, 0.12);
+      const seg = [16, 9, 6][lod],
+        tiers = lod === 2 ? 4 : S.clumps;
+      for (let i = 0; i < tiers; i++) {
+        const u = i / tiers,
+          y0 = lerp(S.from, 0.93, u ** 0.92),
+          y1 = Math.min(1, y0 + (1 - S.from) * (1.75 / tiers) * (1.1 - 0.4 * u)),
+          r = S.wide * (1 - u) ** 0.85 * (0.85 + 0.3 * R()) + 0.012,
+          c = mid(y0),
+          top = v(mid(y1), [0, 1, 0], light, 1, windAt(y1), 1),
+          under = v(along(c, [0, 1, 0], r * 0.15), [0, -1, 0], tone(dark, 0.7), 1, windAt(y0), 0.12),
+          ring = Array.from({ length: seg }, (_, k) => {
+            const a = ((k + (i % 2) * 0.5) / seg) * 6.2832,
+              e = 0.72 + 0.56 * rough(Math.cos(a) * 2 + i * 5, i, Math.sin(a) * 2, seed) + (lod < 2 && k % 2 ? -0.16 : 0.06),
+              p: V3 = [c[0] + Math.cos(a) * r * e, y0 - r * (0.18 + 0.22 * e), c[2] + Math.sin(a) * r * e];
+            return v(p, norm([Math.cos(a), 0.55, Math.sin(a)]), mix(dark, leaf, clamp(0.25 + 0.6 * rough(a * 3, i * 2, 1, seed))), 1, windAt(y0), 0.6);
+          });
+        for (let k = 0; k < seg; k++) idx.push(top, ring[(k + 1) % seg], ring[k], under, ring[k], ring[(k + 1) % seg]);
+      }
+      break;
+    }
+    case "column":
+      stem(0.9, 0.2);
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) / n,
+          y = lerp(S.from, 0.97, u),
+          w = S.wide * Math.sin(Math.PI * lerp(0.2, 0.93, u)) ** 0.7 * (0.85 + 0.3 * R()),
+          c = mid(y);
+        clump([c[0] + (R() - 0.5) * w * 0.5, y, c[2] + (R() - 0.5) * w * 0.5], [w * grow, ((1 - S.from) / n) * 1.05 * grow, w * grow], i, 0.9, 0.4);
+      }
+      break;
+    case "pads":
+    case "umbrella": {
+      const flat = S.form === "umbrella";
+      stem(flat ? S.from + 0.08 : 0.92, 0.35);
+      for (let i = 0; i < n; i++) {
+        const u = i / Math.max(1, n - 1),
+          a = i * 2.4 + seed,
+          y = flat ? lerp(0.86, 0.95, R()) - 0.06 * u : lerp(0.97, S.from, u ** 0.9),
+          out = flat ? S.wide * Math.sqrt(u) * 0.72 : i === 0 ? 0 : S.wide * (0.45 + 0.5 * R()),
+          m = mid(flat ? S.from : y - 0.1),
+          c: V3 = [m[0] + Math.cos(a) * out, y, m[2] + Math.sin(a) * out],
+          w = (flat ? S.wide * 0.42 : S.wide * lerp(0.62, 0.9, u)) * (0.85 + 0.35 * R()) * grow;
+        limb([m, along(mix(m, c, 0.5), [0, 1, 0], flat ? 0.05 : -0.01), along(c, [0, 1, 0], -w * 0.12)], S.girth * 0.42, S.girth * 0.14);
+        clump(c, [w, w * (flat ? 0.26 : 0.36), w], i, 0.4, 0.36);
+      }
+      break;
+    }
+    case "weep": {
+      stem(0.85, 0.2);
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + seed,
+          u = i / n,
+          y = lerp(0.93, S.from + 0.18, u ** 1.1),
+          out = S.wide * (i === 0 ? 0 : 0.35 + 0.55 * R()) * (0.5 + 0.7 * u),
+          m = mid(y),
+          c: V3 = [m[0] + Math.cos(a) * out, y, m[2] + Math.sin(a) * out],
+          w = S.wide * (0.38 + 0.2 * R()) * grow;
+        if (i) limb([mid(y - 0.12), along(mix(mid(y - 0.05), c, 0.6), [0, 1, 0], 0.05), c], S.girth * 0.36, S.girth * 0.1);
+        clump(c, [w, w * (S.wide > 0.3 ? 1.05 : 1.25), w], i, 1.25, 0.42);
+      }
+      break;
+    }
+    case "palm":
+    case "fern": {
+      const fern = S.form === "fern";
+      stem(S.from, 0.75);
+      const top = mid(S.from),
+        fronds = lod === 2 ? 7 : S.clumps + 3;
+      for (let i = 0; i < fronds; i++) {
+        const a = (i / fronds) * 6.2832 + R() * 0.4,
+          L = S.wide * (0.8 + 0.4 * R()),
+          rise = (fern ? 0.45 : 0.5) * (0.2 + 0.9 * R()),
+          seg = [5, 3, 2][lod],
+          side: V3 = [-Math.sin(a), 0, Math.cos(a)];
+        let last: number[] = [];
+        for (let k = 0; k <= seg; k++) {
+          const u = k / seg,
+            p: V3 = [top[0] + Math.cos(a) * L * u, top[1] + L * (rise * u * 1.6 - (0.6 + rise) * u * u), top[2] + Math.sin(a) * L * u],
+            w = L * (fern ? 0.2 : 0.17) * Math.sin(Math.PI * clamp(0.12 + 0.83 * u)) * (T.name === "banana" ? 1.5 : 1),
+            cc = mix(dark, light, clamp(0.3 + 0.5 * u + 0.3 * (R() - 0.5))),
+            row = [v(along(p, side, w, [0, 1, 0], -w * 0.5), norm(along([0, 1, 0], side, 0.5)), cc, 1, u * 0.9 + 0.1, 0.85), v(p, [0, 1, 0], tone(cc, 1.15), 1, u * 0.9 + 0.1, 0.9), v(along(p, side, -w, [0, 1, 0], -w * 0.5), norm(along([0, 1, 0], side, -0.5)), cc, 1, u * 0.9 + 0.1, 0.85)];
+          if (k) for (const [x, y] of [[0, 1], [1, 2]]) idx.push(last[x], row[x], last[y], last[y], row[x], row[y]);
+          last = row;
+        }
+      }
+      break;
+    }
+    case "spikes":
+    case "bare":
+    case "baobab": {
+      const S0 = S.form;
+      stem(S0 === "bare" ? 0.95 : S.from + 0.06, S0 === "baobab" ? 0.8 : S0 === "bare" ? 0.15 : 0.7);
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + seed,
+          y = S0 === "bare" ? lerp(S.from, 0.85, i / n) : S.from,
+          m = mid(y),
+          L = S.wide * (0.6 + 0.6 * R()),
+          c: V3 = [m[0] + Math.cos(a) * L, Math.min(0.97, y + L * (S0 === "bare" ? 0.5 : 0.35 + 0.8 * R())), m[2] + Math.sin(a) * L];
+        limb([m, along(mix(m, c, 0.5), [0, 1, 0], -0.03), c], S.girth * (S0 === "baobab" ? 0.4 : 0.45), S.girth * (S0 === "spikes" ? 0.4 : 0.12));
+        if (S0 === "bare") continue;
+        const w = S.wide * (S0 === "spikes" ? 0.34 : 0.4) * (0.8 + 0.4 * R()) * grow;
+        clump(c, [w, w * (S0 === "spikes" ? 1 : 0.6), w], i, 0.8, S0 === "spikes" ? 0.8 : 0.4);
+      }
+      break;
+    }
+    default: {
+      stem(S.from + 0.25, 0.5);
+      for (let i = 0; i < n; i++) {
+        const u = i / n,
+          a = i * 2.4 + seed * 1.7,
+          y = lerp(0.88, S.from + 0.12, u ** 0.85),
+          bulge = Math.sin(Math.PI * clamp((y - S.from) / (1.04 - S.from))) ** 0.6,
+          out = i === 0 ? 0 : S.wide * bulge * (0.5 + 0.28 * R()),
+          m = mid(y),
+          c: V3 = [m[0] + Math.cos(a) * out, y + (R() - 0.5) * 0.06, m[2] + Math.sin(a) * out],
+          w = S.wide * (0.42 + 0.16 * R()) * grow;
+        if (i % 2 || lod < 1) limb([mid(S.from + 0.05), along(mix(mid(S.from + 0.12), c, 0.55), [0, 1, 0], 0.02), c], S.girth * 0.45, S.girth * 0.12);
+        clump(c, [w, w * 0.72, w], i);
+      }
+    }
+  }
+  void smooth;
+  return { pos: Float32Array.from(pos), nor: Float32Array.from(nor), col: Float32Array.from(col), more: Float32Array.from(more), idx: Uint32Array.from(idx) };
+}

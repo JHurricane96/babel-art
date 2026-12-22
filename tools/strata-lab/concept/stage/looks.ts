@@ -353,7 +353,7 @@ function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w:
 }
 /** Brushwork. All its sizes are parts of the picture's width, so past `FINE` pixels across only the last strokes
  * are laid at the full size: the ways the forms run, the first patches and the bristles have no finer detail. */
-const FINE = 1920;
+export const FINE = 1920;
 function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet, smear = 0) {
   const V = (w: number, h: number) => new THREE.Vector2(1 / w, 1 / h),
     F = THREE.HalfFloatType,

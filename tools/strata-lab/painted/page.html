@@ -1,0 +1,37 @@
+<title>Strata, painted</title>
+<style>
+/* One screen: the picture, and a quiet bar under it. */
+:root { --bg: #14171a; --fg: #ece6d8; --muted: #a3a294; --line: #33383c; --on: #e8b35e; color-scheme: dark; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+.app { height: 100dvh; display: flex; flex-direction: column; }
+.stage { position: relative; flex: 1; min-height: 0; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#view:active { cursor: grabbing; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 16px; color: var(--muted); background: var(--bg); }
+#loading[hidden] { display: none; }
+#walk { position: absolute; right: 16px; bottom: 16px; width: 64px; height: 64px; border-radius: 50%; font-size: 13px; background: rgb(20 23 26 / 0.6); touch-action: none; user-select: none; -webkit-user-select: none; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.group { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.group span { color: var(--muted); font-size: 12px; margin-right: 4px; }
+#place { color: var(--fg); font-size: 14px; margin: 0 6px; }
+#speed { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; margin-left: auto; }
+button { font: inherit; font-size: 13px; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; min-height: 32px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button[aria-pressed="true"] { border-color: var(--on); color: var(--on); }
+button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+</style>
+<div class="app">
+  <div class="stage">
+    <canvas id="view" aria-label="A place in today's generated world, painted. Drag to look around."></canvas>
+    <button id="walk" aria-label="Hold to walk on">Walk</button>
+    <div id="loading">Making today's world…</div>
+  </div>
+  <div class="bar">
+    <div class="group" role="group" aria-label="Place"><button id="prev" aria-label="The place before">◀</button><span id="place">–</span><button id="next" aria-label="The next place">▶</button></div>
+    <div class="group" role="group" aria-label="Weather"><span>Weather</span><button data-weather="storm">Storm</button><button data-weather="fair">Fair</button></div>
+    <div class="group" role="group" aria-label="Smear"><span>Smear</span><button data-smear="0">None</button><button data-smear="1">Gentle</button><button data-smear="2">Strong</button></div>
+    <div id="speed"></div>
+  </div>
+</div>
+<!-- SCRIPT -->
