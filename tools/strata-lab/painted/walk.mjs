@@ -65,7 +65,7 @@ try {
     tell(r.room > 1100, `fine land always reaches ${Math.round(r.room)} m or more`);
     tell(!r.waited, `waited for land in ${r.waited} steps`);
     const fine = r.laid.filter((l) => l[0] === "fine").map((l) => l[1]), most = Math.max(0, ...fine);
-    tell(most / 1000 < 1000 / v, `a laying takes at most ${(most / 1000).toFixed(1)} s here; at this pace there are ${(600 / v).toFixed(0)} s between them`);
+    tell(most / 1000 < 384 / v, `a laying takes at most ${(most / 1000).toFixed(1)} s here; at this pace there are ${(384 / v).toFixed(0)} s between them`);
   }
   if (what.includes("seams")) {
     const r = await page.evaluate(async () => {
@@ -116,6 +116,7 @@ try {
       const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), all = [], n0 = P.notes.length;
       P.walk(true, pace);
       for (let i = 0; i < 40; i++) P.step(1 / 60), P.draw(1 / 60);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); // (the card has caught up)
       const until = performance.now() + s * 1000;
       let last = performance.now();
       while (performance.now() < until) {

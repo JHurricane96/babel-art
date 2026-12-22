@@ -89,18 +89,17 @@ export class Grids {
   }
   /** The laying being filled for a grid (the far one, the whole world, has only one). */
   back = (gi: number) => this.next[gi] ?? this.now[gi];
-  /** A band a worker made goes into it, and straight on to the card. */
-  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array }) {
+  /** A band a worker made goes into it, and straight on to the card. `only`: just its heights (0), slopes (1) or kinds (2), to spread it over frames. */
+  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array }, only?: number) {
     const l = this.back(gi),
       n = l.spec.n,
       gl = this.gl;
-    l.heights.set(b.h, r0 * n);
-    l.nrm.set(b.nrm, r0 * n * 4);
-    l.kinds.set(b.kind, r0 * n * 2);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    for (const [t, f, ty, d] of [[l.tex[0], gl.RED, gl.FLOAT, b.h], [l.tex[1], gl.RGBA, gl.UNSIGNED_BYTE, b.nrm], [l.tex[2], gl.RG, gl.UNSIGNED_BYTE, b.kind]] as const) {
+    for (const [k, t, f, ty, d, all, per] of [[0, l.tex[0], gl.RED, gl.FLOAT, b.h, l.heights, 1], [1, l.tex[1], gl.RGBA, gl.UNSIGNED_BYTE, b.nrm, l.nrm, 4], [2, l.tex[2], gl.RG, gl.UNSIGNED_BYTE, b.kind, l.kinds, 2]] as const) {
+      if (only !== undefined && k !== only) continue;
+      (all as Float32Array).set(d, r0 * n * per);
       this.r.state.bindTexture(gl.TEXTURE_2D, (this.r.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, n, r1 - r0, f, ty, d);
     }

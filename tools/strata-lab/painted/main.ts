@@ -259,7 +259,7 @@ function reorigin(far = 1200) {
 }
 const lowest = (x: number, z: number, az: number) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * 150, z + Math.cos(az) * k * 150)));
 
-/** What is to be done on this side a little at a time, one a frame. */
+/** What is to be done on this side a little at a time, one a frame (a laying is some 70 of them). */
 let chores: (() => void)[] = [];
 const chore = <T,>(f: () => T) => new Promise<T>((ok, no) => chores.push(() => { try { ok(f()); } catch (e) { no(e as Error); } })),
   /** For checks: what happened in which frame, and how long the layings took. */
@@ -281,7 +281,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   await bands(gi, s, gi ? [] : way.slice(Math.max(0, inside.indexOf(true) - 1), inside.lastIndexOf(true) + 2), (b, r0, r1) => {
     if (my !== trip) return;
     if (b.trees) trees.push(b.trees);
-    return chore(() => grids.fill(gi, r0, r1, b));
+    return Promise.all([0, 1, 2].map((k) => chore(() => grids.fill(gi, r0, r1, b, k))));
   });
   if (my !== trip) return;
   const T = joined(trees);
