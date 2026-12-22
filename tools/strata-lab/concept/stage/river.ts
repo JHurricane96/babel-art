@@ -110,7 +110,7 @@ export function wakes(o: { hits: Hit[]; most: number; colour: string; v: [number
       for (const h of o.hits) {
         const age = t - h.t;
         if (age < 0 || age > life || k >= o.most - 1) continue;
-        for (let j = 0; j < 2; j++, k++) {
+        for (let j = 0; j < (h.hard > 1.4 ? 1 : 2); j++, k++) {
           (hit.array as Float32Array).set([h.at[0], h.at[1], h.at[2], h.t + 0.16 * j], k * 4);
           (more.array as Float32Array).set([h.hard * (1 - 0.4 * j), (h.t * 37.7 + j * 3.1) % 40, j], k * 3);
         }

@@ -137,7 +137,8 @@ const HITS: Hit[] = [], SOFT: { at: V3; t: number; size: number; rise: number; g
     }
   };
   big(HERO, HERO.off - 0.02, 1.7, 0.6, 2);
-  big(HERO, HERO.on, 1.9, 1.2, 3);
+  big(HERO, HERO.on - 0.08, 1.3, 0.4, 2, 0.7);
+  big(HERO, HERO.on, 1.8, 1.2, 3);
   big(CAT, CAT.off - 0.02, 1.5, 0.6, 2);
   big(CAT, CAT.on - 0.13, 1.7, 0.5, 2, 1.15); // its fore paws, then all of it
   big(CAT, CAT.on - 0.04, 2.3, 1.7, 5, 0.6);
@@ -178,7 +179,7 @@ function flows(s: Cast) {
     tufts.push({ p: [x, h, z], slope: [sx, sz], h: 0.5 * (0.6 + 0.9 * n01(x / 4, z / 4, 16)), c: c.map((v) => v ** 2.2) as V3, plume: 0.35 * Math.max(0, n01(x / 5, z / 5, 5) * 1.7 - 0.8) });
   }
   return [
-    cloths(WHO.map((w, i) => { const p = stand(i); return { at: [p[0], p[1] + 1.65, p[2]] as V3, turn: -50 + 14 * i, colour: w.cloak, long: 1.6, top: 0.52, hem: 1.4, seed: 0.2 + 0.23 * i }; })),
+    cloths(WHO.map((w, i) => { const p = stand(i); return { at: [p[0], p[1] + 1.65, p[2]] as V3, turn: -50 + 14 * i, colour: w.cloak, long: 0.95, top: 0.5, hem: 1.0, seed: 0.2 + 0.23 * i }; })),
     grasses(tufts, { blades: 12, seg: 3, wide: 0.35, seed: 1, thick: 0.014 }),
     beasts({ clips: CLIPS, make: oryx(1), tints: Array.from({ length: NH }, (_, i) => ["#ffffff", "#e6dccb", "#d2c6b4", "#f4efe6"][i % 4]), sizes: EACH.map((e) => e.size), tint: FLANK(false), at: herdAt }),
     beasts({ clips: CLIPS, make: oryx(2), tints: ["#ffffff"], sizes: [1.12], tint: FLANK(true), at: heroAt }),
