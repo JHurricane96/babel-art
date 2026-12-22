@@ -47,7 +47,9 @@ Ask nothing before you start; show, then ask. In the lead's order, the owner's w
 2. **The flat forest, painted:** made (`scenes/bird-river.ts`); the birds "are great", the wood refined after their word, with the owner. `scenes/one-wood.ts` holds the four older answers, still
    without motion.
 3. **Night:** made twice (`scenes/night-lake.ts`: a herd of northern light, and fireflies), with the owner.
-4. Then desert canyon, coast, snow, jungle, ruins, and the village and the street again in the painted style, moving.
+4. **Everyday wildlife**, the owner's wish ("with rabbits, squirrels, etc. A bunch of wildlife basically. Can also add fish"): made twice, `scenes/canyon.ts` (goats, vultures, lizards) and
+   `scenes/brook.ts` (rabbits, squirrel, deer, fish, a fox), with the owner. To come back to: the night fire's embers "flicker oddly".
+5. Then coast, snow, jungle, ruins, and the village and the street again in the painted style, moving.
 
 ## With every film, a recipe
 

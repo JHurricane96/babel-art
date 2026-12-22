@@ -349,7 +349,23 @@ New for them: `night.ts` (fire, fireflies, a veil of light along a way, rings of
 beasts that fade (`beasts`, `glow` and `Now.fade`), and a stag. Weak: the herd is small for its first five seconds and bunches as it climbs; little happens among the
 fireflies but the wave; the mountains look like folded cloth. Learned: big soft lights crowd a picture at once, small ones do not; and film on the card before showing,
 since a sum that goes wrong only there (a power of a number just under 0) burnt a white bar into the water that no still from here showed.
+**To come back to** (the owner, 2026-12-22, "we can return to later"): "the embers from the fire flicker oddly". Probably `fire` in `night.ts`: each spark's size
+swings some four times a second, which strobes at 30 frames, and the smallest are near what the brushes paint out.
 [The recipe](../tools/strata-lab/concept/stage/recipes/night-lake.md).
+
+## Everyday wildlife: a dry canyon and a brook (2026-12-22)
+
+The owner agreed to a desert "built around everyday wildlife instead of one great event", and asked for "a similar forest scene, with rabbits, squirrels,
+etc. A bunch of wildlife basically. Can also add fish". Both are made of small things that each stand alone, so the live page can take them one by one.
+
+- **`scenes/canyon.ts`**, 18 s: wild goats file along a ledge and leap over two pillars, a kid that hesitates, stones that fall from their feet, an old one on
+  the skyline, vultures (one's shadow slides over the arch), lizards that run off a hot stone, the four walking below. Weak: rock too smooth, vultures small, the goats bunch once over.
+- **`scenes/brook.ts`**, 20 s: rabbits, a hind and fawn, a squirrel over a fallen tree, fish at a small fall; then a fox, and all that can run runs. Weak: the deer
+  half behind a tree, hard dark patches on the rabbits, some near leaves too large, the second half quieter than the first.
+
+New for them: `wild.ts`, eight animals. Learned: a dark animal against light leaves reads, one lit like the leaves does not; and one alarm that all of them answer,
+each a little later than the last, makes a picture out of many small things. [The canyon's recipe](../tools/strata-lab/concept/stage/recipes/dry-canyon.md) and
+[the brook's](../tools/strata-lab/concept/stage/recipes/brook.md).
 
 ## The flat forest, painted: a river of birds (2026-12-22)
 

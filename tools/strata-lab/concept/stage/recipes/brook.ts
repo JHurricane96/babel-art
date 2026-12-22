@@ -16,11 +16,11 @@ for (const seed of days.length ? days : [20261222]) {
     let trees = 0, open = 0, n = 0;
     const wet: [number, number, number][] = [];
     for (let r = 6; r <= 60; r += 6) for (let i = 0; i < 24; i++) {
-      const a = (i * Math.PI) / 12, px = x + r * Math.cos(a), pz = z + r * Math.sin(a), h = ground(px, pz), level = G.level, k = groundKind(px, pz, h, 0.05, biomeAt(px, pz))[0];
+      const a = (i * Math.PI) / 12, px = x + r * Math.cos(a), pz = z + r * Math.sin(a), h = ground(px, pz), level = G.level, river = h < level && !G.lake && !G.sea, k = groundKind(px, pz, h, 0.05, biomeAt(px, pz))[0];
       n++;
       if (k === KIND.FOREST || k === KIND.CONIFER) trees++;
       if (k === KIND.GRASS) open++;
-      if (k === KIND.RIVER) wet.push([px, pz, level > -1e8 ? level : h]);
+      if (river) wet.push([px, pz, level]);
     }
     stops++;
     if (trees > 0.5 * n) wood++;

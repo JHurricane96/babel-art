@@ -35,10 +35,14 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   leaves nothing behind. Needs no frames before it, so stills show it. With `--smear` as well, only the pulled ends are wet: they break into bristle marks and run into the wash.
 - `beasts.ts`: animals near enough to look at, posed on the card: `beasts({ clips, make, at })`, where `at(i, t)` says which clip and how far through, and
   which clip it is passing into. `oryx`, `cat`, `egret`; `scenes/beasts.ts` (`--view=cat` or `oryx`) shows them.
+- `wild.ts`: the animals of an ordinary day, for `beasts`: `goat`, `hind`, `fox`, `rabbit`, `squirrel` (clips `WILD`: run, leap, walk, stand and look about, feed), `lizard`, `fish`,
+  `vulture`; `SIZES` says how large to draw each. `scenes/wild.ts --view=goat` (or another) shows them. `scenes/canyon.ts` and `scenes/brook.ts` use them all.
 - **Trees that live:** `dressed(parts, { seed, dist })` (`trees.ts`) lays leaves over a painted tree, and `s.add(m, { ..., tree: { moss: 0.8 } })` makes all of it sway
   from its foot and gives its bark ridges and moss. `bush` for undergrowth.
   Since the artist made the painted trees fuller (2026-12-22) most need no dressing: it makes an oak of 11,820 triangles into 44,000 to 69,000. Keep it for ivy, and for a
   crown that fills the picture, whose plain facets still show; `tree: { moss }` is worth having on every tree.
+- **Shadows end** at `sun.reach` from `sun.centre`: a big thing lying across that edge shows a hard line. `sun.gates` are given where the gap's light would fall at height 0: for
+  ground h metres up, move the gate h / tan(el) away from the sun. `fall` takes `lift` for falling water that has no sun on its face.
 - **Night:** `night.ts` (`fire`, `fireflies`, `veil`, `lightRings`, `halos`), `sky.aurora`, `sky.galaxy`, `lamps` with `by` (they move and flicker). A beast with `glow` is made of light,
   and `fade` breaks it up. In shaders keep `pow` from numbers under 0: on the card that burns white.
 - `leaves.ts`: `falling` (leaves that come down for ever; `blown` is the wind summed over time) and `litter` (those that lie).
