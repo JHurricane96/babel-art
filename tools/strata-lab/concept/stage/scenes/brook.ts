@@ -139,8 +139,8 @@ function flows(s: Cast) {
     beasts({ clips: WILD, make: fox(2), tints: ["#ffffff"], sizes: [SIZES.fox], at: foxAt, front: 0.6, rear: -1.2, middle: 0.8, head: 0.7 }),
     beasts({ clips: FISH, make: fish(2), tints: ["#ffffff", "#e8d8d0", "#ffffff", "#dcd8d0"], smear: 0.4, sizes: [1.3, 1.12, 1.22, 1.06], at: fishAt, front: 0.5, rear: -0.6, middle: 0.01, head: 0.2, swing: 0 }),
     // the step: one broad sheet and two threads beside it, and what they throw up
-    fall({ top: [mid(STEP) - 0.2, UP + 0.03, STEP + 0.25], foot: [mid(STEP) - 0.2, 0, STEP + 0.85], wide: 2.6, along: [1, 0], strands: 26, colour: "#fbfffc", deep: "#7fa8a0", seed: 3, out: 0.35, lift: 1.7 }),
-    fall({ top: [mid(STEP) + 1.75, UP + 0.02, STEP + 0.2], foot: [mid(STEP) + 1.8, 0, STEP + 0.6], wide: 0.5, along: [1, 0], strands: 6, colour: "#f2f8f6", deep: "#8cb4aa", seed: 5, out: 0.25, lift: 1.7 }),
+    fall({ top: [mid(STEP) - 0.2, UP + 0.03, STEP + 0.25], foot: [mid(STEP) - 0.2, 0, STEP + 0.85], wide: 2.6, along: [1, 0], strands: 26, colour: "#fbfffc", deep: "#3f6a66", seed: 3, out: 0.35, lift: 2.3 }),
+    fall({ top: [mid(STEP) + 1.75, UP + 0.02, STEP + 0.2], foot: [mid(STEP) + 1.8, 0, STEP + 0.6], wide: 0.5, along: [1, 0], strands: 6, colour: "#f2f8f6", deep: "#4a7670", seed: 5, out: 0.25, lift: 2.3 }),
     spray({ hits: HITS, each: 40, most: 6000, colour: "#c4d4d2", size: 0.62 }),
     wakes({ hits: [...HITS, ...Array.from({ length: 60 }, (_, i): Hit => ({ at: [mid(STEP) + 2.4 * (((i * 0.618) % 1) - 0.5), 0, STEP + 1.0], t: i * 0.36 - 2, go: [0, 0], hard: 0.45 }))], most: 400, colour: "#c2d4cc", v: [0.02, 0.4] }),
     mist({ from: [-0.9, 0, 0.9].map((x) => ({ at: [mid(STEP) + x, 0.25, STEP + 0.9] as V3, every: 0.5, size: 0.9, rise: 0.4, strength: 0.09 })), dark: "#8fa89c", bright: "#e8eee0", light: () => 0.6, life: 2.4 }),
@@ -150,7 +150,7 @@ function flows(s: Cast) {
 const scene: Stage = {
   name: "By the brook",
   camera: { ...camera(0), fov: 46 },
-  sun: { ...SUN, color: "#fff2c4", power: 7.4, reach: 30, centre: [0, 0, -13], gates: { rest: 0.05, above: [6.5, 13], at: [[4.9, -7.2, 2.6, 3.4, 10, 1.0], [-0.9, -10.6, 2.6, 2.2, 0, 0.9], [-6.6, -6.6, 2.4, 1.7, 0, 0.8], [9.4, -20.7, 3.8, 2.6, -10, 1.0], [-3.0, -15.8, 3.6, 0.9, 0, 0.7], [-2, -34, 13, 5, 0, 2]] } },
+  sun: { ...SUN, color: "#fff2c4", power: 7.4, reach: 30, centre: [0, 0, -13], gates: { rest: 0.05, above: [6.5, 13], at: [[4.9, -7.2, 2.6, 3.4, 10, 1.0], [-0.9, -10.6, 2.6, 2.2, 0, 0.9], [-6.6, -6.6, 2.4, 1.7, 0, 0.8], [-3.0, -15.8, 3.6, 0.9, 0, 0.7], [-2, -34, 13, 5, 0, 2]] } },
   sky: { top: "#8cbcd4", low: "#eef4e0", glow: "#fff8d8", glowPower: 0.5 },
   ambient: { sky: "#a4c4c4", ground: "#5c6e3e", power: 1.8 },
   air: { color: "#a8c49a", glow: "#f0f0b4", density: 0.009, base: 0, fall: 40, start: 10, sky: 0.02, shafts: 0.026, spread: 0.3, skyLit: 0 },
@@ -184,7 +184,7 @@ const scene: Stage = {
     // stones of the step, in the pool and along it
     for (const [n, x, z, k, up] of [["boulder-limestone", mid(STEP) + 3.0, -11.5, 0.8, 0.1], ["boulder-limestone", mid(STEP) - 2.7, -11.5, 0.72, 0.1], ["stone-limestone", mid(STEP) + 1.25, -11.2, 1.2, 0.0], ["boulder-limestone", -2.9, -3.2, 0.5, 0], ["slab-limestone", 3.1, -2.6, 0.7, 0], ["boulder-limestone", 2.6, -7.8, 0.6, 0], ["stone-limestone", -2.6, -2.4, 1.0, 0], ["rubble-limestone", -4.6, -9.6, 0.8, 0]] as const) s.add([MODELS[`painted-${n}`](Math.round(x * 7 + 300), { detail: 2 })].flat(), { at: [x, Math.max(y(x, z), -0.25) - 0.08 + up, z], scale: k, turn: R() * 360, tint: "#b4c0a0", tag: "rocks" });
     // ferns where they frame it: under the beech, by the fallen tree, on the empty slope
-    for (const [i, [x, z, k]] of [[6.0, -12.3, 1.1], [9.9, -13.4, 1.25], [11.2, -10.2, 1.1], [8.4, -16.6, 1.0], [-5.6, -10.9, 1.1], [-6.9, -12.4, 1.3], [-4.6, -15.4, 1.0], [3.7, -13.0, 0.9], [10.2, -7.6, 1.0], [-7.8, -9.9, 0.9]].entries()) for (const q of [MODELS["painted-fern"](i + 40, { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.05, z], scale: 1.9 * k, turn: 137 * i, tag: "under" });
+    for (const [i, [x, z, k]] of [[6.0, -12.3, 1.1], [11.2, -10.2, 1.1], [-5.6, -10.9, 1.1], [-6.9, -12.4, 1.3], [-4.6, -15.4, 1.0], [3.7, -13.0, 0.9], [10.2, -7.6, 1.0], [-7.8, -9.9, 0.9]].entries()) for (const q of [MODELS["painted-fern"](i + 40, { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.05, z], scale: 1.9 * k, turn: 137 * i, tag: "under" });
     for (let i = 0, n = 0; i < 6000 && n < 46; i++) {
       const x = lerp(-20, 20, R()), z = lerp(-4, -42, R()), d = Math.abs(x - mid(z)) - half(z);
       if (d < 0.7 || inWay(x, z) || n01(x / 5, z / 5, 61) < 0.52 || RABBITS.some((q) => Math.hypot(q.x - x, q.z - z) < 1.6) || Math.hypot(x - HOLE[0], z - HOLE[1]) < 1.3 || (x < -4 && z > -9.4 && z < -5.4) || DEER.some((q) => Math.hypot(q.at[0] - x, q.at[1] - z) < 2.4)) continue;
