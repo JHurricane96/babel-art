@@ -14,7 +14,7 @@ import { TAU, azel, ball, type Rand } from "./painted";
 export const ROCK_ROLES = { stone: 0.4, boulder: 1.3, slab: 0.55, rubble: 0.65, erratic: 2.4, outcrop: 3.6 } as const;
 export type Role = keyof typeof ROCK_ROLES;
 /** The most triangles, far, middle and near: more for the roles that are many blocks. */
-export const rockBudget = (role: string, detail: number) => [40, 180, 900][detail] * (role === "outcrop" ? 3 : role === "rubble" ? (detail ? 2 : 4) : role === "erratic" ? 2 : 1);
+export const rockBudget = (role: string, detail: number) => [40, 180, 1300][detail] * (role === "outcrop" ? 3 : role === "rubble" ? (detail ? 2 : 4) : role === "erratic" ? 2 : 1);
 
 /** Everything on the near side of it: n . p <= d. */
 type Plane = [V3, number];
@@ -31,6 +31,8 @@ interface Block {
   chips?: Plane[];
   /** What it is a part of: from afar, one shape. */
   mass?: number;
+  /** Which way its layers lie, and how thick they are (m): near by they show on its broken sides. */
+  grain?: [V3, number];
   /** Lies about the foot: near by only. */
   loose?: boolean;
 }
@@ -80,7 +82,7 @@ function hull(b: Block, planes: Plane[], sharp: number): Face[] {
   });
   return faces;
 }
-/** How a block may be drawn, the finest first: worn and its faces parted, worn, as it broke, without its chips. */
+/** How a block may be drawn, the finest first: worn and its faces broken up, worn, as it broke, without its chips. */
 const PLAINEST = 3;
 /** Its planes, and then one along every edge, to wear it back. */
 function shape(b: Block, level: number): Face[] {
@@ -136,7 +138,37 @@ function wrap(blocks: Block[], floor: Plane, most: number): { b: Block; faces: F
 }
 /** Not its underside, and not under the ground. */
 const shows = (f: Face) => f.n[1] > -0.75 && Math.max(...f.p.map((p) => p[1])) > 0;
-const cost = (faces: Face[], level: number) => faces.reduce((s, f) => s + (level === 0 && !f.edge ? f.p.length * 2 : f.p.length - 2), 0);
+/** What a broken face is made of: the layers it breaks along (or any three ways, where it has none), and across them. */
+type Cuts = [n: V3, step: number, odd: number][];
+/** A polygon parted by unevenly spaced planes: each piece, and which layer it is of. The planes are the same all round the rock. */
+function parted(p0: V3[], [n, step, odd]: Cuts[0]): { p: V3[]; k: number }[] {
+  const at = p0.map((p) => dot(n, p)),
+    hi = Math.max(...at),
+    edge = (k: number) => (k + 0.36 * Math.sin(k * 5.1 + odd)) * step,
+    out: { p: V3[]; k: number }[] = [];
+  let p = p0;
+  for (let k = Math.floor(Math.min(...at) / step) - 1; edge(k) < hi && p.length > 2; k++) {
+    const d = edge(k + 1),
+      low: V3[] = [],
+      up: V3[] = [];
+    p.forEach((a, i) => {
+      const e = p[(i + 1) % p.length],
+        da = dot(n, a) - d,
+        de = dot(n, e) - d;
+      (da <= 0 ? low : up).push(a);
+      if (da * de < 0) {
+        const x = mix(a, e, da / (da - de));
+        low.push(x), up.push(x);
+      }
+    });
+    if (low.length > 2) out.push({ p: low, k });
+    p = up;
+  }
+  return out;
+}
+const cells = (f: Face, cuts: Cuts) => parted(f.p, cuts[0]).flatMap((x) => parted(x.p, cuts[1]).flatMap((y) => parted(y.p, cuts[2]).map((z) => ({ p: z.p, k: x.k, j: y.k * 7 + z.k }))));
+/** How many triangles they come to: at level 0 every face is broken up. */
+const cost = (faces: Face[], level: number, cuts?: Cuts) => faces.reduce((s, f) => s + (level === 0 && cuts ? cells(f, cuts).reduce((q, x) => q + x.p.length - 2, 0) : f.p.length - 2), 0);
 
 // ------------------------------------------------------------ how each stone breaks
 
@@ -148,6 +180,8 @@ interface Stone {
   /** How far the beds differ, and how much grows. */
   bands: number;
   lichen: number;
+  /** How far its faces are broken in and out (a share of its height). */
+  rough: number;
   build: (R: Rand, h: number, role: Role) => Block[];
 }
 const r_ = (R: Rand, a: number, b: number) => a + (b - a) * R();
@@ -179,7 +213,7 @@ function block(R: Rand, c: V3, half: V3, f: Frame, o: { skew?: number; corners?:
  * One mass of bedded stone, from its lowest bed: a cliff on one side, flush but for the soft beds, which the weather has
  * taken back a little, and steps on the other. `joints`: into how many blocks a bed breaks along its length, at most.
  */
-function beds(R: Rand, foot: V3, wide: number, long: number, tall: number, f: Frame, o: { thick: [number, number]; back: number; steps?: number; joints?: number; sides?: number; worn?: number; mass?: number }): Block[] {
+function beds(R: Rand, foot: V3, wide: number, long: number, tall: number, f: Frame, o: { thick: [number, number]; back: number; steps?: number; joints?: number; sides?: number; worn?: number; mass?: number; grain?: number }): Block[] {
   const n = o.sides ?? 6,
     a0 = R() * TAU,
     cliff = R() * TAU,
@@ -197,9 +231,10 @@ function beds(R: Rand, foot: V3, wide: number, long: number, tall: number, f: Fr
       planes: Plane[] = [
         [f[1], dot(f[1], c) + t / 2],
         [mul(f[1], -1), -dot(f[1], c) + t / 2 + 0.03 * tall],
-        ...sides.map(({ n: w, d, step }): Plane => {
-          const reach = Math.hypot(dot(w, f[0]) * long, dot(w, f[2]) * wide),
-            broken = r_(R, 0.97, 1.03) - (soft ? o.back : 0) - (step > 0.4 ? r_(R, 0, 0.12) : 0);
+        ...sides.map(({ n: w0, d, step }): Plane => {
+          const w = norm(add(w0, mul(ball(R), 0.11))),
+            reach = Math.hypot(dot(w, f[0]) * long, dot(w, f[2]) * wide),
+            broken = r_(R, 0.9, 1.04) - (soft ? o.back : 0) - (step > 0.4 ? r_(R, 0, 0.12) : 0);
           return [w, dot(w, foot) + reach * d * (1 - (o.steps ?? 0.45) * step * up) * broken + dot(w, sub(c, foot))];
         }),
       ],
@@ -220,7 +255,7 @@ function beds(R: Rand, foot: V3, wide: number, long: number, tall: number, f: Fr
             reach = Math.abs(dot(e, f[0])) * ((to - from) / 2) * long + Math.abs(dot(e, f[2])) * wide + Math.abs(dot(e, f[1])) * (t / 2);
           return [e, dot(e, mid) + reach * r_(R, 0.68, 0.88)];
         });
-      out.push({ chips, mass: o.mass ?? 0, planes: [...planes, [w, at + to * long - (j === cuts ? 0 : gap)], [mul(w, -1), -at - from * long - (j ? gap : 0)]], c: mid, r: Math.max(wide, long) / (cuts ? 1.4 : 1), worn, tint: clamp(tint + r_(R, -0.12, 0.12)) });
+      out.push({ chips, mass: o.mass ?? 0, grain: [f[1], o.grain ?? 0.055 * tall], planes: [...planes, [w, at + to * long - (j === cuts ? 0 : gap)], [mul(w, -1), -at - from * long - (j ? gap : 0)]], c: mid, r: Math.max(wide, long) / (cuts ? 1.4 : 1), worn, tint: clamp(tint + r_(R, -0.12, 0.12)) });
       from = to;
     }
     y += t;
@@ -259,11 +294,12 @@ const heap = (R: Rand, n: number, h: number, put: (c: V3, s: number, i: number) 
 
 const STONE: Record<string, Stone> = {
   granite: {
-    base: "#8d8a85",
-    warm: "#8c7a6c",
+    base: "#86888b",
+    warm: "#847a72",
     grows: "#7f8558",
     bands: 0.45,
     lichen: 0.5,
+    rough: 0.02,
     build(R, h, role) {
       const yaw = R() * TAU,
         f = frame(yaw, r_(R, 0, 0.14), R() * TAU),
@@ -315,10 +351,11 @@ const STONE: Record<string, Stone> = {
     grows: "#8a8460",
     bands: 0.9,
     lichen: 0.2,
+    rough: 0.022,
     build(R, h, role) {
       const yaw = R() * TAU,
         way = R() * TAU,
-        o = { thick: [0.12, 0.3] as [number, number], back: 0.06, joints: 1, worn: 0.13 };
+        o = { thick: [0.1, 0.26] as [number, number], back: 0.06, joints: 1, worn: 0.13 };
       if (role === "outcrop") {
         const f = frame(yaw, r_(R, 0.03, 0.16), way);
         return [
@@ -339,10 +376,11 @@ const STONE: Record<string, Stone> = {
     grows: "#8c9068",
     bands: 0.5,
     lichen: 0.35,
+    rough: 0.022,
     build(R, h, role) {
       const yaw = R() * TAU,
         way = R() * TAU,
-        o = { thick: [0.2, 0.36] as [number, number], back: 0.035, joints: 1, worn: 0.16 };
+        o = { thick: [0.17, 0.32] as [number, number], back: 0.035, joints: 1, worn: 0.16 };
       if (role === "outcrop") {
         // a step of pavement: tall blocks side by side, with the rain's gaps between them
         const f = frame(yaw, r_(R, 0, 0.1), way),
@@ -351,7 +389,7 @@ const STONE: Record<string, Stone> = {
         for (let i = 0; i < 4; i++) {
           const w = h * r_(R, 0.24, 0.42);
           x += w;
-          out.push(...beds(R, along([0, 0, 0], f[0], x, f[2], h * r_(R, -0.12, 0.12)), h * r_(R, 0.6, 0.8), w * 1.08, h * (i === 1 ? 1 : r_(R, 0.6, 0.94)), f, { ...o, sides: 5, steps: 0.25, mass: i }));
+          out.push(...beds(R, along([0, 0, 0], f[0], x, f[2], h * r_(R, -0.12, 0.12)), h * r_(R, 0.6, 0.8), w * 1.08, h * (i === 1 ? 1 : r_(R, 0.72, 0.95)), f, { ...o, sides: 5, steps: 0.25, mass: i }));
           x += w + h * 0.03;
         }
         return out;
@@ -368,6 +406,7 @@ const STONE: Record<string, Stone> = {
     grows: "#7d8060",
     bands: 0.4,
     lichen: 0.4,
+    rough: 0.007,
     build(R, h, role) {
       const yaw = R() * TAU,
         lean = norm(add(UP, mul(azel(R() * TAU, 0), r_(R, 0.03, 0.22))));
@@ -404,6 +443,7 @@ const STONE: Record<string, Stone> = {
     grows: "#80805e",
     bands: 0.8,
     lichen: 0.25,
+    rough: 0.01,
     build(R, h, role) {
       const yaw = R() * TAU,
         plates = (n: number, foot: V3, tall: number, long: number, dip: number, way: number): Block[] => {
@@ -492,6 +532,27 @@ export const rockModel =
       moss = Number(P.moss ?? S.lichen),
       wide = Math.max(...plan.map((b) => Math.hypot(b.c[0], b.c[2]) + b.r * 0.7)),
       ph = seed * 1.7,
+      // how it breaks: along its beds, and across them; or three ways, where it has none
+      grain = plan.find((b) => b.grain)?.grain,
+      n0 = grain?.[0] ?? norm([0.3, 1, 0.2]),
+      n1 = norm(cross(n0, azel(ph, 0.1))),
+      n2 = cross(n0, n1),
+      bit = grain ? 0.34 : 0.3,
+      cuts: Cuts = [
+        [n0, grain?.[1] ?? 0.27 * h, ph],
+        [n1, bit * h, ph + 1],
+        [n2, bit * h * 1.2, ph + 2],
+      ],
+      rough = h * S.rough,
+      /** Where a place on it really is: broken in and out, the soft layers worn back. */
+      worn = (p: V3): V3 => {
+        const q = mul(p, 5.2 / h),
+          w = (a: number, b: number, c: number) => Math.sin(q[0] * a + q[1] * b + ph) * Math.sin(q[2] * a - q[1] * c + ph * 1.7),
+          t = dot(n0, p) / h,
+          ledge = grain ? 0.8 * Math.sin(t * 31 + ph) + 0.6 * Math.sin(t * 53 + 1) : 0,
+          out = norm([p[0], 0, p[2]]);
+        return add(p, [rough * (w(1, 0.6, 0.9) + 0.6 * w(2.3, 1.7, 1.1) + ledge * out[0]), rough * 0.45 * w(1.4, 0.3, 0.8), rough * (w(0.9, 1.1, 0.5) + 0.6 * w(2.1, 0.8, 1.9) + ledge * out[2])]);
+      },
       patch = (p: V3, k: number) => 0.5 + 0.5 * Math.sin((p[0] * 1.9 + p[1] * 1.1) * k + ph) * Math.sin((p[2] * 2.3 - p[1] * 1.7) * k + ph * 1.3 + p[0] * k * 0.6);
     // what has come off it, about its foot: near by only
     if (detail === 2 && role !== "stone" && role !== "rubble")
@@ -511,7 +572,7 @@ export const rockModel =
     type Part = { b: Block; level: number; faces: Face[] };
     let parts: Part[][],
       spent = 0;
-    const spend = () => (spent = parts.flat().reduce((s, p) => s + cost(p.faces, p.level), 0));
+    const spend = () => (spent = parts.flat().reduce((s, p) => s + cost(p.faces, p.level, cuts), 0));
     if (detail === 0) {
       // from afar each mass is one shape, the biggest first
       const each = Math.max(12, budget / masses.length);
@@ -538,7 +599,7 @@ export const rockModel =
     const shown = parts.flat().map((p) => p.b);
     for (const { b, level, faces } of parts.flat()) {
       const fine = level === 0,
-        seen = faces.filter((f) => !shown.some((o) => o !== b && !o.loose && f.p.every((p) => inside(p, o, 0.0005 * h + (level < 2 ? 0.5 * o.worn : 0)))));
+        seen = faces.filter((f) => !shown.some((o) => o !== b && !o.loose && f.p.every((p) => inside(p, o, 0.0005 * h + (level < 2 ? 0.5 * o.worn + rough : 0)))));
       const own = mix(base, warm, S.bands * b.tint);
       for (const f of seen) {
         const mid = mul(f.p.reduce(add), 1 / f.p.length),
@@ -546,22 +607,29 @@ export const rockModel =
           shut = shown.some((o) => o !== b && !o.loose && inside(along(mid, f.n, 0.07 * h), o, -0.02 * h)),
           flat = smooth(0.55, 0.9, f.n[1]),
           hue = 0.94 + 0.12 * patch(mid, 3.1),
-          v = (p: V3) => {
+          v = (p: V3, light = 1, stain = 0, n = f.n) => {
             const low = 1 - smooth(0, 0.28 * Math.min(1.6, h), p[1]);
             let c = mix(own, warm, 0.35 * patch(p, 1.3 / Math.max(0.5, h * 0.4)));
+            if (stain) c = mix(c, warm, stain);
             c = mix(c, grows, moss * flat * smooth(0.35, 0.75, patch(p, 2.2 / Math.max(0.4, h * 0.5))));
             c = mix(c, earth, 0.45 * low);
-            return m.v(p, tone(c, hue * (f.edge ? 1.05 : 1) * (shut ? 0.8 : 1) * (1 - 0.18 * low)), f.n, 0, clamp((shut ? 0.55 : 0.95) - 0.4 * low));
+            return m.v(detail && !b.loose ? worn(p) : p, tone(c, light * hue * (f.edge ? 1.05 : 1) * (shut ? 0.8 : 1) * (1 - 0.18 * low)), n, 0, clamp((shut ? 0.55 : 0.95) - 0.4 * low));
           };
-        if (fine && !f.edge) {
-          const c = v(mid);
-          f.p.forEach((a, k) => {
-            const e = f.p[(k + 1) % f.p.length],
-              x = v(mix(a, e, 0.5));
-            m.tri(c, v(a), x), m.tri(c, x, v(e));
-          });
+        if (fine) {
+          for (const { p, k, j } of cells(f, cuts)) {
+            // harder and softer layers; and each piece broken off at a slant of its own
+            const t = 0.5 + 0.5 * Math.sin(k * 2.7 + ph) * Math.sin(k * 1.3 + 2),
+              e = Math.abs(Math.sin(j * 12.9 + k * 7.7 + ph)),
+              q = p.map(worn),
+              turn = q.slice(1, -1).reduce((s, x, i) => add(s, cross(sub(x, q[0]), sub(q[i + 2], q[0]))), [0, 0, 0] as V3);
+            if (len(turn) < 1e-9) continue;
+            const flatOf = norm(turn),
+              nn = norm(add(mul(flatOf, dot(flatOf, f.n) < 0 ? -1.2 : 1.2), f.n)),
+              i = p.map((x) => v(x, (grain ? 0.93 + 0.1 * t : 1) * (0.95 + 0.1 * e), grain ? 0.6 * S.bands * (1 - t) : 0.25 * e, nn));
+            for (let c = 1; c < i.length - 1; c++) m.tri(i[0], i[c], i[c + 1]);
+          }
         } else {
-          const i = f.p.map(v);
+          const i = f.p.map((p) => v(p));
           for (let k = 1; k < i.length - 1; k++) m.tri(i[0], i[k], i[k + 1]);
         }
       }
