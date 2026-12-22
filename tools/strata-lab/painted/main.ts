@@ -310,14 +310,26 @@ const tiny = new THREE.WebGLRenderTarget(1, 1),
   wings = new THREE.Scene(),
   plain = new THREE.MeshBasicMaterial();
 function ready(mesh: THREE.Mesh) {
-  renderer.compile(mesh, cam, scene);
-  const m = new THREE.Mesh(mesh.geometry, plain);
-  m.frustumCulled = false;
-  wings.add(m);
+  // (into a picture, as it will be drawn: for the screen itself the shaders would be others)
   renderer.setRenderTarget(tiny);
-  renderer.render(wings, cam);
+  renderer.compile(mesh, cam, scene);
+  // its shape, and the shaders of its shadow and of how it moves
+  for (const f of [plain, mesh.castShadow ? mesh.customDepthMaterial : undefined, mesh.userData.moves as THREE.Material | undefined]) {
+    if (!f) continue;
+    const m = new THREE.Mesh(mesh.geometry, f);
+    m.frustumCulled = false;
+    wings.add(m);
+    renderer.render(wings, cam);
+    wings.remove(m);
+  }
   renderer.setRenderTarget(null);
-  wings.remove(m);
+}
+/** Trees got ready to stand, some thousands a frame. */
+async function sorted(w: Wood, T: Float32Array) {
+  const parts = Math.ceil(T.length / 6 / 6000) || 1;
+  let so = await chore(() => w.sorted(T, 0, parts));
+  for (let k = 1; k < parts; k++) so = await chore(() => w.sorted(T, k, parts, so));
+  return so;
 }
 /** What is to be done on this side a little at a time, one a frame (a laying is some 70 of them). */
 let chores: (() => void)[] = [];
@@ -375,7 +387,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   }
   striping--;
   if (my !== trip) return;
-  const stand = gi ? undefined : [await chore(() => wood.sorted(T)), await chore(() => low.sorted(U))];
+  const stand = gi ? undefined : [await sorted(wood, T), await sorted(low, U)];
   await chore(() => {
     grids.swap(gi, s);
     light.hillsIn(gi, false);

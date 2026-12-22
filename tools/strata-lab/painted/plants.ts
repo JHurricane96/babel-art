@@ -198,12 +198,12 @@ export class Wood {
   }
   has = (kind: number) => this.kinds.has(kind * this.seeds);
   /** Make trees (places in the world) ready to stand here: by the tile they stand on, and what the card is told of each. Some milliseconds' work, for
-   * a frame of its own, once their kinds are made. */
-  sorted(trees: Float32Array): Stand {
-    const tiles = new Map<number, number[]>(),
+   * frames of their own, once their kinds are made: `part` of `parts` of them, on to what the parts before have made. */
+  sorted(trees: Float32Array, part = 0, parts = 1, so: Stand = { trees, tiles: new Map(), told: new Float32Array((trees.length / 6) * TOLD) }): Stand {
+    const { tiles, told } = so,
       n = trees.length / 6,
-      told = new Float32Array(n * TOLD);
-    for (let i = 0, o = 0; i < trees.length; i += 6, o += TOLD) {
+      from = Math.floor((n * part) / parts);
+    for (let i = from * 6, o = from * TOLD, end = Math.floor((n * (part + 1)) / parts) * 6; i < end; i += 6, o += TOLD) {
       const key = Math.floor(trees[i] / TILE) * 4096 + Math.floor(trees[i + 2] / TILE),
         c = Math.floor(trees[i]),
         r = Math.floor(trees[i + 2]),
@@ -227,7 +227,7 @@ export class Wood {
         (told[o + 5] = mix(own.r, bed.r)), (told[o + 6] = mix(own.g, bed.g)), (told[o + 7] = mix(own.b, bed.b));
       } else (told[o + 5] = 0.78 + 0.44 * warm), (told[o + 6] = 0.84 + 0.24 * t), (told[o + 7] = 0.8 + 0.25 * (1 - warm));
     }
-    return { trees, tiles, told };
+    return so;
   }
   /** These are the trees now. */
   plant(o: Stand) {
