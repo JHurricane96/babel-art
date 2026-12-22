@@ -625,13 +625,14 @@ function loop(t: number) {
   requestAnimationFrame(loop);
   // (nothing is painted under the loading note: the land comes sooner)
   if (!dev || Q.has("hold") || document.hidden || !$("loading").hidden) return void (was = t);
-  const dt = Math.min(0.1, (t - was) / 1000);
+  const took = t - was,
+    dt = Math.min(0.1, took / 1000);
   if (dt < 0.012) return;
   was = t;
-  mean += (dt * 1000 - mean) * 0.05;
+  mean += (Math.min(3000, took) - mean) * (took > 200 ? 0.3 : 0.05);
   advance(dt);
   draw(dt);
-  if (frames % 20 === 0) $("speed").textContent = `${Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
+  if (frames % (mean > 200 ? 3 : 20) === 0) $("speed").textContent = `${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
   slow = mean > 38 ? slow + 1 : 0;
   quick = mean < 18.5 ? quick + 1 : 0;

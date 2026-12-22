@@ -67,7 +67,8 @@ what moves, like watercolour and a little surreal: made in two strengths, waitin
 ([how](../tools/render-machine/README.md)).
 
 **Now: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page, with the artist
-on 3D trees. The owner said yes to stage 1 (2026-12-22), and a first version is up. Concept art has a session of its own since 2026-12-22
+on 3D trees. The owner said yes to stage 1 (2026-12-22). It is up, and so is half of stage 2: the page now
+walks the day's way without a loading stop. Concept art has a session of its own since 2026-12-22
 ([its brief](../tools/strata-lab/concept/HANDOVER.md)). Sprite work is parked,
 and most of the engine items below go away with the sprites; the ones about the land and the camera carry over.
 
