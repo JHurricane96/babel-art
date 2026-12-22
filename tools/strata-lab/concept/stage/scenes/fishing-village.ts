@@ -279,7 +279,7 @@ export function build(s: Cast) {
     else if (k < 0.8) Y.crate([x, 1.25, z], 90 * R(), [0.8, 0.42, 0.55], 12);
     else s.model(k < 0.9 ? "creels" : "barrel", i, { n: k < 0.9 ? 4 : 2, detail: 1 }, { x, z, y: 1.26, turn: 360 * k, tag: "quay" });
   }
-  for (let i = 0; i < 9; i++) folk(jx + 1.5 + 14.5 * ((i + R() * 0.7) / 9), 1.25, -11 + 2 * (R() - 0.5), 360 * R(), { gait: i % 3 ? "stand" : "walk" });
+  for (let i = 0; i < 9; i++) folk(jx + 1.5 + 14.5 * ((i + R() * 0.7) / 9), 1.25, -11 + 2 * (R() - 0.5), 360 * R(), i % 3 ? { gait: "stand", ...(i % 3 === 1 ? { arms: "haul" } : {}) } : { gait: "walk", arms: "carry" });
   Y.rack([jx - 1.5, y(jx - 1.5, -4) + 0.05, -4], 75, 3.4);
   Y.rack([jx - 2.6, y(jx - 2.6, -0.5) + 0.05, -0.5], 82, 3.4);
   Y.boat({ at: [jx + 1.6, 0.42, -6.6], turn: 200, L: 5, hull: "#d8cdb4", stripe: "#3f7f86", roll: 14, detail: 1 });
@@ -309,7 +309,7 @@ export function build(s: Cast) {
     Y.foam(b.at(L * 0.5, 0, 0), go, L * 1.9, L * 0.17, i < 3 ? 1.6 : 0.7);
     for (const [t, gait] of i === 0 ? [[0.72, "stand"], [-0.4, "stand"], [-0.78, "sit"], [0.3, "stand"]] as const : [[0.6, "stand"], [-0.7, "sit"]] as const) {
       const p = b.on((t * L) / 2, b.top(t) * 0.35, t === 0.3 ? 0.8 : 0);
-      folk(p[0], p[1], p[2], gait === "sit" ? turn : turn + 50 * (R() - 0.5), { gait });
+      folk(p[0], p[1], p[2], gait === "sit" ? turn : turn + 50 * (R() - 0.5), { gait, ...(gait === "stand" && t < 0.6 ? { arms: "haul" } : {}) });
     }
   });
   for (const [x, z, t, kind, k] of [[jx + 19, -10, 80, "skiff", 1.2], [jx + 11, -14.4, 8, "skiff", 1.1], [jx + 6.2, -14, -6, "punt", 0.9], [axis(6) + 6.5, 4, 100, "skiff", 1.2], [axis(-24) + 9.5, -25, 70, "punt", 1], [axis(2) - 7.5, 2.5, 62, "punt", 1]] as [number, number, number, string, number][])
@@ -319,8 +319,8 @@ export function build(s: Cast) {
   const N = Y.deck([3.7, 5.7, 19.4], -8, 5, 4.4, { rails: "br", bed: y, fine: true });
   Y.net(N.at(-2.3, 2.5, -2), N.at(2.2, 2.6, -2.1), 1.9);
   for (const x of [-2.35, 2.25]) Y.pole(N.at(x, -0.2, -2.05), N.at(x, 2.75, -2.05), 0.06);
-  folk(...N.at(-0.9, 0, -1.2), 100, { gait: "stand", coat: "#d9a63c", head: "hat" });
-  folk(...N.at(0.55, 0, -0.9), 200, { gait: "sit", coat: "#35607c", head: "hat" });
+  folk(...N.at(-0.9, 0, -1.2), 100, { gait: "stand", arms: "mend", detail: 2, coat: "#d9a63c", head: "hat" });
+  folk(...N.at(0.55, 0, -0.9), 200, { gait: "sit", arms: "mend", detail: 2, coat: "#35607c", head: "cap" });
   Y.crate(N.at(0.5, 0, -1.02), 14, [0.62, 0.46, 0.5]);
   block(Y.wood, N.at(0.5, 0.48, -1.02), [0.34, 0.025, 0.28], SILVER[1]);
   Y.barrel(N.at(1.9, 0, 0.9), 0.36, 0.95);
