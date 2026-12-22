@@ -19,17 +19,17 @@ const TURNS = 1.75, WAY: Way = [
   { p: [18, 6, -150], w: 2.2 }, { p: [-15, 5.4, -118], w: 1.8 }, { p: [12, 5, -88], w: 1.7 }, { p: [-11, 4.8, -62], w: 1.5 }, { p: [-18.5, 4.2, -40], w: 1.7 }, { p: [-15, 4.1, -23], w: 1.6 }, { p: [-9.4, 4.1, -12], w: 1.45 }, { p: [-2.6, 4.1, -8.2], w: 1.3 }, { p: [4.6, 4.2, -8.0], w: 1.35 }, { p: [9.6, 4.6, -10.8], w: 1.6 },
   ...Array.from({ length: 22 }, (_, i) => { const u = i / 21, a = (2 - 360 * TURNS * u) * rad, r = lerp(8.6, 4.8, smooth(0, 0.9, u)); return { p: [P[0] + r * Math.cos(a), 5 + 36 * u ** 1.05, P[2] + r * Math.sin(a)] as V3, w: lerp(1.9, 2.4, u) }; }),
   { p: [P[0] - 14, 46, P[2] - 4], w: 3 }, { p: [P[0] - 40, 60, P[2] - 10], w: 6 },
-], way = along(WAY), SPEED = 13.5, SPAN = 62;
+], way = along(WAY), SPEED = 13.5, SPAN = 52;
 /** How far along the way it comes past us. */
 const PAST = (() => { let best = 0, d = 1e9; for (let s = 0; s < way.long; s += 0.5) { const q = way.at(s).p, e = Math.hypot(q[0], q[2]); if (e < d) (d = e), (best = s); } return best; })();
-const SECS = 16.5, clock = (t: number) => 0.86 * t, HEAD = PAST - SPEED * clock(4.0);
+const SECS = 17.5, clock = (t: number) => 0.72 * t, HEAD = PAST - SPEED * clock(4.0);
 const offWay = (x: number, z: number) => way.table.reduce((m, q) => (q.p[1] < 24 ? Math.min(m, Math.hypot(q.p[0] - x, q.p[2] - z) - q.w * 0.8) : m), 1e9);
 
 // ---- The trees: few, each its own, none in the birds' way.
 interface Tree { kind: string; x: number; z: number; h: number; seed: number; lean?: [number, number] }
 const NEAR: Tree[] = [
   { kind: "pine", x: 9.3, z: -5.6, h: 28, seed: 8, lean: [0, -2] },
-  { kind: "pine", x: -12.6, z: -9.6, h: 28, seed: 4 }, { kind: "birch", x: -21, z: -19, h: 20, seed: 1 },
+  { kind: "pine", x: -19.6, z: -20.5, h: 26, seed: 4 },
   { kind: "birch", x: -8.8, z: -28, h: 21, seed: 2 }, { kind: "oak", x: -4.6, z: -34, h: 25, seed: 0 },
   { kind: "pine", x: 9.4, z: -30, h: 26, seed: 1 }, { kind: "oak", x: 17.5, z: -21, h: 24, seed: 5 }, { kind: "birch", x: 15.6, z: -12.4, h: 18, seed: 9 },
   { kind: "pine", x: -24, z: -28, h: 25, seed: 3 },
@@ -91,9 +91,9 @@ const WHO: { at: [number, number]; turn: number; coat: string; cloak: string; p:
   { at: [0.5, -1.0], turn: 60, coat: "#38502c", cloak: "#4c7c40", p: { head: "hood", staff: 1 } },
 ];
 /** The wind the flock brings with it. */
-const wind = (t: number) => 0.2 + 0.75 * smooth(2.6, 5, t) * smooth(12.5, 8.5, t);
+const wind = (t: number) => 0.2 + 0.75 * smooth(2.8, 5.2, t) * smooth(14, 9.5, t);
 const camera = (t: number) => {
-  const up = smooth(7.4, 13.4, t), go = smooth(0, SECS, t), pitch = lerp(6.5, 40, up) * rad, yaw = lerp(-2, 4, smooth(1, 8, t)) * rad, at: V3 = [-0.2 + 0.5 * go, 1.5 + 0.15 * go, 0.4 - 2.2 * go];
+  const up = smooth(8, 14.6, t), go = smooth(0, SECS, t), pitch = lerp(6.5, 40, up) * rad, yaw = lerp(-2, 4, smooth(1, 8, t)) * rad, at: V3 = [-0.2 + 0.5 * go, 1.5 + 0.15 * go, 0.4 - 2.2 * go];
   return { at, look: [at[0] + 20 * Math.sin(yaw) * Math.cos(pitch), at[1] + 20 * Math.sin(pitch), at[2] - 20 * Math.cos(yaw) * Math.cos(pitch)] as V3 };
 };
 
@@ -120,7 +120,7 @@ function flows(s: Cast) {
   }
   return [
     grasses(tufts, { blades: 9, seg: 3, wide: 0.3, seed: 1, thick: 0.012 }),
-    flock({ way, n: 760, span: SPAN, head: HEAD, speed: SPEED, size: 0.42, back: "#5fa8d6", belly: "#cddbe0", floor: 0.35 }),
+    flock({ way, n: 560, span: SPAN, head: HEAD, speed: SPEED, size: 0.42, back: "#5fa8d6", belly: "#cddbe0", floor: 0.35 }),
     lifted({ leaves, size: 0.1, floor: 0 }),
     cloths(WHO.map((w, i) => ({ at: [P[0] + w.at[0], y(P[0] + w.at[0], P[2] + w.at[1]) + 1.44, P[2] + w.at[1]] as V3, turn: w.turn, colour: w.cloak, long: 1.3, top: 0.46, hem: 1.2, seed: 0.2 + 0.23 * i }))),
   ];

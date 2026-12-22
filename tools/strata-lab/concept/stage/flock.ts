@@ -2,7 +2,7 @@
 // the leaves they lift. All of it is worked out on the graphics card from the moment alone (flow.ts), so a film can start anywhere.
 import * as THREE from "three";
 import { clamp, lerp, rng, type V3 } from "../models/mesh";
-import { flowing, type Live } from "./flow";
+import { EYE, flowing, type Live } from "./flow";
 import { lin } from "./stage";
 
 /** A smooth way through the air: `w` how wide the flock is there (m). */
@@ -95,12 +95,13 @@ export function lifted(o: { leaves: { at: V3; t: number; go: V3; high: number; f
     shadow: false,
     leafy: "1.0",
     smear: 0.5,
-    decl: `attribute vec4 from, go, ring; attribute vec3 hue;
+    uniforms: { eyeAt: EYE },
+    decl: `attribute vec4 from, go, ring; attribute vec3 hue; uniform vec3 eyeAt;
       vec3 leafAt(float T){ float age = max(0.0, T - from.w), id = ring.w * 40.0, on = 1.0 - exp(-1.3 * age), up = go.z * (1.0 - exp(-1.5 * age)), fall = 0.62 * max(0.0, age - 0.7) + 0.05 * max(0.0, age - 0.7) * age, h = max(0.0, up - fall), air = smoothstep(0.0, 0.25, h);
         vec3 p = vec3(from.x, from.y, from.z);
         if (ring.z != 0.0) { vec2 d = from.xz - ring.xy; float t = ring.z * 6.2832 * (1.0 - exp(-0.55 * age)), r = 1.0 + 0.25 * on; p.xz = ring.xy + mat2(cos(t), sin(t), -sin(t), cos(t)) * d * r; } else p.xz += go.xy * go.w * on;
         p.y += h; p += air * vec3(0.35 * sin(T * 2.1 + id) + 0.1 * sin(T * 5.3 + id * 2.0), 0.12 * sin(T * 3.3 + id * 3.0), 0.35 * cos(T * 1.8 + id * 1.7)); return p; }`,
-    pose: `vec3 c = leafAt(T); float age = max(0.0, T - from.w), id = ring.w * 40.0, live = smoothstep(0.02, 0.4, c.y - from.y), t = id * 3.0 + live * (T * (3.0 + 4.0 * ring.w)), s = ${o.size.toFixed(3)} * (0.7 + 0.7 * ring.w);
+    pose: `vec3 c = leafAt(T); float age = max(0.0, T - from.w), id = ring.w * 40.0, live = smoothstep(0.02, 0.4, c.y - from.y), t = id * 3.0 + live * (T * (3.0 + 4.0 * ring.w)), s = ${o.size.toFixed(3)} * (0.7 + 0.7 * ring.w) * smoothstep(1.6, 4.5, distance(c, eyeAt));
       vec3 l = normalize(vec3(cos(id), 0.9 * live * sin(t), sin(id))), m = normalize(cross(l, vec3(0.2 * live * cos(t * 0.7), 1.0, 0.3 * live * sin(t * 1.1)))); p = c + (l * position.x + m * position.z) * s; n = normalize(vec3(0.0, 1.0, 0.0) + 0.4 * live * cross(m, l)); p.y += 0.02; a = position + id;`,
     tint: "vColor.rgb = hue * (0.8 + 0.4 * ring.w);",
   });
