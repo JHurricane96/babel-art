@@ -146,7 +146,7 @@ function patch() {
 const K = Object.fromEntries(Object.entries(KIND)) as Record<keyof typeof KIND, number>;
 const GROUND = `
 uniform vec3 alpine, scree, snow, shore, wayC;
-/** `g`, `l`: the grass and the leaves of the biomes round about; `woods`: how thick the wood stands (0 to 1). */
+// g, l: the grass and the leaves of the biomes round about; woods: how thick the wood stands (0 to 1).
 vec3 kindColour(int k, int b, vec3 stone, vec3 g, vec3 l, float woods, out float grass, out float wet) {
   vec3 e = biome(b, 2).rgb; grass = 0.0; wet = 0.0;
   if (k <= ${K.CONIFER}) { grass = 1.0 - 0.4 * woods; vec3 f = mix(g * 0.8, l * 0.8, 0.4); f = mix(f, vec3(dot(f, vec3(0.3, 0.6, 0.1))) * vec3(1.05, 1.1, 0.75), 0.35); if (k == ${K.ALPINE}) { grass *= 0.8; g = mix(g, alpine, 0.35); } return mix(g, f, woods); }
