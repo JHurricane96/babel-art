@@ -165,7 +165,7 @@ export class Light {
     );
   }
   /** Set the light for a weather and the way the view looks (degrees from north). */
-  set(w: Weather, az: number, sun: { off: number; el: number }, at: { x: number; z: number }) {
+  set(w: Weather, az: number, sun: { off: number; el: number; lit: number }, at: { x: number; z: number }) {
     this.weather = w;
     this.dir.copy(toward(az + sun.off, sun.el));
     // the clouds leave a gap over what lies just ahead
@@ -174,7 +174,8 @@ export class Light {
     this.sun.intensity = w.sun.power;
     this.hemi.color.copy(C(w.ambient.sky));
     this.hemi.groundColor.copy(C(w.ambient.ground));
-    this.hemi.intensity = w.ambient.power;
+    // (a place mostly in shadow gets more of the sky's light, as an eye would open to it)
+    this.hemi.intensity = w.ambient.power * (1 + 0.8 * Math.max(0, 0.7 - sun.lit));
     SKY.top.value.copy(C(w.sky.top));
     SKY.low.value.copy(C(w.sky.low));
     SKY.cloudC.value.copy(C(w.sky.cloud));

@@ -117,9 +117,9 @@ function resize() {
 function sunFor(w: (typeof WEATHER)["storm"]) {
   const p = places[here],
     az = p.az / deg;
-  let best = { off: w.sun.off, el: w.sun.el, s: -9 };
+  let best = { off: w.sun.off, el: w.sun.el, s: -9, lit: 1 };
   for (const off of [216, 232, 144, 128, 200, 160, 250, 110])
-    for (const el of [w.sun.el, w.sun.el + 9]) {
+    for (const el of [w.sun.el, w.sun.el + 9, w.sun.el + 20]) {
       const a = (az + off) * deg,
         up = Math.tan(el * deg);
       let lit = 0,
@@ -133,8 +133,8 @@ function sunFor(w: (typeof WEATHER)["storm"]) {
         lit += free * k;
         n += k;
       }
-      const s = lit / n - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - (el > w.sun.el ? 0.08 : 0);
-      if (s > best.s) best = { off, el, s };
+      const s = lit / n - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.009 * (el - w.sun.el);
+      if (s > best.s) best = { off, el, s, lit: lit / n };
     }
   return best;
 }

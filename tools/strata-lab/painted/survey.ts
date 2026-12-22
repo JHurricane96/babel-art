@@ -108,7 +108,7 @@ export function spots(point: (s: number) => [number, number], total: number, ste
       for (const { az, v } of round(x, z)) {
         if (!grand(v)) continue;
         const staged = stage(x, z, az);
-        all.push({ at: s, x, z, az, staged, biome: biomeAt(x, z), score: score(v) + (staged ? 1.5 : 0) });
+        all.push({ at: s, x, z, az, staged, biome: biomeAt(x, z), score: score(v) + (staged ? 1.5 : 0) + (v.sky > 2.5 && v.sky < 12 ? 0.9 : 0) });
       }
     }
   }

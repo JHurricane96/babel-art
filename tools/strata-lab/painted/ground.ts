@@ -226,6 +226,8 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       "#include <opaque_fragment>",
       `if (wetness > 0.02) {
         vec3 v = normalize(vAt - cameraPosition); vec2 q = vP2; float t = windT; vec2 rp = vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.5, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5));
+        // (far off the ripples are too small to see one by one: long swells take over)
+        rp = mix(rp, 0.7 * vec2(vn3(vec3(q * vec2(0.02, 0.09), t * 0.05)) - 0.5, vn3(vec3(q * vec2(0.024, 0.08) + 9.0, t * 0.05)) - 0.5), smoothstep(25.0, 220.0, d));
         vec3 n = normalize(vec3(rp.x * 0.16, 1.0, rp.y * 0.16)), r = reflect(v, n); r.y = abs(r.y); float fr = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);
         vec3 deep = diffuseColor.rgb * 0.35 * (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) + vec3(0.012, 0.03, 0.035), w = mix(deep, skyAt(r), fr);
         outgoingLight = mix(outgoingLight, w, smoothstep(0.35, 0.65, wetness)); }
