@@ -98,6 +98,9 @@ const POSES: Record<string, Record<string, number | string>[]> = {
     { gait: "walk", lantern: 1, staff: 1, pack: 1 },
   ],
   boat: [{ kind: "skiff" }, { kind: "skiff", turned: 1 }, { kind: "lugger", sail: "set" }, { kind: "lugger", sail: "stowed" }, { kind: "punt" }],
+  pots: [{ n: 1 }, { n: 3 }, { n: 7 }, { n: 5 }],
+  handcart: [{ load: "sacks" }, { load: "barrels" }, { load: "crates" }, { load: "hay" }, { load: "none" }],
+  lamp: [{}, { lit: 0 }, {}],
   townhouse: [{}, { gable: "front", shop: 1 }, { gable: "side", jut: 1 }, { floors: 4, wide: 7 }, { floors: 2, wide: 4, lit: 1 }, { gable: "front", jut: 1, shop: 1, lit: 0.4 }, {}, { shop: 1, wide: 7 }],
   house: ["cottage", "netloft", "stilt", "inn"].map((shape) => ({ shape, lit: 0.5 })),
 };
