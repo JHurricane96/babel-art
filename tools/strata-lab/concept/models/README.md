@@ -76,7 +76,8 @@ In a stand (`crowd` high) the live crown sits high and the stem below keeps its 
 
 The trees above are made of leaves, which the painted look turns into specks. These are made of masses: a lit top, a
 dark inside, a broken edge. `MODELS["painted-oak"]`, or `PAINTED.oak(seed, { detail })` by the names Vista has for its
-trees (`TREE_KINDS`). So far oak, pine, spruce, birch and acacia.
+trees (`TREE_KINDS`). So far oak, pine, spruce, birch, acacia,
+beech, fir, larch, poplar, willow and maple. `season` ("autumn", or 0 to 1) turns those that turn.
 
 - **Three versions, one tree.** `detail` 2 near (to about 40 m, at most 6,000 triangles), 1 middle (to about 200 m,
   1,000), 0 far (150). A seed is planned once, its wood and its masses, and all three are drawn from that plan.

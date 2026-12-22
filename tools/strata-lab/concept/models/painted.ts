@@ -49,6 +49,8 @@ export interface Style {
   /** Leaf colours from deep shade to full light, and one that turns up among them. */
   leaf: string[];
   accent?: string;
+  /** The same in autumn, for a kind that turns. */
+  autumn?: string[];
   /** Bark at a place: `u` 0 to 1 up the tree, `k` round it. */
   bark: (p: V3, u: number, k: number, n: number) => V3;
   /** A dab of leaves near by: its length (m) and its width as a share of that. */
@@ -83,6 +85,8 @@ export interface Style {
   /** Farther off, how ragged the hem of a mass is: every other point of its rim hangs lower and stands
    * farther out (0.25). Without it a mass is a loaf. */
   hem?: number;
+  /** Its masses are curtains, open below: a willow's. */
+  veil?: boolean;
   /** How many limbs are drawn far off, where a crown stands on limbs and not on its trunk (0). */
   arms?: number;
 }
@@ -335,14 +339,16 @@ export function loose(plan: Plan): Mass[] {
   });
 }
 
-export function draw(plan: Plan, detail: number): MeshData[] {
+/** `season`: 0 in full leaf to 1 when the last of it has turned. */
+export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
   const { style: st, h } = plan,
     budget = PAINT_BUDGET[detail] * 0.985,
     R = rng(plan.masses.length * 31 + Math.round(h * 1000) + detail),
     wood = new Mesh("bark"),
     fol = new Mesh("foliage"),
     cols = st.leaf.map(hex),
-    accent = st.accent ? hex(st.accent) : cols[cols.length - 1];
+    accent = st.accent ? hex(st.accent) : cols[cols.length - 1],
+    turned = st.autumn?.map(hex);
 
   // ---- wood
   const resample = (l: Limb, n: number, low: number): Limb => {
@@ -404,7 +410,11 @@ export function draw(plan: Plan, detail: number): MeshData[] {
       return base + 0.2 * (y - 0.5) + (st.form ?? 0.18) * (0.5 - t) + 0.13 * m.shade + 0.14 * (out - 0.6);
     },
     open = (p: V3, t: number) => clamp(0.5 + 0.3 * clamp((p[1] - lo) / (hi - lo)) + 0.35 * clamp(Math.hypot(p[0] - heart[0], p[2] - heart[2]) / wide) - 0.12 * t),
-    colour = (m: Mass, v: number): V3 => mix(ramp(cols, v), accent, m.warm * 0.5),
+    colour = (m: Mass, v: number): V3 => {
+      const c = mix(ramp(cols, v), accent, m.warm * 0.5);
+      // it turns from the top and the outside, and each mass at its own time
+      return turned && season > 0 ? mix(c, ramp(turned, v), clamp(season * 2.2 - 0.9 * h1(m.id * 0.37) - 0.3 * (1 - clamp((m.c[1] - lo) / (hi - lo))))) : c;
+    },
     left = budget - wood.tris,
     ms: Lump[] = detail === 0 ? gather(all, Math.min(st.lumps ?? 9, Math.floor((left * 0.97) / 14)), st.far ?? "space", st.layered) : detail === 1 ? gather(all, Math.min(56, Math.floor((left * (st.bodies ?? 0.58)) / 14)), "space", st.layered) : all,
     // a mass is a cap over a rim: at the least three points up on its crown, six round its rim, and its
@@ -441,7 +451,9 @@ export function draw(plan: Plan, detail: number): MeshData[] {
             r[1] -= odd * (m.top + m.hang) * 0.9;
             return put(r, t, f, dv);
           }
-          return put(inset < 1 ? mix(m.c, p, inset) : p, t, f, dv);
+          // near by, its rim runs in and out, so that no straight edge shows under the strokes
+          const torn = t0 === 1 ? inset * (1 + (k % 2 ? 0.16 : -0.2) * (0.5 + h1(m.id + k * 5.1))) : inset;
+          return put(inset < 1 ? mix(m.c, p, torn) : p, t, f, dv);
         });
     let rim: number[];
     if (detail === 2) {
@@ -463,9 +475,10 @@ export function draw(plan: Plan, detail: number): MeshData[] {
     }
     // the underside, in shade
     const dark = (i: number, v: number, o: number, p: V3 = [fol.pos[i * 3], fol.pos[i * 3 + 1], fol.pos[i * 3 + 2]]) => fol.v(p, colour(m, v + 0.06 * m.shade), norm(add(mul(m.up, -0.75), mul(norm(sub(p, m.c)), 0.5))), m.wind, o),
-      edge = rim.map((i) => dark(i, 0.2, 0.5));
+      // (a curtain's inside is its own leaves seen from behind: lighter, and up out of the way)
+      edge = rim.map((i) => (st.veil ? dark(i, 0.34, 0.6, mix([fol.pos[i * 3], fol.pos[i * 3 + 1], fol.pos[i * 3 + 2]], along(m.c, m.up, -m.under), 0.4)) : dark(i, detail === 2 ? 0.3 + 0.16 * (h1(i * 1.7) - 0.5) : 0.24, detail === 2 ? 0.85 : 0.6)));
     if (detail === 2) {
-      const base = dark(0, 0.1, 0.3, along(m.c, m.up, -m.under));
+      const base = dark(0, 0.16, 0.5, along(m.c, m.up, -m.under));
       for (let k = 0; k < n; k++) fol.tri(base, edge[(k + 1) % n], edge[k]);
     } else for (let k = 1; k < n - 1; k++) fol.tri(edge[0], edge[k + 1], edge[k]);
   }
@@ -483,7 +496,7 @@ export function draw(plan: Plan, detail: number): MeshData[] {
       const onRim = R() < (detail === 0 ? 1 : detail === 1 ? 0.7 : (st.rim ?? 0.5)),
         a = ((i * 0.618034 + h1(m.id)) % 1) * TAU + (R() - 0.5) * 0.5,
         // near by, some hang from the underside, which is what is seen from below
-        below = detail === 2 && !onRim && R() < 0.42,
+        below = detail === 2 && !onRim && R() < 0.5,
         t = onRim ? 0.86 + 0.14 * R() : 0.2 + 0.62 * Math.sqrt(R());
       let p: V3, f: V3, go: V3;
       if (m.of) {
@@ -506,10 +519,10 @@ export function draw(plan: Plan, detail: number): MeshData[] {
         b = along(p, d, -L * (onRim ? 0.45 : 0.25), f, -L * (onRim ? 0.05 : 0.12)),
         tip = along(b, d, L);
       tip[1] -= (st.droop ?? 0.15) * L * 0.25;
-      const v = (below ? 0.2 + 0.08 * m.shade : value(m, p, t)) + 0.2 * (R() - 0.5),
+      const v = (below ? 0.36 + 0.1 * m.shade : value(m, p, t)) + 0.2 * (R() - 0.5),
         nn = lit(f, p),
         g = clamp(m.wind + 0.4),
-        o = below ? 0.5 : open(p, t),
+        o = below ? 0.95 : open(p, t),
         c = (dv: number) => tone(colour(m, v + dv), 0.95 + 0.1 * R()),
         half = L * st.wide * 0.5;
       fol.tri(
@@ -564,7 +577,7 @@ export const painted = (grow: Grower, height: [number, number]): Model => {
       if (kept.size > 11) kept.delete(kept.keys().next().value!);
       kept.set(key, p);
     }
-    return draw(p, clamp(Math.round(Number(params.detail ?? 1)), 0, 2));
+    return draw(p, clamp(Math.round(Number(params.detail ?? 1)), 0, 2), params.season === "autumn" ? 0.85 : Number(params.season ?? 0) || 0);
   };
 };
 export { bounds, smooth };
