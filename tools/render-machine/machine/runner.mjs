@@ -1,7 +1,7 @@
 // The drawing machine's work (../README.md). It watches its branch: every jobs/NAME.json it has not done yet
 // it does, and puts what came of it in the bucket under NAME/: the files, log.txt and, last, done.json.
 //
-//   { "run": ["tools/strata-lab/concept/stage/film.mjs", "SCENE.ts", "out/street.mp4", "--look=ink"], "env": { "VISTA_GL": "vulkan" }, "minutes": 30 }
+//   { "run": ["tools/strata-lab/concept/stage/film.mjs", "SCENE.ts", "out/street.mp4", "--look=ink"], "minutes": 30 }
 //
 // `run` is a script of this repo and what to call it with; what it writes in out/ is handed over. After half
 // an hour with nothing to do it ends, and the machine turns itself off.

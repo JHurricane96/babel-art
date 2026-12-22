@@ -1,6 +1,6 @@
 # The render machine
 
-A computer with a graphics card in a Google Cloud project of the owner's, for films and quick drafts. The
+A computer in a Google Cloud project of the owner's, for films: with a graphics card, or with many processors. The
 owner makes it. Claude gets a key that can turn it on and off and read its results, and nothing else.
 
 | | |
@@ -30,6 +30,14 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 To take the key back: delete the service account `strata-switch` (IAM & Admin, Service Accounts). To be rid of
 everything: the same line with `remove.sh`.
 
+## With a graphics card, or without
+
+Google often has no graphics card free, and a machine that is turned off gives its card back: every start can
+fail the same way, and only in the one zone the machine was made in. `CARD=no` in front of the setup line makes
+a machine with 32 processors and no card instead (n2d-highcpu-32, about $1 an hour). It needs no permission for
+a graphics card, and such machines are rarely all taken. It cannot show anything live, and it cannot tell how
+fast things run on a real card.
+
 ## What limits it
 
 | | |
@@ -39,8 +47,8 @@ everything: the same line with `remove.sh`.
 | One go | half an hour with nothing to do, or six hours (Google stops it) |
 | Graphics cards | Google allows the project one |
 
-So at about $0.71 an hour (g2-standard-4, one NVIDIA L4, us-central1) it is at most about $71 a month, and about
-$3 for its disk, on or off. The setup also asks Google to email the owner at half and all of that; it is a
+So with a card, at about $0.71 an hour (g2-standard-4, one NVIDIA L4, us-central1), it is at most about $71 a month;
+without, at about $1, about $100. Its disk is about $3 a month, on or off. The setup also asks Google to email the owner at half and all of that; it is a
 warning, not a limit.
 
 The machine runs what is pushed to the branch it watches (`BRANCH` in `setup.sh`: where the concept art is being
@@ -54,8 +62,8 @@ Its own identity can write to its one bucket and nothing else.
   finished jobs out of `jobs/`.
 - Results, in the bucket: `NAME/log.txt` (every 20 s), then the files, then `NAME/done.json` with their names;
   `machine.log` is the machine's own setup and the minutes used this month.
-- `VISTA_GL=vulkan` or `egl` in a job's `env` makes Chromium use the card. `jobs/01-probe.json` tries each and
-  says with what it drew; if the name has SwiftShader in it, the card is not being used.
+- With a card, jobs run with `VISTA_GL=vulkan`; `egl` in a job's `env` is another way to use it. `jobs/01-probe.json`
+  tries each and says with what it drew; if the name has SwiftShader in it, the card is not being used.
 
 **Tried so far:** `setup.sh` with the real `gcloud` against a stand-in for Google (all but the spending alert), and
 most of `remove.sh`; `machine/runner.mjs` against a stand-in branch and bucket; the counting of hours by itself. The key, `machine/startup.sh` and the card

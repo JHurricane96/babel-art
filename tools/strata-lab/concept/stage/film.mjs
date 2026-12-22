@@ -1,7 +1,7 @@
 // Film a stage scene (README.md): its walkers walk, its water runs, its leaves blow, its camera goes along `film.camera`.
 //
 //   node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 [--look=clean|ink|paint] [--w=1280] [--h=720] [--fps=24]
-//     [--from=0] [--secs=] [--steady=0.75] [--jobs=2] [--draft] [--view=NAME]
+//     [--from=0] [--secs=] [--steady=0.75] [--jobs=] [--draft] [--view=NAME]
 //
 // It prints how much the picture flickers: how far, of 255, each frame differs from the last one once the
 // camera's own movement is taken out (as drawn, then steadied). --draft draws at the picture's size, not twice it.
@@ -10,7 +10,7 @@ import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../../vista/harness/lib.mjs";
@@ -20,7 +20,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
   [scene, out] = args.filter((a) => !a.startsWith("--")),
   look = opt("look", "clean"),
-  [w, h, fps, from, steady, jobs] = [["w", 1280], ["h", 720], ["fps", 24], ["from", 0], ["steady", 0.75], ["jobs", 2]].map(([k, d]) => Number(opt(k, d))),
+  [w, h, fps, from, steady, jobs] = [["w", 1280], ["h", 720], ["fps", 24], ["from", 0], ["steady", 0.75], ["jobs", process.env.VISTA_GL ? 1 : Math.max(2, Math.floor(availableParallelism() / 4))]].map(([k, d]) => Number(opt(k, d))),
   ss = args.includes("--draft") ? 1 : 2;
 if (!scene || !out) throw new Error("film.mjs SCENE.ts OUT.mp4 [--look=] [--w=] [--h=] [--fps=] [--secs=]");
 const t0 = Date.now(),
