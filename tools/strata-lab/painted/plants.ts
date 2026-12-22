@@ -357,8 +357,6 @@ export class Wood {
       x.needsUpdate = true;
     }
   }
-  /** How high the ground is at a place (from the origin). */
-  ground: (x: number, z: number) => number = () => 0;
   /** The way to the sun (Light.dir). */
   sun = new THREE.Vector3(0, 1, 0);
   /** The highest top in a tile. */
@@ -397,15 +395,12 @@ export class Wood {
       tan = Math.tan(Math.min(1.4, half + 0.2)),
       near: [number, number][] = [],
       far2 = reach[2] ** 2,
-      // what may throw a shadow into that square: what stands in it, or toward the sun from it with its top above the line from there to the lowest ground
-      // in it (on a slope over us that is far off)
+      // What throws a sharp shadow is what stands in the square the sun sees (Light.follow), however far off and wherever its shadow falls.
+      // So: how far across it a thing stands, and how far up it. (`sx`, `sz`: toward the sun, over the ground.)
       flat = Math.hypot(this.sun.x, this.sun.z) || 1,
       sx = this.sun.x / flat,
       sz = -this.sun.z / flat,
-      fall = Math.max(0.03, this.sun.y) / flat,
       about = reach[1] * 1.25 + 70;
-    let low = 1e9;
-    for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) low = Math.min(low, this.ground(cam.x + fx * SHARP.ahead + i * 40, cam.z + fz * SHARP.ahead + k * 40));
     this.drawn = [0, 0, 0];
     for (const k of this.kinds.values()) for (const m of k.meshes) if (m) (m.list.length = 0), m.cast && (m.cast.list.length = 0);
     for (const [key, list] of this.tiles) {
@@ -433,8 +428,8 @@ export class Wood {
           seen = shown && f > -18 && Math.abs(ex * fz - ez * fx) < Math.max(0, f) * tan + 26,
           dx = ex - fx * SHARP.ahead,
           dz = ez - fz * SHARP.ahead,
-          to = dx * sx + dz * sz,
-          casts = by && to > -SHARP.half - 26 && Math.abs(dx * sz - dz * sx) < SHARP.half && T[q * 6 + 1] + told[q * TOLD] - Math.max(0, to - SHARP.half) * fall > low - 4;
+          foot = flat * (T[q * 6 + 1] - cam.y + 3) - this.sun.y * (dx * sx + dz * sz),
+          casts = by && Math.abs(dx * sz - dz * sx) < SHARP.half && foot < SHARP.half && foot + flat * told[q * TOLD] > -SHARP.half;
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < 3; lod++) {
           if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;

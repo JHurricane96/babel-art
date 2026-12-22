@@ -92,7 +92,6 @@ const wood = new Wood(light.casters),
   horizon = new Horizon();
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
-wood.ground = low.ground = (x, z) => grids.height(x + origin.x, z + origin.z);
 scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
