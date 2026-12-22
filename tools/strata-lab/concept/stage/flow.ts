@@ -123,7 +123,7 @@ export function herd(o: { coats: Coat[]; at: (i: number, t: number) => Step; nea
             n = mix(key(poseN, i), key(poseN, i + 1), f); a = key(poseP, 0) + coat.w * 37.0;
             ${hair ? `float s = flow.x, d = flow.y * 6.2832, e = coat.w * 40.0;
             v += s * vec3(0.05 * sin(T * 12.0 - s * 5.0 + d), 0.17 * sin(T * 12.5 - s * 6.0 + d * 0.35 + e) + 0.07 * sin(T * 21.0 - s * 11.0 + d * 2.0), 0.2 * sin(T * 9.5 - s * 5.0 + d * 0.5 + e) + 0.09 * sin(T * 19.0 - s * 10.0 + d * 3.0));` : ""}
-            ${hair ? "v.x -= smear * s * s * (a.x - coat.w * 37.0 < -0.8 ? 0.42 : 0.1) * (0.3 + 1.2 * fract(flow.y * 37.0));" : "{ float b = max(0.0, -n.x), k = vn3(vec3(a.y * 11.0, a.z * 11.0, coat.w * 60.0)); v.x -= smear * 0.8 * b * b * k * k * k; }"}
+            ${hair ? "v.x -= smear * s * s * (a.x - coat.w * 37.0 < -0.8 ? 0.42 : 0.1) * (0.3 + 1.2 * fract(flow.y * 37.0));" : "{ float b = max(0.0, -n.x), k = vn3(vec3(a.y * 11.0, a.z * 11.0, coat.w * 60.0)); v.x -= smear * 0.8 * b * b * k * k * k * smoothstep(0.75, 0.35, a.x - coat.w * 37.0); }"}
             p = w.xyz + turned(q, v * dark.w); n = turned(q, n);`,
           tint: `{ float k = color.r * 2.0 * (color.b > 0.5 ? 1.0 : (0.62 + 0.5 * vn3(position * 2.6 + coat.w * 50.0) + 0.16 * vn3(position * 7.0 + coat.w * 50.0)) * mix(0.55, 1.1, smoothstep(0.85, 1.45, position.y))); vColor.rgb = color.b > 0.5 ? mane * k : mix(coat.rgb, dark.rgb, color.g) * k; }`,
         });
