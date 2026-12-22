@@ -65,7 +65,7 @@ Its own identity can write to its one bucket and nothing else.
   turns itself off.
 - Results, in the bucket: `NAME/log.txt` (every 20 s), then the files, then `NAME/done.json` with their names;
   `machine.log` is the machine's own setup and the minutes used this month.
-- Films: 40 s for 8 s at 1080p, 14 of them to start and build the scene. Stills gain little (10 s against 8 to 28 s in the
+- Films: 30 s for 10 s at 1080p, 14 of them to start and build the scene. Stills gain little (10 s against 8 to 28 s in the
   container), so draw those in the container.
 - With a card, jobs run with `VISTA_GL=egl`, the way that works on it (tried 2026-12-22 on an L4; `vulkan` and
   `gpu` both failed). A job `{ "run": ["tools/render-machine/machine/probe.mjs"], "env": { "VISTA_GL": "egl" } }`
@@ -74,5 +74,6 @@ Its own identity can write to its one bucket and nothing else.
 **Tried so far (2026-12-22):** the setup, the key, the machine's installation, the runner, the card, and turning it off
 with the key, all on Google. A minute after it was turned off its zone had no card left, so turning it on again was refused.
 `start.mjs` then asked 108 times in 100 minutes (08:50 to 10:30 UTC) without getting one, so do not count on a card at a given
-time: ask while the next scene is being built, and film on a `CARD=no` machine if none has come by then.
+time: ask while the next scene is being built, and film on a `CARD=no` machine if none has come by then. (That evening, from
+16:55 UTC, one came after 30 minutes.)
 Not yet: the hour limit running out, `remove.sh`, `CARD=no`.

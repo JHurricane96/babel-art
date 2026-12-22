@@ -61,7 +61,7 @@ cutesy. A fishing village is drawn (`scenes/fishing-village.ts`): fine for now, 
 A city under a floating rock is drawn (`scenes/city.ts`): an interesting idea, but the owner meant a city
 one can walk inside, so a street in it is drawn too (`scenes/city-street.ts`). **The art style is the open
 question now:** three of the pictures are drawn in four styles (plain, ink, painted, pixel; `--look=` on the
-stage) for the owner to compare. The owner wants to try ink and painted (2026-12-22): the street is filmed in both, waiting for their word. Films are made on a machine with a graphics card in the owner's Google Cloud ([how](../tools/render-machine/README.md)): 8 s at 1080p in 40 s. Next: the rest of the wish list (very dynamic wildlife, wind, a thunderstorm), and a speed test on real machines. Sprite work is parked. Engine work on Vista pauses meanwhile; the items below wait on that choice.
+stage) for the owner to compare. Of ink and painted, filmed in the street, the owner finds painted interesting and wants flowing motion to go with it (2026-12-22): a thunderstorm film shows that (`scenes/storm.ts`: a herd, grass and cloaks in the wind, lightning), waiting for their word. Painted now also runs live ([numbers](strata-concept-art.md)). Films are made on a machine with a graphics card in the owner's Google Cloud ([how](../tools/render-machine/README.md)): 10 s at 1080p in 30 s. Next: what they say to the storm, more very dynamic wildlife, and a speed test on real machines. Sprite work is parked. Engine work on Vista pauses meanwhile; the items below wait on that choice.
 
 ## Before that: finishing the landscape
 
@@ -87,7 +87,7 @@ stage) for the owner to compare. The owner wants to try ink and painted (2026-12
 5. **Running unattended**: the page picks the day's world once, at load, so it shows yesterday's
    until reloaded; nothing recovers a lost GPU context; never run for a whole day.
 6. **Speed on the mini PC**: never measured (not bought yet). The concept street is timed on a cloud graphics card,
-   with what to optimize ([numbers](strata-concept-art.md)): ink is close, painted far off.
+   with what to optimize ([numbers](strata-concept-art.md)): ink and painted both run at 45 to 67 frames a second on four screens there.
 7. **Smaller**: the last frame held 2 to 3 s after a seek.
 
 ## From the original vision, not decided

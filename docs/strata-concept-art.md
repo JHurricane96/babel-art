@@ -198,30 +198,31 @@ does as much for an ordinary stretch as more trees; people and small animals onl
 when drawn larger than life (a cloak in one strong colour, big heads and ears, bold markings, about twice
 their natural size for hares and foxes).
 
-**Would it run live?** Measured 2026-12-22 on an NVIDIA L4 (`stage/live.mjs`), the city street, 0.6M
-triangles, every frame drawn anew with its shadows, nothing optimized:
+**Would it run live?** Yes, painted too, since 2026-12-22. Measured on an NVIDIA L4 (`stage/live.mjs`), every frame
+drawn anew with its shadows. Frames a second:
 
-| ms a frame (frames a second) | one screen, 1920x1080 | 2560x1440 | four screens, 3840x2160 |
+| painted | one screen, 1920x1080 | 2560x1440 | four screens, 3840x2160 |
 | --- | --- | --- | --- |
-| plain | 3.8 (266) | 6.1 (163) | 12.8 (78) |
-| ink | 5.2 (194) | 8.3 (120) | 17.6 (57) |
-| painted | 11.4 (88) | 27.0 (37) | 107.9 (9) |
+| the city street, as first made | 88 | 37 | 9 |
+| the city street now | 187 | 128 | 67 |
+| a whole land (`one-wood`, 1.8M triangles) | 125 | 87 | 48 |
+| the storm, all of it moving (2.3M triangles) | 115 | 90 | 54 |
+| the storm drawn at 0.7 of the size | 148 | 132 | 88 |
 
-A Radeon 780M, the usual mini PC graphics, is perhaps 2 to 3.5 times slower (from game benchmarks, not
-measured), so on four screens: ink about 15 to 30 a second, painted 3 to 5. A mini PC with a Radeon 8060S should be
-at least as fast as the L4. What the numbers leave out: walkers and birds stood still (making them anew takes the
-processor 50 to 100 ms a frame, so live they must move on the graphics card), and a whole land is 1 to 2 million
-triangles, not 0.6. What to do about it, biggest first:
+The brushwork itself went from 96 ms a frame on four screens to 3, with no difference that shows side by side: each brush looks at points
+fixed beforehand, the ways the forms run and the bristles are worked out at the size they need, and noise is looked up.
+Ink costs about the same (45 to 57 on four screens). A Radeon 780M, the usual mini PC graphics, is perhaps 2 to 3.5 times slower than the
+L4 (from game benchmarks, not measured): the storm at about 15 to 27 a second on four screens, or 25 to 44 drawn at 0.7. A mini
+PC with a Radeon 8060S should be at least as fast as the L4. What is left to do, biggest first:
 
-1. **Painted: brushwork at half size or less, then enlarged.** Its brushes grow with the picture, so its time grows
-   with the square of that: 8 ms on one screen, 96 on four.
-2. **Things that move, posed on the graphics card** from a few poses made once (films already blend 16).
-3. **Draw below the screens' size and scale up**, as games do.
-4. **Fewer triangles far off**, and shadows of still things kept from frame to frame.
+1. **Draw below the screens' size and scale up**, as games do (0.7 above; the enlarging itself is still to be written).
+2. **Fewer triangles far off**, shadows of still things kept from frame to frame, and the storm's cloud drawn anew only
+   every few frames.
+3. **People and birds on the graphics card.** Horses, grass, cloaks, dust and lightning already are (`stage/flow.ts`), and cost the
+   processor next to nothing; walkers and birds are still made anew for every frame of a film (50 to 100 ms), and stand still in these timings.
 
-Not worth doing before a style is picked, but every new scene gets timed with `live.mjs`. On a real mini PC the way
-to know is still the speed test (`concept/live`, https://claude.ai/artifact/6KdfdHaJo5QFjbMsJY6TRa); no run yet.
-The harder problem is making land this well
+Time every new scene with `live.mjs`. On a real mini PC the way to know is still the speed test (`concept/live`,
+https://claude.ai/artifact/6KdfdHaJo5QFjbMsJY6TRa); no run yet. The harder problem is making land this well
 composed without a hand placing it.
 
 The stage replaced the rig for one-off pictures (the rig still shows real land).
@@ -286,3 +287,21 @@ So neither style flickers much more than the plain picture. Weak points: in ink,
 painted, the gulls are brushed away, so small far things need to be bigger or put on after the painting.
 In software a 1280x720 frame took 11 s in ink and 24 s painted. On the owner's Google machine all 8 s at 1920x1080
 take about 40 s in either style.
+
+## The storm, and the painted style in motion (2026-12-22)
+
+The owner, on the two street films: "The painted style is interesting, I think we can get something compelling if we have nice,
+flowing animations to complement the art style. Might be worth trying to optimize without losing fidelity." Both done.
+
+`scenes/storm.ts`, 10 s: late sun on a ridge of long grass, a thunderstorm over a valley of red tablelands, a herd of wild horses
+coming up out of it and by, the four on a knoll under a wind-bent pine with their cloaks out on the wind, lightning. What makes it flow:
+
+- **Wind in fronts:** gusts roll over the land, and the grass, the cloaks, the dust and the sheen on far grass all take the same ones.
+- **The paint moves with things.** Everything that flows says where it was a moment ago; strokes turn along the motion and lengthen
+  with its speed, and the bristles' grain stays on the horse instead of the horse sliding through it.
+- **A horse at the gallop** (`horse.ts`) from its bones' angles through the stride, manes and tails in separate locks with waves sent down them.
+- **The storm is a body of cloud** (`storm.ts`) that shades itself, rains, and is lit from inside by lightning.
+
+Flicker 1.60 as drawn, 0.94 steadied, below the street's. The film's only sudden changes are the lightning. Shown to the
+owner; no word yet. What it would ask of the simulator: weather that comes and goes over a day, herds that move
+as one along the land's own ways, and patches of sun for the light.

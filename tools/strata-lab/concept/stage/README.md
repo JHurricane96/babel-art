@@ -25,13 +25,18 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   a street inside the same city.
 - `looks.ts`: the same scene in another style: `--look=ink` (two tones of light, flat colour, drawn lines),
   `--look=paint` (patches that follow the forms), `--look=pixel` (480 pixels across, 56 colours). Works on any
-  scene. In software a 1600-wide draw takes about 4 s plain, 7 s ink, 21 s paint, 1 s pixel.
+  scene. In software a 1600-wide draw takes about 4 s plain, 7 s ink, 5 s paint, 1 s pixel.
+- `flow.ts`: things that move on the graphics card, for a scene's `flows(s)`: `herd` (horses at the gallop, `horse.ts`), `grasses`,
+  `cloths` (cloaks, scarves), `dust`, `chaff`, `lightning`; `flowing` makes a new one from a few lines of shader that say where each point is at
+  a time. They also say where each point was, which the brushes, the grain and the steadying follow. Prefer it to `moving`. `scenes/flow.ts` is a small test.
+- `storm.ts`: a thunderstorm as a lit body of cloud (`sky.storm`), with `flash` for lightning. `sun.patches` lets the sun through in moving
+  patches. `scenes/storm.ts` uses all of these; `scenes/storm-sky.ts` is its sky alone.
 - **Films:** a scene says how its camera goes in `film`, and builds what moves by itself in `moving(s, t)`
   (walkers, water, birds), apart from `build`, which is made once. Leaves and grass blow by the `wind`
-  weights in their meshes (`wind.ts`). So far only `scenes/city-street.ts` has a film. The styles' grain hangs in the world, not on the glass, and
+  weights in their meshes (`wind.ts`). `scenes/city-street.ts` and `scenes/storm.ts` have films. The styles' grain hangs in the world, not on the glass, and
   each frame is blended with the last one moved to where the camera now is (`--steady`). `film.mjs` prints
   how much still flickers. A film of any length belongs on [the drawing machine](../../../render-machine/README.md):
-  8 s at 1080p take 40 s there, and 45 minutes (ink) to over 3 hours (painted) in software. Models with a `phase` are made in 16 poses
+  8 s at 1080p take 30 to 40 s there. In software count 5 to 10 s a frame at 1080p. Models with a `phase` are made in 16 poses
   and blended. Don't film through Playwright: it copies every frame a page sends, 14 times slower.
 - `live.mjs`: how fast a scene draws live in each style, at one screen's pixels and at four, and what its style,
   shadows and air cost. Time every new scene with it, on the drawing machine.
