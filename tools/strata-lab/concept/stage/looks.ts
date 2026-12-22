@@ -186,7 +186,7 @@ class Wet {
         blending: THREE.NoBlending,
         uniforms: { was0: { value: null }, was1: { value: null }, img: { value: null }, dep: { value: null }, flow: { value: null }, shift: { value: null }, inv: { value: new THREE.Matrix4() }, wasM: { value: new THREE.Matrix4() }, eye: { value: null }, dt: { value: 0 }, dries: { value: this.dries }, px: { value: new THREE.Vector2(2 / w, 2 / h) }, ...AIR },
         vertexShader: "out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-        fragmentShader: `uniform sampler2D was0, was1, img, dep, flow; uniform highp sampler2D shift; uniform mat4 inv, wasM; uniform vec3 eye; uniform float dt, dries, windT; uniform vec2 px, blow; ${VN3} in vec2 vUv; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+        fragmentShader: `uniform sampler2D was0, was1, img, dep, flow; uniform highp sampler2D shift; uniform mat4 inv, wasM; uniform vec3 eye; uniform float dt, dries, windT, deform; uniform vec2 px, blow; ${VN3} in vec2 vUv; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
           vec3 at(vec2 uv, float D){ vec4 p = inv * vec4(uv * 2.0 - 1.0, D * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
           void main(){
             // how far off the paint is that may come here: that of the thickest near by
@@ -206,6 +206,8 @@ class Wet {
             // new paint, where something that leaves it is seen now
             vec4 s = texture(shift, vUv); float wet = clamp((s.w - 0.72) / 0.28, 0.0, 1.0);
             // (not from its very edge, where the colour is half that of what is behind it)
+            // (pulled out of shape, it is all edges: there it is taken as it is, and thicker)
+            if (deform > 0.0) wet = min(1.0, 1.35 * wet); else
             for (int i = 0; i < 4; i++) { vec2 o = i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0); wet = min(wet, clamp((texture(shift, vUv + o * px * 1.2).w - 0.72) / 0.28, 0.0, 1.0)); }
             if (wet > 0.0) { vec3 p = at(vUv, texture(dep, vUv).r), a = p - s.xyz; float streak = 0.55 * vn3(vec3(a.x * 0.5, a.y * 11.0, a.z * 11.0)) + 0.45 * vn3(vec3(a.x * 0.9 + 5.0, a.y * 29.0, a.z * 29.0));
               c = vec4(texture(img, vUv).rgb, 1.0) * wet; m = vec4(texture(flow, vUv).zw, distance(p, eye), streak) * wet; }
@@ -345,7 +347,7 @@ function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w:
         // wet paint is brighter than dry: the light comes back through it
         col = min(vec3(1.0), mix(vec3(y), col, 1.25) * 1.18 + 0.03); col = mix(col, pig * (0.6 + 0.6 * y), clamp(smear * 0.36 * smoothstep(0.15, 0.8, old), 0.0, 0.8));
         float paper = vn3(vec3(gl_FragCoord.xy * 0.45, 3.0)) - 0.5; col *= (1.0 - 0.28 * rim) * (1.0 + 0.16 * paper);
-        c = mix(c, mix(col, c * (0.5 + 1.1 * col), 0.22), k * mix(0.52, 0.74, clamp(smear - 1.0, 0.0, 1.0)) * smoothstep(0.0, 0.3, a));
+        c = mix(c, mix(col, c * (0.5 + 1.1 * col), 0.22), k * mix(deform > 0.0 ? 0.72 : 0.52, 0.84, clamp(smear - 1.0, 0.0, 1.0)) * smoothstep(0.0, 0.3, a));
       }
       gl_FragColor = vec4(c, 1.0); }`,
     { t: img, dep: x.depth, wet0: wet.colour, wet1: wet.more, shift: m.shift, nf: new THREE.Vector2(x.cam.near, x.cam.far), smear, deform: AIR.deform.value, rough: rough() },
@@ -577,7 +579,7 @@ export class Styler {
     public smear = 0,
   ) {
     if (look !== "paint" || steady === undefined) this.smear = 0;
-    if (this.smear) this.wet = new Wet((0.14 + 0.28 * this.smear) * (AIR.deform.value > 0 ? 0.65 : 1));
+    if (this.smear) this.wet = new Wet((0.14 + 0.28 * this.smear) * (AIR.deform.value > 0 ? 0.75 : 1));
     AIR.smear.value = this.smear;
   }
   /** Draws onto the canvas, and gives it back as a PNG if asked. Measuring the flicker reads the whole

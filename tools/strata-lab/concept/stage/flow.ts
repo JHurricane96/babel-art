@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { rng, type V3 } from "../models/mesh";
 import { horse } from "./horse";
 import { leafMaterial, lin, lit } from "./stage";
-import { AIR, GUST } from "./wind";
+import { AIR, GUST, VN3 } from "./wind";
 
 /** Something that moves by itself: its meshes, and what to set for the moment `t`, `back` seconds after the last one. */
 export interface Live {
@@ -14,10 +14,13 @@ export interface Live {
   tick?: (t: number, back: number, eye: THREE.Vector3) => void;
 }
 
+/** Where a thing is pulled out of shape and the paint is wet, its ends break up into the marks of the bristles, and what is behind
+ * shows between them (looks.ts, `washed`, runs them on into the wash). \`q\` is where the paint belongs, \`pull\` how far it is pulled. */
+const BROKEN = `void broken(vec3 q, float pull){ if (deform <= 0.0 || smear <= 0.0) return; float fine = fwidth(q.y * 22.0) + fwidth(q.z * 22.0), br = 0.62 * vn3(vec3(q.x * 1.3, q.y * 22.0, q.z * 22.0)) + 0.38 * vn3(vec3(q.x * 2.6 + 5.0, q.y * 51.0, q.z * 51.0)); if (br < 0.57 * smoothstep(0.3, 1.0, pull) * (1.0 - smoothstep(0.5, 1.4, fine))) discard; }`;
 /** The materials of a thing that flows. `pose` is the inside of a shader function that sets p (where a point is, in
  * the world), n (which way it faces) and a (where it would be if nothing had moved it: the paint's grain keeps to
  * that); it is given T, the time, and `was`, whether that is the last frame's. `tint` sets vColor (linear). */
-export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: string; tint?: string; leafy?: string; glow?: number; shadow?: boolean; /** How much of its colour it leaves behind it when it is painted wet (looks.ts, `Wet`; 0). */ smear?: number; uniforms?: Record<string, THREE.IUniform> }) {
+export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: string; tint?: string; leafy?: string; glow?: number; shadow?: boolean; /** How much of its colour it leaves behind it when it is painted wet (looks.ts, `Wet`; 0). */ smear?: number; /** It is pulled out of shape by its speed (`wetK` says how far each point is). */ pulls?: boolean; uniforms?: Record<string, THREE.IUniform> }) {
   const u = { ...AIR, ...o.uniforms },
     decl = `${GUST}\n${o.decl ?? ""}\nvoid pose(bool was, out vec3 p, out vec3 n, out vec3 a) { float T = was ? wasT : windT; p = vec3(0.0); n = vec3(0.0, 1.0, 0.0); a = p; ${o.pose} }\n`,
     put = <M extends THREE.Material>(m: M, normals: boolean): M => {
@@ -31,13 +34,14 @@ export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: strin
           v = v.replace(a, b);
         };
         if (normals) {
-          swap("#include <beginnormal_vertex>", "vec3 flowP, objectNormal, flowA; pose(false, flowP, objectNormal, flowA);");
+          swap("#include <beginnormal_vertex>", `vec3 flowP, objectNormal, flowA; pose(false, flowP, objectNormal, flowA);${o.pulls ? " vPaintAt = flowA; vPull = wetK;" : ""}`);
+          if (o.pulls) s.fragmentShader = s.fragmentShader.replace("void main() {", `varying vec3 vPaintAt; varying float vPull; ${BROKEN}\nvoid main() { broken(vPaintAt, vPull);`);
           if (o.tint) swap("#include <color_vertex>", o.tint);
           swap("#include <begin_vertex>", "vec3 transformed = flowP;");
         } else swap("#include <begin_vertex>", "vec3 transformed, flowN, flowA; pose(false, transformed, flowN, flowA);");
-        s.vertexShader = decl + v;
+        s.vertexShader = (normals && o.pulls ? "varying vec3 vPaintAt; varying float vPull;\n" : "") + decl + v;
       };
-      m.customProgramCacheKey = () => decl + (o.tint ?? "") + (o.leafy ?? "");
+      m.customProgramCacheKey = () => decl + (o.tint ?? "") + (o.leafy ?? "") + (o.pulls ? "pulls" : "");
       return m;
     },
     main = o.glow
@@ -49,19 +53,19 @@ export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: strin
   mesh.receiveShadow = !o.glow;
   mesh.customDepthMaterial = put(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), false);
   mesh.userData.facing = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${decl} varying vec3 vn; void main(){ vec3 p, n, a; pose(false, p, n, a); vn = n; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: `varying vec3 vn; void main(){ gl_FragColor = vec4(normalize(vn) * 0.5 + 0.5, ${o.leafy ? "0.0" : "1.0"}); }` });
-  mesh.userData.moves = moves(decl + "void at(bool was, out vec3 p, out vec3 a){ vec3 n; pose(was, p, n, a); }", u, o.smear);
+  mesh.userData.moves = moves(decl + "void at(bool was, out vec3 p, out vec3 a){ vec3 n; pose(was, p, n, a); }", u, o.smear, o.pulls);
   return mesh;
 }
 /** Says where each point of a thing was a frame ago (looks.ts, `motion`). `head` has `at(was, p, a)`. */
-export function moves(head: string, u: Record<string, THREE.IUniform>, smear = 0) {
+export function moves(head: string, u: Record<string, THREE.IUniform>, smear = 0, pulls = false) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     glslVersion: THREE.GLSL3,
     blending: THREE.NoBlending,
     uniforms: { ...u, wasPV: { value: new THREE.Matrix4() }, dep: { value: null }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, back: { value: 1 / 30 } },
-    vertexShader: `${head} uniform mat4 wasPV; out vec4 vNow, vThen, vStill; out vec3 vShift; out float vWet; void main(){ vec3 p, a, q, b; at(false, p, a); vWet = clamp(wetK, 0.0, 1.0); at(true, q, b); vShift = p - a; vNow = projectionMatrix * viewMatrix * vec4(p, 1.0); vStill = projectionMatrix * viewMatrix * vec4(q, 1.0); vThen = wasPV * vec4(q, 1.0); gl_Position = vNow; }`,
-    fragmentShader: `uniform sampler2D dep; uniform vec2 px, nf; uniform float back; in vec4 vNow, vThen, vStill; in vec3 vShift; in float vWet; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
-      void main(){ float D = texture(dep, gl_FragCoord.xy * px).r, there = nf.x * nf.y / (nf.y - D * (nf.y - nf.x)); if (vNow.w > there * 1.03 + 0.15) discard;
+    vertexShader: `${head} uniform mat4 wasPV; out vec4 vNow, vThen, vStill; out vec3 vShift, vAt; out float vWet; void main(){ vec3 p, a, q, b; at(false, p, a); vAt = a; vWet = clamp(wetK, 0.0, 1.0); at(true, q, b); vShift = p - a; vNow = projectionMatrix * viewMatrix * vec4(p, 1.0); vStill = projectionMatrix * viewMatrix * vec4(q, 1.0); vThen = wasPV * vec4(q, 1.0); gl_Position = vNow; }`,
+    fragmentShader: `uniform sampler2D dep; uniform vec2 px, nf; uniform float back; in vec4 vNow, vThen, vStill; in vec3 vShift, vAt; in float vWet; ${pulls ? `uniform float deform, smear; ${VN3} ${BROKEN}` : ""} layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+      void main(){ ${pulls ? "broken(vAt, vWet);" : ""} float D = texture(dep, gl_FragCoord.xy * px).r, there = nf.x * nf.y / (nf.y - D * (nf.y - nf.x)); if (vNow.w > there * 1.03 + 0.15) discard;
         vec2 n = vNow.xy / vNow.w; o0 = vec4(0.5 * (vThen.xy / vThen.w - n), 0.5 * (n - vStill.xy / vStill.w) / back); o1 = vec4(vShift, ${smear > 0 ? `0.72 + ${(0.28 * smear).toFixed(3)} * vWet` : "0.5"}); }`,
   });
 }
@@ -90,7 +94,7 @@ export const PULLED = (o: { front: number; back: number; mid: number; /** Where 
       // (a leg trails behind its own top, as a whole, and only a little of it is drawn out; a head keeps its shape; hair goes by its length, and thin hard things, whose hair.y is under 0, whip back as one)
       float k = 0.34 * long1 + 0.5 * low + trail * (0.1 + 0.9 * streak * streak) * mix(1.0, 0.42, limb) * (1.0 - 0.85 * head) - 0.1 * lead * (1.0 - limb) * (1.0 - head);
       if (hair.x > 0.0) k = 0.34 * long1 + 0.6 * hair.x * (0.35 + 1.2 * s); if (hair.y < 0.0) k = -0.55 * hair.y * hair.y;
-      wetK = smoothstep(0.26, 0.8, k);
+      wetK = smoothstep(0.12, 0.62, k);
       float L = deform * 0.075 * sqrt(clamp(pace, 0.0, 1.0)) * (${o.far}) / ${APART.toFixed(3)};
       vec3 there; stand(t + clamp(k * L, -0.4, 2.6), size, there, m); p = there;
       // what it gains in length it loses in depth
@@ -142,6 +146,7 @@ export function herd(o: { coats: Coat[]; at: (i: number, t: number) => Step; nea
         for (const [k, c] of Object.entries(per)) g.setAttribute(k, attr(new Float32Array(n * c), c));
         const mesh = flowing(g, {
           smear: 0.75,
+          pulls: true,
           uniforms: { poseP: { value: tex("positions") }, poseN: { value: tex("normals") } },
           decl: `attribute vec4 s0, s1, s2, q0, q2, coat, dark; attribute vec3 mane; ${hair ? "attribute vec2 flow;" : ""} uniform highp sampler2D poseP, poseN; ${QUAT}
             vec3 key(highp sampler2D s, int k){ int i = ((k + ${POSES * 2}) % ${POSES}) * ${nv} + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }
@@ -314,6 +319,7 @@ export function cloths(list: Cloth[]): Live {
   g.instanceCount = n;
   const mesh = flowing(g, {
     smear: 1,
+    pulls: true,
     decl: `attribute vec4 hung, cut; attribute vec3 hue;
       vec3 sheet(vec2 q, float T) {
         vec3 f = vec3(cos(hung.w), 0.0, -sin(hung.w)), r = vec3(sin(hung.w), 0.0, cos(hung.w)); float g = clamp(0.35 + 0.75 * gustAt(hung.xz - blow * 0.8 * q.y, T - 0.08 * q.y), 0.0, 1.15), a = cut.w * 9.0;
@@ -326,7 +332,7 @@ export function cloths(list: Cloth[]): Live {
         vec3 across = normalize(mix(r, normalize(vec3(-w.z, 0.25, w.x)) * sign(dot(r, vec3(-w.z, 0.0, w.x)) + 0.001), 0.6 * q.y)), out1 = normalize(cross(across, w));
         float wave = sin(q.y * 7.5 - T * 9.0 + a + q.x * 2.2) * 0.1 + sin(q.y * 14.0 - T * 15.0 + a * 2.0 - q.x * 5.0) * 0.045 + 0.035 * sin(q.x * 21.0 + a) * (1.0 - 0.5 * q.y);
         return c + across * q.x * mix(cut.y, cut.z, smoothstep(0.0, 0.9, q.y)) + out1 * wave * q.y * (0.4 + g) * cut.x; }`,
-    pose: `wetK = deform > 0.0 ? smoothstep(0.45, 1.0, position.y) : 1.0; p = sheet(position.xy, T); n = normalize(cross(sheet(position.xy + vec2(0.02, 0.0), T) - p, sheet(position.xy + vec2(0.0, 0.02), T) - p)); a = vec3(position.y * cut.x, position.x * 1.4 + cut.w * 5.0, 0.0);`,
+    pose: `wetK = deform > 0.0 ? smoothstep(0.4, 1.05, position.y) : 1.0; p = sheet(position.xy, T); n = normalize(cross(sheet(position.xy + vec2(0.02, 0.0), T) - p, sheet(position.xy + vec2(0.0, 0.02), T) - p)); a = vec3(position.y * cut.x, position.x * 1.4 + cut.w * 5.0, 0.0);`,
     tint: `vColor.rgb = hue * (0.78 + 0.3 * position.y + 0.12 * sin(position.x * 21.0 + cut.w * 9.0));`,
   });
   return { meshes: [mesh] };
