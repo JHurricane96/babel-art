@@ -9,7 +9,7 @@ import { DAMP, type Site, beam, box, courses, drift, face, finish, pick, pole, r
 import { hash, leafAt, num, type Leafage } from "./tree";
 import type { MeshData, Model, Params } from "./types";
 
-const PALE = ["#b9ad96", "#a99e8a", "#c4b89f", "#9f9583", "#b3a58c"].map(hex), // the city's stone
+export const PALE = ["#b9ad96", "#a99e8a", "#c4b89f", "#9f9583", "#b3a58c"].map(hex), // the city's stone
   PLASTERS = ["#d8c8a4", "#cfae78", "#cf9f86", "#d9cdb4", "#c98f6c", "#c9b48c", "#b9a590"].map(hex),
   CLAY = ["#97604a", "#8a543f", "#a36c52", "#7d5040", "#a98265", "#74564a"].map(hex),
   PAINT = ["#4f6b5c", "#56707a", "#6b4c3a", "#7d8a84", "#7a4338", "#3f5a4a", "#8a7a5a"].map(hex),
@@ -297,7 +297,7 @@ function opening(S: Site, F: Wall, h: Hole, col: V3, stone: V3, wood: V3, paint:
   if (h.flowers) flowers(S, leaves, at(h.s, y0 + 0.09, PL + 0.11), d, out, h.w * 0.8);
 }
 
-const HERB: Leafage = { top: hex("#53663a"), mid: hex("#3d502d"), under: hex("#28381f"), pale: hex("#6d7a48") };
+export const HERB: Leafage = { top: hex("#53663a"), mid: hex("#3d502d"), under: hex("#28381f"), pale: hex("#6d7a48") };
 
 /** A trough of flowers on a sill or a rail, hanging a little over it. */
 function flowers(S: Site, leaves: Mesh, c: V3, d: V3, out: V3, w: number) {
@@ -354,7 +354,7 @@ function arcade(S: Site, F: Wall, h: Hole, col: V3, stone: V3) {
   box(m, at(h.s, y0 - 0.02, -0.03), mul(d, h.w / 2 + 0.06), mul(UP, 0.05), mul(out, 0.17), tone(stone, 1.04));
 }
 
-const blob = (m: Mesh, c: V3, r: number, col: V3, n = 6, sq: V3 = [1, 1, 1]) => {
+export const blob = (m: Mesh, c: V3, r: number, col: V3, n = 6, sq: V3 = [1, 1, 1]) => {
   // a rounded thing: fruit, a jar's belly, a sack
   const rows = [-0.9, -0.35, 0.35, 0.9].map((v) => {
     const q = Math.sqrt(1 - v * v * 0.95);
@@ -365,7 +365,7 @@ const blob = (m: Mesh, c: V3, r: number, col: V3, n = 6, sq: V3 = [1, 1, 1]) => 
     });
   });
   for (let j = 1; j < 4; j++) for (let i = 0; i < n; i++) m.quad(rows[j - 1][i], rows[j - 1][(i + 1) % n], rows[j][(i + 1) % n], rows[j][i]);
-  m.quad(rows[3][0], rows[3][1], rows[3][Math.floor(n / 2)], rows[3][n - 1]);
+  for (let i = 2; i < n; i++) m.tri(rows[3][0], rows[3][i - 1], rows[3][i]);
 };
 
 /** A turned thing, from its profile of radii and heights: a jar, a pot, a basin. */
@@ -481,14 +481,14 @@ function shop(S: Site, F: Wall, h: Hole, col: V3, wood: V3, lit: boolean) {
 }
 
 /** A canvas awning on iron arms: it sags between its ribs, and its edge hangs in scallops. */
-export function awning(S: Site, cloth: Mesh, at: Wall["at"], d: V3, out: V3, s0: number, s1: number, y: number, reach: number, fall: number, col: V3, col2: V3) {
+export function awning(S: Site, cloth: Mesh, at: Wall["at"], d: V3, out: V3, s0: number, s1: number, y: number, reach: number, fall: number, col: V3, col2: V3, arms = true) {
   const { m, detail } = S,
     ribs = Math.max(2, Math.round((s1 - s0) / 1.1)),
     nx = detail === 2 ? ribs * 8 : ribs * 2,
     nz = detail === 2 ? 8 : 2,
     P = (u: number, v: number): V3 => at(lerp(s0, s1, u), y - fall * v - (0.07 * Math.sin(Math.PI * ((u * ribs) % 1)) + 0.03) * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.1)), PL + reach * v),
     n = norm(along(UP, out, fall / reach)),
-    stripe = (u: number) => (Math.floor(u * Math.round((s1 - s0) / 0.24)) % 2 ? col : col2);
+    stripe = (u: number) => (Math.floor((u * nx) / (detail === 2 ? 2 : 1)) % 2 ? col : col2); // whole cells, so that all are one width
   const put = (ps: V3[], nn: V3, c: V3, w: number[]) => {
     for (const k of [1, -1]) {
       const id = ps.map((p, i) => cloth.v(along(p, nn, 0.004 * k), tone(c, k > 0 ? 1 : 0.72), mul(nn, k), w[i], 1));
@@ -498,12 +498,17 @@ export function awning(S: Site, cloth: Mesh, at: Wall["at"], d: V3, out: V3, s0:
   for (let i = 0; i < nx; i++) {
     const [u0, u1] = [i / nx, (i + 1) / nx];
     for (let j = 0; j < nz; j++) put([P(u0, j / nz), P(u1, j / nz), P(u1, (j + 1) / nz), P(u0, (j + 1) / nz)], n, tone(stripe((u0 + u1) / 2), 1.04 - 0.1 * (j / nz)), [j / nz, j / nz, (j + 1) / nz, (j + 1) / nz].map((v) => 0.1 * v));
-    const drop = (u: number) => 0.14 + 0.07 * Math.abs(Math.sin(Math.PI * u * ribs * 4));
-    const [p, q] = [P(u0, 1), P(u1, 1)];
-    put([along(p, UP, -drop(u0)), along(q, UP, -drop(u1)), q, p], out, tone(stripe((u0 + u1) / 2), 0.94), [0.4, 0.4, 0.1, 0.1]);
+    // the edge hangs in a round scallop to each stripe
+    const drop = (u: number) => 0.13 + 0.08 * Math.sqrt(Math.abs(Math.sin((Math.PI * u * nx) / (detail === 2 ? 2 : 1)))),
+      sub = detail === 2 ? 3 : 1;
+    for (let k = 0; k < sub; k++) {
+      const [a, b] = [lerp(u0, u1, k / sub), lerp(u0, u1, (k + 1) / sub)],
+        [p, q] = [P(a, 1), P(b, 1)];
+      put([along(p, UP, -drop(a)), along(q, UP, -drop(b)), q, p], out, tone(stripe((u0 + u1) / 2), 0.94), [0.4, 0.4, 0.1, 0.1]);
+    }
   }
   pole(m, along(P(0, 1), UP, -0.01), along(P(1, 1), UP, -0.01), 0.018, 0.018, IRON, 5);
-  for (const u of [0.02, 0.98]) {
+  if (arms) for (const u of [0.02, 0.98]) {
     pole(m, along(at(lerp(s0, s1, u), y - fall - 0.55, PL), out, 0), along(P(u, 1), UP, -0.01), 0.014, 0.014, IRON, 4);
     pole(m, at(lerp(s0, s1, u), y, PL), along(P(u, 1), UP, -0.01), 0.014, 0.014, IRON, 4);
   }

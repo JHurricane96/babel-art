@@ -109,15 +109,24 @@ function paving(M: Mason, W: Mesh) {
       }
       a = b;
     }
-    // the runnel: water that slides down in long leaps, a third of a metre under the kerb
-    for (let j = 0; j < 64; j++) {
-      const f = (u: number) => d0 + u * PITCH, wy = (d: number) => { const u = (d - d0) / RUN; return k * (RISE + EASE) - 0.14 + (u < 1 ? RISE * (Math.floor(u * 4) / 4 + smooth(0, 0.22, u * 4 - Math.floor(u * 4)) / 4) : RISE + EASE * ((d - d0 - RUN) / REST)); },
-        a0 = f(j / 64), a1 = f((j + 1) / 64);
-      for (let q = 0; q < 5; q++) {
-        const r0 = lerp(gut[0], gut[1], q / 5), r1 = lerp(gut[0], gut[1], (q + 1) / 5),
-          steep = (wy(a1) - wy(a0)) / (a1 - a0), c = mix(hex("#3c565c"), hex("#c9dada"), clamp(0.5 * smooth(0.25, 0.9, steep) + 0.9 * n01(a0 * 0.8, q * 2.3, 62) - 0.42));
-        M.quad([at(a0, r0, 0, wy(a0)), at(a0, r1, 0, wy(a0)), at(a1, r1, 0, wy(a1)), at(a1, r0, 0, wy(a1))], c, undefined, W);
+    // the runnel: water that slides down in long leaps, a third of a metre under the kerb. One smooth
+    // sheet: threads down each slide, white where it lands, dark and still in between
+    const f = (u: number) => d0 + u * PITCH,
+      wy = (d: number) => { const u = (d - d0) / RUN; return k * (RISE + EASE) - 0.14 + (u < 1 ? RISE * (Math.floor(u * 4) / 4 + smooth(0, 0.3, u * 4 - Math.floor(u * 4)) / 4) : RISE + EASE * ((d - d0 - RUN) / REST)); },
+      along = 150, wide = 12, v: number[] = [];
+    for (let j = 0; j <= along; j++) {
+      const d = f((j / along) * 0.9999), u = ((d - d0) / RUN) * 4, w = u < 4 ? u - Math.floor(u) : 0.9,
+        slide = smooth(0, 0.05, w) * (1 - smooth(0.26, 0.38, w)), foot = u < 4.6 ? smooth(0.7, 1, w) : 0, dy = (wy(d + 0.02) - wy(d - 0.02)) / 0.04, go = axes(d).go;
+      for (let q = 0; q <= wide; q++) {
+        const r = lerp(gut[0], gut[1], q / wide), thread = n01(q * 1.7, d * 0.7, 62), fleck = n01(r * 14, d * 5, 63),
+          c = mix(mix(hex("#34525a"), hex("#5b7f86"), 0.6 * thread), hex("#dfe9e6"), clamp(slide * smooth(0.35, 0.8, thread) * 0.75 + foot * smooth(0.3, 0.7, fleck) * 0.7)),
+          p = at(d, r, 0, wy(d) + 0.012 * (thread - 0.5) * slide);
+        v.push(W.v(p, c, norm([-go[0] * dy + 0.12 * (thread - 0.5), 1, -go[2] * dy])));
       }
+    }
+    for (let j = 0; j < along; j++) {
+      const a0 = f(j / along), a1 = f((j + 1) / along);
+      for (let q = 0; q < wide; q++) { const i = j * (wide + 1) + q; W.quad(v[i], v[i + 1], v[i + wide + 2], v[i + wide + 1]); }
       for (const r of gut) M.quad([at(a0, r, 0, level(a0) - 0.5), at(a1, r, 0, level(a0) - 0.5), at(a1, r, 0, level(a0) + 0.02), at(a0, r, 0, level(a0) + 0.02)], tone(hex("#6f6a5c"), 0.8), mulSide(a0, r === gut[0] ? 1 : -1));
     }
   }
