@@ -4,6 +4,7 @@
 //   paint  brushwork: patches of colour that follow the forms, with the bristles' relief
 //   pixel  drawn small, in a palette taken from the picture itself, and blown up square
 import * as THREE from "three";
+import { AIR, SWAY } from "./wind";
 
 export type Look = "clean" | "ink" | "paint" | "pixel";
 export const LOOKS: Look[] = ["clean", "ink", "paint", "pixel"];
@@ -16,35 +17,57 @@ export function twoTone() {
   THREE.ShaderChunk.lights_lambert_pars_fragment = chunk.replace(from, `dotNL = 0.1 * smoothstep( 0.02, 0.05, dotNL ) + 0.62 * smoothstep( 0.2, 0.24, dotNL );\n\t${from}`);
 }
 
-const NOISE = `
-float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
-float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }`;
+/** Noise that keeps to the things in the picture, not to the glass: it hangs in the world, and its grain
+ * is chosen by how far off a place is, so that it always looks as fine. `f` is in units of 1/1600 of the
+ * picture's width. Without it a style's grain stands still while the world slides by behind. */
+const SOLID = `
+uniform mat4 inv; uniform vec3 eye; uniform float unit;
+float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float vn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(mix(h31(i), h31(i+vec3(1,0,0)), f.x), mix(h31(i+vec3(0,1,0)), h31(i+vec3(1,1,0)), f.x), f.y), mix(mix(h31(i+vec3(0,0,1)), h31(i+vec3(1,0,1)), f.x), mix(h31(i+vec3(0,1,1)), h31(i+vec3(1,1,1)), f.x), f.y), f.z); }
+vec4 place(vec2 uv){ float D = texture2D(dep, uv).r; vec4 p = inv * vec4(uv * 2.0 - 1.0, min(D, 0.999999) * 2.0 - 1.0, 1.0); vec3 q = p.xyz / p.w; return D >= 1.0 ? vec4(normalize(q - eye) * 3000.0, 3000.0) : vec4(q, distance(q, eye)); }
+float solid(vec4 p, vec3 st, float f){ float u = log2(p.w * unit), b = floor(u), t = u - b; vec3 q = p.xyz * st * f; return 0.5 + (mix(vn3(q * exp2(-b)), vn3(q * exp2(-b - 1.0) + 17.0), t) - 0.5) / sqrt(t * t + (1.0 - t) * (1.0 - t)); }`;
 const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-/** One step over the whole picture. */
+/** Steps over the whole picture. Shaders and pictures are kept from one frame to the next. */
 class Steps {
-  made: { dispose(): void }[] = [];
+  private made: THREE.WebGLRenderTarget[] = [];
+  private at = 0;
+  private shaders = new Map<string, { m: THREE.ShaderMaterial; s: THREE.Scene }>();
+  sides?: { hard: THREE.ShaderMaterial; soft: THREE.ShaderMaterial };
   constructor(public r: THREE.WebGLRenderer) {}
-  to(w: number, h: number, type: THREE.TextureDataType = THREE.UnsignedByteType) {
-    const t = new THREE.WebGLRenderTarget(w, h, { type, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-    this.made.push(t);
-    return t;
+  begin(r: THREE.WebGLRenderer) {
+    this.r = r;
+    this.at = 0;
+  }
+  to(w: number, h: number, type: THREE.TextureDataType = THREE.UnsignedByteType, plain = false) {
+    const i = this.at++;
+    if (this.made[i]) return this.made[i]; // (the same steps every frame)
+    const f = plain ? THREE.NearestFilter : THREE.LinearFilter;
+    return (this.made[i] = new THREE.WebGLRenderTarget(w, h, { type, minFilter: f, magFilter: f, depthBuffer: plain }));
   }
   run(frag: string, u: Record<string, unknown>, to: THREE.WebGLRenderTarget | null) {
-    const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])), vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: frag }),
-      s = new THREE.Scene(),
-      q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
-    q.frustumCulled = false;
-    s.add(q);
+    let k = this.shaders.get(frag);
+    if (!k) {
+      const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending, uniforms: Object.fromEntries(Object.keys(u).map((n) => [n, { value: null }])), vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: frag }),
+        q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m),
+        s = new THREE.Scene();
+      q.frustumCulled = false;
+      s.add(q);
+      this.shaders.set(frag, (k = { m, s }));
+    }
+    for (const [n, v] of Object.entries(u)) k.m.uniforms[n].value = v;
     this.r.setRenderTarget(to);
-    this.r.render(s, flat);
-    m.dispose();
-    q.geometry.dispose();
-  }
-  dispose() {
-    this.made.forEach((t) => t.dispose());
+    this.r.render(k.s, flat);
   }
 }
+/** What `SOLID` needs to know. */
+const where = (x: Scene, w: number, h: number) => ({
+  dep: x.depth,
+  inv: new THREE.Matrix4().multiplyMatrices(x.cam.matrixWorld, x.cam.projectionMatrixInverse),
+  eye: x.cam.position,
+  unit: (2 * Math.tan((x.cam.fov * Math.PI) / 360) * w) / (1600 * h),
+});
 
 export interface Scene {
   renderer: THREE.WebGLRenderer;
@@ -62,13 +85,11 @@ export interface Scene {
 
 /** Which way each surface faces, with 0 in alpha for leaves and grass (they get no inner lines). */
 function facing({ renderer, world, cam, mats, sky, W, H }: Scene, st: Steps) {
-  const t = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }),
+  const t = st.to(W, H, THREE.UnsignedByteType, true),
     made = (leafy: number) =>
-      new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: "varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: `varying vec3 n; void main(){ gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, ${leafy ? "0.0" : "1.0"}); }` }),
-    hard = made(0),
-    soft = made(1),
+      new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...AIR }, vertexShader: `${SWAY} varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + sway(position), 1.0); }`, fragmentShader: `varying vec3 n; void main(){ gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, ${leafy ? "0.0" : "1.0"}); }` }),
+    { hard, soft } = (st.sides ??= { hard: made(0), soft: made(1) }),
     was: [THREE.Mesh, THREE.Material | THREE.Material[], boolean][] = [];
-  st.made.push(t);
   world.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     was.push([o, o.material, o.visible]);
@@ -94,7 +115,10 @@ function ink(x: Scene, st: Steps, w: number, h: number) {
     px = new THREE.Vector2(1 / W, 1 / H),
     nor = facing(x, st),
     calm = st.to(W, H),
-    out = st.to(W, H);
+    out = st.to(W, H),
+    grain = st.to(w, h, THREE.HalfFloatType);
+  // how the hand shakes (two ways), how it presses, and the paper
+  st.run(`uniform sampler2D dep; varying vec2 vUv; ${SOLID} void main(){ vec4 p = place(vUv); gl_FragColor = vec4(solid(p, vec3(1.0), 0.045), solid(p + vec4(40.0, 0.0, 0.0, 0.0), vec3(1.0), 0.045), solid(p, vec3(1.0), 0.06), solid(p, vec3(1.0), 0.9)); }`, where(x, w, h), grain);
   // colour in calm patches: each pixel takes the most even of four corners round it
   st.run(
     `uniform sampler2D t; uniform vec2 px; uniform float k; varying vec2 vUv;
@@ -107,10 +131,10 @@ function ink(x: Scene, st: Steps, w: number, h: number) {
     calm,
   );
   st.run(
-    `uniform sampler2D t, nor, dep; uniform vec2 px, nf; uniform float k; varying vec2 vUv; ${NOISE} ${FAR}
+    `uniform sampler2D t, nor, dep, grain; uniform vec2 px, nf; uniform float k; varying vec2 vUv; ${FAR}
     void main(){
-      vec2 g = vUv / px / k, uv = vUv + px * k * 1.3 * (vec2(vn(g * 0.045), vn(g * 0.045 + 40.0)) - 0.5);
-      float d = far(uv), wide = k * (0.75 + 0.5 * vn(g * 0.02 + 9.0)) * mix(1.25, 0.7, smoothstep(10.0, 260.0, d));
+      vec4 g = texture2D(grain, vUv); vec2 uv = vUv + px * k * 1.3 * (g.xy - 0.5);
+      float d = far(uv), wide = k * (0.75 + 0.5 * g.z) * mix(1.25, 0.7, smoothstep(10.0, 260.0, d));
       vec4 n = texture2D(nor, uv); vec3 c0 = texture2D(t, uv).rgb;
       float ed = 0.0, en = 0.0, ec = 0.0, near = d, most = d, form = n.a;
       for (int i = 0; i < 4; i++) {
@@ -126,16 +150,16 @@ function ink(x: Scene, st: Steps, w: number, h: number) {
       line = max(line, 0.75 * smoothstep(0.22, 0.5, en) * smoothstep(340.0, 60.0, near));
       line = max(line, 0.5 * smoothstep(0.2, 0.4, ec) * form * smoothstep(200.0, 30.0, near));
       line *= mix(1.0, 0.45, smoothstep(60.0, 900.0, near)) * (1.0 - sky);
-      line *= 0.8 + 0.35 * vn(g * 0.09 + 70.0);
+      line *= 0.8 + 0.35 * g.z;
       vec3 c = texture2D(t, vUv).rgb; float y = dot(c, vec3(0.3, 0.6, 0.1));
       if (d > 8000.0) { float s = 0.0; for (int i = 0; i < 12; i++) { float a = float(i) * 2.4, r = 1.6 * sqrt(float(i)) * k; s += dot(texture2D(t, vUv + vec2(cos(a), sin(a)) * r * px).rgb, vec3(0.3, 0.6, 0.1)); } s /= 12.0;
         float q = s * 11.0, f = fract(q), b = (floor(q) + smoothstep(0.44, 0.56, f) ) / 11.0; b = mix(s, b, 0.6); c *= b / max(s, 0.01); y = b; }
       c = mix(vec3(y), c, 1.1);
       vec3 inkc = mix(vec3(0.13, 0.09, 0.12), c * 0.35, 0.35);
       c = mix(c, inkc, clamp(line, 0.0, 1.0));
-      c *= 0.975 + 0.05 * vn(g * 0.9) ;
+      c *= 0.975 + 0.05 * g.a;
       gl_FragColor = vec4(c, 1.0); }`,
-    { t: calm.texture, nor, dep: x.depth, px, k, nf: new THREE.Vector2(x.cam.near, x.cam.far) },
+    { t: calm.texture, nor, dep: x.depth, grain: grain.texture, px, k, nf: new THREE.Vector2(x.cam.near, x.cam.far) },
     out,
   );
   return shrink(st, out.texture, W, H, w, h);
@@ -157,7 +181,11 @@ function paint(x: Scene, st: Steps, w: number, h: number) {
     b = st.to(w, h, F),
     done = st.to(w, h),
     hair = st.to(w, h),
-    out = st.to(w, h);
+    out = st.to(w, h),
+    grain = st.to(w, h, F),
+    at = where(x, w, h);
+  // bristles, and how the hand wanders (two ways)
+  st.run(`uniform sampler2D dep; varying vec2 vUv; ${SOLID} void main(){ vec4 p = place(vUv); gl_FragColor = vec4(0.6 * solid(p, vec3(1.0), 0.55) + 0.4 * solid(p, vec3(1.0), 1.3), solid(p, vec3(1.0), 0.03), solid(p + vec4(31.0, 0.0, 0.0, 0.0), vec3(1.0), 0.03), 1.0); }`, at, grain);
   // which way the forms run at each place
   st.run(
     `uniform sampler2D t; uniform vec2 px; varying vec2 vUv; vec3 c(float i, float j){ return texture2D(t, vUv + vec2(i, j) * px).rgb; }
@@ -175,12 +203,12 @@ function paint(x: Scene, st: Steps, w: number, h: number) {
   // patches: of eight wedges round each place, stretched along the form, mostly the most even one
   const wedge = (from: THREE.Texture, to: THREE.WebGLRenderTarget, R: number) =>
     st.run(
-      `uniform sampler2D t, ten; uniform vec2 px; uniform float R; varying vec2 vUv; ${NOISE} ${DIR}
+      `uniform sampler2D t, ten, grain; uniform vec2 px; uniform float R; varying vec2 vUv; ${DIR}
       void main(){
         vec4 d = way(vUv); float phi = -atan(d.y, d.x), aa = R * clamp(1.0 + d.z, 0.1, 2.0), bb = R * clamp(1.0 / (1.0 + d.z), 0.1, 2.0), c = cos(phi), s = sin(phi);
         mat2 SR = mat2(0.5 / aa, 0.0, 0.0, 0.5 / bb) * mat2(c, s, -s, c);
         int mx = int(sqrt(aa * aa * c * c + bb * bb * s * s)), my = int(sqrt(aa * aa * s * s + bb * bb * c * c));
-        vec2 at0 = vUv + px * 0.8 * (vec2(vn(vUv / px * 0.03), vn(vUv / px * 0.03 + 31.0)) - 0.5);
+        vec2 at0 = vUv + px * 0.8 * (texture2D(grain, vUv).gb - 0.5);
         vec4 m[8]; vec3 v2[8]; for (int i = 0; i < 8; i++) { m[i] = vec4(0.0); v2[i] = vec3(0.0); }
         const float zeta = 0.33, eta = 0.84;
         for (int j = -my; j <= my; j++) for (int i = -mx; i <= mx; i++) {
@@ -196,7 +224,7 @@ function paint(x: Scene, st: Steps, w: number, h: number) {
         vec4 o = vec4(0.0);
         for (int e = 0; e < 8; e++) { vec3 mm = m[e].rgb / max(m[e].w, 1e-6), va = abs(v2[e] / max(m[e].w, 1e-6) - mm * mm); float we = 1.0 / (1.0 + pow(8000.0 * (va.r + va.g + va.b), 4.0)); o += vec4(mm * we, we); }
         gl_FragColor = vec4(o.rgb / o.w, 1.0); }`,
-      { t: from, ten: b.texture, px, R },
+      { t: from, ten: b.texture, grain: grain.texture, px, R },
       to,
     );
   const once = st.to(w, h);
@@ -204,20 +232,20 @@ function paint(x: Scene, st: Steps, w: number, h: number) {
   wedge(once.texture, done, 2.8 * k);
   // bristles: grain drawn out along the forms
   st.run(
-    `uniform sampler2D ten; uniform vec2 px; uniform float k; varying vec2 vUv; ${NOISE} ${DIR}
-    float g(vec2 uv){ vec2 q = uv / px / k; return 0.6 * vn(q * 0.55) + 0.4 * vn(q * 1.3 + 20.0); }
+    `uniform sampler2D ten, grain; uniform vec2 px; uniform float k; varying vec2 vUv; ${DIR}
+    float g(vec2 uv){ return texture2D(grain, uv).r; }
     void main(){ float s = g(vUv), n = 1.0; for (int e = -1; e <= 1; e += 2) { vec2 p = vUv, last = way(vUv).xy * float(e); for (int i = 0; i < 16; i++) { vec2 v = way(p).xy; if (dot(v, last) < 0.0) v = -v; last = v; p += v * px * k * 1.4; float f = 1.0 - float(i) / 16.0; s += g(p) * f; n += f; } } gl_FragColor = vec4(vec3(clamp((s / n - 0.5) * 2.6 + 0.5, 0.0, 1.0)), 1.0); }`,
-    { ten: b.texture, px, k },
+    { ten: b.texture, grain: grain.texture, px, k },
     hair,
   );
   st.run(
-    `uniform sampler2D t, hair, ten; uniform vec2 px; uniform float k; varying vec2 vUv; ${NOISE} ${DIR}
+    `uniform sampler2D t, hair, ten, dep; uniform vec2 px; uniform float k; varying vec2 vUv; ${SOLID} ${DIR}
     void main(){ vec4 run = way(vUv); float bite = smoothstep(0.00002, 0.0009, run.w) * (0.4 + 0.6 * run.z); vec3 c = texture2D(t, vUv).rgb; vec2 e = px * k; float a = texture2D(hair, vUv).r, dx = texture2D(hair, vUv + vec2(e.x, 0.0)).r - texture2D(hair, vUv - vec2(e.x, 0.0)).r, dy = texture2D(hair, vUv + vec2(0.0, e.y)).r - texture2D(hair, vUv - vec2(0.0, e.y)).r;
-      vec2 q = vUv / px / k; float warm = vn(q * 0.02) - 0.5, y = dot(c, vec3(0.3, 0.6, 0.1));
-      c *= 1.0 + bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx)) + (1.0 - bite) * 0.05 * (vn(q * vec2(0.035, 0.11) + 3.0 * vn(q * 0.01)) - 0.5);
+      vec4 q = place(vUv); float warm = solid(q, vec3(1.0), 0.02) - 0.5, y = dot(c, vec3(0.3, 0.6, 0.1));
+      c *= 1.0 + bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx)) + (1.0 - bite) * 0.05 * (solid(q, vec3(1.0, 3.0, 1.0), 0.035) - 0.5);
       c += vec3(0.028, 0.0, -0.028) * warm * 2.0 * smoothstep(0.0, 0.3, y);
       gl_FragColor = vec4(mix(vec3(y), c, 1.08), 1.0); }`,
-    { t: done.texture, hair: hair.texture, ten: b.texture, px, k },
+    { t: done.texture, hair: hair.texture, ten: b.texture, px, k, ...at },
     out,
   );
   return out;
@@ -332,18 +360,76 @@ function pixel(x: Scene, st: Steps, w: number, h: number, colours = 56) {
   return big.toDataURL("image/png");
 }
 
-/** Draw the finished picture in a style, w x h, and give it as a PNG. */
-export function restyle(look: Look, x: Scene, w: number, h: number): string {
-  const st = new Steps(x.renderer),
-    was = x.renderer.getClearColor(new THREE.Color()),
-    al = x.renderer.getClearAlpha();
-  try {
-    if (look === "pixel") return pixel(x, st, w, h);
-    const t = look === "ink" ? ink(x, st, w, h) : paint(x, st, w, h);
-    st.run("uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }", { t: t.texture }, null);
-    return x.renderer.domElement.toDataURL("image/png");
-  } finally {
-    st.dispose();
-    x.renderer.setClearColor(was, al);
+const MOVED = `uniform sampler2D cur, was, dep; uniform mat4 inv, wasM; uniform vec3 eye, wasE; uniform vec2 px; varying vec2 vUv;
+  const float SKY = 60000.0; float len;
+  /** Where this place was in the last frame: xy, and 1 if it could be seen there. */
+  vec3 before(){ float D = texture2D(dep, vUv).r; vec4 h = inv * vec4(vUv * 2.0 - 1.0, min(D, 0.999999) * 2.0 - 1.0, 1.0); vec3 p = h.xyz / h.w; len = distance(p, eye);
+    if (D >= 1.0) { p = wasE + normalize(p - eye) * 5000.0; len = SKY; }
+    vec4 q = wasM * vec4(p, 1.0); vec2 uv = q.xy / q.w * 0.5 + 0.5; float then = texture2D(was, uv).a, due = D >= 1.0 ? SKY : distance(p, wasE);
+    return vec3(uv, float(q.w > 0.0 && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && abs(then - due) < 0.03 * due + 0.05)); }`;
+
+/** Draws pictures in one style, w x h: one, or a film's one after another. For a film give `steady`, 0 to
+ * 1: how much of each frame is kept from the last, moved to where the camera now is. It then also says
+ * how much each frame flickers: the mean change (of 255) of what only moved because the camera did. */
+export class Styler {
+  private st?: Steps;
+  private last?: { m: THREE.Matrix4; eye: THREE.Vector3 };
+  private keep: THREE.WebGLRenderTarget[] = [];
+  /** As drawn, and after steadying. */
+  flicker: [number, number] = [0, 0];
+  constructor(
+    public look: Look,
+    public w: number,
+    public h: number,
+    public steady?: number,
+  ) {}
+  draw(x: Scene): string {
+    const { w, h, look } = this,
+      st = (this.st ??= new Steps(x.renderer)),
+      was = x.renderer.getClearColor(new THREE.Color()),
+      al = x.renderer.getClearAlpha();
+    st.begin(x.renderer);
+    try {
+      if (look === "pixel") return pixel(x, st, w, h);
+      let t = look === "ink" ? ink(x, st, w, h) : look === "paint" ? paint(x, st, w, h) : shrink(st, x.img, x.W, x.H, w, h);
+      if (this.steady !== undefined) t = this.settle(x, st, t);
+      st.run("uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }", { t: t.texture }, null);
+      return x.renderer.domElement.toDataURL("image/png");
+    } finally {
+      x.renderer.setClearColor(was, al);
+    }
+  }
+  private settle(x: Scene, st: Steps, cur: THREE.WebGLRenderTarget) {
+    const { w, h } = this,
+      K = (this.keep = this.keep.length ? this.keep : [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }))),
+      [raw, rawWas, out, outWas] = K,
+      at = { dep: x.depth, inv: new THREE.Matrix4().multiplyMatrices(x.cam.matrixWorld, x.cam.projectionMatrixInverse), eye: x.cam.position },
+      now = { m: new THREE.Matrix4().multiplyMatrices(x.cam.projectionMatrix, x.cam.matrixWorldInverse), eye: x.cam.position.clone() },
+      last = this.last ?? now,
+      u = { ...at, wasM: last.m, wasE: last.eye, px: new THREE.Vector2(1 / w, 1 / h) },
+      blend = `${MOVED} uniform float keep;
+      vec3 sharp(vec2 uv){ vec2 s = uv / px, c = floor(s - 0.5) + 0.5, f = s - c, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), m = w1 + w2, a = (c - 1.0) * px, b = (c + w2 / m) * px, d = (c + 2.0) * px;
+        vec4 r = vec4(texture2D(was, vec2(b.x, a.y)).rgb, 1.0) * m.x * w0.y + vec4(texture2D(was, vec2(a.x, b.y)).rgb, 1.0) * w0.x * m.y + vec4(texture2D(was, b).rgb, 1.0) * m.x * m.y + vec4(texture2D(was, vec2(d.x, b.y)).rgb, 1.0) * w3.x * m.y + vec4(texture2D(was, vec2(b.x, d.y)).rgb, 1.0) * m.x * w3.y; return r.rgb / r.a; }
+      void main(){ vec3 c = texture2D(cur, vUv).rgb, q = before(), lo = c, hi = c;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec3 s = texture2D(cur, vUv + vec2(i, j) * px).rgb; lo = min(lo, s); hi = max(hi, s); }
+        gl_FragColor = vec4(mix(c, clamp(sharp(q.xy), lo, hi), keep * q.z), len); }`;
+    // `raw` is the frame as drawn, with how far each place is; `out` the steadied one
+    st.run(blend, { cur: cur.texture, was: rawWas.texture, ...u, keep: 0 }, raw);
+    st.run(blend, { cur: cur.texture, was: outWas.texture, ...u, keep: this.last ? this.steady : 0 }, out);
+    this.flicker = this.last ? [this.change(st, raw, rawWas, u), this.change(st, out, outWas, u)] : [0, 0];
+    this.keep = [rawWas, raw, outWas, out];
+    this.last = now;
+    return out;
+  }
+  private change(st: Steps, cur: THREE.WebGLRenderTarget, was: THREE.WebGLRenderTarget, u: Record<string, unknown>) {
+    const { w, h } = this,
+      o = st.to(w, h),
+      px = new Uint8Array(w * h * 4);
+    st.run(`${MOVED} void main(){ vec3 q = before(), d = abs(texture2D(cur, vUv).rgb - texture2D(was, q.xy).rgb); gl_FragColor = vec4(min(1.0, 2.0 * (d.r + d.g + d.b) / 3.0), q.z, 0.0, 1.0); }`, { cur: cur.texture, was: was.texture, ...u }, o);
+    st.r.readRenderTargetPixels(o, 0, 0, w, h, px);
+    let sum = 0,
+      n = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i + 1] > 127) (sum += px[i] / 2), n++;
+    return n ? sum / n : 0;
   }
 }

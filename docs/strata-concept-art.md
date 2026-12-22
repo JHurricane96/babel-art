@@ -161,10 +161,10 @@ will not start new sprite work or change role until the owner says so directly.
 ## Decided (2026-12-21)
 
 - **The plan:** approved.
-- **Rendering:** Google Cloud for videos and fast iteration. Without keys in the cloud session: a
-  GPU machine in the owner's own Google Cloud project runs Claude Code's Remote Control, and the
-  session connects to it as a computer. Billing stays in the owner's account; the machine is
-  stopped when idle. Day 1 and the style tests run in the container.
+- **Rendering:** Google Cloud for videos and fast iteration: a machine with a graphics card in the owner's
+  own project, which takes its work from the branch and puts the results in a bucket, so no keys are
+  shared and nobody signs in on it ([how](../tools/strata-lab/concept/cloud/README.md)). Billing stays in
+  the owner's account; it turns itself off. Everything else runs in the container.
 - **The owner wants to see:** a fishing village; a city; floating rocks; very dynamic wildlife;
   vegetation blowing in the wind; a thunderstorm. Wind and the storm are for video; the wildlife
   moves in every video.

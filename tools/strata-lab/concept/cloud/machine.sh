@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Runs on the drawing machine at every start (make.sh gives it to Google). The first time it installs the
+# graphics driver and what drawing needs; every time it then runs runner.mjs, which does the work.
+# Whatever goes wrong, the machine is off again six hours after it was turned on.
+shutdown -h +360 "six hours are up"
+PLAYWRIGHT=1.63.0 # the version these scripts are written with
+DIR=/srv/strata
+exec > >(tee -a /var/log/strata.log) 2>&1
+echo "== start $(date -u +%FT%TZ)"
+google() { curl -fs -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/instance/$1"; }
+B=$(google attributes/strata-bucket) BRANCH=$(google attributes/strata-branch) REPO=$(google attributes/strata-repo)
+as() { sudo -H -u strata "$@"; }
+# Tell what happened, even when nothing else works yet.
+tell() {
+  local t
+  t=$(google service-accounts/default/token | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+  tail -c 60000 /var/log/strata.log | curl -fsS -o /dev/null -X POST -H "Authorization: Bearer $t" -H 'Content-Type: text/plain; charset=utf-8' -H 'Cache-Control: no-store' --data-binary @- "https://storage.googleapis.com/upload/storage/v1/b/$B/o?uploadType=media&name=machine.log"
+}
+trap 'sleep 1; tell' EXIT
+if [ ! -f $DIR/ready ]; then
+  export DEBIAN_FRONTEND=noninteractive
+  (
+    set -ex
+    apt-get update -q
+    apt-get install -yq linux-modules-nvidia-580-server-gcp nvidia-driver-580-server vulkan-tools ffmpeg git curl
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+    apt-get install -yq nodejs
+    id strata || useradd --system --create-home --home-dir $DIR --shell /bin/bash --groups video,render strata
+    chmod 755 $DIR
+    [ -d $DIR/babel-art ] || as git clone -q --branch "$BRANCH" --single-branch "$REPO" $DIR/babel-art
+    cd $DIR/babel-art
+    as npm ci --no-audit --no-fund
+    npm install -g "playwright@$PLAYWRIGHT"
+    playwright install-deps chromium
+    as playwright install chromium
+    touch $DIR/ready
+  )
+  [ -f $DIR/ready ] || { echo "setting up failed; turning off in ten minutes"; shutdown -h +10; exit 1; }
+  # The driver comes with a newer kernel than the one that is running now, as a rule.
+  modprobe nvidia || { echo "starting again, for the driver"; sleep 1; tell; reboot; exit; }
+fi
+nvidia-smi --query-gpu=name,driver_version --format=csv,noheader || echo "no graphics card seen"
+vulkaninfo --summary 2>/dev/null | grep -E "deviceName|driverInfo"
+cat >/etc/systemd/system/strata.service <<UNIT
+[Service]
+User=strata
+WorkingDirectory=$DIR/babel-art
+Environment=HOME=$DIR NODE_PATH=$(npm root -g) STRATA_BUCKET=$B STRATA_BRANCH=$BRANCH
+ExecStart=/usr/bin/node tools/strata-lab/concept/cloud/runner.mjs
+ExecStopPost=+/bin/sh -c 'if [ "\$EXIT_STATUS" = 0 ]; then systemctl poweroff; fi'
+Restart=on-failure
+RestartSec=20
+UNIT
+systemctl daemon-reload
+systemctl restart strata
+echo "== up $(date -u +%FT%TZ)"

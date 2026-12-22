@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import type { MeshData } from "../models/types";
 import { MODELS } from "../models/index";
-import { restyle, twoTone, type Look } from "./looks";
+import { Styler, twoTone, type Look } from "./looks";
+import { AIR, bend } from "./wind";
 
 export type V3 = [number, number, number];
 export interface Put {
@@ -52,6 +53,11 @@ export interface Stage {
   ao?: number;
   grade?: { exposure?: number; contrast?: number; saturation?: number; shadows?: string; lights?: string; vignette?: number };
   build: (s: Cast) => void;
+  /** What moves: made again for every frame of a film, `t` seconds in (a still has it at 0). */
+  moving?: (s: Cast, t: number) => void;
+  /** A film of it: how long, where the camera is at `t` seconds, and how hard the wind blows (0 to 1). The
+   * land is made for where the camera starts, so it may walk some metres, not leave. */
+  film?: { secs: number; camera: (t: number) => { at: V3; look: V3 }; wind?: number };
 }
 
 const deg = Math.PI / 180;
@@ -62,7 +68,7 @@ const lin = (c: V3 | string) => {
   return new THREE.Color(lin1(r), lin1(g), lin1(b));
 };
 
-type Part = { pos: Float32Array; nor: Float32Array; col: Float32Array; open: Float32Array; idx: Uint32Array };
+type Part = { pos: Float32Array; nor: Float32Array; col: Float32Array; open: Float32Array; wind: Float32Array; idx: Uint32Array };
 const KINDS = ["solid", "bark", "foliage", "emissive", "water", "beam"] as const;
 /** What stands on the stage. Everything is copied in where it is put, so no two things need share a
  * shape: give each its own seed. */
@@ -101,7 +107,16 @@ export class Cast {
         col = new Float32Array(n * 3),
         src = d.positions,
         dn = d.normals,
-        o = (d as MeshData & { open?: Float32Array }).open;
+        o = d.open,
+        wind = new Float32Array(n);
+      if (d.wind) {
+        // a tall tree's top swings a third of a metre, a pot plant's leaf a centimetre or two
+        let lo = Infinity,
+          hi = -Infinity;
+        for (let i = 1; i < n * 3; i += 3) (lo = Math.min(lo, d.positions[i])), (hi = Math.max(hi, d.positions[i]));
+        const metres = Math.min(0.35, 0.045 * (hi - lo) * s[1]);
+        for (let i = 0; i < n; i++) wind[i] = d.wind[i] * metres;
+      }
       for (let i = 0; i < n * 3; i += 3) {
         const x = src[i],
           y = src[i + 1],
@@ -135,7 +150,7 @@ export class Cast {
       const key = `${d.kind ?? "solid"}|${p.tag ?? ""}|${p.shadow === false ? "n" : ""}`;
       let list = this.parts.get(key);
       if (!list) this.parts.set(key, (list = []));
-      list.push({ pos, nor, col, open: o ? Float32Array.from(o) : new Float32Array(n).fill(1), idx });
+      list.push({ pos, nor, col, open: o ? Float32Array.from(o) : new Float32Array(n).fill(1), wind, idx });
       this.tris += idx.length / 3;
     }
   }
@@ -148,6 +163,7 @@ function merged(parts: Part[]) {
     nor = new Float32Array(nv * 3),
     col = new Float32Array(nv * 3),
     open = new Float32Array(nv),
+    wind = new Float32Array(nv),
     idx = new Uint32Array(ni);
   let v = 0,
     i = 0;
@@ -156,6 +172,7 @@ function merged(parts: Part[]) {
     nor.set(p.nor, v * 3);
     col.set(p.col, v * 3);
     open.set(p.open, v);
+    wind.set(p.wind, v);
     for (let k = 0; k < p.idx.length; k++) idx[i + k] = p.idx[k] + v;
     v += p.pos.length / 3;
     i += p.idx.length;
@@ -165,6 +182,7 @@ function merged(parts: Part[]) {
   g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.setAttribute("open", new THREE.BufferAttribute(open, 1));
+  g.setAttribute("wind", new THREE.BufferAttribute(wind, 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   return g;
 }
@@ -441,26 +459,35 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   world.add(land);
   const cast = new Cast(s, s.ground.y);
   s.build(cast);
+  if (still) s.moving?.(cast, 0);
   const mats: Record<(typeof KINDS)[number], THREE.Material> = {
-      solid: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-      bark: new THREE.MeshLambertMaterial({ vertexColors: true }),
-      foliage: leafMaterial(),
+      solid: bend(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+      bark: bend(new THREE.MeshLambertMaterial({ vertexColors: true })),
+      foliage: bend(leafMaterial()),
       emissive: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(5, 5, 5) }),
       water: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
       // light in the air: added to what is behind it, so black is nothing
       beam: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
     },
     tagged: Record<string, THREE.Mesh[]> = {};
-  for (const [key, parts] of cast.parts) {
-    const [kind, tag, dim] = key.split("|") as [(typeof KINDS)[number], string, string],
-      mesh = new THREE.Mesh(merged(parts), mats[kind]);
-    mesh.castShadow = !dim && kind !== "emissive" && kind !== "water" && kind !== "beam";
-    mesh.receiveShadow = kind !== "emissive";
-    mesh.frustumCulled = false;
-    world.add(mesh);
-    if (kind === "beam") mesh.renderOrder = 5;
-    if (tag) (tagged[tag] ??= []).push(mesh);
-  }
+  const dark = still ? undefined : bend(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })),
+    stand = (c: Cast) => {
+      const made: THREE.Mesh[] = [];
+      for (const [key, parts] of c.parts) {
+        const [kind, tag, dim] = key.split("|") as [(typeof KINDS)[number], string, string],
+          mesh = new THREE.Mesh(merged(parts), mats[kind]);
+        mesh.castShadow = !dim && kind !== "emissive" && kind !== "water" && kind !== "beam";
+        mesh.receiveShadow = kind !== "emissive";
+        mesh.frustumCulled = false;
+        if (dark) mesh.customDepthMaterial = dark;
+        world.add(mesh);
+        made.push(mesh);
+        if (kind === "beam") mesh.renderOrder = 5;
+        if (tag && still) (tagged[tag] ??= []).push(mesh);
+      }
+      return made;
+    };
+  stand(cast);
   cast.parts.clear();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), skyMaterial(s, sunDir));
   sky.frustumCulled = false;
@@ -478,7 +505,23 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const pipe = (w: number, h: number) => pipeline(renderer, { s, world, cam, sun, sunDir, look, reflM, fog, above, water, flat, half }, w, h, ss);
-  return { renderer, world, cam, look, sky, mats, tagged, tris: cast.tris, pipe, ms: performance.now() - t0 };
+  let moved: THREE.Mesh[] = [];
+  /** Set the stage as it is `t` seconds into its film. */
+  const go = (t: number) => {
+    AIR.windT.value = t;
+    AIR.gust.value = s.film?.wind ?? 0;
+    for (const m of moved) world.remove(m), m.geometry.dispose();
+    const c = new Cast(s, s.ground.y);
+    s.moving?.(c, t);
+    moved = stand(c);
+    const f = s.film?.camera(t);
+    if (!f) return;
+    cam.position.set(...f.at);
+    look.set(...f.look);
+    cam.lookAt(look);
+    cam.updateMatrixWorld();
+  };
+  return { renderer, world, cam, look, sky, mats, tagged, tris: cast.tris, pipe, go, ms: performance.now() - t0 };
 }
 interface Kit {
   s: Stage;
@@ -665,7 +708,8 @@ export function renderStage(s0: Stage, w: number, h: number, ss0: number, look: 
     t1 = performance.now();
   const p = pipe(w, h);
   p.frame();
-  const png = look === "clean" ? canvas.toDataURL("image/png") : restyle(look, { renderer, world, cam, mats, sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }, w, h),
+  const style = look === "clean" ? null : new Styler(look, w, h),
+    png = style ? style.draw({ renderer, world, cam, mats, sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }) : canvas.toDataURL("image/png"),
     t2 = performance.now(),
     shows: Record<string, number> = {},
     tags = Object.keys(tagged);
@@ -683,4 +727,32 @@ export function renderStage(s0: Stage, w: number, h: number, ss0: number, look: 
     for (let i = 0; i < px.length; i += 4) if (px[i]) shows[tags[px[i] - 1]]++;
   }
   return { png, tris, shows, ms: { build: ms, draw: t2 - t1 } };
+}
+
+/** A film of a stage: built once, then drawn frame by frame. `frame` gives the picture as a data URL and
+ * how much it changed by itself: this frame against the last one moved to where the camera now is. */
+export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look, steady: number) {
+  if (look === "ink") twoTone();
+  const canvas = document.getElementById("c") as HTMLCanvasElement,
+    o = openStage(SET[look](s0), canvas, w, h, ss, false),
+    p = o.pipe(w, h),
+    style = new Styler(look, w, h, steady),
+    gl = o.renderer.getContext(),
+    x = gl.getExtension("WEBGL_debug_renderer_info");
+  o.go(0);
+  return {
+    r: o.renderer,
+    ms: o.ms,
+    tris: o.tris,
+    gpu: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)),
+    secs: s0.film?.secs ?? 6,
+    frame(t: number) {
+      const t0 = performance.now();
+      o.go(t);
+      const t1 = performance.now();
+      p.frame();
+      const png = style.draw({ renderer: o.renderer, world: o.world, cam: o.cam, mats: o.mats, sky: o.sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height });
+      return { png, flicker: style.flicker, ms: { set: t1 - t0, draw: performance.now() - t1 } };
+    },
+  };
 }

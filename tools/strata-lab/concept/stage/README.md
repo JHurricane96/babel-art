@@ -7,6 +7,7 @@ stage makes its own ground.)
 ```sh
 node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png            # a draft, about 6 to 15 s
 node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoother edges, slower
+node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft --w=640 --h=360 --fps=4   # a film (about 2 s a frame here); its options are at its top
 ```
 
 - `stage.ts`: the renderer and the `Stage` interface (camera, sun, sky, ambient light, air, water,
@@ -25,6 +26,11 @@ node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoo
 - `looks.ts`: the same scene in another style: `--look=ink` (two tones of light, flat colour, drawn lines),
   `--look=paint` (patches that follow the forms), `--look=pixel` (480 pixels across, 56 colours). Works on any
   scene. In software a 1600-wide draw takes about 4 s plain, 7 s ink, 21 s paint, 1 s pixel.
+- **Films:** a scene says how its camera goes in `film`, and builds what moves by itself in `moving(s, t)`
+  (walkers, water, birds), apart from `build`, which is made once. Leaves and grass blow by the `wind`
+  weights in their meshes (`wind.ts`). So far only `scenes/city-street.ts` has a film. The styles' grain hangs in the world, not on the glass, and
+  each frame is blended with the last one moved to where the camera now is (`--steady`). `film.mjs` prints
+  how much still flickers. A film of any length belongs on [the drawing machine](../cloud/README.md).
 - `scenes/one-wood.ts`: the four forest answers in one land, with a view for each of four times of
   day (`--view=mist | meadow | over | home`). A scene may export a function from a view's name.
 - `scenes/forest-*.ts`: the four answers to the flat forest, one each. `scenes/lineup.ts`: the kit's trees

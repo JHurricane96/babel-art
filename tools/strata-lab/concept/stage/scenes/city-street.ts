@@ -63,8 +63,9 @@ const colour = (x: number, z: number, h: number, sl: number): V3 => {
   return tone(c, 0.9 + 0.2 * n01(x / 5, z / 5, 31));
 };
 
-/** Steps, landings and the runnel, stone by stone. */
-function paving(M: Mason, W: Mesh) {
+const L = -HALF - 0.6, Rr = HALF + 0.5, gut: [number, number] = [-2.55, -2.1];
+/** Steps and landings, stone by stone. */
+function paving(M: Mason) {
   const m = M.stone, R = M.R;
   const slab = (d0: number, d1: number, r0: number, r1: number, top: (d: number) => number, c: V3) => {
     const g = 0.012 + 0.012 * R(), P = (d: number, r: number, dy: number): V3 => at(d, r, 0, top(d) + dy), t = 0.02 * (R() - 0.5), b = 0.035,
@@ -81,7 +82,6 @@ function paving(M: Mason, W: Mesh) {
     const worn = smooth(HALF, 1.2, Math.abs(r - 0.4 * Math.sin(d / 9))), moss = smooth(HALF - 0.9, HALF, Math.abs(r)) * n01(d / 1.3, r, 61);
     return mix(tone(mix(M.pick(STONE), hex("#a89c8c"), 0.45), lerp(0.78, 1.05, worn) * (0.86 + 0.24 * R())), hex("#6d7444"), 0.65 * moss);
   };
-  const L = -HALF - 0.6, Rr = HALF + 0.5, gut: [number, number] = [-2.55, -2.1];
   for (let k = -2; k < 11; k++) {
     const d0 = k * PITCH;
     for (let i = 0; i < 8; i++) {
@@ -109,6 +109,18 @@ function paving(M: Mason, W: Mesh) {
       }
       a = b;
     }
+    // the gutter's sides
+    for (let j = 0; j < 64; j++) {
+      const a0 = d0 + (j / 64) * PITCH, a1 = d0 + ((j + 1) / 64) * PITCH;
+      for (const r of gut) M.quad([at(a0, r, 0, level(a0) - 0.5), at(a1, r, 0, level(a0) - 0.5), at(a1, r, 0, level(a0) + 0.02), at(a0, r, 0, level(a0) + 0.02)], tone(hex("#6f6a5c"), 0.8), mulSide(a0, r === gut[0] ? 1 : -1));
+    }
+  }
+  void m;
+}
+/** The water in it, `t` seconds in. */
+function runnel(W: Mesh, t: number) {
+  for (let k = -2; k < 11; k++) {
+    const d0 = k * PITCH;
     // the runnel: water that slides down in long leaps, a third of a metre under the kerb. One smooth
     // sheet: threads down each slide, white where it lands, dark and still in between
     const f = (u: number) => d0 + u * PITCH,
@@ -118,7 +130,7 @@ function paving(M: Mason, W: Mesh) {
       const d = f((j / along) * 0.9999), u = ((d - d0) / RUN) * 4, w = u < 4 ? u - Math.floor(u) : 0.9,
         slide = smooth(0, 0.05, w) * (1 - smooth(0.26, 0.38, w)), foot = u < 4.6 ? smooth(0.7, 1, w) : 0, dy = (wy(d + 0.02) - wy(d - 0.02)) / 0.04, go = axes(d).go;
       for (let q = 0; q <= wide; q++) {
-        const r = lerp(gut[0], gut[1], q / wide), thread = n01(q * 1.7, d * 0.7, 62), fleck = n01(r * 14, d * 5, 63),
+        const r = lerp(gut[0], gut[1], q / wide), thread = n01(q * 1.7, d * 0.7 + t * 0.9, 62), fleck = n01(r * 14, d * 5 + t * 4, 63),
           c = mix(mix(hex("#34525a"), hex("#5b7f86"), 0.6 * thread), hex("#dfe9e6"), clamp(slide * smooth(0.35, 0.8, thread) * 0.75 + foot * smooth(0.3, 0.7, fleck) * 0.7)),
           p = at(d, r, 0, wy(d) + 0.012 * (thread - 0.5) * slide);
         v.push(W.v(p, c, norm([-go[0] * dy + 0.12 * (thread - 0.5), 1, -go[2] * dy])));
@@ -127,10 +139,8 @@ function paving(M: Mason, W: Mesh) {
     for (let j = 0; j < along; j++) {
       const a0 = f(j / along), a1 = f((j + 1) / along);
       for (let q = 0; q < wide; q++) { const i = j * (wide + 1) + q; W.quad(v[i], v[i + 1], v[i + wide + 2], v[i + wide + 1]); }
-      for (const r of gut) M.quad([at(a0, r, 0, level(a0) - 0.5), at(a1, r, 0, level(a0) - 0.5), at(a1, r, 0, level(a0) + 0.02), at(a0, r, 0, level(a0) + 0.02)], tone(hex("#6f6a5c"), 0.8), mulSide(a0, r === gut[0] ? 1 : -1));
     }
   }
-  void m;
 }
 const mulSide = (d: number, k: number): V3 => { const r = axes(d).right; return [r[0] * k, 0, r[2] * k]; };
 
@@ -161,8 +171,8 @@ const RIGHT: Lot[] = [
 const GAP: [number, number] = [-12, 17.5];
 
 function build(s: Cast) {
-  const R = rng(11), M = new Mason(21), F = new Mason(22), W = new Mesh("water", true);
-  paving(M, W);
+  const R = rng(11), M = new Mason(21), F = new Mason(22);
+  paving(M);
 
   // ---- The two rows of houses.
   const deg = 180 / Math.PI;
@@ -240,7 +250,6 @@ function build(s: Cast) {
   for (const [x, z, h, w, t] of [[26, -118, 34, 2.8, "spire"], [-24, -128, 38, 2.6, "wall"], [10, -170, 34, 2.4, "wall"], [-58, -120, 26, 2.4, "spire"]] as [number, number, number, number, "spire" | "wall"][]) F.tower([x, 26 + 0.45 * (-z - 100), z], 8, w, h, { top: t });
 
   // ---- The loose summit over it, on its chains.
-  const rock: V3 = [17, 137, -200];
   s.add(M.loose(rock, 35, 54, { rise: 0.24 }), { tag: "loose summit" });
   for (const [x, z, h, k] of [[-23, 8, 11, 1], [-17, 16, 8, 2], [19, 12, 11, 3], [25, 3, 9, 4], [-5, 21, 7, 5], [10, 20, 7, 6]]) s.add(tree(KINDS.oak, k + 300, 160, { h, leaf: ["#26402a", "#3b5a2e", "#5c7636"] }), { at: add(rock, [x, 8.4 * (1 - Math.hypot(x, z) / 35) - 0.4, z]), tag: "loose summit" });
   M.hall(add(rock, [-5, 2.6, 21]), 6, 11);
@@ -262,32 +271,44 @@ function build(s: Cast) {
   s.add(F.done(), { tag: "city" });
   M.aqueduct([70, 3, -400], [640, 3, -120], y, 25, 3.6);
   s.add(M.done(), { tag: "street" });
-  s.add(W.done(), { tag: "runnel" });
 
-  // ---- Who is about.
-  const who = (seed: number, d: number, r: number, turn: number, p: Record<string, string | number>, h = 0) => {
-    const q = at(d, r, h);
-    s.model("walker", seed, { detail: 2, ...p }, { x: q[0], z: q[2], y: q[1], turn: turn - Math.atan2(axes(d).go[0], -axes(d).go[2]) * deg, tag: "people" });
-  };
-  // the four, climbing (turn 180 faces up the street)
-  who(1, 2.6, 0.9, 176, { gait: "walk", phase: 0.05, coat: "#54844a", head: "hat", cloak: 1, pack: 1, staff: 1, lantern: 0 });
-  who(2, 6.6, -0.5, 184, { gait: "walk", phase: 0.55, coat: "#e6aa2e", head: "hood", cloak: 1, pack: 1, staff: 0, lantern: 0 });
-  who(3, 10.4, 0.8, 180, { gait: "walk", phase: 0.3, coat: "#2f6ea0", head: "hat", cloak: 1, pack: 1, staff: 0, lantern: 0 });
-  who(4, 16.2, -1.1, 180, { gait: "walk", phase: 0.8, coat: "#d0402a", head: "hood", cloak: 1, pack: 1, staff: 1, lantern: 0 });
-  // the town's people, in quieter colours
-  who(15, 24, 1.6, -8, { gait: "walk", phase: 0.4, arms: "carry", coat: "#8a7a62", head: "cap", cloak: 0, pack: 0, staff: 0 });
-  who(16, 29, -1.0, 12, { gait: "walk", phase: 0.1, coat: "#6f7f86", head: "bare", cloak: 0, pack: 0, staff: 0 });
-  who(17, 12.2, 2.75, 96, { gait: "stand", coat: "#7c6a58", head: "bare", cloak: 0, pack: 0, staff: 0, apron: 1 });
-
-  // ---- A tree at the wall, washing over the street, birds.
+  // ---- A tree at the wall.
   const tp = at(14.2, 6.4);
   s.model("pine", 8, { detail: 2, age: 0.75 }, { x: tp[0], z: tp[2], y: -7, scale: 0.5, turn: 150, tint: "#d2cabf", tag: "tree" });
-  const g = new Mesh("solid", true);
-  for (let i = 0; i < 22; i++) { const a = R() * TAU, r = 50 + 34 * R(); gull(g, add(rock, [Math.sin(a) * r, -60 + 60 * R(), Math.cos(a) * r]), [Math.cos(a), 0.1 * (R() - 0.5), -Math.sin(a)], 3.4, R() * 2 - 1, 0.5); }
-  s.add(g.done(), { tag: "birds" });
   extras(s);
 }
-/** The artist's small street things, once they exist. */
+/** The loose summit. */
+const rock: V3 = [17, 137, -200];
+/** Who and what is on the move, `t` seconds in. */
+function moving(s: Cast, t: number) {
+  const W = new Mesh("water", true), deg = 180 / Math.PI;
+  runnel(W, t);
+  s.add(W.done(), { tag: "runnel" });
+  // `pace`, metres a second up the street (down, below 0): a stride is a metre, two steps of the flight
+  const who = (seed: number, d0: number, r: number, turn: number, p: Record<string, string | number>, pace = 0) => {
+    const d = d0 + pace * t, k = Math.floor(d / PITCH), u = d - k * PITCH,
+      up = pace ? k * (RISE + EASE) + (u < RUN ? (RISE * u) / RUN + (RISE / 16) * smooth(0, 0.5, u) * (1 - smooth(RUN - 0.5, RUN, u)) : RISE + (EASE * (u - RUN)) / REST) : level(d),
+      q = at(d, r, 0, up);
+    s.model("walker", seed, { detail: 2, ...p, phase: (((Number(p.phase ?? 0) + Math.abs(pace) * t) % 1) + 1) % 1 }, { x: q[0], z: q[2], y: q[1], turn: turn - Math.atan2(axes(d).go[0], -axes(d).go[2]) * deg, tag: "people" });
+  };
+  // the four, climbing (turn 180 faces up the street)
+  who(1, 2.6, 0.9, 176, { gait: "walk", phase: 0.05, coat: "#54844a", head: "hat", cloak: 1, pack: 1, staff: 1, lantern: 0 }, 0.8);
+  who(2, 6.6, -0.5, 184, { gait: "walk", phase: 0.55, coat: "#e6aa2e", head: "hood", cloak: 1, pack: 1, staff: 0, lantern: 0 }, 0.78);
+  who(3, 10.4, 0.8, 180, { gait: "walk", phase: 0.3, coat: "#2f6ea0", head: "hat", cloak: 1, pack: 1, staff: 0, lantern: 0 }, 0.8);
+  who(4, 16.2, -1.1, 180, { gait: "walk", phase: 0.8, coat: "#d0402a", head: "hood", cloak: 1, pack: 1, staff: 1, lantern: 0 }, 0.82);
+  // the town's people, in quieter colours
+  who(15, 24, 1.6, -8, { gait: "walk", phase: 0.4, arms: "carry", coat: "#8a7a62", head: "cap", cloak: 0, pack: 0, staff: 0 }, -0.6);
+  who(16, 29, -1.0, 12, { gait: "walk", phase: 0.1, coat: "#6f7f86", head: "bare", cloak: 0, pack: 0, staff: 0 }, -0.7);
+  who(17, 12.2, 2.75, 96, { gait: "stand", coat: "#7c6a58", head: "bare", cloak: 0, pack: 0, staff: 0, apron: 1 });
+  // gulls round the loose summit
+  const g = new Mesh("solid", true), R = rng(77);
+  for (let i = 0; i < 22; i++) {
+    const r = 50 + 34 * R(), a = R() * TAU + (t * 9) / r, h = -60 + 60 * R(), dive = 0.1 * (R() - 0.5), beat = R() * TAU, glide = R();
+    gull(g, add(rock, [Math.sin(a) * r, h + dive * 6 * Math.sin(t * 0.5 + beat), Math.cos(a) * r]), [Math.cos(a), dive, -Math.sin(a)], 3.4, Math.sin(beat + t * 9) * smooth(0.25, 0.6, 0.5 + 0.5 * Math.sin(t * 0.7 + glide * TAU)) + 0.15, 0.5);
+  }
+  s.add(g.done(), { tag: "birds" });
+}
+/** The artist's small street things. */
 function extras(s: Cast) {
   const put = (name: string, seed: number, d: number, r: number, turn: number, p: Record<string, string | number> = {}, h = 0) => {
     if (!MODELS[name]) return;
@@ -314,5 +335,15 @@ const scene: Stage = {
   grade: { exposure: 1.0, saturation: 1.08, contrast: 1.07, shadows: "#e2e9ff", lights: "#fff7ea", vignette: 0.3 },
   bloom: 0.8,
   build,
+  moving,
+  // Up the street behind the walkers, swinging a little toward the open side: near things slide past far ones.
+  film: {
+    secs: 8,
+    wind: 0.8,
+    camera: (t) => {
+      const u = smooth(-1.2, 9.2, t), d = -9 + 5.2 * u;
+      return { at: [0.9 + 0.7 * u, EYE[1] + 5.2 * 0.19 * u - 0.5 * u, -d], look: [0.6 + 7 * u, EYE[1] + 26.5 + 4.5 * u, -84] };
+    },
+  },
 };
 export default scene;

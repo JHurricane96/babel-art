@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GL_ARGS } from "../../vista/harness/lib.mjs";
+import { LAUNCH } from "../../vista/harness/lib.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
@@ -28,7 +28,7 @@ const t0 = Date.now(),
   html = join(dir, "page.html");
 writeFileSync(html, `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c"></canvas><script>${js}</script>`);
 const { chromium } = createRequire(import.meta.url)("playwright"),
-  browser = await chromium.launch({ args: GL_ARGS });
+  browser = await chromium.launch(LAUNCH);
 try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => console.error("page error:", e.message));
