@@ -168,7 +168,9 @@ const flash = (t: number) => {
   return k;
 };
 let time = 0,
-  frames = 0;
+  frames = 0,
+  /** We have just been put somewhere else: stand there at once. */
+  landed = true;
 /** Stand the camera where we are; it says which way it looks. */
 function pose(dt: number) {
   const x = eye.x,
@@ -178,7 +180,8 @@ function pose(dt: number) {
     // (the ground round about, evened out: nobody's head follows every bump)
     y = Math.max(ground, 0.4 * ground + 0.15 * (H(6, 0) + H(-6, 0) + H(0, 6) + H(0, -6))) + eye.up,
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
-  cam.position.set(x, frames < 3 ? y : Math.max(ground + 1.7, cam.position.y + (y - cam.position.y) * (1 - Math.exp(-dt * (2.5 + going * 0.3)))), -z);
+  cam.position.set(x, landed ? y : Math.max(ground + 1.7, cam.position.y + (y - cam.position.y) * (1 - Math.exp(-dt * (2.5 + going * 0.3)))), -z);
+  landed = false;
   cam.lookAt(cam.position.clone().add(fwd));
   cam.updateMatrixWorld();
   return fwd;
@@ -308,7 +311,7 @@ function stream() {
       lead = gi ? 2500 : Math.min(700, 300 + going * 5),
       [x, z] = walkOn ? pointAt(way, wayAt, along + lead) : [eye.x + origin.x, eye.z + origin.z],
       s = spec(gi, x, z);
-    if (Math.max(Math.abs(s.x0 - g.x0), Math.abs(s.z0 - g.z0)) > (gi ? 5000 : 600)) void lay(gi, x, z).catch(fail);
+    if (Math.max(Math.abs(s.x0 - g.x0), Math.abs(s.z0 - g.z0)) > (gi ? 5000 : 384)) void lay(gi, x, z).catch(fail);
   }
 }
 /** Metres from us to the edge of the fine land. */
@@ -405,6 +408,7 @@ async function go(i: number) {
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   frames = 0;
+  landed = true;
   floor = floorTo = lowest(p.x, p.z, p.az);
   dress();
   style = undefined;
