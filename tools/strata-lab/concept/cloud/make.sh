@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Makes the drawing machine in your own Google Cloud project (README.md). Run it in Cloud Shell. Safe to
-# run again: it carries on from where it stopped. Nothing it makes can touch the rest of the project.
+# run again: it carries on from where it stopped. It also makes the key that Claude gets, which can turn this
+# one machine on and off and read its results, and nothing else.
 set -euo pipefail
 export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 BRANCH=${BRANCH:-claude/artwork-review-improvements-bkx0ia}
@@ -8,7 +9,11 @@ REPO=${REPO:-https://github.com/JHurricane96/babel-art.git}
 RAW=${RAW:-https://raw.githubusercontent.com/JHurricane96/babel-art/$BRANCH/tools/strata-lab/concept/cloud}
 NAME=strata-render
 KIND=${KIND:-g2-standard-4} # one NVIDIA L4, 4 processors, 16 GB
+HOURS=${HOURS:-40} # how long it may be on in a calendar month; the machine itself sees to it (machine.sh)
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+
+# A new identity takes a moment before it can be given anything: try for a while, and stop if it never works.
+patiently() { local why; for _ in 1 2 3 4 5 6; do why=$("$@" 2>&1) && return; sleep 5; done; say "This did not work: $*"; echo "$why"; exit 1; }
 
 P=$(gcloud config get-value project 2>/dev/null || true)
 [ -n "$P" ] && [ "$P" != "(unset)" ] || { say "Choose a project first: click the project's name at the top of the page, then open Cloud Shell again."; exit 1; }
@@ -36,7 +41,7 @@ if [ -z "$(gcloud billing budgets list --billing-account="$BILL" --filter='displ
     say "Could not set a spending alert. Please add one by hand: https://console.cloud.google.com/billing/$BILL/budgets"
 fi
 
-# A bucket for the results. Anyone with a file's full address can open it; nobody can list what is there.
+# A private bucket for the results.
 B=$(gcloud storage buckets list --filter='labels.for=strata-render' --format='value(name)' 2>/dev/null | head -1)
 if [ -z "$B" ]; then
   B=strata-render-$(python3 -c 'import secrets; print(secrets.token_hex(6))')
@@ -45,12 +50,11 @@ if [ -z "$B" ]; then
 fi
 printf '{"rule":[{"action":{"type":"Delete"},"condition":{"age":30}}]}' >/tmp/strata-life.json
 gcloud storage buckets update "gs://$B" --lifecycle-file=/tmp/strata-life.json
-gcloud storage buckets add-iam-policy-binding "gs://$B" --member=allUsers --role=roles/storage.legacyObjectReader >/dev/null
 
 # The machine's own identity: it may write to that bucket, and nothing else.
 WHO=$NAME@$P.iam.gserviceaccount.com
 gcloud iam service-accounts describe "$WHO" >/dev/null 2>&1 || { gcloud iam service-accounts create $NAME --display-name="Strata drawing machine"; sleep 10; }
-for _ in 1 2 3 4 5; do gcloud storage buckets add-iam-policy-binding "gs://$B" --member="serviceAccount:$WHO" --role=roles/storage.objectAdmin >/dev/null 2>&1 && break; sleep 5; done
+patiently gcloud storage buckets add-iam-policy-binding "gs://$B" --member="serviceAccount:$WHO" --role=roles/storage.objectAdmin
 
 if [ -n "$(gcloud compute instances list --filter="name=$NAME" --format='value(name)' 2>/dev/null)" ]; then
   say "The machine is there already."
@@ -64,14 +68,27 @@ else
         --max-run-duration=6h --instance-termination-action=STOP \
         --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-balanced \
         --service-account="$WHO" --scopes=https://www.googleapis.com/auth/devstorage.read_write \
-        --metadata="strata-bucket=$B,strata-branch=$BRANCH,strata-repo=$REPO" --metadata-from-file=startup-script=/tmp/strata-machine.sh 2>&1); then made=$Z; break 2; fi
+        --metadata="strata-hours=$HOURS,strata-bucket=$B,strata-branch=$BRANCH,strata-repo=$REPO" --metadata-from-file=startup-script=/tmp/strata-machine.sh 2>&1); then made=$Z; break 2; fi
       case $why in *"does not have enough resources"* | *STOCKOUT* | *[Qq]uota*) ;; *) break 2 ;; esac # full, or not allowed here: the next one
     done
   done
   [ -n "$made" ] || { say "It could not be made. If the reason below says there are not enough resources, run this again later; otherwise show it to Claude."; echo "$why"; exit 1; }
 fi
-say "Done. Tell Claude this name:"
-echo "$B"
-echo
-echo "The machine sets itself up (about ten minutes), draws what is asked of it, and turns itself off after half an hour with nothing to do."
-echo "To turn it on again: https://console.cloud.google.com/compute/instances?project=$P (tick $NAME, then Start)."
+Z=$(gcloud compute instances list --filter="name=$NAME" --format='value(zone)' | sed 's#.*/##')
+
+# Claude's key: on, off and "is it on?" for this one machine, and reading this one bucket.
+KEY=strata-switch@$P.iam.gserviceaccount.com
+gcloud iam roles describe strataSwitch --project="$P" >/dev/null 2>&1 ||
+  gcloud iam roles create strataSwitch --project="$P" --title="Strata switch" --permissions=compute.instances.get,compute.instances.start,compute.instances.stop >/dev/null
+gcloud iam service-accounts describe "$KEY" >/dev/null 2>&1 || { gcloud iam service-accounts create strata-switch --display-name="Claude: turns strata-render on and off"; sleep 10; }
+patiently gcloud compute instances add-iam-policy-binding $NAME --zone="$Z" --member="serviceAccount:$KEY" --role="projects/$P/roles/strataSwitch"
+patiently gcloud storage buckets add-iam-policy-binding "gs://$B" --member="serviceAccount:$KEY" --role=roles/storage.objectViewer
+if [ -z "$(gcloud iam service-accounts keys list --iam-account="$KEY" --managed-by=user --format='value(name)')" ]; then
+  gcloud iam service-accounts keys create strata-key.json --iam-account="$KEY"
+  cloudshell download strata-key.json || true
+  say "The key is in strata-key.json (your browser asks to download it). Save it as a network secret, then delete the file."
+else
+  say "The key was made earlier."
+fi
+say "Done. Tell Claude this line (it is not secret):"
+echo "$P $Z $B"

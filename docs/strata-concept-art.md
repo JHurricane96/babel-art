@@ -161,10 +161,10 @@ will not start new sprite work or change role until the owner says so directly.
 ## Decided (2026-12-21)
 
 - **The plan:** approved.
-- **Rendering:** Google Cloud for videos and fast iteration: a machine with a graphics card in a project of
-  the owner's that holds nothing else. The owner saves a service account key as a network secret of the
-  `babel-art` environment (sessions can use it but not read it), and Claude starts and stops the machine
-  ([how](../tools/strata-lab/concept/cloud/README.md)). Everything else runs in the container.
+- **Rendering:** Google Cloud for videos and fast iteration: one machine with a graphics card, which the
+  owner makes in a project of its own. Claude gets a key that can only turn it on and off and read its results,
+  and the machine limits its own hours ([how](../tools/strata-lab/concept/cloud/README.md)). The owner was
+  worried by a wider key (2026-12-22). Everything else runs in the container.
 - **The owner wants to see:** a fishing village; a city; floating rocks; very dynamic wildlife;
   vegetation blowing in the wind; a thunderstorm. Wind and the storm are for video; the wildlife
   moves in every video.

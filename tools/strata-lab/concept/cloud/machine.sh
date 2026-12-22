@@ -17,6 +17,23 @@ tell() {
   tail -c 60000 /var/log/strata.log | curl -fsS -o /dev/null -X POST -H "Authorization: Bearer $t" -H 'Content-Type: text/plain; charset=utf-8' -H 'Cache-Control: no-store' --data-binary @- "https://storage.googleapis.com/upload/storage/v1/b/$B/o?uploadType=media&name=machine.log"
 }
 trap 'sleep 1; tell' EXIT
+# The month's allowance: counts the minutes it is on, and turns it off when they are used up. Only this script,
+# which the owner gave the machine, can change that: the work itself does not run as root.
+cat >/usr/local/sbin/strata-hours <<'COUNT'
+#!/usr/bin/env bash
+f=/var/lib/strata-minutes
+while :; do
+  now=$(date -u +%Y-%m) month= n=0
+  read -r month n 2>/dev/null <$f
+  [ "$month" = "$now" ] || n=0
+  echo "$now $((n + 1))" >$f
+  [ "$n" -lt $(($1 * 60)) ] || poweroff
+  sleep 60
+done
+COUNT
+chmod +x /usr/local/sbin/strata-hours
+systemd-run --unit=strata-hours /usr/local/sbin/strata-hours "$(google attributes/strata-hours)"
+echo "minutes used this month: $(cat /var/lib/strata-minutes 2>/dev/null)"
 if [ ! -f $DIR/ready ]; then
   export DEBIAN_FRONTEND=noninteractive
   (
