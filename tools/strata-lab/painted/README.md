@@ -10,7 +10,7 @@ look around in. It replaces nothing yet: the live page is still [Vista](../vista
 | `ground.ts` | the land, drawn from Vista's three grids: patches finer near the camera, what the ground is, water. `READ` is how any shader asks the land its height and kind |
 | `air.ts` | sky, sun through passing clouds, the long shadows of hills and woods, and the step from the drawn scene to the picture the brushes start from. `WEATHER` holds the weathers |
 | `plants.ts` | the wood (each tree in one of three versions by distance) and the grass (placed by the graphics card on the world's own cells) |
-| `trees.ts` | stand-in trees, until the artist's |
+| `trees.ts` | the trees' shapes: the artist's (`../concept/models/painted-kinds.ts`) where there are any, light stand-ins for the other kinds |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
 

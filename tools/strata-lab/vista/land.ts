@@ -248,7 +248,7 @@ export function setLand(d: LandData) {
   const lists: number[][] = Array.from({ length: bucketN * bucketN }, () => []),
     S = d.rivers;
   for (let k = 0; k < S.length / 7; k++) {
-    const m = S[k * 7 + 6] * 4 + 60,
+    const m = S[k * 7 + 6] * 4 + 60 + MEANDER,
       x0 = Math.max(0, Math.floor((Math.min(S[k * 7], S[k * 7 + 2]) - m) / BUCKET)),
       x1 = Math.min(bucketN - 1, Math.floor((Math.max(S[k * 7], S[k * 7 + 2]) + m) / BUCKET)),
       z0 = Math.max(0, Math.floor((Math.min(S[k * 7 + 1], S[k * 7 + 3]) - m) / BUCKET)),
@@ -263,6 +263,8 @@ export function setLand(d: LandData) {
 export const land = () => L!;
 export const worldSize = () => (L ? L.n * L.cell : 0);
 
+/** How far (m) a river wanders from the straight pieces it is kept as (setLand's buckets allow for it). */
+const MEANDER = 62;
 /** What the last ground() call learnt besides the height. */
 export const G = { level: -1e9, river: 1e9, rw: 0, lake: false, sea: false, rough: 0 };
 
@@ -359,6 +361,15 @@ export function ground(x: number, z: number) {
     bz = Math.min(bucketN - 1, Math.max(0, Math.floor(z / BUCKET))),
     b = bz * bucketN + bx,
     S = d.rivers;
+  // (Kept as straight pieces between the world's cells, rivers ran like canals. Asked for from a place a little off, that
+  // wanders in long bends and small ones, the channel, its banks and its water all meander together: widely on plains, little in gorges.)
+  let rx = x,
+    rz = z;
+  if (bucketStart[b + 1] > bucketStart[b]) {
+    const far = 1 - 0.72 * rough;
+    rx += far * (84 * (vnoise(x / 270, z / 270, 111) - 0.5) + 30 * (vnoise(x / 83, z / 83, 113) - 0.5));
+    rz += far * (84 * (vnoise(x / 270, z / 270, 112) - 0.5) + 30 * (vnoise(x / 83, z / 83, 114) - 0.5));
+  }
   for (let q = bucketStart[b]; q < bucketStart[b + 1]; q++) {
     const k = bucketList[q] * 7,
       ax = S[k],
@@ -366,10 +377,10 @@ export function ground(x: number, z: number) {
       vx = S[k + 2] - ax,
       vz = S[k + 3] - az,
       l2 = vx * vx + vz * vz || 1;
-    let t = ((x - ax) * vx + (z - az) * vz) / l2;
+    let t = ((rx - ax) * vx + (rz - az) * vz) / l2;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const px = ax + vx * t - x,
-      pz = az + vz * t - z,
+    const px = ax + vx * t - rx,
+      pz = az + vz * t - rz,
       dd = Math.sqrt(px * px + pz * pz) - S[k + 6];
     if (dd < dr - rw) {
       dr = dd + S[k + 6];

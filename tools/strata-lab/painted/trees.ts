@@ -1,7 +1,9 @@
-// Trees for the painted page: light stand-ins until the artist's are in (../concept/models). The brushwork wants masses, so
+// Trees for the painted page: the artist's painted ones (../concept/models/painted-kinds.ts) for the kinds they have made,
+// and light stand-ins for the rest. The brushwork wants masses, so
 // a crown is a few closed clumps with a dark underside and a broken edge, not leaves. Each tree has three versions made
 // from the same clumps, so its outline stays as it comes nearer. All are 1 tall and scaled when they are planted.
 import { TREE_KINDS } from "../vista/common";
+import { PAINTED } from "../concept/models/painted-kinds";
 import { type V3, add, along, clamp, cross, hex, lerp, mix, norm, rng, smooth, sub, tone } from "../concept/models/mesh";
 
 type Form = "round" | "cone" | "column" | "pads" | "umbrella" | "weep" | "palm" | "fern" | "baobab" | "spikes" | "bare";
@@ -86,7 +88,29 @@ function rough(x: number, y: number, z: number, s: number) {
   return l(l(l(h(i, j, k), h(i + 1, j, k), u), l(h(i, j + 1, k), h(i + 1, j + 1, k), u), v), l(l(h(i, j, k + 1), h(i + 1, j, k + 1), u), l(h(i, j + 1, k + 1), h(i + 1, j + 1, k + 1), u), v), w);
 }
 
+/** One of the artist's, brought to a height of 1 and to one mesh. */
+function theirs(name: string, seed: number, lod: number): Grown {
+  const made = [PAINTED[name](seed, { detail: 2 - lod })].flat(),
+    n = made.reduce((a, d) => a + d.positions.length / 3, 0),
+    top = made.reduce((a, d) => d.positions.reduce((b, y, i) => (i % 3 === 1 ? Math.max(b, y) : b), a), 0.01),
+    o: Grown = { pos: new Float32Array(n * 3), nor: new Float32Array(n * 3), col: new Float32Array(n * 3), more: new Float32Array(n * 3), idx: new Uint32Array(made.reduce((a, d) => a + (d.indices?.length ?? d.positions.length / 3), 0)) };
+  let v = 0,
+    t = 0;
+  for (const d of made) {
+    const k = d.positions.length / 3,
+      leaf = d.kind === "foliage" ? 1 : 0;
+    for (let i = 0; i < k * 3; i++) (o.pos[v * 3 + i] = d.positions[i] / top), (o.nor[v * 3 + i] = d.normals![i]), (o.col[v * 3 + i] = srgb(clamp(d.colors[i])));
+    for (let i = 0; i < k; i++) o.more.set([leaf, d.wind?.[i] ?? 0, d.open?.[i] ?? 1], (v + i) * 3);
+    const m = d.indices?.length ?? k;
+    for (let i = 0; i < m; i++) o.idx[t + i] = (d.indices ? d.indices[i] : i) + v;
+    v += k;
+    t += m;
+  }
+  return o;
+}
+
 export function grown(kind: number, seed: number, lod: number): Grown {
+  if (PAINTED[TREE_KINDS[kind].name]) return theirs(TREE_KINDS[kind].name, seed, lod);
   const T = TREE_KINDS[kind],
     S = SHAPE[T.name] ?? SHAPE.oak,
     R = rng(kind * 100 + seed + 1),

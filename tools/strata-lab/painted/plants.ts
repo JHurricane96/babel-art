@@ -11,8 +11,8 @@ import { LAND, READ, groundShader } from "./ground";
 import type { Grown } from "./trees";
 
 /** How far (m) a tree is drawn near, middling and far. */
-export const REACH = [46, 210, 1700] as const;
-export const SEEDS = 4;
+export const REACH: [number, number, number] & { forced?: number } = [72, 260, 1700];
+export const SEEDS = 6;
 const TILE = 64;
 
 const TREE = {
@@ -100,7 +100,7 @@ export class Wood {
         if (e > REACH[2] || e < 2.5) continue;
         // (each has its own line, a little nearer or further, so a wood does not change in a ring)
         const j = 0.88 + 0.24 * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 5),
-          lod = e < REACH[0] * j ? 0 : e < REACH[1] * j ? 1 : 2,
+          lod = REACH.forced ?? (e < REACH[0] * j ? 0 : e < REACH[1] * j ? 1 : 2),
           m = this.kinds.get(T[i + 4] * SEEDS + (T[i + 5] % SEEDS))?.meshes[lod];
         if (!m) continue;
         (lists.get(m) ?? lists.set(m, []).get(m)!).push(i);

@@ -12,7 +12,9 @@ import { FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, WEATHER, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Grids, terrain } from "./ground";
-import { Grass, SEEDS, Wood } from "./plants";
+import { Grass, REACH, SEEDS, Wood } from "./plants";
+import { TREE_KINDS } from "../vista/common";
+import { PAINTED } from "../concept/models/painted-kinds";
 import type { Spot } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -380,6 +382,10 @@ start().catch(fail);
   },
   stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
   renderer,
+  wood: () => wood,
+  reach: REACH,
+  origin: () => origin,
+  kinds: TREE_KINDS.flatMap((k, i) => (PAINTED[k.name] ? [i] : [])),
   info: () => {
     const gl = renderer.getContext(),
       x = gl.getExtension("WEBGL_debug_renderer_info");
