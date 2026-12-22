@@ -4,12 +4,12 @@
 # one machine on and off and read its results, and nothing else.
 set -euo pipefail
 export CLOUDSDK_CORE_DISABLE_PROMPTS=1
-BRANCH=${BRANCH:-claude/artwork-review-improvements-bkx0ia}
+BRANCH=${BRANCH:-claude/artwork-review-improvements-bkx0ia} # the branch whose jobs/ the machine does
 REPO=${REPO:-https://github.com/JHurricane96/babel-art.git}
-RAW=${RAW:-https://raw.githubusercontent.com/JHurricane96/babel-art/$BRANCH/tools/render-machine}
+RAW=${RAW:-https://raw.githubusercontent.com/JHurricane96/babel-art/main/tools/render-machine}
 NAME=strata-render
 KIND=${KIND:-g2-standard-4} # one NVIDIA L4, 4 processors, 16 GB
-HOURS=${HOURS:-40} # how long it may be on in a calendar month; the machine itself sees to it (machine/startup.sh)
+WANTED=${HOURS:-} HOURS=${HOURS:-100} # how long it may be on in a calendar month; the machine itself sees to it (machine/startup.sh)
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 # A new identity takes a moment before it can be given anything: try for a while, and stop if it never works.
@@ -34,10 +34,10 @@ if [ "$ALL" -lt 1 ]; then
   exit 1
 fi
 
-# An email when spending passes half, and all, of 30 a month (it warns; it does not stop anything).
+# An email when spending passes half, and all, of what those hours come to (it warns; it does not stop anything).
 BILL=$(gcloud billing projects describe "$P" --format='value(billingAccountName)' | sed 's#.*/##')
 if [ -z "$(gcloud billing budgets list --billing-account="$BILL" --filter='displayName=strata-render' --format='value(name)' 2>/dev/null)" ]; then
-  gcloud billing budgets create --billing-account="$BILL" --display-name=strata-render --budget-amount=30 --filter-projects="projects/$P" --threshold-rule=percent=0.5 --threshold-rule=percent=1.0 >/dev/null 2>&1 ||
+  gcloud billing budgets create --billing-account="$BILL" --display-name=strata-render --budget-amount=$((HOURS * 71 / 100 + 4)) --filter-projects="projects/$P" --threshold-rule=percent=0.5 --threshold-rule=percent=1.0 >/dev/null 2>&1 ||
     say "Could not set a spending alert. Please add one by hand: https://console.cloud.google.com/billing/$BILL/budgets"
 fi
 
@@ -58,6 +58,11 @@ patiently gcloud storage buckets add-iam-policy-binding "gs://$B" --member="serv
 
 if [ -n "$(gcloud compute instances list --filter="name=$NAME" --format='value(name)' 2>/dev/null)" ]; then
   say "The machine is there already."
+  if [ -n "$WANTED" ]; then
+    Z=$(gcloud compute instances list --filter="name=$NAME" --format='value(zone)' | sed 's#.*/##')
+    gcloud compute instances add-metadata $NAME --zone="$Z" --metadata="strata-hours=$WANTED"
+    say "From its next start it may be on for $WANTED hours a month."
+  fi
 else
   curl -fsSL "$RAW/machine/startup.sh" -o /tmp/strata-machine.sh
   made= why=

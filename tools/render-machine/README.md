@@ -17,7 +17,7 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 2. **Run the setup.** With that project chosen, open Cloud Shell (`>_`, top right) and paste:
 
    ```sh
-   bash <(curl -fsSL https://raw.githubusercontent.com/JHurricane96/babel-art/claude/artwork-review-improvements-bkx0ia/tools/render-machine/setup.sh)
+   bash <(curl -fsSL https://raw.githubusercontent.com/JHurricane96/babel-art/main/tools/render-machine/setup.sh)
    ```
 
    The first time it will probably stop and say how to ask Google for one graphics card. When they say yes,
@@ -35,20 +35,21 @@ everything: the same line with `remove.sh`.
 | | |
 | --- | --- |
 | The key | `compute.instances.get`, `start` and `stop` on this one machine, and reading its one bucket. It cannot make, resize, change or delete anything, or see the rest of the project |
-| Hours | 40 in a calendar month (`HOURS=60 bash <(…)` when making it, for another number). The machine counts them itself and turns off when they are used up; neither the key nor the work it does can change that |
+| Hours | 100 in a calendar month. The machine counts them itself and turns off when they are used up; neither the key nor the work it does can change that. The owner can: put `HOURS=150` (say) in front of the setup line and run it again |
 | One go | half an hour with nothing to do, or six hours (Google stops it) |
 | Graphics cards | Google allows the project one |
 
-So at about $0.71 an hour (g2-standard-4, one NVIDIA L4, us-central1) it is at most about $28 a month, and about
-$3 for its disk, on or off. The setup also asks Google to email the owner at half and all of 30 a month; that is
-a warning, not a limit.
+So at about $0.71 an hour (g2-standard-4, one NVIDIA L4, us-central1) it is at most about $71 a month, and about
+$3 for its disk, on or off. The setup also asks Google to email the owner at half and all of that; it is a
+warning, not a limit.
 
-The machine runs what is pushed to this branch, as an ordinary user, so whoever can push here can use its hours.
+The machine runs what is pushed to the branch it watches (`BRANCH` in `setup.sh`: where the concept art is being
+made), as an ordinary user, so whoever can push there can use its hours.
 Its own identity can write to its one bucket and nothing else.
 
 ## Giving it work
 
-- Ask for work by pushing `jobs/NAME.json` (its form is at the top of `machine/runner.mjs`), then start the machine. A
+- Ask for work by pushing `jobs/NAME.json` to that branch (its form is at the top of `machine/runner.mjs`), then start the machine. A
   job is done once; change the file to have it done again. The newest code on the branch is what runs. Take
   finished jobs out of `jobs/`.
 - Results, in the bucket: `NAME/log.txt` (every 20 s), then the files, then `NAME/done.json` with their names;
