@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/painted/check.mjs", "--time", "--seed=20261222", "--place=3"], "minutes": 20, "env": {"VISTA_GL": "egl"}}
