@@ -53,6 +53,8 @@ export interface Plan {
  * and 5 at 4), and seemed to swell and shrink as the walk went on.
  */
 export const SMALL = 12;
+/** The heights a deer is drawn at (see planOf). */
+export const DEER_SIZES = [...Array.from({ length: 27 }, (_, i) => 14 + i), 43, 48, 56, 64, 76, 96];
 /** The heights a recipe asks to be drawn at (its `sizes`, see art/README.md): whole numbers above
  * SMALL and up to HMAX, in order; [256] when it asks for none. */
 export function recipeSizes(recipe: object): number[] {
@@ -89,6 +91,9 @@ export function planOf(def: SlotDef): Plan {
   if (HERB_KINDS.some((p) => p.kind === kind && p.blob)) return { E: SMALL, T: 0, K: 64, N: 64, direct: false };
   if (kind === "marker") return { E: 1, T: 0, K: 1, N: 1, direct: true };
   if (kind === "person") return { E: 48, T: 0, K: 96, N: 96, direct: true };
+  // Animals: drawn at each of these heights and shrunk only to the next one down, as the trees are
+  // (a leg is a pixel or two wide: shrunk far by rows and columns, legs came and went).
+  if (kind === "deer") return { E: SMALL, T: 0, K: DEER_SIZES[DEER_SIZES.length - 1], N: DEER_SIZES[DEER_SIZES.length - 1], direct: false, sizes: DEER_SIZES };
   return { E: 64, T: 0, K: 192, N: 192, direct: false };
 }
 /** Rows and columns kept at each height of a span, and where the foot is. */

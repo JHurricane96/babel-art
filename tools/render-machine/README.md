@@ -1,0 +1,81 @@
+# The render machine
+
+A computer in a Google Cloud project of the owner's, for films: with a graphics card, or with many processors. The
+owner makes it. Claude gets a key that can turn it on and off and read its results, and nothing else.
+
+| | |
+| --- | --- |
+| `setup.sh` | makes the machine, its storage and the key; run once, in Google Cloud Shell |
+| `remove.sh` | deletes all of that again |
+| `machine/` | what runs on the machine: `startup.sh` at every start, `runner.mjs` for the work, `probe.mjs` to try the graphics card |
+| `jobs/` | the work it is asked to do; only on the branches it watches |
+| `branches.txt` | the branches it watches besides its own |
+| `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
+
+## Setting it up
+
+1. **A new project with billing,** for this alone: https://console.cloud.google.com/projectcreate. A free
+   trial account cannot have graphics cards; upgrade it to a paid one first.
+2. **Run the setup.** With that project chosen, open Cloud Shell (`>_`, top right) and paste:
+
+   ```sh
+   bash <(curl -fsSL https://raw.githubusercontent.com/JHurricane96/babel-art/main/tools/render-machine/setup.sh)
+   ```
+
+   The first time it will probably stop and say how to ask Google for one graphics card. When they say yes,
+   paste the same line again. At the end it downloads `strata-key.json` and prints one line for Claude.
+3. **Save the key** in the `babel-art` environment (its settings, Network secrets, Add secret): secret type
+   "GCP access token (with Service Account Key)", the file's contents, and the websites
+   `compute.googleapis.com` and `storage.googleapis.com`. Delete the file. Never paste it into a chat.
+4. **Give Claude the line** it printed.
+
+To take the key back: delete the service account `strata-switch` (IAM & Admin, Service Accounts). To be rid of
+everything: the same line with `remove.sh`.
+
+## With a graphics card, or without
+
+Google often has no graphics card free, and a machine that is turned off gives its card back: every start can
+fail the same way, and only in the one zone the machine was made in. `CARD=no` in front of the setup line makes
+a machine with 32 processors and no card instead (n2d-highcpu-32, about $1 an hour). It needs no permission for
+a graphics card, and such machines are rarely all taken. It cannot show anything live, and it cannot tell how
+fast things run on a real card.
+
+## What limits it
+
+| | |
+| --- | --- |
+| The key | `compute.instances.get`, `start` and `stop` on this one machine, and reading its one bucket. It cannot make, resize, change or delete anything, or see the rest of the project |
+| Hours | 100 in a calendar month. The machine counts them itself and turns off when they are used up; neither the key nor the work it does can change that. The owner can: put `HOURS=150` (say) in front of the setup line and run it again |
+| One go | half an hour with nothing to do, or six hours (Google stops it) |
+| Graphics cards | Google allows the project one |
+
+So with a card, at about $0.71 an hour (g2-standard-4, one NVIDIA L4, us-central1), it is at most about $71 a month;
+without, at about $1, about $100. Its disk is about $3 a month, on or off. The setup also asks Google to email the owner at half and all of that; it is a
+warning, not a limit.
+
+The machine runs what is pushed to the branch it watches (`BRANCH` in `setup.sh`: where the concept art is being
+made), as an ordinary user, so whoever can push there can use its hours.
+Its own identity can write to its one bucket and nothing else.
+
+## Giving it work
+
+- Ask for work by pushing `jobs/NAME.json` to that branch (its form is at the top of `machine/runner.mjs`), then start the machine. A
+  job is done once; change the file to have it done again. The newest code on the branch is what runs. Take
+  finished jobs out of `jobs/`.
+- `start.mjs PROJECT ZONE` turns it on, asking every minute until a card is free. Run it in the background, with the jobs
+  already pushed. While more work is coming, leave the machine on: off, its card is gone, and idle it costs 36 cents before it
+  turns itself off.
+- Results, in the bucket: `NAME/log.txt` (every 20 s), then the files, then `NAME/done.json` with their names;
+  `machine.log` is the machine's own setup and the minutes used this month.
+- Films: 30 s for 10 s at 1080p, 14 of them to start and build the scene. Stills gain little (10 s against 8 to 28 s in the
+  container), so draw those in the container.
+- With a card, jobs run with `VISTA_GL=egl`, the way that works on it (tried 2026-12-22 on an L4; `vulkan` and
+  `gpu` both failed). A job `{ "run": ["tools/render-machine/machine/probe.mjs"], "env": { "VISTA_GL": "egl" } }`
+  tries them all again. If a film's log names SwiftShader, the card is not being used.
+
+**Tried so far (2026-12-22):** the setup, the key, the machine's installation, the runner, the card, and turning it off
+with the key, all on Google. A minute after it was turned off its zone had no card left, so turning it on again was refused.
+`start.mjs` then asked 108 times in 100 minutes (08:50 to 10:30 UTC) without getting one, so do not count on a card at a given
+time: ask while the next scene is being built, and film on a `CARD=no` machine if none has come by then. (That evening, from
+16:55 UTC, one came after 30 minutes.)
+Not yet: the hour limit running out, `remove.sh`, `CARD=no`.

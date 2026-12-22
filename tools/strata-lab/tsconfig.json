@@ -1,4 +1,10 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["vista/*.ts", "atlas/*.ts", "../../engine/**/*.ts"]
+  "include": [
+    "vista/*.ts",
+    "atlas/*.ts",
+    "../../engine/**/*.ts",
+    "concept/rig/*.ts",
+    "concept/models/*.ts", "concept/stage/*.ts", "concept/stage/scenes/*.ts", "concept/live/*.ts"
+  ]
 }
