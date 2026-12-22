@@ -6,6 +6,7 @@ import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
 import { landFromWorld, setLand } from "../vista/land";
 import { spots } from "./survey";
+import { lowIn } from "./low";
 import { grown } from "./trees";
 import { WADE, coarser } from "./wade";
 
@@ -59,7 +60,8 @@ function work(job: any) {
       T = b.trees;
     if (T) for (let i = 0; i < T.length; i += 6) if (keeps(T[i], T[i + 2], b.nrm[(Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n * 4 + Math.round((T[i] - job.spec.x0) / job.spec.cell) * 4 + 3] ?? 0)) if (clear(way, T[i], T[i + 2], 3 + 0.45 * T[i + 3])) few.push(...T.subarray(i, i + 6));
     b.trees = T && Float32Array.from(few);
-    post({ band: { ...b, off: job.gi < 2 ? coarser(b.h, job.spec.n) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : [])]);
+    const low = job.gi ? undefined : Float32Array.from(lowIn(job.spec, job.r0, job.r1, b.h, b.kind, (x, z, r) => clear(way, x, z, r)));
+    post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
   } else if (job.type === "tree") {
     const m = grown(job.kind, job.seed, job.lod);
     post({ tree: m }, [m.pos.buffer, m.nor.buffer, m.col.buffer, m.more.buffer, m.idx.buffer]);

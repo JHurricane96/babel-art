@@ -135,12 +135,12 @@ try {
         if (pops) {
           P.settle();
           P.draw(0);
-          P.wood().held = true;
+          P.wood().held = P.low().held = true;
           const from = P.where().along;
           while (P.where().along < from + 7.5) P.step(1 / 30), P.pose(1 / 30);
           for (let k = 0; k < 4; k++) P.draw(0);
           const a = shot().slice(), d0 = P.wood().drawn.slice(), was = c.toDataURL();
-          P.wood().held = false;
+          P.wood().held = P.low().held = false;
           P.draw(0); P.draw(0); P.draw(0);
           const b = shot(), W = t.width, B = 8, m = new Map();
           let sum = 0, big = 0;
@@ -167,7 +167,7 @@ try {
       const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), all = [];
       t.width = 120; t.height = 68;
       const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { g.drawImage(c, 0, 0, 120, 68); return g.getImageData(0, 0, 120, 68).data.slice(); };
-      P.wood().group.visible = P.parts.grass.group.visible = false;
+      P.wood().group.visible = P.low().group.visible = P.parts.grass.group.visible = false;
       P.say(from);
       P.set({});
       for (let k = 0; k < 40; k++) P.step(1 / 30);
@@ -193,7 +193,7 @@ try {
       t.width = c.width; t.height = c.height;
       const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { for (let k = 0; k < 3; k++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, t.width, t.height).data; };
       P.walk(true, 6);
-      P.wood().group.visible = P.parts.grass.group.visible = false;
+      P.wood().group.visible = P.low().group.visible = P.parts.grass.group.visible = false;
       for (let i = 0; i < n; i++) {
         const to = P.where().along + every;
         while (P.where().along < to) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
@@ -298,6 +298,7 @@ try {
     const T = r.all.map((f) => f[0]), q = (a, k) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * k)] ?? 0, f1 = (x) => x.toFixed(1);
     console.log(`${T.length} frames at ${opt("w", 1920)}x${opt("h", 1080)}, ${pace}x, ${Math.round(r.where.along)} m walked: half take ${f1(q(T, 0.5))} ms, 99 in 100 under ${f1(q(T, 0.99))}, the longest ${f1(q(T, 1))}`);
     console.log(`  while land is made: half ${f1(q(r.all.filter((f) => f[4]).map((f) => f[0]), 0.5))}, longest ${f1(q(r.all.filter((f) => f[4]).map((f) => f[0]), 1))}; the layings: ${r.notes.filter((n) => n.ms).map((n) => `${n.what} ${(n.ms / 1000).toFixed(1)} s`).join(", ") || "none"}`);
+    console.log(`  half of them: step ${f1(q(r.all.map((f) => f[1]), 0.5))}, draw ${f1(q(r.all.map((f) => f[2]), 0.5))}, card ${f1(q(r.all.map((f) => f[3]), 0.5))}; 95 in 100: ${[1, 2, 3].map((k) => f1(q(r.all.map((f) => f[k]), 0.95))).join(", ")}`);
     console.log("  the longest (all: step, draw, card):", [...r.all].map((f, i) => [i, ...f]).sort((a, b) => b[1] - a[1]).slice(0, 8).map((f) => `#${f[0]} ${f1(f[1])}: ${f1(f[2])}, ${f1(f[3])}, ${f1(f[4])}${f[6] ? ` (${f[6]})` : f[5] ? " (making)" : ""}`).join("; "));
     tell(q(T, 1) < 33.4, `no frame takes longer than a thirtieth of a second (${T.filter((t) => t > 33.4).length} do)`);
   }
