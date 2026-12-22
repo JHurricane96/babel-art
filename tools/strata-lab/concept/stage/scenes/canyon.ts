@@ -102,7 +102,7 @@ const IDLE = [idler(OLD, 1.45, [-2.6, face(-2.6) - 6.9], [0.95, 0.3], ...LOOKS, 
 
 // ---- Stones their feet send down: each falls, strikes the cliff's foot, and hops on.
 const S = rng(8), STONES = Array.from({ length: 26 }, (_, i) => { const all = GOATS.flatMap((k) => k.T.map((T) => ({ k, T }))), { k, T } = all[i % all.length], land = i % 3 === 2, t = T + (land ? k.act.L[0] + 0.02 : -0.12) + 0.1 * S(); return { t, p: feet([EDGE + (land ? 3.75 : 0.25), LINE + (land ? 0.98 : 0.8)]), v: [(land ? -0.9 : 0.5) + 1.2 * (S() - 0.3), 0.4 + S(), 1.6 + 1.3 * S()] as V3, r: 0.05 + 0.1 * S(), k: S() }; });
-const stoneAt = (i: number, t: number): Now => {
+const stoneAt = (i: number, t: number): Now => (LOOSE[i] ? fallen(i, t) : { p: [0, -9, 0], go: [1, 0, 0], clip: 0, u: 0, gone: true }), fallen = (i: number, t: number): Now => {
   const s = STONES[i];
   let a = t - s.t, p: V3 = [...s.p], v: V3 = [...s.v];
   if (a < 0) return { p, go: [1, 0, 0], clip: 0, u: 0, gone: true };
@@ -115,7 +115,9 @@ const stoneAt = (i: number, t: number): Now => {
   }
   const w = 7 * Math.min(t - s.t, 2) * (0.6 + s.k);
   return { p, go: [Math.cos(w), Math.sin(w), 0.3], up: [0, 0, 1], clip: 0, u: 0 };
-};
+},
+  // (only those that go all the way down: none is left lying at a goat's feet)
+  LOOSE = STONES.map((s, i) => fallen(i, s.t + 30).p[1] < 4);
 
 // ---- The four, through from the right, and what lies on the hot stone before them.
 const PATH = route([[13, -13.6], [8, -13.2], [2, -12.4], [-4, -11.8], [-10, -12.6], [-17, -15]]), WHO = [
@@ -148,9 +150,9 @@ const rock = () => {
  * off a little after it, for good. */
 const BASK = [
   basker({ way: way([[3.6, 0.6], [2.75, -0.18], [2.2, -0.62], [1.86, -1.0], [1.9, -1.5], [2.2, -2.0], [2.7, -2.2], [3.05, -1.9], [3.0, -1.4], [2.75, -1.0], [2.35, -0.66], [1.8, -0.35], [1.2, 0.0]], 1, 0.16), land: HOT, size: 0.6, dress: ["#478672", "#c9d4b4", "#d2a65e", "#1d2224"], from: 0, to: 16,
-    s: [[0, 0.62, 0], [4.35, 0.62, 0], [4.55, 0.8, 1.5], [4.76, 1.09, 1.2], [4.94, 1.2, 0], [5.95, 1.2, 0], [6.15, 1.4, 1.6], [6.9, 2.5, 1.5], [7.3, 2.85, 0], [9.0, 2.85, 0], [10.4, 3.62, 0.4], [10.75, 3.72, 0], [11.9, 3.72, 0], [12.1, 3.88, 1.3], [12.5, 4.42, 0.8], [12.75, 4.52, 0], [16, 4.52, 0]],
+    s: [[0, 0.62, 0], [4.35, 0.62, 0], [4.55, 0.8, 1.5], [4.76, 1.09, 1.2], [4.94, 1.2, 0], [5.95, 1.2, 0], [6.15, 1.4, 1.6], [6.9, 2.5, 1.5], [7.3, 2.85, 0], [9.0, 2.85, 0], [10.4, 3.7, 0.4], [10.75, 3.8, 0], [11.9, 3.8, 0], [12.1, 3.98, 1.5], [12.65, 4.8, 1.1], [12.87, 4.95, 0], [16, 4.95, 0]],
     turn: [[0, 0.1, 0], [1.5, 0.1], [1.72, -0.5], [3.0, -0.46], [3.2, 0.42], [4.3, 0.4], [4.5, 0], [5.0, 0], [5.3, 0], [5.5, 0.5], [5.85, 0.45], [6.05, 0], [10.7, 0], [10.95, -0.5], [11.4, -0.45], [11.6, 0.35], [11.85, 0.2], [12.0, 0], [13.2, 0], [13.42, -0.45], [16, -0.4, 0]],
-    raise: [[0, 0.015, 0], [1.5, 0.02], [1.75, 0.05], [3.0, 0.045], [3.2, 0.075], [4.3, 0.07], [4.6, 0.02], [5.0, 0.035], [5.4, 0.08], [5.9, 0.07], [6.1, 0.02], [10.6, 0.03], [11, 0.085], [11.8, 0.07], [12.1, 0.02], [13, 0.02], [13.4, 0.05], [16, 0.03, 0]] }),
+    raise: [[0, 0.015, 0], [1.5, 0.02], [1.75, 0.05], [3.0, 0.045], [3.2, 0.075], [4.3, 0.07], [4.6, 0.02], [5.0, 0.035], [5.4, 0.08], [5.9, 0.07], [6.1, 0.02], [10.6, 0.03], [11, 0.14], [11.8, 0.12], [12.1, 0.02], [13, 0.02], [13.4, 0.05], [16, 0.03, 0]] }),
   basker({ way: way([[2.0, -0.62], [2.72, -0.92], [3.1, -1.12], [3.5, -1.45], [4.0, -1.9], [4.6, -2.4]], 1, 0.16), land: HOT, size: 0.44, dress: ["#77806a", "#c6bd98", "#c08a5c", "#2b2622"], from: 0, to: 9, phase0: 0.62,
     s: [[0, 0.1, 0], [4.72, 0.1, 0], [4.9, 0.26, 1.5], [5.7, 1.4, 1.5], [6.3, 2.2, 1.2], [9, 4.2, 0]],
     turn: [[0, -0.2, 0], [2.3, -0.2], [2.5, 0.4], [4.0, 0.36], [4.2, -0.35], [4.65, -0.3], [4.85, 0], [9, 0, 0]], raise: [[0, 0.02, 0], [2.3, 0.02], [2.5, 0.05], [4.2, 0.07], [4.7, 0.05], [4.9, 0.02, 0]] }),
@@ -206,7 +208,7 @@ const scene: Stage = {
     s.add(rock(), { tag: "rocks" });
     s.add(pillar(PILLAR, 1), { tag: "rocks" }), s.add(pillar(SECOND, 2), { tag: "rocks" });
     s.add(arch([0, -4, -70], [43, -3, -66], 37, 6.4, 3.4), { tag: "arch" });
-    for (const [n, x, z, k] of [["outcrop-sandstone", -6.8, -6.2, 0.55], ["boulder-sandstone", -4.4, -7.8, 0.9], ["rubble-sandstone", -8.2, -16.5, 1.4], ["erratic-sandstone", 16.6, -18.6, 0.8], ["rubble-sandstone", 2.6, -21, 1.3], ["rubble-sandstone", 10.4, -22.5, 1.0], ["slab-sandstone", 0.6, -5.4, 0.8]] as const) s.add([MODELS[`painted-${n}`](Math.round(x * 9 + 200), { detail: 2 })].flat(), { at: [x, y(x, z) - 0.05, z], scale: k, turn: R() * 360, tint: "#e2a78c", tag: "rocks" });
+    for (const [n, x, z, k] of [["outcrop-sandstone", -6.8, -6.2, 0.55], ["boulder-sandstone", -4.4, -7.8, 0.9], ["rubble-sandstone", -8.2, -16.5, 1.4], ["erratic-sandstone", 21.5, -16.5, 0.8], ["rubble-sandstone", 2.6, -21, 1.3], ["rubble-sandstone", 10.4, -22.5, 1.0], ["slab-sandstone", 0.6, -5.4, 0.8]] as const) s.add([MODELS[`painted-${n}`](Math.round(x * 9 + 200), { detail: 2 })].flat(), { at: [x, y(x, z) - 0.05, z], scale: k, turn: R() * 360, tint: "#e2a78c", tag: "rocks" });
     // a bent old tree on the nose's shelf, another on the right, dry shrubs below
     for (const [n, x, z, h, sc] of [["juniper", -8.6, face(-8.6) - 6.6, 4.4, 1], ["juniper", 19.6, front(19.6) - 8.6, 4.2, 1], ["juniper", -19, face(-19) - 6.8, 5, 1]] as const) { const T = MODELS[`painted-${n}`]; if (T) for (const m of [T(Math.round(x * 5 + 90), { h, detail: 2 })].flat()) s.add(m, { at: [x, y(x, z) - 0.15, z], scale: sc, lean: [0, -8], tree: { moss: 0 }, tag: "trees" }); }
     for (let i = 0, n = 0; i < 4000 && n < 20; i++) {
