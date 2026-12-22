@@ -109,7 +109,27 @@ Made the same way, one plant or rock in three versions, and named as Vista names
   sink them deeper, by the slope times half their width as well: stood upright on a steep side they stick out like pegs.
 - **Swap by size, not by distance alone:** near to about 24 m times the square root of the height in metres, middle to 80 m
   times it. Beyond 130 m, things under half a metre can be left out.
-- `studio/sheet.ts` takes `shrubs`, `rocks` or any of their names, as for the trees.
+- `studio/sheet.ts` takes `shrubs`, `rocks`, `ground` or any of their names, as for the trees.
+
+### Painted low growth, flowers, dead wood and river stones (`painted-ground.ts`)
+
+`painted-<name>`, or `GROUND.reed(seed, { detail, h })`, in the same three versions; seeds 0 to 5 are six habits.
+
+| name | what | triangles, far / middle / near | where |
+| --- | --- | --- | --- |
+| `reed` | a bed of tall reeds with plumes, 1.8 to 3 m, blown one way | 90 / 320 / 1,300 | from a metre into the water to 2 or 3 m up the bank, close together so that beds join |
+| `sedge` | rushes and tussocks, 0.45 to 0.95 m, dark heads on some | 45 / 160 / 700 | banks, bogs, wet hollows |
+| `cushion` | low flowering mats, 0.12 to 0.29 m high and 1 to 3.4 m wide; `bloom` a colour, `flowers` 0 to 1 | 45 / 170 / 600 | high and bare ground; tall grass hides it |
+| `daisy`, `spike`, `umbel`, `cup` | a clump of 7 to 15 flowers; `bloom` a colour, or by seed | 150, one version | drifts of 40 to 90 clumps of one kind over 6 to 15 m; a clump by itself is lost in the grass |
+| `log` | a fallen trunk along x, 4.4 to 6.7 m: moss on top, stubs, torn ends, by seed a root plate or broken in two | 70 / 320 / 1,200 | under trees; give it the slope's tilt |
+| `stump` | a trunk broken off, hollow, its roots showing | 50 / 220 / 700 | under trees |
+| `driftwood` | a stripped silver stem, 2 to 5.6 m | 70 / 260 / 800 | bars and shores |
+| `cobbles` | 9 to 17 rounded river stones lying together; `tint` as for the rocks | 60 / 180 / 650 | the water's edge |
+
+`log` is the only one whose height says little of its size: leave its scale at 1 and do not scale it to a height. The rims
+of `cushion`, `cobbles` and `stump` go under the ground, so they need no sinking on level
+ground. Reeds, sedge and flowers start 3 cm above it, as all foliage does: sink them 5 cm. On a slope sink anything wide by the slope
+times half its width as well. `cushion`, `cobbles` and the wood do not blow.
 
 And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangles, detail 2 at most 2,700.
 
