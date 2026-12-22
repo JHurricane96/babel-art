@@ -69,6 +69,33 @@ const lin = (c: V3 | string) => {
 };
 
 type Part = { pos: Float32Array; nor: Float32Array; col: Float32Array; open: Float32Array; wind: Float32Array; idx: Uint32Array };
+/** A model with a stride (or a wingbeat: `phase`, 0 to 1) in the pose it has at any moment, blended from the
+ * two nearest of `POSES` made once: making it anew for every frame takes longer than drawing the frame. */
+const POSES = 24,
+  poses = new Map<string, MeshData[]>();
+function posed(name: string, seed: number, params: Record<string, number | string>): MeshData | MeshData[] {
+  const { phase, ...rest } = params,
+    key = `${name}|${seed}|${JSON.stringify(rest)}`,
+    at = (i: number) => {
+      const k = `${key}|${(i %= POSES)}`;
+      let m = poses.get(k);
+      if (!m) poses.set(k, (m = [MODELS[name](seed, { ...rest, phase: i / POSES })].flat().map((d) => ({ ...d, positions: Float32Array.from(d.positions), normals: d.normals && Float32Array.from(d.normals), colors: Float32Array.from(d.colors) }))));
+      return m;
+    },
+    u = (((Number(phase) % 1) + 1) % 1) * POSES,
+    f = u - Math.floor(u),
+    a = at(Math.floor(u));
+  if (f < 1e-6) return a;
+  const b = at(Math.floor(u) + 1),
+    mix = (p: ArrayLike<number>, q: ArrayLike<number>) => {
+      const o = new Float32Array(p.length);
+      for (let i = 0; i < o.length; i++) o[i] = p[i] + (q[i] - p[i]) * f;
+      return o;
+    };
+  // (a model whose number of points changes with its pose cannot be blended)
+  if (a.length !== b.length || a.some((d, i) => d.positions.length !== b[i].positions.length || !d.normals !== !b[i].normals)) return MODELS[name](seed, params);
+  return a.map((d, i) => ({ ...d, positions: mix(d.positions, b[i].positions), normals: d.normals && mix(d.normals, b[i].normals!), colors: mix(d.colors, b[i].colors) }));
+}
 const KINDS = ["solid", "bark", "foliage", "emissive", "water", "beam"] as const;
 /** What stands on the stage. Everything is copied in where it is put, so no two things need share a
  * shape: give each its own seed. */
@@ -79,6 +106,8 @@ export class Cast {
     public stage: Stage,
     /** The ground's height. */
     public ground: (x: number, z: number) => number,
+    /** For a film: strides are blended from poses made once. */
+    private film = false,
   ) {}
   /** Distance from the camera (for choosing detail). */
   dist(x: number, z: number, y = this.ground(x, z)) {
@@ -88,7 +117,7 @@ export class Cast {
   /** One of the artist's models (../models/README.md), stood on the ground unless `at` has its own y. */
   model(name: string, seed: number, params: Record<string, number | string>, p: Omit<Put, "at"> & { x: number; z: number; y?: number }) {
     if (!MODELS[name]) throw new Error(`no model "${name}"`);
-    this.add(MODELS[name](seed, params), { ...p, at: [p.x, p.y ?? this.ground(p.x, p.z), p.z] });
+    this.add(this.film && params.phase !== undefined ? posed(name, seed, params) : MODELS[name](seed, params), { ...p, at: [p.x, p.y ?? this.ground(p.x, p.z), p.z] });
   }
   add(data: MeshData | MeshData[], p: Put = {}) {
     const m = new THREE.Matrix4(),
@@ -511,7 +540,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
     AIR.windT.value = t;
     AIR.gust.value = s.film?.wind ?? 0;
     for (const m of moved) world.remove(m), m.geometry.dispose();
-    const c = new Cast(s, s.ground.y);
+    const c = new Cast(s, s.ground.y, true);
     s.moving?.(c, t);
     moved = stand(c);
     const f = s.film?.camera(t);
@@ -729,30 +758,74 @@ export function renderStage(s0: Stage, w: number, h: number, ss0: number, look: 
   return { png, tris, shows, ms: { build: ms, draw: t2 - t1 } };
 }
 
-/** A film of a stage: built once, then drawn frame by frame. `frame` gives the picture as a data URL and
- * how much it changed by itself: this frame against the last one moved to where the camera now is. */
+/** A film of a stage: built once, then drawn frame by frame. */
 export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look, steady: number) {
   if (look === "ink") twoTone();
   const canvas = document.getElementById("c") as HTMLCanvasElement,
     o = openStage(SET[look](s0), canvas, w, h, ss, false),
     p = o.pipe(w, h),
     style = new Styler(look, w, h, steady),
-    gl = o.renderer.getContext(),
-    x = gl.getExtension("WEBGL_debug_renderer_info");
+    gl = o.renderer.getContext() as WebGL2RenderingContext,
+    x = gl.getExtension("WEBGL_debug_renderer_info"),
+    size = w * h * 4,
+    held = [0, 1].map(() => {
+      const b = gl.createBuffer()!;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, size, gl.STREAM_READ);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      return b;
+    });
+  o.renderer.debug.checkShaderErrors = false;
   o.go(0);
   return {
     r: o.renderer,
+    go: o.go,
     ms: o.ms,
     tris: o.tris,
     gpu: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)),
     secs: s0.film?.secs ?? 6,
-    frame(t: number) {
-      const t0 = performance.now();
-      o.go(t);
-      const t1 = performance.now();
-      p.frame();
-      const png = style.draw({ renderer: o.renderer, world: o.world, cam: o.cam, mats: o.mats, sky: o.sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height });
-      return { png, flicker: style.flicker, ms: { set: t1 - t0, draw: performance.now() - t1 } };
+    /** Draw frames `a` to `b` and send each one's pixels (RGBA, bottom row first) to `to` + its number. While
+     * the card draws one frame, the next is set. `lead` frames before `a` are drawn and thrown away, for the
+     * steadying to settle. Gives the flicker, measured now and then: how much the picture changes by itself,
+     * a frame against the last one moved to where the camera now is; as drawn, and steadied. */
+    async run(a: number, b: number, lead: number, fps: number, from: number, to: string) {
+      const flicker: [number, number][] = [],
+        going = new Set<Promise<unknown>>(),
+        ms = { set: 0, draw: 0, wait: 0 },
+        take = async (i: number) => {
+          const px = new Uint8Array(size);
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, held[i & 1]);
+          gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+          const g: Promise<unknown> = fetch(to + i, { method: "POST", body: px }).finally(() => going.delete(g));
+          going.add(g);
+          while (going.size > 2) await Promise.race(going);
+        };
+      const every = Math.max(1, Math.min(8, Math.floor((b - a) / 6)));
+      for (let i = a - lead; i < b; i++) {
+        const t0 = performance.now();
+        o.go(from + i / fps);
+        const t1 = performance.now(),
+          n = i - a + lead;
+        p.frame();
+        style.draw({ renderer: o.renderer, world: o.world, cam: o.cam, mats: o.mats, sky: o.sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }, { png: false, flicker: n > 0 && n % every === 0 ? true : "keep" });
+        if (n > 0 && n % every === 0) flicker.push(style.flicker);
+        if (i >= a) {
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, held[i & 1]);
+          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+          gl.flush();
+        }
+        const t2 = performance.now();
+        if (i > a) await take(i - 1);
+        else await new Promise((r) => setTimeout(r));
+        ms.set += t1 - t0;
+        ms.draw += t2 - t1;
+        ms.wait += performance.now() - t2;
+      }
+      await take(b - 1);
+      await Promise.all(going);
+      return { flicker, ms };
     },
   };
 }
@@ -786,7 +859,7 @@ export function openLive(s0: Stage, look: Look, steady = 0.75) {
           move(t);
           p.shade(way !== "air", way !== "air");
           p.frame({ shadows: way !== "shadows", mirror: true });
-          if (way !== "style") style.draw({ renderer: o.renderer, world: o.world, cam: o.cam, mats: o.mats, sky: o.sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }, true);
+          if (way !== "style") style.draw({ renderer: o.renderer, world: o.world, cam: o.cam, mats: o.mats, sky: o.sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }, { png: false, flicker: false });
         },
         ms: Record<string, number> = {};
       for (const way of ["all", "style", "shadows", "air"]) {

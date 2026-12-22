@@ -62,7 +62,7 @@ if [ ! -f $DIR/ready ]; then
   [ -z "$CARD" ] || modprobe nvidia || { echo "starting again, for the driver"; sleep 1; tell; reboot; exit; }
 fi
 echo "processors: $(nproc); card: ${CARD:-none}"
-[ -z "$CARD" ] || { nvidia-smi --query-gpu=name,driver_version --format=csv,noheader; vulkaninfo --summary 2>/dev/null | grep -E "deviceName|driverInfo"; }
+[ -z "$CARD" ] || { nvidia-smi -pm 1 >/dev/null; nvidia-smi --query-gpu=name,driver_version --format=csv,noheader; vulkaninfo --summary 2>/dev/null | grep -E "deviceName|driverInfo"; }
 cat >/etc/systemd/system/strata.service <<UNIT
 [Service]
 User=strata
