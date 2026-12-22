@@ -4,7 +4,7 @@
 //   paint  brushwork: patches of colour that follow the forms, with the bristles' relief
 //   pixel  drawn small, in a palette taken from the picture itself, and blown up square
 import * as THREE from "three";
-import { AIR, SWAY } from "./wind";
+import { AIR, SWAY, VN3, rough } from "./wind";
 
 export type Look = "clean" | "ink" | "paint" | "pixel";
 export const LOOKS: Look[] = ["clean", "ink", "paint", "pixel"];
@@ -21,29 +21,10 @@ export function twoTone() {
  * is chosen by how far off a place is, so that it always looks as fine. `f` is in units of 1/1600 of the
  * picture's width. Without it a style's grain stands still while the world slides by behind. */
 const SOLID = `
-uniform mat4 inv; uniform vec3 eye; uniform float unit; uniform highp sampler3D rough;
-float vn3(vec3 p){ vec3 i = floor(p), f = p - i; return texture(rough, (i + f*f*(3.0-2.0*f) + 0.5) / 64.0).r; }
-vec4 place(vec2 uv){ float D = texture2D(dep, uv).r; vec4 p = inv * vec4(uv * 2.0 - 1.0, min(D, 0.999999) * 2.0 - 1.0, 1.0); vec3 q = p.xyz / p.w; return D >= 1.0 ? vec4(normalize(q - eye) * 3000.0, 3000.0) : vec4(q, distance(q, eye)); }
+uniform mat4 inv; uniform vec3 eye; uniform float unit; ${VN3} uniform highp sampler2D shift; uniform bool moving;
+/** A place, and how far it is; for a thing that moves, the place it would be if it did not. */
+vec4 place(vec2 uv){ float D = texture2D(dep, uv).r; vec4 p = inv * vec4(uv * 2.0 - 1.0, min(D, 0.999999) * 2.0 - 1.0, 1.0); vec3 q = p.xyz / p.w; if (D >= 1.0) return vec4(normalize(q - eye) * 3000.0, 3000.0); vec4 s = moving ? texture2D(shift, uv) : vec4(0.0); return vec4(q - s.xyz * s.w, distance(q, eye)); }
 float solid(vec4 p, vec3 st, float f){ float u = log2(p.w * unit), b = floor(u), t = u - b; vec3 q = p.xyz * st * f; return 0.5 + (mix(vn3(q * exp2(-b)), vn3(q * exp2(-b - 1.0) + 17.0), t) - 0.5) / sqrt(t * t + (1.0 - t) * (1.0 - t)); }`;
-/** Random numbers in a cube that repeats: looking noise up takes a tenth of the time of working it out. */
-let cube: THREE.Data3DTexture | undefined;
-const rough = () => {
-  if (cube) return cube;
-  const v = new Uint8Array(64 ** 3);
-  let a = 9;
-  for (let i = 0; i < v.length; i++) {
-    a = (a + 0x6d2b79f5) | 0;
-    const t = Math.imul(a ^ (a >>> 15), 1 | a);
-    v[i] = (t ^ (t >>> 14)) >>> 24;
-  }
-  cube = new THREE.Data3DTexture(v, 64, 64, 64);
-  cube.format = THREE.RedFormat;
-  cube.wrapS = cube.wrapT = cube.wrapR = THREE.RepeatWrapping;
-  cube.minFilter = cube.magFilter = THREE.LinearFilter;
-  cube.unpackAlignment = 1;
-  cube.needsUpdate = true;
-  return cube;
-};
 const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Steps over the whole picture. Shaders and pictures are kept from one frame to the next. */
@@ -81,9 +62,11 @@ class Steps {
   }
 }
 /** What `SOLID` needs to know. */
-const where = (x: Scene, w: number, h: number) => ({
+const where = (x: Scene, w: number, h: number, m?: Motion) => ({
   dep: x.depth,
   rough: rough(),
+  shift: m?.shift ?? null,
+  moving: !!m,
   inv: new THREE.Matrix4().multiplyMatrices(x.cam.matrixWorld, x.cam.projectionMatrixInverse),
   eye: x.cam.position,
   unit: (2 * Math.tan((x.cam.fov * Math.PI) / 360) * w) / (1600 * h),
@@ -107,14 +90,14 @@ export interface Scene {
 function facing({ renderer, world, cam, mats, sky, W, H }: Scene, st: Steps) {
   const t = st.to(W, H, THREE.UnsignedByteType, true),
     made = (leafy: number) =>
-      new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...AIR }, vertexShader: `${SWAY} varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + sway(position), 1.0); }`, fragmentShader: `varying vec3 n; void main(){ gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, ${leafy ? "0.0" : "1.0"}); }` }),
+      new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...AIR }, vertexShader: `${SWAY} varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + sway(position, windT), 1.0); }`, fragmentShader: `varying vec3 n; void main(){ gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, ${leafy ? "0.0" : "1.0"}); }` }),
     { hard, soft } = (st.sides ??= { hard: made(0), soft: made(1) }),
     was: [THREE.Mesh, THREE.Material | THREE.Material[], boolean][] = [];
   world.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     was.push([o, o.material, o.visible]);
     if (o === sky || o.material === mats.beam) o.visible = false;
-    else o.material = o.material === mats.foliage ? soft : hard;
+    else o.material = o.userData.facing ?? (o.material === mats.foliage ? soft : hard);
   });
   renderer.setRenderTarget(t);
   renderer.setClearColor(0x808080, 0);
@@ -127,9 +110,58 @@ function facing({ renderer, world, cam, mats, sky, W, H }: Scene, st: Steps) {
   return t.texture;
 }
 
+/** What moves in a picture: `flow`, how far each place was from here a frame ago (xy, in parts of the picture)
+ * and how fast it goes (zw, the same a second, the camera held still); `shift`, how far (metres) it is from where
+ * its paint belongs. Nothing where nothing moves. */
+interface Motion {
+  flow: THREE.Texture;
+  shift: THREE.Texture;
+}
+/** Draws the things that can say where they were (flow.ts, `moves`), and only those. */
+export class Mover {
+  private t?: THREE.WebGLRenderTarget;
+  private last = new THREE.Matrix4();
+  private seen = false;
+  draw(x: Scene, w: number, h: number): Motion | undefined {
+    const movers: THREE.Mesh[] = [],
+      now = new THREE.Matrix4().multiplyMatrices(x.cam.projectionMatrix, x.cam.matrixWorldInverse),
+      then = this.seen ? this.last : now;
+    if (AIR.gust.value > 0) x.world.traverse((o) => o instanceof THREE.Mesh && o.visible && o.userData.moves && movers.push(o));
+    if (!movers.length) return;
+    if (!this.t) {
+      this.t = new THREE.WebGLRenderTarget(w, h, { count: 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      this.t.textures[1].type = THREE.FloatType;
+    }
+    const hidden: THREE.Object3D[] = [],
+      was = movers.map((m) => m.material);
+    for (const o of x.world.children) if (o.visible && !(o as THREE.Light).isLight && !movers.includes(o as THREE.Mesh)) (hidden.push(o), (o.visible = false));
+    for (const m of movers) {
+      const s = m.userData.moves as THREE.ShaderMaterial;
+      s.uniforms.wasPV.value.copy(then);
+      s.uniforms.dep.value = x.depth;
+      s.uniforms.px.value.set(1 / w, 1 / h);
+      s.uniforms.nf.value.set(x.cam.near, x.cam.far);
+      s.uniforms.back.value = Math.max(1e-3, AIR.windT.value - AIR.wasT.value);
+      m.material = s;
+    }
+    const auto = x.renderer.shadowMap.needsUpdate;
+    x.renderer.shadowMap.needsUpdate = false;
+    x.renderer.setRenderTarget(this.t);
+    x.renderer.setClearColor(0, 0);
+    x.renderer.clear();
+    x.renderer.render(x.world, x.cam);
+    x.renderer.shadowMap.needsUpdate = auto;
+    movers.forEach((m, i) => (m.material = was[i]));
+    for (const o of hidden) o.visible = true;
+    this.last = now;
+    this.seen = true;
+    return { flow: this.t.textures[0], shift: this.t.textures[1] };
+  }
+}
+
 const FAR = `float far(vec2 uv){ float d = texture2D(dep, uv).r; return d >= 1.0 ? 9000.0 : nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); }`;
 
-function ink(x: Scene, st: Steps, w: number, h: number) {
+function ink(x: Scene, st: Steps, w: number, h: number, m?: Motion) {
   const { W, H } = x,
     k = W / 1600,
     px = new THREE.Vector2(1 / W, 1 / H),
@@ -138,7 +170,7 @@ function ink(x: Scene, st: Steps, w: number, h: number) {
     out = st.to(W, H),
     grain = st.to(w, h, THREE.HalfFloatType);
   // how the hand shakes (two ways), how it presses, and the paper
-  st.run(`uniform sampler2D dep; varying vec2 vUv; ${SOLID} void main(){ vec4 p = place(vUv); gl_FragColor = vec4(solid(p, vec3(1.0), 0.045), solid(p + vec4(40.0, 0.0, 0.0, 0.0), vec3(1.0), 0.045), solid(p, vec3(1.0), 0.06), solid(p, vec3(1.0), 0.9)); }`, where(x, w, h), grain);
+  st.run(`uniform sampler2D dep; varying vec2 vUv; ${SOLID} void main(){ vec4 p = place(vUv); gl_FragColor = vec4(solid(p, vec3(1.0), 0.045), solid(p + vec4(40.0, 0.0, 0.0, 0.0), vec3(1.0), 0.045), solid(p, vec3(1.0), 0.06), solid(p, vec3(1.0), 0.9)); }`, where(x, w, h, m), grain);
   // colour in calm patches: each pixel takes the most even of four corners round it
   st.run(
     `uniform sampler2D t; uniform vec2 px; uniform float k; varying vec2 vUv;
@@ -222,7 +254,7 @@ function dabs(rings: number) {
 /** Brushwork. All its sizes are parts of the picture's width, so past `FINE` pixels across only the last strokes
  * are laid at the full size: the ways the forms run, the first patches and the bristles have no finer detail. */
 const FINE = 1920;
-function paint(x: Scene, st: Steps, w: number, h: number) {
+function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion) {
   const V = (w: number, h: number) => new THREE.Vector2(1 / w, 1 / h),
     F = THREE.HalfFloatType,
     s = Math.min(1, FINE / w),
@@ -234,7 +266,7 @@ function paint(x: Scene, st: Steps, w: number, h: number) {
     pw = V(ww, hh),
     base = x.W === w ? x.img : shrink(st, x.img, x.W, x.H, w, h).texture,
     small = ww === w ? base : shrink(st, base, w, h, ww, hh).texture,
-    at = where(x, w, h),
+    at = where(x, w, h, m),
     slow = st.to(Math.ceil(ww / 4), Math.ceil(hh / 4), F),
     grain = st.to(ww, hh),
     grad = st.to(tw, th, F),
@@ -252,8 +284,10 @@ function paint(x: Scene, st: Steps, w: number, h: number) {
   st.run(
     `uniform sampler2D t; uniform vec2 px; varying vec2 vUv; vec3 c(vec2 p, float i, float j){ return texture2D(t, p + vec2(i, j) * px).rgb; }
     vec3 go(vec2 p){ vec3 u = 0.5 * (c(p, 1.0, -0.5) + c(p, 1.0, 0.5) - c(p, -1.0, -0.5) - c(p, -1.0, 0.5)), v = 0.5 * (c(p, -0.5, 1.0) + c(p, 0.5, 1.0) - c(p, -0.5, -1.0) - c(p, 0.5, -1.0)); return vec3(dot(u, u), dot(v, v), dot(u, v)); }
-    void main(){ gl_FragColor = vec4(0.5 * (go(vUv - 0.5 * px) + go(vUv + 0.5 * px)), 1.0); }`,
-    { t: small, px: pw },
+    uniform sampler2D flow; uniform bool moving; uniform float tall;
+    // (and where something moves, along the way it goes: the faster, the more; w says how fast)
+    void main(){ vec3 g = 0.5 * (go(vUv - 0.5 * px) + go(vUv + 0.5 * px)); float fast = 0.0; if (moving) { vec2 v = texture2D(flow, vUv).zw * vec2(1.0, tall); float s = length(v); fast = smoothstep(0.02, 0.5, s); v /= max(s, 1e-5); g += 0.006 * fast * vec3(v.y * v.y, v.x * v.x, -v.x * v.y); } gl_FragColor = vec4(g, fast); }`,
+    { t: small, px: pw, flow: m?.flow ?? null, moving: !!m, tall: h / w },
     grad,
   );
   const blur = (from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, d: THREE.Vector2) =>
@@ -269,7 +303,7 @@ function paint(x: Scene, st: Steps, w: number, h: number) {
       (st.text[`wedge${rings}`] ??= `uniform sampler2D t, ten, slow; uniform vec2 px; uniform float R; varying vec2 vUv; ${DIR}
       vec4 pick(vec4 m){ float v = 8000.0 * max(0.0, m.w - dot(m.rgb, m.rgb)); v *= v; return vec4(m.rgb, 1.0) / (1.0 + v * v); }
       void main(){
-        vec4 d = way(vUv); vec2 A = px * d.xy * 2.0 * R * (1.0 + d.z), B = px * vec2(-d.y, d.x) * 2.0 * R / (1.0 + d.z), at = vUv + px * 0.17 * R * (texture2D(slow, vUv).rg - 0.5); vec3 q;
+        vec4 d = way(vUv); vec2 A = px * d.xy * 2.0 * R * (1.0 + d.z) * (1.0 + 1.4 * texture2D(ten, vUv).w), B = px * vec2(-d.y, d.x) * 2.0 * R / (1.0 + d.z), at = vUv + px * 0.17 * R * (texture2D(slow, vUv).rg - 0.5); vec3 q;
         vec4 z, m0 = vec4(0.0), m1 = m0, m2 = m0, m3 = m0, m4 = m0, m5 = m0, m6 = m0, m7 = m0;
         ${dabs(rings).code}
         vec4 o = pick(m0) + pick(m1) + pick(m2) + pick(m3) + pick(m4) + pick(m5) + pick(m6) + pick(m7);
@@ -410,10 +444,11 @@ function pixel(x: Scene, st: Steps, w: number, h: number, colours = 56) {
   return big.toDataURL("image/png");
 }
 
-const MOVED = `uniform sampler2D cur, was, dep; uniform mat4 inv, wasM; uniform vec3 eye, wasE; uniform vec2 px; varying vec2 vUv;
+const MOVED = `uniform sampler2D cur, was, dep; uniform mat4 inv, wasM; uniform vec3 eye, wasE; uniform vec2 px; uniform sampler2D flow; uniform bool moving; varying vec2 vUv;
   const float SKY = 60000.0; float len;
   /** Where this place was in the last frame: xy, and 1 if it could be seen there. */
   vec3 before(){ float D = texture2D(dep, vUv).r; vec4 h = inv * vec4(vUv * 2.0 - 1.0, min(D, 0.999999) * 2.0 - 1.0, 1.0); vec3 p = h.xyz / h.w; len = distance(p, eye);
+    if (moving) { vec2 f = texture2D(flow, vUv).xy; if (dot(f, f) > 0.0) { vec2 uv = vUv + f; float then = texture2D(was, uv).a; return vec3(uv, float(uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && abs(then - len) < 0.07 * len + 0.2)); } }
     if (D >= 1.0) { p = wasE + normalize(p - eye) * 5000.0; len = SKY; }
     vec4 q = wasM * vec4(p, 1.0); vec2 uv = q.xy / q.w * 0.5 + 0.5; float then = texture2D(was, uv).a, due = D >= 1.0 ? SKY : distance(p, wasE);
     return vec3(uv, float(q.w > 0.0 && uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && abs(then - due) < 0.03 * due + 0.05)); }`;
@@ -425,6 +460,7 @@ export class Styler {
   private st?: Steps;
   private last?: { m: THREE.Matrix4; eye: THREE.Vector3 };
   private keep: THREE.WebGLRenderTarget[] = [];
+  private mover = new Mover();
   /** As drawn, and after steadying. */
   flicker: [number, number] = [0, 0];
   constructor(
@@ -443,22 +479,24 @@ export class Styler {
     st.begin(x.renderer);
     try {
       if (look === "pixel") return pixel(x, st, w, h);
-      let t = look === "ink" ? ink(x, st, w, h) : look === "paint" ? paint(x, st, w, h) : shrink(st, x.img, x.W, x.H, w, h);
-      if (this.steady !== undefined) t = this.settle(x, st, t, flicker);
+      const fine = Math.min(1, FINE / w),
+        m = look === "clean" && this.steady === undefined ? undefined : this.mover.draw(x, Math.round(w * fine), Math.round(h * fine));
+      let t = look === "ink" ? ink(x, st, w, h, m) : look === "paint" ? paint(x, st, w, h, m) : shrink(st, x.img, x.W, x.H, w, h);
+      if (this.steady !== undefined) t = this.settle(x, st, t, flicker, m);
       st.run("uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }", { t: t.texture }, null);
       return png ? x.renderer.domElement.toDataURL("image/png") : "";
     } finally {
       x.renderer.setClearColor(was, al);
     }
   }
-  private settle(x: Scene, st: Steps, cur: THREE.WebGLRenderTarget, flicker: boolean | "keep") {
+  private settle(x: Scene, st: Steps, cur: THREE.WebGLRenderTarget, flicker: boolean | "keep", m?: Motion) {
     const { w, h } = this,
       K = (this.keep = this.keep.length ? this.keep : [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }))),
       [raw, rawWas, out, outWas] = K,
       at = { dep: x.depth, inv: new THREE.Matrix4().multiplyMatrices(x.cam.matrixWorld, x.cam.projectionMatrixInverse), eye: x.cam.position },
       now = { m: new THREE.Matrix4().multiplyMatrices(x.cam.projectionMatrix, x.cam.matrixWorldInverse), eye: x.cam.position.clone() },
       last = this.last ?? now,
-      u = { ...at, wasM: last.m, wasE: last.eye, px: new THREE.Vector2(1 / w, 1 / h) },
+      u = { ...at, wasM: last.m, wasE: last.eye, px: new THREE.Vector2(1 / w, 1 / h), flow: m?.flow ?? null, moving: !!m },
       blend = `${MOVED} uniform float keep;
       vec3 sharp(vec2 uv){ vec2 s = uv / px, c = floor(s - 0.5) + 0.5, f = s - c, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), m = w1 + w2, a = (c - 1.0) * px, b = (c + w2 / m) * px, d = (c + 2.0) * px;
         vec4 r = vec4(texture2D(was, vec2(b.x, a.y)).rgb, 1.0) * m.x * w0.y + vec4(texture2D(was, vec2(a.x, b.y)).rgb, 1.0) * w0.x * m.y + vec4(texture2D(was, b).rgb, 1.0) * m.x * m.y + vec4(texture2D(was, vec2(d.x, b.y)).rgb, 1.0) * w3.x * m.y + vec4(texture2D(was, vec2(b.x, d.y)).rgb, 1.0) * m.x * w3.y; return r.rgb / r.a; }

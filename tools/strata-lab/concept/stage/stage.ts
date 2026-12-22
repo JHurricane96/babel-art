@@ -6,7 +6,9 @@ import * as THREE from "three";
 import type { MeshData } from "../models/types";
 import { MODELS } from "../models/index";
 import { Styler, twoTone, type Look } from "./looks";
-import { AIR, bend } from "./wind";
+import { AIR, GUST, SWAY, bend } from "./wind";
+import { EYE, moves, type Live } from "./flow";
+import { STORM, StormSky, type Storm } from "./storm";
 
 export type V3 = [number, number, number];
 export interface Put {
@@ -22,6 +24,8 @@ export interface Put {
   tag?: string;
   /** False: casts no shadow (far things that would shade the whole stage). */
   shadow?: boolean;
+  /** How much further than usual the wind bends it (1). */
+  sway?: number;
 }
 /** Colours are sRGB everywhere: "#rrggbb", or three numbers 0 to 1. Metres; y up. */
 export interface Stage {
@@ -30,8 +34,11 @@ export interface Stage {
   camera: { at: V3; look: V3; fov: number };
   /** `az`: where the sun stands, degrees, 0 toward -z, 90 toward +x. `reach`: shadows are cast over a
    * square of twice this round `centre` (smaller is sharper). */
-  sun: { az: number; el: number; color: string; power: number; reach: number; centre?: V3; disc?: number };
-  sky: { top: string; low: string; glow?: string; glowPower?: number; clouds?: number; cloudColor?: string; cloudShade?: string; stars?: number; /** Heaped clouds standing on the horizon: how high they reach (0.5 is about 30 degrees). */ heaps?: number; /** Which stretch of heaps (any number). */ heapsAt?: number };
+  sun: { az: number; el: number; color: string; power: number; reach: number; centre?: V3; disc?: number;
+    /** Clouds that pass over: the sun comes through in patches about `size` metres across, over `cover` (0 to 1) less
+     * of the land, going by at `speed` metres a second; within `clear` ([x, z, metres]) it mostly shines. */
+    patches?: { size: number; cover: number; speed: number; clear?: V3; seed?: number } };
+  sky: { top: string; low: string; glow?: string; glowPower?: number; clouds?: number; cloudColor?: string; cloudShade?: string; stars?: number; /** Heaped clouds standing on the horizon: how high they reach (0.5 is about 30 degrees). */ heaps?: number; /** Which stretch of heaps (any number). */ heapsAt?: number; /** A thunderstorm (storm.ts). */ storm?: Storm };
   ambient: { sky: string; ground: string; power: number };
   /** `density` per metre at height `base`, falling by e every `fall` metres up; `glow`, its colour
    * toward the sun; `start`, metres of clear air before it; `shafts`, light it scatters (about 0.01);
@@ -42,7 +49,7 @@ export interface Stage {
   fills?: { az: number; el: number; color: string; power: number }[];
   /** Water wherever the ground is below `level`. */
   water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Whitecaps, 0 to 1. */ caps?: number; /** More than 1: a finer mesh near the camera, for a sea to the horizon (2 to 3). */ grade?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number };
-  ground: { y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
+  ground: { /** How much grass far off lightens where a gust lays it over (0; about 0.5). */ sheen?: number; y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
     /** Where the land needs a finer mesh (cliffs far off): from, to, metres from the camera, and the step. */
     fine?: [number, number, number];
     /** Rock in level beds wherever the ground is steep: their colours, and how thick each is (m). */
@@ -55,15 +62,19 @@ export interface Stage {
   build: (s: Cast) => void;
   /** What moves: made again for every frame of a film, `t` seconds in (a still has it at 0). */
   moving?: (s: Cast, t: number) => void;
+  /** What moves on the graphics card (flow.ts): made once. */
+  flows?: (s: Cast) => Live[];
+  /** Lightning: how bright it is at `t` seconds (0 none), and where it comes from. */
+  flash?: { at: (t: number) => number; az: number; el: number; color: string; power: number; /** Where in the storm (km from the camera). */ inside?: (t: number) => V3 };
   /** A film of it: how long, where the camera is at `t` seconds, and how hard the wind blows (0 to 1). The
    * land is made for where the camera starts, so it may walk some metres, not leave. */
-  film?: { secs: number; camera: (t: number) => { at: V3; look: V3 }; wind?: number };
+  film?: { secs: number; camera: (t: number) => { at: V3; look: V3 }; wind?: number; /** Which way it blows (x, z; +x and a little +z if not given). */ blow?: [number, number] };
 }
 
 const deg = Math.PI / 180;
 export const rgb = (c: V3 | string): V3 => (typeof c === "string" ? [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255] : c);
 const lin1 = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-const lin = (c: V3 | string) => {
+export const lin = (c: V3 | string) => {
   const [r, g, b] = rgb(c);
   return new THREE.Color(lin1(r), lin1(g), lin1(b));
 };
@@ -146,7 +157,7 @@ export class Cast {
         let lo = Infinity,
           hi = -Infinity;
         for (let i = 1; i < n * 3; i += 3) (lo = Math.min(lo, d.positions[i])), (hi = Math.max(hi, d.positions[i]));
-        const metres = Math.min(0.35, 0.045 * (hi - lo) * s[1]);
+        const metres = Math.min(0.35, 0.045 * (hi - lo) * s[1]) * (p.sway ?? 1);
         for (let i = 0; i < n; i++) wind[i] = d.wind[i] * metres;
       }
       for (let i = 0; i < n * 3; i += 3) {
@@ -229,9 +240,24 @@ float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= 0.5; } return s; }
 `;
+/** Sun through passing clouds, on any of three's Lambert materials (`sun.patches`). */
+const SKYLIGHT = { clouds: { value: new THREE.Vector4() }, clear: { value: new THREE.Vector4() } };
+const PATCH = `uniform vec4 clouds, clear;
+float sunAt(vec2 p){ if (clouds.x <= 0.0) return 1.0; vec2 q = (p - blow * windT * clouds.z) / clouds.x; float c = 0.64 * vn3(vec3(q, clouds.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, clouds.w + 4.0 + windT * 0.02));
+  c += clear.w * exp(-dot(p - clear.xy, p - clear.xy) / (clear.z * clear.z)); return mix(0.05, 1.0, smoothstep(clouds.y - 0.07, clouds.y + 0.09, c)); }`;
+export function lit<M extends THREE.Material>(m: M): M {
+  const was = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    Object.assign(sh.uniforms, AIR, SKYLIGHT);
+    const sun = "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]";
+    sh.fragmentShader = swap(swap(sh.fragmentShader, "#define LAMBERT", `#define LAMBERT\n${sh.fragmentShader.includes("float gustAt") ? "" : GUST}\n${PATCH}`), "#include <lights_fragment_begin>", swap(THREE.ShaderChunk.lights_fragment_begin, sun, `directLight.color *= sunAt( ( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition ).xz );\n\t\t${sun}`));
+  };
+  return m;
+}
 /** Leaves: lit by the normals the model gives on both faces, soft round the edge of the light, bright
  * when the sun is behind them; less of the sky's light deep in a crown (`open`). */
-function leafMaterial() {
+export function leafMaterial(open?: string) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     let f = sh.fragmentShader;
@@ -249,19 +275,19 @@ function leafMaterial() {
     );
     f = swap(f, "#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= mix(0.3, 1.0, vOpen);");
     sh.fragmentShader = "varying float vOpen;\n" + f;
-    sh.vertexShader = "attribute float open; varying float vOpen;\n" + swap(sh.vertexShader, "#include <begin_vertex>", "#include <begin_vertex>\nvOpen = open;");
+    sh.vertexShader = `${open ? "" : "attribute float open;"} varying float vOpen;\n` + swap(sh.vertexShader, "#include <project_vertex>", `#include <project_vertex>\nvOpen = ${open ?? "open"};`);
   };
   return m;
 }
 /** The ground, with grain finer than its vertices. */
-function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"]) {
+function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], sheen = 0) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.eyeW = { value: new THREE.Vector3(...eye) };
     sh.vertexShader = "varying vec3 vP, vN;\n" + swap(sh.vertexShader, "#include <begin_vertex>", "#include <begin_vertex>\nvP = position; vN = normal;");
     if (beds) sh.uniforms.bedC = { value: beds.colours.map((c) => lin(c)) };
     sh.fragmentShader =
-      `varying vec3 vP, vN; uniform vec3 eyeW; ${beds ? `uniform vec3 bedC[${beds.colours.length}];` : ""}\n${NOISE}` +
+      `varying vec3 vP, vN; uniform vec3 eyeW; ${sheen ? GUST : ""} ${beds ? `uniform vec3 bedC[${beds.colours.length}];` : ""}\n${NOISE}` +
       swap(
         sh.fragmentShader,
         "#include <color_fragment>",
@@ -280,7 +306,8 @@ function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"]) 
           float near = 1.0 - smoothstep(20.0, 160.0, d), fine = 1.0 - smoothstep(5.0, 30.0, d);
           near *= 1.0 - smoothstep(0.2, 0.5, steep); fine *= 1.0 - smoothstep(0.2, 0.5, steep);
           float v = 1.0 + ${grain.toFixed(3)} * (near * ((vn(q * 1.3) - 0.5) * 0.5 + (vn(q * 4.7 + 9.0) - 0.5) * 0.4) + fine * ((vn(q * 13.0 + 3.0) - 0.5) * 0.45 + (vn(q * 37.0 + 17.0) - 0.5) * 0.45));
-          diffuseColor.rgb *= max(v, 0.15); }`,
+          diffuseColor.rgb *= max(v, 0.15);
+          ${sheen ? `diffuseColor.rgb *= 1.0 + ${sheen.toFixed(3)} * (gustAt(vP.xz, windT) - 0.45 * gust) * smoothstep(6.0, 45.0, d) * (1.0 - smoothstep(0.25, 0.5, steep));` : ""} }`,
       );
   };
   return m;
@@ -337,7 +364,7 @@ function groundMesh(s: Stage, w: number, h: number) {
   }
   return g;
 }
-function skyMaterial(s: Stage, sunDir: THREE.Vector3) {
+function skyMaterial(s: Stage, sunDir: THREE.Vector3, storm?: StormSky) {
   const k = s.sky;
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -346,9 +373,10 @@ function skyMaterial(s: Stage, sunDir: THREE.Vector3) {
       top: { value: lin(k.top) }, low: { value: lin(k.low) }, glow: { value: lin(k.glow ?? k.low) }, gp: { value: k.glowPower ?? 1 },
       sd: { value: sunDir }, cl: { value: k.clouds ?? 0 }, cc: { value: lin(k.cloudColor ?? "#ffffff") }, cs: { value: lin(k.cloudShade ?? k.low) },
       hp: { value: k.heaps ?? 0 }, ha: { value: k.heapsAt ?? 11 }, st: { value: k.stars ?? 0 }, disc: { value: s.sun.disc ?? 0 }, dc: { value: lin(s.sun.color) },
+      ...storm?.uniforms,
     },
     vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }",
-    fragmentShader: `varying vec3 d; uniform vec3 top, low, glow, sd, cc, cs, dc; uniform float gp, cl, st, disc, hp, ha; ${NOISE}
+    fragmentShader: `varying vec3 d; uniform vec3 top, low, glow, sd, cc, cs, dc; uniform float gp, cl, st, disc, hp, ha; ${NOISE} ${storm ? STORM : ""}
       float puff(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { vec2 g = floor(p), f = p - g; float m = 1.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 c = o + 0.15 + 0.7 * vec2(h21(g + o), h21(g + o + 37.0)) - f; m = min(m, dot(c, c)); } s += a * (1.0 - m); p = mat2(1.7, 1.1, -1.1, 1.7) * p + 4.1; a *= 0.47; } return s; }
       float heap(vec2 p){ float h = hp * (0.12 + 1.5 * smoothstep(0.42, 0.78, fbm(vec2(p.x * 1.9 + ha, 3.7)))); float u = p.y / h; return (1.0 - u * u) * 0.55 + 0.75 * (puff(vec2(p.x * 7.0, p.y * 9.0)) - 0.78) - 0.1; }
       void main(){ vec3 r = normalize(d); float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0);
@@ -363,6 +391,7 @@ function skyMaterial(s: Stage, sunDir: THREE.Vector3) {
           if (a > 0.0) { float lit = clamp(0.44 + 3.2 * (d0 - heap(p + sp * 0.022)) + 1.8 * (d0 - heap(p + sp * 0.07)), 0.0, 1.0);
             vec3 k = mix(cs, cc * 1.05, lit); k = mix(k, low, 0.55 * smoothstep(0.22, 0.0, r.y)); c = mix(c, k, a * 0.96); } }
         if (disc > 0.0) c += dc * 6.0 * smoothstep(cos(disc * 1.15 * 0.01745), cos(disc * 0.01745), dot(r, sd));
+        ${storm ? "c = stormy(r, c);" : ""}
         gl_FragColor = vec4(c, 1.0); }`,
   });
 }
@@ -485,7 +514,19 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
     p.position.set(...l.at);
     world.add(p);
   }
-  const land = new THREE.Mesh(groundMesh(s, w, h), groundMaterial(s.ground.grain ?? 1, s.camera.at, s.ground.beds));
+  const pa = s.sun.patches;
+  SKYLIGHT.clouds.value.set(pa?.size ?? 0, pa?.cover ?? 0, pa?.speed ?? 0, pa?.seed ?? 2.5);
+  SKYLIGHT.clear.value.set(...(pa?.clear ?? [0, 0, 1]), pa?.clear ? 0.6 : 0);
+  if (s.film?.blow) AIR.blow.value.set(...s.film.blow).normalize();
+  const bolt = s.flash && new THREE.DirectionalLight(lin(s.flash.color), 0);
+  if (bolt) {
+    const a = s.flash!.az * deg,
+      e = s.flash!.el * deg;
+    bolt.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(100).add(centre);
+    bolt.target.position.copy(centre);
+    world.add(bolt, bolt.target);
+  }
+  const land = new THREE.Mesh(groundMesh(s, w, h), lit(groundMaterial(s.ground.grain ?? 1, s.camera.at, s.ground.beds, s.ground.sheen)));
   land.receiveShadow = land.castShadow = true;
   land.frustumCulled = false;
   world.add(land);
@@ -493,16 +534,17 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   s.build(cast);
   if (still) s.moving?.(cast, 0);
   const mats: Record<(typeof KINDS)[number], THREE.Material> = {
-      solid: bend(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })),
-      bark: bend(new THREE.MeshLambertMaterial({ vertexColors: true })),
-      foliage: bend(leafMaterial()),
+      solid: bend(lit(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))),
+      bark: bend(lit(new THREE.MeshLambertMaterial({ vertexColors: true }))),
+      foliage: bend(lit(leafMaterial())),
       emissive: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(5, 5, 5) }),
       water: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
       // light in the air: added to what is behind it, so black is nothing
       beam: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
     },
     tagged: Record<string, THREE.Mesh[]> = {};
-  const dark = still ? undefined : bend(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })),
+  const swayed = moves(`${SWAY} void at(bool was, out vec3 p, out vec3 a){ a = position; p = a + sway(a, was ? wasT : windT); }`, AIR),
+    dark = still ? undefined : bend(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })),
     stand = (c: Cast) => {
       const made: THREE.Mesh[] = [];
       for (const [key, parts] of c.parts) {
@@ -512,6 +554,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
         mesh.receiveShadow = kind !== "emissive";
         mesh.frustumCulled = false;
         if (dark) mesh.customDepthMaterial = dark;
+        if (parts.some((p) => p.wind.some((v) => v > 0))) mesh.userData.moves = swayed;
         world.add(mesh);
         made.push(mesh);
         if (kind === "beam") mesh.renderOrder = 5;
@@ -521,10 +564,24 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
     };
   stand(cast);
   cast.parts.clear();
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), skyMaterial(s, sunDir));
+  const live = s.flows?.(new Cast(s, s.ground.y)) ?? [];
+  for (const l of live) world.add(...l.meshes);
+  const set = (t: number, back: number) => {
+    AIR.windT.value = t;
+    AIR.wasT.value = t - back;
+    AIR.gust.value = s.film?.wind ?? 0;
+    EYE.value.copy(cam.position);
+    for (const l of live) l.tick?.(t, back, cam.position);
+    const f = s.flash?.at(t) ?? 0;
+    if (bolt) bolt.intensity = f * s.flash!.power;
+    storm?.draw(renderer, t, f, s.flash?.inside?.(t));
+  };
+  const storm = s.sky.storm && new StormSky(s.sky.storm, sunDir, lin);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), skyMaterial(s, sunDir, storm));
   sky.frustumCulled = false;
   sky.renderOrder = -1;
   world.add(sky);
+  if (live.length || s.flash || storm) set(0, 1 / 30);
   const half = { type: THREE.HalfFloatType } as const,
     flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
     look = new THREE.Vector3(...s.camera.look),
@@ -537,23 +594,25 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const pipe = (w: number, h: number) => pipeline(renderer, { s, world, cam, sun, sunDir, look, reflM, fog, above, water, flat, half }, w, h, ss);
-  let moved: THREE.Mesh[] = [];
+  let moved: THREE.Mesh[] = [],
+    last: number | undefined;
   /** Set the stage as it is `t` seconds into its film. */
   const go = (t: number) => {
-    AIR.windT.value = t;
-    AIR.gust.value = s.film?.wind ?? 0;
+    const f = s.film?.camera(t);
+    if (f) {
+      cam.position.set(...f.at);
+      look.set(...f.look);
+      cam.lookAt(look);
+      cam.updateMatrixWorld();
+    }
+    set(t, last === undefined || last >= t || t - last > 0.5 ? 1 / 30 : t - last);
+    last = t;
     for (const m of moved) world.remove(m), m.geometry.dispose();
     const c = new Cast(s, s.ground.y, true);
     s.moving?.(c, t);
     moved = stand(c);
-    const f = s.film?.camera(t);
-    if (!f) return;
-    cam.position.set(...f.at);
-    look.set(...f.look);
-    cam.lookAt(look);
-    cam.updateMatrixWorld();
   };
-  return { renderer, world, cam, look, sky, mats, tagged, tris: cast.tris, pipe, go, ms: performance.now() - t0 };
+  return { renderer, world, cam, look, sky, mats, tagged, tris: cast.tris + live.reduce((n, l) => n + l.meshes.reduce((k, m) => k + ((m.geometry.index?.count ?? 0) / 3) * ((m.geometry as THREE.InstancedBufferGeometry).instanceCount ?? 1), 0), 0), pipe, go, set, ms: performance.now() - t0 };
 }
 interface Kit {
   s: Stage;
@@ -832,7 +891,8 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
   };
 }
 
-/** A stage drawn live, to time it (live.mjs): the camera and the wind move, the walkers and birds stand. */
+/** A stage drawn live, to time it (live.mjs): the camera, the wind and all that flows (flow.ts) move; what a scene
+ * makes anew for every frame (`moving`) stands. */
 export function openLive(s0: Stage, look: Look, steady = 0.75) {
   if (look === "ink") twoTone();
   const canvas = document.getElementById("c") as HTMLCanvasElement,
@@ -845,8 +905,8 @@ export function openLive(s0: Stage, look: Look, steady = 0.75) {
   o.go(0);
   const move = (t: number) => {
     const f = s.film?.camera(t);
-    AIR.windT.value = t;
     if (f) o.cam.position.set(...f.at), o.look.set(...f.look), o.cam.lookAt(o.look), o.cam.updateMatrixWorld();
+    o.set(t, 1 / 60);
   };
   return {
     tris: o.tris,
