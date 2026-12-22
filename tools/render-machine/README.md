@@ -73,4 +73,6 @@ Its own identity can write to its one bucket and nothing else.
 
 **Tried so far (2026-12-22):** the setup, the key, the machine's installation, the runner, the card, and turning it off
 with the key, all on Google. A minute after it was turned off its zone had no card left, so turning it on again was refused.
+`start.mjs` then asked 108 times in 100 minutes (08:50 to 10:30 UTC) without getting one, so do not count on a card at a given
+time: ask while the next scene is being built, and film on a `CARD=no` machine if none has come by then.
 Not yet: the hour limit running out, `remove.sh`, `CARD=no`.
