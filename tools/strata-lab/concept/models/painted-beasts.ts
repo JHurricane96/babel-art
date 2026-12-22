@@ -35,6 +35,8 @@ interface Build {
   /** The same for its neck (0 to 1 along it) and its legs (0 to 1 down them). */
   nape?: (s: number, up: number, own: V3) => V3;
   limb?: (t: number, own: V3) => V3;
+  /** And its head, near and in the middle (m along it from the poll). */
+  face?: (s: number, up: number, own: V3) => V3;
   /** How shaggy its coat is at a place along it (m the tufts stand out). */
   shag?: (x: number) => number;
   /** How low round the body the under colour begins and is whole (-1 is right under). */
@@ -373,7 +375,11 @@ function build(b: Build, p: Pose, detail: number): Posed {
   hull(
     b.head.map(([f, off, w, up, down, col]): Ring => ({ c: F.H(f, off), u: F.hx[1], s: F.hx[2], w, up, down, col: col ?? b.coat })),
     Math.max(6, SIDES - 3),
-    (_t, _up, own) => own,
+    (t, up, own) => {
+      const i = Math.min(b.head.length - 2, Math.floor(t * (b.head.length - 1)));
+      return b.face && detail ? b.face(lerp(b.head[i][0], b.head[i + 1][0], t * (b.head.length - 1) - i), up, own) : own;
+    },
+    b.face ? [1, 3, 6][detail] : FINE,
   );
   // ---- The legs.
   for (let i = 0; i < 4; i++) {
@@ -420,7 +426,7 @@ function build(b: Build, p: Pose, detail: number): Posed {
       [5, 7, 10][detail],
       // (far off there are too few rings for bars on a leg: it has the colour they come to)
       (t, _up, own) => (!b.limb ? own : detail ? b.limb(t, own) : ([0, 1, 2].map((c) => [0, 1, 2, 3, 4, 5].reduce((v, i) => v + b.limb!(t + (i - 2.5) * 0.023, own)[c] / 6, 0)) as V3)),
-      b.limb && detail > 1 ? 3 : detail ? 2 : 1,
+      b.limb ? [1, 3, 4][detail] : detail ? 2 : 1,
     );
   }
   seen(0, 0);
@@ -724,7 +730,9 @@ const ZEBRA: Build = {
   ],
   mark: (x, up, own) => bars((x + 0.12 * up * smooth(0, -0.6, x) - 0.2 * up * smooth(-0.2, -0.8, x)) * 35, own, smooth(-1, -0.72, up)),
   nape: (s, _up, own) => bars(s * 20 + 1, own),
-  limb: (t, own) => (t < 0.93 ? bars(t * 46, own, smooth(0.02, 0.12, t) * (1 - 0.4 * smooth(0.6, 0.9, t))) : own),
+  limb: (t, own) => (t < 0.93 ? bars(t * 62 - 1.6, own, 1 - 0.4 * smooth(0.6, 0.9, t)) : own),
+  // narrow bars slanting back over the cheek, closing up into the dark nose
+  face: (s, up, own) => mix(bars((s - 0.035 * up) * 92, ZB.pale, 0.95), own, smooth(0.24, 0.37, s)),
   hind: { at: [-0.62, 1.03], z: 0.13, len: [0.32, 0.37, 0.31, 0.13], r: [[0.12, 0.215], [0.083, 0.125], [0.041, 0.06], [0.03, 0.036], [0.038, 0.045], [0.046, 0.056]], low: tone(ZB.pale, 0.94), hoof: hex("#262120") },
   fore: { at: [0.4, 0.905], z: 0.12, len: [0.25, 0.35, 0.24, 0.12], r: [[0.1, 0.175], [0.074, 0.105], [0.041, 0.047], [0.03, 0.034], [0.037, 0.043], [0.046, 0.054]], low: tone(ZB.pale, 0.94), hoof: hex("#262120") },
   neck: { at: [0.46, 1.2], long: 0.58, lie: 34, r: [[-0.14, 0, 0.1, 0.12, 0.18], [0.2, 0, 0.108, 0.165, 0.185], [0.5, 0, 0.086, 0.14, 0.145], [0.8, 0, 0.068, 0.112, 0.112], [1, 0, 0.06, 0.1, 0.092]] },

@@ -142,7 +142,7 @@ pace does not skate. Every pose has the same points in the same order at one det
 | `pronghorn` | buff, white flanks and rump, white bars on the throat | 0.95 m | 1,050 / 2,640 / 5,180 | steppe in flower, sagebrush; 5 to 25 |
 | `gazelle` | fawn over white with a dark band between, ringed horns | 0.9 m | 1,070 / 2,580 / 4,800 | savanna; 5 to 30, strung out |
 | `wildebeest` | slate, black face and mane, pale beard, bars at the shoulder | 1.35 m | 1,130 / 3,070 / 6,680 | savanna, floodplain; 15 to 100 |
-| `zebra` | bold bars, upright mane | 1.3 m | 1,320 / 3,170 / 7,530 | savanna, floodplain, among the wildebeest; 4 to 20 |
+| `zebra` | bold bars, narrow ones down the face to a dark nose, upright mane | 1.3 m | 1,320 / 3,880 / 8,880 | savanna, floodplain, among the wildebeest; 4 to 20 |
 
 `BEASTS.bison.pose(clip, u, detail)` gives `{ mesh, flow, short }`. `flow` has two numbers to a point, as `stage/beasts.ts` wants: how far
 along a tail or lock of hair it is (m), and a number of that lock's own. The clips are in `CLIPS`:
