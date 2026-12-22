@@ -23,6 +23,6 @@ tools/render-machine/card.sh do NAME - tools/strata-lab/painted/check.mjs --time
 ```
 
 **Measured** (2026-12-22, NVIDIA L4, a savanna under a storm, 3.7M triangles, nothing drawn below size): 5.3 ms a frame at 1920x1080, 11.5 ms
-(87 a second) at 3840x2160, four screens. Ready 13 to 20 s after opening, most of it making the world, which is then saved in the browser for the day.
+(87 a second) at 3840x2160, four screens; a larch ridge with the artist's trees 12.2 ms (82). Ready 13 to 20 s after opening, most of it making the world, which is then saved in the browser for the day.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.
