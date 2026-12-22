@@ -47,10 +47,10 @@ export const SWAY = `attribute float wind; attribute vec4 tree; ${GUST}
  * gusts that reach it and swings back in its own time, the slower the taller; its limbs dip and rise, the outer ends most, each
  * side of it on its own; the leaves shiver (their own weights, below). */
 vec3 leaning(vec3 p, float t) {
-  float H = tree.z, h = clamp((p.y - tree.w) / H, 0.0, 1.25), id = fract(sin(dot(tree.xy, vec2(12.9898, 78.233))) * 437.585), pace = 6.2832 / (1.5 + 0.095 * H), g = 0.6 * gustAt(tree.xy, t - 0.35) + 0.4 * gustAt(tree.xy, t - 1.1), top = 0.055 * H * pow(h, 1.7);
+  float H = tree.z, h = clamp((p.y - tree.w) / H, 0.0, 1.25), id = fract(sin(dot(tree.xy, vec2(12.9898, 78.233))) * 437.585), pace = 6.2832 / (1.5 + 0.095 * H), g = 0.6 * gustAt(tree.xy, t - 0.35) + 0.4 * gustAt(tree.xy, t - 1.1), top = 0.085 * H * pow(h, 1.45);
   vec2 side = vec2(-blow.y, blow.x), d = p.xz - tree.xy; float swing = sin(pace * t + id * 6.2832), r = length(d), a = r > 0.01 ? atan(d.y, d.x) : 0.0;
-  vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.8 + 0.3 * swing) + 0.09 * gust * swing) + side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
-  float dip = 0.042 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * a + id * 6.0) + 0.1 * p.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(a + id * 9.0));
+  vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing) + side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
+  float dip = 0.065 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * a + id * 6.0) + 0.1 * p.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(a + id * 9.0));
   return o;
 }
 vec3 sway(vec3 p, float t) {

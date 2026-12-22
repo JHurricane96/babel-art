@@ -66,6 +66,7 @@ const dyeOf = (t: Tree) => { const s = DYES[t.kind]; return s[Math.floor(n01(t.x
 const inPool = (x: number, z: number) => Math.hypot((x - POOL[0] - 0.8 * Math.sin(z * 0.9)) / 6.6, (z - POOL[1] - 0.5 * Math.sin(x * 0.7)) / 2.9);
 const y = (x: number, z: number) => {
   let g = 0.55 * (n01(x / 24, z / 24, 1) - 0.5) + 0.2 * (n01(x / 5, z / 5, 2) - 0.5) + 0.12;
+  g = Math.max(g, 0);
   g = lerp(g, -0.45, smooth(1.25, 0.6, inPool(x, z) + 0.25 * (n01(x / 1.6, z / 1.6, 3) - 0.5)));
   for (const t of NEAR) { const d = Math.hypot(x - t.x, z - t.z); if (d < 3) g += 0.3 * Math.exp(-((d / 1.2) ** 2)); }
   return g;
@@ -93,7 +94,7 @@ const WHO: { at: [number, number]; turn: number; coat: string; cloak: string; p:
   { at: [0.5, -1.0], turn: 60, coat: "#38502c", cloak: "#4c7c40", p: { head: "hood", staff: 1 } },
 ];
 /** The wind the flock brings with it. */
-const wind = (t: number) => 0.2 + 0.75 * smooth(2.8, 5.2, t) * smooth(14, 9.5, t);
+const wind = (t: number) => 0.36 + 0.6 * smooth(2.8, 5.2, t) * smooth(14, 9.5, t);
 const camera = (t: number) => {
   const up = smooth(8, 14.6, t), go = smooth(0, SECS, t), pitch = lerp(6.5, 40, up) * rad, yaw = lerp(-2, 4, smooth(1, 8, t)) * rad, at: V3 = [-0.2 + 0.5 * go, 1.5 + 0.15 * go, 0.4 - 2.2 * go];
   return { at, look: [at[0] + 20 * Math.sin(yaw) * Math.cos(pitch), at[1] + 20 * Math.sin(pitch), at[2] - 20 * Math.cos(yaw) * Math.cos(pitch)] as V3 };
@@ -158,7 +159,7 @@ const scene: Stage = {
   sky: { top: "#86b2cc", low: "#e9efdf", glow: "#fff4cf", glowPower: 0.5 },
   ambient: { sky: "#9db6bf", ground: "#5d5a3a", power: 1.35 },
   air: { color: "#a9b38a", glow: "#ece2a4", density: 0.0095, base: 0, fall: 60, start: 9, sky: 0.02, shafts: 0.034, spread: 0.3, skyLit: 0 },
-  water: { level: -0.08, shallow: "#4a4a30", deep: "#1f2a22", ripple: 0.35, size: 34, foam: 0, breeze: 1, rings: 0.3 },
+  water: { level: -0.08, shallow: "#4a4a30", deep: "#1f2a22", ripple: 0.35, size: 34, foam: 0, breeze: 1.25, rings: 0.34 },
   ground: { y, far: 420, grain: 0.9, colour: (x, z, h) => mix(floor(x, z), hex("#33331f"), 0.75 * smooth(0.06, -0.12, h)) },
   bloom: 1,
   ao: 1,
@@ -168,7 +169,7 @@ const scene: Stage = {
       const d = Math.hypot(t.x, t.z), parts = [MODELS[`painted-${t.kind}`](t.seed, { h: t.h, detail: d < 42 ? 2 : d < 110 ? 1 : 0 })].flat(), dye = dyeOf(t);
       // (the crowns cast no shadow: the gaps in them are the sun's, above)
       const lush = dressed(parts.map((m) => dyed(m, dye)), { seed: t.seed + 1, dist: d, spice: t.kind === "birch" ? ["#e6cf6a", "#c98f3c"] : t.kind === "pine" || t.kind === "spruce" ? ["#7f9258"] : ["#c98f3c", "#a5552c", "#c2a640"], ivy: t.kind === "oak" && d < 45 ? 3 + 5 * n01(t.x, t.z, 64) : 0 });
-      for (const m of lush) s.add(m, { at: [t.x, y(t.x, t.z) - 0.15, t.z], lean: t.lean, shadow: m.kind !== "foliage", tree: { moss: t.kind === "birch" ? 0.35 : 0.85 }, tag: "trees" });
+      for (const m of lush) s.add(m, { at: [t.x, y(t.x, t.z) - 0.15, t.z], lean: t.lean, shadow: m.kind !== "foliage" && t.x > -19, tree: { moss: t.kind === "birch" ? 0.35 : 0.85 }, tag: "trees" });
     }
     const R = rng(3);
     s.model("log", 4, { length: 5, girth: 0.3, detail: 1 }, { x: -15.5, z: -33, turn: 110, tag: "log" });
@@ -192,7 +193,7 @@ const scene: Stage = {
   moving(s, t) {
     // the four: their heads go up after the birds
     const up = smooth(4.4, 7.6, t / 0.72);
-    WHO.forEach((w, i) => s.model("walker", 1 + i, { detail: 2, gait: "stand", cloak: 0, pack: 1, lantern: 0, scarf: 0, coat: w.coat, look: 0.9 * smooth(0.12 * i, 0.55 + 0.12 * i, up), ...w.p }, { x: P[0] + w.at[0], z: P[2] + w.at[1], turn: w.turn, tag: "party" }));
+    WHO.forEach((w, i) => s.model("walker", 1 + i, { detail: 1, gait: "stand", cloak: 0, pack: 1, lantern: 0, scarf: 0, coat: w.coat, look: 0.9 * smooth(0.12 * i, 0.55 + 0.12 * i, up), ...w.p }, { x: P[0] + w.at[0], z: P[2] + w.at[1], turn: w.turn, tag: "party" }));
   },
   film: { secs: SECS, camera, clock, wind, blow: [0.8, 0.35] },
 };

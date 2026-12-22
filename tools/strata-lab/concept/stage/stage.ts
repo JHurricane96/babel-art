@@ -308,7 +308,7 @@ function barkMaterial() {
     sh.fragmentShader = "varying vec3 vBark, vBarkN; varying vec4 vTree;\n" + swap(sh.fragmentShader, "#include <color_fragment>", `#include <color_fragment>
       if (vTree.z > 0.0) { vec3 q = vBark, n = normalize(vBarkN); float h = q.y - vTree.w, moss = fract(vTree.z) / 0.45, wob = 1.2 * vn3(vec3(q.xz * 1.3, q.y * 0.7));
         float ridge = abs(vn3(vec3(q.xz * 7.0 + wob, q.y * 0.9)) - 0.5) * 2.0, fine = abs(vn3(vec3(q.xz * 17.0 + wob, q.y * 2.3 + 5.0)) - 0.5) * 2.0, patch1 = vn3(q * vec3(1.7, 0.8, 1.7) + 9.0);
-        diffuseColor.rgb *= mix(0.42, 1.22, smoothstep(0.04, 0.5, 0.65 * ridge + 0.35 * fine)) * (0.8 + 0.4 * patch1);
+        diffuseColor.rgb *= mix(0.22, 1.35, smoothstep(0.05, 0.42, 0.65 * ridge + 0.35 * fine)) * (0.8 + 0.4 * patch1);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.39, 0.33), 0.5 * smoothstep(0.66, 0.78, vn3(q * vec3(3.1, 2.2, 3.1) + 21.0)));
         float green = moss * smoothstep(0.35, 0.75, 0.62 * exp(-max(h, 0.0) / 1.9) + 0.5 * max(n.y, 0.0) + 0.35 * max(0.0, -n.z) + 0.55 * (vn3(q * vec3(2.3, 1.6, 2.3) + 3.0) - 0.4));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.155, 0.045) * (0.6 + 0.9 * vn3(q * 9.0)), 0.88 * green); }`);
@@ -516,7 +516,7 @@ function running(m: THREE.ShaderMaterial, s: Stage, v: [number, number]) {
   m.vertexShader = "attribute float dep, white; varying float vd, vw; varying vec3 vP; void main(){ vd = dep; vw = white; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
   m.fragmentShader = `uniform sampler2D refl; uniform mat4 rm; uniform vec3 sh, de, eye, sd, sc, amb, sunL; uniform vec4 run; uniform float rip, foam, breeze, rings; varying float vd, vw; varying vec3 vP; ${GUST} ${NOISE} ${GATE}
     // wavelets the wind drives, long ones and short, each a little aslant, and none as straight as a line: their slope
-    vec2 ruffled(vec2 p, float g){ vec2 s = vec2(0.0); float k = 1.7, a = 0.085; for (int i = 0; i < 6; i++) { float f = float(i), an = 1.1 * sin(f * 2.4 + 0.6); vec2 d = mat2(cos(an), sin(an), -sin(an), cos(an)) * blow; float ph = dot(d, p) * k - sqrt(9.8 * k) * 0.62 * windT + 5.0 * vn3(vec3(p * 0.42 * (1.0 + 0.4 * f), f * 3.0 + windT * 0.13)); s += d * cos(ph) * a * mix(0.35, 1.0, clamp(g * 1.4 - 0.12 * f, 0.0, 1.0)); k *= 1.72; a *= 0.86; } return s; }
+    vec2 ruffled(vec2 p, float g){ vec2 s = vec2(0.0); float k = 1.5, a = 0.12; for (int i = 0; i < 6; i++) { float f = float(i), an = 1.1 * sin(f * 2.4 + 0.6); vec2 d = mat2(cos(an), sin(an), -sin(an), cos(an)) * blow; float ph = dot(d, p) * k - sqrt(9.8 * k) * 0.62 * windT + 5.0 * vn3(vec3(p * 0.42 * (1.0 + 0.4 * f), f * 3.0 + windT * 0.13)); s += d * cos(ph) * a * mix(0.35, 1.0, clamp(g * 1.4 - 0.12 * f, 0.0, 1.0)); k *= 1.72; a *= 0.86; } return s; }
     // rings, where something small touched it: one now and then in every square, wider and fainter
     vec2 ringed(vec2 p){ vec2 s = vec2(0.0), c0 = floor(p / 2.2); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = c0 + vec2(float(i), float(j)); float id = h21(c + 3.7), u = windT / (4.2 + 2.0 * id) + id * 9.0, n = floor(u), f = u - n; if (h21(c + n * 1.37 + 11.0) > rings) continue; vec2 d = p - (c + 0.2 + 0.6 * vec2(h21(c + n * 2.1), h21(c + n * 3.3 + 5.0))) * 2.2; float r = length(d), w = r - 1.9 * f; s += d / max(r, 0.02) * sin(w * 17.0) * exp(-w * w * 22.0) * (1.0 - f) * (1.0 - f) * 0.5; } return s; }
     // along the run and across it, carried by it
@@ -524,7 +524,7 @@ function running(m: THREE.ShaderMaterial, s: Stage, v: [number, number]) {
     float wave(vec2 p){ vec2 a = on(p, 1.0), b = on(p, 0.45), c = on(p, 0.12); return 0.5 * vn(a * vec2(0.55, 1.5)) + 0.32 * vn(b * vec2(1.5, 2.9) + 7.0) + 0.3 * vw * vn(c * vec2(1.1, 0.8) + 19.0) + 0.16 * vn(a * vec2(3.2, 6.5) + 3.0); }
     void main(){ if (vd < 0.0) discard; vec3 v = vP - eye; float L = length(v); v /= L; float fade = 1.0 / (1.0 + L * 0.025), e = 0.05 + 0.004 * L;
       float w0 = wave(vP.xz); vec2 g = vec2(wave(vP.xz + vec2(e, 0.0)) - w0, wave(vP.xz + vec2(0.0, e)) - w0) / e * rip * (0.45 + 1.2 * vw);
-      if (breeze > 0.0) { float gu = gustAt(vP.xz, windT); vec2 r = ruffled(vP.xz, gu) * breeze * (0.45 + 1.5 * gu); g += r * 2.2; w0 += 0.9 * dot(r, blow); } if (rings > 0.0) { vec2 r = ringed(vP.xz); g += r * 1.6; w0 += 0.5 * r.x; }
+      if (breeze > 0.0) { float gu = gustAt(vP.xz, windT); vec2 r = ruffled(vP.xz, gu) * breeze * (0.45 + 1.5 * gu); g += r * 2.2; w0 += 1.5 * dot(r, blow); } if (rings > 0.0) { vec2 r = ringed(vP.xz); g += r * 1.6; w0 += 0.5 * r.x; }
       vec4 p = rm * vec4(vP, 1.0); vec2 uv = p.xy / p.w * 0.5 + 0.5 + clamp(g, -1.5, 1.5) * vec2(0.035, 0.09) * (0.35 + fade);
       vec3 R = vec3(0.0); for (int i = -2; i <= 2; i++) R += 0.2 * texture2D(refl, clamp(uv + vec2(0.0, 0.012 * float(i) * (0.4 + fade)) * (0.6 + 0.8 * w0), 0.001, 0.999)).rgb; vec3 n = normalize(vec3(-g.x * 0.6, 1.0, -g.y * 0.6)); float fr = 0.05 + 0.8 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 4.0);
       float lit = gateAt(vP); vec3 light = amb + sunL * lit;
