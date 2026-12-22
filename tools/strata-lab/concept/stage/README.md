@@ -18,6 +18,9 @@ node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoo
 - `harbour.ts`: what a fishing village is built of, all built in place through one `Yard`: cabins with
   shingled roofs, decks on posts, stairs, lashings, nets, fish, washing and pennants in the wind, boats
   under sail, smoke, foam; and gulls, dolphins and the sea giant. `scenes/fishing-village.ts` uses it.
+- `city.ts`: what a hill city is built of, through one `Mason`: a street wound up a hill (`spiral`) on a
+  wall of arches and bare rock, town houses, towers, domes, a gatehouse, an aqueduct, chains, falling
+  water with mist, and pieces of hill loose in the air. `scenes/city.ts` uses it.
 - `scenes/one-wood.ts`: the four forest answers in one land, with a view for each of four times of
   day (`--view=mist | meadow | over | home`). A scene may export a function from a view's name.
 - `scenes/forest-*.ts`: the four answers to the flat forest, one each. `scenes/lineup.ts`: the kit's trees
