@@ -11,6 +11,7 @@ import { availableParallelism } from "node:os";
 import { MODELS, type MeshData } from "../index";
 import { bounds } from "../mesh";
 import { PAINT_BUDGET } from "../painted";
+import { GROUND, groundBudget } from "../painted-ground";
 import { ROCKS, rockBudget } from "../painted-rocks";
 import { SHRUBS, shrubBudget } from "../painted-shrubs";
 
@@ -19,8 +20,9 @@ const ALOFT = ["skystone"]; // these hang in the air: the rules about the ground
 // the broadleaves are heavier than the conifers near the camera: their crowns are leaves all through
 const ROOMY: Record<string, number> = { skystone: 3, willow: 2.4, beech: 2.4, oak: 2.4, maple: 2.2, poplar: 1.8, pine: 2.4, birch: 1.4, "ancient-oak": 3.6, house: 1.8, townhouse: 1.13 }; // triangles a model may have at detail 0, 1, 2
 // what is painted has triangles of its own; that each is one thing at every distance is sheet.ts's to check
-const isRock = (name: string) => name.slice(8) in ROCKS;
-const budget = (name: string, detail: number) => (isRock(name) ? rockBudget(name.split("-")[1], detail) : name.slice(8) in SHRUBS ? shrubBudget(name.slice(8))[detail] : name.startsWith("painted-") ? PAINT_BUDGET[detail] : BUDGET[detail] * (ROOMY[name] ?? 1));
+const isRock = (name: string) => name.slice(8) in ROCKS,
+  isLow = (name: string) => name.startsWith("painted-") && name.slice(8) in GROUND;
+const budget = (name: string, detail: number) => (isLow(name) ? groundBudget(name.slice(8))[detail] : isRock(name) ? rockBudget(name.split("-")[1], detail) : name.slice(8) in SHRUBS ? shrubBudget(name.slice(8))[detail] : name.startsWith("painted-") ? PAINT_BUDGET[detail] : BUDGET[detail] * (ROOMY[name] ?? 1));
 let bad = 0;
 const fail = (msg: string) => {
   bad++;
@@ -131,7 +133,7 @@ for (const [name, model] of asked.map((n) => [n, MODELS[n]] as const))
           const tris = scan(tag, meshes);
           const [bl, bh] = bounds(meshes);
           if (bl[1] > 0.06) fail(`${tag}: the foot is above the ground`);
-          if (name.startsWith("painted-") && !isRock(name)) {
+          if (name.startsWith("painted-") && !isRock(name) && !isLow(name)) {
             // some of these lean, or are combed to one side, by design: it is the foot that must be at the origin
             const x: number[] = [],
               z: number[] = [],

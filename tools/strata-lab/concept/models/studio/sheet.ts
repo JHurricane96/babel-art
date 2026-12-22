@@ -1,7 +1,7 @@
 // Painted trees, shrubs and rocks side by side, near, middle and far, drawn in Node (no browser): are they one thing?
 // It measures it too: triangles, how much of each outline the next shares, how much their colour differs.
 //
-// With no picture ("") and no names it checks them all; `trees`, `shrubs` and `rocks` name all of each.
+// With no picture ("") and no names it checks them all; `trees`, `shrubs`, `rocks` and `ground` name all of each.
 //
 //   npx tsx tools/strata-lab/concept/models/studio/sheet.ts OUT.png oak pine boulder-granite [--seeds=0,1,2,3,4,5] [--px=260] [--sun=215,32] [--far]
 //
@@ -11,6 +11,7 @@ import { deflateSync } from "node:zlib";
 import { writeFileSync } from "node:fs";
 import { GROWN, PAINTED } from "../painted-kinds";
 import { PAINT_BUDGET, loose, plan } from "../painted";
+import { GROUND, groundBudget } from "../painted-ground";
 import { ROCKS, rockBudget } from "../painted-rocks";
 import { SHRUBS, shrubBudget } from "../painted-shrubs";
 import { bounds, clamp, cross, dot, norm, type V3 } from "../mesh";
@@ -24,7 +25,7 @@ const args = process.argv.slice(2),
   SIZED = args.includes("--far"),
   [az, el] = opt("sun", "215,32").split(",").map((v) => (+v * Math.PI) / 180),
   SUN: V3 = [Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)],
-  ALL: Record<string, string[]> = { trees: Object.keys(PAINTED), rocks: Object.keys(ROCKS), shrubs: Object.keys(SHRUBS) },
+  ALL: Record<string, string[]> = { trees: Object.keys(PAINTED), rocks: Object.keys(ROCKS), shrubs: Object.keys(SHRUBS), ground: Object.keys(GROUND) },
   kinds = names.length ? names.flatMap((n) => ALL[n] ?? [n]) : Object.values(ALL).flat(),
   lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
   srgb = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
@@ -114,7 +115,7 @@ console.log("kind   seed   h     triangles far/mid/near      outline shared mid/
 kinds.forEach((name, ki) =>
   seeds.forEach((seed, si) => {
     const t0 = performance.now(),
-      made = [0, 1, 2].map((detail) => [(PAINTED[name] ?? SHRUBS[name] ?? ROCKS[name])(seed, { detail })].flat() as MeshData[]),
+      made = [0, 1, 2].map((detail) => [(PAINTED[name] ?? SHRUBS[name] ?? ROCKS[name] ?? GROUND[name])(seed, { detail })].flat() as MeshData[]),
       ms = performance.now() - t0,
       tris = made.map((m) => m.reduce((s, d) => s + d.indices!.length / 3, 0)),
       [lo, hi] = bounds(made[2]),
@@ -142,7 +143,7 @@ kinds.forEach((name, ki) =>
         mean[j] += srgb(v / n) / 4;
       });
     }
-    const most = ROCKS[name] ? [0, 1, 2].map((d) => rockBudget(name.split("-")[0], d)) : SHRUBS[name] ? shrubBudget(name) : PAINT_BUDGET,
+    const most = GROUND[name] ? groundBudget(name) : ROCKS[name] ? [0, 1, 2].map((d) => rockBudget(name.split("-")[0], d)) : SHRUBS[name] ? shrubBudget(name) : PAINT_BUDGET,
       floats = GROWN[name] ? loose(plan(...GROWN[name], seed)).length : 0,
       faults = [...tris.map((t, j) => (t > most[j] ? `over ${most[j]}` : "")), iou[0] < 0.95 ? "near and middle differ" : "", iou[1] < 0.88 ? "middle and far differ" : "", !(Math.max(...mean) - Math.min(...mean) <= 0.07) ? "tones differ" : "", Math.abs(fill[0] / fill[2] - 1) > 0.2 || Math.abs(fill[1] / fill[2] - 1) > 0.13 ? "one is thinner" : "", floats ? `${floats} masses float` : ""].filter(Boolean);
     bad += faults.length;
