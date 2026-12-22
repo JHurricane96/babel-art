@@ -113,7 +113,7 @@ export function herd(o: { coats: Coat[]; at: (i: number, t: number) => Step; nea
         const per = { now: 4, nowQ: 4, then: 4, thenQ: 4, coat: 4, dark: 4, mane: 3 };
         for (const [k, c] of Object.entries(per)) g.setAttribute(k, attr(new Float32Array(n * c), c));
         const mesh = flowing(g, {
-          smear: 1,
+          smear: 0.75,
           uniforms: { poseP: { value: tex("positions") }, poseN: { value: tex("normals") } },
           decl: `attribute vec4 now, nowQ, then, thenQ, coat, dark; attribute vec3 mane; ${hair ? "attribute vec2 flow;" : ""} uniform highp sampler2D poseP, poseN; ${QUAT}
             vec3 key(highp sampler2D s, int k){ int i = ((k + ${POSES * 2}) % ${POSES}) * ${nv} + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }`,
