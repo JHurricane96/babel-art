@@ -49,7 +49,9 @@ const queue: Job[] = [],
     return w;
   });
 const pump = () => {
-    while (idle.length && queue.length) {
+    // (while we are being shown the land, the next is made with half the workers: all of them together would hold up the drawing)
+    const most = $("loading").hidden ? Math.ceil(nW / 2) : nW;
+    while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
         j = queue.shift()!;
       busy.set(w, j);
