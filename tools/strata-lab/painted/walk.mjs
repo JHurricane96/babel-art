@@ -2,7 +2,7 @@
 //   way     walks by arithmetic (nothing drawn): how high the camera stands, how it turns, whether the land is always there in time
 //   seams   draws the frame before and after each change-over (a grid laid anew, the origin moved) with nothing else moved: they must be the same
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
-//           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png)
+//           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png, and which it is)
 //   hidden  is what is left out for being behind a hill hidden indeed? As it is against all of it, on foot and going up (--every=700 m, --n=8)
 //   birds   each habit of theirs, drawn at three moments (--out=PATH), and whether they keep clear of the land
 //   find    stand before the nearest of some kinds of low thing and draw it (--kinds=320-347,300 --back=11 --out=PATH)
@@ -135,6 +135,35 @@ try {
       const P = painted, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas");
       t.width = c.width; t.height = c.height;
       const g = t.getContext("2d", { willReadFrequently: true }), shot = () => (g.drawImage(c, 0, 0), g.getImageData(0, 0, t.width, t.height).data);
+      // which things make the difference? The lists as they are now, with some of what has come or gone put back as it was: by halves
+      const lists = (w) => { const m = new Map(); for (const [id, k] of w.kinds) k.meshes.forEach((x, l) => x && (m.set(`${id} version ${l}`, x.list.slice()), x.cast && m.set(`${id} version ${l}'s shadow`, x.cast.list.slice()))); return m; },
+        put = (w, m) => { for (const [id, k] of w.kinds) k.meshes.forEach((x, l) => { if (!x) return; x.list = m.get(`${id} version ${l}`) ?? []; w.tell(x, true); if (x.cast) (x.cast.list = m.get(`${id} version ${l}'s shadow`) ?? []), w.tell(x.cast, false); }); },
+        apart = (a, b) => { let n = 0; for (let j = 0; j < a.length; j += 4) if (Math.abs(a[j] - b[j]) + Math.abs(a[j + 1] - b[j + 1]) + Math.abs(a[j + 2] - b[j + 2]) > 60) n++; return n; },
+        who = (W, A, B, b, a) => {
+          const said = [], V = P.where();
+          W.forEach((w) => (w.held = true));
+          W.forEach((w, t) => {
+            const all = [], hunt = (some) => {
+              if (!some.length || said.length > 9) return;
+              const m = new Map([...B[t]].map(([k, v]) => [k, v.slice()]));
+              for (const [k, q, how] of some) m.set(k, how === "gone" ? [...(m.get(k) ?? []), q] : (m.get(k) ?? []).filter((x) => x !== q));
+              put(w, m); P.draw(0);
+              const d = apart(b, shot());
+              if (d < 8) return;
+              if (some.length > 1) return hunt(some.slice(0, some.length >> 1)), hunt(some.slice(some.length >> 1));
+              const [k, q, how] = some[0], ex = w.T[q * 6] - V.x, ez = w.T[q * 6 + 2] - V.z, e = Math.hypot(ex, ez), j = w.told[q * 9 + 4];
+              said.push(`${t ? "low thing" : "tree"} ${k} has ${how}: ${d} pixels; ${e.toFixed(0)} m off (${(e / j).toFixed(0)} by its own measure), its foot ${(w.T[q * 6 + 1] - P.parts.cam.position.y).toFixed(0)} m from our eye, ${w.told[q * 9].toFixed(1)} m tall`);
+            };
+            for (const k of new Set([...A[t].keys(), ...B[t].keys()])) { const x = A[t].get(k) ?? [], y = B[t].get(k) ?? []; for (const q of x) if (!y.includes(q)) all.push([k, q, "gone"]); for (const q of y) if (!x.includes(q)) all.push([k, q, "come"]); }
+            hunt(all); put(w, B[t]);
+          });
+          P.draw(0);
+          said.push(`all of ${apart(a, b)}; drawn again as it is now, ${apart(b, shot())}`);
+          P.parts.light.stale = true; P.draw(0);
+          said.push(`with the far woods' shadows drawn anew, ${apart(b, shot())} from now, ${apart(a, shot())} from before`);
+          W.forEach((w) => (w.held = false));
+          return said;
+        };
       P.walk(true, pace);
       for (let i = 0; i < n; i++) {
         const to = P.where().along + every;
@@ -149,7 +178,7 @@ try {
           const from = P.where().along;
           while (P.where().along < from + 7.5) P.step(1 / 30), P.pose(1 / 30);
           for (let k = 0; k < 4; k++) P.draw(0);
-          const a = shot().slice(), d0 = P.wood().drawn.slice(), was = c.toDataURL();
+          const a = shot().slice(), d0 = P.wood().drawn.slice(), was = c.toDataURL(), W0 = [P.wood(), P.low()], L0 = W0.map(lists);
           P.wood().held = P.low().held = false;
           P.draw(0); P.draw(0); P.draw(0);
           const b = shot(), W = t.width, B = 8, m = new Map();
@@ -157,7 +186,7 @@ try {
           for (let j = 0; j < a.length; j += 4) { const d = (Math.abs(a[j] - b[j]) + Math.abs(a[j + 1] - b[j + 1]) + Math.abs(a[j + 2] - b[j + 2])) / 3; sum += d; if (d > 20) { const p = j / 4, q = Math.floor((p % W) / B) + 1000 * Math.floor(p / W / B); m.set(q, (m.get(q) ?? 0) + 1); } }
           let at = 0;
           for (const [q, v] of m) if (v > big) (big = v), (at = q);
-          if (big / (B * B) >= show) (o.was = was), (o.now = c.toDataURL());
+          if (big / (B * B) >= show) (o.was = was), (o.now = c.toDataURL()), (o.who = who(W0, L0, W0.map(lists), b, a));
           o.pop = { mean: sum / (a.length / 4), px: [...m.values()].reduce((x, y) => x + y, 0), block: big / (B * B), at: [(at % 1000) * B, Math.floor(at / 1000) * B], from: d0, to: P.wood().drawn.slice() };
         }
         out.push(o);
@@ -168,6 +197,7 @@ try {
       for (const k of ["was", "now"]) if (o[k]) writeFileSync(`${opt("out", "walk")}-pop${i}-${k}.png`, Buffer.from(o[k].split(",")[1], "base64"));
       if (o.png) writeFileSync(`${opt("out", "walk")}-${i}.png`, Buffer.from(o.png.split(",")[1], "base64"));
       if (o.pop) tell(o.pop.block < 0.5, `${o.km.toFixed(2)} km: the wood chosen anew changes ${o.pop.px} pixels by more than 20, at most ${(o.pop.block * 100).toFixed(0)}% of any 8 x 8 of them (at ${o.pop.at.join(", ")}); mean ${o.pop.mean.toFixed(3)}; trees near/middle/far ${o.pop.from.join("/")} to ${o.pop.to.join("/")}`);
+      for (const t of o.who ?? []) console.log(`       ${t}`);
     }
     console.log(since());
   }
