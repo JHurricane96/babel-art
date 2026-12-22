@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/concept/stage/film.mjs", "tools/strata-lab/concept/stage/scenes/flow.ts", "out/flow.mp4", "--look=paint", "--smear=1"], "minutes": 20, "env": {"VISTA_GL": "egl"}}

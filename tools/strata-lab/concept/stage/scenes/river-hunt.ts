@@ -17,7 +17,7 @@ const n01 = (x: number, z: number, k: number) => vnoise(x + 5000, z + 5000, k),
 
 // ---- The gorge.
 /** The middle of the river, and half its width. */
-const mid = (z: number) => -3.5 - 7 * smooth(-30, -80, z) + 9 * smooth(-85, -190, z) + 1.6 * Math.sin(z / 13),
+const mid = (z: number) => -3.5 - 7 * smooth(-30, -80, z) + 6 * smooth(-85, -190, z) + 1.6 * Math.sin(z / 13),
   half = (z: number) => lerp(14, 8, smooth(-35, -80, z)) + 7 * smooth(-150, -185, z);
 const FALL = -196, LEDGE: V3 = [-23.4, 17.4, -42.5];
 /** How far the foot of the wall stands back from the water: the herd comes down a side valley on the right and goes up one on the left. */
@@ -47,7 +47,7 @@ const BEDS = ["#a9a69b", "#bcb6a6", "#93958f", "#c6bfae", "#87908f", "#b2ab9d"];
 // ---- The light: a blade of sun on the ford, another up the gorge by the fall.
 const SUN = { az: 104, el: 43 }, rad = Math.PI / 180,
   S: V3 = [Math.sin(SUN.az * rad) * Math.cos(SUN.el * rad), Math.sin(SUN.el * rad), -Math.cos(SUN.az * rad) * Math.cos(SUN.el * rad)],
-  GATES: [number, number, number, number, number, number][] = [[-3.4, -15.5, 7.0, 8, -12, 1.8], [-30, -86, 9, 11, 10, 4], [-4, -186, 40, 30, 0, 9], [0, -1300, 1500, 1000, 0, 60]];
+  GATES: [number, number, number, number, number, number][] = [[-3.4, -15.5, 7.0, 8, -12, 1.8], [-30, -86, 9, 11, 10, 4], [-41.2, -46.6, 4.6, 3.6, 0, 1.3], [-4, -186, 40, 30, 0, 9], [0, -1300, 1500, 1000, 0, 60]];
 /** 1 where the sun gets in. */
 const lightAt = (p: V3) => {
   const q = [p[0] - (S[0] / S[1]) * p[1], p[2] - (S[2] / S[1]) * p[1]];
@@ -145,7 +145,7 @@ const HITS: Hit[] = [], SOFT: { at: V3; t: number; size: number; rise: number; g
 
 // ---- White birds: they stand in the shallows up the river, and go up as the herd comes through.
 const NB = 30, B = rng(9),
-  BIRDS = Array.from({ length: NB }, (_, i) => ({ x: lerp(-15, 6, (i + B()) / 30), z: lerp(-24, -50, B()), off: 0.9 + 1.7 * B() + 0.02 * i, turn: B() * TAU, side: B() < 0.7 ? 1 : -1, beat: 2.3 + 0.5 * B(), k: B(), wide: 5 + 13 * B(), climb: 1.9 + 3.6 * B(), size: 1.35 + 0.35 * B() }));
+  BIRDS = Array.from({ length: NB }, (_, i) => ({ x: lerp(-15, 6, (i + B()) / 30), z: lerp(-24, -50, B()), off: 0.9 + 1.7 * B() + 0.02 * i, turn: (i * 2.399 + 0.5 * B()) % TAU, side: B() < 0.7 ? 1 : -1, beat: 2.3 + 0.5 * B(), k: B(), wide: 5 + 13 * B(), climb: 1.9 + 3.6 * B(), size: 1.35 + 0.35 * B() }));
 const birdAt = (i: number, t: number): Now => {
   const b = BIRDS[i], pos = (t: number): V3 => {
     // up in a widening turn, in the blade of light
@@ -159,15 +159,15 @@ const birdAt = (i: number, t: number): Now => {
 // ---- The four, high on a ledge of the left wall.
 const WHO = [{ coat: "#7a2c20", cloak: "#c63a22", head: "hood", staff: 1 }, { coat: "#6a5228", cloak: "#dca02c", head: "hood", staff: 0 }, { coat: "#2c4460", cloak: "#2f6c9c", head: "bare", staff: 0 }, { coat: "#38502c", cloak: "#4c7c40", head: "hood", staff: 1 }];
 
-const EYE: V3 = [0.6, 1.3, -1.2];
+const EYE: V3 = [0.6, 1.3, -1.7];
 const camera = (t: number) => {
   const e = smooth(0, SECS, t), up = smooth(7.6, SECS, t);
-  return { at: [EYE[0] - 1.5 * e, EYE[1] + 0.25 * e + 0.5 * up, EYE[2] - 0.8 * e] as V3, look: [EYE[0] - 2.6 - 1.6 * e, EYE[1] + 3.2 + 0.5 * up, EYE[2] - 20] as V3 };
+  return { at: [EYE[0] - 1.5 * e, EYE[1] + 0.25 * e + 0.5 * up, EYE[2] - 0.8 * e] as V3, look: [EYE[0] - 2.6 - 1.6 * e, EYE[1] + 2.9 + 0.4 * up, EYE[2] - 20] as V3 };
 };
 
 const moss = hex("#5c6e48"), dry = hex("#8d8a5e"), gravel = hex("#8f8c84"), wet = hex("#5d6260"), rock = hex("#a5a196");
 /** Where each of them stands. */
-const stand = (i: number): V3 => [LEDGE[0] + 1.6 - 0.85 * (i % 2) + 0.45 * i - 0.6, LEDGE[1], LEDGE[2] + 1.9 - 1.15 * i + 0.5];
+const stand = (i: number): V3 => [LEDGE[0] - 0.9 + 1.05 * i, LEDGE[1], LEDGE[2] + 2.0 - 0.35 * i - 0.5 * (i % 2)];
 function flows(s: Cast) {
   const R = rng(4), tufts: Tuft[] = [];
   for (let i = 0; i < 90000 && tufts.length < 9000; i++) {
@@ -179,13 +179,13 @@ function flows(s: Cast) {
   return [
     cloths(WHO.map((w, i) => { const p = stand(i); return { at: [p[0], p[1] + 1.65, p[2]] as V3, turn: -50 + 14 * i, colour: w.cloak, long: 1.6, top: 0.52, hem: 1.4, seed: 0.2 + 0.23 * i }; })),
     grasses(tufts, { blades: 12, seg: 3, wide: 0.35, seed: 1, thick: 0.014 }),
-    beasts({ clips: CLIPS, make: oryx(1), tints: Array.from({ length: NH }, (_, i) => ["#ffffff", "#e6dccb", "#d2c6b4", "#f4efe6"][i % 4]), sizes: EACH.map((e) => e.size), tint: FLANK, at: herdAt }),
-    beasts({ clips: CLIPS, make: oryx(2), tints: ["#ffffff"], sizes: [1.12], tint: FLANK, at: heroAt }),
+    beasts({ clips: CLIPS, make: oryx(1), tints: Array.from({ length: NH }, (_, i) => ["#ffffff", "#e6dccb", "#d2c6b4", "#f4efe6"][i % 4]), sizes: EACH.map((e) => e.size), tint: FLANK(false), at: herdAt }),
+    beasts({ clips: CLIPS, make: oryx(2), tints: ["#ffffff"], sizes: [1.12], tint: FLANK(true), at: heroAt }),
     beasts({ clips: CLIPS, make: cat(2), tints: ["#ffffff"], sizes: [1.12], tint: STRIPES, at: catAt }),
-    beasts({ clips: EGRET, make: egret(1), tints: Array(NB).fill("#ffffff"), sizes: BIRDS.map((b) => b.size), at: birdAt, swing: 0, smear: 0.5 }),
+    beasts({ clips: EGRET, make: egret(1), tints: Array(NB).fill("#ffffff"), sizes: BIRDS.map((b) => b.size), at: birdAt, swing: 0, thin: true, smear: 0.5 }),
     spray({ hits: HITS, each: 95, most: 26000, colour: "#c9d6dc" }),
-    wakes({ hits: HITS, most: 900, colour: "#dfeaf0", v: [0.25, 1.1] }),
-    mist({ from: SOFT, dark: "#6d8aa4", bright: "#f2ead8", light: lightAt, life: 1.5 }),
+    wakes({ hits: HITS, most: 900, colour: "#b4c8cc", v: [0.25, 1.1] }),
+    mist({ from: SOFT, dark: "#6d8aa4", bright: "#e6ebea", light: lightAt, life: 1.5 }),
     fall({ top: [mid(FALL) + 0, 35.5, FALL + 1], foot: [mid(FALL), 0, FALL + 5], wide: 13, along: [1, 0], strands: 26, colour: "#f4f8fb", deep: "#8fb0c4", seed: 3, out: 2.2 }),
     mist({ from: Array.from({ length: 9 }, (_, i) => ({ at: [mid(FALL) + 2.2 * (i - 4), 1.5, FALL + 8] as V3, every: 0.7, size: 6, rise: 9, strength: 0.3 })), dark: "#8fabc2", bright: "#fbf1dc", light: lightAt, life: 5 }),
   ];
@@ -193,11 +193,11 @@ function flows(s: Cast) {
 
 const scene: Stage = {
   name: "A hunt at the river",
-  camera: { ...camera(0), fov: 40 },
+  camera: { ...camera(0), fov: 43 },
   sun: { ...SUN, color: "#ffe2b4", power: 7.2, reach: 34, centre: [-3, 0, -18], gates: { at: GATES, rest: 0 } },
   sky: { top: "#5b8fc4", low: "#dfe6e4", glow: "#fff0d0", glowPower: 0.35, clouds: 0.42, cloudColor: "#fff6e6", cloudShade: "#b7c6d6" },
-  ambient: { sky: "#86a9d6", ground: "#5a6a70", power: 1.75 },
-  air: { color: "#93b2cf", glow: "#f3e2c2", density: 0.0021, base: 0, fall: 130, start: 12, sky: 0.12, shafts: 0.026, spread: 0.3, skyLit: 0 },
+  ambient: { sky: "#86a9d6", ground: "#5a6a70", power: 1.65 },
+  air: { color: "#93b2cf", glow: "#f3e2c2", density: 0.0021, base: 0, fall: 130, start: 12, sky: 0.12, shafts: 0.02, spread: 0.3, skyLit: 0 },
   water: { level: LEVEL, shallow: "#5f9a92", deep: "#1d5560", ripple: 0.7, size: 250, grade: 1.7, foam: 0.95, river: { v: [0.25, 1.5], white: (x, z) => clamp(0.16 + 0.75 * smooth(0.55, 0.8, n01(x / 5, z / 7, 33)) * smooth(-70, -30, z) + 0.5 * smooth(-60, -90, z) + 0.7 * smooth(-165, -188, z)) } },
   ground: { y, far: 3200, grain: 0.7, fine: [16, 215, 0.3], beds: { colours: BEDS, thick: 5.5, from: 0.36, reach: 420, wild: true },
     colour: (x, z, h, sl) => {
@@ -210,7 +210,7 @@ const scene: Stage = {
     } },
   bloom: 0.8,
   ao: 1,
-  grade: { exposure: 1.05, saturation: 1.06, contrast: 1.08, shadows: "#e4ecff", lights: "#fff6e6", vignette: 0.3 },
+  grade: { exposure: 1.05, saturation: 1.06, contrast: 1.12, shadows: "#e4ecff", lights: "#fff6e6", vignette: 0.3 },
   build(s) {
     const R = rng(8);
     // stones in the river and along it

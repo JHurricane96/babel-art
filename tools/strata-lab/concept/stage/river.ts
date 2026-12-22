@@ -19,7 +19,7 @@ const dyn = (n: number, k: number) => new THREE.InstancedBufferAttribute(new Flo
 /** Water thrown up: tongues and drops, each a brush mark long in the way it flies, that rise, break up and fall back. */
 export function spray(o: { hits: Hit[]; each: number; most: number; colour: string; smear?: number; size?: number }): Live {
   const g = new THREE.InstancedBufferGeometry(),
-    prof: [number, number][] = [[-1, 0], [-0.7, 0.55], [-0.25, 0.95], [0.25, 0.9], [0.65, 0.5], [1, 0]],
+    prof: [number, number][] = [[-1, 0], [-0.88, 0.4], [-0.6, 0.75], [-0.2, 0.95], [0.2, 0.9], [0.55, 0.62], [0.82, 0.3], [1, 0]],
     pos: number[] = [],
     idx: number[] = [];
   prof.forEach(([a, w], i) => {
@@ -46,9 +46,9 @@ export function spray(o: { hits: Hit[]; each: number; most: number; colour: stri
         // it does not all leave at once, nor from one spot
         age -= 0.26 * r5 * r5 * sqrt(hard); vec2 from = (sd * (h1(id * 5.1) - 0.5) * 0.7 + d * (h1(id * 6.7) - 0.5) * 0.9) * hard * 0.8;
         vec3 at = hit.xyz + vec3(from.x, 0.0, from.y) + v * age + vec3(blow.x, 0.0, blow.y) * 0.4 * age * age * drop - vec3(0.0, 4.9 * age * age, 0.0); vec3 vel = v - vec3(0.0, 9.8 * age, 0.0);
-        float s = age < 0.0 || at.y < hit.y - 0.1 ? 0.0 : ${(o.size ?? 1).toFixed(3)} * (drop > 0.5 ? mix(0.05, 0.014, r5) : sheet > 0.5 ? 0.17 : mix(0.105, 0.045, r5)) * pow(hard, 0.35) * (0.35 + 0.65 * smoothstep(0.0, 0.1, age)) * (1.0 - (1.0 - 0.5 * drop) * smoothstep(0.15, 0.75, age));
+        float s = age < 0.0 || at.y < hit.y - 0.1 ? 0.0 : ${(o.size ?? 1).toFixed(3)} * (drop > 0.5 ? mix(0.05, 0.014, r5) : sheet > 0.5 ? 0.125 : mix(0.105, 0.045, r5)) * pow(hard, 0.35) * (0.35 + 0.65 * smoothstep(0.0, 0.1, age)) * (1.0 - (1.0 - 0.5 * drop) * smoothstep(0.15, 0.75, age));
         vec3 l = normalize(vel + 0.8 * (vec3(r1, r2, r3) - 0.5) + 0.001), e = normalize(eyeP - at), w = normalize(cross(l, e) + 0.001); float stretch = mix(1.5 + 0.55 * length(vel), 1.1 + 0.25 * length(vel), drop), b = position.x * 1.9 + id * 9.0 + age * 5.0;
-        p = at + (l * position.x * stretch + w * (position.y * (0.75 + 0.5 * sin(b * 2.3)) + 0.4 * sin(b))) * s; n = normalize(vec3(out1.x, 0.0, out1.y) * 0.55 + vec3(0.0, 0.9, 0.0) + 0.3 * e + 0.25 * w * position.y); a = hit.xyz + position * 0.2 + id; vOut = 0.35 + 0.5 * r2;`,
+        p = at + (l * position.x * stretch + w * (position.y * (0.75 + 0.5 * sin(b * 2.3)) + 0.4 * sin(b))) * s; n = normalize(vec3(out1.x, 0.0, out1.y) * 0.55 + vec3(0.0, 0.9, 0.0) + 0.3 * e + 0.25 * w * position.y); a = hit.xyz + position * 0.2 + id; vOut = 0.8 + 0.2 * r2;`,
       tint: `{ float k = h1(push.w * 5.3 + 0.7); vColor.rgb = vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ")}) * mix(vec3(0.66, 0.78, 0.84), vec3(1.0), smoothstep(0.1, 0.8, k + 0.25 * position.x)); }`,
     });
   return {
@@ -77,13 +77,13 @@ export function spray(o: { hits: Hit[]; each: number; most: number; colour: stri
 export function wakes(o: { hits: Hit[]; most: number; colour: string; v: [number, number]; life?: number }): Live {
   const g = new THREE.InstancedBufferGeometry(),
     N = 40,
-    life = o.life ?? 2.6,
+    life = o.life ?? 1.7,
     pos: number[] = [],
     idx: number[] = [];
   for (let i = 0; i <= N; i++) {
     const a = (i / N) * 6.28318;
     pos.push(a, -1, 0, a, 1, 0);
-    if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i - 2, 2 * i + 1, 2 * i);
+    if (i) idx.push(2 * i - 2, 2 * i + 1, 2 * i - 1, 2 * i - 2, 2 * i, 2 * i + 1);
   }
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(1), 3));
@@ -97,7 +97,7 @@ export function wakes(o: { hits: Hit[]; most: number; colour: string; v: [number
     shadow: false,
     smear: 0,
     decl: "attribute vec4 hit; attribute vec3 more;",
-    pose: `float age = max(0.0, T - hit.w), u = age / ${life.toFixed(2)}, hard = more.x, id = more.y, an = position.x; float br = vn3(vec3(cos(an) * 1.7 + id, sin(an) * 1.7 + age * 0.5, id * 3.0)), r = (0.16 + 1.15 * hard * (1.0 - exp(-age * 1.5))) * (0.85 + 0.45 * br), th = 0.14 * sqrt(hard) * (1.0 - u) * smoothstep(0.3 + 0.35 * u, 0.62 + 0.3 * u, vn3(vec3(cos(an) * 2.6, sin(an) * 2.6, id + age * 0.7))) + 0.0;
+    pose: `float age = max(0.0, T - hit.w), u = age / ${life.toFixed(2)}, hard = more.x, id = more.y, an = position.x; float br = vn3(vec3(cos(an) * 1.7 + id, sin(an) * 1.7 + age * 0.5, id * 3.0)), r = (0.14 + 0.85 * sqrt(hard) * (1.0 - exp(-age * 1.8))) * (0.85 + 0.45 * br), th = 0.09 * sqrt(hard) * (1.0 - u) * smoothstep(0.36 + 0.3 * u, 0.7 + 0.25 * u, vn3(vec3(cos(an) * 2.6, sin(an) * 2.6, id + age * 0.7))) + 0.0;
       if (T < hit.w) th = 0.0; r += th * position.y; p = hit.xyz + vec3(cos(an) * r, 0.025 + 0.02 * more.z, sin(an) * r * 0.9) + vec3(${o.v[0].toFixed(3)}, 0.0, ${o.v[1].toFixed(3)}) * age; n = vec3(0.0, 1.0, 0.0); a = vec3(cos(an), 0.0, sin(an)) + hit.xyz;`,
     tint: `vColor.rgb = vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ")});`,
   });

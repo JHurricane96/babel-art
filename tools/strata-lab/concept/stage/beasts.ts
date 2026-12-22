@@ -54,7 +54,7 @@ export const shape = (parts: MeshData[], flows?: (number[] | undefined)[]): Shap
   });
   return o;
 };
-export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** How far its hair and tail swing (1). */ swing?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
+export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** It is thin, and lets light through (wings): lit the same on both sides. */ thin?: boolean; /** How far its hair and tail swing (1). */ swing?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
   const n = o.tints.length,
     R = rng(77),
     who = o.tints.map(() => R()),
@@ -82,6 +82,7 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
   for (const [k, c] of Object.entries(per)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * c), c).setUsage(THREE.DynamicDrawUsage));
   const mesh = flowing(g, {
     smear: o.smear ?? 0.75,
+    leafy: o.thin ? "0.85" : undefined,
     uniforms: { poseP: { value: tex("p") }, poseN: { value: tex("n") } },
     decl: `attribute vec4 now, nowQ, then, thenQ; attribute vec3 nowB, thenB, hue; attribute vec2 mine, flow; uniform highp sampler2D poseP, poseN;
       vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
@@ -335,12 +336,12 @@ const CAT: Build = {
   hind: { len: [0.34, 0.35, 0.24, 0.17], at: [-0.63, 0.82], z: 0.125, r: [[0.09, 0.14], [0.052, 0.072], [0.052, 0.058], [0.062, 0.06]], muscle: [0.115, 0.185] },
   fore: { len: [0.29, 0.31, 0.15, 0.16], at: [0.5, 0.86], z: 0.13, r: [[0.085, 0.12], [0.064, 0.075], [0.062, 0.066], [0.066, 0.06]], muscle: [0.115, 0.18] },
   neck: { from: [0.48, 0.92, 0], to: [0.94, 1.06, 0], r: [[0.15, 0.2], [0.17, 0.21], [0.16, 0.185], [0.14, 0.16], [0.13, 0.15]] },
-  head: [[-0.14, -0.01, 0.1, 0.12], [-0.04, 0.03, 0.155, 0.165], [0.06, 0.035, 0.16, 0.158], [0.13, 0.012, 0.135, 0.13], [0.18, -0.035, 0.105, 0.098, mix(RUST, CREAM, 0.3)], [0.25, -0.05, 0.096, 0.086, mix(RUST, CREAM, 0.55)], [0.3, -0.05, 0.08, 0.068, mix(RUST, CREAM, 0.55)], [0.325, -0.035, 0.036, 0.032, BLACK]],
+  head: [[-0.15, -0.01, 0.1, 0.12], [-0.05, 0.035, 0.17, 0.18], [0.05, 0.045, 0.18, 0.178], [0.13, 0.025, 0.155, 0.158], [0.175, -0.022, 0.12, 0.12, mix(RUST, CREAM, 0.35)], [0.23, -0.045, 0.11, 0.1, mix(RUST, CREAM, 0.5)], [0.275, -0.045, 0.092, 0.08, mix(RUST, CREAM, 0.45)], [0.3, -0.03, 0.04, 0.036, tone(RUST, 0.55)]],
   tilt: -14,
   more({ solid, lock, H, N, B, pose, R, flow, sides }) {
     for (const z of [1, -1]) {
-      const a = H(-0.03, 0.14, 0.085 * z), e = H(-0.08, 0.27, 0.135 * z);
-      loft(solid, [{ c: a, w: 0.055, h: 0.045 }, { c: mix(a, e, 0.55), w: 0.055, h: 0.038, col: BLACK }, { c: e, w: 0.022, h: 0.016, col: BLACK }], 7, [1, 0, 0], (_i, _a, own) => own, tone(RUST, 0.8));
+      const a = H(-0.03, 0.17, 0.1 * z), e = H(-0.06, 0.262, 0.15 * z);
+      loft(solid, [{ c: a, w: 0.066, h: 0.045 }, { c: mix(a, e, 0.6), w: 0.066, h: 0.036, col: tone(RUST, 0.7) }, { c: e, w: 0.042, h: 0.02, col: BLACK }], 7, [1, 0, 0], (_i, _a, own) => own, tone(RUST, 0.8));
     }
     // the tail
     const n0 = solid.pos.length / 3, a = pose.tail * deg, long = 1.2, K = 12;
@@ -390,7 +391,7 @@ const walk = (of: "oryx" | "cat") => (p: number): Pose => {
     const ph = ((ph0 % 1) + 1) % 1, s = ph < 0.62 ? 1 - 2 * (ph / 0.62) : -Math.cos(((ph - 0.62) / 0.38) * Math.PI), lift = ph < 0.62 ? 0 : Math.sin(((ph - 0.62) / 0.38) * Math.PI);
     return k === "hind" ? [24 + 22 * s + 16 * lift, -26 + 14 * s - 22 * lift, 10 + 16 * s - 30 * lift, (of === "cat" ? 74 : 20) - 60 * lift + 8 * s] : [2 + 18 * s + 12 * lift, -2 + 22 * s - 18 * lift, 2 + 20 * s - 60 * lift, (of === "cat" ? 74 : 16) - 80 * lift + 8 * s];
   };
-  return { pitch: 0, rise: -0.02 + 0.012 * Math.cos(2 * p * TAU), arch: 3, legs: [leg("hind", p), leg("hind", p + 0.5), leg("fore", p + 0.25), leg("fore", p + 0.75)], neck: of === "cat" ? -10 + 3 * Math.sin(2 * p * TAU) : 0, head: of === "cat" ? 4 : 0, tail: of === "cat" ? -38 : -70 };
+  return { pitch: 0, rise: -0.02 + 0.012 * Math.cos(2 * p * TAU), arch: 3, legs: [leg("hind", p), leg("hind", p + 0.5), leg("fore", p + 0.25), leg("fore", p + 0.75)], neck: of === "cat" ? 8 + 3 * Math.sin(2 * p * TAU) : 0, head: of === "cat" ? -4 : 0, tail: of === "cat" ? -38 : -70 };
 };
 /** Keys of something done once. */
 const once = (at: number[], rows: { pitch: number[]; rise?: number[]; arch: number[]; hind: number[][]; fore: number[][]; neck: number[]; head: number[]; tail: number[] }, apart: [number, number]) => {
@@ -418,8 +419,8 @@ export const CLIPS: Clip[] = [{ poses: 24, loop: true }, { poses: 21, loop: fals
 export const oryx = (detail: number) => (clip: number, u: number) => beast(ORYX, [gallop("oryx"), leap, walk("oryx")][clip](u), detail);
 export const cat = (detail: number) => (clip: number, u: number) => beast(CAT, [gallop("cat"), spring, walk("cat")][clip](u), detail);
 /** The antelope's markings: a dark line along its flank over a white belly, and a flush of russet on back and haunch. */
-export const FLANK = `{ vec3 q = position; float body = step(0.3, color.r) * smoothstep(-0.8, -0.62, q.x) * smoothstep(0.5, 0.3, q.x), wob = 0.03 * sin(q.x * 9.0) + 0.05 * (vn3(q * 5.0) - 0.5), v = q.y - 0.93 - wob - 0.06 * q.x;
-  vColor.rgb = mix(vColor.rgb, vec3(0.3, 0.16, 0.095) * hue, body * 0.62 * smoothstep(0.06, 0.24, v) * (0.55 + 0.6 * vn3(q * 3.4 + 7.0))); vColor.rgb = mix(vColor.rgb, vec3(0.055, 0.035, 0.028), body * 0.88 * smoothstep(0.055, 0.03, abs(v + 0.02)) * smoothstep(0.72, 0.8, q.y)); }`;
+export const FLANK = (line: boolean) => `{ vec3 q = position; float body = step(0.3, color.r) * smoothstep(-0.8, -0.62, q.x) * smoothstep(0.5, 0.3, q.x), wob = 0.03 * sin(q.x * 9.0) + 0.05 * (vn3(q * 5.0) - 0.5), v = q.y - 0.93 - wob - 0.06 * q.x;
+  vColor.rgb = mix(vColor.rgb, vec3(0.3, 0.16, 0.095) * hue, body * 0.62 * smoothstep(0.06, 0.24, v) * (0.55 + 0.6 * vn3(q * 3.4 + 7.0))); vColor.rgb = mix(vColor.rgb, vec3(0.055, 0.035, 0.028), ${line ? 1 : 0}.0 * body * 0.85 * smoothstep(0.1, 0.02, abs(v + 0.01)) * smoothstep(0.72, 0.8, q.y)); }`;
 /** The cat's stripes: broken bars across it, closer on the legs. */
 export const STRIPES = `{ vec3 q = position; float wob = 2.6 * vn3(q * vec3(3.0, 3.6, 3.0) + 4.0), body = smoothstep(-1.05, -0.8, q.x) * smoothstep(0.95, 0.72, q.x), bar = sin(q.x * 34.0 + wob * 2.2 + 3.0 * abs(q.y - 0.95)), br = vn3(vec3(q.x * 5.0, q.y * 7.0, q.z * 7.0) + 9.0);
   float up = smoothstep(0.42, 0.72, q.y), k = body * up * smoothstep(0.15, 0.55, bar) * smoothstep(0.22, 0.42, br); vColor.rgb = mix(vColor.rgb, vec3(0.012, 0.009, 0.010), 0.97 * k * step(0.06, color.r) * (1.0 - smoothstep(0.55, 0.75, color.b))); }`;

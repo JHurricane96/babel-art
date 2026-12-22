@@ -308,7 +308,7 @@ function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], 
           beds
             ? `{ float along = vP.x * 0.7 + vP.z * 0.7, side = smoothstep(${(beds.from ?? 0.22).toFixed(3)}, ${((beds.from ?? 0.22) + 0.16).toFixed(3)}, steep + 0.12 * (vn(vP.xz * 0.9) - 0.5));
           ${beds.wild ? `float al = dot(vP.xz, normalize(vec2(-vN.z, vN.x) + 1e-4)); vec2 fl = vec2(vP.x * 0.9 + vP.z * 0.9, vP.x * 0.9 - vP.z * 0.9);
-          float big = fbm(vec2(along * 0.045, vP.y * 0.05) + 3.0), yw = vP.y / ${beds.thick.toFixed(3)} + 5.0 * big + 0.7 * vn(vec2(along * 0.22, vP.y * 0.3)) + 200.0, bw = floor(yw), fw = fract(yw);
+          float big = fbm(vec2(along * 0.045, vP.y * 0.05) + 3.0), yw = vP.y / ${beds.thick.toFixed(3)} + 1.5 * big + 0.35 * vn(vec2(along * 0.22, vP.y * 0.3)) + 200.0, bw = floor(yw), fw = fract(yw);
           vec3 lo = bedC[int(mod(bw * 7.0 + floor(h21(vec2(bw, 3.0)) * 5.0), ${beds.colours.length.toFixed(1)}))], hi = bedC[int(mod((bw + 1.0) * 7.0 + floor(h21(vec2(bw + 1.0, 3.0)) * 5.0), ${beds.colours.length.toFixed(1)}))];
           vec3 wild = mix(lo, hi, smoothstep(0.55, 1.0, fw)) * (0.8 + 0.42 * fbm(vec2(along * 0.35, vP.y * 0.22) + 9.0));
           float crack = smoothstep(0.62, 0.8, vn(vec2(along * 0.13 + 2.0, vP.y * 0.03 + bw))) * smoothstep(0.86, 0.98, fw); wild *= 1.0 - 0.6 * crack; wild *= 1.0 - 0.42 * smoothstep(0.9, 0.985, fw) * smoothstep(0.25, 0.6, vn(vec2(along * 0.07, bw * 3.1)));
