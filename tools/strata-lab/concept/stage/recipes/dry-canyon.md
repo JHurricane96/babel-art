@@ -18,7 +18,7 @@ It does not look for a ledge or a gap. Goats need steep rock, not desert, so the
 | what | needs | how often |
 | --- | --- | --- |
 | Goats in single file along a ledge at 1.3 m/s, 3 m apart: big-horned males, females, a kid | steep rock, a line of near-level footing | every steep stretch |
-| One after another over a gap, 0.7 s in the air at 4.5 m/s, touching each pillar once; stones fall from their feet. The kid leans out twice before it dares | edges 3 m apart, much the same height; `leaper` takes the places its feet come down | where there is one |
+| One after another over a gap, 0.56 s in the air at about 4.5 m/s, then half a second on each pillar: stopped, sunk to a third of its height, pushed off again; stones fall from their feet. The kid leans out twice before it dares | edges 2.5 m apart, much the same height; `leaper` takes the places its feet come down | where there is one |
 | An old one stands on the skyline and looks about | a point of rock against the sky | any cliff |
 | One or two feed on the scree, and lift their heads as people pass | a slope at the foot | any cliff |
 | Vultures turn on the warm air, 11 to 23 m circles; now and then one beats its wings | open sky | all of a dry day |
@@ -26,7 +26,7 @@ It does not look for a ledge or a gap. Goats need steep rock, not desert, so the
 
 **Its light.** High sun from behind the right shoulder, one wall in full light, the other in violet shade, a hard blue sky, dust and dry seed on a light wind.
 
-**Cheated for the film:** goats a quarter over life size, vultures nearly twice, the lizards two to three times, or the brushes paint them out. The stones' falls are
+**Cheated for the film:** goats about a third over life size, and falling 1.8 times as fast as things do, so that they look their weight (the film is slowed to 0.85 besides), vultures nearly twice, the lizards two to three times, or the brushes paint them out. The stones' falls are
 worked out from the land, so they land where it is.
 
 **Weak:** the walls are smooth, their beds even; the arch is plain; the kid is small in the picture.

@@ -37,7 +37,10 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   which clip it is passing into. `oryx`, `cat`, `egret`; `scenes/beasts.ts` (`--view=cat` or `oryx`) shows them.
 - **An animal must never snap** (the owner, 2026-12-22: "the animations must flow perfectly"). Do not switch it from one clip to another. `steps.ts` makes its whole act one movement:
   its body goes `through` knots of place, height and lean without a break in speed, each foot has its `Hold`s on the ground, and the legs are worked out from both (`acted`).
-  `leaper` is a walk, any number of leaps from perch to perch and the walk on; `strides` and `strideOf` walk. Bake it as one clip for `beasts`, and pass into the walk only where the two are the same.
+  `leaper` is a walk, any number of leaps from perch to perch and the walk on. **It must weigh something** (the owner: "a bit weightless", "consider forces when animating"): `bear` and `ride` work out
+  how it comes down and pushes off from the pushes its legs can give, which start from nothing, never pull, and must stop it before its belly is on the rock; neck, head, back and tail hang on springs
+  (`sprung`) and are thrown about by them. `loads(t)` says how many times its own weight its feet carry: 4 to 6 at most for a goat, and sideways no more than about as much as down.
+  **What is drawn too large or filmed too slowly falls too slowly, and looks light:** give `g` = 9.8 x (how much too large) / (how much slowed)^2. `knocks` (`flow.ts`) is the dust a landing throws up; `strides` and `strideOf` walk. Bake it as one clip for `beasts`, and pass into the walk only where the two are the same.
   `npx tsx smooth.ts scenes/NAME.ts` then moves every beast as the card would and names any that snaps: run it before every film. `strip.ts` draws an act from the side in a second.
 - **Trails go by speed:** `beasts({ wet: [from, to] })` gives none under the first speed and a full one at the second (m/s); `pull` is how much its shape is drawn out. A goat has `wet: [1.8, 6.6], pull: 0.7`.
 - `lizard.ts`: `basker`, a lizard that lies, looks, dashes, freezes and drapes over edges; show it from above its back, on a rock that leans towards us. `paced` puts its poses where it moves.

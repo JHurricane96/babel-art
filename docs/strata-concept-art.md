@@ -369,6 +369,10 @@ to details, the concept art needs to be very good". What was wrong: clips put en
 lizards seen edge-on. Made anew: one unbroken movement worked out from where the feet are (`steps.ts`), trails by speed, a new lizard on a rock that leans towards us (`lizard.ts`), and a check that
 finds snaps (`smooth.ts`). **The brook's animals snap in the same way and wait for the same work.**
 
+**Then:** "Looks better. The goats jumping look a bit weightless though, maybe your animation is only kinematic without properly considering forces?" It was. Two reasons, both measurable: they fell at a
+little over half the speed a goat falls (drawn a third too large, filmed at 0.85), and they went over each pillar at 3.7 to 4.4 m/s without braking, with a landing that came from nothing in one frame.
+Now each landing and each push is planned as a force (`steps.ts`, `bear`), and how deep they sink and how long they take is what comes of it.
+
 New for them: `wild.ts`, eight animals. Learned: a dark animal against light leaves reads, one lit like the leaves does not; and one alarm that all of them answer,
 each a little later than the last, makes a picture out of many small things. [The canyon's recipe](../tools/strata-lab/concept/stage/recipes/dry-canyon.md) and
 [the brook's](../tools/strata-lab/concept/stage/recipes/brook.md).
