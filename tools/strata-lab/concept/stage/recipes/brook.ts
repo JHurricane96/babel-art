@@ -10,7 +10,7 @@ for (const seed of days.length ? days : [20261222]) {
   const L = landFromWorld(generateWorld(seed, { n: 512 }));
   setLand(L);
   const j = planJourney(L), total = Math.min(40000, j.coarseAt[j.coarseAt.length - 1]), best: { drop: number; at: string }[] = [];
-  let stops = 0, wood = 0, edge = 0, grass = 0, stream = 0, falls = 0;
+  let stops = 0, wood = 0, edge = 0, grass = 0, stream = 0, any = 0, falls = 0;
   for (let s = 0; s < total; s += 100) {
     const [x, z] = pointAt(j.coarse, j.coarseAt, s);
     let trees = 0, open = 0, n = 0;
@@ -26,6 +26,7 @@ for (const seed of days.length ? days : [20261222]) {
     if (trees > 0.5 * n) wood++;
     if (open > 0.5 * n) grass++;
     if (trees > 0.15 * n && open > 0.15 * n) edge++;
+    if (wet.length) any++;
     if (!wet.length || trees < 0.15 * n) continue;
     stream++;
     // the most the water falls between two places of it no more than 14 m apart
@@ -35,5 +36,5 @@ for (const seed of days.length ? days : [20261222]) {
     best.push({ drop, at: `--view=${seed}:${x.toFixed(0)}:${z.toFixed(0)}:0 (${drop.toFixed(1)} m)` });
   }
   best.sort((a, b) => b.drop - a.drop);
-  console.log(`${seed}: of ${stops} stops 100 m apart, ${grass} on grass, ${wood} in a wood, ${edge} where the two meet; ${stream} with trees and a stream within 60 m, ${falls} of those where it falls 0.7 m in 14; ${best.slice(0, 3).map((q) => q.at).join("  ")}`);
+  console.log(`${seed}: of ${stops} stops 100 m apart, ${grass} on grass, ${wood} in a wood, ${edge} where the two meet; ${any} with a stream within 60 m, ${stream} with trees as well, ${falls} of those where it falls 0.7 m in 14; ${best.slice(0, 3).map((q) => q.at).join("  ")}`);
 }

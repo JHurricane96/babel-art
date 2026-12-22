@@ -19,7 +19,7 @@ for (const seed of days.length ? days : [20261222]) {
     for (let i = 0; i < 24; i++) for (let r = 15; r <= 75; r += 7.5) { const a = (i * Math.PI) / 12, d = ground(x + Math.sin(a) * (r + 15), z - Math.cos(a) * (r + 15)) - ground(x + Math.sin(a) * r, z - Math.cos(a) * r); if (d > up) (up = d), (az = i * 15); }
     const steep = up >= 10; // (34 degrees and more)
     if (steep) wall++;
-    if (!DRY.test(b)) continue;
+    if (!DRY.test(b) || /tundra/i.test(b)) continue;
     dry++;
     names.set(b, (names.get(b) ?? 0) + 1);
     if (steep) both++, best.push({ up, at: `--view=${seed}:${x.toFixed(0)}:${z.toFixed(0)}:${az} (${up.toFixed(0)} m in 15, ${b})` });
