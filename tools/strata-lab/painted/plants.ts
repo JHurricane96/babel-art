@@ -13,6 +13,19 @@ import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
 import { type Horizon, RISE } from "./horizon";
 import type { Grown } from "./trees";
 
+/** Leaves out what has dissolved. */
+const GRAIN = "varying vec2 vFade;\nvoid main() { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (grain >= vFade.x || grain < vFade.y) discard;";
+/** The same for its shadow: else the shadow is there in full until the tree is off the list, and then gone at once. */
+function thinning(m: THREE.Material) {
+  const was = m.onBeforeCompile,
+    key = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    if (!sh.fragmentShader.includes("void main() {")) throw new Error("three's depth shader begins another way now");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", GRAIN);
+  };
+  m.customProgramCacheKey = () => key + "thinning";
+}
 /** The light on a tree, and where it is left out while it dissolves. */
 function fading<M extends THREE.Material>(m: M): M {
   lit(m);
@@ -22,7 +35,7 @@ function fading<M extends THREE.Material>(m: M): M {
     // (more of the sky's light gets into a crown than the stage lets in: without it a tree in the shade is black)
     const less = "reflectedLight.indirectDiffuse *= mix(0.3, 1.0, vOpen);";
     if (!sh.fragmentShader.includes(less)) throw new Error("the stage's leaves are lit another way now");
-    sh.fragmentShader = sh.fragmentShader.replace(less, "reflectedLight.indirectDiffuse *= mix(1.1, 2.1, vOpen);").replace("void main() {", "varying vec2 vFade;\nvoid main() { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (grain >= vFade.x || grain < vFade.y) discard;");
+    sh.fragmentShader = sh.fragmentShader.replace(less, "reflectedLight.indirectDiffuse *= mix(1.1, 2.1, vOpen);").replace("void main() {", GRAIN);
   };
   return m;
 }
@@ -200,6 +213,7 @@ export class Wood {
       band = lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98],
       mesh = flowing(g, { ...TREE, leafy: "more.z", tint: isRock(kind) ? "vColor.rgb = color * hue;" : "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(...band) }, eyeAt: EYE } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
+    thinning(mesh.customDepthMaterial!);
     const own: Kind["meshes"][number] = { mesh, g, count: 0, list: [] };
     k.meshes[lod] = own;
     this.group.add(mesh);
