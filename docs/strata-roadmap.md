@@ -68,9 +68,10 @@ what moves, like watercolour and a little surreal: made in two strengths, waitin
 
 **Next, proposed: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page, with the artist
 turning to 3D trees. The owner gave the word for the artist's part the same day (sprites stop): all 22 kinds of tree (the owner: "fine for now"),
-28 shrubs and 30 rocks are made, each in three versions ([models](../tools/strata-lab/concept/models/README.md)); the shrubs and
-rocks are on the lead's painted page and wait on the owner's eye. Reeds, rushes, cushion plants, four flowers, dead wood and river
-stones (11 models) are made too and are not on the page yet. Grazing animals come next. Concept art has a session of its own since 2026-12-22
+28 shrubs and 30 rocks are made, each in three versions ([models](../tools/strata-lab/concept/models/README.md); the owner: "plants
+and rocks seem fine"). Reeds, rushes, cushion plants, four flowers, dead wood and river stones (11 models) are made too and go on
+the page next. Five grazing animals (bison, pronghorn, gazelle, wildebeest, zebra) walk, run, graze and look up in the form the graphics
+card poses; they wait on the owner's eye and then on herds that place them. Concept art has a session of its own since 2026-12-22
 ([its brief](../tools/strata-lab/concept/HANDOVER.md)). Sprite work is parked,
 and most of the engine items below go away with the sprites; the ones about the land and the camera carry over.
 
