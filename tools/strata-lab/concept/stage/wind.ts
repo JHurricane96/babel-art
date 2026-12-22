@@ -33,6 +33,8 @@ export const AIR = { windT: { value: 0 }, wasT: { value: 0 }, gust: { value: 0 }
 /** The wind at a place: gusts come over the land in fronts, broken by smaller ones that run slower. 0 to about 1.2. */
 export const GUST = `${VN3}
 uniform float windT, wasT, gust, smear, deform, pace; uniform vec2 blow;
+/** How much of its colour a point leaves behind it: all of it, or when a thing is pulled out of shape, only where it is pulled. */
+float wetK = 1.0;
 float gustAt(vec2 p, float t) {
   vec2 q = vec2(dot(p, blow), dot(p, vec2(-blow.y, blow.x)));
   q.x += 14.0 * vn3(vec3(q.y / 34.0, t * 0.05, 5.5));

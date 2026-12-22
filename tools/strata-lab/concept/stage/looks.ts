@@ -204,9 +204,9 @@ class Wet {
               }
             }
             // new paint, where something that leaves it is seen now
-            vec4 s = texture(shift, vUv); float wet = clamp(2.0 * s.w - 1.0, 0.0, 1.0);
+            vec4 s = texture(shift, vUv); float wet = clamp((s.w - 0.72) / 0.28, 0.0, 1.0);
             // (not from its very edge, where the colour is half that of what is behind it)
-            for (int i = 0; i < 4; i++) { vec2 o = i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0); wet = min(wet, clamp(2.0 * texture(shift, vUv + o * px * 1.2).w - 1.0, 0.0, 1.0)); }
+            for (int i = 0; i < 4; i++) { vec2 o = i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0); wet = min(wet, clamp((texture(shift, vUv + o * px * 1.2).w - 0.72) / 0.28, 0.0, 1.0)); }
             if (wet > 0.0) { vec3 p = at(vUv, texture(dep, vUv).r), a = p - s.xyz; float streak = 0.55 * vn3(vec3(a.x * 0.5, a.y * 11.0, a.z * 11.0)) + 0.45 * vn3(vec3(a.x * 0.9 + 5.0, a.y * 29.0, a.z * 29.0));
               c = vec4(texture(img, vUv).rgb, 1.0) * wet; m = vec4(texture(flow, vUv).zw, distance(p, eye), streak) * wet; }
             o0 = c; o1 = m;
@@ -332,12 +332,14 @@ function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w:
   wet.step(x, img, m, ww, hh);
   const o = st.to(w, h);
   st.run(
-    `uniform sampler2D t, dep, wet0, wet1, shift; uniform vec2 nf; uniform float smear; varying vec2 vUv; ${FAR} ${VN3}
-    void main(){ vec3 c = texture2D(t, vUv).rgb; vec4 p = texture2D(wet0, vUv); float mine = step(0.7, texture2D(shift, vUv).w);
-      if (p.a > 0.03 && mine < 0.5) {
+    `uniform sampler2D t, dep, wet0, wet1, shift; uniform vec2 nf; uniform float smear, deform; varying vec2 vUv; ${FAR} ${VN3}
+    void main(){ vec3 c = texture2D(t, vUv).rgb; vec4 p = texture2D(wet0, vUv); float own = texture2D(shift, vUv).w, mine = step(0.7, own),
+      // a thing hides the wash behind it; but where it is pulled out of shape its ends run into it
+      ends = mine * step(0.001, deform) * smoothstep(0.2, 0.7, (own - 0.72) / 0.28);
+      if (p.a > 0.03 && mine - ends < 0.95) {
         vec4 q = texture2D(wet1, vUv) / p.a; vec3 col = p.rgb / p.a; float s = smoothstep(0.24, 0.76, q.w), a = p.a;
         // each streak runs dry in its own time; where it ends the pigment gathers
-        float th = mix(0.08, 0.86, s), k = smoothstep(th - 0.07, th + 0.13, a) * smoothstep(0.0, 0.7, far(vUv) - q.z), rim = exp(-pow((a - th - 0.04) / 0.06, 2.0)), old = 1.0 - a;
+        float th = mix(0.08, 0.86, s), k = smoothstep(th - 0.07, th + 0.13, a) * max(smoothstep(0.0, 0.7, far(vUv) - q.z) * (1.0 - mine), 0.8 * ends), rim = exp(-pow((a - th - 0.04) / 0.06, 2.0)), old = 1.0 - a;
         // the pigments part as it dries: a warm one, a rose and an indigo, a streak of each
         vec3 pig = mix(mix(vec3(0.36, 0.44, 0.80), vec3(0.90, 0.48, 0.55), smoothstep(0.28, 0.42, s)), vec3(0.98, 0.76, 0.42), smoothstep(0.55, 0.7, s)); float y = dot(col, vec3(0.3, 0.6, 0.1));
         // wet paint is brighter than dry: the light comes back through it
@@ -346,7 +348,7 @@ function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w:
         c = mix(c, mix(col, c * (0.5 + 1.1 * col), 0.22), k * mix(0.52, 0.74, clamp(smear - 1.0, 0.0, 1.0)) * smoothstep(0.0, 0.3, a));
       }
       gl_FragColor = vec4(c, 1.0); }`,
-    { t: img, dep: x.depth, wet0: wet.colour, wet1: wet.more, shift: m.shift, nf: new THREE.Vector2(x.cam.near, x.cam.far), smear, rough: rough() },
+    { t: img, dep: x.depth, wet0: wet.colour, wet1: wet.more, shift: m.shift, nf: new THREE.Vector2(x.cam.near, x.cam.far), smear, deform: AIR.deform.value, rough: rough() },
     o,
   );
   return o.texture;
@@ -575,7 +577,7 @@ export class Styler {
     public smear = 0,
   ) {
     if (look !== "paint" || steady === undefined) this.smear = 0;
-    if (this.smear) this.wet = new Wet(0.14 + 0.28 * this.smear);
+    if (this.smear) this.wet = new Wet((0.14 + 0.28 * this.smear) * (AIR.deform.value > 0 ? 0.65 : 1));
     AIR.smear.value = this.smear;
   }
   /** Draws onto the canvas, and gives it back as a PNG if asked. Measuring the flicker reads the whole

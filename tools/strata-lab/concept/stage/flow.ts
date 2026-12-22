@@ -59,10 +59,10 @@ export function moves(head: string, u: Record<string, THREE.IUniform>, smear = 0
     glslVersion: THREE.GLSL3,
     blending: THREE.NoBlending,
     uniforms: { ...u, wasPV: { value: new THREE.Matrix4() }, dep: { value: null }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, back: { value: 1 / 30 } },
-    vertexShader: `${head} uniform mat4 wasPV; out vec4 vNow, vThen, vStill; out vec3 vShift; void main(){ vec3 p, a, q, b; at(false, p, a); at(true, q, b); vShift = p - a; vNow = projectionMatrix * viewMatrix * vec4(p, 1.0); vStill = projectionMatrix * viewMatrix * vec4(q, 1.0); vThen = wasPV * vec4(q, 1.0); gl_Position = vNow; }`,
-    fragmentShader: `uniform sampler2D dep; uniform vec2 px, nf; uniform float back; in vec4 vNow, vThen, vStill; in vec3 vShift; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+    vertexShader: `${head} uniform mat4 wasPV; out vec4 vNow, vThen, vStill; out vec3 vShift; out float vWet; void main(){ vec3 p, a, q, b; at(false, p, a); vWet = clamp(wetK, 0.0, 1.0); at(true, q, b); vShift = p - a; vNow = projectionMatrix * viewMatrix * vec4(p, 1.0); vStill = projectionMatrix * viewMatrix * vec4(q, 1.0); vThen = wasPV * vec4(q, 1.0); gl_Position = vNow; }`,
+    fragmentShader: `uniform sampler2D dep; uniform vec2 px, nf; uniform float back; in vec4 vNow, vThen, vStill; in vec3 vShift; in float vWet; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
       void main(){ float D = texture(dep, gl_FragCoord.xy * px).r, there = nf.x * nf.y / (nf.y - D * (nf.y - nf.x)); if (vNow.w > there * 1.03 + 0.15) discard;
-        vec2 n = vNow.xy / vNow.w; o0 = vec4(0.5 * (vThen.xy / vThen.w - n), 0.5 * (n - vStill.xy / vStill.w) / back); o1 = vec4(vShift, ${(0.5 + 0.5 * smear).toFixed(3)}); }`,
+        vec2 n = vNow.xy / vNow.w; o0 = vec4(0.5 * (vThen.xy / vThen.w - n), 0.5 * (n - vStill.xy / vStill.w) / back); o1 = vec4(vShift, ${smear > 0 ? `0.72 + ${(0.28 * smear).toFixed(3)} * vWet` : "0.5"}); }`,
   });
 }
 
@@ -90,6 +90,7 @@ export const PULLED = (o: { front: number; back: number; mid: number; /** Where 
       // (a leg trails behind its own top, as a whole, and only a little of it is drawn out; a head keeps its shape; hair goes by its length, and thin hard things, whose hair.y is under 0, whip back as one)
       float k = 0.34 * long1 + 0.5 * low + trail * (0.1 + 0.9 * streak * streak) * mix(1.0, 0.42, limb) * (1.0 - 0.85 * head) - 0.1 * lead * (1.0 - limb) * (1.0 - head);
       if (hair.x > 0.0) k = 0.34 * long1 + 0.6 * hair.x * (0.35 + 1.2 * s); if (hair.y < 0.0) k = -0.55 * hair.y * hair.y;
+      wetK = smoothstep(0.26, 0.8, k);
       float L = deform * 0.075 * sqrt(clamp(pace, 0.0, 1.0)) * (${o.far}) / ${APART.toFixed(3)};
       vec3 there; stand(t + clamp(k * L, -0.4, 2.6), size, there, m); p = there;
       // what it gains in length it loses in depth
@@ -151,7 +152,7 @@ export function herd(o: { coats: Coat[]; at: (i: number, t: number) => Step; nea
             n = mix(key(poseN, i), key(poseN, i + 1), f); vec3 a = key(poseP, 0) + coat.w * 37.0;
             ${hair ? `float s = flow.x, d = flow.y * 6.2832, e = coat.w * 40.0;
             v += s * vec3(0.05 * sin(T * 12.0 - s * 5.0 + d), 0.17 * sin(T * 12.5 - s * 6.0 + d * 0.35 + e) + 0.07 * sin(T * 21.0 - s * 11.0 + d * 2.0), 0.2 * sin(T * 9.5 - s * 5.0 + d * 0.5 + e) + 0.09 * sin(T * 19.0 - s * 10.0 + d * 3.0));` : ""}
-            ${hair ? "v.x -= smear * s * s * (a.x - coat.w * 37.0 < -0.8 ? 0.42 : 0.1) * (0.3 + 1.2 * fract(flow.y * 37.0));" : "{ float b = max(0.0, -n.x), k = vn3(vec3(a.y * 11.0, a.z * 11.0, coat.w * 60.0)); v.x -= smear * 0.8 * b * b * k * k * k * smoothstep(0.75, 0.35, a.x - coat.w * 37.0); }"}
+            ${hair ? "v.x -= smear * s * s * (a.x - coat.w * 37.0 < -0.8 ? 0.42 : 0.1) * (0.3 + 1.2 * fract(flow.y * 37.0));" : "{ float b = max(0.0, -n.x), k = vn3(vec3(a.y * 11.0, a.z * 11.0, coat.w * 60.0)); v.x -= (deform > 0.0 ? 0.0 : smear) * 0.8 * b * b * k * k * k * smoothstep(0.75, 0.35, a.x - coat.w * 37.0); }"}
             }
             ${PULLED({ front: 1.1, back: -0.95, mid: 1.25, head: 1.12, far: "0.55 + 0.75 * (0.5 - 0.5 * cos(6.2832 * (phaseAt(t) - 0.86)))" })}`,
           pose: `a = key(poseP, 0) + coat.w * 37.0; pulled(was, dark.w, a - coat.w * 37.0, coat.w, ${hair ? "flow" : "vec2(0.0)"}, p, n);`,
@@ -320,12 +321,12 @@ export function cloths(list: Cloth[]): Live {
         // hung from the shoulders, then more and more along the wind
         const int N = 7; for (int i = 0; i < N; i++) { float s = q.y * (float(i) + 0.5) / float(N); c += normalize(mix(vec3(-f.x * 0.25, -1.0, -f.z * 0.25), w, clamp(g * (0.35 + 1.15 * s), 0.0, 0.97))) * cut.x * q.y / float(N); }
         // (painted wet, its hem runs out in strands)
-        c += w * smear * cut.x * 0.55 * q.y * q.y * q.y * vn3(vec3(q.x * 15.0, a, 0.5));
+        c += w * (deform > 0.0 ? 0.3 : 1.0) * smear * cut.x * 0.55 * q.y * q.y * q.y * vn3(vec3(q.x * 15.0, a, 0.5));
         if (deform > 0.0) { float tongue = vn3(vec3(q.x * 9.0 + 3.0, a, T * 0.35)); c += w * deform * cut.x * g * q.y * q.y * (0.22 + 1.5 * tongue * tongue * q.y); }
         vec3 across = normalize(mix(r, normalize(vec3(-w.z, 0.25, w.x)) * sign(dot(r, vec3(-w.z, 0.0, w.x)) + 0.001), 0.6 * q.y)), out1 = normalize(cross(across, w));
         float wave = sin(q.y * 7.5 - T * 9.0 + a + q.x * 2.2) * 0.1 + sin(q.y * 14.0 - T * 15.0 + a * 2.0 - q.x * 5.0) * 0.045 + 0.035 * sin(q.x * 21.0 + a) * (1.0 - 0.5 * q.y);
         return c + across * q.x * mix(cut.y, cut.z, smoothstep(0.0, 0.9, q.y)) + out1 * wave * q.y * (0.4 + g) * cut.x; }`,
-    pose: `p = sheet(position.xy, T); n = normalize(cross(sheet(position.xy + vec2(0.02, 0.0), T) - p, sheet(position.xy + vec2(0.0, 0.02), T) - p)); a = vec3(position.y * cut.x, position.x * 1.4 + cut.w * 5.0, 0.0);`,
+    pose: `wetK = deform > 0.0 ? smoothstep(0.45, 1.0, position.y) : 1.0; p = sheet(position.xy, T); n = normalize(cross(sheet(position.xy + vec2(0.02, 0.0), T) - p, sheet(position.xy + vec2(0.0, 0.02), T) - p)); a = vec3(position.y * cut.x, position.x * 1.4 + cut.w * 5.0, 0.0);`,
     tint: `vColor.rgb = hue * (0.78 + 0.3 * position.y + 0.12 * sin(position.x * 21.0 + cut.w * 9.0));`,
   });
   return { meshes: [mesh] };
