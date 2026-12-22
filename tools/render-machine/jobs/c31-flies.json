@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/concept/stage/film.mjs", "tools/strata-lab/concept/stage/scenes/night-lake.ts", "out/flies.mp4", "--look=paint", "--view=fireflies", "--w=1920", "--h=1080", "--fps=30"], "minutes": 20, "env": {"VISTA_GL": "egl"}}
