@@ -153,7 +153,7 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
 
 // ---- Bones.
 /** A curve through values at given places; round and round, or held at its ends. */
-const curve = (at: number[], v: number[], loop: boolean) => (p0: number) => {
+export const curve = (at: number[], v: number[], loop: boolean) => (p0: number) => {
   const n = at.length,
     p = loop ? ((p0 % 1) + 1) % 1 : clamp(p0, at[0], at[n - 1]),
     k = (i: number): [number, number] => (loop ? [at[((i % n) + n) % n] + Math.floor(i / n), v[((i % n) + n) % n]] : [at[clamp(i, 0, n - 1)] + (i < 0 ? -0.2 : i >= n ? 0.2 : 0), v[clamp(i, 0, n - 1)]]);
@@ -181,7 +181,7 @@ export interface Pose {
   head: number;
   tail: number;
 }
-interface Build {
+export interface Build {
   /** Height of its back's middle line; where hips and shoulders are along it. */
   back: number;
   hip: number;
@@ -200,9 +200,9 @@ interface Build {
   tilt: number;
   more?: (k: { solid: Mesh; hair: Mesh; lock: Lock; H: (f: number, up: number, z?: number) => V3; N: (t: number, up: number, z?: number) => V3; B: (x: number, y: number, z?: number) => V3; pose: Pose; R: () => number; flow: number[]; sides: number }) => void;
 }
-type Lock = (p: (s: number) => V3, wide: number, face: V3, swing: number, c: V3) => void;
+export type Lock = (p: (s: number) => V3, wide: number, face: V3, swing: number, c: V3) => void;
 
-function beast(b: Build, pose: Pose, detail: number): Shape {
+export function beast(b: Build, pose: Pose, detail: number): Shape {
   const m = new Mesh("solid", true),
     sides = [6, 9, 13][detail],
     R = rng(5);
@@ -302,7 +302,7 @@ function beast(b: Build, pose: Pose, detail: number): Shape {
 
 // ---- A long-horned antelope, 1.25 m at the shoulder: pale, russet at the neck, horns swept back over it.
 const PALE = hex("#cbbfa9"), RUSSET = hex("#6c5048"), CHALK = hex("#f2eee4"), UMBER = hex("#43342e"), HORN = hex("#3b332f");
-const ORYX: Build = {
+export const ORYX: Build = {
   back: 1.0, hip: -0.52, shoulder: 0.4,
   trunk: [
     [-0.76, 0.08, 0.03, 0.05], [-0.72, 0.07, 0.1, 0.12], [-0.6, 0.045, 0.155, 0.18], [-0.42, 0.035, 0.16, 0.18], [-0.18, 0.01, 0.17, 0.19],
@@ -372,7 +372,7 @@ const add3 = (f: V3, u: V3, up: number, z: number): V3 => [f[0] + u[0] * up, f[1
 
 // ---- A big striped cat, 1.05 m at the shoulder, long and low, with a ruff at its neck and a long ringed tail.
 const RUST = hex("#8c674c"), CREAM = hex("#d6cbb6"), BLACK = hex("#241b1a");
-const CAT: Build = {
+export const CAT: Build = {
   back: 0.84, hip: -0.66, shoulder: 0.46,
   trunk: [
     [-0.9, 0.02, 0.05, 0.07], [-0.84, 0.02, 0.12, 0.14], [-0.7, 0.02, 0.165, 0.195], [-0.48, 0.02, 0.155, 0.17], [-0.22, 0.0, 0.155, 0.17],
@@ -422,7 +422,7 @@ const RUN = {
 };
 const LAND = { oryx: [0, 0.1, 0.4, 0.52], cat: [0, 0.09, 0.46, 0.56] };
 /** At the gallop, `p` through its stride. */
-const gallop = (of: "oryx" | "cat") => (p: number): Pose => {
+export const gallop = (of: "oryx" | "cat") => (p: number): Pose => {
   const w = p * TAU, cat = of === "cat", [a, b, c, d] = LAND[of], leg = (k: "hind" | "fore", ph: number) => RUN[of][k].map((f) => f(ph));
   return {
     pitch: (cat ? 6 : 6) * Math.sin(w - 0.5 - 0.42 * TAU), rise: (cat ? 0.07 : 0.1) * Math.sin(w - 1.9 - 0.5 * TAU) + (cat ? -0.02 : 0.02),
@@ -432,7 +432,7 @@ const gallop = (of: "oryx" | "cat") => (p: number): Pose => {
   };
 };
 /** A walk, its body low: through water it pushes. */
-const walk = (of: "oryx" | "cat") => (p: number): Pose => {
+export const walk = (of: "oryx" | "cat") => (p: number): Pose => {
   const leg = (k: "hind" | "fore", ph0: number) => {
     const ph = ((ph0 % 1) + 1) % 1, s = ph < 0.62 ? 1 - 2 * (ph / 0.62) : -Math.cos(((ph - 0.62) / 0.38) * Math.PI), lift = ph < 0.62 ? 0 : Math.sin(((ph - 0.62) / 0.38) * Math.PI);
     return k === "hind" ? [24 + 22 * s + 16 * lift, -26 + 14 * s - 22 * lift, 10 + 16 * s - 30 * lift, (of === "cat" ? 74 : 20) - 60 * lift + 8 * s] : [2 + 18 * s + 12 * lift, -2 + 22 * s - 18 * lift, 2 + 20 * s - 60 * lift, (of === "cat" ? 74 : 16) - 80 * lift + 8 * s];
@@ -446,7 +446,7 @@ const once = (at: number[], rows: { pitch: number[]; rise?: number[]; arch: numb
 };
 const U = [0, 0.16, 0.36, 0.56, 0.78, 1];
 /** A high leap: off its hind legs, folded in the air, down on its fore legs. The way up and over is the scene's. */
-const leap = once(U, {
+export const leap = once(U, {
   pitch: [14, 27, 17, 2, -14, -20], arch: [2, -7, -4, 4, 2, -4],
   hind: [[30, -28, -46, -30, 6, 28], [-24, -44, -84, -104, -84, -40], [0, -36, -70, -66, -30, 10], [30, -50, -120, -120, -70, 10]],
   fore: [[6, 24, 38, 40, 40, 24], [10, 34, 62, 70, 62, 38], [-60, -104, -112, -92, -10, 34], [-80, -150, -160, -140, -30, 40]],
