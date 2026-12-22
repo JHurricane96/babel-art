@@ -131,7 +131,7 @@ of `cushion`, `cobbles` and `stump` go under the ground, so they need no sinking
 ground. Reeds, sedge and flowers start 3 cm above it, as all foliage does: sink them 5 cm. On a slope sink anything wide by the slope
 times half its width as well. `cushion`, `cobbles` and the wood do not blow.
 
-### Painted grazing animals (`painted-beasts.ts`)
+### Painted grazing animals (`painted-beasts.ts`, `painted-beasts-far.ts`; built with `beast-kit.ts`)
 
 Posed by their feet: a foot on the ground stays where it was put while the body goes over it, so an animal moved at its own
 pace does not skate. Every pose has the same points in the same order at one detail, so the graphics card can go between them.
@@ -143,6 +143,10 @@ pace does not skate. Every pose has the same points in the same order at one det
 | `gazelle` | fawn over white with a dark band between, ringed horns | 0.9 m | 1,070 / 2,580 / 4,800 | savanna; 5 to 30, strung out |
 | `wildebeest` | slate, black face and mane, pale beard, bars at the shoulder | 1.35 m | 1,130 / 3,070 / 6,680 | savanna, floodplain; 15 to 100 |
 | `zebra` | bold bars, narrow ones down the face to a dark nose, upright mane | 1.3 m | 1,320 / 3,880 / 8,880 | savanna, floodplain, among the wildebeest; 4 to 20 |
+| `stag`, `hind` | red deer: grey brown; the stag with a dark shaggy neck and antlers | 1.25, 1.1 m | 1,220 / 2,890 / 5,580; 890 / 2,320 / 4,320 | woods and their clearings, river meadow, heath; one or two stags to 5 to 15 hinds |
+| `caribou` | grey brown, pale neck and mane carried low, antlers up and over | 1.15 m | 1,360 / 3,140 / 6,150 | tundra, lichen woodland, bog; 15 to 100 |
+| `ibex` | thickset, dark legs and flank line, long ridged horns in one curve | 0.9 m | 1,180 / 2,730 / 4,980 | alpine meadow, scree, treeline; 4 to 15 |
+| `camel` | one hump, dark wool on hump, throat and shoulder | 1.85 m | 1,050 / 2,940 / 6,490 | dunes, gravel plain, dry wash, oasis; 3 to 12, strung out |
 
 `BEASTS.bison.pose(clip, u, detail)` gives `{ mesh, flow, short }`. `flow` has two numbers to a point, as `stage/beasts.ts` wants: how far
 along a tail or lock of hair it is (m), and a number of that lock's own. The clips are in `CLIPS`:
