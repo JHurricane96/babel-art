@@ -35,6 +35,8 @@ interface Block {
   grain?: [V3, number];
   /** Lies about the foot: near by only. */
   loose?: boolean;
+  /** A thin plate against a thicker one: from far off, not drawn. */
+  thin?: boolean;
 }
 interface Face {
   n: V3;
@@ -108,21 +110,30 @@ function shape(b: Block, level: number): Face[] {
 }
 /** One shape round several blocks, of about `most` triangles: a box, then whichever of their own faces takes the most off it. */
 function wrap(blocks: Block[], floor: Plane, most: number): { b: Block; faces: Face[] } {
-  if (blocks.length === 1 && blocks[0].worn < 0.05 * blocks[0].r) {
+  const main = blocks.reduce((a, b) => (!!a.thin !== !!b.thin ? (a.thin ? b : a) : b.r > a.r ? b : a));
+  if (blocks.filter((b) => !b.thin).length <= 1 && main.worn < 0.05 * main.r) {
     // a plate or a plain block is cheap as it is
-    const b = { ...blocks[0], planes: [...blocks[0].planes, floor], chips: undefined },
-      faces = shape(b, PLAINEST);
-    if (cost(faces.filter(shows), 2) <= most) return { b, faces };
+    // (of a thick one and a thin against it, the thick; with those of its broken corners there is room for, the ones that take most away)
+    const chips = main.chips ?? [],
+      size = (fs: Face[]) => fs.reduce((q, f) => q + len(f.p.slice(1, -1).reduce((v, x, i) => add(v, cross(sub(x, f.p[0]), sub(f.p[i + 2], f.p[0]))), [0, 0, 0] as V3)), 0),
+      tries = Array.from({ length: 1 << Math.min(3, chips.length) }, (_, on) => {
+        const kept = chips.filter((_, i) => on & (1 << i)),
+          // (a little smaller for each corner that is not shown gone)
+          k = 1 - 0.045 * (chips.length - kept.length),
+          b: Block = { ...main, planes: [...main.planes.map(([n, d]): Plane => [n, lerp(dot(n, main.c), d, k)]), floor, ...kept], chips: undefined },
+          faces = shape(b, PLAINEST);
+        return { b, faces, seen: faces.filter(shows) };
+      }).filter((t) => t.seen.length && cost(t.seen, 2) <= most);
+    if (tries.length) return tries.reduce((p, q) => (size(q.seen) < size(p.seen) ? q : p));
   }
-  const big = blocks.reduce((a, b) => (b.r > a.r ? b : a)),
-    pts = blocks.flatMap((b) => shape({ ...b, planes: [...b.planes, floor] }, 1).flatMap((f) => f.p)),
+  const pts = blocks.flatMap((b) => shape({ ...b, planes: [...b.planes, floor] }, 1).flatMap((f) => f.p)),
     c = mul(pts.reduce(add, [0, 0, 0]), 1 / pts.length),
     r = Math.max(...pts.map((p) => len(sub(p, c)))),
     reach = (n: V3): Plane => [n, Math.max(...pts.map((p) => dot(n, p))) - 0.045 * r],
-    side = big.planes.map(([n]) => n).filter((n) => Math.abs(n[1]) < 0.9),
+    side = main.planes.map(([n]) => n).filter((n) => Math.abs(n[1]) < 0.9),
     x = norm([side[0][0], 0, side[0][2]]),
     z = cross(UP, x),
-    ways = [...big.planes.map(([n]) => n), ...Array.from({ length: 24 }, (_, i) => azel((i / 12) * TAU, i < 12 ? 0.05 : 0.8))].filter((n) => n[1] > -0.3).map(reach),
+    ways = [...main.planes.map(([n]) => n), ...Array.from({ length: 24 }, (_, i) => azel((i / 12) * TAU, i < 12 ? 0.05 : 0.8))].filter((n) => n[1] > -0.3).map(reach),
     b: Block = { planes: [floor, ...[UP, x, z, mul(x, -1), mul(z, -1)].map(reach)], c, r, worn: 0, tint: blocks.reduce((s, q) => s + q.tint, 0) / blocks.length };
   let faces = hull(b, b.planes, 99);
   for (let k = 0; k < 14; k++) {
@@ -262,6 +273,20 @@ function beds(R: Rand, foot: V3, wide: number, long: number, tall: number, f: Fr
   }
   return out;
 }
+/** A loose piece of bedded stone: one broken block, its beds only lines on it; and now and then the end of it, split off. */
+function piece(R: Rand, h: number, half: V3, f: Frame, sunk: number, split: number): Block[] {
+  const o = { corners: 8, bite: 0.8, skew: 0.17, worn: 0.17 },
+    lined = (b: Block, i: number): Block => ({ ...b, grain: [f[1], 0.13 * h], mass: i }),
+    c: V3 = [0, sunk, 0];
+  if (R() > split) return [lined(block(R, c, half, f, o), 0)];
+  const k = r_(R, 0.6, 0.74),
+    gap = 0.05 * h,
+    small: V3 = [half[0] * (1 - k), half[1] * r_(R, 0.7, 0.9), half[2] * r_(R, 0.7, 0.92)];
+  return [
+    lined(block(R, along(c, f[0], -half[0] * (1 - k) - gap), [half[0] * k, half[1], half[2]], f, o), 0),
+    lined(block(R, along([0, sunk - 0.12 * h, 0], f[0], half[0] * k + gap), small, frame(R() * 0.5 + Math.atan2(f[0][2], f[0][0]), r_(R, 0.12, 0.3), R() * TAU), o), 1),
+  ];
+}
 /** A column of `n` sides, its top broken off at a slant. */
 function column(R: Rand, foot: V3, r: number, L: number, dir: V3, turn: number, n = 6): Block {
   const u = norm(cross(dir, Math.abs(dir[1]) < 0.9 ? UP : [1, 0, 0])),
@@ -294,11 +319,11 @@ const heap = (R: Rand, n: number, h: number, put: (c: V3, s: number, i: number) 
 
 const STONE: Record<string, Stone> = {
   granite: {
-    base: "#86888b",
-    warm: "#847a72",
+    base: "#7c828a",
+    warm: "#7b756f",
     grows: "#7f8558",
     bands: 0.45,
-    lichen: 0.5,
+    lichen: 0.6,
     rough: 0.02,
     build(R, h, role) {
       const yaw = R() * TAU,
@@ -346,11 +371,11 @@ const STONE: Record<string, Stone> = {
     },
   },
   sandstone: {
-    base: "#948a7a",
-    warm: "#876f60",
+    base: "#8a8379",
+    warm: "#7f6a5e",
     grows: "#8a8460",
     bands: 0.9,
-    lichen: 0.2,
+    lichen: 0.4,
     rough: 0.022,
     build(R, h, role) {
       const yaw = R() * TAU,
@@ -364,18 +389,18 @@ const STONE: Record<string, Stone> = {
           ...beds(R, along([0, 0, 0], f[2], h * 1.2, f[0], h * r_(R, -0.5, 0.5)), h * 0.26, h * 0.36, h * 0.24, frame(yaw + 1, 0.35, way + 2), { ...o, thick: [0.4, 0.6], sides: 5, mass: 1 }),
         ];
       }
-      if (role === "rubble") return heap(R, 6, h, (c, s, i) => beds(R, [c[0], 0, c[2]], s * 0.8, s, s * 0.8, frame(R() * TAU, r_(R, 0.05, 0.6), R() * TAU), { ...o, thick: [0.55, 0.8], sides: 5, mass: i }));
-      if (role === "slab") return beds(R, [0, 0, 0], h * r_(R, 1.3, 1.8), h * r_(R, 1.8, 2.6), h, frame(yaw, r_(R, 0.02, 0.2), way), { ...o, thick: [0.45, 0.65] });
+      if (role === "rubble") return heap(R, 7, h, (c, s) => [block(R, c, [s * 0.85, s * 0.48, s * 0.62], frame(R() * TAU, r_(R, 0.05, 0.6), R() * TAU), { worn: 0.16, corners: 4, bite: 0.8, skew: 0.18 })]);
+      if (role === "slab") return piece(R, h, [h * r_(R, 1.7, 2.3), h * 0.6, h * r_(R, 1.1, 1.5)], frame(yaw, r_(R, 0.04, 0.2), way), h * 0.3, 0.35);
       if (role === "stone") return [block(R, [0, h * 0.22, 0], [h * r_(R, 0.7, 1.1), h * 0.6, h * r_(R, 0.5, 0.75)], frame(yaw, r_(R, 0, 0.3), way), { corners: 4, bite: 0.78, worn: 0.16 })];
-      return beds(R, [0, 0, 0], h * r_(R, 0.7, 0.95), h * r_(R, 0.95, 1.4), h, frame(yaw, r_(R, 0.05, 0.38), way), { ...o, thick: [0.2, 0.42] });
+      return piece(R, h, [h * r_(R, 0.75, 1.1), h * 0.74, h * r_(R, 0.6, 0.85)], frame(yaw, r_(R, 0.05, 0.4), way), h * 0.27, 0.3);
     },
   },
   limestone: {
-    base: "#a8a598",
-    warm: "#8e8f86",
+    base: "#8f9597",
+    warm: "#7f8484",
     grows: "#8c9068",
     bands: 0.5,
-    lichen: 0.35,
+    lichen: 0.5,
     rough: 0.022,
     build(R, h, role) {
       const yaw = R() * TAU,
@@ -395,9 +420,9 @@ const STONE: Record<string, Stone> = {
         return out;
       }
       if (role === "rubble") return heap(R, 7, h, (c, s) => [block(R, c, [s * 0.8, s * 0.42, s * 0.6], frame(R() * TAU, r_(R, 0, 0.6), R() * TAU), { worn: 0.14, corners: 3, bite: 0.82 })]);
-      if (role === "slab") return beds(R, [0, 0, 0], h * r_(R, 1.2, 1.7), h * r_(R, 1.7, 2.4), h, frame(yaw, r_(R, 0, 0.12), way), { ...o, thick: [0.5, 0.7] });
+      if (role === "slab") return piece(R, h, [h * r_(R, 1.6, 2.2), h * 0.6, h * r_(R, 1.1, 1.6)], frame(yaw, r_(R, 0, 0.14), way), h * 0.3, 0.35);
       if (role === "stone") return [block(R, [0, h * 0.22, 0], [h * r_(R, 0.7, 1.1), h * 0.6, h * r_(R, 0.5, 0.75)], frame(yaw, r_(R, 0, 0.3), way), { corners: 4, bite: 0.78, worn: 0.16 })];
-      return beds(R, [0, 0, 0], h * r_(R, 0.7, 0.9), h * r_(R, 0.9, 1.3), h, frame(yaw, r_(R, 0, 0.3), way), { ...o, thick: [0.3, 0.5], sides: 5 });
+      return piece(R, h, [h * r_(R, 0.7, 1), h * 0.74, h * r_(R, 0.6, 0.85)], frame(yaw, r_(R, 0, 0.3), way), h * 0.27, 0.3);
     },
   },
   basalt: {
@@ -438,8 +463,8 @@ const STONE: Record<string, Stone> = {
     },
   },
   shale: {
-    base: "#67686a",
-    warm: "#706a62",
+    base: "#5d646e",
+    warm: "#686662",
     grows: "#80805e",
     bands: 0.8,
     lichen: 0.25,
@@ -452,25 +477,37 @@ const STONE: Record<string, Stone> = {
           let x = 0;
           const total = n * 0.15 * tall;
           return Array.from({ length: n }, (_, i) => {
-            const t = tall * r_(R, 0.08, 0.21),
+            const t = tall * (i % 3 === 1 ? r_(R, 0.05, 0.09) : r_(R, 0.12, 0.27)),
               mid = 1 - Math.abs((2 * (i + 0.5)) / n - 1) ** 1.6,
-              up = tall * (0.4 + 0.65 * mid) * r_(R, 0.84, 1.06),
+              up = tall * (0.4 + 0.65 * mid) * (i % 3 === 1 ? r_(R, 0.6, 0.85) : r_(R, 0.8, 1.06)),
               L = long * (0.6 + 0.4 * mid) * r_(R, 0.86, 1.08),
               c = along(add(foot, along([0, 0, 0], f[0], long * r_(R, -0.12, 0.12))), f[1], x + t / 2 - total / 2),
               across = f[2][1] > 0 ? f[2] : mul(f[2], -1),
               snap = norm(add(across, mul(f[0], r_(R, -0.55, 0.55)))),
-              snap2 = norm(add(across, mul(f[0], r_(R, -1.4, 1.4))));
+              snap2 = norm(add(across, mul(f[0], r_(R, -1.4, 1.4)))),
+              // no face of it quite true, and its corners gone
+              off = (n: V3) => norm(add(n, mul(ball(R), 0.13))),
+              [n1, n2, n3, n4] = [f[1], mul(f[1], -1), f[0], mul(f[0], -1)].map(off),
+              chips = Array.from({ length: 3 }, (_, k): Plane => {
+                const e = norm(add(add(mul(f[0], k % 2 ? 1 : -1), mul(across, r_(R, 0.4, 1.5))), mul(f[1], r_(R, -1.2, 1.2))));
+                return [e, dot(e, c) + (Math.abs(dot(e, f[0])) * L + Math.abs(dot(e, across)) * up + Math.abs(dot(e, f[1])) * t * 0.5) * r_(R, 0.66, 0.9)];
+              });
             x += t;
             return {
               c: along(c, across, up * 0.2),
               r: Math.max(L, up),
               worn: t * 0.16,
               tint: R(),
+              chips,
+              grain: [f[1], 0.075 * tall],
+              // (each thin one goes with the thick one after it)
+              mass: Math.floor((i * 2 + 1) / 3),
+              thin: i % 3 === 1,
               planes: [
-                [f[1], dot(f[1], c) + t * 0.52],
-                [mul(f[1], -1), -dot(f[1], c) + t * 0.52],
-                [f[0], dot(f[0], c) + L],
-                [mul(f[0], -1), -dot(f[0], c) + L],
+                [n1, dot(n1, c) + t * 0.6],
+                [n2, dot(n2, c) + t * 0.6],
+                [n3, dot(n3, c) + L],
+                [n4, dot(n4, c) + L],
                 [snap, dot(snap, c) + up],
                 [snap2, dot(snap2, c) + up * 1.12],
                 [mul(across, -1), -dot(across, c) + tall],
@@ -611,7 +648,7 @@ export const rockModel =
             const low = 1 - smooth(0, 0.28 * Math.min(1.6, h), p[1]);
             let c = mix(own, warm, 0.35 * patch(p, 1.3 / Math.max(0.5, h * 0.4)));
             if (stain) c = mix(c, warm, stain);
-            c = mix(c, grows, moss * flat * smooth(0.35, 0.75, patch(p, 2.2 / Math.max(0.4, h * 0.5))));
+            c = mix(c, grows, moss * (0.35 * smooth(-0.1, 0.5, f.n[1]) + 0.65 * flat) * smooth(0.35, 0.75, patch(p, 2.2 / Math.max(0.4, h * 0.5))));
             c = mix(c, earth, 0.45 * low);
             return m.v(detail && !b.loose ? worn(p) : p, tone(c, light * hue * (f.edge ? 1.05 : 1) * (shut ? 0.8 : 1) * (1 - 0.18 * low)), n, 0, clamp((shut ? 0.55 : 0.95) - 0.4 * low));
           };

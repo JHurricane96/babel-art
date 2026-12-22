@@ -94,6 +94,23 @@ A kind is a function that grows wood and hangs masses on it (`Grow`), and a `Sty
 crowns and the spires, `painted-odd.ts` the umbrellas, columns, palms, giants and dead wood, `painted-forms.ts` the ways of
 growing they share. Leaves big enough to be painted by themselves (palm, fern, banana) are `Grow.frond`.
 
+### Painted shrubs and rocks (`painted-shrubs.ts`, `painted-rocks.ts`)
+
+Made the same way, one plant or rock in three versions, and named as Vista names them:
+
+- **Shrubs:** `painted-<bush>`, or `SHRUBS.hazel(seed, { detail, h, season })`: every one of `BUSH_KINDS`, and heather and
+  fern. At most 90 / 500 / 4,500 triangles (far, middle, near) for those over about 2 m, 40 / 220 / 1,500 for low ones,
+  70 / 340 / 1,900 for the big-leaved (fern, palmetto, aroid, rosette). Seeds 0 to 5 are six habits.
+- **Rocks:** `painted-<role>-<stone>`, or `ROCKS["boulder-granite"]`: six roles (`ROCK_KINDS`) in five stones
+  (`LITHOLOGIES`). At most 40 / 180 / 1,300 triangles, twice that for an erratic, two to four times for rubble, three
+  times for an outcrop. `tint` sets the stone's colour, `moss` (0 to 1) how much of it is grown over, `earth` the colour at
+  its foot. Loose rocks are single blocks whose layers show as bands; only outcrops are built bed on bed.
+- **Sink rocks** about an eighth of their height into the ground, so they lie in the turf and not on it. On a slope
+  sink them deeper, by the slope times half their width as well: stood upright on a steep side they stick out like pegs.
+- **Swap by size, not by distance alone:** near to about 24 m times the square root of the height in metres, middle to 80 m
+  times it. Beyond 130 m, things under half a metre can be left out.
+- `studio/sheet.ts` takes `shrubs`, `rocks` or any of their names, as for the trees.
+
 And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangles, detail 2 at most 2,700.
 
 | name | what | its own parameters |
