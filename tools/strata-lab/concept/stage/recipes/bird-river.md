@@ -33,5 +33,5 @@ crown is a dark slab) and none within 2.6 m of the birds' way. Fallen leaves rou
 **Cheated for the film:** the gaps the sun comes in by are drawn, not worked out from the crowns, and the crowns cast no shadow.
 The four do not look up at the birds.
 
-**What it costs live** (NVIDIA L4): 119 frames a second at 1920x1080, 79 at 2560x1440, 41 on four screens. (24 before the shafts of sun were
-drawn with 22 looks a line of sight and not 64; with the brushwork over it that does not show. The river hunt gains the same way; not timed again.)
+**What it costs live** (NVIDIA L4): 119 frames a second at 1920x1080, 79 at 2560x1440, 41 on four screens; 40 with the trees dressed and swaying, the falling leaves and the moving water. (24 before the shafts of sun were
+drawn with 22 looks a line of sight and not 64; with the brushwork over it that does not show. The river hunt gained the same way, from 22 to 35.)

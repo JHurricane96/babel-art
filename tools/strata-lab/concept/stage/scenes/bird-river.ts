@@ -5,6 +5,8 @@
 import type { Cast, Stage, V3 } from "../stage";
 import { cloths, grasses, type Tuft } from "../flow";
 import { along, flock, lifted, type Way } from "../flock";
+import { falling, litter, type Shed } from "../leaves";
+import { bush, dressed } from "../trees";
 import { MODELS } from "../../models/index";
 import type { MeshData } from "../../models/types";
 import { clamp, hex, lerp, mix, rng, smooth, tone } from "../../models/mesh";
@@ -64,6 +66,7 @@ const dyeOf = (t: Tree) => { const s = DYES[t.kind]; return s[Math.floor(n01(t.x
 const inPool = (x: number, z: number) => Math.hypot((x - POOL[0] - 0.8 * Math.sin(z * 0.9)) / 6.6, (z - POOL[1] - 0.5 * Math.sin(x * 0.7)) / 2.9);
 const y = (x: number, z: number) => {
   let g = 0.55 * (n01(x / 24, z / 24, 1) - 0.5) + 0.2 * (n01(x / 5, z / 5, 2) - 0.5) + 0.12;
+  g = Math.max(g, 0);
   g = lerp(g, -0.45, smooth(1.25, 0.6, inPool(x, z) + 0.25 * (n01(x / 1.6, z / 1.6, 3) - 0.5)));
   for (const t of NEAR) { const d = Math.hypot(x - t.x, z - t.z); if (d < 3) g += 0.3 * Math.exp(-((d / 1.2) ** 2)); }
   return g;
@@ -91,7 +94,7 @@ const WHO: { at: [number, number]; turn: number; coat: string; cloak: string; p:
   { at: [0.5, -1.0], turn: 60, coat: "#38502c", cloak: "#4c7c40", p: { head: "hood", staff: 1 } },
 ];
 /** The wind the flock brings with it. */
-const wind = (t: number) => 0.2 + 0.75 * smooth(2.8, 5.2, t) * smooth(14, 9.5, t);
+const wind = (t: number) => 0.36 + 0.6 * smooth(2.8, 5.2, t) * smooth(14, 9.5, t);
 const camera = (t: number) => {
   const up = smooth(8, 14.6, t), go = smooth(0, SECS, t), pitch = lerp(6.5, 40, up) * rad, yaw = lerp(-2, 4, smooth(1, 8, t)) * rad, at: V3 = [-0.2 + 0.5 * go, 1.5 + 0.15 * go, 0.4 - 2.2 * go];
   return { at, look: [at[0] + 20 * Math.sin(yaw) * Math.cos(pitch), at[1] + 20 * Math.sin(pitch), at[2] - 20 * Math.cos(yaw) * Math.cos(pitch)] as V3 };
@@ -118,10 +121,33 @@ function flows(s: Cast) {
       leaves.push({ at: [x, s.ground(x, z), z], t: (u - HEAD) / SPEED + 0.5 + 3 * R() ** 1.5, go: [(e.p[0] - q.p[0]) / l, 0, (e.p[2] - q.p[2]) / l], far: 2 + 7 * R(), high: 0.5 + 3.4 * R() ** 1.5, c });
     }
   }
+  // leaves that let go of the crowns, a few from every tree near enough to see, more from the birches
+  const hung: Shed[] = [], lain: { p: V3; c: V3 }[] = [], tints: Record<string, V3[]> = { birch: ["#d8c264", "#c2a640", "#e2cf78"].map(hex), oak: ["#a5652f", "#c98f3c", "#8f6a35", "#a8893c"].map(hex) };
+  for (const t of TREES) {
+    const c = tints[t.kind], d = Math.hypot(t.x, t.z);
+    if (!c || d > 75) continue;
+    for (let i = 0; i < (t.kind === "birch" ? 260 : 190) * (d < 40 ? 1 : 0.5); i++) {
+      const a = R() * 6.283, r = t.h * 0.42 * Math.sqrt(R()), up = t.h * lerp(0.36, 0.86, R());
+      hung.push({ at: [t.x + Math.cos(a) * r, up, t.z + Math.sin(a) * r], c: c[Math.floor(R() * c.length)] });
+    }
+    for (let i = 0; i < (d < 42 ? 620 : 0); i++) {
+      const a = R() * 6.283, r = t.h * 0.62 * R() ** 0.7, x = t.x + 1 + Math.cos(a) * r, z = t.z + 0.6 + Math.sin(a) * r;
+      if (s.ground(x, z) < -0.06 || Math.hypot(x, z) > 40 || z > 2) continue;
+      lain.push({ p: [x, s.ground(x, z), z], c: c[Math.floor(R() * c.length)] });
+    }
+  }
+  // (and some that lie on the pool)
+  for (let i = 0; i < 70; i++) { const a = R() * 6.283, r = Math.sqrt(R()), x = POOL[0] + 5.6 * r * Math.cos(a), z = POOL[1] + 2.3 * r * Math.sin(a); if (s.ground(x, z) < -0.12) lain.push({ p: [x, -0.075, z], c: tints.birch[i % 3] }); }
+  // how far the wind has carried things by a second of the world: its strength, summed
+  const sum = [0];
+  for (let i = 1; i <= 400; i++) sum.push(sum[i - 1] + (wind((i * 0.05) / 0.72) * 1.5 + 0.1) * 0.05);
+  const blown = (t: number) => { const u = clamp(t / 0.05, 0, 399.99), i = Math.floor(u); return lerp(sum[i], sum[i + 1], u - i); };
   return [
+    falling({ from: hung, size: 0.085, rest: { at: [-45, -85], side: 90, ground: s.ground, level: -0.08 }, blown, until: 18 }),
+    litter({ at: lain, size: 0.075 }),
     grasses(tufts, { blades: 9, seg: 3, wide: 0.3, seed: 1, thick: 0.012 }),
     flock({ way, n: 560, span: SPAN, head: HEAD, speed: SPEED, size: 0.42, back: "#5fa8d6", belly: "#cddbe0", floor: 0.35 }),
-    lifted({ leaves, size: 0.1, floor: 0 }),
+    lifted({ leaves, size: 0.085, floor: 0 }),
     cloths(WHO.map((w, i) => ({ at: [P[0] + w.at[0], y(P[0] + w.at[0], P[2] + w.at[1]) + 1.44, P[2] + w.at[1]] as V3, turn: w.turn, colour: w.cloak, long: 1.3, top: 0.46, hem: 1.2, seed: 0.2 + 0.23 * i }))),
   ];
 }
@@ -133,7 +159,7 @@ const scene: Stage = {
   sky: { top: "#86b2cc", low: "#e9efdf", glow: "#fff4cf", glowPower: 0.5 },
   ambient: { sky: "#9db6bf", ground: "#5d5a3a", power: 1.35 },
   air: { color: "#a9b38a", glow: "#ece2a4", density: 0.0095, base: 0, fall: 60, start: 9, sky: 0.02, shafts: 0.034, spread: 0.3, skyLit: 0 },
-  water: { level: -0.08, shallow: "#4a4a30", deep: "#1f2a22", ripple: 0.25, size: 34, foam: 0, river: { v: [0.05, 0.04] } },
+  water: { level: -0.08, shallow: "#4a4a30", deep: "#1f2a22", ripple: 0.35, size: 34, foam: 0, breeze: 1.25, rings: 0.34 },
   ground: { y, far: 420, grain: 0.9, colour: (x, z, h) => mix(floor(x, z), hex("#33331f"), 0.75 * smooth(0.06, -0.12, h)) },
   bloom: 1,
   ao: 1,
@@ -142,7 +168,8 @@ const scene: Stage = {
     for (const t of TREES) {
       const d = Math.hypot(t.x, t.z), parts = [MODELS[`painted-${t.kind}`](t.seed, { h: t.h, detail: d < 42 ? 2 : d < 110 ? 1 : 0 })].flat(), dye = dyeOf(t);
       // (the crowns cast no shadow: the gaps in them are the sun's, above)
-      for (const m of parts) s.add(dyed(m, dye), { at: [t.x, y(t.x, t.z) - 0.15, t.z], lean: t.lean, shadow: m.kind !== "foliage", tag: "trees" });
+      const lush = dressed(parts.map((m) => dyed(m, dye)), { seed: t.seed + 1, dist: d, spice: t.kind === "birch" ? ["#e6cf6a", "#c98f3c"] : t.kind === "pine" || t.kind === "spruce" ? ["#7f9258"] : ["#c98f3c", "#a5552c", "#c2a640"], ivy: t.kind === "oak" && d < 45 ? 3 + 5 * n01(t.x, t.z, 64) : 0 });
+      for (const m of lush) s.add(m, { at: [t.x, y(t.x, t.z) - 0.15, t.z], lean: t.lean, shadow: m.kind !== "foliage" && t.x > -19, tree: { moss: t.kind === "birch" ? 0.35 : 0.85 }, tag: "trees" });
     }
     const R = rng(3);
     s.model("log", 4, { length: 5, girth: 0.3, detail: 1 }, { x: -15.5, z: -33, turn: 110, tag: "log" });
@@ -153,9 +180,21 @@ const scene: Stage = {
       s.model("fern", i, { size: 0.4 + 0.35 * R(), season: 0.35 + 0.6 * R(), detail: z > -20 ? 2 : 1 }, { x, z, turn: R() * 360, tag: "ferns" });
       n++;
     }
-    WHO.forEach((w, i) => s.model("walker", 1 + i, { detail: 2, gait: "stand", cloak: 0, pack: 1, lantern: 0, scarf: 0, coat: w.coat, ...w.p }, { x: P[0] + w.at[0], z: P[2] + w.at[1], turn: w.turn, tag: "party" }));
+    // bushes, low and few, between the trees farther back
+    for (let i = 0, n = 0; i < 4000 && n < 22; i++) {
+      const x = lerp(-34, 34, R()), z = lerp(-21, -62, R());
+      if (n01(x / 9, z / 9, 72) < 0.52 || offWay(x, z) < 1.2 || Math.hypot(x - P[0], z - P[2]) < 7 || TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 2)) continue;
+      const d = Math.hypot(x, z);
+      for (const m of bush(i, 1.6 + 1.6 * R(), [["#3f5228", "#66783a", "#8f9648"], ["#5a4426", "#94602c", "#c08a3c"], ["#4a5a2c", "#8a8a38", "#c2ae50"]][Math.floor(R() * 3)], d)) s.add(m, { at: [x, y(x, z) - 0.1, z], turn: R() * 360, tag: "bushes" });
+      n++;
+    }
   },
   flows,
+  moving(s, t) {
+    // the four: their heads go up after the birds
+    const up = smooth(4.4, 7.6, t / 0.72);
+    WHO.forEach((w, i) => s.model("walker", 1 + i, { detail: 1, gait: "stand", cloak: 0, pack: 1, lantern: 0, scarf: 0, coat: w.coat, look: 0.9 * smooth(0.12 * i, 0.55 + 0.12 * i, up), ...w.p }, { x: P[0] + w.at[0], z: P[2] + w.at[1], turn: w.turn, tag: "party" }));
+  },
   film: { secs: SECS, camera, clock, wind, blow: [0.8, 0.35] },
 };
 export default scene;

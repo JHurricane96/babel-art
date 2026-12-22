@@ -62,7 +62,7 @@ A city under a floating rock is drawn (`scenes/city.ts`): an interesting idea, b
 one can walk inside, so a street in it is drawn too (`scenes/city-street.ts`).
 
 **The style is painted** (the owner, 2026-12-22, on the thunderstorm film, `scenes/storm.ts`: "looks great"). They asked for smears on
-what moves, like watercolour and a little surreal: made in two strengths, waiting for which. Painted also runs live
+what moves, like watercolour and a little surreal, and chose: what runs is pulled out of shape and its ends run wet. Painted also runs live
 ([numbers](strata-concept-art.md)). Films are made on a machine with a graphics card in the owner's Google Cloud
 ([how](../tools/render-machine/README.md)).
 
