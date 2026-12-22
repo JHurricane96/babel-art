@@ -86,10 +86,10 @@ const server = createServer(async (q, r) => {
         n = Math.round(Number(opt("secs", info.secs)) * fps);
         const a = Math.round((j * n) / jobs),
           b = Math.round(((+j + 1) * n) / jobs);
-        // Each job but the first starts four frames early, so that its steadying has settled.
+        // Each job but the first starts some frames early, until its steadying has settled: the joins would show.
         if (a === b) over[j].resolve();
         else reel(j, a);
-        return r.end(JSON.stringify(a === b ? null : [a, b, +j ? Math.min(4, a) : 0, fps, from]));
+        return r.end(JSON.stringify(a === b ? null : [a, b, +j && steady > 0 ? Math.min(a, Math.ceil(Math.log(0.04) / Math.log(steady))) : 0, fps, from]));
       } else if (what === "done") {
         const got = JSON.parse(body);
         flick.push(...got.flicker);
