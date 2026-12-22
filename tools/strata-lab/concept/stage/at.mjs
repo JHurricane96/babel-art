@@ -1,5 +1,5 @@
 // Single moments of a scene's film, without filming it all: to look at a composition while working on it.
-//   node at.mjs SCENE.ts OUT T1,T2,... [--look=paint] [--w=960] [--h=540] [--smear=0] [--deform=0] [--view=NAME]      writes OUT-T1.png ...
+//   node at.mjs SCENE.ts OUT T1,T2,... [--look=paint] [--w=960] [--h=540] [--smear=0] [--deform=0.85] [--view=NAME]      writes OUT-T1.png ...
 // About 25 s for the first here (no graphics card) and 6 to 12 for each more. With --smear the frames before are drawn
 // too, for the paint they leave (much slower: do that on the drawing machine).
 import { build } from "esbuild";
@@ -13,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
   opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
   [scene, out, times] = args.filter((a) => !a.startsWith("--")),
-  [w, h, smear, deform] = [["w", 960], ["h", 540], ["smear", 0], ["deform", 0]].map(([k, d]) => Number(opt(k, d))),
+  [w, h, smear, deform] = [["w", 960], ["h", 540], ["smear", 0], ["deform", args.includes("--look=paint") || !args.some((a) => a.startsWith("--look=")) ? 0.85 : 0]].map(([k, d]) => Number(opt(k, d))),
   look = opt("look", "paint"),
   S = (f) => JSON.stringify(join(HERE, f)),
   js = (await build({ stdin: { contents: `import { openStage, SETS } from ${S("stage.ts")}; import { Styler } from ${S("looks.ts")}; import { AIR } from ${S("wind.ts")}; import s0 from ${JSON.stringify(resolve(scene))}; AIR.deform.value = ${deform};

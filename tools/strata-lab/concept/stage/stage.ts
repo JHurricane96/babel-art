@@ -40,8 +40,9 @@ export interface Stage {
     patches?: { size: number; cover: number; speed: number; clear?: V3; seed?: number };
     /** Sun let in through gaps in walls that are not built (a gorge's): it reaches only these places, up to 6, given where
      * they lie at height 0 (middle x and z, half sizes along and across, degrees turned, how soft the edge is in metres),
-     * and slants up from there toward the sun. `rest`: how much gets in elsewhere (0). */
-    gates?: { at: [number, number, number, number, number, number][]; rest?: number } };
+     * and slants up from there toward the sun. `rest`: how much gets in elsewhere (0).
+     * `above`: between these two heights it is let in everywhere (the crowns of a wood are in the sun, its floor is not). */
+    gates?: { at: [number, number, number, number, number, number][]; rest?: number; above?: [number, number] } };
   sky: { top: string; low: string; glow?: string; glowPower?: number; clouds?: number; cloudColor?: string; cloudShade?: string; stars?: number; /** Heaped clouds standing on the horizon: how high they reach (0.5 is about 30 degrees). */ heaps?: number; /** Which stretch of heaps (any number). */ heapsAt?: number; /** A thunderstorm (storm.ts). */ storm?: Storm };
   ambient: { sky: string; ground: string; power: number };
   /** `density` per metre at height `base`, falling by e every `fall` metres up; `glow`, its colour
@@ -73,7 +74,7 @@ export interface Stage {
   flash?: { at: (t: number) => number; az: number; el: number; color: string; power: number; /** Where in the storm (km from the camera). */ inside?: (t: number) => V3 };
   /** A film of it: how long, where the camera is at `t` seconds, and how hard the wind blows (0 to 1). The
    * land is made for where the camera starts, so it may walk some metres, not leave. */
-  film?: { secs: number; /** Slow motion: what second it is for all that moves (not the camera), `t` seconds into the film. */ clock?: (t: number) => number; camera: (t: number) => { at: V3; look: V3 }; wind?: number; /** Which way it blows (x, z; +x and a little +z if not given). */ blow?: [number, number] };
+  film?: { secs: number; /** Slow motion: what second it is for all that moves (not the camera), `t` seconds into the film. */ clock?: (t: number) => number; camera: (t: number) => { at: V3; look: V3 }; /** (Or by the second.) */ wind?: number | ((t: number) => number); /** Which way it blows (x, z; +x and a little +z if not given). */ blow?: [number, number] };
 }
 
 const deg = Math.PI / 180;
@@ -248,11 +249,11 @@ float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a 
 /** Sun through passing clouds, on any of three's Lambert materials (`sun.patches`). */
 const SKYLIGHT = { clouds: { value: new THREE.Vector4() }, clear: { value: new THREE.Vector4() } };
 /** The gaps the sun comes in by (`sun.gates`). */
-const GATES = { gateA: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, gateB: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, gateN: { value: 0 }, gateRest: { value: 0 }, gateSun: { value: new THREE.Vector2() } };
-export const GATE = `uniform vec4 gateA[6], gateB[6]; uniform int gateN; uniform float gateRest; uniform vec2 gateSun;
+const GATES = { gateA: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, gateB: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, gateN: { value: 0 }, gateRest: { value: 0 }, gateTop: { value: new THREE.Vector2(1e5, 2e5) }, gateSun: { value: new THREE.Vector2() } };
+export const GATE = `uniform vec4 gateA[6], gateB[6]; uniform int gateN; uniform float gateRest; uniform vec2 gateSun, gateTop;
 float gateAt(vec3 p){ if (gateN == 0) return 1.0; vec2 q = p.xz - gateSun * p.y; q += 0.9 * vec2(sin(q.y * 0.9 + 0.6 * q.x), sin(q.x * 0.7 - 0.4 * q.y)) + 0.35 * vec2(sin(q.y * 2.7), sin(q.x * 3.1)); float m = 0.0;
   for (int i = 0; i < gateN; i++) { vec2 d = q - gateA[i].xy; d = abs(vec2(d.x * gateB[i].x + d.y * gateB[i].y, d.y * gateB[i].x - d.x * gateB[i].y)) - gateA[i].zw; m = max(m, 1.0 - smoothstep(-gateB[i].z, gateB[i].z, max(d.x, d.y))); }
-  return mix(gateRest, 1.0, m); }`;
+  return mix(gateRest, 1.0, max(m, smoothstep(gateTop.x, gateTop.y, p.y))); }`;
 const PATCH = `uniform vec4 clouds, clear; ${GATE}
 float sunAt(vec2 p){ if (clouds.x <= 0.0) return 1.0; vec2 q = (p - blow * windT * clouds.z) / clouds.x; float c = 0.64 * vn3(vec3(q, clouds.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, clouds.w + 4.0 + windT * 0.02));
   c += clear.w * exp(-dot(p - clear.xy, p - clear.xy) / (clear.z * clear.z)); return mix(0.05, 1.0, smoothstep(clouds.y - 0.07, clouds.y + 0.09, c)); }`;
@@ -569,6 +570,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   const gt = s.sun.gates;
   GATES.gateN.value = gt?.at.length ?? 0;
   GATES.gateRest.value = gt?.rest ?? 0;
+  GATES.gateTop.value.set(...(gt?.above ?? [1e5, 2e5]));
   GATES.gateSun.value.set(sunDir.x / sunDir.y, sunDir.z / sunDir.y);
   gt?.at.forEach(([x, z, a, b, turn, soft], i) => (GATES.gateA.value[i].set(x, z, a, b), GATES.gateB.value[i].set(Math.cos(turn * deg), Math.sin(turn * deg), soft, 0)));
   if (s.film?.blow) AIR.blow.value.set(...s.film.blow).normalize();
@@ -627,7 +629,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
     AIR.pace.value = ago > 0 ? back / ago : 1;
     AIR.windT.value = t;
     AIR.wasT.value = t - back;
-    AIR.gust.value = s.film?.wind ?? 0;
+    AIR.gust.value = typeof s.film?.wind === "function" ? s.film.wind(now) : (s.film?.wind ?? 0);
     EYE.value.copy(cam.position);
     for (const l of live) l.tick?.(t, back, cam.position);
     const f = s.flash?.at(t) ?? 0;
@@ -779,7 +781,8 @@ function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, l
       vec3 fog = mix(ac, ag, 0.75 * pow(mu, focus) + 0.15 * mu);
       c = mix(fog, c, exp(-min(od, 30.0)));
       if (k > 0.0) {
-        float lit = 0.0, ml = min(len, far * 1.3); const int N = 64;
+        // (through gaps, whose shafts are broad, fewer looks do: the brushes smooth out what is left)
+        float lit = 0.0, ml = min(len, far * 1.3); const int N = ${s.sun.gates ? 22 : 64};
         for (int i = 0; i < N; i++) {
           float t = (float(i) + jit) / float(N); t = t * t * ml; vec3 w = eye + ray * t;
           vec4 q = shM * vec4(w, 1.0); vec3 u = q.xyz / q.w;
