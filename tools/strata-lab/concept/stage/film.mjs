@@ -1,8 +1,9 @@
 // Film a stage scene (README.md): its walkers walk, its water runs, its leaves blow, its camera goes along `film.camera`.
 //
 //   node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 [--look=clean|ink|paint] [--w=1280] [--h=720] [--fps=24]
-//     [--from=0] [--secs=] [--steady=0.75] [--smear=0] [--jobs=] [--draft] [--view=NAME] [--cpu-video]
+//     [--from=0] [--secs=] [--steady=0.75] [--smear=0] [--deform=0] [--jobs=] [--draft] [--view=NAME] [--cpu-video]
 //
+// --deform=1 or 2: what runs is itself pulled out of shape by its speed, and leaves nothing behind (flow.ts, PULLED).
 // --smear=1 or 2, for the painted look: what runs or streams (flow.ts) leaves wet paint behind it, a little or a lot.
 // It prints how much the picture flickers: how far, of 255, each frame differs from the last one once the
 // camera's own movement is taken out (as drawn, then steadied). --draft draws at the picture's size, not twice it.
@@ -28,12 +29,12 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
   [scene, out] = args.filter((a) => !a.startsWith("--")),
   look = opt("look", "clean"),
-  [w, h, fps, from, steady, smear, jobs] = [["w", 1280], ["h", 720], ["fps", 24], ["from", 0], ["steady", 0.75], ["smear", 0], ["jobs", card ? Math.max(1, availableParallelism() - 1) : Math.max(2, Math.floor(availableParallelism() / 4))]].map(([k, d]) => Number(opt(k, d))),
+  [w, h, fps, from, steady, smear, deform, jobs] = [["w", 1280], ["h", 720], ["fps", 24], ["from", 0], ["steady", 0.75], ["smear", 0], ["deform", 0], ["jobs", card ? Math.max(1, availableParallelism() - 1) : Math.max(2, Math.floor(availableParallelism() / 4))]].map(([k, d]) => Number(opt(k, d))),
   ss = args.includes("--draft") ? 1 : 2;
 if (!scene || !out) throw new Error("film.mjs SCENE.ts OUT.mp4 [--look=] [--w=] [--h=] [--fps=] [--secs=]");
 const t0 = Date.now(),
   since = () => ((Date.now() - t0) / 1000).toFixed(1),
-  entry = `import { openFilm } from ${JSON.stringify(join(HERE, "stage.ts"))}; import s from ${JSON.stringify(resolve(scene))}; window.film = openFilm(typeof s === "function" ? s(${JSON.stringify(opt("view", ""))}) : s, ${w}, ${h}, ${ss}, ${JSON.stringify(look)}, ${steady}, ${smear});`,
+  entry = `import { openFilm } from ${JSON.stringify(join(HERE, "stage.ts"))}; import { AIR } from ${JSON.stringify(join(HERE, "wind.ts"))}; import s from ${JSON.stringify(resolve(scene))}; AIR.deform.value = ${deform}; window.film = openFilm(typeof s === "function" ? s(${JSON.stringify(opt("view", ""))}) : s, ${w}, ${h}, ${ss}, ${JSON.stringify(look)}, ${steady}, ${smear});`,
   js = (await build({ stdin: { contents: entry, resolveDir: HERE, loader: "ts" }, bundle: true, format: "iife", write: false, target: "es2022", logLevel: "error" })).outputFiles[0].text,
   html = `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c"></canvas><script>
     const tell = (to, x) => fetch(location.pathname + to, { method: "POST", body: typeof x === "string" ? x : JSON.stringify(x) });

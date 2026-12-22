@@ -1,5 +1,5 @@
 // How fast a scene draws live, in each style, at one screen's pixels and at four:
-//   VISTA_GL=egl node live.mjs SCENE.ts [--looks=clean,ink,paint] [--scale=1] [--smear=0] [--ms=700] [--view=NAME]
+//   VISTA_GL=egl node live.mjs SCENE.ts [--looks=clean,ink,paint] [--scale=1] [--smear=0] [--deform=0] [--ms=700] [--view=NAME]
 // Each frame is drawn anew, shadows too, at one sample a pixel (films take four). Prints the time of a
 // frame, and what is saved by leaving out the style, the shadows, or the shade and shafts of light.
 import { build } from "esbuild";
@@ -15,7 +15,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   scene = args.find((a) => !a.startsWith("--")),
   scale = Number(opt("scale", 1)),
   dir = mkdtempSync(join(tmpdir(), "live-")),
-  js = (await build({ stdin: { contents: `import { openLive } from ${JSON.stringify(join(HERE, "stage.ts"))}; import s from ${JSON.stringify(resolve(scene))}; window.live = openLive(typeof s === "function" ? s(${JSON.stringify(opt("view", ""))}) : s, location.hash.slice(1), 0.75, ${Number(opt("smear", 0))});`, resolveDir: HERE, loader: "ts" }, bundle: true, format: "iife", write: false, target: "es2022", logLevel: "error" })).outputFiles[0].text;
+  js = (await build({ stdin: { contents: `import { openLive } from ${JSON.stringify(join(HERE, "stage.ts"))}; import { AIR } from ${JSON.stringify(join(HERE, "wind.ts"))}; import s from ${JSON.stringify(resolve(scene))}; AIR.deform.value = ${Number(opt("deform", 0))}; window.live = openLive(typeof s === "function" ? s(${JSON.stringify(opt("view", ""))}) : s, location.hash.slice(1), 0.75, ${Number(opt("smear", 0))});`, resolveDir: HERE, loader: "ts" }, bundle: true, format: "iife", write: false, target: "es2022", logLevel: "error" })).outputFiles[0].text;
 writeFileSync(join(dir, "page.html"), `<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas><script>${js}</script>`);
 const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH);
 try {
