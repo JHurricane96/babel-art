@@ -247,10 +247,13 @@ function palette(lab: Float32Array, n: number) {
     const s = new Float64Array(n * 4);
     for (let j = 0; j < N; j += step) {
       const k = nearest(lab, j * 3, c);
-      for (let e = 0; e < 3; e++) s[k * 4 + e] += lab[j * 3 + e];
-      s[k * 4 + 3]++;
+      // a bright cloak counts for more than its few pixels, or it goes the colour of the wall behind
+      const w = 0.12 + 14 * (lab[j * 3 + 1] ** 2 + lab[j * 3 + 2] ** 2);
+      for (let e = 0; e < 3; e++) s[k * 4 + e] += w * lab[j * 3 + e];
+      s[k * 4 + 3] += w;
     }
-    for (let i = 0; i < n; i++) if (s[i * 4 + 3]) for (let e = 0; e < 3; e++) c[i * 3 + e] = s[i * 4 + e] / s[i * 4 + 3];
+    // the first few, the furthest apart of all, stay as found: a yellow cloak among ochre walls
+    for (let i = 24; i < n; i++) if (s[i * 4 + 3]) for (let e = 0; e < 3; e++) c[i * 3 + e] = s[i * 4 + e] / s[i * 4 + 3];
   }
   return c;
 }
@@ -281,6 +284,8 @@ const unlab = (L: number, a: number, b: number) => {
   return [4.0767 * l - 3.3077 * m + 0.231 * s, -1.2685 * l + 2.6098 * m - 0.3413 * s, -0.0042 * l - 0.7034 * m + 1.7076 * s].map((v) => Math.round(255 * Math.min(1, toS(v))));
 };
 
+/** How much more a change of hue counts than one of lightness, when colours are matched. */
+const HUE = 1.7;
 /** `img` is already small here: `W` x `H` big pixels, blown up to w x h. */
 function pixel(x: Scene, st: Steps, w: number, h: number, colours = 56) {
   const { renderer, W, H } = x,
@@ -299,9 +304,12 @@ function pixel(x: Scene, st: Steps, w: number, h: number, colours = 56) {
   const px = new Uint8Array(W * H * 4),
     lab = new Float32Array(W * H * 3);
   renderer.readRenderTargetPixels(o, 0, 0, W, H, px);
-  for (let i = 0; i < W * H; i++) lab.set(oklab(toLin(px[i * 4] / 255), toLin(px[i * 4 + 1] / 255), toLin(px[i * 4 + 2] / 255)), i * 3);
+  for (let i = 0; i < W * H; i++) {
+    const [L, a, b] = oklab(toLin(px[i * 4] / 255), toLin(px[i * 4 + 1] / 255), toLin(px[i * 4 + 2] / 255));
+    lab.set([L, a * HUE, b * HUE], i * 3);
+  }
   const pal = palette(lab, colours),
-    rgb = Array.from({ length: colours }, (_, i) => unlab(pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2])),
+    rgb = Array.from({ length: colours }, (_, i) => unlab(pal[i * 3], pal[i * 3 + 1] / HUE, pal[i * 3 + 2] / HUE)),
     small = document.createElement("canvas"),
     big = document.createElement("canvas"),
     B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
