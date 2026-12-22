@@ -12,6 +12,7 @@ import { townhouse } from "./town";
 import { fountain, handcart, lamp, pots, stall } from "./street";
 import { barrel, crates, creels, jetty, netrack, washing } from "./quay";
 import { walker } from "./people";
+import { PAINTED } from "./painted-kinds";
 import { ancientOak, beech, maple, oak, pine, poplar, rowan, willow } from "./crown";
 
 export type { MeshData, MeshKind, Model, Params } from "./types";
@@ -63,7 +64,10 @@ export const MODELS: Record<string, Model> = {
   barrel,
   creels,
   walker,
+  // the painted trees, as `painted-oak` and so on (README: Painted trees)
+  ...Object.fromEntries(Object.entries(PAINTED).map(([name, model]) => [`painted-${name}`, model])),
 };
+export { PAINTED };
 
 /** The living trees among them, for a rig that wants to scatter a wood. */
 export const TREES = ["spruce", "fir", "birch", "alder", "oak", "maple", "beech", "willow", "poplar", "rowan", "pine", "larch"];
