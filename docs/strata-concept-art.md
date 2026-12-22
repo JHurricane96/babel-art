@@ -213,8 +213,8 @@ The stage replaced the rig for one-off pictures (the rig still shows real land).
 out of the water. The houses are lashed to the bones and joined by rope bridges, the boats come home up
 the middle, and one of the living giants leaps out at sea, framed by the bones. It has its own light (a
 clear, windy morning): the owner likes the foggy strider's mood but does not want it used everywhere.
-Not yet seen by the owner. The houses and boats are the lead's (`harbour.ts`); the artist's may replace
-them. What it would ask of the simulator: a wonder placed first and a settlement grown on it by rule
+The owner has it; no word yet. The artist's models are the near house, the stone houses on the cliff, the
+moored boats and the far sails; the cabins on the bones and the two near sails are built in `harbour.ts`. What it would ask of the simulator: a wonder placed first and a settlement grown on it by rule
 (decks at the bones, bridges between decks, houses on ledges), and boats and birds that keep a day.
 
 ## Questions put to the owner (answered above)

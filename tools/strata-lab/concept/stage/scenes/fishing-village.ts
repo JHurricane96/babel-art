@@ -4,8 +4,9 @@ import type { Cast, Stage, V3 } from "../stage";
 import { grass } from "../kit";
 import { Mesh, add, along, at as limbAt, clamp, hex, lerp, mix, mul, norm, rng, smooth, tone, tube } from "../../models/mesh";
 import type { Limb } from "../../models/mesh";
+import { flues } from "../../models/house";
 import { ropeBridge } from "../places";
-import { SILVER, Yard, block, dolphin, giant, gull, perched, splash, type Cabin } from "../harbour";
+import { SILVER, Yard, block, dolphin, frame, giant, gull, perched, splash, type Cabin } from "../harbour";
 import { vnoise } from "../../../vista/common";
 
 const n01 = (x: number, z: number, k: number) => vnoise(x + 1000, z + 1000, k),
@@ -174,7 +175,7 @@ export function build(s: Cast) {
   };
   const folk = (x: number, h: number, z: number, turn: number, o: Record<string, unknown> = {}) => {
     const k = R();
-    s.model("walker", Math.floor(R() * 999), { gait: "stand", phase: R(), cloak: 0, pack: 0, staff: 0, lantern: 0, head: R() < 0.6 ? "hat" : "hood", coat: ["#a8432e", "#35607c", "#d9a63c", "#5a6e44", "#c9bda0", "#6a4a5c", "#3f7f7c"][Math.floor(k * 7)], ...o }, { x, z, y: h, turn, scale: 1.12, tag: "people" });
+    s.model("walker", Math.floor(R() * 999), { gait: "stand", phase: R(), cloak: 0, pack: 0, staff: 0, lantern: 0, head: R() < 0.6 ? "hat" : "hood", coat: ["#a8432e", "#35607c", "#d9a63c", "#5a6e44", "#8a6440", "#6a4a5c", "#3f7f7c"][Math.floor(k * 7)], ...o }, { x, z, y: h, turn, scale: 1.12, tag: "people" });
   };
 
   // ---- On the bones: decks round them, hung with ropes from higher up, a cabin or two on each.
@@ -196,7 +197,10 @@ export function build(s: Cast) {
     return { f, c };
   };
   // near left: roof and washing below the eye
-  const A = perch(0, 2.7, 7.6, 7.4, -1.2, { posts: true, hz: -0.4, hx: -1.6, k: 1.05, turn: 24, rails: "flr", house: { w: 5.4, d: 4.4, h: 2.7, rise: 2.5, gable: false, wall: WALLS[0], roof: ROOFS[0], door: "#a83f2c", chimney: [0.5, -0.5], detail: 2, fine: true } });
+  const At = -66,
+    A = frame([RIBS[0].limb.p[0][0] - 5.1, 2.5, 7.4], At + 90),
+    bed = y(A.o[0], A.o[2]) - 0.3;
+  s.model("house", 5, { shape: "stilt", stilts: 2.5 - bed, detail: 2, roof: "shingle" }, { x: A.o[0], z: A.o[2], y: bed, turn: At, tint: "#e2e6fa", tag: "near house" });
   const B = perch(1, 6.2, 6.4, 6, 2.2, { house: { w: 3.8, d: 3.8, h: 3.4, rise: 2.4, gable: true, wall: WALLS[3], roof: ROOFS[1], chimney: undefined, detail: 2 } });
   const C = perch(3, 8.8, 7, 6, 2, { house: { w: 4, d: 4.2, h: 4.4, rise: 2.6, wall: WALLS[4], roof: ROOFS[0], chimney: [0.2, -0.3], detail: 2 } });
   const D = perch(5, 5.4, 7, 7, 1.8, { house: { w: 4.4, d: 4.4, h: 3, rise: 2.2, gable: true, wall: WALLS[1], roof: ROOFS[2] } });
@@ -232,17 +236,26 @@ export function build(s: Cast) {
   });
 
   // ---- On the cliff: cabins along its ledges, facing the sea.
-  for (const [inland, n, h0] of [[3.4, 7, 1], [8.7, 9, 1], [16, 8, 1], [24.2, 7, 1]] as const)
+  for (const [inland, n] of [[3.4, 6], [8.7, 8], [16, 7], [24.2, 6]] as const)
     for (let i = 0; i < n; i++) {
       const z = 14 - (i + 0.25 + 0.5 * R()) * (inland < 5 ? 13 : 11.5) - inland * 0.3,
         x0 = shoreX(z) - inland;
       let best = x0, b = 9;
       for (let q = -2; q <= 2; q += 0.5) if (slopeAt(x0 + q, z) < b) { b = slopeAt(x0 + q, z); best = x0 + q; }
       if (b > 1.1) continue;
-      const g = Math.max(y(best + 2, z), y(best - 1.5, z), y(best, z)) + 0.15,
-        t = 90 + 40 * (R() - 0.5);
-      Y.deck([best, g, z], t, 5.6, 5.4, { rails: "f", bed: y });
-      cabin([best - 0.4, g, z], t, 0.9 * h0);
+      const k = 0.78 + 0.14 * R(),
+        g = Math.min(y(best + 3 * k, z - 2), y(best + 3 * k, z + 2), y(best + 2 * k, z)) - 0.1,
+        d = s.dist(best, z),
+        shape = ["cottage", "netloft", "cottage", "inn", "netloft"][(i + Math.round(inland)) % 5],
+        turn = 26 * (R() - 0.5),
+        params = { shape, detail: d < 45 ? 2 : 1 },
+        seed = Math.floor(R() * 900);
+      s.model("house", seed, params, { x: best, z, y: g, turn, scale: k, tag: "stone houses" });
+      if (R() < 0.7) for (const [fx, fy, fz] of flues(seed, params).slice(0, 1)) {
+        const c = Math.cos((turn * Math.PI) / 180), q = Math.sin((turn * Math.PI) / 180);
+        smoke.push([best + k * (fx * c + fz * q), g + k * fy, z + k * (fz * c - fx * q)]);
+      }
+      if (R() < 0.5) s.model(R() < 0.5 ? "washing" : "netrack", seed, { long: 4, detail: 1 }, { x: best + 2.6, z: z + 5.4, turn: 90, tag: "nets and washing" });
       if (R() < 0.6) folk(best + 2.2, g, z + 1.6 * (R() - 0.5), 360 * R(), { gait: R() < 0.4 ? "walk" : "stand" });
     }
   // stairs up from ledge to ledge
@@ -264,7 +277,7 @@ export function build(s: Cast) {
       k = R();
     if (k < 0.45) Y.basket([x, 1.25, z], 0.32, 16);
     else if (k < 0.8) Y.crate([x, 1.25, z], 90 * R(), [0.8, 0.42, 0.55], 12);
-    else Y.barrel([x, 1.25, z]);
+    else s.model(k < 0.9 ? "creels" : "barrel", i, { n: k < 0.9 ? 4 : 2, detail: 1 }, { x, z, y: 1.26, turn: 360 * k, tag: "quay" });
   }
   for (let i = 0; i < 9; i++) folk(jx + 1.5 + 14.5 * ((i + R() * 0.7) / 9), 1.25, -11 + 2 * (R() - 0.5), 360 * R(), { gait: i % 3 ? "stand" : "walk" });
   Y.rack([jx - 1.5, y(jx - 1.5, -4) + 0.05, -4], 75, 3.4);
@@ -276,13 +289,21 @@ export function build(s: Cast) {
     [axis(-11) + 5.2, -11, -72, 9.4, "#2f5f6c", "#e8dfc8", "#b8472c", "#c4532f"],
     [axis(-36) - 6.5, -36, -96, 8.4, "#8c3f30", "#e8dfc8", "#e9dcbc", "#e9dcbc"],
     [axis(-58) + 5, -58, -74, 8.8, "#d8cdb4", "#a83f2c", "#d99a3a", "#e6ae4c"],
-    [30, -92, -76, 9, "#3f5a44", "#e8dfc8", "#4f8790", "#e9dcbc"],
-    [-14, -122, -100, 9, "#6a4a3c", "#e8dfc8", "#b8472c", "#b8472c"],
+    [30, -92, -40, 9, "#3f5a44", "#e8dfc8", "#4f8790", "#e9dcbc"],
+    [-14, -122, -128, 9, "#6a4a3c", "#e8dfc8", "#b8472c", "#b8472c"],
     [46, -140, -76, 9, "#2f5f6c", "#e8dfc8", "#e9dcbc", "#c8532e"],
-    [24, -168, -82, 10, "#444c54", "#e8dfc8", "#d99a3a", "#d99a3a"],
-    [78, -112, -70, 9, "#8c3f30", "#e8dfc8", "#e9dcbc", "#4f8790"],
+    [24, -168, -44, 10, "#444c54", "#e8dfc8", "#d99a3a", "#d99a3a"],
+    [78, -112, -38, 9, "#8c3f30", "#e8dfc8", "#e9dcbc", "#4f8790"],
   ];
   fleet.forEach(([x, z, turn, L, hull, stripe, sail, sail2], i) => {
+    if (i > 2 && i !== 5) {
+      const go = frame([x, 0, z], turn).x;
+      s.model("boat", 10 + i, { kind: "lugger", sail: "set", detail: 1 }, { x, z, y: -0.6, turn, lean: [4, 0], tag: "luggers" });
+      Y.foam(along([x, 0.05, z], go, 4.9), go, 17, 1.5, 0.7);
+      folk(x - 3.2 * go[0], 0.35, z - 3.2 * go[2], turn, { gait: "sit" });
+      folk(x + 2.6 * go[0], 0.3, z + 2.6 * go[2], turn + 30);
+      return;
+    }
     const b = Y.boat({ at: [x, 0.05, z], turn, L, hull, stripe, sail, sail2, set: 1, roll: 4 * (R() - 0.5) + 3, detail: i < 3 ? 2 : 1, nets: i < 3, emblem: i === 0 ? "#efe4c8" : undefined });
     const go = b.dir(1, 0, 0);
     Y.foam(b.at(L * 0.5, 0, 0), go, L * 1.9, L * 0.17, i < 3 ? 1.6 : 0.7);
@@ -291,10 +312,8 @@ export function build(s: Cast) {
       folk(p[0], p[1], p[2], gait === "sit" ? turn : turn + 50 * (R() - 0.5), { gait });
     }
   });
-  for (const [x, z, t, L, h] of [[jx + 19, -10, 80, 5.4, "#4f8790"], [jx + 11, -14.4, 8, 5, "#c99a44"], [jx + 6.2, -14, -6, 4.6, "#a83f2c"], [axis(6) + 6.5, 4, 100, 5, "#e2d8c2"], [axis(-24) + 9.5, -25, 70, 5.4, "#8c3f30"], [axis(2) - 7.5, 2.5, 62, 4.8, "#3f5a44"]] as [number, number, number, number, string][]) {
-    const b = Y.boat({ at: [x, 0.03, z], turn: t, L, hull: h, roll: 4 * (R() - 0.5), detail: 2, nets: R() < 0.5 });
-    for (const e of [0.25, 0.42]) Y.oar(b.on(-0.42 * L, L * 0.13, e - 0.5), b.on(0.3 * L, L * 0.12, e * 0.6));
-  }
+  for (const [x, z, t, kind, k] of [[jx + 19, -10, 80, "skiff", 1.2], [jx + 11, -14.4, 8, "skiff", 1.1], [jx + 6.2, -14, -6, "punt", 0.9], [axis(6) + 6.5, 4, 100, "skiff", 1.2], [axis(-24) + 9.5, -25, 70, "punt", 1], [axis(2) - 7.5, 2.5, 62, "punt", 1]] as [number, number, number, string, number][])
+    s.model("boat", Math.round(x * 7 + z * 13 + 900), { kind, detail: 2 }, { x, z, y: kind === "punt" ? -0.15 : -0.22, turn: t, scale: k, lean: [3 * (R() - 0.5), 0], tag: "moored boats" });
 
   // ---- Close by: the deck where the nets are mended.
   const N = Y.deck([3.7, 5.7, 19.4], -8, 5, 4.4, { rails: "br", bed: y, fine: true });
@@ -312,7 +331,7 @@ export function build(s: Cast) {
 
   // ---- Washing, pennants, lamps, floats.
   const cloth = ["#e9e2d0", "#c8532e", "#e9e2d0", "#4f8790", "#d9a63c", "#e9e2d0", "#a8432e", "#7fa0a4", "#e9e2d0"];
-  Y.washing(A.f.at(3.6, 2.6, -3.4), I.f.at(-2.6, 0.4, 2.6), 0.8, cloth, 0.6);
+  Y.washing(A.at(3.4, 3.2, -3.0), I.f.at(-2.6, 0.4, 2.6), 0.8, cloth, 0.6);
   Y.washing(B.f.at(-3, 2.3, 2.8), B.f.at(3, 2.3, 2.8), 0.15, cloth.slice(0, 6), 0.55);
   Y.washing(D.f.at(-3.3, 2.4, 3.3), D.f.at(3.3, 2.4, 3.3), 0.2, cloth.slice(2, 8), 0.55);
   Y.washing(I.f.at(2.9, 1.1, 2.7), H.f.at(-2.4, -0.7, 2.3), 0.5, cloth, 0.55);
@@ -326,20 +345,18 @@ export function build(s: Cast) {
     Y.pennant(e.p, lerp(3, 5.5, R()), 0.55, ["#c8532e", "#e9dcbc", "#d99a3a", "#4f8790"][i % 4]);
     if (i % 3 === 0) Y.pennant(t.p, 3, 0.4, "#c8532e");
   });
-  for (const q of [A, B, C, D, F]) {
-    if (q === A) continue;
+  for (const q of [B, C, D, F]) {
     Y.pole(q.f.at(2.3, 0, 2.7), q.f.at(2.3, 2.1, 2.7), 0.05);
     Y.buoys(q.f.at(2.3, 1.95, 2.83), 4);
     for (let i = 0; i < 3; i++) R() < 0.6 ? Y.barrel(q.f.at(-2.2 + 0.8 * i, 0, 2.2)) : Y.crate(q.f.at(-2.2 + 0.9 * i, 0, 2.1), 30 * R(), [0.8, 0.4, 0.5], 8);
   }
-  for (const [q, x, z, t] of [[B, -1.8, 1.6, -100], [C, -2.4, 1.8, 200], [D, -2.5, 1.6, 140], [D, 0.6, 2.4, 100], [F, -2, 2, 120], [I, 1.8, 1.8, 20], [J, 2, 1.6, 40], [H, 1.6, 1.6, 60], [E, -1.7, 1.5, 150], [G, -2, 1.8, 170]] as [typeof A, number, number, number][]) folk(...q.f.at(x, 0, z), t);
+  for (const [q, x, z, t] of [[B, -1.8, 1.6, -100], [C, -2.4, 1.8, 200], [D, -2.5, 1.6, 140], [D, 0.6, 2.4, 100], [F, -2, 2, 120], [I, 1.8, 1.8, 20], [J, 2, 1.6, 40], [H, 1.6, 1.6, 60], [E, -1.7, 1.5, 150], [G, -2, 1.8, 170]] as [typeof B, number, number, number][]) folk(...q.f.at(x, 0, z), t);
   // the near house's own things: oars against its wall, floats by the door, baskets and barrels
-  Y.buoys(A.f.at(0.95, 2.1, 1.98), 6);
-  Y.barrel(A.f.at(-3.2, 0, 3.1));
-  Y.barrel(A.f.at(-2.4, 0, 3.2), 0.3, 0.8);
-  Y.basket(A.f.at(1.9, 0, 2.7), 0.34, 18);
-  Y.crate(A.f.at(2.9, 0, 2.6), 60, [0.9, 0.42, 0.6], 12);
-  Y.coil(A.f.at(0.9, 0, 3.0), 0.3, 4);
+  for (const x of [1.95, 2.3]) Y.buoys(A.at(x, 1.95, 2.98), x < 2 ? 6 : 4, ["#c4502e", "#ddd5c0", "#c4502e", "#4a7a80"]);
+  Y.basket(A.at(1.6, 0.02, 3.7), 0.32, 18);
+  Y.crate(A.at(2.7, 0.02, 3.6), 60, [0.8, 0.4, 0.55], 12);
+  Y.coil(A.at(0.4, 0.02, 3.8), 0.3, 4);
+  s.model("creels", 4, { n: 5, detail: 2 }, { x: A.at(-1.4, 0, 3.6)[0], z: A.at(-1.4, 0, 3.6)[2], y: 2.52, turn: 30, tag: "creels" });
   smoke.forEach((p) => Y.smoke(p, Math.hypot(p[0] - EYE[0], p[2] - EYE[2]) < 30 ? 7 : 10, EYE, Math.hypot(p[0] - EYE[0], p[2] - EYE[2]) < 26 ? 0.16 : 0.55));
   s.add(Y.done(), { tag: "village" });
 
@@ -355,7 +372,7 @@ export function build(s: Cast) {
   // at rest: on the posts, the ridge, the rail
   perched(g, N.at(-2.35, 2.75, -2.05), 60, 0.95);
   perched(g, N.at(-1.75, 0.99, -2.12), 300, 1.15);
-  for (const [x, t] of [[0.4, 40], [1.05, 95], [2.9, 60]]) perched(g, A.f.at(x, 5.24, -0.4), t, 1.15);
+  for (const [x, t] of [[0.4, 40], [1.05, 95], [2.9, 60]]) perched(g, A.at(x - 1.4, 3.92, -0.1), t, 1.0);
   for (let i = 0; i < 26; i++) {
     const b = RIBS[2 + Math.floor(R() * 10)],
       q = limbAt(b.limb, 0.84 + 0.13 * R());

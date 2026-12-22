@@ -21,7 +21,7 @@ node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoo
 - `scenes/one-wood.ts`: the four forest answers in one land, with a view for each of four times of
   day (`--view=mist | meadow | over | home`). A scene may export a function from a view's name.
 - `scenes/forest-*.ts`: the four answers to the flat forest, one each. `scenes/lineup.ts`: the kit's trees
-  side by side; `scenes/models.ts`: the artist's models.
+  side by side; `scenes/models.ts` and `scenes/harbour-models.ts`: the artist's models.
 - `entries/a`, `entries/b`: two answers to one brief (a flat forest worth stopping for), made apart from
   the rest and from each other, each with its own kit. Draw `entries/a/scene.ts`. Not typechecked.
 - `../live/`: the speed test. `bench.ts` draws three scenes live at one screen's pixels and at four, and

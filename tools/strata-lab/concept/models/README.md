@@ -110,6 +110,11 @@ stays put while the body passes over it: move the instance forward by the gait's
 | `heron` | a grey heron, 0.95 m standing | `gait` `"stand"`, `"stalk"` (wading, neck out; two 0.3 m steps to a phase of 0-1), `"fly"` (a wingbeat to a phase; **the body is at the origin**, so place it in the air); `white` 1 for an egret |
 | `owl` | a tawny owl, 0.38 m | `gait` `"perch"` (feet at the origin: stand it on a branch or post), `"fly"` (as the heron); `look` -1 to 1 turns the head a quarter turn either way; `phase` |
 | `walker` | a person on foot, about 1.7 m: a long coat, and by seed a pack with a rolled blanket, a staff, a hat or a hood. Made to be told apart small and from behind. 400-940 triangles | `gait` `"stand"`, `"walk"` (1 m to a phase of 0-1), `"sit"` (on something `seat` metres high, 0.45); `phase` 0-1; `look` `"up"`, `"down"` or -1 to 1; `coat` `"red"`, `"blue"`, `"yellow"`, `"green"` or `"#rrggbb"`; `pack`, `staff`, `lantern` 1 or 0 (the flame is a second mesh of kind `emissive`); `head` `"hood"`, `"hat"`, `"bare"`; `cloak` 1 or 0 (by seed: a cloak to mid-calf that flares and swings, arms inside unless they carry); `height` in metres |
+| `house` | a house, 6-9 m to the ridge, its door facing +x: separate stones, boards, tiles and rafters. 9,000-44,000 triangles at detail 2, 3,000-13,000 at 1 | `shape` `"cottage"` (long, low, stone, often a lean-to), `"netloft"` (tall gable to the front, tarred boards, a hoist, an outside stair), `"stilt"` (boards, on posts, with a deck; `stilts` their height, 1.7), `"inn"` (two storeys and a cross wing, timber and plaster over stone); by seed if not given. `roof` `"tile"`, `"slate"`, `"shingle"`, `"thatch"`. `lit` 0-1, the share of windows with a light (a mesh of kind `emissive`) |
+| `boat` | planked boats, bow to +x, keel on y = 0. Afloat, lower `y` by the draught | `kind` `"skiff"` (4 m, draught 0.2; `turned` 1 lays it keel up), `"lugger"` (9 m, two masts, draught 0.6; `sail` `"set"` or `"stowed"`), `"punt"` (6 m, draught 0.15) |
+| `jetty` | runs out along +x **from** its origin, which is at the foot of the posts | `long` 9, `wide` 1.9, `high` 2.2 (the deck above the foot) |
+| `netrack`, `washing` | nets on crossed poles; clothes on a line; both along x. Nets and cloth are `foliage` with wind weights | `long` 5 and 5.5 |
+| `crates`, `barrel`, `creels` | the clutter of a quay | `n` how many: 1-6, 1-4, 1-6 |
 
 `TREES` in `index.ts` lists the living trees. Saplings are trees at `age` under 0.1.
 
@@ -139,6 +144,14 @@ shade of a hood or a brim. Animals keep close to their natural proportions and a
 outline and markings. What the owner judges by is detail and light: at detail 1 and 2 `coatOf`
 (`creature.ts`) lays a coat of fur or feathers over the body, close to the skin in tone (light tips
 read as speckle). A four-legged animal is about 18,000 triangles at detail 2, 2,300 at 1.
+
+## Village
+
+`build.ts` is the kit: `beam`, `pole`, `wall` (stone, boards, or plaster and timber, with openings cut
+into it), `slope` (a roof laid tile by tile). Everything is a separate piece, so low sun finds its edges.
+Chimney smoke is not a model: `flues(seed, params)` from `house.ts` gives the tops of a house's chimneys
+in the house's own frame, for whatever draws the smoke. Water hides nothing inside a hull: a boat's
+floor sits above its waterline, but a flat sheet of water passes through the hull below it.
 
 ## Rules (from the sprites)
 
