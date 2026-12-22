@@ -30,7 +30,11 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   (walkers, water, birds), apart from `build`, which is made once. Leaves and grass blow by the `wind`
   weights in their meshes (`wind.ts`). So far only `scenes/city-street.ts` has a film. The styles' grain hangs in the world, not on the glass, and
   each frame is blended with the last one moved to where the camera now is (`--steady`). `film.mjs` prints
-  how much still flickers. A film of any length belongs on [the drawing machine](../../../render-machine/README.md).
+  how much still flickers. A film of any length belongs on [the drawing machine](../../../render-machine/README.md):
+  8 s at 1080p take 40 s there, and 45 minutes (ink) to over 3 hours (painted) in software. Models with a `phase` are made in 16 poses
+  and blended. Don't film through Playwright: it copies every frame a page sends, 14 times slower.
+- `live.mjs`: how fast a scene draws live in each style, at one screen's pixels and at four, and what its style,
+  shadows and air cost. Time every new scene with it, on the drawing machine.
 - `scenes/one-wood.ts`: the four forest answers in one land, with a view for each of four times of
   day (`--view=mist | meadow | over | home`). A scene may export a function from a view's name.
 - `scenes/forest-*.ts`: the four answers to the flat forest, one each. `scenes/lineup.ts`: the kit's trees

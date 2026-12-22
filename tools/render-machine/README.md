@@ -60,11 +60,17 @@ Its own identity can write to its one bucket and nothing else.
 - Ask for work by pushing `jobs/NAME.json` to that branch (its form is at the top of `machine/runner.mjs`), then start the machine. A
   job is done once; change the file to have it done again. The newest code on the branch is what runs. Take
   finished jobs out of `jobs/`.
+- `start.mjs PROJECT ZONE` turns it on, asking every minute until a card is free. Run it in the background, with the jobs
+  already pushed. While more work is coming, leave the machine on: off, its card is gone, and idle it costs 36 cents before it
+  turns itself off.
 - Results, in the bucket: `NAME/log.txt` (every 20 s), then the files, then `NAME/done.json` with their names;
   `machine.log` is the machine's own setup and the minutes used this month.
+- Films: 40 s for 8 s at 1080p, 14 of them to start and build the scene. Stills gain little (10 s against 8 to 28 s in the
+  container), so draw those in the container.
 - With a card, jobs run with `VISTA_GL=egl`, the way that works on it (tried 2026-12-22 on an L4; `vulkan` and
   `gpu` both failed). A job `{ "run": ["tools/render-machine/machine/probe.mjs"], "env": { "VISTA_GL": "egl" } }`
   tries them all again. If a film's log names SwiftShader, the card is not being used.
 
-**Tried so far (2026-12-22):** the setup, the key, the machine's installation, the runner and the card, all on
-Google. Not yet: turning the machine on and off with the key, the hour limit running out, `remove.sh`, `CARD=no`.
+**Tried so far (2026-12-22):** the setup, the key, the machine's installation, the runner, the card, and turning it off
+with the key, all on Google. A minute after it was turned off its zone had no card left, so turning it on again was refused.
+Not yet: the hour limit running out, `remove.sh`, `CARD=no`.

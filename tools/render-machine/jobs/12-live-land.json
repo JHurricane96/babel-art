@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/concept/stage/live.mjs", "tools/strata-lab/concept/stage/scenes/one-wood.ts", "--view=over"], "minutes": 10, "env": {"VISTA_GL": "egl"}}

@@ -198,11 +198,30 @@ does as much for an ordinary stretch as more trees; people and small animals onl
 when drawn larger than life (a cloak in one strong colour, big heads and ears, bold markings, about twice
 their natural size for hares and foxes).
 
-**Would it run live?** A guess, nothing measured: on a Radeon 780M with four 1080p screens (as many
-pixels as one 4K screen), about 75% likely at 30 fps or at a lower resolution scaled up, 15-20% at
-full resolution and 60 fps; one 1080p screen at 60 fps, about 90%. A view is 1 to 2 million triangles,
-drawn again for shadows and reflections. The way to know is the speed test (`concept/live`,
-https://claude.ai/artifact/6KdfdHaJo5QFjbMsJY6TRa), run on real machines; no run yet. The harder problem is making land this well
+**Would it run live?** Measured 2026-12-22 on an NVIDIA L4 (`stage/live.mjs`), the city street, 0.6M
+triangles, every frame drawn anew with its shadows, nothing optimized:
+
+| ms a frame (frames a second) | one screen, 1920x1080 | 2560x1440 | four screens, 3840x2160 |
+| --- | --- | --- | --- |
+| plain | 3.8 (266) | 6.1 (163) | 12.8 (78) |
+| ink | 5.2 (194) | 8.3 (120) | 17.6 (57) |
+| painted | 11.4 (88) | 27.0 (37) | 107.9 (9) |
+
+A Radeon 780M, the usual mini PC graphics, is perhaps 2 to 3.5 times slower (from game benchmarks, not
+measured), so on four screens: ink about 15 to 30 a second, painted 3 to 5. A mini PC with a Radeon 8060S should be
+at least as fast as the L4. What the numbers leave out: walkers and birds stood still (making them anew takes the
+processor 50 to 100 ms a frame, so live they must move on the graphics card), and a whole land is 1 to 2 million
+triangles, not 0.6. What to do about it, biggest first:
+
+1. **Painted: brushwork at half size or less, then enlarged.** Its brushes grow with the picture, so its time grows
+   with the square of that: 8 ms on one screen, 96 on four.
+2. **Things that move, posed on the graphics card** from a few poses made once (films already blend 16).
+3. **Draw below the screens' size and scale up**, as games do.
+4. **Fewer triangles far off**, and shadows of still things kept from frame to frame.
+
+Not worth doing before a style is picked, but every new scene gets timed with `live.mjs`. On a real mini PC the way
+to know is still the speed test (`concept/live`, https://claude.ai/artifact/6KdfdHaJo5QFjbMsJY6TRa); no run yet.
+The harder problem is making land this well
 composed without a hand placing it.
 
 The stage replaced the rig for one-off pictures (the rig still shows real land).
@@ -265,4 +284,5 @@ world instead of on the glass, and each frame is blended with the last one moved
 (Mean change per pixel, of 255, once the camera's own movement is taken out; things that really move are in it.)
 So neither style flickers much more than the plain picture. Weak points: in ink, small leaves are speckled; in
 painted, the gulls are brushed away, so small far things need to be bigger or put on after the painting.
-In software a 1280x720 frame took 11 s in ink and 24 s painted, two at a time for each film with both running.
+In software a 1280x720 frame took 11 s in ink and 24 s painted. On the owner's Google machine all 8 s at 1920x1080
+take about 40 s in either style.
