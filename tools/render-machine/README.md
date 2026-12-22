@@ -1,16 +1,23 @@
-# The drawing machine
+# The render machine
 
 A computer with a graphics card in a Google Cloud project of the owner's, for films and quick drafts. The
 owner makes it. Claude gets a key that can turn it on and off and read its results, and nothing else.
 
-## For the owner
+| | |
+| --- | --- |
+| `setup.sh` | makes the machine, its storage and the key; run once, in Google Cloud Shell |
+| `remove.sh` | deletes all of that again |
+| `machine/` | what runs on the machine: `startup.sh` at every start, `runner.mjs` for the work, `probe.mjs` to try the graphics card |
+| `jobs/` | the work it is asked to do |
+
+## Setting it up
 
 1. **A new project with billing,** for this alone: https://console.cloud.google.com/projectcreate. A free
    trial account cannot have graphics cards; upgrade it to a paid one first.
 2. **Run the setup.** With that project chosen, open Cloud Shell (`>_`, top right) and paste:
 
    ```sh
-   bash <(curl -fsSL https://raw.githubusercontent.com/JHurricane96/babel-art/claude/artwork-review-improvements-bkx0ia/tools/strata-lab/concept/cloud/make.sh)
+   bash <(curl -fsSL https://raw.githubusercontent.com/JHurricane96/babel-art/claude/artwork-review-improvements-bkx0ia/tools/render-machine/setup.sh)
    ```
 
    The first time it will probably stop and say how to ask Google for one graphics card. When they say yes,
@@ -21,7 +28,7 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 4. **Give Claude the line** it printed.
 
 To take the key back: delete the service account `strata-switch` (IAM & Admin, Service Accounts). To be rid of
-everything: the same line with `unmake.sh`.
+everything: the same line with `remove.sh`.
 
 ## What limits it
 
@@ -39,9 +46,9 @@ a warning, not a limit.
 The machine runs what is pushed to this branch, as an ordinary user, so whoever can push here can use its hours.
 Its own identity can write to its one bucket and nothing else.
 
-## For Claude
+## Giving it work
 
-- Ask for work by pushing `jobs/NAME.json` (its form is at the top of `runner.mjs`), then start the machine. A
+- Ask for work by pushing `jobs/NAME.json` (its form is at the top of `machine/runner.mjs`), then start the machine. A
   job is done once; change the file to have it done again. The newest code on the branch is what runs. Take
   finished jobs out of `jobs/`.
 - Results, in the bucket: `NAME/log.txt` (every 20 s), then the files, then `NAME/done.json` with their names;
@@ -49,6 +56,6 @@ Its own identity can write to its one bucket and nothing else.
 - `VISTA_GL=vulkan` or `egl` in a job's `env` makes Chromium use the card. `jobs/01-probe.json` tries each and
   says with what it drew; if the name has SwiftShader in it, the card is not being used.
 
-**Tried so far:** `make.sh` with the real `gcloud` against a stand-in for Google (all but the spending alert), and
-most of `unmake.sh`; `runner.mjs` against a stand-in branch and bucket; the counting of hours by itself. The key, `machine.sh` and the card
+**Tried so far:** `setup.sh` with the real `gcloud` against a stand-in for Google (all but the spending alert), and
+most of `remove.sh`; `machine/runner.mjs` against a stand-in branch and bucket; the counting of hours by itself. The key, `machine/startup.sh` and the card
 have not run yet.

@@ -61,7 +61,7 @@ cutesy. A fishing village is drawn (`scenes/fishing-village.ts`): fine for now, 
 A city under a floating rock is drawn (`scenes/city.ts`): an interesting idea, but the owner meant a city
 one can walk inside, so a street in it is drawn too (`scenes/city-street.ts`). **The art style is the open
 question now:** three of the pictures are drawn in four styles (plain, ink, painted, pixel; `--look=` on the
-stage) for the owner to compare. The owner wants to try ink and painted (2026-12-22): the street is filmed in both, waiting for their word. For longer films, a machine with a graphics card in the owner's Google Cloud, which Claude runs with a key the owner saves ([state](../tools/strata-lab/concept/cloud/README.md)). Next: the rest of the wish list (very dynamic wildlife, wind, a thunderstorm), and a speed test on real machines. Sprite work is parked. Engine work on Vista pauses meanwhile; the items below wait on that choice.
+stage) for the owner to compare. The owner wants to try ink and painted (2026-12-22): the street is filmed in both, waiting for their word. For longer films, a machine with a graphics card in the owner's Google Cloud, which Claude runs with a key the owner saves ([state](../tools/render-machine/README.md)). Next: the rest of the wish list (very dynamic wildlife, wind, a thunderstorm), and a speed test on real machines. Sprite work is parked. Engine work on Vista pauses meanwhile; the items below wait on that choice.
 
 ## Before that: finishing the landscape
 

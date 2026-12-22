@@ -1,4 +1,4 @@
-// The drawing machine's work (README.md). It watches this branch: every jobs/NAME.json it has not done yet
+// The drawing machine's work (../README.md). It watches this branch: every jobs/NAME.json it has not done yet
 // it does, and puts what came of it in the bucket under NAME/: the files, log.txt and, last, done.json.
 //
 //   { "run": ["tools/strata-lab/concept/stage/film.mjs", "SCENE.ts", "out/street.mp4", "--look=ink"], "env": { "VISTA_GL": "vulkan" }, "minutes": 30 }
@@ -13,8 +13,8 @@ import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url)),
-  ROOT = join(HERE, "../../../.."),
-  JOBS = join(HERE, "jobs"),
+  ROOT = join(HERE, "../../.."),
+  JOBS = join(HERE, "../jobs"),
   OUT = join(ROOT, "out"),
   DONE = join(homedir(), "done.json"),
   { STRATA_BUCKET: bucket, STRATA_BRANCH: branch } = process.env,

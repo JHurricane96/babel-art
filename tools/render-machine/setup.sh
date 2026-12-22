@@ -6,10 +6,10 @@ set -euo pipefail
 export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 BRANCH=${BRANCH:-claude/artwork-review-improvements-bkx0ia}
 REPO=${REPO:-https://github.com/JHurricane96/babel-art.git}
-RAW=${RAW:-https://raw.githubusercontent.com/JHurricane96/babel-art/$BRANCH/tools/strata-lab/concept/cloud}
+RAW=${RAW:-https://raw.githubusercontent.com/JHurricane96/babel-art/$BRANCH/tools/render-machine}
 NAME=strata-render
 KIND=${KIND:-g2-standard-4} # one NVIDIA L4, 4 processors, 16 GB
-HOURS=${HOURS:-40} # how long it may be on in a calendar month; the machine itself sees to it (machine.sh)
+HOURS=${HOURS:-40} # how long it may be on in a calendar month; the machine itself sees to it (machine/startup.sh)
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 # A new identity takes a moment before it can be given anything: try for a while, and stop if it never works.
@@ -59,7 +59,7 @@ patiently gcloud storage buckets add-iam-policy-binding "gs://$B" --member="serv
 if [ -n "$(gcloud compute instances list --filter="name=$NAME" --format='value(name)' 2>/dev/null)" ]; then
   say "The machine is there already."
 else
-  curl -fsSL "$RAW/machine.sh" -o /tmp/strata-machine.sh
+  curl -fsSL "$RAW/machine/startup.sh" -o /tmp/strata-machine.sh
   made= why=
   for R in us-central1 us-east1 us-west1 us-east4 us-west4 europe-west4 europe-west1; do
     for Z in $(gcloud compute machine-types list --filter="name=$KIND AND zone~^$R" --format='value(zone)'); do

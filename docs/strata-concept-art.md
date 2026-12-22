@@ -163,7 +163,7 @@ will not start new sprite work or change role until the owner says so directly.
 - **The plan:** approved.
 - **Rendering:** Google Cloud for videos and fast iteration: one machine with a graphics card, which the
   owner makes in a project of its own. Claude gets a key that can only turn it on and off and read its results,
-  and the machine limits its own hours ([how](../tools/strata-lab/concept/cloud/README.md)). The owner was
+  and the machine limits its own hours ([how](../tools/render-machine/README.md)). The owner was
   worried by a wider key (2026-12-22). Everything else runs in the container.
 - **The owner wants to see:** a fishing village; a city; floating rocks; very dynamic wildlife;
   vegetation blowing in the wind; a thunderstorm. Wind and the storm are for video; the wildlife

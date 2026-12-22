@@ -30,7 +30,7 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   (walkers, water, birds), apart from `build`, which is made once. Leaves and grass blow by the `wind`
   weights in their meshes (`wind.ts`). So far only `scenes/city-street.ts` has a film. The styles' grain hangs in the world, not on the glass, and
   each frame is blended with the last one moved to where the camera now is (`--steady`). `film.mjs` prints
-  how much still flickers. A film of any length belongs on [the drawing machine](../cloud/README.md).
+  how much still flickers. A film of any length belongs on [the drawing machine](../../../render-machine/README.md).
 - `scenes/one-wood.ts`: the four forest answers in one land, with a view for each of four times of
   day (`--view=mist | meadow | over | home`). A scene may export a function from a view's name.
 - `scenes/forest-*.ts`: the four answers to the flat forest, one each. `scenes/lineup.ts`: the kit's trees

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on the drawing machine at every start (make.sh gives it to Google). The first time it installs the
+# Runs on the drawing machine at every start (setup.sh gives it to Google). The first time it installs the
 # graphics driver and what drawing needs; every time it then runs runner.mjs, which does the work.
 # Whatever goes wrong, the machine is off again six hours after it was turned on.
 shutdown -h +360 "six hours are up"
@@ -66,7 +66,7 @@ cat >/etc/systemd/system/strata.service <<UNIT
 User=strata
 WorkingDirectory=$DIR/babel-art
 Environment=HOME=$DIR NODE_PATH=$(npm root -g) STRATA_BUCKET=$B STRATA_BRANCH=$BRANCH
-ExecStart=/usr/local/bin/node tools/strata-lab/concept/cloud/runner.mjs
+ExecStart=/usr/local/bin/node tools/render-machine/machine/runner.mjs
 ExecStopPost=+/bin/sh -c 'if [ "\$EXIT_STATUS" = 0 ]; then systemctl poweroff; fi'
 Restart=on-failure
 RestartSec=20

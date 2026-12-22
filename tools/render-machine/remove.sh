@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Takes away everything make.sh made: the machine and its disk, the results, the machine's identity, the alert.
+# Takes away everything setup.sh made: the machine and its disk, the results, the machine's identity, the alert.
 set -uo pipefail
 export CLOUDSDK_CORE_DISABLE_PROMPTS=1
 P=$(gcloud config get-value project 2>/dev/null)

@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-const stage = join(dirname(fileURLToPath(import.meta.url)), "../stage");
+const stage = join(dirname(fileURLToPath(import.meta.url)), "../../strata-lab/concept/stage");
 for (const [cmd, ...a] of [["nvidia-smi"], ["sh", "-c", "vulkaninfo --summary 2>&1 | grep -E 'deviceName|driverInfo'"]]) console.log(spawnSync(cmd, a, { encoding: "utf8" }).stdout ?? `no ${cmd}`);
 for (const gl of ["vulkan", "egl", "gpu"]) {
   const t = Date.now(),
