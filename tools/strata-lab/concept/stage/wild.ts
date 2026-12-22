@@ -1,4 +1,4 @@
-// The animals of an ordinary day, as beasts (beasts.ts): goats, deer, a fox, rabbits, squirrels, lizards, fish and soaring birds. Each has
+// The animals of an ordinary day, as beasts (beasts.ts): goats, deer, a fox, rabbits, squirrels, fish and soaring birds (a lizard: lizard.ts). Each has
 // clips it can pass between. Small ones are made at the size of a goat and drawn at their own (`SIZES`: larger than life, or they are
 // not seen). No faces.
 //
@@ -10,7 +10,7 @@ import { CAT, ORYX, beast, curve, gallop, leap, shape, walk, type Build, type Cl
 const TAU = Math.PI * 2, deg = Math.PI / 180, own = (_i: number, _a: number, c: V3) => c;
 export const WILD: Clip[] = [{ poses: 20, loop: true }, { poses: 17, loop: false }, { poses: 14, loop: true }, { poses: 10, loop: true }, { poses: 10, loop: true }];
 /** How large they are drawn, over the size they are made at. */
-export const SIZES = { goat: 1.25, kid: 0.72, deer: 1.12, fox: 0.74, rabbit: 0.48, squirrel: 0.46, lizard: 0.3, fish: 1, vulture: 1.25 };
+export const SIZES = { goat: 1.25, kid: 0.72, deer: 1.12, fox: 0.74, rabbit: 0.48, squirrel: 0.46, fish: 1, vulture: 1.25 };
 /** A pose with its feet on the ground: whatever is lowest is set down at 0. */
 const down = (s: Shape): Shape => { let lo = 1e9; for (let i = 1; i < s.p.length; i += 3) lo = Math.min(lo, s.p[i]); for (let i = 1; i < s.p.length; i += 3) s.p[i] -= lo; return s; };
 const osc = (u: number, k = 1, at = 0) => Math.sin((u * k + at) * TAU);
@@ -153,22 +153,6 @@ export const SQUIRREL: Build = {
 };
 export const squirrel = (detail: number) => (clip: number, u: number): Shape =>
   clip === 0 || clip === 2 ? beast(SQUIRREL, bound(u, 18 + 14 * osc(u)), detail) : clip === 1 ? beast(SQUIRREL, bound(0.16 + 0.42 * u, 26), detail) : down(beast(SQUIRREL, clip === 3 ? { ...upright(u), tail: 90 } : { ...crouch(u), tail: 90 }, detail));
-
-// ---- A lizard: flat and long, its legs out to the sides, its body swinging as it runs. Clips: 0 the run, 1 at rest, bobbing up on its fore legs.
-export const LIZARD: Clip[] = [{ poses: 14, loop: true }, { poses: 12, loop: true }];
-export const lizard = (detail: number) => (clip: number, u: number): Shape => {
-  setFine(detail);
-  const m = new Mesh("solid", true), run = clip === 0, w = u * TAU, back = hex("#5f7f78"), sand = hex("#b99c74"), dark = hex("#3b3a38"),
-    bob = run ? 0 : Math.max(0, Math.sin(w * 2)) * (u < 0.6 ? 1 : 0), sway = (x: number) => (run ? 0.085 * Math.sin(w - x * 4.6) * (0.4 + Math.abs(x)) : 0.05 * Math.sin(x * 3)),
-    C = (x: number, y: number): V3 => [x, 0.11 + y + (x > 0 ? 0.16 * bob * clamp(x / 0.35) : 0) + (run ? 0.02 : 0), sway(x)],
-    spine: [number, number, number, number, V3][] = [[0.62, 0.02, 0.012, 0.012, dark], [0.58, 0.02, 0.045, 0.03, sand], [0.48, 0.03, 0.078, 0.05, sand], [0.38, 0.02, 0.062, 0.045, mix(sand, dark, 0.6)], [0.28, 0.01, 0.08, 0.055, back], [0.08, 0.01, 0.105, 0.062, back], [-0.14, 0, 0.09, 0.055, back], [-0.28, 0, 0.058, 0.045, mix(back, sand, 0.4)], [-0.5, -0.02, 0.036, 0.03, sand], [-0.8, -0.05, 0.02, 0.018, sand], [-1.12, -0.07, 0.006, 0.006, mix(sand, dark, 0.4)]];
-  loft(m, spine.map(([x, y, a, b, col]) => ({ c: C(x, y), w: a, h: b, col })), 9, [0, 1, 0], (i, a, c) => (a > 0.55 && a < 0.95 ? mix(c, hex("#d8c8a8"), 0.7) : i % 6 < 2 ? tone(c, 0.78) : c), back);
-  [[0.25, 1, 0], [0.25, -1, 0.5], [-0.2, 1, 0.5], [-0.2, -1, 0]].forEach(([x, z, at]) => {
-    const f = run ? Math.sin(w + at * TAU) : x > 0 ? 0.25 : -0.3, lift = run ? Math.max(0, Math.cos(w + at * TAU)) * 0.05 : 0, h = C(x, 0), knee: V3 = [h[0] + 0.07 * f + (x < 0 ? 0.04 : 0), h[1] + 0.045, h[2] + 0.17 * z], foot: V3 = [h[0] + 0.17 * f + (x > 0 ? 0.05 : -0.02), 0.012 + lift, h[2] + 0.25 * z];
-    loft(m, [{ c: h, w: 0.035, h: 0.035 }, { c: knee, w: 0.025, h: 0.025 }, { c: foot, w: 0.018, h: 0.014 }, { c: [foot[0] + 0.07, foot[1], foot[2] + 0.015 * z], w: 0.022, h: 0.006 }], 6, [0, 1, 0], own, mix(back, sand, 0.4));
-  });
-  return shape([m.done()]);
-};
 
 // ---- A fish that goes up rivers: a metre long, dark above, red along its side. One clip: a beat of its tail.
 export const FISH: Clip[] = [{ poses: 14, loop: true }];

@@ -34,6 +34,8 @@ They were not satisfied with the art and started over with concept art. In their
 | On those two: "I'm more interested in smears that actually look like deforming rather than just trails." | `--deform`: the animal itself is drawn out. At 1.5 it was "a little strong". |
 | "A variant with it toned down a bit, and one with deform + smear and the trailing part of the deformation gets smeared." | `--deform=0.85`, and `--deform=0.85 --smear=1`. |
 | On the forest: "trees are a bit bare bones", "water is too still seems unnatural, even a still lake probably has some ripples/movement", "trees swaying with wind would be nice". | In every scene: dressed trees that sway (`trees.ts`, `Put.tree`), leaves in the air where there are any (`leaves.ts`), `water.breeze` and `water.rings`. |
+| On the canyon: "The animations must flow perfectly, especially with this painting art style." "It pays to pay attention to details, the concept art needs to be very good." | No switching between clips: one movement worked out from the feet (`steps.ts`). `smooth.ts` before every film, and every moving thing looked at in crops. |
+| On its trails: "a bit excessive", "somewhat proportional to animal speed". | `beasts({ wet: [from, to] })`: none at a walk, a short one in a leap. |
 | "The 'wet' variants (I assume these are deform + smear) are what I had in mind. I'd like to use these for all animations where applicable going forward." | **Decided: `--deform=0.85 --smear=1`, on by default for painted films.** Make what moves so that it takes part (`flowing` with `smear` and `pulls`, or `beasts`). |
 
 Their wish list: a fishing village (done), a city (done), floating rocks (in the city pictures), **very dynamic wildlife** (begun with the
@@ -48,7 +50,7 @@ Ask nothing before you start; show, then ask. In the lead's order, the owner's w
    without motion.
 3. **Night:** made twice (`scenes/night-lake.ts`: a herd of northern light, and fireflies), with the owner.
 4. **Everyday wildlife**, the owner's wish ("with rabbits, squirrels, etc. A bunch of wildlife basically. Can also add fish"): made twice, `scenes/canyon.ts` (goats, vultures, lizards) and
-   `scenes/brook.ts` (rabbits, squirrel, deer, fish, a fox), with the owner. To come back to: the night fire's embers "flicker oddly".
+   `scenes/brook.ts` (rabbits, squirrel, deer, fish, a fox). The canyon was made anew after the owner's word (no snaps, trails by speed, lizards that read), with the owner; the brook needs the same. To come back to: the night fire's embers "flicker oddly".
 5. Then coast, snow, jungle, ruins, and the village and the street again in the painted style, moving.
 
 ## With every film, a recipe

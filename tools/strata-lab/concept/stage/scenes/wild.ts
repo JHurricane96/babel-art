@@ -1,8 +1,8 @@
-// The animals of an ordinary day through their clips, to look at them (../wild.ts): --view=goat | hind | fox | rabbit | squirrel | lizard | fish | vulture.
+// The animals of an ordinary day through their clips, to look at them (../wild.ts): --view=goat | hind | fox | rabbit | squirrel | fish | vulture.
 import type { Stage, V3 } from "../stage";
 import { beasts, type Clip, type Shape } from "../beasts";
-import { FISH, LIZARD, SOARER, WILD, fish, fox, goat, hind, lizard, rabbit, squirrel, vulture } from "../wild";
-const ALL: Record<string, [Clip[], (d: number) => (c: number, u: number) => Shape, number]> = { goat: [WILD, goat, 1.3], hind: [WILD, hind, 1.2], fox: [WILD, fox, 1.4], rabbit: [WILD, rabbit, 1.6], squirrel: [WILD, squirrel, 1.6], lizard: [LIZARD, lizard, 1.6], fish: [FISH, fish, 2], vulture: [SOARER, vulture, 0.9] };
+import { FISH, SOARER, WILD, fish, fox, goat, hind, rabbit, squirrel, vulture } from "../wild";
+const ALL: Record<string, [Clip[], (d: number) => (c: number, u: number) => Shape, number]> = { goat: [WILD, goat, 1.3], hind: [WILD, hind, 1.2], fox: [WILD, fox, 1.4], rabbit: [WILD, rabbit, 1.6], squirrel: [WILD, squirrel, 1.6], fish: [FISH, fish, 2], vulture: [SOARER, vulture, 0.9] };
 export default (view = "goat"): Stage => {
   const [clips, make, size] = ALL[view], rows = Math.min(clips.length, 5), at: V3 = [0, 5.2, 13], look: V3 = [0, 0.9, 0];
   return {

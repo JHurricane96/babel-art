@@ -358,10 +358,16 @@ swings some four times a second, which strobes at 30 frames, and the smallest ar
 The owner agreed to a desert "built around everyday wildlife instead of one great event", and asked for "a similar forest scene, with rabbits, squirrels,
 etc. A bunch of wildlife basically. Can also add fish". Both are made of small things that each stand alone, so the live page can take them one by one.
 
-- **`scenes/canyon.ts`**, 18 s: wild goats file along a ledge and leap over two pillars, a kid that hesitates, stones that fall from their feet, an old one on
-  the skyline, vultures (one's shadow slides over the arch), lizards that run off a hot stone, the four walking below. Weak: rock too smooth, vultures small, the goats bunch once over.
+- **`scenes/canyon.ts`**, 18 s: wild goats, males, females and a kid, file along a ledge and leap over two pillars; the kid leans out twice before it dares; stones fall from their feet; an old one on
+  the skyline; vultures; two lizards that dash off a hot rock, and one that comes back; the four walking below. Weak: the walls and the arch too smooth, the kid small.
 - **`scenes/brook.ts`**, 20 s: rabbits, a hind and fawn, a squirrel over a fallen tree, fish at a small fall; then a fox, and all that can run runs. Weak: the deer
   half behind a tree, hard dark patches on the rabbits, some near leaves too large, the second half quieter than the first.
+
+**The owner on the canyon** (2026-12-22): "the goats snap to each new animation (entering jump, exit jump and flip direction). The animations must flow perfectly, especially with this painting
+art style"; the trails "a bit excessive", and to be "somewhat proportional to animal speed"; the lizards "don't read as lizards. They look like they're doing pushups"; and "it pays to pay attention
+to details, the concept art needs to be very good". What was wrong: clips put end to end (a goat's whole body jumped a metre in one frame, from 1.8 to 7 m/s), trails that took no notice of speed, and
+lizards seen edge-on. Made anew: one unbroken movement worked out from where the feet are (`steps.ts`), trails by speed, a new lizard on a rock that leans towards us (`lizard.ts`), and a check that
+finds snaps (`smooth.ts`). **The brook's animals snap in the same way and wait for the same work.**
 
 New for them: `wild.ts`, eight animals. Learned: a dark animal against light leaves reads, one lit like the leaves does not; and one alarm that all of them answer,
 each a little later than the last, makes a picture out of many small things. [The canyon's recipe](../tools/strata-lab/concept/stage/recipes/dry-canyon.md) and
