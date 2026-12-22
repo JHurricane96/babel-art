@@ -298,6 +298,7 @@ try {
     const T = r.all.map((f) => f[0]), q = (a, k) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * k)] ?? 0, f1 = (x) => x.toFixed(1);
     console.log(`${T.length} frames at ${opt("w", 1920)}x${opt("h", 1080)}, ${pace}x, ${Math.round(r.where.along)} m walked: half take ${f1(q(T, 0.5))} ms, 99 in 100 under ${f1(q(T, 0.99))}, the longest ${f1(q(T, 1))}`);
     console.log(`  while land is made: half ${f1(q(r.all.filter((f) => f[4]).map((f) => f[0]), 0.5))}, longest ${f1(q(r.all.filter((f) => f[4]).map((f) => f[0]), 1))}; the layings: ${r.notes.filter((n) => n.ms).map((n) => `${n.what} ${(n.ms / 1000).toFixed(1)} s`).join(", ") || "none"}`);
+    console.log(`  half of them: step ${f1(q(r.all.map((f) => f[1]), 0.5))}, draw ${f1(q(r.all.map((f) => f[2]), 0.5))}, card ${f1(q(r.all.map((f) => f[3]), 0.5))}; 95 in 100: ${[1, 2, 3].map((k) => f1(q(r.all.map((f) => f[k]), 0.95))).join(", ")}`);
     console.log("  the longest (all: step, draw, card):", [...r.all].map((f, i) => [i, ...f]).sort((a, b) => b[1] - a[1]).slice(0, 8).map((f) => `#${f[0]} ${f1(f[1])}: ${f1(f[2])}, ${f1(f[3])}, ${f1(f[4])}${f[6] ? ` (${f[6]})` : f[5] ? " (making)" : ""}`).join("; "));
     tell(q(T, 1) < 33.4, `no frame takes longer than a thirtieth of a second (${T.filter((t) => t > 33.4).length} do)`);
   }

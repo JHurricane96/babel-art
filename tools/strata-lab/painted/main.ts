@@ -238,8 +238,8 @@ function draw(dt: number) {
   EYE.value.copy(cam.position);
   const at = { x: eye.x, z: eye.z, yaw: eye.yaw };
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids); // (the brushes work at 1080 lines at most)
-  wood.see(at, half());
-  low.see(at, half());
+  // (never both in one frame: each takes some milliseconds when it has to choose anew)
+  if (!wood.see(at, half()) || frames < 4) low.see(at, half());
   grass.see(renderer, at, half(), rough());
   const f = flash(time);
   light.flash.intensity = f * 2.2;
@@ -375,7 +375,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   }
   striping--;
   if (my !== trip) return;
-  const stand = gi ? undefined : [await chore(() => Wood.sorted(T)), await chore(() => Wood.sorted(U))];
+  const stand = gi ? undefined : [await chore(() => wood.sorted(T)), await chore(() => low.sorted(U))];
   await chore(() => {
     grids.swap(gi, s);
     light.hillsIn(gi, false);
@@ -493,8 +493,8 @@ async function go(i: number) {
     make = (add: () => THREE.Mesh) => my === trip && ready(add());
   await Promise.all([grow(wood, T, make), grow(low, U, make)]);
   if (my !== trip) return;
-  wood.plant(Wood.sorted(T));
-  low.plant(Wood.sorted(U));
+  wood.plant(wood.sorted(T));
+  low.plant(low.sorted(U));
   put(p.x, p.z);
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw: p.az, pitch: -0.03 });
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });

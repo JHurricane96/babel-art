@@ -54,8 +54,15 @@ const TREE = {
 };
 /** Writes how far from the sun things stand (Light's far shadows). */
 const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
+/** Trees on their land: as given, by tile, and for each its height, turn (2), pace, line, hue (3) and shape. */
+const TOLD = 9;
+interface Stand {
+  trees: Float32Array;
+  tiles: Map<number, number[]>;
+  told: Float32Array;
+}
 interface Kind {
-  meshes: { mesh: THREE.Mesh; shade: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number }[];
+  meshes: { mesh: THREE.Mesh; shade: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number; list: number[] }[];
 }
 /** Leaves that have let go of the trees near us: each comes down from its own tree, rocking, goes off with the wind, lies a while, and is another.
  * On the card, from the moment alone. (Conifers and palms shed none.) */
@@ -138,7 +145,7 @@ export class Wood {
   private kinds = new Map<number, Kind>();
   private tiles = new Map<number, number[]>();
   private T: Float32Array = new Float32Array(0);
-  private cap = 0;
+  private told: Float32Array = new Float32Array(0);
   private was = { x: 1e9, z: 0, yaw: 0 };
   drawn = [0, 0, 0];
   constructor(
@@ -178,7 +185,7 @@ export class Wood {
     if (lod || isRock(kind)) delete mesh.userData.moves; // (far off, nothing the brushes could follow)
     const shade = new THREE.Mesh(g, SHADE);
     shade.frustumCulled = false;
-    k.meshes[lod] = { mesh, shade, g, count: 0 };
+    k.meshes[lod] = { mesh, shade, g, count: 0, list: [] };
     this.group.add(mesh);
     this.casters?.add(shade);
     return mesh;
@@ -190,100 +197,119 @@ export class Wood {
     this.was.x = 1e9;
   }
   has = (kind: number) => this.kinds.has(kind * this.seeds);
-  /** Trees (places in the world) by the tile they stand on: some milliseconds' work, for a frame of its own. */
-  static sorted(trees: Float32Array) {
-    const tiles = new Map<number, number[]>();
-    for (let i = 0; i < trees.length; i += 6) {
-      const key = Math.floor(trees[i] / TILE) * 4096 + Math.floor(trees[i + 2] / TILE);
-      (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i);
+  /** Make trees (places in the world) ready to stand here: by the tile they stand on, and what the card is told of each. Some milliseconds' work, for
+   * a frame of its own, once their kinds are made. */
+  sorted(trees: Float32Array): Stand {
+    const tiles = new Map<number, number[]>(),
+      n = trees.length / 6,
+      told = new Float32Array(n * TOLD);
+    for (let i = 0, o = 0; i < trees.length; i += 6, o += TOLD) {
+      const key = Math.floor(trees[i] / TILE) * 4096 + Math.floor(trees[i + 2] / TILE),
+        c = Math.floor(trees[i]),
+        r = Math.floor(trees[i + 2]),
+        kind = trees[i + 4],
+        a = hash2(c, r, 6) * 6.2832,
+        t = hash2(c, r, 7),
+        warm = hash2(c, r, 8);
+      (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
+      told[o] = trees[i + 3] * (this.low ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
+      told[o + 1] = Math.cos(a);
+      told[o + 2] = Math.sin(a);
+      told[o + 3] = t;
+      // (each has its own line, a little nearer or further, so a wood does not change in a ring)
+      told[o + 4] = 0.88 + 0.24 * hash2(c, r, 5);
+      told[o + 8] = kind * this.seeds + ((trees[i + 5] % 100) % this.seeds);
+      if (isRock(kind)) {
+        const own = this.tones.get(kind) ?? BED[0],
+          bed = BED[Math.floor(trees[i + 5] / 100)] ?? BED[0],
+          l = 0.9 + 0.2 * warm,
+          mix = (v: number, w: number) => l * Math.min(1.9, Math.max(0.5, 0.5 + (0.5 * w) / Math.max(0.01, v)));
+        (told[o + 5] = mix(own.r, bed.r)), (told[o + 6] = mix(own.g, bed.g)), (told[o + 7] = mix(own.b, bed.b));
+      } else (told[o + 5] = 0.78 + 0.44 * warm), (told[o + 6] = 0.84 + 0.24 * t), (told[o + 7] = 0.8 + 0.25 * (1 - warm));
     }
-    return { trees, tiles };
+    return { trees, tiles, told };
   }
   /** These are the trees now. */
-  plant(o: { trees: Float32Array; tiles: Map<number, number[]> }) {
+  plant(o: Stand) {
     this.T = o.trees;
     this.tiles = o.tiles;
+    this.told = o.told;
     this.was.x = 1e9;
   }
   private ox = 0;
   private oz = 0;
   /** For a check: go on drawing what was chosen, wherever the camera goes. */
   held = false;
-  /** Choose what is drawn for a camera (from the origin; \`yaw\` from north toward east). */
+  /** Choose what is drawn for a camera (from the origin; `yaw` from north toward east). True if it had to choose anew. */
   see(cam: { x: number; z: number; yaw: number }, half: number) {
     const w = this.was,
-      REACH = this.reach,
-      SEEDS = this.seeds;
-    if (this.held) return;
-    if (Math.hypot(cam.x - w.x, cam.z - w.z) < 7 && Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) < 0.1) return;
+      { reach, T, told, ox, oz } = this;
+    if (this.held) return false;
+    if (Math.hypot(cam.x - w.x, cam.z - w.z) < 7 && Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) < 0.1) return false;
     Object.assign(w, cam);
     const fx = Math.sin(cam.yaw),
       fz = Math.cos(cam.yaw),
       tan = Math.tan(Math.min(1.4, half + 0.2)),
-      T = this.T,
-      lists = new Map<Kind["meshes"][number], number[]>();
-    const near: [number, number][] = [];
+      near: [number, number][] = [],
+      far2 = reach[2] ** 2;
     this.drawn = [0, 0, 0];
+    for (const k of this.kinds.values()) for (const m of k.meshes) if (m) m.list.length = 0;
     for (const [key, list] of this.tiles) {
       const tx = Math.floor(key / 4096 + 1e-9),
-        cx = tx * TILE + TILE / 2 - this.ox - cam.x,
-        cz = (key - tx * 4096) * TILE + TILE / 2 - this.oz - cam.z,
+        cx = tx * TILE + TILE / 2 - ox - cam.x,
+        cz = (key - tx * 4096) * TILE + TILE / 2 - oz - cam.z,
         d = cx * fx + cz * fz,
         l = Math.abs(cx * fz - cz * fx);
-      if (d < -90 || d > REACH[2] + TILE || l > Math.max(0, d) * tan + 120) continue;
-      for (const i of list) {
-        const ex = T[i] - this.ox - cam.x,
-          ez = T[i + 2] - this.oz - cam.z,
-          e = Math.hypot(ex, ez);
-        if (e > REACH[2] || e < 2.5) continue;
-        if (e < 100 && this.leaves) near.push([e, i]);
-        // (each has its own line, a little nearer or further, so a wood does not change in a ring)
-        const j = 0.88 + 0.24 * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 5),
-          k = this.kinds.get(T[i + 4] * SEEDS + ((T[i + 5] % 100) % SEEDS));
+      if (d < -90 || d > reach[2] + TILE || l > Math.max(0, d) * tan + 120) continue;
+      for (const q of list) {
+        const ex = T[q * 6] - ox - cam.x,
+          ez = T[q * 6 + 2] - oz - cam.z,
+          e2 = ex * ex + ez * ez;
+        if (e2 > far2 || e2 < 6.25) continue;
+        const e = Math.sqrt(e2),
+          j = told[q * TOLD + 4],
+          k = this.kinds.get(told[q * TOLD + 8]);
         if (!k) continue;
+        if (this.leaves && e < 100) near.push([e, q * 6]);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < 3; lod++) {
-          if (REACH.forced !== undefined ? lod !== REACH.forced : (lod && e < REACH[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > REACH[lod] * j * OVER[1] + 8)) continue;
-          const m = k.meshes[lod];
-          (lists.get(m) ?? lists.set(m, []).get(m)!).push(i);
+          if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;
+          k.meshes[lod].list.push(q);
           this.drawn[lod]++;
         }
       }
     }
-    this.leaves?.from(near.sort((a, b) => a[0] - b[0]).map((n) => n[1]), T, this.ox, this.oz);
+    this.leaves?.from(near.sort((a, b) => a[0] - b[0]).map((n) => n[1]), T, ox, oz);
     for (const k of this.kinds.values())
       for (const m of k.meshes) {
         if (!m) continue;
-        const L = lists.get(m) ?? [];
-        m.g.instanceCount = L.length;
-        m.mesh.visible = m.shade.visible = L.length > 0;
-        if (!L.length) continue;
-        if (L.length > m.count) {
-          m.count = Math.ceil(L.length * 1.5) + 8;
-          for (const [n, c] of [["stand", 4], ["turn", 4], ["hue", 3]] as const) m.g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(m.count * c), c).setUsage(THREE.DynamicDrawUsage));
+        const L = m.list,
+          n = L.length;
+        m.g.instanceCount = n;
+        m.mesh.visible = m.shade.visible = n > 0;
+        if (!n) continue;
+        if (n > m.count) {
+          m.count = Math.ceil(n * 1.6) + 24;
+          for (const [name, c] of [["stand", 4], ["turn", 4], ["hue", 3]] as const) m.g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(m.count * c), c).setUsage(THREE.DynamicDrawUsage));
         }
-        const A = m.g.getAttribute("stand").array as Float32Array,
-          B = m.g.getAttribute("turn").array as Float32Array,
-          C = m.g.getAttribute("hue").array as Float32Array;
-        L.forEach((i, o) => {
-          const x = T[i],
-            z = T[i + 2],
-            c = Math.floor(x),
-            r = Math.floor(z),
-            a = hash2(c, r, 6) * 6.2832,
-            t = hash2(c, r, 7),
-            warm = hash2(c, r, 8);
-          A.set([x - this.ox, T[i + 1], -(z - this.oz), T[i + 3] * (this.low ? 1 : 0.62 + 0.3 * hash2(c, r, 9))], o * 4);
-          B.set([Math.cos(a), Math.sin(a), t, 0.88 + 0.24 * hash2(c, r, 5)], o * 4);
-          if (isRock(T[i + 4])) {
-            const own = this.tones.get(T[i + 4]) ?? BED[0],
-              bed = BED[Math.floor(T[i + 5] / 100)] ?? BED[0],
-              l = 0.9 + 0.2 * warm;
-            C.set([own.r, own.g, own.b].map((v, q) => l * Math.min(1.9, Math.max(0.5, 0.5 + (0.5 * [bed.r, bed.g, bed.b][q]) / Math.max(0.01, v)))), o * 3);
-          } else C.set([0.78 + 0.44 * warm, 0.84 + 0.24 * t, 0.8 + 0.25 * (1 - warm)], o * 3);
-        });
-        for (const n of ["stand", "turn", "hue"]) m.g.getAttribute(n).needsUpdate = true;
+        const at = [m.g.getAttribute("stand"), m.g.getAttribute("turn"), m.g.getAttribute("hue")] as THREE.InstancedBufferAttribute[],
+          [A, B, C] = at.map((a) => a.array as Float32Array);
+        for (let o = 0; o < n; o++) {
+          const q = L[o],
+            t = q * TOLD,
+            a = o * 4,
+            c = o * 3;
+          (A[a] = T[q * 6] - ox), (A[a + 1] = T[q * 6 + 1]), (A[a + 2] = oz - T[q * 6 + 2]), (A[a + 3] = told[t]);
+          (B[a] = told[t + 1]), (B[a + 1] = told[t + 2]), (B[a + 2] = told[t + 3]), (B[a + 3] = told[t + 4]);
+          (C[c] = told[t + 5]), (C[c + 1] = told[t + 6]), (C[c + 2] = told[t + 7]);
+        }
+        for (const x of at) {
+          x.clearUpdateRanges();
+          x.addUpdateRange(0, n * x.itemSize);
+          x.needsUpdate = true;
+        }
       }
+    return true;
   }
 }
 
