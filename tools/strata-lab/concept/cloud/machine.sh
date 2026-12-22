@@ -23,8 +23,11 @@ if [ ! -f $DIR/ready ]; then
     set -ex
     apt-get update -q
     apt-get install -yq linux-modules-nvidia-580-server-gcp nvidia-driver-580-server vulkan-tools ffmpeg git curl
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-    apt-get install -yq nodejs
+    cd /tmp
+    node=$(curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep linux-x64.tar.gz)
+    curl -fsSLO "https://nodejs.org/dist/latest-v22.x/${node##* }"
+    echo "$node" | sha256sum -c
+    tar -xzf "${node##* }" -C /usr/local --strip-components=1
     id strata || useradd --system --create-home --home-dir $DIR --shell /bin/bash --groups video,render strata
     chmod 755 $DIR
     [ -d $DIR/babel-art ] || as git clone -q --branch "$BRANCH" --single-branch "$REPO" $DIR/babel-art
@@ -46,7 +49,7 @@ cat >/etc/systemd/system/strata.service <<UNIT
 User=strata
 WorkingDirectory=$DIR/babel-art
 Environment=HOME=$DIR NODE_PATH=$(npm root -g) STRATA_BUCKET=$B STRATA_BRANCH=$BRANCH
-ExecStart=/usr/bin/node tools/strata-lab/concept/cloud/runner.mjs
+ExecStart=/usr/local/bin/node tools/strata-lab/concept/cloud/runner.mjs
 ExecStopPost=+/bin/sh -c 'if [ "\$EXIT_STATUS" = 0 ]; then systemctl poweroff; fi'
 Restart=on-failure
 RestartSec=20
