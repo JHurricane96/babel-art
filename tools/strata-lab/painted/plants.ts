@@ -343,6 +343,8 @@ export class Wood {
       x.needsUpdate = true;
     }
   }
+  /** How high the ground is at a place (from the origin). */
+  ground: (x: number, z: number) => number = () => 0;
   /** The way to the sun (Light.dir). */
   sun = new THREE.Vector3(0, 1, 0);
   /** The highest top in a tile. */
@@ -381,11 +383,15 @@ export class Wood {
       tan = Math.tan(Math.min(1.4, half + 0.2)),
       near: [number, number][] = [],
       far2 = reach[2] ** 2,
-      // what may throw a shadow into that square: what stands in it, or toward the sun from it, as far as a shadow is long
+      // what may throw a shadow into that square: what stands in it, or toward the sun from it with its top above the line from there to the lowest ground
+      // in it (on a slope over us that is far off)
       flat = Math.hypot(this.sun.x, this.sun.z) || 1,
       sx = this.sun.x / flat,
       sz = -this.sun.z / flat,
-      long = SHARP.half + Math.min(230, (26 * flat) / Math.max(0.05, this.sun.y));
+      fall = Math.max(0.03, this.sun.y) / flat,
+      about = reach[1] * 1.25 + 70;
+    let low = 1e9;
+    for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) low = Math.min(low, this.ground(cam.x + fx * SHARP.ahead + i * 40, cam.z + fz * SHARP.ahead + k * 40));
     this.drawn = [0, 0, 0];
     for (const k of this.kinds.values()) for (const m of k.meshes) if (m) (m.list.length = 0), m.cast && (m.cast.list.length = 0);
     for (const [key, list] of this.tiles) {
@@ -394,10 +400,10 @@ export class Wood {
         cz = (key - tx * 4096) * TILE + TILE / 2 - oz - cam.z,
         d = cx * fx + cz * fz,
         l = Math.abs(cx * fz - cz * fx);
-      if (d < -90 - long || d > reach[2] + TILE || (l > Math.max(0, d) * tan + 120 && Math.hypot(cx, cz) > long + 150)) continue;
-      // (behind a hill, with the tallest tree there is)
-      // (but not what may throw its shadow over to us)
-      if (horizon && cx * cx + cz * cz > (long + 80) ** 2 && horizon.hides(cx, cz, TILE * 0.71, this.high(key, list))) continue;
+      // in view? Behind a hill, with the tallest tree there is? Near enough for a shadow?
+      const by = Math.hypot(cx, cz) < about,
+        shown = d > -90 && d < reach[2] + TILE && l < Math.max(0, d) * tan + 120 && !horizon?.hides(cx, cz, TILE * 0.71, this.high(key, list));
+      if (!shown && !by) continue;
       for (const q of list) {
         const ex = T[q * 6] - ox - cam.x,
           ez = T[q * 6 + 2] - oz - cam.z,
@@ -410,11 +416,11 @@ export class Wood {
         if (this.leaves && e < 100) near.push([e, q * 6]);
         // in view, or near enough to be when we have gone on a little?
         const f = ex * fx + ez * fz,
-          seen = f > -18 && Math.abs(ex * fz - ez * fx) < Math.max(0, f) * tan + 26,
+          seen = shown && f > -18 && Math.abs(ex * fz - ez * fx) < Math.max(0, f) * tan + 26,
           dx = ex - fx * SHARP.ahead,
           dz = ez - fz * SHARP.ahead,
           to = dx * sx + dz * sz,
-          casts = to > -SHARP.half && to < long && Math.abs(dx * sz - dz * sx) < SHARP.half;
+          casts = by && to > -SHARP.half - 26 && Math.abs(dx * sz - dz * sx) < SHARP.half && T[q * 6 + 1] + told[q * TOLD] - Math.max(0, to - SHARP.half) * fall > low - 4;
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < 3; lod++) {
           if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;
