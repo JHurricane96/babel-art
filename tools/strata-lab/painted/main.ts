@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
-import { GRIDS, type GridSpec } from "../vista/common";
+import { GRIDS, type GridSpec, hash2 } from "../vista/common";
 import { append, cumulativeOf, pointAt } from "../vista/journey";
 import { type LandData, setLand, worldSize } from "../vista/land";
 import { EYE } from "../concept/stage/flow";
@@ -222,7 +222,7 @@ function pose(dt: number) {
     H = (dx: number, dz: number) => grids.height(x + origin.x + dx, z + origin.z + dz),
     ground = H(0, 0),
     // (the ground round about, evened out: nobody's head follows every bump)
-    y = Math.max(ground, 0.4 * ground + 0.15 * (H(6, 0) + H(-6, 0) + H(0, 6) + H(0, -6))) + eye.up,
+    y = Math.max(ground, 0.4 * ground + 0.15 * (H(6, 0) + H(-6, 0) + H(0, 6) + H(0, -6))) + eye.up + rise.now,
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   cam.position.set(x, landed ? y : Math.max(ground + 1.7, cam.position.y + (y - cam.position.y) * (1 - Math.exp(-dt * (2.5 + going * 0.3)))), -z);
   landed = false;
@@ -515,6 +515,7 @@ async function go(i: number) {
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   Object.assign(lean, { to: 0, now: 0, v: 0, held: 99 });
+  Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   life.clear(time);
   frames = 0;
   landed = true;
@@ -541,7 +542,30 @@ const WALK = 1.35,
   /** How far the head is turned from the way, toward the side with more to see: `to` what, for how long it has been so. */
   lean = { on: true, to: 0, now: 0, v: 0, held: 99 },
   /** A view as the survey has it, from a place in the world. */
-  view = (x: number, z: number, az: number) => meanOf([-0.28, 0, 0.28].map((o) => look((a, b) => grids.height(a, b), x, z, az + o, 9000)));
+  view = (x: number, z: number, az: number, up?: number) => meanOf([-0.28, 0, 0.28].map((o) => look((a, b) => grids.height(a, b), x, z, az + o, 9000, up))),
+  /** The walk mostly goes at eye height; now and then, where there is more to see from above, the view rises, stays a while and comes down again, always
+   * slowly. `to`, `now`: how much higher than the eye (m); `t`: seconds since it last set out for somewhere. */
+  rise = { on: true, to: 0, now: 0, v: 0, t: 0, stay: 45 };
+/** Is it time to go up, or down again? */
+function lift() {
+  if (rise.t < rise.stay) return;
+  const x = eye.x + origin.x,
+    z = eye.z + origin.z,
+    n = Math.floor(along) % 9973;
+  rise.t = 0;
+  if (rise.to > 0) (rise.to = 0), (rise.stay = 85 + 55 * hash2(n, 3, 901));
+  else {
+    // (over the crowns, or not at all; and only for more of a view than there is from below)
+    const up = 15 + 17 * hash2(n, 1, 901),
+      on = pointAt(way, wayAt, Math.min(wayEnd(), along + 60)),
+      crowns = Math.max(wood.crowns(x, z, 22), wood.crowns(on[0], on[1], 22)),
+      need = crowns > 0 ? crowns + 5 - grids.height(x, z) - eye.up : 0,
+      to = Math.max(up, need),
+      gain = score(view(x, z, eye.yaw, eye.up + to)) - score(view(x, z, eye.yaw, eye.up));
+    if (to < 42 && gain > 0.12) (rise.to = to), (rise.stay = 34 + 18 * hash2(n, 2, 901));
+    else rise.stay = 12;
+  }
+}
 /** Every second or so: is there more to see to one side? Then look there, and stay with it a while. */
 function weigh(v: number) {
   const s = [0, 5 * v].map((d) => {
@@ -604,8 +628,8 @@ function advance(dt: number) {
 function walk(dt: number) {
   const [ax, az] = pointAt(way, wayAt, along - 2),
     [bx, bz] = pointAt(way, wayAt, along + 2),
-    rise = (grids.height(bx, bz) - grids.height(ax, az)) / 4,
-    v = (WALK * pace) / (1 + 5 * Math.max(0, rise) + 1.5 * Math.max(0, -rise)),
+    grade = (grids.height(bx, bz) - grids.height(ax, az)) / 4,
+    v = (WALK * pace) / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade)),
     [px, pz] = pointAt(way, wayAt, along),
     dx = px - origin.x - eye.x,
     dz = pz - origin.z - eye.z,
@@ -618,6 +642,11 @@ function walk(dt: number) {
   const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / 0.5)), Math.max(20, v * 3) * dt) / off : 0;
   eye.x += dx * k;
   eye.z += dz * k;
+  rise.t += dt;
+  if (rise.on && ticks % 20 === 0 && pace < 20) lift();
+  // (a spring with much drag: half a minute's movement has no jerk in it)
+  rise.v += (0.05 * (rise.to - rise.now) - 0.45 * rise.v) * dt;
+  rise.now = Math.max(0, rise.now + rise.v * dt);
   lean.held += dt;
   if (lean.on && lean.held > 9 && ticks % 30 === 0 && way.length > 8) weigh(v);
   lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
@@ -629,10 +658,10 @@ function walk(dt: number) {
     d = Math.hypot(ux, uz);
   if (d > 20) {
     const w = 0.9,
-      up = grids.height(tx, tz) + 4 - (grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up);
+      up = grids.height(tx, tz) + 4 - (grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up + 0.55 * rise.now);
     gaze.v += (w * w * turn(Math.atan2(ux, uz) + lean.now - gaze.yaw) - 2 * w * gaze.v) * dt;
     gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
-    gaze.w += (w * w * (Math.max(-0.2, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) - gaze.pitch) - 2 * w * gaze.w) * dt;
+    gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) - gaze.pitch) - 2 * w * gaze.w) * dt;
     gaze.yaw += gaze.v * dt;
     gaze.pitch += gaze.w * dt;
   }
@@ -730,28 +759,35 @@ shown();
 addEventListener("resize", () => dev && resize());
 
 // ---- The loop ----------------------------------------------------------------------------------------------------
-/** Frames take what they take; the picture is drawn smaller or larger to hold about 30 a second or better. */
+/** Thirty frames a second, held steady (the owner: "30 fps is fine"): a screen that shows 60 shows each twice, rather than some once and some twice.
+ * Where that cannot be held the picture is drawn smaller; where it can with room to spare, larger again, but not beyond a size that was once too much. */
+const EVERY = 1000 / 30;
 let was = 0,
   slow = 0,
-  quick = 0,
-  mean = 33;
+  easy = 0,
+  mean = EVERY,
+  /** How long a frame's own work takes here (ms), and the largest scale that has held. */
+  work = 10,
+  most = 1;
 function loop(t: number) {
   requestAnimationFrame(loop);
   // (nothing is painted under the loading note: the land comes sooner)
   if (!dev || Q.has("hold") || document.hidden || !$("loading").hidden) return void (was = t);
   const took = t - was,
     dt = Math.min(0.1, took / 1000);
-  if (dt < 0.012) return;
+  if (took < EVERY - 5) return;
   was = t;
   mean += (Math.min(3000, took) - mean) * (took > 200 ? 0.3 : 0.05);
+  const t0 = performance.now();
   advance(dt);
   draw(dt);
+  work += (performance.now() - t0 - work) * 0.05;
   if (frames % (mean > 200 ? 3 : 20) === 0) $("speed").textContent = `${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
-  slow = mean > 38 ? slow + 1 : 0;
-  quick = mean < 18.5 ? quick + 1 : 0;
-  if (slow > 45 && scale > 0.36) (scale = Math.max(0.35, scale * 0.82)), (slow = 0), (mean = 30), resize();
-  else if (quick > 240 && scale < 1) (scale = Math.min(1, scale * 1.15)), (quick = 0), (mean = 25), resize();
+  slow = mean > EVERY * 1.13 ? slow + 1 : 0;
+  easy = mean < EVERY * 1.03 ? easy + 1 : 0;
+  if (slow > 45 && scale > 0.36) (most = scale * 0.94), (scale = Math.max(0.35, scale * 0.82)), (slow = 0), (mean = EVERY), resize();
+  else if (easy > 300 && scale < most) (scale = Math.min(most, scale * 1.15)), (easy = 0), resize();
 }
 requestAnimationFrame(loop);
 start().catch(fail);
@@ -793,6 +829,7 @@ start().catch(fail);
   },
   pose,
   lean,
+  rise,
   /** The hills' shadows for where the sun is now, at once. */
   settle: () => (light.hills(), light.turn(1)),
   /** For a film of a whole day from one place: the sun goes round behind us from one side to the other (degrees from the way we look). */

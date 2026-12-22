@@ -9,7 +9,7 @@ import { blade } from "../concept/stage/leaves";
 import { VN3 } from "../concept/stage/wind";
 import { Pass, lit } from "./air";
 import { HEADED, LAND, READ, groundShader } from "./ground";
-import { BED_COLOURS, LOW_SEEDS, isRock } from "./low";
+import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
 import type { Grown } from "./trees";
 
 /** The light on a tree, and where it is left out while it dissolves. */
@@ -181,8 +181,8 @@ export class Wood {
     }
     const [a, b] = [lod ? REACH[lod - 1] : 0, REACH[lod]],
       band = lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98],
-      mesh = flowing(g, { ...TREE, leafy: "more.z", tint: isRock(kind) ? "vColor.rgb = color * hue;" : "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit: fading, shadow: lod < 2, uniforms: { bends: { value: isRock(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(...band) }, eyeAt: EYE } });
-    if (lod || isRock(kind)) delete mesh.userData.moves; // (far off, nothing the brushes could follow)
+      mesh = flowing(g, { ...TREE, leafy: "more.z", tint: isRock(kind) ? "vColor.rgb = color * hue;" : "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(...band) }, eyeAt: EYE } });
+    if (lod || isStill(kind)) delete mesh.userData.moves; // (far off, nothing the brushes could follow)
     const shade = new THREE.Mesh(g, SHADE);
     shade.frustumCulled = false;
     k.meshes[lod] = { mesh, shade, g, count: 0, list: [] };

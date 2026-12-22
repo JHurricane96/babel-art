@@ -4,13 +4,14 @@
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
 //           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png)
 //   birds   each habit of theirs, drawn at three moments (--out=PATH), and whether they keep clear of the land
+//   find    stand before the nearest of some kinds of low thing and draw it (--kinds=320-347,300 --back=11 --out=PATH)
 //   light   does the day's light change without a jump? (--from= --to=, metres along the day; --n= frames)
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
-//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, or --day: the whole day from one place); on the card, or small
+//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place); on the card, or small
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|birds|light|land|grass|look|film|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
+//   node walk.mjs way|seams|pops|birds|find|light|land|grass|look|film|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -39,7 +40,7 @@ try {
   const pace = Number(opt("pace", 6));
   if (what.includes("way")) {
     const r = await page.evaluate(async ([pace, km, lean]) => {
-      const dt = 1 / 30, P = painted, o = { frames: 0, low: 99, lowAt: 0, high: 0, turn: 0, turnAt: 0, tilt: 0, jump: 0, jumpAt: 0, seen: 0, shut: 0, worth: 0, room: 9e9, off: 0, waited: 0, sums: 0 }, rest = () => new Promise((f) => setTimeout(f, 4));
+      const dt = 1 / 30, P = painted, o = { frames: 0, low: 99, lowAt: 0, high: 0, turn: 0, turnAt: 0, tilt: 0, jump: 0, jumpAt: 0, seen: 0, shut: 0, worth: 0, room: 9e9, rose: 0, climb: 0, off: 0, waited: 0, sums: 0 }, rest = () => new Promise((f) => setTimeout(f, 4));
       P.lean.on = lean;
       P.walk(true, pace);
       P.pose(0);
@@ -58,6 +59,7 @@ try {
         o.tilt = Math.max(o.tilt, Math.abs(w.pitch - prev.pitch) / dt);
         if (j > o.jump) (o.jump = j), (o.jumpAt = w.day);
         if (o.frames % 30 === 0) { const v = P.view(); o.seen++; if (v.face > 0.3) o.shut++; o.worth += v.below + 0.35 * Math.min(4, v.ridges); }
+        o.rose = Math.max(o.rose, P.rise.now); o.climb = Math.max(o.climb, Math.abs(P.rise.v)); if (P.rise.now > 6) o.aloft = (o.aloft ?? 0) + 1;
         o.room = Math.min(o.room, w.room);
         o.off = Math.max(o.off, w.off);
         prev = w;
@@ -73,6 +75,7 @@ try {
     tell(r.turn < 0.24, `turns at most ${deg(r.turn)} degrees a second (at ${(r.turnAt / 1000).toFixed(2)} km), tilts at most ${deg(r.tilt)}`);
     tell(r.jump < v * 1.6 + 2, `moves at most ${r.jump.toFixed(1)} m/s (at ${(r.jumpAt / 1000).toFixed(2)} km), ${r.off.toFixed(1)} m off the way`);
     console.log(`     a slope close by fills the view ${((100 * r.shut) / r.seen).toFixed(0)}% of the time; what is to be seen is worth ${(r.worth / r.seen).toFixed(2)} (--ahead: with the head kept to the way)`);
+    tell(r.climb < 3, `rises ${r.rose.toFixed(0)} m at most, at ${r.climb.toFixed(1)} m/s at most, and is up ${((100 * (r.aloft ?? 0)) / r.frames).toFixed(0)}% of the time`);
     tell(r.room > 1100, `fine land always reaches ${Math.round(r.room)} m or more`);
     tell(!r.waited, `waited for land in ${r.waited} steps`);
     const fine = r.laid.filter((l) => l[0] === "fine").map((l) => l[1]), most = Math.max(0, ...fine);
@@ -195,6 +198,26 @@ try {
     }
     console.log(since());
   }
+  if (what.includes("find")) {
+    // go and stand before the nearest of some kinds of low thing (--kinds=320-347: flowers; 300 reed, 301 sedge, 302 cushion, 303 log, 304 stump, 305 driftwood, 306 cobbles; 100s bushes, 200s rocks)
+    const r = await page.evaluate(async ([ranges, back]) => {
+      const P = painted, c = document.getElementById("view"), W = P.low(), T = W.T, o = P.origin(), g = P.parts.grids, out = [];
+      for (const [k0, k1] of ranges) {
+        let best = -1, bd = 1e9, n = 0; const x0 = P.eye.x + o.x, z0 = P.eye.z + o.z;
+        for (let i = 0; i < T.length; i += 6) if (T[i + 4] >= k0 && T[i + 4] <= k1) { n++; const d = Math.hypot(T[i] - x0, T[i + 2] - z0); if (d < bd) (bd = d), (best = i); }
+        if (best < 0) { out.push({ k0, k1, n }); continue; }
+        // from the side the sun is on
+        const s = P.parts.light.dir, a = Math.atan2(s.x, -s.z) + 0.5, was = { ...P.eye };
+        P.eye.x = T[best] + Math.sin(a) * back - o.x; P.eye.z = T[best + 2] + Math.cos(a) * back - o.z; P.eye.yaw = a + Math.PI; P.eye.pitch = -0.2; P.eye.up = 3.2;
+        P.settle(); for (let i = 0; i < 4; i++) P.draw(1 / 30);
+        out.push({ k0, k1, n, kind: T[best + 4], d: bd, png: c.toDataURL() });
+        Object.assign(P.eye, was);
+      }
+      return out;
+    }, [opt("kinds", "320-347").split(",").map((k) => { const [a, b] = k.split("-").map(Number); return [a, b ?? a]; }), Number(opt("back", 11))]);
+    for (const o of r) { if (o.png) writeFileSync(`${opt("out", "find")}-${o.k0}.png`, Buffer.from(o.png.split(",")[1], "base64")); console.log(`${o.k0}-${o.k1}: ${o.n} on this land${o.png ? `, the nearest (${o.kind}) ${o.d.toFixed(0)} m off` : ""}`); }
+    console.log(since());
+  }
   if (what.includes("light")) {
     // standing still while the day goes by, four times as fast as at the fastest pace: no frame may change the picture much more than the others do
     const r = await page.evaluate(async ([from, to, n]) => {
@@ -292,13 +315,14 @@ try {
     // in pieces of a few frames, each a JPEG, straight into the film
     const secs = Number(opt("s", 8)), fps = 30, file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
     mkdirSync(dirname(resolve(file)), { recursive: true });
-    await page.evaluate(async ([from, pace, still]) => {
+    await page.evaluate(async ([from, pace, still, up]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
       P.walk(true, 6);
       while (P.where().along < from) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
       P.walk(!still, pace);
+      if (up) (P.rise.t = 0), (P.rise.stay = 2);
       for (let i = 0; i < 40; i++) P.step(1 / 30), P.draw(1 / 30);
-    }, [Number(opt("from", 0)), pace, args.includes("--still")]);
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise")]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < secs * fps; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {

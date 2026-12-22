@@ -21,8 +21,8 @@ export interface View {
   sky: number;
 }
 /** One line of sight over land whose height is `at`. */
-export function look(at: (x: number, z: number) => number, x: number, z: number, az: number, reach = 12000): View {
-  const eye = at(x, z) + UP,
+export function look(at: (x: number, z: number) => number, x: number, z: number, az: number, reach = 12000, up = UP): View {
+  const eye = at(x, z) + up,
     s = Math.sin(az),
     c = Math.cos(az);
   let top = -Infinity,
