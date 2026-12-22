@@ -1,0 +1,93 @@
+# Strata: Vista in paint
+
+_Proposed 2026-12-22, for the owner's word. Linked from the [roadmap](strata-roadmap.md)._
+
+The owner chose the painted style (2026-12-22: "I think we should go with painted, the film looks great") and asked for a
+roadmap to bring it to Vista: the live page, a new generated world every day, looking like the films. Their worry: "these
+scenes will be difficult to procedurally generate probably."
+
+## What we know already
+
+**It runs.** The storm film's scene, painted, all of it moving, draws at 54 frames a second on four screens on the cloud
+card, 88 when drawn at 0.7 of the size ([numbers](strata-concept-art.md)).
+
+**Real land takes the paint.** `scenes/real.ts` puts the storm scene's sky, grass, herd and party into a day's generated
+land by rule, with nothing composed by hand. The film of it (world of 2026-12-23, km 4) is close to the concept art at
+its first try. Weakest in it: the trees, hard edges between ground colours, rivers too straight.
+
+**Views are common, places for a scene are not.** `concept/views.ts` looks over three days' land by arithmetic, every
+200 m along a 40 km walk:
+
+| world | has a view with the storm scene's bones | one a scene could be staged in as it is | longest stretch without one |
+| --- | --- | --- | --- |
+| 2026-12-22 | 94% of stops | 8% | 11.8 km |
+| 2026-12-23 | 95% | 12% | 14.6 km |
+| 2026-12-24 | 96% | 27% | 13.2 km |
+
+(Bones: open in front, land well below, ridges behind ridges. Staged: also near level to stand on, grass, and dry ground
+a herd could come up. Trees are not counted, so woods look better here than they are.) So the way is not to generate
+scenes from nothing. It is to **find** the places the land offers, **stage** a scene there, and have the land make a few
+more where a day has too few.
+
+## Scenes by rule: recipes
+
+Every concept picture from now on comes with a recipe, so that the art feeds the simulator directly:
+
+1. **The place** it needs, in terms the survey can measure (a brow with a valley under it, a river bend, a cleared hollow).
+2. **What stands there** and by what rule (the four on the highest ground to one side, a lone tree behind them).
+3. **What happens**, from when to when (the herd comes up at 2 s and passes on the right; lightning).
+4. **Its light and weather**, and how often it may come (a storm once a day; a strider once a week).
+
+When a day's world is made, the survey lists its places, each recipe is offered the ones that fit, and the day gets a
+programme: which scenes, where, at what hour. The journey is led through them and the camera knows they are coming.
+Between scenes the walk is ordinary land: sparse varied woods, wind, light, small life.
+
+## Stages
+
+Each ends with something the owner can watch. The live page stays as it is until stage 7.
+
+| | What | Done when |
+| --- | --- | --- |
+| 1 | **One real place, live.** A page that draws a day's land painted, to look around in: Vista's land, water and ground; trees in near, middle and far versions; sky, sun, air, wind, grass | it matches the film side by side; 60 frames a second on four screens on the cloud card; the land is made off to the side and saved, as Vista does |
+| 2 | **The walk.** Land, trees and grass made ahead of the party and dropped behind; Vista's journey and camera director moved over, and its checks with them (camera in the land, pops, blinks, cuts, pause) | a whole day's walk passes the checks on three worlds, with no stutter |
+| 3 | **What moves.** The party walking in their cloaks, herds with the day's plans they already have, birds, wet paint | animals are seen, and read as animals, in an ordinary ten minutes |
+| 4 | **The day.** Dawn to dusk, passing cloud, storms that come and go | one place filmed over a whole day |
+| 5 | **Scenes by rule.** Survey, recipes, the day's programme; the land generator helped where a day has too few places | the storm, the flat forest and one more come up by themselves in three different worlds, and hold up beside their concept pictures |
+| 6 | **People and wonders.** The village, the city and its street, ruins, the strider, floating rocks, as recipes | one of each met on a walk |
+| 7 | **The live page changes over.** Days unattended, the real mini PC | the owner says so |
+
+Stage 5 is the hard one, so its first part (the survey and the recipe form) runs beside stages 1 and 2 instead of waiting.
+
+## What stays, and what goes
+
+- **Stays:** the world and its rules (climate, rivers, biomes, what grows where), the journey, the camera director, the
+  herds' planned days, the saved land, the test harness.
+- **Goes, at stage 7:** Vista's pixel renderer and the sprites. What the sprites taught stays: each species' habit, which grows
+  where, colours by biome and rock.
+
+## Who does what
+
+- **The lead (this session):** the renderer, the walk, the survey and the staging, the checks.
+- **The artist:** the models, now in 3D. First the trees, the weakest thing on real land: each in three versions that keep one
+  outline as it comes nearer, and crowns that paint well (masses, not single leaves). Then animals in the form the graphics card
+  poses (`stage/horse.ts` is the pattern), grasses and flowers by biome, and palettes by biome and hour.
+- **A new concept art session:** pictures, films and their recipes, on the stage and the cloud card. First in line: the flat forest in
+  paint, a hunt at a river, desert, coast, night. It hands over a scene file, a film and a recipe.
+- **The owner:** the look, at the end of each stage and for each picture.
+
+## Decisions for the owner
+
+1. **The stages and their order:** agreed?
+2. **30 frames a second instead of 60?** The roadmap says 60 on a Radeon 780M. Painted on four screens that is out of reach there: the
+   estimate is 25 to 44, drawn at 0.7. The films are 30 a second. Proposed: 30, held steady; or a stronger mini PC (Radeon
+   8060S class) for 60.
+3. **The sprites go** once the painted page is ready: agreed?
+4. **When the new concept session starts,** and that the artist's work turns from sprites to 3D trees (the artist waits for the
+   owner's own word before changing role).
+
+## Risks
+
+- **Trees and forests.** Many trees near by, painted well and fast, is unproven; the films have few. Stage 1 meets it first.
+- **The mini PC** is still an estimate until something runs on one.
+- **Loading.** Making the land and the models takes many seconds; it has to happen out of sight and be saved.
+- **Sameness.** A handful of recipes wears out in a week. Hence the concept session, and recipes that vary with the place.

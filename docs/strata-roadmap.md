@@ -5,7 +5,7 @@ as the work. Detail lives elsewhere: open defects in
 [`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
 [`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
 
-_Updated 2026-12-21._
+_Updated 2026-12-22._
 
 ## The idea
 
@@ -59,9 +59,16 @@ never flat for long, landmarks, and living things to come across. All four stand
 stage (`tools/strata-lab/concept/stage/scenes/one-wood.ts`); the owner likes them. No faces, nothing
 cutesy. A fishing village is drawn (`scenes/fishing-village.ts`): fine for now, a bit too much going on.
 A city under a floating rock is drawn (`scenes/city.ts`): an interesting idea, but the owner meant a city
-one can walk inside, so a street in it is drawn too (`scenes/city-street.ts`). **The art style is the open
-question now:** three of the pictures are drawn in four styles (plain, ink, painted, pixel; `--look=` on the
-stage) for the owner to compare. Of ink and painted, filmed in the street, the owner finds painted interesting and wants flowing motion to go with it (2026-12-22): a thunderstorm film shows that (`scenes/storm.ts`: a herd, grass and cloaks in the wind, lightning), waiting for their word. Painted now also runs live ([numbers](strata-concept-art.md)). Films are made on a machine with a graphics card in the owner's Google Cloud ([how](../tools/render-machine/README.md)): 10 s at 1080p in 30 s. Next: what they say to the storm, more very dynamic wildlife, and a speed test on real machines. Sprite work is parked. Engine work on Vista pauses meanwhile; the items below wait on that choice.
+one can walk inside, so a street in it is drawn too (`scenes/city-street.ts`).
+
+**The style is painted** (the owner, 2026-12-22, on the thunderstorm film, `scenes/storm.ts`: "looks great"). They asked for smears on
+what moves, like watercolour and a little surreal: made in two strengths, waiting for which. Painted also runs live
+([numbers](strata-concept-art.md)). Films are made on a machine with a graphics card in the owner's Google Cloud
+([how](../tools/render-machine/README.md)).
+
+**Next, proposed: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page, with concept
+art handed to a session of its own and the artist turning to 3D trees. Waiting for the owner's word. Sprite work is parked,
+and most of the engine items below go away with the sprites; the ones about the land and the camera carry over.
 
 ## Before that: finishing the landscape
 

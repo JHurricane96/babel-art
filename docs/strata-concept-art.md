@@ -302,6 +302,19 @@ coming up out of it and by, the four on a knoll under a wind-bent pine with thei
 - **A horse at the gallop** (`horse.ts`) from its bones' angles through the stride, manes and tails in separate locks with waves sent down them.
 - **The storm is a body of cloud** (`storm.ts`) that shades itself, rains, and is lit from inside by lightning.
 
-Flicker 1.60 as drawn, 0.94 steadied, below the street's. The film's only sudden changes are the lightning. Shown to the
-owner; no word yet. What it would ask of the simulator: weather that comes and goes over a day, herds that move
+Flicker 1.60 as drawn, 0.94 steadied, below the street's. The film's only sudden changes are the lightning. The owner:
+"I think we should go with painted, the film looks great." What it would ask of the simulator: weather that comes and goes over a day, herds that move
 as one along the land's own ways, and patches of sun for the light.
+
+## Wet paint (2026-12-22)
+
+The owner: "it would be interesting to have some sort of smear effect on cloaks, running horses, etc. to be a bit more like a
+watercolor painting, and a bit more surreal." `--smear=1` or `2` (`stage/looks.ts`, `Wet`): what runs or streams leaves its colour on the
+paper. The wash stays where it was put, drifts on the wind, breaks into the streaks of the bristles, each a line along the
+way the thing went, and dries: it darkens where a streak ends, and its pigments part into indigo, rose and ochre. Manes, tails
+and hems run out in strands. It lies behind the thing itself, so a horse stays readable, and only things that ask for it leave
+it (`smear` in `flow.ts`), not the grass. Both strengths of the storm film are with the owner. It costs next to nothing live
+(56 frames a second on four screens with it, 54 without).
+
+**On real land.** `scenes/real.ts` paints a day's generated land with the storm's elements placed by rule, and `views.ts` counts the places
+a scene could be staged in: [Vista in paint](strata-painted-vista.md).
