@@ -422,9 +422,9 @@ export class Wood {
             k.meshes[lod].list.push(q);
             this.drawn[lod]++;
           }
+          // (its shadow goes over from one version to the next as it does itself, seen or not: a shadow that changes at once shows)
+          if (casts) k.meshes[lod].cast?.list.push(q);
         }
-        // its shadow is thrown by the version we see; where we see only the shadow, or it stands further off, by the middle one
-        if (casts) k.meshes[seen && e < reach[0] * j ? 0 : 1].cast!.list.push(q);
       }
     }
     this.leaves?.from(near.sort((a, b) => a[0] - b[0]).map((n) => n[1]), T, ox, oz);
