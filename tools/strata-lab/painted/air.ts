@@ -7,45 +7,24 @@ import { AIR, GUST, VN3, rough } from "../concept/stage/wind";
 import { LAND, READ } from "./ground";
 
 const deg = Math.PI / 180,
-  C = (h: string) => new THREE.Color(h);
+  C = (h: THREE.ColorRepresentation) => new THREE.Color(h);
 /** Which way the light stands: azimuth in degrees from north toward east; in the scene north is -z. */
 export const toward = (az: number, el: number) => new THREE.Vector3(Math.sin(az * deg) * Math.cos(el * deg), Math.sin(el * deg), -Math.cos(az * deg) * Math.cos(el * deg));
 
+type Hue = THREE.ColorRepresentation;
+/** How a moment looks (day.ts has them). */
 export interface Weather {
   name: string;
   /** The sun: degrees round from the way we look (positive to the right), and its height. */
-  sun: { off: number; el: number; color: string; power: number };
+  sun: { off: number; el: number; color: Hue; power: number };
   patches: { size: number; cover: number; speed: number };
-  sky: { top: string; low: string; cloud: string; shade: string; clouds: number };
+  sky: { top: Hue; low: Hue; cloud: Hue; shade: Hue; clouds: number };
   storm?: Omit<Storm, "az" | "view"> & { off: number };
-  ambient: { sky: string; ground: string; power: number };
-  air: { color: string; glow: string; density: number; fall: number; start: number };
-  grade: { contrast: number; saturation: number; shadows: string; lights: string; vignette: number };
+  ambient: { sky: Hue; ground: Hue; power: number };
+  air: { color: Hue; glow: Hue; density: number; fall: number; start: number };
+  grade: { contrast: number; saturation: number; shadows: Hue; lights: Hue; vignette: number };
   wind: number;
 }
-export const WEATHER: Record<"storm" | "fair", Weather> = {
-  storm: {
-    name: "Storm",
-    sun: { off: 216, el: 17, color: "#ffc88c", power: 5.2 },
-    patches: { size: 420, cover: 0.5, speed: 24 },
-    sky: { top: "#2a4460", low: "#a5a896", cloud: "#8f9aa4", shade: "#4c5c6e", clouds: 0.5 },
-    storm: { off: -7, far: 9, top: 5.8, base: 0.98, under0: 0.5, sun: "#d9a873", sky: "#62758f", under: "#1b2a3b", rain: "#465664", pace: 5, px: 640 },
-    ambient: { sky: "#7d95b8", ground: "#7a6a4a", power: 1.35 },
-    air: { color: "#738592", glow: "#a8a08c", density: 0.00013, fall: 900, start: 70 },
-    grade: { contrast: 1.09, saturation: 1.1, shadows: "#dfe8ff", lights: "#fff4e2", vignette: 0.3 },
-    wind: 1,
-  },
-  fair: {
-    name: "Fair",
-    sun: { off: 232, el: 31, color: "#ffe6bc", power: 5.4 },
-    patches: { size: 560, cover: 0.44, speed: 12 },
-    sky: { top: "#2f6ea8", low: "#bcd3d8", cloud: "#fff6e6", shade: "#93a8be", clouds: 0.52 },
-    ambient: { sky: "#94b6e0", ground: "#8a7a54", power: 1.5 },
-    air: { color: "#9fbccf", glow: "#e8dcc0", density: 0.00011, fall: 1100, start: 90 },
-    grade: { contrast: 1.07, saturation: 1.12, shadows: "#e2ecff", lights: "#fffaee", vignette: 0.24 },
-    wind: 0.55,
-  },
-};
 
 /** What the sky's shader needs, and the water's (`skyAt`: the sky without its small clouds). */
 export const SKY = {
@@ -59,7 +38,7 @@ const thin = (s: string) => {
   return s.replace(edge, "smoothstep(0.01, 0.2, u.x) * smoothstep(0.99, 0.8, u.x)");
 };
 export const SKYAT = `uniform vec3 top, low, cloudC, cloudS, sd, sc; uniform float clouds, stormy1; ${thin(STORM)}
-vec3 skyAt(vec3 r) { float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0); vec3 c = mix(low, top, pow(smoothstep(0.0, 0.75, y), 0.7)) + sc * 0.03 * pow(mu, 6.0); return stormy1 > 0.5 ? stormy(r, c) : c; }`;
+vec3 skyAt(vec3 r) { float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0); vec3 c = mix(low, top, pow(smoothstep(0.0, 0.75, y), 0.7)) + sc * 0.03 * pow(mu, 6.0); return stormy1 > 0.0 ? mix(c, stormy(r, c), stormy1) : c; }`;
 export function skyMesh() {
   const m = new THREE.Mesh(
     new THREE.SphereGeometry(1, 48, 24),
@@ -73,7 +52,7 @@ export function skyMesh() {
         void main(){ vec3 r = normalize(d), c = mix(low, top, pow(smoothstep(0.0, 0.75, max(r.y, 0.0)), 0.7)) + sc * 0.03 * pow(max(dot(r, sd), 0.0), 6.0);
           if (r.y > 0.0) { vec2 q = r.xz / (r.y + 0.1) * 1.05 - blow * windT * 0.006, e = sd.xz * 0.13; float n = heaps(q), n2 = heaps(q + e), a = smoothstep(1.0 - clouds, 1.0 - clouds + 0.2, n) * smoothstep(0.0, 0.1, r.y);
             c = mix(c, mix(cloudS, cloudC, clamp(0.5 + 3.4 * (n - n2) + 0.25 * n, 0.0, 1.0)), a * 0.92); }
-          if (stormy1 > 0.5) c = stormy(r, c); gl_FragColor = vec4(c, 1.0); }`,
+          if (stormy1 > 0.0) c = mix(c, stormy(r, c), stormy1); gl_FragColor = vec4(c, 1.0); }`,
     }),
   );
   m.frustumCulled = false;
@@ -84,13 +63,15 @@ export function skyMesh() {
 /** Shadows from far off: `s0`, `s1`, how much sun gets past the hills to each place of the fine and the middle grid; `wood`, what
  * the trees beyond the near shadows stand in the way of. And the clouds' patches. */
 const LIT = {
-  s0: { value: null as THREE.Texture | null }, s1: { value: null as THREE.Texture | null },
+  s0: { value: null as THREE.Texture | null }, s1: { value: null as THREE.Texture | null }, was0: { value: null as THREE.Texture | null }, was1: { value: null as THREE.Texture | null }, turned: { value: new THREE.Vector2(1, 1) },
   woodT: { value: null as THREE.Texture | null }, woodM: { value: new THREE.Matrix4() }, woodOn: { value: 0 }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) },
   passing: { value: new THREE.Vector4() }, gap: { value: new THREE.Vector4(0, 0, 1, 0) },
 };
-const SUNAT = `uniform sampler2D s0, s1, woodT; uniform mat4 woodM; uniform float woodOn; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
+const SUNAT = `uniform sampler2D s0, s1, was0, was1, woodT; uniform vec2 turned; uniform mat4 woodM; uniform float woodOn; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
-float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, texture2D(s1, (p - g1.xy) / (g1.z * g1.w)).r, inside1(g1, p)) : 1.0; k = mix(k, texture2D(s0, (p - g0.xy) / (g0.z * g0.w)).r, inside1(g0, p));
+float hills1(vec2 u) { return mix(texture2D(was1, u).r, texture2D(s1, u).r, turned.y); }
+float hills0(vec2 u) { return mix(texture2D(was0, u).r, texture2D(s0, u).r, turned.x); }
+float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
   if (woodOn > 0.5) { vec4 q = woodM * vec4(w, 1.0); vec3 u = q.xyz; float far = smoothstep(nearAt.w * 0.8, nearAt.w, max(abs(w.x - nearAt.x), abs(w.z - nearAt.z)));
     if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / 2048.0).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
@@ -140,10 +121,13 @@ export class Light {
   hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   flash = new THREE.DirectionalLight(C("#cfe0ff"), 0);
   storm?: StormSky;
-  weather = WEATHER.storm;
+  weather!: Weather;
   private shade: THREE.WebGLRenderTarget[];
-  /** The next laying's, while it is made. */
+  /** Those being made: for the next laying, or for where the sun has got to; and the ones before the present, which fade as those come in. */
   private spare: THREE.WebGLRenderTarget[];
+  private was: THREE.WebGLRenderTarget[];
+  /** Where the sun stood when the present ones were begun. */
+  marched = new THREE.Vector3(0, -1, 0);
   private march: Pass;
   /** The land the march reads: the laying drawn, or the one to come. */
   private over = Object.fromEntries(Object.entries(LAND).map(([k, u]) => [k, { value: u.value }])) as unknown as typeof LAND;
@@ -166,8 +150,11 @@ export class Light {
     const dim = () => new THREE.WebGLRenderTarget(1024, 1024, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
     this.shade = [dim(), dim()];
     this.spare = [dim(), dim()];
+    this.was = [dim(), dim()];
     LIT.s0.value = this.shade[0].texture;
     LIT.s1.value = this.shade[1].texture;
+    LIT.was0.value = this.was[0].texture;
+    LIT.was1.value = this.was[1].texture;
     LIT.woodT.value = this.wood.texture;
     this.march = new Pass(
       `varying vec2 vUv; uniform vec3 sunD; uniform vec4 over; ${READ.replace("precision highp sampler2D;", "")}
@@ -176,17 +163,30 @@ export class Light {
       { ...this.over, sunD: { value: this.dir }, over: { value: new THREE.Vector4() } },
     );
   }
-  /** Set the light for a weather and the way the view looks (degrees from north). */
-  set(w: Weather, az: number, sun: { off: number; el: number; lit: number }, at: { x: number; z: number }) {
-    this.weather = w;
-    this.dir.copy(toward(az + sun.off, sun.el));
+  /** Begin somewhere: the way the view looks (radians from north toward east) decides where the storm stands and the wind goes, until the next beginning. */
+  begin(az: number, at: { x: number; z: number }, storm?: Weather["storm"]) {
     // the clouds leave a gap over what lies just ahead
-    LIT.gap.value.set(at.x + Math.sin(az * deg) * 90, -(at.z + Math.cos(az * deg) * 90), 230, 0.5);
+    LIT.gap.value.set(at.x + Math.sin(az) * 90, -(at.z + Math.cos(az) * 90), 230, 0.5);
+    // the wind comes from the right, a little toward us
+    const go = [Math.sin(az), -Math.cos(az)],
+      right = [Math.cos(az), Math.sin(az)];
+    AIR.blow.value.set(-right[0] * 0.84 - go[0] * 0.54, -right[1] * 0.84 - go[1] * 0.54).normalize();
+    this.storm = undefined;
+    if (!storm) return;
+    const { off, ...s } = storm,
+      a = az / deg;
+    this.storm = new StormSky({ ...s, az: a + off, lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir, (c) => C(c));
+    SKY.storm.value = this.storm.uniforms.storm.value;
+    SKY.stormView.value.copy(this.storm.uniforms.stormView.value);
+  }
+  /** The light of a moment: how it looks, where the sun stands (degrees from north, and its height), how much of the storm is there. */
+  set(w: Weather, sun: { az: number; el: number }, storm: number) {
+    this.weather = w;
+    this.dir.copy(toward(sun.az, sun.el));
     this.sun.color.copy(C(w.sun.color));
     this.sun.intensity = w.sun.power;
     this.hemi.color.copy(C(w.ambient.sky));
     this.hemi.groundColor.copy(C(w.ambient.ground));
-    this.open(sun.lit);
     SKY.top.value.copy(C(w.sky.top));
     SKY.low.value.copy(C(w.sky.low));
     SKY.cloudC.value.copy(C(w.sky.cloud));
@@ -195,20 +195,8 @@ export class Light {
     SKY.sd.value.copy(this.dir);
     SKY.sc.value.copy(C(w.sun.color));
     LIT.passing.value.set(w.patches.size, w.patches.cover, w.patches.speed, 2.5);
-    SKY.stormy1.value = w.storm ? 1 : 0;
-    if (w.storm) {
-      const { off, ...s } = w.storm;
-      this.storm = new StormSky({ ...s, az: az + off, lit: { az: az + 122, el: 22 }, view: { az: az + 2, wide: 164, low: -3, high: 52 } }, this.dir, (c) => C(c));
-      SKY.storm.value = this.storm.uniforms.storm.value;
-      SKY.stormView.value.copy(this.storm.uniforms.stormView.value);
-    } else this.storm = undefined;
-    // the wind comes from the right, a little toward us
-    const a = az * deg,
-      go = [Math.sin(a), -Math.cos(a)],
-      right = [Math.cos(a), Math.sin(a)];
-    AIR.blow.value.set(-right[0] * 0.84 - go[0] * 0.54, -right[1] * 0.84 - go[1] * 0.54).normalize();
+    SKY.stormy1.value = this.storm ? storm : 0;
     AIR.gust.value = w.wind;
-    this.hills();
   }
   /** A place mostly in shadow gets more of the sky's light, as an eye would open to it. `lit`: how much of what lies ahead is in the sun, 0 to 1. */
   open(lit: number) {
@@ -227,14 +215,15 @@ export class Light {
   }
   /** Work out what the hills shade: when the light or the land has changed. */
   hills() {
-    for (const i of [0, 1]) this.hillsOf(i, null, 0, 1), this.hillsIn(i);
+    for (const i of [0, 1]) this.hillsOf(i, null, 0, 1), this.hillsIn(i, false);
+    this.marched.copy(this.dir);
   }
   /** The same for one grid (0 fine, 1 middle), `part` of `parts` strips of it; `to`: a laying not yet drawn from, and where it lies. */
-  hillsOf(i: number, to: { tex: THREE.Texture[]; at: THREE.Vector4 } | null, part: number, parts: number) {
+  hillsOf(i: number, to: { tex: THREE.Texture[]; at: THREE.Vector4 } | null, part: number, parts: number, sun = this.dir) {
     const U = this.over as any;
     for (const k in LAND) U[k].value = (LAND as any)[k].value;
     if (to) (U[`h${i}`].value = to.tex[0]), (U[`n${i}`].value = to.tex[1]), (U[`k${i}`].value = to.tex[2]), (U[`g${i}`].value = to.at);
-    this.march.m.uniforms.sunD.value = this.dir;
+    this.march.m.uniforms.sunD.value = sun;
     this.march.m.uniforms.over.value.copy(to?.at ?? U[`g${i}`].value);
     const t = this.spare[i],
       h = 1024 / parts;
@@ -243,10 +232,17 @@ export class Light {
     this.march.run(this.r, t);
     this.r.setRenderTarget(null);
   }
-  /** That grid's new shadows are whole: use them. */
-  hillsIn(i: number) {
-    [this.shade[i], this.spare[i]] = [this.spare[i], this.shade[i]];
+  /** That grid's new shadows are whole: use them; `over`: they come in over the ones before, which is only right on the same laying. */
+  hillsIn(i: number, over: boolean) {
+    [this.was[i], this.shade[i], this.spare[i]] = [this.shade[i], this.spare[i], this.was[i]];
     (i ? LIT.s1 : LIT.s0).value = this.shade[i].texture;
+    (i ? LIT.was1 : LIT.was0).value = this.was[i].texture;
+    LIT.turned.value.setComponent(i, over ? 0 : 1);
+  }
+  /** Let the new ones come in, `by` of the way. */
+  turn(by: number) {
+    const t = LIT.turned.value;
+    t.set(Math.min(1, t.x + by), Math.min(1, t.y + by));
   }
   /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's. */
   follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean) {

@@ -3,12 +3,13 @@
 //   seams   draws the frame before and after each change-over (a grid laid anew, the origin moved) with nothing else moved: they must be the same
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
 //           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png)
+//   light   does the day's light change without a jump? (--from= --to=, metres along the day; --n= frames)
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still); on the card, or small
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|land|grass|look|film|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
+//   node walk.mjs way|seams|pops|light|land|grass|look|film|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -157,6 +158,32 @@ try {
       if (o.png) writeFileSync(`${opt("out", "walk")}-${i}.png`, Buffer.from(o.png.split(",")[1], "base64"));
       if (o.pop) tell(o.pop.block < 0.5, `${o.km.toFixed(2)} km: the wood chosen anew changes ${o.pop.px} pixels by more than 20, at most ${(o.pop.block * 100).toFixed(0)}% of any 8 x 8 of them (at ${o.pop.at.join(", ")}); mean ${o.pop.mean.toFixed(3)}; trees near/middle/far ${o.pop.from.join("/")} to ${o.pop.to.join("/")}`);
     }
+    console.log(since());
+  }
+  if (what.includes("light")) {
+    // standing still while the day goes by, four times as fast as at the fastest pace: no frame may change the picture much more than the others do
+    const r = await page.evaluate(async ([from, to, n]) => {
+      const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), all = [];
+      t.width = 120; t.height = 68;
+      const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { g.drawImage(c, 0, 0, 120, 68); return g.getImageData(0, 0, 120, 68).data.slice(); };
+      P.wood().group.visible = P.parts.grass.group.visible = false;
+      P.say(from);
+      P.set({});
+      for (let k = 0; k < 40; k++) P.step(1 / 30);
+      for (let k = 0; k < 6; k++) P.draw(0);
+      let a = shot(), sun = P.parts.light.dir.clone();
+      for (let i = 1; i <= n; i++) {
+        P.say(from + ((to - from) * i) / n);
+        P.step(1 / 30); P.draw(0);
+        const b = shot(); let s = 0; const d = [];
+        for (let y = 0; y < 68; y += 4) for (let x = 0; x < 120; x += 4) { let v = 0; for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) { const q = ((y + j) * 120 + x + k) * 4; v += b[q] + b[q + 1] + b[q + 2] - a[q] - a[q + 1] - a[q + 2]; } v = Math.abs(v) / 48; d.push(v); s += v; }
+        all.push({ mean: s / d.length, most: Math.max(...d), sun: (P.parts.light.dir.angleTo(sun) * 180) / Math.PI });
+        a = b; sun = P.parts.light.dir.clone();
+      }
+      return { all, was: P.moment() };
+    }, [Number(opt("from", 20000)), Number(opt("to", 20000 + 320)), Number(opt("n", 64))]);
+    const m = r.all.map((f) => f.mean).sort((x, y) => x - y), mid = m[m.length >> 1], most = Math.max(...r.all.map((f) => f.most));
+    tell(most < 5, `${opt("from", 20000)} to ${opt("to", 20320)} m, ${r.was.look} (storm ${r.was.storm.toFixed(2)}): a frame changes the picture by ${mid.toFixed(2)} of 255 on the whole, at most ${m[m.length - 1].toFixed(2)}, any patch at most ${most.toFixed(1)}; the sun by at most ${Math.max(...r.all.map((f) => f.sun)).toFixed(2)} degrees`);
     console.log(since());
   }
   if (what.includes("land")) {

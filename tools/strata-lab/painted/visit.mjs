@@ -57,9 +57,9 @@ const visit = async (w, h, touch) => {
     await wait(1000);
     const e = await at();
     must(e.along === d.along && e.says === "Walk", "Pause does not stop");
-    await press('[data-weather="fair"]');
+    await press('[data-weather="noon"]');
     await wait(1500);
-    must((await p.getAttribute('[data-weather="fair"]', "aria-pressed")) === "true", "the weather's button does not show it is on");
+    must((await p.getAttribute('[data-weather="noon"]', "aria-pressed")) === "true", "the weather's button does not show it is on");
     done("weather");
     await press("#next");
     await p.waitForFunction(() => painted.ready(), null, { timeout: 60000 });
