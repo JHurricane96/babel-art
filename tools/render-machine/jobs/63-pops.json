@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "pops", "--seed=20261222", "--place=6", "--w=960", "--h=540", "--every=600", "--n=9", "--out=out/walk"], "minutes": 20, "env": {"VISTA_GL": "egl"}}
