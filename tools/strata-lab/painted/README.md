@@ -12,7 +12,8 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `air.ts` | sky, sun through passing clouds, the long shadows of hills and woods, and the step from the drawn scene to the picture the brushes start from. The looks are in `day.ts` |
 | `day.ts` | the day's light: what each hour looks like, which weather passes when (the day's seed), from first light to dusk along the walk |
 | `plants.ts` | the wood (each tree in one of three versions by distance, dissolving from one to the next, leaning with the wind), the leaves it lets go, and the grass (placed by the graphics card on the world's own cells) |
-| `trees.ts` | the artist's trees (`../concept/models/painted-kinds.ts`), all 22 kinds, made ready for the card |
+| `low.ts` | shrubs and rocks: which grow or lie where, by the world's rules (its biomes' bushes, its bedrock). Each species in patches of its own, rocks in small groups |
+| `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
 | `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `look` (pictures along the way) |
@@ -47,11 +48,11 @@ each square would be). By distance alone a wall wanted 2,500 patches, and far mo
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by
 the compass; between places the sun goes over from one to the next, and the hills' shadows are worked out anew behind it, strip by strip.
 
-**Measured** (2026-12-22, NVIDIA L4, four screens, 3840x2160, heath under a storm, at 30x with land being made): half the frames take 16.1 ms (62 a
-second), the longest of 1,442 took 28.7. Ready 13 to 24 s after opening, most of it making the world, which is then saved in the browser for the day.
+**Measured** (2026-12-22, NVIDIA L4, four screens, 3840x2160, rainforest with shrubs and rocks, at 30x with land being made): half the frames take
+18.0 ms (56 a second), one of 1,332 took longer than a thirtieth (37.9), just after setting off. Ready 16 to 27 s after opening, most of it making the world, which is then saved in the browser for the day.
 (Figures before 21:00 that day left out part of the far land.)
 
 **Known, not yet dealt with:** upright edges between the storm's lesser towers (stage/storm.ts); near slopes are a blur of strokes; some gorges leave
-nothing but slope to look at; hard lines between scree and grass in places; no shrubs, rocks or animals yet.
+nothing but slope to look at; hard lines between scree and grass in places; no flowers, dead wood or animals yet.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.
