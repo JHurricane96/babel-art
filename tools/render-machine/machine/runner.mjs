@@ -1,5 +1,5 @@
-// The drawing machine's work (../README.md). It watches its branch: every jobs/NAME.json it has not done yet
-// it does, and puts what came of it in the bucket under NAME/: the files, log.txt and, last, done.json.
+// The drawing machine's work (../README.md). It watches its branch, and those in branches.txt there: every
+// jobs/NAME.json it has not done yet it does, with that branch's code, and puts what came of it in the bucket under NAME/: the files, log.txt and, last, done.json.
 //
 //   { "run": ["tools/strata-lab/concept/stage/film.mjs", "SCENE.ts", "out/street.mp4", "--look=ink"], "minutes": 30 }
 //
@@ -14,7 +14,6 @@ import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url)),
   ROOT = join(HERE, "../../.."),
-  JOBS = join(HERE, "../jobs"),
   OUT = join(ROOT, "out"),
   DONE = join(homedir(), "done.json"),
   { STRATA_BUCKET: bucket, STRATA_BRANCH: branch } = process.env,
@@ -64,35 +63,65 @@ async function work(name, job) {
   console.log(`${name}: ${code === 0 ? "done" : `failed (${code})`}, ${files.length} files, ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 
+/** The branches whose jobs it does: its own, then those named in branches.txt there. Each with its newest commit. */
+function branches() {
+  const tip = (b) => (git("fetch", "-q", "origin", b), git("rev-parse", "FETCH_HEAD")),
+    home = tip(branch),
+    out = [home];
+  let more = "";
+  try {
+    more = git("show", `${home}:tools/render-machine/branches.txt`);
+  } catch {} // (there may be none)
+  for (const b of more.split("\n").map((l) => l.replace(/#.*/, "").trim()).filter((l) => /^[\w./-]+$/.test(l)))
+    try {
+      out.push(tip(b));
+    } catch (e) {
+      console.error(`${b}: ${e.message.split("\n")[0]}`);
+    }
+  return out;
+}
+/** Put a commit in the working folder. */
+function stand(commit) {
+  if (git("rev-parse", "HEAD") === commit) return;
+  const lock = () => hash(readFileSync(join(ROOT, "package-lock.json"))),
+    was = lock();
+  git("reset", "-q", "--hard", commit);
+  if (lock() !== was) execFileSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: ROOT, stdio: "inherit" });
+}
+/** The first job not done yet, on any of them. */
+function next(tips, done) {
+  for (const commit of tips) {
+    const files = git("ls-tree", "--name-only", commit, "tools/render-machine/jobs/").split("\n").filter((f) => f.endsWith(".json")).sort();
+    for (const f of files) {
+      const name = f.split("/").pop().slice(0, -5),
+        text = git("show", `${commit}:${f}`);
+      if (done[name] !== hash(text)) return { commit, name, text };
+    }
+  }
+}
+
 let last = Date.now();
 for (;;) {
   try {
-    git("fetch", "-q", "origin", branch);
-    if (git("rev-parse", "HEAD") !== git("rev-parse", "FETCH_HEAD")) {
-      const lock = () => hash(readFileSync(join(ROOT, "package-lock.json"))),
-        was = lock();
-      git("reset", "-q", "--hard", "FETCH_HEAD");
-      if (lock() !== was) execFileSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: ROOT, stdio: "inherit" });
+    const tips = branches(),
+      mine = hash(execFileSync("git", ["-C", ROOT, "show", `${tips[0]}:tools/render-machine/machine/runner.mjs`]));
+    if (mine !== me) stand(tips[0]), process.exit(75); // started again as it now is on its own branch
+    const done = existsSync(DONE) ? JSON.parse(readFileSync(DONE, "utf8")) : {},
+      job = next(tips, done);
+    if (job) {
+      done[job.name] = hash(job.text); // (once, even if it goes wrong: change the job to try again)
+      writeFileSync(DONE, JSON.stringify(done));
+      try {
+        stand(job.commit);
+        await work(job.name, JSON.parse(job.text));
+      } catch (e) {
+        console.error(`${job.name}: ${e.message}`);
+        await put(`${job.name}/done.json`, JSON.stringify({ code: -1, error: e.message })).catch(() => {});
+      }
+      last = Date.now();
     }
   } catch (e) {
     console.error(e.message); // (the network comes and goes)
-  }
-  if (hash(readFileSync(fileURLToPath(import.meta.url))) !== me) process.exit(75); // started again as it now is
-  const done = existsSync(DONE) ? JSON.parse(readFileSync(DONE, "utf8")) : {};
-  for (const f of existsSync(JOBS) ? readdirSync(JOBS).filter((x) => x.endsWith(".json")).sort() : []) {
-    const name = f.slice(0, -5),
-      text = readFileSync(join(JOBS, f), "utf8");
-    if (done[name] === hash(text)) continue;
-    done[name] = hash(text); // (once, even if it goes wrong: change the job to try again)
-    writeFileSync(DONE, JSON.stringify(done));
-    try {
-      await work(name, JSON.parse(text));
-    } catch (e) {
-      console.error(`${name}: ${e.message}`);
-      await put(`${name}/done.json`, JSON.stringify({ code: -1, error: e.message })).catch(() => {});
-    }
-    last = Date.now();
-    break; // look at the branch again before the next
   }
   if (Date.now() - last > IDLE) process.exit(0);
   if (Date.now() - last > 1000) await sleep(WAIT);

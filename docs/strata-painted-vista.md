@@ -71,7 +71,7 @@ Stage 5 is the hard one, so its first part (the survey and the recipe form) runs
 - **The artist:** the models, now in 3D. First the trees, the weakest thing on real land: each in three versions that keep one
   outline as it comes nearer, and crowns that paint well (masses, not single leaves). Then animals in the form the graphics card
   poses (`stage/horse.ts` is the pattern), grasses and flowers by biome, and palettes by biome and hour.
-- **A new concept art session:** pictures, films and their recipes, on the stage and the cloud card. First in line: the flat forest in
+- **The concept art session** (started 2026-12-22, [its brief](../tools/strata-lab/concept/HANDOVER.md)): pictures, films and their recipes, on the stage and the cloud card. First in line: the flat forest in
   paint, a hunt at a river, desert, coast, night. It hands over a scene file, a film and a recipe.
 - **The owner:** the look, at the end of each stage and for each picture.
 
@@ -82,8 +82,7 @@ Stage 5 is the hard one, so its first part (the survey and the recipe form) runs
    estimate is 25 to 44, drawn at 0.7. The films are 30 a second. Proposed: 30, held steady; or a stronger mini PC (Radeon
    8060S class) for 60.
 3. **The sprites go** once the painted page is ready: agreed?
-4. **When the new concept session starts,** and that the artist's work turns from sprites to 3D trees (the artist waits for the
-   owner's own word before changing role).
+4. **The artist's work turns from sprites to 3D trees:** they wait for the owner's own word before changing role.
 
 ## Risks
 

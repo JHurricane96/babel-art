@@ -8,7 +8,9 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | `setup.sh` | makes the machine, its storage and the key; run once, in Google Cloud Shell |
 | `remove.sh` | deletes all of that again |
 | `machine/` | what runs on the machine: `startup.sh` at every start, `runner.mjs` for the work, `probe.mjs` to try the graphics card |
-| `jobs/` | the work it is asked to do; only on the branch it watches |
+| `jobs/` | the work it is asked to do; only on the branches it watches |
+| `branches.txt` | the branches it watches besides its own |
+| `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
 
 ## Setting it up
 

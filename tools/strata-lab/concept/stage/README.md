@@ -42,6 +42,8 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   how much still flickers. A film of any length belongs on [the drawing machine](../../../render-machine/README.md):
   8 s at 1080p take 30 to 40 s there. In software count 5 to 10 s a frame at 1080p. Models with a `phase` are made in 16 poses
   and blended. Don't film through Playwright: it copies every frame a page sends, 14 times slower.
+- `at.mjs SCENE.ts OUT 0,4.4,8`: single moments of a film, to compose by. `jumps.py FILM.mp4 [SHEET.png]`: does a film jump, and nine moments
+  of it on a sheet. `../../../render-machine/card.sh do NAME SAVE_AS tools/strata-lab/concept/stage/film.mjs ...`: film on the drawing machine.
 - `live.mjs`: how fast a scene draws live in each style, at one screen's pixels and at four, and what its style,
   shadows and air cost. Time every new scene with it, on the drawing machine.
 - `scenes/one-wood.ts`: the four forest answers in one land, with a view for each of four times of
