@@ -32,7 +32,8 @@ They were not satisfied with the art and started over with concept art. In their
 | On the painted storm: "I think we should go with painted, the film looks great." | **Painted is the style.** Always `--look=paint`. |
 | "Nice, flowing animations to complement the art style." "Some sort of smear effect on cloaks, running horses, etc. to be a bit more like a watercolor painting, and a bit more surreal." | Motion carries the picture. `--smear=1` (gentle) and `2` (strong) leave trails. |
 | On those two: "I'm more interested in smears that actually look like deforming rather than just trails." | `--deform`: the animal itself is drawn out. At 1.5 it was "a little strong". |
-| "A variant with it toned down a bit, and one with deform + smear and the trailing part of the deformation gets smeared." | `--deform=0.85`, and `--deform=0.85 --smear=1`. Both sent; their word is awaited. |
+| "A variant with it toned down a bit, and one with deform + smear and the trailing part of the deformation gets smeared." | `--deform=0.85`, and `--deform=0.85 --smear=1`. |
+| "The 'wet' variants (I assume these are deform + smear) are what I had in mind. I'd like to use these for all animations where applicable going forward." | **Decided: `--deform=0.85 --smear=1`, on by default for painted films.** Make what moves so that it takes part (`flowing` with `smear` and `pulls`, or `beasts`). |
 
 Their wish list: a fishing village (done), a city (done), floating rocks (in the city pictures), **very dynamic wildlife** (begun with the
 horses), vegetation in the wind (done), a thunderstorm (done). Fantastic things are welcome in concept art.
@@ -42,8 +43,8 @@ horses), vegetation in the wind (done), a thunderstorm (done). Fantastic things 
 Ask nothing before you start; show, then ask. In the lead's order, the owner's word over it:
 
 1. **A hunt at a river:** made (`scenes/river-hunt.ts`), with the owner.
-2. **The flat forest, painted.** The hardest place in the simulator and the one that failed. `scenes/one-wood.ts` holds the four answers the
-   owner liked, still in the plain style and without motion.
+2. **The flat forest, painted:** made (`scenes/bird-river.ts`), with the owner. `scenes/one-wood.ts` holds the four older answers, still
+   without motion.
 3. **Night:** a camp, fireflies or aurora, water.
 4. Then desert canyon, coast, snow, jungle, ruins, and the village and the street again in the painted style, moving.
 

@@ -324,7 +324,7 @@ of it stands where it was a moment ago, the longer ago the more it lies on the t
 into the arc they swing through, the whole is longer and leaner, most at full stretch and least as it gathers. Heads keep their
 shape, and thin hard things (horns) whip back as one: pulled like the rest they turned into sails. Cloaks reach along the wind. It eases in
 slow motion. The storm film with it at 1.5: "Deformation is a little strong. Maybe a variant with it toned down a bit, and one with deform + smear and the trailing
-part of the deformation gets smeared." Both made (2026-12-22) and with the owner:
+part of the deformation gets smeared." Both made (2026-12-22):
 
 - `--deform=0.85`: the same, a bit over half as far.
 - `--deform=0.85 --smear=1`: with the two together the body leaves no trail; only what is pulled is wet (`wetK`). The pulled ends break up into
@@ -332,6 +332,19 @@ part of the deformation gets smeared." Both made (2026-12-22) and with the owner
   torn to scraps; slow motion calms it. Weak: a brown wash over golden grass hardly shows; against the blue gorge it does.
 
 Live, the storm with both draws at 52 frames a second on four screens (56 with the old trails), and the old trails are unchanged.
+
+**Decided (2026-12-22), the second of the two:** "The 'wet' variants (I assume these are deform + smear) are what I had in mind. I'd like to use these
+for all animations where applicable going forward." So it is on by default for painted films, and it is the look of all that moves.
+
+## The flat forest, painted: a river of birds (2026-12-22)
+
+`scenes/bird-river.ts`, 17 s. The place that failed, in the style that was chosen: a level autumn wood of few, different trees, a still pool, sun
+only under the gaps. Hundreds of small blue birds pour between the trunks, over the water, round the four and up through the crowns; the leaves go
+with them and come down. The height a flat wood lacks comes from the trees, the birds' climb and the mirror. With the owner, no word yet.
+New for it: `flock.ts` (a flock along a way, leaves it lifts), wind that changes during a film, sun on the crowns but not the floor, and the artist's
+painted trees, dyed for autumn. Weak: near by, single birds blur into strokes and the picture is restless (flicker 1.84 steadied in all, 0.72 in
+its first 5 s; it is the birds, the wood is steady). [Its recipe](../tools/strata-lab/concept/stage/recipes/bird-river.md): level woods are rare in the generated
+worlds and none has still water near.
 
 ## A hunt at the river (2026-12-22)
 
