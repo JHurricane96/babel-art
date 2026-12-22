@@ -78,8 +78,11 @@ The trees above are made of leaves, which the painted look turns into specks. Th
 dark inside, a broken edge. `MODELS["painted-oak"]`, or `PAINTED.oak(seed, { detail })` by the names Vista has for its
 trees (`TREE_KINDS`): all 22 are there. `season` ("autumn", or 0 to 1) turns those that turn.
 
-- **Three versions, one tree.** `detail` 2 near (to about 40 m, at most 6,000 triangles), 1 middle (to about 200 m,
+- **Three versions, one tree.** `detail` 2 near (to about 40 m, at most 12,000 triangles), 1 middle (to about 200 m,
   1,000), 0 far (150). A seed is planned once, its wood and its masses, and all three are drawn from that plan.
+- **Near by, a mass is parted into sprigs** (`Style.sprig`, how big), each two ragged layers of leaves on a twig of its
+  own. Left whole, a mass is a flat slab from below, which is where a walker sees it from. Long hanging or upright masses
+  (willow, larch, poplar) stay whole (`sprig: 0`): parted, they look like torn paper.
 - **Seeds 0 to 5 are six different habits** (an oak alone in the open, one blown over, an old one with a dead top, one
   forked low...). Past 5 the habits come round again, each tree its own.
 - **`h`** sets the height in metres; without it the seed picks one from Vista's range. Scaling the mesh does as well.
