@@ -4,7 +4,7 @@
 // ways, near, middle and far, so that it keeps one outline as the camera comes nearer.
 //
 //   detail 2  near    to about 40 m    at most 6,000 triangles   every mass, edged with dabs of leaves
-//   detail 1  middle  to about 200 m   at most 1,000             the same masses, plainer, larger dabs
+//   detail 1  middle  to about 200 m   at most 1,000             the same masses, plain, their edges broken; hidden wood left out
 //   detail 0  far     beyond           at most   150             the masses gathered into a few
 //
 // The kinds themselves are in painted-kinds.ts.
@@ -507,8 +507,13 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
     // far off, the trunk and the few limbs that carry the crown up from it
     boles = plan.wood.filter((w) => w.level === 0),
     few = [...plan.wood].filter((w) => w.level === 1).sort((a, b) => b.l.r[0] * len(sub(b.l.p[b.l.p.length - 1], b.l.p[0])) - a.l.r[0] * len(sub(a.l.p[a.l.p.length - 1], a.l.p[0]))).slice(0, st.arms ?? 0);
-  for (const w of detail ? plan.wood : [...boles, ...few]) {
-    const [sides, segs] = detail === 2 ? (NEAR[w.level] ?? [0, 0]) : detail === 1 ? (MID[w.level] ?? [0, 0]) : [w.level ? 3 : (st.sides ?? 3), w.level ? 1 : plan.fronds.length ? (boles.length > 1 ? 2 : 4) : boles.length > 1 ? 1 : 2];
+  // in the middle distance a full crown hides its small branches, and shows only as many of its limbs, the thickest
+  // first, as leave room for the leaves
+  const full = detail === 1 && plan.masses.length > 40,
+    room = full ? Math.max(3, Math.floor((Math.max(240, budget - (plan.masses.length * 8) / 0.84) - boles.length * 60) / 12)) : 0,
+    limbs = full ? plan.wood.filter((w) => w.level === 1).sort((a, b) => b.l.r[0] - a.l.r[0]).slice(0, room) : [];
+  for (const w of full ? [...boles, ...limbs] : detail ? plan.wood : [...boles, ...few]) {
+    const [sides, segs] = detail === 2 ? (NEAR[w.level] ?? [0, 0]) : detail === 1 ? (full && w.level ? [3, 2] : (MID[w.level] ?? [0, 0])) : [w.level ? 3 : (st.sides ?? 3), w.level ? 1 : plan.fronds.length ? (boles.length > 1 ? 2 : 4) : boles.length > 1 ? 1 : 2];
     if (!sides) continue;
     const l = resample(w.l, segs, w.level ? 1 : detail ? 1.4 : plan.fronds.length ? 1.3 : 2.2),
       thin = detail < 2 ? { ...l, r: l.r.map((r) => r * (detail ? 1.06 : 1.15)) } : l,
@@ -552,10 +557,13 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
       return turned && season > 0 ? mix(c, ramp(turned, v), clamp(season * 2.2 - 0.9 * h1(m.id * 0.37) - 0.3 * (1 - clamp((m.c[1] - lo) / (hi - lo))))) : c;
     },
     left = budget - wood.tris - fol.tris,
-    ms: Lump[] = detail === 0 ? gather(all, Math.min(st.lumps ?? 9, Math.floor((left * 0.97) / 14)), st.far ?? "space", st.layered) : detail === 1 && !plan.fronds.length ? gather(all, Math.min(56, Math.floor((left * (st.bodies ?? 0.58)) / 14)), "space", st.layered) : all,
+    // in the middle distance every mass of the near version is there, drawn with ten triangles, if they fit (eight, if
+    // that is what it takes): gathered into fewer, they are smooth lumps with corners
+    plain = detail !== 1 ? 0 : all.length * 10 <= left * 0.74 ? 6 : all.length * 8 <= left * 0.92 ? 5 : 0,
+    ms: Lump[] = detail === 0 ? gather(all, Math.min(st.lumps ?? 9, Math.floor((left * 0.97) / 14)), st.far ?? "space", st.layered) : detail === 1 && !plan.fronds.length && !plain ? gather(all, Math.min(56, Math.floor((left * (st.bodies ?? 0.58)) / 14)), "space", st.layered) : all,
     // a mass is a cap over a rim: at the least three points up on its crown, six round its rim, and its
     // underside, 14 triangles; near by, a middle and two rings
-    n = detail === 2 ? (ms.length > 44 ? 6 : 8) : 6;
+    n = detail === 2 ? (ms.length > 44 ? 6 : 8) : plain || 6;
   const [thick, broad] = detail === 2 ? [1, 1] : detail === 1 ? [1 + (st.puff?.[0] ?? 0.3) * 0.5, 1 + (st.puff?.[1] ?? 0.06) * 0.5] : [1 + (st.puff?.[0] ?? 0.3), 1 + (st.puff?.[1] ?? 0.06)],
     body = st.body ?? 0.86,
     hem = st.hem ?? 0.25;
@@ -598,10 +606,11 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
       rim = ring(n, 1, 0, body, -0.16);
       for (let k = 0; k < n; k++) fol.tri(apex, a[k], a[(k + 1) % n]), fol.quad(a[k], a[(k + 1) % n], rim[(k + 1) % n], rim[k]);
     } else {
-      const cap = ring(3, m.spire ? 0.16 : 0.5, 0, 1, 0.03);
+      const cap = plain ? [put(along(m.c, m.up, m.top * 0.94), 0, m.up, 0.05)] : ring(3, m.spire ? 0.16 : 0.5, 0, 1, 0.03);
       rim = ring(n, 1, 0.25, 1, -0.05);
-      fol.tri(cap[0], cap[1], cap[2]);
-      for (let k = 0, c = 0; k < n; k++) {
+      if (plain) for (let k = 0; k < n; k++) fol.tri(cap[0], rim[k], rim[(k + 1) % n]);
+      else fol.tri(cap[0], cap[1], cap[2]);
+      for (let k = 0, c = 0; k < n && !plain; k++) {
         // walk round: a step on the rim, and one on the cap when it is due
         const k1 = (k + 1) % n,
           due = Math.round(((k + 1) * 3) / n);
@@ -621,7 +630,7 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
 
   // ---- dabs: a leaf-shaped stroke each, laid along the mass from its crown to its rim, as thatch lies
   const bulk = ms.reduce((s, m) => s + area(m) * m.dabs, 0),
-    size = st.dab * [4.2, 1.8, 1][detail],
+    size = st.dab * [4.2, 1.5, 1][detail],
     // no more than would lie five deep: a little moss does not need six thousand triangles
     spare = Math.min(Math.floor(budget - wood.tris - fol.tris), Math.ceil((bulk * 5) / (size * size * st.wide * 0.5)));
   let owed = 0;
@@ -630,11 +639,14 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
     const n = Math.floor(owed);
     owed -= n;
     for (let i = 0; i < n; i++) {
-      const onRim = R() < (detail === 0 ? 1 : detail === 1 ? 0.7 : (st.rim ?? 0.5)),
+      const onRim = R() < (detail === 0 ? 1 : detail === 1 ? 0.88 : (st.rim ?? 0.5)),
         a = ((i * 0.618034 + h1(m.id)) % 1) * TAU + (R() - 0.5) * 0.5,
         // near by, some hang from the underside, which is what is seen from below
         below = detail === 2 && !onRim && R() < 0.5,
-        t = onRim ? 0.86 + 0.14 * R() : 0.2 + 0.62 * Math.sqrt(R());
+        L = Math.min(size * (0.7 + 0.65 * R()), 0.95 * Math.max(m.rx, m.rz)),
+        // near by, its foot stays by the body, or it is a leaf in the air
+        hold = detail === 2 ? Math.min(1, body + (0.5 * L) / Math.max(m.rx, m.rz, m.hang)) : 1,
+        t = onRim ? hold * (0.86 + 0.14 * R()) : 0.2 + 0.62 * Math.sqrt(R());
       let p: V3, f: V3, go: V3;
       if (m.of) {
         // gathered masses: the dabs stand on what they were gathered from
@@ -647,8 +659,7 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
         f = norm(add(mul(m.up, -0.9), mul(go, 0.5)));
         go = norm(add(mul(go, 0.7), [0, -0.5, 0]));
       }
-      const L = Math.min(size * (0.7 + 0.65 * R()), 0.95 * Math.max(m.rx, m.rz)),
-        d = norm(add(add(add(go, mul(f, (st.lift ?? 0.25) * (onRim ? 0.6 : 1.2))), mul(ball(R), st.stray ?? 0.35)), [0, -(st.droop ?? 0.15), 0])),
+      const d = norm(add(add(add(go, mul(f, (st.lift ?? 0.25) * (onRim ? 0.6 : 1.2))), mul(ball(R), st.stray ?? 0.35)), [0, -(st.droop ?? 0.15), 0])),
         w0 = flat(cross(d, f), d),
         tw = (R() * 2 - 1) * (st.twist ?? (onRim ? 1.1 : 0.45)),
         w = add(mul(w0, Math.cos(tw)), mul(cross(d, w0), Math.sin(tw))),
