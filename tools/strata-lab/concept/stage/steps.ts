@@ -160,7 +160,41 @@ export function acted(given: Act) {
   };
 }
 
-/** An animal that walks up to an edge (0 on its way), gathers itself and goes over from perch to perch without a stop, and walks on. */
+/** How hard the ground must push for a body to come from one place and speed to another in a time: so its weight shows, for it can only stop, turn and rise by leaning on its legs, and
+ * how far it sinks and how long it takes is what comes of that, not what is drawn. `rests`: how much of its weight it stands on (0 in the air, 1 at rest) over the time (0 to 1); `pushes`: two
+ * more pushes, as shapes over the time; how strong each is is worked out. Without `p1` only the speed is asked for, and the first push; or say what each push `adds` to its speed. Gives its place at a moment (s from the start), and what
+ * it gains in speed (m/s2). */
+export function ride(o: { T: number; p0: number; v0: number; p1?: number; v1: number; g?: number; rests?: (u: number) => number; adds?: [number, number]; pushes: [(u: number) => number, (u: number) => number] }) {
+  const N = Math.max(8, Math.ceil(o.T * 480)), h = o.T / N, G = o.g ?? 0, own = (u: number) => -G + G * (o.rests?.(u) ?? 1), sums = [own, ...o.pushes].map((f) => { let v = 0, p = 0; for (let i = 0; i < N; i++) { const q = f((i + 0.5) / N); (p += v * h + 0.5 * q * h * h), (v += q * h); } return { v, p }; }),
+    dv = o.v1 - o.v0 - sums[0].v, dp = o.p1 === undefined ? 0 : o.p1 - o.p0 - o.v0 * o.T - sums[0].p, D = sums[1].v * sums[2].p - sums[2].v * sums[1].p, [A, C] = o.adds ? o.adds.map((q, i) => q / sums[i + 1].v) : o.p1 === undefined ? [dv / sums[1].v, 0] : [(dv * sums[2].p - sums[2].v * dp) / D, (sums[1].v * dp - sums[1].p * dv) / D],
+    gain = (u: number) => own(u) + A * o.pushes[0](u) + C * o.pushes[1](u), line = [[o.p0, o.v0]];
+  for (let i = 0; i < N; i++) { const [p, v] = line[i], q = gain((i + 0.5) / N); line.push([p + v * h + 0.5 * q * h * h, v + q * h]); }
+  return { T: o.T, at: (t: number) => { const q = clamp(t / h, 0, N), i = Math.min(N - 1, Math.floor(q)), u = (q - i) * h, [p, v] = line[i]; return p + v * u + 0.5 * gain((i + 0.5) / N) * u * u; }, gain: (t: number) => gain(clamp(t / o.T)), end: line[N] };
+}
+/** A push that grows and dies away between two moments of a time. */
+export const hump = (from: number, to: number, sharp = 1.35) => (u: number) => (u <= from || u >= to ? 0 : Math.sin((Math.PI * (u - from)) / (to - from)) ** sharp);
+/** Legs that take up a fall and push off again. They can only give so much (`deep`, m below where it stands): so how long they take to stop it, and how hard, follows from how fast it comes and
+ * how long they are. `y0`, `y1`: where it is over its stand as it comes and as it goes; `rest`: how long it stays down between (s). */
+export function bear(o: { y0: number; v0: number; y1: number; v1: number; deep: number; rest: number; g: number; /** It goes down of itself first, in this time, and is not falling. */ lower?: number; /** It is up again and stands after this time, and does not push off. */ rise?: number }) {
+  const at = (c: number) => {
+    const t1 = o.lower ?? (c * 2 * (o.deep + o.y0)) / -o.v0, t2 = o.rise ?? (c * 2 * (o.deep + o.y1)) / o.v1, T = t1 + o.rest + t2, a = t1 / T, b = 1 - t2 / T,
+      y = ride({ T, p0: o.y0, v0: o.v0, p1: o.y1, v1: o.v1, g: o.g, rests: (u) => (o.lower ? 1 : smooth(0, a * 0.7, u)) * (o.rise ? 1 : 1 - smooth(1 - (1 - b) * 0.4, 1, u)), pushes: [hump(0, a + 0.02, o.lower ? 1.6 : 1.2), hump(b - 0.02, 1, 1.2)] });
+    let low = 1e9;
+    for (let i = 0; i <= 80; i++) low = Math.min(low, y.at((i / 80) * T));
+    return { y, T, t1, t2, a, b, low };
+  };
+  let lo = 0.35, hi = 2.6;
+  for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (-at(m).low > o.deep) hi = m; else lo = m; }
+  return at(lo);
+}
+/** What hangs on a body and is thrown about by it: how far it is from where it is held (starting at rest), given what drives it (per s2), how fast it swings (per s) and how soon it is still. */
+export function sprung(drive: (t: number) => number, from: number, to: number, w: number, still: number) {
+  const h = 1 / 240, N = Math.ceil((to - from) / h), q = [0];
+  for (let i = 0, x = 0, v = 0; i < N; i++) { v += (drive(from + i * h) - w * w * x - 2 * still * w * v) * h; x += v * h; q.push(x); }
+  return (t: number) => { const u = clamp((t - from) / h, 0, N - 1), i = Math.floor(u); return lerp(q[i], q[i + 1], u - i); };
+}
+
+/** An animal that walks up to an edge (0 on its way), gathers itself, goes over from perch to perch, and walks on. On each perch it has to stop its fall and most of its speed before it can push off again. */
 export interface Leaper {
   build: Build;
   size: number;
@@ -168,102 +202,112 @@ export interface Leaper {
   ground: (x: number, z: number) => number;
   /** Where its fore feet come down, metres along: each perch, and last the place where it runs out. */
   perches: number[];
-  /** Seconds in the air; its speed before and after (m/s). */
+  /** Seconds in the air; how slow it gets on a perch before it pushes off again, its speed before and after (m/s). */
   fly: number;
+  slow: number;
   before: number;
   after: number;
+  /** How fast things fall (9.8 m/s2). More for an animal drawn over its size, or filmed slowed down, or it seems to float: 9.8 times how much too large, over the square of how much too slow. */
+  g?: number;
   /** It stands at the edge this long first, leans out, and thinks better of it, twice. */
   doubts?: number;
   tail?: number;
 }
-/** Its act: 0 is when it leaves the first edge. `from` to `to`: what is not walking. `phase`: its stride, all along. */
+/** Its act: 0 is when it leaves the first edge. `from` to `to`: what is not walking. `phase`: its stride, all along. `loads`: how much of its weight its feet carry. */
 export function leaper(o: Leaper) {
-  const { build: b, size: k, way: w, fly: T } = o, GR = 9.8, B = (b.back - LOW) * k, Ts = 0.2 + 0.24 * k, Dp = o.doubts ? 0.24 : 0.3, h0 = -0.55 - 0.24 * k, go0 = h0 + 0.84 * k, under = (s: number) => { const [x, z] = w.at(s); return o.ground(x, z); },
-    soft = (s: number) => [-0.5, -0.25, 0, 0.25, 0.5].reduce((q, d) => q + under(s + d * k), 0) / 5, n = o.perches.length, tail = o.tail ?? -58, doubt = o.doubts ?? 0,
+  const { build: b, size: k, way: w, fly: T } = o, GR = o.g ?? 9.8, B = (b.back - LOW) * k, doubt = o.doubts ?? 0, h0 = -0.55 - 0.24 * k, go0 = h0 + 0.84 * k, under = (s: number) => { const [x, z] = w.at(s); return o.ground(x, z); },
+    soft = (s: number) => [-0.5, -0.25, 0, 0.25, 0.5].reduce((q, d) => q + under(s + d * k), 0) / 5, n = o.perches.length, tail = o.tail ?? -58,
+    lands = o.perches.map((p) => p - 0.66 * k), leaves = [go0, ...o.perches.map((p) => p + 0.82 * k)], vf = lands.map((s, i) => (s - leaves[i]) / T),
+    G = [under(h0), ...o.perches.map((p) => Math.max(under(p - 0.1), under(p + 0.1)))], RISE = 0.13 * k, up = lands.map((_, i) => (G[i + 1] + 0.04 * k - G[i] - RISE + 0.5 * GR * T * T) / T),
+    // the crouch and the push; what it does on each perch: the fore legs stop it, the hind legs send it on; and the last landing. Height first: that says how long each takes
+    crouch = bear({ y0: 0, v0: 0, y1: RISE, v1: up[0], deep: 0.27 * k, rest: 0.02, g: GR, lower: doubt ? 0.3 : 0.38 }), Dg = crouch.T, idle = doubt ? 0 : 0.4,
+    push = ride({ T: Dg, p0: 0, v0: doubt ? 0 : o.before, v1: vf[0], pushes: [hump(0, crouch.a), hump(crouch.b - 0.04, 1)], adds: [idle - (doubt ? 0 : o.before), vf[0] - idle] }), s0 = go0 - push.end[0],
+    // (how long it stays down on a perch is what is left of the way over it, at its slowest)
+    bears = lands.slice(0, -1).map((_, i) => { const on = (rest: number) => bear({ y0: 0.04 * k, v0: up[i] - GR * T, y1: RISE, v1: up[i + 1], deep: 0.32 * k, rest, g: GR }), q = on(0.1); return on(clamp((leaves[i + 1] - lands[i] - 0.5 * q.t1 * (vf[i] + o.slow) - 0.5 * q.t2 * (vf[i + 1] + o.slow)) / o.slow, 0.02, 0.3)); }),
+    goes = bears.map((q, i) => ride({ T: q.T, p0: lands[i], v0: vf[i], p1: leaves[i + 1], v1: vf[i + 1], pushes: [hump(0, q.a + 0.1), hump(q.b - 0.06, 1)] })),
+    down = bear({ y0: 0.04 * k, v0: up[n - 1] - GR * T, y1: 0, v1: 0, deep: 0.32 * k, rest: 0.03, g: GR, rise: 0.5 }), Dz = down.T, v2 = Math.max(o.after * 1.5, 0.38 * vf[n - 1]), slows = ride({ T: Dz, p0: lands[n - 1], v0: vf[n - 1], v1: v2, pushes: [hump(0, 0.75), hump(0, 1)] }),
     // when it comes down (L) and goes up again (O)
-    O = Array.from({ length: n }, (_, i) => i * (T + Ts)), L = O.map((t) => t + T), end = L[n - 1],
-    lands = o.perches.map((p) => p - 0.68 * k), leaves = [go0, ...o.perches.map((p) => p + 0.9 * k)], vf = lands.map((s, i) => (s - leaves[i]) / T),
-    G = [under(h0), ...o.perches.map((p) => Math.max(under(p - 0.1), under(p + 0.1)))], up = lands.map((_, i) => (G[i + 1] + 0.04 * k - G[i] - 0.13 * k + 0.5 * GR * T * T) / T);
-  const S: Knot[] = [], Y: Knot[] = [], P: Knot[] = [], A: Knot[] = [], N: Knot[] = [], H: Knot[] = [], F: Knot[] = [], holds: Holds = [[], [], [], []], side = (i: number, narrow = 0.75) => (i % 2 ? -1 : 1) * k * (i < 2 ? b.hind.z : b.fore.z) * narrow;
-  const back = h0 + (doubt ? 0.14 : 0.24) * k;
+    O = bears.reduce((l, q) => [...l, l[l.length - 1] + T + q.T], [0]), L = O.map((t) => t + T), end = L[n - 1];
+  const S: Knot[] = [], Y: Knot[] = [], P: Knot[] = [], A: Knot[] = [], N: Knot[] = [], H: Knot[] = [], F: Knot[] = [], holds: Holds = [[], [], [], []], side = (i: number, narrow = 0.75) => (i % 2 ? -1 : 1) * k * (i < 2 ? b.hind.z : b.fore.z) * narrow, turns = -36 / T; // (in the air it turns at an even rate: nothing is there to change it)
   // up to the edge
   if (doubt) {
-    const st = -0.42 * k, t0 = -Dp - doubt; // (its body when it stands with its toes at the edge)
-    S.push([t0 - 1.0, st - 0.55 * o.before - 0.0, o.before], [t0, st, 0], [t0 + doubt * 0.2, st + 0.13 * k], [t0 + doubt * 0.42, st - 0.12 * k], [t0 + doubt * 0.62, st + 0.1 * k], [-Dp, back, 0]);
-    Y.push([t0 - 1.0, G[0] + B, 0], [t0, G[0] + B, 0], [t0 + doubt * 0.2, G[0] + B - 0.09 * k], [t0 + doubt * 0.42, G[0] + B], [t0 + doubt * 0.62, G[0] + B - 0.06 * k], [-Dp, G[0] + B - 0.2 * k, 0]);
-    P.push([t0 - 0.6, 0, 0], [t0 + doubt * 0.2, -9], [t0 + doubt * 0.42, 5], [t0 + doubt * 0.62, -6], [-Dp - 0.03, -2]);
-    A.push([t0 - 0.6, 2, 0], [t0 + doubt * 0.2, 6], [t0 + doubt * 0.42, 8], [t0 + doubt * 0.62, 5], [-Dp, 26]);
-    N.push([t0 - 0.6, 0, 0], [t0 + doubt * 0.2, -52], [t0 + doubt * 0.42, 12], [t0 + doubt * 0.62, -40], [-Dp, -8]);
-    H.push([t0 - 0.6, 0, 0], [t0 + doubt * 0.2, 14], [t0 + doubt * 0.42, -8], [t0 + doubt * 0.62, 10], [-Dp, 4]);
-    F.push([t0 - 0.6, tail, 0], [t0 + doubt * 0.3, tail + 30], [t0 + doubt * 0.5, tail + 12], [-Dp, tail + 45]);
+    const st = -0.42 * k, t0 = -Dg - doubt; // (its body when it stands with its toes at the edge)
+    S.push([t0 - 1.0, st - 0.55 * o.before, o.before], [t0, st, 0], [t0 + doubt * 0.2, st + 0.13 * k], [t0 + doubt * 0.42, st - 0.12 * k], [t0 + doubt * 0.62, st + 0.1 * k], [-Dg, s0, 0]);
+    Y.push([t0 - 1.0, G[0] + B, 0], [t0, G[0] + B, 0], [t0 + doubt * 0.2, G[0] + B - 0.09 * k], [t0 + doubt * 0.42, G[0] + B], [t0 + doubt * 0.62, G[0] + B - 0.06 * k], [-Dg, G[0] + B, 0]);
+    P.push([t0 - 0.6, 0, 0], [t0 + doubt * 0.2, -9], [t0 + doubt * 0.42, 5], [t0 + doubt * 0.62, -6]);
+    A.push([t0 - 0.6, 2, 0], [t0 + doubt * 0.2, 6], [t0 + doubt * 0.42, 8], [t0 + doubt * 0.62, 5]);
+    N.push([t0 - 0.6, 0, 0], [t0 + doubt * 0.2, -52], [t0 + doubt * 0.42, 12], [t0 + doubt * 0.62, -40]);
+    H.push([t0 - 0.6, 0, 0], [t0 + doubt * 0.2, 14], [t0 + doubt * 0.42, -8], [t0 + doubt * 0.62, 10]);
+    F.push([t0 - 0.6, tail, 0], [t0 + doubt * 0.3, tail + 30], [t0 + doubt * 0.5, tail + 12]);
     const lift = [t0 + doubt * 0.33, t0 + doubt * 0.5];
-    holds[2].push({ on: t0 - 0.3, off: lift[0], s: -0.02, side: side(2, 1) }, { on: lift[0] + 0.24, off: -Dp + 0.03, s: -0.07 * k, side: side(2, 1) });
-    holds[3].push({ on: t0 - 0.16, off: lift[1], s: 0.03, side: side(3, 1) }, { on: lift[1] + 0.24, off: -Dp + 0.05, s: 0.02, side: side(3, 1) });
-    holds[0].push({ on: t0 - 0.22, off: -doubt * 0.36 - Dp, s: st - 0.52 * k, side: side(0, 1) }, { on: -doubt * 0.36 - Dp + 0.24, off: -0.02, s: h0 - 0.03 * k, side: side(0) });
-    holds[1].push({ on: t0 - 0.05, off: -doubt * 0.2 - Dp, s: st - 0.4 * k, side: side(1, 1) }, { on: -doubt * 0.2 - Dp + 0.22, off: 0, s: h0 + 0.05 * k, side: side(1) });
+    holds[2].push({ on: t0 - 0.3, off: lift[0], s: -0.02, side: side(2, 1) }, { on: lift[0] + 0.24, off: -0.8 * crouch.t2, s: -0.07 * k, side: side(2, 1) });
+    holds[3].push({ on: t0 - 0.16, off: lift[1], s: 0.03, side: side(3, 1) }, { on: lift[1] + 0.24, off: -0.6 * crouch.t2, s: 0.02, side: side(3, 1) });
+    holds[0].push({ on: t0 - 0.22, off: -doubt * 0.36 - Dg, s: st - 0.52 * k, side: side(0, 1) }, { on: -doubt * 0.36 - Dg + 0.24, off: -0.015, s: h0 - 0.03 * k, side: side(0) });
+    holds[1].push({ on: t0 - 0.05, off: -doubt * 0.2 - Dg, s: st - 0.4 * k, side: side(1, 1) }, { on: -doubt * 0.2 - Dg + 0.22, off: 0, s: h0 + 0.05 * k, side: side(1) });
   } else {
-    const slow = Math.min(0.9, o.before);
-    S.push([-1.15, back - (1.15 - Dp) * 0.5 * (o.before + slow), o.before], [-Dp, back, slow]);
-    Y.push([-1.15, G[0] + B, 0], [-0.8, G[0] + B - 0.01 * k], [-Dp - 0.02, G[0] + B - 0.14 * k, 0]);
-    P.push([-1.15, 0, 0], [-0.45, -5]);
-    A.push([-1.15, 2, 0], [-Dp - 0.02, 22]);
-    N.push([-1.15, 0, 0], [-0.62, -20], [-Dp, -10]);
-    H.push([-1.15, 0, 0], [-0.62, 4], [-Dp, 6]);
-    F.push([-1.15, tail, 0], [-0.4, tail + 40]);
-    holds[2].push({ on: -0.74, off: -Dp + 0.05, s: -0.16, side: side(2, 0.9) });
-    holds[3].push({ on: -0.6, off: -Dp + 0.09, s: -0.04, side: side(3, 0.9) });
-    holds[0].push({ on: -0.64, off: -0.025, s: h0 - 0.05 * k, side: side(0) });
-    holds[1].push({ on: -0.5, off: 0, s: h0 + 0.05 * k, side: side(1) });
+    S.push([-Dg - 1, s0 - o.before, o.before], [-Dg, s0, o.before]);
+    Y.push([-Dg - 1, G[0] + B, 0], [-Dg, G[0] + B, 0]);
+    for (const [q, v] of [[P, 0], [A, 2], [N, 0], [H, 0], [F, tail]] as [Knot[], number][]) q.push([-Dg - 0.3, v, 0]);
+    holds[2].push({ on: -0.64, off: -0.72 * crouch.t2, s: -0.16, side: side(2, 0.9) });
+    holds[3].push({ on: -0.5, off: -0.58 * crouch.t2, s: -0.04, side: side(3, 0.9) });
+    holds[0].push({ on: -0.54, off: -0.02, s: h0 - 0.05 * k, side: side(0) });
+    holds[1].push({ on: -0.4, off: 0, s: h0 + 0.05 * k, side: side(1) });
   }
-  const walkFrom = doubt ? -Dp - doubt - 0.6 : -1.15;
+  // (it looks where it will land, sinks back on its hind legs with its head low, and throws its head and chest up as it pushes)
+  P.push([-1.15 * crouch.t2, -6]), A.push([-0.95 * crouch.t2, 25]), N.push([-1.2 * crouch.t2, -24]), H.push([-1.2 * crouch.t2, 7]), F.push([-1.1 * crouch.t2, tail + 40]);
+  const walkFrom = doubt ? -Dg - doubt - 0.6 : -Dg - 0.35;
+  const bears_ = (i: number, c: number) => (i < bears.length ? c * bears[i].t2 : 0.32 - 0.1 * (0.95 - c));
   O.forEach((t, i) => {
-    const l = L[i], p = o.perches[i], g = G[i + 1] + B, last = i === n - 1, next = l + Ts;
-    S.push([t, leaves[i], vf[i]], [l, lands[i], vf[i]]);
-    Y.push([t, G[i] + B + 0.13 * k, up[i]], [l, g + 0.04 * k, up[i] - GR * T]);
-    P.push([t, 19], [t + 0.45 * T, 5], [l, -15]);
-    A.push([t, -11], [t + 0.5 * T, -5], [l, 3]);
-    N.push([t, 3], [t + 0.5 * T, -9], [l, 10]);
-    H.push([t, -8], [t + 0.5 * T, 2], [l, 7]);
-    F.push([t, -6], [t + 0.5 * T, 14], [l, -4]);
-    holds[2].push({ on: l, off: l + 0.44 * Ts, s: p - 0.09 * k, side: side(2, 0.7), via: [[0.3, 0.05, 0.36], [0.64, 0.25, 0.27]] });
-    holds[3].push({ on: l + 0.05, off: l + 0.54 * Ts, s: p + 0.14 * k, side: side(3, 0.7), via: [[0.32, 0.02, 0.4], [0.66, 0.24, 0.31]] });
-    const reach: [number, number, number][] = [[0.15, -0.5, 0.18], [0.42, -0.42, 0.33], [0.74, 0.1, 0.28]];
+    const l = L[i], p = o.perches[i], last = i === n - 1, Ts = last ? 0.62 : bears[i].T, next = l + Ts;
+    P.push([t, 20, turns], [l, -16, turns]);
+    A.push([t, -13], [t + 0.5 * T, -4], [l, 4]);
+    N.push([t, 6], [t + 0.5 * T, -7], [l, 12]);
+    H.push([t, -9], [t + 0.5 * T, 2], [l, 6]);
+    F.push([t, -8], [t + 0.5 * T, 12], [l, 2]);
+    holds[2].push({ on: l, off: next - bears_(i, 0.95), s: p - 0.09 * k, side: side(2, 0.8), via: [[0.3, 0.05, 0.36], [0.64, 0.25, 0.27]] });
+    holds[3].push({ on: l + 0.05, off: next - bears_(i, 0.8), s: p + 0.14 * k, side: side(3, 0.8), via: [[0.32, 0.02, 0.4], [0.66, 0.24, 0.31]] });
+    const reach: [number, number, number][] = [[0.15, -0.5, 0.18], [0.42, -0.42, 0.33], [0.74, 0.1, 0.28]], hind = 0.12 + 0.05 * k;
     if (!last) {
-      const low = l + 0.4 * Ts;
-      Y.push([low, g - 0.16 * k, 0]);
-      P.push([low, -5], [l + 0.72 * Ts, 9]);
-      A.push([low + 0.06, 25]);
-      N.push([low, -8]);
-      H.push([low, 3]);
-      F.push([low, 8]);
-      holds[0].push({ on: l + 0.36 * Ts, off: next - 0.025, s: p + 0.0 * k, side: side(0), via: reach });
-      holds[1].push({ on: l + 0.43 * Ts, off: next, s: p + 0.1 * k, side: side(1), via: reach });
+      const q = next - bears[i].t2 * 1.05; // (as it begins to push)
+      P.push([q, -4]);
+      A.push([l + 0.5 * (q - l), 8], [q, 27]);
+      N.push([l + 0.55 * (q - l), -5], [q, -16]);
+      H.push([l + 0.55 * (q - l), 2], [q, 6]);
+      F.push([q, 10]);
+      holds[0].push({ on: l + hind, off: next - 0.02, s: p + 0.0 * k, side: side(0), via: reach });
+      holds[1].push({ on: l + hind + 0.05, off: next, s: p + 0.1 * k, side: side(1), via: reach });
     } else {
-      const v = 0.62 * vf[i], s1 = lands[i] + 0.45 * 0.5 * (vf[i] + v);
-      S.push([l + 0.45, s1, v], [l + 1.5, s1 + 1.05 * (0.42 * v + 0.58 * o.after), o.after]);
-      Y.push([l + 0.2, g - 0.14 * k, 0], [l + 0.5, g + 0.025 * k], [l + 0.95, g, 0]);
-      P.push([l + 0.2, -7], [l + 0.42, 5], [l + 0.75, -2], [l + 1.1, 0, 0]);
-      A.push([l + 0.26, 22], [l + 0.52, -3], [l + 0.95, 2, 0]);
-      N.push([l + 0.2, -6], [l + 0.5, 7], [l + 1.1, 0, 0]);
-      H.push([l + 0.2, 3], [l + 0.5, -4], [l + 1.1, 0, 0]);
-      F.push([l + 0.3, 4], [l + 1.4, tail, 0]);
-      holds[0].push({ on: l + 0.36 * Ts, off: l + 0.36 * Ts + 0.27, s: p + 0.04 * k, side: side(0), via: reach });
-      holds[1].push({ on: l + 0.43 * Ts, off: l + 0.43 * Ts + 0.3, s: p + 0.2 * k, side: side(1), via: reach });
+      P.push([l + 0.36, -5], [l + 0.62, 4], [l + 0.95, -1.5], [l + 1.3, 0, 0]);
+      A.push([l + 0.12, 6], [l + 0.34, 20], [l + 0.7, -2], [l + 1.15, 2, 0]);
+      N.push([l + 0.3, -8], [l + 0.65, 5], [l + 1.3, 0, 0]);
+      H.push([l + 0.3, 3], [l + 0.65, -3], [l + 1.3, 0, 0]);
+      F.push([l + 0.35, 4], [l + 1.6, tail, 0]);
+      holds[0].push({ on: l + hind, off: l + hind + 0.3, s: p + 0.1 * k, side: side(0), via: reach });
+      holds[1].push({ on: l + hind + 0.06, off: l + hind + 0.38, s: p + 0.26 * k, side: side(1), via: reach });
     }
   });
-  const s = through(S), from = walkFrom - 0.25, to = end + 1.55, st = strides(b, k, WALK(k), s, from - 3, to + 3), mine = [P, A, N, H, F].map(through), y = through(Y),
+  const before = through(S), high0 = through(Y), afterS = through([[end + Dz, slows.end[0], v2], [end + Dz + 1.1, slows.end[0] + 1.1 * (0.46 * v2 + 0.54 * o.after), o.after]]),
+    // which part of it a moment is in: on the way, crouching, in the air, on a perch, down for good
+    part = <R>(t: number, f: { way: () => R; crouch: (u: number) => R; air: (i: number, u: number) => R; perch: (i: number, u: number) => R; down: (u: number) => R; on: () => R }): R => { if (t < -Dg) return f.way(); if (t < 0) return f.crouch(t + Dg); if (t >= end + Dz) return f.on(); if (t >= end) return f.down(t - end); let i = n - 1; while (i > 0 && O[i] > t) i--; const u = t - O[i]; return u < T ? f.air(i, u) : f.perch(i, u - T); },
+    s = (t: number) => part(t, { way: () => before(t), crouch: (u) => s0 + push.at(u), air: (i, u) => leaves[i] + vf[i] * u, perch: (i, u) => goes[i].at(u), down: (u) => slows.at(u), on: () => afterS(t) }),
+    y = (t: number) => part(t, { way: () => high0(t), crouch: (u) => G[0] + B + crouch.y.at(u), air: (i, u) => G[i] + B + RISE + up[i] * u - 0.5 * GR * u * u, perch: (i, u) => G[i + 1] + B + bears[i].y.at(u), down: (u) => G[n] + B + down.y.at(u), on: () => G[n] + B }),
+    sinks = (t: number) => part(t, { way: () => 0, crouch: (u) => crouch.y.gain(u), air: () => -GR, perch: (i, u) => bears[i].y.gain(u), down: (u) => down.y.gain(u), on: () => 0 }), speeds = (t: number) => part(t, { way: () => 0, crouch: (u) => push.gain(u), air: () => 0, perch: (i, u) => goes[i].gain(u), down: (u) => slows.gain(u), on: () => 0 }),
+    from = walkFrom - 0.25, to = end + 2.0, st = strides(b, k, WALK(k), s, from - 3, to + 3), mine = [P, A, N, H, F].map(through),
     // how much of it is walking
-    walks = (t: number) => Math.max(1 - smooth(walkFrom, walkFrom + (doubt ? 0.55 : 0.5), t), smooth(end + 0.35, end + 1.4, t));
+    walks = (t: number) => Math.max(1 - smooth(walkFrom, walkFrom + (doubt ? 0.55 : 0.4), t), smooth(end + Dz - 0.05, end + Dz + 0.85, t)),
+    // its neck, its head, its back and its tail are thrown about by what its legs do to it (for an animal this large, seen this slowly)
+    swing = [[-1.0, 0.75, 15, 0.42], [-0.42, 0, 21, 0.4], [-0.62, 0, 17, 0.5], [-0.75, 0.25, 9.5, 0.3]].map(([a, c, wn, z]) => sprung((t) => ((a * sinks(t) + c * speeds(t)) / (0.75 * k)) * 57.3 * (9.8 / GR) ** 0.35, from - 0.5, to + 0.5, wn, z)), stir = (i: number, t: number) => swing[i](t);
   // the strides' ground before and after, joined to the leaps'
   const all = holds.map((mid, i): Hold[] => {
     const a = mid[0].on, z = mid[mid.length - 1].off, pre = st.holds[i].filter((h) => h.on < a - 0.36 && h.on < walkFrom + 0.9), post = st.holds[i].filter((h) => h.on > z + 0.13);
     if (pre.length) pre[pre.length - 1] = { ...pre[pre.length - 1], off: Math.min(pre[pre.length - 1].off, a - 0.2) };
     return [...pre, ...mid, ...post];
   }) as Holds;
-  const act: Act = { build: b, size: k, way: w, ground: o.ground, s, holds: all,
-    high: (t) => { const f = walks(t), v = f > 0 ? soft(s(t)) + B + k * bounce(st.phase(t)) : 0; return f >= 1 ? v : lerp(y(t), v, f); },
-    bearing: (t) => { const f = walks(t), W = walking(st.phase(t), tail), M = mine.map((q) => q(t)); return { pitch: lerp(M[0], W.pitch, f), arch: lerp(M[1], W.arch, f), neck: lerp(M[2], W.neck, f), head: lerp(M[3], W.head, f), tail: lerp(M[4], W.tail, f) }; } };
-  return { ...acted(act), act, from, to, O, L, phase: st.phase, s };
+  const pace = (t: number) => (s(t + 0.02) - s(t - 0.02)) / 0.04, act: Act = { build: b, size: k, way: w, ground: o.ground, s, holds: all,
+    // (the quicker it goes, the more it goes up and down)
+    high: (t) => { const f = walks(t), v = f > 0 ? soft(s(t)) + B + k * bounce(st.phase(t)) * (1 + 1.6 * smooth(1.5, 3, pace(t))) : 0; return f >= 1 ? v : lerp(y(t), v, f); },
+    bearing: (t) => { const f = walks(t), W = walking(st.phase(t), tail), M = mine.map((q) => q(t)); return { pitch: lerp(M[0], W.pitch, f), arch: lerp(M[1], W.arch, f) + stir(2, t), neck: lerp(M[2], W.neck, f) + stir(0, t), head: lerp(M[3], W.head, f) + stir(1, t), tail: lerp(M[4], W.tail, f) + clamp(stir(3, t), -45, 45) }; } };
+  return { ...acted(act), act, from, to, O, L, Dg, Dz, phase: st.phase, s, loads: (t: number): [number, number] => [speeds(t) / GR, sinks(t) / GR + 1] };
 }
 /** One stride of its walk on level ground, for u from 0 to 1. */
 export function strideOf(b: Build, size: number, v: number, tail = -58) {

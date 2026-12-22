@@ -4,7 +4,7 @@
 // The camera stands on the canyon's floor and looks up it (-z).
 import type { Cast, Stage, V3 } from "../stage";
 import { beast, beasts, type Build, type Now } from "../beasts";
-import { chaff, dust, grasses, type Tuft } from "../flow";
+import { chaff, dust, grasses, knocks, type Tuft } from "../flow";
 import { SIZES, SOARER, goatOf, vulture } from "../wild";
 import { LOW, acted, leaper, strideOf, through, way, type Hold, type Knot } from "../steps";
 import { basker, paced } from "../lizard";
@@ -18,9 +18,9 @@ const n01 = (x: number, z: number, k: number) => vnoise(x + 7000, z + 7000, k), 
 // ---- The rock. W1, a wall across the left that ends in a nose; a pillar; W2, the wall on the right; more of them behind.
 // (by the gap its edge runs straight, for the leap)
 const face = (x: number) => lerp(-20.5 - 0.16 * (x + 10) - 2.2 * Math.sin(x / 7.5 + 0.6) - 1.0 * Math.sin(x / 3.1), -24.0, smooth(-10, -2, x));
-const EDGE = 2.2, LINE = -26.0, PILLAR: V3 = [EDGE + 4.05, 7.4, LINE], SECOND: V3 = [EDGE + 8.95, 7.8, LINE], NOSE = 3.4;
+const EDGE = 2.2, LINE = -26.0, PERCHES = [3.8, 8.3, 12.85], PILLAR: V3 = [EDGE + PERCHES[0] + 0.1, 7.4, LINE], SECOND: V3 = [EDGE + PERCHES[1] + 0.1, 7.8, LINE], NOSE = 3.4;
 /** The front of the rock on the right: it faces us at first and then comes round towards us, out of the sun; and its left end. */
-const front = (x: number) => -24.75 + 0.475 * (Math.hypot(x - 18.5, 2.2) + x - 18.5), left = (z: number) => EDGE + 12.2 + 5 * smooth(-31, -40, z) + 6 * smooth(-40, -62, z);
+const front = (x: number) => -24.75 + 0.475 * (Math.hypot(x - 18.5, 2.2) + x - 18.5), left = (z: number) => EDGE + 11.35 + 5 * smooth(-31, -40, z) + 6 * smooth(-40, -62, z);
 /** How the rock steps up, `s` metres into it: scree, a cliff, the goats' ledge, a cliff, a shelf, the top. */
 const steps = (s: number, high: number) => 1.5 * smooth(-5.5, -0.4, s) + 5.9 * smooth(-0.5, 0.9, s) + 0.25 * smooth(0.9, 3.4, s) + 8.4 * smooth(3.5, 5.2, s) + 0.8 * smooth(5.2, 8.6, s) + (high - 16) * smooth(8.6, 11.4, s) + 5 * smooth(12, 30, s);
 const y = (x: number, z: number): number => {
@@ -72,17 +72,19 @@ function arch(a: V3, b: V3, up: number, r0: number, r1: number) {
 
 // ---- The goats: along the ledge, over to the pillar, over to the next, over to the rock on the right, and on along it (steps.ts). Each has one act, the same for all of its
 // kind; `T` is when it leaves the first edge.
-const SECS = 18, clock = (t: number) => 0.85 * t;
-const LEDGE = way([[-34, -0.0], [-27, 0], [-20, 0], [-14, 0], [-9, 0], [-5, 0], [-2, 0], [EDGE, 0], [EDGE + 4, 0], [EDGE + 9, 0], [EDGE + 13.7, 0], [18, 1], [20, 1], [22.5, 1], [26, 1], [31, 1]].map(([x, k]): [number, number] => [x, k ? front(x) - 1.75 / 0.86 : x < -1 ? face(x) - 1.8 : LINE]), 7, 1.1);
+const SECS = 18, SLOW = 0.85, clock = (t: number) => SLOW * t;
+/** How fast things fall. The film is a little slowed down, and the goats are drawn about 1.35 times their size: both make a fall look slow, and what falls slowly looks light. So the goats fall as much faster. */
+const FALLS = 9.8 / SLOW ** 2, GOATS_FALL = FALLS * 1.3;
+const LEDGE = way([[-34, -0.0], [-27, 0], [-20, 0], [-14, 0], [-9, 0], [-5, 0], [-2, 0], [EDGE, 0], [EDGE + 4, 0], [EDGE + 8.5, 0], [EDGE + 12.9, 0], [17.6, 1], [20, 1], [22.5, 1], [26, 1], [31, 1]].map(([x, k]): [number, number] => [x, k ? front(x) - 1.75 / 0.86 : x < -1 ? face(x) - 1.8 : LINE]), 7, 1.1);
 interface Kind { build: Build; size: number; T: number[]; tints: string[]; act: ReturnType<typeof leaper>; stride: ReturnType<typeof strideOf>; detail: number }
-const kind = (build: Build, size: number, fly: number, T: number[], tints: string[], doubts?: number): Kind => ({ build, size, T, tints, detail: 2, act: leaper({ build, size, way: LEDGE, ground: stand, perches: [3.95, 8.83, 13.75], fly, before: 1.3, after: 1.45, doubts }), stride: strideOf(build, size, 1.3) });
+const kind = (build: Build, size: number, fly: number, slow: number, T: number[], tints: string[], doubts?: number): Kind => ({ build, size, T, tints, detail: 2, act: leaper({ build, size, way: LEDGE, ground: stand, perches: PERCHES, fly, slow, g: GOATS_FALL, before: 1.3, after: 1.45, doubts }), stride: strideOf(build, size, 1.3) });
 /** Greyer and paler than the rock behind them, dark in the leg, so that they stand out from it. */
 const pale = (b: Build, coat: string): Build => ({ ...b, coat: hex(coat), belly: hex("#e4d9c4"), trunk: b.trunk.map(([x, y0, w, h, c]) => [x, y0, w, h, c && mix(hex(coat), c, 0.4)]) }), YOUNG = pale(goatOf(0.16), "#b09f88"), GOATS: Kind[] = [
-  kind(pale(goatOf(1), "#8f8373"), 1.25, 0.66, [0.95, 12.2, 16.7], ["#ffffff", "#d8ccbe", "#f6eee2"]),
-  kind(pale(goatOf(0.45), "#a69680"), 1.04, 0.68, [3.15, 9.95, 14.35], ["#f4e8d8", "#ffffff", "#e6dac8"]),
-  kind({ ...YOUNG, head: YOUNG.head.map(([f, u, w, h, c]) => [f * 0.92, u, w * 1.2, h * 1.2, c]) }, 0.7, 0.74, [7.5], ["#ffffff"], 2.1),
+  kind(pale(goatOf(1), "#8f8373"), 1.25, 0.56, 1.8, [0.95, 12.2, 16.7], ["#ffffff", "#d8ccbe", "#f6eee2"]),
+  kind(pale(goatOf(0.45), "#a69680"), 1.04, 0.56, 2.2, [3.15, 9.95, 14.35], ["#f4e8d8", "#ffffff", "#e6dac8"]),
+  kind({ ...YOUNG, head: YOUNG.head.map(([f, u, w, h, c]) => [f * 0.92, u, w * 1.2, h * 1.2, c]) }, 0.74, 0.56, 3.0, [7.4], ["#ffffff"], 2.1),
 ];
-const POSES = 30, ACT = GOATS.map((k) => Math.ceil((k.act.to - k.act.from) * POSES) + 1);
+const POSES = 40, ACT = GOATS.map((k) => Math.ceil((k.act.to - k.act.from) * POSES) + 1);
 const goatAt = (k: Kind, i: number, t: number): Now => {
   const a = k.act, u = t - k.T[i], r = a.root(u), s = a.s(u), walk = a.phase(u), far = s < -36 || s > 27;
   if (u < a.from || u > a.to) return { ...r, clip: 0, u: walk, gone: far };
@@ -101,7 +103,7 @@ const LOOKS: [Knot[], Knot[]] = [[[0, 4, 0], [2.4, 6], [3.2, 16], [6.0, 14], [6.
 const IDLE = [idler(OLD, 1.45, [-2.6, face(-2.6) - 6.9], [0.95, 0.3], ...LOOKS, 0.02), idler(pale(goatOf(0.45), "#a69680"), 1.15, [-9.5, face(-9.5) + 2.6], [-0.86, 0.5], ...FEEDS(0), 0.05), idler(pale(goatOf(0.45), "#9c8c76"), 1.05, [-12.8, face(-12.8) + 3.2], [0.92, 0.35], ...FEEDS(1.1), 0.05)];
 
 // ---- Stones their feet send down: each falls, strikes the cliff's foot, and hops on.
-const S = rng(8), STONES = Array.from({ length: 26 }, (_, i) => { const all = GOATS.flatMap((k) => k.T.map((T) => ({ k, T }))), { k, T } = all[i % all.length], land = i % 3 === 2, t = T + (land ? k.act.L[0] + 0.02 : -0.12) + 0.1 * S(); return { t, p: feet([EDGE + (land ? 3.75 : 0.25), LINE + (land ? 0.98 : 0.8)]), v: [(land ? -0.9 : 0.5) + 1.2 * (S() - 0.3), 0.4 + S(), 1.6 + 1.3 * S()] as V3, r: 0.05 + 0.1 * S(), k: S() }; });
+const S = rng(8), STONES = Array.from({ length: 26 }, (_, i) => { const all = GOATS.flatMap((k) => k.T.map((T) => ({ k, T }))), { k, T } = all[i % all.length], land = i % 3 === 2, t = T + (land ? k.act.L[0] + 0.02 : -0.12) + 0.1 * S(); return { t, p: feet([EDGE + (land ? 3.6 : 0.25), LINE + (land ? 0.98 : 0.8)]), v: [(land ? -0.9 : 0.5) + 1.2 * (S() - 0.3), 0.4 + S(), 1.6 + 1.3 * S()] as V3, r: 0.05 + 0.1 * S(), k: S() }; });
 const stoneAt = (i: number, t: number): Now => (LOOSE[i] ? fallen(i, t) : { p: [0, -9, 0], go: [1, 0, 0], clip: 0, u: 0, gone: true }), fallen = (i: number, t: number): Now => {
   const s = STONES[i];
   let a = t - s.t, p: V3 = [...s.p], v: V3 = [...s.v];
@@ -109,9 +111,9 @@ const stoneAt = (i: number, t: number): Now => (LOOSE[i] ? fallen(i, t) : { p: [
   for (let k = 0; k < 6; k++) {
     // how long until it is on the ground again
     let e = 0.02;
-    while (e < 2.5 && p[1] + v[1] * e - 4.9 * e * e > stand(p[0] + v[0] * e, p[2] + v[2] * e) + s.r) e += 0.02;
-    if (a < e || k === 5) { const u = Math.min(a, e); p = [p[0] + v[0] * u, p[1] + v[1] * u - 4.9 * u * u, p[2] + v[2] * u]; break; }
-    p = [p[0] + v[0] * e, stand(p[0] + v[0] * e, p[2] + v[2] * e) + s.r, p[2] + v[2] * e], (v = [v[0] * 0.62, Math.abs(v[1] - 9.8 * e) * 0.3, v[2] * 0.66]), (a -= e);
+    while (e < 2.5 && p[1] + v[1] * e - 0.5 * FALLS * e * e > stand(p[0] + v[0] * e, p[2] + v[2] * e) + s.r) e += 0.02;
+    if (a < e || k === 5) { const u = Math.min(a, e); p = [p[0] + v[0] * u, p[1] + v[1] * u - 0.5 * FALLS * u * u, p[2] + v[2] * u]; break; }
+    p = [p[0] + v[0] * e, stand(p[0] + v[0] * e, p[2] + v[2] * e) + s.r, p[2] + v[2] * e], (v = [v[0] * 0.62, Math.abs(v[1] - FALLS * e) * 0.3, v[2] * 0.66]), (a -= e);
   }
   const w = 7 * Math.min(t - s.t, 2) * (0.6 + s.k);
   return { p, go: [Math.cos(w), Math.sin(w), 0.3], up: [0, 0, 1], clip: 0, u: 0 };
@@ -181,11 +183,13 @@ function flows(s: Cast) {
   const pebble = () => { const m = new Mesh("solid"), p: V3[] = [[1, 0, 0], [-1, 0.1, 0], [0, 0.8, 0.2], [0.1, -0.8, 0], [0, 0.1, 0.9], [0.1, 0, -0.9]], c = hex("#b5785a"), f = [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]; for (const [a, b, d] of f) { const n = norm([p[a][0] + p[b][0] + p[d][0], p[a][1] + p[b][1] + p[d][1], p[a][2] + p[b][2] + p[d][2]]); m.tri(m.v(p[a], c, n), m.v(p[b], c, n), m.v(p[d], c, n)); } const d = m.done(); return { p: [...d.positions], n: [...d.normals!], c: [...d.colors].map((v) => v ** 2.2), i: [...(d.indices ?? Array.from({ length: d.positions.length / 3 }, (_, i) => i))], flow: Array((d.positions.length / 3) * 2).fill(0) }; };
   return [
     grasses(tufts, { blades: 11, seg: 3, wide: 0.22, seed: 1, thick: 0.01 }),
-    ...GOATS.map((k, n) => beasts({ clips: [{ poses: 26, loop: true }, { poses: ACT[n], loop: false }], make: (c, u) => beast(k.build, c ? k.act.pose(lerp(k.act.from, k.act.to, u)) : k.stride(u), k.detail), tints: k.tints, sizes: k.tints.map(() => k.size), at: (i, t) => goatAt(k, i, t), wet: [1.8, 6.6], pull: 0.7, swing: 0.6 })),
-    ...IDLE.map((g, n) => beasts({ clips: [{ poses: STILL, loop: true }], make: (_c, u) => beast(g.build, g.pose(u * ROUND), 2), tints: [["#b8a493", "#f0e4d2", "#dcccb8"][n]], sizes: [g.size], at: (_i, t) => ({ ...g.root(t), clip: 0, u: t / ROUND }), wet: [1.8, 6.6], pull: 0.7, swing: 0.6 })),
+    ...GOATS.map((k, n) => beasts({ clips: [{ poses: 26, loop: true }, { poses: ACT[n], loop: false }], make: (c, u) => beast(k.build, c ? k.act.pose(lerp(k.act.from, k.act.to, u)) : k.stride(u), k.detail), tints: k.tints, sizes: k.tints.map(() => k.size), at: (i, t) => goatAt(k, i, t), wet: [2, 7.6], pull: 0.7, swing: 0.6 })),
+    ...IDLE.map((g, n) => beasts({ clips: [{ poses: STILL, loop: true }], make: (_c, u) => beast(g.build, g.pose(u * ROUND), 2), tints: [["#b8a493", "#f0e4d2", "#dcccb8"][n]], sizes: [g.size], at: (_i, t) => ({ ...g.root(t), clip: 0, u: t / ROUND }), wet: [2, 7.6], pull: 0.7, swing: 0.6 })),
     beasts({ clips: [{ poses: 1, loop: true }], make: pebble, tints: STONES.map(() => "#ffffff"), sizes: STONES.map((q) => q.r * 1.5), at: stoneAt, smear: 0.4, swing: 0 }),
     ...BASK.map((l, n) => beasts({ clips: [{ poses: PACE[n].poses, loop: false }], make: (_c, u) => l.pose(PACE[n].t(u), 2), tints: ["#ffffff"], sizes: [l.size], at: (_i, t) => lizardAt(n, t), front: 0.42, rear: -1.1, middle: 0.12, head: 0.24, wet: [1.8, 10], pull: 0.25, swing: 0, open: true })),
     beasts({ clips: SOARER, make: vulture(1), tints: UP.map(() => "#ffffff"), sizes: UP.map((b) => b.size), at: soarAt, thin: true, shadow: false, smear: 0, swing: 0, middle: 0.1 }),
+    // what their weight knocks out of the rock: most where they come down, less where they push off
+    knocks({ hits: GOATS.flatMap((k) => k.T.flatMap((T) => [...k.act.L.map((l, i) => ({ t: T + l, s: PERCHES[i], hard: 1, go: 1.6 })), ...k.act.L.map((l, i) => ({ t: T + l + 0.17, s: PERCHES[i] + 0.05, hard: 0.6, go: 1.0 })), ...k.act.O.map((q, i) => ({ t: T + q - 0.05, s: i ? PERCHES[i - 1] + 0.05 : -0.55 - 0.24 * k.size, hard: 0.7, go: -2.4 }))].map((h) => { const [x, z] = LEDGE.at(h.s), [gx, gz] = LEDGE.go(h.s); return { at: [x, stand(x, z), z] as V3, t: h.t, go: [gx * h.go, gz * h.go] as [number, number], hard: h.hard * (0.45 + 0.45 * k.size) }; }))), colour: "#e0b48e", size: 0.42, strength: 0.42 }),
     dust({ n: 4, at: (i, t) => { const m = manAt(i, t); return { p: [m.p[0], y(...m.p) - 0.1, m.p[1]], go: [Math.cos((m.turn * Math.PI) / 180), 0, -Math.sin((m.turn * Math.PI) / 180)] }; }, colour: "#d2ab86", reach: 60, strength: 0.16, size: 0.32, life: 1.6, every: 0.3 }),
     chaff({ n: 70, at: [-2, 0.1, -10], box: [16, 1.6, 12], colour: "#dcbc8c", size: 0.022 }),
   ];

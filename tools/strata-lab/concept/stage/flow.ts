@@ -415,6 +415,35 @@ export function lightning(o: { from: V3; to: V3; wide: number; seed: number; on:
   };
 }
 
+/** Dust that something heavy knocks out of the ground: a low ring of it that spreads, thickest the way it is thrown (`go`, m/s), and is soon gone. `hard`: 0 to 1. From the moment alone. */
+export function knocks(o: { hits: { at: V3; t: number; go: [number, number]; hard: number }[]; colour: string; size?: number; strength?: number; life?: number }): Live {
+  const N = 9, life = o.life ?? 1.0, most = 400, g = new THREE.InstancedBufferGeometry(), own = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(THREE.DynamicDrawUsage), R = rng(41), puffs = o.hits.flatMap((h) => Array.from({ length: N }, () => { const a = R() * 6.283, v = (0.5 + 1.3 * R()) * h.hard; return { h, x: Math.cos(a) * v + h.go[0] * (0.25 + 0.6 * R()), z: Math.sin(a) * v + h.go[1] * (0.25 + 0.6 * R()), up: 0.25 + 0.9 * R() * h.hard, r: R(), late: 0.03 * R() }; }));
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute("puff", own);
+  g.setAttribute("look", look);
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...AIR, c: { value: lin(o.colour) } },
+    vertexShader: `attribute vec4 puff; attribute vec2 look; varying vec2 q; varying vec2 l; void main(){ q = position.xy; l = look; vec4 v = viewMatrix * vec4(puff.xyz, 1.0); v.xy += position.xy * puff.w; gl_Position = projectionMatrix * v; }`,
+    fragmentShader: `varying vec2 q, l; uniform vec3 c; ${GUST} void main(){ float n = vn3(vec3(q * 1.5 + l.y * 31.0, l.y * 17.0)); float a = smoothstep(1.0, 0.1, length(q) + 0.8 * (n - 0.35)) * l.x; if (a < 0.004) discard; gl_FragColor = vec4(c * (0.8 + 0.3 * q.y + 0.35 * (n - 0.5)), a); }` }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  return { meshes: [mesh], tick(t) {
+    let k = 0;
+    const [bx, bz] = AIR.blow.value.toArray();
+    for (const p of puffs) {
+      const a = t - p.h.t - p.late, u = a / (life * (0.6 + 0.6 * p.r));
+      if (a <= 0 || u >= 1 || k >= most) continue;
+      // (thrown out fast, and stopped by the air at once)
+      const far = 0.24 * (1 - Math.exp(-a / 0.24)), drift = 0.9 * a * a;
+      (own.array as Float32Array).set([p.h.at[0] + p.x * far * 1.6 + bx * drift, p.h.at[1] + 0.05 + p.up * far * 1.5 + 0.12 * a, p.h.at[2] + p.z * far * 1.6 + bz * drift, (o.size ?? 0.3) * (0.35 + 1.15 * Math.sqrt(u)) * (0.65 + 0.6 * p.r) * (0.6 + 0.4 * p.h.hard)], k * 4);
+      (look.array as Float32Array).set([(o.strength ?? 0.5) * p.h.hard * Math.min(1, a / 0.04) * (1 - u) ** 1.5, p.r], k++ * 2);
+    }
+    g.instanceCount = k;
+    mesh.visible = k > 0;
+    own.needsUpdate = look.needsUpdate = true;
+  } };
+}
+
 /** Dust and chaff thrown up behind a herd: soft puffs that swell, rise and go off on the wind. Nothing is
  * remembered from frame to frame, so a film can start anywhere. */
 export function dust(o: { n: number; at: (i: number, t: number) => { p: V3; go: V3 }; colour: string; reach: number; life?: number; every?: number; size?: number; strength?: number }): Live {
