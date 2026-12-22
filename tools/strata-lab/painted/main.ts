@@ -83,7 +83,7 @@ const scene = new THREE.Scene(),
   grass = new Grass(lite ? 0.4 : 1),
   sky = skyMesh();
 const wood = new Wood(light.casters);
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, grass.group, wood.group, sky);
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, sky);
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -121,6 +121,24 @@ function resize() {
   dev.set(WEATHER[weather], floor);
   style = new Styler("paint", w, h, 0.75, smear);
 }
+/** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
+function sunny(p: { x: number; z: number; az: number }, a: number, up: number) {
+  let lit = 0,
+    n = 0;
+  for (const [d, r, k] of [[8, 0, 2], [20, 8, 2], [30, -12, 2], [60, 20, 2], [90, -30, 1.5], [150, 0, 1.5], [260, 70, 1], [260, -70, 1], [500, 0, 1], [900, 200, 1], [900, -200, 1], [1800, 0, 1]]) {
+    const x = p.x + Math.sin(p.az) * d + Math.cos(p.az) * r,
+      z = p.z + Math.cos(p.az) * d - Math.sin(p.az) * r,
+      h = grids.height(x, z) + 1.5;
+    let free = 1;
+    for (let t = 12; t < 12000; t *= 1.25) if (grids.height(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
+    lit += free * k;
+    n += k;
+  }
+  return lit / n;
+}
+/** How open the eye is (sunny, eased). */
+let opened = 1,
+  ahead = 1;
 /** Where the sun stands for a view, as a painter would have it: off to one side and behind us, where it lights the most of
  * what lies in front. Hills to that side may be in its way, so each side is tried against the land. */
 function sunFor(w: (typeof WEATHER)["storm"]) {
@@ -129,21 +147,9 @@ function sunFor(w: (typeof WEATHER)["storm"]) {
   let best = { off: w.sun.off, el: w.sun.el, s: -9, lit: 1 };
   for (const off of [216, 232, 144, 128, 200, 160, 250, 110])
     for (const el of [w.sun.el, w.sun.el + 9, w.sun.el + 20]) {
-      const a = (az + off) * deg,
-        up = Math.tan(el * deg);
-      let lit = 0,
-        n = 0;
-      for (const [d, r, k] of [[8, 0, 2], [20, 8, 2], [30, -12, 2], [60, 20, 2], [90, -30, 1.5], [150, 0, 1.5], [260, 70, 1], [260, -70, 1], [500, 0, 1], [900, 200, 1], [900, -200, 1], [1800, 0, 1]]) {
-        const x = p.x + Math.sin(p.az) * d + Math.cos(p.az) * r,
-          z = p.z + Math.cos(p.az) * d - Math.sin(p.az) * r,
-          h = grids.height(x, z) + 1.5;
-        let free = 1;
-        for (let t = 12; t < 12000; t *= 1.25) if (grids.height(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
-        lit += free * k;
-        n += k;
-      }
-      const s = lit / n - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.009 * (el - w.sun.el);
-      if (s > best.s) best = { off, el, s, lit: lit / n };
+      const l = sunny(p, (az + off) * deg, Math.tan(el * deg)),
+        s = l - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.009 * (el - w.sun.el);
+      if (s > best.s) best = { off, el, s, lit: l };
     }
   return best;
 }
@@ -151,7 +157,9 @@ let suns = 0;
 function dress() {
   skyAz = eye.yaw;
   suns++;
-  light.set(WEATHER[weather], skyAz / deg, sunFor(WEATHER[weather]), { x: eye.x, z: eye.z });
+  const s = sunFor(WEATHER[weather]);
+  opened = ahead = s.lit;
+  light.set(WEATHER[weather], skyAz / deg, s, { x: eye.x, z: eye.z });
   dev?.set(WEATHER[weather], floor);
   renderer.shadowMap.needsUpdate = true;
 }
@@ -195,7 +203,7 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   const at = { x: eye.x, z: eye.z, yaw: eye.yaw };
-  land.aim(at, half(), 5.5 / (size.h * 1.2));
+  land.aim(at, half(), 5.5 / (size.h * 1.2), grids.wet);
   wood.see(at, half());
   grass.see(renderer, at, half(), rough());
   const f = flash(time);
@@ -292,10 +300,11 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     await chore(() => light.hillsOf(gi, { tex: grids.back(gi).tex, at: grids.at(s) }, k, STRIPS));
   }
   if (my !== trip) return;
+  const stand = gi ? undefined : await chore(() => Wood.sorted(T));
   await chore(() => {
     grids.swap(gi, s);
     light.hillsIn(gi);
-    if (!gi) wood.plant(T);
+    if (stand) wood.plant(stand);
     grass.again();
     floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
     note(gi ? "middle" : "fine", performance.now() - t);
@@ -402,7 +411,7 @@ async function go(i: number) {
   const T = joined(trees);
   await grow(T, (add) => my === trip && add());
   if (my !== trip) return;
-  wood.plant(T);
+  wood.plant(Wood.sorted(T));
   put(p.x, p.z);
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw: p.az, pitch: -0.03 });
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
@@ -443,6 +452,8 @@ function advance(dt: number) {
   eye.pitch = Math.max(-0.7, Math.min(0.7, gaze.pitch + aside.pitch));
   if (dt && Math.hypot(eye.x - x0, eye.z - z0) > 0) {
     light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
+    if (ticks % 12 === 0) ahead = sunny({ x: eye.x + origin.x, z: eye.z + origin.z, az: eye.yaw }, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
+    light.open((opened += (ahead - opened) * (1 - Math.exp(-dt / 4))));
     if (Math.abs(floorTo - floor) > 0.5) dev?.set(WEATHER[weather], (floor += (floorTo - floor) * (1 - Math.exp(-dt / 15))));
   }
   stream();
@@ -622,6 +633,7 @@ start().catch(fail);
   stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
   renderer,
   wood: () => wood,
+  parts: { light, land, grass, grids, sky, cam },
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,
   walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),

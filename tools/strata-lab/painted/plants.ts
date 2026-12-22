@@ -10,14 +10,33 @@ import { Pass, lit } from "./air";
 import { LAND, READ, groundShader } from "./ground";
 import type { Grown } from "./trees";
 
+/** The light on a tree, and where it is left out while it dissolves. */
+function fading<M extends THREE.Material>(m: M): M {
+  lit(m);
+  const was = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    // (more of the sky's light gets into a crown than the stage lets in: without it a tree in the shade is black)
+    const less = "reflectedLight.indirectDiffuse *= mix(0.3, 1.0, vOpen);";
+    if (!sh.fragmentShader.includes(less)) throw new Error("the stage's leaves are lit another way now");
+    sh.fragmentShader = sh.fragmentShader.replace(less, "reflectedLight.indirectDiffuse *= mix(1.1, 2.1, vOpen);").replace("void main() {", "varying vec2 vFade;\nvoid main() { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (grain >= vFade.x || grain < vFade.y) discard;");
+  };
+  return m;
+}
 /** How far (m) a tree is drawn near, middling and far. */
 export const REACH: [number, number, number] & { forced?: number } = [72, 260, 1700];
+/** A version goes over into the next between these parts of its reach. */
+const OVER = [0.92, 1.08];
 export const SEEDS = 6;
 const TILE = 64;
 
+/** A tree goes over from one version to the next by dissolving, over some metres: both are drawn there, each in the places of the
+ * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
+ * further (`turn.w`). The brushes close over the grain of it. */
 const TREE = {
-  decl: `attribute vec4 stand, turn; attribute vec3 hue, more;`,
-  pose: `vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w; n = vec3(turn.x * normal.x + turn.y * normal.z, normal.y, -turn.y * normal.x + turn.x * normal.z);
+  decl: `attribute vec4 stand, turn; attribute vec3 hue, more; uniform vec4 band; uniform vec3 eyeAt; varying vec2 vFade;`,
+  pose: `{ float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w; vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, smoothstep(band.z, band.w, d / j)); }
+    vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w; n = vec3(turn.x * normal.x + turn.y * normal.z, normal.y, -turn.y * normal.x + turn.x * normal.z);
     float g = gustAt(stand.xz, T), s = stand.w, k = turn.z * 40.0; vec3 sway = vec3(blow.x, -0.1, blow.y) * (0.035 * s * g * (0.7 + 0.3 * sin(T * 1.7 + k))) + more.x * 0.011 * s * (0.3 + g) * vec3(sin(T * 3.9 + k + v.y * 1.1 + v.x), 0.7 * sin(T * 3.1 + k + v.z), sin(T * 4.4 + k * 2.0 + v.x * 0.9));
     a = stand.xyz + v; p = a + sway * more.y;`,
 };
@@ -53,7 +72,9 @@ export class Wood {
     g.setAttribute("color", new THREE.BufferAttribute(m.col, 3));
     g.setAttribute("more", new THREE.BufferAttribute(m.more, 3));
     g.setIndex(new THREE.BufferAttribute(m.idx, 1));
-    const mesh = flowing(g, { ...TREE, leafy: "more.z", tint: "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit, shadow: lod < 2 });
+    const [a, b] = [lod ? REACH[lod - 1] : 0, REACH[lod]],
+      band = lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98],
+      mesh = flowing(g, { ...TREE, leafy: "more.z", tint: "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit: fading, shadow: lod < 2, uniforms: { band: { value: new THREE.Vector4(...band) }, eyeAt: EYE } });
     if (lod) delete mesh.userData.moves; // (far off, nothing the brushes could follow)
     const shade = new THREE.Mesh(g, SHADE);
     shade.frustumCulled = false;
@@ -69,21 +90,29 @@ export class Wood {
     this.was.x = 1e9;
   }
   has = (kind: number) => this.kinds.has(kind * SEEDS);
-  /** These are the trees now (places in the world). */
-  plant(trees: Float32Array) {
-    this.T = trees;
-    this.tiles.clear();
+  /** Trees (places in the world) by the tile they stand on: some milliseconds' work, for a frame of its own. */
+  static sorted(trees: Float32Array) {
+    const tiles = new Map<number, number[]>();
     for (let i = 0; i < trees.length; i += 6) {
       const key = Math.floor(trees[i] / TILE) * 4096 + Math.floor(trees[i + 2] / TILE);
-      (this.tiles.get(key) ?? this.tiles.set(key, []).get(key)!).push(i);
+      (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i);
     }
+    return { trees, tiles };
+  }
+  /** These are the trees now. */
+  plant(o: { trees: Float32Array; tiles: Map<number, number[]> }) {
+    this.T = o.trees;
+    this.tiles = o.tiles;
     this.was.x = 1e9;
   }
   private ox = 0;
   private oz = 0;
+  /** For a check: go on drawing what was chosen, wherever the camera goes. */
+  held = false;
   /** Choose what is drawn for a camera (from the origin; \`yaw\` from north toward east). */
   see(cam: { x: number; z: number; yaw: number }, half: number) {
     const w = this.was;
+    if (this.held) return;
     if (Math.hypot(cam.x - w.x, cam.z - w.z) < 7 && Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) < 0.1) return;
     Object.assign(w, cam);
     const fx = Math.sin(cam.yaw),
@@ -106,11 +135,15 @@ export class Wood {
         if (e > REACH[2] || e < 2.5) continue;
         // (each has its own line, a little nearer or further, so a wood does not change in a ring)
         const j = 0.88 + 0.24 * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 5),
-          lod = REACH.forced ?? (e < REACH[0] * j ? 0 : e < REACH[1] * j ? 1 : 2),
-          m = this.kinds.get(T[i + 4] * SEEDS + (T[i + 5] % SEEDS))?.meshes[lod];
-        if (!m) continue;
-        (lists.get(m) ?? lists.set(m, []).get(m)!).push(i);
-        this.drawn[lod]++;
+          k = this.kinds.get(T[i + 4] * SEEDS + (T[i + 5] % SEEDS));
+        if (!k) continue;
+        // (in both lists where it goes over, and as far as we may walk before this is asked again)
+        for (let lod = 0; lod < 3; lod++) {
+          if (REACH.forced !== undefined ? lod !== REACH.forced : (lod && e < REACH[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > REACH[lod] * j * OVER[1] + 8)) continue;
+          const m = k.meshes[lod];
+          (lists.get(m) ?? lists.set(m, []).get(m)!).push(i);
+          this.drawn[lod]++;
+        }
       }
     }
     for (const k of this.kinds.values())
@@ -136,7 +169,7 @@ export class Wood {
             t = hash2(c, r, 7),
             warm = hash2(c, r, 8);
           A.set([x - this.ox, T[i + 1], -(z - this.oz), T[i + 3] * (0.62 + 0.3 * hash2(c, r, 9))], o * 4);
-          B.set([Math.cos(a), Math.sin(a), t, 0], o * 4);
+          B.set([Math.cos(a), Math.sin(a), t, 0.88 + 0.24 * hash2(c, r, 5)], o * 4);
           C.set([0.78 + 0.44 * warm, 0.84 + 0.24 * t, 0.8 + 0.25 * (1 - warm)], o * 3);
         });
         for (const n of ["stand", "turn", "hue"]) m.g.getAttribute(n).needsUpdate = true;
@@ -166,7 +199,7 @@ export class Grass {
       void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per), k = id - tile * int(per); vec2 t = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rg, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
         vec2 p = (t + vec2(rnd(c, 1.0), rnd(c, 2.0))) * ring.z; float e = 0.7, h = landH(p), sx = (landH(p + vec2(e, 0.0)) - landH(p - vec2(e, 0.0))) / (2.0 * e), sz = (landH(p + vec2(0.0, e)) - landH(p - vec2(0.0, e))) / (2.0 * e), grass, wet;
         vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = int(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).g * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
-        vec2 wp = p + world.xy; float a = vn3(vec3(wp / 31.0, 21.0)), b2 = vn3(vec3(wp / 13.0, 22.0)), c2 = vn3(vec3(wp / 90.0, 24.0)); vec3 d = mix(col, vec3(dot(col, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.4 * smoothstep(0.42, 0.75, a)); d = mix(d, col * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.55, 0.8, c2)); d = mix(d, dot(col, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.22 * smoothstep(0.62, 0.85, b2)); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
+        vec2 wp = p + world.xy; vec3 d = drifts(col, wp); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
         o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, 0.62 * max(0.0, vn3(vec3(wp.x / 13.0, wp.y / 10.0, 5.0)) * 1.7 - 0.72) * how.w, rnd(c, 4.0)); o2 = vec4(d, 1.0); }`,

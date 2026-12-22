@@ -7,6 +7,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { ROCKS } from "../../../engine/strata/world2d";
 import { GRIDS, type GridSpec, KIND } from "../vista/common";
 import { AIR, GUST } from "../concept/stage/wind";
+import { WADE } from "./wade";
 
 const lin = (h: string) => new THREE.Color(h); // (three's colours are linear once parsed)
 const mix = (a: string, b: string, t: number) => lin(a).lerp(lin(b), t);
@@ -28,6 +29,14 @@ bool within(vec4 g, vec2 p) { vec2 f = (p - g.xy) / g.z; return all(greaterThanE
 float readH(sampler2D t, vec4 g, vec2 p) { vec2 f = clamp((p - g.xy) / g.z, vec2(0.0), vec2(g.w - 1.001)); ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i);
   return mix(mix(texelFetch(t, i, 0).r, texelFetch(t, i + ivec2(1, 0), 0).r, u.x), mix(texelFetch(t, i + ivec2(0, 1), 0).r, texelFetch(t, i + ivec2(1, 1), 0).r, u.x), u.y); }
 float landH(vec2 p) { return within(g0, p) ? readH(h0, g0, p) : within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); }
+/** The fine land under any water: its height, and how deep the water over it stands (m; under 0: dry, by so much). */
+bool wetCell(ivec2 o) { return int(texelFetch(k0, o, 0).g * 255.0 + 0.5) == 255; }
+vec2 bedAt(vec2 p) { vec2 f = clamp((p - g0.xy) / g0.z, vec2(0.0), vec2(g0.w - 1.001)); ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i); float top = -1e9, bed[4]; bool wet[4];
+  for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); float h = texelFetch(h0, o, 0).r; wet[k] = wetCell(o); bed[k] = h; if (wet[k]) { top = max(top, h); bed[k] = h - texelFetch(n0, o, 0).b * ${WADE.toFixed(1)}; } }
+  float h = 0.0, deep = 0.0; for (int k = 0; k < 4; k++) { float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y); h += w * bed[k]; deep += w * (top < -1e8 ? -9.0 : wet[k] ? top - bed[k] : min(-0.04, top - bed[k])); } return vec2(h, deep); }
+/** The water's level at a place, or by it, within r m (-1e9: none). */
+float levelBy(vec2 p, float r) { ivec2 o = ivec2(floor((p - g0.xy) / g0.z + 0.5)); if (wetCell(o)) return texelFetch(h0, o, 0).r;
+  for (int k = 0; k < 16; k++) { float a = float(k) * 0.7854 + (k > 7 ? 0.39 : 0.0); ivec2 q = clamp(o + ivec2(round(vec2(cos(a), sin(a)) * r * (k > 7 ? 1.0 : 0.5) / g0.z)), ivec2(0), ivec2(int(g0.w) - 1)); if (wetCell(q)) return texelFetch(h0, q, 0).r; } return -1e9; }
 vec4 landN(vec2 p) { return within(g0, p) ? texture(n0, ((p - g0.xy) / g0.z + 0.5) / g0.w) : within(g1, p) ? texture(n1, ((p - g1.xy) / g1.z + 0.5) / g1.w) : texture(n2, ((p - g2.xy) / g2.z + 0.5) / g2.w); }
 /** The biome's colours: 0 grass, 1 leaf, 2 earth; and 3, how tall its grass is, how much of it, how many flowers. */
 vec4 biome(int b, int what) { return texelFetch(biomes, ivec2(what, b), 0); }`;
@@ -57,6 +66,8 @@ export interface Laid {
   kinds: Uint8Array;
   nrm: Uint8Array;
   tex: [THREE.DataTexture, THREE.DataTexture, THREE.DataTexture];
+  /** Of its squares of 32 x 32 cells, which have water in them. */
+  pools: Uint8Array;
 }
 /** The three grids. The fine and the middle one are laid anew as the walk goes on: each has a second laying, filled band by band
  * while the first is drawn, and then the two change places. */
@@ -79,7 +90,7 @@ export class Grids {
           heights = new Float32Array(N),
           nrm = new Uint8Array(N * 4),
           kinds = new Uint8Array(N * 2);
-        return { spec: { ...g }, heights, kinds, nrm, tex: [make(heights, g.n, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter), make(nrm, g.n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter), make(kinds, g.n, THREE.RGFormat, THREE.UnsignedByteType, THREE.NearestFilter)] };
+        return { spec: { ...g }, heights, kinds, nrm, pools: new Uint8Array((g.n / 32) ** 2), tex: [make(heights, g.n, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter), make(nrm, g.n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter), make(kinds, g.n, THREE.RGFormat, THREE.UnsignedByteType, THREE.NearestFilter)] };
       };
     this.now = GRIDS.map(lay);
     this.next = [lay(GRIDS[0]), lay(GRIDS[1]), null];
@@ -100,6 +111,13 @@ export class Grids {
     for (const [k, t, f, ty, d, all, per] of [[0, l.tex[0], gl.RED, gl.FLOAT, b.h, l.heights, 1], [1, l.tex[1], gl.RGBA, gl.UNSIGNED_BYTE, b.nrm, l.nrm, 4], [2, l.tex[2], gl.RG, gl.UNSIGNED_BYTE, b.kind, l.kinds, 2]] as const) {
       if (only !== undefined && k !== only) continue;
       (all as Float32Array).set(d, r0 * n * per);
+      if (k === 2 && gi === 0)
+        for (let r = r0; r < r1; r += 32)
+          for (let c = 0; c < n; c += 32) {
+            let got = 0;
+            for (let i = 0; i < 1024 && !got; i++) if (d[((r - r0 + (i >> 5)) * n + c + (i & 31)) * 2 + 1] === 255) got = 1;
+            l.pools[(r / 32) * (n / 32) + c / 32] = got;
+          }
       this.r.state.bindTexture(gl.TEXTURE_2D, (this.r.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, n, r1 - r0, f, ty, d);
     }
@@ -134,6 +152,15 @@ export class Grids {
     LAND.rocks.value = t;
     LAND.world.value.z = n * cell;
   }
+  /** Whether there is water in a square of the fine land (from the origin; or right beside it). */
+  wet = (x: number, z: number, s: number) => {
+    const { spec: g, pools } = this.now[0],
+      m = g.n / 32,
+      w = g.cell * 32,
+      at = (v: number) => Math.max(0, Math.min(m - 1, Math.floor(v / w)));
+    for (let r = at(z + this.origin.z - g.z0 - 8); r <= at(z + this.origin.z - g.z0 + s + 8); r++) for (let c = at(x + this.origin.x - g.x0 - 8); c <= at(x + this.origin.x - g.x0 + s + 8); c++) if (pools[r * m + c]) return true;
+    return false;
+  };
   /** The biome at a world place near us (255: water, or too far to say). */
   kind(x: number, z: number) {
     const { spec: g, kinds } = this.now[0],
@@ -200,6 +227,11 @@ vec3 kindColour(int k, int b, vec3 stone, vec3 g, vec3 l, float woods, out float
   if (k == ${K.SHORE}) return mix(shore, e, 0.5);
   return e;
 }
+/** Grass changes in long drifts: straw, green, rust. (Their noise sits on a square lattice, which shows as diamonds on a far slope: so it is bent.) */
+vec3 drifts(vec3 c, vec2 wp) {
+  vec2 w = wp + 46.0 * (vec2(vn3(vec3(wp / 71.0, 61.0)), vn3(vec3(wp / 71.0, 67.0))) - 0.5) + 17.0 * (vec2(vn3(vec3(wp / 19.0, 63.0)), vn3(vec3(wp / 19.0, 69.0))) - 0.5);
+  float a = vn3(vec3(w / 31.0, 21.0)), b = vn3(vec3(w / 13.0, 22.0)), g = 0.6 * vn3(vec3(w / 90.0, 24.0)) + 0.4 * vn3(vec3(w.yx / 37.0, 28.0));
+  vec3 d = mix(c, vec3(dot(c, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.4 * smoothstep(0.42, 0.75, a)); d = mix(d, c * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.52, 0.76, g)); return mix(d, dot(c, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.22 * smoothstep(0.62, 0.85, b)); }
 /** The ground at a place: its colour, how grassy it is, how much of it is water. The kinds in the four cells round it, mixed; the
  * line between them wanders and frays, as a brush would leave it. */
 vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
@@ -216,9 +248,15 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
     float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = int(t.y); if (bi == 255) bi = bs == 255 ? 0 : bs;
     vec3 x = kindColour(int(t.x), bi, stone, gr, le, woods, a, b); if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
   }
-  return dry > 0.02 ? dc / dry : c;
+  return dry > 0.02 && !fine ? dc / dry : c; // (on the fine land the bed is drawn, and goes dark into the water)
 }
-vec3 stoneAt(vec2 p) { vec2 w = p + world.xy; int r = int(texture(rocks, vec2(w.x, world.z - w.y) / world.z).r * 255.0 + 0.5); return texelFetch(rockC, ivec2(r, 0), 0).rgb; }`;
+/** Which rock lies here. The world knows it by squares of some 200 m: their borders are bent and frayed, and one goes over into the next. */
+vec3 stoneAt(vec2 p) {
+  ivec2 n = textureSize(rocks, 0); vec2 w = p + world.xy, f = vec2(w.x, world.z - w.y) / world.z * vec2(n) - 0.5;
+  f += 1.15 * (vec2(vn3(vec3(w / 190.0, 71.0)), vn3(vec3(w / 190.0, 77.0))) - 0.5) + 0.5 * (vec2(vn3(vec3(w / 47.0, 73.0)), vn3(vec3(w / 47.0, 79.0))) - 0.5) + 0.16 * (vec2(vn3(vec3(w / 11.0, 75.0)), vn3(vec3(w / 11.0, 81.0))) - 0.5);
+  ivec2 i = ivec2(floor(f)); vec2 u = smoothstep(0.3, 0.7, f - vec2(i)); vec3 c = vec3(0.0);
+  for (int k = 0; k < 4; k++) { ivec2 o = clamp(i + ivec2(k & 1, k >> 1), ivec2(0), n - 1); c += ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y) * texelFetch(rockC, ivec2(int(texelFetch(rocks, o, 0).r * 255.0 + 0.5), 0), 0).rgb; }
+  return c; }`;
 
 /** What the ground is like, for other shaders (the grass asks it for its colour). */
 export const OWN = { alpine: { value: lin("#a8a56e") }, scree: { value: lin("#a49d93") }, snow: { value: lin("#e9eff4") }, shore: { value: lin("#b0a48a") }, wayC: { value: lin("#9a8466") } };
@@ -236,30 +274,39 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 40)}`);
     return s.replace(a, b);
   };
-  const shape = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; ${READ}
-    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0, h = sp < 12.0 && within(g0, p) ? readH(h0, g0, p) : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); vP2 = p; return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
-  m.onBeforeCompile = (sh) => {
+  const land = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed; ${READ}
+    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vBed = sp < 12.0 && within(g0, p) ? 1.0 : 0.0; float h = vBed > 0.5 ? bedAt(p).x : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); vP2 = p; return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
+  /** The water by us: level, over the fine land's bed; shown where that lies lower. (Further off the land's mesh is the water's surface too.) */
+  const pool = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed; ${READ}
+    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vP2 = p; vBed = sp; return vec3(p.x, within(g0, p) ? levelBy(p, max(4.0, sp)) : -1e9, -p.y); }\n`;
+  const paintAs = (m: THREE.Material, water: boolean) => (m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LAND, own, AIR, sky);
+    const shape = water ? pool : land;
     sh.vertexShader = shape + swap(swap(sh.vertexShader, "#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);"), "#include <begin_vertex>", "vec3 transformed = placed(); vAt = transformed;");
     let f = sh.fragmentShader;
-    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${GUST}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; float wetness; vec3 landNormal;`);
+    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${GUST}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal;`);
     f = swap(
       f,
       "#include <color_fragment>",
-      `float d = distance(vAt, cameraPosition), grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0; vec3 stone = stoneAt(vP2);
+      `${water ? "float depth = bedAt(vP2).y; if (depth <= 0.0) discard; " : ""}float d = distance(vAt, cameraPosition), grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0; vec3 stone = stoneAt(vP2);
       // rock in beds, uneven, wherever it is steep; the beds bend a little and stand out by turns
       float steep = length(nh), yy = vAt.y + 0.05 * wp.x - 0.04 * wp.y + 9.0 * (vn3(vec3(wp / 300.0, 13.0)) - 0.5); yy += 2.2 * sin(yy / 6.3) + 1.5 * (vn3(vec3(wp / 17.0, vAt.y / 15.0)) - 0.5);
-      float bed = yy / 5.2, bi = floor(bed), bf = fract(bed), bt = vn3(vec3(bi * 3.7, 5.0, 0.5)); vec3 beds = stone * mix(0.72, 1.28, bt) * (1.0 - 0.35 * smoothstep(0.82, 1.0, bf)) * (0.86 + 0.3 * vn3(vec3(wp * 0.35, vAt.y * 1.4)));
+      // (near by a bed's edge is broken, crumbles, and comes and goes along its length)
+      float close = 1.0 - smoothstep(150.0, 900.0, d), r1 = vn3(vec3(wp / 5.0, vAt.y / 4.0)) - 0.5, r2 = vn3(vec3(wp / 1.6 + 9.0, vAt.y / 1.3)) - 0.5, r3 = vn3(vec3(wp / 0.55 + 3.0, vAt.y / 0.5)) - 0.5; yy += close * (3.4 * r1 + 1.5 * r2 + 0.45 * r3);
+      float bed = yy / 5.2, bi = floor(bed), bf = fract(bed), bt = mix(vn3(vec3(bi * 3.7, 5.0, 0.5)), vn3(vec3((bi + 1.0) * 3.7, 5.0, 0.5)), smoothstep(0.86, 1.0, bf)), edge = smoothstep(0.78, 0.96, bf) * (1.0 - smoothstep(0.985, 1.0, bf)) * smoothstep(0.3, 0.7, vn3(vec3(wp / 14.0, bi * 1.7)));
+      vec3 beds = stone * mix(0.72, 1.28, bt) * (1.0 - mix(0.3, 0.42, close) * edge) * (0.86 + 0.3 * vn3(vec3(wp * 0.35, vAt.y * 1.4))) * (1.0 + close * (0.5 * r1 + 0.42 * r2 + 0.3 * r3));
       beds = mix(beds, stone, smoothstep(900.0, 4000.0, d) * 0.6);
       vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
       // the grass changes in long drifts: straw, green, rust
-      float a = vn3(vec3(wp / 31.0, 21.0)), b2 = vn3(vec3(wp / 13.0, 22.0)), c2 = vn3(vec3(wp / 90.0, 24.0));
-      vec3 drift = mix(c, vec3(dot(c, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.4 * smoothstep(0.42, 0.75, a)); drift = mix(drift, c * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.55, 0.8, c2)); drift = mix(drift, dot(c, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.22 * smoothstep(0.62, 0.85, b2));
+      vec3 drift = drifts(c, wp);
       c = mix(c, drift, grass);
       float g1a = vn3(vec3(wp / 60.0, 3.0)), fine1 = 1.0 - smoothstep(40.0, 260.0, d); c *= 0.86 + 0.28 * g1a + fine1 * (0.26 * (vn3(vec3(wp * 0.8, 7.0)) - 0.5) + 0.2 * (vn3(vec3(wp * 3.1, 9.0)) - 0.5));
       // laid over by a gust, grass shows its pale side
       c *= 1.0 + 0.5 * grass * (gustAt(vec2(vP2.x, -vP2.y), windT) - 0.45 * gust) * smoothstep(6.0, 45.0, d) * (1.0 - smoothstep(2500.0, 6000.0, d));
       diffuseColor.rgb = max(c, vec3(0.002)); landNormal = normalize(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y));
+      ${water ? "wetness = smoothstep(0.0, 0.22, depth + 0.1 * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= mix(0.62, 0.4, smoothstep(0.0, 0.5, depth));" : "if (vBed > 0.5) { wetness = 0.0; float wetBy = smoothstep(-0.35, 0.0, bedAt(vP2).y) * step(d, 1500.0); diffuseColor.rgb *= 1.0 - 0.38 * wetBy; }"}
+      // rock faces have relief: blocks and hollows, and each bed's top a ledge that catches the light
+      float rocky = close * smoothstep(0.42, 0.62, steep) * (1.0 - wetness); if (rocky > 0.0) { vec3 q = vec3(wp / 8.5, vAt.y / 2.4), e = vec3(vn3(q + 31.0), vn3(q + 47.0), vn3(q.zxy + 13.0)) - 0.5, e2 = vec3(vn3(q * 3.1 + 5.0), vn3(q * 3.1 + 23.0), vn3(q.zxy * 3.1 + 37.0)) - 0.5; landNormal = normalize(landNormal + rocky * (0.42 * e + 0.34 * e2 + vec3(0.0, 0.5 * (smoothstep(0.0, 0.16, bf) - smoothstep(0.1, 0.5, bf)) - 0.16 * edge, 0.0))); }
       landNormal = normalize(landNormal + fine1 * 0.25 * vec3(vn3(vec3(wp * 0.45, 1.0)) - 0.5, 0.0, vn3(vec3(wp * 0.45, 5.0)) - 0.5));`,
     );
     f = swap(f, "#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(mat3(viewMatrix) * landNormal); vec3 nonPerturbedNormal = normal;");
@@ -272,16 +319,23 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
         rp = mix(rp, 0.7 * vec2(vn3(vec3(q * vec2(0.02, 0.09), t * 0.05)) - 0.5, vn3(vec3(q * vec2(0.024, 0.08) + 9.0, t * 0.05)) - 0.5), smoothstep(25.0, 220.0, d));
         vec3 n = normalize(vec3(rp.x * 0.16, 1.0, rp.y * 0.16)), r = reflect(v, n); r.y = abs(r.y); float fr = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);
         vec3 deep = diffuseColor.rgb * 0.35 * (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) + vec3(0.012, 0.03, 0.035), w = mix(deep, skyAt(r), fr);
-        outgoingLight = mix(outgoingLight, w, smoothstep(0.35, 0.65, wetness)); }
+        outgoingLight = mix(outgoingLight, w, ${water ? "wetness" : "smoothstep(0.35, 0.65, wetness)"}); }
       #include <opaque_fragment>`,
     );
     sh.fragmentShader = f;
-  };
-  const mesh = new THREE.Mesh(g, lit(m));
-  mesh.frustumCulled = false;
-  mesh.receiveShadow = true;
+  });
+  paintAs(m, false);
+  const mesh = new THREE.Mesh(g, lit(m)),
+    wm = new THREE.MeshLambertMaterial(),
+    wg = patch(),
+    wat = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  wg.setAttribute("patchAt", wat);
+  paintAs(wm, true);
+  wm.customProgramCacheKey = () => "water";
+  const water = new THREE.Mesh(wg, lit(wm));
+  for (const o of [mesh, water]) (o.frustumCulled = false), (o.receiveShadow = true);
   /** Choose the patches for a camera (metres from the origin; `yaw` from north toward east): finer near it, none outside the view. */
-  const aim = (cam: { x: number; z: number; yaw: number }, half: number, detail: number) => {
+  const aim = (cam: { x: number; z: number; yaw: number }, half: number, detail: number, pools: (x: number, z: number, s: number) => boolean) => {
     const out: number[] = [],
       fx = Math.sin(cam.yaw),
       fz = Math.cos(cam.yaw),
@@ -312,7 +366,15 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     for (let i = 0; i < n; i++) (at.array as Float32Array).set(out.slice(order[i] * 4, order[i] * 4 + 4), i * 4);
     g.instanceCount = n;
     at.needsUpdate = true;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const [x, z, s] = (at.array as Float32Array).subarray(i * 4, i * 4 + 3);
+      if (s < 32 * 12 && pools(x, z, s)) (wat.array as Float32Array).set([x, z, s, 0], k++ * 4);
+    }
+    wg.instanceCount = k;
+    water.visible = k > 0;
+    wat.needsUpdate = true;
     return n;
   };
-  return { mesh, aim };
+  return { mesh, water, aim };
 }

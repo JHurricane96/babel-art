@@ -180,8 +180,7 @@ export class Light {
     this.sun.intensity = w.sun.power;
     this.hemi.color.copy(C(w.ambient.sky));
     this.hemi.groundColor.copy(C(w.ambient.ground));
-    // (a place mostly in shadow gets more of the sky's light, as an eye would open to it)
-    this.hemi.intensity = w.ambient.power * (1 + 0.8 * Math.max(0, 0.7 - sun.lit));
+    this.open(sun.lit);
     SKY.top.value.copy(C(w.sky.top));
     SKY.low.value.copy(C(w.sky.low));
     SKY.cloudC.value.copy(C(w.sky.cloud));
@@ -204,6 +203,10 @@ export class Light {
     AIR.blow.value.set(-right[0] * 0.84 - go[0] * 0.54, -right[1] * 0.84 - go[1] * 0.54).normalize();
     AIR.gust.value = w.wind;
     this.hills();
+  }
+  /** A place mostly in shadow gets more of the sky's light, as an eye would open to it. `lit`: how much of what lies ahead is in the sun, 0 to 1. */
+  open(lit: number) {
+    this.hemi.intensity = this.weather.ambient.power * (1 + 1.5 * Math.max(0, 0.7 - lit));
   }
   /** While walking: the gap in the clouds comes along, some way ahead, unhurried (`by`: how much of the way it catches up, 0 to 1). */
   lead(x: number, z: number, az: number, by: number) {

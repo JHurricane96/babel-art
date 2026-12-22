@@ -7,6 +7,7 @@ import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
 import { landFromWorld, setLand } from "../vista/land";
 import { spots } from "./survey";
 import { grown } from "./trees";
+import { WADE } from "./wade";
 
 /** Of Vista's trees, how many stand here: few, so that each is seen (the owner: "like 10x" fewer). They keep together: a wood
  * is where many of its cells keep theirs, with clearings, not an even thinning. */
@@ -53,7 +54,7 @@ function work(job: any) {
     post({ way: refine({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.x, job.z, job.to) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
-      b = buildBand(job.gi, job.r0, job.r1, job.spec, way),
+      b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE),
       few: number[] = [],
       T = b.trees;
     if (T) for (let i = 0; i < T.length; i += 6) if (keeps(T[i], T[i + 2], b.nrm[(Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n * 4 + Math.round((T[i] - job.spec.x0) / job.spec.cell) * 4 + 3] ?? 0)) if (clear(way, T[i], T[i + 2], 3 + 0.45 * T[i + 3])) few.push(...T.subarray(i, i + 6));
