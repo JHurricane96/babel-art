@@ -35,6 +35,10 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   leaves nothing behind. Needs no frames before it, so stills show it. With `--smear` as well, only the pulled ends are wet: they break into bristle marks and run into the wash.
 - `beasts.ts`: animals near enough to look at, posed on the card: `beasts({ clips, make, at })`, where `at(i, t)` says which clip and how far through, and
   which clip it is passing into. `oryx`, `cat`, `egret`; `scenes/beasts.ts` (`--view=cat` or `oryx`) shows them.
+- **Trees that live:** `dressed(parts, { seed, dist })` (`trees.ts`) lays leaves over a painted tree, and `s.add(m, { ..., tree: { moss: 0.8 } })` makes all of it sway
+  from its foot and gives its bark ridges and moss. `bush` for undergrowth.
+- `leaves.ts`: `falling` (leaves that come down for ever; `blown` is the wind summed over time) and `litter` (those that lie).
+- `water.breeze` (about 1) and `water.rings` (about 0.3): no water should be quite still.
 - `flock.ts`: `flock` (hundreds of birds along a way made with `along`) and `lifted` (leaves that go up as something passes). `film.wind` may change by the second.
 - `river.ts`: `spray`, `wakes`, `mist` from a list of `Hit`s (where and when the water was struck), and `fall`. `water.river` makes the water run.
 - `sun.gates`: sun only in the places given, slanting up from them, with shafts if `air.shafts`. `film.clock`: slow motion. `beds.wild`: rock without even joints.

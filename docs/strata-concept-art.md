@@ -340,11 +340,25 @@ for all animations where applicable going forward." So it is on by default for p
 
 `scenes/bird-river.ts`, 17 s. The place that failed, in the style that was chosen: a level autumn wood of few, different trees, a still pool, sun
 only under the gaps. Hundreds of small blue birds pour between the trunks, over the water, round the four and up through the crowns; the leaves go
-with them and come down. The height a flat wood lacks comes from the trees, the birds' climb and the mirror. With the owner, no word yet.
+with them and come down. The height a flat wood lacks comes from the trees, the birds' climb and the mirror.
 New for it: `flock.ts` (a flock along a way, leaves it lifts), wind that changes during a film, sun on the crowns but not the floor, and the artist's
 painted trees, dyed for autumn. Weak: near by, single birds blur into strokes and the picture is restless (flicker 1.84 steadied in all, 0.72 in
 its first 5 s; it is the birds, the wood is steady). [Its recipe](../tools/strata-lab/concept/stage/recipes/bird-river.md): level woods are rare in the generated
 worlds and none has still water near.
+
+The owner: "The birds are great. Let's make a few refinements to the forest scene though, it will probably be useful for other scenes too: leaves floating
+around trees and trees are a bit bare bones, water is too still seems unnatural, even a still lake probably has some ripples/movement, trees
+swaying with wind would be nice." Done the same day, as tools for any scene, and with the owner:
+
+- **Leaves** (`leaves.ts`): real leaf shapes; they let go of the crowns all the time, rock down on the wind, lie on the ground and drift on the water.
+  Farther off they are drawn larger than they are, or the brushes paint them out.
+- **Trees** (`trees.ts`): the artist's trees, which are light for the live page, dressed with sprays of leaves on every side of each mass, ivy, and bushes;
+  bark with ridges, lichen and moss.
+- **Sway** (`wind.ts`, `leaning`): the trunk leans with the gusts and swings back in its own time, limbs dip and rise, leaves shiver.
+- **Water that is never still** (`water.breeze`, `water.rings`): wavelets that follow the gusts, and rings.
+
+The four now look up after the birds. Live it draws at about the same speed: 40 frames a second on four screens (41 before; timed before the leaves
+were made larger). Weak: bark detail is faint in the haze.
 
 ## A hunt at the river (2026-12-22)
 
