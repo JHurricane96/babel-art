@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/concept/stage/film.mjs", "tools/strata-lab/concept/stage/scenes/city-street.ts", "out/street.mp4", "--look=ink", "--w=1920", "--h=1080", "--fps=30", "--jobs=3"], "minutes": 60, "env": {"VISTA_GL": "egl"}}
