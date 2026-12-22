@@ -15,21 +15,21 @@ const n01 = (x: number, z: number, k: number) => vnoise(x + 5000, z + 5000, k), 
 const P: V3 = [1.4, 0, -16], POOL = [-1.6, -8.6];
 
 // ---- The birds' way: from far off, left and right between the trunks, by us, then round and up.
-const TURNS = 2.6, WAY: Way = [
-  { p: [18, 6, -150], w: 2.2 }, { p: [-15, 5.4, -118], w: 1.8 }, { p: [12, 5, -88], w: 1.7 }, { p: [-11, 4.8, -62], w: 1.5 }, { p: [-18.5, 4.2, -40], w: 1.7 }, { p: [-15, 3.9, -23], w: 1.7 }, { p: [-9.4, 3.5, -12], w: 1.6 }, { p: [-2.6, 3.3, -8.2], w: 1.5 }, { p: [4.6, 3.3, -8.0], w: 1.5 }, { p: [9.6, 3.8, -10.8], w: 1.7 },
-  ...Array.from({ length: 22 }, (_, i) => { const u = i / 21, a = (2 - 360 * TURNS * u) * rad, r = lerp(8.6, 4.8, smooth(0, 0.9, u)); return { p: [P[0] + r * Math.cos(a), 4.2 + 34 * u ** 1.02, P[2] + r * Math.sin(a)] as V3, w: lerp(1.9, 2.4, u) }; }),
+const TURNS = 1.75, WAY: Way = [
+  { p: [18, 6, -150], w: 2.2 }, { p: [-15, 5.4, -118], w: 1.8 }, { p: [12, 5, -88], w: 1.7 }, { p: [-11, 4.8, -62], w: 1.5 }, { p: [-18.5, 4.2, -40], w: 1.7 }, { p: [-15, 4.1, -23], w: 1.6 }, { p: [-9.4, 4.1, -12], w: 1.45 }, { p: [-2.6, 4.1, -8.2], w: 1.3 }, { p: [4.6, 4.2, -8.0], w: 1.35 }, { p: [9.6, 4.6, -10.8], w: 1.6 },
+  ...Array.from({ length: 22 }, (_, i) => { const u = i / 21, a = (2 - 360 * TURNS * u) * rad, r = lerp(8.6, 4.8, smooth(0, 0.9, u)); return { p: [P[0] + r * Math.cos(a), 5 + 36 * u ** 1.05, P[2] + r * Math.sin(a)] as V3, w: lerp(1.9, 2.4, u) }; }),
   { p: [P[0] - 14, 46, P[2] - 4], w: 3 }, { p: [P[0] - 40, 60, P[2] - 10], w: 6 },
-], way = along(WAY), SPEED = 13.5, SPAN = 74;
+], way = along(WAY), SPEED = 13.5, SPAN = 62;
 /** How far along the way it comes past us. */
 const PAST = (() => { let best = 0, d = 1e9; for (let s = 0; s < way.long; s += 0.5) { const q = way.at(s).p, e = Math.hypot(q[0], q[2]); if (e < d) (d = e), (best = s); } return best; })();
-const SECS = 15, clock = (t: number) => 0.86 * t, HEAD = PAST - SPEED * clock(4.0);
+const SECS = 16.5, clock = (t: number) => 0.86 * t, HEAD = PAST - SPEED * clock(4.0);
 const offWay = (x: number, z: number) => way.table.reduce((m, q) => (q.p[1] < 24 ? Math.min(m, Math.hypot(q.p[0] - x, q.p[2] - z) - q.w * 0.8) : m), 1e9);
 
 // ---- The trees: few, each its own, none in the birds' way.
 interface Tree { kind: string; x: number; z: number; h: number; seed: number; lean?: [number, number] }
 const NEAR: Tree[] = [
   { kind: "pine", x: 9.3, z: -5.6, h: 28, seed: 8, lean: [0, -2] },
-  { kind: "birch", x: -13.2, z: -11.2, h: 21, seed: 1 }, { kind: "birch", x: -14.8, z: -12.4, h: 17, seed: 8, lean: [2, 4] },
+  { kind: "pine", x: -12.6, z: -9.6, h: 28, seed: 4 }, { kind: "birch", x: -21, z: -19, h: 20, seed: 1 },
   { kind: "birch", x: -8.8, z: -28, h: 21, seed: 2 }, { kind: "oak", x: -4.6, z: -34, h: 25, seed: 0 },
   { kind: "pine", x: 9.4, z: -30, h: 26, seed: 1 }, { kind: "oak", x: 17.5, z: -21, h: 24, seed: 5 }, { kind: "birch", x: 15.6, z: -12.4, h: 18, seed: 9 },
   { kind: "pine", x: -24, z: -28, h: 25, seed: 3 },
@@ -93,7 +93,7 @@ const WHO: { at: [number, number]; turn: number; coat: string; cloak: string; p:
 /** The wind the flock brings with it. */
 const wind = (t: number) => 0.2 + 0.75 * smooth(2.6, 5, t) * smooth(12.5, 8.5, t);
 const camera = (t: number) => {
-  const up = smooth(7.6, 13.6, t), go = smooth(0, SECS, t), pitch = lerp(6.5, 40, up) * rad, yaw = lerp(-2, 4, smooth(1, 8, t)) * rad, at: V3 = [-0.2 + 0.5 * go, 1.5 + 0.15 * go, 0.4 - 2.2 * go];
+  const up = smooth(7.4, 13.4, t), go = smooth(0, SECS, t), pitch = lerp(6.5, 40, up) * rad, yaw = lerp(-2, 4, smooth(1, 8, t)) * rad, at: V3 = [-0.2 + 0.5 * go, 1.5 + 0.15 * go, 0.4 - 2.2 * go];
   return { at, look: [at[0] + 20 * Math.sin(yaw) * Math.cos(pitch), at[1] + 20 * Math.sin(pitch), at[2] - 20 * Math.cos(yaw) * Math.cos(pitch)] as V3 };
 };
 
@@ -120,7 +120,7 @@ function flows(s: Cast) {
   }
   return [
     grasses(tufts, { blades: 9, seg: 3, wide: 0.3, seed: 1, thick: 0.012 }),
-    flock({ way, n: 950, span: SPAN, head: HEAD, speed: SPEED, size: 0.42, back: "#5fa8d6", belly: "#fbf4e2", floor: 0.35 }),
+    flock({ way, n: 760, span: SPAN, head: HEAD, speed: SPEED, size: 0.42, back: "#5fa8d6", belly: "#cddbe0", floor: 0.35 }),
     lifted({ leaves, size: 0.1, floor: 0 }),
     cloths(WHO.map((w, i) => ({ at: [P[0] + w.at[0], y(P[0] + w.at[0], P[2] + w.at[1]) + 1.44, P[2] + w.at[1]] as V3, turn: w.turn, colour: w.cloak, long: 1.3, top: 0.46, hem: 1.2, seed: 0.2 + 0.23 * i }))),
   ];
@@ -129,7 +129,7 @@ function flows(s: Cast) {
 const scene: Stage = {
   name: "A river of birds",
   camera: { ...camera(0), fov: 52 },
-  sun: { ...SUN, color: "#ffe9b8", power: 9, reach: 36, centre: [0, 0, -20], gates: { rest: 0.03, above: [7, 14], at: [[1.2, -15.8, 7.4, 4.8, 12, 1.2], [-6.5, -8, 2.2, 1.6, -20, 0.7], [1.5, -6.7, 6.5, 1.3, 4, 1.2], [-13, -47, 7, 5, 0, 2], [9, -58, 8, 5, 10, 2], [-3, -92, 16, 9, 0, 4]] } },
+  sun: { ...SUN, color: "#ffe9b8", power: 8, reach: 36, centre: [0, 0, -20], gates: { rest: 0.03, above: [7, 14], at: [[1.2, -15.8, 7.4, 4.8, 12, 1.2], [-6.5, -8, 2.2, 1.6, -20, 0.7], [1.5, -6.7, 6.5, 1.3, 4, 1.2], [-13, -47, 7, 5, 0, 2], [9, -58, 8, 5, 10, 2], [-3, -92, 16, 9, 0, 4]] } },
   sky: { top: "#86b2cc", low: "#e9efdf", glow: "#fff4cf", glowPower: 0.5 },
   ambient: { sky: "#9db6bf", ground: "#5d5a3a", power: 1.35 },
   air: { color: "#a9b38a", glow: "#ece2a4", density: 0.0095, base: 0, fall: 60, start: 9, sky: 0.02, shafts: 0.034, spread: 0.3, skyLit: 0 },
@@ -145,9 +145,8 @@ const scene: Stage = {
       for (const m of parts) s.add(dyed(m, dye), { at: [t.x, y(t.x, t.z) - 0.15, t.z], lean: t.lean, shadow: m.kind !== "foliage", tag: "trees" });
     }
     const R = rng(3);
-    s.model("log", 7, { length: 7.5, girth: 0.42, roots: 0, detail: 2 }, { x: 11.5, z: -19.5, turn: 14, tag: "log" });
     s.model("log", 4, { length: 5, girth: 0.3, detail: 1 }, { x: -15.5, z: -33, turn: 110, tag: "log" });
-    for (const [x, z, k] of [[-7.9, -10.4, 0.9], [4.6, -10.2, 0.6], [-1.6, -11.8, 0.5]]) s.model("rock", Math.round(x * 9 + 200), { rock: "granite", size: k * 1.3, moss: 0.9, detail: 2 }, { x, z, turn: R() * 360, tag: "rocks" });
+    for (const [x, z, k] of [[-7.9, -10.4, 0.9], [4.6, -10.2, 0.6]]) s.model("rock", Math.round(x * 9 + 200), { rock: "granite", size: k * 1.3, moss: 0.9, detail: 2 }, { x, z, turn: R() * 360, tag: "rocks" });
     for (let i = 0, n = 0; i < 4000 && n < 70; i++) {
       const x = lerp(-26, 26, R()), z = lerp(-25, -52, R());
       if (n01(x / 6, z / 6, 71) < 0.58 || inPool(x, z) < 1.2 || Math.hypot(x - P[0], z - P[2]) < 3.4 || TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 0.9)) continue;

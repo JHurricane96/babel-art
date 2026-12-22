@@ -69,7 +69,7 @@ export function flock(o: { way: ReturnType<typeof along>; n: number; span: numbe
         void whole(float T, vec3 q, out vec3 p, out vec3 n){ float s = alongAt(T), live = smoothstep(0.0, 3.0, s) * smoothstep(${o.way.long.toFixed(2)}, ${(o.way.long - 3).toFixed(2)}, s); vec3 c = birdAt(T), f = normalize(birdAt(T + 0.05) - c + vec3(1e-5, 0.0, 0.0));
           // they bank together, so that pale and dark run down the flock
           float roll = 1.0 * sin(s * 0.27 - T * 3.4 + who.w * 1.6) + 0.5 * sin(s * 0.11 + T * 1.7); vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0))), u = cross(r, f); vec3 r2 = r * cos(roll) + u * sin(roll), u2 = cross(r2, f);
-          float w = T * (38.0 + 10.0 * who.w) + who.w * 90.0, rest = smoothstep(0.1, 0.5, sin(T * 2.3 + who.w * 30.0)), up = mix(0.85 * sin(w), 0.22, rest), hand = mix(0.85 * sin(w - 0.9), 0.05, rest);
+          float w = T * (19.0 + 5.0 * who.w) + who.w * 90.0, rest = smoothstep(0.1, 0.5, sin(T * 2.3 + who.w * 30.0)), up = mix(0.85 * sin(w), 0.22, rest), hand = mix(0.85 * sin(w - 0.9), 0.05, rest);
           float a1 = min(wing.x, 0.42), a2 = max(0.0, wing.x - 0.42); vec3 l = vec3(q.x - 0.12 * a2 * (1.0 - cos(hand)), q.y + a1 * sin(up) + a2 * sin(hand), q.z + wing.y * (a1 * cos(up) + a2 * cos(hand)));
           float k = ${o.size.toFixed(3)} * (0.85 + 0.35 * who.w) * live; p = c + (f * l.x + u2 * l.y + r2 * l.z) * k; n = wing.x > 0.0 ? u2 : normalize(f * 0.1 + u2 * q.y + r2 * q.z); }`,
       pose: `float k = deform > 0.0 ? clamp(0.45 - position.x + 0.55 * wing.x * wing.x, 0.0, 1.4) : 0.0; whole(T - 0.05 * deform * sqrt(pace) * k, position, p, n); wetK = deform > 0.0 ? smoothstep(0.35, 1.0, k) : 1.0; a = position + who.w * 31.0;`,
