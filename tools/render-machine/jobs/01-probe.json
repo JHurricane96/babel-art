@@ -1,1 +1,1 @@
-{ "run": ["tools/render-machine/machine/probe.mjs"], "minutes": 20 }
+{"run": ["tools/render-machine/machine/probe.mjs"], "minutes": 25, "env": {"VISTA_GL": "vulkan"}}
