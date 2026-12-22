@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { Mesh, along, clamp, cross, hex, lerp, mix, norm, rng, smooth, sub, tone, type V3 } from "../models/mesh";
 import { loft, setFine, type Ring } from "../models/creature";
 import type { MeshData } from "../models/types";
-import { flowing, type Live } from "./flow";
+import { APART, PULLED, flowing, type Live } from "./flow";
 import { lin } from "./stage";
 
 const deg = Math.PI / 180,
@@ -54,7 +54,7 @@ export const shape = (parts: MeshData[], flows?: (number[] | undefined)[]): Shap
   });
   return o;
 };
-export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** It is thin, and lets light through (wings): lit the same on both sides. */ thin?: boolean; /** How far its hair and tail swing (1). */ swing?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
+export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** Its nose, its rump and the height of its middle, where its head begins (m), for pulling it out of shape. */ front?: number; rear?: number; middle?: number; head?: number; /** It is thin, and lets light through (wings): lit the same on both sides. */ thin?: boolean; /** How far its hair and tail swing (1). */ swing?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
   const n = o.tints.length,
     R = rng(77),
     who = o.tints.map(() => R()),
@@ -74,7 +74,7 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
       return t;
     },
     g = new THREE.InstancedBufferGeometry(),
-    per = { now: 4, nowQ: 4, nowB: 3, then: 4, thenQ: 4, thenB: 3, hue: 3, mine: 2 };
+    per = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4 };
   g.setAttribute("position", new THREE.Float32BufferAttribute(made[0].p, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(made[0].c, 3));
   g.setAttribute("flow", new THREE.Float32BufferAttribute(made[0].flow, 2));
@@ -84,21 +84,24 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
     smear: o.smear ?? 0.75,
     leafy: o.thin ? "0.85" : undefined,
     uniforms: { poseP: { value: tex("p") }, poseN: { value: tex("n") } },
-    decl: `attribute vec4 now, nowQ, then, thenQ; attribute vec3 nowB, thenB, hue; attribute vec2 mine, flow; uniform highp sampler2D poseP, poseN;
+    decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; uniform highp sampler2D poseP, poseN;
       vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
       vec3 key(highp sampler2D s, int k){ int i = k * ${nv} + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }
       // a clip's poses: where they start, how many, and whether they go round
       ivec3 clipOf(int k){ ${o.clips.map((c, k) => `if (k == ${k}) return ivec3(${base[k]}, ${c.poses}, ${c.loop ? 1 : 0});`).join(" ")} return ivec3(0, 1, 0); }
       int nth(ivec3 c, int i){ return c.x + (c.z == 1 ? (i + 4 * c.y) % c.y : clamp(i, 0, c.y - 1)); }
-      void clipAt(float cu, out vec3 v, out vec3 m){ int k = int(floor(cu / 10.0)); ivec3 c = clipOf(k); float u = cu - 10.0 * float(k); u = c.z == 1 ? fract(u) * float(c.y) : clamp(u, 0.0, 1.0) * float(c.y - 1); int i = int(floor(u)); float f = u - float(i);
+      void clipAt(int k, float u, out vec3 v, out vec3 m){ ivec3 c = clipOf(k); u = c.z == 1 ? fract(u) * float(c.y) : clamp(u, 0.0, 1.0) * float(c.y - 1); int i = int(floor(u)); float f = u - float(i);
         vec4 w = vec4(f * (-0.5 + f * (1.0 - 0.5 * f)), 1.0 + f * f * (-2.5 + 1.5 * f), f * (0.5 + f * (2.0 - 1.5 * f)), f * f * (-0.5 + 0.5 * f));
-        v = w.x * key(poseP, nth(c, i - 1)) + w.y * key(poseP, nth(c, i)) + w.z * key(poseP, nth(c, i + 1)) + w.w * key(poseP, nth(c, i + 2)); m = mix(key(poseN, nth(c, i)), key(poseN, nth(c, i + 1)), f); }`,
-    pose: `vec4 w = was ? then : now, q = was ? thenQ : nowQ; vec3 b = was ? thenB : nowB, v, m; clipAt(w.w, v, m); if (b.y > 0.0) { vec3 v2, m2; clipAt(b.x, v2, m2); v = mix(v, v2, b.y); m = mix(m, m2, b.y); }
-      a = key(poseP, 0) + mine.x * 37.0; n = normalize(m);
+        v = w.x * key(poseP, nth(c, i - 1)) + w.y * key(poseP, nth(c, i)) + w.z * key(poseP, nth(c, i + 1)) + w.w * key(poseP, nth(c, i + 2)); m = mix(key(poseN, nth(c, i)), key(poseN, nth(c, i + 1)), f); }
+      // (second: how far through the clip it is going into, now and two steps ago, and how much of it there is then)
+      float phaseAt(float t){ return s0.w * (0.5 * (1.0 - t) * (2.0 - t)) + s1.w * (t * (2.0 - t)) + s2.w * (0.5 * t * (t - 1.0)); }
+      void body(float t, out vec3 v, out vec3 m){ float T = windT - t * ${APART.toFixed(3)}; clipAt(int(mine.z + 0.5), phaseAt(t), v, m); vec2 b = mix(second.xz, second.yw, 0.5 * t); if (b.y > 0.0) { vec3 v2, m2; clipAt(int(mine.w + 0.5), b.x, v2, m2); v = mix(v, v2, min(b.y, 1.0)); m = mix(m, m2, min(b.y, 1.0)); }
+      m = normalize(m);
       float s = flow.x, d = flow.y * 6.2832, e = mine.x * 40.0;
       v += ${(o.swing ?? 1).toFixed(2)} * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
-      v.x -= smear * s * s * 0.16 * (0.3 + 1.2 * fract(flow.y * 37.0));
-      p = w.xyz + turned(q, v * mine.y); n = turned(q, n);`,
+      v.x -= smear * s * s * 0.16 * (0.3 + 1.2 * fract(flow.y * 37.0)); }
+      ${PULLED({ front: o.front ?? 0.9, back: o.rear ?? -0.85, mid: o.middle ?? 1.0, head: o.head ?? 0.86, far: "0.8 + 0.35 * sin(6.2832 * phaseAt(t) - 1.2)" })}`,
+    pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n);`,
     tint: `vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0)); { float who = mine.x; ${o.tint ?? ""} }`,
   });
   const M = new THREE.Matrix4(),
@@ -111,26 +114,28 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
       Y.crossVectors(Z, X);
       return Q.setFromRotationMatrix(M.makeBasis(X, Y, Z)).toArray();
     },
-    of = (clip: number, u: number) => clip * 10 + (o.clips[clip].loop ? ((u % 1) + 1) % 1 : clamp(u)),
     A = (k: string) => g.getAttribute(k) as THREE.InstancedBufferAttribute,
     hues = o.tints.map((c) => lin(c).toArray());
   return {
     meshes: [mesh],
-    tick(t, back) {
+    tick(t) {
       let k = 0;
       for (let i = 0; i < n; i++) {
         const a = o.at(i, t);
         if (a.gone) continue;
-        let b = o.at(i, t - back);
-        if (b.gone) b = a;
+        const [b, e] = [1, 2].map((j) => o.at(i, t - j * APART)).map((s) => (s.gone ? a : s)),
+          // (when it has just changed clips, the pose it had before is not asked for)
+          whole = Math.floor(a.u), phase = (s: Now) => (s.clip === a.clip ? s.u : a.u) - (o.clips[a.clip].loop ? whole : 0), qa = set(a), qe = set(e), same = qa[0] * qe[0] + qa[1] * qe[1] + qa[2] * qe[2] + qa[3] * qe[3] < 0 ? -1 : 1,
+          two = a.to ?? e.to, was = e.to && two && e.to[0] === two[0] ? e.to : two && [two[0], two[1], a.clip === e.clip ? 0 : two[2]], is = a.to ?? (two && [two[0], two[1], 0]);
         const put = (name: string, v: number[]) => (A(name).array as Float32Array).set(v, k * v.length);
-        for (const [s, name] of [[a, "now"], [b, "then"]] as const) {
-          put(name, [...s.p, of(s.clip, s.u)]);
-          put(`${name}Q`, set(s));
-          put(`${name}B`, s.to ? [of(s.to[0], s.to[1]), s.to[2], 0] : [0, 0, 0]);
-        }
+        put("s0", [...a.p, phase(a)]);
+        put("s1", [...b.p, phase(b)]);
+        put("s2", [...e.p, phase(e)]);
+        put("q0", qa);
+        put("q2", qe.map((v) => v * same));
+        put("second", is && was ? [is[1], was[1], is[2], was[2]] : [0, 0, 0, 0]);
         put("hue", hues[i]);
-        put("mine", [who[i], o.sizes?.[i] ?? 1]);
+        put("mine", [who[i], o.sizes?.[i] ?? 1, a.clip, two?.[0] ?? 0]);
         k++;
       }
       g.instanceCount = k;
@@ -303,11 +308,15 @@ const ORYX: Build = {
   neck: { from: [0.38, 1.1, 0], to: [0.86, 1.6, 0], r: [[0.1, 0.19, mix(PALE, RUSSET, 0.75)], [0.105, 0.19, RUSSET], [0.085, 0.145, RUSSET], [0.066, 0.108, RUSSET], [0.055, 0.086, mix(RUSSET, PALE, 0.35)]] },
   head: [[-0.07, 0, 0.04, 0.055], [0, 0.005, 0.062, 0.08], [0.1, -0.012, 0.062, 0.082, mix(CHALK, UMBER, 0.3)], [0.22, -0.016, 0.048, 0.06, mix(CHALK, UMBER, 0.65)], [0.33, -0.016, 0.038, 0.045, CHALK], [0.41, -0.02, 0.033, 0.037, CHALK], [0.44, -0.022, 0.013, 0.017, UMBER]],
   tilt: -34,
-  more({ solid, lock, H, N, B, pose, R, sides }) {
+  more({ solid, lock, H, N, B, pose, R, flow, sides }) {
     for (const z of [1, -1]) {
+      const n0 = solid.pos.length / 3;
+      while (flow.length < n0 * 2) flow.push(0, 0);
       // the horns: up from the brow, and back in one long curve
       const pts = Array.from({ length: 9 }, (_, i) => i / 8).map((s): Ring => ({ c: H(0.03 - 0.62 * s - 0.5 * s * s, 0.07 + 0.66 * s - 0.12 * s * s - 0.28 * s ** 3, z * (0.03 + 0.14 * s ** 1.4)), w: lerp(0.03, 0.006, s), h: lerp(0.036, 0.007, s) }));
       loft(solid, pts, Math.max(5, sides - 5), [0, 0, 1], (i, _a, own) => tone(own, i % 2 ? 1.25 : 0.9), HORN);
+      const root = H(0.03, 0.07);
+      for (let i = n0; i < solid.pos.length / 3; i++) flow.push(0, -clamp(Math.hypot(solid.pos[i * 3] - root[0], solid.pos[i * 3 + 1] - root[1]) / 1.1, 0.01, 1));
       const a = H(-0.03, 0.055, 0.055 * z), e = H(-0.13, 0.1, 0.2 * z);
       loft(solid, [{ c: a, w: 0.018, h: 0.026 }, { c: mix(a, e, 0.5), w: 0.026, h: 0.04 }, { c: e, w: 0.004, h: 0.005, col: UMBER }], 6, [0, 1, 0], (_i, _a, own) => own, PALE);
     }
@@ -420,7 +429,7 @@ export const oryx = (detail: number) => (clip: number, u: number) => beast(ORYX,
 export const cat = (detail: number) => (clip: number, u: number) => beast(CAT, [gallop("cat"), spring, walk("cat")][clip](u), detail);
 /** The antelope's markings: a dark line along its flank over a white belly, and a flush of russet on back and haunch. */
 export const FLANK = (line: boolean) => `{ vec3 q = position; float body = step(0.3, color.r) * smoothstep(-0.8, -0.62, q.x) * smoothstep(0.5, 0.3, q.x), wob = 0.03 * sin(q.x * 9.0) + 0.05 * (vn3(q * 5.0) - 0.5), v = q.y - 0.93 - wob - 0.06 * q.x;
-  vColor.rgb = mix(vColor.rgb, vec3(0.22, 0.115, 0.07) * hue, body * 0.85 * smoothstep(0.03, 0.22, v) * (0.45 + 0.75 * vn3(q * 3.4 + 7.0))); vColor.rgb = mix(vColor.rgb, vec3(0.055, 0.035, 0.028), ${line ? 1 : 0}.0 * body * 0.85 * smoothstep(0.1, 0.02, abs(v + 0.01)) * smoothstep(0.72, 0.8, q.y)); }`;
+  vColor.rgb = mix(vColor.rgb, vec3(0.17, 0.085, 0.052) * hue, body * 0.85 * smoothstep(0.03, 0.22, v) * (0.75 + 0.3 * vn3(q * 3.4 + 7.0))); vColor.rgb = mix(vColor.rgb, vec3(0.055, 0.035, 0.028), ${line ? 1 : 0}.0 * body * 0.85 * smoothstep(0.1, 0.02, abs(v + 0.01)) * smoothstep(0.72, 0.8, q.y)); }`;
 /** The cat's stripes: broken bars across it, closer on the legs. */
 export const STRIPES = `{ vec3 q = position; float wob = 2.6 * vn3(q * vec3(3.0, 3.6, 3.0) + 4.0), body = smoothstep(-1.05, -0.8, q.x) * smoothstep(0.95, 0.72, q.x), bar = sin(q.x * 34.0 + wob * 2.2 + 3.0 * abs(q.y - 0.95)), br = vn3(vec3(q.x * 5.0, q.y * 7.0, q.z * 7.0) + 9.0);
   float up = smoothstep(0.42, 0.72, q.y), k = body * up * smoothstep(0.15, 0.55, bar) * smoothstep(0.22, 0.42, br); vColor.rgb = mix(vColor.rgb, vec3(0.012, 0.009, 0.010), 0.97 * k * step(0.06, color.r) * (1.0 - smoothstep(0.55, 0.75, color.b))); }`;

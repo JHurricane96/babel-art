@@ -624,6 +624,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   const set = (now: number, ago: number) => {
     const t = clock(now),
       back = t - clock(now - ago);
+    AIR.pace.value = ago > 0 ? back / ago : 1;
     AIR.windT.value = t;
     AIR.wasT.value = t - back;
     AIR.gust.value = s.film?.wind ?? 0;

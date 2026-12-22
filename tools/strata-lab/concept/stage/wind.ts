@@ -27,12 +27,12 @@ export const VN3 = `uniform highp sampler3D rough;
 float vn3(vec3 p){ vec3 i = floor(p), f = p - i; return texture(rough, (i + f*f*(3.0-2.0*f) + 0.5) / 64.0).r; }`;
 
 /** Shared by every material: seconds now and in the last frame, how hard it blows (0 to 1), and which way; and how far
- * things that run are smeared (looks.ts, `Wet`). */
-export const AIR = { windT: { value: 0 }, wasT: { value: 0 }, gust: { value: 0 }, blow: { value: new THREE.Vector2(0.8, 0.6) }, rough: { value: rough() }, smear: { value: 0 } };
+ * things that run are smeared (looks.ts, `Wet`), or pulled out of shape themselves (`deform`, flow.ts); `pace` is under 1 in slow motion. */
+export const AIR = { windT: { value: 0 }, wasT: { value: 0 }, gust: { value: 0 }, blow: { value: new THREE.Vector2(0.8, 0.6) }, rough: { value: rough() }, smear: { value: 0 }, deform: { value: 0 }, pace: { value: 1 } };
 
 /** The wind at a place: gusts come over the land in fronts, broken by smaller ones that run slower. 0 to about 1.2. */
 export const GUST = `${VN3}
-uniform float windT, wasT, gust, smear; uniform vec2 blow;
+uniform float windT, wasT, gust, smear, deform, pace; uniform vec2 blow;
 float gustAt(vec2 p, float t) {
   vec2 q = vec2(dot(p, blow), dot(p, vec2(-blow.y, blow.x)));
   q.x += 14.0 * vn3(vec3(q.y / 34.0, t * 0.05, 5.5));
