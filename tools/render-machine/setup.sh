@@ -112,20 +112,20 @@ if [ -n "$Z" ]; then
   fi
 else
   run "Fetching what it does at every start" curl -fsSL "$RAW/machine/startup.sh" -o /tmp/strata-machine.sh
-  for R in us-central1 us-east1 us-west1 us-east4 us-west4 europe-west4 europe-west1; do
-    run "Looking for graphics cards in $R" gcloud compute machine-types list --filter="name=$KIND AND zone~^$R" --format='value(zone)'
-    for T in $OUT; do
-      if try "Making it in $T" gcloud compute instances create $NAME --zone="$T" --machine-type="$KIND" --maintenance-policy=TERMINATE --no-restart-on-failure \
-        --max-run-duration=6h --instance-termination-action=STOP \
-        --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-balanced \
-        --service-account="$WHO" --scopes=https://www.googleapis.com/auth/devstorage.read_write \
-        --metadata="strata-hours=$HOURS,strata-bucket=$B,strata-branch=$BRANCH,strata-repo=$REPO" --metadata-from-file=startup-script=/tmp/strata-machine.sh; then Z=$T; break 2; fi
-      case $ERR in
-        *"does not have enough resources"* | *STOCKOUT*) echo "      none free there just now" ;;
-        *[Qq]uota*) echo "      not allowed there" ;;
-        *) break 2 ;;
-      esac
-    done
+  # Zones with this kind of machine. One that has none, or none free, just says so.
+  for T in us-central1-{a,b,c,f} us-east1-{b,c,d} us-west1-{a,b,c} us-east4-{a,c} us-west4-{a,c} europe-west4-{a,b,c} europe-west1-{b,c}; do
+    if try "Making it in $T" gcloud compute instances create $NAME --zone="$T" --machine-type="$KIND" --maintenance-policy=TERMINATE --no-restart-on-failure \
+      --max-run-duration=6h --instance-termination-action=STOP \
+      --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-balanced \
+      --service-account="$WHO" --scopes=https://www.googleapis.com/auth/devstorage.read_write \
+      --metadata="strata-hours=$HOURS,strata-bucket=$B,strata-branch=$BRANCH,strata-repo=$REPO" --metadata-from-file=startup-script=/tmp/strata-machine.sh; then Z=$T; break; fi
+    case $ERR in
+      *GPUS_ALL_REGIONS*) say "Google's yes to the graphics card has not reached everywhere yet. Run this again in a quarter of an hour."; echo "$ERR"; exit 1 ;;
+      *"enough resources"* | *"currently unavailable"* | *STOCKOUT* | *EXHAUSTED*) echo "      none free there just now" ;;
+      *[Qq]uota*) echo "      this project may not have one there" ;;
+      *achine*type*"does not exist"* | *achineType*"not found"*) echo "      there are none there" ;;
+      *) break ;;
+    esac
   done
   [ -n "$Z" ] || { say "It could not be made. If the reason below says there are not enough resources, run this again later; otherwise show it to Claude."; echo "$ERR"; exit 1; }
 fi
