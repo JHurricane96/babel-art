@@ -30,6 +30,8 @@ export interface Now {
   to?: [number, number, number];
   /** Not there. */
   gone?: boolean;
+  /** Breaking up into bristle marks (0 whole, 1 all gone). */
+  fade?: number;
 }
 /** Points, normals and colours of all of a pose; `flow`: how far each point is along something that streams (a tail, hair;
  * metres), and a number of its own. */
@@ -54,7 +56,7 @@ export const shape = (parts: MeshData[], flows?: (number[] | undefined)[]): Shap
   });
   return o;
 };
-export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** Its nose, its rump and the height of its middle, where its head begins (m), for pulling it out of shape. */ front?: number; rear?: number; middle?: number; head?: number; /** It is thin, and lets light through (wings): lit the same on both sides. */ thin?: boolean; /** How far its hair and tail swing (1). */ swing?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
+export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** Its nose, its rump and the height of its middle, where its head begins (m), for pulling it out of shape. */ front?: number; rear?: number; middle?: number; head?: number; /** It is thin, and lets light through (wings): lit the same on both sides. */ thin?: boolean; /** How far its hair and tail swing (1). */ swing?: number; /** Made of light: how bright. Its colour is then `tint`'s alone. */ glow?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
   const n = o.tints.length,
     R = rng(77),
     who = o.tints.map(() => R()),
@@ -74,7 +76,7 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
       return t;
     },
     g = new THREE.InstancedBufferGeometry(),
-    per = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4 };
+    per = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4, fade: 1 };
   g.setAttribute("position", new THREE.Float32BufferAttribute(made[0].p, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(made[0].c, 3));
   g.setAttribute("flow", new THREE.Float32BufferAttribute(made[0].flow, 2));
@@ -82,10 +84,12 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
   for (const [k, c] of Object.entries(per)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * c), c).setUsage(THREE.DynamicDrawUsage));
   const mesh = flowing(g, {
     smear: o.smear ?? 0.75,
+    glow: o.glow,
+    shadow: !o.glow,
     pulls: !o.thin, // (a wing would be torn to scraps)
     leafy: o.thin ? "0.85" : undefined,
     uniforms: { poseP: { value: tex("p") }, poseN: { value: tex("n") } },
-    decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; uniform highp sampler2D poseP, poseN;
+    decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; uniform highp sampler2D poseP, poseN;
       vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
       vec3 key(highp sampler2D s, int k){ int i = k * ${nv} + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }
       // a clip's poses: where they start, how many, and whether they go round
@@ -102,8 +106,8 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
       v += ${(o.swing ?? 1).toFixed(2)} * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
       v.x -= smear * s * s * 0.16 * (0.3 + 1.2 * fract(flow.y * 37.0)); }
       ${PULLED({ front: o.front ?? 0.9, back: o.rear ?? -0.85, mid: o.middle ?? 1.0, head: o.head ?? 0.86, far: "0.8 + 0.35 * sin(6.2832 * phaseAt(t) - 1.2)" })}`,
-    pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n);`,
-    tint: `vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0)); { float who = mine.x; ${o.tint ?? ""} }`,
+    pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK = max(wetK, 1.5 * fade);`,
+    tint: o.glow ? `{ vec3 P, M, A; pose(false, P, M, A); float who = mine.x, rim = 1.0 - abs(dot(normalize(M), normalize(cameraPosition - P))); ${o.tint ?? "vColor.rgb = hue;"} }` : `vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0)); { float who = mine.x; ${o.tint ?? ""} }`,
   });
   const M = new THREE.Matrix4(),
     Q = new THREE.Quaternion(),
@@ -135,6 +139,7 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
         put("q0", qa);
         put("q2", qe.map((v) => v * same));
         put("second", is && was ? [is[1], was[1], is[2], was[2]] : [0, 0, 0, 0]);
+        put("fade", [a.fade ?? 0]);
         put("hue", hues[i]);
         put("mine", [who[i], o.sizes?.[i] ?? 1, a.clip, two?.[0] ?? 0]);
         k++;
@@ -334,6 +339,37 @@ const ORYX: Build = {
   },
 };
 
+// ---- A stag: the antelope's frame, deeper in the neck, with a mane under it and wide antlers that branch.
+const STAG: Build = {
+  ...ORYX,
+  neck: { ...ORYX.neck, r: ORYX.neck.r.map(([w, h, c]) => [w * 1.12, h * 1.18, c]) },
+  more({ solid, lock, H, N, B, pose, R, flow, sides }) {
+    const twig = (a: V3, b: V3, c: V3, r: number, s0: number, s1: number) => {
+      const n0 = solid.pos.length / 3;
+      while (flow.length < n0 * 2) flow.push(0, 0);
+      loft(solid, [{ c: a, w: r, h: r }, { c: b, w: r * 0.8, h: r * 0.8 }, { c: c, w: r * 0.2, h: r * 0.2 }], Math.max(4, sides - 7), [0, 0, 1], (_i, _a, own) => own, HORN);
+      for (let i = n0; i < solid.pos.length / 3; i++) flow.push(0, -lerp(s0, s1, 0.5));
+    };
+    for (const z of [1, -1]) {
+      const at = (s: number): V3 => H(-0.02 - 1.0 * s + 0.62 * s * s, 0.08 + 1.0 * s, z * (0.05 + 0.52 * Math.sin(s * 1.9) * 0.9)), n0 = solid.pos.length / 3;
+      while (flow.length < n0 * 2) flow.push(0, 0);
+      loft(solid, Array.from({ length: 8 }, (_, i): Ring => ({ c: at(i / 7), w: lerp(0.036, 0.008, i / 7), h: lerp(0.036, 0.008, i / 7) })), Math.max(5, sides - 6), [0, 0, 1], (_i, _a, own) => own, HORN);
+      for (let i = n0; i < solid.pos.length / 3; i++) flow.push(0, -0.45);
+      for (const [s, L, up] of [[0.1, 0.3, 0.25], [0.3, 0.34, 0.45], [0.52, 0.36, 0.7], [0.72, 0.32, 0.95], [0.88, 0.22, 1.3]] as const) {
+        const a = at(s), f = sub(H(1, 0), H(0, 0)), u = sub(H(0, 1), H(0, 0)), d = norm(add3(f, u, up, z * 0.25));
+        twig(a, along(a, d, L * 0.55, u, L * 0.1), along(a, d, L, u, L * 0.34), 0.021, s, s);
+      }
+      const e = H(-0.03, 0.055, 0.055 * z), t = H(-0.12, 0.09, 0.2 * z);
+      loft(solid, [{ c: e, w: 0.018, h: 0.026 }, { c: mix(e, t, 0.5), w: 0.026, h: 0.04 }, { c: t, w: 0.004, h: 0.005 }], 6, [0, 1, 0], (_i, _a, own) => own, PALE);
+    }
+    // hair that streams: a short tail, a crest, and the mane under its throat
+    const a = (pose.tail - 6) * deg;
+    for (let i = 0; i < 12; i++) { const L = 0.5 * (0.7 + 0.5 * R()), z = (R() - 0.5) * 0.03, out = (R() - 0.5) * 0.3; lock((s) => along(B(-0.74, 1.12, z), [-Math.cos(a), Math.sin(a), 0], L * s, [0, -1, 0], L * 0.2 * s * s, [0, 0, 1], L * out * s), 0.03, norm([0.2, 0.3, i % 2 ? 1 : -1]), L, PALE); }
+    for (let i = 0; i < 44; i++) { const t = 0.05 + 0.85 * R(), under = i % 2 === 0, L = under ? 0.42 : 0.26, out = (R() - 0.5) * 0.4; lock((s) => along(N(t, under ? -0.15 + 0.05 * t : 0.16 - 0.06 * t), [-1, 0, 0], L * s * 0.9, [0, 1, 0], L * (under ? -0.5 * s : 0.5 * s - 0.4 * s * s), [0, 0, 1], L * out * s), 0.03, norm([0.1, 0.1, i % 4 < 2 ? 1 : -1]), L * 0.9, PALE); }
+  },
+};
+const add3 = (f: V3, u: V3, up: number, z: number): V3 => [f[0] + u[0] * up, f[1] + u[1] * up, f[2] + u[2] * up + z];
+
 // ---- A big striped cat, 1.05 m at the shoulder, long and low, with a ruff at its neck and a long ringed tail.
 const RUST = hex("#8c674c"), CREAM = hex("#d6cbb6"), BLACK = hex("#241b1a");
 const CAT: Build = {
@@ -426,6 +462,7 @@ const spring = once(U, {
 
 /** Clips: 0 the gallop, 1 the leap (the antelope's) or the spring (the cat's), 2 the walk. */
 export const CLIPS: Clip[] = [{ poses: 24, loop: true }, { poses: 21, loop: false }, { poses: 16, loop: true }];
+export const stag = (detail: number) => (clip: number, u: number) => beast(STAG, [gallop("oryx"), leap, walk("oryx")][clip](u), detail);
 export const oryx = (detail: number) => (clip: number, u: number) => beast(ORYX, [gallop("oryx"), leap, walk("oryx")][clip](u), detail);
 export const cat = (detail: number) => (clip: number, u: number) => beast(CAT, [gallop("cat"), spring, walk("cat")][clip](u), detail);
 /** The antelope's markings: a dark line along its flank over a white belly, and a flush of russet on back and haunch. */
