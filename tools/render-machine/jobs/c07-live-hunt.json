@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/concept/stage/live.mjs", "tools/strata-lab/concept/stage/scenes/river-hunt.ts", "--looks=paint", "--deform=1.5"], "minutes": 20, "env": {"VISTA_GL": "egl"}}

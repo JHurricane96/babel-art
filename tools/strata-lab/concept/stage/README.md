@@ -31,6 +31,13 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   a time. They also say where each point was, which the brushes, the grain and the steadying follow. Prefer it to `moving`. `scenes/flow.ts` is a small test.
 - **Wet paint:** `film.mjs --look=paint --smear=1` (or 2): what has a `smear` in `flow.ts` (horses, cloaks) leaves a wash of its colour behind
   it (`looks.ts`, `Wet`). Needs frames before it, so only films show it.
+- **Pulled out of shape:** `--deform=1` (or 2) in `film.mjs`, `at.mjs` and `live.mjs`, in any style: what runs is itself drawn out by its speed (`flow.ts`, `PULLED`) and
+  leaves nothing behind. Needs no frames before it, so stills show it.
+- `beasts.ts`: animals near enough to look at, posed on the card: `beasts({ clips, make, at })`, where `at(i, t)` says which clip and how far through, and
+  which clip it is passing into. `oryx`, `cat`, `egret`; `scenes/beasts.ts` (`--view=cat` or `oryx`) shows them.
+- `river.ts`: `spray`, `wakes`, `mist` from a list of `Hit`s (where and when the water was struck), and `fall`. `water.river` makes the water run.
+- `sun.gates`: sun only in the places given, slanting up from them, with shafts if `air.shafts`. `film.clock`: slow motion. `beds.wild`: rock without even joints.
+- `recipes/`: what each film needs of the land, for the simulator, and a count of the places.
 - `scenes/real.ts`: a day's real land from the generator, painted, with the storm scene's things placed by rule
   (`--view=YYYYMMDD:X:Z:AZ`); `../views.ts` finds places to try.
 - `storm.ts`: a thunderstorm as a lit body of cloud (`sky.storm`), with `flash` for lightning. `sun.patches` lets the sun through in moving

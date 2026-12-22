@@ -316,5 +316,27 @@ and hems run out in strands. It lies behind the thing itself, so a horse stays r
 it (`smear` in `flow.ts`), not the grass. Both strengths of the storm film are with the owner. It costs next to nothing live
 (56 frames a second on four screens with it, 54 without).
 
+## Pulled out of shape (2026-12-22)
+
+The owner, on the two smears: "they're interesting. I'm more interested in smears that actually look like deforming rather than
+just trails." So a third kind, `--deform=1` or `2` (`stage/flow.ts`, `PULLED`): nothing is left behind; the animal itself is drawn out. Every point
+of it stands where it was a moment ago, the longer ago the more it lies on the trailing side: flanks draw out in streaks, legs lag
+into the arc they swing through, the whole is longer and leaner, most at full stretch and least as it gathers. Heads keep their
+shape, and thin hard things (horns) whip back as one: pulled like the rest they turned into sails. Cloaks reach along the wind. It eases in
+slow motion. The storm film with it (1.5) is with the owner. Weak: in a thick herd single horses are harder to tell apart.
+
+## A hunt at the river (2026-12-22)
+
+`scenes/river-hunt.ts`, 12 s, the first piece of the concept art session: a deep gorge in blue morning shade, one blade of sun on the ford;
+long-horned antelopes pour across, the last goes up in one great leap, a striped cat springs after it out of the shade and comes down
+short; white birds go up; the four watch from a ledge. Time slows at the leap. No word from the owner yet. New for it:
+
+- **Beasts from their bones** (`beasts.ts`): an antelope and a cat with a gallop, a leap or spring, and a walk, passing from one to the other; and a white bird.
+- **Water that runs** (`water.river`), and what it does when it is struck (`river.ts`): spray, rings, mist, a fall.
+- **Sun through gaps** in walls that need not be built (`sun.gates`), with its shafts, and **slow motion** (`film.clock`).
+
+Flicker 1.30 as drawn, 0.73 steadied; nothing jumps. [Its recipe](../tools/strata-lab/concept/stage/recipes/river-hunt.md) says what it asks of
+the simulator. It is slower live than the storm (22 frames a second on four screens), nearly all of the difference in the shafts of light.
+
 **On real land.** `scenes/real.ts` paints a day's generated land with the storm's elements placed by rule, and `views.ts` counts the places
 a scene could be staged in: [Vista in paint](strata-painted-vista.md).
