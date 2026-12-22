@@ -57,10 +57,10 @@ export function horse(phase: number, detail = 2, seed = 5): Horse {
     },
     COAT: V3 = [0.5, 0, 0],
     coat = (k: number, dark = 0): V3 => [clamp(0.5 * k), dark, 0],
-    // paler under the belly, darker along the back
+    // darker along the back
     body = (_i: number, a: number, own: V3): V3 => {
       const s = Math.sin(a * TAU);
-      return [clamp(own[0] * (1 + 0.16 * Math.max(0, -s) - 0.1 * smooth(0.6, 1, s))), own[1], 0];
+      return [clamp(own[0] * (1 - 0.16 * smooth(0.55, 1, s))), own[1], 0];
     },
     limb = (_i: number, _a: number, own: V3) => own;
   const trunk: Ring[] = [
@@ -187,28 +187,28 @@ export function horse(phase: number, detail = 2, seed = 5): Horse {
       }
       for (let i = 0; i < seg; i++) h.quad(row[i][0], row[i][1], row[i + 1][1], row[i + 1][0]);
     };
-  const locks = [12, 22, 40][detail];
+  const locks = [12, 26, 56][detail];
   for (let i = 0; i < locks; i++) {
     const t = i / (locks - 1),
       z = (R() - 0.5) * 0.06,
       x = lerp(1.17, 0.42, t),
       crest = lerp(1.985, 1.585, t ** 0.9) + 0.035 * Math.sin(t * 3.1),
-      L = lerp(0.42, 0.62, Math.sin(t * 2.6)) * (0.75 + 0.5 * R()),
+      L = lerp(0.46, 0.74, Math.sin(t * 2.6)) * (0.6 + 0.7 * R()),
       up = 0.1 + 0.42 * R(),
       out = (R() - 0.5) * 0.5;
-    lock((s) => along(N(x, crest - 0.03, z), [-1, 0, 0], L * s * (1 - 0.1 * s), [0, 1, 0], L * (up * s - 0.42 * s * s), [0, 0, 1], L * out * s), 0.036 + 0.02 * R(), norm([0.1, 0.35 * (R() - 0.5), R() < 0.5 ? 1 : -1]), L, 0.75 + 0.5 * R());
+    lock((s) => along(N(x, crest - 0.03, z), [-1, 0, 0], L * s * (1 - 0.1 * s), [0, 1, 0], L * (up * s - 0.42 * s * s), [0, 0, 1], L * out * s), 0.022 + 0.022 * R(), norm([0.1, 0.35 * (R() - 0.5), R() < 0.5 ? 1 : -1]), L, 0.6 + 1.1 * R() ** 2);
   }
   for (let i = 0; i < [2, 4, 6][detail]; i++) {
     const L = 0.3 * (0.8 + 0.4 * R()),
       out = (R() - 0.5) * 0.7;
     lock((s) => along(H(0.02 + 0.05 * R() * 0, 0.1), [-1, 0, 0], L * s, [0, 1, 0], L * (0.45 * s - 0.35 * s * s), [0, 0, 1], L * out * s), 0.03, norm([0, 0.5, i % 2 ? 1 : -1]), L, 0.8 + 0.4 * R());
   }
-  for (let i = 0; i < [8, 16, 34][detail]; i++) {
-    const L = 1.05 * (0.65 + 0.5 * R()),
-      out = (R() - 0.5) * 0.42,
-      up = 0.3 + 0.28 * R(),
+  for (let i = 0; i < [8, 20, 48][detail]; i++) {
+    const L = 1.3 * (0.5 + 0.6 * R()),
+      out = (R() - 0.5) * 0.3,
+      up = 0.2 + 0.3 * R(),
       z = (R() - 0.5) * 0.07;
-    lock((s) => along(B(-0.9, 1.45 - 0.05 * R() * 0, z), [-1, 0, 0], L * (0.93 * s - 0.1 * s * s), [0, 1, 0], L * (up * s - (0.62 + 0.3 * up) * s * s), [0, 0, 1], L * out * s), 0.05 + 0.03 * R(), norm([0.2, 0.5 * (R() - 0.5), R() < 0.5 ? 1 : -1]), L, 0.7 + 0.5 * R());
+    lock((s) => along(B(-0.9, 1.45 - 0.05 * R() * 0, z), [-1, 0, 0], L * (0.95 * s - 0.04 * s * s), [0, 1, 0], L * (up * s - (0.42 + 0.35 * up) * s * s), [0, 0, 1], L * out * s), 0.024 + 0.03 * R(), norm([0.2, 0.5 * (R() - 0.5), R() < 0.5 ? 1 : -1]), L, 0.6 + 1.1 * R() ** 2);
   }
   return { body: m.done(), hair: h.done(), flow: Float32Array.from(flow) };
 }

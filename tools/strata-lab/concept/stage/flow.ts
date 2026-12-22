@@ -123,7 +123,7 @@ export function herd(o: { coats: Coat[]; at: (i: number, t: number) => Step; nea
             ${hair ? `float s = flow.x, d = flow.y * 6.2832, e = coat.w * 40.0;
             v += s * vec3(0.05 * sin(T * 12.0 - s * 5.0 + d), 0.17 * sin(T * 12.5 - s * 6.0 + d * 0.35 + e) + 0.07 * sin(T * 21.0 - s * 11.0 + d * 2.0), 0.2 * sin(T * 9.5 - s * 5.0 + d * 0.5 + e) + 0.09 * sin(T * 19.0 - s * 10.0 + d * 3.0));` : ""}
             p = w.xyz + turned(q, v * dark.w); n = turned(q, n);`,
-          tint: `{ float k = color.r * 2.0 * (color.b > 0.5 ? 1.0 : 0.8 + 0.42 * vn3(position * 2.6 + coat.w * 50.0)); vColor.rgb = color.b > 0.5 ? mane * k : mix(coat.rgb, dark.rgb, color.g) * k; }`,
+          tint: `{ float k = color.r * 2.0 * (color.b > 0.5 ? 1.0 : (0.62 + 0.5 * vn3(position * 2.6 + coat.w * 50.0) + 0.16 * vn3(position * 7.0 + coat.w * 50.0)) * mix(0.55, 1.1, smoothstep(0.85, 1.45, position.y))); vColor.rgb = color.b > 0.5 ? mane * k : mix(coat.rgb, dark.rgb, color.g) * k; }`,
         });
         return { mesh, g };
       };
@@ -412,7 +412,7 @@ export function dust(o: { n: number; at: (i: number, t: number) => { p: V3; go: 
             y1 = h.p[1] + 0.25 + (0.5 + 0.9 * r) * (1 - Math.exp(-age * 1.6)) + 0.12 * drift,
             d = Math.hypot(x - eye.x, y1 - eye.y, z - eye.z);
           if (d < 4) continue;
-          all.push({ d, v: [x, y1, z, (o.size ?? 1) * (0.35 + 1.25 * Math.sqrt(u)) * (0.7 + 0.6 * r2)], l: [(o.strength ?? 0.3) * Math.min(1, u * 8) * (1 - u) ** 1.4 * Math.min(1, (d - 4) / 6), r] });
+          all.push({ d, v: [x, y1, z, (o.size ?? 1) * (0.35 + 1.25 * Math.sqrt(u)) * (0.7 + 0.6 * r2)], l: [(o.strength ?? 0.3) * Math.min(1, u * 8) * (1 - u) ** 1.4 * Math.min(1, (d - 4) / 20), r] });
         }
       }
       all.sort((a, b) => b.d - a.d);

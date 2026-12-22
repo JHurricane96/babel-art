@@ -79,11 +79,11 @@ const way = (() => {
   };
 })();
 const COATS: Coat[] = [
-  { coat: "#7e4c36", dark: "#2a1c18", hair: "#241a17" },
-  { coat: "#94603f", dark: "#33221a", hair: "#2a1d18" },
+  { coat: "#74503f", dark: "#2a1c18", hair: "#241a17" },
+  { coat: "#8a624a", dark: "#33221a", hair: "#2a1d18" },
   { coat: "#bb9a6c", dark: "#40302a", hair: "#33261f" },
   { coat: "#4a3a34", dark: "#241c1a", hair: "#2c2320" },
-  { coat: "#9a5c3a", dark: "#74452f", hair: "#ecd0a0" },
+  { coat: "#925f46", dark: "#74452f", hair: "#ecd0a0" },
   { coat: "#d6d0c2", dark: "#8a857c", hair: "#f2ecde" },
   { coat: "#69483a", dark: "#2c201b", hair: "#2a1e1a" },
   { coat: "#a08c78", dark: "#443a34", hair: "#4c4036" },
@@ -141,7 +141,7 @@ const strike = (t: number, a: number) => [[0, 1], [0.1, 0.55], [0.19, 0.9]].redu
 
 const camera = (t: number) => {
   const e = smooth(0, 10, t) * 0.6 + 0.4 * (t / 10), x = EYE[0] + 1.3 * e, z = EYE[2] - 1.5 * e;
-  return { at: [x, EYE[1] + 2.2 * e, z] as V3, look: [x + lerp(-5.5, 1.5, smooth(0.1, 1, e)), EYE[1] + lerp(2.8, 3.6, e), z - 60] as V3 };
+  return { at: [x, EYE[1] + 2.2 * e, z] as V3, look: [x + lerp(-6, -1, smooth(0.1, 1, e)), EYE[1] + lerp(2.8, 3.6, e), z - 60] as V3 };
 };
 
 const scene: Stage = {
@@ -168,15 +168,15 @@ const scene: Stage = {
   build(s) {
     const R = rng(8);
     // the tree on the knoll, bent by a lifetime of this wind
-    s.model("pine", 8, { detail: 2, age: 0.7 }, { x: -12.4, z: -15.6, scale: 0.44, turn: 210, lean: [4, 11], sway: 2.2, tag: "tree" });
-    for (const [x, z, k] of [[-14.8, -13.4, 1.0], [-10.6, -9.8, 0.55], [2.6, -8.5, 0.5], [-1.5, -21, 0.9], [22, -24, 1.2]]) s.model("rock", x * 7 + 3, { rock: "sandstone", size: k * 1.6, moss: 0.3, detail: 2 }, { x, z, turn: R() * 360, tag: "rocks" });
+    s.add(tree(KINDS.pine, 14, 12, { h: 8.8, leaf: ["#1c3428", "#2d4e38", "#466a44", "#6a8850"] }), { at: [-10.2, y(-10.2, -15.6) - 0.2, -15.6], turn: 200, lean: [-3, -13], sway: 2.4, tag: "tree" });
+    for (const [x, z, k] of [[-14.8, -13.4, 1.0], [-10.6, -9.8, 0.55], [-3.2, -14.4, 0.7]]) s.model("rock", x * 7 + 3, { rock: "sandstone", size: k * 1.6, moss: 0.3, detail: 2 }, { x, z, turn: R() * 360, tag: "rocks" });
     WHO.forEach((w, i) => s.model("walker", 1 + i, { detail: 2, gait: "stand", cloak: 0, pack: 1, lantern: 0, scarf: 0, coat: w.coat, ...w.p }, { x: w.x, z: w.z, turn: w.turn, tag: "party" }));
     // trees in the valley, in clumps by the water and singly
     for (let i = 0, made = 0; i < 900 && made < 120; i++) {
       const x = lerp(-420, 420, R()), z = lerp(-150, -640, R()), near = Math.abs(z - river(x));
-      if (near < 20 || R() > 0.1 + 0.9 * smooth(0.55, 0.75, n01(x / 60, z / 60, 31)) * smooth(200, 40, near)) continue;
+      if (near < 20 || (z > -290 && x > -40 && x < 60) || R() > 0.1 + 0.9 * smooth(0.55, 0.75, n01(x / 60, z / 60, 31)) * smooth(200, 40, near)) continue;
       const kind = ["oak", "poplar", "willow", "birch"][Math.floor(R() * 4)];
-      s.add(tree(KINDS[kind], i + 900, 170, { leaf: kind === "birch" ? undefined : ["#28381f", "#43552a", "#6a7436"] }), { at: [x, y(x, z), z], scale: 1.1 + 0.5 * R(), turn: R() * 360, shadow: false, tag: "valley trees" });
+      s.add(tree(KINDS[kind], i + 900, 170, { leaf: kind === "birch" ? ["#7a6420", "#a5872c", "#c0a040"] : ["#28381f", "#43552a", "#6a7436"] }), { at: [x, y(x, z), z], scale: 1.1 + 0.5 * R(), turn: R() * 360, shadow: false, tag: "valley trees" });
       made++;
     }
   },
@@ -185,9 +185,9 @@ const scene: Stage = {
     // swallows, thrown about
     const R = rng(77);
     for (let i = 0; i < 26; i++) {
-      const a = R() * TAU, r = 7 + 13 * R(), w = (0.55 + 0.4 * R()) * (R() < 0.5 ? 1 : -1), k = R() * TAU, u = a + w * t, c: V3 = [4 - 3.4 * t + 9 * Math.sin(k), y(4, -40) + 11 + 6 * R(), -44 + 8 * Math.cos(k)];
+      const a = R() * TAU, r = 7 + 13 * R(), w = (0.55 + 0.4 * R()) * (R() < 0.5 ? 1 : -1), k = R() * TAU, u = a + w * t, c: V3 = [4 - 3.4 * t + 9 * Math.sin(k), y(4, -40) + 14 + 6 * R(), -36 + 8 * Math.cos(k)];
       const p: V3 = [c[0] + Math.cos(u) * r, c[1] + 2.6 * Math.sin(u * 1.7 + k), c[2] + Math.sin(u) * r * 0.7];
-      s.add(bird("#1d2026", 0.62, 0.9 * Math.sin(t * 17 + k) * smooth(-0.3, 0.3, Math.sin(t * 1.3 + k))), { at: p, turn: (Math.atan2(-Math.cos(u) * w, -Math.sin(u) * w) * 180) / Math.PI, lean: [35 * w, 0], tag: "swallows" });
+      s.add(bird("#1d2026", 0.95, 0.9 * Math.sin(t * 17 + k) * smooth(-0.3, 0.3, Math.sin(t * 1.3 + k))), { at: p, turn: (Math.atan2(-Math.cos(u) * w, -Math.sin(u) * w) * 180) / Math.PI, lean: [35 * w, 0], tag: "swallows" });
     }
   },
   film: { secs: 10, camera, wind: 1, blow: [-0.84, 0.54] },
