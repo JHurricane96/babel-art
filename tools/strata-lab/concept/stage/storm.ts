@@ -21,6 +21,8 @@ export interface Storm {
   rain: string;
   /** Light it from here (degrees, as the sun's) and not from where the sun is: a side light shows its forms. */
   lit?: { az: number; el: number };
+  /** How far its towers lean and wander as they climb (0: they stand upright, which shows as straight joins from some sides; about 1). */
+  loose?: number;
   /** How fast it moves: 1 is about life; more shows. */
   pace?: number;
   /** Where the picture of it looks (degrees), and how many pixels across. */
@@ -72,7 +74,7 @@ function cells() {
 }
 
 const CLOUD = `${VN3}
-uniform highp sampler3D heaps; uniform vec3 mid, sunDir; uniform float T, top, base;
+uniform highp sampler3D heaps; uniform vec3 mid, sunDir; uniform float T, top, base, loose;
 /** Heaps of cloud about 0, from -0.5 to 0.5; they climb and drift. */
 float heap(vec3 p, bool fine){ vec3 u = p - vec3(0.015, 0.022, 0.0) * T; float n = texture(heaps, u * vec3(0.15, 0.17, 0.15)).g; if (fine) n = mix(n, texture(heaps, u * 0.6 + 0.3).g, 0.34); return clamp((n - 0.24) * 1.9, 0.0, 1.0) - 0.5; }
 /** How thick the cloud is at a place (km), 0 to 1. \`gap\`: about how far off the nearest cloud is; \`rain\`: how hard it rains there. */
@@ -83,6 +85,9 @@ float cloud(vec3 p, bool fine, out float gap, out float rain) {
   float d = min(r - length(lean * vec2(0.86, 1.0)), min(p.y - base, (top + 0.15 - p.y) * 1.2));
   // lesser towers on the sunny side, each lower than the last
   for (int i = 0; i < 4; i++) { float f = float(i), t = (0.7 - 0.155 * f + 0.05 * sin(f * 5.0)) * H, y = p.y - base; vec2 c = q.xz - vec2(2.6 + 1.8 * f, 0.4 + 0.5 * f + 0.4 * sin(f * 3.0)); float w = 1.25 - 0.12 * f;
+    // (none stands straight, none is as thick all the way up, and each is out of line with the next)
+    if (loose > 0.0) { float k = f * 7.3; c -= loose * vec2(0.34 * sin(k + 1.0) * y + 1.5 * (vn3(vec3(k, y * 0.75, 2.0)) - 0.5), 0.9 * sin(k * 1.7) + 0.3 * cos(k) * y + 1.9 * (vn3(vec3(k + 5.0, y * 0.6, 8.0)) - 0.5)); w += loose * (0.18 + 0.75 * (vn3(vec3(k + 2.0, y * 1.15, 5.0)) - 0.45)); }
+   
     d = max(d, min(y, w - length(vec3(c.x, max(0.0, y - t + w), c.y)))); }
   float dens = 0.0; gap = -d - 0.5; if (d > -0.55) dens = clamp((d + 1.1 * heap(p, fine)) / 0.14, 0.0, 1.0);
   // the anvil: thin, wide, combed out by the wind up there
@@ -129,6 +134,7 @@ export class StormSky {
         floor0: { value: -(s.under0 ?? 0) },
         top: { value: s.top },
         base: { value: s.base },
+        loose: { value: s.loose ?? 0 },
         cs: { value: lin(s.sun) },
         ck: { value: lin(s.sky) },
         cu: { value: lin(s.under) },
