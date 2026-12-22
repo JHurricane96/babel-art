@@ -11,7 +11,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `ground.ts` | the land, drawn from Vista's three grids: patches finer near the camera, what the ground is, water. `READ` is how any shader asks the land its height and kind |
 | `air.ts` | sky, sun through passing clouds, the long shadows of hills and woods, and the step from the drawn scene to the picture the brushes start from. `WEATHER` holds the weathers |
 | `plants.ts` | the wood (each tree in one of three versions by distance) and the grass (placed by the graphics card on the world's own cells) |
-| `trees.ts` | the trees' shapes: the artist's (`../concept/models/painted-kinds.ts`) where there are any, light stand-ins for the other kinds |
+| `trees.ts` | the artist's trees (`../concept/models/painted-kinds.ts`), all 22 kinds, made ready for the card |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
 | `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version), `time` (every frame of a real minute), `look` (pictures along the way) |
@@ -41,7 +41,7 @@ A drag turns it from there; 5 s after the last one it goes back.
 longest of a minute's 29, with land being made meanwhile, at 6x as at 30x; open land 12 (82 a second). Ready 13 to 22 s after opening, most of it
 making the world, which is then saved in the browser for the day.
 
-**Known, not yet dealt with:** 17 of the 22 kinds of tree are stand-ins, spiky near by; the storm stands where it was when we set out; the walk
+**Known, not yet dealt with:** the storm stands where it was when we set out; the walk
 sometimes goes along steep slopes, where near ground is a blur of strokes; the light stays at one hour.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.

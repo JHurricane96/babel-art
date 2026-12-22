@@ -16,8 +16,6 @@ import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, WEATHER, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Grids, terrain } from "./ground";
 import { Grass, REACH, SEEDS, Wood } from "./plants";
-import { TREE_KINDS } from "../vista/common";
-import { PAINTED } from "../concept/models/painted-kinds";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -251,6 +249,8 @@ function put(x: number, z: number) {
   grass.again();
   AIR.here.value.set(origin.x, 131072 - origin.z);
 }
+// What moves is pulled out of shape by its speed, and its pulled ends run into wet paint (the owner's choice, 2026-12-22: "the 'wet' variants").
+AIR.deform.value = 0.85;
 /** The card counts in small numbers, finest near 0: as the walk goes on, the origin is brought along. Nothing on the screen moves. */
 function reorigin(far = 1200) {
   if (Math.max(Math.abs(eye.x), Math.abs(eye.z)) < far) return false;
@@ -680,7 +680,6 @@ start().catch(fail);
   view: () => view(eye.x + origin.x, eye.z + origin.z, eye.yaw),
   reach: REACH,
   origin: () => origin,
-  kinds: TREE_KINDS.flatMap((k, i) => (PAINTED[k.name] ? [i] : [])),
   info: () => {
     const gl = renderer.getContext(),
       x = gl.getExtension("WEBGL_debug_renderer_info");
