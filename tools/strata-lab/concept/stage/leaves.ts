@@ -46,7 +46,7 @@ export interface Shed {
   at: V3;
   c: V3;
 }
-/** Leaves coming down for ever: each lets go, rocks and turns as it falls, goes off with the wind, lies a while, and is another.
+/** (Farther off they are drawn larger than they are, or the brushes paint them out.) Leaves coming down for ever: each lets go, rocks and turns as it falls, goes off with the wind, lies a while, and is another.
  * `blown(t)` is how far the wind would have carried a thing by `t` seconds (its strength summed over time), up to `until`. */
 export function falling(o: { from: Shed[]; size: number; rest: Rest; blown: (t: number) => number; until: number; /** Seconds one lies before the next lets go (6). */ lies?: number }): Live {
   const g = new THREE.InstancedBufferGeometry(), R = rng(17), n = o.from.length, M = 256, LEAD = 40, W = new Float32Array(M * 4);
@@ -70,7 +70,7 @@ export function falling(o: { from: Shed[]; size: number; rest: Rest; blown: (t: 
         float carry = blownAt(T - age + a) - blownAt(T - age); p.xz += blow * carry * (1.1 + 0.8 * hs(id * 13.0)) + 0.55 * vec2(sin(a * 2.3 + q) - sin(q), cos(a * 1.7 + q * 1.3) - cos(q * 1.3)) * smoothstep(0.0, 1.0, a);
         vec2 at = (p.xz - vec2(${o.rest.at[0].toFixed(2)}, ${o.rest.at[1].toFixed(2)})) / ${o.rest.side.toFixed(2)}; vec4 r = texture2D(restT, clamp(at, 0.0, 1.0)); wet = r.g;
         float y = hung.y - fall * a - 0.12 * sin(a * 4.6 + q * 2.0) * smoothstep(0.0, 1.0, a), low = r.r + 0.02; grown = smoothstep(0.0, 0.5, age) * smoothstep(P, P - 0.7, age); return vec4(p.x, max(y, low), p.z, smoothstep(0.0, 0.35, y - low)); }`,
-    pose: `float gr, wet; vec4 c = leafAt(T, gr, wet); float id = hung.w * 40.0, t = id * 3.0 + c.w * T * (1.6 + 2.2 * hs(id)), s = ${o.size.toFixed(3)} * (0.65 + 0.7 * hs(id * 2.0)) * gr * smoothstep(1.4, 3.5, distance(c.xyz, eyeAt)), rock = 0.95 * sin(T * 2.3 + id * 1.5);
+    pose: `float gr, wet; vec4 c = leafAt(T, gr, wet); float id = hung.w * 40.0, t = id * 3.0 + c.w * T * (1.6 + 2.2 * hs(id)), off = distance(c.xyz, eyeAt), s = max(${o.size.toFixed(3)}, off * 0.0098 * mix(0.45, 1.0, c.w)) * (0.65 + 0.7 * hs(id * 2.0)) * gr * smoothstep(1.4, 3.5, off), rock = 0.95 * sin(T * 2.3 + id * 1.5);
       vec3 l = normalize(vec3(cos(t * 0.5 + id), c.w * rock, sin(t * 0.5 + id))), m = normalize(cross(l, normalize(vec3(0.5 * c.w * cos(t), 1.0, 0.7 * c.w * sin(t))))), u = cross(m, l);
       p = c.xyz + (l * position.x + m * position.z + u * position.y * (0.6 + 0.8 * hs(id * 4.0))) * s; if (c.w < 0.5) p.y += 0.012 * wet * sin(T * 1.9 + c.x * 1.7 + c.z); n = normalize(u + vec3(0.0, 0.5, 0.0)); a = position + id;`,
     tint: "vColor.rgb = color * hue * (0.75 + 0.5 * fract(hung.w * 17.0));",

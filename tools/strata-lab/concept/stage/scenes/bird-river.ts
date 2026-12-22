@@ -143,7 +143,7 @@ function flows(s: Cast) {
   for (let i = 1; i <= 400; i++) sum.push(sum[i - 1] + (wind((i * 0.05) / 0.72) * 1.5 + 0.1) * 0.05);
   const blown = (t: number) => { const u = clamp(t / 0.05, 0, 399.99), i = Math.floor(u); return lerp(sum[i], sum[i + 1], u - i); };
   return [
-    falling({ from: hung, size: 0.105, rest: { at: [-45, -85], side: 90, ground: s.ground, level: -0.08 }, blown, until: 18 }),
+    falling({ from: hung, size: 0.085, rest: { at: [-45, -85], side: 90, ground: s.ground, level: -0.08 }, blown, until: 18 }),
     litter({ at: lain, size: 0.075 }),
     grasses(tufts, { blades: 9, seg: 3, wide: 0.3, seed: 1, thick: 0.012 }),
     flock({ way, n: 560, span: SPAN, head: HEAD, speed: SPEED, size: 0.42, back: "#5fa8d6", belly: "#cddbe0", floor: 0.35 }),
