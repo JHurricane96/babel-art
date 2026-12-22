@@ -81,7 +81,7 @@ export function drift(seed: number, x: number, y: number) {
   return lerp(lerp(hash(seed, a, b), hash(seed, a + 1, b), u), lerp(hash(seed, a, b + 1), hash(seed, a + 1, b + 1), u), v);
 }
 
-const DAMP = hex("#4b5138");
+export const DAMP = hex("#4b5138");
 
 /**
  * A wall: from `p0` along `d` for `w` metres, between heights `y0` and `top(s)`, facing `out`.
@@ -126,60 +126,7 @@ export function wall(S: Site, p0: V3, d: V3, out: V3, w: number, y0: number, top
   }
 
   if (f.kind === "stone" && detail > 0) {
-    const cols = f.cols ?? STONES,
-      row0 = (yy: number) => Math.round(yy * 50),
-      big = detail === 2 ? 1 : 1.9;
-    let y = y0,
-      row = 0;
-    const hi = Math.max(top(0), top(w / 2), top(w));
-    while (y < hi - 0.06) {
-      const ch = Math.min((0.17 + 0.15 * R()) * big * (row === 0 ? 1.35 : 1), hi - y);
-      let s = 0,
-        k = 0;
-      while (s < w - 0.02) {
-        // long and short stones turn about at the corners
-        const corner = k === 0 || w - s < 0.75 * big;
-        let sw = Math.min((corner ? (row % 2 ? 0.5 : 0.28) : 0.2 + 0.36 * R()) * big, w - s);
-        if (w - s - sw < 0.14 * big) sw = w - s;
-        // a stone stops at an opening's edge
-        for (const h of holes) if (y < h.y + h.h - 0.02 && y + ch > h.y + 0.02 && s < h.s - h.w / 2 - 0.02 && s + sw > h.s - h.w / 2) sw = h.s - h.w / 2 - s;
-        const inHole = holes.find((h) => y < h.y + h.h - 0.02 && y + ch > h.y + 0.02 && s + 0.01 >= h.s - h.w / 2 && s < h.s + h.w / 2 - 0.01);
-        if (inHole) {
-          s = inHole.s + inHole.w / 2;
-          continue;
-        }
-        const t = Math.min(top(s + 0.02), top(s + sw - 0.02)),
-          y1 = Math.min(y + ch, t);
-        const stone = (a: number, b: number, ya: number, yb: number) => {
-          // the course line wanders, so no two stones are the same shape
-          const bend = (ss: number, yy: number) => (yy <= y0 + 0.01 || yy >= t - 0.02 || holes.some((h) => Math.abs(yy - h.y) < 0.05 || Math.abs(yy - h.y - h.h) < 0.05) ? 0 : 0.075 * big * (drift(S.seed + row0(yy), ss / 0.55, yy * 0.8) - 0.5)),
-            g = 0.011 * big,
-            e = Math.min(0.035 * big, (b - a) * 0.22, (yb - ya) * 0.26),
-            o = 0.025 + 0.045 * R(),
-            j = () => (R() - 0.5) * 0.034 * big,
-            c = damp(tone(pick(R, cols), 0.8 + 0.34 * R()), ya, a),
-            Y = (ss: number, yy: number) => yy + bend(ss, yy),
-            Fr = [W(a + g + e + j(), Y(a, ya) + g + e, o), W(b - g - e + j(), Y(b, ya) + g + e + j(), o), W(b - g - e + j(), Y(b, yb) - g - e + j(), o), W(a + g + e + j(), Y(a, yb) - g - e, o)],
-            Bk = [W(a + g, Y(a, ya) + g, 0.002), W(b - g, Y(b, ya) + g, 0.002), W(b - g, Y(b, yb) - g, 0.002), W(a + g, Y(a, yb) - g, 0.002)],
-            ns = [norm(along(out, UP, -0.9)), norm(along(out, d, 0.9)), norm(along(out, UP, 0.9)), norm(along(out, d, -0.9))];
-          face(m, Fr, norm(along(out, d, (R() - 0.5) * 0.3, UP, (R() - 0.5) * 0.3)), [tone(c, 0.93), tone(c, 0.97), tone(c, 1.05), tone(c, 1.02)]);
-          for (let q = 0; q < 4; q++) face(m, [Bk[q], Bk[(q + 1) % 4], Fr[(q + 1) % 4], Fr[q]], ns[q], tone(c, [0.7, 0.92, 1.06, 0.92][q]));
-        };
-        if (y1 - y > 0.05 && free(s, s + sw, y, y1)) {
-          if (!corner && y1 - y > 0.24 * big && R() < 0.42) {
-            const ym = lerp(y, y1, 0.38 + 0.24 * R()),
-              sm = s + sw * (0.35 + 0.3 * R());
-            if (R() < 0.5) stone(s, s + sw, y, ym);
-            else (stone(s, sm, y, ym), stone(sm, s + sw, y, ym));
-            stone(s, s + sw, ym, y1);
-          } else stone(s, s + sw, y, y1);
-        }
-        s += sw;
-        k++;
-      }
-      y += ch;
-      row++;
-    }
+    courses(S, W, d, out, w, y0, top, f.cols ?? STONES, holes, damp);
   } else if (f.kind === "boards" && detail > 0) {
     const bw = (f.w ?? 0.19) * (detail === 2 ? 1 : 2);
     let s = 0;
@@ -240,6 +187,69 @@ export function wall(S: Site, p0: V3, d: V3, out: V3, w: number, y0: number, top
   }
 
   for (const h of holes) fill(S, h, W, d, out);
+}
+
+/**
+ * Stones laid in courses over a wall's face. `keep` leaves out those that are not seen (a place on
+ * the wall and half the stone's size); `relief` is how proud they stand, `size` how large they are.
+ */
+export function courses(S: Site, W: (s: number, y: number, o?: number) => V3, d: V3, out: V3, w: number, y0: number, top: (s: number) => number, cols: V3[], holes: { s: number; y: number; w: number; h: number }[], damp: (c: V3, y: number, s: number) => V3, o2: { keep?: (s: number, y: number, r: number) => boolean; relief?: number; size?: number } = {}) {
+  const { m, R, detail } = S,
+    free = (a: number, b: number, ya: number, yb: number) => !holes.some((h) => a < h.s + h.w / 2 - 0.01 && b > h.s - h.w / 2 + 0.01 && ya < h.y + h.h - 0.01 && yb > h.y + 0.01),
+    row0 = (yy: number) => Math.round(yy * 50),
+    big = (detail === 2 ? 1 : 1.9) * (o2.size ?? 1);
+  let y = y0,
+    row = 0;
+  const hi = Math.max(top(0), top(w / 2), top(w));
+  while (y < hi - 0.06) {
+    const ch = Math.min((0.17 + 0.15 * R()) * big * (row === 0 ? 1.35 : 1), hi - y);
+    let s = 0,
+      k = 0;
+    while (s < w - 0.02) {
+      // long and short stones turn about at the corners
+      const corner = k === 0 || w - s < 0.75 * big;
+      let sw = Math.min((corner ? (row % 2 ? 0.5 : 0.28) : 0.2 + 0.36 * R()) * big, w - s);
+      if (w - s - sw < 0.14 * big) sw = w - s;
+      // a stone stops at an opening's edge
+      for (const h of holes) if (y < h.y + h.h - 0.02 && y + ch > h.y + 0.02 && s < h.s - h.w / 2 - 0.02 && s + sw > h.s - h.w / 2) sw = h.s - h.w / 2 - s;
+      const inHole = holes.find((h) => y < h.y + h.h - 0.02 && y + ch > h.y + 0.02 && s + 0.01 >= h.s - h.w / 2 && s < h.s + h.w / 2 - 0.01);
+      if (inHole) {
+        s = inHole.s + inHole.w / 2;
+        continue;
+      }
+      const t = Math.min(top(s + 0.02), top(s + sw - 0.02)),
+        y1 = Math.min(y + ch, t);
+      const stone = (a: number, b: number, ya: number, yb: number) => {
+        if (o2.keep && !o2.keep((a + b) / 2, (ya + yb) / 2, Math.max(b - a, yb - ya) / 2)) return;
+        // the course line wanders, so no two stones are the same shape
+        const bend = (ss: number, yy: number) => (yy <= y0 + 0.01 || yy >= t - 0.02 || holes.some((h) => Math.abs(yy - h.y) < 0.05 || Math.abs(yy - h.y - h.h) < 0.05) ? 0 : 0.075 * big * (drift(S.seed + row0(yy), ss / 0.55, yy * 0.8) - 0.5)),
+          g = 0.011 * big,
+          e = Math.min(0.035 * big, (b - a) * 0.22, (yb - ya) * 0.26),
+          o = (0.025 + 0.045 * R()) * (o2.relief ?? 1),
+          j = () => (R() - 0.5) * 0.034 * big,
+          c = damp(tone(pick(R, cols), 0.8 + 0.34 * R()), ya, a),
+          Y = (ss: number, yy: number) => yy + bend(ss, yy),
+          Fr = [W(a + g + e + j(), Y(a, ya) + g + e, o), W(b - g - e + j(), Y(b, ya) + g + e + j(), o), W(b - g - e + j(), Y(b, yb) - g - e + j(), o), W(a + g + e + j(), Y(a, yb) - g - e, o)],
+          Bk = [W(a + g, Y(a, ya) + g, 0.002), W(b - g, Y(b, ya) + g, 0.002), W(b - g, Y(b, yb) - g, 0.002), W(a + g, Y(a, yb) - g, 0.002)],
+          ns = [norm(along(out, UP, -0.9)), norm(along(out, d, 0.9)), norm(along(out, UP, 0.9)), norm(along(out, d, -0.9))];
+        face(m, Fr, norm(along(out, d, (R() - 0.5) * 0.3, UP, (R() - 0.5) * 0.3)), [tone(c, 0.93), tone(c, 0.97), tone(c, 1.05), tone(c, 1.02)]);
+        for (let q = 0; q < 4; q++) face(m, [Bk[q], Bk[(q + 1) % 4], Fr[(q + 1) % 4], Fr[q]], ns[q], tone(c, [0.7, 0.92, 1.06, 0.92][q]));
+      };
+      if (y1 - y > 0.05 && free(s, s + sw, y, y1)) {
+        if (!corner && y1 - y > 0.24 * big && R() < 0.42) {
+          const ym = lerp(y, y1, 0.38 + 0.24 * R()),
+            sm = s + sw * (0.35 + 0.3 * R());
+          if (R() < 0.5) stone(s, s + sw, y, ym);
+          else (stone(s, sm, y, ym), stone(sm, s + sw, y, ym));
+          stone(s, s + sw, ym, y1);
+        } else stone(s, s + sw, y, y1);
+      }
+      s += sw;
+      k++;
+    }
+    y += ch;
+    row++;
+  }
 }
 
 /** What sits in an opening: the reveal, the frame, and glass, a door or loft doors set back in it. */

@@ -14,7 +14,7 @@ import { bounds } from "../mesh";
 const BUDGET = [1500, 13500, 40000];
 const ALOFT = ["skystone"]; // these hang in the air: the rules about the ground do not apply, and they carry trees
 // the broadleaves are heavier than the conifers near the camera: their crowns are leaves all through
-const ROOMY: Record<string, number> = { skystone: 3, willow: 2.4, beech: 2.4, oak: 2.4, maple: 2.2, poplar: 1.8, pine: 2.4, birch: 1.4, "ancient-oak": 3.6, house: 1.8 }; // triangles a model may have at detail 0, 1, 2
+const ROOMY: Record<string, number> = { skystone: 3, willow: 2.4, beech: 2.4, oak: 2.4, maple: 2.2, poplar: 1.8, pine: 2.4, birch: 1.4, "ancient-oak": 3.6, house: 1.8, townhouse: 1.13 }; // triangles a model may have at detail 0, 1, 2
 let bad = 0;
 const fail = (msg: string) => {
   bad++;
@@ -98,6 +98,7 @@ const POSES: Record<string, Record<string, number | string>[]> = {
     { gait: "walk", lantern: 1, staff: 1, pack: 1 },
   ],
   boat: [{ kind: "skiff" }, { kind: "skiff", turned: 1 }, { kind: "lugger", sail: "set" }, { kind: "lugger", sail: "stowed" }, { kind: "punt" }],
+  townhouse: [{}, { gable: "front", shop: 1 }, { gable: "side", jut: 1 }, { floors: 4, wide: 7 }, { floors: 2, wide: 4, lit: 1 }, { gable: "front", jut: 1, shop: 1, lit: 0.4 }, {}, { shop: 1, wide: 7 }],
   house: ["cottage", "netloft", "stilt", "inn"].map((shape) => ({ shape, lit: 0.5 })),
 };
 console.log("model      detail  triangles (min-max over ages and seeds)   height m     ms each");
