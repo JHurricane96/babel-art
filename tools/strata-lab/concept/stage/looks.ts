@@ -341,11 +341,11 @@ function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w:
       if (p.a > 0.03 && mine - ends < 0.95) {
         vec4 q = texture2D(wet1, vUv) / p.a; vec3 col = p.rgb / p.a; float s = smoothstep(0.24, 0.76, q.w), a = p.a;
         // each streak runs dry in its own time; where it ends the pigment gathers
-        float th = mix(0.08, 0.86, s), k = smoothstep(th - 0.07, th + 0.13, a) * max(smoothstep(0.0, 0.7, far(vUv) - q.z) * (1.0 - mine), 0.8 * ends), rim = exp(-pow((a - th - 0.04) / 0.06, 2.0)), old = 1.0 - a;
+        float th = mix(0.08, deform > 0.0 ? 0.62 : 0.86, s), k = smoothstep(th - 0.07, th + 0.13, a) * max(smoothstep(0.0, 0.7, far(vUv) - q.z) * (1.0 - mine), 0.8 * ends), rim = exp(-pow((a - th - 0.04) / 0.06, 2.0)), old = 1.0 - a;
         // the pigments part as it dries: a warm one, a rose and an indigo, a streak of each
         vec3 pig = mix(mix(vec3(0.36, 0.44, 0.80), vec3(0.90, 0.48, 0.55), smoothstep(0.28, 0.42, s)), vec3(0.98, 0.76, 0.42), smoothstep(0.55, 0.7, s)); float y = dot(col, vec3(0.3, 0.6, 0.1));
         // wet paint is brighter than dry: the light comes back through it
-        col = min(vec3(1.0), mix(vec3(y), col, 1.25) * 1.18 + 0.03); col = mix(col, pig * (0.6 + 0.6 * y), clamp(smear * 0.36 * smoothstep(0.15, 0.8, old), 0.0, 0.8));
+        col = min(vec3(1.0), mix(vec3(y), col, 1.25) * (deform > 0.0 ? 1.04 : 1.18) + 0.03); col = mix(col, pig * (0.6 + 0.6 * y), clamp(smear * 0.36 * smoothstep(0.15, 0.8, old), 0.0, 0.8));
         float paper = vn3(vec3(gl_FragCoord.xy * 0.45, 3.0)) - 0.5; col *= (1.0 - 0.28 * rim) * (1.0 + 0.16 * paper);
         c = mix(c, mix(col, c * (0.5 + 1.1 * col), 0.22), k * mix(deform > 0.0 ? 0.72 : 0.52, 0.84, clamp(smear - 1.0, 0.0, 1.0)) * smoothstep(0.0, 0.3, a));
       }

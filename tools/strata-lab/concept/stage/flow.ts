@@ -15,8 +15,8 @@ export interface Live {
 }
 
 /** Where a thing is pulled out of shape and the paint is wet, its ends break up into the marks of the bristles, and what is behind
- * shows between them (looks.ts, `washed`, runs them on into the wash). \`q\` is where the paint belongs, \`pull\` how far it is pulled. */
-const BROKEN = `void broken(vec3 q, float pull){ if (deform <= 0.0 || smear <= 0.0) return; float fine = fwidth(q.y * 22.0) + fwidth(q.z * 22.0), br = 0.62 * vn3(vec3(q.x * 1.3, q.y * 22.0, q.z * 22.0)) + 0.38 * vn3(vec3(q.x * 2.6 + 5.0, q.y * 51.0, q.z * 51.0)); if (br < 0.57 * smoothstep(0.3, 1.0, pull) * (1.0 - smoothstep(0.5, 1.4, fine))) discard; }`;
+ * shows between them (looks.ts, `washed`, runs them on into the wash). `q` is where the paint belongs, `pull` how far it is pulled. */
+const BROKEN = `void broken(vec3 q, float pull){ if (deform <= 0.0 || smear <= 0.0) return; float fine = fwidth(q.y * 22.0) + fwidth(q.z * 22.0), br = 0.62 * vn3(vec3(q.x * 1.3, q.y * 22.0, q.z * 22.0)) + 0.38 * vn3(vec3(q.x * 2.6 + 5.0, q.y * 51.0, q.z * 51.0)); if (br < 0.66 * smoothstep(0.12, 0.85, pull) * (1.0 - smoothstep(0.5, 1.4, fine))) discard; }`;
 /** The materials of a thing that flows. `pose` is the inside of a shader function that sets p (where a point is, in
  * the world), n (which way it faces) and a (where it would be if nothing had moved it: the paint's grain keeps to
  * that); it is given T, the time, and `was`, whether that is the last frame's. `tint` sets vColor (linear). */
