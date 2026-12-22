@@ -81,7 +81,7 @@ const way = (() => {
 const COATS: Coat[] = [
   { coat: "#74503f", dark: "#2a1c18", hair: "#241a17" },
   { coat: "#8a624a", dark: "#33221a", hair: "#2a1d18" },
-  { coat: "#bb9a6c", dark: "#40302a", hair: "#33261f" },
+  { coat: "#a68e70", dark: "#40302a", hair: "#33261f" },
   { coat: "#4a3a34", dark: "#241c1a", hair: "#2c2320" },
   { coat: "#925f46", dark: "#74452f", hair: "#ecd0a0" },
   { coat: "#d6d0c2", dark: "#8a857c", hair: "#f2ecde" },
@@ -140,8 +140,8 @@ function flows(s: Cast) {
 const strike = (t: number, a: number) => [[0, 1], [0.1, 0.55], [0.19, 0.9]].reduce((m, [d, k]) => (t >= a + d ? Math.max(m, k * Math.exp(-(t - a - d) / 0.075)) : m), 0);
 
 const camera = (t: number) => {
-  const e = smooth(0, 10, t) * 0.6 + 0.4 * (t / 10), x = EYE[0] + 1.3 * e, z = EYE[2] - 1.5 * e;
-  return { at: [x, EYE[1] + 2.2 * e, z] as V3, look: [x + lerp(-6, -1, smooth(0.1, 1, e)), EYE[1] + lerp(2.8, 3.6, e), z - 60] as V3 };
+  const e = smooth(0, 10, t) * 0.6 + 0.4 * (t / 10), x = EYE[0] + 0.7 * e, z = EYE[2] - 1.2 * e;
+  return { at: [x, EYE[1] + 2.2 * e, z] as V3, look: [x + lerp(-6.5, -3.5, smooth(0.1, 1, e)), EYE[1] + lerp(2.8, 3.6, e), z - 60] as V3 };
 };
 
 const scene: Stage = {
@@ -155,7 +155,7 @@ const scene: Stage = {
   ground: { y, far: 3300, sheen: 0.55, grain: 0.8, fine: [640, 1240, 6], beds: { colours: BEDS, thick: 7, from: 0.3, reach: 1500 },
     colour: (x, z, h, sl) => {
       const r = Math.hypot(x, z);
-      let c = tone(hue(x, z), lerp(0.55, 1.05, smooth(20, 160, r)));
+      let c = tone(hue(x, z), lerp(0.8, 1.05, smooth(20, 160, r)));
       c = mix(c, hex("#7c8a44"), 0.55 * smooth(-110, -160, z) * smooth(0.3, 0.7, n01(x / 46, z / 30, 27)));
       c = mix(c, hex("#5c6a34"), 0.6 * smooth(90, 30, Math.abs(z - river(x))) * smooth(-120, -200, z));
       c = mix(c, hex("#9a6a48"), smooth(0.55, 0.9, sl) * 0.8);
