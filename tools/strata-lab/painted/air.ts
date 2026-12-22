@@ -142,10 +142,12 @@ export class Light {
     private r: THREE.WebGLRenderer,
     /** Half the width (m) of the square with sharp shadows. */
     public near = 80,
+    /** How fine they are (points across). */
+    private fine = 3072,
   ) {
     const s = this.sun;
     s.castShadow = true;
-    s.shadow.mapSize.set(3072, 3072);
+    s.shadow.mapSize.set(fine, fine);
     Object.assign(s.shadow.camera, { left: -near, right: near, top: near, bottom: -near, near: 10, far: 1600 });
     s.shadow.bias = -0.0003;
     s.shadow.normalBias = near / 1100;
@@ -252,7 +254,7 @@ export class Light {
   /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's. */
   follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean, gather?: () => void) {
     const n = this.near,
-      step = (2 * n) / 3072,
+      step = (2 * n) / this.fine,
       c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, eye.y - 3, eye.z + fwd.z * n * 0.72);
     // (whole steps of the shadow's own grid, so its edges do not crawl)
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), this.dir).normalize(),

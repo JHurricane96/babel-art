@@ -1,5 +1,5 @@
 <title>Strata, painted</title>
-<meta name="claude:search" content="A painted landscape to look around in: places from today's generated Strata world, drawn live in a brushwork style with wind, grass, hills and a storm or fair weather. Drag to look, press Walk to follow the day's way at one of three paces, and step from place to place. The painted preview of Strata Vista.">
+<meta name="claude:search" content="A painted landscape to look around in: places from today's generated Strata world, drawn live in a brushwork style with wind, birds, hills and weather, from dawn to dusk. Drag to look, press Walk to follow the day's way at one of three paces, step from place to place, or test how fast it draws here. The painted preview of Strata Vista.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* One screen: the picture, and a quiet bar under it. */
@@ -18,7 +18,8 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system
 .group { display: flex; gap: 4px; align-items: center; min-width: 0; }
 .group span { color: var(--muted); font-size: 13px; margin-right: 4px; }
 #place { color: var(--fg); font-size: 14px; margin: 0 6px; }
-#speed { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; margin-left: auto; }
+.end { display: flex; gap: 10px; align-items: center; margin-left: auto; }
+#speed { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 button { font: inherit; font-size: 13px; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; min-height: 44px; min-width: 44px; cursor: pointer; }
 button:hover { border-color: var(--muted); }
 button[aria-pressed="true"] { border-color: var(--on); color: var(--on); }
@@ -34,7 +35,7 @@ button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
     <div class="group" role="group" aria-label="Place"><button id="prev" aria-label="The place before">◀</button><span id="place">–</span><button id="next" aria-label="The next place">▶</button></div>
     <div class="group" role="group" aria-label="Light"><span>Light</span><button data-weather="day">By the hour</button><button data-weather="dawn">Dawn</button><button data-weather="noon">Noon</button><button data-weather="storm">Storm</button><button data-weather="dusk">Dusk</button></div>
     <div class="group" role="group" aria-label="Pace"><span>Pace</span><button data-pace="1">1×</button><button data-pace="6">6×</button><button data-pace="30">30×</button></div>
-    <div id="speed"></div>
+    <div class="end"><div id="speed"></div><button id="test">Test speed</button></div>
   </div>
 </div>
 <!-- SCRIPT -->

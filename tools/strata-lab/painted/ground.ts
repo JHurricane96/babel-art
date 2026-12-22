@@ -7,6 +7,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { ROCKS } from "../../../engine/strata/world2d";
 import { GRIDS, type GridSpec, KIND } from "../vista/common";
 import { AIR, GUST } from "../concept/stage/wind";
+import type { Horizon } from "./horizon";
 import { STEPS, WADE } from "./wade";
 
 const lin = (h: string) => new THREE.Color(h); // (three's colours are linear once parsed)
@@ -136,6 +137,7 @@ export class Grids {
     const b = this.next[gi];
     if (b) (this.next[gi] = this.now[gi]), (this.now[gi] = b);
     this.now[gi].spec = { ...spec };
+    this.tops.clear();
     if (gi < 2) this.now[gi].most = this.now[gi].off[2].reduce((a, v) => Math.max(a, v), 0);
     else this.farOff();
     Object.assign(GRIDS[gi], spec);
@@ -205,11 +207,34 @@ export class Grids {
     }
     return e;
   };
+  /** Counts the times the land or its place in the scene has changed. */
+  changes = 0;
+  private tops = new Map<string, number>();
+  /** The highest the land stands in a square (m; from the origin, `s` metres wide): from points of the grids it lies in, and what may stand up between them. */
+  top = (x: number, z: number, s: number) => {
+    x += this.origin.x;
+    z += this.origin.z;
+    const key = `${x} ${z} ${s}`;
+    let t = this.tops.get(key);
+    if (t === undefined) {
+      t = -1e9;
+      const n = 8;
+      for (let r = 0; r <= n; r++) for (let c = 0; c <= n; c++) t = Math.max(t, this.height(x + (c / n) * s, z + (r / n) * s));
+      // (between points: as much again as the land falls and rises from one to the next)
+      let step = 0;
+      for (let r = 0; r <= n; r++) for (let c = 0; c < n; c++) step = Math.max(step, Math.abs(this.height(x + (c / n) * s, z + (r / n) * s) - this.height(x + ((c + 1) / n) * s, z + (r / n) * s)), Math.abs(this.height(x + (r / n) * s, z + (c / n) * s) - this.height(x + (r / n) * s, z + ((c + 1) / n) * s)));
+      t += 0.6 * step + 1;
+      if (this.tops.size > 20000) this.tops.clear();
+      this.tops.set(key, t);
+    }
+    return t;
+  };
   origin = { x: 0, z: 0 };
   /** Where a grid lies from the origin, as the shaders are told. */
   at = (s: GridSpec) => new THREE.Vector4(s.x0 - this.origin.x, s.z0 - this.origin.z, s.cell, s.n);
   /** Say where everything lies from the origin (after a swap, or when the origin has moved). */
   place() {
+    this.changes++;
     this.now.forEach(({ spec: s, tex }, i) => {
       const U = LAND as any;
       (U[`h${i}`].value = tex[0]), (U[`n${i}`].value = tex[1]), (U[`k${i}`].value = tex[2]);
@@ -447,8 +472,12 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
   water.renderOrder = 8;
   /** Choose the patches for a camera (metres from the origin; `yaw` from north toward east), none outside the view: each as coarse as it can be without its
    * shape being out by more than `tell.px` pixels, `px` of them to a radian. (By water a little finer, for its bed.) */
-  const tell = { px: 1.3, drawn: 0, wanted: 0 };
-  const aim = (cam: { x: number; z: number; yaw: number }, half: number, px: number, grids: Grids) => {
+  const tell = { px: 1.3, drawn: 0, wanted: 0, hidden: 0 };
+  let was = { x: 1e9, z: 0, yaw: 0, px: 0, now: -1 };
+  const aim = (cam: { x: number; z: number; yaw: number }, half: number, px: number, grids: Grids, horizon?: Horizon) => {
+    // (as it was, until we have gone a step: there is room for that at the edges)
+    if (Math.hypot(cam.x - was.x, cam.z - was.z) < 0.7 && Math.abs(Math.atan2(Math.sin(cam.yaw - was.yaw), Math.cos(cam.yaw - was.yaw))) < 0.02 && was.px === px * tell.px && was.now === grids.changes) return tell.drawn;
+    was = { ...cam, px: px * tell.px, now: grids.changes };
     const out: number[] = [],
       fx = Math.sin(cam.yaw),
       fz = Math.cos(cam.yaw),
@@ -463,6 +492,8 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
           if (l > Math.max(d, 0) * tan + 50) right++;
         }
         if (behind === 4 || left === 4 || right === 4) return;
+        // behind a hill?
+        if (horizon && s <= 8192 && horizon.hides(x + s / 2 - cam.x, z + s / 2 - cam.z, s * 0.7072, grids.top(x, z, s))) return void tell.hidden++;
         const dist = Math.max(1, Math.hypot(Math.max(x - cam.x, 0, cam.x - x - s), Math.max(z - cam.z, 0, cam.z - z - s))),
           sp = s / 32,
           least = over(LAND.g0.value, x, z, s) ? 2 : over(LAND.g1.value, x, z, s) ? 16 : 96;

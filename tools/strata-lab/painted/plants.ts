@@ -10,6 +10,7 @@ import { VN3 } from "../concept/stage/wind";
 import { Pass, lit } from "./air";
 import { HEADED, LAND, READ, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
+import type { Horizon } from "./horizon";
 import type { Grown } from "./trees";
 
 /** The light on a tree, and where it is left out while it dissolves. */
@@ -65,8 +66,17 @@ interface Stand {
   tiles: Map<number, number[]>;
   told: Float32Array;
 }
+/** For what is there to throw shadows only. */
+const NONE = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, depthWrite: false });
+/** What a shape throws into the square of sharp shadows: its own list, for much of it is not in view. */
+interface Cast {
+  mesh: THREE.Mesh;
+  g: THREE.InstancedBufferGeometry;
+  count: number;
+  list: number[];
+}
 interface Kind {
-  meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number; list: number[]; close: number }[];
+  meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number; list: number[]; cast?: Cast }[];
   /** Its far version once more, for the woods' far shadows (Light.follow): all the trees of its shape, whichever version they are seen in. */
   shade?: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number };
 }
@@ -190,12 +200,26 @@ export class Wood {
       band = lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98],
       mesh = flowing(g, { ...TREE, leafy: "more.z", tint: isRock(kind) ? "vColor.rgb = color * hue;" : "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(...band) }, eyeAt: EYE } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
-    const own = { mesh, g, count: 0, list: [] as number[], close: 0 };
+    const own: Kind["meshes"][number] = { mesh, g, count: 0, list: [] };
     k.meshes[lod] = own;
     this.group.add(mesh);
-    // only what stands by the square of sharp shadows needs to be drawn for it (they come first in the list)
-    mesh.onBeforeShadow = () => void (g.instanceCount = own.close);
-    mesh.onAfterShadow = () => void (g.instanceCount = own.list.length);
+    if (lod < 2) {
+      const h = new THREE.InstancedBufferGeometry();
+      for (const n of ["position", "normal", "color", "more"]) h.setAttribute(n, g.getAttribute(n));
+      h.setIndex(g.index);
+      h.instanceCount = 0;
+      const c = new THREE.Mesh(h, NONE);
+      own.cast = { mesh: c, g: h, count: 0, list: [] };
+      c.frustumCulled = false;
+      c.castShadow = true;
+      c.customDepthMaterial = mesh.customDepthMaterial;
+      // (it is there for the sun only)
+      c.onBeforeRender = () => void (h.instanceCount = 0);
+      c.onBeforeShadow = () => void (h.instanceCount = own.cast!.list.length);
+      this.group.add(c);
+    }
+    mesh.castShadow = false;
+    mesh.userData.casts = lod < 2;
     if (this.casters && lod === 2) {
       const h = new THREE.InstancedBufferGeometry();
       h.setAttribute("position", g.getAttribute("position"));
@@ -251,6 +275,7 @@ export class Wood {
     this.T = o.trees;
     this.tiles = o.tiles;
     this.told = o.told;
+    this.highs.clear();
     this.was.x = 1e9;
   }
   private ox = 0;
@@ -288,8 +313,45 @@ export class Wood {
       for (const n of ["stand", "turn"]) s.g.getAttribute(n).needsUpdate = true;
     }
   };
+  /** Tell the card where the trees of a list stand. */
+  private tell(m: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number; list: number[] }, hue: boolean) {
+    const { T, told, ox, oz } = this,
+      L = m.list,
+      n = L.length;
+    m.g.instanceCount = n;
+    m.mesh.visible = n > 0;
+    if (!n) return;
+    if (n > m.count) {
+      m.count = Math.ceil(n * 1.6) + 24;
+      grew(m.g);
+      for (const [name, c] of [["stand", 4], ["turn", 4], ["hue", 3]] as const) if (hue || c === 4) m.g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(m.count * c), c).setUsage(THREE.DynamicDrawUsage));
+    }
+    const at = [m.g.getAttribute("stand"), m.g.getAttribute("turn"), ...(hue ? [m.g.getAttribute("hue")] : [])] as THREE.InstancedBufferAttribute[],
+      [A, B, C] = at.map((a) => a.array as Float32Array);
+    for (let o = 0; o < n; o++) {
+      const q = L[o],
+        t = q * TOLD,
+        a = o * 4,
+        c = o * 3;
+      (A[a] = T[q * 6] - ox), (A[a + 1] = T[q * 6 + 1]), (A[a + 2] = oz - T[q * 6 + 2]), (A[a + 3] = told[t]);
+      (B[a] = told[t + 1]), (B[a + 1] = told[t + 2]), (B[a + 2] = told[t + 3]), (B[a + 3] = told[t + 4]);
+      if (hue) (C[c] = told[t + 5]), (C[c + 1] = told[t + 6]), (C[c + 2] = told[t + 7]);
+    }
+    for (const x of at) {
+      x.clearUpdateRanges();
+      x.addUpdateRange(0, n * x.itemSize);
+      x.needsUpdate = true;
+    }
+  }
   /** The way to the sun (Light.dir). */
   sun = new THREE.Vector3(0, 1, 0);
+  /** The highest top in a tile. */
+  private high(key: number, list: number[]) {
+    let h = this.highs.get(key);
+    if (h === undefined) this.highs.set(key, (h = list.reduce((a, q) => Math.max(a, this.T[q * 6 + 1] + this.told[q * TOLD]), -1e9) + 2));
+    return h;
+  }
+  private highs = new Map<number, number>();
   /** For a check: go on drawing what was chosen, wherever the camera goes. */
   held = false;
   /** How high (above the sea) the tallest tree within `r` m of a place in the world stands; 0: none. */
@@ -301,7 +363,7 @@ export class Wood {
     return top;
   };
   /** Choose what is drawn for a camera (from the origin; `yaw` from north toward east). True if it had to choose anew. */
-  see(cam: { x: number; z: number; yaw: number }, half: number) {
+  see(cam: { x: number; z: number; yaw: number }, half: number, horizon?: Horizon) {
     const w = this.was,
       { reach, T, told, ox, oz } = this;
     if (this.held) return false;
@@ -318,14 +380,17 @@ export class Wood {
       sz = -this.sun.z / flat,
       long = SHARP.half + Math.min(230, (26 * flat) / Math.max(0.05, this.sun.y));
     this.drawn = [0, 0, 0];
-    for (const k of this.kinds.values()) for (const m of k.meshes) if (m) (m.list.length = 0), (m.close = 0);
+    for (const k of this.kinds.values()) for (const m of k.meshes) if (m) (m.list.length = 0), m.cast && (m.cast.list.length = 0);
     for (const [key, list] of this.tiles) {
       const tx = Math.floor(key / 4096 + 1e-9),
         cx = tx * TILE + TILE / 2 - ox - cam.x,
         cz = (key - tx * 4096) * TILE + TILE / 2 - oz - cam.z,
         d = cx * fx + cz * fz,
         l = Math.abs(cx * fz - cz * fx);
-      if (d < -90 || d > reach[2] + TILE || l > Math.max(0, d) * tan + 120) continue;
+      if (d < -90 - long || d > reach[2] + TILE || (l > Math.max(0, d) * tan + 120 && Math.hypot(cx, cz) > long + 150)) continue;
+      // (behind a hill, with the tallest tree there is)
+      // (but not what may throw its shadow over to us)
+      if (horizon && cx * cx + cz * cz > (long + 80) ** 2 && horizon.hides(cx, cz, TILE * 0.71, this.high(key, list))) continue;
       for (const q of list) {
         const ex = T[q * 6] - ox - cam.x,
           ez = T[q * 6 + 2] - oz - cam.z,
@@ -336,54 +401,31 @@ export class Wood {
           k = this.kinds.get(told[q * TOLD + 8]);
         if (!k) continue;
         if (this.leaves && e < 100) near.push([e, q * 6]);
+        // in view, or near enough to be when we have gone on a little?
+        const f = ex * fx + ez * fz,
+          seen = f > -18 && Math.abs(ex * fz - ez * fx) < Math.max(0, f) * tan + 26,
+          dx = ex - fx * SHARP.ahead,
+          dz = ez - fz * SHARP.ahead,
+          to = dx * sx + dz * sz,
+          casts = to > -SHARP.half && to < long && Math.abs(dx * sz - dz * sx) < SHARP.half;
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < 3; lod++) {
           if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;
-          const m = k.meshes[lod];
-          m.list.push(q);
-          // (those by the sharp shadows' square to the front)
-          const dx = ex - fx * SHARP.ahead,
-            dz = ez - fz * SHARP.ahead,
-            to = dx * sx + dz * sz;
-          if (to > -SHARP.half && to < long && Math.abs(dx * sz - dz * sx) < SHARP.half) {
-            const at = m.close++,
-              last = m.list.length - 1;
-            (m.list[last] = m.list[at]), (m.list[at] = q);
+          if (seen) {
+            k.meshes[lod].list.push(q);
+            this.drawn[lod]++;
           }
-          this.drawn[lod]++;
         }
+        // its shadow is thrown by the version we see; where we see only the shadow, or it stands further off, by the middle one
+        if (casts) k.meshes[seen && e < reach[0] * j ? 0 : 1].cast!.list.push(q);
       }
     }
     this.leaves?.from(near.sort((a, b) => a[0] - b[0]).map((n) => n[1]), T, ox, oz);
     for (const k of this.kinds.values())
       for (const m of k.meshes) {
         if (!m) continue;
-        const L = m.list,
-          n = L.length;
-        m.g.instanceCount = n;
-        m.mesh.visible = n > 0;
-        if (!n) continue;
-        if (n > m.count) {
-          m.count = Math.ceil(n * 1.6) + 24;
-          grew(m.g);
-          for (const [name, c] of [["stand", 4], ["turn", 4], ["hue", 3]] as const) m.g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(m.count * c), c).setUsage(THREE.DynamicDrawUsage));
-        }
-        const at = [m.g.getAttribute("stand"), m.g.getAttribute("turn"), m.g.getAttribute("hue")] as THREE.InstancedBufferAttribute[],
-          [A, B, C] = at.map((a) => a.array as Float32Array);
-        for (let o = 0; o < n; o++) {
-          const q = L[o],
-            t = q * TOLD,
-            a = o * 4,
-            c = o * 3;
-          (A[a] = T[q * 6] - ox), (A[a + 1] = T[q * 6 + 1]), (A[a + 2] = oz - T[q * 6 + 2]), (A[a + 3] = told[t]);
-          (B[a] = told[t + 1]), (B[a + 1] = told[t + 2]), (B[a + 2] = told[t + 3]), (B[a + 3] = told[t + 4]);
-          (C[c] = told[t + 5]), (C[c + 1] = told[t + 6]), (C[c + 2] = told[t + 7]);
-        }
-        for (const x of at) {
-          x.clearUpdateRanges();
-          x.addUpdateRange(0, n * x.itemSize);
-          x.needsUpdate = true;
-        }
+        this.tell(m, true);
+        if (m.cast) this.tell(m.cast, false);
       }
     return true;
   }

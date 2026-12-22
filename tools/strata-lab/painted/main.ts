@@ -16,6 +16,7 @@ import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, terrain } from "./ground";
+import { Horizon } from "./horizon";
 import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
 import { type Spot, look, mean as meanOf, score } from "./survey";
@@ -77,7 +78,7 @@ renderer.shadowMap.autoUpdate = false;
 renderer.info.autoReset = false;
 const scene = new THREE.Scene(),
   cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.3, 90000),
-  light = new Light(renderer),
+  light = new Light(renderer, 80, matchMedia("(pointer: coarse)").matches && !Q.has("hold") ? 2048 : 3072),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT),
   /** A phone or a tablet: less grass, and drawn smaller to begin with. */
@@ -87,7 +88,9 @@ const scene = new THREE.Scene(),
 const wood = new Wood(light.casters),
   /** Shrubs and rocks. */
   low = new Wood(undefined, true),
-  life = new Life();
+  life = new Life(),
+  horizon = new Horizon();
+let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
@@ -105,10 +108,27 @@ let origin = { x: 0, z: 0 },
 /** Where we stand (from the origin, z north) and look. */
 const eye = { x: 0, z: 0, up: 4.6, yaw: 0, pitch: 0 };
 
+/** A small thing remembered on this device, or nothing. */
+function kept(k: string) {
+  try {
+    const v = Number(localStorage.getItem(k));
+    return v >= 0.35 && v <= 1 ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const keep = (k: string, v: number) => {
+  try {
+    localStorage.setItem(k, String(v));
+  } catch {
+    // (not allowed here: then it is looked for again)
+  }
+};
 // ---- The picture ------------------------------------------------------------------------------------------
 let dev: Develop | undefined,
   style: Styler | undefined,
-  scale = Number(Q.get("scale") ?? (lite ? 0.55 : 0.85)),
+  /** (What suited this device last time, if we have been here: looking for it is a stutter each time.) */
+  scale = Number(Q.get("scale") ?? kept("strata-scale") ?? (lite ? 0.55 : 0.85)),
   size = { w: 0, h: 0 };
 function resize() {
   const box = canvas.parentElement!.getBoundingClientRect(),
@@ -240,13 +260,22 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   const at = { x: eye.x, z: eye.z, yaw: eye.yaw };
-  land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids); // (the brushes work at 1080 lines at most)
+  horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes);
+  horizonOf = grids.changes;
+  land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, horizon); // (the brushes work at 1080 lines at most)
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
-  if (!wood.see(at, half()) || frames < 4) low.see(at, half());
+  if (!wood.see(at, half(), horizon) || frames < 4) low.see(at, half(), horizon);
   grass.see(renderer, at, half(), rough(), grids.grassy);
   const f = flash(time);
   light.flash.intensity = f * 2.2;
-  if (light.storm && moment.storm > 0 && (f > 0.02 || frames % 3 === 1)) light.storm.draw(renderer, time, f, stormAt());
+  if (light.storm && moment.storm > 0) {
+    // (an eighth of its picture a frame, for it changes slowly; the whole of it when lightning lights it, or when it is new)
+    const to = (light.storm as unknown as { to: THREE.WebGLRenderTarget }).to,
+      n = 8;
+    to.scissorTest = f <= 0.02 && frames > 2;
+    to.scissor.set(0, Math.floor(((frames % n) / n) * to.height), to.width, Math.ceil(to.height / n));
+    light.storm.draw(renderer, time, f, stormAt());
+  }
   light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400));
   renderer.shadowMap.needsUpdate = true;
   dev!.run(renderer, scene, cam);
@@ -318,7 +347,7 @@ function ready(mesh: THREE.Mesh) {
   renderer.setRenderTarget(tiny);
   renderer.compile(mesh, cam, scene);
   // its shape, and the shaders of its shadow and of how it moves
-  for (const f of [plain, mesh.castShadow ? mesh.customDepthMaterial : undefined, mesh.userData.moves as THREE.Material | undefined]) {
+  for (const f of [plain, mesh.userData.casts ? mesh.customDepthMaterial : undefined, mesh.userData.moves as THREE.Material | undefined]) {
     if (!f) continue;
     const m = new THREE.Mesh(mesh.geometry, f);
     m.frustumCulled = false;
@@ -774,7 +803,7 @@ let was = 0,
 function loop(t: number) {
   requestAnimationFrame(loop);
   // (nothing is painted under the loading note: the land comes sooner)
-  if (!dev || Q.has("hold") || document.hidden || !$("loading").hidden) return void (was = t);
+  if (!dev || testing || Q.has("hold") || document.hidden || !$("loading").hidden) return void (was = t);
   const took = t - was,
     dt = Math.min(0.1, took / 1000);
   if (took < EVERY - 5) return;
@@ -784,15 +813,126 @@ function loop(t: number) {
   advance(dt);
   draw(dt);
   work += (performance.now() - t0 - work) * 0.05;
-  if (frames % (mean > 200 ? 3 : 20) === 0) $("speed").textContent = `${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
+  if (frames % (mean > 200 ? 3 : 20) === 0 && t - testedAt > 15000) $("speed").textContent = `${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
   slow = mean > EVERY * 1.13 ? slow + 1 : 0;
   easy = mean < EVERY * 1.03 ? easy + 1 : 0;
-  if (slow > 45 && scale > 0.36) (most = scale * 0.94), (scale = Math.max(0.35, scale * 0.82)), (slow = 0), (mean = EVERY), resize();
-  else if (easy > 300 && scale < most) (scale = Math.min(most, scale * 1.15)), (easy = 0), resize();
+  if (slow > 45 && scale > 0.36) (most = scale * 0.94), (scale = Math.max(0.35, scale * 0.82)), (slow = 0), (mean = EVERY), keep("strata-scale", scale), resize();
+  else if (easy > 300 && scale < most) (scale = Math.min(most, scale * 1.15)), (easy = 0), keep("strata-scale", scale), resize();
 }
 requestAnimationFrame(loop);
 start().catch(fail);
+
+/** How fast is it here, and what takes the time? Half a minute: frames as they come while walking, then the frame without each of its parts. What it finds
+ * is shown, and kept with the page (its database), for whoever works on it: the graphics' name, sizes and times, nothing else. */
+let testing = false;
+async function test() {
+  if (testing || !dev || !style) return;
+  testing = true;
+  const out: Record<string, unknown> = {},
+    gl = renderer.getContext(),
+    px = new Uint8Array(4),
+    done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px),
+    frame = () => new Promise<number>((f) => requestAnimationFrame(f)),
+    tell = (t: string) => ($("speed").textContent = t),
+    was = walkOn,
+    s1 = (v: number) => Math.round(v * 10) / 10;
+  try {
+    // walking, as it is: each frame's own work, and the time from one to the next
+    walkOn = true;
+    const gaps: number[] = [],
+      slowest: { gap: number; step: number; draw: number; what: string }[] = [];
+    let last = await frame(),
+      n0 = notes.length;
+    const until = performance.now() + 14000;
+    while (performance.now() < until) {
+      const t = await frame();
+      if (t - last < EVERY - 5) continue;
+      const gap = t - last,
+        dt = Math.min(0.1, gap / 1000),
+        a = performance.now(),
+        busy = `${chores.length ? "chores " : ""}${sweeping >= 0 ? "sweep " : ""}${laying[0] || laying[1] ? "laying" : ""}`;
+      last = t;
+      advance(dt);
+      const b = performance.now();
+      draw(dt);
+      const c = performance.now();
+      gaps.push(gap);
+      slowest.push({ gap: s1(gap), step: s1(b - a), draw: s1(c - b), what: busy + notes.slice(n0).map((q) => q.what).join("+") });
+      n0 = notes.length;
+      if (gaps.length % 10 === 0) tell(`Testing… walking ${Math.round((1 - (until - performance.now()) / 14000) * 50)}%`);
+    }
+    gaps.sort((p, q) => p - q);
+    const at = (k: number) => s1(gaps[Math.floor((gaps.length - 1) * k)]);
+    out.walking = { frames: gaps.length, half: at(0.5), most: at(0.95), longest: at(1), slowest: slowest.sort((p, q) => q.gap - p.gap).slice(0, 12), work: { step: s1(slowest.reduce((p, q) => p + q.step, 0) / slowest.length), draw: s1(slowest.reduce((p, q) => p + q.draw, 0) / slowest.length) } };
+    walkOn = false;
+    // the frame without each of its parts
+    const time = async () => {
+        draw(1 / 30);
+        done();
+        const all: number[] = [];
+        for (let k = 0; k < 5; k++) {
+          await frame();
+          const t = performance.now();
+          draw(1 / 30), draw(1 / 30);
+          done();
+          all.push((performance.now() - t) / 2);
+        }
+        return s1(all.sort((p, q) => p - q)[2]);
+      },
+      parts: Record<string, number> = {},
+      hide = (o: THREE.Object3D): [() => void, () => void] => [() => void (o.visible = false), () => void (o.visible = true)],
+      st = style as unknown as { draw: unknown },
+      brushes = st.draw,
+      strip = 1024 / STRIPS,
+      tries: [string, () => void, () => void][] = [
+        ["whole", () => {}, () => {}],
+        ["grass", ...hide(grass.group)],
+        ["trees", ...hide(wood.group)],
+        ["low", ...hide(low.group)],
+        ["land", ...hide(land.mesh)],
+        ["sky", ...hide(sky)],
+        ["nearShadows", () => void (light.sun.castShadow = false), () => void (light.sun.castShadow = true)],
+        ["brushes", () => void (st.draw = () => ""), () => void (st.draw = brushes)],
+        ["wholeAgain", () => {}, () => {}],
+      ];
+    for (const [i, [name, off, on]] of tries.entries()) {
+      tell(`Testing… ${50 + Math.round((i / tries.length) * 45)}%`);
+      off();
+      parts[name] = await time();
+      on();
+    }
+    // a strip of the hills' shadows, and a band of land sent to the card
+    done();
+    let t = performance.now();
+    for (let k = 0; k < 4; k++) light.hillsOf(0, null, k * 9, STRIPS, light.marched);
+    done();
+    parts.strip = s1((performance.now() - t) / 4);
+    out.parts = parts;
+    out.strip = strip;
+    const x = gl.getExtension("WEBGL_debug_renderer_info"),
+      info = renderer.info.render;
+    out.device = { graphics: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), cores: navigator.hardwareConcurrency ?? 0, dpr: devicePixelRatio, screen: [innerWidth, innerHeight], lite };
+    out.drawn = { size: [size.w, size.h], scale, tris: info.triangles, calls: info.calls, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell.drawn };
+    out.place = { seed: SEED, day: Math.round(day()), look: moment.look.name };
+    let saved = false;
+    try {
+      const db = await Promise.race([(window as any).claude?.use?.("db"), new Promise((f) => setTimeout(() => f(null), 8000))]);
+      if (db) await (db as any).doc(`tests/${Date.now()}`).set({ ...out, at: new Date().toISOString() }), (saved = true);
+    } catch (e) {
+      console.warn("the test was not saved", e);
+    }
+    (window as any).painted.tested = out;
+    tell(`${saved ? "Saved" : "Not saved"}: ${Math.round(1000 / at(0.5))} fps, longest ${Math.round(at(1))} ms`);
+  } finally {
+    walkOn = was;
+    shown();
+    testing = false;
+    testedAt = performance.now();
+  }
+}
+let testedAt = -1e9;
+press("test", () => void test().catch(fail));
 
 /** For checks, from outside: step it, look at it, time it. */
 (window as any).painted = {
@@ -819,6 +959,8 @@ start().catch(fail);
   about,
   parts: { light, land, grass, grids, sky, cam },
   style: () => style,
+  horizon,
+  test,
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,
   walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),
