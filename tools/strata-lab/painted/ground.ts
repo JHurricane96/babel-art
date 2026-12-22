@@ -323,7 +323,7 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   for (int k = 0; k < 4; k++) {
     ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5;
     float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = int(t.y); if (bi == 255) bi = bs == 255 ? 0 : bs;
-    vec3 x = kindColour(int(t.x), bi, stone, gr, le, woods, a, b); if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
+    vec3 x = kindColour(int(t.x), bi, stone, gr, le, woods, a, b); if (fine && b > 0.5) { float a1, b1; x = kindColour(${K.SHORE}, bi, stone, gr, le, woods, a1, b1); } if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
   }
   return dry > 0.02 && !fine ? dc / dry : c; // (on the fine land the bed is drawn, and goes dark into the water)
 }
@@ -382,7 +382,7 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       float close = 1.0 - smoothstep(150.0, 900.0, d), r1 = vn3(vec3(wp / 5.0, vAt.y / 4.0)) - 0.5, r2 = vn3(vec3(wp / 1.6 + 9.0, vAt.y / 1.3)) - 0.5, r3 = vn3(vec3(wp / 0.55 + 3.0, vAt.y / 0.5)) - 0.5; yy += close * (3.4 * r1 + 1.5 * r2 + 0.45 * r3);
       float bed = yy / 5.2, bi = floor(bed), bf = fract(bed), bt = mix(vn3(vec3(bi * 3.7, 5.0, 0.5)), vn3(vec3((bi + 1.0) * 3.7, 5.0, 0.5)), smoothstep(0.86, 1.0, bf)), edge = smoothstep(0.78, 0.96, bf) * (1.0 - smoothstep(0.93, 1.0, bf)) * smoothstep(0.3, 0.7, vn3(vec3(wp / 14.0, bi * 1.7)));
       vec3 beds = stone * mix(0.72, 1.28, bt) * (1.0 - mix(0.3, 0.34, close) * edge) * (0.86 + 0.3 * vn3(vec3(wp * 0.35, vAt.y * 1.4))) * (1.0 + close * (0.5 * r1 + 0.42 * r2 + 0.3 * r3));
-      beds = mix(beds, stone, smoothstep(900.0, 4000.0, d) * 0.6);
+      beds = mix(beds, stone, max(smoothstep(900.0, 4000.0, d) * 0.6, smoothstep(0.1, 0.34, fwidth(yy / 5.2)))); // (beds too thin for a brush would be stripes)
       vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
       // the grass changes in long drifts: straw, green, rust
       vec3 drift = drifts(c, wp); drift = mix(drift, headed(drift), seeding(wp)); // (as it looks from far off, where no blade is drawn)

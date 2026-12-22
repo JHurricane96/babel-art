@@ -7,7 +7,7 @@
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
-//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still); on the card, or small
+//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, or --day: the whole day from one place); on the card, or small
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|light|land|grass|look|film|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
 import { execFileSync, spawn } from "node:child_process";
@@ -131,8 +131,9 @@ try {
         const to = P.where().along + every;
         while (P.where().along < to) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
         const o = { km: P.where().day / 1000, trees: 0 };
-        if (look) { for (let k = 0; k < 3; k++) P.draw(1 / 30); o.png = c.toDataURL(); }
+        if (look) { P.settle(); for (let k = 0; k < 3; k++) P.draw(1 / 30); o.png = c.toDataURL(); }
         if (pops) {
+          P.settle();
           P.draw(0);
           P.wood().held = true;
           const from = P.where().along;
@@ -212,7 +213,7 @@ try {
     const r = await page.evaluate(async ([every, n, show]) => {
       const P = painted, G = P.parts.grass, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas");
       t.width = c.width; t.height = c.height;
-      const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { for (let k = 0; k < 4; k++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, t.width, t.height).data; };
+      const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { P.settle(); for (let k = 0; k < 4; k++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, t.width, t.height).data; };
       P.walk(true, 6);
       for (let i = 0; i < n; i++) {
         const to = P.where().along + every;
@@ -264,12 +265,13 @@ try {
       P.walk(!still, pace);
       for (let i = 0; i < 40; i++) P.step(1 / 30), P.draw(1 / 30);
     }, [Number(opt("from", 0)), pace, args.includes("--still")]);
+    const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < secs * fps; i += 10) {
-      const part = await page.evaluate(async (n) => {
+      const part = await page.evaluate(async ([n, i, all, whole]) => {
         const P = painted, c = document.getElementById("view"), out = [];
-        for (let k = 0; k < n; k++) { P.step(1 / 30); P.draw(1 / 30); out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); }
+        for (let k = 0; k < n; k++) { if (whole) P.say((whole * (i + k)) / all), P.settle(); P.step(1 / 30); P.draw(1 / 30); out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); }
         return out;
-      }, Math.min(10, secs * fps - i));
+      }, [Math.min(10, secs * fps - i), i, secs * fps, whole]);
       for (const j of part) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
     }
     ff.stdin.end();

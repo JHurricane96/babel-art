@@ -311,8 +311,11 @@ const note = (what: string, ms = 0) => notes.push({ frame: ticks, what, ms }) > 
 
 /** Layings at work on their shadows; and the sun's own round of them, strip by strip over both grids, while it moves (-1: none under way). */
 let striping = 0,
-  sweeping = -1;
+  sweeping = -1,
+  swept = -1;
 function sweep() {
+  if (swept === frames) return; // (nothing drawn since: a check is walking on)
+  swept = frames;
   if (sweeping < 0) {
     if (striping || laying[0] || laying[1] || light.marched.angleTo(light.dir) < 0.0012) return;
     light.marched.copy(light.dir);
@@ -343,7 +346,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   const T = joined(trees);
   if (!gi) await grow(T, (add) => (my === trip ? chore(() => renderer.compile(add(), cam, scene)) : 0));
   // the hills' shadows on it, a strip at a time (again, if the sun was moved meanwhile)
-  while (sweeping >= 0 && my === trip) await chore(() => 0); // (the sun's own round of them is not cut short)
+  while (sweeping >= 0 && my === trip) await chore(() => ((swept = -1), sweep())); // (the sun's own round of them is finished first)
   striping++;
   for (let k = 0, sun = resets; k < STRIPS && my === trip; k++) {
     if (sun !== resets) (sun = resets), (k = 0);
@@ -738,6 +741,14 @@ start().catch(fail);
   },
   pose,
   lean,
+  /** The hills' shadows for where the sun is now, at once. */
+  settle: () => (light.hills(), light.turn(1)),
+  /** For a film of a whole day from one place: the sun goes round behind us from one side to the other (degrees from the way we look). */
+  round: (from: number, to: number) => {
+    const d = DAY();
+    suns = Array.from({ length: 41 }, (_, i) => ({ at: (d * i) / 40, az: skyAz / deg + from + ((to - from) * i) / 40, el: light1.at(i / 40).look.sun.el }));
+    return d;
+  },
   /** Let it be as light as `at` metres along the day (undefined: as we are). */
   say: (at?: number) => ((said = at), shine(), dev?.set(moment.look, floor)),
   moment: () => ({ hour: moment.hour, look: moment.look.name, storm: moment.storm, sun: sunAlong(day()) }),
