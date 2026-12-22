@@ -45,7 +45,7 @@ export interface Stage {
      * and slants up from there toward the sun. `rest`: how much gets in elsewhere (0).
      * `above`: between these two heights it is let in everywhere (the crowns of a wood are in the sun, its floor is not). */
     gates?: { at: [number, number, number, number, number, number][]; rest?: number; above?: [number, number] } };
-  sky: { top: string; low: string; glow?: string; glowPower?: number; clouds?: number; cloudColor?: string; cloudShade?: string; stars?: number; /** Heaped clouds standing on the horizon: how high they reach (0.5 is about 30 degrees). */ heaps?: number; /** Which stretch of heaps (any number). */ heapsAt?: number; /** A thunderstorm (storm.ts). */ storm?: Storm };
+  sky: { top: string; low: string; glow?: string; glowPower?: number; clouds?: number; cloudColor?: string; cloudShade?: string; stars?: number; /** Heaped clouds standing on the horizon: how high they reach (0.5 is about 30 degrees). */ heaps?: number; /** Which stretch of heaps (any number). */ heapsAt?: number; /** A thunderstorm (storm.ts). */ storm?: Storm; /** Northern lights: how bright by the second, and their colours, low and high. */ aurora?: { power: number | ((t: number) => number); low?: string; high?: string }; /** The Milky Way: how bright (0; about 1). */ galaxy?: number };
   ambient: { sky: string; ground: string; power: number };
   /** `density` per metre at height `base`, falling by e every `fall` metres up; `glow`, its colour
    * toward the sun; `start`, metres of clear air before it; `shafts`, light it scatters (about 0.01);
@@ -63,7 +63,8 @@ export interface Stage {
     fine?: [number, number, number];
     /** Rock in level beds wherever the ground is steep: their colours, and how thick each is (m). */
     beds?: { colours: string[]; thick: number; from?: number; /** How far off they still show (m). */ reach?: number; /** Rough rock: no even joints; beds that swell and pinch out, upright flutes, and dark streaks where water runs down. */ wild?: boolean } };
-  lamps?: { at: V3; color: string; power: number; reach?: number }[];
+  /** `by`: where it is and how strong at `t` seconds (a fire flickers, a lantern is carried). */
+  lamps?: { at: V3; color: string; power: number; reach?: number; by?: (t: number) => { at?: V3; power: number } }[];
   /** How far bright things glow (1 is usual) and how dark corners get (1 is usual). */
   bloom?: number;
   ao?: number;
@@ -408,6 +409,16 @@ function groundMesh(s: Stage, w: number, h: number) {
   }
   return g;
 }
+const NORTH = { auP: { value: 0 } };
+/** Northern lights: curtains that hang along winding bands high over the land, brightest at their lower edge, in rays that run
+ * along them. Looked at in layers, from the lower edge up. */
+const AURORA = `uniform float auP, windT; uniform vec3 auL, auH;
+vec3 aurora(vec3 r){ if (auP <= 0.0 || r.y < 0.02) return vec3(0.0); vec3 sum = vec3(0.0); float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  for (int i = 0; i < 30; i++) { float a = (float(i) + jit) / 30.0; vec2 p = r.xz / (r.y + 0.07) * (1.0 + 0.95 * a);
+    float w = 1.15 * vn(p * 0.33 + vec2(windT * 0.05, 3.0)) + 0.42 * vn(p * 0.95 + vec2(4.0, windT * 0.09)), g = p.y * 0.42 + 0.13 * p.x + w * 1.5 + windT * 0.012 + 0.3, n = floor(g), d = abs(fract(g) - 0.5) * 2.0;
+    float band = (1.0 - smoothstep(0.0, 0.1, d)) + 0.16 * (1.0 - smoothstep(0.0, 0.42, d)), along = p.x + 1.6 * w, rays = 0.1 + 1.9 * pow(vn(vec2(along * 6.5 + n * 9.0, windT * 0.35)), 2.2) * (0.35 + 1.3 * vn(vec2(along * 21.0, windT * 0.6 + n))), here = smoothstep(0.28, 0.66, vn(vec2(p.x * 0.3 + n * 5.3, windT * 0.07 + n)));
+    sum += band * rays * here * smoothstep(0.0, 0.07, a) * exp(-a * 3.0) * mix(auL, auH, smoothstep(0.04, 0.62, a)); }
+  sum *= auP * 0.42 * smoothstep(0.02, 0.2, r.y); return sum / (1.0 + 0.55 * max(sum.r, max(sum.g, sum.b))); }`;
 function skyMaterial(s: Stage, sunDir: THREE.Vector3, storm?: StormSky) {
   const k = s.sky;
   return new THREE.ShaderMaterial({
@@ -416,17 +427,22 @@ function skyMaterial(s: Stage, sunDir: THREE.Vector3, storm?: StormSky) {
     uniforms: {
       top: { value: lin(k.top) }, low: { value: lin(k.low) }, glow: { value: lin(k.glow ?? k.low) }, gp: { value: k.glowPower ?? 1 },
       sd: { value: sunDir }, cl: { value: k.clouds ?? 0 }, cc: { value: lin(k.cloudColor ?? "#ffffff") }, cs: { value: lin(k.cloudShade ?? k.low) },
-      hp: { value: k.heaps ?? 0 }, ha: { value: k.heapsAt ?? 11 }, st: { value: k.stars ?? 0 }, disc: { value: s.sun.disc ?? 0 }, dc: { value: lin(s.sun.color) },
+      hp: { value: k.heaps ?? 0 }, ha: { value: k.heapsAt ?? 11 }, st: { value: k.stars ?? 0 }, gal: { value: k.galaxy ?? 0 }, disc: { value: s.sun.disc ?? 0 }, dc: { value: lin(s.sun.color) },
       ...storm?.uniforms,
+      ...(k.aurora ? { ...NORTH, windT: AIR.windT, auL: { value: lin(k.aurora.low ?? "#4fe8a0") }, auH: { value: lin(k.aurora.high ?? "#8a5ae0") } } : {}),
     },
     vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }",
-    fragmentShader: `varying vec3 d; uniform vec3 top, low, glow, sd, cc, cs, dc; uniform float gp, cl, st, disc, hp, ha; ${NOISE} ${storm ? STORM : ""}
+    fragmentShader: `varying vec3 d; uniform vec3 top, low, glow, sd, cc, cs, dc; uniform float gp, cl, st, gal, disc, hp, ha; ${NOISE} ${storm ? STORM : ""} ${k.aurora ? AURORA : ""}
       float puff(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { vec2 g = floor(p), f = p - g; float m = 1.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 c = o + 0.15 + 0.7 * vec2(h21(g + o), h21(g + o + 37.0)) - f; m = min(m, dot(c, c)); } s += a * (1.0 - m); p = mat2(1.7, 1.1, -1.1, 1.7) * p + 4.1; a *= 0.47; } return s; }
       float heap(vec2 p){ float h = hp * (0.12 + 1.5 * smoothstep(0.42, 0.78, fbm(vec2(p.x * 1.9 + ha, 3.7)))); float u = p.y / h; return (1.0 - u * u) * 0.55 + 0.75 * (puff(vec2(p.x * 7.0, p.y * 9.0)) - 0.78) - 0.1; }
       void main(){ vec3 r = normalize(d); float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0);
         vec3 c = mix(low, top, pow(smoothstep(0.0, 0.75, y), 0.7));
         c += glow * gp * (0.55 * pow(mu, 6.0) + 0.7 * pow(mu, 40.0)) * (1.0 - 0.5 * y);
         if (st > 0.0) { vec2 q = vec2(atan(r.x, r.z) * 90.0, r.y * 120.0); float h = h21(floor(q)); vec2 f = fract(q) - 0.5; c += st * step(0.985, h) * smoothstep(0.22, 0.0, length(f)) * smoothstep(0.05, 0.4, y) * vec3(0.9, 0.95, 1.0); }
+        if (gal > 0.0) { // a band across the sky, thicker toward one end, with dark lanes in it and stars thick along it
+          vec3 pole = vec3(0.807, 0.489, 0.331); float off = dot(r, pole), lane = fbm(r.xy * 4.2 + r.z * 2.0), wide = 0.1 + 0.06 * fbm(r.xz * 2.0 + 5.0), o1 = (off + 0.05 * (lane - 0.5)) / wide, b = exp(-o1 * o1), rift = smoothstep(0.42, 0.66, fbm(r.xy * 7.0 + r.z * 3.0 + 9.0)) * exp(-off * off / 0.0056);
+          c += gal * smoothstep(0.03, 0.3, y) * b * (0.15 + 1.7 * lane * lane) * (1.0 - 0.85 * rift) * mix(vec3(0.045, 0.06, 0.13), vec3(0.15, 0.125, 0.16), lane);
+          vec2 q = vec2(atan(r.x, r.z) * 150.0, r.y * 190.0); float h = h21(floor(q) + 3.0); vec2 f = fract(q) - 0.5 - 0.3 * (vec2(h21(floor(q) + 9.0), h21(floor(q) + 17.0)) - 0.5); c += gal * step(0.955 - 0.05 * b, h) * smoothstep(0.24, 0.0, length(f)) * smoothstep(0.04, 0.3, y) * (0.25 + 0.75 * b) * 0.55 * vec3(0.95, 0.95, 1.0); }
         if (cl > 0.0) { vec2 q = r.xz / (r.y + 0.12); float n = fbm(q * 0.9 + 3.0), m = fbm(q * 0.9 + 3.0 + sd.xz * 0.12);
           float a = smoothstep(1.0 - cl, 1.0 - cl + 0.28, n) * smoothstep(0.0, 0.14, r.y);
           c = mix(c, mix(cs, cc, clamp(0.5 + 3.0 * (n - m) + 0.4 * pow(mu, 4.0), 0.0, 1.0)), a * 0.9); }
@@ -436,6 +452,7 @@ function skyMaterial(s: Stage, sunDir: THREE.Vector3, storm?: StormSky) {
             vec3 k = mix(cs, cc * 1.05, lit); k = mix(k, low, 0.55 * smoothstep(0.22, 0.0, r.y)); c = mix(c, k, a * 0.96); } }
         if (disc > 0.0) c += dc * 6.0 * smoothstep(cos(disc * 1.15 * 0.01745), cos(disc * 0.01745), dot(r, sd));
         ${storm ? "c = stormy(r, c);" : ""}
+        ${k.aurora ? "c += aurora(r);" : ""}
         gl_FragColor = vec4(c, 1.0); }`,
   });
 }
@@ -524,7 +541,7 @@ function running(m: THREE.ShaderMaterial, s: Stage, v: [number, number]) {
     float wave(vec2 p){ vec2 a = on(p, 1.0), b = on(p, 0.45), c = on(p, 0.12); return 0.5 * vn(a * vec2(0.55, 1.5)) + 0.32 * vn(b * vec2(1.5, 2.9) + 7.0) + 0.3 * vw * vn(c * vec2(1.1, 0.8) + 19.0) + 0.16 * vn(a * vec2(3.2, 6.5) + 3.0); }
     void main(){ if (vd < 0.0) discard; vec3 v = vP - eye; float L = length(v); v /= L; float fade = 1.0 / (1.0 + L * 0.025), e = 0.05 + 0.004 * L;
       float w0 = wave(vP.xz); vec2 g = vec2(wave(vP.xz + vec2(e, 0.0)) - w0, wave(vP.xz + vec2(0.0, e)) - w0) / e * rip * (0.45 + 1.2 * vw);
-      if (breeze > 0.0) { float gu = gustAt(vP.xz, windT); vec2 r = ruffled(vP.xz, gu) * breeze * (0.45 + 1.5 * gu); g += r * 2.2; w0 += 1.5 * dot(r, blow); } if (rings > 0.0) { vec2 r = ringed(vP.xz); g += r * 1.6; w0 += 0.5 * r.x; }
+      if (breeze > 0.0) { float gu = gustAt(vP.xz, windT); vec2 r = ruffled(vP.xz, gu) * breeze * (0.45 + 1.5 * gu) / (1.0 + 0.0009 * L * L); g += r * 2.2; w0 += 1.5 * dot(r, blow); } if (rings > 0.0) { vec2 r = ringed(vP.xz); g += r * 1.6; w0 += 0.5 * r.x; }
       vec4 p = rm * vec4(vP, 1.0); vec2 uv = p.xy / p.w * 0.5 + 0.5 + clamp(g, -1.5, 1.5) * vec2(0.035, 0.09) * (0.35 + fade);
       vec3 R = vec3(0.0); for (int i = -2; i <= 2; i++) R += 0.2 * texture2D(refl, clamp(uv + vec2(0.0, 0.012 * float(i) * (0.4 + fade)) * (0.6 + 0.8 * w0), 0.001, 0.999)).rgb; vec3 n = normalize(vec3(-g.x * 0.6, 1.0, -g.y * 0.6)); float fr = 0.05 + 0.8 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 4.0);
       float lit = gateAt(vP); vec3 light = amb + sunL * lit;
@@ -589,11 +606,15 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
     d.target.position.copy(centre);
     world.add(d, d.target);
   }
-  for (const l of s.lamps ?? []) {
+  const burning = (s.lamps ?? []).map((l) => {
     const p = new THREE.PointLight(lin(l.color), l.power, l.reach ?? 40, 2);
     p.position.set(...l.at);
     world.add(p);
-  }
+    return (t: number) => {
+      const b = l.by?.(t);
+      if (b) (p.intensity = b.power), b.at && p.position.set(...b.at);
+    };
+  });
   const pa = s.sun.patches;
   SKYLIGHT.clouds.value.set(pa?.size ?? 0, pa?.cover ?? 0, pa?.speed ?? 0, pa?.seed ?? 2.5);
   SKYLIGHT.clear.value.set(...(pa?.clear ?? [0, 0, 1]), pa?.clear ? 0.6 : 0);
@@ -662,6 +683,8 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
     AIR.gust.value = typeof s.film?.wind === "function" ? s.film.wind(now) : (s.film?.wind ?? 0);
     EYE.value.copy(cam.position);
     for (const l of live) l.tick?.(t, back, cam.position);
+    for (const b of burning) b(t);
+    if (s.sky.aurora) NORTH.auP.value = typeof s.sky.aurora.power === "number" ? s.sky.aurora.power : s.sky.aurora.power(t);
     const f = s.flash?.at(t) ?? 0;
     if (bolt) bolt.intensity = f * s.flash!.power;
     storm?.draw(renderer, t, f, s.flash?.inside?.(t));
@@ -671,7 +694,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   sky.frustumCulled = false;
   sky.renderOrder = -1;
   world.add(sky);
-  if (live.length || s.flash || storm) set(0, 1 / 30);
+  if (live.length || s.flash || storm || s.sky.aurora || burning.length) set(0, 1 / 30);
   const half = { type: THREE.HalfFloatType } as const,
     flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
     look = new THREE.Vector3(...s.camera.look),

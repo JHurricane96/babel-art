@@ -37,6 +37,8 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   which clip it is passing into. `oryx`, `cat`, `egret`; `scenes/beasts.ts` (`--view=cat` or `oryx`) shows them.
 - **Trees that live:** `dressed(parts, { seed, dist })` (`trees.ts`) lays leaves over a painted tree, and `s.add(m, { ..., tree: { moss: 0.8 } })` makes all of it sway
   from its foot and gives its bark ridges and moss. `bush` for undergrowth.
+- **Night:** `night.ts` (`fire`, `fireflies`, `veil`, `lightRings`, `halos`), `sky.aurora`, `sky.galaxy`, `lamps` with `by` (they move and flicker). A beast with `glow` is made of light,
+  and `fade` breaks it up. In shaders keep `pow` from numbers under 0: on the card that burns white.
 - `leaves.ts`: `falling` (leaves that come down for ever; `blown` is the wind summed over time) and `litter` (those that lie).
 - `water.breeze` (about 1) and `water.rings` (about 0.3): no water should be quite still.
 - `flock.ts`: `flock` (hundreds of birds along a way made with `along`) and `lifted` (leaves that go up as something passes). `film.wind` may change by the second.
@@ -45,7 +47,7 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
 - `recipes/`: what each film needs of the land, for the simulator, and a count of the places.
 - `scenes/real.ts`: a day's real land from the generator, painted, with the storm scene's things placed by rule
   (`--view=YYYYMMDD:X:Z:AZ`); `../views.ts` finds places to try.
-- `storm.ts`: a thunderstorm as a lit body of cloud (`sky.storm`), with `flash` for lightning. `sun.patches` lets the sun through in moving
+- `storm.ts`: a thunderstorm as a lit body of cloud (`sky.storm`; `loose: 1` where it is seen from any side, or its lesser towers show straight joins), with `flash` for lightning. `sun.patches` lets the sun through in moving
   patches. `scenes/storm.ts` uses all of these; `scenes/storm-sky.ts` is its sky alone.
 - **Films:** a scene says how its camera goes in `film`, and builds what moves by itself in `moving(s, t)`
   (walkers, water, birds), apart from `build`, which is made once. Leaves and grass blow by the `wind`

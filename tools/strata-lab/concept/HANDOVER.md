@@ -46,7 +46,7 @@ Ask nothing before you start; show, then ask. In the lead's order, the owner's w
 1. **A hunt at a river:** made (`scenes/river-hunt.ts`), with the owner.
 2. **The flat forest, painted:** made (`scenes/bird-river.ts`); the birds "are great", the wood refined after their word, with the owner. `scenes/one-wood.ts` holds the four older answers, still
    without motion.
-3. **Night:** a camp, fireflies or aurora, water.
+3. **Night:** made twice (`scenes/night-lake.ts`: a herd of northern light, and fireflies), with the owner.
 4. Then desert canyon, coast, snow, jungle, ruins, and the village and the street again in the painted style, moving.
 
 ## With every film, a recipe

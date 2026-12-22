@@ -27,8 +27,14 @@ export function along(way: Way, n = 1024) {
   return { long, at, table: Array.from({ length: n }, (_, i) => at((i / (n - 1)) * long)) };
 }
 
+/** For a page that walks: `from` is added to every place (its origin moves; metres), and `lit` puts the page's own sun on things. A flock's
+ * `sent` (metres added to `head`) can be set as the page goes on, to send the same birds along the same way again. */
+interface Elsewhere {
+  from?: { value: THREE.Vector3 };
+  lit?: Parameters<typeof flowing>[1]["lit"];
+}
 /** `n` birds strung out over `span` metres, the first of them `head` metres along the way at 0 s, at `speed` metres a second. */
-export function flock(o: { way: ReturnType<typeof along>; n: number; span: number; head: number; speed: number; size: number; back: string; belly: string; floor: number; seed?: number }): Live {
+export function flock(o: { way: ReturnType<typeof along>; n: number; span: number; head: number; speed: number; size: number; back: string; belly: string; floor: number; seed?: number; sent?: { value: number } } & Elsewhere): Live {
   const R = rng(o.seed ?? 5), N = o.way.table.length,
     tex = new THREE.DataTexture(Float32Array.from(o.way.table.flatMap((q) => [...q.p, q.w])), N, 1, THREE.RGBAFormat, THREE.FloatType),
     pos: number[] = [], part: number[] = [], idx: number[] = [],
@@ -58,15 +64,16 @@ export function flock(o: { way: ReturnType<typeof along>; n: number; span: numbe
     mesh = flowing(g, {
       smear: 0.8,
       leafy: "0.9",
-      uniforms: { wayT: { value: tex } },
-      decl: `attribute vec4 who; attribute vec2 wing; uniform highp sampler2D wayT; varying float vBack;
+      lit: o.lit,
+      uniforms: { wayT: { value: tex }, sent: o.sent ?? { value: 0 }, from: o.from ?? { value: new THREE.Vector3() } },
+      decl: `attribute vec4 who; attribute vec2 wing; uniform highp sampler2D wayT; uniform float sent; uniform vec3 from; varying float vBack;
         vec4 wayAt(float s){ float u = clamp(s / ${o.way.long.toFixed(3)}, 0.0, 1.0) * ${(N - 1).toFixed(1)}; int i = int(u); return mix(texelFetch(wayT, ivec2(i, 0), 0), texelFetch(wayT, ivec2(min(i + 1, ${N - 1}), 0), 0), fract(u)); }
-        float alongAt(float T){ return who.x + ${o.speed.toFixed(3)} * T + 0.9 * sin(T * 0.8 + who.w * 40.0); }
+        float alongAt(float T){ return who.x + sent + ${o.speed.toFixed(3)} * T + 0.9 * sin(T * 0.8 + who.w * 40.0); }
         // the flock is a band more than a tube: it twists as it goes, swells and is drawn in, and waves run down it
         vec3 birdAt(float T){ float s = alongAt(T); vec4 w = wayAt(s); vec3 t = normalize(wayAt(s + 1.0).xyz - wayAt(s - 1.0).xyz + vec3(0.0, 0.0, 1e-5)), r = normalize(cross(t, vec3(0.0, 1.0, 0.0))), u = cross(r, t);
           float an = who.z * 6.2832 + 0.35 * sin(T * 1.3 + who.w * 60.0), tw = s * 0.075 + 0.7 * sin(T * 0.6 + s * 0.03), rad = sqrt(who.y) * w.w * (0.55 + 0.9 * vn3(vec3(s * 0.16 - T * 0.5, floor(who.z * 3.0) * 7.0, T * 0.2)));
           vec2 c = vec2(cos(an) * 1.35, sin(an) * 0.42) * rad; c = mat2(cos(tw), sin(tw), -sin(tw), cos(tw)) * c; c.y += 0.45 * w.w * sin(s * 0.32 - T * 2.6);
-          vec3 p = w.xyz + r * c.x + u * c.y + 0.22 * vec3(sin(T * 3.7 + who.w * 51.0), sin(T * 4.3 + who.w * 77.0), sin(T * 3.1 + who.w * 93.0)); p.y = max(p.y, ${o.floor.toFixed(2)} + 0.7 * who.y); return p; }
+          vec3 p = w.xyz + r * c.x + u * c.y + 0.22 * vec3(sin(T * 3.7 + who.w * 51.0), sin(T * 4.3 + who.w * 77.0), sin(T * 3.1 + who.w * 93.0)); p.y = max(p.y, ${o.floor.toFixed(2)} + 0.7 * who.y); return p + from; }
         void whole(float T, vec3 q, out vec3 p, out vec3 n){ float s = alongAt(T), live = smoothstep(0.0, 3.0, s) * smoothstep(${o.way.long.toFixed(2)}, ${(o.way.long - 3).toFixed(2)}, s); vec3 c = birdAt(T), f = normalize(birdAt(T + 0.05) - c + vec3(1e-5, 0.0, 0.0));
           // they bank together, so that pale and dark run down the flock
           float roll = 1.0 * sin(s * 0.27 - T * 3.4 + who.w * 1.6) + 0.5 * sin(s * 0.11 + T * 1.7); vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0))), u = cross(r, f); vec3 r2 = r * cos(roll) + u * sin(roll), u2 = cross(r2, f);
