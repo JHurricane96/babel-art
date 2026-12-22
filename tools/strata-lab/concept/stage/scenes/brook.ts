@@ -92,7 +92,7 @@ const foxAt = (_i: number, t: number): Now => {
 };
 
 // ---- The fish: out of the pool at the foot of the step, and over it, or not.
-const LEAPS = ([[0.9, -0.9, 1, 0], [2.9, 0.3, 0, 1], [4.0, -1.5, 1, 2], [6.0, -0.2, 1, 3], [9.4, -1.1, 0, 0], [10.7, 0.2, 1, 1], [12.1, -0.8, 1, 2], [13.6, 0.5, 0, 3], [14.7, -0.5, 1, 0], [16.2, -1.3, 1, 1]] as const).map(([t, x, over, who]) => { const go = who % 2 ? 1 : -1, from: V3 = [x * 0.7 - 0.85 * go + mid(-10), -0.1, -10.05], to: V3 = over ? [x * 0.7 + 0.8 * go + mid(-12.3), UP + 0.02, -12.35] : [x * 0.7 + 0.6 * go + mid(-10), 0, -10.7], T = over ? 0.92 : 0.7, up = (to[1] - from[1]) / T + 4.9 * T; return { t, from, to, T, up, who }; });
+const LEAPS = ([[0.9, -0.9, 1, 0], [2.9, 0.3, 0, 1], [4.0, -1.5, 1, 2], [6.0, -0.2, 1, 3], [9.4, -1.1, 0, 0], [10.7, 0.2, 1, 1], [12.1, -0.8, 1, 2], [13.6, 0.5, 0, 3], [14.7, -0.5, 1, 0], [16.2, -1.3, 1, 1]] as const).map(([t, x, over, who]) => { const go = who % 2 ? 1 : -1, from: V3 = [x * 0.7 - 0.85 * go + mid(-10), -0.1, -10.05], to: V3 = over ? [x * 0.7 + 0.8 * go + mid(-12.3), UP + 0.02, -12.35] : [x * 0.7 + 0.6 * go + mid(-10), 0, -10.7], T = over ? 1.06 : 0.86, up = (to[1] - from[1]) / T + 4.9 * T; return { t, from, to, T, up, who }; });
 const fishAt = (i: number, t: number): Now => {
   const l = LEAPS.find((q) => q.who === i && t >= q.t - 0.25 && t <= q.t + q.T + 0.25);
   if (!l) return { p: [0, -3, 0], go: [1, 0, 0], clip: 0, u: 0, gone: true };
@@ -117,9 +117,9 @@ const bells = (x: number, z: number) => smooth(0.5, 0.64, n01(x / 5.5, z / 4.2, 
 
 function flows(s: Cast) {
   const R = rng(5), tufts: Tuft[] = [], flowers: Tuft[] = [];
-  for (let i = 0; i < 90000 && tufts.length < 7000; i++) {
+  for (let i = 0; i < 90000 && tufts.length < 11000; i++) {
     const a = lerp(-0.95, 0.95, R()), r = Math.sqrt(lerp(4, 40 * 40, R() ** 1.5)), x = Math.sin(a) * r, z = 2.6 - Math.cos(a) * r, h = s.ground(x, z), d = Math.abs(x - mid(z)) - half(z);
-    if (d < 0.25 || n01(x / 3.5, z / 3.5, 14) < 0.4 || RABBITS.some((q) => Math.hypot(q.x - x, q.z - z) < 1.0 && R() < 0.85)) continue;
+    if (d < 0.25 || n01(x / 3.5, z / 3.5, 14) < 0.28 || RABBITS.some((q) => Math.hypot(q.x - x, q.z - z) < 1.0 && R() < 0.85)) continue;
     const c = tone(mix(TURF, hex("#93a04c"), 0.6 * R()), 0.8 + 0.5 * R()), k = bells(x, z);
     tufts.push({ p: [x, h, z], slope: [0, 0], h: 0.2 * (0.5 + 1.0 * n01(x / 3, z / 3, 16)) * (d < 0.9 ? 1.7 : 1), c: c.map((v) => v ** 2.2) as V3, plume: 0 });
     if (k > 0.3 && R() < k) flowers.push({ p: [x, h, z], slope: [0, 0], h: 0.3 * (0.8 + 0.5 * R()), c: tone(mix(hex("#5a62b8"), hex("#7a70c8"), R()), 0.85 + 0.35 * R()).map((v) => v ** 2.2) as V3, plume: 0 });
@@ -129,7 +129,7 @@ function flows(s: Cast) {
   // a kingfisher, down the brook, under the fallen tree and by us: blue, and gone
   const dart = along([{ p: [1.4, 2.2, -34], w: 0.02 }, { p: [0.4, 1.75, -24], w: 0.02 }, { p: [-0.6, 1.62, -16], w: 0.02 }, { p: [-0.9, 1.5, -11], w: 0.02 }, { p: [-1.4, 0.95, -6.5], w: 0.02 }, { p: [-3.4, 1.1, -2.6], w: 0.02 }, { p: [-8, 1.9, 1], w: 0.02 }]);
   return [
-    flock({ way: dart, n: 1, span: 0.01, head: -11 * 5.0, speed: 11, size: 0.42, back: "#2f8fc4", belly: "#d08a4a", floor: 0 }),
+    flock({ way: dart, n: 1, span: 0.01, head: -11 * 5.0, speed: 11, size: 0.42, back: "#2c7ca8", belly: "#d08a4a", floor: 0 }),
     grasses(tufts, { blades: 9, seg: 3, wide: 0.24, seed: 1, thick: 0.01, shadow: false }),
     grasses(flowers, { blades: 6, seg: 3, wide: 0.2, seed: 2, thick: 0.026, shadow: false }),
     falling({ from: hung, size: 0.055, rest: { at: [-30, -50], side: 60, ground: (x, z) => Math.max(s.ground(x, z), Math.abs(x - mid(z)) < half(z) ? LEVEL(z) : -9) }, blown: (t) => 0.4 * t, until: 20 }),
@@ -137,22 +137,22 @@ function flows(s: Cast) {
     beasts({ clips: WILD, make: squirrel(2), tints: ["#ffffff"], sizes: [SIZES.squirrel], at: squirrelAt, front: 0.55, rear: -1.4, middle: 0.5, head: 0.55 }),
     beasts({ clips: WILD, make: hind(2), tints: ["#ffffff", "#f0dcc4"], sizes: DEER.map((d) => d.size), at: deerAt }),
     beasts({ clips: WILD, make: fox(2), tints: ["#ffffff"], sizes: [SIZES.fox], at: foxAt, front: 0.6, rear: -1.2, middle: 0.8, head: 0.7 }),
-    beasts({ clips: FISH, make: fish(2), tints: ["#ffffff", "#e8d8d0", "#ffffff", "#dcd8d0"], sizes: [0.92, 0.8, 0.86, 0.76], at: fishAt, front: 0.5, rear: -0.6, middle: 0.01, head: 0.2, swing: 0 }),
+    beasts({ clips: FISH, make: fish(2), tints: ["#ffffff", "#e8d8d0", "#ffffff", "#dcd8d0"], smear: 0.4, sizes: [1.3, 1.12, 1.22, 1.06], at: fishAt, front: 0.5, rear: -0.6, middle: 0.01, head: 0.2, swing: 0 }),
     // the step: one broad sheet and two threads beside it, and what they throw up
-    fall({ top: [mid(STEP) - 0.2, UP + 0.03, STEP + 0.25], foot: [mid(STEP) - 0.2, 0, STEP + 0.85], wide: 2.6, along: [1, 0], strands: 22, colour: "#f2f8f6", deep: "#8fb8b0", seed: 3, out: 0.35 }),
-    fall({ top: [mid(STEP) + 1.75, UP + 0.02, STEP + 0.2], foot: [mid(STEP) + 1.8, 0, STEP + 0.6], wide: 0.5, along: [1, 0], strands: 6, colour: "#f2f8f6", deep: "#9cc0b8", seed: 5, out: 0.25 }),
+    fall({ top: [mid(STEP) - 0.2, UP + 0.03, STEP + 0.25], foot: [mid(STEP) - 0.2, 0, STEP + 0.85], wide: 2.6, along: [1, 0], strands: 26, colour: "#fbfffc", deep: "#7fa8a0", seed: 3, out: 0.35, lift: 1.7 }),
+    fall({ top: [mid(STEP) + 1.75, UP + 0.02, STEP + 0.2], foot: [mid(STEP) + 1.8, 0, STEP + 0.6], wide: 0.5, along: [1, 0], strands: 6, colour: "#f2f8f6", deep: "#8cb4aa", seed: 5, out: 0.25, lift: 1.7 }),
     spray({ hits: HITS, each: 40, most: 6000, colour: "#c4d4d2", size: 0.62 }),
     wakes({ hits: [...HITS, ...Array.from({ length: 60 }, (_, i): Hit => ({ at: [mid(STEP) + 2.4 * (((i * 0.618) % 1) - 0.5), 0, STEP + 1.0], t: i * 0.36 - 2, go: [0, 0], hard: 0.45 }))], most: 400, colour: "#c2d4cc", v: [0.02, 0.4] }),
-    mist({ from: [-0.9, 0, 0.9].map((x) => ({ at: [mid(STEP) + x, 0.25, STEP + 0.9] as V3, every: 0.5, size: 0.9, rise: 0.5, strength: 0.2 })), dark: "#8fa89c", bright: "#e8eee0", light: () => 0.6, life: 2.4 }),
+    mist({ from: [-0.9, 0, 0.9].map((x) => ({ at: [mid(STEP) + x, 0.25, STEP + 0.9] as V3, every: 0.5, size: 0.9, rise: 0.4, strength: 0.09 })), dark: "#8fa89c", bright: "#e8eee0", light: () => 0.6, life: 2.4 }),
   ];
 }
 
 const scene: Stage = {
   name: "By the brook",
   camera: { ...camera(0), fov: 46 },
-  sun: { ...SUN, color: "#fff2c4", power: 7.4, reach: 30, centre: [0, 0, -13], gates: { rest: 0.05, above: [6.5, 13], at: [[4.9, -7.2, 2.6, 3.4, 10, 1.0], [-0.9, -10.6, 2.6, 2.2, 0, 0.9], [-6.6, -6.6, 2.4, 1.7, 0, 0.8], [12.8, -18.4, 4.2, 2.8, -10, 1.2], [6.5, -33, 7, 5, 0, 2], [-15, -36, 6, 5, 0, 2]] } },
+  sun: { ...SUN, color: "#fff2c4", power: 7.4, reach: 30, centre: [0, 0, -13], gates: { rest: 0.05, above: [6.5, 13], at: [[4.9, -7.2, 2.6, 3.4, 10, 1.0], [-0.9, -10.6, 2.6, 2.2, 0, 0.9], [-6.6, -6.6, 2.4, 1.7, 0, 0.8], [12.8, -18.4, 4.2, 2.8, -10, 1.2], [-2, -34, 13, 5, 0, 2]] } },
   sky: { top: "#8cbcd4", low: "#eef4e0", glow: "#fff8d8", glowPower: 0.5 },
-  ambient: { sky: "#a4c4c4", ground: "#5c6e3e", power: 1.55 },
+  ambient: { sky: "#a4c4c4", ground: "#5c6e3e", power: 1.8 },
   air: { color: "#a8c49a", glow: "#f0f0b4", density: 0.009, base: 0, fall: 40, start: 10, sky: 0.02, shafts: 0.026, spread: 0.3, skyLit: 0 },
   water: { level: 0, at: (_x, z) => LEVEL(z), shallow: "#6f8262", deep: "#2c4a40", ripple: 0.55, size: 62, foam: 0.75, breeze: 0.5, rings: 0.18, river: { v: [0.06, 0.55], white: (x, z) => clamp(0.8 * Math.exp(-(((z - STEP - 1.1) / 1.0) ** 2)) + 0.35 * smooth(-13.4, -11.8, z) * (z < STEP ? 1 : 0) + 0.12 * n01(x / 2, z / 2, 33)) } },
   ground: { y, far: 260, grain: 0.9, fine: [6, 40, 0.12],
@@ -170,19 +170,21 @@ const scene: Stage = {
   build(s) {
     const R = rng(3);
     // (the crowns that hang into the picture are dressed with sprays: their own leaves are too large so near)
-    const own = (t: (typeof TREES)[number]) => { const far = Math.hypot(t.x, t.z), parts = [MODELS[`painted-${t.kind}`](t.seed, { h: t.h, detail: far < 42 ? 2 : far < 90 ? 1 : 0 })].flat().map((m) => dyed(m, FRESH[t.kind])); return far < 19 ? dressed(parts, { seed: t.seed + 1, dist: far, spice: ["#dfe08a"], ivy: t.kind === "beech" ? 0.4 : 0 }) : parts; };
+    const own = (t: (typeof TREES)[number]) => { const far = Math.hypot(t.x, t.z), parts = [MODELS[`painted-${t.kind}`](t.seed, { h: t.h, detail: far < 62 ? 2 : 1 })].flat().map((m) => dyed(m, FRESH[t.kind])); return far < 19 ? dressed(parts, { seed: t.seed + 1, dist: far, spice: ["#dfe08a"], ivy: t.kind === "beech" ? 0.4 : 0 }) : parts; };
     for (const t of TREES) for (const m of own(t)) s.add(m, { at: [t.x, y(t.x, t.z) - 0.15, t.z], shadow: m.kind !== "foliage", tree: { moss: t.kind === "birch" ? 0.3 : 0.9 }, tag: "trees" });
     // the fallen tree, mossy above, with a few stubs
     const m = new Mesh("bark"), N = 16, bark = hex("#5e5242");
     tube(m, { p: Array.from({ length: N + 1 }, (_, i) => { const u = lerp(-0.07, 1.09, i / N), p = onLog(u); return [p[0], p[1] - lerp(0.36, 0.27, clamp(u)), p[2]] as V3; }), r: Array.from({ length: N + 1 }, (_, i) => lerp(0.38, 0.28, i / N)), w: Array(N + 1).fill(0) }, 14, (i, k) => tone(bark, 0.75 + 0.5 * n01(i * 0.8, k * 0.9, 51)), { capStart: true });
-    for (const [u, a, L] of [[0.22, 1.1, 0.9], [0.55, 2.0, 0.6], [0.8, 0.9, 0.8]]) { const p = onLog(u); tube(m, { p: [[p[0], p[1] - 0.2, p[2]], [p[0] + 0.25 * L, p[1] + 0.7 * L * Math.sin(a), p[2] + L * Math.cos(a)]], r: [0.09, 0.03], w: [0, 0] }, 7, () => tone(bark, 0.9)); }
+    for (const [u, a, L] of [[0.22, 1.1, 0.9], [0.55, 2.0, 0.6], [0.8, 0.9, 0.8]]) { const p = onLog(u); tube(m, { p: [[p[0], p[1] - 0.2, p[2]], [p[0] + 0.2 * L, p[1] + 0.32 * L * Math.sin(a), p[2] + 0.6 * L * Math.cos(a)]], r: [0.1, 0.06], w: [0, 0] }, 7, () => tone(bark, 0.9)); }
     s.add(m.done(), { at: [0, 0, 0], tag: "log" });
     // moss and small plants along its back
     const moss = new Mesh("foliage", true);
     for (let i = 0; i < 520; i++) { const u = R(), p = onLog(u), a = (R() - 0.5) * 2.1, r = lerp(0.36, 0.27, u); leaf(moss, [p[0] + (R() - 0.5) * 0.3, p[1] - r + r * Math.cos(a) + 0.01, p[2] + r * Math.sin(a)], norm([0, Math.cos(a), Math.sin(a)]), norm([0, Math.cos(a) + 0.4, Math.sin(a)]), 0.09 + 0.08 * R(), tone(hex("#6e8a3a"), 0.7 + 0.6 * R()), 0.9, R); }
     s.add(moss.done(), { tag: "log" });
     // stones of the step, in the pool and along it
-    for (const [n, x, z, k, up] of [["slab-limestone", mid(STEP) + 2.7, -11.7, 0.85, 0.35], ["slab-limestone", mid(STEP) - 2.5, -11.6, 0.8, 0.3], ["stone-limestone", mid(STEP) + 1.25, -11.2, 1.2, 0.0], ["boulder-limestone", -2.9, -3.2, 0.5, 0], ["slab-limestone", 3.1, -2.6, 0.7, 0], ["boulder-limestone", 2.6, -7.8, 0.6, 0], ["stone-limestone", -2.6, -2.4, 1.0, 0], ["rubble-limestone", -4.6, -9.6, 0.8, 0]] as const) s.add([MODELS[`painted-${n}`](Math.round(x * 7 + 300), { detail: 2 })].flat(), { at: [x, Math.max(y(x, z), -0.25) - 0.08 + up, z], scale: k, turn: R() * 360, tint: "#b4c0a0", tag: "rocks" });
+    for (const [n, x, z, k, up] of [["boulder-limestone", mid(STEP) + 3.0, -11.5, 0.8, 0.1], ["boulder-limestone", mid(STEP) - 2.7, -11.5, 0.72, 0.1], ["stone-limestone", mid(STEP) + 1.25, -11.2, 1.2, 0.0], ["boulder-limestone", -2.9, -3.2, 0.5, 0], ["slab-limestone", 3.1, -2.6, 0.7, 0], ["boulder-limestone", 2.6, -7.8, 0.6, 0], ["stone-limestone", -2.6, -2.4, 1.0, 0], ["rubble-limestone", -4.6, -9.6, 0.8, 0]] as const) s.add([MODELS[`painted-${n}`](Math.round(x * 7 + 300), { detail: 2 })].flat(), { at: [x, Math.max(y(x, z), -0.25) - 0.08 + up, z], scale: k, turn: R() * 360, tint: "#b4c0a0", tag: "rocks" });
+    // ferns where they frame it: under the beech, by the fallen tree, on the empty slope
+    for (const [i, [x, z, k]] of [[6.0, -12.3, 1.1], [9.9, -13.4, 1.25], [11.2, -10.2, 1.1], [8.4, -16.6, 1.0], [-5.6, -10.9, 1.1], [-6.9, -12.4, 1.3], [-4.6, -15.4, 1.0], [3.7, -13.0, 0.9], [10.2, -7.6, 1.0], [-7.8, -9.9, 0.9]].entries()) for (const q of [MODELS["painted-fern"](i + 40, { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.05, z], scale: k, turn: 137 * i, tag: "under" });
     for (let i = 0, n = 0; i < 6000 && n < 46; i++) {
       const x = lerp(-20, 20, R()), z = lerp(-4, -42, R()), d = Math.abs(x - mid(z)) - half(z);
       if (d < 0.7 || inWay(x, z) || n01(x / 5, z / 5, 61) < 0.52 || RABBITS.some((q) => Math.hypot(q.x - x, q.z - z) < 1.6) || Math.hypot(x - HOLE[0], z - HOLE[1]) < 1.3 || (x < -4 && z > -9.4 && z < -5.4) || DEER.some((q) => Math.hypot(q.at[0] - x, q.at[1] - z) < 2.4)) continue;
