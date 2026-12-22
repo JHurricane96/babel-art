@@ -37,6 +37,8 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   which clip it is passing into. `oryx`, `cat`, `egret`; `scenes/beasts.ts` (`--view=cat` or `oryx`) shows them.
 - **Trees that live:** `dressed(parts, { seed, dist })` (`trees.ts`) lays leaves over a painted tree, and `s.add(m, { ..., tree: { moss: 0.8 } })` makes all of it sway
   from its foot and gives its bark ridges and moss. `bush` for undergrowth.
+- **Night:** `night.ts` (`fire`, `fireflies`, `veil`, `lightRings`, `halos`), `sky.aurora`, `sky.galaxy`, `lamps` with `by` (they move and flicker). A beast with `glow` is made of light,
+  and `fade` breaks it up. In shaders keep `pow` from numbers under 0: on the card that burns white.
 - `leaves.ts`: `falling` (leaves that come down for ever; `blown` is the wind summed over time) and `litter` (those that lie).
 - `water.breeze` (about 1) and `water.rings` (about 0.3): no water should be quite still.
 - `flock.ts`: `flock` (hundreds of birds along a way made with `along`) and `lifted` (leaves that go up as something passes). `film.wind` may change by the second.

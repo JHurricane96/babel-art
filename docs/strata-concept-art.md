@@ -336,6 +336,21 @@ Live, the storm with both draws at 52 frames a second on four screens (56 with t
 **Decided (2026-12-22), the second of the two:** "The 'wet' variants (I assume these are deform + smear) are what I had in mind. I'd like to use these
 for all animations where applicable going forward." So it is on by default for painted films, and it is the look of all that moves.
 
+## Night by the lake, twice (2026-12-22)
+
+`scenes/night-lake.ts`. Offered a herd of northern light or fireflies, the owner: "Let's do both. They're the same setting, and it'll help to have both." One camp on
+a point of land in a mountain lake, 18 s each, both with the owner, no word yet:
+
+- **`--view=herd`:** something falls out of the northern lights, lands on the lake, and is a herd of stags made of light. They gallop past behind the camp and climb
+  back into the sky. The chosen smear suits them: they are drawn out into the light they are made of.
+- **`--view=fireflies`:** the Milky Way, fireflies that wake a few at a time, and a slow wave of light that runs through all of them.
+
+New for them: `night.ts` (fire, fireflies, a veil of light along a way, rings of light), `sky.aurora` and `sky.galaxy`, lamps that move and flicker (`lamps.by`), beasts made of light and
+beasts that fade (`beasts`, `glow` and `Now.fade`), and a stag. Weak: the herd is small for its first five seconds and bunches as it climbs; little happens among the
+fireflies but the wave; the mountains look like folded cloth. Learned: big soft lights crowd a picture at once, small ones do not; and film on the card before showing,
+since a sum that goes wrong only there (a power of a number just under 0) burnt a white bar into the water that no still from here showed.
+[The recipe](../tools/strata-lab/concept/stage/recipes/night-lake.md).
+
 ## The flat forest, painted: a river of birds (2026-12-22)
 
 `scenes/bird-river.ts`, 17 s. The place that failed, in the style that was chosen: a level autumn wood of few, different trees, a still pool, sun

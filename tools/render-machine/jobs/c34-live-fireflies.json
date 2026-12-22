@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/concept/stage/live.mjs", "tools/strata-lab/concept/stage/scenes/night-lake.ts", "--looks=paint", "--view=fireflies", "--deform=0.85", "--smear=1"], "minutes": 20, "env": {"VISTA_GL": "egl"}}
