@@ -47,7 +47,7 @@ function arch(a: V3, b: V3, up: number, r0: number, r1: number) {
   const m = new Mesh("solid", true), N = 46, S = 22, rows: number[][] = [], at = (t: number): V3 => { const k = Math.sin(Math.PI * t) ** 0.56; return [lerp(a[0], b[0], t) + 0.5 * Math.sin(t * 7), lerp(a[1], b[1], t) + up * k, lerp(a[2], b[2], t) + 1.4 * Math.sin(t * 5)]; };
   for (let i = 0; i <= N; i++) {
     const t = i / N, p = at(t), d = norm(sub(at(Math.min(1, t + 0.01)), at(Math.max(0, t - 0.01)))), side: V3 = norm([-d[2], 0, d[0]]), o: V3 = [side[1] * d[2] - side[2] * d[1], side[2] * d[0] - side[0] * d[2], side[0] * d[1] - side[1] * d[0]], r = lerp(r0, r1, Math.sin(Math.PI * t) ** 0.8);
-    rows.push(Array.from({ length: S }, (_, k) => { const w = (k / S) * TAU, q = r * (0.82 + 0.42 * n01(i * 0.32 + 3, Math.cos(w) * 1.6 + Math.sin(w) * 2.3 + 9, 12)), v: V3 = [p[0] + (side[0] * Math.cos(w) * 1.15 + o[0] * Math.sin(w)) * q, p[1] + (side[1] * Math.cos(w) * 1.15 + o[1] * Math.sin(w)) * q, p[2] + (side[2] * Math.cos(w) * 1.15 + o[2] * Math.sin(w)) * q]; return m.v(v, band(...v), norm([side[0] * Math.cos(w) + o[0] * Math.sin(w), side[1] * Math.cos(w) + o[1] * Math.sin(w), side[2] * Math.cos(w) + o[2] * Math.sin(w)])); }));
+    rows.push(Array.from({ length: S }, (_, k) => { const w = (k / S) * TAU, q = r * (0.88 + 0.3 * n01(i * 0.12 + 3, Math.cos(w) * 1.2 + Math.sin(w) * 1.7 + 9, 12)), v: V3 = [p[0] + (side[0] * Math.cos(w) * 1.15 + o[0] * Math.sin(w)) * q, p[1] + (side[1] * Math.cos(w) * 1.15 + o[1] * Math.sin(w)) * q, p[2] + (side[2] * Math.cos(w) * 1.15 + o[2] * Math.sin(w)) * q]; return m.v(v, band(...v), norm([side[0] * Math.cos(w) + o[0] * Math.sin(w), side[1] * Math.cos(w) + o[1] * Math.sin(w), side[2] * Math.cos(w) + o[2] * Math.sin(w)])); }));
   }
   for (let i = 0; i < N; i++) for (let k = 0; k < S; k++) m.quad(rows[i][k], rows[i + 1][k], rows[i + 1][(k + 1) % S], rows[i][(k + 1) % S]);
   return m.done();
@@ -148,7 +148,7 @@ function flows(s: Cast) {
 const scene: Stage = {
   name: "The dry canyon",
   camera: { ...camera(0), fov: 47 },
-  sun: { az: 128, el: 47, color: "#fff0d6", power: 4.7, reach: 44, centre: [2, 6, -22] },
+  sun: { az: 128, el: 47, color: "#fff0d6", power: 4.7, reach: 54, centre: [4, 8, -30] },
   sky: { top: "#2c6cae", low: "#bfd6dc", glow: "#fff4dc", glowPower: 0.25, clouds: 0.26, cloudColor: "#ffffff", cloudShade: "#cfdbe4" },
   ambient: { sky: "#8fa9de", ground: "#c08a6c", power: 2.1 },
   air: { color: "#dcc4b4", glow: "#f6e4c8", density: 0.0025, base: 0, fall: 90, start: 16, sky: 0.05 },

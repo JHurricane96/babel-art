@@ -150,7 +150,7 @@ function flows(s: Cast) {
 const scene: Stage = {
   name: "By the brook",
   camera: { ...camera(0), fov: 46 },
-  sun: { ...SUN, color: "#fff2c4", power: 7.4, reach: 30, centre: [0, 0, -13], gates: { rest: 0.05, above: [6.5, 13], at: [[4.9, -7.2, 2.6, 3.4, 10, 1.0], [-0.9, -10.6, 2.6, 2.2, 0, 0.9], [-6.6, -6.6, 2.4, 1.7, 0, 0.8], [12.8, -18.4, 4.2, 2.8, -10, 1.2], [-2, -34, 13, 5, 0, 2]] } },
+  sun: { ...SUN, color: "#fff2c4", power: 7.4, reach: 30, centre: [0, 0, -13], gates: { rest: 0.05, above: [6.5, 13], at: [[4.9, -7.2, 2.6, 3.4, 10, 1.0], [-0.9, -10.6, 2.6, 2.2, 0, 0.9], [-6.6, -6.6, 2.4, 1.7, 0, 0.8], [9.4, -20.7, 3.8, 2.6, -10, 1.0], [-3.0, -15.8, 3.6, 0.9, 0, 0.7], [-2, -34, 13, 5, 0, 2]] } },
   sky: { top: "#8cbcd4", low: "#eef4e0", glow: "#fff8d8", glowPower: 0.5 },
   ambient: { sky: "#a4c4c4", ground: "#5c6e3e", power: 1.8 },
   air: { color: "#a8c49a", glow: "#f0f0b4", density: 0.009, base: 0, fall: 40, start: 10, sky: 0.02, shafts: 0.026, spread: 0.3, skyLit: 0 },
@@ -184,7 +184,7 @@ const scene: Stage = {
     // stones of the step, in the pool and along it
     for (const [n, x, z, k, up] of [["boulder-limestone", mid(STEP) + 3.0, -11.5, 0.8, 0.1], ["boulder-limestone", mid(STEP) - 2.7, -11.5, 0.72, 0.1], ["stone-limestone", mid(STEP) + 1.25, -11.2, 1.2, 0.0], ["boulder-limestone", -2.9, -3.2, 0.5, 0], ["slab-limestone", 3.1, -2.6, 0.7, 0], ["boulder-limestone", 2.6, -7.8, 0.6, 0], ["stone-limestone", -2.6, -2.4, 1.0, 0], ["rubble-limestone", -4.6, -9.6, 0.8, 0]] as const) s.add([MODELS[`painted-${n}`](Math.round(x * 7 + 300), { detail: 2 })].flat(), { at: [x, Math.max(y(x, z), -0.25) - 0.08 + up, z], scale: k, turn: R() * 360, tint: "#b4c0a0", tag: "rocks" });
     // ferns where they frame it: under the beech, by the fallen tree, on the empty slope
-    for (const [i, [x, z, k]] of [[6.0, -12.3, 1.1], [9.9, -13.4, 1.25], [11.2, -10.2, 1.1], [8.4, -16.6, 1.0], [-5.6, -10.9, 1.1], [-6.9, -12.4, 1.3], [-4.6, -15.4, 1.0], [3.7, -13.0, 0.9], [10.2, -7.6, 1.0], [-7.8, -9.9, 0.9]].entries()) for (const q of [MODELS["painted-fern"](i + 40, { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.05, z], scale: k, turn: 137 * i, tag: "under" });
+    for (const [i, [x, z, k]] of [[6.0, -12.3, 1.1], [9.9, -13.4, 1.25], [11.2, -10.2, 1.1], [8.4, -16.6, 1.0], [-5.6, -10.9, 1.1], [-6.9, -12.4, 1.3], [-4.6, -15.4, 1.0], [3.7, -13.0, 0.9], [10.2, -7.6, 1.0], [-7.8, -9.9, 0.9]].entries()) for (const q of [MODELS["painted-fern"](i + 40, { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.05, z], scale: 1.9 * k, turn: 137 * i, tag: "under" });
     for (let i = 0, n = 0; i < 6000 && n < 46; i++) {
       const x = lerp(-20, 20, R()), z = lerp(-4, -42, R()), d = Math.abs(x - mid(z)) - half(z);
       if (d < 0.7 || inWay(x, z) || n01(x / 5, z / 5, 61) < 0.52 || RABBITS.some((q) => Math.hypot(q.x - x, q.z - z) < 1.6) || Math.hypot(x - HOLE[0], z - HOLE[1]) < 1.3 || (x < -4 && z > -9.4 && z < -5.4) || DEER.some((q) => Math.hypot(q.at[0] - x, q.at[1] - z) < 2.4)) continue;
