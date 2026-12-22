@@ -458,7 +458,7 @@ function joshuaTree(g: Grow, habit: number): Style {
     twist: 1.5,
     relief: 0.34,
     arms: 10,
-    puff: [0.3, 0.16],
+    puff: H.deep ? [0.3, 0.16] : [0.1, -0.24],
     hem: 0.16,
     lumps: 5,
     whole: 0.25,

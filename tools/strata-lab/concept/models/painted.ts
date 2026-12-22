@@ -165,7 +165,8 @@ export class Grow {
       // rings closer together at the foot, where it flares
       const s = (i / n) ** 1.35,
         p = curve(ps, s);
-      if (i === 0) p[1] = -0.35;
+      // the thicker, the deeper: on a slope, or leaning, no edge of its foot may show
+      if (i === 0) p[1] = -Math.max(0.35, r0 * 1.1);
       l.p.push(p);
       l.r.push(lerp(r0, r1, s ** (o.taper ?? 0.9)) * (1 + (o.flare ?? 0.8) * Math.exp(-Math.max(0, p[1]) / (r0 * 1.05))));
       // (a leaning trunk's ring reaches lower on one side)
@@ -424,7 +425,7 @@ function fronds(plan: Plan, detail: number, fol: Mesh, R: Rand) {
     }
     if (detail === 0) {
       // a kite, bent at its widest
-      const [b, l, r, e] = [put(axis(q.stalk * 0.6), 0.1, 0, -0.1), put(off(0.5, -1, q.half * 1.3), 0.5, -1, 0), put(off(0.5, 1, q.half * 1.3), 0.5, 1, 0.04), put(axis(0.97), 0.95, 0, 0.05)];
+      const [b, l, r, e] = [put(axis(q.stalk * 0.6), 0.1, 0, -0.1), put(off(0.5, -1, q.half * 1.4), 0.5, -1, 0), put(off(0.5, 1, q.half * 1.4), 0.5, 1, 0.04), put(axis(0.97), 0.95, 0, 0.05)];
       if (each > 3) {
         // room for its rib too: a roof, not a flat kite, or it is gone when seen from its side
         const m = put(axis(0.5), 0.5, 0, 0.06);

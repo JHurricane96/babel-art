@@ -360,7 +360,7 @@ function larch(g: Grow, habit: number): Style {
     form: 0.3,
     far: "tiers",
     layered: 2.4,
-    puff: [-0.1, -0.32],
+    puff: [-0.14, -0.36],
     bodies: 0.55,
     lumps: 8,
     whole: 0.4,
