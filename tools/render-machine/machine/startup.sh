@@ -67,7 +67,7 @@ cat >/etc/systemd/system/strata.service <<UNIT
 [Service]
 User=strata
 WorkingDirectory=$DIR/babel-art
-Environment=HOME=$DIR NODE_PATH=$(npm root -g) STRATA_BUCKET=$B STRATA_BRANCH=$BRANCH${CARD:+ VISTA_GL=vulkan}
+Environment=HOME=$DIR NODE_PATH=$(npm root -g) STRATA_BUCKET=$B STRATA_BRANCH=$BRANCH${CARD:+ VISTA_GL=egl}
 ExecStart=/usr/local/bin/node tools/render-machine/machine/runner.mjs
 ExecStopPost=+/bin/sh -c 'if [ "\$EXIT_STATUS" = 0 ]; then systemctl poweroff; fi'
 Restart=on-failure

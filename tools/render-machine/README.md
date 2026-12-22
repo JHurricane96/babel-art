@@ -62,9 +62,9 @@ Its own identity can write to its one bucket and nothing else.
   finished jobs out of `jobs/`.
 - Results, in the bucket: `NAME/log.txt` (every 20 s), then the files, then `NAME/done.json` with their names;
   `machine.log` is the machine's own setup and the minutes used this month.
-- With a card, jobs run with `VISTA_GL=vulkan`; `egl` in a job's `env` is another way to use it. `jobs/01-probe.json`
-  tries each and says with what it drew; if the name has SwiftShader in it, the card is not being used.
+- With a card, jobs run with `VISTA_GL=egl`, the way that works on it (tried 2026-12-22 on an L4; `vulkan` and
+  `gpu` both failed). A job `{ "run": ["tools/render-machine/machine/probe.mjs"], "env": { "VISTA_GL": "egl" } }`
+  tries them all again. If a film's log names SwiftShader, the card is not being used.
 
-**Tried so far:** `setup.sh` with the real `gcloud` against a stand-in for Google (all but the spending alert), and
-most of `remove.sh`; `machine/runner.mjs` against a stand-in branch and bucket; the counting of hours by itself. The key, `machine/startup.sh` and the card
-have not run yet.
+**Tried so far (2026-12-22):** the setup, the key, the machine's installation, the runner and the card, all on
+Google. Not yet: turning the machine on and off with the key, the hour limit running out, `remove.sh`, `CARD=no`.
