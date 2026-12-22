@@ -154,7 +154,8 @@ export class Grass {
   private rings: { o: Ring; tiles: THREE.DataTexture; rows: number; to: THREE.WebGLRenderTarget; mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; last: string }[];
   private place: Pass;
   tufts = 0;
-  constructor() {
+  /** `share`: how many of the tufts to grow (1 all). */
+  constructor(share = 1) {
     this.place = new Pass(
       `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; ${READ} ${VN3} ${groundShader.code}
       layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
@@ -162,15 +163,16 @@ export class Grass {
       void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per), k = id - tile * int(per); vec2 t = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rg, c = t * 100.0 + vec2(float(k % 40), float(k / 40));
         vec2 p = (t + vec2(rnd(c, 1.0), rnd(c, 2.0))) * ring.z; float e = 0.7, h = landH(p), sx = (landH(p + vec2(e, 0.0)) - landH(p - vec2(e, 0.0))) / (2.0 * e), sz = (landH(p + vec2(0.0, e)) - landH(p - vec2(0.0, e))) / (2.0 * e), grass, wet;
         vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = int(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).g * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
-        float a = vn3(vec3(p / 31.0, 21.0)), b2 = vn3(vec3(p / 13.0, 22.0)), c2 = vn3(vec3(p / 90.0, 24.0)); vec3 d = mix(col, vec3(dot(col, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.55 * smoothstep(0.42, 0.75, a)); d = mix(d, col * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.55, 0.8, c2)); d = mix(d, dot(col, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.35 * smoothstep(0.62, 0.85, b2)); d *= 0.86 + 0.28 * vn3(vec3(p / 60.0, 3.0));
+        float a = vn3(vec3(p / 31.0, 21.0)), b2 = vn3(vec3(p / 13.0, 22.0)), c2 = vn3(vec3(p / 90.0, 24.0)); vec3 d = mix(col, vec3(dot(col, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.4 * smoothstep(0.42, 0.75, a)); d = mix(d, col * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.55, 0.8, c2)); d = mix(d, dot(col, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.22 * smoothstep(0.62, 0.85, b2)); d *= 0.86 + 0.28 * vn3(vec3(p / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(p / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
         o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, 0.62 * max(0.0, vn3(vec3(p.x / 13.0, p.y / 10.0, 5.0)) * 1.7 - 0.72) * how.w, rnd(c, 4.0)); o2 = vec4(d, 1.0); }`,
       { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 } },
       { glslVersion: THREE.GLSL3 },
     );
-    this.rings = RINGS.map((o, i) => {
-      const most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * 0.42) + 60,
+    this.rings = RINGS.map((r0, i) => {
+      const o = { ...r0, per: Math.round(r0.per * share), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: r0.thick * (share < 1 ? 1.5 : 1) },
+        most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * 0.42) + 60,
         rows = Math.ceil((most * o.per) / COLS),
         t = new THREE.DataTexture(new Float32Array(256 * Math.ceil(most / 256) * 4), 256, Math.ceil(most / 256), THREE.RGBAFormat, THREE.FloatType),
         to = new THREE.WebGLRenderTarget(COLS, rows, { count: 3, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }),

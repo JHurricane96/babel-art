@@ -212,7 +212,7 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(vP2 * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
       // the grass changes in long drifts: straw, green, rust
       float a = vn3(vec3(vP2 / 31.0, 21.0)), b2 = vn3(vec3(vP2 / 13.0, 22.0)), c2 = vn3(vec3(vP2 / 90.0, 24.0));
-      vec3 drift = mix(c, vec3(dot(c, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.55 * smoothstep(0.42, 0.75, a)); drift = mix(drift, c * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.55, 0.8, c2)); drift = mix(drift, dot(c, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.35 * smoothstep(0.62, 0.85, b2));
+      vec3 drift = mix(c, vec3(dot(c, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.4 * smoothstep(0.42, 0.75, a)); drift = mix(drift, c * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.55, 0.8, c2)); drift = mix(drift, dot(c, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.22 * smoothstep(0.62, 0.85, b2));
       c = mix(c, drift, grass);
       float g1a = vn3(vec3(vP2 / 60.0, 3.0)), fine1 = 1.0 - smoothstep(40.0, 260.0, d); c *= 0.86 + 0.28 * g1a + fine1 * (0.26 * (vn3(vec3(vP2 * 0.8, 7.0)) - 0.5) + 0.2 * (vn3(vec3(vP2 * 3.1, 9.0)) - 0.5));
       // laid over by a gust, grass shows its pale side

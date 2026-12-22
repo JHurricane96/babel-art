@@ -73,7 +73,9 @@ const scene = new THREE.Scene(),
   light = new Light(renderer),
   grids = new Grids(),
   land = terrain(lit, SKY, SKYAT),
-  grass = new Grass(),
+  /** A phone or a tablet: less grass, and drawn smaller to begin with. */
+  lite = matchMedia("(pointer: coarse)").matches && !Q.has("hold"),
+  grass = new Grass(lite ? 0.4 : 1),
   sky = skyMesh();
 let wood = new Wood(light.casters);
 scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, grass.group, wood.group, sky);
@@ -90,13 +92,14 @@ const eye = { x: 0, z: 0, up: 4.6, yaw: 0, pitch: 0 };
 // ---- The picture ------------------------------------------------------------------------------------------
 let dev: Develop | undefined,
   style: Styler | undefined,
-  scale = Number(Q.get("scale") ?? 0.85),
+  scale = Number(Q.get("scale") ?? (lite ? 0.55 : 0.85)),
   size = { w: 0, h: 0 };
 function resize() {
   const box = canvas.parentElement!.getBoundingClientRect(),
     dpr = Math.min(2, devicePixelRatio || 1),
-    w = Number(Q.get("w")) || Math.max(320, Math.round(box.width * dpr * scale)),
-    h = Number(Q.get("h")) || Math.max(180, Math.round(box.height * dpr * scale));
+    k = Math.max(dpr * scale, 240 / Math.min(box.width || 240, box.height || 240)),
+    w = Number(Q.get("w")) || Math.round(box.width * k),
+    h = Number(Q.get("h")) || Math.round(box.height * k);
   if (w === size.w && h === size.h && dev) return;
   size = { w, h };
   renderer.setSize(w, h, false);
@@ -260,6 +263,7 @@ const t0 = performance.now(),
   marks: Record<string, number> = {},
   mark = (k: string) => (marks[k] = Math.round(performance.now() - t0));
 async function start() {
+  if (!renderer.getContext().getExtension("EXT_color_buffer_float")) return say("This device's graphics cannot draw the painted land. A computer or a newer phone can.");
   say("Making today's world…");
   const saved = await load<LandData>("land", META, (v) => (v as LandData)?.n === N && (v as LandData).h?.length === N * N);
   L = saved ?? (await ask({ type: "world", seed: SEED, n: N })).land;
@@ -319,12 +323,6 @@ const press = (id: string, f: () => void) => ($(id).onclick = f),
   step = (d: number) => void go((here + d + places.length) % places.length).catch(fail);
 press("prev", () => step(-1));
 press("next", () => step(1));
-for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-smear]")))
-  b.onclick = () => {
-    smear = Number(b.dataset.smear);
-    shown();
-    if (dev) style = new Styler("paint", size.w, size.h, 0.75, smear);
-  };
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-weather]")))
   b.onclick = () => {
     weather = b.dataset.weather as typeof weather;
@@ -332,7 +330,6 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
     if (places.length) dress();
   };
 function shown() {
-  for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-smear]"))) b.setAttribute("aria-pressed", String(Number(b.dataset.smear) === smear));
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-weather]"))) b.setAttribute("aria-pressed", String(b.dataset.weather === weather));
 }
 shown();
@@ -346,7 +343,8 @@ let was = 0,
   mean = 33;
 function loop(t: number) {
   requestAnimationFrame(loop);
-  if (!dev || Q.has("hold") || document.hidden) return void (was = t);
+  // (nothing is painted under the loading note: the land comes sooner)
+  if (!dev || Q.has("hold") || document.hidden || !$("loading").hidden) return void (was = t);
   const dt = Math.min(0.1, (t - was) / 1000);
   if (dt < 0.012) return;
   was = t;

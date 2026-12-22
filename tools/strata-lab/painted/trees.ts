@@ -96,10 +96,10 @@ export function grown(kind: number, seed: number, lod: number): Grown {
     more: number[] = [],
     idx: number[] = [],
     // (duller than the species' own green: a warm sun brings it back)
-    leaf = mix(hex(T.leaf), [0.2, 0.25, 0.16], 0.34),
+    leaf = tone(mix(hex(T.leaf), [0.21, 0.24, 0.17], 0.42), 0.8),
     bark = hex(T.bark),
-    dark = mix(leaf, [0.05, 0.09, 0.1], 0.55),
-    light = mix(tone(leaf, 1.28), [0.62, 0.62, 0.36], 0.16),
+    dark = mix(leaf, [0.035, 0.07, 0.085], 0.62),
+    light = mix(tone(leaf, 1.3), [0.55, 0.52, 0.3], 0.2),
     v = (p: V3, n: V3, c: V3, part: number, wind: number, open: number) => {
       pos.push(...p), nor.push(...n), col.push(srgb(clamp(c[0])), srgb(clamp(c[1])), srgb(clamp(c[2]))), more.push(part, wind, open);
       return pos.length / 3 - 1;
@@ -125,13 +125,13 @@ export function grown(kind: number, seed: number, lod: number): Grown {
   };
   const heart: V3 = [0, (S.from + 1) / 2, 0];
   /** A clump of leaves: a ball pushed out and in, flat and dark below, its edge broken. */
-  const clump = (c: V3, r: V3, id: number, flat = 0.55, ragged = 0.34) => {
+  const clump = (c: V3, r: V3, id: number, flat = 0.55, ragged = 0.5) => {
     const b = ball([2, 1, 0][lod]),
       at: number[] = [];
     for (const d of b.v) {
       const big = rough(d[0] * 1.6 + id * 7, d[1] * 1.6, d[2] * 1.6, seed) - 0.5,
-        small = lod < 2 ? rough(d[0] * 4.3 + id * 3, d[1] * 4.3, d[2] * 4.3, seed + 5) - 0.5 : 0,
-        k = 1 + ragged * 1.5 * big + ragged * small,
+        small = lod < 2 ? rough(d[0] * 3.7 + id * 3, d[1] * 3.7, d[2] * 3.7, seed + 5) - 0.5 : 0,
+        k = 1 + ragged * 1.2 * big + ragged * 0.9 * small,
         dn: V3 = [d[0], d[1] < 0 ? d[1] * flat : d[1], d[2]],
         p: V3 = [c[0] + dn[0] * r[0] * k, c[1] + dn[1] * r[1] * k, c[2] + dn[2] * r[2] * k],
         out = norm(sub(p, heart)),
@@ -142,15 +142,15 @@ export function grown(kind: number, seed: number, lod: number): Grown {
     }
     for (const [i, j, k] of b.f) idx.push(at[i], at[j], at[k]);
     // near by, sprays of leaves stand out of it
-    if (lod === 0)
-      for (let i = 0; i < 34; i++) {
+    if (lod < 2)
+      for (let i = 0; i < (lod ? 9 : 64); i++) {
         const a = R() * 6.2832,
           y = R() * 1.7 - 0.7,
           h = Math.sqrt(Math.max(0, 1 - y * y)),
           d: V3 = [Math.cos(a) * h, y, Math.sin(a) * h],
-          k = 1 + ragged * 1.5 * (rough(d[0] * 1.6 + id * 7, d[1] * 1.6, d[2] * 1.6, seed) - 0.5),
+          k = 0.98 + ragged * 1.2 * (rough(d[0] * 1.6 + id * 7, d[1] * 1.6, d[2] * 1.6, seed) - 0.5),
           q: V3 = [c[0] + d[0] * r[0] * k, c[1] + (d[1] < 0 ? d[1] * flat : d[1]) * r[1] * k, c[2] + d[2] * r[2] * k],
-          s = 0.32 * Math.min(r[0], r[1] * 1.6) * (0.6 + 0.7 * R()),
+          s = (lod ? 0.62 : 0.34) * Math.min(r[0], r[1] * 1.6) * (0.5 + 0.9 * R()),
           u = norm(cross(d, [R() - 0.5, R() - 0.5, R() - 0.5])),
           n = norm(along(d, [0, 1, 0], 0.35)),
           t = clamp(0.35 + 0.5 * d[1] + 0.4 * R()),
@@ -169,24 +169,38 @@ export function grown(kind: number, seed: number, lod: number): Grown {
   const grow = lod === 2 ? 1.16 : 1;
   switch (S.form) {
     case "cone": {
-      stem(0.95, 0.12);
-      const seg = [16, 9, 6][lod],
-        tiers = lod === 2 ? 4 : S.clumps;
-      for (let i = 0; i < tiers; i++) {
-        const u = i / tiers,
-          y0 = lerp(S.from, 0.93, u ** 0.92),
-          y1 = Math.min(1, y0 + (1 - S.from) * (1.75 / tiers) * (1.1 - 0.4 * u)),
-          r = S.wide * (1 - u) ** 0.85 * (0.85 + 0.3 * R()) + 0.012,
-          c = mid(y0),
-          top = v(mid(y1), [0, 1, 0], light, 1, windAt(y1), 1),
-          under = v(along(c, [0, 1, 0], r * 0.15), [0, -1, 0], tone(dark, 0.7), 1, windAt(y0), 0.12),
-          ring = Array.from({ length: seg }, (_, k) => {
-            const a = ((k + (i % 2) * 0.5) / seg) * 6.2832,
-              e = 0.72 + 0.56 * rough(Math.cos(a) * 2 + i * 5, i, Math.sin(a) * 2, seed) + (lod < 2 && k % 2 ? -0.16 : 0.06),
-              p: V3 = [c[0] + Math.cos(a) * r * e, y0 - r * (0.18 + 0.22 * e), c[2] + Math.sin(a) * r * e];
-            return v(p, norm([Math.cos(a), 0.55, Math.sin(a)]), mix(dark, leaf, clamp(0.25 + 0.6 * rough(a * 3, i * 2, 1, seed))), 1, windAt(y0), 0.6);
-          });
-        for (let k = 0; k < seg; k++) idx.push(top, ring[(k + 1) % seg], ring[k], under, ring[k], ring[(k + 1) % seg]);
+      // boughs in uneven whorls, each a pointed sheet that droops and lifts a little at its tip, over a dark inside
+      stem(0.97, 0.1);
+      const whorls = [19, 11, 5][lod],
+        per = [9, 6, 5][lod];
+      for (let i = 0; i < whorls; i++) {
+        const u = (i + 0.5 * R()) / whorls,
+          y0 = lerp(S.from, 0.97, u ** 0.9),
+          r = (S.wide * (1 - u) ** 0.8 + 0.016) * (0.78 + 0.44 * R()) * (lod === 2 ? 1.1 : 1),
+          turn = R() * 6.2832,
+          gap = ((1 - S.from) / whorls) * (lod === 2 ? 1.9 : 1.7);
+        for (let k = 0; k < per; k++) {
+          const a = turn + ((k + 0.35 * (R() - 0.5)) / per) * 6.2832,
+            L = r * (0.7 + 0.5 * R()),
+            c = mid(y0),
+            d: V3 = [Math.cos(a), 0, Math.sin(a)],
+            side: V3 = [-d[2], 0, d[0]],
+            droop = L * (0.42 + 0.3 * R()) * (1.15 - 0.6 * u),
+            w = L * Math.sin(Math.PI / per) * (lod === 2 ? 1.25 : 1.05),
+            top = along(c, [0, 1, 0], gap * 0.55),
+            belly = along(along(c, d, L * 0.6), [0, 1, 0], -droop * 0.55),
+            tip = along(along(c, d, L), [0, 1, 0], -droop * 0.8),
+            out = (n0: V3) => norm(along(n0, d, 0.75)),
+            deep = tone(dark, 0.62 + 0.3 * u),
+            mid1 = mix(dark, leaf, 0.35 + 0.5 * R()),
+            end = mix(leaf, light, 0.25 + 0.5 * R()),
+            A = v(top, out([0, 1, 0]), deep, 1, windAt(y0) * 0.6, 0.35),
+            B1 = v(along(belly, side, w, [0, 1, 0], -droop * 0.3), out(norm(along([0, 0.8, 0], side, 0.7))), tone(mid1, 0.82), 1, windAt(y0), 0.55),
+            C1 = v(along(belly, [0, 1, 0], droop * 0.14), out([0, 1, 0]), mid1, 1, windAt(y0), 0.8),
+            D = v(along(belly, side, -w, [0, 1, 0], -droop * 0.3), out(norm(along([0, 0.8, 0], side, -0.7))), tone(mid1, 0.82), 1, windAt(y0), 0.55),
+            E = v(tip, out([0, 0.8, 0]), end, 1, windAt(y0) + 0.05, 1);
+          idx.push(A, C1, B1, A, D, C1, B1, C1, E, C1, D, E);
+        }
       }
       break;
     }
