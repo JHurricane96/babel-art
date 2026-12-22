@@ -3,13 +3,14 @@
 //   seams   draws the frame before and after each change-over (a grid laid anew, the origin moved) with nothing else moved: they must be the same
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
 //           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png)
+//   birds   each habit of theirs, drawn at three moments (--out=PATH), and whether they keep clear of the land
 //   light   does the day's light change without a jump? (--from= --to=, metres along the day; --n= frames)
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, or --day: the whole day from one place); on the card, or small
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|light|land|grass|look|film|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
+//   node walk.mjs way|seams|pops|birds|light|land|grass|look|film|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -90,6 +91,8 @@ try {
       for (let i = 0; i < 30 * 45; i++) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
       P.walk(false);
       P.set({ time: 5 });
+      // (with birds in the air)
+      P.life.clear(5); P.life.come("stream", P.about()); P.life.come("circle", P.about()); P.set({ time: 9 });
       let a = settle();
       out["nothing"] = apart(a, (P.draw(0), shot()));
       keep.a = c.toDataURL();
@@ -158,6 +161,37 @@ try {
       for (const k of ["was", "now"]) if (o[k]) writeFileSync(`${opt("out", "walk")}-pop${i}-${k}.png`, Buffer.from(o[k].split(",")[1], "base64"));
       if (o.png) writeFileSync(`${opt("out", "walk")}-${i}.png`, Buffer.from(o.png.split(",")[1], "base64"));
       if (o.pop) tell(o.pop.block < 0.5, `${o.km.toFixed(2)} km: the wood chosen anew changes ${o.pop.px} pixels by more than 20, at most ${(o.pop.block * 100).toFixed(0)}% of any 8 x 8 of them (at ${o.pop.at.join(", ")}); mean ${o.pop.mean.toFixed(3)}; trees near/middle/far ${o.pop.from.join("/")} to ${o.pop.to.join("/")}`);
+    }
+    console.log(since());
+  }
+  if (what.includes("birds")) {
+    // each habit sent once, from where we stand; drawn at three moments of it; and that none of them goes through the land
+    const r = await page.evaluate(async ([only]) => {
+      const P = painted, c = document.getElementById("view"), out = [], grid = P.parts.grids, o = P.origin();
+      for (const [habit, bird] of [["stream"], ["skein"], ["circle"], ["flush"], ["stream", "parakeet"], ["skein", "egret"]].filter((h) => !only || only.split(",").includes(h[1] ?? h[0]))) {
+        P.life.clear(P.about().now);
+        P.life.come(habit, P.about(), bird);
+        const f = P.life.flocks.find((q) => q.mesh.visible), s = P.life.sent[P.life.sent.length - 1];
+        if (!f) { out.push({ habit, none: true }); continue; }
+        const w = f.u.way.value.map((v) => ({ x: v.x, y: v.y, z: v.z })), t0 = P.about().now, long = f.u.fly.value.z / f.u.fly.value.x;
+        let low = 1e9;
+        const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
+        if (habit !== "circle") for (let i = 1; i < 6; i++) for (let k = 0; k < 20; k++) { const g = (q) => cr(w[i - 1][q], w[i][q], w[i + 1][q], w[i + 2][q], k / 20); if (habit !== "flush" || i > 1) low = Math.min(low, g("y") - grid.height(g("x") + o.x, o.z - g("z"))); }
+        const shots = [];
+        for (const u of habit === "circle" ? [0.1, 0.12, 0.14] : habit === "flush" ? [0.05, 0.1, 0.2] : [0.38, 0.5, 0.62]) {
+          const to = t0 + u * (habit === "circle" ? 75 : long + (habit === "stream" ? 1 : 0));
+          P.set({ time: to - 2 / 30 });
+          for (let k = 0; k < 2; k++) P.draw(1 / 30);
+          shots.push(c.toDataURL());
+        }
+        out.push({ habit, bird: s.bird, n: s.n, low, long, shots });
+      }
+      return out;
+    }, [opt("habit", "")]);
+    for (const [i, o] of r.entries()) {
+      if (o.none) { tell(true, `${o.habit}: none here`); continue; }
+      o.shots.forEach((u, k) => writeFileSync(`${opt("out", "birds")}-${i}-${k}.png`, Buffer.from(u.split(",")[1], "base64")));
+      tell(o.low > 1.2, `${o.habit}: ${o.n} of ${o.bird}, ${o.long.toFixed(0)} s, never lower than ${o.low > 1e8 ? "-" : o.low.toFixed(1)} m over the land`);
     }
     console.log(since());
   }

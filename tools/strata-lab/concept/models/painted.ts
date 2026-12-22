@@ -112,8 +112,6 @@ export interface Style {
   veil?: boolean;
   /** How many limbs are drawn far off, where a crown stands on limbs and not on its trunk (0). */
   arms?: number;
-  /** Flowers or berries: their colour, and on how many of the dabs. */
-  flower?: { c: string; on: number };
   /** How many sides its trunk has far off (3): more where the trunk is most of the tree. */
   sides?: number;
 }
@@ -522,7 +520,6 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
     budget = most[detail] * 0.985,
     // a shrub: its stems are thin, and there are several
     small = !!plan.budget,
-    bloom = st.flower && hex(st.flower.c),
     R = rng(plan.masses.length * 31 + Math.round(h * 1000) + detail),
     wood = new Mesh("bark"),
     fol = new Mesh("foliage"),
@@ -772,9 +769,7 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
         nn = lit(f, p),
         g = clamp(m.wind + 0.4),
         o = below ? 0.95 : open(p, t),
-        // flowers are where the light is
-        open1 = bloom && !below && R() < st.flower!.on * (0.5 + m.warm),
-        c = (dv: number) => tone(open1 ? mix(colour(m, v + dv), bloom, 0.8 + 0.2 * Math.sign(dv)) : colour(m, v + dv), 0.95 + 0.1 * R()),
+        c = (dv: number) => tone(colour(m, v + dv), 0.95 + 0.1 * R()),
         half = L * st.wide * 0.5;
       fol.tri(
         fol.v(along(b, w, half), c(-0.12), norm(add(nn, mul(w, 0.35))), m.wind, o * 0.8),

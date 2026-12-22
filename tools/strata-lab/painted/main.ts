@@ -16,6 +16,7 @@ import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, terrain } from "./ground";
+import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
@@ -85,8 +86,9 @@ const scene = new THREE.Scene(),
   sky = skyMesh();
 const wood = new Wood(light.casters),
   /** Shrubs and rocks. */
-  low = new Wood(undefined, true);
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, sky);
+  low = new Wood(undefined, true),
+  life = new Life();
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, life.group, sky);
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -300,6 +302,7 @@ function reorigin(far = 1200) {
   cam.position.sub(by);
   style?.moved(by);
   light.moved(by);
+  life.moved(by);
   note("origin");
   return true;
 }
@@ -512,6 +515,7 @@ async function go(i: number) {
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   Object.assign(lean, { to: 0, now: 0, v: 0, held: 99 });
+  life.clear(time);
   frames = 0;
   landed = true;
   floor = floorTo = lowest(p.x, p.z, p.az);
@@ -555,6 +559,13 @@ function weigh(v: number) {
   }
   if (best !== lean.to) (lean.to = best), (lean.held = 0);
 }
+/** What the birds are told. */
+function about(): Here {
+  const x = eye.x + origin.x,
+    z = eye.z + origin.z,
+    [ax, az] = walkOn ? pointAt(way, wayAt, along + 4) : [x, z];
+  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), crowns: wood.crowns };
+}
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -575,6 +586,7 @@ function advance(dt: number) {
     if (Math.abs(floorTo - floor) > 0.5) floor += (floorTo - floor) * (1 - Math.exp(-dt / 15));
     dev?.set(moment.look, floor);
   }
+  if (dt && places.length && moment) life.step(about());
   light.turn(dt / 0.9);
   stream();
   if (!reorigin()) {
@@ -765,6 +777,8 @@ start().catch(fail);
   renderer,
   wood: () => wood,
   low: () => low,
+  life,
+  about,
   parts: { light, land, grass, grids, sky, cam },
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,

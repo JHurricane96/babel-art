@@ -240,6 +240,14 @@ export class Wood {
   private oz = 0;
   /** For a check: go on drawing what was chosen, wherever the camera goes. */
   held = false;
+  /** How high (above the sea) the tallest tree within `r` m of a place in the world stands; 0: none. */
+  crowns = (x: number, z: number, r: number) => {
+    let top = 0;
+    for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++)
+      for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++)
+        for (const q of this.tiles.get(i * 4096 + j) ?? []) if (Math.abs(this.T[q * 6] - x) < r && Math.abs(this.T[q * 6 + 2] - z) < r) top = Math.max(top, this.T[q * 6 + 1] + this.told[q * TOLD]);
+    return top;
+  };
   /** Choose what is drawn for a camera (from the origin; `yaw` from north toward east). True if it had to choose anew. */
   see(cam: { x: number; z: number; yaw: number }, half: number) {
     const w = this.was,
@@ -265,7 +273,7 @@ export class Wood {
         const ex = T[q * 6] - ox - cam.x,
           ez = T[q * 6 + 2] - oz - cam.z,
           e2 = ex * ex + ez * ez;
-        if (e2 > far2 || e2 < 6.25) continue;
+        if (e2 > far2 || e2 < 6.25 || (this.low && e2 > 16900 && told[q * TOLD] < 0.5)) continue;
         const e = Math.sqrt(e2),
           j = told[q * TOLD + 4],
           k = this.kinds.get(told[q * TOLD + 8]);

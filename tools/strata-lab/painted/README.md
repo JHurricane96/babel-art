@@ -13,10 +13,11 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `day.ts` | the day's light: what each hour looks like, which weather passes when (the day's seed), from first light to dusk along the walk |
 | `plants.ts` | the wood (each tree in one of three versions by distance, dissolving from one to the next, leaning with the wind), the leaves it lets go, and the grass (placed by the graphics card on the world's own cells) |
 | `low.ts` | shrubs and rocks: which grow or lie where, by the world's rules (its biomes' bushes, its bedrock). Each species in patches of its own, rocks in small groups |
+| `life.ts` | birds: streams, skeins, circling birds of prey, finches out of the grass; what comes goes by the country and the hour |
 | `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
-| `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `look` (pictures along the way) |
+| `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `birds` (each habit at three moments, and clear of the land), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `look` (pictures along the way) |
 | `visit.mjs` | the page as a visitor has it, phone and wide: every button, dragging, errors |
 
 The brushes, the wind and what flows come from [the stage](../concept/stage/), which belongs to the concept art session: import, do not edit.
@@ -52,7 +53,7 @@ the compass; between places the sun goes over from one to the next, and the hill
 18.0 ms (56 a second), one of 1,332 took longer than a thirtieth (37.9), just after setting off. Ready 16 to 27 s after opening, most of it making the world, which is then saved in the browser for the day.
 (Figures before 21:00 that day left out part of the far land.)
 
-**Known, not yet dealt with:** upright edges between the storm's lesser towers (stage/storm.ts); near slopes are a blur of strokes; some gorges leave
-nothing but slope to look at; hard lines between scree and grass in places; no flowers, dead wood or animals yet.
+**Known, not yet dealt with:** near slopes are a blur of strokes; some gorges leave
+nothing but slope to look at; hard lines between scree and grass in places; no flowers, dead wood or animals on the ground yet.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.

@@ -73,7 +73,7 @@ const STORM: Weather = {
     sun: { off: 216, el: 17, color: "#ffc88c", power: 5.2 },
     patches: patches(0.5),
     sky: { top: "#2a4460", low: "#a5a896", cloud: "#8f9aa4", shade: "#4c5c6e", clouds: 0.5 },
-    storm: { off: -7, far: 9, top: 5.8, base: 0.98, under0: 0.5, sun: "#d9a873", sky: "#62758f", under: "#1b2a3b", rain: "#465664", pace: 5, px: 640 },
+    storm: { off: -7, far: 9, top: 5.8, base: 0.98, under0: 0.5, sun: "#d9a873", sky: "#62758f", under: "#1b2a3b", rain: "#465664", pace: 5, px: 640, loose: 1 },
     ambient: { sky: "#88a0c4", ground: "#80704e", power: 1.75 },
     air: { color: "#738592", glow: "#a8a08c", density: 0.00013, fall: 900, start: 70 },
     grade: { contrast: 1.09, saturation: 1.1, shadows: "#dfe8ff", lights: "#fff4e2", vignette: 0.3 },

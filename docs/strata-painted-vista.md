@@ -9,9 +9,9 @@ from there along the day's way with the land made ahead: no loading stop, no sea
 the cloud card (half take 12 to 16 ms). While walking the head leans to the side with more to see: on one stretch a slope close by filled the view
 49% of the time without that, 0% with it. The artist's trees are in, all 22 kinds,
 leaning with the wind and letting go of leaves. On the owner's word that there is "not a lot of variety" (2026-12-22) the first part of stage 4 came
-forward: the walk goes from first light to dusk, with weather of the day's own. The artist's 26 shrubs and their rocks are in too, by
-biome and bedrock. Next for variety: flowers and dead wood (the artist), then stage 3's birds and animals. Left of stage 2: Vista's camera director (shots, other
-heights), a whole day end to end on three worlds. Still short of the films: nobody is there yet.
+forward: the walk goes from first light to dusk, with weather of the day's own. The artist's 28 shrubs and their rocks are in too, by
+biome and bedrock, and the first of stage 3: birds, by country and hour. Next for variety: flowers and dead wood (the artist), then the herds. Left of stage 2: Vista's camera director (shots, other
+heights), a whole day end to end on three worlds. Still short of the films: no animals on the ground and no party yet.
 
 The owner chose the painted style (2026-12-22: "I think we should go with painted, the film looks great") and asked for a
 roadmap to bring it to Vista: the live page, a new generated world every day, looking like the films. Their worry: "these

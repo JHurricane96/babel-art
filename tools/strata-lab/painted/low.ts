@@ -42,7 +42,8 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
     put = (x: number, z: number, tall: number, kind: number, which: number) => {
       const i = at(x, z);
       if (kinds[i * 2 + 1] === 255 || !clear(x, z, 2.2 + 0.7 * tall)) return;
-      out.push(x, h[i] - (isRock(kind) ? 0.12 * tall : 0.04), z, tall, kind, which);
+      // (a rock is sunk by an eighth of it, and on a slope as deep as its lower edge would stand out)
+      out.push(x, h[i] - (isRock(kind) ? tall * (0.125 + 0.55 * Math.min(0.9, steep(x, z))) : 0.04), z, tall, kind, which);
     },
     inside = (x: number, z: number) => Math.abs(x - s.x0 - mid) < reach && Math.abs(z - s.z0 - mid) < reach && z >= s.z0 + r0 * s.cell && z < s.z0 + r1 * s.cell;
   // Bushes: on cells of 4 m of the world
