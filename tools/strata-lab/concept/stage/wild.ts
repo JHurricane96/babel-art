@@ -22,7 +22,8 @@ const hoofed = (b: Build, up: number, low: number) => (detail: number) => (clip:
 
 // ---- A wild goat: stocky, short in the leg, dark below the knee, with ridged horns that go up and back in one heavy curve.
 const DUN = hex("#7f6c59"), DUSK = hex("#4a3a32"), BUFF = hex("#cdbb9f"), HORN = hex("#3d342e");
-const GOAT: Build = {
+/** `horns`: how long they are, 1 an old male's; a female's 0.45, a kid's 0.16. */
+export const goatOf = (horns: number): Build => ({
   ...ORYX, back: 0.86, coat: DUN, belly: BUFF, legs: DUSK,
   trunk: [[-0.72, 0.03, 0.04, 0.06], [-0.67, 0.03, 0.13, 0.15], [-0.52, 0.02, 0.19, 0.215], [-0.3, 0.0, 0.2, 0.22], [-0.05, -0.02, 0.215, 0.25], [0.2, -0.02, 0.21, 0.28], [0.38, 0.0, 0.175, 0.27, mix(DUN, DUSK, 0.25)], [0.52, 0.02, 0.12, 0.19, mix(DUN, DUSK, 0.4)], [0.6, 0.03, 0.045, 0.08]],
   hind: { ...ORYX.hind, len: [0.28, 0.3, 0.24, 0.14], at: [-0.45, 0.85], r: [[0.08, 0.12], [0.04, 0.058], [0.036, 0.042], [0.044, 0.05]] },
@@ -31,11 +32,12 @@ const GOAT: Build = {
   head: [[-0.07, 0, 0.045, 0.06], [0, 0.01, 0.075, 0.09], [0.1, 0, 0.074, 0.088], [0.21, -0.015, 0.056, 0.066, mix(DUN, DUSK, 0.45)], [0.31, -0.02, 0.046, 0.05, DUSK], [0.36, -0.02, 0.02, 0.024, DUSK]],
   tilt: -30,
   more({ solid, lock, H, N, B, pose, R, flow, sides }) {
+    const thick = 0.45 + 0.55 * horns;
     for (const z of [1, -1]) {
       const n0 = solid.pos.length / 3, K = 11;
       while (flow.length < n0 * 2) flow.push(0, 0);
       // (a ridge every other ring)
-      loft(solid, Array.from({ length: K }, (_, i): Ring => { const s = i / (K - 1), a = s * 2.5; return { c: H(-0.0 - 0.4 * (1 - Math.cos(a)) - 0.08 * s, 0.08 + 0.42 * Math.sin(a) ** 0.95 * 1.05, z * (0.035 + 0.2 * s ** 1.2)), w: lerp(0.042, 0.008, s) * (i % 2 ? 1.18 : 0.94), h: lerp(0.052, 0.01, s) * (i % 2 ? 1.18 : 0.94) }; }), Math.max(5, sides - 5), [0, 0, 1], (i, _a, c) => tone(c, i % 2 ? 1.3 : 0.85), HORN);
+      loft(solid, Array.from({ length: K }, (_, i): Ring => { const s = i / (K - 1), a = s * 2.5; return { c: H(horns * (-0.4 * (1 - Math.cos(a)) - 0.08 * s), 0.08 + horns * 0.441 * Math.sin(a) ** 0.95, z * (0.035 + 0.2 * horns * s ** 1.2)), w: thick * lerp(0.042, 0.008, s) * (i % 2 ? 1.18 : 0.94), h: thick * lerp(0.052, 0.01, s) * (i % 2 ? 1.18 : 0.94) }; }), Math.max(5, sides - 5), [0, 0, 1], (i, _a, c) => tone(c, i % 2 ? 1.3 : 0.85), HORN);
       for (let i = n0; i < solid.pos.length / 3; i++) flow.push(0, -0.25);
       const a = H(-0.03, 0.045, 0.06 * z), e = H(-0.1, 0.03, 0.19 * z);
       loft(solid, [{ c: a, w: 0.018, h: 0.028 }, { c: mix(a, e, 0.5), w: 0.026, h: 0.038 }, { c: e, w: 0.004, h: 0.005, col: DUSK }], 6, [0, 1, 0], own, DUN);
@@ -43,15 +45,16 @@ const GOAT: Build = {
     const a = (pose.tail - 4) * deg;
     for (let i = 0; i < 6; i++) { const L = 0.2 * (0.8 + 0.4 * R()), z = (R() - 0.5) * 0.05; lock((s) => along(B(-0.7, 0.95, z), [-Math.cos(a), Math.sin(a), 0], L * s, [0, -1, 0], L * 0.3 * s * s), 0.028, norm([0.2, 0.3, i % 2 ? 1 : -1]), L * 0.5, DUSK); }
     // a beard, and a dark crest down its neck
-    for (let i = 0; i < 9; i++) { const L = 0.2 * (0.7 + 0.5 * R()), x = 0.16 + 0.1 * R(), z = (R() - 0.5) * 0.05; lock((s) => along(H(x, -0.05, z), [0, -1, 0], L * s, [-1, 0, 0], L * 0.35 * s), 0.02, norm([0.3, 0.1, i % 2 ? 1 : -1]), L * 0.6, DUSK); }
+    for (let i = 0; i < (horns > 0.8 ? 9 : 0); i++) { const L = 0.2 * (0.7 + 0.5 * R()), x = 0.16 + 0.1 * R(), z = (R() - 0.5) * 0.05; lock((s) => along(H(x, -0.05, z), [0, -1, 0], L * s, [-1, 0, 0], L * 0.35 * s), 0.02, norm([0.3, 0.1, i % 2 ? 1 : -1]), L * 0.6, DUSK); }
     for (let i = 0; i < 18; i++) { const t = 0.05 + 0.9 * R(), L = 0.11; lock((s) => along(N(t, 0.15 - 0.055 * t), [-1, 0, 0], L * s, [0, 1, 0], L * (0.6 * s - 0.4 * s * s)), 0.022, norm([0.1, 0.1, i % 2 ? 1 : -1]), L * 0.4, DUSK); }
   },
-};
+});
+export const GOAT = goatOf(1);
 export const goat = hoofed(GOAT, 6, -62);
 
 // ---- A hind: the antelope's frame without horns, brown, pale behind.
 const BROWN = hex("#695848"), PALE = hex("#cfbfa4");
-const HIND: Build = {
+export const HIND: Build = {
   ...ORYX, coat: BROWN, belly: PALE, legs: mix(BROWN, DUSK, 0.35),
   trunk: ORYX.trunk.map(([x, y, w, h], i) => [x, y, w * 0.95, h * 0.95, i < 2 ? PALE : undefined]),
   neck: { ...ORYX.neck, r: ORYX.neck.r.map(([w, h]) => [w * 0.86, h * 0.84]) },
@@ -66,7 +69,7 @@ export const hind = hoofed(HIND, 4, -70);
 
 // ---- A fox: the cat's frame, light and high on the leg, a sharp muzzle, large ears, dark stockings, a brush with a pale tip.
 const RUSSET = hex("#83573f"), INK = hex("#2a2220"), CREAM = hex("#e2d8c6");
-const FOX: Build = {
+export const FOX: Build = {
   ...CAT, back: 0.8, hip: -0.52, shoulder: 0.4, coat: RUSSET, belly: CREAM, legs: INK,
   trunk: [[-0.72, 0.02, 0.04, 0.05], [-0.67, 0.02, 0.09, 0.11], [-0.54, 0.02, 0.125, 0.15], [-0.34, 0.01, 0.12, 0.14], [-0.1, 0, 0.125, 0.145], [0.14, -0.02, 0.14, 0.175], [0.34, -0.01, 0.14, 0.19], [0.48, 0.02, 0.11, 0.15], [0.56, 0.03, 0.04, 0.06]],
   hind: { len: [0.29, 0.31, 0.26, 0.13], at: [-0.5, 0.79], z: 0.09, r: [[0.055, 0.09], [0.03, 0.042], [0.028, 0.032], [0.036, 0.036]], muscle: [0.082, 0.145] },
@@ -101,7 +104,7 @@ const seen = (pitch: number, legs: number[][]): Pose["legs"] => legs.map((l) => 
 const crouch = (u: number): Pose => ({ pitch: -5, rise: 0, arch: 17, legs: seen(-5, [[64, -66, 78, 89], [66, -66, 78, 89], [26, -30, 4, 82], [20, -34, 0, 80]]), neck: -20 + 7 * osc(u, 2), head: 8 + 6 * osc(u, 3), tail: 20 });
 const upright = (u: number): Pose => ({ pitch: 52 + 2 * osc(u), rise: 0, arch: 14, legs: seen(52, [[78, -74, 74, 89], [80, -74, 74, 89], [22, 34, 60, 96], [16, 26, 54, 92]]), neck: -18 + 5 * osc(u), head: -30 + 5 * osc(u, 2), tail: 20 });
 const FUR = hex("#92806a"), SOOT = hex("#4d4238"), SNOW = hex("#eee8dc");
-const RABBIT: Build = {
+export const RABBIT: Build = {
   back: 0.6, hip: -0.42, shoulder: 0.36,
   trunk: [[-0.74, 0.0, 0.06, 0.07], [-0.68, 0.02, 0.17, 0.18], [-0.52, 0.05, 0.26, 0.29], [-0.28, 0.06, 0.275, 0.31], [-0.02, 0.03, 0.25, 0.275], [0.2, 0.0, 0.215, 0.24], [0.38, 0.0, 0.18, 0.205], [0.52, 0.03, 0.1, 0.13]],
   coat: FUR, belly: hex("#cbbfa9"), legs: mix(FUR, SNOW, 0.15),
@@ -128,7 +131,7 @@ const RABBIT: Build = {
 export const rabbit = (detail: number) => (clip: number, u: number): Shape => clip === 0 || clip === 2 ? beast(RABBIT, bound(u, 20), detail) : clip === 1 ? beast(RABBIT, bound(0.12 + 0.55 * u, 20), detail) : down(beast(RABBIT, clip === 3 ? upright(u) : crouch(u), detail));
 
 const REDDISH = hex("#74493a");
-const SQUIRREL: Build = {
+export const SQUIRREL: Build = {
   ...RABBIT, back: 0.5, coat: REDDISH, belly: hex("#e4d8c4"), legs: mix(REDDISH, SOOT, 0.1),
   trunk: [[-0.7, 0.0, 0.05, 0.06], [-0.64, 0.01, 0.12, 0.13], [-0.5, 0.03, 0.185, 0.2], [-0.26, 0.03, 0.185, 0.205], [0.0, 0.01, 0.17, 0.185], [0.22, 0.0, 0.155, 0.17], [0.4, 0.01, 0.13, 0.15], [0.52, 0.02, 0.07, 0.09]],
   hind: { len: [0.23, 0.27, 0.18, 0.2], at: [-0.38, 0.47], z: 0.14, r: [[0.075, 0.1], [0.04, 0.046], [0.038, 0.038], [0.046, 0.034]], muscle: [0.11, 0.16] },

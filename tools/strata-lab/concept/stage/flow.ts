@@ -86,7 +86,7 @@ export const APART = 0.06;
  * trailing side. So a flank draws out in streaks, a leg bends into the arc it is swinging through, and the whole is longer
  * and leaner. Most when it is stretched out in its stride, least as it gathers; less in slow motion.
  * The scene writes \`body(t, v, m)\`: point and normal in its own frame, \`t\` steps of APART ago. */
-export const PULLED = (o: { front: number; back: number; mid: number; /** Where its head begins: that keeps its shape. */ head: number; far: string }) => `
+export const PULLED = (o: { front: number; back: number; mid: number; /** Where its head begins: that keeps its shape. */ head: number; far: string; /** From what speed on it leaves a trail, and at what speed a full one (m/s; without it, always a full one). */ wet?: [number, number] }) => `
   vec4 along3(float t){ return s0 * (0.5 * (1.0 - t) * (2.0 - t)) + s1 * (t * (2.0 - t)) + s2 * (0.5 * t * (t - 1.0)); }
   void stand(float t, float size, out vec3 p, out vec3 n){ vec3 v, m; body(t, v, m); vec4 q = normalize(mix(q0, q2, 0.5 * t)); p = along3(t).xyz + turned(q, v * size); n = turned(q, m); }
   void pulled(bool was, float size, vec3 rest, float who, vec2 hair, out vec3 p, out vec3 n){
@@ -101,7 +101,7 @@ export const PULLED = (o: { front: number; back: number; mid: number; /** Where 
       float k = 0.34 * long1 + 0.5 * low + trail * (0.1 + 0.9 * streak * streak) * mix(1.0, 0.42, limb) * (1.0 - 0.85 * head) - 0.1 * lead * (1.0 - limb) * (1.0 - head);
       if (hair.x > 0.0) k = 0.34 * long1 + 0.6 * hair.x * (0.35 + 1.2 * s); if (hair.y < 0.0) k = -0.55 * hair.y * hair.y;
       // (hair and tails keep most of themselves, or they are gone; in slow motion there is less of all of it)
-      wetK = smoothstep(0.12, 0.62, k) * (hair.x > 0.0 ? 0.62 : 1.0) * sqrt(clamp(pace, 0.0, 1.0));
+      wetK = smoothstep(0.12, 0.62, k) * (hair.x > 0.0 ? 0.62 : 1.0) * sqrt(clamp(pace, 0.0, 1.0))${o.wet ? ` * clamp((length(along3(0.0).xyz - along3(2.0).xyz) / ${(2 * 0.06).toFixed(2)} - ${o.wet[0].toFixed(2)}) / ${(o.wet[1] - o.wet[0]).toFixed(2)}, 0.0, 1.0)` : ""};
       float L = deform * 0.075 * sqrt(clamp(pace, 0.0, 1.0)) * (${o.far}) / ${APART.toFixed(3)};
       vec3 there; stand(t + clamp(k * L, -0.4, 2.6), size, there, m); p = there;
       // what it gains in length it loses in depth

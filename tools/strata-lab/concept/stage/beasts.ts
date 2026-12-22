@@ -56,7 +56,7 @@ export const shape = (parts: MeshData[], flows?: (number[] | undefined)[]): Shap
   });
   return o;
 };
-export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** Its nose, its rump and the height of its middle, where its head begins (m), for pulling it out of shape. */ front?: number; rear?: number; middle?: number; head?: number; /** It is thin, and lets light through (wings): lit the same on both sides. */ thin?: boolean; /** How far its hair and tail swing (1). */ swing?: number; /** Made of light: how bright. Its colour is then `tint`'s alone. */ glow?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
+export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** How much of the pull it takes (1): less for small stiff things. */ pull?: number; /** From what speed on it leaves a trail, and at what speed a full one (m/s). Without it, always a full one. */ wet?: [number, number]; /** Its nose, its rump and the height of its middle, where its head begins (m), for pulling it out of shape. */ front?: number; rear?: number; middle?: number; head?: number; /** It is thin, and lets light through (wings): lit the same on both sides. */ thin?: boolean; /** How far its hair and tail swing (1). */ swing?: number; /** Made of light: how bright. Its colour is then `tint`'s alone. */ glow?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
   const n = o.tints.length,
     R = rng(77),
     who = o.tints.map(() => R()),
@@ -105,10 +105,11 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
       float s = flow.x, d = flow.y * 6.2832, e = mine.x * 40.0;
       v += ${(o.swing ?? 1).toFixed(2)} * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
       v.x -= smear * s * s * 0.16 * (0.3 + 1.2 * fract(flow.y * 37.0)); }
-      ${PULLED({ front: o.front ?? 0.9, back: o.rear ?? -0.85, mid: o.middle ?? 1.0, head: o.head ?? 0.86, far: "0.8 + 0.35 * sin(6.2832 * phaseAt(t) - 1.2)" })}`,
+      ${PULLED({ front: o.front ?? 0.9, back: o.rear ?? -0.85, mid: o.middle ?? 1.0, head: o.head ?? 0.86, far: o.wet || o.pull !== undefined ? (o.pull ?? 1).toFixed(2) : "0.8 + 0.35 * sin(6.2832 * phaseAt(t) - 1.2)", wet: o.wet })}`,
     pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK = max(wetK, 1.5 * fade);`,
     tint: o.glow ? `{ vec3 P, M, A; pose(false, P, M, A); float who = mine.x, rim = 1.0 - abs(dot(normalize(M), normalize(cameraPosition - P))); ${o.tint ?? "vColor.rgb = hue;"} }` : `vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0)); { float who = mine.x; ${o.tint ?? ""} }`,
   });
+  mesh.userData.herd = { ...o, made, base }; // (for smooth.ts, which looks for snaps)
   const M = new THREE.Matrix4(),
     Q = new THREE.Quaternion(),
     [X, Y, Z] = [0, 1, 2].map(() => new THREE.Vector3()),
@@ -129,19 +130,21 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
         const a = o.at(i, t);
         if (a.gone) continue;
         const [b, e] = [1, 2].map((j) => o.at(i, t - j * APART)).map((s) => (s.gone ? a : s)),
-          // (when it has just changed clips, the pose it had before is not asked for)
-          whole = Math.floor(a.u), phase = (s: Now) => (s.clip === a.clip ? s.u : a.u) - (o.clips[a.clip].loop ? whole : 0), qa = set(a), qe = set(e), same = qa[0] * qe[0] + qa[1] * qe[1] + qa[2] * qe[2] + qa[3] * qe[3] < 0 ? -1 : 1,
-          two = a.to ?? e.to, was = e.to && two && e.to[0] === two[0] ? e.to : two && [two[0], two[1], a.clip === e.clip ? 0 : two[2]], is = a.to ?? (two && [two[0], two[1], 0]);
+          // (two clips at most, the same two at all three moments: a moment that was in only one of them has none of the other)
+          other = a.to?.[0] ?? (e.clip !== a.clip ? e.clip : e.to?.[0]),
+          part = (s: Now, c: number | undefined): [number, number] | undefined => (s.clip === c ? [s.u, 1 - (s.to && s.to[0] !== c ? s.to[2] : 0)] : s.to?.[0] === c ? [s.to![1], s.to![2]] : undefined),
+          of = (s: Now, c: number) => part(s, c)?.[0] ?? part(a, c)?.[0] ?? part(b, c)?.[0] ?? part(e, c)?.[0] ?? 0,
+          whole = o.clips[a.clip].loop ? Math.floor(a.u) : 0, whole2 = other !== undefined && o.clips[other].loop ? Math.floor(of(a, other)) : 0, phase = (s: Now) => of(s, a.clip) - whole, second = (s: Now) => of(s, other!) - whole2, share = (s: Now) => { const m = part(s, a.clip)?.[1] ?? 0, k = part(s, other)?.[1] ?? 0; return m + k > 0 ? k / (m + k) : 0; }, qa = set(a), qe = set(e), same = qa[0] * qe[0] + qa[1] * qe[1] + qa[2] * qe[2] + qa[3] * qe[3] < 0 ? -1 : 1;
         const put = (name: string, v: number[]) => (A(name).array as Float32Array).set(v, k * v.length);
         put("s0", [...a.p, phase(a)]);
         put("s1", [...b.p, phase(b)]);
         put("s2", [...e.p, phase(e)]);
         put("q0", qa);
         put("q2", qe.map((v) => v * same));
-        put("second", is && was ? [is[1], was[1], is[2], was[2]] : [0, 0, 0, 0]);
+        put("second", other === undefined ? [0, 0, 0, 0] : [second(a), second(e), share(a), share(e)]);
         put("fade", [a.fade ?? 0]);
         put("hue", hues[i]);
-        put("mine", [who[i], o.sizes?.[i] ?? 1, a.clip, two?.[0] ?? 0]);
+        put("mine", [who[i], o.sizes?.[i] ?? 1, a.clip, other ?? 0]);
         k++;
       }
       g.instanceCount = k;
@@ -176,6 +179,8 @@ export interface Pose {
   arch: number;
   /** Near and far hind leg, near and far fore leg. */
   legs: [number[], number[], number[], number[]];
+  /** How far to its side each foot is set from under its joint (m; + is the beast's own right). */
+  aside?: number[];
   /** Its neck raised from how it is carried, its head from its neck, its tail from level. */
   neck: number;
   head: number;
@@ -200,13 +205,12 @@ export interface Build {
   tilt: number;
   more?: (k: { solid: Mesh; hair: Mesh; lock: Lock; H: (f: number, up: number, z?: number) => V3; N: (t: number, up: number, z?: number) => V3; B: (x: number, y: number, z?: number) => V3; pose: Pose; R: () => number; flow: number[]; sides: number }) => void;
 }
+/** How much of the trunk's lean each bone of a leg takes. */
+export const SWUNG = [1, 0.8, 0.5, 0.3];
 export type Lock = (p: (s: number) => V3, wide: number, face: V3, swing: number, c: V3) => void;
 
-export function beast(b: Build, pose: Pose, detail: number): Shape {
-  const m = new Mesh("solid", true),
-    sides = [6, 9, 13][detail],
-    R = rng(5);
-  setFine(detail);
+/** Where a place on its trunk is in a pose (`B`), and how far its back leans there (radians). */
+export function bones(b: Build, pose: Pick<Pose, "pitch" | "arch" | "rise">) {
   const bend = pose.arch * deg,
     mid = (b.hip + b.shoulder) / 2,
     half = (b.shoulder - b.hip) / 2,
@@ -224,7 +228,16 @@ export function beast(b: Build, pose: Pose, detail: number): Shape {
         ly = b.back - (half * bend * u * u) / 2 + (half * bend) / 4 + over * Math.sin(a),
         up = y - b.back;
       return turn(lx - Math.sin(a) * up, ly + Math.cos(a) * up, z);
-    },
+    };
+  return { B, lean };
+}
+
+export function beast(b: Build, pose: Pose, detail: number): Shape {
+  const m = new Mesh("solid", true),
+    sides = [6, 9, 13][detail],
+    R = rng(5);
+  setFine(detail);
+  const { B, lean } = bones(b, pose),
     skin = (_i: number, a: number, own: V3): V3 => mix(own, b.belly, 0.85 * smooth(0.58, 0.68, a) * smooth(0.92, 0.82, a)),
     plain = (_i: number, _a: number, own: V3) => own;
   loft(m, b.trunk.map(([x, y, w, h, col]) => ({ c: B(x, b.back + y), w, h, col })), sides, [0, 1, 0], skin, b.coat);
@@ -252,7 +265,8 @@ export function beast(b: Build, pose: Pose, detail: number): Shape {
       z = L.z * side,
       swing = pose.pitch * deg + lean(L.at[0]),
       j: V3[] = [B(L.at[0], L.at[1], z)];
-    L.len.forEach((l, i) => j.push(along(j[i], down(pose.legs[k][i] * deg + swing * [1, 0.8, 0.5, 0.3][i]), l)));
+    L.len.forEach((l, i) => j.push(along(j[i], down(pose.legs[k][i] * deg + swing * SWUNG[i]), l)));
+    if (pose.aside) j.forEach((q, i) => (q[2] += (pose.aside![k] * i) / 4));
     const out = (p: V3, d: number): V3 => [p[0], p[1], p[2] + d * side],
       rings: Ring[] = [
         { c: B(L.at[0] - 0.01, L.at[1] + 0.2, z * 0.6), w: L.muscle[0] * 0.5, h: L.muscle[1] * 0.45 },
