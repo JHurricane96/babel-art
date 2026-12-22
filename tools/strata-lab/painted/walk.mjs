@@ -172,7 +172,9 @@ try {
   }
   if (what.includes("hidden")) {
     // walking and going up as the page does, a moment is drawn as it is, and again with nothing left out for being behind a hill: they must be the same
-    const r = await page.evaluate(async ([every, n, pace]) => {
+    const r = await page.evaluate(async ([every, n, pace, wrong]) => {
+      // (does this check see a fault when there is one? With --wrong=6, things are taken for hidden though their tops stand 6 m over the hill)
+      if (wrong) { const h = painted.horizon, was = h.hides.bind(h); h.hides = (x, z, r, top) => was(x, z, r, top - wrong); }
       const P = painted, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas");
       t.width = c.width; t.height = c.height;
       const g = t.getContext("2d", { willReadFrequently: true }), shot = () => (g.drawImage(c, 0, 0), g.getImageData(0, 0, t.width, t.height).data.slice());
@@ -204,7 +206,7 @@ try {
         P.walk(true, pace);
       }
       return out;
-    }, [Number(opt("every", 700)), Number(opt("n", 8)), pace]);
+    }, [Number(opt("every", 700)), Number(opt("n", 8)), pace, Number(opt("wrong", 0))]);
     for (const [i, o] of r.entries()) {
       for (const k of ["a", "b"]) if (o[k]) writeFileSync(`${opt("out", "walk")}-hid${i}-${k === "a" ? "as-it-is" : "all"}.png`, Buffer.from(o[k].split(",")[1], "base64"));
       tell(o.big < 0.3, `${o.km.toFixed(2)} km, ${o.up.toFixed(0)} m up${Math.abs(o.v) > 0.3 ? ` and going ${o.v > 0 ? "up" : "down"}` : ""}: ${o.trees[1] - o.trees[0]} of ${o.trees[1]} far things and ${o.land[1] - o.land[0]} of ${o.land[1]} squares of land left out; ${o.px} pixels differ, at most ${(o.big * 100).toFixed(0)}% of any 8 x 8 (at ${o.at.join(", ")})`);
