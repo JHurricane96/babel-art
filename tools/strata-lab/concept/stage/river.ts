@@ -51,6 +51,7 @@ export function spray(o: { hits: Hit[]; each: number; most: number; colour: stri
         p = at + (l * position.x * stretch + w * (position.y * (0.75 + 0.5 * sin(b * 2.3)) + 0.4 * sin(b))) * s; n = normalize(vec3(out1.x, 0.0, out1.y) * 0.55 + vec3(0.0, 0.9, 0.0) + 0.3 * e + 0.25 * w * position.y); a = hit.xyz + position * 0.2 + id; vOut = 0.8 + 0.2 * r2;`,
       tint: `{ float k = h1(push.w * 5.3 + 0.7); vColor.rgb = vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ")}) * mix(vec3(0.66, 0.78, 0.84), vec3(1.0), smoothstep(0.1, 0.8, k + 0.25 * position.x)); }`,
     });
+  mesh.receiveShadow = false; // (in shadow its marks turn to blue holes)
   return {
     meshes: [mesh],
     tick(t, back, e) {

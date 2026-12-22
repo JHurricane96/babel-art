@@ -58,10 +58,10 @@ const lightAt = (p: V3) => {
 };
 
 // ---- When: slow, and slowest at the spring. (Seconds of the film into seconds of the world.)
-const SECS = 13, HIGH = 3.5; // the world's second at which the leap is highest
-const PACE: [number, number][] = [[0, 0.8], [3.9, 0.8], [5.7, 0.2], [8.1, 0.2], [9.4, 0.5], [SECS, 0.55]];
+const SECS = 12.2, HIGH = 3.5; // the world's second at which the leap is highest
+const PACE: [number, number][] = [[0, 0.8], [3, 0.8], [4.8, 0.2], [7.2, 0.2], [8.5, 0.5], [SECS, 0.55]];
 const clock = (t: number) => {
-  let s = -0.72;
+  let s = 0;
   for (let i = 0; i < PACE.length - 1; i++) {
     const [a, u] = PACE[i], [b, v] = PACE[i + 1];
     if (t <= a) break;
@@ -130,16 +130,17 @@ const HITS: Hit[] = [], SOFT: { at: V3; t: number; size: number; rise: number; g
   for (let i = 0; i < NH; i++) strike(herdAt, i, [0.05, 0.46], 0.9);
   strike(heroAt, 0, [0.05, 0.46], 1.1);
   strike(catAt, 0, [0.04, 0.5], 1.25);
-  const big = (f: Flight, t: number, hard: number, ahead: number, n: number) => {
+  const big = (f: Flight, t: number, hard: number, ahead: number, n: number, from = 0) => {
     for (let j = 0; j < n; j++) {
-      const s = gone(f, t) + ahead * (j / Math.max(1, n - 1) - 0.3), [x, z] = f.way(s, 0.35 * (j % 2 ? 1 : -1)), [bx, bz] = f.way(s + 0.5, 0), l = Math.hypot(bx - x, bz - z);
+      const s = gone(f, t) + from + ahead * (j / Math.max(1, n - 1) - 0.3), [x, z] = f.way(s, 0.35 * (j % 2 ? 1 : -1)), [bx, bz] = f.way(s + 0.5, 0), l = Math.hypot(bx - x, bz - z);
       HITS.push({ at: [x, LEVEL, z], t: t + 0.035 * j, go: [((bx - x) / l) * f.v * 0.7, ((bz - z) / l) * f.v * 0.7], hard });
     }
   };
   big(HERO, HERO.off - 0.02, 1.7, 0.6, 2);
   big(HERO, HERO.on, 1.9, 1.2, 3);
   big(CAT, CAT.off - 0.02, 1.5, 0.6, 2);
-  big(CAT, CAT.on - 0.03, 2.3, 1.7, 5);
+  big(CAT, CAT.on - 0.13, 1.7, 0.5, 2, 1.15); // its fore paws, then all of it
+  big(CAT, CAT.on - 0.04, 2.3, 1.7, 5, 0.6);
   for (const h of HITS) if (h.hard > 0.8) SOFT.push({ at: [h.at[0], h.at[1] + 0.35, h.at[2]], t: h.t + 0.08, size: 1.0 * Math.sqrt(h.hard), rise: 0.5 * h.hard, go: h.go, strength: 0.34 });
 }
 
@@ -161,7 +162,7 @@ const WHO = [{ coat: "#7a2c20", cloak: "#c63a22", head: "hood", staff: 1 }, { co
 
 const EYE: V3 = [0.6, 1.3, -1.7];
 const camera = (t: number) => {
-  const e = smooth(0, SECS, t), up = smooth(7.6, SECS, t);
+  const e = smooth(0, SECS, t), up = smooth(6.8, SECS, t);
   return { at: [EYE[0] - 1.5 * e, EYE[1] + 0.25 * e + 0.5 * up, EYE[2] - 0.8 * e] as V3, look: [EYE[0] - 2.6 - 1.6 * e, EYE[1] + 2.9 + 0.4 * up, EYE[2] - 20] as V3 };
 };
 
