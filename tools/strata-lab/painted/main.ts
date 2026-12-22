@@ -816,6 +816,7 @@ start().catch(fail);
   life,
   about,
   parts: { light, land, grass, grids, sky, cam },
+  style: () => style,
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,
   walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),

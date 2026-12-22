@@ -10,8 +10,9 @@
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place); on the card, or small
+//   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|birds|find|light|land|grass|look|film|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
+//   node walk.mjs way|seams|pops|birds|find|light|land|grass|look|film|parts|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -335,6 +336,34 @@ try {
     ff.stdin.end();
     await ended;
     console.log(file, since());
+  }
+  if (what.includes("parts")) {
+    // what each part of a frame costs: the frame without it, against the whole (ms, and how many triangles are drawn in all passes)
+    const r = await page.evaluate(async ([share]) => {
+      const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), L = P.parts.light, out = [], done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const run = (name) => {
+        for (let i = 0; i < 6; i++) P.draw(1 / 30);
+        done();
+        const all = []; let cpu = 0;
+        for (let k = 0; k < 9; k++) { const t = performance.now(); for (let i = 0; i < 8; i++) { const c = performance.now(); P.draw(1 / 30); cpu += performance.now() - c; } done(); all.push((performance.now() - t) / 8); }
+        const s = P.stats(); out.push({ name, ms: all.sort((a, b) => a - b)[4], cpu: cpu / 72, tris: s.tris, calls: s.calls });
+      };
+      run("whole");
+      const without = (name, off, on) => { off(); run("without " + name); on(); };
+      const hide = (o) => [() => (o.visible = false), () => (o.visible = true)];
+      without("grass", ...hide(P.parts.grass.group));
+      without("trees", ...hide(P.wood().group));
+      without("shrubs and rocks", ...hide(P.low().group));
+      without("land", ...hide(P.parts.land.mesh));
+      without("near shadows", () => (L.sun.castShadow = false), () => (L.sun.castShadow = true));
+      const f = L.follow; without("far woods' shadows", () => (L.follow = function (e, w) { return f.call(this, e, w, false); }), () => (L.follow = f));
+      const s = P.style(); if (s) { const m = s.mover.draw; without("the motion picture", () => (s.mover.draw = () => undefined), () => (s.mover.draw = m)); const d = s.draw; without("the brushes", () => (s.draw = () => ""), () => (s.draw = d)); }
+      run("whole, again");
+      return out;
+    }, [1]);
+    const w = r[0];
+    for (const o of r) console.log(`${o.name.padEnd(30)} ${o.ms.toFixed(1).padStart(6)} ms (${(o.ms - w.ms).toFixed(1).padStart(5)}), of it the processor's ${o.cpu.toFixed(1)}; ${(o.tris / 1e6).toFixed(2)}M triangles, ${o.calls} calls`);
+    console.log(since());
   }
   if (what.includes("time")) {
     const r = await page.evaluate(async ([pace, s]) => {
