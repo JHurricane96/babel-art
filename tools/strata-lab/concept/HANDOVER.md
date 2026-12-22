@@ -31,7 +31,8 @@ They were not satisfied with the art and started over with concept art. In their
 | On the city from outside: "I meant something where we can actually walk inside." | Places are seen from where the party walks. |
 | On the painted storm: "I think we should go with painted, the film looks great." | **Painted is the style.** Always `--look=paint`. |
 | "Nice, flowing animations to complement the art style." "Some sort of smear effect on cloaks, running horses, etc. to be a bit more like a watercolor painting, and a bit more surreal." | Motion carries the picture. `--smear=1` (gentle) and `2` (strong) leave trails. |
-| On those two: "I'm more interested in smears that actually look like deforming rather than just trails." | `--deform=1.5`: the animal itself is drawn out. The storm and the hunt were sent with it; their word is awaited. |
+| On those two: "I'm more interested in smears that actually look like deforming rather than just trails." | `--deform`: the animal itself is drawn out. At 1.5 it was "a little strong". |
+| "A variant with it toned down a bit, and one with deform + smear and the trailing part of the deformation gets smeared." | `--deform=0.85`, and `--deform=0.85 --smear=1`. Both sent; their word is awaited. |
 
 Their wish list: a fishing village (done), a city (done), floating rocks (in the city pictures), **very dynamic wildlife** (begun with the
 horses), vegetation in the wind (done), a thunderstorm (done). Fantastic things are welcome in concept art.

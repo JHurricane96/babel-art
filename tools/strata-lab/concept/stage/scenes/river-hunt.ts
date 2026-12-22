@@ -184,7 +184,7 @@ function flows(s: Cast) {
     beasts({ clips: CLIPS, make: oryx(1), tints: Array.from({ length: NH }, (_, i) => ["#ffffff", "#e6dccb", "#d2c6b4", "#f4efe6"][i % 4]), sizes: EACH.map((e) => e.size), tint: FLANK(false), at: herdAt }),
     beasts({ clips: CLIPS, make: oryx(2), tints: ["#ffffff"], sizes: [1.12], tint: FLANK(true), at: heroAt }),
     beasts({ clips: CLIPS, make: cat(2), tints: ["#ffffff"], sizes: [1.12], tint: STRIPES, at: catAt }),
-    beasts({ clips: EGRET, make: egret(1), tints: Array(NB).fill("#ffffff"), sizes: BIRDS.map((b) => b.size), at: birdAt, swing: 0, thin: true, smear: 0.5 }),
+    beasts({ clips: EGRET, make: egret(1), tints: Array(NB).fill("#ffffff"), sizes: BIRDS.map((b) => b.size), at: birdAt, swing: 0, thin: true, smear: 0 }),
     spray({ hits: HITS, each: 95, most: 26000, colour: "#bccbd2" }),
     wakes({ hits: HITS, most: 900, colour: "#b4c8cc", v: [0.25, 1.1] }),
     mist({ from: SOFT, dark: "#6d8aa4", bright: "#e6ebea", light: lightAt, life: 1.5 }),

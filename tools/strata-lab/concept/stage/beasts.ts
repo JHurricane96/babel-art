@@ -82,6 +82,7 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
   for (const [k, c] of Object.entries(per)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * c), c).setUsage(THREE.DynamicDrawUsage));
   const mesh = flowing(g, {
     smear: o.smear ?? 0.75,
+    pulls: !o.thin, // (a wing would be torn to scraps)
     leafy: o.thin ? "0.85" : undefined,
     uniforms: { poseP: { value: tex("p") }, poseN: { value: tex("n") } },
     decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; uniform highp sampler2D poseP, poseN;

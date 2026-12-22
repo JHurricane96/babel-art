@@ -1,6 +1,6 @@
 # Recipe: a hunt at the river
 
-The film: `scenes/river-hunt.ts` (`film.mjs --look=paint --deform=1.5`), 12 s.
+The film: `scenes/river-hunt.ts` (`film.mjs --look=paint --deform=0.85`), 12 s.
 
 **The place.** A river 10 to 30 m wide that runs straight for 45 m or more, with land at least 30 m above it within 120 m on
 both sides, a ford under half a metre deep, and a way down to it on one side and up from it on the other.

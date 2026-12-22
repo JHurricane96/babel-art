@@ -323,7 +323,15 @@ just trails." So a third kind, `--deform=1` or `2` (`stage/flow.ts`, `PULLED`): 
 of it stands where it was a moment ago, the longer ago the more it lies on the trailing side: flanks draw out in streaks, legs lag
 into the arc they swing through, the whole is longer and leaner, most at full stretch and least as it gathers. Heads keep their
 shape, and thin hard things (horns) whip back as one: pulled like the rest they turned into sails. Cloaks reach along the wind. It eases in
-slow motion. The storm film with it (1.5) is with the owner. Weak: in a thick herd single horses are harder to tell apart.
+slow motion. The storm film with it at 1.5: "Deformation is a little strong. Maybe a variant with it toned down a bit, and one with deform + smear and the trailing
+part of the deformation gets smeared." Both made (2026-12-22) and with the owner:
+
+- `--deform=0.85`: the same, a bit over half as far.
+- `--deform=0.85 --smear=1`: with the two together the body leaves no trail; only what is pulled is wet (`wetK`). The pulled ends break up into
+  bristle marks with the land showing between them (`BROKEN`) and run on into the wash. Tails keep most of themselves and wings all, or they are
+  torn to scraps; slow motion calms it. Weak: a brown wash over golden grass hardly shows; against the blue gorge it does.
+
+Live, the storm with both draws at 52 frames a second on four screens (56 with the old trails), and the old trails are unchanged.
 
 ## A hunt at the river (2026-12-22)
 
