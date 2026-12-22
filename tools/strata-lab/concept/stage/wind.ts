@@ -28,14 +28,15 @@ float vn3(vec3 p){ vec3 i = floor(p), f = p - i; return texture(rough, (i + f*f*
 
 /** Shared by every material: seconds now and in the last frame, how hard it blows (0 to 1), and which way; and how far
  * things that run are smeared (looks.ts, `Wet`), or pulled out of shape themselves (`deform`, flow.ts); `pace` is under 1 in slow motion. */
-export const AIR = { windT: { value: 0 }, wasT: { value: 0 }, gust: { value: 0 }, blow: { value: new THREE.Vector2(0.8, 0.6) }, rough: { value: rough() }, smear: { value: 0 }, deform: { value: 0 }, pace: { value: 1 } };
+export const AIR = { windT: { value: 0 }, wasT: { value: 0 }, gust: { value: 0 }, blow: { value: new THREE.Vector2(0.8, 0.6) }, rough: { value: rough() }, smear: { value: 0 }, deform: { value: 0 }, pace: { value: 1 }, here: { value: new THREE.Vector2() } };
 
 /** The wind at a place: gusts come over the land in fronts, broken by smaller ones that run slower. 0 to about 1.2. */
 export const GUST = `${VN3}
-uniform float windT, wasT, gust, smear, deform, pace; uniform vec2 blow;
+uniform float windT, wasT, gust, smear, deform, pace; uniform vec2 blow, here;
 /** How much of its colour a point leaves behind it: all of it, or when a thing is pulled out of shape, only where it is pulled. */
 float wetK = 1.0;
 float gustAt(vec2 p, float t) {
+  p += here; // (where the scene's origin lies, 0 for a film: a page that walks moves it along, and the gusts must not jump)
   vec2 q = vec2(dot(p, blow), dot(p, vec2(-blow.y, blow.x)));
   q.x += 14.0 * vn3(vec3(q.y / 34.0, t * 0.05, 5.5));
   float front = vn3(vec3((q.x - t * 15.0) / 21.0, q.y / 52.0, t * 0.06 + 3.0)), mid = vn3(vec3((q.x - t * 11.0) / 7.0, q.y / 13.0, t * 0.15 + 9.0)), rip = vn3(vec3((q.x - t * 7.5) / 2.1, q.y / 3.4, t * 0.3 + 14.0));

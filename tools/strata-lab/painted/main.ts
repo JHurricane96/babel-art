@@ -1,11 +1,14 @@
-// The painted page (docs/strata-painted-vista.md, stage 1): one place in the day's world, painted, live, to look around in.
-// Workers make the world, find its places and build the land round the one shown; the rest is on the graphics card.
+// The painted page (docs/strata-painted-vista.md, stages 1 and 2): the day's world, painted, live. It opens at one of the day's
+// places, to look around in, and walks on from there along the day's way. Workers make the world, find its places and build the
+// land ahead; what they make goes to the card a piece a frame, and is drawn from only once it is whole.
 //
-//   ?seed=YYYYMMDD  a given day     ?place=N  start there     ?w=&h=  a fixed picture size     ?hold  step it from outside
+//   ?seed=YYYYMMDD  a given day     ?place=N  start there     ?walk=PACE  set off at once     ?w=&h=  a fixed picture size
+//   ?hold  step it from outside
 import * as THREE from "three";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec } from "../vista/common";
+import { append, cumulativeOf, pointAt } from "../vista/journey";
 import { type LandData, setLand, worldSize } from "../vista/land";
 import { EYE } from "../concept/stage/flow";
 import { FINE, Styler } from "../concept/stage/looks";
@@ -73,13 +76,13 @@ renderer.info.autoReset = false;
 const scene = new THREE.Scene(),
   cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.3, 90000),
   light = new Light(renderer),
-  grids = new Grids(),
+  grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT),
   /** A phone or a tablet: less grass, and drawn smaller to begin with. */
   lite = matchMedia("(pointer: coarse)").matches && !Q.has("hold"),
   grass = new Grass(lite ? 0.4 : 1),
   sky = skyMesh();
-let wood = new Wood(light.casters);
+const wood = new Wood(light.casters);
 scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, grass.group, wood.group, sky);
 
 let origin = { x: 0, z: 0 },
@@ -87,7 +90,11 @@ let origin = { x: 0, z: 0 },
   here = 0,
   weather: keyof typeof WEATHER = "storm",
   smear = 1,
-  floor = 0;
+  /** The lowest land in the middle distance, where the air lies thickest; and what it is on its way to. */
+  floor = 0,
+  floorTo = 0,
+  /** The way the sky was set up for (from north toward east): the storm stands there, wherever we turn. */
+  skyAz = 0;
 /** Where we stand (from the origin, z north) and look. */
 const eye = { x: 0, z: 0, up: 4.6, yaw: 0, pitch: 0 };
 
@@ -117,7 +124,7 @@ function resize() {
 /** Where the sun stands for a view, as a painter would have it: off to one side and behind us, where it lights the most of
  * what lies in front. Hills to that side may be in its way, so each side is tried against the land. */
 function sunFor(w: (typeof WEATHER)["storm"]) {
-  const p = places[here],
+  const p = { x: eye.x + origin.x, z: eye.z + origin.z, az: skyAz },
     az = p.az / deg;
   let best = { off: w.sun.off, el: w.sun.el, s: -9, lit: 1 };
   for (const off of [216, 232, 144, 128, 200, 160, 250, 110])
@@ -140,9 +147,11 @@ function sunFor(w: (typeof WEATHER)["storm"]) {
     }
   return best;
 }
+let suns = 0;
 function dress() {
-  const s = sunFor(WEATHER[weather]);
-  light.set(WEATHER[weather], (places[here]?.az ?? 0) / deg, s, { x: eye.x, z: eye.z });
+  skyAz = eye.yaw;
+  suns++;
+  light.set(WEATHER[weather], skyAz / deg, sunFor(WEATHER[weather]), { x: eye.x, z: eye.z });
   dev?.set(WEATHER[weather], floor);
   renderer.shadowMap.needsUpdate = true;
 }
@@ -160,21 +169,29 @@ const flash = (t: number) => {
 };
 let time = 0,
   frames = 0;
+/** Stand the camera where we are; it says which way it looks. */
+function pose(dt: number) {
+  const x = eye.x,
+    z = eye.z,
+    H = (dx: number, dz: number) => grids.height(x + origin.x + dx, z + origin.z + dz),
+    ground = H(0, 0),
+    // (the ground round about, evened out: nobody's head follows every bump)
+    y = Math.max(ground, 0.4 * ground + 0.15 * (H(6, 0) + H(-6, 0) + H(0, 6) + H(0, -6))) + eye.up,
+    fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
+  cam.position.set(x, frames < 3 ? y : Math.max(ground + 1.7, cam.position.y + (y - cam.position.y) * (1 - Math.exp(-dt * (2.5 + going * 0.3)))), -z);
+  cam.lookAt(cam.position.clone().add(fwd));
+  cam.updateMatrixWorld();
+  return fwd;
+}
 function draw(dt: number) {
   time += dt;
   frames++;
   renderer.info.reset();
   AIR.wasT.value = AIR.windT.value;
   AIR.windT.value = time;
-  const x = eye.x,
-    z = eye.z,
-    y = grids.height(x + origin.x, z + origin.z) + eye.up,
-    fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
-  cam.position.set(x, frames < 3 ? y : cam.position.y + (y - cam.position.y) * Math.min(1, dt * 5 + (dt ? 0 : 1)), -z);
-  cam.lookAt(cam.position.clone().add(fwd));
-  cam.updateMatrixWorld();
+  const fwd = pose(dt);
   EYE.value.copy(cam.position);
-  const at = { x, z, yaw: eye.yaw };
+  const at = { x: eye.x, z: eye.z, yaw: eye.yaw };
   land.aim(at, half(), 5.5 / (size.h * 1.2));
   wood.see(at, half());
   grass.see(renderer, at, half(), rough());
@@ -188,70 +205,282 @@ function draw(dt: number) {
 }
 /** Where in the storm the lightning is (km from us). */
 const stormAt = (): [number, number, number] => {
-  const a = (places[here]?.az ?? 0) + 6 * deg;
+  const a = skyAz + 6 * deg;
   return [Math.sin(a) * 7.4, 1.6, -Math.cos(a) * 7.4];
 };
 
-// ---- Going somewhere ----------------------------------------------------------------------------------------
+// ---- The land ----------------------------------------------------------------------------------------------
 const spec = (gi: number, x: number, z: number): GridSpec => {
-  const g = GRIDS[gi],
-    S = worldSize(),
-    span = g.cell * g.n,
-    at = (v: number) => Math.floor(Math.min(S - span, Math.max(0, v - span / 2)) / g.cell) * g.cell;
-  return gi === 2 ? { x0: 0, z0: 0, cell: S / g.n, n: g.n } : { x0: at(x), z0: at(z), cell: g.cell, n: g.n };
+    const g = GRIDS[gi],
+      S = worldSize(),
+      span = g.cell * g.n,
+      whole = g.cell * 64, // (in steps, so that what is worked out over a grid falls on the same places in the next)
+      at = (v: number) => Math.floor(Math.min(S - span, Math.max(0, v - span / 2)) / whole) * whole;
+    return gi === 2 ? { x0: 0, z0: 0, cell: S / g.n, n: g.n } : { x0: at(x), z0: at(z), cell: g.cell, n: g.n };
+  },
+  /** A grid in bands, each a worker's job. `way`: where the walk will pass (no trees on it). */
+  bands = (gi: number, s: GridSpec, way: [number, number][], got: (b: any, r0: number, r1: number) => unknown) =>
+    Promise.all(Array.from({ length: Math.ceil(s.n / 128) }, (_, k) => ask({ type: "band", gi, r0: k * 128, r1: Math.min(s.n, k * 128 + 128), spec: s, way }).then((d) => got(d.band, k * 128, Math.min(s.n, k * 128 + 128))))),
+  joined = (a: Float32Array[]) => {
+    const T = new Float32Array(a.reduce((n, t) => n + t.length, 0));
+    a.reduce((o, t) => (T.set(t, o), o + t.length), 0);
+    return T;
+  },
+  /** The trees that grow here and have not been made yet: each kind in a few shapes and three versions. */
+  grow = (T: Float32Array, got: (add: () => THREE.Mesh) => unknown) =>
+    Promise.all(Wood.kindsIn(T).filter((k) => !wood.has(k)).flatMap((k) => Array.from({ length: SEEDS * 3 }, (_, i) => ask({ type: "tree", kind: k, seed: Math.floor(i / 3), lod: i % 3 }).then((d) => got(() => wood.add(k, Math.floor(i / 3), i % 3, d.tree))))));
+/** Put the origin at a place in the world (whole metres, and whole tiles of grass). */
+function put(x: number, z: number) {
+  origin = { x: Math.round(x / 24) * 24, z: Math.round(z / 24) * 24 };
+  grids.origin = origin;
+  grids.place();
+  wood.from(origin.x, origin.z);
+  grass.again();
+  AIR.here.value.set(origin.x, 131072 - origin.z);
+}
+/** The card counts in small numbers, finest near 0: as the walk goes on, the origin is brought along. Nothing on the screen moves. */
+function reorigin(far = 1200) {
+  if (Math.max(Math.abs(eye.x), Math.abs(eye.z)) < far) return false;
+  const was = origin;
+  put(eye.x + origin.x, eye.z + origin.z);
+  const dx = origin.x - was.x,
+    dz = origin.z - was.z,
+    by = new THREE.Vector3(dx, 0, -dz);
+  eye.x -= dx;
+  eye.z -= dz;
+  cam.position.sub(by);
+  style?.moved(by);
+  light.moved(by);
+  note("origin");
+  return true;
+}
+const lowest = (x: number, z: number, az: number) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * 150, z + Math.cos(az) * k * 150)));
+
+/** What is to be done on this side a little at a time, one a frame. */
+let chores: (() => void)[] = [];
+const chore = <T,>(f: () => T) => new Promise<T>((ok, no) => chores.push(() => { try { ok(f()); } catch (e) { no(e as Error); } })),
+  /** For checks: what happened in which frame, and how long the layings took. */
+  notes: { frame: number; what: string; ms: number }[] = [];
+let ticks = 0;
+const note = (what: string, ms = 0) => notes.push({ frame: ticks, what, ms }) > 400 && notes.shift();
+
+const STRIPS = 16,
+  laying: [boolean, boolean] = [false, false];
+/** Lay a grid anew round a place, behind what is being drawn, and change over to it. */
+async function lay(gi: 0 | 1, x: number, z: number) {
+  const my = trip,
+    t = performance.now(),
+    s = spec(gi, x, z),
+    span = s.cell * s.n,
+    inside = way.map(([a, b]) => a > s.x0 - 20 && a < s.x0 + span + 20 && b > s.z0 - 20 && b < s.z0 + span + 20),
+    trees: Float32Array[] = [];
+  laying[gi] = true;
+  await bands(gi, s, gi ? [] : way.slice(Math.max(0, inside.indexOf(true) - 1), inside.lastIndexOf(true) + 2), (b, r0, r1) => {
+    if (my !== trip) return;
+    if (b.trees) trees.push(b.trees);
+    return chore(() => grids.fill(gi, r0, r1, b));
+  });
+  if (my !== trip) return;
+  const T = joined(trees);
+  if (!gi) await grow(T, (add) => (my === trip ? chore(() => renderer.compile(add(), cam, scene)) : 0));
+  // the hills' shadows on it, a strip at a time (again, if the sun was moved meanwhile)
+  for (let k = 0, sun = suns; k < STRIPS && my === trip; k++) {
+    if (sun !== suns) (sun = suns), (k = 0);
+    await chore(() => light.hillsOf(gi, { tex: grids.back(gi).tex, at: grids.at(s) }, k, STRIPS));
+  }
+  if (my !== trip) return;
+  await chore(() => {
+    grids.swap(gi, s);
+    light.hillsIn(gi);
+    if (!gi) wood.plant(T);
+    grass.again();
+    floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
+    note(gi ? "middle" : "fine", performance.now() - t);
+  });
+  laying[gi] = false;
+}
+/** See that there is land ahead: a grid is laid anew as soon as the best place for its middle, some way ahead, has moved on from
+ * where that is. The fine one then always reaches past the furthest trees. */
+function stream() {
+  for (const gi of [0, 1] as const) {
+    if (laying[gi]) continue;
+    const g = GRIDS[gi],
+      lead = gi ? 2500 : Math.min(700, 300 + going * 5),
+      [x, z] = walkOn ? pointAt(way, wayAt, along + lead) : [eye.x + origin.x, eye.z + origin.z],
+      s = spec(gi, x, z);
+    if (Math.max(Math.abs(s.x0 - g.x0), Math.abs(s.z0 - g.z0)) > (gi ? 5000 : 600)) void lay(gi, x, z).catch(fail);
+  }
+}
+/** Metres from us to the edge of the fine land. */
+const room = () => {
+  const g = GRIDS[0],
+    x = eye.x + origin.x - g.x0,
+    z = eye.z + origin.z - g.z0,
+    w = g.cell * g.n;
+  return Math.min(x, z, w - x, w - z);
 };
+
+// ---- The way ------------------------------------------------------------------------------------------------
+/** The day's walk, roughly; and from the place we started at, in full detail, as far as it has been looked for. */
+let coarse: { pts: [number, number][]; at: number[] } = { pts: [], at: [] },
+  way: [number, number][] = [],
+  wayAt: number[] = [0],
+  /** Metres along the detailed way, and along the day's: the one found so far ends at `cursor` of the other. */
+  knots: [number, number][] = [],
+  cursor = 0,
+  finding = false,
+  along = 0,
+  walkOn = false,
+  pace = 6,
+  /** How fast we are going (m/s). */
+  going = 0;
+const wayEnd = () => wayAt[wayAt.length - 1],
+  dayEnd = () => coarse.at[coarse.at.length - 1],
+  /** Metres along the day's walk. */
+  day = () => {
+    let i = knots.length - 1;
+    while (i > 0 && knots[i - 1][0] > along) i--;
+    const [a1, d1] = knots[i],
+      [a0, d0] = knots[i - 1] ?? knots[0];
+    return d0 + (d1 - d0) * (a1 > a0 ? Math.min(1, Math.max(0, (along - a0) / (a1 - a0))) : 0);
+  };
+/** Find the way on, until it reaches `to` metres. */
+async function find(to: number) {
+  const my = trip;
+  finding = true;
+  while (my === trip && wayEnd() < to && cursor < dayEnd() - 1) {
+    const [x, z] = way[way.length - 1],
+      until = Math.min(dayEnd(), cursor + 2500),
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
+    if (my !== trip) return;
+    cursor = until;
+    if (!d.way || d.way.length < 2) continue;
+    if (way.length < 2) way = d.way;
+    else append(way, d.way);
+    wayAt = cumulativeOf(way);
+    knots.push([wayEnd(), cursor]);
+  }
+  if (my === trip) finding = false;
+}
+
 let trip = 0,
   far = false;
 async function go(i: number) {
   const p = places[i],
     my = ++trip,
-    made: Float32Array[] = [];
+    count = { left: 0, all: 0 },
+    trees: Float32Array[] = [],
+    build = (gi: 0 | 1 | 2, w: [number, number][]) => {
+      const s = spec(gi, p.x, p.z);
+      count.left += s.n / 128;
+      count.all += s.n / 128;
+      return bands(gi, s, w, (b, r0, r1) => {
+        if (my !== trip) return;
+        say(`Building the land… ${Math.round((1 - --count.left / count.all) * 100)}%`);
+        if (b.trees) trees.push(b.trees);
+        grids.fill(gi, r0, r1, b);
+      }).then(() => my === trip && grids.swap(gi, s));
+    };
   here = i;
-  $("place").textContent = `${BIOMES[p.biome].name}, ${(p.at / 1000).toFixed(1)} km`;
+  chores = [];
+  laying[0] = laying[1] = false;
+  along = going = 0;
+  way = [[p.x, p.z]];
+  wayAt = [0];
+  knots = [[0, p.at]];
+  cursor = p.at;
+  label(p.biome, p.at);
   say("Building the land…");
-  const jobs: { gi: number; r0: number; r1: number; s: GridSpec }[] = [];
-  for (const gi of far ? [1, 0] : [2, 1, 0]) {
-    const s = spec(gi, p.x, p.z);
-    for (let r = 0; r < s.n; r += 128) jobs.push({ gi, r0: r, r1: Math.min(s.n, r + 128), s });
-  }
-  let left = jobs.length;
-  const bands = await Promise.all(
-    jobs.map((j) =>
-      ask({ type: "band", gi: j.gi, r0: j.r0, r1: j.r1, spec: j.s }).then((d) => {
-        if (my === trip) say(`Building the land… ${Math.round((1 - --left / jobs.length) * 100)}%`);
-        return { j, b: d.band };
-      }),
-    ),
-  );
+  const rest = far ? [build(1, [])] : [build(2, []), build(1, [])];
+  await find(5000);
+  await Promise.all([...rest, my === trip && build(0, way)]);
   if (my !== trip) return;
-  origin = { x: Math.round(p.x), z: Math.round(p.z) };
-  for (const { j, b } of bands) {
-    grids.fill(j.gi, j.r0, b);
-    if (b.trees) made.push(b.trees);
-  }
-  for (let gi = 0; gi < 3; gi++) grids.ready(gi, gi === 2 && far ? GRIDS[2] : spec(gi, p.x, p.z), origin.x, origin.z);
   far = true;
-  grids.rock(L.rock, L.n, L.cell, origin.x, origin.z);
-  const T = new Float32Array(made.reduce((n, t) => n + t.length, 0));
-  made.reduce((o, t) => (T.set(t, o), o + t.length), 0);
-  // the trees that grow here, each kind in a few shapes and three versions
-  scene.remove(wood.group);
-  light.casters.clear();
-  wood = new Wood(light.casters);
-  scene.add(wood.group);
-  await Promise.all(Wood.kindsIn(T).flatMap((k) => Array.from({ length: SEEDS }, (_, s) => [0, 1, 2].map((lod) => ask({ type: "tree", kind: k, seed: s, lod }).then((d) => my === trip && wood.add(k, s, lod, d.tree)))).flat()));
+  const T = joined(trees);
+  await grow(T, (add) => my === trip && add());
   if (my !== trip) return;
-  wood.plant(T, origin.x, origin.z);
-  grass.again();
+  wood.plant(T);
+  put(p.x, p.z);
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw: p.az, pitch: -0.03 });
+  Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
+  Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   frames = 0;
-  // the lowest land in the middle distance is where the air lies thickest
-  floor = Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(p.x + Math.sin(p.az) * k * 150, p.z + Math.cos(p.az) * k * 150)));
+  floor = floorTo = lowest(p.x, p.z, p.az);
   dress();
   style = undefined;
   size = { w: 0, h: 0 };
   resize();
   say("");
+}
+/** Say where we are: the biome underfoot, and how far along the day's walk. */
+let named = -1;
+function label(biome: number, at: number) {
+  if (biome >= 0 && biome !== 255) named = biome;
+  $("place").textContent = `${BIOMES[named].name}, ${(at / 1000).toFixed(1)} km`;
+}
+
+// ---- Walking --------------------------------------------------------------------------------------------------
+const WALK = 1.35,
+  /** Where the walk looks by itself, and how fast that is turning; and how far the viewer has turned from it, `t` seconds ago. */
+  gaze = { yaw: 0, pitch: 0, v: 0, w: 0 },
+  aside = { yaw: 0, pitch: 0, t: 9 },
+  turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** One step of everything but the drawing. */
+function advance(dt: number) {
+  ticks++;
+  const x0 = eye.x,
+    z0 = eye.z;
+  if (walkOn) walk(dt);
+  else if (!move(dt)) going = 0;
+  // the view: along the way while walking, and what the viewer has turned from that
+  aside.t += dt;
+  if (walkOn && aside.t > 5) (aside.yaw *= Math.exp(-dt / 1.5)), (aside.pitch *= Math.exp(-dt / 1.5));
+  eye.yaw = gaze.yaw + aside.yaw;
+  eye.pitch = Math.max(-0.7, Math.min(0.7, gaze.pitch + aside.pitch));
+  if (dt && Math.hypot(eye.x - x0, eye.z - z0) > 0) {
+    light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
+    if (Math.abs(floorTo - floor) > 0.5) dev?.set(WEATHER[weather], (floor += (floorTo - floor) * (1 - Math.exp(-dt / 15))));
+  }
+  stream();
+  if (!reorigin()) chores.shift()?.();
+  if (way.length > 1 && !finding && wayEnd() - along < 6000 && cursor < dayEnd() - 1) void find(along + 9000).catch(fail);
+  if (ticks % 30 === 0 && way.length > 1) {
+    label(grids.kind(eye.x + origin.x, eye.z + origin.z), day());
+    if (walkOn) for (let i = 0; i < places.length; i++) if (places[i].at <= day()) here = i;
+  }
+}
+/** On along the way. */
+function walk(dt: number) {
+  const [ax, az] = pointAt(way, wayAt, along - 2),
+    [bx, bz] = pointAt(way, wayAt, along + 2),
+    rise = (grids.height(bx, bz) - grids.height(ax, az)) / 4,
+    v = (WALK * pace) / (1 + 5 * Math.max(0, rise) + 1.5 * Math.max(0, -rise)),
+    [px, pz] = pointAt(way, wayAt, along),
+    dx = px - origin.x - eye.x,
+    dz = pz - origin.z - eye.z,
+    off = Math.hypot(dx, dz);
+  // (set out or stop within a second or two, not at once; wait where there is no land yet, or if we have strayed)
+  const clear = room() > 300 && along < wayEnd() - 40 && off < Math.max(12, v * 1.2);
+  going += ((clear ? v : 0) - going) * (1 - Math.exp(-dt / 0.8));
+  if (!clear && off < 12) note("waiting");
+  along = Math.min(wayEnd(), along + going * dt);
+  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / 0.5)), Math.max(20, v * 3) * dt) / off : 0;
+  eye.x += dx * k;
+  eye.z += dz * k;
+  // look to where the way goes, some way on, turning as a head does: gently off, never fast
+  const [tx, tz] = pointAt(way, wayAt, Math.min(wayEnd(), along + 90)),
+    ux = tx - origin.x - eye.x,
+    uz = tz - origin.z - eye.z,
+    d = Math.hypot(ux, uz);
+  if (d > 20) {
+    const w = 0.9,
+      up = grids.height(tx, tz) + 4 - (grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up);
+    gaze.v += (w * w * turn(Math.atan2(ux, uz) - gaze.yaw) - 2 * w * gaze.v) * dt;
+    gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
+    gaze.w += (w * w * (Math.max(-0.2, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) - gaze.pitch) - 2 * w * gaze.w) * dt;
+    gaze.yaw += gaze.v * dt;
+    gaze.pitch += gaze.w * dt;
+  }
 }
 
 // ---- The day -----------------------------------------------------------------------------------------------
@@ -275,13 +504,17 @@ async function start() {
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   if (!saved) setTimeout(() => void save("land", META, L), 3000);
   say("Finding places…");
-  places = (await ask({ type: "places", land: L, km: 40 })).spots;
+  const found = await ask({ type: "places", land: L, km: 40 });
+  places = found.spots;
+  grids.rock(L.rock, L.n, L.cell);
   mark("places");
   if (!places.length) throw new Error("today's walk has no view");
   const want = Q.get("place"),
     best = places.reduce((a, p, i) => (p.score > places[a].score ? i : a), 0);
+  coarse = { pts: found.coarse, at: found.coarseAt };
   await go(want !== null ? Math.min(places.length - 1, Math.max(0, Number(want))) : best);
   mark("ready");
+  if (Q.has("walk")) (pace = Number(Q.get("walk")) || pace), (walkOn = true), shown();
 }
 
 // ---- Looking around -------------------------------------------------------------------------------------------
@@ -297,34 +530,34 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener("pointermove", (e) => {
   if (!drag || drag.id !== e.pointerId) return;
   const k = (cam.fov * deg) / canvas.clientHeight;
-  eye.yaw -= (e.clientX - drag.x) * k;
-  eye.pitch = Math.max(-0.7, Math.min(0.7, eye.pitch + (e.clientY - drag.y) * k));
+  aside.yaw -= (e.clientX - drag.x) * k;
+  aside.pitch = Math.max(-0.7, Math.min(0.7, aside.pitch + (e.clientY - drag.y) * k));
+  aside.t = 0;
   drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
 });
 for (const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, () => (drag = undefined));
-let walking = 0;
-const hold = (id: string, v: number) => {
-  const b = $(id);
-  b.addEventListener("pointerdown", (e) => ((walking = v), (e.target as HTMLElement).setPointerCapture(e.pointerId)));
-  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, () => (walking = 0));
-};
-hold("walk", 1);
+/** By the keys, for a look about: W A S D, Shift to run, Q and E down and up. */
 function move(dt: number) {
-  const f = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0) + walking,
+  const f = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0),
     s = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0),
-    v = (keys.has("shift") ? 30 : 7) * dt;
-  eye.yaw += ((keys.has("arrowright") ? 1 : 0) - (keys.has("arrowleft") ? 1 : 0)) * dt * 0.8;
-  if (keys.has("e")) eye.up = Math.min(60, eye.up + v);
-  if (keys.has("q")) eye.up = Math.max(1.7, eye.up - v);
-  const x = eye.x + (Math.sin(eye.yaw) * f + Math.cos(eye.yaw) * s) * v,
-    z = eye.z + (Math.cos(eye.yaw) * f - Math.sin(eye.yaw) * s) * v;
-  // (stay well inside the fine land)
-  if (Math.abs(x) < 1500 && Math.abs(z) < 1500) (eye.x = x), (eye.z = z);
+    v = keys.has("shift") ? 30 : 7;
+  aside.yaw += ((keys.has("arrowright") ? 1 : 0) - (keys.has("arrowleft") ? 1 : 0)) * dt * 0.8;
+  if (keys.has("e")) eye.up = Math.min(60, eye.up + v * dt);
+  if (keys.has("q")) eye.up = Math.max(1.7, eye.up - v * dt);
+  if (!f && !s) return false;
+  going = v;
+  const x = eye.x + (Math.sin(eye.yaw) * f + Math.cos(eye.yaw) * s) * v * dt,
+    z = eye.z + (Math.cos(eye.yaw) * f - Math.sin(eye.yaw) * s) * v * dt,
+    S = worldSize();
+  if (room() > 300 && x + origin.x > 400 && z + origin.z > 400 && x + origin.x < S - 400 && z + origin.z < S - 400) (eye.x = x), (eye.z = z);
+  return true;
 }
 const press = (id: string, f: () => void) => ($(id).onclick = f),
   step = (d: number) => void go((here + d + places.length) % places.length).catch(fail);
 press("prev", () => step(-1));
 press("next", () => step(1));
+press("walk", () => ((walkOn = !walkOn), shown()));
+for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-pace]"))) b.onclick = () => ((pace = Number(b.dataset.pace)), shown());
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-weather]")))
   b.onclick = () => {
     weather = b.dataset.weather as typeof weather;
@@ -333,6 +566,8 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
   };
 function shown() {
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-weather]"))) b.setAttribute("aria-pressed", String(b.dataset.weather === weather));
+  for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-pace]"))) b.setAttribute("aria-pressed", String(Number(b.dataset.pace) === pace));
+  $("walk").textContent = walkOn ? "Pause" : "Walk";
 }
 shown();
 addEventListener("resize", () => dev && resize());
@@ -351,7 +586,7 @@ function loop(t: number) {
   if (dt < 0.012) return;
   was = t;
   mean += (dt * 1000 - mean) * 0.05;
-  move(dt);
+  advance(dt);
   draw(dt);
   if (frames % 20 === 0) $("speed").textContent = `${Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
@@ -383,6 +618,18 @@ start().catch(fail);
   stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
   renderer,
   wood: () => wood,
+  /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
+  step: advance,
+  walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),
+  lay: (gi: 0 | 1) => lay(gi, eye.x + origin.x, eye.z + origin.z),
+  reorigin,
+  busy: () => laying[0] || laying[1] || finding || chores.length > 0,
+  notes,
+  where: () => {
+    const x = eye.x + origin.x, z = eye.z + origin.z, p = pointAt(way, wayAt, along);
+    return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - grids.height(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
+  },
+  pose,
   reach: REACH,
   origin: () => origin,
   kinds: TREE_KINDS.flatMap((k, i) => (PAINTED[k.name] ? [i] : [])),

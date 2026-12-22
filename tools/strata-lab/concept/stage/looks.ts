@@ -24,7 +24,11 @@ const SOLID = `
 uniform mat4 inv; uniform vec3 eye; uniform float unit; ${VN3} uniform highp sampler2D shift; uniform bool moving;
 /** A place, and how far it is; for a thing that moves, the place it would be if it did not. */
 vec4 place(vec2 uv){ float D = texture2D(dep, uv).r; vec4 p = inv * vec4(uv * 2.0 - 1.0, min(D, 0.999999) * 2.0 - 1.0, 1.0); vec3 q = p.xyz / p.w; if (D >= 1.0) return vec4(normalize(q - eye) * 3000.0, 3000.0); vec4 s = moving ? texture2D(shift, uv) : vec4(0.0); return vec4(q - s.xyz * step(0.25, s.w), distance(q, eye)); }
-float solid(vec4 p, vec3 st, float f){ float u = log2(p.w * unit), b = floor(u), t = u - b; vec3 q = p.xyz * st * f; return 0.5 + (mix(vn3(q * exp2(-b)), vn3(q * exp2(-b - 1.0) + 17.0), t) - 0.5) / sqrt(t * t + (1.0 - t) * (1.0 - t)); }`;
+uniform vec2 here;
+/** Where the scene's origin (here, whole metres) falls in the grain: counted in whole numbers, since far out in the world the fine grain is
+ * smaller than such large numbers can say. So a mark stays on its hill when a page that walks moves its origin. (0 for a film.) */
+vec3 hung(float f, float b){ int k = int(abs(b) + 0.5); ivec2 x = ivec2(here + 0.5) * int(f * 1000.0 + 0.5); vec2 r = b <= 0.0 ? vec2(((x % 64000) << k) % 64000) : vec2(x % (64000 << k)) * exp2(-b); return vec3(r.x, 0.0, r.y) / 1000.0; }
+float solid(vec4 p, vec3 st, float f){ float u = log2(p.w * unit), b = floor(u), t = u - b; vec3 q = p.xyz * st * f, h0 = vec3(0.0), h1 = h0; if (here.x + here.y > 0.0 && p.w != 3000.0) { h0 = hung(f, b); h1 = hung(f, b + 1.0); } return 0.5 + (mix(vn3(q * exp2(-b) + h0), vn3(q * exp2(-b - 1.0) + 17.0 + h1), t) - 0.5) / sqrt(t * t + (1.0 - t) * (1.0 - t)); }`;
 const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Steps over the whole picture. Shaders and pictures are kept from one frame to the next. */
@@ -70,6 +74,7 @@ const where = (x: Scene, w: number, h: number, m?: Motion) => ({
   inv: new THREE.Matrix4().multiplyMatrices(x.cam.matrixWorld, x.cam.projectionMatrixInverse),
   eye: x.cam.position,
   unit: (2 * Math.tan((x.cam.fov * Math.PI) / 360) * w) / (1600 * h),
+  here: AIR.here.value,
 });
 
 export interface Scene {
@@ -120,7 +125,7 @@ interface Motion {
 /** Draws the things that can say where they were (flow.ts, `moves`), and only those. */
 export class Mover {
   private t?: THREE.WebGLRenderTarget;
-  private last = new THREE.Matrix4();
+  last = new THREE.Matrix4();
   private seen = false;
   draw(x: Scene, w: number, h: number): Motion | undefined {
     const movers: THREE.Mesh[] = [],
@@ -167,7 +172,7 @@ class Wet {
   private t: THREE.WebGLRenderTarget[] = [];
   private m?: THREE.ShaderMaterial;
   private s = new THREE.Scene();
-  private last?: THREE.Matrix4;
+  last?: THREE.Matrix4;
   /** How long the paint stays wet (s). */
   constructor(private dries: number) {}
   get colour() {
@@ -581,6 +586,13 @@ export class Styler {
     if (look !== "paint" || steady === undefined) this.smear = 0;
     if (this.smear) this.wet = new Wet((0.14 + 0.28 * this.smear) * (AIR.deform.value > 0 ? 0.75 : 1));
     AIR.smear.value = this.smear;
+  }
+  /** The scene's origin has moved by `by`: what is remembered of the last frame moves with it, so nothing shows. */
+  moved(by: THREE.Vector3) {
+    const t = new THREE.Matrix4().makeTranslation(by.x, by.y, by.z);
+    if (this.last) this.last.m.multiply(t), this.last.eye.sub(by);
+    this.mover.last.multiply(t);
+    this.wet?.last?.multiply(t);
   }
   /** Draws onto the canvas, and gives it back as a PNG if asked. Measuring the flicker reads the whole
    * picture back, which is slow: `keep` only makes ready to measure it in the next frame. */

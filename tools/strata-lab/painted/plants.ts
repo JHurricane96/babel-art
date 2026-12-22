@@ -21,6 +21,8 @@ const TREE = {
     float g = gustAt(stand.xz, T), s = stand.w, k = turn.z * 40.0; vec3 sway = vec3(blow.x, -0.1, blow.y) * (0.035 * s * g * (0.7 + 0.3 * sin(T * 1.7 + k))) + more.x * 0.011 * s * (0.3 + g) * vec3(sin(T * 3.9 + k + v.y * 1.1 + v.x), 0.7 * sin(T * 3.1 + k + v.z), sin(T * 4.4 + k * 2.0 + v.x * 0.9));
     a = stand.xyz + v; p = a + sway * more.y;`,
 };
+/** Writes how far from the sun things stand (Light's far shadows). */
+const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
 interface Kind {
   meshes: { mesh: THREE.Mesh; shade: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number }[];
 }
@@ -53,25 +55,29 @@ export class Wood {
     g.setIndex(new THREE.BufferAttribute(m.idx, 1));
     const mesh = flowing(g, { ...TREE, leafy: "more.z", tint: "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit, shadow: lod < 2 });
     if (lod) delete mesh.userData.moves; // (far off, nothing the brushes could follow)
-    const shade = new THREE.Mesh(g, depthOnly());
+    const shade = new THREE.Mesh(g, SHADE);
     shade.frustumCulled = false;
     k.meshes[lod] = { mesh, shade, g, count: 0 };
     this.group.add(mesh);
     this.casters.add(shade);
+    return mesh;
   }
-  /** These are the trees now (scene places, z south). */
-  plant(trees: Float32Array, ox: number, oz: number) {
+  /** The origin is here now. */
+  from(ox: number, oz: number) {
+    this.ox = ox;
+    this.oz = oz;
+    this.was.x = 1e9;
+  }
+  has = (kind: number) => this.kinds.has(kind * SEEDS);
+  /** These are the trees now (places in the world). */
+  plant(trees: Float32Array) {
     this.T = trees;
     this.tiles.clear();
     for (let i = 0; i < trees.length; i += 6) {
-      const x = trees[i] - ox,
-        z = trees[i + 2] - oz,
-        key = Math.floor(x / TILE) * 4096 + Math.floor(z / TILE);
+      const key = Math.floor(trees[i] / TILE) * 4096 + Math.floor(trees[i + 2] / TILE);
       (this.tiles.get(key) ?? this.tiles.set(key, []).get(key)!).push(i);
     }
     this.was.x = 1e9;
-    this.ox = ox;
-    this.oz = oz;
   }
   private ox = 0;
   private oz = 0;
@@ -88,8 +94,8 @@ export class Wood {
     this.drawn = [0, 0, 0];
     for (const [key, list] of this.tiles) {
       const tx = Math.floor(key / 4096 + 1e-9),
-        cx = tx * TILE + TILE / 2 - cam.x,
-        cz = (key - tx * 4096) * TILE + TILE / 2 - cam.z,
+        cx = tx * TILE + TILE / 2 - this.ox - cam.x,
+        cz = (key - tx * 4096) * TILE + TILE / 2 - this.oz - cam.z,
         d = cx * fx + cz * fz,
         l = Math.abs(cx * fz - cz * fx);
       if (d < -90 || d > REACH[2] + TILE || l > Math.max(0, d) * tan + 120) continue;
@@ -137,9 +143,6 @@ export class Wood {
       }
   }
 }
-/** Writes how far from the sun things stand (Light's far shadows). */
-const depthOnly = () =>
-  new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
 
 /** A ring of grass: from and to (m), tiles of \`size\` m with \`per\` tufts, blades to a tuft, pieces to a blade. */
 interface Ring { from: number; to: number; size: number; per: number; blades: number; seg: number; wide: number; thick: number; tall: number }
@@ -160,13 +163,13 @@ export class Grass {
       `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; ${READ} ${VN3} ${groundShader.code}
       layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
       float rnd(vec2 c, float s) { c = mod(c, 1021.0); return fract(sin(dot(c, vec2(127.1, 311.7)) + s * 74.7) * 43758.5453); }
-      void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per), k = id - tile * int(per); vec2 t = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rg, c = t * 100.0 + vec2(float(k % 40), float(k / 40));
+      void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per), k = id - tile * int(per); vec2 t = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rg, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
         vec2 p = (t + vec2(rnd(c, 1.0), rnd(c, 2.0))) * ring.z; float e = 0.7, h = landH(p), sx = (landH(p + vec2(e, 0.0)) - landH(p - vec2(e, 0.0))) / (2.0 * e), sz = (landH(p + vec2(0.0, e)) - landH(p - vec2(0.0, e))) / (2.0 * e), grass, wet;
         vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = int(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).g * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
-        float a = vn3(vec3(p / 31.0, 21.0)), b2 = vn3(vec3(p / 13.0, 22.0)), c2 = vn3(vec3(p / 90.0, 24.0)); vec3 d = mix(col, vec3(dot(col, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.4 * smoothstep(0.42, 0.75, a)); d = mix(d, col * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.55, 0.8, c2)); d = mix(d, dot(col, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.22 * smoothstep(0.62, 0.85, b2)); d *= 0.86 + 0.28 * vn3(vec3(p / 60.0, 3.0));
+        vec2 wp = p + world.xy; float a = vn3(vec3(wp / 31.0, 21.0)), b2 = vn3(vec3(wp / 13.0, 22.0)), c2 = vn3(vec3(wp / 90.0, 24.0)); vec3 d = mix(col, vec3(dot(col, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.4 * smoothstep(0.42, 0.75, a)); d = mix(d, col * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.55, 0.8, c2)); d = mix(d, dot(col, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.22 * smoothstep(0.62, 0.85, b2)); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
-        float tall = tallest * (0.5 + 0.8 * vn3(vec3(p / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
-        o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, 0.62 * max(0.0, vn3(vec3(p.x / 13.0, p.y / 10.0, 5.0)) * 1.7 - 0.72) * how.w, rnd(c, 4.0)); o2 = vec4(d, 1.0); }`,
+        float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
+        o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, 0.62 * max(0.0, vn3(vec3(wp.x / 13.0, wp.y / 10.0, 5.0)) * 1.7 - 0.72) * how.w, rnd(c, 4.0)); o2 = vec4(d, 1.0); }`,
       { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 } },
       { glslVersion: THREE.GLSL3 },
     );
@@ -187,7 +190,7 @@ export class Grass {
             float hh = tuft.w * grow; if (hh < 0.02) { p = vec3(0.0, -1e5, 0.0); vGrass = 0.0; return; }
             float c = cos(more.w * 6.2832), s = sin(more.w * 6.2832), v = blade.y, id = fract(blade.z + more.w * 7.13); vec2 at = mat2(c, s, -s, c) * position.xy;
             vec3 r = vec3(tuft.x + at.x, tuft.y + dot(at, more.xy) - 0.03, tuft.z + at.y); float plume = step(position.z + 0.02, more.z), h = hh * (0.55 + 0.7 * id) * (1.0 + 0.3 * plume);
-            float g = gustAt(r.xz, T), fl = id * 40.0 + r.x * 1.7; vec2 rest = vec2(cos(id * 91.0), sin(id * 91.0)) * (0.28 + 0.25 * fract(id * 13.0));
+            float g = gustAt(r.xz, T), fl = id * 40.0 + more.w * 90.0; vec2 rest = vec2(cos(id * 91.0), sin(id * 91.0)) * (0.28 + 0.25 * fract(id * 13.0));
             vec2 b = rest * (1.0 - 0.6 * min(g, 1.0)) + blow * g * (1.5 + 0.5 * plume) + vec2(-blow.y, blow.x) * 0.16 * g * sin(T * 7.0 + fl) + blow * 0.12 * g * sin(T * 11.0 + fl * 1.7);
             float th = max(length(b), 0.02); vec2 d = b / th; float ang = th * v, along = h * (1.0 - cos(ang)) / th, up = h * sin(ang) / th;
             vec3 q = r + vec3(d.x * along, up, d.y * along), tan1 = vec3(d.x * sin(ang), cos(ang), d.y * sin(ang)), toEye = normalize(eyeAt - q), side = normalize(cross(tan1, toEye) + 0.001);

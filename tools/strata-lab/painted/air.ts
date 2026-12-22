@@ -87,7 +87,7 @@ float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoo
 float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, texture2D(s1, (p - g1.xy) / (g1.z * g1.w)).r, inside1(g1, p)) : 1.0; k = mix(k, texture2D(s0, (p - g0.xy) / (g0.z * g0.w)).r, inside1(g0, p));
   if (woodOn > 0.5) { vec4 q = woodM * vec4(w, 1.0); vec3 u = q.xyz; float far = smoothstep(nearAt.w * 0.8, nearAt.w, max(abs(w.x - nearAt.x), abs(w.z - nearAt.z)));
     if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / 2048.0).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
-  vec2 q = (w.xz - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
+  vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
 /** Put that sun on any of three's Lambert materials. */
@@ -136,7 +136,11 @@ export class Light {
   storm?: StormSky;
   weather = WEATHER.storm;
   private shade: THREE.WebGLRenderTarget[];
+  /** The next laying's, while it is made. */
+  private spare: THREE.WebGLRenderTarget[];
   private march: Pass;
+  /** The land the march reads: the laying drawn, or the one to come. */
+  private over = Object.fromEntries(Object.entries(LAND).map(([k, u]) => [k, { value: u.value }])) as unknown as typeof LAND;
   private wood = new THREE.WebGLRenderTarget(2048, 2048, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 6000);
   /** What throws those shadows: a scene of its own, drawn from the sun. */
@@ -153,7 +157,9 @@ export class Light {
     s.shadow.bias = -0.0003;
     s.shadow.normalBias = near / 1100;
     s.shadow.radius = 1.6;
-    this.shade = [0, 1].map(() => new THREE.WebGLRenderTarget(1024, 1024, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }));
+    const dim = () => new THREE.WebGLRenderTarget(1024, 1024, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    this.shade = [dim(), dim()];
+    this.spare = [dim(), dim()];
     LIT.s0.value = this.shade[0].texture;
     LIT.s1.value = this.shade[1].texture;
     LIT.woodT.value = this.wood.texture;
@@ -161,7 +167,7 @@ export class Light {
       `varying vec2 vUv; uniform vec3 sunD; uniform vec4 over; ${READ.replace("precision highp sampler2D;", "")}
       void main(){ vec2 p = over.xy + vUv * over.z * over.w, s = normalize(vec2(sunD.x, -sunD.z)); float h = landH(p) + 0.6, up = sunD.y / length(sunD.xz), most = -9.0, t = over.z * 2.0;
         for (int i = 0; i < 110; i++) { most = max(most, (landH(p + s * t) - h) / t - up); t *= 1.062; t += over.z * 0.6; if (t > 26000.0) break; } gl_FragColor = vec4(1.0 - smoothstep(-0.012, 0.012, most), 0.0, 0.0, 1.0); }`,
-      { ...LAND, sunD: { value: this.dir }, over: { value: new THREE.Vector4() } },
+      { ...this.over, sunD: { value: this.dir }, over: { value: new THREE.Vector4() } },
     );
   }
   /** Set the light for a weather and the way the view looks (degrees from north). */
@@ -199,14 +205,39 @@ export class Light {
     AIR.gust.value = w.wind;
     this.hills();
   }
+  /** While walking: the gap in the clouds comes along, some way ahead, unhurried (`by`: how much of the way it catches up, 0 to 1). */
+  lead(x: number, z: number, az: number, by: number) {
+    const g = LIT.gap.value;
+    g.x += (x + Math.sin(az) * 90 - g.x) * by;
+    g.y += (-(z + Math.cos(az) * 90) - g.y) * by;
+  }
+  /** The origin has moved. */
+  moved(by: THREE.Vector3) {
+    LIT.gap.value.x -= by.x;
+    LIT.gap.value.y -= by.z;
+  }
   /** Work out what the hills shade: when the light or the land has changed. */
   hills() {
+    for (const i of [0, 1]) this.hillsOf(i, null, 0, 1), this.hillsIn(i);
+  }
+  /** The same for one grid (0 fine, 1 middle), `part` of `parts` strips of it; `to`: a laying not yet drawn from, and where it lies. */
+  hillsOf(i: number, to: { tex: THREE.Texture[]; at: THREE.Vector4 } | null, part: number, parts: number) {
+    const U = this.over as any;
+    for (const k in LAND) U[k].value = (LAND as any)[k].value;
+    if (to) (U[`h${i}`].value = to.tex[0]), (U[`n${i}`].value = to.tex[1]), (U[`k${i}`].value = to.tex[2]), (U[`g${i}`].value = to.at);
     this.march.m.uniforms.sunD.value = this.dir;
-    for (const [i, g] of [LAND.g0.value, LAND.g1.value].entries()) {
-      this.march.m.uniforms.over.value.copy(g);
-      this.march.run(this.r, this.shade[i]);
-    }
+    this.march.m.uniforms.over.value.copy(to?.at ?? U[`g${i}`].value);
+    const t = this.spare[i],
+      h = 1024 / parts;
+    t.scissorTest = true;
+    t.scissor.set(0, part * h, 1024, h);
+    this.march.run(this.r, t);
     this.r.setRenderTarget(null);
+  }
+  /** That grid's new shadows are whole: use them. */
+  hillsIn(i: number) {
+    [this.shade[i], this.spare[i]] = [this.spare[i], this.shade[i]];
+    (i ? LIT.s1 : LIT.s0).value = this.shade[i].texture;
   }
   /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's. */
   follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean) {

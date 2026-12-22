@@ -50,70 +50,113 @@ function rockTable() {
   t.needsUpdate = true;
   return t;
 }
-/** Textures for the three grids; `fill` puts a band a worker made into them. */
+/** One laying of a grid: its numbers, and the same on the card. */
+export interface Laid {
+  spec: GridSpec;
+  heights: Float32Array;
+  kinds: Uint8Array;
+  nrm: Uint8Array;
+  tex: [THREE.DataTexture, THREE.DataTexture, THREE.DataTexture];
+}
+/** The three grids. The fine and the middle one are laid anew as the walk goes on: each has a second laying, filled band by band
+ * while the first is drawn, and then the two change places. */
 export class Grids {
-  heights = GRIDS.map((g) => new Float32Array(g.n * g.n));
-  kinds = GRIDS.map((g) => new Uint8Array(g.n * g.n * 2));
-  private nrm = GRIDS.map((g) => new Uint8Array(g.n * g.n * 4));
-  private tex: THREE.DataTexture[][];
-  constructor() {
+  now: Laid[];
+  next: (Laid | null)[];
+  private gl: WebGL2RenderingContext;
+  constructor(private r: THREE.WebGLRenderer) {
+    this.gl = r.getContext() as WebGL2RenderingContext;
     const make = (d: Float32Array | Uint8Array, n: number, f: THREE.PixelFormat, t: THREE.TextureDataType, l: THREE.MagnificationTextureFilter) => {
-      const x = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, n, n, f, t);
-      x.magFilter = l;
-      x.minFilter = l;
-      x.unpackAlignment = 1;
-      return x;
-    };
-    this.tex = GRIDS.map((g, i) => [make(this.heights[i], g.n, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter), make(this.nrm[i], g.n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter), make(this.kinds[i], g.n, THREE.RGFormat, THREE.UnsignedByteType, THREE.NearestFilter)]);
-    this.tex.forEach(([h, n, k], i) => {
-      (LAND as any)[`h${i}`].value = h;
-      (LAND as any)[`n${i}`].value = n;
-      (LAND as any)[`k${i}`].value = k;
-    });
+        const x = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, n, n, f, t);
+        x.magFilter = l;
+        x.minFilter = l;
+        x.unpackAlignment = 1;
+        x.needsUpdate = true;
+        return x;
+      },
+      lay = (g: GridSpec): Laid => {
+        const N = g.n * g.n,
+          heights = new Float32Array(N),
+          nrm = new Uint8Array(N * 4),
+          kinds = new Uint8Array(N * 2);
+        return { spec: { ...g }, heights, kinds, nrm, tex: [make(heights, g.n, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter), make(nrm, g.n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter), make(kinds, g.n, THREE.RGFormat, THREE.UnsignedByteType, THREE.NearestFilter)] };
+      };
+    this.now = GRIDS.map(lay);
+    this.next = [lay(GRIDS[0]), lay(GRIDS[1]), null];
+    for (const l of [...this.now, ...this.next]) for (const t of l?.tex ?? []) r.initTexture(t);
     LAND.biomes.value = biomeTable();
     LAND.rockC.value = rockTable();
   }
-  fill(gi: number, r0: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array }) {
-    const n = GRIDS[gi].n;
-    this.heights[gi].set(b.h, r0 * n);
-    this.nrm[gi].set(b.nrm, r0 * n * 4);
-    this.kinds[gi].set(b.kind, r0 * n * 2);
+  /** The laying being filled for a grid (the far one, the whole world, has only one). */
+  back = (gi: number) => this.next[gi] ?? this.now[gi];
+  /** A band a worker made goes into it, and straight on to the card. */
+  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array }) {
+    const l = this.back(gi),
+      n = l.spec.n,
+      gl = this.gl;
+    l.heights.set(b.h, r0 * n);
+    l.nrm.set(b.nrm, r0 * n * 4);
+    l.kinds.set(b.kind, r0 * n * 2);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    for (const [t, f, ty, d] of [[l.tex[0], gl.RED, gl.FLOAT, b.h], [l.tex[1], gl.RGBA, gl.UNSIGNED_BYTE, b.nrm], [l.tex[2], gl.RG, gl.UNSIGNED_BYTE, b.kind]] as const) {
+      this.r.state.bindTexture(gl.TEXTURE_2D, (this.r.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, n, r1 - r0, f, ty, d);
+    }
+    this.r.state.unbindTexture();
   }
-  /** A grid is whole: lay it down round the origin. */
-  ready(gi: number, spec: GridSpec, ox: number, oz: number) {
+  /** A grid's next laying is whole: draw from it. */
+  swap(gi: number, spec: GridSpec) {
+    const b = this.next[gi];
+    if (b) (this.next[gi] = this.now[gi]), (this.now[gi] = b);
+    this.now[gi].spec = { ...spec };
     Object.assign(GRIDS[gi], spec);
-    (LAND as any)[`g${gi}`].value.set(spec.x0 - ox, spec.z0 - oz, spec.cell, spec.n);
-    for (const t of this.tex[gi]) t.needsUpdate = true;
+    this.place();
+  }
+  origin = { x: 0, z: 0 };
+  /** Where a grid lies from the origin, as the shaders are told. */
+  at = (s: GridSpec) => new THREE.Vector4(s.x0 - this.origin.x, s.z0 - this.origin.z, s.cell, s.n);
+  /** Say where everything lies from the origin (after a swap, or when the origin has moved). */
+  place() {
+    this.now.forEach(({ spec: s, tex }, i) => {
+      const U = LAND as any;
+      (U[`h${i}`].value = tex[0]), (U[`n${i}`].value = tex[1]), (U[`k${i}`].value = tex[2]);
+      U[`g${i}`].value.set(s.x0 - this.origin.x, s.z0 - this.origin.z, s.cell, s.n);
+    });
+    LAND.world.value.x = this.origin.x;
+    LAND.world.value.y = this.origin.z;
   }
   /** The world's own map of which rock lies where. */
-  rock(rock: Uint8Array, n: number, cell: number, ox: number, oz: number) {
+  rock(rock: Uint8Array, n: number, cell: number) {
     const t = new THREE.DataTexture(rock as Uint8Array<ArrayBuffer>, n, n, THREE.RedFormat, THREE.UnsignedByteType);
     t.unpackAlignment = 1;
     t.needsUpdate = true;
     LAND.rocks.value = t;
-    LAND.world.value.set(ox, oz, n * cell);
+    LAND.world.value.z = n * cell;
+  }
+  /** The biome at a world place near us (255: water, or too far to say). */
+  kind(x: number, z: number) {
+    const { spec: g, kinds } = this.now[0],
+      c = Math.floor((x - g.x0) / g.cell),
+      r = Math.floor((z - g.z0) / g.cell);
+    return c < 0 || r < 0 || c >= g.n || r >= g.n ? 255 : kinds[(r * g.n + c) * 2 + 1];
   }
   /** The surface's height (m) at a world place. */
   height(x: number, z: number) {
     for (let gi = 0; gi < 3; gi++) {
-      const g = GRIDS[gi],
+      const { spec: g, heights: H } = this.now[gi],
         u = (x - g.x0) / g.cell,
         v = (z - g.z0) / g.cell;
       if (gi < 2 && (u < 1 || v < 1 || u > g.n - 3 || v > g.n - 3)) continue;
       const c = Math.max(0, Math.min(g.n - 2, Math.floor(u))),
         r = Math.max(0, Math.min(g.n - 2, Math.floor(v))),
-        H = this.heights[gi],
         i = r * g.n + c,
         a = Math.max(0, Math.min(1, u - c)),
         b = Math.max(0, Math.min(1, v - r));
       return (H[i] * (1 - a) + H[i + 1] * a) * (1 - b) + (H[i + g.n] * (1 - a) + H[i + g.n + 1] * a) * b;
     }
     return 0;
-  }
-  kind(x: number, z: number): [number, number] {
-    const g = GRIDS[0],
-      i = Math.max(0, Math.min(g.n - 1, Math.round((z - g.z0) / g.cell))) * g.n + Math.max(0, Math.min(g.n - 1, Math.round((x - g.x0) / g.cell)));
-    return [this.kinds[0][i * 2], this.kinds[0][i * 2 + 1]];
   }
 }
 
@@ -161,12 +204,12 @@ vec3 kindColour(int k, int b, vec3 stone, vec3 g, vec3 l, float woods, out float
 /** The ground at a place: its colour, how grassy it is, how much of it is water. The kinds in the four cells round it, mixed; the
  * line between them wanders and frays, as a brush would leave it. */
 vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
-  float fray = d < 260.0 ? 1.0 : 0.0; vec2 q = p + fray * 1.7 * (vec2(vn3(vec3(p * 0.33, 33.0)), vn3(vec3(p * 0.33, 41.0))) - 0.5) + fray * 0.7 * (vec2(vn3(vec3(p * 1.7, 13.0)), vn3(vec3(p * 1.7, 21.0))) - 0.5);
-  bool fine = within(g0, q); vec4 g = fine ? g0 : within(g1, q) ? g1 : g2; vec2 f = (q - g.xy) / g.z; if (!fine) f += (vec2(vn3(vec3(p / g.z * 1.3, 3.0)), vn3(vec3(p / g.z * 1.3, 8.0))) - 0.5) * 1.1;
+  float fray = d < 260.0 ? 1.0 : 0.0; vec2 w0 = p + world.xy, q = p + fray * 1.7 * (vec2(vn3(vec3(w0 * 0.33, 33.0)), vn3(vec3(w0 * 0.33, 41.0))) - 0.5) + fray * 0.7 * (vec2(vn3(vec3(w0 * 1.7, 13.0)), vn3(vec3(w0 * 1.7, 21.0))) - 0.5);
+  bool fine = within(g0, q); vec4 g = fine ? g0 : within(g1, q) ? g1 : g2; vec2 f = (q - g.xy) / g.z; if (!fine) f += (vec2(vn3(vec3(w0 / g.z * 1.3, 3.0)), vn3(vec3(w0 / g.z * 1.3, 8.0))) - 0.5) * 1.1;
   // one biome's green goes over into the next's across some tens of metres, not at a line
-  vec3 gr = vec3(0.0), le = vec3(0.0); float got = 0.0, wide = fine ? 26.0 : g.z * 1.4, turn1 = 6.2832 * vn3(vec3(p / wide * 0.9, 17.0));
-  for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(p / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); if (b != 255) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
-  gr /= max(got, 1.0); le /= max(got, 1.0); float woods = smoothstep(0.08, 0.7, landN(p).a + 0.25 * (vn3(vec3(p / 11.0, 27.0)) - 0.5));
+  vec3 gr = vec3(0.0), le = vec3(0.0); float got = 0.0, wide = fine ? 26.0 : g.z * 1.4, turn1 = 6.2832 * vn3(vec3(w0 / wide * 0.9, 17.0));
+  for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); if (b != 255) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
+  gr /= max(got, 1.0); le /= max(got, 1.0); float woods = smoothstep(0.08, 0.7, landN(p).a + 0.25 * (vn3(vec3(w0 / 11.0, 27.0)) - 0.5));
   ivec2 i = ivec2(floor(f)); vec2 u = smoothstep(0.18, 0.82, f - vec2(i)); vec3 c = vec3(0.0); grass = wet = 0.0; float dry = 0.0; vec3 dc = vec3(0.0);
   int bs = 255; for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5; if (int(t.y) != 255) bs = int(t.y); }
   for (int k = 0; k < 4; k++) {
@@ -204,28 +247,28 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     f = swap(
       f,
       "#include <color_fragment>",
-      `float d = distance(vAt, cameraPosition), grass; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0; vec3 stone = stoneAt(vP2);
+      `float d = distance(vAt, cameraPosition), grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0; vec3 stone = stoneAt(vP2);
       // rock in beds, uneven, wherever it is steep; the beds bend a little and stand out by turns
-      float steep = length(nh), yy = vAt.y + 0.05 * vP2.x - 0.04 * vP2.y + 9.0 * (vn3(vec3(vP2 / 300.0, 13.0)) - 0.5); yy += 2.2 * sin(yy / 6.3) + 1.5 * (vn3(vec3(vP2 / 17.0, vAt.y / 15.0)) - 0.5);
-      float bed = yy / 5.2, bi = floor(bed), bf = fract(bed), bt = vn3(vec3(bi * 3.7, 5.0, 0.5)); vec3 beds = stone * mix(0.72, 1.28, bt) * (1.0 - 0.35 * smoothstep(0.82, 1.0, bf)) * (0.86 + 0.3 * vn3(vec3(vP2 * 0.35, vAt.y * 1.4)));
+      float steep = length(nh), yy = vAt.y + 0.05 * wp.x - 0.04 * wp.y + 9.0 * (vn3(vec3(wp / 300.0, 13.0)) - 0.5); yy += 2.2 * sin(yy / 6.3) + 1.5 * (vn3(vec3(wp / 17.0, vAt.y / 15.0)) - 0.5);
+      float bed = yy / 5.2, bi = floor(bed), bf = fract(bed), bt = vn3(vec3(bi * 3.7, 5.0, 0.5)); vec3 beds = stone * mix(0.72, 1.28, bt) * (1.0 - 0.35 * smoothstep(0.82, 1.0, bf)) * (0.86 + 0.3 * vn3(vec3(wp * 0.35, vAt.y * 1.4)));
       beds = mix(beds, stone, smoothstep(900.0, 4000.0, d) * 0.6);
-      vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(vP2 * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
+      vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
       // the grass changes in long drifts: straw, green, rust
-      float a = vn3(vec3(vP2 / 31.0, 21.0)), b2 = vn3(vec3(vP2 / 13.0, 22.0)), c2 = vn3(vec3(vP2 / 90.0, 24.0));
+      float a = vn3(vec3(wp / 31.0, 21.0)), b2 = vn3(vec3(wp / 13.0, 22.0)), c2 = vn3(vec3(wp / 90.0, 24.0));
       vec3 drift = mix(c, vec3(dot(c, vec3(0.4))) * vec3(1.18, 0.98, 0.52), 0.4 * smoothstep(0.42, 0.75, a)); drift = mix(drift, c * vec3(0.72, 0.86, 0.72), 0.6 * smoothstep(0.55, 0.8, c2)); drift = mix(drift, dot(c, vec3(0.45)) * vec3(1.35, 0.8, 0.42), 0.22 * smoothstep(0.62, 0.85, b2));
       c = mix(c, drift, grass);
-      float g1a = vn3(vec3(vP2 / 60.0, 3.0)), fine1 = 1.0 - smoothstep(40.0, 260.0, d); c *= 0.86 + 0.28 * g1a + fine1 * (0.26 * (vn3(vec3(vP2 * 0.8, 7.0)) - 0.5) + 0.2 * (vn3(vec3(vP2 * 3.1, 9.0)) - 0.5));
+      float g1a = vn3(vec3(wp / 60.0, 3.0)), fine1 = 1.0 - smoothstep(40.0, 260.0, d); c *= 0.86 + 0.28 * g1a + fine1 * (0.26 * (vn3(vec3(wp * 0.8, 7.0)) - 0.5) + 0.2 * (vn3(vec3(wp * 3.1, 9.0)) - 0.5));
       // laid over by a gust, grass shows its pale side
       c *= 1.0 + 0.5 * grass * (gustAt(vec2(vP2.x, -vP2.y), windT) - 0.45 * gust) * smoothstep(6.0, 45.0, d) * (1.0 - smoothstep(2500.0, 6000.0, d));
       diffuseColor.rgb = max(c, vec3(0.002)); landNormal = normalize(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y));
-      landNormal = normalize(landNormal + fine1 * 0.25 * vec3(vn3(vec3(vP2 * 0.45, 1.0)) - 0.5, 0.0, vn3(vec3(vP2 * 0.45, 5.0)) - 0.5));`,
+      landNormal = normalize(landNormal + fine1 * 0.25 * vec3(vn3(vec3(wp * 0.45, 1.0)) - 0.5, 0.0, vn3(vec3(wp * 0.45, 5.0)) - 0.5));`,
     );
     f = swap(f, "#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(mat3(viewMatrix) * landNormal); vec3 nonPerturbedNormal = normal;");
     f = swap(
       f,
       "#include <opaque_fragment>",
       `if (wetness > 0.02) {
-        vec3 v = normalize(vAt - cameraPosition); vec2 q = vP2; float t = windT; vec2 rp = vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.5, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5));
+        vec3 v = normalize(vAt - cameraPosition); vec2 q = wp; float t = windT; vec2 rp = vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.5, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5));
         // (far off the ripples are too small to see one by one: long swells take over)
         rp = mix(rp, 0.7 * vec2(vn3(vec3(q * vec2(0.02, 0.09), t * 0.05)) - 0.5, vn3(vec3(q * vec2(0.024, 0.08) + 9.0, t * 0.05)) - 0.5), smoothstep(25.0, 220.0, d));
         vec3 n = normalize(vec3(rp.x * 0.16, 1.0, rp.y * 0.16)), r = reflect(v, n); r.y = abs(r.y); float fr = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);

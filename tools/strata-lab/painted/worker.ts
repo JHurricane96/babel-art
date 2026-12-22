@@ -3,7 +3,7 @@
 import { generateWorld } from "../../../engine/strata/world2d";
 import { hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
-import { planJourney, pointAt } from "../vista/journey";
+import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
 import { landFromWorld, setLand } from "../vista/land";
 import { spots } from "./survey";
 import { grown } from "./trees";
@@ -15,6 +15,19 @@ export const keeps = (x: number, z: number, wood: number) => {
     r = Math.floor(z / 2);
   return hash2(c, r, 77) < (wood ? 0.1 : 0.3);
 };
+
+/** Whether no point of the way comes within `r` metres: nobody walks through a tree's crown. */
+function clear(way: [number, number][], x: number, z: number, r: number) {
+  for (let i = 0; i + 1 < way.length; i++) {
+    const [ax, az] = way[i],
+      vx = way[i + 1][0] - ax,
+      vz = way[i + 1][1] - az;
+    if (Math.abs(ax - x) > r + 20 || Math.abs(az - z) > r + 20) continue;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+    if (Math.hypot(ax + vx * t - x, az + vz * t - z) < r) return false;
+  }
+  return true;
+}
 
 self.onmessage = (e: MessageEvent) => {
   try {
@@ -34,12 +47,16 @@ function work(job: any) {
     post({ land: L });
   } else if (job.type === "places") {
     const j = planJourney(job.land);
-    post({ spots: spots((s) => pointAt(j.coarse, j.coarseAt, s), Math.min(job.km * 1000, j.coarseAt[j.coarseAt.length - 1])) });
+    post({ coarse: j.coarse, coarseAt: j.coarseAt, spots: spots((s) => pointAt(j.coarse, j.coarseAt, s), Math.min(job.km * 1000, j.coarseAt[j.coarseAt.length - 1])) });
+  } else if (job.type === "way") {
+    // the walk on from a point, in full detail, as far as `to` metres along the day's way
+    post({ way: refine({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.x, job.z, job.to) });
   } else if (job.type === "band") {
-    const b = buildBand(job.gi, job.r0, job.r1, job.spec, []),
+    const way: [number, number][] = job.way ?? [],
+      b = buildBand(job.gi, job.r0, job.r1, job.spec, way),
       few: number[] = [],
       T = b.trees;
-    if (T) for (let i = 0; i < T.length; i += 6) if (keeps(T[i], T[i + 2], b.nrm[(Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n * 4 + Math.round((T[i] - job.spec.x0) / job.spec.cell) * 4 + 3] ?? 0)) few.push(...T.subarray(i, i + 6));
+    if (T) for (let i = 0; i < T.length; i += 6) if (keeps(T[i], T[i + 2], b.nrm[(Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n * 4 + Math.round((T[i] - job.spec.x0) / job.spec.cell) * 4 + 3] ?? 0)) if (clear(way, T[i], T[i + 2], 3 + 0.45 * T[i + 3])) few.push(...T.subarray(i, i + 6));
     b.trees = T && Float32Array.from(few);
     post({ band: b }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : [])]);
   } else if (job.type === "tree") {
