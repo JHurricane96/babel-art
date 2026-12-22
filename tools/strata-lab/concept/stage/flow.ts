@@ -20,7 +20,7 @@ const BROKEN = `void broken(vec3 q, float pull){ if (deform <= 0.0 || smear <= 0
 /** The materials of a thing that flows. `pose` is the inside of a shader function that sets p (where a point is, in
  * the world), n (which way it faces) and a (where it would be if nothing had moved it: the paint's grain keeps to
  * that); it is given T, the time, and `was`, whether that is the last frame's. `tint` sets vColor (linear). */
-export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: string; tint?: string; leafy?: string; glow?: number; shadow?: boolean; /** How much of its colour it leaves behind it when it is painted wet (looks.ts, `Wet`; 0). */ smear?: number; /** It is pulled out of shape by its speed (`wetK` says how far each point is). */ pulls?: boolean; /** How the sun is put on it, for a page with a sun of its own (the stage's). */ lit?: typeof stageLit; uniforms?: Record<string, THREE.IUniform> }) {
+export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: string; tint?: string; leafy?: string; glow?: number; shadow?: boolean; /** Without the dark that lies in corners (as leaves are). */ open?: boolean; /** How much of its colour it leaves behind it when it is painted wet (looks.ts, `Wet`; 0). */ smear?: number; /** It is pulled out of shape by its speed (`wetK` says how far each point is). */ pulls?: boolean; /** How the sun is put on it, for a page with a sun of its own (the stage's). */ lit?: typeof stageLit; uniforms?: Record<string, THREE.IUniform> }) {
   const u = { ...AIR, ...o.uniforms },
     lit = o.lit ?? stageLit,
     decl = `${GUST}\n${o.decl ?? ""}\nvoid pose(bool was, out vec3 p, out vec3 n, out vec3 a) { float T = was ? wasT : windT; p = vec3(0.0); n = vec3(0.0, 1.0, 0.0); a = p; ${o.pose} }\n`,
@@ -58,7 +58,7 @@ export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: strin
   mesh.castShadow = o.shadow !== false;
   mesh.receiveShadow = !o.glow;
   mesh.customDepthMaterial = put(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), false);
-  mesh.userData.facing = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${decl} varying vec3 vn; void main(){ vec3 p, n, a; pose(false, p, n, a); vn = n; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: `varying vec3 vn; void main(){ gl_FragColor = vec4(normalize(vn) * 0.5 + 0.5, ${o.leafy ? "0.0" : "1.0"}); }` });
+  mesh.userData.facing = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${decl} varying vec3 vn; void main(){ vec3 p, n, a; pose(false, p, n, a); vn = n; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: `varying vec3 vn; void main(){ gl_FragColor = vec4(normalize(vn) * 0.5 + 0.5, ${o.leafy || o.open ? "0.0" : "1.0"}); }` });
   mesh.userData.moves = moves(decl + "void at(bool was, out vec3 p, out vec3 a){ vec3 n; pose(was, p, n, a); }", u, o.smear, o.pulls);
   return mesh;
 }

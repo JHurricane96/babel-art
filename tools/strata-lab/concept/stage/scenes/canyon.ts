@@ -28,7 +28,7 @@ const y = (x: number, z: number): number => {
   let g = 0.32 * a + 0.1 * b + 0.05 * Math.sin((z + 0.5 * x) * 2.4 + 5 * a) * smooth(26, 8, r) + 0.02 * Math.max(0, Math.abs(x) - 8);
   const wob = 2.4 * a + 0.9 * b, s1 = Math.min(face(x) - z, (NOSE - x) * 1.15 + 0.6 * b, 60) + (wob * smooth(-26, -8, x) * 0.6 + 0.35 * b) * (1 - 0.85 * smooth(-7, -1, x));
   if (s1 > -6) g = Math.max(g, steps(s1, 27 + 0.35 * Math.max(0, -x - 6) + 6 * (n01(x / 13, 3, 4) - 0.5)));
-  for (const [k, q] of [PILLAR, SECOND].entries()) { const p = Math.hypot(x - q[0], (z - q[2]) * 0.92) + 0.22 * b * (k ? -1 : 1), s3 = (k ? 1.28 : 1.4) - p; if (s3 > -6) g = Math.max(g, 1.3 * smooth(-4.5, -0.3, s3) + (q[1] - 1.4) * smooth(-0.35, 0.35, s3) + 0.12 * b); }
+  for (const q of [PILLAR, SECOND]) g = Math.max(g, 1.5 * smooth(5.4, 1.2, Math.hypot(x - q[0], z - q[2]) + 0.4 * b));
   // the rock on the right: its ledge takes the goats on, out of the picture
   const s2 = Math.min((front(x) - z) * 0.86, x - left(z)) + 0.2 * b, tall = lerp(24, 36, smooth(-30, -48, z));
   if (s2 > -6) g = Math.max(g, steps(s2, tall));
@@ -43,6 +43,22 @@ const y = (x: number, z: number): number => {
 const BEDS = ["#a5694f", "#b98266", "#985a48", "#c79c7e", "#ad7258", "#bd8c70", "#9f6350"], BED = 1.15;
 /** The same bands, for rock that is a model. */
 const band = (x: number, h: number, z: number): P3 => { const u = h / BED + 1.5 * n01((x + z) * 0.05, h * 0.05, 9) + 200, i = Math.floor(u), c = (k: number) => hex(BEDS[((k * 7 + Math.floor(5 * n01(k * 3.3, 1, 11))) % 7 + 7) % 7]); return tone(mix(c(i), c(i + 1), smooth(0.55, 1, u - i)), 0.82 + 0.36 * n01((x + z) * 0.4, h * 0.3, 10)); };
+/** Where a goat may stand: the land, and the tops of the two pillars. */
+const TOP = 1.02, stand = (x: number, z: number) => Math.max(y(x, z), ...[PILLAR, SECOND].map((q) => (Math.hypot(x - q[0], z - q[2]) < TOP + 0.1 ? q[1] - 0.1 : -9)));
+/** A pillar the canyon has left: its hard beds stand out, its soft ones are worn in; split from the top; its top nearly level. */
+function pillar(q: V3, seed: number) {
+  const m = new Mesh("solid", true), N = 72, M = 86, R = 5, top = q[1] - 0.1, ids: number[][] = [], at = (i: number, v: number): V3 => {
+    const w = (i / N) * TAU, h = lerp(-0.3, top, v), c = Math.cos(w), s = Math.sin(w), lump = n01(c * 1.1 + seed * 7, s * 1.1 + h * 0.13, 61) - 0.5, bed = n01(h * 1.9 + seed * 31, 1, 62) - 0.5, fine = n01(c * 3.4 + seed, s * 3.4 + h * 2.2, 63) - 0.5, joint = Math.exp(-(((((((w + 0.9 * lump + 0.5 * (n01(h * 0.7, seed * 5, 66) - 0.5) + seed) % 1.57) + 1.57) % 1.57) - 0.78) / 0.055) ** 2)),
+      r = (TOP + 0.05 + 0.46 * (1 - v) ** 1.6 + 1.1 * smooth(1.6, 0.0, h) ** 2 + 0.2 * lump + 0.075 * bed + 0.06 * fine - 0.06 * joint * smooth(0, 0.3, v) * smooth(0.3, 0.6, n01(h * 0.5 + seed * 9, Math.floor(w / 1.57), 65))) * (1 - 0.07 * smooth(top - 0.12, top, h));
+    return [q[0] + r * c, h, q[2] + r * s];
+  };
+  for (let j = 0; j <= M; j++) ids.push(Array.from({ length: N + 1 }, (_, i) => { const v = j / M, p = at(i, v), n = norm([0, 1, 2].map((e) => { const a = at(i + 0.5, v), b = at(i - 0.5, v), c = at(i, Math.min(1, v + 0.004)), d = at(i, v - 0.004), U = sub(c, d), V = sub(a, b); return U[(e + 1) % 3] * V[(e + 2) % 3] - U[(e + 2) % 3] * V[(e + 1) % 3]; }) as P3), o = sub(p, [q[0], p[1], q[2]]); return m.v(p, mix(band(...p), hex("#ad7258"), 0.3), n[0] * o[0] + n[2] * o[2] < 0 ? ([-n[0], -n[1], -n[2]] as P3) : n); }));
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) m.quad(ids[j][i], ids[j + 1][i], ids[j + 1][i + 1], ids[j][i + 1]);
+  // its top
+  let was = ids[M];
+  for (let k = 1; k <= R; k++) { const row = Array.from({ length: N + 1 }, (_, i) => { const e = at(i, 1), f = 1 - k / R, x = lerp(q[0], e[0], f), z = lerp(q[2], e[2], f), h = top + 0.02 * (n01(x * 3, z * 3, 64) - 0.5) * (1 - f); return m.v([x, h, z], tone(band(x, h, z), 1.08), [0, 1, 0]); }); for (let i = 0; i < N; i++) m.quad(was[i], row[i], row[i + 1], was[i + 1]); was = row; }
+  return m.done();
+}
 /** An arch of rock from foot to foot, `up` metres high in the middle. */
 function arch(a: V3, b: V3, up: number, r0: number, r1: number) {
   const m = new Mesh("solid", true), N = 46, S = 22, rows: number[][] = [], at = (t: number): V3 => { const k = Math.sin(Math.PI * t) ** 0.56; return [lerp(a[0], b[0], t) + 0.5 * Math.sin(t * 7), lerp(a[1], b[1], t) + up * k, lerp(a[2], b[2], t) + 1.4 * Math.sin(t * 5)]; };
@@ -59,11 +75,12 @@ function arch(a: V3, b: V3, up: number, r0: number, r1: number) {
 const SECS = 18, clock = (t: number) => 0.85 * t;
 const LEDGE = way([[-34, -0.0], [-27, 0], [-20, 0], [-14, 0], [-9, 0], [-5, 0], [-2, 0], [EDGE, 0], [EDGE + 4, 0], [EDGE + 9, 0], [EDGE + 13.7, 0], [18, 1], [20, 1], [22.5, 1], [26, 1], [31, 1]].map(([x, k]): [number, number] => [x, k ? front(x) - 1.75 / 0.86 : x < -1 ? face(x) - 1.8 : LINE]), 7, 1.1);
 interface Kind { build: Build; size: number; T: number[]; tints: string[]; act: ReturnType<typeof leaper>; stride: ReturnType<typeof strideOf>; detail: number }
-const kind = (build: Build, size: number, fly: number, T: number[], tints: string[], doubts?: number): Kind => ({ build, size, T, tints, detail: 2, act: leaper({ build, size, way: LEDGE, ground: y, perches: [3.95, 8.83, 13.75], fly, before: 1.3, after: 1.45, doubts }), stride: strideOf(build, size, 1.3) });
-const YOUNG = goatOf(0.16), GOATS: Kind[] = [
-  kind(goatOf(1), 1.25, 0.66, [0.95, 12.2, 16.7], ["#ffffff", "#cdbba8", "#f2e6d4"]),
-  kind(goatOf(0.45), 1.04, 0.68, [3.15, 9.95, 14.35], ["#f0e0ca", "#fff0dc", "#e4d2bc"]),
-  kind({ ...YOUNG, head: YOUNG.head.map(([f, u, w, h, c]) => [f * 0.92, u, w * 1.2, h * 1.2, c]) }, 0.7, 0.74, [7.5], ["#fff2e0"], 2.1),
+const kind = (build: Build, size: number, fly: number, T: number[], tints: string[], doubts?: number): Kind => ({ build, size, T, tints, detail: 2, act: leaper({ build, size, way: LEDGE, ground: stand, perches: [3.95, 8.83, 13.75], fly, before: 1.3, after: 1.45, doubts }), stride: strideOf(build, size, 1.3) });
+/** Greyer and paler than the rock behind them, dark in the leg, so that they stand out from it. */
+const pale = (b: Build, coat: string): Build => ({ ...b, coat: hex(coat), belly: hex("#e4d9c4"), trunk: b.trunk.map(([x, y0, w, h, c]) => [x, y0, w, h, c && mix(hex(coat), c, 0.4)]) }), YOUNG = pale(goatOf(0.16), "#b09f88"), GOATS: Kind[] = [
+  kind(pale(goatOf(1), "#8f8373"), 1.25, 0.66, [0.95, 12.2, 16.7], ["#ffffff", "#d8ccbe", "#f6eee2"]),
+  kind(pale(goatOf(0.45), "#a69680"), 1.04, 0.68, [3.15, 9.95, 14.35], ["#f4e8d8", "#ffffff", "#e6dac8"]),
+  kind({ ...YOUNG, head: YOUNG.head.map(([f, u, w, h, c]) => [f * 0.92, u, w * 1.2, h * 1.2, c]) }, 0.7, 0.74, [7.5], ["#ffffff"], 2.1),
 ];
 const POSES = 30, ACT = GOATS.map((k) => Math.ceil((k.act.to - k.act.from) * POSES) + 1);
 const goatAt = (k: Kind, i: number, t: number): Now => {
@@ -73,7 +90,7 @@ const goatAt = (k: Kind, i: number, t: number): Now => {
   const w = Math.max(smooth(a.from + 0.3, a.from, u), smooth(a.to - 0.3, a.to, u));
   return { ...r, clip: 1, u: (u - a.from) / (a.to - a.from), to: w > 0 ? [0, walk, w] : undefined, gone: far };
 };
-const feet = (p: [number, number]): V3 => [p[0], y(...p), p[1]];
+const feet = (p: [number, number]): V3 => [p[0], stand(...p), p[1]];
 /** One old one stands on the point above them the whole time, against the sky; two more feed on the scree. What they do goes round in 12 seconds. */
 const ROUND = 12, STILL = 64, OLD = goatOf(1), idler = (build: Build, size: number, at: [number, number], go: [number, number], neck: Knot[], head: Knot[], sway: number) => {
   const l = Math.hypot(...go), g: [number, number] = [go[0] / l, go[1] / l], w = way([[at[0] - 5 * g[0], at[1] - 5 * g[1]], at, [at[0] + 5 * g[0], at[1] + 5 * g[1]]], 1, 0.1), stand = (i: number): Hold[] => { const L = i < 2 ? build.hind : build.fore; return [{ on: -1e6, off: 1e6, s: size * (L.at[0] + [-0.1, 0.06, 0.05, -0.02][i]), side: size * L.z * (i % 2 ? -1 : 1) }]; }, n = through(neck), h = through(head), un = (s: number) => { const [x, z] = w.at(s); return y(x, z); }, slope = Math.atan2(un(0.4 * size) - un(-0.45 * size), 0.85 * size) * 57.3, H = (un(0.4 * size) + un(-0.45 * size)) / 2 + size * (build.back - LOW), lap = (t: number) => ((t % ROUND) + ROUND) % ROUND, turn = (t: number, k: number) => Math.sin((TAU * k * t) / ROUND);
@@ -81,20 +98,20 @@ const ROUND = 12, STILL = 64, OLD = goatOf(1), idler = (build: Build, size: numb
 };
 const LOOKS: [Knot[], Knot[]] = [[[0, 4, 0], [2.4, 6], [3.2, 16], [6.0, 14], [6.8, 2], [9.5, 0], [10.4, 8], [12, 4, 0]], [[0, -4, 0], [2.4, -5], [3.2, -14], [6, -12], [6.8, 6], [9.5, 7], [10.4, -6], [12, -4, 0]]],
   FEEDS = (d: number): [Knot[], Knot[]] => { const bite = (t: number, k: number): Knot => [t, -66 + k, undefined]; return [[[0, -64, 0], bite(1, 5), bite(1.7, -2), bite(2.6, 4), [3.4 + d, -64], [4.3 + d, 6], [6.2 + d, 8], [7.2 + d, -60], bite(8.6 + d, 4), bite(9.4 + d, -2), [12, -64, 0]], [[0, 30, 0], [1, 38], [1.7, 27], [2.6, 36], [3.4 + d, 30], [4.3 + d, -4], [6.2 + d, -7], [7.2 + d, 30], [8.6 + d, 38], [9.4 + d, 28], [12, 30, 0]]]; };
-const IDLE = [idler(OLD, 1.45, [-2.6, face(-2.6) - 6.9], [0.95, 0.3], ...LOOKS, 0.02), idler(goatOf(0.45), 1.15, [-9.5, face(-9.5) + 2.6], [-0.86, 0.5], ...FEEDS(0), 0.05), idler(goatOf(0.45), 1.05, [-12.8, face(-12.8) + 3.2], [0.92, 0.35], ...FEEDS(1.1), 0.05)];
+const IDLE = [idler(OLD, 1.45, [-2.6, face(-2.6) - 6.9], [0.95, 0.3], ...LOOKS, 0.02), idler(pale(goatOf(0.45), "#a69680"), 1.15, [-9.5, face(-9.5) + 2.6], [-0.86, 0.5], ...FEEDS(0), 0.05), idler(pale(goatOf(0.45), "#9c8c76"), 1.05, [-12.8, face(-12.8) + 3.2], [0.92, 0.35], ...FEEDS(1.1), 0.05)];
 
 // ---- Stones their feet send down: each falls, strikes the cliff's foot, and hops on.
-const S = rng(8), STONES = Array.from({ length: 26 }, (_, i) => { const all = GOATS.flatMap((k) => k.T.map((T) => ({ k, T }))), { k, T } = all[i % all.length], land = i % 3 === 2, t = T + (land ? k.act.L[0] + 0.02 : -0.12) + 0.1 * S(); return { t, p: feet([EDGE + (land ? 3.6 : 0.25), LINE + 0.5]), v: [(land ? -0.9 : 0.5) + 1.2 * (S() - 0.3), 0.4 + S(), 1.6 + 1.3 * S()] as V3, r: 0.05 + 0.1 * S(), k: S() }; });
+const S = rng(8), STONES = Array.from({ length: 26 }, (_, i) => { const all = GOATS.flatMap((k) => k.T.map((T) => ({ k, T }))), { k, T } = all[i % all.length], land = i % 3 === 2, t = T + (land ? k.act.L[0] + 0.02 : -0.12) + 0.1 * S(); return { t, p: feet([EDGE + (land ? 3.75 : 0.25), LINE + (land ? 0.98 : 0.8)]), v: [(land ? -0.9 : 0.5) + 1.2 * (S() - 0.3), 0.4 + S(), 1.6 + 1.3 * S()] as V3, r: 0.05 + 0.1 * S(), k: S() }; });
 const stoneAt = (i: number, t: number): Now => {
   const s = STONES[i];
   let a = t - s.t, p: V3 = [...s.p], v: V3 = [...s.v];
-  if (a < 0 || a > 5) return { p, go: [1, 0, 0], clip: 0, u: 0, gone: true };
+  if (a < 0) return { p, go: [1, 0, 0], clip: 0, u: 0, gone: true };
   for (let k = 0; k < 6; k++) {
     // how long until it is on the ground again
     let e = 0.02;
-    while (e < 2.5 && p[1] + v[1] * e - 4.9 * e * e > y(p[0] + v[0] * e, p[2] + v[2] * e) + s.r) e += 0.02;
+    while (e < 2.5 && p[1] + v[1] * e - 4.9 * e * e > stand(p[0] + v[0] * e, p[2] + v[2] * e) + s.r) e += 0.02;
     if (a < e || k === 5) { const u = Math.min(a, e); p = [p[0] + v[0] * u, p[1] + v[1] * u - 4.9 * u * u, p[2] + v[2] * u]; break; }
-    p = [p[0] + v[0] * e, y(p[0] + v[0] * e, p[2] + v[2] * e) + s.r, p[2] + v[2] * e], (v = [v[0] * 0.62, Math.abs(v[1] - 9.8 * e) * 0.3, v[2] * 0.66]), (a -= e);
+    p = [p[0] + v[0] * e, stand(p[0] + v[0] * e, p[2] + v[2] * e) + s.r, p[2] + v[2] * e], (v = [v[0] * 0.62, Math.abs(v[1] - 9.8 * e) * 0.3, v[2] * 0.66]), (a -= e);
   }
   const w = 7 * Math.min(t - s.t, 2) * (0.6 + s.k);
   return { p, go: [Math.cos(w), Math.sin(w), 0.3], up: [0, 0, 1], clip: 0, u: 0 };
@@ -108,7 +125,7 @@ const manAt = (i: number, t: number) => { const s = 5.2 + 1.22 * t - WHO[i].back
 const ROCK = { x: 2.62, z: -0.75, w: 1.5 }, HOT = (x: number, z: number) => {
   const a = n01(x * 0.9, z * 0.9, 41) - 0.5, b = n01(x * 3.1, z * 3.1, 42) - 0.5, c = n01(x * 9, z * 9, 43) - 0.5, up = 0.58 + 0.86 * (0.05 - z) + 0.05 * (x - 2.6) + 0.16 * a + 0.045 * b + 0.012 * c, crest = 1.74 - 0.16 * (x - 2.5) ** 2 + 0.16 * a + 0.05 * b,
     // (rounded over at the top, and gone at the back and the sides)
-    k = 0.22, top = -k * Math.log(Math.exp(-up / k) + Math.exp(-crest / k)), back = (-1.62 + 0.25 * a - z) * 3.4, side = (Math.abs(x - ROCK.x) - ROCK.w + 0.5 * a + 0.12 * b - 0.18 * z + 0.1 * Math.sin(z * 4.3)) * 2.3;
+    k = 0.22, top = -k * Math.log(Math.exp(-up / k) + Math.exp(-crest / k)), back = (-1.62 + 0.25 * a - z) * 1.7, side = (Math.abs(x - ROCK.x) - ROCK.w + 0.5 * a + 0.12 * b - 0.18 * z + 0.1 * Math.sin(z * 4.3)) * 2.3;
   // (its sides broken in steps, as its beds lie)
   const down = Math.max(0, back) ** 1.15 + Math.max(0, side) ** 1.2;
   return top - down - 0.045 * Math.sin(down * 15) * smooth(0.05, 0.3, down);
@@ -131,13 +148,13 @@ const rock = () => {
  * off a little after it, for good. */
 const BASK = [
   basker({ way: way([[3.6, 0.6], [2.75, -0.18], [2.2, -0.62], [1.86, -1.0], [1.9, -1.5], [2.2, -2.0], [2.7, -2.2], [3.05, -1.9], [3.0, -1.4], [2.75, -1.0], [2.35, -0.66], [1.8, -0.35], [1.2, 0.0]], 1, 0.16), land: HOT, size: 0.6, dress: ["#478672", "#c9d4b4", "#d2a65e", "#1d2224"], from: 0, to: 16,
-    s: [[0, 0.62, 0], [4.35, 0.62, 0], [4.55, 0.8, 1.5], [4.76, 1.09, 1.2], [4.94, 1.2, 0], [5.95, 1.2, 0], [6.15, 1.4, 1.6], [6.9, 2.5, 1.5], [7.3, 2.85, 0], [9.6, 2.85, 0], [10.4, 3.62, 0.4], [10.75, 3.72, 0], [11.9, 3.72, 0], [12.1, 3.88, 1.3], [12.5, 4.42, 0.8], [12.75, 4.52, 0], [16, 4.52, 0]],
+    s: [[0, 0.62, 0], [4.35, 0.62, 0], [4.55, 0.8, 1.5], [4.76, 1.09, 1.2], [4.94, 1.2, 0], [5.95, 1.2, 0], [6.15, 1.4, 1.6], [6.9, 2.5, 1.5], [7.3, 2.85, 0], [9.0, 2.85, 0], [10.4, 3.62, 0.4], [10.75, 3.72, 0], [11.9, 3.72, 0], [12.1, 3.88, 1.3], [12.5, 4.42, 0.8], [12.75, 4.52, 0], [16, 4.52, 0]],
     turn: [[0, 0.1, 0], [1.5, 0.1], [1.72, -0.5], [3.0, -0.46], [3.2, 0.42], [4.3, 0.4], [4.5, 0], [5.0, 0], [5.3, 0], [5.5, 0.5], [5.85, 0.45], [6.05, 0], [10.7, 0], [10.95, -0.5], [11.4, -0.45], [11.6, 0.35], [11.85, 0.2], [12.0, 0], [13.2, 0], [13.42, -0.45], [16, -0.4, 0]],
     raise: [[0, 0.015, 0], [1.5, 0.02], [1.75, 0.05], [3.0, 0.045], [3.2, 0.075], [4.3, 0.07], [4.6, 0.02], [5.0, 0.035], [5.4, 0.08], [5.9, 0.07], [6.1, 0.02], [10.6, 0.03], [11, 0.085], [11.8, 0.07], [12.1, 0.02], [13, 0.02], [13.4, 0.05], [16, 0.03, 0]] }),
-  basker({ way: way([[2.2, -0.1], [2.92, -0.5], [3.3, -0.85], [3.62, -1.35], [4.0, -1.8], [4.6, -2.4]], 1, 0.16), land: HOT, size: 0.44, dress: ["#77806a", "#c6bd98", "#c08a5c", "#2b2622"], from: 0, to: 9, phase0: 0.62,
+  basker({ way: way([[2.0, -0.62], [2.72, -0.92], [3.1, -1.12], [3.5, -1.45], [4.0, -1.9], [4.6, -2.4]], 1, 0.16), land: HOT, size: 0.44, dress: ["#77806a", "#c6bd98", "#c08a5c", "#2b2622"], from: 0, to: 9, phase0: 0.62,
     s: [[0, 0.1, 0], [4.72, 0.1, 0], [4.9, 0.26, 1.5], [5.7, 1.4, 1.5], [6.3, 2.2, 1.2], [9, 4.2, 0]],
     turn: [[0, -0.2, 0], [2.3, -0.2], [2.5, 0.4], [4.0, 0.36], [4.2, -0.35], [4.65, -0.3], [4.85, 0], [9, 0, 0]], raise: [[0, 0.02, 0], [2.3, 0.02], [2.5, 0.05], [4.2, 0.07], [4.7, 0.05], [4.9, 0.02, 0]] }),
-], PACE = [paced(0, 15.6, [[1.4, 1.9], [2.9, 3.4], [4.2, 5.7], [5.8, 7.3], [10.3, 13.6]], 36, 7), paced(0, 8.6, [[2.2, 2.7], [3.9, 6.4]], 36, 7)];
+], PACE = [paced(0, 15.6, [[1.4, 1.9], [2.9, 3.4], [4.2, 5.7], [5.8, 7.3], [8.9, 13.6]], 36, 7), paced(0, 8.6, [[2.2, 2.7], [3.9, 6.4]], 36, 7)];
 const lizardAt = (i: number, t: number): Now => ({ ...BASK[i].root(t), clip: 0, u: PACE[i].u(t), gone: i === 1 && t > 6.6 });
 const UP = Array.from({ length: 4 }, (_, i) => ({ r: 11 + 4 * i, h: 25 + 4.6 * i, k: 0.6 + i * 1.7, w: 0.31 - 0.024 * i, size: SIZES.vulture * 1.55 }));
 const soarAt = (i: number, t: number): Now => {
@@ -162,11 +179,11 @@ function flows(s: Cast) {
   const pebble = () => { const m = new Mesh("solid"), p: V3[] = [[1, 0, 0], [-1, 0.1, 0], [0, 0.8, 0.2], [0.1, -0.8, 0], [0, 0.1, 0.9], [0.1, 0, -0.9]], c = hex("#b5785a"), f = [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]; for (const [a, b, d] of f) { const n = norm([p[a][0] + p[b][0] + p[d][0], p[a][1] + p[b][1] + p[d][1], p[a][2] + p[b][2] + p[d][2]]); m.tri(m.v(p[a], c, n), m.v(p[b], c, n), m.v(p[d], c, n)); } const d = m.done(); return { p: [...d.positions], n: [...d.normals!], c: [...d.colors].map((v) => v ** 2.2), i: [...(d.indices ?? Array.from({ length: d.positions.length / 3 }, (_, i) => i))], flow: Array((d.positions.length / 3) * 2).fill(0) }; };
   return [
     grasses(tufts, { blades: 11, seg: 3, wide: 0.22, seed: 1, thick: 0.01 }),
-    ...GOATS.map((k, n) => beasts({ clips: [{ poses: 26, loop: true }, { poses: ACT[n], loop: false }], make: (c, u) => beast(k.build, c ? k.act.pose(lerp(k.act.from, k.act.to, u)) : k.stride(u), k.detail), tints: k.tints, sizes: k.tints.map(() => k.size), at: (i, t) => goatAt(k, i, t), wet: [1.8, 10], pull: 0.62, swing: 0.6 })),
-    ...IDLE.map((g, n) => beasts({ clips: [{ poses: STILL, loop: true }], make: (_c, u) => beast(g.build, g.pose(u * ROUND), 2), tints: [["#b8a493", "#f0e4d2", "#dcccb8"][n]], sizes: [g.size], at: (_i, t) => ({ ...g.root(t), clip: 0, u: t / ROUND }), wet: [1.8, 10], pull: 0.62, swing: 0.6 })),
+    ...GOATS.map((k, n) => beasts({ clips: [{ poses: 26, loop: true }, { poses: ACT[n], loop: false }], make: (c, u) => beast(k.build, c ? k.act.pose(lerp(k.act.from, k.act.to, u)) : k.stride(u), k.detail), tints: k.tints, sizes: k.tints.map(() => k.size), at: (i, t) => goatAt(k, i, t), wet: [1.8, 6.6], pull: 0.7, swing: 0.6 })),
+    ...IDLE.map((g, n) => beasts({ clips: [{ poses: STILL, loop: true }], make: (_c, u) => beast(g.build, g.pose(u * ROUND), 2), tints: [["#b8a493", "#f0e4d2", "#dcccb8"][n]], sizes: [g.size], at: (_i, t) => ({ ...g.root(t), clip: 0, u: t / ROUND }), wet: [1.8, 6.6], pull: 0.7, swing: 0.6 })),
     beasts({ clips: [{ poses: 1, loop: true }], make: pebble, tints: STONES.map(() => "#ffffff"), sizes: STONES.map((q) => q.r * 1.5), at: stoneAt, smear: 0.4, swing: 0 }),
-    ...BASK.map((l, n) => beasts({ clips: [{ poses: PACE[n].poses, loop: false }], make: (_c, u) => l.pose(PACE[n].t(u), 2), tints: ["#ffffff"], sizes: [l.size], at: (_i, t) => lizardAt(n, t), front: 0.42, rear: -1.1, middle: 0.12, head: 0.24, wet: [1.8, 10], pull: 0.25, swing: 0 })),
-    beasts({ clips: SOARER, make: vulture(1), tints: UP.map(() => "#ffffff"), sizes: UP.map((b) => b.size), at: soarAt, thin: true, smear: 0, swing: 0, middle: 0.1 }),
+    ...BASK.map((l, n) => beasts({ clips: [{ poses: PACE[n].poses, loop: false }], make: (_c, u) => l.pose(PACE[n].t(u), 2), tints: ["#ffffff"], sizes: [l.size], at: (_i, t) => lizardAt(n, t), front: 0.42, rear: -1.1, middle: 0.12, head: 0.24, wet: [1.8, 10], pull: 0.25, swing: 0, open: true })),
+    beasts({ clips: SOARER, make: vulture(1), tints: UP.map(() => "#ffffff"), sizes: UP.map((b) => b.size), at: soarAt, thin: true, shadow: false, smear: 0, swing: 0, middle: 0.1 }),
     dust({ n: 4, at: (i, t) => { const m = manAt(i, t); return { p: [m.p[0], y(...m.p) - 0.1, m.p[1]], go: [Math.cos((m.turn * Math.PI) / 180), 0, -Math.sin((m.turn * Math.PI) / 180)] }; }, colour: "#d2ab86", reach: 60, strength: 0.16, size: 0.32, life: 1.6, every: 0.3 }),
     chaff({ n: 70, at: [-2, 0.1, -10], box: [16, 1.6, 12], colour: "#dcbc8c", size: 0.022 }),
   ];
@@ -187,6 +204,7 @@ const scene: Stage = {
   build(s) {
     const R = rng(6);
     s.add(rock(), { tag: "rocks" });
+    s.add(pillar(PILLAR, 1), { tag: "rocks" }), s.add(pillar(SECOND, 2), { tag: "rocks" });
     s.add(arch([0, -4, -70], [43, -3, -66], 37, 6.4, 3.4), { tag: "arch" });
     for (const [n, x, z, k] of [["outcrop-sandstone", -6.8, -6.2, 0.55], ["boulder-sandstone", -4.4, -7.8, 0.9], ["rubble-sandstone", -8.2, -16.5, 1.4], ["erratic-sandstone", 16.6, -18.6, 0.8], ["rubble-sandstone", 2.6, -21, 1.3], ["boulder-sandstone", 11.6, -9.5, 1.1], ["rubble-sandstone", 10.4, -22.5, 1.0], ["slab-sandstone", 0.6, -5.4, 0.8]] as const) s.add([MODELS[`painted-${n}`](Math.round(x * 9 + 200), { detail: 2 })].flat(), { at: [x, y(x, z) - 0.05, z], scale: k, turn: R() * 360, tint: "#e2a78c", tag: "rocks" });
     // a bent old tree on the nose's shelf, another on the right, dry shrubs below
@@ -194,7 +212,7 @@ const scene: Stage = {
     for (let i = 0, n = 0; i < 4000 && n < 20; i++) {
       const x = lerp(-22, 20, R()), z = lerp(-5, -40, R()), h = y(x, z);
       if (h > 2.4 || Math.abs(z + 12.6) < 1.6 || n01(x / 5, z / 5, 31) < 0.5 || Math.hypot(x - 2.5, z + 1.5) < 2.4) continue;
-      const T = MODELS[["painted-sage", "painted-creosote", "painted-saltbush", "painted-rosette", "painted-rabbitbrush"][n % 5]];
+      const T = MODELS[["painted-sage", "painted-brittlebush", "painted-saltbush", "painted-rosette", "painted-rabbitbrush"][n % 5]];
       for (const m of [T(i, { detail: 2 })].flat()) s.add(m, { at: [x, h - 0.05, z], turn: R() * 360, tag: "shrubs" });
       n++;
     }

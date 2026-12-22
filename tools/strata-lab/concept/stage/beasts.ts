@@ -56,7 +56,7 @@ export const shape = (parts: MeshData[], flows?: (number[] | undefined)[]): Shap
   });
   return o;
 };
-export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** How much of the pull it takes (1): less for small stiff things. */ pull?: number; /** From what speed on it leaves a trail, and at what speed a full one (m/s). Without it, always a full one. */ wet?: [number, number]; /** Its nose, its rump and the height of its middle, where its head begins (m), for pulling it out of shape. */ front?: number; rear?: number; middle?: number; head?: number; /** It is thin, and lets light through (wings): lit the same on both sides. */ thin?: boolean; /** How far its hair and tail swing (1). */ swing?: number; /** Made of light: how bright. Its colour is then `tint`'s alone. */ glow?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
+export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Shape; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; smear?: number; /** It casts none (high birds). */ shadow?: boolean; /** Small and close to the ground: no dark in its corners. */ open?: boolean; /** How much of the pull it takes (1): less for small stiff things. */ pull?: number; /** From what speed on it leaves a trail, and at what speed a full one (m/s). Without it, always a full one. */ wet?: [number, number]; /** Its nose, its rump and the height of its middle, where its head begins (m), for pulling it out of shape. */ front?: number; rear?: number; middle?: number; head?: number; /** It is thin, and lets light through (wings): lit the same on both sides. */ thin?: boolean; /** How far its hair and tail swing (1). */ swing?: number; /** Made of light: how bright. Its colour is then `tint`'s alone. */ glow?: number; /** GLSL that changes vColor.rgb; it has \`position\` (in the first pose) and \`who\` (0 to 1). */ tint?: string }): Live {
   const n = o.tints.length,
     R = rng(77),
     who = o.tints.map(() => R()),
@@ -85,7 +85,8 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
   const mesh = flowing(g, {
     smear: o.smear ?? 0.75,
     glow: o.glow,
-    shadow: !o.glow,
+    shadow: !o.glow && o.shadow !== false,
+    open: o.open,
     pulls: !o.thin, // (a wing would be torn to scraps)
     leafy: o.thin ? "0.85" : undefined,
     uniforms: { poseP: { value: tex("p") }, poseN: { value: tex("n") } },
