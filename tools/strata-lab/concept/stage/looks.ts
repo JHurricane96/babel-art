@@ -21,12 +21,29 @@ export function twoTone() {
  * is chosen by how far off a place is, so that it always looks as fine. `f` is in units of 1/1600 of the
  * picture's width. Without it a style's grain stands still while the world slides by behind. */
 const SOLID = `
-uniform mat4 inv; uniform vec3 eye; uniform float unit;
-float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float vn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(mix(h31(i), h31(i+vec3(1,0,0)), f.x), mix(h31(i+vec3(0,1,0)), h31(i+vec3(1,1,0)), f.x), f.y), mix(mix(h31(i+vec3(0,0,1)), h31(i+vec3(1,0,1)), f.x), mix(h31(i+vec3(0,1,1)), h31(i+vec3(1,1,1)), f.x), f.y), f.z); }
+uniform mat4 inv; uniform vec3 eye; uniform float unit; uniform highp sampler3D rough;
+float vn3(vec3 p){ vec3 i = floor(p), f = p - i; return texture(rough, (i + f*f*(3.0-2.0*f) + 0.5) / 64.0).r; }
 vec4 place(vec2 uv){ float D = texture2D(dep, uv).r; vec4 p = inv * vec4(uv * 2.0 - 1.0, min(D, 0.999999) * 2.0 - 1.0, 1.0); vec3 q = p.xyz / p.w; return D >= 1.0 ? vec4(normalize(q - eye) * 3000.0, 3000.0) : vec4(q, distance(q, eye)); }
 float solid(vec4 p, vec3 st, float f){ float u = log2(p.w * unit), b = floor(u), t = u - b; vec3 q = p.xyz * st * f; return 0.5 + (mix(vn3(q * exp2(-b)), vn3(q * exp2(-b - 1.0) + 17.0), t) - 0.5) / sqrt(t * t + (1.0 - t) * (1.0 - t)); }`;
+/** Random numbers in a cube that repeats: looking noise up takes a tenth of the time of working it out. */
+let cube: THREE.Data3DTexture | undefined;
+const rough = () => {
+  if (cube) return cube;
+  const v = new Uint8Array(64 ** 3);
+  let a = 9;
+  for (let i = 0; i < v.length; i++) {
+    a = (a + 0x6d2b79f5) | 0;
+    const t = Math.imul(a ^ (a >>> 15), 1 | a);
+    v[i] = (t ^ (t >>> 14)) >>> 24;
+  }
+  cube = new THREE.Data3DTexture(v, 64, 64, 64);
+  cube.format = THREE.RedFormat;
+  cube.wrapS = cube.wrapT = cube.wrapR = THREE.RepeatWrapping;
+  cube.minFilter = cube.magFilter = THREE.LinearFilter;
+  cube.unpackAlignment = 1;
+  cube.needsUpdate = true;
+  return cube;
+};
 const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Steps over the whole picture. Shaders and pictures are kept from one frame to the next. */
@@ -35,6 +52,8 @@ class Steps {
   private at = 0;
   private shaders = new Map<string, { m: THREE.ShaderMaterial; s: THREE.Scene }>();
   sides?: { hard: THREE.ShaderMaterial; soft: THREE.ShaderMaterial };
+  /** Shaders that are written out by rule, kept once written. */
+  text: Record<string, string> = {};
   constructor(public r: THREE.WebGLRenderer) {}
   begin(r: THREE.WebGLRenderer) {
     this.r = r;
@@ -64,6 +83,7 @@ class Steps {
 /** What `SOLID` needs to know. */
 const where = (x: Scene, w: number, h: number) => ({
   dep: x.depth,
+  rough: rough(),
   inv: new THREE.Matrix4().multiplyMatrices(x.cam.matrixWorld, x.cam.projectionMatrixInverse),
   eye: x.cam.position,
   unit: (2 * Math.tan((x.cam.fov * Math.PI) / 360) * w) / (1600 * h),
@@ -171,81 +191,111 @@ function shrink(st: Steps, t: THREE.Texture, W: number, H: number, w: number, h:
   return o;
 }
 
+/** The points a brush looks at, in a disc of radius 0.5, evenly spread, and how much each counts for each of
+ * eight wedges round the middle (after Kyprianidis). The points are the same for every place, so all of this is
+ * worked out here once, and the shader is written out from it: only the wedges a point is in are added to. */
+function dabs(rings: number) {
+  const n = (2 * rings + 1) ** 2,
+    pts: { x: number; y: number; w: number[] }[] = [],
+    sum = Array(8).fill(0);
+  for (let r = 0; r <= rings; r++)
+    for (let i = 0; i < Math.max(1, 8 * r); i++) {
+      const a = r ? ((i + 0.5 * (r % 2)) / (8 * r)) * 2 * Math.PI : 0,
+        d = r / (2 * rings + 1),
+        x = d * Math.cos(a),
+        y = d * Math.sin(a),
+        half = (x: number, y: number) => {
+          const xx = 0.33 - 0.84 * x * x,
+            yy = 0.33 - 0.84 * y * y;
+          return [y + xx, yy - x, xx - y, x + yy].map((z) => Math.max(0, z) ** 2);
+        },
+        [p, q] = [half(x, y), half(Math.SQRT1_2 * (x - y), Math.SQRT1_2 * (x + y))],
+        w = [p[0], q[0], p[1], q[1], p[2], q[2], p[3], q[3]],
+        all = w.reduce((a, b) => a + b) || 1,
+        g = Math.exp(-12.5 * d * d) / all;
+      pts.push({ x, y, w: w.map((v) => v * g) });
+    }
+  for (const p of pts) p.w.forEach((v, e) => (sum[e] += v));
+  const f = (v: number) => v.toFixed(6);
+  return { n, code: pts.map((p) => `q = texture2D(t, at + A * ${f(p.x)} + B * ${f(p.y)}).rgb; z = vec4(q, dot(q, q)); ${p.w.map((v, e) => (v / sum[e] > 1e-3 ? `m${e} += z * ${f(v / sum[e])};` : "")).join(" ")}`).join("\n") };
+}
+/** Brushwork. All its sizes are parts of the picture's width, so past `FINE` pixels across only the last strokes
+ * are laid at the full size: the ways the forms run, the first patches and the bristles have no finer detail. */
+const FINE = 1920;
 function paint(x: Scene, st: Steps, w: number, h: number) {
-  const k = w / 1600,
-    px = new THREE.Vector2(1 / w, 1 / h),
+  const V = (w: number, h: number) => new THREE.Vector2(1 / w, 1 / h),
     F = THREE.HalfFloatType,
-    base = shrink(st, x.img, x.W, x.H, w, h),
-    grad = st.to(w, h, F),
-    a = st.to(w, h, F),
-    b = st.to(w, h, F),
+    s = Math.min(1, FINE / w),
+    [ww, hh] = [Math.round(w * s), Math.round(h * s)], // the brushwork's own size
+    [tw, th] = [Math.ceil(ww / 2), Math.ceil(hh / 2)],
+    k = w / 1600,
+    ku = ww / 1600,
+    px = V(w, h),
+    pw = V(ww, hh),
+    base = x.W === w ? x.img : shrink(st, x.img, x.W, x.H, w, h).texture,
+    small = ww === w ? base : shrink(st, base, w, h, ww, hh).texture,
+    at = where(x, w, h),
+    slow = st.to(Math.ceil(ww / 4), Math.ceil(hh / 4), F),
+    grain = st.to(ww, hh),
+    grad = st.to(tw, th, F),
+    a = st.to(tw, th, F),
+    ten = st.to(tw, th, F),
+    dir = st.to(tw, th, F, true),
+    once = st.to(ww, hh),
     done = st.to(w, h),
-    hair = st.to(w, h),
-    out = st.to(w, h),
-    grain = st.to(w, h, F),
-    at = where(x, w, h);
-  // bristles, and how the hand wanders (two ways)
-  st.run(`uniform sampler2D dep; varying vec2 vUv; ${SOLID} void main(){ vec4 p = place(vUv); gl_FragColor = vec4(0.6 * solid(p, vec3(1.0), 0.55) + 0.4 * solid(p, vec3(1.0), 1.3), solid(p, vec3(1.0), 0.03), solid(p + vec4(31.0, 0.0, 0.0, 0.0), vec3(1.0), 0.03), 1.0); }`, at, grain);
+    hair = st.to(ww, hh),
+    out = st.to(w, h);
+  // how the hand wanders (two ways), and where the paint is warmer or thinner; then the bristles
+  st.run(`uniform sampler2D dep; varying vec2 vUv; ${SOLID} void main(){ vec4 p = place(vUv); gl_FragColor = vec4(solid(p, vec3(1.0), 0.03), solid(p + vec4(31.0, 0.0, 0.0, 0.0), vec3(1.0), 0.03), solid(p, vec3(1.0), 0.02), solid(p, vec3(1.0, 3.0, 1.0), 0.035)); }`, at, slow);
+  st.run(`uniform sampler2D dep; varying vec2 vUv; ${SOLID} void main(){ vec4 p = place(vUv); gl_FragColor = vec4(vec3(0.6 * solid(p, vec3(1.0), 0.55) + 0.4 * solid(p, vec3(1.0), 1.3)), 1.0); }`, at, grain);
   // which way the forms run at each place
   st.run(
-    `uniform sampler2D t; uniform vec2 px; varying vec2 vUv; vec3 c(float i, float j){ return texture2D(t, vUv + vec2(i, j) * px).rgb; }
-    void main(){ vec3 u = (-c(-1.,-1.) - 2.*c(-1.,0.) - c(-1.,1.) + c(1.,-1.) + 2.*c(1.,0.) + c(1.,1.)) / 4.0, v = (-c(-1.,-1.) - 2.*c(0.,-1.) - c(1.,-1.) + c(-1.,1.) + 2.*c(0.,1.) + c(1.,1.)) / 4.0;
-      gl_FragColor = vec4(dot(u, u), dot(v, v), dot(u, v), 1.0); }`,
-    { t: base.texture, px },
+    `uniform sampler2D t; uniform vec2 px; varying vec2 vUv; vec3 c(vec2 p, float i, float j){ return texture2D(t, p + vec2(i, j) * px).rgb; }
+    vec3 go(vec2 p){ vec3 u = 0.5 * (c(p, 1.0, -0.5) + c(p, 1.0, 0.5) - c(p, -1.0, -0.5) - c(p, -1.0, 0.5)), v = 0.5 * (c(p, -0.5, 1.0) + c(p, 0.5, 1.0) - c(p, -0.5, -1.0) - c(p, 0.5, -1.0)); return vec3(dot(u, u), dot(v, v), dot(u, v)); }
+    void main(){ gl_FragColor = vec4(0.5 * (go(vUv - 0.5 * px) + go(vUv + 0.5 * px)), 1.0); }`,
+    { t: small, px: pw },
     grad,
   );
   const blur = (from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, d: THREE.Vector2) =>
-    st.run(`uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec4 c = vec4(0.0); float s = 0.0; for (int i = -9; i <= 9; i++) { float g = exp(-float(i * i) / 26.0); c += g * texture2D(t, vUv + d * float(i)); s += g; } gl_FragColor = c / s; }`, { t: from.texture, d }, to);
-  blur(grad, a, new THREE.Vector2(px.x * k, 0));
-  blur(a, b, new THREE.Vector2(0, px.y * k));
+    st.run(`uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec4 c = vec4(0.0); float s = 0.0; for (int i = -4; i <= 4; i++) { float g = exp(-float(i * i) / 6.5); c += g * texture2D(t, vUv + d * float(i)); s += g; } gl_FragColor = c / s; }`, { t: from.texture, d }, to);
+  blur(grad, a, new THREE.Vector2(2 * pw.x * ku, 0));
+  blur(a, ten, new THREE.Vector2(0, 2 * pw.y * ku));
   const DIR = `vec4 way(vec2 uv){ vec3 g = texture2D(ten, uv).xyz; float r = sqrt(max(0.0, (g.y - g.x) * (g.y - g.x) + 4.0 * g.z * g.z)), l1 = 0.5 * (g.y + g.x + r), l2 = 0.5 * (g.y + g.x - r);
       vec2 v = vec2(l1 - g.x, -g.z); v = length(v) > 1e-7 ? normalize(v) : vec2(0.8, 0.6); return vec4(v, l1 + l2 > 1e-7 ? (l1 - l2) / (l1 + l2) : 0.0, l1); }`;
+  st.run(`uniform sampler2D ten; varying vec2 vUv; ${DIR} void main(){ gl_FragColor = way(vUv); }`, { ten: ten.texture }, dir);
   // patches: of eight wedges round each place, stretched along the form, mostly the most even one
-  const wedge = (from: THREE.Texture, to: THREE.WebGLRenderTarget, R: number) =>
+  const wedge = (from: THREE.Texture, to: THREE.WebGLRenderTarget, px: THREE.Vector2, R: number, rings: number) =>
     st.run(
-      `uniform sampler2D t, ten, grain; uniform vec2 px; uniform float R; varying vec2 vUv; ${DIR}
+      (st.text[`wedge${rings}`] ??= `uniform sampler2D t, ten, slow; uniform vec2 px; uniform float R; varying vec2 vUv; ${DIR}
+      vec4 pick(vec4 m){ float v = 8000.0 * max(0.0, m.w - dot(m.rgb, m.rgb)); v *= v; return vec4(m.rgb, 1.0) / (1.0 + v * v); }
       void main(){
-        vec4 d = way(vUv); float phi = -atan(d.y, d.x), aa = R * clamp(1.0 + d.z, 0.1, 2.0), bb = R * clamp(1.0 / (1.0 + d.z), 0.1, 2.0), c = cos(phi), s = sin(phi);
-        mat2 SR = mat2(0.5 / aa, 0.0, 0.0, 0.5 / bb) * mat2(c, s, -s, c);
-        int mx = int(sqrt(aa * aa * c * c + bb * bb * s * s)), my = int(sqrt(aa * aa * s * s + bb * bb * c * c));
-        vec2 at0 = vUv + px * 0.8 * (texture2D(grain, vUv).gb - 0.5);
-        vec4 m[8]; vec3 v2[8]; for (int i = 0; i < 8; i++) { m[i] = vec4(0.0); v2[i] = vec3(0.0); }
-        const float zeta = 0.33, eta = 0.84;
-        for (int j = -my; j <= my; j++) for (int i = -mx; i <= mx; i++) {
-          vec2 v = SR * vec2(i, j); float r2 = dot(v, v); if (r2 > 0.25) continue;
-          vec3 q = texture2D(t, at0 + vec2(i, j) * px).rgb; float sum = 0.0, w[8], z, xx = zeta - eta * v.x * v.x, yy = zeta - eta * v.y * v.y;
-          z = max(0.0, v.y + xx); w[0] = z * z; z = max(0.0, -v.x + yy); w[2] = z * z; z = max(0.0, -v.y + xx); w[4] = z * z; z = max(0.0, v.x + yy); w[6] = z * z;
-          vec2 u = 0.70710678 * vec2(v.x - v.y, v.x + v.y); xx = zeta - eta * u.x * u.x; yy = zeta - eta * u.y * u.y;
-          z = max(0.0, u.y + xx); w[1] = z * z; z = max(0.0, -u.x + yy); w[3] = z * z; z = max(0.0, -u.y + xx); w[5] = z * z; z = max(0.0, u.x + yy); w[7] = z * z;
-          for (int e = 0; e < 8; e++) sum += w[e];
-          float g = exp(-3.125 * r2 * 4.0) / max(sum, 1e-6);
-          for (int e = 0; e < 8; e++) { float we = w[e] * g; m[e] += vec4(q * we, we); v2[e] += q * q * we; }
-        }
-        vec4 o = vec4(0.0);
-        for (int e = 0; e < 8; e++) { vec3 mm = m[e].rgb / max(m[e].w, 1e-6), va = abs(v2[e] / max(m[e].w, 1e-6) - mm * mm); float we = 1.0 / (1.0 + pow(8000.0 * (va.r + va.g + va.b), 4.0)); o += vec4(mm * we, we); }
-        gl_FragColor = vec4(o.rgb / o.w, 1.0); }`,
-      { t: from, ten: b.texture, grain: grain.texture, px, R },
+        vec4 d = way(vUv); vec2 A = px * d.xy * 2.0 * R * (1.0 + d.z), B = px * vec2(-d.y, d.x) * 2.0 * R / (1.0 + d.z), at = vUv + px * 0.17 * R * (texture2D(slow, vUv).rg - 0.5); vec3 q;
+        vec4 z, m0 = vec4(0.0), m1 = m0, m2 = m0, m3 = m0, m4 = m0, m5 = m0, m6 = m0, m7 = m0;
+        ${dabs(rings).code}
+        vec4 o = pick(m0) + pick(m1) + pick(m2) + pick(m3) + pick(m4) + pick(m5) + pick(m6) + pick(m7);
+        gl_FragColor = vec4(o.rgb / o.w, 1.0); }`),
+      { t: from, ten: ten.texture, slow: slow.texture, px, R },
       to,
     );
-  const once = st.to(w, h);
-  wedge(base.texture, once, 4.6 * k);
-  wedge(once.texture, done, 2.8 * k);
+  wedge(small, once, pw, 4.6 * ku, 3);
+  wedge(once.texture, done, px, 2.8 * k, 2);
   // bristles: grain drawn out along the forms
   st.run(
-    `uniform sampler2D ten, grain; uniform vec2 px; uniform float k; varying vec2 vUv; ${DIR}
-    float g(vec2 uv){ return texture2D(grain, uv).r; }
-    void main(){ float s = g(vUv), n = 1.0; for (int e = -1; e <= 1; e += 2) { vec2 p = vUv, last = way(vUv).xy * float(e); for (int i = 0; i < 16; i++) { vec2 v = way(p).xy; if (dot(v, last) < 0.0) v = -v; last = v; p += v * px * k * 1.4; float f = 1.0 - float(i) / 16.0; s += g(p) * f; n += f; } } gl_FragColor = vec4(vec3(clamp((s / n - 0.5) * 2.6 + 0.5, 0.0, 1.0)), 1.0); }`,
-    { ten: b.texture, grain: grain.texture, px, k },
+    `uniform sampler2D dir, grain; uniform vec2 px; uniform float k; varying vec2 vUv;
+    void main(){ float s = texture2D(grain, vUv).r, n = 1.0; vec2 v0 = texture2D(dir, vUv).xy; for (int e = -1; e <= 1; e += 2) { vec2 p = vUv, last = v0 * float(e); for (int i = 0; i < 16; i++) { vec2 v = texture2D(dir, p).xy; if (dot(v, last) < 0.0) v = -v; last = v; p += v * px * k * 1.4; float f = 1.0 - float(i) / 16.0; s += texture2D(grain, p).r * f; n += f; } } gl_FragColor = vec4(vec3(clamp((s / n - 0.5) * 2.6 + 0.5, 0.0, 1.0)), 1.0); }`,
+    { dir: dir.texture, grain: grain.texture, px: pw, k: ku },
     hair,
   );
   st.run(
-    `uniform sampler2D t, hair, ten, dep; uniform vec2 px; uniform float k; varying vec2 vUv; ${SOLID} ${DIR}
-    void main(){ vec4 run = way(vUv); float bite = smoothstep(0.00002, 0.0009, run.w) * (0.4 + 0.6 * run.z); vec3 c = texture2D(t, vUv).rgb; vec2 e = px * k; float a = texture2D(hair, vUv).r, dx = texture2D(hair, vUv + vec2(e.x, 0.0)).r - texture2D(hair, vUv - vec2(e.x, 0.0)).r, dy = texture2D(hair, vUv + vec2(0.0, e.y)).r - texture2D(hair, vUv - vec2(0.0, e.y)).r;
-      vec4 q = place(vUv); float warm = solid(q, vec3(1.0), 0.02) - 0.5, y = dot(c, vec3(0.3, 0.6, 0.1));
-      c *= 1.0 + bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx)) + (1.0 - bite) * 0.05 * (solid(q, vec3(1.0, 3.0, 1.0), 0.035) - 0.5);
-      c += vec3(0.028, 0.0, -0.028) * warm * 2.0 * smoothstep(0.0, 0.3, y);
+    `uniform sampler2D t, hair, ten, slow; uniform vec2 e; varying vec2 vUv; ${DIR}
+    void main(){ vec4 run = way(vUv), g = texture2D(slow, vUv); float bite = smoothstep(0.00002, 0.0009, run.w) * (0.4 + 0.6 * run.z); vec3 c = texture2D(t, vUv).rgb; float a = texture2D(hair, vUv).r, dx = texture2D(hair, vUv + vec2(e.x, 0.0)).r - texture2D(hair, vUv - vec2(e.x, 0.0)).r, dy = texture2D(hair, vUv + vec2(0.0, e.y)).r - texture2D(hair, vUv - vec2(0.0, e.y)).r;
+      // a patch's edge is drawn in to one clean step (never past the colours on either side of it)
+      vec2 o = e * 1.2 * vec2(-run.y, run.x); vec3 l = texture2D(t, vUv + o).rgb, r = texture2D(t, vUv - o).rgb; c = clamp(c + 0.8 * run.z * (2.0 * c - l - r), min(c, min(l, r)), max(c, max(l, r)));
+      float y = dot(c, vec3(0.3, 0.6, 0.1));
+      c *= 1.0 + bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx)) + (1.0 - bite) * 0.05 * (g.a - 0.5);
+      c += vec3(0.056, 0.0, -0.056) * (g.b - 0.5) * smoothstep(0.0, 0.3, y);
       gl_FragColor = vec4(mix(vec3(y), c, 1.08), 1.0); }`,
-    { t: done.texture, hair: hair.texture, ten: b.texture, px, k, ...at },
+    { t: done.texture, hair: hair.texture, ten: ten.texture, slow: slow.texture, e: pw.clone().multiplyScalar(ku) },
     out,
   );
   return out;

@@ -721,7 +721,7 @@ function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, l
 }
 
 /** How the stage is set for each style: less glow and corner shade where lines and flat colour do that work. */
-const SET: Record<Look, (s: Stage) => Stage> = {
+export const SETS: Record<Look, (s: Stage) => Stage> = {
   clean: (s) => s,
   ink: (s) => ({ ...s, bloom: (s.bloom ?? 1) * 0.25, ao: (s.ao ?? 1) * 0.35, ground: { ...s.ground, grain: 0.25 }, ambient: { ...s.ambient, power: s.ambient.power * 1.25 }, grade: { ...s.grade, saturation: (s.grade?.saturation ?? 1.1) * 1.05, vignette: 0.08 } }),
   paint: (s) => ({ ...s, ao: (s.ao ?? 1) * 0.8 }),
@@ -732,7 +732,7 @@ const bigPixel = (w: number) => Math.max(2, Math.round(w / 480));
 
 export function renderStage(s0: Stage, w: number, h: number, ss0: number, look: Look = "clean") {
   if (look === "ink") twoTone();
-  const s = SET[look](s0),
+  const s = SETS[look](s0),
     big = look === "pixel" ? bigPixel(w) : 1,
     ss = look === "pixel" ? 1 / big : ss0;
   const canvas = document.getElementById("c") as HTMLCanvasElement,
@@ -765,7 +765,7 @@ export function renderStage(s0: Stage, w: number, h: number, ss0: number, look: 
 export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look, steady: number) {
   if (look === "ink") twoTone();
   const canvas = document.getElementById("c") as HTMLCanvasElement,
-    o = openStage(SET[look](s0), canvas, w, h, ss, false),
+    o = openStage(SETS[look](s0), canvas, w, h, ss, false),
     p = o.pipe(w, h),
     style = new Styler(look, w, h, steady),
     gl = o.renderer.getContext() as WebGL2RenderingContext,
@@ -836,7 +836,7 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
 export function openLive(s0: Stage, look: Look, steady = 0.75) {
   if (look === "ink") twoTone();
   const canvas = document.getElementById("c") as HTMLCanvasElement,
-    s = SET[look](s0),
+    s = SETS[look](s0),
     o = openStage(s, canvas, 1600, 900, 1, false),
     gl = o.renderer.getContext(),
     x = gl.getExtension("WEBGL_debug_renderer_info"),
