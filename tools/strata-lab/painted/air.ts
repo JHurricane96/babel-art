@@ -56,7 +56,7 @@ export function skyMesh() {
     }),
   );
   m.frustumCulled = false;
-  m.renderOrder = -1;
+  m.renderOrder = 9; // (last, so that only the sky that is seen is painted)
   return m;
 }
 
@@ -133,8 +133,11 @@ export class Light {
   private over = Object.fromEntries(Object.entries(LAND).map(([k, u]) => [k, { value: u.value }])) as unknown as typeof LAND;
   private wood = new THREE.WebGLRenderTarget(2048, 2048, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 6000);
-  /** What throws those shadows: a scene of its own, drawn from the sun. */
+  /** What throws those shadows: a scene of its own, drawn from the sun; and where they were last drawn for. */
   casters = new THREE.Scene();
+  private woodAt = { m: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3() };
+  /** Other trees stand there now: draw them anew. */
+  stale = true;
   constructor(
     private r: THREE.WebGLRenderer,
     /** Half the width (m) of the square with sharp shadows. */
@@ -212,6 +215,8 @@ export class Light {
   moved(by: THREE.Vector3) {
     LIT.gap.value.x -= by.x;
     LIT.gap.value.y -= by.z;
+    LIT.woodM.value.multiply(new THREE.Matrix4().makeTranslation(by.x, by.y, by.z));
+    this.woodAt.m.sub(by);
   }
   /** Work out what the hills shade: when the light or the land has changed. */
   hills() {
@@ -245,7 +250,7 @@ export class Light {
     t.set(Math.min(1, t.x + by), Math.min(1, t.y + by));
   }
   /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's. */
-  follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean) {
+  follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean, gather?: () => void) {
     const n = this.near,
       step = (2 * n) / 3072,
       c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, eye.y - 3, eye.z + fwd.z * n * 0.72);
@@ -261,9 +266,20 @@ export class Light {
     this.flash.target.position.copy(c);
     LIT.woodOn.value = woods ? 1 : 0;
     if (!woods) return;
+    // (their trees stand still and the sun hardly moves: the picture of them serves until we have gone some way. Put on whole steps of its own grid, so that
+    // the next one falls on the same places.)
     const R = 620,
       m = new THREE.Vector3(eye.x + fwd.x * R * 0.85, eye.y, eye.z + fwd.z * R * 0.85),
       k = this.woodCam;
+    if (!this.stale && m.distanceTo(this.woodAt.m) < 45 && this.dir.angleTo(this.woodAt.dir) < 0.004) return;
+    this.stale = false;
+    this.woodAt.m.copy(m);
+    this.woodAt.dir.copy(this.dir);
+    gather?.();
+    const big = (2 * R) / 2048,
+      snap2 = (v: THREE.Vector3, a: THREE.Vector3) => v.addScaledVector(a, Math.round(v.dot(a) / big) * big - v.dot(a));
+    snap2(m, right);
+    snap2(m, up);
     k.left = k.bottom = -R;
     k.right = k.top = R;
     k.position.copy(m).addScaledVector(this.dir, 3000);

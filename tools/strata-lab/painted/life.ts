@@ -132,16 +132,12 @@ export interface Here {
   crowns: (x: number, z: number, r: number) => number;
 }
 export class Life {
-  group = new THREE.Group();
   flocks = [1, 2, 3, 4, 5].map((s) => new Flock(s));
   /** When the next of each habit may come. */
   private next: Record<Habit, number> = { stream: 6, skein: 3, circle: 0, flush: 14 };
   private n = 0;
   /** For checks: what was sent, and when. */
   sent: { habit: Habit; bird: string; n: number; at: number }[] = [];
-  constructor() {
-    for (const f of this.flocks) this.group.add(f.mesh);
-  }
   /** We are somewhere else: nothing that was in the air is here. */
   clear(now: number) {
     for (const f of this.flocks) (f.until = -1e6), (f.mesh.visible = false), (f.g.instanceCount = 0);

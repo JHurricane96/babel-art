@@ -33,7 +33,9 @@ const REACH: Reach = [72, 260, 1700],
 /** A version goes over into the next between these parts of its reach. */
 const OVER = [0.92, 1.08];
 const SEEDS = 6;
-const TILE = 64;
+const TILE = 64,
+  /** The square of sharp shadows (Light.near, its middle ahead of us), and some metres round it, as far as we may go before the lists are made again. */
+  SHARP = { half: 112, ahead: 58 };
 
 /** A tree goes over from one version to the next by dissolving, over some metres: both are drawn there, each in the places of the
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
@@ -54,6 +56,8 @@ const TREE = {
 };
 /** Writes how far from the sun things stand (Light's far shadows). */
 const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
+/** (three notes how many instances a shape has room for when it first draws it, and never draws more: to be told when there is room for more.) */
+const grew = (g: THREE.InstancedBufferGeometry) => void ((g as { _maxInstanceCount?: number })._maxInstanceCount = undefined);
 /** Trees on their land: as given, by tile, and for each its height, turn (2), pace, line, hue (3) and shape. */
 const TOLD = 9;
 interface Stand {
@@ -62,7 +66,9 @@ interface Stand {
   told: Float32Array;
 }
 interface Kind {
-  meshes: { mesh: THREE.Mesh; shade: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number; list: number[] }[];
+  meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number; list: number[]; close: number }[];
+  /** Its far version once more, for the woods' far shadows (Light.follow): all the trees of its shape, whichever version they are seen in. */
+  shade?: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number };
 }
 /** Leaves that have let go of the trees near us: each comes down from its own tree, rocking, goes off with the wind, lies a while, and is another.
  * On the card, from the moment alone. (Conifers and palms shed none.) */
@@ -97,6 +103,7 @@ class Leaves {
         p = c + (l * position.x + m * position.z + up * position.y * (0.6 + 0.8 * hs(id * 4.0))) * s; n = normalize(up + vec3(0.0, 0.5, 0.0)); a = position + id * 40.0;`,
       tint: "vColor.rgb = color * hue.rgb * (0.8 + 0.5 * fract(hung.w * 17.0));",
     });
+    delete this.mesh.userData.moves;
   }
   /** What colour a kind's leaves are, from the tree as made. */
   learn(kind: number, m: Grown) {
@@ -182,12 +189,22 @@ export class Wood {
     const [a, b] = [lod ? REACH[lod - 1] : 0, REACH[lod]],
       band = lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98],
       mesh = flowing(g, { ...TREE, leafy: "more.z", tint: isRock(kind) ? "vColor.rgb = color * hue;" : "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(...band) }, eyeAt: EYE } });
-    if (lod || isStill(kind)) delete mesh.userData.moves; // (far off, nothing the brushes could follow)
-    const shade = new THREE.Mesh(g, SHADE);
-    shade.frustumCulled = false;
-    k.meshes[lod] = { mesh, shade, g, count: 0, list: [] };
+    delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
+    const own = { mesh, g, count: 0, list: [] as number[], close: 0 };
+    k.meshes[lod] = own;
     this.group.add(mesh);
-    this.casters?.add(shade);
+    // only what stands by the square of sharp shadows needs to be drawn for it (they come first in the list)
+    mesh.onBeforeShadow = () => void (g.instanceCount = own.close);
+    mesh.onAfterShadow = () => void (g.instanceCount = own.list.length);
+    if (this.casters && lod === 2) {
+      const h = new THREE.InstancedBufferGeometry();
+      h.setAttribute("position", g.getAttribute("position"));
+      h.setIndex(g.index);
+      h.instanceCount = 0;
+      k.shade = { mesh: new THREE.Mesh(h, SHADE), g: h, count: 0 };
+      k.shade.mesh.frustumCulled = false;
+      this.casters.add(k.shade.mesh);
+    }
     return mesh;
   }
   /** The origin is here now. */
@@ -238,6 +255,41 @@ export class Wood {
   }
   private ox = 0;
   private oz = 0;
+  /** All trees within `r` m, as the woods' far shadows need them. */
+  shades = (cam: { x: number; z: number }, r: number) => {
+    const { T, told, ox, oz } = this,
+      by = new Map<number, number[]>();
+    for (const [key, list] of this.tiles) {
+      const tx = Math.floor(key / 4096 + 1e-9),
+        cx = (tx + 0.5) * TILE - ox - cam.x,
+        cz = (key - tx * 4096 + 0.5) * TILE - oz - cam.z;
+      if (Math.abs(cx) > r + TILE || Math.abs(cz) > r + TILE) continue;
+      for (const q of list) (by.get(told[q * TOLD + 8]) ?? by.set(told[q * TOLD + 8], []).get(told[q * TOLD + 8])!).push(q);
+    }
+    for (const [id, k] of this.kinds) {
+      const L = by.get(id) ?? [],
+        s = k.shade;
+      if (!s) continue;
+      s.g.instanceCount = L.length;
+      s.mesh.visible = L.length > 0;
+      if (!L.length) continue;
+      if (L.length > s.count) {
+        s.count = Math.ceil(L.length * 1.5) + 24;
+        grew(s.g);
+        for (const n of ["stand", "turn"]) s.g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(s.count * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      }
+      const [A, B] = ["stand", "turn"].map((n) => s.g.getAttribute(n).array as Float32Array);
+      L.forEach((q, o) => {
+        const t = q * TOLD,
+          a = o * 4;
+        (A[a] = T[q * 6] - ox), (A[a + 1] = T[q * 6 + 1]), (A[a + 2] = oz - T[q * 6 + 2]), (A[a + 3] = told[t]);
+        (B[a] = told[t + 1]), (B[a + 1] = told[t + 2]);
+      });
+      for (const n of ["stand", "turn"]) s.g.getAttribute(n).needsUpdate = true;
+    }
+  };
+  /** The way to the sun (Light.dir). */
+  sun = new THREE.Vector3(0, 1, 0);
   /** For a check: go on drawing what was chosen, wherever the camera goes. */
   held = false;
   /** How high (above the sea) the tallest tree within `r` m of a place in the world stands; 0: none. */
@@ -259,9 +311,14 @@ export class Wood {
       fz = Math.cos(cam.yaw),
       tan = Math.tan(Math.min(1.4, half + 0.2)),
       near: [number, number][] = [],
-      far2 = reach[2] ** 2;
+      far2 = reach[2] ** 2,
+      // what may throw a shadow into that square: what stands in it, or toward the sun from it, as far as a shadow is long
+      flat = Math.hypot(this.sun.x, this.sun.z) || 1,
+      sx = this.sun.x / flat,
+      sz = -this.sun.z / flat,
+      long = SHARP.half + Math.min(230, (26 * flat) / Math.max(0.05, this.sun.y));
     this.drawn = [0, 0, 0];
-    for (const k of this.kinds.values()) for (const m of k.meshes) if (m) m.list.length = 0;
+    for (const k of this.kinds.values()) for (const m of k.meshes) if (m) (m.list.length = 0), (m.close = 0);
     for (const [key, list] of this.tiles) {
       const tx = Math.floor(key / 4096 + 1e-9),
         cx = tx * TILE + TILE / 2 - ox - cam.x,
@@ -282,7 +339,17 @@ export class Wood {
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < 3; lod++) {
           if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;
-          k.meshes[lod].list.push(q);
+          const m = k.meshes[lod];
+          m.list.push(q);
+          // (those by the sharp shadows' square to the front)
+          const dx = ex - fx * SHARP.ahead,
+            dz = ez - fz * SHARP.ahead,
+            to = dx * sx + dz * sz;
+          if (to > -SHARP.half && to < long && Math.abs(dx * sz - dz * sx) < SHARP.half) {
+            const at = m.close++,
+              last = m.list.length - 1;
+            (m.list[last] = m.list[at]), (m.list[at] = q);
+          }
           this.drawn[lod]++;
         }
       }
@@ -294,10 +361,11 @@ export class Wood {
         const L = m.list,
           n = L.length;
         m.g.instanceCount = n;
-        m.mesh.visible = m.shade.visible = n > 0;
+        m.mesh.visible = n > 0;
         if (!n) continue;
         if (n > m.count) {
           m.count = Math.ceil(n * 1.6) + 24;
+          grew(m.g);
           for (const [name, c] of [["stand", 4], ["turn", 4], ["hue", 3]] as const) m.g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(m.count * c), c).setUsage(THREE.DynamicDrawUsage));
         }
         const at = [m.g.getAttribute("stand"), m.g.getAttribute("turn"), m.g.getAttribute("hue")] as THREE.InstancedBufferAttribute[],
@@ -333,7 +401,9 @@ const RINGS: Ring[] = [
  * would be; less so where it stands thin, and its feet would be seen (`walk.mjs grass` says how far off that is). */
 const FOOT = "0.42",
   TIP = "1.25";
-const COLS = 512; // (texels to a row of the tufts' picture)
+const COLS = 512, // (texels to a row of the tufts' picture)
+  /** A tile's tufts in so many shares, by how far off they are gone: the far tiles ask for the last shares only. */
+  SHARES = 6;
 export class Grass {
   group = new THREE.Group();
   private rings: { o: Ring; tiles: THREE.DataTexture; rows: number; to: THREE.WebGLRenderTarget; mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; last: string }[];
@@ -348,19 +418,19 @@ export class Grass {
       `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; ${READ} ${VN3} ${groundShader.code}
       layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
       float rnd(vec2 c, float s) { c = mod(c, 1021.0); return fract(sin(dot(c, vec2(127.1, 311.7)) + s * 74.7) * 43758.5453); }
-      void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per), k = id - tile * int(per); vec2 t = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rg, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
+      void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per); vec3 t3 = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rgb; int k = id - tile * int(per) + int(t3.z) * int(per); vec2 t = t3.xy, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
         vec2 p = (t + vec2(rnd(c, 1.0), rnd(c, 2.0))) * ring.z; float e = 0.7, h = landH(p), sx = (landH(p + vec2(e, 0.0)) - landH(p - vec2(e, 0.0))) / (2.0 * e), sz = (landH(p + vec2(0.0, e)) - landH(p - vec2(0.0, e))) / (2.0 * e), grass, wet;
         vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = int(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).g * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
         vec2 wp = p + world.xy; vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass); d = mix(d, headed(d), heads); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
-        o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, heads, rnd(c, 4.0)); o2 = vec4(d, 1.0); }`,
+        o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, heads, floor(1000.0 * (float(k) + 0.5) / (per * float(${SHARES}))) + min(0.9999, rnd(c, 4.0))); o2 = vec4(d, 1.0); }`,
       { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 } },
       { glslVersion: THREE.GLSL3 },
     );
     this.rings = RINGS.map((r0, i) => {
-      const o = { ...r0, per: Math.round(r0.per * share), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
-        most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * 0.42) + 60,
+      const o = { ...r0, per: Math.max(1, Math.round((r0.per * share) / SHARES)), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
+        most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * 0.42 * SHARES * 0.75) + 60,
         rows = Math.ceil((most * o.per) / COLS),
         t = new THREE.DataTexture(new Float32Array(256 * Math.ceil(most / 256) * 4), 256, Math.ceil(most / 256), THREE.RGBAFormat, THREE.FloatType),
         to = new THREE.WebGLRenderTarget(COLS, rows, { count: 3, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }),
@@ -371,8 +441,8 @@ export class Grass {
           leafy: "vGrass",
           uniforms: { eyeAt: EYE, growAt: this.at, t0: { value: to.textures[0] }, t1: { value: to.textures[1] }, t2: { value: to.textures[2] } },
           decl: `attribute vec3 blade; uniform highp sampler2D t0, t1, t2; uniform vec3 eyeAt, growAt; varying float vGrass; ivec2 mine() { return ivec2(gl_InstanceID % ${COLS}, gl_InstanceID / ${COLS}); }
-            ${HEADED} float grown(vec2 at, float id) { float mine = mix(${o.near.toFixed(1)}, ${o.to.toFixed(1)}, fract(id * 5.31 + 0.17)); return 1.0 - smoothstep(0.62 * mine, mine, distance(at, growAt.xz)); }`,
-          pose: `vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float grow = grown(tuft.xz, more.w);
+            ${HEADED} float grown(vec2 at, float rank) { float mine = mix(${o.near.toFixed(1)}, ${o.to.toFixed(1)}, rank); return 1.0 - smoothstep(0.62 * mine, mine, distance(at, growAt.xz)); }`,
+          pose: `vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float grow = grown(tuft.xz, floor(more.w) * 0.001); more.w = fract(more.w);
             float hh = tuft.w * grow; if (hh < 0.02) { p = vec3(0.0, -1e5, 0.0); vGrass = 0.0; return; }
             float c = cos(more.w * 6.2832), s = sin(more.w * 6.2832), v = blade.y, id = fract(blade.z + more.w * 7.13); vec2 at = mat2(c, s, -s, c) * position.xy;
             vec3 r = vec3(tuft.x + at.x, tuft.y + dot(at, more.xy) - 0.03, tuft.z + at.y); float plume = step(position.z + 0.02, more.z), h = hh * (0.55 + 0.7 * id) * (1.0 + 0.3 * plume);
@@ -383,21 +453,21 @@ export class Grass {
             float far = distance(eyeAt, q), wide = max(${o.thick.toFixed(4)}, far * 0.0021) * // (about as wide as a brush's mark: so the grass covers the ground, and more of it coming up does not show)
               (plume > 0.5 ? mix(0.6, 1.15, smoothstep(0.45, 0.65, v)) : 1.0 - 0.55 * v);
             p = q + side * blade.x * wide; n = normalize(vec3(-more.x, 1.0, -more.y) + 0.25 * vec3(-d.x * sin(ang), 0.0, -d.y * sin(ang))); a = r + vec3(0.0, h * v, 0.0); vGrass = mix(0.2, 1.0, smoothstep(0.0, 0.8, v));`,
-          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = smoothstep(8.0, 34.0, distance(tuft.xz, growAt.xz)), v = blade.y, plume = step(position.z + 0.02, more.z), g = gustAt(tuft.xz, windT); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(${FOOT} + 0.36 * thin, ${TIP} - 0.13 * thin, smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, more.w))); } // (a tuft comes up in the colour of the ground it stands on)`,
+          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float rank = floor(more.w) * 0.001; more.w = fract(more.w); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = smoothstep(8.0, 34.0, distance(tuft.xz, growAt.xz)), v = blade.y, plume = step(position.z + 0.02, more.z), g = gustAt(tuft.xz, windT); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(${FOOT} + 0.36 * thin, ${TIP} - 0.13 * thin, smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, rank))); } // (a tuft comes up in the colour of the ground it stands on)`,
         });
-      if (i === 2) delete mesh.userData.moves; // (too far off for the brushes to follow)
+      delete mesh.userData.moves; // (it stands where it stands)
       this.group.add(mesh);
       return { o, tiles: t, rows, to, mesh, g, last: "" };
     });
   }
-  see(r: THREE.WebGLRenderer, cam: { x: number; z: number; yaw: number }, half: number, noise: THREE.Texture) {
+  see(r: THREE.WebGLRenderer, cam: { x: number; z: number; yaw: number }, half: number, noise: THREE.Texture, grassy: (x: number, z: number, s: number) => boolean) {
     const fx = Math.sin(cam.yaw),
       fz = Math.cos(cam.yaw),
       tan = Math.tan(Math.min(1.4, half + 0.16));
     this.tufts = 0;
     if (!this.held) this.at.value.copy(EYE.value);
     for (const R of this.rings) {
-      const { size, to, per } = R.o,
+      const { size, near, to, per } = R.o,
         d = R.tiles.image.data as unknown as Float32Array,
         c0 = Math.floor(cam.x / size),
         r0 = Math.floor(cam.z / size),
@@ -416,10 +486,16 @@ export class Grass {
             z = (r0 + j + 0.5) * size - cam.z,
             e = Math.hypot(x, z),
             f = x * fx + z * fz;
-          if (e > to + size || f < -size * 1.5 || Math.abs(x * fz - z * fx) > Math.max(0, f) * tan + size * 1.8 || k >= most) continue;
-          d[k * 4] = c0 + i;
-          d[k * 4 + 1] = r0 + j;
-          k++;
+          if (e > to + size || f < -size * 1.5 || Math.abs(x * fz - z * fx) > Math.max(0, f) * tan + size * 1.8 || !grassy((c0 + i) * size, (r0 + j) * size, size)) continue;
+          // (every tuft of a share is gone by its share's end; we may go a tile's length before this is asked again)
+          const least = Math.max(0, e - size * 0.71 - size * 1.5);
+          for (let q = SHARES - 1; q >= 0 && k < most; q--) {
+            if (near + ((to - near) * (q + 1)) / SHARES < least) break;
+            d[k * 4] = c0 + i;
+            d[k * 4 + 1] = r0 + j;
+            d[k * 4 + 2] = q;
+            k++;
+          }
         }
       R.tiles.needsUpdate = true;
       const u = this.place.m.uniforms;

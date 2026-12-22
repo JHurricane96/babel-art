@@ -50,7 +50,7 @@ const queue: Job[] = [],
   });
 const pump = () => {
     // (while we are being shown the land, the next is made with half the workers: all of them together would hold up the drawing)
-    const most = $("loading").hidden ? Math.ceil(nW / 2) : nW;
+    const most = $("loading").hidden ? (lite ? 2 : Math.ceil(nW / 2)) : nW;
     while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
         j = queue.shift()!;
@@ -88,7 +88,8 @@ const wood = new Wood(light.casters),
   /** Shrubs and rocks. */
   low = new Wood(undefined, true),
   life = new Life();
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, life.group, sky);
+wood.sun = low.sun = light.dir;
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -242,11 +243,11 @@ function draw(dt: number) {
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids); // (the brushes work at 1080 lines at most)
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   if (!wood.see(at, half()) || frames < 4) low.see(at, half());
-  grass.see(renderer, at, half(), rough());
+  grass.see(renderer, at, half(), rough(), grids.grassy);
   const f = flash(time);
   light.flash.intensity = f * 2.2;
   if (light.storm && moment.storm > 0 && (f > 0.02 || frames % 3 === 1)) light.storm.draw(renderer, time, f, stormAt());
-  light.follow(cam.position, fwd.setY(0).normalize(), true);
+  light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400));
   renderer.shadowMap.needsUpdate = true;
   dev!.run(renderer, scene, cam);
   style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
@@ -350,7 +351,7 @@ function sweep() {
   if (swept === frames) return; // (nothing drawn since: a check is walking on)
   swept = frames;
   if (sweeping < 0) {
-    if (striping || laying[0] || laying[1] || light.marched.angleTo(light.dir) < 0.0012) return;
+    if (striping || laying[0] || laying[1] || light.marched.angleTo(light.dir) < 0.0035) return;
     light.marched.copy(light.dir);
     sweeping = 0;
   }
@@ -359,7 +360,7 @@ function sweep() {
   if (++sweeping % STRIPS === 0) light.hillsIn(gi, true);
   if (sweeping === 2 * STRIPS) sweeping = -1;
 }
-const STRIPS = 16,
+const STRIPS = 64,
   laying: [boolean, boolean] = [false, false];
 /** Lay a grid anew round a place, behind what is being drawn, and change over to it. */
 async function lay(gi: 0 | 1, x: number, z: number) {
@@ -394,7 +395,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   await chore(() => {
     grids.swap(gi, s);
     light.hillsIn(gi, false);
-    if (stand) wood.plant(stand[0]), low.plant(stand[1]);
+    if (stand) wood.plant(stand[0]), low.plant(stand[1]), (light.stale = true);
     grass.again();
     floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
     note(gi ? "middle" : "fine", performance.now() - t);
@@ -510,6 +511,7 @@ async function go(i: number) {
   if (my !== trip) return;
   wood.plant(wood.sorted(T));
   low.plant(low.sorted(U));
+  light.stale = true;
   put(p.x, p.z);
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw: p.az, pitch: -0.03 });
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
@@ -611,7 +613,7 @@ function advance(dt: number) {
     dev?.set(moment.look, floor);
   }
   if (dt && places.length && moment) life.step(about());
-  light.turn(dt / 0.9);
+  light.turn(dt / 3);
   stream();
   if (!reorigin()) {
     const c = chores.shift();
