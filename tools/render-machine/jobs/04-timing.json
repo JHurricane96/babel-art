@@ -1,0 +1,1 @@
+{"run": ["tools/render-machine/machine/timing.mjs"], "env": {"VISTA_GL": "egl"}, "minutes": 15}
