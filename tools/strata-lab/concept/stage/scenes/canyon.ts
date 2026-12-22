@@ -60,7 +60,7 @@ const LEDGE = route([[-34, -4], [-26, -3], [-19, -2], [-12, -1], [-6, 0], [-1, 0
   LEAVE: [number, number] = LEDGE(LONG, 0), ON: [number, number] = [PILLAR[0] - 0.75, PILLAR[2] + 0.1], OFF: [number, number] = [PILLAR[0] + 0.85, PILLAR[2] - 0.1],
   ON2: [number, number] = [SECOND[0] - 0.55, SECOND[2] + 0.05], OFF2: [number, number] = [SECOND[0] + 0.6, SECOND[2] - 0.1],
   FAR = route([-25.6, -28.5, -31.5, -35, -39, -43, -48].map((z) => [wall(z) + 2.1, z] as [number, number]));
-const G = rng(5), EACH = Array.from({ length: NG }, (_, i) => ({ size: i === 5 ? SIZES.kid : SIZES.goat * (0.92 + 0.16 * G()), k: G(), t: 1.15 + 1.42 * i + 0.25 * G() + (i > 5 ? 1.9 : 0), wait: i === 5 ? 1.7 : 0.12, v: 1.75 }));
+const G = rng(5), EACH = Array.from({ length: NG }, (_, i) => ({ size: i === 5 ? SIZES.kid : SIZES.goat * (0.92 + 0.16 * G()), k: G(), t: 1.15 + 1.34 * i + 0.2 * G() + (i > 5 ? 1.7 : 0), wait: i === 5 ? 1.7 : 0.12, v: 1.75 }));
 /** Between two places on the rock, up and over. */
 const over = (a: V3, b: V3, u: number, h: number): V3 => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) + h * 4 * u * (1 - u), lerp(a[2], b[2], u)];
 const feet = (p: [number, number]): V3 => [p[0], y(...p), p[1]], toward = (a: V3, b: V3): V3 => norm([b[0] - a[0], 0, b[2] - a[2]]);
@@ -107,17 +107,17 @@ const PATH = route([[13, -13.6], [8, -13.2], [2, -12.4], [-4, -11.8], [-10, -12.
   { back: 0, side: 0.1, coat: "#8a3a2a", head: "hood", staff: 1, size: 1 }, { back: 1.7, side: -0.5, coat: "#b08a3e", head: "hat", staff: 0, size: 0.97 }, { back: 3.1, side: 0.35, coat: "#41607c", head: "hood", staff: 0, size: 1.02 }, { back: 4.9, side: -0.15, coat: "#55694a", head: "hood", staff: 1, size: 0.99 }];
 const manAt = (i: number, t: number) => { const s = 5.2 + 1.22 * t - WHO[i].back, p = PATH(Math.max(0.05, s), WHO[i].side), n = PATH(Math.max(0.05, s) + 0.3, WHO[i].side); return { p, turn: (Math.atan2(-(n[1] - p[1]), n[0] - p[0]) * 180) / Math.PI, s }; };
 /** Lizards: where each lies, when it goes, and by what way over the stone. */
-const LIE = [{ way: route([[2.0, -1.15], [2.6, -1.45], [3.2, -1.75], [3.7, -2.4], [4.4, -3.4]]), off: 5.6, k: 0.1, turn: [-0.35, 0, 0.6] as V3 }, { way: route([[3.05, -1.2], [2.5, -1.5], [1.9, -2.0], [1.3, -2.7], [0.3, -3.6]]), off: 7.9, k: 0.55, turn: [-0.9, 0, 0.25] as V3 }];
+const LIE = [{ way: route([[2.0, -1.15], [2.45, -1.75], [3.0, -2.15], [3.6, -2.6], [4.4, -3.6]]), off: 5.6, k: 0.1, turn: [-0.35, 0, 0.6] as V3 }, { way: route([[3.05, -1.2], [2.5, -1.5], [1.9, -2.0], [1.3, -2.7], [0.3, -3.6]]), off: 7.9, k: 0.55, turn: [-0.9, 0, 0.25] as V3 }];
 const lizardAt = (i: number, t: number): Now => {
   const l = LIE[i], a = Math.max(0, t - l.off), s = 0.02 + 3.6 * a * smooth(0, 0.25, a), q = l.way(s, 0), n = l.way(s + 0.12, 0), p = feet(q), e = feet(n), run = smooth(0, 0.12, a), go = norm([e[0] - p[0], e[1] - p[1], e[2] - p[2]]);
   return { p, go: a > 0 ? norm([lerp(l.turn[0], go[0], run), lerp(0, go[1], run), lerp(l.turn[2], go[2], run)]) : l.turn, clip: a > 0 ? 0 : 1, u: a > 0 ? s / 0.42 : l.k + t * 0.42, gone: s > 4.4 };
 };
-const UP = Array.from({ length: 5 }, (_, i) => ({ r: 13 + 4.5 * i, h: 27 + 5.2 * i, k: i * 1.7, w: 0.3 - 0.022 * i, size: SIZES.vulture * (1 - 0.03 * i) }));
+const UP = Array.from({ length: 5 }, (_, i) => ({ r: 13 + 4.5 * i, h: 27 + 5.2 * i, k: i * 1.7, w: 0.3 - 0.022 * i, size: SIZES.vulture * 1.5 * (1 - 0.03 * i) }));
 const soarAt = (i: number, t: number): Now => {
   const b = UP[i], a = b.k + b.w * t, p: V3 = [11 + b.r * Math.cos(a), b.h + 1.6 * Math.sin(a * 2 + i), -58 + b.r * 0.8 * Math.sin(a)], go = norm([-Math.sin(a), 0.03, 0.8 * Math.cos(a)]);
   // (banked into the turn; now and then one beats its wings)
   const flap = i === 1 ? smooth(4, 4.3, t) * smooth(6.2, 5.8, t) : i === 3 ? smooth(9.5, 9.8, t) * smooth(11.5, 11.1, t) : 0;
-  return { p, go, up: norm([-0.5 * Math.cos(a), 1, -0.5 * Math.sin(a)]), clip: 0, u: t * 0.25 + b.k, to: flap ? [1, t * 1.1, flap] : undefined };
+  return { p, go, up: norm([-0.26 * Math.cos(a), 1, -0.26 * Math.sin(a)]), clip: 0, u: t * 0.25 + b.k, to: flap ? [1, t * 1.1, flap] : undefined };
 };
 
 const camera = (t: number) => { const e = smooth(0, SECS, t), yaw = (lerp(-3.5, 5.5, smooth(1, 13, t)) * Math.PI) / 180, pitch = (lerp(10.5, 9.4, e) * Math.PI) / 180, at: V3 = [0.5 - 0.7 * e, 1.72 + 0.1 * e, 3.4 - 0.9 * e]; return { at, look: [at[0] + 20 * Math.sin(yaw) * Math.cos(pitch), at[1] + 20 * Math.sin(pitch), at[2] - 20 * Math.cos(yaw) * Math.cos(pitch)] as V3 }; };
