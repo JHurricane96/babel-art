@@ -3,14 +3,16 @@
 //   seams   draws the frame before and after each change-over (a grid laid anew, the origin moved) with nothing else moved: they must be the same
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
 //           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png)
+//   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
+//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still); on the card, or small
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|look|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+//   node walk.mjs way|seams|pops|grass|look|film|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../vista/harness/lib.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
@@ -28,7 +30,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold&w=${opt("w", what.includes("time") ? 1920 : 480)}&h=${opt("h", what.includes("time") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -155,6 +157,73 @@ try {
       if (o.pop) tell(o.pop.block < 0.5, `${o.km.toFixed(2)} km: the wood chosen anew changes ${o.pop.px} pixels by more than 20, at most ${(o.pop.block * 100).toFixed(0)}% of any 8 x 8 of them (at ${o.pop.at.join(", ")}); mean ${o.pop.mean.toFixed(3)}; trees near/middle/far ${o.pop.from.join("/")} to ${o.pop.to.join("/")}`);
     }
     console.log(since());
+  }
+  if (what.includes("grass")) {
+    const r = await page.evaluate(async ([every, n, show]) => {
+      const P = painted, G = P.parts.grass, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas");
+      t.width = c.width; t.height = c.height;
+      const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { for (let k = 0; k < 4; k++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, t.width, t.height).data; };
+      P.walk(true, 6);
+      for (let i = 0; i < n; i++) {
+        const to = P.where().along + every;
+        while (P.where().along < to) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
+        P.draw(0);
+        const now = G.at.value.clone(), o = { km: P.where().day / 1000, tufts: G.tufts }, way = P.parts.cam.getWorldDirection(now.clone()).setY(0).normalize();
+        // (a second's walk back; the tiles of both are drawn)
+        G.held = true;
+        G.at.value.copy(now).addScaledVector(way, -8);
+        const a = shot().slice(), was = c.toDataURL();
+        G.at.value.copy(now);
+        const b = shot().slice();
+        G.held = false;
+        const seen = c.toDataURL();
+        // and how light the meadow is against its ground alone, near and further off (the lower half of the picture, where there is grass)
+        G.group.visible = false;
+        const bare = shot();
+        G.group.visible = true;
+        o.tone = [[0.86, 1], [0.7, 0.86], [0.56, 0.7]].map(([y0, y1]) => { let p = 0, q = 0; for (let y = Math.floor(y0 * t.height); y < y1 * t.height; y++) for (let x = 0; x < t.width; x++) { const k = (y * t.width + x) * 4; p += b[k] + b[k + 1] + b[k + 2]; q += bare[k] + bare[k + 1] + bare[k + 2]; } return p / q - 1; });
+        // by patches: that one blade stands where another stood does not show, but a patch turning paler, darker or thicker does
+        const B = Math.round(t.width / 60), X = Math.floor(t.width / B), Y = Math.floor(t.height / B), d = [];
+        for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
+          const s = [0, 0, 0];
+          for (let v = 0; v < B; v++) for (let u = 0; u < B; u++) { const k = ((y * B + v) * t.width + x * B + u) * 4; for (let q = 0; q < 3; q++) s[q] += b[k + q] - a[k + q]; }
+          d.push(Math.max(...s.map(Math.abs)) / (B * B));
+        }
+        d.sort((p, q) => q - p);
+        Object.assign(o, { worst: d[0], tenth: d[Math.floor(d.length / 100)], shows: d.filter((v) => v > 8).length / d.length });
+        if (show) (o.was = was), (o.now = seen);
+        out.push(o);
+      }
+      return out;
+    }, [Number(opt("every", 300)), Number(opt("n", 4)), !!opt("out", "")]);
+    for (const [i, o] of r.entries()) {
+      for (const k of ["was", "now"]) if (o[k]) writeFileSync(`${opt("out")}-grass${i}-${k}.png`, Buffer.from(o[k].split(",")[1], "base64"));
+tell(o.shows < 0.01 && o.worst < 16, `${o.km.toFixed(2)} km: a second's growing changes ${(100 * o.shows).toFixed(1)}% of the picture's patches (60 across) by more than 8 of 255, the worst by ${o.worst.toFixed(0)}, one in a hundred by ${o.tenth.toFixed(0)}; the meadow is ${o.tone.map((v) => `${v > 0 ? "+" : ""}${(100 * v).toFixed(0)}`).join(", ")}% lighter than its ground (near, further, far)`);
+    }
+    console.log(since());
+  }
+  if (what.includes("film")) {
+    // in pieces of a few frames, each a JPEG, straight into the film
+    const secs = Number(opt("s", 8)), fps = 30, file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
+    mkdirSync(dirname(resolve(file)), { recursive: true });
+    await page.evaluate(async ([from, pace, still]) => {
+      const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
+      P.walk(true, 6);
+      while (P.where().along < from) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
+      P.walk(!still, pace);
+      for (let i = 0; i < 40; i++) P.step(1 / 30), P.draw(1 / 30);
+    }, [Number(opt("from", 0)), pace, args.includes("--still")]);
+    for (let i = 0; i < secs * fps; i += 10) {
+      const part = await page.evaluate(async (n) => {
+        const P = painted, c = document.getElementById("view"), out = [];
+        for (let k = 0; k < n; k++) { P.step(1 / 30); P.draw(1 / 30); out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); }
+        return out;
+      }, Math.min(10, secs * fps - i));
+      for (const j of part) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
+    }
+    ff.stdin.end();
+    await ended;
+    console.log(file, since());
   }
   if (what.includes("time")) {
     const r = await page.evaluate(async ([pace, s]) => {

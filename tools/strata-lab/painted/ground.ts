@@ -213,6 +213,8 @@ function patch() {
 
 /** What the ground looks like where it is what: the rules, for the shader. */
 const K = Object.fromEntries(Object.entries(KIND)) as Record<keyof typeof KIND, number>;
+/** The colour of seed heads on grass of a colour. */
+export const HEADED = "vec3 headed(vec3 c) { return mix(vec3(0.5, 0.41, 0.29), c * 1.7, 0.45); }";
 const GROUND = `
 uniform vec3 alpine, scree, snow, shore, wayC;
 // g, l: the grass and the leaves of the biomes round about; woods: how thick the wood stands (0 to 1).
@@ -227,6 +229,9 @@ vec3 kindColour(int k, int b, vec3 stone, vec3 g, vec3 l, float woods, out float
   if (k == ${K.SHORE}) return mix(shore, e, 0.5);
   return e;
 }
+/** Where grass is in seed, and how much of it (0 to 0.6), and the colour of the heads. */
+float seeding(vec2 wp) { return 0.62 * clamp(vn3(vec3(wp.x / 13.0, wp.y / 10.0, 5.0)) * 1.7 - 0.72, 0.0, 1.0); }
+${HEADED}
 /** Grass changes in long drifts: straw, green, rust. (Their noise sits on a square lattice, which shows as diamonds on a far slope: so it is bent.) */
 vec3 drifts(vec3 c, vec2 wp) {
   vec2 w = wp + 46.0 * (vec2(vn3(vec3(wp / 71.0, 61.0)), vn3(vec3(wp / 71.0, 67.0))) - 0.5) + 17.0 * (vec2(vn3(vec3(wp / 19.0, 63.0)), vn3(vec3(wp / 19.0, 69.0))) - 0.5);
@@ -277,14 +282,24 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
   const land = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed; ${READ}
     vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vBed = sp < 12.0 && within(g0, p) ? 1.0 : 0.0; float h = vBed > 0.5 ? bedAt(p).x : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); vP2 = p; return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
   /** The water by us: level, over the fine land's bed; shown where that lies lower. (Further off the land's mesh is the water's surface too.) */
-  const pool = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed; ${READ}
-    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vP2 = p; vBed = sp; return vec3(p.x, within(g0, p) ? levelBy(p, max(4.0, sp)) : -1e9, -p.y); }\n`;
+  const pool = `attribute vec4 patchAt; varying vec2 vP2, vRun; varying vec3 vAt; varying float vBed; ${READ}
+    // which way it runs (m/s): down its own slope; a lake has none
+    vec2 runs(vec2 p) { float c = levelBy(p, 4.0), e = levelBy(p + vec2(8.0, 0.0), 4.0), w = levelBy(p - vec2(8.0, 0.0), 4.0), n = levelBy(p + vec2(0.0, 8.0), 4.0), s = levelBy(p - vec2(0.0, 8.0), 4.0); if (c < -1e8) return vec2(0.0);
+      if (e < -1e8) e = c; if (w < -1e8) w = c; if (n < -1e8) n = c; if (s < -1e8) s = c; vec2 g = vec2(w - e, s - n) / 16.0; float l = length(g); return l < 0.0002 ? vec2(0.0) : g / l * min(2.2, 0.45 + 9.0 * sqrt(l)) * smoothstep(0.0002, 0.0012, l); }
+    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vP2 = p; vBed = sp; vRun = runs(p); return vec3(p.x, within(g0, p) ? levelBy(p, max(4.0, sp)) : -1e9, -p.y); }\n`;
   const paintAs = (m: THREE.Material, water: boolean) => (m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LAND, own, AIR, sky);
     const shape = water ? pool : land;
     sh.vertexShader = shape + swap(swap(sh.vertexShader, "#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);"), "#include <begin_vertex>", "vec3 transformed = placed(); vAt = transformed;");
     let f = sh.fragmentShader;
-    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${GUST}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal;`);
+    // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin)
+    f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL = mix( dotNL, dotNL * 0.85 + 0.15, grassy );"));
+    f = swap(f, "#define LAMBERT", `#define LAMBERT\nfloat grassy = 0.0;\n${GUST}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
+      vec2 ripples(vec2 q, float t) { return vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.2, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5)); }
+      // rings on still water, where something small has touched it (after the stage's)
+      float h21(vec2 p) { p = mod(p, 1021.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      vec2 ringed(vec2 p) { vec2 s = vec2(0.0), c0 = floor(p / 3.0); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = c0 + vec2(float(i), float(j)); float id = h21(c + 3.7), u = windT / (4.2 + 2.0 * id) + id * 9.0, n = floor(u), f = u - n; if (h21(c + n * 1.37 + 11.0) > 0.22) continue;
+        vec2 e = p - (c + 0.2 + 0.6 * vec2(h21(c + n * 2.1), h21(c + n * 3.3 + 5.0))) * 3.0; float r = length(e), w = r - 2.6 * f; s += e / max(r, 0.05) * sin(w * 13.0) * exp(-w * w * 26.0) * (1.0 - f) * smoothstep(0.0, 0.08, f); } return 1.5 * s; }`);
     f = swap(
       f,
       "#include <color_fragment>",
@@ -298,11 +313,11 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       beds = mix(beds, stone, smoothstep(900.0, 4000.0, d) * 0.6);
       vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
       // the grass changes in long drifts: straw, green, rust
-      vec3 drift = drifts(c, wp);
-      c = mix(c, drift, grass);
+      vec3 drift = drifts(c, wp); drift = mix(drift, headed(drift), seeding(wp)); // (as it looks from far off, where no blade is drawn)
+      c = mix(c, drift, grass); grassy = grass * (1.0 - wetness);
       float g1a = vn3(vec3(wp / 60.0, 3.0)), fine1 = 1.0 - smoothstep(40.0, 260.0, d); c *= 0.86 + 0.28 * g1a + fine1 * (0.26 * (vn3(vec3(wp * 0.8, 7.0)) - 0.5) + 0.2 * (vn3(vec3(wp * 3.1, 9.0)) - 0.5));
       // laid over by a gust, grass shows its pale side
-      c *= 1.0 + 0.5 * grass * (gustAt(vec2(vP2.x, -vP2.y), windT) - 0.45 * gust) * smoothstep(6.0, 45.0, d) * (1.0 - smoothstep(2500.0, 6000.0, d));
+      c *= 1.0 + 0.5 * grass * (gustAt(vec2(vP2.x, -vP2.y), windT) - 0.45 * gust) * (1.0 - smoothstep(2500.0, 6000.0, d));
       diffuseColor.rgb = max(c, vec3(0.002)); landNormal = normalize(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y));
       ${water ? "wetness = smoothstep(0.0, 0.22, depth + 0.1 * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= mix(0.62, 0.4, smoothstep(0.0, 0.5, depth));" : "if (vBed > 0.5) { wetness = 0.0; float wetBy = smoothstep(-0.35, 0.0, bedAt(vP2).y) * step(d, 1500.0); diffuseColor.rgb *= 1.0 - 0.38 * wetBy; }"}
       // rock faces have relief: blocks and hollows, and each bed's top a ledge that catches the light
@@ -314,7 +329,12 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       f,
       "#include <opaque_fragment>",
       `if (wetness > 0.02) {
-        vec3 v = normalize(vAt - cameraPosition); vec2 q = wp; float t = windT; vec2 rp = vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.5, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5));
+        vec3 v = normalize(vAt - cameraPosition); vec2 q = wp; float t = windT, gu = gustAt(vec2(vP2.x, -vP2.y), windT); ${water ? `
+        // it is carried along by turns, two at a time, one taking over as the other is let go
+        float f0 = fract(t / 3.4), f1 = fract(t / 3.4 + 0.5); vec2 rp = mix(ripples(q - vRun * (f0 - 0.5) * 3.4, t), ripples(q - vRun * (f1 - 0.5) * 3.4 + 23.7, t), abs(2.0 * f0 - 1.0));
+        if (d < 70.0) rp += ringed(wp) * (1.0 - smoothstep(30.0, 70.0, d)) * (1.0 - smoothstep(0.1, 0.6, length(vRun)));` : "vec2 rp = ripples(q, t);"}
+        // a gust roughens it as it crosses
+        rp *= 0.6 + 1.5 * gu;
         // (far off the ripples are too small to see one by one: long swells take over)
         rp = mix(rp, 0.7 * vec2(vn3(vec3(q * vec2(0.02, 0.09), t * 0.05)) - 0.5, vn3(vec3(q * vec2(0.024, 0.08) + 9.0, t * 0.05)) - 0.5), smoothstep(25.0, 220.0, d));
         vec3 n = normalize(vec3(rp.x * 0.16, 1.0, rp.y * 0.16)), r = reflect(v, n); r.y = abs(r.y); float fr = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);

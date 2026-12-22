@@ -2,12 +2,13 @@
 // it stands. The grass: placed by the card itself, on the world's own cells, wherever the ground is grassy; a small picture
 // holds a texel for every tuft in view, worked out again when the camera has moved on, and the blades read theirs from it.
 import * as THREE from "three";
-import { hash2 } from "../vista/common";
+import { TREE_KINDS, hash2 } from "../vista/common";
 import { rng } from "../concept/models/mesh";
 import { flowing, EYE } from "../concept/stage/flow";
+import { blade } from "../concept/stage/leaves";
 import { VN3 } from "../concept/stage/wind";
 import { Pass, lit } from "./air";
-import { LAND, READ, groundShader } from "./ground";
+import { HEADED, LAND, READ, groundShader } from "./ground";
 import type { Grown } from "./trees";
 
 /** The light on a tree, and where it is left out while it dissolves. */
@@ -34,27 +35,106 @@ const TILE = 64;
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
  * further (`turn.w`). The brushes close over the grain of it. */
 const TREE = {
-  decl: `attribute vec4 stand, turn; attribute vec3 hue, more; uniform vec4 band; uniform vec3 eyeAt; varying vec2 vFade;`,
+  decl: `attribute vec4 stand, turn; attribute vec3 hue, more; uniform vec4 band; uniform vec3 eyeAt; varying vec2 vFade;
+    // How far the wind has moved a point of a tree (v, from its foot): the whole of it leans with the gusts that reach it, a little late, and
+    // swings back in its own time, the slower the taller; its limbs dip and rise, each side on its own; its leaves shiver. (After the
+    // stage's leaning, wind.ts; its own because these trees are many, and must not start when the origin of the scene moves.)
+    vec3 leans(vec3 v, float t) {
+      float H = stand.w, h = clamp(v.y / H, 0.0, 1.25), id = turn.z, g = gustAt(stand.xz, t - 0.5), pace = 6.2832 / (1.5 + 0.095 * H), top = 0.075 * H * pow(h, 1.45), swing = sin(pace * t + id * 6.2832), r = length(v.xz), c = r > 0.01 ? atan(v.z, v.x) : 0.0;
+      vec2 side = vec2(-blow.y, blow.x); vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing) + side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
+      float dip = 0.06 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * c + id * 6.0) + 0.1 * v.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(c + id * 9.0));
+      return o + more.x * more.y * 0.011 * H * (0.3 + g) * vec3(sin(t * 3.9 + id * 40.0 + v.y * 1.1 + v.x), 0.7 * sin(t * 3.1 + id * 40.0 + v.z), sin(t * 4.4 + id * 80.0 + v.x * 0.9)); }`,
   pose: `{ float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w; vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, smoothstep(band.z, band.w, d / j)); }
     vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w; n = vec3(turn.x * normal.x + turn.y * normal.z, normal.y, -turn.y * normal.x + turn.x * normal.z);
-    float g = gustAt(stand.xz, T), s = stand.w, k = turn.z * 40.0; vec3 sway = vec3(blow.x, -0.1, blow.y) * (0.035 * s * g * (0.7 + 0.3 * sin(T * 1.7 + k))) + more.x * 0.011 * s * (0.3 + g) * vec3(sin(T * 3.9 + k + v.y * 1.1 + v.x), 0.7 * sin(T * 3.1 + k + v.z), sin(T * 4.4 + k * 2.0 + v.x * 0.9));
-    a = stand.xyz + v; p = a + sway * more.y;`,
+    a = stand.xyz + v; p = a + leans(v, T);`,
 };
 /** Writes how far from the sun things stand (Light's far shadows). */
 const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
 interface Kind {
   meshes: { mesh: THREE.Mesh; shade: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number }[];
 }
+/** Leaves that have let go of the trees near us: each comes down from its own tree, rocking, goes off with the wind, lies a while, and is another.
+ * On the card, from the moment alone. (Conifers and palms shed none.) */
+const KEEPS = new Set(["spruce", "fir", "pine", "stone-pine", "juniper", "cypress", "palm", "fan-palm", "joshua-tree", "tree-fern", "snag"]);
+class Leaves {
+  static MOST = 900;
+  mesh: THREE.Mesh;
+  private g = new THREE.InstancedBufferGeometry();
+  private hung = new THREE.InstancedBufferAttribute(new Float32Array(Leaves.MOST * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  private hue = new THREE.InstancedBufferAttribute(new Float32Array(Leaves.MOST * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  private tone = new Map<number, [number, number, number]>();
+  constructor() {
+    const g = this.g;
+    blade(g);
+    g.setAttribute("hung", this.hung);
+    g.setAttribute("hue", this.hue);
+    g.instanceCount = 0;
+    this.mesh = flowing(g, {
+      lit,
+      leafy: "1.0",
+      shadow: false,
+      smear: 0.35,
+      uniforms: { ...LAND, eyeAt: EYE },
+      decl: `${READ} attribute vec4 hung, hue; uniform vec3 eyeAt; float hs(float n){ return fract(sin(n * 91.17) * 4375.85); }`,
+      // hung: where its place in the crown is, and which leaf it is; hue.w: how high that is over the foot of the tree
+      pose: `float id = hung.w, fall = 0.8 + 0.75 * hs(id * 7.0), D = hue.w / fall, P = D + 5.0 * (0.5 + hs(id * 3.0)), u = T / P + hs(id * 11.0), k = floor(u), age = (u - k) * P, b = min(age, D), q = id * 60.0, open = smoothstep(0.0, 1.0, b);
+        vec3 c = hung.xyz + 1.8 * (vec3(hs(id + k * 1.7), hs(id * 2.0 + k * 2.3), hs(id * 5.0 + k * 3.1)) - 0.5);
+        c.xz += blow * b * (0.35 + 1.9 * gust) * (0.7 + 0.7 * hs(id * 13.0)) + 0.6 * vec2(sin(b * 2.3 + q) - sin(q), cos(b * 1.7 + q * 1.3) - cos(q * 1.3)) * open; float low = landH(vec2(c.x, -c.z)) + 0.03, y = c.y - fall * b - 0.13 * sin(b * 4.6 + q * 2.0) * open, air = smoothstep(0.0, 0.35, y - low); c.y = max(y, low);
+        c.xz += blow * 0.9 * gustAt(c.xz, T) * air * open;
+        float t = id * 120.0 + air * T * (1.6 + 2.2 * hs(id)), off = distance(c, eyeAt), s = max(0.055, off * 0.0062 * mix(0.45, 1.0, air)) * (0.65 + 0.7 * hs(id * 2.0)) * smoothstep(0.0, 0.5, age) * smoothstep(P, P - 0.7, age) * smoothstep(110.0, 85.0, off) * smoothstep(1.2, 3.0, off), rock = 0.8 * sin(b * 4.6 + q * 2.0 + 0.7);
+        vec3 l = normalize(vec3(cos(t * 0.5 + id * 40.0), air * rock, sin(t * 0.5 + id * 40.0))), m = normalize(cross(l, normalize(vec3(0.5 * air * cos(t), 1.0, 0.7 * air * sin(t))))), up = cross(m, l);
+        p = c + (l * position.x + m * position.z + up * position.y * (0.6 + 0.8 * hs(id * 4.0))) * s; n = normalize(up + vec3(0.0, 0.5, 0.0)); a = position + id * 40.0;`,
+      tint: "vColor.rgb = color * hue.rgb * (0.8 + 0.5 * fract(hung.w * 17.0));",
+    });
+  }
+  /** What colour a kind's leaves are, from the tree as made. */
+  learn(kind: number, m: Grown) {
+    const c: [number, number, number] = [0, 0, 0];
+    let n = 0;
+    for (let i = 0; i < m.col.length; i += 3) if (m.more[i] > 0.5) (c[0] += m.col[i]), (c[1] += m.col[i + 1]), (c[2] += m.col[i + 2]), n++;
+    if (n) this.tone.set(kind, [c[0] / n, c[1] / n, c[2] / n]);
+  }
+  /** These trees are near, the nearest first. A tree's leaves are always the same ones. */
+  from(near: number[], T: Float32Array, ox: number, oz: number) {
+    const A = this.hung.array as Float32Array,
+      B = this.hue.array as Float32Array;
+    let k = 0;
+    for (const [o, i] of near.entries()) {
+      const kind = T[i + 4],
+        tone = this.tone.get(kind);
+      if (!tone || KEEPS.has(TREE_KINDS[kind].name)) continue;
+      const c = Math.floor(T[i]),
+        r = Math.floor(T[i + 2]),
+        h = T[i + 3] * (0.62 + 0.3 * hash2(c, r, 9));
+      for (let j = 0; j < (o < 24 ? 16 : 8) && k < Leaves.MOST; j++, k++) {
+        const a = hash2(c, r, 30 + j) * 6.2832,
+          d = 0.36 * h * Math.sqrt(hash2(c, r, 60 + j)),
+          up = h * (0.42 + 0.45 * hash2(c, r, 90 + j)),
+          // (most as green as the tree, some turned)
+          old = hash2(c, r, 120 + j) ** 2,
+          lum = 0.3 * tone[0] + 0.6 * tone[1] + 0.1 * tone[2];
+        A.set([T[i] - ox + Math.cos(a) * d, T[i + 1] + up, -(T[i + 2] - oz) + Math.sin(a) * d, hash2(c, r, 150 + j)], k * 4);
+        B.set([tone[0] * 1.25 * (1 - old) + lum * 2.4 * old, tone[1] * 1.25 * (1 - old) + lum * 1.55 * old, tone[2] * (1 - old) + lum * 0.4 * old, up], k * 4);
+      }
+    }
+    this.g.instanceCount = k;
+    this.mesh.visible = k > 0;
+    this.hung.needsUpdate = this.hue.needsUpdate = true;
+  }
+}
 /** The wood of the fine grid: x, y, z (north), height, kind, variant for each tree, as the workers give them. */
 export class Wood {
   group = new THREE.Group();
+  leaves = new Leaves();
   private kinds = new Map<number, Kind>();
   private tiles = new Map<number, number[]>();
   private T: Float32Array = new Float32Array(0);
   private cap = 0;
   private was = { x: 1e9, z: 0, yaw: 0 };
   drawn = [0, 0, 0];
-  constructor(private casters: THREE.Scene) {}
+  constructor(private casters: THREE.Scene) {
+    this.group.add(this.leaves.mesh);
+  }
   /** The kinds of tree that stand here. */
   static kindsIn(trees: Float32Array) {
     const s = new Set<number>();
@@ -72,6 +152,7 @@ export class Wood {
     g.setAttribute("color", new THREE.BufferAttribute(m.col, 3));
     g.setAttribute("more", new THREE.BufferAttribute(m.more, 3));
     g.setIndex(new THREE.BufferAttribute(m.idx, 1));
+    if (!lod && !seed) this.leaves.learn(kind, m);
     const [a, b] = [lod ? REACH[lod - 1] : 0, REACH[lod]],
       band = lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98],
       mesh = flowing(g, { ...TREE, leafy: "more.z", tint: "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit: fading, shadow: lod < 2, uniforms: { band: { value: new THREE.Vector4(...band) }, eyeAt: EYE } });
@@ -120,6 +201,7 @@ export class Wood {
       tan = Math.tan(Math.min(1.4, half + 0.2)),
       T = this.T,
       lists = new Map<Kind["meshes"][number], number[]>();
+    const near: [number, number][] = [];
     this.drawn = [0, 0, 0];
     for (const [key, list] of this.tiles) {
       const tx = Math.floor(key / 4096 + 1e-9),
@@ -133,6 +215,7 @@ export class Wood {
           ez = T[i + 2] - this.oz - cam.z,
           e = Math.hypot(ex, ez);
         if (e > REACH[2] || e < 2.5) continue;
+        if (e < 100) near.push([e, i]);
         // (each has its own line, a little nearer or further, so a wood does not change in a ring)
         const j = 0.88 + 0.24 * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 5),
           k = this.kinds.get(T[i + 4] * SEEDS + (T[i + 5] % SEEDS));
@@ -146,6 +229,7 @@ export class Wood {
         }
       }
     }
+    this.leaves.from(near.sort((a, b) => a[0] - b[0]).map((n) => n[1]), T, this.ox, this.oz);
     for (const k of this.kinds.values())
       for (const m of k.meshes) {
         if (!m) continue;
@@ -177,19 +261,27 @@ export class Wood {
   }
 }
 
-/** A ring of grass: from and to (m), tiles of \`size\` m with \`per\` tufts, blades to a tuft, pieces to a blade. */
-interface Ring { from: number; to: number; size: number; per: number; blades: number; seg: number; wide: number; thick: number; tall: number }
+/** A sort of tuft: every one of it is gone by its own distance, somewhere between `near` and `to` (m), so that the grass thins out evenly
+ * and no edge walks along with us; tiles of `size` m with `per` tufts, blades to a tuft, pieces to a blade. The fewer reach the further. */
+interface Ring { near: number; to: number; size: number; per: number; blades: number; seg: number; wide: number; tall: number }
 const RINGS: Ring[] = [
-  { from: 0, to: 24, size: 4, per: 130, blades: 14, seg: 4, wide: 0.32, thick: 0.012, tall: 0.6 },
-  { from: 19, to: 78, size: 8, per: 144, blades: 8, seg: 3, wide: 0.5, thick: 0.02, tall: 0.62 },
-  { from: 66, to: 230, size: 24, per: 196, blades: 6, seg: 2, wide: 1.2, thick: 0.03, tall: 0.66 },
+  { near: 11, to: 36, size: 4, per: 130, blades: 14, seg: 4, wide: 0.32, tall: 0.6 },
+  { near: 30, to: 96, size: 8, per: 150, blades: 8, seg: 3, wide: 0.5, tall: 0.62 },
+  { near: 70, to: 235, size: 24, per: 200, blades: 6, seg: 2, wide: 1.2, tall: 0.66 },
 ];
+/** How dark a blade is at its foot and how light at its tip, of the colour of its ground: so chosen that a meadow is as light as its ground alone
+ * would be; less so where it stands thin, and its feet would be seen (`walk.mjs grass` says how far off that is). */
+const FOOT = "0.42",
+  TIP = "1.25";
 const COLS = 512; // (texels to a row of the tufts' picture)
 export class Grass {
   group = new THREE.Group();
   private rings: { o: Ring; tiles: THREE.DataTexture; rows: number; to: THREE.WebGLRenderTarget; mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; last: string }[];
   private place: Pass;
   tufts = 0;
+  /** Round where it grows: us. (Held still by a check, to see what its growing changes.) */
+  at = { value: new THREE.Vector3() };
+  held = false;
   /** `share`: how many of the tufts to grow (1 all). */
   constructor(share = 1) {
     this.place = new Pass(
@@ -199,15 +291,15 @@ export class Grass {
       void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per), k = id - tile * int(per); vec2 t = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rg, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
         vec2 p = (t + vec2(rnd(c, 1.0), rnd(c, 2.0))) * ring.z; float e = 0.7, h = landH(p), sx = (landH(p + vec2(e, 0.0)) - landH(p - vec2(e, 0.0))) / (2.0 * e), sz = (landH(p + vec2(0.0, e)) - landH(p - vec2(0.0, e))) / (2.0 * e), grass, wet;
         vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = int(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).g * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
-        vec2 wp = p + world.xy; vec3 d = drifts(col, wp); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
+        vec2 wp = p + world.xy; vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass); d = mix(d, headed(d), heads); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
-        o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, 0.62 * max(0.0, vn3(vec3(wp.x / 13.0, wp.y / 10.0, 5.0)) * 1.7 - 0.72) * how.w, rnd(c, 4.0)); o2 = vec4(d, 1.0); }`,
+        o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, heads, rnd(c, 4.0)); o2 = vec4(d, 1.0); }`,
       { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 } },
       { glslVersion: THREE.GLSL3 },
     );
     this.rings = RINGS.map((r0, i) => {
-      const o = { ...r0, per: Math.round(r0.per * share), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: r0.thick * (share < 1 ? 1.5 : 1) },
+      const o = { ...r0, per: Math.round(r0.per * share), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
         most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * 0.42) + 60,
         rows = Math.ceil((most * o.per) / COLS),
         t = new THREE.DataTexture(new Float32Array(256 * Math.ceil(most / 256) * 4), 256, Math.ceil(most / 256), THREE.RGBAFormat, THREE.FloatType),
@@ -215,11 +307,12 @@ export class Grass {
         g = blades(o, i),
         mesh = flowing(g, {
           lit,
-          shadow: i === 0,
+          shadow: false, // (only the nearest could, and then a dark disc would walk along with us: blades are dark at the foot instead)
           leafy: "vGrass",
-          uniforms: { eyeAt: EYE, t0: { value: to.textures[0] }, t1: { value: to.textures[1] }, t2: { value: to.textures[2] } },
-          decl: `attribute vec3 blade; uniform highp sampler2D t0, t1, t2; uniform vec3 eyeAt; varying float vGrass; ivec2 mine() { return ivec2(gl_InstanceID % ${COLS}, gl_InstanceID / ${COLS}); }`,
-          pose: `vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float d0 = distance(tuft.xz, eyeAt.xz), grow = smoothstep(${(o.from - 1).toFixed(1)}, ${(o.from + 6).toFixed(1)}, d0 + 4.0 * more.w) * (1.0 - smoothstep(${(o.to * 0.8).toFixed(1)}, ${o.to.toFixed(1)}, d0 + ${(o.to * 0.1).toFixed(1)} * more.w)); ${o.from ? "" : "grow = 1.0 - smoothstep(" + (o.to * 0.8).toFixed(1) + ", " + o.to.toFixed(1) + ", d0 + 3.0 * more.w);"}
+          uniforms: { eyeAt: EYE, growAt: this.at, t0: { value: to.textures[0] }, t1: { value: to.textures[1] }, t2: { value: to.textures[2] } },
+          decl: `attribute vec3 blade; uniform highp sampler2D t0, t1, t2; uniform vec3 eyeAt, growAt; varying float vGrass; ivec2 mine() { return ivec2(gl_InstanceID % ${COLS}, gl_InstanceID / ${COLS}); }
+            ${HEADED} float grown(vec2 at, float id) { float mine = mix(${o.near.toFixed(1)}, ${o.to.toFixed(1)}, fract(id * 5.31 + 0.17)); return 1.0 - smoothstep(0.62 * mine, mine, distance(at, growAt.xz)); }`,
+          pose: `vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float grow = grown(tuft.xz, more.w);
             float hh = tuft.w * grow; if (hh < 0.02) { p = vec3(0.0, -1e5, 0.0); vGrass = 0.0; return; }
             float c = cos(more.w * 6.2832), s = sin(more.w * 6.2832), v = blade.y, id = fract(blade.z + more.w * 7.13); vec2 at = mat2(c, s, -s, c) * position.xy;
             vec3 r = vec3(tuft.x + at.x, tuft.y + dot(at, more.xy) - 0.03, tuft.z + at.y); float plume = step(position.z + 0.02, more.z), h = hh * (0.55 + 0.7 * id) * (1.0 + 0.3 * plume);
@@ -227,9 +320,10 @@ export class Grass {
             vec2 b = rest * (1.0 - 0.6 * min(g, 1.0)) + blow * g * (1.5 + 0.5 * plume) + vec2(-blow.y, blow.x) * 0.16 * g * sin(T * 7.0 + fl) + blow * 0.12 * g * sin(T * 11.0 + fl * 1.7);
             float th = max(length(b), 0.02); vec2 d = b / th; float ang = th * v, along = h * (1.0 - cos(ang)) / th, up = h * sin(ang) / th;
             vec3 q = r + vec3(d.x * along, up, d.y * along), tan1 = vec3(d.x * sin(ang), cos(ang), d.y * sin(ang)), toEye = normalize(eyeAt - q), side = normalize(cross(tan1, toEye) + 0.001);
-            float far = distance(eyeAt, q), wide = max(${o.thick.toFixed(4)}, far * 0.0011) * (plume > 0.5 ? mix(0.6, 1.15, smoothstep(0.45, 0.65, v)) : 1.0 - 0.55 * v);
-            p = q + side * blade.x * wide; n = normalize(vec3(-d.x * 0.35 * sin(ang), 1.0, -d.y * 0.35 * sin(ang)) + 0.3 * toEye); a = r + vec3(0.0, h * v, 0.0); vGrass = mix(0.2, 1.0, smoothstep(0.0, 0.8, v));`,
-          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); vec3 hue = texelFetch(t2, mine(), 0).rgb; float v = blade.y, plume = step(position.z + 0.02, more.z), g = gustAt(tuft.xz, windT); vec3 c = hue * (0.82 + 0.4 * fract(blade.z * 7.7 + more.w)); c = mix(c * 0.42, c * 1.15, smoothstep(0.0, 0.85, v)); c = mix(c, vec3(0.5, 0.41, 0.29), plume * smoothstep(0.4, 0.7, v) * 0.75); vColor.rgb = c * (0.74 + 0.66 * v * smoothstep(0.25, 0.95, g)); }`,
+            float far = distance(eyeAt, q), wide = max(${o.thick.toFixed(4)}, far * 0.0021) * // (about as wide as a brush's mark: so the grass covers the ground, and more of it coming up does not show)
+              (plume > 0.5 ? mix(0.6, 1.15, smoothstep(0.45, 0.65, v)) : 1.0 - 0.55 * v);
+            p = q + side * blade.x * wide; n = normalize(vec3(-more.x, 1.0, -more.y) + 0.25 * vec3(-d.x * sin(ang), 0.0, -d.y * sin(ang))); a = r + vec3(0.0, h * v, 0.0); vGrass = mix(0.2, 1.0, smoothstep(0.0, 0.8, v));`,
+          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = smoothstep(8.0, 34.0, distance(tuft.xz, growAt.xz)), v = blade.y, plume = step(position.z + 0.02, more.z), g = gustAt(tuft.xz, windT); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(${FOOT} + 0.36 * thin, ${TIP} - 0.13 * thin, smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, more.w))); } // (a tuft comes up in the colour of the ground it stands on)`,
         });
       if (i === 2) delete mesh.userData.moves; // (too far off for the brushes to follow)
       this.group.add(mesh);
@@ -241,8 +335,9 @@ export class Grass {
       fz = Math.cos(cam.yaw),
       tan = Math.tan(Math.min(1.4, half + 0.16));
     this.tufts = 0;
+    if (!this.held) this.at.value.copy(EYE.value);
     for (const R of this.rings) {
-      const { size, to, from, per } = R.o,
+      const { size, to, per } = R.o,
         d = R.tiles.image.data as unknown as Float32Array,
         c0 = Math.floor(cam.x / size),
         r0 = Math.floor(cam.z / size),
@@ -261,7 +356,7 @@ export class Grass {
             z = (r0 + j + 0.5) * size - cam.z,
             e = Math.hypot(x, z),
             f = x * fx + z * fz;
-          if (e > to + size || e < from - size * 1.5 || f < -size * 1.5 || Math.abs(x * fz - z * fx) > Math.max(0, f) * tan + size * 1.8 || k >= most) continue;
+          if (e > to + size || f < -size * 1.5 || Math.abs(x * fz - z * fx) > Math.max(0, f) * tan + size * 1.8 || k >= most) continue;
           d[k * 4] = c0 + i;
           d[k * 4 + 1] = r0 + j;
           k++;
@@ -269,7 +364,7 @@ export class Grass {
       R.tiles.needsUpdate = true;
       const u = this.place.m.uniforms;
       u.tiles.value = R.tiles;
-      u.ring.value.set(from, to, size, 0);
+      u.ring.value.set(0, to, size, 0);
       u.per.value = per;
       u.tallest.value = R.o.tall;
       u.rough.value = noise;
