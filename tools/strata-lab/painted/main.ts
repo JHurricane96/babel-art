@@ -18,7 +18,7 @@ import { Grids, terrain } from "./ground";
 import { Grass, REACH, SEEDS, Wood } from "./plants";
 import { TREE_KINDS } from "../vista/common";
 import { PAINTED } from "../concept/models/painted-kinds";
-import type { Spot } from "./survey";
+import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
 declare const LAND_CODE: string;
@@ -49,7 +49,9 @@ const queue: Job[] = [],
     return w;
   });
 const pump = () => {
-    while (idle.length && queue.length) {
+    // (while we are being shown the land, the next is made with half the workers: all of them together would hold up the drawing)
+    const most = $("loading").hidden ? Math.ceil(nW / 2) : nW;
+    while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
         j = queue.shift()!;
       busy.set(w, j);
@@ -83,7 +85,7 @@ const scene = new THREE.Scene(),
   grass = new Grass(lite ? 0.4 : 1),
   sky = skyMesh();
 const wood = new Wood(light.casters);
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, grass.group, wood.group, sky);
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, sky);
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -121,6 +123,24 @@ function resize() {
   dev.set(WEATHER[weather], floor);
   style = new Styler("paint", w, h, 0.75, smear);
 }
+/** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
+function sunny(p: { x: number; z: number; az: number }, a: number, up: number) {
+  let lit = 0,
+    n = 0;
+  for (const [d, r, k] of [[8, 0, 2], [20, 8, 2], [30, -12, 2], [60, 20, 2], [90, -30, 1.5], [150, 0, 1.5], [260, 70, 1], [260, -70, 1], [500, 0, 1], [900, 200, 1], [900, -200, 1], [1800, 0, 1]]) {
+    const x = p.x + Math.sin(p.az) * d + Math.cos(p.az) * r,
+      z = p.z + Math.cos(p.az) * d - Math.sin(p.az) * r,
+      h = grids.height(x, z) + 1.5;
+    let free = 1;
+    for (let t = 12; t < 12000; t *= 1.25) if (grids.height(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
+    lit += free * k;
+    n += k;
+  }
+  return lit / n;
+}
+/** How open the eye is (sunny, eased). */
+let opened = 1,
+  ahead = 1;
 /** Where the sun stands for a view, as a painter would have it: off to one side and behind us, where it lights the most of
  * what lies in front. Hills to that side may be in its way, so each side is tried against the land. */
 function sunFor(w: (typeof WEATHER)["storm"]) {
@@ -129,21 +149,9 @@ function sunFor(w: (typeof WEATHER)["storm"]) {
   let best = { off: w.sun.off, el: w.sun.el, s: -9, lit: 1 };
   for (const off of [216, 232, 144, 128, 200, 160, 250, 110])
     for (const el of [w.sun.el, w.sun.el + 9, w.sun.el + 20]) {
-      const a = (az + off) * deg,
-        up = Math.tan(el * deg);
-      let lit = 0,
-        n = 0;
-      for (const [d, r, k] of [[8, 0, 2], [20, 8, 2], [30, -12, 2], [60, 20, 2], [90, -30, 1.5], [150, 0, 1.5], [260, 70, 1], [260, -70, 1], [500, 0, 1], [900, 200, 1], [900, -200, 1], [1800, 0, 1]]) {
-        const x = p.x + Math.sin(p.az) * d + Math.cos(p.az) * r,
-          z = p.z + Math.cos(p.az) * d - Math.sin(p.az) * r,
-          h = grids.height(x, z) + 1.5;
-        let free = 1;
-        for (let t = 12; t < 12000; t *= 1.25) if (grids.height(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
-        lit += free * k;
-        n += k;
-      }
-      const s = lit / n - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.009 * (el - w.sun.el);
-      if (s > best.s) best = { off, el, s, lit: lit / n };
+      const l = sunny(p, (az + off) * deg, Math.tan(el * deg)),
+        s = l - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.009 * (el - w.sun.el);
+      if (s > best.s) best = { off, el, s, lit: l };
     }
   return best;
 }
@@ -151,7 +159,9 @@ let suns = 0;
 function dress() {
   skyAz = eye.yaw;
   suns++;
-  light.set(WEATHER[weather], skyAz / deg, sunFor(WEATHER[weather]), { x: eye.x, z: eye.z });
+  const s = sunFor(WEATHER[weather]);
+  opened = ahead = s.lit;
+  light.set(WEATHER[weather], skyAz / deg, s, { x: eye.x, z: eye.z });
   dev?.set(WEATHER[weather], floor);
   renderer.shadowMap.needsUpdate = true;
 }
@@ -195,7 +205,7 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   const at = { x: eye.x, z: eye.z, yaw: eye.yaw };
-  land.aim(at, half(), 5.5 / (size.h * 1.2));
+  land.aim(at, half(), 5.5 / (size.h * 1.2), grids.wet);
   wood.see(at, half());
   grass.see(renderer, at, half(), rough());
   const f = flash(time);
@@ -292,10 +302,11 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     await chore(() => light.hillsOf(gi, { tex: grids.back(gi).tex, at: grids.at(s) }, k, STRIPS));
   }
   if (my !== trip) return;
+  const stand = gi ? undefined : await chore(() => Wood.sorted(T));
   await chore(() => {
     grids.swap(gi, s);
     light.hillsIn(gi);
-    if (!gi) wood.plant(T);
+    if (stand) wood.plant(stand);
     grass.again();
     floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
     note(gi ? "middle" : "fine", performance.now() - t);
@@ -402,11 +413,12 @@ async function go(i: number) {
   const T = joined(trees);
   await grow(T, (add) => my === trip && add());
   if (my !== trip) return;
-  wood.plant(T);
+  wood.plant(Wood.sorted(T));
   put(p.x, p.z);
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw: p.az, pitch: -0.03 });
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
+  Object.assign(lean, { to: 0, now: 0, v: 0, held: 99 });
   frames = 0;
   landed = true;
   floor = floorTo = lowest(p.x, p.z, p.az);
@@ -428,7 +440,28 @@ const WALK = 1.35,
   /** Where the walk looks by itself, and how fast that is turning; and how far the viewer has turned from it, `t` seconds ago. */
   gaze = { yaw: 0, pitch: 0, v: 0, w: 0 },
   aside = { yaw: 0, pitch: 0, t: 9 },
-  turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+  turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)),
+  /** How far the head is turned from the way, toward the side with more to see: `to` what, for how long it has been so. */
+  lean = { on: true, to: 0, now: 0, v: 0, held: 99 },
+  /** A view as the survey has it, from a place in the world. */
+  view = (x: number, z: number, az: number) => meanOf([-0.28, 0, 0.28].map((o) => look((a, b) => grids.height(a, b), x, z, az + o, 9000)));
+/** Every second or so: is there more to see to one side? Then look there, and stay with it a while. */
+function weigh(v: number) {
+  const s = [0, 5 * v].map((d) => {
+      const a = Math.min(wayEnd() - 60, along + d),
+        [x, z] = pointAt(way, wayAt, a),
+        [tx, tz] = pointAt(way, wayAt, a + 60);
+      return { x, z, az: Math.atan2(tx - x, tz - z) };
+    }),
+    worth = (off: number) => s.reduce((n, p) => n + score(view(p.x, p.z, p.az + off)), 0) / 2 - 0.45 * Math.abs(off);
+  let best = lean.to,
+    most = worth(lean.to) + 0.45;
+  for (let k = -4; k <= 4; k++) {
+    const w = worth(k * 0.26);
+    if (w > most) (most = w), (best = k * 0.26);
+  }
+  if (best !== lean.to) (lean.to = best), (lean.held = 0);
+}
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -443,6 +476,8 @@ function advance(dt: number) {
   eye.pitch = Math.max(-0.7, Math.min(0.7, gaze.pitch + aside.pitch));
   if (dt && Math.hypot(eye.x - x0, eye.z - z0) > 0) {
     light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
+    if (ticks % 12 === 0) ahead = sunny({ x: eye.x + origin.x, z: eye.z + origin.z, az: eye.yaw }, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
+    light.open((opened += (ahead - opened) * (1 - Math.exp(-dt / 4))));
     if (Math.abs(floorTo - floor) > 0.5) dev?.set(WEATHER[weather], (floor += (floorTo - floor) * (1 - Math.exp(-dt / 15))));
   }
   stream();
@@ -471,6 +506,10 @@ function walk(dt: number) {
   const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / 0.5)), Math.max(20, v * 3) * dt) / off : 0;
   eye.x += dx * k;
   eye.z += dz * k;
+  lean.held += dt;
+  if (lean.on && lean.held > 9 && ticks % 30 === 0 && way.length > 8) weigh(v);
+  lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
+  lean.now += lean.v * dt;
   // look to where the way goes, some way on, turning as a head does: gently off, never fast
   const [tx, tz] = pointAt(way, wayAt, Math.min(wayEnd(), along + 90)),
     ux = tx - origin.x - eye.x,
@@ -479,7 +518,7 @@ function walk(dt: number) {
   if (d > 20) {
     const w = 0.9,
       up = grids.height(tx, tz) + 4 - (grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up);
-    gaze.v += (w * w * turn(Math.atan2(ux, uz) - gaze.yaw) - 2 * w * gaze.v) * dt;
+    gaze.v += (w * w * turn(Math.atan2(ux, uz) + lean.now - gaze.yaw) - 2 * w * gaze.v) * dt;
     gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
     gaze.w += (w * w * (Math.max(-0.2, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) - gaze.pitch) - 2 * w * gaze.w) * dt;
     gaze.yaw += gaze.v * dt;
@@ -586,13 +625,14 @@ function loop(t: number) {
   requestAnimationFrame(loop);
   // (nothing is painted under the loading note: the land comes sooner)
   if (!dev || Q.has("hold") || document.hidden || !$("loading").hidden) return void (was = t);
-  const dt = Math.min(0.1, (t - was) / 1000);
+  const took = t - was,
+    dt = Math.min(0.1, took / 1000);
   if (dt < 0.012) return;
   was = t;
-  mean += (dt * 1000 - mean) * 0.05;
+  mean += (Math.min(3000, took) - mean) * (took > 200 ? 0.3 : 0.05);
   advance(dt);
   draw(dt);
-  if (frames % 20 === 0) $("speed").textContent = `${Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
+  if (frames % (mean > 200 ? 3 : 20) === 0) $("speed").textContent = `${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
   slow = mean > 38 ? slow + 1 : 0;
   quick = mean < 18.5 ? quick + 1 : 0;
@@ -622,6 +662,7 @@ start().catch(fail);
   stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
   renderer,
   wood: () => wood,
+  parts: { light, land, grass, grids, sky, cam },
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,
   walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),
@@ -634,6 +675,9 @@ start().catch(fail);
     return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - grids.height(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
   },
   pose,
+  lean,
+  /** What is in front of us, as the survey has it. */
+  view: () => view(eye.x + origin.x, eye.z + origin.z, eye.yaw),
   reach: REACH,
   origin: () => origin,
   kinds: TREE_KINDS.flatMap((k, i) => (PAINTED[k.name] ? [i] : [])),

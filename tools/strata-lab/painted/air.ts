@@ -52,7 +52,13 @@ export const SKY = {
   top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, cloudC: { value: new THREE.Color() }, cloudS: { value: new THREE.Color() }, clouds: { value: 0 }, sd: { value: new THREE.Vector3(0, 1, 0) }, sc: { value: new THREE.Color() },
   storm: { value: null as THREE.Texture | null }, stormView: { value: new THREE.Vector4(0, 0, 1, 1) }, stormy1: { value: 0 },
 };
-export const SKYAT = `uniform vec3 top, low, cloudC, cloudS, sd, sc; uniform float clouds, stormy1; ${STORM}
+/** The storm is a picture of one side of the sky. The stage never looks past its edges; a walk does, so here it thins out well before them. */
+const thin = (s: string) => {
+  const edge = "smoothstep(0.0, 0.03, u.x) * smoothstep(1.0, 0.97, u.x)";
+  if (!s.includes(edge)) throw new Error("the storm's edges are drawn another way now");
+  return s.replace(edge, "smoothstep(0.01, 0.2, u.x) * smoothstep(0.99, 0.8, u.x)");
+};
+export const SKYAT = `uniform vec3 top, low, cloudC, cloudS, sd, sc; uniform float clouds, stormy1; ${thin(STORM)}
 vec3 skyAt(vec3 r) { float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0); vec3 c = mix(low, top, pow(smoothstep(0.0, 0.75, y), 0.7)) + sc * 0.03 * pow(mu, 6.0); return stormy1 > 0.5 ? stormy(r, c) : c; }`;
 export function skyMesh() {
   const m = new THREE.Mesh(
@@ -180,8 +186,7 @@ export class Light {
     this.sun.intensity = w.sun.power;
     this.hemi.color.copy(C(w.ambient.sky));
     this.hemi.groundColor.copy(C(w.ambient.ground));
-    // (a place mostly in shadow gets more of the sky's light, as an eye would open to it)
-    this.hemi.intensity = w.ambient.power * (1 + 0.8 * Math.max(0, 0.7 - sun.lit));
+    this.open(sun.lit);
     SKY.top.value.copy(C(w.sky.top));
     SKY.low.value.copy(C(w.sky.low));
     SKY.cloudC.value.copy(C(w.sky.cloud));
@@ -193,7 +198,7 @@ export class Light {
     SKY.stormy1.value = w.storm ? 1 : 0;
     if (w.storm) {
       const { off, ...s } = w.storm;
-      this.storm = new StormSky({ ...s, az: az + off, lit: { az: az + 122, el: 22 }, view: { az: az + 2, wide: 124, low: -3, high: 52 } }, this.dir, (c) => C(c));
+      this.storm = new StormSky({ ...s, az: az + off, lit: { az: az + 122, el: 22 }, view: { az: az + 2, wide: 164, low: -3, high: 52 } }, this.dir, (c) => C(c));
       SKY.storm.value = this.storm.uniforms.storm.value;
       SKY.stormView.value.copy(this.storm.uniforms.stormView.value);
     } else this.storm = undefined;
@@ -204,6 +209,10 @@ export class Light {
     AIR.blow.value.set(-right[0] * 0.84 - go[0] * 0.54, -right[1] * 0.84 - go[1] * 0.54).normalize();
     AIR.gust.value = w.wind;
     this.hills();
+  }
+  /** A place mostly in shadow gets more of the sky's light, as an eye would open to it. `lit`: how much of what lies ahead is in the sun, 0 to 1. */
+  open(lit: number) {
+    this.hemi.intensity = this.weather.ambient.power * (1 + 1.5 * Math.max(0, 0.7 - lit));
   }
   /** While walking: the gap in the clouds comes along, some way ahead, unhurried (`by`: how much of the way it catches up, 0 to 1). */
   lead(x: number, z: number, az: number, by: number) {
@@ -315,7 +324,7 @@ export class Develop {
         float mu = max(dot(ray, sd), 0.0), L = max(0.0, len - start), dy = ray.y * L / fall, od = dens * exp(-(eye.y + ray.y * min(start, len) - base) / fall) * L * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy); if (sky) od *= 0.22;
         c = mix(mix(ac, ag, 0.75 * pow(mu, 5.0) + 0.15 * mu), c, exp(-min(od, 30.0)));
         c += 0.8 * (0.55 * texture2D(b0, vUv).rgb + 0.6 * texture2D(b1, vUv).rgb);
-        c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0); float y = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(y), c, sat); c *= mix(gs, gl, smoothstep(0.0, 0.7, y));
+        c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0); float y = dot(c, vec3(0.2126, 0.7152, 0.0722)); c += vec3(0.011, 0.017, 0.023) * (1.0 - smoothstep(0.0, 0.16, y)); c = mix(vec3(y), c, sat); /* (no painter leaves a shadow black) */ c *= mix(gs, gl, smoothstep(0.0, 0.7, y));
         c = pow(max(c, 0.0), vec3(1.0 / 2.2)); c = mix(vec3(0.5), c, con); vec2 v = vUv - 0.5; c *= 1.0 - vig * smoothstep(0.25, 0.85, length(v * vec2(1.0, 0.9)));
         gl_FragColor = vec4(c + (jit - 0.5) / 255.0, 1.0); }`,
       {

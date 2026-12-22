@@ -3,11 +3,12 @@
 _Proposed 2026-12-22. The owner said yes to stage 1 the same day, and that the artist moves from sprites to painted assets.
 Linked from the [roadmap](strata-roadmap.md)._
 
-**Where it stands: stage 1, a first version is up** ([`painted/`](../tools/strata-lab/painted/), preview at
-https://claude.ai/artifact/2R3P1jRZiPfXCqvc9zxv94). It finds the day's best places by itself, lights each for what lies before you, and draws
-it live: 87 frames a second on four screens on the cloud card (60 was asked). The artist's first five trees
-(oak, pine, spruce, birch, acacia) are in, and rivers wind. Still short of the film: the other seventeen kinds of tree are stand-ins, and
-nobody is there yet.
+**Where it stands: stage 1 is up, and stage 2's first half** ([`painted/`](../tools/strata-lab/painted/), preview at
+https://claude.ai/artifact/2R3P1jRZiPfXCqvc9zxv94). It finds the day's best places by itself, lights each for what lies before you, and walks on
+from there along the day's way with the land made ahead: no loading stop, no seam, no frame over a thirtieth of a second on four screens on
+the cloud card (half take 12 to 16 ms). While walking the head leans to the side with more to see: on one stretch a slope close by filled the view
+49% of the time without that, 0% with it. The artist's first five trees are in. Left of stage 2: Vista's camera director (shots, other
+heights), a whole day end to end on three worlds. Still short of the films: 17 kinds of tree are stand-ins, and nobody is there yet.
 
 The owner chose the painted style (2026-12-22: "I think we should go with painted, the film looks great") and asked for a
 roadmap to bring it to Vista: the live page, a new generated world every day, looking like the films. Their worry: "these

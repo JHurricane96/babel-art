@@ -22,7 +22,8 @@ export interface Band {
   trees?: Float32Array;
 }
 
-export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][]): Band {
+/** `wade` (m): in water, put how deep it is where the hollowness goes, 0..255 for 0 to `wade` m (the painted page lays the water over its bed). */
+export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][], wade = 0): Band {
   const n = g.n,
     M = 4,
     ra = Math.max(0, r0 - M),
@@ -112,7 +113,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       h[o] = surf[i];
       nrm[o * 4] = Math.round((nx * 0.5 + 0.5) * 255);
       nrm[o * 4 + 1] = Math.round((nz * 0.5 + 0.5) * 255);
-      nrm[o * 4 + 2] = Math.round(hollow * 255);
+      nrm[o * 4 + 2] = Math.round((water && wade ? Math.min(1, Math.max(0.004, (surf[i] - gh) / wade)) : hollow) * 255);
       nrm[o * 4 + 3] = Math.round(forest * 255);
       kind[o * 2] = k;
       kind[o * 2 + 1] = water ? 255 : b;

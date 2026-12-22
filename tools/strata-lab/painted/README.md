@@ -1,7 +1,8 @@
 # The painted page
 
-Vista in paint ([roadmap](../../../docs/strata-painted-vista.md)), stage 1: places in the day's real land, painted, live, to
-look around in. It replaces nothing yet: the live page is still [Vista](../vista/).
+Vista in paint ([roadmap](../../../docs/strata-painted-vista.md)), stages 1 and 2: the day's real land, painted, live. It opens at one of the
+day's best places, to look around in; **Walk** follows the day's way from there. It replaces nothing yet: the live page is still
+[Vista](../vista/).
 
 | | |
 | --- | --- |
@@ -13,16 +14,34 @@ look around in. It replaces nothing yet: the live page is still [Vista](../vista
 | `trees.ts` | the trees' shapes: the artist's (`../concept/models/painted-kinds.ts`) where there are any, light stand-ins for the other kinds |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
+| `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version), `time` (every frame of a real minute), `look` (pictures along the way) |
+| `visit.mjs` | the page as a visitor has it, phone and wide: every button, dragging, errors |
 
 The brushes, the wind and what flows come from [the stage](../concept/stage/), which belongs to the concept art session: import, do not edit.
 
 ```sh
 node tools/strata-lab/painted/check.mjs OUT --seed=20261223 --place=1,7 [--weather=fair] [--az=40]     # about 35 s here, 11 a place more
 node tools/strata-lab/painted/build.mjs OUT.html --standalone                                          # to open in a browser
-tools/render-machine/card.sh do NAME - tools/strata-lab/painted/check.mjs --time --place=1              # frames a second on the card
+node tools/strata-lab/painted/walk.mjs way --seed=20261222 --place=0 --km=5                             # about a minute
+tools/render-machine/card.sh do NAME - tools/strata-lab/painted/walk.mjs time --w=3840 --h=2160        # every frame, on the card
 ```
 
-**Measured** (2026-12-22, NVIDIA L4, a savanna under a storm, 3.7M triangles, nothing drawn below size): 5.3 ms a frame at 1920x1080, 11.5 ms
-(87 a second) at 3840x2160, four screens; a larch ridge with the artist's trees 12.2 ms (82). Ready 13 to 20 s after opening, most of it making the world, which is then saved in the browser for the day.
+**How the land keeps up.** The fine grid (2 m, 4 km across) is laid anew every 400 m or so, the middle one (16 m, 32 km) every 5 km: behind
+what is being drawn, by half the workers, a third of a band to the card each frame, then the hills' shadows on it in strips, and only when it
+is whole does the page change over. The origin of the scene comes along when we are 1.2 km from it; whatever hangs on world places (gusts,
+cloud shadows, grass, the grain of the brushwork) is told where the origin is, in `AIR.here` or `LAND.world`, so nothing jumps. Anything new
+that uses a place in the scene as a seed or a phase has to do the same: `walk.mjs seams` finds out.
+
+**The head** looks along the way, and leans up to 60 degrees to the side with more to see (`weigh`, by the survey's own scores), at most every 9 s.
+A drag turns it from there; 5 s after the last one it goes back.
+
+**Water** in the fine grid is a level surface over its bed; how deep it is comes in the normals' third channel (`wade.ts`).
+
+**Measured** (2026-12-22, NVIDIA L4, four screens, 3840x2160, wood and heath under a storm): half the frames take 15.8 ms (63 a second), the
+longest of a minute's 29, with land being made meanwhile, at 6x as at 30x; open land 12 (82 a second). Ready 13 to 22 s after opening, most of it
+making the world, which is then saved in the browser for the day.
+
+**Known, not yet dealt with:** 17 of the 22 kinds of tree are stand-ins, spiky near by; the storm stands where it was when we set out; the walk
+sometimes goes along steep slopes, where near ground is a blur of strokes; the light stays at one hour.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.
