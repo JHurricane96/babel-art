@@ -17,7 +17,7 @@ export interface Live {
 /** The materials of a thing that flows. `pose` is the inside of a shader function that sets p (where a point is, in
  * the world), n (which way it faces) and a (where it would be if nothing had moved it: the paint's grain keeps to
  * that); it is given T, the time, and `was`, whether that is the last frame's. `tint` sets vColor (linear). */
-export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: string; tint?: string; leafy?: string; glow?: number; shadow?: boolean; uniforms?: Record<string, THREE.IUniform> }) {
+export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: string; tint?: string; leafy?: string; glow?: number; shadow?: boolean; /** How much of its colour it leaves behind it when it is painted wet (looks.ts, `Wet`; 0). */ smear?: number; uniforms?: Record<string, THREE.IUniform> }) {
   const u = { ...AIR, ...o.uniforms },
     decl = `${GUST}\n${o.decl ?? ""}\nvoid pose(bool was, out vec3 p, out vec3 n, out vec3 a) { float T = was ? wasT : windT; p = vec3(0.0); n = vec3(0.0, 1.0, 0.0); a = p; ${o.pose} }\n`,
     put = <M extends THREE.Material>(m: M, normals: boolean): M => {
@@ -49,11 +49,11 @@ export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: strin
   mesh.receiveShadow = !o.glow;
   mesh.customDepthMaterial = put(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), false);
   mesh.userData.facing = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${decl} varying vec3 vn; void main(){ vec3 p, n, a; pose(false, p, n, a); vn = n; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: `varying vec3 vn; void main(){ gl_FragColor = vec4(normalize(vn) * 0.5 + 0.5, ${o.leafy ? "0.0" : "1.0"}); }` });
-  mesh.userData.moves = moves(decl + "void at(bool was, out vec3 p, out vec3 a){ vec3 n; pose(was, p, n, a); }", u);
+  mesh.userData.moves = moves(decl + "void at(bool was, out vec3 p, out vec3 a){ vec3 n; pose(was, p, n, a); }", u, o.smear);
   return mesh;
 }
 /** Says where each point of a thing was a frame ago (looks.ts, `motion`). `head` has `at(was, p, a)`. */
-export function moves(head: string, u: Record<string, THREE.IUniform>) {
+export function moves(head: string, u: Record<string, THREE.IUniform>, smear = 0) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     glslVersion: THREE.GLSL3,
@@ -62,7 +62,7 @@ export function moves(head: string, u: Record<string, THREE.IUniform>) {
     vertexShader: `${head} uniform mat4 wasPV; out vec4 vNow, vThen, vStill; out vec3 vShift; void main(){ vec3 p, a, q, b; at(false, p, a); at(true, q, b); vShift = p - a; vNow = projectionMatrix * viewMatrix * vec4(p, 1.0); vStill = projectionMatrix * viewMatrix * vec4(q, 1.0); vThen = wasPV * vec4(q, 1.0); gl_Position = vNow; }`,
     fragmentShader: `uniform sampler2D dep; uniform vec2 px, nf; uniform float back; in vec4 vNow, vThen, vStill; in vec3 vShift; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
       void main(){ float D = texture(dep, gl_FragCoord.xy * px).r, there = nf.x * nf.y / (nf.y - D * (nf.y - nf.x)); if (vNow.w > there * 1.03 + 0.15) discard;
-        vec2 n = vNow.xy / vNow.w; o0 = vec4(0.5 * (vThen.xy / vThen.w - n), 0.5 * (n - vStill.xy / vStill.w) / back); o1 = vec4(vShift, 1.0); }`,
+        vec2 n = vNow.xy / vNow.w; o0 = vec4(0.5 * (vThen.xy / vThen.w - n), 0.5 * (n - vStill.xy / vStill.w) / back); o1 = vec4(vShift, ${(0.5 + 0.5 * smear).toFixed(3)}); }`,
   });
 }
 
@@ -113,6 +113,7 @@ export function herd(o: { coats: Coat[]; at: (i: number, t: number) => Step; nea
         const per = { now: 4, nowQ: 4, then: 4, thenQ: 4, coat: 4, dark: 4, mane: 3 };
         for (const [k, c] of Object.entries(per)) g.setAttribute(k, attr(new Float32Array(n * c), c));
         const mesh = flowing(g, {
+          smear: 1,
           uniforms: { poseP: { value: tex("positions") }, poseN: { value: tex("normals") } },
           decl: `attribute vec4 now, nowQ, then, thenQ, coat, dark; attribute vec3 mane; ${hair ? "attribute vec2 flow;" : ""} uniform highp sampler2D poseP, poseN; ${QUAT}
             vec3 key(highp sampler2D s, int k){ int i = ((k + ${POSES * 2}) % ${POSES}) * ${nv} + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }`,
@@ -122,6 +123,7 @@ export function herd(o: { coats: Coat[]; at: (i: number, t: number) => Step; nea
             n = mix(key(poseN, i), key(poseN, i + 1), f); a = key(poseP, 0) + coat.w * 37.0;
             ${hair ? `float s = flow.x, d = flow.y * 6.2832, e = coat.w * 40.0;
             v += s * vec3(0.05 * sin(T * 12.0 - s * 5.0 + d), 0.17 * sin(T * 12.5 - s * 6.0 + d * 0.35 + e) + 0.07 * sin(T * 21.0 - s * 11.0 + d * 2.0), 0.2 * sin(T * 9.5 - s * 5.0 + d * 0.5 + e) + 0.09 * sin(T * 19.0 - s * 10.0 + d * 3.0));` : ""}
+            ${hair ? "v.x -= smear * s * s * (a.x - coat.w * 37.0 < -0.8 ? 0.42 : 0.1) * (0.3 + 1.2 * fract(flow.y * 37.0));" : "{ float b = max(0.0, -n.x), k = vn3(vec3(a.y * 11.0, a.z * 11.0, coat.w * 60.0)); v.x -= smear * 0.8 * b * b * k * k * k; }"}
             p = w.xyz + turned(q, v * dark.w); n = turned(q, n);`,
           tint: `{ float k = color.r * 2.0 * (color.b > 0.5 ? 1.0 : (0.62 + 0.5 * vn3(position * 2.6 + coat.w * 50.0) + 0.16 * vn3(position * 7.0 + coat.w * 50.0)) * mix(0.55, 1.1, smoothstep(0.85, 1.45, position.y))); vColor.rgb = color.b > 0.5 ? mane * k : mix(coat.rgb, dark.rgb, color.g) * k; }`,
         });
@@ -276,16 +278,19 @@ export function cloths(list: Cloth[]): Live {
   put("hue", 3, (c) => lin(c.colour).toArray());
   g.instanceCount = n;
   const mesh = flowing(g, {
+    smear: 1,
     decl: `attribute vec4 hung, cut; attribute vec3 hue;
       vec3 sheet(vec2 q, float T) {
         vec3 f = vec3(cos(hung.w), 0.0, -sin(hung.w)), r = vec3(sin(hung.w), 0.0, cos(hung.w)); float g = clamp(0.35 + 0.75 * gustAt(hung.xz - blow * 0.8 * q.y, T - 0.08 * q.y), 0.0, 1.15), a = cut.w * 9.0;
         vec3 w = normalize(vec3(blow.x, 0.1 + 0.1 * sin(T * 2.1 + a), blow.y)), c = hung.xyz - f * 0.13 * cos(q.x * 2.6) * min(1.0, cut.y * 3.0);
         // hung from the shoulders, then more and more along the wind
         const int N = 7; for (int i = 0; i < N; i++) { float s = q.y * (float(i) + 0.5) / float(N); c += normalize(mix(vec3(-f.x * 0.25, -1.0, -f.z * 0.25), w, clamp(g * (0.35 + 1.15 * s), 0.0, 0.97))) * cut.x * q.y / float(N); }
+        // (painted wet, its hem runs out in strands)
+        c += w * smear * cut.x * 0.55 * q.y * q.y * q.y * vn3(vec3(q.x * 15.0, a, 0.5));
         vec3 across = normalize(mix(r, normalize(vec3(-w.z, 0.25, w.x)) * sign(dot(r, vec3(-w.z, 0.0, w.x)) + 0.001), 0.6 * q.y)), out1 = normalize(cross(across, w));
         float wave = sin(q.y * 7.5 - T * 9.0 + a + q.x * 2.2) * 0.1 + sin(q.y * 14.0 - T * 15.0 + a * 2.0 - q.x * 5.0) * 0.045 + 0.035 * sin(q.x * 21.0 + a) * (1.0 - 0.5 * q.y);
         return c + across * q.x * mix(cut.y, cut.z, smoothstep(0.0, 0.9, q.y)) + out1 * wave * q.y * (0.4 + g) * cut.x; }`,
-    pose: `p = sheet(position.xy, T); n = normalize(cross(sheet(position.xy + vec2(0.02, 0.0), T) - p, sheet(position.xy + vec2(0.0, 0.02), T) - p)); a = vec3(position.xy * cut.x, cut.w * 5.0);`,
+    pose: `p = sheet(position.xy, T); n = normalize(cross(sheet(position.xy + vec2(0.02, 0.0), T) - p, sheet(position.xy + vec2(0.0, 0.02), T) - p)); a = vec3(position.y * cut.x, position.x * 1.4 + cut.w * 5.0, 0.0);`,
     tint: `vColor.rgb = hue * (0.78 + 0.3 * position.y + 0.12 * sin(position.x * 21.0 + cut.w * 9.0));`,
   });
   return { meshes: [mesh] };

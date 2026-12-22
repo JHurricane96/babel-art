@@ -23,7 +23,7 @@ export function twoTone() {
 const SOLID = `
 uniform mat4 inv; uniform vec3 eye; uniform float unit; ${VN3} uniform highp sampler2D shift; uniform bool moving;
 /** A place, and how far it is; for a thing that moves, the place it would be if it did not. */
-vec4 place(vec2 uv){ float D = texture2D(dep, uv).r; vec4 p = inv * vec4(uv * 2.0 - 1.0, min(D, 0.999999) * 2.0 - 1.0, 1.0); vec3 q = p.xyz / p.w; if (D >= 1.0) return vec4(normalize(q - eye) * 3000.0, 3000.0); vec4 s = moving ? texture2D(shift, uv) : vec4(0.0); return vec4(q - s.xyz * s.w, distance(q, eye)); }
+vec4 place(vec2 uv){ float D = texture2D(dep, uv).r; vec4 p = inv * vec4(uv * 2.0 - 1.0, min(D, 0.999999) * 2.0 - 1.0, 1.0); vec3 q = p.xyz / p.w; if (D >= 1.0) return vec4(normalize(q - eye) * 3000.0, 3000.0); vec4 s = moving ? texture2D(shift, uv) : vec4(0.0); return vec4(q - s.xyz * step(0.25, s.w), distance(q, eye)); }
 float solid(vec4 p, vec3 st, float f){ float u = log2(p.w * unit), b = floor(u), t = u - b; vec3 q = p.xyz * st * f; return 0.5 + (mix(vn3(q * exp2(-b)), vn3(q * exp2(-b - 1.0) + 17.0), t) - 0.5) / sqrt(t * t + (1.0 - t) * (1.0 - t)); }`;
 const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -159,6 +159,79 @@ export class Mover {
   }
 }
 
+/** Wet paint. What runs or streams leaves its colour behind it: a wash that stays where it was put, drifts on the
+ * wind, thins, and breaks up into the bristles' streaks, each streak a line along the way the thing went. Kept from
+ * frame to frame, in half the brushwork's size: `colour` (times how much paint there is, in alpha), and `more`: which
+ * way it went (parts of the picture a second), how far off it is (m), and which streak it is (all times alpha). */
+class Wet {
+  private t: THREE.WebGLRenderTarget[] = [];
+  private m?: THREE.ShaderMaterial;
+  private s = new THREE.Scene();
+  private last?: THREE.Matrix4;
+  /** How long the paint stays wet (s). */
+  constructor(private dries: number) {}
+  get colour() {
+    return this.t[0].textures[0];
+  }
+  get more() {
+    return this.t[0].textures[1];
+  }
+  step(x: Scene, img: THREE.Texture, m: Motion, w: number, h: number) {
+    if (!this.m) {
+      this.t = [0, 1].map(() => new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), { count: 2, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }));
+      this.m = new THREE.ShaderMaterial({
+        glslVersion: THREE.GLSL3,
+        depthTest: false,
+        depthWrite: false,
+        blending: THREE.NoBlending,
+        uniforms: { was0: { value: null }, was1: { value: null }, img: { value: null }, dep: { value: null }, flow: { value: null }, shift: { value: null }, inv: { value: new THREE.Matrix4() }, wasM: { value: new THREE.Matrix4() }, eye: { value: null }, dt: { value: 0 }, dries: { value: this.dries }, px: { value: new THREE.Vector2(2 / w, 2 / h) }, ...AIR },
+        vertexShader: "out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+        fragmentShader: `uniform sampler2D was0, was1, img, dep, flow; uniform highp sampler2D shift; uniform mat4 inv, wasM; uniform vec3 eye; uniform float dt, dries, windT; uniform vec2 px, blow; ${VN3} in vec2 vUv; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+          vec3 at(vec2 uv, float D){ vec4 p = inv * vec4(uv * 2.0 - 1.0, D * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+          void main(){
+            // how far off the paint is that may come here: that of the thickest near by
+            float best = 0.01, d = 0.0; for (int i = 0; i < 5; i++) { vec2 o = i == 0 ? vec2(0.0) : i == 1 ? vec2(7.0, 0.0) : i == 2 ? vec2(-7.0, 0.0) : i == 3 ? vec2(0.0, 7.0) : vec2(0.0, -7.0); float a = texture(was0, vUv + o * px).a; if (a > best) { best = a; d = texture(was1, vUv + o * px).z / a; } }
+            vec4 c = vec4(0.0), m = vec4(0.0);
+            if (d > 0.0 && dt > 0.0) {
+              vec3 p = eye + normalize(at(vUv, 0.5) - eye) * d, u = p * 0.45 + vec3(0.0, 0.0, windT * 0.5);
+              vec3 go = vec3(blow.x, 0.0, blow.y) * 2.6 + vec3(0.0, 0.5, 0.0) + 3.2 * (vec3(vn3(u), vn3(u + 11.0), vn3(u + 23.0)) - 0.5);
+              vec4 q = wasM * vec4(p - go * dt, 1.0); vec2 uv = q.xy / q.w * 0.5 + 0.5;
+              if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+                vec2 e = px * 1.1; vec4 a = texture(was0, uv + vec2(e.x, 0.0)), b = texture(was0, uv - vec2(e.x, 0.0)), f = texture(was0, uv + vec2(0.0, e.y)), g = texture(was0, uv - vec2(0.0, e.y));
+                c = mix(texture(was0, uv), 0.25 * (a + b + f + g), 0.18); m = mix(texture(was1, uv), 0.25 * (texture(was1, uv + vec2(e.x, 0.0)) + texture(was1, uv - vec2(e.x, 0.0)) + texture(was1, uv + vec2(0.0, e.y)) + texture(was1, uv - vec2(0.0, e.y))), 0.18);
+                float k = exp(-dt / dries); c *= k; m *= k;
+              }
+            }
+            // new paint, where something that leaves it is seen now
+            vec4 s = texture(shift, vUv); float wet = clamp(2.0 * s.w - 1.0, 0.0, 1.0);
+            if (wet > 0.0) { vec3 p = at(vUv, texture(dep, vUv).r), a = p - s.xyz; float streak = 0.55 * vn3(vec3(a.x * 0.5, a.y * 11.0, a.z * 11.0)) + 0.45 * vn3(vec3(a.x * 0.9 + 5.0, a.y * 29.0, a.z * 29.0));
+              c = mix(c, vec4(texture(img, vUv).rgb, 1.0), wet); m = mix(m, vec4(texture(flow, vUv).zw, distance(p, eye), streak), wet); }
+            o0 = c; o1 = m;
+          }`,
+      });
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m);
+      q.frustumCulled = false;
+      this.s.add(q);
+    }
+    const now = new THREE.Matrix4().multiplyMatrices(x.cam.projectionMatrix, x.cam.matrixWorldInverse),
+      u = this.m.uniforms;
+    u.was0.value = this.t[0].textures[0];
+    u.was1.value = this.t[0].textures[1];
+    u.img.value = img;
+    u.dep.value = x.depth;
+    u.flow.value = m.flow;
+    u.shift.value = m.shift;
+    u.inv.value.multiplyMatrices(x.cam.matrixWorld, x.cam.projectionMatrixInverse);
+    u.wasM.value.copy(this.last ?? now);
+    u.eye.value = x.cam.position;
+    u.dt.value = this.last ? Math.max(0, AIR.windT.value - AIR.wasT.value) : 0;
+    x.renderer.setRenderTarget(this.t[1]);
+    x.renderer.render(this.s, flat);
+    this.t.reverse();
+    this.last = now;
+  }
+}
+
 const FAR = `float far(vec2 uv){ float d = texture2D(dep, uv).r; return d >= 1.0 ? 9000.0 : nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); }`;
 
 function ink(x: Scene, st: Steps, w: number, h: number, m?: Motion) {
@@ -251,10 +324,33 @@ function dabs(rings: number) {
   const f = (v: number) => v.toFixed(6);
   return { n, code: pts.map((p) => `q = texture2D(t, at + A * ${f(p.x)} + B * ${f(p.y)}).rgb; z = vec4(q, dot(q, q)); ${p.w.map((v, e) => (v / sum[e] > 1e-3 ? `m${e} += z * ${f(v / sum[e])};` : "")).join(" ")}`).join("\n") };
 }
+/** Lay the wet paint into a picture before it is painted, behind whatever is nearer than it. */
+function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w: number, h: number, ww: number, hh: number, smear: number) {
+  wet.step(x, img, m, ww, hh);
+  const o = st.to(w, h);
+  st.run(
+    `uniform sampler2D t, dep, wet0, wet1, shift; uniform vec2 nf; uniform float smear; varying vec2 vUv; ${FAR} ${VN3}
+    void main(){ vec3 c = texture2D(t, vUv).rgb; vec4 p = texture2D(wet0, vUv); float mine = step(0.75, texture2D(shift, vUv).w);
+      if (p.a > 0.03 && mine < 0.5) {
+        vec4 q = texture2D(wet1, vUv) / p.a; vec3 col = p.rgb / p.a; float s = smoothstep(0.24, 0.76, q.w), a = p.a;
+        // each streak runs dry in its own time; where it ends the pigment gathers
+        float th = mix(0.2, 1.12, s), k = smoothstep(th - 0.07, th + 0.13, a) * smoothstep(0.0, 0.7, far(vUv) - q.z), rim = exp(-pow((a - th - 0.04) / 0.06, 2.0)), old = 1.0 - a;
+        // the pigments part as it dries: a warm one, a rose and an indigo, a streak of each
+        vec3 pig = s < 0.36 ? vec3(0.25, 0.30, 0.56) : s < 0.62 ? vec3(0.76, 0.38, 0.45) : vec3(0.88, 0.63, 0.30); float y = dot(col, vec3(0.3, 0.6, 0.1));
+        col = mix(col, pig * (0.55 + 0.9 * y), smear * 0.42 * smoothstep(0.05, 0.75, old));
+        float paper = vn3(vec3(gl_FragCoord.xy * 0.45, 3.0)) - 0.5; col *= (1.0 - 0.28 * rim) * (1.0 + 0.16 * paper);
+        c = mix(c, mix(col, c * (0.45 + 0.9 * col), 0.45), k * mix(0.5, 0.72, clamp(smear - 1.0, 0.0, 1.0)) * smoothstep(0.0, 0.35, a));
+      }
+      gl_FragColor = vec4(c, 1.0); }`,
+    { t: img, dep: x.depth, wet0: wet.colour, wet1: wet.more, shift: m.shift, nf: new THREE.Vector2(x.cam.near, x.cam.far), smear, rough: rough() },
+    o,
+  );
+  return o.texture;
+}
 /** Brushwork. All its sizes are parts of the picture's width, so past `FINE` pixels across only the last strokes
  * are laid at the full size: the ways the forms run, the first patches and the bristles have no finer detail. */
 const FINE = 1920;
-function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion) {
+function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet, smear = 0) {
   const V = (w: number, h: number) => new THREE.Vector2(1 / w, 1 / h),
     F = THREE.HalfFloatType,
     s = Math.min(1, FINE / w),
@@ -264,7 +360,8 @@ function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion) {
     ku = ww / 1600,
     px = V(w, h),
     pw = V(ww, hh),
-    base = x.W === w ? x.img : shrink(st, x.img, x.W, x.H, w, h).texture,
+    bare = x.W === w ? x.img : shrink(st, x.img, x.W, x.H, w, h).texture,
+    base = wet && m ? washed(x, st, bare, wet, m, w, h, ww, hh, smear) : bare,
     small = ww === w ? base : shrink(st, base, w, h, ww, hh).texture,
     at = where(x, w, h, m),
     slow = st.to(Math.ceil(ww / 4), Math.ceil(hh / 4), F),
@@ -284,10 +381,11 @@ function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion) {
   st.run(
     `uniform sampler2D t; uniform vec2 px; varying vec2 vUv; vec3 c(vec2 p, float i, float j){ return texture2D(t, p + vec2(i, j) * px).rgb; }
     vec3 go(vec2 p){ vec3 u = 0.5 * (c(p, 1.0, -0.5) + c(p, 1.0, 0.5) - c(p, -1.0, -0.5) - c(p, -1.0, 0.5)), v = 0.5 * (c(p, -0.5, 1.0) + c(p, 0.5, 1.0) - c(p, -0.5, -1.0) - c(p, 0.5, -1.0)); return vec3(dot(u, u), dot(v, v), dot(u, v)); }
-    uniform sampler2D flow; uniform bool moving; uniform float tall;
+    uniform sampler2D flow, wet0, wet1; uniform bool moving, washed; uniform float tall;
     // (and where something moves, along the way it goes: the faster, the more; w says how fast)
-    void main(){ vec3 g = 0.5 * (go(vUv - 0.5 * px) + go(vUv + 0.5 * px)); float fast = 0.0; if (moving) { vec2 v = texture2D(flow, vUv).zw * vec2(1.0, tall); float s = length(v); fast = smoothstep(0.02, 0.5, s); v /= max(s, 1e-5); g += 0.006 * fast * vec3(v.y * v.y, v.x * v.x, -v.x * v.y); } gl_FragColor = vec4(g, fast); }`,
-    { t: small, px: pw, flow: m?.flow ?? null, moving: !!m, tall: h / w },
+    void main(){ vec3 g = 0.5 * (go(vUv - 0.5 * px) + go(vUv + 0.5 * px)); float fast = 0.0; if (moving) { vec2 v = texture2D(flow, vUv).zw * vec2(1.0, tall); float s = length(v); fast = smoothstep(0.02, 0.5, s); v /= max(s, 1e-5); g += 0.006 * fast * vec3(v.y * v.y, v.x * v.x, -v.x * v.y);
+      float a = washed ? texture2D(wet0, vUv).a : 0.0; if (a > 0.05 && fast < 0.3) { v = texture2D(wet1, vUv).xy / a * vec2(1.0, tall); s = length(v); fast = max(fast, 0.8 * smoothstep(0.1, 0.6, a)); v /= max(s, 1e-5); g += 0.006 * fast * vec3(v.y * v.y, v.x * v.x, -v.x * v.y); } } gl_FragColor = vec4(g, fast); }`,
+    { t: small, px: pw, flow: m?.flow ?? null, moving: !!m, tall: h / w, washed: !!(wet && m), wet0: wet && m ? wet.colour : null, wet1: wet && m ? wet.more : null },
     grad,
   );
   const blur = (from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, d: THREE.Vector2) =>
@@ -461,6 +559,7 @@ export class Styler {
   private last?: { m: THREE.Matrix4; eye: THREE.Vector3 };
   private keep: THREE.WebGLRenderTarget[] = [];
   private mover = new Mover();
+  private wet?: Wet;
   /** As drawn, and after steadying. */
   flicker: [number, number] = [0, 0];
   constructor(
@@ -468,7 +567,13 @@ export class Styler {
     public w: number,
     public h: number,
     public steady?: number,
-  ) {}
+    /** Painted, in a film: how wet the paint is that runs and streams (0 none, 1, 2 a lot). */
+    public smear = 0,
+  ) {
+    if (look !== "paint" || steady === undefined) this.smear = 0;
+    if (this.smear) this.wet = new Wet(0.16 + 0.17 * this.smear);
+    AIR.smear.value = this.smear;
+  }
   /** Draws onto the canvas, and gives it back as a PNG if asked. Measuring the flicker reads the whole
    * picture back, which is slow: `keep` only makes ready to measure it in the next frame. */
   draw(x: Scene, { png = true, flicker = true }: { png?: boolean; flicker?: boolean | "keep" } = {}): string {
@@ -481,7 +586,7 @@ export class Styler {
       if (look === "pixel") return pixel(x, st, w, h);
       const fine = Math.min(1, FINE / w),
         m = look === "clean" && this.steady === undefined ? undefined : this.mover.draw(x, Math.round(w * fine), Math.round(h * fine));
-      let t = look === "ink" ? ink(x, st, w, h, m) : look === "paint" ? paint(x, st, w, h, m) : shrink(st, x.img, x.W, x.H, w, h);
+      let t = look === "ink" ? ink(x, st, w, h, m) : look === "paint" ? paint(x, st, w, h, m, this.wet, this.smear) : shrink(st, x.img, x.W, x.H, w, h);
       if (this.steady !== undefined) t = this.settle(x, st, t, flicker, m);
       st.run("uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }", { t: t.texture }, null);
       return png ? x.renderer.domElement.toDataURL("image/png") : "";

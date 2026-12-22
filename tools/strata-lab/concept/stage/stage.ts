@@ -821,12 +821,12 @@ export function renderStage(s0: Stage, w: number, h: number, ss0: number, look: 
 }
 
 /** A film of a stage: built once, then drawn frame by frame. */
-export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look, steady: number) {
+export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look, steady: number, smear = 0) {
   if (look === "ink") twoTone();
   const canvas = document.getElementById("c") as HTMLCanvasElement,
     o = openStage(SETS[look](s0), canvas, w, h, ss, false),
     p = o.pipe(w, h),
-    style = new Styler(look, w, h, steady),
+    style = new Styler(look, w, h, steady, smear),
     gl = o.renderer.getContext() as WebGL2RenderingContext,
     x = gl.getExtension("WEBGL_debug_renderer_info"),
     size = w * h * 4,
@@ -893,7 +893,7 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
 
 /** A stage drawn live, to time it (live.mjs): the camera, the wind and all that flows (flow.ts) move; what a scene
  * makes anew for every frame (`moving`) stands. */
-export function openLive(s0: Stage, look: Look, steady = 0.75) {
+export function openLive(s0: Stage, look: Look, steady = 0.75, smear = 0) {
   if (look === "ink") twoTone();
   const canvas = document.getElementById("c") as HTMLCanvasElement,
     s = SETS[look](s0),
@@ -915,7 +915,7 @@ export function openLive(s0: Stage, look: Look, steady = 0.75) {
     time(w: number, h: number, spend: number) {
       o.renderer.setSize(w, h, false);
       const p = o.pipe(w, h),
-        style = new Styler(look, w, h, steady),
+        style = new Styler(look, w, h, steady, smear),
         done = () => o.renderer.readRenderTargetPixels(p.out, 0, 0, 1, 1, px),
         one = (t: number, way: string) => {
           move(t);

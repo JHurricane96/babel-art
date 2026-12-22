@@ -1,8 +1,9 @@
 // Film a stage scene (README.md): its walkers walk, its water runs, its leaves blow, its camera goes along `film.camera`.
 //
 //   node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 [--look=clean|ink|paint] [--w=1280] [--h=720] [--fps=24]
-//     [--from=0] [--secs=] [--steady=0.75] [--jobs=] [--draft] [--view=NAME] [--cpu-video]
+//     [--from=0] [--secs=] [--steady=0.75] [--smear=0] [--jobs=] [--draft] [--view=NAME] [--cpu-video]
 //
+// --smear=1 or 2, for the painted look: what runs or streams (flow.ts) leaves wet paint behind it, a little or a lot.
 // It prints how much the picture flickers: how far, of 255, each frame differs from the last one once the
 // camera's own movement is taken out (as drawn, then steadied). --draft draws at the picture's size, not twice it.
 // On a machine with a graphics card: VISTA_GL=gpu, or VISTA_GL=egl where there is no screen; an NVIDIA card
@@ -27,12 +28,12 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
   [scene, out] = args.filter((a) => !a.startsWith("--")),
   look = opt("look", "clean"),
-  [w, h, fps, from, steady, jobs] = [["w", 1280], ["h", 720], ["fps", 24], ["from", 0], ["steady", 0.75], ["jobs", card ? Math.max(1, availableParallelism() - 1) : Math.max(2, Math.floor(availableParallelism() / 4))]].map(([k, d]) => Number(opt(k, d))),
+  [w, h, fps, from, steady, smear, jobs] = [["w", 1280], ["h", 720], ["fps", 24], ["from", 0], ["steady", 0.75], ["smear", 0], ["jobs", card ? Math.max(1, availableParallelism() - 1) : Math.max(2, Math.floor(availableParallelism() / 4))]].map(([k, d]) => Number(opt(k, d))),
   ss = args.includes("--draft") ? 1 : 2;
 if (!scene || !out) throw new Error("film.mjs SCENE.ts OUT.mp4 [--look=] [--w=] [--h=] [--fps=] [--secs=]");
 const t0 = Date.now(),
   since = () => ((Date.now() - t0) / 1000).toFixed(1),
-  entry = `import { openFilm } from ${JSON.stringify(join(HERE, "stage.ts"))}; import s from ${JSON.stringify(resolve(scene))}; window.film = openFilm(typeof s === "function" ? s(${JSON.stringify(opt("view", ""))}) : s, ${w}, ${h}, ${ss}, ${JSON.stringify(look)}, ${steady});`,
+  entry = `import { openFilm } from ${JSON.stringify(join(HERE, "stage.ts"))}; import s from ${JSON.stringify(resolve(scene))}; window.film = openFilm(typeof s === "function" ? s(${JSON.stringify(opt("view", ""))}) : s, ${w}, ${h}, ${ss}, ${JSON.stringify(look)}, ${steady}, ${smear});`,
   js = (await build({ stdin: { contents: entry, resolveDir: HERE, loader: "ts" }, bundle: true, format: "iife", write: false, target: "es2022", logLevel: "error" })).outputFiles[0].text,
   html = `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c"></canvas><script>
     const tell = (to, x) => fetch(location.pathname + to, { method: "POST", body: typeof x === "string" ? x : JSON.stringify(x) });
@@ -87,9 +88,10 @@ const server = createServer(async (q, r) => {
         const a = Math.round((j * n) / jobs),
           b = Math.round(((+j + 1) * n) / jobs);
         // Each job but the first starts some frames early, until its steadying has settled: the joins would show.
+        // (With wet paint every job does: what is on the paper at the start was put there before.)
         if (a === b) over[j].resolve();
         else reel(j, a);
-        return r.end(JSON.stringify(a === b ? null : [a, b, +j && steady > 0 ? Math.min(a, Math.ceil(Math.log(0.04) / Math.log(steady))) : 0, fps, from]));
+        return r.end(JSON.stringify(a === b ? null : [a, b, smear ? Math.ceil(1.2 * fps) : +j && steady > 0 ? Math.min(a, Math.ceil(Math.log(0.04) / Math.log(steady))) : 0, fps, from]));
       } else if (what === "done") {
         const got = JSON.parse(body);
         flick.push(...got.flicker);
