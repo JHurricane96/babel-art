@@ -72,11 +72,11 @@ a few stems lean. So give a stand many seeds (sixteen or more), not six. A scene
 `top` is `"whole"`, `"broken"`, `"dead"` or `"fork"`, and `vigour` runs 0.3 (thin) to 1 (full).
 In a stand (`crowd` high) the live crown sits high and the stem below keeps its dead boughs.
 
-### Painted trees (`painted.ts`, `painted-kinds.ts`)
+### Painted trees (`painted.ts`, `painted-kinds.ts`, `painted-odd.ts`)
 
 The trees above are made of leaves, which the painted look turns into specks. These are made of masses: a lit top, a
 dark inside, a broken edge. `MODELS["painted-oak"]`, or `PAINTED.oak(seed, { detail })` by the names Vista has for its
-trees (`TREE_KINDS`). So far oak, pine, spruce, birch and acacia.
+trees (`TREE_KINDS`): all 22 are there. `season` ("autumn", or 0 to 1) turns those that turn.
 
 - **Three versions, one tree.** `detail` 2 near (to about 40 m, at most 6,000 triangles), 1 middle (to about 200 m,
   1,000), 0 far (150). A seed is planned once, its wood and its masses, and all three are drawn from that plan.
@@ -87,7 +87,9 @@ trees (`TREE_KINDS`). So far oak, pine, spruce, birch and acacia.
 - `studio/sheet.ts OUT.png oak pine` draws the versions side by side in Node in a few seconds and checks them: triangles,
   outline, how much sky each covers, tone, and that no mass floats free of the tree. Judge the look painted, on land.
 
-A new kind is a function in `painted-kinds.ts` that grows wood and hangs masses on it (`Grow`), and a `Style`.
+A kind is a function that grows wood and hangs masses on it (`Grow`), and a `Style`: `painted-kinds.ts` has the broad
+crowns and the spires, `painted-odd.ts` the umbrellas, columns, palms, giants and dead wood, `painted-forms.ts` the ways of
+growing they share. Leaves big enough to be painted by themselves (palm, fern, banana) are `Grow.frond`.
 
 And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangles, detail 2 at most 2,700.
 

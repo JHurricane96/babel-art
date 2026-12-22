@@ -4,7 +4,7 @@
 // ways, near, middle and far, so that it keeps one outline as the camera comes nearer.
 //
 //   detail 2  near    to about 40 m    at most 6,000 triangles   every mass, edged with dabs of leaves
-//   detail 1  middle  to about 200 m   at most 1,000             the same masses, plainer, larger dabs
+//   detail 1  middle  to about 200 m   at most 1,000             the same masses, plain, their edges broken; hidden wood left out
 //   detail 0  far     beyond           at most   150             the masses gathered into a few
 //
 // The kinds themselves are in painted-kinds.ts.
@@ -40,6 +40,25 @@ export interface Mass {
   /** Its own number, for the shape of its rim. */
   id: number;
 }
+/** A leaf big enough to be painted by itself: a palm's, a fern's, a banana's. */
+export interface Frond {
+  /** "feather": teeth down both sides of a rib. "fan": blades spread from the end of a stalk. "paddle": broad, and torn. */
+  form: "feather" | "fan" | "paddle";
+  /** Where it leaves the stem, which way it sets out, how long it is, and half its width (m). */
+  b: V3;
+  d: V3;
+  L: number;
+  half: number;
+  /** How far it bows over by its end, and how far its two halves fold down (shares of its length and its width). */
+  bow: number;
+  fold: number;
+  /** Bare stalk, as a share of its length. */
+  stalk: number;
+  shade: number;
+  /** Dead: it takes the colours of `Style.dead`. */
+  dead: boolean;
+  id: number;
+}
 /** Wood: a limb, and how soon it is left out farther off (0 the trunk, 1 limbs, 2 branches, 3 twigs). */
 export interface Wood {
   l: Limb;
@@ -49,6 +68,10 @@ export interface Style {
   /** Leaf colours from deep shade to full light, and one that turns up among them. */
   leaf: string[];
   accent?: string;
+  /** The same in autumn, for a kind that turns. */
+  autumn?: string[];
+  /** Dead fronds, dark to light. */
+  dead?: string[];
   /** Bark at a place: `u` 0 to 1 up the tree, `k` round it. */
   bark: (p: V3, u: number, k: number, n: number) => V3;
   /** A dab of leaves near by: its length (m) and its width as a share of that. */
@@ -83,13 +106,18 @@ export interface Style {
   /** Farther off, how ragged the hem of a mass is: every other point of its rim hangs lower and stands
    * farther out (0.25). Without it a mass is a loaf. */
   hem?: number;
+  /** Its masses are curtains, open below: a willow's. */
+  veil?: boolean;
   /** How many limbs are drawn far off, where a crown stands on limbs and not on its trunk (0). */
   arms?: number;
+  /** How many sides its trunk has far off (3): more where the trunk is most of the tree. */
+  sides?: number;
 }
 export interface Plan {
   h: number;
   wood: Wood[];
   masses: Mass[];
+  fronds: Frond[];
   style: Style;
 }
 
@@ -120,6 +148,7 @@ const flat = (v: V3, n: V3): V3 => {
 export class Grow {
   wood: Wood[] = [];
   masses: Mass[] = [];
+  fronds: Frond[] = [];
   constructor(
     public R: Rand,
     public h: number,
@@ -136,10 +165,12 @@ export class Grow {
       // rings closer together at the foot, where it flares
       const s = (i / n) ** 1.35,
         p = curve(ps, s);
-      if (i === 0) p[1] = -0.35;
+      // the thicker, the deeper: on a slope, or leaning, no edge of its foot may show
+      if (i === 0) p[1] = -Math.max(0.35, r0 * 1.1);
       l.p.push(p);
       l.r.push(lerp(r0, r1, s ** (o.taper ?? 0.9)) * (1 + (o.flare ?? 0.8) * Math.exp(-Math.max(0, p[1]) / (r0 * 1.05))));
-      l.w.push(p[1] <= 0.3 ? 0 : 0.25 * clamp(p[1] / this.h) ** 1.6);
+      // (a leaning trunk's ring reaches lower on one side)
+      l.w.push(p[1] <= Math.max(0.3, 0.9 * l.r[i]) ? 0 : 0.25 * clamp(p[1] / this.h) ** 1.6);
     }
     this.wood.push({ l, level: o.level ?? 0 });
     return l;
@@ -200,6 +231,11 @@ export class Grow {
       };
     this.masses.push(m);
     return m;
+  }
+  frond(form: Frond["form"], b: V3, d: V3, L: number, o: Partial<Omit<Frond, "form" | "b" | "d" | "L">> = {}): Frond {
+    const q: Frond = { form, b, d: norm(d), L, half: L * 0.14, bow: 0.4, fold: 0.5, stalk: 0.12, shade: this.R() * 2 - 1, dead: false, id: Math.floor(this.R() * 1e6), ...o };
+    this.fronds.push(q);
+    return q;
   }
   /** A branch to a mass from the wood it would have grown from: near by, below it, and pointing its way. */
   hold(m: Mass, o: { r?: number; level?: number; from?: Limb[]; up?: number } = {}): Limb {
@@ -335,14 +371,117 @@ export function loose(plan: Plan): Mass[] {
   });
 }
 
-export function draw(plan: Plan, detail: number): MeshData[] {
+/** Fronds: near by a rib with teeth down both sides (or blades, or torn panels), far off a bent kite each. */
+function fronds(plan: Plan, detail: number, fol: Mesh, R: Rand) {
+  const st = plan.style,
+    live = st.leaf.map(hex),
+    dead = (st.dead ?? st.leaf).map(hex);
+  // far off, how many triangles there are for each
+  const each = Math.floor((144 - 24 * Math.max(1, plan.wood.filter((w) => w.level === 0).length)) / Math.max(1, plan.fronds.length));
+  for (const q of plan.fronds) {
+    const side = Math.abs(q.d[1]) > 0.97 ? norm(cross(azel(h1(q.id) * TAU, 0), q.d)) : norm(cross(q.d, UP)),
+      // it sets out along d and its weight bows it over; it grows no longer for that
+      axis = (u: number): V3 => {
+        const s = q.L * u * (1 - 0.22 * q.bow * u);
+        return add(along(q.b, q.d, s), [0, -q.bow * q.L * u * u * 0.8, 0]);
+      },
+      dir = (u: number) => norm(sub(axis(Math.min(1, u + 0.04)), axis(Math.max(0, u - 0.04)))),
+      face = (u: number): V3 => {
+        const n = norm(cross(side, dir(u)));
+        return n[1] < 0 && q.d[1] > -0.2 ? mul(n, -1) : n;
+      },
+      cols = q.dead ? dead : live,
+      put = (p: V3, u: number, k: number, dv: number) => {
+        const n = face(u);
+        // each half is turned a little its own way, so that one is lighter than the other
+        return fol.v(p, ramp(cols, 0.36 + [0.06, 0, 0][detail] + 0.26 * u + 0.12 * q.shade + dv + 0.1 * (R() - 0.5)), norm(add(add(n, mul(side, 0.45 * k)), [0, 0.15, 0])), clamp(0.35 + 0.65 * u * u), clamp(0.45 + 0.5 * u + 0.1 * q.shade));
+      },
+      off = (u: number, k: number, w: number, lead = 0): V3 => along(axis(u), side, k * w * Math.cos(q.fold), face(u), -w * Math.sin(q.fold), dir(u), lead);
+    if (detail > 0 && q.stalk > 0.05) {
+      const w = q.L * 0.011;
+      fol.tri(put(along(axis(0), side, w), 0, 0, 0.05), put(along(axis(0), side, -w), 0, 0, -0.1), put(axis(q.stalk + 0.06), 0, 0, 0.1));
+      if (detail === 2 && q.form !== "feather") fol.tri(put(along(axis(0), face(0), w), 0, 0, 0.05), put(along(axis(0), face(0), -w), 0, 0, -0.1), put(axis(q.stalk + 0.06), 0, 0, 0.1));
+    }
+    if (q.form === "fan") {
+      // blades from the end of the stalk, more than half way round, the middle ones longest
+      const n = [each < 4 ? 1 : 2, plan.fronds.length > 40 ? 4 : 5, 13][detail],
+        c = axis(q.stalk),
+        t = dir(q.stalk),
+        nn = face(q.stalk),
+        r = q.L * (1 - q.stalk) * (n === 1 ? 1.25 : n === 2 ? 1.1 : 1),
+        wide = 1.95,
+        tip = (a: number, k: number): V3 => along(c, t, Math.cos(a) * r * k, side, Math.sin(a) * r * k, nn, -q.fold * r * k * 0.35 * Math.abs(Math.sin(a)));
+      for (let i = 0; i < n; i++) {
+        const a = lerp(-wide, wide, (i + 0.5) / n),
+          half = n > 1 ? (wide / n) * (detail === 2 ? 0.94 : 1) : 1.35,
+          far = 1 - 0.22 * (a / wide) ** 2 - 0.1 * h1(q.id + i),
+          v = (i % 2 ? 0.07 : -0.05) - 0.06 * Math.abs(a / wide),
+          e = tip(a, far);
+        e[1] -= q.bow * r * 0.4 * (0.6 + 0.6 * h1(q.id + i * 3.1));
+        const [o, x, y, z] = [put(c, 0.1, 0, -0.2), put(tip(a - half, 0.62 * far), 0.6, Math.sin(a), v - 0.05), put(tip(a + half, 0.62 * far), 0.6, Math.sin(a), v), put(e, 1, Math.sin(a), v + 0.1)];
+        fol.tri(o, x, y), fol.tri(x, z, y);
+      }
+      continue;
+    }
+    if (detail === 0) {
+      // a kite, bent at its widest
+      const [b, l, r, e] = [put(axis(q.stalk * 0.6), 0.1, 0, -0.1), put(off(0.5, -1, q.half * 1.4), 0.5, -1, 0), put(off(0.5, 1, q.half * 1.4), 0.5, 1, 0.04), put(axis(0.97), 0.95, 0, 0.05)];
+      if (each > 3) {
+        // room for its rib too: a roof, not a flat kite, or it is gone when seen from its side
+        const m = put(axis(0.5), 0.5, 0, 0.06);
+        fol.tri(b, l, m), fol.tri(l, e, m), fol.tri(b, m, r), fol.tri(m, e, r);
+      } else fol.tri(b, l, r), fol.tri(l, e, r);
+      continue;
+    }
+    const n = q.form === "paddle" ? [0, 4, 8][detail] : [0, plan.fronds.length > 25 ? 4 : 5, Math.max(8, Math.min(18, Math.floor(4200 / plan.fronds.length / 6)))][detail],
+      s = (i: number) => lerp(q.stalk, 0.98, i / n),
+      w = (u: number) => {
+        const x = clamp((u - q.stalk) / (1 - q.stalk));
+        return q.half * (q.form === "paddle" ? Math.sin(Math.PI * clamp(0.1 + 0.86 * x)) ** 0.55 : Math.sin(Math.PI * clamp(0.13 + 0.83 * x ** 0.85)) ** 0.8);
+      };
+    for (const k of [-1, 1])
+      for (let i = 0; i < n; i++) {
+        const [u0, u1] = [s(i), s(i + 1)],
+          um = (u0 + u1) / 2,
+          j = h1(q.id + i * 7.3 + k),
+          v = 0.05 * k + 0.1 * (j - 0.5);
+        if (q.form === "paddle") {
+          // panels between the tears, each hanging by its own amount
+          const wj = w(um) * (0.86 + 0.2 * j),
+            tear = detail === 2 ? (u1 - u0) * 0.12 : 0,
+            [a, b, c, d] = [put(axis(u0), u0, k, v + 0.12), put(axis(u1), u1, k, v + 0.12), put(off(u1 - tear, k, wj, q.L * 0.02), u1, k, v), put(off(u0 + tear, k, wj * 0.98, q.L * 0.03 * j), u0, k, v - 0.06)];
+          fol.quad(a, b, c, d);
+        } else {
+          // a strip along the rib, and a tooth that points outward and on
+          const wt = w(um) * (0.84 + 0.3 * j),
+            inner = 0.42,
+            [a, b, c, d, e] = [
+              put(axis(u0), u0, k, v - 0.08),
+              put(axis(u1), u1, k, v - 0.02),
+              put(off(u1, k, wt * inner), u1, k, v),
+              put(off(u0, k, wt * inner), u0, k, v - 0.05),
+              put(off(um, k, wt, w(um) * 0.55), clamp(um + 0.15), k, v + 0.1),
+            ];
+          fol.quad(a, b, c, d), fol.tri(d, c, e);
+        }
+      }
+    if (q.form === "feather") {
+      const u = 0.9;
+      fol.tri(put(off(u, -1, w(u) * 0.4), u, -1, 0), put(off(u, 1, w(u) * 0.4), u, 1, 0), put(axis(1.04), 1, 0, 0.12));
+    }
+  }
+}
+
+/** `season`: 0 in full leaf to 1 when the last of it has turned. */
+export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
   const { style: st, h } = plan,
     budget = PAINT_BUDGET[detail] * 0.985,
     R = rng(plan.masses.length * 31 + Math.round(h * 1000) + detail),
     wood = new Mesh("bark"),
     fol = new Mesh("foliage"),
     cols = st.leaf.map(hex),
-    accent = st.accent ? hex(st.accent) : cols[cols.length - 1];
+    accent = st.accent ? hex(st.accent) : cols[cols.length - 1],
+    turned = st.autumn?.map(hex);
 
   // ---- wood
   const resample = (l: Limb, n: number, low: number): Limb => {
@@ -368,10 +507,15 @@ export function draw(plan: Plan, detail: number): MeshData[] {
     // far off, the trunk and the few limbs that carry the crown up from it
     boles = plan.wood.filter((w) => w.level === 0),
     few = [...plan.wood].filter((w) => w.level === 1).sort((a, b) => b.l.r[0] * len(sub(b.l.p[b.l.p.length - 1], b.l.p[0])) - a.l.r[0] * len(sub(a.l.p[a.l.p.length - 1], a.l.p[0]))).slice(0, st.arms ?? 0);
-  for (const w of detail ? plan.wood : [...boles, ...few]) {
-    const [sides, segs] = detail === 2 ? (NEAR[w.level] ?? [0, 0]) : detail === 1 ? (MID[w.level] ?? [0, 0]) : [3, w.level || boles.length > 1 ? 1 : 2];
+  // in the middle distance a full crown hides its small branches, and shows only as many of its limbs, the thickest
+  // first, as leave room for the leaves
+  const full = detail === 1 && plan.masses.length > 40,
+    room = full ? Math.max(3, Math.floor((Math.max(240, budget - (plan.masses.length * 8) / 0.84) - boles.length * 60) / 12)) : 0,
+    limbs = full ? plan.wood.filter((w) => w.level === 1).sort((a, b) => b.l.r[0] - a.l.r[0]).slice(0, room) : [];
+  for (const w of full ? [...boles, ...limbs] : detail ? plan.wood : [...boles, ...few]) {
+    const [sides, segs] = detail === 2 ? (NEAR[w.level] ?? [0, 0]) : detail === 1 ? (full && w.level ? [3, 2] : (MID[w.level] ?? [0, 0])) : [w.level ? 3 : (st.sides ?? 3), w.level ? 1 : plan.fronds.length ? (boles.length > 1 ? 2 : 4) : boles.length > 1 ? 1 : 2];
     if (!sides) continue;
-    const l = resample(w.l, segs, w.level ? 1 : detail ? 1.4 : 2.2),
+    const l = resample(w.l, segs, w.level ? 1 : detail ? 1.4 : plan.fronds.length ? 1.3 : 2.2),
       thin = detail < 2 ? { ...l, r: l.r.map((r) => r * (detail ? 1.06 : 1.15)) } : l,
       rel = st.relief ?? 0;
     tube(wood, thin, sides, (_, k, p) => st.bark(p, clamp(p[1] / h), k, h1(k * 3.1 + Math.floor(p[1] * 2.7) * 7.7 + w.level)), {
@@ -382,8 +526,11 @@ export function draw(plan: Plan, detail: number): MeshData[] {
   }
 
   // ---- leaves
-  const all = plan.masses,
-    lo = Math.min(...all.map((m) => m.c[1] - m.hang - m.under)),
+  fronds(plan, detail, fol, R);
+  const all = plan.masses;
+  // (what sits between big fronds is too small to see far off, and so is moss)
+  if (!all.length || (detail === 0 && st.lumps === 0)) return [wood.done(detail === 2 && !!st.relief), fol.done()];
+  const lo = Math.min(...all.map((m) => m.c[1] - m.hang - m.under)),
     hi = Math.max(...all.map((m) => m.c[1] + m.top)),
     W = all.reduce((s, m) => s + m.rx * m.rz, 0),
     heart = [0, 1, 2].map((e) => all.reduce((s, m) => s + m.c[e] * m.rx * m.rz, 0) / W) as V3,
@@ -404,12 +551,19 @@ export function draw(plan: Plan, detail: number): MeshData[] {
       return base + 0.2 * (y - 0.5) + (st.form ?? 0.18) * (0.5 - t) + 0.13 * m.shade + 0.14 * (out - 0.6);
     },
     open = (p: V3, t: number) => clamp(0.5 + 0.3 * clamp((p[1] - lo) / (hi - lo)) + 0.35 * clamp(Math.hypot(p[0] - heart[0], p[2] - heart[2]) / wide) - 0.12 * t),
-    colour = (m: Mass, v: number): V3 => mix(ramp(cols, v), accent, m.warm * 0.5),
-    left = budget - wood.tris,
-    ms: Lump[] = detail === 0 ? gather(all, Math.min(st.lumps ?? 9, Math.floor((left * 0.97) / 14)), st.far ?? "space", st.layered) : detail === 1 ? gather(all, Math.min(56, Math.floor((left * (st.bodies ?? 0.58)) / 14)), "space", st.layered) : all,
+    colour = (m: Mass, v: number): V3 => {
+      const c = mix(ramp(cols, v), accent, m.warm * 0.5);
+      // it turns from the top and the outside, and each mass at its own time
+      return turned && season > 0 ? mix(c, ramp(turned, v), clamp(season * 2.2 - 0.9 * h1(m.id * 0.37) - 0.3 * (1 - clamp((m.c[1] - lo) / (hi - lo))))) : c;
+    },
+    left = budget - wood.tris - fol.tris,
+    // in the middle distance every mass of the near version is there, drawn with ten triangles, if they fit (eight, if
+    // that is what it takes): gathered into fewer, they are smooth lumps with corners
+    plain = detail !== 1 ? 0 : all.length * 10 <= left * 0.74 ? 6 : all.length * 8 <= left * 0.92 ? 5 : 0,
+    ms: Lump[] = detail === 0 ? gather(all, Math.min(st.lumps ?? 9, Math.floor((left * 0.97) / 14)), st.far ?? "space", st.layered) : detail === 1 && !plan.fronds.length && !plain ? gather(all, Math.min(56, Math.floor((left * (st.bodies ?? 0.58)) / 14)), "space", st.layered) : all,
     // a mass is a cap over a rim: at the least three points up on its crown, six round its rim, and its
     // underside, 14 triangles; near by, a middle and two rings
-    n = detail === 2 ? (ms.length > 44 ? 6 : 8) : 6;
+    n = detail === 2 ? (ms.length > 44 ? 6 : 8) : plain || 6;
   const [thick, broad] = detail === 2 ? [1, 1] : detail === 1 ? [1 + (st.puff?.[0] ?? 0.3) * 0.5, 1 + (st.puff?.[1] ?? 0.06) * 0.5] : [1 + (st.puff?.[0] ?? 0.3), 1 + (st.puff?.[1] ?? 0.06)],
     body = st.body ?? 0.86,
     hem = st.hem ?? 0.25;
@@ -441,7 +595,9 @@ export function draw(plan: Plan, detail: number): MeshData[] {
             r[1] -= odd * (m.top + m.hang) * 0.9;
             return put(r, t, f, dv);
           }
-          return put(inset < 1 ? mix(m.c, p, inset) : p, t, f, dv);
+          // near by, its rim runs in and out, so that no straight edge shows under the strokes
+          const torn = t0 === 1 ? inset * (1 + (k % 2 ? 0.16 : -0.2) * (0.5 + h1(m.id + k * 5.1))) : inset;
+          return put(inset < 1 ? mix(m.c, p, torn) : p, t, f, dv);
         });
     let rim: number[];
     if (detail === 2) {
@@ -450,10 +606,11 @@ export function draw(plan: Plan, detail: number): MeshData[] {
       rim = ring(n, 1, 0, body, -0.16);
       for (let k = 0; k < n; k++) fol.tri(apex, a[k], a[(k + 1) % n]), fol.quad(a[k], a[(k + 1) % n], rim[(k + 1) % n], rim[k]);
     } else {
-      const cap = ring(3, m.spire ? 0.16 : 0.5, 0, 1, 0.03);
+      const cap = plain ? [put(along(m.c, m.up, m.top * 0.94), 0, m.up, 0.05)] : ring(3, m.spire ? 0.16 : 0.5, 0, 1, 0.03);
       rim = ring(n, 1, 0.25, 1, -0.05);
-      fol.tri(cap[0], cap[1], cap[2]);
-      for (let k = 0, c = 0; k < n; k++) {
+      if (plain) for (let k = 0; k < n; k++) fol.tri(cap[0], rim[k], rim[(k + 1) % n]);
+      else fol.tri(cap[0], cap[1], cap[2]);
+      for (let k = 0, c = 0; k < n && !plain; k++) {
         // walk round: a step on the rim, and one on the cap when it is due
         const k1 = (k + 1) % n,
           due = Math.round(((k + 1) * 3) / n);
@@ -463,28 +620,33 @@ export function draw(plan: Plan, detail: number): MeshData[] {
     }
     // the underside, in shade
     const dark = (i: number, v: number, o: number, p: V3 = [fol.pos[i * 3], fol.pos[i * 3 + 1], fol.pos[i * 3 + 2]]) => fol.v(p, colour(m, v + 0.06 * m.shade), norm(add(mul(m.up, -0.75), mul(norm(sub(p, m.c)), 0.5))), m.wind, o),
-      edge = rim.map((i) => dark(i, 0.2, 0.5));
+      // (a curtain's inside is its own leaves seen from behind: lighter, and up out of the way)
+      edge = rim.map((i) => (st.veil ? dark(i, 0.34, 0.6, mix([fol.pos[i * 3], fol.pos[i * 3 + 1], fol.pos[i * 3 + 2]], along(m.c, m.up, -m.under), 0.4)) : dark(i, detail === 2 ? 0.3 + 0.16 * (h1(i * 1.7) - 0.5) : 0.24, detail === 2 ? 0.85 : 0.6)));
     if (detail === 2) {
-      const base = dark(0, 0.1, 0.3, along(m.c, m.up, -m.under));
+      const base = dark(0, 0.16, 0.5, along(m.c, m.up, -m.under));
       for (let k = 0; k < n; k++) fol.tri(base, edge[(k + 1) % n], edge[k]);
     } else for (let k = 1; k < n - 1; k++) fol.tri(edge[0], edge[k + 1], edge[k]);
   }
 
   // ---- dabs: a leaf-shaped stroke each, laid along the mass from its crown to its rim, as thatch lies
-  const spare = Math.floor(budget - wood.tris - fol.tris),
-    bulk = ms.reduce((s, m) => s + area(m) * m.dabs, 0),
-    size = st.dab * [4.2, 1.8, 1][detail];
+  const bulk = ms.reduce((s, m) => s + area(m) * m.dabs, 0),
+    size = st.dab * [4.2, 1.5, 1][detail],
+    // no more than would lie five deep: a little moss does not need six thousand triangles
+    spare = Math.min(Math.floor(budget - wood.tris - fol.tris), Math.ceil((bulk * 5) / (size * size * st.wide * 0.5)));
   let owed = 0;
   for (const m of ms) {
     owed += (spare * area(m) * m.dabs) / bulk;
     const n = Math.floor(owed);
     owed -= n;
     for (let i = 0; i < n; i++) {
-      const onRim = R() < (detail === 0 ? 1 : detail === 1 ? 0.7 : (st.rim ?? 0.5)),
+      const onRim = R() < (detail === 0 ? 1 : detail === 1 ? 0.88 : (st.rim ?? 0.5)),
         a = ((i * 0.618034 + h1(m.id)) % 1) * TAU + (R() - 0.5) * 0.5,
         // near by, some hang from the underside, which is what is seen from below
-        below = detail === 2 && !onRim && R() < 0.42,
-        t = onRim ? 0.86 + 0.14 * R() : 0.2 + 0.62 * Math.sqrt(R());
+        below = detail === 2 && !onRim && R() < 0.5,
+        L = Math.min(size * (0.7 + 0.65 * R()), 0.95 * Math.max(m.rx, m.rz)),
+        // near by, its foot stays by the body, or it is a leaf in the air
+        hold = detail === 2 ? Math.min(1, body + (0.5 * L) / Math.max(m.rx, m.rz, m.hang)) : 1,
+        t = onRim ? hold * (0.86 + 0.14 * R()) : 0.2 + 0.62 * Math.sqrt(R());
       let p: V3, f: V3, go: V3;
       if (m.of) {
         // gathered masses: the dabs stand on what they were gathered from
@@ -497,8 +659,7 @@ export function draw(plan: Plan, detail: number): MeshData[] {
         f = norm(add(mul(m.up, -0.9), mul(go, 0.5)));
         go = norm(add(mul(go, 0.7), [0, -0.5, 0]));
       }
-      const L = Math.min(size * (0.7 + 0.65 * R()), 0.95 * Math.max(m.rx, m.rz)),
-        d = norm(add(add(add(go, mul(f, (st.lift ?? 0.25) * (onRim ? 0.6 : 1.2))), mul(ball(R), st.stray ?? 0.35)), [0, -(st.droop ?? 0.15), 0])),
+      const d = norm(add(add(add(go, mul(f, (st.lift ?? 0.25) * (onRim ? 0.6 : 1.2))), mul(ball(R), st.stray ?? 0.35)), [0, -(st.droop ?? 0.15), 0])),
         w0 = flat(cross(d, f), d),
         tw = (R() * 2 - 1) * (st.twist ?? (onRim ? 1.1 : 0.45)),
         w = add(mul(w0, Math.cos(tw)), mul(cross(d, w0), Math.sin(tw))),
@@ -506,10 +667,10 @@ export function draw(plan: Plan, detail: number): MeshData[] {
         b = along(p, d, -L * (onRim ? 0.45 : 0.25), f, -L * (onRim ? 0.05 : 0.12)),
         tip = along(b, d, L);
       tip[1] -= (st.droop ?? 0.15) * L * 0.25;
-      const v = (below ? 0.2 + 0.08 * m.shade : value(m, p, t)) + 0.2 * (R() - 0.5),
+      const v = (below ? 0.36 + 0.1 * m.shade : value(m, p, t)) + 0.2 * (R() - 0.5),
         nn = lit(f, p),
         g = clamp(m.wind + 0.4),
-        o = below ? 0.5 : open(p, t),
+        o = below ? 0.95 : open(p, t),
         c = (dv: number) => tone(colour(m, v + dv), 0.95 + 0.1 * R()),
         half = L * st.wide * 0.5;
       fol.tri(
@@ -531,7 +692,7 @@ export function plan(grow: Grower, height: [number, number], seed: number, h?: n
     own = lerp(height[0], height[1], 0.15 + 0.7 * R()),
     g = new Grow(R, h ?? own),
     style = grow(g, habit);
-  const p: Plan = { h: g.h, wood: g.wood, masses: g.masses, style };
+  const p: Plan = { h: g.h, wood: g.wood, masses: g.masses, fronds: g.fronds, style };
   // a mass that would seem to float is drawn in toward the wood near by, and grown a little, until it does not
   for (let i = 0; i < 20; i++) {
     const free = loose(p);
@@ -564,7 +725,7 @@ export const painted = (grow: Grower, height: [number, number]): Model => {
       if (kept.size > 11) kept.delete(kept.keys().next().value!);
       kept.set(key, p);
     }
-    return draw(p, clamp(Math.round(Number(params.detail ?? 1)), 0, 2));
+    return draw(p, clamp(Math.round(Number(params.detail ?? 1)), 0, 2), params.season === "autumn" ? 0.85 : Number(params.season ?? 0) || 0);
   };
 };
 export { bounds, smooth };
