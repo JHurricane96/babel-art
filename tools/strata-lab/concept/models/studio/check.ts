@@ -3,8 +3,11 @@
 // off the origin, wind weights out of range or a stem that moves at the ground, a far model that
 // is too heavy. Prints the triangle counts and the time to make each.
 //
-//   npx tsx tools/strata-lab/concept/models/studio/check.ts
+//   npx tsx tools/strata-lab/concept/models/studio/check.ts            all, several at a time
+//   npx tsx tools/strata-lab/concept/models/studio/check.ts oak deer   only these
 
+import { spawn } from "node:child_process";
+import { availableParallelism } from "node:os";
 import { MODELS, type MeshData } from "../index";
 import { bounds } from "../mesh";
 
@@ -51,8 +54,54 @@ function scan(tag: string, meshes: MeshData[]): number {
   }
   return tris;
 }
+const asked = process.argv.slice(2),
+  strange = asked.filter((n) => !MODELS[n]);
+if (strange.length) {
+  console.log(`no such model: ${strange.join(", ")}`);
+  process.exit(1);
+}
+if (!asked.length) {
+  // one process to a model, as many at once as there are cores; printed in order
+  const names = Object.keys(MODELS),
+    said: string[] = [];
+  let next = 0,
+    failed = 0;
+  const worker = async () => {
+    while (next < names.length) {
+      const i = next++;
+      said[i] = "";
+      const code = await new Promise<number | null>((done) => {
+        const c = spawn(process.execPath, [...process.execArgv, process.argv[1], names[i]], { stdio: ["ignore", "pipe", "inherit"] });
+        c.stdout.on("data", (d) => (said[i] += d));
+        c.on("close", done);
+      });
+      if (code !== 0) failed++;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(availableParallelism(), 8) }, worker));
+  const lines = said.map((s) => s.split("\n"));
+  console.log(lines[0][0]);
+  for (const l of lines) console.log(l.slice(1, -2).join("\n"));
+  console.log(failed ? `${failed} models FAILED` : `all ${names.length} models pass`);
+  process.exit(failed ? 1 : 0);
+}
+// what a seed does not vary by itself, by seed
+const POSES: Record<string, Record<string, number | string>[]> = {
+  walker: [
+    {},
+    { gait: "walk", cloak: 1, head: "hood" },
+    { gait: "sit", cloak: 1, head: "hood" },
+    { gait: "sit", arms: "mend", head: "cap", cloak: 0 },
+    { arms: "haul", cloak: 0, beard: 1 },
+    { gait: "walk", arms: "carry", apron: 1, cloak: 0 },
+    { arms: "mend", head: "hood", scarf: 1 },
+    { gait: "walk", lantern: 1, staff: 1, pack: 1 },
+  ],
+  boat: [{ kind: "skiff" }, { kind: "skiff", turned: 1 }, { kind: "lugger", sail: "set" }, { kind: "lugger", sail: "stowed" }, { kind: "punt" }],
+  house: ["cottage", "netloft", "stilt", "inn"].map((shape) => ({ shape, lit: 0.5 })),
+};
 console.log("model      detail  triangles (min-max over ages and seeds)   height m     ms each");
-for (const [name, model] of Object.entries(MODELS))
+for (const [name, model] of asked.map((n) => [n, MODELS[n]] as const))
   for (const detail of [0, 1, 2]) {
     let lo = 1e9,
       hi = 0,
@@ -64,7 +113,7 @@ for (const [name, model] of Object.entries(MODELS))
       for (const crowd of [0, 0.8])
         for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
           const t0 = performance.now();
-          const r = model(seed, { age, crowd, detail });
+          const r = model(seed, { age, crowd, detail, ...POSES[name]?.[(seed - 1) % POSES[name].length] });
           ms += performance.now() - t0;
           n++;
           const meshes: MeshData[] = Array.isArray(r) ? r : [r];
