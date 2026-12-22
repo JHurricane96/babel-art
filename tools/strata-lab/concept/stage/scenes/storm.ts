@@ -58,7 +58,8 @@ const BEDS = ["#a5674a", "#b67e58", "#93573f", "#c29a72", "#a0614a", "#ae7a58"];
 
 // ---- The herd: up out of the valley, round the knoll, and by.
 const WAY: [number, number][] = [[-420, -300], [-330, -282], [-240, -272], [-160, -258], [-96, -232], [-40, -196], [0, -150], [14, -104], [11, -66], [4, -40], [4, -24], [9, -11], [23, -1], [56, 9], [100, 16], [160, 20]];
-const way = (() => {
+/** A smooth way through points: gives a place s metres along it, `r` to the right of its middle. */
+export const route = (WAY: [number, number][]) => {
   const pts: V3[] = [];
   let s = 0;
   for (let i = 0; i < WAY.length - 1; i++)
@@ -70,15 +71,15 @@ const way = (() => {
       p[2] = s;
       pts.push(p);
     }
-  /** A place s metres along, `r` to the right of the middle. */
   return (at: number, r: number): [number, number] => {
     let lo = 0, hi = pts.length - 2;
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (pts[m][2] <= at) lo = m; else hi = m - 1; }
     const a = pts[lo], b = pts[lo + 1], t = (at - a[2]) / (b[2] - a[2]), dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
     return [lerp(a[0], b[0], t) - (dz / l) * r, lerp(a[1], b[1], t) + (dx / l) * r];
   };
-})();
-const COATS: Coat[] = [
+};
+const way = route(WAY);
+export const COATS: Coat[] = [
   { coat: "#74503f", dark: "#2a1c18", hair: "#241a17" },
   { coat: "#8a624a", dark: "#33221a", hair: "#2a1d18" },
   { coat: "#a68e70", dark: "#40302a", hair: "#33261f" },
@@ -88,16 +89,19 @@ const COATS: Coat[] = [
   { coat: "#69483a", dark: "#2c201b", hair: "#2a1e1a" },
   { coat: "#a08c78", dark: "#443a34", hair: "#4c4036" },
 ];
-const N = 190, H = rng(66),
+export const N = 190;
+const H = rng(66),
   EACH = Array.from({ length: N }, (_, i) => {
     const lead = i / N;
     return { s: 566 - 360 * lead ** 1.12 + 7 * (H() - 0.5), r: (H() - 0.5) * lerp(7, 15, smooth(0, 0.3, lead)), v: 13.2 + 1.1 * (H() - 0.5), k: H(), stride: 6.3 + 0.7 * (H() - 0.5), wob: H() * TAU, size: 0.92 + 0.16 * H() };
   });
-const horseAt = (i: number, t: number): Step => {
-  const h = EACH[i], s = h.s + h.v * t + 1.2 * Math.sin(t * 0.7 + h.wob), spot = (d: number) => way(s + d, h.r + 1.1 * Math.sin((s + d) / 19 + h.wob)),
+/** Where each of the herd is, on any land and way. `late`: how far back along it (m) they start. */
+export const running = (y: (x: number, z: number) => number, way: ReturnType<typeof route>, late = 0) => (i: number, t: number): Step => {
+  const h = EACH[i], s = h.s - late + h.v * t + 1.2 * Math.sin(t * 0.7 + h.wob), spot = (d: number) => way(s + d, h.r + 1.1 * Math.sin((s + d) / 19 + h.wob)),
     [x, z] = spot(0), [ax, az] = spot(-0.8), [bx, bz] = spot(0.8), go = norm([bx - ax, y(bx, bz) - y(ax, az), bz - az]);
   return { p: [x, y(x, z) - 0.04, z], go, up: [0, 1, 0], phase: h.k + (h.v * t) / h.stride };
 };
+const horseAt = running(y, way);
 
 // ---- Who watches.
 const WHO: { x: number; z: number; coat: string; cloak: string; turn: number; p: Record<string, string | number> }[] = [
@@ -137,7 +141,7 @@ function flows(s: Cast) {
   ];
 }
 /** A stroke at `a` seconds: it flares, dies, and flares again. */
-const strike = (t: number, a: number) => [[0, 1], [0.1, 0.55], [0.19, 0.9]].reduce((m, [d, k]) => (t >= a + d ? Math.max(m, k * Math.exp(-(t - a - d) / 0.075)) : m), 0);
+export const strike = (t: number, a: number) => [[0, 1], [0.1, 0.55], [0.19, 0.9]].reduce((m, [d, k]) => (t >= a + d ? Math.max(m, k * Math.exp(-(t - a - d) / 0.075)) : m), 0);
 
 const camera = (t: number) => {
   const e = smooth(0, 10, t) * 0.6 + 0.4 * (t / 10), x = EYE[0] + 0.7 * e, z = EYE[2] - 1.2 * e;

@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/concept/stage/film.mjs", "tools/strata-lab/concept/stage/scenes/real.ts", "out/real.mp4", "--look=paint", "--smear=1", "--w=1920", "--h=1080", "--fps=30", "--view=20261223:42071:26118:90"], "minutes": 15, "env": {"VISTA_GL": "egl"}}

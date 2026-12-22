@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/concept/stage/film.mjs", "tools/strata-lab/concept/stage/scenes/storm.ts", "out/storm.mp4", "--look=paint", "--smear=1", "--w=1920", "--h=1080", "--fps=30"], "minutes": 15, "env": {"VISTA_GL": "egl"}}

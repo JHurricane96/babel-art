@@ -12,6 +12,8 @@ export interface Storm {
   /** Kilometres: how high the tower goes, and how low the cloud hangs. */
   top: number;
   base: number;
+  /** How far below the camera the land under it lies (km): where its rain ends (0). */
+  under0?: number;
   /** Colours of the light on it (sun, and what the sky and land send back), and of its dark underside and its rain. */
   sun: string;
   sky: string;
@@ -124,6 +126,7 @@ export class StormSky {
         mid: { value: new THREE.Vector3(Math.sin(s.az * deg) * s.far, 0, -Math.cos(s.az * deg) * s.far) },
         sunDir: { value: s.lit ? new THREE.Vector3(Math.sin(s.lit.az * deg) * Math.cos(s.lit.el * deg), Math.sin(s.lit.el * deg), -Math.cos(s.lit.az * deg) * Math.cos(s.lit.el * deg)) : sunDir },
         T: { value: 0 },
+        floor0: { value: -(s.under0 ?? 0) },
         top: { value: s.top },
         base: { value: s.base },
         cs: { value: lin(s.sun) },
@@ -133,13 +136,13 @@ export class StormSky {
         flash: { value: new THREE.Vector4() },
       },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-      fragmentShader: `varying vec2 vUv; uniform vec4 view, flash; uniform vec3 cs, ck, cu, cr; ${CLOUD}
+      fragmentShader: `varying vec2 vUv; uniform vec4 view, flash; uniform float floor0; uniform vec3 cs, ck, cu, cr; ${CLOUD}
         void main(){
           float az = view.x + vUv.x * view.z, el = view.y + vUv.y * view.w; vec3 r = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el));
           float t = 2.6, t1 = min(19.0, r.y > 0.001 ? (top + 0.7) / r.y : 19.0); vec3 sum = vec3(0.0); float left = 1.0;
           float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), mu = max(0.0, dot(r, sunDir)), glow = 0.9 + 0.5 * pow(mu, 6.0); t += 0.1 * jit;
           for (int i = 0; i < 110; i++) {
-            vec3 p = r * t; if (t > t1 || p.y < -0.05) break; float rain, gap, c = cloud(p, true, gap, rain), dt = c > 0.0 ? 0.085 + 0.004 * t : rain > 0.0 ? 0.2 : max(0.11, 0.8 * gap);
+            vec3 p = r * t; if (t > t1 || p.y < floor0 - 0.05) break; float rain, gap, c = cloud(p, true, gap, rain), dt = c > 0.0 ? 0.085 + 0.004 * t : rain > 0.0 ? 0.2 : max(0.11, 0.8 * gap);
             if (c > 0.004) {
               // what the sun loses on its way in
               float deep = 0.0, w = 0.13, at = 0.0, x, g; for (int j = 0; j < 5; j++) { at += w; deep += w * cloud(p + sunDir * at, j < 2, g, x); w *= 1.7; }
@@ -175,4 +178,4 @@ export class StormSky {
 }
 /** For the sky's shader: the storm laid over the colour behind it. */
 export const STORM = `uniform sampler2D storm; uniform vec4 stormView;
-vec3 stormy(vec3 r, vec3 c){ vec2 u = (vec2(atan(r.x, -r.z), asin(clamp(r.y, -1.0, 1.0))) - stormView.xy) / stormView.zw; vec4 s = texture2D(storm, u); float in1 = smoothstep(0.0, 0.03, u.x) * smoothstep(1.0, 0.97, u.x) * step(0.0, u.y) * smoothstep(1.0, 0.94, u.y); return mix(c, s.rgb + c * (1.0 - s.a), in1); }`;
+vec3 stormy(vec3 r, vec3 c){ vec2 u = vec2(mod(atan(r.x, -r.z) - stormView.x, 6.2831853), asin(clamp(r.y, -1.0, 1.0)) - stormView.y) / stormView.zw; vec4 s = texture2D(storm, u); float in1 = smoothstep(0.0, 0.03, u.x) * smoothstep(1.0, 0.97, u.x) * step(0.0, u.y) * smoothstep(1.0, 0.94, u.y); return mix(c, s.rgb + c * (1.0 - s.a), in1); }`;
