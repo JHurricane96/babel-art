@@ -16,7 +16,7 @@ import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, terrain } from "./ground";
-import { Grass, REACH, SEEDS, Wood } from "./plants";
+import { Grass, Wood } from "./plants";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -83,8 +83,10 @@ const scene = new THREE.Scene(),
   lite = matchMedia("(pointer: coarse)").matches && !Q.has("hold"),
   grass = new Grass(lite ? 0.4 : 1),
   sky = skyMesh();
-const wood = new Wood(light.casters);
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, sky);
+const wood = new Wood(light.casters),
+  /** Shrubs and rocks. */
+  low = new Wood(undefined, true);
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, sky);
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -237,6 +239,7 @@ function draw(dt: number) {
   const at = { x: eye.x, z: eye.z, yaw: eye.yaw };
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids); // (the brushes work at 1080 lines at most)
   wood.see(at, half());
+  low.see(at, half());
   grass.see(renderer, at, half(), rough());
   const f = flash(time);
   light.flash.intensity = f * 2.2;
@@ -269,15 +272,16 @@ const spec = (gi: number, x: number, z: number): GridSpec => {
     a.reduce((o, t) => (T.set(t, o), o + t.length), 0);
     return T;
   },
-  /** The trees that grow here and have not been made yet: each kind in a few shapes and three versions. */
-  grow = (T: Float32Array, got: (add: () => THREE.Mesh) => unknown) =>
-    Promise.all(Wood.kindsIn(T).filter((k) => !wood.has(k)).flatMap((k) => Array.from({ length: SEEDS * 3 }, (_, i) => ask({ type: "tree", kind: k, seed: Math.floor(i / 3), lod: i % 3 }).then((d) => got(() => wood.add(k, Math.floor(i / 3), i % 3, d.tree))))));
+  /** What stands here and has not been made yet: each kind in a few shapes and three versions. */
+  grow = (w: Wood, T: Float32Array, got: (add: () => THREE.Mesh) => unknown) =>
+    Promise.all(Wood.kindsIn(T).filter((k) => !w.has(k)).flatMap((k) => Array.from({ length: w.seeds * 3 }, (_, i) => ask({ type: "tree", kind: k, seed: Math.floor(i / 3), lod: i % 3 }).then((d) => got(() => w.add(k, Math.floor(i / 3), i % 3, d.tree))))));
 /** Put the origin at a place in the world (whole metres, and whole tiles of grass). */
 function put(x: number, z: number) {
   origin = { x: Math.round(x / 24) * 24, z: Math.round(z / 24) * 24 };
   grids.origin = origin;
   grids.place();
   wood.from(origin.x, origin.z);
+  low.from(origin.x, origin.z);
   grass.again();
   AIR.here.value.set(origin.x, 131072 - origin.z);
 }
@@ -301,6 +305,20 @@ function reorigin(far = 1200) {
 }
 const lowest = (x: number, z: number, az: number) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * 150, z + Math.cos(az) * k * 150)));
 
+/** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
+const tiny = new THREE.WebGLRenderTarget(1, 1),
+  wings = new THREE.Scene(),
+  plain = new THREE.MeshBasicMaterial();
+function ready(mesh: THREE.Mesh) {
+  renderer.compile(mesh, cam, scene);
+  const m = new THREE.Mesh(mesh.geometry, plain);
+  m.frustumCulled = false;
+  wings.add(m);
+  renderer.setRenderTarget(tiny);
+  renderer.render(wings, cam);
+  renderer.setRenderTarget(null);
+  wings.remove(m);
+}
 /** What is to be done on this side a little at a time, one a frame (a laying is some 70 of them). */
 let chores: (() => void)[] = [];
 const chore = <T,>(f: () => T) => new Promise<T>((ok, no) => chores.push(() => { try { ok(f()); } catch (e) { no(e as Error); } })),
@@ -335,16 +353,19 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     s = spec(gi, x, z),
     span = s.cell * s.n,
     inside = way.map(([a, b]) => a > s.x0 - 20 && a < s.x0 + span + 20 && b > s.z0 - 20 && b < s.z0 + span + 20),
-    trees: Float32Array[] = [];
+    trees: Float32Array[] = [],
+    lows: Float32Array[] = [];
   laying[gi] = true;
   await bands(gi, s, gi ? [] : way.slice(Math.max(0, inside.indexOf(true) - 1), inside.lastIndexOf(true) + 2), (b, r0, r1) => {
     if (my !== trip) return;
-    if (b.trees) trees.push(b.trees);
+    if (b.trees) trees.push(b.trees), lows.push(b.low);
     return Promise.all([0, 1, 2].map((k) => chore(() => grids.fill(gi, r0, r1, b, k))));
   });
   if (my !== trip) return;
-  const T = joined(trees);
-  if (!gi) await grow(T, (add) => (my === trip ? chore(() => renderer.compile(add(), cam, scene)) : 0));
+  const T = joined(trees),
+    U = joined(lows),
+    make = (add: () => THREE.Mesh) => (my === trip ? chore(() => ready(add())) : 0);
+  if (!gi) await Promise.all([grow(wood, T, make), grow(low, U, make)]);
   // the hills' shadows on it, a strip at a time (again, if the sun was moved meanwhile)
   while (sweeping >= 0 && my === trip) await chore(() => ((swept = -1), sweep())); // (the sun's own round of them is finished first)
   striping++;
@@ -354,11 +375,11 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   }
   striping--;
   if (my !== trip) return;
-  const stand = gi ? undefined : await chore(() => Wood.sorted(T));
+  const stand = gi ? undefined : [await chore(() => Wood.sorted(T)), await chore(() => Wood.sorted(U))];
   await chore(() => {
     grids.swap(gi, s);
     light.hillsIn(gi, false);
-    if (stand) wood.plant(stand);
+    if (stand) wood.plant(stand[0]), low.plant(stand[1]);
     grass.again();
     floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
     note(gi ? "middle" : "fine", performance.now() - t);
@@ -438,6 +459,7 @@ async function go(i: number) {
     my = ++trip,
     count = { left: 0, all: 0 },
     trees: Float32Array[] = [],
+    lows: Float32Array[] = [],
     build = (gi: 0 | 1 | 2, w: [number, number][]) => {
       const s = spec(gi, p.x, p.z);
       count.left += s.n / 128;
@@ -445,7 +467,7 @@ async function go(i: number) {
       return bands(gi, s, w, (b, r0, r1) => {
         if (my !== trip) return;
         say(`Building the land… ${Math.round((1 - --count.left / count.all) * 100)}%`);
-        if (b.trees) trees.push(b.trees);
+        if (b.trees) trees.push(b.trees), lows.push(b.low);
         grids.fill(gi, r0, r1, b);
       }).then(() => my === trip && grids.swap(gi, s));
     };
@@ -466,10 +488,13 @@ async function go(i: number) {
   await Promise.all([...rest, my === trip && build(0, way)]);
   if (my !== trip) return;
   far = true;
-  const T = joined(trees);
-  await grow(T, (add) => my === trip && add());
+  const T = joined(trees),
+    U = joined(lows),
+    make = (add: () => THREE.Mesh) => my === trip && ready(add());
+  await Promise.all([grow(wood, T, make), grow(low, U, make)]);
   if (my !== trip) return;
   wood.plant(Wood.sorted(T));
+  low.plant(Wood.sorted(U));
   put(p.x, p.z);
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw: p.az, pitch: -0.03 });
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
@@ -724,9 +749,10 @@ start().catch(fail);
     Q.set("w", String(w)), Q.set("h", String(h));
     resize();
   },
-  stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, patches: land.tell, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
+  stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
   renderer,
   wood: () => wood,
+  low: () => low,
   parts: { light, land, grass, grids, sky, cam },
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,
@@ -754,7 +780,6 @@ start().catch(fail);
   moment: () => ({ hour: moment.hour, look: moment.look.name, storm: moment.storm, sun: sunAlong(day()) }),
   /** What is in front of us, as the survey has it. */
   view: () => view(eye.x + origin.x, eye.z + origin.z, eye.yaw),
-  reach: REACH,
   origin: () => origin,
   info: () => {
     const gl = renderer.getContext(),

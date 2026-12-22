@@ -135,12 +135,12 @@ try {
         if (pops) {
           P.settle();
           P.draw(0);
-          P.wood().held = true;
+          P.wood().held = P.low().held = true;
           const from = P.where().along;
           while (P.where().along < from + 7.5) P.step(1 / 30), P.pose(1 / 30);
           for (let k = 0; k < 4; k++) P.draw(0);
           const a = shot().slice(), d0 = P.wood().drawn.slice(), was = c.toDataURL();
-          P.wood().held = false;
+          P.wood().held = P.low().held = false;
           P.draw(0); P.draw(0); P.draw(0);
           const b = shot(), W = t.width, B = 8, m = new Map();
           let sum = 0, big = 0;
@@ -167,7 +167,7 @@ try {
       const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), all = [];
       t.width = 120; t.height = 68;
       const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { g.drawImage(c, 0, 0, 120, 68); return g.getImageData(0, 0, 120, 68).data.slice(); };
-      P.wood().group.visible = P.parts.grass.group.visible = false;
+      P.wood().group.visible = P.low().group.visible = P.parts.grass.group.visible = false;
       P.say(from);
       P.set({});
       for (let k = 0; k < 40; k++) P.step(1 / 30);
@@ -193,7 +193,7 @@ try {
       t.width = c.width; t.height = c.height;
       const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { for (let k = 0; k < 3; k++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, t.width, t.height).data; };
       P.walk(true, 6);
-      P.wood().group.visible = P.parts.grass.group.visible = false;
+      P.wood().group.visible = P.low().group.visible = P.parts.grass.group.visible = false;
       for (let i = 0; i < n; i++) {
         const to = P.where().along + every;
         while (P.where().along < to) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
