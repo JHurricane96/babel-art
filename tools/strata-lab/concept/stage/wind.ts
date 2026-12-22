@@ -42,8 +42,19 @@ float gustAt(vec2 p, float t) {
   float front = vn3(vec3((q.x - t * 15.0) / 21.0, q.y / 52.0, t * 0.06 + 3.0)), mid = vn3(vec3((q.x - t * 11.0) / 7.0, q.y / 13.0, t * 0.15 + 9.0)), rip = vn3(vec3((q.x - t * 7.5) / 2.1, q.y / 3.4, t * 0.3 + 14.0));
   return gust * (0.12 + 0.82 * smoothstep(0.24, 0.78, front) * (0.62 + 0.55 * mid) + 0.2 * (rip - 0.35));
 }`;
-export const SWAY = `attribute float wind; ${GUST}
+export const SWAY = `attribute float wind; attribute vec4 tree; ${GUST}
+/** A whole tree (tree: its foot's x and z, its height, how high its foot stands; no height, no tree): the trunk leans with the
+ * gusts that reach it and swings back in its own time, the slower the taller; its limbs dip and rise, the outer ends most, each
+ * side of it on its own; the leaves shiver (their own weights, below). */
+vec3 leaning(vec3 p, float t) {
+  float H = tree.z, h = clamp((p.y - tree.w) / H, 0.0, 1.25), id = fract(sin(dot(tree.xy, vec2(12.9898, 78.233))) * 437.585), pace = 6.2832 / (1.5 + 0.095 * H), g = 0.6 * gustAt(tree.xy, t - 0.35) + 0.4 * gustAt(tree.xy, t - 1.1), top = 0.055 * H * pow(h, 1.7);
+  vec2 side = vec2(-blow.y, blow.x), d = p.xz - tree.xy; float swing = sin(pace * t + id * 6.2832), r = length(d), a = r > 0.01 ? atan(d.y, d.x) : 0.0;
+  vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.8 + 0.3 * swing) + 0.09 * gust * swing) + side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
+  float dip = 0.042 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * a + id * 6.0) + 0.1 * p.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(a + id * 9.0));
+  return o;
+}
 vec3 sway(vec3 p, float t) {
+  if (gust > 0.0 && tree.z > 0.0) { float s = 0.0; vec3 o = leaning(p, t); if (wind > 0.0) { float g = gustAt(p.xz, t); o += wind * (0.12 * gust + 0.55 * g) * vec3(sin(t * 5.3 + p.x * 1.9 + p.y * 1.1), 0.8 * sin(t * 4.7 + p.z * 2.1 + p.x), sin(t * 6.1 + p.z * 1.7 - p.y * 1.3)); } return o + s; }
   if (gust <= 0.0 || wind <= 0.0) return vec3(0.0);
   float a = dot(p.xz, blow), g = 0.55 + 0.30 * sin(a * 0.11 - t * 0.9) + 0.15 * sin(a * 0.31 - t * 1.7 + 2.0);
   float s = g * (0.55 + 0.45 * sin(t * 1.9 + a * 0.45 + p.y * 0.25));

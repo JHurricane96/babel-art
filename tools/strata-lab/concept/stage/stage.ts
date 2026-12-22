@@ -26,6 +26,8 @@ export interface Put {
   shadow?: boolean;
   /** How much further than usual the wind bends it (1). */
   sway?: number;
+  /** It is a tree: all of it sways from its foot (wind.ts, `leaning`), and its bark has ridges and moss (how much, 0 to 1). */
+  tree?: { moss?: number };
 }
 /** Colours are sRGB everywhere: "#rrggbb", or three numbers 0 to 1. Metres; y up. */
 export interface Stage {
@@ -54,7 +56,8 @@ export interface Stage {
   fills?: { az: number; el: number; color: string; power: number }[];
   /** Water wherever the ground is below `level`. */
   water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Whitecaps, 0 to 1. */ caps?: number; /** More than 1: a finer mesh near the camera, for a sea to the horizon (2 to 3). */ grade?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number;
-    /** It runs: metres a second along x and z, and how broken with foam it is at a place (0 to 1). */ river?: { v: [number, number]; white?: (x: number, z: number) => number } };
+    /** It runs: metres a second along x and z, and how broken with foam it is at a place (0 to 1). */ river?: { v: [number, number]; white?: (x: number, z: number) => number };
+    /** A pool or a lake is never quite still: how much the wind ruffles it (1: it follows the gusts), and how many rings spread on it (0 to 1). */ breeze?: number; rings?: number };
   ground: { /** How much grass far off lightens where a gust lays it over (0; about 0.5). */ sheen?: number; y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
     /** Where the land needs a finer mesh (cliffs far off): from, to, metres from the camera, and the step. */
     fine?: [number, number, number];
@@ -85,7 +88,7 @@ export const lin = (c: V3 | string) => {
   return new THREE.Color(lin1(r), lin1(g), lin1(b));
 };
 
-type Part = { pos: Float32Array; nor: Float32Array; col: Float32Array; open: Float32Array; wind: Float32Array; idx: Uint32Array };
+type Part = { pos: Float32Array; nor: Float32Array; col: Float32Array; open: Float32Array; wind: Float32Array; tree?: [number, number, number, number]; idx: Uint32Array };
 /** A model with a stride (or a wingbeat: `phase`, 0 to 1) in the pose it has at any moment, on a curve through
  * the four nearest of `POSES` made once: making it anew for every frame takes longer than drawing the frame. */
 const POSES = 16,
@@ -148,6 +151,9 @@ export class Cast {
     const nm = new THREE.Matrix3().getNormalMatrix(m).elements,
       e4 = m.elements,
       t = rgb(p.tint ?? "#ffffff");
+    // (a tree's height, in whole metres: how mossy it is goes along as the part after the point)
+    let high = 0;
+    if (p.tree) for (const d of Array.isArray(data) ? data : [data]) for (let i = 1; i < d.positions.length; i += 3) high = Math.max(high, Math.ceil(d.positions[i] * s[1]));
     for (const d of Array.isArray(data) ? data : [data]) {
       const n = d.positions.length / 3;
       if (!n) continue;
@@ -199,7 +205,7 @@ export class Cast {
       const key = `${d.kind ?? "solid"}|${p.tag ?? ""}|${p.shadow === false ? "n" : ""}`;
       let list = this.parts.get(key);
       if (!list) this.parts.set(key, (list = []));
-      list.push({ pos, nor, col, open: o ? Float32Array.from(o) : new Float32Array(n).fill(1), wind, idx });
+      list.push({ pos, nor, col, open: o ? Float32Array.from(o) : new Float32Array(n).fill(1), wind, idx, tree: high ? [e4[12], e4[14], high + 0.45 * Math.min(0.99, Math.max(0, p.tree?.moss ?? 0.5)), e4[13]] : undefined });
       this.tris += idx.length / 3;
     }
   }
@@ -213,6 +219,7 @@ function merged(parts: Part[]) {
     col = new Float32Array(nv * 3),
     open = new Float32Array(nv),
     wind = new Float32Array(nv),
+    tree = parts.some((p) => p.tree) ? new Float32Array(nv * 4) : undefined,
     idx = new Uint32Array(ni);
   let v = 0,
     i = 0;
@@ -222,6 +229,7 @@ function merged(parts: Part[]) {
     col.set(p.col, v * 3);
     open.set(p.open, v);
     wind.set(p.wind, v);
+    if (tree && p.tree) for (let k = 0; k < p.wind.length; k++) tree.set(p.tree, (v + k) * 4);
     for (let k = 0; k < p.idx.length; k++) idx[i + k] = p.idx[k] + v;
     v += p.pos.length / 3;
     i += p.idx.length;
@@ -232,6 +240,7 @@ function merged(parts: Part[]) {
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.setAttribute("open", new THREE.BufferAttribute(open, 1));
   g.setAttribute("wind", new THREE.BufferAttribute(wind, 1));
+  if (tree) g.setAttribute("tree", new THREE.BufferAttribute(tree, 4));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   return g;
 }
@@ -288,6 +297,21 @@ export function leafMaterial(open?: string) {
     f = swap(f, "#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= mix(0.3, 1.0, vOpen);");
     sh.fragmentShader = "varying float vOpen;\n" + f;
     sh.vertexShader = `${open ? "" : "attribute float open;"} varying float vOpen;\n` + swap(sh.vertexShader, "#include <project_vertex>", `#include <project_vertex>\nvOpen = ${open ?? "open"};`);
+  };
+  return m;
+}
+/** Bark: the model's own colour, and on a tree (`Put.tree`) ridges that run up it, lichen, and moss at its foot and on what faces up. */
+function barkMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = "varying vec3 vBark, vBarkN; varying vec4 vTree;\n" + swap(sh.vertexShader, "#include <begin_vertex>", "#include <begin_vertex>\nvBark = position; vBarkN = normal; vTree = tree;");
+    sh.fragmentShader = "varying vec3 vBark, vBarkN; varying vec4 vTree;\n" + swap(sh.fragmentShader, "#include <color_fragment>", `#include <color_fragment>
+      if (vTree.z > 0.0) { vec3 q = vBark, n = normalize(vBarkN); float h = q.y - vTree.w, moss = fract(vTree.z) / 0.45, wob = 1.2 * vn3(vec3(q.xz * 1.3, q.y * 0.7));
+        float ridge = abs(vn3(vec3(q.xz * 7.0 + wob, q.y * 0.9)) - 0.5) * 2.0, fine = abs(vn3(vec3(q.xz * 17.0 + wob, q.y * 2.3 + 5.0)) - 0.5) * 2.0, patch1 = vn3(q * vec3(1.7, 0.8, 1.7) + 9.0);
+        diffuseColor.rgb *= mix(0.42, 1.22, smoothstep(0.04, 0.5, 0.65 * ridge + 0.35 * fine)) * (0.8 + 0.4 * patch1);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.39, 0.33), 0.5 * smoothstep(0.66, 0.78, vn3(q * vec3(3.1, 2.2, 3.1) + 21.0)));
+        float green = moss * smoothstep(0.35, 0.75, 0.62 * exp(-max(h, 0.0) / 1.9) + 0.5 * max(n.y, 0.0) + 0.35 * max(0.0, -n.z) + 0.55 * (vn3(q * vec3(2.3, 1.6, 2.3) + 3.0) - 0.4));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.155, 0.045) * (0.6 + 0.9 * vn3(q * 9.0)), 0.88 * green); }`);
   };
   return m;
 }
@@ -475,26 +499,32 @@ function waterMesh(s: Stage, refl: THREE.Texture, reflM: THREE.Matrix4, sunDir: 
         if (caps > 0.0) { vec2 w = vec2(q.x * 0.55 + q.y * 0.83, q.x * 0.83 - q.y * 0.55); float k = smoothstep(0.8 - 0.12 * caps, 0.86, vn(w * vec2(0.5, 0.17)) * 0.6 + 0.4 * vn(w * vec2(1.3, 0.5) + 9.0)) * smoothstep(0.42, 0.62, vn(w * vec2(5.0, 2.2))); c = mix(c, fc, k * 0.85 * smoothstep(0.8, 2.5, vd) * smoothstep(22.0, 60.0, L)); }
         gl_FragColor = vec4(c, clamp(max(smoothstep(0.0, 0.5, vd) * 0.6 + 0.4, fr), 0.0, 1.0)); }`,
   });
-  if (wa.river) running(m, s, wa.river.v);
+  const alive = !!(wa.river || wa.breeze || wa.rings);
+  if (alive) running(m, s, wa.river?.v ?? [0, 0]);
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   // (the water on the picture is not the water that was there a frame ago: brushes and steadying go along with it)
-  if (wa.river) mesh.userData.moves = moves(`${GUST} void at(bool was, out vec3 p, out vec3 a){ vec3 v = vec3(${wa.river.v[0].toFixed(3)}, 0.0, ${wa.river.v[1].toFixed(3)}); a = position - v * windT; p = was ? position - v * (windT - wasT) : position; }`, AIR);
+  if (wa.river && Math.hypot(...wa.river.v) > 0.2) mesh.userData.moves = moves(`${GUST} void at(bool was, out vec3 p, out vec3 a){ vec3 v = vec3(${wa.river.v[0].toFixed(3)}, 0.0, ${wa.river.v[1].toFixed(3)}); a = position - v * windT; p = was ? position - v * (windT - wasT) : position; }`, AIR);
   return mesh;
 }
 /** Water that runs: its waves and foam go with it, the sun that reaches it lights it. */
 function running(m: THREE.ShaderMaterial, s: Stage, v: [number, number]) {
-  const sp = Math.hypot(...v),
+  const sp = Math.hypot(...v) || 1,
     amb = lin(s.ambient.sky).multiplyScalar(s.ambient.power / Math.PI),
     sun = lin(s.sun.color).multiplyScalar((s.sun.power * Math.sin(s.sun.el * deg)) / Math.PI);
-  Object.assign(m.uniforms, AIR, GATES, { run: { value: new THREE.Vector4(v[0] / sp, v[1] / sp, sp, 0) }, amb: { value: amb }, sunL: { value: sun }, sh: { value: lin(s.water!.shallow) }, de: { value: lin(s.water!.deep) } });
+  Object.assign(m.uniforms, AIR, GATES, { breeze: { value: s.water!.breeze ?? 0 }, rings: { value: s.water!.rings ?? 0 }, run: { value: new THREE.Vector4(v[0] / sp || 1, v[1] / sp, Math.hypot(...v), 0) }, amb: { value: amb }, sunL: { value: sun }, sh: { value: lin(s.water!.shallow) }, de: { value: lin(s.water!.deep) } });
   m.vertexShader = "attribute float dep, white; varying float vd, vw; varying vec3 vP; void main(){ vd = dep; vw = white; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
-  m.fragmentShader = `uniform sampler2D refl; uniform mat4 rm; uniform vec3 sh, de, eye, sd, sc, amb, sunL; uniform vec4 run; uniform float rip, foam, windT; varying float vd, vw; varying vec3 vP; ${NOISE} ${GATE}
+  m.fragmentShader = `uniform sampler2D refl; uniform mat4 rm; uniform vec3 sh, de, eye, sd, sc, amb, sunL; uniform vec4 run; uniform float rip, foam, breeze, rings; varying float vd, vw; varying vec3 vP; ${GUST} ${NOISE} ${GATE}
+    // wavelets the wind drives, long ones and short, each a little aslant, and none as straight as a line: their slope
+    vec2 ruffled(vec2 p, float g){ vec2 s = vec2(0.0); float k = 1.7, a = 0.085; for (int i = 0; i < 6; i++) { float f = float(i), an = 1.1 * sin(f * 2.4 + 0.6); vec2 d = mat2(cos(an), sin(an), -sin(an), cos(an)) * blow; float ph = dot(d, p) * k - sqrt(9.8 * k) * 0.62 * windT + 5.0 * vn3(vec3(p * 0.42 * (1.0 + 0.4 * f), f * 3.0 + windT * 0.13)); s += d * cos(ph) * a * mix(0.35, 1.0, clamp(g * 1.4 - 0.12 * f, 0.0, 1.0)); k *= 1.72; a *= 0.86; } return s; }
+    // rings, where something small touched it: one now and then in every square, wider and fainter
+    vec2 ringed(vec2 p){ vec2 s = vec2(0.0), c0 = floor(p / 2.2); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = c0 + vec2(float(i), float(j)); float id = h21(c + 3.7), u = windT / (4.2 + 2.0 * id) + id * 9.0, n = floor(u), f = u - n; if (h21(c + n * 1.37 + 11.0) > rings) continue; vec2 d = p - (c + 0.2 + 0.6 * vec2(h21(c + n * 2.1), h21(c + n * 3.3 + 5.0))) * 2.2; float r = length(d), w = r - 1.9 * f; s += d / max(r, 0.02) * sin(w * 17.0) * exp(-w * w * 22.0) * (1.0 - f) * (1.0 - f) * 0.5; } return s; }
     // along the run and across it, carried by it
     vec2 on(vec2 p, float pace){ vec2 q = p - run.xy * run.z * pace * windT; return vec2(dot(q, run.xy), dot(q, vec2(-run.y, run.x))); }
     float wave(vec2 p){ vec2 a = on(p, 1.0), b = on(p, 0.45), c = on(p, 0.12); return 0.5 * vn(a * vec2(0.55, 1.5)) + 0.32 * vn(b * vec2(1.5, 2.9) + 7.0) + 0.3 * vw * vn(c * vec2(1.1, 0.8) + 19.0) + 0.16 * vn(a * vec2(3.2, 6.5) + 3.0); }
     void main(){ if (vd < 0.0) discard; vec3 v = vP - eye; float L = length(v); v /= L; float fade = 1.0 / (1.0 + L * 0.025), e = 0.05 + 0.004 * L;
       float w0 = wave(vP.xz); vec2 g = vec2(wave(vP.xz + vec2(e, 0.0)) - w0, wave(vP.xz + vec2(0.0, e)) - w0) / e * rip * (0.45 + 1.2 * vw);
+      if (breeze > 0.0) { float gu = gustAt(vP.xz, windT); vec2 r = ruffled(vP.xz, gu) * breeze * (0.45 + 1.5 * gu); g += r * 2.2; w0 += 0.9 * dot(r, blow); } if (rings > 0.0) { vec2 r = ringed(vP.xz); g += r * 1.6; w0 += 0.5 * r.x; }
       vec4 p = rm * vec4(vP, 1.0); vec2 uv = p.xy / p.w * 0.5 + 0.5 + clamp(g, -1.5, 1.5) * vec2(0.035, 0.09) * (0.35 + fade);
       vec3 R = vec3(0.0); for (int i = -2; i <= 2; i++) R += 0.2 * texture2D(refl, clamp(uv + vec2(0.0, 0.012 * float(i) * (0.4 + fade)) * (0.6 + 0.8 * w0), 0.001, 0.999)).rgb; vec3 n = normalize(vec3(-g.x * 0.6, 1.0, -g.y * 0.6)); float fr = 0.05 + 0.8 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 4.0);
       float lit = gateAt(vP); vec3 light = amb + sunL * lit;
@@ -591,7 +621,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   if (still) s.moving?.(cast, 0);
   const mats: Record<(typeof KINDS)[number], THREE.Material> = {
       solid: bend(lit(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))),
-      bark: bend(lit(new THREE.MeshLambertMaterial({ vertexColors: true }))),
+      bark: bend(lit(barkMaterial())),
       foliage: bend(lit(leafMaterial())),
       emissive: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(5, 5, 5) }),
       water: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
@@ -610,7 +640,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
         mesh.receiveShadow = kind !== "emissive";
         mesh.frustumCulled = false;
         if (dark) mesh.customDepthMaterial = dark;
-        if (parts.some((p) => p.wind.some((v) => v > 0))) mesh.userData.moves = swayed;
+        if (parts.some((p) => p.tree || p.wind.some((v) => v > 0))) mesh.userData.moves = swayed;
         world.add(mesh);
         made.push(mesh);
         if (kind === "beam") mesh.renderOrder = 5;

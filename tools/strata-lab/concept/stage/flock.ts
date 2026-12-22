@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { clamp, lerp, rng, type V3 } from "../models/mesh";
 import { EYE, flowing, type Live } from "./flow";
+import { blade } from "./leaves";
 import { lin } from "./stage";
 
 /** A smooth way through the air: `w` how wide the flock is there (m). */
@@ -82,9 +83,7 @@ export function flock(o: { way: ReturnType<typeof along>; n: number; span: numbe
 /** Leaves on the ground that a passing flock lifts: each goes up at its moment, along with it or round a middle, and flutters down. */
 export function lifted(o: { leaves: { at: V3; t: number; go: V3; high: number; far: number; round?: [number, number]; turns?: number; c: V3 }[]; size: number; floor: number }): Live {
   const g = new THREE.InstancedBufferGeometry(), R = rng(31), L = o.leaves;
-  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, -0.2, 0, 0.55, 1, 0, 0, -0.2, 0, -0.55], 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
-  g.setIndex([0, 1, 2, 0, 2, 3]);
+  blade(g);
   const put = (name: string, k: number, f: (l: (typeof L)[0]) => number[]) => g.setAttribute(name, new THREE.InstancedBufferAttribute(Float32Array.from(L.flatMap(f)), k));
   put("from", 4, (l) => [...l.at, l.t]);
   put("go", 4, (l) => [l.go[0], l.go[2], l.high, l.far]);
@@ -102,8 +101,8 @@ export function lifted(o: { leaves: { at: V3; t: number; go: V3; high: number; f
         if (ring.z != 0.0) { vec2 d = from.xz - ring.xy; float t = ring.z * 6.2832 * (1.0 - exp(-0.55 * age)), r = 1.0 + 0.25 * on; p.xz = ring.xy + mat2(cos(t), sin(t), -sin(t), cos(t)) * d * r; } else p.xz += go.xy * go.w * on;
         p.y += h; p += air * vec3(0.35 * sin(T * 2.1 + id) + 0.1 * sin(T * 5.3 + id * 2.0), 0.12 * sin(T * 3.3 + id * 3.0), 0.35 * cos(T * 1.8 + id * 1.7)); return p; }`,
     pose: `vec3 c = leafAt(T); float age = max(0.0, T - from.w), id = ring.w * 40.0, live = smoothstep(0.02, 0.4, c.y - from.y), t = id * 3.0 + live * (T * (3.0 + 4.0 * ring.w)), s = ${o.size.toFixed(3)} * (0.7 + 0.7 * ring.w) * smoothstep(1.6, 4.5, distance(c, eyeAt));
-      vec3 l = normalize(vec3(cos(id), 0.9 * live * sin(t), sin(id))), m = normalize(cross(l, vec3(0.2 * live * cos(t * 0.7), 1.0, 0.3 * live * sin(t * 1.1)))); p = c + (l * position.x + m * position.z) * s; n = normalize(vec3(0.0, 1.0, 0.0) + 0.4 * live * cross(m, l)); p.y += 0.02; a = position + id;`,
-    tint: "vColor.rgb = hue * (0.8 + 0.4 * ring.w);",
+      vec3 l = normalize(vec3(cos(id), 0.9 * live * sin(t), sin(id))), m = normalize(cross(l, vec3(0.2 * live * cos(t * 0.7), 1.0, 0.3 * live * sin(t * 1.1)))); p = c + (l * position.x + m * position.z + cross(m, l) * position.y) * s; n = normalize(vec3(0.0, 1.0, 0.0) + 0.4 * live * cross(m, l)); p.y += 0.02; a = position + id;`,
+    tint: "vColor.rgb = color * hue * (0.8 + 0.4 * ring.w);",
   });
   return { meshes: [mesh] };
 }
