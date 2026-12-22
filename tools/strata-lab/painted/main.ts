@@ -13,11 +13,10 @@ import { type LandData, setLand, worldSize } from "../vista/land";
 import { EYE } from "../concept/stage/flow";
 import { FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
-import { Develop, Light, WEATHER, lit, skyMesh, SKY, SKYAT } from "./air";
+import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
+import { type Moment, clock, daylight } from "./day";
 import { Grids, terrain } from "./ground";
 import { Grass, REACH, SEEDS, Wood } from "./plants";
-import { TREE_KINDS } from "../vista/common";
-import { PAINTED } from "../concept/models/painted-kinds";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -90,7 +89,8 @@ scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.targ
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
   here = 0,
-  weather: keyof typeof WEATHER = "storm",
+  /** The light: as the hour of the walk has it ("day"), or one held still. */
+  weather = "day",
   smear = 1,
   /** The lowest land in the middle distance, where the air lies thickest; and what it is on its way to. */
   floor = 0,
@@ -120,7 +120,7 @@ function resize() {
   cam.updateProjectionMatrix();
   dev?.dispose();
   dev = new Develop(w, h, cam);
-  dev.set(WEATHER[weather], floor);
+  dev.set(moment.look, floor);
   style = new Styler("paint", w, h, 0.75, smear);
 }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
@@ -142,34 +142,64 @@ function sunny(p: { x: number; z: number; az: number }, a: number, up: number) {
 let opened = 1,
   ahead = 1;
 /** Where the sun stands for a view, as a painter would have it: off to one side and behind us, where it lights the most of
- * what lies in front. Hills to that side may be in its way, so each side is tried against the land. */
-function sunFor(w: (typeof WEATHER)["storm"]) {
-  const p = { x: eye.x + origin.x, z: eye.z + origin.z, az: skyAz },
-    az = p.az / deg;
-  let best = { off: w.sun.off, el: w.sun.el, s: -9, lit: 1 };
+ * what lies in front. Hills to that side may be in its way, so each side is tried against the land. (Degrees from north.) */
+function sunFor(p: { x: number; z: number; az: number }, el: number) {
+  const az = p.az / deg;
+  let best = { az: az + 216, el, s: -9 };
   for (const off of [216, 232, 144, 128, 200, 160, 250, 110])
-    for (const el of [w.sun.el, w.sun.el + 9, w.sun.el + 20]) {
-      const l = sunny(p, (az + off) * deg, Math.tan(el * deg)),
-        s = l - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.009 * (el - w.sun.el);
-      if (s > best.s) best = { off, el, s, lit: l };
+    for (const up of [el, el + 6, el + 14, el + 24]) {
+      const s = sunny(p, (az + off) * deg, Math.tan(up * deg)) - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.011 * (up - el);
+      if (s > best.s) best = { az: az + off, el: up, s };
     }
   return best;
 }
-let suns = 0;
+/** The day's light, and where the sun stands at each of its places; between them it goes over from one to the next. */
+let light1: ReturnType<typeof daylight>,
+  suns: { at: number; az: number; el: number }[] = [],
+  moment: Moment,
+  /** How often the light has been set anew at once. */
+  resets = 0;
+const DAY = () => (places[places.length - 1]?.at ?? 1) + 2000,
+  sunAlong = (at: number) => {
+    let i = 0;
+    while (i < suns.length - 1 && suns[i + 1].at < at) i++;
+    const a = suns[i],
+      b = suns[Math.min(i + 1, suns.length - 1)],
+      t = b.at > a.at ? Math.min(1, Math.max(0, (at - a.at) / (b.at - a.at))) : 0,
+      k = t * t * (3 - 2 * t);
+    return { az: a.az + (turn((b.az - a.az) * deg) / deg) * k, el: a.el + (b.el - a.el) * k };
+  };
+/** What the light is now, and set it. */
+function shine() {
+  const at = day();
+  moment = weather === "day" ? light1.at(at / DAY()) : light1.fixed(weather);
+  // (a held light stands where it suits the place it was held at)
+  light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
+  light.open(opened);
+}
+let held = { az: 0, el: 20 };
+/** Set it all at once: we are somewhere else, or it was asked for. */
 function dress() {
+  resets++;
   skyAz = eye.yaw;
-  suns++;
-  const s = sunFor(WEATHER[weather]);
-  opened = ahead = s.lit;
-  light.set(WEATHER[weather], skyAz / deg, s, { x: eye.x, z: eye.z });
-  dev?.set(WEATHER[weather], floor);
+  const here1 = { x: eye.x + origin.x, z: eye.z + origin.z, az: skyAz };
+  suns = places.map((p) => ({ at: p.at, ...sunFor(p, light1.at(p.at / DAY()).look.sun.el) }));
+  if (weather !== "day") held = sunFor(here1, light1.fixed(weather).look.sun.el);
+  light.begin(skyAz, { x: eye.x, z: eye.z }, light1.fixed("storm").look.storm);
+  shine();
+  opened = ahead = sunny(here1, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
+  light.open(opened);
+  light.hills();
+  light.storm?.draw(renderer, time, 0, stormAt());
+  dev?.set(moment.look, floor);
   renderer.shadowMap.needsUpdate = true;
+  if (named >= 0) label(-1, day());
 }
 const half = () => Math.atan(Math.tan((cam.fov * deg) / 2) * cam.aspect);
 
 /** Lightning: when, in a storm; each stroke flares, dies and flares again. */
 const flash = (t: number) => {
-  if (!light.storm) return 0;
+  if (!light.storm || moment.storm < 0.5) return 0;
   let k = 0;
   for (const [every, at] of [[17, 4.4], [23, 13.3], [31, 21]]) {
     const u = ((t - at) % every + every) % every;
@@ -205,12 +235,12 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   const at = { x: eye.x, z: eye.z, yaw: eye.yaw };
-  land.aim(at, half(), 5.5 / (size.h * 1.2), grids.wet);
+  land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids); // (the brushes work at 1080 lines at most)
   wood.see(at, half());
   grass.see(renderer, at, half(), rough());
   const f = flash(time);
   light.flash.intensity = f * 2.2;
-  if (light.storm && (f > 0.02 || frames % 3 === 1)) light.storm.draw(renderer, time, f, stormAt());
+  if (light.storm && moment.storm > 0 && (f > 0.02 || frames % 3 === 1)) light.storm.draw(renderer, time, f, stormAt());
   light.follow(cam.position, fwd.setY(0).normalize(), true);
   renderer.shadowMap.needsUpdate = true;
   dev!.run(renderer, scene, cam);
@@ -251,6 +281,8 @@ function put(x: number, z: number) {
   grass.again();
   AIR.here.value.set(origin.x, 131072 - origin.z);
 }
+// What moves is pulled out of shape by its speed, and its pulled ends run into wet paint (the owner's choice, 2026-12-22: "the 'wet' variants").
+AIR.deform.value = 0.85;
 /** The card counts in small numbers, finest near 0: as the walk goes on, the origin is brought along. Nothing on the screen moves. */
 function reorigin(far = 1200) {
   if (Math.max(Math.abs(eye.x), Math.abs(eye.z)) < far) return false;
@@ -277,6 +309,23 @@ const chore = <T,>(f: () => T) => new Promise<T>((ok, no) => chores.push(() => {
 let ticks = 0;
 const note = (what: string, ms = 0) => notes.push({ frame: ticks, what, ms }) > 400 && notes.shift();
 
+/** Layings at work on their shadows; and the sun's own round of them, strip by strip over both grids, while it moves (-1: none under way). */
+let striping = 0,
+  sweeping = -1,
+  swept = -1;
+function sweep() {
+  if (swept === frames) return; // (nothing drawn since: a check is walking on)
+  swept = frames;
+  if (sweeping < 0) {
+    if (striping || laying[0] || laying[1] || light.marched.angleTo(light.dir) < 0.0012) return;
+    light.marched.copy(light.dir);
+    sweeping = 0;
+  }
+  const gi = sweeping < STRIPS ? 1 : 0;
+  light.hillsOf(gi, null, sweeping % STRIPS, STRIPS, light.marched);
+  if (++sweeping % STRIPS === 0) light.hillsIn(gi, true);
+  if (sweeping === 2 * STRIPS) sweeping = -1;
+}
 const STRIPS = 16,
   laying: [boolean, boolean] = [false, false];
 /** Lay a grid anew round a place, behind what is being drawn, and change over to it. */
@@ -297,15 +346,18 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   const T = joined(trees);
   if (!gi) await grow(T, (add) => (my === trip ? chore(() => renderer.compile(add(), cam, scene)) : 0));
   // the hills' shadows on it, a strip at a time (again, if the sun was moved meanwhile)
-  for (let k = 0, sun = suns; k < STRIPS && my === trip; k++) {
-    if (sun !== suns) (sun = suns), (k = 0);
+  while (sweeping >= 0 && my === trip) await chore(() => ((swept = -1), sweep())); // (the sun's own round of them is finished first)
+  striping++;
+  for (let k = 0, sun = resets; k < STRIPS && my === trip; k++) {
+    if (sun !== resets) (sun = resets), (k = 0);
     await chore(() => light.hillsOf(gi, { tex: grids.back(gi).tex, at: grids.at(s) }, k, STRIPS));
   }
+  striping--;
   if (my !== trip) return;
   const stand = gi ? undefined : await chore(() => Wood.sorted(T));
   await chore(() => {
     grids.swap(gi, s);
-    light.hillsIn(gi);
+    light.hillsIn(gi, false);
     if (stand) wood.plant(stand);
     grass.again();
     floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
@@ -348,10 +400,12 @@ let coarse: { pts: [number, number][]; at: number[] } = { pts: [], at: [] },
   pace = 6,
   /** How fast we are going (m/s). */
   going = 0;
+let said: number | undefined;
 const wayEnd = () => wayAt[wayAt.length - 1],
   dayEnd = () => coarse.at[coarse.at.length - 1],
-  /** Metres along the day's walk. */
+  /** Metres along the day's walk. (A check may say it is elsewhere, for the light.) */
   day = () => {
+    if (said !== undefined) return said;
     let i = knots.length - 1;
     while (i > 0 && knots[i - 1][0] > along) i--;
     const [a1, d1] = knots[i],
@@ -398,6 +452,8 @@ async function go(i: number) {
   here = i;
   chores = [];
   laying[0] = laying[1] = false;
+  striping = 0;
+  sweeping = -1;
   along = going = 0;
   way = [[p.x, p.z]];
   wayAt = [0];
@@ -432,7 +488,7 @@ async function go(i: number) {
 let named = -1;
 function label(biome: number, at: number) {
   if (biome >= 0 && biome !== 255) named = biome;
-  $("place").textContent = `${BIOMES[named].name}, ${(at / 1000).toFixed(1)} km`;
+  $("place").textContent = `${BIOMES[named].name}, ${(at / 1000).toFixed(1)} km${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
 }
 
 // ---- Walking --------------------------------------------------------------------------------------------------
@@ -476,12 +532,19 @@ function advance(dt: number) {
   eye.pitch = Math.max(-0.7, Math.min(0.7, gaze.pitch + aside.pitch));
   if (dt && Math.hypot(eye.x - x0, eye.z - z0) > 0) {
     light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
+    shine();
     if (ticks % 12 === 0) ahead = sunny({ x: eye.x + origin.x, z: eye.z + origin.z, az: eye.yaw }, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
     light.open((opened += (ahead - opened) * (1 - Math.exp(-dt / 4))));
-    if (Math.abs(floorTo - floor) > 0.5) dev?.set(WEATHER[weather], (floor += (floorTo - floor) * (1 - Math.exp(-dt / 15))));
+    if (Math.abs(floorTo - floor) > 0.5) floor += (floorTo - floor) * (1 - Math.exp(-dt / 15));
+    dev?.set(moment.look, floor);
   }
+  light.turn(dt / 0.9);
   stream();
-  if (!reorigin()) chores.shift()?.();
+  if (!reorigin()) {
+    const c = chores.shift();
+    if (c) c();
+    if (sweeping >= 0 || !c) sweep();
+  }
   if (way.length > 1 && !finding && wayEnd() - along < 6000 && cursor < dayEnd() - 1) void find(along + 9000).catch(fail);
   if (ticks % 30 === 0 && way.length > 1) {
     label(grids.kind(eye.x + origin.x, eye.z + origin.z), day());
@@ -549,6 +612,8 @@ async function start() {
   say("Finding places…");
   const found = await ask({ type: "places", land: L, km: 40 });
   places = found.spots;
+  light1 = daylight(SEED);
+  moment = light1.fixed("noon");
   grids.rock(L.rock, L.n, L.cell);
   mark("places");
   if (!places.length) throw new Error("today's walk has no view");
@@ -603,7 +668,7 @@ press("walk", () => ((walkOn = !walkOn), shown()));
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-pace]"))) b.onclick = () => ((pace = Number(b.dataset.pace)), shown());
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-weather]")))
   b.onclick = () => {
-    weather = b.dataset.weather as typeof weather;
+    weather = b.dataset.weather!;
     shown();
     if (places.length) dress();
   };
@@ -650,7 +715,7 @@ start().catch(fail);
   go,
   eye,
   draw,
-  set: (o: { weather?: typeof weather; smear?: number; time?: number }) => {
+  set: (o: { weather?: string; smear?: number; time?: number }) => {
     if (o.weather) (weather = o.weather), dress();
     if (o.smear !== undefined) (smear = o.smear), (style = new Styler("paint", size.w, size.h, 0.75, smear));
     if (o.time !== undefined) (time = o.time), (AIR.windT.value = o.time);
@@ -659,7 +724,7 @@ start().catch(fail);
     Q.set("w", String(w)), Q.set("h", String(h));
     resize();
   },
-  stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
+  stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, patches: land.tell, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
   renderer,
   wood: () => wood,
   parts: { light, land, grass, grids, sky, cam },
@@ -676,11 +741,21 @@ start().catch(fail);
   },
   pose,
   lean,
+  /** The hills' shadows for where the sun is now, at once. */
+  settle: () => (light.hills(), light.turn(1)),
+  /** For a film of a whole day from one place: the sun goes round behind us from one side to the other (degrees from the way we look). */
+  round: (from: number, to: number) => {
+    const d = DAY();
+    suns = Array.from({ length: 41 }, (_, i) => ({ at: (d * i) / 40, az: skyAz / deg + from + ((to - from) * i) / 40, el: light1.at(i / 40).look.sun.el }));
+    return d;
+  },
+  /** Let it be as light as `at` metres along the day (undefined: as we are). */
+  say: (at?: number) => ((said = at), shine(), dev?.set(moment.look, floor)),
+  moment: () => ({ hour: moment.hour, look: moment.look.name, storm: moment.storm, sun: sunAlong(day()) }),
   /** What is in front of us, as the survey has it. */
   view: () => view(eye.x + origin.x, eye.z + origin.z, eye.yaw),
   reach: REACH,
   origin: () => origin,
-  kinds: TREE_KINDS.flatMap((k, i) => (PAINTED[k.name] ? [i] : [])),
   info: () => {
     const gl = renderer.getContext(),
       x = gl.getExtension("WEBGL_debug_renderer_info");

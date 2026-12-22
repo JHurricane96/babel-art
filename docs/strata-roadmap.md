@@ -62,14 +62,14 @@ A city under a floating rock is drawn (`scenes/city.ts`): an interesting idea, b
 one can walk inside, so a street in it is drawn too (`scenes/city-street.ts`).
 
 **The style is painted** (the owner, 2026-12-22, on the thunderstorm film, `scenes/storm.ts`: "looks great"). They asked for smears on
-what moves, like watercolour and a little surreal: made in two strengths, waiting for which. Painted also runs live
+what moves, like watercolour and a little surreal, and chose: what runs is pulled out of shape and its ends run wet. Painted also runs live
 ([numbers](strata-concept-art.md)). Films are made on a machine with a graphics card in the owner's Google Cloud
 ([how](../tools/render-machine/README.md)).
 
-**Now: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page, with the artist
-on 3D trees. The owner said yes to stage 1 (2026-12-22). It is up, and so is half of stage 2: the page now
-walks the day's way without a loading stop. The artist's part had the owner's word the same day (sprites stop): all 22 kinds of tree are made,
-each in three versions ([models](../tools/strata-lab/concept/models/README.md)); shrubs, rocks and grazing animals come next. Concept art has a session of its own since 2026-12-22
+**Now: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page. The owner said yes to
+stage 1 (2026-12-22). It is up, and so is half of stage 2: the page now walks the day's way without a loading stop. The artist has
+turned from sprites to 3D models: all 22 kinds of tree are made, each in three versions
+([models](../tools/strata-lab/concept/models/README.md)); shrubs, rocks and grazing animals come next. Concept art has a session of its own since 2026-12-22
 ([its brief](../tools/strata-lab/concept/HANDOVER.md)). Sprite work is parked,
 and most of the engine items below go away with the sprites; the ones about the land and the camera carry over.
 

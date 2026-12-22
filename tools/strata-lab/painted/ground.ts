@@ -7,7 +7,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { ROCKS } from "../../../engine/strata/world2d";
 import { GRIDS, type GridSpec, KIND } from "../vista/common";
 import { AIR, GUST } from "../concept/stage/wind";
-import { WADE } from "./wade";
+import { STEPS, WADE } from "./wade";
 
 const lin = (h: string) => new THREE.Color(h); // (three's colours are linear once parsed)
 const mix = (a: string, b: string, t: number) => lin(a).lerp(lin(b), t);
@@ -59,6 +59,8 @@ function rockTable() {
   t.needsUpdate = true;
   return t;
 }
+/** The largest patch (m): the whole world and more. */
+const ROOT = 131072;
 /** One laying of a grid: its numbers, and the same on the card. */
 export interface Laid {
   spec: GridSpec;
@@ -68,6 +70,9 @@ export interface Laid {
   tex: [THREE.DataTexture, THREE.DataTexture, THREE.DataTexture];
   /** Of its squares of 32 x 32 cells, which have water in them. */
   pools: Uint8Array;
+  /** How wrong its shape is with fewer points (wade.ts, `coarser`), for the whole grid; and the worst of the last. */
+  off: Float32Array[];
+  most: number;
 }
 /** The three grids. The fine and the middle one are laid anew as the walk goes on: each has a second laying, filled band by band
  * while the first is drawn, and then the two change places. */
@@ -90,7 +95,7 @@ export class Grids {
           heights = new Float32Array(N),
           nrm = new Uint8Array(N * 4),
           kinds = new Uint8Array(N * 2);
-        return { spec: { ...g }, heights, kinds, nrm, pools: new Uint8Array((g.n / 32) ** 2), tex: [make(heights, g.n, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter), make(nrm, g.n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter), make(kinds, g.n, THREE.RGFormat, THREE.UnsignedByteType, THREE.NearestFilter)] };
+        return { spec: { ...g }, heights, kinds, nrm, pools: new Uint8Array((g.n / 32) ** 2), off: STEPS.map((k) => new Float32Array((g.n / (32 * k)) * (g.n / Math.min(32 * k, 128)))), most: 0, tex: [make(heights, g.n, THREE.RedFormat, THREE.FloatType, THREE.NearestFilter), make(nrm, g.n, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter), make(kinds, g.n, THREE.RGFormat, THREE.UnsignedByteType, THREE.NearestFilter)] };
       };
     this.now = GRIDS.map(lay);
     this.next = [lay(GRIDS[0]), lay(GRIDS[1]), null];
@@ -101,10 +106,11 @@ export class Grids {
   /** The laying being filled for a grid (the far one, the whole world, has only one). */
   back = (gi: number) => this.next[gi] ?? this.now[gi];
   /** A band a worker made goes into it, and straight on to the card. `only`: just its heights (0), slopes (1) or kinds (2), to spread it over frames. */
-  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array }, only?: number) {
+  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array; off?: Float32Array[] }, only?: number) {
     const l = this.back(gi),
       n = l.spec.n,
       gl = this.gl;
+    if (only !== 1 && only !== 2) b.off?.forEach((o, i) => l.off[i].set(o, (r0 / Math.min(32 * STEPS[i], 128)) * (n / (32 * STEPS[i]))));
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -128,9 +134,75 @@ export class Grids {
     const b = this.next[gi];
     if (b) (this.next[gi] = this.now[gi]), (this.now[gi] = b);
     this.now[gi].spec = { ...spec };
+    if (gi < 2) this.now[gi].most = this.now[gi].off[2].reduce((a, v) => Math.max(a, v), 0);
+    else this.farOff();
     Object.assign(GRIDS[gi], spec);
     this.place();
   }
+  /** The same for the far grid, whose points do not fall on the patches' own: for patches of 128 m between points, 256 and so on up. */
+  private world: Float32Array[] = [];
+  private farOff() {
+    const { heights: H, spec: g } = this.now[2],
+      X0 = (g.cell * g.n) / 2 - ROOT / 2,
+      at = (x: number, z: number) => {
+        const u = Math.min(g.n - 1.001, Math.max(0, x / g.cell)),
+          v = Math.min(g.n - 1.001, Math.max(0, z / g.cell)),
+          c = u | 0,
+          r = v | 0,
+          i = r * g.n + c;
+        return (H[i] * (1 - u + c) + H[i + 1] * (u - c)) * (1 - v + r) + (H[i + g.n] * (1 - u + c) + H[i + g.n + 1] * (u - c)) * (v - r);
+      };
+    this.world = [0, 1, 2, 3, 4, 5].map((j) => {
+      const sp = 128 << j,
+        m = ROOT / sp,
+        V = new Float32Array((m + 1) * (m + 1)),
+        out = new Float32Array((m / 32) ** 2);
+      for (let r = 0; r <= m; r++) for (let c = 0; c <= m; c++) V[r * (m + 1) + c] = at(X0 + c * sp, X0 + r * sp);
+      for (let r = 0; r < g.n; r++)
+        for (let c = 0; c < g.n; c++) {
+          const u = (c * g.cell - X0) / sp,
+            v = (r * g.cell - X0) / sp,
+            a = u | 0,
+            b = v | 0,
+            i = b * (m + 1) + a,
+            off = Math.abs(H[r * g.n + c] - ((V[i] * (1 - u + a) + V[i + 1] * (u - a)) * (1 - v + b) + (V[i + m + 1] * (1 - u + a) + V[i + m + 2] * (u - a)) * (v - b))),
+            o = (b >> 5) * (m / 32) + (a >> 5);
+          if (off > out[o]) out[o] = off;
+        }
+      return out;
+    });
+  }
+  /** How wrong (m) a patch would be, from the origin at x, z and `s` metres wide, drawn as it is. */
+  off = (x: number, z: number, s: number) => {
+    const sp = s / 32;
+    let e = 0;
+    x += this.origin.x;
+    z += this.origin.z;
+    for (const gi of [0, 1]) {
+      const { spec: g, off, most } = this.now[gi],
+        W = g.cell * g.n,
+        x0 = x - g.x0,
+        z0 = z - g.z0;
+      if (x0 >= W || z0 >= W || x0 + s <= 0 || z0 + s <= 0) continue;
+      const k = STEPS.indexOf(sp / g.cell);
+      if (sp <= g.cell) continue;
+      if (k < 0) e = Math.max(e, most);
+      else if (x0 < 0 || z0 < 0 || x0 + s > W || z0 + s > W) e = Math.max(e, most);
+      else {
+        const w = s / g.cell,
+          c = Math.floor(x0 / s),
+          m = g.n / w;
+        if (w <= 128) e = Math.max(e, off[k][Math.floor(z0 / s) * m + c]);
+        else for (const h of [0, 1]) e = Math.max(e, off[k][(Math.floor(z0 / s) * 2 + h) * m + c]);
+      }
+    }
+    if (sp >= 128) {
+      const X0 = (this.now[2].spec.cell * this.now[2].spec.n) / 2 - ROOT / 2,
+        m = ROOT / s;
+      e = Math.max(e, this.world[Math.log2(sp / 128)][Math.round((z - X0) / s) * m + Math.round((x - X0) / s)]);
+    }
+    return e;
+  };
   origin = { x: 0, z: 0 };
   /** Where a grid lies from the origin, as the shaders are told. */
   at = (s: GridSpec) => new THREE.Vector4(s.x0 - this.origin.x, s.z0 - this.origin.z, s.cell, s.n);
@@ -213,6 +285,8 @@ function patch() {
 
 /** What the ground looks like where it is what: the rules, for the shader. */
 const K = Object.fromEntries(Object.entries(KIND)) as Record<keyof typeof KIND, number>;
+/** The colour of seed heads on grass of a colour. */
+export const HEADED = "vec3 headed(vec3 c) { return mix(vec3(0.5, 0.41, 0.29), c * 1.7, 0.45); }";
 const GROUND = `
 uniform vec3 alpine, scree, snow, shore, wayC;
 // g, l: the grass and the leaves of the biomes round about; woods: how thick the wood stands (0 to 1).
@@ -227,6 +301,9 @@ vec3 kindColour(int k, int b, vec3 stone, vec3 g, vec3 l, float woods, out float
   if (k == ${K.SHORE}) return mix(shore, e, 0.5);
   return e;
 }
+/** Where grass is in seed, and how much of it (0 to 0.6), and the colour of the heads. */
+float seeding(vec2 wp) { return 0.62 * clamp(vn3(vec3(wp.x / 13.0, wp.y / 10.0, 5.0)) * 1.7 - 0.72, 0.0, 1.0); }
+${HEADED}
 /** Grass changes in long drifts: straw, green, rust. (Their noise sits on a square lattice, which shows as diamonds on a far slope: so it is bent.) */
 vec3 drifts(vec3 c, vec2 wp) {
   vec2 w = wp + 46.0 * (vec2(vn3(vec3(wp / 71.0, 61.0)), vn3(vec3(wp / 71.0, 67.0))) - 0.5) + 17.0 * (vec2(vn3(vec3(wp / 19.0, 63.0)), vn3(vec3(wp / 19.0, 69.0))) - 0.5);
@@ -246,7 +323,7 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   for (int k = 0; k < 4; k++) {
     ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5;
     float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = int(t.y); if (bi == 255) bi = bs == 255 ? 0 : bs;
-    vec3 x = kindColour(int(t.x), bi, stone, gr, le, woods, a, b); if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
+    vec3 x = kindColour(int(t.x), bi, stone, gr, le, woods, a, b); if (fine && b > 0.5) { float a1, b1; x = kindColour(${K.SHORE}, bi, stone, gr, le, woods, a1, b1); } if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
   }
   return dry > 0.02 && !fine ? dc / dry : c; // (on the fine land the bed is drawn, and goes dark into the water)
 }
@@ -265,7 +342,7 @@ export const groundShader = { code: GROUND, uniforms: OWN };
 /** The land's mesh. `near`: the camera (from the origin) and which way it looks; call `aim` each frame. */
 export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<string, THREE.IUniform>, skyAt: string) {
   const g = patch(),
-    most = 900,
+    most = 2600,
     at = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute("patchAt", at);
   const m = new THREE.MeshLambertMaterial(),
@@ -277,14 +354,24 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
   const land = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed; ${READ}
     vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vBed = sp < 12.0 && within(g0, p) ? 1.0 : 0.0; float h = vBed > 0.5 ? bedAt(p).x : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); vP2 = p; return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
   /** The water by us: level, over the fine land's bed; shown where that lies lower. (Further off the land's mesh is the water's surface too.) */
-  const pool = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed; ${READ}
-    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vP2 = p; vBed = sp; return vec3(p.x, within(g0, p) ? levelBy(p, max(4.0, sp)) : -1e9, -p.y); }\n`;
+  const pool = `attribute vec4 patchAt; varying vec2 vP2, vRun; varying vec3 vAt; varying float vBed; ${READ}
+    // which way it runs (m/s): down its own slope; a lake has none
+    vec2 runs(vec2 p) { float c = levelBy(p, 4.0), e = levelBy(p + vec2(8.0, 0.0), 4.0), w = levelBy(p - vec2(8.0, 0.0), 4.0), n = levelBy(p + vec2(0.0, 8.0), 4.0), s = levelBy(p - vec2(0.0, 8.0), 4.0); if (c < -1e8) return vec2(0.0);
+      if (e < -1e8) e = c; if (w < -1e8) w = c; if (n < -1e8) n = c; if (s < -1e8) s = c; vec2 g = vec2(w - e, s - n) / 16.0; float l = length(g); return l < 0.0002 ? vec2(0.0) : g / l * min(2.2, 0.45 + 9.0 * sqrt(l)) * smoothstep(0.0002, 0.0012, l); }
+    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vP2 = p; vBed = sp; vRun = runs(p); return vec3(p.x, within(g0, p) ? levelBy(p, max(4.0, sp)) : -1e9, -p.y); }\n`;
   const paintAs = (m: THREE.Material, water: boolean) => (m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LAND, own, AIR, sky);
     const shape = water ? pool : land;
     sh.vertexShader = shape + swap(swap(sh.vertexShader, "#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);"), "#include <begin_vertex>", "vec3 transformed = placed(); vAt = transformed;");
     let f = sh.fragmentShader;
-    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${GUST}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal;`);
+    // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin)
+    f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL = mix( dotNL, dotNL * 0.85 + 0.15, grassy );"));
+    f = swap(f, "#define LAMBERT", `#define LAMBERT\nfloat grassy = 0.0;\n${GUST}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
+      vec2 ripples(vec2 q, float t) { return vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.2, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5)); }
+      // rings on still water, where something small has touched it (after the stage's)
+      float h21(vec2 p) { p = mod(p, 1021.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      vec2 ringed(vec2 p) { vec2 s = vec2(0.0), c0 = floor(p / 3.0); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = c0 + vec2(float(i), float(j)); float id = h21(c + 3.7), u = windT / (4.2 + 2.0 * id) + id * 9.0, n = floor(u), f = u - n; if (h21(c + n * 1.37 + 11.0) > 0.22) continue;
+        vec2 e = p - (c + 0.2 + 0.6 * vec2(h21(c + n * 2.1), h21(c + n * 3.3 + 5.0))) * 3.0; float r = length(e), w = r - 2.6 * f; s += e / max(r, 0.05) * sin(w * 13.0) * exp(-w * w * 26.0) * (1.0 - f) * smoothstep(0.0, 0.08, f); } return 1.5 * s; }`);
     f = swap(
       f,
       "#include <color_fragment>",
@@ -295,14 +382,14 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       float close = 1.0 - smoothstep(150.0, 900.0, d), r1 = vn3(vec3(wp / 5.0, vAt.y / 4.0)) - 0.5, r2 = vn3(vec3(wp / 1.6 + 9.0, vAt.y / 1.3)) - 0.5, r3 = vn3(vec3(wp / 0.55 + 3.0, vAt.y / 0.5)) - 0.5; yy += close * (3.4 * r1 + 1.5 * r2 + 0.45 * r3);
       float bed = yy / 5.2, bi = floor(bed), bf = fract(bed), bt = mix(vn3(vec3(bi * 3.7, 5.0, 0.5)), vn3(vec3((bi + 1.0) * 3.7, 5.0, 0.5)), smoothstep(0.86, 1.0, bf)), edge = smoothstep(0.78, 0.96, bf) * (1.0 - smoothstep(0.93, 1.0, bf)) * smoothstep(0.3, 0.7, vn3(vec3(wp / 14.0, bi * 1.7)));
       vec3 beds = stone * mix(0.72, 1.28, bt) * (1.0 - mix(0.3, 0.34, close) * edge) * (0.86 + 0.3 * vn3(vec3(wp * 0.35, vAt.y * 1.4))) * (1.0 + close * (0.5 * r1 + 0.42 * r2 + 0.3 * r3));
-      beds = mix(beds, stone, smoothstep(900.0, 4000.0, d) * 0.6);
+      beds = mix(beds, stone, max(smoothstep(900.0, 4000.0, d) * 0.6, smoothstep(0.1, 0.34, fwidth(yy / 5.2)))); // (beds too thin for a brush would be stripes)
       vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
       // the grass changes in long drifts: straw, green, rust
-      vec3 drift = drifts(c, wp);
-      c = mix(c, drift, grass);
+      vec3 drift = drifts(c, wp); drift = mix(drift, headed(drift), seeding(wp)); // (as it looks from far off, where no blade is drawn)
+      c = mix(c, drift, grass); grassy = grass * (1.0 - wetness);
       float g1a = vn3(vec3(wp / 60.0, 3.0)), fine1 = 1.0 - smoothstep(40.0, 260.0, d); c *= 0.86 + 0.28 * g1a + fine1 * (0.26 * (vn3(vec3(wp * 0.8, 7.0)) - 0.5) + 0.2 * (vn3(vec3(wp * 3.1, 9.0)) - 0.5));
       // laid over by a gust, grass shows its pale side
-      c *= 1.0 + 0.5 * grass * (gustAt(vec2(vP2.x, -vP2.y), windT) - 0.45 * gust) * smoothstep(6.0, 45.0, d) * (1.0 - smoothstep(2500.0, 6000.0, d));
+      c *= 1.0 + 0.5 * grass * (gustAt(vec2(vP2.x, -vP2.y), windT) - 0.45 * gust) * (1.0 - smoothstep(2500.0, 6000.0, d));
       diffuseColor.rgb = max(c, vec3(0.002)); landNormal = normalize(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y));
       ${water ? "wetness = smoothstep(0.0, 0.22, depth + 0.1 * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= mix(0.62, 0.4, smoothstep(0.0, 0.5, depth));" : "if (vBed > 0.5) { wetness = 0.0; float wetBy = smoothstep(-0.35, 0.0, bedAt(vP2).y) * step(d, 1500.0); diffuseColor.rgb *= 1.0 - 0.38 * wetBy; }"}
       // rock faces have relief: blocks and hollows, and each bed's top a ledge that catches the light
@@ -314,7 +401,12 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       f,
       "#include <opaque_fragment>",
       `if (wetness > 0.02) {
-        vec3 v = normalize(vAt - cameraPosition); vec2 q = wp; float t = windT; vec2 rp = vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.5, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5));
+        vec3 v = normalize(vAt - cameraPosition); vec2 q = wp; float t = windT, gu = gustAt(vec2(vP2.x, -vP2.y), windT); ${water ? `
+        // it is carried along by turns, two at a time, one taking over as the other is let go
+        float f0 = fract(t / 3.4), f1 = fract(t / 3.4 + 0.5); vec2 rp = mix(ripples(q - vRun * (f0 - 0.5) * 3.4, t), ripples(q - vRun * (f1 - 0.5) * 3.4 + 23.7, t), abs(2.0 * f0 - 1.0));
+        if (d < 70.0) rp += ringed(wp) * (1.0 - smoothstep(30.0, 70.0, d)) * (1.0 - smoothstep(0.1, 0.6, length(vRun)));` : "vec2 rp = ripples(q, t);"}
+        // a gust roughens it as it crosses
+        rp *= 0.6 + 1.5 * gu;
         // (far off the ripples are too small to see one by one: long swells take over)
         rp = mix(rp, 0.7 * vec2(vn3(vec3(q * vec2(0.02, 0.09), t * 0.05)) - 0.5, vn3(vec3(q * vec2(0.024, 0.08) + 9.0, t * 0.05)) - 0.5), smoothstep(25.0, 220.0, d));
         vec3 n = normalize(vec3(rp.x * 0.16, 1.0, rp.y * 0.16)), r = reflect(v, n); r.y = abs(r.y); float fr = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);
@@ -334,8 +426,10 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
   wm.customProgramCacheKey = () => "water";
   const water = new THREE.Mesh(wg, lit(wm));
   for (const o of [mesh, water]) (o.frustumCulled = false), (o.receiveShadow = true);
-  /** Choose the patches for a camera (metres from the origin; `yaw` from north toward east): finer near it, none outside the view. */
-  const aim = (cam: { x: number; z: number; yaw: number }, half: number, detail: number, pools: (x: number, z: number, s: number) => boolean) => {
+  /** Choose the patches for a camera (metres from the origin; `yaw` from north toward east), none outside the view: each as coarse as it can be without its
+   * shape being out by more than `tell.px` pixels, `px` of them to a radian. (By water a little finer, for its bed.) */
+  const tell = { px: 1.3, drawn: 0, wanted: 0 };
+  const aim = (cam: { x: number; z: number; yaw: number }, half: number, px: number, grids: Grids) => {
     const out: number[] = [],
       fx = Math.sin(cam.yaw),
       fz = Math.cos(cam.yaw),
@@ -353,12 +447,12 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
         const dist = Math.max(1, Math.hypot(Math.max(x - cam.x, 0, cam.x - x - s), Math.max(z - cam.z, 0, cam.z - z - s))),
           sp = s / 32,
           least = over(LAND.g0.value, x, z, s) ? 2 : over(LAND.g1.value, x, z, s) ? 16 : 96;
-        if (sp > least && sp / dist > detail) {
+        if (sp > least && ((grids.off(x, z, s) * px) / dist > tell.px || (sp <= 16 && sp / dist > 0.009 && grids.wet(x, z, s)))) {
           const h = s / 2;
           visit(x, z, h), visit(x + h, z, h), visit(x, z + h, h), visit(x + h, z + h, h);
         } else out.push(x, z, s, dist);
       },
-      R = 131072,
+      R = ROOT,
       f = LAND.g2.value;
     visit(f.x + (f.z * f.w) / 2 - R / 2, f.y + (f.z * f.w) / 2 - R / 2, R);
     const n = Math.min(most, out.length / 4),
@@ -366,15 +460,17 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     for (let i = 0; i < n; i++) (at.array as Float32Array).set(out.slice(order[i] * 4, order[i] * 4 + 4), i * 4);
     g.instanceCount = n;
     at.needsUpdate = true;
+    tell.wanted = out.length / 4;
+    tell.drawn = n;
     let k = 0;
     for (let i = 0; i < n; i++) {
       const [x, z, s] = (at.array as Float32Array).subarray(i * 4, i * 4 + 3);
-      if (s < 32 * 12 && pools(x, z, s)) (wat.array as Float32Array).set([x, z, s, 0], k++ * 4);
+      if (s < 32 * 12 && grids.wet(x, z, s)) (wat.array as Float32Array).set([x, z, s, 0], k++ * 4);
     }
     wg.instanceCount = k;
     water.visible = k > 0;
     wat.needsUpdate = true;
     return n;
   };
-  return { mesh, water, aim };
+  return { mesh, water, aim, tell };
 }

@@ -3,7 +3,7 @@
 // seed: its wood, and the masses of leaves its branches hold up. It is drawn from that plan three
 // ways, near, middle and far, so that it keeps one outline as the camera comes nearer.
 //
-//   detail 2  near    to about 40 m    at most 6,000 triangles   every mass, edged with dabs of leaves
+//   detail 2  near    to about 40 m    at most 12,000 triangles  every mass, parted into sprigs on their twigs
 //   detail 1  middle  to about 200 m   at most 1,000             the same masses, plain, their edges broken; hidden wood left out
 //   detail 0  far     beyond           at most   150             the masses gathered into a few
 //
@@ -14,7 +14,7 @@ import type { MeshData, Model } from "./types";
 export type Rand = () => number;
 export const TAU = Math.PI * 2,
   DEG = Math.PI / 180;
-export const PAINT_BUDGET = [150, 1000, 6000];
+export const PAINT_BUDGET = [150, 1000, 12000];
 
 /** A mass of leaves: a dome over a rim, its underside in shade. It stands on `up`, and is longest along `out`. */
 export interface Mass {
@@ -106,10 +106,14 @@ export interface Style {
   /** Farther off, how ragged the hem of a mass is: every other point of its rim hangs lower and stands
    * farther out (0.25). Without it a mass is a loaf. */
   hem?: number;
+  /** Near by, how far across (half, m) the sprigs are that a mass is parted into (1.05 dabs); 0 leaves it whole. */
+  sprig?: number;
   /** Its masses are curtains, open below: a willow's. */
   veil?: boolean;
   /** How many limbs are drawn far off, where a crown stands on limbs and not on its trunk (0). */
   arms?: number;
+  /** Flowers or berries: their colour, and on how many of the dabs. */
+  flower?: { c: string; on: number };
   /** How many sides its trunk has far off (3): more where the trunk is most of the tree. */
   sides?: number;
 }
@@ -119,6 +123,8 @@ export interface Plan {
   masses: Mass[];
   fronds: Frond[];
   style: Style;
+  /** Its own most triangles, far, middle and near, where it is not a tree (PAINT_BUDGET). */
+  budget?: number[];
 }
 
 export const ramp = (cs: V3[], t: number): V3 => {
@@ -188,7 +194,7 @@ export class Grow {
       p2 = along(to, t1, -L * 0.34),
       n = o.n ?? 6,
       r0 = Math.min(o.r ?? b.r * 0.62, b.r * 0.92),
-      r1 = o.end ?? Math.max(0.012, r0 * 0.28),
+      r1 = o.end ?? Math.max(Math.min(0.012, 0.005 * this.h), r0 * 0.28),
       ck = (o.crook ?? 0.05) * L,
       a = flat(ball(R), dir),
       c = cross(dir, a),
@@ -202,7 +208,7 @@ export class Grow {
         p: V3 = [0, 1, 2].map((e) => q ** 3 * b.p[e] + 3 * q * q * u * p1[e] + 3 * q * u * u * p2[e] + u ** 3 * to[e]) as V3;
       const q3 = along(p, a, ck * env * Math.sin(u * 7 + f1), c, ck * env * Math.sin(u * 9.5 + f2));
       // a low bough rests on the ground, it does not go into it
-      l.p.push([q3[0], Math.max(0.08, q3[1]), q3[2]]);
+      l.p.push([q3[0], Math.max(Math.min(0.08, 0.06 * this.h), q3[1]), q3[2]]);
       l.r.push(lerp(r0, r1, u ** 0.8));
       l.w.push(b.w + (0.75 - b.w) * u * u);
     }
@@ -293,6 +299,40 @@ function facing(m: Mass, a: number, t: number): V3 {
 }
 const area = (m: Mass) => (m.rx + m.top * 0.6 + m.hang * 0.4) * (m.rz + m.top * 0.6 + m.hang * 0.4);
 
+/** Near by, a mass is a few sprigs of leaves round its middle, with gaps between. (One dome has a flat underside, and
+ * from below that is what there is to see: a slab.) They keep within its outline. */
+function sprigs(m: Mass, n: number): Mass[] {
+  if (n < 2) return [m];
+  const r = Math.sqrt(m.rx * m.rz),
+    deep = m.top + m.under;
+  return Array.from({ length: n }, (_, i) => {
+    const j = (q: number) => h1(m.id * 0.0137 + i * 7.31 + q),
+      a = (i * 0.381966 + 0.08 * (j(1) - 0.5) + h1(m.id)) * TAU,
+      t = i ? 0.74 * Math.sqrt((i + 0.4 * j(2)) / (n - 0.6)) : 0.06,
+      p = surface(m, a, t),
+      size = (0.98 / Math.sqrt(n + 0.5)) * (0.84 + 0.32 * j(3)),
+      out = sub(surface(m, a, 1), surface(m, a, 0.4)),
+      up = norm(add(m.up, mul(facing(m, a, t), i ? 0.6 : 0))),
+      rx = Math.hypot(Math.cos(a) * m.rx, Math.sin(a) * m.rz) * size * 1.15;
+    return {
+      ...m,
+      // some higher, some lower
+      c: along(p, m.up, -m.top * 0.5 - deep * 0.34 * (j(4) - 0.35)),
+      up,
+      out: flat(out, up),
+      rx,
+      rz: r * size * 0.92,
+      top: m.top * (0.42 + 0.2 * j(5)),
+      under: Math.max(m.under * 0.6, 0.16 * r * size),
+      hang: m.hang * 0.6 + 0.16 * rx,
+      shade: clamp(m.shade * 0.6 + 1.1 * (j(6) - 0.5), -1, 1),
+      warm: m.warm * (0.6 + 0.8 * j(7)),
+      rough: Math.min(0.4, m.rough + 0.08),
+      id: Math.floor(j(8) * 1e6),
+    };
+  });
+}
+
 /** Masses gathered into `n`: far off, a few that keep the outline of the many. */
 function gather(ms: Mass[], n: number, by: "space" | "tiers", layered = 1): Mass[] {
   if (ms.length <= n) return ms;
@@ -377,7 +417,7 @@ function fronds(plan: Plan, detail: number, fol: Mesh, R: Rand) {
     live = st.leaf.map(hex),
     dead = (st.dead ?? st.leaf).map(hex);
   // far off, how many triangles there are for each
-  const each = Math.floor((144 - 24 * Math.max(1, plan.wood.filter((w) => w.level === 0).length)) / Math.max(1, plan.fronds.length));
+  const each = Math.floor(((plan.budget?.[0] ?? 150) * 0.96 - (plan.budget ? 8 : 24) * Math.max(1, plan.wood.filter((w) => w.level === 0).length)) / Math.max(1, plan.fronds.length));
   for (const q of plan.fronds) {
     const side = Math.abs(q.d[1]) > 0.97 ? norm(cross(azel(h1(q.id) * TAU, 0), q.d)) : norm(cross(q.d, UP)),
       // it sets out along d and its weight bows it over; it grows no longer for that
@@ -425,7 +465,8 @@ function fronds(plan: Plan, detail: number, fol: Mesh, R: Rand) {
     }
     if (detail === 0) {
       // a kite, bent at its widest
-      const [b, l, r, e] = [put(axis(q.stalk * 0.6), 0.1, 0, -0.1), put(off(0.5, -1, q.half * 1.4), 0.5, -1, 0), put(off(0.5, 1, q.half * 1.4), 0.5, 1, 0.04), put(axis(0.97), 0.95, 0, 0.05)];
+      const wide = !plan.budget ? 1.4 : each > 3 ? 1 : 2;
+      const [b, l, r, e] = [put(axis(q.stalk * 0.6), 0.1, 0, -0.1), put(off(0.5, -1, q.half * wide), 0.5, -1, 0), put(off(0.5, 1, q.half * wide), 0.5, 1, 0.04), put(axis(0.97), 0.95, 0, 0.05)];
       if (each > 3) {
         // room for its rib too: a roof, not a flat kite, or it is gone when seen from its side
         const m = put(axis(0.5), 0.5, 0, 0.06);
@@ -433,7 +474,9 @@ function fronds(plan: Plan, detail: number, fol: Mesh, R: Rand) {
       } else fol.tri(b, l, r), fol.tri(l, e, r);
       continue;
     }
-    const n = q.form === "paddle" ? [0, 4, 8][detail] : [0, plan.fronds.length > 25 ? 4 : 5, Math.max(8, Math.min(18, Math.floor(4200 / plan.fronds.length / 6)))][detail],
+    // (a small plant has fewer triangles for each)
+    const mid = plan.budget && clamp(Math.floor((plan.budget[1] * 0.93 / plan.fronds.length - 3) / (q.form === "paddle" ? 4 : 6)), 2, 5);
+    const n = mid && detail === 1 ? mid : q.form === "paddle" ? [0, 4, 8][detail] : [0, plan.fronds.length > 25 ? 4 : 5, Math.max(8, Math.min(18, Math.floor(4200 / plan.fronds.length / 6)))][detail],
       s = (i: number) => lerp(q.stalk, 0.98, i / n),
       w = (u: number) => {
         const x = clamp((u - q.stalk) / (1 - q.stalk));
@@ -475,7 +518,11 @@ function fronds(plan: Plan, detail: number, fol: Mesh, R: Rand) {
 /** `season`: 0 in full leaf to 1 when the last of it has turned. */
 export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
   const { style: st, h } = plan,
-    budget = PAINT_BUDGET[detail] * 0.985,
+    most = plan.budget ?? PAINT_BUDGET,
+    budget = most[detail] * 0.985,
+    // a shrub: its stems are thin, and there are several
+    small = !!plan.budget,
+    bloom = st.flower && hex(st.flower.c),
     R = rng(plan.masses.length * 31 + Math.round(h * 1000) + detail),
     wood = new Mesh("bark"),
     fol = new Mesh("foliage"),
@@ -493,17 +540,29 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
     }
     return o;
   };
-  const NEAR = [
-      [11, 99],
-      [6, 6],
-      [4, 3],
-      [3, 2],
-    ],
-    MID = [
-      [5, 6],
-      [3, 3],
-      [3, 1],
-    ],
+  const NEAR = small
+      ? [
+          [5, 5],
+          [4, 4],
+          [3, 2],
+          [3, 1],
+        ]
+      : [
+          [11, 99],
+          [6, 6],
+          [4, 3],
+          [3, 2],
+        ],
+    MID = small
+      ? [
+          [3, 3],
+          [3, 2],
+        ]
+      : [
+          [5, 6],
+          [3, 3],
+          [3, 1],
+        ],
     // far off, the trunk and the few limbs that carry the crown up from it
     boles = plan.wood.filter((w) => w.level === 0),
     few = [...plan.wood].filter((w) => w.level === 1).sort((a, b) => b.l.r[0] * len(sub(b.l.p[b.l.p.length - 1], b.l.p[0])) - a.l.r[0] * len(sub(a.l.p[a.l.p.length - 1], a.l.p[0]))).slice(0, st.arms ?? 0);
@@ -513,7 +572,7 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
     room = full ? Math.max(3, Math.floor((Math.max(240, budget - (plan.masses.length * 8) / 0.84) - boles.length * 60) / 12)) : 0,
     limbs = full ? plan.wood.filter((w) => w.level === 1).sort((a, b) => b.l.r[0] - a.l.r[0]).slice(0, room) : [];
   for (const w of full ? [...boles, ...limbs] : detail ? plan.wood : [...boles, ...few]) {
-    const [sides, segs] = detail === 2 ? (NEAR[w.level] ?? [0, 0]) : detail === 1 ? (full && w.level ? [3, 2] : (MID[w.level] ?? [0, 0])) : [w.level ? 3 : (st.sides ?? 3), w.level ? 1 : plan.fronds.length ? (boles.length > 1 ? 2 : 4) : boles.length > 1 ? 1 : 2];
+    const [sides, segs] = detail === 2 ? (NEAR[w.level] ?? [0, 0]) : detail === 1 ? (full && w.level ? [3, 2] : (MID[w.level] ?? [0, 0])) : [w.level ? 3 : (st.sides ?? 3), w.level || small ? 1 : plan.fronds.length ? (boles.length > 1 ? 2 : 4) : boles.length > 1 ? 1 : 2];
     if (!sides) continue;
     const l = resample(w.l, segs, w.level ? 1 : detail ? 1.4 : plan.fronds.length ? 1.3 : 2.2),
       thin = detail < 2 ? { ...l, r: l.r.map((r) => r * (detail ? 1.06 : 1.15)) } : l,
@@ -527,7 +586,24 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
 
   // ---- leaves
   fronds(plan, detail, fol, R);
-  const all = plan.masses;
+  const sprig = st.sprig ?? 1.05 * st.dab,
+    parts = plan.masses.map((m) => (detail === 2 && sprig > 0 ? Math.round(clamp((m.rx * m.rz) / (sprig * sprig), 1, 12)) : 1)),
+    // (no more than leave half of the triangles to the leaves)
+    spread = Math.min(1, ((budget - wood.tris - fol.tris) * 0.58) / (30 * parts.reduce((s, n) => s + n, 0) + 1)),
+    all = detail === 2 ? plan.masses.flatMap((m, i) => {
+      const n = parts[i] < 2 ? 1 : Math.max(3, Math.round(parts[i] * spread)),
+        ms = sprigs(m, n),
+        from = along(m.c, m.up, -m.under * 0.4),
+        r = small ? 0.004 * h : Math.min(0.05, 0.0022 * h);
+      if (n > 1)
+        for (const q of ms) {
+          const to = along(q.c, q.up, -q.under * 0.8);
+          // (not in what lies on the ground)
+          if (Math.min(to[1], from[1]) < Math.min(0.3, 0.15 * h)) continue;
+          tube(wood, { p: [from, to], r: [r, r * 0.4], w: [m.wind, m.wind] }, 3, (_, k, p) => st.bark(p, clamp(p[1] / h), k, h1(k + q.id)), { open: 0.7 });
+        }
+      return ms;
+    }) : plan.masses;
   // (what sits between big fronds is too small to see far off, and so is moss)
   if (!all.length || (detail === 0 && st.lumps === 0)) return [wood.done(detail === 2 && !!st.relief), fol.done()];
   const lo = Math.min(...all.map((m) => m.c[1] - m.hang - m.under)),
@@ -563,7 +639,7 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
     ms: Lump[] = detail === 0 ? gather(all, Math.min(st.lumps ?? 9, Math.floor((left * 0.97) / 14)), st.far ?? "space", st.layered) : detail === 1 && !plan.fronds.length && !plain ? gather(all, Math.min(56, Math.floor((left * (st.bodies ?? 0.58)) / 14)), "space", st.layered) : all,
     // a mass is a cap over a rim: at the least three points up on its crown, six round its rim, and its
     // underside, 14 triangles; near by, a middle and two rings
-    n = detail === 2 ? (ms.length > 44 ? 6 : 8) : plain || 6;
+    n = detail === 2 ? (ms.length > 120 ? 5 : ms.length > 44 ? 6 : 8) : plain || 6;
   const [thick, broad] = detail === 2 ? [1, 1] : detail === 1 ? [1 + (st.puff?.[0] ?? 0.3) * 0.5, 1 + (st.puff?.[1] ?? 0.06) * 0.5] : [1 + (st.puff?.[0] ?? 0.3), 1 + (st.puff?.[1] ?? 0.06)],
     body = st.body ?? 0.86,
     hem = st.hem ?? 0.25;
@@ -600,11 +676,36 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
           return put(inset < 1 ? mix(m.c, p, torn) : p, t, f, dv);
         });
     let rim: number[];
+    if (detail === 2 && ms.length > plan.masses.length) {
+      // a sprig: leaves round its middle, long and short by turns, and under them a darker layer turned by half a leaf
+      const T = 6,
+        layer = (turn: number, wide: number, drop: number, under: boolean) => {
+          const mid = along(m.c, m.up, under ? -m.under * 0.5 : m.top * 0.9),
+            v = (p: V3, t: number, nn: V3, dv: number) =>
+              under ? fol.v(p, colour(m, 0.3 + 0.1 * m.shade + dv), norm(add(mul(m.up, -0.5), mul(norm(sub(p, m.c)), 0.7))), m.wind, 0.8 + 0.2 * t) : put(p, t, nn, dv),
+            hub = v(mid, 0, m.up, under ? -0.12 : -0.05),
+            pts = Array.from({ length: T * 2 }, (_, k) => {
+              const long = k % 2,
+                e = h1(m.id * 0.31 + k * 5.7 + turn),
+                e1 = h1(m.id * 0.17 + k * 3.9 + turn),
+                a = k0 + ((k + turn + 0.7 * (e1 - 0.5)) / (T * 2)) * TAU,
+                [p, nn] = at0(a, 1),
+                q = mix(mid, p, wide * (long ? 0.9 + 0.32 * e : 0.58 + 0.16 * e));
+              q[1] -= long ? drop * (0.2 + e) : 0;
+              return v(q, long ? 1 : 0.6, nn, (long ? 0.1 : -0.12) + (under ? 0.34 : 0.24) * (e1 - 0.5));
+            });
+          pts.forEach((p, k) => fol.tri(hub, p, pts[(k + 1) % pts.length]));
+        },
+        d0 = 0.22 * m.rz;
+      layer(0, 1, d0, false), layer(1, 0.94, d0 * 1.5, true);
+      continue;
+    }
     if (detail === 2) {
       const apex = put(along(m.c, m.up, m.top * (body + 0.08)), 0, m.up, -0.08),
-        a = ring(n, 0.62, 0, body + 0.07, -0.1);
+        a = n > 5 ? ring(n, 0.62, 0, body + 0.07, -0.1) : [];
       rim = ring(n, 1, 0, body, -0.16);
-      for (let k = 0; k < n; k++) fol.tri(apex, a[k], a[(k + 1) % n]), fol.quad(a[k], a[(k + 1) % n], rim[(k + 1) % n], rim[k]);
+      if (n < 6) for (let k = 0; k < n; k++) fol.tri(apex, rim[k], rim[(k + 1) % n]);
+      else for (let k = 0; k < n; k++) fol.tri(apex, a[k], a[(k + 1) % n]), fol.quad(a[k], a[(k + 1) % n], rim[(k + 1) % n], rim[k]);
     } else {
       const cap = plain ? [put(along(m.c, m.up, m.top * 0.94), 0, m.up, 0.05)] : ring(3, m.spire ? 0.16 : 0.5, 0, 1, 0.03);
       rim = ring(n, 1, 0.25, 1, -0.05);
@@ -630,7 +731,7 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
 
   // ---- dabs: a leaf-shaped stroke each, laid along the mass from its crown to its rim, as thatch lies
   const bulk = ms.reduce((s, m) => s + area(m) * m.dabs, 0),
-    size = st.dab * [4.2, 1.5, 1][detail],
+    size = st.dab * [4.2, 1.5, sprig ? 0.66 : 1][detail],
     // no more than would lie five deep: a little moss does not need six thousand triangles
     spare = Math.min(Math.floor(budget - wood.tris - fol.tris), Math.ceil((bulk * 5) / (size * size * st.wide * 0.5)));
   let owed = 0;
@@ -642,11 +743,11 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
       const onRim = R() < (detail === 0 ? 1 : detail === 1 ? 0.88 : (st.rim ?? 0.5)),
         a = ((i * 0.618034 + h1(m.id)) % 1) * TAU + (R() - 0.5) * 0.5,
         // near by, some hang from the underside, which is what is seen from below
-        below = detail === 2 && !onRim && R() < 0.5,
+        below = detail === 2 && !onRim && R() < (sprig ? 0.62 : 0.2),
         L = Math.min(size * (0.7 + 0.65 * R()), 0.95 * Math.max(m.rx, m.rz)),
         // near by, its foot stays by the body, or it is a leaf in the air
         hold = detail === 2 ? Math.min(1, body + (0.5 * L) / Math.max(m.rx, m.rz, m.hang)) : 1,
-        t = onRim ? hold * (0.86 + 0.14 * R()) : 0.2 + 0.62 * Math.sqrt(R());
+        t = onRim ? hold * (0.86 + 0.14 * R()) : detail === 2 ? 0.04 + 0.8 * Math.sqrt(R()) : 0.2 + 0.62 * Math.sqrt(R());
       let p: V3, f: V3, go: V3;
       if (m.of) {
         // gathered masses: the dabs stand on what they were gathered from
@@ -667,11 +768,13 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
         b = along(p, d, -L * (onRim ? 0.45 : 0.25), f, -L * (onRim ? 0.05 : 0.12)),
         tip = along(b, d, L);
       tip[1] -= (st.droop ?? 0.15) * L * 0.25;
-      const v = (below ? 0.36 + 0.1 * m.shade : value(m, p, t)) + 0.2 * (R() - 0.5),
+      const v = (below ? 0.42 + 0.12 * m.shade : value(m, p, t)) + (detail === 2 ? 0.3 : 0.2) * (R() - 0.5),
         nn = lit(f, p),
         g = clamp(m.wind + 0.4),
         o = below ? 0.95 : open(p, t),
-        c = (dv: number) => tone(colour(m, v + dv), 0.95 + 0.1 * R()),
+        // flowers are where the light is
+        open1 = bloom && !below && R() < st.flower!.on * (0.5 + m.warm),
+        c = (dv: number) => tone(open1 ? mix(colour(m, v + dv), bloom, 0.8 + 0.2 * Math.sign(dv)) : colour(m, v + dv), 0.95 + 0.1 * R()),
         half = L * st.wide * 0.5;
       fol.tri(
         fol.v(along(b, w, half), c(-0.12), norm(add(nn, mul(w, 0.35))), m.wind, o * 0.8),
@@ -714,14 +817,14 @@ export function plan(grow: Grower, height: [number, number], seed: number, h?: n
   return p;
 }
 /** A model from a way of growing: the same seed is the same tree at every detail. */
-export const painted = (grow: Grower, height: [number, number]): Model => {
+export const painted = (grow: Grower, height: [number, number], budget?: number[]): Model => {
   // the last few plans are kept: its three versions are mostly asked for together
   const kept = new Map<string, Plan>();
   return (seed, params) => {
     const key = `${Math.floor(seed)}|${params.h ?? ""}`;
     let p = kept.get(key);
     if (!p) {
-      p = plan(grow, height, seed, params.h === undefined ? undefined : Number(params.h));
+      p = { ...plan(grow, height, seed, params.h === undefined ? undefined : Number(params.h)), budget };
       if (kept.size > 11) kept.delete(kept.keys().next().value!);
       kept.set(key, p);
     }

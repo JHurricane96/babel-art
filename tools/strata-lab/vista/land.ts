@@ -418,7 +418,8 @@ export function ground(x: number, z: number) {
         i = Math.floor(t),
         f = t - i,
         e = Math.min(0.84, 0.3 + 0.75 * vnoise(x / 380 + i * 3.7, z / 380 - i * 1.3, 101));
-      h += (S * (i + smooth(e, 1, f) - off) - h) * tw * patch;
+      // (And each comes and goes along its length, some hardly there: all of them, evenly spaced over a whole mountainside, were like ruled lines from afar.)
+      h += (S * (i + smooth(e, 1, f) - off) - h) * tw * patch * smooth(0.42, 0.68, 0.6 * vnoise(x / 520 + i * 7.3, z / 520 - i * 4.1, 107) + 0.4 * vnoise(i * 3.7, 0.5, 109));
     }
   }
   // Where the water's reach ends (more than a cell from a lake's or the sea's cell), lower land

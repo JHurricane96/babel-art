@@ -1,5 +1,5 @@
 // Look at the painted page from outside: draw one or more places at given sizes, or time it.
-//   node check.mjs OUT [--seed=YYYYMMDD] [--place=N,M] [--w=960] [--h=540] [--weather=storm] [--smear=0] [--t=5] [--frames=3] [--az=degrees to turn] [--time]
+//   node check.mjs OUT [--seed=YYYYMMDD] [--place=N,M] [--w=960] [--h=540] [--weather=day] [--smear=0] [--t=5] [--frames=3] [--az=degrees to turn] [--time]
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -25,7 +25,7 @@ try {
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()));
   console.log((await page.evaluate(() => painted.places())).map((p, i) => `${i}: ${p.name} ${(p.at / 1000).toFixed(1)} km${p.staged ? " (staged)" : ""}`).join("; "));
-  await page.evaluate((o) => painted.set(o), { weather: opt("weather", "storm"), smear: Number(opt("smear", 0)) });
+  await page.evaluate((o) => painted.set(o), { weather: opt("weather", "day"), smear: Number(opt("smear", 0)) });
   if (args.includes("--time"))
     for (const [w, h] of [[1920, 1080], [2560, 1440], [3840, 2160], [2688, 1512]]) {
       const ms = await page.evaluate(async ([w, h]) => {

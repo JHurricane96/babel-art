@@ -100,8 +100,8 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       if (li - R >= 0) (avg += groundH[i - R * n]), cnt++;
       const hollow = cnt ? Math.max(0, Math.min(1, 0.5 + (avg / cnt - gh) / (cell * R * 0.6))) : 0.5;
       const nl = hypot3(hx, 1, hz),
-        nx = water ? 0 : -hx / nl,
-        nz = water ? 0 : -hz / nl;
+        nx = water && !wade ? 0 : -hx / nl,
+        nz = water && !wade ? 0 : -hz / nl;
       // What the ground is.
       const b = biomeAt(x, z);
       let k: number = KIND.GRASS,

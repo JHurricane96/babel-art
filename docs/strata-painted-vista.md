@@ -7,8 +7,11 @@ Linked from the [roadmap](strata-roadmap.md)._
 https://claude.ai/artifact/2R3P1jRZiPfXCqvc9zxv94). It finds the day's best places by itself, lights each for what lies before you, and walks on
 from there along the day's way with the land made ahead: no loading stop, no seam, no frame over a thirtieth of a second on four screens on
 the cloud card (half take 12 to 16 ms). While walking the head leans to the side with more to see: on one stretch a slope close by filled the view
-49% of the time without that, 0% with it. The artist's first five trees are in. Left of stage 2: Vista's camera director (shots, other
-heights), a whole day end to end on three worlds. Still short of the films: 17 kinds of tree are stand-ins, and nobody is there yet.
+49% of the time without that, 0% with it. The artist's trees are in, all 22 kinds,
+leaning with the wind and letting go of leaves. On the owner's word that there is "not a lot of variety" (2026-12-22) the first part of stage 4 came
+forward: the walk goes from first light to dusk, with weather of the day's own. Next for variety: shrubs, rocks and flowers (the artist), then
+stage 3's animals. Left of stage 2: Vista's camera director (shots, other
+heights), a whole day end to end on three worlds. Still short of the films: nobody is there yet.
 
 The owner chose the painted style (2026-12-22: "I think we should go with painted, the film looks great") and asked for a
 roadmap to bring it to Vista: the live page, a new generated world every day, looking like the films. Their worry: "these
@@ -85,13 +88,15 @@ Stage 5 is the hard one, so its first part (the survey and the recipe form) runs
 
 ## Decisions for the owner
 
-1. **The smear:** the owner told the concept session they are "more interested in smears that actually look like deforming rather
-   than just trails"; the storm and the river hunt filmed that way are with them.
-2. **30 frames a second instead of 60?** The roadmap says 60 on a Radeon 780M. Painted on four screens that is out of reach there: the
+1. **30 frames a second instead of 60?** The roadmap says 60 on a Radeon 780M. Painted on four screens that is out of reach there: the
    estimate is 25 to 44, drawn at 0.7. The films are 30 a second. Proposed: 30, held steady; or a stronger mini PC (Radeon
    8060S class) for 60.
 
 Decided 2026-12-22: stage 1 goes ahead; sprite work stops, and the artist makes the painted assets, trees first.
+
+**The smear, decided 2026-12-22:** what runs is pulled out of shape by its speed, and only its pulled ends run into wet paint: the "wet"
+variants "for all animations where applicable going forward" (`deform` 0.85 with `smear` 1). The page is set to it for when animals and
+people come (stage 3).
 
 ## Risks
 
