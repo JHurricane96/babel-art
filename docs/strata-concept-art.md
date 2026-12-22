@@ -249,3 +249,20 @@ outlines may, and that too needs its own picture.
 3. Generated mood images: yes or no?
 4. Anything you want to see in particular: a creature, a culture, a wonder?
 5. The four open sprite cards: settle them, or park them with the sprites?
+
+## Ink and painted, moving (2026-12-22)
+
+The owner wants to try both. `scenes/city-street.ts` is filmed in each: 8 s, walking up behind the party
+(`stage/film.mjs`). Two things keep the styles still while the camera moves: their grain hangs in the
+world instead of on the glass, and each frame is blended with the last one moved to where the camera now is.
+
+| 8 frames at 800x450 | flicker as drawn | after steadying |
+| --- | --- | --- |
+| plain | 2.97 | 1.36 |
+| ink | 3.38 | 1.43 |
+| painted | 2.32 | 1.05 |
+
+(Mean change per pixel, of 255, once the camera's own movement is taken out; things that really move are in it.)
+So neither style flickers much more than the plain picture. Weak points: in ink, small leaves are speckled; in
+painted, the gulls are brushed away, so small far things need to be bigger or put on after the painting.
+In software a 1280x720 frame took 11 s in ink and 24 s painted, two at a time for each film with both running.
