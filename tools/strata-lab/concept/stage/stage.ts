@@ -756,3 +756,57 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
     },
   };
 }
+
+/** A stage drawn live, to time it (live.mjs): the camera and the wind move, the walkers and birds stand. */
+export function openLive(s0: Stage, look: Look, steady = 0.75) {
+  if (look === "ink") twoTone();
+  const canvas = document.getElementById("c") as HTMLCanvasElement,
+    s = SET[look](s0),
+    o = openStage(s, canvas, 1600, 900, 1, false),
+    gl = o.renderer.getContext(),
+    x = gl.getExtension("WEBGL_debug_renderer_info"),
+    px = new Uint8Array(4);
+  o.renderer.debug.checkShaderErrors = false;
+  o.go(0);
+  const move = (t: number) => {
+    const f = s.film?.camera(t);
+    AIR.windT.value = t;
+    if (f) o.cam.position.set(...f.at), o.look.set(...f.look), o.cam.lookAt(o.look), o.cam.updateMatrixWorld();
+  };
+  return {
+    tris: o.tris,
+    gpu: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)),
+    /** Milliseconds a frame takes at this size, flat out: all of it, then with one part left out. */
+    time(w: number, h: number, spend: number) {
+      o.renderer.setSize(w, h, false);
+      const p = o.pipe(w, h),
+        style = new Styler(look, w, h, steady),
+        done = () => o.renderer.readRenderTargetPixels(p.out, 0, 0, 1, 1, px),
+        one = (t: number, way: string) => {
+          move(t);
+          p.shade(way !== "air", way !== "air");
+          p.frame({ shadows: way !== "shadows", mirror: true });
+          if (way !== "style") style.draw({ renderer: o.renderer, world: o.world, cam: o.cam, mats: o.mats, sky: o.sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }, true);
+        },
+        ms: Record<string, number> = {};
+      for (const way of ["all", "style", "shadows", "air"]) {
+        one(0, way), one(0.03, way), done();
+        const all: number[] = [];
+        let n = 1,
+          spent = 0,
+          t = 0;
+        while (spent < spend || all.length < 3) {
+          const t0 = performance.now();
+          for (let i = 0; i < n; i++) one((t = (t + 1 / 60) % 8), way);
+          done();
+          const d = performance.now() - t0;
+          all.push(d / n), (spent += d);
+          n = Math.max(1, Math.min(60, Math.round(120 / (d / n))));
+        }
+        ms[way] = all.sort((a, b) => a - b)[all.length >> 1];
+      }
+      p.dispose();
+      return ms;
+    },
+  };
+}

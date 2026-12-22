@@ -383,7 +383,8 @@ export class Styler {
     public h: number,
     public steady?: number,
   ) {}
-  draw(x: Scene): string {
+  /** `live`: only onto the canvas, with nothing read back. */
+  draw(x: Scene, live = false): string {
     const { w, h, look } = this,
       st = (this.st ??= new Steps(x.renderer)),
       was = x.renderer.getClearColor(new THREE.Color()),
@@ -392,14 +393,14 @@ export class Styler {
     try {
       if (look === "pixel") return pixel(x, st, w, h);
       let t = look === "ink" ? ink(x, st, w, h) : look === "paint" ? paint(x, st, w, h) : shrink(st, x.img, x.W, x.H, w, h);
-      if (this.steady !== undefined) t = this.settle(x, st, t);
+      if (this.steady !== undefined) t = this.settle(x, st, t, live);
       st.run("uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }", { t: t.texture }, null);
-      return x.renderer.domElement.toDataURL("image/png");
+      return live ? "" : x.renderer.domElement.toDataURL("image/png");
     } finally {
       x.renderer.setClearColor(was, al);
     }
   }
-  private settle(x: Scene, st: Steps, cur: THREE.WebGLRenderTarget) {
+  private settle(x: Scene, st: Steps, cur: THREE.WebGLRenderTarget, live: boolean) {
     const { w, h } = this,
       K = (this.keep = this.keep.length ? this.keep : [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }))),
       [raw, rawWas, out, outWas] = K,
@@ -414,9 +415,9 @@ export class Styler {
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec3 s = texture2D(cur, vUv + vec2(i, j) * px).rgb; lo = min(lo, s); hi = max(hi, s); }
         gl_FragColor = vec4(mix(c, clamp(sharp(q.xy), lo, hi), keep * q.z), len); }`;
     // `raw` is the frame as drawn, with how far each place is; `out` the steadied one
-    st.run(blend, { cur: cur.texture, was: rawWas.texture, ...u, keep: 0 }, raw);
+    if (!live) st.run(blend, { cur: cur.texture, was: rawWas.texture, ...u, keep: 0 }, raw);
     st.run(blend, { cur: cur.texture, was: outWas.texture, ...u, keep: this.last ? this.steady : 0 }, out);
-    this.flicker = this.last ? [this.change(st, raw, rawWas, u), this.change(st, out, outWas, u)] : [0, 0];
+    this.flicker = this.last && !live ? [this.change(st, raw, rawWas, u), this.change(st, out, outWas, u)] : [0, 0];
     this.keep = [rawWas, raw, outWas, out];
     this.last = now;
     return out;
