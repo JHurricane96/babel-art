@@ -49,8 +49,9 @@ export function spray(o: { hits: Hit[]; each: number; most: number; colour: stri
         float s = age < 0.0 || at.y < hit.y - 0.1 ? 0.0 : ${(o.size ?? 1).toFixed(3)} * (drop > 0.5 ? mix(0.05, 0.014, r5) : sheet > 0.5 ? 0.125 : mix(0.105, 0.045, r5)) * pow(hard, 0.35) * (0.35 + 0.65 * smoothstep(0.0, 0.1, age)) * (1.0 - (1.0 - 0.5 * drop) * smoothstep(0.15, 0.75, age));
         vec3 l = normalize(vel + 0.8 * (vec3(r1, r2, r3) - 0.5) + 0.001), e = normalize(eyeP - at), w = normalize(cross(l, e) + 0.001); float stretch = mix(1.5 + 0.55 * length(vel), 1.1 + 0.25 * length(vel), drop), b = position.x * 1.9 + id * 9.0 + age * 5.0;
         p = at + (l * position.x * stretch + w * (position.y * (0.75 + 0.5 * sin(b * 2.3)) + 0.4 * sin(b))) * s; n = normalize(vec3(out1.x, 0.0, out1.y) * 0.55 + vec3(0.0, 0.9, 0.0) + 0.3 * e + 0.25 * w * position.y); a = hit.xyz + position * 0.2 + id; vOut = 0.8 + 0.2 * r2;`,
-      tint: `{ float k = h1(push.w * 5.3 + 0.7); vColor.rgb = vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ")}) * mix(vec3(0.66, 0.78, 0.84), vec3(1.0), smoothstep(0.1, 0.8, k + 0.25 * position.x)); }`,
+      tint: `{ float k = h1(push.w * 5.3 + 0.7); vColor.rgb = vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ")}) * mix(vec3(0.42, 0.56, 0.64), vec3(1.0), smoothstep(0.05, 0.95, k + 0.3 * position.x)); }`,
     });
+  mesh.userData.unmirrored = true;
   mesh.receiveShadow = false; // (in shadow its marks turn to blue holes)
   return {
     meshes: [mesh],
@@ -145,6 +146,7 @@ export function mist(o: { from: { at: V3; t?: number; every?: number; size: numb
       return s - Math.floor(s);
     };
   mesh.frustumCulled = false;
+  mesh.userData.unmirrored = true;
   mesh.renderOrder = 4;
   return {
     meshes: [mesh],

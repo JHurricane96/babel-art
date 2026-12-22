@@ -713,11 +713,14 @@ function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, l
     renderer.clippingPlanes = above;
     world.fog = fog;
     water!.visible = false;
+    const out = world.children.filter((o) => o.visible && o.userData.unmirrored);
+    for (const o of out) o.visible = false;
     renderer.setRenderTarget(rt!);
     renderer.render(world, rc);
     renderer.clippingPlanes = [];
     world.fog = null;
     water!.visible = true;
+    for (const o of out) o.visible = true;
     reflM.multiplyMatrices(rc.projectionMatrix, rc.matrixWorldInverse);
   };
   // The glow round bright things: what is over white, blurred at three sizes.
