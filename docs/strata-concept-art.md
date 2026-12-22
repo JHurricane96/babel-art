@@ -357,7 +357,7 @@ short; white birds go up; the four watch from a ledge. Time slows at the leap. N
 - **Sun through gaps** in walls that need not be built (`sun.gates`), with its shafts, and **slow motion** (`film.clock`).
 
 Flicker 1.30 as drawn, 0.73 steadied; nothing jumps. [Its recipe](../tools/strata-lab/concept/stage/recipes/river-hunt.md) says what it asks of
-the simulator. It is slower live than the storm (22 frames a second on four screens), and over half of its frame goes into corner shade and the shafts of light.
+the simulator. It is slower live than the storm (35 frames a second on four screens, after its shafts of light were made cheaper; 22 before).
 
 **On real land.** `scenes/real.ts` paints a day's generated land with the storm's elements placed by rule, and `views.ts` counts the places
 a scene could be staged in: [Vista in paint](strata-painted-vista.md).

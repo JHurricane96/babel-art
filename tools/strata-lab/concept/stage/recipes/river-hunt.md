@@ -39,6 +39,7 @@ piece of wall and at the head of the gorge. Faint wind down the river.
   the moment, and sets both out backward from it, as the scene does (`HIGH`).
 - The animals do not feel the water: they run on its bed.
 
-**What it costs live** (NVIDIA L4): 68 frames a second at 1920x1080, 44 at 2560x1440, 22 on four screens. Over half of that is
-the last step (shade and shafts), because the light in the air asks at 64 points along every line of sight whether the sun
-gets in there. Drawn at half the size, or at a quarter of the points, it should cost far less; not done yet.
+**What it costs live** (NVIDIA L4): 99 frames a second at 1920x1080, 66 at 2560x1440, 35 on four screens. It was 22 there when the light in the
+air was asked for at 64 points along every line of sight; with `sun.gates` it is now 22 points (`stage.ts`, `finish`), and under the brushwork the
+difference does not show (compared on the river of birds, not on this film). Shade and shafts are still over a third of the frame: drawing them at
+half the size is the next thing to try.
