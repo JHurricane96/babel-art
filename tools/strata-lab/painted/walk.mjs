@@ -91,6 +91,8 @@ try {
       for (let i = 0; i < 30 * 45; i++) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
       P.walk(false);
       P.set({ time: 5 });
+      // (with birds in the air)
+      P.life.clear(5); P.life.come("stream", P.about()); P.life.come("circle", P.about()); P.set({ time: 9 });
       let a = settle();
       out["nothing"] = apart(a, (P.draw(0), shot()));
       keep.a = c.toDataURL();
