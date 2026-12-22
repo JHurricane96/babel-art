@@ -13,6 +13,7 @@ import { fountain, handcart, lamp, pots, stall } from "./street";
 import { barrel, crates, creels, jetty, netrack, washing } from "./quay";
 import { walker } from "./people";
 import { PAINTED } from "./painted-kinds";
+import { ROCKS } from "./painted-rocks";
 import { ancientOak, beech, maple, oak, pine, poplar, rowan, willow } from "./crown";
 
 export type { MeshData, MeshKind, Model, Params } from "./types";
@@ -65,6 +66,7 @@ export const MODELS: Record<string, Model> = {
   creels,
   walker,
   // the painted trees, as `painted-oak` and so on (README: Painted trees)
+  ...Object.fromEntries(Object.entries(ROCKS).map(([name, model]) => [`painted-${name}`, model])),
   ...Object.fromEntries(Object.entries(PAINTED).map(([name, model]) => [`painted-${name}`, model])),
 };
 export { PAINTED };
