@@ -1,5 +1,11 @@
 # The drawing machine
 
+**Changing (2026-12-22): do not run `make.sh` by hand.** The owner prefers to share a login: a service account
+key for a Google Cloud project that holds nothing else, saved as a network secret on the `babel-art`
+environment (type "GCP access token", for `*.googleapis.com`). Claude then makes, starts, stops and deletes
+the machine from the session, and the results stay private. The rest of this page is the earlier plan and
+will be rewritten once the key works.
+
 A computer with a graphics card in the owner's own Google Cloud project, for films and quick drafts. It
 takes its work from this branch and puts what it draws in a bucket. No key or password is shared with
 anyone, and nobody has to sign in on it.
