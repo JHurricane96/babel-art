@@ -134,7 +134,7 @@ function flows(s: Cast, flies: boolean) {
 export default (view = "herd"): Stage => {
   const flies = view === "fireflies",
     camera = (t: number) => {
-      const e = smooth(0, SECS, t), lift = flies ? 0 : smooth(10.8, 16, t), yaw = flies ? lerp(-9, -5, e) : lerp(7, -5, smooth(2.5, 10, t)) + 6 * lift, pitch = (flies ? 6.5 : lerp(11, 7, smooth(1, 8, t))) + 11 * lift, p: V3 = [0.8 - (flies ? 1.6 : 0.8) * e, 1.75 + 0.2 * e, 1.6 - 1.2 * e], [a, b] = [(yaw * Math.PI) / 180, (pitch * Math.PI) / 180];
+      const e = smooth(0, SECS, t), lift = flies ? 0 : smooth(10.8, 16, t), yaw = flies ? lerp(-9, -5, e) : lerp(2.5, -5, smooth(3, 10, t)) + 6 * lift, pitch = (flies ? 6.5 : lerp(11, 7, smooth(1, 8, t))) + 11 * lift, p: V3 = [0.8 - (flies ? 1.6 : 0.8) * e, 1.75 + 0.2 * e, 1.6 - 1.2 * e], [a, b] = [(yaw * Math.PI) / 180, (pitch * Math.PI) / 180];
       return { at: p, look: [p[0] + 20 * Math.sin(a) * Math.cos(b), p[1] + 20 * Math.sin(b), p[2] - 20 * Math.cos(a) * Math.cos(b)] as V3 };
     },
     /** How near the herd is to the camp: it lights what it passes. */

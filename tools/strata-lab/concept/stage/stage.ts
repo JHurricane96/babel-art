@@ -440,7 +440,7 @@ function skyMaterial(s: Stage, sunDir: THREE.Vector3, storm?: StormSky) {
         c += glow * gp * (0.55 * pow(mu, 6.0) + 0.7 * pow(mu, 40.0)) * (1.0 - 0.5 * y);
         if (st > 0.0) { vec2 q = vec2(atan(r.x, r.z) * 90.0, r.y * 120.0); float h = h21(floor(q)); vec2 f = fract(q) - 0.5; c += st * step(0.985, h) * smoothstep(0.22, 0.0, length(f)) * smoothstep(0.05, 0.4, y) * vec3(0.9, 0.95, 1.0); }
         if (gal > 0.0) { // a band across the sky, thicker toward one end, with dark lanes in it and stars thick along it
-          vec3 pole = vec3(0.807, 0.489, 0.331); float off = dot(r, pole), lane = fbm(r.xy * 4.2 + r.z * 2.0), wide = 0.1 + 0.06 * fbm(r.xz * 2.0 + 5.0), b = exp(-pow((off + 0.05 * (lane - 0.5)) / wide, 2.0)), rift = smoothstep(0.42, 0.66, fbm(r.xy * 7.0 + r.z * 3.0 + 9.0)) * exp(-pow(off / 0.075, 2.0));
+          vec3 pole = vec3(0.807, 0.489, 0.331); float off = dot(r, pole), lane = fbm(r.xy * 4.2 + r.z * 2.0), wide = 0.1 + 0.06 * fbm(r.xz * 2.0 + 5.0), o1 = (off + 0.05 * (lane - 0.5)) / wide, b = exp(-o1 * o1), rift = smoothstep(0.42, 0.66, fbm(r.xy * 7.0 + r.z * 3.0 + 9.0)) * exp(-off * off / 0.0056);
           c += gal * smoothstep(0.03, 0.3, y) * b * (0.15 + 1.7 * lane * lane) * (1.0 - 0.85 * rift) * mix(vec3(0.045, 0.06, 0.13), vec3(0.15, 0.125, 0.16), lane);
           vec2 q = vec2(atan(r.x, r.z) * 150.0, r.y * 190.0); float h = h21(floor(q) + 3.0); vec2 f = fract(q) - 0.5 - 0.3 * (vec2(h21(floor(q) + 9.0), h21(floor(q) + 17.0)) - 0.5); c += gal * step(0.955 - 0.05 * b, h) * smoothstep(0.24, 0.0, length(f)) * smoothstep(0.04, 0.3, y) * (0.25 + 0.75 * b) * 0.55 * vec3(0.95, 0.95, 1.0); }
         if (cl > 0.0) { vec2 q = r.xz / (r.y + 0.12); float n = fbm(q * 0.9 + 3.0), m = fbm(q * 0.9 + 3.0 + sd.xz * 0.12);
