@@ -197,13 +197,16 @@ class Wet {
               vec3 go = vec3(blow.x, 0.0, blow.y) * 4.2 + vec3(0.0, 0.7, 0.0) + 4.0 * (vec3(vn3(u), vn3(u + 11.0), vn3(u + 23.0)) - 0.5);
               vec4 q = wasM * vec4(p - go * dt, 1.0); vec2 uv = q.xy / q.w * 0.5 + 0.5;
               if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
-                vec2 e = px * 1.1; vec4 a = texture(was0, uv + vec2(e.x, 0.0)), b = texture(was0, uv - vec2(e.x, 0.0)), f = texture(was0, uv + vec2(0.0, e.y)), g = texture(was0, uv - vec2(0.0, e.y));
-                c = mix(texture(was0, uv), 0.25 * (a + b + f + g), 0.18); m = mix(texture(was1, uv), 0.25 * (texture(was1, uv + vec2(e.x, 0.0)) + texture(was1, uv - vec2(e.x, 0.0)) + texture(was1, uv + vec2(0.0, e.y)) + texture(was1, uv - vec2(0.0, e.y))), 0.18);
+                // it spreads a little, and along the way it went as far as it goes in a frame, so that one frame's paint runs into the next's
+                vec2 e = px * 1.1, l = 0.6 * (uv - vUv) - 0.6 * dt * texture(was1, uv).xy / max(texture(was0, uv).a, 0.02); l *= min(1.0, 0.03 / max(length(l), 1e-5));
+                c = m = vec4(0.0); for (int i = 0; i < 9; i++) { vec2 o = uv + (i < 5 ? l * float(i - 2) * 0.5 : i == 5 ? vec2(e.x, 0.0) : i == 6 ? vec2(-e.x, 0.0) : i == 7 ? vec2(0.0, e.y) : vec2(0.0, -e.y)); float k = i == 2 ? 0.44 : i < 5 ? 0.11 : 0.03; c += k * texture(was0, o); m += k * texture(was1, o); }
                 float k = exp(-dt / dries); c *= k; m *= k;
               }
             }
             // new paint, where something that leaves it is seen now
             vec4 s = texture(shift, vUv); float wet = clamp(2.0 * s.w - 1.0, 0.0, 1.0);
+            // (not from its very edge, where the colour is half that of what is behind it)
+            for (int i = 0; i < 4; i++) { vec2 o = i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0); wet = min(wet, clamp(2.0 * texture(shift, vUv + o * px * 1.2).w - 1.0, 0.0, 1.0)); }
             if (wet > 0.0) { vec3 p = at(vUv, texture(dep, vUv).r), a = p - s.xyz; float streak = 0.55 * vn3(vec3(a.x * 0.5, a.y * 11.0, a.z * 11.0)) + 0.45 * vn3(vec3(a.x * 0.9 + 5.0, a.y * 29.0, a.z * 29.0));
               c = vec4(texture(img, vUv).rgb, 1.0) * wet; m = vec4(texture(flow, vUv).zw, distance(p, eye), streak) * wet; }
             o0 = c; o1 = m;
