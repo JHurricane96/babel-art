@@ -20,7 +20,11 @@ node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoo
   under sail, smoke, foam; and gulls, dolphins and the sea giant. `scenes/fishing-village.ts` uses it.
 - `city.ts`: what a hill city is built of, through one `Mason`: a street wound up a hill (`spiral`) on a
   wall of arches and bare rock, town houses, towers, domes, a gatehouse, an aqueduct, chains, falling
-  water with mist, and pieces of hill loose in the air. `scenes/city.ts` uses it.
+  water with mist, and pieces of hill loose in the air. `scenes/city.ts` uses it; `scenes/city-street.ts` is
+  a street inside the same city.
+- `looks.ts`: the same scene in another style: `--look=ink` (two tones of light, flat colour, drawn lines),
+  `--look=paint` (patches that follow the forms), `--look=pixel` (480 pixels across, 56 colours). Works on any
+  scene. In software a 1600-wide draw takes about 4 s plain, 7 s ink, 21 s paint, 1 s pixel.
 - `scenes/one-wood.ts`: the four forest answers in one land, with a view for each of four times of
   day (`--view=mist | meadow | over | home`). A scene may export a function from a view's name.
 - `scenes/forest-*.ts`: the four answers to the flat forest, one each. `scenes/lineup.ts`: the kit's trees

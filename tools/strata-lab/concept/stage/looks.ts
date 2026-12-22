@@ -1,0 +1,341 @@
+// The same stage drawn in another style. `clean` is the stage as it is. The others start from the same
+// models, light and air, and change how the picture is made:
+//   ink    two tones of light on flat colour, and drawn lines where forms and colours meet
+//   paint  brushwork: patches of colour that follow the forms, with the bristles' relief
+//   pixel  drawn small, in a palette taken from the picture itself, and blown up square
+import * as THREE from "three";
+
+export type Look = "clean" | "ink" | "paint" | "pixel";
+export const LOOKS: Look[] = ["clean", "ink", "paint", "pixel"];
+
+/** Light in two tones instead of a slope from light to dark. Call before any material is compiled. */
+export function twoTone() {
+  const from = "vec3 irradiance = dotNL * directLight.color;",
+    chunk = THREE.ShaderChunk.lights_lambert_pars_fragment;
+  if (!chunk.includes(from)) throw new Error("three's Lambert shader has changed");
+  THREE.ShaderChunk.lights_lambert_pars_fragment = chunk.replace(from, `dotNL = 0.1 * smoothstep( 0.02, 0.05, dotNL ) + 0.62 * smoothstep( 0.2, 0.24, dotNL );\n\t${from}`);
+}
+
+const NOISE = `
+float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }`;
+const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+/** One step over the whole picture. */
+class Steps {
+  made: { dispose(): void }[] = [];
+  constructor(public r: THREE.WebGLRenderer) {}
+  to(w: number, h: number, type: THREE.TextureDataType = THREE.UnsignedByteType) {
+    const t = new THREE.WebGLRenderTarget(w, h, { type, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    this.made.push(t);
+    return t;
+  }
+  run(frag: string, u: Record<string, unknown>, to: THREE.WebGLRenderTarget | null) {
+    const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])), vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: frag }),
+      s = new THREE.Scene(),
+      q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
+    q.frustumCulled = false;
+    s.add(q);
+    this.r.setRenderTarget(to);
+    this.r.render(s, flat);
+    m.dispose();
+    q.geometry.dispose();
+  }
+  dispose() {
+    this.made.forEach((t) => t.dispose());
+  }
+}
+
+export interface Scene {
+  renderer: THREE.WebGLRenderer;
+  world: THREE.Scene;
+  cam: THREE.PerspectiveCamera;
+  mats: Record<string, THREE.Material>;
+  sky: THREE.Mesh;
+  /** The finished picture, and how far everything in it is. */
+  img: THREE.Texture;
+  depth: THREE.Texture;
+  /** The size of `img`. */
+  W: number;
+  H: number;
+}
+
+/** Which way each surface faces, with 0 in alpha for leaves and grass (they get no inner lines). */
+function facing({ renderer, world, cam, mats, sky, W, H }: Scene, st: Steps) {
+  const t = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }),
+    made = (leafy: number) =>
+      new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: "varying vec3 n; void main(){ n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: `varying vec3 n; void main(){ gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, ${leafy ? "0.0" : "1.0"}); }` }),
+    hard = made(0),
+    soft = made(1),
+    was: [THREE.Mesh, THREE.Material | THREE.Material[], boolean][] = [];
+  st.made.push(t);
+  world.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    was.push([o, o.material, o.visible]);
+    if (o === sky || o.material === mats.beam) o.visible = false;
+    else o.material = o.material === mats.foliage ? soft : hard;
+  });
+  renderer.setRenderTarget(t);
+  renderer.setClearColor(0x808080, 0);
+  renderer.clear();
+  renderer.render(world, cam);
+  for (const [o, m, v] of was) {
+    o.material = m;
+    o.visible = v;
+  }
+  return t.texture;
+}
+
+const FAR = `float far(vec2 uv){ float d = texture2D(dep, uv).r; return d >= 1.0 ? 9000.0 : nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); }`;
+
+function ink(x: Scene, st: Steps, w: number, h: number) {
+  const { W, H } = x,
+    k = W / 1600,
+    px = new THREE.Vector2(1 / W, 1 / H),
+    nor = facing(x, st),
+    calm = st.to(W, H),
+    out = st.to(W, H);
+  // colour in calm patches: each pixel takes the most even of four corners round it
+  st.run(
+    `uniform sampler2D t; uniform vec2 px; uniform float k; varying vec2 vUv;
+    void main(){ vec3 best = vec3(0.0); float low = 1e9; const int R = 3;
+      for (int q = 0; q < 4; q++) { vec2 s = vec2(q < 2 ? -1.0 : 1.0, q == 0 || q == 2 ? -1.0 : 1.0); vec3 m = vec3(0.0), v = vec3(0.0);
+        for (int j = 0; j <= R; j++) for (int i = 0; i <= R; i++) { vec3 c = texture2D(t, vUv + s * vec2(i, j) * px * k).rgb; m += c; v += c * c; }
+        float n = float((R + 1) * (R + 1)); m /= n; v = abs(v / n - m * m); float e = v.r + v.g + v.b; if (e < low) { low = e; best = m; } }
+      gl_FragColor = vec4(best, 1.0); }`,
+    { t: x.img, px, k },
+    calm,
+  );
+  st.run(
+    `uniform sampler2D t, nor, dep; uniform vec2 px, nf; uniform float k; varying vec2 vUv; ${NOISE} ${FAR}
+    void main(){
+      vec2 g = vUv / px / k, uv = vUv + px * k * 1.3 * (vec2(vn(g * 0.045), vn(g * 0.045 + 40.0)) - 0.5);
+      float d = far(uv), wide = k * (0.75 + 0.5 * vn(g * 0.02 + 9.0)) * mix(1.25, 0.7, smoothstep(10.0, 260.0, d));
+      vec4 n = texture2D(nor, uv); vec3 c0 = texture2D(t, uv).rgb;
+      float ed = 0.0, en = 0.0, ec = 0.0, near = d, most = d, form = n.a;
+      for (int i = 0; i < 4; i++) {
+        vec2 o = (i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(0.0, 1.0) : i == 2 ? vec2(0.7, 0.7) : vec2(0.7, -0.7)) * wide * px;
+        float a = far(uv + o), b = far(uv - o); near = min(near, min(a, b)); most = max(most, max(a, b));
+        ed = max(ed, abs(a + b - 2.0 * d) / min(d, min(a, b)));
+        vec4 na = texture2D(nor, uv + o), nb = texture2D(nor, uv - o);
+        en = max(en, na.a * nb.a * n.a * distance(na.rgb, nb.rgb)); form = min(form, min(na.a, nb.a));
+        ec = max(ec, distance(texture2D(t, uv + o).rgb, texture2D(t, uv - o).rgb));
+      }
+      float leafy = 1.0 - form, sky = step(8000.0, near);
+      float line = mix(smoothstep(0.035, 0.09, ed), 0.55 * smoothstep(14.0, 40.0, most - near) * smoothstep(6.0, 16.0, near), leafy);
+      line = max(line, 0.75 * smoothstep(0.22, 0.5, en) * smoothstep(340.0, 60.0, near));
+      line = max(line, 0.5 * smoothstep(0.2, 0.4, ec) * form * smoothstep(200.0, 30.0, near));
+      line *= mix(1.0, 0.45, smoothstep(60.0, 900.0, near)) * (1.0 - sky);
+      line *= 0.8 + 0.35 * vn(g * 0.09 + 70.0);
+      vec3 c = texture2D(t, vUv).rgb; float y = dot(c, vec3(0.3, 0.6, 0.1));
+      if (d > 8000.0) { float s = 0.0; for (int i = 0; i < 12; i++) { float a = float(i) * 2.4, r = 1.6 * sqrt(float(i)) * k; s += dot(texture2D(t, vUv + vec2(cos(a), sin(a)) * r * px).rgb, vec3(0.3, 0.6, 0.1)); } s /= 12.0;
+        float q = s * 11.0, f = fract(q), b = (floor(q) + smoothstep(0.44, 0.56, f) ) / 11.0; b = mix(s, b, 0.6); c *= b / max(s, 0.01); y = b; }
+      c = mix(vec3(y), c, 1.1);
+      vec3 inkc = mix(vec3(0.13, 0.09, 0.12), c * 0.35, 0.35);
+      c = mix(c, inkc, clamp(line, 0.0, 1.0));
+      c *= 0.975 + 0.05 * vn(g * 0.9) ;
+      gl_FragColor = vec4(c, 1.0); }`,
+    { t: calm.texture, nor, dep: x.depth, px, k, nf: new THREE.Vector2(x.cam.near, x.cam.far) },
+    out,
+  );
+  return shrink(st, out.texture, W, H, w, h);
+}
+/** Bring a picture down to size (it was drawn at once or twice that). */
+function shrink(st: Steps, t: THREE.Texture, W: number, H: number, w: number, h: number) {
+  const o = st.to(w, h);
+  st.run(`uniform sampler2D t; uniform vec2 px; uniform float two; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) c += 0.25 * texture2D(t, vUv + (vec2(i, j) - 0.5) * px * two).rgb; gl_FragColor = vec4(c, 1.0); }`, { t, px: new THREE.Vector2(1 / W, 1 / H), two: W > w ? 1 : 0 }, o);
+  return o;
+}
+
+function paint(x: Scene, st: Steps, w: number, h: number) {
+  const k = w / 1600,
+    px = new THREE.Vector2(1 / w, 1 / h),
+    F = THREE.HalfFloatType,
+    base = shrink(st, x.img, x.W, x.H, w, h),
+    grad = st.to(w, h, F),
+    a = st.to(w, h, F),
+    b = st.to(w, h, F),
+    done = st.to(w, h),
+    hair = st.to(w, h),
+    out = st.to(w, h);
+  // which way the forms run at each place
+  st.run(
+    `uniform sampler2D t; uniform vec2 px; varying vec2 vUv; vec3 c(float i, float j){ return texture2D(t, vUv + vec2(i, j) * px).rgb; }
+    void main(){ vec3 u = (-c(-1.,-1.) - 2.*c(-1.,0.) - c(-1.,1.) + c(1.,-1.) + 2.*c(1.,0.) + c(1.,1.)) / 4.0, v = (-c(-1.,-1.) - 2.*c(0.,-1.) - c(1.,-1.) + c(-1.,1.) + 2.*c(0.,1.) + c(1.,1.)) / 4.0;
+      gl_FragColor = vec4(dot(u, u), dot(v, v), dot(u, v), 1.0); }`,
+    { t: base.texture, px },
+    grad,
+  );
+  const blur = (from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget, d: THREE.Vector2) =>
+    st.run(`uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec4 c = vec4(0.0); float s = 0.0; for (int i = -9; i <= 9; i++) { float g = exp(-float(i * i) / 26.0); c += g * texture2D(t, vUv + d * float(i)); s += g; } gl_FragColor = c / s; }`, { t: from.texture, d }, to);
+  blur(grad, a, new THREE.Vector2(px.x * k, 0));
+  blur(a, b, new THREE.Vector2(0, px.y * k));
+  const DIR = `vec4 way(vec2 uv){ vec3 g = texture2D(ten, uv).xyz; float r = sqrt(max(0.0, (g.y - g.x) * (g.y - g.x) + 4.0 * g.z * g.z)), l1 = 0.5 * (g.y + g.x + r), l2 = 0.5 * (g.y + g.x - r);
+      vec2 v = vec2(l1 - g.x, -g.z); v = length(v) > 1e-7 ? normalize(v) : vec2(0.8, 0.6); return vec4(v, l1 + l2 > 1e-7 ? (l1 - l2) / (l1 + l2) : 0.0, l1); }`;
+  // patches: of eight wedges round each place, stretched along the form, mostly the most even one
+  const wedge = (from: THREE.Texture, to: THREE.WebGLRenderTarget, R: number) =>
+    st.run(
+      `uniform sampler2D t, ten; uniform vec2 px; uniform float R; varying vec2 vUv; ${NOISE} ${DIR}
+      void main(){
+        vec4 d = way(vUv); float phi = -atan(d.y, d.x), aa = R * clamp(1.0 + d.z, 0.1, 2.0), bb = R * clamp(1.0 / (1.0 + d.z), 0.1, 2.0), c = cos(phi), s = sin(phi);
+        mat2 SR = mat2(0.5 / aa, 0.0, 0.0, 0.5 / bb) * mat2(c, s, -s, c);
+        int mx = int(sqrt(aa * aa * c * c + bb * bb * s * s)), my = int(sqrt(aa * aa * s * s + bb * bb * c * c));
+        vec2 at0 = vUv + px * 0.8 * (vec2(vn(vUv / px * 0.03), vn(vUv / px * 0.03 + 31.0)) - 0.5);
+        vec4 m[8]; vec3 v2[8]; for (int i = 0; i < 8; i++) { m[i] = vec4(0.0); v2[i] = vec3(0.0); }
+        const float zeta = 0.33, eta = 0.84;
+        for (int j = -my; j <= my; j++) for (int i = -mx; i <= mx; i++) {
+          vec2 v = SR * vec2(i, j); float r2 = dot(v, v); if (r2 > 0.25) continue;
+          vec3 q = texture2D(t, at0 + vec2(i, j) * px).rgb; float sum = 0.0, w[8], z, xx = zeta - eta * v.x * v.x, yy = zeta - eta * v.y * v.y;
+          z = max(0.0, v.y + xx); w[0] = z * z; z = max(0.0, -v.x + yy); w[2] = z * z; z = max(0.0, -v.y + xx); w[4] = z * z; z = max(0.0, v.x + yy); w[6] = z * z;
+          vec2 u = 0.70710678 * vec2(v.x - v.y, v.x + v.y); xx = zeta - eta * u.x * u.x; yy = zeta - eta * u.y * u.y;
+          z = max(0.0, u.y + xx); w[1] = z * z; z = max(0.0, -u.x + yy); w[3] = z * z; z = max(0.0, -u.y + xx); w[5] = z * z; z = max(0.0, u.x + yy); w[7] = z * z;
+          for (int e = 0; e < 8; e++) sum += w[e];
+          float g = exp(-3.125 * r2 * 4.0) / max(sum, 1e-6);
+          for (int e = 0; e < 8; e++) { float we = w[e] * g; m[e] += vec4(q * we, we); v2[e] += q * q * we; }
+        }
+        vec4 o = vec4(0.0);
+        for (int e = 0; e < 8; e++) { vec3 mm = m[e].rgb / max(m[e].w, 1e-6), va = abs(v2[e] / max(m[e].w, 1e-6) - mm * mm); float we = 1.0 / (1.0 + pow(8000.0 * (va.r + va.g + va.b), 4.0)); o += vec4(mm * we, we); }
+        gl_FragColor = vec4(o.rgb / o.w, 1.0); }`,
+      { t: from, ten: b.texture, px, R },
+      to,
+    );
+  const once = st.to(w, h);
+  wedge(base.texture, once, 4.6 * k);
+  wedge(once.texture, done, 2.8 * k);
+  // bristles: grain drawn out along the forms
+  st.run(
+    `uniform sampler2D ten; uniform vec2 px; uniform float k; varying vec2 vUv; ${NOISE} ${DIR}
+    float g(vec2 uv){ vec2 q = uv / px / k; return 0.6 * vn(q * 0.55) + 0.4 * vn(q * 1.3 + 20.0); }
+    void main(){ float s = g(vUv), n = 1.0; for (int e = -1; e <= 1; e += 2) { vec2 p = vUv, last = way(vUv).xy * float(e); for (int i = 0; i < 16; i++) { vec2 v = way(p).xy; if (dot(v, last) < 0.0) v = -v; last = v; p += v * px * k * 1.4; float f = 1.0 - float(i) / 16.0; s += g(p) * f; n += f; } } gl_FragColor = vec4(vec3(clamp((s / n - 0.5) * 2.6 + 0.5, 0.0, 1.0)), 1.0); }`,
+    { ten: b.texture, px, k },
+    hair,
+  );
+  st.run(
+    `uniform sampler2D t, hair, ten; uniform vec2 px; uniform float k; varying vec2 vUv; ${NOISE} ${DIR}
+    void main(){ vec4 run = way(vUv); float bite = smoothstep(0.00002, 0.0009, run.w) * (0.4 + 0.6 * run.z); vec3 c = texture2D(t, vUv).rgb; vec2 e = px * k; float a = texture2D(hair, vUv).r, dx = texture2D(hair, vUv + vec2(e.x, 0.0)).r - texture2D(hair, vUv - vec2(e.x, 0.0)).r, dy = texture2D(hair, vUv + vec2(0.0, e.y)).r - texture2D(hair, vUv - vec2(0.0, e.y)).r;
+      vec2 q = vUv / px / k; float warm = vn(q * 0.02) - 0.5, y = dot(c, vec3(0.3, 0.6, 0.1));
+      c *= 1.0 + bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx)) + (1.0 - bite) * 0.05 * (vn(q * vec2(0.035, 0.11) + 3.0 * vn(q * 0.01)) - 0.5);
+      c += vec3(0.028, 0.0, -0.028) * warm * 2.0 * smoothstep(0.0, 0.3, y);
+      gl_FragColor = vec4(mix(vec3(y), c, 1.08), 1.0); }`,
+    { t: done.texture, hair: hair.texture, ten: b.texture, px, k },
+    out,
+  );
+  return out;
+}
+
+/** The nearest colours a picture can be told in: `n` of them, spread by how the eye sees them apart. */
+function palette(lab: Float32Array, n: number) {
+  const N = lab.length / 3,
+    step = Math.max(1, Math.floor(N / 24000)),
+    c = new Float32Array(n * 3),
+    d = new Float32Array(Math.ceil(N / step)).fill(1e9);
+  // start far apart
+  let at = 0;
+  for (let i = 0; i < n; i++) {
+    c.set(lab.subarray(at * 3, at * 3 + 3), i * 3);
+    let best = -1;
+    for (let j = 0, q = 0; j < N; j += step, q++) {
+      const e = (lab[j * 3] - c[i * 3]) ** 2 + (lab[j * 3 + 1] - c[i * 3 + 1]) ** 2 + (lab[j * 3 + 2] - c[i * 3 + 2]) ** 2;
+      if (e < d[q]) d[q] = e;
+      if (d[q] > best) {
+        best = d[q];
+        at = j;
+      }
+    }
+  }
+  for (let it = 0; it < 10; it++) {
+    const s = new Float64Array(n * 4);
+    for (let j = 0; j < N; j += step) {
+      const k = nearest(lab, j * 3, c);
+      for (let e = 0; e < 3; e++) s[k * 4 + e] += lab[j * 3 + e];
+      s[k * 4 + 3]++;
+    }
+    for (let i = 0; i < n; i++) if (s[i * 4 + 3]) for (let e = 0; e < 3; e++) c[i * 3 + e] = s[i * 4 + e] / s[i * 4 + 3];
+  }
+  return c;
+}
+const nearest = (a: Float32Array, i: number, c: Float32Array) => {
+  let k = 0,
+    b = 1e9;
+  for (let j = 0; j < c.length; j += 3) {
+    const e = (a[i] - c[j]) ** 2 + (a[i + 1] - c[j + 1]) ** 2 + (a[i + 2] - c[j + 2]) ** 2;
+    if (e < b) {
+      b = e;
+      k = j / 3;
+    }
+  }
+  return k;
+};
+const toLin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4),
+  toS = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(v, 0) ** (1 / 2.4) - 0.055);
+const oklab = (r: number, g: number, b: number): [number, number, number] => {
+  const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0815 * b),
+    m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b),
+    s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+  return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
+};
+const unlab = (L: number, a: number, b: number) => {
+  const l = (L + 0.3963 * a + 0.2158 * b) ** 3,
+    m = (L - 0.1056 * a - 0.0639 * b) ** 3,
+    s = (L - 0.0895 * a - 1.2915 * b) ** 3;
+  return [4.0767 * l - 3.3077 * m + 0.231 * s, -1.2685 * l + 2.6098 * m - 0.3413 * s, -0.0042 * l - 0.7034 * m + 1.7076 * s].map((v) => Math.round(255 * Math.min(1, toS(v))));
+};
+
+/** `img` is already small here: `W` x `H` big pixels, blown up to w x h. */
+function pixel(x: Scene, st: Steps, w: number, h: number, colours = 56) {
+  const { renderer, W, H } = x,
+    o = st.to(W, H);
+  st.run(
+    `uniform sampler2D t, nor, dep; uniform vec2 px, nf; varying vec2 vUv; ${FAR}
+    void main(){ vec3 c = texture2D(t, vUv).rgb; float d = far(vUv), out1 = 0.0, crease = 0.0; vec4 n = texture2D(nor, vUv);
+      for (int i = 0; i < 4; i++) { vec2 e = (i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0)) * px; float a = far(vUv + e); vec4 m = texture2D(nor, vUv + e);
+        out1 = max(out1, smoothstep(0.08, 0.2, (a - d) / d)); crease = max(crease, n.a * m.a * step(abs(a - d) / d, 0.04) * smoothstep(0.35, 0.7, distance(n.rgb, m.rgb)) * step(m.g, n.g)); }
+      float near = smoothstep(260.0, 40.0, d);
+      c = mix(c, c * vec3(0.62, 0.58, 0.68), out1 * near * mix(0.35, 0.8, n.a)); c *= 1.0 + 0.16 * crease * near * (1.0 - out1);
+      gl_FragColor = vec4(c, 1.0); }`,
+    { t: x.img, nor: facing(x, st), dep: x.depth, px: new THREE.Vector2(1 / W, 1 / H), nf: new THREE.Vector2(x.cam.near, x.cam.far) },
+    o,
+  );
+  const px = new Uint8Array(W * H * 4),
+    lab = new Float32Array(W * H * 3);
+  renderer.readRenderTargetPixels(o, 0, 0, W, H, px);
+  for (let i = 0; i < W * H; i++) lab.set(oklab(toLin(px[i * 4] / 255), toLin(px[i * 4 + 1] / 255), toLin(px[i * 4 + 2] / 255)), i * 3);
+  const pal = palette(lab, colours),
+    rgb = Array.from({ length: colours }, (_, i) => unlab(pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2])),
+    small = document.createElement("canvas"),
+    big = document.createElement("canvas"),
+    B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  small.width = W;
+  small.height = H;
+  big.width = w;
+  big.height = h;
+  const cx = small.getContext("2d")!,
+    im = cx.createImageData(W, H);
+  for (let y = 0; y < H; y++)
+    for (let i = 0; i < W; i++) {
+      const q = (y * W + i) * 3;
+      lab[q] += ((B[(y % 4) * 4 + (i % 4)] + 0.5) / 16 - 0.5) * 0.022;
+      im.data.set([...rgb[nearest(lab, q, pal)], 255], ((H - 1 - y) * W + i) * 4);
+    }
+  cx.putImageData(im, 0, 0);
+  const bx = big.getContext("2d")!;
+  bx.imageSmoothingEnabled = false;
+  bx.drawImage(small, 0, 0, w, h);
+  return big.toDataURL("image/png");
+}
+
+/** Draw the finished picture in a style, w x h, and give it as a PNG. */
+export function restyle(look: Look, x: Scene, w: number, h: number): string {
+  const st = new Steps(x.renderer),
+    was = x.renderer.getClearColor(new THREE.Color()),
+    al = x.renderer.getClearAlpha();
+  try {
+    if (look === "pixel") return pixel(x, st, w, h);
+    const t = look === "ink" ? ink(x, st, w, h) : paint(x, st, w, h);
+    st.run("uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }", { t: t.texture }, null);
+    return x.renderer.domElement.toDataURL("image/png");
+  } finally {
+    st.dispose();
+    x.renderer.setClearColor(was, al);
+  }
+}

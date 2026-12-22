@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { MeshData } from "../models/types";
 import { MODELS } from "../models/index";
+import { restyle, twoTone, type Look } from "./looks";
 
 export type V3 = [number, number, number];
 export interface Put {
@@ -617,6 +618,7 @@ function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, l
     drawn = false;
   return {
     out,
+    depth: main.depthTexture!,
     /** Draw one frame. Leave a part out and the frame keeps what that part last drew. */
     frame(o: Parts = { shadows: true, mirror: true }) {
       cam.updateMatrixWorld();
@@ -643,12 +645,27 @@ function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, l
   };
 }
 
-export function renderStage(s: Stage, w: number, h: number, ss: number) {
+/** How the stage is set for each style: less glow and corner shade where lines and flat colour do that work. */
+const SET: Record<Look, (s: Stage) => Stage> = {
+  clean: (s) => s,
+  ink: (s) => ({ ...s, bloom: (s.bloom ?? 1) * 0.25, ao: (s.ao ?? 1) * 0.35, ground: { ...s.ground, grain: 0.25 }, ambient: { ...s.ambient, power: s.ambient.power * 1.25 }, grade: { ...s.grade, saturation: (s.grade?.saturation ?? 1.1) * 1.05, vignette: 0.08 } }),
+  paint: (s) => ({ ...s, ao: (s.ao ?? 1) * 0.8 }),
+  pixel: (s) => ({ ...s, grade: { ...s.grade, saturation: (s.grade?.saturation ?? 1.1) * 1.06, vignette: 0.1 } }),
+};
+/** A big pixel's side, for a picture w wide. */
+const bigPixel = (w: number) => Math.max(2, Math.round(w / 480));
+
+export function renderStage(s0: Stage, w: number, h: number, ss0: number, look: Look = "clean") {
+  if (look === "ink") twoTone();
+  const s = SET[look](s0),
+    big = look === "pixel" ? bigPixel(w) : 1,
+    ss = look === "pixel" ? 1 / big : ss0;
   const canvas = document.getElementById("c") as HTMLCanvasElement,
     { renderer, world, cam, sky, mats, tagged, tris, pipe, ms } = openStage(s, canvas, w, h, ss),
     t1 = performance.now();
-  pipe(w, h).frame();
-  const png = canvas.toDataURL("image/png"),
+  const p = pipe(w, h);
+  p.frame();
+  const png = look === "clean" ? canvas.toDataURL("image/png") : restyle(look, { renderer, world, cam, mats, sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }, w, h),
     t2 = performance.now(),
     shows: Record<string, number> = {},
     tags = Object.keys(tagged);

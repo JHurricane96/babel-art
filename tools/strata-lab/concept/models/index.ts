@@ -8,6 +8,7 @@ import { boar, deer, fox, hare } from "./creature";
 import { heron, owl } from "./bird";
 import { boat } from "./boat";
 import { house } from "./house";
+import { townhouse } from "./town";
 import { barrel, crates, creels, jetty, netrack, washing } from "./quay";
 import { walker } from "./people";
 import { ancientOak, beech, maple, oak, pine, poplar, rowan, willow } from "./crown";
@@ -47,6 +48,7 @@ export const MODELS: Record<string, Model> = {
   heron,
   owl,
   house,
+  townhouse,
   boat,
   jetty,
   netrack,

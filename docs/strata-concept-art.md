@@ -223,8 +223,24 @@ moored boats and the far sails; the cabins on the bones and the two near sails a
 floats over it on chains with the old palace still on top; two smaller pieces drift off. Water steps down
 from turn to turn and out to the river. After the village's "too much going on" it has one subject, few
 colours, and open field and sky round it; the plain before it lies in cloud shadow so that the city stands
-out. The owner has it; no word yet. What it would ask of the simulator: a town grown by rule along one
+out. The owner: "an interesting idea but I meant something where we can actually walk inside" (next
+section). What it would ask of the simulator: a town grown by rule along one
 street on a hill (walls below, houses against the wall above, a few great buildings given room first).
+
+## Inside the city, and the style test (2026-12-22)
+
+`scenes/city-street.ts`: the same city from its own street. Broad steps climb between the artist's town
+houses, water runs beside them, a house bridges the street, the loose summit hangs over the end, and the
+right side opens on the next turn's roofs, an aqueduct and the mountains. In the simulator the walk would go
+through the gate and up this street, round the hill, so inside and vista come together.
+
+**Styles.** `--look=ink|paint|pixel` draws any stage scene in another style from the same models and light
+(`stage/looks.ts`): A, E, D and B of the sampler above. Voxels (C) are left out: they need models of their
+own. The owner compares the street, the woodland and the city from outside, four ways each, on
+[one page](https://claude.ai/artifact/Q9f7qe5XqKEQbzzURxt567). No word yet. What stills cannot show: whether ink's lines
+flicker, the brushwork crawls or the pixels shimmer when the camera moves. That is the next test, for the
+styles the owner likes. The style has to help small animals read ([legibility](strata-legibility.md)); drawn
+outlines may, and that too needs its own picture.
 
 ## Questions put to the owner (answered above)
 
