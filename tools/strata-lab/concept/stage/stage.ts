@@ -69,32 +69,35 @@ const lin = (c: V3 | string) => {
 };
 
 type Part = { pos: Float32Array; nor: Float32Array; col: Float32Array; open: Float32Array; wind: Float32Array; idx: Uint32Array };
-/** A model with a stride (or a wingbeat: `phase`, 0 to 1) in the pose it has at any moment, blended from the
- * two nearest of `POSES` made once: making it anew for every frame takes longer than drawing the frame. */
-const POSES = 24,
+/** A model with a stride (or a wingbeat: `phase`, 0 to 1) in the pose it has at any moment, on a curve through
+ * the four nearest of `POSES` made once: making it anew for every frame takes longer than drawing the frame. */
+const POSES = 16,
   poses = new Map<string, MeshData[]>();
-function posed(name: string, seed: number, params: Record<string, number | string>): MeshData | MeshData[] {
+export function posed(name: string, seed: number, params: Record<string, number | string>): MeshData | MeshData[] {
   const { phase, ...rest } = params,
     key = `${name}|${seed}|${JSON.stringify(rest)}`,
     at = (i: number) => {
-      const k = `${key}|${(i %= POSES)}`;
+      const j = ((i % POSES) + POSES) % POSES,
+        k = `${key}|${j}`;
       let m = poses.get(k);
-      if (!m) poses.set(k, (m = [MODELS[name](seed, { ...rest, phase: i / POSES })].flat().map((d) => ({ ...d, positions: Float32Array.from(d.positions), normals: d.normals && Float32Array.from(d.normals), colors: Float32Array.from(d.colors) }))));
+      if (!m) poses.set(k, (m = [MODELS[name](seed, { ...rest, phase: j / POSES })].flat().map((d) => ({ ...d, positions: Float32Array.from(d.positions), normals: d.normals && Float32Array.from(d.normals), colors: Float32Array.from(d.colors) }))));
       return m;
     },
-    u = (((Number(phase) % 1) + 1) % 1) * POSES,
-    f = u - Math.floor(u),
-    a = at(Math.floor(u));
-  if (f < 1e-6) return a;
-  const b = at(Math.floor(u) + 1),
-    mix = (p: ArrayLike<number>, q: ArrayLike<number>) => {
-      const o = new Float32Array(p.length);
-      for (let i = 0; i < o.length; i++) o[i] = p[i] + (q[i] - p[i]) * f;
+    u = Number(phase) * POSES,
+    i0 = Math.floor(u),
+    f = u - i0;
+  if (f < 1e-6) return at(i0);
+  const m = [-1, 0, 1, 2].map((k) => at(i0 + k)),
+    w = [f * (-0.5 + f * (1 - 0.5 * f)), 1 + f * f * (-2.5 + 1.5 * f), f * (0.5 + f * (2 - 1.5 * f)), f * f * (-0.5 + 0.5 * f)],
+    curve = (of: (d: MeshData) => ArrayLike<number>, j: number) => {
+      const [a, b, c, d] = m.map((x) => of(x[j])),
+        o = new Float32Array(a.length);
+      for (let i = 0; i < o.length; i++) o[i] = w[0] * a[i] + w[1] * b[i] + w[2] * c[i] + w[3] * d[i];
       return o;
     };
   // (a model whose number of points changes with its pose cannot be blended)
-  if (a.length !== b.length || a.some((d, i) => d.positions.length !== b[i].positions.length || !d.normals !== !b[i].normals)) return MODELS[name](seed, params);
-  return a.map((d, i) => ({ ...d, positions: mix(d.positions, b[i].positions), normals: d.normals && mix(d.normals, b[i].normals!), colors: mix(d.colors, b[i].colors) }));
+  if (m.some((x) => x.length !== m[1].length || x.some((d, j) => d.positions.length !== m[1][j].positions.length || !d.normals !== !m[1][j].normals))) return MODELS[name](seed, params);
+  return m[1].map((d, j) => ({ ...d, positions: curve((x) => x.positions, j), normals: d.normals && curve((x) => x.normals!, j) }));
 }
 const KINDS = ["solid", "bark", "foliage", "emissive", "water", "beam"] as const;
 /** What stands on the stage. Everything is copied in where it is put, so no two things need share a
@@ -775,7 +778,6 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       return b;
     });
-  o.renderer.debug.checkShaderErrors = false;
   o.go(0);
   return {
     r: o.renderer,
