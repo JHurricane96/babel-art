@@ -155,7 +155,7 @@ const BASK = [
     s: [[0, 0.1, 0], [4.72, 0.1, 0], [4.9, 0.26, 1.5], [5.7, 1.4, 1.5], [6.3, 2.2, 1.2], [9, 4.2, 0]],
     turn: [[0, -0.2, 0], [2.3, -0.2], [2.5, 0.4], [4.0, 0.36], [4.2, -0.35], [4.65, -0.3], [4.85, 0], [9, 0, 0]], raise: [[0, 0.02, 0], [2.3, 0.02], [2.5, 0.05], [4.2, 0.07], [4.7, 0.05], [4.9, 0.02, 0]] }),
 ], PACE = [paced(0, 15.6, [[1.4, 1.9], [2.9, 3.4], [4.2, 5.7], [5.8, 7.3], [8.9, 13.6]], 36, 7), paced(0, 8.6, [[2.2, 2.7], [3.9, 6.4]], 36, 7)];
-const lizardAt = (i: number, t: number): Now => ({ ...BASK[i].root(t), clip: 0, u: PACE[i].u(t), gone: i === 1 && t > 6.6 });
+const lizardAt = (i: number, t: number): Now => ({ ...BASK[i].root(t), clip: 0, u: PACE[i].u(t), gone: i === 1 && t > 5.95 });
 const UP = Array.from({ length: 4 }, (_, i) => ({ r: 11 + 4 * i, h: 25 + 4.6 * i, k: 0.6 + i * 1.7, w: 0.31 - 0.024 * i, size: SIZES.vulture * 1.55 }));
 const soarAt = (i: number, t: number): Now => {
   const b = UP[i], a = b.k + b.w * t, p: V3 = [8 + b.r * Math.cos(a), b.h + 1.6 * Math.sin(a * 2 + i), -40 + b.r * 0.8 * Math.sin(a)], go = norm([-Math.sin(a), 0.03, 0.8 * Math.cos(a)]);
@@ -206,7 +206,7 @@ const scene: Stage = {
     s.add(rock(), { tag: "rocks" });
     s.add(pillar(PILLAR, 1), { tag: "rocks" }), s.add(pillar(SECOND, 2), { tag: "rocks" });
     s.add(arch([0, -4, -70], [43, -3, -66], 37, 6.4, 3.4), { tag: "arch" });
-    for (const [n, x, z, k] of [["outcrop-sandstone", -6.8, -6.2, 0.55], ["boulder-sandstone", -4.4, -7.8, 0.9], ["rubble-sandstone", -8.2, -16.5, 1.4], ["erratic-sandstone", 16.6, -18.6, 0.8], ["rubble-sandstone", 2.6, -21, 1.3], ["boulder-sandstone", 11.6, -9.5, 1.1], ["rubble-sandstone", 10.4, -22.5, 1.0], ["slab-sandstone", 0.6, -5.4, 0.8]] as const) s.add([MODELS[`painted-${n}`](Math.round(x * 9 + 200), { detail: 2 })].flat(), { at: [x, y(x, z) - 0.05, z], scale: k, turn: R() * 360, tint: "#e2a78c", tag: "rocks" });
+    for (const [n, x, z, k] of [["outcrop-sandstone", -6.8, -6.2, 0.55], ["boulder-sandstone", -4.4, -7.8, 0.9], ["rubble-sandstone", -8.2, -16.5, 1.4], ["erratic-sandstone", 16.6, -18.6, 0.8], ["rubble-sandstone", 2.6, -21, 1.3], ["rubble-sandstone", 10.4, -22.5, 1.0], ["slab-sandstone", 0.6, -5.4, 0.8]] as const) s.add([MODELS[`painted-${n}`](Math.round(x * 9 + 200), { detail: 2 })].flat(), { at: [x, y(x, z) - 0.05, z], scale: k, turn: R() * 360, tint: "#e2a78c", tag: "rocks" });
     // a bent old tree on the nose's shelf, another on the right, dry shrubs below
     for (const [n, x, z, h, sc] of [["juniper", -8.6, face(-8.6) - 6.6, 4.4, 1], ["juniper", 19.6, front(19.6) - 8.6, 4.2, 1], ["juniper", -19, face(-19) - 6.8, 5, 1]] as const) { const T = MODELS[`painted-${n}`]; if (T) for (const m of [T(Math.round(x * 5 + 90), { h, detail: 2 })].flat()) s.add(m, { at: [x, y(x, z) - 0.15, z], scale: sc, lean: [0, -8], tree: { moss: 0 }, tag: "trees" }); }
     for (let i = 0, n = 0; i < 4000 && n < 20; i++) {
