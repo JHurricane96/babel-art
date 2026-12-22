@@ -2,7 +2,7 @@
 //   way     walks by arithmetic (nothing drawn): how high the camera stands, how it turns, whether the land is always there in time
 //   seams   draws the frame before and after each change-over (a grid laid anew, the origin moved) with nothing else moved: they must be the same
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
-//           changes its version, or comes in far off, must hardly show
+//           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|look|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
@@ -118,7 +118,7 @@ try {
     console.log(since());
   }
   if (what.includes("look") || what.includes("pops")) {
-    const r = await page.evaluate(async ([every, n, look, pops, pace]) => {
+    const r = await page.evaluate(async ([every, n, look, pops, pace, show]) => {
       const P = painted, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas");
       t.width = c.width; t.height = c.height;
       const g = t.getContext("2d", { willReadFrequently: true }), shot = () => (g.drawImage(c, 0, 0), g.getImageData(0, 0, t.width, t.height).data);
@@ -134,22 +134,25 @@ try {
           const from = P.where().along;
           while (P.where().along < from + 7.5) P.step(1 / 30), P.pose(1 / 30);
           for (let k = 0; k < 4; k++) P.draw(0);
-          const a = shot().slice(), d0 = P.wood().drawn.slice();
+          const a = shot().slice(), d0 = P.wood().drawn.slice(), was = c.toDataURL();
           P.wood().held = false;
           P.draw(0); P.draw(0); P.draw(0);
           const b = shot(), W = t.width, B = 8, m = new Map();
           let sum = 0, big = 0;
           for (let j = 0; j < a.length; j += 4) { const d = (Math.abs(a[j] - b[j]) + Math.abs(a[j + 1] - b[j + 1]) + Math.abs(a[j + 2] - b[j + 2])) / 3; sum += d; if (d > 20) { const p = j / 4, q = Math.floor((p % W) / B) + 1000 * Math.floor(p / W / B); m.set(q, (m.get(q) ?? 0) + 1); } }
-          for (const v of m.values()) big = Math.max(big, v);
-          o.pop = { mean: sum / (a.length / 4), px: [...m.values()].reduce((x, y) => x + y, 0), block: big / (B * B), from: d0, to: P.wood().drawn.slice() };
+          let at = 0;
+          for (const [q, v] of m) if (v > big) (big = v), (at = q);
+          if (big / (B * B) >= show) (o.was = was), (o.now = c.toDataURL());
+          o.pop = { mean: sum / (a.length / 4), px: [...m.values()].reduce((x, y) => x + y, 0), block: big / (B * B), at: [(at % 1000) * B, Math.floor(at / 1000) * B], from: d0, to: P.wood().drawn.slice() };
         }
         out.push(o);
       }
       return out;
-    }, [Number(opt("every", 1000)), Number(opt("n", 9)), what.includes("look"), what.includes("pops"), pace]);
+    }, [Number(opt("every", 1000)), Number(opt("n", 9)), what.includes("look"), what.includes("pops"), pace, Number(opt("show", 0.5))]);
     for (const [i, o] of r.entries()) {
+      for (const k of ["was", "now"]) if (o[k]) writeFileSync(`${opt("out", "walk")}-pop${i}-${k}.png`, Buffer.from(o[k].split(",")[1], "base64"));
       if (o.png) writeFileSync(`${opt("out", "walk")}-${i}.png`, Buffer.from(o.png.split(",")[1], "base64"));
-      if (o.pop) tell(o.pop.block < 0.5, `${o.km.toFixed(2)} km: the wood chosen anew changes ${o.pop.px} pixels by more than 20, at most ${(o.pop.block * 100).toFixed(0)}% of any 8 x 8 of them; mean ${o.pop.mean.toFixed(3)}; trees near/middle/far ${o.pop.from.join("/")} to ${o.pop.to.join("/")}`);
+      if (o.pop) tell(o.pop.block < 0.5, `${o.km.toFixed(2)} km: the wood chosen anew changes ${o.pop.px} pixels by more than 20, at most ${(o.pop.block * 100).toFixed(0)}% of any 8 x 8 of them (at ${o.pop.at.join(", ")}); mean ${o.pop.mean.toFixed(3)}; trees near/middle/far ${o.pop.from.join("/")} to ${o.pop.to.join("/")}`);
     }
     console.log(since());
   }
