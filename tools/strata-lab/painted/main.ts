@@ -143,10 +143,12 @@ function resize() {
   // (on an upright screen, as much to the sides as keeps the scene a scene)
   cam.fov = w >= h ? 45 : 58;
   cam.updateProjectionMatrix();
-  dev?.dispose();
-  dev = new Develop(w, h, cam);
+  // (one painter for good, whatever the size: to make another is to make all its shaders again)
+  if (dev) dev.resize(w, h);
+  else dev = new Develop(w, h, cam);
   dev.set(moment.look, floor);
-  style = new Styler("paint", w, h, 0.75, smear);
+  if (style) style.resize(w, h);
+  else style = new Styler("paint", w, h, 0.75, smear);
 }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
 function sunny(p: { x: number; z: number; az: number }, a: number, up: number) {
@@ -259,7 +261,7 @@ function draw(dt: number) {
   AIR.windT.value = time;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
-  const at = { x: eye.x, z: eye.z, yaw: eye.yaw };
+  const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes);
   horizonOf = grids.changes;
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, horizon); // (the brushes work at 1080 lines at most)
@@ -498,7 +500,8 @@ async function find(to: number) {
 }
 
 let trip = 0,
-  far = false;
+  far = false,
+  warmed = false;
 async function go(i: number) {
   const p = places[i],
     my = ++trip,
@@ -552,9 +555,25 @@ async function go(i: number) {
   landed = true;
   floor = floorTo = lowest(p.x, p.z, p.az);
   dress();
-  style = undefined;
-  size = { w: 0, h: 0 };
   resize();
+  style?.resize(size.w, size.h, true);
+  if (!warmed) {
+    // everything that may come into view is drawn once before anything is shown: a shader takes a while to be made, and that is a stop if it is made while walking
+    warmed = true;
+    say("Mixing the colours…");
+    await new Promise((f) => setTimeout(f, 30));
+    const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
+    for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
+    for (const [m] of hid) m.visible = true;
+    for (let k = 0; k < 2; k++) draw(1 / 60);
+    for (const [m, v] of hid) m.visible = v;
+    for (const f of life.flocks) f.g.instanceCount = 0;
+    draw(1 / 60);
+    renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
+    style?.resize(size.w, size.h, true);
+    frames = 0;
+    landed = true;
+  }
   say("");
 }
 /** Say where we are: the biome underfoot, and how far along the day's walk. */
@@ -960,6 +979,16 @@ press("test", () => void test().catch(fail));
   parts: { light, land, grass, grids, sky, cam },
   style: () => style,
   horizon,
+  /** For a check: draw this moment with nothing left out for being behind a hill (the lists as they were made, but for that). */
+  whole: () => {
+    horizon.on = false;
+    wood.all(half());
+    low.all(half());
+    grids.changes++;
+    draw(0);
+    horizon.on = true;
+    grids.changes++;
+  },
   test,
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,

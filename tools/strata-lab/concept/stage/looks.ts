@@ -33,8 +33,10 @@ const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Steps over the whole picture. Shaders and pictures are kept from one frame to the next. */
 class Steps {
-  private made: THREE.WebGLRenderTarget[] = [];
-  private at = 0;
+  /** Pictures to paint on, by what they are; in each frame every one that is asked for is another. (Not by their order: a frame in which nothing moves asks
+   * for fewer than one in which something does.) */
+  private made = new Map<string, THREE.WebGLRenderTarget[]>();
+  private at = new Map<string, number>();
   private shaders = new Map<string, { m: THREE.ShaderMaterial; s: THREE.Scene }>();
   sides?: { hard: THREE.ShaderMaterial; soft: THREE.ShaderMaterial };
   /** Shaders that are written out by rule, kept once written. */
@@ -42,13 +44,22 @@ class Steps {
   constructor(public r: THREE.WebGLRenderer) {}
   begin(r: THREE.WebGLRenderer) {
     this.r = r;
-    this.at = 0;
+    this.at.clear();
+  }
+  /** The picture is of another size: let the old ones go, and keep the shaders. */
+  empty() {
+    for (const l of this.made.values()) for (const t of l) t.dispose();
+    this.made.clear();
   }
   to(w: number, h: number, type: THREE.TextureDataType = THREE.UnsignedByteType, plain = false) {
-    const i = this.at++;
-    if (this.made[i]) return this.made[i]; // (the same steps every frame)
+    const key = `${w} ${h} ${type} ${plain}`,
+      i = this.at.get(key) ?? 0,
+      l = this.made.get(key) ?? [];
+    this.at.set(key, i + 1);
+    this.made.set(key, l);
+    if (l[i]) return l[i];
     const f = plain ? THREE.NearestFilter : THREE.LinearFilter;
-    return (this.made[i] = new THREE.WebGLRenderTarget(w, h, { type, minFilter: f, magFilter: f, depthBuffer: plain }));
+    return (l[i] = new THREE.WebGLRenderTarget(w, h, { type, minFilter: f, magFilter: f, depthBuffer: plain }));
   }
   run(frag: string, u: Record<string, unknown>, to: THREE.WebGLRenderTarget | null) {
     let k = this.shaders.get(frag);
@@ -127,12 +138,22 @@ export class Mover {
   private t?: THREE.WebGLRenderTarget;
   last = new THREE.Matrix4();
   private seen = false;
+  /** Begin anew, for a picture of another size (or `cut`, the same size somewhere else). */
+  fresh(cut = false) {
+    if (!cut) this.t?.dispose(), (this.t = undefined);
+    this.seen = false;
+  }
   draw(x: Scene, w: number, h: number): Motion | undefined {
     const movers: THREE.Mesh[] = [],
       now = new THREE.Matrix4().multiplyMatrices(x.cam.projectionMatrix, x.cam.matrixWorldInverse),
       then = this.seen ? this.last : now;
     if (AIR.gust.value > 0) x.world.traverse((o) => o instanceof THREE.Mesh && o.visible && o.userData.moves && movers.push(o));
-    if (!movers.length) return;
+    if (!movers.length) {
+      // (nothing moves just now: but when it does again, this was the frame before)
+      this.last = now;
+      this.seen = true;
+      return;
+    }
     if (!this.t) {
       this.t = new THREE.WebGLRenderTarget(w, h, { count: 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
       this.t.textures[1].type = THREE.FloatType;
@@ -181,9 +202,14 @@ class Wet {
   get more() {
     return this.t[0].textures[1];
   }
+  fresh() {
+    for (const t of this.t) t.dispose();
+    this.t = [];
+    this.last = undefined;
+  }
   step(x: Scene, img: THREE.Texture, m: Motion, w: number, h: number) {
+    if (!this.t.length) this.t = [0, 1].map(() => new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), { count: 2, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }));
     if (!this.m) {
-      this.t = [0, 1].map(() => new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), { count: 2, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }));
       this.m = new THREE.ShaderMaterial({
         glslVersion: THREE.GLSL3,
         depthTest: false,
@@ -586,6 +612,18 @@ export class Styler {
     if (look !== "paint" || steady === undefined) this.smear = 0;
     if (this.smear) this.wet = new Wet((0.14 + 0.28 * this.smear) * (AIR.deform.value > 0 ? 0.75 : 1));
     AIR.smear.value = this.smear;
+  }
+  /** The picture has another size now; or (`cut`) it shows somewhere else: what was remembered of the last frame goes, the shaders stay. */
+  resize(w: number, h: number, cut = w === this.w && h === this.h) {
+    this.mover.fresh(cut);
+    this.wet?.fresh();
+    this.last = undefined;
+    if (cut) return;
+    this.w = w;
+    this.h = h;
+    this.st?.empty();
+    for (const t of this.keep) t.dispose();
+    this.keep = [];
   }
   /** The scene's origin has moved by `by`: what is remembered of the last frame moves with it, so nothing shows. */
   moved(by: THREE.Vector3) {

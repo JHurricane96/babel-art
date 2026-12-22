@@ -374,9 +374,13 @@ export class Develop {
     this.last.m.uniforms.inv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
     this.last.run(r, this.out);
   }
-  dispose() {
-    this.main.depthTexture?.dispose();
-    for (const t of [this.main, this.out, ...this.glow.flatMap((g) => [g.a, g.b])]) t.dispose();
+  resize(w: number, h: number) {
+    this.w = w;
+    this.h = h;
+    this.main.setSize(w, h);
+    this.out.setSize(w, h);
+    [5, 14].forEach((d, i) => (this.glow[i].a.setSize(Math.ceil(w / d), Math.ceil(h / d)), this.glow[i].b.setSize(Math.ceil(w / d), Math.ceil(h / d))));
+    this.last.m.uniforms.px.value.set(1 / w, 1 / h);
   }
 }
 void rough;

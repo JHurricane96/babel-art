@@ -10,7 +10,7 @@ import { VN3 } from "../concept/stage/wind";
 import { Pass, lit } from "./air";
 import { HEADED, LAND, READ, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
-import type { Horizon } from "./horizon";
+import { type Horizon, RISE } from "./horizon";
 import type { Grown } from "./trees";
 
 /** The light on a tree, and where it is left out while it dissolves. */
@@ -163,7 +163,7 @@ export class Wood {
   private tiles = new Map<number, number[]>();
   private T: Float32Array = new Float32Array(0);
   private told: Float32Array = new Float32Array(0);
-  private was = { x: 1e9, z: 0, yaw: 0 };
+  private was = { x: 1e9, y: 0, z: 0, yaw: 0 };
   drawn = [0, 0, 0];
   constructor(
     private casters: THREE.Scene | undefined,
@@ -352,6 +352,12 @@ export class Wood {
     return h;
   }
   private highs = new Map<number, number>();
+  /** For a check: choose again as it was chosen last, from the same place, but leave out nothing for being hidden. */
+  all(half: number) {
+    const c = { ...this.was };
+    this.was.x = 1e9;
+    this.see(c, half);
+  }
   /** For a check: go on drawing what was chosen, wherever the camera goes. */
   held = false;
   /** How high (above the sea) the tallest tree within `r` m of a place in the world stands; 0: none. */
@@ -363,11 +369,12 @@ export class Wood {
     return top;
   };
   /** Choose what is drawn for a camera (from the origin; `yaw` from north toward east). True if it had to choose anew. */
-  see(cam: { x: number; z: number; yaw: number }, half: number, horizon?: Horizon) {
+  see(cam: { x: number; y: number; z: number; yaw: number }, half: number, horizon?: Horizon) {
     const w = this.was,
       { reach, T, told, ox, oz } = this;
     if (this.held) return false;
-    if (Math.hypot(cam.x - w.x, cam.z - w.z) < 7 && Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) < 0.1) return false;
+    // (or up: from higher we see over what hid them)
+    if (Math.hypot(cam.x - w.x, cam.z - w.z) < 7 && Math.abs(cam.y - w.y) < RISE && Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) < 0.1) return false;
     Object.assign(w, cam);
     const fx = Math.sin(cam.yaw),
       fz = Math.cos(cam.yaw),

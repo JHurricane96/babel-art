@@ -3,6 +3,7 @@
 //   seams   draws the frame before and after each change-over (a grid laid anew, the origin moved) with nothing else moved: they must be the same
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
 //           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png)
+//   hidden  is what is left out for being behind a hill hidden indeed? As it is against all of it, on foot and going up (--every=700 m, --n=8)
 //   birds   each habit of theirs, drawn at three moments (--out=PATH), and whether they keep clear of the land
 //   find    stand before the nearest of some kinds of low thing and draw it (--kinds=320-347,300 --back=11 --out=PATH)
 //   light   does the day's light change without a jump? (--from= --to=, metres along the day; --n= frames)
@@ -13,7 +14,7 @@
 //   test    the page's own speed test, as its button does it
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
+//   node walk.mjs way|seams|pops|hidden|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -166,6 +167,47 @@ try {
       for (const k of ["was", "now"]) if (o[k]) writeFileSync(`${opt("out", "walk")}-pop${i}-${k}.png`, Buffer.from(o[k].split(",")[1], "base64"));
       if (o.png) writeFileSync(`${opt("out", "walk")}-${i}.png`, Buffer.from(o.png.split(",")[1], "base64"));
       if (o.pop) tell(o.pop.block < 0.5, `${o.km.toFixed(2)} km: the wood chosen anew changes ${o.pop.px} pixels by more than 20, at most ${(o.pop.block * 100).toFixed(0)}% of any 8 x 8 of them (at ${o.pop.at.join(", ")}); mean ${o.pop.mean.toFixed(3)}; trees near/middle/far ${o.pop.from.join("/")} to ${o.pop.to.join("/")}`);
+    }
+    console.log(since());
+  }
+  if (what.includes("hidden")) {
+    // walking and going up as the page does, a moment is drawn as it is, and again with nothing left out for being behind a hill: they must be the same
+    const r = await page.evaluate(async ([every, n, pace]) => {
+      const P = painted, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas");
+      t.width = c.width; t.height = c.height;
+      const g = t.getContext("2d", { willReadFrequently: true }), shot = () => (g.drawImage(c, 0, 0), g.getImageData(0, 0, t.width, t.height).data.slice());
+      const on = async (m, seen) => { const to = P.where().along + m; for (let k = 0; P.where().along < to; k++) { P.step(1 / 30); if (seen && k % 10 === 0) P.draw(0); else P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } } };
+      P.walk(true, pace);
+      for (let i = 0; i < n; i++) {
+        await on(every);
+        P.settle();
+        P.draw(0);
+        // (every other time as we go up: over the hill that hid them)
+        const up = i % 2 === 1;
+        if (up) Object.assign(P.rise, { to: P.rise.now > 12 ? P.rise.now + 14 : 26, t: -1e9 });
+        for (let k = 0; k < 3; k++) {
+          // (some metres on, on foot: that is where lists are oldest, and a rise steepest)
+          P.walk(true, 1.35);
+          await on(k ? 5.3 : 6.4, true);
+          for (let q = 0; q < 3; q++) P.draw(0);
+          const a = shot(), p1 = c.toDataURL(), d0 = P.wood().drawn[2] + P.low().drawn[2], l0 = P.parts.land.tell.drawn;
+          P.whole(); 
+          const d1 = P.wood().drawn[2] + P.low().drawn[2], l1 = P.parts.land.tell.drawn;
+          for (let q = 0; q < 2; q++) P.whole();
+          const b = shot(), W = t.width, B = 8, m = new Map();
+          let px = 0, big = 0, at = 0;
+          for (let j = 0; j < a.length; j += 4) if (Math.abs(a[j] - b[j]) + Math.abs(a[j + 1] - b[j + 1]) + Math.abs(a[j + 2] - b[j + 2]) > 45) { const p = j / 4, q = Math.floor((p % W) / B) + 1000 * Math.floor(p / W / B); px++; m.set(q, (m.get(q) ?? 0) + 1); }
+          for (const [q, v] of m) if (v > big) (big = v), (at = q);
+          out.push({ km: P.where().day / 1000, up: P.rise.now, v: P.rise.v, px, big: big / (B * B), at: [(at % 1000) * B, Math.floor(at / 1000) * B], trees: [d0, d1], land: [l0, l1], ...(big > 16 ? { a: p1, b: c.toDataURL() } : {}) });
+        }
+        if (up) Object.assign(P.rise, { to: 0, t: 0, stay: 1e9 });
+        P.walk(true, pace);
+      }
+      return out;
+    }, [Number(opt("every", 700)), Number(opt("n", 8)), pace]);
+    for (const [i, o] of r.entries()) {
+      for (const k of ["a", "b"]) if (o[k]) writeFileSync(`${opt("out", "walk")}-hid${i}-${k === "a" ? "as-it-is" : "all"}.png`, Buffer.from(o[k].split(",")[1], "base64"));
+      tell(o.big < 0.3, `${o.km.toFixed(2)} km, ${o.up.toFixed(0)} m up${Math.abs(o.v) > 0.3 ? ` and going ${o.v > 0 ? "up" : "down"}` : ""}: ${o.trees[1] - o.trees[0]} of ${o.trees[1]} far things and ${o.land[1] - o.land[0]} of ${o.land[1]} squares of land left out; ${o.px} pixels differ, at most ${(o.big * 100).toFixed(0)}% of any 8 x 8 (at ${o.at.join(", ")})`);
     }
     console.log(since());
   }

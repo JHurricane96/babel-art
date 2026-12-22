@@ -8,6 +8,8 @@ const K = DIST.length;
 /** How far (as a slope) a thing must lie under the ridge before it is taken for hidden: we go a step before this is asked again, and between two lines of sight
  * there may be a notch. */
 const SPARE = 0.02;
+/** How far up (m) we may go before what is hidden is asked again: the hills are looked at from so much higher than we are. */
+export const RISE = 2;
 export class Horizon {
   /** For each line of sight, the highest slope met up to each distance. */
   private top = new Float32Array(COLS * K).fill(-1e9);
@@ -18,7 +20,8 @@ export class Horizon {
   look(x: number, y: number, z: number, yaw: number, half: number, height: (x: number, z: number) => number, anew: boolean) {
     const a = this.at,
       turned = Math.abs(Math.atan2(Math.sin(yaw - a.yaw), Math.cos(yaw - a.yaw)));
-    if (!anew && Math.hypot(x - a.x, z - a.z) < 0.6 && Math.abs(y - a.y) < 0.4 && turned < 0.05) return;
+    if (!anew && Math.hypot(x - a.x, z - a.z) < 0.6 && Math.abs(y + RISE - a.y) < 0.4 && turned < 0.05) return;
+    y += RISE;
     Object.assign(a, { x, y, z, yaw });
     this.wide = half + 0.3;
     for (let c = 0; c < COLS; c++) {

@@ -473,10 +473,10 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
   /** Choose the patches for a camera (metres from the origin; `yaw` from north toward east), none outside the view: each as coarse as it can be without its
    * shape being out by more than `tell.px` pixels, `px` of them to a radian. (By water a little finer, for its bed.) */
   const tell = { px: 1.3, drawn: 0, wanted: 0, hidden: 0 };
-  let was = { x: 1e9, z: 0, yaw: 0, px: 0, now: -1 };
-  const aim = (cam: { x: number; z: number; yaw: number }, half: number, px: number, grids: Grids, horizon?: Horizon) => {
+  let was = { x: 1e9, y: 0, z: 0, yaw: 0, px: 0, now: -1 };
+  const aim = (cam: { x: number; y: number; z: number; yaw: number }, half: number, px: number, grids: Grids, horizon?: Horizon) => {
     // (as it was, until we have gone a step: there is room for that at the edges)
-    if (Math.hypot(cam.x - was.x, cam.z - was.z) < 0.7 && Math.abs(Math.atan2(Math.sin(cam.yaw - was.yaw), Math.cos(cam.yaw - was.yaw))) < 0.02 && was.px === px * tell.px && was.now === grids.changes) return tell.drawn;
+    if (Math.hypot(cam.x - was.x, cam.z - was.z) < 0.7 && Math.abs(cam.y - was.y) < 0.5 && Math.abs(Math.atan2(Math.sin(cam.yaw - was.yaw), Math.cos(cam.yaw - was.yaw))) < 0.02 && was.px === px * tell.px && was.now === grids.changes) return tell.drawn;
     was = { ...cam, px: px * tell.px, now: grids.changes };
     const out: number[] = [],
       fx = Math.sin(cam.yaw),
