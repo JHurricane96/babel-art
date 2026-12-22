@@ -781,7 +781,8 @@ function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, l
       vec3 fog = mix(ac, ag, 0.75 * pow(mu, focus) + 0.15 * mu);
       c = mix(fog, c, exp(-min(od, 30.0)));
       if (k > 0.0) {
-        float lit = 0.0, ml = min(len, far * 1.3); const int N = 64;
+        // (through gaps, whose shafts are broad, fewer looks do: the brushes smooth out what is left)
+        float lit = 0.0, ml = min(len, far * 1.3); const int N = ${s.sun.gates ? 22 : 64};
         for (int i = 0; i < N; i++) {
           float t = (float(i) + jit) / float(N); t = t * t * ml; vec3 w = eye + ray * t;
           vec4 q = shM * vec4(w, 1.0); vec3 u = q.xyz / q.w;
