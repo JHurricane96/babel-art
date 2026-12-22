@@ -15,6 +15,9 @@ node tools/strata-lab/concept/stage/shoot.mjs SCENE.ts OUT.png --final    # smoo
   flowers, walkers, birds, small animals, and shapes to build with. Every call grows its own.
 - `places.ts`: the big one-off things, to stand anywhere: the hollow oak, the strider, the flooded
   wood's tall trees, a rope bridge.
+- `harbour.ts`: what a fishing village is built of, all built in place through one `Yard`: cabins with
+  shingled roofs, decks on posts, stairs, lashings, nets, fish, washing and pennants in the wind, boats
+  under sail, smoke, foam; and gulls, dolphins and the sea giant. `scenes/fishing-village.ts` uses it.
 - `scenes/one-wood.ts`: the four forest answers in one land, with a view for each of four times of
   day (`--view=mist | meadow | over | home`). A scene may export a function from a view's name.
 - `scenes/forest-*.ts`: the four answers to the flat forest, one each. `scenes/lineup.ts`: the kit's trees

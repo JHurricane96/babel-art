@@ -348,7 +348,7 @@ export function tallTree(s: Cast, spot: Spot, R: Rand, o: { h: number; r: number
 }
 
 /** A rope bridge between two points (its ends stand at them), sagging by `sag`. */
-export function ropeBridge(s: Cast, a: V3, b: V3, sag: number, R: Rand) {
+export function ropeBridge(s: Cast, a: V3, b: V3, sag: number, R: Rand, gaps = 0.04) {
   const m = new Mesh("solid"),
     L = Math.hypot(b[0] - a[0], b[2] - a[2]),
     side = norm([-(b[2] - a[2]), 0, b[0] - a[0]]),
@@ -359,7 +359,7 @@ export function ropeBridge(s: Cast, a: V3, b: V3, sag: number, R: Rand) {
   for (let i = 0; i <= n; i++) {
     const p = deck(i / n),
       q = deck(Math.min(1, (i + 1) / n));
-    if (R() > 0.04) box(m, p, [0.32, 0.07, 1.5 + 0.15 * R()], tone(hex("#a07c54"), 0.75 + 0.45 * R()), turn + (R() - 0.5) * 0.08, i < n ? Math.atan2(q[1] - p[1], L / n) : 0);
+    if (R() > gaps) box(m, p, [0.32, 0.07, 1.5 + 0.15 * R()], tone(hex("#a07c54"), 0.75 + 0.45 * R()), turn + (R() - 0.5) * 0.08, i < n ? Math.atan2(q[1] - p[1], L / n) : 0);
     if (i % 5 === 0) for (const e of [0.75, -0.75]) tube(m, { p: [along(p, side, e), along(p, side, e, [0, 1, 0], 1.05)], r: [0.02, 0.02], w: [0, 0] }, 4, () => rope);
   }
   for (const e of [0.75, -0.75]) {

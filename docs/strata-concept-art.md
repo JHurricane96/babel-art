@@ -207,6 +207,16 @@ composed without a hand placing it.
 
 The stage replaced the rig for one-off pictures (the rig still shows real land).
 
+## The fishing village (2026-12-22)
+
+`scenes/fishing-village.ts`: a cove where the ribs of a huge, long-dead sea creature stand in two rows
+out of the water. The houses are lashed to the bones and joined by rope bridges, the boats come home up
+the middle, and one of the living giants leaps out at sea, framed by the bones. It has its own light (a
+clear, windy morning): the owner likes the foggy strider's mood but does not want it used everywhere.
+Not yet seen by the owner. The houses and boats are the lead's (`harbour.ts`); the artist's may replace
+them. What it would ask of the simulator: a wonder placed first and a settlement grown on it by rule
+(decks at the bones, bridges between decks, houses on ledges), and boats and birds that keep a day.
+
 ## Questions put to the owner (answered above)
 
 1. The styles for the sampler (A to F): drop or add any?

@@ -29,7 +29,7 @@ export interface Stage {
   /** `az`: where the sun stands, degrees, 0 toward -z, 90 toward +x. `reach`: shadows are cast over a
    * square of twice this round `centre` (smaller is sharper). */
   sun: { az: number; el: number; color: string; power: number; reach: number; centre?: V3; disc?: number };
-  sky: { top: string; low: string; glow?: string; glowPower?: number; clouds?: number; cloudColor?: string; cloudShade?: string; stars?: number };
+  sky: { top: string; low: string; glow?: string; glowPower?: number; clouds?: number; cloudColor?: string; cloudShade?: string; stars?: number; /** Heaped clouds standing on the horizon: how high they reach (0.5 is about 30 degrees). */ heaps?: number; /** Which stretch of heaps (any number). */ heapsAt?: number };
   ambient: { sky: string; ground: string; power: number };
   /** `density` per metre at height `base`, falling by e every `fall` metres up; `glow`, its colour
    * toward the sun; `start`, metres of clear air before it; `shafts`, light it scatters (about 0.01);
@@ -39,7 +39,7 @@ export interface Stage {
   /** Soft light with no shadows, from the direction it comes from (like `sun`). */
   fills?: { az: number; el: number; color: string; power: number }[];
   /** Water wherever the ground is below `level`. */
-  water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number };
+  water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Whitecaps, 0 to 1. */ caps?: number; /** More than 1: a finer mesh near the camera, for a sea to the horizon (2 to 3). */ grade?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number };
   ground: { y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
     /** Where the land needs a finer mesh (cliffs far off): from, to, metres from the camera, and the step. */
     fine?: [number, number, number];
@@ -294,10 +294,12 @@ function skyMaterial(s: Stage, sunDir: THREE.Vector3) {
     uniforms: {
       top: { value: lin(k.top) }, low: { value: lin(k.low) }, glow: { value: lin(k.glow ?? k.low) }, gp: { value: k.glowPower ?? 1 },
       sd: { value: sunDir }, cl: { value: k.clouds ?? 0 }, cc: { value: lin(k.cloudColor ?? "#ffffff") }, cs: { value: lin(k.cloudShade ?? k.low) },
-      st: { value: k.stars ?? 0 }, disc: { value: s.sun.disc ?? 0 }, dc: { value: lin(s.sun.color) },
+      hp: { value: k.heaps ?? 0 }, ha: { value: k.heapsAt ?? 11 }, st: { value: k.stars ?? 0 }, disc: { value: s.sun.disc ?? 0 }, dc: { value: lin(s.sun.color) },
     },
     vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }",
-    fragmentShader: `varying vec3 d; uniform vec3 top, low, glow, sd, cc, cs, dc; uniform float gp, cl, st, disc; ${NOISE}
+    fragmentShader: `varying vec3 d; uniform vec3 top, low, glow, sd, cc, cs, dc; uniform float gp, cl, st, disc, hp, ha; ${NOISE}
+      float puff(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { vec2 g = floor(p), f = p - g; float m = 1.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 c = o + 0.15 + 0.7 * vec2(h21(g + o), h21(g + o + 37.0)) - f; m = min(m, dot(c, c)); } s += a * (1.0 - m); p = mat2(1.7, 1.1, -1.1, 1.7) * p + 4.1; a *= 0.47; } return s; }
+      float heap(vec2 p){ float h = hp * (0.12 + 1.5 * smoothstep(0.42, 0.78, fbm(vec2(p.x * 1.9 + ha, 3.7)))); float u = p.y / h; return (1.0 - u * u) * 0.55 + 0.75 * (puff(vec2(p.x * 7.0, p.y * 9.0)) - 0.78) - 0.1; }
       void main(){ vec3 r = normalize(d); float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0);
         vec3 c = mix(low, top, pow(smoothstep(0.0, 0.75, y), 0.7));
         c += glow * gp * (0.55 * pow(mu, 6.0) + 0.7 * pow(mu, 40.0)) * (1.0 - 0.5 * y);
@@ -305,6 +307,10 @@ function skyMaterial(s: Stage, sunDir: THREE.Vector3) {
         if (cl > 0.0) { vec2 q = r.xz / (r.y + 0.12); float n = fbm(q * 0.9 + 3.0), m = fbm(q * 0.9 + 3.0 + sd.xz * 0.12);
           float a = smoothstep(1.0 - cl, 1.0 - cl + 0.28, n) * smoothstep(0.0, 0.14, r.y);
           c = mix(c, mix(cs, cc, clamp(0.5 + 3.0 * (n - m) + 0.4 * pow(mu, 4.0), 0.0, 1.0)), a * 0.9); }
+        if (hp > 0.0 && r.y < hp * 1.9) { vec2 p = vec2(atan(r.x, -r.z), r.y), sp = normalize(vec2(sin(atan(sd.x, -sd.z) - p.x) * 1.2, sd.y - p.y + 0.15));
+          float d0 = heap(p), a = smoothstep(0.0, 0.07, d0) * smoothstep(0.015, 0.05, r.y + 0.02 * fbm(p * 9.0));
+          if (a > 0.0) { float lit = clamp(0.44 + 3.2 * (d0 - heap(p + sp * 0.022)) + 1.8 * (d0 - heap(p + sp * 0.07)), 0.0, 1.0);
+            vec3 k = mix(cs, cc * 1.05, lit); k = mix(k, low, 0.55 * smoothstep(0.22, 0.0, r.y)); c = mix(c, k, a * 0.96); } }
         if (disc > 0.0) c += dc * 6.0 * smoothstep(cos(disc * 1.15 * 0.01745), cos(disc * 0.01745), dot(r, sd));
         gl_FragColor = vec4(c, 1.0); }`,
   });
@@ -317,13 +323,20 @@ function waterMesh(s: Stage, refl: THREE.Texture, reflM: THREE.Matrix4, sunDir: 
     f = new THREE.Vector2(look[0] - at[0], look[2] - at[2]).normalize(),
     cx = at[0] + f.x * size * 0.42,
     cz = at[2] + f.y * size * 0.42,
+    gr = wa.grade ?? 1,
+    mx = at[0] + f.x * 30,
+    mz = at[2] + f.y * 30,
+    step = (i: number) => {
+      const u = (i / (n - 1)) * 2 - 1;
+      return Math.sign(u) * Math.abs(u) ** gr * size * 0.5;
+    },
     pos: number[] = [],
     dep: number[] = [],
     idx: number[] = [];
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
-      const x = cx + (i / (n - 1) - 0.5) * size,
-        z = cz + (j / (n - 1) - 0.5) * size;
+      const x = gr > 1 ? mx + step(i) : cx + (i / (n - 1) - 0.5) * size,
+        z = gr > 1 ? mz + step(j) : cz + (j / (n - 1) - 0.5) * size;
       const lv = wa.at?.(x, z) ?? wa.level;
       pos.push(x, lv, z);
       dep.push(lv - s.ground.y(x, z));
@@ -344,9 +357,9 @@ function waterMesh(s: Stage, refl: THREE.Texture, reflM: THREE.Matrix4, sunDir: 
     transparent: true,
     depthWrite: true,
     side: THREE.DoubleSide,
-    uniforms: { refl: { value: refl }, rm: { value: reflM }, sh: { value: lin(wa.shallow).multiply(amb) }, de: { value: lin(wa.deep).multiply(amb) }, rip: { value: wa.ripple ?? 0.4 }, eye: { value: new THREE.Vector3(...at) }, sd: { value: sunDir }, sc: { value: lin(s.sun.color) }, foam: { value: wa.foam ?? 0.5 }, fc: { value: new THREE.Color(1, 1, 1).multiply(amb) } },
+    uniforms: { refl: { value: refl }, rm: { value: reflM }, sh: { value: lin(wa.shallow).multiply(amb) }, de: { value: lin(wa.deep).multiply(amb) }, caps: { value: wa.caps ?? 0 }, rip: { value: wa.ripple ?? 0.4 }, eye: { value: new THREE.Vector3(...at) }, sd: { value: sunDir }, sc: { value: lin(s.sun.color) }, foam: { value: wa.foam ?? 0.5 }, fc: { value: new THREE.Color(1, 1, 1).multiply(amb) } },
     vertexShader: "attribute float dep; varying float vd; varying vec3 vP; void main(){ vd = dep; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform sampler2D refl; uniform mat4 rm; uniform vec3 sh, de, eye, sd, sc, fc; uniform float rip, foam; varying float vd; varying vec3 vP; ${NOISE}
+    fragmentShader: `uniform sampler2D refl; uniform mat4 rm; uniform vec3 sh, de, eye, sd, sc, fc; uniform float rip, foam, caps; varying float vd; varying vec3 vP; ${NOISE}
       void main(){ if (vd < 0.0) discard; vec3 v = vP - eye; float L = length(v); v /= L;
         float fade = 1.0 / (1.0 + L * 0.03);
         vec2 q = vP.xz; vec2 g = vec2(vn(q * vec2(1.1, 2.6)) - 0.5 + 0.5 * (vn(q * vec2(3.7, 7.1) + 5.0) - 0.5), vn(q * vec2(1.3, 2.4) + 40.0) - 0.5 + 0.5 * (vn(q * vec2(3.1, 6.7) + 25.0) - 0.5)) * rip;
@@ -356,6 +369,7 @@ function waterMesh(s: Stage, refl: THREE.Texture, reflM: THREE.Matrix4, sunDir: 
         vec3 n = normalize(vec3(g.x * 0.5, 1.0, g.y * 0.5)); float spec = pow(max(dot(reflect(v, n), sd), 0.0), 240.0);
         vec3 c = mix(body, R, fr) + sc * spec * 3.0;
         float edge = smoothstep(0.10, 0.02, vd + 0.05 * (vn(q * 6.0) - 0.5)); c = mix(c, fc, edge * foam);
+        if (caps > 0.0) { vec2 w = vec2(q.x * 0.55 + q.y * 0.83, q.x * 0.83 - q.y * 0.55); float k = smoothstep(0.8 - 0.12 * caps, 0.86, vn(w * vec2(0.5, 0.17)) * 0.6 + 0.4 * vn(w * vec2(1.3, 0.5) + 9.0)) * smoothstep(0.42, 0.62, vn(w * vec2(5.0, 2.2))); c = mix(c, fc, k * 0.85 * smoothstep(0.8, 2.5, vd) * smoothstep(22.0, 60.0, L)); }
         gl_FragColor = vec4(c, clamp(max(smoothstep(0.0, 0.5, vd) * 0.6 + 0.4, fr), 0.0, 1.0)); }`,
   });
   const mesh = new THREE.Mesh(g, m);
