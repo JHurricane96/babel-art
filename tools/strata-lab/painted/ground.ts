@@ -293,8 +293,8 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       float steep = length(nh), yy = vAt.y + 0.05 * wp.x - 0.04 * wp.y + 9.0 * (vn3(vec3(wp / 300.0, 13.0)) - 0.5); yy += 2.2 * sin(yy / 6.3) + 1.5 * (vn3(vec3(wp / 17.0, vAt.y / 15.0)) - 0.5);
       // (near by a bed's edge is broken, crumbles, and comes and goes along its length)
       float close = 1.0 - smoothstep(150.0, 900.0, d), r1 = vn3(vec3(wp / 5.0, vAt.y / 4.0)) - 0.5, r2 = vn3(vec3(wp / 1.6 + 9.0, vAt.y / 1.3)) - 0.5, r3 = vn3(vec3(wp / 0.55 + 3.0, vAt.y / 0.5)) - 0.5; yy += close * (3.4 * r1 + 1.5 * r2 + 0.45 * r3);
-      float bed = yy / 5.2, bi = floor(bed), bf = fract(bed), bt = mix(vn3(vec3(bi * 3.7, 5.0, 0.5)), vn3(vec3((bi + 1.0) * 3.7, 5.0, 0.5)), smoothstep(0.86, 1.0, bf)), edge = smoothstep(0.78, 0.96, bf) * (1.0 - smoothstep(0.985, 1.0, bf)) * smoothstep(0.3, 0.7, vn3(vec3(wp / 14.0, bi * 1.7)));
-      vec3 beds = stone * mix(0.72, 1.28, bt) * (1.0 - mix(0.3, 0.42, close) * edge) * (0.86 + 0.3 * vn3(vec3(wp * 0.35, vAt.y * 1.4))) * (1.0 + close * (0.5 * r1 + 0.42 * r2 + 0.3 * r3));
+      float bed = yy / 5.2, bi = floor(bed), bf = fract(bed), bt = mix(vn3(vec3(bi * 3.7, 5.0, 0.5)), vn3(vec3((bi + 1.0) * 3.7, 5.0, 0.5)), smoothstep(0.86, 1.0, bf)), edge = smoothstep(0.78, 0.96, bf) * (1.0 - smoothstep(0.93, 1.0, bf)) * smoothstep(0.3, 0.7, vn3(vec3(wp / 14.0, bi * 1.7)));
+      vec3 beds = stone * mix(0.72, 1.28, bt) * (1.0 - mix(0.3, 0.34, close) * edge) * (0.86 + 0.3 * vn3(vec3(wp * 0.35, vAt.y * 1.4))) * (1.0 + close * (0.5 * r1 + 0.42 * r2 + 0.3 * r3));
       beds = mix(beds, stone, smoothstep(900.0, 4000.0, d) * 0.6);
       vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
       // the grass changes in long drifts: straw, green, rust

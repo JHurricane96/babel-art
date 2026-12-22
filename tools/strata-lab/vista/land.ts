@@ -417,7 +417,7 @@ export function ground(x: number, z: number) {
         t = h / S + off,
         i = Math.floor(t),
         f = t - i,
-        e = Math.min(0.94, 0.3 + 0.75 * vnoise(x / 380 + i * 3.7, z / 380 - i * 1.3, 101));
+        e = Math.min(0.84, 0.3 + 0.75 * vnoise(x / 380 + i * 3.7, z / 380 - i * 1.3, 101));
       h += (S * (i + smooth(e, 1, f) - off) - h) * tw * patch;
     }
   }
@@ -436,14 +436,15 @@ export function ground(x: number, z: number) {
     bankH = h;
   }
   // The river: a flat floodplain, then the channel.
-  if (dr < fp) h = Math.min(h, lv + 1.2 + Math.max(0, dr - rw) * 0.05 + (h - lv) * smooth(rw * 2, fp, dr));
+  // (The bank slopes over a few metres: it was a step of 1.5 m at the water's edge, which on a grid of cells makes teeth.)
+  if (dr < fp) h = Math.min(h, lv - 0.3 + 1.5 * smooth(rw - 0.5, rw + 4.5, dr) + Math.max(0, dr - rw) * 0.05 + (h - lv) * smooth(rw * 2, fp, dr));
   if (dr < rw) h = Math.min(h, lv - 0.3 - 1.8 * (1 - (dr / rw) ** 2));
   // (A river in a hollow below the water beside it would cut the bank, and that water stand over it.)
   if (bankB > 0 && h < bankH) h += (bankH - h) * bankB * smooth(0, 1, bankW - 0.3 - lv);
   let level = -1e9;
   if (lake > -1e8 && h < lake) level = lake;
   if (sea && h < 0) level = Math.max(level, 0);
-  if (dr < rw && h < lv) level = Math.max(level, lv);
+  if (dr < rw + 2.5 && h < lv) level = Math.max(level, lv);
   G.level = level;
   G.river = dr;
   G.rw = rw;
