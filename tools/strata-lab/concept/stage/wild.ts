@@ -10,7 +10,7 @@ import { CAT, ORYX, beast, curve, gallop, leap, shape, walk, type Build, type Cl
 const TAU = Math.PI * 2, deg = Math.PI / 180, own = (_i: number, _a: number, c: V3) => c;
 export const WILD: Clip[] = [{ poses: 20, loop: true }, { poses: 17, loop: false }, { poses: 14, loop: true }, { poses: 10, loop: true }, { poses: 10, loop: true }];
 /** How large they are drawn, over the size they are made at. */
-export const SIZES = { goat: 1.25, kid: 0.72, deer: 1.12, fox: 0.74, rabbit: 0.4, squirrel: 0.34, lizard: 0.3, fish: 1, vulture: 1.25 };
+export const SIZES = { goat: 1.25, kid: 0.72, deer: 1.12, fox: 0.74, rabbit: 0.48, squirrel: 0.46, lizard: 0.3, fish: 1, vulture: 1.25 };
 /** A pose with its feet on the ground: whatever is lowest is set down at 0. */
 const down = (s: Shape): Shape => { let lo = 1e9; for (let i = 1; i < s.p.length; i += 3) lo = Math.min(lo, s.p[i]); for (let i = 1; i < s.p.length; i += 3) s.p[i] -= lo; return s; };
 const osc = (u: number, k = 1, at = 0) => Math.sin((u * k + at) * TAU);
@@ -100,7 +100,7 @@ const bound = (u: number, tail: number): Pose => ({ pitch: HOP.pitch(u), rise: H
 const seen = (pitch: number, legs: number[][]): Pose["legs"] => legs.map((l) => l.map((a, i) => a - pitch * [1, 0.8, 0.5, 0.3][i])) as Pose["legs"];
 const crouch = (u: number): Pose => ({ pitch: -5, rise: 0, arch: 17, legs: seen(-5, [[64, -66, 78, 89], [66, -66, 78, 89], [26, -30, 4, 82], [20, -34, 0, 80]]), neck: -20 + 7 * osc(u, 2), head: 8 + 6 * osc(u, 3), tail: 20 });
 const upright = (u: number): Pose => ({ pitch: 52 + 2 * osc(u), rise: 0, arch: 14, legs: seen(52, [[78, -74, 74, 89], [80, -74, 74, 89], [22, 34, 60, 96], [16, 26, 54, 92]]), neck: -18 + 5 * osc(u), head: -30 + 5 * osc(u, 2), tail: 20 });
-const FUR = hex("#7b6a57"), SOOT = hex("#4d4238"), SNOW = hex("#eee8dc");
+const FUR = hex("#92806a"), SOOT = hex("#4d4238"), SNOW = hex("#eee8dc");
 const RABBIT: Build = {
   back: 0.6, hip: -0.42, shoulder: 0.36,
   trunk: [[-0.74, 0.0, 0.06, 0.07], [-0.68, 0.02, 0.17, 0.18], [-0.52, 0.05, 0.26, 0.29], [-0.28, 0.06, 0.275, 0.31], [-0.02, 0.03, 0.25, 0.275], [0.2, 0.0, 0.215, 0.24], [0.38, 0.0, 0.18, 0.205], [0.52, 0.03, 0.1, 0.13]],

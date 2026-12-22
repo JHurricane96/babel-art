@@ -82,7 +82,7 @@ const goatAt = (i: number, t: number): Now => {
   return { p: a, go: norm([b[0] - a[0], 0.5 * (b[1] - a[1]), b[2] - a[2]]), clip: 2, u: g.k + s / step, gone: s > 24 };
 };
 /** One old one stands on the point above them the whole time, against the sky; two more feed on the scree. */
-const IDLE: { at: [number, number]; go: V3; clip: number; k: number }[] = [{ at: [-1.6, face(-1.6) - 7.2], go: [0.93, 0, 0.36], clip: 3, k: 0.1 }, { at: [-9.5, face(-9.5) + 2.6], go: [-0.8, 0, 0.6], clip: 4, k: 0.4 }, { at: [-12.6, face(-12.6) + 3.4], go: [0.9, 0, 0.35], clip: 4, k: 0.8 }];
+const IDLE: { at: [number, number]; go: V3; clip: number; k: number }[] = [{ at: [-2.9, face(-2.9) - 7.0], go: [0.93, 0, 0.36], clip: 3, k: 0.1 }, { at: [-9.5, face(-9.5) + 2.6], go: [-0.8, 0, 0.6], clip: 4, k: 0.4 }, { at: [-12.6, face(-12.6) + 3.4], go: [0.9, 0, 0.35], clip: 4, k: 0.8 }];
 const idleAt = (i: number, t: number): Now => { const g = IDLE[i], look = g.clip === 4 ? smooth(3 + i, 3.6 + i, t) * smooth(6.5 + i, 5.9 + i, t) : 0; return { p: feet(g.at), go: g.go, clip: g.clip, u: g.k + t * 0.22, to: look > 0 ? [3, 0.3 + t * 0.1, look] : undefined }; };
 
 // ---- Stones their feet send down: each falls, strikes the cliff's foot, and hops on.
@@ -114,7 +114,7 @@ const lizardAt = (i: number, t: number): Now => {
 };
 const UP = Array.from({ length: 5 }, (_, i) => ({ r: 13 + 4.5 * i, h: 27 + 5.2 * i, k: i * 1.7, w: 0.3 - 0.022 * i, size: SIZES.vulture * 1.5 * (1 - 0.03 * i) }));
 const soarAt = (i: number, t: number): Now => {
-  const b = UP[i], a = b.k + b.w * t, p: V3 = [11 + b.r * Math.cos(a), b.h + 1.6 * Math.sin(a * 2 + i), -58 + b.r * 0.8 * Math.sin(a)], go = norm([-Math.sin(a), 0.03, 0.8 * Math.cos(a)]);
+  const b = UP[i], a = b.k + b.w * t, p: V3 = [10 + b.r * Math.cos(a), b.h + 9 + 1.6 * Math.sin(a * 2 + i), -52 + b.r * 0.8 * Math.sin(a)], go = norm([-Math.sin(a), 0.03, 0.8 * Math.cos(a)]);
   // (banked into the turn; now and then one beats its wings)
   const flap = i === 1 ? smooth(4, 4.3, t) * smooth(6.2, 5.8, t) : i === 3 ? smooth(9.5, 9.8, t) * smooth(11.5, 11.1, t) : 0;
   return { p, go, up: norm([-0.26 * Math.cos(a), 1, -0.26 * Math.sin(a)]), clip: 0, u: t * 0.25 + b.k, to: flap ? [1, t * 1.1, flap] : undefined };
