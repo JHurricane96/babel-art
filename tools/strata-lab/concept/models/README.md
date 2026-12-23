@@ -181,6 +181,21 @@ under the ground. They are few and big, so they have more triangles than a tree 
 at a tree's distances its near version would be gone before one stands under it. `snowed(meshes, k)` in `painted-cold.ts` puts snow on any
 tree or bush drawn: what of it looks up goes white, by `k` (0 to 1).
 
+### Great things that stand alone in empty country (`painted-dunes.ts`, `painted-ice.ts`, `painted-ships.ts`)
+
+For the dunes and the frozen sea: one or two in a picture. Three versions, seeds 0 to 5 six quite different ones, `h` the height.
+They reach much further out than they are high, so **stand them as sites, not from a table of trees**: a rule that lets nothing come
+nearer than twice its height leaves them in each other's way, and one that swaps by height swaps them far too soon.
+
+| name | what | triangles, far / middle / near | where |
+| --- | --- | --- | --- |
+| `bones` | the bones of something enormous, 20 to 28 m long along x, 4 to 9 m high: 0 on its back, ribs up, the tail dipping under and coming up again; 1 a hall of ribs under a standing backbone; 2 on its side; 3 a back that goes over and under three times; 4 half swallowed by a dune; 5 three great ribs left. No skull | 1,100 / 4,900 / 12,500 | sand dunes, on a crest or in a hollow; seen along its length, 1 is a vault. They go 1.2 to 4.5 m under |
+| `icearch` | an arch of blue ice to walk through, 8 to 15 m high, along x: 0 broad, 1 a tall gate, 2 sloping from a tower, 3 two openings, 4 a round eye, 5 a wave against a needle; icicles, snow on what looks up, fallen blocks | 620 / 2,600 / 13,000 | blue ice; it is best with the sun on the side one sees |
+| `iceship` | a ship caught in the ice, 22 to 30 m long, bow to +x, 11 to 19 m to the top of its masts, blocks of ice heaved up about it: 0 three masts, upright; 1 a brig heeled over with rags of sails; 2 laid up for the winter under a roof of sailcloth; 3 its bow lifted and a mast broken; 4 a long schooner; 5 a hulk with its side stove in | 900 / 2,600 / 6,600 | blue ice, one to a country, side on to the way |
+
+`painted-sculpt.ts` is what the ice is carved with: join, cut and dent solids given as fields, then `carve` puts a skin on them that
+fits a budget and knows how thick and how open each place is. The near arch takes 0.7 s to make: make it before it is wanted.
+
 ### What a hamlet works with (`painted-work.ts`)
 
 Built with the dwellings' kit, in the same three versions, seeds 0 to 5 six habits, scaled whole by `h`. The mills' doors look to +z,
