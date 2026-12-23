@@ -80,9 +80,14 @@ trees (`TREE_KINDS`): all 22 are there. `season` ("autumn", or 0 to 1) turns tho
 
 - **Three versions, one tree.** `detail` 2 near (to about 40 m, at most 12,000 triangles), 1 middle (to about 200 m,
   1,000), 0 far (150). A seed is planned once, its wood and its masses, and all three are drawn from that plan.
+- **A close version, for the few trees one walks right by:** `detail` 3, at most 34,000 triangles, for within about 14 m.
+  It takes 0.2 to 0.5 s to make here, so make it off the main thread and keep it for a handful. The palms, the banana, the
+  tree fern and the shrubs have no close version of their own: they come out as they do near.
+- **Near by, strokes are finer low down** (`fine` in `draw`), where they are walked past, and broader out of reach. Spruce
+  and fir (`needles`) are dark twigs with narrow strokes over them, and a willow's curtains (`veil`) are strands with leaves.
 - **Near by, a mass is parted into sprigs** (`Style.sprig`, how big), each two ragged layers of leaves on a twig of its
-  own. Left whole, a mass is a flat slab from below, which is where a walker sees it from. Long hanging or upright masses
-  (willow, larch, poplar) stay whole (`sprig: 0`): parted, they look like torn paper.
+  own. Left whole, a mass is a flat slab from below, which is where a walker sees it from. Long upright masses
+  (larch, poplar) stay whole (`sprig: 0`): parted, they look like torn paper.
 - **Seeds 0 to 5 are six different habits** (an oak alone in the open, one blown over, an old one with a dead top, one
   forked low...). Past 5 the habits come round again, each tree its own.
 - **`h`** sets the height in metres; without it the seed picks one from Vista's range. Scaling the mesh does as well.
