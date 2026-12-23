@@ -32,6 +32,8 @@ import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
 declare const LAND_CODE: string;
+/** Of which days the worlds lie beside the page, and as what (build.mjs, --worlds). */
+declare const WORLDS: { as: "bin" | "json"; days: number[] };
 const $ = (id: string) => document.getElementById(id)!,
   Q = new URLSearchParams(location.search),
   deg = Math.PI / 180;
@@ -39,7 +41,7 @@ const $ = (id: string) => document.getElementById(id)!,
 // ---- Workers -----------------------------------------------------------------------------------------
 const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" })),
   nW = Number(Q.get("workers")) || Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
-interface Job { msg: any; ok: (d: any) => void; no: (e: Error) => void; at: number }
+interface Job { msg: any; ok: (d: any) => void; no: (e: Error) => void; /** When it was asked for, and when begun. */ at: number; begun: number }
 const queue: Job[] = [],
   idle: Worker[] = [],
   busy = new Map<Worker, Job>(),
@@ -60,10 +62,11 @@ const queue: Job[] = [],
     return w;
   });
 /** For checks: of each sort of job, how many were done, and how long (ms) one waited at most from being asked for to being done. */
-const jobs: Record<string, { n: number; most: number }> = {},
+const jobs: Record<string, { n: number; most: number; /** Worked at (ms, by all workers together). */ work: number }> = {},
   waited = (j: Job) => {
-    const o = (jobs[j.msg.type] ??= { n: 0, most: 0 });
+    const o = (jobs[j.msg.type] ??= { n: 0, most: 0, work: 0 });
     o.n++;
+    o.work += performance.now() - j.begun;
     o.most = Math.max(o.most, performance.now() - j.at);
   };
 const pump = () => {
@@ -74,11 +77,12 @@ const pump = () => {
       const w = idle.pop()!,
         // (a laying is some twenty bands, asked for at once: a hamlet, or an animal's shape, does not wait for the end of it)
         j = queue.splice(Math.max(0, queue.findIndex((q) => q.msg.type !== "band")), 1)[0];
+      j.begun = performance.now();
       busy.set(w, j);
       w.postMessage(j.msg);
     }
   },
-  ask = (msg: any) => new Promise<any>((ok, no) => (queue.push({ msg, ok, no, at: performance.now() }), pump()));
+  ask = (msg: any) => new Promise<any>((ok, no) => (queue.push({ msg, ok, no, at: performance.now(), begun: 0 }), pump()));
 const say = (t: string) => {
   $("loading").hidden = !t;
   $("loading").textContent = t;
@@ -659,12 +663,14 @@ async function go(i: number) {
   await find(5000);
   await Promise.all([...rest, my === trip && build(0, way)]);
   if (my !== trip) return;
+  mark("land");
   far = true;
   const T = joined(trees),
     U = joined(lows),
     make = (add: () => THREE.Mesh) => my === trip && ready(add());
   const [cast] = (await Promise.all([herds.forBiomes([p.biome]), grow(wood, T, make), grow(low, U, make)]))[0];
   if (my !== trip) return;
+  mark("shapes");
   wood.plant(wood.sorted(T));
   low.plant(low.sorted(U));
   light.stale = true;
@@ -922,22 +928,50 @@ const now = new Date(),
   META = { format: FORMAT, code: (typeof LAND_CODE === "string" ? LAND_CODE : "dev") + (PARTED ? "r" : ""), seed: SEED, n: N };
 let L: LandData;
 const t0 = performance.now(),
+  /** When each part of getting ready was done (ms from the start; the first time only). */
   marks: Record<string, number> = {},
-  mark = (k: string) => (marks[k] = Math.round(performance.now() - t0));
+  mark = (k: string) => (marks[k] ??= Math.round(performance.now() - t0));
+let loaded: Record<string, unknown> = {};
+/** How the day's world was come by: from beside the page, kept in the browser, or made. */
+let cameBy = "";
+/** The day's world as it lies beside the page (worlds.mjs), if this one was built with any and it can be had: a third of a megabyte, instead of the 12 s and more it takes to make it. */
+async function shipped(): Promise<Uint8Array | undefined> {
+  if (!PARTED || typeof DecompressionStream === "undefined" || Q.has("make")) return undefined;
+  const open = async (b: Uint8Array) => new Uint8Array(await new Response(new Blob([b as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()),
+    bytes = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)),
+    // (a check opens the page from the disk, where nothing can be asked for: it hands the day in)
+    given = (window as any).paintedDay as string | undefined;
+  if (given) return open(bytes(given));
+  if (typeof WORLDS === "undefined" || !WORLDS.days.includes(SEED)) return undefined;
+  try {
+    const got = await fetch(`./worlds/${LAND_CODE}/${SEED}.${WORLDS.as}`, { signal: AbortSignal.timeout(20000) });
+    if (!got.ok) return undefined;
+    return await open(WORLDS.as === "json" ? bytes(await got.json()) : new Uint8Array(await got.arrayBuffer()));
+  } catch (e) {
+    console.warn("no world beside the page:", e);
+    return undefined;
+  }
+}
 async function start() {
   if (!renderer.getContext().getExtension("EXT_color_buffer_float")) return say("This device's graphics cannot draw the painted land. A computer or a newer phone can.");
-  say("Making today's world…");
-  const saved = await load<LandData>("land", META, (v) => (v as LandData)?.n === N && (v as LandData).h?.length === N * N);
-  L = saved ?? (await ask({ type: "world", seed: SEED, n: N, regions: PARTED })).land;
+  say("Opening today's world…");
+  type Kept = LandData & { spots?: Spot[] };
+  const file = await shipped(),
+    day = file && ((await ask({ type: "day", bytes: file }).catch((e) => void console.warn("the world beside the page is of no use:", e))) as { land: LandData; spots: Spot[] } | undefined),
+    saved = day ? undefined : await load<Kept>("land", META, (v) => (v as LandData)?.n === N && (v as LandData).h?.length === N * N);
+  cameBy = day ? "a file" : saved ? "the browser" : "making it";
+  if (!day && !saved) say("Making today's world…");
+  L = day?.land ?? saved ?? (await ask({ type: "world", seed: SEED, n: N, regions: PARTED })).land;
   mark("world");
   setLand(L);
   shaped(L.region && shapeOf(L, L.region));
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
-  if (!saved) setTimeout(() => void save("land", META, L), 3000);
   say("Finding places…");
-  const found = await ask({ type: "places", land: L, km: 40, from: Q.has("from") ? Number(Q.get("from")) * 1000 : undefined });
+  const found = await ask({ type: "places", land: L, km: 40, from: Q.has("from") ? Number(Q.get("from")) * 1000 : undefined, spots: Q.has("from") ? undefined : (day?.spots ?? saved?.spots) });
   places = found.spots;
+  const kept: Kept = { ...L, spots: places.slice() };
+  if (!day && !saved && !Q.has("from")) setTimeout(() => void save("land", META, kept), 3000);
   dayLong = (places[places.length - 1]?.at ?? 1) + 2000;
   light1 = daylight(SEED);
   moment = light1.fixed("noon");
@@ -950,6 +984,7 @@ async function start() {
   void listed?.().catch(fail);
   await go(want !== null ? Math.min(places.length - 1, Math.max(0, Number(want))) : best);
   mark("ready");
+  loaded = { marks: { ...marks }, jobs: Object.fromEntries(Object.entries(jobs).map(([k, o]) => [k, [o.n, Math.round(o.work)]])), workers: nW };
   if (Q.has("walk")) (pace = Number(Q.get("walk")) || pace), (walkOn = true), shown();
 }
 
@@ -1335,6 +1370,8 @@ async function test() {
       info = renderer.info.render;
     out.device = { graphics: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), textures: [gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)], refused, cores: navigator.hardwareConcurrency ?? 0, dpr: devicePixelRatio, screen: [innerWidth, innerHeight], lite };
     out.drawn = { size: [size.w, size.h], scale, gauge: s1(gauge), further, tris: info.triangles, calls: info.calls, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell.drawn };
+    // (how long it took to get ready, once: the page's own code, and then ours)
+    out.loading = { ...loaded, cameBy, began: Math.round(t0) };
     out.place = { seed: SEED, day: Math.round(day()), look: moment.look.name };
     const id = `tests/${Date.now()}`,
       put = async () => {
@@ -1397,6 +1434,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   quiet: (on: boolean) => ((dev!.quiet = on), (style!.draw = on ? () => "" : Styler.prototype.draw)),
   ready: () => !!dev && $("loading").hidden,
   marks,
+  loaded: () => ({ ...loaded, cameBy, began: Math.round(t0) }),
   places: () => places.map((p) => ({ ...p, name: nameOf(p.biome) })),
   go,
   /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */

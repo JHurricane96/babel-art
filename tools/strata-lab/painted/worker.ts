@@ -8,6 +8,7 @@ import { landFromWorld, setLand, shaped } from "../vista/land";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
+import { pack, settled, unpack } from "./pack";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf } from "./regions";
 import { countries, show } from "./show";
@@ -53,11 +54,19 @@ function work(job: any) {
     post({ ok: true });
   } else if (job.type === "world") {
     const w = generateWorld(job.seed, { n: job.n, progress: (f) => post({ progress: f }) }),
-      L = job.regions ? laid(w) : landFromWorld(w);
+      L = settled(job.regions ? laid(w) : landFromWorld(w));
     setLand(L);
     post({ land: L });
+  } else if (job.type === "day") {
+    // (one that was packed, by worlds.mjs)
+    const d = unpack(job.bytes);
+    setLand(d.land);
+    post(d);
+  } else if (job.type === "pack") {
+    const bytes = pack(job.day);
+    post({ bytes }, [bytes.buffer]);
   } else if (job.type === "places") {
-    // (the way of a land in countries was chosen with it)
+    // (the way of a land in countries was chosen with it; `spots`: they are known)
     const j = (job.land.route ? { ...job.land.route, stops: [] } : planJourney(job.land)) as Journey,
       all = j.coarseAt[j.coarseAt.length - 1],
       from = job.from ?? job.land.route?.from ?? begin((s) => pointAt(j.coarse, j.coarseAt, s), all, job.km * 1000),
@@ -65,7 +74,7 @@ function work(job: any) {
       k = Math.max(1, j.coarseAt.findIndex((s) => s > from)),
       coarse = [pointAt(j.coarse, j.coarseAt, from), ...j.coarse.slice(k)] as [number, number][],
       coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)];
-    post({ coarse, coarseAt, from, spots: spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
+    post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
   } else if (job.type === "spot") {
     post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at) });
   } else if (job.type === "show") {
