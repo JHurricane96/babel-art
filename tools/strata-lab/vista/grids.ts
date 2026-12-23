@@ -103,7 +103,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         nx = water && !wade ? 0 : -hx / nl,
         nz = water && !wade ? 0 : -hz / nl;
       // What the ground is.
-      const b = biomeAt(x, z);
+      const b = biomeAt(x, z, cell);
       let k: number = KIND.GRASS,
         forest = 0,
         edge = 0;

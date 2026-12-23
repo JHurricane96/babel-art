@@ -729,8 +729,11 @@ async function go(i: number) {
 const nameOf = (b: number) => REGIONS[regionOf(b)]?.name ?? BIOMES[b]?.name ?? "";
 /** Say where we are: the biome underfoot, and how far along the day's walk. */
 let named = -1;
-function label(biome: number, at: number) {
-  if (biome >= 0 && biome !== 255) named = biome;
+let other = 0;
+function label(biome: number, at: number, walking = false) {
+  // (where two countries grow into one another it is still the first, until we have been a while in the next)
+  if (biome >= 0 && biome !== 255 && (!walking || regionOf(biome) === regionOf(named) || ++other > 12)) (named = biome), (other = 0);
+  else if (regionOf(biome) === regionOf(named)) other = 0;
   $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(1)} km${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
 }
 
@@ -853,7 +856,7 @@ function advance(dt: number) {
   // (if land has run short meanwhile, more of the workers may take what waits)
   if (ticks % 30 === 0 && queue.length) pump();
   if (ticks % 30 === 0 && way.length > 1) {
-    label(grids.kind(eye.x + origin.x, eye.z + origin.z), day());
+    label(grids.kind(eye.x + origin.x, eye.z + origin.z), day(), true);
     if (walkOn) for (let i = 0; i < places.length; i++) if (places[i].at <= day()) here = i;
   }
 }

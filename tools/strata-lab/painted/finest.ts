@@ -5,11 +5,11 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { generateWorld } from "../../../engine/strata/world2d";
 import { planJourney, pointAt } from "../vista/journey";
 import { G, biomeAt, ground, landFromWorld, setLand, shaped } from "../vista/land";
-import { REGIONS, regionOf, settle, shapeOf } from "./regions";
+import { REGIONS, countries, regionOf, shapeOf } from "./regions";
 import { round, spot } from "./survey";
-const seed = Number(process.argv[2]), old = process.argv.find((a) => a.startsWith("--old="))?.slice(6).split(","), w = generateWorld(seed, { n: 512 }), region = old ? undefined : settle(w), L = landFromWorld(w);
-L.region = region; setLand(L); shaped(region && shapeOf(L, region));
-const j = planJourney(L), all = j.coarseAt.at(-1), at = (s) => pointAt(j.coarse, j.coarseAt, s), name = (s) => { const b = biomeAt(...at(s)); return old ? BIOMES[b].name : REGIONS[regionOf(b)]?.name; }, best = new Map();
+const seed = Number(process.argv[2]), old = process.argv.find((a) => a.startsWith("--old="))?.slice(6).split(","), w = generateWorld(seed, { n: 512 }), L = old ? landFromWorld(w) : countries(w), region = L.region;
+setLand(L); shaped(region && shapeOf(L, region));
+const j = L.route ?? planJourney(L), all = j.coarseAt.at(-1), at = (s) => pointAt(j.coarse, j.coarseAt, s), name = (s) => { const b = biomeAt(...at(s)); return old ? BIOMES[b].name : REGIONS[regionOf(b)]?.name; }, best = new Map();
 for (let s = 600; s < all - 600; s += 150) {
   const n = name(s);
   if (!n || (old && !old.includes(n)) || (!old && [-600, -300, 300, 600].some((d) => name(s + d) !== n))) continue;
