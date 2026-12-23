@@ -10,33 +10,43 @@ import type { Moment } from "./herd";
 import { PEOPLE, type Poses } from "./poses";
 
 /** How much larger than life each is drawn (the owner: small animals must be seen; trees here are smaller than life, too). */
-const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, fox: 2.1, hare: 2.5, boar: 1.6, piglet: 1.8, heron: 1.6, walker: 1.12 };
+const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, fox: 2.1, hare: 2.5, boar: 1.6, piglet: 1.8, heron: 1.6, flamingo: 1.6, elephant: 1.1, giraffe: 1.05, bear: 1.45, wolf: 1.7, walker: 1.12 };
 const large = (kind: string) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
 type Group = [string, number, number][];
 const HERONS: Group = [["heron", 1, 3]],
+  FLAMINGOS: Group = [["flamingo", 9, 26]],
+  /** Where the waders by the water are flamingos as often as herons. */
+  HOT = new Set<number>([ZONE.SAVANNA, ZONE.DESERT, ZONE.MEDITERRANEAN, ZONE.SALT_FLAT, ZONE.MONSOON]),
+  ELEPHANTS: Group = [["elephant", 4, 10]],
+  GIRAFFES: Group = [["giraffe", 2, 6]],
+  WOLVES: Group = [["wolf", 3, 7]],
+  BEAR: Group = [["bear", 1, 2]],
   DEER: Group = [["stag", 1, 1], ["hind", 5, 9]],
   BY: Record<string, Group[]> = {
-    caribou: [[["caribou", 14, 30]], [["caribou", 14, 30]], [["fox", 1, 1]], [["hare", 2, 5]]],
+    caribou: [[["caribou", 14, 30]], [["caribou", 14, 30]], [["fox", 1, 1]], [["hare", 2, 5]], WOLVES, BEAR],
     deer: [DEER, DEER, [["stag", 2, 3]], [["boar", 1, 2], ["piglet", 3, 6]], [["fox", 1, 1]], [["hare", 2, 5]]],
+    boreal: [DEER, BEAR, WOLVES, [["stag", 2, 3]], [["fox", 1, 1]], [["hare", 2, 5]]],
     meadow: [DEER, [["hare", 3, 6]], [["fox", 1, 2]]],
     ibex: [[["ibex", 5, 13]], [["ibex", 5, 13]], [["hare", 2, 4]]],
+    alpine: [[["ibex", 5, 13]], [["ibex", 5, 13]], [["hare", 2, 4]], BEAR],
     jungle: [[["boar", 1, 3], ["piglet", 2, 5]]],
-    bison: [[["bison", 9, 24]]],
+    bison: [[["bison", 9, 24]], [["bison", 9, 24]], WOLVES],
+    monsoon: [ELEPHANTS, DEER, [["boar", 1, 2], ["piglet", 3, 6]]],
     prairie: [[["bison", 9, 24]], [["pronghorn", 6, 16]], [["bison", 8, 16], ["pronghorn", 4, 8]]],
     sage: [[["pronghorn", 6, 18]], [["bison", 7, 14]]],
     camel: [[["camel", 4, 9]]],
     dry: [[["gazelle", 8, 20]], [["camel", 4, 9]]],
-    savanna: [[["wildebeest", 12, 26], ["zebra", 5, 10]], [["zebra", 7, 14]], [["gazelle", 10, 26]], [["wildebeest", 14, 30]], [["gazelle", 8, 14], ["zebra", 4, 8]]],
+    savanna: [[["wildebeest", 12, 26], ["zebra", 5, 10]], [["zebra", 7, 14]], [["gazelle", 10, 26]], [["wildebeest", 14, 30]], [["gazelle", 8, 14], ["zebra", 4, 8]], ELEPHANTS, GIRAFFES, GIRAFFES],
     gazelle: [[["gazelle", 8, 20]]],
   },
   /** By biome, or by its climate; "": none. */
   WHO: Record<string, string> = {
     "Bog": "caribou", "Pine and lichen woodland": "caribou", "Fen and reedbed": "deer", "River meadow": "meadow", "Heath and moor": "meadow", "Limestone grassland": "meadow", "Bracken and bluebell glades": "meadow", "Sea cliffs and coastal grass": "ibex", "Prairie": "prairie", "Dense scrub": "ibex", "Bare limestone and herbs": "ibex", "Oleander gully": "ibex", "Steppe in flower": "sage",
     "Grass steppe": "bison", "Sagebrush": "sage", "Salt steppe": "gazelle", "Silt bluffs and ravines": "sage", "Riverside poplars": "bison", "Dune sea": "camel", "Rocky desert": "ibex", "Gravel plain": "dry", "Slickrock canyons": "ibex", "Badlands": "ibex", "Salt pan": "",
-    "Dry wash with acacias": "dry", "Oasis": "camel", "Gallery forest": "", "Bamboo thickets": "deer", "Ice sheet": "", "Frozen coast": "",
+    "Dry wash with acacias": "dry", "Oasis": "camel", "Gallery forest": "", "Ice sheet": "", "Frozen coast": "",
   },
-  ZONES: Partial<Record<number, string>> = { [ZONE.TUNDRA]: "caribou", [ZONE.BOREAL]: "deer", [ZONE.ALPINE]: "ibex", [ZONE.OCEANIC]: "deer", [ZONE.CONTINENTAL]: "deer", [ZONE.MEDITERRANEAN]: "deer", [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "deer", [ZONE.RAINFOREST]: "jungle", [ZONE.ICE]: "" };
+  ZONES: Partial<Record<number, string>> = { [ZONE.TUNDRA]: "caribou", [ZONE.BOREAL]: "boreal", [ZONE.ALPINE]: "alpine", [ZONE.OCEANIC]: "deer", [ZONE.CONTINENTAL]: "deer", [ZONE.MEDITERRANEAN]: "deer", [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle", [ZONE.ICE]: "" };
 export const groupsOf = (biome: number): Group[] => BY[WHO[BIOMES[biome]?.name ?? ""] ?? ZONES[BIOMES[biome]?.zone ?? -1] ?? ""] ?? [];
 
 /** What it asks of the page. */
@@ -46,6 +56,9 @@ export interface Ground {
   /** The biome there (255: water, or too far off to say). */
   kind: (x: number, z: number) => number;
   crowns: (x: number, z: number, r: number) => number;
+  /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
+  tread: (x: number, z: number) => number;
+  narrow: (s: number) => number;
 }
 export interface Walker {
   now: number;
@@ -72,7 +85,7 @@ class Wayfarer implements Company {
   animals: Company["animals"];
   home = { x: 0, z: 0 };
   s = 0;
-  constructor(private at: (s: number) => [number, number], private s0: number, private t0: number, private v: number, private stride: number, side: number, size: number, phase: number) {
+  constructor(private at: (s: number) => [number, number], private s0: number, private t0: number, private v: number, private stride: number, side0: number, size: number, phase: number, narrow: (s: number) => number) {
     const end = this.home,
       place = (s: number): [number, number, number, number] => {
         // (the way's corners are cut: nobody turns on the spot)
@@ -81,7 +94,9 @@ class Wayfarer implements Company {
           [cx, cz] = at(s),
           l = Math.hypot(bx - ax, bz - az) || 1,
           dx = (bx - ax) / l,
-          dz = (bz - az) / l;
+          dz = (bz - az) / l,
+          // (one behind the other over a bridge)
+          side = side0 * narrow(s);
         return [(ax + bx + 2 * cx) / 4 + dz * side, (az + bz + 2 * cz) / 4 - dx * side, dx * Math.sign(v), dz * Math.sign(v)];
       };
     this.animals = [{ size, end, at: (t) => {
@@ -158,6 +173,19 @@ export class Herds {
     }
     return false;
   };
+  /** Where flamingos stand: in the shallows, a few steps from the bank. */
+  private shoal = (x: number, z: number) => {
+    const { kind, height } = this.g;
+    if (kind(x, z) !== 255) return false;
+    for (let k = 0; k < 8; k++) {
+      const a = x + Math.cos(k * 0.785) * 6.5,
+        b = z + Math.sin(k * 0.785) * 6.5;
+      if (kind(a, b) !== 255 && height(a, b) - height(x, z) < 1) return true;
+    }
+    return false;
+  };
+  /** (In the water they stand a little under it.) */
+  private wade = (x: number, z: number) => this.g.height(x, z) - (this.g.kind(x, z) === 255 ? 0.16 : 0);
   /** Have a kind made ready. */
   want(kind: string): Cast | undefined {
     const c = this.casts.get(kind);
@@ -233,7 +261,7 @@ export class Herds {
       const R = (i: number) => hash2(seed, i + 40 * k, 733),
         size = large(kind),
         n = least + Math.floor((most - least + 0.99) * R(1)),
-        apart = ({ bison: 3.3, camel: 4.2, ibex: 2.5, gazelle: 2.5, hare: 1.8, piglet: 0.75, fox: 3, heron: 4 }[kind] ?? 3) * size,
+        apart = ({ bison: 3.3, camel: 4.2, ibex: 2.5, gazelle: 2.5, hare: 1.8, piglet: 0.75, fox: 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, wolf: 2.4 }[kind] ?? 3) * size,
         a = R(2) * 6.283,
         // (the second kind stands beside the first, some among them)
         off = k ? apart * 3.2 : 0,
@@ -261,7 +289,7 @@ export class Herds {
       if (!band) return;
       band.take(cast);
       const at = s - Math.sign(v) * i * (1.5 + 1.1 * R(10 + i)),
-        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i));
+        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i), this.g.narrow);
       this.all.push({ site: -2, s: at, herd, band, kind, who: [R(50 + i)], since: w.now, next: Infinity, soft });
     });
     return true;
@@ -319,7 +347,8 @@ export class Herds {
             z = w.z + Math.cos(a) * d,
             // (on ground that stands up from what lies behind it, so that they are seen against the view)
             up = this.g.height(x, z),
-            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
+            // (and all of them in the picture: not under its lower edge, where the land falls away before us)
+            v = !this.free(x, z) || !this.free(x + 2, z + 1) || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
           if (v > most) (most = v), (best = [x, z, side]);
         }
         if (best)
@@ -358,9 +387,19 @@ export class Herds {
             d = 12 + 50 * R(190 + k);
           if (this.shore(x0 + Math.cos(a) * d, z0 + Math.sin(a) * d)) bank = [x0 + Math.cos(a) * d, z0 + Math.sin(a) * d, s];
         }
-        if ((g && !ready(g)) || (bank && !ready(HERONS))) break; // (its kinds are being made)
+        // (flamingos: from the bank out into the shallows)
+        let waders = HERONS;
+        if (bank && HOT.has(BIOMES[biome]?.zone ?? -1) && R(220) < 0.6) {
+          const [bx, bz, bs] = bank;
+          for (let k = 0; k < 8 && waders === HERONS; k++) {
+            const x = bx + Math.cos(k * 0.785) * 4.5,
+              z = bz + Math.sin(k * 0.785) * 4.5;
+            if (this.shoal(x, z)) (waders = FLAMINGOS), (bank = [x, z, bs]);
+          }
+        }
+        if ((g && !ready(g)) || (bank && !ready(waders))) break; // (its kinds are being made)
         this.done.add(i);
-        if (bank) this.put(HERONS, bank[0], bank[1], bank[2], i, now, Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, this.shore);
+        if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS ? this.shoal : this.shore);
         if (!g) continue;
         let best: [number, number, number] | undefined,
           most = 0;
@@ -436,7 +475,7 @@ export class Herds {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),
         fade = Math.max(come, go);
-      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, this.g.height);
+      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer ? this.g.tread : h.kind === "flamingo" ? this.wade : this.g.height);
     }
   }
 }

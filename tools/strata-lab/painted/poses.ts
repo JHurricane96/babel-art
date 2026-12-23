@@ -1,6 +1,5 @@
 // The artist's animals in all their poses, packed for the card (beasts.ts draws them). By itself, for the worker makes them.
 import { boar, fox, hare } from "../concept/models/creature";
-import { heron } from "../concept/models/bird";
 import { walker } from "../concept/models/people";
 import type { MeshData, Model, Params } from "../concept/models/types";
 import { BEASTS, CLIPS, type ClipName } from "../concept/models/painted-beasts";
@@ -67,8 +66,6 @@ const four = { walk: { gait: "walk" }, run: { gait: "gallop" }, graze: { gait: "
     hare: () => posed(hare, 3, {}, four, { stride: 0.34, seconds: 0.6 }, { stride: 1.15, seconds: 0.26 }),
     boar: () => posed(boar, 3, {}, four, { stride: 0.883, seconds: 0.95 }, { stride: 4.56, seconds: 0.55 }),
     piglet: () => posed(boar, 5, { young: 1 }, four, { stride: 0.315, seconds: 0.45 }, { stride: 1.64, seconds: 0.3 }),
-    // (it does not run; its slow steps have other numbers of points near by than far off: always as from far off)
-    heron: () => posed(heron, 3, {}, { walk: { gait: "stalk" }, run: { gait: "stalk" }, graze: { gait: "stand" }, look: { gait: "stand" } }, { stride: 0.447, seconds: 2.2 }, { stride: 0.447, seconds: 1.2 }, 0),
     // people on the way: six of them, each their own coat, pack and stick
     ...Object.fromEntries(COATS.map((coat, i) => [`walker${i}`, () => posed(walker, 11 + i * 7, { coat }, { walk: { gait: "walk" }, run: { gait: "walk" }, graze: { gait: "stand" }, look: { gait: "stand", look: "up" } }, { stride: 1.02, seconds: 0.86 }, { stride: 1.02, seconds: 0.6 })])),
   },

@@ -114,7 +114,7 @@ Made the same way, one plant or rock in three versions, and named as Vista names
   sink them deeper, by the slope times half their width as well: stood upright on a steep side they stick out like pegs.
 - **Swap by size, not by distance alone:** near to about 24 m times the square root of the height in metres, middle to 80 m
   times it. Beyond 130 m, things under half a metre can be left out.
-- `studio/sheet.ts` takes `shrubs`, `rocks`, `ground` or any of their names, as for the trees.
+- `studio/sheet.ts` takes `shrubs`, `rocks`, `ground` or any of their names, as for the trees. What lies flat it looks down on.
 
 ### Painted low growth, flowers, dead wood and river stones (`painted-ground.ts`)
 
@@ -178,7 +178,53 @@ under the ground. They are few and big, so they have more triangles than a tree 
 at a tree's distances its near version would be gone before one stands under it. `snowed(meshes, k)` in `painted-cold.ts` puts snow on any
 tree or bush drawn: what of it looks up goes white, by `k` (0 to 1).
 
-### Painted grazing animals (`painted-beasts.ts`, `painted-beasts-far.ts`; built with `beast-kit.ts`)
+### What a hamlet works with (`painted-work.ts`)
+
+Built with the dwellings' kit, in the same three versions, seeds 0 to 5 six habits, scaled whole by `h`. The mills' doors look to +z,
+because what turns looks to +x; the stores' look to +x, as the dwellings' do. `lit` works as on the dwellings.
+
+| name | what | triangles, far / middle / near | where |
+| --- | --- | --- | --- |
+| `windmill` | 9.4 to 14 m to the top of a sail: seeds 0 and 3 a stone tower under a cap (3 is worn out, its cloth gone and an arm broken), 1 and 5 a white or tawny tower with a straw hat and a ring of three-cornered sails, 2 a house of boards on one post, 4 eight sides of boards on a stone foot | 520 / 1,450 / 3,700 | one to a hamlet, on a rise, 30 m or more from trees; 1 and 5 on dry shores, 2 and 4 on plains, 0 and 3 anywhere mild |
+| `watermill` | a house 4 to 6.6 m long with a wheel at its +x end, 3.8 to 7.2 m high: roofs of slate, straw (seed 1), shingle (2), tile (5) | 800 / 2,250 / 5,400 | on a stream's bank, the wheel over the water |
+| `beehive` | a store, 2.5 to 4.4 m: seed 0 one hive of mud, 1 three, 5 a tall one with pegs to climb by; 2 and 4 dry stone; 3 a woven basket on stones under a straw hat | 360 / 1,200 / 3,600 | by the dwellings, 5 to 15 m off, 1 to 4 of a kind: mud with `mudhouse`, stone in hills, the basket in wet and hot country |
+| `fieldwall` | dry stone, 0.75 to 1.1 m high, `span` m long (6) along z; seed 4 low and mossy, 2 and 4 with a gap fallen in, 3 with steps over it | 36 / 320 / 1,150 | round fields, along ways, down slopes |
+| `terrace` | the same holding up a bank: its face to +x, nothing behind it | 24 / 200 / 800 | in steps across a slope of 1 in 8 to 1 in 3, the ground behind level with its top |
+| `sailboat` | 5.4 to 8 m long, mast 4.4 to 6.1 m: seeds 0 and 5 a lugsail, 1 a lateen, 2 a square sail, 3 its sail rolled up, 4 a gaff and a jib; `tint` its hull, `crew: 0` nobody aboard | 360 / 1,150 / 3,500 | lakes, slow wide rivers, shores; seed 3 at a mooring |
+
+- **What turns.** `windmill` and `watermill` are drawn standing still. To turn them, draw the mill with `sails: 0` or `wheel: 0`, and
+  `windsails` or `millwheel` (same seed and `h`) by itself: it lies about the origin with its axle along +x.
+  `turning(name, seed, P)` gives where it goes (`at`), its `axis` and how far it reaches (`r`). Turn it about its own x first, then
+  lay x along `axis`. A turn in 8 to 15 s suits both; seed 3 of `windmill` should not turn.
+- **Water.** `watermill` stands on ground at y 0 and expects the water at `water` (-0.4): the boards go 0.35 m into it. The wheel's middle
+  is 4 m or so out along +x (`turning`), so keep the bank within 0.3 m of the house's end there. `sailboat` has y 0 on the water; do not sink it.
+  Its bow is to +x, and its wind comes over the stern.
+- **Walls.** One runs on into the next: place them `span` apart along z with different seeds and the same `h` and `tint`. `rise` is how much
+  higher the +z end stands than the -z end; give each length the fall of its own ground.
+
+### Ground cover of one country (`painted-cover.ts`)
+
+`painted-<name>`, or `LANDS.spinifex(seed, { detail, h })`, in the same three versions, seeds 0 to 5 six habits. All sizes go by
+the height, so a scaled one keeps its proportions; `r` is how far it reaches from its middle, for a height of 1.
+
+| name | what | r | triangles, far / middle / near | where |
+| --- | --- | --- | --- | --- |
+| `spinifex` | hummock grass, 0.4 to 0.8 m and its seed stalks above: one, a pair, or grown out into a ring | 1.1 to 2.1 | 70 / 230 / 1,100 | desert, dry savanna: spaced out evenly over bare sand, 2 to 5 m apart |
+| `tussock` | dry bunch grass with nodding heads, 0.55 to 1.15 m, one to three tufts | 0.8 to 1 | 45 / 170 / 800 | desert edges, savanna, steppe |
+| `cottongrass` | a patch of white tufts over red-brown leaves, 0.32 to 0.6 m | 1.7 to 3.3 | 70 / 240 / 900 | bog, tundra: drifts of 20 or more |
+| `bluebell` | a patch of bluebells, 0.32 to 0.48 m | 2.3 to 4.2 | 70 / 260 / 1,100 | under broadleaves in spring: a carpet, patches touching, short grass or none among them |
+| `bracken` | a stand of flat triangular fronds, 0.8 to 1.45 m; `season` turns it russet | 1.8 to 2.8 | 80 / 340 / 1,700 | open woods, heaths, hillsides: stands that join |
+| `poppy` | a loose patch of poppies and buds, 0.42 to 0.7 m; `bloom` a colour | 1.8 to 3 | 70 / 240 / 900 | the south, steppe, field edges: drifts |
+| `mosshummock` | moss in low lumps with sprigs in its hollows, 0.2 to 0.38 m; seed 4 is grey | 5.2 to 6.8 | 110 / 280 / 1,200 | cold wet woods, bog edges; tall grass hides it |
+| `waterlily` | slit pads and a few flowers, on the water; `h` is the flower's, 0.13 to 0.2 m | 10 to 15 | 150 / 270 / 920 | still water in mild and hot countries, near the bank |
+| `lotus` | round leaves held over the water on stalks, pink cups, seed heads, 0.9 to 1.5 m | 1.4 to 2.1 | 140 / 340 / 1,300 | still shallow water in hot countries |
+| `pampas` | a fountain of leaves and tall silver plumes, 2 to 3.2 m; seed 3 is pinkish | 0.5 | 120 / 430 / 2,200 | mild grassland, river flats: singly or in loose groups |
+
+For `waterlily` and `lotus`, y 0 is the water's surface: do not sink them, and give them no slope. Pads lie 1 to 4 cm over it.
+The rest are sunk as the others are: 5 cm, and by the slope times half their width; `mosshummock` and `spinifex` have rims that
+go under the ground. Dry `tussock` and lavender (a shrub: `SHRUBS.lavender`) are the only ones that read as a colour from far off.
+
+### Painted animals (`painted-beasts.ts`, `painted-beasts-far.ts`, `painted-beasts-great.ts`, `painted-waders.ts`; built with `beast-kit.ts`)
 
 Posed by their feet: a foot on the ground stays where it was put while the body goes over it, so an animal moved at its own
 pace does not skate. Every pose has the same points in the same order at one detail, so the graphics card can go between them.
@@ -194,6 +240,12 @@ pace does not skate. Every pose has the same points in the same order at one det
 | `caribou` | grey brown, pale neck and mane carried low, antlers up and over | 1.15 m | 1,360 / 3,140 / 6,150 | tundra, lichen woodland, bog; 15 to 100 |
 | `ibex` | thickset, dark legs and flank line, long ridged horns in one curve | 0.9 m | 1,180 / 2,730 / 4,980 | alpine meadow, scree, treeline; 4 to 15 |
 | `camel` | one hump, dark wool on hump, throat and shoulder | 1.85 m | 1,050 / 2,940 / 6,490 | dunes, gravel plain, dry wash, oasis; 3 to 12, strung out |
+| `elephant` | grey, dust on its back, ears that hang and flap, tusks; the trunk hangs, tears grass and brings it up | 3.1 m | 1,070 / 3,340 / 7,220 | savanna, floodplain, open woodland; 4 to 15, with young |
+| `giraffe` | brown patches in a pale net, short mane; `graze` is browsing with its nose at 4.7 m | 3 m, 5 at the horns | 1,490 / 3,840 / 8,350 | savanna, acacia woodland; 1 to 8, far apart, some beside a tree |
+| `bear` | dark brown, grizzled over hump and back, low headed | 1.15 m | 970 / 2,910 / 6,630 | conifer woods, river banks, tundra, alpine meadow; alone, or with one or two young |
+| `wolf` | grey, dark over the back, pale legs and cheeks, a brush; `graze` is following a scent | 0.8 m | 1,070 / 3,120 / 7,210 | woods, tundra, steppe; 3 to 8 in a file, far from the grazers |
+| `flamingo` | pale rose, black under the wing; `graze` sweeps its bill through the water | 1.35 m tall | 580 / 1,260 / 3,220 | shallow lakes, salt pans, lagoons; 20 to 300 |
+| `heron` | grey, pale neck, black crest; `graze` waits, and strikes once a round | 0.95 m tall | 650 / 1,380 / 3,360 | river banks, marsh, lake edge; alone, or a few well apart |
 
 `BEASTS.bison.pose(clip, u, detail)` gives `{ mesh, flow, short }`. `flow` has two numbers to a point, as `stage/beasts.ts` wants: how far
 along a tail or lock of hair it is (m), and a number of that lock's own. The clips are in `CLIPS`:
@@ -203,6 +255,9 @@ along a tail or lock of hair it is (m), and a number of that lock's own. The cli
 - `graze` (12, round): head down, tearing and swinging slowly from side to side, on the spot. A round is about 6 seconds.
 - `raise` (10, done once): from grazing at 0 to standing and looking at 1, in about a second. Hold it at 1 for a beast on watch; run it
   backward to go back to grazing. It starts where `graze` starts, so blend between those two at phase 0. To walk off, blend from its end.
+
+The elephant never gallops: its `run` is its walk, faster. The two birds stand on the bed of the water, at y 0, not on its surface: 5 to 20 cm of
+water suits both, and dry ground does too. `BEASTS.x.top` is how high the highest point is when it looks up.
 
 On the stage's herds: `beasts({ clips: Object.values(CLIPS), make: (c, u) => { const p = b.pose(NAMES[c], u, 1); return shape([p.mesh], [[...p.flow]]); }, front:
 b.front, rear: b.rear, middle: b.middle, head: b.head, tints, at })`. The colours are the animal's own, so `tints` should stay near white (0.86 to 1.1);

@@ -25,6 +25,10 @@ export interface Leg {
   /** The colour under the third joint, and of the hoof. */
   low: V3;
   hoof: V3;
+  /** Degrees between thigh and cannon (-22): less for one that stands on columns. */
+  hock?: number;
+  /** How far its last bone leans, of what a hoofed foot's does (1); a paw or a column's foot also stays flat on the ground. */
+  lean?: number;
 }
 export interface Build {
   coat: V3;
@@ -34,7 +38,7 @@ export interface Build {
   mark?: (x: number, up: number, own: V3) => V3;
   /** The same for its neck (0 to 1 along it) and its legs (0 to 1 down them). */
   nape?: (s: number, up: number, own: V3) => V3;
-  limb?: (t: number, own: V3) => V3;
+  limb?: (t: number, own: V3, up: number) => V3;
   /** And its head, near and in the middle (m along it from the poll). */
   face?: (s: number, up: number, own: V3) => V3;
   /** How shaggy its coat is at a place along it (m the tufts stand out). */
@@ -51,9 +55,12 @@ export interface Build {
   /** Along the head from the poll: x, up, half width, up, down, colour. */
   head: Slice[];
   /** Neck and nose, in degrees up from level: walking, running, looking up; and the nose when it grazes. */
-  carry: { walk: [number, number]; run: [number, number]; look: [number, number]; graze: number; /** Degrees its fore end goes down to reach the grass. */ stoop: number };
-  walk: { stride: number; lift: number; seconds: number };
-  run: { stride: number; lift: number; seconds: number; /** Degrees it rocks, metres it rises, degrees its back bows. */ rock: number; rise: number; bow: number };
+  carry: { walk: [number, number]; run: [number, number]; look: [number, number]; graze: number; /** Degrees its fore end goes down to reach the grass. */ stoop: number; /** Where it holds neck and nose to feed, if not at the ground. */ feed?: [number, number]; /** How far it tugs (9 degrees). */ tug?: number };
+  walk: { stride: number; lift: number; seconds: number; /** When each foot lands, and how folded each leg gets behind and in front. */ land?: number[]; fold?: [number, number] };
+  run: { stride: number; lift: number; seconds: number; /** It never gallops: this is its walk, faster. */ amble?: boolean; /** Degrees it rocks, metres it rises, degrees its back bows. */ rock: number; rise: number; bow: number };
+  /** Metres its body is higher when it stands than when it walks, and lower when it feeds at the ground. */
+  tall?: number;
+  crouch?: number;
   more: (k: Kit) => void;
 }
 interface Pose {
@@ -64,10 +71,13 @@ interface Pose {
   nose: number;
   turn: number;
   tail: number;
+  /** How much it is feeding (0 to 1), and how far what it tore is on the way to its mouth (an elephant's trunk). */
+  feed: number;
+  bring: number;
   /** Near and far hind, near and far fore: toe along and up from under the joint, the pastern's lean, how folded it is. */
   feet: { x: number; y: number; lean: number; fold: number }[];
 }
-interface Ring {
+export interface Ring {
   c: V3;
   /** Its up and its side. */
   u: V3;
@@ -79,13 +89,17 @@ interface Ring {
 }
 export interface Kit {
   B: (x: number, y: number, z?: number) => V3;
+  /** Where its coat is: at x along the trunk, `up` round it (-1 under, 1 on top), on one side. */
+  on: (x: number, up: number, side?: number, off?: number) => V3;
   N: (s: number, up: number, z?: number) => V3;
   H: (f: number, up: number, z?: number) => V3;
   pose: Pose;
   R: () => number;
   detail: number;
   /** A round thing through points, thick at each. */
-  rod: (p: V3[], r: number[], c: V3 | ((i: number) => V3), swing?: number) => void;
+  rod: (p: V3[], r: number[], c: V3 | ((i: number) => V3), swing?: number, sides?: number) => void;
+  /** A thin sheet with two faces over rows of points (an ear): rows go down it, points out from where it is held. */
+  sheet: (rows: V3[][], thick: number, c: (out: number, down: number, face: number) => V3, swing?: number) => void;
   /** A lock of hair: from a root, along a way it falls, so long and so thick. `swing`: how far its tip is moved by the card. */
   lock: (root: V3, way: V3, long: number, thick: number, c: V3, swing?: number, fall?: number) => void;
 }
@@ -107,7 +121,7 @@ const toeOf = (at: [number, number], f: Pose["feet"][0], pastern: number): [numb
 function hindLeg(l: Leg, hip: [number, number], toe: [number, number], f: Pose["feet"][0]): Joints {
   // thigh and cannon keep one angle between them (the tendons see to it), so the two and the shank are a leg of two parts
   const [a, b, c, d] = l.len,
-    k = (-22 + 20 * f.fold) * DEG,
+    k = ((l.hock ?? -22) + 20 * f.fold) * DEG,
     long = Math.sqrt(a * a + c * c + 2 * a * c * Math.cos(k)),
     off = Math.atan2(c * Math.sin(k), a + c * Math.cos(k)),
     fet = toeOf(toe, f, d),
@@ -133,7 +147,7 @@ function foreLeg(l: Leg, top: [number, number], toe: [number, number], f: Pose["
 
 // ---- How they move.
 /** A foot through its stride, 0 when it lands: back with the ground under it, then forward through the air. */
-function step(ph0: number, duty: number, stride: number, lift: number, fold: number): Pose["feet"][0] {
+export function step(ph0: number, duty: number, stride: number, lift: number, fold: number): Pose["feet"][0] {
   const ph = ((ph0 % 1) + 1) % 1,
     half = (stride * duty) / 2;
   if (ph < duty) {
@@ -184,11 +198,26 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
       nose: b.carry.walk[1] + 2 * Math.sin(w * 2 - 1.4),
       turn: 0,
       tail: 0.06 * Math.sin(w),
-      feet: WALK.land.map((l, i) => step(u - l, WALK.duty, g.stride, g.lift * (i < 2 ? 0.8 : 1), i < 2 ? 0.28 : 0.42)),
+      feed: 0,
+      bring: 0,
+      feet: (g.land ?? WALK.land).map((l, i) => step(u - l, WALK.duty, g.stride, g.lift * (i < 2 ? 0.8 : 1), (g.fold ?? [0.28, 0.42])[i < 2 ? 0 : 1])),
     };
   }
   if (clip === "run") {
     const g = b.run;
+    if (g.amble)
+      return {
+        pitch: 0.5 * g.rock * Math.sin(w * 2 + 0.6),
+        rise: g.rise * Math.cos(w * 2 - 0.4) - 0.02 * leg,
+        bow: 1,
+        neck: b.carry.run[0] + g.rock * Math.sin(w * 2 - 0.8),
+        nose: b.carry.run[1] + 0.6 * g.rock * Math.sin(w * 2 - 1.4),
+        turn: 0,
+        tail: 0.5 + 0.1 * Math.sin(w),
+        feed: 0,
+        bring: 0,
+        feet: (b.walk.land ?? WALK.land).map((l, i) => step(u - l, 0.5, g.stride, g.lift * (i < 2 ? 0.8 : 1), 1.3 * (b.walk.fold ?? [0.28, 0.42])[i < 2 ? 0 : 1])),
+      };
     return {
       pitch: g.rock * Math.cos(w - 0.12 * TAU),
       rise: g.rise * Math.cos(w - 0.9 * TAU) - 0.045 * leg,
@@ -197,6 +226,8 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
       nose: b.carry.run[1] - 0.5 * g.rock * Math.cos(w - 0.26 * TAU),
       turn: 0,
       tail: 0.75 + 0.12 * Math.sin(w),
+      feed: 0,
+      bring: 0,
       feet: RUN.land.map((l, i) => {
         const s = step(u - l, RUN.duty, g.stride, g.lift * (i < 2 ? 0.9 : 1), i < 2 ? 0.8 : 0.95);
         return { ...s, x: s.x + (i < 2 ? 0.08 : 0.05) * leg };
@@ -205,12 +236,12 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
   }
   const feet = STAND.map(([x], i) => ({ x: x * leg, y: 0, lean: i === 1 || i === 2 ? 34 : 24, fold: 0 })),
     tear = clip === "graze" ? Math.max(0, Math.sin(w * 3)) ** 2 : 0,
-    down: Pose = { pitch: -b.carry.stoop, rise: -0.02 * leg, bow: 2, neck: -60, nose: b.carry.graze + 9 * tear, turn: clip === "graze" ? 13 * Math.sin(w) : 0, tail: 0.1 * Math.sin(w * 2), feet };
-  down.neck = toGrass(b, down) + 2.5 * tear;
+    down: Pose = { pitch: -b.carry.stoop, rise: (b.tall ?? -0.02 * leg) - (b.crouch ?? 0), bow: 2, neck: -60, nose: (b.carry.feed?.[1] ?? b.carry.graze) + (b.carry.tug ?? 9) * tear, turn: clip === "graze" ? 13 * Math.sin(w) : 0, tail: 0.1 * Math.sin(w * 2), feed: 1, bring: clip === "graze" ? smooth(0.48, 0.66, u) * smooth(0.99, 0.82, u) : 0, feet };
+  down.neck = (b.carry.feed?.[0] ?? toGrass(b, down)) + 2.5 * tear;
   if (clip === "graze") return down;
   const t = smooth(0, 1, u),
     late = smooth(0.12, 1, u);
-  return { pitch: lerp(down.pitch, 0.6, t), rise: lerp(down.rise, 0, t), bow: lerp(2, 0, t), neck: lerp(down.neck, b.carry.look[0], t), nose: lerp(down.nose, b.carry.look[1], late), turn: 0, tail: 0, feet };
+  return { pitch: lerp(down.pitch, 0.6, t), rise: lerp(down.rise, b.tall ?? 0, t), bow: lerp(2, 0, t), neck: lerp(down.neck, b.carry.look[0], t), nose: lerp(down.nose, b.carry.look[1], late), turn: 0, tail: 0, feed: 1 - t, bring: 0, feet };
 }
 /** The neck's lean (degrees) that brings the muzzle down into the grass. */
 function toGrass(b: Build, p: Pose) {
@@ -289,17 +320,13 @@ export interface Posed {
   /** How far short of the ground any foot came that should be on it (m). For the checks. */
   short: number;
 }
-export function build(b: Build, p: Pose, detail: number): Posed {
-  const m = new Mesh("solid", true),
-    flow: number[] = [],
-    R = rng(11),
-    F = frame(b, p),
-    SIDES = [7, 11, 16][detail],
-    FINE = [1, 2, 3][detail];
-  let short = 0;
-  const seen = (s: number, id: number) => {
-    while (flow.length < (m.pos.length / 3) * 2) flow.push(s, id);
-  };
+/** What everything is covered with, onto one mesh: skins over rings, and rods, locks and sheets with the swing of each point. */
+export function skins(m: Mesh, flow: number[], R: () => number, detail: number) {
+  const SIDES = [7, 11, 16][detail],
+    FINE = [1, 2, 3][detail],
+    seen = (s: number, id: number) => {
+      while (flow.length < (m.pos.length / 3) * 2) flow.push(s, id);
+    };
   /** A skin over rings, with rings between them on a curve through them when it is drawn fine; round at both ends. */
   const hull = (given: Ring[], round: number | number[], colour: (t: number, up: number, own: V3) => V3, fine = FINE, shag: (t: number) => number = () => 0) => {
     const ring = typeof round === "number" ? Array.from({ length: round }, (_, j) => (j / round) * TAU) : [...round.map((a) => a * DEG), ...round.map((a) => Math.PI - a * DEG).reverse()],
@@ -341,6 +368,77 @@ export function build(b: Build, p: Pose, detail: number): Posed {
       for (let k = 0; k < sides; k++) m.tri(c, rows[e][k], rows[e][(k + 1) % sides]);
     }
   };
+  const tubes = (pts: V3[], rs: number[], c: (i: number) => V3, sides: number, along: (i: number) => number) => {
+      const id = R(),
+        rows = pts.map((q, i) => {
+          const t = norm(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)])),
+            // (a frame that does not depend on the pose being this way up)
+            s = norm(Math.abs(t[2]) < 0.9 ? [t[1], -t[0], 0] : [0, t[2], -t[1]]),
+            e: V3 = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]],
+            row = Array.from({ length: sides }, (_, k) => {
+              const a = (k / sides) * TAU,
+                n = add(add([0, 0, 0], s, Math.cos(a)), e, Math.sin(a));
+              return m.v(add(q, n, rs[i]), c(i), norm(n));
+            });
+          seen(along(i), id);
+          return row;
+        });
+      for (let i = 1; i < rows.length; i++) for (let k = 0; k < sides; k++) m.quad(rows[i - 1][k], rows[i - 1][(k + 1) % sides], rows[i][(k + 1) % sides], rows[i][k]);
+    };
+  const parts: Pick<Kit, "rod" | "lock" | "sheet"> = {
+    rod: (pts, rs, c, swing = 0, sides = [4, 5, 7][detail]) => tubes(pts, rs, typeof c === "function" ? c : () => c, sides, (i) => (swing * i) / (pts.length - 1)),
+    lock: (root, way, long, thick, c, swing = 0, fall = 0) => {
+      const n = [2, 3, 4][detail],
+        d = norm(way);
+      tubes(
+        Array.from({ length: n + 1 }, (_, i) => {
+          const s = i / n;
+          return add(add(root, d, long * s), [0, -1, 0], fall * long * s * s);
+        }),
+        Array.from({ length: n + 1 }, (_, i) => thick * (1 - 0.94 * (i / n) ** 1.4)),
+        (i) => tone(c, 0.86 + (0.3 * i) / n),
+        3,
+        (i) => (swing * i) / n,
+      );
+    },
+    sheet: (rows, thick, c, swing = 0) => {
+      const id = R(),
+        faces: number[][][] = [],
+        J = rows.length - 1,
+        I = rows[0].length - 1,
+        at = (j: number, i: number) => rows[clamp(j, 0, J)][clamp(i, 0, I)];
+      for (const face of [1, -1]) {
+        const ids = rows.map((row, j) =>
+          row.map((q, i) => {
+            const e = sub(at(j, i + 1), at(j, i - 1)),
+              d = sub(at(j + 1, i), at(j - 1, i)),
+              n = norm([e[1] * d[2] - e[2] * d[1], e[2] * d[0] - e[0] * d[2], e[0] * d[1] - e[1] * d[0]]),
+              v = m.v(add(q, n, (thick / 2) * face), c(i / I, j / J, face), n.map((x) => x * face) as V3);
+            seen((swing * i) / I, id);
+            return v;
+          }),
+        );
+        for (let j = 0; j < J; j++) for (let i = 0; i < I; i++) face > 0 ? m.quad(ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]) : m.quad(ids[j][i], ids[j + 1][i], ids[j + 1][i + 1], ids[j][i + 1]);
+        faces.push(ids);
+      }
+      // round its edge
+      const edge: [number, number][] = [...Array.from({ length: I + 1 }, (_, i): [number, number] => [0, i]), ...Array.from({ length: J }, (_, j): [number, number] => [j + 1, I]), ...Array.from({ length: I }, (_, i): [number, number] => [J, I - 1 - i])];
+      for (let e = 1; e < edge.length; e++) {
+        const [a, z] = [edge[e - 1], edge[e]];
+        m.quad(faces[0][z[0]][z[1]], faces[0][a[0]][a[1]], faces[1][a[0]][a[1]], faces[1][z[0]][z[1]]);
+      }
+    },
+  };
+  return { hull, seen, SIDES, FINE, ...parts };
+}
+export function build(b: Build, p: Pose, detail: number): Posed {
+  const m = new Mesh("solid", true),
+    flow: number[] = [],
+    R = rng(11),
+    F = frame(b, p),
+    sk = skins(m, flow, R, detail),
+    { hull, seen, SIDES, FINE } = sk;
+  let short = 0;
   // darker along the back's shaded underside, and the belly's own colour under it
   const [p0, p1] = b.pale ?? [-0.35, -0.72],
     skin = (up: number, own: V3, pale: number) => mix(own, b.under, pale * smooth(p0, p1, up));
@@ -386,7 +484,8 @@ export function build(b: Build, p: Pose, detail: number): Posed {
     const hind = i < 2,
       l = hind ? b.hind : b.fore,
       side = i % 2 ? -1 : 1,
-      f = p.feet[i],
+      raw = p.feet[i],
+      f = { ...raw, lean: raw.lean * (l.lean ?? 1) },
       // the joint goes a little with the leg (the shoulder blade slides)
       give = (hind ? 0.06 : 0.2) * f.x,
       joint = F.B(l.at[0] + give, l.at[1]),
@@ -407,7 +506,7 @@ export function build(b: Build, p: Pose, detail: number): Posed {
       half = (q: [number, number], z: [number, number], k = 0.94): [number, number] => [((q[0] + z[0]) / 2) * k, ((q[1] + z[1]) / 2) * k],
       knee = mix(b.coat, l.low, 0.55),
       // the sole is flat on the ground while the foot is
-      sole = (f.lean - 40) * DEG * (f.y > 0 ? 0.9 : 0.35);
+      sole = (raw.lean - 40) * DEG * (l.lean === undefined ? (f.y > 0 ? 0.9 : 0.35) : 0.6 * smooth(0, 0.07 * l.at[1], f.y));
     hull(
       [
         ring(upper, 0, [mus[0] * 0.5, mus[1] * 0.55], b.coat),
@@ -425,50 +524,20 @@ export function build(b: Build, p: Pose, detail: number): Posed {
       ],
       [5, 7, 10][detail],
       // (far off there are too few rings for bars on a leg: it has the colour they come to)
-      (t, _up, own) => (!b.limb ? own : detail ? b.limb(t, own) : ([0, 1, 2].map((c) => [0, 1, 2, 3, 4, 5].reduce((v, i) => v + b.limb!(t + (i - 2.5) * 0.023, own)[c] / 6, 0)) as V3)),
+      (t, up, own) => (!b.limb ? own : detail ? b.limb(t, own, up) : ([0, 1, 2].map((c) => [0, 1, 2, 3, 4, 5].reduce((v, i) => v + b.limb!(t + (i - 2.5) * 0.023, own, up)[c] / 6, 0)) as V3)),
       b.limb ? [1, 3, 4][detail] : detail ? 2 : 1,
     );
   }
   seen(0, 0);
-  // ---- Horns, ears, hair.
-  const tubes = (pts: V3[], rs: number[], c: (i: number) => V3, sides: number, along: (i: number) => number) => {
-      const id = R(),
-        rows = pts.map((q, i) => {
-          const t = norm(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)])),
-            // (a frame that does not depend on the pose being this way up)
-            s = norm(Math.abs(t[2]) < 0.9 ? [t[1], -t[0], 0] : [0, t[2], -t[1]]),
-            e: V3 = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]],
-            row = Array.from({ length: sides }, (_, k) => {
-              const a = (k / sides) * TAU,
-                n = add(add([0, 0, 0], s, Math.cos(a)), e, Math.sin(a));
-              return m.v(add(q, n, rs[i]), c(i), norm(n));
-            });
-          seen(along(i), id);
-          return row;
-        });
-      for (let i = 1; i < rows.length; i++) for (let k = 0; k < sides; k++) m.quad(rows[i - 1][k], rows[i - 1][(k + 1) % sides], rows[i][(k + 1) % sides], rows[i][k]);
+  const on: Kit["on"] = (x, up, side = 1, off = 0) => {
+      const T = b.trunk,
+        i = clamp(T.findIndex((r) => r[0] > x) - 1, 0, T.length - 2),
+        t = smooth(0, 1, (x - T[i][0]) / (T[i + 1][0] - T[i][0])),
+        [y, w, u, d] = [1, 2, 3, 4].map((c) => lerp(T[i][c] as number, T[i + 1][c] as number, t)),
+        a = Math.sqrt(Math.max(0, 1 - up * up));
+      return F.B(x, y + up * ((up > 0 ? u : d) + off), (w + off) * a * (1 - 0.16 * Math.max(0, up)) * side);
     },
-    kit: Kit = {
-      ...F,
-      pose: p,
-      R,
-      detail,
-      rod: (pts, rs, c, swing = 0) => tubes(pts, rs, typeof c === "function" ? c : () => c, [4, 5, 7][detail], (i) => (swing * i) / (pts.length - 1)),
-      lock: (root, way, long, thick, c, swing = 0, fall = 0) => {
-        const n = [2, 3, 4][detail],
-          d = norm(way);
-        tubes(
-          Array.from({ length: n + 1 }, (_, i) => {
-            const s = i / n;
-            return add(add(root, d, long * s), [0, -1, 0], fall * long * s * s);
-          }),
-          Array.from({ length: n + 1 }, (_, i) => thick * (1 - 0.94 * (i / n) ** 1.4)),
-          (i) => tone(c, 0.86 + (0.3 * i) / n),
-          3,
-          (i) => (swing * i) / n,
-        );
-      },
-    };
+    kit: Kit = { ...F, on, pose: p, R, detail, ...sk };
   b.more(kit);
   seen(0, 0);
   return { mesh: m.done(true), flow: Float32Array.from(flow), short };
