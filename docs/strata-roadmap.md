@@ -72,7 +72,7 @@ turned from sprites to 3D models ([models](../tools/strata-lab/concept/models/RE
 (the owner: "plants and rocks seem fine"), flowers, reeds and dead wood are on the page. Ten grazing animals walk, run, graze and look
 up; the owner has passed bison, gazelle, wildebeest and zebra ("look fine"), and judges pronghorn, red deer, caribou, ibex and camel on
 the test page, where herds put them. Next (the owner, 2026-12-23: "more diversity" between biomes, "looking visually different too") the artist
-makes what stands in one country and no other, in four batches: dry (cacti, hoodoos, arches, termite mounds: made), hot and wet (bamboo, mangrove, kapok, heliconia: made), cold,
+makes what stands in one country and no other, in four batches: dry (cacti, hoodoos, arches, termite mounds: made), hot and wet (bamboo, mangrove, kapok, heliconia: made), cold (broken glacier ice, wind-laid firs, conifers under snow, lichen boulders: made),
 and dwellings and wayside things. Concept art has a session of its own since 2026-12-22
 ([its brief](../tools/strata-lab/concept/HANDOVER.md)). The [render machine](../tools/render-machine/README.md)
 has one too since 2026-12-23: a card that is there when it is wanted is what testing waits for. Sprite work is parked,

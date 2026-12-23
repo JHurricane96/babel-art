@@ -150,10 +150,15 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 | `mangrove` | a low crown on arching stilt roots, 4 to 9 m | 390 / 1,900 / 14,500 | hot shores, river mouths and tidal mud, at the water's edge and in it to 1 m deep: as thick as a wood |
 | `kapok` | the giant over the forest, 28 to 35 m: buttresses, a bare pale trunk, a flat crown hung with creepers | 260 / 1,700 / 15,500 | rainforest, wet monsoon forest: one to 80 m or more, some standing alone in a clearing |
 | `heliconia` | great paddle leaves from the ground, 1.6 to 3.6 m, red or gold bracts | 120 / 480 / 2,600 | under hot wet woods and at their edges, in groups of 2 to 6 |
+| `serac` | blocks of a broken glacier, 3 to 8 m (up to 10), blue in their cracks, snow about their feet | 380 / 700 / 3,400 | on ice only, where it goes over an edge or ends: crowded, 4 to 12 together, almost touching |
+| `krummholz` | a fir the wind has laid over, 1 to 2.6 m; the wind comes from -x, so turn all of a slope the same way | 130 / 700 / 4,200 | just above the last trees, on ridges, 3 to 10 m apart |
+| `snow-spruce`, `snow-fir`, `snow-pine` | the painted trees with snow on every bough, 17 to 28 m | 160 / 2,050 / 15,000 | where snow lies on the ground: the wood's own trees |
+| `lichen-boulder` | a worn boulder with colonies of lichen, 0.9 to 2.4 m; `tint` its stone, `earth` its foot | 230 / 700 / 3,800 | tundra, lichen woodland, bare high ground: singly, 15 to 50 m apart |
 
 `hoodoo` and `arch` take `tint`, the colour of the rock they stand on, and make their bands from it. They go a tenth of their height
 under the ground. They are few and big, so they have more triangles than a tree has: swap them by size, as the rocks. `kapok` too:
-at a tree's distances its near version would be gone before one stands under it.
+at a tree's distances its near version would be gone before one stands under it. `snowed(meshes, k)` in `painted-cold.ts` puts snow on any
+tree or bush drawn: what of it looks up goes white, by `k` (0 to 1).
 
 ### Painted grazing animals (`painted-beasts.ts`, `painted-beasts-far.ts`; built with `beast-kit.ts`)
 
