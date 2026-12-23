@@ -102,7 +102,7 @@ before their first stroke. `over` in `main.ts` says how many times as large it i
 they took 15.4 (9.6 with 1.25, 11.0 with 1.5); of 25 s of walking half the frames 8.5 ms where they took 14.1. The picture differs by 0.4 to 1.1 of 255 (`walk.mjs same`; to move the camera half a point: 0.3 to 0.7); under a
 magnifying glass the edge of a hill is a point rougher.
 Laying those last steps on 1440 lines and not 2160 took the steps in the wood from 8.5 to 7.1 ms (L4), for a picture 0.4 to 0.7 of 255 apart (half a point of camera: 0.6 to 0.9); `&laid=2160` puts it back.
-Tried and left (2026-12-23): the sharp shadows drawn every other frame, but every frame while an animal or a turning mill is in sight. It does not show (0.08 of 255), and saved 0.7 ms: something for a slow machine.
+Tried and left (2026-12-23): the sharp shadows drawn every other frame, but every frame while an animal or a turning mill is in sight. It does not show (0.08 of 255), and saved 0.7 ms on one walk and nothing on another: if anything, something for a slow machine.
 
 **What a phone's frame spends regardless of points and things** (some 80 of 105 ms on an Adreno 640, by a test that did not yet hold each figure against a whole frame timed beside it: a chip goes faster the longer it is busy, and half of such a difference can be that) is what these ask, in what **Test speed** keeps under `parts`, each to be held against its own in `wholes` (the whole frame just before and after it): `oneSample`, `twoSamples`,
 `samplesLetGo` (is it writing out and taking up again the four samples of each point?), `smallerShadows`, `nothingInIt` (nothing but the passes: what is left are their loads and stores), `eightToAWait` (much less than the whole: it was the waiting
