@@ -45,7 +45,7 @@ const REACH: Reach = [72, 260, 1700],
   /** And what stands low. */
   LOW_REACH: Reach = [26, 80, 270];
 /** A version goes over into the next between these parts of its reach. */
-const OVER = [0.92, 1.08];
+const OVER = [0.78, 1.22];
 const SEEDS = 6;
 const TILE = 64,
   /** The square of sharp shadows (Light.near, its middle ahead of us), and some metres round it, as far as we may go before the lists are made again. */
@@ -68,6 +68,9 @@ const TREE = {
     vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w; n = vec3(turn.x * normal.x + turn.y * normal.z, normal.y, -turn.y * normal.x + turn.x * normal.z);
     a = stand.xyz + v; p = bends > 0.5 ? a + leans(v, T) : a;`,
 };
+/** The far version of what stands low, brought to the size of the one it takes over from: as made it covers a quarter more, and grew as one went away from it. */
+const STOUT = { decl: `${TREE.decl}\n#define STOUT 0.89`, pose: TREE.pose.replace("+ turn.x * position.z) * stand.w;", "+ turn.x * position.z) * stand.w * STOUT;") };
+if (!STOUT.pose.includes("STOUT")) throw new Error("a tree is stood up another way now");
 /** Writes how far from the sun things stand (Light's far shadows). */
 const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
 /** (three notes how many instances a shape has room for when it first draws it, and never draws more: to be told when there is room for more.) */
@@ -89,7 +92,7 @@ interface Cast {
   list: number[];
 }
 interface Kind {
-  meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number; list: number[]; cast?: Cast }[];
+  meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; count: number; list: number[]; cast?: Cast }[];
   /** Its far version once more, for the woods' far shadows (Light.follow): all the trees of its shape, whichever version they are seen in. */
   shade?: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number };
 }
@@ -181,10 +184,27 @@ export class Wood {
   constructor(
     private casters: THREE.Scene | undefined,
     private low = false,
+    /** The middle version serves to the end, and the far one is not drawn: that of a shrub or a stone is plainer and stouter, and one saw it go over. */
+    private whole = false,
   ) {
-    this.reach = low ? LOW_REACH : REACH;
+    this.reach = [...(low ? LOW_REACH : REACH)] as Reach;
+    if (whole) this.reach[1] = this.reach[2];
     this.seeds = low ? LOW_SEEDS : SEEDS;
     if (!low) this.group.add((this.leaves = new Leaves()).mesh);
+  }
+  /** Draw the finer versions so many times as far as a small machine can (1), where there is a card for it. */
+  roomy(k: number) {
+    const base = this.low ? LOW_REACH : REACH;
+    this.reach[0] = base[0] * k;
+    this.reach[1] = this.whole ? base[2] : base[1] * k;
+    for (const o of this.kinds.values()) o.meshes.forEach((m, lod) => m?.band.set(...this.bandOf(lod)));
+    this.was.x = 1e9;
+  }
+  /** From where to where (m) a version comes in, and goes out. */
+  private bandOf(lod: number): [number, number, number, number] {
+    const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]];
+    if (this.whole && lod) return [a * OVER[0], a * OVER[1], this.reach[2] * 0.84, this.reach[2] * 0.98];
+    return lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98];
   }
   /** The kinds of tree that stand here. */
   static kindsIn(trees: Float32Array) {
@@ -194,8 +214,7 @@ export class Wood {
   }
   /** A version of a tree has been made (\`lod\` 0 near, 1, 2 far). */
   add(kind: number, seed: number, lod: number, m: Grown) {
-    const REACH = this.reach,
-      id = kind * this.seeds + seed,
+    const id = kind * this.seeds + seed,
       k = this.kinds.get(id) ?? { meshes: [] },
       g = new THREE.InstancedBufferGeometry();
     this.kinds.set(id, k);
@@ -209,12 +228,11 @@ export class Wood {
       const c = [0, 1, 2].map((q) => { let v = 0; for (let i = q; i < m.col.length; i += 3) v += m.col[i]; return v / (m.col.length / 3) / 65535; });
       this.tones.set(kind, new THREE.Color(c[0], c[1], c[2]));
     }
-    const [a, b] = [lod ? REACH[lod - 1] : 0, REACH[lod]],
-      band = lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98],
-      mesh = flowing(g, { ...TREE, leafy: "more.z", tint: isRock(kind) ? "vColor.rgb = color * hue;" : "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(...band) }, eyeAt: EYE } });
+    const band = new THREE.Vector4(...this.bandOf(lod)),
+      mesh = flowing(g, { ...(this.low && lod === 2 ? STOUT : TREE), leafy: "more.z", tint: isRock(kind) ? "vColor.rgb = color * hue;" : "vColor.rgb = color * mix(vec3(1.0), hue, more.x);", lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: band }, eyeAt: EYE } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
-    const own: Kind["meshes"][number] = { mesh, g, count: 0, list: [] };
+    const own: Kind["meshes"][number] = { mesh, g, band, count: 0, list: [] };
     k.meshes[lod] = own;
     this.group.add(mesh);
     if (lod < 2) {
@@ -431,7 +449,7 @@ export class Wood {
           foot = flat * (T[q * 6 + 1] - cam.y + 3) - this.sun.y * (dx * sx + dz * sz),
           casts = by && Math.abs(dx * sz - dz * sx) < SHARP.half && foot < SHARP.half && foot + flat * told[q * TOLD] > -SHARP.half;
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
-        for (let lod = 0; lod < 3; lod++) {
+        for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
           if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;
           if (seen) {
             k.meshes[lod].list.push(q);

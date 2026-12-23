@@ -50,8 +50,7 @@ each square would be). By distance alone a wall wanted 2,500 patches, and far mo
 
 **What is not drawn** (a phone stuttered on 8.3M triangles a frame; it is now 3.7M there, for the same picture): squares of land, trees and low things
 behind us or behind a hill (`horizon.ts`, asked again after 7 m on foot or 2 m up); tufts that would not be up yet at their distance; and into the sun's
-square of sharp shadows only what stands in it as the sun sees it, wherever its shadow falls. The far woods' shadows are drawn anew after 45 m,
-the storm's sky an eighth a frame. Land is drawn after what stands on it, the sky last. A shadow dissolves with its tree: until it did, shadows came and
+square of sharp shadows only what stands in it as the sun sees it, wherever its shadow falls. The far woods' shadows are drawn anew after 45 m. Land is drawn after what stands on it, the sky last. A shadow dissolves with its tree: until it did, shadows came and
 went at once.
 
 **Speed.** The loop holds 30 a second. It draws smaller if a frame takes too long, never tries again what was too much, and remembers on that device what suited it.
@@ -59,8 +58,15 @@ went at once.
 page's database (`tests`). Every shader is made while the page loads: `warmed` in `main.ts` draws once everything that may come into view, so
 a new thing with its own material has to be added there.
 
+**The storm** is drawn as whole pictures, a strip a frame, behind what is shown, and what is shown goes over from one to the next a little every frame (`Thunder` in `air.ts`). Shown strip by
+strip as it was drawn, it went in steps, four a second. `walk.mjs clouds` says whether the sky moves evenly. Lightning lies in a picture of its own.
+
+**Versions** (`plants.ts`) go over from one to the next between 0.78 and 1.22 times their distance. Trees' versions cover the same within 5% and differ by under 3 of 255 in colour. The far version of shrubs
+and stones is stouter (a quarter more), so only a phone draws it, slimmed; elsewhere the middle one serves to the end. While the page is made ready it times a frame: a fast card gets the
+finer versions from up to twice as far off, and loses that first if it cannot keep up.
+
 **Where it has been seen** (2026-12-23): on the owner's phone (Adreno 640) at 18 frames a second, and on their Windows laptop, whose browser used the built-in Intel chip and not its RTX 3060, also
-at 18, without the ground: that read 18 textures. It reads 15 now. The page says so when a chip refuses something, and **Test speed** keeps the chip's limits and what it refused. A change for one
+at 18, without the ground: that read 18 textures. It reads 15 now, and is drawn there (RTX 3060: 30 a second, a frame takes 5 to 10 ms). The page says so when a chip refuses something, and **Test speed** keeps the chip's limits and what it refused. A change for one
 machine goes on a test page of its own first, not on the preview.
 
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by

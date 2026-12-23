@@ -116,13 +116,79 @@ export class Pass {
   }
 }
 
+/** The storm in motion. To draw all of it takes a frame's time on a small machine, and to draw a strip of it a frame made it go in steps, a few a second. So whole
+ * pictures of it are drawn, each as it is at one moment, a strip a frame, behind what is shown; and what is shown goes over from the last one to the next, a
+ * little every frame. (Between two of them a cloud moves by less than a point.) Lightning lies in a picture of its own, and is laid over as bright as it is. */
+class Thunder {
+  private sky: StormSky;
+  private pics: THREE.WebGLRenderTarget[];
+  private done = 0;
+  private time = 0;
+  private out: THREE.WebGLRenderTarget;
+  private lay: Pass;
+  view: THREE.Vector4;
+  constructor(s: Storm, dir: THREE.Vector3) {
+    this.sky = new StormSky(s, dir, (c) => C(c));
+    const first = this.target;
+    this.view = this.sky.uniforms.stormView.value;
+    this.pics = [first, first.clone(), first.clone()];
+    this.out = new THREE.WebGLRenderTarget(first.width, first.height, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.lay = new Pass(
+      "in vec2 vUv; out vec4 o; uniform sampler2D a0, b0, a1, b1; uniform float on, struck; void main() { vec4 c = mix(texture(a0, vUv), texture(b0, vUv), on); o = vec4(c.rgb + struck * mix(texture(a1, vUv).rgb, texture(b1, vUv).rgb, on), c.a); }",
+      { a0: { value: null }, b0: { value: null }, a1: { value: null }, b1: { value: null }, on: { value: 0 }, struck: { value: 0 } },
+      { glslVersion: THREE.GLSL3 },
+    );
+  }
+  get texture() {
+    return this.out.texture;
+  }
+  private get target() {
+    return (this.sky as unknown as { to: THREE.WebGLRenderTarget }).to;
+  }
+  private strip(r: THREE.WebGLRenderer, to: THREE.WebGLRenderTarget, k: number, of: number) {
+    (this.sky as unknown as { to: THREE.WebGLRenderTarget }).to = to;
+    to.scissorTest = of > 1;
+    const from = Math.floor((k * to.height) / of);
+    to.scissor.set(0, from, to.width, Math.floor(((k + 1) * to.height) / of) - from);
+    this.sky.draw(r, this.time);
+  }
+  /** All of it, at once: where nothing has been shown yet. */
+  whole(r: THREE.WebGLRenderer, time: number) {
+    this.time = time;
+    for (const p of this.pics) this.strip(r, p, 0, 1);
+    this.done = 0;
+    this.show(r, 0, 0);
+  }
+  /** A frame: `of` of them to a picture; `struck`: how bright the lightning is. */
+  step(r: THREE.WebGLRenderer, time: number, of: number, struck: number) {
+    if (!this.done) this.time = time;
+    this.strip(r, this.pics[2], this.done, of);
+    this.show(r, ++this.done / of, struck);
+    if (this.done >= of) (this.done = 0), this.pics.push(this.pics.shift()!);
+  }
+  private show(r: THREE.WebGLRenderer, on: number, struck: number) {
+    const u = this.lay.m.uniforms,
+      [a, b] = this.pics;
+    (u.a0.value = a.textures[0]), (u.b0.value = b.textures[0]), (u.a1.value = a.textures[1]), (u.b1.value = b.textures[1]), (u.on.value = on), (u.struck.value = struck);
+    const dirty = r.shadowMap.needsUpdate,
+      was = r.getRenderTarget();
+    r.shadowMap.needsUpdate = false;
+    this.lay.run(r, this.out);
+    r.setRenderTarget(was);
+    r.shadowMap.needsUpdate = dirty;
+  }
+  dispose() {
+    for (const t of [...this.pics, this.out]) t.dispose();
+  }
+}
+
 /** The light of a place: the sun, the sky's, and what stands in their way. */
 export class Light {
   dir = new THREE.Vector3(0, 1, 0);
   sun = new THREE.DirectionalLight(0xffffff, 1);
   hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   flash = new THREE.DirectionalLight(C("#cfe0ff"), 0);
-  storm?: StormSky;
+  storm?: Thunder;
   weather!: Weather;
   /** One picture of six layers, and which of them serve as what, for each of the two grids. */
   private layers: THREE.WebGLArrayRenderTarget;
@@ -176,13 +242,16 @@ export class Light {
     const go = [Math.sin(az), -Math.cos(az)],
       right = [Math.cos(az), Math.sin(az)];
     AIR.blow.value.set(-right[0] * 0.84 - go[0] * 0.54, -right[1] * 0.84 - go[1] * 0.54).normalize();
+    this.storm?.dispose();
     this.storm = undefined;
     if (!storm) return;
     const { off, ...s } = storm,
       a = az / deg;
-    this.storm = new StormSky({ ...s, az: a + off, lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir, (c) => C(c));
-    SKY.storm.value = this.storm.uniforms.storm.value;
-    SKY.stormView.value.copy(this.storm.uniforms.stormView.value);
+    // (where the lightning is: km from us)
+    const bolt = ((a + 6) * Math.PI) / 180;
+    this.storm = new Thunder({ ...s, az: a + off, apart: [Math.sin(bolt) * 7.4, 1.6, -Math.cos(bolt) * 7.4], lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir);
+    SKY.storm.value = this.storm.texture;
+    SKY.stormView.value.copy(this.storm.view);
   }
   /** The light of a moment: how it looks, where the sun stands (degrees from north, and its height), how much of the storm is there. */
   set(w: Weather, sun: { az: number; el: number }, storm: number) {

@@ -89,13 +89,13 @@ const scene = new THREE.Scene(),
   light = new Light(renderer, 80, Number(Q.get("fine") ?? (matchMedia("(pointer: coarse)").matches && !Q.has("hold") ? 2048 : 3072))),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT),
-  /** A phone or a tablet: less grass, and drawn smaller to begin with. */
-  lite = matchMedia("(pointer: coarse)").matches && !Q.has("hold"),
+  /** A phone or a tablet: less grass, plainer things far off, and drawn smaller to begin with. */
+  lite = Q.has("lite") || (matchMedia("(pointer: coarse)").matches && !Q.has("hold")),
   grass = new Grass(lite ? 0.4 : 1),
   sky = skyMesh();
 const wood = new Wood(light.casters),
   /** Shrubs and rocks. */
-  low = new Wood(undefined, true),
+  low = new Wood(undefined, true, !lite),
   life = new Life(),
   horizon = new Horizon();
 let horizonOf = -1;
@@ -225,7 +225,7 @@ function dress() {
   opened = ahead = sunny(here1, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
   light.open(opened);
   light.hills();
-  light.storm?.draw(renderer, time, 0, stormAt());
+  light.storm?.whole(renderer, time);
   dev?.set(moment.look, floor);
   renderer.shadowMap.needsUpdate = true;
   if (named >= 0) label(-1, day());
@@ -278,24 +278,12 @@ function draw(dt: number) {
   grass.see(renderer, at, half(), rough(), grids.grassy);
   const f = flash(time);
   light.flash.intensity = f * 2.2;
-  if (light.storm && moment.storm > 0) {
-    // (an eighth of its picture a frame, for it changes slowly; the whole of it when lightning lights it, or when it is new)
-    const to = (light.storm as unknown as { to: THREE.WebGLRenderTarget }).to,
-      n = 8;
-    to.scissorTest = f <= 0.02 && frames > 2;
-    to.scissor.set(0, Math.floor(((frames % n) / n) * to.height), to.width, Math.ceil(to.height / n));
-    light.storm.draw(renderer, time, f, stormAt());
-  }
+  if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
   light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400));
   renderer.shadowMap.needsUpdate = true;
   dev!.run(renderer, scene, cam);
   style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
 }
-/** Where in the storm the lightning is (km from us). */
-const stormAt = (): [number, number, number] => {
-  const a = skyAz + 6 * deg;
-  return [Math.sin(a) * 7.4, 1.6, -Math.cos(a) * 7.4];
-};
 
 // ---- The land ----------------------------------------------------------------------------------------------
 const spec = (gi: number, x: number, z: number): GridSpec => {
@@ -509,7 +497,11 @@ async function find(to: number) {
 
 let trip = 0,
   far = false,
-  warmed = false;
+  warmed = false,
+  /** How long a frame took when the page was made ready (ms), and how many times as far the finer versions are drawn for it. */
+  gauge = 0,
+  further = 1;
+const roomy = (k: number) => ((further = k), wood.roomy(k), low.roomy(k));
 async function go(i: number) {
   const p = places[i],
     my = ++trip,
@@ -577,7 +569,21 @@ async function go(i: number) {
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
     draw(1 / 60);
-    renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
+    const px = new Uint8Array(4),
+      done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
+    done();
+    // how long does a frame take here? Where there is time to spare, the finer trees and shrubs are drawn from further off (nobody sees them change there)
+    if (!Q.has("hold") && !lite) {
+      gauge = 1e9;
+      for (let k = 0; k < 5; k++) {
+        const t = performance.now();
+        draw(1 / 60);
+        done();
+        gauge = Math.min(gauge, performance.now() - t);
+      }
+      further = gauge < 11 ? 2 : gauge < 17 ? 1.4 : 1;
+    }
+    roomy(Number(Q.get("further")) || further);
     style?.resize(size.w, size.h, true);
     frames = 0;
     landed = true;
@@ -844,7 +850,8 @@ function loop(t: number) {
   if (Q.has("w")) return;
   slow = mean > EVERY * 1.13 ? slow + 1 : 0;
   easy = mean < EVERY * 1.03 ? easy + 1 : 0;
-  if (slow > 45 && scale > 0.36) (most = scale * 0.94), (scale = Math.max(0.35, scale * 0.82)), (slow = 0), (mean = EVERY), keep("strata-scale", scale), resize();
+  if (slow > 45 && further > 1) roomy(1), (slow = 0), (mean = EVERY);
+  else if (slow > 45 && scale > 0.36) (most = scale * 0.94), (scale = Math.max(0.35, scale * 0.82)), (slow = 0), (mean = EVERY), keep("strata-scale", scale), resize();
   else if (easy > 300 && scale < most) (scale = Math.min(most, scale * 1.15)), (easy = 0), keep("strata-scale", scale), resize();
 }
 requestAnimationFrame(loop);
@@ -940,7 +947,7 @@ async function test() {
     const x = gl.getExtension("WEBGL_debug_renderer_info"),
       info = renderer.info.render;
     out.device = { graphics: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), textures: [gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)], refused, cores: navigator.hardwareConcurrency ?? 0, dpr: devicePixelRatio, screen: [innerWidth, innerHeight], lite };
-    out.drawn = { size: [size.w, size.h], scale, tris: info.triangles, calls: info.calls, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell.drawn };
+    out.drawn = { size: [size.w, size.h], scale, gauge: s1(gauge), further, tris: info.triangles, calls: info.calls, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell.drawn };
     out.place = { seed: SEED, day: Math.round(day()), look: moment.look.name };
     let saved = false;
     try {

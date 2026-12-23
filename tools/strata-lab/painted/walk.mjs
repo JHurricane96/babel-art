@@ -4,6 +4,7 @@
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
 //           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png, and which it is)
 //   hidden  is what is left out for being behind a hill hidden indeed? As it is against all of it, on foot and going up (--every=700 m, --n=8)
+//   clouds  standing still: does the sky move evenly, a little every frame, or in steps? (--weather=storm,fair)
 //   birds   each habit of theirs, drawn at three moments (--out=PATH), and whether they keep clear of the land
 //   find    stand before the nearest of some kinds of low thing and draw it (--kinds=320-347,300 --back=11 --out=PATH)
 //   light   does the day's light change without a jump? (--from= --to=, metres along the day; --n= frames)
@@ -14,7 +15,7 @@
 //   test    the page's own speed test, as its button does it
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
+//   node walk.mjs way|seams|pops|hidden|clouds|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -241,6 +242,35 @@ try {
     for (const [i, o] of r.entries()) {
       for (const k of ["a", "b"]) if (o[k]) writeFileSync(`${opt("out", "walk")}-hid${i}-${k === "a" ? "as-it-is" : "all"}.png`, Buffer.from(o[k].split(",")[1], "base64"));
       tell(o.big < 0.3, `${o.km.toFixed(2)} km, ${o.up.toFixed(0)} m up${Math.abs(o.v) > 0.3 ? ` and going ${o.v > 0 ? "up" : "down"}` : ""}: ${o.trees[1] - o.trees[0]} of ${o.trees[1]} far things and ${o.land[1] - o.land[0]} of ${o.land[1]} squares of land left out; ${o.px} pixels differ, at most ${(o.big * 100).toFixed(0)}% of any 8 x 8 (at ${o.at.join(", ")})`);
+    }
+    console.log(since());
+  }
+  if (what.includes("clouds")) {
+    // standing still, does the sky move evenly, a little every frame, everywhere in it? (Nothing else is drawn.) Its frames, and the picture's rows of blocks, one by one.
+    for (const weather of opt("weather", "storm,fair").split(",")) {
+      const r = await page.evaluate(async ([weather, n]) => {
+        const P = painted, { land, grass, sky } = P.parts, c = document.getElementById("view"), t = document.createElement("canvas"), B = 12;
+        for (const o of [land.mesh, land.water, grass.group, P.wood().group, P.low().group, ...P.life.flocks.map((f) => f.mesh)]) o.visible = false;
+        P.parts.cam.rotation.x = 0;
+        P.set({ weather, time: 40 });
+        t.width = Math.round(c.width / 2); t.height = Math.round(c.height / 2);
+        const g = t.getContext("2d", { willReadFrequently: true }), shot = () => (g.drawImage(c, 0, 0, t.width, t.height), g.getImageData(0, 0, t.width, Math.round(t.height * 0.55)).data.slice());
+        for (let k = 0; k < 20; k++) P.draw(1 / 30);
+        let was = shot();
+        const W = t.width, H = was.length / 4 / W, cols = Math.floor(W / B), rows = Math.floor(H / B), out = [];
+        for (let k = 0; k < n; k++) {
+          P.draw(1 / 30);
+          const now = shot(), a = new Float32Array(cols * rows);
+          for (let y = 0; y < rows * B; y++) for (let x = 0; x < cols * B; x++) { const j = (y * W + x) * 4; a[Math.floor(y / B) * cols + Math.floor(x / B)] += Math.abs(now[j] - was[j]) + Math.abs(now[j + 1] - was[j + 1]) + Math.abs(now[j + 2] - was[j + 2]); }
+          out.push([...a].map((v) => v / 3 / B / B));
+          was = now;
+        }
+        return { out, sky: sky.visible, storm: P.moment().storm };
+      }, [weather, Number(opt("n", 24))]);
+      // for each block of the sky: its largest change from one frame to the next, against what it changes by on the whole
+      const n = r.out.length, blocks = r.out[0].map((_, b) => { const v = r.out.map((f) => f[b]), mean = v.reduce((x, y) => x + y, 0) / n; return { mean, jump: Math.max(...v) / Math.max(0.05, mean), still: v.filter((x) => x < 0.25 * mean).length / n }; }),
+        moving = blocks.filter((b) => b.mean > 0.05), at = (k) => moving.map((b) => b.jump).sort((x, y) => x - y)[Math.floor((moving.length - 1) * k)] ?? 0, still = moving.reduce((x, b) => x + b.still, 0) / Math.max(1, moving.length);
+      tell(at(0.95) < 3 && still < 0.15, `${weather} (storm ${r.storm.toFixed(1)}): ${moving.length} of ${blocks.length} blocks of the sky move; a block's largest step is ${at(0.5).toFixed(1)} times its mean (95 in 100: ${at(0.95).toFixed(1)}), and it stands still in ${(100 * still).toFixed(0)}% of the frames`);
     }
     console.log(since());
   }
