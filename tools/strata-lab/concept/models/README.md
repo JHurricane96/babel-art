@@ -271,6 +271,20 @@ anything slow and heavy.
 `studio/poses.ts OUT.png bison` draws every clip in strips in Node, and checks what a picture does not show: the same points in every
 pose, no foot off its place or under the ground, near, middle and far one outline, triangles.
 
+### The people of a hamlet (`painted-folk.ts`; the bodies are `people.ts`'s)
+
+In `BEASTS` with the animals, with the same clips, so the card draws them the same way. No faces. They face +x. `front`, `rear` and `top` are of the
+body standing. `raise` ends with them standing up (or sitting straight) and looking. Keep the grass under about 0.3 m where they are: it hides the work.
+
+| name | what | tall | far / middle / near | `graze` is the work | where |
+| --- | --- | --- | --- | --- | --- |
+| `folk-hoe`, `folk-hoe-2` | a man in a straw hat, a woman in a red kerchief; walking, the hoe is over the shoulder | 1.72, 1.62 m | 510 / 2,150 / 10,000 | two strokes of the hoe, drawn toward them | bare or low ground inside field walls, one to three, 3 m or more apart, much the same way round |
+| `folk-pails`, `folk-pails-2` | a yoke across the shoulders and two pails of water | 1.63, 1.75 m | 790 / 2,900 / 11,500 | they stand and shift their weight, the pails swing | between water and a door; the yoke is 1.3 m wide |
+| `folk-sit`, `folk-sit-2` | an old man with both hands on a stick; a woman sorting from a basket at her side into one in her lap | 1.3 m sitting | 550 to 1,160 / 3,030 / 11,200 | the head goes slowly round; a hand goes down to the basket and back | by a door, back to the wall; the stool is theirs. They only sit: every clip but `raise` is the work |
+| `folk-child`, `folk-child-2` | a boy, a smaller girl in a skirt; `run` is a real run, both feet off the ground | 1.16, 1.02 m | 490 / 1,900 / 8,900 | bent over something in the grass, a hand goes out to it now and then | among the houses, two together, one behind the other |
+
+A new one is a list of stances (`Stance` in `people.ts`: hips, bend, feet, where the hands close) and what they hold.
+
 And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangles, detail 2 at most 2,700.
 
 | name | what | its own parameters |
