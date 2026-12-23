@@ -106,3 +106,5 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   `emissive` is light itself, and glows; `water` is for falls (still water is the stage's `water`).
 - Colours are sRGB. The camera looks along -z if you put it at positive z looking at the origin.
 - Anything with a `tag` is counted: the render prints how many pixels of it show.
+- `sand.ts`: dunes along a line with a sharp crest (`ridge`), a great dune with arms (`star`), what the wind draws on them (`drawn`), sand off a crest (`streaming`). `camel.ts`. `ice.ts`: clear ice to see into (`clearIce`), slabs. All in
+  `scenes/dunes.ts` and `scenes/ice.ts`: stills, a view for each idea; draw one with `at.mjs SCENE OUT 1 --view=NAME --w=1920 --h=1080 --final`. `ground.paint` is how a scene draws finer things on its ground than its mesh can hold.
