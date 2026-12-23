@@ -381,6 +381,9 @@ try {
         while (done === undefined) P.step(0), await rest();
         const took = performance.now() - t0;
         for (let k = 0; k < 40; k++) { P.step(1 / 30); if (k % 4 === 0 || P.busy()) await rest(); }
+        // (who lives there may take some seconds more to be made)
+        const lives = () => P.works.all.some((q) => q.site.folk.length) && !P.herds.all.some((q) => q.kind.startsWith("folk"));
+        for (let k = 0; k < 600 && lives(); k++) { P.step(1 / 30); await new Promise((f) => setTimeout(f, 20)); }
         P.set({ time: P.walker().now + 6 }); P.step(1 / 30);
         for (let k = 0; k < 4; k++) P.draw(1 / 30);
         const x = (i % cols) * w, y = Math.floor(i / cols) * h, t = `${names[i]}: ${done}`;

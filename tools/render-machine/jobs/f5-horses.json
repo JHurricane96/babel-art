@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "film", "--seed=20261223", "--show=Wild horses", "--still", "--s=12", "--w=1920", "--h=1080", "--out=out/horses.mp4"], "minutes": 6, "env": {"VISTA_GL": "egl"}}

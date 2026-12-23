@@ -108,7 +108,7 @@ const wood = new Wood(light.casters),
   low = new Wood(undefined, true, !lite),
   life = new Life(),
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
@@ -948,6 +948,8 @@ interface Sight {
 }
 let listed: (() => Promise<void>) | undefined,
   sight: ((w: Sight) => Promise<void>) | undefined,
+  /** The weather before a storm was asked for. */
+  before: string | undefined,
   shows: Sight[] = [];
 if (typeof TRYING !== "undefined" && TRYING) {
   const row = $("new"),
@@ -1001,7 +1003,13 @@ if (typeof TRYING !== "undefined" && TRYING) {
         await go(places.length - 1);
         places.pop();
         here = Math.max(0, places.findIndex((p) => p.at > o.spot.at) - 1);
-        if (w.storm && weather !== "storm") (weather = "storm"), shown(), dress();
+        // (the storm only for the storm, and afterwards the weather as it was)
+        if (w.storm && weather !== "storm") (before = weather), (weather = "storm"), shown(), dress();
+        else if (!w.storm && before) (weather = before), (before = undefined), shown(), dress();
+        // nothing in the way: a lane from us to it, clear of what grows
+        const reach = o.built ? 0.9 * Math.hypot(o.built.way[15][0] - o.spot.x, o.built.way[15][1] - o.spot.z) + 14 : w.bank ? 34 : group ? 44 : 0,
+          lane = Array.from({ length: Math.floor(reach / 5) }, (_, k): [number, number, number] => [o.spot.x + Math.sin(o.spot.az) * (k + 1) * 5, o.spot.z + Math.cos(o.spot.az) * (k + 1) * 5, 3 + 0.22 * (k + 1) * 5]);
+        if (w.kind !== "skystone") wood.clearing(lane), low.clearing(lane);
         if (w.kind === "skystone") aside.pitch = eye.pitch = 0.12;
         if (o.built) await works.add(o.built.way, o.built.s, o.built.seed, time, false, origin, o.built.kind);
         if (!group) return;

@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "film", "--seed=20261224", "--show=Flamingos", "--still", "--s=10", "--w=1920", "--h=1080", "--out=out/flamingos.mp4"], "minutes": 6, "env": {"VISTA_GL": "egl"}}
