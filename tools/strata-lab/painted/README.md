@@ -137,3 +137,17 @@ kilometre off reads as a road over the hill; far trees with thin trunks (acacias
 as the journey does.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.
+
+## Countries (`regions.ts`)
+
+Twelve kinds of country, some 5 km across, each with a shape of land of its own ([plan](../../../docs/strata-countries.md)). `settle` parts a made world into them; `shapeOf` gives the
+land its shape at a point, which `../vista/land.ts` asks for (its `Shaper`; the old Vista has none). A new one: a line in `REGIONS`, a shape, a biome in `engine/strata/biomes.ts`, and its lines in
+`floors.ts`, `lands.ts`, `herds.ts`, `climes.ts` and `sites.ts`. What stands up asks for middles well `inside` its region, or half of it stands in the next. `&land=old`: the land as it was.
+
+| | |
+| --- | --- |
+| `npx tsx painted/landform.ts OUT.png` | the bare shapes, in seconds, no page needed: look at these first |
+| `npx tsx painted/parts.ts 20261223` | which countries a day passes through, and whether its beginning can be walked |
+| `npx tsx painted/ways.ts 20261223` | can the whole day be walked; where it wades, where it is steep |
+| `npx tsx painted/finest.ts 20261223` | where each country shows best, for pictures (`walk.mjs book "--with=&from=0" --at=...`) |
+| `node painted/walk.mjs dull --km=8` | how much of the walk has something alive or built in the picture |
