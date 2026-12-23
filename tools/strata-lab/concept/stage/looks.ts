@@ -361,11 +361,11 @@ function dabs(rings: number) {
   return { n, code: pts.map((p) => `q = texture2D(t, at + A * ${f(p.x)} + B * ${f(p.y)}).rgb; z = vec4(q, dot(q, q)); ${p.w.map((v, e) => (v / sum[e] > 1e-3 ? `m${e} += z * ${f(v / sum[e])};` : "")).join(" ")}`).join("\n") };
 }
 /** Lay the wet paint into a picture before it is painted, behind whatever is nearer than it. */
-function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w: number, h: number, ww: number, hh: number, smear: number) {
+function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w: number, h: number, ww: number, hh: number, smear: number, /** How many points of the whole picture lie across one of this. */ grain = 1) {
   wet.step(x, img, m, ww, hh);
   const o = st.to(w, h);
   st.run(
-    `uniform sampler2D t, dep, wet0, wet1, shift; uniform vec2 nf; uniform float smear, deform; varying vec2 vUv; ${FAR} ${VN3}
+    `uniform sampler2D t, dep, wet0, wet1, shift; uniform vec2 nf; uniform float smear, deform, paperK; varying vec2 vUv; ${FAR} ${VN3}
     void main(){ vec3 c = texture2D(t, vUv).rgb; vec4 p = texture2D(wet0, vUv); float own = texture2D(shift, vUv).w, mine = step(0.7, own),
       // a thing hides the wash behind it; but where it is pulled out of shape its ends run into it
       ends = mine * step(0.001, deform) * smoothstep(0.2, 0.7, (own - 0.72) / 0.28);
@@ -377,11 +377,11 @@ function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w:
         vec3 pig = mix(mix(vec3(0.36, 0.44, 0.80), vec3(0.90, 0.48, 0.55), smoothstep(0.28, 0.42, s)), vec3(0.98, 0.76, 0.42), smoothstep(0.55, 0.7, s)); float y = dot(col, vec3(0.3, 0.6, 0.1));
         // wet paint is brighter than dry: the light comes back through it
         col = min(vec3(1.0), mix(vec3(y), col, 1.25) * (deform > 0.0 ? 1.04 : 1.18) + 0.03); col = mix(col, pig * (0.6 + 0.6 * y), clamp(smear * 0.36 * smoothstep(0.15, 0.8, old), 0.0, 0.8));
-        float paper = vn3(vec3(gl_FragCoord.xy * 0.45, 3.0)) - 0.5; col *= (1.0 - 0.28 * rim) * (1.0 + 0.16 * paper);
+        float paper = vn3(vec3(gl_FragCoord.xy * paperK, 3.0)) - 0.5; col *= (1.0 - 0.28 * rim) * (1.0 + 0.16 * paper);
         c = mix(c, mix(col, c * (0.5 + 1.1 * col), 0.22), k * mix(deform > 0.0 ? 0.72 : 0.52, 0.84, clamp(smear - 1.0, 0.0, 1.0)) * smoothstep(0.0, 0.3, a));
       }
       gl_FragColor = vec4(c, 1.0); }`,
-    { t: img, dep: x.depth, wet0: wet.colour, wet1: wet.more, shift: m.shift, nf: new THREE.Vector2(x.cam.near, x.cam.far), smear, deform: AIR.deform.value, rough: rough() },
+    { t: img, dep: x.depth, wet0: wet.colour, wet1: wet.more, shift: m.shift, nf: new THREE.Vector2(x.cam.near, x.cam.far), smear, deform: AIR.deform.value, paperK: 0.45 * grain, rough: rough() },
     o,
   );
   return o.texture;
@@ -399,9 +399,11 @@ function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet,
     ku = ww / 1600,
     px = V(w, h),
     pw = V(ww, hh),
-    bare = x.W === w ? x.img : shrink(st, x.img, x.W, x.H, w, h).texture,
-    base = wet && m ? washed(x, st, bare, wet, m, w, h, ww, hh, smear) : bare,
-    small = ww === w ? base : shrink(st, base, w, h, ww, hh).texture,
+    // (a scene drawn no larger than the brushwork, or little: what is laid at the full size takes nothing from the scene itself, so it need not be drawn so large)
+    low = x.W < w && x.W >= ww,
+    bare = x.W === w || x.W === ww ? x.img : shrink(st, x.img, x.W, x.H, low ? ww : w, low ? hh : h).texture,
+    base = wet && m ? washed(x, st, bare, wet, m, low ? ww : w, low ? hh : h, ww, hh, smear, low ? w / ww : 1) : bare,
+    small = ww === w || low ? base : shrink(st, base, w, h, ww, hh).texture,
     at = where(x, w, h, m),
     slow = st.to(Math.ceil(ww / 4), Math.ceil(hh / 4), F),
     grain = st.to(ww, hh),

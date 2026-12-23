@@ -23,6 +23,7 @@ import { Horizon } from "./horizon";
 import { Motes } from "./motes";
 import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
+import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
@@ -167,6 +168,8 @@ let dev: Develop | undefined,
   /** (What suited this device last time, if we have been here: looking for it is a stutter each time.) */
   scale = Number(Q.get("scale") ?? kept("strata-scale-3") ?? (lite ? 0.55 : 0.85)),
   size = { w: 0, h: 0 },
+  /** How many times as large as the brushwork the scene is drawn. (For checks: 2 is as it was, all of a wall's 3840.) */
+  over = Number(Q.get("over")) || 1,
   /** The picture is to have another size: at the beginning of a frame, never after it has been drawn. That wipes it, and for a frame there would be nothing. */
   resized = false;
 function resize() {
@@ -189,8 +192,11 @@ function resize() {
   // (0.1 of 255 apart from finer ones at such a size, where drawing it twice is 0.06)
   light.fineAs(fine > 0.8 ? 3072 : fine > 0.42 ? 2048 : 1536);
   // (one painter for good, whatever the size: to make another is to make all its shaders again)
-  if (dev) dev.resize(w, h);
-  else dev = new Develop(w, h, cam);
+  // The scene is drawn as large as the brushwork, which past 1920 across has no finer detail; only the last strokes are laid at the full size (looks.ts, FINE).
+  const k1 = Math.min(1, (FINE * over) / w),
+    [dw, dh] = [Math.round(w * k1), Math.round(h * k1)];
+  if (dev) dev.resize(dw, dh, w, h);
+  else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples")) || 4);
   dev.set(moment.look, floor);
   if (style) style.resize(w, h);
   else style = new Styler("paint", w, h, 0.75, smear);
@@ -289,6 +295,8 @@ const flash = (t: number) => {
 };
 let time = 0,
   frames = 0,
+  /** Do in every frame what else is done in some (to time it). */
+  steadily = false,
   /** We have just been put somewhere else: stand there at once. */
   landed = true;
 /** Stand the camera where we are; it says which way it looks. */
@@ -334,7 +342,7 @@ function draw(dt: number) {
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
   light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400), patient && frames > 3);
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
-  renderer.shadowMap.needsUpdate = !lite || frames % 2 === 0 || frames < 5 || shifted;
+  renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   shifted = false;
   dev!.run(renderer, scene, cam);
   style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
@@ -982,7 +990,7 @@ function loop(t: number) {
 requestAnimationFrame(loop);
 start().catch(fail);
 
-/** How fast is it here, and what takes the time? Half a minute: frames as they come while walking, then the frame without each of its parts. What it finds
+/** How fast is it here, and what takes the time? A minute or so: frames as they come while walking, then the frame without each of its parts, then each of its steps by itself. What it finds
  * is shown, and kept with the page (its database), for whoever works on it: the graphics' name, sizes and times, nothing else. */
 let testing = false;
 async function test() {
@@ -1099,6 +1107,9 @@ async function test() {
       parts[name] = await time();
       on();
     }
+    // and each step of it by itself, done many times over
+    tell("Testing… step by step");
+    out.passes = await stepwise(frame, { times: 16, tries: 2 });
     // a strip of the hills' shadows, and a band of land sent to the card
     done();
     let t = performance.now();
@@ -1128,11 +1139,33 @@ async function test() {
     testedAt = performance.now();
   }
 }
+/** What each step of a frame costs (passes.ts). */
+function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: number }) {
+  const gl = renderer.getContext(),
+    px = new Uint8Array(4),
+    round = (v: number) => Math.round(v * 100) / 100;
+  steadily = true;
+  return passes(renderer, scene, () => draw(1 / 30), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], built: [works.group], land: [land.mesh, land.water], sky: [sky] }, rest, how).then((o) => ({
+    whole: round(o.whole), change: Math.round(o.change * 1000) / 1000, steps: o.steps.map((s) => ({ ...s, ms: round(s.ms) })), sceneWithout: Object.fromEntries(Object.entries(o.sceneWithout).map(([k, v]) => [k, round(v)])),
+  })).finally(() => (steadily = false));
+}
 let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
+/** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
+function tune(o: { over?: number; samples?: number }) {
+  over = o.over ?? over;
+  if (o.samples && dev) dev.main.dispose(), (dev.main.samples = o.samples);
+  size = { w: 0, h: 0 };
+  resize();
+  style?.resize(size.w, size.h, true);
+}
+
 /** For checks, from outside: step it, look at it, time it. */
 (window as any).painted = {
+  tune,
+  /** Do all that a frame needs but draw no picture (to time the processor's part, where there is no card). */
+  quiet: (on: boolean) => ((dev!.quiet = on), (style!.draw = on ? () => "" : Styler.prototype.draw)),
   ready: () => !!dev && $("loading").hidden,
   marks,
   places: () => places.map((p) => ({ ...p, name: BIOMES[p.biome].name })),
@@ -1167,7 +1200,7 @@ press("test", () => void test().catch(fail));
   clime,
   walker,
   about,
-  parts: { light, land, grass, grids, sky, cam },
+  parts: { light, land, grass, grids, sky, cam, dev: () => dev },
   style: () => style,
   horizon,
   /** For a check: draw this moment with nothing left out for being behind a hill (the lists as they were made, but for that). */
@@ -1181,6 +1214,7 @@ press("test", () => void test().catch(fail));
     grids.changes++;
   },
   test,
+  passes: (how?: { times?: number; tries?: number }) => stepwise(() => new Promise((f) => setTimeout(f, 0)), how),
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,
   walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),

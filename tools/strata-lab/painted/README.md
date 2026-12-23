@@ -26,8 +26,9 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `gusts.ts` | the wind round us, worked out once a frame on a map, which every blade and leaf then reads |
 | `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
+| `passes.ts` | what each step of a frame costs (25 or so pictures, drawn one from another), each done many times over: so on any device, for few let a page read the card's own clock. **Test speed** and `walk.mjs passes` use it |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
-| `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version, and which one shows if it does), `hidden` (is what is left out for being behind a hill hidden indeed), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `birds` (each habit at three moments, and clear of the land), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `parts` (what each part of a frame costs), `test` (the page's own speed test), `look` (pictures along the way) |
+| `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version, and which one shows if it does), `hidden` (is what is left out for being behind a hill hidden indeed), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `birds` (each habit at three moments, and clear of the land), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `parts` (what each part of a frame costs), `passes` (what each step of drawing it costs), `same` (does a cheaper way draw the same picture, and flicker no more), `late` (which frames take the processor long, and in what), `test` (the page's own speed test), `look` (pictures along the way) |
 | `limits.mjs` | will every graphics chip take the page's drawing programs? A pixel may read 16 textures (Direct3D, so every browser on Windows); our own machines allow 32 and never complain. Run it after anything that adds a texture; half a minute |
 | `torn.ts` | does a tree tear as one version becomes the next (wood drawn out from limb to limb, a sheet across the crown)? Arithmetic, 20 s; run it when the artist sends new trees |
 | `ford.ts` | does any animal of a herd get into the water, startled every way beside a river? Arithmetic, 4 s; run it after any change to `herd.ts` |
@@ -65,7 +66,7 @@ square of sharp shadows only what stands in it as the sun sees it, wherever its 
 went at once.
 
 **Speed.** The loop holds 30 a second. It draws smaller if a frame takes too long, never tries again what was too much, and remembers on that device what suited it.
-**Test speed** on the page walks for 14 s, then times a frame without each of its parts; it keeps the times, sizes, place, number of cores and the graphics chip's name in the
+**Test speed** on the page walks for 14 s, then times a frame without each of its parts, and each step of it by itself; it keeps the times, sizes, place, number of cores and the graphics chip's name in the
 page's database (`tests`). Every shader is made while the page loads: `warmed` in `main.ts` draws once everything that may come into view, so
 a new thing with its own material has to be added there.
 
@@ -93,6 +94,11 @@ it was 4.
 **Where it has been seen** (2026-12-23): on the owner's phone (Adreno 640) at 18 frames a second, and on their Windows laptop, whose browser used the built-in Intel chip and not its RTX 3060, also
 at 18, without the ground: that read 18 textures. It reads 16 now, which is all there is, and is drawn there (RTX 3060: 30 a second, a frame takes 5 to 16 ms). The page says so when a chip refuses something, and **Test speed** keeps the chip's limits and what it refused. A change for one
 machine goes on a test page of its own first, not on the preview.
+
+**On a wall** the scene is drawn 1920 across, as large as the brushwork, and only the last strokes, the finish and the steadying at the full size: the brushes made a scene of 3840 that small
+before their first stroke. `over` in `main.ts` says how many times as large it is (`&over=2`: as it was). On an NVIDIA L4 at 3840x2160 (2026-12-23) the steps of a frame in the wood take 7.9 ms together where
+they took 15.4 (9.6 with 1.25, 11.0 with 1.5); of 25 s of walking half the frames 8.5 ms where they took 14.1. The picture differs by 0.4 to 1.1 of 255 (`walk.mjs same`; to move the camera half a point: 0.3 to 0.7); under a
+magnifying glass the edge of a hill is a point rougher.
 
 **On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change
 versions, grass thins out and shadows are drawn by that. What stands low keeps its distances: its far versions are too plain to come nearer. Choosing the trees, looking for what hills hide and the
