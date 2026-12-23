@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/painted/walk.mjs", "herds", "--seed=20261223", "--w=960", "--h=540", "--at=2,6.5,12,20,28,36", "--out=out/herds3.jpg"], "minutes": 4, "env": {"VISTA_GL": "egl"}}

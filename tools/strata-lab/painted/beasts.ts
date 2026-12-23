@@ -2,7 +2,7 @@
 // which clip it is in, and may be on its way from one into another. (After ../concept/stage/beasts.ts, whose numbers are written into its shader: here they are told to it, so
 // that all kinds share one, and one can come while we walk without a stop.)
 import * as THREE from "three";
-import { BEASTS, CLIPS } from "../concept/models/painted-beasts";
+import { CLIPS } from "../concept/models/painted-beasts";
 import { APART, PULLED, flowing } from "../concept/stage/flow";
 import { lit } from "./air";
 import type { Moment } from "./herd";
@@ -17,10 +17,9 @@ export class Cast {
         const x = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, W, d.length / 4 / W, THREE.RGBAFormat, t);
         x.needsUpdate = true;
         return x;
-      },
-      b = BEASTS[of.kind];
+      };
     this.tex = [make(of.p, THREE.HalfFloatType), make(of.f, THREE.UnsignedByteType)];
-    this.form = new THREE.Vector4(b.front, b.rear, b.middle, b.head);
+    this.form = new THREE.Vector4(...of.form);
   }
 }
 const PER = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4, fade: 1 },
