@@ -29,7 +29,7 @@ const m = (o: Partial<Mote>): Mote => ({ many: 1, size: 0.03, long: 1, fall: 0, 
   DOWN = m({ many: 0.16, size: 0.034, fall: 0.05, blown: 0.55, wander: 1.1, c: [1, 0.97, 0.86], solid: 0.85, high: 7 }),
   POLLEN = m({ many: 0.3, size: 0.018, fall: 0, blown: 0.25, wander: 0.9, c: [1, 0.86, 0.45], glow: 0.35, solid: 0.7, high: 9 }),
   FLIES = m({ many: 0.22, size: 0.034, fall: 0, blown: 0.05, wander: 1.7, c: [0.95, 1, 0.35], glow: 5, solid: 1, high: 3.6 }),
-  RAIN = m({ many: 1, size: 0.011, long: 46, fall: 13, blown: 2.2, wander: 0, c: [0.62, 0.7, 0.8], solid: 0.3 });
+  RAIN = m({ many: 1, size: 0.016, long: 34, fall: 12, blown: 2.2, wander: 0, c: [0.7, 0.78, 0.88], solid: 0.5 });
 /** What there is in a country at an hour. `storm`: 0 to 1. */
 function airOf(biome: number, hour: number, storm: number): Mote {
   const b = BIOMES[biome];

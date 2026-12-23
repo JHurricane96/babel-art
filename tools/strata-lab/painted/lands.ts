@@ -1,7 +1,7 @@
 // What grows and stands in particular countries (../concept/models/painted-lands.ts: cacti, hoodoos, arches, termite mounds, bamboo, mangroves, kapoks...): which where, how
 // thick, how tall. What stands tall goes with the trees and is seen from far off, the rest with what lies low. Placed on cells of the world, so that every laying finds the same.
 import { BIOMES } from "../../../engine/strata/biomes";
-import { type GridSpec, KIND, hash2, vnoise } from "../vista/common";
+import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia"];
@@ -57,11 +57,17 @@ const RULES: Record<string, Rule[]> = {
 };
 const byBiome = BIOMES.map((b) => RULES[b.name] ?? []);
 for (const k of Object.keys(RULES)) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
+/** Trees that have turned are numbered 50 on from their kind. */
+export const AUTUMN = 50;
+/** Where they turn, and how much of the wood has: whole stands of it, not one here and one there. */
+const TURNED: Record<string, number> = { "Oak and maple woods": 0.8, "Birch and aspen groves": 0.85, "River bottomland": 0.4, "Prairie": 0.7, "Larch ridge": 0.95, "Birch and alder valley": 0.55, "Riverside poplars": 0.75, "Oak and beech woods": 0.22, "Treeline": 0.5, "Pine and lichen woodland": 0.5, "Bog": 0.6, "Bracken and bluebell glades": 0.3 },
+  TURNS = new Set(TREE_KINDS.flatMap((t, i) => (t.turns ? [i] : [])));
 /** A tree of the world's that is another kind where it stands: the map has bamboo and mangroves, drawn till now as what came nearest. */
 export function native(biome: number, kind: number, x: number, z: number): { kind: number; h?: [number, number] } {
   const n = BIOMES[biome]?.name;
   if (n === "Bamboo thickets" && hash2(Math.floor(x), Math.floor(z), 341) < 0.85) return { kind: kindOf("bamboo"), h: [6, 12] };
   if (n === "Mangroves") return { kind: kindOf("mangrove"), h: [4, 9] };
+  if (TURNS.has(kind) && 0.75 * vnoise(x / 95, z / 95, 347) + 0.25 * vnoise(x / 21, z / 21, 349) > 0.74 - 0.5 * (TURNED[n] ?? -1)) return { kind: kind + AUTUMN };
   return { kind };
 }
 

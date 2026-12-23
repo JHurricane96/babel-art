@@ -11,7 +11,7 @@ import { Pass, lit } from "./air";
 import { HEADED, LAND, READ, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
 import { GUSTS, NEARBY } from "./gusts";
-import { isStiff } from "./lands";
+import { AUTUMN, isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
 import type { Grown } from "./trees";
 
@@ -159,7 +159,7 @@ class Leaves {
     for (const [o, i] of near.entries()) {
       const kind = T[i + 4],
         tone = this.tone.get(kind);
-      if (!tone || KEEPS.has(TREE_KINDS[kind].name)) continue;
+      if (!tone || KEEPS.has(TREE_KINDS[kind % AUTUMN].name)) continue;
       const c = Math.floor(T[i]),
         r = Math.floor(T[i + 2]),
         h = T[i + 3] * (0.62 + 0.3 * hash2(c, r, 9));
