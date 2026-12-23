@@ -20,7 +20,7 @@ const BROKEN = `void broken(vec3 q, float pull){ if (deform <= 0.0 || smear <= 0
 /** The materials of a thing that flows. `pose` is the inside of a shader function that sets p (where a point is, in
  * the world), n (which way it faces) and a (where it would be if nothing had moved it: the paint's grain keeps to
  * that); it is given T, the time, and `was`, whether that is the last frame's. `tint` sets vColor (linear). */
-export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: string; tint?: string; leafy?: string; glow?: number; shadow?: boolean; /** How much of its colour it leaves behind it when it is painted wet (looks.ts, `Wet`; 0). */ smear?: number; /** It is pulled out of shape by its speed (`wetK` says how far each point is). */ pulls?: boolean; /** How the sun is put on it, for a page with a sun of its own (the stage's). */ lit?: typeof stageLit; uniforms?: Record<string, THREE.IUniform> }) {
+export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: string; tint?: string; leafy?: string; glow?: number; shadow?: boolean; /** Without the dark that lies in corners (as leaves are). */ open?: boolean; /** How much of its colour it leaves behind it when it is painted wet (looks.ts, `Wet`; 0). */ smear?: number; /** It is pulled out of shape by its speed (`wetK` says how far each point is). */ pulls?: boolean; /** How the sun is put on it, for a page with a sun of its own (the stage's). */ lit?: typeof stageLit; uniforms?: Record<string, THREE.IUniform> }) {
   const u = { ...AIR, ...o.uniforms },
     lit = o.lit ?? stageLit,
     decl = `${GUST}\n${o.decl ?? ""}\nvoid pose(bool was, out vec3 p, out vec3 n, out vec3 a) { float T = was ? wasT : windT; p = vec3(0.0); n = vec3(0.0, 1.0, 0.0); a = p; ${o.pose} }\n`,
@@ -58,7 +58,7 @@ export function flowing(g: THREE.BufferGeometry, o: { decl?: string; pose: strin
   mesh.castShadow = o.shadow !== false;
   mesh.receiveShadow = !o.glow;
   mesh.customDepthMaterial = put(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), false);
-  mesh.userData.facing = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${decl} varying vec3 vn; void main(){ vec3 p, n, a; pose(false, p, n, a); vn = n; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: `varying vec3 vn; void main(){ gl_FragColor = vec4(normalize(vn) * 0.5 + 0.5, ${o.leafy ? "0.0" : "1.0"}); }` });
+  mesh.userData.facing = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u, vertexShader: `${decl} varying vec3 vn; void main(){ vec3 p, n, a; pose(false, p, n, a); vn = n; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: `varying vec3 vn; void main(){ gl_FragColor = vec4(normalize(vn) * 0.5 + 0.5, ${o.leafy || o.open ? "0.0" : "1.0"}); }` });
   mesh.userData.moves = moves(decl + "void at(bool was, out vec3 p, out vec3 a){ vec3 n; pose(was, p, n, a); }", u, o.smear, o.pulls);
   return mesh;
 }
@@ -86,7 +86,7 @@ export const APART = 0.06;
  * trailing side. So a flank draws out in streaks, a leg bends into the arc it is swinging through, and the whole is longer
  * and leaner. Most when it is stretched out in its stride, least as it gathers; less in slow motion.
  * The scene writes \`body(t, v, m)\`: point and normal in its own frame, \`t\` steps of APART ago. */
-export const PULLED = (o: { front: number; back: number; mid: number; /** Where its head begins: that keeps its shape. */ head: number; far: string }) => `
+export const PULLED = (o: { front: number; back: number; mid: number; /** Where its head begins: that keeps its shape. */ head: number; far: string; /** From what speed on it leaves a trail, and at what speed a full one (m/s; without it, always a full one). */ wet?: [number, number] }) => `
   vec4 along3(float t){ return s0 * (0.5 * (1.0 - t) * (2.0 - t)) + s1 * (t * (2.0 - t)) + s2 * (0.5 * t * (t - 1.0)); }
   void stand(float t, float size, out vec3 p, out vec3 n){ vec3 v, m; body(t, v, m); vec4 q = normalize(mix(q0, q2, 0.5 * t)); p = along3(t).xyz + turned(q, v * size); n = turned(q, m); }
   void pulled(bool was, float size, vec3 rest, float who, vec2 hair, out vec3 p, out vec3 n){
@@ -101,7 +101,7 @@ export const PULLED = (o: { front: number; back: number; mid: number; /** Where 
       float k = 0.34 * long1 + 0.5 * low + trail * (0.1 + 0.9 * streak * streak) * mix(1.0, 0.42, limb) * (1.0 - 0.85 * head) - 0.1 * lead * (1.0 - limb) * (1.0 - head);
       if (hair.x > 0.0) k = 0.34 * long1 + 0.6 * hair.x * (0.35 + 1.2 * s); if (hair.y < 0.0) k = -0.55 * hair.y * hair.y;
       // (hair and tails keep most of themselves, or they are gone; in slow motion there is less of all of it)
-      wetK = smoothstep(0.12, 0.62, k) * (hair.x > 0.0 ? 0.62 : 1.0) * sqrt(clamp(pace, 0.0, 1.0));
+      wetK = smoothstep(0.12, 0.62, k) * (hair.x > 0.0 ? 0.62 : 1.0) * sqrt(clamp(pace, 0.0, 1.0))${o.wet ? ` * clamp((length(along3(0.0).xyz - along3(2.0).xyz) / ${(2 * 0.06).toFixed(2)} - ${o.wet[0].toFixed(2)}) / ${(o.wet[1] - o.wet[0]).toFixed(2)}, 0.0, 1.0)` : ""};
       float L = deform * 0.075 * sqrt(clamp(pace, 0.0, 1.0)) * (${o.far}) / ${APART.toFixed(3)};
       vec3 there; stand(t + clamp(k * L, -0.4, 2.6), size, there, m); p = there;
       // what it gains in length it loses in depth
@@ -413,6 +413,35 @@ export function lightning(o: { from: V3; to: V3; wide: number; seed: number; on:
       m.color.setRGB(9 * k, 10 * k, 14 * k);
     },
   };
+}
+
+/** Dust that something heavy knocks out of the ground: a low ring of it that spreads, thickest the way it is thrown (`go`, m/s), and is soon gone. `hard`: 0 to 1. From the moment alone. */
+export function knocks(o: { hits: { at: V3; t: number; go: [number, number]; hard: number }[]; colour: string; size?: number; strength?: number; life?: number }): Live {
+  const N = 9, life = o.life ?? 1.0, most = 400, g = new THREE.InstancedBufferGeometry(), own = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage), look = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(THREE.DynamicDrawUsage), R = rng(41), puffs = o.hits.flatMap((h) => Array.from({ length: N }, () => { const a = R() * 6.283, v = (0.5 + 1.3 * R()) * h.hard; return { h, x: Math.cos(a) * v + h.go[0] * (0.25 + 0.6 * R()), z: Math.sin(a) * v + h.go[1] * (0.25 + 0.6 * R()), up: 0.25 + 0.9 * R() * h.hard, r: R(), late: 0.03 * R() }; }));
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute("puff", own);
+  g.setAttribute("look", look);
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...AIR, c: { value: lin(o.colour) } },
+    vertexShader: `attribute vec4 puff; attribute vec2 look; varying vec2 q; varying vec2 l; void main(){ q = position.xy; l = look; vec4 v = viewMatrix * vec4(puff.xyz, 1.0); v.xy += position.xy * puff.w; gl_Position = projectionMatrix * v; }`,
+    fragmentShader: `varying vec2 q, l; uniform vec3 c; ${GUST} void main(){ float n = vn3(vec3(q * 1.5 + l.y * 31.0, l.y * 17.0)); float a = smoothstep(1.0, 0.1, length(q) + 0.8 * (n - 0.35)) * l.x; if (a < 0.004) discard; gl_FragColor = vec4(c * (0.8 + 0.3 * q.y + 0.35 * (n - 0.5)), a); }` }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  return { meshes: [mesh], tick(t) {
+    let k = 0;
+    const [bx, bz] = AIR.blow.value.toArray();
+    for (const p of puffs) {
+      const a = t - p.h.t - p.late, u = a / (life * (0.6 + 0.6 * p.r));
+      if (a <= 0 || u >= 1 || k >= most) continue;
+      // (thrown out fast, and stopped by the air at once)
+      const far = 0.24 * (1 - Math.exp(-a / 0.24)), drift = 0.9 * a * a;
+      (own.array as Float32Array).set([p.h.at[0] + p.x * far * 1.6 + bx * drift, p.h.at[1] + 0.05 + p.up * far * 1.5 + 0.12 * a, p.h.at[2] + p.z * far * 1.6 + bz * drift, (o.size ?? 0.3) * (0.35 + 1.15 * Math.sqrt(u)) * (0.65 + 0.6 * p.r) * (0.6 + 0.4 * p.h.hard)], k * 4);
+      (look.array as Float32Array).set([(o.strength ?? 0.5) * p.h.hard * Math.min(1, a / 0.04) * (1 - u) ** 1.5, p.r], k++ * 2);
+    }
+    g.instanceCount = k;
+    mesh.visible = k > 0;
+    own.needsUpdate = look.needsUpdate = true;
+  } };
 }
 
 /** Dust and chaff thrown up behind a herd: soft puffs that swell, rise and go off on the wind. Nothing is
