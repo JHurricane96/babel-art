@@ -5,7 +5,7 @@ as the work. Detail lives elsewhere: open defects in
 [`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
 [`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
 
-_Updated 2026-12-22._
+_Updated 2026-12-23._
 
 ## The idea
 
@@ -66,12 +66,16 @@ what moves, like watercolour and a little surreal, and chose: what runs is pulle
 ([numbers](strata-concept-art.md)). Films are made on a machine with a graphics card in the owner's Google Cloud
 ([how](../tools/render-machine/README.md)).
 
+**Since 2026-12-23: [twelve countries](strata-countries.md)** in place of 65 biomes, each with a shape of land, a ground, a light and living things
+of its own (dunes, red rock towers, rice terraces, fire land...), after the owner found the page nothing but grass and trees and its biomes hard to
+tell apart. Built, on the test page, waiting for the owner's word. Next: something always going on, then a big moment for each country.
+
 **Now: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page. The owner said yes to
 stage 1 (2026-12-22). It is up, and so is half of stage 2: the page now walks the day's way without a loading stop. The artist has
 turned from sprites to 3D models ([models](../tools/strata-lab/concept/models/README.md)): 22 kinds of tree, 28 of shrub, the rocks
 (the owner: "plants and rocks seem fine"), flowers, reeds and dead wood are on the page. Ten grazing animals walk, run, graze and look
-up; the owner has passed bison, gazelle, wildebeest and zebra ("look fine"), and pronghorn, red deer, caribou, ibex and camel wait on
-the owner's eye. Herds that put them on the page are being made. Concept art has a session of its own since 2026-12-22
+up; the owner has passed bison, gazelle, wildebeest and zebra ("look fine"). Since the night of 2026-12-23 all ten live in herds on the test page, with foxes,
+hares, boar, travellers, hamlets for every climate and the artist's things of particular countries (cacti to seracs, ground cover from spinifex to lotus), large animals and wading birds, wild horses, windmills and water mills, each country with a light and a ground of its own: the owner picks what stays. Trees near by have finer leaves, and a close version for the few one walks right by (made by the artist; not on the page yet). A session of its own looks after speed. Concept art has a session of its own since 2026-12-22
 ([its brief](../tools/strata-lab/concept/HANDOVER.md)). The [render machine](../tools/render-machine/README.md)
 has one too since 2026-12-23: a card that is there when it is wanted is what testing waits for. Sprite work is parked,
 and most of the engine items below go away with the sprites; the ones about the land and the camera carry over.
@@ -101,6 +105,7 @@ and most of the engine items below go away with the sprites; the ones about the 
    until reloaded; nothing recovers a lost GPU context; never run for a whole day.
 6. **Speed on the mini PC**: never measured (not bought yet). The concept street is timed on a cloud graphics card,
    with what to optimize ([numbers](strata-concept-art.md)): ink and painted both run at 45 to 67 frames a second on four screens there.
+   On a phone the painted page must show what a wall shows (the owner's rule), so there only what cannot be seen at its size is left out: about half its triangles, so far; to be timed on the owner's phone.
 7. **Smaller**: the last frame held 2 to 3 s after a seek.
 
 ## From the original vision, not decided

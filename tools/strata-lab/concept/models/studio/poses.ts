@@ -45,14 +45,15 @@ for (const name of names) {
       if (short > 0.012 * b.middle) fault(`${name} ${c}: a foot that should be down is ${(short * 100).toFixed(1)} cm off its place`);
       if (low < -0.035 * b.middle - 0.01) fault(`${name} ${c}: ${(-low * 100).toFixed(1)} cm under the ground`);
     }
-    if (tris[detail] > beastBudget[detail]) fault(`${name}: ${tris[detail]} triangles, over ${beastBudget[detail]}`);
+    const most = (b.budget ?? beastBudget)[detail];
+    if (tris[detail] > most) fault(`${name}: ${tris[detail]} triangles, over ${most}`);
   }
   // how much of each outline is within a fiftieth of the other's, from three sides
   const share = [1, 0].map((d) => {
     let ok = 0,
       all = 0;
     for (const turn of [0, 0.7, 1.5]) {
-      const [a, z] = [d + 1, d].map((q) => shot([b.pose("walk", 0.1, q).mesh], 200, 160, 130 / (b.front - b.rear), turn, SUN).z.map((v) => (v > -1e8 ? 1 : 0))),
+      const [a, z] = [d + 1, d].map((q) => shot([b.pose("walk", 0.1, q).mesh], 200, 160, Math.min(130 / (b.front - b.rear), 145 / b.top), turn, SUN).z.map((v) => (v > -1e8 ? 1 : 0))),
         near = (m: Float32Array, i: number) => {
           for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (m[i + y * 200 + x]) return 1;
           return 0;
@@ -72,8 +73,8 @@ if (out) {
     img = new Uint8Array(W * H * 3);
   names.forEach((name, ni) => {
     const b = BEASTS[name],
-      long = b.front - b.rear,
-      ppm = (PX * 0.8) / long;
+      long = 2 * Math.max(b.front, -b.rear) + 0.1 * b.top,
+      ppm = Math.min((PX * 0.8) / long, (CH * 0.88) / b.top);
     for (let r = 0; r < rows; r++)
       for (let c = 0; c < COLS; c++) {
         const clip = (only || (["walk", "run", "graze", "raise"] as const)[r]) as ClipName,

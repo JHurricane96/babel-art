@@ -361,11 +361,11 @@ function dabs(rings: number) {
   return { n, code: pts.map((p) => `q = texture2D(t, at + A * ${f(p.x)} + B * ${f(p.y)}).rgb; z = vec4(q, dot(q, q)); ${p.w.map((v, e) => (v / sum[e] > 1e-3 ? `m${e} += z * ${f(v / sum[e])};` : "")).join(" ")}`).join("\n") };
 }
 /** Lay the wet paint into a picture before it is painted, behind whatever is nearer than it. */
-function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w: number, h: number, ww: number, hh: number, smear: number) {
+function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w: number, h: number, ww: number, hh: number, smear: number, /** How many points of the whole picture lie across one of this. */ grain = 1) {
   wet.step(x, img, m, ww, hh);
   const o = st.to(w, h);
   st.run(
-    `uniform sampler2D t, dep, wet0, wet1, shift; uniform vec2 nf; uniform float smear, deform; varying vec2 vUv; ${FAR} ${VN3}
+    `uniform sampler2D t, dep, wet0, wet1, shift; uniform vec2 nf; uniform float smear, deform, paperK; varying vec2 vUv; ${FAR} ${VN3}
     void main(){ vec3 c = texture2D(t, vUv).rgb; vec4 p = texture2D(wet0, vUv); float own = texture2D(shift, vUv).w, mine = step(0.7, own),
       // a thing hides the wash behind it; but where it is pulled out of shape its ends run into it
       ends = mine * step(0.001, deform) * smoothstep(0.2, 0.7, (own - 0.72) / 0.28);
@@ -377,11 +377,11 @@ function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w:
         vec3 pig = mix(mix(vec3(0.36, 0.44, 0.80), vec3(0.90, 0.48, 0.55), smoothstep(0.28, 0.42, s)), vec3(0.98, 0.76, 0.42), smoothstep(0.55, 0.7, s)); float y = dot(col, vec3(0.3, 0.6, 0.1));
         // wet paint is brighter than dry: the light comes back through it
         col = min(vec3(1.0), mix(vec3(y), col, 1.25) * (deform > 0.0 ? 1.04 : 1.18) + 0.03); col = mix(col, pig * (0.6 + 0.6 * y), clamp(smear * 0.36 * smoothstep(0.15, 0.8, old), 0.0, 0.8));
-        float paper = vn3(vec3(gl_FragCoord.xy * 0.45, 3.0)) - 0.5; col *= (1.0 - 0.28 * rim) * (1.0 + 0.16 * paper);
+        float paper = vn3(vec3(gl_FragCoord.xy * paperK, 3.0)) - 0.5; col *= (1.0 - 0.28 * rim) * (1.0 + 0.16 * paper);
         c = mix(c, mix(col, c * (0.5 + 1.1 * col), 0.22), k * mix(deform > 0.0 ? 0.72 : 0.52, 0.84, clamp(smear - 1.0, 0.0, 1.0)) * smoothstep(0.0, 0.3, a));
       }
       gl_FragColor = vec4(c, 1.0); }`,
-    { t: img, dep: x.depth, wet0: wet.colour, wet1: wet.more, shift: m.shift, nf: new THREE.Vector2(x.cam.near, x.cam.far), smear, deform: AIR.deform.value, rough: rough() },
+    { t: img, dep: x.depth, wet0: wet.colour, wet1: wet.more, shift: m.shift, nf: new THREE.Vector2(x.cam.near, x.cam.far), smear, deform: AIR.deform.value, paperK: 0.45 * grain, rough: rough() },
     o,
   );
   return o.texture;
@@ -389,7 +389,7 @@ function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w:
 /** Brushwork. All its sizes are parts of the picture's width, so past `FINE` pixels across only the last strokes
  * are laid at the full size: the ways the forms run, the first patches and the bristles have no finer detail. */
 export const FINE = 1920;
-function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet, smear = 0) {
+function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet, smear = 0, /** No marks in the sky along the edge of what stands before it. */ clear = false) {
   const V = (w: number, h: number) => new THREE.Vector2(1 / w, 1 / h),
     F = THREE.HalfFloatType,
     s = Math.min(1, FINE / w),
@@ -399,9 +399,11 @@ function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet,
     ku = ww / 1600,
     px = V(w, h),
     pw = V(ww, hh),
-    bare = x.W === w ? x.img : shrink(st, x.img, x.W, x.H, w, h).texture,
-    base = wet && m ? washed(x, st, bare, wet, m, w, h, ww, hh, smear) : bare,
-    small = ww === w ? base : shrink(st, base, w, h, ww, hh).texture,
+    // (a scene drawn no larger than the brushwork, or little: what is laid at the full size takes nothing from the scene itself, so it need not be drawn so large)
+    low = x.W < w && x.W >= ww,
+    bare = x.W === w || x.W === ww ? x.img : shrink(st, x.img, x.W, x.H, low ? ww : w, low ? hh : h).texture,
+    base = wet && m ? washed(x, st, bare, wet, m, low ? ww : w, low ? hh : h, ww, hh, smear, low ? w / ww : 1) : bare,
+    small = ww === w || low ? base : shrink(st, base, w, h, ww, hh).texture,
     at = where(x, w, h, m),
     slow = st.to(Math.ceil(ww / 4), Math.ceil(hh / 4), F),
     grain = st.to(ww, hh),
@@ -458,15 +460,19 @@ function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet,
     hair,
   );
   st.run(
-    `uniform sampler2D t, hair, ten, slow; uniform vec2 e; varying vec2 vUv; ${DIR}
-    void main(){ vec4 run = way(vUv), g = texture2D(slow, vUv); float bite = smoothstep(0.00002, 0.0009, run.w) * (0.4 + 0.6 * run.z); vec3 c = texture2D(t, vUv).rgb; float a = texture2D(hair, vUv).r, dx = texture2D(hair, vUv + vec2(e.x, 0.0)).r - texture2D(hair, vUv - vec2(e.x, 0.0)).r, dy = texture2D(hair, vUv + vec2(0.0, e.y)).r - texture2D(hair, vUv - vec2(0.0, e.y)).r;
+    `uniform sampler2D t, hair, ten, slow, dep; uniform vec2 e; uniform float clear; varying vec2 vUv; ${DIR}
+    void main(){ vec4 run = way(vUv), g = texture2D(slow, vUv); float bite = smoothstep(0.00002, 0.0009, run.w) * (0.4 + 0.6 * run.z);
+      // the forms are known only roughly, some way round them: so the sky by a ridge or a crown took their edge for its own, and marks ran along it like an echo. There it is as
+      // rough as the sky a little further from them is (and between two of them, not at all)
+      if (clear > 0.5 && bite > 0.0 && texture2D(dep, vUv).r >= 1.0) { vec2 o = e * vec2(-run.y, run.x); float l = 0.0, r = 0.0; for (float i = 2.0; i < 16.0; i += 3.0) { l = max(l, step(texture2D(dep, vUv + o * i).r, 0.9999999)); r = max(r, step(texture2D(dep, vUv - o * i).r, 0.9999999)); }
+        if (l + r > 1.5) bite = 0.0; else if (l + r > 0.5) { vec4 off = way(vUv + o * 17.0 * (r - l)); bite = min(bite, smoothstep(0.00002, 0.0009, off.w) * (0.4 + 0.6 * off.z)); } } vec3 c = texture2D(t, vUv).rgb; float a = texture2D(hair, vUv).r, dx = texture2D(hair, vUv + vec2(e.x, 0.0)).r - texture2D(hair, vUv - vec2(e.x, 0.0)).r, dy = texture2D(hair, vUv + vec2(0.0, e.y)).r - texture2D(hair, vUv - vec2(0.0, e.y)).r;
       // a patch's edge is drawn in to one clean step (never past the colours on either side of it)
       vec2 o = e * 1.2 * vec2(-run.y, run.x); vec3 l = texture2D(t, vUv + o).rgb, r = texture2D(t, vUv - o).rgb; c = clamp(c + 0.8 * run.z * (2.0 * c - l - r), min(c, min(l, r)), max(c, max(l, r)));
       float y = dot(c, vec3(0.3, 0.6, 0.1));
       c *= 1.0 + bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx)) + (1.0 - bite) * 0.05 * (g.a - 0.5);
       c += vec3(0.056, 0.0, -0.056) * (g.b - 0.5) * smoothstep(0.0, 0.3, y);
       gl_FragColor = vec4(mix(vec3(y), c, 1.08), 1.0); }`,
-    { t: done.texture, hair: hair.texture, ten: ten.texture, slow: slow.texture, e: pw.clone().multiplyScalar(ku) },
+    { t: done.texture, hair: hair.texture, ten: ten.texture, slow: slow.texture, e: pw.clone().multiplyScalar(ku), dep: x.depth, clear: clear ? 1 : 0 },
     out,
   );
   return out;
@@ -601,6 +607,8 @@ export class Styler {
   private wet?: Wet;
   /** As drawn, and after steadying. */
   flicker: [number, number] = [0, 0];
+  /** Painted: the sky by an edge gets no marks along it (off: as the films were made). */
+  clear = false;
   constructor(
     public look: Look,
     public w: number,
@@ -644,7 +652,7 @@ export class Styler {
       if (look === "pixel") return pixel(x, st, w, h);
       const fine = Math.min(1, FINE / w),
         m = look === "clean" && this.steady === undefined ? undefined : this.mover.draw(x, Math.round(w * fine), Math.round(h * fine));
-      let t = look === "ink" ? ink(x, st, w, h, m) : look === "paint" ? paint(x, st, w, h, m, this.wet, this.smear) : shrink(st, x.img, x.W, x.H, w, h);
+      let t = look === "ink" ? ink(x, st, w, h, m) : look === "paint" ? paint(x, st, w, h, m, this.wet, this.smear, this.clear) : shrink(st, x.img, x.W, x.H, w, h);
       if (this.steady !== undefined) t = this.settle(x, st, t, flicker, m);
       st.run("uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }", { t: t.texture }, null);
       return png ? x.renderer.domElement.toDataURL("image/png") : "";

@@ -74,6 +74,7 @@ Its own identity can write to its one bucket and nothing else.
 - `start.mjs PROJECT ZONE` turns it on, asking every minute until a card is free. Run it in the background, with the jobs
   already pushed. While more work is coming, leave the machine on: off, its card is gone, and idle it costs 36 cents before it
   turns itself off.
+- The branches take turns, a job each. An upload that fails is tried four times.
 - Results, in the bucket: `NAME/log.txt` (every 20 s), then the files, then `NAME/done.json` with their names;
   `machine.log` is the machine's own setup and the minutes used this month.
 - Films: 30 s for 10 s at 1080p, 14 of them to start and build the scene. Stills gain little (10 s against 8 to 28 s in the

@@ -30,7 +30,7 @@ const BUDGET: Record<string, number[]> = {
 export const groundBudget = (name: string) => BUDGET[name];
 
 /** Sets a plant's strokes down: how high it stands says how far the wind moves them and how much sky they see. */
-function strokes(H: number) {
+export function strokes(H: number) {
   const m = new Mesh("foliage"),
     v = (p: V3, c: V3, n: V3) => m.v(p, c, n, 0.85 * clamp(p[1] / H) ** 1.3, 0.35 + 0.65 * clamp(p[1] / H));
   return {
@@ -60,7 +60,7 @@ function strokes(H: number) {
     },
   };
 }
-const across = (d: V3, az: number): V3 => (Math.abs(d[1]) > 0.97 ? azel(az + Math.PI / 2, 0) : norm(cross(UP, d)));
+export const across = (d: V3, az: number): V3 => (Math.abs(d[1]) > 0.97 ? azel(az + Math.PI / 2, 0) : norm(cross(UP, d)));
 
 // ------------------------------------------------------------ the waterside
 
@@ -311,7 +311,7 @@ const flower =
     return s.m.done();
   };
 /** `n` petals from `c`: each a triangle, wide at its rim, laid open by `up` (0 flat, 1 a cup). */
-function petals(s: ReturnType<typeof strokes>, c: V3, dir: V3, r: number, n: number, up: number, wide: number, ca: V3, cb: V3, turn: number) {
+export function petals(s: ReturnType<typeof strokes>, c: V3, dir: V3, r: number, n: number, up: number, wide: number, ca: V3, cb: V3, turn: number) {
   const x = across(dir, turn),
     z = norm(cross(dir, x));
   for (let i = 0; i < n; i++) {

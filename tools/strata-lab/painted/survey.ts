@@ -2,7 +2,9 @@
 // staged in it. (concept/views.ts counts a day's; the page finds the places it shows.) World metres: x east, z north; an
 // azimuth is radians from north toward east.
 import { KIND } from "../vista/common";
+import { ZONE, BIOMES } from "../../../engine/strata/biomes";
 import { G, biomeAt, ground, groundKind } from "../vista/land";
+import { regionOf } from "./regions";
 
 export const RAYS = 36,
   /** Rays in a view: 70 degrees. */
@@ -92,6 +94,65 @@ export interface Spot {
   staged: boolean;
   biome: number;
   score: number;
+}
+/** Where to begin. The world's journey is some 250 km and a day walks 40: the 40 that pass through the most kinds of country, none of them for too long. (From its beginning,
+ * as it was, a day might see little but one climate's scrub.) Metres along the journey. */
+export function begin(point: (s: number) => [number, number], total: number, day: number, step = 500): number {
+  const b: number[] = [];
+  const lake: number[] = [];
+  for (let s = 0; s <= total; s += step) {
+    const [x, z] = point(s);
+    b.push(biomeAt(x, z));
+    // (is there water to go along near by?)
+    let wet = 0;
+    for (let k = 0; k < 12 && !wet; k++) {
+      const h = ground(x + Math.cos(k * 1.047) * (k < 6 ? 180 : 360), z + Math.sin(k * 1.047) * (k < 6 ? 180 : 360));
+      if (G.level > h + 0.6) wet = 1;
+    }
+    lake.push(wet);
+  }
+  const w = Math.round(day / step),
+    // (ice has little to look at; what has trees, flowers or herds more)
+    dear = (k: number) => (BIOMES[k].zone === ZONE.ICE ? 0.4 : BIOMES[k].name === "Salt pan" ? 0.6 : 1);
+  let best = 0,
+    most = -1;
+  // (land in regions, each unlike the next: as many kinds as can be, each for a good while, none twice if it can be helped)
+  const parts = b.map((k) => (k === 255 ? -1 : regionOf(k)));
+  if (parts.some((r) => r >= 0)) {
+    for (let i = 0; i + w <= parts.length; i++) {
+      const long = new Map<number, number>();
+      let turns = 0;
+      for (let k = i; k < i + w; k++) if (parts[k] >= 0) long.set(parts[k], (long.get(parts[k]) ?? 0) + step), (turns += k > i && parts[k] !== parts[k - 1] ? 1 : 0);
+      let v = 0;
+      for (const m of long.values()) v += Math.min(1, m / 2400) - Math.max(0, m - 6500) / 9000;
+      v -= 0.12 * Math.max(0, turns + 1 - long.size);
+      if (v > most + 1e-6) (most = v), (best = i);
+    }
+    return best * step;
+  }
+  for (let i = 0; i + w <= b.length; i++) {
+    const n = new Map<number, number>(),
+      z = new Map<number, number>();
+    for (let k = i; k < i + w; k++) if (b[k] !== 255) n.set(b[k], (n.get(b[k]) ?? 0) + 1), z.set(BIOMES[b[k]].zone, (z.get(BIOMES[b[k]].zone) ?? 0) + dear(b[k]));
+    let v = 0;
+    for (const c of z.values()) v += c >= 3 ? 2 + Math.min(1, c / 12) - Math.max(0, c / w - 0.35) * 5 : c * 0.3;
+    for (const [k, c] of n) if (c >= 3) v += dear(k);
+    // (a little ice is a wonder, much of it a white hour)
+    let ice = 0;
+    for (const [k, c] of n) if (BIOMES[k].zone === ZONE.ICE) ice += c / w;
+    v -= Math.max(0, ice - 0.08) * 14;
+    v += Math.min(4, (16 * lake.slice(i, i + w).reduce((a, x) => a + x, 0)) / w);
+    if (v > most + 1e-6) (most = v), (best = i);
+  }
+  return best * step;
+}
+/** The best view from the way itself, `s` metres along it, whatever it is like there. */
+export function spot(point: (s: number) => [number, number], s: number): Spot {
+  const [x, z] = point(s),
+    // (toward what stands up some way off: a tower, a cone, a dune's crest)
+    worth = (v: View) => score(v) + 1.6 * Math.min(1, Math.max(0, v.sky - 1.5) / 5) - 0.25 * Math.max(0, v.sky - 13),
+    best = round(x, z).reduce((a, b) => (worth(b.v) > worth(a.v) ? b : a));
+  return { at: s, x, z, az: best.az, staged: false, biome: biomeAt(x, z), score: score(best.v) };
 }
 /** The best places along a walk (`point` gives where it is `s` metres along), each at least `apart` metres from the next. */
 export function spots(point: (s: number) => [number, number], total: number, step = 400, apart = 3500): Spot[] {

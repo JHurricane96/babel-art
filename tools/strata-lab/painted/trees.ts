@@ -6,7 +6,9 @@ import { GROUND } from "../concept/models/painted-ground";
 import { ROCKS } from "../concept/models/painted-rocks";
 import { SHRUBS } from "../concept/models/painted-shrubs";
 import { TREE_KINDS } from "../vista/common";
+import { AUTUMN, LAND_NAMES, landParams, wideOf } from "./lands";
 import { LOW_NAMES, asMade, bloomOf } from "./low";
+import { LANDS } from "../concept/models/painted-lands";
 
 export interface Grown {
   pos: Float32Array;
@@ -144,6 +146,42 @@ function towards(m: Grown, next: Grown) {
     }
   }
   for (let v = 0; v < n; v++) if (!done[v]) give(v, ...near(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2], part(m, v)));
+  mend(m);
+}
+/** Where a limb that the next version does not have lies between two that it has, some of its points go to the one and some to the other, and the wood between would be drawn
+ * out from limb to limb, a sheet right across the crown. Such a triangle closes instead, into that of its corners which goes the least way. */
+function mend(m: Grown) {
+  const to = m.to!,
+    toNor = m.toNor!,
+    toCol = m.toCol!,
+    n = m.pos.length / 3,
+    was = (a: number, b: number) => Math.hypot(m.pos[a * 3] - m.pos[b * 3], m.pos[a * 3 + 1] - m.pos[b * 3 + 1], m.pos[a * 3 + 2] - m.pos[b * 3 + 2]),
+    is = (a: number, b: number) => Math.hypot(to[a * 4] - to[b * 4], to[a * 4 + 1] - to[b * 4 + 1], to[a * 4 + 2] - to[b * 4 + 2]) / 16383.5,
+    goes = (a: number) => Math.hypot(to[a * 4] / 16383.5 - m.pos[a * 3], to[a * 4 + 1] / 16383.5 - m.pos[a * 3 + 1], to[a * 4 + 2] / 16383.5 - m.pos[a * 3 + 2]),
+    // (its corners, and the one it closes into)
+    from: number[] = [],
+    into: number[] = [];
+  for (let t = 0; t < m.idx.length; t += 3) {
+    const v = [m.idx[t], m.idx[t + 1], m.idx[t + 2]];
+    if (m.more[v[0] * 4] > 127) continue;
+    if (Math.max(is(v[0], v[1]), is(v[1], v[2]), is(v[2], v[0])) <= 1.5 * Math.max(was(v[0], v[1]), was(v[1], v[2]), was(v[2], v[0])) + 0.03) continue;
+    const k = v.reduce((a, b) => (goes(b) < goes(a) ? b : a));
+    v.forEach((p, q) => ((m.idx[t + q] = n + from.length), from.push(p), into.push(k)));
+  }
+  if (!from.length) return;
+  const more = <A extends Float32Array | Int8Array | Uint8Array | Uint16Array | Int16Array>(a: A, w: number, of: number[]): A => {
+    const o = new (a.constructor as new (n: number) => A)(a.length + of.length * w);
+    o.set(a);
+    of.forEach((v, i) => o.set(a.subarray(v * w, v * w + w), a.length + i * w));
+    return o;
+  };
+  m.pos = more(m.pos, 3, from);
+  m.nor = more(m.nor, 4, from);
+  m.col = more(m.col, 3, from);
+  m.more = more(m.more, 4, from);
+  m.to = more(to, 4, into);
+  m.toNor = more(toNor, 4, into);
+  m.toCol = more(toCol, 4, into);
 }
 /** The place in a triangle that is nearest to a point, as shares of its corners. */
 function onto(P: Float32Array, a: number, b: number, c: number, x: number, y: number, z: number): [number, number, number] {
@@ -174,10 +212,10 @@ export function grown(kind: number, seed: number, lod: number): Grown {
   return m;
 }
 function made1(kind: number, seed: number, lod: number): Grown {
-  const name = LOW_NAMES[kind] ?? TREE_KINDS[kind].name,
-    made = [(kind < 100 ? PAINTED : kind < 200 ? SHRUBS : kind < 300 ? ROCKS : GROUND)[name](seed, { detail: 2 - lod, ...(bloomOf(kind) ? { bloom: bloomOf(kind)! } : {}) })].flat(),
+  const name = LAND_NAMES[kind] ?? LOW_NAMES[kind] ?? TREE_KINDS[kind % AUTUMN].name,
+    made = [(kind < 100 ? PAINTED : kind < 200 ? SHRUBS : kind < 300 ? ROCKS : kind < 400 ? GROUND : LANDS)[name](seed, { detail: 2 - lod, ...landParams(kind), ...(kind >= AUTUMN && kind < 100 ? { season: "autumn" } : {}), ...(bloomOf(kind) ? { bloom: bloomOf(kind)! } : {}) })].flat(),
     n = made.reduce((a, d) => a + d.positions.length / 3, 0),
-    top = asMade(kind) ? 1 : made.reduce((a, d) => d.positions.reduce((b, y, i) => (i % 3 === 1 ? Math.max(b, y) : b), a), 0.01),
+    top = asMade(kind) ? 1 : made.reduce((a, d) => d.positions.reduce((b, y, i) => (i % 3 === 1 ? Math.max(b, y) : b), a), 0.01) * wideOf(kind),
     o: Grown = { pos: new Float32Array(n * 3), nor: new Int8Array(n * 4), col: new Uint16Array(n * 3), more: new Uint8Array(n * 4), idx: new Uint32Array(made.reduce((a, d) => a + (d.indices?.length ?? d.positions.length / 3), 0)) };
   let v = 0,
     t = 0;
@@ -191,5 +229,7 @@ function made1(kind: number, seed: number, lod: number): Grown {
     v += k;
     t += m;
   }
+  // (flowers from far off: with the green between them, not a strip of one pure colour)
+  if (kind >= 320 && kind < 400 && lod === 2) for (let i = 0; i < n * 3; i++) o.col[i] = Math.round(o.col[i] * 0.6 + 65535 * 0.4 * [0.17, 0.23, 0.06][i % 3]);
   return o;
 }

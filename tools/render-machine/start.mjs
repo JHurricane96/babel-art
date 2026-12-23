@@ -27,7 +27,8 @@ for (let tries = 1; ; tries++) {
       for (let i = 0; i < 40 && op.status !== "DONE"; i++) await sleep(3), (op = await ask(`operations/${op.name}`));
       const e = op.error?.errors?.[0];
       if (!e) continue; // (look whether it is on)
-      if (!/EXHAUSTED|STOCKOUT/.test(e.code + e.message)) throw Object.assign(new Error(`${e.code}: ${e.message}`), { final: true });
+      // (QUOTA: the project's one card is in use for a moment, by the survey of which cards are free)
+      if (!/EXHAUSTED|STOCKOUT|GPUS_ALL_REGIONS/.test(e.code + e.message)) throw Object.assign(new Error(`${e.code}: ${e.message}`), { final: true });
     }
   } catch (e) {
     if (e.final || /^40[0134]/.test(e.message)) throw e;

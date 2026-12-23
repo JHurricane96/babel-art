@@ -262,7 +262,7 @@ export class Light {
       a = az / deg;
     // (where the lightning is: km from us)
     const bolt = ((a + 6) * Math.PI) / 180;
-    this.storm = new Thunder({ ...s, px: this.stormPx, az: a + off, apart: [Math.sin(bolt) * 7.4, 1.6, -Math.cos(bolt) * 7.4], lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir);
+    this.storm = new Thunder({ ...s, px: this.stormPx, az: a + off, turn: a, apart: [Math.sin(bolt) * 7.4, 1.6, -Math.cos(bolt) * 7.4], lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir);
     SKY.storm.value = this.storm.texture;
     SKY.stormView.value.copy(this.storm.view);
   }
@@ -424,6 +424,22 @@ export class Light {
 }
 
 /** From the scene as drawn to the picture the brushes start from. */
+/** A sea of cloud in the low land, seen from above it: a rolling top that the line of sight meets on its way (or not, where a hill stands out of it). It thins to
+ * nothing where the land behind comes near, so that a hill rises out of it softly. `sea`: how high it lies, how much of it there is, how high its billows are, and its drift. */
+const CLOUDSEA = `uniform vec4 sea; uniform vec2 here; ${VN3} float seaT;
+      float swell(vec2 w, float fine) { w += sea.w * vec2(1.7, 0.6); vec2 v = w + 160.0 * (vec2(vn3(vec3(w / 700.0, 141.0)), vn3(vec3(w / 700.0, 143.0))) - 0.5);
+        // (heaps: round above, with soft folds between: sharp ones look like cracks in paving)
+        float o = vn3(vec3(w / 2300.0, 129.0)), a = abs(2.0 * vn3(vec3(v / 640.0, 131.0)) - 1.0), b = abs(2.0 * vn3(vec3(v / 230.0, 133.0 + sea.w * 0.012)) - 1.0), c = abs(2.0 * vn3(vec3(v / 84.0, 137.0 + sea.w * 0.03)) - 1.0);
+        a = sqrt(a * a + 0.03) * 0.93; b = sqrt(b * b + 0.05) * 0.9; return 0.34 * o + 0.4 * a * (1.7 - 0.7 * a) + 0.18 * b * (1.6 - 0.6 * b) + 0.08 * mix(0.5, c, fine); }
+      vec4 cloudsea(vec3 ray, float far, float mu) {
+        float up = eye.y - sea.x, A = sea.z, ta = max(0.0, (up - 0.5 * A) / -ray.y), tb = min((up + 0.5 * A) / -ray.y, 90000.0); if (ta > far || up < 0.5 * A) return vec4(0.0);
+        float fine = smoothstep(9000.0, 2000.0, ta), s = (tb - ta) / 14.0, was = 1e9, hit = tb;
+        for (int i = 1; i <= 14; i++) { float t = ta + s * float(i); vec3 q = eye + ray * t; float d = q.y - sea.x - A * (swell(q.xz + here, fine) - 0.5); if (d < 0.0) { hit = was > 1e8 ? t : t - s * -d / (was - d); break; } was = d; }
+        vec2 w = (eye + ray * hit).xz + here; float e = 10.0 + 0.008 * hit, h = swell(w, fine); vec2 g = vec2(swell(w + vec2(e, 0.0), fine), swell(w + vec2(0.0, e), fine)) - h;
+        vec3 n = normalize(vec3(-g.x * A * 1.5 / e, 1.0, -g.y * A * 1.5 / e)); float lit = smoothstep(-0.12, 0.62, dot(n, sd));
+        // (in the hollows the sky's light, on the billows' sunny side the sun's; toward the sun the thin edges shine through)
+        vec3 c = mix(ac * vec3(0.5, 0.62, 0.86), ag * vec3(1.12, 1.1, 1.08), lit) * (0.45 + 0.85 * smoothstep(0.2, 0.85, h)) + ag * 0.3 * pow(mu, 6.0) * (1.0 - h);
+        seaT = hit; return vec4(c, sea.y * (1.0 - exp(-max(0.0, far - hit) / 55.0))); }`;
 export class Develop {
   main: THREE.WebGLRenderTarget;
   out: THREE.WebGLRenderTarget;
@@ -435,15 +451,20 @@ export class Develop {
     public w: number,
     public h: number,
     cam: THREE.PerspectiveCamera,
+    /** The size of the picture on the screen, which the brushes may lay larger than this one: the glow is as wide as suits that. */
+    W = w,
+    H = h,
+    samples = 4,
   ) {
     const half = { type: THREE.HalfFloatType, depthBuffer: false } as const;
-    this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) });
+    this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) });
     this.out = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
-    this.glow = [5, 14].map((d) => ({ a: new THREE.WebGLRenderTarget(Math.ceil(w / d), Math.ceil(h / d), half), b: new THREE.WebGLRenderTarget(Math.ceil(w / d), Math.ceil(h / d), half) }));
+    this.glow = [5, 14].map((d) => ({ a: new THREE.WebGLRenderTarget(Math.ceil(W / d), Math.ceil(H / d), half), b: new THREE.WebGLRenderTarget(Math.ceil(W / d), Math.ceil(H / d), half) }));
     this.cut = new Pass("uniform sampler2D t; uniform vec2 px; uniform float th; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { vec3 q = texture2D(t, vUv + (vec2(i, j) - 1.0) * px * 0.33).rgb; if (!any(isnan(q))) c += clamp(q, vec3(0.0), vec3(12.0)); } c /= 9.0; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * max(0.0, l - th) / max(l, 1e-3), 1.0); }", { t: { value: null }, px: { value: new THREE.Vector2() }, th: { value: 1 } });
     this.blur = new Pass("uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.2; for (int i = 1; i < 5; i++) { float g = i == 1 ? 0.17 : i == 2 ? 0.12 : i == 3 ? 0.07 : 0.04; c += g * (texture2D(t, vUv + d * float(i) * 1.6).rgb + texture2D(t, vUv - d * float(i) * 1.6).rgb); } gl_FragColor = vec4(c, 1.0); }", { t: { value: null }, d: { value: new THREE.Vector2() } });
     this.last = new Pass(
       `uniform sampler2D img, dep, b0, b1; uniform mat4 inv, proj; uniform vec3 eye, sd, ac, ag, gs, gl; uniform vec2 px; uniform float dens, base, fall, start, con, sat, vig; varying vec2 vUv;
+      ${CLOUDSEA}
       vec3 at(vec2 uv){ vec4 p = inv * vec4(uv * 2.0 - 1.0, texture2D(dep, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       void main(){
         float D = texture2D(dep, vUv).r; bool sky = D >= 1.0; vec3 c = texture2D(img, vUv).rgb, p = at(vUv), ray = p - eye; float len = length(ray); ray /= len; if (sky) len = 9000.0;
@@ -454,7 +475,8 @@ export class Develop {
           for (int i = 0; i < N; i++) { float f = (float(i) + jit) / float(N), a = float(i) * 2.399963 + jit * 6.2831, R = 0.25 + 3.2 * f * f; vec2 o = vec2(cos(a), sin(a)) * R * proj[1][1] * 0.5 / len; o.x *= px.x / px.y; vec3 q = at(vUv + o) - p; float dd = dot(q, q); occ += max(0.0, dot(q, n) - 0.03 * sqrt(dd) - 0.002 * len) / (sqrt(dd) + 1e-3) * smoothstep(R * 2.2, R * 0.6, sqrt(dd)); }
           c *= pow(clamp(1.0 - 1.35 * occ / float(N), 0.0, 1.0), 1.1 * smoothstep(260.0, 160.0, len));
         }
-        float mu = max(dot(ray, sd), 0.0), L = max(0.0, len - start), dy = ray.y * L / fall, od = dens * exp(-(eye.y + ray.y * min(start, len) - base) / fall) * L * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy); if (sky) od *= 0.22;
+        float mu = max(dot(ray, sd), 0.0); if (sea.y > 0.003 && ray.y < -0.0005) { vec4 q = cloudsea(ray, sky ? 1e6 : len, mu); c = mix(c, q.rgb, q.a); if (q.a > 0.0) { len = mix(len, seaT, q.a); sky = sky && q.a < 0.5; } }
+        float L = max(0.0, len - start), dy = ray.y * L / fall, od = dens * exp(-(eye.y + ray.y * min(start, len) - base) / fall) * L * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy); if (sky) od *= 0.22;
         c = mix(mix(ac, ag, 0.75 * pow(mu, 5.0) + 0.15 * mu), c, exp(-min(od, 30.0)));
         c += 0.8 * (0.55 * texture2D(b0, vUv).rgb + 0.6 * texture2D(b1, vUv).rgb);
         c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0); float y = dot(c, vec3(0.2126, 0.7152, 0.0722)); c += vec3(0.011, 0.017, 0.023) * (1.0 - smoothstep(0.0, 0.16, y)); c = mix(vec3(y), c, sat); /* (no painter leaves a shadow black) */ c *= mix(gs, gl, smoothstep(0.0, 0.7, y));
@@ -463,7 +485,7 @@ export class Develop {
       {
         img: { value: this.main.texture }, dep: { value: this.main.depthTexture }, b0: { value: this.glow[0].a.texture }, b1: { value: this.glow[1].a.texture },
         inv: { value: new THREE.Matrix4() }, proj: { value: cam.projectionMatrix }, eye: { value: cam.position }, sd: SKY.sd, ac: { value: new THREE.Color() }, ag: { value: new THREE.Color() }, gs: { value: new THREE.Color() }, gl: { value: new THREE.Color() },
-        px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 },
+        px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, here: AIR.here, rough: AIR.rough,
       },
     );
   }
@@ -473,9 +495,33 @@ export class Develop {
     u.dens.value = w.air.density, u.base.value = floor, u.fall.value = w.air.fall, u.start.value = w.air.start;
     u.con.value = w.grade.contrast, u.sat.value = w.grade.saturation, u.vig.value = w.grade.vignette;
   }
+  /** The sea of cloud: how high it lies (m), how much there is of it (0: none), how high its billows are, the time. */
+  sea(h: number, k: number, high: number, time: number) {
+    this.last.m.uniforms.sea.value.set(h, k, high, time);
+  }
+  /** Draw nothing. */
+  quiet = false;
+  /** Tell the chip that the samples are not wanted any more once they have been put together: one that works in tiles need not write them out. */
+  lets = false;
+  private letGo(r: THREE.WebGLRenderer) {
+    const gl = r.getContext() as WebGL2RenderingContext,
+      f = (r.properties.get(this.main) as { __webglMultisampledFramebuffer?: WebGLFramebuffer }).__webglMultisampledFramebuffer;
+    if (!f || !this.main.samples) return;
+    r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, f);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null as unknown as WebGLFramebuffer);
+  }
+  /** How many samples a point. */
+  sampled(n: number) {
+    if (n === this.main.samples) return;
+    this.main.dispose();
+    this.main.samples = n;
+  }
   run(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
+    if (this.quiet) return;
     r.setRenderTarget(this.main);
     r.render(scene, cam);
+    if (this.lets) this.letGo(r);
     let src = this.main.texture;
     this.glow.forEach(({ a, b }, i) => {
       this.cut.m.uniforms.t.value = src;
@@ -493,12 +539,12 @@ export class Develop {
     this.last.m.uniforms.inv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
     this.last.run(r, this.out);
   }
-  resize(w: number, h: number) {
+  resize(w: number, h: number, W = w, H = h) {
     this.w = w;
     this.h = h;
     this.main.setSize(w, h);
     this.out.setSize(w, h);
-    [5, 14].forEach((d, i) => (this.glow[i].a.setSize(Math.ceil(w / d), Math.ceil(h / d)), this.glow[i].b.setSize(Math.ceil(w / d), Math.ceil(h / d))));
+    [5, 14].forEach((d, i) => (this.glow[i].a.setSize(Math.ceil(W / d), Math.ceil(H / d)), this.glow[i].b.setSize(Math.ceil(W / d), Math.ceil(H / d))));
     this.last.m.uniforms.px.value.set(1 / w, 1 / h);
   }
 }

@@ -9,17 +9,25 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec, hash2 } from "../vista/common";
 import { append, cumulativeOf, pointAt } from "../vista/journey";
-import { type LandData, setLand, worldSize } from "../vista/land";
+import { type LandData, setLand, shaped, worldSize } from "../vista/land";
+import { REGIONS, regionOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
+import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
-import { Grids, terrain } from "./ground";
+import { Grids, OWN, terrain } from "./ground";
+import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
 import { Gusts } from "./gusts";
+import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
+import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
+import { Motes } from "./motes";
 import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
+import { passes } from "./passes";
+import { LAMP, Works } from "./works";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -30,8 +38,8 @@ const $ = (id: string) => document.getElementById(id)!,
 
 // ---- Workers -----------------------------------------------------------------------------------------
 const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" })),
-  nW = Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
-interface Job { msg: any; ok: (d: any) => void; no: (e: Error) => void }
+  nW = Number(Q.get("workers")) || Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+interface Job { msg: any; ok: (d: any) => void; no: (e: Error) => void; at: number }
 const queue: Job[] = [],
   idle: Worker[] = [],
   busy = new Map<Worker, Job>(),
@@ -42,6 +50,7 @@ const queue: Job[] = [],
       const j = busy.get(w)!;
       busy.delete(w);
       idle.push(w);
+      waited(j);
       if (e.data.error) j.no(new Error(`${j.msg.type}: ${e.data.error}`));
       else j.ok(e.data);
       pump();
@@ -50,17 +59,26 @@ const queue: Job[] = [],
     idle.push(w);
     return w;
   });
+/** For checks: of each sort of job, how many were done, and how long (ms) one waited at most from being asked for to being done. */
+const jobs: Record<string, { n: number; most: number }> = {},
+  waited = (j: Job) => {
+    const o = (jobs[j.msg.type] ??= { n: 0, most: 0 });
+    o.n++;
+    o.most = Math.max(o.most, performance.now() - j.at);
+  };
 const pump = () => {
-    // (while we are being shown the land, the next is made with half the workers: all of them together would hold up the drawing)
-    const most = $("loading").hidden ? (lite ? 2 : Math.ceil(nW / 2)) : nW;
+    // (while we are being shown the land, the next is made by one worker, as long as there is plenty of it round us: two of them took the processor from the drawing on a
+    // machine with four: at 6x the longest frame was 38 ms, and is 22. If it runs short, by half of them; and the faster we go the sooner: at 30x one alone let it shrink to 606 m)
+    const most = $("loading").hidden ? (room() > 1000 + 20 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
     while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
-        j = queue.shift()!;
+        // (a laying is some twenty bands, asked for at once: a hamlet, or an animal's shape, does not wait for the end of it)
+        j = queue.splice(Math.max(0, queue.findIndex((q) => q.msg.type !== "band")), 1)[0];
       busy.set(w, j);
       w.postMessage(j.msg);
     }
   },
-  ask = (msg: any) => new Promise<any>((ok, no) => (queue.push({ msg, ok, no }), pump()));
+  ask = (msg: any) => new Promise<any>((ok, no) => (queue.push({ msg, ok, no, at: performance.now() }), pump()));
 const say = (t: string) => {
   $("loading").hidden = !t;
   $("loading").textContent = t;
@@ -95,17 +113,40 @@ const scene = new THREE.Scene(),
   patient = !Q.has("hold") || Q.has("patient"),
   grass = new Grass(1, lite),
   sky = skyMesh();
-const wood = new Wood(light.casters),
+/** Left out, to see the page without it: &without=herds,climes. */
+const without = (what: string) => (Q.get("without") ?? "").split(",").includes(what);
+/** On a small screen what stands far off is drawn as pictures of itself (cards.ts). */
+const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures(renderer, of) : undefined),
+  wood = new Wood(light.casters, false, false, pictures(TREES)),
   /** Shrubs and rocks. */
-  low = new Wood(undefined, true, !lite),
+  low = new Wood(undefined, true, !lite, pictures(LOW)),
   life = new Life(),
+  herds: Herds = new Herds(
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
+    (t) => renderer.initTexture(t),
+  ),
+  works: Works = new Works(
+    (way, seed, kind) => ask({ type: "site", way, seed, kind }).then((d) => d.site),
+    (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
+    (at) => { wood.clearing(at); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4])); light.stale = true; },
+  ),
+  motes = new Motes(),
   horizon = new Horizon(),
   gusts = new Gusts();
+herds.on = !without("herds");
+works.on = !without("works");
+works.changed = () => grass.mow(works.all.flatMap((w) => w.site.mown.map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) }))).sort((a, b) => a.d - b.d).map((q) => q.m));
+works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
+motes.on = !without("motes");
+OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+// (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
+if (lite) land.tell.px = Number(Q.get("px")) || 2;
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.map((b) => b.mesh), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -145,6 +186,12 @@ let dev: Develop | undefined,
   /** (What suited this device last time, if we have been here: looking for it is a stutter each time.) */
   scale = Number(Q.get("scale") ?? kept("strata-scale-3") ?? (lite ? 0.55 : 0.85)),
   size = { w: 0, h: 0 },
+  /** No brush marks in the sky along the edge of a ridge or a crown, which looked like its echo (looks.ts; `walk.mjs echo`). */
+  clear = Q.get("clear") !== "0",
+  /** How many times as large as the brushwork the scene is drawn. (For checks: 2 is as it was, all of a wall's 3840.) */
+  over = Number(Q.get("over")) || 1,
+  /** On how many lines (or columns, of an upright screen) the last strokes are laid at most. (For checks: 2160 is as it was on a wall.) */
+  laid = Number(Q.get("laid")) || 1440,
   /** The picture is to have another size: at the beginning of a frame, never after it has been drawn. That wipes it, and for a frame there would be nothing. */
   resized = false;
 function resize() {
@@ -161,17 +208,26 @@ function resize() {
   cam.fov = w >= h ? 45 : 58;
   cam.updateProjectionMatrix();
   fine = Number(Q.get("fine")) || Math.max(0.27, Math.min(1, Math.min(h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)) / 1303.7));
+  LINES.value = Math.min(1, FINE / w) * h / (2 * Math.tan((cam.fov * deg) / 2));
   wood.setFine(fine);
   low.setFine(fine);
   grass.setFine(fine);
   // (0.1 of 255 apart from finer ones at such a size, where drawing it twice is 0.06)
   light.fineAs(fine > 0.8 ? 3072 : fine > 0.42 ? 2048 : 1536);
   // (one painter for good, whatever the size: to make another is to make all its shaders again)
-  if (dev) dev.resize(w, h);
-  else dev = new Develop(w, h, cam);
+  // The scene is drawn as large as the brushwork, which past 1920 across has no finer detail; only the last strokes are laid at the full size (looks.ts, FINE).
+  const k1 = Math.min(1, (FINE * over) / w),
+    [dw, dh] = [Math.round(w * k1), Math.round(h * k1)];
+  if (dev) dev.resize(dw, dh, w, h);
+  else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4));
   dev.set(moment.look, floor);
-  if (style) style.resize(w, h);
-  else style = new Styler("paint", w, h, 0.75, smear);
+  // The last strokes, the finish and the steadying are laid on 1440 lines at most, and the last step draws that as large as the screen is: at 3840x2160, looked at
+  // side by side and unscaled, the two could not be told apart (2026-12-23).
+  const k2 = Math.min(1, laid / Math.min(w, h)),
+    [lw, lh] = [Math.round(w * k2), Math.round(h * k2)];
+  if (style) style.resize(lw, lh);
+  else style = new Styler("paint", lw, lh, 0.75, smear);
+  style.clear = clear;
 }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
 function sunny(p: { x: number; z: number; az: number }, a: number, up: number) {
@@ -209,7 +265,9 @@ let light1: ReturnType<typeof daylight>,
   moment: Moment,
   /** How often the light has been set anew at once. */
   resets = 0;
-const DAY = () => (places[places.length - 1]?.at ?? 1) + 2000,
+/** How long the day is, in metres walked. */
+let dayLong = 1;
+const DAY = () => dayLong,
   sunAlong = (at: number) => {
     let i = 0;
     while (i < suns.length - 1 && suns[i + 1].at < at) i++;
@@ -220,11 +278,17 @@ const DAY = () => (places[places.length - 1]?.at ?? 1) + 2000,
     return { az: a.az + (turn((b.az - a.az) * deg) / deg) * k, el: a.el + (b.el - a.el) * k };
   };
 /** What the light is now, and set it. */
+/** The light of the country we are in. */
+const clime = new Air();
+clime.on = !without("climes");
 function shine() {
   const at = day();
   moment = weather === "day" ? light1.at(at / DAY()) : light1.fixed(weather);
+  moment = { ...moment, look: clime.over(moment.look, moment.storm) };
   // (a held light stands where it suits the place it was held at)
   light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
+  // (lamps are lit toward evening, and when a storm makes it dark)
+  LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
   light.open(opened);
 }
 let held = { az: 0, el: 20 };
@@ -242,6 +306,7 @@ function dress() {
   light.hills();
   light.storm?.whole(renderer, time);
   dev?.set(moment.look, floor);
+  clouds(0, true);
   renderer.shadowMap.needsUpdate = true;
   if (named >= 0) label(-1, day());
 }
@@ -259,6 +324,8 @@ const flash = (t: number) => {
 };
 let time = 0,
   frames = 0,
+  /** Do in every frame what else is done in some (to time it). */
+  steadily = false,
   /** We have just been put somewhere else: stand there at once. */
   landed = true;
 /** Stand the camera where we are; it says which way it looks. */
@@ -284,6 +351,12 @@ function draw(dt: number) {
   AIR.windT.value = time;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
+  herds.tell(time);
+  {
+    const x = eye.x + origin.x,
+      z = eye.z + origin.z;
+    motes.step(dt, grids.kind(x, z), moment.hour, moment.storm, grids.height(x, z), cam.position.y, frames < 3);
+  }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
@@ -298,7 +371,7 @@ function draw(dt: number) {
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
   light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400), patient && frames > 3);
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
-  renderer.shadowMap.needsUpdate = !lite || frames % 2 === 0 || frames < 5 || shifted;
+  renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   shifted = false;
   dev!.run(renderer, scene, cam);
   style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
@@ -332,6 +405,7 @@ function put(x: number, z: number) {
   wood.from(origin.x, origin.z);
   low.from(origin.x, origin.z);
   grass.again();
+  works.from(origin);
   AIR.here.value.set(origin.x, 131072 - origin.z);
 }
 // What moves is pulled out of shape by its speed, and its pulled ends run into wet paint (the owner's choice, 2026-12-22: "the 'wet' variants").
@@ -353,6 +427,23 @@ function reorigin(far = 1200) {
   shifted = true;
   note("origin");
   return true;
+}
+/** A sea of cloud at dawn, where we stand high over low land (air.ts): how high it lies and how much of it there is. It comes and goes over some ten seconds, and never comes up to us. */
+const sea = { on: !without("sea"), h: 0, k: 0 };
+function clouds(dt: number, atOnce = false) {
+  // (by where we stand: the camera is put there only when a frame is drawn)
+  const y = grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up + rise.now,
+    up = y - floor,
+    dawn = weather === "dawn" ? 1 : weather === "day" ? Math.min(1, Math.max(0, (8.6 - moment.hour) / 1.3)) : 0,
+    s = Math.min(1, Math.max(0, (up - 85) / 45)),
+    k = sea.on ? dawn * s * s * (3 - 2 * s) * (1 - moment.storm) : 0,
+    h = floor + 0.44 * up;
+  sea.k += (k - sea.k) * (atOnce ? 1 : 1 - Math.exp(-dt / 9));
+  if (sea.k < 0.004) sea.h = h;
+  else sea.h += (h - sea.h) * (atOnce ? 1 : 1 - Math.exp(-dt / 14));
+  const high = Math.min(130, 0.5 * up);
+  sea.h = Math.min(sea.h, y - 28 - 0.5 * high);
+  dev?.sea(sea.h, sea.k, high, time);
 }
 const lowest = (x: number, z: number, az: number) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * 150, z + Math.cos(az) * k * 150)));
 
@@ -452,6 +543,8 @@ async function lay(gi: 0 | 1, x: number, z: number) {
 /** See that there is land ahead: a grid is laid anew as soon as the best place for its middle, some way ahead, has moved on from
  * where that is. The fine one then always reaches past the furthest trees. */
 function stream() {
+  // (between two places we are at neither: land laid now would be laid where we were)
+  if (leaving) return;
   for (const gi of [0, 1] as const) {
     if (laying[gi]) continue;
     const g = GRIDS[gi],
@@ -517,6 +610,8 @@ async function find(to: number) {
 
 let trip = 0,
   far = false,
+  /** On our way to another place, the land of which is being made. */
+  leaving = false,
   warmed = false,
   /** The origin has just moved: nothing drawn from the old one may serve. */
   shifted = false,
@@ -542,6 +637,7 @@ async function go(i: number) {
       }).then(() => my === trip && grids.swap(gi, s));
     };
   here = i;
+  leaving = true;
   chores = [];
   laying[0] = laying[1] = false;
   striping = 0;
@@ -561,18 +657,23 @@ async function go(i: number) {
   const T = joined(trees),
     U = joined(lows),
     make = (add: () => THREE.Mesh) => my === trip && ready(add());
-  await Promise.all([grow(wood, T, make), grow(low, U, make)]);
+  const [cast] = (await Promise.all([herds.forBiomes([p.biome]), grow(wood, T, make), grow(low, U, make)]))[0];
   if (my !== trip) return;
   wood.plant(wood.sorted(T));
   low.plant(low.sorted(U));
   light.stale = true;
   put(p.x, p.z);
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw: p.az, pitch: -0.03 });
+  leaving = false;
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   Object.assign(lean, { to: 0, now: 0, v: 0, held: 99 });
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   life.clear(time);
+  herds.clear();
+  works.clear();
+  works.changed?.();
+  clime.go(p.biome, 1);
   frames = 0;
   landed = true;
   floor = floorTo = lowest(p.x, p.z, p.az);
@@ -584,12 +685,19 @@ async function go(i: number) {
     warmed = true;
     say("Mixing the colours…");
     await new Promise((f) => setTimeout(f, 30));
+    herds.warm(cast);
+    ready(works.warm(true));
+    motes.warm(true);
+    for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
     for (const [m] of hid) m.visible = true;
     for (let k = 0; k < 2; k++) draw(1 / 60);
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
+    herds.warm();
+    works.warm(false);
+    motes.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
@@ -617,11 +725,12 @@ async function go(i: number) {
   }
   say("");
 }
+const nameOf = (b: number) => REGIONS[regionOf(b)]?.name ?? BIOMES[b]?.name ?? "";
 /** Say where we are: the biome underfoot, and how far along the day's walk. */
 let named = -1;
 function label(biome: number, at: number) {
   if (biome >= 0 && biome !== 255) named = biome;
-  $("place").textContent = `${BIOMES[named].name}, ${(at / 1000).toFixed(1)} km${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
+  $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(1)} km${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
 }
 
 // ---- Walking --------------------------------------------------------------------------------------------------
@@ -646,16 +755,38 @@ function lift() {
   rise.t = 0;
   if (rise.to > 0) (rise.to = 0), (rise.stay = 85 + 55 * hash2(n, 3, 901));
   else {
-    // (over the crowns, or not at all; and only for more of a view than there is from below)
+    // (over the crowns, or not at all, for as far as we walk before we are down again; and only for more of a view than there is from below)
     const up = 15 + 17 * hash2(n, 1, 901),
-      on = pointAt(way, wayAt, Math.min(wayEnd(), along + 60)),
-      crowns = Math.max(wood.crowns(x, z, 22), wood.crowns(on[0], on[1], 22)),
-      need = crowns > 0 ? crowns + 5 - grids.height(x, z) - eye.up : 0,
+      far = Math.max(60, Math.min(600, going * 75));
+    let crowns = wood.crowns(x, z, 30);
+    for (let d = 40; d <= far; d += 40) crowns = Math.max(crowns, wood.crowns(...pointAt(way, wayAt, Math.min(wayEnd(), along + d)), 30));
+    const need = crowns > 0 ? crowns + 5 - grids.height(x, z) - eye.up : 0,
       to = Math.max(up, need),
       gain = score(view(x, z, eye.yaw, eye.up + to)) - score(view(x, z, eye.yaw, eye.up));
     if (to < 42 && gain > 0.12) (rise.to = to), (rise.stay = 34 + 18 * hash2(n, 2, 901));
     else rise.stay = 12;
   }
+}
+/** What there is to look at besides the land, within sight: where, and how much it is worth. */
+function sights(x: number, z: number) {
+  const out: { x: number; z: number; worth: number }[] = [],
+    y = grids.height(x, z) + eye.up,
+    add = (tx: number, tz: number, top: number, near: number, far: number, worth: number) => {
+      const d = Math.hypot(tx - x, tz - z);
+      if (d < near || d > far) return;
+      for (let i = 1; i < 12; i++) if (grids.height(x + ((tx - x) * i) / 12, z + ((tz - z) * i) / 12) > y + ((top - y) * i) / 12) return;
+      out.push({ x: tx, z: tz, worth: worth * Math.min(1, 1.6 * (1 - d / far)) });
+    };
+  for (const h of herds.on ? herds.all : []) {
+    if (h.until !== undefined) continue;
+    const a = h.herd.animals[0].at(time);
+    add(a.x, a.z, grids.height(a.x, a.z) + 1.5, 12, 300, Math.min(1.5, 0.5 + 0.12 * h.herd.animals.length));
+  }
+  for (const { site: w } of works.on ? works.all : [])
+    if (w.kind === "bridge") add(w.x, w.z, w.y + 2, 8, 170, 1.8);
+    else if (w.floats) add(w.x, w.z, w.y + 60, 60, 1500, 1.5);
+    else add(w.x, w.z, w.y + 5, 25, w.kind === "wayside" ? 260 : 620, w.kind === "wayside" ? 0.9 : 1.4);
+  return out;
 }
 /** Every second or so: is there more to see to one side? Then look there, and stay with it a while. */
 function weigh(v: number) {
@@ -665,7 +796,10 @@ function weigh(v: number) {
         [tx, tz] = pointAt(way, wayAt, a + 60);
       return { x, z, az: Math.atan2(tx - x, tz - z) };
     }),
-    worth = (off: number) => s.reduce((n, p) => n + score(view(p.x, p.z, p.az + off)), 0) / 2 - 0.45 * Math.abs(off);
+    things = sights(s[0].x, s[0].z),
+    // (the best of them that would be well inside the picture)
+    seen = (p: { x: number; z: number; az: number }, off: number) => things.reduce((n, t) => Math.max(n, t.worth * Math.max(0, Math.min(1, 1.7 - (1.5 * Math.abs(turn(Math.atan2(t.x - p.x, t.z - p.z) - p.az - off))) / half()))), 0),
+    worth = (off: number) => s.reduce((n, p) => n + score(view(p.x, p.z, p.az + off)) + seen(p, off), 0) / 2 - 0.45 * Math.abs(off);
   let best = lean.to,
     most = worth(lean.to) + 0.45;
   for (let k = -4; k <= 4; k++) {
@@ -681,6 +815,8 @@ function about(): Here {
     [ax, az] = walkOn ? pointAt(way, wayAt, along + 4) : [x, z];
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), crowns: wood.crowns };
 }
+/** And the herds. */
+const walker = (): Walker => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: (s) => pointAt(way, wayAt, Math.max(0, Math.min(wayEnd(), s))), going, half: half() });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -695,14 +831,17 @@ function advance(dt: number) {
   eye.pitch = Math.max(-0.7, Math.min(0.7, gaze.pitch + aside.pitch));
   if (dt && Math.hypot(eye.x - x0, eye.z - z0) > 0) {
     light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
+    // (some 300 m from one country's light to the next one's; at a run no faster than in half a minute)
+    clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1 - Math.exp(-Math.min(Math.hypot(eye.x - x0, eye.z - z0) / 130, dt / 9)));
     shine();
     if (ticks % 12 === 0) ahead = sunny({ x: eye.x + origin.x, z: eye.z + origin.z, az: eye.yaw }, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
     light.open((opened += (ahead - opened) * (1 - Math.exp(-dt / 4))));
     if (Math.abs(floorTo - floor) > 0.5) floor += (floorTo - floor) * (1 - Math.exp(-dt / 15));
     dev?.set(moment.look, floor);
   }
-  if (dt && places.length && moment) life.step(about());
+  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt), works.step(walker(), origin);
   light.turn(dt / 3);
+  clouds(dt, frames < 3);
   stream();
   if (!reorigin()) {
     const c = chores.shift();
@@ -710,6 +849,8 @@ function advance(dt: number) {
     if (sweeping >= 0 || !c) sweep();
   }
   if (way.length > 1 && !finding && wayEnd() - along < 6000 && cursor < dayEnd() - 1) void find(along + 9000).catch(fail);
+  // (if land has run short meanwhile, more of the workers may take what waits)
+  if (ticks % 30 === 0 && queue.length) pump();
   if (ticks % 30 === 0 && way.length > 1) {
     label(grids.kind(eye.x + origin.x, eye.z + origin.z), day());
     if (walkOn) for (let i = 0; i < places.length; i++) if (places[i].at <= day()) here = i;
@@ -736,7 +877,8 @@ function walk(dt: number) {
   rise.t += dt;
   if (rise.on && ticks % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
-  rise.v += (0.05 * (rise.to - rise.now) - 0.45 * rise.v) * dt;
+  // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
+  rise.v += (0.05 * Math.max(-24, Math.min(24, rise.to - rise.now)) - 0.45 * rise.v) * dt;
   rise.now = Math.max(0, rise.now + rise.v * dt);
   lean.held += dt;
   if (lean.on && lean.held > 9 && ticks % 30 === 0 && way.length > 8) weigh(v);
@@ -763,7 +905,9 @@ const now = new Date(),
   asked = Q.get("seed"),
   SEED = asked && /^\d{8}$/.test(asked) ? Number(asked) : now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(),
   N = 512,
-  META = { format: FORMAT, code: typeof LAND_CODE === "string" ? LAND_CODE : "dev", seed: SEED, n: N };
+  /** The land in regions, each with a shape of its own (regions.ts); `land=old`: as it was till 2026-12-23. */
+  PARTED = Q.get("land") !== "old",
+  META = { format: FORMAT, code: (typeof LAND_CODE === "string" ? LAND_CODE : "dev") + (PARTED ? "r" : ""), seed: SEED, n: N };
 let L: LandData;
 const t0 = performance.now(),
   marks: Record<string, number> = {},
@@ -772,15 +916,17 @@ async function start() {
   if (!renderer.getContext().getExtension("EXT_color_buffer_float")) return say("This device's graphics cannot draw the painted land. A computer or a newer phone can.");
   say("Making today's world…");
   const saved = await load<LandData>("land", META, (v) => (v as LandData)?.n === N && (v as LandData).h?.length === N * N);
-  L = saved ?? (await ask({ type: "world", seed: SEED, n: N })).land;
+  L = saved ?? (await ask({ type: "world", seed: SEED, n: N, regions: PARTED })).land;
   mark("world");
   setLand(L);
+  shaped(L.region && shapeOf(L, L.region));
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   if (!saved) setTimeout(() => void save("land", META, L), 3000);
   say("Finding places…");
-  const found = await ask({ type: "places", land: L, km: 40 });
+  const found = await ask({ type: "places", land: L, km: 40, from: Q.has("from") ? Number(Q.get("from")) * 1000 : undefined });
   places = found.spots;
+  dayLong = (places[places.length - 1]?.at ?? 1) + 2000;
   light1 = daylight(SEED);
   moment = light1.fixed("noon");
   grids.rock(L.rock, L.n, L.cell);
@@ -789,6 +935,7 @@ async function start() {
   const want = Q.get("place"),
     best = places.reduce((a, p, i) => (p.score > places[a].score ? i : a), 0);
   coarse = { pts: found.coarse, at: found.coarseAt };
+  void listed?.().catch(fail);
   await go(want !== null ? Math.min(places.length - 1, Math.max(0, Number(want))) : best);
   mark("ready");
   if (Q.has("walk")) (pace = Number(Q.get("walk")) || pace), (walkOn = true), shown();
@@ -841,6 +988,145 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
     shown();
     if (places.length) dress();
   };
+// What is new, each with a switch, on the test page: so that one sees what it adds, and says which to keep.
+declare const TRYING: boolean;
+/** Something to be shown: a herd, something built, a stream with its bridge, a country, a storm. */
+interface Sight {
+  label: string;
+  herd?: string;
+  bank?: boolean;
+  kind?: string;
+  turns?: boolean;
+  flock?: string;
+  stream?: boolean;
+  biome?: number;
+  /** High over low land; and the weather it needs. */
+  over?: boolean;
+  sky?: string;
+}
+let listed: (() => Promise<void>) | undefined,
+  sight: ((w: Sight) => Promise<void>) | undefined,
+  /** The weather before a storm was asked for. */
+  before: string | undefined,
+  shows: Sight[] = [];
+if (typeof TRYING !== "undefined" && TRYING) {
+  const row = $("new"),
+    light2 = () => (clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
+    SWITCHES: [string, () => boolean, (on: boolean) => void][] = [
+      ["Animals and people", () => herds.on, (on) => (herds.on = on)],
+      ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
+      ["Light by country", () => clime.on, (on) => ((clime.on = on), light2())],
+      ["Snow, dust, rain", () => motes.on, (on) => (motes.on = on)],
+      ["Sea of cloud", () => sea.on, (on) => ((sea.on = on), clouds(0, true))],
+      ["Ground by country", () => OWN.floors.value > 0, (on) => ((OWN.floors.value = on ? 1 : 0), grass.again())],
+    ];
+  row.hidden = false;
+  for (const [name, is, set] of SWITCHES) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.setAttribute("aria-pressed", String(is()));
+    b.onclick = () => (set(!is()), b.setAttribute("aria-pressed", String(is())));
+    row.append(b);
+  }
+  // "Show me": every kind of thing, one press away (show.ts). Asked again, the next one along the day
+  const pick = document.createElement("select"),
+    more = document.createElement("button"),
+    herd = (label: string, kind: string, bank = false): Sight => ({ label, herd: kind, bank }),
+    built = (label: string, kind: string, turns?: boolean): Sight => ({ label, kind, turns }),
+    SIGHTS: [string, Sight[]][] = [
+      ["Large animals", [herd("Elephants", "elephant"), herd("Giraffes", "giraffe"), herd("Bison", "bison"), herd("Wildebeest and zebras", "wildebeest"), herd("Wild horses", "horse-bay"), herd("Camels", "camel"), herd("Red deer", "stag"), herd("Caribou", "caribou"), herd("Pronghorn", "pronghorn"), herd("Gazelles", "gazelle"), herd("Ibex", "ibex"), herd("Bear", "bear"), herd("Wolves", "wolf")]],
+      ["Small animals", [herd("Fox", "fox"), herd("Hares", "hare"), herd("Boar and piglets", "boar"), herd("Herons", "heron", true), herd("Flamingos", "flamingo", true)]],
+      ["Built", [built("Village of stone houses", "hamlet:cottage"), built("Windmill", "hamlet:cottage", true), built("Water mill", "boats", true), built("Boats and jetty", "boats"), { label: "Bridge", stream: true }, built("Log cabins", "hamlet:log"), built("Town street", "hamlet:town"), built("Mud houses", "hamlet:mud"), built("Felt tents", "hamlet:ger"), built("Hide tents", "hamlet:hide"), built("Houses on stilts", "hamlet:stilt")]],
+      ["Kept animals", [{ label: "Sheep", kind: "hamlet", flock: "sheep" }, { label: "Cows", kind: "hamlet", flock: "cow" }, { label: "Goats", kind: "hamlet", flock: "goat" }, { label: "Hens at a door", kind: "hamlet", flock: "hen" }, { label: "Donkey", kind: "hamlet", flock: "donkey" }]],
+      ["By the way", [built("Ruin", "wayside:ruin"), built("Standing stones", "wayside:standing"), built("Shrine", "wayside:shrine"), built("Cairn", "wayside:cairn")]],
+      ["Wonders", [built("Floating rocks", "skystone"), { label: "Sea of cloud", over: true, sky: "dawn" }, { label: "Thunderstorm", sky: "storm" }]],
+    ],
+    flat = SIGHTS.flatMap(([, l]) => l),
+    last = new Map<Sight, number>(),
+    WADERS: Record<string, Group> = { heron: [["heron", 1, 3]], flamingo: [["flamingo", 9, 26]] },
+    wants = (w: Sight): Wanted => ({
+      kind: w.kind, turns: w.turns, flock: w.flock, stream: w.stream, bank: w.bank, over: w.over,
+      biomes: w.biome !== undefined ? [w.biome] : w.herd === "flamingo" ? BIOMES.flatMap((b, i) => (HOT.has(b.zone) ? [i] : [])) : w.herd && !w.bank ? herdsOf(w.herd).biomes : undefined,
+    }),
+    go1 = async (w: Sight) => {
+      const group = w.herd ? (WADERS[w.herd] ?? herdsOf(w.herd).group) : undefined;
+      if (group) await Promise.all(group.map(([k]) => herds.ask(k)));
+      // (a herd may find no room after all, among trees that only the page knows of: then the next place)
+      for (let tries = 0; tries < 5; tries++) {
+        say(`Looking for: ${w.label.toLowerCase()}…`);
+        const { shown: o } = (await ask({ type: "show", coarse: coarse.pts, coarseAt: coarse.at, total: Math.min(dayEnd(), dayLong), wanted: wants(w), after: last.get(w) ?? -1 })) as { shown?: Shown };
+        if (!o) break;
+        last.set(w, o.s);
+        herds.wanted = group;
+        herds.wade = !!w.bank;
+        places.push(o.spot);
+        await go(places.length - 1);
+        places.pop();
+        here = Math.max(0, places.findIndex((p) => p.at > o.spot.at) - 1);
+        // (the storm only for the storm, dawn for the clouds, and afterwards the weather as it was)
+        if (w.sky && weather !== w.sky) (before ??= weather), (weather = w.sky), shown(), dress();
+        else if (!w.sky && before) (weather = before), (before = undefined), shown(), dress();
+        // nothing in the way: a lane from us to it, clear of what grows
+        const mid = o.built?.way[o.built.way.length >> 1],
+          reach = w.over ? 70 : mid ? 0.9 * Math.hypot(mid[0] - o.spot.x, mid[1] - o.spot.z) + 14 : w.bank ? 34 : group ? 44 : 0,
+          lane = Array.from({ length: Math.floor(reach / 5) }, (_, k): [number, number, number] => [o.spot.x + Math.sin(o.spot.az) * (k + 1) * 5, o.spot.z + Math.cos(o.spot.az) * (k + 1) * 5, 3 + (w.over ? 0.4 : 0.22) * (k + 1) * 5]);
+        if (w.kind !== "skystone") wood.clearing(lane), low.clearing(lane);
+        if (w.kind === "skystone") aside.pitch = eye.pitch = 0.12;
+        if (o.built) await works.add(o.built.way, o.built.s, o.built.seed, time, false, origin, o.built.kind);
+        if (w.stream) {
+          // the walk builds its own bridge, where it comes to the water: we wait for that, and look at it
+          for (let k = 0; k < 80 && !works.all.some((q) => q.site.over); k++) {
+            for (let n = 0; n < 4; n++) works.step(walker(), origin);
+            await new Promise((f) => setTimeout(f, 40));
+          }
+          const b = works.all.find((q) => q.site.over)?.site;
+          if (!b || Math.hypot(b.x - o.spot.x, b.z - o.spot.z) > 110) continue;
+          eye.yaw = gaze.yaw = Math.atan2(b.x - o.spot.x, b.z - o.spot.z);
+          return;
+        }
+        if (!group) return;
+        herds.step(walker(), 0);
+        if (herds.all.some((h) => h.kind === group[0][0])) return;
+      }
+      say("");
+      $("place").textContent = `${w.label}: nowhere on today's way`;
+    };
+  pick.id = "show";
+  pick.setAttribute("aria-label", "Show me one of the things in today's world");
+  pick.append(new Option("Show me…", ""));
+  const add = (name: string, l: [string, number][]) => {
+    const g = document.createElement("optgroup");
+    g.label = name;
+    for (const [t, i] of l) g.append(new Option(t, String(i)));
+    pick.append(g);
+  };
+  for (const [name, l] of SIGHTS) add(name, l.map((w) => [w.label, flat.indexOf(w)]));
+  more.textContent = "Another";
+  more.disabled = true;
+  const show1 = () => {
+    if (pick.value === "") return;
+    more.disabled = false;
+    void go1(flat[Number(pick.value)]).catch(fail);
+  };
+  pick.onchange = show1;
+  more.onclick = show1;
+  row.before(Object.assign(document.createElement("div"), { className: "group" }));
+  row.previousElementSibling!.append(pick, more);
+  // (today's countries, as soon as the day is known)
+  listed = async () => {
+    const { countries: l, met } = (await ask({ type: "countries", coarse: coarse.pts, coarseAt: coarse.at, total: Math.min(dayEnd(), dayLong), wants: flat.map(wants) })) as { countries: [number, number][]; met: boolean[] };
+    // (what lives in none of them is not to be had today)
+    met.forEach((m, i) => {
+      const q = m ? undefined : pick.querySelector<HTMLOptionElement>(`option[value="${i}"]`);
+      if (q) (q.disabled = true), (q.textContent += " (not today)");
+    });
+    const from = flat.length;
+    flat.push(...l.map(([b]): Sight => ({ label: BIOMES[b].name, biome: b })));
+    add("Countries of today", l.map(([b], i) => [BIOMES[b].name, from + i]));
+  };
+  sight = go1;
+  shows = flat;
+}
 function shown() {
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-weather]"))) b.setAttribute("aria-pressed", String(b.dataset.weather === weather));
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-pace]"))) b.setAttribute("aria-pressed", String(Number(b.dataset.pace) === pace));
@@ -885,7 +1171,7 @@ function loop(t: number) {
 requestAnimationFrame(loop);
 start().catch(fail);
 
-/** How fast is it here, and what takes the time? Half a minute: frames as they come while walking, then the frame without each of its parts. What it finds
+/** How fast is it here, and what takes the time? A minute or two: frames as they come while walking, then the frame without each of its parts, then each of its steps by itself. What it finds
  * is shown, and kept with the page (its database), for whoever works on it: the graphics' name, sizes and times, nothing else. */
 let testing = false;
 async function test() {
@@ -898,6 +1184,8 @@ async function test() {
     frame = () => new Promise<number>((f) => requestAnimationFrame(f)),
     tell = (t: string) => ($("speed").textContent = t),
     was = walkOn,
+    // (a phone left alone goes dark, and the test stands still)
+    awake = await Promise.race([(navigator as any).wakeLock?.request?.("screen").catch(() => undefined), new Promise<undefined>((f) => setTimeout(f, 800))]) as { release?: () => void } | undefined,
     s1 = (v: number) => Math.round(v * 10) / 10;
   try {
     // walking, as it is: each frame's own work, and the time from one to the next
@@ -960,26 +1248,30 @@ async function test() {
       out.clock = { disjoint: !!gl.getParameter(clock.GPU_DISJOINT_EXT), ...Object.fromEntries(Object.entries(sum).map(([n, v]) => [n, { mean: s1(v.reduce((a, b) => a + b, 0) / v.length), most: s1(Math.max(...v)), n: v.length }])) };
     }
     // the frame without each of its parts
-    const time = async () => {
+    const time = async (n = 2) => {
         draw(1 / 30);
         done();
         const all: number[] = [];
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 3; k++) {
           await frame();
           const t = performance.now();
-          draw(1 / 30), draw(1 / 30);
+          for (let q = 0; q < n; q++) draw(1 / 30);
           done();
-          all.push((performance.now() - t) / 2);
+          all.push((performance.now() - t) / n);
         }
-        return s1(all.sort((p, q) => p - q)[2]);
+        return s1(all.sort((p, q) => p - q)[1]);
       },
       parts: Record<string, number> = {},
+      wholes: Record<string, number> = {},
       hide = (o: THREE.Object3D): [() => void, () => void] => [() => void (o.visible = false), () => void (o.visible = true)],
       st = style as unknown as { draw: unknown },
       brushes = st.draw,
       strip = 1024 / STRIPS,
       storm = light.storm,
       own = scale,
+      samples = dev.main.samples,
+      shadow = light.sun.shadow.mapSize.x,
+      things = scene.children.filter((o) => o.visible && !(o as THREE.Light).isLight && o !== light.sun.target && o !== light.flash.target),
       sized = (k: number) => ((scale = own * k), resize()),
       tries: [string, () => void, () => void][] = [
         ["whole", () => {}, () => {}],
@@ -994,14 +1286,30 @@ async function test() {
         // (the same with twice the points, and with half: is it the points of the picture, or what stands in it?)
         ["twiceThePoints", () => sized(1.414), () => sized(1)],
         ["halfThePoints", () => sized(0.707), () => sized(1)],
+        // (what of it is neither the points nor the things: a chip that works in tiles has to write a picture out and take it up again, all its samples with it)
+        ["oneSample", () => dev!.sampled(0), () => dev!.sampled(samples)],
+        ["twoSamples", () => dev!.sampled(2), () => dev!.sampled(samples)],
+        ["samplesLetGo", () => void (dev!.lets = true), () => void (dev!.lets = false)],
+        ["smallerShadows", () => light.fineAs(shadow / 2), () => light.fineAs(shadow)],
+        ["nothingInIt", () => things.forEach((o) => (o.visible = false)), () => things.forEach((o) => (o.visible = true))],
         ["wholeAgain", () => {}, () => {}],
       ];
+    // A chip goes faster the longer it has much to do: the same frame took 9.8 ms at the beginning of a test and 4.8 at its end. So it is kept busy a while first, and the
+    // whole frame is timed before and after each of these: `wholes` is what to hold `parts` against.
+    for (const until = performance.now() + 3000; performance.now() < until; done()) await frame(), draw(1 / 30), draw(1 / 30);
+    let whole = await time();
     for (const [i, [name, off, on]] of tries.entries()) {
-      tell(`Testing… ${50 + Math.round((i / tries.length) * 45)}%`);
+      tell(`Testing… ${50 + Math.round((i / tries.length) * 25)}%`);
       off();
       parts[name] = await time();
       on();
+      const after = await time();
+      wholes[name] = s1((whole + after) / 2);
+      whole = after;
     }
+    // (eight frames to a wait and not two: is it the frame that takes so long, or the waiting?)
+    parts.eightToAWait = await time(8);
+    wholes.eightToAWait = whole;
     // a strip of the hills' shadows, and a band of land sent to the card
     done();
     let t = performance.now();
@@ -1009,42 +1317,93 @@ async function test() {
     done();
     parts.strip = s1((performance.now() - t) / 4);
     out.parts = parts;
+    out.wholes = wholes;
     out.strip = strip;
     const x = gl.getExtension("WEBGL_debug_renderer_info"),
       info = renderer.info.render;
     out.device = { graphics: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), textures: [gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)], refused, cores: navigator.hardwareConcurrency ?? 0, dpr: devicePixelRatio, screen: [innerWidth, innerHeight], lite };
     out.drawn = { size: [size.w, size.h], scale, gauge: s1(gauge), further, tris: info.triangles, calls: info.calls, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell.drawn };
     out.place = { seed: SEED, day: Math.round(day()), look: moment.look.name };
-    let saved = false;
-    try {
-      const db = await Promise.race([(window as any).claude?.use?.("db"), new Promise((f) => setTimeout(() => f(null), 8000))]);
-      if (db) await (db as any).doc(`tests/${Date.now()}`).set({ ...out, at: new Date().toISOString() }), (saved = true);
-    } catch (e) {
-      console.warn("the test was not saved", e);
-    }
+    const id = `tests/${Date.now()}`,
+      put = async () => {
+        try {
+          const db = await Promise.race([(window as any).claude?.use?.("db"), new Promise((f) => setTimeout(() => f(null), 8000))]);
+          if (db) return await (db as any).doc(id).set({ ...out, at: new Date().toISOString() }), true;
+        } catch (e) {
+          console.warn("the test was not saved", e);
+        }
+        return false;
+      };
+    // (so far, in case it is left before its end)
+    await put();
+    // and each step of a frame by itself, done many times over
+    out.passes = await stepwise(frame, lite ? { times: 8, tries: 1 } : { times: 16, tries: 2 }, (k) => tell(`Testing… step by step, ${75 + Math.round(k * 25)}%`));
+    const saved = await put();
     (window as any).painted.tested = out;
     tell(`${saved ? "Saved" : "Not saved"}: ${Math.round(1000 / at(0.5))} fps, longest ${Math.round(at(1))} ms`);
   } finally {
+    void awake?.release?.();
     walkOn = was;
     shown();
     testing = false;
     testedAt = performance.now();
   }
 }
+/** What each step of a frame costs (passes.ts). */
+function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: number }, on?: (k: number) => void) {
+  const gl = renderer.getContext(),
+    px = new Uint8Array(4),
+    round = (v: number) => Math.round(v * 100) / 100;
+  steadily = true;
+  // (the grass is placed anew each time: on a walk that is every few metres)
+  return passes(renderer, scene, () => (grass.again(), draw(1 / 30)), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], built: [works.group], land: [land.mesh, land.water], sky: [sky] }, rest, { ...how, on }).then((o) => ({
+    whole: round(o.whole), change: Math.round(o.change * 1000) / 1000, steps: o.steps.map((s) => ({ ...s, ms: round(s.ms) })), sceneWithout: Object.fromEntries(Object.entries(o.sceneWithout).map(([k, v]) => [k, round(v)])),
+  })).finally(() => (steadily = false));
+}
 let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
+/** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
+function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number }) {
+  if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
+  land.tell.px = o.px ?? land.tell.px;
+  CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
+  if (o.clear !== undefined) clear = !!o.clear;
+  laid = o.laid ?? laid;
+  over = o.over ?? over;
+  if (o.samples !== undefined) dev?.sampled(o.samples);
+  size = { w: 0, h: 0 };
+  resize();
+  style?.resize(size.w, size.h, true);
+}
+
 /** For checks, from outside: step it, look at it, time it. */
 (window as any).painted = {
+  tune,
+  fine: () => fine,
+  /** Do all that a frame needs but draw no picture (to time the processor's part, where there is no card). */
+  quiet: (on: boolean) => ((dev!.quiet = on), (style!.draw = on ? () => "" : Styler.prototype.draw)),
   ready: () => !!dev && $("loading").hidden,
   marks,
-  places: () => places.map((p) => ({ ...p, name: BIOMES[p.biome].name })),
+  places: () => places.map((p) => ({ ...p, name: nameOf(p.biome) })),
   go,
+  /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
+  stand: async (at: number) => {
+    const { spot } = await ask({ type: "spot", coarse: coarse.pts, coarseAt: coarse.at, at });
+    places.push(spot);
+    await go(places.length - 1);
+    return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
+  },
+  /** For a check: as if chosen from the list of things to see. */
+  sights: () => shows.filter((_, i) => !document.querySelector<HTMLOptionElement>(`#show option[value="${i}"]`)?.disabled).map((w) => w.label),
+  show: (label: string) => sight?.(shows.find((w) => w.label === label)!).then(() => $("place").textContent),
+  /** How far the day's walk goes (m). */
+  long: () => Math.min(dayEnd(), dayLong),
   eye,
   draw,
   set: (o: { weather?: string; smear?: number; time?: number }) => {
     if (o.weather) (weather = o.weather), dress();
-    if (o.smear !== undefined) (smear = o.smear), (style = new Styler("paint", size.w, size.h, 0.75, smear));
+    if (o.smear !== undefined) (smear = o.smear), (style = new Styler("paint", style?.w ?? size.w, style?.h ?? size.h, 0.75, smear)), (style.clear = clear);
     if (o.time !== undefined) (time = o.time), (AIR.windT.value = o.time);
   },
   size: (w: number, h: number) => {
@@ -1056,8 +1415,13 @@ press("test", () => void test().catch(fail));
   wood: () => wood,
   low: () => low,
   life,
+  herds,
+  works,
+  clime,
+  sea,
+  walker,
   about,
-  parts: { light, land, grass, grids, sky, cam },
+  parts: { light, land, grass, grids, sky, cam, dev: () => dev },
   style: () => style,
   horizon,
   /** For a check: draw this moment with nothing left out for being behind a hill (the lists as they were made, but for that). */
@@ -1071,6 +1435,7 @@ press("test", () => void test().catch(fail));
     grids.changes++;
   },
   test,
+  passes: (how?: { times?: number; tries?: number }) => stepwise(() => new Promise((f) => setTimeout(f, 0)), how),
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,
   walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),
@@ -1078,6 +1443,7 @@ press("test", () => void test().catch(fail));
   reorigin,
   busy: () => laying[0] || laying[1] || finding || chores.length > 0,
   notes,
+  jobs,
   where: () => {
     const x = eye.x + origin.x, z = eye.z + origin.z, p = pointAt(way, wayAt, along);
     return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - grids.height(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };

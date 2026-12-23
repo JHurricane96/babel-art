@@ -23,6 +23,11 @@ export interface Storm {
   lit?: { az: number; el: number };
   /** How far its towers lean and wander as they climb (0: they stand upright, which shows as straight joins from some sides; about 1). */
   loose?: number;
+  /** Turn all of it round by so many degrees: as seen toward `az` it is then what it was toward `az - turn` (its towers stand to the east of it, which is to one side only when one
+   * looks north). */
+  turn?: number;
+  /** How far the shelf thins out and frays toward its two ends (0: it ends as it is, which shows if one looks there; 1). */
+  ends?: number;
   /** How fast it moves: 1 is about life; more shows. */
   pace?: number;
   /** Where the picture of it looks (degrees), and how many pixels across. */
@@ -76,12 +81,13 @@ function cells() {
 }
 
 const CLOUD = `${VN3}
-uniform highp sampler3D heaps; uniform vec3 mid, sunDir; uniform float T, top, base, loose;
+uniform highp sampler3D heaps; uniform vec3 mid, sunDir; uniform float T, top, base, loose, ends; uniform vec2 round1;
+vec2 own(vec2 v){ return vec2(v.x * round1.x + v.y * round1.y, v.y * round1.x - v.x * round1.y); }
 /** Heaps of cloud about 0, from -0.5 to 0.5; they climb and drift. */
 float heap(vec3 p, bool fine){ vec3 u = p - vec3(0.015, 0.022, 0.0) * T; float n = texture(heaps, u * vec3(0.15, 0.17, 0.15)).g; if (fine) n = mix(n, texture(heaps, u * 0.6 + 0.3).g, 0.34); return clamp((n - 0.24) * 1.9, 0.0, 1.0) - 0.5; }
 /** How thick the cloud is at a place (km), 0 to 1. \`gap\`: about how far off the nearest cloud is; \`rain\`: how hard it rains there. */
 float cloud(vec3 p, bool fine, out float gap, out float rain) {
-  vec3 q = p - mid; float R = length(q.xz), H = top - base, h = (p.y - base) / H; rain = 0.0;
+  vec3 q = p - mid; q.xz = own(q.xz); float R = length(q.xz), H = top - base, h = (p.y - base) / H; rain = 0.0;
   // the tower: wide at the foot, drawn in, wide again where it meets the anvil; it leans with the wind aloft
   vec2 lean = q.xz + vec2(1.0, -0.2) * h * h; float r = 2.2 - 0.95 * smoothstep(0.0, 0.5, h) + 0.7 * smoothstep(0.55, 1.0, h);
   float d = min(r - length(lean * vec2(0.86, 1.0)), min(p.y - base, (top + 0.15 - p.y) * 1.2));
@@ -97,7 +103,7 @@ float cloud(vec3 p, bool fine, out float gap, out float rain) {
   if (a > -0.15) { float comb = 0.6 * vn3(vec3(q.x * 0.32 - T * 0.006, q.z * 1.2, 7.0)) + 0.4 * vn3(vec3(q.x * 0.9 - T * 0.01, q.z * 3.6, 11.0 + p.y * 2.0)); dens = max(dens, 0.5 * clamp((a + 0.42 * (comb - 0.62)) / 0.3, 0.0, 1.0)); }
   // the underside, and the shelf at its front: a lip that hangs lower, in layers
   if (p.y < base + 1.0) { float low = vn3(vec3(p.xz * 0.5, 3.0)), wob = vn3(vec3(p.xz * 1.6 + 9.0 - T * 0.03, 5.0 + T * 0.02)), edge = 5.6 + 1.6 * (low - 0.5) + 0.35 * (wob - 0.5), lip = smoothstep(edge - 1.5, edge - 0.1, R);
-    float under = base - 0.34 * lip + 0.14 * (wob - 0.5) * (1.0 - lip), over = base + 0.62 - 0.72 * lip * lip + 0.5 * (low - 0.4) + 0.3 * (wob - 0.5), v = min((edge - R) * 0.8, min((p.y - under) * 1.6, over - p.y)); gap = min(gap, max(0.0, -v - 0.12));
+    float under = base - 0.34 * lip + 0.14 * (wob - 0.5) * (1.0 - lip), over = base + 0.62 - 0.72 * lip * lip + 0.5 * (low - 0.4) + 0.3 * (wob - 0.5), v = min((edge - R) * 0.8, min((p.y - under) * 1.6, over - p.y)); if (ends > 0.0) { float e1 = smoothstep(0.42, 1.0, abs(q.x) / edge); v -= ends * e1 * (0.2 + 0.75 * vn3(vec3(p.xz * 0.9 - T * 0.02, 13.0 + p.y * 1.6))); } gap = min(gap, max(0.0, -v - 0.12));
     if (v > -0.2) dens = max(dens, clamp((v + 0.16 * heap(p * 1.9, fine) + 0.075 * lip * (vn3(vec3(p.xz * 0.45, (p.y + 0.11 * R) * 8.0)) + 0.6 * vn3(vec3(p.xz * 1.3, (p.y + 0.11 * R) * 21.0)) - 0.8) * 3.2) / 0.1, 0.0, 1.0));
     if (p.y < base && R < edge - 0.4) { vec2 g = q.xz + vec2(0.5, 0.1) * (base - p.y); rain = smoothstep(edge - 0.6, edge - 2.4, R) * smoothstep(0.36, 0.7, 0.6 * vn3(vec3(g * 0.8, 21.0 + T * 0.01)) + 0.4 * vn3(vec3(g * 2.4, 25.0))) * (0.45 + 0.8 * vn3(vec3(g * 8.0, 28.0 + p.y * 0.8 + T * 0.5))); gap = 0.0; } }
   else gap = min(gap, R < 6.8 ? p.y - base - 0.9 : R - 5.6);
@@ -139,6 +145,8 @@ export class StormSky {
         top: { value: s.top },
         base: { value: s.base },
         loose: { value: s.loose ?? 0 },
+        ends: { value: s.ends ?? 0 },
+        round1: { value: new THREE.Vector2(Math.cos((s.turn ?? 0) * deg), Math.sin((s.turn ?? 0) * deg)) },
         cs: { value: lin(s.sun) },
         ck: { value: lin(s.sky) },
         cu: { value: lin(s.under) },
@@ -157,7 +165,7 @@ export class StormSky {
               // what the sun loses on its way in
               float deep = 0.0, w = 0.13, at = 0.0, x, g; for (int j = 0; j < 5; j++) { at += w; deep += w * cloud(p + sunDir * at, j < 2, g, x); w *= 1.7; }
               float h = clamp((p.y - base) / (top - base), 0.0, 1.0), lit = 0.72 * exp(-deep * 6.5) + 0.28 * exp(-deep * 1.4);
-              vec3 col = cs * lit * glow * mix(mix(0.03, 0.55, smoothstep(0.0, 7.0, p.x - mid.x)), 1.0, smoothstep(0.1, 0.34, h)) + mix(cu, ck, smoothstep(0.0, 0.55, h));
+              vec3 col = cs * lit * glow * mix(mix(0.03, 0.55, smoothstep(0.0, 7.0, own(p.xz - mid.xz).x)), 1.0, smoothstep(0.1, 0.34, h)) + mix(cu, ck, smoothstep(0.0, 0.55, h));
               // the shelf is laid down in layers, dark and less dark
               float R = length(p.xz - mid.xz), y1 = p.y + 0.1 * R; col *= mix(0.45 + 1.1 * smoothstep(0.25, 0.75, 0.65 * vn3(vec3(p.xz * 0.35, y1 * 6.5)) + 0.35 * vn3(vec3(p.xz * 1.1, y1 * 17.0))), 1.0, smoothstep(0.1, 0.25, h)); col += ck * 0.55 * smoothstep(0.06, 0.17, h) * (1.0 - smoothstep(0.17, 0.3, h)) * smoothstep(3.0, 5.0, R);
               ${apart ? "" : "if (flash.w > 0.0) "}{ vec3 e = p - flash.xyz; ${apart ? "struck += left * (1.0 - exp(-c * dt * 13.0)) *" : "col +="} vec3(0.75, 0.82, 1.0) * flash.w * (exp(-dot(e, e) * 0.55) + 0.12 * exp(-dot(e, e) * 0.07)); }

@@ -1,3 +1,5 @@
 # Branches whose jobs/ the drawing machine does, besides its own (machine/runner.mjs). One a line.
 claude/strata-concept-art
 claude/strata-render-machine
+claude/strata-speed
+claude/vista-sprite-art

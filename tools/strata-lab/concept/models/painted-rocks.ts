@@ -17,8 +17,8 @@ export type Role = keyof typeof ROCK_ROLES;
 export const rockBudget = (role: string, detail: number) => [40, 180, 1300][detail] * (role === "outcrop" ? 3 : role === "rubble" ? (detail ? 2 : 4) : role === "erratic" ? 2 : 1);
 
 /** Everything on the near side of it: n . p <= d. */
-type Plane = [V3, number];
-interface Block {
+export type Plane = [V3, number];
+export interface Block {
   planes: Plane[];
   /** A point inside, and about how far it reaches from there. */
   c: V3;
@@ -38,7 +38,7 @@ interface Block {
   /** A thin plate against a thicker one: from far off, not drawn. */
   thin?: boolean;
 }
-interface Face {
+export interface Face {
   n: V3;
   p: V3[];
   edge: boolean;
@@ -87,7 +87,7 @@ function hull(b: Block, planes: Plane[], sharp: number): Face[] {
 /** How a block may be drawn, the finest first: worn and its faces broken up, worn, as it broke, without its chips. */
 const PLAINEST = 3;
 /** Its planes, and then one along every edge, to wear it back. */
-function shape(b: Block, level: number): Face[] {
+export function shape(b: Block, level: number): Face[] {
   const planes = level < PLAINEST ? [...b.planes, ...(b.chips ?? [])] : b.planes,
     faces = hull(b, planes, planes.length);
   if (level > 1 || b.worn <= 0) return faces;
@@ -150,7 +150,7 @@ function wrap(blocks: Block[], floor: Plane, most: number): { b: Block; faces: F
 /** Not its underside, and not under the ground. */
 const shows = (f: Face) => f.n[1] > -0.75 && Math.max(...f.p.map((p) => p[1])) > 0;
 /** What a broken face is made of: the layers it breaks along (or any three ways, where it has none), and across them. */
-type Cuts = [n: V3, step: number, odd: number][];
+export type Cuts = [n: V3, step: number, odd: number][];
 /** A polygon parted by unevenly spaced planes: each piece, and which layer it is of. The planes are the same all round the rock. */
 function parted(p0: V3[], [n, step, odd]: Cuts[0]): { p: V3[]; k: number }[] {
   const at = p0.map((p) => dot(n, p)),
@@ -177,7 +177,7 @@ function parted(p0: V3[], [n, step, odd]: Cuts[0]): { p: V3[]; k: number }[] {
   }
   return out;
 }
-const cells = (f: Face, cuts: Cuts) => parted(f.p, cuts[0]).flatMap((x) => parted(x.p, cuts[1]).flatMap((y) => parted(y.p, cuts[2]).map((z) => ({ p: z.p, k: x.k, j: y.k * 7 + z.k }))));
+export const cells = (f: Face, cuts: Cuts) => parted(f.p, cuts[0]).flatMap((x) => parted(x.p, cuts[1]).flatMap((y) => parted(y.p, cuts[2]).map((z) => ({ p: z.p, k: x.k, j: y.k * 7 + z.k }))));
 /** How many triangles they come to: at level 0 every face is broken up. */
 const cost = (faces: Face[], level: number, cuts?: Cuts) => faces.reduce((s, f) => s + (level === 0 && cuts ? cells(f, cuts).reduce((q, x) => q + x.p.length - 2, 0) : f.p.length - 2), 0);
 
@@ -197,14 +197,14 @@ interface Stone {
 }
 const r_ = (R: Rand, a: number, b: number) => a + (b - a) * R();
 /** A frame: along the strike, up through the beds, and across. */
-type Frame = [V3, V3, V3];
-const frame = (yaw: number, dip: number, way: number): Frame => {
+export type Frame = [V3, V3, V3];
+export const frame = (yaw: number, dip: number, way: number): Frame => {
   const up = norm(add(mul(UP, Math.cos(dip)), mul(azel(way, 0), Math.sin(dip)))),
     x = norm(sub(azel(yaw, 0), mul(up, dot(azel(yaw, 0), up))));
   return [x, up, cross(x, up)];
 };
 /** A joint block: six sides, a little out of true, and corners broken off. */
-function block(R: Rand, c: V3, half: V3, f: Frame, o: { skew?: number; corners?: number; bite?: number; worn?: number; tint?: number; mass?: number } = {}): Block {
+export function block(R: Rand, c: V3, half: V3, f: Frame, o: { skew?: number; corners?: number; bite?: number; worn?: number; tint?: number; mass?: number } = {}): Block {
   const planes: Plane[] = [],
     skew = o.skew ?? 0.12,
     reach = (n: V3) => Math.abs(dot(n, f[0])) * half[0] + Math.abs(dot(n, f[1])) * half[1] + Math.abs(dot(n, f[2])) * half[2];

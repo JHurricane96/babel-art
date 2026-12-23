@@ -40,6 +40,8 @@ export interface LandData {
   /** River segments, 7 floats each: ax, az, bx, bz, level at a, level at b, half-width. */
   rivers: Float32Array;
   places: Place[];
+  /** Which region each cell lies in, if the land has any (../painted/regions.ts). */
+  region?: Uint8Array;
   /** What setLand works out from the rest (kept with the land once worked out, so the threads it
    * is sent to need not work it out again). */
   derived?: { terr: Float32Array; mesa: Float32Array; bucketN: number; bucketStart: Int32Array; bucketList: Int32Array };
@@ -188,6 +190,22 @@ export function landFromWorld(w: World2D): LandData {
   return { seed: w.seed, n, cell, h: w.h, wet, sea: w.sea, biome: w.biome, zone: w.zone, rough, rock: w.rock, rivers: Float32Array.from(segs), places };
 }
 
+/** Gives regions a shape of their own (../painted/regions.ts). The old Vista has none. */
+export interface Shaper {
+  /** The height at a point: `base` the world's, `h` with all of its relief; `still` (1 to 0): how near water it is that keeps its own shore. */
+  at(x: number, z: number, base: number, h: number, still: number): number;
+  /** What the last `at` said besides: water standing there (its level), and whether it is lava, or as still as glass. */
+  level: number;
+  lava: boolean;
+  glass: boolean;
+  /** Too near lava to go. */
+  hot: boolean;
+  /** What kind of ground it is there (KIND), or -1: as everywhere. */
+  kind(x: number, z: number, h: number, slope: number, b: number): number;
+}
+let shaper: Shaper | undefined;
+export const shaped = (s?: Shaper) => void (shaper = s);
+
 // ---- Asking about a point -----------------------------------------------------------------------
 let L: LandData | null = null;
 /** Per world cell, smoothed: how much the land breaks into benches and cliffs, and into mesas. */
@@ -266,7 +284,7 @@ export const worldSize = () => (L ? L.n * L.cell : 0);
 /** How far (m) a river wanders from the straight pieces it is kept as (setLand's buckets allow for it). */
 const MEANDER = 62;
 /** What the last ground() call learnt besides the height. */
-export const G = { level: -1e9, river: 1e9, rw: 0, lake: false, sea: false, rough: 0 };
+export const G = { level: -1e9, river: 1e9, rw: 0, lake: false, sea: false, rough: 0, lava: false, glass: false, hot: false };
 
 const cr = (p0: number, p1: number, p2: number, p3: number, t: number) =>
   p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
@@ -400,9 +418,10 @@ export function ground(x: number, z: number) {
   let h = base + detail * quiet;
   // Rock standing out: blocks with steep sides (mesas and buttes, or crags and tors), and in
   // patches the land stepped into benches, with cliffs between where the beds show.
-  const mw = lin(MESA, n, u, v) * quiet,
+  // (land in regions has shapes of its own: none of these, or halves of them stand where two regions meet)
+  const mw = shaper ? 0 : lin(MESA, n, u, v) * quiet,
     // Benches only on rugged ground (on gentle slopes they would be long, even stripes).
-    tw = lin(TERR, n, u, v) * quiet * smooth(0.1, 0.4, rough);
+    tw = shaper ? 0 : lin(TERR, n, u, v) * quiet * smooth(0.1, 0.4, rough);
   if (mw > 0.01) {
     const m = fbm(x / 1300, z / 1300, 91, 3),
       thr = 0.64 - 0.05 * mw;
@@ -422,6 +441,7 @@ export function ground(x: number, z: number) {
       h += (S * (i + smooth(e, 1, f) - off) - h) * tw * patch * smooth(0.42, 0.68, 0.6 * vnoise(x / 520 + i * 7.3, z / 520 - i * 4.1, 107) + 0.4 * vnoise(i * 3.7, 0.5, 109));
     }
   }
+  if (shaper) h = shaper.at(x, z, base, h, quiet);
   // A river has its level from the coarse world, and hollows have come since: across one its water stood over the land on both sides, up to 20 m, with
   // walls. So the land is filled there, to a floor that falls gently away from the river. (Not into a lake or the sea it runs to.)
   const reach = rw * 4 + 56;
@@ -453,6 +473,12 @@ export function ground(x: number, z: number) {
   if (lake > -1e8 && h < lake) level = lake;
   if (sea && h < 0) level = Math.max(level, 0);
   if (dr < rw + 2.5 && h < lv) level = Math.max(level, lv);
+  // (standing water of a region's own: a lake like any other)
+  const own = shaper && shaper.level > h && shaper.level > level;
+  if (own) level = lake = shaper!.level;
+  G.lava = !!own && shaper!.lava;
+  G.glass = !!own && shaper!.glass;
+  G.hot = !!shaper && shaper.hot;
   G.level = level;
   G.river = dr;
   G.rw = rw;
@@ -462,14 +488,20 @@ export function ground(x: number, z: number) {
   return h;
 }
 
+/** Where the border of a biome or a region is looked for, for a point: some way off, by a wander of its own. (The map's cells are 200 m squares: their edges wander at every scale from kilometres down to a
+ * few metres, or seen from afar a staircase of cells was a long straight line, and blocks of colour.) Into WANDER. */
+export const WANDER = [0, 0];
+export function wander(x: number, z: number) {
+  WANDER[0] = x + 500 * (vnoise(x / 1600, z / 1600, 61) - 0.5) + 280 * (vnoise(x / 430, z / 430, 71) - 0.5) + 120 * (vnoise(x / 150, z / 150, 75) - 0.5) + 50 * (vnoise(x / 55, z / 55, 91) - 0.5) + 20 * (vnoise(x / 19, z / 19, 95) - 0.5);
+  WANDER[1] = z + 500 * (vnoise(x / 1600, z / 1600, 63) - 0.5) + 280 * (vnoise(x / 430, z / 430, 73) - 0.5) + 120 * (vnoise(x / 150, z / 150, 77) - 0.5) + 50 * (vnoise(x / 55, z / 55, 93) - 0.5) + 20 * (vnoise(x / 19, z / 19, 97) - 0.5);
+}
 /** The biome at a point (its borders wander a little), never water. */
 export function biomeAt(x: number, z: number) {
-  // (The map's cells are 200 m squares: their edges wander at every scale from kilometres down to a
-  // few metres, or seen from afar a staircase of cells was a long straight line, and blocks of colour.)
+  wander(x, z);
   const d = L!,
     n = d.n,
-    wx = x + 500 * (vnoise(x / 1600, z / 1600, 61) - 0.5) + 280 * (vnoise(x / 430, z / 430, 71) - 0.5) + 120 * (vnoise(x / 150, z / 150, 75) - 0.5) + 50 * (vnoise(x / 55, z / 55, 91) - 0.5) + 20 * (vnoise(x / 19, z / 19, 95) - 0.5),
-    wz = z + 500 * (vnoise(x / 1600, z / 1600, 63) - 0.5) + 280 * (vnoise(x / 430, z / 430, 73) - 0.5) + 120 * (vnoise(x / 150, z / 150, 77) - 0.5) + 50 * (vnoise(x / 55, z / 55, 93) - 0.5) + 20 * (vnoise(x / 19, z / 19, 97) - 0.5),
+    wx = WANDER[0],
+    wz = WANDER[1],
     u = Math.round(wx / d.cell - 0.5),
     v = Math.round(n - wz / d.cell - 0.5);
   for (let r = 0; r < 4; r++)
@@ -517,6 +549,9 @@ export function kindOf(x: number, z: number, h: number, slope: number, b: number
     nz5 = vnoise(x / 180, z / 180, 5);
   GK.forest = 0;
   GK.edge = 0;
+  const own = shaper ? shaper.kind(x, z, h, slope, b) : -1;
+  if (own === KIND.FOREST) GK.forest = 0.8;
+  if (own >= 0) return own;
   if (look.ground === "snow") return slope > 0.6 ? KIND.ROCK : slope > 0.35 && nz5 > 0.55 ? KIND.SCREE : KIND.SNOW;
   if (slope > 0.95) return KIND.ROCK;
   if (look.ground === "rock") return slope > 0.5 ? KIND.ROCK : KIND.SCREE;

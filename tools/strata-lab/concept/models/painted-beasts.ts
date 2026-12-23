@@ -3,6 +3,11 @@
 import { clamp, hex, lerp, mix, rng, smooth, sub, tone, type V3 } from "./mesh";
 import { add, build, each, ears, frame, poseAt, tail, type Build, type ClipName, type Posed } from "./beast-kit";
 import { FAR_BEASTS } from "./painted-beasts-far";
+import { GREAT_BEASTS } from "./painted-beasts-great";
+import { HORSES } from "./painted-horses";
+import { FOLK } from "./painted-folk";
+import { TAME_BEASTS } from "./painted-tame";
+import { WADING } from "./painted-waders";
 export { CLIPS, beastBudget, type Clip, type ClipName, type Posed } from "./beast-kit";
 
 // ---- The steppe's: the bison, 1.8 m at the hump, tawny over the shoulder and near black at the head.
@@ -271,13 +276,19 @@ export interface Beast {
   rear: number;
   middle: number;
   head: number;
+  /** The highest point of it, looking up (m). */
+  top: number;
+  /** Its own triangles, if fewer than `beastBudget`. */
+  budget?: number[];
   pose(clip: ClipName, u: number, detail: number): Posed;
 }
-const BUILDS: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...FAR_BEASTS };
+const BUILDS: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS };
 export const BEASTS: Record<string, Beast> = Object.fromEntries(
   Object.entries(BUILDS).map(([name, b]) => {
     const F = frame(b, poseAt(b, "walk", 0)),
+      up = frame(b, poseAt(b, "raise", 1)),
       nose = F.H(b.head[b.head.length - 1][0], 0);
-    return [name, { walk: b.walk, run: b.run, front: nose[0], rear: b.trunk[0][0], middle: (b.trunk[3][1] + b.trunk[4][1]) / 2, head: F.H(0, 0)[0], pose: (clip: ClipName, u: number, detail: number) => build(b, poseAt(b, clip, u), detail) }];
+    return [name, { walk: b.walk, run: b.run, front: nose[0], rear: b.trunk[0][0], middle: (b.trunk[3][1] + b.trunk[4][1]) / 2, head: F.H(0, 0)[0], top: Math.max(up.H(0, 0.3)[1], ...b.trunk.map((r) => r[1] + r[3])), pose: (clip: ClipName, u: number, detail: number) => build(b, poseAt(b, clip, u), detail) }];
   }),
 );
+Object.assign(BEASTS, WADING, FOLK);

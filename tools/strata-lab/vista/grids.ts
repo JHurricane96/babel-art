@@ -41,7 +41,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         h = ground(x, z);
       groundH[i] = h;
       surf[i] = Math.max(h, G.level);
-      wk[i] = G.level > h ? (G.lake || G.sea ? 2 : 1) : 0;
+      wk[i] = G.level > h ? (G.lava ? 3 : G.glass ? 4 : G.lake || G.sea ? 2 : 1) : 0;
       DR[i] = G.river - G.rw;
     }
   }
@@ -107,7 +107,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       let k: number = KIND.GRASS,
         forest = 0,
         edge = 0;
-      if (water) k = water === 2 ? KIND.LAKE : KIND.RIVER;
+      if (water) k = water === 4 ? KIND.STILL : water === 3 ? KIND.LAVA : water === 2 ? KIND.LAKE : KIND.RIVER;
       else if (DR[i] < 4 && cell <= 16) k = KIND.SHORE;
       else (k = kindOf(x, z, gh, slope, b)), (forest = GK.forest), (edge = GK.edge);
       h[o] = surf[i];

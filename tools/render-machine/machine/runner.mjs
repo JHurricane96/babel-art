@@ -27,7 +27,18 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   hash = (s) => createHash("sha256").update(s).digest("hex").slice(0, 12),
   me = hash(readFileSync(fileURLToPath(import.meta.url)));
 
+/** Store a file; the network comes and goes, so a few times if need be (a film was once lost to one failure, and with it the word that its job was done). */
 async function put(name, body) {
+  for (let n = 1; ; n++)
+    try {
+      return await put1(name, body);
+    } catch (e) {
+      if (n === 4) throw e;
+      console.error(`${name}: ${e.message}${e.cause ? ` (${e.cause.message ?? e.cause})` : ""}; again`);
+      await sleep(3000 * n);
+    }
+}
+async function put1(name, body) {
   const t = await (await fetch(`${META}/computeMetadata/v1/instance/service-accounts/default/token`, { headers: { "Metadata-Flavor": "Google" } })).json(),
     r = await fetch(`${STORE}/upload/storage/v1/b/${bucket}/o?uploadType=media&name=${encodeURIComponent(name)}`, {
       method: "POST",
@@ -65,12 +76,12 @@ async function work(name, job) {
 
 /** The branches whose jobs it does: its own, then those named in branches.txt there. Each with its newest commit. */
 function branches() {
-  const tip = (b) => (git("fetch", "-q", "origin", b), git("rev-parse", "FETCH_HEAD")),
+  const tip = (b) => ({ b, commit: (git("fetch", "-q", "origin", b), git("rev-parse", "FETCH_HEAD")) }),
     home = tip(branch),
     out = [home];
   let more = "";
   try {
-    more = git("show", `${home}:tools/render-machine/branches.txt`);
+    more = git("show", `${home.commit}:tools/render-machine/branches.txt`);
   } catch {} // (there may be none)
   for (const b of more.split("\n").map((l) => l.replace(/#.*/, "").trim()).filter((l) => /^[\w./-]+$/.test(l)))
     try {
@@ -88,14 +99,16 @@ function stand(commit) {
   git("reset", "-q", "--hard", commit);
   if (lock() !== was) execFileSync("npm", ["ci", "--no-audit", "--no-fund"], { cwd: ROOT, stdio: "inherit" });
 }
-/** The first job not done yet, on any of them. */
+/** When a job of each branch was last done: they take turns, so that one with many jobs does not keep the others waiting. */
+const served = new Map();
+/** The next job not done yet: the first of the branch that has waited longest. */
 function next(tips, done) {
-  for (const commit of tips) {
+  for (const { b, commit } of [...tips].sort((p, q) => (served.get(p.b) ?? 0) - (served.get(q.b) ?? 0))) {
     const files = git("ls-tree", "--name-only", commit, "tools/render-machine/jobs/").split("\n").filter((f) => f.endsWith(".json")).sort();
     for (const f of files) {
       const name = f.split("/").pop().slice(0, -5),
         text = git("show", `${commit}:${f}`);
-      if (done[name] !== hash(text)) return { commit, name, text };
+      if (done[name] !== hash(text)) return { b, commit, name, text };
     }
   }
 }
@@ -104,11 +117,12 @@ let last = Date.now();
 for (;;) {
   try {
     const tips = branches(),
-      mine = hash(execFileSync("git", ["-C", ROOT, "show", `${tips[0]}:tools/render-machine/machine/runner.mjs`]));
-    if (mine !== me) stand(tips[0]), process.exit(75); // started again as it now is on its own branch
+      mine = hash(execFileSync("git", ["-C", ROOT, "show", `${tips[0].commit}:tools/render-machine/machine/runner.mjs`]));
+    if (mine !== me) stand(tips[0].commit), process.exit(75); // started again as it now is on its own branch
     const done = existsSync(DONE) ? JSON.parse(readFileSync(DONE, "utf8")) : {},
       job = next(tips, done);
     if (job) {
+      served.set(job.b, Date.now());
       done[job.name] = hash(job.text); // (once, even if it goes wrong: change the job to try again)
       writeFileSync(DONE, JSON.stringify(done));
       try {

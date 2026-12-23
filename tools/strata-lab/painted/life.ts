@@ -50,7 +50,7 @@ class Flock {
     this.mesh = flowing(this.g, {
       lit,
       leafy: "0.9",
-      smear: 0.8,
+      smear: 0.4, // (more, and each drags a pale copy of itself as large as it is)
       uniforms: this.u,
       decl: `attribute vec4 who; attribute vec2 wing; uniform vec4 way[8], fly, bird, more; uniform vec3 backC, bellyC, eyeAt;
         vec4 wayAt(float s) { float u = clamp(s / fly.z, 0.0, 1.0) * 5.0 + 1.0; int i = int(min(floor(u), 5.0)); float t = u - float(i); vec4 a = way[i - 1], b = way[i], c = way[i + 1], d = way[i + 2];
