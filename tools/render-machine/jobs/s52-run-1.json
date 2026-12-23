@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "film", "--seed=20261223", "--show=Wild horses", "--still", "--run", "--s=7", "--w=1920", "--h=1080", "--with=&every=1", "--out=out/horses-run-shadows-every-frame.mp4"], "minutes": 4, "env": {"VISTA_GL": "egl"}}

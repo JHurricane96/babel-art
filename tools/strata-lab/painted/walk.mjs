@@ -653,6 +653,8 @@ try {
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
       for (let i = 0; i < 150; i++) { P.step(1 / 30), P.draw(1 / 30); if (i % 5 === 0) await rest(); }
       const gone = run ? P.herds.all.filter((h) => P.herds.off(h, P.walker(), true)).map((h) => h.kind) : [];
+      // (they look up first, and are off some seconds later)
+      for (let i = 0; run && i < 165; i++) { P.step(1 / 30), P.draw(1 / 30); if (i % 5 === 0) await rest(); }
       return gone;
     }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), args.includes("--run")]);
     if (args.includes("--run")) console.log(`called away: ${gone.join(", ") || "none"}`);
