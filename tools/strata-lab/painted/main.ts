@@ -120,6 +120,7 @@ const wood = new Wood(light.casters),
   gusts = new Gusts();
 herds.on = !without("herds");
 works.on = !without("works");
+works.wet = (x, z) => grids.kind(x, z) === 255 && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;

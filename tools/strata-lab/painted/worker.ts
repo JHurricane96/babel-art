@@ -63,7 +63,7 @@ function work(job: any) {
     post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at) });
   } else if (job.type === "way") {
     // the walk on from a point, in full detail, as far as `to` metres along the day's way
-    post({ way: refine({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.x, job.z, job.to) });
+    post({ way: refine({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.x, job.z, job.to, 0.45) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
       b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE),

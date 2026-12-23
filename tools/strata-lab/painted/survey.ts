@@ -98,7 +98,18 @@ export interface Spot {
  * as it was, a day might see little but one climate's scrub.) Metres along the journey. */
 export function begin(point: (s: number) => [number, number], total: number, day: number, step = 500): number {
   const b: number[] = [];
-  for (let s = 0; s <= total; s += step) b.push(biomeAt(...point(s)));
+  const lake: number[] = [];
+  for (let s = 0; s <= total; s += step) {
+    const [x, z] = point(s);
+    b.push(biomeAt(x, z));
+    // (is there water to go along near by?)
+    let wet = 0;
+    for (let k = 0; k < 12 && !wet; k++) {
+      const h = ground(x + Math.cos(k * 1.047) * (k < 6 ? 180 : 360), z + Math.sin(k * 1.047) * (k < 6 ? 180 : 360));
+      if (G.level > h + 0.6) wet = 1;
+    }
+    lake.push(wet);
+  }
   const w = Math.round(day / step),
     // (ice has little to look at; what has trees, flowers or herds more)
     dear = (k: number) => (BIOMES[k].zone === ZONE.ICE ? 0.4 : BIOMES[k].name === "Salt pan" ? 0.6 : 1);
@@ -115,6 +126,7 @@ export function begin(point: (s: number) => [number, number], total: number, day
     let ice = 0;
     for (const [k, c] of n) if (BIOMES[k].zone === ZONE.ICE) ice += c / w;
     v -= Math.max(0, ice - 0.08) * 14;
+    v += Math.min(4, (16 * lake.slice(i, i + w).reduce((a, x) => a + x, 0)) / w);
     if (v > most + 1e-6) (most = v), (best = i);
   }
   return best * step;

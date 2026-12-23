@@ -272,10 +272,11 @@ export function planJourney(L: LandData): Journey {
  * of the land at full detail (steep ground costs, rivers are forded only where they must be, lakes
  * and the sea cannot be crossed), smoothed, a point every 16 m or so. Null if no way is found.
  */
-export function refine(j: Journey, x0: number, z0: number, to: number): [number, number][] | null {
+export function refine(j: Journey, x0: number, z0: number, to: number, /** What a step within sight of water costs, against one elsewhere (1: the same): under 1 the way seeks shores. */ shore = 1): [number, number][] | null {
   const [x1, z1] = pointAt(j.coarse, j.coarseAt, to),
     step = 32,
-    M = 500,
+    // (a way that looks for water may go further round for it)
+    M = shore < 1 ? 1300 : 500,
     bx0 = Math.min(x0, x1) - M,
     bz0 = Math.min(z0, z1) - M,
     w = Math.ceil((Math.max(x0, x1) + M - bx0) / step) + 1,
@@ -289,6 +290,14 @@ export function refine(j: Journey, x0: number, z0: number, to: number): [number,
       H[k] = hh;
       W[k] = G.level > hh ? (G.lake || G.sea ? 2 : 1) : 0;
     }
+  // (near: within some 100 m of enough water to be seen; not in a river's own flood)
+  const near = new Uint8Array(shore < 1 ? w * h : 0);
+  if (shore < 1)
+    for (let jj = 0; jj < h; jj++)
+      for (let ii = 0; ii < w; ii++) {
+        if (!W[jj * w + ii]) continue;
+        for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) if (di * di + dj * dj < 11 && ii + di >= 0 && jj + dj >= 0 && ii + di < w && jj + dj < h) near[(jj + dj) * w + ii + di] = 1;
+      }
   const node = (x: number, z: number) => {
       const i = Math.min(w - 1, Math.max(0, Math.round((x - bx0) / step))),
         jz = Math.min(h - 1, Math.max(0, Math.round((z - bz0) / step)));
@@ -308,7 +317,7 @@ export function refine(j: Journey, x0: number, z0: number, to: number): [number,
     path = astar(w, h, step, s0, s1, (k, q, len) => {
       if (W[q] === 2) return Infinity;
       const sl = Math.abs(H[q] - H[k]) / len;
-      return len * (1 + 60 * sl * sl + (sl > 0.45 ? 40 : 0)) + (W[q] === 1 ? 500 : 0);
+      return len * (1 + 60 * sl * sl + (sl > 0.45 ? 40 : 0)) * (near.length && near[q] ? shore : 1) + (W[q] === 1 ? (shore < 1 ? 1100 : 500) : 0);
     });
   if (!path) return null;
   const pts: [number, number][] = [[x0, z0], ...path.map((k): [number, number] => [bx0 + (k % w) * step, bz0 + Math.floor(k / w) * step])];

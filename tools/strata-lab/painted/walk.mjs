@@ -181,8 +181,9 @@ try {
           // (trees and low things are chosen in different frames)
           for (let k = 0; k < 3; k++) P.draw(0);
           P.wood().held = P.low().held = true;
-          const from = P.where().along;
-          while (P.where().along < from + 7.5) P.step(1 / 30), P.pose(1 / 30);
+          // (as long as the page would go by one choice: some 7 m, or till the view has turned by a tenth)
+          const from = P.where().along, yaw = P.eye.yaw;
+          while (P.where().along < from + 7.5 && Math.abs(Math.atan2(Math.sin(P.eye.yaw - yaw), Math.cos(P.eye.yaw - yaw))) < 0.1) P.step(1 / 30), P.pose(1 / 30);
           for (let k = 0; k < 4; k++) P.draw(0);
           const a = shot().slice(), d0 = P.wood().drawn.slice(), was = c.toDataURL(), W0 = [P.wood(), P.low()], L0 = W0.map(lists);
           P.wood().held = P.low().held = false;

@@ -14,7 +14,8 @@ const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.
 const large = (kind: string) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
 type Group = [string, number, number][];
-const DEER: Group = [["stag", 1, 1], ["hind", 5, 9]],
+const HERONS: Group = [["heron", 1, 3]],
+  DEER: Group = [["stag", 1, 1], ["hind", 5, 9]],
   BY: Record<string, Group[]> = {
     caribou: [[["caribou", 14, 30]], [["caribou", 14, 30]], [["fox", 1, 1]], [["hare", 2, 5]]],
     deer: [DEER, DEER, [["stag", 2, 3]], [["boar", 1, 2], ["piglet", 3, 6]], [["fox", 1, 1]], [["hare", 2, 5]]],
@@ -132,6 +133,17 @@ export class Herds {
       sz = height(x, z + 2) - height(x, z - 2);
     return sx * sx + sz * sz < 3.4 && h > 0.5 && !crowns(x, z, 2.2);
   };
+  /** Where a wader stands: dry, with water within a few steps. */
+  private shore = (x: number, z: number) => {
+    const { kind, height } = this.g;
+    if (kind(x, z) === 255) return false;
+    for (let k = 0; k < 8; k++) {
+      const a = x + Math.cos(k * 0.785) * 2.8,
+        b = z + Math.sin(k * 0.785) * 2.8;
+      if (kind(a, b) === 255 && Math.abs(height(a, b) - height(x, z)) < 1.2) return true;
+    }
+    return false;
+  };
   /** Have a kind made ready. */
   want(kind: string): Cast | undefined {
     const c = this.casts.get(kind);
@@ -198,7 +210,7 @@ export class Herds {
     const see = from.filter(([a, b]) => this.seen(a, b, x, z)).length / from.length;
     return see < 0.5 ? 0 : (ok / 9) * (0.4 + 0.6 * see);
   }
-  private put(groups: Group, x: number, z: number, s: number, site: number, now: number, soft: boolean, seed: number) {
+  private put(groups: Group, x: number, z: number, s: number, site: number, now: number, soft: boolean, seed: number, free = this.free) {
     let k = 0;
     for (const [kind, least, most] of groups) {
       const cast = this.want(kind),
@@ -211,8 +223,8 @@ export class Herds {
         a = R(2) * 6.283,
         // (the second kind stands beside the first, some among them)
         off = k ? apart * 3.2 : 0,
-        herd = new Herd(seed * 7 + k, n, cast.of.gaits, size, x + Math.cos(a) * off, z + Math.sin(a) * off, { free: this.free }, now, apart);
-      if (herd.animals.length < Math.min(3, least)) continue;
+        herd = new Herd(seed * 7 + k, n, cast.of.gaits, size, x + Math.cos(a) * off, z + Math.sin(a) * off, { free }, now, apart);
+      if (herd.animals.length < Math.min(3, least) || !herd.animals.length) continue;
       band.take(cast);
       this.all.push({ site, s, herd, band, kind, who: herd.animals.map((_, i) => hash2(seed, i, 919)), since: now, next: now + 20 + 50 * R(3), soft });
       k++;
@@ -285,8 +297,18 @@ export class Herds {
         const [px, pz] = w.at(s0),
           biome = this.g.kind(px, pz),
           g = R(1) < 0.72 ? pick(biome, R(2)) : undefined;
-        if (g && !ready(g)) break; // (its kinds are being made)
+        // (is there water beside the way? Then herons, whatever else there is)
+        let bank: [number, number, number] | undefined;
+        for (let k = 0; k < 26 && !bank; k++) {
+          const s = Math.max(w.along + 40, s0 + (R(130 + k) - 0.5) * EVERY),
+            [x0, z0] = w.at(s),
+            a = 6.283 * R(160 + k),
+            d = 12 + 50 * R(190 + k);
+          if (this.shore(x0 + Math.cos(a) * d, z0 + Math.sin(a) * d)) bank = [x0 + Math.cos(a) * d, z0 + Math.sin(a) * d, s];
+        }
+        if ((g && !ready(g)) || (bank && !ready(HERONS))) break; // (its kinds are being made)
         this.done.add(i);
+        if (bank) this.put(HERONS, bank[0], bank[1], bank[2], i, now, Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, this.shore);
         if (!g) continue;
         let best: [number, number, number] | undefined,
           most = 0;
