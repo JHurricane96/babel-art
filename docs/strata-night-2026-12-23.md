@@ -26,18 +26,18 @@ To leave something out no commit has to be undone: its switch is set to off for 
 | The head turns toward what there is to see | none | `sights` in `main.ts` |
 | Trees near by with leaves, not torn sheets | none | |
 
-## Faster (three pull requests by the speed session, read and merged into the branch)
+## Faster (four pull requests by the speed session, read and merged into the branch)
 
 Measured on the L4 at 3840x2160, walking 25 s at 6x, always from the same place (20261223, place 4). Another card gives other numbers.
 
 | | before the night | everything new, before the speed work | now |
 | --- | --- | --- | --- |
-| half the frames take | 9.5 ms | 12.8 ms | 8.9 ms |
-| the card's part of that | 7.9 ms | 7.9 ms | 4.1 ms |
-| the longest frame | 43 ms, when new land comes in | 43 ms | 32 ms |
+| half the frames take | 9.5 ms | 12.8 ms | 9.1 ms |
+| the card's part of that | 7.9 ms | 7.9 ms | 4.2 ms |
+| the longest frame | 43 ms, when new land comes in | 43 ms | 24 ms |
 
 - On a wall the scene is drawn as large as the brushwork (1920 across). Side by side at full size I cannot tell it from the old way.
-- New land comes in without the long frame, and shrubs no longer vanish for a frame when the origin moves.
+- New land is made and comes in without long frames, and shrubs no longer vanish for a frame when the origin moves.
 - **The phone**: no faster yet, and with more in the scene perhaps slower. The old test compared a cold chip with a warm one, so its "80 ms that nothing explains" cannot be trusted.
   The new **Test speed** asks the right questions; one press on the phone and we know where to cut.
 
