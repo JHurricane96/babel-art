@@ -83,12 +83,13 @@ const TO = 238 * rad, DIR = [Math.sin(TO), -Math.cos(TO)], FACES: { x: number; z
 const BURSTS = FACES.flatMap((f) => crests(SEA, f.x, f.z, -4, SECS + 0.5, 1.15).map((c) => ({ ...f, ...c }))), HITS: Hit[] = BURSTS.flatMap((b): Hit[] => { const h = 3.4 * (b.high - 0.55) ** 1.35 * b.k; return [0, 1].map((i) => ({ at: [b.x + (i ? 2.2 : -0.6) * DIR[1], b.high * 0.6, b.z - (i ? 2.2 : -0.6) * DIR[0]] as V3, t: b.t + 0.1 + 0.16 * i, go: [-DIR[0] * 3.2, -DIR[1] * 3.2] as [number, number], hard: h * (i ? 0.7 : 1) })); });
 
 // ---- The birds. They fall where the fish are driven up; as the whale comes they swerve out, and then they are back.
-const RB = rng(12), DIVES = Array.from({ length: 46 }, (_, i) => { const t = i < 24 ? 0.2 + 6.6 * ((i + RB()) / 24) : i < 28 ? 11.6 + RB() * 1.2 : 12.6 + 5.0 * ((i - 28 + RB()) / 18), a = RB() * TAU, r = 3 + 15 * Math.sqrt(RB()); return { t: t - 1.2, at: [WHERE[0] - 2 + r * 1.35 * Math.cos(a), WHERE[1] + r * Math.sin(a)] as [number, number] }; });
+// (few, or they are a swarm and one looks at none of them)
+const DIVES = ([[1.2, 5, -4], [2.9, -7, 3], [4.0, 9, 5], [5.6, 0, -6], [6.6, -4, 6], [13.4, 8, -2], [14.9, -6, -4]] as const).map(([t, x, z]) => ({ t, at: [WHERE[0] + x, WHERE[1] + z] as [number, number] }));
 // (none between us and the whale while it is in the air)
 const JW = jointsOf(B.swims), SEEN = Array.from({ length: 40 }, (_, i) => { const t = B.out - 0.3 + i * 0.1; return { t, dirs: t > B.in + 0.6 ? [] : [0, 2, 5, 8, 11, 17, 22].map((k) => { const q = sub(JW(t)[k].p, EYE0), l = Math.hypot(...q); return { d: norm(q), l }; }) }; }),
   hides = (p: V3, t: number) => { const s = SEEN[Math.round((t - B.out + 0.3) / 0.1)]; if (!s) return false; const q = sub(p, EYE0), l = Math.hypot(...q), n = norm(q); return s.dirs.some((e) => l < e.l + 4 && e.d[0] * n[0] + e.d[1] * n[1] + e.d[2] * n[2] > Math.cos(3.6 * rad)); };
-const BIRDS = fishing({ hides, n: 150, over: [WHERE[0] + 4, 0, WHERE[1] - 12], wide: 34, high: [13, 28], size: 1.75, dives: DIVES, water: (x, z, t) => sheet(x, z, t).y, seed: 3, shy: { t: B.out, at: WHERE, r: 26 }, clear: { of: EYE0, by: 17 } }),
-  MORE = fishing({ n: 90, over: [40, 0, -122], wide: 60, high: [26, 66], size: 2.0, dives: [], water: () => 0, seed: 9 });
+const BIRDS = fishing({ hides, n: 34, over: [WHERE[0] + 4, 0, WHERE[1] - 12], wide: 34, high: [13, 28], size: 1.75, dives: DIVES, water: (x, z, t) => sheet(x, z, t).y, seed: 3, shy: { t: B.out, at: WHERE, r: 26 }, clear: { of: EYE0, by: 17 } }),
+  MORE = fishing({ n: 15, over: [40, 0, -122], wide: 60, high: [26, 66], size: 2.0, dives: [], water: () => 0, seed: 9 });
 
 // ---- What the whale throws up.
 const RW = rng(21), J = jointsOf(B.swims), WHALE: Hit[] = [
@@ -138,7 +139,7 @@ function flows(s: Cast): Live[] {
     else tufts.push({ p: [x, h, z], slope: [0, 0], h: 0.26 * (0.6 + 0.9 * n01(x / 4, z / 4, 16)), c: c.map((v) => v ** 2.2) as V3, plume: 0 });
   }
   return [
-    sea(SEA), whale(B.swims), BIRDS.live, MORE.live,
+    sea(SEA), whale({ ...B.swims, by: { sun: { ...SUN, color: "#ffdf9c", power: 6.2 }, ambient: { color: "#a9c4d4", power: 1.7 }, water: "#3f9f8e", out: B.out } }), BIRDS.live, MORE.live,
     grasses(tufts, { blades: 9, seg: 3, wide: 0.26, seed: 1, thick: 0.012, shadow: false }), grasses(pink, { blades: 7, seg: 3, wide: 0.17, seed: 2, thick: 0.03, shadow: false }),
     cloths(WHO.flatMap((w, i) => { const b = y(w.x, w.z); return [{ at: [w.x, b + 1.44, w.z] as V3, turn: w.turn, colour: w.cloak, long: 1.4, top: 0.46, hem: 1.25, seed: 0.2 + 0.23 * i }, ...(i % 2 ? [] : [{ at: [w.x, b + 1.5, w.z] as V3, turn: w.turn, colour: "#e8d6ac", long: 1.5, top: 0.1, hem: 0.16, seed: 0.7 + 0.1 * i }])]; })),
     billows({ list: WHITE, sun: SUN, fine: 7, pull: 11, colours: { light: "#fff0d0", shade: "#dfe9ea", deep: "#86a9b4" } }),
@@ -163,7 +164,8 @@ const scene: Stage = {
   grade: { exposure: 1.02, saturation: 1.1, contrast: 1.1, shadows: "#e0ecf6", lights: "#fff6e0", vignette: 0.32 },
   bloom: 1,
   build(s) {
-    const R = rng(5), birds = new Mesh("solid", true), sit = (p: V3, k: number) => { const a = R() * TAU, white = tone(hex("#f4f2ea"), 0.9 + 0.12 * R()); const f = 7, rows: number[][] = []; for (let i = 0; i <= f; i++) { const u = i / f, r = 0.17 * Math.sin(Math.PI * Math.min(1, u * 0.93 + 0.05)) ** 0.7 * k, c: V3 = [p[0] + Math.cos(a) * (u - 0.5) * 0.5 * k, p[1] + (0.16 + 0.5 * u ** 1.5) * k, p[2] + Math.sin(a) * (u - 0.5) * 0.5 * k]; rows.push(Array.from({ length: 6 }, (_, j) => { const w = (j / 6) * TAU, n: V3 = [Math.cos(w) * Math.sin(a), 0.3 + Math.sin(w), -Math.cos(w) * Math.cos(a)]; return birds.v([c[0] + n[0] * r, c[1] + Math.sin(w) * r, c[2] + n[2] * r], i > 5 ? hex("#e6cf98") : white, norm(n)); })); } for (let i = 0; i < f; i++) for (let j = 0; j < 6; j++) birds.quad(rows[i][j], rows[i + 1][j], rows[i + 1][(j + 1) % 6], rows[i][(j + 1) % 6]); };
+    const R = rng(5), birds = new Mesh("solid", true), sit = (p: V3, k: number, there: boolean) => { const a = R() * TAU, white = tone(hex("#f4f2ea"), 0.9 + 0.12 * R()); if (!there) return; // (one in three: the rest are only counted, so that the rocks, thrown after them, stay where they were)
+      const f = 7, rows: number[][] = []; for (let i = 0; i <= f; i++) { const u = i / f, r = 0.17 * Math.sin(Math.PI * Math.min(1, u * 0.93 + 0.05)) ** 0.7 * k, c: V3 = [p[0] + Math.cos(a) * (u - 0.5) * 0.5 * k, p[1] + (0.16 + 0.5 * u ** 1.5) * k, p[2] + Math.sin(a) * (u - 0.5) * 0.5 * k]; rows.push(Array.from({ length: 6 }, (_, j) => { const w = (j / 6) * TAU, n: V3 = [Math.cos(w) * Math.sin(a), 0.3 + Math.sin(w), -Math.cos(w) * Math.cos(a)]; return birds.v([c[0] + n[0] * r, c[1] + Math.sin(w) * r, c[2] + n[2] * r], i > 5 ? hex("#e6cf98") : white, norm(n)); })); } for (let i = 0; i < f; i++) for (let j = 0; j < 6; j++) birds.quad(rows[i][j], rows[i + 1][j], rows[i + 1][(j + 1) % 6], rows[i][(j + 1) % 6]); };
     for (const o of STACKS) {
       if (o.point) { // (the small ones: broken slabs, wet and dark below)
         const n = o.r > 4 ? 5 : 3;
@@ -174,10 +176,10 @@ const scene: Stage = {
       }
       const k = stack(o); s.add(k.mesh, { tag: "stacks" });
       // birds that sit on it: on its ledges, and thick on its top
-      if (o.h > 20 && o.z > -250) for (let i = 0; i < (o.r > 10 ? 520 : 220); i++) { const v = clamp(0.3 + 0.7 * R() ** 0.6, 0, 0.985), a = R() * 104, p = k.at(a, v), b = p[1] / 2.3; if (R() < 0.5 && Math.abs(((b % 1) + 1) % 1 - 0.1) > 0.16) continue; sit([p[0], p[1] - 0.1, p[2]], 1.5); }
+      if (o.h > 20 && o.z > -250) for (let i = 0; i < (o.r > 10 ? 520 : 220); i++) { const v = clamp(0.3 + 0.7 * R() ** 0.6, 0, 0.985), a = R() * 104, p = k.at(a, v), b = p[1] / 2.3; if (R() < 0.5 && Math.abs(((b % 1) + 1) % 1 - 0.1) > 0.16) continue; sit([p[0], p[1] - 0.1, p[2]], 1.5, i % 3 === 0); }
     }
     s.add(span([30, 20, -120.5], [52, 24, -114], 9, 7.4, 4.4), { tag: "stacks" });
-    for (let i = 0, n = 0; i < 9000 && n < 420; i++) { const z = lerp(-60, -230, R()), x = HX(z) + lerp(-20, 6, R()), h = y(x, z); if (h < 14 || h > 66 || Math.hypot(y(x + 0.7, z) - h, y(x, z + 0.7) - h) > 0.75) continue; sit([x, h, z], 1.5); n++; }
+    for (let i = 0, n = 0; i < 9000 && n < 420; i++) { const z = lerp(-60, -230, R()), x = HX(z) + lerp(-20, 6, R()), h = y(x, z); if (h < 14 || h > 66 || Math.hypot(y(x + 0.7, z) - h, y(x, z + 0.7) - h) > 0.75) continue; sit([x, h, z], 1.5, n % 3 === 0); n++; }
     s.add(birds.done(), { tag: "birds", shadow: false });
     for (const [x, z, k, t] of [[-7.3, -19.2, 0.6, 30], [-13.8, -17.6, 0.9, 200], [-5.4, -12.0, 0.6, 80]]) for (const q of [MODELS["painted-boulder-limestone"](Math.round(x * 9 + 90), { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.2, z], scale: k, turn: t, tint: "#d8d0bc", tag: "rocks" });
     for (let i = 0; i < 26; i++) { const z = lerp(-7.5, -22.5, (i + R()) / 26); let x = 4; while (x > -16 && y(x, z) < lerp(2.5, 9.6, (i * 0.618) % 1) - 0.9) x -= 0.12; const k = 0.3 + 0.36 * R(); for (const q of [MODELS["painted-outcrop-limestone"](i + 3, { detail: 2 })].flat()) s.add(lighter(q, 1.35), { at: [x - 0.3 * k, y(x, z) - 0.7 * k, z], scale: k, turn: 360 * R(), lean: [18 * (R() - 0.5), -16 * R()], tint: ["#b8b09c", "#a39c8a", "#c4b9a0"][i % 3], tag: "rocks" }); }

@@ -16,9 +16,9 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   [w, h, smear, deform] = [["w", 960], ["h", 540], ["smear", 0], ["deform", args.includes("--look=paint") || !args.some((a) => a.startsWith("--look=")) ? 0.85 : 0]].map(([k, d]) => Number(opt(k, d))),
   look = opt("look", "paint"),
   S = (f) => JSON.stringify(join(HERE, f)),
-  js = (await build({ stdin: { contents: `import { openStage, SETS } from ${S("stage.ts")}; import { Styler } from ${S("looks.ts")}; import { AIR } from ${S("wind.ts")}; import s0 from ${JSON.stringify(resolve(scene))}; AIR.deform.value = ${deform};
+  js = (await build({ stdin: { contents: `import { openStage, SETS, skyClear } from ${S("stage.ts")}; import { Styler } from ${S("looks.ts")}; import { AIR } from ${S("wind.ts")}; import s0 from ${JSON.stringify(resolve(scene))}; AIR.deform.value = ${deform};
     const s = SETS[${JSON.stringify(look)}](typeof s0 === "function" ? s0(${JSON.stringify(opt("view", ""))}) : s0), o = openStage(s, document.getElementById("c"), ${w}, ${h}, 1, false), p = o.pipe(${w}, ${h});
-    window.at = (t) => { const st = new Styler(${JSON.stringify(look)}, ${w}, ${h}, ${look === "clean" ? "undefined" : 0.75}, ${smear}), n = ${smear ? 30 : 2}; let png = "";
+    window.at = (t) => { const st = skyClear(new Styler(${JSON.stringify(look)}, ${w}, ${h}, ${look === "clean" ? "undefined" : 0.75}, ${smear})), n = ${smear ? 30 : 2}; let png = "";
       for (let i = n; i >= 0; i--) { o.go(t - i / 30); p.frame(); png = st.draw({ renderer: o.renderer, world: o.world, cam: o.cam, mats: o.mats, sky: o.sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }, { png: i === 0, flicker: false }); }
       return png; };`, resolveDir: HERE, loader: "ts" }, bundle: true, format: "iife", write: false, target: "es2022", logLevel: "error" })).outputFiles[0].text,
   dir = mkdtempSync(join(tmpdir(), "at-"));

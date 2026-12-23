@@ -1022,7 +1022,7 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
 }
 
 /** No pale line in the sky along ridges and crowns (looks.ts); films before 2026-12-23, 20:00 have it. */
-function skyClear(s: Styler) {
+export function skyClear(s: Styler) {
   s.clear = true;
   return s;
 }

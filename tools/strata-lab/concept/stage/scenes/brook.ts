@@ -95,29 +95,30 @@ const DEER = [
 });
 const deerAt = (i: number) => (_n: number, t: number): Now => { const d = DEER[i], u = t - d.T; return { ...d.a.root(Math.min(u, d.end)), clip: 0, u: d.pace.u(u), gone: u > d.end }; };
 
-// ---- The fox: along the left bank at a trot, slower, still, with one paw up; low, and a step, and a step; and up, and down with both paws on the fish. Which is not there.
-const POUNCE = 15.7, FLY = 0.76, LANDS = 2.35, FOX_WAY = way([[-15.5, -10.2], [-13, -9.8], [-10.4, -8.7], [-8.2, -7.6], [-6.9, -7.05], [-5.95, -6.74], [-4.1, -6.3], [-3, -6.15], [-1, -5.9]], 5, 0.6), FOX_GAIT = { stride: (v: number) => 0.46 + 0.34 * v, duty: 0.56, offs: [0, 0.5, 0.54, 0.04] as [number, number, number, number], lift: [0.08, 0.13] as [number, number], before: [-0.02, 0.04] as [number, number] };
-// Its leap: one slow sinking, on from how low it stalks; up long and stretched; over the top its back rounds and its nose leads it down, its hind legs trailing; and its chest gives as it lands, and its hind legs come under it.
+// ---- The fox: along the left bank at a trot, slower, still, with one paw up; low, and a step, and a step; and a dart, low and quick, down with both paws on the fish. Which is not there.
+const POUNCE = 15.7, FLY = 0.42, LANDS = 2.2, PAST = 0.5, FOX_WAY = way([[-15.5, -10.2], [-13, -9.8], [-10.4, -8.7], [-8.2, -7.6], [-6.9, -7.05], [-5.95, -6.74], [-4.1, -6.3], [-3, -6.15], [-1, -5.9]], 5, 0.6), FOX_GAIT = { stride: (v: number) => 0.46 + 0.34 * v, duty: 0.56, offs: [0, 0.5, 0.54, 0.04] as [number, number, number, number], lift: [0.08, 0.13] as [number, number], before: [-0.02, 0.04] as [number, number] };
+// Its dart (the owner, 2026-12-23: the old leap was "a big action to cover a small distance", 1.3 m up for 2 m on): no higher than it must be, long and level; its fore paws strike, its back bends and its hind feet swing in past them, and what speed
+// is left goes into a second jab, half a metre on, where it stops. Its nose stays on the fish all the while.
 const LEAP = {
-  gather: 0.62, sunk: 0.12, tilts: [38, -50] as [number, number], give: 0.2, alight: 0.24,
+  gather: 0.34, deep: 0.2, sunk: 0.12, tilts: [13, -13] as [number, number], give: 0.34, alight: 0.07, past: PAST, swing: 0.3,
   air: {
-    arch: [[0, -16], [0.28, -4], [0.6, 24], [0.86, 26], [1, 14]] as [number, number][], neck: [[0, 14], [0.25, -4], [0.55, -34], [0.85, -22], [1, -4]] as [number, number][], head: [[0, -14], [0.3, -4], [0.6, 6], [1, 6]] as [number, number][], tail: [[0, -34], [0.3, -14], [0.7, 26], [1, 30]] as [number, number][],
-    fore: [[0.14, 0.14, -0.46], [0.36, 0.02, -0.34], [0.6, 0.2, -0.42], [0.84, 0.46, -0.52]] as [number, number, number][], hind: [[0.12, -0.62, -0.62], [0.3, -0.83, -0.42], [0.48, -0.8, -0.34], [0.68, -0.5, -0.42], [0.86, -0.08, -0.5]] as [number, number, number][],
-    down: { pitch: [[0.1, -40], [0.24, -20], [0.5, -5], [0.9, 0]] as [number, number][], arch: [[0.16, 16], [0.36, 24], [0.8, 5]] as [number, number][], neck: [[0.14, 10], [0.45, -16], [0.9, -40]] as [number, number][], head: [[0.2, 6], [0.5, 16], [0.9, 20]] as [number, number][], tail: [[0.2, 34], [0.5, 8], [0.95, -26]] as [number, number][] },
+    arch: [[0, -15], [0.35, -10], [0.7, 2], [1, 10]] as [number, number][], neck: [[0, -14], [0.4, -16], [0.75, -18], [1, -16]] as [number, number][], head: [[0, 2], [0.5, 6], [1, 8]] as [number, number][], tail: [[0, -8], [0.4, -2], [0.8, 8], [1, 12]] as [number, number][],
+    fore: [[0.16, 0.1, -0.44], [0.42, 0.3, -0.36], [0.74, 0.46, -0.4]] as [number, number, number][], hind: [[0.1, -0.5, -0.56], [0.28, -0.62, -0.44], [0.5, -0.42, -0.36], [0.76, -0.02, -0.42]] as [number, number, number][],
+    down: { pitch: [[0.1, -13], [0.24, -5], [0.44, 2], [0.8, 0]] as [number, number][], arch: [[0.12, 21], [0.24, 25], [0.46, 6], [0.72, 1], [1.1, 5]] as [number, number][], neck: [[0.12, -20], [0.32, -26], [0.52, -34], [1, -40]] as [number, number][], head: [[0.2, 8], [0.5, 14], [0.9, 20]] as [number, number][], tail: [[0.14, 22], [0.34, 26], [0.62, 4], [1.05, -26]] as [number, number][] },
   },
 };
 const FOX_MOOD = (() => {
   const L = FLY, neck = through([[-8, 2, 0], [-5.1, 4], [-4.5, 24], [-3.6, 26], [-3.0, -10], [-2.5, -30], [-1.3, -34, 0], [-0.7, -20], [-0.14, 0, 0], [L + 0.7, 0, 0], [L + 1.2, 6], [L + 1.7, 16], [L + 2.2, 14], [L + 2.9, 30, 0], [L + 5, 27, 0]]), head = through([[-8, 0, 0], [-5.1, 0], [-4.5, -8], [-3.6, -6], [-2.5, 12], [-1.3, 14, 0], [-0.2, 0, 0], [L + 0.7, 0, 0], [L + 1.3, 6], [L + 2.2, 10], [L + 2.9, -10, 0], [L + 5, -8, 0]]), tail = through([[-8, 0, 0], [-4.6, 4], [-4.2, -10], [-2.6, 6], [-1.4, 14], [-0.3, 0], [L + 0.2, 0], [L + 1.4, -8], [L + 3, -6, 0]]);
   return (t: number): Partial<Bearing> => ({ neck: neck(t), head: head(t), tail: tail(t) + 5 * Math.sin(t * 2.6), pitch: -3 * smooth(-3.2, -2.5, t) * smooth(-0.5, -1, t) });
 })(), foxed = (phase0: number) => leaper({ build: FOX, size: SIZES.fox, way: FOX_WAY, ground: y, legs: PAWS, perches: [LANDS], fly: FLY, slow: 1, before: 0.1, after: 0, g: falls(1.4), tail: -20, gait: FOX_GAIT, phase0, lift: FOX_GAIT.lift, low: (t) => LEAP.sunk * smooth(-3.5, -2.6, t), mood: FOX_MOOD, ...LEAP,
-  into: [[-7.8, -8.3, 2.35], [-4.95, -1.72, 2.2], [-4.3, -1.14, 0], [-2.95, -1.14, 0], [-2.45, -0.98, 0.5], [-1.35, -0.06, 0.2]], paws: [[{ on: 2.55, off: 1e6, s: -0.2, side: 0, via: [[0.18, 0.1, 0.3], [0.34, 0.13, 0.22], [0.46, 0.1, 0.31], [0.58, 0.13, 0.22], [0.7, 0.1, 0.3], [0.84, 0.08, 0.2]] }], []] });
+  into: [[-7.8, -8.3, 2.35], [-4.95, -1.72, 2.2], [-4.3, -1.14, 0], [-2.95, -1.14, 0], [-2.45, -0.98, 0.5], [-1.35, -0.06, 0.2]], paws: [[{ on: 0.42, off: 1.6, s: PAST - 0.06, side: 0, via: [[0.4, 0.1, 0.24], [0.75, 0.34, 0.2]] }, { on: 2.55, off: 1e6, s: PAST - 0.2, side: 0, via: [[0.18, 0.1, 0.3], [0.34, 0.13, 0.22], [0.46, 0.1, 0.31], [0.58, 0.13, 0.22], [0.7, 0.1, 0.3], [0.84, 0.08, 0.2]] }], [{ on: 0.48, off: 1e6, s: PAST + 0.1, side: 0, via: [[0.4, 0.1, 0.27], [0.75, 0.34, 0.22]] }]] });
 // (its stride is set so that it stops with a fore paw in the air)
 const FOX_ACT = (() => { const f = foxed(0).phase(-3.6), a = foxed(FOX_GAIT.offs[2] + FOX_GAIT.duty + 0.2 - (f % 1)); return a; })(), FOX_FROM = -7.6, FOX_TO = SECS - POUNCE + 0.1, FOX_PACE = paced(FOX_FROM, FOX_TO, [[FOX_FROM + 0.01, -4.1], [-3, FLY + 3.2]], 28, 8);
 const foxAt = (_i: number, t: number): Now => { const u = t - POUNCE; return { ...FOX_ACT.root(u), clip: 0, u: FOX_PACE.u(u), gone: u < FOX_FROM }; };
 
 // ---- The fish (trout.ts): some go round the pool together in a loose line, up one side and back across the clear; one sips at the surface now and then, one chases another; when the rabbits go off along the bank they all start; and
 // three lie by the gravel where the fox comes, nose to the water that slides along it, till its shadow falls on them. Only twice in all does one leap the step.
-const flees = POUNCE + 0.5, startled = SEE + 0.42, RUN = (x: number, z: number): [number, number] => { const k = smooth(-1.6, -2.3, x) * smooth(-8, -7, z); return [lerp(0.02, -0.33, k), lerp(0.16, 0.14, k)]; };
+const flees = POUNCE + 0.27, startled = SEE + 0.42, RUN = (x: number, z: number): [number, number] => { const k = smooth(-1.6, -2.3, x) * smooth(-8, -7, z); return [lerp(0.02, -0.33, k), lerp(0.16, 0.14, k)]; };
 /** Round the pool: from one moment to another, for the one that is `behind` the first by so much of the way round. */
 const round = (from: number, to: number, behind: number, out: number, deep: number, [cx, cz, a, b]: number[] = [-0.35, -5.2, 2.15, 0.95], turn = 17): Wish[] => Array.from({ length: Math.ceil((to - from) / 0.2) }, (_, i) => { const t = from + i * 0.2, q = 6.283 * (0.42 - behind + t / turn); return [t, cx + (a + out) * Math.cos(q), cz + (b + out) * Math.sin(q), deep, 1]; });
 const LATER = [-0.5, -5.25, 1.8, 0.95];
@@ -139,7 +140,9 @@ const LEAPS = [step(4.1, [2.75, -8.75], 1.15, -0.75), step(18.3, [-3.6, -9.0], -
 const SIPS: Hit[] = [[1, 2.95], [6, 14.85]].map(([k, t]) => { const p = SWIM[k].root(t).p; return { at: [p[0], 0, p[2]], t, go: [0, 0.2], hard: 0.34 }; });
 const HITS: Hit[] = [...LEAPS.flatMap((l, i): Hit[] => { const t = [4.1, 18.3][i], a = l.root(t).p, b = l.root(t + l.T).p; return [{ at: [a[0], 0, a[2]], t, go: [l.v[0] * 0.3, l.v[2] * 0.3], hard: 0.5 }, { at: [b[0], UP, b[2]], t: t + l.T, go: [l.v[0] * 0.3, l.v[2] * 0.3], hard: 0.42 }]; }),
   // the fox comes down with all its weight on its fore feet, then its hind feet at the edge; and the paw it shakes
-  ...[0, 0.05].map((d, i): Hit => { const [x, z] = FOX_WAY.at(LANDS + 0.1 * i), [gx, gz] = FOX_WAY.go(LANDS); return { at: [x - gz * 0.08 * (i ? -1 : 1), 0, z + gx * 0.08 * (i ? -1 : 1)], t: POUNCE + FLY + d, go: [1.6, 0.2], hard: 1 }; }), ...[1.82, 2.2].map((d): Hit => { const [x, z] = FOX_WAY.at(LANDS + 0.03); return { at: [x, 0.16, z], t: POUNCE + FLY + d, go: [1.1, 0.5], hard: 0.16 }; })];
+  ...[0, 0.05].map((d, i): Hit => { const [x, z] = FOX_WAY.at(LANDS + 0.1 * i), [gx, gz] = FOX_WAY.go(LANDS); return { at: [x - gz * 0.08 * (i ? -1 : 1), 0, z + gx * 0.08 * (i ? -1 : 1)], t: POUNCE + FLY + d, go: [2.6, 0.3], hard: 0.9 }; }),
+  // (its hind feet, and the second jab)
+  ...([[0.24, 0.05, 0.5], [0.42, PAST - 0.02, 0.55], [0.48, PAST + 0.12, 0.7]] as const).map(([d, s, hard]): Hit => { const [x, z] = FOX_WAY.at(LANDS + s); return { at: [x, 0, z], t: POUNCE + FLY + d, go: [1.8, 0.3], hard }; }), ...[1.82, 2.2].map((d): Hit => { const [x, z] = FOX_WAY.at(LANDS + PAST + 0.03); return { at: [x, 0.16, z], t: POUNCE + FLY + d, go: [1.1, 0.5], hard: 0.16 }; })];
 
 const SUN = { az: 122, el: 40 };
 /** It looks at the rabbits first, and then goes with the fox. */

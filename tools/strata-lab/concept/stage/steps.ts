@@ -257,12 +257,17 @@ export interface Leaper {
   tilts?: [number, number];
   /** It gathers itself for the leap in this long (s), from this much lower than it stands (m): one sinking, on from how low it came. */
   gather?: number;
+  /** How deep that is (of its size). */
+  deep?: number;
   sunk?: number;
   /** How far over its stand its body still is as its fore feet touch at last (m): high, if it comes down steeply on straight legs. */
   alight?: number;
   /** What its last leap looks like, where the plain one is too stiff: its back, neck, head and tail by the part of the time it is in the air (0 to 1); where it carries its feet, from the joint along its body; and what it
    * does as it comes down (seconds from then). */
   air?: { arch: [number, number][]; neck: [number, number][]; head: [number, number][]; tail: [number, number][]; fore: [number, number, number][]; hind: [number, number, number][]; down: { pitch: [number, number][]; arch: [number, number][]; neck: [number, number][]; head: [number, number][]; tail: [number, number][] } };
+  /** It comes to a stop so much farther on than where its fore feet first came down (m): its hind feet swing in under it, and its fore feet, which step on (`swing` seconds in the air), stop it there. */
+  past?: number;
+  swing?: number;
   /** What its fore feet do after it is down for good, in place of walking on. */
   paws?: [Hold[], Hold[]];
   legs?: Legs;
@@ -279,7 +284,7 @@ export function leaper(o: Leaper) {
     lands = o.perches.map((p) => p - 0.66 * k), leaves = [go0, ...o.perches.map((p) => p + 0.82 * k)], vf = lands.map((s, i) => (s - leaves[i]) / T),
     G = [under(h0), ...o.perches.map((p) => Math.max(under(p - 0.1), under(p + 0.1)))], RISE = 0.13 * k, over = (i: number) => (i === n - 1 ? o.alight : undefined) ?? 0.04 * k, up = lands.map((_, i) => (G[i + 1] + over(i) - G[i] - RISE + 0.5 * GR * T * T) / T),
     // the crouch and the push; what it does on each perch: the fore legs stop it, the hind legs send it on; and the last landing. Height first: that says how long each takes
-    sunk = o.sunk ?? 0, crouch = bear({ y0: -sunk, v0: 0, y1: RISE, v1: up[0], deep: (o.gather ? 0.36 : 0.27) * k, rest: 0.02, g: GR, lower: o.gather ?? (doubt || o.stands ? 0.3 : 0.38) }), Dg = crouch.T, idle = doubt ? 0 : Math.min(0.4, o.before),
+    sunk = o.sunk ?? 0, crouch = bear({ y0: -sunk, v0: 0, y1: RISE, v1: up[0], deep: (o.deep ?? (o.gather ? 0.36 : 0.27)) * k, rest: 0.02, g: GR, lower: o.gather ?? (doubt || o.stands ? 0.3 : 0.38) }), Dg = crouch.T, idle = doubt ? 0 : Math.min(0.4, o.before),
     push = ride({ T: Dg, p0: 0, v0: doubt ? 0 : o.before, v1: vf[0], pushes: [hump(0, crouch.a), hump(crouch.b - 0.04, 1)], adds: [idle - (doubt ? 0 : o.before), vf[0] - idle] }), s0 = go0 - push.end[0],
     // (how long it stays down on a perch is what is left of the way over it, at its slowest)
     bears = lands.slice(0, -1).map((_, i) => { const on = (rest: number, deep = 0.32 * k) => bear({ y0: 0.04 * k, v0: up[i] - GR * T, y1: RISE, v1: up[i + 1], deep, rest, g: GR }), q = on(0.1), short = (2 * (leaves[i + 1] - lands[i])) / (vf[i] + vf[i + 1]);
@@ -287,7 +292,7 @@ export function leaper(o: Leaper) {
       if (on(0.01).T > short * 1.04 && o.slow > 0.75 * vf[i]) return { y: ride({ T: short, p0: 0.04 * k, v0: up[i] - GR * T, p1: RISE, v1: up[i + 1], g: GR, rests: (u) => smooth(0, 0.2, u) * (1 - smooth(0.82, 1, u)), pushes: [hump(0, 0.62), hump(0.36, 1)] }), T: short, t1: 0.4 * short, t2: 0.45 * short, a: 0.4, b: 0.55, low: 0 };
       return on(clamp((leaves[i + 1] - lands[i] - 0.5 * q.t1 * (vf[i] + o.slow) - 0.5 * q.t2 * (vf[i + 1] + o.slow)) / o.slow, 0.02, 0.3)); }),
     goes = bears.map((q, i) => ride({ T: q.T, p0: lands[i], v0: vf[i], p1: leaves[i + 1], v1: vf[i + 1], pushes: [hump(0, q.a + 0.1), hump(q.b - 0.06, 1)] })),
-    down = bear({ y0: over(n - 1), v0: up[n - 1] - GR * T, y1: 0, v1: 0, deep: (o.give ?? 0.32) * k, rest: 0.03, g: GR, rise: 0.5 }), Dz = down.T, stops = o.after === 0, v2 = stops ? 0 : Math.max(o.after * 1.5, 0.38 * vf[n - 1]), slows = ride({ T: Dz, p0: lands[n - 1], v0: vf[n - 1], p1: stops ? o.perches[n - 1] - 0.36 * k : undefined, v1: v2, pushes: [hump(0, stops ? 0.4 : 0.75), hump(stops ? 0.2 : 0, 1)] }),
+    down = bear({ y0: over(n - 1), v0: up[n - 1] - GR * T, y1: 0, v1: 0, deep: (o.give ?? 0.32) * k, rest: 0.03, g: GR, rise: 0.5 }), Dz = down.T, stops = o.after === 0, v2 = stops ? 0 : Math.max(o.after * 1.5, 0.38 * vf[n - 1]), slows = ride({ T: Dz, p0: lands[n - 1], v0: vf[n - 1], p1: stops ? o.perches[n - 1] - 0.36 * k + (o.past ?? 0) : undefined, v1: v2, pushes: [hump(0, stops ? 0.4 : 0.75), hump(stops ? 0.2 : 0, 1)] }),
     // when it comes down (L) and goes up again (O)
     O = bears.reduce((l, q) => [...l, l[l.length - 1] + T + q.T], [0]), L = O.map((t) => t + T), end = L[n - 1];
   const S: Knot[] = [], Y: Knot[] = [], P: Knot[] = [], A: Knot[] = [], N: Knot[] = [], H: Knot[] = [], F: Knot[] = [], holds: Holds = [[], [], [], []], side = (i: number, narrow = 0.75) => (i % 2 ? -1 : 1) * k * (i < 2 ? b.hind.z : b.fore.z) * narrow, turns = ((o.tilts?.[1] ?? -16) - (o.tilts?.[0] ?? 20)) / T; // (in the air it turns at an even rate: nothing is there to change it)
@@ -311,8 +316,10 @@ export function leaper(o: Leaper) {
     else S.push([-Dg - 1, s0 - o.before, o.before], [-Dg, s0, o.before]);
     Y.push([-Dg - 1, G[0] + B - sunk, 0], [-Dg, G[0] + B - sunk, 0]);
     for (const [q, v] of [[P, 0], [A, 2], [N, 0], [H, 0], [F, tail]] as [Knot[], number][]) q.push([-Dg - 0.3, v, 0]);
-    holds[2].push({ on: -0.64, off: -0.72 * crouch.t2, s: -0.16, side: side(2, 0.9) });
-    holds[3].push({ on: -0.5, off: -0.58 * crouch.t2, s: -0.04, side: side(3, 0.9) });
+    // (a low dart starts farther back: its fore feet stand under its shoulders, not out at the edge)
+    const set = o.deep === undefined ? [-0.16, -0.04] : [0.1, 0.24].map((e) => Math.min(-0.04, s0 + k * (b.fore.at[0] + e)));
+    holds[2].push({ on: -0.64, off: -0.72 * crouch.t2, s: set[0], side: side(2, 0.9) });
+    holds[3].push({ on: -0.5, off: -0.58 * crouch.t2, s: set[1], side: side(3, 0.9) });
     holds[0].push({ on: -0.54, off: -0.02, s: h0 - 0.05 * k, side: side(0) });
     holds[1].push({ on: -0.4, off: 0, s: h0 + 0.05 * k, side: side(1) });
     if (o.stands) holds.forEach((l, i) => { const L = i < 2 ? b.hind : b.fore, place = { on: -1e6, s: s0 + k * (L.at[0] + [-0.05, 0.07, 0.05, -0.04][i]), side: side(i, 1) }; if (i < 2) l.unshift({ ...place, off: l[0].on - 0.2 }); else l[0] = { ...place, off: l[0].off }; });
@@ -355,9 +362,9 @@ export function leaper(o: Leaper) {
       }
       if (stops) {
         // (its hind feet come down behind it, and it stands over them)
-        holds[0].push({ on: l + hind + 0.05, off: 1e6, s: p - 0.36 * k + k * (b.hind.at[0] - 0.02), side: side(0, 1), via: [[0.15, -0.5, 0.18], [0.5, -0.4, 0.33], [0.8, -0.05, 0.16]], tuck: own?.hind });
-        holds[1].push({ on: l + hind + 0.12, off: 1e6, s: p - 0.36 * k + k * (b.hind.at[0] + 0.1), side: side(1, 1), via: [[0.15, -0.5, 0.18], [0.5, -0.4, 0.33], [0.8, 0.0, 0.18]], tuck: own?.hind.map(([u, x, y]) => [u + 0.025, x + 0.03, y + 0.02]) });
-        for (const i of [2, 3]) { const h = holds[i][holds[i].length - 1], more = o.paws?.[i - 2]; h.off = more?.length ? l + more[0].on - 0.95 : 1e6; for (const m of more ?? []) holds[i].push({ ...m, on: l + m.on, off: l + m.off, s: p + m.s, side: side(i) }); }
+        holds[0].push({ on: l + hind + 0.05, off: 1e6, s: p + (o.past ?? 0) - 0.36 * k + k * (b.hind.at[0] - 0.02), side: side(0, 1), via: [[0.15, -0.5, 0.18], [0.5, -0.4, 0.33], [0.8, -0.05, 0.16]], tuck: own?.hind });
+        holds[1].push({ on: l + hind + 0.12, off: 1e6, s: p + (o.past ?? 0) - 0.36 * k + k * (b.hind.at[0] + 0.1), side: side(1, 1), via: [[0.15, -0.5, 0.18], [0.5, -0.4, 0.33], [0.8, 0.0, 0.18]], tuck: own?.hind.map(([u, x, y]) => [u + 0.025, x + 0.03, y + 0.02]) });
+        for (const i of [2, 3]) { const h = holds[i][holds[i].length - 1], more = o.paws?.[i - 2]; h.off = more?.length ? l + more[0].on - (o.swing ?? 0.95) : 1e6; for (const m of more ?? []) holds[i].push({ ...m, on: l + m.on, off: l + m.off, s: p + m.s, side: side(i) }); }
       } else {
         holds[0].push({ on: l + hind, off: l + hind + 0.3, s: p + 0.1 * k, side: side(0), via: reach });
         holds[1].push({ on: l + hind + 0.06, off: l + hind + 0.38, s: p + 0.26 * k, side: side(1), via: reach });
@@ -378,7 +385,7 @@ export function leaper(o: Leaper) {
   // the strides' ground before and after, joined to the leaps'
   const all = holds.map((mid, i): Hold[] => {
     const a = mid[0].on, z = mid[mid.length - 1].off, pre = o.stands ? [] : st.holds[i].filter((h) => h.on < a - 0.36 && h.on < walkFrom + 0.9), post = stops ? [] : st.holds[i].filter((h) => h.on > z + 0.13);
-    if (pre.length) pre[pre.length - 1] = { ...pre[pre.length - 1], off: Math.min(pre[pre.length - 1].off, a - 0.2) };
+    if (pre.length) pre[pre.length - 1] = { ...pre[pre.length - 1], off: Math.min(pre[pre.length - 1].off, a - (o.deep === undefined ? 0.2 : 0.36)) };
     // (what is said in the body's own frame, in the world's: the body tips as it goes)
     for (const [j, h] of mid.entries()) if (h.tuck && j) {
       const L = i < 2 ? b.hind : b.fore, t0 = mid[j - 1].off;
