@@ -16,4 +16,4 @@ up and runs off its wings; it passes 45 m from us at 11 s; the grass lies down; 
 
 **Weak:** the cloud is one surface: nothing goes into it softly; the rays' undersides are plain.
 
-**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 150 frames a second at 1920x1080, 101 at 2560x1440, 55 on four screens.
+**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 150 frames a second at 1920x1080, 101 at 2560x1440, 55 on four screens. The sea of cloud (`cloudsea.ts`) is 2.9 ms of the 18 on four screens.

@@ -19,4 +19,4 @@ The film: `scenes/coast.ts` (`film.mjs --look=paint`), 18 s. High cliffs on a wi
 
 **Cheated for the film:** the whale is 1.3 times its size and falls 1.3 times as fast; the birds are 1.75 m long. The white water of its fall, and of waves on rock, is made of heaps too (`billows.ts` with `pull`). **Weak:** the bursts on the far cliffs are small; the sea is worked out for this one shape of coast.
 
-**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 116 frames a second at 1920x1080, 82 at 2560x1440, 44 on four screens.
+**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 72 frames a second at 1920x1080, 57 at 2560x1440, 35 on four screens. (First written down as 116, 82 and 44: that was timed while most of its white water was missing.) The sea itself (`sea.ts`) is 1.5 to 2.4 ms of the 29 on four screens.

@@ -16,4 +16,4 @@ down at up to 74 m a second and goes out of sight behind the crest; at 13 s they
 
 **Cheated for the film:** the powder is some 1.5 times as fast as it would be from that height. **Weak:** at the end one can still tell single heaps; the wall is one shape made for this.
 
-**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 116 frames a second at 1920x1080, 91 at 2560x1440, 59 on four screens.
+**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 103 frames a second at 1920x1080, 85 at 2560x1440, 56 on four screens. The powder (`billows.ts`) is 5 ms of it at any size, even before it falls: its points are worked out all the time.
