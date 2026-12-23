@@ -15,10 +15,11 @@
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail)
 //   book    the whole day on one sheet: --n=24 places evenly along the way, each at its own hour (or --weather=noon for all), named
+//   sites   a hamlet, a lone house and floating rocks stood before us at places along the way (--at=km,...; --kinds=hamlet,lone,skystone), on one sheet
 //   herds   herds as they stand and as they run, at places along the way (--at=km,km...), on one sheet; and what all that costs the processor
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|versions|book|herds|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
+//   node walk.mjs way|seams|pops|hidden|clouds|versions|book|herds|sites|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -345,6 +346,30 @@ try {
     }, [n, cols, opt("weather", ""), ""]);
     writeFileSync(opt("out", "book.jpg"), Buffer.from(png.split(",")[1], "base64"));
     console.log("book", since());
+  }
+  if (what.includes("sites")) {
+    const r = await page.evaluate(async ([at, kinds, weather, off]) => {
+      const P = painted, c = document.getElementById("view"), s = document.createElement("canvas"), g = s.getContext("2d"), said = [];
+      s.width = kinds.length * c.width; s.height = at.length * c.height;
+      P.herds.on = false;
+      for (let i = 0; i < at.length; i++) {
+        const b = await P.stand(at[i] * 1000);
+        for (let k = 0; k < kinds.length; k++) {
+          P.works.clear(); if (weather) P.set({ weather });
+          const W = P.where(), a = P.eye.yaw, fx = Math.sin(a), fz = Math.cos(a), line = Array.from({ length: 31 }, (_, j) => [W.x + fx * off - fz * (j - 15) * 6, W.z + fz * off + fx * (j - 15) * 6]);
+          let w; for (let seed = 1; seed < 12 && !w; seed++) w = await P.works.add(line, 0, seed * 131 + i * 17 + k, P.walker().now, false, P.origin(), kinds[k]);
+          if (kinds[k] === "skystone") P.eye.pitch = 0.16; else P.eye.pitch = -0.05;
+          for (let q = 0; q < 4; q++) P.works.step({ ...P.walker(), long: 0 }, P.origin()), P.draw(1 / 30);
+          g.drawImage(c, k * c.width, i * c.height);
+          const t = `${at[i]} km ${b.biome}: ${w ? `${w.site.kind}, ${(w.site.near.idx.length / 3000).toFixed(0)}k and ${(w.site.far.idx.length / 3000).toFixed(0)}k triangles` : `no room for a ${kinds[k]}`}`;
+          said.push(t); g.font = `${Math.round(c.height / 20)}px sans-serif`; g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(k * c.width, i * c.height, g.measureText(t).width + 14, c.height / 14); g.fillStyle = "#fff"; g.fillText(t, k * c.width + 7, i * c.height + c.height / 19);
+        }
+      }
+      return { said, png: s.toDataURL("image/jpeg", 0.9) };
+    }, [opt("at", "2,20,24,28,36").split(",").map(Number), opt("kinds", "hamlet,lone,skystone").split(","), opt("weather", ""), Number(opt("off", 62))]);
+    for (const t of r.said) console.log("  ", t);
+    writeFileSync(opt("out", "sites.jpg"), Buffer.from(r.png.split(",")[1], "base64"));
+    console.log("sites", since());
   }
   if (what.includes("herds")) {
     const r = await page.evaluate(async ([at, weather, walkOn]) => {

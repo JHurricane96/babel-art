@@ -22,6 +22,7 @@ import { Herds, type Walker } from "./herds";
 import { Horizon } from "./horizon";
 import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
+import { LAMP, Works } from "./works";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -108,14 +109,20 @@ const wood = new Wood(light.casters),
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
+  works: Works = new Works(
+    (way, seed, kind) => ask({ type: "site", way, seed, kind }).then((d) => d.site),
+    (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
+    (at) => { wood.clearing(at); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4])); light.stale = true; },
+  ),
   horizon = new Horizon(),
   gusts = new Gusts();
 herds.on = !without("herds");
+works.on = !without("works");
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.map((b) => b.mesh), sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.map((b) => b.mesh), works.group, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -241,6 +248,8 @@ function shine() {
   moment = { ...moment, look: clime.over(moment.look, moment.storm) };
   // (a held light stands where it suits the place it was held at)
   light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
+  // (lamps are lit toward evening, and when a storm makes it dark)
+  LAMP.value = 0.12 + 1.5 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
   light.open(opened);
 }
 let held = { az: 0, el: 20 };
@@ -349,6 +358,7 @@ function put(x: number, z: number) {
   wood.from(origin.x, origin.z);
   low.from(origin.x, origin.z);
   grass.again();
+  works.from(origin);
   AIR.here.value.set(origin.x, 131072 - origin.z);
 }
 // What moves is pulled out of shape by its speed, and its pulled ends run into wet paint (the owner's choice, 2026-12-22: "the 'wet' variants").
@@ -591,6 +601,7 @@ async function go(i: number) {
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   life.clear(time);
   herds.clear();
+  works.clear();
   clime.go(p.biome, 1);
   frames = 0;
   landed = true;
@@ -604,6 +615,7 @@ async function go(i: number) {
     say("Mixing the colours…");
     await new Promise((f) => setTimeout(f, 30));
     herds.warm(cast);
+    ready(works.warm(true));
     const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
     for (const [m] of hid) m.visible = true;
@@ -611,6 +623,7 @@ async function go(i: number) {
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
     herds.warm();
+    works.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
@@ -726,7 +739,7 @@ function advance(dt: number) {
     if (Math.abs(floorTo - floor) > 0.5) floor += (floorTo - floor) * (1 - Math.exp(-dt / 15));
     dev?.set(moment.look, floor);
   }
-  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt);
+  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt), works.step(walker(), origin);
   light.turn(dt / 3);
   stream();
   if (!reorigin()) {
@@ -1092,6 +1105,7 @@ press("test", () => void test().catch(fail));
   low: () => low,
   life,
   herds,
+  works,
   clime,
   walker,
   about,

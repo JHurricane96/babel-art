@@ -1,0 +1,181 @@
+// Houses, hamlets and floating rocks on the walk (sites.ts makes them): one every kilometre or two, made while it is still far off, coming in as a tree does, its chimneys smoking.
+import * as THREE from "three";
+import { EYE, flowing } from "../concept/stage/flow";
+import { AIR } from "../concept/stage/wind";
+import { hash2 } from "../vista/common";
+import { fading, thinning } from "./plants";
+import type { Built, Site } from "./sites";
+import { SKY } from "./air";
+
+/** How brightly windows glow, by the hour. */
+export const LAMP = { value: 0.3 };
+const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; uniform float hangs, lamp; uniform vec3 eyeAt; varying vec2 vFade; varying float vGlow;
+    vec3 blown(vec3 q, float t) { return more.x * more.y * 0.07 * (0.35 + gust) * vec3(sin(t * 2.6 + q.x * 0.9 + q.y), 0.5 * sin(t * 3.1 + q.z), sin(t * 2.2 + q.z * 0.8 + q.y)) + vec3(0.0, hangs * (0.55 * sin(t * 0.21 + siteAt.x * 0.01) + 0.2 * sin(t * 0.37)), 0.0); }`,
+  POSE = `{ float d = distance(siteAt.xz, eyeAt.xz); vFade = vec2(shown.x * smoothstep(shown.y - 20.0, shown.y, d + 0.01), shown.z > 0.0 ? smoothstep(shown.z - 20.0, shown.z, d) : 0.0); vGlow = more.w; }
+    n = normal; a = position + siteAt; p = a + blown(position, T);`;
+/** Windows and lanterns give light of their own. */
+function glowing<M extends THREE.Material>(m: M): M {
+  fading(m);
+  const was = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    const at = "#include <emissivemap_fragment>";
+    if (!sh.fragmentShader.includes(at)) throw new Error("three's emissive light is put in another way now");
+    sh.fragmentShader = `varying float vGlow; uniform float lamp;\n${sh.fragmentShader.replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * vec3(3.4, 1.9, 0.75);`)}`;
+  };
+  return m;
+}
+function drawn(b: Built, u: Record<string, THREE.IUniform>) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(b.pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(b.nor, 4, true));
+  g.setAttribute("color", new THREE.BufferAttribute(b.col, 3, true));
+  g.setAttribute("more", new THREE.BufferAttribute(b.more, 4, true));
+  g.setIndex(new THREE.BufferAttribute(b.idx, 1));
+  const mesh = flowing(g, { decl: DECL, pose: POSE, tint: "vColor.rgb = color;", lit: glowing, uniforms: u });
+  thinning(mesh.customDepthMaterial!);
+  delete mesh.userData.moves; // (what sways here sways in place)
+  mesh.userData.casts = true;
+  return mesh;
+}
+/** From how far off the finer version is drawn (m). */
+const FINE = 330;
+interface Work {
+  s: number;
+  site: Site;
+  near: THREE.Mesh;
+  far: THREE.Mesh;
+  u: { siteAt: { value: THREE.Vector3 }; hangs: { value: number }; lamp: typeof LAMP; eyeAt: typeof EYE };
+  a: THREE.Vector4;
+  b: THREE.Vector4;
+  since: number;
+  soft: boolean;
+}
+export class Works {
+  group = new THREE.Group();
+  smoke = new Smoke();
+  all: Work[] = [];
+  on = true;
+  private next = 0;
+  private busy = false;
+  private trip = 0;
+  /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
+  constructor(private make: (way: [number, number][], seed: number, kind?: string) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, private clearing: (at: [number, number, number][]) => void) {
+    this.group.add(this.smoke.mesh);
+  }
+  private dummy?: THREE.Mesh;
+  /** While the page loads: something to make the shaders for (and then, without it, no more). */
+  warm(on: boolean) {
+    if (on) {
+      const n = new Int8Array(12).fill(64);
+      this.dummy = drawn({ pos: new Float32Array(9), nor: n, col: new Uint16Array(9), more: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]) }, { siteAt: { value: new THREE.Vector3() }, hangs: { value: 0 }, lamp: LAMP, eyeAt: EYE, shown: { value: new THREE.Vector4(1, -30, 0, 0) } });
+      this.group.add(this.dummy);
+    } else if (this.dummy) this.group.remove(this.dummy), this.dummy.geometry.dispose();
+    this.smoke.mesh.visible = on;
+    return this.dummy!;
+  }
+  clear() {
+    this.trip++;
+    this.busy = false;
+    for (const w of this.all) this.drop(w);
+    this.all = [];
+    this.next = 0;
+    this.smoke.from([]);
+  }
+  private drop(w: Work) {
+    for (const m of [w.near, w.far]) this.group.remove(m), m.geometry.dispose(), (m.material as THREE.Material).dispose(), m.customDepthMaterial!.dispose();
+  }
+  /** Have one made and stand it there. */
+  async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string) {
+    const my = this.trip,
+      site = await this.make(way, seed, kind);
+    if (!site || my !== this.trip) return undefined;
+    const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE },
+      a = new THREE.Vector4(soft ? 0 : 1, -30, FINE + 20, 0),
+      b = new THREE.Vector4(soft ? 0 : 1, FINE + 20, 0, 0),
+      near = drawn(site.near, { ...base, shown: { value: a } }),
+      far = drawn(site.far, { ...base, shown: { value: b } });
+    await this.ready(near);
+    await this.ready(far);
+    if (my !== this.trip) return undefined;
+    const w: Work = { s, site, near, far, u: base, a, b, since: now, soft };
+    this.group.add(near, far);
+    this.all.push(w);
+    this.clearing(site.clear);
+    this.from(origin);
+    return w;
+  }
+  /** The origin is here now. */
+  from(o: { x: number; z: number }) {
+    for (const w of this.all) w.u.siteAt.value.set(w.site.x - o.x, w.site.y, o.z - w.site.z);
+    this.smoke.from(this.all.flatMap((w) => w.site.smoke.map(([x, y, z]) => new THREE.Vector3(x, y, z).add(w.u.siteAt.value))));
+  }
+  step(w: { now: number; x: number; z: number; along: number; long: number; at: (s: number) => [number, number] }, origin: { x: number; z: number }) {
+    if (!this.on) return;
+    if (!this.next) this.next = w.along + 240 + 300 * hash2(Math.floor(w.x), 1, 827);
+    if (!this.busy && w.long > 400 && this.next < w.along + 1700 && this.next + 80 < w.long) {
+      const s = this.next,
+        my = this.trip,
+        seed = 1 + (Math.floor(Math.abs(w.at(s)[0] * 3.1 + w.at(s)[1] * 1.7)) % 60000);
+      this.busy = true;
+      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, Math.hypot(w.at(s)[0] - w.x, w.at(s)[1] - w.z) > 140, origin).then((got) => {
+        if (my !== this.trip) return;
+        this.busy = false;
+        // (no room there: a little further on)
+        this.next = s + (got ? 900 + 1100 * hash2(seed, 2, 827) : 130);
+      });
+    }
+    for (const q of this.all.slice()) {
+      const d = Math.hypot(q.site.x - w.x, q.site.z - w.z);
+      if (d > 2600 || (q.s < w.along - 700 && d > 700)) {
+        this.drop(q);
+        this.all.splice(this.all.indexOf(q), 1);
+        this.from(origin);
+        continue;
+      }
+      const k = q.soft ? Math.min(1, (w.now - q.since) / 4) : 1;
+      (q.a.x = k), (q.b.x = k);
+      q.near.visible = d < FINE + 40;
+      q.far.visible = d > FINE - 20;
+      q.near.castShadow = d < 190 + q.site.r;
+      q.far.castShadow = false;
+    }
+  }
+}
+
+/** Smoke from chimneys: soft puffs that rise, drift off with the wind, grow and thin out. */
+const PUFFS = 22,
+  FIRES = 14;
+class Smoke {
+  mesh: THREE.Mesh;
+  private g = new THREE.InstancedBufferGeometry();
+  private at = new Float32Array(FIRES * PUFFS * 4);
+  constructor() {
+    this.g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    this.g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.g.setAttribute("fire", new THREE.InstancedBufferAttribute(this.at, 4));
+    this.g.instanceCount = 0;
+    this.mesh = new THREE.Mesh(
+      this.g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { windT: AIR.windT, blow: AIR.blow, gust: AIR.gust, low: SKY.low, top: SKY.top, sc: SKY.sc },
+        vertexShader: `attribute vec4 fire; uniform float windT, gust; uniform vec2 blow; varying vec2 q; varying float age, who;
+          void main() { float life = 11.0, i = fire.w; who = fract(i * 0.6180339); age = fract(windT / life + i / ${PUFFS.toFixed(1)}); float t = age * life; q = position.xy;
+            vec3 c = fire.xyz + vec3(blow.x, 0.0, blow.y) * (0.5 + 2.4 * gust) * t * (0.35 + 0.65 * smoothstep(0.0, 5.0, t)) + vec3(0.0, 1.15 * t * (1.0 - 0.035 * t), 0.0) + 0.35 * age * vec3(sin(t * 0.9 + who * 20.0), 0.6 * sin(t * 1.3 + who * 9.0), cos(t * 0.8 + who * 14.0));
+            float r = 0.22 + 0.24 * t * (0.8 + 0.4 * who); vec4 p = viewMatrix * vec4(c, 1.0); p.xy += position.xy * r; gl_Position = projectionMatrix * p; }`,
+        fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, who; void main() { float d = length(q); float a = smoothstep(1.0, 0.15, d) * 0.34 * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.5); if (a < 0.004) discard; gl_FragColor = vec4(mix(low, top, 0.35) * (0.75 + 0.25 * q.y) + sc * 0.03, a); }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 12;
+  }
+  from(fires: THREE.Vector3[]) {
+    const n = Math.min(FIRES, fires.length);
+    for (let i = 0; i < n; i++) for (let k = 0; k < PUFFS; k++) this.at.set([fires[i].x, fires[i].y, fires[i].z, k + i * 0.37], (i * PUFFS + k) * 4);
+    this.g.instanceCount = n * PUFFS;
+    this.g.getAttribute("fire").needsUpdate = true;
+    this.mesh.visible = n > 0;
+  }
+}

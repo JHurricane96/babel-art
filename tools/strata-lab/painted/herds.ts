@@ -265,10 +265,10 @@ export class Herds {
           most = 0;
         for (let i = 0; g && i < 60; i++) {
           const a = w.yaw + (hash2(i, 5, 71) - 0.5) * 1.5 * w.half,
-            d = 24 + 80 * hash2(i, 6, 71),
+            d = 36 + 74 * hash2(i, 6, 71),
             x = w.x + Math.sin(a) * d,
             z = w.z + Math.cos(a) * d,
-            v = this.worth(x, z, 9, [[w.x, w.z]]) * (1.25 - d / 130) * (0.75 + 0.5 * Math.min(1, Math.abs(a - w.yaw) / (0.5 * w.half)));
+            v = this.worth(x, z, 9, [[w.x, w.z]]) * (1.3 - Math.abs(d - 52) / 90) * (0.75 + 0.5 * Math.min(1, Math.abs(a - w.yaw) / (0.5 * w.half)));
           if (v > most) (most = v), (best = [x, z]);
         }
         if (g && best) this.put(g, best[0], best[1], w.along, -1, now, false, Math.floor(w.x) % 9001);
@@ -296,7 +296,7 @@ export class Herds {
             [x1, z1] = w.at(s + 2),
             l = Math.hypot(x1 - x0, z1 - z0) || 1,
             // (mostly near enough to look at; beside the way, not on it)
-            off = (R(50 + k) < 0.5 ? -1 : 1) * (15 + 38 * R(90 + k) ** 1.3),
+            off = (R(50 + k) < 0.5 ? -1 : 1) * (22 + 36 * R(90 + k) ** 1.2),
             x = x0 + ((z1 - z0) / l) * off,
             z = z0 - ((x1 - x0) / l) * off,
             v = this.worth(x, z, 9, [w.at(Math.max(0, s - 110)), w.at(Math.max(0, s - 60)), w.at(Math.max(0, s - 25))]) * (1.2 - Math.abs(off) / 90);

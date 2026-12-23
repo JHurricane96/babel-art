@@ -17,7 +17,7 @@ import type { Grown } from "./trees";
 /** Leaves out what has dissolved. */
 const GRAIN = "varying vec2 vFade;\nvoid main() { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (grain >= vFade.x || grain < vFade.y) discard;";
 /** The same for its shadow: else the shadow is there in full until the tree is off the list, and then gone at once. */
-function thinning(m: THREE.Material) {
+export function thinning(m: THREE.Material) {
   const was = m.onBeforeCompile,
     key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
@@ -28,7 +28,7 @@ function thinning(m: THREE.Material) {
   m.customProgramCacheKey = () => key + "thinning";
 }
 /** The light on a tree, and where it is left out while it dissolves. */
-function fading<M extends THREE.Material>(m: M): M {
+export function fading<M extends THREE.Material>(m: M): M {
   lit(m);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -321,7 +321,7 @@ export class Wood {
         a = hash2(c, r, 6) * 6.2832,
         t = hash2(c, r, 7),
         warm = hash2(c, r, 8);
-      (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
+      if (!this.cleared.some(([a, b, r]) => Math.abs(trees[i] - a) < r && Math.abs(trees[i + 2] - b) < r)) (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
       told[o] = trees[i + 3] * (this.low ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
       told[o + 1] = Math.cos(a);
       told[o + 2] = Math.sin(a);
@@ -338,6 +338,22 @@ export class Wood {
       } else (told[o + 5] = 0.78 + 0.44 * warm), (told[o + 6] = 0.84 + 0.24 * t), (told[o + 7] = 0.8 + 0.25 * (1 - warm));
     }
     return so;
+  }
+  /** Where nothing stands, for something has been built there: x, z, half its width. */
+  private cleared: [number, number, number][] = [];
+  clearing(at: [number, number, number][]) {
+    this.cleared.push(...at);
+    if (this.cleared.length > 240) this.cleared.splice(0, this.cleared.length - 240);
+    let any = false;
+    for (const [x, z, r] of at)
+      for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++)
+        for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++) {
+          const key = i * 4096 + j,
+            l = this.tiles.get(key),
+            kept = l?.filter((q) => Math.abs(this.T[q * 6] - x) >= r || Math.abs(this.T[q * 6 + 2] - z) >= r);
+          if (l && kept!.length < l.length) this.tiles.set(key, kept!), (any = true);
+        }
+    if (any) (this.was.x = 1e9), (this.job = undefined);
   }
   /** These are the trees now. */
   plant(o: Stand) {
