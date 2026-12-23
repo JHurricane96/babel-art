@@ -494,9 +494,9 @@ export function build(b: Build, p: Pose, detail: number): Posed {
     if (f.y === 0) short = Math.max(short, j.short);
     const zs = [0.72, 0.96, 1, 1, 1].map((k) => k * l.z * side),
       P = (k: number): V3 => [j.p[k][0], j.p[k][1], zs[k]],
-      ring = (c: V3, k: number, r: [number, number], col: V3): Ring => {
-        // across a joint the ring stands half way between its bones
-        const a = j.p[Math.max(0, k - 1)],
+      ring = (c: V3, k: number, r: [number, number], col: V3, along = false): Ring => {
+        // across a joint the ring stands half way between its bones; `along` a bone it stands square to it (or a folded leg would thin to a thread)
+        const a = j.p[along ? k : Math.max(0, k - 1)],
           e = j.p[Math.min(4, k + 1)],
           d = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1;
         return { c, u: [-(e[1] - a[1]) / d, (e[0] - a[0]) / d, 0], s: [0, 0, 1], w: r[0], up: r[1], down: r[1], col };
@@ -513,12 +513,12 @@ export function build(b: Build, p: Pose, detail: number): Posed {
         ring(P(0), 0, mus, b.coat),
         ring(mix(P(0), P(1), 0.55), 0, half(mus, r1, 1.04), b.coat),
         ring(P(1), 1, r1, b.coat),
-        ring(mix(P(1), P(2), 0.5), 1, half(r1, r2, 0.92), mix(b.coat, l.low, 0.2)),
+        ring(mix(P(1), P(2), 0.5), 1, half(r1, r2, 0.92), mix(b.coat, l.low, 0.2), true),
         ring(P(2), 2, r2, knee),
-        ring(mix(P(2), P(3), 0.35), 2, r3, l.low),
-        ring(mix(P(2), P(3), 0.75), 2, r3, l.low),
+        ring(mix(P(2), P(3), 0.35), 2, r3, l.low, true),
+        ring(mix(P(2), P(3), 0.75), 2, r3, l.low, true),
         ring(P(3), 3, r4, l.low),
-        ring(mix(P(3), P(4), 0.55), 3, half(r4, r5, 0.88), l.low),
+        ring(mix(P(3), P(4), 0.55), 3, half(r4, r5, 0.88), l.low, l.lean === undefined),
         { ...ring(add(P(4), norm(sub(P(3), P(4))), r5[1] * 0.45), 4, r5, l.hoof), u: [Math.cos(sole * 0.8 + 0.08), Math.sin(sole * 0.8 + 0.08), 0] },
         { ...ring(P(4), 4, [r5[0] * 0.92, r5[1] * 0.92], l.hoof), u: [Math.cos(sole), Math.sin(sole), 0] },
       ],

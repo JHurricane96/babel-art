@@ -247,17 +247,18 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
       }
     });
     // a water mill, its wheel in the stream
-    if ([ZONE.OCEANIC, ZONE.CONTINENTAL, ZONE.MEDITERRANEAN, ZONE.BOREAL].includes(zone as never) && R(2) < 0.6)
+    if ([ZONE.OCEANIC, ZONE.CONTINENTAL, ZONE.MEDITERRANEAN, ZONE.BOREAL, ZONE.ALPINE].includes(zone as never) && R(2) < 0.6)
       for (const b of banks.slice().reverse()) {
         const seed = Math.floor(6 * R(3)),
           reach = turning("watermill", seed, {}).at[0],
           // (the house ends at the bank)
           x = b.x - b.dx * (reach - 1.1),
           z = b.z - b.dz * (reach - 1.1),
-          y = b.level + 0.4,
-          g = under(x - b.dx, z - b.dz, 3);
-        if (!g.dry || g.lo < y - 1 || g.hi > y + 0.9 || !free(x, z, 5) || !clearOfWay(way, x, z, 9)) continue;
-        parts.push(...mill("watermill", { seed, x, y, z, fx: b.dx, fz: b.dz, fine: 2 }, { lit: 0.6 }));
+          g = under(x - 1.4 * b.dx, z - 1.4 * b.dz, 2.5),
+          // (it stands on the bank, and its wheel hangs as low as the water is)
+          y = Math.max(b.level + 0.4, g.hi - 0.5);
+        if (!g.dry || g.lo < y - 1.1 || y > b.level + 1.5 || !free(x, z, 4.5) || !clearOfWay(way, x, z, 9)) continue;
+        parts.push(...mill("watermill", { seed, x, y, z, fx: b.dx, fz: b.dz, fine: 2 }, { lit: 0.6, water: b.level - y }));
         taken.push([x, z, 6]);
         break;
       }

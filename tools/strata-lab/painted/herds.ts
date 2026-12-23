@@ -10,7 +10,7 @@ import type { Moment } from "./herd";
 import { PEOPLE, type Poses } from "./poses";
 
 /** How much larger than life each is drawn (the owner: small animals must be seen; trees here are smaller than life, too). */
-const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, fox: 2.1, hare: 2.5, boar: 1.6, piglet: 1.8, heron: 1.6, flamingo: 1.6, elephant: 1.1, giraffe: 1.05, bear: 1.45, wolf: 1.7, walker: 1.12 };
+const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, fox: 2.1, hare: 2.5, boar: 1.6, piglet: 1.8, heron: 1.6, flamingo: 1.6, elephant: 1.1, giraffe: 1.05, bear: 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
 const large = (kind: string) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
 type Group = [string, number, number][];
@@ -20,6 +20,8 @@ const HERONS: Group = [["heron", 1, 3]],
   HOT = new Set<number>([ZONE.SAVANNA, ZONE.DESERT, ZONE.MEDITERRANEAN, ZONE.SALT_FLAT, ZONE.MONSOON]),
   ELEPHANTS: Group = [["elephant", 4, 10]],
   GIRAFFES: Group = [["giraffe", 2, 6]],
+  // (each coat a kind of its own, so that no two stand together the same)
+  HORSES: Group[] = [[["horse-bay", 4, 9], ["horse-dun", 2, 6], ["horse-grey", 1, 2]], [["horse-dun", 4, 9], ["horse-bay", 2, 5], ["horse-black", 1, 2]]],
   WOLVES: Group = [["wolf", 3, 7]],
   BEAR: Group = [["bear", 1, 2]],
   DEER: Group = [["stag", 1, 1], ["hind", 5, 9]],
@@ -27,14 +29,14 @@ const HERONS: Group = [["heron", 1, 3]],
     caribou: [[["caribou", 14, 30]], [["caribou", 14, 30]], [["fox", 1, 1]], [["hare", 2, 5]], WOLVES, BEAR],
     deer: [DEER, DEER, [["stag", 2, 3]], [["boar", 1, 2], ["piglet", 3, 6]], [["fox", 1, 1]], [["hare", 2, 5]]],
     boreal: [DEER, BEAR, WOLVES, [["stag", 2, 3]], [["fox", 1, 1]], [["hare", 2, 5]]],
-    meadow: [DEER, [["hare", 3, 6]], [["fox", 1, 2]]],
+    meadow: [DEER, [["hare", 3, 6]], [["fox", 1, 2]], ...HORSES],
     ibex: [[["ibex", 5, 13]], [["ibex", 5, 13]], [["hare", 2, 4]]],
     alpine: [[["ibex", 5, 13]], [["ibex", 5, 13]], [["hare", 2, 4]], BEAR],
     jungle: [[["boar", 1, 3], ["piglet", 2, 5]]],
-    bison: [[["bison", 9, 24]], [["bison", 9, 24]], WOLVES],
+    bison: [[["bison", 9, 24]], [["bison", 9, 24]], WOLVES, ...HORSES],
     monsoon: [ELEPHANTS, DEER, [["boar", 1, 2], ["piglet", 3, 6]]],
-    prairie: [[["bison", 9, 24]], [["pronghorn", 6, 16]], [["bison", 8, 16], ["pronghorn", 4, 8]]],
-    sage: [[["pronghorn", 6, 18]], [["bison", 7, 14]]],
+    prairie: [[["bison", 9, 24]], [["pronghorn", 6, 16]], [["bison", 8, 16], ["pronghorn", 4, 8]], ...HORSES],
+    sage: [[["pronghorn", 6, 18]], [["bison", 7, 14]], ...HORSES],
     camel: [[["camel", 4, 9]]],
     dry: [[["gazelle", 8, 20]], [["camel", 4, 9]]],
     savanna: [[["wildebeest", 12, 26], ["zebra", 5, 10]], [["zebra", 7, 14]], [["gazelle", 10, 26]], [["wildebeest", 14, 30]], [["gazelle", 8, 14], ["zebra", 4, 8]], ELEPHANTS, GIRAFFES, GIRAFFES],
