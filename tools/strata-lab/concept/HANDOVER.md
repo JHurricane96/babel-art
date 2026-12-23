@@ -116,4 +116,5 @@ with a small file: the older version stays and opens.
 
 - Our key can now delete as well, because Google ties replacing to deleting. **Never delete anything there without the owner's word.** What is deleted by mistake can be had back for 30 days.
 - Only approved films go in unless the owner says otherwise; check a film before it goes in.
-- The first six have dates in their names, from before; leave them so unless the owner wants them renamed. `list.txt` there says what each film is: keep it current.
+- The first ones have dates in their names, from before; leave them so unless the owner wants them renamed.
+- `list.txt` there says what each film is. The owner wants one list only, kept up to date: write it anew with every film that goes in, and look first at what is there, as they delete films themselves.
