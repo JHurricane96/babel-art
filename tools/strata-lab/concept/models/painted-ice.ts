@@ -91,7 +91,7 @@ const icearch: Model = (seed, P) => {
       if (Math.abs(d) > 0.16 * H && p[1] > 0.16 * H) return d;
       // it broke in flat faces; then the melting, in hollows; its harder layers stand out a little
       const q = mul(p, 1 / H);
-      d += H * ((0.075 - 0.035 * smooth(0.55, 0.8, q[1])) * chips([q[0] * 3.1, q[1] * 2.3, q[2] * 3.1], s) + (detail ? 0.026 * chips([q[0] * 5.6, q[1] * 4.2, q[2] * 5.6], s + 9) + 0.01 * (cups([q[0] * 11, q[1] * 9, q[2] * 11], s) - 0.2) : 0.003) - [0.014, 0.004, 0][detail] + 0.012 * drift([0, q[1] * 21 + drift(mul(q, 3), s + 4), ph], s));
+      d += H * ((0.075 - 0.035 * smooth(0.55, 0.8, q[1])) * chips([q[0] * 3.1, q[1] * 2.3, q[2] * 3.1], s) + (detail ? 0.011 * chips([q[0] * 4.4, q[1] * 3.2, q[2] * 4.4], s + 9) + 0.004 * (cups([q[0] * 9, q[1] * 6, q[2] * 9], s) - 0.2) : 0.003) - [0.014, 0.004, 0][detail] + 0.007 * drift([0, q[1] * 17 + drift(mul(q, 3), s + 4), ph], s));
       // snow blown against its feet, and what has come down
       for (const e of heaps) d = join(d, egg(p, e.c, e.r), 0.05 * H);
       for (const b of fallen) d = Math.min(d, crate(p, b.c, b.r, b.f, 0.02 * H));
