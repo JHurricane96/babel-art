@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)),
   out = resolve(process.argv[2] ?? "painted.html"),
   common = { bundle: true, format: "iife", target: "es2022", minify: true, write: false, legalComments: "none", logLevel: "error" },
-  land = await build({ ...common, minify: false, minifyWhitespace: true, minifySyntax: true, format: "esm", stdin: { contents: 'export { generateWorld } from "../../../engine/strata/world2d"; export { landFromWorld, setLand } from "../vista/land";', resolveDir: here, loader: "ts" } }),
+  land = await build({ ...common, minify: false, minifyWhitespace: true, minifySyntax: true, format: "esm", stdin: { contents: 'export { generateWorld } from "../../../engine/strata/world2d"; export { landFromWorld, setLand } from "../vista/land"; export { settle } from "./regions";', resolveDir: here, loader: "ts" } }),
   code = createHash("sha256").update(land.outputFiles[0].text).digest("hex").slice(0, 16),
   worker = await build({ ...common, entryPoints: [resolve(here, "worker.ts")] }),
   main = await build({ ...common, entryPoints: [resolve(here, "main.ts")], define: { WORKER_SOURCE: JSON.stringify(worker.outputFiles[0].text), LAND_CODE: JSON.stringify(code), TRYING: String(process.argv.includes("--test")) } }),

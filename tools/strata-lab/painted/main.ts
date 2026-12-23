@@ -9,7 +9,8 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec, hash2 } from "../vista/common";
 import { append, cumulativeOf, pointAt } from "../vista/journey";
-import { type LandData, setLand, worldSize } from "../vista/land";
+import { type LandData, setLand, shaped, worldSize } from "../vista/land";
+import { REGIONS, regionOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
@@ -118,7 +119,7 @@ const wood = new Wood(light.casters),
   low = new Wood(undefined, true, !lite),
   life = new Life(),
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
@@ -133,7 +134,7 @@ const wood = new Wood(light.casters),
 herds.on = !without("herds");
 works.on = !without("works");
 works.changed = () => grass.mow(works.all.flatMap((w) => w.site.mown.map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) }))).sort((a, b) => a.d - b.d).map((q) => q.m));
-works.wet = (x, z) => grids.kind(x, z) === 255 && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
+works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
@@ -717,11 +718,12 @@ async function go(i: number) {
   }
   say("");
 }
+const nameOf = (b: number) => REGIONS[regionOf(b)]?.name ?? BIOMES[b]?.name ?? "";
 /** Say where we are: the biome underfoot, and how far along the day's walk. */
 let named = -1;
 function label(biome: number, at: number) {
   if (biome >= 0 && biome !== 255) named = biome;
-  $("place").textContent = `${BIOMES[named].name}, ${(at / 1000).toFixed(1)} km${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
+  $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(1)} km${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
 }
 
 // ---- Walking --------------------------------------------------------------------------------------------------
@@ -896,7 +898,9 @@ const now = new Date(),
   asked = Q.get("seed"),
   SEED = asked && /^\d{8}$/.test(asked) ? Number(asked) : now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(),
   N = 512,
-  META = { format: FORMAT, code: typeof LAND_CODE === "string" ? LAND_CODE : "dev", seed: SEED, n: N };
+  /** The land in regions, each with a shape of its own (regions.ts); `land=old`: as it was till 2026-12-23. */
+  PARTED = Q.get("land") !== "old",
+  META = { format: FORMAT, code: (typeof LAND_CODE === "string" ? LAND_CODE : "dev") + (PARTED ? "r" : ""), seed: SEED, n: N };
 let L: LandData;
 const t0 = performance.now(),
   marks: Record<string, number> = {},
@@ -905,9 +909,10 @@ async function start() {
   if (!renderer.getContext().getExtension("EXT_color_buffer_float")) return say("This device's graphics cannot draw the painted land. A computer or a newer phone can.");
   say("Making today's world…");
   const saved = await load<LandData>("land", META, (v) => (v as LandData)?.n === N && (v as LandData).h?.length === N * N);
-  L = saved ?? (await ask({ type: "world", seed: SEED, n: N })).land;
+  L = saved ?? (await ask({ type: "world", seed: SEED, n: N, regions: PARTED })).land;
   mark("world");
   setLand(L);
+  shaped(L.region && shapeOf(L, L.region));
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   if (!saved) setTimeout(() => void save("land", META, L), 3000);
@@ -1369,7 +1374,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   quiet: (on: boolean) => ((dev!.quiet = on), (style!.draw = on ? () => "" : Styler.prototype.draw)),
   ready: () => !!dev && $("loading").hidden,
   marks,
-  places: () => places.map((p) => ({ ...p, name: BIOMES[p.biome].name })),
+  places: () => places.map((p) => ({ ...p, name: nameOf(p.biome) })),
   go,
   /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
   stand: async (at: number) => {

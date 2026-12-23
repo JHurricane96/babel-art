@@ -26,9 +26,11 @@ export interface Clime {
   sat: number;
   con: number;
   power: number;
+  /** How much light the sky and the land send back. */
+  fill: number;
   wind: number;
 }
-const PLAIN: Clime = { top: "#2f6ea8", low: "#bcd3d8", haze: "#9fbccf", sun: "#ffe6bc", up: "#94b6e0", down: "#8a7a54", k: [0, 0, 0, 0], gain: [1, 1], cloud: "#fff6e6", clouds: 0, dense: 1, fall: 1, start: 1, sat: 1, con: 1, power: 1, wind: 1 },
+const PLAIN: Clime = { top: "#2f6ea8", low: "#bcd3d8", haze: "#9fbccf", sun: "#ffe6bc", up: "#94b6e0", down: "#8a7a54", k: [0, 0, 0, 0], gain: [1, 1], cloud: "#fff6e6", clouds: 0, dense: 1, fall: 1, start: 1, sat: 1, con: 1, power: 1, fill: 1, wind: 1 },
   c = (o: Partial<Clime>): Clime => ({ ...PLAIN, ...o });
 export const CLIMES: Record<string, Clime> = {
   plain: PLAIN,
@@ -47,12 +49,26 @@ export const CLIMES: Record<string, Clime> = {
   peaks: c({ top: "#0c44a0", low: "#8cc0f0", haze: "#8cb4ec", sun: "#fffaf0", up: "#84acf0", down: "#848c74", cloud: "#ffffff", k: [0.88, 0.75, 0.5, 0.55], gain: [0.76, 0.86], clouds: -0.18, dense: 0.9, fall: 1, start: 1, sat: 1.05, con: 1.09, power: 1.12, wind: 1.4 }),
   ice: c({ top: "#4486d0", low: "#dcecfa", haze: "#cfe2f6", sun: "#fff6ee", up: "#a4c8f4", down: "#b4c4d4", cloud: "#f4f8ff", k: [0.8, 0.8, 0.55, 0.7], gain: [0.98, 1.05], clouds: -0.12, dense: 3, fall: 0.45, start: 0.6, sat: 0.96, con: 0.98, power: 0.98, wind: 1.7 }),
 };
+// the regions' (regions.ts), each a light of its own
+Object.assign(CLIMES, {
+  dunes: c({ top: "#1c5cb8", low: "#f8cf94", haze: "#eeb878", sun: "#ffdfa8", up: "#9cb4e0", down: "#d8964c", cloud: "#ffeed4", k: [0.9, 0.85, 0.6, 0.6], gain: [0.86, 1.04], clouds: -0.6, dense: 1.6, fall: 0.6, start: 1, sat: 1.12, con: 1.08, power: 1.12, wind: 1.3 }),
+  redrock: c({ top: "#0f52b4", low: "#a8cdee", haze: "#c8b4c0", sun: "#ffe2b8", up: "#8fb0ec", down: "#c8623a", cloud: "#ffffff", k: [0.92, 0.8, 0.5, 0.6], gain: [0.78, 0.94], clouds: -0.16, dense: 0.7, fall: 1, start: 1.4, sat: 1.14, con: 1.12, power: 1.14 }),
+  mirror: c({ top: "#2f7ce0", low: "#ffd8dc", haze: "#ecd4e4", sun: "#fff2e4", up: "#b8d0f4", down: "#e8dcd8", cloud: "#ffffff", k: [0.88, 0.9, 0.6, 0.65], gain: [0.88, 1.08], clouds: 0.2, dense: 0.8, fall: 0.8, start: 1, sat: 1.12, con: 1.06, power: 1.06, wind: 0.25 }),
+  gold: c({ top: "#2f86d8", low: "#ffe6ac", haze: "#ecd09c", sun: "#ffd890", up: "#a4c0e4", down: "#c0923c", cloud: "#ffffff", k: [0.88, 0.8, 0.6, 0.55], gain: [0.9, 1.06], clouds: -0.04, dense: 0.9, fall: 0.5, start: 1, sat: 1.03, con: 1.06, power: 1 }),
+  jade: c({ top: "#6cb0a8", low: "#e4f0c8", haze: "#b4dcb4", sun: "#fff2c0", up: "#a4dcac", down: "#5a8c48", cloud: "#f0f6e4", k: [0.85, 0.9, 0.55, 0.65], gain: [1.05, 1.06], clouds: 0.06, dense: 6, fall: 0.24, start: 0.6, sat: 1.12, con: 1, power: 0.98, wind: 0.6 }),
+  silver: c({ top: "#7cacd0", low: "#f6f0dc", haze: "#d4e4dc", sun: "#fff0cc", up: "#b4d0e4", down: "#7ca04c", cloud: "#ffffff", k: [0.82, 0.86, 0.5, 0.55], gain: [1.06, 1.08], clouds: 0.08, dense: 2.6, fall: 0.35, start: 0.8, sat: 1.1, con: 1.02 }),
+  ember: c({ top: "#4a3c4c", low: "#d4784c", haze: "#7c5450", sun: "#ffb888", up: "#8c7c9c", down: "#6c3428", cloud: "#8c6c68", k: [0.95, 0.95, 0.85, 0.85], gain: [0.5, 0.78], clouds: 0.2, dense: 3, fall: 0.5, start: 0.8, sat: 1.05, con: 1.1, power: 0.9, fill: 1.7, wind: 1.2 }),
+  cyan: c({ top: "#2c7cd4", low: "#d8f0fc", haze: "#c0e0f8", sun: "#fff4ec", up: "#8cc4fc", down: "#a8d4f0", cloud: "#ffffff", k: [0.9, 0.88, 0.6, 0.8], gain: [0.9, 1.06], clouds: -0.2, dense: 1.4, fall: 0.6, start: 0.8, sat: 1.12, con: 1.04, power: 1.04 }),
+  bright: c({ top: "#2c84dc", low: "#cce8f8", haze: "#c4def0", sun: "#fff6dc", up: "#a4ccf4", down: "#a0a068", cloud: "#ffffff", k: [0.85, 0.75, 0.5, 0.5], gain: [0.98, 1.04], clouds: 0.04, dense: 1, fall: 1, start: 1.2, sat: 1.02, con: 1.06, power: 1 }),
+  moss: c({ top: "#8cb09c", low: "#e8ecc0", haze: "#b8cc94", sun: "#fff0b0", up: "#a4cc9c", down: "#4c6c34", cloud: "#eef2d8", k: [0.88, 0.9, 0.7, 0.75], gain: [1.06, 1.04], clouds: 0.1, dense: 11, fall: 0.2, start: 0.3, sat: 1.08, con: 1.02, power: 1.3, fill: 1.7, wind: 0.5 }),
+  crimson: c({ top: "#4c94cc", low: "#ffdca8", haze: "#ecc4a0", sun: "#ffcc84", up: "#a4bcdc", down: "#a85c30", cloud: "#fff0d8", k: [0.75, 0.8, 0.65, 0.55], gain: [1, 1.05], clouds: -0.04, dense: 2.4, fall: 0.4, start: 0.8, sat: 1.12, con: 1.05, power: 1.04, wind: 0.6 }),
+} satisfies Record<string, Clime>);
 const OF: Record<number, string> = {
     [ZONE.SALT_FLAT]: "desert", [ZONE.ICE]: "ice", [ZONE.TUNDRA]: "tundra", [ZONE.BOREAL]: "north", [ZONE.ALPINE]: "peaks", [ZONE.OCEANIC]: "mild", [ZONE.CONTINENTAL]: "golden", [ZONE.MEDITERRANEAN]: "south", [ZONE.STEPPE]: "steppe", [ZONE.DESERT]: "desert",
     [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle",
   },
   /** Some have a light other than their climate's. */
-  OWN: Record<string, string> = { "Temperate rainforest": "jungle", "Oasis": "savanna", "Prairie": "steppe", "Gallery forest": "monsoon" };
+  OWN: Record<string, string> = { "Sand dunes": "dunes", "Red rock towers": "redrock", "Mirror flats": "mirror", "Golden plains": "gold", "Jungle towers": "jade", "Rice terraces": "silver", "Fire land": "ember", "Blue ice": "cyan", "Poppy hills": "bright", "Lavender hills": "bright", "Mustard hills": "bright", "Green hills": "bright", "Giant forest": "moss", "Red maple lakes": "crimson", "High peaks": "peaks", "Temperate rainforest": "jungle", "Oasis": "savanna", "Prairie": "steppe", "Gallery forest": "monsoon" };
 export const climeOf = (biome: number) => OWN[BIOMES[biome]?.name ?? ""] ?? OF[BIOMES[biome]?.zone ?? -1] ?? "plain";
 
 const a = new THREE.Color(),
@@ -69,7 +85,7 @@ function toward(from: THREE.ColorRepresentation, to: THREE.Color, k: number, gai
 }
 type Mix = Record<"top" | "low" | "haze" | "sun" | "up" | "down" | "cloud", THREE.Color> & Omit<Clime, "top" | "low" | "haze" | "sun" | "up" | "down" | "cloud">;
 const HUES = ["top", "low", "haze", "sun", "up", "down", "cloud"] as const,
-  NUMS = ["clouds", "dense", "fall", "start", "sat", "con", "power", "wind"] as const;
+  NUMS = ["clouds", "dense", "fall", "start", "sat", "con", "power", "fill", "wind"] as const;
 const ready = (o: Clime): Mix => ({ ...o, k: [...o.k], gain: [...o.gain], ...Object.fromEntries(HUES.map((h) => [h, new THREE.Color(o[h])])) }) as unknown as Mix;
 /** Where we are between countries: goes over to the one we walk in. */
 export class Air {
@@ -104,7 +120,7 @@ export class Air {
       ...w,
       sun: { ...w.sun, color: toward(w.sun.color, n.sun, sun), power: w.sun.power * m(n.power) },
       sky: { ...w.sky, top: toward(w.sky.top, n.top, sky, m(n.gain[0])), low: toward(w.sky.low, n.low, sky, m(n.gain[1])), cloud: toward(w.sky.cloud, n.cloud, sky * 0.7), clouds: Math.max(0.12, Math.min(0.9, w.sky.clouds + n.clouds * s)) },
-      ambient: { ...w.ambient, sky: toward(w.ambient.sky, n.up, amb), ground: toward(w.ambient.ground, n.down, amb) },
+      ambient: { ...w.ambient, power: w.ambient.power * m(n.fill), sky: toward(w.ambient.sky, n.up, amb), ground: toward(w.ambient.ground, n.down, amb) },
       air: { color: toward(w.air.color, n.haze, haze), glow: toward(w.air.glow, n.haze, haze * 0.4), density: w.air.density * m(n.dense), fall: w.air.fall * m(n.fall), start: w.air.start * m(n.start) },
       grade: { ...w.grade, saturation: w.grade.saturation * m(n.sat), contrast: w.grade.contrast * m(n.con) },
       wind: Math.min(1.2, w.wind * m(n.wind)),

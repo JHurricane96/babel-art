@@ -4,11 +4,12 @@ import { generateWorld } from "../../../engine/strata/world2d";
 import { TREE_KINDS, hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
-import { landFromWorld, setLand } from "../vista/land";
+import { landFromWorld, setLand, shaped } from "../vista/land";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { posesOf } from "./poses";
+import { settle, shapeOf } from "./regions";
 import { countries, show } from "./show";
 import { site } from "./sites";
 import { grown } from "./trees";
@@ -48,9 +49,13 @@ function work(job: any) {
   const post = (m: unknown, t: Transferable[] = []) => (self as any).postMessage(m, t);
   if (job.type === "land") {
     setLand(job.data);
+    shaped(job.data.region && shapeOf(job.data, job.data.region));
     post({ ok: true });
   } else if (job.type === "world") {
-    const L = landFromWorld(generateWorld(job.seed, { n: job.n, progress: (f) => post({ progress: f }) }));
+    const w = generateWorld(job.seed, { n: job.n, progress: (f) => post({ progress: f }) }),
+      region = job.regions ? settle(w) : undefined,
+      L = landFromWorld(w);
+    L.region = region;
     setLand(L);
     post({ land: L });
   } else if (job.type === "places") {
@@ -70,7 +75,8 @@ function work(job: any) {
     post(countries({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wants));
   } else if (job.type === "way") {
     // the walk on from a point, in full detail, as far as `to` metres along the day's way
-    post({ way: refine({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.x, job.z, job.to, 0.45) });
+    const j = { coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey;
+    post({ way: refine(j, job.x, job.z, job.to, 0.45) ?? refine(j, job.x, job.z, job.to, 0.45, true) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
       b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE),
