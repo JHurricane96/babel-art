@@ -131,7 +131,7 @@ function shores(x: number, z: number, R: (k: number) => number): { x: number; z:
   return out;
 }
 /** What people build in a country: the model, its shape, how large its foot is. */
-type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number };
+type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number; /** They stand wall to wall, each so wide (m). */ row?: number };
 const HOMES: Record<string, Home> = {
   cottage: { model: "house", params: [{ shape: "cottage" }, { shape: "cottage", roof: "thatch" }, { shape: "inn" }, { shape: "cottage" }], r: 4.4, steep: 1.7, along: 13, extras: ["washing", "handcart", "crates", "barrel", "pots"] },
   north: { model: "house", params: [{ shape: "cottage", roof: "shingle" }, { shape: "netloft", roof: "shingle" }, { shape: "cottage", roof: "slate" }], r: 4.2, steep: 1.7, along: 13, extras: ["crates", "barrel", "washing"] },
@@ -140,7 +140,7 @@ const HOMES: Record<string, Home> = {
   hide: { model: "hidetent", params: [{}], r: 3.8, steep: 1.1, along: 13, extras: ["crates"], n: [2, 5], top: 4.6 },
   log: { model: "logcabin", params: [{}], r: 4.6, steep: 1.3, along: 15, extras: ["barrel", "crates", "handcart"], n: [1, 4] },
   stilt: { model: "house", params: [{ shape: "stilt", roof: "thatch" }, { shape: "stilt", roof: "shingle" }], r: 3.8, steep: 2.4, along: 12, extras: ["creels", "washing", "netrack", "pots"] },
-  town: { model: "townhouse", params: [{}], r: 3.4, steep: 2.6, along: 8.6, extras: ["pots", "handcart", "stall", "crates"] },
+  town: { model: "townhouse", params: [{}], r: 3.4, steep: 2.6, along: 8.6, extras: ["pots", "handcart", "stall", "crates", "pots"], row: 5.2 },
 };
 /** By climate, and which of them when there is a choice. */
 const HOME: Partial<Record<number, string[]>> = {
@@ -175,6 +175,9 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
     smoke: [number, number, number][] = [],
     free = (x: number, z: number, r: number) => taken.every(([a, b, c]) => Math.hypot(a - x, b - z) > r + c);
   // (a floating rock is a wonder: two or three a day. It finds room anywhere, the others do not, so it is drawn far more often than its share of the tries)
+  // ("hamlet:ger": one of that kind, wherever it is, to look at it)
+  let of: string | undefined;
+  if (kind) [kind, of] = kind.split(":");
   // (by the water boats come before anything else)
   const banks = kind === undefined || kind === "boats" ? shores(mx, mz, R) : [];
   if (kind === undefined && banks.length >= 2 && R(4) < 0.9) kind = "boats";
@@ -245,8 +248,8 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
     }
   } else if (kind === "wayside") {
     const l = WAYSIDE[zone];
-    if (!l) return undefined;
-    const what = l[Math.floor(R(1) * l.length * 0.999)],
+    if (!l && !of) return undefined;
+    const what = of ?? l![Math.floor(R(1) * l!.length * 0.999)],
       r = { ruin: 4, standing: 2.6, shrine: 1.4, cairn: 1.4 }[what]!;
     for (let k = 0; k < 40 && !parts.length; k++) {
       const side = R(100 + k) < 0.5 ? -1 : 1,
@@ -260,7 +263,7 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
     if (!parts.length) return undefined;
   } else {
     const l = HOME[zone] ?? [],
-      home = HOMES[l[Math.floor(R(3) * l.length * 0.999)] ?? ""];
+      home = HOMES[of ?? l[Math.floor(R(3) * l.length * 0.999)] ?? ""];
     if (!home) return undefined;
     const [least, most] = home.n ?? [3, 7],
       n = kind === "lone" ? 1 : Math.max(2, least) + Math.floor((most - Math.max(2, least) + 0.99) * R(1)),
@@ -272,7 +275,28 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
           for (const [a, b, c] of flues(p.seed, p.params)) smoke.push([p.x + a * p.fx - c * p.fz, p.y + b, p.z + a * p.fz + c * p.fx]);
       };
     let homes = 0;
-    for (let k = 0; k < n * 14 && homes < n; k++) {
+    if (home.row) {
+      // a street's side, or two that face each other over the way: wall to wall, stepping with the ground
+      const w = home.row,
+        long = kind === "lone" ? 2 : 3 + Math.floor(3 * R(1));
+      for (const side of R(5) < 0.55 && kind !== "lone" ? [side0, -side0] : [side0])
+        for (let k = 0; k < 24; k++) {
+          const p = beside(way, 0.3 + 0.4 * R(100 + k + 50 * side), side * (6.4 + 9 * R(140 + k + 50 * side))),
+            spots = Array.from({ length: long }, (_, i) => ({ x: p.x + p.dx * (i - (long - 1) / 2) * w, z: p.z + p.dz * (i - (long - 1) / 2) * w })),
+            // (the model's front wall stands at its origin, the house goes back from there)
+            back = spots.map((q) => ({ x: q.x + p.dz * side * 3, z: q.z - p.dx * side * 3 })),
+            g = back.map((q) => under(q.x, q.z, 3.4));
+          if (!g.every((q) => q.dry && q.hi - q.lo < home.steep) || !back.every((q) => free(q.x, q.z, 3) && clearOfWay(way, q.x, q.z, 6)) || !spots.every((q) => clearOfWay(way, q.x, q.z, 4))) continue;
+          if (g.some((q, i) => i > 0 && Math.abs(q.lo - g[i - 1].lo) > 1.6)) continue;
+          spots.forEach((q, i) => {
+            put({ model: home.model, seed: 1 + Math.floor(9000 * R(700 + k + 60 * i + 7 * side)), params: { lit: 0.5, wide: w }, x: q.x, y: ground(q.x, q.z) + 0.05, z: q.z, fx: -p.dz * side, fz: p.dx * side, fine: 1 }, 3);
+            taken[taken.length - 1] = [back[i].x, back[i].z, 3.4];
+            homes++;
+          });
+          break;
+        }
+    }
+    for (let k = 0; k < n * 14 && homes < n && !home.row; k++) {
       const side = kind === "lone" ? side0 : R(100 + k) < 0.68 ? side0 : -side0,
         p = beside(way, 0.5 + ((homes % 2 ? 1 : -1) * (Math.ceil(homes / 2) * home.along + 5 * R(200 + k))) / (6 * way.length), side * (home.r + 5.5 + (kind === "lone" ? 26 : 15) * R(300 + k))),
         g = under(p.x, p.z, home.r);

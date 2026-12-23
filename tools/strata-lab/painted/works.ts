@@ -184,7 +184,7 @@ class Smoke {
           void main() { float life = 11.0, i = fire.w; who = fract(i * 0.6180339); age = fract(windT / life + i / ${PUFFS.toFixed(1)}); float t = age * life; q = position.xy;
             vec3 c = fire.xyz + vec3(blow.x, 0.0, blow.y) * (0.5 + 2.4 * gust) * t * (0.35 + 0.65 * smoothstep(0.0, 5.0, t)) + vec3(0.0, 1.15 * t * (1.0 - 0.035 * t), 0.0) + 0.35 * age * vec3(sin(t * 0.9 + who * 20.0), 0.6 * sin(t * 1.3 + who * 9.0), cos(t * 0.8 + who * 14.0));
             float r = 0.22 + 0.24 * t * (0.8 + 0.4 * who); vec4 p = viewMatrix * vec4(c, 1.0); p.xy += position.xy * r; gl_Position = projectionMatrix * p; }`,
-        fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, who; void main() { float d = length(q); float a = smoothstep(1.0, 0.15, d) * 0.34 * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.5); if (a < 0.004) discard; gl_FragColor = vec4(mix(low, top, 0.35) * (0.75 + 0.25 * q.y) + sc * 0.03, a); }`,
+        fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, who; void main() { float d = length(q); float a = smoothstep(1.0, 0.1, d) * 0.6 * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.5); if (a < 0.004) discard; gl_FragColor = vec4(mix(low, top, 0.55) * (0.5 + 0.16 * q.y) + sc * 0.012, a); }`,
       }),
     );
     this.mesh.frustumCulled = false;
