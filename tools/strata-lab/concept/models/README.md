@@ -181,6 +181,36 @@ under the ground. They are few and big, so they have more triangles than a tree 
 at a tree's distances its near version would be gone before one stands under it. `snowed(meshes, k)` in `painted-cold.ts` puts snow on any
 tree or bush drawn: what of it looks up goes white, by `k` (0 to 1).
 
+### Great things that stand alone in empty country (`painted-dunes.ts`, `painted-drowned.ts`, `painted-camp.ts`, `painted-ice.ts`, `painted-ships.ts`)
+
+For the dunes and the frozen sea: one or two in a picture. Three versions, seeds 0 to 5 six quite different ones, `h` the height.
+They reach much further out than they are high, so **stand them as sites, not from a table of trees**: a rule that lets nothing come
+nearer than twice its height leaves them in each other's way, and one that swaps by height swaps them far too soon.
+
+| name | what | triangles, far / middle / near | where |
+| --- | --- | --- | --- |
+| `bones` | the bones of something enormous, 20 to 28 m long along x, 4 to 9 m high: 0 on its back, ribs up, the tail dipping under and coming up again; 1 a hall of ribs under a standing backbone; 2 on its side; 3 a back that goes over and under three times; 4 half swallowed by a dune; 5 three great ribs left. No skull | 1,100 / 4,900 / 12,500 | sand dunes, on a crest or in a hollow; seen along its length, 1 is a vault. They go 1.2 to 4.5 m under |
+| `drownedcity` | what the sand has left of a city, 6 to 10 m: 0 a leaning colonnade, 1 a great stone hand, one finger broken off and lying by, 2 the top of a gate with blue tiles, 3 a tiled dome broken into and a leaning tower, 4 an arcade going under, 5 the tops of a town with a stair | 800 / 3,000 / 13,500 | sand dunes; one, or two of them 40 to 100 m apart as if of one place |
+| `windrock` | rock the wind has carved, thin at the foot, 4 to 8 m: 0 capped, 1 an anvil with a beak, 2 a keel, 3 with a window, 4 blades, 5 a table on two legs; `tint` its stone | 420 / 1,700 / 8,500 | sand dunes, dry country; one to three, 15 m or more apart |
+| `sandship` | a wooden ship far from any sea, 21 to 27 m long, 5 to 15 m high: 0 on its side, its ribs bare; 1 its bow coming up out of a dune; 2 broken in two; 3 upright, sunk to its deck, rags on its masts; 4 keel up with a hole in it; 5 a dhow with her yard fallen across her | 1,300 / 3,600 / 9,000 | sand dunes, one to a country |
+| `desertcamp` | tents of striped cloth on poles, open to +z, 12 to 15 m across, 3 to 5.5 m high: 0 a long red one and a well; 1 a round blue and white one, a small one by it, pennants; 2 two of dark goat hair and a hearth; 3 only a shade, and a well with a sweep; 4 three small round ones; 5 a great one open on all sides; `lit` 1 its fire burns | 900 / 3,000 / 9,000 | sand dunes, on ground as level as there is; 0, 3 and 5 have a well. Its pennants blow to +z |
+| `icearch` | an arch of blue ice to walk through, 8 to 15 m high, along x: 0 broad, 1 a tall gate, 2 sloping from a tower, 3 two openings, 4 a round eye, 5 a wave against a needle; icicles, snow on what looks up, fallen blocks | 620 / 2,600 / 13,000 | blue ice; it is best with the sun on the side one sees |
+| `iceship` | a ship caught in the ice, 22 to 30 m long, bow to +x, 11 to 19 m to the top of its masts, blocks of ice heaved up about it: 0 three masts, upright; 1 a brig heeled over with rags of sails; 2 laid up for the winter under a roof of sailcloth; 3 its bow lifted and a mast broken; 4 a long schooner; 5 a hulk with its side stove in | 900 / 2,600 / 6,600 | blue ice, one to a country, side on to the way |
+| `icespires` | a group of spires of ice, knee-high to 12 m, flat faced, clear blue at the foot and white at the top: 0 all leaning one way, 1 one great one, 2 a crown, 3 blades in a row, 4 two that cross, 5 a broken one with its top lying by it | 600 / 2,300 / 11,000 (most take under half of that) | blue ice; one group to a hollow, also small ones round the foot of an arch |
+| `icefall` | a frozen fall as it hangs from an edge, 8 to 12 m high, faces +z, flat behind: 0 a broad curtain, 1 one pillar, 2 two steps, 3 hanging, one strand down to the ground, 4 organ pipes, 5 pillars before a hollow | 620 / 2,700 / 13,000 | blue ice, against a bank or a cliff of its height, or by itself; blue where it is lit, deep blue in shade |
+| `dogsled` | a sled with its load and the dogs in harness lying round it, up to 4 m high: 0 loaded, the team in pairs; 1 on its side with a blue cloth as a shelter, lines in a fan; 2 stood on end, the load under a cloth; 3 an ochre tent; 4 two sleds and a flag; 5 a sled with a striped sail | 800 / 4,500 / 11,000 | blue ice, snow, tundra, on ground as level as there is, 8 to 20 m from the way; one to a country, or by a ship in the ice |
+
+In the long grass of the golden plains (`painted-plains.ts`), from the usual tables:
+
+| name | what | triangles, far / middle / near | where |
+| --- | --- | --- | --- |
+| `drybush` | a low, wide, dense dry bush, 1.1 to 2.3 m high and up to twice as wide, leaves to the ground: 0 a broad mound, 1 cropped to a table, 2 rusty and laid over by the wind (+x), 3 silver and half dead, 4 a ring died out in its middle, 5 upright wands | 170 / 560 / 4,200 | golden plains, savanna, steppe: in loose groups of 2 to 7 of mixed seeds, 5 to 20 m apart, with wide gaps |
+| `deadstalks` | a clump of last year's stalks, 1.3 to 2.7 m: 0 umbels, 1 dark candles, 2 teasels, 3 pale plumes, 4 rusty dock, 5 round whorls strung on a stem | 170 / 560 / 2,600 | in the grass, a few of one seed together, more by the way and in hollows |
+
+`painted-sculpt.ts` is what the ice, the drowned city and the wind's rock are carved with: join, cut and dent solids given as fields, then `carve` puts a skin on them that
+fits a budget and knows how thick and how open each place is. The near ones take 0.5 to 1.7 s each to make: make
+them before they are wanted. None of these draws sand or snow about its foot: they go 0.5 to 4 m under, into whatever ground there is.
+
 ### What a hamlet works with (`painted-work.ts`)
 
 Built with the dwellings' kit, in the same three versions, seeds 0 to 5 six habits, scaled whole by `h`. The mills' doors look to +z,
@@ -254,6 +284,7 @@ pace does not skate. Every pose has the same points in the same order at one det
 | `donkey`, `donkey-pack` | grey, pale muzzle, dark cross at the shoulder; the second carries a blanket, two baskets and a rolled hide | 1.13 m | 990 / 3,180 / 6,950; 1,460 / 3,990 / 8,980 | one or two by a house; the loaded one on a path, with a walker ahead of it |
 | `hen`, `hen-pale`, `cock` | `graze` is three pecks and a pause (the cock's, two) | 0.4 m tall, the cock 0.47 | 610 / 1,290 / 3,060 (cock 620 / 1,330 / 3,230) | the trodden ground at a door; 3 to 8 hens and one cock |
 | `flamingo` | pale rose, black under the wing; `graze` sweeps its bill through the water | 1.35 m tall | 580 / 1,260 / 3,220 | shallow lakes, salt pans, lagoons; 20 to 300 |
+| `seal`, `seal-pale` | slate; fawn with a dark head and a dark band down each flank, lying half on its side. They lie in every clip but `raise` (chest and tail up, looking) and `walk`, `run` (hitching along on the belly) | 2.6 m, 2.4 m long | 330 / 920 / 1,830 | blue ice, best by open water; four to nine together, 2 to 6 m apart, both coats mixed, turned every way; most `graze`, one `raise` now and then |
 | `heron` | grey, pale neck, black crest; `graze` waits, and strikes once a round | 0.95 m tall | 650 / 1,380 / 3,360 | river banks, marsh, lake edge; alone, or a few well apart |
 
 `BEASTS.bison.pose(clip, u, detail)` gives `{ mesh, flow, short }`. `flow` has two numbers to a point, as `stage/beasts.ts` wants: how far
