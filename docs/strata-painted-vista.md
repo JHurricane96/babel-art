@@ -13,7 +13,7 @@ forward: the walk goes from first light to dusk, with weather of the day's own. 
 biome and bedrock, with flowers in drifts, reeds, logs, stumps and river stones, and the first of stage 3: birds, by country and hour. Where there is more to see from
 higher up, the view slowly rises 15 to 32 m for half a minute or so.
 
-**In the night to 2026-12-24**, on the owner's word ("adding a lot more sprites", "variety in biomes"), on the [test page](https://claude.ai/artifact/NLPzGt9cVUFVhs5qFuLkyc), each with a switch, waiting for the
+**In the night of 2026-12-23**, on the owner's word ("adding a lot more sprites", "variety in biomes"), on the [test page](https://claude.ai/artifact/NLPzGt9cVUFVhs5qFuLkyc), each with a switch, waiting for the
 owner to pick: herds and small animals by country, travellers on the way, hamlets and homes for every climate, ruins, shrines and set stones, two or three floating rocks a day, a light, a ground, plants and an air
 for every country, woods that turn, a storm that faces us, and a day that begins where the journey has the most to show. Left of stage 2: a whole day end to end on three worlds. Still short of the films: no party yet, and scenes staged by rule.
 
