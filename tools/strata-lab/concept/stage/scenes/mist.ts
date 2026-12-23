@@ -2,12 +2,11 @@
 // its back. It walks through among the trees, slow and heavy, over the four where they stand on their islet, puts its head down to them as it comes, and goes on. A swell runs out from every step; deer go off through the shallows,
 // white birds go up. The camera stands low over the water and looks north (-z), into the light.
 import type { Cast, Stage, V3 } from "../stage";
-import * as THREE from "three";
 import { beast, beasts, type Now } from "../beasts";
-import { EYE, flowing, grasses, type Live, type Tuft } from "../flow";
+import { grasses, type Live, type Tuft } from "../flow";
 import { along as wayOf, flock } from "../flock";
 import { falling, litter, type Shed } from "../leaves";
-import { mist, spray, wakes, type Hit } from "../river";
+import { drops, mist, spray, wakes, type Hit } from "../river";
 import { giant, walks } from "../giant";
 import { paced } from "../lizard";
 import { leaper, through, way, type Bearing } from "../steps";
@@ -54,13 +53,7 @@ const HITS: Hit[] = [
   ...DEER.flatMap((d) => d.a.L.slice(0, -1).flatMap((l, i): Hit[] => { const p = d.a.root(l).p, q = d.a.root(d.a.O[i + 1] ?? l).p, go = d.a.root(l).go; return y(p[0], p[2]) < 0.03 ? [{ at: [p[0], 0, p[2]], t: d.T + l, go: [go[0] * 5, go[2] * 5], hard: 0.95 }, { at: [q[0], 0, q[2]], t: d.T + (d.a.O[i + 1] ?? l), go: [go[0] * 3, go[2] * 3], hard: 0.6 }] : []; })),
 ];
 /** Water that runs off a lifted foot. */
-function drips(): Live {
-  const g = new THREE.InstancedBufferGeometry(), from: number[] = [], R = rng(8);
-  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 0, -1, 0, 1, 0, 0, 0, 1, 0], 3)), g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)), g.setIndex([0, 1, 2, 0, 2, 3]);
-  for (const l of LIFTS) for (let i = 0; i < 260; i++) { const t = l.t + 0.15 + 1.25 * R() ** 1.5, p = G.foot(l.leg, t), a = R() * 6.283, r = 0.35 + 1.7 * R() ** 1.4; if (p[1] > 0.1) from.push(p[0] + r * Math.cos(a), p[1] + 0.25 + (r < 0.8 ? 1.2 * R() : 0), p[2] + r * Math.sin(a), t); }
-  g.setAttribute("from", new THREE.InstancedBufferAttribute(Float32Array.from(from), 4)), (g.instanceCount = from.length / 4);
-  return { meshes: [flowing(g, { leafy: "0.9", shadow: false, smear: 0.2, uniforms: { eyeAt: EYE }, decl: "attribute vec4 from; uniform vec3 eyeAt;", pose: "float age = T - from.w, h = fract(from.x * 7.3 + from.z * 3.1); vec3 c = from.xyz - vec3(0.0, 4.9 * age * age, 0.0), e = normalize(eyeAt - c), r = normalize(cross(vec3(0.0, 1.0, 0.0), e)); float s = age < 0.0 || c.y < 0.0 ? 0.0 : 0.028 + 0.03 * h; p = c + r * position.x * s + vec3(0.0, position.y * s * (2.0 + 3.4 * age * 2.0), 0.0); n = normalize(e + vec3(0.0, 0.6, 0.0)); a = position + h * 9.0;", tint: "vColor.rgb = vec3(0.86, 0.9, 0.84);" })] };
-}
+const OFF = LIFTS.flatMap((l) => { const R = rng(Math.round(l.t * 100)); return Array.from({ length: 260 }, () => { const t = l.t + 0.15 + 1.25 * R() ** 1.5, p = G.foot(l.leg, t), a = R() * 6.283, r = 0.35 + 1.7 * R() ** 1.4; return { p: [p[0] + r * Math.cos(a), p[1] + 0.25 + (r < 0.8 ? 1.2 * R() : 0), p[2] + r * Math.sin(a)] as V3, t }; }).filter((d) => d.p[1] > 0.35); });
 
 const SUN = { az: 13, el: 17 };
 // ---- We look into the light among the trunks; up as the first leg is lifted; along with its head; and at last up at it as it goes over.
@@ -97,7 +90,7 @@ function flows(s: Cast): Live[] {
     litter({ at: lain, size: 0.085 }),
     falling({ from: hung, size: 0.075, rest: { at: [-36, -30], side: 66, ground: s.ground, level: 0.01 }, blown: (t) => 0.22 * t, until: 21 }),
     spray({ hits: HITS, each: 46, most: 9000, colour: "#dfe2cc", size: 1.5 }),
-    drips(),
+    drops({ from: OFF, size: 0.045, colour: "#eef0de" }),
     wakes({ hits: HITS.filter((h) => h.hard > 0.5 && (h.hard < 2 || true)), most: 420, colour: "#e6e6cc", v: [0, 0], life: 3.2 }),
     mist({ from: [...FALLS.map((f) => ({ at: [f.at[0], 0.4, f.at[2]] as V3, t: f.t, size: 2.6, rise: 0.5, strength: 0.16 })), ...Array.from({ length: 9 }, (_, i) => ({ at: [-26 + 7 * i, 0.5, -34 - 3 * (i % 3)] as V3, every: 1.5, size: 5, rise: 0.12, go: [0.5, 0.1] as [number, number], strength: 0.05 }))], dark: "#93b0a0", bright: "#fff0c8", light: () => 0.8, life: 4.5 }),
   ];

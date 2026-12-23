@@ -3,7 +3,7 @@
 // start anywhere. (The water itself is the stage's: `water.river`.)
 import * as THREE from "three";
 import { clamp, lerp, rng, type V3 } from "../models/mesh";
-import { flowing, type Live } from "./flow";
+import { EYE, flowing, type Live } from "./flow";
 import { lin } from "./stage";
 import { AIR, GUST } from "./wind";
 
@@ -17,7 +17,7 @@ export interface Hit {
 const dyn = (n: number, k: number) => new THREE.InstancedBufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage);
 
 /** Water thrown up: tongues and drops, each a brush mark long in the way it flies, that rise, break up and fall back. */
-export function spray(o: { hits: Hit[]; each: number; most: number; colour: string; smear?: number; size?: number }): Live {
+export function spray(o: { hits: Hit[]; each: number; most: number; colour: string; smear?: number; size?: number; /** What is thrown high breaks up into mist: how long its drops last (s, for a hit of 1; longer for harder ones). */ lasts?: number }): Live {
   const g = new THREE.InstancedBufferGeometry(),
     prof: [number, number][] = [[-1, 0], [-0.88, 0.4], [-0.6, 0.75], [-0.2, 0.95], [0.2, 0.9], [0.55, 0.62], [0.82, 0.3], [1, 0]],
     pos: number[] = [],
@@ -46,7 +46,7 @@ export function spray(o: { hits: Hit[]; each: number; most: number; colour: stri
         // it does not all leave at once, nor from one spot
         age -= 0.26 * r5 * r5 * sqrt(hard); vec2 from = (sd * (h1(id * 5.1) - 0.5) * 0.7 + d * (h1(id * 6.7) - 0.5) * 0.9) * hard * 0.8;
         vec3 at = hit.xyz + vec3(from.x, 0.0, from.y) + v * age + vec3(blow.x, 0.0, blow.y) * 0.4 * age * age * drop - vec3(0.0, 4.9 * age * age, 0.0); vec3 vel = v - vec3(0.0, 9.8 * age, 0.0);
-        float s = age < 0.0 || at.y < hit.y - 0.1 ? 0.0 : ${(o.size ?? 1).toFixed(3)} * (drop > 0.5 ? mix(0.05, 0.014, r5) : sheet > 0.5 ? 0.125 : mix(0.105, 0.045, r5)) * pow(hard, 0.35) * (0.35 + 0.65 * smoothstep(0.0, 0.1, age)) * (1.0 - (1.0 - 0.5 * drop) * smoothstep(0.15, 0.75, age));
+        float s = age < 0.0 || at.y < hit.y - 0.1 ? 0.0 : ${o.lasts ? `smoothstep(${o.lasts.toFixed(2)} * sqrt(hard) * (0.6 + 0.8 * r1), 0.0, age) *` : ""} ${(o.size ?? 1).toFixed(3)} * (drop > 0.5 ? mix(0.05, 0.014, r5) : sheet > 0.5 ? 0.125 : mix(0.105, 0.045, r5)) * pow(hard, 0.35) * (0.35 + 0.65 * smoothstep(0.0, 0.1, age)) * (1.0 - (1.0 - 0.5 * drop) * smoothstep(0.15, 0.75, age));
         vec3 l = normalize(vel + 0.8 * (vec3(r1, r2, r3) - 0.5) + 0.001), e = normalize(eyeP - at), w = normalize(cross(l, e) + 0.001); float stretch = mix(1.5 + 0.55 * length(vel), 1.1 + 0.25 * length(vel), drop), b = position.x * 1.9 + id * 9.0 + age * 5.0;
         p = at + (l * position.x * stretch + w * (position.y * (0.75 + 0.5 * sin(b * 2.3)) + 0.4 * sin(b))) * s; n = normalize(vec3(out1.x, 0.0, out1.y) * 0.55 + vec3(0.0, 0.9, 0.0) + 0.3 * e + 0.25 * w * position.y); a = hit.xyz + position * 0.2 + id; vOut = 0.8 + 0.2 * r2;`,
       tint: `{ float k = h1(push.w * 5.3 + 0.7); vColor.rgb = vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ")}) * mix(vec3(0.42, 0.56, 0.64), vec3(1.0), smoothstep(0.05, 0.95, k + 0.3 * position.x)); }`,
@@ -211,5 +211,20 @@ export function fall(o: { top: V3; foot: V3; wide: number; along: [number, numbe
       tint: `{ float s = position.y, k = vn3(vec3(strand.z * 40.0 + position.x * 1.5, s * 9.0 - T0 * 2.6, 6.0)) * 0.6 + 0.4 * vn3(vec3(strand.w * 40.0 + position.x * 3.0, s * 24.0 - T0 * 6.0, 9.0)); vColor.rgb = mix(vec3(${[d.r, d.g, d.b].map((v) => v.toFixed(4)).join(", ")}), vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ")}), smoothstep(0.18, 0.6, k + 0.35 * s))${o.lift ? ` * ${o.lift.toFixed(2)}` : ""}; }`.replaceAll("T0", "windT"),
     });
   void lerp;
+  return { meshes: [mesh] };
+}
+
+/** Water that runs off something and falls: each drop leaves from a place at a moment, as fast as that went (`v`), and goes in at `floor`. */
+export function drops(o: { from: { p: V3; t: number; v?: V3 }[]; size: number; colour: string; floor?: number }): Live {
+  const g = new THREE.InstancedBufferGeometry(), c = lin(o.colour);
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 0, -1, 0, 1, 0, 0, 0, 1, 0], 3)), g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)), g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute("from", new THREE.InstancedBufferAttribute(Float32Array.from(o.from.flatMap((d) => [...d.p, d.t])), 4)), g.setAttribute("off", new THREE.InstancedBufferAttribute(Float32Array.from(o.from.flatMap((d) => d.v ?? [0, 0, 0])), 3)), (g.instanceCount = o.from.length);
+  const mesh = flowing(g, {
+    leafy: "0.9", shadow: false, smear: 0.2, uniforms: { eyeAt: EYE }, decl: "attribute vec4 from; attribute vec3 off; uniform vec3 eyeAt;",
+    pose: `float age = T - from.w, h = fract(from.x * 7.3 + from.z * 3.1 + from.w * 5.7); vec3 c = from.xyz + off * age - vec3(0.0, 4.9 * age * age, 0.0), l = off - vec3(0.0, 9.8 * age, 0.0), e = normalize(eyeAt - c), u = normalize(l + vec3(0.0, -0.01, 0.0)), r = normalize(cross(u, e) + 1e-4); float s = age < 0.0 || c.y < ${(o.floor ?? 0).toFixed(3)} ? 0.0 : ${o.size.toFixed(3)} * (0.5 + h);
+      p = c + r * position.x * s + u * position.y * s * (1.8 + 0.45 * length(l)); n = normalize(e + vec3(0.0, 0.6, 0.0)); a = position + h * 9.0;`,
+    tint: `vColor.rgb = vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ")});`,
+  });
+  mesh.userData.unmirrored = true, (mesh.receiveShadow = false);
   return { meshes: [mesh] };
 }
