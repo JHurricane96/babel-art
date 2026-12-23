@@ -11,13 +11,13 @@ export interface Billow { p: V3; t: number; /** Which way it is thrown (m/s), an
 /** Where a heap is at a moment, and how large (0: not there). */
 const heapAt = (b: Billow, t: number, pull: number): [V3, number] => { const a = t - b.t, u = a / b.life, k = b.drag ?? 0.4, e = (1 - Math.exp(-k * a)) / k; if (u <= 0.04 || u >= 0.96) return [b.p, 0]; return [[b.p[0] + b.v[0] * e, b.p[1] + b.v[1] * e + (b.rise ?? 0) * a - (pull / 2) * a * a, b.p[2] + b.v[2] * e], b.r * (0.3 + 0.7 * Math.min(1, u / 0.18)) * (1 + 0.45 * u) * Math.min(1, Math.max(0, (1.02 - u) / 0.32))]; };
 /** Without those that are ever seen alone, apart from the others: a cloud is one thing. `near` others have to touch it at every moment. */
-export function gathered(list: Billow[], near = 3, step = 0.5, pull = 0, /** Looked at only from this share of its life on. */ from = 0): Billow[] {
+export function gathered(list: Billow[], near = 3, step = 0.5, pull = 0, /** Looked at only from this share of its life on, and until that one: at the very end all grow small, and would all seem alone. */ from = 0, till = 0.78): Billow[] {
   let l = list;
   for (let turn = 0; turn < 3; turn++) {
     const t0 = Math.min(...l.map((b) => b.t)), t1 = Math.max(...l.map((b) => b.t)) + 1, lone = new Set<Billow>();
     for (let t = t0 + step; t <= t1; t += step) {
       const on = l.map((b) => [b, ...heapAt(b, t, pull)] as const).filter((h) => h[2] > 0).sort((a, b) => a[1][0] - b[1][0]);
-      for (let i = 0; i < on.length; i++) { const [b, p, r] = on[i]; if (lone.has(b) || (t - b.t) / b.life < from) continue; let n = 0; for (const way of [-1, 1]) for (let j = i + way; j >= 0 && j < on.length && n < near; j += way) { const [, q, s] = on[j]; if (Math.abs(q[0] - p[0]) > 2.2 * r + 40) break; if (Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 0.8 * (r + s)) n++; } if (n < near) lone.add(b); }
+      for (let i = 0; i < on.length; i++) { const [b, p, r] = on[i]; if (lone.has(b) || (t - b.t) / b.life < from || (t - b.t) / b.life > till) continue; let n = 0; for (const way of [-1, 1]) for (let j = i + way; j >= 0 && j < on.length && n < near; j += way) { const [, q, s] = on[j]; if (Math.abs(q[0] - p[0]) > 2.2 * r + 40) break; if (Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 0.8 * (r + s)) n++; } if (n < near) lone.add(b); }
     }
     if (!lone.size) break;
     l = l.filter((b) => !lone.has(b));

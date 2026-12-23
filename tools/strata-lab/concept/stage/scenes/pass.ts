@@ -50,7 +50,7 @@ const POWDER: Billow[] = (() => {
     // (it comes over the ground in front and is rolled up and back)
     l.push({ p: [px, g + r * 0.35 + up, z], t, v: [((x2 - x) / dl) * k + w * 9, ((g2 - g) / dl) * k * 0.92 + 5 + 9 * R() * smooth(0, 300, F) + jump, ((z2 - z) / dl) * k], r, life: near > 0 ? 8 + 5 * R() : 8.6 + 0.9 * R(), drag: 0.42 + 0.2 * R(), rise: 1.2 + 2.2 * R() });
   }
-  const from = l.findIndex((b) => FRONT(b.t) > 600); return [...gathered(l.slice(0, from), 4, 0.25, 0, 0.45), ...gathered(l.slice(from), 4, 0.25)];
+  const from = l.findIndex((b) => FRONT(b.t) > 600); const mid1 = l.findIndex((b) => FRONT(b.t) > 330); /* (the first of it may fall apart high up, as it does) */ return [...l.slice(0, mid1), ...gathered(l.slice(mid1, from), 3, 0.25, 0, 0.5, 0.96), ...gathered(l.slice(from), 4, 0.25)];
 })();
 
 /** Which way each corner of a model faces. */
