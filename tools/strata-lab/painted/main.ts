@@ -182,8 +182,8 @@ let dev: Develop | undefined,
   size = { w: 0, h: 0 },
   /** How many times as large as the brushwork the scene is drawn. (For checks: 2 is as it was, all of a wall's 3840.) */
   over = Number(Q.get("over")) || 1,
-  /** How many points across the last strokes are laid at most. */
-  laid = Number(Q.get("laid")) || 1e9,
+  /** On how many lines (or columns, of an upright screen) the last strokes are laid at most. (For checks: 2160 is as it was on a wall.) */
+  laid = Number(Q.get("laid")) || 1440,
   /** The picture is to have another size: at the beginning of a frame, never after it has been drawn. That wipes it, and for a frame there would be nothing. */
   resized = false;
 function resize() {
@@ -212,8 +212,9 @@ function resize() {
   if (dev) dev.resize(dw, dh, w, h);
   else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4));
   dev.set(moment.look, floor);
-  // (the last strokes may be laid on a smaller picture than the screen's, which the last step then draws as large as that is)
-  const k2 = Math.min(1, laid / w),
+  // The last strokes, the finish and the steadying are laid on 1440 lines at most, and the last step draws that as large as the screen is: on a wall of 2160 nobody could tell
+  // the two apart, side by side and point by point.
+  const k2 = Math.min(1, laid / Math.min(w, h)),
     [lw, lh] = [Math.round(w * k2), Math.round(h * k2)];
   if (style) style.resize(lw, lh);
   else style = new Styler("paint", lw, lh, 0.75, smear);
@@ -332,10 +333,6 @@ function pose(dt: number) {
   cam.updateMatrixWorld();
   return fwd;
 }
-/** The sharp shadows are drawn once in so many frames. */
-let every = Number(Q.get("every")) || 2;
-/** Is there anything about whose shadow moves fast: an animal, someone walking, a mill that turns? */
-const quick = () => herds.bands.some((b) => b.mesh.visible) || works.all.some((w) => w.turns.some((m) => m.visible && m.castShadow));
 function draw(dt: number) {
   time += dt;
   frames++;
@@ -363,9 +360,8 @@ function draw(dt: number) {
   light.flash.intensity = f * 2.2;
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
   light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400), patient && frames > 3);
-  // (every other frame, for leaves sway so little in between that their shadows can wait; but not where something quick has one, which would fall behind it and catch up by turns.
-  // On a phone even then)
-  renderer.shadowMap.needsUpdate = steadily || frames % (lite || !quick() ? every : 1) === 0 || frames < 5 || shifted;
+  // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
+  renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   shifted = false;
   dev!.run(renderer, scene, cam);
   style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
@@ -1353,8 +1349,7 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; every?: number; laid?: number }) {
-  every = o.every ?? every;
+function tune(o: { over?: number; samples?: number; laid?: number }) {
   laid = o.laid ?? laid;
   over = o.over ?? over;
   if (o.samples !== undefined) dev?.sampled(o.samples);
@@ -1388,7 +1383,7 @@ function tune(o: { over?: number; samples?: number; every?: number; laid?: numbe
   draw,
   set: (o: { weather?: string; smear?: number; time?: number }) => {
     if (o.weather) (weather = o.weather), dress();
-    if (o.smear !== undefined) (smear = o.smear), (style = new Styler("paint", size.w, size.h, 0.75, smear));
+    if (o.smear !== undefined) (smear = o.smear), (style = new Styler("paint", style?.w ?? size.w, style?.h ?? size.h, 0.75, smear));
     if (o.time !== undefined) (time = o.time), (AIR.windT.value = o.time);
   },
   size: (w: number, h: number) => {
