@@ -58,14 +58,15 @@ const OFF = LIFTS.flatMap((l) => { const R = rng(Math.round(l.t * 100)); return 
 // ---- Herons, dark against the light: they stand in the shallows, and go up one after another as the first foot comes down, more at the next.
 const EGRETS = (() => {
   const R = rng(44), l: { size: number; at: (t: number) => Now }[] = [], groups: { from: V3; n: number; t: number; way: V3[] }[] = [
-    { from: [5.5, 0, -17], n: 13, t: LIFTS[0].t + 0.75, way: [[2, 3.4, -13.5], [-6, 8.5, -12.5], [-14, 13, -18], [-12, 16.5, -30], [4, 18.5, -40], [26, 22, -52], [60, 30, -76]] },
-    { from: [-15.5, 0, -21], n: 9, t: FALLS[1].t, way: [[-12, 3.8, -18], [-4, 9, -15.5], [6, 13, -19], [17, 15.5, -30], [30, 19, -50], [52, 28, -84]] }];
+    { from: [5.5, 0, -17], n: 13, t: LIFTS[0].t + 0.75, way: [[2, 3.4, -13.5], [-6, 8.5, -12.5], [-14, 13, -18], [-12, 16.5, -30], [4, 18.5, -40], [26, 22, -52], [60, 30, -76], [120, 42, -112], [180, 54, -148]] },
+    { from: [-15.5, 0, -21], n: 9, t: FALLS[1].t, way: [[-12, 3.8, -18], [-4, 9, -15.5], [6, 13, -19], [17, 15.5, -30], [30, 19, -50], [52, 28, -84], [90, 40, -140], [128, 52, -196]] }];
   for (const g of groups) for (let i = 0; i < g.n; i++) {
     let x = 0, z = 0; for (let k = 0; k < 60; k++) { x = g.from[0] + 9 * (R() - 0.5), z = g.from[2] + 6.5 * (R() - 0.5); const h = y(x, z); if (h > -0.45 && h < 0.1 && offPath(x, z) > 2.4 && !l.some((b) => { const q = b.at(-9).p; return Math.hypot(q[0] - x, q[2] - z) < 0.9; })) break; }
-    const size = 1.4 + 0.3 * R(), stand: V3 = [x, Math.max(-0.25, y(x, z)) + 0.75 * size, z], off: V3 = [5.4 * (R() - 0.5), 3.6 * (R() - 0.5), 5.4 * (R() - 0.5)], way = wayOf([{ p: stand, w: 1 }, { p: [lerp(x, g.way[0][0], 0.45) + 0.4 * off[0], stand[1] + 1.5, lerp(z, g.way[0][2], 0.45) + 0.4 * off[2]], w: 1 }, ...g.way.map((p, k) => ({ p: [p[0] + off[0] * (1 + 0.2 * k), p[1] + off[1] * Math.min(1, 0.4 + 0.3 * k), p[2] + off[2] * (1 + 0.2 * k)] as V3, w: 1 }))], 400), t0 = g.t + 0.1 + 1.5 * R() ** 1.3, v = 6.6 + 1.6 * R(), ph = R(), turn = R() * 6.283, look: V3 = [Math.cos(turn), 0, Math.sin(turn)], beat = 2.5 + 0.5 * R();
+    const size = 1.4 + 0.3 * R(), stand: V3 = [x, Math.max(-0.25, y(x, z)) + 0.75 * size, z], off: V3 = [5.4 * (R() - 0.5), 3.6 * (R() - 0.5), 5.4 * (R() - 0.5)], way = wayOf([{ p: stand, w: 1 }, { p: [lerp(x, g.way[0][0], 0.45) + 0.4 * off[0], stand[1] + 1.5, lerp(z, g.way[0][2], 0.45) + 0.4 * off[2]], w: 1 }, ...g.way.map((p, k) => ({ p: [p[0] + off[0] * (1 + 0.2 * k), p[1] + off[1] * Math.min(1, 0.4 + 0.3 * k), p[2] + off[2] * (1 + 0.2 * k)] as V3, w: 1 }))], 400), t0 = g.t + 0.1 + 1.5 * R() ** 1.3, v = 6.6 + 1.6 * R(), ph = R(), aside = (R() - 0.5) * 3.4, beat = 2.5 + 0.5 * R();
     // (it springs, and its first beats are the hardest)
     const s = (u: number) => (u <= 0 ? 0 : v * (u - 0.9 * (1 - Math.exp(-u / 0.9))) + 0.6 * u), go = (u: number): V3 => { const a = way.at(s(u)).p, b = way.at(s(u) + 0.5).p; return norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]); };
-    l.push({ size, at: (t) => { const u = t - t0; if (u <= 0) return { p: stand, go: look, clip: 1, u: 0 }; const k = smooth(0, 0.28, u), d = go(u), p = way.at(s(u)).p; return { p, go: norm(mix(look, [d[0], d[1] * 0.6, d[2]], smooth(0, 0.5, u))), clip: 1, u: 0, to: [0, ph + beat * u * (1 + 0.35 * Math.exp(-u)), k] }; } });
+    // (it stands looking some other way, and turns on its feet before it springs)
+    l.push({ size, at: (t) => { const u = t - t0, k = smooth(0, 0.28, u), d = go(Math.max(u, 0.35)), f = Math.atan2(d[2], d[0]) + aside * smooth(0.25, -0.75, u), up = 0.6 * d[1] * smooth(0.05, 0.7, u), c = Math.sqrt(1 - up * up), p = u <= 0 ? stand : way.at(s(u)).p; return { p, go: norm([Math.cos(f) * c, up, Math.sin(f) * c]), clip: 1, u: 0, ...(u > 0 ? { to: [0, ph + beat * u * (1 + 0.35 * Math.exp(-u)), k] as [number, number, number] } : {}) }; } });
   }
   return l;
 })();
