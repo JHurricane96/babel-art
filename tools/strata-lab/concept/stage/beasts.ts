@@ -60,27 +60,31 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
   const n = o.tints.length,
     R = rng(77),
     who = o.tints.map(() => R()),
-    made = o.clips.flatMap((c, k) => Array.from({ length: c.poses }, (_, i) => o.make(k, i / (c.loop ? c.poses : c.poses - 1)))),
+    all = o.clips.flatMap((c, k) => Array.from({ length: c.poses }, (_, i): [number, number] => [k, i / (c.loop ? c.poses : c.poses - 1)])),
+    first = o.make(...all[0]),
     base = o.clips.map((_, k) => o.clips.slice(0, k).reduce((s, c) => s + c.poses, 0)),
-    nv = made[0].p.length / 3,
+    nv = first.p.length / 3,
     W = 2048,
-    H = Math.ceil((nv * made.length) / W);
-  if (made.some((m) => m.p.length !== nv * 3)) throw new Error("a beast's poses must have the same points");
+    H = Math.ceil((nv * all.length) / W),
+    drawn = { p: new Float32Array(W * H * 4), n: new Float32Array(W * H * 4) };
+  // (each pose is put away as it is made: a long act has hundreds, and all of them at once would fill the memory)
+  all.forEach((q, k) => {
+    const m = k ? o.make(...q) : first;
+    if (m.p.length !== nv * 3) throw new Error("a beast's poses must have the same points");
+    for (let i = 0; i < nv; i++) for (let j = 0; j < 3; j++) (drawn.p[(k * nv + i) * 4 + j] = m.p[i * 3 + j]), (drawn.n[(k * nv + i) * 4 + j] = m.n[i * 3 + j]);
+  });
   const tex = (what: "p" | "n") => {
-      const d = new Float32Array(W * H * 4);
-      made.forEach((m, k) => {
-        for (let i = 0; i < nv; i++) for (let j = 0; j < 3; j++) d[(k * nv + i) * 4 + j] = m[what][i * 3 + j];
-      });
+      const d = drawn[what];
       const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType);
       t.needsUpdate = true;
       return t;
     },
     g = new THREE.InstancedBufferGeometry(),
     per = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4, fade: 1 };
-  g.setAttribute("position", new THREE.Float32BufferAttribute(made[0].p, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(made[0].c, 3));
-  g.setAttribute("flow", new THREE.Float32BufferAttribute(made[0].flow, 2));
-  g.setIndex(made[0].i);
+  g.setAttribute("position", new THREE.Float32BufferAttribute(first.p, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(first.c, 3));
+  g.setAttribute("flow", new THREE.Float32BufferAttribute(first.flow, 2));
+  g.setIndex(first.i);
   for (const [k, c] of Object.entries(per)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * c), c).setUsage(THREE.DynamicDrawUsage));
   const mesh = flowing(g, {
     smear: o.smear ?? 0.75,
@@ -110,7 +114,7 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
     pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK = max(wetK, 1.5 * fade);`,
     tint: o.glow ? `{ vec3 P, M, A; pose(false, P, M, A); float who = mine.x, rim = 1.0 - abs(dot(normalize(M), normalize(cameraPosition - P))); ${o.tint ?? "vColor.rgb = hue;"} }` : `vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0)); { float who = mine.x; ${o.tint ?? ""} }`,
   });
-  mesh.userData.herd = { ...o, made, base }; // (for smooth.ts, which looks for snaps)
+  mesh.userData.herd = { ...o, drawn: drawn.p, points: nv, base }; // (for smooth.ts, which looks for snaps)
   const M = new THREE.Matrix4(),
     Q = new THREE.Quaternion(),
     [X, Y, Z] = [0, 1, 2].map(() => new THREE.Vector3()),
@@ -180,6 +184,9 @@ export interface Pose {
   arch: number;
   /** Near and far hind leg, near and far fore leg. */
   legs: [number[], number[], number[], number[]];
+  /** Its ears: laid back (0) to up (1); its tail: streaming behind it (0) to up over its back (1). For those that have such. */
+  ears?: number;
+  curl?: number;
   /** How far to its side each foot is set from under its joint (m; + is the beast's own right). */
   aside?: number[];
   /** Its neck raised from how it is carried, its head from its neck, its tail from level. */

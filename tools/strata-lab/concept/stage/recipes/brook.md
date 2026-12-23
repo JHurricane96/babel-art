@@ -14,26 +14,26 @@ counts, every 100 m along 40 km of walk:
 The whole picture needs the stream, so it depends on the day; rabbits, squirrels, deer and the fox do not, and have a place on every one of these days.
 The fall is counted from the water's level: the land has slopes there, not a step, which would have to be made. Not tried on real land.
 
-**What goes on**, each on its own (`wild.ts` has the animals, `beasts.ts` moves them):
+**What goes on**, each on its own (`hops.ts` and `steps.ts` move them, `wild.ts` has their bodies):
 
 | what | needs | how often |
 | --- | --- | --- |
-| Rabbits feed, hop on, sit up; at an alarm all sit up, then go for one hole, not at the same moment | grass near trees or shrubs | every grassy edge |
-| A squirrel along a fallen tree in runs and stops, over to a trunk and up round it | a fallen tree, or any trunk | every wood |
-| A hind and her fawn feed, look up, and are gone | a wood with room between the trees | most woods |
-| Fish leap at the step, some over it, some not | a stream that drops | while it is near |
-| A fox walks through, stops and looks; everything else runs from it | any of the above | once or twice a day |
-| A small blue bird down the stream and past us | a stream | once a stream |
+| Rabbits nibble, shuffle on, sit up to look; at an alarm all sit up, not at the same moment, and bolt in low bounds of 2 m at 7 m/s, leaning into their turns | grass near trees or shrubs, a way out of sight 8 to 12 m off | every grassy edge |
+| A squirrel along a fallen tree in runs of three or four bounds and dead stops, a leap to a trunk, a look, and up round it | a fallen tree by a trunk, or any trunk | every wood |
+| A hind and her fawn graze, look up in turn, and go off in leaps of 4 to 5 m, the fawn a little later | a slope with light behind it: they are seen dark against it | most woods |
+| Fish leap at the step: some go over, some hit the rock and fall back, turning | a stream that drops | while it is near |
+| A fox trots in, stops with a paw up, stalks low, leaps on a fish with both fore paws, misses, shakes its paw | a shallow edge of still water | once or twice a day |
+| A small blue bird down the stream | a stream | once a stream |
 
-**The order is what makes it one thing:** quiet; the squirrel draws the eye across; at 9 s the rabbits sit up, half a second before we see why; the
-flight; the fox alone, and the fish still leaping. On the live page the walkers themselves can be the alarm.
+**The order is what makes it one thing:** quiet, the squirrel drawing the eye across; at 8.6 s the first rabbit sits up, before we see why; at 9.3 s they go; the fox alone; its leap at 15.7 s; nothing.
+On the live page the walkers themselves can be the alarm.
 
-**Its light.** A summer morning, sun from behind the right shoulder through gaps in the crowns (`sun.gates`: say where the gap falls at height 0, so
-for ground 3 m up move it 3 m away from the sun). The animals stand in the gaps, or dark against the light beyond, as the deer do.
+**Its light.** A summer morning, sun from behind the right shoulder through gaps in the crowns (`sun.gates`: say where the gap falls at height 0, so for ground 3 m up move it 3 m away from the sun). The
+animals stand in the gaps, or dark against the light beyond, as the deer do.
 
-**Cheated for the film:** rabbits about a third over life size, squirrel and fish about twice, or the brushes paint them out. The crowns cast no shadow.
+**Cheated for the film:** rabbits are drawn about 1.5 times their size, the fox 1.4, squirrel and fish about twice, or the brushes paint them out; each falls as much faster, or it would seem to float. Nothing is
+slowed down. The crowns cast no shadow, and the near ones have only the sprays laid over them, not their own leaves.
 
-**Weak:** the deer are half behind the beech and small when they run; hard dark patches on the rabbits where shadow falls on them; some leaves of the
-nearest crown are too large.
+**Weak:** the squirrel is hard to see on the trunk; the deer go out of the picture while the camera turns to the fox.
 
 **What it costs live** (NVIDIA L4): 99 frames a second at 1920x1080, 68 at 2560x1440, 36 on four screens.

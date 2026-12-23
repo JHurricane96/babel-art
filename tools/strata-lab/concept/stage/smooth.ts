@@ -2,16 +2,16 @@
 // point of it is told, and of its body as a whole: how far it is from where its last two moments would have had it. No picture is drawn, so it takes seconds.
 //   npx tsx tools/strata-lab/concept/stage/smooth.ts scenes/canyon.ts [from] [to]
 // A leap's landing makes a body jerk about 0.02 m, a quick hoof 0.1 to 0.2. A body at 0.05, or a point at 0.4, is a snap.
-import type { Clip, Now, Shape } from "./beasts";
+import type { Clip, Now } from "./beasts";
 declare const process: { argv: string[] };
-interface Herd { clips: Clip[]; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; made: Shape[]; base: number[] }
+interface Herd { clips: Clip[]; tints: string[]; sizes?: number[]; at: (i: number, t: number) => Now; drawn: Float32Array; points: number; base: number[] }
 const [, , file, a0, a1] = process.argv, made = (await import(new URL(file, import.meta.url).href)).default, stage = typeof made === "function" ? made() : made, rate = stage.film.clock ?? ((t: number) => t), secs = stage.film.secs, from = Number(a0 ?? 0), to = Number(a1 ?? secs);
 const herds = stage.flows({ ground: stage.ground.y }).flatMap((l: { meshes: { userData: { herd?: Herd } }[] }) => l.meshes.map((m) => m.userData.herd)).filter((h?: Herd): h is Herd => !!h && h.tints.length < 24);
 herds.forEach((h: Herd, n: number) => {
-  const nv = h.made[0].p.length / 3, step = Math.max(1, Math.floor(nv / 900)),
+  const nv = h.points, step = Math.max(1, Math.floor(nv / 900)),
     clip = (k: number, u: number, out: Float32Array, w: number) => {
-      const c = h.clips[k], q = c.loop ? (((u % 1) + 1) % 1) * c.poses : Math.min(1, Math.max(0, u)) * (c.poses - 1), i = Math.floor(q), f = q - i, nth = (j: number) => h.made[h.base[k] + (c.loop ? (j + 4 * c.poses) % c.poses : Math.min(c.poses - 1, Math.max(0, j)))].p, [A, B, C, D] = [nth(i - 1), nth(i), nth(i + 1), nth(i + 2)], W = [f * (-0.5 + f * (1 - 0.5 * f)), 1 + f * f * (-2.5 + 1.5 * f), f * (0.5 + f * (2 - 1.5 * f)), f * f * (-0.5 + 0.5 * f)];
-      for (let v = 0, m = 0; v < nv; v += step) for (let e = 0; e < 3; e++, m++) out[m] += w * (W[0] * A[v * 3 + e] + W[1] * B[v * 3 + e] + W[2] * C[v * 3 + e] + W[3] * D[v * 3 + e]);
+      const c = h.clips[k], q = c.loop ? (((u % 1) + 1) % 1) * c.poses : Math.min(1, Math.max(0, u)) * (c.poses - 1), i = Math.floor(q), f = q - i, nth = (j: number) => { const at = (h.base[k] + (c.loop ? (j + 4 * c.poses) % c.poses : Math.min(c.poses - 1, Math.max(0, j)))) * nv * 4; return h.drawn.subarray(at, at + nv * 4); }, [A, B, C, D] = [nth(i - 1), nth(i), nth(i + 1), nth(i + 2)], W = [f * (-0.5 + f * (1 - 0.5 * f)), 1 + f * f * (-2.5 + 1.5 * f), f * (0.5 + f * (2 - 1.5 * f)), f * f * (-0.5 + 0.5 * f)];
+      for (let v = 0, m = 0; v < nv; v += step) for (let e = 0; e < 3; e++, m++) out[m] += w * (W[0] * A[v * 4 + e] + W[1] * B[v * 4 + e] + W[2] * C[v * 4 + e] + W[3] * D[v * 4 + e]);
     };
   h.tints.forEach((_, i) => {
     let p1: Float32Array | undefined, p2: Float32Array | undefined, worst = { d: 0, t: 0 }, body = { d: 0, t: 0 };

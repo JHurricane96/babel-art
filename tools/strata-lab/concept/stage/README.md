@@ -42,6 +42,10 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
   (`sprung`) and are thrown about by them. `loads(t)` says how many times its own weight its feet carry: 4 to 6 at most for a goat, and sideways no more than about as much as down.
   **What is drawn too large or filmed too slowly falls too slowly, and looks light:** give `g` = 9.8 x (how much too large) / (how much slowed)^2. `knocks` (`flow.ts`) is the dust a landing throws up; `strides` and `strideOf` walk. Bake it as one clip for `beasts`, and pass into the walk only where the two are the same.
   `npx tsx smooth.ts scenes/NAME.ts` then moves every beast as the card would and names any that snaps: run it before every film. `strip.ts` draws an act from the side in a second.
+- `hops.ts`: small animals that hop, written down as a row of doings: `new Hops(...).feed(2).shuffle(0.2).sit().wait(1).run([[4.4, 0.17], ...])` (each bound: how fast, how long in the air), and `climb`, off a
+  branch and up a trunk. `leaper` also starts from standing (`stands`), comes up to its leap in any way (`into`), stops where it lands (`after: 0`) and can shake a paw (`paws`); `HOOVES`, `PAWS`, `LONGFEET` say how
+  a foot lies. For one quick bound use `toss` (one push, as hard as the next leap needs): asking for a height and a speed at once in a tenth of a second took 18 times a rabbit's weight. Look at `loads`:
+  5 to 8 weights at most, and never under 0 (a leg cannot pull). A run at 7 m/s jerks a body 0.055 m in `smooth.ts`, a fish that hits a rock 0.08: those are not snaps.
 - **Trails go by speed:** `beasts({ wet: [from, to] })` gives none under the first speed and a full one at the second (m/s); `pull` is how much its shape is drawn out. A goat has `wet: [1.8, 6.6], pull: 0.7`.
 - `lizard.ts`: `basker`, a lizard that lies, looks, dashes, freezes and drapes over edges; show it from above its back, on a rock that leans towards us. `paced` puts its poses where it moves.
 - `wild.ts`: the animals of an ordinary day, for `beasts`: `goat`, `hind`, `fox`, `rabbit`, `squirrel` (clips `WILD`: run, leap, walk, stand and look about, feed), `fish`,

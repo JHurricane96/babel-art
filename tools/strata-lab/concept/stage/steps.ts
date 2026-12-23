@@ -50,7 +50,7 @@ export function way(pts: [number, number][], zero = 0, soft = 0.5): Way {
 
 /** A foot on the ground: from when till when, how far along the way, and how far to the right of it. `via`: where it goes on the way there, as parts of
  * that time and places from under its own joint (forward, and up from the ground it stands on when it stands; at size 1). */
-export interface Hold { on: number; off: number; s: number; side: number; via?: [number, number, number][] }
+export interface Hold { on: number; off: number; s: number; side: number; via?: [number, number, number][]; /** Or just where it is in the world. */ at?: V3 }
 /** Near and far hind foot, near and far fore foot. */
 export type Holds = [Hold[], Hold[], Hold[], Hold[]];
 
@@ -96,25 +96,50 @@ export interface Act {
   bearing: (t: number) => Bearing;
   holds: Holds;
   lift?: [number, number];
+  legs?: Legs;
+  /** How far it leans over to its right (radians), as it must in a bend. */
+  tilt?: (t: number) => number;
+  /** Or where the middle of its body is, which way it faces and which way its back is, in the world: on a trunk, say. */
+  frame?: (t: number) => { m: V3; go: V3; up: V3 };
 }
+/** How an animal's lower two leg bones lie (degrees, forward of hanging straight), for a leg that is bent so far (`fold`, 0 to 1), leans so far forward as a whole (`lean`) and stands so far
+ * behind (`back`): on the ground, and off it. Hind, fore. */
+export type Lower = (fold: number, lean: number, back: number) => { ground: [number, number]; air: [number, number] };
+export type Legs = [Lower, Lower];
+export const HOOVES: Legs = [
+  (f, l, b) => ({ ground: [3 + 50 * f - 0.5 * b + l, 10 + 34 * f - 1.2 * b + 0.8 * l], air: [2 + 26 * f + l, -8 - 60 * f + 0.8 * l] }),
+  (f, l, b) => ({ ground: [2 - 6 * f - 0.3 * b + l, 14 + 44 * f - 1.1 * b + 0.8 * l], air: [-6 - 96 * f + l, -10 - 150 * f + 0.8 * l] }),
+];
+/** Paws: toes flat on the ground, a hock over them. */
+export const PAWS: Legs = [
+  (f, l, b) => ({ ground: [2 + 44 * f - 0.5 * b + l, 64 - 2.1 * b], air: [4 + 26 * f + l, 6 - 60 * f + 0.7 * l] }),
+  (f, l, b) => ({ ground: [2 - 4 * f - 0.2 * b + l, 60 - 1.9 * b], air: [-8 - 88 * f + l, -4 - 120 * f + 0.7 * l] }),
+];
+/** A hare's, or a squirrel's: long hind feet that lie flat to the heel, till they push. */
+export const LONGFEET: Legs = [
+  (f, l, b) => ({ ground: [24 + 62 * f - 0.9 * b + 0.5 * l, 88 - 2.4 * b], air: [16 + 60 * f + 0.8 * l, 26 - 50 * f + 0.8 * l] }),
+  (f, l, b) => ({ ground: [2 - 2 * f + 0.8 * l, 78 - 1.6 * b], air: [4 - 60 * f + l, 20 - 90 * f + l] }),
+];
+type Frame = (t: number) => { m: V3; go: V3; up: V3 };
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const framed = (a: Act): Frame => a.frame ?? ((t) => { const s = a.s(t), [x, z] = a.way.at(s), [gx, gz] = a.way.go(s), q = a.tilt?.(t) ?? 0; return { m: [x, a.high(t), z], go: [gx, 0, gz], up: [-gz * Math.sin(q), Math.cos(q), gx * Math.sin(q)] }; });
+const placed = (a: Act, h: Hold): V3 => { if (h.at) return h.at; const [x, z] = a.way.at(h.s), [gx, gz] = a.way.go(h.s), p: [number, number] = [x - gz * h.side, z + gx * h.side]; return [p[0], a.ground(...p), p[1]]; };
 /** The same feet, each let go when its leg can follow no farther, and set down no sooner than it can be reached; and none quicker from one place to the next than `quick` (s). */
-function reached(a: Act, quick = 0.17): Holds {
-  const { build: b, size } = a;
+function reached(a: Act, own: (p: V3, t: number) => V3, quick: number): Holds {
+  const { build: b } = a;
   return a.holds.map((l, k) => {
     const L = k < 2 ? b.hind : b.fore, most = 0.98 * (L.len.reduce((s, v) => s + v, 0) + 0.8 * L.r[3][1]), side = k % 2 ? -1 : 1,
-      can = (h: Hold, t: number) => { const w = a.bearing(t), { B } = bones(b, { ...w, rise: 0 }), j = B(L.at[0], L.at[1], L.z * side), [x, z] = a.way.at(h.s), [gx, gz] = a.way.go(h.s), wx = x - gz * h.side, wz = z + gx * h.side, s = a.s(t), [bx, bz] = a.way.at(s), [dx, dz] = a.way.go(s); return Math.hypot(((wx - bx) * dx + (wz - bz) * dz) / size - j[0], (a.ground(wx, wz) - a.high(t)) / size + b.back - j[1]) <= most; },
-      out = l.map((h): Hold => { let { on, off } = h, mid = (on + off) / 2; if (off - on > 4) return h; for (let t = mid; t <= off; t += 0.01) if (!can(h, t)) { off = Math.max(mid - 0.02, t - 0.01); break; } for (let t = mid; t >= on; t -= 0.01) if (!can(h, t)) { on = Math.min(mid - 0.03, t + 0.01); break; } return { ...h, on, off }; });
-    for (let i = 0; i < out.length - 1; i++) { const gap = out[i + 1].on - out[i].off, need = Math.max(quick, Math.min(0.34, Math.abs(out[i + 1].s - out[i].s) / 4.2)); if (gap < need) { const m = (need - gap) / 2; (out[i].off = Math.max(out[i].on + 0.05, out[i].off - m)), (out[i + 1].on = Math.min(out[i + 1].off - 0.05, out[i + 1].on + m)); } }
+      out = l.map((h): Hold => { let { on, off } = h, mid = (on + off) / 2; if (off - on > 4) return h; const p = placed(a, h), can = (t: number) => { const { B } = bones(b, { ...a.bearing(t), rise: 0 }), j = B(L.at[0], L.at[1], L.z * side), q = own(p, t); return Math.hypot(q[0] - j[0], q[1] - j[1]) <= most; }; for (let t = mid; t <= off; t += 0.01) if (!can(t)) { off = Math.max(mid - 0.02, t - 0.01); break; } for (let t = mid; t >= on; t -= 0.01) if (!can(t)) { on = Math.min(mid - 0.03, t + 0.01); break; } return { ...h, on, off }; });
+    for (let i = 0; i < out.length - 1; i++) { const gap = out[i + 1].on - out[i].off, need = Math.max(quick, Math.min(2 * quick, Math.abs(out[i + 1].s - out[i].s) / 4.2)); if (gap < need) { const m = (need - gap) / 2; (out[i].off = Math.max(out[i].on + 0.05, out[i].off - m)), (out[i + 1].on = Math.min(out[i + 1].off - 0.05, out[i + 1].on + m)); } }
     return out;
   }) as Holds;
 }
-/** Where it is and how it holds itself at any moment of its act. */
-export function acted(given: Act) {
-  const a = { ...given, holds: reached(given) }, { build: b, size } = a,
-    places = a.holds.map((l) => l.map((h): V3 => { const [x, z] = a.way.at(h.s), [gx, gz] = a.way.go(h.s), p: [number, number] = [x - gz * h.side, z + gx * h.side]; return [p[0], a.ground(...p), p[1]]; })),
-    frame = (t: number) => { const s = a.s(t), [x, z] = a.way.at(s), [gx, gz] = a.way.go(s); return { x, z, gx, gz, y: a.high(t) }; },
+/** Where it is and how it holds itself at any moment of its act. `quick`: the least time a foot takes from one place to the next (s; less for small animals). */
+export function acted(given: Act, quick = 0.17) {
+  const { build: b, size } = given, frame = framed(given), lower = given.legs ?? HOOVES,
     /** A place in the world, in the animal's own frame at size 1. */
-    own = (p: V3, t: number): V3 => { const f = frame(t), dx = p[0] - f.x, dz = p[2] - f.z; return [(dx * f.gx + dz * f.gz) / size, (p[1] - f.y) / size + b.back, (-dx * f.gz + dz * f.gx) / size]; },
+    own = (p: V3, t: number): V3 => { const { m, go, up } = frame(t), q: V3 = [p[0] - m[0], p[1] - m[1], p[2] - m[2]]; return [dot(q, go) / size, dot(q, up) / size + b.back, dot(q, cross(go, up)) / size]; },
+    a = { ...given, holds: reached(given, own, quick) }, places = a.holds.map((l) => l.map((h) => placed(a, h))),
     rate = (p: V3, t: number): V3 => { const h = 0.004, u = own(p, t + h), w = own(p, t - h); return [0, 1, 2].map((k) => (u[k] - w[k]) / (2 * h)) as V3; },
     /** Where a foot is, and how much it is on the ground (0 to 1). */
     foot = (k: number, t: number): { at: V3; down: number } => {
@@ -136,8 +161,8 @@ export function acted(given: Act) {
         // (no farther than it can reach, coming to that softly: a leg drawn quite straight has no way to say how it would bend)
         const rx = f.at[0] - j[0], ry = j[1] - f.at[1], wide = Math.hypot(rx, ry), most = len.reduce((s, v) => s + v, 0) * 0.99, knee = most * 0.94, far = wide < knee ? wide : knee + (most - knee) * (1 - Math.exp(-(wide - knee) / (most - knee))), dx = (rx * far) / wide, dy = (ry * far) / wide, fold = clamp((long + 0.03 - far) / (0.6 * long), 0, 1.15), th = Math.atan2(dx, dy) / deg, behind = Math.max(0, -th - 6),
           // how its lower two bones lie, for a leg that is so far bent: on the ground, and off it
-          [ground, air] = k < 2 ? [[3 + 50 * fold - 0.5 * behind, 10 + 34 * fold - 1.2 * behind], [2 + 26 * fold, -8 - 60 * fold]] : [[2 - 6 * fold - 0.3 * behind, 14 + 44 * fold - 1.1 * behind], [-6 - 96 * fold, -10 - 150 * fold]],
-          want = ground.map((v, i) => (lerp(air[i], v, g) + th * [1, 0.8][i]) * deg), most2 = (len[0] + len[1]) * 0.992,
+          { ground, air } = lower[k < 2 ? 0 : 1](fold, th, behind),
+          want = ground.map((v, i) => lerp(air[i], v, g) * deg), most2 = (len[0] + len[1]) * 0.992,
           // the place the upper two must reach then; if that is too far, the lower two give way towards the straight line, just enough
           at = (u: number) => { const [c, d] = want.map((v) => lerp(v, th * deg, u)), x = dx - len[3] * Math.sin(d) - len[2] * Math.sin(c), y = dy - len[3] * Math.cos(d) - len[2] * Math.cos(c); return { c, d, x, y, r: Math.hypot(x, y) }; };
         let to = at(0);
@@ -156,7 +181,7 @@ export function acted(given: Act) {
     own,
     places,
     /** The ground under it (its own height below its middle) and which way it faces: what a herd is told (beasts.ts, `Now`). */
-    root: (t: number): { p: V3; go: V3 } => { const f = frame(t); return { p: [f.x, f.y - b.back * size, f.z], go: [f.gx, 0, f.gz] }; },
+    root: (t: number): { p: V3; go: V3; up: V3 } => { const { m, go, up } = frame(t), d = b.back * size; return { p: [m[0] - up[0] * d, m[1] - up[1] * d, m[2] - up[2] * d], go, up }; },
   };
 }
 
@@ -170,6 +195,12 @@ export function ride(o: { T: number; p0: number; v0: number; p1?: number; v1: nu
     gain = (u: number) => own(u) + A * o.pushes[0](u) + C * o.pushes[1](u), line = [[o.p0, o.v0]];
   for (let i = 0; i < N; i++) { const [p, v] = line[i], q = gain((i + 0.5) / N); line.push([p + v * h + 0.5 * q * h * h, v + q * h]); }
   return { T: o.T, at: (t: number) => { const q = clamp(t / h, 0, N), i = Math.min(N - 1, Math.floor(q)), u = (q - i) * h, [p, v] = line[i]; return p + v * u + 0.5 * gain((i + 0.5) / N) * u * u; }, gain: (t: number) => gain(clamp(t / o.T)), end: line[N] };
+}
+/** One push, as hard as the next leap needs: from a height and speed (`y0`, `v0`) in the time `T` its feet are down, so that it then flies for `fly` seconds and comes down at the height `to`. How high it is as it
+ * leaves is what comes of it. */
+export function toss(o: { T: number; y0: number; v0: number; fly: number; to: number; g: number; rests: (u: number) => number; push: (u: number) => number }) {
+  const at = (add: number) => ride({ T: o.T, p0: o.y0, v0: o.v0, v1: 0, g: o.g, rests: o.rests, adds: [add, 0], pushes: [o.push, hump(0, 1)] }), miss = (add: number) => { const [p, v] = at(add).end; return p + v * o.fly - 0.5 * o.g * o.fly ** 2 - o.to; }, a = miss(0), b = miss(1);
+  return at(Math.max(0, a / (a - b)));
 }
 /** A push that grows and dies away between two moments of a time. */
 export const hump = (from: number, to: number, sharp = 1.35) => (u: number) => (u <= from || u >= to ? 0 : Math.sin((Math.PI * (u - from)) / (to - from)) ** sharp);
@@ -209,6 +240,25 @@ export interface Leaper {
   after: number;
   /** How fast things fall (9.8 m/s2). More for an animal drawn over its size, or filmed slowed down, or it seems to float: 9.8 times how much too large, over the square of how much too slow. */
   g?: number;
+  /** How far its legs give as it comes down (of its size). */
+  give?: number;
+  /** It is standing at first (`before` is 0): its feet stay where they are till it leaps. */
+  stands?: boolean;
+  /** Its way up to the leap, if not at an even speed: knots of when and how far, before the last one, where it begins to crouch; and what it does after it is down, from there (seconds, metres, m/s). */
+  into?: Knot[];
+  out?: Knot[];
+  /** How much lower it carries itself on its way (m). */
+  low?: (t: number) => number;
+  lift?: [number, number];
+  /** What else it does with itself, before and after (added; `ears` and `curl` as they are). */
+  mood?: (t: number) => Partial<Bearing>;
+  /** How far nose up it goes up and comes down (degrees). */
+  tilts?: [number, number];
+  /** What its fore feet do after it is down for good, in place of walking on. */
+  paws?: [Hold[], Hold[]];
+  legs?: Legs;
+  gait?: Gait;
+  phase0?: number;
   /** It stands at the edge this long first, leans out, and thinks better of it, twice. */
   doubts?: number;
   tail?: number;
@@ -220,15 +270,18 @@ export function leaper(o: Leaper) {
     lands = o.perches.map((p) => p - 0.66 * k), leaves = [go0, ...o.perches.map((p) => p + 0.82 * k)], vf = lands.map((s, i) => (s - leaves[i]) / T),
     G = [under(h0), ...o.perches.map((p) => Math.max(under(p - 0.1), under(p + 0.1)))], RISE = 0.13 * k, up = lands.map((_, i) => (G[i + 1] + 0.04 * k - G[i] - RISE + 0.5 * GR * T * T) / T),
     // the crouch and the push; what it does on each perch: the fore legs stop it, the hind legs send it on; and the last landing. Height first: that says how long each takes
-    crouch = bear({ y0: 0, v0: 0, y1: RISE, v1: up[0], deep: 0.27 * k, rest: 0.02, g: GR, lower: doubt ? 0.3 : 0.38 }), Dg = crouch.T, idle = doubt ? 0 : 0.4,
+    crouch = bear({ y0: 0, v0: 0, y1: RISE, v1: up[0], deep: 0.27 * k, rest: 0.02, g: GR, lower: doubt || o.stands ? 0.3 : 0.38 }), Dg = crouch.T, idle = doubt ? 0 : Math.min(0.4, o.before),
     push = ride({ T: Dg, p0: 0, v0: doubt ? 0 : o.before, v1: vf[0], pushes: [hump(0, crouch.a), hump(crouch.b - 0.04, 1)], adds: [idle - (doubt ? 0 : o.before), vf[0] - idle] }), s0 = go0 - push.end[0],
     // (how long it stays down on a perch is what is left of the way over it, at its slowest)
-    bears = lands.slice(0, -1).map((_, i) => { const on = (rest: number) => bear({ y0: 0.04 * k, v0: up[i] - GR * T, y1: RISE, v1: up[i + 1], deep: 0.32 * k, rest, g: GR }), q = on(0.1); return on(clamp((leaves[i + 1] - lands[i] - 0.5 * q.t1 * (vf[i] + o.slow) - 0.5 * q.t2 * (vf[i + 1] + o.slow)) / o.slow, 0.02, 0.3)); }),
+    bears = lands.slice(0, -1).map((_, i) => { const on = (rest: number, deep = 0.32 * k) => bear({ y0: 0.04 * k, v0: up[i] - GR * T, y1: RISE, v1: up[i + 1], deep, rest, g: GR }), q = on(0.1), short = (2 * (leaves[i + 1] - lands[i])) / (vf[i] + vf[i + 1]);
+      // (at a run it is over its feet before it can sink so far: it gives less, and pushes the harder)
+      if (on(0.01).T > short * 1.04 && o.slow > 0.75 * vf[i]) return { y: ride({ T: short, p0: 0.04 * k, v0: up[i] - GR * T, p1: RISE, v1: up[i + 1], g: GR, rests: (u) => smooth(0, 0.2, u) * (1 - smooth(0.82, 1, u)), pushes: [hump(0, 0.62), hump(0.36, 1)] }), T: short, t1: 0.4 * short, t2: 0.45 * short, a: 0.4, b: 0.55, low: 0 };
+      return on(clamp((leaves[i + 1] - lands[i] - 0.5 * q.t1 * (vf[i] + o.slow) - 0.5 * q.t2 * (vf[i + 1] + o.slow)) / o.slow, 0.02, 0.3)); }),
     goes = bears.map((q, i) => ride({ T: q.T, p0: lands[i], v0: vf[i], p1: leaves[i + 1], v1: vf[i + 1], pushes: [hump(0, q.a + 0.1), hump(q.b - 0.06, 1)] })),
-    down = bear({ y0: 0.04 * k, v0: up[n - 1] - GR * T, y1: 0, v1: 0, deep: 0.32 * k, rest: 0.03, g: GR, rise: 0.5 }), Dz = down.T, v2 = Math.max(o.after * 1.5, 0.38 * vf[n - 1]), slows = ride({ T: Dz, p0: lands[n - 1], v0: vf[n - 1], v1: v2, pushes: [hump(0, 0.75), hump(0, 1)] }),
+    down = bear({ y0: 0.04 * k, v0: up[n - 1] - GR * T, y1: 0, v1: 0, deep: (o.give ?? 0.32) * k, rest: 0.03, g: GR, rise: 0.5 }), Dz = down.T, stops = o.after === 0, v2 = stops ? 0 : Math.max(o.after * 1.5, 0.38 * vf[n - 1]), slows = ride({ T: Dz, p0: lands[n - 1], v0: vf[n - 1], p1: stops ? o.perches[n - 1] - 0.36 * k : undefined, v1: v2, pushes: [hump(0, stops ? 0.4 : 0.75), hump(stops ? 0.2 : 0, 1)] }),
     // when it comes down (L) and goes up again (O)
     O = bears.reduce((l, q) => [...l, l[l.length - 1] + T + q.T], [0]), L = O.map((t) => t + T), end = L[n - 1];
-  const S: Knot[] = [], Y: Knot[] = [], P: Knot[] = [], A: Knot[] = [], N: Knot[] = [], H: Knot[] = [], F: Knot[] = [], holds: Holds = [[], [], [], []], side = (i: number, narrow = 0.75) => (i % 2 ? -1 : 1) * k * (i < 2 ? b.hind.z : b.fore.z) * narrow, turns = -36 / T; // (in the air it turns at an even rate: nothing is there to change it)
+  const S: Knot[] = [], Y: Knot[] = [], P: Knot[] = [], A: Knot[] = [], N: Knot[] = [], H: Knot[] = [], F: Knot[] = [], holds: Holds = [[], [], [], []], side = (i: number, narrow = 0.75) => (i % 2 ? -1 : 1) * k * (i < 2 ? b.hind.z : b.fore.z) * narrow, turns = ((o.tilts?.[1] ?? -16) - (o.tilts?.[0] ?? 20)) / T; // (in the air it turns at an even rate: nothing is there to change it)
   // up to the edge
   if (doubt) {
     const st = -0.42 * k, t0 = -Dg - doubt; // (its body when it stands with its toes at the edge)
@@ -245,21 +298,23 @@ export function leaper(o: Leaper) {
     holds[0].push({ on: t0 - 0.22, off: -doubt * 0.36 - Dg, s: st - 0.52 * k, side: side(0, 1) }, { on: -doubt * 0.36 - Dg + 0.24, off: -0.015, s: h0 - 0.03 * k, side: side(0) });
     holds[1].push({ on: t0 - 0.05, off: -doubt * 0.2 - Dg, s: st - 0.4 * k, side: side(1, 1) }, { on: -doubt * 0.2 - Dg + 0.22, off: 0, s: h0 + 0.05 * k, side: side(1) });
   } else {
-    S.push([-Dg - 1, s0 - o.before, o.before], [-Dg, s0, o.before]);
+    if (o.into) S.push(...o.into.map(([t, q, v]): Knot => [t, s0 + q, v]), [-Dg, s0, o.before]);
+    else S.push([-Dg - 1, s0 - o.before, o.before], [-Dg, s0, o.before]);
     Y.push([-Dg - 1, G[0] + B, 0], [-Dg, G[0] + B, 0]);
     for (const [q, v] of [[P, 0], [A, 2], [N, 0], [H, 0], [F, tail]] as [Knot[], number][]) q.push([-Dg - 0.3, v, 0]);
     holds[2].push({ on: -0.64, off: -0.72 * crouch.t2, s: -0.16, side: side(2, 0.9) });
     holds[3].push({ on: -0.5, off: -0.58 * crouch.t2, s: -0.04, side: side(3, 0.9) });
     holds[0].push({ on: -0.54, off: -0.02, s: h0 - 0.05 * k, side: side(0) });
     holds[1].push({ on: -0.4, off: 0, s: h0 + 0.05 * k, side: side(1) });
+    if (o.stands) holds.forEach((l, i) => { const L = i < 2 ? b.hind : b.fore, place = { on: -1e6, s: s0 + k * (L.at[0] + [-0.05, 0.07, 0.05, -0.04][i]), side: side(i, 1) }; if (i < 2) l.unshift({ ...place, off: l[0].on - 0.2 }); else l[0] = { ...place, off: l[0].off }; });
   }
   // (it looks where it will land, sinks back on its hind legs with its head low, and throws its head and chest up as it pushes)
   P.push([-1.15 * crouch.t2, -6]), A.push([-0.95 * crouch.t2, 25]), N.push([-1.2 * crouch.t2, -24]), H.push([-1.2 * crouch.t2, 7]), F.push([-1.1 * crouch.t2, tail + 40]);
-  const walkFrom = doubt ? -Dg - doubt - 0.6 : -Dg - 0.35;
+  const walkFrom = doubt ? -Dg - doubt - 0.6 : -Dg - 0.35, [tiltUp, tiltDown] = o.tilts ?? [20, -16];
   const bears_ = (i: number, c: number) => (i < bears.length ? c * bears[i].t2 : 0.32 - 0.1 * (0.95 - c));
   O.forEach((t, i) => {
     const l = L[i], p = o.perches[i], last = i === n - 1, Ts = last ? 0.62 : bears[i].T, next = l + Ts;
-    P.push([t, 20, turns], [l, -16, turns]);
+    P.push([t, tiltUp, turns], [l, tiltDown, turns]);
     A.push([t, -13], [t + 0.5 * T, -4], [l, 4]);
     N.push([t, 6], [t + 0.5 * T, -7], [l, 12]);
     H.push([t, -9], [t + 0.5 * T, 2], [l, 6]);
@@ -282,31 +337,38 @@ export function leaper(o: Leaper) {
       N.push([l + 0.3, -8], [l + 0.65, 5], [l + 1.3, 0, 0]);
       H.push([l + 0.3, 3], [l + 0.65, -3], [l + 1.3, 0, 0]);
       F.push([l + 0.35, 4], [l + 1.6, tail, 0]);
-      holds[0].push({ on: l + hind, off: l + hind + 0.3, s: p + 0.1 * k, side: side(0), via: reach });
-      holds[1].push({ on: l + hind + 0.06, off: l + hind + 0.38, s: p + 0.26 * k, side: side(1), via: reach });
+      if (stops) {
+        // (its hind feet come down behind it, and it stands over them)
+        holds[0].push({ on: l + hind + 0.05, off: 1e6, s: p - 0.36 * k + k * (b.hind.at[0] - 0.02), side: side(0, 1), via: [[0.15, -0.5, 0.18], [0.5, -0.4, 0.33], [0.8, -0.05, 0.16]] });
+        holds[1].push({ on: l + hind + 0.12, off: 1e6, s: p - 0.36 * k + k * (b.hind.at[0] + 0.1), side: side(1, 1), via: [[0.15, -0.5, 0.18], [0.5, -0.4, 0.33], [0.8, 0.0, 0.18]] });
+        for (const i of [2, 3]) { const h = holds[i][holds[i].length - 1], more = o.paws?.[i - 2]; h.off = more?.length ? l + more[0].on - 0.95 : 1e6; for (const m of more ?? []) holds[i].push({ ...m, on: l + m.on, off: l + m.off, s: p + m.s, side: side(i) }); }
+      } else {
+        holds[0].push({ on: l + hind, off: l + hind + 0.3, s: p + 0.1 * k, side: side(0), via: reach });
+        holds[1].push({ on: l + hind + 0.06, off: l + hind + 0.38, s: p + 0.26 * k, side: side(1), via: reach });
+      }
     }
   });
-  const before = through(S), high0 = through(Y), afterS = through([[end + Dz, slows.end[0], v2], [end + Dz + 1.1, slows.end[0] + 1.1 * (0.46 * v2 + 0.54 * o.after), o.after]]),
+  const before = through(S), high0 = through(Y), afterS = o.out ? through([[end + Dz, slows.end[0], v2], ...o.out.map(([t, q, v]): Knot => [end + Dz + t, slows.end[0] + q, v])]) : stops ? () => slows.end[0] : through([[end + Dz, slows.end[0], v2], [end + Dz + 1.1, slows.end[0] + 1.1 * (0.46 * v2 + 0.54 * o.after), o.after]]),
     // which part of it a moment is in: on the way, crouching, in the air, on a perch, down for good
     part = <R>(t: number, f: { way: () => R; crouch: (u: number) => R; air: (i: number, u: number) => R; perch: (i: number, u: number) => R; down: (u: number) => R; on: () => R }): R => { if (t < -Dg) return f.way(); if (t < 0) return f.crouch(t + Dg); if (t >= end + Dz) return f.on(); if (t >= end) return f.down(t - end); let i = n - 1; while (i > 0 && O[i] > t) i--; const u = t - O[i]; return u < T ? f.air(i, u) : f.perch(i, u - T); },
     s = (t: number) => part(t, { way: () => before(t), crouch: (u) => s0 + push.at(u), air: (i, u) => leaves[i] + vf[i] * u, perch: (i, u) => goes[i].at(u), down: (u) => slows.at(u), on: () => afterS(t) }),
     y = (t: number) => part(t, { way: () => high0(t), crouch: (u) => G[0] + B + crouch.y.at(u), air: (i, u) => G[i] + B + RISE + up[i] * u - 0.5 * GR * u * u, perch: (i, u) => G[i + 1] + B + bears[i].y.at(u), down: (u) => G[n] + B + down.y.at(u), on: () => G[n] + B }),
     sinks = (t: number) => part(t, { way: () => 0, crouch: (u) => crouch.y.gain(u), air: () => -GR, perch: (i, u) => bears[i].y.gain(u), down: (u) => down.y.gain(u), on: () => 0 }), speeds = (t: number) => part(t, { way: () => 0, crouch: (u) => push.gain(u), air: () => 0, perch: (i, u) => goes[i].gain(u), down: (u) => slows.gain(u), on: () => 0 }),
-    from = walkFrom - 0.25, to = end + 2.0, st = strides(b, k, WALK(k), s, from - 3, to + 3), mine = [P, A, N, H, F].map(through),
+    from = walkFrom - 0.25, to = end + 2.0, st = strides(b, k, o.gait ?? WALK(k), s, from - (o.into ? 0.5 - o.into[0][0] : 3), to + 3, o.phase0 ?? 0), mine = [P, A, N, H, F].map(through),
     // how much of it is walking
     walks = (t: number) => Math.max(1 - smooth(walkFrom, walkFrom + (doubt ? 0.55 : 0.4), t), smooth(end + Dz - 0.05, end + Dz + 0.85, t)),
     // its neck, its head, its back and its tail are thrown about by what its legs do to it (for an animal this large, seen this slowly)
     swing = [[-1.0, 0.75, 15, 0.42], [-0.42, 0, 21, 0.4], [-0.62, 0, 17, 0.5], [-0.75, 0.25, 9.5, 0.3]].map(([a, c, wn, z]) => sprung((t) => ((a * sinks(t) + c * speeds(t)) / (0.75 * k)) * 57.3 * (9.8 / GR) ** 0.35, from - 0.5, to + 0.5, wn, z)), stir = (i: number, t: number) => swing[i](t);
   // the strides' ground before and after, joined to the leaps'
   const all = holds.map((mid, i): Hold[] => {
-    const a = mid[0].on, z = mid[mid.length - 1].off, pre = st.holds[i].filter((h) => h.on < a - 0.36 && h.on < walkFrom + 0.9), post = st.holds[i].filter((h) => h.on > z + 0.13);
+    const a = mid[0].on, z = mid[mid.length - 1].off, pre = o.stands ? [] : st.holds[i].filter((h) => h.on < a - 0.36 && h.on < walkFrom + 0.9), post = stops ? [] : st.holds[i].filter((h) => h.on > z + 0.13);
     if (pre.length) pre[pre.length - 1] = { ...pre[pre.length - 1], off: Math.min(pre[pre.length - 1].off, a - 0.2) };
     return [...pre, ...mid, ...post];
   }) as Holds;
-  const pace = (t: number) => (s(t + 0.02) - s(t - 0.02)) / 0.04, act: Act = { build: b, size: k, way: w, ground: o.ground, s, holds: all,
+  const pace = (t: number) => (s(t + 0.02) - s(t - 0.02)) / 0.04, act: Act = { build: b, size: k, way: w, ground: o.ground, s, holds: all, legs: o.legs, lift: o.lift,
     // (the quicker it goes, the more it goes up and down)
-    high: (t) => { const f = walks(t), v = f > 0 ? soft(s(t)) + B + k * bounce(st.phase(t)) * (1 + 1.6 * smooth(1.5, 3, pace(t))) : 0; return f >= 1 ? v : lerp(y(t), v, f); },
-    bearing: (t) => { const f = walks(t), W = walking(st.phase(t), tail), M = mine.map((q) => q(t)); return { pitch: lerp(M[0], W.pitch, f), arch: lerp(M[1], W.arch, f) + stir(2, t), neck: lerp(M[2], W.neck, f) + stir(0, t), head: lerp(M[3], W.head, f) + stir(1, t), tail: lerp(M[4], W.tail, f) + clamp(stir(3, t), -45, 45) }; } };
+    high: (t) => { const f = walks(t), v = f > 0 ? soft(s(t)) + B + k * bounce(st.phase(t)) * (1 + 1.6 * smooth(1.5, 3, pace(t))) - (o.low?.(t) ?? 0) : 0; return f >= 1 ? v : lerp(y(t), v, f); },
+    bearing: (t) => { const f = walks(t), W = walking(st.phase(t), tail), M = mine.map((q) => q(t)), D = o.mood?.(t); return { pitch: lerp(M[0], W.pitch, f) + (D?.pitch ?? 0), arch: lerp(M[1], W.arch, f) + stir(2, t) + (D?.arch ?? 0), neck: lerp(M[2], W.neck, f) + stir(0, t) + (D?.neck ?? 0), head: lerp(M[3], W.head, f) + stir(1, t) + (D?.head ?? 0), tail: lerp(M[4], W.tail, f) + clamp(stir(3, t), -45, 45) + (D?.tail ?? 0), ...(D?.ears === undefined ? {} : { ears: D.ears }) }; } };
   return { ...acted(act), act, from, to, O, L, Dg, Dz, phase: st.phase, s, loads: (t: number): [number, number] => [speeds(t) / GR, sinks(t) / GR + 1] };
 }
 /** One stride of its walk on level ground, for u from 0 to 1. */

@@ -367,7 +367,7 @@ etc. A bunch of wildlife basically. Can also add fish". Both are made of small t
 art style"; the trails "a bit excessive", and to be "somewhat proportional to animal speed"; the lizards "don't read as lizards. They look like they're doing pushups"; and "it pays to pay attention
 to details, the concept art needs to be very good". What was wrong: clips put end to end (a goat's whole body jumped a metre in one frame, from 1.8 to 7 m/s), trails that took no notice of speed, and
 lizards seen edge-on. Made anew: one unbroken movement worked out from where the feet are (`steps.ts`), trails by speed, a new lizard on a rock that leans towards us (`lizard.ts`), and a check that
-finds snaps (`smooth.ts`). **The brook's animals snap in the same way and wait for the same work.**
+finds snaps (`smooth.ts`). **The brook** was made again the same way (2026-12-23): rabbits, squirrel, deer and fox each planned from their feet and their weight (`hops.ts`), and a story for its second half, a fox that stalks a fish and misses.
 
 **Then:** "Looks better. The goats jumping look a bit weightless though, maybe your animation is only kinematic without properly considering forces?" It was. Two reasons, both measurable: they fell at a
 little over half the speed a goat falls (drawn a third too large, filmed at 0.85), and they went over each pillar at 3.7 to 4.4 m/s without braking, with a landing that came from nothing in one frame.
