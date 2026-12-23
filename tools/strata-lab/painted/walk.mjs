@@ -20,7 +20,7 @@
 //   herds   herds as they stand and as they run, at places along the way (--at=km,km...), on one sheet; and what all that costs the processor
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 --weather=day,storm --w=3840 --h=2160
-//           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place)
+//           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them)
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1")
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
@@ -627,13 +627,13 @@ try {
     for (const place of opt("places", opt("place", "1")).split(",")) {
       await page.evaluate((p) => painted.go(p), Number(place));
       for (const weather of opt("weather", "day").split(",")) {
-        const r = await page.evaluate(async ([ways, weather, pics]) => {
+        const r = await page.evaluate(async ([ways, weather, pics, birds]) => {
           const P = painted, c = document.getElementById("view"), [W, H] = [c.width, c.height], t = document.createElement("canvas");
           (t.width = W), (t.height = H);
           const g = t.getContext("2d", { willReadFrequently: true }), x0 = P.eye.x, z0 = P.eye.z, yaw = P.eye.yaw, res = [];
           P.set({ weather });
           // the same moment: twelve frames of a walk, come to a stop for the last six
-          const at = (side) => { P.eye.x = x0; P.eye.z = z0; P.eye.yaw = yaw + side; P.set({ time: 20 }); P.pose(1e3); P.parts.light.storm?.whole(P.renderer, 20); P.style().resize(W, H, true); for (let i = 0; i < 6; i++) P.draw(1 / 30); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; };
+          const at = (side) => { P.eye.x = x0; P.eye.z = z0; P.eye.yaw = yaw + side; if (birds) P.life.clear(16), P.life.come("stream", { ...P.about(), now: 16 }), P.life.come("circle", { ...P.about(), now: 16 }); P.set({ time: 20 }); P.pose(1e3); P.parts.light.storm?.whole(P.renderer, 20); P.style().resize(W, H, true); for (let i = 0; i < 6; i++) P.draw(1 / 30); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; };
           const apart = (a, b) => { const n = 60, s = Math.ceil(W / n), m = Math.ceil(H / s), B = new Float64Array(n * m); let sum = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); sum += d; B[((y / s) | 0) * n + ((x / s) | 0)] += d; }
             let k = 0; for (let i = 0; i < B.length; i++) if (B[i] > B[k]) k = i; return { mean: sum / (3 * W * H), worst: B[k] / (3 * s * s), where: [((k % n) + 0.5) / n, (((k / n) | 0) + 0.5) / m] }; };
           const walks = () => { const s = P.style(), d = s.draw; let f = [0, 0]; s.draw = function (x, o) { return d.call(this, x, { ...o, flicker: true }); }; for (let i = 0; i < 12; i++) { P.eye.x = x0 + Math.sin(yaw) * 0.27 * i; P.eye.z = z0 + Math.cos(yaw) * 0.27 * i; P.draw(1 / 30); if (i > 5) f = f.map((v, k) => v + s.flicker[k] / 6); } s.draw = d; return f; };
@@ -648,7 +648,7 @@ try {
           }
           P.eye.x = x0; P.eye.z = z0; P.eye.yaw = yaw;
           return res;
-        }, [ways, weather, !!out]);
+        }, [ways, weather, !!out, args.includes("--birds")]);
         console.log(`place ${place}, ${weather} (${since()}):`);
         for (const [k, w] of ways.entries()) {
           const o = r[k];
