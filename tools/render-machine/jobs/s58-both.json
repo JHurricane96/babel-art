@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/painted/walk.mjs", "time", "--seed=20261223", "--place=4", "--w=3840", "--h=2160", "--s=25", "--with=&patient&every=2&laid=2560"], "minutes": 3, "env": {"VISTA_GL": "egl"}}
