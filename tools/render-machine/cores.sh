@@ -16,6 +16,10 @@ ZONES=$(echo us-central1-{a,b,c,f} us-east1-{b,c,d} us-east4-{a,b,c} us-west1-{a
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 n=0
+# Google's tool asks once whether it can see who is signed in, and remembers a "no" for ten minutes: asked before the tap on
+# Authorize, it stays signed out after it. So that is forgotten here.
+forget() { rm -f "${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/gce"; }
+forget
 # WHAT COMMAND...: does it, and says how it went. What it printed is then in $OUT, what went wrong in $T/err.
 try() {
   local what=$1
@@ -34,6 +38,7 @@ run() { # the same, but it has to work: tried a few times (what was only just ma
       [ $waits -le 18 ] || { printf '\nStill not signed in after three minutes. Type  gcloud auth login  and answer Y, then paste the line for this trial again.\n'; exit 1; }
       [ $waits -gt 1 ] || printf '\n    Tap Authorize if a box appears. This goes on by itself: leave it running.\n\n'
       sleep "${PAUSE:-10}"
+      forget
       continue
     fi
     i=$((i + 1))

@@ -10,6 +10,10 @@ NAME=strata-survey ZONE=us-central1-a
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 n=0
+# Google's tool asks once whether it can see who is signed in, and remembers a "no" for ten minutes: asked before the tap on
+# Authorize, it stays signed out after it. So that is forgotten here.
+forget() { rm -f "${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/gce"; }
+forget
 # WHAT COMMAND...: does it, says how it went, and tries again a few times (what was only just made can take a moment to be known).
 run() {
   local what=$1 i
