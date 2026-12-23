@@ -11,6 +11,7 @@ import { availableParallelism } from "node:os";
 import { MODELS, type MeshData } from "../index";
 import { bounds } from "../mesh";
 import { PAINT_BUDGET } from "../painted";
+import { BEASTS, beastBudget } from "../painted-beasts";
 import { GROUND, groundBudget } from "../painted-ground";
 import { ROCKS, rockBudget } from "../painted-rocks";
 import { SHRUBS, shrubBudget } from "../painted-shrubs";
@@ -22,7 +23,8 @@ const ROOMY: Record<string, number> = { skystone: 3, willow: 2.4, beech: 2.4, oa
 // what is painted has triangles of its own; that each is one thing at every distance is sheet.ts's to check
 const isRock = (name: string) => name.slice(8) in ROCKS,
   isLow = (name: string) => name.startsWith("painted-") && name.slice(8) in GROUND;
-const budget = (name: string, detail: number) => (isLow(name) ? groundBudget(name.slice(8))[detail] : isRock(name) ? rockBudget(name.split("-")[1], detail) : name.slice(8) in SHRUBS ? shrubBudget(name.slice(8))[detail] : name.startsWith("painted-") ? PAINT_BUDGET[detail] : BUDGET[detail] * (ROOMY[name] ?? 1));
+const isBeast = (name: string) => name.slice(8) in BEASTS && name.startsWith("painted-");
+const budget = (name: string, detail: number) => (isBeast(name) ? beastBudget[detail] : isLow(name) ? groundBudget(name.slice(8))[detail] : isRock(name) ? rockBudget(name.split("-")[1], detail) : name.slice(8) in SHRUBS ? shrubBudget(name.slice(8))[detail] : name.startsWith("painted-") ? PAINT_BUDGET[detail] : BUDGET[detail] * (ROOMY[name] ?? 1));
 let bad = 0;
 const fail = (msg: string) => {
   bad++;
@@ -105,6 +107,8 @@ const POSES: Record<string, Record<string, number | string>[]> = {
     { arms: "mend", head: "hood", scarf: 1 },
     { gait: "walk", lantern: 1, staff: 1, pack: 1 },
   ],
+  // (not the moment of a run when it is off the ground)
+  ...Object.fromEntries(Object.keys(BEASTS).map((n) => [`painted-${n}`, [{ clip: "walk", phase: 0.1 }, { clip: "walk", phase: 0.6 }, { clip: "run", phase: 0.2 }, { clip: "run", phase: 0.45 }, { clip: "graze", phase: 0.8 }, { clip: "graze", phase: 0.3 }, { clip: "raise", phase: 0.5 }, { clip: "raise", phase: 1 }]])),
   boat: [{ kind: "skiff" }, { kind: "skiff", turned: 1 }, { kind: "lugger", sail: "set" }, { kind: "lugger", sail: "stowed" }, { kind: "punt" }],
   pots: [{ n: 1 }, { n: 3 }, { n: 7 }, { n: 5 }],
   handcart: [{ load: "sacks" }, { load: "barrels" }, { load: "crates" }, { load: "hay" }, { load: "none" }],
@@ -133,7 +137,7 @@ for (const [name, model] of asked.map((n) => [n, MODELS[n]] as const))
           const tris = scan(tag, meshes);
           const [bl, bh] = bounds(meshes);
           if (bl[1] > 0.06) fail(`${tag}: the foot is above the ground`);
-          if (name.startsWith("painted-") && !isRock(name) && !isLow(name)) {
+          if (name.startsWith("painted-") && !isRock(name) && !isLow(name) && !isBeast(name)) {
             // some of these lean, or are combed to one side, by design: it is the foot that must be at the origin
             const x: number[] = [],
               z: number[] = [],
