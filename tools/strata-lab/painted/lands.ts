@@ -4,11 +4,11 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
 
 /** Numbered on from 400. (New ones at the end.) */
-const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia"];
+const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine"];
 export const LAND_NAMES: Record<number, string> = Object.fromEntries(NAMES.map((n, i) => [400 + i, n]));
 const kindOf = (n: string) => 400 + NAMES.indexOf(n);
 /** Those that no wind moves, and what they are asked for besides. */
-export const isStiff = (kind: number) => ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite"].includes(LAND_NAMES[kind]),
+export const isStiff = (kind: number) => ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "serac", "lichen-boulder"].includes(LAND_NAMES[kind]),
   landParams = (kind: number): Record<string, string> => (["hoodoo", "arch"].includes(LAND_NAMES[kind]) ? { tint: "#b5623c" } : LAND_NAMES[kind] === "termite" ? { earth: "#a4552f" } : {});
 interface Rule {
   of: string;
@@ -23,6 +23,8 @@ interface Rule {
   /** The steepest it stands on (0.5), and whether it stands in shallow water too. */
   steep?: number;
   wet?: boolean;
+  /** On snow. */
+  snow?: boolean;
   tall: boolean;
 }
 const t = (of: string, cell: number, p: number, h: [number, number], o: Partial<Rule> = {}): Rule => ({ of, cell, p, h, tall: true, ...o }),
@@ -32,6 +34,19 @@ const PEAR = (p: number) => l("pricklypear", 17, p, [0.8, 1.7], { n: [1, 4], spr
   ROCKS = (p: number) => t("hoodoo", 150, p, [5, 14], { n: [2, 7], spread: 30, steep: 0.8 }),
   ARCH = (p: number) => t("arch", 850, p, [8, 15], { steep: 0.35 });
 const RULES: Record<string, Rule[]> = {
+  "Ice sheet": [t("serac", 210, 0.5, [3, 9], { n: [4, 12], spread: 16, steep: 0.8, snow: true })],
+  "Bare peaks through the ice": [t("serac", 170, 0.5, [3, 10], { n: [4, 11], spread: 15, steep: 0.9, snow: true }), l("lichen-boulder", 40, 0.2, [0.9, 2.4], { snow: true })],
+  "Frozen coast": [t("serac", 150, 0.5, [3, 8], { n: [3, 10], spread: 18, snow: true })],
+  "Snowfield": [t("snow-spruce", 26, 0.5, [13, 22], { patch: [90, 0.36], steep: 0.6, snow: true }), t("snow-fir", 30, 0.4, [13, 21], { patch: [90, 0.36], steep: 0.6, snow: true }), t("krummholz", 12, 0.4, [1, 2.6], { patch: [40, 0.3], snow: true, steep: 0.8 })],
+  "Moss and sedge tundra": [l("lichen-boulder", 30, 0.4, [0.9, 2.2])],
+  "Lichen tundra": [l("lichen-boulder", 22, 0.5, [0.9, 2.4]), t("krummholz", 14, 0.3, [1, 2.2], { patch: [50, 0.2] })],
+  "Shrub tundra": [l("lichen-boulder", 32, 0.4, [0.9, 2.2]), t("krummholz", 12, 0.35, [1, 2.4], { patch: [45, 0.26] })],
+  "Frozen shore": [l("lichen-boulder", 26, 0.4, [0.9, 2])],
+  "Pine and lichen woodland": [l("lichen-boulder", 30, 0.42, [0.9, 2.2])],
+  "Larch ridge": [l("lichen-boulder", 34, 0.35, [0.9, 2.4]), t("krummholz", 12, 0.3, [1, 2.4], { patch: [50, 0.2], steep: 0.8 })],
+  "Treeline": [t("krummholz", 9, 0.5, [1, 2.6], { patch: [45, 0.45], steep: 0.8 }), l("lichen-boulder", 30, 0.35, [0.9, 2.4])],
+  "Alpine meadow": [l("lichen-boulder", 40, 0.3, [0.9, 2.2])],
+  "Scree slope": [l("lichen-boulder", 34, 0.3, [0.9, 2.4], { steep: 0.8 })],
   "Rocky desert": [t("saguaro", 26, 0.3, [3, 9]), t("organpipe", 46, 0.3, [2.6, 4.6]), PEAR(0.35), BARREL(0.3), ROCKS(0.22), ARCH(0.5)],
   "Gravel plain": [t("saguaro", 24, 0.42, [3, 9]), t("organpipe", 42, 0.32, [2.6, 4.6]), PEAR(0.3), BARREL(0.34)],
   "Slickrock canyons": [t("saguaro", 34, 0.24, [3, 8]), PEAR(0.3), BARREL(0.2), ROCKS(0.6), ARCH(0.75)],
@@ -113,12 +128,12 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             deep = sunk ? (nrm[j * 4 + 2] / 255) * wade : 0,
             up = steep(px, pz),
             ground = kinds[j * 2];
-          if ((sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || ground === KIND.SNOW || ground === KIND.PATH) continue;
+          if ((sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
             tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
           if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : 2.4 + 0.28 * tall)) continue;
-          const big = any.of === "hoodoo" || any.of === "arch";
+          const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
           (q.tall ? out.tall : out.low).push(px, h[j] - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall, id, Math.floor(6 * hash2(c * 31 + k, r, salt + 9)));
         }
       }
