@@ -212,8 +212,8 @@ function resize() {
   if (dev) dev.resize(dw, dh, w, h);
   else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4));
   dev.set(moment.look, floor);
-  // The last strokes, the finish and the steadying are laid on 1440 lines at most, and the last step draws that as large as the screen is: on a wall of 2160 nobody could tell
-  // the two apart, side by side and point by point.
+  // The last strokes, the finish and the steadying are laid on 1440 lines at most, and the last step draws that as large as the screen is: at 3840x2160, looked at
+  // side by side and unscaled, the two could not be told apart (2026-12-23).
   const k2 = Math.min(1, laid / Math.min(w, h)),
     [lw, lh] = [Math.round(w * k2), Math.round(h * k2)];
   if (style) style.resize(lw, lh);
