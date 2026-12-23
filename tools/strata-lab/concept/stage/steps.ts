@@ -148,7 +148,8 @@ export function acted(given: Act, quick = 0.17) {
       while (i > 0 && l[i].on > t) i--;
       if (t <= l[i].off || i === l.length - 1) return { at: own(P[i], t), down: 1 };
       const [t0, t1] = [l[i].off, l[i + 1].on], h = t1 - t0, [p0, p1, v0, v1] = [own(P[i], t0), own(P[i + 1], t1), rate(P[i], t0), rate(P[i + 1], t1)],
-        via = l[i + 1].via?.map(([u, x, up]): [number, number, number, number] => [t0 + u * h, L.at[0] + x, up, L.z * (k % 2 ? -1 : 1) * 0.85]) ?? [[t0 + 0.46 * h, lerp(p0[0], p1[0], 0.52), Math.max(p0[1], p1[1]) + (a.lift ?? [0.075, 0.1])[k < 2 ? 0 : 1], lerp(p0[2], p1[2], 0.5)]],
+        via = l[i + 1].via?.map(([u, x, up]): [number, number, number, number] => [t0 + u * h, L.at[0] + x, up, L.z * (k % 2 ? -1 : 1) * 0.85]) ?? [[t0 + 0.46 * h, lerp(p0[0], p1[0], 0.52), Math.max(p0[1], p1[1]) + (a.lift ?? [0.075, 0.1])[k < 2 ? 0 : 1] * (h > 0.9 ? 2.1 : 1), // (a foot that stays off the ground so long is held up)
+          lerp(p0[2], p1[2], 0.5)]],
         along = (e: 0 | 1 | 2) => through([[t0, p0[e], v0[e]], ...via.map((q): Knot => [q[0], q[e + 1]]), [t1, p1[e], v1[e]]])(t), soft = Math.min(0.13, h * 0.45);
       return { at: [along(0), along(1), along(2)], down: Math.max(1 - (t - t0) / soft, 1 - (t1 - t) / soft, 0) };
     };

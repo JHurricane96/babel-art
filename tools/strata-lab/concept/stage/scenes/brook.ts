@@ -122,7 +122,7 @@ const fishAt = (i: number, t: number): Now => {
 };
 const HITS: Hit[] = [...FISHES.flatMap((l): Hit[] => { const end = l.T2 ? ([l.to[0] + l.v2[0] * l.T2, 0, l.to[2] + l.v2[2] * l.T2] as V3) : l.to, h = l.kind === "roll" ? 0.35 : 0.62; return [{ at: [l.from[0], 0, l.from[2]], t: l.t, go: [l.v[0] * 0.4, l.v[2] * 0.4], hard: h }, { at: [end[0], end[1] > 0.5 ? UP : 0, end[2]], t: l.t + l.all, go: [l.v[0] * 0.4, 0], hard: h + 0.12 }, ...(l.T2 ? [{ at: l.to, t: l.t + l.T, go: [0.5 * l.way, 1.6] as [number, number], hard: 0.4 }] : [])]; }),
   // the fox comes down with all its weight on its fore feet, then its hind feet at the edge; and the paw it shakes
-  ...[0, 0.03].map((d, i): Hit => { const [x, z] = FOX_WAY.at(1.72 + 0.1 * i), [gx, gz] = FOX_WAY.go(1.72); return { at: [x - gz * 0.08 * (i ? -1 : 1), 0, z + gx * 0.08 * (i ? -1 : 1)], t: POUNCE + FLY + d, go: [1.6, 0.2], hard: 1 }; }), ...[1.75, 1.88, 2.0, 2.12, 2.25].map((d): Hit => { const [x, z] = FOX_WAY.at(1.75); return { at: [x, 0.16, z], t: POUNCE + FLY + d, go: [1.1, 0.5], hard: 0.22 }; })];
+  ...[0, 0.03].map((d, i): Hit => { const [x, z] = FOX_WAY.at(1.72 + 0.1 * i), [gx, gz] = FOX_WAY.go(1.72); return { at: [x - gz * 0.08 * (i ? -1 : 1), 0, z + gx * 0.08 * (i ? -1 : 1)], t: POUNCE + FLY + d, go: [1.6, 0.2], hard: 1 }; }), ...[1.82, 2.2].map((d): Hit => { const [x, z] = FOX_WAY.at(1.75); return { at: [x, 0.16, z], t: POUNCE + FLY + d, go: [1.1, 0.5], hard: 0.16 }; })];
 
 const SUN = { az: 122, el: 40 };
 /** It looks at the rabbits first, and then goes with the fox. */
@@ -136,6 +136,7 @@ const TURF = hex("#64803c"), SHADE = hex("#3f5a34"), EARTH = hex("#6b5a42"), LIT
 const bells = (x: number, z: number) => smooth(0.5, 0.64, n01(x / 5.5, z / 4.2, 41)) * smooth(0.7, 1.7, Math.abs(x - mid(z)) - half(z));
 
 /** Where animals stand long enough to be looked at: less grass there. */
+const FOX_STANDS = [-4, -3, -2, -1, 0].map((u) => { const p = FOX_ACT.root(u).p; return [p[0], p[2]] as [number, number]; });
 const SPOTS: [number, number][] = [...RABBITS.flatMap((q) => [0.2, 4, 7.5].map((t) => { const p = q.root(t).p; return [p[0], p[2]] as [number, number]; })), ...[-4, -2, 0].map((u) => { const p = FOX_ACT.root(u).p; return [p[0], p[2]] as [number, number]; })];
 /** The ways they go: nothing grows in them. */
 const CLEAR: [number, number][] = [...RABBITS.flatMap((q) => Array.from({ length: 24 }, (_, i) => q.root(SEE + (i / 23) * (q.to - SEE)).p)), ...DEER.flatMap((d) => Array.from({ length: 40 }, (_, i) => d.a.root(-0.5 + (i / 39) * (d.end + 0.5)).p)), ...Array.from({ length: 30 }, (_, i) => FOX_ACT.root(-7.6 + (i / 29) * 8.4).p)].map((p) => [p[0], p[2]]);
@@ -185,7 +186,7 @@ const scene: Stage = {
       const d = Math.abs(x - mid(z)) - half(z);
       let c = mix(TURF, SHADE, smooth(0.42, 0.72, n01(x / 6, z / 6, 21)));
       c = mix(c, LITTER, 0.7 * smooth(0.56, 0.76, n01(x / 4, z / 4, 22)));
-      c = mix(c, mix(hex("#5c64a8"), SHADE, 0.45), 0.75 * bells(x, z));
+      c = mix(c, mix(hex("#5c64a8"), SHADE, 0.45), 0.75 * bells(x, z) * smooth(0.7, 1.5, Math.min(...FOX_STANDS.map(([a, b]) => Math.hypot(a - x, b - z)))));
       c = mix(c, hex("#5a7a3a"), 0.8 * smooth(0.6, 1.2, sl) * smooth(2, 0.4, d));
       return mix(c, mix(EARTH, hex("#8a8672"), smooth(0.4, 0.7, n01(x / 0.8, z / 0.8, 24))), smooth(0.35, -0.1, d) + 0 * h);
     } },
