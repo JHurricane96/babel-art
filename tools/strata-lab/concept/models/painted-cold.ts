@@ -49,7 +49,7 @@ interface Skin {
   on?: (f: Face, b: Block, shut: boolean) => void;
 }
 /** Blocks drawn at a level: near by their edges are worn and their faces in pieces; farther off they are as they broke. */
-function drawn(m: Mesh, blocks: Block[], detail: number, h: number, ph: number, S: Skin) {
+export function drawn(m: Mesh, blocks: Block[], detail: number, h: number, ph: number, S: Skin) {
   const floor: [V3, number] = [[0, -1, 0], 0.1 * h];
   // (far off, with its edges left sharp, a worn block would be bigger than it is near by)
   const back = S.round && !detail ? 0.08 : 0;
