@@ -11,6 +11,7 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | `machine/` | what runs on the machine: `startup.sh` at every start, `runner.mjs` for the work, `probe.mjs` to try the graphics card |
 | `jobs/` | the work it is asked to do; only on the branches it watches |
 | `branches.txt` | the branches it watches besides its own |
+| `warm.mjs` | without any machine: a browser in the session's own container that stays open and draws with Mesa, for stills (below) |
 | `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
 
 ## Setting it up
@@ -49,6 +50,24 @@ where it finds one. The key, the storage and what is in it stay; the machine's o
 ```sh
 gcloud compute instances delete strata-render --zone=THE-ZONE --quiet
 ```
+
+## Without a card: a browser that stays open
+
+Most of the wait for a still is making the shaders ready, not drawing. `warm.mjs` keeps one browser open between runs and draws
+with Mesa's software renderer, which keeps them; SwiftShader does not. One moment of a painted stage scene at 960x540 with
+`at.mjs`, start to finish (4 processors, 2026-12-23, one run each):
+
+| | today | `warm()`, the first time | after that |
+| --- | --- | --- | --- |
+| coast | 33 s | 20 s (after another scene) | 15 s |
+| brook | 47 s | 46 s | 28 s |
+| mist | 28 s | 30 s | 15 s (with its `offPath` made quicker; making the scene takes 4 s instead of 10) |
+
+- The time follows the points drawn, hardly the picture's size: mist takes 2.9 s a frame at 320x180, 4.4 at 1920x1080, 6.1 at that
+  size drawn at twice it. One picture gains little from more than two to four processors.
+- Films split over browsers instead: 4 browsers with a processor each (`LP_NUM_THREADS=1`) give a frame every 4.4 s, one with all four every 6.1 s.
+- What GLSL leaves undefined comes out otherwise here than on a card: a division by zero loses the whole point (the gannets of
+  coast were gone). Look at a new scene once with SwiftShader too, or on a card.
 
 ## Which cards are really free
 
