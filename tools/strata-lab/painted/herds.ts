@@ -324,7 +324,8 @@ export class Herds {
             z = w.z + Math.cos(a) * d,
             // (on ground that stands up from what lies behind it, so that they are seen against the view)
             up = this.g.height(x, z),
-            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
+            // (and all of them in the picture: not under its lower edge, where the land falls away before us)
+            v = !this.free(x, z) || !this.free(x + 2, z + 1) || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
           if (v > most) (most = v), (best = [x, z, side]);
         }
         if (best)
