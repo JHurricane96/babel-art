@@ -28,13 +28,13 @@ To leave something out no commit has to be undone: its switch is set to off for 
 
 ## Faster (three pull requests by the speed session, read and merged into the branch)
 
-Measured on the L4 at 3840x2160, walking at 6x. Another card gives other numbers.
+Measured on the L4 at 3840x2160, walking 25 s at 6x, always from the same place (20261223, place 4). Another card gives other numbers.
 
-| | before the night | with everything new in |
-| --- | --- | --- |
-| half the frames | 9.5 ms | 11.5 ms |
-| the longest | 18.8 ms; 38 to 43 when new land came in | 26.8 ms |
-| the card's own work | 7.9 ms | 4.5 ms |
+| | before the night | everything new, before the speed work | now |
+| --- | --- | --- | --- |
+| half the frames take | 9.5 ms | 12.8 ms | 8.9 ms |
+| the card's part of that | 7.9 ms | 7.9 ms | 4.1 ms |
+| the longest frame | 43 ms, when new land comes in | 43 ms | 32 ms |
 
 - On a wall the scene is drawn as large as the brushwork (1920 across). Side by side at full size I cannot tell it from the old way.
 - New land comes in without the long frame, and shrubs no longer vanish for a frame when the origin moves.
@@ -45,4 +45,4 @@ Measured on the L4 at 3840x2160, walking at 6x. Another card gives other numbers
 
 - No herd, village or bridge has been seen on a phone or on the laptop yet, only on the L4 and in software.
 - Large bare slopes with no strokes in them, an echo of the skyline over far ridges, and the rest in [BUGS.md](../tools/strata-lab/vista/BUGS.md) ("The painted page").
-- The look of the artist's new models (45 or so) and of the clouds is not passed by the owner.
+- The look of the artist's new models, and of the sea of cloud, is not passed by the owner.
