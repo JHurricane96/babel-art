@@ -14,6 +14,6 @@ up and runs off its wings; it passes 45 m from us at 11 s; the grass lies down; 
 
 **How often.** The cloud: many clear mornings in high country. The hills: a country of their own, some days long. The rays: every few days there, always going the same way.
 
-**Weak:** the cloud is one surface: nothing goes into it softly; the rays' undersides are plain.
+**Mended:** where the cloud ran over the pass it started over in full sight every 2.5 s (its two copies faded the wrong way round); `pops.py` looks for such things. **Weak:** the cloud is one surface: nothing goes into it softly; the rays' undersides are plain.
 
 **What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 150 frames a second at 1920x1080, 101 at 2560x1440, 55 on four screens. The sea of cloud (`cloudsea.ts`) is 2.9 ms of the 18 on four screens.

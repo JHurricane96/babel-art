@@ -52,9 +52,9 @@ Ask nothing before you start; show, then ask. In the lead's order, the owner's w
 3. **Night:** made twice (`scenes/night-lake.ts`: a herd of northern light, and fireflies), with the owner.
 4. **Everyday wildlife**, the owner's wish ("with rabbits, squirrels, etc. A bunch of wildlife basically. Can also add fish"): made twice, `scenes/canyon.ts` (goats, vultures, lizards) and
    `scenes/brook.ts` (rabbits, squirrel, deer, fish, a fox). The canyon was made anew after the owner's word (no snaps, trails by speed, lizards that read), "a lot better"; the brook then made again the same way, with the owner. The night fire's embers, which "flicker oddly", were made anew
-   (`night.ts`), not yet seen by them.
+   (`night.ts`): "look good now, embers are much better".
 5. **Four new places**, made in one night for the owner to look at: `scenes/mist.ts` (a walking giant in a flooded wood), `scenes/coast.ts` (cliffs, diving birds, a whale), `scenes/aloft.ts` (loose hills over
-   cloud, great rays), `scenes/pass.ts` (snow, a file of beasts, an avalanche). Not yet seen by them.
+   cloud, great rays), `scenes/pass.ts` (snow, a file of beasts, an avalanche). Seen, mostly liked; what they asked for is in `docs/strata-concept-art.md`.
 6. Then jungle, ruins, and the village and the street again in the painted style, moving.
 
 ## With every film, a recipe
@@ -76,7 +76,7 @@ any day's world.
    things went.
 6. **Colour goes orange** under a warm sun: choose coats and grass duller and greener than looks right.
 7. **Paint wants masses.** Single leaves turn to specks; pads and clumps of foliage (`kit.ts`, `KINDS`) paint well.
-8. **Check the film:** `jumps.py` (nothing may stand out but lightning), then crops of every moving thing over six frames.
+8. **Check the film:** `jumps.py` (nothing may stand out but lightning) and `pops.py` (no patch may change all at once: it names when and where), then crops of every moving thing over six frames.
 9. **Send one film at a time** with a one-line caption, by the file tool, not as an artifact.
 
 ## The drawing machine

@@ -355,7 +355,7 @@ and place jumped with noise. Sent again, not yet judged.
 
 ## Four new places (2026-12-23)
 
-The owner, for the night: "make a bunch of films for concept art so I can review when I wake up ... these films need to be very high quality." Four, each with its own light, each with one great thing in it. Not yet judged.
+The owner, for the night: "make a bunch of films for concept art so I can review when I wake up ... these films need to be very high quality." Four, each with its own light, each with one great thing in it.
 
 | film | what it shows | light | weak |
 | --- | --- | --- | --- |
@@ -367,7 +367,12 @@ The owner, for the night: "make a bunch of films for concept art so I can review
 **What they would need of the land** (`recipes/four-places.ts` counts, over 40 km of walk on three days): the cloud sea and the white wall can be had on most days; the giant and the coast never, as the day's
 walk keeps away from lakes and the sea. The night lake's count was wrong until now: it had taken rivers for lakes.
 
-**Learned:** thrown snow and white water want to be made of hundreds of round heaps, small near us; one displaced surface turns to ice, spikes to a dandelion.
+**The owner** (2026-12-23): "walker looks fine"; "loose hills is a great setting. The clouds seem to discontinuosly pop though"; "in the sea one there's probably too many birds. When birds dive it looks like they're dying. The
+whale seems a bit flat, I think making it more 'painting'like would help"; "white wall is a bit plain. Suggest ways to make it more interesting, though I'm also fine as it is." The two night films "look good now, embers are much better".
+Mended the same day: the clouds, the birds (240 down to 49, and those that dive come up again and fly off), the whale. All seven drawn again without the pale line in the sky along edges (`looks.ts`, `clear`).
+
+**Learned:** `jumps.py` looks at the whole picture and passed a film whose clouds jumped every 2.5 s; `pops.py` looks at every corner by itself. An animal that only falls looks dead: what makes it alive is what it does before and after.
+Thrown snow and white water want to be made of hundreds of round heaps, small near us; one displaced surface turns to ice, spikes to a dandelion.
 
 ## Everyday wildlife: a dry canyon and a brook (2026-12-22)
 
@@ -391,7 +396,8 @@ Now each landing and each push is planned as a force (`steps.ts`, `bear`), and h
 
 **The owner on the brook** (2026-12-23): "I was expecting fish swimming in the river. The jumping animation looks a bit strange, and the frequency of jumps is also a bit weird. Fish also seems a bit too
 big. Fox jumping needs to be more fluid and graceful." Made anew: a shoal that swims (`trout.ts`) in water one sees into, two leaps in place of eleven, smaller fish, and a fox whose leap is one line from the
-gather to the landing (`steps.ts`: `gather`, `alight`, the shape of its body in the air). Sent, not yet judged.
+gather to the landing (`steps.ts`: `gather`, `alight`, the shape of its body in the air). The owner: "much better, though I think the fox fluiditity can be improved, and the pounce seems a bit forced: it seems like a big action to cover a small distance." It was: 1.3 m up to go 2 m on, and
+stopped dead. Now a dart of 0.42 s, 1.8 m on and no higher than it must; its hind feet swing in past the fore feet and what speed is left goes into a second jab (`steps.ts`: `deep`, `past`).
 
 New for them: `wild.ts`, eight animals. Learned: a dark animal against light leaves reads, one lit like the leaves does not; and one alarm that all of them answer,
 each a little later than the last, makes a picture out of many small things. [The canyon's recipe](../tools/strata-lab/concept/stage/recipes/dry-canyon.md) and

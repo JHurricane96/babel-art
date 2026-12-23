@@ -23,7 +23,7 @@ The fall is counted from the water's level: the land has slopes there, not a ste
 | A hind and her fawn graze, look up in turn, and go off in leaps of 4 to 5 m, the fawn a little later | a slope with light behind it: they are seen dark against it | most woods |
 | A shoal goes round the pool side-on to us, swimming (`trout.ts`), seen through the water (`water.clear`); it scatters when the fox comes down | a pool 0.5 m deep or more, clear water, pale gravel | every pool |
 | Now and then one of them leaps the step (twice in the film, 14 s apart) | a stream that drops | a few times an hour |
-| A fox trots in, stops with a paw up, stalks low, leaps on a fish with both fore paws, misses, shakes its paw | a shallow edge of still water | once or twice a day |
+| A fox trots in, stops with a paw up, stalks low, darts on a fish, low and long, jabs once more where it stops, misses, shakes its paw | a shallow edge of still water | once or twice a day |
 | A small blue bird down the stream | a stream | once a stream |
 
 **The order is what makes it one thing:** quiet, the squirrel drawing the eye across; at 8.6 s the first rabbit sits up, before we see why; at 9.3 s they go; the fox alone; its leap at 15.7 s; nothing.
