@@ -68,7 +68,7 @@ function toward(from: THREE.ColorRepresentation, to: THREE.Color, k: number, gai
 type Mix = Record<"top" | "low" | "haze" | "sun" | "up" | "down", THREE.Color> & Omit<Clime, "top" | "low" | "haze" | "sun" | "up" | "down">;
 const HUES = ["top", "low", "haze", "sun", "up", "down"] as const,
   NUMS = ["clouds", "dense", "fall", "start", "sat", "con", "power", "wind"] as const;
-const ready = (o: Clime): Mix => ({ ...o, k: [...o.k], gain: [...o.gain], ...Object.fromEntries(HUES.map((h) => [h, new THREE.Color(o[h])])) }) as Mix;
+const ready = (o: Clime): Mix => ({ ...o, k: [...o.k], gain: [...o.gain], ...Object.fromEntries(HUES.map((h) => [h, new THREE.Color(o[h])])) }) as unknown as Mix;
 /** Where we are between countries: goes over to the one we walk in. */
 export class Air {
   now = ready(PLAIN);
