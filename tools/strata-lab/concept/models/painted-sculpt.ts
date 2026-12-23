@@ -1,0 +1,193 @@
+// Shapes that no block or tube will make, as a sculptor has them: lumps joined and worn into one another, hollows cut out of them.
+// What is solid is given as a field (how far a place is from the surface, less than 0 inside); `carve` draws its skin in flat strokes,
+// as fine as its triangles allow. The field also says how thick the thing is behind a place, and how shut in the place is.
+import { type Mesh, add, along, clamp, cross, dot, len, mix, mul, norm, smooth, sub, tone, type V3 } from "./mesh";
+import { h1 } from "./painted-kit";
+
+/** How far a place is from the surface (m, near enough): less than 0 inside. */
+export type Field = (p: V3) => number;
+
+/** Two lumps as one, run together over `k` metres; `wedge`: what both have (a lump cut by a plane), its edge worn over `k`. */
+export const join = (a: number, b: number, k: number) => Math.min(a, b) - (k > 0 ? (Math.max(k - Math.abs(a - b), 0) ** 2 / k) * 0.25 : 0),
+  wedge = (a: number, b: number, k: number) => -join(-a, -b, k),
+  /** An egg: its middle and half sizes. */
+  egg = (p: V3, c: V3, r: V3) => {
+    const q = sub(p, c),
+      a = len([q[0] / r[0], q[1] / r[1], q[2] / r[2]]),
+      b = len([q[0] / r[0] ** 2, q[1] / r[1] ** 2, q[2] / r[2] ** 2]);
+    return b < 1e-9 ? -Math.min(...r) : (a * (a - 1)) / b;
+  },
+  /** A bone: from `a` to `b`, `ra` thick there and `rb` here. */
+  bone = (p: V3, a: V3, b: V3, ra: number, rb: number) => {
+    const d = sub(b, a),
+      t = clamp(dot(sub(p, a), d) / Math.max(1e-9, dot(d, d)));
+    return len(sub(p, along(a, d, t))) - (ra + (rb - ra) * t);
+  },
+  /** A box with worn edges, turned by `f` (its own x, y and z), `r` its half sizes. */
+  crate = (p: V3, c: V3, r: V3, f: [V3, V3, V3], worn: number) => {
+    const q = sub(p, c),
+      d = f.map((x, i) => Math.abs(dot(q, x)) - r[i] + worn);
+    return Math.hypot(Math.max(d[0], 0), Math.max(d[1], 0), Math.max(d[2], 0)) + Math.min(Math.max(d[0], d[1], d[2]), 0) - worn;
+  };
+
+const at3 = (x: number, y: number, z: number, s: number) => {
+  let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177) + Math.imul(s, 1442695041)) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+};
+/** A soft wandering of a number through space, -1 to 1, over about a metre. */
+export function drift([x, y, z]: V3, s = 0): number {
+  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)],
+    e = (t: number) => t * t * (3 - 2 * t),
+    [u, v, w] = [e(x - i), e(y - j), e(z - k)];
+  let n = 0;
+  for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) n += at3(i + a, j + b, k + c, s) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w);
+  return 2 * n - 1;
+}
+/** Hollows side by side with ridges between them, as melting or blown sand leaves: 0 on a ridge, up to 1 in the middle of a hollow; about a metre each. */
+export function cups([x, y, z]: V3, s = 0): number {
+  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+  let one = 9,
+    two = 9;
+  for (let a = -1; a < 2; a++)
+    for (let b = -1; b < 2; b++)
+      for (let c = -1; c < 2; c++) {
+        const [X, Y, Z] = [i + a, j + b, k + c],
+          d = (X + at3(X, Y, Z, s) - x) ** 2 + (Y + at3(X, Y, Z, s + 1) - y) ** 2 + (Z + at3(X, Y, Z, s + 2) - z) ** 2;
+        if (d < one) (two = one), (one = d);
+        else if (d < two) two = d;
+      }
+  return clamp(Math.sqrt(two) - Math.sqrt(one));
+}
+
+/** How far a place is off a surface broken into flat faces, each tipped its own way, with steps between them: about -0.5 to 0.5; a face is about a metre across. */
+export function chips([x, y, z]: V3, s = 0): number {
+  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+  let best = 9,
+    out = 0;
+  for (let a = -1; a < 2; a++)
+    for (let b = -1; b < 2; b++)
+      for (let c = -1; c < 2; c++) {
+        const [X, Y, Z] = [i + a, j + b, k + c],
+          d: V3 = [x - X - at3(X, Y, Z, s), y - Y - at3(X, Y, Z, s + 1), z - Z - at3(X, Y, Z, s + 2)],
+          l = dot(d, d);
+        if (l < best) (best = l), (out = dot(d, norm([at3(X, Y, Z, s + 3) - 0.5, at3(X, Y, Z, s + 4) - 0.5, at3(X, Y, Z, s + 5) - 0.5])) + 0.35 * (at3(X, Y, Z, s + 6) - 0.5));
+      }
+  return out;
+}
+
+export interface Skin {
+  /** The colour at a place: which way it looks, how thick the thing is behind it (m, up to `through`), how open to the sky it is (0 to 1), which stroke. */
+  look: (p: V3, n: V3, thick: number, open: number, k: number) => V3;
+  /** How far in to look for its other side (m); 0 if nobody asks. */
+  through?: number;
+  /** 0: every stroke flat; 1: as smooth as the field. */
+  soft?: number;
+  /** How far strokes differ from one another in tone. */
+  play?: number;
+  /** The same thing without its small work: enough to ask how thick it is and how shut in, and much quicker. */
+  rough?: Field;
+  /** How wide the hollows are that count as shut in (m). */
+  shut?: number;
+  /** Which way a place looks, if not straight out. */
+  lean?: (p: V3, n: V3, thick: number) => V3;
+}
+/** Draws the skin of `f` between two corners in at most `most` triangles. What the corners cut off is left open: it is under the ground. */
+export function carve(m: Mesh, f: Field, lo: V3, hi: V3, most: number, S: Skin) {
+  const size = sub(hi, lo);
+  let h = Math.cbrt((size[0] * size[1] * size[2]) / 24000),
+    N: number[] = [],
+    v = new Float32Array(0),
+    first: { v: Float32Array; N: number[]; h: number } | undefined;
+  const at = (i: number, j: number, k: number) => (i * (N[1] + 1) + j) * (N[2] + 1) + k,
+    fill = () => {
+      N = size.map((s) => Math.max(2, Math.ceil(s / h)));
+      v = new Float32Array((N[0] + 1) * (N[1] + 1) * (N[2] + 1));
+      // (far from its skin what the first, coarse look found is good enough)
+      const q = first && first.h / h,
+        near = (a: number, e: number) => Math.min(first!.N[e], Math.round(a / q!));
+      for (let i = 0; i <= N[0]; i++) for (let j = 0; j <= N[1]; j++) for (let k = 0; k <= N[2]; k++) {
+        const was = first ? first.v[(near(i, 0) * (first.N[1] + 1) + near(j, 1)) * (first.N[2] + 1) + near(k, 2)] : 0;
+        v[at(i, j, k)] = first && Math.abs(was) > 2.4 * first.h ? was : f([lo[0] + i * h, lo[1] + j * h, lo[2] + k * h]);
+      }
+      first ??= { v, N, h };
+      let n = 0;
+      for (let i = 1; i < N[0]; i++) for (let j = 1; j < N[1]; j++) for (let k = 1; k < N[2]; k++) {
+        const a = v[at(i, j, k)] < 0;
+        n += +(a !== v[at(i + 1, j, k)] < 0) + +(a !== v[at(i, j + 1, k)] < 0) + +(a !== v[at(i, j, k + 1)] < 0);
+      }
+      return n * 2;
+    };
+  // as fine as it may be: how many it takes goes with the square of how fine
+  for (let t = 0, n = fill(); t < 5 && (n > most || (n < 0.8 * most && t < 3)); t++) (h *= Math.sqrt(n / (0.95 * most))), (n = fill());
+  const g = S.rough ?? f,
+    slope = (p: V3, e: number, d: number): V3 => norm([f([p[0] + e, p[1], p[2]]) - d, f([p[0], p[1] + e, p[2]]) - d, f([p[0], p[1], p[2] + e]) - d]),
+    made = new Map<number, { p: V3; n: V3; thick: number; open: number }>(),
+    /** The one point that a cell of the grid has on the skin. */
+    point = (i: number, j: number, k: number) => {
+      const key = at(i, j, k),
+        was = made.get(key);
+      if (was) return was;
+      let p: V3 = [0, 0, 0],
+        c = 0;
+      const corner = (q: number): [V3, number] => {
+        const [a, b, d] = [q & 1, (q >> 1) & 1, q >> 2];
+        return [[a, b, d], v[at(i + a, j + b, k + d)]];
+      };
+      for (let q = 0; q < 8; q++) for (const e of [1, 2, 4]) {
+        if (q & e) continue;
+        const [A, x] = corner(q),
+          [B, y] = corner(q | e);
+        if (x < 0 !== y < 0) (p = add(p, mix(A, B, x / (x - y)))), c++;
+      }
+      p = [lo[0] + (i + p[0] / c) * h, lo[1] + (j + p[1] / c) * h, lo[2] + (k + p[2] / c) * h];
+      // (on to the surface itself, which gives its edges back)
+      for (let t = 0; t < 2; t++) {
+        const d = f(p);
+        if (Math.abs(d) > 0.02 * h) p = along(p, slope(p, h * 0.2, d), -clamp(d, -0.45 * h, 0.45 * h));
+      }
+      const n = slope(p, h * 0.3, f(p)),
+        w = S.shut ?? 1.4;
+      let open = 1,
+        thick = S.through ?? 0;
+      for (const [t, k] of [[0.18, 0.3], [0.45, 0.3], [1, 0.4]]) open -= (k * Math.max(0, w * t - g(along(p, n, w * t)))) / (w * t);
+      if (S.through) for (let t = 1; t <= 6; t++) if (g(along(p, n, (-S.through * t) / 6)) > 0) {
+        thick = (S.through * (t - 0.5)) / 6;
+        break;
+      }
+      const o = { p, n, thick, open: clamp(open) };
+      made.set(key, o);
+      return o;
+    },
+    soft = S.soft ?? 0.4,
+    play = S.play ?? 0.1;
+  for (let i = 1; i < N[0]; i++) for (let j = 1; j < N[1]; j++) for (let k = 1; k < N[2]; k++) {
+    const a = v[at(i, j, k)] < 0;
+    for (const [e, b] of [[0, v[at(i + 1, j, k)]], [1, v[at(i, j + 1, k)]], [2, v[at(i, j, k + 1)]]]) {
+      if (a === b < 0) continue;
+      const q = e === 0 ? [point(i, j - 1, k - 1), point(i, j, k - 1), point(i, j, k), point(i, j - 1, k)] : e === 1 ? [point(i - 1, j, k - 1), point(i, j, k - 1), point(i, j, k), point(i - 1, j, k)] : [point(i - 1, j - 1, k), point(i, j - 1, k), point(i, j, k), point(i - 1, j, k)],
+        out = q.reduce((s, x) => add(s, x.n), [0, 0, 0] as V3);
+      let n = cross(sub(q[2].p, q[0].p), sub(q[3].p, q[1].p));
+      if (len(n) < 1e-10) continue;
+      n = norm(dot(n, out) < 0 ? mul(n, -1) : n);
+      const id = i * 7.3 + j * 3.1 + k * 5.7 + e * 1.9,
+        own = 1 + play * (h1(id) - 0.5),
+        V = q.map((x) => {
+          const d = norm(mix(n, x.n, soft));
+          return m.v(x.p, tone(S.look(x.p, x.n, x.thick, x.open, id), own), S.lean ? S.lean(x.p, d, x.thick) : d, 0, 0.5 + 0.5 * x.open);
+        });
+      m.quad(V[0], V[1], V[2], V[3]);
+    }
+  }
+}
+/** The first place where a line from `p` along `d` goes into it, or nothing within `far` metres. */
+export function meet(f: Field, p: V3, d: V3, far: number): V3 | undefined {
+  for (let t = 0; t < far; ) {
+    const q = along(p, d, t),
+      s = f(q);
+    if (s < 0.01) return q;
+    t += Math.max(0.03, 0.7 * s);
+  }
+  return undefined;
+}
+export { smooth };
