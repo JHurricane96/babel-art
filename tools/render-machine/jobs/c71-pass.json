@@ -1,0 +1,1 @@
+{"run":["tools/strata-lab/concept/stage/lives.mjs","pass","pass!0","pass","pass!0","mist","--","--looks=paint","--smear=1","--deform=0.85","--ms=1500"],"minutes":10,"env":{"VISTA_GL":"egl"}}
