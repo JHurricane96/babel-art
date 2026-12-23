@@ -828,6 +828,102 @@ try {
     }, [Number(opt("frames", 1500)), pace]);
     tell(!r.said.length && (!args.includes("--lite") || r.kinds > 0), `${r.km.toFixed(1)} km walked, every frame: no kind of tree or low thing is gone, or there twice, while the wood is chosen anew; up to ${r.kinds} kinds as pictures, ${r.taken} had theirs taken on the way, at most ${r.most} in a frame${r.said.length ? `: BAD ${r.said.length} times, ${r.said.slice(0, 5).join("; ")}` : ""} (${since()})`);
   }
+  if (what.includes("nearing")) {
+    // walk up to single bushes and stones and draw each at every distance, as large as it is there: a row for each (--at=km,km --many=5 --out=PATH)
+    const r = await page.evaluate(async ([ats, many, low]) => {
+      const P = painted, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 0)), D = [150, 110, 80, 62, 50, 42, 34, 28, 22, 17, 13], S = 150, s = document.createElement("canvas"), g = s.getContext("2d"), said = [];
+      s.width = D.length * S; s.height = ats.length * many * S; g.fillStyle = "#000"; g.fillRect(0, 0, s.width, s.height); g.font = "13px sans-serif";
+      let row = 0;
+      for (const km of ats) {
+        await P.stand(km * 1000);
+        for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
+        P.lean.on = false; P.rise.on = false; P.walk(true, 6);
+        const W = low ? P.low() : P.wood(), n = W.told.length / (W.T.length / 6), w0 = P.where(), pick = [];
+        // things that stand 4 to 14 m beside the way, 160 to 190 m on
+        const way = [];
+        for (let a = 155; a < 200; a += 3) way.push(P.walker().at(w0.along + a));
+        for (let q = 0; q < W.T.length / 6; q++) { const x = W.T[q * 6], z = W.T[q * 6 + 2]; if (Math.hypot(x - w0.x, z - w0.z) > 260) continue; const d = Math.min(...way.map(([a, b]) => Math.hypot(a - x, b - z))); if (d > 4 && d < 16 && !pick.some((p) => W.T[p * 6 + 4] === W.T[q * 6 + 4] && pick.filter((o) => W.T[o * 6 + 4] === W.T[q * 6 + 4]).length > 1)) pick.push(q); if (pick.length >= many) break; }
+        const at = pick.map((q) => [W.T[q * 6], W.T[q * 6 + 1], W.T[q * 6 + 2], W.told[q * n], W.T[q * 6 + 4]]), next = at.map(() => 0);
+        for (let i = 0; i < 12000 && next.some((k) => k < D.length); i++) {
+          P.step(1 / 30); while (P.busy()) { P.step(0); await rest(); }
+          P.pose(1 / 30);
+          const w = P.where();
+          let drawn = false;
+          at.forEach(([x, y, z, h, kind], j) => {
+            const d = Math.hypot(x - w.x, z - w.z), k = next[j];
+            if (k >= D.length || d > D[k]) return;
+            while (next[j] < D.length && d <= D[next[j]]) next[j]++;
+            const col = next[j] - 1;
+            if (!drawn) { for (let q = 0; q < 2; q++) P.draw(1 / 60); drawn = true; }
+            const cam = P.parts.cam, o = P.origin(), v = cam.position.clone().set(x - o.x, y + h / 2, -(z - o.z)).project(cam), px = (v.x * 0.5 + 0.5) * c.width, py = (0.5 - v.y * 0.5) * c.height, size = Math.max(16, (h * 2.6 * c.height) / (2 * d * Math.tan((cam.fov * Math.PI) / 360)));
+            if (v.z < 1 && Math.abs(v.x) < 1.1) g.drawImage(c, px - size / 2, py - size / 2, size, size, col * S, (row + j) * S, S - 2, S - 2);
+            g.fillStyle = "#fff"; g.fillText(`${kind} ${h.toFixed(1)} m, at ${d.toFixed(0)}`, col * S + 4, (row + j) * S + 13);
+          });
+          if (i % 40 === 0) await rest();
+        }
+        P.walk(false); P.lean.on = P.rise.on = true;
+        row += many;
+      }
+      return s.toDataURL("image/jpeg", 0.9);
+    }, [opt("at", "16.9,24.7").split(",").map(Number), Number(opt("many", 5)), !args.includes("--trees")]);
+    writeFileSync(opt("out", "nearing.jpg"), Buffer.from(r.split(",")[1], "base64"));
+    console.log("nearing", since());
+  }
+  if (what.includes("stays")) {
+    // every tree, bush and stone in the picture, followed frame by frame: none may go while we come nearer, or be there all at once (--fps=17 --paces=1,6,30 --s=20 --at=km,km)
+    let bad = 0;
+    for (const p of opt("paces", "1,6,30").split(",").map(Number)) {
+      const r = await page.evaluate(async ([pace, fps, secs, at]) => {
+        const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a || 1e-9))); return t * t * (3 - 2 * t); }, out = { frames: 0, followed: 0, gone: {}, came: {}, ways: [], km: 0 };
+        for (const km of at.length ? at : [undefined]) {
+          if (km !== undefined) await P.stand(km * 1000);
+          for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
+          P.quiet(true); P.walk(true, pace);
+          const from = P.where().day, was = [new Map(), new Map()], names = ["tree", "low"];
+          for (let i = 0; i < secs * fps; i++) {
+            P.step(1 / fps); P.pose(1 / fps); P.draw(1 / fps); out.frames++;
+            const w = P.where(), half = P.half ? P.half() : 0.6, fx = Math.sin(w.yaw), fz = Math.cos(w.yaw), tan = Math.tan(Math.min(1.3, half * 0.97));
+            [P.wood(), P.low()].forEach((W, wi) => {
+              const lists = new Map(), T = W.T, told = W.told, n = told.length / (T.length / 6);
+              for (const k of W.kinds.values()) k.meshes.forEach((m, lod) => { if (m) { const b = m.band; for (const q of m.list) { let l = lists.get(q); if (!l) lists.set(q, (l = [])); l.push(b); } } });
+              const now = new Map(), far = W.reach[2] * (wi ? 0.7 : 0.16); // (trees further off are hidden and shown again by hills)
+              const c0 = Math.floor((w.x - far) / 64);
+              for (const [key, list] of W.tiles) for (const q of list) {
+                const dx = T[q * 6] - w.x, dz = T[q * 6 + 2] - w.z;
+                if (Math.abs(dx) > far || Math.abs(dz) > far) continue;
+                const d = Math.hypot(dx, dz), f = dx * fx + dz * fz;
+                if (d > far || f < 6 || Math.abs(dx * fz - dz * fx) > f * tan || !W.kinds.has(told[q * n + 8])) continue;
+                const j = told[q * n + 4]; let shown = 0;
+                for (const b of lists.get(q) ?? []) shown += ss(b.x, b.y, d / j) * (1 - ss(b.z, b.w, d / (b.w > 1400 ? 1 : j)));
+                const id = `${Math.round(T[q * 6] * 4)} ${Math.round(T[q * 6 + 2] * 4)} ${T[q * 6 + 4]}`, h = was[wi].get(id), high = told[q * n] / d * 480;
+                // (how many points of 540 it is high; and for how many frames it has been in the picture)
+                now.set(id, [shown, d, (h?.[2] ?? 0) + 1, high]);
+                if (high < 5) continue;
+                out.followed++;
+                const say = (to) => { const g = Math.min(4, Math.floor(d / 20)) * 20; (to[`${names[wi]} at ${g}${g === 80 ? " m on" : `-${g + 20} m`}`] ??= [0, 0])[0]++; to[`${names[wi]} at ${g}${g === 80 ? " m on" : `-${g + 20} m`}`][1] = Math.max(to[`${names[wi]} at ${g}${g === 80 ? " m on" : `-${g + 20} m`}`][1], Math.round(high)); };
+                if (h && h[2] > 3 && h[0] > 0.8 && shown < 0.45) say(out.gone), out.ways.length < 6 && out.ways.push(`${(w.day / 1000).toFixed(3)} km: ${names[wi]} ${T[q * 6 + 4]} gone at ${d.toFixed(0)} m (${h[0].toFixed(2)} to ${shown.toFixed(2)}), in ${(lists.get(q) ?? []).length} lists`);
+                if (h && h[2] > 3 && h[0] < 0.2 && shown > 0.7) say(out.came);
+              }
+              // (what was in the picture and is not in the land any more)
+              for (const [id, h] of was[wi]) if (!now.has(id) && h[0] > 0.8 && h[2] > 3 && h[3] > 5) {
+                const [x, z] = id.split(" ").map(Number), dx = x / 4 - w.x, dz = z / 4 - w.z, d = Math.hypot(dx, dz), f = dx * fx + dz * fz;
+                if (d < far * 0.95 && f > 9 && Math.abs(dx * fz - dz * fx) < f * tan * 0.9) { const g = "taken out of the land"; (out.gone[g] ??= [0, 0])[0]++; out.gone[g][1] = Math.max(out.gone[g][1], Math.round(h[3])); if (out.ways.length < 12) out.ways.push(`${(w.day / 1000).toFixed(3)} km: ${names[wi]} ${id.split(" ")[2]} taken out of the land at ${d.toFixed(0)} m`); }
+              }
+              was[wi] = now;
+            });
+            if (i % 5 === 0 || P.busy()) await rest();
+          }
+          P.walk(false); P.quiet(false); out.km += (P.where().day - from) / 1000;
+        }
+        return out;
+      }, [p, Number(opt("fps", 17)), Number(opt("s", 20)), opt("at", "").split(",").filter(Boolean).map(Number)]);
+      const list = (o) => Object.entries(o).sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, h]]) => `${n} ${k} (the largest ${h} points high)`).join(", ") || "none", n = Object.values(r.gone).reduce((a, x) => a + x[0], 0), m = Object.values(r.came).reduce((a, x) => a + x[0], 0);
+      bad += n + m;
+      tell(!(n + m), `${p}x, ${r.km.toFixed(1)} km, ${r.frames} frames, ${opt("fps", 17)} a second: gone while in the picture: ${list(r.gone)}; there all at once: ${list(r.came)}`);
+      for (const t of r.ways) console.log(`     ${t}`);
+    }
+    console.log("stays", since());
+  }
   if (what.includes("triangles")) {
     // (grass has a count of its own: most of its blades are not up yet and touch no point, and leaving it out saved an Adreno 640 nothing)
     const budget = Number(opt("budget", args.includes("--lite") ? 800000 : 0)),

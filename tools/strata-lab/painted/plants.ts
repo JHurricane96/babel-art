@@ -11,6 +11,7 @@ import { Pass, lit } from "./air";
 import { Cards, type Pictures, type Slot } from "./cards";
 import { HEADED, LAND, READ, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
+import { wideOf } from "./lands";
 import { GUSTS, NEARBY } from "./gusts";
 import { AUTUMN, isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
@@ -51,6 +52,12 @@ const REACH: Reach = [72, 260, 1700],
   LOW_FLAT: Reach = [26, 42, 270],
   /** How far (m) low things throw sharp shadows then: by their middle version, all of them. (By the plainest, a round lump, a thorn bush laid a dark patch on the grass.) */
   LOW_CASTS = 60;
+/** How much further (or less far) than that a low thing is to be seen, by how tall it is (m): all were gone at one distance, a stone and a thicket, and came in there all at once
+ * as one went fast (the owner, 2026-12-23: they "pop in and out"). In the shader too. */
+const seenBy = (h: number) => Math.min(1.8, Math.max(0.5, 0.35 + 0.65 * h)),
+  SEEN_BY = "clamp(0.35 + 0.65 * stand.w, 0.5, 1.8)",
+  /** From which part of its way it begins to go. */
+  GOES = 0.7;
 /** A version goes over into the next between these parts of its reach. */
 const OVER = [0.92, 1.08];
 const SEEDS = 6;
@@ -62,7 +69,7 @@ const TILE = 64,
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
  * further (`turn.w`). The brushes close over the grain of it. */
 const TREE = {
-  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
+  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
     // As it goes further off a version becomes the next one, point by point (trees.ts, towards), and is just that when the next takes over: nothing is seen of it.
     // (change: from where to where, m, or never; how large the next one is drawn.)
     float becomes() { if (change.y <= 0.0) return 0.0; float t = clamp(log(max(distance(stand.xz, eyeAt.xz) / turn.w, 1.0) / change.x) / log(change.y / change.x), 0.0, 1.0); return mix(t, t * t * (3.0 - 2.0 * t), 0.4); }
@@ -74,7 +81,7 @@ const TREE = {
       float become = becomes(), calm = change.z < 0.0 ? 1.0 - become : 1.0; vec2 side = vec2(-blow.y, blow.x); vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing) + calm * side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
       float dip = calm * 0.06 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * c + id * 6.0) + 0.1 * v.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(c + id * 9.0));
       return o + more.x * mix(more.y, toCol.w, become) * calm * 0.011 * H * (0.3 + g) * vec3(sin(t * 3.9 + id * 40.0 + v.y * 1.1 + v.x), 0.7 * sin(t * 3.1 + id * 40.0 + v.z), sin(t * 4.4 + id * 80.0 + v.x * 0.9)); }`,
-  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w; vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, smoothstep(band.z, band.w, d / j)); }
+  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, smoothstep(band.z, band.w, d / j)); }
     vec3 v = vec3(turn.x * q.x + turn.y * q.z, q.y, -turn.y * q.x + turn.x * q.z) * stand.w; n = vec3(turn.x * nq.x + turn.y * nq.z, nq.y, -turn.y * nq.x + turn.x * nq.z);
     a = stand.xyz + v; p = bends > 0.5 ? a + leans(v, T) : a;`,
 };
@@ -271,8 +278,8 @@ export class Wood {
   /** From where to where (m) a version comes in, and goes out. */
   private bandOf(lod: number): [number, number, number, number] {
     const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]];
-    if (this.whole && lod) return [a * OVER[0], a * OVER[1], this.reach[2] * 0.84, this.reach[2] * 0.98];
-    return lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98];
+    if (this.whole && lod) return [a * OVER[0], a * OVER[1], this.reach[2] * GOES, this.reach[2] * 0.98];
+    return lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * (this.low ? GOES : 0.84), b * 0.98];
   }
   /** The kinds of tree that stand here. */
   static kindsIn(trees: Float32Array) {
@@ -299,7 +306,7 @@ export class Wood {
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
     const own: Kind["meshes"][number] = { mesh, g, band, change, count: 0, list: [], next: [] };
@@ -311,7 +318,7 @@ export class Wood {
     if (this.cards && this.low && lod === 1) {
       const h = new THREE.InstancedBufferGeometry(),
         c = new THREE.Mesh(h, NONE),
-        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
+        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { sized: { value: 0 }, bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
       for (const n of ["position", "normal", "color", "more", "to", "toNor", "toCol"]) if (g.getAttribute(n)) h.setAttribute(n, g.getAttribute(n));
       h.setIndex(g.index);
       h.instanceCount = 0;
@@ -446,6 +453,18 @@ export class Wood {
     this.again = true;
     this.job = undefined;
   }
+  /** All that stands within `r` m of a place in the world: where, how tall, how wide (m). */
+  standing = (x: number, z: number, r: number, f: (x: number, z: number, h: number, wide: number) => void) => {
+    for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++)
+      for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++)
+        for (const q of this.tiles.get(i * 4096 + j) ?? []) {
+          const a = this.T[q * 6],
+            b = this.T[q * 6 + 2],
+            wide = wideOf(this.T[q * 6 + 4]),
+            h = this.told[q * TOLD] / wide;
+          if (Math.abs(a - x) < r && Math.abs(b - z) < r && h > 0.2) f(a, b, h, Math.min(2.5, 0.3 * h * wide));
+        }
+  };
   private ox = 0;
   private oz = 0;
   /** All trees within `r` m, as the woods' far shadows need them: a few kinds at a time, which are given to be drawn. */
@@ -604,7 +623,9 @@ export class Wood {
       fz = Math.cos(cam.yaw),
       tan = Math.tan(Math.min(1.4, half + 0.2)),
       near: [number, number][] = [],
-      far2 = reach[2] ** 2,
+      // (as far as the largest is seen)
+      farthest = this.low ? reach[2] * 1.8 * 1.13 : reach[2],
+      far2 = farthest ** 2,
       // What throws a sharp shadow is what stands in the square the sun sees (Light.follow), however far off and wherever its shadow falls.
       // So: how far across it a thing stands, and how far up it. (`sx`, `sz`: toward the sun, over the ground.)
       sun = this.sun.clone(),
@@ -627,17 +648,18 @@ export class Wood {
         l = Math.abs(cx * fz - cz * fx);
       // in view? Behind a hill, with the tallest tree there is? Near enough for a shadow?
       const by = Math.hypot(cx, cz) < about,
-        shown = d > -90 && d < reach[2] + TILE && l < Math.max(0, d) * tan + 120 && !horizon?.hides(cx, cz, TILE * 0.71, this.high(key, list), 0.13);
+        shown = d > -90 && d < farthest + TILE && l < Math.max(0, d) * tan + 120 && !horizon?.hides(cx, cz, TILE * 0.71, this.high(key, list), 0.13);
       if (!shown && !by) continue;
       for (const q of list) {
         const ex = T[q * 6] - ox - cam.x,
           ez = T[q * 6 + 2] - oz - cam.z,
           e2 = ex * ex + ez * ez;
-        if (e2 > far2 || e2 < 6.25 || (this.low && e2 > 16900 && told[q * TOLD] < 0.5)) continue;
+        if (e2 > far2 || e2 < 6.25) continue;
         const e = Math.sqrt(e2),
           j = told[q * TOLD + 4],
+          size = this.low ? seenBy(told[q * TOLD]) : 1,
           k = this.kinds.get(told[q * TOLD + 8]);
-        if (!k) continue;
+        if (!k || (this.low && e > reach[2] * j * size + 8)) continue;
         if (this.leaves && e < 100) near.push([e, q * 6]);
         // in view, or near enough to be when we have gone on a little?
         const f = ex * fx + ez * fz,
@@ -649,7 +671,7 @@ export class Wood {
         if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
-          if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;
+          if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && !(this.whole && lod) && e > reach[lod] * j * OVER[1] + 8)) continue;
           const m: Kind["meshes"][number] | undefined = k.meshes[lod];
           if (!m) continue;
           if (seen) m.next.push(q), drawn[lod]++;
@@ -697,6 +719,8 @@ const FOOT = "0.42",
 const COLS = 512, // (texels to a row of the tufts' picture)
   /** A tile's tufts in so many shares, by how far off they are gone: the far tiles ask for the last shares only. */
   SHARES = 6;
+/** The map of how tall grass may be round us: so many metres a side, a point a metre. */
+const LEE = 256;
 /** So many places at once where the grass is kept short. */
 const MOWN = 16;
 export class Grass {
@@ -721,10 +745,39 @@ export class Grass {
     (this.place.m.uniforms.mown.value as THREE.Vector4[]).forEach((v, i) => (l[i] ? v.set(...l[i]) : v.set(0, 0, 1, 0)));
     this.again();
   }
+  /** What stands low round a place of the world, and how tall it is (Wood.standing). */
+  about?: (x: number, z: number, r: number, f: (x: number, z: number, h: number, wide: number) => void) => void;
+  /** How tall the grass may be at each metre round us (0 to 254 cm; 255: as it likes): short about stones and bushes. As it grows up near us it covered all that was lower, which had
+   * stood in plain view from further off (the owner, 2026-12-23: "sometimes disappearing when I get close"). */
+  private lee = Object.assign(new THREE.DataTexture(new Uint8Array(LEE * LEE).fill(255), LEE, LEE, THREE.RedFormat, THREE.UnsignedByteType), { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
+  private leeAt = { x: 1e9, z: 1e9 };
+  /** `cam`: from the origin; `ox`, `oz`: the origin in the world. */
+  private lees(cam: { x: number; z: number }, ox: number, oz: number) {
+    const x0 = Math.round(cam.x + ox) - LEE / 2,
+      z0 = Math.round(cam.z + oz) - LEE / 2,
+      d = this.lee.image.data as Uint8Array;
+    this.leeAt = { x: cam.x + ox, z: cam.z + oz };
+    d.fill(255);
+    this.about?.(cam.x + ox, cam.z + oz, LEE / 2 - 4, (x, z, h, wide) => {
+      // (lower than half of it at its foot, and up again over some metres: we look down on it at a slant)
+      const foot = 34 * h,
+        r = 0.4 + wide,
+        R = Math.min(9, r + (110 - foot) / 17);
+      if (foot > 105) return;
+      for (let j = Math.max(0, Math.floor(z - z0 - R)); j <= Math.min(LEE - 1, Math.ceil(z - z0 + R)); j++)
+        for (let i = Math.max(0, Math.floor(x - x0 - R)); i <= Math.min(LEE - 1, Math.ceil(x - x0 + R)); i++) {
+          const v = foot + 17 * Math.max(0, Math.hypot(i + 0.5 + x0 - x, j + 0.5 + z0 - z) - r),
+            k = j * LEE + i;
+          if (v < d[k]) d[k] = v;
+        }
+    });
+    this.lee.needsUpdate = true;
+    (this.place.m.uniforms.leeAt.value as THREE.Vector3).set(x0, z0, 1 / LEE);
+  }
   /** `share`: how many of the tufts to grow (1 all). (A phone has as many as a wall, that bend in as many pieces: in two pieces they missed the pale heads, and a meadow was darker.) */
   constructor(share = 1) {
     this.place = new Pass(
-      `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; uniform vec4 mown[${MOWN}]; ${READ} ${VN3} ${groundShader.code}
+      `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; uniform highp sampler2D lee; uniform vec3 leeAt; uniform vec4 mown[${MOWN}]; ${READ} ${VN3} ${groundShader.code}
       layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
       float rnd(vec2 c, float s) { c = mod(c, 1021.0); return fract(sin(dot(c, vec2(127.1, 311.7)) + s * 74.7) * 43758.5453); }
       void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per); vec3 t3 = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rgb; int k = id - tile * int(per) + int(t3.z) * int(per); vec2 t = t3.xy, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
@@ -735,8 +788,10 @@ export class Grass {
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
         // (kept short: grazed, hoed, trodden)
         for (int i = 0; i < ${MOWN}; i++) if (mown[i].w > 0.0) tall *= 1.0 - mown[i].w * (1.0 - smoothstep(0.72, 1.0, distance(wp, mown[i].xy) / mown[i].z + 0.14 * (rnd(c, 7.0) - 0.5)));
+        // (lower than what stands in it: a blade grows to some 1.35 of this)
+        { vec2 q = (wp - leeAt.xy) * leeAt.z; if (all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) { float may = texture(lee, q).r * 2.55; if (may < 2.5) tall = min(tall, may / 1.35 * (0.85 + 0.3 * rnd(c, 8.0))); } }
         o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, heads, floor(1000.0 * (float(k) + 0.5) / (per * float(${SHARES}))) + min(0.9999, rnd(c, 4.0))); o2 = vec4(d, 1.0); }`,
-      { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 }, mown: { value: Array.from({ length: MOWN }, () => new THREE.Vector4()) } },
+      { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 }, mown: { value: Array.from({ length: MOWN }, () => new THREE.Vector4()) }, lee: { value: null }, leeAt: { value: new THREE.Vector3(0, 0, 1) } },
       { glslVersion: THREE.GLSL3 },
     );
     this.rings = RINGS.map((r0, i) => {
@@ -777,6 +832,9 @@ export class Grass {
       fz = Math.cos(cam.yaw),
       tan = Math.tan(Math.min(1.4, half + 0.16));
     this.tufts = 0;
+    const w = LAND.world.value;
+    this.place.m.uniforms.lee.value = this.lee;
+    if (Math.hypot(cam.x + w.x - this.leeAt.x, cam.z + w.y - this.leeAt.z) > 20) this.lees(cam, w.x, w.y);
     if (!this.held) this.at.value.copy(EYE.value);
     for (const R of this.rings) {
       const { size, per } = R.o,
@@ -826,6 +884,7 @@ export class Grass {
   }
   /** The land has changed under it. */
   again() {
+    this.leeAt.x = 1e9;
     for (const R of this.rings) R.last = "";
   }
 }

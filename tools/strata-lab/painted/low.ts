@@ -139,7 +139,10 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
       R = (q: number) => hash2(c, r, 420 + q),
       lay = (role: (typeof ROLES)[number], px: number, pz: number, q: number) => {
         const [a, d] = TALL[role];
-        put(px, pz, a + (d - a) * R(q) ** 1.6, 200 + ROLES.indexOf(role) * LITHOLOGIES.length + j, Math.floor(R(q + 1) * LOW_SEEDS) + 100 * bed);
+        const tall = a + (d - a) * R(q) ** 1.6;
+        // (nor pebbles where the grass stands higher than they do)
+        if (tall < 0.42 && k <= KIND.CONIFER && look.tall > 4 && look.tufts > 0.7) return;
+        put(px, pz, tall, 200 + ROLES.indexOf(role) * LITHOLOGIES.length + j, Math.floor(R(q + 1) * LOW_SEEDS) + 100 * bed);
       },
       pick = R(0),
       big = shore || up > 0.7 ? (pick < 0.4 ? "boulder" : "rubble") : pick < 0.5 ? "boulder" : pick < 0.72 ? "slab" : pick < 0.86 ? "outcrop" : pick < 0.93 ? "erratic" : "rubble";

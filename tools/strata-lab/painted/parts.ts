@@ -6,7 +6,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { generateWorld } from "../../../engine/strata/world2d";
 import { planJourney, pointAt, refine } from "../vista/journey";
 import { G, biomeAt, ground, landFromWorld, setLand, shaped } from "../vista/land";
-import { REGIONS, regionOf, settle, shapeOf } from "./regions";
+import { REGIONS, countries, regionOf, shapeOf } from "./regions";
 import { begin } from "./survey";
 
 const HUES = ["#f0b45a", "#d0502c", "#f6e6e4", "#e0c040", "#1f8a4a", "#a6dc4c", "#30262c", "#8fd0f4", "#e070c0", "#205c38", "#e08a20", "#8a94b4"],
@@ -15,15 +15,14 @@ for (const seed of process.argv[2].split(",").map(Number)) {
   const t0 = Date.now(),
     w = generateWorld(seed, { n: 512 }),
     t1 = Date.now(),
-    region = settle(w),
-    L = landFromWorld(w);
-  L.region = region;
+    L = countries(w),
+    region = L.region;
   setLand(L);
   shaped(shapeOf(L, region));
   const t2 = Date.now(),
-    j = planJourney(L),
+    j = L.route,
     all = j.coarseAt.at(-1),
-    from = begin((s) => pointAt(j.coarse, j.coarseAt, s), all, 40000),
+    from = j.from,
     runs = [];
   for (let s = 0; s < 40000 && from + s < all; s += 100) {
     const [x, z] = pointAt(j.coarse, j.coarseAt, from + s), r = REGIONS[regionOf(biomeAt(x, z))]?.name ?? BIOMES[biomeAt(x, z)].name;

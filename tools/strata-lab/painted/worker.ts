@@ -9,7 +9,7 @@ import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { posesOf } from "./poses";
-import { settle, shapeOf } from "./regions";
+import { countries as laid, shapeOf } from "./regions";
 import { countries, show } from "./show";
 import { site } from "./sites";
 import { grown } from "./trees";
@@ -53,15 +53,14 @@ function work(job: any) {
     post({ ok: true });
   } else if (job.type === "world") {
     const w = generateWorld(job.seed, { n: job.n, progress: (f) => post({ progress: f }) }),
-      region = job.regions ? settle(w) : undefined,
-      L = landFromWorld(w);
-    L.region = region;
+      L = job.regions ? laid(w) : landFromWorld(w);
     setLand(L);
     post({ land: L });
   } else if (job.type === "places") {
-    const j = planJourney(job.land),
+    // (the way of a land in countries was chosen with it)
+    const j = (job.land.route ? { ...job.land.route, stops: [] } : planJourney(job.land)) as Journey,
       all = j.coarseAt[j.coarseAt.length - 1],
-      from = job.from ?? begin((s) => pointAt(j.coarse, j.coarseAt, s), all, job.km * 1000),
+      from = job.from ?? job.land.route?.from ?? begin((s) => pointAt(j.coarse, j.coarseAt, s), all, job.km * 1000),
       // (the journey from there on)
       k = Math.max(1, j.coarseAt.findIndex((s) => s > from)),
       coarse = [pointAt(j.coarse, j.coarseAt, from), ...j.coarse.slice(k)] as [number, number][],

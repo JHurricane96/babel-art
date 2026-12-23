@@ -42,6 +42,8 @@ export interface LandData {
   places: Place[];
   /** Which region each cell lies in, if the land has any (../painted/regions.ts). */
   region?: Uint8Array;
+  /** The day's way over it, if it has been chosen with the land (../painted/regions.ts, Route). */
+  route?: { coarse: [number, number][]; coarseAt: number[]; from: number; parts: { region: number; to: number }[] };
   /** What setLand works out from the rest (kept with the land once worked out, so the threads it
    * is sent to need not work it out again). */
   derived?: { terr: Float32Array; mesa: Float32Array; bucketN: number; bucketStart: Int32Array; bucketList: Int32Array };
@@ -200,6 +202,8 @@ export interface Shaper {
   glass: boolean;
   /** Too near lava to go. */
   hot: boolean;
+  /** Which biome it is there, where two countries grow into one another; -1: as the map has it. `cell`: how far apart the points are that ask (m): nothing smaller is told. Asked with WANDER set for the point. */
+  pick(x: number, z: number, cell: number): number;
   /** What kind of ground it is there (KIND), or -1: as everywhere. */
   kind(x: number, z: number, h: number, slope: number, b: number): number;
 }
@@ -496,8 +500,10 @@ export function wander(x: number, z: number) {
   WANDER[1] = z + 500 * (vnoise(x / 1600, z / 1600, 63) - 0.5) + 280 * (vnoise(x / 430, z / 430, 73) - 0.5) + 120 * (vnoise(x / 150, z / 150, 77) - 0.5) + 50 * (vnoise(x / 55, z / 55, 93) - 0.5) + 20 * (vnoise(x / 19, z / 19, 97) - 0.5);
 }
 /** The biome at a point (its borders wander a little), never water. */
-export function biomeAt(x: number, z: number) {
+export function biomeAt(x: number, z: number, cell = 2) {
   wander(x, z);
+  const own = shaper ? shaper.pick(x, z, cell) : -1;
+  if (own >= 0) return own;
   const d = L!,
     n = d.n,
     wx = WANDER[0],
