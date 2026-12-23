@@ -68,7 +68,7 @@ square of sharp shadows only what stands in it as the sun sees it, wherever its 
 went at once.
 
 **Speed.** The loop holds 30 a second. It draws smaller if a frame takes too long, never tries again what was too much, and remembers on that device what suited it.
-**Test speed** on the page walks for 14 s, then times a frame without each of its parts, and each step of it by itself; it keeps the times, sizes, place, number of cores and the graphics chip's name in the
+**Test speed** on the page walks for 14 s, then times a frame without each of its parts, and each step of it by itself (about two minutes on a phone; what it has is saved before the steps, too); it keeps the times, sizes, place, number of cores and the graphics chip's name in the
 page's database (`tests`). Every shader is made while the page loads: `warmed` in `main.ts` draws once everything that may come into view, so
 a new thing with its own material has to be added there.
 
@@ -101,6 +101,10 @@ machine goes on a test page of its own first, not on the preview.
 before their first stroke. `over` in `main.ts` says how many times as large it is (`&over=2`: as it was). On an NVIDIA L4 at 3840x2160 (2026-12-23) the steps of a frame in the wood take 7.9 ms together where
 they took 15.4 (9.6 with 1.25, 11.0 with 1.5); of 25 s of walking half the frames 8.5 ms where they took 14.1. The picture differs by 0.4 to 1.1 of 255 (`walk.mjs same`; to move the camera half a point: 0.3 to 0.7); under a
 magnifying glass the edge of a hill is a point rougher.
+
+**What a phone's frame spends regardless of points and things** (some 80 of 105 ms on an Adreno 640, not explained yet) is what these ask, in what **Test speed** keeps under `parts`, all against `whole`: `oneSample`, `twoSamples`,
+`samplesLetGo` (is it writing out and taking up again the four samples of each point?), `smallerShadows`, `nothingInIt` (nothing but the passes: what is left are their loads and stores), `eightToAWait` (much less than `whole`: it was the waiting
+and not the frame). three clears every target before it draws on it, so nothing old is taken up for that. Without samples a phone's picture has harder edges and specks where thin things stand far off (`walk.mjs same --lite --ways="samples=4 samples=0"`).
 
 **On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change
 versions, grass thins out and shadows are drawn by that. What stands low keeps its distances: its far versions are too plain to come nearer. Choosing the trees, looking for what hills hide and the
