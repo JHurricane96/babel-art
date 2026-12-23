@@ -479,10 +479,27 @@ export class Develop {
   }
   /** Draw nothing. */
   quiet = false;
+  /** Tell the chip that the samples are not wanted any more once they have been put together: one that works in tiles need not write them out. */
+  lets = false;
+  private letGo(r: THREE.WebGLRenderer) {
+    const gl = r.getContext() as WebGL2RenderingContext,
+      f = (r.properties.get(this.main) as { __webglMultisampledFramebuffer?: WebGLFramebuffer }).__webglMultisampledFramebuffer;
+    if (!f || !this.main.samples) return;
+    r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, f);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null as unknown as WebGLFramebuffer);
+  }
+  /** How many samples a point. */
+  sampled(n: number) {
+    if (n === this.main.samples) return;
+    this.main.dispose();
+    this.main.samples = n;
+  }
   run(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     if (this.quiet) return;
     r.setRenderTarget(this.main);
     r.render(scene, cam);
+    if (this.lets) this.letGo(r);
     let src = this.main.texture;
     this.glow.forEach(({ a, b }, i) => {
       this.cut.m.uniforms.t.value = src;
