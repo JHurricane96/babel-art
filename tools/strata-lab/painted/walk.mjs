@@ -750,10 +750,12 @@ try {
             if (way) painted.tune(Object.fromEntries(way.split(",").map((o) => [o.split("=")[0], Number(o.split("=")[1])])));
             if (!held) painted.set({ weather });
             for (let k = 0; k < 4; k++) painted.draw(1 / 30);
-            return painted.passes({ times, tries });
+            const o = await painted.passes({ times, tries });
+            // (a check of the clouds in the valleys says whether there were any)
+            return { ...o, sea: painted.parts.dev().last.m.uniforms.sea?.value.y ?? 0 };
           }, [w, h, weather, Number(opt("times", 4)), Number(opt("tries", 3)), way, !!opt("show", "")]),
           sum = r.steps.reduce((a, s) => a + s.ms, 0);
-        console.log(`\n${size}, ${weather}${way && `, ${way}`}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each`);
+        console.log(`\n${size}, ${weather}${way && `, ${way}`}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each${r.sea > 0.003 ? `; a sea of cloud (${r.sea.toFixed(2)})` : ""}`);
         for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
         console.log(`          the scene without: ${Object.entries(r.sceneWithout).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
         console.log(since());
