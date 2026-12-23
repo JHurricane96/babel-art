@@ -45,7 +45,7 @@ tools/render-machine/card.sh do NAME - tools/strata-lab/painted/walk.mjs time --
 ```
 
 **How the land keeps up.** The fine grid (2 m, 4 km across) is laid anew every 400 m or so, the middle one (16 m, 32 km) every 5 km: behind
-what is being drawn, by half the workers, a third of a band to the card each frame, then the hills' shadows on it in strips, and only when it
+what is being drawn, by one worker while there is plenty of land round us (two of them took the processor from the drawing on a machine with four), by half of them when it runs short; short jobs, a hamlet or an animal's shape, go before it, a third of a band to the card each frame, then the hills' shadows on it in strips, and only when it
 is whole does the page change over. The origin of the scene comes along when we are 1.2 km from it; whatever hangs on world places (gusts,
 cloud shadows, grass, the grain of the brushwork) is told where the origin is, in `AIR.here` or `LAND.world`, so nothing jumps. Anything new
 that uses a place in the scene as a seed or a phase has to do the same: `walk.mjs seams` finds out. What was chosen to be drawn moves with the origin at once

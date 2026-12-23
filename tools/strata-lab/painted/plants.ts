@@ -336,7 +336,12 @@ export class Wood {
   sorted(trees: Float32Array, part = 0, parts = 1, so: Stand = { trees, tiles: new Map(), told: new Float32Array((trees.length / 6) * TOLD) }): Stand {
     const { tiles, told } = so,
       n = trees.length / 6,
-      from = Math.floor((n * part) / parts);
+      from = Math.floor((n * part) / parts),
+      // (by the tiles they lie in: to hold each of some thousand trees against all of them took 20 to 40 ms of a frame)
+      clear = new Map<number, [number, number, number][]>();
+    for (const c of this.cleared)
+      for (let i = Math.floor((c[0] - c[2]) / TILE); i <= Math.floor((c[0] + c[2]) / TILE); i++)
+        for (let j = Math.floor((c[1] - c[2]) / TILE); j <= Math.floor((c[1] + c[2]) / TILE); j++) (clear.get(i * 4096 + j) ?? clear.set(i * 4096 + j, []).get(i * 4096 + j)!).push(c);
     for (let i = from * 6, o = from * TOLD, end = Math.floor((n * (part + 1)) / parts) * 6; i < end; i += 6, o += TOLD) {
       const key = Math.floor(trees[i] / TILE) * 4096 + Math.floor(trees[i + 2] / TILE),
         c = Math.floor(trees[i]),
@@ -345,7 +350,7 @@ export class Wood {
         a = hash2(c, r, 6) * 6.2832,
         t = hash2(c, r, 7),
         warm = hash2(c, r, 8);
-      if (!this.cleared.some(([a, b, r]) => Math.abs(trees[i] - a) < r && Math.abs(trees[i + 2] - b) < r)) (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
+      if (!clear.get(key)?.some(([a, b, r]) => Math.abs(trees[i] - a) < r && Math.abs(trees[i + 2] - b) < r)) (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
       told[o] = trees[i + 3] * (this.low || kind >= 400 ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
       told[o + 1] = Math.cos(a);
       told[o + 2] = Math.sin(a);

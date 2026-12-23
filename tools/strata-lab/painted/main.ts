@@ -37,7 +37,7 @@ const $ = (id: string) => document.getElementById(id)!,
 // ---- Workers -----------------------------------------------------------------------------------------
 const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" })),
   nW = Number(Q.get("workers")) || Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
-interface Job { msg: any; ok: (d: any) => void; no: (e: Error) => void }
+interface Job { msg: any; ok: (d: any) => void; no: (e: Error) => void; at: number }
 const queue: Job[] = [],
   idle: Worker[] = [],
   busy = new Map<Worker, Job>(),
@@ -48,6 +48,7 @@ const queue: Job[] = [],
       const j = busy.get(w)!;
       busy.delete(w);
       idle.push(w);
+      waited(j);
       if (e.data.error) j.no(new Error(`${j.msg.type}: ${e.data.error}`));
       else j.ok(e.data);
       pump();
@@ -56,17 +57,26 @@ const queue: Job[] = [],
     idle.push(w);
     return w;
   });
+/** For checks: of each sort of job, how many were done, and how long (ms) one waited at most from being asked for to being done. */
+const jobs: Record<string, { n: number; most: number }> = {},
+  waited = (j: Job) => {
+    const o = (jobs[j.msg.type] ??= { n: 0, most: 0 });
+    o.n++;
+    o.most = Math.max(o.most, performance.now() - j.at);
+  };
 const pump = () => {
-    // (while we are being shown the land, the next is made with half the workers: all of them together would hold up the drawing)
-    const most = $("loading").hidden ? (lite ? 2 : Math.ceil(nW / 2)) : nW;
+    // (while we are being shown the land, the next is made by one worker, as long as there is plenty of it round us: two of them took the processor from the drawing on a
+    // machine with four: at 6x the longest frame was 38 ms, and is 22. If it runs short, by half of them; and the faster we go the sooner: at 30x one alone let it shrink to 606 m)
+    const most = $("loading").hidden ? (room() > 1000 + 20 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
     while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
-        j = queue.shift()!;
+        // (a laying is some twenty bands, asked for at once: a hamlet, or an animal's shape, does not wait for the end of it)
+        j = queue.splice(Math.max(0, queue.findIndex((q) => q.msg.type !== "band")), 1)[0];
       busy.set(w, j);
       w.postMessage(j.msg);
     }
   },
-  ask = (msg: any) => new Promise<any>((ok, no) => (queue.push({ msg, ok, no }), pump()));
+  ask = (msg: any) => new Promise<any>((ok, no) => (queue.push({ msg, ok, no, at: performance.now() }), pump()));
 const say = (t: string) => {
   $("loading").hidden = !t;
   $("loading").textContent = t;
@@ -821,6 +831,8 @@ function advance(dt: number) {
     if (sweeping >= 0 || !c) sweep();
   }
   if (way.length > 1 && !finding && wayEnd() - along < 6000 && cursor < dayEnd() - 1) void find(along + 9000).catch(fail);
+  // (if land has run short meanwhile, more of the workers may take what waits)
+  if (ticks % 30 === 0 && queue.length) pump();
   if (ticks % 30 === 0 && way.length > 1) {
     label(grids.kind(eye.x + origin.x, eye.z + origin.z), day());
     if (walkOn) for (let i = 0; i < places.length; i++) if (places[i].at <= day()) here = i;
@@ -1403,6 +1415,7 @@ function tune(o: { over?: number; samples?: number }) {
   reorigin,
   busy: () => laying[0] || laying[1] || finding || chores.length > 0,
   notes,
+  jobs,
   where: () => {
     const x = eye.x + origin.x, z = eye.z + origin.z, p = pointAt(way, wayAt, along);
     return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - grids.height(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
