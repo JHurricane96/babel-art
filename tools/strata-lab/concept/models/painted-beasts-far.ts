@@ -24,7 +24,7 @@ function antler(k: Kit, side: number, beam: V3[], tines: [number, V3, number][],
   }
 }
 /** The same beast so much bigger or smaller (its hair, horns and marks are its own to give). */
-const sized = (b: Build, k: number): Build => {
+export const sized = (b: Build, k: number): Build => {
   const slice = (s: Slice): Slice => [s[0] * k, s[1] * k, s[2] * k, s[3] * k, s[4] * k, s[5]],
     leg = (l: Leg): Leg => ({ ...l, at: [l.at[0] * k, l.at[1] * k], z: l.z * k, len: l.len.map((v) => v * k) as Leg["len"], r: l.r.map(([a, c]): [number, number] => [a * k, c * k]) });
   return {

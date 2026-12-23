@@ -6,6 +6,7 @@ import { FAR_BEASTS } from "./painted-beasts-far";
 import { GREAT_BEASTS } from "./painted-beasts-great";
 import { HORSES } from "./painted-horses";
 import { FOLK } from "./painted-folk";
+import { TAME_BEASTS } from "./painted-tame";
 import { WADING } from "./painted-waders";
 export { CLIPS, beastBudget, type Clip, type ClipName, type Posed } from "./beast-kit";
 
@@ -281,7 +282,7 @@ export interface Beast {
   budget?: number[];
   pose(clip: ClipName, u: number, detail: number): Posed;
 }
-const BUILDS: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...GREAT_BEASTS };
+const BUILDS: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS };
 export const BEASTS: Record<string, Beast> = Object.fromEntries(
   Object.entries(BUILDS).map(([name, b]) => {
     const F = frame(b, poseAt(b, "walk", 0)),
