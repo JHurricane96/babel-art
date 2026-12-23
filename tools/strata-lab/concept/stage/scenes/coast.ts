@@ -61,7 +61,7 @@ function span(a: V3, b: V3, up: number, r0: number, r1: number) {
 }
 
 // ---- The sea.
-const WHERE: [number, number] = [8.5, -50], B = breach({ t: 9.1, at: WHERE, to: 288, level: 0.4, high: 5.9, roll: 118 }), IN = B.swims.at(B.in + 0.3).p,
+const WHERE: [number, number] = [8.5, -50], B = breach({ t: 9.1, at: WHERE, to: 288, level: 0.4, high: 7.0, roll: 116, size: 1.3 }), IN = B.swims.at(B.in + 0.3).p,
   inStack = (x: number, z: number, more = 0) => STACKS.some((s) => { const dx = x - s.x, dz = z - s.z, c = Math.cos(s.turn ?? 0), k = Math.sin(s.turn ?? 0), a = (dx * c + dz * k) * (s.flat ?? 1), d = -dx * k + dz * c; return Math.hypot(a, d) < s.r * 1.02 + more; }), AREA: Sea["area"] = [-120, -330, 170, 20], shore = shoreOf((x, z) => y(x, z) > -0.4 || inStack(x, z), AREA),
   sdx = Math.sin(SUN.az * rad), sdz = -Math.cos(SUN.az * rad), up = Math.tan(SUN.el * rad);
 const SEA: Sea = {
@@ -88,11 +88,11 @@ const BIRDS = fishing({ n: 150, over: [WHERE[0] + 4, 0, WHERE[1] - 12], wide: 34
 
 // ---- What the whale throws up.
 const RW = rng(21), J = jointsOf(B.swims), WHALE: Hit[] = [
-  ...Array.from({ length: 12 }, (_, i): Hit => { const a = (i / 12) * TAU; return { at: [WHERE[0] + 2.1 * Math.cos(a), 0.3, WHERE[1] + 2.1 * Math.sin(a)], t: B.out + 0.02 * i, go: [3 * Math.cos(a), 3 * Math.sin(a)], hard: 3.6 }; }),
+  ...Array.from({ length: 12 }, (_, i): Hit => { const a = (i / 12) * TAU; return { at: [WHERE[0] + 2.7 * Math.cos(a), 0.3, WHERE[1] + 2.7 * Math.sin(a)], t: B.out + 0.02 * i, go: [3 * Math.cos(a), 3 * Math.sin(a)], hard: 3.6 }; }),
   // it lies down along its length, and the sea opens on both sides of it
   ...Array.from({ length: 26 }, (_, i): Hit => { const j = J(B.in + 0.25), q = j[Math.min(12, Math.floor((i / 26) * 13))].p, s = i % 2 ? 1 : -1, d = norm(sub(j[0].p, j[12].p)), n = [-d[2] * s, d[0] * s]; return { at: [q[0] + n[0] * 1.4, 0.4, q[2] + n[1] * 1.4], t: B.in + 0.05 + 0.24 * RW(), go: [n[0] * 9, n[1] * 9], hard: 9 + 5 * RW() }; }),
   ...Array.from({ length: 8 }, (): Hit => ({ at: [IN[0] + 5 * (RW() - 0.5), 0.3, IN[2] + 5 * (RW() - 0.5)], t: B.in + 0.7 + 0.5 * RW(), go: [0, 0], hard: 8 + 6 * RW() })),
-], RUNOFF = Array.from({ length: 1500 }, () => { const t = B.out + 0.15 + (B.in - B.out) * RW() ** 0.8, j = J(t), k = J(t - 0.05), i = RW() < 0.3 ? 13 + Math.floor(RW() * 10) : Math.floor(RW() * 13), a = RW() * TAU, r = i > 12 ? 0.25 : 1.35 * Math.sin((Math.PI * (i + 1.5)) / 15), p = j[i].p; return { p: [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a) - 0.3, p[2] + r * 0.7 * Math.sin(a * 1.7)] as V3, t, v: [0, 1, 2].map((e) => ((p[e] - k[i].p[e]) / 0.05) * 0.85 + (RW() - 0.5) * 1.6) as V3 }; }).filter((d) => d.p[1] > 0.6);
+], RUNOFF = Array.from({ length: 1100 }, () => { const t = B.out + 0.15 + (B.in - B.out) * RW() ** 0.8, j = J(t), k = J(t - 0.05), i = RW() < 0.3 ? 13 + Math.floor(RW() * 10) : Math.floor(RW() * 13), a = RW() * TAU, r = i > 12 ? 0.3 : 1.75 * Math.sin((Math.PI * (i + 1.5)) / 15), p = j[i].p; return { p: [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a) - 0.3, p[2] + r * 0.7 * Math.sin(a * 1.7)] as V3, t, v: [0, 1, 2].map((e) => ((p[e] - k[i].p[e]) / 0.05) * 0.85 + (RW() - 0.5) * 1.6) as V3 }; }).filter((d) => d.p[1] > 0.6);
 
 const YAW = through([[0, 15, 0], [4, 13], [8.6, 7.5], [11, 5.8, 0], [18, 10.5, 0]]), DOWN = through([[0, -6.4, 0], [6, -8.6], [9.4, -7.4, 0], [12, -9.2], [18, -6.8, 0]]);
 const camera = (t: number) => { const e = smooth(0, SECS, t), a = YAW(t) * rad, b = DOWN(t) * rad, at: V3 = [EYE0[0] - 1.4 * e, EYE0[1] - 0.4 * e, EYE0[2] - 1.8 * e]; return { at, look: [at[0] + 20 * Math.sin(a) * Math.cos(b), at[1] + 20 * Math.sin(b), at[2] - 20 * Math.cos(a) * Math.cos(b)] as V3 }; };

@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/concept/stage/films.mjs", "mist", "coast", "aloft", "night-lake:herd", "night-lake:fireflies", "--", "--w=1920", "--h=1080", "--fps=30"], "minutes": 20, "env": {"VISTA_GL": "egl"}}

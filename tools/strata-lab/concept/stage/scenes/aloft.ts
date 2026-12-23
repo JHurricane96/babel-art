@@ -21,7 +21,7 @@ const far = (x: number, z: number): number => {
   const r = Math.hypot(x, z); if (r < 380) return -400;
   const n = (k: number, s: number) => n01(x / s, z / s, k), rid = (k: number, s: number) => 1 - Math.abs(n(k, s) - 0.5) * 2, az = Math.atan2(x, -z) / rad,
     // high at the left, open towards the sun, lower peaks at the right
-    lift = smooth(-9, -30, az) * smooth(-74, -42, az) + 0.5 * smooth(36, 52, az) + 0.08 * smooth(900, 1500, r), a = rid(11, 330), b = rid(12, 120), c = rid(15, 46), h = -230 + lift * smooth(400, 720, r) * (150 + 330 * a ** 2.4 + 150 * b ** 2 * (0.35 + a) + 46 * c ** 2) + 9 * (n(14, 13) - 0.5);
+    lift = smooth(-9, -30, az) + 0.5 * smooth(36, 52, az) + 0.08 * smooth(900, 1500, r), a = rid(11, 330), b = rid(12, 120), c = rid(15, 46), h = -230 + lift * smooth(400, 720, r) * (150 + 330 * a ** 2.4 + 150 * b ** 2 * (0.35 + a) + 46 * c ** 2) + 9 * (n(14, 13) - 0.5);
   const d = Math.hypot(x - PASS[0], z - PASS[2]), into = smooth(210, 60, d); return lerp(h, Math.min(h, PASS[1] - 34 + 0.42 * d), into);
 };
 const y = (x: number, z: number): number => {
@@ -98,8 +98,8 @@ function flows(s: Cast): Live[] {
     ray(BIG), ...LESS.map((q, i) => ray({ ...q, back: ["#33456b", "#3d3f66", "#2f4a66", "#3a3a5e", "#344a70"][i] })),
     grasses(tufts, { blades: 9, seg: 3, wide: 0.27, seed: 1, thick: 0.013, shadow: false }), grasses(bloom, { blades: 6, seg: 3, wide: 0.18, seed: 2, thick: 0.03, shadow: false }),
     cloths(WHO.flatMap((w, i) => { const b = y(w.x, w.z); return [{ at: [w.x, b + 1.44, w.z] as V3, turn: w.turn, colour: w.cloak, long: 1.4, top: 0.46, hem: 1.2, seed: 0.2 + 0.23 * i }]; })),
-    ...FALLS.map((f, i) => fall({ top: f.top, foot: f.foot, wide: f.wide, along: f.along, strands: Math.round(f.wide * 7), colour: "#c3bccb", deep: "#7c83ad", seed: 3 + i, out: 6 })),
-    mist({ from: [...wings, ...FALLS.flatMap((f) => [0.45, 0.62, 0.8, 0.95].map((u) => ({ at: [lerp(f.top[0], f.foot[0], Math.sqrt(u)), lerp(f.top[1], f.foot[1], u), lerp(f.top[2], f.foot[2], Math.sqrt(u))] as V3, every: 0.45, size: 4 + 7 * u, rise: -4, go: [-3, 1] as [number, number], strength: 0.12 }))), ...ISLES.filter((o) => o.at[1] - o.deep < CLOUD + 12).map((o) => ({ at: [o.at[0], CLOUD + 5, o.at[2] + o.r * 0.4] as V3, every: 0.6, size: 13, rise: 3, strength: 0.14 }))], dark: "#a3a8d2", bright: "#ffe6d2", light: () => 0.75, life: 4.4, most: 700 }),
+    ...FALLS.map((f, i) => fall({ top: f.top, foot: f.foot, wide: f.wide, along: f.along, strands: Math.round(f.wide * 5), colour: "#9a94b6", deep: "#666da0", seed: 3 + i, out: 6 })),
+    mist({ from: [...wings, ...FALLS.flatMap((f) => [0.45, 0.62, 0.8, 0.95].map((u) => ({ at: [lerp(f.top[0], f.foot[0], Math.sqrt(u)), lerp(f.top[1], f.foot[1], u), lerp(f.top[2], f.foot[2], Math.sqrt(u))] as V3, every: 0.45, size: 4.5 + 9 * u, rise: -5, go: [-3, 1] as [number, number], strength: 0.17 }))), ...ISLES.filter((o) => o.at[1] - o.deep < CLOUD + 12).map((o) => ({ at: [o.at[0], CLOUD + 5, o.at[2] + o.r * 0.4] as V3, every: 0.6, size: 13, rise: 3, strength: 0.14 }))], dark: "#a3a8d2", bright: "#ffe6d2", light: () => 0.75, life: 4.4, most: 700 }),
     flock({ way: along([{ p: [70, -12, -100], w: 3 }, { p: [48, 14, -92], w: 3 }, { p: [18, 24, -104], w: 3.4 }, { p: [4, 30, -134], w: 3.6 }, { p: [30, 38, -165], w: 4 }, { p: [80, 44, -180], w: 5 }, { p: [150, 60, -200], w: 6 }]), n: 70, span: 26, head: 6, speed: 9.5, size: 1.1, back: "#f6eee6", belly: "#e6dcdc", floor: -90 }),
     falling({ from: hung, size: 0.32, rest: { at: [0, 0], side: 1, ground: () => -140 }, blown: (t) => 1.6 * t, until: 21 }),
   ];
@@ -107,7 +107,7 @@ function flows(s: Cast): Live[] {
 
 const scene: Stage = {
   name: "Loose hills",
-  camera: { ...camera(0), fov: 50 },
+  camera: { ...camera(11), fov: 50 }, // (the land is made for where it looks farthest to the left)
   sun: { ...SUN, color: "#ffc896", power: 5.6, reach: 74, centre: [20, -6, -88] },
   sky: { top: "#3a5fa8", low: "#f3bfb4", glow: "#ffd9a8", glowPower: 0.7, clouds: 0.2, cloudColor: "#ffdcc8", cloudShade: "#a9a6cc" },
   ambient: { sky: "#9fb0e0", ground: "#8a86a8", power: 2.0 },

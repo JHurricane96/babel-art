@@ -2,9 +2,9 @@
 // its back. It walks through among the trees, slow and heavy, over the four where they stand on their islet, puts its head down to them as it comes, and goes on. A swell runs out from every step; deer go off through the shallows,
 // white birds go up. The camera stands low over the water and looks north (-z), into the light.
 import type { Cast, Stage, V3 } from "../stage";
-import { beast, beasts, type Now } from "../beasts";
+import { EGRET, beast, beasts, egret, type Now } from "../beasts";
 import { grasses, type Live, type Tuft } from "../flow";
-import { along as wayOf, flock } from "../flock";
+import { along as wayOf } from "../flock";
 import { falling, litter, type Shed } from "../leaves";
 import { drops, mist, spray, wakes, type Hit } from "../river";
 import { giant, walks } from "../giant";
@@ -55,10 +55,25 @@ const HITS: Hit[] = [
 /** Water that runs off a lifted foot. */
 const OFF = LIFTS.flatMap((l) => { const R = rng(Math.round(l.t * 100)); return Array.from({ length: 260 }, () => { const t = l.t + 0.15 + 1.25 * R() ** 1.5, p = G.foot(l.leg, t), a = R() * 6.283, r = 0.35 + 1.7 * R() ** 1.4; return { p: [p[0] + r * Math.cos(a), p[1] + 0.25 + (r < 0.8 ? 1.2 * R() : 0), p[2] + r * Math.sin(a)] as V3, t }; }).filter((d) => d.p[1] > 0.35); });
 
+// ---- Herons, dark against the light: they stand in the shallows, and go up one after another as the first foot comes down, more at the next.
+const EGRETS = (() => {
+  const R = rng(44), l: { size: number; at: (t: number) => Now }[] = [], groups: { from: V3; n: number; t: number; way: V3[] }[] = [
+    { from: [5.5, 0, -17], n: 13, t: LIFTS[0].t + 0.75, way: [[2, 3.4, -13.5], [-6, 8.5, -12.5], [-14, 13, -18], [-12, 16.5, -30], [4, 18.5, -40], [26, 22, -52], [60, 30, -76]] },
+    { from: [-15.5, 0, -21], n: 9, t: FALLS[1].t, way: [[-12, 3.8, -18], [-4, 9, -15.5], [6, 13, -19], [17, 15.5, -30], [30, 19, -50], [52, 28, -84]] }];
+  for (const g of groups) for (let i = 0; i < g.n; i++) {
+    let x = 0, z = 0; for (let k = 0; k < 60; k++) { x = g.from[0] + 9 * (R() - 0.5), z = g.from[2] + 6.5 * (R() - 0.5); const h = y(x, z); if (h > -0.45 && h < 0.1 && offPath(x, z) > 2.4 && !l.some((b) => { const q = b.at(-9).p; return Math.hypot(q[0] - x, q[2] - z) < 0.9; })) break; }
+    const size = 1.4 + 0.3 * R(), stand: V3 = [x, Math.max(-0.25, y(x, z)) + 0.75 * size, z], off: V3 = [5.4 * (R() - 0.5), 3.6 * (R() - 0.5), 5.4 * (R() - 0.5)], way = wayOf([{ p: stand, w: 1 }, { p: [lerp(x, g.way[0][0], 0.45) + 0.4 * off[0], stand[1] + 1.5, lerp(z, g.way[0][2], 0.45) + 0.4 * off[2]], w: 1 }, ...g.way.map((p, k) => ({ p: [p[0] + off[0] * (1 + 0.2 * k), p[1] + off[1] * Math.min(1, 0.4 + 0.3 * k), p[2] + off[2] * (1 + 0.2 * k)] as V3, w: 1 }))], 400), t0 = g.t + 0.1 + 1.5 * R() ** 1.3, v = 6.6 + 1.6 * R(), ph = R(), turn = R() * 6.283, look: V3 = [Math.cos(turn), 0, Math.sin(turn)], beat = 2.5 + 0.5 * R();
+    // (it springs, and its first beats are the hardest)
+    const s = (u: number) => (u <= 0 ? 0 : v * (u - 0.9 * (1 - Math.exp(-u / 0.9))) + 0.6 * u), go = (u: number): V3 => { const a = way.at(s(u)).p, b = way.at(s(u) + 0.5).p; return norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]); };
+    l.push({ size, at: (t) => { const u = t - t0; if (u <= 0) return { p: stand, go: look, clip: 1, u: 0 }; const k = smooth(0, 0.28, u), d = go(u), p = way.at(s(u)).p; return { p, go: norm(mix(look, [d[0], d[1] * 0.6, d[2]], smooth(0, 0.5, u))), clip: 1, u: 0, to: [0, ph + beat * u * (1 + 0.35 * Math.exp(-u)), k] }; } });
+  }
+  return l;
+})();
+
 const SUN = { az: 13, el: 17 };
 // ---- We look into the light among the trunks; up as the first leg is lifted; along with its head; and at last up at it as it goes over.
 const YAW = through([[0, 10, 0], [2.4, 10.5], [6, 5.5], [10, -6.5], [15, -16], [20, -20, 0]]), UP = through([[0, 5.2, 0], [2.2, 5.4, 0], [5.4, 10.4], [9.5, 8.6], [14.5, 13.8], [20, 14.6, 0]]);
-const camera = (t: number) => { const e = smooth(0, SECS, t), hit = G.shock(t) * 0.12 * Math.sin(t * 34), yaw = (YAW(t) * Math.PI) / 180, pitch = ((UP(t) + hit) * Math.PI) / 180, at: V3 = [-1.6 - 1.2 * e, 1.75 + 0.15 * e, 13.6 - 1.8 * e]; return { at, look: [at[0] + 20 * Math.sin(yaw) * Math.cos(pitch), at[1] + 20 * Math.sin(pitch), at[2] - 20 * Math.cos(yaw) * Math.cos(pitch)] as V3 }; };
+const camera = (t: number) => { const e = smooth(0, SECS, t), hit = G.shock(t) * 0.045 * Math.sin(t * 19), yaw = (YAW(t) * Math.PI) / 180, pitch = ((UP(t) + hit) * Math.PI) / 180, at: V3 = [-1.6 - 1.2 * e, 1.75 + 0.15 * e, 13.6 - 1.8 * e]; return { at, look: [at[0] + 20 * Math.sin(yaw) * Math.cos(pitch), at[1] + 20 * Math.sin(pitch), at[2] - 20 * Math.cos(yaw) * Math.cos(pitch)] as V3 }; };
 
 // ---- The four, on their islet.
 const WHO = [{ at: [-0.7, -0.5], coat: "#c8452c", p: { hat: 1 } }, { at: [0.5, 0.2], coat: "#2f6a94", p: {} }, { at: [1.5, -0.6], coat: "#d9a436", p: { staff: 1 } }, { at: [-1.7, 0.4], coat: "#4f7d4a", p: { hood: 1 } }] as { at: [number, number]; coat: string; p: Record<string, number> }[];
@@ -79,13 +94,10 @@ function flows(s: Cast): Live[] {
   for (let i = 0; i < 1300; i++) { const z = 12.5 - 44 * R() ** 0.8, x = (R() - 0.5) * (14 + (14 - z) * 1.5); if (n01(x / 4, z / 4, 60) < 0.46) continue; lain.push({ p: [x, Math.max(0.012, s.ground(x, z) + 0.03), z], c: hues[Math.floor(R() * 5)] }); }
   // leaves come down all the time; more where it goes, off its own trees
   for (let i = 0; i < 230; i++) { const x = lerp(-28, 26, R()), z = lerp(-38, 2, R()); hung.push({ at: [x, 9 + 9 * R(), z], c: hues[i % 5] }); }
-  const birds = wayOf([{ p: [9, 0.6, -24], w: 1.6 }, { p: [6, 2.4, -20], w: 1.7 }, { p: [-1, 6.5, -15], w: 1.9 }, { p: [-9, 11, -13], w: 2.2 }, { p: [-15, 14.5, -20], w: 2.4 }, { p: [-10, 17, -32], w: 2.6 }, { p: [6, 18.5, -42], w: 3 }, { p: [26, 21, -52], w: 4 }, { p: [60, 28, -70], w: 5 }]),
-    more = wayOf([{ p: [-16, 0.8, -26], w: 1.4 }, { p: [-13, 3.5, -22], w: 1.5 }, { p: [-6, 8, -20], w: 1.7 }, { p: [4, 12, -22], w: 2 }, { p: [14, 15, -30], w: 2.4 }, { p: [22, 18, -46], w: 3 }, { p: [30, 26, -80], w: 5 }]);
   return [
     giant(G, LOOK),
     ...DEER.map((d, i) => beasts({ clips: [{ poses: d.pace.poses, loop: false }], make: (_c, u) => beast(HIND, d.a.pose(d.pace.t(u)), 2), tints: [["#ffffff", "#f0dcc4", "#fff0dc"][i]], sizes: [d.size], at: deerAt(i), wet: [2.4, 12], pull: 0.65, swing: 0.6 })),
-    flock({ way: birds, n: 34, span: 11, head: -1.2 - 8.4 * (AWAY + 0.2), speed: 8.4, size: 1.05, back: "#f4f0e2", belly: "#e2e4dc", floor: 0.4 }),
-    flock({ way: more, n: 16, span: 7, head: -1 - 7.8 * (FALLS[2]?.t ?? 7), speed: 7.8, size: 1.0, back: "#f4f0e2", belly: "#e2e4dc", floor: 0.4, seed: 5 }),
+    beasts({ clips: EGRET, make: egret(2), tints: EGRETS.map((_, i) => ["#5d6c6a", "#6b7a78", "#51605f"][i % 3]), sizes: EGRETS.map((b) => b.size), at: (i, t) => EGRETS[i].at(t), swing: 0, thin: true, smear: 0.12 }),
     grasses(tufts, { blades: 8, seg: 3, wide: 0.24, seed: 1, thick: 0.013, shadow: false }),
     litter({ at: lain, size: 0.085 }),
     falling({ from: hung, size: 0.075, rest: { at: [-36, -30], side: 66, ground: s.ground, level: 0.01 }, blown: (t) => 0.22 * t, until: 21 }),
@@ -126,7 +138,7 @@ const scene: Stage = {
     s.model("log", 3, { length: 8, girth: 0.45, roots: 1, detail: 2 }, { x: 5.4, z: 2.2, turn: 155, tag: "log" });
   },
   flows,
-  lamps: [{ at: [ISLE[0] + 0.9, 1.8, ISLE[2] + 0.4], color: "#ffb050", power: 4.2, reach: 8 }],
+  lamps: [{ at: [ISLE[0] + 0.9, 1.8, ISLE[2] + 0.4], color: "#ffa040", power: 1.5, reach: 7 }],
   moving(s, t) {
     WHO.forEach((w, i) => s.model("walker", 1 + i, { detail: 1, gait: "stand", cloak: 1, pack: 1, lantern: i === 1 ? 1 : 0, scarf: 0, coat: w.coat, look: 0.25 + 0.6 * smooth(4 + 0.3 * i, 6.2 + 0.3 * i, t) - 0.35 * smooth(7.5, 9.2, t) * smooth(12, 10.5, t), ...w.p }, { x: ISLE[0] + w.at[0], z: ISLE[2] + w.at[1], turn: turned(i, t), scale: 1.1, tag: "party" }));
   },

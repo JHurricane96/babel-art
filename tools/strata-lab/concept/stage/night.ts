@@ -33,7 +33,7 @@ export function halos(o: { n: number; colour: string; at: (i: number, t: number)
 export const flicker = (t: number) => 0.86 + 0.13 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.1 * Math.sin(t * 17.3 + 2) + 0.07 * Math.sin(t * 31 + 4);
 /** Flames, `size` metres high, and the sparks that go up from them. */
 export function fire(o: { at: V3; size: number; sparks?: number }): Live[] {
-  const tongue = new THREE.InstancedBufferGeometry(), R = rng(9), N = 34, S = o.sparks ?? 70,
+  const tongue = new THREE.InstancedBufferGeometry(), R = rng(9), N = 34, S = o.sparks ?? 38,
     prof: [number, number][] = [[0, 0.5], [0.18, 0.95], [0.4, 0.85], [0.65, 0.5], [0.85, 0.22], [1, 0]];
   card(tongue, prof.flatMap(([y, w]) => [[w, y], [-w, y]] as [number, number][]), prof.flatMap((_, i) => (i ? [2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i - 2, 2 * i + 1, 2 * i] : [])));
   tongue.setAttribute("who", new THREE.InstancedBufferAttribute(Float32Array.from({ length: N * 4 }, () => R()), 4));
@@ -54,9 +54,9 @@ export function fire(o: { at: V3; size: number; sparks?: number }): Live[] {
   spark.instanceCount = S;
   const up = flowing(spark, {
     glow: 1, shadow: false, smear: 0.8, uniforms: { eyeAt: EYE }, decl: `attribute vec4 who; uniform vec3 eyeAt; float ageOf(float T){ return fract(T * (0.14 + 0.1 * who.x) + who.y); }
-      vec3 sparkAt(float T){ float u = clamp(ageOf(T), 0.0, 1.0), s0 = who.z * 40.0, w = 0.2 + 1.7 * u; return ${at} + vec3(0.25 * (who.w - 0.5) + w * 0.34 * sin(T * 1.25 + s0) + 0.1 * u * sin(T * 2.7 + s0 * 1.7), ${size} * (0.35 + 5.4 * u * (1.15 - 0.15 * u)), 0.4 * w * cos(T * 1.05 + s0 * 2.0)) + vec3(blow.x, 0.0, blow.y) * u * u * 2.6; }`,
+      vec3 sparkAt(float T){ float u = clamp(ageOf(T), 0.0, 1.0), s0 = who.z * 40.0, w = 0.42 + 1.9 * u; return ${at} + vec3(0.5 * (who.w - 0.5) + w * 0.34 * sin(T * 1.25 + s0) + 0.1 * u * sin(T * 2.7 + s0 * 1.7), ${size} * (0.35 + 5.4 * u * (1.15 - 0.15 * u)), 0.4 * w * cos(T * 1.05 + s0 * 2.0)) + vec3(blow.x, 0.0, blow.y) * u * u * 2.6; }`,
     // (a spark glows evenly and cools as it goes; what moves the eye is where it goes, on the smoke's slow curls, and the short streak it draws. Its size once swung some four times a second, which at thirty frames is a flicker)
-    pose: `float u = ageOf(T); vec3 c = sparkAt(T), b = sparkAt(T - 0.05), e = normalize(eyeAt - c), d = c - b; d -= e * dot(d, e); vec3 q = normalize(d + vec3(0.0, 1e-4, 0.0)), r = normalize(cross(q, e)); float s = distance(c, eyeAt) * 0.0019 * (0.7 + 0.6 * who.x) * smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.6, u); p = c + (r * position.x + q * position.y * (1.3 + min(2.2, length(d) * 9.0))) * s; n = e; a = position + who.x * 9.0;`,
+    pose: `float u = ageOf(T); vec3 c = sparkAt(T), b = sparkAt(T - 0.05), e = normalize(eyeAt - c), d = c - b; d -= e * dot(d, e); vec3 q = normalize(d + vec3(0.0, 1e-4, 0.0)), r = normalize(cross(q, e)); float s = distance(c, eyeAt) * 0.00155 * (0.7 + 0.6 * who.x) * smoothstep(0.02, 0.22, u) * smoothstep(1.0, 0.65, u); p = c + (r * position.x + q * position.y * (1.3 + min(2.2, length(d) * 9.0))) * s; n = e; a = position + who.x * 9.0;`,
     tint: `{ float u = ageOf(windT); vColor.rgb = mix(mix(${C("#ffd070", 5)}, ${C("#ff7a24", 3)}, smoothstep(0.0, 0.45, u)), ${C("#c02a10", 1.0)}, smoothstep(0.45, 1.0, u)); }`,
   });
   return [{ meshes: [flames] }, { meshes: [up] }, halos({ n: 1, colour: "#ff9a44", at: (_i, t) => ({ p: [o.at[0], o.at[1] + 0.5 * o.size, o.at[2]], r: 4.2 * o.size, k: 0.2 * flicker(t) }) })];
