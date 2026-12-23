@@ -66,8 +66,8 @@ const jobs: Record<string, { n: number; most: number }> = {},
   };
 const pump = () => {
     // (while we are being shown the land, the next is made by one worker, as long as there is plenty of it round us: two of them took the processor from the drawing on a
-    // machine with four, and frames of 27 ms became 46. If it runs short, by half of them)
-    const most = $("loading").hidden ? (room() > 1000 + 5 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
+    // machine with four: at 6x the longest frame was 38 ms, and is 22. If it runs short, by half of them; and the faster we go the sooner: at 30x one alone let it shrink to 606 m)
+    const most = $("loading").hidden ? (room() > 1000 + 20 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
     while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
         // (a laying is some twenty bands, asked for at once: a hamlet, or an animal's shape, does not wait for the end of it)
