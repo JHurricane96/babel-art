@@ -46,6 +46,9 @@ export interface Ground {
   /** The biome there (255: water, or too far off to say). */
   kind: (x: number, z: number) => number;
   crowns: (x: number, z: number, r: number) => number;
+  /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
+  tread: (x: number, z: number) => number;
+  narrow: (s: number) => number;
 }
 export interface Walker {
   now: number;
@@ -72,7 +75,7 @@ class Wayfarer implements Company {
   animals: Company["animals"];
   home = { x: 0, z: 0 };
   s = 0;
-  constructor(private at: (s: number) => [number, number], private s0: number, private t0: number, private v: number, private stride: number, side: number, size: number, phase: number) {
+  constructor(private at: (s: number) => [number, number], private s0: number, private t0: number, private v: number, private stride: number, side0: number, size: number, phase: number, narrow: (s: number) => number) {
     const end = this.home,
       place = (s: number): [number, number, number, number] => {
         // (the way's corners are cut: nobody turns on the spot)
@@ -81,7 +84,9 @@ class Wayfarer implements Company {
           [cx, cz] = at(s),
           l = Math.hypot(bx - ax, bz - az) || 1,
           dx = (bx - ax) / l,
-          dz = (bz - az) / l;
+          dz = (bz - az) / l,
+          // (one behind the other over a bridge)
+          side = side0 * narrow(s);
         return [(ax + bx + 2 * cx) / 4 + dz * side, (az + bz + 2 * cz) / 4 - dx * side, dx * Math.sign(v), dz * Math.sign(v)];
       };
     this.animals = [{ size, end, at: (t) => {
@@ -261,7 +266,7 @@ export class Herds {
       if (!band) return;
       band.take(cast);
       const at = s - Math.sign(v) * i * (1.5 + 1.1 * R(10 + i)),
-        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i));
+        herd = new Wayfarer(w.at, at, w.now, v, cast.of.gaits.walk.stride, (2.8 + 1.3 * R(20 + i)) * (ahead ? 1 : -1), large(kind) * (0.94 + 0.12 * R(30 + i)), R(40 + i), this.g.narrow);
       this.all.push({ site: -2, s: at, herd, band, kind, who: [R(50 + i)], since: w.now, next: Infinity, soft });
     });
     return true;
@@ -436,7 +441,7 @@ export class Herds {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),
         fade = Math.max(come, go);
-      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, this.g.height);
+      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer ? this.g.tread : this.g.height);
     }
   }
 }

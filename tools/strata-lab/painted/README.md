@@ -30,6 +30,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version, and which one shows if it does), `hidden` (is what is left out for being behind a hill hidden indeed), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `birds` (each habit at three moments, and clear of the land), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `parts` (what each part of a frame costs), `test` (the page's own speed test), `look` (pictures along the way) |
 | `limits.mjs` | will every graphics chip take the page's drawing programs? A pixel may read 16 textures (Direct3D, so every browser on Windows); our own machines allow 32 and never complain. Run it after anything that adds a texture; half a minute |
 | `torn.ts` | does a tree tear as one version becomes the next (wood drawn out from limb to limb, a sheet across the crown)? Arithmetic, 20 s; run it when the artist sends new trees |
+| `ford.ts` | does any animal of a herd get into the water, startled every way beside a river? Arithmetic, 4 s; run it after any change to `herd.ts` |
 | `visit.mjs` | the page as a visitor has it, phone and wide: every button, dragging, errors |
 
 The brushes, the wind and what flows come from [the stage](../concept/stage/), which belongs to the concept art session: import, do not edit.
@@ -79,8 +80,8 @@ out (the change-over then shows: 9 to 15% in a step, against 2 to 3). While the 
 once, before anything is shown: changed on the way, every tree would change at once.
 
 **Countries.** A biome is told from another by six things, each in a table of its own: its light (`climes.ts`), its ground (`floors.ts`), what grows only there and whether its trees have turned (`lands.ts`), its
-animals (`herds.ts`), its houses (`sites.ts`) and what is in its air (`motes.ts`). To add one thing to one country is a line in one of them. `walk.mjs book` puts a whole day on one sheet; `herds`, `sites` and
-`storm` show those. `&without=herds,works,climes,floors,motes` leaves some out, and `build.mjs --test` makes a page with a switch for each.
+animals (`herds.ts`), its houses (`sites.ts`) and what is in its air (`motes.ts`). To add one thing to one country is a line in one of them. `walk.mjs book` puts a whole day on one sheet; `herds`, `sites`, `streams`
+(walks to the next stream, over its bridge and on) and `storm` show those. `&without=herds,works,climes,floors,motes` leaves some out, and `build.mjs --test` makes a page with a switch for each.
 
 **The day's way** begins where 40 km of the world's journey (some 250 km) pass through the most kinds of country (`begin` in `survey.ts`; `&from=0` for its beginning, as it was). On 2026-12-23 that is 8 climates where
 it was 4.

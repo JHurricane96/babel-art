@@ -34,6 +34,8 @@ export interface Site {
   smoke: [number, number, number][];
   /** It hangs in the air. */
   floats: boolean;
+  /** A bridge: from where to where (x, z, x, z), and how high its planks are. */
+  over?: [number, number, number, number, number];
 }
 interface Part {
   /** Afloat: it rides on the water. */
@@ -336,5 +338,6 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
     floats: kind === "skystone",
+    ...(kind === "bridge" ? { over: [way[0][0], way[0][1], way[1][0], way[1][1], parts[0].y] as Site["over"] } : {}),
   };
 }

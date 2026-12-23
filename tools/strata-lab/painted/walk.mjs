@@ -366,6 +366,37 @@ try {
     writeFileSync(opt("out", "book.jpg"), Buffer.from(png.split(",")[1], "base64"));
     console.log("book", since());
   }
+  if (what.includes("streams")) {
+    // walk on from each --at=km until the way comes to a stream: 45 m and 14 m before it, on the bridge, and 12 m past it
+    const r = await page.evaluate(async ([at, weather]) => {
+      const P = painted, c = document.getElementById("view"), s = document.createElement("canvas"), g = s.getContext("2d"), said = [], rest = () => new Promise((f) => setTimeout(f, 2)), before = [45, 14, 0, -12];
+      s.width = before.length * c.width; s.height = at.length * c.height;
+      if (weather) P.set({ weather });
+      for (let i = 0; i < at.length; i++) {
+        await P.stand(at[i] * 1000);
+        P.walk(true, 6);
+        const find = () => P.works.all.find((w) => w.site.kind === "bridge" && w.s > P.where().along + 5), wade = () => { const W = P.walker(), [x, z] = W.at(W.along); return P.works.wet(x, z) && !P.works.all.some((w) => w.site.kind === "bridge" && Math.abs(w.s - W.along) < 40); }, to = P.where().along + 1500;
+        let b;
+        while (!(b = find()) && P.where().along < to && !wade()) { for (let k = 0; k < 20; k++) P.step(1 / 30), P.pose(1 / 30); while (P.busy()) P.step(0), await rest(); await rest(); }
+        if (!b && !wade()) { said.push(`ok   from ${at[i]} km: no stream in 1.5 km (at ${(P.where().day / 1000).toFixed(2)})`); continue; }
+        if (!b) { const W = P.walker(), on = (d) => P.works.wet(...W.at(W.along + d)); let u = 0, v = 0; while (on(u) && u > -99) u--; while (on(v) && v < 99) v++; said.push(`BAD  from ${at[i]} km: in the water at ${(P.where().day / 1000).toFixed(2)} km without a bridge, ${v - u - 1} m of it; bridges ${P.works.all.map((w) => `${w.site.kind} ${Math.round(w.s - W.along)}`).join(", ")}`); b = { s: W.along }; for (let q = 0; q < 4; q++) P.draw(1 / 30); g.drawImage(c, 0, i * c.height); continue; }
+        for (let k = 0; k < before.length; k++) {
+          while (P.where().along < b.s - before[k]) { P.step(1 / 60), P.pose(1 / 60); while (P.busy()) P.step(0), await rest(); }
+          // (stepping alone does not move the clock, and what comes in from far off comes by the clock)
+          P.set({ time: P.walker().now + 6 }); P.step(1 / 60);
+          for (let q = 0; q < 4; q++) P.draw(1 / 30);
+          g.drawImage(c, k * c.width, i * c.height);
+          const W = P.where(), t = `${(W.day / 1000).toFixed(2)} km, ${before[k]} m before it, ${Math.round(((Math.atan2(b.site.x - W.x, b.site.z - W.z) - P.eye.yaw) * 57.3 + 540) % 360 - 180)} degrees off; eye ${W.up.toFixed(1)} m up`;
+          g.font = `${Math.round(c.height / 20)}px sans-serif`; g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(k * c.width, i * c.height, g.measureText(t).width + 14, c.height / 14); g.fillStyle = "#fff"; g.fillText(t, k * c.width + 7, i * c.height + c.height / 19);
+        }
+        said.push(`ok   from ${at[i]} km: a stream at ${(P.where().day / 1000 - 0.012).toFixed(2)} km, ${(b.site.near.idx.length / 3000).toFixed(1)}k triangles of bridge`);
+      }
+      return { said, png: s.toDataURL("image/jpeg", 0.9) };
+    }, [opt("at", "8").split(",").map(Number), opt("weather", "")]);
+    for (const t of r.said) console.log("  ", t);
+    writeFileSync(opt("out", "streams.jpg"), Buffer.from(r.png.split(",")[1], "base64"));
+    console.log("streams", since());
+  }
   if (what.includes("sites")) {
     const r = await page.evaluate(async ([at, kinds, weather, off]) => {
       const P = painted, c = document.getElementById("view"), s = document.createElement("canvas"), g = s.getContext("2d"), said = [];

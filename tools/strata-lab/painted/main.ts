@@ -106,7 +106,7 @@ const wood = new Wood(light.casters),
   low = new Wood(undefined, true, !lite),
   life = new Life(),
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: (a, b, r) => wood.crowns(a, b, r) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
@@ -692,16 +692,38 @@ function lift() {
   rise.t = 0;
   if (rise.to > 0) (rise.to = 0), (rise.stay = 85 + 55 * hash2(n, 3, 901));
   else {
-    // (over the crowns, or not at all; and only for more of a view than there is from below)
+    // (over the crowns, or not at all, for as far as we walk before we are down again; and only for more of a view than there is from below)
     const up = 15 + 17 * hash2(n, 1, 901),
-      on = pointAt(way, wayAt, Math.min(wayEnd(), along + 60)),
-      crowns = Math.max(wood.crowns(x, z, 22), wood.crowns(on[0], on[1], 22)),
-      need = crowns > 0 ? crowns + 5 - grids.height(x, z) - eye.up : 0,
+      far = Math.max(60, Math.min(600, going * 75));
+    let crowns = wood.crowns(x, z, 30);
+    for (let d = 40; d <= far; d += 40) crowns = Math.max(crowns, wood.crowns(...pointAt(way, wayAt, Math.min(wayEnd(), along + d)), 30));
+    const need = crowns > 0 ? crowns + 5 - grids.height(x, z) - eye.up : 0,
       to = Math.max(up, need),
       gain = score(view(x, z, eye.yaw, eye.up + to)) - score(view(x, z, eye.yaw, eye.up));
     if (to < 42 && gain > 0.12) (rise.to = to), (rise.stay = 34 + 18 * hash2(n, 2, 901));
     else rise.stay = 12;
   }
+}
+/** What there is to look at besides the land, within sight: where, and how much it is worth. */
+function sights(x: number, z: number) {
+  const out: { x: number; z: number; worth: number }[] = [],
+    y = grids.height(x, z) + eye.up,
+    add = (tx: number, tz: number, top: number, near: number, far: number, worth: number) => {
+      const d = Math.hypot(tx - x, tz - z);
+      if (d < near || d > far) return;
+      for (let i = 1; i < 12; i++) if (grids.height(x + ((tx - x) * i) / 12, z + ((tz - z) * i) / 12) > y + ((top - y) * i) / 12) return;
+      out.push({ x: tx, z: tz, worth: worth * Math.min(1, 1.6 * (1 - d / far)) });
+    };
+  for (const h of herds.on ? herds.all : []) {
+    if (h.until !== undefined) continue;
+    const a = h.herd.animals[0].at(time);
+    add(a.x, a.z, grids.height(a.x, a.z) + 1.5, 12, 300, Math.min(1.5, 0.5 + 0.12 * h.herd.animals.length));
+  }
+  for (const { site: w } of works.on ? works.all : [])
+    if (w.kind === "bridge") add(w.x, w.z, w.y + 2, 8, 170, 1.8);
+    else if (w.floats) add(w.x, w.z, w.y + 60, 60, 1500, 1.5);
+    else add(w.x, w.z, w.y + 5, 25, w.kind === "wayside" ? 260 : 620, w.kind === "wayside" ? 0.9 : 1.4);
+  return out;
 }
 /** Every second or so: is there more to see to one side? Then look there, and stay with it a while. */
 function weigh(v: number) {
@@ -711,7 +733,10 @@ function weigh(v: number) {
         [tx, tz] = pointAt(way, wayAt, a + 60);
       return { x, z, az: Math.atan2(tx - x, tz - z) };
     }),
-    worth = (off: number) => s.reduce((n, p) => n + score(view(p.x, p.z, p.az + off)), 0) / 2 - 0.45 * Math.abs(off);
+    things = sights(s[0].x, s[0].z),
+    // (the best of them that would be well inside the picture)
+    seen = (p: { x: number; z: number; az: number }, off: number) => things.reduce((n, t) => Math.max(n, t.worth * Math.max(0, Math.min(1, 1.7 - (1.5 * Math.abs(turn(Math.atan2(t.x - p.x, t.z - p.z) - p.az - off))) / half()))), 0),
+    worth = (off: number) => s.reduce((n, p) => n + score(view(p.x, p.z, p.az + off)) + seen(p, off), 0) / 2 - 0.45 * Math.abs(off);
   let best = lean.to,
     most = worth(lean.to) + 0.45;
   for (let k = -4; k <= 4; k++) {

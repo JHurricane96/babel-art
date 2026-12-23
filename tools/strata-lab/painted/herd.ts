@@ -319,6 +319,12 @@ export class Herd {
   get wide() {
     return this.animals.reduce((m, a) => Math.max(m, Math.hypot(a.end.x - this.home.x, a.end.z - this.home.z)), 0);
   }
+  /** Whether an animal can go straight from one place to another: every four metres of it, so that no stream is leapt over unseen. */
+  private open(x0: number, z0: number, x1: number, z1: number) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 4));
+    for (let i = 1; i <= n; i++) if (!this.land.free(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
+    return true;
+  }
   /** The next grass for one of them: a few steps on, not where another stands or goes, and not away from the rest. */
   private spot = (a: Animal): [number, number] | undefined => {
     const face = Math.atan2(a.end.dx, a.end.dz);
@@ -329,7 +335,7 @@ export class Herd {
         d = (2.5 + 6.5 * a.R()) * Math.max(0.8, a.size),
         x = a.end.x + Math.sin(w) * d,
         z = a.end.z + Math.cos(w) * d;
-      if (!this.land.free(x, z) || !this.land.free((x + a.end.x) / 2, (z + a.end.z) / 2)) continue;
+      if (!this.open(a.end.x, a.end.z, x, z)) continue;
       let room = 9;
       for (const b of this.animals) {
         if (b === a) continue;
@@ -343,8 +349,19 @@ export class Herd {
     }
     return best;
   };
+  /** Whether all of the way it is to go is fit to walk on: it leaves as it stands and swings round, which takes it far to the side of the straight line. */
+  private dry(a: Animal) {
+    const { last } = a;
+    if (last.is !== "go") return true;
+    for (let s = 2.5; s < last.way.long + 2.9; s += 3) {
+      const [x, z] = along(last.way, s);
+      if (!this.land.free(x, z)) return false;
+    }
+    return true;
+  }
   /** How near others may come to one while it goes (m, middle to middle). */
   private clear = (a: Animal, among = this.animals, from = a.last.t0, room = 0.5) => {
+    if (!this.dry(a)) return false;
     for (let t = from; t < a.last.t1 + 1; t += 0.2) {
       const p = a.at(t);
       for (const b of among) {
@@ -377,7 +394,7 @@ export class Herd {
     if (this.called) return false;
     const l = Math.hypot(dx, dz) || 1,
       ahead = (a: Animal) => (a.end.x * dx + a.end.z * dz) / l,
-      ok = this.animals.filter((a) => [0.3, 0.65, 1].every((u) => this.land.free(a.end.x + dx * u, a.end.z + dz * u))).length;
+      ok = this.animals.filter((a) => this.open(a.end.x, a.end.z, a.end.x + dx, a.end.z + dz)).length;
     if (ok < this.animals.length * 0.6) return false;
     const left = [...this.animals].sort((a, b) => ahead(b) - ahead(a));
     this.called = { dx, dz, at: now + 0.7 + left.length / 30, front: ahead(left[0]), left, gone: [] };
@@ -397,7 +414,7 @@ export class Herd {
         x = was.end.x + dx + (dz / l) * side,
         z = was.end.z + dz - (dx / l) * side,
         from = Math.max(now + 0.05, at + Math.min(3, back * 0.1) + 0.5 * a.R() + Math.floor(k / 5) * 1.1);
-      if (![0.25, 0.5, 0.75, 1].every((u) => this.land.free(was.end.x + (x - was.end.x) * u, was.end.z + (z - was.end.z) * u))) continue;
+      if (!this.open(was.end.x, was.end.z, x, z)) continue;
       a.go(x, z, l > 25, from);
       if (this.clear(a, stay, from, 0.45)) return void gone.push(a);
       a.back(was);

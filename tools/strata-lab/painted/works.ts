@@ -110,6 +110,30 @@ export class Works {
     this.from(origin);
     return w;
   }
+  /** How high one treads at a place of the world where the ground is `h`: on the planks of a bridge, if there is one. */
+  tread(x: number, z: number, h: number) {
+    for (const { site } of this.all) {
+      if (!site.over || Math.abs(x - site.x) > 40 || Math.abs(z - site.z) > 40) continue;
+      const [ax, az, bx, bz, y] = site.over,
+        l = Math.hypot(bx - ax, bz - az),
+        u = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l,
+        v = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l;
+      // (a step up at either end, taken over a metre)
+      if (v < 1.6 && u > -1 && u < l + 1) return h + (Math.max(h, y) - h) * Math.min(1, Math.max(0, Math.min(u + 1, l + 1 - u)));
+    }
+    return h;
+  }
+  /** How near the way comes to a bridge at `s` metres along it: 0 on it, 1 from some 16 m off. */
+  narrow(s: number) {
+    let k = 1;
+    for (const w of this.all) {
+      if (!w.site.over) continue;
+      const [ax, az, bx, bz] = w.site.over,
+        u = Math.min(1, Math.max(0, (Math.abs(s - w.s) - Math.hypot(bx - ax, bz - az) / 2 - 2) / 14));
+      k = Math.min(k, u * u * (3 - 2 * u));
+    }
+    return k;
+  }
   /** The origin is here now. */
   from(o: { x: number; z: number }) {
     for (const w of this.all) w.u.siteAt.value.set(w.site.x - o.x, w.site.y, o.z - w.site.z);
