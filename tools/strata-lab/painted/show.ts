@@ -32,6 +32,15 @@ function sees(x0: number, z0: number, x: number, z: number, top: number) {
   for (let i = 1; i < 16; i++) if (ground(x0 + ((x - x0) * i) / 16, z0 + ((z - z0) * i) / 16) > y + ((top - y) * i) / 16) return false;
   return true;
 }
+/** Whether a house stands between a place and another. */
+function behind([ax, az]: [number, number], [bx, bz]: [number, number], houses: [number, number, number][]) {
+  const l = Math.hypot(bx - ax, bz - az);
+  return houses.some(([x, z, r]) => {
+    const u = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (l * l)));
+    // (a house is longer than it is wide)
+    return r > 3 && Math.hypot(bx - x, bz - z) > r - 0.5 && Math.hypot(ax + (bx - ax) * u - x, az + (bz - az) * u - z) < Math.min(r + 1, Math.hypot(bx - x, bz - z) - 0.3);
+  });
+}
 export interface Shown {
   spot: Spot;
   /** Something built: the stretch of way it stands by, which one, of what kind, how far along from where we stand. */
@@ -43,6 +52,8 @@ export interface Shown {
 export interface Wanted {
   kind?: string;
   turns?: boolean;
+  /** A kind of animal they must keep. */
+  flock?: string;
   biomes?: number[];
   bank?: boolean;
   stream?: boolean;
@@ -78,8 +89,7 @@ export function show(j: Journey, total: number, o: Wanted, after: number): Shown
       let w = 0;
       while (w < 46 && wet(...on(s + w))) w += 2;
       if (wet(a, b) || w < 4 || w >= 44) continue;
-      const m = s + w / 2;
-      return { spot: stand(s - 42, Math.atan2(on(m)[0] - a, on(m)[1] - b)), built: { way: [on(s - 2.6), on(s + w + 1)], seed: Math.floor(s) + 7, kind: "bridge", s: 42 }, s };
+      return { spot: stand(s - 42, Math.atan2(x - a, z - b)), s };
     }
     if (o.kind) {
       if (!belongs(o.kind, biome)) continue;
@@ -87,22 +97,24 @@ export function show(j: Journey, total: number, o: Wanted, after: number): Shown
         const way = Array.from({ length: 31 }, (_, i) => on(s + (i - 15) * 6)),
           it = site(way, seed, o.kind, true);
         if (!it || (o.turns !== undefined && o.turns !== it.turns.length > 0)) continue;
+        const kept = o.flock ? it.flocks.find((f) => f.group.some(([k]) => k.startsWith(o.flock!))) : undefined;
+        if (o.flock && !kept) continue;
         // from where is it seen best? Round about it, near enough, on dry ground, nothing in between, with land to look at behind it; a mill from before its sails or its wheel
         const t = it.turns[0],
-          [tx, tz] = t ? [it.x + t.at[0], it.z - t.at[2]] : [it.x, it.z],
+          [tx, tz] = kept ? [kept.x, kept.z] : t ? [it.x + t.at[0], it.z - t.at[2]] : [it.x, it.z],
           low = ground(tx, tz),
           // (boats lie low, under the bank)
           top = it.floats ? it.y + 40 : o.kind === "boats" && !t ? Math.max(low, G.level) + 0.8 : low + 5,
-          near = it.floats ? 95 : t ? 30 : o.kind.startsWith("wayside") ? 15 : o.kind === "boats" ? 26 : Math.min(62, 0.7 * it.r + 22);
+          near = kept ? (o.flock === "hen" ? 9 : 21) : it.floats ? 95 : t ? 30 : o.kind.startsWith("wayside") ? 15 : o.kind === "boats" ? 26 : Math.min(62, 0.7 * it.r + 22);
         let best = -1e9,
           from: [number, number] = [0, 0];
         for (let k = 0; k < 60; k++) {
           const a = (k % 20) * 0.314,
             d = near * [1, 1.25, 0.85][Math.floor(k / 20)],
             p: [number, number] = [tx + Math.sin(a) * d, tz + Math.cos(a) * d];
-          if (wet(...p) || it.clear.some(([u, v, r]) => Math.hypot(u - p[0], v - p[1]) < r + 7) || !sees(...p, tx, tz, top)) continue;
+          if (wet(...p) || it.clear.some(([u, v, r]) => Math.hypot(u - p[0], v - p[1]) < r + (kept ? 2.5 : 7)) || !sees(...p, tx, tz, top) || (kept && behind(p, [tx, tz], it.clear))) continue;
           const v = look(ground, ...p, a + Math.PI),
-            w = score(v) - (v.face > 0.3 ? 6 : 0) + (t ? 2.2 * (Math.sin(a) * t.axis[0] - Math.cos(a) * t.axis[2]) : 0) - 0.05 * Math.abs(ground(...p) - ground(tx, tz));
+            w = score(v) - (v.face > 0.3 ? 6 : 0) + (t && !kept ? 2.2 * (Math.sin(a) * t.axis[0] - Math.cos(a) * t.axis[2]) : 0) - 0.05 * Math.abs(ground(...p) - ground(tx, tz));
           if (w > best) (best = w), (from = p);
         }
         if (best < -3) continue;

@@ -432,7 +432,7 @@ const CLOUDSEA = `uniform vec4 sea; uniform vec2 here; ${VN3} float seaT;
         float o = vn3(vec3(w / 2300.0, 129.0)), a = abs(2.0 * vn3(vec3(v / 640.0, 131.0)) - 1.0), b = abs(2.0 * vn3(vec3(v / 230.0, 133.0 + sea.w * 0.012)) - 1.0), c = abs(2.0 * vn3(vec3(v / 84.0, 137.0 + sea.w * 0.03)) - 1.0);
         return 0.3 * o + 0.4 * sqrt(a) + 0.2 * sqrt(b) + 0.1 * mix(0.5, sqrt(c), fine); }
       vec4 cloudsea(vec3 ray, float far, float mu) {
-        float up = eye.y - sea.x, A = sea.z, ta = max(0.0, (up - 0.5 * A) / -ray.y), tb = min((up + 0.5 * A) / -ray.y, 90000.0); if (ta > far) return vec4(0.0);
+        float up = eye.y - sea.x, A = sea.z, ta = max(0.0, (up - 0.5 * A) / -ray.y), tb = min((up + 0.5 * A) / -ray.y, 90000.0); if (ta > far || up < 0.5 * A) return vec4(0.0);
         float fine = smoothstep(9000.0, 2000.0, ta), s = (tb - ta) / 14.0, was = 1e9, hit = tb;
         for (int i = 1; i <= 14; i++) { float t = ta + s * float(i); vec3 q = eye + ray * t; float d = q.y - sea.x - A * (swell(q.xz + here, fine) - 0.5); if (d < 0.0) { hit = was > 1e8 ? t : t - s * -d / (was - d); break; } was = d; }
         vec2 w = (eye + ray * hit).xz + here; float e = 10.0 + 0.008 * hit, h = swell(w, fine); vec2 g = vec2(swell(w + vec2(e, 0.0), fine), swell(w + vec2(0.0, e), fine)) - h;

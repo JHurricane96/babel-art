@@ -39,6 +39,10 @@ export interface Site {
   /** What turns (a mill's sails, its wheel): about which point (from the middle), about what axis, how fast (radians a second). In the scene's directions. */
   /** Who is about: at work, or sitting by a door; where, and which way they look. */
   folk: { kind: string; x: number; z: number; fx: number; fz: number }[];
+  /** The animals they keep: kinds and how many (herds.ts), where, and how far they may go from there: in a walled field along and across it (`ux`, `uz`: along), or all round. */
+  flocks: { group: [string, number, number][]; x: number; z: number; ux: number; uz: number; along: number; across: number }[];
+  /** Where the grass is kept short: x, z, how far round, by how much (0 to 1). */
+  mown: [number, number, number, number][];
   turns: { built: Built; at: [number, number, number]; axis: [number, number, number]; speed: number }[];
 }
 interface Part {
@@ -208,6 +212,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     taken: [number, number, number][] = [],
     smoke: [number, number, number][] = [],
     folk: Site["folk"] = [],
+    flocks: Site["flocks"] = [],
+    mown: Site["mown"] = [],
     free = (x: number, z: number, r: number) => taken.every(([a, b, c]) => Math.hypot(a - x, b - z) > r + c);
   // (a floating rock is a wonder: two or three a day. It finds room anywhere, the others do not, so it is drawn far more often than its share of the tries)
   // ("hamlet:ger": one of that kind, wherever it is, to look at it)
@@ -410,7 +416,11 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
         const seed = Math.floor(6 * R(1580)),
           facing = 6.283 * R(1581);
         // one or two hoeing, some way apart, much the same way round
-        for (let i = 0; i < 1 + Math.floor(1.8 * R(1582)); i++) {
+        // (or sheep, instead)
+        const sheep = R(1590) < 0.6;
+        if (sheep) flocks.push({ group: [["sheep", 7, 15], ["sheep-brown", 1, 2]], x: p.x, z: p.z, ux: p.dx, uz: p.dz, along: W - 1.4, across: D - 1.4 });
+        mown.push([p.x, p.z, 0.5 * (W + D) + 1, sheep ? 0.78 : 0.7]);
+        for (let i = 0; i < 1 + Math.floor(1.8 * R(1582)) && !sheep; i++) {
           const [x, z] = to((R(1583 + i) - 0.5) * 2 * (W - 3.5), (i ? 0.45 : -0.35) * (D - 2)),
             a = facing + 0.5 * (R(1586 + i) - 0.5);
           folk.push({ kind: i === Math.floor(1.99 * R(1589)) ? "folk-hoe" : "folk-hoe-2", x, z, fx: Math.cos(a), fz: Math.sin(a) });
@@ -432,6 +442,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
             taken.push([x, z, 2.2]);
           }
         }
+        // (nothing grows wild in it)
+        taken.push([p.x, p.z, Math.min(W, D) - 1]);
         break;
       }
     // people: by a door, with their back to the wall; with pails, on the way to one; children between the houses
@@ -447,7 +459,31 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       const p = fronts[i],
         off = home.row ? 0.9 : home.r + 0.3,
         side = (R(1610 + i) < 0.5 ? -1 : 1) * 1.5;
-      if (R(1600 + i) < 0.55 && stand(m ? "folk-sit" : "folk-sit-2", p.x + p.fx * off - p.fz * side, p.z + p.fz * off + p.fx * side, p.fx, p.fz)) m++;
+      if (R(1600 + i) < 0.55 && stand(m ? "folk-sit" : "folk-sit-2", p.x + p.fx * off - p.fz * side, p.z + p.fz * off + p.fx * side, p.fx, p.fz)) {
+        mown.push([p.x + p.fx * (off + 1.5), p.z + p.fz * (off + 1.5), 4.6, 0.86]);
+        // hens on the trodden ground before the door
+        if (!m && R(1605) < 0.75) flocks.push({ group: [["hen", 2, 5], ["cock", 1, 1], ["hen-pale", 1, 3]], x: p.x + p.fx * (off + 2.6) + p.fz * side, z: p.z + p.fz * (off + 2.6) - p.fx * side, ux: 1, uz: 0, along: 4, across: 4 });
+        m++;
+      }
+    }
+    // and larger ones about the houses
+    {
+      const cattle = ({ cottage: [["cow", 1, 3], ["cow-pied", 1, 2]], log: [["cow-pied", 1, 2]], north: [["goat", 3, 6]], town: [["goat", 2, 5], ["goat-tawny", 1, 4]], mud: [["goat-tawny", 3, 7], ["goat", 1, 4]], ger: [["sheep", 8, 18], ["goat", 2, 5]], stilt: [["cow", 1, 3]] } as Record<string, [string, number, number][]>)[style];
+      const beast = (group: [string, number, number][], chance: number, k0: number, from: number, to: number, room: number) => {
+        for (let k = 0; k < 16 && R(k0) < chance; k++) {
+          const [hx, hz, hr] = houses[Math.floor(R(k0 + 1 + k) * houses.length * 0.999)],
+            a = 6.283 * R(k0 + 20 + k),
+            d = hr + from + (to - from) * R(k0 + 40 + k),
+            [x, z] = [hx + Math.cos(a) * d, hz + Math.sin(a) * d],
+            g = under(x, z, 3);
+          if (!g.dry || g.hi - g.lo > 1.6 || !free(x, z, 2.5) || !clearOfWay(way, x, z, 5)) continue;
+          flocks.push({ group, x, z, ux: 1, uz: 0, along: room, across: room });
+          mown.push([x, z, room + 2, 0.55]);
+          return;
+        }
+      };
+      if (cattle && kind === "hamlet") beast(cattle, 0.7, 1760, 7, 24, 14);
+      if (style !== "hide") beast([[R(1830) < 0.5 ? "donkey" : "donkey-pack", 1, 1]], 0.4, 1840, 2, 5, 3);
     }
     for (const [kind2, chance, n] of [["folk-pails", 0.5, 1], ["folk-child", 0.6, 2]] as [string, number, number][]) {
       if (kind === "lone" || R(1620 + n) > chance) continue;
@@ -498,6 +534,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
     floats: kind === "skystone",
     folk,
+    flocks,
+    mown,
     ...(kind === "bridge" ? { over: [way[0][0], way[0][1], way[1][0], way[1][1], parts[0].y] as Site["over"] } : {}),
   };
 }

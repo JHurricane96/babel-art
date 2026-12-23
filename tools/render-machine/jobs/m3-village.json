@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/painted/walk.mjs", "film", "--seed=20261223", "--show=Cows", "--still", "--s=12", "--w=1920", "--h=1080", "--out=out/village.mp4"], "minutes": 6, "env": {"VISTA_GL": "egl"}}

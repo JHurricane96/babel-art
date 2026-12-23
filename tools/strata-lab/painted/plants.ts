@@ -598,6 +598,8 @@ const FOOT = "0.42",
 const COLS = 512, // (texels to a row of the tufts' picture)
   /** A tile's tufts in so many shares, by how far off they are gone: the far tiles ask for the last shares only. */
   SHARES = 6;
+/** So many places at once where the grass is kept short. */
+const MOWN = 16;
 export class Grass {
   group = new THREE.Group();
   private rings: { o: Ring; tiles: THREE.DataTexture; rows: number; to: THREE.WebGLRenderTarget; mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; last: string }[];
@@ -615,10 +617,15 @@ export class Grass {
     this.fine.value = f;
     this.again();
   }
+  /** Where the grass is short: x, z in the world, how far round (m), by how much. */
+  mow(l: [number, number, number, number][]) {
+    (this.place.m.uniforms.mown.value as THREE.Vector4[]).forEach((v, i) => (l[i] ? v.set(...l[i]) : v.set(0, 0, 1, 0)));
+    this.again();
+  }
   /** `share`: how many of the tufts to grow (1 all); `plain`: for a small screen, where a blade bends in fewer pieces. */
   constructor(share = 1, plain = false) {
     this.place = new Pass(
-      `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; ${READ} ${VN3} ${groundShader.code}
+      `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; uniform vec4 mown[${MOWN}]; ${READ} ${VN3} ${groundShader.code}
       layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
       float rnd(vec2 c, float s) { c = mod(c, 1021.0); return fract(sin(dot(c, vec2(127.1, 311.7)) + s * 74.7) * 43758.5453); }
       void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per); vec3 t3 = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rgb; int k = id - tile * int(per) + int(t3.z) * int(per); vec2 t = t3.xy, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
@@ -627,8 +634,10 @@ export class Grass {
         vec2 wp = p + world.xy; vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass); d = mix(d, headed(d), heads); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
+        // (kept short: grazed, hoed, trodden)
+        for (int i = 0; i < ${MOWN}; i++) if (mown[i].w > 0.0) tall *= 1.0 - mown[i].w * (1.0 - smoothstep(0.72, 1.0, distance(wp, mown[i].xy) / mown[i].z + 0.14 * (rnd(c, 7.0) - 0.5)));
         o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, heads, floor(1000.0 * (float(k) + 0.5) / (per * float(${SHARES}))) + min(0.9999, rnd(c, 4.0))); o2 = vec4(d, 1.0); }`,
-      { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 } },
+      { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 }, mown: { value: Array.from({ length: MOWN }, () => new THREE.Vector4()) } },
       { glslVersion: THREE.GLSL3 },
     );
     this.rings = RINGS.map((r0, i) => {

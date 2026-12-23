@@ -83,7 +83,7 @@ out (the change-over then shows: 9 to 15% in a step, against 2 to 3). While the 
 once, before anything is shown: changed on the way, every tree would change at once.
 
 **Countries.** A biome is told from another by six things, each in a table of its own: its light (`climes.ts`), its ground (`floors.ts`), what grows only there and whether its trees have turned (`lands.ts`), its
-animals (`herds.ts`), its houses (`sites.ts`) and what is in its air (`motes.ts`). To add one thing to one country is a line in one of them. `walk.mjs book` puts a whole day on one sheet; `herds`, `sites`, `streams`
+animals (`herds.ts`), its houses, with who works there and what they keep (`sites.ts`: `folk`, `flocks`), and what is in its air (`motes.ts`). To add one thing to one country is a line in one of them. `walk.mjs book` puts a whole day on one sheet; `herds`, `sites`, `streams`
 (walks to the next stream, over its bridge and on) and `storm` show those. `&without=herds,works,climes,floors,motes` leaves some out, and `build.mjs --test` makes a page with a switch for each.
 
 **The day's way** begins where 40 km of the world's journey (some 250 km) pass through the most kinds of country (`begin` in `survey.ts`; `&from=0` for its beginning, as it was). On 2026-12-23 that is 8 climates where

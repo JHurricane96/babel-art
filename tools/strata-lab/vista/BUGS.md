@@ -205,9 +205,10 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 
 ## The painted page (`../painted/`)
 
-- **Hair-thin lines above the crowns of oaks** 20 to 40 m off, against the sky: bits of twig left over while the near version becomes the middle one (tester, 2026-12-23).
 - **An echo of the skyline** in the sky a few points above a far ridge, faint: the brushes ring at a hard edge (tester, 2026-12-23; also in the 3840 pictures).
-- **A hawthorn 4 to 6 m off is a green haze**: its near version has leaves finer than a brush stroke (tester, 2026-12-23; told to the artist).
 - **A boat drawn up on the bank** has grass growing through its lower edge (tester, 2026-12-23).
 - **A white patch at the waterline** here and there, a metre or two long, where the water is a few centimetres deep and shows only sky (tester, 2026-12-23).
 - **Single stones on steep rock** with nothing under them (tester, 2026-12-23).
+- **Large bare slopes with no strokes in them**, a gold dome at 17.7 km of 2026-12-23, a beige wedge at 19.6 km of 2026-12-24: they read as sheets, not as sand or stone (tester, 2026-12-23).
+- **Far drifts of flowers** are strips of one colour; less so since 2026-12-23, when green was mixed into them (tester).
+- **Single tufts of leaves** hang a little off the crowns of mangroves and near bushes (tester, 2026-12-23).

@@ -66,6 +66,8 @@ export class Works {
   private next = 0;
   /** How far along the way streams have been looked for. */
   private looked = 0;
+  /** Told when something has been built, or is gone. */
+  changed?: () => void;
   /** What is under the way there: whether it is water. */
   wet?: (x: number, z: number) => boolean;
   private busy = false;
@@ -116,6 +118,7 @@ export class Works {
     this.all.push(w);
     this.clearing(site.clear);
     this.from(origin);
+    if (site.mown.length) this.changed?.();
     return w;
   }
   /** How high one treads at a place of the world where the ground is `h`: on the planks of a bridge, if there is one. */
@@ -175,7 +178,7 @@ export class Works {
         this.looked = b;
         // (unless there is one)
         const [mx, mz] = w.at((a + b) / 2);
-        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 2.6)), w.at(b + 1)], (a + b) / 2, Math.floor(a) + 7, w.now, Math.abs(a - w.along) > 120, origin, "bridge");
+        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 3.8)), w.at(b + 2.2)], (a + b) / 2, Math.floor(a) + 7, w.now, Math.abs(a - w.along) > 120, origin, "bridge");
       }
     }
     for (const q of this.all.slice()) {
@@ -184,6 +187,7 @@ export class Works {
         this.drop(q);
         this.all.splice(this.all.indexOf(q), 1);
         this.from(origin);
+        if (q.site.mown.length) this.changed?.();
         continue;
       }
       const k = q.soft ? Math.min(1, (w.now - q.since) / 4) : 1;
@@ -216,9 +220,11 @@ class Smoke {
         depthWrite: false,
         uniforms: { windT: AIR.windT, blow: AIR.blow, gust: AIR.gust, low: SKY.low, top: SKY.top, sc: SKY.sc },
         vertexShader: `attribute vec4 fire; uniform float windT, gust; uniform vec2 blow; varying vec2 q; varying float age, who;
+          // (a puff is drawn out along the way it goes, as far as to the next one: blown fast they would be a row of dots)
           void main() { float life = 11.0, i = fire.w; who = fract(i * 0.6180339); age = fract(windT / life + i / ${PUFFS.toFixed(1)}); float t = age * life; q = position.xy;
             vec3 c = fire.xyz + vec3(blow.x, 0.0, blow.y) * (0.5 + 2.4 * gust) * t * (0.35 + 0.65 * smoothstep(0.0, 5.0, t)) + vec3(0.0, 1.15 * t * (1.0 - 0.035 * t), 0.0) + 0.35 * age * vec3(sin(t * 0.9 + who * 20.0), 0.6 * sin(t * 1.3 + who * 9.0), cos(t * 0.8 + who * 14.0));
-            float r = 0.22 + 0.24 * t * (0.8 + 0.4 * who); vec4 p = viewMatrix * vec4(c, 1.0); p.xy += position.xy * r; gl_Position = projectionMatrix * p; }`,
+            float r = 0.22 + 0.24 * t * (0.8 + 0.4 * who); vec3 v = vec3(blow.x, 0.0, blow.y) * (0.5 + 2.4 * gust) * (0.35 + 0.65 * smoothstep(0.0, 5.0, t)) + vec3(0.0, 1.15 * (1.0 - 0.07 * t), 0.0); vec2 way = (viewMatrix * vec4(v, 0.0)).xy; float go = length(way); way = go > 1e-3 ? way / go : vec2(0.0, 1.0);
+            vec4 p = viewMatrix * vec4(c, 1.0); p.xy += way * position.y * max(r, 1.15 * go * life / ${PUFFS.toFixed(1)}) + vec2(-way.y, way.x) * position.x * r; gl_Position = projectionMatrix * p; }`,
         fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, who; void main() { float d = length(q); float a = smoothstep(1.0, 0.1, d) * 0.6 * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.5); if (a < 0.004) discard; gl_FragColor = vec4(mix(low, top, 0.55) * (0.5 + 0.16 * q.y) + sc * 0.012, a); }`,
       }),
     );

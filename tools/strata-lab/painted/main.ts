@@ -122,6 +122,7 @@ const wood = new Wood(light.casters),
   gusts = new Gusts();
 herds.on = !without("herds");
 works.on = !without("works");
+works.changed = () => grass.mow(works.all.flatMap((w) => w.site.mown.map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) }))).sort((a, b) => a.d - b.d).map((q) => q.m));
 works.wet = (x, z) => grids.kind(x, z) === 255 && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
@@ -404,7 +405,9 @@ function reorigin(far = 1200) {
 /** A sea of cloud at dawn, where we stand high over low land (air.ts): how high it lies and how much of it there is. It comes and goes over some ten seconds, and never comes up to us. */
 const sea = { on: !without("sea"), h: 0, k: 0 };
 function clouds(dt: number, atOnce = false) {
-  const up = cam.position.y - floor,
+  // (by where we stand: the camera is put there only when a frame is drawn)
+  const y = grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up + rise.now,
+    up = y - floor,
     dawn = weather === "dawn" ? 1 : weather === "day" ? Math.min(1, Math.max(0, (8.6 - moment.hour) / 1.3)) : 0,
     s = Math.min(1, Math.max(0, (up - 85) / 45)),
     k = sea.on ? dawn * s * s * (3 - 2 * s) * (1 - moment.storm) : 0,
@@ -413,7 +416,7 @@ function clouds(dt: number, atOnce = false) {
   if (sea.k < 0.004) sea.h = h;
   else sea.h += (h - sea.h) * (atOnce ? 1 : 1 - Math.exp(-dt / 14));
   const high = Math.min(130, 0.5 * up);
-  sea.h = Math.min(sea.h, cam.position.y - 28 - 0.5 * high);
+  sea.h = Math.min(sea.h, y - 28 - 0.5 * high);
   dev?.sea(sea.h, sea.k, high, time);
 }
 const lowest = (x: number, z: number, az: number) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * 150, z + Math.cos(az) * k * 150)));
@@ -643,6 +646,7 @@ async function go(i: number) {
   life.clear(time);
   herds.clear();
   works.clear();
+  works.changed?.();
   clime.go(p.biome, 1);
   frames = 0;
   landed = true;
@@ -959,6 +963,7 @@ interface Sight {
   bank?: boolean;
   kind?: string;
   turns?: boolean;
+  flock?: string;
   stream?: boolean;
   biome?: number;
   /** High over low land; and the weather it needs. */
@@ -998,6 +1003,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
       ["Large animals", [herd("Elephants", "elephant"), herd("Giraffes", "giraffe"), herd("Bison", "bison"), herd("Wildebeest and zebras", "wildebeest"), herd("Wild horses", "horse-bay"), herd("Camels", "camel"), herd("Red deer", "stag"), herd("Caribou", "caribou"), herd("Pronghorn", "pronghorn"), herd("Gazelles", "gazelle"), herd("Ibex", "ibex"), herd("Bear", "bear"), herd("Wolves", "wolf")]],
       ["Small animals", [herd("Fox", "fox"), herd("Hares", "hare"), herd("Boar and piglets", "boar"), herd("Herons", "heron", true), herd("Flamingos", "flamingo", true)]],
       ["Built", [built("Village of stone houses", "hamlet:cottage"), built("Windmill", "hamlet:cottage", true), built("Water mill", "boats", true), built("Boats and jetty", "boats"), { label: "Bridge", stream: true }, built("Log cabins", "hamlet:log"), built("Town street", "hamlet:town"), built("Mud houses", "hamlet:mud"), built("Felt tents", "hamlet:ger"), built("Hide tents", "hamlet:hide"), built("Houses on stilts", "hamlet:stilt")]],
+      ["Kept animals", [{ label: "Sheep", kind: "hamlet", flock: "sheep" }, { label: "Cows", kind: "hamlet", flock: "cow" }, { label: "Goats", kind: "hamlet", flock: "goat" }, { label: "Hens at a door", kind: "hamlet", flock: "hen" }, { label: "Donkey", kind: "hamlet", flock: "donkey" }]],
       ["By the way", [built("Ruin", "wayside:ruin"), built("Standing stones", "wayside:standing"), built("Shrine", "wayside:shrine"), built("Cairn", "wayside:cairn")]],
       ["Wonders", [built("Floating rocks", "skystone"), { label: "Sea of cloud", over: true, sky: "dawn" }, { label: "Thunderstorm", sky: "storm" }]],
     ],
@@ -1005,7 +1011,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
     last = new Map<Sight, number>(),
     WADERS: Record<string, Group> = { heron: [["heron", 1, 3]], flamingo: [["flamingo", 9, 26]] },
     wants = (w: Sight): Wanted => ({
-      kind: w.kind, turns: w.turns, stream: w.stream, bank: w.bank, over: w.over,
+      kind: w.kind, turns: w.turns, flock: w.flock, stream: w.stream, bank: w.bank, over: w.over,
       biomes: w.biome !== undefined ? [w.biome] : w.herd === "flamingo" ? BIOMES.flatMap((b, i) => (HOT.has(b.zone) ? [i] : [])) : w.herd && !w.bank ? herdsOf(w.herd).biomes : undefined,
     }),
     go1 = async (w: Sight) => {
@@ -1027,11 +1033,23 @@ if (typeof TRYING !== "undefined" && TRYING) {
         if (w.sky && weather !== w.sky) (before ??= weather), (weather = w.sky), shown(), dress();
         else if (!w.sky && before) (weather = before), (before = undefined), shown(), dress();
         // nothing in the way: a lane from us to it, clear of what grows
-        const reach = o.built ? 0.9 * Math.hypot(o.built.way[15][0] - o.spot.x, o.built.way[15][1] - o.spot.z) + 14 : w.bank ? 34 : group ? 44 : 0,
-          lane = Array.from({ length: Math.floor(reach / 5) }, (_, k): [number, number, number] => [o.spot.x + Math.sin(o.spot.az) * (k + 1) * 5, o.spot.z + Math.cos(o.spot.az) * (k + 1) * 5, 3 + 0.22 * (k + 1) * 5]);
+        const mid = o.built?.way[o.built.way.length >> 1],
+          reach = w.over ? 70 : mid ? 0.9 * Math.hypot(mid[0] - o.spot.x, mid[1] - o.spot.z) + 14 : w.bank ? 34 : group ? 44 : 0,
+          lane = Array.from({ length: Math.floor(reach / 5) }, (_, k): [number, number, number] => [o.spot.x + Math.sin(o.spot.az) * (k + 1) * 5, o.spot.z + Math.cos(o.spot.az) * (k + 1) * 5, 3 + (w.over ? 0.4 : 0.22) * (k + 1) * 5]);
         if (w.kind !== "skystone") wood.clearing(lane), low.clearing(lane);
         if (w.kind === "skystone") aside.pitch = eye.pitch = 0.12;
         if (o.built) await works.add(o.built.way, o.built.s, o.built.seed, time, false, origin, o.built.kind);
+        if (w.stream) {
+          // the walk builds its own bridge, where it comes to the water: we wait for that, and look at it
+          for (let k = 0; k < 80 && !works.all.some((q) => q.site.over); k++) {
+            for (let n = 0; n < 4; n++) works.step(walker(), origin);
+            await new Promise((f) => setTimeout(f, 40));
+          }
+          const b = works.all.find((q) => q.site.over)?.site;
+          if (!b || Math.hypot(b.x - o.spot.x, b.z - o.spot.z) > 110) continue;
+          eye.yaw = gaze.yaw = Math.atan2(b.x - o.spot.x, b.z - o.spot.z);
+          return;
+        }
         if (!group) return;
         herds.step(walker(), 0);
         if (herds.all.some((h) => h.kind === group[0][0])) return;
