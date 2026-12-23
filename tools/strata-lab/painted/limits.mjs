@@ -2,7 +2,7 @@
 // which draws for every browser on Windows, gives no more. The machines we check on give 32, so nothing here shows it when a program asks for too many: on Windows
 // it is then not drawn at all (the ground was missing on the owner's laptop, 2026-12-23). So: count. Each stage of each program is linked with a bare partner, and the driver asked
 // which textures are left in use.
-//   node limits.mjs [PAGE.html]                                about half a minute; without a page it builds one
+//   node limits.mjs [PAGE.html] [--lite: as a phone draws it]   about half a minute; without a page it builds one
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../vista/harness/lib.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   dir = mkdtempSync(join(tmpdir(), "limits-")),
-  given = process.argv[2],
+  lite = process.argv.includes("--lite"),
+  given = process.argv.slice(2).find((a) => !a.startsWith("--")),
   file = given ? resolve(given) : join(dir, "p.html");
 if (!given) execFileSync("node", [join(HERE, "build.mjs"), file, "--standalone"]);
 const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH);
@@ -59,17 +60,18 @@ try {
       window.programs.push({
         pixel: count(this, bare, fs),
         corner: count(this, vs, "#version 300 es\nprecision highp float; out vec4 o; void main() { o = vec4(1.0); }"),
-        what: /float rocky/.test(fs) ? (/varying vec2 vRun/.test(fs) ? "water" : "land") : /vFade/.test(fs) ? "a tree" : /vGrass/.test(fs) ? "grass" : /heaps/.test(fs) ? "the storm" : "another",
+        what: /float rocky/.test(fs) ? (/varying vec2 vRun/.test(fs) ? "water" : "land") : /cardC/.test(fs) ? "a far tree's picture" : /vFade/.test(fs) ? "a tree" : /vGrass/.test(fs) ? "grass" : /heaps/.test(fs) ? "the storm" : "another",
       });
       return link.call(this, q);
     };
   });
-  await page.goto(`file://${file}?hold&w=240&h=330&seed=20261222&place=5`);
+  await page.goto(`file://${file}?hold&w=240&h=330&seed=20261222&place=5${lite ? "&lite" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading")?.textContent ?? ""), null, { timeout: 100000, polling: 250 });
   const r = await page.evaluate(() => (painted.draw(0), window.programs)),
     uncounted = r.filter((p) => p.pixel.why || p.corner.why);
   for (const p of r) if ((p.pixel.n ?? 0) > 16 || (p.corner.n ?? 0) > 16 || (p.pixel.n ?? 0) + (p.corner.n ?? 0) > 32) bad++, console.log(`BAD  ${p.what}: ${p.pixel.n} textures for a pixel, ${p.corner.n} for a corner (${p.pixel.names.join(" ")})`);
   const most = r.reduce((a, p) => ((p.pixel.n ?? 0) > (a.pixel.n ?? 0) ? p : a));
+  if (lite && !r.some((p) => /picture/.test(p.what))) bad++, console.log("BAD  no far tree's picture among them");
   if (!bad) console.log(`ok   ${r.length} programs; the most a pixel reads is ${most.pixel.n} textures, in ${most.what} (16 allowed), a corner ${Math.max(...r.map((p) => p.corner.n ?? 0))}`);
   // (one that could not be counted might be the one: say so, and which textures it names)
   for (const p of uncounted) console.log(`     not counted: ${p.what}: ${(p.pixel.why ?? p.corner.why).replace(/\s+/g, " ").slice(0, 140)}`);

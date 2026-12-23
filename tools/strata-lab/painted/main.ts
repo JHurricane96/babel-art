@@ -17,7 +17,7 @@ import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, OWN, terrain } from "./ground";
-import { CRISP, LINES, Pictures } from "./cards";
+import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
 import type { Shown, Wanted } from "./show";
@@ -115,10 +115,10 @@ const scene = new THREE.Scene(),
 /** Left out, to see the page without it: &without=herds,climes. */
 const without = (what: string) => (Q.get("without") ?? "").split(",").includes(what);
 /** On a small screen what stands far off is drawn as pictures of itself (cards.ts). */
-const pictures = lite && !without("cards") ? new Pictures(renderer) : undefined,
-  wood = new Wood(light.casters, false, false, pictures),
+const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures(renderer, of) : undefined),
+  wood = new Wood(light.casters, false, false, pictures(TREES)),
   /** Shrubs and rocks. */
-  low = new Wood(undefined, true, !lite, pictures),
+  low = new Wood(undefined, true, !lite, pictures(LOW)),
   life = new Life(),
   herds: Herds = new Herds(
     { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
@@ -1359,8 +1359,9 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number }) {
+function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number }) {
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
+  land.tell.px = o.px ?? land.tell.px;
   CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;
   laid = o.laid ?? laid;

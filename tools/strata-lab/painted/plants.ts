@@ -47,8 +47,8 @@ type Reach = [number, number, number] & { forced?: number };
 const REACH: Reach = [72, 260, 1700],
   /** And what stands low. */
   LOW_REACH: Reach = [26, 80, 270],
-  /** And that where far ones are pictures (cards.ts), on a small screen: a bush is 20 points high at 15 m there, and 7 at 42. */
-  LOW_FLAT: Reach = [15, 42, 270],
+  /** And that where far ones are pictures (cards.ts), on a small screen: a bush of a metre is 29 points high at 10 m there, as it is at 45 on a wall, and 7 at 42. */
+  LOW_FLAT: Reach = [10, 42, 270],
   /** How far (m) low things throw sharp shadows then: by their middle version, all of them. (By the plainest, a round lump, a thorn bush laid a dark patch on the grass.) */
   LOW_CASTS = 60;
 /** A version goes over into the next between these parts of its reach. */
@@ -522,7 +522,6 @@ export class Wood {
   private tellFlat(c: Cards) {
     const { T, told, ox, oz } = this,
       of = [...this.kinds.entries()].filter(([, k]) => k.card && k.meshes[2]?.list.length);
-    c.sun.value = this.sun;
     c.tell(of.reduce((n, [, k]) => n + k.meshes[2].list.length, 0), (stand, card, how, turn, hue) => {
       let o = 0;
       for (const [id, k] of of) {

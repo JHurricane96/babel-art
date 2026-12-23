@@ -27,7 +27,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `gusts.ts` | the wind round us, worked out once a frame on a map, which every blade and leaf then reads |
 | `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
-| `cards.ts` | on a phone (`lite`), trees and low things far off as flat pictures of themselves, taken from eight sides when a kind is first seen far off, and lit like the rest |
+| `cards.ts` | on a phone (`lite`), trees and low things far off as flat pictures of themselves, taken from all round when a kind is first seen far off, with their depths, and lit like the rest |
 | `passes.ts` | what each step of a frame costs (25 or so pictures, drawn one from another), each done many times over: so on any device, for few let a page read the card's own clock. **Test speed** and `walk.mjs passes` use it |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
 | `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version, and which one shows if it does), `hidden` (is what is left out for being behind a hill hidden indeed), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `birds` (each habit at three moments, and clear of the land), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `parts` (what each part of a frame costs), `passes` (what each step of drawing it costs), `same` (does a cheaper way draw the same picture, and flicker no more), `late` (which frames take the processor long, and in what), `test` (the page's own speed test), `look` (pictures along the way) |
@@ -120,7 +120,7 @@ at each flash held everything up. In software at that size a frame now takes 764
 **A phone shows the same painting** (the owner's rule, 2026-12-23: what one sees on a phone must stand for the artwork). `lite` may leave out only what cannot be seen at a phone's size, so hold it
 against the wall's way at one size: `walk.mjs same --w=288 --h=324 --still --at=2,33.6 --out=PATH` once, then the same with `--lite --against=PATH`. An Adreno 640 drew 2.6M triangles a frame, for 93,000 points: a chip lights at least four
 points for each triangle that touches one, and a far tree had 230 for a few points of height. So with `lite` far trees and low things are pictures (`cards.ts`; `&without=cards` to compare), low things throw sharp shadows as far as 60 m, by their middle
-version, and the land's shape may be out by 2 points of the picture, where a wall has 1.3 (`&px=`). `walk.mjs triangles --lite --w=288 --h=324 --walk=14` counts them by what they are, and fails over 400,000 besides the grass.
+version, and the land's shape may be out by 2 points of the picture, where a wall has 1.3 (`&px=`). `walk.mjs triangles --lite --w=288 --h=324 --walk=14` counts them by what they are, and fails over 500,000 besides the grass.
 
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by
 the compass; between places the sun goes over from one to the next, and the hills' shadows are worked out anew behind it, strip by strip.
