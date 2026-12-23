@@ -15,6 +15,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `low.ts` | shrubs and rocks: which grow or lie where, by the world's rules (its biomes' bushes, its bedrock). Each species in patches of its own, rocks in small groups |
 | `life.ts` | birds: streams, skeins, circling birds of prey, finches out of the grass; what comes goes by the country and the hour |
 | `horizon.ts` | what hides what: how high the land stands each way we look, so that what is behind a hill is left out |
+| `gusts.ts` | the wind round us, worked out once a frame on a map, which every blade and leaf then reads |
 | `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
@@ -57,6 +58,11 @@ went at once.
 **Test speed** on the page walks for 14 s, then times a frame without each of its parts; it keeps the times, sizes, place, number of cores and the graphics chip's name in the
 page's database (`tests`). Every shader is made while the page loads: `warmed` in `main.ts` draws once everything that may come into view, so
 a new thing with its own material has to be added there.
+
+**On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change
+versions, grass thins out and shadows are drawn by that. What stands low keeps its distances: its far versions are too plain to come nearer. Choosing the trees, looking for what hills hide and the
+far woods' shadows are spread over frames (`patient`; checks that step by hand have it done at once, unless given `--patient`). Lightning lies in a picture of its own: drawing the storm anew
+at each flash held everything up. In software at that size a frame now takes 764 ms of processor time where it took 1488 (heath), and 1094 where it took 1976 (rainforest).
 
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by
 the compass; between places the sun goes over from one to the next, and the hills' shadows are worked out anew behind it, strip by strip.

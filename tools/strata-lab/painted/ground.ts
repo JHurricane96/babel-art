@@ -7,6 +7,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { ROCKS } from "../../../engine/strata/world2d";
 import { GRIDS, type GridSpec, KIND } from "../vista/common";
 import { AIR, GUST } from "../concept/stage/wind";
+import { GUSTS, NEARBY } from "./gusts";
 import type { Horizon } from "./horizon";
 import { STEPS, WADE } from "./wade";
 
@@ -390,7 +391,8 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     return s.replace(a, b);
   };
   const land = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed; ${READ}
-    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vBed = sp < 12.0 && within(g0, p) ? 1.0 : 0.0; float h = vBed > 0.5 ? bedAt(p).x : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); vP2 = p; return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
+    // (patchAt.w: there is water in it, or by it)
+    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vBed = sp < 12.0 && within(g0, p) ? 1.0 : 0.0; float h = vBed > 0.5 ? (patchAt.w > 0.5 ? bedAt(p).x : readH(h0, g0, p)) : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); vP2 = p; return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
   /** The water by us: level, over the fine land's bed; shown where that lies lower. (Further off the land's mesh is the water's surface too.) */
   const pool = `attribute vec4 patchAt; varying vec2 vP2, vRun; varying vec3 vAt; varying float vBed; ${READ}
     // which way it runs (m/s): down its own slope; a lake has none
@@ -398,13 +400,13 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       if (e < -1e8) e = c; if (w < -1e8) w = c; if (n < -1e8) n = c; if (s < -1e8) s = c; vec2 g = vec2(w - e, s - n) / 16.0; float l = length(g); return l < 0.0002 ? vec2(0.0) : g / l * min(2.2, 0.45 + 9.0 * sqrt(l)) * smoothstep(0.0002, 0.0012, l); }
     vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / 32.0; vP2 = p; vBed = sp; vRun = runs(p); return vec3(p.x, within(g0, p) ? levelBy(p, max(4.0, sp)) : -1e9, -p.y); }\n`;
   const paintAs = (m: THREE.Material, water: boolean) => (m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, LAND, own, AIR, sky);
+    Object.assign(sh.uniforms, LAND, own, AIR, GUSTS, sky);
     const shape = water ? pool : land;
     sh.vertexShader = shape + swap(swap(sh.vertexShader, "#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);"), "#include <begin_vertex>", "vec3 transformed = placed(); vAt = transformed;");
     let f = sh.fragmentShader;
     // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin)
     f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL = mix( dotNL, dotNL * 0.85 + 0.15, grassy );"));
-    f = swap(f, "#define LAMBERT", `#define LAMBERT\nfloat grassy = 0.0;\n${GUST}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
+    f = swap(f, "#define LAMBERT", `#define LAMBERT\nfloat grassy = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
       vec2 ripples(vec2 q, float t) { return vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.2, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5)); }
       // rings on still water, where something small has touched it (after the stage's)
       float h21(vec2 p) { p = mod(p, 1021.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -430,7 +432,7 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       c = mix(c, drift, grass); grassy = grass * (1.0 - wetness);
       float g1a = vn3(vec3(wp / 60.0, 3.0)), fine1 = 1.0 - smoothstep(40.0, 260.0, d); c *= 0.86 + 0.28 * g1a + fine1 * (0.26 * (vn3(vec3(wp * 0.8, 7.0)) - 0.5) + 0.2 * (vn3(vec3(wp * 3.1, 9.0)) - 0.5));
       // laid over by a gust, grass shows its pale side
-      if (grass > 0.0 && d < 6000.0) c *= 1.0 + 0.5 * grass * (gustAt(vec2(vP2.x, -vP2.y), windT) - 0.45 * gust) * (1.0 - smoothstep(2500.0, 6000.0, d));
+      if (grass > 0.0 && d < 6000.0) c *= 1.0 + 0.5 * grass * (gustsAt(vec2(vP2.x, -vP2.y)).x - 0.45 * gust) * (1.0 - smoothstep(2500.0, 6000.0, d));
       diffuseColor.rgb = max(c, vec3(0.002)); landNormal = normalize(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y));
       ${water ? "wetness = smoothstep(0.0, 0.22, depth + 0.1 * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= mix(0.62, 0.4, smoothstep(0.0, 0.5, depth));" : "if (vBed > 0.5) { wetness = 0.0; float wetBy = d < 1500.0 && wetBeside(vP2) ? smoothstep(-0.35, 0.0, bedAt(vP2).y) : 0.0; diffuseColor.rgb *= 1.0 - 0.38 * wetBy; }"}
       // rock faces have relief: blocks and hollows, and each bed's top a ledge that catches the light
@@ -442,7 +444,7 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       f,
       "#include <opaque_fragment>",
       `if (wetness > 0.02) {
-        vec3 v = normalize(vAt - cameraPosition); vec2 q = wp; float t = windT, gu = gustAt(vec2(vP2.x, -vP2.y), windT); ${water ? `
+        vec3 v = normalize(vAt - cameraPosition); vec2 q = wp; float t = windT, gu = gustsAt(vec2(vP2.x, -vP2.y)).x; ${water ? `
         // it is carried along by turns, two at a time, one taking over as the other is let go
         float f0 = fract(t / 3.4), f1 = fract(t / 3.4 + 0.5); vec2 rp = mix(ripples(q - vRun * (f0 - 0.5) * 3.4, t), ripples(q - vRun * (f1 - 0.5) * 3.4 + 23.7, t), abs(2.0 * f0 - 1.0));
         if (d < 70.0) rp += ringed(wp) * (1.0 - smoothstep(30.0, 70.0, d)) * (1.0 - smoothstep(0.1, 0.6, length(vRun)));` : "vec2 rp = ripples(q, t);"}
@@ -474,7 +476,7 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
    * shape being out by more than `tell.px` pixels, `px` of them to a radian. (By water a little finer, for its bed.) */
   const tell = { px: 1.3, drawn: 0, wanted: 0, hidden: 0 };
   let was = { x: 1e9, y: 0, z: 0, yaw: 0, px: 0, now: -1 };
-  const aim = (cam: { x: number; y: number; z: number; yaw: number }, half: number, px: number, grids: Grids, horizon?: Horizon) => {
+  const aim = (cam: { x: number; y: number; z: number; yaw: number }, half: number, px: number, grids: Grids, horizon?: Horizon, fine = 1) => {
     // (as it was, until we have gone a step: there is room for that at the edges)
     if (Math.hypot(cam.x - was.x, cam.z - was.z) < 0.7 && Math.abs(cam.y - was.y) < 0.5 && Math.abs(Math.atan2(Math.sin(cam.yaw - was.yaw), Math.cos(cam.yaw - was.yaw))) < 0.02 && was.px === px * tell.px && was.now === grids.changes) return tell.drawn;
     was = { ...cam, px: px * tell.px, now: grids.changes };
@@ -497,7 +499,7 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
         const dist = Math.max(1, Math.hypot(Math.max(x - cam.x, 0, cam.x - x - s), Math.max(z - cam.z, 0, cam.z - z - s))),
           sp = s / 32,
           least = over(LAND.g0.value, x, z, s) ? 2 : over(LAND.g1.value, x, z, s) ? 16 : 96;
-        if (sp > least && ((grids.off(x, z, s) * px) / dist > tell.px || (sp <= 16 && sp / dist > 0.009 && grids.wet(x, z, s)))) {
+        if (sp > least && ((grids.off(x, z, s) * px) / dist > tell.px || (sp <= 16 && sp / dist > 0.009 / fine && grids.wet(x, z, s)))) {
           const h = s / 2;
           visit(x, z, h), visit(x + h, z, h), visit(x, z + h, h), visit(x + h, z + h, h);
         } else out.push(x, z, s, dist);
@@ -507,15 +509,19 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     visit(f.x + (f.z * f.w) / 2 - R / 2, f.y + (f.z * f.w) / 2 - R / 2, R);
     const n = Math.min(most, out.length / 4),
       order = Array.from({ length: out.length / 4 }, (_, i) => i).sort((a, b) => out[a * 4 + 3] - out[b * 4 + 3]);
-    for (let i = 0; i < n; i++) (at.array as Float32Array).set(out.slice(order[i] * 4, order[i] * 4 + 4), i * 4);
+    for (let i = 0; i < n; i++) {
+      const o = order[i] * 4,
+        [x, z, s] = [out[o], out[o + 1], out[o + 2]];
+      (at.array as Float32Array).set([x, z, s, s < 32 * 12 && grids.wet(x, z, s) ? 1 : 0], i * 4);
+    }
     g.instanceCount = n;
     at.needsUpdate = true;
     tell.wanted = out.length / 4;
     tell.drawn = n;
     let k = 0;
     for (let i = 0; i < n; i++) {
-      const [x, z, s] = (at.array as Float32Array).subarray(i * 4, i * 4 + 3);
-      if (s < 32 * 12 && grids.wet(x, z, s)) (wat.array as Float32Array).set([x, z, s, 0], k++ * 4);
+      const [x, z, s, w] = (at.array as Float32Array).subarray(i * 4, i * 4 + 4);
+      if (w) (wat.array as Float32Array).set([x, z, s, 0], k++ * 4);
     }
     wg.instanceCount = k;
     water.visible = k > 0;
