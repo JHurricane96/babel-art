@@ -122,7 +122,7 @@ export class Works {
         if (my !== this.trip) return;
         this.busy = false;
         // (no room there: a little further on)
-        this.next = s + (got ? 900 + 1100 * hash2(seed, 2, 827) : 130);
+        this.next = s + (got ? 520 + 700 * hash2(seed, 2, 827) : 130);
       });
     }
     for (const q of this.all.slice()) {

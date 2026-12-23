@@ -3,6 +3,7 @@
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
+import { LANDS } from "../concept/models/painted-lands";
 import type { MeshData, Params } from "../concept/models/types";
 import { hash2 } from "../vista/common";
 import { G, biomeAt, ground } from "../vista/land";
@@ -50,7 +51,7 @@ interface Part {
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
-  const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [MODELS[p.model](p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
+  const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
     n = all.reduce((a, { m }) => a + m.positions.length / 3, 0),
     o: Built = { pos: new Float32Array(n * 3), nor: new Int8Array(n * 4), col: new Uint16Array(n * 3), more: new Uint8Array(n * 4), idx: new Uint32Array(all.reduce((a, { m }) => a + (m.indices?.length ?? m.positions.length / 3), 0)) };
   let v = 0,
@@ -96,16 +97,27 @@ function under(x: number, z: number, r: number) {
   return { lo, hi, dry };
 }
 /** What people build in a country: the model, its shape, how large its foot is. */
-type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[] };
+type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number };
 const HOMES: Record<string, Home> = {
   cottage: { model: "house", params: [{ shape: "cottage" }, { shape: "cottage", roof: "thatch" }, { shape: "inn" }, { shape: "cottage" }], r: 4.4, steep: 1.7, along: 13, extras: ["washing", "handcart", "crates", "barrel", "pots"] },
   north: { model: "house", params: [{ shape: "cottage", roof: "shingle" }, { shape: "netloft", roof: "shingle" }, { shape: "cottage", roof: "slate" }], r: 4.2, steep: 1.7, along: 13, extras: ["crates", "barrel", "washing"] },
+  ger: { model: "ger", params: [{}], r: 3.9, steep: 1, along: 15, extras: ["handcart", "crates", "washing"], n: [2, 6], top: 3.3 },
+  mud: { model: "mudhouse", params: [{}], r: 4.8, steep: 1.3, along: 13, extras: ["barrel", "crates", "handcart", "pots"], n: [2, 6] },
+  hide: { model: "hidetent", params: [{}], r: 3.8, steep: 1.1, along: 13, extras: ["crates"], n: [2, 5], top: 4.6 },
+  log: { model: "logcabin", params: [{}], r: 4.6, steep: 1.3, along: 15, extras: ["barrel", "crates", "handcart"], n: [1, 4] },
   stilt: { model: "house", params: [{ shape: "stilt", roof: "thatch" }, { shape: "stilt", roof: "shingle" }], r: 3.8, steep: 2.4, along: 12, extras: ["creels", "washing", "netrack", "pots"] },
   town: { model: "townhouse", params: [{}], r: 3.4, steep: 2.6, along: 8.6, extras: ["pots", "handcart", "stall", "crates"] },
 };
-const HOME: Partial<Record<number, string>> = {
-  [ZONE.OCEANIC]: "cottage", [ZONE.CONTINENTAL]: "cottage", [ZONE.BOREAL]: "north", [ZONE.ALPINE]: "north", [ZONE.TUNDRA]: "north", [ZONE.MEDITERRANEAN]: "town", [ZONE.DESERT]: "town", [ZONE.MONSOON]: "stilt", [ZONE.RAINFOREST]: "stilt",
-};
+/** By climate, and which of them when there is a choice. */
+const HOME: Partial<Record<number, string[]>> = {
+    [ZONE.OCEANIC]: ["cottage"], [ZONE.CONTINENTAL]: ["cottage", "cottage", "log"], [ZONE.BOREAL]: ["log", "log", "north"], [ZONE.ALPINE]: ["log", "north"], [ZONE.TUNDRA]: ["hide"], [ZONE.STEPPE]: ["ger"], [ZONE.MEDITERRANEAN]: ["town"],
+    [ZONE.DESERT]: ["mud"], [ZONE.SAVANNA]: ["mud"], [ZONE.MONSOON]: ["stilt"], [ZONE.RAINFOREST]: ["stilt"], [ZONE.SALT_FLAT]: ["mud"],
+  },
+  /** What stands by the way itself: set stones, cairns, shrines, ruins; some more than once, as they are more common. */
+  WAYSIDE: Partial<Record<number, string[]>> = {
+    [ZONE.OCEANIC]: ["ruin", "standing", "standing", "cairn"], [ZONE.CONTINENTAL]: ["ruin", "ruin", "standing", "shrine"], [ZONE.BOREAL]: ["cairn", "shrine", "standing"], [ZONE.ALPINE]: ["cairn", "shrine", "cairn"], [ZONE.TUNDRA]: ["cairn", "cairn", "standing"],
+    [ZONE.STEPPE]: ["standing", "shrine", "cairn"], [ZONE.MEDITERRANEAN]: ["ruin", "ruin", "shrine"], [ZONE.DESERT]: ["ruin", "cairn"], [ZONE.SAVANNA]: ["standing", "ruin", "cairn"], [ZONE.MONSOON]: ["shrine", "ruin"], [ZONE.RAINFOREST]: ["ruin", "shrine"], [ZONE.ICE]: ["cairn"], [ZONE.SALT_FLAT]: ["cairn"],
+  };
 /** Somewhere to put things: beside the way at a point of it. */
 function beside(way: [number, number][], u: number, off: number) {
   const i = Math.max(1, Math.min(way.length - 2, Math.round(u * (way.length - 1)))),
@@ -128,7 +140,8 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
     taken: [number, number, number][] = [],
     smoke: [number, number, number][] = [],
     free = (x: number, z: number, r: number) => taken.every(([a, b, c]) => Math.hypot(a - x, b - z) > r + c);
-  kind ??= R(0) < 0.16 ? "skystone" : R(0) < 0.62 ? "hamlet" : "lone";
+  // (a floating rock is a wonder: two or three a day. It finds room anywhere, the others do not, so it is drawn far more often than its share of the tries)
+  kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
   if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
     for (let i = 0; i < n; i++) {
@@ -137,10 +150,27 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
         a = 6.283 * R(60 + i);
       parts.push({ model: "skystone", seed: seed + i, params: { size, trees: R(70 + i) < 0.85 ? 1 : 0 }, x: p.x, y: Math.max(ground(p.x, p.z), ground(mx, mz)) + size * 1.5 + 12 + 18 * R(50 + i), z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: i ? 1 : 2 });
     }
+  } else if (kind === "wayside") {
+    const l = WAYSIDE[zone];
+    if (!l) return undefined;
+    const what = l[Math.floor(R(1) * l.length * 0.999)],
+      r = { ruin: 4, standing: 2.6, shrine: 1.4, cairn: 1.4 }[what]!;
+    for (let k = 0; k < 40 && !parts.length; k++) {
+      const side = R(100 + k) < 0.5 ? -1 : 1,
+        p = beside(way, 0.2 + 0.6 * R(200 + k), side * (r + 3 + (what === "ruin" ? 22 : 9) * R(300 + k) ** 1.3)),
+        g = under(p.x, p.z, r);
+      if (!g.dry || g.hi - g.lo > 0.5 * r + 0.3 || !clearOfWay(way, p.x, p.z, r + 1.8)) continue;
+      const a = Math.atan2(p.dx * side, -p.dz * side) + 0.9 * (R(400 + k) - 0.5);
+      parts.push({ model: what, seed: Math.floor(6 * R(2)), params: { lit: 1 }, x: p.x, y: g.lo * 0.6 + g.hi * 0.4, z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 2, size: what === "ruin" ? 1.15 : 1.1 });
+      taken.push([p.x, p.z, r]);
+    }
+    if (!parts.length) return undefined;
   } else {
-    const home = HOMES[HOME[zone] ?? ""];
+    const l = HOME[zone] ?? [],
+      home = HOMES[l[Math.floor(R(3) * l.length * 0.999)] ?? ""];
     if (!home) return undefined;
-    const n = kind === "lone" ? 1 : 3 + Math.floor(4.5 * R(1)),
+    const [least, most] = home.n ?? [3, 7],
+      n = kind === "lone" ? 1 : Math.max(2, least) + Math.floor((most - Math.max(2, least) + 0.99) * R(1)),
       side0 = R(2) < 0.5 ? -1 : 1,
       put = (p: Part, r: number, smokes = false) => {
         parts.push(p);
@@ -157,7 +187,8 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
       // (its front to the way, a little askew)
       const a = Math.atan2(p.dx * side, -p.dz * side) + 0.5 * (R(400 + k) - 0.5) + (R(500 + k) < 0.25 ? 1.57 : 0),
         params = { ...home.params[Math.floor(R(600 + k) * home.params.length * 0.999)], lit: 0.5 };
-      put({ model: home.model, seed: 1 + Math.floor(9000 * R(700 + k)), params, x: p.x, y: g.lo * 0.75 + g.hi * 0.25, z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 1 }, home.r, home.model === "house" && R(800 + k) < 0.8);
+      put({ model: home.model, seed: LANDS[home.model] ? Math.floor(6 * R(700 + k)) : 1 + Math.floor(9000 * R(700 + k)), params, x: p.x, y: g.lo * 0.75 + g.hi * 0.25, z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: LANDS[home.model] ? 2 : 1 }, home.r, home.model === "house" && R(800 + k) < 0.8);
+      if (home.top && R(850 + k) < 0.7) smoke.push([p.x, g.lo * 0.75 + g.hi * 0.25 + home.top, p.z]);
       homes++;
     }
     if (!homes || (kind === "hamlet" && homes < 2)) return undefined;

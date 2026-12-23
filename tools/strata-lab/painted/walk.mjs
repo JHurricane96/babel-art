@@ -382,7 +382,7 @@ try {
         }
       }
       return { said, png: s.toDataURL("image/jpeg", 0.9) };
-    }, [opt("at", "2,20,24,28,36").split(",").map(Number), opt("kinds", "hamlet,lone,skystone").split(","), opt("weather", ""), Number(opt("off", 62))]);
+    }, [opt("at", "2,20,24,28,36").split(",").map(Number), opt("kinds", "hamlet,wayside,lone").split(","), opt("weather", ""), Number(opt("off", 62))]);
     for (const t of r.said) console.log("  ", t);
     writeFileSync(opt("out", "sites.jpg"), Buffer.from(r.png.split(",")[1], "base64"));
     console.log("sites", since());
