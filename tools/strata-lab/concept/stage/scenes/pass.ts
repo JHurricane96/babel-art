@@ -31,7 +31,7 @@ const wall = (x: number, z: number): number => {
 const y = (x: number, z: number): number => {
   if (z < -330) return wall(x, z);
   const { d, side } = onPath(x, z), n2 = n01(x / 13, z / 13, 4) - 0.5, n3 = n01(x / 3.2, z / 3.2, 5) - 0.5, zc = z - side, over = -(z - zc) - 5.5 - 3 * n2; // (how far beyond the crest)
-  let g = 1.5 * n2 + 0.24 * n3 + 0.9 * smooth(4, 26, side) * (1 + 1.2 * n2) + 0.05 * Math.max(0, side - 8);
+  let g = 1.5 * n2 + 0.4 * n3 + 0.16 * (n01(x / 1.1, z / 3.4, 7) - 0.5) + 0.9 * smooth(4, 26, side) * (1 + 1.2 * n2) + 0.05 * Math.max(0, side - 8);
   // the wind has drawn the snow out over the drop, in a lip; then it goes down
   g += 0.5 * smooth(-3.6, 0, over) * smooth(1.4, 0, over);
   if (over > 0) g -= 1.1 * over + 0.016 * over * over * smooth(60, 0, over) + 0.0 + 18 * (n01(x / 40, z / 40, 6) - 0.5) * smooth(10, 70, over);
@@ -44,7 +44,7 @@ const y = (x: number, z: number): number => {
 const POWDER: Billow[] = (() => {
   const R = rng(19), l: Billow[] = [];
   for (let t = FALL.t; t < SECS + 0.3; t += t < 7 ? 0.022 : 0.0155) {
-    const F = FRONT(t), speed = (FRONT(t + 0.1) - FRONT(t - 0.1)) / 0.2, s = Math.max(0, F - 14 * R()), w = (R() * 2 - 1) * (0.35 + 0.65 * R()), W = 34 + 74 * smooth(20, 420, F) + 130 * smooth(520, 920, F), [x, z] = mid(s), [x2, z2] = mid(s + 4), px = x + w * W, g = y(px, z), g2 = y(px + x2 - x, z2), dl = Math.hypot(x2 - x, g2 - g, z2 - z), big = 11 + 26 * smooth(0, 380, F) + 44 * smooth(560, 900, F), r = big * (0.55 + 0.75 * R()) * (1 - 0.35 * Math.abs(w)), k = speed * (0.62 + 0.3 * R());
+    const F = FRONT(t), speed = (FRONT(t + 0.1) - FRONT(t - 0.1)) / 0.2, s = Math.max(0, F - 14 * R()), w = (R() * 2 - 1) * (0.35 + 0.65 * R()), W = 46 + 92 * smooth(20, 420, F) + 130 * smooth(520, 920, F), [x, z] = mid(s), [x2, z2] = mid(s + 4), px = x + w * W, g = y(px, z), g2 = y(px + x2 - x, z2), dl = Math.hypot(x2 - x, g2 - g, z2 - z), big = 11 + 26 * smooth(0, 380, F) + 44 * smooth(560, 900, F), r = big * (0.55 + 0.75 * R()) * (1 - 0.35 * Math.abs(w)), k = speed * (0.62 + 0.3 * R());
     // (it comes over the ground in front and is rolled up and back)
     l.push({ p: [px, g + r * 0.35, z], t, v: [((x2 - x) / dl) * k + w * 9, ((g2 - g) / dl) * k * 0.92 + 5 + 9 * R() * smooth(0, 300, F) + (16 + 26 * R()) * smooth(600, 850, F), ((z2 - z) / dl) * k], r, life: 7 + 5 * R(), drag: 0.42 + 0.2 * R(), rise: 1.2 + 2.2 * R() });
   }
@@ -72,7 +72,7 @@ function flows(_: Cast): Live[] {
   // snow that blows off the summits, all the time; along the crest at our feet; and what hangs in the air where the slide has been
   for (let i = 0; i < 34; i++) { const x = lerp(-330, 420, (i + R()) / 34); let top = -1e9, tz = -1000; for (let z = -900; z > -1130; z -= 12) { const h = wall(x, z); if (h > top) (top = h), (tz = z); } plume.push({ at: [x, top + 6, tz], every: 0.9, size: 30 + 24 * R(), rise: 12, go: [60, 0], strength: 0.17 }); }
   for (let i = 0; i < 46; i++) { const s = lerp(4, 110, (i + R()) / 46), [x, z] = PATH.at(s); low.push({ at: [x + 2 * R(), y(x, z - 3.5) + 0.25, z - 3.6 - 1.4 * R()], every: 0.42, size: 1.5 + 1.2 * R(), rise: 0.35, go: [9, -2], strength: 0.17 }); }
-  for (let i = 0; i < 130; i++) { const t = 4.6 + 15.2 * (i / 130), F = FRONT(t), s = Math.max(4, F - 30 - 150 * R() ** 1.4), w = (R() * 2 - 1) * 0.8, [x, z] = mid(s), px = x + w * wide(s), h = y(px, z); after.push({ at: [px, h + (14 + 34 * smooth(100, 700, s)) * (0.5 + 0.7 * R()), z], t, size: 26 + 44 * smooth(60, 700, s), rise: 16, go: [8, 26], strength: 0.24 }); }
+  for (let i = 0; i < 130; i++) { const t = 4.6 + 15.2 * (i / 130), F = FRONT(t), s = Math.max(4, F - 30 - 150 * R() ** 1.4), w = (R() * 2 - 1) * 0.8, [x, z] = mid(s), px = x + w * wide(s), h = y(px, z); after.push({ at: [px, h + (14 + 34 * smooth(100, 700, s)) * (0.5 + 0.7 * R()), z], t, size: 26 + 44 * smooth(60, 700, s), rise: 16, go: [8, 26], strength: 0.36 }); }
   return [
     billows({ list: POWDER, sun: SUN, fine: 14, foot: [-268, 260], colours: { light: "#fff0da", shade: "#c6d6f4", deep: "#6484cc" } }),
     ...yaks.map((o, i) => beasts({ clips: YAKS, make: yak(yakOf(YAK_LOOKS[i % 7]), o.size), tints: ["#ffffff"], sizes: [o.size], at: yakAt(o), front: 0.9, rear: -0.85, middle: 0.9, head: 0.9, wet: [2.5, 9], pull: 0.4, swing: 0.7 })),
@@ -87,9 +87,9 @@ const scene: Stage = {
   name: "The white wall",
   camera: { ...camera(0), fov: 46 },
   sun: { ...SUN, color: "#ffeed4", power: 6.6, reach: 62, centre: [10, 0, -14] },
-  sky: { top: "#1b4a98", low: "#9cc4e6", glow: "#fff0cc", glowPower: 0.8, clouds: 0.16, cloudColor: "#ffffff", cloudShade: "#b8cce6" },
+  sky: { top: "#1b4a98", low: "#86b2e2", glow: "#ffe9bc", glowPower: 0.26, clouds: 0.04, cloudColor: "#ffffff", cloudShade: "#b8cce6" },
   ambient: { sky: "#6a98e0", ground: "#d6e0f2", power: 1.45 },
-  air: { color: "#7da4dc", glow: "#ffe9c4", density: 0.00045, base: -200, fall: 420, start: 60, sky: 0.03, shafts: 0.0002 },
+  air: { color: "#7da4dc", glow: "#ffe9c4", density: 0.00045, base: -200, fall: 420, start: 60, sky: 0.008, shafts: 0.0002 },
   ground: { y, far: 2400, fine: [400, 1240, 5.5], grain: 0.35,
     colour: (x, z, h, sl) => {
       if (z < -330) { const [cx] = mid(clamp(z - TOPZ, 0, 680)), bed = Math.exp(-(((x - cx) / (wide(clamp(z - TOPZ, 0, 680)) * 0.8)) ** 2)), r = smooth(0.74, 0.86, ribAt(x, z) + 0.42 * (n01(x / 34, z / 60, 24) - 0.5) + 0.3 * (n01(x / 9, h / 6, 27) - 0.5)) * smooth(-170, -20, h) * smooth(0.7, 1.05, sl) * (1 - bed), st = n01(x / 90, h / 9 + x / 200, 25); return mix(mix(SNOW, ICE, 0.5 * smooth(0.5, 0.8, n01(x / 60, z / 90, 26))), mix(ROCK, hex("#7c7580"), st), r); }
