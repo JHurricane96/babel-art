@@ -1,12 +1,14 @@
 // Film a stage scene (README.md): its walkers walk, its water runs, its leaves blow, its camera goes along `film.camera`.
 //
 //   node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 [--look=clean|ink|paint] [--w=1280] [--h=720] [--fps=24]
-//     [--from=0] [--secs=] [--steady=0.75] [--smear=] [--deform=] [--jobs=] [--draft] [--view=NAME] [--cpu-video]
+//     [--from=0] [--secs=] [--steady=0.75] [--smear=] [--deform=] [--jobs=] [--draft] [--view=NAME] [--cpu-video] [--lead=0.8]
 //
 // Painted, the two below are on unless told otherwise (--deform=0.85 --smear=1: the owner's choice, 2026-12-22): pulled out of
 // shape, and only the pulled ends wet.
 // --deform=1 or 2: what runs is itself pulled out of shape by its speed, and leaves nothing behind (flow.ts, PULLED).
 // --smear=1 or 2, for the painted look: what runs or streams (flow.ts) leaves wet paint behind it, a little or a lot.
+// --lead: with wet paint each job first draws what went before its stretch and throws it away: so many seconds of the scene's own time (more frames
+// where it is in slow motion). After 0.8 s 8% of the paint from before is left; 0.4 is hard to see even in slow motion, and cheaper for many jobs.
 // It prints how much the picture flickers: how far, of 255, each frame differs from the last one once the
 // camera's own movement is taken out (as drawn, then steadied). --draft draws at the picture's size, not twice it.
 // On a machine with a graphics card: VISTA_GL=gpu, or VISTA_GL=egl where there is no screen; an NVIDIA card
@@ -32,6 +34,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   [scene, out] = args.filter((a) => !a.startsWith("--")),
   look = opt("look", "clean"),
   [w, h, fps, from, steady, smear, deform, jobs] = [["w", 1280], ["h", 720], ["fps", 24], ["from", 0], ["steady", 0.75], ["smear", look === "paint" ? 1 : 0], ["deform", look === "paint" ? 0.85 : 0], ["jobs", card ? Math.max(1, availableParallelism() - 1) : Math.max(2, Math.floor(availableParallelism() / 4))]].map(([k, d]) => Number(opt(k, d))),
+  lead = Number(opt("lead", 0.8)),
   ss = args.includes("--draft") ? 1 : 2;
 if (!scene || !out) throw new Error("film.mjs SCENE.ts OUT.mp4 [--look=] [--w=] [--h=] [--fps=] [--secs=]");
 const t0 = Date.now(),
@@ -94,7 +97,7 @@ const server = createServer(async (q, r) => {
         // (With wet paint every job does: what is on the paper at the start was put there before.)
         if (a === b) over[j].resolve();
         else reel(j, a);
-        return r.end(JSON.stringify(a === b ? null : [a, b, smear ? Math.ceil(1.2 * fps) : +j && steady > 0 ? Math.min(a, Math.ceil(Math.log(0.04) / Math.log(steady))) : 0, fps, from]));
+        return r.end(JSON.stringify(a === b ? null : [a, b, smear ? -lead : +j && steady > 0 ? Math.min(a, Math.ceil(Math.log(0.04) / Math.log(steady))) : 0, fps, from]));
       } else if (what === "done") {
         const got = JSON.parse(body);
         flick.push(...got.flicker);

@@ -987,9 +987,13 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
     secs: s0.film?.secs ?? 6,
     /** Draw frames `a` to `b` and send each one's pixels (RGBA, bottom row first) to `to` + its number. While
      * the card draws one frame, the next is set. `lead` frames before `a` are drawn and thrown away, for the
-     * steadying to settle. Gives the flicker, measured now and then: how much the picture changes by itself,
+     * steadying to settle; under 0: so many seconds of the scene's own time, for the wet paint. Gives the flicker, measured now and then: how much the picture changes by itself,
      * a frame against the last one moved to where the camera now is; as drawn, and steadied. */
     async run(a: number, b: number, lead: number, fps: number, from: number, to: string) {
+      if (lead < 0) { // (so many seconds of the scene's own time, and at least enough for the steadying)
+        const clock = s0.film?.clock ?? ((t: number) => t), end = clock(from + a / fps), need = -lead;
+        for (lead = steady > 0 ? Math.ceil(Math.log(0.04) / Math.log(steady)) : 1; lead < 5 * fps && end - clock(from + (a - lead) / fps) < need - 1e-6; ) lead++;
+      }
       const flicker: [number, number][] = [],
         going = new Set<Promise<unknown>>(),
         ms = { set: 0, draw: 0, wait: 0 },
