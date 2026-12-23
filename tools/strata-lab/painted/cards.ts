@@ -4,7 +4,6 @@
 // that the day's light falls on it as on the rest.
 import * as THREE from "three";
 import { EYE, flowing } from "../concept/stage/flow";
-import { VN3 } from "../concept/stage/wind";
 
 /** Points round each that stay empty, so that the next one does not show at its edge when it is drawn small; and how much smaller it may be drawn (halvings). */
 const ROOM = 2,
@@ -222,4 +221,3 @@ export class Cards {
     this.sent(x, this.n);
   }
 }
-void VN3;

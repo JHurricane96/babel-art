@@ -22,6 +22,7 @@
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 or --at=km,km, --turn=degrees --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them; --still: no walk)
 //           Is a phone's picture still the wall's? --against=PATH holds each way against the pictures another run left with --out=PATH: run it once without --lite, once with, at one size
+//   blanks  while the wood is chosen anew, spread over frames as on the page (--patient --lite --pace=30): is every kind that stands far off drawn in every frame, as a shape or as a picture, and not as both? Nothing is drawn. (It found 26 that were not, in a page that hid the shapes too soon and had room for 8 kinds.)
 //   triangles  how many triangles does a frame draw, and in what? No card needed. At places along the day (--at=km,km...; without it the day's places), as a phone has it with
 //           --lite --w=288 --h=324. --walk=14: come there on foot, for so many seconds; --budget=800000: fails where the scene has more besides grass
 //   echo    lines in the sky that follow a hard edge (a far ridge, a crown)? How uneven the sky is just outside the skyline, against further off, with each brush step left out in turn
@@ -29,7 +30,7 @@
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -750,6 +751,32 @@ try {
         }
       }
     }
+  }
+  if (what.includes("blanks")) {
+    const r = await page.evaluate(async ([frames, pace]) => {
+      const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), said = [], ways = [["tree", P.wood()], ["low thing", P.low()]], had = new Map();
+      let kinds = 0, most = 0, taken = 0;
+      P.quiet(true);
+      P.walk(true, pace);
+      const from = P.where().day;
+      for (let i = 0; i < frames; i++) {
+        P.step(1 / 30); P.pose(1 / 30); const n0 = ways.reduce((n, [, w]) => n + (w.cards?.pics.full[0] ?? 0), 0); P.draw(1 / 30);
+        const n = ways.reduce((n, [, w]) => n + (w.cards?.pics.full[0] ?? 0), 0);
+        if (n > n0) (taken += n - n0), (most = Math.max(most, n - n0));
+        kinds = Math.max(kinds, ways.reduce((n, [, w]) => n + w.asPictures.size, 0));
+        for (const [name, w] of ways) for (const [id, k] of w.kinds) {
+          const m = k.meshes[2], now = !!m && (w.asPictures.has(k) || (m.mesh.visible && m.g.instanceCount > 0)), key = name + id;
+          // (it was there a frame ago, and still is on the list: then it has to be seen, one way or the other, and not both)
+          if (had.get(key) && m.list.length && !now) said.push(`${(P.where().day / 1000).toFixed(2)} km: ${name} ${id}, ${m.list.length} of them, not drawn at all`);
+          if (m && w.asPictures.has(k) && m.mesh.visible && m.g.instanceCount) said.push(`${(P.where().day / 1000).toFixed(2)} km: ${name} ${id} drawn twice`);
+          had.set(key, now);
+        }
+        if (i % 10 === 0 || P.busy()) await rest();
+      }
+      P.quiet(false); P.walk(false);
+      return { said, kinds, most, taken, km: (P.where().day - from) / 1000 };
+    }, [Number(opt("frames", 1500)), pace]);
+    tell(!r.said.length && (!args.includes("--lite") || r.kinds > 0), `${r.km.toFixed(1)} km walked, every frame: no kind of tree or low thing is gone, or there twice, while the wood is chosen anew; up to ${r.kinds} kinds as pictures, ${r.taken} had theirs taken on the way, at most ${r.most} in a frame${r.said.length ? `: BAD ${r.said.length} times, ${r.said.slice(0, 5).join("; ")}` : ""} (${since()})`);
   }
   if (what.includes("triangles")) {
     // (grass has a count of its own: most of its blades are not up yet and touch no point, and leaving it out saved an Adreno 640 nothing)

@@ -226,11 +226,13 @@ export class Wood {
     if (!low) this.group.add((this.leaves = new Leaves()).mesh);
   }
   private cards?: Cards;
+  /** The kinds whose far ones are drawn as pictures now. (For a check, too: `walk.mjs blanks`.) */
+  asPictures = new Set<Kind>();
   /** Draw far ones as pictures, if there are any. (To compare: not.) */
   private flat = true;
   flatly(on: boolean) {
     this.flat = on;
-    if (!on) this.cards?.tell(0, () => {});
+    if (!on) this.cards?.tell(0, () => {}), this.asPictures.clear();
     this.measure();
   }
   get flatMesh() {
@@ -362,7 +364,8 @@ export class Wood {
           const at = l && l.list.length ? (l.g.getAttribute("stand") as THREE.InstancedBufferAttribute | undefined) : undefined;
           if (!at) continue;
           const A = at.array as Float32Array,
-            n = l!.list.length * 4;
+            // (one whose pictures have just been taken has a new list, and still shows the old one)
+            n = Math.min(l!.list.length * 4, A.length);
           for (let a = 0; a < n; a += 4) (A[a] -= dx), (A[a + 2] += dz);
           at.clearUpdateRanges();
           at.addUpdateRange(0, n);
@@ -541,6 +544,8 @@ export class Wood {
         }
       }
     });
+    this.asPictures = new Set(of.map(([, k]) => k));
+    for (const k of this.asPictures) (k.meshes[2].g.instanceCount = 0), (k.meshes[2].mesh.visible = false);
   }
   /** The way to the sun (Light.dir). */
   sun = new THREE.Vector3(0, 1, 0);
@@ -663,9 +668,10 @@ export class Wood {
         if (!m) continue;
         any += m.next.length + m.list.length;
         (m.list = m.next), (m.next = []);
-        // (those are told all together, below)
-        if (flats && m === k.meshes[2] && this.pictured(k)) (m.g.instanceCount = 0), (m.mesh.visible = false);
-        else this.tell(m, true);
+        // (pictures are told all together, below, and only then are the shapes gone that they stand for. Taking them is work for a frame: one kind in each)
+        const had = !!k.card;
+        if (!(flats && m === k.meshes[2] && this.pictured(k))) this.tell(m, true);
+        else if (!had) any += 200;
         if (m.cast) (any += m.cast.next.length), (m.cast.list = m.cast.next), (m.cast.next = []), this.tell(m.cast, false);
       }
       if (k.caster) (any += k.caster.next.length + k.caster.list.length), (k.caster.list = k.caster.next), (k.caster.next = []), this.tell(k.caster, false);
