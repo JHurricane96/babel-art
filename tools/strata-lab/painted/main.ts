@@ -793,7 +793,7 @@ async function start() {
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   if (!saved) setTimeout(() => void save("land", META, L), 3000);
   say("Finding places…");
-  const found = await ask({ type: "places", land: L, km: 40 });
+  const found = await ask({ type: "places", land: L, km: 40, from: Q.has("from") ? Number(Q.get("from")) * 1000 : undefined });
   places = found.spots;
   dayLong = (places[places.length - 1]?.at ?? 1) + 2000;
   light1 = daylight(SEED);
@@ -1062,7 +1062,8 @@ press("test", () => void test().catch(fail));
     await go(places.length - 1);
     return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
   },
-  long: () => dayEnd(),
+  /** How far the day's walk goes (m). */
+  long: () => Math.min(dayEnd(), dayLong),
   eye,
   draw,
   set: (o: { weather?: string; smear?: number; time?: number }) => {

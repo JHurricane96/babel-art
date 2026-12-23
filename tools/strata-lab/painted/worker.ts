@@ -5,7 +5,7 @@ import { hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
 import { landFromWorld, setLand } from "../vista/land";
-import { spot, spots } from "./survey";
+import { begin, spot, spots } from "./survey";
 import { lowIn } from "./low";
 import { posesOf } from "./poses";
 import { grown } from "./trees";
@@ -49,8 +49,14 @@ function work(job: any) {
     setLand(L);
     post({ land: L });
   } else if (job.type === "places") {
-    const j = planJourney(job.land);
-    post({ coarse: j.coarse, coarseAt: j.coarseAt, spots: spots((s) => pointAt(j.coarse, j.coarseAt, s), Math.min(job.km * 1000, j.coarseAt[j.coarseAt.length - 1])) });
+    const j = planJourney(job.land),
+      all = j.coarseAt[j.coarseAt.length - 1],
+      from = job.from ?? begin((s) => pointAt(j.coarse, j.coarseAt, s), all, job.km * 1000),
+      // (the journey from there on)
+      k = Math.max(1, j.coarseAt.findIndex((s) => s > from)),
+      coarse = [pointAt(j.coarse, j.coarseAt, from), ...j.coarse.slice(k)] as [number, number][],
+      coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)];
+    post({ coarse, coarseAt, from, spots: spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
   } else if (job.type === "spot") {
     post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at) });
   } else if (job.type === "way") {

@@ -2,6 +2,7 @@
 // staged in it. (concept/views.ts counts a day's; the page finds the places it shows.) World metres: x east, z north; an
 // azimuth is radians from north toward east.
 import { KIND } from "../vista/common";
+import { ZONE, BIOMES } from "../../../engine/strata/biomes";
 import { G, biomeAt, ground, groundKind } from "../vista/land";
 
 export const RAYS = 36,
@@ -92,6 +93,31 @@ export interface Spot {
   staged: boolean;
   biome: number;
   score: number;
+}
+/** Where to begin. The world's journey is some 250 km and a day walks 40: the 40 that pass through the most kinds of country, none of them for too long. (From its beginning,
+ * as it was, a day might see little but one climate's scrub.) Metres along the journey. */
+export function begin(point: (s: number) => [number, number], total: number, day: number, step = 500): number {
+  const b: number[] = [];
+  for (let s = 0; s <= total; s += step) b.push(biomeAt(...point(s)));
+  const w = Math.round(day / step),
+    // (ice has little to look at; what has trees, flowers or herds more)
+    dear = (k: number) => (BIOMES[k].zone === ZONE.ICE ? 0.4 : BIOMES[k].name === "Salt pan" ? 0.6 : 1);
+  let best = 0,
+    most = -1;
+  for (let i = 0; i + w <= b.length; i++) {
+    const n = new Map<number, number>(),
+      z = new Map<number, number>();
+    for (let k = i; k < i + w; k++) if (b[k] !== 255) n.set(b[k], (n.get(b[k]) ?? 0) + 1), z.set(BIOMES[b[k]].zone, (z.get(BIOMES[b[k]].zone) ?? 0) + dear(b[k]));
+    let v = 0;
+    for (const c of z.values()) v += c >= 3 ? 2 + Math.min(1, c / 12) - Math.max(0, c / w - 0.35) * 5 : c * 0.3;
+    for (const [k, c] of n) if (c >= 3) v += dear(k);
+    // (a little ice is a wonder, much of it a white hour)
+    let ice = 0;
+    for (const [k, c] of n) if (BIOMES[k].zone === ZONE.ICE) ice += c / w;
+    v -= Math.max(0, ice - 0.08) * 14;
+    if (v > most + 1e-6) (most = v), (best = i);
+  }
+  return best * step;
 }
 /** The best view from the way itself, `s` metres along it, whatever it is like there. */
 export function spot(point: (s: number) => [number, number], s: number): Spot {
