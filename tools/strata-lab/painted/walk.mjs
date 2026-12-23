@@ -41,7 +41,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold${opt("with", "")}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -351,7 +351,7 @@ try {
       const P = painted, c = document.getElementById("view"), s = document.createElement("canvas"), g = s.getContext("2d"), rest = () => new Promise((f) => setTimeout(f, 4)), said = [], n = 3;
       s.width = n * c.width; s.height = at.length * c.height;
       P.set({ weather });
-      const on = async (secs, draw) => { for (let k = 0; k < secs * 30; k++) { P.step(1 / 30); if (draw || k % 3 === 0) P.draw(1 / 30 * (draw ? 1 : 3)); while (P.busy() && !draw && P.herds.all.length === 0) { P.step(0); await rest(); } } };
+      const on = async (secs, draw) => { for (let k = 0; k < secs * 30; k++) P.step(1 / 30), P.draw(1 / 30); };
       for (let i = 0; i < at.length; i++) {
         const b = await P.stand(at[i] * 1000), y = i * c.height, put = (k, t) => { g.drawImage(c, k * c.width, y); g.font = `${Math.round(c.height / 16)}px sans-serif`; g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(k * c.width, y, g.measureText(t).width + 14, c.height / 12); g.fillStyle = "#fff"; g.fillText(t, k * c.width + 7, y + c.height / 16); };
         for (let k = 0; k < 3000 && !P.herds.all.length; k++) { P.step(1 / 30); if (k % 10 === 0) await rest(); if (k > 60 && !P.busy()) break; }
@@ -361,7 +361,7 @@ try {
         said.push(`${at[i]} ${b.biome}: ${H.map((h) => `${h.herd.animals.length} ${h.kind}`).join(", ") || "none"}`);
         if (H[0]) { P.herds.off(H[0], P.walker(), true); }
         await on(3.2, true); put(1, "called away, 3 s on");
-        P.walk(true, 6); for (let k = 0; k < 4000 && !(P.herds.all.some((h) => h.site >= 0 && h.s - P.where().along < 55) && !P.busy()) && P.where().along < 900; k++) { P.step(1 / 30); if (k % 10 === 0) P.draw(1 / 3); while (P.busy()) { P.step(0); await rest(); } }
+        P.walk(true, 6); for (let k = 0; k < 1500 && !P.herds.all.some((h) => h.site >= 0 && h.s - P.where().along < 55) && P.where().along < 420; k++) { P.step(1 / 30); if (k % 10 === 0) P.draw(1 / 3); if (k % 30 === 0) await rest(); }
         P.walk(true, 1); await on(1, true); put(2, `walked ${P.where().along.toFixed(0)} m: ${P.herds.all.map((h) => `${h.herd.animals.length} ${h.kind} ${(h.s - P.where().along).toFixed(0)} m on`).join(", ") || "none"}`);
         P.walk(false);
       }

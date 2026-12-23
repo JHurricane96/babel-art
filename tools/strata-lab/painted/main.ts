@@ -14,6 +14,7 @@ import { EYE } from "../concept/stage/flow";
 import { FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
+import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, terrain } from "./ground";
 import { Gusts } from "./gusts";
@@ -96,6 +97,8 @@ const scene = new THREE.Scene(),
   patient = !Q.has("hold") || Q.has("patient"),
   grass = new Grass(1, lite),
   sky = skyMesh();
+/** Left out, to see the page without it: &without=herds,climes. */
+const without = (what: string) => (Q.get("without") ?? "").split(",").includes(what);
 const wood = new Wood(light.casters),
   /** Shrubs and rocks. */
   low = new Wood(undefined, true, !lite),
@@ -107,6 +110,7 @@ const wood = new Wood(light.casters),
   ),
   horizon = new Horizon(),
   gusts = new Gusts();
+herds.on = !without("herds");
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
@@ -228,9 +232,13 @@ const DAY = () => dayLong,
     return { az: a.az + (turn((b.az - a.az) * deg) / deg) * k, el: a.el + (b.el - a.el) * k };
   };
 /** What the light is now, and set it. */
+/** The light of the country we are in. */
+const clime = new Air();
+clime.on = !without("climes");
 function shine() {
   const at = day();
   moment = weather === "day" ? light1.at(at / DAY()) : light1.fixed(weather);
+  moment = { ...moment, look: clime.over(moment.look, moment.storm) };
   // (a held light stands where it suits the place it was held at)
   light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
   light.open(opened);
@@ -583,6 +591,7 @@ async function go(i: number) {
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   life.clear(time);
   herds.clear();
+  clime.go(p.biome, 1);
   frames = 0;
   landed = true;
   floor = floorTo = lowest(p.x, p.z, p.az);
@@ -709,6 +718,8 @@ function advance(dt: number) {
   eye.pitch = Math.max(-0.7, Math.min(0.7, gaze.pitch + aside.pitch));
   if (dt && Math.hypot(eye.x - x0, eye.z - z0) > 0) {
     light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
+    // (some 300 m from one country's light to the next one's; at a run no faster than in half a minute)
+    clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1 - Math.exp(-Math.min(Math.hypot(eye.x - x0, eye.z - z0) / 130, dt / 9)));
     shine();
     if (ticks % 12 === 0) ahead = sunny({ x: eye.x + origin.x, z: eye.z + origin.z, az: eye.yaw }, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
     light.open((opened += (ahead - opened) * (1 - Math.exp(-dt / 4))));
@@ -1081,6 +1092,7 @@ press("test", () => void test().catch(fail));
   low: () => low,
   life,
   herds,
+  clime,
   walker,
   about,
   parts: { light, land, grass, grids, sky, cam },
