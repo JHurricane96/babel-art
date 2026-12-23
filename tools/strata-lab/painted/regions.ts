@@ -240,9 +240,10 @@ function settle(w: World2D, route: Route): Uint8Array {
           most = kind[k] === kind[q] ? 0 : 95;
         if (there(k) && there(q) && d > most) (lie[k] -= 0.4 * (d - most)), (lie[q] += 0.4 * (d - most));
       }
+  // (by the sea the land keeps its own shore)
   const dry = new Float32Array(N).fill(1);
   for (let c = 0; c < N; c++)
-    if (w.sea[c] || w.lake[c] > 0)
+    if (w.sea[c])
       for (let dy = -3; dy <= 3; dy++)
         for (let dx = -3; dx <= 3; dx++) {
           const x = (c % n) + dx,
@@ -255,8 +256,35 @@ function settle(w: World2D, route: Route): Uint8Array {
     const r = at[c] ? REGIONS[at[c] - 1] : undefined;
     goal[c] = !r ? w.h[c] : r.keep === "level" ? lie[piece[c]] : lie[piece[c]] + Math.max(-60, Math.min(90, (w.h[c] - low[c]) * r.keep));
   }
+  // What lakes lie in the land comes down with it, or up: each stood on at its old height, on a table of rock hundreds of metres over all that was round it
+  for (let c = 0; c < N; c++) if (w.lake[c] > 0 && !w.sea[c]) goal[c] = NaN;
+  const lakes: { cells: number[]; rim: number[] }[] = [],
+    seen = new Uint8Array(N);
+  for (let c0 = 0; c0 < N; c0++) {
+    if (seen[c0] || !(w.lake[c0] > 0) || w.sea[c0]) continue;
+    const cells = [c0],
+      rim = new Set<number>();
+    seen[c0] = 1;
+    for (let i = 0; i < cells.length; i++)
+      for (const d of [1, -1, n, -n]) {
+        const q = cells[i] + d;
+        if (q < 0 || q >= N || (Math.abs(d) === 1 && Math.floor(q / n) !== Math.floor(cells[i] / n))) continue;
+        if (w.lake[q] > 0 && !w.sea[q]) seen[q] || ((seen[q] = 1), cells.push(q));
+        else if (!w.sea[q]) rim.add(q);
+      }
+    const lies = [...rim].map((q) => goal[q]).filter((v) => v === v).sort((a, b) => a - b),
+      to = lies.length ? lies[Math.floor(lies.length * 0.25)] - 3 : w.h[c0] + w.lake[c0];
+    for (const c of cells) goal[c] = to;
+    lakes.push({ cells, rim: [...rim] });
+  }
   // (from one to the next over some 1200 m)
   const soft = blurred(goal, n, 3, 2);
+  for (const { cells, rim } of lakes) {
+    const to = rim.length ? rim.map((q) => soft[q]).sort((a, b) => a - b)[Math.floor(rim.length * 0.15)] - 2 : soft[cells[0]];
+    for (const c of cells) w.h[c] = to - w.lake[c];
+    // (its shore no lower than its water)
+    for (const q of rim) soft[q] = Math.max(soft[q], to + 2);
+  }
   for (let c = 0; c < N; c++) {
     if (!at[c]) continue;
     w.h[c] += (soft[c] - w.h[c]) * dry[c];
@@ -324,15 +352,15 @@ const dunes: Shape = (x, z, base) => {
     t = u / 225,
     i = Math.floor(t),
     p = t - i,
-    H = 13 + 42 * smooth(0.18, 0.92, vnoise(v / 560 + i * 7.31, i * 3.17, 203)) * (0.55 + 0.45 * vnoise(x / 1500, z / 1500, 204)),
+    H = 17 + 48 * smooth(0.18, 0.92, vnoise(v / 560 + i * 7.31, i * 3.17, 203)) * (0.55 + 0.45 * vnoise(x / 1500, z / 1500, 204)),
     back = 0.68,
     big = p < back ? Math.sin((p / back) * 1.5708) ** 1.35 : (1 - (p - back) / (1 - back)) ** 1.12;
   let h = H * big;
   const w = u0 * 0.94 - v * 0.34 + 26 * (vnoise(x / 90, z / 90, 205) - 0.5),
     q = w / 54 - Math.floor(w / 54);
   h += (0.6 + 2.6 * vnoise(x / 260, z / 260, 206)) * (p < back ? 1 - 0.5 * big : 0.12) * (q < 0.7 ? Math.sin((q / 0.7) * 1.5708) ** 1.3 : 1 - (q - 0.7) / 0.3);
-  round(x, z, 1900, 211, 0.75, 3, (dx, dz, d, dice) => {
-    h = Math.max(h, horn(dx, dz, d, 62 + 48 * dice(0), 470 + 160 * dice(1), 3 + Math.floor(2 * dice(2)), 6.28 * dice(3), 0.56, 0.9 - 1.8 * dice(4)));
+  round(x, z, 1450, 211, 0.85, 3, (dx, dz, d, dice) => {
+    h = Math.max(h, horn(dx, dz, d, 74 + 50 * dice(0), 460 + 140 * dice(1), 3 + Math.floor(2 * dice(2)), 6.28 * dice(3), 0.56, 0.9 - 1.8 * dice(4)));
   });
   return base + h;
 };
@@ -415,7 +443,7 @@ const karst: Shape = (x, z, base) => {
 };
 /** Rice terraces: hills cut into steps, each a field: water that shows the sky, or young rice. */
 const terraces: Shape = (x, z, base) => {
-  const H = base + 190 * (fbm(x / 720, z / 720, 271, 2) - 0.5) + 22 * (fbm(x / 170, z / 170, 272, 2) - 0.5),
+  const H = base + 300 * (fbm(x / 640, z / 640, 271, 2) - 0.5) + 26 * (fbm(x / 170, z / 170, 272, 2) - 0.5),
     s = 3.1,
     t = H / s,
     i = Math.floor(t),
