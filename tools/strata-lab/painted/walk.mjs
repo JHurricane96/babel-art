@@ -15,8 +15,9 @@
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail)
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
+//   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|versions|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
+//   node walk.mjs way|seams|pops|hidden|clouds|versions|birds|find|light|land|grass|look|film|parts|passes|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -525,6 +526,22 @@ try {
     for (const o of r) console.log(`${o.name.padEnd(30)} ${o.ms.toFixed(1).padStart(6)} ms (${(o.ms - w.ms).toFixed(1).padStart(5)}), of it the processor's ${o.cpu.toFixed(1)}; ${(o.tris / 1e6).toFixed(2)}M triangles, ${o.calls} calls`);
     console.log(since());
   }
+  if (what.includes("passes"))
+    for (const size of opt("sizes", `${opt("w", 480)}x${opt("h", 270)}`).split(","))
+      for (const weather of opt("weather", "day").split(",")) {
+        const [w, h] = size.split("x").map(Number),
+          r = await page.evaluate(async ([w, h, weather, times, tries]) => {
+            painted.size(w, h);
+            painted.set({ weather });
+            for (let k = 0; k < 4; k++) painted.draw(1 / 30);
+            return painted.passes({ times, tries });
+          }, [w, h, weather, Number(opt("times", 8)), Number(opt("tries", 3))]),
+          sum = r.steps.reduce((a, s) => a + s.ms, 0);
+        console.log(`\n${size}, ${weather}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each`);
+        for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
+        console.log(`          the scene without: ${Object.entries(r.sceneWithout).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
+        console.log(since());
+      }
   if (what.includes("time")) {
     const r = await page.evaluate(async ([pace, s]) => {
       const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), all = [], n0 = P.notes.length;

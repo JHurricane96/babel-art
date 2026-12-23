@@ -20,6 +20,7 @@ import { Gusts } from "./gusts";
 import { Horizon } from "./horizon";
 import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
+import { passes } from "./passes";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -1002,6 +1003,9 @@ async function test() {
       parts[name] = await time();
       on();
     }
+    // and each step of it by itself, done many times over
+    tell("Testing… step by step");
+    out.passes = await stepwise(frame);
     // a strip of the hills' shadows, and a band of land sent to the card
     done();
     let t = performance.now();
@@ -1030,6 +1034,15 @@ async function test() {
     testing = false;
     testedAt = performance.now();
   }
+}
+/** What each step of a frame costs (passes.ts). */
+function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: number }) {
+  const gl = renderer.getContext(),
+    px = new Uint8Array(4),
+    round = (v: number) => Math.round(v * 100) / 100;
+  return passes(renderer, scene, () => draw(1 / 30), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], land: [land.mesh, land.water], sky: [sky] }, rest, how).then((o) => ({
+    whole: round(o.whole), change: Math.round(o.change * 1000) / 1000, steps: o.steps.map((s) => ({ ...s, ms: round(s.ms) })), sceneWithout: Object.fromEntries(Object.entries(o.sceneWithout).map(([k, v]) => [k, round(v)])),
+  }));
 }
 let testedAt = -1e9;
 press("test", () => void test().catch(fail));
@@ -1071,6 +1084,7 @@ press("test", () => void test().catch(fail));
     grids.changes++;
   },
   test,
+  passes: (how?: { times?: number; tries?: number }) => stepwise(() => new Promise((f) => setTimeout(f, 0)), how),
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,
   walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),
