@@ -53,8 +53,8 @@ export const regionOf = (biome: number) => OF[biome] ?? -1;
 /** What may lie beside what. (Written once for each pair.) */
 const BESIDE: Record<string, string[]> = {
     "Blue ice": ["High peaks", "Giant forest"],
-    "High peaks": ["Giant forest", "Red maple lakes", "Flower hills", "Fire land"],
-    "Fire land": ["Giant forest", "Jungle towers"],
+    "High peaks": ["Giant forest", "Red maple lakes", "Flower hills"],
+    "Fire land": ["Giant forest", "Jungle towers", "Golden plains", "Rice terraces"],
     "Giant forest": ["Red maple lakes", "Flower hills", "Rice terraces"],
     "Red maple lakes": ["Flower hills", "Golden plains"],
     "Flower hills": ["Golden plains", "Rice terraces", "Red rock towers"],
@@ -64,22 +64,27 @@ const BESIDE: Record<string, string[]> = {
     "Red rock towers": ["Sand dunes", "Mirror flats"],
     "Sand dunes": ["Mirror flats"],
   },
+  /** How warm each is. Those that are next but one to each other, or come within sight, may not lie further apart than `CLASH`: a volcano beyond a narrow range was seen from the ice
+   * (the owner, 2026-12-23: "there's literally a fire place next to ice"). */
+  WARMTH: Record<string, number> = { "Blue ice": 0, "High peaks": 1, "Giant forest": 2.6, "Red maple lakes": 3, "Flower hills": 4, "Rice terraces": 5, "Golden plains": 5.6, "Jungle towers": 6, "Fire land": 6.4, "Red rock towers": 6.4, "Mirror flats": 6.6, "Sand dunes": 7 },
+  CLASH = 3.7,
   /** How high each lies (m), and how much of a day's way it takes against the others. */
   LIES: Record<string, [number, number]> = {
-    "Mirror flats": [70, 0.8], "Sand dunes": [100, 1.1], "Golden plains": [115, 1.05], "Jungle towers": [75, 1.05], "Rice terraces": [150, 1], "Red rock towers": [170, 1.05], "Flower hills": [185, 1], "Red maple lakes": [215, 1],
-    "Giant forest": [270, 0.95], "Fire land": [280, 1], "Blue ice": [230, 1], "High peaks": [400, 1.1],
+    "Mirror flats": [70, 0.95], "Sand dunes": [100, 1.1], "Golden plains": [115, 1.05], "Jungle towers": [75, 1.05], "Rice terraces": [150, 1], "Red rock towers": [170, 1.05], "Flower hills": [185, 1], "Red maple lakes": [215, 1],
+    "Giant forest": [270, 0.95], "Fire land": [190, 1], "Blue ice": [230, 1], "High peaks": [400, 1.1],
   },
   /** At what part of the day (0 to 1) it is at its best, and how much that weighs. */
   HOUR: Record<string, [number, number]> = { "Mirror flats": [0.02, 0.15], "Fire land": [0.9, 0.12], "Blue ice": [0.97, 0.08], "Golden plains": [0.75, 0.15], "Rice terraces": [0.08, 0.15], "Giant forest": [0.2, 0.1] };
-const N12 = REGIONS.length,
-  MAY = Array.from({ length: N12 }, () => new Uint8Array(N12));
+const N12 = REGIONS.length;
+export const WARM = REGIONS.map((r) => WARMTH[r.name]);
+const MAY = Array.from({ length: N12 }, () => new Uint8Array(N12));
 for (const [a, l] of Object.entries(BESIDE)) for (const b of l) MAY[AT[a]][AT[b]] = MAY[AT[b]][AT[a]] = 1;
 /** All orders of the twelve in which each may lie beside the next. */
 export const ORDERS: number[][] = (() => {
   const out: number[][] = [],
     go = (path: number[], used: number) => {
       if (path.length === N12) return void out.push([...path]);
-      for (let q = 0; q < N12; q++) if (!(used & (1 << q)) && (!path.length || MAY[path[path.length - 1]][q])) path.push(q), go(path, used | (1 << q)), path.pop();
+      for (let q = 0; q < N12; q++) if (!(used & (1 << q)) && (!path.length || MAY[path[path.length - 1]][q]) && (path.length < 2 || Math.abs(WARM[path[path.length - 2]] - WARM[q]) <= CLASH)) path.push(q), go(path, used | (1 << q)), path.pop();
     };
   go([], 0);
   return out;
@@ -212,14 +217,17 @@ function settle(w: World2D, route: Route): Uint8Array {
     blob = new Int32Array(K).fill(-1),
     size: number[] = [];
   for (const k of Array.from({ length: K }, (_, k) => k).filter((k) => there(k)).sort((a, b) => far[a] - far[b])) {
-    const by = [...touch[k]].filter((q) => kind[q] >= 0);
+    const by = [...touch[k]].filter((q) => kind[q] >= 0),
+      // (those within sight, too)
+      near = kind[k] < 0 ? [...new Set([...touch[k]].flatMap((q) => [...touch[q]]).flatMap((q) => [q, ...touch[q]]))].filter((q) => kind[q] >= 0) : [];
     if (kind[k] < 0) {
       let most = -1e9;
       for (let r = 0; r < N12; r++) {
         const same = by.filter((q) => kind[q] === r),
           bad = by.filter((q) => kind[q] !== r && !MAY[kind[q]][r]).length,
           grown = same.reduce((a, q) => Math.max(a, size[blob[q]] ?? 0), 0),
-          v = 0.6 * suits(k, r) - 3 * bad + (same.length ? 0.9 - 0.075 * grown : 0) + 0.5 * hash2(k, r, seed + 9);
+          clash = near.filter((q) => Math.abs(WARM[kind[q]] - WARM[r]) > CLASH).length,
+          v = 0.6 * suits(k, r) - 3 * bad - 0.6 * clash + (same.length ? 0.9 - 0.075 * grown : 0) + 0.5 * hash2(k, r, seed + 9);
         if (v > most) (most = v), (kind[k] = r);
       }
     }
