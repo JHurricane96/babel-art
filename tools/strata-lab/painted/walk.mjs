@@ -20,7 +20,8 @@
 //   herds   herds as they stand and as they run, at places along the way (--at=km,km...), on one sheet; and what all that costs the processor
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 or --at=km,km, --turn=degrees --weather=day,storm --w=3840 --h=2160
-//           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them)
+//           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them; --still: no walk)
+//           Is a phone's picture still the wall's? --against=PATH holds each way against the pictures another run left with --out=PATH: run it once without --lite, once with, at one size
 //   triangles  how many triangles does a frame draw, and in what? No card needed. At places along the day (--at=km,km...; without it the day's places), as a phone has it with
 //           --lite --w=288 --h=324. --walk=14: come there on foot, for so many seconds; --budget=400000: fails where the scene has more besides grass
 //   echo    lines in the sky that follow a hard edge (a far ridge, a crown)? How uneven the sky is just outside the skyline, against further off, with each brush step left out in turn
@@ -30,7 +31,7 @@
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -716,7 +717,8 @@ try {
     for (const place of opt("at", opt("places", opt("place", "1"))).split(",")) {
       await page.evaluate(async ([p, at, turn]) => { await (at ? painted.stand(p * 1000) : painted.go(p)); painted.eye.yaw += (turn * Math.PI) / 180; }, [Number(place), !!opt("at", ""), Number(opt("turn", 0))]);
       for (const weather of opt("weather", "day").split(",")) {
-        const r = await page.evaluate(async ([ways, weather, pics, birds]) => {
+        const held = opt("against", "") && `data:image/png;base64,${readFileSync(`${opt("against")}-${place}-${weather}-0.png`).toString("base64")}`;
+        const r = await page.evaluate(async ([ways, weather, pics, birds, held, still]) => {
           const P = painted, c = document.getElementById("view"), [W, H] = [c.width, c.height], t = document.createElement("canvas");
           (t.width = W), (t.height = H);
           const g = t.getContext("2d", { willReadFrequently: true }), x0 = P.eye.x, z0 = P.eye.z, yaw = P.eye.yaw, res = [];
@@ -727,22 +729,23 @@ try {
             let k = 0; for (let i = 0; i < B.length; i++) if (B[i] > B[k]) k = i; return { mean: sum / (3 * W * H), worst: B[k] / (3 * s * s), where: [((k % n) + 0.5) / n, (((k / n) | 0) + 0.5) / m] }; };
           const walks = () => { const s = P.style(), d = s.draw; let f = [0, 0]; s.draw = function (x, o) { return d.call(this, x, { ...o, flicker: true }); }; for (let i = 0; i < 12; i++) { P.eye.x = x0 + Math.sin(yaw) * 0.27 * i; P.eye.z = z0 + Math.cos(yaw) * 0.27 * i; P.draw(1 / 30); if (i > 5) f = f.map((v, k) => v + s.flicker[k] / 6); } s.draw = d; return f; };
           let first;
+          if (held) { const im = new Image(); im.src = held; await im.decode(); if (im.width !== W || im.height !== H) throw new Error(`that picture is ${im.width}x${im.height}`); g.drawImage(im, 0, 0); first = g.getImageData(0, 0, W, H).data; }
           for (const [i, w] of ways.entries()) {
             P.tune(Object.fromEntries(w.split(",").map((o) => [o.split("=")[0], Number(o.split("=")[1])])));
             const a = at(0);
             res[i] = first ? apart(first, a) : {};
             if (pics) res[i].png = c.toDataURL("image/png");
             if (!first) (first = a), (res[i] = { ...apart(a, at((Math.atan(Math.tan(P.parts.cam.fov * Math.PI / 360) * W / H) / W))), png: res[i].png });
-            res[i].flicker = walks();
+            res[i].flicker = still ? [0, 0] : walks();
           }
           P.eye.x = x0; P.eye.z = z0; P.eye.yaw = yaw;
           return res;
-        }, [ways, weather, !!out, args.includes("--birds")]);
+        }, [ways, weather, !!out, args.includes("--birds"), held, args.includes("--still")]);
         console.log(`place ${place}, ${weather} (${since()}):`);
         for (const [k, w] of ways.entries()) {
           const o = r[k];
           if (o.png) writeFileSync(`${out}-${place}-${weather}-${k}.png`, Buffer.from(o.png.split(",")[1], "base64"));
-          console.log(`  ${w.padEnd(24)} ${k ? "" : "against itself half a point to the side: "}mean ${o.mean.toFixed(2)}, worst square ${o.worst.toFixed(1)} at ${o.where.map((v) => v.toFixed(2)).join(", ")}; walking it flickers ${o.flicker.map((v) => v.toFixed(2)).join(", steadied ")}`);
+          console.log(`  ${w.padEnd(24)} ${k || held ? "" : "against itself half a point to the side: "}mean ${o.mean.toFixed(2)}, worst square ${o.worst.toFixed(1)} at ${o.where.map((v) => v.toFixed(2)).join(", ")}; walking it flickers ${o.flicker.map((v) => v.toFixed(2)).join(", steadied ")}`);
         }
       }
     }

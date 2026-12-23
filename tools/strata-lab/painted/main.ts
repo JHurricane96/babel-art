@@ -17,7 +17,7 @@ import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, OWN, terrain } from "./ground";
-import { LINES, Pictures } from "./cards";
+import { CRISP, LINES, Pictures } from "./cards";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
 import type { Shown, Wanted } from "./show";
@@ -1359,8 +1359,9 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number }) {
+function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number }) {
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
+  CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;
   laid = o.laid ?? laid;
   over = o.over ?? over;

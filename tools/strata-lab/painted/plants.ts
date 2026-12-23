@@ -49,7 +49,7 @@ const REACH: Reach = [72, 260, 1700],
   LOW_REACH: Reach = [26, 80, 270],
   /** And that where far ones are pictures (cards.ts), on a small screen: a bush is 20 points high at 15 m there, and 7 at 42. */
   LOW_FLAT: Reach = [15, 42, 270],
-  /** How far (m) low things throw sharp shadows then: by their plainest version, all of them. */
+  /** How far (m) low things throw sharp shadows then: by their middle version, all of them. (By the plainest, a round lump, a thorn bush laid a dark patch on the grass.) */
   LOW_CASTS = 60;
 /** A version goes over into the next between these parts of its reach. */
 const OVER = [0.92, 1.08];
@@ -306,11 +306,11 @@ export class Wood {
     this.group.add(mesh);
     // (a tree becomes its far version before it is a picture, so that is what the picture shows; a low thing's far version is too plain for that)
     this.cards?.band.set(...this.bandOf(2));
-    if (this.cards && this.low && lod === 2) {
+    if (this.cards && this.low && lod === 1) {
       const h = new THREE.InstancedBufferGeometry(),
         c = new THREE.Mesh(h, NONE),
-        as = flowing(h, { ...STOUT, leafy: "1.0", lit: fading, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: new THREE.Vector3(1, 0, 1) }, eyeAt: EYE, ...GUSTS } });
-      for (const n of ["position", "normal", "color", "more"]) h.setAttribute(n, g.getAttribute(n));
+        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: new THREE.Vector3(1, 0, 1) }, eyeAt: EYE, ...GUSTS } });
+      for (const n of ["position", "normal", "color", "more", "to", "toNor", "toCol"]) if (g.getAttribute(n)) h.setAttribute(n, g.getAttribute(n));
       h.setIndex(g.index);
       h.instanceCount = 0;
       thinning(as.customDepthMaterial!);

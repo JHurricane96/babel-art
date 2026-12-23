@@ -7,10 +7,10 @@ import { EYE, flowing } from "../concept/stage/flow";
 import { VN3 } from "../concept/stage/wind";
 
 const SLOT = 64,
-  ACROSS = 16,
+  ACROSS = 32,
   DOWN = 32,
   /** From how many sides each is taken (over half a turn: from behind it is the other way round), next to each other. */
-  SIDES = 4,
+  SIDES = 8,
   /** Points round each that stay empty, so that the next one does not show at its edge when it is drawn small; and how much smaller it may be drawn (halvings). */
   ROOM = 3,
   LEAST = 3;
@@ -104,6 +104,8 @@ export class Pictures {
 const SIZE = `vec2(${((SLOT - 2 * ROOM) / (SLOT * ACROSS)).toFixed(6)}, ${((SLOT - 2 * ROOM) / (SLOT * DOWN)).toFixed(6)})`;
 /** How many points of the picture make a unit at a distance of 1 (main.ts, `resize`). */
 export const LINES = { value: 1 };
+/** How much finer than the points of the screen a picture is read (halvings), and how much harder its edge is made. */
+export const CRISP = { value: new THREE.Vector2(1, 1.6) };
 /** All of one wood's (or of what stands low): one draw. */
 export class Cards {
   mesh: THREE.Mesh;
@@ -127,23 +129,23 @@ export class Cards {
     this.mesh = flowing(g, {
       leafy: "1.0",
       shadow: false,
-      uniforms: { eyeAt: EYE, band: { value: this.band }, cardC: { value: pics.colour }, cardN: { value: pics.faces }, lines: LINES, toSun: this.sun, many: this.many },
+      uniforms: { eyeAt: EYE, band: { value: this.band }, cardC: { value: pics.colour }, cardN: { value: pics.faces }, lines: LINES, crisp: CRISP, toSun: this.sun, many: this.many },
       // card: its pictures' place, half their width, its foot; how: its top, its own line (Wood's `turn.w`), and how the wind moves it (0: not); turn: how it stands
-      decl: `attribute vec4 stand, card; attribute vec3 how, hue; attribute vec2 turn; uniform vec4 band; uniform vec3 eyeAt; uniform float lines; uniform vec3 toSun; varying vec2 vFade; varying vec3 vCard, vFace, vOut;`,
+      decl: `attribute vec4 stand, card; attribute vec3 how, hue; attribute vec2 turn; uniform vec4 band; uniform vec3 eyeAt; uniform float lines; uniform vec2 crisp; uniform vec3 toSun; varying vec2 vFade; varying vec3 vCard, vFace, vOut; varying vec2 vOn;`,
       pose: `vec3 f = vec3(eyeAt.x - stand.x, 0.0, eyeAt.z - stand.z); float d = length(f); f /= max(d, 0.01); vec3 r = vec3(f.z, 0.0, -f.x); float y = mix(card.w, how.x, position.y), h = clamp(y, 0.0, 1.25);
-        // which of its sides we see
-        float side = atan(turn.x * f.x - turn.y * f.z, turn.y * f.x + turn.x * f.z) * ${(SIDES / Math.PI).toFixed(6)}, k = floor(side + 0.5), round1 = 1.0; if (k < 0.0) { k += ${SIDES.toFixed(1)}; round1 = -1.0; } if (k > ${(SIDES - 0.5).toFixed(1)}) { k -= ${SIDES.toFixed(1)}; round1 = -round1; }
+        // (which of its sides we see: the fragments choose)
+        vFace = vec3(f.x, f.z, atan(turn.x * f.x - turn.y * f.z, turn.y * f.x + turn.x * f.z) * ${(SIDES / Math.PI).toFixed(6)}); vOn = vec2(position.x, position.y);
         n = f; a = stand.xyz + (r * position.x * card.z + vec3(0.0, y, 0.0)) * stand.w; p = a;
         // (it leans as the far versions of trees do, plants.ts, AFAR)
         if (how.z > 0.0) { float H = stand.w, top = 0.075 * H * h * sqrt(h), swing = sin(6.2832 / (1.5 + 0.095 * H) * T + how.z * 6.2832), front = vn3(vec3((dot(stand.xz + here, blow) - (T - 0.5) * 15.0) / 21.0, dot(stand.xz + here, vec2(-blow.y, blow.x)) / 52.0, T * 0.06 + 3.0)), g = gust * (0.12 + 0.72 * smoothstep(0.24, 0.78, front));
           p.xz += blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing); }
         vFade = vec2(smoothstep(band.x, band.y, d / how.y), smoothstep(band.z, band.w, d / (band.w > 1400.0 ? 1.0 : how.y)));
-        vCard = vec3(card.xy + vec2(k * ${(1 / ACROSS).toFixed(6)}, 0.0) + vec2(0.5 + 0.5 * position.x * round1, position.y) * ${SIZE}, clamp(log2(${(SLOT - 2 * ROOM).toFixed(1)} * max(d, 1.0) / (lines * stand.w * (how.x - card.w))), 0.0, ${LEAST.toFixed(1)})); vFace = vec3(f.x, f.z, round1); vOut = toSun * card.z * stand.w * 1.1;`,
+        vCard = vec3(card.xy, clamp(log2(${(SLOT - 2 * ROOM).toFixed(1)} * max(d, 1.0) / (lines * stand.w * (how.x - card.w))) - crisp.x, 0.0, ${LEAST.toFixed(1)})); vOut = toSun * card.z * stand.w * 1.1;`,
       tint: "vColor.rgb = hue;",
       lit: (m) => {
         fading(m);
         const was = m.onBeforeCompile;
-        // (as much of a point as its picture covers, by samples: a thin trunk is faint, and not here and there)
+        // (as much of a point as its picture covers, by samples: a thin trunk is faint, and not here and there. Its edge is made harder than the picture has it, which is read between its points: a tree would be stouter than it is)
         m.alphaToCoverage = true;
         m.onBeforeCompile = (sh, r) => {
           was.call(m, sh, r);
@@ -154,10 +156,13 @@ export class Cards {
             if (!sh.fragmentShader.includes(a)) throw new Error(`the stage's leaves are lit another way now: no ${a}`);
             sh.fragmentShader = sh.fragmentShader.replace(a, b);
           };
-          swap("varying float vOpen;", "float vOpen = 1.0; uniform sampler2D cardC, cardN; uniform float many; varying vec3 vCard, vFace, vOut;");
+          swap("varying float vOpen;", "float vOpen = 1.0; uniform sampler2D cardC, cardN; uniform float many; uniform vec2 crisp; varying vec3 vCard, vFace, vOut; varying vec2 vOn;");
           swap("* vViewPosition );\n", "* vViewPosition + vOut );\n");
           // (what is dissolving is left out first; then where there is nothing of it: with but one sample by a grain, or thin crowns would be gone when they are drawn small)
-          swap("|| grain < vFade.y) discard;", "|| grain < vFade.y) discard;\n vec4 c4 = textureLod(cardC, vCard.xy, vCard.z); if (c4.a < mix(0.3 + 0.35 * grain, 0.1, many)) discard; vec4 n4 = textureLod(cardN, vCard.xy, vCard.z); vec3 leaf = c4.rgb / c4.a, own = n4.rgb / c4.a * 2.0 - 1.0; leaf *= leaf; vOpen = n4.a / c4.a; own.x *= vFace.z; own = vec3(vFace.y * own.x + vFace.x * own.z, own.y, -vFace.x * own.x + vFace.y * own.z);");
+          swap("|| grain < vFade.y) discard;", `|| grain < vFade.y) discard;
+ // (it goes over from one of its sides to the next by the grain too, over a tenth of the way: else it would turn in one frame as we go past it)
+ float side = floor(vFace.z + 0.5 + 0.1 * (grain - 0.5)), round1 = 1.0; if (side < 0.0) { side += ${SIDES.toFixed(1)}; round1 = -1.0; } if (side > ${(SIDES - 0.5).toFixed(1)}) { side -= ${SIDES.toFixed(1)}; round1 = -round1; }
+ vec2 at4 = vCard.xy + vec2(side * ${(1 / ACROSS).toFixed(6)}, 0.0) + vec2(0.5 + 0.5 * vOn.x * round1, vOn.y) * ${SIZE}; vec4 c4 = textureLod(cardC, at4, vCard.z); if (c4.a < mix(0.3 + 0.35 * grain, 0.1, many)) discard; vec4 n4 = textureLod(cardN, at4, vCard.z); vec3 leaf = c4.rgb / c4.a, own = n4.rgb / c4.a * 2.0 - 1.0; leaf *= leaf; vOpen = n4.a / c4.a; c4.a = clamp((c4.a - 0.5) * crisp.y + 0.5, 0.0, 1.0); own.x *= round1; own = vec3(vFace.y * own.x + vFace.x * own.z, own.y, -vFace.x * own.x + vFace.y * own.z);`);
           swap("normalize( vNormal )", "normalize( ( viewMatrix * vec4( own, 0.0 ) ).xyz )");
           swap("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= leaf; diffuseColor.a = c4.a;");
         };
