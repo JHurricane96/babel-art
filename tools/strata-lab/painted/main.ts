@@ -323,6 +323,8 @@ const flash = (t: number) => {
   }
   return k;
 };
+/** How much we are on the frozen sea (0 to 1). */
+let icy = 0;
 let time = 0,
   frames = 0,
   /** Do in every frame what else is done in some (to time it). */
@@ -347,6 +349,9 @@ function pose(dt: number) {
 function draw(dt: number) {
   time += dt;
   frames++;
+  // (over the ice: northern lights when the sun is low, a ring round it when it is high)
+  SKY.north.value = icy * Math.min(1, Math.max(0, (0.2 - light.dir.y) / 0.14));
+  SKY.halo.value = icy * Math.min(1, Math.max(0, (light.dir.y - 0.14) / 0.12));
   renderer.info.reset();
   AIR.wasT.value = AIR.windT.value;
   AIR.windT.value = time;
@@ -675,6 +680,7 @@ async function go(i: number) {
   works.clear();
   works.changed?.();
   clime.go(p.biome, 1);
+  icy = nameOf(p.biome) === "Blue ice" ? 1 : 0;
   frames = 0;
   landed = true;
   floor = floorTo = lowest(p.x, p.z, p.az);
@@ -836,7 +842,9 @@ function advance(dt: number) {
   if (dt && Math.hypot(eye.x - x0, eye.z - z0) > 0) {
     light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
     // (some 300 m from one country's light to the next one's; at a run no faster than in half a minute)
-    clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1 - Math.exp(-Math.min(Math.hypot(eye.x - x0, eye.z - z0) / 130, dt / 9)));
+    const far = 1 - Math.exp(-Math.min(Math.hypot(eye.x - x0, eye.z - z0) / 130, dt / 9));
+    clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), far);
+    icy += ((nameOf(named) === "Blue ice" ? 1 : 0) - icy) * far;
     shine();
     if (ticks % 12 === 0) ahead = sunny({ x: eye.x + origin.x, z: eye.z + origin.z, az: eye.yaw }, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
     light.open((opened += (ahead - opened) * (1 - Math.exp(-dt / 4))));

@@ -95,7 +95,7 @@ const NONE: [Patch, Patch] = [["#808080", 0, 20, 1], ["#808080", 0, 20, 1]];
 for (const k of Object.keys(F)) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
 export const floorOf = (biome: number) => F[BIOMES[biome].name] ?? NONE;
 /** Stone of its own, and how much of that the rock there is (else: the map's); how much steeper than elsewhere the ground must be before it is bare rock (0.18 is some ten degrees, 1 never);
- * how pure the colour of its grass is (0: it goes over into straw and rust in drifts, 1: not at all); ripples in its sand; a crust that has dried into many-sided plates. */
+ * how pure the colour of its grass is (0: it goes over into straw and rust in drifts, 1: not at all); ripples in its sand; a crust that has dried into many-sided plates (below 0: ice, clear and cracked, under blown snow). */
 export interface Own { stone?: string; share?: number; bare?: number; pure?: number; ripples?: number; plates?: number }
 const OWNS: Record<string, Own> = {
   "Sand dunes": { bare: 1, ripples: 1 },
@@ -105,7 +105,7 @@ const OWNS: Record<string, Own> = {
   "Jungle towers": { stone: "#94988a", share: 0.85, bare: 0.32, pure: 0.7 },
   "Rice terraces": { bare: 1, pure: 0.8 },
   "Fire land": { stone: "#2e2529", share: 1, bare: 0.2 },
-  "Blue ice": { stone: "#6fb6e4", share: 1, bare: 0.1 },
+  "Blue ice": { stone: "#6fb6e4", share: 1, bare: 0.1, plates: -1 },
   "Green hills": { bare: 1, pure: 0.5 },
   "Poppy hills": { bare: 1, pure: 0.7 },
   "Lavender hills": { bare: 1, pure: 0.7 },

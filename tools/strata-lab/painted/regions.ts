@@ -7,7 +7,7 @@ import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
-import { type LandData, type Shaper, WANDER, landFromWorld, setLand, shaped, wander } from "../vista/land";
+import { type LandData, type Shaper, WANDER, baseAt, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
 export interface Region {
@@ -23,7 +23,7 @@ export interface Region {
   rock: number;
 }
 export const REGIONS: Region[] = [
-  { name: "Sand dunes", biomes: ["Sand dunes"], zones: { [Z.DESERT]: 1.2, [Z.STEPPE]: 0.3, [Z.SALT_FLAT]: 0.4, [Z.SAVANNA]: 0.12 }, keep: 0.12, rock: ROCK.DUNE },
+  { name: "Sand dunes", biomes: ["Sand dunes", "Oasis"], zones: { [Z.DESERT]: 1.2, [Z.STEPPE]: 0.3, [Z.SALT_FLAT]: 0.4, [Z.SAVANNA]: 0.12 }, keep: 0.12, rock: ROCK.DUNE },
   { name: "Red rock towers", biomes: ["Red rock towers"], zones: { [Z.DESERT]: 1.1, [Z.STEPPE]: 0.5, [Z.SAVANNA]: 0.3, [Z.MEDITERRANEAN]: 0.2 }, keep: 0.12, rock: ROCK.REDBED },
   { name: "Mirror flats", biomes: ["Mirror flats"], zones: { [Z.SALT_FLAT]: 3, [Z.DESERT]: 0.45, [Z.STEPPE]: 0.35 }, keep: "level", rock: ROCK.SALT },
   { name: "Golden plains", biomes: ["Golden plains"], zones: { [Z.SAVANNA]: 1.2, [Z.STEPPE]: 0.35, [Z.MONSOON]: 0.2 }, keep: 0.15, rock: ROCK.GRANITE },
@@ -345,6 +345,33 @@ function horn(dx: number, dz: number, d: number, H: number, R: number, arms: num
   return y;
 }
 /** Dunes: rows of them across the wind, that bend, sink and rise again; a long back to windward and a steep fall to the lee, with a sharp crest between; lesser ones on their backs; and here and there a great star. */
+/** An oasis: a pool in a hollow of the dunes, with green round it. How far one is from the nearest (its own radius: 1), and how high its water stands. */
+const OASIS = { d: 9, level: 0 };
+const pools = new Map<number, number>();
+/** Those that lie by the day's own way: the walk always comes to one. (World metres; set with the land.) */
+let springs: [number, number][] = [];
+function oasis(x: number, z: number) {
+  OASIS.d = 9;
+  const one = (dx: number, dz: number, d: number, dice: (k: number) => number) => {
+    const R = 46 + 34 * dice(0),
+      k = (d + 0.5 * R * (vnoise(x / 34, z / 34, 215) - 0.5)) / R;
+    if (k >= OASIS.d) return;
+    OASIS.d = k;
+    const cx = x - dx,
+      cz = z - dz,
+      key = Math.round(cx) * 131072 + Math.round(cz);
+    let h = pools.get(key);
+    if (h === undefined) {
+      if (pools.size > 4000) pools.clear();
+      pools.set(key, (h = alongside ? baseAt(cx, cz) : 0));
+    }
+    OASIS.level = h;
+  };
+  round(x, z, 1600, 214, 0.6, 2, one);
+  for (const [a, b] of springs) if (Math.abs(x - a) < 400 && Math.abs(z - b) < 400) one(x - a, z - b, Math.hypot(x - a, z - b), (k) => hash2(Math.round(a), Math.round(b), 217 + k));
+}
+/** Whether there is a world under the shapes (not when one is looked at alone). */
+let alongside = false;
 const dunes: Shape = (x, z, base) => {
   const u0 = x * 0.82 + z * 0.57,
     v = -x * 0.57 + z * 0.82,
@@ -359,9 +386,17 @@ const dunes: Shape = (x, z, base) => {
   const w = u0 * 0.94 - v * 0.34 + 26 * (vnoise(x / 90, z / 90, 205) - 0.5),
     q = w / 54 - Math.floor(w / 54);
   h += (0.6 + 2.6 * vnoise(x / 260, z / 260, 206)) * (p < back ? 1 - 0.5 * big : 0.12) * (q < 0.7 ? Math.sin((q / 0.7) * 1.5708) ** 1.3 : 1 - (q - 0.7) / 0.3);
-  round(x, z, 1450, 211, 0.85, 3, (dx, dz, d, dice) => {
-    h = Math.max(h, horn(dx, dz, d, 74 + 50 * dice(0), 460 + 140 * dice(1), 3 + Math.floor(2 * dice(2)), 6.28 * dice(3), 0.56, 0.9 - 1.8 * dice(4)));
+  round(x, z, 1100, 211, 0.92, 3, (dx, dz, d, dice) => {
+    h = Math.max(h, horn(dx, dz, d, 66 + 50 * dice(0), 380 + 140 * dice(1), 3 + Math.floor(2 * dice(2)), 6.28 * dice(3), 0.56, 0.9 - 1.8 * dice(4)));
   });
+  oasis(x, z);
+  if (OASIS.d < 3.4) {
+    // (a bowl: water, a bank, and up to the dunes round it)
+    const k = OASIS.d,
+      bowl = OASIS.level + (k < 1 ? -2.2 * (1 - k * k) : 1.5 * smooth(1, 1.5, k) + 1.2 * smooth(1.5, 2.4, k));
+    if (k < 1.06) S.level = OASIS.level;
+    return bowl + (base + h - bowl) * smooth(1.7, 3.4, k);
+  }
   return base + h;
 };
 /** Red rock: a level floor, and on it blocks and pillars as high as houses are long, straight-sided over a skirt of rubble. */
@@ -563,6 +598,21 @@ for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towe
 
 /** The land's shape for vista/land.ts. `region`: as `settle` gave it. */
 export function shapeOf(L: LandData, region: Uint8Array): Shaper {
+  alongside = true;
+  springs = [];
+  let begun = 0;
+  for (const p of L.route?.parts ?? []) {
+    if (p.region === AT["Sand dunes"])
+      for (const u of [0.36, 0.72]) {
+        const s = L.route!.from + begun + (p.to - begun) * u,
+          [x0, z0] = pointAt(L.route!.coarse, L.route!.coarseAt, s - 30),
+          [x1, z1] = pointAt(L.route!.coarse, L.route!.coarseAt, s + 30),
+          l = Math.hypot(x1 - x0, z1 - z0) || 1,
+          side = u < 0.5 ? 95 : -95;
+        springs.push([(x0 + x1) / 2 + ((z1 - z0) / l) * side, (z0 + z1) / 2 - ((x1 - x0) / l) * side]);
+      }
+    begun = p.to;
+  }
   const n = L.n,
     here = [...new Set(region)].filter((r) => r > 0),
     /** How much of each region there is at a cell (0 to 65535), softened over some 500 m. */
@@ -668,6 +718,11 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     pick(x, z, coarse) {
       // Well inside a country there is nothing to choose. Nearer its border the next one comes in: single patches of it, then more, then islands of the first in it.
       const c = cell(WANDER[0], WANDER[1]);
+      if (region[c] - 1 === AT["Sand dunes"] && depth[c] >= 1) {
+        mine = region[c];
+        oasis(x, z);
+        if (OASIS.d < 1.9 + 0.5 * (vnoise(x / 11, z / 11, 216) - 0.5)) return IDS[AT["Sand dunes"]][1];
+      }
       if (!region[c] || depth[c] >= 4) return -1;
       const u = Math.min(n - 1.001, Math.max(0, WANDER[0] / L.cell - 0.5)),
         v = Math.min(n - 1.001, Math.max(0, n - WANDER[1] / L.cell - 0.5)),
@@ -690,7 +745,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       }
       if (!best || best === region[c]) return -1;
       const l = IDS[best - 1];
-      if (l.length === 1) return l[0];
+      if (l.length === 1 || !REGIONS[best - 1].turn) return l[0];
       // (of the several of a country: the one that lies nearest)
       for (let r = 1; r < 6; r++)
         for (let b = -r; b <= r; b++)
@@ -702,7 +757,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     },
     kind(x, z, h, slope, b) {
       const r = OF[b] ?? -1;
-      if (r < 0) return -1;
+      if (r < 0 || BIOMES[b].name === "Oasis") return -1;
       switch (REGIONS[r].name) {
         case "Sand dunes":
         case "Mirror flats":

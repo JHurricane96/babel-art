@@ -327,6 +327,8 @@ function lin(A: Float32Array, n: number, u: number, v: number) {
   return (A[y0 + x0] * (1 - fu) + A[y0 + x1] * fu) * (1 - fv) + (A[y1 + x0] * (1 - fu) + A[y1 + x1] * fu) * fv;
 }
 
+/** The world's own height at a point, with none of the relief that is added to it. */
+export const baseAt = (x: number, z: number) => cubic(L!.h, L!.n, x / L!.cell - 0.5, L!.n - z / L!.cell - 0.5);
 /** The bank where a lake's or the sea's reach ends (see ground), into BANK: how much the land at
  * (u, v) rises to the water's level (0 to 1), and that level. False where none reaches. */
 const BANK = new Float64Array(2);
