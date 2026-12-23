@@ -25,6 +25,7 @@ To leave something out no commit has to be undone: its switch is set to off for 
 | The day begins where 40 km of the journey pass through the most kinds of country, and the way looks for water | none | `begin` in `survey.ts`; the last number of `refine` in `worker.ts` |
 | The head turns toward what there is to see | none | `sights` in `main.ts` |
 | Trees near by with leaves, not torn sheets | none | |
+| No more double outline in the sky round peaks and crowns | none | `clear` in `main.ts` |
 
 ## Faster (six pull requests by the speed session, read and merged into the branch)
 
@@ -47,5 +48,5 @@ Measured on the L4 at 3840x2160, walking 25 s at 6x, always from the same place 
 
 - (Three whole days have been walked end to end: the camera never in the land, never a wait for land. By arithmetic, not by eye.)
 - No herd, village or bridge has been seen on a phone or on the laptop yet, only on the L4 and in software.
-- Large bare slopes with no strokes in them, an echo of the skyline over far ridges, and the rest in [BUGS.md](../tools/strata-lab/vista/BUGS.md) ("The painted page").
+- Large bare slopes with no strokes in them, and the rest in [BUGS.md](../tools/strata-lab/vista/BUGS.md) ("The painted page").
 - The look of the artist's new models, and of the sea of cloud, is not passed by the owner.
