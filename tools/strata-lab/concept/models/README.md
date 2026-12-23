@@ -107,7 +107,7 @@ growing they share. Leaves big enough to be painted by themselves (palm, fern, b
 Made the same way, one plant or rock in three versions, and named as Vista names them:
 
 - **Shrubs:** `painted-<bush>`, or `SHRUBS.hazel(seed, { detail, h, season })`: every one of `BUSH_KINDS`, and heather and
-  fern. At most 90 / 500 / 4,500 triangles (far, middle, near) for those over about 2 m, 40 / 220 / 1,500 for low ones,
+  fern. At most 90 / 500 / 6,400 triangles (far, middle, near) for those over about 2 m, 40 / 220 / 1,500 for low ones,
   70 / 340 / 1,900 for the big-leaved (fern, palmetto, aroid, rosette). Seeds 0 to 5 are six habits.
 - **Rocks:** `painted-<role>-<stone>`, or `ROCKS["boulder-granite"]`: six roles (`ROCK_KINDS`) in five stones
   (`LITHOLOGIES`). At most 40 / 180 / 1,300 triangles, twice that for an erratic, two to four times for rubble, three

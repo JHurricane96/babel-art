@@ -10,7 +10,7 @@ import { barky } from "./painted-forms";
 import type { MeshData, Model } from "./types";
 
 /** Triangles, far, middle and near: for shrubs over about 2 m, and for the low ones, which are many. */
-export const TALL = [90, 500, 4500],
+export const TALL = [90, 500, 6400],
   LOW = [40, 220, 1500],
   /** Those that are a few big leaves. */
   LEAVES = [70, 340, 1900];
@@ -64,6 +64,8 @@ interface Twiggy {
   /** And how broad its strokes are in the middle distance (1). */
   mid?: number;
   bark?: string[];
+  /** Near by, how far out in a tall kind's lobe its shaded inside goes (0.5). */
+  core?: number;
   /** Flowers or berries: their colours, on how many of the twigs, and how: up a twig's end, flat on it, or here and there. */
   /** `far`: how much of its colour the whole plant has from far off (0.36 of `on`). */
   bloom?: { form: "spike" | "head" | "dots"; c: [string, string]; on: number; far?: number };
@@ -209,11 +211,40 @@ const twigs =
         fol.tri(v(along(m, side, w / 2), ca, norm(add(n, mul(side, 0.35))), out), v(b, cb, n, out), v(along(a, side, -w / 2), ca, norm(add(n, mul(side, -0.35))), out));
       };
     const few = detail ? lobes : fewer(lobes, Math.max(1, Math.floor((budget - wood.tris) / (T.stems ? 20 : 17))));
+    // a leaf drawn whole: widest nearer its foot, folded a little along its middle, so that its halves take the light apart
+    const leaf = (p: V3, e: V3, w: number, sd: V3, fn: V3, [ca, cb, cc]: V3[], out: number) => {
+      const q = along(mix(p, e, 0.36), fn, 0.12 * Math.hypot(...sub(e, p))),
+        foot = v(p, ca, fn, out),
+        end = v(e, cc, fn, out);
+      fol.tri(foot, v(along(q, sd, w / 2), cb, norm(add(fn, mul(sd, 0.45))), out), end);
+      fol.tri(foot, end, v(along(q, sd, -w / 2), mix(cb, ca, 0.4), norm(add(fn, mul(sd, -0.45))), out));
+    };
     for (const l of few) {
+      if (detail > 1 && T.stems) {
+        // its inside near by: big leaves in deep shade, one over the other, for what is seen between the twigs
+        const n = 32,
+          k = T.core ?? 0.5;
+        for (let i = 0; i < n; i++) {
+          const az = i * 2.39996 + l.shade * 9,
+            el = Math.asin(lerp(0.97, -0.75, (i + 0.5) / n)),
+            d = azel(az, el),
+            at0 = (q: number, a: number, e: number): V3 => {
+              const o = azel(az + a, el + e);
+              return [l.c[0] + o[0] * l.r * q, Math.max(0.03, l.c[1] + o[1] * l.up * q), l.c[2] + o[2] * l.r * q];
+            },
+            turn = i * 1.9 + l.shade * 5,
+            [ca, ce] = [0.33 * Math.cos(turn), 0.33 * Math.sin(turn)],
+            p = at0(k * 0.86, -ca, -ce),
+            e = at0(k * (1.02 + 0.14 * (i % 3)), ca, ce),
+            x = 0.03 + 0.13 * (0.5 + 0.5 * d[1]) + 0.05 * l.shade + 0.05 * (i % 3);
+          leaf(p, e, l.r * k * 0.72, norm(cross(d, norm(sub(e, p)))), face(p, d), [ramp(cols, x), ramp(cols, x + 0.05), ramp(cols, x + 0.1)], 0.12);
+        }
+        continue;
+      }
       // its inside, dark: far off, all of it
       const n = [5, 5, 6][detail],
         ground = l.c[1] < 0.5 * l.up,
-        k = [T.far?.[0] ?? (ground ? 0.9 : 1.13), ground ? 0.6 : 0.72, ground ? 0.4 : 0.56][detail],
+        k = [T.far?.[0] ?? (ground ? 0.9 : 1.13), ground ? 0.6 : 0.72, 0.4][detail],
         a0 = l.shade * 9,
         put = (d: V3, q: number, out: number) => {
           const p: V3 = [l.c[0] + d[0] * l.r * q, Math.max(0.03, l.c[1] + d[1] * l.up * q), l.c[2] + d[2] * l.r * q],
@@ -234,7 +265,9 @@ const twigs =
       if (!ground) for (let i = 1; i < n - 1; i++) fol.tri(rim[0], rim[i + 1], rim[i]);
     }
     const per = T.per ?? 8,
-      each = detail === 2 ? 1 + per + (T.bloom ? T.bloom.on * (T.bloom.form === "dots" ? 1 : 3) : 0) : 1,
+      // a big leaf is drawn as one, widest in its middle; a small one is a stroke
+      whole = !!T.stems && T.leaf * T.wide > 0.2,
+      each = detail === 2 ? 1 + per * (whole ? 2 : 1) + (T.bloom ? T.bloom.on * (T.bloom.form === "dots" ? 1 : 3) : 0) : 1,
       // (far off its lobes are all there is)
       left = detail ? Math.floor((budget - fol.tris - wood.tris) / each) : 0,
       share = few.map((l) => l.r * (l.r + l.up)),
@@ -244,8 +277,10 @@ const twigs =
         ground = l.c[1] < 0.5 * l.up,
         // the fewer they are, the broader
         fat = detail === 2 ? Math.sqrt(24 / Math.max(6, n)) : (T.mid ?? 1) * (T.stems ? 1.95 : 1.65) * Math.sqrt(30 / Math.max(6, n)),
-        L = (0.5 * l.r + 0.5 * Math.min(l.up, l.r * 1.5)) * T.leaf;
-      for (let i = 0; i < n && fol.tris + wood.tris + (detail === 2 ? per + 4 : 1) <= budget; i++) {
+        L = (0.5 * l.r + 0.5 * Math.min(l.up, l.r * 1.5)) * T.leaf * (detail > 1 && T.stems ? 0.86 : 1),
+        // leaves finer than a stroke of the brush make a haze: one in four is a whole tuft of them
+        fine = detail > 1 && !!T.stems && !whole;
+      for (let i = 0; i < n && fol.tris + wood.tris + (detail === 2 ? each + 3 : 1) <= budget; i++) {
         const u = (i + 0.5) / n,
           e0 = Math.asin(ground ? lerp(0.99, 0.02, u ** 0.86) : lerp(0.99, -0.55, u)),
           el = lerp(e0, Math.PI / 2, 0.6 * (T.brush ?? 0) * (1 - 0.85 * u)),
@@ -284,9 +319,14 @@ const twigs =
             t = norm(sub(on(Math.min(1, s + 0.08)), on(s - 0.08))),
             a = i + k * 2.39996,
             o = norm(add(mul(side, Math.cos(a)), mul(cross(t, side), Math.sin(a)))),
-            e = along(p, t, L * 0.7, o, L * (T.off ?? 0.6)),
+            big = fine && (i + k) % 4 === 1 ? 1.75 : 1,
+            e = along(p, t, L * 0.7 * big, o, L * (T.off ?? 0.6) * (big > 1 ? 1.3 : 1)),
             x = 0.1 * (R() - 0.5);
-          stroke(p, e, L * T.wide * fat * (0.85 + 0.3 * R()), norm(cross(o, t)), norm(add(nn, mul(o, 0.3))), col(s, x - 0.09), col(s, x + 0.1), s);
+          if (whole) {
+            leaf(p, e, L * T.wide * fat * (0.85 + 0.3 * R()), norm(cross(o, t)), norm(add(nn, mul(o, 0.3))), [col(s, x - 0.1), col(s, x + 0.02), col(s, x + 0.1)], s);
+            continue;
+          }
+          stroke(p, e, L * T.wide * fat * big * (0.85 + 0.3 * R()), norm(cross(o, t)), norm(add(nn, mul(o, 0.3))), col(s, x - 0.09), col(s, x + 0.1), s);
         }
         if (!has) continue;
         const t = norm(sub(on(1), on(0.8)));
@@ -390,14 +430,14 @@ const LEAFY: Record<string, Kind> = {
 const RED = ["#451612", "#86281c", "#a8432a", "#bd6b42"];
 const TWIGS: Record<string, Twiggy> = {
   // tall, on their stems
-  hazel: { h: [2, 5], stems: 7, lobes: 13, spread: 0.46, size: 0.17, fall: 0.5, low: 0.3, leaf: 0.44, wide: 0.7, leaves: leaves("#58752f"), bark: ["#4a3f33", "#6b5c49", "#85755c"], autumn: ["#4a3512", "#8a6a1e", "#b8962e", "#cdb45a"] },
+  hazel: { h: [2, 5], stems: 7, lobes: 13, spread: 0.46, size: 0.17, fall: 0.5, low: 0.3, core: 0.52, leaf: 0.4, wide: 0.52, leaves: leaves("#58752f"), bark: ["#4a3f33", "#6b5c49", "#85755c"], autumn: ["#4a3512", "#8a6a1e", "#b8962e", "#cdb45a"] },
   holly: { h: [2, 5], stems: 2, lobes: 15, spread: 0.3, size: 0.16, high: 1.1, fall: 1, low: 0.12, girth: 0.02, leaf: 0.34, wide: 0.55, off: 0.8, leaves: leaves("#2f4a2b", "#7d9468"), bark: ["#4c4a40", "#6c695a"], bloom: { form: "dots", c: ["#8e2018", "#b5372a"], on: 0.2 } },
-  hawthorn: { h: [2, 4.5], stems: 3, lobes: 15, spread: 0.5, size: 0.17, fall: 0.62, low: 0.26, girth: 0.02, leaf: 0.32, wide: 0.6, off: 0.75, leaves: leaves("#4b662f"), bloom: { form: "dots", c: ["#7a2418", "#a03a28"], on: 0.22 } },
-  alder: { h: [2, 4], stems: 6, lobes: 12, spread: 0.56, size: 0.165, fall: 0.42, low: 0.34, brush: 0.2, leaf: 0.42, wide: 0.75, leaves: leaves("#3f5c2e"), bark: ["#3b3732", "#57524a", "#6b655a"] },
-  thornbush: { h: [1.5, 3.5], far: [0.98, -0.12], stems: 5, lobes: 13, spread: 0.72, size: 0.2, high: 0.52, fall: 0.22, low: 0.45, dead: 1, girth: 0.016, leaf: 0.28, wide: 0.5, off: 0.8, leaves: leaves("#6d7c52", "#b0a870"), bark: ["#4a3c2e", "#6f5c46", "#8a765a"] },
+  hawthorn: { h: [2, 4.5], mid: 1.14, stems: 3, lobes: 15, spread: 0.5, size: 0.17, fall: 0.62, low: 0.26, girth: 0.02, core: 0.6, leaf: 0.32, wide: 0.6, off: 0.75, leaves: leaves("#4b662f"), bloom: { form: "dots", c: ["#7a2418", "#a03a28"], on: 0.22 } },
+  alder: { h: [2, 4], far: [1.05, 0.03], mid: 1.04, stems: 6, lobes: 12, spread: 0.56, size: 0.165, fall: 0.42, low: 0.34, brush: 0.2, core: 0.52, leaf: 0.38, wide: 0.58, leaves: leaves("#3f5c2e"), bark: ["#3b3732", "#57524a", "#6b655a"] },
+  thornbush: { h: [1.5, 3.5], far: [1, -0.12], mid: 1.25, stems: 5, lobes: 13, spread: 0.72, size: 0.2, high: 0.52, fall: 0.22, low: 0.45, dead: 1, girth: 0.016, leaf: 0.28, wide: 0.5, off: 0.8, leaves: leaves("#6d7c52", "#b0a870"), bark: ["#4a3c2e", "#6f5c46", "#8a765a"] },
   mastic: { h: [1, 2.5], far: [1, 0], stems: 4, lobes: 14, spread: 0.6, size: 0.23, fall: 0.85, low: 0.14, girth: 0.016, leaf: 0.27, wide: 0.5, leaves: leaves("#465a30", "#8f9a56"), bloom: { form: "dots", c: ["#6e2a1e", "#96402c"], on: 0.14 } },
-  oleander: { h: [1.5, 3.5], far: [1.04, 0.01], stems: 8, lobes: 12, spread: 0.52, size: 0.19, high: 1.15, fall: 0.5, low: 0.26, girth: 0.01, brush: 0.4, leaf: 0.5, wide: 0.24, off: 0.45, leaves: leaves("#54694a", "#a3aa7a"), bloom: { form: "head", c: ["#b0526a", "#d298a0"], on: 0.28 } },
-  "mountain-pine": { h: [1, 2.5], far: [0.86, -0.08], stems: 6, lobes: 13, spread: 0.85, size: 0.2, high: 1.1, fall: 0.75, low: 0.2, girth: 0.022, brush: 0.65, leaf: 0.4, wide: 0.16, off: 0.45, per: 10, leaves: ["#14241d", "#2a4632", "#435f45", "#74855a"], bark: ["#3d3129", "#5c4a3d", "#75604e"] },
+  oleander: { h: [1.5, 3.5], far: [1.1, 0.01], mid: 1.18, stems: 8, lobes: 12, spread: 0.52, size: 0.19, high: 1.15, fall: 0.5, low: 0.26, girth: 0.01, brush: 0.4, leaf: 0.5, wide: 0.24, off: 0.45, leaves: leaves("#54694a", "#a3aa7a"), bloom: { form: "head", c: ["#b0526a", "#d298a0"], on: 0.28 } },
+  "mountain-pine": { h: [1, 2.5], mid: 1.02, far: [0.9, -0.08], stems: 6, lobes: 13, spread: 0.85, size: 0.2, high: 1.1, fall: 0.75, low: 0.2, girth: 0.022, brush: 0.65, leaf: 0.4, wide: 0.16, off: 0.45, per: 10, leaves: ["#14241d", "#2a4632", "#435f45", "#74855a"], bark: ["#3d3129", "#5c4a3d", "#75604e"] },
   // low and leafy
   gorse: { h: [0.6, 1.8], far: [0.88, 0], mid: 0.94, lobes: 5, spread: 0.7, size: 0.4, fall: 0.5, brush: 0.4, leaf: 0.2, wide: 0.24, off: 0.8, leaves: leaves("#40592f", "#8a9450"), bloom: { form: "spike", c: ["#a87c1c", "#d3a62e"], on: 0.6 } },
   creosote: { h: [1, 2.2], lobes: 4, spread: 0.6, size: 0.38, fall: 0.35, brush: 0.7, bare: 0.5, per: 10, leaf: 0.18, wide: 0.5, off: 0.7, leaves: leaves("#6a7238", "#b5ac5a"), bark: ["#2f2a24", "#4c443a"] },
