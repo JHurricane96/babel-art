@@ -20,7 +20,7 @@
 //   herds   herds as they stand and as they run, at places along the way (--at=km,km...), on one sheet; and what all that costs the processor
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 --weather=day,storm --w=3840 --h=2160
-//           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk
+//           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place)
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1")
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
@@ -630,7 +630,7 @@ try {
         const r = await page.evaluate(async ([ways, weather, pics]) => {
           const P = painted, c = document.getElementById("view"), [W, H] = [c.width, c.height], t = document.createElement("canvas");
           (t.width = W), (t.height = H);
-          const g = t.getContext("2d", { willReadFrequently: true }), x0 = P.eye.x, z0 = P.eye.z, yaw = P.eye.yaw, res = {};
+          const g = t.getContext("2d", { willReadFrequently: true }), x0 = P.eye.x, z0 = P.eye.z, yaw = P.eye.yaw, res = [];
           P.set({ weather });
           // the same moment: twelve frames of a walk, come to a stop for the last six
           const at = (side) => { P.eye.x = x0; P.eye.z = z0; P.eye.yaw = yaw + side; P.set({ time: 20 }); P.pose(1e3); P.parts.light.storm?.whole(P.renderer, 20); P.style().resize(W, H, true); for (let i = 0; i < 6; i++) P.draw(1 / 30); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; };
@@ -638,20 +638,20 @@ try {
             let k = 0; for (let i = 0; i < B.length; i++) if (B[i] > B[k]) k = i; return { mean: sum / (3 * W * H), worst: B[k] / (3 * s * s), where: [((k % n) + 0.5) / n, (((k / n) | 0) + 0.5) / m] }; };
           const walks = () => { const s = P.style(), d = s.draw; let f = [0, 0]; s.draw = function (x, o) { return d.call(this, x, { ...o, flicker: true }); }; for (let i = 0; i < 12; i++) { P.eye.x = x0 + Math.sin(yaw) * 0.27 * i; P.eye.z = z0 + Math.cos(yaw) * 0.27 * i; P.draw(1 / 30); if (i > 5) f = f.map((v, k) => v + s.flicker[k] / 6); } s.draw = d; return f; };
           let first;
-          for (const w of ways) {
+          for (const [i, w] of ways.entries()) {
             P.tune(Object.fromEntries(w.split(",").map((o) => [o.split("=")[0], Number(o.split("=")[1])])));
             const a = at(0);
-            res[w] = first ? apart(first, a) : {};
-            if (pics) res[w].png = c.toDataURL("image/png");
-            if (!first) (first = a), (res[w] = { ...apart(a, at((Math.atan(Math.tan(P.parts.cam.fov * Math.PI / 360) * W / H) / W))), png: res[w].png });
-            res[w].flicker = walks();
+            res[i] = first ? apart(first, a) : {};
+            if (pics) res[i].png = c.toDataURL("image/png");
+            if (!first) (first = a), (res[i] = { ...apart(a, at((Math.atan(Math.tan(P.parts.cam.fov * Math.PI / 360) * W / H) / W))), png: res[i].png });
+            res[i].flicker = walks();
           }
           P.eye.x = x0; P.eye.z = z0; P.eye.yaw = yaw;
           return res;
         }, [ways, weather, !!out]);
         console.log(`place ${place}, ${weather} (${since()}):`);
         for (const [k, w] of ways.entries()) {
-          const o = r[w];
+          const o = r[k];
           if (o.png) writeFileSync(`${out}-${place}-${weather}-${k}.png`, Buffer.from(o.png.split(",")[1], "base64"));
           console.log(`  ${w.padEnd(24)} ${k ? "" : "against itself half a point to the side: "}mean ${o.mean.toFixed(2)}, worst square ${o.worst.toFixed(1)} at ${o.where.map((v) => v.toFixed(2)).join(", ")}; walking it flickers ${o.flicker.map((v) => v.toFixed(2)).join(", steadied ")}`);
         }
