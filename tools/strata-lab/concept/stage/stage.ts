@@ -57,7 +57,7 @@ export interface Stage {
   /** Water wherever the ground is below `level`. */
   water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Whitecaps, 0 to 1. */ caps?: number; /** More than 1: a finer mesh near the camera, for a sea to the horizon (2 to 3). */ grade?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number;
     /** It runs: metres a second along x and z, and how broken with foam it is at a place (0 to 1). */ river?: { v: [number, number]; white?: (x: number, z: number) => number };
-    /** A pool or a lake is never quite still: how much the wind ruffles it (1: it follows the gusts), and how many rings spread on it (0 to 1). */ breeze?: number; rings?: number; /** Clear water that runs: how deep one sees into it (m; about where two thirds of the ground's light is lost), and how much of the net of light the sun throws on its ground shows (0 to 1). */ clear?: number; net?: number };
+    /** A pool or a lake is never quite still: how much the wind ruffles it (1: it follows the gusts), and how many rings spread on it (0 to 1). */ breeze?: number; rings?: number; /** Clear water that runs: how deep one sees into it (m; about where two thirds of the ground's light is lost), and how much of the net of light the sun throws on its ground shows (0 to 1). */ clear?: number; net?: number; /** Something heavy went into it: a swell runs out from there (up to 24; `hard`: 1 is a giant's foot). */ swells?: { at: [number, number]; t: number; hard: number }[] };
   ground: { /** How much grass far off lightens where a gust lays it over (0; about 0.5). */ sheen?: number; y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
     /** Where the land needs a finer mesh (cliffs far off): from, to, metres from the camera, and the step. */
     fine?: [number, number, number];
@@ -516,7 +516,7 @@ function waterMesh(s: Stage, refl: THREE.Texture, reflM: THREE.Matrix4, sunDir: 
         if (caps > 0.0) { vec2 w = vec2(q.x * 0.55 + q.y * 0.83, q.x * 0.83 - q.y * 0.55); float k = smoothstep(0.8 - 0.12 * caps, 0.86, vn(w * vec2(0.5, 0.17)) * 0.6 + 0.4 * vn(w * vec2(1.3, 0.5) + 9.0)) * smoothstep(0.42, 0.62, vn(w * vec2(5.0, 2.2))); c = mix(c, fc, k * 0.85 * smoothstep(0.8, 2.5, vd) * smoothstep(22.0, 60.0, L)); }
         gl_FragColor = vec4(c, clamp(max(smoothstep(0.0, 0.5, vd) * 0.6 + 0.4, fr), 0.0, 1.0)); }`,
   });
-  const alive = !!(wa.river || wa.breeze || wa.rings);
+  const alive = !!(wa.river || wa.breeze || wa.rings || wa.swells);
   if (alive) running(m, s, wa.river?.v ?? [0, 0]);
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
@@ -530,18 +530,24 @@ function running(m: THREE.ShaderMaterial, s: Stage, v: [number, number]) {
     amb = lin(s.ambient.sky).multiplyScalar(s.ambient.power / Math.PI),
     sun = lin(s.sun.color).multiplyScalar((s.sun.power * Math.sin(s.sun.el * deg)) / Math.PI);
   Object.assign(m.uniforms, AIR, GATES, { breeze: { value: s.water!.breeze ?? 0 }, rings: { value: s.water!.rings ?? 0 }, clearly: { value: new THREE.Vector2(s.water!.clear ?? 0, s.water!.net ?? 0) }, run: { value: new THREE.Vector4(v[0] / sp || 1, v[1] / sp, Math.hypot(...v), 0) }, amb: { value: amb }, sunL: { value: sun }, sh: { value: lin(s.water!.shallow) }, de: { value: lin(s.water!.deep) } });
+  const SW = (s.water!.swells ?? []).slice(0, 24);
+  m.uniforms.swells = { value: Array.from({ length: Math.max(1, SW.length) }, (_, i) => (SW[i] ? new THREE.Vector4(...SW[i].at, SW[i].t, SW[i].hard) : new THREE.Vector4(0, 0, 1e6, 0))) };
   m.vertexShader = "attribute float dep, white; varying float vd, vw; varying vec3 vP; void main(){ vd = dep; vw = white; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
   m.fragmentShader = `uniform sampler2D refl; uniform mat4 rm; uniform vec3 sh, de, eye, sd, sc, amb, sunL; uniform vec4 run; uniform vec2 clearly; uniform float rip, foam, breeze, rings; varying float vd, vw; varying vec3 vP; ${GUST} ${NOISE} ${GATE}
     // wavelets the wind drives, long ones and short, each a little aslant, and none as straight as a line: their slope
     vec2 ruffled(vec2 p, float g){ vec2 s = vec2(0.0); float k = 1.5, a = 0.12; for (int i = 0; i < 6; i++) { float f = float(i), an = 1.1 * sin(f * 2.4 + 0.6); vec2 d = mat2(cos(an), sin(an), -sin(an), cos(an)) * blow; float ph = dot(d, p) * k - sqrt(9.8 * k) * 0.62 * windT + 5.0 * vn3(vec3(p * 0.42 * (1.0 + 0.4 * f), f * 3.0 + windT * 0.13)); s += d * cos(ph) * a * mix(0.35, 1.0, clamp(g * 1.4 - 0.12 * f, 0.0, 1.0)); k *= 1.72; a *= 0.86; } return s; }
     // rings, where something small touched it: one now and then in every square, wider and fainter
     vec2 ringed(vec2 p){ vec2 s = vec2(0.0), c0 = floor(p / 2.2); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = c0 + vec2(float(i), float(j)); float id = h21(c + 3.7), u = windT / (4.2 + 2.0 * id) + id * 9.0, n = floor(u), f = u - n; if (h21(c + n * 1.37 + 11.0) > rings) continue; vec2 d = p - (c + 0.2 + 0.6 * vec2(h21(c + n * 2.1), h21(c + n * 3.3 + 5.0))) * 2.2; float r = length(d), w = r - 1.9 * f; s += d / max(r, 0.02) * sin(w * 17.0) * exp(-w * w * 22.0) * (1.0 - f) * (1.0 - f) * 0.5; } return s; }
+    ${SW.length ? `uniform vec4 swells[${SW.length}];
+    // the swell that runs out from where something heavy went in: a few long waves, lower the farther they are
+    vec2 swelled(vec2 p){ vec2 s = vec2(0.0); for (int i = 0; i < ${SW.length}; i++) { float age = windT - swells[i].z; if (age <= 0.0 || age > 9.0) continue; vec2 d = p - swells[i].xy; float r = length(d), w = r - 2.3 * age, wide = 1.1 + 0.55 * age; s += d / max(r, 0.3) * sin(2.1 * r - 4.6 * age) * exp(-w * w / (wide * wide)) * swells[i].w * exp(-0.22 * age) / (1.0 + 0.06 * r) * smoothstep(0.0, 0.25, age); } return s; }` : ""}
     // along the run and across it, carried by it
     vec2 on(vec2 p, float pace){ vec2 q = p - run.xy * run.z * pace * windT; return vec2(dot(q, run.xy), dot(q, vec2(-run.y, run.x))); }
     float wave(vec2 p){ vec2 a = on(p, 1.0), b = on(p, 0.45), c = on(p, 0.12); return 0.5 * vn(a * vec2(0.55, 1.5)) + 0.32 * vn(b * vec2(1.5, 2.9) + 7.0) + 0.3 * vw * vn(c * vec2(1.1, 0.8) + 19.0) + 0.16 * vn(a * vec2(3.2, 6.5) + 3.0); }
     void main(){ if (vd < 0.0) discard; vec3 v = vP - eye; float L = length(v); v /= L; float fade = 1.0 / (1.0 + L * 0.025), e = 0.05 + 0.004 * L;
       float w0 = wave(vP.xz); vec2 g = vec2(wave(vP.xz + vec2(e, 0.0)) - w0, wave(vP.xz + vec2(0.0, e)) - w0) / e * rip * (0.45 + 1.2 * vw);
       if (breeze > 0.0) { float gu = gustAt(vP.xz, windT); vec2 r = ruffled(vP.xz, gu) * breeze * (0.45 + 1.5 * gu) / (1.0 + 0.0009 * L * L); g += r * 2.2; w0 += 1.5 * dot(r, blow); } if (rings > 0.0) { vec2 r = ringed(vP.xz); g += r * 1.6; w0 += 0.5 * r.x; }
+      ${SW.length ? "{ vec2 r = swelled(vP.xz); g += 0.85 * r; w0 += 0.3 * (r.x + r.y); }" : ""}
       vec4 p = rm * vec4(vP, 1.0); vec2 uv = p.xy / p.w * 0.5 + 0.5 + clamp(g, -1.5, 1.5) * vec2(0.035, 0.09) * (0.35 + fade);
       vec3 R = vec3(0.0); for (int i = -2; i <= 2; i++) R += 0.2 * texture2D(refl, clamp(uv + vec2(0.0, 0.012 * float(i) * (0.4 + fade)) * (0.6 + 0.8 * w0), 0.001, 0.999)).rgb; vec3 n = normalize(vec3(-g.x * 0.6, 1.0, -g.y * 0.6)); float fr = 0.05 + 0.8 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 4.0);
       float lit = gateAt(vP); vec3 light = amb + sunL * lit;
