@@ -1,7 +1,7 @@
 // A brook in a summer wood on an ordinary morning, and all that lives by it. The water comes down a mossy step into a pool; bluebells
-// stand in drifts under young beeches; fish leap at the step. Rabbits feed on the bank, a hind and her fawn graze farther up, a squirrel
+// stand in drifts under young beeches; trout lie in the clear of the pool, and one leaps the step. Rabbits feed on the bank, a hind and her fawn graze farther up, a squirrel
 // goes over the brook by a fallen tree and up a trunk. Then a fox comes along the other bank, and everything that can run runs. Alone, it
-// stalks a fish, leaps on it, and has nothing but a wet paw. Nothing here is rare.
+// stalks the trout by the gravel, leaps on them, and has nothing but a wet paw. Nothing here is rare.
 // The camera stands in the shallows below the pool and looks up the brook (-z).
 import type { Cast, Stage, V3 } from "../stage";
 import { beast, beasts, type Now } from "../beasts";
@@ -10,7 +10,8 @@ import { along, flock } from "../flock";
 import { falling, type Shed } from "../leaves";
 import { dressed } from "../trees";
 import { fall, mist, spray, wakes, type Hit } from "../river";
-import { FISH, FOX, HIND, RABBIT, SQUIRREL, SIZES, fish } from "../wild";
+import { FOX, HIND, RABBIT, SQUIRREL, SIZES } from "../wild";
+import { leapt, shoal, trout, type Wish } from "../trout";
 import { LONGFEET, PAWS, leaper, through, way, type Bearing, type Knot } from "../steps";
 import { Hops, climb, joined, type Hopper } from "../hops";
 import { paced } from "../lizard";
@@ -28,7 +29,7 @@ const LEVEL = (z: number) => (z < STEP ? UP : 0);
 const y = (x: number, z: number): number => {
   const c = mid(z), d = Math.abs(x - c) - half(z), right = x > c, a = n01(x / 4.5, z / 4.5, 1) - 0.5, b = n01(x / 1.4, z / 1.4, 2) - 0.5, base = UP * above(z + 0.5 * b);
   // (a shelf of gravel by the left bank, where a fox can stand)
-  const shelf = 0.62 * Math.exp(-((x + 4.0) ** 2 + (z + 6.35) ** 2) / 1.5), bed = Math.min(-0.13 + base, base + shelf - lerp(0.34, 0.75, smooth(-3, -8, z) * (1 - above(z))) * smooth(0.3, -1.4, d) + 0.12 * b * (1 - 0.7 * Math.min(1, shelf * 1.6)));
+  const shelf = 0.62 * Math.exp(-((x + 4.0) ** 2 + (z + 6.35) ** 2) / 1.5), bed = Math.min(-0.13 + base, base + shelf - lerp(0.42, 1.0, smooth(-3.4, -8, z) * (1 - above(z))) * smooth(0.3, -1.4, d) + 0.12 * b * (1 - 0.7 * Math.min(1, shelf * 1.6)));
   // the right bank is steep and then a gentle rise; the left one low
   const bank = base * smooth(4, 0, d) + (right ? 0.75 * smooth(-0.2, 1.3, d) + 0.17 * Math.max(0, d - 0.6) + 0.8 * smooth(4, 8, d) : 0.42 * smooth(-0.2, 1.2, d) + 0.1 * Math.max(0, d - 0.5)) + 1.0 * smooth(-10, -16, z) * smooth(0, 4, d) + 0.55 * a * smooth(0.5, 3, d) + 0.14 * b;
   return lerp(bed, bank, smooth(-0.35, 0.35, d));
@@ -45,7 +46,7 @@ const TREES: { kind: string; x: number; z: number; h: number; seed: number }[] =
 const inWay = (x: number, z: number) => TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 1.1);
 
 // ---- When: quiet, the squirrel, the fox, the flight, the fox alone. (Seconds. Nothing is slowed down here: what is drawn larger than life falls faster instead, or it would seem to float.)
-const SECS = 20, HEAR = 8.6, SEE = 9.3, falls = (large: number) => 9.8 * large;
+const SECS = 20, FISH_POSES = 720, HEAR = 8.6, SEE = 9.3, falls = (large: number) => 9.8 * large;
 const inPicture = { quick: 32, slow: 6 };
 
 // ---- Rabbits. Each has its own morning, and its own way out: some up the slope and behind the beech, some past us.
@@ -95,39 +96,54 @@ const DEER = [
 const deerAt = (i: number) => (_n: number, t: number): Now => { const d = DEER[i], u = t - d.T; return { ...d.a.root(Math.min(u, d.end)), clip: 0, u: d.pace.u(u), gone: u > d.end }; };
 
 // ---- The fox: along the left bank at a trot, slower, still, with one paw up; low, and a step, and a step; and up, and down with both paws on the fish. Which is not there.
-const POUNCE = 15.7, FLY = 0.6, FOX_WAY = way([[-15.5, -10.2], [-13, -9.8], [-10.4, -8.7], [-8.2, -7.6], [-6.6, -6.95], [-5.35, -6.55], [-4.1, -6.3], [-3, -6.15], [-1, -5.9]], 5, 0.6), FOX_GAIT = { stride: (v: number) => 0.46 + 0.34 * v, duty: 0.56, offs: [0, 0.5, 0.54, 0.04] as [number, number, number, number], lift: [0.08, 0.13] as [number, number], before: [-0.02, 0.04] as [number, number] };
+const POUNCE = 15.7, FLY = 0.76, LANDS = 2.35, FOX_WAY = way([[-15.5, -10.2], [-13, -9.8], [-10.4, -8.7], [-8.2, -7.6], [-6.9, -7.05], [-5.95, -6.74], [-4.1, -6.3], [-3, -6.15], [-1, -5.9]], 5, 0.6), FOX_GAIT = { stride: (v: number) => 0.46 + 0.34 * v, duty: 0.56, offs: [0, 0.5, 0.54, 0.04] as [number, number, number, number], lift: [0.08, 0.13] as [number, number], before: [-0.02, 0.04] as [number, number] };
+// Its leap: one slow sinking, on from how low it stalks; up long and stretched; over the top its back rounds and its nose leads it down, its hind legs trailing; and its chest gives as it lands, and its hind legs come under it.
+const LEAP = {
+  gather: 0.62, sunk: 0.12, tilts: [38, -50] as [number, number], give: 0.2, alight: 0.24,
+  air: {
+    arch: [[0, -16], [0.28, -4], [0.6, 24], [0.86, 26], [1, 14]] as [number, number][], neck: [[0, 14], [0.25, -4], [0.55, -34], [0.85, -22], [1, -4]] as [number, number][], head: [[0, -14], [0.3, -4], [0.6, 6], [1, 6]] as [number, number][], tail: [[0, -34], [0.3, -14], [0.7, 26], [1, 30]] as [number, number][],
+    fore: [[0.14, 0.14, -0.46], [0.36, 0.02, -0.34], [0.6, 0.2, -0.42], [0.84, 0.46, -0.52]] as [number, number, number][], hind: [[0.12, -0.62, -0.62], [0.3, -0.83, -0.42], [0.48, -0.8, -0.34], [0.68, -0.5, -0.42], [0.86, -0.08, -0.5]] as [number, number, number][],
+    down: { pitch: [[0.1, -40], [0.24, -20], [0.5, -5], [0.9, 0]] as [number, number][], arch: [[0.16, 16], [0.36, 24], [0.8, 5]] as [number, number][], neck: [[0.14, 10], [0.45, -16], [0.9, -40]] as [number, number][], head: [[0.2, 6], [0.5, 16], [0.9, 20]] as [number, number][], tail: [[0.2, 34], [0.5, 8], [0.95, -26]] as [number, number][] },
+  },
+};
 const FOX_MOOD = (() => {
-  const L = FLY, neck = through([[-8, 2, 0], [-5.1, 4], [-4.5, 24], [-3.4, 26], [-2.9, -14], [-2.4, -30], [-1.2, -34, 0], [-0.75, -20], [-0.3, 0], [L, 0], [L + 0.12, -4], [L + 0.45, -46], [L + 0.95, -52], [L + 1.35, 10], [L + 1.7, 16], [L + 2.6, 12], [L + 3.3, 24, 0], [L + 5, 22, 0]]), head = through([[-8, 0, 0], [-5.1, 0], [-4.5, -8], [-3.4, -6], [-2.4, 12], [-1.2, 14, 0], [-0.3, 0], [L + 0.12, 0], [L + 0.45, 18], [L + 0.95, 22], [L + 1.35, -4], [L + 2.6, 14], [L + 3.3, -8, 0], [L + 5, -6, 0]]), tail = through([[-8, 0, 0], [-4.6, 4], [-4.2, -10], [-2.6, 6], [-1.4, 14], [-0.3, 0], [L + 0.2, 0], [L + 1, -8], [L + 3, -6, 0]]);
-  return (t: number): Partial<Bearing> => ({ neck: neck(t), head: head(t), tail: tail(t) + 5 * Math.sin(t * 2.6), pitch: -3 * smooth(-3, -2.4, t) * smooth(-0.5, -1, t) });
-})(), foxed = (phase0: number) => leaper({ build: FOX, size: SIZES.fox, way: FOX_WAY, ground: y, legs: PAWS, perches: [1.72], fly: FLY, slow: 1, before: 0.34, after: 0, give: 0.42, g: falls(1.4), tail: -20, tilts: [36, -44], gait: FOX_GAIT, phase0, lift: FOX_GAIT.lift, low: (t) => 0.13 * smooth(-3, -2.5, t) * smooth(-0.62, -1.1, t), mood: FOX_MOOD,
-  into: [[-7.8, -8.3, 2.35], [-4.95, -1.72, 2.2], [-4.3, -1.14, 0], [-2.75, -1.14, 0], [-2.3, -0.98, 0.5], [-1.1, -0.2, 0.44]], paws: [[{ on: 2.55, off: 1e6, s: -0.2, side: 0, via: [[0.18, 0.1, 0.3], [0.34, 0.13, 0.22], [0.46, 0.1, 0.31], [0.58, 0.13, 0.22], [0.7, 0.1, 0.3], [0.84, 0.08, 0.2]] }], []] });
+  const L = FLY, neck = through([[-8, 2, 0], [-5.1, 4], [-4.5, 24], [-3.6, 26], [-3.0, -10], [-2.5, -30], [-1.3, -34, 0], [-0.7, -20], [-0.14, 0, 0], [L + 0.7, 0, 0], [L + 1.2, 6], [L + 1.7, 16], [L + 2.2, 14], [L + 2.9, 30, 0], [L + 5, 27, 0]]), head = through([[-8, 0, 0], [-5.1, 0], [-4.5, -8], [-3.6, -6], [-2.5, 12], [-1.3, 14, 0], [-0.2, 0, 0], [L + 0.7, 0, 0], [L + 1.3, 6], [L + 2.2, 10], [L + 2.9, -10, 0], [L + 5, -8, 0]]), tail = through([[-8, 0, 0], [-4.6, 4], [-4.2, -10], [-2.6, 6], [-1.4, 14], [-0.3, 0], [L + 0.2, 0], [L + 1.4, -8], [L + 3, -6, 0]]);
+  return (t: number): Partial<Bearing> => ({ neck: neck(t), head: head(t), tail: tail(t) + 5 * Math.sin(t * 2.6), pitch: -3 * smooth(-3.2, -2.5, t) * smooth(-0.5, -1, t) });
+})(), foxed = (phase0: number) => leaper({ build: FOX, size: SIZES.fox, way: FOX_WAY, ground: y, legs: PAWS, perches: [LANDS], fly: FLY, slow: 1, before: 0.1, after: 0, g: falls(1.4), tail: -20, gait: FOX_GAIT, phase0, lift: FOX_GAIT.lift, low: (t) => LEAP.sunk * smooth(-3.5, -2.6, t), mood: FOX_MOOD, ...LEAP,
+  into: [[-7.8, -8.3, 2.35], [-4.95, -1.72, 2.2], [-4.3, -1.14, 0], [-2.95, -1.14, 0], [-2.45, -0.98, 0.5], [-1.35, -0.06, 0.2]], paws: [[{ on: 2.55, off: 1e6, s: -0.2, side: 0, via: [[0.18, 0.1, 0.3], [0.34, 0.13, 0.22], [0.46, 0.1, 0.31], [0.58, 0.13, 0.22], [0.7, 0.1, 0.3], [0.84, 0.08, 0.2]] }], []] });
 // (its stride is set so that it stops with a fore paw in the air)
 const FOX_ACT = (() => { const f = foxed(0).phase(-3.6), a = foxed(FOX_GAIT.offs[2] + FOX_GAIT.duty + 0.2 - (f % 1)); return a; })(), FOX_FROM = -7.6, FOX_TO = SECS - POUNCE + 0.1, FOX_PACE = paced(FOX_FROM, FOX_TO, [[FOX_FROM + 0.01, -4.1], [-3, FLY + 3.2]], 28, 8);
 const foxAt = (_i: number, t: number): Now => { const u = t - POUNCE; return { ...FOX_ACT.root(u), clip: 0, u: FOX_PACE.u(u), gone: u < FOX_FROM }; };
 
-// ---- The fish: out of the pool at the foot of the step and over it; or against it, and back; or, where the fox is, up and round and away from under its paws.
-const DROP = falls(1.9), FISHES = ([[0.9, 0.5, -1, "over", 0], [3.0, -0.9, 1, "back", 1], [5.2, 0.7, -1, "over", 2], [7.1, -0.5, 1, "back", 3], [11.9, 0.4, -1, "back", 0], [13.3, -0.2, 1, "over", 1], [13.9, -2.9, 1, "roll", 2], [15.05, -2.75, -1, "roll", 2], [POUNCE + FLY - 0.16, -2.75, 1, "away", 2], [18.3, 0.5, -1, "over", 3], [19.3, -0.7, 1, "back", 1]] as const).map(([t, x, way, kind, who]) => {
-  const c = mid(-10), from: V3 = kind === "roll" || kind === "away" ? [x + mid(-6.5), -0.12, -6.5] : [x + c, -0.12, -9.95], hit = 0.27,
-    [T, to]: [number, V3] = kind === "over" ? [0.66, [from[0] + 0.75 * way, UP + 0.02, -12.45]] : kind === "back" ? [hit, [from[0] + 0.24 * way, 0.86 + 0.1 * way, -10.86]] : kind === "roll" ? [0.3, [from[0] + 0.5 * way, -0.12, -6.6]] : [0.56, [from[0] + 1.9, -0.1, -7.4]],
-    v = [0, 1, 2].map((e) => (to[e] - from[e] + (e === 1 ? 0.5 * DROP * T * T : 0)) / T) as V3, v2: V3 = [0.9 * way, -0.5, 1.5], T2 = kind === "back" ? (-0.5 + Math.sqrt(0.25 + 2 * DROP * (to[1] + 0.1))) / DROP : 0;
-  return { t, from, to, T, v, kind, who, way, v2, T2, all: T + T2 };
-});
-const fishAt = (i: number, t: number): Now => {
-  const l = FISHES.find((q) => q.who === i && t >= q.t - 0.2 && t <= q.t + q.all + 0.2);
-  if (!l) return { p: [0, -3, 0], go: [1, 0, 0], clip: 0, u: 0, gone: true };
-  const a = t - l.t, second = l.T2 > 0 && a > l.T, b = second ? a - l.T : a, o = second ? l.to : l.from, w = second ? l.v2 : l.v, p: V3 = [o[0] + w[0] * b, o[1] + w[1] * b - 0.5 * DROP * b * b, o[2] + w[2] * b],
-    // (its body follows its way through the air; thrown back from the rock, it turns over)
-    along = (q: V3, e: number): V3 => norm([q[0] * 1.4 + 0.4 * l.way, q[1] - DROP * e, q[2] * 0.6]), before = along(l.v, Math.min(a, l.T || a)), spin = second ? 5.2 * b * l.way : 0, d = before, go: V3 = [d[0] * Math.cos(spin) + d[1] * Math.sin(spin), d[1] * Math.cos(spin) - d[0] * Math.sin(spin), d[2]];
-  return { p, go: norm(go), clip: 0, u: t * 5.4 + i * 0.3 };
-};
-const HITS: Hit[] = [...FISHES.flatMap((l): Hit[] => { const end = l.T2 ? ([l.to[0] + l.v2[0] * l.T2, 0, l.to[2] + l.v2[2] * l.T2] as V3) : l.to, h = l.kind === "roll" ? 0.35 : 0.62; return [{ at: [l.from[0], 0, l.from[2]], t: l.t, go: [l.v[0] * 0.4, l.v[2] * 0.4], hard: h }, { at: [end[0], end[1] > 0.5 ? UP : 0, end[2]], t: l.t + l.all, go: [l.v[0] * 0.4, 0], hard: h + 0.12 }, ...(l.T2 ? [{ at: l.to, t: l.t + l.T, go: [0.5 * l.way, 1.6] as [number, number], hard: 0.4 }] : [])]; }),
+// ---- The fish (trout.ts): some go round the pool together in a loose line, up one side and back across the clear; one sips at the surface now and then, one chases another; when the rabbits go off along the bank they all start; and
+// three lie by the gravel where the fox comes, nose to the water that slides along it, till its shadow falls on them. Only twice in all does one leap the step.
+const flees = POUNCE + 0.5, startled = SEE + 0.42, RUN = (x: number, z: number): [number, number] => { const k = smooth(-1.6, -2.3, x) * smooth(-8, -7, z); return [lerp(0.02, -0.33, k), lerp(0.16, 0.14, k)]; };
+/** Round the pool: from one moment to another, for the one that is `behind` the first by so much of the way round. */
+const round = (from: number, to: number, behind: number, out: number, deep: number, [cx, cz, a, b]: number[] = [-0.35, -5.2, 2.15, 0.95], turn = 17): Wish[] => Array.from({ length: Math.ceil((to - from) / 0.2) }, (_, i) => { const t = from + i * 0.2, q = 6.283 * (0.42 - behind + t / turn); return [t, cx + (a + out) * Math.cos(q), cz + (b + out) * Math.sin(q), deep, 1]; });
+const LATER = [-0.5, -5.25, 1.8, 0.95];
+const SWIM = shoal({ level: 0, current: RUN, floor: y, from: 0, to: SECS + 0.2, size: [0.66, 0.56, 0.6, 0.5, 0.58, 0.62, 0.52, 0.58], wishes: [
+  [...round(0, startled, 0, 0, 0.17), [startled, -2.0, -5.3, 0.22, 2], ...round(startled + 1.5, flees + 0.1, 0.12, 0, 0.18, LATER), [flees + 0.1, 0.9, -4.1, 0.2, 2], ...round(flees + 1.6, SECS + 0.2, 0.5, 0, 0.18, LATER)],
+  [...round(0, 2.5, 0.07, -0.2, 0.17), [2.5, -0.4, -4.2, 0.06, 1], ...round(3.0, startled + 0.06, 0.1, -0.2, 0.17), [startled + 0.06, -1.4, -5.9, 0.26, 2], ...round(startled + 1.6, flees + 0.16, 0.22, 0.1, 0.18, LATER), [flees + 0.16, 1.5, -5.0, 0.24, 2], ...round(flees + 1.7, SECS + 0.2, 0.62, 0, 0.18, LATER)],
+  [...round(0, startled + 0.03, 0.17, 0.1, 0.19), [startled + 0.03, -1.2, -4.4, 0.2, 2], ...round(startled + 1.4, flees + 0.08, 0.32, -0.1, 0.18, LATER), [flees + 0.08, 0.6, -4.8, 0.2, 2], ...round(flees + 1.8, SECS + 0.2, 0.74, 0, 0.18, LATER)],
+  [...round(0, 5.8, 0.5, 0.05, 0.2), [5.86, 0.9, -5.9, 0.22, 2], ...round(6.9, startled, 0.42, 0, 0.2), [startled, -0.9, -6.7, 0.3, 2], ...round(startled + 1.7, flees + 0.2, 0.68, 0, 0.2, LATER), [flees + 0.2, 0.9, -6.6, 0.3, 2]],
+  [...round(0, 5.72, 0.45, 0, 0.18), [5.72, 1.6, -5.4, 0.2, 2], ...round(6.8, startled - 0.04, 0.33, 0.1, 0.19), [startled - 0.04, 0.0, -6.8, 0.3, 2], ...round(startled + 1.7, flees + 0.22, 0.78, 0.1, 0.19, LATER), [flees + 0.22, 1.7, -6.0, 0.28, 2]],
+  // these three by the gravel
+  [[0, -2.5, -5.35, 0.15, 0], [7.8, -2.6, -5.6, 0.15, 0], [flees, -0.8, -6.3, 0.3, 2]],
+  [[0, -2.3, -6.3, 0.18, 0], [9.6, -2.85, -6.4, 0.14, 0], [14.35, -2.9, -6.45, 0.06, 0], [14.95, -2.85, -6.35, 0.14, 0], [flees - 0.03, -1.0, -5.3, 0.24, 2]],
+  [[0, -3.1, -4.9, 0.13, 0], [12.2, -2.5, -5.0, 0.14, 0], [flees + 0.03, -0.7, -7.5, 0.36, 2]],
+] });
+const step = (t: number, x: number, way: number) => leapt({ size: 0.6, t, g: falls(1.4), high: 0.26, lies: [mid(-9) + x, -0.42, -8.3], out: [mid(-10) + x + 0.05 * way, 0, -9.95], over: [mid(-12) + x + 0.3 * way, UP, -12.45], on: [mid(-15) + x + 0.2 * way, UP - 0.2, -15.6], current: RUN, from: 0, to: SECS + 0.2 });
+const LEAPS = [step(4.1, 0.5, -1), step(18.5, 0.1, 1)], FISH_ALL = [...SWIM, ...LEAPS], FISH_SIZE = [0.66, 0.56, 0.6, 0.5, 0.58, 0.62, 0.52, 0.58, 0.6, 0.6];
+/** Where one sips: a ring, and nothing thrown up. */
+const SIPS: Hit[] = [[1, 2.95], [6, 14.85]].map(([k, t]) => { const p = SWIM[k].root(t).p; return { at: [p[0], 0, p[2]], t, go: [0, 0.2], hard: 0.34 }; });
+const HITS: Hit[] = [...LEAPS.flatMap((l, i): Hit[] => { const t = [4.1, 18.5][i], a = l.root(t).p, b = l.root(t + l.T).p; return [{ at: [a[0], 0, a[2]], t, go: [l.v[0] * 0.3, l.v[2] * 0.3], hard: 0.5 }, { at: [b[0], UP, b[2]], t: t + l.T, go: [l.v[0] * 0.3, l.v[2] * 0.3], hard: 0.42 }]; }),
   // the fox comes down with all its weight on its fore feet, then its hind feet at the edge; and the paw it shakes
-  ...[0, 0.03].map((d, i): Hit => { const [x, z] = FOX_WAY.at(1.72 + 0.1 * i), [gx, gz] = FOX_WAY.go(1.72); return { at: [x - gz * 0.08 * (i ? -1 : 1), 0, z + gx * 0.08 * (i ? -1 : 1)], t: POUNCE + FLY + d, go: [1.6, 0.2], hard: 1 }; }), ...[1.82, 2.2].map((d): Hit => { const [x, z] = FOX_WAY.at(1.75); return { at: [x, 0.16, z], t: POUNCE + FLY + d, go: [1.1, 0.5], hard: 0.16 }; })];
+  ...[0, 0.05].map((d, i): Hit => { const [x, z] = FOX_WAY.at(LANDS + 0.1 * i), [gx, gz] = FOX_WAY.go(LANDS); return { at: [x - gz * 0.08 * (i ? -1 : 1), 0, z + gx * 0.08 * (i ? -1 : 1)], t: POUNCE + FLY + d, go: [1.6, 0.2], hard: 1 }; }), ...[1.82, 2.2].map((d): Hit => { const [x, z] = FOX_WAY.at(LANDS + 0.03); return { at: [x, 0.16, z], t: POUNCE + FLY + d, go: [1.1, 0.5], hard: 0.16 }; })];
 
 const SUN = { az: 122, el: 40 };
 /** It looks at the rabbits first, and then goes with the fox. */
 const TURN = through([[0, 5.8, 0], [4.5, 5], [9.2, 1.6], [13.4, -8.6], [15.4, -9.6, 0], [20, -9.2, 0]]);
-const camera = (t: number) => { const e = smooth(0, SECS, t), yaw = (TURN(t) * Math.PI) / 180, pitch = (lerp(4.6, 3.6, e) * Math.PI) / 180, at: V3 = [0.7 - 1.0 * e, 1.62 + 0.1 * e, 2.6 - 1.4 * e]; return { at, look: [at[0] + 20 * Math.sin(yaw) * Math.cos(pitch), at[1] + 20 * Math.sin(pitch), at[2] - 20 * Math.cos(yaw) * Math.cos(pitch)] as V3 }; };
+const camera = (t: number) => { const e = smooth(0, SECS, t), yaw = (TURN(t) * Math.PI) / 180, pitch = (lerp(2.6, 1.6, e) * Math.PI) / 180, at: V3 = [0.7 - 1.0 * e, 2.0 + 0.1 * e, 2.6 - 1.4 * e]; return { at, look: [at[0] + 20 * Math.sin(yaw) * Math.cos(pitch), at[1] + 20 * Math.sin(pitch), at[2] - 20 * Math.cos(yaw) * Math.cos(pitch)] as V3 }; };
 const FRESH: Record<string, string[]> = { beech: ["#3c5a2a", "#648a38", "#96b44c", "#ccd67c"], birch: ["#4a662e", "#7a9440", "#a8b858", "#d6dc90"], oak: ["#38522a", "#5c7a38", "#889c4a", "#b8bf70"] };
 const lum = (c: ArrayLike<number>, i: number) => 0.3 * c[i] + 0.6 * c[i + 1] + 0.1 * c[i + 2];
 const dyed = (d: MeshData, cs: string[]): MeshData => { if (d.kind !== "foliage") return d; const o = Float32Array.from(d.colors), c = cs.map(hex); for (let i = 0; i < o.length; i += 3) { const u = clamp((lum(d.colors, i) - 0.13) / 0.42) * 2.999, k = Math.floor(u); o.set(mix(c[k], c[k + 1], u - k), i); } return { ...d, colors: o }; };
@@ -163,12 +179,12 @@ function flows(s: Cast) {
     beasts({ clips: SQ_PACE.map((q) => ({ poses: q.poses, loop: false })), make: (c, u) => beast({ ...SQUIRREL, coat: hex("#a4643f"), belly: hex("#f2e8d6") }, SQUIRREL_ACTS[c].a.pose(SQ_PACE[c].t(u)), 2), tints: ["#ffffff"], sizes: [SQ.size], at: squirrelAt, front: 0.55, rear: -1.4, middle: 0.4, head: 0.55, wet: [2, 9], pull: 0.5, swing: 0.8, open: true }),
     ...DEER.map((d, i) => beasts({ clips: [{ poses: d.pace.poses, loop: false }], make: (_c, u) => beast(HIND, d.a.pose(d.pace.t(u)), 2), tints: [["#ffffff", "#f0dcc4"][i]], sizes: [d.size], at: deerAt(i), wet: [2.4, 12], pull: 0.65, swing: 0.6 })),
     beasts({ clips: [{ poses: FOX_PACE.poses, loop: false }], make: (_c, u) => beast(FOX, FOX_ACT.pose(FOX_PACE.t(u)), 2), tints: ["#ffffff"], sizes: [SIZES.fox], at: foxAt, front: 0.6, rear: -1.2, middle: 0.75, head: 0.7, wet: [2.2, 9], pull: 0.6, swing: 0.7 }),
-    beasts({ clips: FISH, make: fish(2), tints: ["#ffffff", "#e8d8d0", "#ffffff", "#dcd8d0"], wet: [3, 14], pull: 0.5, sizes: [1.3, 1.12, 1.22, 1.06], at: fishAt, front: 0.5, rear: -0.6, middle: 0.01, head: 0.2, swing: 0 }),
+    ...FISH_ALL.map((f, i) => beasts({ clips: [{ poses: FISH_POSES, loop: false }], make: (_c, u) => trout(f.bent(u * SECS), 2), tints: [["#ffffff", "#e2d6c0", "#f4e6cc", "#d2ccb8"][i % 4]], sizes: [FISH_SIZE[i]], at: (_i, t) => ({ ...f.root(clamp(t, 0, SECS)), clip: 0, u: clamp(t / SECS), gone: i > 7 && t > [4.1, 18.5][i - 8] + 2.1 }), wet: [4.5, 16], pull: 0.35, front: 0.5, rear: -0.5, middle: 0, head: 0.25, swing: 0 })),
     // the step: one broad sheet and two threads beside it, and what they throw up
     fall({ top: [mid(STEP) - 0.2, UP + 0.03, STEP + 0.25], foot: [mid(STEP) - 0.2, 0, STEP + 0.85], wide: 2.6, along: [1, 0], strands: 26, colour: "#fbfffc", deep: "#3f6a66", seed: 3, out: 0.35, lift: 2.3 }),
     fall({ top: [mid(STEP) + 1.75, UP + 0.02, STEP + 0.2], foot: [mid(STEP) + 1.8, 0, STEP + 0.6], wide: 0.5, along: [1, 0], strands: 6, colour: "#f2f8f6", deep: "#4a7670", seed: 5, out: 0.25, lift: 2.3 }),
     spray({ hits: HITS, each: 40, most: 6000, colour: "#c4d4d2", size: 0.62 }),
-    wakes({ hits: [...HITS, ...Array.from({ length: 66 }, (_, i): Hit => ({ at: [mid(STEP) + 2.4 * (((i * 0.618) % 1) - 0.5), 0, STEP + 1.0], t: i * 0.36 - 2, go: [0, 0], hard: 0.45 }))], most: 400, colour: "#c2d4cc", v: [0.02, 0.4] }),
+    wakes({ hits: [...HITS, ...SIPS, ...Array.from({ length: 66 }, (_, i): Hit => ({ at: [mid(STEP) + 2.4 * (((i * 0.618) % 1) - 0.5), 0, STEP + 1.0], t: i * 0.36 - 2, go: [0, 0], hard: 0.45 }))], most: 400, colour: "#c2d4cc", v: [0.02, 0.4] }),
     mist({ from: [-0.9, 0, 0.9].map((x) => ({ at: [mid(STEP) + x, 0.25, STEP + 0.9] as V3, every: 0.5, size: 0.9, rise: 0.4, strength: 0.09 })), dark: "#8fa89c", bright: "#e8eee0", light: () => 0.6, life: 2.4 }),
   ];
 }
@@ -176,11 +192,11 @@ function flows(s: Cast) {
 const scene: Stage = {
   name: "By the brook",
   camera: { ...camera(0), fov: 46 },
-  sun: { ...SUN, color: "#fff2c4", power: 7.4, reach: 30, centre: [0, 0, -13], gates: { rest: 0.05, above: [6.5, 13], at: [[4.9, -7.2, 2.6, 3.4, 10, 1.0], [-0.9, -10.6, 2.6, 2.2, 0, 0.9], [-6.6, -6.6, 2.4, 1.7, 0, 0.8], [-3.0, -15.8, 3.6, 0.9, 0, 0.7], [-2, -34, 13, 5, 0, 2]] } },
+  sun: { ...SUN, color: "#fff2c4", power: 7.4, reach: 30, centre: [0, 0, -13], gates: { rest: 0.05, above: [6.5, 13], at: [[4.9, -7.2, 2.6, 3.4, 10, 1.0], [-0.9, -10.6, 2.6, 2.2, 0, 0.9], [-6.6, -6.6, 2.4, 1.7, 0, 0.8], [-3.0, -15.8, 3.6, 0.9, 0, 0.7], [-2, -34, 13, 5, 0, 2], [-0.4, -5.0, 2.6, 1.7, 14, 1.1]] } },
   sky: { top: "#8cbcd4", low: "#eef4e0", glow: "#fff8d8", glowPower: 0.5 },
   ambient: { sky: "#a4c4c4", ground: "#5c6e3e", power: 1.8 },
   air: { color: "#a8c49a", glow: "#f0f0b4", density: 0.009, base: 0, fall: 40, start: 10, sky: 0.02, shafts: 0.026, spread: 0.3, skyLit: 0 },
-  water: { level: 0, at: (_x, z) => LEVEL(z), shallow: "#6f8262", deep: "#2c4a40", ripple: 0.55, size: 62, foam: 0.75, breeze: 0.5, rings: 0.18, river: { v: [0.06, 0.55], white: (x, z) => clamp(0.8 * Math.exp(-(((z - STEP - 1.1) / 1.0) ** 2)) + 0.35 * smooth(-13.4, -11.8, z) * (z < STEP ? 1 : 0) + 0.12 * n01(x / 2, z / 2, 33)) } },
+  water: { level: 0, at: (_x, z) => LEVEL(z), shallow: "#5f8a70", deep: "#1c4a42", ripple: 0.55, size: 62, foam: 0.75, breeze: 0.5, rings: 0.12, clear: 0.95, net: 0.55, river: { v: [0.06, 0.55], white: (x, z) => clamp(0.8 * Math.exp(-(((z - STEP - 1.1) / 1.0) ** 2)) + 0.35 * smooth(-13.4, -11.8, z) * (z < STEP ? 1 : 0) + 0.12 * n01(x / 2, z / 2, 33)) } },
   ground: { y, far: 260, grain: 0.9, fine: [6, 40, 0.12],
     colour: (x, z, h, sl) => {
       const d = Math.abs(x - mid(z)) - half(z);
@@ -188,7 +204,9 @@ const scene: Stage = {
       c = mix(c, LITTER, 0.7 * smooth(0.56, 0.76, n01(x / 4, z / 4, 22)));
       c = mix(c, mix(hex("#5c64a8"), SHADE, 0.45), 0.75 * bells(x, z) * smooth(0.7, 1.5, Math.min(...FOX_STANDS.map(([a, b]) => Math.hypot(a - x, b - z)))));
       c = mix(c, hex("#5a7a3a"), 0.8 * smooth(0.6, 1.2, sl) * smooth(2, 0.4, d));
-      return mix(c, mix(EARTH, hex("#8a8672"), smooth(0.4, 0.7, n01(x / 0.8, z / 0.8, 24))), smooth(0.35, -0.1, d) + 0 * h);
+      // (the brook's floor: pale gravel, with darker stones in it)
+      const bed = mix(mix(hex("#a3a58f"), hex("#7f8871"), smooth(0.35, 0.7, n01(x / 1.7, z / 1.7, 25))), hex("#565f50"), 0.45 * smooth(0.6, 0.72, n01(x / 0.34, z / 0.34, 26)));
+      return mix(mix(c, mix(EARTH, hex("#8a8672"), smooth(0.4, 0.7, n01(x / 0.8, z / 0.8, 24))), smooth(0.35, -0.1, d) + 0 * h), bed, smooth(0.0, -0.5, d));
     } },
   bloom: 1,
   ao: 1,
