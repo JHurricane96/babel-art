@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/painted/walk.mjs", "sites", "--seed=20261223", "--w=640", "--h=360", "--at=2,8,14,20,26,32", "--with=&from=100", "--kinds=hamlet,wayside,lone", "--off=46", "--out=out/sites3.jpg"], "minutes": 5, "env": {"VISTA_GL": "egl"}}
