@@ -1,0 +1,39 @@
+# A film shared out over GitHub's machines (tools/render-machine/README.md): each draws a stretch of it in software.
+# Runs when tools/render-machine/github/job.json changes on the branch below.
+name: Film
+on:
+  push:
+    branches: [claude/strata-render-machine]
+    paths: [tools/render-machine/github/job.json]
+permissions:
+  contents: read
+concurrency:
+  group: film
+  cancel-in-progress: true
+jobs:
+  part:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - id: job
+        run: echo "commit=$(python3 -c 'import json,re; c = json.load(open("tools/render-machine/github/job.json"))["commit"]; assert re.fullmatch("[0-9a-f]{40}", c); print(c)')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.job.outputs.commit }}
+          path: films
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: mv films "$RUNNER_TEMP/films" && cd "$RUNNER_TEMP" && bash "$GITHUB_WORKSPACE/tools/render-machine/github/part.sh" ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: tools/render-machine/github/out/
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
