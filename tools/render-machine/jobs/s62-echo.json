@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "echo", "--few", "--seed=20261224", "--show=Water mill", "--w=3840", "--h=2160", "--with=&without=motes", "--out=out/echo"], "minutes": 3, "env": {"VISTA_GL": "egl"}}

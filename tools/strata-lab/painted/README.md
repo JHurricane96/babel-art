@@ -108,6 +108,9 @@ Tried and left (2026-12-23): the sharp shadows drawn every other frame, but ever
 `samplesLetGo` (is it writing out and taking up again the four samples of each point?), `smallerShadows`, `nothingInIt` (nothing but the passes: what is left are their loads and stores), `eightToAWait` (much less than the whole: it was the waiting
 and not the frame). three clears every target before it draws on it, so nothing old is taken up for that. Without samples a phone's picture has harder edges and specks where thin things stand far off (`walk.mjs same --lite --ways="samples=4 samples=0"`).
 
+**The skyline had an echo:** one or two faint lines in the sky along every ridge and crown. The bristles are laid along the forms, whose places the brushes know only roughly, some dozen points round them; so the sky there got marks along the
+mountain's edge. `Styler.clear` (looks.ts; on here, off for the films' recipes; `&clear=0` to compare) gives it no more relief than the open sky a little further out. `walk.mjs echo` leaves out the brush steps one by one and measures the sky beside the skyline.
+
 **On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change
 versions, grass thins out and shadows are drawn by that. What stands low keeps its distances: its far versions are too plain to come nearer. Choosing the trees, looking for what hills hide and the
 far woods' shadows are spread over frames (`patient`; checks that step by hand have it done at once, unless given `--patient`). Lightning lies in a picture of its own: drawing the storm anew
