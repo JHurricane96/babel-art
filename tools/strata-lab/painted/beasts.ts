@@ -6,6 +6,7 @@ import { CLIPS } from "../concept/models/painted-beasts";
 import { APART, PULLED, flowing } from "../concept/stage/flow";
 import { lit } from "./air";
 import type { Moment } from "./herd";
+import { mirrored } from "./mirror";
 import { BASE, NAMES, type Poses, W } from "./poses";
 
 /** A kind made ready for the card. */
@@ -35,6 +36,9 @@ export interface Seen {
 export class Band {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;
+  /** The same, upside down in the film of water they stand in; `film` says where there is one. */
+  mirror: THREE.Mesh;
+  film?: (x: number, z: number) => boolean;
   cast?: Cast;
   private u = { poseP: { value: null as THREE.Texture | null }, poseN: { value: null as THREE.Texture | null }, points: { value: 1 }, form: { value: new THREE.Vector4(1, -1, 1, 1) } };
   constructor() {
@@ -67,6 +71,7 @@ export class Band {
       tint: "vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0));",
     });
     this.mesh.visible = false;
+    this.mirror = mirrored(this.mesh);
   }
   take(c: Cast) {
     this.cast = c;
@@ -104,7 +109,8 @@ export class Band {
     const A = (k: string) => (this.g.getAttribute(k) as THREE.InstancedBufferAttribute).array as Float32Array,
       n = Math.min(MOST, all.length),
       arr = { s0: A("s0"), s1: A("s1"), s2: A("s2"), q0: A("q0"), q2: A("q2"), second: A("second"), hue: A("hue"), mine: A("mine"), fade: A("fade") };
-    let k = 0;
+    let k = 0,
+      wet = false;
     for (let i = 0; i < n; i++) {
       const o = all[i];
       if (o.fade >= 1) continue;
@@ -123,6 +129,7 @@ export class Band {
             q = part(s, other)?.[1] ?? 0;
           return m + q > 0 ? q / (m + q) : 0;
         };
+      if (!wet && this.film) for (const [dx, dz] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) wet ||= this.film(a.x + dx, a.z + dz);
       this.stand(a, o.size, height, this.qa);
       this.stand(e, o.size, height, this.qe);
       const same = this.qa.reduce((s, v, j) => s + v * this.qe[j], 0) < 0 ? -1 : 1;
@@ -137,6 +144,7 @@ export class Band {
     }
     this.g.instanceCount = k;
     this.mesh.visible = k > 0;
+    this.mirror.visible = k > 0 && wet;
     if (k)
       for (const [name, c] of Object.entries(PER)) {
         const x = this.g.getAttribute(name) as THREE.InstancedBufferAttribute;

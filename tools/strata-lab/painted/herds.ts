@@ -187,7 +187,9 @@ export class Herds {
   private done = new Set<number>();
   private n = 0;
   /** `get`: has the worker make a kind's poses; `upload`: puts a picture on the card. */
-  constructor(private g: Ground, private get: (kind: string) => Promise<Poses>, private upload: (t: THREE.Texture) => void) {}
+  constructor(private g: Ground, private get: (kind: string) => Promise<Poses>, private upload: (t: THREE.Texture) => void) {
+    for (const b of this.bands) b.film = g.film;
+  }
   /** Whether an animal can stand there: dry, not steep, no tree. */
   free = (x: number, z: number) => {
     const { height, kind, crowns } = this.g;

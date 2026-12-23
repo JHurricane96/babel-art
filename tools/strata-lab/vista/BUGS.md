@@ -219,3 +219,7 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Single tufts of leaves** hang a little off the crowns of mangroves and near bushes (tester, 2026-12-23).
 - **Grass still changes a little near our feet** as its blades come up: a second's walk changes 16% of the picture's patches by more than 8 of 255 in golden plains (4.3 km of 20261223, where the blades are 15% lighter than their ground
   from some 20 m on), 9% in the poppies, 3% in the rice fields; 4% would not be seen (`walk.mjs grass --at=4.3,14.3,17.7`). The turning brown and pink of it is mended (2026-12-23).
+- **Somebody or something in front of us at the wrong moment** (tester, 2026-12-23): bamboo over half the picture (20261224, 35 km); the party behind a banana plant (20261224, 38.4 km); two herds run together at the foot of a rock (20261224, 27.5 km).
+- **A view of nothing** in the dunes now and then: no one, no animal, no landmark (20261223, 1.9 km).
+- **Red rock country with no tower in view** near its border, and the next country's green hill behind it (20261224, 16.5 km).
+- **Only people and animals are mirrored** in salt flats and paddies (`mirror.ts`), not trees, rocks or houses.
