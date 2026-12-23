@@ -1359,8 +1359,9 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number }) {
+function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; simply?: number }) {
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
+  if (o.simply !== undefined) (wood.simply = !!o.simply), wood.flatly(true);
   land.tell.px = o.px ?? land.tell.px;
   CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;

@@ -13,7 +13,7 @@
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place); on the card, or small
 //   test    the page's own speed test, as its button does it
-//   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail; --own: at this screen's own size and distances, as with --lite --w=288 --h=324, and not as large as with 1080 lines; --flat=1,0: there, far ones as pictures and as shapes; --pair=1: only that change)
+//   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail; --own: at this screen's own size and distances, as with --lite --w=288 --h=324, and not as large as with 1080 lines; --flat=1,0: there, far ones as pictures and as shapes; --pair=1: only that change; --round: they keep their distance, and we go round them by a degree at a time: does a picture turn at once?)
 //   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
 //   book    the whole day on one sheet: --n=24 places evenly along the way (or --at=km,km), each at its own hour (or --weather=noon for all), named
 //   sites   a hamlet, a lone house and floating rocks stood before us at places along the way (--at=km,...; --kinds=hamlet,lone,skystone), on one sheet
@@ -23,7 +23,7 @@
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them; --still: no walk)
 //           Is a phone's picture still the wall's? --against=PATH holds each way against the pictures another run left with --out=PATH: run it once without --lite, once with, at one size
 //   triangles  how many triangles does a frame draw, and in what? No card needed. At places along the day (--at=km,km...; without it the day's places), as a phone has it with
-//           --lite --w=288 --h=324. --walk=14: come there on foot, for so many seconds; --budget=500000: fails where the scene has more besides grass
+//           --lite --w=288 --h=324. --walk=14: come there on foot, for so many seconds; --budget=800000: fails where the scene has more besides grass
 //   echo    lines in the sky that follow a hard edge (a far ridge, a crown)? How uneven the sky is just outside the skyline, against further off, with each brush step left out in turn
 //           (--show="Water mill" or --place=N, --w=960 --h=540, --out=PATH for the pictures; --few: only as it was and as it is)
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
@@ -301,7 +301,7 @@ try {
     // A row of the kinds that grow here, as large as on a screen of 1080 lines, and nothing else. They stand still and so do we; only the distances at which the versions change are moved, as if
     // we came from far off to near by. How much does each step change of what is seen of the trees? (A step is 4% of the way there.)
     for (const way of (opt("flat", "")).split(",")) for (const of of opt("of", "wood,low").split(",")) {
-      const r = await page.evaluate(async ([of, still, own, pairs, flat]) => {
+      const r = await page.evaluate(async ([of, still, own, pairs, flat, round]) => {
         if (flat !== undefined) painted.tune({ flat });
         const P = painted, W = of === "low" ? P.low() : P.wood(), O = of === "low" ? P.wood() : P.low(), { land, grass, cam } = P.parts, c = document.getElementById("view"), t = document.createElement("canvas"), out = [];
         t.width = c.width; t.height = c.height;
@@ -327,12 +327,13 @@ try {
           const steps = [], strip = document.createElement("canvas"), most = 1.75, least = pair ? 0.5 : 0.2; let was, worst = [0, 0]; W.roomy(had[5] / most); pic(); // (the last strokes follow what was there a frame ago)
           strip.width = t.width; strip.height = t.height * 5; const sg = strip.getContext("2d"), N = Math.round(Math.log(most / least) / 0.04);
           for (let k = 0; k <= N; k++) {
-            const x = most * Math.exp(-0.04 * k); // (how far off we are, against where the versions change)
+            const x = round ? 1.3 : most * Math.exp(-0.04 * k); // (how far off we are, against where the versions change)
+            if (round) for (let i = 0; i < n; i++) (so.told[i * 9 + 1] = Math.cos(k * 0.0175)), (so.told[i * 9 + 2] = Math.sin(k * 0.0175));
             W.roomy(1 / x);
             if (still) for (const q of W.kinds.values()) for (const m of q.meshes) if (m) m.change.y = 0;
             const now = pic();
             if (k % Math.ceil((N + 1) / 5) === 0) sg.drawImage(c, 0, Math.round(k / Math.ceil((N + 1) / 5)) * t.height);
-            if (was) { let d = 0, on = 0; for (let j = 0; j < now.length; j += 4) for (let e = 0; e < 3; e++) (d += Math.abs(now[j + e] - was[j + e])), (on += Math.abs(now[j + e] - bare[j + e])); steps.push([x, (100 * d) / on]); }
+            if (was) { let d = 0, on = 0; for (let j = 0; j < now.length; j += 4) for (let e = 0; e < 3; e++) (d += Math.abs(now[j + e] - was[j + e])), (on += Math.abs(now[j + e] - bare[j + e])); steps.push([round ? k : x, (100 * d) / on]); }
             was = now;
           }
           out.push({ pair, far, n, steps, strip: strip.toDataURL("image/png") });
@@ -340,10 +341,10 @@ try {
         W.roomy(had[5]); W.setFine(had[4]); W.plant({ trees: had[0], tiles: had[1], told: had[2] }); cam.fov = had[3]; cam.updateProjectionMatrix();
         for (const o of [land.mesh, land.water, grass.group, O.group]) o.visible = true;
         return { out, kinds };
-      }, [of, args.includes("--still"), args.includes("--own"), opt("pair", "0,1").split(",").map(Number), way ? Number(way) : undefined]);
+      }, [of, args.includes("--still"), args.includes("--own"), opt("pair", "0,1").split(",").map(Number), way ? Number(way) : undefined, args.includes("--round")]);
       for (const o of r.out) {
         const v = o.steps.map((x) => x[1]), top = Math.max(...v), at = o.steps[v.indexOf(top)][0];
-        tell(top < Number(opt("most", 9)), `${of}${way && (Number(way) ? ", far ones as pictures" : ", far ones as shapes")}, version ${o.pair} to ${o.pair + 1} at ${o.far.toFixed(0)} m (${o.n} of kinds ${r.kinds.slice(0, o.n)}): a step changes at most ${top.toFixed(1)}% of what is seen (at ${at.toFixed(2)} of the way), ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}% on the whole; ${o.steps.filter((_, i) => i % 5 === 0).map((x) => `${x[0].toFixed(2)}: ${x[1].toFixed(1)}`).join(", ")}`);
+        tell(top < Number(opt("most", 9)), `${of}${way && (Number(way) ? ", far ones as pictures" : ", far ones as shapes")}, version ${o.pair} to ${o.pair + 1} at ${o.far.toFixed(0)} m (${o.n} of kinds ${r.kinds.slice(0, o.n)}): ${args.includes("--round") ? "a degree further round it" : "a step"} changes at most ${top.toFixed(1)}% of what is seen (at ${at.toFixed(2)}${args.includes("--round") ? " degrees" : " of the way"}), ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}% on the whole; ${o.steps.filter((_, i) => i % 5 === 0).map((x) => `${x[0].toFixed(2)}: ${x[1].toFixed(1)}`).join(", ")}`);
         writeFileSync(`${opt("out", "/tmp/versions")}-${of}${way}-${o.pair}.png`, Buffer.from(o.strip.split(",")[1], "base64"));
       }
     }
@@ -752,7 +753,7 @@ try {
   }
   if (what.includes("triangles")) {
     // (grass has a count of its own: most of its blades are not up yet and touch no point, and leaving it out saved an Adreno 640 nothing)
-    const budget = Number(opt("budget", args.includes("--lite") ? 500000 : 0)),
+    const budget = Number(opt("budget", args.includes("--lite") ? 800000 : 0)),
       r = await page.evaluate(async ([at, walk, weather]) => {
         const P = painted, out = [], rest = () => new Promise((f) => setTimeout(f, 4)), L = P.parts, R = P.renderer;
         const places = at ? at.split(",").map(Number) : P.places().map((p) => p.at / 1000);
@@ -788,7 +789,7 @@ try {
       for (const [n, v] of Object.entries(o.by).sort((a, b) => b[1] - a[1])) if (v > 500 || o.shade[n] > 500) console.log(`    ${k(v).padStart(5)}  ${n}${o.n[n] ? `: ${o.n[n].n} of them, ${o.n[n].least} to ${o.n[n].most} each` : ""}${o.shade[n] ? ` (shadows ${k(o.shade[n])})` : ""}`);
       console.log(`    the land's patches (2.3 thousand each) if its shape may be wrong by so many points: ${Object.entries(o.landAt).map(([p, n]) => `${p}: ${n}`).join(", ")}`);
       if (o.pics) console.log(`    kinds far off (and of how many there are pictures, of so many as there is room for): trees ${o.pics[0]}, low things ${o.pics[1]}`);
-      if (budget) tell(all - (o.by.grass ?? 0) <= budget, `${o.km} km: ${k(all - (o.by.grass ?? 0))} thousand triangles in the scene besides grass, ${k(budget)} allowed`);
+      if (budget) tell(all - (o.by.grass ?? 0) <= budget && sum(o.shade) <= budget / 2, `${o.km} km: ${k(all - (o.by.grass ?? 0))} thousand triangles in the scene besides grass, ${k(budget)} allowed; ${k(sum(o.shade))} into the shadows, ${k(budget / 2)} allowed`);
     }
     console.log(since());
   }

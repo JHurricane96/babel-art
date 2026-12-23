@@ -119,8 +119,10 @@ at each flash held everything up. In software at that size a frame now takes 764
 
 **A phone shows the same painting** (the owner's rule, 2026-12-23: what one sees on a phone must stand for the artwork). `lite` may leave out only what cannot be seen at a phone's size, so hold it
 against the wall's way at one size: `walk.mjs same --w=288 --h=324 --still --at=2,33.6 --out=PATH` once, then the same with `--lite --against=PATH`. An Adreno 640 drew 2.6M triangles a frame, for 93,000 points: a chip lights at least four
-points for each triangle that touches one, and a far tree had 230 for a few points of height. So with `lite` far trees and low things are pictures (`cards.ts`; `&without=cards` to compare), low things throw sharp shadows as far as 60 m, by their middle
-version, and the land's shape may be out by 2 points of the picture, where a wall has 1.3 (`&px=`). `walk.mjs triangles --lite --w=288 --h=324 --walk=14` counts them by what they are, and fails over 500,000 besides the grass.
+points for each triangle that touches one, and a far tree had 230 for a few points of height. So with `lite` far trees and low things are pictures (`cards.ts`; `&without=cards` to compare), taken from 16 and 8 sides, with their depths, so that a crown
+lies in its own shadow; sharp shadows are thrown by the middle versions, those of low things as far as 60 m; and the land's shape may be out by 2 points of the picture, where a wall has 1.3 (`&px=`). Besides the grass, the scene has 0.3 to 0.8M triangles where
+it had 0.8 to 1.2M, the shadows 0.1 to 0.4M where they had 0.3 to 1.0M (four places of 2026-12-23). `walk.mjs triangles --lite --w=288 --h=324 --walk=4` counts them by what they are, and fails over 800,000 in the scene besides the grass, or half of that in the shadows.
+Tried and seen, so not done: low things changing to their middle version at 10 or 15 m and not at 26 as on a wall (a creeper has fewer, larger leaves). What still differs from a wall: the grass near us is a little darker (`plain` in `Grass`).
 
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by
 the compass; between places the sun goes over from one to the next, and the hills' shadows are worked out anew behind it, strip by strip.

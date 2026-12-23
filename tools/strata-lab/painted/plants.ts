@@ -47,8 +47,8 @@ type Reach = [number, number, number] & { forced?: number };
 const REACH: Reach = [72, 260, 1700],
   /** And what stands low. */
   LOW_REACH: Reach = [26, 80, 270],
-  /** And that where far ones are pictures (cards.ts), on a small screen: a bush of a metre is 29 points high at 10 m there, as it is at 45 on a wall, and 7 at 42. */
-  LOW_FLAT: Reach = [10, 42, 270],
+  /** And that where far ones are pictures (cards.ts), on a small screen: a bush of a metre is 7 points high at 42 m there. (The near ones as far as on a wall: nearer by, a creeper's leaves were seen to be fewer and larger.) */
+  LOW_FLAT: Reach = [26, 42, 270],
   /** How far (m) low things throw sharp shadows then: by their middle version, all of them. (By the plainest, a round lump, a thorn bush laid a dark patch on the grass.) */
   LOW_CASTS = 60;
 /** A version goes over into the next between these parts of its reach. */
@@ -115,7 +115,7 @@ interface Kind {
   shade?: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number };
   /** Its picture, where far ones are drawn as such; and what throws its shadow then. */
   card?: Slot;
-  caster?: Cast;
+  caster?: Cast & { reaches: THREE.Vector4 };
 }
 /** Leaves that have let go of the trees near us: each comes down from its own tree, rocking, goes off with the wind, lies a while, and is another.
  * On the card, from the moment alone. (Conifers and palms shed none.) */
@@ -228,6 +228,8 @@ export class Wood {
   private cards?: Cards;
   /** Draw far ones as pictures, if there are any. (To compare: not.) */
   private flat = true;
+  /** Trees throw their sharp shadows by their middle version, near ones too. */
+  simply = true;
   flatly(on: boolean) {
     this.flat = on;
     if (!on) this.cards?.tell(0, () => {});
@@ -257,6 +259,7 @@ export class Wood {
     this.reach[0] = base[0] * this.further * (this.low ? 1 : this.fine ** 0.5);
     this.reach[1] = this.whole ? base[2] : base[1] * this.further * (this.low ? 1 : this.fine ** 0.45);
     for (const k of this.kinds.values()) k.meshes.forEach((m, lod) => m && (m.band.set(...this.bandOf(lod)), this.becomes(m, lod)));
+    for (const k of this.kinds.values()) if (k.caster) this.castsTo(k.caster.reaches);
     this.cards?.band.set(...this.bandOf(2));
     this.was.x = 1e9;
     this.job = undefined;
@@ -265,6 +268,10 @@ export class Wood {
   private becomes(m: { change: THREE.Vector3 }, lod: number) {
     const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]];
     m.change.set(Math.max(a * OVER[1], b * 0.27), lod === 2 || ((this.whole || (this.low && this.flats)) && lod) ? 0 : b * OVER[0], !lod ? 1 : this.low ? 0.89 : -1);
+  }
+  /** How far (m) what is throwing sharp shadows by its middle version throws them (on a small screen): low things so far, trees until they are pictures. */
+  private castsTo(band: THREE.Vector4) {
+    return this.low ? band.set(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) : band.set(0, 0, this.reach[1] * OVER[0], this.reach[1] * OVER[1]);
   }
   /** From where to where (m) a version comes in, and goes out. */
   private bandOf(lod: number): [number, number, number, number] {
@@ -306,15 +313,16 @@ export class Wood {
     this.group.add(mesh);
     // (a tree becomes its far version before it is a picture, so that is what the picture shows; a low thing's far version is too plain for that)
     this.cards?.band.set(...this.bandOf(2));
-    if (this.cards && this.low && lod === 1) {
+    if (this.cards && lod === 1) {
+      const reaches = this.castsTo(new THREE.Vector4());
       const h = new THREE.InstancedBufferGeometry(),
         c = new THREE.Mesh(h, NONE),
-        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: new THREE.Vector3(1, 0, 1) }, eyeAt: EYE, ...GUSTS } });
+        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: reaches }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
       for (const n of ["position", "normal", "color", "more", "to", "toNor", "toCol"]) if (g.getAttribute(n)) h.setAttribute(n, g.getAttribute(n));
       h.setIndex(g.index);
       h.instanceCount = 0;
       thinning(as.customDepthMaterial!);
-      const own: Cast = (k.caster = { mesh: c, g: h, count: 0, list: [], next: [] });
+      const own = (k.caster = { mesh: c, g: h, count: 0, list: [] as number[], next: [] as number[], reaches });
       Object.assign(c, { frustumCulled: false, castShadow: true, customDepthMaterial: as.customDepthMaterial, onBeforeRender: () => void (h.instanceCount = 0), onBeforeShadow: () => void (h.instanceCount = own.list.length) });
       this.group.add(c);
     }
@@ -608,7 +616,7 @@ export class Wood {
       sz = -sun.z / flat,
       about = reach[1] * 1.25 + 70;
     const flats = this.flats,
-      plain = !!flats && this.low;
+      plain = !!flats && (this.low || this.simply);
     for (const k of this.kinds.values()) {
       for (const m of k.meshes) if (m) (m.next = []), m.cast && (m.cast.next = []);
       if (k.caster) k.caster.next = [];
@@ -641,7 +649,7 @@ export class Wood {
           dz = ez - fz * SHARP.ahead,
           foot = flat * (T[q * 6 + 1] - cam.y + 3) - sun.y * (dx * sx + dz * sz),
           casts = by && Math.abs(dx * sz - dz * sx) < SHARP.half && foot < SHARP.half && foot + flat * told[q * TOLD] > -SHARP.half;
-        if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
+        if (plain && casts && e < (this.low ? LOW_CASTS : reach[1] * j * OVER[1]) + 8) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
           if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;
