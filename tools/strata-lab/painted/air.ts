@@ -428,9 +428,9 @@ export class Light {
  * nothing where the land behind comes near, so that a hill rises out of it softly. `sea`: how high it lies, how much of it there is, how high its billows are, and its drift. */
 const CLOUDSEA = `uniform vec4 sea; uniform vec2 here; ${VN3} float seaT;
       float swell(vec2 w, float fine) { w += sea.w * vec2(1.7, 0.6); vec2 v = w + 160.0 * (vec2(vn3(vec3(w / 700.0, 141.0)), vn3(vec3(w / 700.0, 143.0))) - 0.5);
-        // (heaps: round above, with creases between)
+        // (heaps: round above, with soft folds between: sharp ones look like cracks in paving)
         float o = vn3(vec3(w / 2300.0, 129.0)), a = abs(2.0 * vn3(vec3(v / 640.0, 131.0)) - 1.0), b = abs(2.0 * vn3(vec3(v / 230.0, 133.0 + sea.w * 0.012)) - 1.0), c = abs(2.0 * vn3(vec3(v / 84.0, 137.0 + sea.w * 0.03)) - 1.0);
-        return 0.3 * o + 0.4 * sqrt(a) + 0.2 * sqrt(b) + 0.1 * mix(0.5, sqrt(c), fine); }
+        a = sqrt(a * a + 0.03) * 0.93; b = sqrt(b * b + 0.05) * 0.9; return 0.34 * o + 0.4 * a * (1.7 - 0.7 * a) + 0.18 * b * (1.6 - 0.6 * b) + 0.08 * mix(0.5, c, fine); }
       vec4 cloudsea(vec3 ray, float far, float mu) {
         float up = eye.y - sea.x, A = sea.z, ta = max(0.0, (up - 0.5 * A) / -ray.y), tb = min((up + 0.5 * A) / -ray.y, 90000.0); if (ta > far || up < 0.5 * A) return vec4(0.0);
         float fine = smoothstep(9000.0, 2000.0, ta), s = (tb - ta) / 14.0, was = 1e9, hit = tb;

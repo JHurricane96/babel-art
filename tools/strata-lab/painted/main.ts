@@ -859,7 +859,8 @@ function walk(dt: number) {
   rise.t += dt;
   if (rise.on && ticks % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
-  rise.v += (0.05 * (rise.to - rise.now) - 0.45 * rise.v) * dt;
+  // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
+  rise.v += (0.05 * Math.max(-24, Math.min(24, rise.to - rise.now)) - 0.45 * rise.v) * dt;
   rise.now = Math.max(0, rise.now + rise.v * dt);
   lean.held += dt;
   if (lean.on && lean.held > 9 && ticks % 30 === 0 && way.length > 8) weigh(v);
