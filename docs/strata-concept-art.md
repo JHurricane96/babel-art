@@ -369,9 +369,20 @@ walk keeps away from lakes and the sea. The night lake's count was wrong until n
 
 **The owner** (2026-12-23): "walker looks fine"; "loose hills is a great setting. The clouds seem to discontinuosly pop though"; "in the sea one there's probably too many birds. When birds dive it looks like they're dying. The
 whale seems a bit flat, I think making it more 'painting'like would help"; "white wall is a bit plain. Suggest ways to make it more interesting, though I'm also fine as it is." The two night films "look good now, embers are much better".
-Mended the same day: the clouds, the birds (240 down to 49, and those that dive come up again and fly off), the whale. All seven drawn again without the pale line in the sky along edges (`looks.ts`, `clear`).
+Mended the same day: the clouds, the birds (240 down to 49, and those that dive come up again and fly off), the whale. All seven are to be drawn again (they wait for a graphics card) without the pale line in the sky along edges (`looks.ts`, `clear`).
 
 **Learned:** `jumps.py` looks at the whole picture and passed a film whose clouds jumped every 2.5 s; `pops.py` looks at every corner by itself. An animal that only falls looks dead: what makes it alive is what it does before and after.
+
+**Countries that lack something** (2026-12-23). The owner, through the lead: "Might also be worth it to generate concept art for biomes with issues." Eleven painted stills, each with a light of its own, numbered as the owner got them; what each needs is in its recipe.
+
+| | country | the ideas | recipe |
+| --- | --- | --- | --- |
+| 1-3 | sand dunes, "too plain" | rings of stone along a crest at evening; a caravan with lamps coming down a great dune at night; a green lake and a town of mud in the hollow, morning | [dunes](../tools/strata-lab/concept/stage/recipes/dunes.md) |
+| 4-6 | blue ice, the same | a whale under clear ice; a storm that froze as it broke; a ship held fast under northern lights | [ice](../tools/strata-lab/concept/stage/recipes/ice.md) |
+| 7-8 | golden plains, bushes "like tiny trees" and "copy pasted" | heaps of granite like islands, a herd in lit dust; a line of fire at dusk. **Nothing is sprinkled:** what grows stands together where there is a reason | [plains](../tools/strata-lab/concept/stage/recipes/plains.md) |
+| 9-11 | borders, "a bit more polish" | flower hills to plain at a stream; plain to red desert at a broken edge; giant forest to snow by height. **A border is a place of its own,** its grounds meet in crisp tongues | [borders](../tools/strata-lab/concept/stage/recipes/borders.md) |
+
+The owner has not chosen yet.
 Thrown snow and white water want to be made of hundreds of round heaps, small near us; one displaced surface turns to ice, spikes to a dandelion.
 
 ## Everyday wildlife: a dry canyon and a brook (2026-12-22)
