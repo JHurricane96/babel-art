@@ -36,6 +36,7 @@ export const LOW_SEEDS = 4;
 
 const OF_ZONE: Record<number, string> = { [ZONE.TUNDRA]: "dwarf-birch", [ZONE.BOREAL]: "bilberry", [ZONE.ALPINE]: "mountain-pine", [ZONE.OCEANIC]: "hazel", [ZONE.CONTINENTAL]: "hawthorn", [ZONE.MEDITERRANEAN]: "mastic", [ZONE.STEPPE]: "rabbitbrush", [ZONE.DESERT]: "creosote", [ZONE.SAVANNA]: "thornbush", [ZONE.MONSOON]: "lantana", [ZONE.RAINFOREST]: "aroid" },
   grows = new Map<number, { kind: number; name: string; w: number; seed: number }[]>();
+const BARE = new Set(BIOMES.flatMap((b, i) => (["Fire land", "Mirror flats", "Blue ice", "Sand dunes"].includes(b.name) ? [i] : [])));
 /** The bushes of a biome, with weights. */
 function bushesOf(b: number) {
   let l = grows.get(b);
@@ -59,6 +60,8 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
     steep = (x: number, z: number) => Math.hypot(h[at(x + 4, z)] - h[at(x - 4, z)], (h[at(x, z + 4)] - h[at(x, z - 4)]) * 1) / 8,
     put = (x: number, z: number, tall: number, kind: number, which: number, wet = false) => {
       if (!inside(x, z)) return;
+      // (reeds and what drifts ashore: not by lava, on salt or on the ice)
+      if ((kind === about("reed") || kind === about("sedge") || kind === about("driftwood")) && BARE.has(biomeAt(x, z))) return;
       const i = at(x, z);
       if ((!wet && kinds[i * 2 + 1] === 255) || !clear(x, z, asMade(kind) ? 4 : 2.2 + 0.7 * tall)) return;
       if (wet) {

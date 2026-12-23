@@ -14,6 +14,8 @@ const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.
 const large = (kind: string) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
 /** Where the waders by the water are flamingos as often as herons. */
+/** Where what stands level is lava, and nothing wades. */
+const DRY = new Set(BIOMES.flatMap((b, i) => (b.name === "Fire land" ? [i] : [])));
 export const HOT = new Set<number>([ZONE.SAVANNA, ZONE.DESERT, ZONE.MEDITERRANEAN, ZONE.SALT_FLAT, ZONE.MONSOON]);
 export type Group = [string, number, number][];
 const HERONS: Group = [["heron", 1, 3]],
@@ -198,7 +200,7 @@ export class Herds {
   /** Where a wader stands: dry, with water within a few steps. */
   private shore = (x: number, z: number) => {
     const { kind, height } = this.g;
-    if (kind(x, z) === 255) return false;
+    if (kind(x, z) === 255 || DRY.has(kind(x, z))) return false;
     for (let k = 0; k < 8; k++) {
       const a = x + Math.cos(k * 0.785) * 2.8,
         b = z + Math.sin(k * 0.785) * 2.8;
@@ -213,7 +215,7 @@ export class Herds {
     for (let k = 0; k < 8; k++) {
       const a = x + Math.cos(k * 0.785) * 6.5,
         b = z + Math.sin(k * 0.785) * 6.5;
-      if (kind(a, b) !== 255 && height(a, b) - height(x, z) < 1) return true;
+      if (kind(a, b) !== 255 && !DRY.has(kind(a, b)) && height(a, b) - height(x, z) < 1) return true;
     }
     return false;
   };

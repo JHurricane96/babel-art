@@ -418,9 +418,10 @@ export function ground(x: number, z: number) {
   let h = base + detail * quiet;
   // Rock standing out: blocks with steep sides (mesas and buttes, or crags and tors), and in
   // patches the land stepped into benches, with cliffs between where the beds show.
-  const mw = lin(MESA, n, u, v) * quiet,
+  // (land in regions has shapes of its own: none of these, or halves of them stand where two regions meet)
+  const mw = shaper ? 0 : lin(MESA, n, u, v) * quiet,
     // Benches only on rugged ground (on gentle slopes they would be long, even stripes).
-    tw = lin(TERR, n, u, v) * quiet * smooth(0.1, 0.4, rough);
+    tw = shaper ? 0 : lin(TERR, n, u, v) * quiet * smooth(0.1, 0.4, rough);
   if (mw > 0.01) {
     const m = fbm(x / 1300, z / 1300, 91, 3),
       thr = 0.64 - 0.05 * mw;

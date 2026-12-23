@@ -122,7 +122,8 @@ function under(x: number, z: number, r: number) {
 /** How deep the water stands at a place (m; far under 0 where there is none: the land knows a level only where water lies). */
 const deep = (x: number, z: number) => {
   const h = ground(x, z);
-  return G.level - h;
+  // (no jetty by a lake of lava, nor in a film of water)
+  return G.lava || G.glass ? -9 : G.level - h;
 };
 /** Enough water by a place to put boats on, and a bank to put things by: points on the bank, each with the way out on to the water. */
 function shores(x: number, z: number, R: (k: number) => number): { x: number; z: number; dx: number; dz: number; level: number }[] {
@@ -173,11 +174,17 @@ const HOME: Partial<Record<number, string[]>> = {
     [ZONE.OCEANIC]: ["ruin", "standing", "standing", "cairn"], [ZONE.CONTINENTAL]: ["ruin", "ruin", "standing", "shrine"], [ZONE.BOREAL]: ["cairn", "shrine", "standing"], [ZONE.ALPINE]: ["cairn", "shrine", "cairn"], [ZONE.TUNDRA]: ["cairn", "cairn", "standing"],
     [ZONE.STEPPE]: ["standing", "shrine", "cairn"], [ZONE.MEDITERRANEAN]: ["ruin", "ruin", "shrine"], [ZONE.DESERT]: ["ruin", "cairn"], [ZONE.SAVANNA]: ["standing", "ruin", "cairn"], [ZONE.MONSOON]: ["shrine", "ruin"], [ZONE.RAINFOREST]: ["ruin", "shrine"], [ZONE.ICE]: ["cairn"], [ZONE.SALT_FLAT]: ["cairn"],
   };
+/** The regions' own (regions.ts): what people build is part of what one knows a country by. */
+const OWN_HOME: Record<string, string[]> = {
+    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["north", "log"],
+  },
+  homesOf = (biome: number) => OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1],
+  milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
 /** Whether a kind of site ("hamlet:ger") is at home in a country. */
 export function belongs(kind: string, biome: number) {
   const [k, of] = kind.split(":"),
     zone = BIOMES[biome]?.zone ?? -1;
-  return k === "skystone" || k === "boats" || !of || !!(k === "wayside" ? WAYSIDE : HOME)[zone]?.includes(of);
+  return k === "skystone" || k === "boats" || !of || !!(k === "wayside" ? WAYSIDE[zone] : homesOf(biome))?.includes(of);
 }
 /** Somewhere to put things: beside the way at a point of it. */
 function beside(way: [number, number][], u: number, off: number) {
@@ -321,7 +328,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     }
     if (!parts.length) return undefined;
   } else {
-    const l = HOME[zone] ?? [],
+    const l = homesOf(biome) ?? [],
       home = HOMES[of ?? l[Math.floor(R(3) * l.length * 0.999)] ?? ""];
     if (!home) return undefined;
     const [least, most] = home.n ?? [3, 7],
@@ -372,7 +379,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       style = of ?? Object.keys(HOMES).find((k) => HOMES[k] === home)!;
     // a windmill on the best rise near by, with nothing tall round it
     const mills = { cottage: [0, 2, 4, 3], town: [1, 5], mud: [1, 5] }[style];
-    if (kind === "hamlet" && mills && R(1200) < 0.55) {
+    if (kind === "hamlet" && mills && R(1200) < (milled(biome) ? 0.95 : 0.55)) {
       let best: [number, number, number, number] | undefined;
       for (let k = 0; k < 40; k++) {
         const p = beside(way, 0.1 + 0.8 * R(1210 + k), (R(1260 + k) < 0.5 ? -1 : 1) * (24 + 55 * R(1310 + k))),
