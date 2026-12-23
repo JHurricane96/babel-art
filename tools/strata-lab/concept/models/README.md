@@ -200,7 +200,7 @@ For `waterlily` and `lotus`, y 0 is the water's surface: do not sink them, and g
 The rest are sunk as the others are: 5 cm, and by the slope times half their width; `mosshummock` and `spinifex` have rims that
 go under the ground. Dry `tussock` and lavender (a shrub: `SHRUBS.lavender`) are the only ones that read as a colour from far off.
 
-### Painted grazing animals (`painted-beasts.ts`, `painted-beasts-far.ts`; built with `beast-kit.ts`)
+### Painted animals (`painted-beasts.ts`, `painted-beasts-far.ts`, `painted-beasts-great.ts`, `painted-waders.ts`; built with `beast-kit.ts`)
 
 Posed by their feet: a foot on the ground stays where it was put while the body goes over it, so an animal moved at its own
 pace does not skate. Every pose has the same points in the same order at one detail, so the graphics card can go between them.
@@ -216,6 +216,12 @@ pace does not skate. Every pose has the same points in the same order at one det
 | `caribou` | grey brown, pale neck and mane carried low, antlers up and over | 1.15 m | 1,360 / 3,140 / 6,150 | tundra, lichen woodland, bog; 15 to 100 |
 | `ibex` | thickset, dark legs and flank line, long ridged horns in one curve | 0.9 m | 1,180 / 2,730 / 4,980 | alpine meadow, scree, treeline; 4 to 15 |
 | `camel` | one hump, dark wool on hump, throat and shoulder | 1.85 m | 1,050 / 2,940 / 6,490 | dunes, gravel plain, dry wash, oasis; 3 to 12, strung out |
+| `elephant` | grey, dust on its back, ears that hang and flap, tusks; the trunk hangs, tears grass and brings it up | 3.1 m | 1,070 / 3,340 / 7,220 | savanna, floodplain, open woodland; 4 to 15, with young |
+| `giraffe` | brown patches in a pale net, short mane; `graze` is browsing with its nose at 4.7 m | 3 m, 5 at the horns | 1,490 / 3,840 / 8,350 | savanna, acacia woodland; 1 to 8, far apart, some beside a tree |
+| `bear` | dark brown, grizzled over hump and back, low headed | 1.15 m | 970 / 2,910 / 6,630 | conifer woods, river banks, tundra, alpine meadow; alone, or with one or two young |
+| `wolf` | grey, dark over the back, pale legs and cheeks, a brush; `graze` is following a scent | 0.8 m | 1,070 / 3,120 / 7,210 | woods, tundra, steppe; 3 to 8 in a file, far from the grazers |
+| `flamingo` | pale rose, black under the wing; `graze` sweeps its bill through the water | 1.35 m tall | 580 / 1,260 / 3,220 | shallow lakes, salt pans, lagoons; 20 to 300 |
+| `heron` | grey, pale neck, black crest; `graze` waits, and strikes once a round | 0.95 m tall | 650 / 1,380 / 3,360 | river banks, marsh, lake edge; alone, or a few well apart |
 
 `BEASTS.bison.pose(clip, u, detail)` gives `{ mesh, flow, short }`. `flow` has two numbers to a point, as `stage/beasts.ts` wants: how far
 along a tail or lock of hair it is (m), and a number of that lock's own. The clips are in `CLIPS`:
@@ -225,6 +231,9 @@ along a tail or lock of hair it is (m), and a number of that lock's own. The cli
 - `graze` (12, round): head down, tearing and swinging slowly from side to side, on the spot. A round is about 6 seconds.
 - `raise` (10, done once): from grazing at 0 to standing and looking at 1, in about a second. Hold it at 1 for a beast on watch; run it
   backward to go back to grazing. It starts where `graze` starts, so blend between those two at phase 0. To walk off, blend from its end.
+
+The elephant never gallops: its `run` is its walk, faster. The two birds stand on the bed of the water, at y 0, not on its surface: 5 to 20 cm of
+water suits both, and dry ground does too. `BEASTS.x.top` is how high the highest point is when it looks up.
 
 On the stage's herds: `beasts({ clips: Object.values(CLIPS), make: (c, u) => { const p = b.pose(NAMES[c], u, 1); return shape([p.mesh], [[...p.flow]]); }, front:
 b.front, rear: b.rear, middle: b.middle, head: b.head, tints, at })`. The colours are the animal's own, so `tints` should stay near white (0.86 to 1.1);
