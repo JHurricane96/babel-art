@@ -1,7 +1,7 @@
 // Painted trees, shrubs and rocks side by side, near, middle and far, drawn in Node (no browser): are they one thing?
 // It measures it too: triangles, how much of each outline the next shares, how much their colour differs.
 //
-// With no picture ("") and no names it checks them all; `trees`, `shrubs`, `rocks` and `ground` name all of each.
+// With no picture ("") and no names it checks them all; `trees`, `shrubs`, `rocks`, `ground` and `lands` name all of each.
 //
 //   npx tsx tools/strata-lab/concept/models/studio/sheet.ts OUT.png oak pine boulder-granite [--seeds=0,1,2,3,4,5] [--px=260] [--sun=215,32] [--far]
 //
@@ -11,6 +11,7 @@ import { writeFileSync } from "node:fs";
 import { GROWN, PAINTED } from "../painted-kinds";
 import { PAINT_BUDGET, loose, plan } from "../painted";
 import { GROUND, groundBudget } from "../painted-ground";
+import { LANDS, LANDS_GROWN, landBudget } from "../painted-lands";
 import { ROCKS, rockBudget } from "../painted-rocks";
 import { SHRUBS, shrubBudget } from "../painted-shrubs";
 import { bounds, clamp, type V3 } from "../mesh";
@@ -25,7 +26,7 @@ const args = process.argv.slice(2),
   SIZED = args.includes("--far"),
   [az, el] = opt("sun", "215,32").split(",").map((v) => (+v * Math.PI) / 180),
   SUN: V3 = [Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)],
-  ALL: Record<string, string[]> = { trees: Object.keys(PAINTED), rocks: Object.keys(ROCKS), shrubs: Object.keys(SHRUBS), ground: Object.keys(GROUND) },
+  ALL: Record<string, string[]> = { trees: Object.keys(PAINTED), rocks: Object.keys(ROCKS), shrubs: Object.keys(SHRUBS), ground: Object.keys(GROUND), lands: Object.keys(LANDS) },
   kinds = names.length ? names.flatMap((n) => ALL[n] ?? [n]) : Object.values(ALL).flat(),
   shot = (ms: MeshData[], w: number, h: number, ppm: number, turn: number) => drawn(ms, w, h, ppm, turn, SUN);
 
@@ -43,7 +44,7 @@ for (let y = 0; y < H; y++)
     for (let e = 0; e < 3; e++) img[(y * W + x) * 3 + e] = sky[e];
   }
 /** A 200 by 200 mask, each of its places spread by 4. */
-const grown = (m: Float32Array | Uint8Array): Uint8Array => {
+const spread = (m: Float32Array | Uint8Array): Uint8Array => {
   const go = (s: ArrayLike<number>, dx: number, dy: number) => {
     const o = new Uint8Array(40000);
     for (let i = 0; i < 40000; i++)
@@ -62,7 +63,7 @@ console.log("kind   seed   h     triangles far/mid/near      outline shared mid/
 kinds.forEach((name, ki) =>
   seeds.forEach((seed, si) => {
     const t0 = performance.now(),
-      made = [0, 1, 2].map((detail) => [(PAINTED[name] ?? SHRUBS[name] ?? ROCKS[name] ?? GROUND[name])(seed, { detail })].flat() as MeshData[]),
+      made = [0, 1, 2].map((detail) => [(PAINTED[name] ?? SHRUBS[name] ?? ROCKS[name] ?? GROUND[name] ?? LANDS[name])(seed, { detail })].flat() as MeshData[]),
       ms = performance.now() - t0,
       tris = made.map((m) => m.reduce((s, d) => s + d.indices!.length / 3, 0)),
       [lo, hi] = bounds(made[2]),
@@ -79,7 +80,7 @@ kinds.forEach((name, ki) =>
         // how much of each lies within a hand of the other (a fiftieth of the picture)
         let ok = 0,
           all = 0;
-        const near = [on[a], on[b]].map(grown);
+        const near = [on[a], on[b]].map(spread);
         for (let i = 0; i < on[0].length; i++) (all += on[a][i] + on[b][i]), (ok += (on[a][i] & near[1][i]) + (on[b][i] & near[0][i]));
         iou[j] += ok / all / 4;
       }
@@ -90,8 +91,9 @@ kinds.forEach((name, ki) =>
         mean[j] += srgb(v / n) / 4;
       });
     }
-    const most = GROUND[name] ? groundBudget(name) : ROCKS[name] ? [0, 1, 2].map((d) => rockBudget(name.split("-")[0], d)) : SHRUBS[name] ? shrubBudget(name) : PAINT_BUDGET,
-      floats = GROWN[name] ? loose(plan(...GROWN[name], seed)).length : 0,
+    const most = LANDS[name] ? landBudget(name) : GROUND[name] ? groundBudget(name) : ROCKS[name] ? [0, 1, 2].map((d) => rockBudget(name.split("-")[0], d)) : SHRUBS[name] ? shrubBudget(name) : PAINT_BUDGET,
+      grown = GROWN[name] ?? LANDS_GROWN[name],
+      floats = grown ? loose(plan(...grown, seed)).length : 0,
       faults = [...tris.map((t, j) => (t > most[j] ? `over ${most[j]}` : "")), iou[0] < 0.95 ? "near and middle differ" : "", iou[1] < 0.88 ? "middle and far differ" : "", !(Math.max(...mean) - Math.min(...mean) <= 0.07) ? "tones differ" : "", Math.abs(fill[0] / fill[2] - 1) > 0.2 || Math.abs(fill[1] / fill[2] - 1) > 0.13 ? "one is thinner" : "", floats ? `${floats} masses float` : ""].filter(Boolean);
     bad += faults.length;
     console.log(`${name.padEnd(8)} ${seed}  ${hi[1].toFixed(1).padStart(5)}   ${tris.map((t) => String(t).padStart(5)).join(" ")}        ${iou.map((v) => v.toFixed(2)).join("   ")}      ${mean.map((v) => v.toFixed(3)).join(" ")}   ${(fill[0] / fill[2]).toFixed(2)} ${(fill[1] / fill[2]).toFixed(2)}   ${ms.toFixed(0)}  ${faults.join("; ")}`);

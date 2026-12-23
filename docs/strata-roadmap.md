@@ -70,8 +70,10 @@ what moves, like watercolour and a little surreal, and chose: what runs is pulle
 stage 1 (2026-12-22). It is up, and so is half of stage 2: the page now walks the day's way without a loading stop. The artist has
 turned from sprites to 3D models ([models](../tools/strata-lab/concept/models/README.md)): 22 kinds of tree, 28 of shrub, the rocks
 (the owner: "plants and rocks seem fine"), flowers, reeds and dead wood are on the page. Ten grazing animals walk, run, graze and look
-up; the owner has passed bison, gazelle, wildebeest and zebra ("look fine"), and pronghorn, red deer, caribou, ibex and camel wait on
-the owner's eye. Herds that put them on the page are being made. Concept art has a session of its own since 2026-12-22
+up; the owner has passed bison, gazelle, wildebeest and zebra ("look fine"), and judges pronghorn, red deer, caribou, ibex and camel on
+the test page, where herds put them. Next (the owner, 2026-12-23: "more diversity" between biomes, "looking visually different too") the artist
+makes what stands in one country and no other, in four batches: dry (cacti, hoodoos, arches, termite mounds: made), hot and wet (bamboo, mangrove, kapok, heliconia: made), cold,
+and dwellings and wayside things. Concept art has a session of its own since 2026-12-22
 ([its brief](../tools/strata-lab/concept/HANDOVER.md)). The [render machine](../tools/render-machine/README.md)
 has one too since 2026-12-23: a card that is there when it is wanted is what testing waits for. Sprite work is parked,
 and most of the engine items below go away with the sprites; the ones about the land and the camera carry over.
