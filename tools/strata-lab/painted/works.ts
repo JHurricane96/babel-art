@@ -10,7 +10,7 @@ import { SKY, lit } from "./air";
 /** How brightly windows glow, by the hour. */
 export const LAMP = { value: 0.3 };
 const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; uniform float hangs, lamp; uniform vec3 eyeAt; varying vec2 vFade; varying float vGlow;
-    vec3 blown(vec3 q, float t) { return more.x * more.y * 0.07 * (0.35 + gust) * vec3(sin(t * 2.6 + q.x * 0.9 + q.y), 0.5 * sin(t * 3.1 + q.z), sin(t * 2.2 + q.z * 0.8 + q.y)) + vec3(0.0, hangs * (0.55 * sin(t * 0.21 + siteAt.x * 0.01) + 0.2 * sin(t * 0.37)), 0.0); }`,
+    vec3 blown(vec3 q, float t) { if (more.x < 0.5 && more.y > 0.5) { vec2 w = q.xz + siteAt.xz; return vec3(0.0, 0.07 * sin(t * 1.1 + w.x * 0.22 + w.y * 0.1) + 0.05 * sin(t * 1.7 + w.y * 0.3), 0.0); } return more.x * more.y * 0.07 * (0.35 + gust) * vec3(sin(t * 2.6 + q.x * 0.9 + q.y), 0.5 * sin(t * 3.1 + q.z), sin(t * 2.2 + q.z * 0.8 + q.y)) + vec3(0.0, hangs * (0.55 * sin(t * 0.21 + siteAt.x * 0.01) + 0.2 * sin(t * 0.37)), 0.0); }`,
   POSE = `{ float d = distance(siteAt.xz, eyeAt.xz); vFade = vec2(shown.x * smoothstep(shown.y - 20.0, shown.y, d + 0.01), shown.z > 0.0 ? smoothstep(shown.z - 20.0, shown.z, d) : 0.0); vGlow = more.w; }
     n = normal; a = position + siteAt; p = a + blown(position, T);`;
 /** Windows and lanterns give light of their own. */
@@ -21,7 +21,7 @@ function glowing<M extends THREE.Material>(m: M): M {
     was.call(m, sh, r);
     const at = "#include <emissivemap_fragment>";
     if (!sh.fragmentShader.includes(at)) throw new Error("three's emissive light is put in another way now");
-    sh.fragmentShader = `varying float vGlow; uniform float lamp;\n${sh.fragmentShader.replace("void main() {", GRAIN).replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * vec3(3.4, 1.9, 0.75);`)}`;
+    sh.fragmentShader = `varying float vGlow; uniform float lamp;\n${sh.fragmentShader.replace("void main() {", GRAIN).replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * vec3(3.4, 1.9, 0.75); if (vGlow > 0.5) diffuseColor.rgb *= 0.25 + min(0.75, lamp);`)}`;
   };
   return m;
 }
@@ -57,6 +57,10 @@ export class Works {
   all: Work[] = [];
   on = true;
   private next = 0;
+  /** How far along the way streams have been looked for. */
+  private looked = 0;
+  /** What is under the way there: whether it is water. */
+  wet?: (x: number, z: number) => boolean;
   private busy = false;
   private trip = 0;
   /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
@@ -80,6 +84,7 @@ export class Works {
     for (const w of this.all) this.drop(w);
     this.all = [];
     this.next = 0;
+    this.looked = 0;
     this.smoke.from([]);
   }
   private drop(w: Work) {
@@ -125,6 +130,20 @@ export class Works {
         this.next = s + (got ? 520 + 700 * hash2(seed, 2, 827) : 130);
       });
     }
+    // streams that the way goes over: a bridge, while they are still some way off (or at once where we have been put by one)
+    if (this.wet && w.long > 60) {
+      this.looked = Math.max(this.looked, w.along - 30);
+      const to = Math.min(w.long - 50, w.along + 620);
+      for (let n = 0; n < 60 && this.looked < to; n++, this.looked += 2) {
+        const a = this.looked,
+          at = (s: number) => this.wet!(...w.at(s));
+        if (!at(a) || at(a - 2)) continue;
+        let b = a;
+        while (b < a + 48 && at(b)) b += 2;
+        this.looked = b;
+        if (b - a > 2 && b < a + 48) void this.add([w.at(Math.max(0, a - 2.6)), w.at(b + 1)], (a + b) / 2, Math.floor(a) + 7, w.now, Math.abs(a - w.along) > 120, origin, "bridge");
+      }
+    }
     for (const q of this.all.slice()) {
       const d = Math.hypot(q.site.x - w.x, q.site.z - w.z);
       if (d > 2600 || (q.s < w.along - 700 && d > 700)) {
@@ -165,7 +184,7 @@ class Smoke {
           void main() { float life = 11.0, i = fire.w; who = fract(i * 0.6180339); age = fract(windT / life + i / ${PUFFS.toFixed(1)}); float t = age * life; q = position.xy;
             vec3 c = fire.xyz + vec3(blow.x, 0.0, blow.y) * (0.5 + 2.4 * gust) * t * (0.35 + 0.65 * smoothstep(0.0, 5.0, t)) + vec3(0.0, 1.15 * t * (1.0 - 0.035 * t), 0.0) + 0.35 * age * vec3(sin(t * 0.9 + who * 20.0), 0.6 * sin(t * 1.3 + who * 9.0), cos(t * 0.8 + who * 14.0));
             float r = 0.22 + 0.24 * t * (0.8 + 0.4 * who); vec4 p = viewMatrix * vec4(c, 1.0); p.xy += position.xy * r; gl_Position = projectionMatrix * p; }`,
-        fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, who; void main() { float d = length(q); float a = smoothstep(1.0, 0.15, d) * 0.34 * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.5); if (a < 0.004) discard; gl_FragColor = vec4(mix(low, top, 0.35) * (0.75 + 0.25 * q.y) + sc * 0.03, a); }`,
+        fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, who; void main() { float d = length(q); float a = smoothstep(1.0, 0.1, d) * 0.6 * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.5); if (a < 0.004) discard; gl_FragColor = vec4(mix(low, top, 0.55) * (0.5 + 0.16 * q.y) + sc * 0.012, a); }`,
       }),
     );
     this.mesh.frustumCulled = false;

@@ -121,6 +121,7 @@ const wood = new Wood(light.casters),
   gusts = new Gusts();
 herds.on = !without("herds");
 works.on = !without("works");
+works.wet = (x, z) => grids.kind(x, z) === 255 && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
@@ -259,7 +260,7 @@ function shine() {
   // (a held light stands where it suits the place it was held at)
   light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
   // (lamps are lit toward evening, and when a storm makes it dark)
-  LAMP.value = 0.12 + 1.5 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
+  LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
   light.open(opened);
 }
 let held = { az: 0, el: 20 };

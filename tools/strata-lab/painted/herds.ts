@@ -14,7 +14,8 @@ const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.
 const large = (kind: string) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
 type Group = [string, number, number][];
-const DEER: Group = [["stag", 1, 1], ["hind", 5, 9]],
+const HERONS: Group = [["heron", 1, 3]],
+  DEER: Group = [["stag", 1, 1], ["hind", 5, 9]],
   BY: Record<string, Group[]> = {
     caribou: [[["caribou", 14, 30]], [["caribou", 14, 30]], [["fox", 1, 1]], [["hare", 2, 5]]],
     deer: [DEER, DEER, [["stag", 2, 3]], [["boar", 1, 2], ["piglet", 3, 6]], [["fox", 1, 1]], [["hare", 2, 5]]],
@@ -94,6 +95,20 @@ class Wayfarer implements Company {
     [this.home.x, this.home.z] = this.at(this.s);
   }
 }
+/** People who stand and look out over the land; now and then one looks up. */
+class Watcher implements Company {
+  animals: Company["animals"];
+  constructor(public home: { x: number; z: number }, face: number, size: number, who: number) {
+    const dx = Math.sin(face),
+      dz = Math.cos(face);
+    this.animals = [{ size, end: home, at: (t) => {
+      const k = Math.sin(t * 0.13 + who * 40) + 0.6 * Math.sin(t * 0.071 + who * 90),
+        up = Math.min(1, Math.max(0, (k - 0.35) * 2.2));
+      return { x: home.x, z: home.z, dx, dz, v: 0, clip: 2, u: t / 9 + who, to: up > 0 ? [3, 1, up * up * (3 - 2 * up)] : undefined };
+    } }];
+  }
+  live() {}
+}
 interface Stand {
   /** Which place along the way it belongs to (-1: before us as we came). */
   site: number;
@@ -131,6 +146,17 @@ export class Herds {
       sx = height(x + 2, z) - height(x - 2, z),
       sz = height(x, z + 2) - height(x, z - 2);
     return sx * sx + sz * sz < 3.4 && h > 0.5 && !crowns(x, z, 2.2);
+  };
+  /** Where a wader stands: dry, with water within a few steps. */
+  private shore = (x: number, z: number) => {
+    const { kind, height } = this.g;
+    if (kind(x, z) === 255) return false;
+    for (let k = 0; k < 8; k++) {
+      const a = x + Math.cos(k * 0.785) * 2.8,
+        b = z + Math.sin(k * 0.785) * 2.8;
+      if (kind(a, b) === 255 && Math.abs(height(a, b) - height(x, z)) < 1.2) return true;
+    }
+    return false;
   };
   /** Have a kind made ready. */
   want(kind: string): Cast | undefined {
@@ -198,7 +224,7 @@ export class Herds {
     const see = from.filter(([a, b]) => this.seen(a, b, x, z)).length / from.length;
     return see < 0.5 ? 0 : (ok / 9) * (0.4 + 0.6 * see);
   }
-  private put(groups: Group, x: number, z: number, s: number, site: number, now: number, soft: boolean, seed: number) {
+  private put(groups: Group, x: number, z: number, s: number, site: number, now: number, soft: boolean, seed: number, free = this.free) {
     let k = 0;
     for (const [kind, least, most] of groups) {
       const cast = this.want(kind),
@@ -211,8 +237,8 @@ export class Herds {
         a = R(2) * 6.283,
         // (the second kind stands beside the first, some among them)
         off = k ? apart * 3.2 : 0,
-        herd = new Herd(seed * 7 + k, n, cast.of.gaits, size, x + Math.cos(a) * off, z + Math.sin(a) * off, { free: this.free }, now, apart);
-      if (herd.animals.length < Math.min(3, least)) continue;
+        herd = new Herd(seed * 7 + k, n, cast.of.gaits, size, x + Math.cos(a) * off, z + Math.sin(a) * off, { free }, now, apart);
+      if (herd.animals.length < Math.min(3, least) || !herd.animals.length) continue;
       band.take(cast);
       this.all.push({ site, s, herd, band, kind, who: herd.animals.map((_, i) => hash2(seed, i, 919)), since: now, next: now + 20 + 50 * R(3), soft });
       k++;
@@ -274,6 +300,44 @@ export class Herds {
         if (g && best) this.put(g, best[0], best[1], w.along, -1, now, false, Math.floor(w.x) % 9001);
       }
     }
+    if (!this.done.has(-2)) {
+      // and as often as not a party on the ground before us, looking out
+      const n = 3 + (hash2(Math.floor(w.x), 9, 73) < 0.5 ? 1 : 0),
+        first = Math.floor(6 * hash2(Math.floor(w.x), 8, 73)),
+        who = Array.from({ length: n }, (_, i) => PEOPLE[(first + i) % PEOPLE.length]);
+      if (hash2(Math.floor(w.x), Math.floor(w.z), 73) > 0.62) this.done.add(-2);
+      else if (who.map((k) => this.want(k)).every(Boolean)) {
+        this.done.add(-2);
+        const here = this.g.height(w.x, w.z);
+        let best: [number, number, number] | undefined,
+          most = 0.2;
+        for (let i = 0; i < 70; i++) {
+          const side = hash2(i, 3, 73) < 0.5 ? -1 : 1,
+            a = w.yaw + side * w.half * (0.35 + 0.4 * hash2(i, 5, 73)),
+            d = 12 + 15 * hash2(i, 6, 73),
+            x = w.x + Math.sin(a) * d,
+            z = w.z + Math.cos(a) * d,
+            // (on ground that stands up from what lies behind it, so that they are seen against the view)
+            up = this.g.height(x, z),
+            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
+          if (v > most) (most = v), (best = [x, z, side]);
+        }
+        if (best)
+          who.forEach((kind, i) => {
+            const band = this.free1();
+            if (!band) return;
+            band.take(this.want(kind)!);
+            const q = (k: number) => hash2(first * 7 + i, k, 751),
+              // (two and two, loosely, across the way they look)
+              u = (i - (n - 1) / 2) * 1.35 + 0.5 * (q(1) - 0.5),
+              v = 1.1 * (q(2) - 0.5),
+              c = Math.cos(w.yaw),
+              s = Math.sin(w.yaw),
+              home = { x: best![0] + c * u + s * v, z: best![1] - s * u + c * v };
+            this.all.push({ site: -2, s: w.along, herd: new Watcher(home, w.yaw + 0.5 * (q(3) - 0.5) - 0.12 * best![2], large(kind) * (0.93 + 0.14 * q(4)), q(5)), band, kind, who: [q(6)], since: now, next: Infinity, soft: false });
+          });
+      }
+    }
     if (w.long > 60) {
       // along the way: the next place that has not been thought about
       const last = Math.floor((w.along + AHEAD) / EVERY);
@@ -285,8 +349,18 @@ export class Herds {
         const [px, pz] = w.at(s0),
           biome = this.g.kind(px, pz),
           g = R(1) < 0.72 ? pick(biome, R(2)) : undefined;
-        if (g && !ready(g)) break; // (its kinds are being made)
+        // (is there water beside the way? Then herons, whatever else there is)
+        let bank: [number, number, number] | undefined;
+        for (let k = 0; k < 26 && !bank; k++) {
+          const s = Math.max(w.along + 40, s0 + (R(130 + k) - 0.5) * EVERY),
+            [x0, z0] = w.at(s),
+            a = 6.283 * R(160 + k),
+            d = 12 + 50 * R(190 + k);
+          if (this.shore(x0 + Math.cos(a) * d, z0 + Math.sin(a) * d)) bank = [x0 + Math.cos(a) * d, z0 + Math.sin(a) * d, s];
+        }
+        if ((g && !ready(g)) || (bank && !ready(HERONS))) break; // (its kinds are being made)
         this.done.add(i);
+        if (bank) this.put(HERONS, bank[0], bank[1], bank[2], i, now, Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, this.shore);
         if (!g) continue;
         let best: [number, number, number] | undefined,
           most = 0;

@@ -15,7 +15,7 @@
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail)
 //   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
-//   book    the whole day on one sheet: --n=24 places evenly along the way, each at its own hour (or --weather=noon for all), named
+//   book    the whole day on one sheet: --n=24 places evenly along the way (or --at=km,km), each at its own hour (or --weather=noon for all), named
 //   sites   a hamlet, a lone house and floating rocks stood before us at places along the way (--at=km,...; --kinds=hamlet,lone,skystone), on one sheet
 //   herds   herds as they stand and as they run, at places along the way (--at=km,km...), on one sheet; and what all that costs the processor
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
@@ -184,8 +184,9 @@ try {
           // (trees and low things are chosen in different frames)
           for (let k = 0; k < 3; k++) P.draw(0);
           P.wood().held = P.low().held = true;
-          const from = P.where().along;
-          while (P.where().along < from + 7.5) P.step(1 / 30), P.pose(1 / 30);
+          // (as long as the page would go by one choice: some 7 m, or till the view has turned by a tenth)
+          const from = P.where().along, yaw = P.eye.yaw;
+          while (P.where().along < from + 7.5 && Math.abs(Math.atan2(Math.sin(P.eye.yaw - yaw), Math.cos(P.eye.yaw - yaw))) < 0.1) P.step(1 / 30), P.pose(1 / 30);
           for (let k = 0; k < 4; k++) P.draw(0);
           const a = shot().slice(), d0 = P.wood().drawn.slice(), was = c.toDataURL(), W0 = [P.wood(), P.low()], L0 = W0.map(lists);
           P.wood().held = P.low().held = false;
@@ -347,13 +348,15 @@ try {
     console.log("storm", since());
   }
   if (what.includes("book")) {
-    const n = Number(opt("n", 24)), cols = Number(opt("cols", 4)), png = await page.evaluate(async ([n, cols, weather, title]) => {
+    const at0 = opt("at", "").split(",").filter(Boolean).map(Number), n = at0.length || Number(opt("n", 24)), cols = Number(opt("cols", 4)), png = await page.evaluate(async ([n, cols, weather, at0]) => {
       const P = painted, c = document.getElementById("view"), w = Math.round(c.width / 1), h = Math.round(c.height / 1), s = document.createElement("canvas"), g = s.getContext("2d"), long = P.long(), rest = () => new Promise((f) => setTimeout(f, 4));
       s.width = cols * w; s.height = Math.ceil(n / cols) * h;
       if (weather) P.set({ weather });
       for (let i = 0; i < n; i++) {
-        const at = Math.min(long - 50, (long * (i + 0.3)) / n), b = await P.stand(at);
+        const at = at0.length ? at0[i] * 1000 : Math.min(long - 50, (long * (i + 0.3)) / n), b = await P.stand(at);
         for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
+        // (animals, people and houses come as the page runs)
+        for (let k = 0; k < 160; k++) { P.step(1 / 30); if (k % 4 === 0 || P.busy()) await rest(); }
         P.set({ time: 20 + i });
         for (let k = 0; k < 4; k++) P.draw(1 / 30);
         const x = (i % cols) * w, y = Math.floor(i / cols) * h;
@@ -362,7 +365,7 @@ try {
         const t = `${(at / 1000).toFixed(1)} km  ${b.biome}`; g.fillRect(x, y, g.measureText(t).width + 14, h / 11); g.fillStyle = "#fff"; g.fillText(t, x + 7, y + h / 14);
       }
       return s.toDataURL("image/jpeg", 0.88);
-    }, [n, cols, opt("weather", ""), ""]);
+    }, [n, cols, opt("weather", ""), at0]);
     writeFileSync(opt("out", "book.jpg"), Buffer.from(png.split(",")[1], "base64"));
     console.log("book", since());
   }

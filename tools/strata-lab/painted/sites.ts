@@ -36,6 +36,8 @@ export interface Site {
   floats: boolean;
 }
 interface Part {
+  /** Afloat: it rides on the water. */
+  afloat?: boolean;
   model: string;
   seed: number;
   params: Params;
@@ -73,7 +75,7 @@ function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: numbe
       o.pos[j * 3 + 2] = -(p.z - oz) + e * (x * s + z * c);
       o.nor[j * 4] = Math.round(127 * (a * c - d * s)), (o.nor[j * 4 + 1] = Math.round(127 * b)), (o.nor[j * 4 + 2] = Math.round(127 * (a * s + d * c)));
       for (let q = 0; q < 3; q++) o.col[j * 3 + q] = Math.round(65535 * Math.min(1, srgb(Math.max(0, m.colors[i * 3 + q]))));
-      o.more.set([leaf, Math.round(255 * Math.min(1, m.wind?.[i] ?? 0)), Math.round(255 * Math.min(1, m.open?.[i] ?? 1)), glow], j * 4);
+      o.more.set(p.afloat ? [0, 255, Math.round(255 * Math.min(1, m.open?.[i] ?? 1)), glow] : [leaf, leaf ? Math.round(255 * Math.min(1, m.wind?.[i] ?? 0)) : 0, Math.round(255 * Math.min(1, m.open?.[i] ?? 1)), glow], j * 4);
     }
     const I = m.indices;
     if (I) for (let i = 0; i < I.length; i++) o.idx[t + i] = I[i] + v;
@@ -96,8 +98,40 @@ function under(x: number, z: number, r: number) {
   }
   return { lo, hi, dry };
 }
+/** How deep the water stands at a place (m; far under 0 where there is none: the land knows a level only where water lies). */
+const deep = (x: number, z: number) => {
+  const h = ground(x, z);
+  return G.level - h;
+};
+/** Enough water by a place to put boats on, and a bank to put things by: points on the bank, each with the way out on to the water. */
+function shores(x: number, z: number, R: (k: number) => number): { x: number; z: number; dx: number; dz: number; level: number }[] {
+  const out: { x: number; z: number; dx: number; dz: number; level: number }[] = [];
+  for (let k = 0; k < 160 && out.length < 6; k++) {
+    const a = 6.283 * R(1300 + k),
+      d = 14 + 150 * R(1400 + k),
+      px = x + Math.cos(a) * d,
+      pz = z + Math.sin(a) * d;
+    if (deep(px, pz) > 0) continue;
+    const h = ground(px, pz);
+    for (let j = 0; j < 8; j++) {
+      const dx = Math.cos(j * 0.785),
+        dz = Math.sin(j * 0.785);
+      // (water from three metres on, deep enough for a keel, and wide)
+      if (deep(px + dx * 4, pz + dz * 4) > 0.15 && deep(px + dx * 11, pz + dz * 11) > 0.7 && deep(px + dx * 24, pz + dz * 24) > 0.7) {
+        const level = ground(px + dx * 11, pz + dz * 11) + deep(px + dx * 11, pz + dz * 11);
+        if (h - level > 2.2) break; // (too high a bank)
+        // (up to its very edge)
+        let e = 0;
+        while (e < 4 && deep(px + dx * e, pz + dz * e) < 0) e += 0.25;
+        out.push({ x: px + dx * e, z: pz + dz * e, dx, dz, level });
+        break;
+      }
+    }
+  }
+  return out;
+}
 /** What people build in a country: the model, its shape, how large its foot is. */
-type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number };
+type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number; /** They stand wall to wall, each so wide (m). */ row?: number };
 const HOMES: Record<string, Home> = {
   cottage: { model: "house", params: [{ shape: "cottage" }, { shape: "cottage", roof: "thatch" }, { shape: "inn" }, { shape: "cottage" }], r: 4.4, steep: 1.7, along: 13, extras: ["washing", "handcart", "crates", "barrel", "pots"] },
   north: { model: "house", params: [{ shape: "cottage", roof: "shingle" }, { shape: "netloft", roof: "shingle" }, { shape: "cottage", roof: "slate" }], r: 4.2, steep: 1.7, along: 13, extras: ["crates", "barrel", "washing"] },
@@ -106,7 +140,7 @@ const HOMES: Record<string, Home> = {
   hide: { model: "hidetent", params: [{}], r: 3.8, steep: 1.1, along: 13, extras: ["crates"], n: [2, 5], top: 4.6 },
   log: { model: "logcabin", params: [{}], r: 4.6, steep: 1.3, along: 15, extras: ["barrel", "crates", "handcart"], n: [1, 4] },
   stilt: { model: "house", params: [{ shape: "stilt", roof: "thatch" }, { shape: "stilt", roof: "shingle" }], r: 3.8, steep: 2.4, along: 12, extras: ["creels", "washing", "netrack", "pots"] },
-  town: { model: "townhouse", params: [{}], r: 3.4, steep: 2.6, along: 8.6, extras: ["pots", "handcart", "stall", "crates"] },
+  town: { model: "townhouse", params: [{}], r: 3.4, steep: 2.6, along: 8.6, extras: ["pots", "handcart", "stall", "crates", "pots"], row: 5.2 },
 };
 /** By climate, and which of them when there is a choice. */
 const HOME: Partial<Record<number, string[]>> = {
@@ -141,6 +175,12 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
     smoke: [number, number, number][] = [],
     free = (x: number, z: number, r: number) => taken.every(([a, b, c]) => Math.hypot(a - x, b - z) > r + c);
   // (a floating rock is a wonder: two or three a day. It finds room anywhere, the others do not, so it is drawn far more often than its share of the tries)
+  // ("hamlet:ger": one of that kind, wherever it is, to look at it)
+  let of: string | undefined;
+  if (kind) [kind, of] = kind.split(":");
+  // (by the water boats come before anything else)
+  const banks = kind === undefined || kind === "boats" ? shores(mx, mz, R) : [];
+  if (kind === undefined && banks.length >= 2 && R(4) < 0.9) kind = "boats";
   kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
   if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
@@ -150,10 +190,66 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
         a = 6.283 * R(60 + i);
       parts.push({ model: "skystone", seed: seed + i, params: { size, trees: R(70 + i) < 0.85 ? 1 : 0 }, x: p.x, y: Math.max(ground(p.x, p.z), ground(mx, mz)) + size * 1.5 + 12 + 18 * R(50 + i), z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: i ? 1 : 2 });
     }
+  } else if (kind === "boats") {
+    if (!banks.length) return undefined;
+    const put = (p: Part, r: number) => (parts.push(p), taken.push([p.x, p.z, r])),
+      cold = zone === ZONE.TUNDRA || zone === ZONE.ICE;
+    banks.slice(0, 1 + Math.floor(2.5 * R(5))).forEach((b, i) => {
+      if (taken.some(([a, c]) => Math.hypot(a - b.x, c - b.z) < 14)) return;
+      const level = b.level,
+        q = (k: number) => R(1500 + 40 * i + k),
+        jetty = i === 0 && q(0) < 0.75;
+      // a jetty out from the bank, and a boat or two beside it; or a boat drawn up
+      if (jetty) put({ model: "jetty", seed: 1 + Math.floor(900 * q(1)), params: {}, x: b.x - b.dx * 0.6, y: level - 1.55, z: b.z - b.dz * 0.6, fx: b.dx, fz: b.dz }, 3);
+      for (let k = 0; k < (jetty ? 1 + Math.floor(1.9 * q(2)) : 1); k++) {
+        const side = k ? -1 : 1,
+          far = jetty ? 5.5 + 1.5 * q(3 + k) : 4 + 2 * q(3 + k),
+          x = b.x + b.dx * far + b.dz * side * (jetty ? 2.1 : 0.5),
+          z = b.z + b.dz * far - b.dx * side * (jetty ? 2.1 : 0.5),
+          a = Math.atan2(b.dz, b.dx) + 0.3 * (q(6 + k) - 0.5) + (q(8 + k) < 0.5 ? 3.14 : 0);
+        put({ model: "boat", seed: 1 + Math.floor(900 * q(10 + k)), params: { kind: zone === ZONE.RAINFOREST || zone === ZONE.MONSOON ? "punt" : "skiff" }, x, y: level - 0.2, z, fx: Math.cos(a), fz: Math.sin(a), afloat: true }, 2.5);
+      }
+      // on the bank: one keel up, creels, nets
+      for (const [what, r, params] of [["boat", 2.4, { kind: "skiff", turned: 1 }], ["creels", 1, {}], ["netrack", 2.8, {}], ["barrel", 0.8, {}]] as [string, number, Params][]) {
+        if (q(20 + r) > (cold ? 0.3 : 0.62)) continue;
+        const u = (q(21 + r) - 0.5) * 13,
+          x = b.x - b.dx * (r + 1.6 + 2 * q(22 + r)) + b.dz * u,
+          z = b.z - b.dz * (r + 1.6 + 2 * q(22 + r)) - b.dx * u,
+          g = under(x, z, r);
+        if (!g.dry || g.hi - g.lo > 0.6 * r + 0.3 || !free(x, z, r) || !clearOfWay(way, x, z, r + 1.2)) continue;
+        const a = 6.283 * q(23 + r);
+        put({ model: what, seed: 1 + Math.floor(900 * q(24 + r)), params, x, y: (g.lo + g.hi) / 2, z, fx: Math.cos(a), fz: Math.sin(a) }, r);
+      }
+    });
+    // and out on the water one under sail, where there is room
+    for (let k = 0; k < 60; k++) {
+      const a = 6.283 * R(1700 + k),
+        d = 60 + 200 * R(1800 + k),
+        x = mx + Math.cos(a) * d,
+        z = mz + Math.sin(a) * d;
+      if (![0, 1, 2, 3, 4, 5, 6, 7].every((j) => deep(x + 16 * Math.cos(j * 0.785), z + 16 * Math.sin(j * 0.785)) > 0.8)) continue;
+      const level = ground(x, z) + deep(x, z),
+        b = 6.283 * R(6);
+      put({ model: "boat", seed: 1 + Math.floor(900 * R(7)), params: { kind: "lugger", sail: "set" }, x, y: level - 0.6, z, fx: Math.cos(b), fz: Math.sin(b), afloat: true }, 5);
+      break;
+    }
+    if (!parts.length) return undefined;
+  } else if (kind === "bridge") {
+    // over a stream: `way` is its two banks. Planks on logs, as many lengths as it takes, end to end
+    const [[ax, az], [bx, bz]] = way,
+      l = Math.hypot(bx - ax, bz - az),
+      n = Math.max(1, Math.ceil(l / 13)),
+      ya = ground(ax, az),
+      yb = ground(bx, bz),
+      deck = Math.max(ya, yb, ground(mx, mz) + deep(mx, mz) + 0.55) + 0.1;
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n;
+      parts.push({ model: "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
+    }
   } else if (kind === "wayside") {
     const l = WAYSIDE[zone];
-    if (!l) return undefined;
-    const what = l[Math.floor(R(1) * l.length * 0.999)],
+    if (!l && !of) return undefined;
+    const what = of ?? l![Math.floor(R(1) * l!.length * 0.999)],
       r = { ruin: 4, standing: 2.6, shrine: 1.4, cairn: 1.4 }[what]!;
     for (let k = 0; k < 40 && !parts.length; k++) {
       const side = R(100 + k) < 0.5 ? -1 : 1,
@@ -167,7 +263,7 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
     if (!parts.length) return undefined;
   } else {
     const l = HOME[zone] ?? [],
-      home = HOMES[l[Math.floor(R(3) * l.length * 0.999)] ?? ""];
+      home = HOMES[of ?? l[Math.floor(R(3) * l.length * 0.999)] ?? ""];
     if (!home) return undefined;
     const [least, most] = home.n ?? [3, 7],
       n = kind === "lone" ? 1 : Math.max(2, least) + Math.floor((most - Math.max(2, least) + 0.99) * R(1)),
@@ -179,7 +275,28 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
           for (const [a, b, c] of flues(p.seed, p.params)) smoke.push([p.x + a * p.fx - c * p.fz, p.y + b, p.z + a * p.fz + c * p.fx]);
       };
     let homes = 0;
-    for (let k = 0; k < n * 14 && homes < n; k++) {
+    if (home.row) {
+      // a street's side, or two that face each other over the way: wall to wall, stepping with the ground
+      const w = home.row,
+        long = kind === "lone" ? 2 : 3 + Math.floor(3 * R(1));
+      for (const side of R(5) < 0.55 && kind !== "lone" ? [side0, -side0] : [side0])
+        for (let k = 0; k < 24; k++) {
+          const p = beside(way, 0.3 + 0.4 * R(100 + k + 50 * side), side * (6.4 + 9 * R(140 + k + 50 * side))),
+            spots = Array.from({ length: long }, (_, i) => ({ x: p.x + p.dx * (i - (long - 1) / 2) * w, z: p.z + p.dz * (i - (long - 1) / 2) * w })),
+            // (the model's front wall stands at its origin, the house goes back from there)
+            back = spots.map((q) => ({ x: q.x + p.dz * side * 3, z: q.z - p.dx * side * 3 })),
+            g = back.map((q) => under(q.x, q.z, 3.4));
+          if (!g.every((q) => q.dry && q.hi - q.lo < home.steep) || !back.every((q) => free(q.x, q.z, 3) && clearOfWay(way, q.x, q.z, 6)) || !spots.every((q) => clearOfWay(way, q.x, q.z, 4))) continue;
+          if (g.some((q, i) => i > 0 && Math.abs(q.lo - g[i - 1].lo) > 1.6)) continue;
+          spots.forEach((q, i) => {
+            put({ model: home.model, seed: 1 + Math.floor(9000 * R(700 + k + 60 * i + 7 * side)), params: { lit: 0.5, wide: w }, x: q.x, y: ground(q.x, q.z) + 0.05, z: q.z, fx: -p.dz * side, fz: p.dx * side, fine: 1 }, 3);
+            taken[taken.length - 1] = [back[i].x, back[i].z, 3.4];
+            homes++;
+          });
+          break;
+        }
+    }
+    for (let k = 0; k < n * 14 && homes < n && !home.row; k++) {
       const side = kind === "lone" ? side0 : R(100 + k) < 0.68 ? side0 : -side0,
         p = beside(way, 0.5 + ((homes % 2 ? 1 : -1) * (Math.ceil(homes / 2) * home.along + 5 * R(200 + k))) / (6 * way.length), side * (home.r + 5.5 + (kind === "lone" ? 26 : 15) * R(300 + k))),
         g = under(p.x, p.z, home.r);
