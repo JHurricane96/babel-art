@@ -4,8 +4,8 @@
 // middle and far, so that it keeps one outline as the camera comes nearer.
 //
 //   detail 3  close   to about 14 m    at most 34,000            as near, in finer strokes: for the few one walks right by
-//   detail 2  near    to about 40 m    at most 12,000 triangles  every mass, parted into sprigs on their twigs
-//   detail 1  middle  to about 200 m   at most 1,000             the same masses, plain, their edges broken; hidden wood left out
+//   detail 2  near    to about 40 m    at most 12,000 triangles  every mass, parted into sprigs on their twigs: a broadleaf's small dark cores, its leaves strokes round them
+//   detail 1  middle  to about 200 m   at most 1,000             the same masses, a broadleaf's again a dark core with strokes round it; hidden wood left out
 //   detail 0  far     beyond           at most   150             the masses gathered into a few
 //
 // The kinds themselves are in painted-kinds.ts.
@@ -114,6 +114,8 @@ export interface Style {
   cut?: number;
   /** Near by, how far its sprigs spread (1): more where the crown would be thinner than from afar. */
   full?: number;
+  /** In the middle distance, how many leaves deep it is beside how it is near by (1). */
+  deep?: number;
   /** Near by its sprigs are needles, not leaves: dark twigs, and narrow strokes over them. */
   needles?: boolean;
   /** Its masses are curtains, open below: a willow's. */
@@ -541,7 +543,10 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     accent = st.accent ? hex(st.accent) : cols[cols.length - 1],
     /** Near by, the size of a stroke by how high up it is (m): small where one walks past it, larger where nobody comes near. */
     fine = (y: number) => (detail < 2 || small ? 1 : st.needles ? clamp((close ? 0.42 : 0.72) + (y - 1.5) / 14, 0.42, 1.9) : close ? clamp(0.36 + (y - 1.5) / 22, 0.36, 0.95) : clamp(0.66 + (y - 1.5) / 20, 0.66, 1.35)),
-    turned = st.autumn?.map(hex);
+    turned = st.autumn?.map(hex),
+    // a broadleaf: each sprig a small dark core, and its leaves strokes round it (a core with leaves of its own is a sheet as wide as a door).
+    // In the middle distance the same with whole masses, and strokes as large as it takes: no plate among them that is larger than the rest
+    leafy = detail > 0 && !st.needles && !small && st.sprig !== 0 && !plan.fronds.length;
 
   // ---- wood
   const resample = (l: Limb, n: number, low: number): Limb => {
@@ -563,7 +568,8 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
       : [
           [11, 99],
           [6, 6],
-          [4, 3],
+          // (many branches: plainer, for the leaves' sake)
+          leafy && plan.masses.length > 44 ? [3, 3] : [4, 3],
           [3, 2],
         ],
     MID = small
@@ -605,10 +611,10 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
   // ---- leaves
   fronds(plan, detail, fol, R);
   const sprig = st.sprig ?? (st.needles ? 0.8 : 1.05) * st.dab,
-    parts = plan.masses.map((m) => (detail === 2 && sprig > 0 ? Math.round(clamp((m.rx * m.rz) / (sprig * fine(m.c[1])) ** 2, 1, close ? 34 : st.needles ? 22 : 14)) : 1)),
+    parts = plan.masses.map((m) => (detail === 2 && sprig > 0 ? Math.round(clamp((m.rx * m.rz) / (sprig * fine(m.c[1])) ** 2, 1, leafy ? 60 : close ? 34 : st.needles ? 22 : 14)) : 1)),
     // (no more than leave the greater part of the triangles to the leaves)
-    share = small ? 0.58 : close ? 0.34 : st.needles ? 0.52 : 0.5,
-    spread = Math.min(1, ((budget - wood.tris - fol.tris) * share) / ((st.needles ? 26 : 30) * parts.reduce((s, n) => s + n, 0) + 1)),
+    share = small ? 0.58 : leafy ? 0.3 : close ? 0.34 : st.needles ? 0.52 : 0.5,
+    spread = Math.min(1, ((budget - wood.tris - fol.tris) * share) / ((leafy ? 18 : st.needles ? 26 : 30) * parts.reduce((s, n) => s + n, 0) + 1)),
     all = detail === 2 ? plan.masses.flatMap((m, i) => {
       const n = parts[i] < 2 ? 1 : Math.max(3, Math.round(parts[i] * spread)),
         ms = sprigs(m, n),
@@ -655,7 +661,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     // in the middle distance every mass of the near version is there, drawn with ten triangles, if they fit (eight, if
     // that is what it takes): gathered into fewer, they are smooth lumps with corners
     plain = detail !== 1 ? 0 : all.length * 10 <= left * 0.74 ? 6 : all.length * 8 <= left * 0.92 ? 5 : 0,
-    ms: Lump[] = detail === 0 ? gather(all, Math.min(st.lumps ?? 9, Math.floor((left * 0.97) / 14)), st.far ?? "space", st.layered) : detail === 1 && !plan.fronds.length && !plain ? gather(all, Math.min(56, Math.floor((left * (st.bodies ?? 0.58)) / 14)), "space", st.layered) : all,
+    ms: Lump[] = leafy ? all : detail === 0 ? gather(all, Math.min(st.lumps ?? 9, Math.floor((left * 0.97) / 14)), st.far ?? "space", st.layered) : detail === 1 && !plan.fronds.length && !plain ? gather(all, Math.min(56, Math.floor((left * (st.bodies ?? 0.58)) / 14)), "space", st.layered) : all,
     // a mass is a cap over a rim: at the least three points up on its crown, six round its rim, and its
     // underside, 14 triangles; near by, a middle and two rings
     n = detail === 2 ? (ms.length > 120 ? 5 : ms.length > 44 ? 6 : 8) : plain || 6;
@@ -767,6 +773,23 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
       }
       continue;
     }
+    if (leafy) {
+      // a core: six corners, none level with the next, dark above and darker below
+      const T = detail === 2 ? 6 : 4,
+        pts = Array.from({ length: T }, (_, k) => {
+          const [p, nn] = at0(k0 + ((k + 0.6 * (h1(m.id * 0.17 + k * 3.9) - 0.5)) / T) * TAU, 1),
+            q = mix(m.c, p, ((detail === 2 ? 0.36 : 0.44) + 0.26 * h1(m.id * 0.31 + k * 5.7)) * (st.full ?? 1));
+          return [q, nn] as [V3, V3];
+        }),
+        over = pts.map(([q, nn]) => put(q, 0.8, nn, -0.14)),
+        below = pts.map(([q]) => fol.v(q, colour(m, 0.3 + 0.1 * m.shade), norm(add(mul(m.up, -0.6), mul(norm(sub(q, m.c)), 0.6))), m.wind, 0.75)),
+        hub = put(along(m.c, m.up, m.top * 0.7), 0, m.up, -0.1),
+        foot = fol.v(along(m.c, m.up, -m.under * 0.7), colour(m, 0.24 + 0.1 * m.shade), mul(m.up, -1), m.wind, 0.7);
+      for (let k = 0; k < T; k++) fol.tri(hub, over[k], over[(k + 1) % T]);
+      if (T > 4) for (let k = 0; k < T; k++) fol.tri(foot, below[(k + 1) % T], below[k]);
+      else fol.tri(below[0], below[2], below[1]), fol.tri(below[0], below[3], below[2]);
+      continue;
+    }
     if (detail === 2 && ms.length > plan.masses.length) {
       // a sprig: leaves round its middle, long and short by turns, and under them a darker layer turned by half a leaf
       const T = st.needles ? 7 : 6,
@@ -824,29 +847,32 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
   }
 
   // ---- dabs: a leaf-shaped stroke each, laid along the mass from its crown to its rim, as thatch lies
-  const bulk = ms.reduce((s, m) => s + (area(m) * m.dabs) / fine(m.c[1] - m.hang * 0.4) ** 2, 0),
-    size = st.dab * [4.2, 1.5, sprig ? (small ? 0.66 : close ? 0.72 : 0.64) : 1][detail],
+  const // near by, how large its strokes are beside each other: finer below, where one looks up into it, and all as large as covers it
+    grain = (m: Mass) => (leafy ? lerp(0.82, 1.15, clamp((m.c[1] - lo) / (hi - lo))) : fine(m.c[1] - m.hang * 0.4)),
+    bulk = ms.reduce((s, m) => s + (area(m) * m.dabs) / grain(m) ** 2, 0),
+    cover = leafy ? Math.sqrt((ms.reduce((s, m) => s + area(m) * m.dabs, 0) * (detail === 2 ? 2.2 : 2.05 * (st.deep ?? 1)) * (st.full ?? 1) ** 3) / (Math.max(1, budget - wood.tris - fol.tris) * 0.5 * st.wide)) : 0,
+    size = leafy ? clamp(cover, 0.45 * st.dab, (detail === 2 ? 1.75 : 6) * st.dab) : st.dab * [4.2, 1.5, sprig ? (small ? 0.66 : close ? 0.72 : 0.64) : 1][detail],
     // near by, a needle tree's strokes are twigs of needles: narrow
-    wideOf = st.wide * (st.needles && detail === 2 ? 0.92 : 1),
+    wideOf = st.wide * (st.needles && detail === 2 ? 0.92 : leafy ? 0.86 : 1),
     // no more than would lie five deep: a little moss does not need six thousand triangles
     spare = Math.min(Math.floor(budget - wood.tris - fol.tris), Math.ceil((bulk * 5) / (size * size * wideOf * 0.5)));
   let owed = 0;
   for (const m of ms) {
-    const own = size * fine(m.c[1] - m.hang * 0.4);
-    owed += (spare * area(m) * m.dabs) / fine(m.c[1] - m.hang * 0.4) ** 2 / bulk;
+    const own = size * grain(m);
+    owed += (spare * area(m) * m.dabs) / grain(m) ** 2 / bulk;
     const n = Math.floor(owed);
     owed -= n;
     for (let i = 0; i < n; i++) {
       const cap = hung && m.hang > 0.3 * m.rz,
-        onRim = R() < (cap ? 0 : detail === 0 ? 1 : detail === 1 ? 0.88 : st.needles ? 0.4 : (st.rim ?? 0.5)),
+        onRim = R() < (cap ? 0 : detail === 0 ? 1 : leafy ? 0.42 : detail === 1 ? 0.88 : st.needles ? 0.4 : (st.rim ?? 0.5)),
         droop = (st.droop ?? 0.15) * (st.needles && detail === 2 ? 0.5 : 1),
         a = ((i * 0.618034 + h1(m.id)) % 1) * TAU + (R() - 0.5) * 0.5,
         // near by, some hang from the underside, which is what is seen from below
-        below = detail === 2 && !onRim && R() < (st.needles ? 0.4 : sprig ? 0.62 : 0.2),
-        L = Math.min(own * (0.7 + 0.65 * R()), 0.95 * Math.max(m.rx, m.rz)),
+        below = (detail === 2 || leafy) && !onRim && R() < (st.needles ? 0.4 : leafy ? (detail === 2 ? 0.68 : 0.45) : sprig ? 0.62 : 0.2),
+        L = Math.min(own * (leafy ? 0.76 + 0.46 * R() : 0.7 + 0.65 * R()), (leafy && detail === 1 ? 1.6 : 0.95) * Math.max(m.rx, m.rz, leafy ? 0.7 * m.hang : 0)),
         // near by, its foot stays by the body, or it is a leaf in the air
-        hold = detail === 2 ? Math.min(1, body + (0.5 * L) / Math.max(m.rx, m.rz, m.hang)) : 1,
-        t = onRim ? hold * (st.needles && detail === 2 ? 0.66 + 0.2 * R() : 0.86 + 0.14 * R()) : detail === 2 ? 0.04 + 0.8 * Math.sqrt(R()) : 0.2 + 0.62 * Math.sqrt(R());
+        hold = detail === 2 || leafy ? Math.min(1, body + (0.5 * L) / Math.max(m.rx, m.rz, m.hang)) : 1,
+        t = onRim ? hold * (st.needles && detail === 2 ? 0.66 + 0.2 * R() : 0.86 + 0.14 * R()) : detail === 2 || leafy ? 0.04 + 0.8 * Math.sqrt(R()) : 0.2 + 0.62 * Math.sqrt(R());
       let p: V3, f: V3, go: V3;
       if (m.of) {
         // gathered masses: the dabs stand on what they were gathered from
@@ -854,8 +880,8 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
         (p = surface(o, a, t)), (f = facing(o, a, t)), (go = norm(sub(surface(o, a, 1), surface(o, a, 0.7))));
       } else (p = surface(m, a, t)), (f = facing(m, a, t)), (go = norm(sub(surface(m, a, Math.min(1, t + 0.12)), surface(m, a, Math.min(1, t + 0.12) - 0.12))));
       if (below) {
-        const e = surface(m, a, 0.86);
-        p = mix(along(m.c, m.up, -m.under * 0.9), e, t);
+        const e = surface(m, a, leafy ? 1 : 0.86);
+        p = mix(along(m.c, m.up, -m.under * (leafy ? 1 : 0.9)), e, t);
         f = norm(add(mul(m.up, -0.9), mul(go, 0.5)));
         go = norm(add(mul(go, 0.7), [0, -0.5, 0]));
       }

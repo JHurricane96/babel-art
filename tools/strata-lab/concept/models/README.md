@@ -87,7 +87,9 @@ trees (`TREE_KINDS`): all 22 are there. `season` ("autumn", or 0 to 1) turns tho
   and fir (`needles`) are dark twigs with narrow strokes over them, and a willow's curtains (`veil`) are strands with leaves.
 - **Near by, a mass is parted into sprigs** (`Style.sprig`, how big), each two ragged layers of leaves on a twig of its
   own. Left whole, a mass is a flat slab from below, which is where a walker sees it from. Long upright masses
-  (larch, poplar) stay whole (`sprig: 0`): parted, they look like torn paper.
+  (larch, poplar) stay whole (`sprig: 0`): parted, they look like torn paper. A broadleaf's sprigs are only small dark
+  cores, its leaves strokes round them, near and middle alike: a core with leaves of its own is a sheet as wide as a door.
+  `Style.full` and `deep` say how closely the strokes lie, so that all three versions cover as much sky.
 - **Seeds 0 to 5 are six different habits** (an oak alone in the open, one blown over, an old one with a dead top, one
   forked low...). Past 5 the habits come round again, each tree its own.
 - **`h`** sets the height in metres; without it the seed picks one from Vista's range. Scaling the mesh does as well.
