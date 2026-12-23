@@ -726,6 +726,7 @@ try {
       for (const w of [P.wood(), P.low()]) timed(w, "plant", "plant"), timed(w, "sorted", "sorted"), timed(w, "from", "origin"), timed(w, "add", "a new shape");
       P.quiet(!drawn);
       if (drawn) timed(P.renderer, "render", "telling the card"), timed(P.style(), "draw", "brushes"), timed(L.dev(), "run", "develop");
+      if (drawn) for (const [name, ks] of Object.entries({ "buffers sent": ["bufferData", "bufferSubData"], "pictures sent": ["texImage2D", "texSubImage2D"], "draws": ["drawElements", "drawElementsInstanced", "drawArraysInstanced"], "a shader": ["linkProgram", "getProgramParameter"] })) for (const k of ks) timed(gl, k, name);
       P.walk(true, pace);
       const n0 = done(), until = performance.now() + most * 1000;
       for (let i = 0; done() < n0 + lays && performance.now() < until; i++) {
@@ -746,7 +747,11 @@ try {
     const T = r.all.map((f) => f.ms).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1);
     console.log(`${T.length} frames, ${Math.round(r.along)} m, ${args.includes("--drawn") ? "" : "nothing drawn: "}the processor's half take ${q(0.5)} ms, 99 in 100 under ${q(0.99)}, the longest ${q(1)}`);
     console.log(`  the land's patches chosen anew: ${r.anew.toFixed(1)} ms (${r.tell.drawn} drawn, ${r.tell.hidden} hidden; which: ${r.sum})`);
-    for (const f of [...r.all].sort((a, b) => b.ms - a.ms).slice(0, 14)) console.log(`  ${f.ms.toFixed(1).padStart(6)} (step ${f.step.toFixed(1)}, draw ${f.draw.toFixed(1)}): ${Object.entries(f.now).filter((e) => e[1] > 0.3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ")}${f.what && ` [${f.what}]`}`);
+    const line = (f) => console.log(`  ${f.ms.toFixed(1).padStart(6)} (step ${f.step.toFixed(1)}, draw ${f.draw.toFixed(1)}): ${Object.entries(f.now).filter((e) => e[1] > 0.3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ")}${f.what && ` [${f.what}]`}`);
+    console.log("  the frames in which land came in or the origin moved:");
+    r.all.filter((f) => f.what).slice(0, 14).forEach(line);
+    console.log("  the longest:");
+    [...r.all].sort((a, b) => b.ms - a.ms).slice(0, 14).forEach(line);
     console.log(since());
   }
   if (what.includes("time")) {

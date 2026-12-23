@@ -377,7 +377,8 @@ export class Wood {
             kept = l?.filter((q) => Math.abs(this.T[q * 6] - x) >= r || Math.abs(this.T[q * 6 + 2] - z) >= r);
           if (l && kept!.length < l.length) this.tiles.set(key, kept!), (any = true);
         }
-    if (any) (this.was.x = 1e9), (this.job = undefined);
+    // (a little at a time: what is built there comes in slowly)
+    if (any) (this.again = true), (this.job = undefined);
   }
   /** These are the trees now. */
   plant(o: Stand) {
