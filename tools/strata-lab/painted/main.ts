@@ -964,7 +964,7 @@ function loop(t: number) {
 requestAnimationFrame(loop);
 start().catch(fail);
 
-/** How fast is it here, and what takes the time? Half a minute: frames as they come while walking, then the frame without each of its parts. What it finds
+/** How fast is it here, and what takes the time? A minute or so: frames as they come while walking, then the frame without each of its parts, then each of its steps by itself. What it finds
  * is shown, and kept with the page (its database), for whoever works on it: the graphics' name, sizes and times, nothing else. */
 let testing = false;
 async function test() {
@@ -1083,7 +1083,7 @@ async function test() {
     }
     // and each step of it by itself, done many times over
     tell("Testing… step by step");
-    out.passes = await stepwise(frame);
+    out.passes = await stepwise(frame, { times: 16, tries: 2 });
     // a strip of the hills' shadows, and a band of land sent to the card
     done();
     let t = performance.now();

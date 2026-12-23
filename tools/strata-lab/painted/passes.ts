@@ -96,7 +96,8 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
           all.push(performance.now() - t);
         }
         pick = "";
-        return all.sort((a, b) => a - b)[tries >> 1];
+        // (the quickest: whatever else the machine does can only make it slower)
+        return Math.min(...all);
       };
     draw();
     seen.clear();
