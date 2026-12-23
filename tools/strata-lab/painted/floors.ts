@@ -6,6 +6,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 export type Patch = [string, number, number, number];
 const F: Record<string, [Patch, Patch]> = {
   // cold
+  "Bare peaks through the ice": [["#edf2f7", 0.6, 36, 0], ["#8a9eb4", 0.2, 15, 0]],
   "Frozen coast": [["#b9c9d6", 0.3, 40, 0], ["#8fa6b8", 0.12, 14, 0]],
   "Moss and sedge tundra": [["#b86b46", 0.34, 26, 1], ["#c08a34", 0.24, 11, 1]],
   "Lichen tundra": [["#bfc4a8", 0.42, 15, 0.5], ["#9e634e", 0.2, 24, 0.8]],
