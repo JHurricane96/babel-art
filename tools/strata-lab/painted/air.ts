@@ -262,7 +262,7 @@ export class Light {
       a = az / deg;
     // (where the lightning is: km from us)
     const bolt = ((a + 6) * Math.PI) / 180;
-    this.storm = new Thunder({ ...s, px: this.stormPx, az: a + off, apart: [Math.sin(bolt) * 7.4, 1.6, -Math.cos(bolt) * 7.4], lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir);
+    this.storm = new Thunder({ ...s, px: this.stormPx, az: a + off, turn: a, apart: [Math.sin(bolt) * 7.4, 1.6, -Math.cos(bolt) * 7.4], lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir);
     SKY.storm.value = this.storm.texture;
     SKY.stormView.value.copy(this.storm.view);
   }

@@ -14,12 +14,13 @@
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place); on the card, or small
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail)
+//   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
 //   book    the whole day on one sheet: --n=24 places evenly along the way, each at its own hour (or --weather=noon for all), named
 //   sites   a hamlet, a lone house and floating rocks stood before us at places along the way (--at=km,...; --kinds=hamlet,lone,skystone), on one sheet
 //   herds   herds as they stand and as they run, at places along the way (--at=km,km...), on one sheet; and what all that costs the processor
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|versions|book|herds|sites|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
+//   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -326,6 +327,21 @@ try {
       }
     }
     console.log(since());
+  }
+  if (what.includes("storm")) {
+    const png = await page.evaluate(async (at) => {
+      const P = painted, c = document.getElementById("view"), s = document.createElement("canvas"), g = s.getContext("2d");
+      s.width = 3 * c.width; s.height = at.length * c.height;
+      for (let i = 0; i < at.length; i++) {
+        const b = await P.stand(at[i] * 1000), yaw = P.eye.yaw;
+        P.set({ weather: "storm", time: 20 });
+        for (let k = 0; k < 3; k++) { P.eye.yaw = yaw + (k - 1) * 0.5; for (let q = 0; q < 4; q++) P.draw(1 / 30); g.drawImage(c, k * c.width, i * c.height); }
+        g.font = `${Math.round(c.height / 18)}px sans-serif`; g.fillStyle = "#fff"; g.fillText(`${at[i]} km ${b.biome}`, 8, i * c.height + c.height / 16);
+      }
+      return s.toDataURL("image/jpeg", 0.9);
+    }, opt("at", "2,20,28").split(",").map(Number));
+    writeFileSync(opt("out", "storm.jpg"), Buffer.from(png.split(",")[1], "base64"));
+    console.log("storm", since());
   }
   if (what.includes("book")) {
     const n = Number(opt("n", 24)), cols = Number(opt("cols", 4)), png = await page.evaluate(async ([n, cols, weather, title]) => {
