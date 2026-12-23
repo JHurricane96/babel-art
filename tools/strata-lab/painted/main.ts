@@ -78,7 +78,8 @@ renderer.shadowMap.autoUpdate = false;
 renderer.info.autoReset = false;
 const scene = new THREE.Scene(),
   cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.3, 90000),
-  light = new Light(renderer, 80, matchMedia("(pointer: coarse)").matches && !Q.has("hold") ? 2048 : 3072),
+  /** (On a phone the sharp shadows are drawn with fewer points: at its size the picture is the same, 0.1 of 255 apart where drawing it twice is 0.06.) */
+  light = new Light(renderer, 80, Number(Q.get("fine") ?? (matchMedia("(pointer: coarse)").matches && !Q.has("hold") ? 2048 : 3072))),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT),
   /** A phone or a tablet: less grass, and drawn smaller to begin with. */

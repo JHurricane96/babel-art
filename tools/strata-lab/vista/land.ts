@@ -422,6 +422,13 @@ export function ground(x: number, z: number) {
       h += (S * (i + smooth(e, 1, f) - off) - h) * tw * patch * smooth(0.42, 0.68, 0.6 * vnoise(x / 520 + i * 7.3, z / 520 - i * 4.1, 107) + 0.4 * vnoise(i * 3.7, 0.5, 109));
     }
   }
+  // A river has its level from the coarse world, and hollows have come since: across one its water stood over the land on both sides, up to 20 m, with
+  // walls. So the land is filled there, to a floor that falls gently away from the river. (Not into a lake or the sea it runs to.)
+  const reach = rw * 4 + 56;
+  if (dr < reach && wet < 0.5) {
+    const low = lv + 1.4 - (0.15 + 0.14 * vnoise(x / 150, z / 150, 115)) * Math.max(0, dr - rw - 4) - h;
+    if (low > -3) h += (low > 3 ? low : (low + 3) ** 2 / 12) * smooth(0, 0.35, 1 - dr / reach) * smooth(0, 0.45, 0.5 - wet);
+  }
   // Where the water's reach ends (more than a cell from a lake's or the sea's cell), lower land
   // stood under a wall of water along the cell's edge. The land rises over the water towards that
   // edge, from a wandering line so the shore does not run straight, and falls back beyond it.

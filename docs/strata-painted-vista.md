@@ -10,8 +10,8 @@ the cloud card (half take 12 to 16 ms). While walking the head leans to the side
 49% of the time without that, 0% with it. The artist's trees are in, all 22 kinds,
 leaning with the wind and letting go of leaves. On the owner's word that there is "not a lot of variety" (2026-12-22) the first part of stage 4 came
 forward: the walk goes from first light to dusk, with weather of the day's own. The artist's 28 shrubs and their rocks are in too, by
-biome and bedrock, and the first of stage 3: birds, by country and hour. Next for variety: flowers and dead wood (the artist), then the herds. Left of stage 2: Vista's camera director (shots, other
-heights), a whole day end to end on three worlds. Still short of the films: no animals on the ground and no party yet.
+biome and bedrock, with flowers in drifts, reeds, logs, stumps and river stones, and the first of stage 3: birds, by country and hour. Where there is more to see from
+higher up, the view slowly rises 15 to 32 m for half a minute or so. Next for variety: the herds. Left of stage 2: a whole day end to end on three worlds. Still short of the films: no animals on the ground and no party yet.
 
 The owner chose the painted style (2026-12-22: "I think we should go with painted, the film looks great") and asked for a
 roadmap to bring it to Vista: the live page, a new generated world every day, looking like the films. Their worry: "these
@@ -86,11 +86,12 @@ Stage 5 is the hard one, so its first part (the survey and the recipe form) runs
   paint, a hunt at a river, desert, coast, night. It hands over a scene file, a film and a recipe.
 - **The owner:** the look, at the end of each stage and for each picture.
 
-## Decisions for the owner
+## Decided by the owner
 
-1. **30 frames a second instead of 60?** The roadmap says 60 on a Radeon 780M. Painted on four screens that is out of reach there: the
-   estimate is 25 to 44, drawn at 0.7. The films are 30 a second. Proposed: 30, held steady; or a stronger mini PC (Radeon
-   8060S class) for 60.
+**30 frames a second, held steady** (2026-12-22: "30 fps is fine"). On four screens 60 was out of reach for a Radeon 780M; the estimate there is 25 to 44,
+drawn at 0.7.
+
+**The view turns by itself** toward more to see while walking (2026-12-22: "view is fine for now"); the slow rises are built on it.
 
 Decided 2026-12-22: stage 1 goes ahead; sprite work stops, and the artist makes the painted assets, trees first.
 
@@ -101,6 +102,7 @@ people come (stage 3).
 ## Risks
 
 - **Trees and forests.** Many trees near by, painted well and fast, is unproven; the films have few. Stage 1 meets it first.
-- **The mini PC** is still an estimate until something runs on one.
+- **The mini PC** is still an estimate until something runs on one. The first weak machine it met was the owner's phone (2026-12-22: "stutters"), so what never
+  reached the picture is no longer drawn (8.3M triangles a frame down to 3.7M at a phone's size), and the page has a speed test that tells us what a machine finds slow.
 - **Loading.** Making the land and the models takes many seconds; it has to happen out of sight and be saved.
 - **Sameness.** A handful of recipes wears out in a week. Hence the concept session, and recipes that vary with the place.

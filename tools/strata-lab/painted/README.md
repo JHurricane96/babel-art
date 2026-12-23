@@ -14,10 +14,11 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `plants.ts` | the wood (each tree in one of three versions by distance, dissolving from one to the next, leaning with the wind), the leaves it lets go, and the grass (placed by the graphics card on the world's own cells) |
 | `low.ts` | shrubs and rocks: which grow or lie where, by the world's rules (its biomes' bushes, its bedrock). Each species in patches of its own, rocks in small groups |
 | `life.ts` | birds: streams, skeins, circling birds of prey, finches out of the grass; what comes goes by the country and the hour |
+| `horizon.ts` | what hides what: how high the land stands each way we look, so that what is behind a hill is left out |
 | `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
-| `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `birds` (each habit at three moments, and clear of the land), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `look` (pictures along the way) |
+| `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version, and which one shows if it does), `hidden` (is what is left out for being behind a hill hidden indeed), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `birds` (each habit at three moments, and clear of the land), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `parts` (what each part of a frame costs), `test` (the page's own speed test), `look` (pictures along the way) |
 | `visit.mjs` | the page as a visitor has it, phone and wide: every button, dragging, errors |
 
 The brushes, the wind and what flows come from [the stage](../concept/stage/), which belongs to the concept art session: import, do not edit.
@@ -46,6 +47,17 @@ coloured as the meadow on it is, so that where the blades begin does not show. `
 **The land's shape** is drawn as coarsely as it can be without being out by more than 1.3 pixels (`Grids.off`; the workers work out how wrong
 each square would be). By distance alone a wall wanted 2,500 patches, and far mountains fell off the end of the list.
 
+**What is not drawn** (a phone stuttered on 8.3M triangles a frame; it is now 3.7M there, for the same picture): squares of land, trees and low things
+behind us or behind a hill (`horizon.ts`, asked again after 7 m on foot or 2 m up); tufts that would not be up yet at their distance; and into the sun's
+square of sharp shadows only what stands in it as the sun sees it, wherever its shadow falls. The far woods' shadows are drawn anew after 45 m,
+the storm's sky an eighth a frame. Land is drawn after what stands on it, the sky last. A shadow dissolves with its tree: until it did, shadows came and
+went at once.
+
+**Speed.** The loop holds 30 a second. It draws smaller if a frame takes too long, never tries again what was too much, and remembers on that device what suited it.
+**Test speed** on the page walks for 14 s, then times a frame without each of its parts; it keeps the times, sizes, place, number of cores and the graphics chip's name in the
+page's database (`tests`). Every shader is made while the page loads: `warmed` in `main.ts` draws once everything that may come into view, so
+a new thing with its own material has to be added there.
+
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by
 the compass; between places the sun goes over from one to the next, and the hills' shadows are worked out anew behind it, strip by strip.
 
@@ -54,6 +66,6 @@ the compass; between places the sun goes over from one to the next, and the hill
 (Figures before 21:00 that day left out part of the far land.)
 
 **Known, not yet dealt with:** near slopes are a blur of strokes; some gorges leave
-nothing but slope to look at; hard lines between scree and grass in places; no flowers, dead wood or animals on the ground yet.
+nothing but slope to look at; hard lines between scree and grass in places; no animals on the ground yet.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.

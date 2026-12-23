@@ -13,7 +13,7 @@ A whole generated world on the four-screen wall, new every day. A small party wa
 through it, and a director films it like a nature documentary. Something changes at every scale,
 from a flicker to an era, so the wall rewards a glance from across the room and an hour of
 watching. Variety comes from processes (geology, climate, life, history), not palettes. Every
-design must fit the mini PC (Radeon 780M) at 60 fps.
+design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner, 2026-12-22).
 
 ## Order
 
