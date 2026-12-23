@@ -75,10 +75,9 @@ const LIT = {
 // more, and the ground is not drawn at all if it asks for 17: `limits.mjs` counts.)
 const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM; uniform float woodOn; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
-// (the ones before the present are looked at only while those come in; the middle grid only where the fine one is not all there is)
-float hills1(vec2 u) { float s = texture(hillsT, vec3(u, layer.y)).r; return turned.y < 1.0 ? mix(texture(hillsT, vec3(u, layer.w)).r, s, turned.y) : s; }
-float hills0(vec2 u) { float s = texture(hillsT, vec3(u, layer.x)).r; return turned.x < 1.0 ? mix(texture(hillsT, vec3(u, layer.z)).r, s, turned.x) : s; }
-float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float in0 = inside1(g0, p), in1 = in0 < 1.0 ? inside1(g1, p) : 0.0, k = in1 > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), in1) : 1.0; if (in0 > 0.0) k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), in0);
+float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
+float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
+float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
   if (woodOn > 0.5) { vec4 q = woodM * vec4(w, 1.0); vec3 u = q.xyz; float far = smoothstep(nearAt.w * 0.8, nearAt.w, max(abs(w.x - nearAt.x), abs(w.z - nearAt.z)));
     if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / float(textureSize(woodT, 0).x)).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));

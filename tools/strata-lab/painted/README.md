@@ -94,7 +94,7 @@ it was 4.
 **The picture's size** is changed at the beginning of a frame, never after one has been drawn: that wipes the canvas, and an empty, dark picture was shown for a moment.
 
 **Where it has been seen** (2026-12-23): on the owner's phone (Adreno 640) at 18 frames a second, and on their Windows laptop, whose browser used the built-in Intel chip and not its RTX 3060, also
-at 18, without the ground: that read 18 textures. It reads 15 now, of the 16 there are, and is drawn there (RTX 3060: 30 a second, a frame takes 5 to 16 ms). The page says so when a chip refuses something, and **Test speed** keeps the chip's limits and what it refused. A change for one
+at 18, without the ground: that read 18 textures. It reads 16 now, which is all there is, and is drawn there (RTX 3060: 30 a second, a frame takes 5 to 16 ms). The page says so when a chip refuses something, and **Test speed** keeps the chip's limits and what it refused. A change for one
 machine goes on a test page of its own first, not on the preview.
 
 **On a wall** the scene is drawn 1920 across, as large as the brushwork, and only the last strokes, the finish and the steadying at the full size: the brushes made a scene of 3840 that small
