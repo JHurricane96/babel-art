@@ -758,22 +758,24 @@ try {
       const mask = data(), sky = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) sky[i] = mask[i * 4] > 127 ? 1 : 0;
       // the skyline: in each column, the lowest place from which all above is sky
       const line = Array.from({ length: W }, (_, x) => { let y = 0; while (y < H && sky[y * W + x]) y++; return y; });
+      // (a step left out hands on what it was given; shaders are kept by their text, so each kind of step has its own)
+      const plain = (f) => `uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); } // ${f.includes("pick(m0)") ? "patches" : "finish"}`;
       const cut = (has, from, to) => (f) => { if (!f.includes(has)) return f; if (!f.includes(from)) throw new Error("the brushes are written another way now: " + from); return f.replace(from, to); };
       const ways = {
         "as it is": [],
         "without the bristles' relief": [cut("float bite", "bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx))", "0.0")],
         "without the edge drawn in": [cut("float bite", "0.8 * run.z * (2.0 * c - l - r)", "0.0")],
-        "without the first patches": [(f, u) => (f.includes("pick(m0)") && u.R > 0 && !u.__second ? "uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }" : f)],
-        "without either patches": [(f) => (f.includes("pick(m0)") ? "uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }" : f)],
+        "without the first patches": [(f, u) => (f.includes("pick(m0)") && u.R > 0 && !u.__second ? plain(f) : f)],
+        "without either patches": [(f) => (f.includes("pick(m0)") ? plain(f) : f)],
         "without the steadying": "steady",
-        "none of them": [(f) => (f.includes("pick(m0)") || f.includes("float bite") ? "uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }" : f)],
+        "none of them": [(f) => (f.includes("pick(m0)") || f.includes("float bite") ? plain(f) : f)],
       }, said = {}, pics = {};
       for (const [name, how] of Object.entries(ways)) {
         P.style().steady = how === "steady" ? undefined : steady;
         let n = 0;
         st.run = function (f, u, to) { const second = f.includes("pick(m0)") && n++ % 2 === 1; if (Array.isArray(how)) for (const h of how) f = h(f, { ...u, __second: second }); return run.call(this, f, u, to); };
         P.set({ time: 20 }); P.style().resize(W, H, true);
-        for (let i = 0; i < 4; i++) P.draw(1 / 30);
+        for (let i = 0; i < 3; i++) P.draw(1 / 30);
         const a = data(), k = H / 1080, L = (x, y) => { const i = (y * W + x) * 4; return 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2]; };
         // for each distance above the skyline: how far the sky is there from the mean of what lies a little nearer and a little further
         const far = Math.round(90 * k), step = Math.max(2, Math.round(6 * k)), sum = new Float64Array(far + 1), abs = new Float64Array(far + 1); let cols = 0;
