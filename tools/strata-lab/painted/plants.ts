@@ -774,8 +774,8 @@ export class Grass {
     this.lee.needsUpdate = true;
     (this.place.m.uniforms.leeAt.value as THREE.Vector3).set(x0, z0, 1 / LEE);
   }
-  /** `share`: how many of the tufts to grow (1 all); `plain`: for a small screen, where a blade bends in fewer pieces. */
-  constructor(share = 1, plain = false) {
+  /** `share`: how many of the tufts to grow (1 all). (A phone has as many as a wall, that bend in as many pieces: in two pieces they missed the pale heads, and a meadow was darker.) */
+  constructor(share = 1) {
     this.place = new Pass(
       `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; uniform highp sampler2D lee; uniform vec3 leeAt; uniform vec4 mown[${MOWN}]; ${READ} ${VN3} ${groundShader.code}
       layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
@@ -795,7 +795,7 @@ export class Grass {
       { glslVersion: THREE.GLSL3 },
     );
     this.rings = RINGS.map((r0, i) => {
-      const o = { ...r0, seg: plain ? [2, 2, 1][i] : r0.seg, per: Math.max(1, Math.round((r0.per * share) / SHARES)), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
+      const o = { ...r0, per: Math.max(1, Math.round((r0.per * share) / SHARES)), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
         most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * 0.42 * SHARES * 0.75) + 60,
         rows = Math.ceil((most * o.per) / COLS),
         t = new THREE.DataTexture(new Float32Array(256 * Math.ceil(most / 256) * 4), 256, Math.ceil(most / 256), THREE.RGBAFormat, THREE.FloatType),

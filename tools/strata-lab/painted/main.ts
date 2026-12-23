@@ -111,7 +111,7 @@ const scene = new THREE.Scene(),
   lite = Q.has("lite") || (matchMedia("(pointer: coarse)").matches && !Q.has("hold")),
   /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
   patient = !Q.has("hold") || Q.has("patient"),
-  grass = new Grass(1, lite),
+  grass = new Grass(),
   sky = skyMesh();
 /** Left out, to see the page without it: &without=herds,climes. */
 const without = (what: string) => (Q.get("without") ?? "").split(",").includes(what);
