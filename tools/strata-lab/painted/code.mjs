@@ -1,0 +1,17 @@
+// The hash of the code that makes a day's land and finds its views, and of the script that writes them to files. A land that was kept, in the browser or beside the page, is only believed by the code that made it.
+import { build } from "esbuild";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+export async function landCode() {
+  const land = await build({
+    bundle: true, format: "esm", target: "es2022", minify: false, minifyWhitespace: true, minifySyntax: true, write: false, legalComments: "none", logLevel: "error",
+    stdin: {
+      contents: 'export { generateWorld } from "../../../engine/strata/world2d"; export { landFromWorld, setLand } from "../vista/land"; export { countries } from "./regions"; export { begin, spots } from "./survey"; export { pack, unpack } from "./pack";',
+      resolveDir: dirname(fileURLToPath(import.meta.url)),
+      loader: "ts",
+    },
+  });
+  return createHash("sha256").update(land.outputFiles[0].text + readFileSync(fileURLToPath(new URL("worlds.mjs", import.meta.url)), "utf8")).digest("hex").slice(0, 16);
+}
