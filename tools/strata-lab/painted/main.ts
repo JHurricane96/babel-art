@@ -1334,7 +1334,8 @@ function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: 
     px = new Uint8Array(4),
     round = (v: number) => Math.round(v * 100) / 100;
   steadily = true;
-  return passes(renderer, scene, () => draw(1 / 30), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], built: [works.group], land: [land.mesh, land.water], sky: [sky] }, rest, { ...how, on }).then((o) => ({
+  // (the grass is placed anew each time: on a walk that is every few metres)
+  return passes(renderer, scene, () => (grass.again(), draw(1 / 30)), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], built: [works.group], land: [land.mesh, land.water], sky: [sky] }, rest, { ...how, on }).then((o) => ({
     whole: round(o.whole), change: Math.round(o.change * 1000) / 1000, steps: o.steps.map((s) => ({ ...s, ms: round(s.ms) })), sceneWithout: Object.fromEntries(Object.entries(o.sceneWithout).map(([k, v]) => [k, round(v)])),
   })).finally(() => (steadily = false));
 }

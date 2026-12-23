@@ -21,7 +21,7 @@
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them)
-//   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1")
+//   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
@@ -740,19 +740,22 @@ try {
       }
     }
   }
+  if (what.includes("passes") && opt("show", "")) await page.evaluate(async (show) => { let done; painted.show(show).then(() => (done = true)); while (!done) painted.step(0), await new Promise((f) => setTimeout(f, 4)); for (let i = 0; i < 90; i++) painted.step(1 / 30), painted.draw(1 / 30); }, opt("show"));
   if (what.includes("passes"))
     for (const size of opt("sizes", `${opt("w", 480)}x${opt("h", 270)}`).split(","))
       for (const [weather, way] of opt("weather", "day").split(",").flatMap((w) => opt("ways", "").split(" ").map((k) => [w, k]))) {
         const [w, h] = size.split("x").map(Number),
-          r = await page.evaluate(async ([w, h, weather, times, tries, way]) => {
+          r = await page.evaluate(async ([w, h, weather, times, tries, way, held]) => {
             painted.size(w, h);
             if (way) painted.tune(Object.fromEntries(way.split(",").map((o) => [o.split("=")[0], Number(o.split("=")[1])])));
-            painted.set({ weather });
+            if (!held) painted.set({ weather });
             for (let k = 0; k < 4; k++) painted.draw(1 / 30);
-            return painted.passes({ times, tries });
-          }, [w, h, weather, Number(opt("times", 4)), Number(opt("tries", 3)), way]),
+            const o = await painted.passes({ times, tries });
+            // (a check of the clouds in the valleys says whether there were any)
+            return { ...o, sea: painted.parts.dev().last.m.uniforms.sea?.value.y ?? 0 };
+          }, [w, h, weather, Number(opt("times", 4)), Number(opt("tries", 3)), way, !!opt("show", "")]),
           sum = r.steps.reduce((a, s) => a + s.ms, 0);
-        console.log(`\n${size}, ${weather}${way && `, ${way}`}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each`);
+        console.log(`\n${size}, ${weather}${way && `, ${way}`}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each${r.sea > 0.003 ? `; a sea of cloud (${r.sea.toFixed(2)})` : ""}`);
         for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
         console.log(`          the scene without: ${Object.entries(r.sceneWithout).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
         console.log(since());

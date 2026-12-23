@@ -8,7 +8,7 @@ import * as THREE from "three";
 export interface Step { name: string; size: string; tris: number; calls: number; ms: number }
 const KNOWN: [string, string][] = [
   ["float occ", "develop: hollows, air, colour"], ["l - th", "glow: what is bright"], ["float(i) * 1.6", "glow: blur"], ["gustAt(p, windT - 0.5)", "gusts"], ["struck", "storm: shown"], ["float up = sunD.y", "hills' shadows"],
-  ["most = max(most", "hills' shadows"], ["o0 = vec4(p.x", "tufts placed"], ["wasM; uniform vec3 eye; uniform float dt", "wet paint: carried on"], ["pigments", "wet paint: laid in"], ["float two", "brushes: made small"], ["0.03), solid", "brushes: hand"],
+  ["most = max(most", "hills' shadows"], ["o0 = vec4(p.x", "grass placed (every few metres)"], ["wasM; uniform vec3 eye; uniform float dt", "wet paint: carried on"], ["pigments", "wet paint: laid in"], ["float two", "brushes: made small"], ["0.03), solid", "brushes: hand"],
   ["0.55) + 0.4 * solid", "brushes: grain"], ["vec3 go(vec2 p)", "brushes: which way"], ["float(i * i) / 6.5", "brushes: which way, blurred"], ["gl_FragColor = way(vUv)", "brushes: which way, found"], ["pick(m0)", "brushes: patches"],
   ["float e = -1", "brushes: bristles"], ["int e = -1", "brushes: bristles"], ["float bite", "brushes: finish"], ["vec3 sharp", "steadied"], ["vec4(texture2D(t, vUv).rgb, 1.0)", "to the screen"],
 ];
@@ -115,7 +115,7 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
       },
       // (that one is done four times to a turn)
       change = (await cost("change")) / 4;
-    for (let i = 0; i < steps.length; on?.((++i / steps.length) * 0.8)) steps[i].ms = Math.max(0, (await cost(keys[i])) - change);
+    for (let i = 0; i < steps.length; i++) (steps[i].ms = Math.max(0, (await cost(keys[i])) - change)), on?.(((i + 1) / steps.length) * 0.8);
     const main = steps.findIndex((s) => s.name === "scene"),
       without: Record<string, number> = {};
     if (main >= 0) for (const [k, o] of Object.entries(groups)) without[k] = Math.max(0, (await cost(keys[main], o)) - change);
