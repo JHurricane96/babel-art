@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "film", "--seed=20261224", "--place=2", "--from=0", "--pace=1.6", "--s=20", "--w=1920", "--h=1080", "--out=out/river.mp4"], "minutes": 6, "env": {"VISTA_GL": "egl"}}

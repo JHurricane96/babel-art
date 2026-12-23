@@ -606,14 +606,17 @@ try {
     // in pieces of a few frames, each a JPEG, straight into the film
     const secs = Number(opt("s", 8)), fps = 30, file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
     mkdirSync(dirname(resolve(file)), { recursive: true });
-    await page.evaluate(async ([from, pace, still, up]) => {
+    await page.evaluate(async ([from, pace, still, up, at, weather]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
+      if (at >= 0) { await P.stand(at * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); }
+      if (weather) P.set({ weather });
       P.walk(true, 6);
+      from += at >= 0 ? P.where().along : 0;
       while (P.where().along < from) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
       P.walk(!still, pace);
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
-      for (let i = 0; i < 40; i++) P.step(1 / 30), P.draw(1 / 30);
-    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise")]);
+      for (let i = 0; i < 150; i++) { P.step(1 / 30), P.draw(1 / 30); if (i % 5 === 0) await rest(); }
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", "")]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < secs * fps; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {
