@@ -68,7 +68,7 @@ export function shoal(o: Shoal): Swimmer[] {
 }
 
 /** How a fish holds itself that goes a given way: it points where it swims through the water, bends into its turns, and beats its tail as it needs to. `air`: when it is out of the water. */
-export function swims(at: (t: number) => V3, o: { size: number; current: (x: number, z: number) => [number, number]; from: number; to: number; seed?: number; air?: [number, number] }): Swimmer {
+export function swims(at: (t: number) => V3, o: { size: number; current: (x: number, z: number) => [number, number]; from: number; to: number; seed?: number; air?: [number, number]; lean?: number }): Swimmer {
   const N = Math.ceil((o.to - o.from) / H), e = 0.02, rows: { yaw: number; tip: number; beat: number; wide: number; bend: number; v: number; roll: number }[] = [];
   let yaw = 0, rate = 0, tip = 0, beat = (o.seed ?? 0) * 0.37, wide = 0.6, bend = 0, v0 = 0, roll = 0;
   for (let i = -240; i <= N; i++) {
@@ -84,7 +84,7 @@ export function swims(at: (t: number) => V3, o: { size: number; current: (x: num
     beat += Math.min(7, 1.05 + 0.85 * L) * (1 - 0.45 * dry) * H;
     wide += (clamp(0.5 + 0.13 * L + 0.05 * Math.min(push, 14), 0.5, 1.5) * (1 - 0.5 * dry) - wide) * Math.min(1, H * 9);
     bend += (clamp((0.6 * rate * o.size) / (0.4 + 0.3 * v), -0.75, 0.75) - bend) * Math.min(1, H * 16);
-    roll += ((out ? 0.5 : 0.35 * clamp(rate * 0.2, -1, 1)) - roll) * Math.min(1, H * 6);
+    roll += ((out ? (o.lean ?? 0.5) : 0.35 * clamp(rate * 0.2, -1, 1)) - roll) * Math.min(1, H * 6);
     if (i >= 0) rows.push({ yaw, tip, beat, wide, bend, v, roll });
   }
   const read = (t: number) => { const u = clamp((t - o.from) / H, 0, N - 1e-6), i = Math.floor(u), f = u - i, a = rows[i], b = rows[i + 1]; return { yaw: lerp(a.yaw, b.yaw, f), tip: lerp(a.tip, b.tip, f), beat: lerp(a.beat, b.beat, f), wide: lerp(a.wide, b.wide, f), bend: lerp(a.bend, b.bend, f), v: lerp(a.v, b.v, f), roll: lerp(a.roll, b.roll, f) }; };
@@ -95,12 +95,14 @@ export function swims(at: (t: number) => V3, o: { size: number; current: (x: num
   };
 }
 
-/** A leap up a step in the stream: it lies in the pool, drops back a little, drives up through the water and out, goes over in one arc, nose first all the way, and swims on above. `t`: as its nose breaks the surface. */
-export function leapt(o: { size: number; t: number; lies: V3; out: V3; over: V3; on: V3; g: number; high: number; current: (x: number, z: number) => [number, number]; from: number; to: number }) {
+/** A leap up a step in the stream: it lies somewhere in the pool, swims towards it, drives up through the water and out, goes over in one arc, nose first all the way, and swims on above. `t`: as it breaks the surface; `lean`: how far it
+ * lies over on its side in the air (radians; which way: its sign). */
+export function leapt(o: { size: number; t: number; lies: V3; out: V3; over: V3; on: V3; g: number; high: number; lean?: number; current: (x: number, z: number) => [number, number]; from: number; to: number }) {
   // (`high`: how far over the upper water it goes)
   const { t, lies, out, over, on, g } = o, top = over[1] + o.high - out[1], vy = Math.sqrt(2 * g * top), T = vy / g + Math.sqrt((2 * o.high) / g), v: V3 = [(over[0] - out[0]) / T, vy, (over[2] - out[2]) / T], end = vy - g * T,
-    before = [0, 1, 2].map((e) => through([[t - 6, lies[e], 0], [t - 1.5, lies[e], 0], [t - 0.62, lies[e] - [v[0] * 0.1, 0.06, v[2] * 0.12][e], 0], [t, out[e], v[e]]] as Knot[])),
+    // (where it begins to drive: back along its way, and deep)
+    run = [out[0] - v[0] * 0.2, Math.min(lies[1], out[1] - 0.42), out[2] - v[2] * 0.2], before = [0, 1, 2].map((e) => through([[t - 2.6, lies[e], 0], [t - 0.42, run[e], [v[0] * 0.24, 0, v[2] * 0.24][e]], [t, out[e], v[e]]] as Knot[])),
     after = [0, 1, 2].map((e) => through([[t + T, over[e], [v[0], end, v[2]][e]], [t + T + 0.22, over[e] + [v[0] * 0.17, -0.2, v[2] * 0.17][e], [v[0] * 0.5, 0, v[2] * 0.5][e]], [t + T + 1.5, on[e], [0, 0, -0.2][e]]] as Knot[])),
     at = (q: number): V3 => (q < t ? (before.map((f) => f(q)) as V3) : q < t + T ? [out[0] + v[0] * (q - t), out[1] + vy * (q - t) - 0.5 * g * (q - t) ** 2, out[2] + v[2] * (q - t)] : (after.map((f) => f(q)) as V3));
-  return { ...swims(at, { size: o.size, current: o.current, from: o.from, to: o.to, air: [t, t + T], seed: 3 }), T, v };
+  return { ...swims(at, { size: o.size, current: o.current, from: o.from, to: o.to, air: [t, t + T], lean: o.lean, seed: 3 }), T, v };
 }
