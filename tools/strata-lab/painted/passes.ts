@@ -1,6 +1,6 @@
 // What does each step of a frame cost? A frame is some 25 pictures drawn one from another. To leave one out says little (what comes after has another picture to
 // work on, and a slow chip's clock goes down when it has less to do), and a clock on the card is not to be had everywhere. So a frame is drawn with one of its steps
-// done many times over, and one wait at its end: what it takes longer, over how many times, is that step. In between each it draws into another, tiny picture, so
+// done many times over, and one wait at its end; and then with twice as many: what it takes longer, over how many times, is that step. In between each it draws into another, tiny picture, so
 // that a chip which works in tiles has to put its picture down and take it up again, as it has to in a frame; what that alone costs is taken off (`switch`).
 import * as THREE from "three";
 
@@ -15,7 +15,7 @@ const KNOWN: [string, string][] = [
 const PER: Record<number, string> = { [THREE.HalfFloatType]: "half", [THREE.FloatType]: "float", [THREE.UnsignedByteType]: "byte" };
 
 /** `draw`: a frame, the same each time; `done`: wait for the card; `groups`: things in the scene, each to be left out of it once. `rest`: called between two, for the page to live. */
-export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: () => void, done: () => void, groups: Record<string, THREE.Object3D[]>, rest: () => Promise<unknown>, { times = 8, tries = 3 } = {}) {
+export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: () => void, done: () => void, groups: Record<string, THREE.Object3D[]>, rest: () => Promise<unknown>, { times = 4, tries = 3 } = {}) {
   const render = r.render,
     shadows = r.shadowMap.render,
     tiny = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }),
@@ -104,12 +104,20 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
     draw();
     listing = false;
     const whole = await time("", 0),
-      change = Math.max(0, (await time("change", times)) - whole) / (times * 4),
-      n = steps.length;
-    for (let i = 0; i < n; i++) steps[i].ms = Math.max(0, ((await time(keys[i], times)) - whole) / times - change);
+      // (The card works while the processor still tells it what to do, so the first times over may cost nothing: a step is done often enough to be most of the
+      // frame, and then as often again; what that adds is what it takes.)
+      cost = async (key: string, out?: THREE.Object3D[]) => {
+        let n = times,
+          t = await time(key, n, out);
+        while (t < whole * 1.3 + 3 && n < 64) (n = Math.min(64, n * 4)), (t = await time(key, n, out));
+        return Math.max(0, (await time(key, 2 * n, out)) - t) / n;
+      },
+      // (that one is done four times to a turn)
+      change = (await cost("change")) / 4;
+    for (let i = 0; i < steps.length; i++) steps[i].ms = Math.max(0, (await cost(keys[i])) - change);
     const main = steps.findIndex((s) => s.name === "scene"),
       without: Record<string, number> = {};
-    if (main >= 0) for (const [k, o] of Object.entries(groups)) without[k] = Math.max(0, ((await time(keys[main], times, o)) - whole) / times - change);
+    if (main >= 0) for (const [k, o] of Object.entries(groups)) without[k] = Math.max(0, (await cost(keys[main], o)) - change);
     return { whole: await time("", 0), change, steps, sceneWithout: without };
   } finally {
     r.render = render;

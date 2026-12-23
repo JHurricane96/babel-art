@@ -623,7 +623,7 @@ try {
             painted.set({ weather });
             for (let k = 0; k < 4; k++) painted.draw(1 / 30);
             return painted.passes({ times, tries });
-          }, [w, h, weather, Number(opt("times", 8)), Number(opt("tries", 3)), way]),
+          }, [w, h, weather, Number(opt("times", 4)), Number(opt("tries", 3)), way]),
           sum = r.steps.reduce((a, s) => a + s.ms, 0);
         console.log(`\n${size}, ${weather}${way && `, ${way}`}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each`);
         for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
