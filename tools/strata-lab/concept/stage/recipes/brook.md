@@ -34,6 +34,6 @@ animals stand in the gaps, or dark against the light beyond, as the deer do.
 **Cheated for the film:** rabbits are drawn about 1.5 times their size, the fox 1.4, squirrel and fish about twice, or the brushes paint them out; each falls as much faster, or it would seem to float. Nothing is
 slowed down. The crowns cast no shadow, and the near ones have only the sprays laid over them, not their own leaves.
 
-**Weak:** the squirrel is hard to see on the trunk; the deer go out of the picture while the camera turns to the fox.
+**Weak:** the squirrel is small on the trunk; the deer go out of the picture while the camera turns to the fox.
 
 **What it costs live** (NVIDIA L4): 99 frames a second at 1920x1080, 68 at 2560x1440, 36 on four screens.
