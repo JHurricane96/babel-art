@@ -41,6 +41,8 @@ export interface Fishing {
   shy?: { t: number; at: [number, number]; r: number };
   /** Whose eye they do not pass close by. */
   clear?: { of: V3; by: number };
+  /** True where a bird would hide what is to be seen: one that ever gets there is made anew. */
+  hides?: (p: V3, t: number) => boolean;
 }
 /** The birds, and where they strike the water. */
 export function fishing(o: Fishing) {
@@ -52,7 +54,7 @@ export function fishing(o: Fishing) {
   };
   const ring = (b: ReturnType<typeof one>, t: number): { p: V3; v: V3; up: V3 } => { const a = b.a0 + (b.turn * V * t) / b.r, e = 1.6 * Math.sin(t * 0.7 + b.bob), s = o.shy, p: V3 = [b.c[0] + b.r * Math.cos(a), b.h + e, b.c[1] + b.r * Math.sin(a)]; if (s) { const d = Math.hypot(p[0] - s.at[0], p[2] - s.at[1]), k = smooth(s.t - 0.2, s.t + 1.8, t) * smooth(s.r, s.r * 0.2, d); (p[1] += 14 * k), (p[0] += ((p[0] - s.at[0]) / (d + 1)) * 9 * k), (p[2] += ((p[2] - s.at[1]) / (d + 1)) * 9 * k); } const lean = Math.min(0.85, (V * V) / (b.r * 9.8 * 1.5)); return { p, v: [-Math.sin(a) * b.turn * V, 1.1 * Math.cos(t * 0.7 + b.bob), Math.cos(a) * b.turn * V], up: norm([-Math.cos(a) * lean, 1, -Math.sin(a) * lean]) }; };
   // (one that would pass close by us is made anew)
-  const near = (b: ReturnType<typeof one>) => { if (!o.clear) return false; for (let t = 0; t < 21; t += 0.12) { const p = ring(b, t).p; if (Math.hypot(p[0] - o.clear.of[0], p[1] - o.clear.of[1], p[2] - o.clear.of[2]) < o.clear.by) return true; } return false; }, birds = Array.from({ length: o.n }, (_, i) => { let b = one(i); for (let k = 0; k < 40 && near(b); k++) b = one(i); return b; });
+  const near = (b: ReturnType<typeof one>) => { if (!o.clear && !o.hides) return false; for (let t = 0; t < 21; t += 0.12) { const p = ring(b, t).p; if (o.hides?.(p, t)) return true; if (o.clear && Math.hypot(p[0] - o.clear.of[0], p[1] - o.clear.of[1], p[2] - o.clear.of[2]) < o.clear.by) return true; } return false; }, birds = Array.from({ length: o.n }, (_, i) => { let b = one(i); for (let k = 0; k < 40 && near(b); k++) b = one(i); return b; });
   const entry = birds.map((b) => { if (!b.d) return undefined; const s = ring(b, b.d.t); let u = 0; const at = (u: number): V3 => [s.p[0] + (s.v[0] * (1 - Math.exp(-0.9 * u))) / 0.9, s.p[1] - 0.5 * FALL * u * u + s.v[1] * u, s.p[2] + (s.v[2] * (1 - Math.exp(-0.9 * u))) / 0.9]; while (u < 6 && at(u)[1] > o.water(at(u)[0], at(u)[2], b.d.t + u) + 0.2) u += 0.02; return { s, u, at }; });
   const at = (i: number, t: number): Now => {
     const b = birds[i], e = entry[i];

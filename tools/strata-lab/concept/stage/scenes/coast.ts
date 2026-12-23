@@ -84,7 +84,10 @@ const BURSTS = FACES.flatMap((f) => crests(SEA, f.x, f.z, -4, SECS + 0.5, 1.15).
 
 // ---- The birds. They fall where the fish are driven up; as the whale comes they swerve out, and then they are back.
 const RB = rng(12), DIVES = Array.from({ length: 46 }, (_, i) => { const t = i < 24 ? 0.2 + 6.6 * ((i + RB()) / 24) : i < 28 ? 11.6 + RB() * 1.2 : 12.6 + 5.0 * ((i - 28 + RB()) / 18), a = RB() * TAU, r = 3 + 15 * Math.sqrt(RB()); return { t: t - 1.2, at: [WHERE[0] - 2 + r * 1.35 * Math.cos(a), WHERE[1] + r * Math.sin(a)] as [number, number] }; });
-const BIRDS = fishing({ n: 150, over: [WHERE[0] + 4, 0, WHERE[1] - 12], wide: 34, high: [13, 28], size: 1.75, dives: DIVES, water: (x, z, t) => sheet(x, z, t).y, seed: 3, shy: { t: B.out, at: WHERE, r: 26 }, clear: { of: EYE0, by: 17 } }),
+// (none between us and the whale while it is in the air)
+const JW = jointsOf(B.swims), SEEN = Array.from({ length: 40 }, (_, i) => { const t = B.out - 0.3 + i * 0.1; return { t, dirs: t > B.in + 0.6 ? [] : [0, 2, 5, 8, 11, 17, 22].map((k) => { const q = sub(JW(t)[k].p, EYE0), l = Math.hypot(...q); return { d: norm(q), l }; }) }; }),
+  hides = (p: V3, t: number) => { const s = SEEN[Math.round((t - B.out + 0.3) / 0.1)]; if (!s) return false; const q = sub(p, EYE0), l = Math.hypot(...q), n = norm(q); return s.dirs.some((e) => l < e.l + 4 && e.d[0] * n[0] + e.d[1] * n[1] + e.d[2] * n[2] > Math.cos(3.6 * rad)); };
+const BIRDS = fishing({ hides, n: 150, over: [WHERE[0] + 4, 0, WHERE[1] - 12], wide: 34, high: [13, 28], size: 1.75, dives: DIVES, water: (x, z, t) => sheet(x, z, t).y, seed: 3, shy: { t: B.out, at: WHERE, r: 26 }, clear: { of: EYE0, by: 17 } }),
   MORE = fishing({ n: 90, over: [40, 0, -122], wide: 60, high: [26, 66], size: 2.0, dives: [], water: () => 0, seed: 9 });
 
 // ---- What the whale throws up.
@@ -164,6 +167,8 @@ const scene: Stage = {
     for (const o of STACKS) {
       if (o.point) { // (the small ones: broken slabs, wet and dark below)
         const n = o.r > 4 ? 5 : 3;
+        // (and one solid lump inside, or the sea shows through between them)
+        { const d = [MODELS["painted-boulder-limestone"](o.seed * 3 + 1, { detail: 2 })].flat(); let far = 0, top = -1e9; for (const m of d) for (let j = 0; j < m.positions.length; j += 3) (far = Math.max(far, Math.hypot(m.positions[j], m.positions[j + 2]))), (top = Math.max(top, m.positions[j + 1])); const k = (o.r * 0.74) / far, h = (6 + 0.5 * o.h) / top; for (const q of d) s.add(lighter(q, 1.15), { at: [o.x, -6, o.z], scale: [k, h, k], turn: 50 * o.seed, tint: "#c4bcaa", tag: "rocks" }); }
         for (let i = 0; i < n; i++) { const a = (i / n) * TAU + o.seed, r = i ? o.r * 0.62 : 0, d = [MODELS["painted-outcrop-limestone"](o.seed * 5 + i, { detail: 2 })].flat(), far = (e: number) => Math.max(...d.map((m) => { let q = 0; for (let j = e; j < m.positions.length; j += 3) q = Math.max(q, Math.abs(m.positions[j])); return q; })), h = ((o.h + 3) * (i ? 0.45 + 0.35 * R() : 1)) / far(1), k = (o.r * (i ? 0.62 : 0.85)) / Math.max(far(0), far(2)); for (const q of d) s.add(lighter(stout(q, (top) => top * h - 3 > 2.4), 1.15), { at: [o.x + r * Math.cos(a), -3, o.z + r * Math.sin(a)], scale: [k, h, k], turn: 73 * i + 40 * o.seed, lean: [9 * (R() - 0.5), 9 * (R() - 0.5)], tint: "#c4bcaa", tag: "rocks" }); }
         continue;
       }

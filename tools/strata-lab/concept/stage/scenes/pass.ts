@@ -48,9 +48,9 @@ const POWDER: Billow[] = (() => {
       // (on our side it is thrown up in towers, some higher than others)
       tower = smooth(0.3, 0.75, n01(px / 62, t * 0.55, 41)) * (1 - 0.6 * w * w), jump = near * (38 + 50 * tower) * (0.45 + 0.55 * R()) * (1 - 0.3 * smooth(0.7, 1.5, r / big)), up = near * R() * (38 + 44 * tower);
     // (it comes over the ground in front and is rolled up and back)
-    l.push({ p: [px, g + r * 0.35 + up, z], t, v: [((x2 - x) / dl) * k + w * 9, ((g2 - g) / dl) * k * 0.92 + 5 + 9 * R() * smooth(0, 300, F) + jump, ((z2 - z) / dl) * k], r, life: 8 + (near > 0 ? 5 : 2.5) * R(), drag: 0.42 + 0.2 * R(), rise: 1.2 + 2.2 * R() });
+    l.push({ p: [px, g + r * 0.35 + up, z], t, v: [((x2 - x) / dl) * k + w * 9, ((g2 - g) / dl) * k * 0.92 + 5 + 9 * R() * smooth(0, 300, F) + jump, ((z2 - z) / dl) * k], r, life: near > 0 ? 8 + 5 * R() : 8.6 + 0.9 * R(), drag: 0.42 + 0.2 * R(), rise: 1.2 + 2.2 * R() });
   }
-  const from = l.findIndex((b) => FRONT(b.t) > 600); return [...l.slice(0, from), ...gathered(l.slice(from), 4, 0.25)];
+  const from = l.findIndex((b) => FRONT(b.t) > 600); return [...gathered(l.slice(0, from), 4, 0.25, 0, 0.45), ...gathered(l.slice(from), 4, 0.25)];
 })();
 
 /** Which way each corner of a model faces. */
