@@ -17,6 +17,7 @@ import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, OWN, terrain } from "./ground";
+import { LINES, Pictures } from "./cards";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
 import type { Shown, Wanted } from "./show";
@@ -113,9 +114,11 @@ const scene = new THREE.Scene(),
   sky = skyMesh();
 /** Left out, to see the page without it: &without=herds,climes. */
 const without = (what: string) => (Q.get("without") ?? "").split(",").includes(what);
-const wood = new Wood(light.casters),
+/** On a small screen what stands far off is drawn as pictures of itself (cards.ts). */
+const pictures = lite ? new Pictures(renderer) : undefined,
+  wood = new Wood(light.casters, false, false, pictures),
   /** Shrubs and rocks. */
-  low = new Wood(undefined, true, !lite),
+  low = new Wood(undefined, true, !lite, pictures),
   life = new Life(),
   herds: Herds = new Herds(
     { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
@@ -202,6 +205,7 @@ function resize() {
   cam.fov = w >= h ? 45 : 58;
   cam.updateProjectionMatrix();
   fine = Number(Q.get("fine")) || Math.max(0.27, Math.min(1, Math.min(h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)) / 1303.7));
+  LINES.value = Math.min(1, FINE / w) * h / (2 * Math.tan((cam.fov * deg) / 2));
   wood.setFine(fine);
   low.setFine(fine);
   grass.setFine(fine);
@@ -681,6 +685,7 @@ async function go(i: number) {
     herds.warm(cast);
     ready(works.warm(true));
     motes.warm(true);
+    for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
     for (const [m] of hid) m.visible = true;
@@ -1352,7 +1357,8 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; laid?: number; clear?: number }) {
+function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number }) {
+  if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
   if (o.clear !== undefined) clear = !!o.clear;
   laid = o.laid ?? laid;
   over = o.over ?? over;
@@ -1365,6 +1371,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
 /** For checks, from outside: step it, look at it, time it. */
 (window as any).painted = {
   tune,
+  fine: () => fine,
   /** Do all that a frame needs but draw no picture (to time the processor's part, where there is no card). */
   quiet: (on: boolean) => ((dev!.quiet = on), (style!.draw = on ? () => "" : Styler.prototype.draw)),
   ready: () => !!dev && $("loading").hidden,
