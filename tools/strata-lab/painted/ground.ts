@@ -370,8 +370,8 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   // the country's own floor (floors.ts): two kinds of patches, whose borders wander; so far off that they would be specks, their mean
   if (soft > 0.01 && got > 0.5 && fa.a + fb.a > 0.01) {
     fa /= got; fb /= got; fz /= got; vec3 A = fa.rgb / max(fa.a, 1e-3), B = fb.rgb / max(fb.a, 1e-3); /* (the picture's own grade makes strong colours stronger: here they are earth) */ A = mix(vec3(dot(A, vec3(0.3, 0.59, 0.11))), A, 0.66); B = mix(vec3(dot(B, vec3(0.3, 0.59, 0.11))), B, 0.66); vec2 bend = 0.55 * (vec2(vn3(vec3(w0 / fz.x * 2.1, 85.0)), vn3(vec3(w0 / fz.x * 2.1, 87.0))) - 0.5);
-    float na = 0.68 * vn3(vec3(w0 / fz.x + bend, 81.0)) + 0.32 * vn3(vec3(w0 / fz.x * 3.1, 83.0)), nb = 0.68 * vn3(vec3(w0.yx / fz.y - bend, 91.0)) + 0.32 * vn3(vec3(w0 / fz.y * 3.1, 93.0));
-    float ma = mix(smoothstep(-0.06, 0.06, na - mix(0.74, 0.26, fa.a)), fa.a, smoothstep(150.0, 600.0, d / fz.x)) * step(0.01, fa.a), mb = mix(smoothstep(-0.06, 0.06, nb - mix(0.74, 0.26, fb.a)), fb.a, smoothstep(150.0, 600.0, d / fz.y)) * step(0.01, fb.a), sh = 0.84 + 0.32 * vn3(vec3(w0 / 3.7, 95.0));
+    float na = 0.52 * vn3(vec3(w0 / fz.x + bend, 81.0)) + 0.3 * vn3(vec3(w0 / fz.x * 2.7, 83.0)) + 0.18 * vn3(vec3(w0 / fz.x * 7.9, 84.0)), nb = 0.52 * vn3(vec3(w0.yx / fz.y - bend, 91.0)) + 0.3 * vn3(vec3(w0 / fz.y * 2.7, 93.0)) + 0.18 * vn3(vec3(w0 / fz.y * 7.9, 94.0));
+    float ma = mix(smoothstep(-0.07, 0.07, na - mix(0.7, 0.3, fa.a)), fa.a, smoothstep(150.0, 600.0, d / fz.x)) * step(0.01, fa.a), mb = mix(smoothstep(-0.07, 0.07, nb - mix(0.7, 0.3, fb.a)), fb.a, smoothstep(150.0, 600.0, d / fz.y)) * step(0.01, fb.a), sh = 0.84 + 0.32 * vn3(vec3(w0 / 3.7, 95.0));
     ma *= 0.86 * soft; mb *= 0.86 * soft; vec3 dcA = mix(mix(c, A * sh, ma), B * sh, mb); dc = mix(mix(dc, A * sh * dry, ma), B * sh * dry, mb); c = dcA; grass *= (1.0 - ma * (1.0 - fz.z)) * (1.0 - mb * (1.0 - fz.w));
   }
   return dry > 0.02 && !fine ? dc / dry : c; // (on the fine land the bed is drawn, and goes dark into the water)
