@@ -112,6 +112,9 @@ export interface Style {
   veil?: boolean;
   /** How many limbs are drawn far off, where a crown stands on limbs and not on its trunk (0). */
   arms?: number;
+  /** How many times its own thickness a thin trunk may have far off (1.8; 1.2 under fronds), where it would be too thin to see:
+   *  less where the trunk is much of the tree, or it would be seen to swell. */
+  stout?: number;
   /** How many sides its trunk has far off (3): more where the trunk is most of the tree. */
   sides?: number;
 }
@@ -572,7 +575,12 @@ export function draw(plan: Plan, detail: number, season = 0): MeshData[] {
     const [sides, segs] = detail === 2 ? (NEAR[w.level] ?? [0, 0]) : detail === 1 ? (full && w.level ? [3, 2] : (MID[w.level] ?? [0, 0])) : [w.level ? 3 : (st.sides ?? 3), w.level || small ? 1 : plan.fronds.length ? (boles.length > 1 ? 2 : 4) : boles.length > 1 ? 1 : 2];
     if (!sides) continue;
     const l = resample(w.l, segs, w.level ? 1 : detail ? 1.4 : plan.fronds.length ? 1.3 : 2.2),
-      thin = detail < 2 ? { ...l, r: l.r.map((r) => r * (detail ? 1.06 : 1.15)) } : l,
+      // (far off a thin trunk is stouter than it is: under a pixel wide it would go, and leave the crown afloat)
+      least = small ? 0 : Math.min(w.level ? 0.23 : 0.41, 0.045 * h),
+      swell = st.stout ?? (plan.fronds.length ? 1.2 : 1.8),
+      // (and the limbs that hold a flat crown up, thinner still, keep their thickness to the end)
+      own = (r: number) => (w.level && !st.stout ? Math.max(r, 0.8 * l.r[0]) : r) * swell,
+      thin = detail < 2 ? { ...l, r: l.r.map((r) => (detail ? r * 1.06 : 1.15 * Math.max(r, Math.min(own(r), least)))) } : l,
       rel = st.relief ?? 0;
     tube(wood, thin, sides, (_, k, p) => st.bark(p, clamp(p[1] / h), k, h1(k * 3.1 + Math.floor(p[1] * 2.7) * 7.7 + w.level)), {
       lobes: w.level === 0 ? (i) => (i < 3 ? [0.3, 0.16, 0.06][i] : 0) : undefined,

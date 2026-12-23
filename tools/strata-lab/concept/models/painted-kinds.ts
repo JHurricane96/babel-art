@@ -210,6 +210,7 @@ function birch(g: Grow, habit: number): Style {
     wide: 0.42,
     body: 0.8,
     puff: [0.12, 0.02],
+    stout: 1.35,
     pale: [0.085, 0.04],
     bodies: 0.5,
     hem: 0.75,
@@ -274,7 +275,7 @@ function acacia(g: Grow, habit: number): Style {
     }
   return {
     leaf: ["#1d2817", "#3f4e27", "#646d37", "#8d8a4e"],
-    arms: 4,
+    arms: 3,
     puff: [0.16, 0.0],
     layered: 3,
     bark: barky(["#3f342b", "#5d4d3f", "#74634f"]),
