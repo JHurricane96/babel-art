@@ -28,6 +28,7 @@ select { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg)
 select:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 button:disabled { opacity: 0.45; cursor: default; }
 #new { flex-wrap: wrap; }
+@media (max-width: 600px) { #new { flex-wrap: nowrap; overflow-x: auto; width: 100%; } #new > * { flex: none; } }
 button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 </style>
 <div class="app">

@@ -1,6 +1,6 @@
 // The painted page as a visitor has it: its own loop running, on a phone-shaped and a wide window, looked round, walked, paused,
 // its weather and its place changed. Says what went wrong, and leaves a picture of each.
-//   node visit.mjs OUT [--seed=YYYYMMDD] [--only=wide|phone]
+//   node visit.mjs OUT [--seed=YYYYMMDD] [--only=wide|phone] [--test: the test page, and something chosen from its "Show me"]
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -13,7 +13,7 @@ const args = process.argv.slice(2),
   seed = args.find((a) => a.startsWith("--seed="))?.slice(7) ?? "20261223",
   dir = mkdtempSync(join(tmpdir(), "painted-")),
   wait = (ms) => new Promise((f) => setTimeout(f, ms));
-execFileSync("node", [join(dirname(fileURLToPath(import.meta.url)), "build.mjs"), join(dir, "p.html"), "--standalone"]);
+execFileSync("node", [join(dirname(fileURLToPath(import.meta.url)), "build.mjs"), join(dir, "p.html"), "--standalone", ...(args.includes("--test") ? ["--test"] : [])]);
 let bad = 0;
 const visit = async (w, h, touch) => {
   const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH),
@@ -69,6 +69,20 @@ const visit = async (w, h, touch) => {
     must(f.place !== a.place && f.along === 0, "the next place is not another place");
     must(f.wide <= w, `the page is ${f.wide} px wide in ${w}`);
     must(!/wrong/.test(f.note), f.note);
+    if (args.includes("--test")) {
+      // (a keyboard's or a phone's way of choosing comes to the same)
+      const shown = await p.evaluate(() => { const r = document.getElementById("show").getBoundingClientRect(); return r.width > 60 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+      must(shown, "the list of things to see is not wholly on the screen");
+      await p.selectOption("#show", { label: "Windmill" });
+      await p.waitForFunction(() => !painted.ready(), null, { timeout: 20000 });
+      await p.waitForFunction(() => painted.ready(), null, { timeout: 90000 });
+      await p.waitForFunction(() => painted.works.all.some((w) => w.turns.length), null, { timeout: 40000 }).catch(() => 0);
+      await wait(2500);
+      const g = await p.evaluate(() => ({ mill: painted.works.all.some((w) => w.turns.length), place: document.getElementById("place").textContent, more: document.querySelector("#show + button").disabled }));
+      must(g.mill && !g.more, `asked for a windmill, came to ${g.place}`);
+      must((await at()).wide <= w, "the page is wider than the screen now");
+      done("windmill");
+    }
     await p.screenshot({ path: `${out}-${w}.png` });
     console.log(`${wrong.length ? "BAD " : "ok  "} ${w}x${h}: turned ${(((b.yaw - a.yaw) * 180) / Math.PI).toFixed(0)} degrees, walked ${c.along.toFixed(0)} m in 7 s, from ${a.place} to ${f.place}${wrong.length ? `: ${wrong.join(" | ")}` : ""} (${steps.join(", ")})`);
   } catch (e) {
