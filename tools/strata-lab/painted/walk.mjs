@@ -14,9 +14,10 @@
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place); on the card, or small
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail)
+//   book    the whole day on one sheet: --n=24 places evenly along the way, each at its own hour (or --weather=noon for all), named
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|versions|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
+//   node walk.mjs way|seams|pops|hidden|clouds|versions|book|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -323,6 +324,26 @@ try {
       }
     }
     console.log(since());
+  }
+  if (what.includes("book")) {
+    const n = Number(opt("n", 24)), cols = Number(opt("cols", 4)), png = await page.evaluate(async ([n, cols, weather, title]) => {
+      const P = painted, c = document.getElementById("view"), w = Math.round(c.width / 1), h = Math.round(c.height / 1), s = document.createElement("canvas"), g = s.getContext("2d"), long = P.long(), rest = () => new Promise((f) => setTimeout(f, 4));
+      s.width = cols * w; s.height = Math.ceil(n / cols) * h;
+      if (weather) P.set({ weather });
+      for (let i = 0; i < n; i++) {
+        const at = Math.min(long - 50, (long * (i + 0.3)) / n), b = await P.stand(at);
+        for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
+        P.set({ time: 20 + i });
+        for (let k = 0; k < 4; k++) P.draw(1 / 30);
+        const x = (i % cols) * w, y = Math.floor(i / cols) * h;
+        g.drawImage(c, x, y, w, h);
+        g.font = `${Math.round(h / 15)}px sans-serif`; g.fillStyle = "rgba(0,0,0,0.55)";
+        const t = `${(at / 1000).toFixed(1)} km  ${b.biome}`; g.fillRect(x, y, g.measureText(t).width + 14, h / 11); g.fillStyle = "#fff"; g.fillText(t, x + 7, y + h / 14);
+      }
+      return s.toDataURL("image/jpeg", 0.88);
+    }, [n, cols, opt("weather", ""), ""]);
+    writeFileSync(opt("out", "book.jpg"), Buffer.from(png.split(",")[1], "base64"));
+    console.log("book", since());
   }
   if (what.includes("birds")) {
     // each habit sent once, from where we stand; drawn at three moments of it; and that none of them goes through the land

@@ -209,7 +209,9 @@ let light1: ReturnType<typeof daylight>,
   moment: Moment,
   /** How often the light has been set anew at once. */
   resets = 0;
-const DAY = () => (places[places.length - 1]?.at ?? 1) + 2000,
+/** How long the day is, in metres walked. */
+let dayLong = 1;
+const DAY = () => dayLong,
   sunAlong = (at: number) => {
     let i = 0;
     while (i < suns.length - 1 && suns[i + 1].at < at) i++;
@@ -781,6 +783,7 @@ async function start() {
   say("Finding places…");
   const found = await ask({ type: "places", land: L, km: 40 });
   places = found.spots;
+  dayLong = (places[places.length - 1]?.at ?? 1) + 2000;
   light1 = daylight(SEED);
   moment = light1.fixed("noon");
   grids.rock(L.rock, L.n, L.cell);
@@ -1040,6 +1043,14 @@ press("test", () => void test().catch(fail));
   marks,
   places: () => places.map((p) => ({ ...p, name: BIOMES[p.biome].name })),
   go,
+  /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
+  stand: async (at: number) => {
+    const { spot } = await ask({ type: "spot", coarse: coarse.pts, coarseAt: coarse.at, at });
+    places.push(spot);
+    await go(places.length - 1);
+    return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
+  },
+  long: () => dayEnd(),
   eye,
   draw,
   set: (o: { weather?: string; smear?: number; time?: number }) => {

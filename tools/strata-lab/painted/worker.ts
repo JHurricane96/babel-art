@@ -5,7 +5,7 @@ import { hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
 import { landFromWorld, setLand } from "../vista/land";
-import { spots } from "./survey";
+import { spot, spots } from "./survey";
 import { lowIn } from "./low";
 import { grown } from "./trees";
 import { WADE, coarser } from "./wade";
@@ -50,6 +50,8 @@ function work(job: any) {
   } else if (job.type === "places") {
     const j = planJourney(job.land);
     post({ coarse: j.coarse, coarseAt: j.coarseAt, spots: spots((s) => pointAt(j.coarse, j.coarseAt, s), Math.min(job.km * 1000, j.coarseAt[j.coarseAt.length - 1])) });
+  } else if (job.type === "spot") {
+    post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at) });
   } else if (job.type === "way") {
     // the walk on from a point, in full detail, as far as `to` metres along the day's way
     post({ way: refine({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.x, job.z, job.to) });

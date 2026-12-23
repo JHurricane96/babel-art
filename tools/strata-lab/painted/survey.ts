@@ -93,6 +93,12 @@ export interface Spot {
   biome: number;
   score: number;
 }
+/** The best view from the way itself, `s` metres along it, whatever it is like there. */
+export function spot(point: (s: number) => [number, number], s: number): Spot {
+  const [x, z] = point(s),
+    best = round(x, z).reduce((a, b) => (score(b.v) > score(a.v) ? b : a));
+  return { at: s, x, z, az: best.az, staged: false, biome: biomeAt(x, z), score: score(best.v) };
+}
 /** The best places along a walk (`point` gives where it is `s` metres along), each at least `apart` metres from the next. */
 export function spots(point: (s: number) => [number, number], total: number, step = 400, apart = 3500): Spot[] {
   const all: Spot[] = [];
