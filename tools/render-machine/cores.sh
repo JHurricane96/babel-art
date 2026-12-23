@@ -25,14 +25,20 @@ try() {
   if OUT=$("$@" 2>"$T/err"); then printf ' ok\n'; else printf ' no\n'; return 1; fi
 }
 run() { # the same, but it has to work: tried a few times (what was only just made can take a moment to be known)
-  local i
-  for i in 1 2 3 4; do
+  local i=0 waits=0
+  while :; do
     try "$@" && return
     if grep -q "active account" "$T/err"; then
-      printf '\nCloud Shell is not signed in. Type:  gcloud auth login\nIt says you are signed in already, and asks whether to go on: type Y. Open the link it shows, paste the code back here, and paste the line for this trial again.\n'
-      exit 1
+      # Cloud Shell asks for a tap on Authorize when Google is first asked something, and that first try fails meanwhile.
+      waits=$((waits + 1))
+      [ $waits -le 18 ] || { printf '\nStill not signed in after three minutes. Type  gcloud auth login  and answer Y, then paste the line for this trial again.\n'; exit 1; }
+      [ $waits -gt 1 ] || printf '\n    Tap Authorize if a box appears. This goes on by itself: leave it running.\n\n'
+      sleep "${PAUSE:-10}"
+      continue
     fi
-    [ $i = 4 ] || sleep "${PAUSE:-8}"
+    i=$((i + 1))
+    [ $i -lt 4 ] || break
+    sleep "${PAUSE:-8}"
   done
   printf '\nStopped. Show Claude this:\n%s\n' "$(cat "$T/err")"
   exit 1
