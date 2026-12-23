@@ -84,7 +84,7 @@ const BURSTS = FACES.flatMap((f) => crests(SEA, f.x, f.z, -4, SECS + 0.5, 1.15).
 
 // ---- The birds. They fall where the fish are driven up; as the whale comes they swerve out, and then they are back.
 // (few, or they are a swarm and one looks at none of them)
-const DIVES = ([[1.2, 5, -4], [2.9, -7, 3], [4.0, 9, 5], [5.6, 0, -6], [6.6, -4, 6], [13.4, 8, -2], [14.9, -6, -4]] as const).map(([t, x, z]) => ({ t, at: [WHERE[0] + x, WHERE[1] + z] as [number, number] }));
+const DIVES = ([[1.2, 5, -4], [2.9, -7, 3], [4.0, 9, 5], [5.4, 13, -13], [6.4, -9, -15], [13.4, 8, -2], [14.9, -6, -4]] as const).map(([t, x, z]) => ({ t, at: [WHERE[0] + x, WHERE[1] + z] as [number, number] }));
 // (none between us and the whale while it is in the air)
 const JW = jointsOf(B.swims), SEEN = Array.from({ length: 40 }, (_, i) => { const t = B.out - 0.3 + i * 0.1; return { t, dirs: t > B.in + 0.6 ? [] : [0, 2, 5, 8, 11, 17, 22].map((k) => { const q = sub(JW(t)[k].p, EYE0), l = Math.hypot(...q); return { d: norm(q), l }; }) }; }),
   hides = (p: V3, t: number) => { const s = SEEN[Math.round((t - B.out + 0.3) / 0.1)]; if (!s) return false; const q = sub(p, EYE0), l = Math.hypot(...q), n = norm(q); return s.dirs.some((e) => l < e.l + 4 && e.d[0] * n[0] + e.d[1] * n[1] + e.d[2] * n[2] > Math.cos(3.6 * rad)); };
