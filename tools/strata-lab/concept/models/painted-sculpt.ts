@@ -89,6 +89,8 @@ export interface Skin {
   rough?: Field;
   /** How wide the hollows are that count as shut in (m). */
   shut?: number;
+  /** How much darker a place is for being shut in (0.5). */
+  dim?: number;
   /** Pieces that touch neither the ground nor the rest may stay (they lie on something drawn another way). */
   loose?: boolean;
   /** Which way a place looks, if not straight out. */
@@ -168,8 +170,11 @@ export function carve(m: Mesh, f: Field, lo: V3, hi: V3, most: number, S: Skin) 
         const d = f(p);
         if (Math.abs(d) > 0.02 * h) p = along(p, slope(p, h * 0.2, d), -clamp(d, -0.45 * h, 0.45 * h));
       }
-      const n = slope(p, h * 0.3, f(p)),
-        w = S.shut ?? 1.4;
+      let n = slope(p, h * 0.3, f(p));
+      const w = S.shut ?? 1.4,
+        e = 0.6 * h;
+      // (where it is thinner than one step of the grid its slope may point back into it)
+      if (f(along(p, n, e)) < 0 && f(along(p, n, -e)) > 0) n = mul(n, -1);
       let open = 1,
         thick = S.through ?? 0;
       for (const [t, k] of [[0.18, 0.3], [0.45, 0.3], [1, 0.4]]) open -= (k * Math.max(0, w * t - g(along(p, n, w * t)))) / (w * t);
@@ -187,18 +192,33 @@ export function carve(m: Mesh, f: Field, lo: V3, hi: V3, most: number, S: Skin) 
     const a = v[at(i, j, k)] < 0;
     for (const [e, b] of [[0, v[at(i + 1, j, k)]], [1, v[at(i, j + 1, k)]], [2, v[at(i, j, k + 1)]]]) {
       if (a === b < 0) continue;
-      const q = e === 0 ? [point(i, j - 1, k - 1), point(i, j, k - 1), point(i, j, k), point(i, j - 1, k)] : e === 1 ? [point(i - 1, j, k - 1), point(i, j, k - 1), point(i, j, k), point(i - 1, j, k)] : [point(i - 1, j - 1, k), point(i, j - 1, k), point(i, j, k), point(i - 1, j, k)],
-        out = q.reduce((s, x) => add(s, x.n), [0, 0, 0] as V3);
-      let n = cross(sub(q[2].p, q[0].p), sub(q[3].p, q[1].p));
-      if (len(n) < 1e-10) continue;
-      n = norm(dot(n, out) < 0 ? mul(n, -1) : n);
-      const id = i * 7.3 + j * 3.1 + k * 5.7 + e * 1.9,
+      const q = e === 0 ? [point(i, j - 1, k - 1), point(i, j, k - 1), point(i, j, k), point(i, j - 1, k)] : e === 1 ? [point(i - 1, j, k - 1), point(i, j, k - 1), point(i, j, k), point(i - 1, j, k)] : [point(i - 1, j - 1, k), point(i, j - 1, k), point(i, j, k), point(i - 1, j, k)];
+      // (which way round its corners go, seen from outside, is known from the grid, however thin it is there)
+      const s = a === (e !== 1) ? 1 : -1,
+        face = (A: number, B: number, C: number) => mul(cross(sub(q[B].p, q[A].p), sub(q[C].p, q[A].p)), s),
+        id = i * 7.3 + j * 3.1 + k * 5.7 + e * 1.9,
         own = 1 + play * (h1(id) - 0.5),
+        all = norm(mul(cross(sub(q[2].p, q[0].p), sub(q[3].p, q[1].p)), s)),
         V = q.map((x) => {
-          const d = norm(mix(n, x.n, soft));
-          return m.v(x.p, tone(S.look(x.p, x.n, x.thick, x.open, id), own), S.lean ? S.lean(x.p, d, x.thick) : d, 0, 0.5 + 0.5 * x.open);
+          const d = norm(mix(all, x.n, soft));
+          return { x, to: S.lean ? S.lean(x.p, d, x.thick) : d, c: tone(S.look(x.p, x.n, x.thick, x.open, id), own), at: -1 };
+        }),
+        flat = ([A, B, C]: number[], [D, E, F]: number[]) => dot(norm(face(A, B, C)), norm(face(D, E, F))),
+        [one, two] = [[[0, 1, 2], [0, 2, 3]], [[0, 1, 3], [1, 2, 3]]];
+      // folded along whichever way across it lies flatter
+      for (const t of flat(one[0], one[1]) >= flat(two[0], two[1]) ? one : two) {
+        const n = face(t[0], t[1], t[2]);
+        if (len(n) < 1e-10) continue;
+        const [A, B, C] = t.map((c) => {
+          const o = V[c],
+            off = dot(o.to, norm(n)),
+            put = (to: V3) => m.v(o.x.p, o.c, to, 0, 1 - (S.dim ?? 0.5) * (1 - o.x.open));
+          // (a normal that points away from its own face would have it turned over and lit from behind)
+          if (off < 0.12) return put(norm(along(o.to, norm(n), 0.12 - off)));
+          return o.at < 0 ? (o.at = put(o.to)) : o.at;
         });
-      m.quad(V[0], V[1], V[2], V[3]);
+        m.tri(A, B, C);
+      }
     }
   }
 }
