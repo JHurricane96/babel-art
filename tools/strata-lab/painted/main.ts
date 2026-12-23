@@ -660,8 +660,10 @@ async function foresee() {
   renderer.render = ((s: THREE.Scene, c: THREE.Camera) => s[renderer.getRenderTarget() === dev!.main ? "traverse" : "traverseVisible"]((o) => note(o, s, c))) as typeof render;
   try {
     draw(0);
-    // (their shadows, a tree's as `ready` has them; and those of the far woods)
+    // (which way things face, for the brushes: of what is not to be seen just now, too)
     renderer.setRenderTarget(tiny);
+    scene.traverse((o) => o.userData.facing && note(o, scene, cam, o.userData.facing as THREE.Material));
+    // (their shadows, a tree's as `ready` has them; and those of the far woods)
     scene.traverse((o) => (o.userData.casts || (o as THREE.Mesh).castShadow) && (o as THREE.Mesh).customDepthMaterial && note(o, o.userData.casts ? wings : scene, cam, (o as THREE.Mesh).customDepthMaterial));
     note(new THREE.Mesh(new THREE.BufferGeometry(), SHADE), light.casters, cam);
   } finally {
