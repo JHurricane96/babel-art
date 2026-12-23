@@ -30,6 +30,47 @@ export const walker: Model = (seed, P): MeshData[] => person(seed, P).out;
 /** Where the same walker's two hands close, in its own frame: for a rope, a net or a rail put in them. */
 export const grips = (seed: number, P: Params): V3[] => person(seed, { ...P, detail: 0 }).hands;
 
+/**
+ * How someone at work holds themselves (painted-folk.ts). In metres of a body 1.75 m tall: x ahead, y up, z to
+ * their right. Left and right come as pairs, the right first.
+ */
+export interface Stance {
+  hip: V3;
+  /** How far the back is bent over (radians, at the shoulders), and which way the head tips from upright: down is more. */
+  bend: number;
+  head: number;
+  /** How far the shoulders and the head are turned to the right (radians). */
+  turn: number;
+  face: number;
+  /** The ankles, and how far each foot is tipped toe down (radians). */
+  feet: [V3, V3];
+  toes: [number, number];
+  /** Where each hand closes. */
+  hands: [V3, V3];
+}
+export interface Worker {
+  stance: Stance;
+  /** The head beside a grown one's (1): a child's is larger for its height. */
+  headed?: number;
+  /** A direction the arms never point in. */
+  across?: V3;
+  /** What they carry or work with. */
+  more?(m: Mesh, k: Held): void;
+}
+export interface Held {
+  detail: number;
+  /** A place in their frame, scaled to their size; and one u metres up the spine from the hips. */
+  at(x: number, y: number, z: number): V3;
+  spine(u: number, x?: number, z?: number): V3;
+  hands: V3[];
+  size: number;
+}
+/** Someone at work, and how far a foot or a hand is from where it was meant to be (m). */
+export const worker = (seed: number, P: Params, w: Worker): { mesh: MeshData; short: number } => {
+  const o = person(seed, P, w);
+  return { mesh: o.out[0], short: o.short };
+};
+
 /** A sheet of cloth: a grid over u and v (0 to 1), lit by its own folds. `out` is roughly which way it faces. */
 function sheet(m: Mesh, nu: number, nv: number, p: (u: number, v: number) => V3, col: (u: number, v: number) => V3, out: (u: number, v: number) => V3, closed = true) {
   const id: number[][] = [],
@@ -64,7 +105,9 @@ function through(rows: number[][]): (t: number) => number[] {
   };
 }
 
-function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
+function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: V3[]; short: number } {
+  const S = W?.stance;
+  let short = 0;
   const R = rng(seed),
     detail = clamp(Math.round(num(P, "detail", 1)), 0, 2),
     fine = detail === 2,
@@ -77,14 +120,17 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
     coat = hex(coatName.startsWith("#") ? coatName : (COATS[coatName] ?? COATS.red)),
     skin = mix(hex("#e2b896"), hex("#8c5c3e"), r[2]),
     hair = mix(hex("#2a2019"), hex("#9a7444"), r[3] * r[3]),
-    trousers = mix(hex("#473d35"), hex("#6d5e4b"), r[4]),
+    // a skirt to the calf, of its own colour, under a bodice (and another under it)
+    skirt = P.skirt ? hex(String(P.skirt)) : null,
+    trousers = skirt ? tone(skirt, 0.92) : P.trousers ? hex(String(P.trousers)) : mix(hex("#473d35"), hex("#6d5e4b"), r[4]),
     boot = hex("#35271e"),
     leather = mix(hex("#7a5a3a"), hex("#5e4630"), r[5]),
     blanket = mix(hex("#7d8a8c"), hex("#b89a5a"), r[6]),
-    wool = [hex("#8a3f33"), hex("#c2b48f"), hex("#46606b"), hex("#7d7a4a"), hex("#5b4a5c")][Math.floor(r[13] * 5)],
+    kerchief = P.kerchief ? hex(String(P.kerchief)) : null,
+    wool = kerchief ?? [hex("#8a3f33"), hex("#c2b48f"), hex("#46606b"), hex("#7d7a4a"), hex("#5b4a5c")][Math.floor(r[13] * 5)],
     flag = (name: string, d: boolean) => (P[name] === undefined ? d : Number(P[name]) > 0),
     task = P.arms === "mend" || P.arms === "haul" || P.arms === "carry" ? P.arms : "down",
-    busy = task !== "down",
+    busy = task !== "down" || !!S,
     pack = flag("pack", r[7] < 0.7),
     lantern = flag("lantern", false) && !busy,
     staff = flag("staff", r[8] < 0.4) && !busy,
@@ -94,8 +140,8 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
     scarf = flag("scarf", r[14] < 0.45) && !hood,
     beard = flag("beard", r[15] < 0.35),
     apron = flag("apron", false) && !cloak,
-    hat = mix(hex("#5a4a38"), hex("#c7ad6c"), r[10] < 0.5 ? 0 : 1),
-    look = P.look === "up" ? 0.7 : P.look === "down" ? -0.7 : clamp(num(P, "look", task === "mend" ? -0.3 : 0), -1, 1);
+    hat = P.brim ? hex(String(P.brim)) : mix(hex("#5a4a38"), hex("#c7ad6c"), r[10] < 0.5 ? 0 : 1),
+    look = S ? 0 : P.look === "up" ? 0.7 : P.look === "down" ? -0.7 : clamp(num(P, "look", task === "mend" ? -0.3 : 0), -1, 1);
   const gait = P.gait === "walk" || P.gait === "sit" ? P.gait : "stand",
     walk = gait === "walk",
     sit = gait === "sit",
@@ -107,11 +153,12 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
   const m = new Mesh("solid"),
     glow = new Mesh("emissive");
   const seat = num(P, "seat", 0.45),
-    hipY = sit ? seat + 0.09 : walk ? 0.875 - 0.025 * Math.cos(2 * w2) : pull ? 0.84 : 0.9, // highest over the standing leg, which is then nearly straight
-    lean = walk ? 0.07 : sit ? (task === "mend" ? 0.12 : 0.05) : pull ? -0.2 - 0.05 * Math.sin(w2) : task === "mend" ? 0.06 : 0.015;
+    hipY = S ? S.hip[1] : sit ? seat + 0.09 : walk ? 0.875 - 0.025 * Math.cos(2 * w2) : pull ? 0.84 : 0.9, // highest over the standing leg, which is then nearly straight
+    lean = S ? 0 : walk ? 0.07 : sit ? (task === "mend" ? 0.12 : 0.05) : pull ? -0.2 - 0.05 * Math.sin(w2) : task === "mend" ? 0.06 : 0.015;
   const P3 = (x: number, y: number, z = 0): V3 => [x * k, y * k, z * k],
     /** A place u metres up the spine from the hips. */
-    sp = (u: number, x = 0, z = 0): V3 => P3(u * lean + x, hipY + u, z),
+    bent = S && spineOf(S, W?.headed ?? 1),
+    sp = (u: number, x = 0, z = 0): V3 => (bent ? P3(...bent(u, x, z)) : P3(u * lean + x, hipY + u, z)),
     ring = (c: V3, w: number, h: number, col?: V3): Ring => ({ c, w: w * k, h: h * k, col }),
     plain = (c: V3) => (_i: number, _a: number, own: V3) => own ?? c,
     Z: V3 = [0, 0, 1],
@@ -121,13 +168,15 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
 
   // legs: the feet are placed, the knees solved
   let kneeX = 0; // how far forward a knee comes: a cloak hangs over it
-  const high = r[16] < 0.55; // sea boots to below the knee, the tops turned down
+  const shins: [number, number][] = []; // places down both legs, from the hips
+  const high = flag("high", r[16] < 0.55); // sea boots to below the knee, the tops turned down
   for (let i = 0; i < 2; i++) {
     const sd = i ? -1 : 1,
       z = sd * 0.095;
     let fx = i ? -0.05 : 0.06,
       fy = 0.08;
-    if (sit) fx = 0.4 + (i ? 0.05 : -0.03);
+    if (S) [fx, fy] = S.feet[i];
+    else if (sit) fx = 0.4 + (i ? 0.05 : -0.03);
     else if (pull) fx = i ? 0.02 : 0.3;
     else if (walk) {
       const p = (ph + i * 0.5) % 1,
@@ -140,27 +189,38 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
         fy = 0.08 + 0.09 * Math.sin(Math.PI * s);
       }
     }
-    const leg = reach([0, hipY], [fx, fy], 0.42, 0.41, 1),
-      zf = z * (busy && !walk && !sit ? 1.35 : 1),
-      hip = P3(0, hipY, z),
+    const hipX = S ? S.hip[0] : 0,
+      leg = reach([hipX, hipY], [fx, fy], 0.42, 0.41, 1),
+      zf = S ? S.feet[i][2] : z * (busy && !walk && !sit ? 1.35 : 1),
+      hip = P3(hipX, hipY, S ? S.hip[2] + z : z),
       kn = P3(leg.mid[0], leg.mid[1], lerp(z, zf, 0.5)),
       an = P3(leg.end[0], leg.end[1], zf);
     kneeX = Math.max(kneeX, leg.mid[0]);
+    if (S) {
+      short = Math.max(short, k * Math.hypot(leg.end[0] - fx, leg.end[1] - fy));
+      for (let q = 0; q <= 16; q++) {
+        const [a, b, t] = q < 8 ? [[hipX, hipY], leg.mid, q / 8] : [leg.mid, leg.end, q / 8 - 1];
+        shins.push([lerp(a[0], b[0], t) - hipX, lerp(a[1], b[1], t) - hipY]);
+      }
+    }
     if (detail === 0) loft(m, [ring(hip, 0.082, 0.088), ring(kn, 0.06, 0.064), ring(an, 0.046, 0.05)], sides, Z, plain(trousers), trousers);
-    else limb(m, [hip, kn, an], [0.084 * k, 0.062 * k, 0.04 * k], fine ? 22 : 6, fine ? 14 : 7, Z, seed + i, 0.05, (v, q) => worn(tone(trousers, 0.9 + 0.25 * q), v * 3, i));
-    const [ax, ay] = leg.end;
-    loft(m, [ring(P3(ax - 0.075, ay - 0.03, zf), 0.042, 0.045), ring(P3(ax + 0.02, ay - 0.022, zf), 0.052, 0.055), ring(P3(ax + 0.12, ay - 0.045, zf), 0.05, 0.034), ring(P3(ax + 0.18, ay - 0.052, zf), 0.036, 0.024)], sides, UP, plain(boot), boot);
+    else limb(m, [hip, kn, an], [0.084 * k, 0.062 * k, 0.04 * k], fine ? (S ? 12 : 22) : 6, fine ? (S ? 10 : 14) : 7, Z, seed + i, 0.05, (v, q) => worn(tone(trousers, 0.9 + 0.25 * q), v * 3, i));
+    const [ax, ay] = leg.end,
+      [ct, st] = S ? [Math.cos(S.toes[i]), Math.sin(S.toes[i])] : [1, 0],
+      /** A place on the foot, from the ankle. */
+      F = (x: number, y: number): V3 => (S ? P3(ax + x * ct + y * st, ay + y * ct - x * st, zf) : P3(ax + x, ay + y, zf));
+    loft(m, [ring(F(-0.075, -0.03), 0.042, 0.045), ring(F(0.02, -0.022), 0.052, 0.055), ring(F(0.12, -0.045), 0.05, 0.034), ring(F(0.18, -0.052), 0.036, 0.024)], sides, UP, plain(boot), boot);
     if (detail > 0) {
       const top = high ? 0.62 : 0.24, // where the boot ends, up the shin
         B = add(an, mul(sub(kn, an), top)),
         C = add(an, mul(sub(kn, an), top + (high ? 0.16 : 0.08))),
         rb = high ? 0.079 : 0.069;
-      limb(m, [add(an, [0, -0.03 * k, 0]), mix(an, B, 0.5), B], [0.056 * k, 0.064 * k, rb * k], fine ? 14 : 3, fine ? 14 : 7, Z, seed + 9 + i, 0.045, (v, q) => tone(boot, 0.9 + 0.35 * q + 0.15 * v));
+      limb(m, [add(an, [0, -0.03 * k, 0]), mix(an, B, 0.5), B], [0.056 * k, 0.064 * k, rb * k], fine ? (S ? 6 : 14) : 3, fine ? (S ? 10 : 14) : 7, Z, seed + 9 + i, 0.045, (v, q) => tone(boot, 0.9 + 0.35 * q + 0.15 * v));
       loft(m, [ring(B, rb - 0.004, rb - 0.004, tone(boot, 0.8)), ring(mix(B, C, 0.1), rb + 0.012, rb + 0.012), ring(C, rb + 0.008, rb + 0.008), ring(mix(B, C, 1.12), rb - 0.012, rb - 0.012, tone(boot, 0.5))], sides, Z, plain(tone(leather, 0.85)), tone(leather, 0.85));
       // the sole and its heel
       const sole = tone(boot, 0.55);
-      loft(m, [ring(P3(ax - 0.02, ay - 0.068, zf), 0.034, 0.011), ring(P3(ax + 0.05, ay - 0.068, zf), 0.047, 0.011), ring(P3(ax + 0.13, ay - 0.069, zf), 0.048, 0.01), ring(P3(ax + 0.187, ay - 0.069, zf), 0.032, 0.009)], sides, UP, plain(sole), sole);
-      loft(m, [ring(P3(ax - 0.112, ay - 0.062, zf), 0.036, 0.016), ring(P3(ax - 0.07, ay - 0.062, zf), 0.042, 0.016), ring(P3(ax - 0.03, ay - 0.062, zf), 0.04, 0.016)], sides, UP, plain(sole), sole);
+      loft(m, [ring(F(-0.02, -0.068), 0.034, 0.011), ring(F(0.05, -0.068), 0.047, 0.011), ring(F(0.13, -0.069), 0.048, 0.01), ring(F(0.187, -0.069), 0.032, 0.009)], sides, UP, plain(sole), sole);
+      loft(m, [ring(F(-0.112, -0.062), 0.036, 0.016), ring(F(-0.07, -0.062), 0.042, 0.016), ring(F(-0.03, -0.062), 0.04, 0.016)], sides, UP, plain(sole), sole);
     }
   }
 
@@ -190,7 +250,24 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
       [0.55, 0, 0.09, 0.13, 0],
       [0.6, 0, 0.066, 0.07, 0],
     ];
-  const rows = cloak
+  /** Cloth that hangs from the hips goes round both legs, wherever they are: a row of it, y metres above the hips. */
+  const round = (y: number, x: number, d: number, w: number, f: number) => {
+    let [a, b] = [x - d, x + d];
+    for (const [px, py] of shins) {
+      const far = 0.085 - 0.9 * Math.abs(py - y);
+      (a = Math.min(a, px - far)), (b = Math.max(b, px + far));
+    }
+    return [y, (a + b) / 2, ((b - a) / 2) * (b - a > 2 * d + 1e-6 ? 1.05 : 1), w, f];
+  };
+  const rows = S
+    ? sit
+      ? skirt
+        ? [[-0.38, 0.17, 0.36, 0.25, 0.1], [-0.2, 0.17, 0.355, 0.262, 0.09], [-0.03, 0.165, 0.35, 0.262, 0.05], [0.07, 0.135, 0.31, 0.25, 0.04], [0.12, 0.05, 0.2, 0.215, 0.04], [0.17, 0.005, 0.148, 0.192, 0.03], ...coatTop.slice(2)]
+        : [[-0.1, 0.12, 0.27, 0.25, 0.09], [-0.04, 0.1, 0.25, 0.245, 0.07], ...coatTop]
+      : skirt
+        ? [round(-0.63, -0.01, 0.25, 0.3, 0.15), round(-0.44, -0.005, 0.235, 0.285, 0.14), round(-0.24, 0, 0.195, 0.255, 0.1), round(-0.09, 0, 0.165, 0.215, 0.06), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
+        : [round(-0.28, -0.005, 0.185, 0.235, 0.09), round(-0.13, 0, 0.168, 0.22, 0.07), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
+    : cloak
     ? sit
       ? [[-0.3, 0.17, 0.4, 0.3, 0.1], [-0.14, 0.16, 0.41, 0.31, 0.09], [0.0, 0.14, 0.38, 0.3, 0.06], [0.07, 0.07, 0.29, 0.285, 0.05], [0.14, 0.01, 0.2, 0.265, 0.045], ...upper.slice(1)]
       : [
@@ -216,7 +293,8 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
       return Math.pow(0.5 + 0.5 * s, 1.4);
     },
     // seated, the cloth ends on the seat behind and falls over the knees in front
-    drop = (a: number, y: number) => (sit && y < 0 ? lerp(Math.max(y, cloak ? -0.1 : y), y, smooth(0.35, 0.9, Math.cos(a))) : y),
+    drop = (a: number, y: number) => (sit && y < 0 ? lerp(Math.max(y, cloak || skirt ? -0.1 : y), y, skirt ? smooth(-0.2, 0.4, Math.cos(a)) : smooth(0.35, 0.9, Math.cos(a))) : y),
+    waist = sit && skirt ? 0.165 : 0.05, // where the belt is
     skin3 = (a: number, v: number, o = 0): V3 => {
       const [y, x, d, w, f] = body(v),
         q = (1 + f * (pleat(a, y) - 0.45)) * 1,
@@ -224,8 +302,10 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
         [ca, sa] = [Math.cos(a), Math.sin(a)];
       return sp(drop(a, y) + rag, x + (d * q + o) * ca, (w * q + o) * sa + sway * clamp((0.1 - y) / 0.7));
     },
-    nu = [7, 18, 66][detail],
-    nv = [4, 9, 30][detail],
+    // (one who is one of a village has a card's worth of triangles, not a portrait's)
+    nu = [7, 18, S ? 40 : 66][detail],
+    nv = [S ? 6 : 4, 9, S ? 20 : 30][detail],
+    dye = (y: number) => (skirt && y < waist - 0.005 ? skirt : coat),
     lift = (v: number) => body(v)[0];
   sheet(
     m,
@@ -236,7 +316,7 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
       const [y, , , , f] = body(v),
         a = u * 6.283,
         hem = v < 0.04 ? 0.82 : 1;
-      return worn(tone(coat, (1 - 2.7 * f * (0.62 - pleat(a, y))) * hem * (0.94 + 0.08 * smooth(-0.5, 0.4, y))), u * 3, y);
+      return worn(tone(dye(y), (1 - 2.7 * f * (0.62 - pleat(a, y))) * hem * (0.94 + 0.08 * smooth(-0.5, 0.4, y))), u * 3, y);
     },
     (u) => [Math.cos(u * 6.283), 0.25, Math.sin(u * 6.283)],
   );
@@ -244,7 +324,7 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
   {
     const ps = Array.from({ length: nu }, (_, i) => add(skin3((i / nu) * 6.283, 0.03, -0.012), [0, 0.012, 0])),
       c = ps.reduce((a, b) => add(a, mul(b, 1 / nu)), [0, 0.02, 0] as V3),
-      dk = tone(coat, 0.3);
+      dk = tone(dye(-1), 0.3);
     for (let i = 0; i < nu; i++) flatFace(m, [c, ps[i], ps[(i + 1) % nu]], [0, -1, 0], dk);
   }
   const vAt = (y: number) => {
@@ -266,19 +346,19 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
       const c = skin3(0, vAt(0.49), 0.012);
       pole(m, c, add(c, [0.014 * k, 0.004, 0]), 0.024 * k, 0.02 * k, hex("#a88b4e"), 8);
     } else {
-      seam(0.1, y0, 0.52, 0.008, tone(coat, 0.55));
+      seam(0.1, skirt ? 0.06 : y0, 0.52, 0.008, tone(coat, 0.55));
       // buttons, a belt with its buckle, pocket flaps
-      for (const y of fine ? (sit ? [0.42, 0.3, 0.18] : [0.42, 0.3, 0.18, -0.06, -0.18]) : [0.36, 0.2]) {
+      for (const y of fine ? (sit || skirt ? [0.42, 0.3, 0.18] : [0.42, 0.3, 0.18, -0.06, -0.18]) : [0.36, 0.2]) {
         const c = skin3(0.02, vAt(y), 0.002);
         pole(m, c, add(c, [0.012 * k, 0, 0]), 0.014 * k, 0.012 * k, hex("#b09a68"), 6);
       }
-      const bv = vAt(0.05),
-        dv = vAt(0.05 + 0.024) - bv,
+      const bv = vAt(waist),
+        dv = vAt(waist + 0.024) - bv,
         belt = tone(leather, 0.72);
       if (!sit || fine) sheet(m, nu, 3, (u, v) => skin3(u * 6.283, bv + (v * 2 - 1) * dv, 0.012 - 0.008 * Math.abs(v * 2 - 1)), () => belt, (u) => [Math.cos(u * 6.283), 0, Math.sin(u * 6.283)]);
       const b = skin3(0, bv, 0.016);
       box(m, b, [0.004 * k, 0, 0], [0, 0.028 * k, 0], [0, 0, 0.026 * k], hex("#a88b4e"));
-      if (fine && !sit)
+      if (fine && !sit && !skirt)
         for (const s of [-1, 1]) {
           const [p, q, u, w] = [skin3(s * 0.62, vAt(-0.08), 0.012), skin3(s * 1.12, vAt(-0.08), 0.012), skin3(s * 1.12, vAt(-0.14), 0.02), skin3(s * 0.62, vAt(-0.14), 0.02)],
             n = norm([Math.cos(0.87), 0, s * Math.sin(0.87)]);
@@ -289,10 +369,10 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
         // a canvas apron, tied at the back
         const a1 = 0.95,
           cv = hex("#a89a80");
-        sheet(m, fine ? 16 : 5, fine ? 16 : 5, (u, v) => skin3(lerp(-a1, a1, u) * lerp(1, 0.62, smooth(0.5, 0.95, v)), lerp(vAt(y0 + 0.03), vAt(0.4), v), 0.022), (u, v) => worn(tone(cv, 0.8 + 0.25 * drift(seed + 8, u * 4, v * 5)), u, v), (u) => [1, 0, lerp(-a1, a1, u)], false);
+        sheet(m, fine ? (S ? 10 : 16) : 5, fine ? (S ? 12 : 16) : 5, (u, v) => skin3(lerp(-a1, a1, u) * lerp(1, 0.62, smooth(0.5, 0.95, v)), lerp(vAt(y0 + 0.03), vAt(0.4), v), 0.022), (u, v) => worn(tone(cv, 0.8 + 0.25 * drift(seed + 8, u * 4, v * 5)), u, v), (u) => [1, 0, lerp(-a1, a1, u)], false);
         for (const s of [-1, 1]) seam(s * 0.55, 0.38, 0.52, 0.009, tone(cv, 0.8), 5);
       }
-      if (!hood && !scarf) {
+      if (!hood && !scarf && !(S && skirt)) {
         // the collar stands up round the neck and lies open in front
         const cu = (u: number, v: number, o: number): V3 => {
           const a = lerp(0.42, 5.863, u),
@@ -324,11 +404,11 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
     };
   loft(m, [ring(sp(0.52), 0.062, 0.062), ring(sp(0.6, 0.004), 0.054, 0.056), ring(sp(0.66, 0.006 + tilt(0.66)), 0.052, 0.054)], sides, [1, 0, 0], plain(tone(shade, 0.85)), shade);
   const brow = headKind === "bare" ? 0.79 : 0.87,
-    isFace = (a: number, y: number) => Math.cos(a) > 0.28 + 0.5 * smooth(0.72, 0.6, y) * 0 && y < brow - 0.03 * (1 - Math.cos(a));
+    isFace = (a: number, y: number) => (S && !hood && (y < 0.625 || (Math.cos(a) > -0.3 && y < 0.7))) || (Math.cos(a) > 0.28 + 0.5 * smooth(0.72, 0.6, y) * 0 && y < brow - 0.03 * (1 - Math.cos(a)));
   sheet(
     m,
-    [7, 12, 34][detail],
-    [5, 7, 20][detail],
+    [7, 12, S ? 24 : 34][detail],
+    [5, 7, S ? 14 : 20][detail],
     (u, v) => {
       const a = u * 6.283,
         y = egg(v)[0];
@@ -347,8 +427,8 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
       lk = through([[0.7, 0.012, 0.106, 0.088], [0.655, 0.024, 0.104, 0.084], [0.61, 0.034, 0.094, 0.07], [0.57 - 0.03 * full, 0.045, 0.062, 0.046], [0.545 - 0.05 * full, 0.05, 0.012, 0.012]]);
     sheet(
       m,
-      fine ? 26 : 8,
-      fine ? 12 : 4,
+      fine ? (S ? 16 : 26) : 8,
+      fine ? (S ? 8 : 12) : 4,
       (u, v) => {
         const a = lerp(-1.75, 1.75, u),
           [y, x, d, w] = lk(v),
@@ -427,7 +507,7 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
       band = tone(hat, 0.5);
     if (detail === 0) loft(m, [ring(sp(0.812, hx), 0.235, 0.235), ring(sp(0.832, hx), 0.112, 0.118), ring(sp(0.925, hx - 0.01), 0.05, 0.05)], sides, [1, 0, 0], plain(hat), hat);
     else {
-      const n = fine ? 40 : 14,
+      const n = fine ? (S ? 24 : 40) : 14,
         // the brim dips and lifts, the crown is pinched in front
         rim = (a: number, q: number): V3 => {
           const rr = lerp(0.108, 0.24, q),
@@ -441,7 +521,7 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
       sheet(
         m,
         n,
-        fine ? 14 : 5,
+        fine ? (S ? 9 : 14) : 5,
         (u, v) => {
           const a = u * 6.283,
             [y, w, d] = crown(v),
@@ -452,6 +532,26 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
         (u, v) => [Math.cos(u * 6.283), v * 1.5, Math.sin(u * 6.283)],
       );
     }
+  } else if (kerchief) {
+    // a cloth over the hair, tied behind: its edge goes from the brow down over the ears to the nape
+    const y0 = (a: number) => lerp(0.625, 0.815, smooth(-0.35, 0.75, Math.cos(a))),
+      K = (u: number, v: number): V3 => {
+        const a = u * 6.283,
+          y = lerp(y0(a), 0.884, v),
+          back = Math.max(0, -Math.cos(a));
+        let [p, q] = [0, 1];
+        for (let i = 0; i < 12; i++) egg((p + q) / 2)[0] < y ? (p = (p + q) / 2) : (q = (p + q) / 2);
+        const [, x, d, w] = egg(p),
+          loose = (0.014 + 0.02 * back * (1 - v)) * (1 - v ** 6) - 0.011 * v ** 6 + (fine ? 0.004 * Math.sin(a * 9 + v * 4) * (1 - v) : 0);
+        return sp(y + 0.016 * v, x + (d + loose) * Math.cos(a), (w + loose) * Math.sin(a));
+      },
+      ways = (u: number, v: number): V3 => [Math.cos(u * 6.283), v * 1.6, Math.sin(u * 6.283)];
+    sheet(m, [7, 14, 28][detail], [3, 5, 10][detail], K, (u, v) => worn(tone(kerchief, v < 0.06 ? 0.75 : 0.94 + 0.1 * Math.sin(u * 40) * (1 - v)), u * 2, v), ways);
+    if (detail > 0)
+      for (const s of [-1, 1]) {
+        const E = (u: number, v: number): V3 => sp(0.64 - 0.17 * v, -0.135 - 0.03 * v + 0.012 * Math.sin(v * 7), s * (0.012 + 0.045 * v) + (u - 0.5) * lerp(0.02, 0.07, v));
+        sheet(m, 2, fine ? 6 : 2, E, (_u, v) => tone(kerchief, 0.7 + 0.25 * v), () => [-1, 0.1, 0], false);
+      }
   } else if (headKind === "cap") {
     // a knitted cap: ribs, and a turned-up edge
     const rib = (a: number) => (fine ? 0.004 * Math.sin(a * 22) : 0),
@@ -470,7 +570,21 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
   }
 
   // arms: they swing against the legs, hold what is carried, or are at work in front
-  const hands: V3[] = [];
+  const hands: V3[] = [],
+    ref = W?.across ?? Z;
+  /** An arm in its sleeve, from the shoulder over the elbow to the wrist, and its hand. */
+  const sleeve = (i: number, top: V3, el: V3, hd: V3, holds: boolean) => {
+    const d = norm(sub(hd, el));
+    if (detail === 0) loft(m, [ring(top, 0.056, 0.058), ring(el, 0.05, 0.05), ring(hd, 0.042, 0.042)], sides, ref, plain(coat), coat);
+    else {
+      limb(m, [top, el, hd], [0.068 * k, 0.057 * k, 0.05 * k], fine ? (S ? 15 : 26) : 6, fine ? (S ? 11 : 16) : 7, ref, seed + 20 + i, 0.09, (v, q) => worn(tone(coat, 0.84 + 0.28 * q), v * 3, 5 + i), true);
+      // a turned-back cuff
+      const c0 = along(hd, d, -0.075 * k),
+        c1 = along(hd, d, 0.004 * k);
+      loft(m, [ring(c0, 0.05, 0.05, tone(coat, 0.6)), ring(along(c0, d, 0.006), 0.06, 0.06), ring(c1, 0.059, 0.059), ring(along(c1, d, 0.008), 0.042, 0.042, tone(coat, 0.35))], sides, ref, plain(tone(coat, 1.12)), tone(coat, 1.12));
+    }
+    hand(m, hd, d, i ? -1 : 1, holds ? 1.6 : 0.55, k, tone(skin, 0.92), detail);
+  };
   let staffHand: [number, number] | null = null,
     lampHand: [number, number] | null = null;
   for (let i = 0; i < 2; i++) {
@@ -478,6 +592,13 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
       a: [number, number] = [0.465 * lean, hipY + 0.465];
     let t: [number, number] = [a[0] + 0.05, a[1] - 0.54],
       zHand = sd * 0.25;
+    if (S) {
+      const arm = armOf(S, bent!, i);
+      short = Math.max(short, arm.short * k);
+      hands.push(P3(...arm.grip));
+      sleeve(i, P3(...arm.top), P3(...arm.elbow), P3(...arm.wrist), true);
+      continue;
+    }
     if (sit) t = [a[0] + 0.3, hipY + 0.1];
     else if (walk) {
       const c = Math.cos(w2 + i * Math.PI);
@@ -517,15 +638,7 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
     hands.push(grip);
     // under a cloak an arm shows only when it carries something
     if (cloak && !busy && !(staff && i === 1) && !(lantern && i === 0)) continue;
-    if (detail === 0) loft(m, [ring(top, 0.056, 0.058), ring(el, 0.05, 0.05), ring(hd, 0.042, 0.042)], sides, Z, plain(coat), coat);
-    else {
-      limb(m, [top, el, hd], [0.068 * k, 0.057 * k, 0.05 * k], fine ? 26 : 6, fine ? 16 : 7, Z, seed + 20 + i, 0.09, (v, q) => worn(tone(coat, 0.84 + 0.28 * q), v * 3, 5 + i), true);
-      // a turned-back cuff
-      const c0 = along(hd, d, -0.075 * k),
-        c1 = along(hd, d, 0.004 * k);
-      loft(m, [ring(c0, 0.05, 0.05, tone(coat, 0.6)), ring(along(c0, d, 0.006), 0.06, 0.06), ring(c1, 0.059, 0.059), ring(along(c1, d, 0.008), 0.042, 0.042, tone(coat, 0.35))], sides, Z, plain(tone(coat, 1.12)), tone(coat, 1.12));
-    }
-    hand(m, hd, d, sd, busy || (staff && i === 1) || (lantern && i === 0) ? 1.6 : 0.55, k, tone(skin, 0.92), detail);
+    sleeve(i, top, el, hd, busy || (staff && i === 1) || (lantern && i === 0));
   }
 
   if (task === "carry" && num(P, "load", 1) > 0) {
@@ -566,7 +679,48 @@ function person(seed: number, P: Params): { out: MeshData[]; hands: V3[] } {
     L(0.115, 0.255, 0.056, glow, hex("#ffae45")); // a warm flame, large enough to read from 20 m
     L(0.255, 0.275, 0.066, m, iron);
   }
-  return { out: lampHand ? [m.done(), glow.done()] : [m.done()], hands };
+  if (W) setFine(1);
+  W?.more?.(m, { detail, at: P3, spine: sp, hands, size: k });
+  return { out: lampHand ? [m.done(), glow.done()] : [m.done()], hands, short };
+}
+
+/** The spine of a stance: a place u metres up it from the hips, x ahead of it and z to the right. */
+function spineOf(S: Stance, headed: number): (u: number, x: number, z: number) => V3 {
+  const lean = (u: number) => (u < 0 ? 0.5 * S.bend * smooth(-0.25, 0, u) : lerp(lerp(0.5, 1.12, clamp(u / 0.5)) * S.bend, S.head, smooth(0.5, 0.64, u))),
+    N = 60,
+    line: [number, number][] = [[S.hip[0], S.hip[1]]];
+  for (let i = 0; i < N; i++) {
+    const a = lean(((i + 0.5) / N) * 1.2);
+    line.push([line[i][0] + (Math.sin(a) * 1.2) / N, line[i][1] + (Math.cos(a) * 1.2) / N]);
+  }
+  return (u, x, z) => {
+    const g = lerp(1, headed, smooth(0.55, 0.62, u)),
+      v = u > 0.58 ? 0.58 + (u - 0.58) * headed : u,
+      q = clamp(v / 1.2) * N,
+      i = Math.min(N - 1, Math.floor(q)),
+      c = v < 0 ? [S.hip[0], S.hip[1] + v] : [lerp(line[i][0], line[i + 1][0], q - i), lerp(line[i][1], line[i + 1][1], q - i)],
+      a = lean(v),
+      t = lerp(S.turn * smooth(-0.1, 0.4, v), S.face, smooth(0.5, 0.64, v)),
+      ahead = x * g * Math.cos(a);
+    return [c[0] + ahead * Math.cos(t) - z * g * Math.sin(t), c[1] - x * g * Math.sin(a), S.hip[2] + z * g * Math.cos(t) + ahead * Math.sin(t)];
+  };
+}
+
+/** An arm of a stance: the elbow hangs back and out from the line between the shoulder and what the hand holds. */
+function armOf(S: Stance, spine: (u: number, x: number, z: number) => V3, i: number) {
+  const sd = i ? -1 : 1,
+    top = spine(0.469, -0.012, sd * 0.172),
+    way = sub(S.hands[i], top),
+    far = Math.hypot(...way),
+    [l1, l2] = [0.29, 0.335], // to the middle of the hand
+    d = clamp(far, 0.09, (l1 + l2) * 0.995),
+    n = norm(way),
+    pole: V3 = [-0.45, -0.8, sd * 0.4],
+    side = norm(along(pole, n, -dot(pole, n))),
+    u = (l1 * l1 - l2 * l2 + d * d) / (2 * d),
+    elbow = along(top, n, u, side, Math.sqrt(Math.max(0, l1 * l1 - u * u))),
+    grip = along(top, n, d);
+  return { top, elbow, grip, wrist: mix(elbow, grip, 0.275 / l2), short: Math.abs(far - d) };
 }
 
 /**
