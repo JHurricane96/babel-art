@@ -46,6 +46,8 @@ export interface Wanted {
   biomes?: number[];
   bank?: boolean;
   stream?: boolean;
+  /** High over low land. */
+  over?: boolean;
 }
 export function show(j: Journey, total: number, o: Wanted, after: number): Shown | undefined {
   const D = fine(j, total),
@@ -116,10 +118,12 @@ export function show(j: Journey, total: number, o: Wanted, after: number): Shown
       const a = k * 0.3927,
         at = (d: number, off = 0): [number, number] => [x + Math.sin(a + off) * d, z + Math.cos(a + off) * d];
       if (o.bank && ![18, 30, 42].some((d) => !wet(...at(d)) && wet(...at(d + 9)))) continue;
-      if (!o.bank && ![30, 50, 70].every((d) => [-0.25, 0.25].every((e) => !wet(...at(d, e)) && Math.abs(ground(...at(d, e)) - ground(...at(d - 8, e))) < 3.2))) continue;
-      if (!sees(x, z, ...at(55), ground(...at(55)) + 1.5)) continue;
+      const low = o.over ? Math.min(...[800, 1500, 2400, 3500, 5000].map((d) => ground(...at(d)))) : 0;
+      if (o.over && ground(x, z) - low < 140) continue;
+      if (!o.over && !o.bank && ![30, 50, 70].every((d) => [-0.25, 0.25].every((e) => !wet(...at(d, e)) && Math.abs(ground(...at(d, e)) - ground(...at(d - 8, e))) < 3.2))) continue;
+      if (!o.over && !sees(x, z, ...at(55), ground(...at(55)) + 1.5)) continue;
       const l = look(ground, x, z, a),
-        v = score(l) - (l.face > 0.3 ? 5 : 0);
+        v = score(l) - (l.face > (o.over ? 0.05 : 0.3) ? 5 : 0) + (o.over ? (ground(x, z) - low) / 200 : 0);
       if (v > best) (best = v), (az = a);
     }
     if (best > 0.6) return { spot: stand(s, az), s };
