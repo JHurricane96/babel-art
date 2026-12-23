@@ -21,13 +21,13 @@ export const LAND = {
   n0: { value: null as THREE.DataTexture | null }, n1: { value: null as THREE.DataTexture | null }, n2: { value: null as THREE.DataTexture | null },
   k0: { value: null as THREE.DataTexture | null }, k1: { value: null as THREE.DataTexture | null }, k2: { value: null as THREE.DataTexture | null },
   g0: { value: new THREE.Vector4() }, g1: { value: new THREE.Vector4() }, g2: { value: new THREE.Vector4() },
-  biomes: { value: null as THREE.DataTexture | null }, rocks: { value: null as THREE.DataTexture | null }, rockC: { value: null as THREE.DataTexture | null },
+  biomes: { value: null as THREE.DataTexture | null }, rocks: { value: null as THREE.DataTexture | null },
   world: { value: new THREE.Vector3() }, // the origin in the world, and the world's size (m)
 };
 /** Reading the land in a shader. `p` is east and north of the origin (so z of a place in the scene is -p.y). */
 export const READ = `
 precision highp sampler2D;
-uniform sampler2D h0, h1, h2, n0, n1, n2, k0, k1, k2, biomes, rocks, rockC; uniform vec4 g0, g1, g2; uniform vec3 world;
+uniform sampler2D h0, h1, h2, n0, n1, n2, k0, k1, k2, biomes, rocks; uniform vec4 g0, g1, g2; uniform vec3 world;
 bool within(vec4 g, vec2 p) { vec2 f = (p - g.xy) / g.z; return all(greaterThanEqual(f, vec2(1.0))) && all(lessThan(f, vec2(g.w - 2.0))); }
 float readH(sampler2D t, vec4 g, vec2 p) { vec2 f = clamp((p - g.xy) / g.z, vec2(0.0), vec2(g.w - 1.001)); ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i);
   return mix(mix(texelFetch(t, i, 0).r, texelFetch(t, i + ivec2(1, 0), 0).r, u.x), mix(texelFetch(t, i + ivec2(0, 1), 0).r, texelFetch(t, i + ivec2(1, 1), 0).r, u.x), u.y); }
@@ -44,9 +44,10 @@ float levelBy(vec2 p, float r) { ivec2 o = ivec2(floor((p - g0.xy) / g0.z + 0.5)
   for (int k = 0; k < 16; k++) { float a = float(k) * 0.7854 + (k > 7 ? 0.39 : 0.0); ivec2 q = clamp(o + ivec2(round(vec2(cos(a), sin(a)) * r * (k > 7 ? 1.0 : 0.5) / g0.z)), ivec2(0), ivec2(int(g0.w) - 1)); if (wetCell(q)) return texelFetch(h0, q, 0).r; } return -1e9; }
 vec4 landN(vec2 p) { return within(g0, p) ? texture(n0, ((p - g0.xy) / g0.z + 0.5) / g0.w) : within(g1, p) ? texture(n1, ((p - g1.xy) / g1.z + 0.5) / g1.w) : texture(n2, ((p - g2.xy) / g2.z + 0.5) / g2.w); }
 /** The biome's colours: 0 grass, 1 leaf, 2 earth; and 3, how tall its grass is, how much of it, how many flowers. */
+/** (And beside them, in 7, the rocks' colours: one picture for both, for the land's shader has none to spare, limits.mjs.) */
 vec4 biome(int b, int what) { return texelFetch(biomes, ivec2(what, b), 0); }`;
 
-function biomeTable() {
+function tables() {
   const d = new Float32Array(8 * 256 * 4);
   BIOMES.forEach((b, i) => {
     const earth = b.ground === "snow" ? "#e4ecf4" : b.earth;
@@ -56,14 +57,8 @@ function biomeTable() {
     const [p, q] = floorOf(i);
     d.set([...lin(p[0]).toArray(), p[1]], (i * 8 + 4) * 4), d.set([...lin(q[0]).toArray(), q[1]], (i * 8 + 5) * 4), d.set([p[2], q[2], p[3], q[3]], (i * 8 + 6) * 4);
   });
+  ROCKS.forEach((r, i) => d.set([...lin(r.color).toArray(), 1], (i * 8 + 7) * 4));
   const t = new THREE.DataTexture(d, 8, 256, THREE.RGBAFormat, THREE.FloatType);
-  t.needsUpdate = true;
-  return t;
-}
-function rockTable() {
-  const d = new Float32Array(64 * 4);
-  ROCKS.forEach((r, i) => d.set([...lin(r.color).toArray(), 1], i * 4));
-  const t = new THREE.DataTexture(d, 64, 1, THREE.RGBAFormat, THREE.FloatType);
   t.needsUpdate = true;
   return t;
 }
@@ -108,8 +103,7 @@ export class Grids {
     this.now = GRIDS.map(lay);
     this.next = [lay(GRIDS[0]), lay(GRIDS[1]), null];
     for (const l of [...this.now, ...this.next]) for (const t of l?.tex ?? []) r.initTexture(t);
-    LAND.biomes.value = biomeTable();
-    LAND.rockC.value = rockTable();
+    LAND.biomes.value = tables();
   }
   /** The laying being filled for a grid (the far one, the whole world, has only one). */
   back = (gi: number) => this.next[gi] ?? this.now[gi];
@@ -394,7 +388,7 @@ vec3 stoneAt(vec2 p) {
   ivec2 n = textureSize(rocks, 0); vec2 w = p + world.xy, f = vec2(w.x, world.z - w.y) / world.z * vec2(n) - 0.5;
   f += 1.15 * (vec2(vn3(vec3(w / 190.0, 71.0)), vn3(vec3(w / 190.0, 77.0))) - 0.5) + 0.5 * (vec2(vn3(vec3(w / 47.0, 73.0)), vn3(vec3(w / 47.0, 79.0))) - 0.5) + 0.16 * (vec2(vn3(vec3(w / 11.0, 75.0)), vn3(vec3(w / 11.0, 81.0))) - 0.5);
   ivec2 i = ivec2(floor(f)); vec2 u = smoothstep(0.3, 0.7, f - vec2(i)); vec3 c = vec3(0.0);
-  for (int k = 0; k < 4; k++) { ivec2 o = clamp(i + ivec2(k & 1, k >> 1), ivec2(0), n - 1); c += ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y) * texelFetch(rockC, ivec2(int(texelFetch(rocks, o, 0).r * 255.0 + 0.5), 0), 0).rgb; }
+  for (int k = 0; k < 4; k++) { ivec2 o = clamp(i + ivec2(k & 1, k >> 1), ivec2(0), n - 1); c += ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y) * biome(int(texelFetch(rocks, o, 0).r * 255.0 + 0.5), 7).rgb; }
   return c; }`;
 
 /** What the ground is like, for other shaders (the grass asks it for its colour). */
