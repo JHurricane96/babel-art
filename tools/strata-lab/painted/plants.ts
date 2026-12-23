@@ -522,6 +522,7 @@ export class Wood {
   private tellFlat(c: Cards) {
     const { T, told, ox, oz } = this,
       of = [...this.kinds.entries()].filter(([, k]) => k.card && k.meshes[2]?.list.length);
+    c.sun.value = this.sun;
     c.tell(of.reduce((n, [, k]) => n + k.meshes[2].list.length, 0), (stand, card, how, turn, hue) => {
       let o = 0;
       for (const [id, k] of of) {

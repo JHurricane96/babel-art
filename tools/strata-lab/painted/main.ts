@@ -115,7 +115,7 @@ const scene = new THREE.Scene(),
 /** Left out, to see the page without it: &without=herds,climes. */
 const without = (what: string) => (Q.get("without") ?? "").split(",").includes(what);
 /** On a small screen what stands far off is drawn as pictures of itself (cards.ts). */
-const pictures = lite ? new Pictures(renderer) : undefined,
+const pictures = lite && !without("cards") ? new Pictures(renderer) : undefined,
   wood = new Wood(light.casters, false, false, pictures),
   /** Shrubs and rocks. */
   low = new Wood(undefined, true, !lite, pictures),
