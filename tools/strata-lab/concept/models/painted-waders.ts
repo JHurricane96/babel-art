@@ -5,6 +5,7 @@
 // Metres, facing +x, the bed they stand on at 0. No eyes.
 import { Mesh, clamp, hex, lerp, mix, norm, rng, smooth, sub, tone, type V3 } from "./mesh";
 import { reach } from "./creature";
+import { TAME_BIRDS } from "./painted-tame";
 import { add, each, skins, step, type ClipName, type Posed, type Ring, type Slice } from "./beast-kit";
 
 const DEG = Math.PI / 180,
@@ -17,7 +18,7 @@ interface Hold {
   bill: number;
   tilt: number;
 }
-interface Wader {
+export interface Wader {
   /** From the hip: along the body, up, half width, up, down, colour. */
   body: Slice[];
   /** One folded wing, the same way; `out` how far to its side. */
@@ -37,6 +38,8 @@ interface Wader {
   hold: { walk: Hold; run: Hold; look: Hold; feed: Hold; strike?: Hold };
   /** Degrees its head sweeps to each side while it feeds. */
   sweep: number;
+  /** How many times a round it strikes, one soon after the other (once, after long waiting, if not given). */
+  pecks?: number;
   more: (k: Bird) => void;
 }
 interface Bird {
@@ -75,7 +78,7 @@ function wade(b: Wader, clip: ClipName, u: number, detail: number): Posed {
     hold = { neck: h.neck.map((v, i) => v + nod * [-1, -0.6, 0.6, 1, 0][i] * Math.sin(w * 2 - 0.8)) as Hold["neck"], bill: h.bill, tilt: h.tilt + 1.2 * Math.sin(w * 2) };
   } else {
     const t = clip === "raise" ? smooth(0, 1, u) : 0,
-      hit = clip === "graze" && b.hold.strike ? smooth(0.55, 0.66, u) * smooth(0.92, 0.74, u) : 0;
+      hit = clip !== "graze" || !b.hold.strike ? 0 : b.pecks ? smooth(0.12, 0.2, u) * smooth(0.95, 0.88, u) * Math.max(0, Math.sin(TAU * b.pecks * (u - 0.12) / 0.83 - 0.6)) ** 0.7 : smooth(0.55, 0.66, u) * smooth(0.92, 0.74, u);
     hold = between(b.hold.feed, b.hold.look, t);
     if (b.hold.strike) hold = between(hold, b.hold.strike, hit);
     if (clip === "graze") (turn = b.sweep * Math.sin(w)), (hold = { ...hold, bill: hold.bill + (b.sweep > 10 ? 5 * Math.sin(w * 3) : 0) });
@@ -301,7 +304,7 @@ const HERON: Wader = {
 
 /** Triangles, far, middle and near. */
 export const waderBudget = [660, 1400, 3500];
-const WADERS: Record<string, Wader> = { flamingo: FLAMINGO, heron: HERON };
+const WADERS: Record<string, Wader> = { flamingo: FLAMINGO, heron: HERON, ...TAME_BIRDS };
 export const WADING = Object.fromEntries(
   Object.entries(WADERS).map(([name, b]) => {
     const at = (clip: ClipName, u: number) => wade(b, clip, u, 0).mesh.positions,

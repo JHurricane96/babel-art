@@ -107,7 +107,7 @@ growing they share. Leaves big enough to be painted by themselves (palm, fern, b
 Made the same way, one plant or rock in three versions, and named as Vista names them:
 
 - **Shrubs:** `painted-<bush>`, or `SHRUBS.hazel(seed, { detail, h, season })`: every one of `BUSH_KINDS`, and heather and
-  fern. At most 90 / 500 / 4,500 triangles (far, middle, near) for those over about 2 m, 40 / 220 / 1,500 for low ones,
+  fern. At most 90 / 500 / 6,400 triangles (far, middle, near) for those over about 2 m, 40 / 220 / 1,500 for low ones,
   70 / 340 / 1,900 for the big-leaved (fern, palmetto, aroid, rosette). Seeds 0 to 5 are six habits.
 - **Rocks:** `painted-<role>-<stone>`, or `ROCKS["boulder-granite"]`: six roles (`ROCK_KINDS`) in five stones
   (`LITHOLOGIES`). At most 40 / 180 / 1,300 triangles, twice that for an erratic, two to four times for rubble, three
@@ -227,7 +227,7 @@ For `waterlily` and `lotus`, y 0 is the water's surface: do not sink them, and g
 The rest are sunk as the others are: 5 cm, and by the slope times half their width; `mosshummock` and `spinifex` have rims that
 go under the ground. Dry `tussock` and lavender (a shrub: `SHRUBS.lavender`) are the only ones that read as a colour from far off.
 
-### Painted animals (`painted-beasts.ts`, `painted-beasts-far.ts`, `painted-beasts-great.ts`, `painted-horses.ts`, `painted-waders.ts`; built with `beast-kit.ts`)
+### Painted animals (`painted-beasts.ts`, `painted-beasts-far.ts`, `painted-beasts-great.ts`, `painted-horses.ts`, `painted-tame.ts`, `painted-waders.ts`; built with `beast-kit.ts`)
 
 Posed by their feet: a foot on the ground stays where it was put while the body goes over it, so an animal moved at its own
 pace does not skate. Every pose has the same points in the same order at one detail, so the graphics card can go between them.
@@ -248,6 +248,11 @@ pace does not skate. Every pose has the same points in the same order at one det
 | `giraffe` | brown patches in a pale net, short mane; `graze` is browsing with its nose at 4.7 m | 3 m, 5 at the horns | 1,490 / 3,840 / 8,350 | savanna, acacia woodland; 1 to 8, far apart, some beside a tree |
 | `bear` | dark brown, grizzled over hump and back, low headed | 1.15 m | 970 / 2,910 / 6,630 | conifer woods, river banks, tundra, alpine meadow; alone, or with one or two young |
 | `wolf` | grey, dark over the back, pale legs and cheeks, a brush; `graze` is following a scent | 0.8 m | 1,070 / 3,120 / 7,210 | woods, tundra, steppe; 3 to 8 in a file, far from the grazers |
+| `sheep`, `sheep-brown` | a deep fleece that hangs in locks, dark bare face and legs | 0.7 m | 1,040 / 3,860 / 8,760 | the walled fields and short grass round a hamlet; 8 to 20, one in ten or so brown |
+| `goat`, `goat-tawny` | dark in front and white behind, or tawny with a dark back; horns back in one curve, beard, a fringe of long hair | 0.75 m | 1,140 / 3,040 / 6,340 | dry hamlets, scree and scrub near one; 3 to 12, the coats mixed |
+| `cow`, `cow-pied` | red with a white face, or black and white; short horns, udder | 1.32 m | 1,140 / 3,020 / 7,330 | river meadow and pasture by a hamlet; 1 to 6 |
+| `donkey`, `donkey-pack` | grey, pale muzzle, dark cross at the shoulder; the second carries a blanket, two baskets and a rolled hide | 1.13 m | 990 / 3,180 / 6,950; 1,460 / 3,990 / 8,980 | one or two by a house; the loaded one on a path, with a walker ahead of it |
+| `hen`, `hen-pale`, `cock` | `graze` is three pecks and a pause (the cock's, two) | 0.4 m tall, the cock 0.47 | 610 / 1,290 / 3,060 (cock 620 / 1,330 / 3,230) | the trodden ground at a door; 3 to 8 hens and one cock |
 | `flamingo` | pale rose, black under the wing; `graze` sweeps its bill through the water | 1.35 m tall | 580 / 1,260 / 3,220 | shallow lakes, salt pans, lagoons; 20 to 300 |
 | `heron` | grey, pale neck, black crest; `graze` waits, and strikes once a round | 0.95 m tall | 650 / 1,380 / 3,360 | river banks, marsh, lake edge; alone, or a few well apart |
 
@@ -260,8 +265,9 @@ along a tail or lock of hair it is (m), and a number of that lock's own. The cli
 - `raise` (10, done once): from grazing at 0 to standing and looking at 1, in about a second. Hold it at 1 for a beast on watch; run it
   backward to go back to grazing. It starts where `graze` starts, so blend between those two at phase 0. To walk off, blend from its end.
 
-The elephant never gallops: its `run` is its walk, faster. The two birds stand on the bed of the water, at y 0, not on its surface: 5 to 20 cm of
-water suits both, and dry ground does too. `BEASTS.x.top` is how high the highest point is when it looks up.
+The elephant never gallops: its `run` is its walk, faster. The two water birds stand on the bed of the water, at y 0, not on its surface: 5 to 20 cm of
+water suits both, and dry ground does too. Sheep, goats and
+hens are lower than long grass: where they stand it should be grazed or trodden short, or only their backs show. `BEASTS.x.top` is how high the highest point is when it looks up.
 
 On the stage's herds: `beasts({ clips: Object.values(CLIPS), make: (c, u) => { const p = b.pose(NAMES[c], u, 1); return shape([p.mesh], [[...p.flow]]); }, front:
 b.front, rear: b.rear, middle: b.middle, head: b.head, tints, at })`. The colours are the animal's own, so `tints` should stay near white (0.86 to 1.1);
