@@ -1,4 +1,4 @@
-// Ships that will not sail again: one caught in the ice, white with frost (`iceship`). A hull is planked strake by strake on its ribs;
+// Ships that will not sail again: one caught in the ice, white with frost (`iceship`); one far out in the sand (`sandship`). A hull is planked strake by strake on its ribs;
 // what is missing shows them. Built upright about the middle of its keel, bow to +x, then laid as it lies.
 import { Mesh, UP, add, along, clamp, cross, hex, lerp, mix, mul, norm, rng, smooth, sub, tone, type V3 } from "./mesh";
 import { TAU, azel, ramp } from "./painted";
@@ -364,5 +364,163 @@ const iceship: Model = (seed, P) => {
   return parts;
 };
 
-export const SHIP_BUDGET: Record<string, number[]> = { iceship: [900, 2600, 6600] };
-export const SHIPS: Record<string, Model> = { iceship };
+// ------------------------------------------------------------ a ship in the sand
+
+const WOOD = colours("#5b4b3e", "#88776a", "#ab9c8b", "#c9bdac", "#dcd3c5"),
+  SANDY = hex("#b98a58");
+interface Wreck {
+  S: Hull;
+  roll: number;
+  pitch: number;
+  drop: number;
+  /** Where its planks are gone; and which part of it is drawn at all (0 stern to 1 bow). */
+  gone: (t: number, v: number, s: number) => boolean;
+  part?: [number, number];
+  band: string;
+  low: string;
+  /** How far its ribs stand up past its planks. */
+  bare?: number;
+  masts?: { t: number; h: number; sail?: string }[];
+  /** A second part, that broke off it: laid otherwise, moved by so much. */
+  other?: { part: [number, number]; roll: number; pitch: number; drop: number; by: [number, number]; yaw: number };
+  sprit?: boolean;
+  yard?: boolean;
+}
+const wob = (t: number, v: number, k: number) => 0.05 * Math.sin(v * 23 + k) + 0.04 * Math.sin(v * 51 + t * 9 + k * 2);
+const WRECKS: Wreck[] = [
+  // on its side, its deck to us; the upper side has gone but for its ribs
+  { S: { L: 24, W: 7.4, D: 2.8, sides: [2.7, 4, 3.8], fine: 1.4 }, roll: 1.02, pitch: 0.05, drop: -0.2, band: "#4d7d80", low: "#8a4a3a", bare: 0.02, sprit: true, gone: (t, v, s) => (s < 0 ? v > 0.36 + 0.3 * Math.abs(t - 0.5) + wob(t, v, 1) && t > 0.1 && t < 0.86 : v > 0.7 && t > 0.3 + wob(t, v, 3) && t < 0.45), masts: [{ t: 0.62, h: 11 }] },
+  // its bow comes up out of a dune
+  { S: { L: 27, W: 7, D: 2.8, sides: [2.6, 4, 3.4], fine: 1.6 }, roll: 0.16, pitch: 0.5, drop: 1.6, band: "#a5583f", low: "#54707a", part: [0.34, 1], sprit: true, gone: (t, v, s) => (v > 0.45 && t < 0.64 + wob(t, v, s * 2) + 0.12 * s) || (s > 0 && v > 0.2 && v < 0.55 && t > 0.74 + wob(t, v, 5) && t < 0.84), masts: [{ t: 0.78, h: 7.5 }] },
+  // broken in two: the stern stands, the bow has rolled away from it
+  { S: { L: 26, W: 7.2, D: 2.6, sides: [2.8, 4, 5], fine: 1.3 }, roll: 0.12, pitch: -0.06, drop: 0.5, band: "#c19a4a", low: "#7b4537", part: [0, 0.46], gone: (t, v, s) => (t < 0.47 ? t > 0.36 + wob(t, v, s) + 0.06 * (1 - v) : t < 0.6 + wob(t, v, s + 4)) || (s > 0 && t > 0.72 && t < 0.83 && v > 0.55 + wob(t, v, 2)), masts: [{ t: 0.2, h: 9, sail: "#b9ab92" }], other: { part: [0.52, 1], roll: -0.75, pitch: 0.06, drop: 0.3, by: [1.8, 1.4], yaw: 0.35 }, sprit: true },
+  // sunk to its deck, upright; the masts still stand, a rag of red on one
+  { S: { L: 25, W: 7, D: 2.6, sides: [2.6, 3.9, 4.1], fine: 1.4 }, roll: -0.14, pitch: 0.06, drop: 0.7, band: "#5f8a86", low: "#8a4a3a", bare: 0.1, sprit: true, gone: (t, v, s) => v > 0.74 + 0.4 * wob(t, v, s) - 0.16 * Math.sin(t * 17 + s) ** 2 && t > 0.06 && t < 0.93, masts: [{ t: 0.74, h: 11.5, sail: "#a8523c" }, { t: 0.47, h: 13, sail: "#b06a4c" }, { t: 0.2, h: 5.5 }] },
+  // keel up: the back of a whale, and through a hole its ribs
+  { S: { L: 25, W: 7.6, D: 2.9, sides: [2.4, 3.2, 3], fine: 1.2 }, roll: Math.PI - 0.24, pitch: 0.04, drop: -1.7, band: "#8d5a40", low: "#6d8a88", gone: (t, v, s) => (s < 0 && ((t > 0.4 + wob(t, v, 1) && t < 0.62 + wob(t, v, 2) && v > 0.1 && v < 0.66) || (t > 0.75 && t < 0.82 && v > 0.4))) || (s > 0 && t > 0.2 && t < 0.31 + wob(t, v, 3) && v > 0.2) },
+  // a dhow: a long raking bow, her great yard fallen across her with the sail on it
+  { S: { L: 21, W: 6, D: 1.9, sides: [1.9, 4.6, 3.2], fine: 2.2 }, roll: 0.34, pitch: 0.09, drop: 0.35, band: "#3f7f94", low: "#d8cfbd", gone: (t, v, s) => s > 0 && v > 0.52 + wob(t, v, 1) && t > 0.42 && t < 0.7 + wob(t, v, 4), masts: [{ t: 0.6, h: 9.5 }], yard: true },
+];
+const sandship: Model = (seed, P) => {
+  const Y = yard(seed, P),
+    G = WRECKS[habitOf(seed)],
+    { S } = G,
+    detail = Y.detail,
+    own = [7, 9.5, 9, 13.5, 4.8, 9.5][habitOf(seed)],
+    k = (P.h === undefined ? own * (0.93 + 0.14 * h1(seed * 5.3)) : Number(P.h)) / own,
+    side = sideOf(S),
+    rail = railOf(S),
+    deck = (t: number) => rail(t) - 0.95,
+    deckV = (t: number) => (deck(t) + S.D) / (rail(t) + S.D),
+    parts: MeshData[] = [];
+  const half = (part: [number, number], lay: (p: V3) => V3, first: boolean) => {
+    const Z = yard(seed, P),
+      m = Z.m,
+      stain = (c: V3, p: V3) => mix(tone(c, mottle(p, 1.3, Y.ph)), SANDY, 0.6 * (1 - smooth(-0.1, 1.1, lay(p)[1] + 0.3 * Math.sin(p[0] * 0.8 + Y.ph)))),
+      wood = (id: number) => ramp(WOOD, 0.22 + 0.7 * h1(id * 1.3 + Y.ph)),
+      steps = breaks(part[0], part[1], [0.12, 0.055, 0.03][detail]),
+      strakes = [5, 9, 16][detail],
+      // (a little of the paint still holds, here and there)
+      painted = (p: V3) => Math.sin(p[0] * 1.7 + Y.ph) * Math.sin(p[0] * 0.63 + p[1] * 1.9 + 2 * Y.ph) > -0.25,
+      paint = (p: V3, _t: number, v: number, id: number) => stain(v > 0.72 && v < 0.84 && painted(p) ? mix(hex(G.band), wood(id), 0.25) : v < 0.42 && painted(p) ? mix(hex(G.low), wood(id), 0.45) : wood(id), p);
+    planked(Z, S, { strakes, steps, gone: G.gone, paint });
+    // the same planks from within, in their own shade
+    for (const s of [-1, 1]) sheet(m, steps, breaks(0.02, 1, [0.25, 0.14, 0.09][detail]), (t, v) => side(t, v, s, 0.1), () => [0, 0.4, -s], (p, t, v) => stain(tone(wood(Math.floor(v * strakes) * 3.3 + Math.floor(t * 5)), 0.72), p), { skip: (t, v) => G.gone(t, v, s), open: () => 0.6 });
+    // its ribs, keel, stem and stern
+    const n = Math.round([7, 13, 19][detail] * (part[1] - part[0])),
+      ribAt = (i: number) => lerp(part[0] + 0.02, Math.min(part[1], 0.96), i / Math.max(1, n - 1)),
+      ribTop = (i: number, s: number) => 1 + (G.bare ?? 0) - 0.3 * h1(i * 5.3 + s + Y.ph) ** 3,
+      vs = [0.03, 0.12, 0.3, 0.52, 0.76, 1].slice(detail ? 0 : 1);
+    for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+      const t = ribAt(i),
+        cut = ribTop(i, s),
+        up = vs.map((v) => (v === 1 ? cut : v)).filter((v) => v <= cut);
+      for (let j = 0; j + 1 < up.length; j++) {
+        // (behind whole planks nobody sees them)
+        if (!G.gone(t, (up[j] + up[j + 1]) / 2, s) && !(detail === 2 && up[j + 1] > 0.7) && !(up[j + 1] > 0.99 && (G.bare ?? 0) > 0)) continue;
+        const [a, b] = [side(t, up[j], s, 0.24), side(t, up[j + 1], s, 0.24)];
+        timber(Z, a, b, detail ? 0.24 : 0.34, 0.26, stain(tone(WOOD[2], 0.85 + 0.3 * h1(i * 3 + s)), a), [1, 0, 0]);
+      }
+    }
+    const spine = breaks(part[0], part[1], [0.3, 0.12, 0.08][detail]);
+    for (let i = 0; i + 1 < spine.length; i++) timber(Z, add(side(spine[i], 0, 1), [0, -0.12, 0]), add(side(spine[i + 1], 0, 1), [0, -0.12, 0]), 0.36, 0.42, stain(WOOD[1], [0, 0, 0]));
+    if (part[1] === 1) for (let i = 0; i < 4; i++) timber(Z, add(side(1, i / 4, 1), [0.1, 0, 0]), add(side(1, (i + 1) / 4, 1), [0.12, i === 3 ? 0.5 : 0, 0]), 0.34, 0.4, stain(WOOD[2], side(1, i / 4, 1)), [1, 0, 0]);
+    if (part[0] === 0) {
+      transom(Z, S, 0.35, (p) => stain(mix(hex(G.band), WOOD[1], 0.45), p));
+      // the stern windows, empty
+      if (detail) for (const q of S.sides[2] > 4.5 ? [0, 1] : [0]) for (const z of [-0.6, -0.2, 0.2, 0.6]) {
+        const y = rail(0) - 1 - 1.25 * q,
+          x = side(0, (y + S.D) / (rail(0) + S.D), 1)[0] - 0.06;
+        quad(m, ([[-1, -0.36], [1, -0.36], [1, 0.36], [-1, 0.36]] as const).map(([a, b]): V3 => [x - 0.09 * b, y + b, z * (S.W / 2) * 0.74 + a * 0.42]), [-1, 0, 0], hex("#2b2320"), 0.4);
+      }
+    }
+    // what is left of its deck: beams from side to side, boards on some of them
+    for (let i = 0; i < n; i++) {
+      const t = ribAt(i),
+        v = deckV(t);
+      // (each end on a rib or a plank, or it is not there)
+      if (h1(i * 7.7 + Y.ph) < 0.25 || t > 0.94 || [1, -1].some((s) => ribTop(i, s) < v + 0.02)) continue;
+      timber(Z, side(t, v, 1, 0.2), side(t, v, -1, 0.2), 0.24, 0.24, stain(tone(WOOD[1], 0.9 + 0.2 * h1(i)), side(t, v, 1)));
+    }
+    sheet(m, breaks(part[0] + 0.02, part[1] - 0.05, [0.12, 0.05, 0.035][detail]), breaks(-1, 1, [1, 0.4, 0.22][detail]), (t, w) => { const p = side(t, deckV(t), 1, 0.2); return [p[0], deck(t) + 0.14, p[2] * w]; }, () => UP, (p, _t, w) => stain(tone(ramp(WOOD, 0.35 + 0.5 * h1(Math.floor(w * 5 + 9) * 3.7)), 0.95), p), { skip: (t, w) => { const c = h1(Math.floor(w * 5 + 9) * 5.1 + Math.floor(t * 14) * 2.3 + Y.ph); return c < 0.42 || G.gone(t, deckV(t) - 0.03, Math.sign(w) || 1); }, open: () => 0.8 });
+
+    // masts, and what hangs from them
+    const spar = (a: V3, b: V3, r0: number, r1: number, id = 0) => stick(Z, a, b, r0, r1, stain(tone(WOOD[1], 0.85 + 0.3 * h1(id)), a), { sides: [3, 5, 8][detail], cut: WOOD[3] }),
+      rag = (a: V3, b: V3, long: number, c: V3, id: number) => {
+        // torn below; it hangs straight down, whichever way the ship lies
+        const o0 = lay([0, 0, 0]),
+          to = (d: V3): V3 => { const e = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((x) => sub(lay(x as V3), o0)); return [0, 1, 2].map((i) => e[i][0] * d[0] + e[i][1] * d[1] + e[i][2] * d[2]) as V3; },
+          down = to([0, -1, 0]),
+          N = [3, 6, 11][detail],
+          rows = [2, 3, 5][detail],
+          o = norm(cross(sub(b, a), down)),
+          hang = (i: number) => long * clamp(0.25 + 0.85 * h1(Math.floor(i / 2) * 3.7 + id) * (0.7 + 0.5 * h1(i * 5.1 + id)));
+        for (let i = 0; i < N; i++) {
+          if (h1(i * 2.9 + id * 1.7) < 0.12) continue;
+          const at = (u: number, v: number): V3 => along(along(mix(a, b, (i + u) / N), down, lerp(hang(i), hang(i + 1), u) * v), o, 0.45 * Math.sin(v * 2.4) * Math.sin(((i + u) / N) * 6 + id));
+          for (const f of [1, -1]) for (let j = 0; j < rows; j++) quad(m, [at(0, j / rows), at(1, j / rows), at(1, (j + 1) / rows), at(0, (j + 1) / rows)].map((p) => along(p, o, 0.02 * f)), mul(o, f), tone(mix(c, WOOD[4], 0.15 + 0.35 * h1(i * 3 + j * 5 + id)), f > 0 ? 1 : 0.92), 0.95);
+        }
+      };
+    for (const [i, M] of (G.masts ?? []).entries()) {
+      if (M.t < part[0] || M.t > part[1]) continue;
+      const foot: V3 = [(M.t - 0.5) * S.L, -S.D * 0.5, 0],
+        top: V3 = [foot[0] - 0.05 * M.h, deck(M.t) + M.h, 0.02 * M.h],
+        up = (y: number) => mix(foot, top, y);
+      spar(foot, top, 0.24, 0.13, i);
+      if (detail) for (let q = 0; q < 4; q++) { const e = azel(q * 1.57, 0); spar(along(top, e, 0.06), add(along(top, e, 0.09), [0, 0.25 + 0.5 * h1(q * 3 + i), 0]), 0.05, 0.01, q); }
+      if (!M.sail) continue;
+      for (const [y, w] of M.h > 10 ? [[0.62, 0.85], [0.9, 0.6]] : [[0.8, 0.75]]) {
+        const c = up(y),
+          dip = 0.3 * (h1(i * 5 + y * 9 + Y.ph) - 0.5),
+          e: V3 = norm([0.2, dip, 1]),
+          [a, b] = [along(c, e, -S.W * w * 0.62), along(c, e, S.W * w * 0.62)];
+        spar(a, b, 0.09, 0.08, i + y);
+        rag(mix(a, b, 0.05), mix(a, b, 0.95), 0.3 * M.h, hex(M.sail), i * 9 + y * 31);
+      }
+    }
+    if (G.sprit && part[1] === 1) { const a = side(1, 0.95, 1); spar([a[0] - 1.5, a[1] - 0.4, 0], [a[0] + 0.2 * S.L, a[1] + 0.09 * S.L, 0], 0.22, 0.1, 3); }
+    if (G.yard && first) {
+      const a = add(side(0.98, 1, 1), [0.8, 0.5, 0.6]),
+        b = add(side(0.02, 1, 1), [-2.6, 1.3, 1.2]);
+      spar(a, b, 0.14, 0.09, 5);
+      rag(mix(a, b, 0.12), mix(a, b, 0.86), 3, hex("#a5583f"), 71);
+    }
+    parts.push(...moved([m.done()], lay));
+  };
+  half(G.part ?? [0, 1], laidOver(G.roll, G.pitch, G.drop), true);
+  if (G.other) {
+    const O = G.other,
+      lay = laidOver(O.roll, O.pitch, O.drop),
+      [c, s] = [Math.cos(O.yaw), Math.sin(O.yaw)];
+    half(O.part, (p) => { const q = lay(p); return [q[0] * c + q[2] * s + O.by[0], q[1], -q[0] * s + q[2] * c + O.by[1]]; }, false);
+  }
+  // about its own middle
+  const box = [1e9, -1e9, 1e9, -1e9];
+  for (const d of parts) for (let i = 0; i < d.positions.length; i += 3) if (d.positions[i + 1] > 0) (box[0] = Math.min(box[0], d.positions[i])), (box[1] = Math.max(box[1], d.positions[i])), (box[2] = Math.min(box[2], d.positions[i + 2])), (box[3] = Math.max(box[3], d.positions[i + 2]));
+  const [cx, cz] = [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2];
+  for (const d of parts) for (let i = 0; i < d.positions.length; i += 3) (d.positions[i] = (d.positions[i] - cx) * k), (d.positions[i + 1] *= k), (d.positions[i + 2] = (d.positions[i + 2] - cz) * k);
+  return parts;
+};
+
+export const SHIP_BUDGET: Record<string, number[]> = { iceship: [900, 2600, 6600], sandship: [1300, 3600, 9000] };
+export const SHIPS: Record<string, Model> = { iceship, sandship };
