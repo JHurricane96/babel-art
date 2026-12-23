@@ -12,6 +12,7 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | `jobs/` | the work it is asked to do; only on the branches it watches |
 | `branches.txt` | the branches it watches besides its own |
 | `warm.mjs` | without any machine: a browser in the session's own container that stays open and draws with Mesa, for stills (below) |
+| `cores.sh` | a trial, once: how fast 96 processors without a card make a film (below) |
 | `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
 
 ## Setting it up
@@ -68,6 +69,14 @@ with Mesa's software renderer, which keeps them; SwiftShader does not. One momen
 - Films split over browsers instead: 4 browsers with a processor each (`LP_NUM_THREADS=1`) give a frame every 4.4 s, one with all four every 6.1 s.
 - What GLSL leaves undefined comes out otherwise here than on a card: a division by zero loses the whole point (the gannets of
   coast were gone). Look at a new scene once with SwiftShader too, or on a card.
+
+## Films on many processors: a trial
+
+`cores.sh`, run in Cloud Shell, makes one machine with 96 processors (or `CORES=32`), which films mist and coast split in several
+ways (`machine/cores.mjs`, from one fixed commit of the concept art, with a few changes it makes itself), then deletes itself.
+Google deletes it after 70 minutes in any case: at most about $5. Films, times and logs are in the bucket under `cores/`. Claude's
+key gets nothing new; the drawing machine's own identity may delete this one machine. By arithmetic from 4 processors, mist should take 4 to 5
+minutes (the L4: 1). Not run on Google yet (2026-12-23).
 
 ## Which cards are really free
 
