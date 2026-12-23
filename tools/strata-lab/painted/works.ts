@@ -3,9 +3,9 @@ import * as THREE from "three";
 import { EYE, flowing } from "../concept/stage/flow";
 import { AIR } from "../concept/stage/wind";
 import { hash2 } from "../vista/common";
-import { fading, thinning } from "./plants";
+import { GRAIN, thinning } from "./plants";
 import type { Built, Site } from "./sites";
-import { SKY } from "./air";
+import { SKY, lit } from "./air";
 
 /** How brightly windows glow, by the hour. */
 export const LAMP = { value: 0.3 };
@@ -15,13 +15,13 @@ const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; unif
     n = normal; a = position + siteAt; p = a + blown(position, T);`;
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
-  fading(m);
+  lit(m);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
     const at = "#include <emissivemap_fragment>";
     if (!sh.fragmentShader.includes(at)) throw new Error("three's emissive light is put in another way now");
-    sh.fragmentShader = `varying float vGlow; uniform float lamp;\n${sh.fragmentShader.replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * vec3(3.4, 1.9, 0.75);`)}`;
+    sh.fragmentShader = `varying float vGlow; uniform float lamp;\n${sh.fragmentShader.replace("void main() {", GRAIN).replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * vec3(3.4, 1.9, 0.75);`)}`;
   };
   return m;
 }

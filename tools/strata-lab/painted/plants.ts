@@ -15,7 +15,7 @@ import { type Horizon, RISE } from "./horizon";
 import type { Grown } from "./trees";
 
 /** Leaves out what has dissolved. */
-const GRAIN = "varying vec2 vFade;\nvoid main() { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (grain >= vFade.x || grain < vFade.y) discard;";
+export const GRAIN = "varying vec2 vFade;\nvoid main() { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (grain >= vFade.x || grain < vFade.y) discard;";
 /** The same for its shadow: else the shadow is there in full until the tree is off the list, and then gone at once. */
 export function thinning(m: THREE.Material) {
   const was = m.onBeforeCompile,
@@ -28,7 +28,7 @@ export function thinning(m: THREE.Material) {
   m.customProgramCacheKey = () => key + "thinning";
 }
 /** The light on a tree, and where it is left out while it dissolves. */
-export function fading<M extends THREE.Material>(m: M): M {
+function fading<M extends THREE.Material>(m: M): M {
   lit(m);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {

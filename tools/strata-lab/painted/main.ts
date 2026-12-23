@@ -16,7 +16,7 @@ import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
-import { Grids, terrain } from "./ground";
+import { Grids, OWN, terrain } from "./ground";
 import { Gusts } from "./gusts";
 import { Herds, type Walker } from "./herds";
 import { Horizon } from "./horizon";
@@ -118,6 +118,7 @@ const wood = new Wood(light.casters),
   gusts = new Gusts();
 herds.on = !without("herds");
 works.on = !without("works");
+OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
