@@ -53,9 +53,11 @@ export function fire(o: { at: V3; size: number; sparks?: number }): Live[] {
   spark.setAttribute("who", new THREE.InstancedBufferAttribute(Float32Array.from({ length: S * 4 }, () => R()), 4));
   spark.instanceCount = S;
   const up = flowing(spark, {
-    glow: 1, shadow: false, smear: 0.8, uniforms: { eyeAt: EYE }, decl: `attribute vec4 who; uniform vec3 eyeAt; float ageOf(float T){ return fract(T * (0.16 + 0.12 * who.x) + who.y); }`,
-    pose: `float u = ageOf(T), s0 = who.z * 40.0; vec3 c = ${at} + vec3(0.25 * (who.w - 0.5) + (0.2 + 1.6 * u) * 0.4 * sin(T * 1.7 + s0) + 0.12 * sin(T * 5.1 + s0), ${size} * (0.4 + 5.2 * u), 0.4 * u * cos(T * 1.3 + s0 * 2.0)) + vec3(blow.x, 0.0, blow.y) * u * u * 2.6; vec3 e = normalize(eyeAt - c), r = normalize(cross(vec3(0.0, 1.0, 0.0), e)), q = cross(e, r); float s = distance(c, eyeAt) * 0.0021 * (0.6 + 0.8 * who.x) * smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.55, u) * (0.6 + 0.4 * sin(T * 23.0 + s0)); p = c + (r * position.x + q * position.y * 1.5) * s; n = e; a = position + who.x * 9.0;`,
-    tint: `vColor.rgb = mix(${C("#ffc860", 5)}, ${C("#ff5a1c", 2.4)}, ageOf(windT));`,
+    glow: 1, shadow: false, smear: 0.8, uniforms: { eyeAt: EYE }, decl: `attribute vec4 who; uniform vec3 eyeAt; float ageOf(float T){ return fract(T * (0.14 + 0.1 * who.x) + who.y); }
+      vec3 sparkAt(float T){ float u = clamp(ageOf(T), 0.0, 1.0), s0 = who.z * 40.0, w = 0.2 + 1.7 * u; return ${at} + vec3(0.25 * (who.w - 0.5) + w * 0.34 * sin(T * 1.25 + s0) + 0.1 * u * sin(T * 2.7 + s0 * 1.7), ${size} * (0.35 + 5.4 * u * (1.15 - 0.15 * u)), 0.4 * w * cos(T * 1.05 + s0 * 2.0)) + vec3(blow.x, 0.0, blow.y) * u * u * 2.6; }`,
+    // (a spark glows evenly and cools as it goes; what moves the eye is where it goes, on the smoke's slow curls, and the short streak it draws. Its size once swung some four times a second, which at thirty frames is a flicker)
+    pose: `float u = ageOf(T); vec3 c = sparkAt(T), b = sparkAt(T - 0.05), e = normalize(eyeAt - c), d = c - b; d -= e * dot(d, e); vec3 q = normalize(d + vec3(0.0, 1e-4, 0.0)), r = normalize(cross(q, e)); float s = distance(c, eyeAt) * 0.0019 * (0.7 + 0.6 * who.x) * smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.6, u); p = c + (r * position.x + q * position.y * (1.3 + min(2.2, length(d) * 9.0))) * s; n = e; a = position + who.x * 9.0;`,
+    tint: `{ float u = ageOf(windT); vColor.rgb = mix(mix(${C("#ffd070", 5)}, ${C("#ff7a24", 3)}, smoothstep(0.0, 0.45, u)), ${C("#c02a10", 1.0)}, smoothstep(0.45, 1.0, u)); }`,
   });
   return [{ meshes: [flames] }, { meshes: [up] }, halos({ n: 1, colour: "#ff9a44", at: (_i, t) => ({ p: [o.at[0], o.at[1] + 0.5 * o.size, o.at[2]], r: 4.2 * o.size, k: 0.2 * flicker(t) }) })];
 }
