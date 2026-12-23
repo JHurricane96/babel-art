@@ -214,20 +214,23 @@ export class Grids {
   };
   /** Counts the times the land or its place in the scene has changed. */
   changes = 0;
-  private tops = new Map<string, number>();
+  private tops = new Map<number, number>();
+  private points = new Float64Array(81);
   /** The highest the land stands in a square (m; from the origin, `s` metres wide): from points of the grids it lies in, and what may stand up between them. */
   top = (x: number, z: number, s: number) => {
     x += this.origin.x;
     z += this.origin.z;
-    const key = `${x} ${z} ${s}`;
+    // (squares of one size lie at least 64 m apart, and there are twelve sizes)
+    const key = ((Math.round(x / 64) + 4096) * 16384 + Math.round(z / 64) + 4096) * 16 + Math.log2(s / 64);
     let t = this.tops.get(key);
     if (t === undefined) {
       t = -1e9;
-      const n = 8;
-      for (let r = 0; r <= n; r++) for (let c = 0; c <= n; c++) t = Math.max(t, this.height(x + (c / n) * s, z + (r / n) * s));
+      const n = 8,
+        H = this.points;
+      for (let r = 0; r <= n; r++) for (let c = 0; c <= n; c++) t = Math.max(t, (H[r * 9 + c] = this.height(x + (c / n) * s, z + (r / n) * s)));
       // (between points: as much again as the land falls and rises from one to the next)
       let step = 0;
-      for (let r = 0; r <= n; r++) for (let c = 0; c < n; c++) step = Math.max(step, Math.abs(this.height(x + (c / n) * s, z + (r / n) * s) - this.height(x + ((c + 1) / n) * s, z + (r / n) * s)), Math.abs(this.height(x + (r / n) * s, z + (c / n) * s) - this.height(x + (r / n) * s, z + ((c + 1) / n) * s)));
+      for (let r = 0; r <= n; r++) for (let c = 0; c < n; c++) step = Math.max(step, Math.abs(H[r * 9 + c] - H[r * 9 + c + 1]), Math.abs(H[c * 9 + r] - H[c * 9 + 9 + r]));
       t += 0.6 * step + 1;
       if (this.tops.size > 20000) this.tops.clear();
       this.tops.set(key, t);

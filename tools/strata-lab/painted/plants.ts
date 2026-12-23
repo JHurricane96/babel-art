@@ -144,6 +144,12 @@ class Leaves {
     });
     delete this.mesh.userData.moves;
   }
+  /** The origin has moved by so much. */
+  moved(dx: number, dz: number) {
+    const A = this.hung.array as Float32Array;
+    for (let a = 0; a < this.g.instanceCount * 4; a += 4) (A[a] -= dx), (A[a + 2] += dz);
+    this.hung.needsUpdate = true;
+  }
   /** What colour a kind's leaves are, from the tree as made. */
   learn(kind: number, m: Grown) {
     const c: [number, number, number] = [0, 0, 0];
@@ -300,12 +306,29 @@ export class Wood {
     }
     return mesh;
   }
-  /** The origin is here now. */
+  /** The origin is here now. What is drawn comes along with it at once, all of it: until it is chosen anew it would stand where the old origin had it, and that may take some frames. */
   from(ox: number, oz: number) {
+    const dx = ox - this.ox,
+      dz = oz - this.oz;
     this.ox = ox;
     this.oz = oz;
-    this.was.x = 1e9;
-    this.job = undefined;
+    // (what was being chosen was chosen from the old one)
+    if (this.job) (this.job = undefined), (this.again = true);
+    this.was.x -= dx;
+    this.was.z -= dz;
+    for (const k of this.kinds.values())
+      for (const m of k.meshes)
+        for (const l of m ? [m, m.cast] : []) {
+          const at = l && l.list.length ? (l.g.getAttribute("stand") as THREE.InstancedBufferAttribute | undefined) : undefined;
+          if (!at) continue;
+          const A = at.array as Float32Array,
+            n = l!.list.length * 4;
+          for (let a = 0; a < n; a += 4) (A[a] -= dx), (A[a + 2] += dz);
+          at.clearUpdateRanges();
+          at.addUpdateRange(0, n);
+          at.needsUpdate = true;
+        }
+    this.leaves?.moved(dx, dz);
   }
   has = (kind: number) => this.kinds.has(kind * this.seeds);
   /** Make trees (places in the world) ready to stand here: by the tile they stand on, and what the card is told of each. Some milliseconds' work, for
@@ -362,7 +385,8 @@ export class Wood {
     this.tiles = o.tiles;
     this.told = o.told;
     this.highs.clear();
-    this.was.x = 1e9;
+    // (they stand where they stood: what was chosen of them is drawn on while it is chosen anew)
+    this.again = true;
     this.job = undefined;
   }
   private ox = 0;
@@ -460,8 +484,10 @@ export class Wood {
         for (const q of this.tiles.get(i * 4096 + j) ?? []) if (Math.abs(this.T[q * 6] - x) < r && Math.abs(this.T[q * 6 + 2] - z) < r) top = Math.max(top, this.T[q * 6 + 1] + this.told[q * TOLD]);
     return top;
   };
-  /** The choosing under way, and where it was begun. */
+  /** The choosing under way. */
   private job?: Generator<void>;
+  /** To be chosen anew, wherever we are; a little at a time will do. */
+  private again = false;
   /** Choose what is drawn for a camera (from the origin; `yaw` from north toward east). True if it had to choose anew. `most`: the time it may take of this
    * frame (ms); it goes on in the next, and what was chosen before is drawn meanwhile. */
   see(cam: { x: number; y: number; z: number; yaw: number }, half: number, horizon?: Horizon, most = Infinity) {
@@ -469,10 +495,11 @@ export class Wood {
     if (this.held) return false;
     const gone = Math.hypot(cam.x - w.x, cam.z - w.z);
     // (what is chosen serves for 8 m. Or up: from higher we see over what hid them)
-    if (!this.job && (gone > (most < Infinity ? 5.2 : 7) || Math.abs(cam.y - w.y) > RISE * 0.8 || Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) > 0.1)) {
+    if (!this.job && (this.again || gone > (most < Infinity ? 5.2 : 7) || Math.abs(cam.y - w.y) > RISE * 0.8 || Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) > 0.1)) {
       // (nothing chosen yet, or we have come from elsewhere: at once)
       if (gone > 60) most = Infinity;
       Object.assign(w, cam);
+      this.again = false;
       this.job = this.choose({ ...cam }, half, horizon);
     } else if (!this.job) return false;
     else if (gone > 1.6) most = Infinity;
