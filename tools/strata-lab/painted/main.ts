@@ -16,13 +16,15 @@ import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
-import { Grids, terrain } from "./ground";
+import { Grids, OWN, terrain } from "./ground";
 import { Gusts } from "./gusts";
 import { Herds, type Walker } from "./herds";
 import { Horizon } from "./horizon";
+import { Motes } from "./motes";
 import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
 import { passes } from "./passes";
+import { LAMP, Works } from "./works";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -109,14 +111,23 @@ const wood = new Wood(light.casters),
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
+  works: Works = new Works(
+    (way, seed, kind) => ask({ type: "site", way, seed, kind }).then((d) => d.site),
+    (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
+    (at) => { wood.clearing(at); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4])); light.stale = true; },
+  ),
+  motes = new Motes(),
   horizon = new Horizon(),
   gusts = new Gusts();
 herds.on = !without("herds");
+works.on = !without("works");
+motes.on = !without("motes");
+OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.map((b) => b.mesh), sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.map((b) => b.mesh), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -247,6 +258,8 @@ function shine() {
   moment = { ...moment, look: clime.over(moment.look, moment.storm) };
   // (a held light stands where it suits the place it was held at)
   light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
+  // (lamps are lit toward evening, and when a storm makes it dark)
+  LAMP.value = 0.12 + 1.5 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
   light.open(opened);
 }
 let held = { az: 0, el: 20 };
@@ -309,6 +322,11 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   herds.tell(time);
+  {
+    const x = eye.x + origin.x,
+      z = eye.z + origin.z;
+    motes.step(dt, grids.kind(x, z), moment.hour, moment.storm, grids.height(x, z), cam.position.y, frames < 3);
+  }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
@@ -357,6 +375,7 @@ function put(x: number, z: number) {
   wood.from(origin.x, origin.z);
   low.from(origin.x, origin.z);
   grass.again();
+  works.from(origin);
   AIR.here.value.set(origin.x, 131072 - origin.z);
 }
 // What moves is pulled out of shape by its speed, and its pulled ends run into wet paint (the owner's choice, 2026-12-22: "the 'wet' variants").
@@ -599,6 +618,7 @@ async function go(i: number) {
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   life.clear(time);
   herds.clear();
+  works.clear();
   clime.go(p.biome, 1);
   frames = 0;
   landed = true;
@@ -612,6 +632,8 @@ async function go(i: number) {
     say("Mixing the colours…");
     await new Promise((f) => setTimeout(f, 30));
     herds.warm(cast);
+    ready(works.warm(true));
+    motes.warm(true);
     const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
     for (const [m] of hid) m.visible = true;
@@ -619,6 +641,8 @@ async function go(i: number) {
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
     herds.warm();
+    works.warm(false);
+    motes.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
@@ -734,7 +758,7 @@ function advance(dt: number) {
     if (Math.abs(floorTo - floor) > 0.5) floor += (floorTo - floor) * (1 - Math.exp(-dt / 15));
     dev?.set(moment.look, floor);
   }
-  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt);
+  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt), works.step(walker(), origin);
   light.turn(dt / 3);
   stream();
   if (!reorigin()) {
@@ -875,6 +899,27 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
     shown();
     if (places.length) dress();
   };
+// What is new, each with a switch, on the test page: so that one sees what it adds, and says which to keep.
+declare const TRYING: boolean;
+if (typeof TRYING !== "undefined" && TRYING) {
+  const row = $("new"),
+    light2 = () => (clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
+    SWITCHES: [string, () => boolean, (on: boolean) => void][] = [
+      ["Animals and people", () => herds.on, (on) => (herds.on = on)],
+      ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
+      ["Light by country", () => clime.on, (on) => ((clime.on = on), light2())],
+      ["Snow, dust, rain", () => motes.on, (on) => (motes.on = on)],
+      ["Ground by country", () => OWN.floors.value > 0, (on) => ((OWN.floors.value = on ? 1 : 0), grass.again())],
+    ];
+  row.hidden = false;
+  for (const [name, is, set] of SWITCHES) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.setAttribute("aria-pressed", String(is()));
+    b.onclick = () => (set(!is()), b.setAttribute("aria-pressed", String(is())));
+    row.append(b);
+  }
+}
 function shown() {
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-weather]"))) b.setAttribute("aria-pressed", String(b.dataset.weather === weather));
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-pace]"))) b.setAttribute("aria-pressed", String(Number(b.dataset.pace) === pace));
@@ -1074,7 +1119,7 @@ function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: 
     px = new Uint8Array(4),
     round = (v: number) => Math.round(v * 100) / 100;
   steadily = true;
-  return passes(renderer, scene, () => draw(1 / 30), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], land: [land.mesh, land.water], sky: [sky] }, rest, how).then((o) => ({
+  return passes(renderer, scene, () => draw(1 / 30), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], built: [works.group], land: [land.mesh, land.water], sky: [sky] }, rest, how).then((o) => ({
     whole: round(o.whole), change: Math.round(o.change * 1000) / 1000, steps: o.steps.map((s) => ({ ...s, ms: round(s.ms) })), sceneWithout: Object.fromEntries(Object.entries(o.sceneWithout).map(([k, v]) => [k, round(v)])),
   })).finally(() => (steadily = false));
 }
@@ -1123,6 +1168,7 @@ function tune(o: { over?: number; samples?: number }) {
   low: () => low,
   life,
   herds,
+  works,
   clime,
   walker,
   about,

@@ -50,12 +50,13 @@ export class Horizon {
     }
     (this.from[c * 3] = x), (this.from[c * 3 + 1] = y), (this.from[c * 3 + 2] = z);
   }
-  /** Whether a thing is behind the hills: from us (east, north) to its middle, how far it reaches round that, and the height of its top (m, in the world). */
-  hides(ex: number, ez: number, r: number, top: number) {
+  /** Whether a thing is behind the hills: from us (east, north) to its middle, how far it reaches round that, and the height of its top (m, in the world). `stay`: for how far
+   * (radians) to both sides of it that must be so, if the answer is to serve while we go on some metres: a hillside close by moves far across what lies behind it. */
+  hides(ex: number, ez: number, r: number, top: number, stay = 0) {
     const d = Math.hypot(ex, ez) - r;
     if (!this.on || d < NEAR * 1.3) return false;
     const m = Math.atan2(ex, ez),
-      w = Math.asin(Math.min(1, r / (d + r))),
+      w = Math.asin(Math.min(1, r / (d + r))) + stay,
       c0 = Math.floor(((m - w) / 6.283185307) * COLS) - 1,
       c1 = Math.ceil(((m + w) / 6.283185307) * COLS) + 1;
     if (c1 - c0 > COLS / 2) return false;

@@ -7,6 +7,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { ROCKS } from "../../../engine/strata/world2d";
 import { GRIDS, type GridSpec, KIND } from "../vista/common";
 import { AIR, GUST } from "../concept/stage/wind";
+import { floorOf } from "./floors";
 import { GUSTS, NEARBY } from "./gusts";
 import type { Horizon } from "./horizon";
 import { STEPS, WADE } from "./wade";
@@ -46,13 +47,16 @@ vec4 landN(vec2 p) { return within(g0, p) ? texture(n0, ((p - g0.xy) / g0.z + 0.
 vec4 biome(int b, int what) { return texelFetch(biomes, ivec2(what, b), 0); }`;
 
 function biomeTable() {
-  const d = new Float32Array(4 * 256 * 4);
+  const d = new Float32Array(8 * 256 * 4);
   BIOMES.forEach((b, i) => {
     const earth = b.ground === "snow" ? "#e4ecf4" : b.earth;
-    [b.grass, b.leaf, earth].forEach((c, j) => d.set([...lin(c).toArray(), 1], (i * 4 + j) * 4));
-    d.set([Math.min(1, b.tall / 14), b.tufts, b.flowers, b.ground === "grass" || b.ground === "moss" ? 1 : b.ground === "soil" ? 0.5 : 0], (i * 4 + 3) * 4);
+    [b.grass, b.leaf, earth].forEach((c, j) => d.set([...lin(c).toArray(), 1], (i * 8 + j) * 4));
+    d.set([Math.min(1, b.tall / 14), b.tufts, b.flowers, b.ground === "grass" || b.ground === "moss" ? 1 : b.ground === "soil" ? 0.5 : 0], (i * 8 + 3) * 4);
+    // (its patches: colour and share of each; then how large they are, and how much grass grows in them)
+    const [p, q] = floorOf(i);
+    d.set([...lin(p[0]).toArray(), p[1]], (i * 8 + 4) * 4), d.set([...lin(q[0]).toArray(), q[1]], (i * 8 + 5) * 4), d.set([p[2], q[2], p[3], q[3]], (i * 8 + 6) * 4);
   });
-  const t = new THREE.DataTexture(d, 4, 256, THREE.RGBAFormat, THREE.FloatType);
+  const t = new THREE.DataTexture(d, 8, 256, THREE.RGBAFormat, THREE.FloatType);
   t.needsUpdate = true;
   return t;
 }
@@ -325,7 +329,7 @@ const K = Object.fromEntries(Object.entries(KIND)) as Record<keyof typeof KIND, 
 /** The colour of seed heads on grass of a colour. */
 export const HEADED = "vec3 headed(vec3 c) { return mix(vec3(0.5, 0.41, 0.29), c * 1.7, 0.45); }";
 const GROUND = `
-uniform vec3 alpine, scree, snow, shore, wayC;
+uniform vec3 alpine, scree, snow, shore, wayC; uniform float floors;
 // g, l: the grass and the leaves of the biomes round about; woods: how thick the wood stands (0 to 1).
 vec3 kindColour(int k, int b, vec3 stone, vec3 g, vec3 l, float woods, out float grass, out float wet) {
   vec3 e = biome(b, 2).rgb; grass = 0.0; wet = 0.0;
@@ -352,8 +356,8 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   vec2 w0 = p + world.xy, q = p; if (d < 260.0) q += 1.7 * (vec2(vn3(vec3(w0 * 0.33, 33.0)), vn3(vec3(w0 * 0.33, 41.0))) - 0.5) + 0.7 * (vec2(vn3(vec3(w0 * 1.7, 13.0)), vn3(vec3(w0 * 1.7, 21.0))) - 0.5);
   bool fine = within(g0, q); vec4 g = fine ? g0 : within(g1, q) ? g1 : g2; vec2 f = (q - g.xy) / g.z; if (!fine) f += (vec2(vn3(vec3(w0 / g.z * 1.3, 3.0)), vn3(vec3(w0 / g.z * 1.3, 8.0))) - 0.5) * 1.1;
   // one biome's green goes over into the next's across some tens of metres, not at a line
-  vec3 gr = vec3(0.0), le = vec3(0.0); float got = 0.0, wide = fine ? 26.0 : g.z * 1.4, turn1 = 6.2832 * vn3(vec3(w0 / wide * 0.9, 17.0));
-  for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); if (b != 255) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
+  vec3 gr = vec3(0.0), le = vec3(0.0); vec4 fa = vec4(0.0), fb = vec4(0.0), fz = vec4(0.0); float soft = 0.0, got = 0.0, wide = fine ? 26.0 : g.z * 1.4, turn1 = 6.2832 * vn3(vec3(w0 / wide * 0.9, 17.0));
+  for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); if (b != 255) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; if (floors > 0.5) { vec4 x = biome(b, 4), y = biome(b, 5); fa += vec4(x.rgb * x.a, x.a); fb += vec4(y.rgb * y.a, y.a); fz += biome(b, 6); } } }
   gr /= max(got, 1.0); le /= max(got, 1.0); float woods = smoothstep(0.08, 0.7, landN(p).a + 0.25 * (vn3(vec3(w0 / 11.0, 27.0)) - 0.5));
   ivec2 i = ivec2(floor(f)); vec2 u = smoothstep(0.18, 0.82, f - vec2(i)); vec3 c = vec3(0.0); grass = wet = 0.0; float dry = 0.0; vec3 dc = vec3(0.0);
   int bs = 255; for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5; if (int(t.y) != 255) bs = int(t.y); }
@@ -361,6 +365,14 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
     ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5;
     float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = int(t.y); if (bi == 255) bi = bs == 255 ? 0 : bs;
     vec3 x = kindColour(int(t.x), bi, stone, gr, le, woods, a, b); if (fine && b > 0.5) { float a1, b1; x = kindColour(${K.SHORE}, bi, stone, gr, le, woods, a1, b1); } if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
+    int ki = int(t.x); if (b < 0.5) soft += w * (ki <= ${K.CONIFER} || ki == ${K.SAND} ? 1.0 : ki == ${K.SCREE} ? 0.75 : 0.0);
+  }
+  // the country's own floor (floors.ts): two kinds of patches, whose borders wander; so far off that they would be specks, their mean
+  if (soft > 0.01 && got > 0.5 && fa.a + fb.a > 0.01) {
+    fa /= got; fb /= got; fz /= got; vec3 A = fa.rgb / max(fa.a, 1e-3), B = fb.rgb / max(fb.a, 1e-3); /* (the picture's own grade makes strong colours stronger: here they are earth) */ A = mix(vec3(dot(A, vec3(0.3, 0.59, 0.11))), A, 0.66); B = mix(vec3(dot(B, vec3(0.3, 0.59, 0.11))), B, 0.66); vec2 bend = 0.55 * (vec2(vn3(vec3(w0 / fz.x * 2.1, 85.0)), vn3(vec3(w0 / fz.x * 2.1, 87.0))) - 0.5);
+    float na = 0.52 * vn3(vec3(w0 / fz.x + bend, 81.0)) + 0.3 * vn3(vec3(w0 / fz.x * 2.7, 83.0)) + 0.18 * vn3(vec3(w0 / fz.x * 7.9, 84.0)), nb = 0.52 * vn3(vec3(w0.yx / fz.y - bend, 91.0)) + 0.3 * vn3(vec3(w0 / fz.y * 2.7, 93.0)) + 0.18 * vn3(vec3(w0 / fz.y * 7.9, 94.0));
+    float ma = mix(smoothstep(-0.07, 0.07, na - mix(0.7, 0.3, fa.a)), fa.a, smoothstep(150.0, 600.0, d / fz.x)) * step(0.01, fa.a), mb = mix(smoothstep(-0.07, 0.07, nb - mix(0.7, 0.3, fb.a)), fb.a, smoothstep(150.0, 600.0, d / fz.y)) * step(0.01, fb.a), sh = 0.84 + 0.32 * vn3(vec3(w0 / 3.7, 95.0));
+    ma *= 0.86 * soft; mb *= 0.86 * soft; vec3 dcA = mix(mix(c, A * sh, ma), B * sh, mb); dc = mix(mix(dc, A * sh * dry, ma), B * sh * dry, mb); c = dcA; grass *= (1.0 - ma * (1.0 - fz.z)) * (1.0 - mb * (1.0 - fz.w));
   }
   return dry > 0.02 && !fine ? dc / dry : c; // (on the fine land the bed is drawn, and goes dark into the water)
 }
@@ -375,7 +387,7 @@ vec3 stoneAt(vec2 p) {
   return c; }`;
 
 /** What the ground is like, for other shaders (the grass asks it for its colour). */
-export const OWN = { alpine: { value: lin("#a8a56e") }, scree: { value: lin("#a49d93") }, snow: { value: lin("#e9eff4") }, shore: { value: lin("#b0a48a") }, wayC: { value: lin("#9a8466") } };
+export const OWN = { alpine: { value: lin("#a8a56e") }, scree: { value: lin("#a49d93") }, snow: { value: lin("#e9eff4") }, shore: { value: lin("#b0a48a") }, wayC: { value: lin("#9a8466") }, /** Whether each country has its own floor. */ floors: { value: 1 } };
 export const groundShader = { code: GROUND, uniforms: OWN };
 
 /** The land's mesh. `near`: the camera (from the origin) and which way it looks; call `aim` each frame. */

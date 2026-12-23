@@ -131,6 +131,48 @@ of `cushion`, `cobbles` and `stump` go under the ground, so they need no sinking
 ground. Reeds, sedge and flowers start 3 cm above it, as all foliage does: sink them 5 cm. On a slope sink anything wide by the slope
 times half its width as well. `cushion`, `cobbles` and the wood do not blow.
 
+### Things of particular countries (`painted-lands.ts`; built with `painted-kit.ts`)
+
+What tells one country from another at a glance: `painted-<name>`, or `LANDS.saguaro(seed, { detail, h })`, in the same three
+versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most triangles. Those the wind does not move are `solid`.
+
+| name | what | triangles, far / middle / near | where |
+| --- | --- | --- | --- |
+| `saguaro` | the tree cactus, 3 to 9 m; seed 1 is a young one with no arms | 190 / 900 / 6,500 | desert: singly, 10 to 30 m apart |
+| `organpipe` | many columns from one foot, 2.6 to 4.6 m | 230 / 1,150 / 7,200 | desert, among saguaros, fewer |
+| `candelabra` | a bole and a crown of ribbed arms, 4.5 to 8 m | 300 / 1,100 / 6,900 | savanna and dry scrub, by rocks |
+| `pricklypear` | a sprawl of pads, 0.8 to 1.7 m, red fruit | 130 / 560 / 2,800 | desert, dry scrub, near rocks, in groups |
+| `barrel` | barrel cactus, 0.5 to 1.2 m, alone or a family | 100 / 460 / 2,400 | desert, between the taller ones |
+| `hoodoo` | towers of banded rock with a hard cap, 5 to 12 m: one, two or three; seed 2 a great stone balanced on a neck | 480 / 2,200 / 12,000 | desert and badlands, in groups of 3 to 7 under a cliff |
+| `arch` | a natural arch along x, 6 to 13 m high, 10 to 25 m wide; seed 3 a window in a wall, seed 4 a double one | 500 / 2,300 / 14,000 | desert: one to a country, side on to the way |
+| `termite` | a mound of fused spires, 1.6 to 3.8 m; `earth` its colour | 130 / 520 / 3,000 | savanna: one to 40 m or so of open grass |
+| `bamboo` | a clump of canes, 6 to 12 m, arching at their tips; seeds 1 and 4 golden | 420 / 1,500 / 12,000 | monsoon forest, rainforest edges, by hot rivers: in groves of 3 to 12, 4 to 9 m apart |
+| `mangrove` | a low crown on arching stilt roots, 4 to 9 m | 390 / 1,900 / 14,500 | hot shores, river mouths and tidal mud, at the water's edge and in it to 1 m deep: as thick as a wood |
+| `kapok` | the giant over the forest, 28 to 35 m: buttresses, a bare pale trunk, a flat crown hung with creepers | 260 / 1,700 / 15,500 | rainforest, wet monsoon forest: one to 80 m or more, some standing alone in a clearing |
+| `heliconia` | great paddle leaves from the ground, 1.6 to 3.6 m, red or gold bracts | 120 / 480 / 2,600 | under hot wet woods and at their edges, in groups of 2 to 6 |
+| `serac` | blocks of a broken glacier, 3 to 8 m (up to 10), blue in their cracks, snow about their feet | 380 / 700 / 3,400 | on ice only, where it goes over an edge or ends: crowded, 4 to 12 together, almost touching |
+| `krummholz` | a fir the wind has laid over, 1 to 2.6 m; the wind comes from -x, so turn all of a slope the same way | 130 / 700 / 4,200 | just above the last trees, on ridges, 3 to 10 m apart |
+| `snow-spruce`, `snow-fir`, `snow-pine` | the painted trees with snow on every bough, 17 to 28 m | 160 / 2,050 / 15,000 | where snow lies on the ground: the wood's own trees |
+| `lichen-boulder` | a worn boulder with colonies of lichen, 0.9 to 2.4 m; `tint` its stone, `earth` its foot | 230 / 700 / 3,800 | tundra, lichen woodland, bare high ground: singly, 15 to 50 m apart |
+| `ger` | a round felt tent, 6 m across, 3.3 m high; seeds 1 and 5 a pair, 4 with a shade before its door | 500 / 1,700 / 3,500 | steppe: 2 to 6, 12 to 25 m apart, doors one way |
+| `mudhouse` | a flat-roofed house of mud, 5 to 7 m wide, with a walled yard, an oven or a shade; seed 2 has an upper room, seed 5 a straw-hatted store; `earth` its colour | 620 / 1,900 / 4,500 | desert, savanna, dry shores: 2 to 6, 9 to 20 m apart |
+| `hidetent` | hides on poles, 3.5 to 5 m; seed 1 a pair, seed 3 low and domed | 320 / 1,200 / 3,300 | tundra, lichen woodland: 2 to 5, 10 to 20 m apart |
+| `logcabin` | logs under a roof of turf, 5 to 8 m long, 4.5 m high; seed 3 a store up on legs | 450 / 2,700 / 7,400 | spruce and pine country, mountain valleys: 1 to 4, on ground no steeper than 1 in 8 |
+| `cairn` | piled stones, 0.8 to 2.3 m; seed 4 with a post, seed 3 flat slabs | 400 / 950 / 2,300 | passes, ridges, tundra: by the way, one to 200 m or more |
+| `standing` | set stones, 1.7 to 4.2 m: one, a pair, three in a row, a roofed chamber (seed 4), one fallen | 100 / 500 / 1,700 | grassland, moor, downs: one group in sight at a time |
+| `shrine` | a small niche or a pole, with cloths that blow, 2.3 to 3.3 m, of no particular faith | 260 / 600 / 1,900 | by the way, at passes, fords and before dwellings: rare |
+| `ruin` | a gate, a round tower, a wall with a window, a tower's corner, a row of columns (seed 4), two arches: 5 to 9 m, ivy on them | 500 / 1,800 / 9,500 | mild, warm and dry country: one in sight at a time; seed 4 suits dry shores |
+| `plankbridge` | planks on two logs along x, `span` m long (8), 1.1 to 1.7 m wide; some with rails | 280 / 750 / 1,500 | over a stream: its origin is the middle of the deck, whose ends are at y = 0; its footings go 1.5 m down |
+
+The dwellings (`painted-homes.ts`) have their door toward +x, and so has what stands by the way (`painted-wayside.ts`) its best side.
+`lit` (0 to 1) is how many of their lights burn, in a mesh of its own (`emissive`). They go 0.6 m
+under the ground, enough for a slope of 1 in 8; on a steeper one choose a flatter place near by. Keep tall grass off the floor they cover. Cloths are `foliage` and blow to +z at rest.
+
+`hoodoo` and `arch` take `tint`, the colour of the rock they stand on, and make their bands from it. They go a tenth of their height
+under the ground. They are few and big, so they have more triangles than a tree has: swap them by size, as the rocks. `kapok` too:
+at a tree's distances its near version would be gone before one stands under it. `snowed(meshes, k)` in `painted-cold.ts` puts snow on any
+tree or bush drawn: what of it looks up goes white, by `k` (0 to 1).
+
 ### Painted grazing animals (`painted-beasts.ts`, `painted-beasts-far.ts`; built with `beast-kit.ts`)
 
 Posed by their feet: a foot on the ground stays where it was put while the body goes over it, so an animal moved at its own

@@ -17,6 +17,8 @@ export interface Clime {
   k: [number, number, number, number];
   /** Lighter or darker than the hour's: sky above, sky low. */
   gain: [number, number];
+  /** What clouds are drawn toward, by as much as the sky. */
+  cloud: string;
   clouds: number;
   dense: number;
   fall: number;
@@ -26,24 +28,24 @@ export interface Clime {
   power: number;
   wind: number;
 }
-const PLAIN: Clime = { top: "#2f6ea8", low: "#bcd3d8", haze: "#9fbccf", sun: "#ffe6bc", up: "#94b6e0", down: "#8a7a54", k: [0, 0, 0, 0], gain: [1, 1], clouds: 0, dense: 1, fall: 1, start: 1, sat: 1, con: 1, power: 1, wind: 1 },
+const PLAIN: Clime = { top: "#2f6ea8", low: "#bcd3d8", haze: "#9fbccf", sun: "#ffe6bc", up: "#94b6e0", down: "#8a7a54", k: [0, 0, 0, 0], gain: [1, 1], cloud: "#fff6e6", clouds: 0, dense: 1, fall: 1, start: 1, sat: 1, con: 1, power: 1, wind: 1 },
   c = (o: Partial<Clime>): Clime => ({ ...PLAIN, ...o });
 export const CLIMES: Record<string, Clime> = {
   plain: PLAIN,
   // a hard deep sky over a band of dust
-  desert: c({ top: "#1f63b4", low: "#f2c48a", haze: "#e4b07c", sun: "#fff0d2", up: "#a8b8d8", down: "#c98a55", k: [0.62, 0.66, 0.4, 0.5], gain: [0.95, 1.08], clouds: -0.24, dense: 2.1, fall: 0.6, start: 1.4, sat: 1.06, con: 1.05, power: 1.06, wind: 0.7 }),
-  savanna: c({ top: "#3d8ac4", low: "#f5dca0", haze: "#e2c690", sun: "#ffe9b8", up: "#a4bcd8", down: "#b08c4a", k: [0.5, 0.5, 0.35, 0.4], gain: [1.04, 1.08], clouds: 0.02, dense: 1.7, fall: 0.55, start: 1.2, sat: 1.05, con: 1.02, power: 1.03, wind: 0.9 }),
-  south: c({ top: "#1a6cc8", low: "#d3ebf2", haze: "#bcdcee", sun: "#fffaf0", up: "#a4c8f0", down: "#b09a6c", k: [0.6, 0.55, 0.45, 0.35], gain: [1.02, 1.1], clouds: -0.18, dense: 0.8, fall: 1, start: 1.2, sat: 1.05, con: 1.06, power: 1.08, wind: 0.8 }),
-  steppe: c({ top: "#2a78c6", low: "#e8ecd0", haze: "#cdd6bc", sun: "#fff2cc", up: "#9cc0e8", down: "#a09458", k: [0.5, 0.5, 0.35, 0.35], gain: [1.03, 1.08], clouds: 0.06, dense: 1, fall: 1, start: 1, sat: 1.03, con: 1.03, power: 1.04, wind: 1.5 }),
+  desert: c({ top: "#1f5fb0", low: "#f0b878", haze: "#e2a26c", sun: "#ffe9c4", up: "#a8b8d8", down: "#c98a55", cloud: "#ffe4c4", k: [0.85, 0.8, 0.5, 0.6], gain: [0.9, 1.02], clouds: -0.42, dense: 2.6, fall: 0.6, start: 1.1, sat: 1.1, con: 1.07, power: 1.08, wind: 0.7 }),
+  savanna: c({ top: "#3a8ccc", low: "#f6d58c", haze: "#e4c07c", sun: "#ffe2a4", up: "#a4bcd8", down: "#b08c4a", cloud: "#fff0cc", k: [0.72, 0.7, 0.45, 0.5], gain: [1.0, 1.05], clouds: -0.16, dense: 2.2, fall: 0.55, start: 1.1, sat: 1.08, con: 1.03, power: 1.04, wind: 0.9 }),
+  south: c({ top: "#1468cc", low: "#9fd4f0", haze: "#a8d4ee", sun: "#fffaf0", up: "#a4c8f0", down: "#b09a6c", cloud: "#ffffff", k: [0.85, 0.7, 0.5, 0.45], gain: [0.92, 0.98], clouds: -0.36, dense: 0.9, fall: 1, start: 1.2, sat: 1.08, con: 1.08, power: 1.1, wind: 0.8 }),
+  steppe: c({ top: "#2474cc", low: "#c4e0ee", haze: "#c4d6cc", sun: "#fff2cc", up: "#9cc0e8", down: "#a09458", cloud: "#ffffff", k: [0.75, 0.6, 0.4, 0.45], gain: [0.94, 0.98], clouds: -0.1, dense: 1, fall: 1, start: 1, sat: 1.05, con: 1.05, power: 1.05, wind: 1.6 }),
   // wet air that stands between the trees, and light that comes from everywhere
-  jungle: c({ top: "#6fa3a4", low: "#e2ecd2", haze: "#b4d2ba", sun: "#fff4cc", up: "#a6d2ae", down: "#5f7a44", k: [0.62, 0.75, 0.35, 0.55], gain: [1.12, 1.1], clouds: 0.12, dense: 5.5, fall: 0.2, start: 0.5, sat: 1.1, con: 0.98, power: 0.92, wind: 0.5 }),
-  monsoon: c({ top: "#5c96a8", low: "#ecead0", haze: "#c9d4b4", sun: "#fff0c0", up: "#a8ccb8", down: "#7c7440", k: [0.55, 0.62, 0.35, 0.45], gain: [1.08, 1.1], clouds: 0.12, dense: 3.2, fall: 0.35, start: 0.7, sat: 1.07, con: 1, power: 0.97, wind: 0.8 }),
-  mild: c({ top: "#4a8cba", low: "#dbe6e2", haze: "#b2cad0", sun: "#fff0d0", up: "#a0c0d8", down: "#74804c", k: [0.45, 0.5, 0.3, 0.35], gain: [1.05, 1.05], clouds: 0.09, dense: 2.2, fall: 0.4, start: 0.8, sat: 1.02, con: 1, power: 0.97, wind: 1.05 }),
-  golden: c({ top: "#3f7cb4", low: "#f0dcb4", haze: "#d2c4a4", sun: "#ffe0a4", up: "#9cb4d4", down: "#947440", k: [0.35, 0.5, 0.45, 0.35], gain: [1.02, 1.05], clouds: 0, dense: 1.8, fall: 0.45, start: 0.9, sat: 1.07, con: 1.03, power: 1, wind: 0.8 }),
-  north: c({ top: "#3a6a98", low: "#d2dcd4", haze: "#9cb2b8", sun: "#ffecca", up: "#8cacc8", down: "#56684c", k: [0.5, 0.55, 0.3, 0.45], gain: [0.94, 0.97], clouds: 0.05, dense: 3, fall: 0.3, start: 0.7, sat: 0.96, con: 1.03, power: 0.95, wind: 0.8 }),
-  tundra: c({ top: "#7a9cb8", low: "#eee2d4", haze: "#ccd2da", sun: "#fff0dc", up: "#b0c2d8", down: "#8c8470", k: [0.6, 0.6, 0.45, 0.5], gain: [1.12, 1.06], clouds: 0.07, dense: 1.8, fall: 0.6, start: 0.8, sat: 0.9, con: 0.99, power: 0.95, wind: 1.7 }),
-  peaks: c({ top: "#124c9c", low: "#c0daee", haze: "#a2c0e4", sun: "#fffaf0", up: "#8cb0ec", down: "#848c74", k: [0.62, 0.5, 0.45, 0.4], gain: [0.86, 1.02], clouds: -0.02, dense: 0.9, fall: 1, start: 1, sat: 1.02, con: 1.07, power: 1.08, wind: 1.3 }),
-  ice: c({ top: "#4d8ac8", low: "#e6f0f6", haze: "#d8e6f2", sun: "#fffaf4", up: "#aecbec", down: "#b4c4d4", k: [0.6, 0.6, 0.5, 0.6], gain: [1.05, 1.1], clouds: -0.04, dense: 2.4, fall: 0.5, start: 0.8, sat: 0.94, con: 0.98, power: 0.98, wind: 1.6 }),
+  jungle: c({ top: "#5f9c94", low: "#d4e8b8", haze: "#a2cc9c", sun: "#fff0b4", up: "#98d29a", down: "#4f7a3c", cloud: "#e4f0d4", k: [0.85, 0.9, 0.45, 0.7], gain: [1.05, 1.02], clouds: 0.14, dense: 8, fall: 0.17, start: 0.4, sat: 1.14, con: 0.97, power: 0.9, wind: 0.5 }),
+  monsoon: c({ top: "#4f94a0", low: "#e8e2b0", haze: "#c2d09a", sun: "#ffeaac", up: "#a0ccac", down: "#7c7440", cloud: "#f4ecc8", k: [0.78, 0.78, 0.42, 0.6], gain: [1.0, 1.04], clouds: 0.1, dense: 4.4, fall: 0.3, start: 0.6, sat: 1.1, con: 1, power: 0.96, wind: 0.8 }),
+  mild: c({ top: "#4888b4", low: "#cfe0dc", haze: "#a4c4c8", sun: "#fff0d0", up: "#a0c0d8", down: "#74804c", cloud: "#eef2f0", k: [0.65, 0.65, 0.35, 0.45], gain: [1.0, 0.98], clouds: 0.1, dense: 2.8, fall: 0.35, start: 0.7, sat: 1.03, con: 1, power: 0.96, wind: 1.05 }),
+  golden: c({ top: "#3a78b4", low: "#f4d49c", haze: "#dcc08c", sun: "#ffd488", up: "#9cb4d4", down: "#a07038", cloud: "#ffeccc", k: [0.6, 0.72, 0.6, 0.5], gain: [0.98, 1.02], clouds: -0.08, dense: 2.4, fall: 0.4, start: 0.8, sat: 1.1, con: 1.04, power: 1, wind: 0.8 }),
+  north: c({ top: "#345f90", low: "#c4d4d0", haze: "#88a6ae", sun: "#ffe8c0", up: "#7ca4c8", down: "#4c6448", cloud: "#dfe6e4", k: [0.75, 0.75, 0.35, 0.6], gain: [0.86, 0.9], clouds: 0.06, dense: 4, fall: 0.24, start: 0.55, sat: 0.96, con: 1.05, power: 0.93, wind: 0.8 }),
+  tundra: c({ top: "#7c98bc", low: "#f0d4c8", haze: "#d0c8d4", sun: "#ffe6cc", up: "#b0bcdc", down: "#8c7c74", cloud: "#f4e6e4", k: [0.82, 0.8, 0.55, 0.6], gain: [1.02, 1.02], clouds: 0.04, dense: 2.2, fall: 0.5, start: 0.7, sat: 0.97, con: 1, power: 0.95, wind: 1.8 }),
+  peaks: c({ top: "#0c44a0", low: "#8cc0f0", haze: "#8cb4ec", sun: "#fffaf0", up: "#84acf0", down: "#848c74", cloud: "#ffffff", k: [0.88, 0.75, 0.5, 0.55], gain: [0.76, 0.86], clouds: -0.18, dense: 0.9, fall: 1, start: 1, sat: 1.05, con: 1.09, power: 1.12, wind: 1.4 }),
+  ice: c({ top: "#4486d0", low: "#dcecfa", haze: "#cfe2f6", sun: "#fff6ee", up: "#a4c8f4", down: "#b4c4d4", cloud: "#f4f8ff", k: [0.8, 0.8, 0.55, 0.7], gain: [0.98, 1.05], clouds: -0.12, dense: 3, fall: 0.45, start: 0.6, sat: 0.96, con: 0.98, power: 0.98, wind: 1.7 }),
 };
 const OF: Record<number, string> = {
     [ZONE.SALT_FLAT]: "desert", [ZONE.ICE]: "ice", [ZONE.TUNDRA]: "tundra", [ZONE.BOREAL]: "north", [ZONE.ALPINE]: "peaks", [ZONE.OCEANIC]: "mild", [ZONE.CONTINENTAL]: "golden", [ZONE.MEDITERRANEAN]: "south", [ZONE.STEPPE]: "steppe", [ZONE.DESERT]: "desert",
@@ -65,8 +67,8 @@ function toward(from: THREE.ColorRepresentation, to: THREE.Color, k: number, gai
   a.multiplyScalar(1 / m);
   return x.lerp(a, k).multiplyScalar(1 + (gain - 1));
 }
-type Mix = Record<"top" | "low" | "haze" | "sun" | "up" | "down", THREE.Color> & Omit<Clime, "top" | "low" | "haze" | "sun" | "up" | "down">;
-const HUES = ["top", "low", "haze", "sun", "up", "down"] as const,
+type Mix = Record<"top" | "low" | "haze" | "sun" | "up" | "down" | "cloud", THREE.Color> & Omit<Clime, "top" | "low" | "haze" | "sun" | "up" | "down" | "cloud">;
+const HUES = ["top", "low", "haze", "sun", "up", "down", "cloud"] as const,
   NUMS = ["clouds", "dense", "fall", "start", "sat", "con", "power", "wind"] as const;
 const ready = (o: Clime): Mix => ({ ...o, k: [...o.k], gain: [...o.gain], ...Object.fromEntries(HUES.map((h) => [h, new THREE.Color(o[h])])) }) as unknown as Mix;
 /** Where we are between countries: goes over to the one we walk in. */
@@ -81,7 +83,7 @@ export class Air {
       n = this.now;
     if (t <= 0) return;
     // (a tint is told by its colour and by how much there is of it: what there is none of has no say in the colour)
-    const own = (h: (typeof HUES)[number]) => ({ top: 0, low: 0, haze: 1, sun: 2, up: 3, down: 3 })[h];
+    const own = (h: (typeof HUES)[number]) => ({ top: 0, low: 0, cloud: 0, haze: 1, sun: 2, up: 3, down: 3 })[h];
     for (const h of HUES) {
       const i = own(h),
         kb = b.k[i] * t,
@@ -101,7 +103,7 @@ export class Air {
     return {
       ...w,
       sun: { ...w.sun, color: toward(w.sun.color, n.sun, sun), power: w.sun.power * m(n.power) },
-      sky: { ...w.sky, top: toward(w.sky.top, n.top, sky, m(n.gain[0])), low: toward(w.sky.low, n.low, sky, m(n.gain[1])), clouds: Math.max(0.12, Math.min(0.9, w.sky.clouds + n.clouds * s)) },
+      sky: { ...w.sky, top: toward(w.sky.top, n.top, sky, m(n.gain[0])), low: toward(w.sky.low, n.low, sky, m(n.gain[1])), cloud: toward(w.sky.cloud, n.cloud, sky * 0.7), clouds: Math.max(0.12, Math.min(0.9, w.sky.clouds + n.clouds * s)) },
       ambient: { ...w.ambient, sky: toward(w.ambient.sky, n.up, amb), ground: toward(w.ambient.ground, n.down, amb) },
       air: { color: toward(w.air.color, n.haze, haze), glow: toward(w.air.glow, n.haze, haze * 0.4), density: w.air.density * m(n.dense), fall: w.air.fall * m(n.fall), start: w.air.start * m(n.start) },
       grade: { ...w.grade, saturation: w.grade.saturation * m(n.sat), contrast: w.grade.contrast * m(n.con) },

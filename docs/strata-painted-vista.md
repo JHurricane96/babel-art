@@ -11,7 +11,11 @@ the cloud card (half take 12 to 16 ms). While walking the head leans to the side
 leaning with the wind and letting go of leaves. On the owner's word that there is "not a lot of variety" (2026-12-22) the first part of stage 4 came
 forward: the walk goes from first light to dusk, with weather of the day's own. The artist's 28 shrubs and their rocks are in too, by
 biome and bedrock, with flowers in drifts, reeds, logs, stumps and river stones, and the first of stage 3: birds, by country and hour. Where there is more to see from
-higher up, the view slowly rises 15 to 32 m for half a minute or so. Next for variety: the herds. Left of stage 2: a whole day end to end on three worlds. Still short of the films: no animals on the ground and no party yet.
+higher up, the view slowly rises 15 to 32 m for half a minute or so.
+
+**In the night of 2026-12-23**, on the owner's word ("adding a lot more sprites", "variety in biomes"), on the [test page](https://claude.ai/artifact/NLPzGt9cVUFVhs5qFuLkyc), each with a switch, waiting for the
+owner to pick: herds and small animals by country, travellers on the way, hamlets and homes for every climate, ruins, shrines and set stones, two or three floating rocks a day, a light, a ground, plants and an air
+for every country, woods that turn, a storm that faces us, and a day that begins where the journey has the most to show. Left of stage 2: a whole day end to end on three worlds. Still short of the films: no party yet, and scenes staged by rule.
 
 The owner chose the painted style (2026-12-22: "I think we should go with painted, the film looks great") and asked for a
 roadmap to bring it to Vista: the live page, a new generated world every day, looking like the films. Their worry: "these

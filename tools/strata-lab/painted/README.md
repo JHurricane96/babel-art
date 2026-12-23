@@ -14,6 +14,14 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `plants.ts` | the wood (each tree in one of three versions by distance, dissolving from one to the next, leaning with the wind), the leaves it lets go, and the grass (placed by the graphics card on the world's own cells) |
 | `low.ts` | shrubs and rocks: which grow or lie where, by the world's rules (its biomes' bushes, its bedrock). Each species in patches of its own, rocks in small groups |
 | `life.ts` | birds: streams, skeins, circling birds of prey, finches out of the grass; what comes goes by the country and the hour |
+| `herds.ts` | which animals live where, where along the way they stand and what they do when we come; travellers on the way. New kinds go into its tables |
+| `herd.ts` | how a herd lives, as arithmetic: every animal one unbroken plan of grazing, looking, walking, running |
+| `poses.ts`, `beasts.ts` | the artist's animals and walkers in all their poses, packed by the worker; and drawn, every kind by one shader |
+| `sites.ts`, `works.ts` | hamlets, lone houses, wayside things and floating rocks: chosen by country and stood on the land by the worker; brought in, lit and given smoke by the page |
+| `lands.ts` | what grows and stands in particular countries (cacti, hoodoos, bamboo, mangroves, seracs...), and which woods have turned |
+| `floors.ts` | the ground of each biome besides its grass: two kinds of patches |
+| `climes.ts` | the light of each climate, mixed into the hour's |
+| `motes.ts` | what is in the air near us: snow, dust, seeds, fireflies, rain |
 | `horizon.ts` | what hides what: how high the land stands each way we look, so that what is behind a hill is left out |
 | `gusts.ts` | the wind round us, worked out once a frame on a map, which every blade and leaf then reads |
 | `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |
@@ -69,6 +77,15 @@ takes over it is the same shape. `walk.mjs versions` draws a row of them with no
 out (the change-over then shows: 9 to 15% in a step, against 2 to 3). While the page is made ready it times a frame: a fast card gets the finer versions from up to 1.6 times as far off. That is settled
 once, before anything is shown: changed on the way, every tree would change at once.
 
+**Countries.** A biome is told from another by six things, each in a table of its own: its light (`climes.ts`), its ground (`floors.ts`), what grows only there and whether its trees have turned (`lands.ts`), its
+animals (`herds.ts`), its houses (`sites.ts`) and what is in its air (`motes.ts`). To add one thing to one country is a line in one of them. `walk.mjs book` puts a whole day on one sheet; `herds`, `sites` and
+`storm` show those. `&without=herds,works,climes,floors,motes` leaves some out, and `build.mjs --test` makes a page with a switch for each.
+
+**The day's way** begins where 40 km of the world's journey (some 250 km) pass through the most kinds of country (`begin` in `survey.ts`; `&from=0` for its beginning, as it was). On 2026-12-23 that is 8 climates where
+it was 4.
+
+**What comes on to the page while it runs** must not wait for the page to run: nothing steps while a place is being made ready (a jump to another place once hung for that). `visit.mjs` jumps.
+
 **The picture's size** is changed at the beginning of a frame, never after one has been drawn: that wipes the canvas, and an empty, dark picture was shown for a moment.
 
 **Where it has been seen** (2026-12-23): on the owner's phone (Adreno 640) at 18 frames a second, and on their Windows laptop, whose browser used the built-in Intel chip and not its RTX 3060, also
@@ -89,6 +106,7 @@ the compass; between places the sun goes over from one to the next, and the hill
 
 **Known, not yet dealt with:** near slopes are a blur of strokes; some gorges leave
 nothing but slope to look at; hard lines between scree and grass in places; a narrow gorge seen from a
-kilometre off reads as a road over the hill; far trees with thin trunks (acacias) seem to float on a small screen; no animals on the ground yet.
+kilometre off reads as a road over the hill; far trees with thin trunks (acacias) seem to float on a small screen; trees within some 15 m look like torn paper; the way goes over streams without a bridge; the walk goes on after its last place, at dusk, for as long
+as the journey does.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.

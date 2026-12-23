@@ -11,13 +11,14 @@ import { Pass, lit } from "./air";
 import { HEADED, LAND, READ, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
 import { GUSTS, NEARBY } from "./gusts";
+import { AUTUMN, isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
 import type { Grown } from "./trees";
 
 /** Leaves out what has dissolved. */
-const GRAIN = "varying vec2 vFade;\nvoid main() { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (grain >= vFade.x || grain < vFade.y) discard;";
+export const GRAIN = "varying vec2 vFade;\nvoid main() { float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (grain >= vFade.x || grain < vFade.y) discard;";
 /** The same for its shadow: else the shadow is there in full until the tree is off the list, and then gone at once. */
-function thinning(m: THREE.Material) {
+export function thinning(m: THREE.Material) {
   const was = m.onBeforeCompile,
     key = m.customProgramCacheKey();
   m.onBeforeCompile = (sh, r) => {
@@ -158,7 +159,7 @@ class Leaves {
     for (const [o, i] of near.entries()) {
       const kind = T[i + 4],
         tone = this.tone.get(kind);
-      if (!tone || KEEPS.has(TREE_KINDS[kind].name)) continue;
+      if (!tone || KEEPS.has(TREE_KINDS[kind % AUTUMN].name)) continue;
       const c = Math.floor(T[i]),
         r = Math.floor(T[i + 2]),
         h = T[i + 3] * (0.62 + 0.3 * hash2(c, r, 9));
@@ -258,13 +259,13 @@ export class Wood {
     if (m.to) g.setAttribute("to", new THREE.BufferAttribute(m.to, 4, true)), g.setAttribute("toNor", new THREE.BufferAttribute(m.toNor!, 4, true)), g.setAttribute("toCol", new THREE.BufferAttribute(m.toCol!, 4, true));
     g.setIndex(new THREE.BufferAttribute(m.idx, 1));
     if (!lod && !seed) {
-      this.leaves?.learn(kind, m);
+      if (kind < 100) this.leaves?.learn(kind, m); // (the others let go of none)
       const c = [0, 1, 2].map((q) => { let v = 0; for (let i = q; i < m.col.length; i += 3) v += m.col[i]; return v / (m.col.length / 3) / 65535; });
       this.tones.set(kind, new THREE.Color(c[0], c[1], c[2]));
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
     const own: Kind["meshes"][number] = { mesh, g, band, change, count: 0, list: [], next: [] };
@@ -321,8 +322,8 @@ export class Wood {
         a = hash2(c, r, 6) * 6.2832,
         t = hash2(c, r, 7),
         warm = hash2(c, r, 8);
-      (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
-      told[o] = trees[i + 3] * (this.low ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
+      if (!this.cleared.some(([a, b, r]) => Math.abs(trees[i] - a) < r && Math.abs(trees[i + 2] - b) < r)) (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
+      told[o] = trees[i + 3] * (this.low || kind >= 400 ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
       told[o + 1] = Math.cos(a);
       told[o + 2] = Math.sin(a);
       told[o + 3] = t;
@@ -338,6 +339,22 @@ export class Wood {
       } else (told[o + 5] = 0.78 + 0.44 * warm), (told[o + 6] = 0.84 + 0.24 * t), (told[o + 7] = 0.8 + 0.25 * (1 - warm));
     }
     return so;
+  }
+  /** Where nothing stands, for something has been built there: x, z, half its width. */
+  private cleared: [number, number, number][] = [];
+  clearing(at: [number, number, number][]) {
+    this.cleared.push(...at);
+    if (this.cleared.length > 240) this.cleared.splice(0, this.cleared.length - 240);
+    let any = false;
+    for (const [x, z, r] of at)
+      for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++)
+        for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++) {
+          const key = i * 4096 + j,
+            l = this.tiles.get(key),
+            kept = l?.filter((q) => Math.abs(this.T[q * 6] - x) >= r || Math.abs(this.T[q * 6 + 2] - z) >= r);
+          if (l && kept!.length < l.length) this.tiles.set(key, kept!), (any = true);
+        }
+    if (any) (this.was.x = 1e9), (this.job = undefined);
   }
   /** These are the trees now. */
   plant(o: Stand) {
@@ -489,7 +506,7 @@ export class Wood {
         l = Math.abs(cx * fz - cz * fx);
       // in view? Behind a hill, with the tallest tree there is? Near enough for a shadow?
       const by = Math.hypot(cx, cz) < about,
-        shown = d > -90 && d < reach[2] + TILE && l < Math.max(0, d) * tan + 120 && !horizon?.hides(cx, cz, TILE * 0.71, this.high(key, list));
+        shown = d > -90 && d < reach[2] + TILE && l < Math.max(0, d) * tan + 120 && !horizon?.hides(cx, cz, TILE * 0.71, this.high(key, list), 0.13);
       if (!shown && !by) continue;
       for (const q of list) {
         const ex = T[q * 6] - ox - cam.x,
