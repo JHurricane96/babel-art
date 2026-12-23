@@ -20,6 +20,7 @@ import { Grids, OWN, terrain } from "./ground";
 import { Gusts } from "./gusts";
 import { Herds, type Walker } from "./herds";
 import { Horizon } from "./horizon";
+import { Motes } from "./motes";
 import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
 import { LAMP, Works } from "./works";
@@ -114,16 +115,18 @@ const wood = new Wood(light.casters),
     (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
     (at) => { wood.clearing(at); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4])); light.stale = true; },
   ),
+  motes = new Motes(),
   horizon = new Horizon(),
   gusts = new Gusts();
 herds.on = !without("herds");
 works.on = !without("works");
+motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.map((b) => b.mesh), works.group, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.map((b) => b.mesh), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -311,6 +314,11 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   herds.tell(time);
+  {
+    const x = eye.x + origin.x,
+      z = eye.z + origin.z;
+    motes.step(dt, grids.kind(x, z), moment.hour, moment.storm, grids.height(x, z), cam.position.y, frames < 3);
+  }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
@@ -617,6 +625,7 @@ async function go(i: number) {
     await new Promise((f) => setTimeout(f, 30));
     herds.warm(cast);
     ready(works.warm(true));
+    motes.warm(true);
     const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
     for (const [m] of hid) m.visible = true;
@@ -625,6 +634,7 @@ async function go(i: number) {
     for (const f of life.flocks) f.g.instanceCount = 0;
     herds.warm();
     works.warm(false);
+    motes.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
@@ -890,6 +900,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
       ["Animals and people", () => herds.on, (on) => (herds.on = on)],
       ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
       ["Light by country", () => clime.on, (on) => ((clime.on = on), light2())],
+      ["Snow, dust, rain", () => motes.on, (on) => (motes.on = on)],
       ["Ground by country", () => OWN.floors.value > 0, (on) => ((OWN.floors.value = on ? 1 : 0), grass.again())],
     ];
   row.hidden = false;
