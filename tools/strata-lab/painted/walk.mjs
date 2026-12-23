@@ -24,9 +24,9 @@
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1")
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
+//   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -39,7 +39,15 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   dir = mkdtempSync(join(tmpdir(), "painted-")),
   t0 = Date.now(),
   since = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
-execFileSync("node", [join(HERE, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || opt("show") ? ["--test"] : [])]);
+let from = HERE;
+if (opt("as", "")) {
+  const root = join(HERE, "../../.."), old = join(dir, "old");
+  mkdirSync(old);
+  execFileSync("tar", ["-x", "-C", old], { input: execFileSync("git", ["-C", root, "archive", opt("as"), "tools/strata-lab", "engine"], { maxBuffer: 2 ** 30 }) });
+  symlinkSync(join(root, "node_modules"), join(old, "node_modules"));
+  from = join(old, "tools/strata-lab/painted");
+}
+execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || opt("show") ? ["--test"] : [])]);
 const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH);
 let bad = 0;
 const tell = (ok, t) => (console.log(`${ok ? "ok  " : "BAD "} ${t}`), ok || bad++);
@@ -766,7 +774,7 @@ try {
         const n = P.notes.length; now = {};
         const t = performance.now(); P.step(1 / 30); const t1 = performance.now(); P.draw(1 / 30); const t2 = performance.now();
         if (drawn) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        if (i > 5) all.push({ ms: t2 - t, step: t1 - t, draw: t2 - t1, now, what: P.notes.slice(n).map((x) => x.what).join("+") });
+        if (i > 5) all.push({ ms: t2 - t, step: t1 - t, draw: t2 - t1, now, busy: P.busy(), what: P.notes.slice(n).map((x) => x.what).join("+") });
         await new Promise((f) => setTimeout(f, P.busy() ? 4 : 0));
       }
       // choosing the land's patches with nothing remembered, as in the frame new land comes in
@@ -781,6 +789,7 @@ try {
     console.log(`${T.length} frames, ${Math.round(r.along)} m, ${args.includes("--drawn") ? "" : "nothing drawn: "}the processor's half take ${q(0.5)} ms, 99 in 100 under ${q(0.99)}, the longest ${q(1)}`);
     console.log(`  the land's patches chosen anew: ${r.anew.toFixed(1)} ms (${r.tell.drawn} drawn, ${r.tell.hidden} hidden; which: ${r.sum})`);
     const line = (f) => console.log(`  ${f.ms.toFixed(1).padStart(6)} (step ${f.step.toFixed(1)}, draw ${f.draw.toFixed(1)}): ${Object.entries(f.now).filter((e) => e[1] > 0.3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ")}${f.what && ` [${f.what}]`}`);
+    for (const [k, busy] of [["land is being made", true], ["none is", false]]) { const t = r.all.filter((f) => f.busy === busy).map((f) => f.ms).sort((a, b) => a - b), at = (x) => (t[Math.floor((t.length - 1) * x)] ?? 0).toFixed(1); console.log(`  while ${k}: ${t.length} frames, half ${at(0.5)} ms, 99 in 100 under ${at(0.99)}, the longest ${at(1)}`); }
     console.log("  the frames in which land came in or the origin moved:");
     r.all.filter((f) => f.what).slice(0, 14).forEach(line);
     console.log("  the longest:");

@@ -15,7 +15,7 @@ const KNOWN: [string, string][] = [
 const PER: Record<number, string> = { [THREE.HalfFloatType]: "half", [THREE.FloatType]: "float", [THREE.UnsignedByteType]: "byte" };
 
 /** `draw`: a frame, the same each time; `done`: wait for the card; `groups`: things in the scene, each to be left out of it once. `rest`: called between two, for the page to live. */
-export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: () => void, done: () => void, groups: Record<string, THREE.Object3D[]>, rest: () => Promise<unknown>, { times = 4, tries = 3 } = {}) {
+export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: () => void, done: () => void, groups: Record<string, THREE.Object3D[]>, rest: () => Promise<unknown>, { times = 4, tries = 3, on }: { times?: number; tries?: number; /** How far it is (0 to 1). */ on?: (k: number) => void } = {}) {
   const render = r.render,
     shadows = r.shadowMap.render,
     tiny = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }),
@@ -115,7 +115,7 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
       },
       // (that one is done four times to a turn)
       change = (await cost("change")) / 4;
-    for (let i = 0; i < steps.length; i++) steps[i].ms = Math.max(0, (await cost(keys[i])) - change);
+    for (let i = 0; i < steps.length; on?.((++i / steps.length) * 0.8)) steps[i].ms = Math.max(0, (await cost(keys[i])) - change);
     const main = steps.findIndex((s) => s.name === "scene"),
       without: Record<string, number> = {};
     if (main >= 0) for (const [k, o] of Object.entries(groups)) without[k] = Math.max(0, (await cost(keys[main], o)) - change);

@@ -36,7 +36,7 @@ const $ = (id: string) => document.getElementById(id)!,
 
 // ---- Workers -----------------------------------------------------------------------------------------
 const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" })),
-  nW = Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+  nW = Number(Q.get("workers")) || Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
 interface Job { msg: any; ok: (d: any) => void; no: (e: Error) => void }
 const queue: Job[] = [],
   idle: Worker[] = [],
@@ -198,7 +198,7 @@ function resize() {
   const k1 = Math.min(1, (FINE * over) / w),
     [dw, dh] = [Math.round(w * k1), Math.round(h * k1)];
   if (dev) dev.resize(dw, dh, w, h);
-  else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples")) || 4);
+  else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4));
   dev.set(moment.look, floor);
   if (style) style.resize(w, h);
   else style = new Styler("paint", w, h, 0.75, smear);
@@ -1137,7 +1137,7 @@ function loop(t: number) {
 requestAnimationFrame(loop);
 start().catch(fail);
 
-/** How fast is it here, and what takes the time? A minute or so: frames as they come while walking, then the frame without each of its parts, then each of its steps by itself. What it finds
+/** How fast is it here, and what takes the time? A minute or two: frames as they come while walking, then the frame without each of its parts, then each of its steps by itself. What it finds
  * is shown, and kept with the page (its database), for whoever works on it: the graphics' name, sizes and times, nothing else. */
 let testing = false;
 async function test() {
@@ -1150,6 +1150,8 @@ async function test() {
     frame = () => new Promise<number>((f) => requestAnimationFrame(f)),
     tell = (t: string) => ($("speed").textContent = t),
     was = walkOn,
+    // (a phone left alone goes dark, and the test stands still)
+    awake = await Promise.race([(navigator as any).wakeLock?.request?.("screen").catch(() => undefined), new Promise<undefined>((f) => setTimeout(f, 800))]) as { release?: () => void } | undefined,
     s1 = (v: number) => Math.round(v * 10) / 10;
   try {
     // walking, as it is: each frame's own work, and the time from one to the next
@@ -1212,26 +1214,30 @@ async function test() {
       out.clock = { disjoint: !!gl.getParameter(clock.GPU_DISJOINT_EXT), ...Object.fromEntries(Object.entries(sum).map(([n, v]) => [n, { mean: s1(v.reduce((a, b) => a + b, 0) / v.length), most: s1(Math.max(...v)), n: v.length }])) };
     }
     // the frame without each of its parts
-    const time = async () => {
+    const time = async (n = 2) => {
         draw(1 / 30);
         done();
         const all: number[] = [];
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 3; k++) {
           await frame();
           const t = performance.now();
-          draw(1 / 30), draw(1 / 30);
+          for (let q = 0; q < n; q++) draw(1 / 30);
           done();
-          all.push((performance.now() - t) / 2);
+          all.push((performance.now() - t) / n);
         }
-        return s1(all.sort((p, q) => p - q)[2]);
+        return s1(all.sort((p, q) => p - q)[1]);
       },
       parts: Record<string, number> = {},
+      wholes: Record<string, number> = {},
       hide = (o: THREE.Object3D): [() => void, () => void] => [() => void (o.visible = false), () => void (o.visible = true)],
       st = style as unknown as { draw: unknown },
       brushes = st.draw,
       strip = 1024 / STRIPS,
       storm = light.storm,
       own = scale,
+      samples = dev.main.samples,
+      shadow = light.sun.shadow.mapSize.x,
+      things = scene.children.filter((o) => o.visible && !(o as THREE.Light).isLight && o !== light.sun.target && o !== light.flash.target),
       sized = (k: number) => ((scale = own * k), resize()),
       tries: [string, () => void, () => void][] = [
         ["whole", () => {}, () => {}],
@@ -1246,17 +1252,30 @@ async function test() {
         // (the same with twice the points, and with half: is it the points of the picture, or what stands in it?)
         ["twiceThePoints", () => sized(1.414), () => sized(1)],
         ["halfThePoints", () => sized(0.707), () => sized(1)],
+        // (what of it is neither the points nor the things: a chip that works in tiles has to write a picture out and take it up again, all its samples with it)
+        ["oneSample", () => dev!.sampled(0), () => dev!.sampled(samples)],
+        ["twoSamples", () => dev!.sampled(2), () => dev!.sampled(samples)],
+        ["samplesLetGo", () => void (dev!.lets = true), () => void (dev!.lets = false)],
+        ["smallerShadows", () => light.fineAs(shadow / 2), () => light.fineAs(shadow)],
+        ["nothingInIt", () => things.forEach((o) => (o.visible = false)), () => things.forEach((o) => (o.visible = true))],
         ["wholeAgain", () => {}, () => {}],
       ];
+    // A chip goes faster the longer it has much to do: the same frame took 9.8 ms at the beginning of a test and 4.8 at its end. So it is kept busy a while first, and the
+    // whole frame is timed before and after each of these: `wholes` is what to hold `parts` against.
+    for (const until = performance.now() + 3000; performance.now() < until; done()) await frame(), draw(1 / 30), draw(1 / 30);
+    let whole = await time();
     for (const [i, [name, off, on]] of tries.entries()) {
-      tell(`Testing… ${50 + Math.round((i / tries.length) * 45)}%`);
+      tell(`Testing… ${50 + Math.round((i / tries.length) * 25)}%`);
       off();
       parts[name] = await time();
       on();
+      const after = await time();
+      wholes[name] = s1((whole + after) / 2);
+      whole = after;
     }
-    // and each step of it by itself, done many times over
-    tell("Testing… step by step");
-    out.passes = await stepwise(frame, { times: 16, tries: 2 });
+    // (eight frames to a wait and not two: is it the frame that takes so long, or the waiting?)
+    parts.eightToAWait = await time(8);
+    wholes.eightToAWait = whole;
     // a strip of the hills' shadows, and a band of land sent to the card
     done();
     let t = performance.now();
@@ -1264,22 +1283,32 @@ async function test() {
     done();
     parts.strip = s1((performance.now() - t) / 4);
     out.parts = parts;
+    out.wholes = wholes;
     out.strip = strip;
     const x = gl.getExtension("WEBGL_debug_renderer_info"),
       info = renderer.info.render;
     out.device = { graphics: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), textures: [gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)], refused, cores: navigator.hardwareConcurrency ?? 0, dpr: devicePixelRatio, screen: [innerWidth, innerHeight], lite };
     out.drawn = { size: [size.w, size.h], scale, gauge: s1(gauge), further, tris: info.triangles, calls: info.calls, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell.drawn };
     out.place = { seed: SEED, day: Math.round(day()), look: moment.look.name };
-    let saved = false;
-    try {
-      const db = await Promise.race([(window as any).claude?.use?.("db"), new Promise((f) => setTimeout(() => f(null), 8000))]);
-      if (db) await (db as any).doc(`tests/${Date.now()}`).set({ ...out, at: new Date().toISOString() }), (saved = true);
-    } catch (e) {
-      console.warn("the test was not saved", e);
-    }
+    const id = `tests/${Date.now()}`,
+      put = async () => {
+        try {
+          const db = await Promise.race([(window as any).claude?.use?.("db"), new Promise((f) => setTimeout(() => f(null), 8000))]);
+          if (db) return await (db as any).doc(id).set({ ...out, at: new Date().toISOString() }), true;
+        } catch (e) {
+          console.warn("the test was not saved", e);
+        }
+        return false;
+      };
+    // (so far, in case it is left before its end)
+    await put();
+    // and each step of a frame by itself, done many times over
+    out.passes = await stepwise(frame, lite ? { times: 8, tries: 1 } : { times: 16, tries: 2 }, (k) => tell(`Testing… step by step, ${75 + Math.round(k * 25)}%`));
+    const saved = await put();
     (window as any).painted.tested = out;
     tell(`${saved ? "Saved" : "Not saved"}: ${Math.round(1000 / at(0.5))} fps, longest ${Math.round(at(1))} ms`);
   } finally {
+    void awake?.release?.();
     walkOn = was;
     shown();
     testing = false;
@@ -1287,12 +1316,12 @@ async function test() {
   }
 }
 /** What each step of a frame costs (passes.ts). */
-function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: number }) {
+function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: number }, on?: (k: number) => void) {
   const gl = renderer.getContext(),
     px = new Uint8Array(4),
     round = (v: number) => Math.round(v * 100) / 100;
   steadily = true;
-  return passes(renderer, scene, () => draw(1 / 30), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], built: [works.group], land: [land.mesh, land.water], sky: [sky] }, rest, how).then((o) => ({
+  return passes(renderer, scene, () => draw(1 / 30), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], built: [works.group], land: [land.mesh, land.water], sky: [sky] }, rest, { ...how, on }).then((o) => ({
     whole: round(o.whole), change: Math.round(o.change * 1000) / 1000, steps: o.steps.map((s) => ({ ...s, ms: round(s.ms) })), sceneWithout: Object.fromEntries(Object.entries(o.sceneWithout).map(([k, v]) => [k, round(v)])),
   })).finally(() => (steadily = false));
 }
@@ -1302,7 +1331,7 @@ press("test", () => void test().catch(fail));
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
 function tune(o: { over?: number; samples?: number }) {
   over = o.over ?? over;
-  if (o.samples && dev) dev.main.dispose(), (dev.main.samples = o.samples);
+  if (o.samples !== undefined) dev?.sampled(o.samples);
   size = { w: 0, h: 0 };
   resize();
   style?.resize(size.w, size.h, true);
