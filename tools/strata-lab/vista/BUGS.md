@@ -205,6 +205,12 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 
 ## The painted page (`../painted/`)
 
+- **Rock in two colours where two countries meet**, seen from far: a block of one stands across the border in the other's colours (20261223, 154.3 km from the journey's beginning; tester, 2026-12-23).
+- **Lava streams that stop halfway down a slope**, or run across it (20261224, 27 km); and a lava lake's near edge runs straight, with a kink (20261223, 154.3 km from the beginning).
+- **A bare slope over half the picture** where the way goes along the foot of a cone (20261224, 32.1 km).
+- **Flooded low land that seems to bulge** from high above (20261224, 21.9 km; not sure).
+- **Animals on snow in full sun fade into it**, legs first (blue ice at noon).
+- **Few towers in view in the jungle, few near trees among the giants**, at some places: the way keeps to the open.
 - **A boat drawn up on the bank** has grass growing through its lower edge (tester, 2026-12-23).
 - **A white patch at the waterline** here and there, a metre or two long, where the water is a few centimetres deep and shows only sky (tester, 2026-12-23).
 - **Single stones on steep rock** with nothing under them (tester, 2026-12-23).
