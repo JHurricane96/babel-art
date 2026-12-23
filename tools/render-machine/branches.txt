@@ -2,3 +2,4 @@
 claude/strata-concept-art
 claude/strata-render-machine
 claude/strata-speed
+claude/vista-sprite-art
