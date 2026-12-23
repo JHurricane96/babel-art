@@ -21,28 +21,34 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
     tiny = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }),
     steps: Step[] = [];
   const inner = [0, 0];
-  let at = 0,
-    /** The step to be done over, and how. */
-    pick = -1,
+  /** How often each has come in this frame: steps go by name and turn, for some frames have one that others do not. */
+  const seen = new Map<string, number>(),
+    keys: string[] = [];
+  let pick = "",
     more = 0,
     only: THREE.Object3D[] | undefined,
     listing = false;
   const over = (name: () => string, once: () => void, again = once) => {
-    const i = at++,
+    const kind = name(),
+      nth = seen.get(kind) ?? 0,
+      key = `${kind} ${nth}`,
+      i = steps.length,
       to = r.getRenderTarget(),
       t0 = r.info.render.triangles,
       c0 = r.info.render.calls,
       // (a step within another, the shadows in the scene's: what they drew is not the other's)
       in0 = inner.slice();
+    seen.set(kind, nth + 1);
+    if (listing) keys.push(key), steps.push({ name: kind, size: "", tris: 0, calls: 0, ms: 0 });
     once();
     if (listing) {
       const t = r.info.render.triangles - t0 - (inner[0] - in0[0]),
         c = r.info.render.calls - c0 - (inner[1] - in0[1]);
       (inner[0] += t), (inner[1] += c);
       const s = r.getDrawingBufferSize(new THREE.Vector2());
-      steps[i] = { name: name(), size: to ? `${to.width}x${to.height} ${PER[to.texture.type] ?? to.texture.type}${to.textures.length > 1 ? ` x${to.textures.length}` : ""}${to.samples ? `, ${to.samples} samples` : ""}` : `${s.x}x${s.y} screen`, tris: t, calls: c, ms: 0 };
+      steps[i] = { name: kind, size: to ? `${to.width}x${to.height} ${PER[to.texture.type] ?? to.texture.type}${to.textures.length > 1 ? ` x${to.textures.length}` : ""}${to.samples ? `, ${to.samples} samples` : ""}` : `${s.x}x${s.y} screen`, tris: t, calls: c, ms: 0 };
     }
-    if (i !== pick) return;
+    if (key !== pick) return;
     const face = r.getActiveCubeFace(),
       was = only?.map((o) => o.visible);
     only?.forEach((o) => (o.visible = false));
@@ -54,6 +60,15 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
     }
     only?.forEach((o, k) => (o.visible = was![k]));
   };
+  const names = new Map<THREE.Object3D, string>(),
+    nameOf = (s: THREE.Object3D) => {
+      let n = names.get(s);
+      if (n === undefined) {
+        const text = ((s.children[0] as THREE.Mesh)?.material as THREE.ShaderMaterial | undefined)?.fragmentShader ?? "";
+        names.set(s, (n = KNOWN.find(([k]) => text.includes(k))?.[1] ?? (s.children.length > 1 ? "far woods' shadows" : `? ${text.slice(0, 60)}`)));
+      }
+      return n;
+    };
   r.shadowMap.render = function (this: THREE.WebGLShadowMap, ...a: Parameters<typeof shadows>) {
     const f = () => shadows.apply(r.shadowMap, a);
     if (!r.shadowMap.needsUpdate || !(a[0] as unknown[]).length) return f();
@@ -61,44 +76,41 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
     over(() => `near shadows (${s.x}x${s.y})`, f, () => ((r.shadowMap.needsUpdate = true), f()));
   } as typeof shadows;
   r.render = function (scene: THREE.Object3D, cam: THREE.Camera) {
-    const m = (scene.children[0] as THREE.Mesh)?.material as THREE.ShaderMaterial | undefined,
-      text = m?.fragmentShader ?? "";
     over(
-      () => (scene === world ? (r.getRenderTarget()!.samples ? "scene" : "what moves") : (KNOWN.find(([k]) => text.includes(k))?.[1] ?? (scene.children.length > 1 ? "far woods' shadows" : `? ${text.slice(0, 60)}`))),
+      () => (scene === world ? (r.getRenderTarget()!.samples ? "scene" : "what moves") : nameOf(scene)),
       // (the shadows are drawn in the middle of the scene's own, the first time only: they are a step of their own)
       () => render.call(r, scene, cam),
     );
   } as typeof render;
   try {
-    const empty = { i: -2 },
-      time = async (i: number, n: number, out?: THREE.Object3D[]) => {
+    const time = async (i: string, n: number, out?: THREE.Object3D[]) => {
         const all: number[] = [];
         for (let k = 0; k < tries; k++) {
           await rest();
           done();
-          (at = 0), (pick = i), (more = n), (only = out);
+          seen.clear(), (pick = i), (more = n), (only = out);
           const t = performance.now();
           draw();
-          if (i === empty.i) for (let q = 0; q < n * 4; q++) r.setRenderTarget(tiny), r.clear(), r.setRenderTarget(null);
+          if (i === "change") for (let q = 0; q < n * 4; q++) r.setRenderTarget(tiny), r.clear(), r.setRenderTarget(null);
           done();
           all.push(performance.now() - t);
         }
-        pick = -1;
+        pick = "";
         return all.sort((a, b) => a - b)[tries >> 1];
       };
     draw();
-    at = 0;
+    seen.clear();
     listing = true;
     draw();
     listing = false;
-    const whole = await time(-1, 0),
-      change = Math.max(0, (await time(empty.i, times)) - whole) / (times * 4),
+    const whole = await time("", 0),
+      change = Math.max(0, (await time("change", times)) - whole) / (times * 4),
       n = steps.length;
-    for (let i = 0; i < n; i++) steps[i].ms = Math.max(0, ((await time(i, times)) - whole) / times - change);
+    for (let i = 0; i < n; i++) steps[i].ms = Math.max(0, ((await time(keys[i], times)) - whole) / times - change);
     const main = steps.findIndex((s) => s.name === "scene"),
       without: Record<string, number> = {};
-    if (main >= 0) for (const [k, o] of Object.entries(groups)) without[k] = Math.max(0, ((await time(main, times, o)) - whole) / times - change);
-    return { whole: await time(-1, 0), change, steps, sceneWithout: without };
+    if (main >= 0) for (const [k, o] of Object.entries(groups)) without[k] = Math.max(0, ((await time(keys[main], times, o)) - whole) / times - change);
+    return { whole: await time("", 0), change, steps, sceneWithout: without };
   } finally {
     r.render = render;
     r.shadowMap.render = shadows;

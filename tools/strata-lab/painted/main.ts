@@ -273,6 +273,8 @@ const flash = (t: number) => {
 };
 let time = 0,
   frames = 0,
+  /** Do in every frame what else is done in some (to time it). */
+  steadily = false,
   /** We have just been put somewhere else: stand there at once. */
   landed = true;
 /** Stand the camera where we are; it says which way it looks. */
@@ -313,7 +315,7 @@ function draw(dt: number) {
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
   light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400), patient && frames > 3);
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
-  renderer.shadowMap.needsUpdate = !lite || frames % 2 === 0 || frames < 5 || shifted;
+  renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   shifted = false;
   dev!.run(renderer, scene, cam);
   style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
@@ -1060,9 +1062,10 @@ function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: 
   const gl = renderer.getContext(),
     px = new Uint8Array(4),
     round = (v: number) => Math.round(v * 100) / 100;
+  steadily = true;
   return passes(renderer, scene, () => draw(1 / 30), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], land: [land.mesh, land.water], sky: [sky] }, rest, how).then((o) => ({
     whole: round(o.whole), change: Math.round(o.change * 1000) / 1000, steps: o.steps.map((s) => ({ ...s, ms: round(s.ms) })), sceneWithout: Object.fromEntries(Object.entries(o.sceneWithout).map(([k, v]) => [k, round(v)])),
-  }));
+  })).finally(() => (steadily = false));
 }
 let testedAt = -1e9;
 press("test", () => void test().catch(fail));

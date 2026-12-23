@@ -19,7 +19,7 @@
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk
-//   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm)
+//   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1")
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|hidden|clouds|versions|book|herds|birds|find|light|land|grass|look|film|parts|same|passes|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
 import { execFileSync, spawn } from "node:child_process";
@@ -615,16 +615,17 @@ try {
   }
   if (what.includes("passes"))
     for (const size of opt("sizes", `${opt("w", 480)}x${opt("h", 270)}`).split(","))
-      for (const weather of opt("weather", "day").split(",")) {
+      for (const [weather, way] of opt("weather", "day").split(",").flatMap((w) => opt("ways", "").split(" ").map((k) => [w, k]))) {
         const [w, h] = size.split("x").map(Number),
-          r = await page.evaluate(async ([w, h, weather, times, tries]) => {
+          r = await page.evaluate(async ([w, h, weather, times, tries, way]) => {
             painted.size(w, h);
+            if (way) painted.tune(Object.fromEntries(way.split(",").map((o) => [o.split("=")[0], Number(o.split("=")[1])])));
             painted.set({ weather });
             for (let k = 0; k < 4; k++) painted.draw(1 / 30);
             return painted.passes({ times, tries });
-          }, [w, h, weather, Number(opt("times", 8)), Number(opt("tries", 3))]),
+          }, [w, h, weather, Number(opt("times", 8)), Number(opt("tries", 3)), way]),
           sum = r.steps.reduce((a, s) => a + s.ms, 0);
-        console.log(`\n${size}, ${weather}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each`);
+        console.log(`\n${size}, ${weather}${way && `, ${way}`}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each`);
         for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
         console.log(`          the scene without: ${Object.entries(r.sceneWithout).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
         console.log(since());
