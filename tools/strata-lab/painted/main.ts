@@ -1139,6 +1139,8 @@ function tune(o: { over?: number; samples?: number }) {
 /** For checks, from outside: step it, look at it, time it. */
 (window as any).painted = {
   tune,
+  /** Do all that a frame needs but draw no picture (to time the processor's part, where there is no card). */
+  quiet: (on: boolean) => ((dev!.quiet = on), (style!.draw = on ? () => "" : Styler.prototype.draw)),
   ready: () => !!dev && $("loading").hidden,
   marks,
   places: () => places.map((p) => ({ ...p, name: BIOMES[p.biome].name })),
@@ -1173,7 +1175,7 @@ function tune(o: { over?: number; samples?: number }) {
   clime,
   walker,
   about,
-  parts: { light, land, grass, grids, sky, cam },
+  parts: { light, land, grass, grids, sky, cam, dev: () => dev },
   style: () => style,
   horizon,
   /** For a check: draw this moment with nothing left out for being behind a hill (the lists as they were made, but for that). */

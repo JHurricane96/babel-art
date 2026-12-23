@@ -477,7 +477,10 @@ export class Develop {
     u.dens.value = w.air.density, u.base.value = floor, u.fall.value = w.air.fall, u.start.value = w.air.start;
     u.con.value = w.grade.contrast, u.sat.value = w.grade.saturation, u.vig.value = w.grade.vignette;
   }
+  /** Draw nothing. */
+  quiet = false;
   run(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
+    if (this.quiet) return;
     r.setRenderTarget(this.main);
     r.render(scene, cam);
     let src = this.main.texture;

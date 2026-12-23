@@ -22,8 +22,9 @@
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1")
+//   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|passes|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
+//   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -674,6 +675,33 @@ try {
         console.log(`          the scene without: ${Object.entries(r.sceneWithout).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
         console.log(since());
       }
+  if (what.includes("late")) {
+    const r = await page.evaluate(async ([pace, lays, most, drawn]) => {
+      const P = painted, L = P.parts, all = [], gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => P.notes.filter((n) => n.what === "fine").length;
+      let now = {}, deep = [];
+      // (what a function calls that is timed itself is not counted as its own)
+      const timed = (o, k, name) => { const f = o[k]; o[k] = function (...a) { const t = performance.now(); deep.push(0); try { return f.apply(this, a); } finally { const d = performance.now() - t; now[name] = (now[name] ?? 0) + d - deep.pop(); if (deep.length) deep[deep.length - 1] += d; } }; };
+      timed(P.wood(), "see", "trees"); timed(P.low(), "see", "low things"); timed(L.land, "aim", "land"); timed(L.grass, "see", "grass"); timed(P.horizon, "look", "horizon"); timed(L.light, "follow", "far shadows"); timed(L.light, "set", "light"); timed(L.grids, "swap", "swap"); timed(L.grids, "fill", "fill"); timed(L.light, "hillsOf", "hills' shadows");
+      for (const w of [P.wood(), P.low()]) timed(w, "plant", "plant"), timed(w, "sorted", "sorted"), timed(w, "from", "origin"), timed(w, "add", "a new shape");
+      P.quiet(!drawn);
+      if (drawn) timed(P.renderer, "render", "telling the card"), timed(P.style(), "draw", "brushes"), timed(L.dev(), "run", "develop");
+      P.walk(true, pace);
+      const n0 = done(), until = performance.now() + most * 1000;
+      for (let i = 0; done() < n0 + lays && performance.now() < until; i++) {
+        const n = P.notes.length; now = {};
+        const t = performance.now(); P.step(1 / 30); const t1 = performance.now(); P.draw(1 / 30); const t2 = performance.now();
+        if (drawn) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        if (i > 5) all.push({ ms: t2 - t, step: t1 - t, draw: t2 - t1, now, what: P.notes.slice(n).map((x) => x.what).join("+") });
+        await new Promise((f) => setTimeout(f, P.busy() ? 4 : 0));
+      }
+      P.quiet(false);
+      return { all, along: P.where().along };
+    }, [pace, Number(opt("lays", 3)), Number(opt("s", 70)), args.includes("--drawn")]);
+    const T = r.all.map((f) => f.ms).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1);
+    console.log(`${T.length} frames, ${Math.round(r.along)} m, ${args.includes("--drawn") ? "" : "nothing drawn: "}the processor's half take ${q(0.5)} ms, 99 in 100 under ${q(0.99)}, the longest ${q(1)}`);
+    for (const f of [...r.all].sort((a, b) => b.ms - a.ms).slice(0, 14)) console.log(`  ${f.ms.toFixed(1).padStart(6)} (step ${f.step.toFixed(1)}, draw ${f.draw.toFixed(1)}): ${Object.entries(f.now).filter((e) => e[1] > 0.3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ")}${f.what && ` [${f.what}]`}`);
+    console.log(since());
+  }
   if (what.includes("time")) {
     const r = await page.evaluate(async ([pace, s]) => {
       const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), all = [], n0 = P.notes.length;
