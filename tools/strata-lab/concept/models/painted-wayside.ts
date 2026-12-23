@@ -10,7 +10,7 @@ import type { Model } from "./types";
 
 const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
 /** Grass that has grown up about a foot, where nobody mows. */
-function tufts(Y: Yard, ps: V3[], h: number) {
+export function tufts(Y: Yard, ps: V3[], h: number) {
   const n = [0, 5, 14][Y.detail];
   ps.forEach((p, j) => {
     for (let i = 0; i < n; i++) {
@@ -24,7 +24,7 @@ function tufts(Y: Yard, ps: V3[], h: number) {
 const STONE = colours("#5f6063", "#77777a", "#8f8d8a"),
   LICHEN = colours("#8b9087", "#7c7f64", "#7d6e5e");
 /** Weathered stone: its own shade, darker low and in the joints, lichen in patches. */
-const weathered = (ph: number, size: number, cs = STONE) => (p: V3, n: V3, shut: boolean, k: number, b?: Block): V3 => {
+export const weathered = (ph: number, size: number, cs = STONE) => (p: V3, n: V3, shut: boolean, k: number, b?: Block): V3 => {
   const q = Math.sin(p[0] * 2.7 + p[1] * 1.9 + ph) * Math.sin(p[2] * 3.1 - p[1] * 2.3 + ph * 1.7),
     c = ramp(cs, 0.5 + 0.5 * ((b?.tint ?? h1(k)) - 0.5) + 0.12 * n[1] - (shut ? 0.35 : 0));
   return mix(tone(mix(c, LICHEN[Math.floor(3 * (b?.tint ?? h1(k * 3)))], 0.55 * smooth(0.25, 0.6, q)), mottle(p, size, ph)), hex("#4d4a3c"), 0.45 * (1 - smooth(0, 0.35, p[1])));
