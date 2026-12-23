@@ -72,6 +72,13 @@ function fail(e: unknown) {
 // ---- The scene -----------------------------------------------------------------------------------------
 const canvas = $("view") as HTMLCanvasElement,
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: Q.has("hold") });
+/** What the graphics chip refused to draw, if anything: a page without its ground should say why, not leave one guessing. */
+const refused: string[] = [];
+renderer.debug.onShaderError = (gl, program, vs, fs) => {
+  const why = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].map((t) => (t ?? "").trim()).filter(Boolean).join(" | ").slice(0, 400) || "no reason given";
+  if (!refused.includes(why)) refused.push(why);
+  console.error("refused by the graphics chip:", why);
+};
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -833,7 +840,7 @@ function loop(t: number) {
   advance(dt);
   draw(dt);
   work += (performance.now() - t0 - work) * 0.05;
-  if (frames % (mean > 200 ? 3 : 20) === 0 && t - testedAt > 15000) $("speed").textContent = `${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
+  if (frames % (mean > 200 ? 3 : 20) === 0 && t - testedAt > 15000) $("speed").textContent = `${refused.length ? "Some of the scene is not drawn: the graphics chip refused it. " : ""}${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
   slow = mean > EVERY * 1.13 ? slow + 1 : 0;
   easy = mean < EVERY * 1.03 ? easy + 1 : 0;
@@ -932,7 +939,7 @@ async function test() {
     out.strip = strip;
     const x = gl.getExtension("WEBGL_debug_renderer_info"),
       info = renderer.info.render;
-    out.device = { graphics: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), cores: navigator.hardwareConcurrency ?? 0, dpr: devicePixelRatio, screen: [innerWidth, innerHeight], lite };
+    out.device = { graphics: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), textures: [gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)], refused, cores: navigator.hardwareConcurrency ?? 0, dpr: devicePixelRatio, screen: [innerWidth, innerHeight], lite };
     out.drawn = { size: [size.w, size.h], scale, tris: info.triangles, calls: info.calls, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell.drawn };
     out.place = { seed: SEED, day: Math.round(day()), look: moment.look.name };
     let saved = false;

@@ -63,14 +63,16 @@ export function skyMesh() {
 /** Shadows from far off: `s0`, `s1`, how much sun gets past the hills to each place of the fine and the middle grid; `wood`, what
  * the trees beyond the near shadows stand in the way of. And the clouds' patches. */
 const LIT = {
-  s0: { value: null as THREE.Texture | null }, s1: { value: null as THREE.Texture | null }, was0: { value: null as THREE.Texture | null }, was1: { value: null as THREE.Texture | null }, turned: { value: new THREE.Vector2(1, 1) },
+  hillsT: { value: null as THREE.Texture | null }, layer: { value: new THREE.Vector4() }, turned: { value: new THREE.Vector2(1, 1) },
   woodT: { value: null as THREE.Texture | null }, woodM: { value: new THREE.Matrix4() }, woodOn: { value: 0 }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) },
   passing: { value: new THREE.Vector4() }, gap: { value: new THREE.Vector4(0, 0, 1, 0) },
 };
-const SUNAT = `uniform sampler2D s0, s1, was0, was1, woodT; uniform vec2 turned; uniform mat4 woodM; uniform float woodOn; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
+// (The hills' shadows, now and before, of two grids, are layers of one picture: `layer`. Direct3D, which draws for every browser on Windows, lets a pixel read 16 pictures and no
+// more, and the ground is not drawn at all if it asks for 17: `limits.mjs` counts.)
+const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM; uniform float woodOn; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
-float hills1(vec2 u) { return mix(texture2D(was1, u).r, texture2D(s1, u).r, turned.y); }
-float hills0(vec2 u) { return mix(texture2D(was0, u).r, texture2D(s0, u).r, turned.x); }
+float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
+float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
 float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
   if (woodOn > 0.5) { vec4 q = woodM * vec4(w, 1.0); vec3 u = q.xyz; float far = smoothstep(nearAt.w * 0.8, nearAt.w, max(abs(w.x - nearAt.x), abs(w.z - nearAt.z)));
     if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / 2048.0).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
@@ -108,8 +110,8 @@ export class Pass {
     q.frustumCulled = false;
     this.s.add(q);
   }
-  run(r: THREE.WebGLRenderer, to: THREE.WebGLRenderTarget | null) {
-    r.setRenderTarget(to);
+  run(r: THREE.WebGLRenderer, to: THREE.WebGLRenderTarget | null, layer = 0) {
+    r.setRenderTarget(to, layer);
     r.render(this.s, flat);
   }
 }
@@ -122,10 +124,12 @@ export class Light {
   flash = new THREE.DirectionalLight(C("#cfe0ff"), 0);
   storm?: StormSky;
   weather!: Weather;
-  private shade: THREE.WebGLRenderTarget[];
+  /** One picture of six layers, and which of them serve as what, for each of the two grids. */
+  private layers: THREE.WebGLArrayRenderTarget;
+  private shade = [0, 1];
   /** Those being made: for the next laying, or for where the sun has got to; and the ones before the present, which fade as those come in. */
-  private spare: THREE.WebGLRenderTarget[];
-  private was: THREE.WebGLRenderTarget[];
+  private spare = [2, 3];
+  private was = [4, 5];
   /** Where the sun stood when the present ones were begun. */
   marched = new THREE.Vector3(0, -1, 0);
   private march: Pass;
@@ -152,14 +156,10 @@ export class Light {
     s.shadow.bias = -0.0003;
     s.shadow.normalBias = near / 1100;
     s.shadow.radius = 1.6;
-    const dim = () => new THREE.WebGLRenderTarget(1024, 1024, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-    this.shade = [dim(), dim()];
-    this.spare = [dim(), dim()];
-    this.was = [dim(), dim()];
-    LIT.s0.value = this.shade[0].texture;
-    LIT.s1.value = this.shade[1].texture;
-    LIT.was0.value = this.was[0].texture;
-    LIT.was1.value = this.was[1].texture;
+    this.layers = new THREE.WebGLArrayRenderTarget(1024, 1024, 6, { depthBuffer: false });
+    Object.assign(this.layers.texture, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    LIT.hillsT.value = this.layers.texture;
+    LIT.layer.value.set(this.shade[0], this.shade[1], this.was[0], this.was[1]);
     LIT.woodT.value = this.wood.texture;
     this.march = new Pass(
       `varying vec2 vUv; uniform vec3 sunD; uniform vec4 over; ${READ.replace("precision highp sampler2D;", "")}
@@ -232,18 +232,17 @@ export class Light {
     if (to) (U[`h${i}`].value = to.tex[0]), (U[`n${i}`].value = to.tex[1]), (U[`k${i}`].value = to.tex[2]), (U[`g${i}`].value = to.at);
     this.march.m.uniforms.sunD.value = sun;
     this.march.m.uniforms.over.value.copy(to?.at ?? U[`g${i}`].value);
-    const t = this.spare[i],
+    const t = this.layers,
       h = 1024 / parts;
     t.scissorTest = true;
     t.scissor.set(0, part * h, 1024, h);
-    this.march.run(this.r, t);
+    this.march.run(this.r, t, this.spare[i]);
     this.r.setRenderTarget(null);
   }
   /** That grid's new shadows are whole: use them; `over`: they come in over the ones before, which is only right on the same laying. */
   hillsIn(i: number, over: boolean) {
     [this.was[i], this.shade[i], this.spare[i]] = [this.shade[i], this.spare[i], this.was[i]];
-    (i ? LIT.s1 : LIT.s0).value = this.shade[i].texture;
-    (i ? LIT.was1 : LIT.was0).value = this.was[i].texture;
+    LIT.layer.value.set(this.shade[0], this.shade[1], this.was[0], this.was[1]);
     LIT.turned.value.setComponent(i, over ? 0 : 1);
   }
   /** Let the new ones come in, `by` of the way. */
