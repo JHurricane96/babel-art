@@ -37,4 +37,4 @@ slowed down. The crowns cast no shadow, and the near ones have only the sprays l
 
 **Weak:** the squirrel is small on the trunk; the deer go out of the picture while the camera turns to the fox.
 
-**What it costs live** (NVIDIA L4), measured on its first version, before the clear water and the shoal: 99 frames a second at 1920x1080, 68 at 2560x1440, 36 on four screens.
+**What it costs live** (NVIDIA L4), with the clear water and the shoal: 97 frames a second at 1920x1080, 68 at 2560x1440, 37 on four screens.

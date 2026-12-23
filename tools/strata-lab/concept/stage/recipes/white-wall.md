@@ -15,3 +15,5 @@ down at up to 74 m a second and goes out of sight behind the crest; at 13 s they
 **How often.** A small slide on any warm afternoon in the snow; one like this once in a cold country. Beasts of burden go with other travellers, whom one meets on passes.
 
 **Cheated for the film:** the powder is some 1.5 times as fast as it would be from that height. **Weak:** at the end one can still tell single heaps; the wall is one shape made for this.
+
+**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 116 frames a second at 1920x1080, 91 at 2560x1440, 59 on four screens.

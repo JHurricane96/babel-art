@@ -17,3 +17,5 @@ The leaves of its wood tremble at each step.
 **How often.** A wonder: once in some weeks, always at daybreak or in mist, and never explained.
 
 **Cheated for the film:** none of it is slowed down. The islet, the log and the two near trunks are put where they frame it. **Weak:** its toes are plain; one sees it is an animal from the start if one looks for it.
+
+**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 121 frames a second at 1920x1080, 86 at 2560x1440, 49 on four screens.

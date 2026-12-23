@@ -18,3 +18,5 @@ The film: `scenes/coast.ts` (`film.mjs --look=paint`), 18 s. High cliffs on a wi
 **Light.** Sun 17 degrees up, over the water a little to the right: it comes through the tops of the waves (green) and lies on the sea in a path; rock is dark against it, with bright edges.
 
 **Cheated for the film:** the whale is 1.3 times its size and falls 1.3 times as fast; the birds are 1.75 m long. The white water of its fall, and of waves on rock, is made of heaps too (`billows.ts` with `pull`). **Weak:** the bursts on the far cliffs are small; the sea is worked out for this one shape of coast.
+
+**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 116 frames a second at 1920x1080, 82 at 2560x1440, 44 on four screens.
