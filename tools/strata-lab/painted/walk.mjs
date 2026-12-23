@@ -11,7 +11,7 @@
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
-//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place); on the card, or small
+//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, --run: the first herd is called away, or --day: the whole day from one place); on the card, or small
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail)
 //   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
@@ -641,7 +641,7 @@ try {
     // in pieces of a few frames, each a JPEG, straight into the film
     const secs = Number(opt("s", 8)), fps = 30, file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
     mkdirSync(dirname(resolve(file)), { recursive: true });
-    await page.evaluate(async ([from, pace, still, up, at, weather, show]) => {
+    await page.evaluate(async ([from, pace, still, up, at, weather, show, run]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
       if (at >= 0) { await P.stand(at * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); }
       if (show) { let done; P.show(show).then(() => (done = true)); while (!done) P.step(0), await rest(); }
@@ -652,7 +652,8 @@ try {
       P.walk(!still, pace);
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
       for (let i = 0; i < 150; i++) { P.step(1 / 30), P.draw(1 / 30); if (i % 5 === 0) await rest(); }
-    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", "")]);
+      if (run && P.herds.all[0]) P.herds.off(P.herds.all[0], P.walker(), true);
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), args.includes("--run")]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < secs * fps; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {

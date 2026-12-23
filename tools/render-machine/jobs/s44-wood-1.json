@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "film", "--seed=20261223", "--place=5", "--pace=1.5", "--s=12", "--w=1920", "--h=1080", "--with=&every=1", "--out=out/wood-shadows-every-frame.mp4"], "minutes": 4, "env": {"VISTA_GL": "egl"}}
