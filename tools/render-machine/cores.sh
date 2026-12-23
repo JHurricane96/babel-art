@@ -29,7 +29,7 @@ run() { # the same, but it has to work: tried a few times (what was only just ma
   for i in 1 2 3 4; do
     try "$@" && return
     if grep -q "active account" "$T/err"; then
-      printf '\nCloud Shell is not signed in. Type:  gcloud auth login\nthen open the link it shows, paste the code back here, and paste the line for this trial again.\n'
+      printf '\nCloud Shell is not signed in. Type:  gcloud auth login\nIt says you are signed in already, and asks whether to go on: type Y. Open the link it shows, paste the code back here, and paste the line for this trial again.\n'
       exit 1
     fi
     [ $i = 4 ] || sleep "${PAUSE:-8}"
