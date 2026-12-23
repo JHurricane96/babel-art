@@ -178,6 +178,30 @@ under the ground. They are few and big, so they have more triangles than a tree 
 at a tree's distances its near version would be gone before one stands under it. `snowed(meshes, k)` in `painted-cold.ts` puts snow on any
 tree or bush drawn: what of it looks up goes white, by `k` (0 to 1).
 
+### What a hamlet works with (`painted-work.ts`)
+
+Built with the dwellings' kit, in the same three versions, seeds 0 to 5 six habits, scaled whole by `h`. The mills' doors look to +z,
+because what turns looks to +x; the stores' look to +x, as the dwellings' do. `lit` works as on the dwellings.
+
+| name | what | triangles, far / middle / near | where |
+| --- | --- | --- | --- |
+| `windmill` | 9.4 to 14 m to the top of a sail: seeds 0 and 3 a stone tower under a cap (3 is worn out, its cloth gone and an arm broken), 1 and 5 a white or tawny tower with a straw hat and a ring of three-cornered sails, 2 a house of boards on one post, 4 eight sides of boards on a stone foot | 520 / 1,450 / 3,700 | one to a hamlet, on a rise, 30 m or more from trees; 1 and 5 on dry shores, 2 and 4 on plains, 0 and 3 anywhere mild |
+| `watermill` | a house 4 to 6.6 m long with a wheel at its +x end, 3.8 to 7.2 m high: roofs of slate, straw (seed 1), shingle (2), tile (5) | 800 / 2,250 / 5,400 | on a stream's bank, the wheel over the water |
+| `beehive` | a store, 2.5 to 4.4 m: seed 0 one hive of mud, 1 three, 5 a tall one with pegs to climb by; 2 and 4 dry stone; 3 a woven basket on stones under a straw hat | 360 / 1,200 / 3,600 | by the dwellings, 5 to 15 m off, 1 to 4 of a kind: mud with `mudhouse`, stone in hills, the basket in wet and hot country |
+| `fieldwall` | dry stone, 0.75 to 1.1 m high, `span` m long (6) along z; seed 4 low and mossy, 2 and 4 with a gap fallen in, 3 with steps over it | 36 / 320 / 1,150 | round fields, along ways, down slopes |
+| `terrace` | the same holding up a bank: its face to +x, nothing behind it | 24 / 200 / 800 | in steps across a slope of 1 in 8 to 1 in 3, the ground behind level with its top |
+| `sailboat` | 5.4 to 8 m long, mast 4.4 to 6.1 m: seeds 0 and 5 a lugsail, 1 a lateen, 2 a square sail, 3 its sail rolled up, 4 a gaff and a jib; `tint` its hull, `crew: 0` nobody aboard | 360 / 1,150 / 3,500 | lakes, slow wide rivers, shores; seed 3 at a mooring |
+
+- **What turns.** `windmill` and `watermill` are drawn standing still. To turn them, draw the mill with `sails: 0` or `wheel: 0`, and
+  `windsails` or `millwheel` (same seed and `h`) by itself: it lies about the origin with its axle along +x.
+  `turning(name, seed, P)` gives where it goes (`at`), its `axis` and how far it reaches (`r`). Turn it about its own x first, then
+  lay x along `axis`. A turn in 8 to 15 s suits both; seed 3 of `windmill` should not turn.
+- **Water.** `watermill` stands on ground at y 0 and expects the water at `water` (-0.4): the boards go 0.35 m into it. The wheel's middle
+  is 4 m or so out along +x (`turning`), so keep the bank within 0.3 m of the house's end there. `sailboat` has y 0 on the water; do not sink it.
+  Its bow is to +x, and its wind comes over the stern.
+- **Walls.** One runs on into the next: place them `span` apart along z with different seeds and the same `h` and `tint`. `rise` is how much
+  higher the +z end stands than the -z end; give each length the fall of its own ground.
+
 ### Ground cover of one country (`painted-cover.ts`)
 
 `painted-<name>`, or `LANDS.spinifex(seed, { detail, h })`, in the same three versions, seeds 0 to 5 six habits. All sizes go by

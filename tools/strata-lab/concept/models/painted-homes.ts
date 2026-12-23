@@ -30,7 +30,7 @@ export const built = (Y: Yard, by: [number, number] = [0, 0], deep = 0.5): MeshD
   });
 
 /** From a to b in steps of about `step`, stopping at each of `at` too. */
-const breaks = (a: number, b: number, step: number, at: number[] = []) => {
+export const breaks = (a: number, b: number, step: number, at: number[] = []) => {
   const fixed = [a, ...at.filter((x) => x > a + 1e-3 && x < b - 1e-3), b].sort((x, y) => x - y),
     out = [a];
   for (let i = 1; i < fixed.length; i++) {
@@ -64,7 +64,7 @@ export function sheet(m: Mesh, us: number[], vs: number[], at: (u: number, v: nu
       } else m.quad(V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]);
     }
 }
-const quad = (m: Mesh, ps: V3[], out: V3, c: V3 | V3[], open = 0.9) => {
+export const quad = (m: Mesh, ps: V3[], out: V3, c: V3 | V3[], open = 0.9) => {
   let n = cross(sub(ps[1], ps[0]), sub(ps[2], ps[0]));
   if (len(n) < 1e-9) return;
   n = norm(mul(n, dot(n, out) < 0 ? -1 : 1));
@@ -114,13 +114,13 @@ export interface Hole {
   door?: V3;
 }
 /** A way round something, or along it: where `s` metres along it is, and which way is out. */
-interface Way {
+export interface Way {
   L: number;
   at: (s: number) => { p: V3; n: V3 };
   corners: number[];
 }
 /** Round a box with rounded corners, from the middle of its +x side, turning toward +z. */
-const round = (cx: number, cz: number, hx: number, hz: number, r: number): Way => {
+export const round = (cx: number, cz: number, hx: number, hz: number, r: number): Way => {
   const a = Math.max(0.01, 2 * (hz - r)),
     b = Math.max(0.01, 2 * (hx - r)),
     q = (Math.PI / 2) * r,
@@ -142,12 +142,12 @@ const round = (cx: number, cz: number, hx: number, hz: number, r: number): Way =
   };
 };
 /** The side of such a box that looks to `side`, `t` metres from its middle: how far round that is. */
-const place = (w: Way, side: "+x" | "-x" | "+z" | "-z", t: number) => {
+export const place = (w: Way, side: "+x" | "-x" | "+z" | "-z", t: number) => {
   const c = w.corners;
   return side === "+x" ? (t >= 0 ? t : w.L + t) : side === "+z" ? (c[1] + c[2]) / 2 - t : side === "-x" ? (c[3] + c[4]) / 2 - t : (c[5] + c[6]) / 2 + t;
 };
 /** A wall along a way, with openings set back in it. `lean`: how far in it is at a height; `top`: how high it is. */
-function walled(Y: Yard, W: Way, holes: Hole[], y0: number, top: (s: number) => number, lean: (s: number, y: number) => number, col: (p: V3, s: number, y: number) => V3, o: { step: number; deep: number; wood: V3 }) {
+export function walled(Y: Yard, W: Way, holes: Hole[], y0: number, top: (s: number) => number, lean: (s: number, y: number) => number, col: (p: V3, s: number, y: number) => V3, o: { step: number; deep: number; wood: V3 }) {
   const at = (s: number, y: number, back = 0): V3 => {
       const { p, n } = W.at(s);
       return add([p[0], y, p[2]], mul(n, -lean(s, y) - back));
