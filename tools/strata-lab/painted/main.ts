@@ -182,6 +182,8 @@ let dev: Develop | undefined,
   size = { w: 0, h: 0 },
   /** How many times as large as the brushwork the scene is drawn. (For checks: 2 is as it was, all of a wall's 3840.) */
   over = Number(Q.get("over")) || 1,
+  /** How many points across the last strokes are laid at most. */
+  laid = Number(Q.get("laid")) || 1e9,
   /** The picture is to have another size: at the beginning of a frame, never after it has been drawn. That wipes it, and for a frame there would be nothing. */
   resized = false;
 function resize() {
@@ -210,8 +212,11 @@ function resize() {
   if (dev) dev.resize(dw, dh, w, h);
   else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4));
   dev.set(moment.look, floor);
-  if (style) style.resize(w, h);
-  else style = new Styler("paint", w, h, 0.75, smear);
+  // (the last strokes may be laid on a smaller picture than the screen's, which the last step then draws as large as that is)
+  const k2 = Math.min(1, laid / w),
+    [lw, lh] = [Math.round(w * k2), Math.round(h * k2)];
+  if (style) style.resize(lw, lh);
+  else style = new Styler("paint", lw, lh, 0.75, smear);
 }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
 function sunny(p: { x: number; z: number; az: number }, a: number, up: number) {
@@ -1348,8 +1353,9 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; every?: number }) {
+function tune(o: { over?: number; samples?: number; every?: number; laid?: number }) {
   every = o.every ?? every;
+  laid = o.laid ?? laid;
   over = o.over ?? over;
   if (o.samples !== undefined) dev?.sampled(o.samples);
   size = { w: 0, h: 0 };

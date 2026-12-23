@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/painted/walk.mjs", "same", "--w=3840", "--h=2160", "--places=3,5", "--weather=day", "--ways=laid=3840 laid=2560 laid=2880", "--with=&without=motes,herds", "--out=out/laid"], "minutes": 4, "env": {"VISTA_GL": "egl"}}
