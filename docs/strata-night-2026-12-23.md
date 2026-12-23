@@ -26,7 +26,7 @@ To leave something out no commit has to be undone: its switch is set to off for 
 | The head turns toward what there is to see | none | `sights` in `main.ts` |
 | Trees near by with leaves, not torn sheets | none | |
 
-## Faster (four pull requests by the speed session, read and merged into the branch)
+## Faster (five pull requests by the speed session, read and merged into the branch)
 
 Measured on the L4 at 3840x2160, walking 25 s at 6x, always from the same place (20261223, place 4). Another card gives other numbers.
 
@@ -38,6 +38,7 @@ Measured on the L4 at 3840x2160, walking 25 s at 6x, always from the same place 
 
 - On a wall the scene is drawn as large as the brushwork (1920 across). Side by side at full size I cannot tell it from the old way.
 - New land is made and comes in without long frames, and shrubs no longer vanish for a frame when the origin moves.
+- **The mini PC**: not known. A guess from the makers' figures for a Radeon 780M is 25 to 60 ms a frame, where 33 is the target. Only a real one can tell: one press of **Test speed** on it.
 - **The phone**: no faster yet, and with more in the scene perhaps slower. The old test compared a cold chip with a warm one, so its "80 ms that nothing explains" cannot be trusted.
   The new **Test speed** asks the right questions; one press on the phone and we know where to cut.
 
