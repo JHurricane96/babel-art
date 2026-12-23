@@ -22,6 +22,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `floors.ts` | the ground of each biome besides its grass: two kinds of patches |
 | `climes.ts` | the light of each climate, mixed into the hour's |
 | `motes.ts` | what is in the air near us: snow, dust, seeds, fireflies, rain |
+| `show.ts` | "Show me" on the test page: where along the day a kind of animal, building, wonder or country can be looked at, and from where. `walk.mjs show --of=Elephants,Bridge` puts any of them on a sheet, `film --show=Elephants` films one |
 | `horizon.ts` | what hides what: how high the land stands each way we look, so that what is behind a hill is left out |
 | `gusts.ts` | the wind round us, worked out once a frame on a map, which every blade and leaf then reads |
 | `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |

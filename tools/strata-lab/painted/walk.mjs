@@ -39,7 +39,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   dir = mkdtempSync(join(tmpdir(), "painted-")),
   t0 = Date.now(),
   since = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
-execFileSync("node", [join(HERE, "build.mjs"), join(dir, "p.html"), "--standalone"]);
+execFileSync("node", [join(HERE, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || opt("show") ? ["--test"] : [])]);
 const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH);
 let bad = 0;
 const tell = (ok, t) => (console.log(`${ok ? "ok  " : "BAD "} ${t}`), ok || bad++);
@@ -370,6 +370,30 @@ try {
     writeFileSync(opt("out", "book.jpg"), Buffer.from(png.split(",")[1], "base64"));
     console.log("book", since());
   }
+  if (what.includes("show")) {
+    // the test page's "Show me": each of --of=Elephants,Bridge,... (or all), on one sheet
+    const r = await page.evaluate(async ([of, cols, w, h]) => {
+      const P = painted, c = document.getElementById("view"), names = of.length ? of : P.sights(), s = document.createElement("canvas"), g = s.getContext("2d"), said = [], rest = () => new Promise((f) => setTimeout(f, 2));
+      s.width = cols * w; s.height = Math.ceil(names.length / cols) * h;
+      for (let i = 0; i < names.length; i++) {
+        const t0 = performance.now();
+        let done; P.show(names[i]).then((t) => (done = t ?? ""), (e) => (done = `BAD ${e.message}`));
+        while (done === undefined) P.step(0), await rest();
+        const took = performance.now() - t0;
+        for (let k = 0; k < 40; k++) { P.step(1 / 30); if (k % 4 === 0 || P.busy()) await rest(); }
+        P.set({ time: P.walker().now + 6 }); P.step(1 / 30);
+        for (let k = 0; k < 4; k++) P.draw(1 / 30);
+        const x = (i % cols) * w, y = Math.floor(i / cols) * h, t = `${names[i]}: ${done}`;
+        g.drawImage(c, x, y, w, h);
+        g.font = `${Math.round(h / 20)}px sans-serif`; g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(x, y, g.measureText(t).width + 14, h / 14); g.fillStyle = "#fff"; g.fillText(t, x + 7, y + h / 19);
+        said.push(`${t} (${(took / 1000).toFixed(1)} s; herds ${P.herds.all.map((q) => `${q.herd.animals.length} ${q.kind}`).join(", ")}; built ${P.works.all.map((q) => q.site.kind).join(", ")})`);
+      }
+      return { said, png: s.toDataURL("image/jpeg", 0.9) };
+    }, [opt("of", "").split(",").filter(Boolean), Number(opt("cols", 4)), Number(opt("w", 480)), Number(opt("h", 270))]);
+    for (const t of r.said) tell(!/BAD/.test(t), t);
+    writeFileSync(opt("out", "show.jpg"), Buffer.from(r.png.split(",")[1], "base64"));
+    console.log("show", since());
+  }
   if (what.includes("streams")) {
     // walk on from each --at=km until the way comes to a stream: 45 m and 14 m before it, on the bridge, and 12 m past it
     const r = await page.evaluate(async ([at, weather]) => {
@@ -606,17 +630,18 @@ try {
     // in pieces of a few frames, each a JPEG, straight into the film
     const secs = Number(opt("s", 8)), fps = 30, file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
     mkdirSync(dirname(resolve(file)), { recursive: true });
-    await page.evaluate(async ([from, pace, still, up, at, weather]) => {
+    await page.evaluate(async ([from, pace, still, up, at, weather, show]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
       if (at >= 0) { await P.stand(at * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); }
+      if (show) { let done; P.show(show).then(() => (done = true)); while (!done) P.step(0), await rest(); }
       if (weather) P.set({ weather });
-      P.walk(true, 6);
+      P.walk(!show, 6);
       from += at >= 0 ? P.where().along : 0;
-      while (P.where().along < from) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
+      while (!show && P.where().along < from) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
       P.walk(!still, pace);
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
       for (let i = 0; i < 150; i++) { P.step(1 / 30), P.draw(1 / 30); if (i % 5 === 0) await rest(); }
-    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", "")]);
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", "")]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < secs * fps; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {

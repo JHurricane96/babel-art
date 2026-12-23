@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "film", "--seed=20261223", "--at=2", "--pace=1.5", "--s=14", "--w=1920", "--h=1080", "--out=out/giraffes.mp4"], "minutes": 6, "env": {"VISTA_GL": "egl"}}

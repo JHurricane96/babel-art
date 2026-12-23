@@ -229,5 +229,7 @@ function made1(kind: number, seed: number, lod: number): Grown {
     v += k;
     t += m;
   }
+  // (flowers from far off: with the green between them, not a strip of one pure colour)
+  if (kind >= 320 && kind < 400 && lod === 2) for (let i = 0; i < n * 3; i++) o.col[i] = Math.round(o.col[i] * 0.6 + 65535 * 0.4 * [0.17, 0.23, 0.06][i % 3]);
   return o;
 }

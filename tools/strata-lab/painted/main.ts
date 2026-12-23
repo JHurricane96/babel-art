@@ -18,7 +18,8 @@ import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, OWN, terrain } from "./ground";
 import { Gusts } from "./gusts";
-import { Herds, type Walker } from "./herds";
+import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
+import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
 import { type Here, Life } from "./life";
@@ -873,6 +874,7 @@ async function start() {
   const want = Q.get("place"),
     best = places.reduce((a, p, i) => (p.score > places[a].score ? i : a), 0);
   coarse = { pts: found.coarse, at: found.coarseAt };
+  void listed?.().catch(fail);
   await go(want !== null ? Math.min(places.length - 1, Math.max(0, Number(want))) : best);
   mark("ready");
   if (Q.has("walk")) (pace = Number(Q.get("walk")) || pace), (walkOn = true), shown();
@@ -927,6 +929,20 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
   };
 // What is new, each with a switch, on the test page: so that one sees what it adds, and says which to keep.
 declare const TRYING: boolean;
+/** Something to be shown: a herd, something built, a stream with its bridge, a country, a storm. */
+interface Sight {
+  label: string;
+  herd?: string;
+  bank?: boolean;
+  kind?: string;
+  turns?: boolean;
+  stream?: boolean;
+  biome?: number;
+  storm?: boolean;
+}
+let listed: (() => Promise<void>) | undefined,
+  sight: ((w: Sight) => Promise<void>) | undefined,
+  shows: Sight[] = [];
 if (typeof TRYING !== "undefined" && TRYING) {
   const row = $("new"),
     light2 = () => (clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
@@ -945,6 +961,85 @@ if (typeof TRYING !== "undefined" && TRYING) {
     b.onclick = () => (set(!is()), b.setAttribute("aria-pressed", String(is())));
     row.append(b);
   }
+  // "Show me": every kind of thing, one press away (show.ts). Asked again, the next one along the day
+  const pick = document.createElement("select"),
+    more = document.createElement("button"),
+    herd = (label: string, kind: string, bank = false): Sight => ({ label, herd: kind, bank }),
+    built = (label: string, kind: string, turns?: boolean): Sight => ({ label, kind, turns }),
+    SIGHTS: [string, Sight[]][] = [
+      ["Large animals", [herd("Elephants", "elephant"), herd("Giraffes", "giraffe"), herd("Bison", "bison"), herd("Wildebeest and zebras", "wildebeest"), herd("Wild horses", "horse-bay"), herd("Camels", "camel"), herd("Red deer", "stag"), herd("Caribou", "caribou"), herd("Pronghorn", "pronghorn"), herd("Gazelles", "gazelle"), herd("Ibex", "ibex"), herd("Bear", "bear"), herd("Wolves", "wolf")]],
+      ["Small animals", [herd("Fox", "fox"), herd("Hares", "hare"), herd("Boar and piglets", "boar"), herd("Herons", "heron", true), herd("Flamingos", "flamingo", true)]],
+      ["Built", [built("Village of stone houses", "hamlet:cottage"), built("Windmill", "hamlet:cottage", true), built("Water mill", "boats", true), built("Boats and jetty", "boats"), { label: "Bridge", stream: true }, built("Log cabins", "hamlet:log"), built("Town street", "hamlet:town"), built("Mud houses", "hamlet:mud"), built("Felt tents", "hamlet:ger"), built("Hide tents", "hamlet:hide"), built("Houses on stilts", "hamlet:stilt")]],
+      ["By the way", [built("Ruin", "wayside:ruin"), built("Standing stones", "wayside:standing"), built("Shrine", "wayside:shrine"), built("Cairn", "wayside:cairn")]],
+      ["Wonders", [built("Floating rocks", "skystone"), { label: "Thunderstorm", storm: true }]],
+    ],
+    flat = SIGHTS.flatMap(([, l]) => l),
+    last = new Map<Sight, number>(),
+    WADERS: Record<string, Group> = { heron: [["heron", 1, 3]], flamingo: [["flamingo", 9, 26]] },
+    wants = (w: Sight): Wanted => ({
+      kind: w.kind, turns: w.turns, stream: w.stream, bank: w.bank,
+      biomes: w.biome !== undefined ? [w.biome] : w.herd === "flamingo" ? BIOMES.flatMap((b, i) => (HOT.has(b.zone) ? [i] : [])) : w.herd && !w.bank ? herdsOf(w.herd).biomes : undefined,
+    }),
+    go1 = async (w: Sight) => {
+      const group = w.herd ? (WADERS[w.herd] ?? herdsOf(w.herd).group) : undefined;
+      if (group) await Promise.all(group.map(([k]) => herds.ask(k)));
+      // (a herd may find no room after all, among trees that only the page knows of: then the next place)
+      for (let tries = 0; tries < 5; tries++) {
+        say(`Looking for: ${w.label.toLowerCase()}…`);
+        const { shown: o } = (await ask({ type: "show", coarse: coarse.pts, coarseAt: coarse.at, total: Math.min(dayEnd(), dayLong), wanted: wants(w), after: last.get(w) ?? -1 })) as { shown?: Shown };
+        if (!o) break;
+        last.set(w, o.s);
+        herds.wanted = group;
+        herds.wade = !!w.bank;
+        places.push(o.spot);
+        await go(places.length - 1);
+        places.pop();
+        here = Math.max(0, places.findIndex((p) => p.at > o.spot.at) - 1);
+        if (w.storm && weather !== "storm") (weather = "storm"), shown(), dress();
+        if (w.kind === "skystone") aside.pitch = eye.pitch = 0.12;
+        if (o.built) await works.add(o.built.way, o.built.s, o.built.seed, time, false, origin, o.built.kind);
+        if (!group) return;
+        herds.step(walker(), 0);
+        if (herds.all.some((h) => h.kind === group[0][0])) return;
+      }
+      say("");
+      $("place").textContent = `${w.label}: nowhere on today's way`;
+    };
+  pick.id = "show";
+  pick.setAttribute("aria-label", "Show me one of the things in today's world");
+  pick.append(new Option("Show me…", ""));
+  const add = (name: string, l: [string, number][]) => {
+    const g = document.createElement("optgroup");
+    g.label = name;
+    for (const [t, i] of l) g.append(new Option(t, String(i)));
+    pick.append(g);
+  };
+  for (const [name, l] of SIGHTS) add(name, l.map((w) => [w.label, flat.indexOf(w)]));
+  more.textContent = "Another";
+  more.disabled = true;
+  const show1 = () => {
+    if (pick.value === "") return;
+    more.disabled = false;
+    void go1(flat[Number(pick.value)]).catch(fail);
+  };
+  pick.onchange = show1;
+  more.onclick = show1;
+  row.before(Object.assign(document.createElement("div"), { className: "group" }));
+  row.previousElementSibling!.append(pick, more);
+  // (today's countries, as soon as the day is known)
+  listed = async () => {
+    const { countries: l, met } = (await ask({ type: "countries", coarse: coarse.pts, coarseAt: coarse.at, total: Math.min(dayEnd(), dayLong), wants: flat.map(wants) })) as { countries: [number, number][]; met: boolean[] };
+    // (what lives in none of them is not to be had today)
+    met.forEach((m, i) => {
+      const q = m ? undefined : pick.querySelector<HTMLOptionElement>(`option[value="${i}"]`);
+      if (q) (q.disabled = true), (q.textContent += " (not today)");
+    });
+    const from = flat.length;
+    flat.push(...l.map(([b]): Sight => ({ label: BIOMES[b].name, biome: b })));
+    add("Countries of today", l.map(([b], i) => [BIOMES[b].name, from + i]));
+  };
+  sight = go1;
+  shows = flat;
 }
 function shown() {
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-weather]"))) b.setAttribute("aria-pressed", String(b.dataset.weather === weather));
@@ -1177,6 +1272,9 @@ function tune(o: { over?: number; samples?: number }) {
     await go(places.length - 1);
     return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
   },
+  /** For a check: as if chosen from the list of things to see. */
+  sights: () => shows.filter((_, i) => !document.querySelector<HTMLOptionElement>(`#show option[value="${i}"]`)?.disabled).map((w) => w.label),
+  show: (label: string) => sight?.(shows.find((w) => w.label === label)!).then(() => $("place").textContent),
   /** How far the day's walk goes (m). */
   long: () => Math.min(dayEnd(), dayLong),
   eye,

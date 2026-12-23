@@ -358,7 +358,7 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   // one biome's green goes over into the next's across some tens of metres, not at a line
   vec3 gr = vec3(0.0), le = vec3(0.0); vec4 fa = vec4(0.0), fb = vec4(0.0), fz = vec4(0.0); float soft = 0.0, got = 0.0, wide = fine ? 26.0 : g.z * 1.4, turn1 = 6.2832 * vn3(vec3(w0 / wide * 0.9, 17.0));
   for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); if (b != 255) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
-  gr /= max(got, 1.0); le /= max(got, 1.0); float woods = smoothstep(0.08, 0.7, landN(p).a + 0.25 * (vn3(vec3(w0 / 11.0, 27.0)) - 0.5));
+  gr /= max(got, 1.0); le /= max(got, 1.0); vec4 ln = landN(p); float woods = smoothstep(0.08, 0.7, ln.a + 0.25 * (vn3(vec3(w0 / 11.0, 27.0)) - 0.5));
   ivec2 i = ivec2(floor(f)); vec2 u = smoothstep(0.18, 0.82, f - vec2(i)); vec3 c = vec3(0.0); grass = wet = 0.0; float dry = 0.0; vec3 dc = vec3(0.0);
   int bs = 255; for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5; if (int(t.y) != 255) bs = int(t.y); }
   for (int k = 0; k < 4; k++) {
@@ -373,6 +373,8 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
     ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5);
     if (b == 255) b = bs; if (b != 255) { fa = biome(b, 4); fb = biome(b, 5); fz = biome(b, 6); }
   }
+  // (not on a wall of rock: seen from above there is little of it, and from the side a patch would be a long dash)
+  { vec2 nh = ln.rg * 2.0 - 1.0; soft *= 1.0 - smoothstep(0.26, 0.5, dot(nh, nh)); }
   // the country's own floor (floors.ts): two kinds of patches, whose borders wander; so far off that they would be specks, their mean
   if (soft > 0.01 && fa.a + fb.a > 0.01) {
     vec3 A = fa.rgb, B = fb.rgb; /* (the picture's own grade makes strong colours stronger: here they are earth) */ A = mix(vec3(dot(A, vec3(0.3, 0.59, 0.11))), A, 0.66); B = mix(vec3(dot(B, vec3(0.3, 0.59, 0.11))), B, 0.66); vec2 bend = 0.55 * (vec2(vn3(vec3(w0 / fz.x * 2.1, 85.0)), vn3(vec3(w0 / fz.x * 2.1, 87.0))) - 0.5);

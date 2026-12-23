@@ -202,3 +202,12 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   10351 trees in at once at 2 m, 211 frames in, when the fine grid is swapped in; the cover made
   again from it at frame 240 (698 things go, among them an erratic 27.8 px tall 92 m off, 556
   come, 182 move). The same without the deer (2026-12-18).
+
+## The painted page (`../painted/`)
+
+- **Hair-thin lines above the crowns of oaks** 20 to 40 m off, against the sky: bits of twig left over while the near version becomes the middle one (tester, 2026-12-23).
+- **An echo of the skyline** in the sky a few points above a far ridge, faint: the brushes ring at a hard edge (tester, 2026-12-23; also in the 3840 pictures).
+- **A hawthorn 4 to 6 m off is a green haze**: its near version has leaves finer than a brush stroke (tester, 2026-12-23; told to the artist).
+- **A boat drawn up on the bank** has grass growing through its lower edge (tester, 2026-12-23).
+- **A white patch at the waterline** here and there, a metre or two long, where the water is a few centimetres deep and shows only sky (tester, 2026-12-23).
+- **Single stones on steep rock** with nothing under them (tester, 2026-12-23).

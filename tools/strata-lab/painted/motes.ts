@@ -73,7 +73,7 @@ export class Motes {
           void main() { const float B = 26.0; vec3 box = vec3(B, goes.w, B), cam = vec3(cameraPosition.x + mod(here.x, B), 0.0, cameraPosition.z + mod(here.y, B)); float t = windT, k = who.w * 6.2832;
             vec3 h = who.xyz * box + goes.xyz + form.z * vec3(sin(t * (0.5 + 0.5 * who.x) + k), 0.7 * sin(t * (0.4 + 0.5 * who.y) + k * 3.0), cos(t * (0.45 + 0.5 * who.z) + k * 2.0));
             vec3 r = vec3(mod(h.x - cam.x, B) - 0.5 * B, 0.0, mod(h.z - cam.z, B) - 0.5 * B), p = vec3(cameraPosition.x + r.x, floor0 + mod(h.y, box.y), cameraPosition.z + r.z);
-            float d = length(r.xz); a = smoothstep(0.5 * B, 0.36 * B, d) * smoothstep(0.7, 2.0, distance(p, cameraPosition)) * smoothstep(0.0, 0.6, mod(h.y, box.y) + (form.y > 20.0 ? 1.0 : 0.0)) * smoothstep(0.0, 0.1 * box.y, box.y - mod(h.y, box.y));
+            float d = length(r.xz); a = smoothstep(0.5 * B, 0.36 * B, d) * smoothstep(2.4, 5.0, distance(p, cameraPosition)) * smoothstep(0.0, 0.6, mod(h.y, box.y) + (form.y > 20.0 ? 1.0 : 0.0)) * smoothstep(0.0, 0.1 * box.y, box.y - mod(h.y, box.y));
             spark = lights.x > 1.0 ? pow(max(0.0, sin(t * (1.1 + who.y) + k * 5.0)), 3.0) : 1.0;
             vec4 c = viewMatrix * vec4(p, 1.0); vec3 w = (viewMatrix * vec4(went, 0.0)).xyz; vec2 dir = length(w.xy) > 1e-4 ? normalize(w.xy) : vec2(0.0, 1.0); float s = form.x * (0.6 + 0.8 * who.y);
             c.xy += form.y > 1.5 ? dir * position.y * s * form.y + vec2(-dir.y, dir.x) * position.x * s : position.xy * s; q = position.xy; gl_Position = projectionMatrix * c; }`,

@@ -173,7 +173,9 @@ export class Works {
         let b = a;
         while (b < a + 48 && at(b)) b += 2;
         this.looked = b;
-        if (b - a > 2 && b < a + 48) void this.add([w.at(Math.max(0, a - 2.6)), w.at(b + 1)], (a + b) / 2, Math.floor(a) + 7, w.now, Math.abs(a - w.along) > 120, origin, "bridge");
+        // (unless there is one)
+        const [mx, mz] = w.at((a + b) / 2);
+        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 2.6)), w.at(b + 1)], (a + b) / 2, Math.floor(a) + 7, w.now, Math.abs(a - w.along) > 120, origin, "bridge");
       }
     }
     for (const q of this.all.slice()) {

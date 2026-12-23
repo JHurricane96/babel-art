@@ -24,6 +24,10 @@ button { font: inherit; font-size: 13px; color: var(--fg); background: transpare
 button:hover { border-color: var(--muted); }
 button[aria-pressed="true"] { border-color: var(--on); color: var(--on); }
 #new[hidden] { display: none; }
+select { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-height: 44px; max-width: 220px; }
+select:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+button:disabled { opacity: 0.45; cursor: default; }
+#new { flex-wrap: wrap; }
 button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 </style>
 <div class="app">

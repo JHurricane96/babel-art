@@ -13,11 +13,11 @@ import { PEOPLE, type Poses } from "./poses";
 const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, fox: 2.1, hare: 2.5, boar: 1.6, piglet: 1.8, heron: 1.6, flamingo: 1.6, elephant: 1.1, giraffe: 1.05, bear: 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
 const large = (kind: string) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
-type Group = [string, number, number][];
+/** Where the waders by the water are flamingos as often as herons. */
+export const HOT = new Set<number>([ZONE.SAVANNA, ZONE.DESERT, ZONE.MEDITERRANEAN, ZONE.SALT_FLAT, ZONE.MONSOON]);
+export type Group = [string, number, number][];
 const HERONS: Group = [["heron", 1, 3]],
   FLAMINGOS: Group = [["flamingo", 9, 26]],
-  /** Where the waders by the water are flamingos as often as herons. */
-  HOT = new Set<number>([ZONE.SAVANNA, ZONE.DESERT, ZONE.MEDITERRANEAN, ZONE.SALT_FLAT, ZONE.MONSOON]),
   ELEPHANTS: Group = [["elephant", 4, 10]],
   GIRAFFES: Group = [["giraffe", 2, 6]],
   // (each coat a kind of its own, so that no two stand together the same)
@@ -51,6 +51,11 @@ const HERONS: Group = [["heron", 1, 3]],
   ZONES: Partial<Record<number, string>> = { [ZONE.TUNDRA]: "caribou", [ZONE.BOREAL]: "boreal", [ZONE.ALPINE]: "alpine", [ZONE.OCEANIC]: "deer", [ZONE.CONTINENTAL]: "deer", [ZONE.MEDITERRANEAN]: "deer", [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle", [ZONE.ICE]: "" };
 export const groupsOf = (biome: number): Group[] => BY[WHO[BIOMES[biome]?.name ?? ""] ?? ZONES[BIOMES[biome]?.zone ?? -1] ?? ""] ?? [];
 
+/** The herds a kind of animal comes in, and the countries they live in. */
+export function herdsOf(kind: string): { group?: Group; biomes: number[] } {
+  const at = BIOMES.map((_, b) => groupsOf(b).find((g) => g[0][0] === kind) ?? groupsOf(b).find((g) => g.some((k) => k[0] === kind)));
+  return { group: at.find(Boolean), biomes: at.flatMap((g, b) => (g ? [b] : [])) };
+}
 /** What it asks of the page. */
 export interface Ground {
   origin: { x: number; z: number };
@@ -187,7 +192,7 @@ export class Herds {
     return false;
   };
   /** (In the water they stand a little under it.) */
-  private wade = (x: number, z: number) => this.g.height(x, z) - (this.g.kind(x, z) === 255 ? 0.16 : 0);
+  private sunk = (x: number, z: number) => this.g.height(x, z) - (this.g.kind(x, z) === 255 ? 0.16 : 0);
   /** Have a kind made ready. */
   want(kind: string): Cast | undefined {
     const c = this.casts.get(kind);
@@ -229,6 +234,12 @@ export class Herds {
     b.mesh.visible = !!c;
   }
   /** We are somewhere else. */
+  /** Who is to stand before us where we are put next ("show me"), if not whoever lives there. */
+  wanted?: Group;
+  /** Are those by the water? */
+  wade = false;
+  /** Have a kind made, and wait for it. */
+  ask = async (kind: string) => void (this.want(kind), await this.casts.get(kind));
   clear() {
     for (const s of this.all) s.band.tell([], 0, this.g.origin, this.g.height);
     this.all = [];
@@ -314,20 +325,26 @@ export class Herds {
     if (!this.done.has(-1)) {
       // where we have been put: one in the picture before us, not too far off
       const biome = this.g.kind(w.x, w.z),
-        g = pick(biome, hash2(Math.floor(w.x), Math.floor(w.z), 71));
+        g = this.wanted ?? pick(biome, hash2(Math.floor(w.x), Math.floor(w.z), 71));
       if (!g || ready(g)) {
         this.done.add(-1);
         let best: [number, number] | undefined,
           most = 0;
-        for (let i = 0; g && i < 60; i++) {
-          const a = w.yaw + (hash2(i, 5, 71) - 0.5) * 1.5 * w.half,
-            d = 36 + 74 * hash2(i, 6, 71),
+        // (waders: where the water is nearest to what we look at)
+        const by = this.wanted && this.wade ? (g![0][0] === "flamingo" ? this.shoal : this.shore) : undefined;
+        for (let i = 0; g && i < (by ? 400 : this.wanted ? 160 : 60); i++) {
+          // (what was asked for, in the middle of the picture, if there is room)
+          if (i === 60 && best) break;
+          const mid = this.wanted && i < 60,
+            a = w.yaw + (hash2(i, 5, 71) - 0.5) * (mid ? 0.8 : 1.5) * w.half,
+            d = by ? 9 + 34 * hash2(i, 6, 71) : (this.wanted ? 24 : 36) + (mid ? 46 : 80) * hash2(i, 6, 71),
             x = w.x + Math.sin(a) * d,
             z = w.z + Math.cos(a) * d,
-            v = this.worth(x, z, 9, [[w.x, w.z]]) * (1.3 - Math.abs(d - 52) / 90) * (0.75 + 0.5 * Math.min(1, Math.abs(a - w.yaw) / (0.5 * w.half)));
+            v = by ? (by(x, z) && this.seen(w.x, w.z, x, z) ? 1.4 - Math.abs(d - 17) / 60 : 0) : this.worth(x, z, 9, [[w.x, w.z]]) * (1.3 - Math.abs(d - (this.wanted ? 38 : 52)) / 90) * (this.wanted ? 1 : 0.75 + 0.5 * Math.min(1, Math.abs(a - w.yaw) / (0.5 * w.half)));
           if (v > most) (most = v), (best = [x, z]);
         }
-        if (g && best) this.put(g, best[0], best[1], w.along, -1, now, false, Math.floor(w.x) % 9001);
+        if (g && best) this.put(g, best[0], best[1], w.along, -1, now, false, Math.floor(w.x) % 9001, by);
+        this.wanted = undefined;
       }
     }
     if (!this.done.has(-2)) {
@@ -477,7 +494,7 @@ export class Herds {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),
         fade = Math.max(come, go);
-      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer ? this.g.tread : h.kind === "flamingo" ? this.wade : this.g.height);
+      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer ? this.g.tread : h.kind === "flamingo" ? this.sunk : this.g.height);
     }
   }
 }

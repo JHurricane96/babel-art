@@ -167,6 +167,12 @@ const HOME: Partial<Record<number, string[]>> = {
     [ZONE.OCEANIC]: ["ruin", "standing", "standing", "cairn"], [ZONE.CONTINENTAL]: ["ruin", "ruin", "standing", "shrine"], [ZONE.BOREAL]: ["cairn", "shrine", "standing"], [ZONE.ALPINE]: ["cairn", "shrine", "cairn"], [ZONE.TUNDRA]: ["cairn", "cairn", "standing"],
     [ZONE.STEPPE]: ["standing", "shrine", "cairn"], [ZONE.MEDITERRANEAN]: ["ruin", "ruin", "shrine"], [ZONE.DESERT]: ["ruin", "cairn"], [ZONE.SAVANNA]: ["standing", "ruin", "cairn"], [ZONE.MONSOON]: ["shrine", "ruin"], [ZONE.RAINFOREST]: ["ruin", "shrine"], [ZONE.ICE]: ["cairn"], [ZONE.SALT_FLAT]: ["cairn"],
   };
+/** Whether a kind of site ("hamlet:ger") is at home in a country. */
+export function belongs(kind: string, biome: number) {
+  const [k, of] = kind.split(":"),
+    zone = BIOMES[biome]?.zone ?? -1;
+  return k === "skystone" || k === "boats" || !of || !!(k === "wayside" ? WAYSIDE : HOME)[zone]?.includes(of);
+}
 /** Somewhere to put things: beside the way at a point of it. */
 function beside(way: [number, number][], u: number, off: number) {
   const i = Math.max(1, Math.min(way.length - 2, Math.round(u * (way.length - 1)))),
@@ -189,8 +195,9 @@ function mill(name: "windmill" | "watermill", p: Omit<Part, "model" | "params">,
 }
 const clearOfWay = (way: [number, number][], x: number, z: number, r: number) => way.every(([a, b]) => Math.hypot(a - x, b - z) > r);
 
-/** A site by a stretch of the way (`way`: points some 6 m apart), or none if the land has no room for it. `kind`: what is wanted, else what suits the country. */
-export function site(way: [number, number][], seed: number, kind?: string): Site | undefined {
+/** A site by a stretch of the way (`way`: points some 6 m apart), or none if the land has no room for it. `kind`: what is wanted, else what suits the country. `plan`: only
+ * whether it finds room and where, nothing made. */
+export function site(way: [number, number][], seed: number, kind?: string, plan = false): Site | undefined {
   const R = (k: number) => hash2(seed, k, 821),
     [mx, mz] = way[way.length >> 1],
     biome = biomeAt(mx, mz),
@@ -436,17 +443,18 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
     z = parts.reduce((a, p) => a + p.z, 0) / parts.length,
     y = ground(x, z),
     r = parts.reduce((a, p) => Math.max(a, Math.hypot(p.x - x, p.z - z)), 0) + 6,
-    still = parts.filter((p) => !p.on);
+    still = parts.filter((p) => !p.on),
+    made = (l: Part[], d: (p: Part) => number) => merge(plan ? [] : l, d, x, y, z);
   return {
     kind, biome, x, y, z, r,
-    near: merge(still, (p) => p.fine ?? 1, x, y, z),
-    far: merge(still, () => 0, x, y, z),
+    near: made(still, (p) => p.fine ?? 1),
+    far: made(still, () => 0),
     turns: parts.filter((p) => p.on).map((p) => {
       const { at, axis } = p.on!,
         turn = (a: number, d: number): [number, number] => [a * p.fx + d * p.fz, -a * p.fz + d * p.fx],
         [ax, az] = turn(at[0], at[2]),
         [dx, dz] = turn(axis[0], axis[2]);
-      return { built: merge([p], () => 1, x, y, z), at: [p.x - x + ax, p.y - y + at[1], -(p.z - z) + az], axis: [dx, axis[1], dz], speed: (p.model === "windsails" ? 0.55 : 0.42) * (0.85 + 0.3 * hash2(p.seed, 3, 811)) };
+      return { built: made([p], () => 1), at: [p.x - x + ax, p.y - y + at[1], -(p.z - z) + az], axis: [dx, axis[1], dz], speed: (p.model === "windsails" ? 0.55 : 0.42) * (0.85 + 0.3 * hash2(p.seed, 3, 811)) };
     }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),

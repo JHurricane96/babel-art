@@ -9,6 +9,7 @@ import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { posesOf } from "./poses";
+import { countries, show } from "./show";
 import { site } from "./sites";
 import { grown } from "./trees";
 import { WADE, coarser } from "./wade";
@@ -63,6 +64,10 @@ function work(job: any) {
     post({ coarse, coarseAt, from, spots: spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
   } else if (job.type === "spot") {
     post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at) });
+  } else if (job.type === "show") {
+    post({ shown: show({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wanted, job.after) });
+  } else if (job.type === "countries") {
+    post(countries({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wants));
   } else if (job.type === "way") {
     // the walk on from a point, in full detail, as far as `to` metres along the day's way
     post({ way: refine({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.x, job.z, job.to, 0.45) });
