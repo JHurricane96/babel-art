@@ -146,6 +146,8 @@ let dev: Develop | undefined,
   /** (What suited this device last time, if we have been here: looking for it is a stutter each time.) */
   scale = Number(Q.get("scale") ?? kept("strata-scale-3") ?? (lite ? 0.55 : 0.85)),
   size = { w: 0, h: 0 },
+  /** How many times as large as the brushwork the scene is drawn. (For checks: 2 is as it was, all of a wall's 3840.) */
+  over = Number(Q.get("over")) || 1,
   /** The picture is to have another size: at the beginning of a frame, never after it has been drawn. That wipes it, and for a frame there would be nothing. */
   resized = false;
 function resize() {
@@ -168,8 +170,11 @@ function resize() {
   // (0.1 of 255 apart from finer ones at such a size, where drawing it twice is 0.06)
   light.fineAs(fine > 0.8 ? 3072 : fine > 0.42 ? 2048 : 1536);
   // (one painter for good, whatever the size: to make another is to make all its shaders again)
-  if (dev) dev.resize(w, h);
-  else dev = new Develop(w, h, cam);
+  // The scene is drawn as large as the brushwork, which past 1920 across has no finer detail; only the last strokes are laid at the full size (looks.ts, FINE).
+  const k1 = Math.min(1, (FINE * over) / w),
+    [dw, dh] = [Math.round(w * k1), Math.round(h * k1)];
+  if (dev) dev.resize(dw, dh, w, h);
+  else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples")) || 4);
   dev.set(moment.look, floor);
   if (style) style.resize(w, h);
   else style = new Styler("paint", w, h, 0.75, smear);
@@ -1047,8 +1052,18 @@ function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: 
 let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
+/** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
+function tune(o: { over?: number; samples?: number }) {
+  over = o.over ?? over;
+  if (o.samples && dev) dev.main.dispose(), (dev.main.samples = o.samples);
+  size = { w: 0, h: 0 };
+  resize();
+  style?.resize(size.w, size.h, true);
+}
+
 /** For checks, from outside: step it, look at it, time it. */
 (window as any).painted = {
+  tune,
   ready: () => !!dev && $("loading").hidden,
   marks,
   places: () => places.map((p) => ({ ...p, name: BIOMES[p.biome].name })),

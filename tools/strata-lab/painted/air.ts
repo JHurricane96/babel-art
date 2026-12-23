@@ -435,11 +435,15 @@ export class Develop {
     public w: number,
     public h: number,
     cam: THREE.PerspectiveCamera,
+    /** The size of the picture on the screen, which the brushes may lay larger than this one: the glow is as wide as suits that. */
+    W = w,
+    H = h,
+    samples = 4,
   ) {
     const half = { type: THREE.HalfFloatType, depthBuffer: false } as const;
-    this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) });
+    this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) });
     this.out = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
-    this.glow = [5, 14].map((d) => ({ a: new THREE.WebGLRenderTarget(Math.ceil(w / d), Math.ceil(h / d), half), b: new THREE.WebGLRenderTarget(Math.ceil(w / d), Math.ceil(h / d), half) }));
+    this.glow = [5, 14].map((d) => ({ a: new THREE.WebGLRenderTarget(Math.ceil(W / d), Math.ceil(H / d), half), b: new THREE.WebGLRenderTarget(Math.ceil(W / d), Math.ceil(H / d), half) }));
     this.cut = new Pass("uniform sampler2D t; uniform vec2 px; uniform float th; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { vec3 q = texture2D(t, vUv + (vec2(i, j) - 1.0) * px * 0.33).rgb; if (!any(isnan(q))) c += clamp(q, vec3(0.0), vec3(12.0)); } c /= 9.0; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * max(0.0, l - th) / max(l, 1e-3), 1.0); }", { t: { value: null }, px: { value: new THREE.Vector2() }, th: { value: 1 } });
     this.blur = new Pass("uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.2; for (int i = 1; i < 5; i++) { float g = i == 1 ? 0.17 : i == 2 ? 0.12 : i == 3 ? 0.07 : 0.04; c += g * (texture2D(t, vUv + d * float(i) * 1.6).rgb + texture2D(t, vUv - d * float(i) * 1.6).rgb); } gl_FragColor = vec4(c, 1.0); }", { t: { value: null }, d: { value: new THREE.Vector2() } });
     this.last = new Pass(
@@ -493,12 +497,12 @@ export class Develop {
     this.last.m.uniforms.inv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
     this.last.run(r, this.out);
   }
-  resize(w: number, h: number) {
+  resize(w: number, h: number, W = w, H = h) {
     this.w = w;
     this.h = h;
     this.main.setSize(w, h);
     this.out.setSize(w, h);
-    [5, 14].forEach((d, i) => (this.glow[i].a.setSize(Math.ceil(w / d), Math.ceil(h / d)), this.glow[i].b.setSize(Math.ceil(w / d), Math.ceil(h / d))));
+    [5, 14].forEach((d, i) => (this.glow[i].a.setSize(Math.ceil(W / d), Math.ceil(H / d)), this.glow[i].b.setSize(Math.ceil(W / d), Math.ceil(H / d))));
     this.last.m.uniforms.px.value.set(1 / w, 1 / h);
   }
 }
