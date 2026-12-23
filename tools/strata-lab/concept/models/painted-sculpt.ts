@@ -89,6 +89,8 @@ export interface Skin {
   rough?: Field;
   /** How wide the hollows are that count as shut in (m). */
   shut?: number;
+  /** Pieces that touch neither the ground nor the rest may stay (they lie on something drawn another way). */
+  loose?: boolean;
   /** Which way a place looks, if not straight out. */
   lean?: (p: V3, n: V3, thick: number) => V3;
 }
@@ -120,6 +122,26 @@ export function carve(m: Mesh, f: Field, lo: V3, hi: V3, most: number, S: Skin) 
     };
   // as fine as it may be: how many it takes goes with the square of how fine
   for (let t = 0, n = fill(); t < 5 && (n > most || (n < 0.8 * most && t < 3)); t++) (h *= Math.sqrt(n / (0.95 * most))), (n = fill());
+  if (!S.loose) {
+    // nothing floats: a chip that hangs on nothing is let go
+    const seen = new Uint8Array(v.length),
+      todo: number[] = [],
+      [a, b] = [(N[1] + 1) * (N[2] + 1), N[2] + 1],
+      low = Math.max(0, Math.ceil((0.12 - lo[1]) / h)),
+      take = (q: number) => v[q] < 0 && !seen[q] && ((seen[q] = 1), todo.push(q));
+    for (let i = 0; i <= N[0]; i++) for (let j = 0; j <= Math.min(N[1], low); j++) for (let k = 0; k <= N[2]; k++) take(at(i, j, k));
+    while (todo.length) {
+      const q = todo.pop()!,
+        [i, j, k] = [Math.floor(q / a), Math.floor(q / b) % (N[1] + 1), q % b];
+      if (i) take(q - a);
+      if (i < N[0]) take(q + a);
+      if (j) take(q - b);
+      if (j < N[1]) take(q + b);
+      if (k) take(q - 1);
+      if (k < N[2]) take(q + 1);
+    }
+    for (let q = 0; q < v.length; q++) if (v[q] < 0 && !seen[q]) v[q] = 0.01 * h;
+  }
   const g = S.rough ?? f,
     slope = (p: V3, e: number, d: number): V3 => norm([f([p[0] + e, p[1], p[2]]) - d, f([p[0], p[1] + e, p[2]]) - d, f([p[0], p[1], p[2] + e]) - d]),
     made = new Map<number, { p: V3; n: V3; thick: number; open: number }>(),
