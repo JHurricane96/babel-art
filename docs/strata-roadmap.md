@@ -68,7 +68,9 @@ what moves, like watercolour and a little surreal, and chose: what runs is pulle
 
 **Since 2026-12-23: [twelve countries](strata-countries.md)** in place of 65 biomes, each with a shape of land, a ground, a light and living things
 of its own (dunes, red rock towers, rice terraces, fire land...), after the owner found the page nothing but grass and trees and its biomes hard to
-tell apart. Built, on the test page, waiting for the owner's word. Next: something always going on, then a big moment for each country.
+tell apart. In `main` (#34, "This looks much better"). On the test page since: all twelve in every day's walk, in an order that makes sense (nothing hot near
+the ice), wide borders, bushes that stay in sight, oases, clear ice and northern lights. **Loading is too slow** (the owner): the speed session's first task, by
+shipping the coming days' worlds with the page and showing the first picture before all the land is there. Next: something always going on, then a big moment for each country.
 
 **Now: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page. The owner said yes to
 stage 1 (2026-12-22). It is up, and so is half of stage 2: the page now walks the day's way without a loading stop. The artist has

@@ -89,8 +89,11 @@ once, before anything is shown: changed on the way, every tree would change at o
 animals (`herds.ts`), its houses, with who works there and what they keep (`sites.ts`: `folk`, `flocks`), and what is in its air (`motes.ts`). To add one thing to one country is a line in one of them. `walk.mjs book` puts a whole day on one sheet; `herds`, `sites`, `streams`
 (walks to the next stream, over its bridge and on) and `storm` show those. `&without=herds,works,climes,floors,motes` leaves some out, and `build.mjs --test` makes a page with a switch for each.
 
-**The day's way** begins where 40 km of the world's journey (some 250 km) pass through the most kinds of country (`begin` in `survey.ts`; `&from=0` for its beginning, as it was). On 2026-12-23 that is 8 climates where
-it was 4.
+**The day's way** is 40 km of the world's journey (some 250 km), planned so that it passes through all twelve countries in an order that makes sense: `choose` in `regions.ts`, told in [`strata-countries.md`](../../../docs/strata-countries.md)
+(`&from=0` for the journey's beginning). To change what may lie where: `BESIDE`, `WARMTH`, `LIES` there; then `parts.ts` and `ways.ts` on three days.
+
+**What stands low in tall grass** was grown over as one came near, which looked like bushes vanishing: the grass is now kept lower round it (`lee` in `plants.ts`). `walk.mjs nearing` walks up to single bushes; `stays` watches that nothing in
+the picture leaves the lists of what is drawn, at 1x, 6x and 30x; `grass --at=4.3` tells whether one sees the grass itself come up.
 
 **What comes on to the page while it runs** must not wait for the page to run: nothing steps while a place is being made ready (a jump to another place once hung for that). `visit.mjs` jumps.
 

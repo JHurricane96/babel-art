@@ -217,3 +217,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Large bare slopes with no strokes in them**, a gold dome at 17.7 km of 2026-12-23, a beige wedge at 19.6 km of 2026-12-24: they read as sheets, not as sand or stone (tester, 2026-12-23).
 - **Far drifts of flowers** are strips of one colour; less so since 2026-12-23, when green was mixed into them (tester).
 - **Single tufts of leaves** hang a little off the crowns of mangroves and near bushes (tester, 2026-12-23).
+- **Grass still changes a little near our feet** as its blades come up: a second's walk changes 16% of the picture's patches by more than 8 of 255 in golden plains (4.3 km of 20261223, where the blades are 15% lighter than their ground
+  from some 20 m on), 9% in the poppies, 3% in the rice fields; 4% would not be seen (`walk.mjs grass --at=4.3,14.3,17.7`). The turning brown and pink of it is mended (2026-12-23).
