@@ -1,6 +1,7 @@
 // Herds on the walk: which animals live where, where along the way they stand, and what they do when we come. How each of them moves is herd.ts's, how they are drawn
 // beasts.ts's. Every few hundred metres of the way has a place for a herd, chosen before it can be seen: open ground beside the way, where one looks at it for a while in
 // coming nearer.
+import type * as THREE from "three";
 import { ZONE, BIOMES } from "../../../engine/strata/biomes";
 import { BEASTS } from "../concept/models/painted-beasts";
 import { hash2 } from "../vista/common";
@@ -77,11 +78,13 @@ export class Herds {
   bands = Array.from({ length: BANDS }, () => new Band());
   all: Stand[] = [];
   on = true;
-  private casts = new Map<string, Cast | Promise<unknown>>();
+  private casts = new Map<string, Cast | Promise<Cast>>();
+  /** Made, and not on the card yet: one picture a step, or all at once while the page loads (nothing steps then). */
+  private waiting: { cast: Cast; left: THREE.Texture[] }[] = [];
   private done = new Set<number>();
   private n = 0;
-  /** `get`: has the worker make a kind's poses; `ready`: puts them on the card when there is time for it. */
-  constructor(private g: Ground, private get: (kind: string) => Promise<Poses>, private ready: (c: Cast) => Promise<unknown> | unknown) {}
+  /** `get`: has the worker make a kind's poses; `upload`: puts a picture on the card. */
+  constructor(private g: Ground, private get: (kind: string) => Promise<Poses>, private upload: (t: THREE.Texture) => void) {}
   /** Whether an animal can stand there: dry, not steep, no tree. */
   free = (x: number, z: number) => {
     const { height, kind, crowns } = this.g;
@@ -98,19 +101,29 @@ export class Herds {
     if (!c)
       this.casts.set(
         kind,
-        this.get(kind).then(async (p) => {
-          const made = new Cast(p);
-          await this.ready(made);
-          this.casts.set(kind, made);
+        this.get(kind).then((p) => {
+          const cast = new Cast(p);
+          this.waiting.push({ cast, left: [...cast.tex] });
+          return cast;
         }),
       );
     return undefined;
   }
-  /** All that the kinds of these biomes need, to be waited for while the page loads. */
+  private load(all = false) {
+    while (this.waiting.length) {
+      const w = this.waiting[0],
+        t = w.left.shift();
+      if (t) this.upload(t);
+      if (!w.left.length) this.casts.set(w.cast.of.kind, w.cast), this.waiting.shift();
+      if (!all) return;
+    }
+  }
+  /** All that these biomes' herds need, to be waited for while the page loads. */
   async forBiomes(biomes: number[]) {
-    const kinds = new Set(biomes.flatMap(groupsOf).flatMap((g) => g.map((k) => k[0])));
+    const kinds = new Set(this.on ? biomes.flatMap(groupsOf).flatMap((g) => g.map((k) => k[0])) : []);
     if (!kinds.size) kinds.add("gazelle"); // (one there must be: its shaders are made before anything is shown)
     await Promise.all([...kinds].map((k) => (this.want(k), this.casts.get(k))));
+    this.load(true);
     return [...kinds];
   }
   /** One of a kind before the camera, so that what draws them is made ready while the page loads; without a kind, none any more. */
@@ -173,6 +186,7 @@ export class Herds {
       return;
     }
     const { now } = w;
+    this.load();
     // -- who comes
     const pick = (biome: number, r: number) => {
         const g = groupsOf(biome);

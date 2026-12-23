@@ -106,7 +106,7 @@ const wood = new Wood(light.casters),
   herds: Herds = new Herds(
     { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: (a, b, r) => wood.crowns(a, b, r) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
-    async (c) => { for (const t of c.tex) await (warmed ? chore(() => renderer.initTexture(t)) : renderer.initTexture(t)); },
+    (t) => renderer.initTexture(t),
   ),
   horizon = new Horizon(),
   gusts = new Gusts();
