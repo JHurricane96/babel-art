@@ -279,6 +279,7 @@ function dress() {
   light.hills();
   light.storm?.whole(renderer, time);
   dev?.set(moment.look, floor);
+  clouds(0, true);
   renderer.shadowMap.needsUpdate = true;
   if (named >= 0) label(-1, day());
 }
@@ -399,6 +400,21 @@ function reorigin(far = 1200) {
   shifted = true;
   note("origin");
   return true;
+}
+/** A sea of cloud at dawn, where we stand high over low land (air.ts): how high it lies and how much of it there is. It comes and goes over some ten seconds, and never comes up to us. */
+const sea = { on: !without("sea"), h: 0, k: 0 };
+function clouds(dt: number, atOnce = false) {
+  const up = cam.position.y - floor,
+    dawn = weather === "dawn" ? 1 : weather === "day" ? Math.min(1, Math.max(0, (8.6 - moment.hour) / 1.3)) : 0,
+    s = Math.min(1, Math.max(0, (up - 85) / 45)),
+    k = sea.on ? dawn * s * s * (3 - 2 * s) * (1 - moment.storm) : 0,
+    h = floor + 0.44 * up;
+  sea.k += (k - sea.k) * (atOnce ? 1 : 1 - Math.exp(-dt / 9));
+  if (sea.k < 0.004) sea.h = h;
+  else sea.h += (h - sea.h) * (atOnce ? 1 : 1 - Math.exp(-dt / 14));
+  const high = Math.min(130, 0.5 * up);
+  sea.h = Math.min(sea.h, cam.position.y - 28 - 0.5 * high);
+  dev?.sea(sea.h, sea.k, high, time);
 }
 const lowest = (x: number, z: number, az: number) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * 150, z + Math.cos(az) * k * 150)));
 
@@ -793,6 +809,7 @@ function advance(dt: number) {
   }
   if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt), works.step(walker(), origin);
   light.turn(dt / 3);
+  clouds(dt, frames < 3);
   stream();
   if (!reorigin()) {
     const c = chores.shift();
@@ -944,7 +961,9 @@ interface Sight {
   turns?: boolean;
   stream?: boolean;
   biome?: number;
-  storm?: boolean;
+  /** High over low land; and the weather it needs. */
+  over?: boolean;
+  sky?: string;
 }
 let listed: (() => Promise<void>) | undefined,
   sight: ((w: Sight) => Promise<void>) | undefined,
@@ -959,6 +978,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
       ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
       ["Light by country", () => clime.on, (on) => ((clime.on = on), light2())],
       ["Snow, dust, rain", () => motes.on, (on) => (motes.on = on)],
+      ["Sea of cloud", () => sea.on, (on) => ((sea.on = on), clouds(0, true))],
       ["Ground by country", () => OWN.floors.value > 0, (on) => ((OWN.floors.value = on ? 1 : 0), grass.again())],
     ];
   row.hidden = false;
@@ -979,13 +999,13 @@ if (typeof TRYING !== "undefined" && TRYING) {
       ["Small animals", [herd("Fox", "fox"), herd("Hares", "hare"), herd("Boar and piglets", "boar"), herd("Herons", "heron", true), herd("Flamingos", "flamingo", true)]],
       ["Built", [built("Village of stone houses", "hamlet:cottage"), built("Windmill", "hamlet:cottage", true), built("Water mill", "boats", true), built("Boats and jetty", "boats"), { label: "Bridge", stream: true }, built("Log cabins", "hamlet:log"), built("Town street", "hamlet:town"), built("Mud houses", "hamlet:mud"), built("Felt tents", "hamlet:ger"), built("Hide tents", "hamlet:hide"), built("Houses on stilts", "hamlet:stilt")]],
       ["By the way", [built("Ruin", "wayside:ruin"), built("Standing stones", "wayside:standing"), built("Shrine", "wayside:shrine"), built("Cairn", "wayside:cairn")]],
-      ["Wonders", [built("Floating rocks", "skystone"), { label: "Thunderstorm", storm: true }]],
+      ["Wonders", [built("Floating rocks", "skystone"), { label: "Sea of cloud", over: true, sky: "dawn" }, { label: "Thunderstorm", sky: "storm" }]],
     ],
     flat = SIGHTS.flatMap(([, l]) => l),
     last = new Map<Sight, number>(),
     WADERS: Record<string, Group> = { heron: [["heron", 1, 3]], flamingo: [["flamingo", 9, 26]] },
     wants = (w: Sight): Wanted => ({
-      kind: w.kind, turns: w.turns, stream: w.stream, bank: w.bank,
+      kind: w.kind, turns: w.turns, stream: w.stream, bank: w.bank, over: w.over,
       biomes: w.biome !== undefined ? [w.biome] : w.herd === "flamingo" ? BIOMES.flatMap((b, i) => (HOT.has(b.zone) ? [i] : [])) : w.herd && !w.bank ? herdsOf(w.herd).biomes : undefined,
     }),
     go1 = async (w: Sight) => {
@@ -1003,9 +1023,9 @@ if (typeof TRYING !== "undefined" && TRYING) {
         await go(places.length - 1);
         places.pop();
         here = Math.max(0, places.findIndex((p) => p.at > o.spot.at) - 1);
-        // (the storm only for the storm, and afterwards the weather as it was)
-        if (w.storm && weather !== "storm") (before = weather), (weather = "storm"), shown(), dress();
-        else if (!w.storm && before) (weather = before), (before = undefined), shown(), dress();
+        // (the storm only for the storm, dawn for the clouds, and afterwards the weather as it was)
+        if (w.sky && weather !== w.sky) (before ??= weather), (weather = w.sky), shown(), dress();
+        else if (!w.sky && before) (weather = before), (before = undefined), shown(), dress();
         // nothing in the way: a lane from us to it, clear of what grows
         const reach = o.built ? 0.9 * Math.hypot(o.built.way[15][0] - o.spot.x, o.built.way[15][1] - o.spot.z) + 14 : w.bank ? 34 : group ? 44 : 0,
           lane = Array.from({ length: Math.floor(reach / 5) }, (_, k): [number, number, number] => [o.spot.x + Math.sin(o.spot.az) * (k + 1) * 5, o.spot.z + Math.cos(o.spot.az) * (k + 1) * 5, 3 + 0.22 * (k + 1) * 5]);
@@ -1310,6 +1330,7 @@ function tune(o: { over?: number; samples?: number }) {
   herds,
   works,
   clime,
+  sea,
   walker,
   about,
   parts: { light, land, grass, grids, sky, cam, dev: () => dev },
