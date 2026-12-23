@@ -669,7 +669,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     body = st.body ?? 0.86,
     hem = st.hem ?? 0.25,
     // near by, what a willow has for its strands, and how much curtain there is to share it
-    hung = detail === 2 && st.veil && !small ? (budget - wood.tris) * 0.72 : 0,
+    hung = detail === 2 && st.veil && !small && !leafy ? (budget - wood.tris) * 0.72 : 0,
     veils = ms.reduce((s, m) => s + m.hang * (m.rx + m.rz), 0);
   for (const m of ms) {
     const k0 = h1(m.id) * TAU,
@@ -729,46 +729,68 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
       continue;
     }
     if (hung && m.hang > 0.3 * m.rz) {
-      // a curtain near by: a cap of leaves, and from it strands, dark ones behind and leafy ones before them
-      const cap = put(along(m.c, m.up, m.top * 0.9), 0, m.up, -0.05),
-        a0 = ring(7, 0.5, 0, 0.98, -0.08),
-        b0 = ring(7, 0.8, 0.5, 0.9, -0.16);
+      // a curtain near by: a dark core, and strands over it from the top of the dome, out along it and down; dark ones behind them
+      const cap = put(along(m.c, m.up, m.top * 0.5), 0, m.up, -0.26),
+        a0 = ring(7, 0.42, 0, 0.66, -0.28),
+        b0 = ring(7, 0.68, 0.5, 0.76, -0.32);
       for (let k = 0; k < 7; k++) fol.tri(cap, a0[k], a0[(k + 1) % 7]), fol.tri(a0[k], b0[k], a0[(k + 1) % 7]), fol.tri(a0[(k + 1) % 7], b0[k], b0[(k + 1) % 7]);
       const bare = { ...m, hang: 0 },
         each = (hung * m.hang * (m.rx + m.rz)) / veils,
-        n = Math.max(6, Math.floor(each / 15)),
+        n = Math.max(8, Math.floor(each / 17.5)),
         thin = fine(m.c[1] - m.hang * 0.6);
-      for (let i = 0; i < n * 1.35; i++) {
+      for (let i = 0; i < n * 1.6; i++) {
         const back = i >= n,
           e = (q: number) => h1(m.id * 0.013 + i * 3.71 + q * 1.93),
           a = (i * 0.381966 + 0.04 * e(1)) * TAU + k0,
-          t = back ? 0.45 + 0.3 * e(2) : 0.5 + 0.5 * Math.sqrt(e(2)),
+          // where it leaves the dome's top, and where it falls from: some reach the rim, some hang short of it
+          t0 = back ? 0.45 : 0.04 + 0.62 * e(9),
+          t = back ? 0.4 + 0.45 * e(2) : Math.max(t0 + 0.12, 0.5 + 0.5 * Math.sqrt(e(2))),
           go = flat(sub(surface(bare, a, 1), surface(bare, a, 0.6)), UP),
           side = cross(UP, go),
           p0 = surface(bare, a, t),
           D = m.hang * (0.5 + 0.5 * t * t) * (0.72 + 0.5 * e(3)) * (1 + 0.3 * Math.sin(3 * a + m.id)),
-          // it sets out a little, and falls
-          at1 = (s: number): V3 => add(along(p0, go, 0.1 * m.rz * Math.sin(Math.min(1, s * 2.2) * 1.57) * (1.2 - t), side, 0.05 * D * Math.sin(s * 2.6 + e(4) * 6)), [0, -D * s, 0]),
-          w = (back ? 0.2 : 0.042) * (0.7 + 0.6 * e(5)) * (back ? 1 : thin) * Math.min(1.3, 0.5 + 0.15 * D),
+          over = back ? 0 : len(sub(p0, surface(bare, a, t0))) * 1.08,
+          turn = over / (over + D),
+          off = 0.03 * m.rz * (0.4 + e(8)),
+          // along the dome, then it sets out a little, and falls
+          at1 = (s: number): V3 => {
+            if (s < turn) return add(surface(bare, a, lerp(t0, t, s / turn)), mul(m.up, off));
+            const x = (s - turn) / (1 - turn);
+            return add(along(p0, go, 0.1 * m.rz * Math.sin(Math.min(1, x * 2.2) * 1.57) * (1.2 - t), side, 0.05 * D * Math.sin(x * 2.6 + e(4) * 6) * x, m.up, off * (1 - x)), [0, -D * x, 0]);
+          },
+          w = (back ? 0.1 : 0.042) * (0.7 + 0.6 * e(5)) * (back ? 1 : thin) * Math.min(1.3, 0.5 + 0.15 * D),
           tw = norm(along(side, go, 1.4 * (e(6) - 0.5))),
-          v0 = value(m, p0, t) + (back ? -0.24 : 0.24 * (e(7) - 0.45)),
-          v = (s: number, k: number, dv: number) => { const p = along(at1(s), tw, k * w); return fol.v(p, colour(m, v0 + dv), lit(norm(along(go, UP, 0.35, tw, 0.5 * k)), p), clamp(m.wind * (0.4 + 0.7 * s)), back ? 0.5 : open(p, t) * (0.8 + 0.2 * s)); };
-        const [q0, q1, q2, q3, q4] = [v(0, 0, -0.1), v(0.36, -1, -0.05), v(0.36, 1, 0.04), v(0.7, -0.8, 0), v(0.7, 0.8, 0.08)];
+          v0 = back ? value(m, p0, t) - 0.2 + 0.1 * (e(7) - 0.5) : 0.24 * (e(7) - 0.45),
+          // on the dome it lies flat and faces up; hanging, it faces out
+          lies = (s: number) => clamp(1 - (s - turn * 0.75) / 0.18) * (over ? 1 : 0),
+          light = (s: number, p: V3, k: number) => lit(norm(along(mul(go, lerp(1, 0.3, lies(s))), UP, lerp(0.35, 1, lies(s)), tw, 0.5 * k)), p),
+          tone1 = (s: number, p: V3) => (back ? v0 : value(m, p, s < turn ? lerp(t0, t, s / turn) : t) + v0),
+          v = (s: number, k: number, dv: number) => {
+            const p = along(at1(s), lies(s) > 0.5 ? side : tw, k * w);
+            return fol.v(p, colour(m, tone1(s, p) + dv), light(s, p, k), clamp(m.wind * (0.25 + 0.85 * s)), back ? 0.5 : open(p, t) * (0.8 + 0.2 * s));
+          },
+          // its points: two on the dome if it lies there for long
+          [s1, s2] = back || turn < 0.12 ? [0.36, 0.7] : [Math.min(0.5, turn * 0.6), clamp(turn + 0.25 * (1 - turn), 0.45, 0.8)],
+          [q0, q1, q2, q3, q4] = [v(0, 0, -0.1), v(s1, -1, -0.05), v(s1, 1, 0.04), v(s2, -0.8, 0), v(s2, 0.8, 0.08)];
         fol.tri(q0, q1, q2), fol.quad(q1, q3, q4, q2), fol.tri(q3, v(1, 0, 0.12), q4);
         if (back) continue;
-        // its leaves: narrow, by turns to either side, pointing down
-        const leaves = Math.max(5, Math.round(9 / Math.sqrt(thin)));
+        // its leaves: narrow, by turns to either side, pointing on along it
+        const leaves = Math.max(6, Math.round(10 / Math.sqrt(thin)));
         for (let j = 0; j < leaves; j++) {
           const s = (j + 0.3 + 0.5 * h1(i + j * 2.7)) / leaves,
             k = j % 2 ? 1 : -1,
             L = 0.44 * (0.75 + 0.5 * h1(i * 1.3 + j)) * Math.sqrt(thin),
             b = at1(s * 0.96),
-            d = norm(add(add(mul(tw, k * (0.34 + 0.3 * h1(j + i * 5.1))), mul(go, 0.5 * (h1(j * 3.3 + i) - 0.4))), [0, -1, 0])),
-            x = norm(cross(d, go)),
+            on = norm(sub(at1(Math.min(1, s * 0.96 + 0.05)), b)),
+            flatly = lies(s),
+            d = norm(add(add(mul(flatly > 0.5 ? side : tw, k * (0.34 + 0.3 * h1(j + i * 5.1)) * (1 + 0.6 * flatly)), mul(go, 0.5 * (h1(j * 3.3 + i) - 0.4) * (1 - flatly))), on)),
+            x = norm(cross(d, flatly > 0.5 ? m.up : go)),
             dv = 0.12 * k + 0.16 * (h1(j * 7.1 + i) - 0.5) + 0.08 * s,
-            nn = lit(norm(along(go, UP, 0.5, tw, 0.6 * k)), b),
+            nn = light(s, b, 0.8 * k),
+            tone0 = tone1(s, b) + dv,
+            half = L * (0.085 + 0.05 * flatly),
             o = open(b, t);
-          fol.tri(fol.v(along(b, x, L * 0.085), colour(m, v0 + dv - 0.08), nn, clamp(m.wind * (0.4 + 0.7 * s)), o * 0.85), fol.v(along(b, d, L), colour(m, v0 + dv + 0.1), nn, clamp(m.wind * (0.5 + 0.8 * s)), o), fol.v(along(b, x, -L * 0.085), colour(m, v0 + dv - 0.08), nn, clamp(m.wind * (0.4 + 0.7 * s)), o * 0.85));
+          fol.tri(fol.v(along(b, x, half), colour(m, tone0 - 0.08), nn, clamp(m.wind * (0.25 + 0.85 * s)), o * 0.85), fol.v(along(b, d, L), colour(m, tone0 + 0.1), nn, clamp(m.wind * (0.35 + 0.95 * s)), o), fol.v(along(b, x, -half), colour(m, tone0 - 0.08), nn, clamp(m.wind * (0.25 + 0.85 * s)), o * 0.85));
         }
       }
       continue;

@@ -84,7 +84,8 @@ trees (`TREE_KINDS`): all 22 are there. `season` ("autumn", or 0 to 1) turns tho
   It takes 0.2 to 0.5 s to make here, so make it off the main thread and keep it for a handful. The palms, the banana, the
   tree fern and the shrubs have no close version of their own: they come out as they do near.
 - **Near by, strokes are finer low down** (`fine` in `draw`), where they are walked past, and broader out of reach. Spruce
-  and fir (`needles`) are dark twigs with narrow strokes over them, and a willow's curtains (`veil`) are strands with leaves.
+  and fir (`needles`) are dark twigs with narrow strokes over them, and a willow's curtains (`veil`) are strands with leaves that
+  start at the top of the crown, so that it is closed when seen from above.
 - **Near by, a mass is parted into sprigs** (`Style.sprig`, how big), each two ragged layers of leaves on a twig of its
   own. Left whole, a mass is a flat slab from below, which is where a walker sees it from. Long upright masses
   (larch, poplar) stay whole (`sprig: 0`): parted, they look like torn paper. A broadleaf's sprigs are only small dark
