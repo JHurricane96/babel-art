@@ -18,6 +18,7 @@ import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, OWN, terrain } from "./ground";
+import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
 import type { Shown, Wanted } from "./show";
@@ -114,9 +115,11 @@ const scene = new THREE.Scene(),
   sky = skyMesh();
 /** Left out, to see the page without it: &without=herds,climes. */
 const without = (what: string) => (Q.get("without") ?? "").split(",").includes(what);
-const wood = new Wood(light.casters),
+/** On a small screen what stands far off is drawn as pictures of itself (cards.ts). */
+const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures(renderer, of) : undefined),
+  wood = new Wood(light.casters, false, false, pictures(TREES)),
   /** Shrubs and rocks. */
-  low = new Wood(undefined, true, !lite),
+  low = new Wood(undefined, true, !lite, pictures(LOW)),
   life = new Life(),
   herds: Herds = new Herds(
     { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
@@ -141,6 +144,8 @@ let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
+// (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
+if (lite) land.tell.px = Number(Q.get("px")) || 2;
 scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.map((b) => b.mesh), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
@@ -203,6 +208,7 @@ function resize() {
   cam.fov = w >= h ? 45 : 58;
   cam.updateProjectionMatrix();
   fine = Number(Q.get("fine")) || Math.max(0.27, Math.min(1, Math.min(h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)) / 1303.7));
+  LINES.value = Math.min(1, FINE / w) * h / (2 * Math.tan((cam.fov * deg) / 2));
   wood.setFine(fine);
   low.setFine(fine);
   grass.setFine(fine);
@@ -682,6 +688,7 @@ async function go(i: number) {
     herds.warm(cast);
     ready(works.warm(true));
     motes.warm(true);
+    for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
     for (const [m] of hid) m.visible = true;
@@ -1357,7 +1364,10 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; laid?: number; clear?: number }) {
+function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number }) {
+  if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
+  land.tell.px = o.px ?? land.tell.px;
+  CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
   if (o.clear !== undefined) clear = !!o.clear;
   laid = o.laid ?? laid;
   over = o.over ?? over;
@@ -1370,6 +1380,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
 /** For checks, from outside: step it, look at it, time it. */
 (window as any).painted = {
   tune,
+  fine: () => fine,
   /** Do all that a frame needs but draw no picture (to time the processor's part, where there is no card). */
   quiet: (on: boolean) => ((dev!.quiet = on), (style!.draw = on ? () => "" : Styler.prototype.draw)),
   ready: () => !!dev && $("loading").hidden,

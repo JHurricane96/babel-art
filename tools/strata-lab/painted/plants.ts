@@ -8,6 +8,7 @@ import { flowing, EYE } from "../concept/stage/flow";
 import { blade } from "../concept/stage/leaves";
 import { VN3 } from "../concept/stage/wind";
 import { Pass, lit } from "./air";
+import { Cards, type Pictures, type Slot } from "./cards";
 import { HEADED, LAND, READ, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
 import { GUSTS, NEARBY } from "./gusts";
@@ -45,7 +46,11 @@ function fading<M extends THREE.Material>(m: M): M {
 type Reach = [number, number, number] & { forced?: number };
 const REACH: Reach = [72, 260, 1700],
   /** And what stands low. */
-  LOW_REACH: Reach = [26, 80, 270];
+  LOW_REACH: Reach = [26, 80, 270],
+  /** And that where far ones are pictures (cards.ts), on a small screen: a bush of a metre is 7 points high at 42 m there. (The near ones as far as on a wall: nearer by, a creeper's leaves were seen to be fewer and larger.) */
+  LOW_FLAT: Reach = [26, 42, 270],
+  /** How far (m) low things throw sharp shadows then: by their middle version, all of them. (By the plainest, a round lump, a thorn bush laid a dark patch on the grass.) */
+  LOW_CASTS = 60;
 /** A version goes over into the next between these parts of its reach. */
 const OVER = [0.92, 1.08];
 const SEEDS = 6;
@@ -108,6 +113,9 @@ interface Kind {
   meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; change: THREE.Vector3; count: number; list: number[]; /** What it will draw when all is chosen. */ next: number[]; cast?: Cast }[];
   /** Its far version once more, for the woods' far shadows (Light.follow): all the trees of its shape, whichever version they are seen in. */
   shade?: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number };
+  /** Its picture, where far ones are drawn as such; and what throws its shadow then. */
+  card?: Slot;
+  caster?: Cast;
 }
 /** Leaves that have let go of the trees near us: each comes down from its own tree, rocking, goes off with the wind, lies a while, and is another.
  * On the card, from the moment alone. (Conifers and palms shed none.) */
@@ -208,11 +216,30 @@ export class Wood {
     private low = false,
     /** The middle version serves to the end, and the far one is not drawn: that of a shrub or a stone is plainer and stouter, and one saw it go over. */
     private whole = false,
+    /** For a small screen: far ones are drawn as flat pictures. */
+    pics?: Pictures,
   ) {
+    if (pics) (this.cards = new Cards(pics, fading)), this.group.add(this.cards.mesh);
     this.reach = [...(low ? LOW_REACH : REACH)] as Reach;
     if (whole) this.reach[1] = this.reach[2];
     this.seeds = low ? LOW_SEEDS : SEEDS;
     if (!low) this.group.add((this.leaves = new Leaves()).mesh);
+  }
+  private cards?: Cards;
+  /** The kinds whose far ones are drawn as pictures now. (For a check, too: `walk.mjs blanks`.) */
+  asPictures = new Set<Kind>();
+  /** Draw far ones as pictures, if there are any. (To compare: not.) */
+  private flat = true;
+  flatly(on: boolean) {
+    this.flat = on;
+    if (!on) this.cards?.tell(0, () => {}), this.asPictures.clear();
+    this.measure();
+  }
+  get flatMesh() {
+    return this.cards?.mesh;
+  }
+  private get flats() {
+    return this.flat ? this.cards : undefined;
   }
   private further = 1;
   /** Draw the finer versions so many times as far as a small machine can (1), where there is a card for it. */
@@ -228,17 +255,18 @@ export class Wood {
   private measure() {
     // (What stands low keeps its distances whatever the picture's size: its far versions are too plain to come nearer, and it costs little. Trees' near ones go by that
     // size, which is most of what they cost; the plain far ones only some of the way, for they are told by their outline.)
-    const base = this.low ? LOW_REACH : REACH;
+    const base = this.low ? (this.flats ? LOW_FLAT : LOW_REACH) : REACH;
     this.reach[0] = base[0] * this.further * (this.low ? 1 : this.fine ** 0.5);
     this.reach[1] = this.whole ? base[2] : base[1] * this.further * (this.low ? 1 : this.fine ** 0.45);
     for (const k of this.kinds.values()) k.meshes.forEach((m, lod) => m && (m.band.set(...this.bandOf(lod)), this.becomes(m, lod)));
+    this.cards?.band.set(...this.bandOf(2));
     this.was.x = 1e9;
     this.job = undefined;
   }
   /** From where to where it becomes the next version: once the one before is gone, and done before the next begins to come in. (Below 0: that one has only the great movements of the wind.) */
   private becomes(m: { change: THREE.Vector3 }, lod: number) {
     const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]];
-    m.change.set(Math.max(a * OVER[1], b * 0.27), lod === 2 || (this.whole && lod) ? 0 : b * OVER[0], !lod ? 1 : this.low ? 0.89 : -1);
+    m.change.set(Math.max(a * OVER[1], b * 0.27), lod === 2 || ((this.whole || (this.low && this.flats)) && lod) ? 0 : b * OVER[0], !lod ? 1 : this.low ? 0.89 : -1);
   }
   /** From where to where (m) a version comes in, and goes out. */
   private bandOf(lod: number): [number, number, number, number] {
@@ -278,6 +306,20 @@ export class Wood {
     this.becomes(own, lod);
     k.meshes[lod] = own;
     this.group.add(mesh);
+    // (a tree becomes its far version before it is a picture, so that is what the picture shows; a low thing's far version is too plain for that)
+    this.cards?.band.set(...this.bandOf(2));
+    if (this.cards && this.low && lod === 1) {
+      const h = new THREE.InstancedBufferGeometry(),
+        c = new THREE.Mesh(h, NONE),
+        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
+      for (const n of ["position", "normal", "color", "more", "to", "toNor", "toCol"]) if (g.getAttribute(n)) h.setAttribute(n, g.getAttribute(n));
+      h.setIndex(g.index);
+      h.instanceCount = 0;
+      thinning(as.customDepthMaterial!);
+      const own: Cast = (k.caster = { mesh: c, g: h, count: 0, list: [], next: [] });
+      Object.assign(c, { frustumCulled: false, castShadow: true, customDepthMaterial: as.customDepthMaterial, onBeforeRender: () => void (h.instanceCount = 0), onBeforeShadow: () => void (h.instanceCount = own.list.length) });
+      this.group.add(c);
+    }
     if (lod < 2) {
       const h = new THREE.InstancedBufferGeometry();
       for (const n of ["position", "normal", "color", "more", "to", "toNor", "toCol"]) if (g.getAttribute(n)) h.setAttribute(n, g.getAttribute(n));
@@ -322,12 +364,21 @@ export class Wood {
           const at = l && l.list.length ? (l.g.getAttribute("stand") as THREE.InstancedBufferAttribute | undefined) : undefined;
           if (!at) continue;
           const A = at.array as Float32Array,
-            n = l!.list.length * 4;
+            // (one whose pictures have just been taken has a new list, and still shows the old one)
+            n = Math.min(l!.list.length * 4, A.length);
           for (let a = 0; a < n; a += 4) (A[a] -= dx), (A[a + 2] += dz);
           at.clearUpdateRanges();
           at.addUpdateRange(0, n);
           at.needsUpdate = true;
         }
+    for (const k of this.kinds.values()) {
+      const c = k.caster,
+        at = c?.list.length ? (c.g.getAttribute("stand") as THREE.InstancedBufferAttribute | undefined) : undefined;
+      if (!at) continue;
+      for (let a = 0; a < c!.list.length * 4; a += 4) ((at.array as Float32Array)[a] -= dx), ((at.array as Float32Array)[a + 2] += dz);
+      at.needsUpdate = true;
+    }
+    this.cards?.moved(dx, dz);
     this.leaves?.moved(dx, dz);
   }
   has = (kind: number) => this.kinds.has(kind * this.seeds);
@@ -464,6 +515,38 @@ export class Wood {
       x.needsUpdate = true;
     }
   }
+  /** Whether a kind has its pictures; if it has not, and is to be seen, they are taken. */
+  private pictured(k: Kind) {
+    const of = k.meshes[this.low ? 1 : 2];
+    if (!k.card && of && k.meshes[2].list.length) k.card = this.cards!.pics.take(of.g, { seen: () => k.meshes[2].list.length + k.meshes[2].next.length > 0, lost: () => void (k.card = undefined) });
+    return !!k.card;
+  }
+  /** And of all that are drawn as pictures. */
+  private tellFlat(c: Cards) {
+    const { T, told, ox, oz } = this,
+      of = [...this.kinds.entries()].filter(([, k]) => k.card && k.meshes[2]?.list.length);
+    c.tell(of.reduce((n, [, k]) => n + k.meshes[2].list.length, 0), (stand, card, how, turn, hue) => {
+      let o = 0;
+      for (const [id, k] of of) {
+        const s = k.card!,
+          still = isStill(Math.floor(id / this.seeds));
+        for (const q of k.meshes[2].list) {
+          const t = q * TOLD,
+            a = o * 4,
+            b = o * 3,
+            c2 = o * 2;
+          (stand[a] = T[q * 6] - ox), (stand[a + 1] = T[q * 6 + 1]), (stand[a + 2] = oz - T[q * 6 + 2]), (stand[a + 3] = told[t]);
+          (card[a] = s.u), (card[a + 1] = s.v), (card[a + 2] = s.wide), (card[a + 3] = s.low);
+          (how[b] = s.high), (how[b + 1] = told[t + 4]), (how[b + 2] = still ? 0 : 0.001 + told[t + 3]);
+          (turn[c2] = told[t + 1]), (turn[c2 + 1] = told[t + 2]);
+          (hue[b] = told[t + 5]), (hue[b + 1] = told[t + 6]), (hue[b + 2] = told[t + 7]);
+          o++;
+        }
+      }
+    });
+    this.asPictures = new Set(of.map(([, k]) => k));
+    for (const k of this.asPictures) (k.meshes[2].g.instanceCount = 0), (k.meshes[2].mesh.visible = false);
+  }
   /** The way to the sun (Light.dir). */
   sun = new THREE.Vector3(0, 1, 0);
   /** The highest top in a tile. */
@@ -529,7 +612,12 @@ export class Wood {
       sx = sun.x / flat,
       sz = -sun.z / flat,
       about = reach[1] * 1.25 + 70;
-    for (const k of this.kinds.values()) for (const m of k.meshes) if (m) (m.next = []), m.cast && (m.cast.next = []);
+    const flats = this.flats,
+      plain = !!flats && this.low;
+    for (const k of this.kinds.values()) {
+      for (const m of k.meshes) if (m) (m.next = []), m.cast && (m.cast.next = []);
+      if (k.caster) k.caster.next = [];
+    }
     let n = 0;
     for (const [key, list] of this.tiles) {
       const tx = Math.floor(key / 4096 + 1e-9),
@@ -558,6 +646,7 @@ export class Wood {
           dz = ez - fz * SHARP.ahead,
           foot = flat * (T[q * 6 + 1] - cam.y + 3) - sun.y * (dx * sx + dz * sz),
           casts = by && Math.abs(dx * sz - dz * sx) < SHARP.half && foot < SHARP.half && foot + flat * told[q * TOLD] > -SHARP.half;
+        if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
           if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;
@@ -565,7 +654,7 @@ export class Wood {
           if (!m) continue;
           if (seen) m.next.push(q), drawn[lod]++;
           // (its shadow goes over from one version to the next as it does itself, seen or not: a shadow that changes at once shows)
-          if (casts) m.cast?.next.push(q);
+          if (casts && !plain) m.cast?.next.push(q);
         }
       }
       if ((n += list.length + 4) > 160) (n = 0), yield;
@@ -579,11 +668,16 @@ export class Wood {
         if (!m) continue;
         any += m.next.length + m.list.length;
         (m.list = m.next), (m.next = []);
-        this.tell(m, true);
+        // (pictures are told all together, below, and only then are the shapes gone that they stand for. Taking them is work for a frame: one kind in each)
+        const had = !!k.card;
+        if (!(flats && m === k.meshes[2] && this.pictured(k))) this.tell(m, true);
+        else if (!had) any += 200;
         if (m.cast) (any += m.cast.next.length), (m.cast.list = m.cast.next), (m.cast.next = []), this.tell(m.cast, false);
       }
+      if (k.caster) (any += k.caster.next.length + k.caster.list.length), (k.caster.list = k.caster.next), (k.caster.next = []), this.tell(k.caster, false);
       if ((n += any) > 160) (n = 0), yield;
     }
+    if (flats) flats.pics.done(), this.tellFlat(flats);
     this.drawn = drawn;
   }
 }
