@@ -104,6 +104,8 @@ people come (stage 3).
 - **Trees and forests.** Many trees near by, painted well and fast, is unproven; the films have few. Stage 1 meets it first.
 - **The mini PC** is still an estimate until something runs on one. The first weak machine it met was the owner's phone (2026-12-22: "stutters"), so what never
   reached the picture is no longer drawn (8.3M triangles a frame down to 3.7M at a phone's size), and the page has a speed test that tells us what a machine finds slow.
-  On 2026-12-23 the owner's laptop (RTX 3060) held 30 frames a second. New drawing is tried on a test page, on that laptop and the phone, before it goes to the preview; the phone is still too slow.
+  On 2026-12-23 the owner's laptop (RTX 3060) held 30 frames a second. New drawing is tried on a test page, on that laptop and the phone, before it goes to the preview; the phone is still too slow (6 to 15 a second), and
+  neither halving its picture's points nor leaving out trees, grass or the storm helps it: something fixed costs it about 80 ms a frame. The preview has all of this since that day. Open, and paused by the owner
+  for the render machine: that, and the storm, which they find awkward on the laptop and worse on the phone.
 - **Loading.** Making the land and the models takes many seconds; it has to happen out of sight and be saved.
 - **Sameness.** A handful of recipes wears out in a week. Hence the concept session, and recipes that vary with the place.

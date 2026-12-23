@@ -72,7 +72,8 @@ turned from sprites to 3D models ([models](../tools/strata-lab/concept/models/RE
 (the owner: "plants and rocks seem fine"), flowers, reeds and dead wood are on the page. Ten grazing animals walk, run, graze and look
 up; the owner has passed bison, gazelle, wildebeest and zebra ("look fine"), and pronghorn, red deer, caribou, ibex and camel wait on
 the owner's eye. Herds that put them on the page are being made. Concept art has a session of its own since 2026-12-22
-([its brief](../tools/strata-lab/concept/HANDOVER.md)). Sprite work is parked,
+([its brief](../tools/strata-lab/concept/HANDOVER.md)). The [render machine](../tools/render-machine/README.md)
+has one too since 2026-12-23: a card that is there when it is wanted is what testing waits for. Sprite work is parked,
 and most of the engine items below go away with the sprites; the ones about the land and the camera carry over.
 
 ## Before that: finishing the landscape
