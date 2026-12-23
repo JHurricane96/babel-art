@@ -245,7 +245,7 @@ export const twigs =
       fol.tri(foot, end, v(along(q, sd, -w / 2), mix(cb, ca, 0.4), norm(add(fn, mul(sd, -0.45))), out));
     };
     for (const l of few) {
-      if (detail > 1 && T.stems) {
+      if (detail > 1 && (T.stems || (T.six && T.core))) {
         // its inside near by: big leaves in deep shade, one over the other, for what is seen between the twigs
         const n = 32,
           k = T.core ?? 0.5;
@@ -261,7 +261,7 @@ export const twigs =
             [ca, ce] = [0.33 * Math.cos(turn), 0.33 * Math.sin(turn)],
             p = at0(k * 0.86, -ca, -ce),
             e = at0(k * (1.02 + 0.14 * (i % 3)), ca, ce),
-            x = 0.03 + 0.13 * (0.5 + 0.5 * d[1]) + 0.05 * l.shade + 0.05 * (i % 3);
+            x = (T.six ? 0.14 : 0.03) + 0.13 * (0.5 + 0.5 * d[1]) + 0.05 * l.shade + 0.05 * (i % 3);
           leaf(p, e, l.r * k * 0.72, norm(cross(d, norm(sub(e, p)))), face(p, d), [ramp(cols, x), ramp(cols, x + 0.05), ramp(cols, x + 0.1)], 0.12);
         }
         continue;
