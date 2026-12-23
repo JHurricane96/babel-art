@@ -18,7 +18,7 @@ import { vnoise } from "../../../vista/common";
 
 const n01 = (x: number, z: number, k: number) => vnoise(x + 4000, z + 4000, k), SECS = 20;
 // ---- Its way through the wood, and the ground: shoals and islets, deeper where it goes.
-const PATH = way([[34, -38], [15, -28.5], [3, -21.5], [-8, -16.8], [-20, -14.5], [-36, -14]], 1, 2.5), offPath = (() => { const l = Array.from({ length: 90 }, (_, i) => PATH.at(-18 + i * 0.75)); return (x: number, z: number) => l.reduce((m, [a, b]) => Math.min(m, Math.hypot(a - x, b - z)), 99); })();
+const PATH = way([[34, -38], [15, -28.5], [3, -21.5], [-8, -16.8], [-20, -14.5], [-36, -14]], 1, 2.5), offPath = (() => { const l = Array.from({ length: 90 }, (_, i) => PATH.at(-18 + i * 0.75)); return (x: number, z: number) => { let m = 99 * 99; for (const q of l) { const a = q[0] - x, b = q[1] - z, d = a * a + b * b; if (d < m) m = d; } return Math.sqrt(m); }; })();
 const ISLE: V3 = [-9.0, 0.34, -4.6];
 const y = (x: number, z: number): number => {
   const shoal = (n01(x / 9, z / 13, 1) * 0.65 + n01(x / 3.4, z / 4.6, 2) * 0.35 - 0.6) * 1.7, isle = 0.95 * Math.exp(-(((x - ISLE[0]) / 3.1) ** 2 + ((z - ISLE[2]) / 2.0) ** 2)), near = 0.75 * smooth(9, 15.5, z) * smooth(-9, -2, x) + 0.9 * Math.exp(-(((x - 8.4) / 3.4) ** 2 + ((z - 5) / 2.6) ** 2));
