@@ -310,6 +310,22 @@ export const BIOMES: BiomeDef[] = [
   b(Z.RAINFOREST, "Mangroves", { ground: "soil", earth: "#4a3a2a", leaf: "#2a4a2a", broad: 0.04, reeds: 0.3 , tufts: 0.05, tall: 1 , trees: "mangrove 5", bushes: "fern 1" }),
   b(Z.RAINFOREST, "Swamp forest", { ground: "moss", leaf: "#2f4a28", giants: 0.015, broad: 0.03, reeds: 0.6, logs: 0.006 , tufts: 0.3, tall: 3 , trees: "fig 1, fan palm 2, kapok 1", bushes: "fern 2" }),
   b(Z.RAINFOREST, "Jungle among limestone towers", { leaf: "#2a6a2a", hoodoos: 1, hoodooCap: 0, broad: 0.04, giants: 0.01, ivy: 1 , tufts: 0.3, tall: 3 , trees: "fig 2, kapok 1, palm 1, banana 1", bushes: "fern 2" }),
+  // The painted page's regions (tools/strata-lab/painted/regions.ts puts them on the map; no rule here does)
+  b(Z.DESERT, "Sand dunes", { ground: "sand", earth: "#c98f5c", tufts: 0, tall: 1 }),
+  b(Z.DESERT, "Red rock towers", { ground: "sand", earth: "#c65a30", leaf: "#7f8050", shrubs: 0.012, broad: 0.0012, tufts: 0.05, tall: 1, trees: "juniper 1", bushes: "sage 2, rosette 1" }),
+  b(Z.DESERT, "Mirror flats", { ground: "sand", earth: "#f3ece4", tufts: 0, tall: 1 }),
+  b(Z.SAVANNA, "Golden plains", { grass: "#c1954a", leaf: "#6f7f38", broad: 0.006, shrubs: 0.004, tufts: 0.97, tall: 8, trees: "acacia 5, baobab 1" }),
+  b(Z.RAINFOREST, "Jungle towers", { grass: "#4f9c36", leaf: "#2a6c2c", broad: 0.015, giants: 0.003, shrubs: 0.08, flowers: 0.02, bloom: "#e04a3a", tufts: 0.6, tall: 4, trees: "palm 3, banana 2, tree fern 2, fig 0.6", bushes: "fern 2" }),
+  b(Z.MONSOON, "Rice terraces", { grass: "#8fca3e", leaf: "#3f7a30", broad: 0.004, tufts: 0.95, tall: 4, trees: "palm 3, banana 1", bushes: "" }),
+  b(Z.STEPPE, "Fire land", { ground: "sand", earth: "#564a4c", grass: "#5a5a3a", leaf: "#4a5a34", tufts: 0, tall: 1 }),
+  b(Z.ICE, "Blue ice", { ground: "snow", tufts: 0, tall: 1 }),
+  b(Z.MEDITERRANEAN, "Poppy hills", { grass: "#c4573c", leaf: "#3f6a34", bloom: "#e0302a", flowers: 0.1, broad: 0.0022, tufts: 0.95, tall: 4, trees: "cypress 3, stone pine 1", bushes: "" }),
+  b(Z.MEDITERRANEAN, "Lavender hills", { grass: "#8b76bc", leaf: "#3f6a34", bloom: "#8a5fd8", flowers: 0.1, broad: 0.0022, tufts: 0.95, tall: 4, trees: "cypress 2, olive 1", bushes: "" }),
+  b(Z.MEDITERRANEAN, "Mustard hills", { grass: "#e2c24a", leaf: "#4a7a34", bloom: "#f4d23a", flowers: 0.1, broad: 0.0022, tufts: 0.95, tall: 4, trees: "oak 1, poplar 1", bushes: "" }),
+  b(Z.MEDITERRANEAN, "Green hills", { grass: "#7c9c4a", leaf: "#4a7a34", bloom: "#f4f0e2", flowers: 0.08, broad: 0.004, tufts: 0.95, tall: 4, trees: "oak 2, cypress 2, poplar 1", bushes: "" }),
+  b(Z.OCEANIC, "Giant forest", { ground: "moss", grass: "#4c8c36", leaf: "#2f5c36", giants: 0.02, pines: 0.02, shrubs: 0.1, logs: 0.008, tufts: 0.35, tall: 3, trees: "pine 2, redwood 3", bushes: "fern 4" }),
+  b(Z.CONTINENTAL, "Red maple lakes", { grass: "#b98a30", leaf: "#c23d1c", broad: 0.05, shrubs: 0.03, tufts: 0.5, tall: 3, trees: "maple 6, birch 1, spruce 0.7", bushes: "bush 1, fern 1" }),
+  b(Z.ALPINE, "High peaks", { ground: "snow", pines: 0.01, tufts: 0, tall: 1, trees: "fir 1, spruce 1", bushes: "" }),
 ];
 
 /** A colour that stands for a biome on maps: its ground, its trees, or its grass. */

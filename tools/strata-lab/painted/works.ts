@@ -152,7 +152,7 @@ export class Works {
   }
   step(w: { now: number; x: number; z: number; along: number; long: number; at: (s: number) => [number, number] }, origin: { x: number; z: number }) {
     if (!this.on) return;
-    if (!this.next) this.next = w.along + 240 + 300 * hash2(Math.floor(w.x), 1, 827);
+    if (!this.next) this.next = w.along + 160 + 200 * hash2(Math.floor(w.x), 1, 827);
     if (!this.busy && w.long > 400 && this.next < w.along + 1700 && this.next + 80 < w.long) {
       const s = this.next,
         my = this.trip,
@@ -162,7 +162,7 @@ export class Works {
         if (my !== this.trip) return;
         this.busy = false;
         // (no room there: a little further on)
-        this.next = s + (got ? 520 + 700 * hash2(seed, 2, 827) : 130);
+        this.next = s + (got ? 260 + 420 * hash2(seed, 2, 827) : 90);
       });
     }
     // streams that the way goes over: a bridge, while they are still some way off (or at once where we have been put by one)

@@ -146,6 +146,10 @@ export const KIND = {
   PATH: 9,
   SHORE: 10,
   SAND: 11,
+  /** Only on the painted page (../painted/regions.ts). */
+  LAVA: 12,
+  /** Water as still as glass. */
+  STILL: 13,
 } as const;
 export const KIND_COUNT = 12;
 

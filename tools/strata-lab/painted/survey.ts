@@ -4,6 +4,7 @@
 import { KIND } from "../vista/common";
 import { ZONE, BIOMES } from "../../../engine/strata/biomes";
 import { G, biomeAt, ground, groundKind } from "../vista/land";
+import { regionOf } from "./regions";
 
 export const RAYS = 36,
   /** Rays in a view: 70 degrees. */
@@ -115,6 +116,20 @@ export function begin(point: (s: number) => [number, number], total: number, day
     dear = (k: number) => (BIOMES[k].zone === ZONE.ICE ? 0.4 : BIOMES[k].name === "Salt pan" ? 0.6 : 1);
   let best = 0,
     most = -1;
+  // (land in regions, each unlike the next: as many kinds as can be, each for a good while, none twice if it can be helped)
+  const parts = b.map((k) => (k === 255 ? -1 : regionOf(k)));
+  if (parts.some((r) => r >= 0)) {
+    for (let i = 0; i + w <= parts.length; i++) {
+      const long = new Map<number, number>();
+      let turns = 0;
+      for (let k = i; k < i + w; k++) if (parts[k] >= 0) long.set(parts[k], (long.get(parts[k]) ?? 0) + step), (turns += k > i && parts[k] !== parts[k - 1] ? 1 : 0);
+      let v = 0;
+      for (const m of long.values()) v += Math.min(1, m / 2400) - Math.max(0, m - 6500) / 9000;
+      v -= 0.12 * Math.max(0, turns + 1 - long.size);
+      if (v > most + 1e-6) (most = v), (best = i);
+    }
+    return best * step;
+  }
   for (let i = 0; i + w <= b.length; i++) {
     const n = new Map<number, number>(),
       z = new Map<number, number>();
@@ -134,7 +149,9 @@ export function begin(point: (s: number) => [number, number], total: number, day
 /** The best view from the way itself, `s` metres along it, whatever it is like there. */
 export function spot(point: (s: number) => [number, number], s: number): Spot {
   const [x, z] = point(s),
-    best = round(x, z).reduce((a, b) => (score(b.v) > score(a.v) ? b : a));
+    // (toward what stands up some way off: a tower, a cone, a dune's crest)
+    worth = (v: View) => score(v) + 1.6 * Math.min(1, Math.max(0, v.sky - 1.5) / 5) - 0.25 * Math.max(0, v.sky - 13),
+    best = round(x, z).reduce((a, b) => (worth(b.v) > worth(a.v) ? b : a));
   return { at: s, x, z, az: best.az, staged: false, biome: biomeAt(x, z), score: score(best.v) };
 }
 /** The best places along a walk (`point` gives where it is `s` metres along), each at least `apart` metres from the next. */

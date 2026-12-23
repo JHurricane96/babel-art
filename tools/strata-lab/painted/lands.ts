@@ -99,6 +99,17 @@ const COVER: Record<string, Rule[]> = {
   "Swamp forest": [LOTUS(0.7), LILIES(0.9)],
   "Lowland rainforest": [LILIES(0.6)],
   "Jungle among limestone towers": [LOTUS(0.6), LILIES(0.6)],
+  // the regions (regions.ts)
+  "Red rock towers": [SPINIFEX(0.3)],
+  "Golden plains": [TUSSOCK(0.35)],
+  "Jungle towers": [LOTUS(0.7), LILIES(0.8)],
+  "Rice terraces": [],
+  "Poppy hills": [drift("poppy", 0.9, [0.55, 0.9], [8, 16], 0.8)],
+  "Lavender hills": [drift("bluebell", 0.9, [0.5, 0.75], [9, 16], 0.8)],
+  "Mustard hills": [],
+  "Green hills": [POPPIES(0.3)],
+  "Giant forest": [MOSS(0.5), BRACKEN(0.7)],
+  "Red maple lakes": [LILIES(0.8), BRACKEN(0.25)],
 };
 const RULES: Record<string, Rule[]> = {
   "Ice sheet": [t("serac", 210, 0.5, [3, 9], { n: [4, 12], spread: 16, steep: 0.8, snow: true })],
@@ -137,18 +148,28 @@ const RULES: Record<string, Rule[]> = {
   "Cloud forest": [l("heliconia", 10, 0.35, [1.6, 2.8], { patch: [26, 0.25], n: [1, 3], spread: 3 })],
   "Jungle among limestone towers": [t("kapok", 110, 0.45, [26, 33], { steep: 0.7 }), l("heliconia", 8, 0.55, [1.6, 3.4], { patch: [22, 0.36], n: [1, 3], spread: 3 })],
 };
+Object.assign(RULES, {
+  "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
+  "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8])],
+  "Jungle towers": [t("kapok", 130, 0.5, [26, 34], { steep: 0.6 }), t("bamboo", 10, 0.55, [6, 12], { patch: [60, 0.2], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
+  "Rice terraces": [t("bamboo", 9, 0.7, [7, 12], { patch: [42, 0.14], steep: 1 })],
+  "Blue ice": [t("serac", 120, 0.6, [2, 7], { n: [3, 10], spread: 16, steep: 0.5, snow: true })],
+  "High peaks": [t("snow-spruce", 26, 0.5, [13, 24], { patch: [110, 0.34], steep: 0.6, snow: true }), t("snow-fir", 30, 0.45, [13, 22], { patch: [110, 0.34], steep: 0.6, snow: true }), t("serac", 260, 0.3, [3, 8], { n: [3, 8], spread: 14, steep: 0.8, snow: true })],
+} satisfies Record<string, Rule[]>);
 const byBiome = BIOMES.map((b) => [...(RULES[b.name] ?? []), ...(COVER[b.name] ?? [])]);
 for (const k of [...Object.keys(RULES), ...Object.keys(COVER)]) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
 /** Trees that have turned are numbered 50 on from their kind. */
 export const AUTUMN = 50;
 /** Where they turn, and how much of the wood has: whole stands of it, not one here and one there. */
-const TURNED: Record<string, number> = { "Oak and maple woods": 0.8, "Birch and aspen groves": 0.85, "River bottomland": 0.4, "Prairie": 0.7, "Larch ridge": 0.95, "Birch and alder valley": 0.55, "Riverside poplars": 0.75, "Oak and beech woods": 0.22, "Treeline": 0.5, "Pine and lichen woodland": 0.5, "Bog": 0.6, "Bracken and bluebell glades": 0.3 },
+const TURNED: Record<string, number> = { "Red maple lakes": 1.2, "Oak and maple woods": 0.8, "Birch and aspen groves": 0.85, "River bottomland": 0.4, "Prairie": 0.7, "Larch ridge": 0.95, "Birch and alder valley": 0.55, "Riverside poplars": 0.75, "Oak and beech woods": 0.22, "Treeline": 0.5, "Pine and lichen woodland": 0.5, "Bog": 0.6, "Bracken and bluebell glades": 0.3 },
   TURNS = new Set(TREE_KINDS.flatMap((t, i) => (t.turns ? [i] : [])));
 /** A tree of the world's that is another kind where it stands: the map has bamboo and mangroves, drawn till now as what came nearest. */
 export function native(biome: number, kind: number, x: number, z: number): { kind: number; h?: [number, number] } {
   const n = BIOMES[biome]?.name;
   if (n === "Bamboo thickets" && hash2(Math.floor(x), Math.floor(z), 341) < 0.85) return { kind: kindOf("bamboo"), h: [6, 12] };
   if (n === "Mangroves") return { kind: kindOf("mangrove"), h: [4, 9] };
+  if (n === "Giant forest") return { kind, h: TREE_KINDS[kind]?.name === "tree-fern" ? [4, 8] : [44, 72] };
+  if (n === "Golden plains") return { kind, h: TREE_KINDS[kind]?.name === "baobab" ? [14, 22] : [8, 14] };
   if (TURNS.has(kind) && 0.75 * vnoise(x / 95, z / 95, 347) + 0.25 * vnoise(x / 21, z / 21, 349) > 0.74 - 0.5 * (TURNED[n] ?? -1)) return { kind: kind + AUTUMN };
   return { kind };
 }

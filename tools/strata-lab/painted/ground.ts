@@ -7,7 +7,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { ROCKS } from "../../../engine/strata/world2d";
 import { GRIDS, type GridSpec, KIND } from "../vista/common";
 import { AIR, GUST } from "../concept/stage/wind";
-import { floorOf } from "./floors";
+import { floorOf, ownOf } from "./floors";
 import { GUSTS, NEARBY } from "./gusts";
 import type { Horizon } from "./horizon";
 import { STEPS, WADE } from "./wade";
@@ -47,18 +47,24 @@ vec4 landN(vec2 p) { return within(g0, p) ? texture(n0, ((p - g0.xy) / g0.z + 0.
 /** (And beside them, in 7, the rocks' colours: one picture for both, for the land's shader has none to spare, limits.mjs.) */
 vec4 biome(int b, int what) { return texelFetch(biomes, ivec2(what, b), 0); }`;
 
+/** Columns of the table: 0 to 6 a biome's, 7 the rocks', 8 and 9 what is a region's own (floors.ts). */
+const COLS = 10;
 function tables() {
-  const d = new Float32Array(8 * 256 * 4);
+  const d = new Float32Array(COLS * 256 * 4);
   BIOMES.forEach((b, i) => {
     const earth = b.ground === "snow" ? "#e4ecf4" : b.earth;
-    [b.grass, b.leaf, earth].forEach((c, j) => d.set([...lin(c).toArray(), 1], (i * 8 + j) * 4));
-    d.set([Math.min(1, b.tall / 14), b.tufts, b.flowers, b.ground === "grass" || b.ground === "moss" ? 1 : b.ground === "soil" ? 0.5 : 0], (i * 8 + 3) * 4);
+    [b.grass, b.leaf, earth].forEach((c, j) => d.set([...lin(c).toArray(), 1], (i * COLS + j) * 4));
+    d.set([Math.min(1, b.tall / 14), b.tufts, b.flowers, b.ground === "grass" || b.ground === "moss" ? 1 : b.ground === "soil" ? 0.5 : 0], (i * COLS + 3) * 4);
     // (its patches: colour and share of each; then how large they are, and how much grass grows in them)
     const [p, q] = floorOf(i);
-    d.set([...lin(p[0]).toArray(), p[1]], (i * 8 + 4) * 4), d.set([...lin(q[0]).toArray(), q[1]], (i * 8 + 5) * 4), d.set([p[2], q[2], p[3], q[3]], (i * 8 + 6) * 4);
+    d.set([...lin(p[0]).toArray(), p[1]], (i * COLS + 4) * 4), d.set([...lin(q[0]).toArray(), q[1]], (i * COLS + 5) * 4), d.set([p[2], q[2], p[3], q[3]], (i * COLS + 6) * 4);
   });
-  ROCKS.forEach((r, i) => d.set([...lin(r.color).toArray(), 1], (i * 8 + 7) * 4));
-  const t = new THREE.DataTexture(d, 8, 256, THREE.RGBAFormat, THREE.FloatType);
+  ROCKS.forEach((r, i) => d.set([...lin(r.color).toArray(), 1], (i * COLS + 7) * 4));
+  BIOMES.forEach((_, i) => {
+    const o = ownOf(i);
+    d.set([...lin(o.stone ?? "#808080").toArray(), o.stone ? (o.share ?? 1) : 0], (i * COLS + 8) * 4), d.set([o.bare ?? 0, o.pure ?? 0, o.ripples ?? 0, o.plates ?? 0], (i * COLS + 9) * 4);
+  });
+  const t = new THREE.DataTexture(d, COLS, 256, THREE.RGBAFormat, THREE.FloatType);
   t.needsUpdate = true;
   return t;
 }
@@ -278,6 +284,13 @@ export class Grids {
       r = Math.floor((z - g.z0) / g.cell);
     return c < 0 || r < 0 || c >= g.n || r >= g.n ? 255 : kinds[(r * g.n + c) * 2 + 1];
   }
+  /** Whether there is only a film of water there, that one walks through (regions.ts). */
+  film(x: number, z: number) {
+    const { spec: g, kinds } = this.now[0],
+      c = Math.floor((x - g.x0) / g.cell),
+      r = Math.floor((z - g.z0) / g.cell);
+    return c >= 0 && r >= 0 && c < g.n && r < g.n && kinds[(r * g.n + c) * 2] === KIND.STILL;
+  }
   /** The surface's height (m) at a world place. */
   height(x: number, z: number) {
     for (let gi = 0; gi < 3; gi++) {
@@ -334,7 +347,7 @@ vec3 kindColour(int k, int b, vec3 stone, vec3 g, vec3 l, float woods, out float
   if (k == ${K.ROCK}) return stone;
   if (k == ${K.SCREE}) return mix(scree, stone, 0.5);
   if (k == ${K.SNOW}) return snow;
-  if (k == ${K.RIVER} || k == ${K.LAKE}) { wet = 1.0; return e * 0.6; }
+  if (k == ${K.RIVER} || k == ${K.LAKE} || k == ${K.STILL}) { wet = 1.0; return e * 0.6; }
   if (k == ${K.PATH}) return wayC;
   if (k == ${K.SHORE}) return mix(shore, e, 0.5);
   return e;
@@ -383,6 +396,11 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
 }
 /** Whether there is rock or scree in the cells round a place (or beside them: the borders wander by a cell). */
 bool stonyAt(vec2 p) { bool fine = within(g0, p); vec4 g = fine ? g0 : within(g1, p) ? g1 : g2; ivec2 i = ivec2(floor((p - g.xy) / g.z)); for (int k = 0; k < 9; k++) { ivec2 o = clamp(i + ivec2(k % 3, k / 3) * (fine ? 2 : 1) - (fine ? 1 : 0), ivec2(0), ivec2(int(g.w) - 1)); int t = int((fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).r * 255.0 + 0.5); if (t == ${K.ROCK} || t == ${K.SCREE}) return true; } return false; }
+/** What is a region's own (floors.ts, Own): its stone and how much of it, and its habits; and how much lava there is (its cells' corners mixed). */
+float glass = 0.0;
+void ownAt(vec2 p, out vec4 st, out vec4 how, out float hot) { st = how = vec4(0.0); hot = glass = 0.0; bool fine = within(g0, p); vec4 g = fine ? g0 : within(g1, p) ? g1 : g2; vec2 f = (p - g.xy) / g.z; ivec2 i = ivec2(floor(f)), top = ivec2(int(g.w) - 1); vec2 u = f - vec2(i); float got = 0.0;
+  for (int k = 0; k < 4; k++) { ivec2 o = clamp(i + ivec2(k & 1, k >> 1), ivec2(0), top); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).rg * 255.0 + 0.5; float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y); if (int(t.x) == ${K.LAVA}) hot += w; if (int(t.x) == ${K.STILL}) glass += w; if (int(t.y) != 255) { st += w * biome(int(t.y), 8); how += w * biome(int(t.y), 9); got += w; } }
+  if (got > 0.0) { st /= got; how /= got; } }
 /** Which rock lies here. The world knows it by squares of some 200 m: their borders are bent and frayed, and one goes over into the next. */
 vec3 stoneAt(vec2 p) {
   ivec2 n = textureSize(rocks, 0); vec2 w = p + world.xy, f = vec2(w.x, world.z - w.y) / world.z * vec2(n) - 0.5;
@@ -424,6 +442,8 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin)
     f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL = mix( dotNL, dotNL * 0.85 + 0.15, grassy );"));
     f = swap(f, "#define LAMBERT", `#define LAMBERT\nfloat grassy = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
+      /** Lava: a crust that drifts and breaks, white-hot where it is open. */
+vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(vec3(w / 9.0, 203.0))) - 0.5); float t = windT * 0.05, a = vn3(vec3(q / 5.5 + vec2(t, 0.4 * t), 205.0 + t)), b = vn3(vec3(q / 1.7 + vec2(1.6 * t, 0.0), 207.0 + 2.0 * t)); float open = 1.0 - smoothstep(0.02, 0.24, abs(a - 0.5) + 0.22 * (b - 0.35)); return mix(vec3(0.42, 0.05, 0.008), vec3(3.6, 1.15, 0.16), open * open) * (0.75 + 0.5 * b); }
       vec2 ripples(vec2 q, float t) { return vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.2, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5)); }
       // rings on still water, where something small has touched it (after the stage's)
       float h21(vec2 p) { p = mod(p, 1021.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -434,9 +454,9 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       "#include <color_fragment>",
       `${water ? "float depth = bedAt(vP2).y; if (depth <= 0.0) discard; " : ""}float d = distance(vAt, cameraPosition), grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0;
       // rock in beds, uneven, wherever it is steep; the beds bend a little and stand out by turns
-      float steep = length(nh), fy = 1.2 * fwidth(vAt.y) / 5.2, close = 1.0 - smoothstep(150.0, 900.0, d), edge = 0.0, bf = 0.5; vec3 beds = vec3(0.3);
+      vec4 oSt, oHow; float hot; ownAt(vP2, oSt, oHow, hot); float steep = length(nh) - oHow.x, fy = 1.2 * fwidth(vAt.y) / 5.2, close = 1.0 - smoothstep(150.0, 900.0, d), edge = 0.0, bf = 0.5; vec3 beds = vec3(0.3);
       // (all that only where rock shows)
-      if (steep > 0.42 || stonyAt(vP2)) { vec3 stone = stoneAt(vP2); float yy = vAt.y + 0.05 * wp.x - 0.04 * wp.y + 9.0 * (vn3(vec3(wp / 300.0, 13.0)) - 0.5); yy += 2.2 * sin(yy / 6.3) + 1.5 * (vn3(vec3(wp / 17.0, vAt.y / 15.0)) - 0.5);
+      if (steep > 0.42 || stonyAt(vP2)) { vec3 stone = mix(stoneAt(vP2), oSt.rgb, oSt.a); float yy = vAt.y + 0.05 * wp.x - 0.04 * wp.y + 9.0 * (vn3(vec3(wp / 300.0, 13.0)) - 0.5); yy += 2.2 * sin(yy / 6.3) + 1.5 * (vn3(vec3(wp / 17.0, vAt.y / 15.0)) - 0.5);
       // (near by a bed's edge is broken, crumbles, and comes and goes along its length)
       float r1 = 0.0, r2 = 0.0, r3 = 0.0; if (close > 0.0) { r1 = vn3(vec3(wp / 5.0, vAt.y / 4.0)) - 0.5; r2 = vn3(vec3(wp / 1.6 + 9.0, vAt.y / 1.3)) - 0.5; r3 = vn3(vec3(wp / 0.55 + 3.0, vAt.y / 0.5)) - 0.5; yy += close * (3.4 * r1 + 1.5 * r2 + 0.45 * r3); }
       float bed = yy / 5.2, bi = floor(bed); bf = fract(bed); float bt = mix(vn3(vec3(bi * 3.7, 5.0, 0.5)), vn3(vec3((bi + 1.0) * 3.7, 5.0, 0.5)), smoothstep(0.86, 1.0, bf)); edge = smoothstep(0.78, 0.96, bf) * (1.0 - smoothstep(0.93, 1.0, bf)) * smoothstep(0.3, 0.7, vn3(vec3(wp / 14.0, bi * 1.7)));
@@ -445,15 +465,21 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
       }
       vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
       // the grass changes in long drifts: straw, green, rust
-      vec3 drift = c; if (grass > 0.0) { drift = drifts(c, wp); drift = mix(drift, headed(drift), seeding(wp)); } // (as it looks from far off, where no blade is drawn)
+      vec3 drift = c; if (grass > 0.0) { drift = drifts(c, wp); drift = mix(drift, headed(drift), seeding(wp)); drift = mix(drift, c, oHow.y); } // (as it looks from far off, where no blade is drawn)
       c = mix(c, drift, grass); grassy = grass * (1.0 - wetness);
       float g1a = vn3(vec3(wp / 60.0, 3.0)), fine1 = 1.0 - smoothstep(40.0, 260.0, d); c *= 0.86 + 0.28 * g1a + fine1 * (0.26 * (vn3(vec3(wp * 0.8, 7.0)) - 0.5) + 0.2 * (vn3(vec3(wp * 3.1, 9.0)) - 0.5));
       // laid over by a gust, grass shows its pale side
       if (grass > 0.0 && d < 6000.0) c *= 1.0 + 0.5 * grass * (gustsAt(vec2(vP2.x, -vP2.y)).x - 0.45 * gust) * (1.0 - smoothstep(2500.0, 6000.0, d));
+      // salt dries into plates as wide as a table, with a rim pushed up between them
+      if (oHow.w > 0.01 && d < 260.0) { vec2 q = wp / 2.7 + 0.5 * (vec2(vn3(vec3(wp / 4.0, 221.0)), vn3(vec3(wp / 4.0, 223.0))) - 0.5), n = floor(q); float a1 = 9.0, a2 = 9.0; for (int k = 0; k < 9; k++) { vec2 o = n + vec2(float(k % 3) - 1.0, float(k / 3) - 1.0); float e = length(o + 0.5 + 0.38 * sin(6.2832 * vec2(h21(o), h21(o + 17.0))) - q); if (e < a1) { a2 = a1; a1 = e; } else a2 = min(a2, e); }
+        float rim = 1.0 - smoothstep(0.03, 0.2, a2 - a1); c = mix(c, c * mix(0.86, 1.22, rim), oHow.w * (1.0 - smoothstep(90.0, 260.0, d))); }
       diffuseColor.rgb = max(c, vec3(0.002)); landNormal = normalize(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y));
-      ${water ? "wetness = smoothstep(0.0, 0.22, depth + 0.1 * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= mix(0.62, 0.4, smoothstep(0.0, 0.5, depth));" : "if (vBed > 0.5) { wetness = 0.0; float wetBy = d < 1500.0 && wetBeside(vP2) ? smoothstep(-0.35, 0.0, bedAt(vP2).y) : 0.0; diffuseColor.rgb *= 1.0 - 0.38 * wetBy; }"}
+      ${water ? "wetness = smoothstep(0.0, mix(0.22, 0.05, glass), depth + (0.1 - 0.07 * glass) * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= mix(0.62, 0.4, smoothstep(0.0, 0.5, depth));" : "if (vBed > 0.5) { wetness = 0.0; float wetBy = d < 1500.0 && wetBeside(vP2) ? smoothstep(-0.35, 0.0, bedAt(vP2).y) : 0.0; diffuseColor.rgb *= 1.0 - 0.38 * wetBy; }"}
       // rock faces have relief: blocks and hollows, and each bed's top a ledge that catches the light
       float rocky = close * smoothstep(0.42, 0.62, steep) * (1.0 - wetness); if (rocky > 0.0) { vec3 q = vec3(wp / 8.5, vAt.y / 2.4), e = vec3(vn3(q + 31.0), vn3(q + 47.0), vn3(q.zxy + 13.0)) - 0.5, e2 = vec3(vn3(q * 3.1 + 5.0), vn3(q * 3.1 + 23.0), vn3(q.zxy * 3.1 + 37.0)) - 0.5; landNormal = normalize(landNormal + rocky * (0.42 * e + 0.34 * e2 + vec3(0.0, 0.5 * (smoothstep(0.0, 0.16, bf) - smoothstep(0.1, 0.5, bf)) - 0.16 * edge, 0.0))); }
+      // sand lies in ripples across the wind
+      if (oHow.z > 0.01 && d < 160.0) { float rw = dot(wp, vec2(0.82, 0.57)) + 1.1 * (vn3(vec3(wp / 3.1, 211.0)) - 0.5) + 2.6 * (vn3(vec3(wp / 11.0, 213.0)) - 0.5); landNormal = normalize(landNormal + oHow.z * (1.0 - smoothstep(50.0, 160.0, d)) * 0.34 * cos(rw * 5.2) * vec3(0.82, 0.0, -0.57)); }
+      if (hot > 0.3) wetness = 0.0;
       if (fine1 > 0.0) landNormal = normalize(landNormal + fine1 * 0.25 * vec3(vn3(vec3(wp * 0.45, 1.0)) - 0.5, 0.0, vn3(vec3(wp * 0.45, 5.0)) - 0.5));`,
     );
     f = swap(f, "#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(mat3(viewMatrix) * landNormal); vec3 nonPerturbedNormal = normal;");
@@ -466,12 +492,13 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
         float f0 = fract(t / 3.4), f1 = fract(t / 3.4 + 0.5); vec2 rp = mix(ripples(q - vRun * (f0 - 0.5) * 3.4, t), ripples(q - vRun * (f1 - 0.5) * 3.4 + 23.7, t), abs(2.0 * f0 - 1.0));
         if (d < 70.0) rp += ringed(wp) * (1.0 - smoothstep(30.0, 70.0, d)) * (1.0 - smoothstep(0.1, 0.6, length(vRun)));` : "vec2 rp = ripples(q, t);"}
         // a gust roughens it as it crosses
-        rp *= 0.6 + 1.5 * gu;
+        rp *= (0.6 + 1.5 * gu) * (1.0 - 0.86 * glass);
         // (far off the ripples are too small to see one by one: long swells take over)
-        rp = mix(rp, 0.7 * vec2(vn3(vec3(q * vec2(0.02, 0.09), t * 0.05)) - 0.5, vn3(vec3(q * vec2(0.024, 0.08) + 9.0, t * 0.05)) - 0.5), smoothstep(25.0, 220.0, d));
-        vec3 n = normalize(vec3(rp.x * 0.16, 1.0, rp.y * 0.16)), r = reflect(v, n); r.y = abs(r.y); float fr = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);
+        rp = mix(rp, 0.7 * vec2(vn3(vec3(q * vec2(0.02, 0.09), t * 0.05)) - 0.5, vn3(vec3(q * vec2(0.024, 0.08) + 9.0, t * 0.05)) - 0.5), smoothstep(25.0, 220.0, d)) * (1.0 - 0.8 * glass);
+        vec3 n = normalize(vec3(rp.x * 0.16, 1.0, rp.y * 0.16)), r = reflect(v, n); r.y = abs(r.y); float fr = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0); fr = mix(fr, 0.5 + 0.5 * fr, glass);
         vec3 deep = diffuseColor.rgb * 0.35 * (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) + vec3(0.012, 0.03, 0.035), w = mix(deep, skyAt(r), fr);
         outgoingLight = mix(outgoingLight, w, ${water ? "wetness" : "smoothstep(0.35, 0.65, wetness)"}); }
+      if (hot > 0.02) outgoingLight = mix(outgoingLight, lavaAt(wp), smoothstep(0.3, 0.6, hot + 0.3 * (vn3(vec3(wp * 0.7, 215.0)) - 0.5)));
       #include <opaque_fragment>`,
     );
     sh.fragmentShader = f;

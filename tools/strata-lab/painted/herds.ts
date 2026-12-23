@@ -41,12 +41,17 @@ const HERONS: Group = [["heron", 1, 3]],
     dry: [[["gazelle", 8, 20]], [["camel", 4, 9]]],
     savanna: [[["wildebeest", 12, 26], ["zebra", 5, 10]], [["zebra", 7, 14]], [["gazelle", 10, 26]], [["wildebeest", 14, 30]], [["gazelle", 8, 14], ["zebra", 4, 8]], ELEPHANTS, GIRAFFES, GIRAFFES],
     gazelle: [[["gazelle", 8, 20]]],
+    paddy: [[["cow", 2, 4], ["cow-pied", 1, 2]], [["heron", 3, 7]], [["cow-pied", 2, 5]]],
+    ash: [[["ibex", 4, 9]], [["wolf", 3, 6]], [["ibex", 5, 11]]],
+    white: [[["camel", 5, 11]], [["gazelle", 6, 14]], [["horse-grey", 4, 9]]],
+    mustangs: [...HORSES, ...HORSES, [["ibex", 5, 12]]],
   },
   /** By biome, or by its climate; "": none. */
   WHO: Record<string, string> = {
     "Bog": "caribou", "Pine and lichen woodland": "caribou", "Fen and reedbed": "deer", "River meadow": "meadow", "Heath and moor": "meadow", "Limestone grassland": "meadow", "Bracken and bluebell glades": "meadow", "Sea cliffs and coastal grass": "ibex", "Prairie": "prairie", "Dense scrub": "ibex", "Bare limestone and herbs": "ibex", "Oleander gully": "ibex", "Steppe in flower": "sage",
     "Grass steppe": "bison", "Sagebrush": "sage", "Salt steppe": "gazelle", "Silt bluffs and ravines": "sage", "Riverside poplars": "bison", "Dune sea": "camel", "Rocky desert": "ibex", "Gravel plain": "dry", "Slickrock canyons": "ibex", "Badlands": "ibex", "Salt pan": "",
-    "Dry wash with acacias": "dry", "Oasis": "camel", "Gallery forest": "", "Ice sheet": "", "Frozen coast": "",
+    "Dry wash with acacias": "dry", "Oasis": "camel",
+    "Sand dunes": "camel", "Red rock towers": "mustangs", "Mirror flats": "white", "Golden plains": "savanna", "Jungle towers": "monsoon", "Rice terraces": "paddy", "Fire land": "ash", "Blue ice": "caribou", "Poppy hills": "meadow", "Lavender hills": "meadow", "Mustard hills": "meadow", "Green hills": "meadow", "Giant forest": "boreal", "Red maple lakes": "deer", "High peaks": "alpine", "Gallery forest": "", "Ice sheet": "", "Frozen coast": "",
   },
   ZONES: Partial<Record<number, string>> = { [ZONE.TUNDRA]: "caribou", [ZONE.BOREAL]: "boreal", [ZONE.ALPINE]: "alpine", [ZONE.OCEANIC]: "deer", [ZONE.CONTINENTAL]: "deer", [ZONE.MEDITERRANEAN]: "deer", [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle", [ZONE.ICE]: "" };
 export const groupsOf = (biome: number): Group[] => BY[WHO[BIOMES[biome]?.name ?? ""] ?? ZONES[BIOMES[biome]?.zone ?? -1] ?? ""] ?? [];
@@ -62,6 +67,10 @@ export interface Ground {
   height: (x: number, z: number) => number;
   /** The biome there (255: water, or too far off to say). */
   kind: (x: number, z: number) => number;
+  /** Whether there is only a film of water, that one walks through. */
+  film: (x: number, z: number) => boolean;
+  /** The country we are in. */
+  here: () => number;
   crowns: (x: number, z: number, r: number) => number;
   /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
   tread: (x: number, z: number) => number;
@@ -162,9 +171,10 @@ interface Stand {
   /** Drawn already dissolved at first, or there at once. */
   soft: boolean;
 }
-const EVERY = 230,
-  AHEAD = 430,
-  BANDS = 20;
+/** (One was met every four to ten minutes: four fifths of a walk had nothing alive or built in the picture, `walk.mjs dull`, and the owner saw "nothing here except grass and trees", 2026-12-23.) */
+const EVERY = 115,
+  AHEAD = 330,
+  BANDS = 28;
 export class Herds {
   bands = Array.from({ length: BANDS }, () => new Band());
   all: Stand[] = [];
@@ -179,7 +189,7 @@ export class Herds {
   /** Whether an animal can stand there: dry, not steep, no tree. */
   free = (x: number, z: number) => {
     const { height, kind, crowns } = this.g;
-    if (kind(x, z) === 255) return false;
+    if (kind(x, z) === 255 && !this.g.film(x, z)) return false;
     const h = height(x, z),
       sx = height(x + 2, z) - height(x - 2, z),
       sz = height(x, z + 2) - height(x, z - 2);
@@ -342,7 +352,7 @@ export class Herds {
       ready = (g: Group) => g.map((k) => this.want(k[0])).every(Boolean);
     if (!this.done.has(-1)) {
       // where we have been put: one in the picture before us, not too far off
-      const biome = this.g.kind(w.x, w.z),
+      const biome = this.g.film(w.x, w.z) ? this.g.here() : this.g.kind(w.x, w.z),
         g = this.wanted ?? pick(biome, hash2(Math.floor(w.x), Math.floor(w.z), 71));
       if (!g || ready(g)) {
         this.done.add(-1);
@@ -415,8 +425,8 @@ export class Herds {
           s0 = (i + 0.15 + 0.7 * R(0)) * EVERY;
         if (s0 > w.long - 30) break;
         const [px, pz] = w.at(s0),
-          biome = this.g.kind(px, pz),
-          g = R(1) < 0.72 ? pick(biome, R(2)) : undefined;
+          biome = this.g.film(px, pz) ? this.g.here() : this.g.kind(px, pz),
+          g = R(1) < 0.94 ? pick(biome, R(2)) : undefined;
         // (is there water beside the way? Then herons, whatever else there is)
         let bank: [number, number, number] | undefined;
         for (let k = 0; k < 26 && !bank; k++) {
@@ -448,7 +458,7 @@ export class Herds {
             [x1, z1] = w.at(s + 2),
             l = Math.hypot(x1 - x0, z1 - z0) || 1,
             // (mostly near enough to look at; beside the way, not on it)
-            off = (R(50 + k) < 0.5 ? -1 : 1) * (22 + 36 * R(90 + k) ** 1.2),
+            off = (R(50 + k) < 0.5 ? -1 : 1) * (16 + 34 * R(90 + k) ** 1.3),
             x = x0 + ((z1 - z0) / l) * off,
             z = z0 - ((x1 - x0) / l) * off,
             v = this.worth(x, z, 9, [w.at(Math.max(0, s - 110)), w.at(Math.max(0, s - 60)), w.at(Math.max(0, s - 25))]) * (1.2 - Math.abs(off) / 90);
@@ -461,7 +471,7 @@ export class Herds {
     // -- people, every half kilometre or so
     if (w.long > 200 && w.going > 0.3 && w.along > this.met && w.along + 190 < w.long && w.going < 14) {
       const n = Math.floor(this.met);
-      if (this.travellers(w, w.along + 150, n, true)) this.met = w.along + 330 + 500 * hash2(n, 9, 643);
+      if (this.travellers(w, w.along + 150, n, true)) this.met = w.along + 150 + 190 * hash2(n, 9, 643);
     }
     // -- what they do
     // who lives in what is built near by

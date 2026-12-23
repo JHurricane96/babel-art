@@ -1,4 +1,5 @@
 // Does the painted walk go on without a hitch? From outside, on one day's world:
+//   dull    how much of the walk has something alive or built in the picture, and the longest stretch without (nothing drawn; --km=8 --place=0 --least=0.03 of the picture's height)
 //   way     walks by arithmetic (nothing drawn): how high the camera stands, how it turns, whether the land is always there in time
 //   seams   draws the frame before and after each change-over (a grid laid anew, the origin moved) with nothing else moved: they must be the same
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
@@ -366,18 +367,66 @@ try {
     writeFileSync(opt("out", "storm.jpg"), Buffer.from(png.split(",")[1], "base64"));
     console.log("storm", since());
   }
+  if (what.includes("dull")) {
+    // how much of the walk has something going on in the picture: a living thing at least --least=0.03 of its height tall, and not behind a hill; something built; a stretch with neither is dull
+    const r = await page.evaluate(async ([pace, km, least]) => {
+      const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), o = { n: 0, alive: 0, built: 0, dull: 0, long: 0, longAt: 0, kinds: {}, lands: {} }, tall = { elephant: 3.2, giraffe: 5, camel: 2.2, bison: 1.9, bear: 1.4, caribou: 1.6, stag: 1.9, hind: 1.4, zebra: 1.5, wildebeest: 1.5, fox: 0.6, hare: 0.5, boar: 0.9, piglet: 0.4, wolf: 0.9, ibex: 1.2, heron: 1.2, flamingo: 1.4, sheep: 0.9, goat: 0.9, hen: 0.4 }, H = 2 * Math.tan(Math.PI / 8), W = Math.atan((H / 2) * (16 / 9));
+      P.walk(true, pace);
+      let w = P.where(), last = w.along, dull = 0, from = 0, time = P.walker().now;
+      const end = w.along + km * 1000;
+      while (w.along < end) {
+        // (nothing is drawn: the clock and the camera, which go on with each frame, are moved by hand)
+        P.set({ time: (time += 1 / 15) });
+        P.step(1 / 15);
+        while (P.busy()) { P.step(0); await rest(); }
+        P.pose(1 / 15);
+        w = P.where();
+        if (w.along - last < 10) continue;
+        const step = w.along - last; last = w.along; o.n++;
+        if (o.n % 8 === 0) await rest();
+        const G = P.parts.grids, y = P.parts.cam.position.y, seen = (x, z, h, need) => {
+          const dx = x - w.x, dz = z - w.z, d = Math.hypot(dx, dz), a = Math.atan2(Math.sin(Math.atan2(dx, dz) - w.yaw), Math.cos(Math.atan2(dx, dz) - w.yaw));
+          if (d < 3 || Math.abs(a) > W || h / (d * H) < need) return false;
+          const top = G.height(x, z) + h * 0.8;
+          for (let i = 1; i < 14; i++) if (G.height(w.x + (dx * i) / 14, w.z + (dz * i) / 14) > y + ((top - y) * i) / 14) return false;
+          return true;
+        };
+        let alive = false, built = false;
+        const t = P.walker().now;
+        for (const h of P.herds.all) { if (h.until !== undefined) continue; for (const an of h.herd.animals) { const p = an.at(t), k = h.kind.replace(/[-\d].*$/, ""); if (seen(p.x, p.z, (tall[k] ?? 1.75) * 1.3, least)) { alive = true; o.kinds[k] = (o.kinds[k] ?? 0) + 1; break; } } }
+        for (const { site: s } of P.works.all) if (seen(s.x, s.z, s.floats ? 60 : s.kind === "wayside" ? 3 : 6, least)) built = true;
+        if (o.n % 25 === 0) (o.said ??= []).push(`${(w.day / 1000).toFixed(1)} km ${P.herds.all.map((q) => `${q.herd.animals.length} ${q.kind}@${Math.round(Math.hypot(q.herd.home.x - w.x, q.herd.home.z - w.z))}`).join(", ")} | ${P.works.all.map((q) => `${q.site.kind}@${Math.round(Math.hypot(q.site.x - w.x, q.site.z - w.z))}`).join(", ")} | ${document.getElementById("loading").textContent}`);
+        if (alive) o.alive++; if (built) o.built++;
+        const name = document.getElementById("place").textContent.split(",")[0]; (o.lands[name] ??= [0, 0])[0]++; if (alive || built) o.lands[name][1]++;
+        if (alive || built) dull = 0; else { if (!dull) from = w.day; dull += step; o.dull++; if (dull > o.long) (o.long = dull), (o.longAt = from); }
+      }
+      return o;
+    }, [Number(opt("pace", 6)), Number(opt("km", 8)), Number(opt("least", 0.03))]);
+    const p = (k) => `${((100 * k) / r.n).toFixed(0)}%`;
+    console.log(`${opt("km", 8)} km: something alive in the picture ${p(r.alive)} of the time, something built ${p(r.built)}, neither ${p(r.dull)}; the longest without either ${Math.round(r.long)} m, ${(r.long / 1.35 / 60).toFixed(0)} minutes at 1x (from ${(r.longAt / 1000).toFixed(1)} km)`);
+    if (args.includes("--say")) for (const t of r.said ?? []) console.log("     " + t);
+    console.log(`     what lives: ${Object.entries(r.kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${p(n)}`).join(", ")}`);
+    console.log(`     by country: ${Object.entries(r.lands).map(([k, [n, m]]) => `${k} ${((100 * m) / n).toFixed(0)}% of ${(n / 100).toFixed(1)} km`).join(", ")}; ${since()}`);
+  }
   if (what.includes("book")) {
     const at0 = opt("at", "").split(",").filter(Boolean).map(Number), n = at0.length || Number(opt("n", 24)), cols = Number(opt("cols", 4)), png = await page.evaluate(async ([n, cols, weather, at0]) => {
       const P = painted, c = document.getElementById("view"), w = Math.round(c.width / 1), h = Math.round(c.height / 1), s = document.createElement("canvas"), g = s.getContext("2d"), long = P.long(), rest = () => new Promise((f) => setTimeout(f, 4));
       s.width = cols * w; s.height = Math.ceil(n / cols) * h;
-      if (weather) P.set({ weather });
+      const skies = weather.split(",");
+      if (weather) P.set({ weather: skies[0] });
       for (let i = 0; i < n; i++) {
-        const at = at0.length ? at0[i] * 1000 : Math.min(long - 50, (long * (i + 0.3)) / n), b = await P.stand(at);
-        for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
+        if (skies.length > 1) P.set({ weather: skies[i % skies.length] });
+        const at = at0.length ? at0[i] * 1000 : Math.min(long - 50, (long * (i + 0.3)) / n), t0 = performance.now(), b = await P.stand(at), t1 = performance.now();
+        let waits = 0;
+        for (; P.busy() && waits < 4000; waits++) P.step(0), await rest();
+        const t2 = performance.now();
         // (animals, people and houses come as the page runs)
         for (let k = 0; k < 160; k++) { P.step(1 / 30); if (k % 4 === 0 || P.busy()) await rest(); }
         P.set({ time: 20 + i });
+        const t3 = performance.now();
         for (let k = 0; k < 4; k++) P.draw(1 / 30);
+        const st = P.stats();
+        (window.took ??= []).push(`${(at / 1000).toFixed(1)} ${b.biome}: stood after ${((t1 - t0) / 1000).toFixed(1)} s, land ${((t2 - t1) / 1000).toFixed(1)} (${waits} waits), 160 steps ${((t3 - t2) / 1000).toFixed(1)}, 4 frames ${((performance.now() - t3) / 1000).toFixed(1)}; ${(st.tris / 1e6).toFixed(2)} M triangles, trees ${st.trees}, low ${st.low}; ${P.herds.all.map((q) => q.kind).join(" ")}; ${P.works.all.map((q) => q.site.kind).join(" ")}`);
         const x = (i % cols) * w, y = Math.floor(i / cols) * h;
         g.drawImage(c, x, y, w, h);
         g.font = `${Math.round(h / 15)}px sans-serif`; g.fillStyle = "rgba(0,0,0,0.55)";
@@ -386,6 +435,7 @@ try {
       return s.toDataURL("image/jpeg", 0.88);
     }, [n, cols, opt("weather", ""), at0]);
     writeFileSync(opt("out", "book.jpg"), Buffer.from(png.split(",")[1], "base64"));
+    for (const t of await page.evaluate(() => window.took)) console.log(t);
     console.log("book", since());
   }
   if (what.includes("show")) {

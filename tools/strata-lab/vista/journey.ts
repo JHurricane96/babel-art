@@ -272,7 +272,7 @@ export function planJourney(L: LandData): Journey {
  * of the land at full detail (steep ground costs, rivers are forded only where they must be, lakes
  * and the sea cannot be crossed), smoothed, a point every 16 m or so. Null if no way is found.
  */
-export function refine(j: Journey, x0: number, z0: number, to: number, /** What a step within sight of water costs, against one elsewhere (1: the same): under 1 the way seeks shores. */ shore = 1): [number, number][] | null {
+export function refine(j: Journey, x0: number, z0: number, to: number, /** What a step within sight of water costs, against one elsewhere (1: the same): under 1 the way seeks shores. */ shore = 1, /** Lakes may be waded, where nothing else is left. */ wade = false): [number, number][] | null {
   const [x1, z1] = pointAt(j.coarse, j.coarseAt, to),
     step = 32,
     // (a way that looks for water may go further round for it)
@@ -288,7 +288,7 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
       const k = jj * w + ii,
         hh = ground(bx0 + ii * step, bz0 + jj * step);
       H[k] = hh;
-      W[k] = G.level > hh ? (G.lake || G.sea ? 2 : 1) : 0;
+      W[k] = G.hot ? 3 : G.level > hh && !G.glass ? (G.lake || G.sea ? 2 : 1) : 0;
     }
   // (near: within some 100 m of enough water to be seen; not in a river's own flood)
   const near = new Uint8Array(shore < 1 ? w * h : 0);
@@ -315,7 +315,7 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
     s0 = node(x0, z0),
     s1 = node(x1, z1),
     path = astar(w, h, step, s0, s1, (k, q, len) => {
-      if (W[q] === 2) return Infinity;
+      if (W[q] >= 2) return wade ? len * (W[q] === 3 ? 900 : 90) : Infinity;
       const sl = Math.abs(H[q] - H[k]) / len;
       return len * (1 + 60 * sl * sl + (sl > 0.45 ? 40 : 0)) * (near.length && near[q] ? shore : 1) + (W[q] === 1 ? (shore < 1 ? 1100 : 500) : 0);
     });
