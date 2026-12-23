@@ -357,7 +357,7 @@ try {
         for (let k = 0; k < kinds.length; k++) {
           P.works.clear(); if (weather) P.set({ weather });
           const W = P.where(), a = P.eye.yaw, fx = Math.sin(a), fz = Math.cos(a), line = Array.from({ length: 31 }, (_, j) => [W.x + fx * off - fz * (j - 15) * 6, W.z + fz * off + fx * (j - 15) * 6]);
-          let w; for (let seed = 1; seed < 12 && !w; seed++) w = await P.works.add(line, 0, seed * 131 + i * 17 + k, P.walker().now, false, P.origin(), kinds[k]);
+          let w; for (let seed = 1; seed < 12 && !w; seed++) { let got; P.works.add(line, 0, seed * 131 + i * 17 + k, P.walker().now, false, P.origin(), kinds[k]).then((v) => (got = [v])); while (!got) P.step(0), await new Promise((f) => setTimeout(f, 4)); w = got[0]; } // (it goes on to the card as the page runs)
           if (kinds[k] === "skystone") P.eye.pitch = 0.16; else P.eye.pitch = -0.05;
           for (let q = 0; q < 4; q++) P.works.step({ ...P.walker(), long: 0 }, P.origin()), P.draw(1 / 30);
           g.drawImage(c, k * c.width, i * c.height);

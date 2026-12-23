@@ -881,6 +881,26 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
     shown();
     if (places.length) dress();
   };
+// What is new, each with a switch, on the test page: so that one sees what it adds, and says which to keep.
+declare const TRYING: boolean;
+if (typeof TRYING !== "undefined" && TRYING) {
+  const row = $("new"),
+    light2 = () => (clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
+    SWITCHES: [string, () => boolean, (on: boolean) => void][] = [
+      ["Animals and people", () => herds.on, (on) => (herds.on = on)],
+      ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
+      ["Light by country", () => clime.on, (on) => ((clime.on = on), light2())],
+      ["Ground by country", () => OWN.floors.value > 0, (on) => ((OWN.floors.value = on ? 1 : 0), grass.again())],
+    ];
+  row.hidden = false;
+  for (const [name, is, set] of SWITCHES) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.setAttribute("aria-pressed", String(is()));
+    b.onclick = () => (set(!is()), b.setAttribute("aria-pressed", String(is())));
+    row.append(b);
+  }
+}
 function shown() {
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-weather]"))) b.setAttribute("aria-pressed", String(b.dataset.weather === weather));
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-pace]"))) b.setAttribute("aria-pressed", String(Number(b.dataset.pace) === pace));
