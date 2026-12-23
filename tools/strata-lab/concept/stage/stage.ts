@@ -58,7 +58,10 @@ export interface Stage {
   water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Whitecaps, 0 to 1. */ caps?: number; /** More than 1: a finer mesh near the camera, for a sea to the horizon (2 to 3). */ grade?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number;
     /** It runs: metres a second along x and z, and how broken with foam it is at a place (0 to 1). */ river?: { v: [number, number]; white?: (x: number, z: number) => number };
     /** A pool or a lake is never quite still: how much the wind ruffles it (1: it follows the gusts), and how many rings spread on it (0 to 1). */ breeze?: number; rings?: number; /** Clear water that runs: how deep one sees into it (m; about where two thirds of the ground's light is lost), and how much of the net of light the sun throws on its ground shows (0 to 1). */ clear?: number; net?: number; /** Something heavy went into it: a swell runs out from there (up to 24; `hard`: 1 is a giant's foot). */ swells?: { at: [number, number]; t: number; hard: number }[] };
-  ground: { /** How much grass far off lightens where a gust lays it over (0; about 0.5). */ sheen?: number; y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
+  ground: { /** How much grass far off lightens where a gust lays it over (0; about 0.5). */ sheen?: number;
+    /** What is finer than the ground's mesh, in lines of shader: ripples in sand, cracks in ice. Each is given P (the place), D (metres from the camera), `vn` and `fbm`; `colour` changes c (linear), `bump` changes N (which way it
+     * faces, in the world), `glow` adds to e (light of its own). `decl`: functions of its own. */
+    paint?: { decl?: string; colour?: string; bump?: string; glow?: string; uniforms?: Record<string, { value: unknown }> }; y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
     /** Where the land needs a finer mesh (cliffs far off): from, to, metres from the camera, and the step. */
     fine?: [number, number, number];
     /** Made farther round on both sides than the camera sees at the start (radians), for one that turns. */
@@ -318,17 +321,23 @@ function barkMaterial() {
   };
   return m;
 }
+const painted = (f: string, p?: Stage["ground"]["paint"]) => {
+  if (p?.bump) f = swap(f, "#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n{ vec3 P = vP, N = normalize(vN); float D = distance(vP, eyeW); ${p.bump} normal = normalize(mat3(viewMatrix) * N); }`);
+  if (p?.glow) f = swap(f, "#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n{ vec3 P = vP, N = normalize(vN), e = vec3(0.0); float D = distance(vP, eyeW); ${p.glow} totalEmissiveRadiance += e; }`);
+  return f;
+};
 /** The ground, with grain finer than its vertices. */
-function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], sheen = 0) {
+function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], sheen = 0, paint?: Stage["ground"]["paint"]) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.eyeW = { value: new THREE.Vector3(...eye) };
     sh.vertexShader = "varying vec3 vP, vN;\n" + swap(sh.vertexShader, "#include <begin_vertex>", "#include <begin_vertex>\nvP = position; vN = normal;");
+    if (paint?.uniforms) Object.assign(sh.uniforms, paint.uniforms);
     if (beds) sh.uniforms.bedC = { value: beds.colours.map((c) => lin(c)) };
     sh.fragmentShader =
-      `varying vec3 vP, vN; uniform vec3 eyeW; ${sheen ? GUST : ""} ${beds ? `uniform vec3 bedC[${beds.colours.length}];` : ""}\n${NOISE}` +
+      `varying vec3 vP, vN; uniform vec3 eyeW; ${sheen ? GUST : ""} ${beds ? `uniform vec3 bedC[${beds.colours.length}];` : ""}\n${NOISE}\n${paint?.decl ?? ""}\n` +
       swap(
-        sh.fragmentShader,
+        painted(sh.fragmentShader, paint),
         "#include <color_fragment>",
         `#include <color_fragment>
         float steep = 1.0 - normalize(vN).y;
@@ -354,7 +363,8 @@ function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], 
           near *= 1.0 - smoothstep(0.2, 0.5, steep); fine *= 1.0 - smoothstep(0.2, 0.5, steep);
           float v = 1.0 + ${grain.toFixed(3)} * (near * ((vn(q * 1.3) - 0.5) * 0.5 + (vn(q * 4.7 + 9.0) - 0.5) * 0.4) + fine * ((vn(q * 13.0 + 3.0) - 0.5) * 0.45 + (vn(q * 37.0 + 17.0) - 0.5) * 0.45));
           diffuseColor.rgb *= max(v, 0.15);
-          ${sheen ? `diffuseColor.rgb *= 1.0 + ${sheen.toFixed(3)} * (gustAt(vP.xz, windT) - 0.45 * gust) * smoothstep(6.0, 45.0, d) * (1.0 - smoothstep(0.25, 0.5, steep));` : ""} }`,
+          ${sheen ? `diffuseColor.rgb *= 1.0 + ${sheen.toFixed(3)} * (gustAt(vP.xz, windT) - 0.45 * gust) * smoothstep(6.0, 45.0, d) * (1.0 - smoothstep(0.25, 0.5, steep));` : ""} }
+        ${paint?.colour ? `{ vec3 P = vP, N = normalize(vN), c = diffuseColor.rgb; float D = distance(vP, eyeW); ${paint.colour} diffuseColor.rgb = max(c, vec3(0.0)); }` : ""}`,
       );
   };
   return m;
@@ -645,7 +655,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
     bolt.target.position.copy(centre);
     world.add(bolt, bolt.target);
   }
-  const land = new THREE.Mesh(groundMesh(s, w, h), lit(groundMaterial(s.ground.grain ?? 1, s.camera.at, s.ground.beds, s.ground.sheen)));
+  const land = new THREE.Mesh(groundMesh(s, w, h), lit(groundMaterial(s.ground.grain ?? 1, s.camera.at, s.ground.beds, s.ground.sheen, s.ground.paint)));
   land.receiveShadow = land.castShadow = true;
   land.frustumCulled = false;
   world.add(land);
