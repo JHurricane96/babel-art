@@ -97,10 +97,12 @@ it was 4.
 at 18, without the ground: that read 18 textures. It reads 15 now, of the 16 there are, and is drawn there (RTX 3060: 30 a second, a frame takes 5 to 16 ms). The page says so when a chip refuses something, and **Test speed** keeps the chip's limits and what it refused. A change for one
 machine goes on a test page of its own first, not on the preview.
 
-**On a wall** the scene is drawn 1920 across, as large as the brushwork, and only the last strokes, the finish and the steadying at the full size: the brushes made a scene of 3840 that small
+**On a wall** the scene is drawn 1920 across, as large as the brushwork, and the last strokes, the finish and the steadying on 1440 lines at most (`laid`; on a wall 2560x1440), which the last step then draws as large as the screen is: the brushes made a scene of 3840 that small
 before their first stroke. `over` in `main.ts` says how many times as large it is (`&over=2`: as it was). On an NVIDIA L4 at 3840x2160 (2026-12-23) the steps of a frame in the wood take 7.9 ms together where
 they took 15.4 (9.6 with 1.25, 11.0 with 1.5); of 25 s of walking half the frames 8.5 ms where they took 14.1. The picture differs by 0.4 to 1.1 of 255 (`walk.mjs same`; to move the camera half a point: 0.3 to 0.7); under a
 magnifying glass the edge of a hill is a point rougher.
+Laying those last steps on 1440 lines and not 2160 took the steps in the wood from 8.5 to 7.1 ms (L4), for a picture 0.4 to 0.7 of 255 apart (half a point of camera: 0.6 to 0.9); `&laid=2160` puts it back.
+Tried and left (2026-12-23): the sharp shadows drawn every other frame, but every frame while an animal or a turning mill is in sight. It does not show (0.08 of 255), and saved 0.7 ms on one walk and nothing on another: if anything, something for a slow machine.
 
 **What a phone's frame spends regardless of points and things** (some 80 of 105 ms on an Adreno 640, by a test that did not yet hold each figure against a whole frame timed beside it: a chip goes faster the longer it is busy, and half of such a difference can be that) is what these ask, in what **Test speed** keeps under `parts`, each to be held against its own in `wholes` (the whole frame just before and after it): `oneSample`, `twoSamples`,
 `samplesLetGo` (is it writing out and taking up again the four samples of each point?), `smallerShadows`, `nothingInIt` (nothing but the passes: what is left are their loads and stores), `eightToAWait` (much less than the whole: it was the waiting
