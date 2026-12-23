@@ -36,7 +36,7 @@ const $ = (id: string) => document.getElementById(id)!,
 
 // ---- Workers -----------------------------------------------------------------------------------------
 const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" })),
-  nW = Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+  nW = Number(Q.get("workers")) || Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
 interface Job { msg: any; ok: (d: any) => void; no: (e: Error) => void }
 const queue: Job[] = [],
   idle: Worker[] = [],

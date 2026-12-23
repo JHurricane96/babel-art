@@ -771,7 +771,7 @@ try {
         const n = P.notes.length; now = {};
         const t = performance.now(); P.step(1 / 30); const t1 = performance.now(); P.draw(1 / 30); const t2 = performance.now();
         if (drawn) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        if (i > 5) all.push({ ms: t2 - t, step: t1 - t, draw: t2 - t1, now, what: P.notes.slice(n).map((x) => x.what).join("+") });
+        if (i > 5) all.push({ ms: t2 - t, step: t1 - t, draw: t2 - t1, now, busy: P.busy(), what: P.notes.slice(n).map((x) => x.what).join("+") });
         await new Promise((f) => setTimeout(f, P.busy() ? 4 : 0));
       }
       // choosing the land's patches with nothing remembered, as in the frame new land comes in
@@ -786,6 +786,7 @@ try {
     console.log(`${T.length} frames, ${Math.round(r.along)} m, ${args.includes("--drawn") ? "" : "nothing drawn: "}the processor's half take ${q(0.5)} ms, 99 in 100 under ${q(0.99)}, the longest ${q(1)}`);
     console.log(`  the land's patches chosen anew: ${r.anew.toFixed(1)} ms (${r.tell.drawn} drawn, ${r.tell.hidden} hidden; which: ${r.sum})`);
     const line = (f) => console.log(`  ${f.ms.toFixed(1).padStart(6)} (step ${f.step.toFixed(1)}, draw ${f.draw.toFixed(1)}): ${Object.entries(f.now).filter((e) => e[1] > 0.3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ")}${f.what && ` [${f.what}]`}`);
+    for (const [k, busy] of [["land is being made", true], ["none is", false]]) { const t = r.all.filter((f) => f.busy === busy).map((f) => f.ms).sort((a, b) => a - b), at = (x) => (t[Math.floor((t.length - 1) * x)] ?? 0).toFixed(1); console.log(`  while ${k}: ${t.length} frames, half ${at(0.5)} ms, 99 in 100 under ${at(0.99)}, the longest ${at(1)}`); }
     console.log("  the frames in which land came in or the origin moved:");
     r.all.filter((f) => f.what).slice(0, 14).forEach(line);
     console.log("  the longest:");
