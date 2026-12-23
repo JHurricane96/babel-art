@@ -83,28 +83,20 @@ float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ?
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
-/** The sun's sharp shadows, read as three's PCFSoftShadowMap would (a square of three by three points, its edges by how far in they are: sixteen looks at the
- * picture, each a depth put together from four bytes), but in four: the card can look at four points at once and say how many of them are in the sun. */
-const SHARP = { sharpT: { value: null as THREE.Texture | null } };
-const SHARPAT = `uniform highp sampler2DShadow sharpT;
-float sharpAt(vec4 c, float bias) { vec3 u = c.xyz / c.w; u.z += bias; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0 || u.z > 1.0) return 1.0;
-  float n = float(textureSize(sharpT, 0).x); vec2 f = fract(u.xy * n + 0.5), o = u.xy - f / n, wa = 2.0 - f, wb = 1.0 + f, a = o + (1.0 / wa - 1.0) / n, b = o + (f / wb + 1.0) / n;
-  return (texture(sharpT, vec3(a, u.z)) * wa.x * wa.y + texture(sharpT, vec3(b.x, a.y, u.z)) * wb.x * wa.y + texture(sharpT, vec3(a.x, b.y, u.z)) * wa.x * wb.y + texture(sharpT, vec3(b, u.z)) * wb.x * wb.y) / 9.0; }`;
 /** Put that sun on any of three's Lambert materials. */
 export function lit<M extends THREE.Material>(m: M): M {
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
-    Object.assign(sh.uniforms, AIR, LIT, SHARP, { g0: LAND.g0, g1: LAND.g1 });
+    Object.assign(sh.uniforms, AIR, LIT, { g0: LAND.g0, g1: LAND.g1 });
     const has = sh.fragmentShader.includes("uniform vec4 g0, g1, g2;"),
       swap = (s: string, a: string, b: string) => {
         if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 50)}`);
         return s.replace(a, b);
       },
-      sun = "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )",
-      own = "directLight.color *= ( directLight.visible && receiveShadow ) ? sharpAt( vDirectionalShadowCoord[ i ], directionalLightShadow.shadowBias )",
-      head = `${SHARPAT}\n${sh.fragmentShader.includes("float gustAt") ? "" : GUST}\n${has ? SUNAT.replace(" uniform vec4 g0, g1;", "") : SUNAT}`;
-    let f = swap(sh.fragmentShader, "#include <lights_fragment_begin>", swap(THREE.ShaderChunk.lights_fragment_begin, sun, `directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition );\n\t\t${own}`));
+      sun = "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]",
+      head = `${sh.fragmentShader.includes("float gustAt") ? "" : GUST}\n${has ? SUNAT.replace(" uniform vec4 g0, g1;", "") : SUNAT}`;
+    let f = swap(sh.fragmentShader, "#include <lights_fragment_begin>", swap(THREE.ShaderChunk.lights_fragment_begin, sun, `directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition );\n\t\t${sun}`));
     f = has ? swap(f, "varying vec2 vP2; varying vec3 vAt;", `varying vec2 vP2; varying vec3 vAt;\n${head}`) : swap(f, "#define LAMBERT", `#define LAMBERT\n${head}`);
     sh.fragmentShader = f;
   };
@@ -350,13 +342,7 @@ export class Light {
       this.fine = n;
       s.mapSize.set(n, n);
       s.map?.dispose();
-      // (the depths themselves, to be compared by the card: `SHARPAT`. three wants a picture in colour beside them: one byte to a point, which nothing reads)
-      const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType);
-      d.compareFunction = THREE.LessEqualCompare;
-      d.minFilter = d.magFilter = THREE.LinearFilter;
-      s.map = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: d });
-      s.camera.updateProjectionMatrix();
-      SHARP.sharpT.value = d;
+      s.map = null;
     }
     if (this.woods[0]?.width === w) return;
     for (const t of this.woods) t.dispose();
