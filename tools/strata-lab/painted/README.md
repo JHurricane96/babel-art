@@ -102,8 +102,8 @@ before their first stroke. `over` in `main.ts` says how many times as large it i
 they took 15.4 (9.6 with 1.25, 11.0 with 1.5); of 25 s of walking half the frames 8.5 ms where they took 14.1. The picture differs by 0.4 to 1.1 of 255 (`walk.mjs same`; to move the camera half a point: 0.3 to 0.7); under a
 magnifying glass the edge of a hill is a point rougher.
 
-**What a phone's frame spends regardless of points and things** (some 80 of 105 ms on an Adreno 640, not explained yet) is what these ask, in what **Test speed** keeps under `parts`, all against `whole`: `oneSample`, `twoSamples`,
-`samplesLetGo` (is it writing out and taking up again the four samples of each point?), `smallerShadows`, `nothingInIt` (nothing but the passes: what is left are their loads and stores), `eightToAWait` (much less than `whole`: it was the waiting
+**What a phone's frame spends regardless of points and things** (some 80 of 105 ms on an Adreno 640, by a test that did not yet hold each figure against a whole frame timed beside it: a chip goes faster the longer it is busy, and half of such a difference can be that) is what these ask, in what **Test speed** keeps under `parts`, each to be held against its own in `wholes` (the whole frame just before and after it): `oneSample`, `twoSamples`,
+`samplesLetGo` (is it writing out and taking up again the four samples of each point?), `smallerShadows`, `nothingInIt` (nothing but the passes: what is left are their loads and stores), `eightToAWait` (much less than the whole: it was the waiting
 and not the frame). three clears every target before it draws on it, so nothing old is taken up for that. Without samples a phone's picture has harder edges and specks where thin things stand far off (`walk.mjs same --lite --ways="samples=4 samples=0"`).
 
 **On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change

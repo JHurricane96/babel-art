@@ -1200,16 +1200,17 @@ async function test() {
         draw(1 / 30);
         done();
         const all: number[] = [];
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 3; k++) {
           await frame();
           const t = performance.now();
           for (let q = 0; q < n; q++) draw(1 / 30);
           done();
           all.push((performance.now() - t) / n);
         }
-        return s1(all.sort((p, q) => p - q)[2]);
+        return s1(all.sort((p, q) => p - q)[1]);
       },
       parts: Record<string, number> = {},
+      wholes: Record<string, number> = {},
       hide = (o: THREE.Object3D): [() => void, () => void] => [() => void (o.visible = false), () => void (o.visible = true)],
       st = style as unknown as { draw: unknown },
       brushes = st.draw,
@@ -1241,14 +1242,22 @@ async function test() {
         ["nothingInIt", () => things.forEach((o) => (o.visible = false)), () => things.forEach((o) => (o.visible = true))],
         ["wholeAgain", () => {}, () => {}],
       ];
+    // A chip goes faster the longer it has much to do: the same frame took 9.8 ms at the beginning of a test and 4.8 at its end. So it is kept busy a while first, and the
+    // whole frame is timed before and after each of these: `wholes` is what to hold `parts` against.
+    for (const until = performance.now() + 3000; performance.now() < until; done()) await frame(), draw(1 / 30), draw(1 / 30);
+    let whole = await time();
     for (const [i, [name, off, on]] of tries.entries()) {
       tell(`Testing… ${50 + Math.round((i / tries.length) * 25)}%`);
       off();
       parts[name] = await time();
       on();
+      const after = await time();
+      wholes[name] = s1((whole + after) / 2);
+      whole = after;
     }
     // (eight frames to a wait and not two: is it the frame that takes so long, or the waiting?)
     parts.eightToAWait = await time(8);
+    wholes.eightToAWait = whole;
     // a strip of the hills' shadows, and a band of land sent to the card
     done();
     let t = performance.now();
@@ -1256,6 +1265,7 @@ async function test() {
     done();
     parts.strip = s1((performance.now() - t) / 4);
     out.parts = parts;
+    out.wholes = wholes;
     out.strip = strip;
     const x = gl.getExtension("WEBGL_debug_renderer_info"),
       info = renderer.info.render;
