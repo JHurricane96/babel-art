@@ -22,7 +22,7 @@
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them)
 //   echo    lines in the sky that follow a hard edge (a far ridge, a crown)? How uneven the sky is just outside the skyline, against further off, with each brush step left out in turn
-//           (--show="Water mill" or --place=N, --w=960 --h=540, --out=PATH for the pictures)
+//           (--show="Water mill" or --place=N, --w=960 --h=540, --out=PATH for the pictures; --few: only as it was and as it is)
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
@@ -745,7 +745,7 @@ try {
   if (what.includes("echo")) {
     const out = opt("out", "");
     if (out) mkdirSync(dirname(resolve(out)), { recursive: true });
-    const r = await page.evaluate(async ([show]) => {
+    const r = await page.evaluate(async ([show, few]) => {
       const P = painted, c = document.getElementById("view"), [W, H] = [c.width, c.height], t = document.createElement("canvas"), g = t.getContext("2d", { willReadFrequently: true }), rest = () => new Promise((f) => setTimeout(f, 4));
       (t.width = W), (t.height = H);
       if (show) { let done; P.show(show).then(() => (done = true)); while (!done) P.step(0), await rest(); }
@@ -762,6 +762,7 @@ try {
       const plain = (f) => `uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); } // ${f.includes("pick(m0)") ? "patches" : "finish"}`;
       const cut = (has, from, to) => (f) => { if (!f.includes(has)) return f; if (!f.includes(from)) throw new Error("the brushes are written another way now: " + from); return f.replace(from, to); };
       const ways = {
+        "as it was": "was",
         "as it is": [],
         "without the bristles' relief": [cut("float bite", "bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx))", "0.0")],
         "without the edge drawn in": [cut("float bite", "0.8 * run.z * (2.0 * c - l - r)", "0.0")],
@@ -770,8 +771,9 @@ try {
         "without the steadying": "steady",
         "none of them": [(f) => (f.includes("pick(m0)") || f.includes("float bite") ? plain(f) : f)],
       }, said = {}, pics = {};
-      for (const [name, how] of Object.entries(ways)) {
+      for (const [name, how] of Object.entries(ways).slice(0, few ? 2 : 99)) {
         P.style().steady = how === "steady" ? undefined : steady;
+        P.style().clear = how !== "was";
         let n = 0;
         st.run = function (f, u, to) { const second = f.includes("pick(m0)") && n++ % 2 === 1; if (Array.isArray(how)) for (const h of how) f = h(f, { ...u, __second: second }); return run.call(this, f, u, to); };
         P.set({ time: 20 }); P.style().resize(W, H, true);
@@ -787,7 +789,7 @@ try {
       }
       st.run = run; P.style().steady = steady;
       return { said, pics };
-    }, [opt("show", "")]);
+    }, [opt("show", ""), args.includes("--few")]);
     for (const [k, [name, o]] of Object.entries(r.said).entries()) {
       console.log(`${name.padEnd(30)} uneven by ${o.near.toFixed(2)} of 255 beside the skyline (14 to 40 points of 1080), ${o.off.toFixed(2)} further off (60 to 90); going up from it: ${o.line.slice(0, 24).join(" ")}`);
       if (out) writeFileSync(`${out}-${k}.png`, Buffer.from(r.pics[name].split(",")[1], "base64"));

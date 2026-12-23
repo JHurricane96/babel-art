@@ -180,6 +180,8 @@ let dev: Develop | undefined,
   /** (What suited this device last time, if we have been here: looking for it is a stutter each time.) */
   scale = Number(Q.get("scale") ?? kept("strata-scale-3") ?? (lite ? 0.55 : 0.85)),
   size = { w: 0, h: 0 },
+  /** No brush marks in the sky along the edge of a ridge or a crown, which looked like its echo (looks.ts; `walk.mjs echo`). */
+  clear = Q.get("clear") !== "0",
   /** How many times as large as the brushwork the scene is drawn. (For checks: 2 is as it was, all of a wall's 3840.) */
   over = Number(Q.get("over")) || 1,
   /** On how many lines (or columns, of an upright screen) the last strokes are laid at most. (For checks: 2160 is as it was on a wall.) */
@@ -218,6 +220,7 @@ function resize() {
     [lw, lh] = [Math.round(w * k2), Math.round(h * k2)];
   if (style) style.resize(lw, lh);
   else style = new Styler("paint", lw, lh, 0.75, smear);
+  style.clear = clear;
 }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
 function sunny(p: { x: number; z: number; az: number }, a: number, up: number) {
@@ -1349,7 +1352,8 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; laid?: number }) {
+function tune(o: { over?: number; samples?: number; laid?: number; clear?: number }) {
+  if (o.clear !== undefined) clear = !!o.clear;
   laid = o.laid ?? laid;
   over = o.over ?? over;
   if (o.samples !== undefined) dev?.sampled(o.samples);
@@ -1383,7 +1387,7 @@ function tune(o: { over?: number; samples?: number; laid?: number }) {
   draw,
   set: (o: { weather?: string; smear?: number; time?: number }) => {
     if (o.weather) (weather = o.weather), dress();
-    if (o.smear !== undefined) (smear = o.smear), (style = new Styler("paint", style?.w ?? size.w, style?.h ?? size.h, 0.75, smear));
+    if (o.smear !== undefined) (smear = o.smear), (style = new Styler("paint", style?.w ?? size.w, style?.h ?? size.h, 0.75, smear)), (style.clear = clear);
     if (o.time !== undefined) (time = o.time), (AIR.windT.value = o.time);
   },
   size: (w: number, h: number) => {
