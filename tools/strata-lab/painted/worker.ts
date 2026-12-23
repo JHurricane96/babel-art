@@ -1,7 +1,7 @@
 // The painted page's worker: makes the day's world and land, finds its places, and builds bands of the grids (as Vista's
 // does, ../vista/worker.ts), with few trees left of the many Vista grows.
 import { generateWorld } from "../../../engine/strata/world2d";
-import { hash2 } from "../vista/common";
+import { TREE_KINDS, hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
 import { landFromWorld, setLand } from "../vista/land";
@@ -21,6 +21,8 @@ export const keeps = (x: number, z: number, wood: number) => {
   return hash2(c, r, 77) < (wood ? 0.1 : 0.3);
 };
 
+/** (Its crown hangs to the ground, and is coarse from close by.) */
+const WILLOW = TREE_KINDS.findIndex((t) => t.name === "willow");
 /** Whether no point of the way comes within `r` metres: nobody walks through a tree's crown. */
 function clear(way: [number, number][], x: number, z: number, r: number) {
   for (let i = 0; i + 1 < way.length; i++) {
@@ -72,7 +74,7 @@ function work(job: any) {
     if (T)
       for (let i = 0; i < T.length; i += 6) {
         const at = (Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n + Math.round((T[i] - job.spec.x0) / job.spec.cell);
-        if (!keeps(T[i], T[i + 2], b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 3 + 0.45 * T[i + 3])) continue;
+        if (!keeps(T[i], T[i + 2], b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3])) continue;
         const o = native(b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
         few.push(T[i], T[i + 1], T[i + 2], o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3], o.kind, T[i + 5]);
       }

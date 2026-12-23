@@ -398,7 +398,7 @@ try {
     console.log("streams", since());
   }
   if (what.includes("sites")) {
-    const r = await page.evaluate(async ([at, kinds, weather, off]) => {
+    const r = await page.evaluate(async ([at, kinds, weather, off, face]) => {
       const P = painted, c = document.getElementById("view"), s = document.createElement("canvas"), g = s.getContext("2d"), said = [];
       s.width = kinds.length * c.width; s.height = at.length * c.height;
       P.herds.on = false;
@@ -409,14 +409,21 @@ try {
           const W = P.where(), a = P.eye.yaw, fx = Math.sin(a), fz = Math.cos(a), line = Array.from({ length: 31 }, (_, j) => [W.x + fx * off - fz * (j - 15) * 6, W.z + fz * off + fx * (j - 15) * 6]);
           let w; for (let seed = 1; seed < 12 && !w; seed++) { let got; P.works.add(line, 0, seed * 131 + i * 17 + k, P.walker().now, false, P.origin(), kinds[k]).then((v) => (got = [v])); while (!got) P.step(0), await new Promise((f) => setTimeout(f, 4)); w = got[0]; } // (it goes on to the card as the page runs)
           if (kinds[k] === "skystone") P.eye.pitch = 0.16; else P.eye.pitch = -0.05;
+          const e0 = { x: P.eye.x, z: P.eye.z, yaw: P.eye.yaw };
+          if (face && w) {
+            // go up to it: before its sails or its wheel, or between it and the way
+            const o = P.origin(), t = w.turns.length ? w.site.turns[0] : undefined, tx = w.site.x + (t ? t.at[0] : 0), tz = w.site.z - (t ? t.at[2] : 0), away = t ? Math.atan2(t.axis[0], -t.axis[2]) + 0.5 : Math.atan2(W.x - tx, W.z - tz);
+            P.eye.x = tx + Math.sin(away) * face - o.x; P.eye.z = tz + Math.cos(away) * face - o.z; P.eye.yaw = away + Math.PI;
+          }
           for (let q = 0; q < 4; q++) P.works.step({ ...P.walker(), long: 0 }, P.origin()), P.draw(1 / 30);
           g.drawImage(c, k * c.width, i * c.height);
-          const t = `${at[i]} km ${b.biome}: ${w ? `${w.site.kind}, ${(w.site.near.idx.length / 3000).toFixed(0)}k and ${(w.site.far.idx.length / 3000).toFixed(0)}k triangles` : `no room for a ${kinds[k]}`}`;
+          Object.assign(P.eye, e0);
+          const t = `${at[i]} km ${b.biome}: ${w ? `${w.site.kind}, ${(w.site.near.idx.length / 3000).toFixed(0)}k and ${(w.site.far.idx.length / 3000).toFixed(0)}k triangles${w.turns.length ? ", a mill" : ""}` : `no room for a ${kinds[k]}`}`;
           said.push(t); g.font = `${Math.round(c.height / 20)}px sans-serif`; g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(k * c.width, i * c.height, g.measureText(t).width + 14, c.height / 14); g.fillStyle = "#fff"; g.fillText(t, k * c.width + 7, i * c.height + c.height / 19);
         }
       }
       return { said, png: s.toDataURL("image/jpeg", 0.9) };
-    }, [opt("at", "2,20,24,28,36").split(",").map(Number), opt("kinds", "hamlet,wayside,lone").split(","), opt("weather", ""), Number(opt("off", 62))]);
+    }, [opt("at", "2,20,24,28,36").split(",").map(Number), opt("kinds", "hamlet,wayside,lone").split(","), opt("weather", ""), Number(opt("off", 62)), Number(opt("face", 0))]);
     for (const t of r.said) console.log("  ", t);
     writeFileSync(opt("out", "sites.jpg"), Buffer.from(r.png.split(",")[1], "base64"));
     console.log("sites", since());
