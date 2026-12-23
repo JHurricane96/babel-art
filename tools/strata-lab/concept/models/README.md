@@ -114,7 +114,7 @@ Made the same way, one plant or rock in three versions, and named as Vista names
   sink them deeper, by the slope times half their width as well: stood upright on a steep side they stick out like pegs.
 - **Swap by size, not by distance alone:** near to about 24 m times the square root of the height in metres, middle to 80 m
   times it. Beyond 130 m, things under half a metre can be left out.
-- `studio/sheet.ts` takes `shrubs`, `rocks`, `ground` or any of their names, as for the trees.
+- `studio/sheet.ts` takes `shrubs`, `rocks`, `ground` or any of their names, as for the trees. What lies flat it looks down on.
 
 ### Painted low growth, flowers, dead wood and river stones (`painted-ground.ts`)
 
@@ -177,6 +177,28 @@ under the ground, enough for a slope of 1 in 8; on a steeper one choose a flatte
 under the ground. They are few and big, so they have more triangles than a tree has: swap them by size, as the rocks. `kapok` too:
 at a tree's distances its near version would be gone before one stands under it. `snowed(meshes, k)` in `painted-cold.ts` puts snow on any
 tree or bush drawn: what of it looks up goes white, by `k` (0 to 1).
+
+### Ground cover of one country (`painted-cover.ts`)
+
+`painted-<name>`, or `LANDS.spinifex(seed, { detail, h })`, in the same three versions, seeds 0 to 5 six habits. All sizes go by
+the height, so a scaled one keeps its proportions; `r` is how far it reaches from its middle, for a height of 1.
+
+| name | what | r | triangles, far / middle / near | where |
+| --- | --- | --- | --- | --- |
+| `spinifex` | hummock grass, 0.4 to 0.8 m and its seed stalks above: one, a pair, or grown out into a ring | 1.1 to 2.1 | 70 / 230 / 1,100 | desert, dry savanna: spaced out evenly over bare sand, 2 to 5 m apart |
+| `tussock` | dry bunch grass with nodding heads, 0.55 to 1.15 m, one to three tufts | 0.8 to 1 | 45 / 170 / 800 | desert edges, savanna, steppe |
+| `cottongrass` | a patch of white tufts over red-brown leaves, 0.32 to 0.6 m | 1.7 to 3.3 | 70 / 240 / 900 | bog, tundra: drifts of 20 or more |
+| `bluebell` | a patch of bluebells, 0.32 to 0.48 m | 2.3 to 4.2 | 70 / 260 / 1,100 | under broadleaves in spring: a carpet, patches touching, short grass or none among them |
+| `bracken` | a stand of flat triangular fronds, 0.8 to 1.45 m; `season` turns it russet | 1.8 to 2.8 | 80 / 340 / 1,700 | open woods, heaths, hillsides: stands that join |
+| `poppy` | a loose patch of poppies and buds, 0.42 to 0.7 m; `bloom` a colour | 1.8 to 3 | 70 / 240 / 900 | the south, steppe, field edges: drifts |
+| `mosshummock` | moss in low lumps with sprigs in its hollows, 0.2 to 0.38 m; seed 4 is grey | 5.2 to 6.8 | 110 / 280 / 1,200 | cold wet woods, bog edges; tall grass hides it |
+| `waterlily` | slit pads and a few flowers, on the water; `h` is the flower's, 0.13 to 0.2 m | 10 to 15 | 150 / 270 / 920 | still water in mild and hot countries, near the bank |
+| `lotus` | round leaves held over the water on stalks, pink cups, seed heads, 0.9 to 1.5 m | 1.4 to 2.1 | 140 / 340 / 1,300 | still shallow water in hot countries |
+| `pampas` | a fountain of leaves and tall silver plumes, 2 to 3.2 m; seed 3 is pinkish | 0.5 | 120 / 430 / 2,200 | mild grassland, river flats: singly or in loose groups |
+
+For `waterlily` and `lotus`, y 0 is the water's surface: do not sink them, and give them no slope. Pads lie 1 to 4 cm over it.
+The rest are sunk as the others are: 5 cm, and by the slope times half their width; `mosshummock` and `spinifex` have rims that
+go under the ground. Dry `tussock` and lavender (a shrub: `SHRUBS.lavender`) are the only ones that read as a colour from far off.
 
 ### Painted grazing animals (`painted-beasts.ts`, `painted-beasts-far.ts`; built with `beast-kit.ts`)
 

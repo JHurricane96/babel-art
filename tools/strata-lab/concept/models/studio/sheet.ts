@@ -3,10 +3,11 @@
 //
 // With no picture ("") and no names it checks them all; `trees`, `shrubs`, `rocks`, `ground` and `lands` name all of each.
 //
-//   npx tsx tools/strata-lab/concept/models/studio/sheet.ts OUT.png oak pine boulder-granite [--seeds=0,1,2,3,4,5] [--px=260] [--sun=215,32] [--far]
+//   npx tsx tools/strata-lab/concept/models/studio/sheet.ts OUT.png oak pine boulder-granite [--seeds=0,1,2,3,4,5] [--px=260] [--sun=215,32] [--far] [--down=32]
 //
 // Every picture is drawn at the same size, so the far tree is seen far nearer than it ever is; `--far` draws
-// each at the size it has on a screen 1080 high at 25, 90 and 260 m instead.
+// each at the size it has on a screen 1080 high at 25, 90 and 260 m instead. What lies flat (lilies, moss) is
+// looked down on by 32 degrees; `--down` sets the angle for all.
 import { writeFileSync } from "node:fs";
 import { GROWN, PAINTED } from "../painted-kinds";
 import { PAINT_BUDGET, loose, plan } from "../painted";
@@ -28,7 +29,7 @@ const args = process.argv.slice(2),
   SUN: V3 = [Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)],
   ALL: Record<string, string[]> = { trees: Object.keys(PAINTED), rocks: Object.keys(ROCKS), shrubs: Object.keys(SHRUBS), ground: Object.keys(GROUND), lands: Object.keys(LANDS) },
   kinds = names.length ? names.flatMap((n) => ALL[n] ?? [n]) : Object.values(ALL).flat(),
-  shot = (ms: MeshData[], w: number, h: number, ppm: number, turn: number) => drawn(ms, w, h, ppm, turn, SUN);
+  shot = (ms: MeshData[], w: number, h: number, ppm: number, turn: number, down = 0) => drawn(ms, w, h, ppm, turn, SUN, down);
 
 const cols = SIZED ? 3 : 3,
   CW = PX,
@@ -68,13 +69,15 @@ kinds.forEach((name, ki) =>
       tris = made.map((m) => m.reduce((s, d) => s + d.indices!.length / 3, 0)),
       [lo, hi] = bounds(made[2]),
       across = 2 * Math.max(-lo[0], hi[0], -lo[2], hi[2]),
-      ppm = Math.min((CH - 14) / hi[1], (CW - 8) / across);
+      ppm = Math.min((CH - 14) / hi[1], (CW - 8) / across),
+      // what lies flat is looked down on
+      down = (+opt("down", hi[1] < 0.1 * across ? "32" : "0") * Math.PI) / 180;
     // outlines from four sides
     const iou = [0, 0],
       mean = [0, 0, 0],
       fill = [0, 0, 0];
     for (let k = 0; k < 4; k++) {
-      const s = made.map((m) => shot(m, 200, 200, Math.min(190 / hi[1], 196 / across), (k * Math.PI) / 4)),
+      const s = made.map((m) => shot(m, 200, 200, Math.min(190 / hi[1], 196 / across), (k * Math.PI) / 4, down)),
         on = s.map((q) => q.z.map((v) => (v > -1e8 ? 1 : 0)));
       for (const [j, [a, b]] of ([[1, 2], [0, 1]] as const).entries()) {
         // how much of each lies within a hand of the other (a fiftieth of the picture)
@@ -100,7 +103,7 @@ kinds.forEach((name, ki) =>
     // the picture: near, middle, far, drawn twice the size and shrunk
     [2, 1, 0].forEach((d, j) => {
       const p = SIZED ? 1080 / (2 * [260, 90, 25][d] * Math.tan(0.3927)) : ppm,
-        q = shot(made[d], CW * 2, CH * 2, p * 2, 0.5),
+        q = shot(made[d], CW * 2, CH * 2, p * 2, 0.5, down),
         X0 = ((si % 2) * cols + j) * CW,
         Y0 = (ki * Math.ceil(seeds.length / 2) + Math.floor(si / 2)) * CH;
       for (let y = 0; y < CH; y++)

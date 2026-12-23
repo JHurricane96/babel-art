@@ -65,7 +65,8 @@ interface Twiggy {
   mid?: number;
   bark?: string[];
   /** Flowers or berries: their colours, on how many of the twigs, and how: up a twig's end, flat on it, or here and there. */
-  bloom?: { form: "spike" | "head" | "dots"; c: [string, string]; on: number };
+  /** `far`: how much of its colour the whole plant has from far off (0.36 of `on`). */
+  bloom?: { form: "spike" | "head" | "dots"; c: [string, string]; on: number; far?: number };
 }
 /** Six plants of one kind: as it is mostly, broad, blown, close, broken open and old, many-headed. */
 const HABITS: ((t: Twiggy) => Partial<Twiggy>)[] = [
@@ -218,7 +219,7 @@ const twigs =
           const p: V3 = [l.c[0] + d[0] * l.r * q, Math.max(0.03, l.c[1] + d[1] * l.up * q), l.c[2] + d[2] * l.r * q],
             x = detail ? (ground ? 0.17 : 0.1) + 0.16 * (0.5 + 0.5 * d[1]) + 0.06 * l.shade : value(l, p, d, 0.75) + (out - 0.5) * 0.1,
             c = ramp(cols, x);
-          return v(p, bloom && !detail && d[1] > 0.2 && T.bloom!.form !== "dots" ? mix(c, bloom[1], 0.36 * T.bloom!.on) : c, face(p, d), detail ? 0.1 : 0.7);
+          return v(p, bloom && !detail && d[1] > 0.2 && T.bloom!.form !== "dots" ? mix(c, mix(bloom[0], bloom[1], 0.7), T.bloom!.far ?? 0.36 * T.bloom!.on) : c, face(p, d), detail ? 0.1 : 0.7);
         },
         ringAt = (el: number, turn: number, rag: number) => Array.from({ length: n }, (_, i) => put(azel(a0 + ((i + turn) / n) * TAU, el), k * (1 + rag * (i % 2 ? 1 : -1) * (0.6 + 0.4 * Math.sin(i * 5 + a0))), i % 2)),
         apex = put(norm([0.15 * Math.cos(a0), 1, 0.15 * Math.sin(a0)]), k, 1),
@@ -272,7 +273,7 @@ const twigs =
             a = on(s0),
             b = along(on([1.05, 0.86, 0.98][k]), side, [0, 0.9, -0.9][k] * w),
             x = (s0 + 1) / 2;
-          stroke(a, b, w, k ? cross(d, side) : side, nn, col(x - 0.15, -0.05), has && T.bloom!.form !== "dots" ? mix(bloom![0], bloom![1], 0.3 + 0.6 * R()) : col(x + 0.2, 0.04), 0.85);
+          stroke(a, b, w, k ? cross(d, side) : side, nn, has && detail === 1 && T.bloom!.far ? mix(col(x - 0.15, -0.05), bloom![0], 0.6) : col(x - 0.15, -0.05), has && T.bloom!.form !== "dots" ? mix(bloom![0], bloom![1], 0.3 + 0.6 * R()) : col(x + 0.2, 0.04), 0.85);
           continue;
         }
         const end = has && T.bloom!.form === "spike" ? 0.72 : 0.98;
@@ -410,7 +411,7 @@ const TWIGS: Record<string, Twiggy> = {
   lantana: { h: [0.8, 1.8], lobes: 5, spread: 0.85, size: 0.48, fall: 0.5, droop: 0.15, leaf: 0.2, wide: 0.62, off: 0.8, leaves: leaves("#4c7a36"), bloom: { form: "head", c: ["#b8482e", "#d69a3c"], on: 0.36 } },
   // low brushes
   heather: { h: [0.25, 0.6], far: [0.84, -0.05], mid: 0.94, lobes: 4, spread: 1.25, size: 0.75, fall: 0.4, brush: 0.5, leaf: 0.17, wide: 0.3, off: 0.35, leaves: leaves("#5a6640", "#968e68"), bark: ["#4a372c", "#5c473a"], bloom: { form: "spike", c: ["#84547c", "#b98db0"], on: 0.85 } },
-  lavender: { h: [0.3, 0.7], far: [0.98, -0.13], mid: 1.2, lobes: 3, spread: 0.8, size: 0.6, fall: 0.3, brush: 0.75, leaf: 0.24, wide: 0.2, off: 0.3, leaves: leaves("#7c8a72", "#a8ad92"), bloom: { form: "spike", c: ["#5a4c86", "#8b7cb4"], on: 0.65 } },
+  lavender: { h: [0.3, 0.7], far: [0.98, -0.13], mid: 1.2, lobes: 3, spread: 0.8, size: 0.6, fall: 0.3, brush: 0.75, leaf: 0.24, wide: 0.2, off: 0.3, leaves: leaves("#7c8a72", "#a8ad92"), bloom: { form: "spike", c: ["#5a4c86", "#8b7cb4"], on: 0.65, far: 0.58 } },
   sage: { h: [0.5, 1.3], lobes: 4, spread: 0.7, size: 0.44, fall: 0.45, brush: 0.5, leaf: 0.25, wide: 0.38, off: 0.42, leaves: leaves("#76836e", "#b0b299"), bark: ["#54483c", "#6c5e4e"], bloom: { form: "spike", c: ["#8c8660", "#a9a27a"], on: 0.15 } },
   rabbitbrush: { h: [0.5, 1.3], far: [0.86, -0.05], mid: 0.92, lobes: 4, spread: 0.66, size: 0.42, fall: 0.35, brush: 0.75, leaf: 0.26, wide: 0.18, off: 0.28, leaves: leaves("#7a8660", "#b0ae7c"), bloom: { form: "head", c: ["#a98324", "#cfae44"], on: 0.75 } },
   saltbush: { h: [0.3, 1], lobes: 5, spread: 0.95, size: 0.55, fall: 0.55, brush: 0.2, leaf: 0.22, wide: 0.5, off: 0.6, leaves: leaves("#838c80", "#b6b5a4") },

@@ -6,12 +6,16 @@ import type { MeshData } from "../types";
 const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 export const srgb = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
-/** A thing seen level from azimuth `turn`, its foot at the bottom middle: colour (linear) and cover. */
-export function shot(ms: MeshData[], w: number, h: number, ppm: number, turn: number, SUN: V3) {
+/** A thing seen from azimuth `turn`, level or from `down` radians above it, its foot at the bottom middle: colour (linear) and cover. */
+export function shot(ms: MeshData[], w: number, h: number, ppm: number, turn: number, SUN: V3, down = 0) {
   const z = new Float32Array(w * h).fill(-1e9),
     rgb = new Float32Array(w * h * 3),
     f: V3 = [Math.sin(turn), 0, Math.cos(turn)],
     r = norm(cross([0, 1, 0], f)),
+    // where the eye is, and what is up to it
+    eye: V3 = [f[0] * Math.cos(down), Math.sin(down), f[2] * Math.cos(down)],
+    up: V3 = [-f[0] * Math.sin(down), Math.cos(down), -f[2] * Math.sin(down)],
+    foot = h - 6 - (down ? 0.36 * h : 0),
     // the sun keeps its place by the eye
     sun: V3 = [r[0] * SUN[0] + f[0] * SUN[2], SUN[1], r[2] * SUN[0] + f[2] * SUN[2]];
   for (const m of ms) {
@@ -28,7 +32,7 @@ export function shot(ms: MeshData[], w: number, h: number, ppm: number, turn: nu
         o = m.open?.[i] ?? 1,
         dl = m.kind === "foliage" ? clamp(dot(nn, sun) * 0.85 + 0.15) + 0.28 * clamp(-dot(nn, sun)) : clamp(dot(nn, sun)),
         amb = (0.24 + 0.16 * nn[1]) * (0.3 + 0.7 * o);
-      (sx[i] = w / 2 + dot(p, r) * ppm), (sy[i] = h - 6 - p[1] * ppm), (sz[i] = dot(p, f));
+      (sx[i] = w / 2 + dot(p, r) * ppm), (sy[i] = foot - dot(p, up) * ppm), (sz[i] = dot(p, eye));
       for (let e = 0; e < 3; e++) c[i * 3 + e] = lin(m.colors[i * 3 + e]) * (dl * [2.1, 1.85, 1.45][e] * (0.45 + 0.55 * o) + amb * [0.85, 1, 1.3][e]);
     }
     const I = m.indices!;
