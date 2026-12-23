@@ -32,7 +32,7 @@ interface Lobe {
   up: number;
   shade: number;
 }
-interface Twiggy {
+export interface Twiggy {
   h: [number, number];
   /** Stems from one foot, for the tall; without them its lobes lie on the ground. */
   stems?: number;
@@ -69,6 +69,12 @@ interface Twiggy {
   /** Flowers or berries: their colours, on how many of the twigs, and how: up a twig's end, flat on it, or here and there. */
   /** `far`: how much of its colour the whole plant has from far off (0.36 of `on`). */
   bloom?: { form: "spike" | "head" | "dots"; c: [string, string]; on: number; far?: number };
+  /** Its six habits and its triangles, where a kind has its own; for the low, how much of it is died back on one side (0 to 1),
+   *  and whether it has died out in its middle. */
+  six?: Partial<Twiggy>[];
+  most?: number[];
+  half?: number;
+  ring?: number;
 }
 /** Six plants of one kind: as it is mostly, broad, blown, close, broken open and old, many-headed. */
 const HABITS: ((t: Twiggy) => Partial<Twiggy>)[] = [
@@ -94,9 +100,26 @@ function frame(T: Twiggy, H: number, R: () => number): { wood: { l: Limb; level:
       const u = i / n,
         k = 1 - T.fall * 0.6 * u - (i ? 0.16 * R() : 0),
         r = T.size * H * (i ? g.r(0.78, 1.05) : 1.05),
-        d = i ? Math.max(0, T.spread * H - 0.7 * r) * Math.sqrt(u) * g.j(0.15) : 0,
-        p = add(mul(azel(to + i * 2.39996 + g.r(-0.3, 0.3), 0), d), mul(wind, i ? 0.8 : 0.3));
+        reach = Math.max(0, T.spread * H - 0.7 * r),
+        d = T.ring ? reach * g.r(0.72, 1) : i ? reach * Math.sqrt(u) * g.j(0.15) : 0,
+        turn = to + i * 2.39996 + g.r(-0.3, 0.3),
+        p = add(mul(azel(T.half ? to + (turn - to - TAU * Math.round((turn - to) / TAU)) * (1 - 0.5 * T.half) : turn, 0), d), mul(wind, i ? 0.8 : 0.3));
       lobes.push({ from: [p[0], 0, p[2]], c: [p[0], 0.06 * H, p[2]], r, up: k * H * 0.94, shade: g.r(-0.8, 0.8) });
+    }
+    // what has died back: bare, forked, standing out of it (all on one side, where half of it is dead)
+    for (let i = 0; i < (T.dead ?? 0); i++) {
+      const a = to + (T.half ? Math.PI + g.r(-1.3, 1.3) : i * 2.39996 + 0.9),
+        q = T.spread * H * (T.half ? g.r(0.15, 0.6) : g.r(0.1, 0.55)),
+        out = azel(a, 0),
+        foot = mul(out, q * 0.5),
+        up = H * g.r(0.75, 1.2),
+        l = g.trunk([foot, add(mul(out, q * 0.85), [g.r(-0.05, 0.05) * H, up * 0.5, g.r(-0.05, 0.05) * H]), add(mul(out, q * 1.35 + 0.18 * H), [g.r(-0.1, 0.1) * H, up, g.r(-0.1, 0.1) * H])], girth * g.r(0.7, 1.1), girth * 0.3, { flare: 0.1, n: 5, level: 1 });
+      for (let k = 0; k < 4; k++) {
+        const s2 = 0.42 + 0.15 * k,
+          b = at(l, s2),
+          t = azel(a + (k % 2 ? 1 : -1) * g.r(0.5, 1.3), g.r(0.3, 1));
+        g.limb(l, s2, along(b.p, t, H * g.r(0.16, 0.34) * (1.1 - 0.15 * k)), { r: girth * 0.36, level: k < 2 ? 1 : 2, n: 3 });
+      }
     }
     return { wood: g.wood, lobes };
   }
@@ -165,18 +188,20 @@ function fewer(ls: Lobe[], n: number): Lobe[] {
   }
   return out;
 }
-const twigs =
+export const twigs =
   (base: Twiggy): Model =>
   (seed, P) => {
-    const detail = Math.round(clamp(Number(P.detail ?? 1), 0, 2)),
+    const asked = Math.round(clamp(Number(P.detail ?? 1), 0, 2)),
+      // (a kind with triangles of its own is drawn far off as in the middle distance, only with fewer strokes: its edge stays broken)
+      detail = base.six ? Math.max(1, asked) : asked,
       habit = ((Math.floor(seed) % 6) + 6) % 6,
-      T: Twiggy = { ...base, ...HABITS[habit](base) },
+      T: Twiggy = { ...base, ...(base.six ? base.six[habit] : HABITS[habit](base)) },
       R0 = rng(Math.floor(seed) * 6301 + 77),
       own = lerp(base.h[0], base.h[1], 0.15 + 0.7 * R0()),
       H = Number(P.h ?? own),
       { wood: limbs, lobes } = frame(T, H, R0),
       R = rng(Math.floor(seed) * 131 + detail),
-      budget = (T.stems ? TALL : LOW)[detail],
+      budget = (T.most ?? (T.stems ? TALL : LOW))[asked],
       season = P.season === "autumn" ? 0.85 : Number(P.season ?? 0) || 0,
       turned = T.autumn?.map(hex),
       cols = T.leaves.map(hex).map((c, i) => (turned ? mix(c, turned[i], clamp(season * 1.15)) : c)),
@@ -190,7 +215,7 @@ const twigs =
 
     // its wood
     const bare = T.dead ?? 0,
-      shown = detail === 2 ? limbs : limbs.filter((w, i) => (T.stems ? w.level < 2 : i === 0)).slice(0, detail ? 99 : 2 + (bare ? 1 : 0));
+      shown = detail === 2 ? limbs : limbs.filter((w, i) => (T.stems || (bare && detail) ? w.level < 2 : i === 0 || (bare && w.level < 2 && i % 3 === 1))).slice(0, detail ? (asked ? 99 : 7) : 2 + (T.stems ? (bare ? 1 : 0) : Math.min(6, bare)));
     for (const w of shown) {
       const [sides, segs] = detail === 2 ? [w.level < 2 ? 5 : 3, w.level < 2 ? 5 : 3] : detail ? [3, 2] : [3, 1],
         l: Limb = { p: [], r: [], w: [] };
@@ -210,7 +235,7 @@ const twigs =
         const m = mix(a, b, 0.4);
         fol.tri(v(along(m, side, w / 2), ca, norm(add(n, mul(side, 0.35))), out), v(b, cb, n, out), v(along(a, side, -w / 2), ca, norm(add(n, mul(side, -0.35))), out));
       };
-    const few = detail ? lobes : fewer(lobes, Math.max(1, Math.floor((budget - wood.tris) / (T.stems ? 20 : 17))));
+    const few = detail ? (asked ? lobes : fewer(lobes, 3)) : fewer(lobes, Math.max(1, Math.floor((budget - wood.tris) / (T.stems ? 20 : 17))));
     // a leaf drawn whole: widest nearer its foot, folded a little along its middle, so that its halves take the light apart
     const leaf = (p: V3, e: V3, w: number, sd: V3, fn: V3, [ca, cb, cc]: V3[], out: number) => {
       const q = along(mix(p, e, 0.36), fn, 0.12 * Math.hypot(...sub(e, p))),
@@ -244,7 +269,7 @@ const twigs =
       // its inside, dark: far off, all of it
       const n = [5, 5, 6][detail],
         ground = l.c[1] < 0.5 * l.up,
-        k = [T.far?.[0] ?? (ground ? 0.9 : 1.13), ground ? 0.6 : 0.72, 0.4][detail],
+        k = T.six ? [0, asked ? 0.5 : 0.72, 0.3][detail] : [T.far?.[0] ?? (ground ? 0.9 : 1.13), ground ? 0.6 : 0.72, 0.4][detail],
         a0 = l.shade * 9,
         put = (d: V3, q: number, out: number) => {
           const p: V3 = [l.c[0] + d[0] * l.r * q, Math.max(0.03, l.c[1] + d[1] * l.up * q), l.c[2] + d[2] * l.r * q],
