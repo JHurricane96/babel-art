@@ -487,15 +487,15 @@ const karst: Shape = (x, z, base) => {
 /** Rice terraces: hills cut into steps, each a field: water that shows the sky, or young rice. */
 const terraces: Shape = (x, z, base) => {
   const H = base + 300 * (fbm(x / 640, z / 640, 271, 2) - 0.5) + 26 * (fbm(x / 170, z / 170, 272, 2) - 0.5),
-    s = 3.1,
+    // (steps no narrower than the land's own points can draw, 2 m apart: with 3.1 m, most of it in a rise of a metre or two, their edges were saw blades)
+    s = 4.2,
     t = H / s,
     i = Math.floor(t),
     f = t - i;
   // (a low rim holds the water; every so often a field ends, along its step)
-  if (vnoise(x / 118, z / 118, 280 + (i % 7)) < 0.66 && f < 0.72) (S.level = s * i + 0.2), (S.glass = true);
-  return s * (i + smooth(0.8, 0.98, f)) + (f > 0.7 && f < 0.82 ? 0.55 : 0);
+  if (vnoise(x / 118, z / 118, 280 + (i % 7)) < 0.66 && f < 0.56) (S.level = s * i + 0.2), (S.glass = true);
+  return s * (i + smooth(0.6, 1, f)) + 0.55 * smooth(0.5, 0.58, f) * smooth(0.72, 0.62, f);
 };
-export const isPaddy = (x: number, z: number, h: number) => vnoise(x / 118, z / 118, 280 + (Math.floor(h / 3.1 + 0.02) % 7));
 /** Fire land: black sand, cones with their heads blown off, and rivers of lava between. */
 const fire: Shape = (x, z, base) => {
   let h = 16 * (fbm(x / 330, z / 330, 291, 3) - 0.5),
@@ -547,6 +547,20 @@ const fire: Shape = (x, z, base) => {
   }
   return base + h;
 };
+/** The day's way through the ice (world metres), and how far the middle of a block lies from it: one right by it stood before the camera like a wall. */
+let icyWay: [number, number][] = [];
+const fromWay = new Map<number, number>();
+function offWay(cx: number, cz: number) {
+  const key = Math.round(cx) * 131072 + Math.round(cz);
+  let d = fromWay.get(key);
+  if (d === undefined) {
+    if (fromWay.size > 4000) fromWay.clear();
+    d = 1e9;
+    for (const [a, b] of icyWay) d = Math.min(d, Math.hypot(cx - a, cz - b));
+    fromWay.set(key, d);
+  }
+  return d;
+}
 /** Blue ice: a frozen sea with ridges where its floes have pushed together, and great broken blocks and tables of ice standing in it. */
 const ice: Shape = (x, z, base) => {
   let h = 1.6 * (fbm(x / 60, z / 60, 301, 2) - 0.5);
@@ -555,7 +569,7 @@ const ice: Shape = (x, z, base) => {
   round(x, z, 430, 305, 0.66, 2, (dx, dz, d, dice) => {
     const r = 16 + 74 * dice(0) ** 1.5,
       H = 12 + 44 * dice(1);
-    if (d > r * 1.7) return;
+    if (d > r * 1.7 || offWay(x - dx, z - dz) < r + 45) return;
     // (broken along straight lines: a many-sided thing, its top leaning)
     let e = -1e9;
     for (let k = 0; k < 6; k++) {
@@ -608,8 +622,11 @@ for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towe
 export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   alongside = true;
   springs = [];
+  icyWay = [];
+  fromWay.clear();
   let begun = 0;
   for (const p of L.route?.parts ?? []) {
+    if (p.region === AT["Blue ice"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
     if (p.region === AT["Sand dunes"])
       for (const u of [0.36, 0.72]) {
         const s = L.route!.from + begun + (p.to - begun) * u,
