@@ -929,7 +929,7 @@ export function renderStage(s0: Stage, w: number, h: number, ss0: number, look: 
     t1 = performance.now();
   const p = pipe(w, h);
   p.frame();
-  const style = look === "clean" ? null : new Styler(look, w, h),
+  const style = look === "clean" ? null : skyClear(new Styler(look, w, h)),
     png = style ? style.draw({ renderer, world, cam, mats, sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }) : canvas.toDataURL("image/png"),
     t2 = performance.now(),
     shows: Record<string, number> = {},
@@ -956,7 +956,7 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
   const canvas = document.getElementById("c") as HTMLCanvasElement,
     o = openStage(SETS[look](s0), canvas, w, h, ss, false),
     p = o.pipe(w, h),
-    style = new Styler(look, w, h, steady, smear),
+    style = skyClear(new Styler(look, w, h, steady, smear)),
     gl = o.renderer.getContext() as WebGL2RenderingContext,
     x = gl.getExtension("WEBGL_debug_renderer_info"),
     size = w * h * 4,
@@ -1021,6 +1021,12 @@ export function openFilm(s0: Stage, w: number, h: number, ss: number, look: Look
   };
 }
 
+/** No pale line in the sky along ridges and crowns (looks.ts); films before 2026-12-23, 20:00 have it. */
+function skyClear(s: Styler) {
+  s.clear = true;
+  return s;
+}
+
 /** A stage drawn live, to time it (live.mjs): the camera, the wind and all that flows (flow.ts) move; what a scene
  * makes anew for every frame (`moving`) stands. */
 export function openLive(s0: Stage, look: Look, steady = 0.75, smear = 0) {
@@ -1045,7 +1051,7 @@ export function openLive(s0: Stage, look: Look, steady = 0.75, smear = 0) {
     time(w: number, h: number, spend: number) {
       o.renderer.setSize(w, h, false);
       const p = o.pipe(w, h),
-        style = new Styler(look, w, h, steady, smear),
+        style = skyClear(new Styler(look, w, h, steady, smear)),
         done = () => o.renderer.readRenderTargetPixels(p.out, 0, 0, 1, 1, px),
         one = (t: number, way: string) => {
           move(t);
