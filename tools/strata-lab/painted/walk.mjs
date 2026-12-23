@@ -14,12 +14,14 @@
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place); on the card, or small
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail)
+//   book    the whole day on one sheet: --n=24 places evenly along the way, each at its own hour (or --weather=noon for all), named
+//   herds   herds as they stand and as they run, at places along the way (--at=km,km...), on one sheet; and what all that costs the processor
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|versions|birds|find|light|land|grass|look|film|parts|same|passes|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
+//   node walk.mjs way|seams|pops|hidden|clouds|versions|book|herds|birds|find|light|land|grass|look|film|parts|same|passes|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -326,6 +328,52 @@ try {
       }
     }
     console.log(since());
+  }
+  if (what.includes("book")) {
+    const n = Number(opt("n", 24)), cols = Number(opt("cols", 4)), png = await page.evaluate(async ([n, cols, weather, title]) => {
+      const P = painted, c = document.getElementById("view"), w = Math.round(c.width / 1), h = Math.round(c.height / 1), s = document.createElement("canvas"), g = s.getContext("2d"), long = P.long(), rest = () => new Promise((f) => setTimeout(f, 4));
+      s.width = cols * w; s.height = Math.ceil(n / cols) * h;
+      if (weather) P.set({ weather });
+      for (let i = 0; i < n; i++) {
+        const at = Math.min(long - 50, (long * (i + 0.3)) / n), b = await P.stand(at);
+        for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
+        P.set({ time: 20 + i });
+        for (let k = 0; k < 4; k++) P.draw(1 / 30);
+        const x = (i % cols) * w, y = Math.floor(i / cols) * h;
+        g.drawImage(c, x, y, w, h);
+        g.font = `${Math.round(h / 15)}px sans-serif`; g.fillStyle = "rgba(0,0,0,0.55)";
+        const t = `${(at / 1000).toFixed(1)} km  ${b.biome}`; g.fillRect(x, y, g.measureText(t).width + 14, h / 11); g.fillStyle = "#fff"; g.fillText(t, x + 7, y + h / 14);
+      }
+      return s.toDataURL("image/jpeg", 0.88);
+    }, [n, cols, opt("weather", ""), ""]);
+    writeFileSync(opt("out", "book.jpg"), Buffer.from(png.split(",")[1], "base64"));
+    console.log("book", since());
+  }
+  if (what.includes("herds")) {
+    const r = await page.evaluate(async ([at, weather, walkOn]) => {
+      const P = painted, c = document.getElementById("view"), s = document.createElement("canvas"), g = s.getContext("2d"), rest = () => new Promise((f) => setTimeout(f, 4)), said = [], n = 3;
+      s.width = n * c.width; s.height = at.length * c.height;
+      P.set({ weather });
+      const on = async (secs, draw) => { for (let k = 0; k < secs * 30; k++) { P.step(1 / 30); if (draw || k % 3 === 0) P.draw(1 / 30 * (draw ? 1 : 3)); while (P.busy() && !draw && P.herds.all.length === 0) { P.step(0); await rest(); } } };
+      for (let i = 0; i < at.length; i++) {
+        const b = await P.stand(at[i] * 1000), y = i * c.height, put = (k, t) => { g.drawImage(c, k * c.width, y); g.font = `${Math.round(c.height / 16)}px sans-serif`; g.fillStyle = "rgba(0,0,0,0.55)"; g.fillRect(k * c.width, y, g.measureText(t).width + 14, c.height / 12); g.fillStyle = "#fff"; g.fillText(t, k * c.width + 7, y + c.height / 16); };
+        for (let k = 0; k < 3000 && !P.herds.all.length; k++) { P.step(1 / 30); if (k % 10 === 0) await rest(); if (k > 60 && !P.busy()) break; }
+        await on(2, true);
+        const H = P.herds.all, W = P.where();
+        put(0, `${at[i]} km ${b.biome}: ${H.map((h) => `${h.herd.animals.length} ${h.kind} ${Math.hypot(h.herd.home.x - W.x, h.herd.home.z - W.z).toFixed(0)} m`).join(", ") || "none"}`);
+        said.push(`${at[i]} ${b.biome}: ${H.map((h) => `${h.herd.animals.length} ${h.kind}`).join(", ") || "none"}`);
+        if (H[0]) { P.herds.off(H[0], P.walker(), true); }
+        await on(3.2, true); put(1, "called away, 3 s on");
+        P.walk(true, 6); for (let k = 0; k < 4000 && !(P.herds.all.some((h) => h.site >= 0 && h.s - P.where().along < 55) && !P.busy()) && P.where().along < 900; k++) { P.step(1 / 30); if (k % 10 === 0) P.draw(1 / 3); while (P.busy()) { P.step(0); await rest(); } }
+        P.walk(true, 1); await on(1, true); put(2, `walked ${P.where().along.toFixed(0)} m: ${P.herds.all.map((h) => `${h.herd.animals.length} ${h.kind} ${(h.s - P.where().along).toFixed(0)} m on`).join(", ") || "none"}`);
+        P.walk(false);
+      }
+      const t0 = performance.now(); let k = 0; const w = P.walker(); for (; k < 300; k++) P.herds.step({ ...w, now: w.now + k / 30 }, 1 / 30), P.herds.tell(w.now + k / 30);
+      return { said, ms: (performance.now() - t0) / k, png: s.toDataURL("image/jpeg", 0.9) };
+    }, [opt("at", "23.7,34,95.8,137,147.3,157.5,178.1,198.7").split(",").map(Number), opt("weather", "noon")]);
+    for (const t of r.said) console.log("  ", t);
+    console.log(`the last herds took ${r.ms.toFixed(2)} ms of the processor a frame`, since());
+    writeFileSync(opt("out", "herds.jpg"), Buffer.from(r.png.split(",")[1], "base64"));
   }
   if (what.includes("birds")) {
     // each habit sent once, from where we stand; drawn at three moments of it; and that none of them goes through the land

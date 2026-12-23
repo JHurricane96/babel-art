@@ -17,6 +17,7 @@ import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, terrain } from "./ground";
 import { Gusts } from "./gusts";
+import { Herds, type Walker } from "./herds";
 import { Horizon } from "./horizon";
 import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
@@ -100,13 +101,18 @@ const wood = new Wood(light.casters),
   /** Shrubs and rocks. */
   low = new Wood(undefined, true, !lite),
   life = new Life(),
+  herds: Herds = new Herds(
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: (a, b, r) => wood.crowns(a, b, r) },
+    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
+    async (c) => { for (const t of c.tex) await (warmed ? chore(() => renderer.initTexture(t)) : renderer.initTexture(t)); },
+  ),
   horizon = new Horizon(),
   gusts = new Gusts();
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.map((b) => b.mesh), sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -215,7 +221,9 @@ let light1: ReturnType<typeof daylight>,
   moment: Moment,
   /** How often the light has been set anew at once. */
   resets = 0;
-const DAY = () => (places[places.length - 1]?.at ?? 1) + 2000,
+/** How long the day is, in metres walked. */
+let dayLong = 1;
+const DAY = () => dayLong,
   sunAlong = (at: number) => {
     let i = 0;
     while (i < suns.length - 1 && suns[i + 1].at < at) i++;
@@ -290,6 +298,7 @@ function draw(dt: number) {
   AIR.windT.value = time;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
+  herds.tell(time);
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
@@ -567,7 +576,7 @@ async function go(i: number) {
   const T = joined(trees),
     U = joined(lows),
     make = (add: () => THREE.Mesh) => my === trip && ready(add());
-  await Promise.all([grow(wood, T, make), grow(low, U, make)]);
+  const [cast] = (await Promise.all([herds.forBiomes([p.biome]), grow(wood, T, make), grow(low, U, make)]))[0];
   if (my !== trip) return;
   wood.plant(wood.sorted(T));
   low.plant(low.sorted(U));
@@ -579,6 +588,7 @@ async function go(i: number) {
   Object.assign(lean, { to: 0, now: 0, v: 0, held: 99 });
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   life.clear(time);
+  herds.clear();
   frames = 0;
   landed = true;
   floor = floorTo = lowest(p.x, p.z, p.az);
@@ -590,12 +600,14 @@ async function go(i: number) {
     warmed = true;
     say("Mixing the colours…");
     await new Promise((f) => setTimeout(f, 30));
+    herds.warm(cast);
     const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
     for (const [m] of hid) m.visible = true;
     for (let k = 0; k < 2; k++) draw(1 / 60);
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
+    herds.warm();
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
@@ -687,6 +699,8 @@ function about(): Here {
     [ax, az] = walkOn ? pointAt(way, wayAt, along + 4) : [x, z];
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), crowns: wood.crowns };
 }
+/** And the herds. */
+const walker = (): Walker => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: (s) => pointAt(way, wayAt, Math.max(0, Math.min(wayEnd(), s))), going, half: half() });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -707,7 +721,7 @@ function advance(dt: number) {
     if (Math.abs(floorTo - floor) > 0.5) floor += (floorTo - floor) * (1 - Math.exp(-dt / 15));
     dev?.set(moment.look, floor);
   }
-  if (dt && places.length && moment) life.step(about());
+  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt);
   light.turn(dt / 3);
   stream();
   if (!reorigin()) {
@@ -787,6 +801,7 @@ async function start() {
   say("Finding places…");
   const found = await ask({ type: "places", land: L, km: 40 });
   places = found.spots;
+  dayLong = (places[places.length - 1]?.at ?? 1) + 2000;
   light1 = daylight(SEED);
   moment = light1.fixed("noon");
   grids.rock(L.rock, L.n, L.cell);
@@ -1068,6 +1083,14 @@ function tune(o: { over?: number; samples?: number }) {
   marks,
   places: () => places.map((p) => ({ ...p, name: BIOMES[p.biome].name })),
   go,
+  /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
+  stand: async (at: number) => {
+    const { spot } = await ask({ type: "spot", coarse: coarse.pts, coarseAt: coarse.at, at });
+    places.push(spot);
+    await go(places.length - 1);
+    return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
+  },
+  long: () => dayEnd(),
   eye,
   draw,
   set: (o: { weather?: string; smear?: number; time?: number }) => {
@@ -1084,6 +1107,8 @@ function tune(o: { over?: number; samples?: number }) {
   wood: () => wood,
   low: () => low,
   life,
+  herds,
+  walker,
   about,
   parts: { light, land, grass, grids, sky, cam },
   style: () => style,
