@@ -7,6 +7,7 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | --- | --- |
 | `setup.sh` | makes the machine, its storage and the key; run once, in Google Cloud Shell |
 | `remove.sh` | deletes all of that again |
+| `survey.sh` | for a day, asks Google hourly for each kind of card in several zones, to see which are really free (below) |
 | `machine/` | what runs on the machine: `startup.sh` at every start, `runner.mjs` for the work, `probe.mjs` to try the graphics card |
 | `jobs/` | the work it is asked to do; only on the branches it watches |
 | `branches.txt` | the branches it watches besides its own |
@@ -48,6 +49,19 @@ where it finds one. The key, the storage and what is in it stay; the machine's o
 ```sh
 gcloud compute instances delete strata-render --zone=THE-ZONE --quiet
 ```
+
+## Which cards are really free
+
+A machine's disk stays in its zone, so a kind of card that is always free in one zone would save moving it. `survey.sh`, run
+in Cloud Shell, finds out: a small helper without a card asks once an hour for a day, in up to four American zones for
+each kind, and gives back at once what it gets. It asks nothing while the drawing machine is on. Then it deletes itself; `survey.sh stop`
+ends it early. At most about $5. Its answers are in the bucket under `survey/`. Not run on Google yet (2026-12-23).
+
+| | an hour | |
+| --- | --- | --- |
+| L4 (`g2-standard-4`) | $0.71 | what we have |
+| an eighth of an RTX PRO 6000 (`g4-standard-6`) | $0.65 | newer; whether our pages draw on it is not known. Its disk is of another kind (Hyperdisk) |
+| T4 (`n1-standard-4`) | about $0.54 | Google ends it on 2027-08-01 |
 
 ## What limits it
 
