@@ -96,9 +96,11 @@ async function page() {
       await p.waitForFunction(() => window.painted?.loaded?.()?.marks || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 170000, polling: 100 });
       const o = await p.evaluate(() => painted.loaded());
       let was = 0;
-      if (process.argv.includes("--budget")) for (const [k, t] of Object.entries(o.marks)) { const d = (t - was) / 1000; if (d > (MAY[k] ?? 1e9)) bad++, console.log(`BAD  ${k} took ${d.toFixed(1)} s, ${MAY[k]} allowed`); was = t; }
+      if (process.argv.includes("--budget")) for (const [k, t] of Object.entries(o.marks)) { if (k === "asked") continue; const d = (t - was) / 1000; if (d > (MAY[k] ?? 1e9)) bad++, console.log(`BAD  ${k} took ${d.toFixed(1)} s, ${MAY[k]} allowed`); was = t; }
       was = 0;
-      console.log(`${time}: the world from ${o.cameBy}; ${Object.entries(o.marks).map(([k, t]) => { const d = t - was; was = t; return `${k} ${(d / 1000).toFixed(1)}`; }).join(", ")}; ready after ${(o.marks.ready / 1000).toFixed(1)} s (and ${(o.began / 1000).toFixed(1)} before our code began)`);
+      console.log(`${time}: the world from ${o.cameBy}; ${Object.entries(o.marks).sort((a, b) => a[1] - b[1]).map(([k, t]) => { const d = t - was; was = t; return `${k} ${(d / 1000).toFixed(1)}`; }).join(", ")}; ready after ${(o.marks.ready / 1000).toFixed(1)} s (and ${(o.began / 1000).toFixed(1)} before our code began)`);
+      if (o.programs) console.log(`  drawing programs: ${o.programs[0]} asked for before the first frame, ${o.programs[1]} in all`);
+      if (process.argv.includes("--late")) for (const q of o.late) console.log(`    late: … ${q}`);
       console.log(`  ${o.workers} workers: ${Object.entries(o.jobs).map(([k, [n, ms]]) => `${k} ${n}, ${(ms / 1000).toFixed(1)} s`).join("; ")}`);
       if (time === "first" && process.argv.includes("--again")) await p.waitForTimeout(6000);
     }

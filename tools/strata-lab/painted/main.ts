@@ -25,7 +25,7 @@ import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
 import { type Here, Life } from "./life";
-import { Grass, Wood } from "./plants";
+import { Grass, Wood, SHADE } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Spot, look, mean as meanOf, score } from "./survey";
@@ -465,8 +465,8 @@ function ready(mesh: THREE.Mesh) {
   // (into a picture, as it will be drawn: for the screen itself the shaders would be others)
   renderer.setRenderTarget(tiny);
   renderer.compile(mesh, cam, scene);
-  // its shape, and the shaders of its shadow and of how it moves
-  for (const f of [plain, mesh.userData.casts ? mesh.customDepthMaterial : undefined, mesh.userData.moves as THREE.Material | undefined]) {
+  // its shape, and the shaders of its shadow
+  for (const f of [plain, mesh.userData.casts ? mesh.customDepthMaterial : undefined]) {
     if (!f) continue;
     const m = new THREE.Mesh(mesh.geometry, f);
     m.frustumCulled = false;
@@ -629,6 +629,63 @@ let trip = 0,
   gauge = 0,
   further = 1;
 const roomy = (k: number) => ((further = k), wood.roomy(k), low.roomy(k));
+/** Have the drawing programs begun while the workers make the land. There are some fifty, and it is the graphics driver that makes them, on its own time, once it is asked; it used to be
+ * asked when all else was done. So a frame is gone through as it will be drawn, but where it would draw we only note what with; and then its programs are asked for, one a turn, so that
+ * the workers do not wait for their next jobs. What it asks for too little is made when it is first drawn, as before (`load.mjs --page` counts it). */
+const samples: Wood[] = [];
+let foreseen = Promise.resolve();
+async function foresee() {
+  const render = renderer.render,
+    noted: { o: THREE.Mesh; m: THREE.Material; s: THREE.Scene; c: THREE.Camera; to: THREE.WebGLRenderTarget | null }[] = [],
+    seen = new Set<string>(),
+    note = (o: THREE.Object3D, s: THREE.Scene, c: THREE.Camera, also?: THREE.Material) => {
+      const to = renderer.getRenderTarget(),
+        m = also ?? ((o as THREE.Mesh).material as THREE.Material | undefined);
+      if (!m) return;
+      const key = `${m.uuid} ${to ? `${to.texture.type} ${to.samples} ${to.texture.colorSpace}` : "screen"}`;
+      if (!seen.has(key)) seen.add(key), noted.push({ o: o as THREE.Mesh, m, s, c, to });
+    };
+  resize();
+  samples.push(Wood.samples(false, false), Wood.samples(true, !lite));
+  // (all that may move is there for this once: the wet paint has programs only for a frame in which something does)
+  const strange = samples.map((w) => w.group),
+    hid: THREE.Object3D[] = [],
+    gust = AIR.gust.value;
+  AIR.gust.value = Math.max(0.3, gust);
+  works.warm(true);
+  motes.warm(true);
+  scene.add(...strange);
+  scene.traverse((o) => o.userData.moves && !o.visible && (hid.push(o), (o.visible = true)));
+  // (of the scene itself, what is not to be seen just now, too)
+  renderer.render = ((s: THREE.Scene, c: THREE.Camera) => s[renderer.getRenderTarget() === dev!.main ? "traverse" : "traverseVisible"]((o) => note(o, s, c))) as typeof render;
+  try {
+    draw(0);
+    // (their shadows, a tree's as `ready` has them; and those of the far woods)
+    renderer.setRenderTarget(tiny);
+    scene.traverse((o) => (o.userData.casts || (o as THREE.Mesh).castShadow) && (o as THREE.Mesh).customDepthMaterial && note(o, o.userData.casts ? wings : scene, cam, (o as THREE.Mesh).customDepthMaterial));
+    note(new THREE.Mesh(new THREE.BufferGeometry(), SHADE), light.casters, cam);
+  } finally {
+    renderer.render = render;
+    renderer.setRenderTarget(null);
+    scene.remove(...strange);
+    for (const o of hid) o.visible = false;
+    AIR.gust.value = gust;
+    works.warm(false);
+    motes.warm(false);
+  }
+  for (const { o, m, s, c, to } of noted) {
+    await new Promise((f) => setTimeout(f, 0));
+    const own = o.material;
+    o.material = m;
+    renderer.setRenderTarget(to);
+    try {
+      renderer.compile(o, c, s);
+    } finally {
+      o.material = own;
+      renderer.setRenderTarget(null);
+    }
+  }
+}
 async function go(i: number) {
   const p = places[i],
     my = ++trip,
@@ -697,6 +754,8 @@ async function go(i: number) {
     // everything that may come into view is drawn once before anything is shown: a shader takes a while to be made, and that is a stop if it is made while walking
     warmed = true;
     say("Mixing the colours…");
+    await foreseen;
+    madeAhead = renderer.info.programs?.length ?? 0;
     await new Promise((f) => setTimeout(f, 30));
     herds.warm(cast);
     ready(works.warm(true));
@@ -931,7 +990,9 @@ const t0 = performance.now(),
   /** When each part of getting ready was done (ms from the start; the first time only). */
   marks: Record<string, number> = {},
   mark = (k: string) => (marks[k] ??= Math.round(performance.now() - t0));
-let loaded: Record<string, unknown> = {};
+let loaded: Record<string, unknown> = {},
+  /** How many drawing programs there were when the first frame was drawn. */
+  madeAhead = 0;
 /** How the day's world was come by: from beside the page, kept in the browser, or made. */
 let cameBy = "";
 /** The day's world as it lies beside the page (worlds.mjs), if this one was built with any and it can be had: a third of a megabyte, instead of the 12 s and more it takes to make it. */
@@ -982,9 +1043,10 @@ async function start() {
     best = places.reduce((a, p, i) => (p.score > places[a].score ? i : a), 0);
   coarse = { pts: found.coarse, at: found.coarseAt };
   void listed?.().catch(fail);
+  if (!Q.has("late")) foreseen = foresee().then(() => void mark("asked"), (e) => void console.warn("programs not asked for beforehand:", e));
   await go(want !== null ? Math.min(places.length - 1, Math.max(0, Number(want))) : best);
   mark("ready");
-  loaded = { marks: { ...marks }, jobs: Object.fromEntries(Object.entries(jobs).map(([k, o]) => [k, [o.n, Math.round(o.work)]])), workers: nW };
+  loaded = { marks: { ...marks }, jobs: Object.fromEntries(Object.entries(jobs).map(([k, o]) => [k, [o.n, Math.round(o.work)]])), workers: nW, programs: [madeAhead, renderer.info.programs?.length ?? 0], late: (renderer.info.programs ?? []).slice(madeAhead).map((q: any) => (renderer.getContext().getShaderSource(q.fragmentShader) ?? "").replace(/^#.*$/gm, "").replace(/\s+/g, " ").slice(-260)) };
   if (Q.has("walk")) (pace = Number(Q.get("walk")) || pace), (walkOn = true), shown();
 }
 

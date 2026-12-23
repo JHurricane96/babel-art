@@ -96,7 +96,7 @@ const AFAR = {
   pose: TREE.pose,
 };
 /** Writes how far from the sun things stand (Light's far shadows). */
-const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
+export const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
 /** (three notes how many instances a shape has room for when it first draws it, and never draws more: to be told when there is room for more.) */
 const grew = (g: THREE.InstancedBufferGeometry) => void ((g as { _maxInstanceCount?: number })._maxInstanceCount = undefined);
 /** Trees on their land: as given, by tile, and for each its height, turn (2), pace, line, hue (3) and shape. */
@@ -286,6 +286,13 @@ export class Wood {
     const s = new Set<number>();
     for (let i = 4; i < trees.length; i += 6) s.add(trees[i]);
     return [...s];
+  }
+  /** One of each sort of thing, a single triangle, to have their drawing programs made before there are any (main.ts, `foresee`). To be kept: with the last that uses it a program goes. */
+  static samples(low: boolean, whole: boolean, pics?: Pictures) {
+    const w = new Wood(undefined, low, whole, pics),
+      four = () => new Uint8Array(12);
+    for (const kind of low ? [100, 200] : [0]) for (let lod = 0; lod < 3; lod++) w.add(kind, 1, lod, { pos: new Float32Array(9), nor: new Int8Array(12), col: new Uint16Array(9), more: four(), idx: new Uint32Array([0, 1, 2]), ...(lod < 2 ? { to: new Int16Array(12), toNor: new Int8Array(12), toCol: new Uint16Array(12) } : {}) });
+    return w;
   }
   /** A version of a tree has been made (\`lod\` 0 near, 1, 2 far). */
   add(kind: number, seed: number, lod: number, m: Grown) {
