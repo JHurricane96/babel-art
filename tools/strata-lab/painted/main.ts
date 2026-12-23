@@ -327,6 +327,10 @@ function pose(dt: number) {
   cam.updateMatrixWorld();
   return fwd;
 }
+/** The sharp shadows are drawn once in so many frames. */
+let every = Number(Q.get("every")) || 2;
+/** Is there anything about whose shadow moves fast: an animal, someone walking, a mill that turns? */
+const quick = () => herds.bands.some((b) => b.mesh.visible) || works.all.some((w) => w.turns.some((m) => m.visible && m.castShadow));
 function draw(dt: number) {
   time += dt;
   frames++;
@@ -354,8 +358,9 @@ function draw(dt: number) {
   light.flash.intensity = f * 2.2;
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
   light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400), patient && frames > 3);
-  // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
-  renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
+  // (every other frame, for leaves sway so little in between that their shadows can wait; but not where something quick has one, which would fall behind it and catch up by turns.
+  // On a phone even then)
+  renderer.shadowMap.needsUpdate = steadily || frames % (lite || !quick() ? every : 1) === 0 || frames < 5 || shifted;
   shifted = false;
   dev!.run(renderer, scene, cam);
   style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
@@ -1343,7 +1348,8 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number }) {
+function tune(o: { over?: number; samples?: number; every?: number }) {
+  every = o.every ?? every;
   over = o.over ?? over;
   if (o.samples !== undefined) dev?.sampled(o.samples);
   size = { w: 0, h: 0 };
