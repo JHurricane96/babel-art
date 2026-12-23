@@ -40,13 +40,22 @@ a machine with 32 processors and no card instead (n2d-highcpu-32, about $1 an ho
 a graphics card, and such machines are rarely all taken. It cannot show anything live, and it cannot tell how
 fast things run on a real card.
 
+## Moving it to where a card is free
+
+The machine can only be started in the zone it was made in. If that has had no card for hours, delete it and run the setup again: it tries fifteen zones and stays
+where it finds one. The key, the storage and what is in it stay; the machine's own count of the month's hours starts again. Then give Claude the line it prints.
+
+```sh
+gcloud compute instances delete strata-render --zone=THE-ZONE --quiet
+```
+
 ## What limits it
 
 | | |
 | --- | --- |
 | The key | `compute.instances.get`, `start` and `stop` on this one machine, and reading its one bucket. It cannot make, resize, change or delete anything, or see the rest of the project |
 | Hours | 100 in a calendar month. The machine counts them itself and turns off when they are used up; neither the key nor the work it does can change that. The owner can: put `HOURS=150` (say) in front of the setup line and run it again |
-| One go | half an hour with nothing to do, or six hours (Google stops it) |
+| One go | half an hour with nothing to do, or six hours (Google stops it). `IDLE=120` (minutes) and `LONG=12` (hours) in front of the setup line make a machine that keeps its card longer; the hours in the month stay the limit |
 | Graphics cards | Google allows the project one |
 
 So with a card, at about $0.71 an hour (g2-standard-4, one NVIDIA L4, us-central1), it is at most about $71 a month;

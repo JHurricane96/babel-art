@@ -16,6 +16,10 @@ else
   KIND=g2-standard-4 CENTS=71 # one NVIDIA L4, 4 processors
   ZONES=$(echo us-central1-{a,b,c,f} us-east1-{b,c,d} us-west1-{a,b,c} us-east4-{a,c} us-west4-{a,c} europe-west4-{a,b,c} europe-west1-{b,c})
 fi
+# LONG: the most hours it may be on in one go; IDLE: the minutes with nothing to do after which it turns itself off. (Off, it gives its graphics card back, and may wait hours
+# for the next: longer costs a little more and waits less.) Both only count when the machine is made.
+LONG=${LONG:-6} IDLE=${IDLE:-30}
+[[ $LONG =~ ^[0-9]+$ && $IDLE =~ ^[0-9]+$ && $LONG -ge 1 && $LONG -le 24 ]] || { echo 'LONG is 1 to 24 (hours), IDLE a number of minutes' >&2; exit 1; }
 WANTED=${HOURS:-} HOURS=${HOURS:-100} # how long it may be on in a calendar month; the machine itself sees to it (machine/startup.sh)
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
@@ -130,10 +134,10 @@ else
   # Zones with this kind of machine. One that has none, or none free, just says so.
   for T in $ZONES; do
     if try "Making it in $T" gcloud compute instances create $NAME --zone="$T" --machine-type="$KIND" --maintenance-policy=TERMINATE --no-restart-on-failure \
-      --max-run-duration=6h --instance-termination-action=STOP \
+      --max-run-duration=${LONG}h --instance-termination-action=STOP \
       --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-balanced \
       --service-account="$WHO" --scopes=https://www.googleapis.com/auth/devstorage.read_write \
-      --metadata="strata-hours=$HOURS,strata-bucket=$B,strata-branch=$BRANCH,strata-repo=$REPO" --metadata-from-file=startup-script=/tmp/strata-machine.sh; then Z=$T; break; fi
+      --metadata="strata-hours=$HOURS,strata-long=$LONG,strata-idle=$IDLE,strata-bucket=$B,strata-branch=$BRANCH,strata-repo=$REPO" --metadata-from-file=startup-script=/tmp/strata-machine.sh; then Z=$T; break; fi
     case $ERR in
       *_ALL_REGIONS*) say "Google's yes has not reached everywhere yet. Run this again in a quarter of an hour."; echo "$ERR"; exit 1 ;;
       *"enough resources"* | *"currently unavailable"* | *STOCKOUT* | *EXHAUSTED*) echo "      none free there just now" ;;
