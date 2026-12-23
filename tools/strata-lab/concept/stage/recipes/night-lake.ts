@@ -1,8 +1,7 @@
 // Where could the night camp be staged in a day's land? By arithmetic, along the day's walk:
 //   npx tsx tools/strata-lab/concept/stage/recipes/night-lake.ts [YYYYMMDD ...]
 import { generateWorld } from "../../../../../engine/strata/world2d";
-import { KIND } from "../../../vista/common";
-import { G, biomeAt, ground, groundKind, landFromWorld, setLand } from "../../../vista/land";
+import { G, ground, landFromWorld, setLand } from "../../../vista/land";
 import { planJourney, pointAt } from "../../../vista/journey";
 
 const days = process.argv.slice(2).filter((a) => /^\d{8}$/.test(a)).map(Number);
@@ -10,7 +9,7 @@ for (const seed of days.length ? days : [20261222]) {
   const L = landFromWorld(generateWorld(seed, { n: 512 }));
   setLand(L);
   const j = planJourney(L), total = Math.min(40000, j.coarseAt[j.coarseAt.length - 1]),
-    wet = (x: number, z: number) => { const h = ground(x, z); return h < G.level || groundKind(x, z, h, 0.02, biomeAt(x, z))[0] === KIND.LAKE; };
+    wet = (x: number, z: number) => { const h = ground(x, z); return h < G.level && (G.lake || G.sea); }; // (a lake or the sea, not a river: an earlier count took both)
   let stops = 0, shore = 0, wide = 0, high = 0;
   const best: string[] = [];
   for (let s = 0; s < total; s += 200) {
