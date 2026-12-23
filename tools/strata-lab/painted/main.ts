@@ -57,8 +57,9 @@ const queue: Job[] = [],
     return w;
   });
 const pump = () => {
-    // (while we are being shown the land, the next is made with half the workers: all of them together would hold up the drawing)
-    const most = $("loading").hidden ? (lite ? 2 : Math.ceil(nW / 2)) : nW;
+    // (while we are being shown the land, the next is made by one worker, as long as there is plenty of it round us: two of them took the processor from the drawing on a
+    // machine with four, and frames of 27 ms became 46. If it runs short, by half of them)
+    const most = $("loading").hidden ? (room() > 1000 + 5 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
     while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
         j = queue.shift()!;
