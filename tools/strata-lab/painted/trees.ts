@@ -6,7 +6,7 @@ import { GROUND } from "../concept/models/painted-ground";
 import { ROCKS } from "../concept/models/painted-rocks";
 import { SHRUBS } from "../concept/models/painted-shrubs";
 import { TREE_KINDS } from "../vista/common";
-import { AUTUMN, LAND_NAMES, landParams } from "./lands";
+import { AUTUMN, LAND_NAMES, landParams, wideOf } from "./lands";
 import { LOW_NAMES, asMade, bloomOf } from "./low";
 import { LANDS } from "../concept/models/painted-lands";
 
@@ -215,7 +215,7 @@ function made1(kind: number, seed: number, lod: number): Grown {
   const name = LAND_NAMES[kind] ?? LOW_NAMES[kind] ?? TREE_KINDS[kind % AUTUMN].name,
     made = [(kind < 100 ? PAINTED : kind < 200 ? SHRUBS : kind < 300 ? ROCKS : kind < 400 ? GROUND : LANDS)[name](seed, { detail: 2 - lod, ...landParams(kind), ...(kind >= AUTUMN && kind < 100 ? { season: "autumn" } : {}), ...(bloomOf(kind) ? { bloom: bloomOf(kind)! } : {}) })].flat(),
     n = made.reduce((a, d) => a + d.positions.length / 3, 0),
-    top = asMade(kind) ? 1 : made.reduce((a, d) => d.positions.reduce((b, y, i) => (i % 3 === 1 ? Math.max(b, y) : b), a), 0.01),
+    top = asMade(kind) ? 1 : made.reduce((a, d) => d.positions.reduce((b, y, i) => (i % 3 === 1 ? Math.max(b, y) : b), a), 0.01) * wideOf(kind),
     o: Grown = { pos: new Float32Array(n * 3), nor: new Int8Array(n * 4), col: new Uint16Array(n * 3), more: new Uint8Array(n * 4), idx: new Uint32Array(made.reduce((a, d) => a + (d.indices?.length ?? d.positions.length / 3), 0)) };
   let v = 0,
     t = 0;

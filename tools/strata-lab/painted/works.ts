@@ -9,10 +9,14 @@ import { SKY, lit } from "./air";
 
 /** How brightly windows glow, by the hour. */
 export const LAMP = { value: 0.3 };
-const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; uniform float hangs, lamp; uniform vec3 eyeAt; varying vec2 vFade; varying float vGlow;
+const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; uniform float hangs, lamp; uniform vec3 eyeAt; uniform vec4 spinAt; uniform vec3 spinAxis; varying vec2 vFade; varying float vGlow;
+    vec3 spun(vec3 v, float t) { float a = mod(spinAt.w * t, 6.2831853); return v * cos(a) + cross(spinAxis, v) * sin(a) + spinAxis * dot(spinAxis, v) * (1.0 - cos(a)); }
     vec3 blown(vec3 q, float t) { if (more.x < 0.5 && more.y > 0.5) { vec2 w = q.xz + siteAt.xz; return vec3(0.0, 0.07 * sin(t * 1.1 + w.x * 0.22 + w.y * 0.1) + 0.05 * sin(t * 1.7 + w.y * 0.3), 0.0); } return more.x * more.y * 0.07 * (0.35 + gust) * vec3(sin(t * 2.6 + q.x * 0.9 + q.y), 0.5 * sin(t * 3.1 + q.z), sin(t * 2.2 + q.z * 0.8 + q.y)) + vec3(0.0, hangs * (0.55 * sin(t * 0.21 + siteAt.x * 0.01) + 0.2 * sin(t * 0.37)), 0.0); }`,
   POSE = `{ float d = distance(siteAt.xz, eyeAt.xz); vFade = vec2(shown.x * smoothstep(shown.y - 20.0, shown.y, d + 0.01), shown.z > 0.0 ? smoothstep(shown.z - 20.0, shown.z, d) : 0.0); vGlow = more.w; }
-    n = normal; a = position + siteAt; p = a + blown(position, T);`;
+    n = normal; a = position + siteAt; p = a + blown(position, T);
+    if (spinAt.w != 0.0) { n = spun(normal, T); p += spinAt.xyz + spun(position - spinAt.xyz, T) - position; }`,
+  /** Nothing of it turns. */
+  STILL = { spinAt: { value: new THREE.Vector4(0, 0, 0, 0) }, spinAxis: { value: new THREE.Vector3(1, 0, 0) } };
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
   lit(m);
@@ -25,7 +29,7 @@ function glowing<M extends THREE.Material>(m: M): M {
   };
   return m;
 }
-function drawn(b: Built, u: Record<string, THREE.IUniform>) {
+function drawn(b: Built, u: Record<string, THREE.IUniform>, turns = false) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(b.pos, 3));
   g.setAttribute("normal", new THREE.BufferAttribute(b.nor, 4, true));
@@ -34,7 +38,7 @@ function drawn(b: Built, u: Record<string, THREE.IUniform>) {
   g.setIndex(new THREE.BufferAttribute(b.idx, 1));
   const mesh = flowing(g, { decl: DECL, pose: POSE, tint: "vColor.rgb = color;", lit: glowing, uniforms: u });
   thinning(mesh.customDepthMaterial!);
-  delete mesh.userData.moves; // (what sways here sways in place)
+  if (!turns) delete mesh.userData.moves; // (what sways here sways in place)
   mesh.userData.casts = true;
   return mesh;
 }
@@ -45,6 +49,9 @@ interface Work {
   site: Site;
   near: THREE.Mesh;
   far: THREE.Mesh;
+  /** Sails and wheels; and how much of them is to be seen. */
+  turns: THREE.Mesh[];
+  c: THREE.Vector4;
   u: { siteAt: { value: THREE.Vector3 }; hangs: { value: number }; lamp: typeof LAMP; eyeAt: typeof EYE };
   a: THREE.Vector4;
   b: THREE.Vector4;
@@ -72,7 +79,7 @@ export class Works {
   warm(on: boolean) {
     if (on) {
       const n = new Int8Array(12).fill(64);
-      this.dummy = drawn({ pos: new Float32Array(9), nor: n, col: new Uint16Array(9), more: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]) }, { siteAt: { value: new THREE.Vector3() }, hangs: { value: 0 }, lamp: LAMP, eyeAt: EYE, shown: { value: new THREE.Vector4(1, -30, 0, 0) } });
+      this.dummy = drawn({ pos: new Float32Array(9), nor: n, col: new Uint16Array(9), more: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]) }, { siteAt: { value: new THREE.Vector3() }, hangs: { value: 0 }, lamp: LAMP, eyeAt: EYE, shown: { value: new THREE.Vector4(1, -30, 0, 0) }, ...STILL }, true);
       this.group.add(this.dummy);
     } else if (this.dummy) this.group.remove(this.dummy), this.dummy.geometry.dispose();
     this.smoke.mesh.visible = on;
@@ -88,23 +95,24 @@ export class Works {
     this.smoke.from([]);
   }
   private drop(w: Work) {
-    for (const m of [w.near, w.far]) this.group.remove(m), m.geometry.dispose(), (m.material as THREE.Material).dispose(), m.customDepthMaterial!.dispose();
+    for (const m of [w.near, w.far, ...w.turns]) this.group.remove(m), m.geometry.dispose(), (m.material as THREE.Material).dispose(), m.customDepthMaterial!.dispose(), (m.userData.moves as THREE.Material | undefined)?.dispose();
   }
   /** Have one made and stand it there. */
   async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string) {
     const my = this.trip,
       site = await this.make(way, seed, kind);
     if (!site || my !== this.trip) return undefined;
-    const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE },
+    const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE, ...STILL },
       a = new THREE.Vector4(soft ? 0 : 1, -30, FINE + 20, 0),
       b = new THREE.Vector4(soft ? 0 : 1, FINE + 20, 0, 0),
       near = drawn(site.near, { ...base, shown: { value: a } }),
-      far = drawn(site.far, { ...base, shown: { value: b } });
-    await this.ready(near);
-    await this.ready(far);
+      far = drawn(site.far, { ...base, shown: { value: b } }),
+      c = new THREE.Vector4(soft ? 0 : 1, -30, 0, 0),
+      turns = site.turns.map((t) => drawn(t.built, { ...base, shown: { value: c }, spinAt: { value: new THREE.Vector4(...t.at, t.speed) }, spinAxis: { value: new THREE.Vector3(...t.axis) } }, true));
+    for (const m of [near, far, ...turns]) await this.ready(m);
     if (my !== this.trip) return undefined;
-    const w: Work = { s, site, near, far, u: base, a, b, since: now, soft };
-    this.group.add(near, far);
+    const w: Work = { s, site, near, far, turns, u: base, a, b, c, since: now, soft };
+    this.group.add(near, far, ...turns);
     this.all.push(w);
     this.clearing(site.clear);
     this.from(origin);
@@ -177,7 +185,8 @@ export class Works {
         continue;
       }
       const k = q.soft ? Math.min(1, (w.now - q.since) / 4) : 1;
-      (q.a.x = k), (q.b.x = k);
+      q.a.x = q.b.x = q.c.x = k;
+      for (const m of q.turns) (m.visible = d < 1500), (m.castShadow = d < 190 + q.site.r);
       q.near.visible = d < FINE + 40;
       q.far.visible = d > FINE - 20;
       q.near.castShadow = d < 190 + q.site.r;

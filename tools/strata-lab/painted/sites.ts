@@ -3,7 +3,7 @@
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
-import { LANDS } from "../concept/models/painted-lands";
+import { LANDS, turning } from "../concept/models/painted-lands";
 import type { MeshData, Params } from "../concept/models/types";
 import { hash2 } from "../vista/common";
 import { G, biomeAt, ground } from "../vista/land";
@@ -36,6 +36,8 @@ export interface Site {
   floats: boolean;
   /** A bridge: from where to where (x, z, x, z), and how high its planks are. */
   over?: [number, number, number, number, number];
+  /** What turns (a mill's sails, its wheel): about which point (from the middle), about what axis, how fast (radians a second). In the scene's directions. */
+  turns: { built: Built; at: [number, number, number]; axis: [number, number, number]; speed: number }[];
 }
 interface Part {
   /** Afloat: it rides on the water. */
@@ -52,6 +54,8 @@ interface Part {
   size?: number;
   /** Near by, in how much detail (1). */
   fine?: number;
+  /** A part of a model that turns: where it sits on that, and along what its axle (its own x) lies. */
+  on?: { at: number[]; axis: number[] };
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
@@ -67,11 +71,20 @@ function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: numbe
       s = -p.fz,
       e = p.size ?? 1,
       leaf = m.kind === "foliage" ? 255 : 0,
-      glow = m.kind === "emissive" ? 255 : 0;
+      glow = m.kind === "emissive" ? 255 : 0,
+      X = p.on?.axis,
+      lay = (u: number, v: number, w: number, at: number[]): [number, number, number] => {
+        // (its x along the axle, its y as near to up as that lets it)
+        const l = Math.hypot(X![0], X![2]) || 1,
+          Z = [-X![2] / l, 0, X![0] / l],
+          Y = [Z[1] * X![2] - Z[2] * X![1], Z[2] * X![0] - Z[0] * X![2], Z[0] * X![1] - Z[1] * X![0]];
+        return [0, 1, 2].map((e) => at[e] + u * X![e] + v * Y[e] + w * Z[e]) as [number, number, number];
+      };
     for (let i = 0; i < k; i++) {
-      const [x, y, z] = [m.positions[i * 3], m.positions[i * 3 + 1], m.positions[i * 3 + 2]],
-        [a, b, d] = m.normals ? [m.normals[i * 3], m.normals[i * 3 + 1], m.normals[i * 3 + 2]] : [0, 1, 0],
-        j = v + i;
+      let [x, y, z] = [m.positions[i * 3], m.positions[i * 3 + 1], m.positions[i * 3 + 2]],
+        [a, b, d] = m.normals ? [m.normals[i * 3], m.normals[i * 3 + 1], m.normals[i * 3 + 2]] : [0, 1, 0];
+      if (X) ([x, y, z] = lay(x, y, z, p.on!.at)), ([a, b, d] = lay(a, b, d, [0, 0, 0]));
+      const j = v + i;
       o.pos[j * 3] = p.x - ox + e * (x * c - z * s);
       o.pos[j * 3 + 1] = p.y - oy + e * y;
       o.pos[j * 3 + 2] = -(p.z - oz) + e * (x * s + z * c);
@@ -164,6 +177,16 @@ function beside(way: [number, number][], u: number, off: number) {
     dz = (bz - az) / l;
   return { x: way[i][0] + dz * off, z: way[i][1] - dx * off, dx, dz };
 }
+/** A mill, and what turns on it. */
+function mill(name: "windmill" | "watermill", p: Omit<Part, "model" | "params">, params: Params): Part[] {
+  const wind = name === "windmill",
+    { at, axis } = turning(name, p.seed, params);
+  return [
+    { ...p, model: name, params: { ...params, [wind ? "sails" : "wheel"]: 0 } },
+    // (a worn-out windmill stands still: it is drawn whole, below)
+    { ...p, model: wind ? "windsails" : "millwheel", params, on: { at, axis } },
+  ];
+}
 const clearOfWay = (way: [number, number][], x: number, z: number, r: number) => way.every(([a, b]) => Math.hypot(a - x, b - z) > r);
 
 /** A site by a stretch of the way (`way`: points some 6 m apart), or none if the land has no room for it. `kind`: what is wanted, else what suits the country. */
@@ -223,17 +246,34 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
         put({ model: what, seed: 1 + Math.floor(900 * q(24 + r)), params, x, y: (g.lo + g.hi) / 2, z, fx: Math.cos(a), fz: Math.sin(a) }, r);
       }
     });
-    // and out on the water one under sail, where there is room
+    // a water mill, its wheel in the stream
+    if ([ZONE.OCEANIC, ZONE.CONTINENTAL, ZONE.MEDITERRANEAN, ZONE.BOREAL].includes(zone as never) && R(2) < 0.6)
+      for (const b of banks.slice().reverse()) {
+        const seed = Math.floor(6 * R(3)),
+          reach = turning("watermill", seed, {}).at[0],
+          // (the house ends at the bank)
+          x = b.x - b.dx * (reach - 1.1),
+          z = b.z - b.dz * (reach - 1.1),
+          y = b.level + 0.4,
+          g = under(x - b.dx, z - b.dz, 3);
+        if (!g.dry || g.lo < y - 1 || g.hi > y + 0.9 || !free(x, z, 5) || !clearOfWay(way, x, z, 9)) continue;
+        parts.push(...mill("watermill", { seed, x, y, z, fx: b.dx, fz: b.dz, fine: 2 }, { lit: 0.6 }));
+        taken.push([x, z, 6]);
+        break;
+      }
+    // and out on the water one or two under sail, where there is room
+    let out = 0;
     for (let k = 0; k < 60; k++) {
       const a = 6.283 * R(1700 + k),
         d = 60 + 200 * R(1800 + k),
         x = mx + Math.cos(a) * d,
         z = mz + Math.sin(a) * d;
+      if (!free(x, z, 9)) continue;
       if (![0, 1, 2, 3, 4, 5, 6, 7].every((j) => deep(x + 16 * Math.cos(j * 0.785), z + 16 * Math.sin(j * 0.785)) > 0.8)) continue;
       const level = ground(x, z) + deep(x, z),
-        b = 6.283 * R(6);
-      put({ model: "boat", seed: 1 + Math.floor(900 * R(7)), params: { kind: "lugger", sail: "set" }, x, y: level - 0.6, z, fx: Math.cos(b), fz: Math.sin(b), afloat: true }, 5);
-      break;
+        b = 6.283 * R(6 + 5 * out);
+      put({ model: "sailboat", seed: [0, 1, 2, 4, 5][Math.floor(4.99 * R(7 + out))], params: {}, x, y: level, z, fx: Math.cos(b), fz: Math.sin(b), afloat: true, fine: 2 }, 9);
+      if (++out > 2 * R(9)) break;
     }
     if (!parts.length) return undefined;
   } else if (kind === "bridge") {
@@ -274,7 +314,7 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
         parts.push(p);
         taken.push([p.x, p.z, r]);
         if (smokes)
-          for (const [a, b, c] of flues(p.seed, p.params)) smoke.push([p.x + a * p.fx - c * p.fz, p.y + b, p.z + a * p.fz + c * p.fx]);
+          for (const [a, b, c] of flues(p.seed, p.params)) smoke.push([p.x + a * p.fx + c * p.fz, p.y + b, p.z + a * p.fz - c * p.fx]);
       };
     let homes = 0;
     if (home.row) {
@@ -311,8 +351,72 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
       homes++;
     }
     if (!homes || (kind === "hamlet" && homes < 2)) return undefined;
+    const houses = taken.slice(),
+      style = of ?? Object.keys(HOMES).find((k) => HOMES[k] === home)!;
+    // a windmill on the best rise near by, with nothing tall round it
+    const mills = { cottage: [0, 2, 4, 3], town: [1, 5], mud: [1, 5] }[style];
+    if (kind === "hamlet" && mills && R(1200) < 0.55) {
+      let best: [number, number, number, number] | undefined;
+      for (let k = 0; k < 40; k++) {
+        const p = beside(way, 0.1 + 0.8 * R(1210 + k), (R(1260 + k) < 0.5 ? -1 : 1) * (24 + 55 * R(1310 + k))),
+          g = under(p.x, p.z, 4);
+        if (g.dry && g.hi - g.lo < 1.6 && free(p.x, p.z, 11) && clearOfWay(way, p.x, p.z, 14) && (!best || g.lo > best[2])) best = [p.x, p.z, g.lo, g.hi];
+      }
+      if (best) {
+        const [x, z, lo, hi] = best,
+          // (its sails toward the way, more or less)
+          a = Math.atan2(mz - z, mx - x) + 1.1 * (R(1360) - 0.5),
+          seed = mills[Math.floor(R(1361) * mills.length * 0.999)],
+          at = { seed, x, y: lo * 0.75 + hi * 0.25, z, fx: Math.cos(a), fz: Math.sin(a), fine: 2 };
+        parts.push(...(seed === 3 ? [{ ...at, model: "windmill", params: { lit: 0 } }] : mill("windmill", at, { lit: 0.5 })));
+        taken.push([x, z, 13]);
+      }
+    }
+    // stores, a few of a kind
+    const stores = { mud: [0, 1, 5], stilt: [3], cottage: [2, 4], log: [2], town: [4] }[style];
+    if (stores && R(1370) < 0.7)
+      for (let k = 0, m = 0, most = 1 + Math.floor(2.6 * R(1371)), seed = stores[Math.floor(R(1372) * stores.length * 0.999)]; k < 24 && m < most; k++) {
+        const [hx, hz, hr] = houses[Math.floor(R(1380 + k) * houses.length * 0.999)],
+          a = 6.283 * R(1410 + k),
+          x = hx + Math.cos(a) * (hr + 4 + 5 * R(1440 + k)),
+          z = hz + Math.sin(a) * (hr + 4 + 5 * R(1440 + k)),
+          g = under(x, z, 2);
+        if (!g.dry || g.hi - g.lo > 1 || !free(x, z, 2) || !clearOfWay(way, x, z, 4)) continue;
+        const b = Math.atan2(hz - z, hx - x);
+        put({ model: "beehive", seed, params: {}, x, y: g.lo * 0.7 + g.hi * 0.3, z, fx: Math.cos(b), fz: Math.sin(b), fine: 2 }, 2);
+        m++;
+      }
+    // a field with a wall round it, over whatever ground there is, open toward the houses
+    if (kind === "hamlet" && ["cottage", "log", "town", "north"].includes(style) && R(1470) < 0.7)
+      for (let k = 0; k < 14; k++) {
+        const side = R(1480 + k) < 0.5 ? -1 : 1,
+          p = beside(way, 0.15 + 0.7 * R(1500 + k), side * (22 + 24 * R(1520 + k))),
+          [nx, nz] = [3 + Math.floor(3 * R(1540 + k)), 2 + Math.floor(2.5 * R(1560 + k))],
+          to = (u: number, v: number): [number, number] => [p.x + p.dx * u + p.dz * side * v, p.z + p.dz * u - p.dx * side * v],
+          W = nx * 3,
+          D = nz * 3;
+        if (![[0, 0], [W, D], [-W, D], [W, -D], [-W, -D], [W, 0], [-W, 0], [0, D], [0, -D]].every(([u, v]) => { const [x, z] = to(u, v); return deep(x, z) < 0 && clearOfWay(way, x, z, 6); }) || !free(p.x, p.z, Math.min(W, D) + 1)) continue;
+        const seed = Math.floor(6 * R(1580));
+        for (let e = 0; e < 4; e++) {
+          const n = e % 2 ? nz : nx,
+            gap = Math.floor(n * R(1590 + e));
+          for (let i = 0; i < n; i++) {
+            if (e === 0 && i === gap) continue;
+            const s = -n * 3 + 6 * i,
+              [ax, az] = e % 2 ? to(e === 1 ? W : -W, s) : to(s, e === 0 ? -D : D),
+              [bx, bz] = e % 2 ? to(e === 1 ? W : -W, s + 6) : to(s + 6, e === 0 ? -D : D),
+              [x, z] = [(ax + bx) / 2, (az + bz) / 2];
+            if (!houses.every(([a, b, c]) => Math.hypot(a - x, b - z) > c + 3)) continue;
+            // (it runs along its own z, which goes the other way from the world's)
+            const ha = ground(ax, az),
+              hb = ground(bx, bz);
+            parts.push({ model: "fieldwall", seed: (seed + (i === 1 ? e : 0)) % 6, params: { span: 6.1, rise: hb - ha }, x, y: (ha + hb) / 2, z, fx: -(bz - az) / 6, fz: (bx - ax) / 6 });
+            taken.push([x, z, 2.2]);
+          }
+        }
+        break;
+      }
     // what stands about: near a house, not in the way
-    const houses = taken.slice();
     for (let k = 0, m = 0; k < 40 && m < (kind === "lone" ? 3 : 3 + homes); k++) {
       const [hx, hz, hr] = houses[Math.floor(R(900 + k) * houses.length * 0.999)],
         a = 6.283 * R(950 + k),
@@ -330,11 +434,19 @@ export function site(way: [number, number][], seed: number, kind?: string): Site
   const x = parts.reduce((a, p) => a + p.x, 0) / parts.length,
     z = parts.reduce((a, p) => a + p.z, 0) / parts.length,
     y = ground(x, z),
-    r = parts.reduce((a, p) => Math.max(a, Math.hypot(p.x - x, p.z - z)), 0) + 6;
+    r = parts.reduce((a, p) => Math.max(a, Math.hypot(p.x - x, p.z - z)), 0) + 6,
+    still = parts.filter((p) => !p.on);
   return {
     kind, biome, x, y, z, r,
-    near: merge(parts, (p) => p.fine ?? 1, x, y, z),
-    far: merge(parts, () => 0, x, y, z),
+    near: merge(still, (p) => p.fine ?? 1, x, y, z),
+    far: merge(still, () => 0, x, y, z),
+    turns: parts.filter((p) => p.on).map((p) => {
+      const { at, axis } = p.on!,
+        turn = (a: number, d: number): [number, number] => [a * p.fx + d * p.fz, -a * p.fz + d * p.fx],
+        [ax, az] = turn(at[0], at[2]),
+        [dx, dz] = turn(axis[0], axis[2]);
+      return { built: merge([p], () => 1, x, y, z), at: [p.x - x + ax, p.y - y + at[1], -(p.z - z) + az], axis: [dx, axis[1], dz], speed: (p.model === "windsails" ? 0.55 : 0.42) * (0.85 + 0.3 * hash2(p.seed, 3, 811)) };
+    }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
     floats: kind === "skystone",
