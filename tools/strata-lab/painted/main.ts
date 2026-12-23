@@ -498,6 +498,8 @@ async function lay(gi: 0 | 1, x: number, z: number) {
 /** See that there is land ahead: a grid is laid anew as soon as the best place for its middle, some way ahead, has moved on from
  * where that is. The fine one then always reaches past the furthest trees. */
 function stream() {
+  // (between two places we are at neither: land laid now would be laid where we were)
+  if (leaving) return;
   for (const gi of [0, 1] as const) {
     if (laying[gi]) continue;
     const g = GRIDS[gi],
@@ -563,6 +565,8 @@ async function find(to: number) {
 
 let trip = 0,
   far = false,
+  /** On our way to another place, the land of which is being made. */
+  leaving = false,
   warmed = false,
   /** The origin has just moved: nothing drawn from the old one may serve. */
   shifted = false,
@@ -588,6 +592,7 @@ async function go(i: number) {
       }).then(() => my === trip && grids.swap(gi, s));
     };
   here = i;
+  leaving = true;
   chores = [];
   laying[0] = laying[1] = false;
   striping = 0;
@@ -614,6 +619,7 @@ async function go(i: number) {
   light.stale = true;
   put(p.x, p.z);
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw: p.az, pitch: -0.03 });
+  leaving = false;
   Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   Object.assign(lean, { to: 0, now: 0, v: 0, held: 99 });

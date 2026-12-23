@@ -221,6 +221,8 @@ export class Herds {
   async forBiomes(biomes: number[]) {
     const kinds = new Set(this.on ? biomes.flatMap(groupsOf).flatMap((g) => g.map((k) => k[0])) : []);
     if (!kinds.size) kinds.add("gazelle"); // (one there must be: its shaders are made before anything is shown)
+    // (and the people, who stand there when we arrive, not a second later)
+    if (this.on) for (const k of PEOPLE) kinds.add(k);
     await Promise.all([...kinds].map((k) => (this.want(k), this.casts.get(k))));
     this.load(true);
     return [...kinds];

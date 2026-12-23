@@ -654,6 +654,11 @@ try {
     ff.stdin.end();
     await ended;
     console.log(file, since());
+    // does anything leap from one frame to the next (woods gone, a house come)? Small grey pictures of all of them, each against the one before
+    const W = 96, H = 54, raw = execFileSync("ffmpeg", ["-loglevel", "error", "-i", file, "-vf", `scale=${W}:${H},format=gray`, "-f", "rawvideo", "-"], { maxBuffer: 1 << 28 }), n = raw.length / (W * H), d = [];
+    for (let i = 1; i < n; i++) { let s = 0; for (let k = 0; k < W * H; k++) s += Math.abs(raw[i * W * H + k] - raw[(i - 1) * W * H + k]); d.push(s / (W * H)); }
+    const mid = [...d].sort((a, b) => a - b)[d.length >> 1], leaps = d.flatMap((v, i) => (v > 1.5 + 5 * mid && v > 3 * Math.max(d[i - 1] ?? 0, 0.2) ? [`${((i + 1) / fps).toFixed(1)} s (${v.toFixed(1)})`] : []));
+    tell(!leaps.length || opt("weather") === "storm", `from one frame to the next the picture changes by ${mid.toFixed(2)} of 255 as a rule${leaps.length ? `; it leaps at ${leaps.slice(0, 8).join(", ")}${opt("weather") === "storm" ? " (lightning, if a flash)" : ""}` : ", and nowhere leaps"}`);
   }
   if (what.includes("test")) {
     // the page's own speed test (its button), and what it would keep
