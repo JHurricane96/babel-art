@@ -13,9 +13,10 @@
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place); on the card, or small
 //   test    the page's own speed test, as its button does it
+//   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail)
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH]
+//   node walk.mjs way|seams|pops|hidden|clouds|versions|birds|find|light|land|grass|look|film|parts|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -38,7 +39,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -271,6 +272,55 @@ try {
       const n = r.out.length, blocks = r.out[0].map((_, b) => { const v = r.out.map((f) => f[b]), mean = v.reduce((x, y) => x + y, 0) / n; return { mean, jump: Math.max(...v) / Math.max(0.05, mean), still: v.filter((x) => x < 0.25 * mean).length / n }; }),
         moving = blocks.filter((b) => b.mean > 0.05), at = (k) => moving.map((b) => b.jump).sort((x, y) => x - y)[Math.floor((moving.length - 1) * k)] ?? 0, still = moving.reduce((x, b) => x + b.still, 0) / Math.max(1, moving.length);
       tell(at(0.95) < 3 && still < 0.15, `${weather} (storm ${r.storm.toFixed(1)}): ${moving.length} of ${blocks.length} blocks of the sky move; a block's largest step is ${at(0.5).toFixed(1)} times its mean (95 in 100: ${at(0.95).toFixed(1)}), and it stands still in ${(100 * still).toFixed(0)}% of the frames`);
+    }
+    console.log(since());
+  }
+  if (what.includes("versions")) {
+    // A row of the kinds that grow here, as large as on a screen of 1080 lines, and nothing else. They stand still and so do we; only the distances at which the versions change are moved, as if
+    // we came from far off to near by. How much does each step change of what is seen of the trees? (A step is 4% of the way there.)
+    for (const of of opt("of", "wood,low").split(",")) {
+      const r = await page.evaluate(async ([of, still]) => {
+        const P = painted, W = of === "low" ? P.low() : P.wood(), O = of === "low" ? P.wood() : P.low(), { land, grass, cam } = P.parts, c = document.getElementById("view"), t = document.createElement("canvas"), out = [];
+        t.width = c.width; t.height = c.height;
+        const g = t.getContext("2d", { willReadFrequently: true }), had = [W.T, W.tiles, W.told, cam.fov, W.fine, W.further];
+        for (const o of [land.mesh, land.water, grass.group, O.group, ...P.life.flocks.map((f) => f.mesh)]) o.visible = false;
+        cam.fov = (2 * Math.atan(((t.height / 1080) * Math.tan((45 * Math.PI) / 360))) * 180) / Math.PI; cam.updateProjectionMatrix();
+        P.eye.pitch = 0; P.set({ weather: "noon", time: 40 }); P.draw(0);
+        const kinds = [...new Set([...W.kinds].filter(([, k]) => k.meshes.filter(Boolean).length === 3).map(([id]) => Math.floor(id / W.seeds)))], at = cam.position.clone(), way = cam.getWorldDirection(at.clone()).setY(0).normalize();
+        W.setFine(1);
+        const pic = () => { P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, t.width, t.height).data.slice(); };
+        for (const pair of [0, 1]) {
+          const far = (of === "low" ? [26, 80] : [72, 260])[pair], tall = of === "low" ? 1.6 : 9, ppm = 1303.7 / far, n = Math.max(1, Math.min(14, Math.floor(t.width / ppm / tall / 0.95))), T = new Float32Array(n * 6);
+          for (let i = 0; i < n; i++) {
+            const q = ((i + 0.5) / n - 0.5) * (t.width / ppm), x = at.x + way.x * far - way.z * q, z = at.z + way.z * far + way.x * q;
+            T.set([x + W.ox, at.y - Math.min(t.height / ppm / 2, tall * 0.6) , W.oz - z, tall, kinds[i % kinds.length], Math.floor(i / kinds.length)], i * 6);
+          }
+          const so = W.sorted(T);
+          for (let i = 0; i < n; i++) (so.told[i * 9] = tall), (so.told[i * 9 + 4] = 1);
+          W.plant(so);
+          W.group.visible = false; const bare = pic(); W.group.visible = true;
+          const steps = [], strip = document.createElement("canvas"), most = 1.75, least = pair ? 0.5 : 0.2; let was, worst = [0, 0];
+          strip.width = t.width; strip.height = t.height * 5; const sg = strip.getContext("2d"), N = Math.round(Math.log(most / least) / 0.04);
+          for (let k = 0; k <= N; k++) {
+            const x = most * Math.exp(-0.04 * k); // (how far off we are, against where the versions change)
+            W.roomy(1 / x);
+            if (still) for (const q of W.kinds.values()) for (const m of q.meshes) if (m) m.change.y = 0;
+            const now = pic();
+            if (k % Math.ceil((N + 1) / 5) === 0) sg.drawImage(c, 0, Math.round(k / Math.ceil((N + 1) / 5)) * t.height);
+            if (was) { let d = 0, on = 0; for (let j = 0; j < now.length; j += 4) for (let e = 0; e < 3; e++) (d += Math.abs(now[j + e] - was[j + e])), (on += Math.abs(now[j + e] - bare[j + e])); steps.push([x, (100 * d) / on]); }
+            was = now;
+          }
+          out.push({ pair, far, n, steps, strip: strip.toDataURL("image/png") });
+        }
+        W.roomy(had[5]); W.setFine(had[4]); W.plant({ trees: had[0], tiles: had[1], told: had[2] }); cam.fov = had[3]; cam.updateProjectionMatrix();
+        for (const o of [land.mesh, land.water, grass.group, O.group]) o.visible = true;
+        return { out, kinds };
+      }, [of, args.includes("--still")]);
+      for (const o of r.out) {
+        const v = o.steps.map((x) => x[1]), top = Math.max(...v), at = o.steps[v.indexOf(top)][0];
+        tell(top < Number(opt("most", 9)), `${of}, version ${o.pair} to ${o.pair + 1} at ${o.far} m (${o.n} of kinds ${r.kinds.slice(0, o.n)}): a step changes at most ${top.toFixed(1)}% of what is seen (at ${at.toFixed(2)} of the way), ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}% on the whole; ${o.steps.filter((_, i) => i % 5 === 0).map((x) => `${x[0].toFixed(2)}: ${x[1].toFixed(1)}`).join(", ")}`);
+        writeFileSync(`${opt("out", "/tmp/versions")}-${of}-${o.pair}.png`, Buffer.from(o.strip.split(",")[1], "base64"));
+      }
     }
     console.log(since());
   }

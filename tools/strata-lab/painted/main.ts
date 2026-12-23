@@ -16,6 +16,7 @@ import { AIR, rough } from "../concept/stage/wind";
 import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, terrain } from "./ground";
+import { Gusts } from "./gusts";
 import { Horizon } from "./horizon";
 import { type Here, Life } from "./life";
 import { Grass, Wood } from "./plants";
@@ -85,21 +86,25 @@ renderer.shadowMap.autoUpdate = false;
 renderer.info.autoReset = false;
 const scene = new THREE.Scene(),
   cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.3, 90000),
-  /** (On a phone the sharp shadows are drawn with fewer points: at its size the picture is the same, 0.1 of 255 apart where drawing it twice is 0.06.) */
-  light = new Light(renderer, 80, Number(Q.get("fine") ?? (matchMedia("(pointer: coarse)").matches && !Q.has("hold") ? 2048 : 3072))),
+  light = new Light(renderer),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT),
-  /** A phone or a tablet: less grass, plainer things far off, and drawn smaller to begin with. */
+  /** A phone or a tablet: plainer things far off, and drawn smaller to begin with. */
   lite = Q.has("lite") || (matchMedia("(pointer: coarse)").matches && !Q.has("hold")),
-  grass = new Grass(lite ? 0.4 : 1),
+  /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
+  patient = !Q.has("hold") || Q.has("patient"),
+  grass = new Grass(1, lite),
   sky = skyMesh();
 const wood = new Wood(light.casters),
   /** Shrubs and rocks. */
   low = new Wood(undefined, true, !lite),
   life = new Life(),
-  horizon = new Horizon();
+  horizon = new Horizon(),
+  gusts = new Gusts();
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
+// (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
+for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
@@ -135,9 +140,13 @@ const keep = (k: string, v: number) => {
 // ---- The picture ------------------------------------------------------------------------------------------
 let dev: Develop | undefined,
   style: Styler | undefined,
+  /** How fine the picture is, against one of 1080 lines on a wall: trees, grass and shadows are drawn as finely as shows in it. */
+  fine = 1,
   /** (What suited this device last time, if we have been here: looking for it is a stutter each time.) */
-  scale = Number(Q.get("scale") ?? kept("strata-scale") ?? (lite ? 0.55 : 0.85)),
-  size = { w: 0, h: 0 };
+  scale = Number(Q.get("scale") ?? kept("strata-scale-3") ?? (lite ? 0.55 : 0.85)),
+  size = { w: 0, h: 0 },
+  /** The picture is to have another size: at the beginning of a frame, never after it has been drawn. That wipes it, and for a frame there would be nothing. */
+  resized = false;
 function resize() {
   const box = canvas.parentElement!.getBoundingClientRect(),
     dpr = Math.min(2, devicePixelRatio || 1),
@@ -151,6 +160,12 @@ function resize() {
   // (on an upright screen, as much to the sides as keeps the scene a scene)
   cam.fov = w >= h ? 45 : 58;
   cam.updateProjectionMatrix();
+  fine = Number(Q.get("fine")) || Math.max(0.27, Math.min(1, Math.min(h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)) / 1303.7));
+  wood.setFine(fine);
+  low.setFine(fine);
+  grass.setFine(fine);
+  // (0.1 of 255 apart from finer ones at such a size, where drawing it twice is 0.06)
+  light.fineAs(fine > 0.8 ? 3072 : fine > 0.42 ? 2048 : 1536);
   // (one painter for good, whatever the size: to make another is to make all its shaders again)
   if (dev) dev.resize(w, h);
   else dev = new Develop(w, h, cam);
@@ -270,17 +285,21 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
-  horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes);
+  horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
-  land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, horizon); // (the brushes work at 1080 lines at most)
+  land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, horizon, fine); // (the brushes work at 1080 lines at most)
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
-  if (!wood.see(at, half(), horizon) || frames < 4) low.see(at, half(), horizon);
+  const most = patient && frames > 3 ? 1.5 : Infinity;
+  if (!wood.see(at, half(), horizon, most) || frames < 4) low.see(at, half(), horizon, most);
   grass.see(renderer, at, half(), rough(), grids.grassy);
+  gusts.draw(renderer, cam.position, lite ? 128 : 240);
   const f = flash(time);
   light.flash.intensity = f * 2.2;
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
-  light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400));
-  renderer.shadowMap.needsUpdate = true;
+  light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400), patient && frames > 3);
+  // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
+  renderer.shadowMap.needsUpdate = !lite || frames % 2 === 0 || frames < 5 || shifted;
+  shifted = false;
   dev!.run(renderer, scene, cam);
   style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
 }
@@ -331,6 +350,7 @@ function reorigin(far = 1200) {
   style?.moved(by);
   light.moved(by);
   life.moved(by);
+  shifted = true;
   note("origin");
   return true;
 }
@@ -498,6 +518,8 @@ async function find(to: number) {
 let trip = 0,
   far = false,
   warmed = false,
+  /** The origin has just moved: nothing drawn from the old one may serve. */
+  shifted = false,
   /** How long a frame took when the page was made ready (ms), and how many times as far the finer versions are drawn for it. */
   gauge = 0,
   further = 1;
@@ -572,17 +594,22 @@ async function go(i: number) {
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
     done();
-    // how long does a frame take here? Where there is time to spare, the finer trees and shrubs are drawn from further off (nobody sees them change there)
-    if (!Q.has("hold") && !lite) {
+    // How long does a frame take here? By that the page is set up, once and for good: how far off the finer trees and shrubs begin (were that changed on the way, all of
+    // them would change at once), how fine the storm is, and on a slow machine how large the picture is to begin with.
+    light.stormPx = Number(Q.get("storm")) || 640;
+    if (!Q.has("hold")) {
       gauge = 1e9;
-      for (let k = 0; k < 5; k++) {
+      for (let k = 0; k < 4; k++) {
         const t = performance.now();
         draw(1 / 60);
         done();
         gauge = Math.min(gauge, performance.now() - t);
       }
-      further = gauge < 11 ? 2 : gauge < 17 ? 1.4 : 1;
+      further = lite || gauge > 17 ? 1 : gauge > 11 ? 1.25 : 1.6;
+      light.stormPx = lite ? 640 : gauge > 17 ? 960 : gauge > 11 ? 1200 : 1600;
+      if (gauge > 30 && kept("strata-scale-3") === undefined) (scale = Math.max(0.35, scale * Math.sqrt(28 / gauge))), resize();
     }
+    if (light.stormPx !== 640) dress();
     roomy(Number(Q.get("further")) || further);
     style?.resize(size.w, size.h, true);
     frames = 0;
@@ -820,7 +847,7 @@ function shown() {
   $("walk").textContent = walkOn ? "Pause" : "Walk";
 }
 shown();
-addEventListener("resize", () => dev && resize());
+addEventListener("resize", () => void (resized = true));
 
 // ---- The loop ----------------------------------------------------------------------------------------------------
 /** Thirty frames a second, held steady (the owner: "30 fps is fine"): a screen that shows 60 shows each twice, rather than some once and some twice.
@@ -843,6 +870,7 @@ function loop(t: number) {
   was = t;
   mean += (Math.min(3000, took) - mean) * (took > 200 ? 0.3 : 0.05);
   const t0 = performance.now();
+  if (resized) (resized = false), resize();
   advance(dt);
   draw(dt);
   work += (performance.now() - t0 - work) * 0.05;
@@ -850,9 +878,9 @@ function loop(t: number) {
   if (Q.has("w")) return;
   slow = mean > EVERY * 1.13 ? slow + 1 : 0;
   easy = mean < EVERY * 1.03 ? easy + 1 : 0;
-  if (slow > 45 && further > 1) roomy(1), (slow = 0), (mean = EVERY);
-  else if (slow > 45 && scale > 0.36) (most = scale * 0.94), (scale = Math.max(0.35, scale * 0.82)), (slow = 0), (mean = EVERY), keep("strata-scale", scale), resize();
-  else if (easy > 300 && scale < most) (scale = Math.min(most, scale * 1.15)), (easy = 0), keep("strata-scale", scale), resize();
+  // (much too slow: sooner, and by as much as it takes)
+  if (slow > (mean > EVERY * 1.8 ? 12 : 45) && scale > 0.36) (most = scale * 0.94), (scale = Math.max(0.35, scale * Math.min(0.82, Math.max(0.55, Math.sqrt(EVERY / mean))))), (slow = 0), (mean = EVERY), keep("strata-scale-3", scale), (resized = true);
+  else if (easy > 300 && scale < most) (scale = Math.min(most, scale * 1.15)), (easy = 0), keep("strata-scale-3", scale), (resized = true);
 }
 requestAnimationFrame(loop);
 start().catch(fail);
@@ -900,6 +928,37 @@ async function test() {
     const at = (k: number) => s1(gaps[Math.floor((gaps.length - 1) * k)]);
     out.walking = { frames: gaps.length, half: at(0.5), most: at(0.95), longest: at(1), slowest: slowest.sort((p, q) => q.gap - p.gap).slice(0, 12), work: { step: s1(slowest.reduce((p, q) => p + q.step, 0) / slowest.length), draw: s1(slowest.reduce((p, q) => p + q.draw, 0) / slowest.length) } };
     walkOn = false;
+    // the card's own clock for each step of a frame, where the browser lets us read it
+    const clock = gl.getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+    if (clock) {
+      const g2 = gl as WebGL2RenderingContext,
+        asked: [string, WebGLQuery][] = [],
+        timed = <T extends object>(o: T, k: keyof T, name: string) => {
+          const f = o[k] as unknown as (...a: unknown[]) => unknown;
+          let on = false;
+          (o as any)[k] = (...a: unknown[]) => {
+            if (on || timing) return f.apply(o, a);
+            const q = g2.createQuery()!;
+            on = timing = true;
+            g2.beginQuery(clock.TIME_ELAPSED_EXT, q);
+            const r = f.apply(o, a);
+            g2.endQuery(clock.TIME_ELAPSED_EXT);
+            on = timing = false;
+            asked.push([name, q]);
+            return r;
+          };
+          return () => void ((o as any)[k] = f);
+        },
+        undo = [timed(light, "follow", "farShadows"), timed(gusts, "draw", "gusts"), timed(dev, "run", "scene"), timed(style!, "draw", "brushes"), ...(light.storm ? [timed(light.storm, "step", "storm")] : [])];
+      let timing = false;
+      tell("Testing… the graphics chip");
+      for (let k = 0; k < 16; k++) await frame(), draw(1 / 30);
+      undo.forEach((u) => u());
+      for (let k = 0; k < 40; k++) await frame();
+      const sum: Record<string, number[]> = {};
+      for (const [n, q] of asked) if (g2.getQueryParameter(q, g2.QUERY_RESULT_AVAILABLE)) (sum[n] ??= []).push(g2.getQueryParameter(q, g2.QUERY_RESULT) / 1e6);
+      out.clock = { disjoint: !!gl.getParameter(clock.GPU_DISJOINT_EXT), ...Object.fromEntries(Object.entries(sum).map(([n, v]) => [n, { mean: s1(v.reduce((a, b) => a + b, 0) / v.length), most: s1(Math.max(...v)), n: v.length }])) };
+    }
     // the frame without each of its parts
     const time = async () => {
         draw(1 / 30);
@@ -919,6 +978,9 @@ async function test() {
       st = style as unknown as { draw: unknown },
       brushes = st.draw,
       strip = 1024 / STRIPS,
+      storm = light.storm,
+      own = scale,
+      sized = (k: number) => ((scale = own * k), resize()),
       tries: [string, () => void, () => void][] = [
         ["whole", () => {}, () => {}],
         ["grass", ...hide(grass.group)],
@@ -928,6 +990,10 @@ async function test() {
         ["sky", ...hide(sky)],
         ["nearShadows", () => void (light.sun.castShadow = false), () => void (light.sun.castShadow = true)],
         ["brushes", () => void (st.draw = () => ""), () => void (st.draw = brushes)],
+        ["storm", () => void (light.storm = undefined), () => void (light.storm = storm)],
+        // (the same with twice the points, and with half: is it the points of the picture, or what stands in it?)
+        ["twiceThePoints", () => sized(1.414), () => sized(1)],
+        ["halfThePoints", () => sized(0.707), () => sized(1)],
         ["wholeAgain", () => {}, () => {}],
       ];
     for (const [i, [name, off, on]] of tries.entries()) {

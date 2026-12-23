@@ -15,6 +15,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `low.ts` | shrubs and rocks: which grow or lie where, by the world's rules (its biomes' bushes, its bedrock). Each species in patches of its own, rocks in small groups |
 | `life.ts` | birds: streams, skeins, circling birds of prey, finches out of the grass; what comes goes by the country and the hour |
 | `horizon.ts` | what hides what: how high the land stands each way we look, so that what is behind a hill is left out |
+| `gusts.ts` | the wind round us, worked out once a frame on a map, which every blade and leaf then reads |
 | `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
@@ -59,15 +60,25 @@ page's database (`tests`). Every shader is made while the page loads: `warmed` i
 a new thing with its own material has to be added there.
 
 **The storm** is drawn as whole pictures, a strip a frame, behind what is shown, and what is shown goes over from one to the next a little every frame (`Thunder` in `air.ts`). Shown strip by
-strip as it was drawn, it went in steps, four a second. `walk.mjs clouds` says whether the sky moves evenly. Lightning lies in a picture of its own.
+strip as it was drawn, it went in steps, four a second. `walk.mjs clouds` says whether the sky moves evenly. Lightning lies in a picture of its own. A wall-sized screen shows its points where they
+are read as they are: the picture is as fine as the card has time for (640 to 1600 points), and is read through a smooth curve (`soft`).
 
-**Versions** (`plants.ts`) go over from one to the next between 0.78 and 1.22 times their distance. Trees' versions cover the same within 5% and differ by under 3 of 255 in colour. The far version of shrubs
-and stones is stouter (a quarter more), so only a phone draws it, slimmed; elsewhere the middle one serves to the end. While the page is made ready it times a frame: a fast card gets the
-finer versions from up to twice as far off, and loses that first if it cannot keep up.
+**Versions** (`plants.ts`): a tree, shrub or rock has three, made by the artist, and they are different things to look at. So each becomes the next one as it goes further off (`towards` in `trees.ts`): for
+each triangle of the next one's leaves a leaf near it grows into just that, all other leaves dwindle, trunks and rocks come to lie on its surface, and normals, colours and wind go with them. When the next
+takes over it is the same shape. `walk.mjs versions` draws a row of them with nothing but those distances changing and says how much of what is seen changes at each step; `--still` leaves the becoming
+out (the change-over then shows: 9 to 15% in a step, against 2 to 3). While the page is made ready it times a frame: a fast card gets the finer versions from up to 1.6 times as far off. That is settled
+once, before anything is shown: changed on the way, every tree would change at once.
+
+**The picture's size** is changed at the beginning of a frame, never after one has been drawn: that wipes the canvas, and an empty, dark picture was shown for a moment.
 
 **Where it has been seen** (2026-12-23): on the owner's phone (Adreno 640) at 18 frames a second, and on their Windows laptop, whose browser used the built-in Intel chip and not its RTX 3060, also
-at 18, without the ground: that read 18 textures. It reads 15 now, and is drawn there (RTX 3060: 30 a second, a frame takes 5 to 10 ms). The page says so when a chip refuses something, and **Test speed** keeps the chip's limits and what it refused. A change for one
+at 18, without the ground: that read 18 textures. It reads 16 now, which is all there is, and is drawn there (RTX 3060: 30 a second, a frame takes 5 to 16 ms). The page says so when a chip refuses something, and **Test speed** keeps the chip's limits and what it refused. A change for one
 machine goes on a test page of its own first, not on the preview.
+
+**On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change
+versions, grass thins out and shadows are drawn by that. What stands low keeps its distances: its far versions are too plain to come nearer. Choosing the trees, looking for what hills hide and the
+far woods' shadows are spread over frames (`patient`; checks that step by hand have it done at once, unless given `--patient`). Lightning lies in a picture of its own: drawing the storm anew
+at each flash held everything up. In software at that size a frame now takes 764 ms of processor time where it took 1488 (heath), and 1094 where it took 1976 (rainforest).
 
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by
 the compass; between places the sun goes over from one to the next, and the hills' shadows are worked out anew behind it, strip by strip.

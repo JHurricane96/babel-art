@@ -189,3 +189,5 @@ export class StormSky {
 /** For the sky's shader: the storm laid over the colour behind it. */
 export const STORM = `uniform sampler2D storm; uniform vec4 stormView;
 vec3 stormy(vec3 r, vec3 c){ vec2 u = vec2(mod(atan(r.x, -r.z) - stormView.x, 6.2831853), asin(clamp(r.y, -1.0, 1.0)) - stormView.y) / stormView.zw; vec4 s = texture2D(storm, u); float in1 = smoothstep(0.0, 0.03, u.x) * smoothstep(1.0, 0.97, u.x) * step(0.0, u.y) * smoothstep(1.0, 0.94, u.y); return mix(c, s.rgb + c * (1.0 - s.a), in1); }`;
+/** The same, with the lightning's light from its own picture, as bright as `struck` (Storm.apart). */
+export const STORM_APART = STORM.replace("uniform sampler2D storm;", "uniform sampler2D storm, lightning; uniform float struck;").replace("s.rgb + c", "s.rgb + struck * texture2D(lightning, u).rgb + c");

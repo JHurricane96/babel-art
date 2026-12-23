@@ -35,9 +35,13 @@ export const SKY = {
 const thin = (s: string) => {
   const edge = "smoothstep(0.0, 0.03, u.x) * smoothstep(1.0, 0.97, u.x)";
   if (!s.includes(edge)) throw new Error("the storm's edges are drawn another way now");
-  return s.replace(edge, "smoothstep(0.01, 0.2, u.x) * smoothstep(0.99, 0.8, u.x)");
+  if (!s.includes("texture2D(storm, u)")) throw new Error("the storm is read another way now");
+  return s.replace(edge, "smoothstep(0.01, 0.2, u.x) * smoothstep(0.99, 0.8, u.x)").replace("texture2D(storm, u)", "soft(storm, u)");
 };
-export const SKYAT = `uniform vec3 top, low, cloudC, cloudS, sd, sc; uniform float clouds, stormy1; ${thin(STORM)}
+/** A picture read so that its points do not show where it is drawn larger than it is (in between four of them each way, by a smooth curve; four looks). */
+const SOFT = `vec4 soft(sampler2D t, vec2 u) { vec2 n = vec2(textureSize(t, 0)), p = u * n - 0.5, i = floor(p), f = p - i, e = 1.0 - f, w0 = e * e * e / 6.0, w1 = (4.0 + f * f * (3.0 * f - 6.0)) / 6.0, w3 = f * f * f / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
+  vec2 lo = (i - 0.5 + w1 / a) / n, hi = (i + 1.5 + w3 / b) / n; return (texture(t, lo) * a.x + texture(t, vec2(hi.x, lo.y)) * b.x) * a.y + (texture(t, vec2(lo.x, hi.y)) * a.x + texture(t, hi) * b.x) * b.y; }`;
+export const SKYAT = `uniform vec3 top, low, cloudC, cloudS, sd, sc; uniform float clouds, stormy1; ${SOFT} ${thin(STORM)}
 vec3 skyAt(vec3 r) { float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0); vec3 c = mix(low, top, pow(smoothstep(0.0, 0.75, y), 0.7)) + sc * 0.03 * pow(mu, 6.0); return stormy1 > 0.0 ? mix(c, stormy(r, c), stormy1) : c; }`;
 export function skyMesh() {
   const m = new THREE.Mesh(
@@ -75,7 +79,7 @@ float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(h
 float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
 float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
   if (woodOn > 0.5) { vec4 q = woodM * vec4(w, 1.0); vec3 u = q.xyz; float far = smoothstep(nearAt.w * 0.8, nearAt.w, max(abs(w.x - nearAt.x), abs(w.z - nearAt.z)));
-    if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / 2048.0).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
+    if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / float(textureSize(woodT, 0).x)).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
@@ -123,6 +127,8 @@ class Thunder {
   private sky: StormSky;
   private pics: THREE.WebGLRenderTarget[];
   private done = 0;
+  /** There is but one yet. */
+  private only = true;
   private time = 0;
   private out: THREE.WebGLRenderTarget;
   private lay: Pass;
@@ -155,8 +161,9 @@ class Thunder {
   /** All of it, at once: where nothing has been shown yet. */
   whole(r: THREE.WebGLRenderer, time: number) {
     this.time = time;
-    for (const p of this.pics) this.strip(r, p, 0, 1);
+    this.strip(r, this.pics[1], 0, 1);
     this.done = 0;
+    this.only = true;
     this.show(r, 0, 0);
   }
   /** A frame: `of` of them to a picture; `struck`: how bright the lightning is. */
@@ -164,11 +171,12 @@ class Thunder {
     if (!this.done) this.time = time;
     this.strip(r, this.pics[2], this.done, of);
     this.show(r, ++this.done / of, struck);
-    if (this.done >= of) (this.done = 0), this.pics.push(this.pics.shift()!);
+    if (this.done >= of) (this.done = 0), (this.only = false), this.pics.push(this.pics.shift()!);
   }
   private show(r: THREE.WebGLRenderer, on: number, struck: number) {
     const u = this.lay.m.uniforms,
-      [a, b] = this.pics;
+      b = this.pics[1],
+      a = this.only ? b : this.pics[0];
     (u.a0.value = a.textures[0]), (u.b0.value = b.textures[0]), (u.a1.value = a.textures[1]), (u.b1.value = b.textures[1]), (u.on.value = on), (u.struck.value = struck);
     const dirty = r.shadowMap.needsUpdate,
       was = r.getRenderTarget();
@@ -189,6 +197,8 @@ export class Light {
   hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   flash = new THREE.DirectionalLight(C("#cfe0ff"), 0);
   storm?: Thunder;
+  /** How many points across its picture is (for 164 degrees of the sky). */
+  stormPx = 640;
   weather!: Weather;
   /** One picture of six layers, and which of them serve as what, for each of the two grids. */
   private layers: THREE.WebGLArrayRenderTarget;
@@ -201,13 +211,16 @@ export class Light {
   private march: Pass;
   /** The land the march reads: the laying drawn, or the one to come. */
   private over = Object.fromEntries(Object.entries(LAND).map(([k, u]) => [k, { value: u.value }])) as unknown as typeof LAND;
-  private wood = new THREE.WebGLRenderTarget(2048, 2048, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  /** Those of the far woods: the one in use, and the one being drawn. */
+  private woods: THREE.WebGLRenderTarget[] = [];
   private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 6000);
   /** What throws those shadows: a scene of its own, drawn from the sun; and where they were last drawn for. */
   casters = new THREE.Scene();
   private woodAt = { m: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3() };
   /** Other trees stand there now: draw them anew. */
   stale = true;
+  /** A picture of the far woods' shadows under way: a few kinds of tree a frame. */
+  private job?: { some: Generator<THREE.Mesh[]>; m: THREE.Matrix4 };
   constructor(
     private r: THREE.WebGLRenderer,
     /** Half the width (m) of the square with sharp shadows. */
@@ -226,7 +239,7 @@ export class Light {
     Object.assign(this.layers.texture, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     LIT.hillsT.value = this.layers.texture;
     LIT.layer.value.set(this.shade[0], this.shade[1], this.was[0], this.was[1]);
-    LIT.woodT.value = this.wood.texture;
+    this.fineAs(fine);
     this.march = new Pass(
       `varying vec2 vUv; uniform vec3 sunD; uniform vec4 over; ${READ.replace("precision highp sampler2D;", "")}
       void main(){ vec2 p = over.xy + vUv * over.z * over.w, s = normalize(vec2(sunD.x, -sunD.z)); float h = landH(p) + 0.6, up = sunD.y / length(sunD.xz), most = -9.0, t = over.z * 2.0;
@@ -249,7 +262,7 @@ export class Light {
       a = az / deg;
     // (where the lightning is: km from us)
     const bolt = ((a + 6) * Math.PI) / 180;
-    this.storm = new Thunder({ ...s, az: a + off, apart: [Math.sin(bolt) * 7.4, 1.6, -Math.cos(bolt) * 7.4], lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir);
+    this.storm = new Thunder({ ...s, px: this.stormPx, az: a + off, apart: [Math.sin(bolt) * 7.4, 1.6, -Math.cos(bolt) * 7.4], lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir);
     SKY.storm.value = this.storm.texture;
     SKY.stormView.value.copy(this.storm.view);
   }
@@ -288,6 +301,8 @@ export class Light {
     LIT.gap.value.y -= by.z;
     LIT.woodM.value.multiply(new THREE.Matrix4().makeTranslation(by.x, by.y, by.z));
     this.woodAt.m.sub(by);
+    // (what was being drawn was drawn from the old origin)
+    if (this.job) this.stale = true;
   }
   /** Work out what the hills shade: when the light or the land has changed. */
   hills() {
@@ -319,8 +334,25 @@ export class Light {
     const t = LIT.turned.value;
     t.set(Math.min(1, t.x + by), Math.min(1, t.y + by));
   }
-  /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's. */
-  follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean, gather?: () => void) {
+  /** How many points across: the sharp shadows (`n`), and with them the far woods'. */
+  fineAs(n: number) {
+    const s = this.sun.shadow,
+      w = n > 2500 ? 2048 : n > 1700 ? 1536 : 1024;
+    if (s.mapSize.x !== n || !this.woods.length) {
+      this.fine = n;
+      s.mapSize.set(n, n);
+      s.map?.dispose();
+      s.map = null;
+    }
+    if (this.woods[0]?.width === w) return;
+    for (const t of this.woods) t.dispose();
+    this.woods = [0, 1].map(() => new THREE.WebGLRenderTarget(w, w, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
+    LIT.woodT.value = this.woods[0].texture;
+    this.stale = true;
+  }
+  /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's; `gather`: the trees that throw those, some at a
+   * time; `slow`: to be drawn so too, over some frames, while the ones before serve. */
+  follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean, gather?: () => Generator<THREE.Mesh[]>, slow = false) {
     const n = this.near,
       step = (2 * n) / this.fine,
       c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, eye.y - 3, eye.z + fwd.z * n * 0.72);
@@ -340,33 +372,52 @@ export class Light {
     // the next one falls on the same places.)
     const R = 620,
       m = new THREE.Vector3(eye.x + fwd.x * R * 0.85, eye.y, eye.z + fwd.z * R * 0.85),
-      k = this.woodCam;
-    if (!this.stale && m.distanceTo(this.woodAt.m) < 45 && this.dir.angleTo(this.woodAt.dir) < 0.004) return;
-    this.stale = false;
-    this.woodAt.m.copy(m);
-    this.woodAt.dir.copy(this.dir);
-    gather?.();
-    const big = (2 * R) / 2048,
-      snap2 = (v: THREE.Vector3, a: THREE.Vector3) => v.addScaledVector(a, Math.round(v.dot(a) / big) * big - v.dot(a));
-    snap2(m, right);
-    snap2(m, up);
-    k.left = k.bottom = -R;
-    k.right = k.top = R;
-    k.position.copy(m).addScaledVector(this.dir, 3000);
-    k.up.set(0, 1, 0);
-    k.lookAt(m);
-    k.updateProjectionMatrix();
-    k.updateMatrixWorld();
-    LIT.woodM.value.makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
-    const was = this.r.getClearColor(new THREE.Color()),
-      al = this.r.getClearAlpha(),
-      dirty = this.r.shadowMap.needsUpdate;
+      k = this.woodCam,
+      back = this.woods[1];
+    if (this.stale) this.job = undefined;
+    if (!this.job) {
+      if (!this.stale && m.distanceTo(this.woodAt.m) < 45 && this.dir.angleTo(this.woodAt.dir) < 0.004) return;
+      this.stale = false;
+      this.woodAt.m.copy(m);
+      this.woodAt.dir.copy(this.dir);
+      const big = (2 * R) / back.width,
+        snap2 = (v: THREE.Vector3, a: THREE.Vector3) => v.addScaledVector(a, Math.round(v.dot(a) / big) * big - v.dot(a));
+      snap2(m, right);
+      snap2(m, up);
+      k.left = k.bottom = -R;
+      k.right = k.top = R;
+      k.position.copy(m).addScaledVector(this.dir, 3000);
+      k.up.set(0, 1, 0);
+      k.lookAt(m);
+      k.updateProjectionMatrix();
+      k.updateMatrixWorld();
+      this.job = { some: gather!(), m: new THREE.Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse) };
+      const was = this.r.getClearColor(new THREE.Color()),
+        al = this.r.getClearAlpha();
+      this.r.setRenderTarget(back);
+      this.r.setClearColor(0xffffff, 1);
+      this.r.clear();
+      this.r.setClearColor(was, al);
+    }
+    const dirty = this.r.shadowMap.needsUpdate,
+      auto = this.r.autoClear;
     this.r.shadowMap.needsUpdate = false;
-    this.r.setRenderTarget(this.wood);
-    this.r.setClearColor(0xffffff, 1);
-    this.r.clear();
-    this.r.render(this.casters, k);
-    this.r.setClearColor(was, al);
+    this.r.autoClear = false;
+    this.r.setRenderTarget(back);
+    do {
+      const { done, value } = this.job.some.next();
+      if (done) {
+        LIT.woodM.value.copy(this.job.m);
+        LIT.woodT.value = back.texture;
+        this.woods.reverse();
+        this.job = undefined;
+        break;
+      }
+      if (!value.length) continue;
+      for (const c of this.casters.children) c.visible = value.includes(c as THREE.Mesh);
+      this.r.render(this.casters, k);
+    } while (!slow);
+    this.r.autoClear = auto;
     this.r.shadowMap.needsUpdate = dirty;
     this.r.setRenderTarget(null);
   }
@@ -389,7 +440,7 @@ export class Develop {
     this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) });
     this.out = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
     this.glow = [5, 14].map((d) => ({ a: new THREE.WebGLRenderTarget(Math.ceil(w / d), Math.ceil(h / d), half), b: new THREE.WebGLRenderTarget(Math.ceil(w / d), Math.ceil(h / d), half) }));
-    this.cut = new Pass("uniform sampler2D t; uniform vec2 px; uniform float th; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) c += min(texture2D(t, vUv + (vec2(i, j) - 1.0) * px * 0.33).rgb, vec3(12.0)); c /= 9.0; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * max(0.0, l - th) / max(l, 1e-3), 1.0); }", { t: { value: null }, px: { value: new THREE.Vector2() }, th: { value: 1 } });
+    this.cut = new Pass("uniform sampler2D t; uniform vec2 px; uniform float th; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { vec3 q = texture2D(t, vUv + (vec2(i, j) - 1.0) * px * 0.33).rgb; if (!any(isnan(q))) c += clamp(q, vec3(0.0), vec3(12.0)); } c /= 9.0; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * max(0.0, l - th) / max(l, 1e-3), 1.0); }", { t: { value: null }, px: { value: new THREE.Vector2() }, th: { value: 1 } });
     this.blur = new Pass("uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.2; for (int i = 1; i < 5; i++) { float g = i == 1 ? 0.17 : i == 2 ? 0.12 : i == 3 ? 0.07 : 0.04; c += g * (texture2D(t, vUv + d * float(i) * 1.6).rgb + texture2D(t, vUv - d * float(i) * 1.6).rgb); } gl_FragColor = vec4(c, 1.0); }", { t: { value: null }, d: { value: new THREE.Vector2() } });
     this.last = new Pass(
       `uniform sampler2D img, dep, b0, b1; uniform mat4 inv, proj; uniform vec3 eye, sd, ac, ag, gs, gl; uniform vec2 px; uniform float dens, base, fall, start, con, sat, vig; varying vec2 vUv;
