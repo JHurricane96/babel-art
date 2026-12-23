@@ -14,7 +14,7 @@ biome and bedrock, with flowers in drifts, reeds, logs, stumps and river stones,
 higher up, the view slowly rises 15 to 32 m for half a minute or so.
 
 **In the night of 2026-12-23** a great deal went on the test page, waiting for the owner to pick: [the list](strata-night-2026-12-23.md). Herds and people, villages for every climate with their animals, bridges and mills,
-a light, a ground and plants for every country, a sea of cloud at dawn, the storm made again, and a day that begins where the journey has the most to show. Left of stage 2: a whole day end to end on three worlds, and scenes staged by rule as the films have them.
+a light, a ground and plants for every country, a sea of cloud at dawn, the storm made again, and a day that begins where the journey has the most to show. Three whole days (23, 24 and 25 December, 34 km each) have been walked from first light to dusk without a wait for land or a camera in it, by arithmetic, not yet by eye. Left of stage 2: scenes staged by rule as the films have them.
 
 The owner chose the painted style (2026-12-22: "I think we should go with painted, the film looks great") and asked for a
 roadmap to bring it to Vista: the live page, a new generated world every day, looking like the films. Their worry: "these

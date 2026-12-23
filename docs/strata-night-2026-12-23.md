@@ -43,6 +43,7 @@ Measured on the L4 at 3840x2160, walking 25 s at 6x, always from the same place 
 
 ## What it still lacks
 
+- (Three whole days have been walked end to end: the camera never in the land, never a wait for land. By arithmetic, not by eye.)
 - No herd, village or bridge has been seen on a phone or on the laptop yet, only on the L4 and in software.
 - Large bare slopes with no strokes in them, an echo of the skyline over far ridges, and the rest in [BUGS.md](../tools/strata-lab/vista/BUGS.md) ("The painted page").
 - The look of the artist's new models, and of the sea of cloud, is not passed by the owner.
