@@ -1,5 +1,6 @@
 // Single moments of a scene's film, without filming it all: to look at a composition while working on it.
 //   node at.mjs SCENE.ts OUT T1,T2,... [--look=paint] [--w=960] [--h=540] [--smear=0] [--deform=0.85] [--view=NAME] [--final]      writes OUT-T1.png ...
+// The browser stays open between runs and draws with Mesa (../../../render-machine/warm.mjs), about twice as fast; --cold starts one of its own, as film.mjs does here (SwiftShader).
 // --final draws at twice the size and brings it down: smoother edges, for a picture to show. About 25 s for the first here (no graphics card) and 6 to 12 for each more. With --smear the frames before are drawn
 // too, for the paint they leave (much slower: do that on the drawing machine).
 import { build } from "esbuild";
@@ -9,6 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../../vista/harness/lib.mjs";
+import { warm } from "../../../render-machine/warm.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
   opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
@@ -23,7 +25,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
       return png; };`, resolveDir: HERE, loader: "ts" }, bundle: true, format: "iife", write: false, target: "es2022", logLevel: "error" })).outputFiles[0].text,
   dir = mkdtempSync(join(tmpdir(), "at-"));
 writeFileSync(join(dir, "p.html"), `<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c"></canvas><script>${js}</script>`);
-const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH);
+const browser = args.includes("--cold") ? await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH) : await warm();
 try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => console.error("page error:", e.message));
