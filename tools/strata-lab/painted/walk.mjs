@@ -21,10 +21,12 @@
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them)
+//   echo    lines in the sky that follow a hard edge (a far ridge, a crown)? How uneven the sky is just outside the skyline, against further off, with each brush step left out in turn
+//           (--show="Water mill" or --place=N, --w=960 --h=540, --out=PATH for the pictures)
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|echo|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -739,6 +741,56 @@ try {
         }
       }
     }
+  }
+  if (what.includes("echo")) {
+    const out = opt("out", "");
+    if (out) mkdirSync(dirname(resolve(out)), { recursive: true });
+    const r = await page.evaluate(async ([show]) => {
+      const P = painted, c = document.getElementById("view"), [W, H] = [c.width, c.height], t = document.createElement("canvas"), g = t.getContext("2d", { willReadFrequently: true }), rest = () => new Promise((f) => setTimeout(f, 4));
+      (t.width = W), (t.height = H);
+      if (show) { let done; P.show(show).then(() => (done = true)); while (!done) P.step(0), await rest(); }
+      const data = () => (g.drawImage(c, 0, 0), g.getImageData(0, 0, W, H).data);
+      for (let i = 0; i < 3; i++) P.draw(1 / 30);
+      const st = P.style().st, run = st.run, steady = P.style().steady;
+      // where the sky is, from the depths
+      const D = P.parts.dev().main.depthTexture;
+      st.run("uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(vec3(step(1.0, texture2D(t, vUv).r)), 1.0); }", { t: D }, null);
+      const mask = data(), sky = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) sky[i] = mask[i * 4] > 127 ? 1 : 0;
+      // the skyline: in each column, the lowest place from which all above is sky
+      const line = Array.from({ length: W }, (_, x) => { let y = 0; while (y < H && sky[y * W + x]) y++; return y; });
+      const cut = (has, from, to) => (f) => { if (!f.includes(has)) return f; if (!f.includes(from)) throw new Error("the brushes are written another way now: " + from); return f.replace(from, to); };
+      const ways = {
+        "as it is": [],
+        "without the bristles' relief": [cut("float bite", "bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx))", "0.0")],
+        "without the edge drawn in": [cut("float bite", "0.8 * run.z * (2.0 * c - l - r)", "0.0")],
+        "without the first patches": [(f, u) => (f.includes("pick(m0)") && u.R > 0 && !u.__second ? "uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }" : f)],
+        "without either patches": [(f) => (f.includes("pick(m0)") ? "uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }" : f)],
+        "without the steadying": "steady",
+        "none of them": [(f) => (f.includes("pick(m0)") || f.includes("float bite") ? "uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }" : f)],
+      }, said = {}, pics = {};
+      for (const [name, how] of Object.entries(ways)) {
+        P.style().steady = how === "steady" ? undefined : steady;
+        let n = 0;
+        st.run = function (f, u, to) { const second = f.includes("pick(m0)") && n++ % 2 === 1; if (Array.isArray(how)) for (const h of how) f = h(f, { ...u, __second: second }); return run.call(this, f, u, to); };
+        P.set({ time: 20 }); P.style().resize(W, H, true);
+        for (let i = 0; i < 4; i++) P.draw(1 / 30);
+        const a = data(), k = H / 1080, L = (x, y) => { const i = (y * W + x) * 4; return 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2]; };
+        // for each distance above the skyline: how far the sky is there from the mean of what lies a little nearer and a little further
+        const far = Math.round(90 * k), step = Math.max(2, Math.round(6 * k)), sum = new Float64Array(far + 1), abs = new Float64Array(far + 1); let cols = 0;
+        for (let x = 0; x < W; x++) { const y0 = line[x]; if (y0 < far + step + 2 || y0 > H - 2) continue; cols++; for (let d = step + 1; d <= far; d++) { const v = L(x, y0 - d) - 0.5 * (L(x, y0 - d - step) + L(x, y0 - d + step)); sum[d] += v; abs[d] += Math.abs(v); } }
+        const mean = (A, a0, b0) => { let s = 0, n = 0; for (let d = Math.round(a0 * k); d < b0 * k; d++) (s += A[d] / cols), n++; return s / n; };
+        said[name] = { near: mean(abs, 14, 40), off: mean(abs, 60, 90), line: Array.from(sum, (v) => +(v / cols).toFixed(2)).slice(step + 1), cols };
+        pics[name] = c.toDataURL("image/png");
+        await rest();
+      }
+      st.run = run; P.style().steady = steady;
+      return { said, pics };
+    }, [opt("show", "")]);
+    for (const [k, [name, o]] of Object.entries(r.said).entries()) {
+      console.log(`${name.padEnd(30)} uneven by ${o.near.toFixed(2)} of 255 beside the skyline (14 to 40 points of 1080), ${o.off.toFixed(2)} further off (60 to 90); going up from it: ${o.line.slice(0, 24).join(" ")}`);
+      if (out) writeFileSync(`${out}-${k}.png`, Buffer.from(r.pics[name].split(",")[1], "base64"));
+    }
+    console.log(since());
   }
   if (what.includes("passes") && opt("show", "")) await page.evaluate(async (show) => { let done; painted.show(show).then(() => (done = true)); while (!done) painted.step(0), await new Promise((f) => setTimeout(f, 4)); for (let i = 0; i < 90; i++) painted.step(1 / 30), painted.draw(1 / 30); }, opt("show"));
   if (what.includes("passes"))
