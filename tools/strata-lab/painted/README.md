@@ -66,6 +66,7 @@ the compass; between places the sun goes over from one to the next, and the hill
 (Figures before 21:00 that day left out part of the far land.)
 
 **Known, not yet dealt with:** near slopes are a blur of strokes; some gorges leave
-nothing but slope to look at; hard lines between scree and grass in places; no animals on the ground yet.
+nothing but slope to look at; hard lines between scree and grass in places; a narrow gorge seen from a
+kilometre off reads as a road over the hill; far trees with thin trunks (acacias) seem to float on a small screen; no animals on the ground yet.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.
