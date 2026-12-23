@@ -6,7 +6,9 @@ import { GROUND } from "../concept/models/painted-ground";
 import { ROCKS } from "../concept/models/painted-rocks";
 import { SHRUBS } from "../concept/models/painted-shrubs";
 import { TREE_KINDS } from "../vista/common";
+import { LAND_NAMES, landParams } from "./lands";
 import { LOW_NAMES, asMade, bloomOf } from "./low";
+import { LANDS } from "../concept/models/painted-lands";
 
 export interface Grown {
   pos: Float32Array;
@@ -174,8 +176,8 @@ export function grown(kind: number, seed: number, lod: number): Grown {
   return m;
 }
 function made1(kind: number, seed: number, lod: number): Grown {
-  const name = LOW_NAMES[kind] ?? TREE_KINDS[kind].name,
-    made = [(kind < 100 ? PAINTED : kind < 200 ? SHRUBS : kind < 300 ? ROCKS : GROUND)[name](seed, { detail: 2 - lod, ...(bloomOf(kind) ? { bloom: bloomOf(kind)! } : {}) })].flat(),
+  const name = LAND_NAMES[kind] ?? LOW_NAMES[kind] ?? TREE_KINDS[kind].name,
+    made = [(kind < 100 ? PAINTED : kind < 200 ? SHRUBS : kind < 300 ? ROCKS : kind < 400 ? GROUND : LANDS)[name](seed, { detail: 2 - lod, ...landParams(kind), ...(bloomOf(kind) ? { bloom: bloomOf(kind)! } : {}) })].flat(),
     n = made.reduce((a, d) => a + d.positions.length / 3, 0),
     top = asMade(kind) ? 1 : made.reduce((a, d) => d.positions.reduce((b, y, i) => (i % 3 === 1 ? Math.max(b, y) : b), a), 0.01),
     o: Grown = { pos: new Float32Array(n * 3), nor: new Int8Array(n * 4), col: new Uint16Array(n * 3), more: new Uint8Array(n * 4), idx: new Uint32Array(made.reduce((a, d) => a + (d.indices?.length ?? d.positions.length / 3), 0)) };

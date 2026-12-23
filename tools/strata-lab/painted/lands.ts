@@ -1,0 +1,121 @@
+// What grows and stands in particular countries (../concept/models/painted-lands.ts: cacti, hoodoos, arches, termite mounds, bamboo, mangroves, kapoks...): which where, how
+// thick, how tall. What stands tall goes with the trees and is seen from far off, the rest with what lies low. Placed on cells of the world, so that every laying finds the same.
+import { BIOMES } from "../../../engine/strata/biomes";
+import { type GridSpec, KIND, hash2, vnoise } from "../vista/common";
+
+/** Numbered on from 400. (New ones at the end.) */
+const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia"];
+export const LAND_NAMES: Record<number, string> = Object.fromEntries(NAMES.map((n, i) => [400 + i, n]));
+const kindOf = (n: string) => 400 + NAMES.indexOf(n);
+/** Those that no wind moves, and what they are asked for besides. */
+export const isStiff = (kind: number) => ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite"].includes(LAND_NAMES[kind]),
+  landParams = (kind: number): Record<string, string> => (["hoodoo", "arch"].includes(LAND_NAMES[kind]) ? { tint: "#b5623c" } : LAND_NAMES[kind] === "termite" ? { earth: "#a4552f" } : {});
+interface Rule {
+  of: string;
+  /** One to a cell of so many metres, with this chance; so many together, within so many metres. */
+  cell: number;
+  p: number;
+  h: [number, number];
+  n?: [number, number];
+  spread?: number;
+  /** Only in patches so large (m), and how much of the land those are (0 to 1). */
+  patch?: [number, number];
+  /** The steepest it stands on (0.5), and whether it stands in shallow water too. */
+  steep?: number;
+  wet?: boolean;
+  tall: boolean;
+}
+const t = (of: string, cell: number, p: number, h: [number, number], o: Partial<Rule> = {}): Rule => ({ of, cell, p, h, tall: true, ...o }),
+  l = (of: string, cell: number, p: number, h: [number, number], o: Partial<Rule> = {}): Rule => ({ of, cell, p, h, tall: false, ...o });
+const PEAR = (p: number) => l("pricklypear", 17, p, [0.8, 1.7], { n: [1, 4], spread: 3.4 }),
+  BARREL = (p: number) => l("barrel", 13, p, [0.5, 1.2], { n: [1, 3], spread: 2 }),
+  ROCKS = (p: number) => t("hoodoo", 150, p, [5, 14], { n: [2, 7], spread: 30, steep: 0.8 }),
+  ARCH = (p: number) => t("arch", 850, p, [8, 15], { steep: 0.35 });
+const RULES: Record<string, Rule[]> = {
+  "Rocky desert": [t("saguaro", 26, 0.3, [3, 9]), t("organpipe", 46, 0.3, [2.6, 4.6]), PEAR(0.35), BARREL(0.3), ROCKS(0.22), ARCH(0.5)],
+  "Gravel plain": [t("saguaro", 24, 0.42, [3, 9]), t("organpipe", 42, 0.32, [2.6, 4.6]), PEAR(0.3), BARREL(0.34)],
+  "Slickrock canyons": [t("saguaro", 34, 0.24, [3, 8]), PEAR(0.3), BARREL(0.2), ROCKS(0.6), ARCH(0.75)],
+  "Badlands": [ROCKS(0.8), BARREL(0.16), ARCH(0.4)],
+  "Dry wash with acacias": [t("saguaro", 28, 0.34, [3, 9]), t("organpipe", 44, 0.3, [2.6, 4.6]), PEAR(0.34), BARREL(0.3), ROCKS(0.1)],
+  "Dune sea": [ROCKS(0.05)],
+  "Thorn scrub": [t("candelabra", 58, 0.34, [4.5, 8]), t("termite", 52, 0.4, [1.6, 3.8]), PEAR(0.2)],
+  "Tree savanna": [t("termite", 46, 0.42, [1.6, 3.8]), t("candelabra", 90, 0.24, [4.5, 8])],
+  "Baobab woodland": [t("termite", 50, 0.4, [1.6, 3.8]), t("candelabra", 80, 0.24, [4.5, 8])],
+  "Dense scrub": [PEAR(0.24)],
+  "Red laterite scrub": [t("termite", 40, 0.45, [1.8, 3.8]), t("candelabra", 70, 0.24, [4.5, 7])],
+  "Bamboo thickets": [t("bamboo", 8, 0.78, [6, 12], { patch: [46, 0.55], steep: 0.7 })],
+  "Dry deciduous forest": [t("bamboo", 10, 0.6, [6, 11], { patch: [70, 0.2], steep: 0.7 })],
+  "Karst hills with figs": [t("bamboo", 10, 0.55, [6, 11], { patch: [60, 0.24], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.2], { patch: [24, 0.2], n: [1, 3], spread: 3 })],
+  "Monsoon wetland": [t("bamboo", 10, 0.55, [6, 11], { patch: [60, 0.18] }), l("heliconia", 9, 0.4, [1.6, 3.2], { patch: [24, 0.2], n: [1, 3], spread: 3 })],
+  "Gallery forest": [t("kapok", 120, 0.45, [26, 32]), t("bamboo", 10, 0.5, [6, 11], { patch: [50, 0.2] }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
+  "Mangroves": [t("mangrove", 7.5, 0.6, [4, 9], { wet: true, patch: [70, 0.7] })],
+  "Swamp forest": [t("kapok", 110, 0.4, [26, 33]), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.34], n: [1, 3], spread: 3 })],
+  "Lowland rainforest": [t("kapok", 90, 0.6, [28, 35], { steep: 0.6 }), l("heliconia", 8, 0.6, [1.6, 3.6], { patch: [22, 0.4], n: [1, 4], spread: 3.4 })],
+  "Vine tangle and wild bananas": [t("kapok", 130, 0.4, [26, 32]), l("heliconia", 8, 0.65, [1.8, 3.6], { patch: [24, 0.5], n: [2, 4], spread: 3.4 }), t("bamboo", 10, 0.5, [6, 11], { patch: [60, 0.16] })],
+  "Cloud forest": [l("heliconia", 10, 0.35, [1.6, 2.8], { patch: [26, 0.25], n: [1, 3], spread: 3 })],
+  "Jungle among limestone towers": [t("kapok", 110, 0.45, [26, 33], { steep: 0.7 }), l("heliconia", 8, 0.55, [1.6, 3.4], { patch: [22, 0.36], n: [1, 3], spread: 3 })],
+};
+const byBiome = BIOMES.map((b) => RULES[b.name] ?? []);
+for (const k of Object.keys(RULES)) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
+/** A tree of the world's that is another kind where it stands: the map has bamboo and mangroves, drawn till now as what came nearest. */
+export function native(biome: number, kind: number, x: number, z: number): { kind: number; h?: [number, number] } {
+  const n = BIOMES[biome]?.name;
+  if (n === "Bamboo thickets" && hash2(Math.floor(x), Math.floor(z), 341) < 0.85) return { kind: kindOf("bamboo"), h: [6, 12] };
+  if (n === "Mangroves") return { kind: kindOf("mangrove"), h: [4, 9] };
+  return { kind };
+}
+
+/** All of it in a band of the fine grid: what goes with the trees, and what with the low things (each x, its foot's height, z, how tall, kind, which one). `clear`: far enough from the way. */
+export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kinds: Uint8Array, nrm: Uint8Array, wade: number, clear: (x: number, z: number, r: number) => boolean): { tall: number[]; low: number[] } {
+  const out = { tall: [] as number[], low: [] as number[] },
+    n = s.n,
+    at = (x: number, z: number) => Math.min(r1 - r0 - 1, Math.max(0, Math.round((z - s.z0) / s.cell) - r0)) * n + Math.min(n - 1, Math.max(0, Math.round((x - s.x0) / s.cell))),
+    steep = (x: number, z: number) => Math.hypot(h[at(x + 4, z)] - h[at(x - 4, z)], h[at(x, z + 4)] - h[at(x, z - 4)]) / 8,
+    inside = (x: number, z: number) => x > s.x0 + 6 && x < s.x0 + n * s.cell - 6 && z >= s.z0 + r0 * s.cell && z < s.z0 + r1 * s.cell,
+    here = new Set<number>();
+  for (let i = 1; i < kinds.length; i += 2 * 37) if (kinds[i] !== 255) here.add(kinds[i]);
+  const rules = new Map<string, Rule>();
+  for (const b of here) for (const q of byBiome[b] ?? []) rules.set(`${q.of} ${q.cell}`, q);
+  for (const [key, any] of rules) {
+    const id = kindOf(any.of),
+      C = any.cell,
+      m = any.spread ?? 0,
+      salt = 2000 + 20 * NAMES.indexOf(any.of) + (Math.round(C) % 17);
+    for (let r = Math.floor((s.z0 + r0 * s.cell - m) / C); r * C < s.z0 + r1 * s.cell + m; r++)
+      for (let c = Math.floor((s.x0 - m) / C); c * C < s.x0 + n * s.cell + m; c++) {
+        const x = (c + 0.1 + 0.8 * hash2(c, r, salt)) * C,
+          z = (r + 0.1 + 0.8 * hash2(c, r, salt + 1)) * C,
+          i = at(x, z),
+          water = kinds[i * 2 + 1] === 255,
+          b = water ? -1 : kinds[i * 2 + 1],
+          // (over water: as the land beside it has it)
+          q = water ? (any.wet ? any : undefined) : byBiome[b]?.find((e) => `${e.of} ${e.cell}` === key);
+        if (!q || hash2(c, r, salt + 2) >= q.p) continue;
+        if (q.patch) {
+          const v = 0.7 * vnoise(x / q.patch[0], z / q.patch[0], salt + 3) + 0.3 * vnoise(x / (q.patch[0] * 0.31), z / (q.patch[0] * 0.31), salt + 4);
+          if (v < 0.72 - 0.44 * q.patch[1]) continue;
+        }
+        const many = q.n ? q.n[0] + Math.floor((q.n[1] - q.n[0] + 0.99) * hash2(c, r, salt + 5) ** 1.4) : 1;
+        for (let k = 0; k < many; k++) {
+          const a = 6.283 * hash2(c * 31 + k, r, salt + 6),
+            d = k ? (q.spread ?? 0) * (0.3 + 0.7 * hash2(c * 31 + k, r, salt + 7)) : 0,
+            px = x + Math.cos(a) * d,
+            pz = z + Math.sin(a) * d;
+          if (!inside(px, pz)) continue;
+          const j = at(px, pz),
+            sunk = kinds[j * 2 + 1] === 255,
+            deep = sunk ? (nrm[j * 4 + 2] / 255) * wade : 0,
+            up = steep(px, pz),
+            ground = kinds[j * 2];
+          if ((sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || ground === KIND.SNOW || ground === KIND.PATH) continue;
+          // (the first of a group the tallest, as a rule)
+          const u = hash2(c * 31 + k, r, salt + 8),
+            tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
+          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : 2.4 + 0.28 * tall)) continue;
+          const big = any.of === "hoodoo" || any.of === "arch";
+          (q.tall ? out.tall : out.low).push(px, h[j] - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall, id, Math.floor(6 * hash2(c * 31 + k, r, salt + 9)));
+        }
+      }
+  }
+  return out;
+}

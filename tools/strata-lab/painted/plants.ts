@@ -11,6 +11,7 @@ import { Pass, lit } from "./air";
 import { HEADED, LAND, READ, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
 import { GUSTS, NEARBY } from "./gusts";
+import { isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
 import type { Grown } from "./trees";
 
@@ -258,13 +259,13 @@ export class Wood {
     if (m.to) g.setAttribute("to", new THREE.BufferAttribute(m.to, 4, true)), g.setAttribute("toNor", new THREE.BufferAttribute(m.toNor!, 4, true)), g.setAttribute("toCol", new THREE.BufferAttribute(m.toCol!, 4, true));
     g.setIndex(new THREE.BufferAttribute(m.idx, 1));
     if (!lod && !seed) {
-      this.leaves?.learn(kind, m);
+      if (kind < 100) this.leaves?.learn(kind, m); // (the others let go of none)
       const c = [0, 1, 2].map((q) => { let v = 0; for (let i = q; i < m.col.length; i += 3) v += m.col[i]; return v / (m.col.length / 3) / 65535; });
       this.tones.set(kind, new THREE.Color(c[0], c[1], c[2]));
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
     const own: Kind["meshes"][number] = { mesh, g, band, change, count: 0, list: [], next: [] };
@@ -322,7 +323,7 @@ export class Wood {
         t = hash2(c, r, 7),
         warm = hash2(c, r, 8);
       if (!this.cleared.some(([a, b, r]) => Math.abs(trees[i] - a) < r && Math.abs(trees[i + 2] - b) < r)) (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
-      told[o] = trees[i + 3] * (this.low ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
+      told[o] = trees[i + 3] * (this.low || kind >= 400 ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
       told[o + 1] = Math.cos(a);
       told[o + 2] = Math.sin(a);
       told[o + 3] = t;
