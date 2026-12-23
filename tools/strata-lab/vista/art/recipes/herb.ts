@@ -323,65 +323,103 @@ function stemLeaf(c: MatCanvas, x: number, y: number, side: number, len: number)
   }
 }
 
-/** Umbels (cow parsley, yarrow): stems that branch into rays like an umbrella's ribs, each ray
- * carrying a small cluster of white flowers, the clusters set in a shallow dome with air between.
- * (As one solid lens the head was a plate, and three on one axis a cake stand: every head here
- * stands off the others' line, and is made of its clusters.) */
+// (18 Dec: the owner looked at the redraw of 16 Dec beside this one (each head a dome of round
+// clusters, leaves on the stems) and said "Redrawn looks worse". This is the earlier drawing, put
+// back as it was; the redraw is in the history at 3368fe7. That earlier drawing is at 5a482e3.)
+/** A divided leaf (cow parsley, carrot) from a plant's foot: a thin rib that arches out and over,
+ * with short leaflets above and below it, longest near its middle. */
+function lacyLeaf(c: MatCanvas, x0: number, dir: number, len: number, rise: number) {
+  for (let s = 0; s <= len; s++) {
+    const t = s / len,
+      x = Math.round(x0 + dir * s * 0.85),
+      y = -1 - Math.round(rise * Math.sin(t * Math.PI * 0.62));
+    c.set(x, y, M.GRASS, 3);
+    if (s < 2 || s % 2) continue;
+    const l = Math.max(1, Math.round(len * 0.2 * Math.sin(t * Math.PI)));
+    for (let j = 1; j <= l; j++) {
+      c.set(x, y - j, M.GRASS, j === l ? 5 : 4);
+      if (y + j <= -1 && j < l) c.set(x, y + j, M.GRASS, 2);
+    }
+  }
+}
+
+/** Umbels (cow parsley): thin stems that branch into rays like an umbrella's ribs, each carrying a
+ * flat lace cap of tiny white flowers. */
 export function umbel(H: number, seed: number): Img {
   const S = style(),
     R = rng(seed * 53 + 23),
     u = unit(H),
     c = canvas(H, seed, 2.2);
-  skirt(c, R, H, H * 0.35, 16, [0.2, 0.2], S.key);
+  // (Its own leaves at its foot, among a little grass: two blind reviewers saw the tuft of grass
+  // alone as "flowers stuck into a grass clump".)
+  skirt(c, R, H, H * 0.3, 8, [0.2, 0.2], S.key);
+  if (H >= 20)
+    for (let i = 0, nl = 4 + Math.floor(R() * 2); i < nl; i++) {
+      const dir = i % 2 ? 1 : -1;
+      lacyLeaf(c, Math.round((R() - 0.5) * H * 0.08), dir, Math.round(H * (0.14 + 0.12 * R())), H * (0.07 + 0.1 * R()));
+    }
+  // (18 Dec, later: the owner sent this earlier drawing back too. What was wrong with it, by the
+  // blind reviewers: each head a flat disc with a hard straight lower edge, "a mushroom cap, a
+  // plate"; heads one over another "like a cake stand"; stems that fade into the grass. So the
+  // head keeps its lightness but is made of small clusters, one at the end of each ray, set along
+  // a shallow dome: its top and its underside are both scalloped, sky shows between the clusters
+  // underneath, and the head tips a little the way its stem leans. Heads stand side by side at
+  // different heights, never one over another.)
   const n = 2 + Math.floor(R() * 3),
-    // (Each head over its own part of the clump, the tallest anywhere.)
+    feet = Array.from({ length: n }, () => (R() * 2 - 1) * H * 0.1).sort((a, b) => a - b),
     order = [...Array(n).keys()].sort(() => R() - 0.5),
-    heads: { hx: number; top: number }[] = [];
+    // (Heights: the first the tallest, the rest stepping down by a clear share each.)
+    tops = Array.from({ length: n }, (_, k) => (k === 0 ? 0.99 : 0.9 - ((k - 1 + 0.7 * R()) / Math.max(1, n - 1)) * 0.36));
   for (let k = 0; k < n; k++) {
-    const x0 = (R() * 2 - 1) * H * 0.1,
-      hx = Math.round(((order[k] + 0.2 + 0.6 * R()) / n - 0.5) * H * 0.95),
-      uw = Math.max(1, Math.round(H * (0.11 + 0.06 * R()))),
-      uh = Math.max(1, Math.round(uw * 0.4)),
-      rl = Math.max(2, Math.round(uw * 0.7)),
-      m = uw < 3 ? 1 : uw < 5 ? 3 : uw < 9 ? 5 : 7,
-      // (Clusters touch their neighbours: with air between, the outer ones hang on a thread of
-      // ray and come loose at small sizes. Each is still told from the next by its own light.)
-      r = m === 1 ? Math.max(1, uw - 1) : Math.max(1, Math.ceil((2 * uw * 0.92) / (m - 1) / 2)),
-      back = m >= 5,
-      // (How deep the head is, from its top to the foot of its lowest cluster.)
-      deep = 2 * r + 1 + Math.round(uh * 0.7) + (back ? r : 0);
-    // (No head right over or under another: at least a head's height between tops that overlap.)
-    let top = H * (k === 0 ? 0.99 : 0.5 + 0.42 * R());
-    for (const q of heads) if (Math.abs(q.hx - hx) < uw * 2.4 && Math.abs(q.top - top) < deep + rl) top = Math.max(H * 0.42, q.top - deep - rl - 1);
-    heads.push({ hx, top });
-    const pts = stem(c, x0, hx, top - deep - rl, Math.max(1, u - 1), M.GRASS, 3, 5),
+    const slot = order[k],
+      x0 = feet[slot],
+      top = H * tops[k],
+      hx = Math.round(((slot + 0.25 + 0.5 * R()) / n - 0.5) * H * 0.95),
+      uw = Math.max(1, Math.round(H * (0.1 + 0.06 * R()) * (k === 0 ? 1.1 : 1))),
+      uh = Math.max(1, Math.round(uw * 0.42)),
+      rl = Math.max(1, Math.round(uw * 0.8)),
+      pts = stem(c, x0, hx, top - uh - rl, Math.max(1, u - 1), M.GRASS, 1, 3),
       [bx, by] = pts[pts.length - 1],
       capY = Math.round(-1 - top);
-    // Leaves off the stem, a side each.
-    if (H >= 20) for (let j = 0, side = R() < 0.5 ? -1 : 1; j < 2; j++, side = -side) stemLeaf(c, pts[Math.floor(pts.length * (0.42 + 0.22 * j))][0], pts[Math.floor(pts.length * (0.42 + 0.22 * j))][1], side, Math.max(2, Math.round(H * 0.06)));
-    // Its clusters: a row along the front of the dome, and a shorter row behind and above it.
-    const dot = (x: number, y: number, lit: number) => {
-        for (let dy = -r; dy <= r; dy++)
-          for (let dx = -r; dx <= r; dx++) {
-            if (dx * dx + dy * dy > r * r + (r > 1 ? 0.6 : 1)) continue;
-            c.set(x + dx, y + dy, M.FLOWER, lit + (dx + dy < 0 ? 0 : -1) - (dy === r && r > 1 ? 1 : 0));
-          }
-      };
-    for (let row = back ? 1 : 0; row >= 0; row--) {
-      const mm = row ? m - 2 : m;
-      for (let i = 0; i < mm; i++) {
-        const fx = mm > 1 ? (i / (mm - 1) - 0.5) * 2 : 0,
-          x = Math.round(hx + fx * uw * (row ? 0.6 : 0.92)),
-          y = Math.round(capY + r + uh * fx * fx * (row ? 0.3 : 0.7) + (row || !back ? 0 : r));
-        // A ray to each cluster, from where the stem ends.
-        // (Two pixels wide where it runs flatter than it rises, so it stays in one piece.)
-        for (let q = 0, len = Math.max(1, by - (y + r), Math.abs(x - bx)); q <= len; q++) {
-          const rx = Math.round(bx + ((x - bx) * q) / len),
-            ry = Math.round(by - ((by - (y + r)) * q) / len);
-          c.set(rx, ry, M.GRASS, 4);
-          if (Math.abs(x - bx) > by - (y + r)) c.set(rx, ry - 1, M.GRASS, 4);
+    if (uw < 4) {
+      // (Small: a cap of a few pixels on two or three rays, as before.)
+      for (let r = 0, nr = uw < 3 ? 2 : 3; r < nr; r++) {
+        const tx = hx + (r / (nr - 1) - 0.5) * 2 * uw * 0.8;
+        for (let s = 0; s <= rl; s++) c.set(bx + ((tx - bx) * s) / rl, by - ((by - (capY + uh)) * s) / rl, M.GRASS, 3);
+      }
+      for (let y = 0; y <= uh; y++) {
+        const w = Math.round(uw * Math.sqrt(Math.max(0, 1 - ((uh - y) / (uh + 0.5)) ** 2)));
+        for (let x = -w; x <= w; x++) {
+          if (y === uh && uw >= 3 && (x + k) % 2 === 0) continue;
+          c.set(hx + x, capY + y, M.FLOWER, (x < -w * 0.25 ? 6 : x > w * 0.5 ? 4 : 5) - (y === uh && uh > 1 ? 1 : 0));
         }
-        dot(x, y, fx < -0.2 ? 6 : fx > 0.5 ? 5 : row ? 5 : 6);
+      }
+      continue;
+    }
+    const nu = uw < 6 ? 4 : uw < 9 ? 5 : 7,
+      tip = Math.sign(hx - x0) * (Math.abs(hx - x0) > H * 0.12 ? 0.16 : 0.05),
+      rx = Math.max(1, (uw / nu) * 1.12),
+      ry = Math.max(1, rx * 0.8),
+      heads: [number, number][] = [];
+    for (let i = 0; i < nu; i++) {
+      const fx = (i / (nu - 1) - 0.5) * 2;
+      heads.push([hx + fx * (uw - rx * 0.6), capY + ry + uh * 0.9 * fx * fx + tip * fx * uw + (i % 2 ? 0.4 : 0)]);
+    }
+    // Rays from the stem's top, one to the underside of each cluster.
+    for (const [tx, ty] of heads) {
+      const len = Math.max(1, Math.round(Math.hypot(tx - bx, ty + ry - by)));
+      for (let s = 0; s <= len; s++) c.set(bx + ((tx - bx) * s) / len, by + ((ty + ry - by) * s) / len, M.GRASS, s > len * 0.6 ? 4 : 3);
+    }
+    // The clusters: each a small dome, lit from the left, its underside a tone down and narrower.
+    for (let i = 0; i < nu; i++) {
+      const [tx, ty] = heads[i],
+        fx = (i / (nu - 1) - 0.5) * 2;
+      for (let y = -Math.ceil(ry); y <= Math.ceil(ry * 0.6); y++) {
+        const w = rx * Math.sqrt(Math.max(0, 1 - (y / (y < 0 ? ry + 0.4 : ry * 0.6 + 0.6)) ** 2)) * (y > 0 ? 0.8 : 1);
+        for (let x = -Math.round(w); x <= Math.round(w); x++) {
+          const edge = x === Math.round(w) && i < nu - 1; // the side that the next cluster shades
+          c.set(Math.round(tx) + x, Math.round(ty) + y, M.FLOWER, y > 0 ? (fx > 0.3 ? 3 : 4) : edge ? 4 : fx + x / (rx * 3) < -0.15 || y === -Math.ceil(ry) ? 6 : fx > 0.55 ? 4 : 5);
+        }
       }
     }
   }

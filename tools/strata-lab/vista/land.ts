@@ -248,7 +248,7 @@ export function setLand(d: LandData) {
   const lists: number[][] = Array.from({ length: bucketN * bucketN }, () => []),
     S = d.rivers;
   for (let k = 0; k < S.length / 7; k++) {
-    const m = S[k * 7 + 6] * 4 + 60,
+    const m = S[k * 7 + 6] * 4 + 60 + MEANDER,
       x0 = Math.max(0, Math.floor((Math.min(S[k * 7], S[k * 7 + 2]) - m) / BUCKET)),
       x1 = Math.min(bucketN - 1, Math.floor((Math.max(S[k * 7], S[k * 7 + 2]) + m) / BUCKET)),
       z0 = Math.max(0, Math.floor((Math.min(S[k * 7 + 1], S[k * 7 + 3]) - m) / BUCKET)),
@@ -263,6 +263,8 @@ export function setLand(d: LandData) {
 export const land = () => L!;
 export const worldSize = () => (L ? L.n * L.cell : 0);
 
+/** How far (m) a river wanders from the straight pieces it is kept as (setLand's buckets allow for it). */
+const MEANDER = 62;
 /** What the last ground() call learnt besides the height. */
 export const G = { level: -1e9, river: 1e9, rw: 0, lake: false, sea: false, rough: 0 };
 
@@ -359,6 +361,15 @@ export function ground(x: number, z: number) {
     bz = Math.min(bucketN - 1, Math.max(0, Math.floor(z / BUCKET))),
     b = bz * bucketN + bx,
     S = d.rivers;
+  // (Kept as straight pieces between the world's cells, rivers ran like canals. Asked for from a place a little off, that
+  // wanders in long bends and small ones, the channel, its banks and its water all meander together: widely on plains, little in gorges.)
+  let rx = x,
+    rz = z;
+  if (bucketStart[b + 1] > bucketStart[b]) {
+    const far = 1 - 0.72 * rough;
+    rx += far * (84 * (vnoise(x / 270, z / 270, 111) - 0.5) + 30 * (vnoise(x / 83, z / 83, 113) - 0.5));
+    rz += far * (84 * (vnoise(x / 270, z / 270, 112) - 0.5) + 30 * (vnoise(x / 83, z / 83, 114) - 0.5));
+  }
   for (let q = bucketStart[b]; q < bucketStart[b + 1]; q++) {
     const k = bucketList[q] * 7,
       ax = S[k],
@@ -366,10 +377,10 @@ export function ground(x: number, z: number) {
       vx = S[k + 2] - ax,
       vz = S[k + 3] - az,
       l2 = vx * vx + vz * vz || 1;
-    let t = ((x - ax) * vx + (z - az) * vz) / l2;
+    let t = ((rx - ax) * vx + (rz - az) * vz) / l2;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const px = ax + vx * t - x,
-      pz = az + vz * t - z,
+    const px = ax + vx * t - rx,
+      pz = az + vz * t - rz,
       dd = Math.sqrt(px * px + pz * pz) - S[k + 6];
     if (dd < dr - rw) {
       dr = dd + S[k + 6];
@@ -406,9 +417,17 @@ export function ground(x: number, z: number) {
         t = h / S + off,
         i = Math.floor(t),
         f = t - i,
-        e = Math.min(0.94, 0.3 + 0.75 * vnoise(x / 380 + i * 3.7, z / 380 - i * 1.3, 101));
-      h += (S * (i + smooth(e, 1, f) - off) - h) * tw * patch;
+        e = Math.min(0.84, 0.3 + 0.75 * vnoise(x / 380 + i * 3.7, z / 380 - i * 1.3, 101));
+      // (And each comes and goes along its length, some hardly there: all of them, evenly spaced over a whole mountainside, were like ruled lines from afar.)
+      h += (S * (i + smooth(e, 1, f) - off) - h) * tw * patch * smooth(0.42, 0.68, 0.6 * vnoise(x / 520 + i * 7.3, z / 520 - i * 4.1, 107) + 0.4 * vnoise(i * 3.7, 0.5, 109));
     }
+  }
+  // A river has its level from the coarse world, and hollows have come since: across one its water stood over the land on both sides, up to 20 m, with
+  // walls. So the land is filled there, to a floor that falls gently away from the river. (Not into a lake or the sea it runs to.)
+  const reach = rw * 4 + 56;
+  if (dr < reach && wet < 0.5) {
+    const low = lv + 1.4 - (0.15 + 0.14 * vnoise(x / 150, z / 150, 115)) * Math.max(0, dr - rw - 4) - h;
+    if (low > -3) h += (low > 3 ? low : (low + 3) ** 2 / 12) * smooth(0, 0.35, 1 - dr / reach) * smooth(0, 0.45, 0.5 - wet);
   }
   // Where the water's reach ends (more than a cell from a lake's or the sea's cell), lower land
   // stood under a wall of water along the cell's edge. The land rises over the water towards that
@@ -425,14 +444,15 @@ export function ground(x: number, z: number) {
     bankH = h;
   }
   // The river: a flat floodplain, then the channel.
-  if (dr < fp) h = Math.min(h, lv + 1.2 + Math.max(0, dr - rw) * 0.05 + (h - lv) * smooth(rw * 2, fp, dr));
+  // (The bank slopes over a few metres: it was a step of 1.5 m at the water's edge, which on a grid of cells makes teeth.)
+  if (dr < fp) h = Math.min(h, lv - 0.3 + 1.5 * smooth(rw - 0.5, rw + 4.5, dr) + Math.max(0, dr - rw) * 0.05 + (h - lv) * smooth(rw * 2, fp, dr));
   if (dr < rw) h = Math.min(h, lv - 0.3 - 1.8 * (1 - (dr / rw) ** 2));
   // (A river in a hollow below the water beside it would cut the bank, and that water stand over it.)
   if (bankB > 0 && h < bankH) h += (bankH - h) * bankB * smooth(0, 1, bankW - 0.3 - lv);
   let level = -1e9;
   if (lake > -1e8 && h < lake) level = lake;
   if (sea && h < 0) level = Math.max(level, 0);
-  if (dr < rw && h < lv) level = Math.max(level, lv);
+  if (dr < rw + 2.5 && h < lv) level = Math.max(level, lv);
   G.level = level;
   G.river = dr;
   G.rw = rw;

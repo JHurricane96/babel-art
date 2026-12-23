@@ -22,7 +22,8 @@ export interface Band {
   trees?: Float32Array;
 }
 
-export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][]): Band {
+/** `wade` (m): in water, put how deep it is where the hollowness goes, 0..255 for 0 to `wade` m (the painted page lays the water over its bed). */
+export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][], wade = 0): Band {
   const n = g.n,
     M = 4,
     ra = Math.max(0, r0 - M),
@@ -99,8 +100,8 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       if (li - R >= 0) (avg += groundH[i - R * n]), cnt++;
       const hollow = cnt ? Math.max(0, Math.min(1, 0.5 + (avg / cnt - gh) / (cell * R * 0.6))) : 0.5;
       const nl = hypot3(hx, 1, hz),
-        nx = water ? 0 : -hx / nl,
-        nz = water ? 0 : -hz / nl;
+        nx = water && !wade ? 0 : -hx / nl,
+        nz = water && !wade ? 0 : -hz / nl;
       // What the ground is.
       const b = biomeAt(x, z);
       let k: number = KIND.GRASS,
@@ -112,7 +113,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       h[o] = surf[i];
       nrm[o * 4] = Math.round((nx * 0.5 + 0.5) * 255);
       nrm[o * 4 + 1] = Math.round((nz * 0.5 + 0.5) * 255);
-      nrm[o * 4 + 2] = Math.round(hollow * 255);
+      nrm[o * 4 + 2] = Math.round((water && wade ? Math.min(1, Math.max(0.004, (surf[i] - gh) / wade)) : hollow) * 255);
       nrm[o * 4 + 3] = Math.round(forest * 255);
       kind[o * 2] = k;
       kind[o * 2 + 1] = water ? 255 : b;
@@ -120,35 +121,41 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       if (gi !== 0 || water || onRoad[o] || slope > 0.9) continue;
       // Trees hang on the world's own cells (not the grid's), so a grid laid elsewhere grows the
       // same trees where it overlaps.
-      const wc = c + ac,
-        wr = r + ar,
-        p = hash2(wc, wr, 11);
-      // (No tree is likelier than this anywhere: below.)
-      if (p >= 0.24) continue;
-      // Where two biomes meet, their trees mix over some 50 m (each cell's from a point up to 25 m
-      // off), as their cover does: woods stopped at the line, and the open land's few trees began.
-      let bt = b,
-        kt = k,
-        ft = forest,
-        et = edge;
-      const bo = biomeAt(x + (hash2(wc, wr, 18) - 0.5) * 50, z + (hash2(wc, wr, 19) - 0.5) * 50);
-      if (bo !== b && k !== KIND.SHORE) (bt = bo), (kt = kindOf(x, z, gh, slope, bo)), (ft = GK.forest), (et = GK.edge);
-      const { dense } = woodsOf(bt);
-      if (dense <= 0) continue;
-      // Thick in the woods, thinning to their edge; outside, a wood thins out into the open over some
-      // tens of metres (from a third of its density at its edge), not from all to a few at a line.
-      const woods = kt === KIND.FOREST || kt === KIND.CONIFER,
-        thick = Math.min(0.24, dense * 2.6),
-        open = dense * 0.09,
-        want = woods ? p < thick * (0.35 + 0.65 * ft) : p < open + Math.max(0, thick * 0.35 - open) * et * et;
-      if (!want) continue;
-      const tk = pickTree(bt, hash2(wc, wr, 17), x, z),
-        jx = x + (hash2(wc, wr, 12) - 0.5) * cell * 0.9,
-        jz = z + (hash2(wc, wr, 13) - 0.5) * cell * 0.9,
-        [h0, h1] = TREE_KINDS[tk].h;
-      // (Which drawing: any of the kind's, main.ts takes it modulo how many it has.)
-      trees.push(jx, gh - 0.3, jz, h0 + (h1 - h0) * hash2(wc, wr, 15), tk, Math.floor(hash2(wc, wr, 16) * 720));
+      const t = treeAtCell(c + ac, r + ar, x, z, gh, slope, b, k, forest, edge, cell);
+      if (t) trees.push(...t);
     }
   }
   return { gi, r0, r1, h, nrm, road, kind, trees: gi === 0 ? Float32Array.from(trees) : undefined };
+}
+
+/** The tree a world cell of the fine grid grows (cells `cell` apart, counted from 0), if any: where
+ * it stands, its foot's height, its height, its kind (TREE_KINDS) and which drawing (any number:
+ * main.ts takes it modulo the kind's drawings). Thick in the woods, scattered in the open, by what
+ * the biome grows. The caller says where none grow (water, the walked line, slopes over 0.9) and
+ * what the ground is there (b, k, and GK's forest and edge from kindOf). buildBand grows the trees
+ * with it, and Find (main.ts) asks it where a kind grows beyond the fine grid. */
+export function treeAtCell(wc: number, wr: number, x: number, z: number, gh: number, slope: number, b: number, k: number, forest: number, edge: number, cell: number) {
+  const p = hash2(wc, wr, 11);
+  // (No tree is likelier than this anywhere: below.)
+  if (p >= 0.24) return null;
+  // Where two biomes meet, their trees mix over some 50 m (each cell's from a point up to 25 m
+  // off), as their cover does: woods stopped at the line, and the open land's few trees began.
+  let bt = b,
+    kt = k,
+    ft = forest,
+    et = edge;
+  const bo = biomeAt(x + (hash2(wc, wr, 18) - 0.5) * 50, z + (hash2(wc, wr, 19) - 0.5) * 50);
+  if (bo !== b && k !== KIND.SHORE) (bt = bo), (kt = kindOf(x, z, gh, slope, bo)), (ft = GK.forest), (et = GK.edge);
+  const { dense } = woodsOf(bt);
+  if (dense <= 0) return null;
+  // Thick in the woods, thinning to their edge; outside, a wood thins out into the open over some
+  // tens of metres (from a third of its density at its edge), not from all to a few at a line.
+  const woods = kt === KIND.FOREST || kt === KIND.CONIFER,
+    thick = Math.min(0.24, dense * 2.6),
+    open = dense * 0.09,
+    want = woods ? p < thick * (0.35 + 0.65 * ft) : p < open + Math.max(0, thick * 0.35 - open) * et * et;
+  if (!want) return null;
+  const tk = pickTree(bt, hash2(wc, wr, 17), x, z),
+    [h0, h1] = TREE_KINDS[tk].h;
+  return [x + (hash2(wc, wr, 12) - 0.5) * cell * 0.9, gh - 0.3, z + (hash2(wc, wr, 13) - 0.5) * cell * 0.9, h0 + (h1 - h0) * hash2(wc, wr, 15), tk, Math.floor(hash2(wc, wr, 16) * 720)] as const;
 }

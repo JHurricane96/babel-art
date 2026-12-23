@@ -62,11 +62,13 @@ if (!existsSync(HTML) || statSync(HTML).mtimeMs < sources) {
   execFileSync(process.execPath, [join(VISTA, "build.mjs"), HTML, "--standalone"], { stdio: ["ignore", "inherit", "inherit"] });
   buildMs = Date.now() - b0;
 }
-// The browser: a new one if it is not running, or was started with older harness code.
+// The browser: a new one if it is not running, was started with older harness code, or serves
+// another folder (VISTA_HARNESS changed while it was up: it would go on serving the page built
+// there, and the check would pass or fail on code other than this).
 let startMs = 0;
 if (await up()) {
   const st = await call("/status");
-  if (st.code !== harnessCode()) {
+  if (st.code !== harnessCode() || st.dir !== DIR) {
     await call("/stop");
     while (await up()) await new Promise((r) => setTimeout(r, 200));
   }

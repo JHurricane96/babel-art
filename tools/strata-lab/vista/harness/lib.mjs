@@ -18,9 +18,15 @@ export const HERE = dirname(fileURLToPath(import.meta.url)),
    * same, so what the page saves is found again). */
   CONTROL_PORT = Number(process.env.VISTA_HARNESS_PORT ?? 47710),
   PAGE_PORT = CONTROL_PORT + 1;
-/** How Chromium draws: VISTA_GL=gpu uses the machine's GPU; otherwise SwiftShader (software). */
-export const GL_ARGS =
-  process.env.VISTA_GL === "gpu" ? ["--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+/** How Chromium draws: VISTA_GL=gpu uses the machine's GPU, vulkan or egl a GPU on a machine without a
+ * screen; otherwise SwiftShader (software). */
+export const GL_ARGS = {
+    gpu: ["--ignore-gpu-blocklist", "--enable-gpu"],
+    vulkan: ["--ignore-gpu-blocklist", "--enable-gpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"],
+    egl: ["--ignore-gpu-blocklist", "--enable-gpu", "--use-gl=angle", "--use-angle=gl-egl"],
+  }[process.env.VISTA_GL] ?? ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  /** For `chromium.launch`: the small headless shell cannot use every GPU, so there it is the whole browser. */
+  LAUNCH = { args: GL_ARGS, ...(["vulkan", "egl"].includes(process.env.VISTA_GL) ? { channel: "chromium" } : {}) };
 
 /** Write RGBA pixels (top row first) as a PNG, each pixel `scale` x `scale`; returns the path. */
 export function png(path, w, h, rgba, scale = 1) {

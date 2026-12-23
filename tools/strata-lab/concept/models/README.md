@@ -1,0 +1,262 @@
+# Concept models
+
+Models for the concept art ([plan](../../../../docs/strata-concept-art.md)): things grown by rule
+as meshes, for the concept rig (`../rig`) to place, light and render. This folder is the artist's;
+the rig is the lead's. The interface between them is `types.ts` and `index.ts`.
+
+## The interface
+
+```ts
+import { MODELS } from "tools/strata-lab/concept/models";
+const meshes = MODELS["spruce"](seed, { age: 0.7, crowd: 0.5, detail: 2 }); // MeshData | MeshData[]
+```
+
+- Metres, y up, the foot at the origin. Stems go about half a metre **under** the origin, so a
+  tree on a slope does not float.
+- `colors` are the surface's own colour, **sRGB 0 to 1** (convert if the rig works in linear
+  light). No light is painted in. Colour differences are pigment: new growth at a bough's tip, old
+  needles by the stem, moss and lichen on bark.
+- `kind` is `"bark"` or `"foliage"` for trees.
+- `normals` are always given.
+  - **Foliage: please use them, do not flat-shade it.** They are not the triangles' own normals:
+    each points up and out of the crown, so a tree takes the light as one form, not as a thousand
+    facets (the owner dislikes hard jumps in light). Foliage is thin sheets: render it
+    **double-sided**. Letting some light through from behind (the check renderer adds
+    `0.3 * max(0, -n.l)`) keeps a crown against the sun from going black.
+  - Bark at `detail: 2` has normals worked out from its relief, so the plates catch the light.
+- `wind` is 0 at the ground, small up the stem, and rises along each limb to about 1 at leaf tips.
+  Where a limb joins its parent the weights match, so nothing tears (checked in `--wind=1`).
+- `open` (extra, optional): 0 buried in the crown to 1 outside it. Not light: something to scale
+  the sky's light by if the rig has no ambient shading of its own.
+
+## Parameters
+
+Every tree takes:
+
+| | | default |
+| --- | --- | --- |
+| `age` | 0 to 1: sapling, pole, grown, old. Sets height, girth, how much stem is bare, the top's shape. **Use age, not `scale`, to make small trees**: a scaled-down old tree is not a young one. | 0.6 |
+| `crowd` | 0 grown in the open (a low, wide crown) to 1 in a stand (a long bare stem, a small high crown, dead stubs under it). Give trees inside a wood 0.6 to 0.9 and trees at its edge or alone 0 to 0.3. | 0.3 |
+| `detail` | 2 near, 1 middle, 0 far. The same seed is the same tree at each. | 1 |
+
+The last five (`crown.ts`) are trees whose trunk gives out into limbs that fork and fork again, with the leaves in sprays at the twig ends and a shaded layer of leaves further in. Far off (detail 0) the same sprays are drawn as a few big leaves, so the crown keeps its colour and its broken edge as the tree comes nearer.
+
+**Seasons.** Every broadleaf and the larch take `season`: "autumn" (or a number 0 to 1), which turns each tree toward its own autumn colour by its own amount (oak russet, maple and rowan red to orange, beech copper to gold, birch, poplar and larch gold, willow yellow), so a stand in autumn is not one colour. `leaf` "#rrggbb" sets the leaf colour outright.
+
+`alder` also takes `stems` (1 to 3; by seed if not given): by water it stands as a clump.
+
+## The models
+
+Triangles are the range over ages and seeds (`studio/check.ts` prints them).
+
+| name | what | height | detail 0 | detail 1 | detail 2 |
+| --- | --- | --- | --- | --- | --- |
+| `spruce` | Norway spruce: a narrow cone, boughs in tiers that sag and turn up at the tip, side shoots hanging | to 39 m | 290-540 | 2,700-6,800 | 6,100-16,000 |
+| `fir` | silver fir: level plates of boughs, a grey smooth stem, an old top that flattens | to 44 m | 310-630 | 3,100-8,100 | 6,900-19,100 |
+| `birch` | silver birch: a white stem with black marks, limbs that rise and arch over, hanging twigs | to 26 m | 690-1,430 | 1,800-6,000 | 5,000-28,000 |
+| `alder` | alder: a dark straight stem (or a clump), limbs in tiers, dark round-leaved pads | to 25 m | 650-1,190 | 2,400-6,600 | 8,600-25,600 |
+| `oak` | oak: a short stout trunk that gives out into a few great crooked limbs, a wide round crown you can see into | to 30 m | 420-1,320 | 1,700-7,500 | 12,300-46,300 |
+| `maple` | maple: a straighter trunk, limbs that climb, a taller oval crown | to 26 m | 420-1,310 | 1,700-7,300 | 12,300-38,900 |
+| `beech` | beech: a tall smooth grey trunk, limbs that reach out level, leaves in flat layers | to 36 m | 420-1,320 | 1,700-7,500 | 12,300-48,100 |
+| `willow` | willow: a short thick trunk, limbs that arch over, long hanging twigs of pale leaves | to 21 m | 320-1,040 | 1,700-13,200 | 13,100-52,500 |
+| `poplar` | poplar: a column, every limb climbing close beside the trunk | to 36 m | 370-920 | 3,000-14,500 | 8,500-31,600 |
+| `rowan` | rowan: a small light tree with feathery leaves and bunches of red berries | to 9 m | 200-400 | 1,300-2,600 | 3,400-6,900 |
+| `pine` | Scots pine: a tall bare leaning stem, grey plates below and orange above, a few crooked limbs carrying flat clouds of needles | to 34 m | 300-1,020 | 1,500-8,400 | 8,800-46,100 |
+| `larch` | larch: built as a spruce but light and pale, and gold in autumn | to 38 m | 320-1,100 | 2,700-12,400 | 5,400-34,700 |
+| `ancient-oak` | a veteran oak, the one tree a picture can be about: a huge short bole with buttress roots, ridged bark, burrs, moss and a hollow; great limbs reaching out low and level; dead limbs standing out of the top. 15 to 20 m across. It ignores `age` and `crowd`. The hollow faces +x, and the low limbs keep clear of that side. Detail 2 is heavy on purpose (many small leaves), for one tree near the camera | 13-17 m | 1,400-1,700 | 8,000-9,500 | 82,500-112,800 |
+
+**One species is not one tree copied.** A conifer's character comes from its seed: about a third of
+the older ones have a top that snapped (with a bough turned up in its place), died (a bare spike over
+the live crown) or forked; crowns run from full to thin, narrow to wide; boughs hang more or less;
+a few stems lean. So give a stand many seeds (sixteen or more), not six. A scene can also say it:
+`top` is `"whole"`, `"broken"`, `"dead"` or `"fork"`, and `vigour` runs 0.3 (thin) to 1 (full).
+In a stand (`crowd` high) the live crown sits high and the stem below keeps its dead boughs.
+
+### Painted trees (`painted.ts`, `painted-kinds.ts`, `painted-odd.ts`)
+
+The trees above are made of leaves, which the painted look turns into specks. These are made of masses: a lit top, a
+dark inside, a broken edge. `MODELS["painted-oak"]`, or `PAINTED.oak(seed, { detail })` by the names Vista has for its
+trees (`TREE_KINDS`): all 22 are there. `season` ("autumn", or 0 to 1) turns those that turn.
+
+- **Three versions, one tree.** `detail` 2 near (to about 40 m, at most 12,000 triangles), 1 middle (to about 200 m,
+  1,000), 0 far (150). A seed is planned once, its wood and its masses, and all three are drawn from that plan.
+- **Near by, a mass is parted into sprigs** (`Style.sprig`, how big), each two ragged layers of leaves on a twig of its
+  own. Left whole, a mass is a flat slab from below, which is where a walker sees it from. Long hanging or upright masses
+  (willow, larch, poplar) stay whole (`sprig: 0`): parted, they look like torn paper.
+- **Seeds 0 to 5 are six different habits** (an oak alone in the open, one blown over, an old one with a dead top, one
+  forked low...). Past 5 the habits come round again, each tree its own.
+- **`h`** sets the height in metres; without it the seed picks one from Vista's range. Scaling the mesh does as well.
+- `normals`, `wind` and `open` are there as for every tree. Leaf normals point out of the crown.
+- `studio/sheet.ts OUT.png oak pine` draws the versions side by side in Node in a few seconds and checks them: triangles,
+  outline, how much sky each covers, tone, and that no mass floats free of the tree. Judge the look painted, on land.
+
+A kind is a function that grows wood and hangs masses on it (`Grow`), and a `Style`: `painted-kinds.ts` has the broad
+crowns and the spires, `painted-odd.ts` the umbrellas, columns, palms, giants and dead wood, `painted-forms.ts` the ways of
+growing they share. Leaves big enough to be painted by themselves (palm, fern, banana) are `Grow.frond`.
+
+### Painted shrubs and rocks (`painted-shrubs.ts`, `painted-rocks.ts`)
+
+Made the same way, one plant or rock in three versions, and named as Vista names them:
+
+- **Shrubs:** `painted-<bush>`, or `SHRUBS.hazel(seed, { detail, h, season })`: every one of `BUSH_KINDS`, and heather and
+  fern. At most 90 / 500 / 4,500 triangles (far, middle, near) for those over about 2 m, 40 / 220 / 1,500 for low ones,
+  70 / 340 / 1,900 for the big-leaved (fern, palmetto, aroid, rosette). Seeds 0 to 5 are six habits.
+- **Rocks:** `painted-<role>-<stone>`, or `ROCKS["boulder-granite"]`: six roles (`ROCK_KINDS`) in five stones
+  (`LITHOLOGIES`). At most 40 / 180 / 1,300 triangles, twice that for an erratic, two to four times for rubble, three
+  times for an outcrop. `tint` sets the stone's colour, `moss` (0 to 1) how much of it is grown over, `earth` the colour at
+  its foot. Loose rocks are single blocks whose layers show as bands; only outcrops are built bed on bed.
+- **Sink rocks** about an eighth of their height into the ground, so they lie in the turf and not on it. On a slope
+  sink them deeper, by the slope times half their width as well: stood upright on a steep side they stick out like pegs.
+- **Swap by size, not by distance alone:** near to about 24 m times the square root of the height in metres, middle to 80 m
+  times it. Beyond 130 m, things under half a metre can be left out.
+- `studio/sheet.ts` takes `shrubs`, `rocks`, `ground` or any of their names, as for the trees.
+
+### Painted low growth, flowers, dead wood and river stones (`painted-ground.ts`)
+
+`painted-<name>`, or `GROUND.reed(seed, { detail, h })`, in the same three versions; seeds 0 to 5 are six habits.
+
+| name | what | triangles, far / middle / near | where |
+| --- | --- | --- | --- |
+| `reed` | a bed of tall reeds with plumes, 1.8 to 3 m, blown one way | 90 / 320 / 1,300 | from a metre into the water to 2 or 3 m up the bank, close together so that beds join |
+| `sedge` | rushes and tussocks, 0.45 to 0.95 m, dark heads on some | 45 / 160 / 700 | banks, bogs, wet hollows |
+| `cushion` | low flowering mats, 0.12 to 0.29 m high and 1 to 3.4 m wide; `bloom` a colour, `flowers` 0 to 1 | 45 / 170 / 600 | high and bare ground; tall grass hides it |
+| `daisy`, `spike`, `umbel`, `cup` | a clump of 7 to 15 flowers; `bloom` a colour, or by seed | 150, one version | drifts of 40 to 90 clumps of one kind over 6 to 15 m; a clump by itself is lost in the grass |
+| `log` | a fallen trunk along x, 4.4 to 6.7 m: moss on top, stubs, torn ends, by seed a root plate or broken in two | 70 / 320 / 1,200 | under trees; give it the slope's tilt |
+| `stump` | a trunk broken off, hollow, its roots showing | 50 / 220 / 700 | under trees |
+| `driftwood` | a stripped silver stem, 2 to 5.6 m | 70 / 260 / 800 | bars and shores |
+| `cobbles` | 9 to 17 rounded river stones lying together; `tint` as for the rocks | 60 / 180 / 650 | the water's edge |
+
+`log` is the only one whose height says little of its size: leave its scale at 1 and do not scale it to a height. The rims
+of `cushion`, `cobbles` and `stump` go under the ground, so they need no sinking on level
+ground. Reeds, sedge and flowers start 3 cm above it, as all foliage does: sink them 5 cm. On a slope sink anything wide by the slope
+times half its width as well. `cushion`, `cobbles` and the wood do not blow.
+
+### Painted grazing animals (`painted-beasts.ts`, `painted-beasts-far.ts`; built with `beast-kit.ts`)
+
+Posed by their feet: a foot on the ground stays where it was put while the body goes over it, so an animal moved at its own
+pace does not skate. Every pose has the same points in the same order at one detail, so the graphics card can go between them.
+
+| name | what | shoulder | triangles, far / middle / near | where |
+| --- | --- | --- | --- | --- |
+| `bison` | near black in front, a shaggy tawny cape over the hump, beard and mane | 1.8 m | 1,330 / 3,770 / 8,540 | grass steppe, sagebrush; herds of 10 to 60 |
+| `pronghorn` | buff, white flanks and rump, white bars on the throat | 0.95 m | 1,050 / 2,640 / 5,180 | steppe in flower, sagebrush; 5 to 25 |
+| `gazelle` | fawn over white with a dark band between, ringed horns | 0.9 m | 1,070 / 2,580 / 4,800 | savanna; 5 to 30, strung out |
+| `wildebeest` | slate, black face and mane, pale beard, bars at the shoulder | 1.35 m | 1,130 / 3,070 / 6,680 | savanna, floodplain; 15 to 100 |
+| `zebra` | bold bars, narrow ones down the face to a dark nose, upright mane | 1.3 m | 1,320 / 3,880 / 8,880 | savanna, floodplain, among the wildebeest; 4 to 20 |
+| `stag`, `hind` | red deer: grey brown; the stag with a dark shaggy neck and antlers | 1.25, 1.1 m | 1,220 / 2,890 / 5,580; 890 / 2,320 / 4,320 | woods and their clearings, river meadow, heath; one or two stags to 5 to 15 hinds |
+| `caribou` | grey brown, pale neck and mane carried low, antlers up and over | 1.15 m | 1,360 / 3,140 / 6,150 | tundra, lichen woodland, bog; 15 to 100 |
+| `ibex` | thickset, dark legs and flank line, long ridged horns in one curve | 0.9 m | 1,180 / 2,730 / 4,980 | alpine meadow, scree, treeline; 4 to 15 |
+| `camel` | one hump, dark wool on hump, throat and shoulder | 1.85 m | 1,050 / 2,940 / 6,490 | dunes, gravel plain, dry wash, oasis; 3 to 12, strung out |
+
+`BEASTS.bison.pose(clip, u, detail)` gives `{ mesh, flow, short }`. `flow` has two numbers to a point, as `stage/beasts.ts` wants: how far
+along a tail or lock of hair it is (m), and a number of that lock's own. The clips are in `CLIPS`:
+
+- `walk` and `run` (16 poses each) go round. A round carries it `BEASTS.bison.walk.stride` metres; at its own pace that takes `.seconds`.
+  **Move it by `stride` times the phase it went through, or its feet slide.**
+- `graze` (12, round): head down, tearing and swinging slowly from side to side, on the spot. A round is about 6 seconds.
+- `raise` (10, done once): from grazing at 0 to standing and looking at 1, in about a second. Hold it at 1 for a beast on watch; run it
+  backward to go back to grazing. It starts where `graze` starts, so blend between those two at phase 0. To walk off, blend from its end.
+
+On the stage's herds: `beasts({ clips: Object.values(CLIPS), make: (c, u) => { const p = b.pose(NAMES[c], u, 1); return shape([p.mesh], [[...p.flow]]); }, front:
+b.front, rear: b.rear, middle: b.middle, head: b.head, tints, at })`. The colours are the animal's own, so `tints` should stay near white (0.86 to 1.1);
+sizes 0.92 to 1.06, and about one in eight at 0.62 for the young. Leave the stage's pulling out of shape (`AIR.deform`) off at a walk: it dissolves the legs of
+anything slow and heavy.
+
+`studio/poses.ts OUT.png bison` draws every clip in strips in Node, and checks what a picture does not show: the same points in every
+pose, no foot off its place or under the ground, near, middle and far one outline, triangles.
+
+And for the floor of a wood (`floor.ts`), all small: detail 0 is 50-130 triangles, detail 2 at most 2,700.
+
+| name | what | its own parameters |
+| --- | --- | --- |
+| `snag` | a dead conifer still standing: the top snapped off, bark going, limb stubs, bracket fungi | `age` (size), `broken` 0.15-0.95 (share of its height left) |
+| `log` | a fallen stem along x, sunk a little: moss on top, a cut or torn end, stubs, brackets | `length`, `girth` (radius) in metres, `roots` 1 for a root plate |
+| `stump` | a stump with its root flare and moss | `girth`, `height` in metres, `cut` 1 sawn, 0 broken |
+| `fern` | fronds arching from one crown, cut into pinnae | `size` frond length in metres, `season` 0 green to 1 rust |
+| `shrub` | thin stems fanning from a stool, leaves in small pads | `size` 0-1 (0.8 to 3.2 m), `leaf` "#rrggbb" |
+| `bilberry` | a knee-high mat of wiry shoots and small bright leaves, the commonest thing on the floor of a northern conifer wood; 100-170 / 260-540 / 1,600-3,500 triangles | `size` patch radius in metres (0.3-1.5), `season` "autumn" turns it red |
+| `litter` | what falls and stays: dead twigs, some forked, and spruce cones; 36-45 / 120-300 / 310-1,130 triangles | `size` patch radius in metres (0.3-1.5) |
+
+Rocks (`rock.ts`), each with `rock` (what it is made of: `granite`, `sandstone`, `limestone`, `basalt`,
+`shale`, as Vista's `LITHOLOGY_OF_ROCK` gives it), `size` in metres across and `moss` 0-1:
+
+| name | what |
+| --- | --- |
+| `rock` | a boulder, part sunk; `form` can turn it into any of the others |
+| `slab` | a flat stone |
+| `outcrop` | ledges of one tilted bed with rubble at the foot (5-11 m) |
+| `scree` | small stones scattered over a patch |
+| `skystone` | a rock that floats: turf and a few trees on top, ledges tapering to hanging points below, creepers at the rim, pieces adrift round it. Its top is at the origin. `size` is the top's radius (22), `trees` 0 leaves it bare, `fall` 1 runs a stream off the rim (a mesh of kind `water`) |
+
+Animals (`creature.ts`) are posed by rule. `gait` says what the animal is doing and `phase` (0 to 1)
+where it is in the stride; to make it move, ask for the model again each frame with the phase run on
+(a deer takes 2 to 4 ms). Feet are placed first and the legs solved to them, so a foot on the ground
+stays put while the body passes over it: move the instance forward by the gait's stride each cycle
+(walk 0.62 m, trot 0.95 m, gallop 1.5 m, times the animal's scale).
+
+| name | what | parameters |
+| --- | --- | --- |
+| `deer` | a red deer, 1.2 m at the shoulder | `sex` `"hind"`, `"stag"` (antlers) or `"fawn"` (small, spotted); `gait` `"stand"`, `"alert"`, `"graze"`, `"walk"`, `"trot"`, `"gallop"`; `phase` 0-1 |
+| `fox` | a red fox, 0.4 m at the shoulder: sharp face, big ears, dark legs, a brush with a white tip | `gait` `"stand"`, `"alert"`, `"graze"` (nose down), `"walk"`, `"trot"`, `"gallop"`, `"sit"`; `phase` 0-1 |
+| `hare` | a hare, 0.5 m long: round back, long folded hind legs, long black-tipped ears | `gait` `"stand"` (crouched), `"alert"` (up on its haunches), `"graze"`, `"walk"`, `"gallop"` (a bound to a phase of 0-1); `phase` |
+| `boar` | a wild boar, 0.9 m at its high shoulder: a wedge of a head carried low, a narrow rump | `gait` as the deer (`"graze"` roots); `phase`; `young` 1 for a striped piglet, a third the size |
+| `heron` | a grey heron, 0.95 m standing | `gait` `"stand"`, `"stalk"` (wading, neck out; two 0.3 m steps to a phase of 0-1), `"fly"` (a wingbeat to a phase; **the body is at the origin**, so place it in the air); `white` 1 for an egret |
+| `owl` | a tawny owl, 0.38 m | `gait` `"perch"` (feet at the origin: stand it on a branch or post), `"fly"` (as the heron); `look` -1 to 1 turns the head a quarter turn either way; `phase` |
+| `walker` | a person on foot, about 1.7 m, dressed for the weather: a long coat or a cloak, sea boots, and by seed a pack, a staff, a scarf, a beard. No features on the face. 450-870 triangles at detail 0, 1,500-3,000 at 1 (from the middle distance back), 12,000-22,000 at 2 (over about 150 px tall: folds, cuffs, fingers) | `gait` `"stand"`, `"walk"` (one stride of 1 m to a `phase` of 0-1), `"sit"` (`seat` metres high, 0.45). `arms` `"down"`, `"mend"` (both hands up in front, working), `"haul"` (hand over hand on a rope, leaning back), `"carry"` (a basket; `load` 0 for empty hands); these go with any `gait`, and `phase` moves the hands. `grips(seed, params)` in `people.ts` gives where the two hands close, for the rope or the net. `head` `"hood"`, `"hat"`, `"cap"`, `"bare"`. `coat` `"red"`, `"blue"`, `"yellow"`, `"green"` or `"#rrggbb"`. `cloak`, `pack`, `staff`, `lantern`, `scarf`, `beard`, `apron` 1 or 0 (the lantern's flame is a second mesh of kind `emissive`). `look` `"up"`, `"down"` or -1 to 1; `height` in metres |
+| `townhouse` | a hill city's town house, to stand wall to wall. The origin is the middle of the front wall's foot, the house goes back to x = -`deep`, and its foot goes 2.5 m down for a steep street. Nothing of the walls passes `wide`; over the street reach the awning (1.35 m), a balcony (0.85), the eaves (0.4) and door steps (to 0.7). The seed picks the gable, loggia, balcony, hoist, vine, painted band, shutters, and what a shop sells. Backs and sides are plainer than the front. 13,000-36,000 triangles at detail 2, 3,000-9,000 at 1 | `wide` 4-7 (exact), `deep` (6), `floors` 1-5, `gable` `"front"` or `"side"`, `shop` 1, `jut` 1, `wall` `"#rrggbb"`: by seed if left out, but for `deep`; `lit` 0-1 |
+| `lamp` | a lantern on an iron bracket, out along +x from a wall at x = 0. The origin is where the bracket meets the wall; it hangs to 0.75 m below or stands above by seed | `lit` 1 or 0 |
+| `pots` | clay pots with lemon trees, lavender, herbs, aloes, trailing geraniums | `n` 1-7 |
+| `stall` | a market stall: trestles under striped canvas, along z, facing +x. The seed picks the trade: fruit, spice, bread, pottery, flowers | `long` (3) |
+| `fountain` | a wall fountain: its back at x = 0, out to about 1.1 m. One spout, or two when wider than 1.95 m. The water is kind `"water"` | `wide` 1.5-2.2 |
+| `handcart` | two wheels, slatted sides, its shafts toward +x, level on its props or tipped onto them | `load` `"sacks"`, `"barrels"`, `"crates"`, `"hay"`, `"none"` |
+| `house` | a house, 6-9 m to the ridge, its door facing +x: separate stones, boards, tiles and rafters. 9,000-52,000 triangles at detail 2, 3,000-13,000 at 1 | `shape` `"cottage"` (long, low, stone, often a lean-to), `"netloft"` (tall gable to the front, tarred boards, a hoist, an outside stair), `"stilt"` (boards, on posts, with a deck; `stilts` their height, 1.7), `"inn"` (two storeys and a cross wing, timber and plaster over stone); by seed if not given. `roof` `"tile"`, `"slate"`, `"shingle"`, `"thatch"`. `lit` 0-1, the share of windows with a light (a mesh of kind `emissive`) |
+| `boat` | planked boats, bow to +x, keel on y = 0. Afloat, lower `y` by the draught | `kind` `"skiff"` (4 m, draught 0.2; `turned` 1 lays it keel up), `"lugger"` (9 m, two masts, draught 0.6; `sail` `"set"` or `"stowed"`), `"punt"` (6 m, draught 0.15) |
+| `jetty` | runs out along +x **from** its origin, which is at the foot of the posts | `long` 9, `wide` 1.9, `high` 2.2 (the deck above the foot) |
+| `netrack`, `washing` | nets on crossed poles; clothes on a line; both along x. Nets and cloth are `foliage` with wind weights | `long` 5 and 5.5 |
+| `crates`, `barrel`, `creels` | the clutter of a quay | `n` how many: 1-6, 1-4, 1-6 |
+
+`TREES` in `index.ts` lists the living trees. Saplings are trees at `age` under 0.1.
+
+Detail 2 is for the trees within about 40 m of the camera (up to 40,000 triangles for an old fir; a
+bough there has side shoots and twigs, so it reads as needles). Detail 1 reads as a bough's outline
+from about 40 m out; nearer, its sheets look like big leaves. Detail 0 is for where a tree is under
+a few hundred pixels tall. A model takes 1 to 45 ms to make.
+
+## Tools
+
+No browser and no GPU: these run in Node in seconds.
+
+- `npx tsx tools/strata-lab/concept/models/studio/check.ts` (add names to check only those) checks every model at every detail,
+  over ages and seeds: bad numbers, bad indices, a foot off the origin, foliage under the ground,
+  a stem that moves at the ground, a model over its triangle budget. Run it after any change.
+- `npx tsx tools/strata-lab/concept/models/studio/preview.ts OUT.png --view=row|grove|hill ...` is
+  a small software renderer: models on rolling ground under one sun, with cast shadows and haze.
+  It is a check, not the look: the rig makes the real pictures. `row` shows each model at several
+  ages; `near` small things from standing height; `gait` an animal's poses or a stride as a film strip; `sky` things that float; `grove` a mixed stand from its edge at eye height; `hill` several hundred far trees;
+  `--wind=1` leans everything in a gust.
+
+## No faces
+
+The owner, 21 Dec: "I don't like the excessively cutesy vibe. We probably don't need eyes, mouth, etc
+on faces." So no eyes and no mouths, on people or animals; a walker's face is a plain shape in the
+shade of a hood or a brim. Animals keep close to their natural proportions and are told apart by
+outline and markings. What the owner judges by is detail and light: at detail 1 and 2 `coatOf`
+(`creature.ts`) lays a coat of fur or feathers over the body, close to the skin in tone (light tips
+read as speckle). A four-legged animal is about 18,000 triangles at detail 2, 2,300 at 1.
+
+## Village
+
+`build.ts` is the kit: `beam`, `pole`, `wall` (stone, boards, or plaster and timber, with openings cut
+into it), `slope` (a roof laid tile by tile). Everything is a separate piece, so low sun finds its edges.
+Chimney smoke is not a model: `flues(seed, params)` from `house.ts` gives the tops of a house's chimneys
+in the house's own frame, for whatever draws the smoke. Water hides nothing inside a hull: a boat's
+floor sits above its waterline, but a flat sheet of water passes through the hull below it.
+
+## Rules (from the sprites)
+
+- A model is looked at in a frame (ground, sun, shadow, neighbours) from its first hour, never
+  alone on a card.
+- No light in the colours.
+- Variety comes from `seed`, `age` and `crowd`, and from the rig's turn and lean. No two trees in
+  a frame should be the same model with the same seed.
+- The look is the owner's call.

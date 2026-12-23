@@ -8,7 +8,18 @@ BRANCH=${BRANCH:-claude/artwork-review-improvements-bkx0ia} # the branch whose j
 REPO=${REPO:-https://github.com/JHurricane96/babel-art.git}
 RAW=${RAW:-https://raw.githubusercontent.com/JHurricane96/babel-art/main/tools/render-machine}
 NAME=strata-render
-KIND=${KIND:-g2-standard-4} # one NVIDIA L4, 4 processors, 16 GB
+# CARD=no: no graphics card but 32 processors, slower at drawing but there when it is wanted (graphics cards often are not)
+if [ "${CARD:-yes}" = no ]; then
+  KIND=n2d-highcpu-32 CENTS=100
+  ZONES=$(echo us-central1-{a,b,c,f} us-east1-{b,c,d} us-west1-{a,b,c} us-east4-{a,b,c})
+else
+  KIND=g2-standard-4 CENTS=71 # one NVIDIA L4, 4 processors
+  ZONES=$(echo us-central1-{a,b,c,f} us-east1-{b,c,d} us-west1-{a,b,c} us-east4-{a,c} us-west4-{a,c} europe-west4-{a,b,c} europe-west1-{b,c})
+fi
+# LONG: the most hours it may be on in one go; IDLE: the minutes with nothing to do after which it turns itself off. (Off, it gives its graphics card back, and may wait hours
+# for the next: longer costs a little more and waits less.) Both only count when the machine is made.
+LONG=${LONG:-6} IDLE=${IDLE:-30}
+[[ $LONG =~ ^[0-9]+$ && $IDLE =~ ^[0-9]+$ && $LONG -ge 1 && $LONG -le 24 ]] || { echo 'LONG is 1 to 24 (hours), IDLE a number of minutes' >&2; exit 1; }
 WANTED=${HOURS:-} HOURS=${HOURS:-100} # how long it may be on in a calendar month; the machine itself sees to it (machine/startup.sh)
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
@@ -65,21 +76,29 @@ esac
 step "Google's services"
 run "Turning on machines, storage and keys (can take some minutes)" gcloud services enable compute.googleapis.com storage.googleapis.com iam.googleapis.com billingbudgets.googleapis.com
 
-step "Graphics card" # it has to be allowed first: new projects start with none
-run "Asking how many this project may have" gcloud compute project-info describe --format=json
-ALL=$(python3 -c 'import json,sys; print(int(next((q["limit"] for q in json.load(sys.stdin).get("quotas", []) if q["metric"] == "GPUS_ALL_REGIONS"), 0)))' <<<"$OUT")
-if [ "$ALL" -lt 1 ]; then
-  say "Google has to allow this project one graphics card. Ask once:"
+step "What this project may have"
+run "Asking" gcloud compute project-info describe --format=json
+limit() { python3 -c 'import json,sys; print(int(next((q["limit"] for q in json.load(sys.stdin).get("quotas", []) if q["metric"] == sys.argv[1]), int(sys.argv[2]))))' "$@" <<<"$OUT"; }
+ask() { # ROW NUMBER WHY
+  say "$3 Ask once:"
   echo "1. Open https://console.cloud.google.com/iam-admin/quotas?project=$P"
-  echo "2. In the filter box type:  GPUs (all regions)   and tick the row for Compute Engine."
-  echo "3. Click Edit, type 1, and for the reason: Rendering short 3D animations for a personal art project."
+  echo "2. In the filter box type:  $1   and tick the row for Compute Engine."
+  echo "3. Click Edit, type $2, and for the reason: Rendering short 3D animations for a personal art project."
   echo "The answer comes by email, sometimes at once, often in a day or two. Then run this again."
   exit 1
+}
+if [ "${CARD:-yes}" = no ]; then
+  ALL=$(limit CPUS_ALL_REGIONS 9999) # (a project without this limit has only those of each region)
+  [ "$ALL" -ge 32 ] || ask "CPUS (all regions)" 32 "Google allows this project $ALL processors, and it needs 32."
+  echo "      Enough processors."
+else
+  ALL=$(limit GPUS_ALL_REGIONS 0) # new projects start with none
+  [ "$ALL" -ge 1 ] || ask "GPUs (all regions)" 1 "Google has to allow this project one graphics card."
+  echo "      Graphics cards: $ALL."
 fi
-echo "      It may have $ALL."
 
 step "Spending alert" # an email at half, and all, of what those hours come to (it warns; it does not stop anything)
-AMOUNT=$((HOURS * 71 / 100 + 4))
+AMOUNT=$((HOURS * CENTS / 100 + 4))
 if try "Looking for one" gcloud billing budgets list --billing-account="$BILL" --filter='displayName=strata-render' --format='value(name)' && { [ -n "$OUT" ] ||
   try "Setting one at $AMOUNT a month" gcloud billing budgets create --billing-account="$BILL" --display-name=strata-render --budget-amount=$AMOUNT --filter-projects="projects/$P" --threshold-rule=percent=0.5 --threshold-rule=percent=1.0; }; then :; else
   echo "      Please add one by hand: https://console.cloud.google.com/billing/$BILL/budgets"
@@ -112,20 +131,20 @@ if [ -n "$Z" ]; then
   fi
 else
   run "Fetching what it does at every start" curl -fsSL "$RAW/machine/startup.sh" -o /tmp/strata-machine.sh
-  for R in us-central1 us-east1 us-west1 us-east4 us-west4 europe-west4 europe-west1; do
-    run "Looking for graphics cards in $R" gcloud compute machine-types list --filter="name=$KIND AND zone~^$R" --format='value(zone)'
-    for T in $OUT; do
-      if try "Making it in $T" gcloud compute instances create $NAME --zone="$T" --machine-type="$KIND" --maintenance-policy=TERMINATE --no-restart-on-failure \
-        --max-run-duration=6h --instance-termination-action=STOP \
-        --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-balanced \
-        --service-account="$WHO" --scopes=https://www.googleapis.com/auth/devstorage.read_write \
-        --metadata="strata-hours=$HOURS,strata-bucket=$B,strata-branch=$BRANCH,strata-repo=$REPO" --metadata-from-file=startup-script=/tmp/strata-machine.sh; then Z=$T; break 2; fi
-      case $ERR in
-        *"does not have enough resources"* | *STOCKOUT*) echo "      none free there just now" ;;
-        *[Qq]uota*) echo "      not allowed there" ;;
-        *) break 2 ;;
-      esac
-    done
+  # Zones with this kind of machine. One that has none, or none free, just says so.
+  for T in $ZONES; do
+    if try "Making it in $T" gcloud compute instances create $NAME --zone="$T" --machine-type="$KIND" --maintenance-policy=TERMINATE --no-restart-on-failure \
+      --max-run-duration=${LONG}h --instance-termination-action=STOP \
+      --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-balanced \
+      --service-account="$WHO" --scopes=https://www.googleapis.com/auth/devstorage.read_write \
+      --metadata="strata-hours=$HOURS,strata-long=$LONG,strata-idle=$IDLE,strata-bucket=$B,strata-branch=$BRANCH,strata-repo=$REPO" --metadata-from-file=startup-script=/tmp/strata-machine.sh; then Z=$T; break; fi
+    case $ERR in
+      *_ALL_REGIONS*) say "Google's yes has not reached everywhere yet. Run this again in a quarter of an hour."; echo "$ERR"; exit 1 ;;
+      *"enough resources"* | *"currently unavailable"* | *STOCKOUT* | *EXHAUSTED*) echo "      none free there just now" ;;
+      *[Qq]uota*) echo "      this project may not have one there" ;;
+      *achine*type*"does not exist"* | *achineType*"not found"*) echo "      there are none there" ;;
+      *) break ;;
+    esac
   done
   [ -n "$Z" ] || { say "It could not be made. If the reason below says there are not enough resources, run this again later; otherwise show it to Claude."; echo "$ERR"; exit 1; }
 fi

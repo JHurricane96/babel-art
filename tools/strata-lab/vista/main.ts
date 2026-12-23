@@ -3,9 +3,12 @@
 import { ART_H, ART_W, F, FLAG_INFO, FLAG_NEAR_ONLY, FLAG_WEATHER, FOV, HORIZON, MAT_PER_PLANT, NEAR, MAT_PLACE, MAT_ROW, MAT_TURNS, MAT_WHOLE, PAL_RAMPS, Renderer, type Camera, type PartsFrame, type Sprites, type SpriteData } from "./render";
 import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { BIOMES as BIOME_MAP, ROCKS } from "../../../engine/strata/world2d";
-import { G, type LandData, biomeAt, ground, groundKind, land, rockAt, setLand, worldSize } from "./land";
+import { G, GK, type LandData, biomeAt, ground, groundKind, kindOf, land, rockAt, setLand, treesOf, worldSize } from "./land";
+import { treeAtCell } from "./grids";
+import { DEER_H } from "./fauna/deer";
+import { type FaunaLand, Herds, animalAt } from "./fauna/herds";
 import { type Journey, append, planJourney, refine } from "./journey";
-import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry, smooth, vnoise } from "./common";
+import { BUSHES_OF, BUSH_KINDS, FINE, type GridSpec, GRIDS, KIND, KIND_COUNT, LITHOLOGY_OF_ROCK, ROUTE, TREE_KINDS, along, cumulative, hash2, mulberry, smooth, vnoise } from "./common";
 import { M } from "../../../engine/strata/world";
 import { hex, rampOf, shiftColor } from "./color";
 import { HMAX, type Plan, type SlotPack } from "./pack";
@@ -98,6 +101,186 @@ const partyY = (v: number) => {
   return surfaceAt(p.x, p.z);
 };
 const journeyDone = () => cursor >= coarseTotal;
+
+// ---- The journey's clock -----------------------------------------------------------------------
+// Seconds since dawn as the party walks (slower up and down hill, as frame() walks it), from the
+// world's heights along the route: a function of where the party is alone, so a seek lands on the
+// same moment of the day as walking there. The animals' clock (fauna/herds.ts).
+const CLOCK_STEP = 8;
+let clockT = new Float64Array(4096),
+  clockN = 1;
+/** The clock along the walk as far as v (and no further than the walk is refined: past that the
+ * route may still change). */
+function clockTo(v: number) {
+  // (The walk's last 100 m or so are smoothed again as it grows (journey.ts append): not that.)
+  const need = Math.min(Math.ceil(v / CLOCK_STEP) + 2, Math.floor((journeyDone() ? TOTAL - 1 : TOTAL - 200) / CLOCK_STEP));
+  if (need > clockT.length) {
+    const a = new Float64Array(Math.max(need, clockT.length * 2));
+    a.set(clockT.subarray(0, clockN));
+    clockT = a;
+  }
+  for (; clockN < need; clockN++) {
+    const a = routeAt((clockN - 1) * CLOCK_STEP),
+      b = routeAt(clockN * CLOCK_STEP),
+      grade = (ground(b.x, b.z) - ground(a.x, a.z)) / CLOCK_STEP;
+    clockT[clockN] = clockT[clockN - 1] + (CLOCK_STEP * (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade))) / WALK;
+  }
+}
+/** The journey's time (s since dawn) when the party is v metres along. */
+function journeyClock(v: number) {
+  clockTo(v);
+  const k = Math.max(0, v / CLOCK_STEP),
+    i = Math.min(clockN - 1, Math.floor(k));
+  return i + 1 < clockN ? clockT[i] + (clockT[i + 1] - clockT[i]) * (k - i) : clockT[clockN - 1] + ((k - (clockN - 1)) * CLOCK_STEP) / WALK;
+}
+/** How far along the walk the party was at journey time t (no later than now). */
+function walkAtClock(t: number) {
+  let lo = 0,
+    hi = clockN - 1;
+  if (t >= clockT[hi]) return hi * CLOCK_STEP + ((t - clockT[hi]) * WALK);
+  while (lo < hi) {
+    const m = (lo + hi + 1) >> 1;
+    if (clockT[m] <= t) lo = m;
+    else hi = m - 1;
+  }
+  return (lo + (t - clockT[lo]) / Math.max(1e-6, clockT[lo + 1] - clockT[lo])) * CLOCK_STEP;
+}
+
+// ---- Animals (fauna/) ------------------------------------------------------------------------
+/** How much deer like each zone's land (0: none live there). */
+const DEER_ZONES: Partial<Record<number, number>> = {
+  [ZONE.OCEANIC]: 1,
+  [ZONE.CONTINENTAL]: 1,
+  [ZONE.BOREAL]: 0.8,
+  [ZONE.MEDITERRANEAN]: 0.7,
+  [ZONE.MONSOON]: 0.6,
+  [ZONE.STEPPE]: 0.35,
+  [ZONE.ALPINE]: 0.3,
+  [ZONE.TUNDRA]: 0.3,
+  [ZONE.RAINFOREST]: 0.25,
+  [ZONE.SAVANNA]: 0.2,
+};
+/** The land as the herds see it: the world's own heights and water, not the grids (which are only
+ * built round the party), so a herd is the same wherever the party is. */
+const faunaLand: FaunaLand = {
+  height: (x, z) => ground(x, z),
+  water(x, z) {
+    const h = ground(x, z);
+    return G.level > h || G.river < G.rw + 1;
+  },
+  liking(x, z) {
+    const h = ground(x, z);
+    if (G.level > h || G.river < G.rw + 3) return 0;
+    const b = biomeAt(x, z),
+      zone = DEER_ZONES[BIOME_DEFS[b].zone] ?? 0;
+    if (!zone) return 0;
+    const slope = Math.hypot(ground(x + 3, z) - ground(x - 3, z), ground(x, z + 3) - ground(x, z - 3)) / 6;
+    if (slope > 0.55) return 0;
+    // Open grass best, by the woods' edge better still; only the sparsest woods (a herd grazes no
+    // spot liked under 0.25, so not in woods: among trunks it is hidden, and stands in them);
+    // little on scree or sand.
+    const k = kindOf(x, z, h, slope, b),
+      open = k === KIND.GRASS || k === KIND.ALPINE ? 0.65 + 0.35 * GK.edge : k === KIND.FOREST || k === KIND.CONIFER ? 0.3 * (1 - GK.forest) : k === KIND.SAND || k === KIND.SCREE ? 0.15 : 0;
+    return zone * open * (slope > 0.35 ? 0.5 : 1);
+  },
+};
+let herds: Herds | null = null;
+/** Animals are drawn out to here (m): a deer is a pixel or so by then. */
+const ANIMAL_FAR = 1400;
+/** Each animal's facing as last drawn (turning a facing only past a margin, so one walking near
+ * the line between two does not flicker). */
+const animalFace = new Map<string, { fc: number; mirror: number }>();
+const deerSlots = new Map<string, number>();
+const deerSlot = (kind: string, pose: string, frame: number, fc: number) => {
+  const key = `deer ${kind} ${pose} ${frame} ${fc}`;
+  let v = deerSlots.get(key);
+  if (v === undefined) deerSlots.set(key, (v = SLOTS.get(key)!));
+  return v;
+};
+/** Where the party was at journey time u (u no later than now), for the herds. */
+const partyAtClock = (u: number) => {
+  const p = routeAt(walkAtClock(u));
+  return { x: p.x, z: p.z };
+};
+/** The animals as last handed to the GPU, for checks: which, what each is doing, and where. */
+let lastAnimals: { id: string; i: number; kind: string; mode: string; pose: string; frame: number; fc: number; mirror: number; x: number; y: number; z: number; heading: number }[] = [],
+  lastAnimalData = new Float32Array(0);
+/** The animals within ANIMAL_FAR of the camera, as sprites: (x, y, z, height, slot, mirrored). */
+function animals(c: { x: number; z: number }) {
+  lastAnimals = [];
+  if (!herds || !journey) return (lastAnimalData = new Float32Array(0));
+  const t = journeyClock(s),
+    out: number[] = [];
+  if (animalFace.size > 4000) animalFace.clear();
+  for (const h of herds.near(c.x, c.z, ANIMAL_FAR)) {
+    const st = herds.at(h, t, partyAtClock),
+      // The trees round the herd: a deer is moved off any trunk it would stand in (the herds do not
+      // know where trees stand; the fine grid's trees, round the party, are all that is drawn near).
+      trunks = trunksNear(st.x, st.z, 40);
+    h.members.forEach((m, i) => {
+      const a = animalAt(m, i, st, t);
+      if (trunks.length) clearOfTrunks(a, trunks);
+      const dx = a.x - c.x,
+        dz = a.z - c.z,
+        d = Math.hypot(dx, dz) || 1;
+      if (d > ANIMAL_FAR) return;
+      // Which way it faces as seen along the line to it: across (right +) and away.
+      const hx = Math.sin(a.heading),
+        hz = Math.cos(a.heading),
+        dep = (hx * dx + hz * dz) / d,
+        lat = (hx * dz - hz * dx) / d,
+        key = `${h.id}:${i}`,
+        was = animalFace.get(key),
+        three = Math.abs(dep) > (was && was.fc ? 0.35 : 0.45),
+        fc = three ? (dep < 0 ? 1 : 2) : 0,
+        mirror = lat < -0.08 ? 1 : lat > 0.08 ? 0 : (was?.mirror ?? 0);
+      animalFace.set(key, { fc, mirror });
+      const y = surfaceAt(a.x, a.z);
+      out.push(a.x, y, a.z, DEER_H, deerSlot(m.kind, a.pose, a.frame, fc), mirror);
+      lastAnimals.push({ id: h.id, i, kind: m.kind, mode: st.mode, pose: a.pose, frame: a.frame, fc, mirror, x: a.x, y, z: a.z, heading: a.heading });
+    });
+  }
+  return (lastAnimalData = Float32Array.from(out));
+}
+/** The trees within r of (x, z), in view or not (the fine grid's, by bucket): x, z and how far a
+ * deer keeps from the trunk, each. */
+function trunksNear(x: number, z: number, r: number) {
+  const out: number[] = [],
+    b0 = Math.max(0, Math.floor((x - r - FINE.x0) / TBK)),
+    b1 = Math.min(TNB - 1, Math.floor((x + r - FINE.x0) / TBK)),
+    c0 = Math.max(0, Math.floor((z - r - FINE.z0) / TBK)),
+    c1 = Math.min(TNB - 1, Math.floor((z + r - FINE.z0) / TBK));
+  for (let bz = c0; bz <= c1; bz++)
+    for (let bx = b0; bx <= b1; bx++) {
+      const b = bz * TNB + bx;
+      for (let k = treeStart[b] * 6; k < treeStart[b + 1] * 6; k += 6) if (Math.abs(treeAll[k] - x) < r && Math.abs(treeAll[k + 2] - z) < r) out.push(treeAll[k], treeAll[k + 2], 0.7 + 0.03 * treeAll[k + 3]);
+    }
+  return out;
+}
+/** Move a deer off a trunk it stands in (out to the trunk's clearance). */
+function clearOfTrunks(a: { x: number; z: number }, T: number[]) {
+  for (let k = 0; k < T.length; k += 3) {
+    const dx = a.x - T[k],
+      dz = a.z - T[k + 1],
+      d = Math.hypot(dx, dz);
+    if (d >= T[k + 2]) continue;
+    const u = d > 1e-3 ? T[k + 2] / d : 0;
+    a.x = d > 1e-3 ? T[k] + dx * u : T[k] + T[k + 2];
+    a.z = d > 1e-3 ? T[k + 1] + dz * u : T[k + 1];
+  }
+}
+/** Where the walk next (dir 1) or last (dir -1) passes within 250 m of a herd's home, from `from`
+ * (looking 40 m at a time, to the journey's end or start): for the Deer buttons and checks. */
+function herdAlong(from: number, dir: 1 | -1) {
+  if (!herds) return null;
+  for (let v = Math.max(0, from); dir > 0 ? !journeyDone() || v < TOTAL - 1 : v > 0; v += 40 * dir) {
+    if (dir > 0 && v > TOTAL - 1) ensureRoute(v + 2500);
+    if (v > TOTAL - 1) break;
+    const p = routeAt(v);
+    for (const h of herds.near(p.x, p.z, 250)) if (Math.hypot(h.home[0] - p.x, h.home[1] - p.z) < 250) return { v, herd: h.id };
+  }
+  return null;
+}
 /** The whole journey's length: what is walked out so far, and the rest in proportion. */
 const journeyLength = () => (journeyDone() ? TOTAL : TOTAL + (coarseTotal - cursor) * (TOTAL / Math.max(1, cursor)));
 /** Refine the walk until it reaches `until` metres (and the coarse route at least `coarse` metres),
@@ -1795,7 +1978,7 @@ function latticeKinds(tx: number, tz: number) {
  * shrubs, boulders, scree) and on the ground (woods, rock, scree, shore, the walked line). A far
  * tile is the same tile with only its taller things, so a tile coming nearer only adds what was too
  * small to see. */
-function coverTile(tx: number, tz: number, far: boolean): Float32Array {
+function coverTile(tx: number, tz: number, far: boolean, names?: Set<string>): Float32Array {
   const out: number[] = [],
     R = mulberry(tx * 92821 + tz * 68917 + 7),
     n = Math.round(TILE * TILE * 0.65);
@@ -1879,6 +2062,7 @@ function coverTile(tx: number, tz: number, far: boolean): Float32Array {
         // tile turning far (or near) as the camera moves never drops (or adds) a speck.
         const nearOnly = hgt < FAR_COVER_H || thin;
         if (!far || !nearOnly) out.push(x, y - 0.05, z, hgt, slot, 2 | (info << FLAG_INFO) | (nearOnly ? FLAG_NEAR_ONLY : 0) | (weather << FLAG_WEATHER));
+        names?.add(name);
         break;
       }
     }
@@ -2394,20 +2578,136 @@ function crossing(from: number, dir: 1 | -1) {
   if (dir < 0) while (v > 0 && inRiver(v - step)) v -= step;
   return v;
 }
-function goCrossing(dir: 1 | -1) {
-  if (!journey) return;
-  const v = crossing(dir > 0 ? s + 100 : s + 40, dir);
+// ---- Find ------------------------------------------------------------------------------------
+// One list of every kind of thing drawn in the world (trees, bushes, plants, rocks, animals) and
+// river crossings, with ◀ and ▶ to seek to the last or next place the walk passes one: any sprite
+// looked at where it grows, without scrolling for it, and no button of its own for each.
+type FindKind = { name: string; group: string };
+let findList: FindKind[] | null = null;
+/** For each kind, the biomes that may grow it: stretches of the walk with none near are passed
+ * over at a glance. */
+const findBiomes = new Map<string, Set<number>>();
+function findKinds(): FindKind[] {
+  if (findList) return findList;
+  const group = new Map<string, string>(),
+    add = (name: string, g: string, b: number) => {
+      group.set(name, g);
+      let bs = findBiomes.get(name);
+      if (!bs) findBiomes.set(name, (bs = new Set()));
+      bs.add(b);
+    };
+  for (let b = 0; b < BIOME_DEFS.length; b++) {
+    for (const [tk] of treesOf(b)) add(TREE_KINDS[tk].name, "Trees", b);
+    for (let k = 0; k < KIND_COUNT; k++)
+      for (const [name] of coverFor(b, k)) {
+        const ck = COVER_KIND.get(name);
+        add(name, ck && ck.species >= 0 ? "Bushes" : ck && SLOT_ROCK[ck.slots[0]] ? "Rocks" : "Plants", b);
+      }
+  }
+  const order = ["Animals", "Trees", "Bushes", "Plants", "Rocks", "Places"];
+  findList = [{ name: "deer", group: "Animals" }, ...[...group].map(([name, g]) => ({ name, group: g })), { name: "river crossing", group: "Places" }].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.name.localeCompare(b.name));
+  return findList;
+}
+/** What a 32 m tile grows, its ground cover's kinds and its trees' (kept: the land never changes). */
+const tileCover = new Map<number, Set<string>>(),
+  tileTrees = new Map<number, Set<string>>();
+function coverKindsIn(tx: number, tz: number) {
+  const key = tz * 100000 + tx;
+  let set = tileCover.get(key);
+  if (!set) {
+    if (tileCover.size > 50000) tileCover.clear();
+    coverTile(tx, tz, false, (set = new Set()));
+    tileCover.set(key, set);
+  }
+  return set;
+}
+function treeKindsIn(tx: number, tz: number) {
+  const key = tz * 100000 + tx;
+  let set = tileTrees.get(key);
+  if (set) return set;
+  if (tileTrees.size > 50000) tileTrees.clear();
+  set = new Set();
+  // Each world cell of the fine grid in the tile, as buildBand grows trees on it (from the world's
+  // own heights: the grid's are the same).
+  const c = FINE.cell;
+  for (let wr = Math.ceil((tz * TILE) / c); wr * c < (tz + 1) * TILE; wr++)
+    for (let wc = Math.ceil((tx * TILE) / c); wc * c < (tx + 1) * TILE; wc++) {
+      if (hash2(wc, wr, 11) >= 0.24) continue;
+      const x = wc * c,
+        z = wr * c,
+        gh = ground(x, z);
+      if (G.level > gh) continue;
+      const shore = G.river - G.rw < 4,
+        slope = Math.hypot(ground(x + c, z) - ground(x - c, z), ground(x, z + c) - ground(x, z - c)) / (2 * c);
+      if (slope > 0.9) continue;
+      const b = biomeAt(x, z),
+        k = shore ? KIND.SHORE : kindOf(x, z, gh, slope, b),
+        t = treeAtCell(wc, wr, x, z, gh, slope, b, k, shore ? 0 : GK.forest, shore ? 0 : GK.edge, c);
+      if (t) set.add(TREE_KINDS[t[4]].name);
+    }
+  tileTrees.set(key, set);
+  return set;
+}
+/** How far before a thing of a kind a seek puts the party, so they walk up to it (a herd runs from
+ * them at 40 to 80 m). */
+const findLead = (name: string) => (name === "deer" ? 250 : name === "river crossing" ? 60 : 50);
+/** Where the walk next (dir 1) or last (dir -1) passes a thing of a kind within about 40 m (a
+ * herd's home within 250 m; a river crossing as crossing() finds it), from `from` metres along: to
+ * the journey's end or its start; null if it never does. */
+function findAlong(name: string, from: number, dir: 1 | -1): number | null {
+  if (name === "deer") return herdAlong(from, dir)?.v ?? null;
+  if (name === "river crossing") return crossing(from, dir);
+  findKinds();
+  const bs = findBiomes.get(name),
+    tree = TREE_KINDS.some((t) => t.name === name);
+  if (!bs) return null;
+  for (let v = Math.max(0, from); dir > 0 ? !journeyDone() || v < TOTAL - 1 : v > 0; v += 24 * dir) {
+    if (dir > 0 && v > TOTAL - 1) ensureRoute(v + 2500);
+    if (v > TOTAL - 1) break;
+    const p = routeAt(v);
+    // (Passed over where no biome within 40 m of the walk grows it.)
+    let near = false;
+    for (const [dx, dz] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]]) if (bs.has(biomeAt(p.x + dx, p.z + dz))) near = true;
+    if (!near) continue;
+    for (let tz = Math.floor((p.z - 24) / TILE); tz <= Math.floor((p.z + 24) / TILE); tz++)
+      for (let tx = Math.floor((p.x - 24) / TILE); tx <= Math.floor((p.x + 24) / TILE); tx++) if ((tree ? treeKindsIn(tx, tz) : coverKindsIn(tx, tz)).has(name)) return v;
+  }
+  return null;
+}
+const findEl = $("find") as HTMLSelectElement;
+function findOptions() {
+  const groups = new Map<string, HTMLOptGroupElement>();
+  for (const k of findKinds()) {
+    let g = groups.get(k.group);
+    if (!g) {
+      g = document.createElement("optgroup");
+      g.label = k.group;
+      groups.set(k.group, g);
+    }
+    const o = document.createElement("option");
+    o.value = o.textContent = k.name;
+    g.append(o);
+  }
+  findEl.replaceChildren(...groups.values());
+}
+/** Seek to the next (1) or last (-1) place the walk passes a thing of the kind chosen in Find, a
+ * little before it. */
+function goFind(dir: 1 | -1, name = findEl.value) {
+  if (!journey || !name) return null;
+  const lead = findLead(name),
+    // (On from the one the party was last taken to: it stands `lead` metres ahead.)
+    v = findAlong(name, dir > 0 ? s + lead + 40 : s + lead - 40, dir);
   if (v === null) {
-    routeNote = dir > 0 ? "No river crossing ahead" : "No river crossing behind";
+    routeNote = `No ${name} ${dir > 0 ? "ahead" : "behind"}`;
     routeNoteUntil = performance.now() + 4000;
     showRoute();
-    return;
+    return null;
   }
-  // A little before it, so the party walks into it.
-  seekTo(Math.max(0, v - 60));
+  seekTo(Math.max(0, v - lead));
+  return v;
 }
-$("cross-prev").onclick = () => goCrossing(-1);
-$("cross-next").onclick = () => goCrossing(1);
+$("find-prev").onclick = () => goFind(-1);
+$("find-next").onclick = () => goFind(1);
 /** Go to where the journey passes a stop. */
 function goStop(i: number) {
   if (!journey) return;
@@ -2558,7 +2858,8 @@ let spritesLeft = 0,
   ready = false,
   treesList: Sprites | null = null,
   coverList: Sprites | null = null,
-  partyList: Sprites | null = null;
+  partyList: Sprites | null = null,
+  animalList: Sprites | null = null;
 const t0 = performance.now();
 let buildMs = 0,
   started = false;
@@ -2673,9 +2974,12 @@ function onLand(L: LandData) {
   buildGrid(2, placement(2, 0, 0), true);
   journey = planJourney(L);
   coarseTotal = journey.coarseAt[journey.coarseAt.length - 1];
+  clockN = 1;
+  herds = new Herds(SEED, faunaLand);
   ensureRoute(6000);
   buildMap();
   placeButtons();
+  findOptions();
   s = 0;
   snap = true;
   const a = routeAt(300);
@@ -2690,6 +2994,7 @@ function maybeStart() {
   treesList = renderer.sprites(new Float32Array(0));
   coverList = renderer.sprites(new Float32Array(0));
   partyList = renderer.sprites(new Float32Array(0));
+  animalList = renderer.sprites(new Float32Array(0));
   if (LAB) {
     // Nothing to walk: ready for vista.walk, .spriteGrowth and the like.
     $("loading").textContent = "Sprite lab: the sprites alone (window.vista.walk).";
@@ -2928,6 +3233,8 @@ function drawFrame(rc: Camera, o: { ids?: number }) {
       { sprites: treesList!, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
       { sprites: coverList!, near: 3, far: COVER_FAR },
       { sprites: partyList!, near: 1.5, far: 20000, ghost: opt.ghost && o.ids === undefined },
+      // (Fading out by the camera, as trees do: a deer a few metres off is hundreds of pixels tall.)
+      { sprites: animalList!, near: 3, fade: 3, far: ANIMAL_FAR },
     ],
     { bands: opt.bands, wall: opt.wall && o.ids === undefined, path: opt.path, time: simTime, ids: o.ids },
     partsFrame(rc, lastPartsIn),
@@ -2992,6 +3299,7 @@ function frame(now: number, forced = -1) {
     coverVis = nearSubset(coverNear, rc.x, rc.z, 90);
   }
   if (partyList) renderer.sprites(actors(rc), partyList);
+  if (animalList) renderer.sprites(animals(rc), animalList);
   lastRc = rc;
   lastPartsIn = [
     { data: treeVis, near: treeNear(rc), fade: treeFade(rc), far: TREE_FAR },
@@ -3047,8 +3355,24 @@ Object.assign(window, {
     },
     /** The grids being built (0 fine, 1 mid, 2 far): whether the page waits for each, and its bands left. */
     builds: () => building.map((b, gi) => b && { gi, blocking: b.blocking, left: b.left, total: b.total }).filter(Boolean),
-    /** Seek to the next (1) or previous (-1) river crossing. */
-    crossing: (dir: 1 | -1) => goCrossing(dir),
+    /** Seek to the next (1) or previous (-1) river crossing (Find's "river crossing"). */
+    crossing: (dir: 1 | -1) => goFind(dir, "river crossing"),
+    /** Find: every kind it lists; where the walk next (1) or last (-1) passes one, from `from`
+     * metres (no seek); and seek there, as its buttons do (the place found, or null). */
+    findKinds: () => findKinds(),
+    findAt: (name: string, from: number, dir: 1 | -1) => findAlong(name, from, dir),
+    find: (name: string, dir: 1 | -1) => goFind(dir, name),
+    /** Where the walk next (1) or last (-1) passes a herd's home within 200 m, from `from` metres. */
+    herdAlong: (from: number, dir: 1 | -1) => herdAlong(from, dir),
+    /** The animals as last handed to the GPU (with what each is doing), and the journey's clock. */
+    animals: () => ({ t: journey ? journeyClock(s) : 0, list: lastAnimals }),
+    /** The herds whose homes are within r of (x, z): each with its home, deer and flights so far. */
+    herds(x: number, z: number, r = 1500) {
+      return (herds?.near(x, z, r) ?? []).map((h) => ({ id: h.id, home: h.home, n: h.members.length, flight: h.flight, flights: h.flights.map((f) => ({ ...f })) }));
+    },
+    /** The journey's clock (s since dawn) v metres along, and back. */
+    clockAt: (v: number) => journeyClock(v),
+    walkAt: (t: number) => walkAtClock(t),
     crossingAt: (from: number, dir: 1 | -1) => crossing(from, dir),
     inRiver: (v: number) => inRiver(v),
     /** Where the walk is v metres along. */
@@ -3281,7 +3605,7 @@ Object.assign(window, {
      */
     idFrame(list = 1) {
       const rc = lastRc,
-        data = list === 1 ? lastCover : list === 0 ? lastTrees : null;
+        data = list === 1 ? lastCover : list === 0 ? lastTrees : list === 3 ? lastAnimalData : null;
       drawFrame(rc, { ids: list });
       const r = renderer.crop ?? [0, 0, ART_W, ART_H],
         img = renderer.readArt(r),

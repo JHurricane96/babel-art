@@ -45,6 +45,12 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   view longer after each new view that came out as hidden as the last (up to 48 s), so it takes
   1.7 new views a minute there, not 3.5, but shows the party hidden 61% of the time, not 49%; 8 of
   its 19 glides pass a moment with the party hidden.
+  Round 23: on 20261218, which opens in dense river bottomland, place 1 close (a trunk over the
+  middle third, no sky, the party its marker and one ghost) and the fast strip (crowns in big
+  blocks over about 85%); the artist's tester saw the same on their branch, trunks in 8 px blocks.
+- **A trunk as a flat grey rectangle.** With a square-cut foot, by the camera at 20261218 place 1
+  close (755-790, 345-465; river bottomland: poplar, willow, oak, maple, alder). The artist's tester
+  saw it on their branch and takes it for the old poplar drawing, which is still live.
 - **The party hidden outside woods.** Behind a rock or among rubble, or just over a crest, the party
   shows as a marker and a pale blob, or a figure or two. Round 6: place 4 and 8 wide. Round 7: place
   5 wide (behind a big rock), place 8 wide (among rubble). Round 8: the same two, and the other
@@ -134,7 +140,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   strips (a few bushes now grow below it); the ribbon in the fast strip; the darker patch at the
   other day's place 2; in the seek strip's last frame, shingle meeting grass along a clean curve
   and a lagoon's shore in teeth. Round 10: also brown heath meeting meadow on a clean curve in the
-  other day's last seek frame.
+  other day's last seek frame. Round 22: a straight line across the whole frame where cover changes
+  in the seek strip (frames 30 and 31), with a row of dark specks along it in 31; dense plume
+  grass starting on a diagonal through the party at place 4 close.
 - **Ground cover frays down cliffs.** Where grass or forest floor meets a cliff, a band of
   salt-and-pepper speckle (the two grounds dithered into each other) runs down the rock face.
   Round 14: on 20261219, 70 px wide at place 2 close (560-700 across, the party standing in it),
@@ -183,3 +191,14 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   3 s for a 2 km seek here, and after a burst of seeks (the seek check); 2.7 s in round 10's seek
   strips; round 11, 3.0 s and 3.5 s (the seek check: 2.9 s); round 13, 2.7 s and 2.4 s; round 14,
   2.7 s and 2.0 s.
+- **Deer stand still while the party waits for the land.** Their clock is the party's walk
+  (`journeyClock`), so when the party waits at the edge of the land built so far, a running deer
+  stops mid-stride until it walks on. Rare at 1x; found reading the code (F1).
+- **At 30x, far trees pop in as the fine grid moves on.** The blinks check on 20261218 from 34 km
+  at 30x: 58 trees in at once over 6 km (18 of 3 to 6 px, beech, maple and oak at 1.3 to 1.4 km),
+  each time a fine grid is swapped in. The same without the deer (2026-12-18).
+- **Seeking back to the start, the view's trees all come at once, seconds later.** The blinks
+  check at 30x on the pinned day, run after the 6x one (so it seeks back from 3 km to the start):
+  10351 trees in at once at 2 m, 211 frames in, when the fine grid is swapped in; the cover made
+  again from it at frame 240 (698 things go, among them an erratic 27.8 px tall 92 m off, 556
+  come, 182 move). The same without the deer (2026-12-18).
