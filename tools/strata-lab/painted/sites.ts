@@ -37,6 +37,8 @@ export interface Site {
   /** A bridge: from where to where (x, z, x, z), and how high its planks are. */
   over?: [number, number, number, number, number];
   /** What turns (a mill's sails, its wheel): about which point (from the middle), about what axis, how fast (radians a second). In the scene's directions. */
+  /** Who is about: at work, or sitting by a door; where, and which way they look. */
+  folk: { kind: string; x: number; z: number; fx: number; fz: number }[];
   turns: { built: Built; at: [number, number, number]; axis: [number, number, number]; speed: number }[];
 }
 interface Part {
@@ -205,6 +207,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     parts: Part[] = [],
     taken: [number, number, number][] = [],
     smoke: [number, number, number][] = [],
+    folk: Site["folk"] = [],
     free = (x: number, z: number, r: number) => taken.every(([a, b, c]) => Math.hypot(a - x, b - z) > r + c);
   // (a floating rock is a wonder: two or three a day. It finds room anywhere, the others do not, so it is drawn far more often than its share of the tries)
   // ("hamlet:ger": one of that kind, wherever it is, to look at it)
@@ -404,7 +407,14 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
           W = nx * 3,
           D = nz * 3;
         if (![[0, 0], [W, D], [-W, D], [W, -D], [-W, -D], [W, 0], [-W, 0], [0, D], [0, -D]].every(([u, v]) => { const [x, z] = to(u, v); return deep(x, z) < 0 && clearOfWay(way, x, z, 6); }) || !free(p.x, p.z, Math.min(W, D) + 1)) continue;
-        const seed = Math.floor(6 * R(1580));
+        const seed = Math.floor(6 * R(1580)),
+          facing = 6.283 * R(1581);
+        // one or two hoeing, some way apart, much the same way round
+        for (let i = 0; i < 1 + Math.floor(1.8 * R(1582)); i++) {
+          const [x, z] = to((R(1583 + i) - 0.5) * 2 * (W - 3.5), (i ? 0.45 : -0.35) * (D - 2)),
+            a = facing + 0.5 * (R(1586 + i) - 0.5);
+          folk.push({ kind: i === Math.floor(1.99 * R(1589)) ? "folk-hoe" : "folk-hoe-2", x, z, fx: Math.cos(a), fz: Math.sin(a) });
+        }
         for (let e = 0; e < 4; e++) {
           const n = e % 2 ? nz : nx,
             gap = Math.floor(n * R(1590 + e));
@@ -424,6 +434,34 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
         }
         break;
       }
+    // people: by a door, with their back to the wall; with pails, on the way to one; children between the houses
+    const fronts = parts.filter((p) => p.model === home.model),
+      stand = (kind: string, x: number, z: number, fx: number, fz: number, r = 0.6) => {
+        const g = under(x, z, r);
+        if (!g.dry || g.hi - g.lo > 0.5 || !clearOfWay(way, x, z, 2.2)) return false;
+        folk.push({ kind, x, z, fx, fz });
+        taken.push([x, z, 0.2]);
+        return true;
+      };
+    for (let i = 0, m = 0; i < fronts.length && m < (kind === "lone" ? 1 : 2); i++) {
+      const p = fronts[i],
+        off = home.row ? 0.9 : home.r + 0.3,
+        side = (R(1610 + i) < 0.5 ? -1 : 1) * 1.5;
+      if (R(1600 + i) < 0.55 && stand(m ? "folk-sit" : "folk-sit-2", p.x + p.fx * off - p.fz * side, p.z + p.fz * off + p.fx * side, p.fx, p.fz)) m++;
+    }
+    for (const [kind2, chance, n] of [["folk-pails", 0.5, 1], ["folk-child", 0.6, 2]] as [string, number, number][]) {
+      if (kind === "lone" || R(1620 + n) > chance) continue;
+      for (let k = 0; k < 14; k++) {
+        const [hx, hz, hr] = houses[Math.floor(R(1630 + k + 20 * n) * houses.length * 0.999)],
+          a = 6.283 * R(1670 + k + 20 * n),
+          x = hx + Math.cos(a) * (hr + 2.5 + 4 * R(1710 + k)),
+          z = hz + Math.sin(a) * (hr + 2.5 + 4 * R(1710 + k)),
+          b = 6.283 * R(1730 + k);
+        if (!free(x, z, 1.6) || !stand(kind2 + (n < 2 && R(1740) < 0.5 ? "-2" : ""), x, z, Math.cos(b), Math.sin(b), 1)) continue;
+        if (n > 1) stand("folk-child-2", x - 1.5 * Math.cos(b) + 0.5 * Math.sin(b), z - 1.5 * Math.sin(b) - 0.5 * Math.cos(b), Math.cos(b), Math.sin(b));
+        break;
+      }
+    }
     // what stands about: near a house, not in the way
     for (let k = 0, m = 0; k < 40 && m < (kind === "lone" ? 3 : 3 + homes); k++) {
       const [hx, hz, hr] = houses[Math.floor(R(900 + k) * houses.length * 0.999)],
@@ -459,6 +497,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
     floats: kind === "skystone",
+    folk,
     ...(kind === "bridge" ? { over: [way[0][0], way[0][1], way[1][0], way[1][1], parts[0].y] as Site["over"] } : {}),
   };
 }

@@ -66,6 +66,8 @@ export interface Ground {
   /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
   tread: (x: number, z: number) => number;
   narrow: (s: number) => number;
+  /** What is built here just now, and who is about there. */
+  homes: () => { x: number; z: number; folk: { kind: string; x: number; z: number; fx: number; fz: number }[] }[];
 }
 export interface Walker {
   now: number;
@@ -117,6 +119,18 @@ class Wayfarer implements Company {
     [this.home.x, this.home.z] = this.at(this.s);
   }
 }
+/** Somebody at work where they are, round after round; now and then they stop, and look up for a while. */
+class Busy implements Company {
+  animals: Company["animals"];
+  constructor(public home: { x: number; z: number }, dx: number, dz: number, size: number, who: number, secs: number) {
+    this.animals = [{ size, end: home, at: (t) => {
+      const k = Math.sin(t * 0.11 + who * 40) + 0.6 * Math.sin(t * 0.063 + who * 90),
+        up = Math.min(1, Math.max(0, (k - 1) * 3));
+      return { x: home.x, z: home.z, dx, dz, v: 0, clip: 2, u: t / secs + who, to: up > 0 ? [3, 1, up * up * (3 - 2 * up)] : undefined };
+    } }];
+  }
+  live() {}
+}
 /** People who stand and look out over the land; now and then one looks up. */
 class Watcher implements Company {
   animals: Company["animals"];
@@ -132,6 +146,8 @@ class Watcher implements Company {
   live() {}
 }
 interface Stand {
+  /** Whose hamlet it is, of those who live in one. */
+  of?: object;
   /** Which place along the way it belongs to (-1: before us as we came). */
   site: number;
   s: number;
@@ -148,7 +164,7 @@ interface Stand {
 }
 const EVERY = 230,
   AHEAD = 430,
-  BANDS = 12;
+  BANDS = 20;
 export class Herds {
   bands = Array.from({ length: BANDS }, () => new Band());
   all: Stand[] = [];
@@ -339,10 +355,12 @@ export class Herds {
           if (i === 60 && best) break;
           const mid = this.wanted && i < 60,
             a = w.yaw + (hash2(i, 5, 71) - 0.5) * (mid ? 0.8 : 1.5) * w.half,
-            d = by ? 9 + 34 * hash2(i, 6, 71) : (this.wanted ? 24 : 36) + (mid ? 46 : 80) * hash2(i, 6, 71),
+            // (small ones from near by)
+            small = !!this.wanted && ["fox", "hare", "boar"].includes(this.wanted[0][0]),
+            d = by ? 9 + 34 * hash2(i, 6, 71) : small ? 11 + 16 * hash2(i, 6, 71) : (this.wanted ? 24 : 36) + (mid ? 46 : 80) * hash2(i, 6, 71),
             x = w.x + Math.sin(a) * d,
             z = w.z + Math.cos(a) * d,
-            v = by ? (by(x, z) && this.seen(w.x, w.z, x, z) ? 1.4 - Math.abs(d - 17) / 60 : 0) : this.worth(x, z, 9, [[w.x, w.z]]) * (1.3 - Math.abs(d - (this.wanted ? 38 : 52)) / 90) * (this.wanted ? 1 : 0.75 + 0.5 * Math.min(1, Math.abs(a - w.yaw) / (0.5 * w.half)));
+            v = by ? (by(x, z) && this.seen(w.x, w.z, x, z) ? 1.4 - Math.abs(d - 17) / 60 : 0) : this.worth(x, z, small ? 4 : 9, [[w.x, w.z]]) * (1.3 - Math.abs(d - (small ? 15 : this.wanted ? 38 : 52)) / 90) * (this.wanted ? 1 : 0.75 + 0.5 * Math.min(1, Math.abs(a - w.yaw) / (0.5 * w.half)));
           if (v > most) (most = v), (best = [x, z]);
         }
         if (g && best) this.put(g, best[0], best[1], w.along, -1, now, false, Math.floor(w.x) % 9001, by);
@@ -446,6 +464,20 @@ export class Herds {
       if (this.travellers(w, w.along + 150, n, true)) this.met = w.along + 330 + 500 * hash2(n, 9, 643);
     }
     // -- what they do
+    // who lives in what is built near by
+    if (this.n % 20 === 3)
+      for (const o of this.g.homes()) {
+        // (asked for as soon as it stands, which is long before one sees who is there)
+        const made = o.folk.map((f) => this.want(f.kind)).every(Boolean);
+        if (!made || !o.folk.length || Math.hypot(o.x - w.x, o.z - w.z) > 300 || this.all.some((h) => h.of === o)) continue;
+        o.folk.forEach((f, i) => {
+          const band = this.free1();
+          if (!band) return;
+          band.take(this.want(f.kind)!);
+          const q = hash2(Math.floor(f.x * 7), Math.floor(f.z * 7), 757);
+          this.all.push({ of: o, site: -3, s: Infinity, herd: new Busy({ x: f.x, z: f.z }, f.fx, f.fz, large("walker") * (0.96 + 0.08 * q), q, f.kind.startsWith("folk-hoe") ? 3.4 : f.kind.startsWith("folk-sit") ? 9 : 6), band, kind: f.kind, who: [q], since: now, next: Infinity, soft: Math.hypot(f.x - w.x, f.z - w.z) > 40 || i > 9 });
+        });
+      }
     const kept: Stand[] = [];
     for (const h of this.all) {
       if (h.herd instanceof Wayfarer) h.s = h.herd.s;

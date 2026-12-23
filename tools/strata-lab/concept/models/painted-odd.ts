@@ -84,6 +84,7 @@ function cypress(g: Grow, habit: number): Style {
   return {
     leaf: ["#111d14", "#243a25", "#3e5532", "#64744a"],
     bark: barky(["#4c4136", "#6b5d4e", "#807262"]),
+    full: 1.06,
     dab: 0.62,
     wide: 0.3,
     body: 0.86,
@@ -160,6 +161,8 @@ function olive(g: Grow, habit: number): Style {
     leaf: ["#2b3626", "#515f42", "#7c8766", "#abb092"],
     accent: "#a3aa94",
     bark: barky(["#4c453a", "#6d6453", "#8b816c"]),
+    full: 1.05,
+    deep: 1.1,
     dab: 0.32,
     wide: 0.4,
     body: 0.62,
