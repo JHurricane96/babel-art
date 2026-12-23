@@ -1,5 +1,6 @@
 // Where the sea fishes. A windy morning on high cliffs, the sun low over the water: a long swell comes in from the right and bursts on the stacks; hundreds of white birds wheel, tip over and fall into the sea like darts. There is something under the
 // fish: a whale comes up through all of it, nearly the whole of it out of the water, and goes over on its back. The four stand at the edge, their cloaks out on the wind. We look north (-z) and a little down.
+import { billows, gathered, type Billow } from "../billows";
 import type { Cast, Stage, V3 } from "../stage";
 import { cloths, grasses, type Live, type Tuft } from "../flow";
 import { drops, fall, mist, spray, type Hit } from "../river";
@@ -94,12 +95,34 @@ const RW = rng(21), J = jointsOf(B.swims), WHALE: Hit[] = [
   ...Array.from({ length: 8 }, (): Hit => ({ at: [IN[0] + 5 * (RW() - 0.5), 0.3, IN[2] + 5 * (RW() - 0.5)], t: B.in + 0.7 + 0.5 * RW(), go: [0, 0], hard: 8 + 6 * RW() })),
 ], RUNOFF = Array.from({ length: 1100 }, () => { const t = B.out + 0.15 + (B.in - B.out) * RW() ** 0.8, j = J(t), k = J(t - 0.05), i = RW() < 0.3 ? 13 + Math.floor(RW() * 10) : Math.floor(RW() * 13), a = RW() * TAU, r = i > 12 ? 0.3 : 1.75 * Math.sin((Math.PI * (i + 1.5)) / 15), p = j[i].p; return { p: [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a) - 0.3, p[2] + r * 0.7 * Math.sin(a * 1.7)] as V3, t, v: [0, 1, 2].map((e) => ((p[e] - k[i].p[e]) / 0.05) * 0.85 + (RW() - 0.5) * 1.6) as V3 }; }).filter((d) => d.p[1] > 0.6);
 
+// ---- White water that boils up: along both sides of the whale as it falls, and where the swell breaks on rock.
+const WHITE: Billow[] = (() => {
+  const R = rng(33), l: Billow[] = [], j = J(B.in + 0.25), d = norm(sub(j[0].p, j[12].p));
+  for (let i = 0; i < 420; i++) {
+    const e = 13 * R(), q = j[Math.min(12, Math.floor(e))].p, s = R() < 0.5 ? 1 : -1, late = R() ** 2, thick = Math.sin((Math.PI * (e + 1.6)) / 16), out = (2.5 + 5.5 * R()) * (1 - 0.6 * late), up = (4 + 9.5 * R() ** 0.7) * (0.55 + 0.6 * thick) * (1 - 0.25 * late);
+    l.push({ p: [q[0] - d[2] * s * 1.3 * thick, 0.1, q[2] + d[0] * s * 1.3 * thick], t: B.in + 0.02 + 0.5 * late + 0.1 * R(), v: [-d[2] * s * out + 1.5 * (R() - 0.5), up, d[0] * s * out + 1.5 * (R() - 0.5)], r: (0.5 + 1.15 * R() ** 1.6) * (0.7 + 0.5 * thick), life: 1.5 + 1.0 * R(), drag: 0.35 });
+  }
+  // (where it came up)
+  for (let i = 0; i < 90; i++) { const a = R() * TAU, r = 2.2 + 1.2 * R(); l.push({ p: [WHERE[0] + r * Math.cos(a), 0, WHERE[1] + r * Math.sin(a)], t: B.out - 0.1 + 0.5 * R(), v: [3 * Math.cos(a), 2.5 + 4 * R(), 3 * Math.sin(a)], r: 0.35 + 0.6 * R(), life: 1.1 + 0.7 * R(), drag: 0.4 }); }
+  for (const b of BURSTS) { const h = 3.4 * (b.high - 0.55) ** 1.35 * b.k; if (h < 0.7) continue; const n = Math.round(14 + 9 * h); for (let i = 0; i < n; i++) { const w = (R() - 0.5) * 8 * b.k * (0.7 + 0.12 * h), up = (3 + 3.3 * Math.sqrt(h)) * (0.3 + 0.8 * R()) * (1 - 0.09 * Math.abs(w)); l.push({ p: [b.x + w * DIR[1], b.high * 0.35, b.z - w * DIR[0]], t: b.t + 0.05 + 0.35 * R() + 0.05 * Math.abs(w), v: [-DIR[0] * (1 + 3 * R()) + w * 0.4 * DIR[1], Math.max(1, up), -DIR[1] * (1 + 3 * R()) - w * 0.4 * DIR[0]], r: (0.45 + 0.8 * R() ** 1.5) * (0.55 + 0.1 * h), life: 1.2 + 0.9 * R(), drag: 0.4 }); } }
+  return gathered(l, 2, 0.2, 11);
+})();
+
 const YAW = through([[0, 15, 0], [4, 13], [8.6, 7.5], [11, 5.8, 0], [18, 10.5, 0]]), DOWN = through([[0, -6.4, 0], [6, -8.6], [9.4, -7.4, 0], [12, -9.2], [18, -6.8, 0]]);
 const camera = (t: number) => { const e = smooth(0, SECS, t), a = YAW(t) * rad, b = DOWN(t) * rad, at: V3 = [EYE0[0] - 1.4 * e, EYE0[1] - 0.4 * e, EYE0[2] - 1.8 * e]; return { at, look: [at[0] + 20 * Math.sin(a) * Math.cos(b), at[1] + 20 * Math.sin(b), at[2] - 20 * Math.cos(a) * Math.cos(b)] as V3 }; };
 
 const WHO = [{ x: -9.9, z: -20.8, coat: "#7a2c20", cloak: "#c63a22", turn: 22, p: { head: "hood", staff: 1 } }, { x: -8.8, z: -20.2, coat: "#6a5228", cloak: "#dca02c", turn: 30, p: { head: "hood", staff: 0 } }, { x: -11.2, z: -21.2, coat: "#2c4460", cloak: "#2f6c9c", turn: 16, p: { head: "bare", staff: 0 } }, { x: -12.3, z: -20.4, coat: "#38502c", cloak: "#4c7c40", turn: 26, p: { head: "hood", staff: 1 } }] as { x: number; z: number; coat: string; cloak: string; turn: number; p: Record<string, string | number> }[];
 const TURF = hex("#6f8440"), STRAW = hex("#a89c58");
 
+/** Without its small loose pieces: only those that reach high enough stay (or the sea would leave bits of them in the air). */
+const stout = (d: MeshData, keep: (top: number) => boolean): MeshData => {
+  const P = d.positions, n = P.length / 3, I = d.indices ?? Uint32Array.from({ length: n }, (_, i) => i), of = Int32Array.from({ length: n }, (_, i) => i), find = (i: number): number => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; }, seen = new Map<string, number>();
+  for (let i = 0; i < n; i++) { const k = `${P[3 * i].toFixed(3)},${P[3 * i + 1].toFixed(3)},${P[3 * i + 2].toFixed(3)}`, j = seen.get(k); if (j === undefined) seen.set(k, i); else of[find(i)] = find(j); }
+  for (let i = 0; i < I.length; i += 3) (of[find(I[i])] = find(I[i + 1])), (of[find(I[i + 1])] = find(I[i + 2]));
+  const top = new Map<number, number>(); for (let i = 0; i < n; i++) { const f = find(i); top.set(f, Math.max(top.get(f) ?? -1e9, P[3 * i + 1])); }
+  const out: number[] = []; for (let i = 0; i < I.length; i += 3) if (keep(top.get(find(I[i]))!)) out.push(I[i], I[i + 1], I[i + 2]);
+  return { ...d, indices: Uint32Array.from(out) };
+};
 const lighter = (d: MeshData, k: number): MeshData => ({ ...d, colors: Float32Array.from(d.colors, (v) => Math.min(1, v * k)) });
 
 function flows(s: Cast): Live[] {
@@ -115,9 +138,10 @@ function flows(s: Cast): Live[] {
     sea(SEA), whale(B.swims), BIRDS.live, MORE.live,
     grasses(tufts, { blades: 9, seg: 3, wide: 0.26, seed: 1, thick: 0.012, shadow: false }), grasses(pink, { blades: 7, seg: 3, wide: 0.17, seed: 2, thick: 0.03, shadow: false }),
     cloths(WHO.flatMap((w, i) => { const b = y(w.x, w.z); return [{ at: [w.x, b + 1.44, w.z] as V3, turn: w.turn, colour: w.cloak, long: 1.4, top: 0.46, hem: 1.25, seed: 0.2 + 0.23 * i }, ...(i % 2 ? [] : [{ at: [w.x, b + 1.5, w.z] as V3, turn: w.turn, colour: "#e8d6ac", long: 1.5, top: 0.1, hem: 0.16, seed: 0.7 + 0.1 * i }])]; })),
-    spray({ hits: [...HITS, ...WHALE], each: 100, most: 40000, colour: "#f2f4ee", size: 2.3, smear: 0.35, lasts: 0.62 }),
+    billows({ list: WHITE, sun: SUN, fine: 7, pull: 11, colours: { light: "#fff0d0", shade: "#dfe9ea", deep: "#86a9b4" } }),
+    spray({ hits: HITS, each: 60, most: 24000, colour: "#f2f4ee", size: 1.3, smear: 0.35, lasts: 0.62 }), spray({ hits: WHALE, each: 170, most: 20000, colour: "#f2f4ee", size: 1.0, smear: 0.35, lasts: 0.7 }),
     spray({ hits: BIRDS.hits, each: 40, most: 5000, colour: "#f4f6f0", size: 2.0, lasts: 0.55 }),
-    drops({ from: RUNOFF, size: 0.075, colour: "#f0f4f0", floor: 0.2 }),
+    drops({ from: RUNOFF, size: 0.055, colour: "#f0f4f0", floor: 0.2 }),
     mist({ from: [...BURSTS.filter((b) => b.high > 1.3 && Math.hypot(b.x - EYE0[0], b.z - EYE0[2]) > 45).map((b) => ({ at: [b.x, 2.4 * b.high, b.z] as V3, t: b.t + 0.3, size: 7 * b.k * b.high, rise: 5 * b.k, strength: 0.24 })), ...Array.from({ length: 14 }, (_, i) => ({ at: [IN[0] + 7 * (RW() - 0.5), 1.5 + 3 * RW(), IN[2] + 7 * (RW() - 0.5)] as V3, t: B.in + 0.15 + 0.06 * i, size: 7, rise: 4, strength: 0.26 }))], dark: "#b4c4c8", bright: "#fff4d8", light: () => 0.8, life: 3.4, most: 500 }),
     fall({ top: [HX(-128) - 13, 61, -128], foot: [HX(-128) + 1, 0, -127], wide: 2.6, along: [0.3, 1], strands: 12, colour: "#eef2ee", deep: "#a8b8b8", seed: 4, out: 9 }),
   ];
@@ -140,7 +164,7 @@ const scene: Stage = {
     for (const o of STACKS) {
       if (o.point) { // (the small ones: broken slabs, wet and dark below)
         const n = o.r > 4 ? 5 : 3;
-        for (let i = 0; i < n; i++) { const a = (i / n) * TAU + o.seed, r = i ? o.r * 0.62 : 0, d = [MODELS["painted-outcrop-limestone"](o.seed * 5 + i, { detail: 2 })].flat(), far = (e: number) => Math.max(...d.map((m) => { let q = 0; for (let j = e; j < m.positions.length; j += 3) q = Math.max(q, Math.abs(m.positions[j])); return q; })), h = ((o.h + 3) * (i ? 0.45 + 0.35 * R() : 1)) / far(1), k = (o.r * (i ? 0.62 : 0.85)) / Math.max(far(0), far(2)); for (const q of d) s.add(lighter(q, 1.15), { at: [o.x + r * Math.cos(a), -3, o.z + r * Math.sin(a)], scale: [k, h, k], turn: 73 * i + 40 * o.seed, lean: [9 * (R() - 0.5), 9 * (R() - 0.5)], tint: "#c4bcaa", tag: "rocks" }); }
+        for (let i = 0; i < n; i++) { const a = (i / n) * TAU + o.seed, r = i ? o.r * 0.62 : 0, d = [MODELS["painted-outcrop-limestone"](o.seed * 5 + i, { detail: 2 })].flat(), far = (e: number) => Math.max(...d.map((m) => { let q = 0; for (let j = e; j < m.positions.length; j += 3) q = Math.max(q, Math.abs(m.positions[j])); return q; })), h = ((o.h + 3) * (i ? 0.45 + 0.35 * R() : 1)) / far(1), k = (o.r * (i ? 0.62 : 0.85)) / Math.max(far(0), far(2)); for (const q of d) s.add(lighter(stout(q, (top) => top * h - 3 > 2.4), 1.15), { at: [o.x + r * Math.cos(a), -3, o.z + r * Math.sin(a)], scale: [k, h, k], turn: 73 * i + 40 * o.seed, lean: [9 * (R() - 0.5), 9 * (R() - 0.5)], tint: "#c4bcaa", tag: "rocks" }); }
         continue;
       }
       const k = stack(o); s.add(k.mesh, { tag: "stacks" });

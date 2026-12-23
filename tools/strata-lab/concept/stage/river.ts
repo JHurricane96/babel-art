@@ -183,7 +183,7 @@ export function mist(o: { from: { at: V3; t?: number; every?: number; size: numb
 }
 
 /** A fall: strands of water that come over an edge and down, each in long pulses. \`top\` and \`foot\` are its middle; \`wide\` across, along \`along\`. */
-export function fall(o: { top: V3; foot: V3; wide: number; along: [number, number]; strands: number; colour: string; deep: string; seed: number; out?: number; /** Brighter than its colours, for water that has no sun on its face (1). */ lift?: number }): Live {
+export function fall(o: { top: V3; foot: V3; wide: number; along: [number, number]; strands: number; colour: string; deep: string; seed: number; out?: number; /** Brighter than its colours, for water that has no sun on its face (1). */ lift?: number; /** No shadow falls on it: where one would cut it in two. */ even?: boolean }): Live {
   const U = 3,
     V = 30,
     g = new THREE.InstancedBufferGeometry(),
@@ -211,6 +211,7 @@ export function fall(o: { top: V3; foot: V3; wide: number; along: [number, numbe
       tint: `{ float s = position.y, k = vn3(vec3(strand.z * 40.0 + position.x * 1.5, s * 9.0 - T0 * 2.6, 6.0)) * 0.6 + 0.4 * vn3(vec3(strand.w * 40.0 + position.x * 3.0, s * 24.0 - T0 * 6.0, 9.0)); vColor.rgb = mix(vec3(${[d.r, d.g, d.b].map((v) => v.toFixed(4)).join(", ")}), vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(4)).join(", ")}), smoothstep(0.18, 0.6, k + 0.35 * s))${o.lift ? ` * ${o.lift.toFixed(2)}` : ""}; }`.replaceAll("T0", "windT"),
     });
   void lerp;
+  if (o.even) mesh.receiveShadow = false;
   return { meshes: [mesh] };
 }
 

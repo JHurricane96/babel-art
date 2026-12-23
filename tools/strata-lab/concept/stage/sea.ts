@@ -103,7 +103,7 @@ export function sea(o: Sea): Live {
         float now = smoothstep(0.34, 0.02, vJ) * patchy, old = vOld * patchy, surge = smoothstep(0.0, 1.0, 0.5 + 0.35 * vUp), rockF = smoothstep(2.2 + 6.0 * surge, 0.0, vShore.x + 3.6 * (vn3(vec3(f * 0.3, windT * 0.2)) - 0.5)), k = clamp(max(now, max(old, max(rockF * (0.42 + 0.42 * surge), 0.92 * vWhite))), 0.0, 1.0);
         float foam = smoothstep(0.0, 0.2, k * 0.6 - lace * (1.2 - 0.6 * k)); foam = max(foam, smoothstep(0.9, 1.12, k + 0.26 * vn3(vec3(f * 0.9, windT * 0.5))));
         // (streaks the wind draws out)
-        vec2 w2 = vec2(dot(f, blow), dot(f, vec2(-blow.y, blow.x))); foam = max(foam, 0.5 * smoothstep(0.7, 0.82, vn3(vec3(w2.x * 0.035, w2.y * 0.5, windT * 0.06))) * smoothstep(0.35, 0.75, patchy) * dim);
+        vec2 w2 = vec2(dot(f, blow), dot(f, vec2(-blow.y, blow.x))); foam = max(foam, 0.3 * smoothstep(0.68, 0.86, vn3(vec3(w2.x * 0.05 + 0.6 * vn3(vec3(f * 0.06, 4.0)), w2.y * 0.42 + 1.4 * vn3(vec3(f * 0.05, 8.0)), windT * 0.06))) * smoothstep(0.35, 0.75, patchy) * dim * smoothstep(45.0, 120.0, L) * (0.4 + 0.6 * vn3(vec3(f * 0.7, 21.0)))); // (near us they would lie on it like beams)
         // (it lies in heaps, with the sea's green showing where it is thin)
         float heap = vn3(vec3(f * 0.55, windT * 0.25 + 2.0)) * 0.6 + 0.4 * vn3(vec3(f * 1.7, windT * 0.4)); vec3 white = foamC * (amb * mix(1.1, 2.1, heap) + sunC * lit * (0.3 + 0.75 * max(dot(n, sd), 0.0)) * mix(0.45, 1.2, heap)); white = mix(white, body * 1.6 + glowC * amb * 0.5, 0.45 * smoothstep(0.55, 0.3, heap) * smoothstep(1.1, 0.5, k));
         col = mix(col, white, foam * 0.94); gl_FragColor = vec4(col, 1.0); }`,

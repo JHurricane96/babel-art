@@ -98,7 +98,7 @@ function flows(s: Cast): Live[] {
     ray(BIG), ...LESS.map((q, i) => ray({ ...q, back: ["#33456b", "#3d3f66", "#2f4a66", "#3a3a5e", "#344a70"][i] })),
     grasses(tufts, { blades: 9, seg: 3, wide: 0.27, seed: 1, thick: 0.013, shadow: false }), grasses(bloom, { blades: 6, seg: 3, wide: 0.18, seed: 2, thick: 0.03, shadow: false }),
     cloths(WHO.flatMap((w, i) => { const b = y(w.x, w.z); return [{ at: [w.x, b + 1.44, w.z] as V3, turn: w.turn, colour: w.cloak, long: 1.4, top: 0.46, hem: 1.2, seed: 0.2 + 0.23 * i }]; })),
-    ...FALLS.map((f, i) => fall({ top: f.top, foot: f.foot, wide: f.wide, along: f.along, strands: Math.round(f.wide * 5), colour: "#9a94b6", deep: "#666da0", seed: 3 + i, out: 6 })),
+    ...FALLS.map((f, i) => fall({ top: f.top, foot: f.foot, wide: f.wide, along: f.along, strands: Math.round(f.wide * 5), colour: "#9a94b6", deep: "#666da0", seed: 3 + i, out: 6, even: true })),
     mist({ from: [...wings, ...FALLS.flatMap((f) => [0.45, 0.62, 0.8, 0.95].map((u) => ({ at: [lerp(f.top[0], f.foot[0], Math.sqrt(u)), lerp(f.top[1], f.foot[1], u), lerp(f.top[2], f.foot[2], Math.sqrt(u))] as V3, every: 0.45, size: 4.5 + 9 * u, rise: -5, go: [-3, 1] as [number, number], strength: 0.17 }))), ...ISLES.filter((o) => o.at[1] - o.deep < CLOUD + 12).map((o) => ({ at: [o.at[0], CLOUD + 5, o.at[2] + o.r * 0.4] as V3, every: 0.6, size: 13, rise: 3, strength: 0.14 }))], dark: "#a3a8d2", bright: "#ffe6d2", light: () => 0.75, life: 4.4, most: 700 }),
     flock({ way: along([{ p: [70, -12, -100], w: 3 }, { p: [48, 14, -92], w: 3 }, { p: [18, 24, -104], w: 3.4 }, { p: [4, 30, -134], w: 3.6 }, { p: [30, 38, -165], w: 4 }, { p: [80, 44, -180], w: 5 }, { p: [150, 60, -200], w: 6 }]), n: 70, span: 26, head: 6, speed: 9.5, size: 1.1, back: "#f6eee6", belly: "#e6dcdc", floor: -90 }),
     falling({ from: hung, size: 0.32, rest: { at: [0, 0], side: 1, ground: () => -140 }, blown: (t) => 1.6 * t, until: 21 }),
@@ -107,12 +107,12 @@ function flows(s: Cast): Live[] {
 
 const scene: Stage = {
   name: "Loose hills",
-  camera: { ...camera(11), fov: 50 }, // (the land is made for where it looks farthest to the left)
+  camera: { ...camera(5.5), fov: 50 },
   sun: { ...SUN, color: "#ffc896", power: 5.6, reach: 74, centre: [20, -6, -88] },
   sky: { top: "#3a5fa8", low: "#f3bfb4", glow: "#ffd9a8", glowPower: 0.7, clouds: 0.2, cloudColor: "#ffdcc8", cloudShade: "#a9a6cc" },
   ambient: { sky: "#9fb0e0", ground: "#8a86a8", power: 2.0 },
   air: { color: "#b4b8dc", glow: "#ffdcb4", density: 0.00085, base: CLOUD, fall: 85, start: 60, sky: 0.05, shafts: 0.0007 },
-  ground: { y, far: 1700, fine: [420, 1300, 7], grain: 0.9, sheen: 0.4, beds: { colours: ["#8d7f86", "#9e9092", "#776c7a", "#aa9b98", "#857a84", "#93868c"], thick: 9, from: -60, reach: 1500, wild: true },
+  ground: { wide: 0.32, y, far: 1700, fine: [420, 1300, 7], grain: 0.9, sheen: 0.4, beds: { colours: ["#8d7f86", "#9e9092", "#776c7a", "#aa9b98", "#857a84", "#93868c"], thick: 9, from: -60, reach: 1500, wild: true },
     colour: (x, z, h, sl) => { if (Math.hypot(x, z) > 60) return mix(mix(hex("#6f7862"), hex("#8b8090"), smooth(0.5, 1, sl)), hex("#f1e6ea"), smooth(10, 90, h + 60 * (n01(x / 40, z / 40, 25) - 0.5)) * smooth(1.7, 0.8, sl)); return mix(mix(mix(GRASS, DRY, n01(x / 5, z / 5, 21)), hex("#5d7038"), 0.5 * smooth(0.5, 0.75, n01(x / 13, z / 13, 22))), rockAt(x, h, z, 1.4), smooth(0.8, 1.3, sl)); } },
   grade: { exposure: 1.0, saturation: 1.12, contrast: 1.08, shadows: "#e4e6fa", lights: "#fff4e4", vignette: 0.3 },
   bloom: 1,

@@ -4,7 +4,7 @@ import type { Cast, Stage, V3 } from "../stage";
 import { beasts, type Now } from "../beasts";
 import { chaff, cloths, type Live } from "../flow";
 import { mist } from "../river";
-import { billows, type Billow } from "../billows";
+import { billows, gathered, type Billow } from "../billows";
 import { YAKS, yak, yakOf } from "../yak";
 import { through, way } from "../steps";
 import { MODELS } from "../../models/index";
@@ -15,18 +15,18 @@ import { vnoise } from "../../../vista/common";
 const n01 = (x: number, z: number, k: number) => vnoise(x + 6000, z + 6000, k), TAU = Math.PI * 2, rad = Math.PI / 180, SECS = 20, SUN = { az: 38, el: 23 };
 // ---- Their way along the crest, and the crest.
 const PATH = way([[-52, 9], [-30, 1.5], [-14, -4.6], [2, -8.6], [18, -12.4], [34, -18.5], [52, -28], [76, -42]], 0, 3), LINE = Array.from({ length: 130 }, (_, i) => PATH.at(i * 1.02)), onPath = (x: number, z: number) => { let d = 1e9, side = 0; for (const [i, q] of LINE.entries()) { const e = Math.hypot(q[0] - x, q[1] - z); if (e < d) (d = e), (side = z - q[1] + 0 * i); } return { d, side }; };
-const FALL = { t: 3.2, pull: 11.5, most: 70 }, FRONT = (t: number) => { const a = t - FALL.t, v = FALL.most / FALL.pull; return a <= 0 ? 0 : a < v ? 0.5 * FALL.pull * a * a : 0.5 * FALL.pull * v * v + FALL.most * (a - v); }, TOPZ = -1010;
+const FALL = { t: 1.9, pull: 11.5, most: 74 }, FRONT = (t: number) => { const a = t - FALL.t, v = FALL.most / FALL.pull, s = a <= 0 ? 0 : a < v ? 0.5 * FALL.pull * a * a : 0.5 * FALL.pull * v * v + FALL.most * (a - v); return s < 800 ? s : 800 + 130 * (1 - Math.exp(-(s - 800) / 130)); /* (our slope stops it) */ }, TOPZ = -1010;
 const mid = (s: number): [number, number] => [66 - 66 * smooth(0, 640, s) + 24 * Math.sin(s / 150 + 0.6) - 12 * smooth(640, 980, s), TOPZ + s], wide = (s: number) => 52 + 92 * smooth(20, 520, s) + 150 * smooth(540, 930, s);
 /** How near the top of one of its great ridges a place is (0 to 1). */
 const ribAt = (x: number, z: number) => 1 - Math.abs(n01((x + 60 * (n01(x / 230, z / 330, 14) - 0.5)) / 185, z / 760, 12) - 0.5) * 2;
 const wall = (x: number, z: number): number => {
   // broad faces of snow between ridges that come down from the summits, a little out of line; steep and broken only near the ridges
-  const u = (-z - 430) / 620, k = clamp(u), n1 = n01(x / 190, z / 190, 11) - 0.5, warp = 60 * (n01(x / 230, z / 330, 14) - 0.5), rid = (w: number, l: number, q: number) => 1 - Math.abs(n01((x + warp) / w, z / l, q) - 0.5) * 2, big = rid(185, 760, 12), some = rid(86, 170, 13), small = rid(27, 40, 17), fine = n01(x / 9, z / 13, 15) - 0.5, s = z - TOPZ, sc = clamp(s, 0, 620), [cx] = mid(sc), bed = Math.exp(-(((x - cx) / (wide(sc) * 0.95)) ** 2)) * smooth(-90, 40, s),
+  const u = (-z - 430) / 620, k = u < 0.93 ? clamp(u) : 0.93 + 0.07 * (1 - Math.exp(-(u - 0.93) / 0.07)), n1 = n01(x / 190, z / 190, 11) - 0.5, warp = 60 * (n01(x / 230, z / 330, 14) - 0.5), rid = (w: number, l: number, q: number) => 1 - Math.abs(n01((x + warp) / w, z / l, q) - 0.5) * 2, big = rid(185, 760, 12), some = rid(86, 170, 13), small = rid(27, 40, 17), fine = n01(x / 9, z / 13, 15) - 0.5, s = z - TOPZ, sc = clamp(s, 0, 620), [cx] = mid(sc), bed = Math.exp(-(((x - cx) / (wide(sc) * 0.95)) ** 2)) * smooth(-90, 40, s),
     crown = 0.8 + 0.22 * (n01(x / 260, 3, 16) - 0.3) + 0.42 * Math.exp(-(((x - 205) / 150) ** 2)) + 0.2 * Math.exp(-(((x + 190) / 130) ** 2)) + 0.05 * Math.exp(-(((x - 40) / 90) ** 2));
   if (u < 0) return -268 + 20 * n1 + 5 * fine;
   const up = 700 * crown * k ** 1.22, // (ice that hangs on the faces, in steps)
     lev = (up + 60 * n1) / 88, shelf = (Math.floor(lev) + smooth(0.45, 1, lev - Math.floor(lev)) - lev) * 88 * 0.42 * smooth(0.35, 0.6, n01(x / 120, z / 160, 18)), rough = (125 * (big ** 1.7 - 0.42) * (0.15 + 0.9 * k) + 24 * (some ** 2 - 0.33) * (0.2 + k) * (0.2 + big) + 7 * (small ** 2 - 0.3) * (0.1 + big ** 3) + shelf) * smooth(0, 0.2, k) * (1 - 0.88 * bed) - 46 * bed * k ** 0.7;
-  return -268 + up + rough + 3 * fine - (u > 1 ? (u - 1) * 1300 : 0);
+  return -268 + up + rough + 3 * fine - (u > 1 ? 2600 * (u - 1) ** 2 + 60 * (u - 1) : 0);
 };
 const y = (x: number, z: number): number => {
   if (z < -330) return wall(x, z);
@@ -43,13 +43,23 @@ const y = (x: number, z: number): number => {
 // ---- The powder: heaps thrown up all along its front as it comes, that fall behind it, swell and hang; larger the farther down.
 const POWDER: Billow[] = (() => {
   const R = rng(19), l: Billow[] = [];
-  for (let t = FALL.t; t < SECS + 0.3; t += t < 7 ? 0.022 : 0.0155) {
-    const F = FRONT(t), speed = (FRONT(t + 0.1) - FRONT(t - 0.1)) / 0.2, s = Math.max(0, F - 14 * R()), w = (R() * 2 - 1) * (0.35 + 0.65 * R()), W = 46 + 92 * smooth(20, 420, F) + 130 * smooth(520, 920, F), [x, z] = mid(s), [x2, z2] = mid(s + 4), px = x + w * W, g = y(px, z), g2 = y(px + x2 - x, z2), dl = Math.hypot(x2 - x, g2 - g, z2 - z), big = 11 + 26 * smooth(0, 380, F) + 44 * smooth(560, 900, F), r = big * (0.55 + 0.75 * R()) * (1 - 0.35 * Math.abs(w)), k = speed * (0.62 + 0.3 * R());
+  for (let t = FALL.t; t < SECS + 0.3; t += t < 7 ? 0.02 : FRONT(t) < 600 ? 0.0135 : 0.0026) {
+    const F = FRONT(t), near = smooth(560, 700, F), speed = (FRONT(t + 0.1) - FRONT(t - 0.1)) / 0.2, s = Math.max(0, F - 14 * R()), w = (R() * 2 - 1) * (0.35 + 0.65 * R()), W = 46 + 92 * smooth(20, 420, F) + 100 * smooth(520, 920, F), [x, z] = mid(s), [x2, z2] = mid(s + 4), px = x + w * W, g = y(px, z), g2 = y(px + x2 - x, z2), dl = Math.hypot(x2 - x, g2 - g, z2 - z), big = lerp(10 + 24 * smooth(0, 380, F), 17, near), r = big * (0.45 + 1.1 * R() ** 2) * (1 - 0.35 * Math.abs(w)), k = speed * (0.62 + 0.3 * R()),
+      // (on our side it is thrown up in towers, some higher than others)
+      tower = smooth(0.3, 0.75, n01(px / 62, t * 0.55, 41)) * (1 - 0.6 * w * w), jump = near * (38 + 50 * tower) * (0.45 + 0.55 * R()) * (1 - 0.3 * smooth(0.7, 1.5, r / big)), up = near * R() * (38 + 44 * tower);
     // (it comes over the ground in front and is rolled up and back)
-    l.push({ p: [px, g + r * 0.35, z], t, v: [((x2 - x) / dl) * k + w * 9, ((g2 - g) / dl) * k * 0.92 + 5 + 9 * R() * smooth(0, 300, F) + (16 + 26 * R()) * smooth(600, 850, F), ((z2 - z) / dl) * k], r, life: 7 + 5 * R(), drag: 0.42 + 0.2 * R(), rise: 1.2 + 2.2 * R() });
+    l.push({ p: [px, g + r * 0.35 + up, z], t, v: [((x2 - x) / dl) * k + w * 9, ((g2 - g) / dl) * k * 0.92 + 5 + 9 * R() * smooth(0, 300, F) + jump, ((z2 - z) / dl) * k], r, life: 8 + (near > 0 ? 5 : 2.5) * R(), drag: 0.42 + 0.2 * R(), rise: 1.2 + 2.2 * R() });
   }
-  return l;
+  const from = l.findIndex((b) => FRONT(b.t) > 600); return [...l.slice(0, from), ...gathered(l.slice(from), 4, 0.25)];
 })();
+
+/** Which way each corner of a model faces. */
+const normalsOf = (d: MeshData): Float32Array => {
+  const n = new Float32Array(d.positions.length), P = d.positions, I = d.indices ?? Uint32Array.from({ length: P.length / 3 }, (_, i) => i);
+  for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (const q of [a, b, c]) for (let k = 0; k < 3; k++) n[q + k] += f[k]; }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; (n[i] /= l), (n[i + 1] /= l), (n[i + 2] /= l); }
+  return n;
+};
 
 // ---- The file: who, how far behind the first, and how each comes to a stop and goes on.
 interface One { back: number; kind: "yak" | "man"; size: number; i: number; lag: number }
@@ -61,7 +71,7 @@ const LEAD = through([[-2, 0, 1.2], [4.9, 8.28, 1.2], [6.3, 9.1, 0], [12.6, 9.1,
 const strideOfYak = (size: number) => size * 1.0;
 const yakAt = (o: One) => (_: number, t: number): Now => { const s = goneBy(o, t), [x, z] = PATH.at(s), [gx, gz] = PATH.go(s), h = (a: number) => { const [p, q] = PATH.at(s + a); return y(p, q); }, k = halted(o, t), go: V3 = norm([gx * 1.6, h(0.8 * o.size * 0.5) - h(-0.8 * o.size * 0.5), gz * 1.6]); return { p: [x, (h(0.5) + h(-0.5)) / 2 - 0.05, z], go, clip: 0, u: s / strideOfYak(o.size) + 0.37 * o.i, ...(k > 0 ? { to: [1, t * 0.24 + 0.31 * o.i, k] as [number, number, number] } : {}) }; };
 const manAt = (o: One, t: number) => { const s = goneBy(o, t), [x, z] = PATH.at(s), [gx, gz] = PATH.go(s); return { x, z, turn: (Math.atan2(-gz, gx) * 180) / Math.PI, s }; };
-const COATS = [["#c63a22", "hood", 1], ["#dca02c", "hood", 0], ["#2f6c9c", "bare", 1], ["#4c7c40", "hood", 1]] as const, YAK_LOOKS = [{ coat: "#4a3a30", blanket: "#a8402c", load: ["#b9a27a", "#94683c", "#5f6f80"] }, { coat: "#2e2824", blanket: "#2f5f86", load: ["#a88a5a", "#b8a888"] }, { coat: "#5e4632", blanket: "#c08a2c", load: ["#8a5a3c", "#a89468", "#a8402c"] }, { coat: "#6e6258", blanket: "#7c2f3a", load: ["#b9a27a", "#6c7c5c"], pale: "#c8bca8" }, { coat: "#3a2f2a", blanket: "#3f6f5c", load: ["#94683c", "#b9a27a", "#b8a888"] }, { coat: "#53402f", blanket: "#a8402c", load: ["#5f6f80", "#a88a5a"] }, { coat: "#8a7a68", blanket: "#2f5f86", load: ["#b8a888"], pale: "#d8ccb8" }];
+const COATS = [["#c63a22", "hood", 1], ["#dca02c", "hood", 0], ["#2f6c9c", "bare", 1], ["#4c7c40", "hood", 1]] as const, YAK_LOOKS = [{ coat: "#94694a", blanket: "#a8402c", load: ["#b9a27a", "#94683c", "#5f6f80"] }, { coat: "#5f5048", blanket: "#2f5f86", load: ["#a88a5a", "#b8a888"] }, { coat: "#b07c4c", blanket: "#c08a2c", load: ["#8a5a3c", "#a89468", "#a8402c"] }, { coat: "#c2ad96", blanket: "#7c2f3a", load: ["#b9a27a", "#6c7c5c"], pale: "#c8bca8" }, { coat: "#735647", blanket: "#3f6f5c", load: ["#94683c", "#b9a27a", "#b8a888"] }, { coat: "#a0754c", blanket: "#a8402c", load: ["#5f6f80", "#a88a5a"] }, { coat: "#dccab0", blanket: "#2f5f86", load: ["#b8a888"], pale: "#d8ccb8" }];
 
 const EYE0: V3 = [-8.5, 9.6, 17.5], YAW = through([[0, 11, 0], [5, 12], [10, 8.5], [15, 7], [20, 9, 0]]), UP = through([[0, -1.5, 0], [4, 1.8], [8, 1.0], [13, -2.2], [17, -0.5], [20, 2.2, 0]]);
 const camera = (t: number) => { const e = smooth(0, SECS, t), q = Math.max(0, t - 17.5) * 0.05, a = (YAW(t) + q * Math.sin(t * 23)) * rad, b = (UP(t) + q * Math.sin(t * 29 + 1)) * rad, at: V3 = [EYE0[0] + 3.6 * e, EYE0[1] + 0.2 * e, EYE0[2] - 1.6 * e]; return { at, look: [at[0] + 20 * Math.sin(a) * Math.cos(b), at[1] + 20 * Math.sin(b), at[2] - 20 * Math.cos(a) * Math.cos(b)] as V3 }; };
@@ -73,8 +83,10 @@ function flows(_: Cast): Live[] {
   for (let i = 0; i < 34; i++) { const x = lerp(-330, 420, (i + R()) / 34); let top = -1e9, tz = -1000; for (let z = -900; z > -1130; z -= 12) { const h = wall(x, z); if (h > top) (top = h), (tz = z); } plume.push({ at: [x, top + 6, tz], every: 0.9, size: 30 + 24 * R(), rise: 12, go: [60, 0], strength: 0.17 }); }
   for (let i = 0; i < 46; i++) { const s = lerp(4, 110, (i + R()) / 46), [x, z] = PATH.at(s); low.push({ at: [x + 2 * R(), y(x, z - 3.5) + 0.25, z - 3.6 - 1.4 * R()], every: 0.42, size: 1.5 + 1.2 * R(), rise: 0.35, go: [9, -2], strength: 0.17 }); }
   for (let i = 0; i < 130; i++) { const t = 4.6 + 15.2 * (i / 130), F = FRONT(t), s = Math.max(4, F - 30 - 150 * R() ** 1.4), w = (R() * 2 - 1) * 0.8, [x, z] = mid(s), px = x + w * wide(s), h = y(px, z); after.push({ at: [px, h + (14 + 34 * smooth(100, 700, s)) * (0.5 + 0.7 * R()), z], t, size: 26 + 44 * smooth(60, 700, s), rise: 16, go: [8, 26], strength: 0.36 }); }
+  for (let i = 0; i < 90; i++) { const t = 16.4 + 3.6 * (i / 90), F = FRONT(t), s = F - 10 - 150 * R(), [x, z] = mid(s), px = x + (R() * 2 - 1) * 230, h = y(px, z); after.push({ at: [px, h + 30 + 70 * R(), z], t, size: 26 + 22 * R(), rise: 20 + 10 * R(), go: [10, 50], strength: 0.4 }); }
+  for (let i = 0; i < 60; i++) { const t = 16.9 + 3.1 * (i / 60) ** 0.8, x = lerp(-44, 60, R()), z = -22 - 10 * R(); after.push({ at: [x, y(x, z) + 4 + 7 * R(), z], t, size: 7 + 6 * R(), rise: 5, go: [8, 13], strength: 0.2 }); }
   return [
-    billows({ list: POWDER, sun: SUN, fine: 14, foot: [-268, 260], colours: { light: "#fff0da", shade: "#c6d6f4", deep: "#6484cc" } }),
+    billows({ list: POWDER, sun: SUN, fine: 9, foot: [-268, 260], colours: { light: "#fff0da", shade: "#bccff4", deep: "#4f72c0" } }),
     ...yaks.map((o, i) => beasts({ clips: YAKS, make: yak(yakOf(YAK_LOOKS[i % 7]), o.size), tints: ["#ffffff"], sizes: [o.size], at: yakAt(o), front: 0.9, rear: -0.85, middle: 0.9, head: 0.9, wet: [2.5, 9], pull: 0.4, swing: 0.7 })),
     cloths(men.map((o, i) => { const m = manAt(o, 8); return { at: [m.x, y(m.x, m.z) + 1.44 * o.size, m.z] as V3, turn: m.turn, colour: COATS[i][0], long: 1.5, top: 0.5, hem: 1.2, seed: 0.2 + 0.23 * i }; }).slice(0, 0)),
     mist({ from: [...plume, ...after], dark: "#a9bede", bright: "#fffaf0", light: () => 0.85, life: 5.2, most: 900 }),
@@ -98,10 +110,11 @@ const scene: Stage = {
   bloom: 0.8,
   build(s) {
     // rock that stands out of the snow on our side: a frame for the picture, and something to lean on
-    const lighter = (d: MeshData, k: number): MeshData => ({ ...d, colors: Float32Array.from(d.colors, (v) => Math.min(1, v * k)) }), R = rng(8);
-    for (const [x, z, k, t] of [[-25.5, -7.8, 0.8, 20], [-28, -5.4, 0.7, 140], [27, -24.5, 1.2, 70], [31.5, -25.5, 1.0, 200], [7.6, 3.6, 0.42, 30]]) { const g = y(x, z); for (const q of [MODELS["painted-outcrop-shale"](Math.round(x + 90), { detail: 2 })].flat()) s.add(lighter(q, 1.1), { at: [x, g - 0.8 * k, z], scale: k, turn: t, lean: [6 * R(), -6 * R()], tint: "#a8a4ae", tag: "rocks" }); }
+    const R = rng(8), // (snow lies on whatever faces up; below, the rock is warm grey)
+      snowy = (d: MeshData, k: number, lie = 0.42): MeshData => { const n = normalsOf(d); return { ...d, colors: Float32Array.from(d.colors, (v, i) => { const q = Math.floor(i / 3) * 3, up = smooth(lie, lie + 0.16, n[q + 1] + 0.3 * (n01(d.positions[q] * 2.1, d.positions[q + 2] * 2.1, 31) - 0.5)); return lerp(Math.min(1, v * k), [0.93, 0.95, 0.98][i % 3], up); }) }; };
+    for (const [x, z, k, t] of [[-25.5, -7.8, 0.8, 20], [-28, -5.4, 0.7, 140], [27, -24.5, 1.2, 70], [31.5, -25.5, 1.0, 200], [7.6, 3.6, 0.42, 30]]) { const g = y(x, z); for (const q of [MODELS["painted-outcrop-shale"](Math.round(x + 90), { detail: 2 })].flat()) s.add(snowy(q, 1.7, 0.72), { at: [x, g - 0.8 * k, z], scale: k, turn: t, lean: [6 * R(), -6 * R()], tag: "rocks" }); }
     // the line of cairns that marks the way
-    for (const u of [12, 40, 68, 92]) { const [x, z] = PATH.at(u), [gx, gz] = PATH.go(u); let h = 0; for (let j = 0; j < 6; j++) { const r = 0.4 * (1 - j * 0.12); for (const q of [MODELS["painted-stone-shale"](u + j, { detail: 2 })].flat()) s.add(q, { at: [x + gz * 1.7, y(x + gz * 1.7, z - gx * 1.7) - 0.1 + h, z - gx * 1.7], scale: r * 1.25, turn: 70 * j, tag: "cairns" }); h += r * 0.62; } }
+    for (const u of [12, 40, 68, 92]) { const [x, z] = PATH.at(u), [gx, gz] = PATH.go(u); let h = 0; for (let j = 0; j < 6; j++) { const r = 0.4 * (1 - j * 0.12); for (const q of [MODELS["painted-stone-shale"](u + j, { detail: 2 })].flat()) s.add(snowy(q, 1.8, j === 5 ? 0.4 : 0.8), { at: [x + gz * 1.7, y(x + gz * 1.7, z - gx * 1.7) - 0.1 + h, z - gx * 1.7], scale: r * 1.25, turn: 70 * j, tag: "cairns" }); h += r * 0.62; } }
     void tone; void TAU; void GAIT;
   },
   flows,

@@ -61,6 +61,8 @@ export interface Stage {
   ground: { /** How much grass far off lightens where a gust lays it over (0; about 0.5). */ sheen?: number; y: (x: number, z: number) => number; colour: (x: number, z: number, y: number, slope: number) => V3 | string; far?: number; grain?: number;
     /** Where the land needs a finer mesh (cliffs far off): from, to, metres from the camera, and the step. */
     fine?: [number, number, number];
+    /** Made farther round on both sides than the camera sees at the start (radians), for one that turns. */
+    wide?: number;
     /** Rock in level beds wherever the ground is steep: their colours, and how thick each is (m). */
     beds?: { colours: string[]; thick: number; from?: number; /** How far off they still show (m). */ reach?: number; /** Rough rock: no even joints; beds that swell and pinch out, upright flutes, and dark streaks where water runs down. */ wild?: boolean } };
   /** `by`: where it is and how strong at `t` seconds (a fire flickers, a lantern is carried). */
@@ -361,7 +363,7 @@ function groundMaterial(grain: number, eye: V3, beds?: Stage["ground"]["beds"], 
 function groundMesh(s: Stage, w: number, h: number) {
   const { at, look, fov } = s.camera,
     yaw = Math.atan2(look[0] - at[0], look[2] - at[2]),
-    half = Math.min(Math.PI, Math.atan(Math.tan((fov * deg) / 2) * (w / h)) + 0.35),
+    half = Math.min(Math.PI, Math.atan(Math.tan((fov * deg) / 2) * (w / h)) + 0.35 + (s.ground.wide ?? 0)),
     far = s.ground.far ?? 900,
     cols = 760,
     r0 = 0.6,

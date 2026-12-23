@@ -87,7 +87,7 @@ function flows(s: Cast): Live[] {
   for (let i = 0; i < 90000 && tufts.length < 9000; i++) {
     const x = lerp(-30, 28, R()), z = lerp(-34, 13.6, R() ** 0.7), h = s.ground(x, z);
     if (h < -0.16 || n01(x / 3.5, z / 3.5, 14) < 0.36 || Math.hypot((x - ISLE[0]) / 1.5, z - ISLE[2]) < 1.9 || (z > ISLE[2] && Math.abs(x - ISLE[0]) < 5 && R() < 0.45) || (Math.hypot(x + 1.8, z - 12.6) < 2.6) || (h < 0.03 && R() < 0.72)) continue;
-    const c = tone(mix(colour(x, z, 1), hex("#d0c468"), 0.65 * R()), 1.25 + 0.6 * R());
+    const c = tone(mix(colour(x, z, 1), hex("#c2b878"), 0.45 * R()), 1.12 + 0.5 * R());
     tufts.push({ p: [x, h, z], slope: [0, 0], h: (h < 0.05 ? 0.6 + 0.4 * R() : 0.2 + 0.3 * n01(x / 3, z / 3, 16)) * (z > -9 && x < -3 ? 0.7 : 1), c: c.map((v) => v ** 2.2) as V3, plume: 0 });
   }
   const lain: { p: V3; c: V3 }[] = [], hues = ["#c8702c", "#dca040", "#efcc64", "#a84a26", "#8a9a44"].map(hex), hung: Shed[] = [];
