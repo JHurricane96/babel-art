@@ -62,6 +62,12 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
 - `water.breeze` (about 1) and `water.rings` (about 0.3): no water should be quite still.
 - `flock.ts`: `flock` (hundreds of birds along a way made with `along`) and `lifted` (leaves that go up as something passes). `film.wind` may change by the second.
 - `river.ts`: `spray`, `wakes`, `mist` from a list of `Hit`s (where and when the water was struck), and `fall`. `water.river` makes the water run.
+- `billows.ts`: cloud that boils, from hundreds of round heaps, each born somewhere, thrown some way, that swell, roll and fall to pieces: an avalanche's powder; with `pull` (gravity) white water. `gathered` takes out
+  those that would ever be seen alone. Many small ones near us (15 to 35 m for a cloud 100 m off), or each reads as a ball.
+- `sea.ts`: an open sea with foam, surge on rock and light through its tops; `height` and `crests` tell the scene where and when. `cloudsea.ts`: a sea of cloud from above, that pours over passes (`runs`).
+- `rig.ts`: large things on bones, on the card (`rigged`): the giant (`giant.ts`, with `walks`: where each foot falls, and when), a whale (`whale.ts`, `breach`), rays (`ray.ts`, `flight`). `gannet.ts`: white birds that wheel and dive.
+  `trout.ts`: a shoal that swims. `yak.ts`: shaggy beasts with loads.
+- `ground.wide`: land made farther round, for a camera that turns; without it a mountain can end in a straight edge.
 - `sun.gates`: sun only in the places given, slanting up from them, with shafts if `air.shafts`. `film.clock`: slow motion. `beds.wild`: rock without even joints.
 - `recipes/`: what each film needs of the land, for the simulator, and a count of the places.
 - `scenes/real.ts`: a day's real land from the generator, painted, with the storm scene's things placed by rule

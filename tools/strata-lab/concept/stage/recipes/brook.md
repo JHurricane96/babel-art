@@ -21,7 +21,8 @@ The fall is counted from the water's level: the land has slopes there, not a ste
 | Rabbits nibble, shuffle on, sit up to look; at an alarm all sit up, not at the same moment, and bolt in low bounds of 2 m at 7 m/s, leaning into their turns | grass near trees or shrubs, a way out of sight 8 to 12 m off | every grassy edge |
 | A squirrel along a fallen tree in runs of three or four bounds and dead stops, a leap to a trunk, a look, and up round it | a fallen tree by a trunk, or any trunk | every wood |
 | A hind and her fawn graze, look up in turn, and go off in leaps of 4 to 5 m, the fawn a little later | a slope with light behind it: they are seen dark against it | most woods |
-| Fish leap at the step: some go over, some hit the rock and fall back, turning | a stream that drops | while it is near |
+| A shoal goes round the pool side-on to us, swimming (`trout.ts`), seen through the water (`water.clear`); it scatters when the fox comes down | a pool 0.5 m deep or more, clear water, pale gravel | every pool |
+| Now and then one of them leaps the step (twice in the film, 14 s apart) | a stream that drops | a few times an hour |
 | A fox trots in, stops with a paw up, stalks low, leaps on a fish with both fore paws, misses, shakes its paw | a shallow edge of still water | once or twice a day |
 | A small blue bird down the stream | a stream | once a stream |
 
@@ -36,4 +37,4 @@ slowed down. The crowns cast no shadow, and the near ones have only the sprays l
 
 **Weak:** the squirrel is small on the trunk; the deer go out of the picture while the camera turns to the fox.
 
-**What it costs live** (NVIDIA L4): 99 frames a second at 1920x1080, 68 at 2560x1440, 36 on four screens.
+**What it costs live** (NVIDIA L4), measured on its first version, before the clear water and the shoal: 99 frames a second at 1920x1080, 68 at 2560x1440, 36 on four screens.
