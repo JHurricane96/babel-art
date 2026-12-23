@@ -769,8 +769,11 @@ try {
       if (drawn) timed(P.renderer, "render", "telling the card"), timed(P.style(), "draw", "brushes"), timed(L.dev(), "run", "develop");
       if (drawn) for (const [name, ks] of Object.entries({ "buffers sent": ["bufferData", "bufferSubData"], "pictures sent": ["texImage2D", "texSubImage2D"], "draws": ["drawElements", "drawElementsInstanced", "drawArraysInstanced"], "a shader": ["linkProgram", "getProgramParameter"] })) for (const k of ks) timed(gl, k, name);
       P.walk(true, pace);
+      for (const k in P.jobs) delete P.jobs[k];
       const n0 = done(), until = performance.now() + most * 1000;
+      let least = 1e9;
       for (let i = 0; done() < n0 + lays && performance.now() < until; i++) {
+        if (i % 30 === 0) least = Math.min(least, P.where().room);
         const n = P.notes.length; now = {};
         const t = performance.now(); P.step(1 / 30); const t1 = performance.now(); P.draw(1 / 30); const t2 = performance.now();
         if (drawn) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -783,12 +786,13 @@ try {
       const at = L.land.mesh.geometry.getAttribute("patchAt").array, n = L.land.tell.drawn; let sum = 0;
       for (let i = 0; i < n * 4; i++) sum = (sum * 31 + Math.round(at[i])) % 1000003;
       P.quiet(false);
-      return { all, along: P.where().along, anew: anew.sort((a, b) => a - b)[4], tell: { ...L.land.tell }, sum };
+      return { all, along: P.where().along, anew: anew.sort((a, b) => a - b)[4], tell: { ...L.land.tell }, sum, jobs: P.jobs, room: least };
     }, [pace, Number(opt("lays", 3)), Number(opt("s", 70)), args.includes("--drawn")]);
     const T = r.all.map((f) => f.ms).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1);
     console.log(`${T.length} frames, ${Math.round(r.along)} m, ${args.includes("--drawn") ? "" : "nothing drawn: "}the processor's half take ${q(0.5)} ms, 99 in 100 under ${q(0.99)}, the longest ${q(1)}`);
     console.log(`  the land's patches chosen anew: ${r.anew.toFixed(1)} ms (${r.tell.drawn} drawn, ${r.tell.hidden} hidden; which: ${r.sum})`);
     const line = (f) => console.log(`  ${f.ms.toFixed(1).padStart(6)} (step ${f.step.toFixed(1)}, draw ${f.draw.toFixed(1)}): ${Object.entries(f.now).filter((e) => e[1] > 0.3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ")}${f.what && ` [${f.what}]`}`);
+    console.log(`  asked of the workers (how many, and how long one took at most from being asked): ${Object.entries(r.jobs).map(([k, v]) => `${k} ${v.n}, ${(v.most / 1000).toFixed(1)} s`).join("; ")}; the fine land always reached ${Math.round(r.room)} m`);
     for (const [k, busy] of [["land is being made", true], ["none is", false]]) { const t = r.all.filter((f) => f.busy === busy).map((f) => f.ms).sort((a, b) => a - b), at = (x) => (t[Math.floor((t.length - 1) * x)] ?? 0).toFixed(1); console.log(`  while ${k}: ${t.length} frames, half ${at(0.5)} ms, 99 in 100 under ${at(0.99)}, the longest ${at(1)}`); }
     console.log("  the frames in which land came in or the origin moved:");
     r.all.filter((f) => f.what).slice(0, 14).forEach(line);
