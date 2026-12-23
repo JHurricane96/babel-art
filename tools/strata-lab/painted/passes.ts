@@ -115,7 +115,7 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
       },
       // (that one is done four times to a turn)
       change = (await cost("change")) / 4;
-    for (let i = 0; i < steps.length; on?.((++i / steps.length) * 0.8)) steps[i].ms = Math.max(0, (await cost(keys[i])) - change);
+    for (let i = 0; i < steps.length; i++) (steps[i].ms = Math.max(0, (await cost(keys[i])) - change)), on?.(((i + 1) / steps.length) * 0.8);
     const main = steps.findIndex((s) => s.name === "scene"),
       without: Record<string, number> = {};
     if (main >= 0) for (const [k, o] of Object.entries(groups)) without[k] = Math.max(0, (await cost(keys[main], o)) - change);

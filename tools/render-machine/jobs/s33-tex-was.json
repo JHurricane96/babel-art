@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "passes", "--sizes=3840x2160", "--tries=5", "--place=1", "--as=552db5356e301a6ce989f43605811af8a6ce1af4"], "minutes": 4, "env": {"VISTA_GL": "egl"}}
