@@ -336,8 +336,8 @@ function patch() {
 
 /** What the ground looks like where it is what: the rules, for the shader. */
 const K = Object.fromEntries(Object.entries(KIND)) as Record<keyof typeof KIND, number>;
-/** The colour of seed heads on grass of a colour. */
-export const HEADED = "vec3 headed(vec3 c) { return mix(vec3(0.5, 0.41, 0.29), c * 1.7, 0.45); }";
+/** The colour of seed heads on grass of a colour. (Green grass has pale brown ones. Golden or red grass keeps its own hue in them: else golden plains turned brown and poppies pink as one came near.) */
+export const HEADED = "vec3 headed(vec3 c) { return mix(mix(vec3(0.5, 0.41, 0.29), c * 1.7, 0.45), c * 1.06, smoothstep(0.08, 0.36, (c.r - c.g) / max(c.r, 0.001))); }";
 const GROUND = `
 uniform vec3 alpine, scree, snow, shore, wayC; uniform float floors;
 // g, l: the grass and the leaves of the biomes round about; woods: how thick the wood stands (0 to 1).

@@ -653,13 +653,15 @@ try {
     console.log(since());
   }
   if (what.includes("grass")) {
-    const r = await page.evaluate(async ([every, n, show]) => {
+    // (--at=4.3,17.7: at those places; else --n of them, --every metres from the last)
+    const r = await page.evaluate(async ([every, n, show, at]) => {
       const P = painted, G = P.parts.grass, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas");
       t.width = c.width; t.height = c.height;
       const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { P.settle(); for (let k = 0; k < 4; k++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, t.width, t.height).data; };
       P.walk(true, 6);
-      for (let i = 0; i < n; i++) {
-        const to = P.where().along + every;
+      for (let i = 0; i < (at.length || n); i++) {
+        if (at.length) { await P.stand(at[i] * 1000); P.walk(true, 6); }
+        const to = P.where().along + (at.length ? 40 : every);
         while (P.where().along < to) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
         P.draw(0);
         const now = G.at.value.clone(), o = { km: P.where().day / 1000, tufts: G.tufts }, way = P.parts.cam.getWorldDirection(now.clone()).setY(0).normalize();
@@ -689,8 +691,10 @@ try {
         out.push(o);
       }
       return out;
-    }, [Number(opt("every", 300)), Number(opt("n", 4)), !!opt("out", "")]);
+    }, [Number(opt("every", 300)), Number(opt("n", 4)), !!opt("out", ""), opt("at", "").split(",").filter(Boolean).map(Number)]);
     for (const [i, o] of r.entries()) {
+      // (fire land and sand passed for as long as nobody noticed that nothing grows there)
+      if (o.tone.every((v) => Math.abs(v) < 0.002)) { tell(false, `${o.km.toFixed(2)} km: no grass here, so this says nothing: choose another place`); continue; }
       for (const k of ["was", "now"]) if (o[k]) writeFileSync(`${opt("out")}-grass${i}-${k}.png`, Buffer.from(o[k].split(",")[1], "base64"));
       // (the grass the owner saw popping, 2026-12-22, had 1.3 to 14.6% and 31 to 98; under these limits it cannot be seen in two pictures side by side)
       tell(o.shows < 0.04 && o.worst < 22, `${o.km.toFixed(2)} km: a second's growing changes ${(100 * o.shows).toFixed(1)}% of the picture's patches (60 across) by more than 8 of 255, the worst by ${o.worst.toFixed(0)}, one in a hundred by ${o.tenth.toFixed(0)}; the meadow is ${o.tone.map((v) => `${v > 0 ? "+" : ""}${(100 * v).toFixed(0)}`).join(", ")}% lighter than its ground (near, further, far)`);

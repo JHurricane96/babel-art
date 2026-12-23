@@ -365,6 +365,7 @@ export class Wood {
     if (this.job) (this.job = undefined), (this.again = true);
     this.was.x -= dx;
     this.was.z -= dz;
+    for (const q of [this.made, this.from1, this.last1]) (q.x -= dx), (q.z -= dz);
     for (const k of this.kinds.values())
       for (const m of k.meshes)
         for (const l of m ? [m, m.cast] : []) {
@@ -594,6 +595,18 @@ export class Wood {
   };
   /** The choosing under way. */
   private job?: Generator<void>;
+  /** From where that was chosen which is drawn now, and that which is being chosen. */
+  private made = { x: 1e9, z: 0 };
+  private from1 = { x: 1e9, z: 0 };
+  /** Where we were when last asked; how far we may go before what is chosen no longer serves (m): further when we take long strides. */
+  private last1 = { x: 1e9, z: 0 };
+  private slack = 8;
+  /** Whether what is drawn was chosen from so far back that it must be chosen anew in this frame. At 30x trees were chosen nearly every frame, and never bushes in the same one: theirs grew old, and
+   * one that had come near by then was in neither list (`walk.mjs stays`). */
+  late(cam: { x: number; z: number }) {
+    const step = Math.hypot(cam.x - this.last1.x, cam.z - this.last1.z);
+    return Math.hypot(cam.x - this.made.x, cam.z - this.made.z) + (step < 60 ? step : 0) > this.slack - 1;
+  }
   /** To be chosen anew, wherever we are; a little at a time will do. */
   private again = false;
   /** Choose what is drawn for a camera (from the origin; `yaw` from north toward east). True if it had to choose anew. `most`: the time it may take of this
@@ -601,6 +614,10 @@ export class Wood {
   see(cam: { x: number; y: number; z: number; yaw: number }, half: number, horizon?: Horizon, most = Infinity) {
     const w = this.was;
     if (this.held) return false;
+    if (this.late(cam)) most = Infinity;
+    const step = Math.hypot(cam.x - this.last1.x, cam.z - this.last1.z);
+    if (step < 60) this.slack = Math.max(8, Math.min(24, 5 + 3.2 * step));
+    (this.last1.x = cam.x), (this.last1.z = cam.z);
     const gone = Math.hypot(cam.x - w.x, cam.z - w.z);
     // (what is chosen serves for 8 m. Or up: from higher we see over what hid them)
     if (!this.job && (this.again || gone > (most < Infinity ? 5.2 : 7) || Math.abs(cam.y - w.y) > RISE * 0.8 || Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) > 0.1)) {
@@ -608,11 +625,12 @@ export class Wood {
       if (gone > 60) most = Infinity;
       Object.assign(w, cam);
       this.again = false;
+      this.from1 = { x: cam.x, z: cam.z };
       this.job = this.choose({ ...cam }, half, horizon);
     } else if (!this.job) return false;
     else if (gone > 1.6) most = Infinity;
     const until = most < Infinity ? performance.now() + most : Infinity;
-    do if (this.job.next().done) return (this.job = undefined), true;
+    do if (this.job.next().done) return (this.job = undefined), (this.made = this.from1), true;
     while (until === Infinity || performance.now() < until);
     return true;
   }
@@ -659,7 +677,7 @@ export class Wood {
           j = told[q * TOLD + 4],
           size = this.low ? seenBy(told[q * TOLD]) : 1,
           k = this.kinds.get(told[q * TOLD + 8]);
-        if (!k || (this.low && e > reach[2] * j * size + 8)) continue;
+        if (!k || (this.low && e > reach[2] * j * size + this.slack)) continue;
         if (this.leaves && e < 100) near.push([e, q * 6]);
         // in view, or near enough to be when we have gone on a little?
         const f = ex * fx + ez * fz,
@@ -671,7 +689,7 @@ export class Wood {
         if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
-          if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && !(this.whole && lod) && e > reach[lod] * j * OVER[1] + 8)) continue;
+          if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - this.slack) || (lod < 2 && !(this.whole && lod) && e > reach[lod] * j * OVER[1] + this.slack)) continue;
           const m: Kind["meshes"][number] | undefined = k.meshes[lod];
           if (!m) continue;
           if (seen) m.next.push(q), drawn[lod]++;
@@ -783,7 +801,7 @@ export class Grass {
       void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per); vec3 t3 = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rgb; int k = id - tile * int(per) + int(t3.z) * int(per); vec2 t = t3.xy, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
         vec2 p = (t + vec2(rnd(c, 1.0), rnd(c, 2.0))) * ring.z; float e = 0.7, h = landH(p), sx = (landH(p + vec2(e, 0.0)) - landH(p - vec2(e, 0.0))) / (2.0 * e), sz = (landH(p + vec2(0.0, e)) - landH(p - vec2(0.0, e))) / (2.0 * e), grass, wet;
         vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = int(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).g * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
-        vec2 wp = p + world.xy; vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass); d = mix(d, headed(d), heads); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
+        vec2 wp = p + world.xy; vec4 oS, oH; float oL; ownAt(p, oS, oH, oL); /* (of the colour the ground has there: where that is pure, blades with straw and pale heads among them were seen to come up) */ vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass) * (1.0 - oH.y); d = mix(mix(d, headed(d), heads), col, oH.y); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
         // (kept short: grazed, hoed, trodden)
