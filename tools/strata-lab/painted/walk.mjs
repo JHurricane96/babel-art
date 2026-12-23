@@ -635,12 +635,32 @@ try {
       const P = painted, L = P.parts.land.tell, c = document.getElementById("view"), rest = () => new Promise((f) => setTimeout(f, 4)), out = [], t = document.createElement("canvas"), px = L.px;
       t.width = c.width; t.height = c.height;
       const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { for (let k = 0; k < 3; k++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, t.width, t.height).data; };
+      // (by arithmetic: how many of the patches drawn are further from the grids' own heights than they may be, in points as `aim` counts them?)
+      const astray = () => {
+        const G = P.parts.grids, cam = P.parts.cam, A = P.parts.land.mesh.geometry.getAttribute("patchAt").array, px = Math.min(t.height, 1080) / 2 / Math.tan((cam.fov * Math.PI) / 360), eye = [cam.position.x, -cam.position.z];
+        let over = 0, most = 0, asked = 0;
+        for (let i = 0; i < L.drawn; i++) {
+          const [x, z, s] = A.subarray(i * 4, i * 4 + 3), sp = s / (L.squares ?? 32), dist = Math.max(1, Math.hypot(Math.max(x - eye[0], 0, eye[0] - x - s), Math.max(z - eye[1], 0, eye[1] - z - s)));
+          for (const gi of [0, 1]) {
+            const { spec: q, heights: H } = G.now[gi], k = Math.round(sp / q.cell), c0 = Math.round((x + G.origin.x - q.x0) / q.cell), r0 = Math.round((z + G.origin.z - q.z0) / q.cell), m = Math.round(s / q.cell);
+            if (k < 2 || k > 8 || c0 < 0 || r0 < 0 || c0 + m > q.n || r0 + m > q.n) continue;
+            let e = 0; asked++; const across = (L.squares ?? 32) < 32; // (wade.ts, `cell`)
+            for (let r = r0; r < r0 + m; r += k) for (let c = c0; c < c0 + m; c += k) {
+              if (r + k >= q.n || c + k >= q.n || (r % 128) + k >= 128) continue; // (`coarser` leaves out a band's last rows, too)
+              const a = H[r * q.n + c], b = H[r * q.n + c + k], d = H[(r + k) * q.n + c], f = H[(r + k) * q.n + c + k], g2 = across ? Math.hypot(1, (b - a + f - d) / (2 * k * q.cell), (d - a + f - b) / (2 * k * q.cell)) : 1;
+              for (let y = 0; y < k; y++) for (let u = 0; u < k; u++) e = Math.max(e, (1 / g2) * Math.abs(H[(r + y) * q.n + c + u] - ((a * (k - u) + b * u) * (k - y) + (d * (k - u) + f * u) * y) / (k * k)));
+            }
+            const off = (e * px) / dist / L.px; if (off > 1.001) over++; if (off > most) most = off;
+          }
+        }
+        return { over, most, asked };
+      };
       P.walk(true, 6);
       P.wood().group.visible = P.low().group.visible = P.parts.grass.group.visible = false;
       for (let i = 0; i < n; i++) {
         const to = P.where().along + every;
         while (P.where().along < to) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
-        const a = shot().slice(), o = { km: P.where().day / 1000, drawn: L.drawn, wanted: L.wanted };
+        const a = shot().slice(), o = { km: P.where().day / 1000, drawn: L.drawn, wanted: L.wanted, ...astray() };
         // five times as exact, against what is drawn; and how many patches a wall of 1080 lines or more asks for
         L.px = px / 5; const b = shot(); o.exact = L.wanted; L.px = (px * t.height) / 1080; P.draw(0); o.wall = L.wanted; L.px = px;
         const B = Math.round(t.width / 60), d = [];
@@ -649,7 +669,7 @@ try {
       }
       return { out, room: 2600 };
     }, [Number(opt("every", 400)), Number(opt("n", 4))]);
-    for (const o of r.out) tell(o.wall <= r.room && o.shows < 0.01, `${o.km.toFixed(2)} km: ${o.drawn} patches of land drawn, a wall asks for ${o.wall} (room for ${r.room}); against land five times as exact (${o.exact}) ${(100 * o.shows).toFixed(1)}% of the picture differs by more than 8 of 255, the worst patch by ${o.worst.toFixed(0)}`);
+    for (const o of r.out) tell(o.wall <= r.room && o.shows < 0.01 && !o.over, `${o.km.toFixed(2)} km: ${o.drawn} patches of land drawn, a wall asks for ${o.wall} (room for ${r.room}); against land five times as exact (${o.exact}) ${(100 * o.shows).toFixed(1)}% of the picture differs by more than 8 of 255, the worst patch by ${o.worst.toFixed(0)}; by arithmetic ${o.over} of ${o.asked} are further out than they may be, the worst ${o.most.toFixed(2)} times as far`);
     console.log(since());
   }
   if (what.includes("grass")) {
@@ -953,9 +973,13 @@ try {
           for (let k = 0; k < 2; k++) { for (const k in by) delete by[k]; for (const k in shade) delete shade[k]; P.draw(1 / 30); }
           R.renderBufferDirect = direct;
           // (the land by how far wrong its shape may be, in points: `aim`'s own rule)
-          const landAt = {}, was = L.land.tell.px; for (const px of [1.3, 2, 3, 4]) { L.land.tell.px = px; P.draw(0); landAt[px] = L.land.tell.drawn; } L.land.tell.px = was;
+          const landAt = {}, was = L.land.tell.px; for (const px of [1.3, 2, 3, 4]) { L.land.tell.px = px; P.draw(0); landAt[px] = L.land.tell.drawn; }
+          // (and how long the processor takes to choose them, the best of twelve)
+          const aim = L.land.aim; let took = 1e9; L.land.aim = (...a) => { const t = performance.now(), v = aim(...a); took = Math.min(took, performance.now() - t); return v; };
+          P.quiet(true); for (let k = 0; k < 12; k++) { let best = took; took = 1e9; L.land.tell.px = was + k * 1e-6; P.draw(0); took = Math.min(k < 3 ? 1e9 : best, took); } P.quiet(false);
+          L.land.aim = aim; L.land.tell.px = was;
           const n = {}; for (const [w, t] of [[P.wood(), "trees"], [P.low(), "low"]]) for (const k of w.kinds.values()) k.meshes.forEach((m, lod) => { if (m?.list.length) { const c = (n[`${t} ${["near", "middle", "far", "tiny"][lod]}`] ??= { n: 0, most: 0, least: 1e9 }); c.n += m.list.length; const q = (m.g.index?.count ?? 0) / 3; c.most = Math.max(c.most, q); c.least = Math.min(c.least, q); } });
-          out.push({ km, where: document.getElementById("place").textContent, day: P.where().day, turned: P.lean.now, by, shade, n, fine: f1, pics: P.low().cards && [P.wood(), P.low()].map((w) => `${[...w.kinds.values()].filter((k) => k.meshes[2]?.list.length).length} (${w.cards.pics.full.join(" of ")})`), reach: [P.wood().reach, P.low().reach], landAt });
+          out.push({ km, where: document.getElementById("place").textContent, day: P.where().day, turned: P.lean.now, by, shade, n, fine: f1, took, each: (L.land.mesh.geometry.index.count / 3000).toFixed(1), pics: P.low().cards && [P.wood(), P.low()].map((w) => `${[...w.kinds.values()].filter((k) => k.meshes[2]?.list.length).length} (${w.cards.pics.full.join(" of ")})`), reach: [P.wood().reach, P.low().reach], landAt });
         }
         return out;
       }, [opt("at", ""), Number(opt("walk", 0)), opt("weather", "")]);
@@ -964,7 +988,7 @@ try {
       console.log(`${(o.day / 1000).toFixed(2)} km, ${o.where}, the head turned by ${Math.round((o.turned * 180) / Math.PI)} degrees: ${k(all)} thousand in the scene, ${k(sum(o.shade))} into the shadows; trees change at ${o.reach[0].map((v) => Math.round(v)).join(", ")} m, low things at ${o.reach[1].map((v) => Math.round(v)).join(", ")}`);
       for (const n in o.shade) o.by[n] ??= 0;
       for (const [n, v] of Object.entries(o.by).sort((a, b) => b[1] - a[1])) if (v > 500 || o.shade[n] > 500) console.log(`    ${k(v).padStart(5)}  ${n}${o.n[n] ? `: ${o.n[n].n} of them, ${o.n[n].least} to ${o.n[n].most} each` : ""}${o.shade[n] ? ` (shadows ${k(o.shade[n])})` : ""}`);
-      console.log(`    the land's patches (2.3 thousand each) if its shape may be wrong by so many points: ${Object.entries(o.landAt).map(([p, n]) => `${p}: ${n}`).join(", ")}`);
+      console.log(`    the land's patches (${o.each} thousand each) if its shape may be wrong by so many points: ${Object.entries(o.landAt).map(([p, n]) => `${p}: ${n}`).join(", ")}; ${o.took.toFixed(2)} ms to choose them`);
       if (o.pics) console.log(`    kinds far off (and of how many there are pictures, of so many as there is room for): trees ${o.pics[0]}, low things ${o.pics[1]}`);
       if (budget) tell(all - (o.by.grass ?? 0) <= budget && sum(o.shade) <= budget, `${o.km} km: ${k(all - (o.by.grass ?? 0))} thousand triangles in the scene besides grass, ${k(budget)} allowed; ${k(sum(o.shade))} into the shadows, as many allowed`);
     }
