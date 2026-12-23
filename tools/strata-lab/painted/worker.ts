@@ -7,6 +7,7 @@ import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
 import { landFromWorld, setLand } from "../vista/land";
 import { spot, spots } from "./survey";
 import { lowIn } from "./low";
+import { posesOf } from "./poses";
 import { grown } from "./trees";
 import { WADE, coarser } from "./wade";
 
@@ -64,6 +65,9 @@ function work(job: any) {
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from(lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, (x, z, r) => clear(way, x, z, r)));
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
+  } else if (job.type === "beast") {
+    const b = posesOf(job.kind, job.detail);
+    post({ beast: b }, [b.p.buffer, b.f.buffer, b.pos.buffer, b.col.buffer, b.flow.buffer, b.idx.buffer]);
   } else if (job.type === "tree") {
     const m = grown(job.kind, job.seed, job.lod);
     post({ tree: m }, [m.pos.buffer, m.nor.buffer, m.col.buffer, m.more.buffer, m.idx.buffer, ...(m.to ? [m.to.buffer, m.toNor!.buffer, m.toCol!.buffer] : [])]);

@@ -86,7 +86,9 @@ export const APART = 0.06;
  * trailing side. So a flank draws out in streaks, a leg bends into the arc it is swinging through, and the whole is longer
  * and leaner. Most when it is stretched out in its stride, least as it gathers; less in slow motion.
  * The scene writes \`body(t, v, m)\`: point and normal in its own frame, \`t\` steps of APART ago. */
-export const PULLED = (o: { front: number; back: number; mid: number; /** Where its head begins: that keeps its shape. */ head: number; far: string; /** From what speed on it leaves a trail, and at what speed a full one (m/s; without it, always a full one). */ wet?: [number, number] }) => `
+const num = (v: number | string, k = 1) => (typeof v === "number" ? (v * k).toFixed(2) : k === 1 ? v : `${v} * ${k}`);
+/** (`front`, `back`, `mid`, `head` in metres, or the names of uniforms that hold them.) */
+export const PULLED = (o: { front: number | string; back: number | string; mid: number | string; /** Where its head begins: that keeps its shape. */ head: number | string; /** From what speed on it is pulled at all, and at what speed fully (m/s; without it, always fully). */ slow?: [number, number]; far: string; /** From what speed on it leaves a trail, and at what speed a full one (m/s; without it, always a full one). */ wet?: [number, number] }) => `
   vec4 along3(float t){ return s0 * (0.5 * (1.0 - t) * (2.0 - t)) + s1 * (t * (2.0 - t)) + s2 * (0.5 * t * (t - 1.0)); }
   void stand(float t, float size, out vec3 p, out vec3 n){ vec3 v, m; body(t, v, m); vec4 q = normalize(mix(q0, q2, 0.5 * t)); p = along3(t).xyz + turned(q, v * size); n = turned(q, m); }
   void pulled(bool was, float size, vec3 rest, float who, vec2 hair, out vec3 p, out vec3 n){
@@ -96,16 +98,16 @@ export const PULLED = (o: { front: number; back: number; mid: number; /** Where 
       float face = dot(normalize(n), d), trail = smoothstep(-0.1, -0.9, face), lead = smoothstep(0.5, 1.0, face),
         // streaks: the marks of the brush it is pulled by, some long, most short
         s = 0.6 * vn3(vec3(rest.x * 0.7, rest.y * 9.0, rest.z * 9.0 + who * 40.0)) + 0.4 * vn3(vec3(rest.x * 1.2 + 7.0, rest.y * 23.0, rest.z * 23.0 + who * 40.0)), streak = smoothstep(0.34, 0.74, s),
-        long1 = smoothstep(${o.front.toFixed(2)}, ${o.back.toFixed(2)}, rest.x), limb = smoothstep(${(o.mid * 0.78).toFixed(2)}, ${(o.mid * 0.5).toFixed(2)}, rest.y), low = clamp(1.0 - rest.y / ${(o.mid * 0.78).toFixed(2)}, 0.0, 1.0), head = smoothstep(${(o.head - 0.06).toFixed(2)}, ${(o.head + 0.08).toFixed(2)}, rest.x);
+        long1 = smoothstep(${num(o.front)}, ${num(o.back)}, rest.x), limb = smoothstep(${num(o.mid, 0.78)}, ${num(o.mid, 0.5)}, rest.y), low = clamp(1.0 - rest.y / (${num(o.mid, 0.78)}), 0.0, 1.0), head = smoothstep(${typeof o.head === "number" ? (o.head - 0.06).toFixed(2) : `${o.head} - 0.06`}, ${typeof o.head === "number" ? (o.head + 0.08).toFixed(2) : `${o.head} + 0.08`}, rest.x);
       // (a leg trails behind its own top, as a whole, and only a little of it is drawn out; a head keeps its shape; hair goes by its length, and thin hard things, whose hair.y is under 0, whip back as one)
       float k = 0.34 * long1 + 0.5 * low + trail * (0.1 + 0.9 * streak * streak) * mix(1.0, 0.42, limb) * (1.0 - 0.85 * head) - 0.1 * lead * (1.0 - limb) * (1.0 - head);
       if (hair.x > 0.0) k = 0.34 * long1 + 0.6 * hair.x * (0.35 + 1.2 * s); if (hair.y < 0.0) k = -0.55 * hair.y * hair.y;
       // (hair and tails keep most of themselves, or they are gone; in slow motion there is less of all of it)
       wetK = smoothstep(0.12, 0.62, k) * (hair.x > 0.0 ? 0.62 : 1.0) * sqrt(clamp(pace, 0.0, 1.0))${o.wet ? ` * clamp((length(along3(0.0).xyz - along3(2.0).xyz) / ${(2 * 0.06).toFixed(2)} - ${o.wet[0].toFixed(2)}) / ${(o.wet[1] - o.wet[0]).toFixed(2)}, 0.0, 1.0)` : ""};
-      float L = deform * 0.075 * sqrt(clamp(pace, 0.0, 1.0)) * (${o.far}) / ${APART.toFixed(3)};
+      float L = deform * 0.075 * sqrt(clamp(pace, 0.0, 1.0)) * (${o.far}) / ${APART.toFixed(3)}${o.slow ? ` * clamp((length(along3(0.0).xyz - along3(2.0).xyz) / ${(2 * APART).toFixed(2)} - ${o.slow[0].toFixed(2)}) / ${(o.slow[1] - o.slow[0]).toFixed(2)}, 0.0, 1.0)` : ""};
       vec3 there; stand(t + clamp(k * L, -0.4, 2.6), size, there, m); p = there;
       // what it gains in length it loses in depth
-      float lean = clamp(0.055 * deform * went / 0.25, 0.0, 0.16) * (1.0 - limb); vec4 c = along3(t); p.y = mix(p.y, c.y + ${o.mid.toFixed(2)} * size, lean);
+      float lean = clamp(0.055 * deform * went / 0.25, 0.0, 0.16) * (1.0 - limb); vec4 c = along3(t); p.y = mix(p.y, c.y + ${num(o.mid)} * size, lean);
     } }`;
 
 /** Where one of a herd is at a moment: its feet, the way it goes, the ground's slope there, and its stride (any number; a whole one is a stride). */

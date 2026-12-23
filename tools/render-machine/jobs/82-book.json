@@ -1,1 +1,0 @@
-{"run": ["tools/strata-lab/painted/walk.mjs", "book", "--seed=20270115", "--n=24", "--w=480", "--h=270", "--out=out/book-20270115.jpg"], "minutes": 8, "env": {"VISTA_GL": "egl"}}
