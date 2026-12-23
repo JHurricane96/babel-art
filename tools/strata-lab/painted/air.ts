@@ -2,7 +2,7 @@
 // hills and woods throw a long way, and the last step before the brushes (shade in hollows, air by distance, glow, colour).
 // After the stage's (../concept/stage/stage.ts), made to run live on land without an edge.
 import * as THREE from "three";
-import { STORM_APART, StormSky, type Storm } from "../concept/stage/storm";
+import { STORM, StormSky, type Storm } from "../concept/stage/storm";
 import { AIR, GUST, VN3, rough } from "../concept/stage/wind";
 import { LAND, READ } from "./ground";
 
@@ -29,7 +29,7 @@ export interface Weather {
 /** What the sky's shader needs, and the water's (`skyAt`: the sky without its small clouds). */
 export const SKY = {
   top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, cloudC: { value: new THREE.Color() }, cloudS: { value: new THREE.Color() }, clouds: { value: 0 }, sd: { value: new THREE.Vector3(0, 1, 0) }, sc: { value: new THREE.Color() },
-  storm: { value: null as THREE.Texture | null }, lightning: { value: null as THREE.Texture | null }, struck: { value: 0 }, stormView: { value: new THREE.Vector4(0, 0, 1, 1) }, stormy1: { value: 0 },
+  storm: { value: null as THREE.Texture | null }, stormView: { value: new THREE.Vector4(0, 0, 1, 1) }, stormy1: { value: 0 },
 };
 /** The storm is a picture of one side of the sky. The stage never looks past its edges; a walk does, so here it thins out well before them. */
 const thin = (s: string) => {
@@ -37,7 +37,7 @@ const thin = (s: string) => {
   if (!s.includes(edge)) throw new Error("the storm's edges are drawn another way now");
   return s.replace(edge, "smoothstep(0.01, 0.2, u.x) * smoothstep(0.99, 0.8, u.x)");
 };
-export const SKYAT = `uniform vec3 top, low, cloudC, cloudS, sd, sc; uniform float clouds, stormy1; ${thin(STORM_APART)}
+export const SKYAT = `uniform vec3 top, low, cloudC, cloudS, sd, sc; uniform float clouds, stormy1; ${thin(STORM)}
 vec3 skyAt(vec3 r) { float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0); vec3 c = mix(low, top, pow(smoothstep(0.0, 0.75, y), 0.7)) + sc * 0.03 * pow(mu, 6.0); return stormy1 > 0.0 ? mix(c, stormy(r, c), stormy1) : c; }`;
 export function skyMesh() {
   const m = new THREE.Mesh(
@@ -73,7 +73,7 @@ float hills1(vec2 u) { return mix(texture2D(was1, u).r, texture2D(s1, u).r, turn
 float hills0(vec2 u) { return mix(texture2D(was0, u).r, texture2D(s0, u).r, turned.x); }
 float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
   if (woodOn > 0.5) { vec4 q = woodM * vec4(w, 1.0); vec3 u = q.xyz; float far = smoothstep(nearAt.w * 0.8, nearAt.w, max(abs(w.x - nearAt.x), abs(w.z - nearAt.z)));
-    if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / float(textureSize(woodT, 0).x)).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
+    if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / 2048.0).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
@@ -131,16 +131,13 @@ export class Light {
   private march: Pass;
   /** The land the march reads: the laying drawn, or the one to come. */
   private over = Object.fromEntries(Object.entries(LAND).map(([k, u]) => [k, { value: u.value }])) as unknown as typeof LAND;
-  /** Those of the far woods: the one in use, and the one being drawn. */
-  private woods: THREE.WebGLRenderTarget[] = [];
+  private wood = new THREE.WebGLRenderTarget(2048, 2048, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 6000);
   /** What throws those shadows: a scene of its own, drawn from the sun; and where they were last drawn for. */
   casters = new THREE.Scene();
   private woodAt = { m: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3() };
   /** Other trees stand there now: draw them anew. */
   stale = true;
-  /** A picture of the far woods' shadows under way: a few kinds of tree a frame. */
-  private job?: { some: Generator<THREE.Mesh[]>; m: THREE.Matrix4 };
   constructor(
     private r: THREE.WebGLRenderer,
     /** Half the width (m) of the square with sharp shadows. */
@@ -163,7 +160,7 @@ export class Light {
     LIT.s1.value = this.shade[1].texture;
     LIT.was0.value = this.was[0].texture;
     LIT.was1.value = this.was[1].texture;
-    this.fineAs(fine);
+    LIT.woodT.value = this.wood.texture;
     this.march = new Pass(
       `varying vec2 vUv; uniform vec3 sunD; uniform vec4 over; ${READ.replace("precision highp sampler2D;", "")}
       void main(){ vec2 p = over.xy + vUv * over.z * over.w, s = normalize(vec2(sunD.x, -sunD.z)); float h = landH(p) + 0.6, up = sunD.y / length(sunD.xz), most = -9.0, t = over.z * 2.0;
@@ -183,10 +180,8 @@ export class Light {
     if (!storm) return;
     const { off, ...s } = storm,
       a = az / deg;
-    const bolt = ((a + 6) * Math.PI) / 180;
-    this.storm = new StormSky({ ...s, az: a + off, apart: [Math.sin(bolt) * 7.4, 1.6, -Math.cos(bolt) * 7.4], lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir, (c) => C(c));
+    this.storm = new StormSky({ ...s, az: a + off, lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir, (c) => C(c));
     SKY.storm.value = this.storm.uniforms.storm.value;
-    SKY.lightning.value = this.storm.uniforms.lightning.value;
     SKY.stormView.value.copy(this.storm.uniforms.stormView.value);
   }
   /** The light of a moment: how it looks, where the sun stands (degrees from north, and its height), how much of the storm is there. */
@@ -224,8 +219,6 @@ export class Light {
     LIT.gap.value.y -= by.z;
     LIT.woodM.value.multiply(new THREE.Matrix4().makeTranslation(by.x, by.y, by.z));
     this.woodAt.m.sub(by);
-    // (what was being drawn was drawn from the old origin)
-    if (this.job) this.stale = true;
   }
   /** Work out what the hills shade: when the light or the land has changed. */
   hills() {
@@ -258,25 +251,8 @@ export class Light {
     const t = LIT.turned.value;
     t.set(Math.min(1, t.x + by), Math.min(1, t.y + by));
   }
-  /** How many points across: the sharp shadows (`n`), and with them the far woods'. */
-  fineAs(n: number) {
-    const s = this.sun.shadow,
-      w = n > 2500 ? 2048 : n > 1700 ? 1536 : 1024;
-    if (s.mapSize.x !== n || !this.woods.length) {
-      this.fine = n;
-      s.mapSize.set(n, n);
-      s.map?.dispose();
-      s.map = null;
-    }
-    if (this.woods[0]?.width === w) return;
-    for (const t of this.woods) t.dispose();
-    this.woods = [0, 1].map(() => new THREE.WebGLRenderTarget(w, w, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
-    LIT.woodT.value = this.woods[0].texture;
-    this.stale = true;
-  }
-  /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's; `gather`: the trees that throw those, some at a
-   * time; `slow`: to be drawn so too, over some frames, while the ones before serve. */
-  follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean, gather?: () => Generator<THREE.Mesh[]>, slow = false) {
+  /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's. */
+  follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean, gather?: () => void) {
     const n = this.near,
       step = (2 * n) / this.fine,
       c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, eye.y - 3, eye.z + fwd.z * n * 0.72);
@@ -296,52 +272,33 @@ export class Light {
     // the next one falls on the same places.)
     const R = 620,
       m = new THREE.Vector3(eye.x + fwd.x * R * 0.85, eye.y, eye.z + fwd.z * R * 0.85),
-      k = this.woodCam,
-      back = this.woods[1];
-    if (this.stale) this.job = undefined;
-    if (!this.job) {
-      if (!this.stale && m.distanceTo(this.woodAt.m) < 45 && this.dir.angleTo(this.woodAt.dir) < 0.004) return;
-      this.stale = false;
-      this.woodAt.m.copy(m);
-      this.woodAt.dir.copy(this.dir);
-      const big = (2 * R) / back.width,
-        snap2 = (v: THREE.Vector3, a: THREE.Vector3) => v.addScaledVector(a, Math.round(v.dot(a) / big) * big - v.dot(a));
-      snap2(m, right);
-      snap2(m, up);
-      k.left = k.bottom = -R;
-      k.right = k.top = R;
-      k.position.copy(m).addScaledVector(this.dir, 3000);
-      k.up.set(0, 1, 0);
-      k.lookAt(m);
-      k.updateProjectionMatrix();
-      k.updateMatrixWorld();
-      this.job = { some: gather!(), m: new THREE.Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse) };
-      const was = this.r.getClearColor(new THREE.Color()),
-        al = this.r.getClearAlpha();
-      this.r.setRenderTarget(back);
-      this.r.setClearColor(0xffffff, 1);
-      this.r.clear();
-      this.r.setClearColor(was, al);
-    }
-    const dirty = this.r.shadowMap.needsUpdate,
-      auto = this.r.autoClear;
+      k = this.woodCam;
+    if (!this.stale && m.distanceTo(this.woodAt.m) < 45 && this.dir.angleTo(this.woodAt.dir) < 0.004) return;
+    this.stale = false;
+    this.woodAt.m.copy(m);
+    this.woodAt.dir.copy(this.dir);
+    gather?.();
+    const big = (2 * R) / 2048,
+      snap2 = (v: THREE.Vector3, a: THREE.Vector3) => v.addScaledVector(a, Math.round(v.dot(a) / big) * big - v.dot(a));
+    snap2(m, right);
+    snap2(m, up);
+    k.left = k.bottom = -R;
+    k.right = k.top = R;
+    k.position.copy(m).addScaledVector(this.dir, 3000);
+    k.up.set(0, 1, 0);
+    k.lookAt(m);
+    k.updateProjectionMatrix();
+    k.updateMatrixWorld();
+    LIT.woodM.value.makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
+    const was = this.r.getClearColor(new THREE.Color()),
+      al = this.r.getClearAlpha(),
+      dirty = this.r.shadowMap.needsUpdate;
     this.r.shadowMap.needsUpdate = false;
-    this.r.autoClear = false;
-    this.r.setRenderTarget(back);
-    do {
-      const { done, value } = this.job.some.next();
-      if (done) {
-        LIT.woodM.value.copy(this.job.m);
-        LIT.woodT.value = back.texture;
-        this.woods.reverse();
-        this.job = undefined;
-        break;
-      }
-      if (!value.length) continue;
-      for (const c of this.casters.children) c.visible = value.includes(c as THREE.Mesh);
-      this.r.render(this.casters, k);
-    } while (!slow);
-    this.r.autoClear = auto;
+    this.r.setRenderTarget(this.wood);
+    this.r.setClearColor(0xffffff, 1);
+    this.r.clear();
+    this.r.render(this.casters, k);
+    this.r.setClearColor(was, al);
     this.r.shadowMap.needsUpdate = dirty;
     this.r.setRenderTarget(null);
   }
