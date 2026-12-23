@@ -1,0 +1,1 @@
+{"run": ["tools/strata-lab/painted/walk.mjs", "book", "--seed=20261224", "--w=1600", "--h=900", "--cols=1", "--at=9", "--out=out/big-river.jpg"], "minutes": 4, "env": {"VISTA_GL": "egl"}}

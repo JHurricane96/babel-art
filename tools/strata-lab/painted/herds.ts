@@ -95,6 +95,20 @@ class Wayfarer implements Company {
     [this.home.x, this.home.z] = this.at(this.s);
   }
 }
+/** People who stand and look out over the land; now and then one looks up. */
+class Watcher implements Company {
+  animals: Company["animals"];
+  constructor(public home: { x: number; z: number }, face: number, size: number, who: number) {
+    const dx = Math.sin(face),
+      dz = Math.cos(face);
+    this.animals = [{ size, end: home, at: (t) => {
+      const k = Math.sin(t * 0.13 + who * 40) + 0.6 * Math.sin(t * 0.071 + who * 90),
+        up = Math.min(1, Math.max(0, (k - 0.35) * 2.2));
+      return { x: home.x, z: home.z, dx, dz, v: 0, clip: 2, u: t / 9 + who, to: up > 0 ? [3, 1, up * up * (3 - 2 * up)] : undefined };
+    } }];
+  }
+  live() {}
+}
 interface Stand {
   /** Which place along the way it belongs to (-1: before us as we came). */
   site: number;
@@ -284,6 +298,44 @@ export class Herds {
           if (v > most) (most = v), (best = [x, z]);
         }
         if (g && best) this.put(g, best[0], best[1], w.along, -1, now, false, Math.floor(w.x) % 9001);
+      }
+    }
+    if (!this.done.has(-2)) {
+      // and as often as not a party on the ground before us, looking out
+      const n = 3 + (hash2(Math.floor(w.x), 9, 73) < 0.5 ? 1 : 0),
+        first = Math.floor(6 * hash2(Math.floor(w.x), 8, 73)),
+        who = Array.from({ length: n }, (_, i) => PEOPLE[(first + i) % PEOPLE.length]);
+      if (hash2(Math.floor(w.x), Math.floor(w.z), 73) > 0.62) this.done.add(-2);
+      else if (who.map((k) => this.want(k)).every(Boolean)) {
+        this.done.add(-2);
+        const here = this.g.height(w.x, w.z);
+        let best: [number, number, number] | undefined,
+          most = 0.2;
+        for (let i = 0; i < 70; i++) {
+          const side = hash2(i, 3, 73) < 0.5 ? -1 : 1,
+            a = w.yaw + side * w.half * (0.35 + 0.4 * hash2(i, 5, 73)),
+            d = 12 + 15 * hash2(i, 6, 73),
+            x = w.x + Math.sin(a) * d,
+            z = w.z + Math.cos(a) * d,
+            // (on ground that stands up from what lies behind it, so that they are seen against the view)
+            up = this.g.height(x, z),
+            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
+          if (v > most) (most = v), (best = [x, z, side]);
+        }
+        if (best)
+          who.forEach((kind, i) => {
+            const band = this.free1();
+            if (!band) return;
+            band.take(this.want(kind)!);
+            const q = (k: number) => hash2(first * 7 + i, k, 751),
+              // (two and two, loosely, across the way they look)
+              u = (i - (n - 1) / 2) * 1.35 + 0.5 * (q(1) - 0.5),
+              v = 1.1 * (q(2) - 0.5),
+              c = Math.cos(w.yaw),
+              s = Math.sin(w.yaw),
+              home = { x: best![0] + c * u + s * v, z: best![1] - s * u + c * v };
+            this.all.push({ site: -2, s: w.along, herd: new Watcher(home, w.yaw + 0.5 * (q(3) - 0.5) - 0.12 * best![2], large(kind) * (0.93 + 0.14 * q(4)), q(5)), band, kind, who: [q(6)], since: now, next: Infinity, soft: false });
+          });
       }
     }
     if (w.long > 60) {
