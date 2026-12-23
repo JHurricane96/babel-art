@@ -106,9 +106,9 @@ const scene = new THREE.Scene(),
   cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.3, 90000),
   light = new Light(renderer),
   grids = new Grids(renderer),
-  land = terrain(lit, SKY, SKYAT),
   /** A phone or a tablet: plainer things far off, and drawn smaller to begin with. */
   lite = Q.has("lite") || (matchMedia("(pointer: coarse)").matches && !Q.has("hold")),
+  land = terrain(lit, SKY, SKYAT, Number(Q.get("squares")) || (lite ? 16 : 32)),
   /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
   patient = !Q.has("hold") || Q.has("patient"),
   grass = new Grass(),
@@ -389,7 +389,7 @@ const spec = (gi: number, x: number, z: number): GridSpec => {
   },
   /** A grid in bands, each a worker's job. `way`: where the walk will pass (no trees on it). */
   bands = (gi: number, s: GridSpec, way: [number, number][], got: (b: any, r0: number, r1: number) => unknown) =>
-    Promise.all(Array.from({ length: Math.ceil(s.n / 128) }, (_, k) => ask({ type: "band", gi, r0: k * 128, r1: Math.min(s.n, k * 128 + 128), spec: s, way }).then((d) => got(d.band, k * 128, Math.min(s.n, k * 128 + 128))))),
+    Promise.all(Array.from({ length: Math.ceil(s.n / 128) }, (_, k) => ask({ type: "band", gi, r0: k * 128, r1: Math.min(s.n, k * 128 + 128), spec: s, way, across: lite }).then((d) => got(d.band, k * 128, Math.min(s.n, k * 128 + 128))))),
   joined = (a: Float32Array[]) => {
     const T = new Float32Array(a.reduce((n, t) => n + t.length, 0));
     a.reduce((o, t) => (T.set(t, o), o + t.length), 0);

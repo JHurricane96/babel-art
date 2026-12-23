@@ -61,7 +61,7 @@ A drag turns it from there; 5 s after the last one it goes back.
 coloured as the meadow on it is, so that where the blades begin does not show. `walk.mjs grass` says how far apart the two are (within 6%).
 
 **The land's shape** is drawn as coarsely as it can be without being out by more than 1.3 pixels (`Grids.off`; the workers work out how wrong
-each square would be). By distance alone a wall wanted 2,500 patches, and far mountains fell off the end of the list.
+each square would be; `walk.mjs land` works it out again from the heights for every patch drawn). By distance alone a wall wanted 2,500 patches, and far mountains fell off the end of the list.
 
 **What is not drawn** (a phone stuttered on 8.3M triangles a frame; it is now 3.7M there, for the same picture): squares of land, trees and low things
 behind us or behind a hill (`horizon.ts`, asked again after 7 m on foot or 2 m up); tufts that would not be up yet at their distance; and into the sun's
@@ -120,8 +120,8 @@ at each flash held everything up. In software at that size a frame now takes 764
 **A phone shows the same painting** (the owner's rule, 2026-12-23: what one sees on a phone must stand for the artwork). `lite` may leave out only what cannot be seen at a phone's size, so hold it
 against the wall's way at one size: `walk.mjs same --w=288 --h=324 --still --at=2,33.6 --out=PATH` once, then the same with `--lite --against=PATH`. An Adreno 640 drew 2.6M triangles a frame, for 93,000 points: a chip lights at least four
 points for each triangle that touches one, and a far tree had 230 for a few points of height. So with `lite` far trees and low things are pictures (`cards.ts`; `&without=cards` to compare), taken from 16 and 8 sides, with their depths, so that a crown
-lies in its own shadow; low things throw sharp shadows as far as 60 m, by their middle versions; and the land's shape may be out by 2 points of the picture, where a wall has 1.3 (`&px=`). Besides the grass, the scene has 0.3 to 0.8M triangles where
-it had 0.8 to 1.2M, the shadows 0.1 to 0.7M where they had 0.3 to 1.0M (four places of 2026-12-23). `walk.mjs triangles --lite --w=288 --h=324 --walk=4` counts them by what they are, and fails over 800,000 in the scene besides the grass, or in the shadows.
+lies in its own shadow; low things throw sharp shadows as far as 60 m, by their middle versions; and the land's shape may be out by 2 points of the picture, where a wall has 1.3 (`&px=`), in patches of 16 squares a side and not 32 (`&squares=`): one rough place then makes less of the land round it fine. And it is out by so much across itself, as one sees it, not straight up (`coarser` in `wade.ts`): a cliff that is 4 m too high is 1 m from its place. Besides the grass, the scene has 0.2 to 0.5M triangles at the
+eight places of 2026-12-23, the shadows as many at most (the first pictures alone: 0.4 to 1.6M). `walk.mjs triangles --lite --w=288 --h=324 --walk=4` counts them by what they are, and fails over 800,000 in the scene besides the grass, or in the shadows.
 Tried and seen, so not done: low things changing to their middle version at 10 or 15 m and not at 26 as on a wall (a creeper has fewer, larger leaves); near trees' shadows by their middle version (in the oak wood nobody could tell, but under a willow the shade was larger and darker). The grass is a wall's: with plainer blades a meadow was darker.
 
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by
