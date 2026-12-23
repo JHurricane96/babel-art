@@ -55,7 +55,7 @@ gcloud compute instances delete strata-render --zone=THE-ZONE --quiet
 A machine's disk stays in its zone, so a kind of card that is always free in one zone would save moving it. `survey.sh`, run
 in Cloud Shell, finds out: a small helper without a card asks once an hour for a day, in up to four American zones for
 each kind, and gives back at once what it gets. It asks nothing while the drawing machine is on. Then it deletes itself; `survey.sh stop`
-ends it early. At most about $5. Its answers are in the bucket under `survey/`. Not run on Google yet (2026-12-23).
+ends it early. At most about $5. Its answers are in the bucket under `survey/`. Running since 2026-12-23 20:15 UTC; in its first round nothing was free, of any kind, anywhere it asked.
 
 | | an hour | |
 | --- | --- | --- |

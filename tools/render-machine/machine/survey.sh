@@ -62,7 +62,7 @@ ask() { # KIND ZONE
     [ "$a" = full ] || clean >/dev/null 2>&1
   fi
   printf '%s %s %s %s %s\n' "$(date -u +%FT%TZ)" "$1" "$2" "$a" $((SECONDS - t)) | tee -a "$DIR/now"
-  case $a in quota | none | other) printf '    %s\n' "$(tr '\n' ' ' <<<"$err" | cut -c1-600)" | tee -a "$DIR/now" ;; esac
+  printf '    %s\n' "$(tr '\n' ' ' <<<"$err" | cut -c1-600)" | tee -a "$DIR/now" # (Google's own words, whatever we made of them)
 }
 
 if [ ! -s "$DIR/plan" ]; then
