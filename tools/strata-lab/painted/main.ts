@@ -125,7 +125,7 @@ const without = (what: string) => (Q.get("without") ?? "").split(",").includes(w
 /** On a small screen what stands far off is drawn as pictures of itself (cards.ts). */
 const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures(renderer, of) : undefined),
   sheets = [pictures(TREES), pictures(LOW)],
-  wood = Object.assign(new Wood(light.casters, false, false, sheets[0]), lite ? { tallest: 1.7 } : {}),
+  wood = Object.assign(new Wood(light.casters, false, false, sheets[0]), lite ? { tallest: 1.35 } : {}),
   /** Shrubs and rocks. */
   low = new Wood(undefined, true, !lite, sheets[1]),
   life = new Life(),
@@ -1029,7 +1029,9 @@ async function travel(p: Spot, i: number): Promise<boolean> {
       done();
       gauge = (performance.now() - t) / 5;
       if (!Q.has("scale")) (gauge = sizer.open(gauge)), keep(), sizer.scale !== scale && ((scale = sizer.scale), resize());
-      further = lite || gauge > 17 ? 1 : gauge > 11 ? 1.25 : 1.6;
+      // (so far that no shading is seen to grow on the trees round us as we walk, the owner's "dome": 15% nearer changed 8% of the picture in the woods, and changes 1 to 4% now. On an RTX 3060
+      // that costs 2 to 5 ms of the 33; the slower must do with less)
+      further = lite || gauge > 17 ? 1 : gauge > 13 ? 1.6 : 2.4;
       light.stormPx = lite ? 640 : gauge > 17 ? 960 : gauge > 11 ? 1200 : 1600;
     }
     if (light.stormPx !== 640) dress();

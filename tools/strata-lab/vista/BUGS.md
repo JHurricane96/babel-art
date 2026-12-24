@@ -223,3 +223,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **A view of nothing** in the dunes now and then: no one, no animal, no landmark (20261223, 1.9 km).
 - **Red rock country with no tower in view** near its border, and the next country's green hill behind it (20261224, 16.5 km).
 - **Only people and animals are mirrored** in salt flats and paddies (`mirror.ts`), not trees, rocks or houses.
+- **Trees taken out of the picture when a site is built among them:** two at once just after coming to 27.7 km of 20261223, the largest 75 points high (`walk.mjs stays --paces=6 --at=27.7`).
+- **Shading that grows on trees as one comes near** (the owner's "dome", 2026-12-24) is pushed far off on a fast card (`further` 2.4) but not on a slow one or a phone, where the versions of a tree would have to look more alike.

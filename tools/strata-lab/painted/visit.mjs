@@ -31,6 +31,8 @@ const visit = async (w, h, touch) => {
     done("ready");
     // (a click where the button is, at once: the usual way waits for several frames first, seconds each in software)
     const press = async (sel) => {
+      // (a mouse that comes there wakes the bar, which hides when it has been still for a while)
+      if (!touch) { const [x, y] = await p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel); await p.mouse.move(x - 3, y); await p.mouse.move(x, y); }
       const [x, y, own] = await p.evaluate((q) => { const e = document.querySelector(q), r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return [x, y, document.elementFromPoint(x, y) === e]; }, sel);
       must(own, `${sel} cannot be reached`);
       await p.mouse.click(x, y);
