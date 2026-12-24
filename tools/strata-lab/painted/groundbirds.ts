@@ -237,7 +237,14 @@ export class GroundBirds {
     if (!to && h.lives) away += [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3].find((k) => [30, 70, 120, 170].every((d) => h.lives!(from.x + Math.sin(away + k) * d, from.z + Math.cos(away + k) * d))) ?? 0;
     const b = SITTERS[this.kind], end = to ?? { x: from.x + Math.sin(away) * 170, z: from.z + Math.cos(away) * 170 }, dx = end.x - from.x, dz = end.z - from.z, L = Math.hypot(dx, dz) || 1, sx = dz / L, sz = -dx / L, W = this.u.way.value, put = (i: number, x: number, z: number, y: number, w: number) => W[i].set(x - h.origin.x, y, -(z - h.origin.z), w);
     for (let i = 1; i <= 6; i++) { const u = (i - 1) / 5, b1 = (air ? Math.sin(Math.PI * u) ** 0.9 : bow(u)) * swing, on = air ? u : u ** 1.3, x = from.x + dx * on + sx * b1, z = from.z + dz * on + sz * b1, g = h.height(x, z), c = h.crowns(x, z, 5), up = i === 1 && !air ? 0 : i === 6 && to ? 0 : high * [air ? 1.1 : 0, 0.8, 1, 0.95, 0.62, to ? 0 : 1.2][i - 1]; put(i, x, z, Math.max(g + up, c > 0 ? c + 2 : -1e9), (air ? 2.6 : 4.7) + 1.3 * Math.sin(Math.PI * u)); }
-    W[0].copy(W[1]).multiplyScalar(2).sub(W[2]), (W[0].w = W[1].w); if (!air) W[0].y = W[1].y - 0.2 * high; W[7].copy(W[6]).multiplyScalar(2).sub(W[5]), (W[7].w = W[6].w); if (to) W[7].y = W[6].y - 0.1 * high;
+    // (and never through a hill between two of these points: by the curve they fly, the points it hangs from are lifted, but not where they sit)
+    const ends = () => { W[0].copy(W[1]).multiplyScalar(2).sub(W[2]), (W[0].w = W[1].w); if (!air) W[0].y = W[1].y - 0.2 * high; W[7].copy(W[6]).multiplyScalar(2).sub(W[5]), (W[7].w = W[6].w); if (to) W[7].y = W[6].y - 0.1 * high; };
+    ends();
+    for (let k = 0; k < 4; k++) for (let i = 1; i < 6; i++) for (const t of [0.2, 0.4, 0.6, 0.8]) {
+      const at = (q: "x" | "y" | "z") => { const [A, B, C, D] = [W[i - 1][q], W[i][q], W[i + 1][q], W[i + 2][q]]; return 0.5 * (2 * B + (C - A) * t + (2 * A - 5 * B + 4 * C - D) * t * t + (3 * B - A - 3 * C + D) * t ** 3); },
+        need = h.height(at("x") + h.origin.x, h.origin.z - at("z")) + (i === 1 || i === 5 ? 0.3 : 1) - at("y");
+      if (need > 0) { if (i > 1 || air) W[i].y += need; if (i < 5 || !to) W[i + 1].y += need; ends(); }
+    }
     let long = 0; for (let i = 1; i < 6; i++) long += Math.hypot(W[i + 1].x - W[i].x, W[i + 1].y - W[i].y, W[i + 1].z - W[i].z);
     if (to) this.seats(h, to, this.u.baseB.value, this.b, 2.6);
     let latest = 0; for (let i = 0; i < this.n; i++) latest = Math.max(latest, this.a.getW(i));

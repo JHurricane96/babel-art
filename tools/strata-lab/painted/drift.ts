@@ -54,17 +54,18 @@ export class Drift {
           float dune(vec2 s) { float d = 0.0; for (int k = 0; k < 4; k++) { float a = 0.6 + 1.5708 * float(k); d += dune1(s + 7.0 * vec2(cos(a), sin(a))); } return smoothstep(0.7, 1.0, 0.25 * d); }
           void main() {
             int r = int(who.w + 0.5); float B = float[3](${list((r) => r.box)})[r], L = float[3](${list((r) => r.long)})[r] * (0.6 + 0.8 * who.y), H = float[3](${list((r) => r.high)})[r] * (0.6 + 0.8 * fract(who.y * 7.7)), s = float[3](1.0, 3.4, 11.0)[r], n0 = float[3](${list((r) => r.from[0])})[r], n1 = float[3](${list((r) => r.from[1])})[r], t = windT, u = position.x, v = position.y;
-            vec2 cam = cameraPosition.xz + mod(here, B), side = vec2(-blow.y, blow.x), h = cameraPosition.xz + mod(who.xz * B + went[r] - cam, B) - 0.5 * B, p = h - blow * u * L, w = p + here;
+            vec2 cam = cameraPosition.xz + mod(here, B), side = vec2(-blow.y, blow.x), h = cameraPosition.xz + mod(who.xz * B + went[r] - cam, B) - 0.5 * B, p, w; // (looked at along the wind they lie nearly end on: there they are longer, and thin, and run together far off; as wide as the others they were smudges)
+            float side0 = smoothstep(0.12, 0.6, abs(dot(normalize(h - blow * 0.5 * L - cameraPosition.xz + 1e-3), side))); L *= mix(2.6, 1.0, side0); p = h - blow * u * L; w = p + here;
             // the bends lie in the land and shift slowly; what goes along them snakes (less where one looks along the wind: foreshortened, they were hooks and letters)
             float al = dot(w, blow) / s, ac = dot(w, side) / s; p += side * s * mix(0.08, 1.0, smoothstep(0.2, 0.85, abs(dot(normalize(p - cameraPosition.xz + 1e-3), side)))) * (9.0 * (vn3(vec3((al - 0.6 * t) / 17.0, ac / 34.0, 61.0 + 0.03 * t)) - 0.5) + 3.6 * (vn3(vec3((al - 1.4 * t) / 6.0, ac / 15.0, 67.0 + 0.1 * t)) - 0.5));
             // over a crest it goes straight on, and comes down slowly
             float g = ground(p), y = g; for (int k = 1; k < 5; k++) { float b = s * 2.6 * float(k * k); y = max(y, ground(p - blow * b) - 0.1 * b - 0.0016 * b * b / s); }
-            float fly = y - g, loose = smoothstep(0.3 * H, 3.0 * H, fly), rise = (y - ground(p - blow * 3.0 * s)) / (3.0 * s);
+            float fly = y - g, loose = smoothstep(0.2 * H, 2.0 * H, fly), rise = (y - ground(p - blow * 3.0 * s)) / (3.0 * s);
             vec3 c = vec3(p.x, y, p.y), e = cameraPosition - c, d = normalize(vec3(blow.x, clamp(rise, -0.5, 0.5), blow.y)), a = cross(d, normalize(e)); float end = length(a); a *= a.y < 0.0 ? -1.0 : 1.0; a = normalize(a + vec3(0.0, 1e-3, 0.0)); // (end: 0 where one looks along it)
-            float wide = H * (0.35 + 0.65 * smoothstep(0.0, 0.3, u)) * (1.0 + 2.2 * loose * smoothstep(0.15, 0.6, end)) * mix(3.4, 1.0, a.y);
+            float wide = H * (0.35 + 0.65 * smoothstep(0.0, 0.3, u)) * (1.0 + 2.6 * loose * smoothstep(0.15, 0.6, end)) * mix(3.4, 1.0, a.y) * mix(0.2, 1.0, side0);
             at = c + a * wide * (v - 0.5) + vec3(0.0, 0.5 * wide * a.y + 0.04 * s, 0.0);
             float far = length(e.xz), band = smoothstep(0.28, 0.52, vn3(vec3((al - 2.0 * t) / 60.0, ac / 17.0, 71.0 + 0.02 * t))), G = gustsAt(p).x / max(gust, 0.05);
-            how = much * dune(p) * (0.04 + 0.96 * band) * (0.5 + 0.5 * smoothstep(0.2, 0.8, G)) * smoothstep(0.5 * B, 0.36 * B, length((h - cameraPosition.xz))) * smoothstep(n0, n1, far) * mix(smoothstep(0.04, 0.26, end), smoothstep(0.3, 0.6, end), smoothstep(45.0, 12.0, far)) * (1.0 + 0.8 * loose); // (near by, none that comes at us: its bends would be hooks)
+            how = much * dune(p) * (0.04 + 0.96 * band) * (0.5 + 0.5 * smoothstep(0.2, 0.8, G)) * smoothstep(0.5 * B, 0.36 * B, length((h - cameraPosition.xz))) * smoothstep(n0, n1, far) * mix(smoothstep(0.015, 0.09, end), smoothstep(0.2, 0.5, end), smoothstep(30.0, 9.0, far)) * smoothstep(9.0 * H, 2.0 * H, fly) * (1.0 + 0.7 * loose); // (near by, none that comes at us. Behind a crest it thins out soon: carried on over the whole valley it was a scarf in the sky)
             q = vec4(u * L / s, v, a.y, wide / s); part = u; air = loose; id = who.x * 40.0 + who.z * 17.0; gl_Position = how < 0.004 ? vec4(0.0, 0.0, 9.0, 1.0) : projectionMatrix * viewMatrix * vec4(at, 1.0); }`,
         fragmentShader: `uniform float windT; uniform vec3 low, top, sc, sd; uniform highp sampler3D rough; varying vec4 q; varying vec3 at; varying float how, id, part, air;
           float vn3(vec3 p){ vec3 i = floor(p), f = p - i; return texture(rough, (i + f*f*(3.0-2.0*f) + 0.5) / 64.0).r; }
@@ -76,7 +77,7 @@ export class Drift {
             float less = 0.3 + 0.34 * (1.0 - body * ends), k = min(0.85, how * (0.35 + 0.65 * body * ends) * smoothstep(0.0, 0.12, body * ends) * smoothstep(less, less + mix(0.26, 0.5, air), mix(th, 0.5 + 0.8 * (vn3(vec3(x / 7.0, w / 1.6, id + 29.0)) - 0.5) + 0.35 * (th - 0.5), air))); if (k < 0.006) discard;
             // (before the sky it is darker than what is behind it, unless the sun shines through it)
             vec3 dir = normalize(at - cameraPosition); float into = pow(max(0.0, dot(dir, sd)), 5.0), sky = smoothstep(-0.03, 0.01, dir.y);
-            vec3 lit = (mix(low, top, 0.4) * 0.6 + sc * (0.32 + 0.3 * into)) * mix(vec3(0.98, 0.74, 0.46), vec3(1.0, 0.88, 0.66), smoothstep(0.05, 0.6, v)) * mix(vec3(1.0), vec3(0.82, 0.56, 0.36), sky * (1.0 - into)); gl_FragColor = vec4(lit, k); }`,
+            vec3 lit = (mix(low, top, 0.4) * 0.6 + sc * (0.32 + 0.3 * into)) * mix(vec3(0.98, 0.74, 0.46), vec3(1.0, 0.88, 0.66), smoothstep(0.05, 0.6, v)) * mix(vec3(1.0), vec3(0.82, 0.56, 0.36), 0.55 * sky * (1.0 - into)); gl_FragColor = vec4(lit, k); }`,
       }),
     );
     this.mesh.frustumCulled = false;
