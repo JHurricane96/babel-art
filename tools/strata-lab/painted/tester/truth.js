@@ -4,7 +4,7 @@
 // Then every point of the world that is seen (by B's depth) is followed from picture to picture: where D changes by more than `least` of 255 within 0.1, 0.3, 0.5 or 1 s, something came, went or changed at once. The camera's motion,
 // what slides past, the light and the hour are in both, and fall out. Patches that hang together, in place and time, are one pop.
 // Left out, and so NOT seen: animals, people, birds, falling leaves (off), wind (stands still), the brushes (the picture they start from is compared), what is further off than 650 m, and grass that both have alike.
-// O: at (km), pace, up, pitch, turn (a step), yaw (looking there, in the world) or aside (so far from the way one goes), secs, stand (s before it sets off), lead (s before the first picture), whole (wait till all is made first), hz, further (the page's detail, 1 to 2.6), rings (each: to so far off (m), judged with a map of so many metres to each side; 0: the page's own), build ([{kind: "skystone", on: 200, seed: 7}]: hung there first), plant (a list of faults put in on purpose, below), same (B with none of the truth in it: must find nothing).
+// O: at (km), pace, up, pitch, turn (a step), yaw (looking there, in the world) or aside (so far from the way one goes), secs, stand (s before it sets off), lead (s before the first picture), whole (wait till all is made first), hz, further (the page's detail, 1 to 2.6), rings (each: to so far off (m), judged with a map of so many metres to each side; 0: the page's own), build ([{kind: "skystone", on: 200, seed: 7, soft: true}]: hung there first; soft: it comes in as the page has it come, in 4 s), plant (a list of faults put in on purpose, below), same (B with none of the truth in it: must find nothing).
 const o = { at: 10.8, pace: 6, up: 1.7, pitch: undefined, turn: 0, secs: 4, lead: 0, stand: 1.5, whole: false, hz: 10, further: 2.4, rings: [[45, 0], [200, 320], [650, 900]], map: 8192, least: 11, cells: 5, plant: [], build: [], same: false, loud: false, pics: 6, more: 0, real: false, ...O };
 const rest = (n = 0) => new Promise((f) => setTimeout(f, n)), dt = 1 / 30, every = Math.round(30 / o.hz), C = 8, log = [], say = (s) => log.push(s), took = {}, mark = (n, t) => { took[n] = Math.round((took[n] ?? 0) + performance.now() - t); tell(n); }, tell = (s) => o.loud && console.error(`truth: ${s}, ${((performance.now() - began) / 1000).toFixed(1)} s`), began = performance.now();
 const R = P.renderer, gl = R.getContext(), light = P.parts.light, cam = P.parts.cam, dev = P.parts.dev(), wood = P.wood(), low = P.low();
@@ -12,7 +12,7 @@ const R = P.renderer, gl = R.getContext(), light = P.parts.light, cam = P.parts.
 let t0 = performance.now(); if (o.whole) await go(o.at); else { const m = o.at * 1000; void P.seek(m); for (let k = 0; k < 60000; k++) { await rest(5); if (P.ready() && P.aim() === undefined && Math.abs(P.where().day - m) < 120) break; } } mark("go", t0);
 P.herds.on = false; if (P.sea) P.sea.on = false; const birds = []; for (const v of Object.values(P.life ?? {}).flat(2)) for (const m of [v, v?.mesh, v?.group]) if (m?.isObject3D) birds.push(m), (m.visible = false); wood.leaves.mesh.visible = false; for (const b of P.herds.bands ?? []) b.mesh.visible = false;
 // (something built, asked for by its kind, so many metres on along the way: a floating rock is met two or three times a day, and its shadow lies far from it)
-for (const b of o.build) { const w = P.walker(), s = w.along + b.on; let made; void P.works.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, b.seed ?? 7, w.now, false, P.origin(), b.kind).then((q) => (made = q ?? null), (e) => say(`   not hung: ${e.message}`));
+for (const b of o.build) { const w = P.walker(), s = w.along + b.on; let made; void P.works.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, b.seed ?? 7, w.now, !!b.soft, P.origin(), b.kind).then((q) => (made = q ?? null), (e) => say(`   not hung: ${e.message}`));
   for (let k = 0; made === undefined && k < 1500; k++) P.step(0), await rest(5); // (what it is made of goes to the card as the page steps)
   if (!made) { say(`   not hung: ${b.kind} found no room, or took too long`); continue; }
   // (`place`: [x, z, m over the ground]: its middle is brought there)
@@ -33,7 +33,8 @@ const px = new Uint8Array(W * H * 4), cv = (w, h) => { const q = document.create
 const grab = async () => { R.readRenderTargetPixels(dev.out, 0, 0, W, H, px); const low3 = new Float32Array(X * Y * 3);
   for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { let r = 0, g = 0, b = 0; for (let j = 0; j < C; j++) for (let i = 0, k = ((y * C + j) * W + x * C) * 4; i < C; i++, k += 4) (r += px[k]), (g += px[k + 1]), (b += px[k + 2]); const n = (y * X + x) * 3, s = C * C; (low3[n] = r / s), (low3[n + 1] = g / s), (low3[n + 2] = b / s); }
   const im = fg.createImageData(W, H); for (let y = 0; y < H; y++) im.data.set(px.subarray(y * W * 4, (y + 1) * W * 4), (H - 1 - y) * W * 4); fg.putImageData(im, 0, 0); return { c: low3, jpg: new Blob([Uint8Array.from(atob(full.toDataURL("image/jpeg", 0.85).split(",")[1]), (c) => c.charCodeAt(0))]) }; };
-const still = (d) => P.set({ time: T0 - d }); // (each picture is of one and the same moment: wind, water and clouds stand)
+// (each picture is of one and the same moment: wind, water and clouds stand. The clock goes on in A, for what is built comes in by it; where a version has no `calm` it has to stand too, and nothing built comes in there)
+const held = !!P.calm, still = (d) => P.set({ time: T0 - d }); if (held) { const was = P.walker().now; still(0); P.calm(true); for (const q of P.works.all) q.since += T0 - was; }
 // ---- faults put in on purpose, each at its own second of the stretch: what a page might do wrong, not how this looks for it
 const PLANTS = {
   hide: (on) => (low.group.visible = !on), // everything low is gone
@@ -53,7 +54,7 @@ P.eye.up = o.up; const setOff = Math.round((o.stand - o.lead) * 30), poses = [],
 t0 = performance.now(); let clock = performance.now();
 for (let k = -lead; k <= N; k++) {
   if (k === Math.max(-lead, setOff)) P.walk(true, o.pace); // (stood for so long, then set off)
-  P.step(dt); turned(); still(dt); const on = k >= 0 && k % every === 0; for (const p of planted) { const now = k / 30 >= p.at && k / 30 < p.at + p.secs; if (now !== !!p.on) act(p, (p.on = now)); }
+  P.step(dt); turned(); if (!held) still(dt); const on = k >= 0 && k % every === 0; for (const p of planted) { const now = k / 30 >= p.at && k / 30 < p.at + p.secs; if (now !== !!p.on) act(p, (p.on = now)); }
   for (const m of birds) m.visible = false; dev.quiet = !on; P.draw(dt);
   if (on) { const w = P.where(), g = P.origin(); poses.push({ t: k / 30, x: w.x, z: w.z, day: w.day, yaw: P.eye.yaw, pitch: P.eye.pitch, up: P.eye.up, y: cam.position.y, dir: light.dir.clone(), gap: { ...gap }, sky: light.hemi?.intensity }); A.push(await grab()); tell(`A ${A.length}`); }
   clock += 1000 * dt; await rest(o.real ? Math.max(0, clock - performance.now()) : 0); if (clock < performance.now() - 100) clock = performance.now();
@@ -77,7 +78,7 @@ for (const p of poses) { set(p); for (const w of [wood, low]) anew(w); dev.quiet
   const g = P.origin(), im = await grab(); IMG[r].push(im); if (r) { await rest(); continue; } const z = depth(); B.push({ ...im, z, vp: new M4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), iv: new M4().multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse), eye: cam.position.clone(), gx: g.x, gz: g.z }); tell(`B ${B.length}, ${k} times`); await rest(); } }
 mark("B", t0);
 // (as it was, for the next stretch)
-if (!o.same) { P.horizon.on = true; for (const w of [wood, low]) w.allCast = false; low.reach[2] = keep[2]; light.noWood = false; map(0); built.forEach((m, i) => ([m.castShadow, m.frustumCulled] = were[i])); } P.say();
+if (!o.same) { P.horizon.on = true; for (const w of [wood, low]) w.allCast = false; low.reach[2] = keep[2]; light.noWood = false; map(0); built.forEach((m, i) => ([m.castShadow, m.frustumCulled] = were[i])); } if (held) P.calm(false); P.say();
 // ---- D, followed from picture to picture
 t0 = performance.now(); const n = poses.length, Ds = IMG.map((l) => A.map((a, i) => a.c.map((v, k) => v - l[i].c[k]))), D = Ds[Math.min(1, Ds.length - 1)], ring = (m) => { const k = rings.findIndex(([to]) => m <= to); return k < 0 ? rings.length - 1 : k; }, e = cam.projectionMatrix.elements, dist = (d) => e[14] / (2 * d - 1 + e[10]), v = new V3();
 const pts = B.map((b) => { const p = new Float32Array(X * Y * 4); for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const i = y * X + x, d = b.z[i * 4]; if (d >= 1) { p[i * 4 + 3] = 1e9; continue; } v.set(((x + 0.5) / X) * 2 - 1, ((y + 0.5) / Y) * 2 - 1, d * 2 - 1).applyMatrix4(b.iv); p[i * 4] = v.x + b.gx; p[i * 4 + 1] = v.y; p[i * 4 + 2] = v.z - b.gz; p[i * 4 + 3] = dist(d); } return p; });
