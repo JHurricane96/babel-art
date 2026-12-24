@@ -2,6 +2,9 @@
 
 ## First: what is switched off here, or was not looked at
 
+**`truth.js` does not see what is wrong in the land itself.** It holds the page against a better drawing of the same land; a lake cut off along a ruler is in both and makes no mark (73ce74b, 2026-12-24, found by eye in a picture taken for something else). For the
+land there are `shores.ts` and `straight.ts`; run both, on both versions, whenever `regions.ts`, `land.ts`, `grids.ts` or the engine changed.
+
 **What we switched off comes first.** Whatever is left out for the sake of a quiet picture is a blind spot. Until 2026-12-24, 12:10 every look, of the
 tester and of everybody else, ran without animals and people; and it is they who spoil the woods' far shadows (`Light.figure()` moves the camera through
 which those are still being drawn). Nothing is left out of A any more that can be kept and shown to B too.

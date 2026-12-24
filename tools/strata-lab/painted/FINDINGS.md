@@ -54,7 +54,15 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **Also, large, seen in the pictures:** sand dunes, 22.660 km, 1.7 m up, detail 1: two big trees some 100 m off stand there at once, 0.3 s after arriving in cb81fc8, 0.8 s in main 8fc189c (`desert-tree-late-22.660km-cb81fc8.jpg`). **Withdrawn:** three late conifers at high peaks 4.683 km. My test opened the page at detail 1 and asked for 2.4 after the jump, so their shapes had never been waited for; opened at 2.4 they are all there from the first picture (cb81fc8, looked at).
 - **In doubt for the same reason (found by the speed programmer):** the conifer, trunk and bushes above, and how late the wood of item 0 comes (that it is missing stands: opened and asked at 1.6, the hill at 10.713 km is bare in the page and wooded in the truth): both were seen at detail 2.4 with the page opened at 1. To be looked at again, opened at 2.4. The dunes were run at detail 1 throughout and stand.
 
+### 00b. Lakes cut off along a ruler (NEW in 73ce74b, not in cb81fc8 or 0e58076)
+- **Where:** 20261224: maple lakes, 225 m along z = 31100, seen from 10.72 to 10.77 km; mirror flats, 471 m along z = 43300 (24.70 km) and 198 m (24.94 km). By arithmetic also 20261225 maple lakes 27.58 km (249 m), 20261227 maple lakes 31.68 km (141 m), not looked at.
+- **Seen:** from 56 m up a lake with one natural shore and one straight as a canal's. From the walker's height not looked at yet.
+- **Cause, tried:** 018b8f3 (`regions.ts`, made for finding 1). With that file as in cb81fc8 the three of 20261224 are gone.
+- **Again:** `npx tsx tools/strata-lab/painted/tester/straight.ts 20261224 200 100`
+- **Picture:** `lake-cut-straight-10.77km-73ce74b.jpg`
+
 ### 0b. Maples 100 to 180 m off turn coarse for a moment as one comes nearer
+- **Not there on 73ce74b** opened rightly (2.4, `fine=1`, 56 m up, 30x, 2.6 s): no clear mark. It was the test's own. cb81fc8 is still being drawn.
 - **In doubt (the second programmer, 2026-12-24):** seen with the page opened at detail 1 and 2.4 set on the woods from outside; anything that tells the woods the page's own detail again drops just this belt (72 to 173 m) to the coarse version. They cannot find it on the page itself. Being run again, opened at 2.4, on 830b9b9 and cb81fc8.
 - **Seen:** at 30x from high up a crown of fine leaves gets large jagged ones and darker patches, though one comes nearer; then it is fine again. Several trees in 6 s.
 - **Where:** 10.76, 10.79 km, cb81fc8, the command above. At 1x not looked at.
