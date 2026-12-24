@@ -1,23 +1,20 @@
 {
- "at": "2026-12-24 01:23:05",
- "parts": 20,
- "frames": 60,
+ "at": "2026-12-24 01:29:24",
+ "parts": 1,
+ "frames": 90,
  "fps": 30,
  "limit": 600,
- "commit": "20247a16ed30362fabed43d1ff2602b9bc1a7c5f",
+ "commit": "",
  "run": [
-  "tools/strata-lab/concept/stage/film.mjs",
-  "tools/strata-lab/concept/stage/scenes/night-lake.ts",
-  "{out}",
-  "--look=paint",
-  "--w=1920",
-  "--h=1080",
-  "--fps=30",
-  "--from={from}",
-  "--secs={secs}",
-  "--jobs=1",
-  "--lead=0.4",
+  "tools/strata-lab/painted/walk.mjs",
+  "film",
+  "--at=28.3",
+  "--seed=20261223",
+  "--w=960",
+  "--h=540",
+  "--skip={from}",
+  "--s={secs}",
   "--crf=6",
-  "--view=fireflies"
+  "--out={out}"
  ]
 }
