@@ -81,6 +81,8 @@ export interface Ground {
   kind: (x: number, z: number) => number;
   /** Whether there is only a film of water, that one walks through. */
   film: (x: number, z: number) => boolean;
+  /** Whether there is any round about. */
+  filmy: () => boolean;
   /** The country we are in. */
   here: () => number;
   crowns: (x: number, z: number, r: number) => number;
@@ -261,7 +263,7 @@ export class Herds {
   private n = 0;
   /** `get`: has the worker make a kind's poses; `upload`: puts a picture on the card. */
   constructor(private g: Ground, private get: (kind: string) => Promise<Poses>, private upload: (t: THREE.Texture) => void) {
-    for (const b of this.bands) b.film = g.film;
+    for (const b of this.bands) b.filmy = g.filmy;
   }
   /** Whether an animal can stand there: dry, not steep, no tree. */
   free = (x: number, z: number) => {

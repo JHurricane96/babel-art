@@ -294,6 +294,17 @@ export class Grids {
       r = Math.floor((z - g.z0) / g.cell);
     return c >= 0 && r >= 0 && c < g.n && r < g.n && kinds[(r * g.n + c) * 2] === KIND.STILL;
   }
+  private anyFilm = { of: -1, is: false };
+  /** Whether there is any of it on the fine land laid now. */
+  filmy() {
+    if (this.anyFilm.of !== this.changes) {
+      const { kinds } = this.now[0];
+      let is = false;
+      for (let i = 0; i < kinds.length && !is; i += 2) is = kinds[i] === KIND.STILL;
+      this.anyFilm = { of: this.changes, is };
+    }
+    return this.anyFilm.is;
+  }
   /** The surface's height (m) at a world place. */
   height(x: number, z: number) {
     for (let gi = 0; gi < 3; gi++) {

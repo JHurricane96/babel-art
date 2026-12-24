@@ -36,9 +36,9 @@ export interface Seen {
 export class Band {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;
-  /** The same, upside down in the film of water they stand in; `film` says where there is one. */
+  /** The same, upside down in the film of water they stand in or behind; `filmy` says whether there is any round about. */
   mirror: THREE.Mesh;
-  film?: (x: number, z: number) => boolean;
+  filmy?: () => boolean;
   cast?: Cast;
   private u = { poseP: { value: null as THREE.Texture | null }, poseN: { value: null as THREE.Texture | null }, points: { value: 1 }, form: { value: new THREE.Vector4(1, -1, 1, 1) } };
   constructor() {
@@ -109,8 +109,7 @@ export class Band {
     const A = (k: string) => (this.g.getAttribute(k) as THREE.InstancedBufferAttribute).array as Float32Array,
       n = Math.min(MOST, all.length),
       arr = { s0: A("s0"), s1: A("s1"), s2: A("s2"), q0: A("q0"), q2: A("q2"), second: A("second"), hue: A("hue"), mine: A("mine"), fade: A("fade") };
-    let k = 0,
-      wet = false;
+    let k = 0;
     for (let i = 0; i < n; i++) {
       const o = all[i];
       if (o.fade >= 1) continue;
@@ -129,7 +128,6 @@ export class Band {
             q = part(s, other)?.[1] ?? 0;
           return m + q > 0 ? q / (m + q) : 0;
         };
-      if (!wet && this.film) for (const [dx, dz] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) wet ||= this.film(a.x + dx, a.z + dz);
       this.stand(a, o.size, height, this.qa);
       this.stand(e, o.size, height, this.qe);
       const same = this.qa.reduce((s, v, j) => s + v * this.qe[j], 0) < 0 ? -1 : 1;
@@ -144,7 +142,7 @@ export class Band {
     }
     this.g.instanceCount = k;
     this.mesh.visible = k > 0;
-    this.mirror.visible = k > 0 && wet;
+    this.mirror.visible = k > 0 && !!this.filmy?.();
     if (k)
       for (const [name, c] of Object.entries(PER)) {
         const x = this.g.getAttribute(name) as THREE.InstancedBufferAttribute;

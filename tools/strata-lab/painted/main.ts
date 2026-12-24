@@ -134,7 +134,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   low = new Wood(light.casters, true, !lite, sheets[1]),
   life = new Life(),
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
@@ -389,7 +389,8 @@ function draw(dt: number) {
   SKY.halo.value = icy * Math.min(1, Math.max(0, (light.dir.y - 0.14) / 0.12));
   renderer.info.reset();
   AIR.wasT.value = AIR.windT.value;
-  AIR.windT.value = time;
+  AIR.windT.value = calm ?? time;
+  if (calm !== undefined) AIR.gust.value = 0;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   herds.tell(time);
@@ -419,9 +420,16 @@ function draw(dt: number) {
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
   renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   shifted = false;
+  // (for a check: seen from where somebody stood a while ago, all else being as it is for us here. What changes in that picture as we go on is not the view: it is what comes, goes, or takes another shape)
+  const here = watcher && { p: cam.position.clone(), q: cam.quaternion.clone() };
+  if (watcher) cam.position.copy(watcher.p), cam.quaternion.copy(watcher.q), cam.updateMatrixWorld();
   dev!.run(renderer, scene, cam);
   style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
+  if (here) cam.position.copy(here.p), cam.quaternion.copy(here.q), cam.updateMatrixWorld();
 }
+/** For a check: the wind, the clouds and the water stand still at this moment. */
+let calm: number | undefined;
+let watcher: { p: THREE.Vector3; q: THREE.Quaternion } | undefined;
 
 // ---- The land ----------------------------------------------------------------------------------------------
 const spec = (gi: number, x: number, z: number): GridSpec => {
@@ -532,6 +540,7 @@ function reorigin(far = 1200) {
   const dx = origin.x - was.x,
     dz = origin.z - was.z,
     by = new THREE.Vector3(dx, 0, -dz);
+  if (watcher) (watcher.p.x -= dx), (watcher.p.z += dz);
   eye.x -= dx;
   eye.z -= dz;
   cam.position.sub(by);
@@ -2024,6 +2033,9 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   blade2: LEAN.value,
   /** For a check: sharp shadows so many metres to each side (`walk.mjs shadows` holds what lies beyond them against these). */
   sharp: (near = lite ? 50 : 80) => (light.reach(near), sharpen(near), wood.anew(), low.anew()),
+  calm: (on: boolean) => void (calm = on ? time : undefined),
+  /** For a check: go on, but show what is seen from here (`walk.mjs seams`). */
+  watch: (on: boolean) => void (watcher = on ? { p: cam.position.clone(), q: cam.quaternion.clone() } : undefined),
   /** For a check: does everything stand still, how many frames were drawn, how many workers are at work. */
   still: () => ({ frozen, ticks, busy: busy.size, walking: walkOn }),
   /** For a check: as if all were so many times as far off, to the ground's shader. */
