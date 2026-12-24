@@ -5,7 +5,7 @@
 //
 //   detail 3  close   to about 14 m    at most 34,000            as near, in finer strokes: for the few one walks right by
 //   detail 2  near    to about 40 m    at most 12,000 triangles  every mass, parted into sprigs on their twigs: a broadleaf's small dark cores, its leaves strokes round them
-//   detail 1  middle  to about 200 m   at most 1,000             the same masses, a broadleaf's again a dark core with strokes round it; hidden wood left out
+//   detail 1  middle  to about 200 m   at most 1,300             the same masses, a broadleaf's again a dark core with strokes round it; hidden wood left out
 //   detail 0  far     beyond           at most   150             the masses gathered into a few
 //
 // The kinds themselves are in painted-kinds.ts.
@@ -16,7 +16,7 @@ export type Rand = () => number;
 export const TAU = Math.PI * 2,
   DEG = Math.PI / 180;
 /** The most triangles of a tree: far, middle, near, and close, for the few one walks right by. */
-export const PAINT_BUDGET = [150, 1000, 12000, 34000];
+export const PAINT_BUDGET = [150, 1300, 12000, 34000];
 
 /** A mass of leaves: a dome over a rim, its underside in shade. It stands on `up`, and is longest along `out`. */
 export interface Mass {
@@ -116,6 +116,8 @@ export interface Style {
   full?: number;
   /** In the middle distance, how many leaves deep it is beside how it is near by (1). */
   deep?: number;
+  /** In the middle distance, how far out the core of a mass goes at the least (0.7 of the way to its rim). What hangs in strands needs a small one, or its plate shows between them. */
+  core?: number;
   /** Near by its sprigs are needles, not leaves: dark twigs, and narrow strokes over them. */
   needles?: boolean;
   /** Its masses are curtains, open below: a willow's. */
@@ -545,8 +547,10 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     fine = (y: number) => (detail < 2 || small ? 1 : st.needles ? clamp((close ? 0.42 : 0.72) + (y - 1.5) / 14, 0.42, 1.9) : close ? clamp(0.36 + (y - 1.5) / 22, 0.36, 0.95) : clamp(0.66 + (y - 1.5) / 20, 0.66, 1.35)),
     turned = st.autumn?.map(hex),
     // a broadleaf: each sprig a small dark core, and its leaves strokes round it (a core with leaves of its own is a sheet as wide as a door).
-    // In the middle distance the same with whole masses, and strokes as large as it takes: no plate among them that is larger than the rest
-    leafy = detail > 0 && !st.needles && !small && st.sprig !== 0 && !plan.fronds.length;
+    // In the middle distance the same with whole masses, and strokes as large as it takes: no plate among them that is larger than the rest.
+    // A conifer in tiers is drawn that way too in the middle distance (spruce, fir, larch): as plates it had a hard edge that broke up as one came near
+    tiers = detail === 1 && !small && st.far === "tiers",
+    leafy = !small && !plan.fronds.length && (tiers || (detail > 0 && !st.needles && st.sprig !== 0));
 
   // ---- wood
   const resample = (l: Limb, n: number, low: number): Limb => {
@@ -680,6 +684,8 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     // near by, what a willow has for its strands, and how much curtain there is to share it
     hung = detail === 2 && st.veil && !small && !leafy ? (budget - wood.tris) * 0.72 : 0,
     veils = ms.reduce((s, m) => s + m.hang * (m.rx + m.rz), 0);
+  /** In the middle distance: the place on a mass's core that is nearest under a stroke at that angle, so far out (0 to 1). */
+  const cores = new Map<Lump, (a: number, t: number) => V3>();
   for (const m of ms) {
     const k0 = h1(m.id) * TAU,
       peak: V3 = m.of ? (([t]) => [lerp(m.c[0], t.c[0], 0.5), t.c[1] + t.top * 0.93, lerp(m.c[2], t.c[2], 0.5)] as V3)([...m.of].sort((x, y) => y.c[1] + y.top - x.c[1] - x.top)) : along(m.c, m.up, m.top),
@@ -804,18 +810,32 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
       }
       continue;
     }
-    if (leafy) {
+    if (leafy && !(tiers && m.spire)) {
       // a core: six corners, none level with the next, dark above and darker below
       const T = detail === 2 ? 6 : 4,
+        at1 = (k: number) => k0 + ((k + 0.6 * (h1(m.id * 0.17 + (k % T) * 3.9) - 0.5)) / T) * TAU,
         pts = Array.from({ length: T }, (_, k) => {
-          const [p, nn] = at0(k0 + ((k + 0.6 * (h1(m.id * 0.17 + k * 3.9) - 0.5)) / T) * TAU, 1),
-            q = mix(m.c, p, ((detail === 2 ? 0.36 : 0.44) + 0.26 * h1(m.id * 0.31 + k * 5.7)) * (st.full ?? 1));
+          const [p, nn] = at0(at1(k), 1),
+            q = mix(m.c, p, ((detail === 2 ? 0.36 : (st.core ?? 0.7)) + 0.26 * h1(m.id * 0.31 + k * 5.7)) * (st.full ?? 1));
           return [q, nn] as [V3, V3];
         }),
         over = pts.map(([q, nn]) => put(q, 0.8, nn, -0.14)),
         below = pts.map(([q]) => fol.v(q, colour(m, 0.3 + 0.1 * m.shade), norm(add(mul(m.up, -0.6), mul(norm(sub(q, m.c)), 0.6))), m.wind, 0.75)),
         hub = put(along(m.c, m.up, m.top * 0.7), 0, m.up, -0.1),
         foot = fol.v(along(m.c, m.up, -m.under * 0.7), colour(m, 0.24 + 0.1 * m.shade), mul(m.up, -1), m.wind, 0.7);
+      if (detail === 1)
+        cores.set(m, (a, t) => {
+          const x = (((a - at1(0)) % TAU) + TAU) % TAU;
+          let k = 0;
+          while (k < T - 1 && at1(k + 1) - at1(0) <= x) k++;
+          const a0 = at1(k) - at1(0),
+            a1 = (k === T - 1 ? TAU : at1(k + 1) - at1(0)),
+            u = clamp((x - a0) / (a1 - a0)),
+            q = mix(pts[k][0], pts[(k + 1) % T][0], u),
+            // (how far out its edge is there, of the way to the rim)
+            f = len(sub(q, m.c)) / Math.max(1e-3, len(sub(surface(m, a, 1), m.c)));
+          return mix(along(m.c, m.up, m.top * 0.6), q, Math.min(0.92, t / Math.max(0.05, f)));
+        });
       for (let k = 0; k < T; k++) fol.tri(hub, over[k], over[(k + 1) % T]);
       if (T > 4) for (let k = 0; k < T; k++) fol.tri(foot, below[(k + 1) % T], below[k]);
       else fol.tri(below[0], below[2], below[1]), fol.tri(below[0], below[3], below[2]);
@@ -896,14 +916,14 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     for (let i = 0; i < n; i++) {
       const cap = hung && m.hang > 0.3 * m.rz,
         onRim = R() < (cap ? 0 : detail === 0 ? 1 : leafy ? 0.42 : detail === 1 ? 0.88 : st.needles ? 0.4 : (st.rim ?? 0.5)),
-        droop = (st.droop ?? 0.15) * (st.needles && detail === 2 ? 0.5 : 1),
+        droop = (st.droop ?? 0.15) * (tiers ? 0.5 : st.needles && detail === 2 ? 0.5 : 1),
         a = ((i * 0.618034 + h1(m.id)) % 1) * TAU + (R() - 0.5) * 0.5,
         // near by, some hang from the underside, which is what is seen from below
         below = (detail === 2 || leafy) && !onRim && R() < (st.needles ? 0.4 : leafy ? (detail === 2 ? 0.68 : 0.45) : sprig ? 0.62 : 0.2),
-        L = Math.min(own * (leafy ? 0.76 + 0.46 * R() : 0.7 + 0.65 * R()), (leafy && detail === 1 ? 1.6 : 0.95) * Math.max(m.rx, m.rz, leafy ? 0.7 * m.hang : 0)),
+        L = Math.min(own * (leafy ? 0.76 + 0.46 * R() : 0.7 + 0.65 * R()), (leafy && detail === 1 && !tiers ? 1.6 : 0.95) * Math.max(m.rx, m.rz, leafy ? 0.7 * m.hang : 0)),
         // near by, its foot stays by the body, or it is a leaf in the air
         hold = detail === 2 || leafy ? Math.min(1, body + (0.5 * L) / Math.max(m.rx, m.rz, m.hang)) : 1,
-        t = onRim ? hold * (st.needles && detail === 2 ? 0.66 + 0.2 * R() : 0.86 + 0.14 * R()) : detail === 2 || leafy ? 0.04 + 0.8 * Math.sqrt(R()) : 0.2 + 0.62 * Math.sqrt(R());
+        t = onRim ? hold * (tiers ? 0.8 + 0.16 * R() : st.needles && detail === 2 ? 0.66 + 0.2 * R() : 0.86 + 0.14 * R()) : detail === 2 || leafy ? 0.04 + 0.8 * Math.sqrt(R()) : 0.2 + 0.62 * Math.sqrt(R());
       let p: V3, f: V3, go: V3;
       if (m.of) {
         // gathered masses: the dabs stand on what they were gathered from
@@ -924,6 +944,13 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
         b = along(p, d, -L * (onRim ? 0.45 : 0.25), f, -L * (onRim ? 0.05 : 0.12)),
         tip = along(b, d, L);
       tip[1] -= droop * L * 0.25;
+      const on = cores.get(m);
+      if (on) {
+        // its foot is on what carries it, or it is a leaf in the air; its tip stays
+        const e = sub(below ? along(m.c, m.up, -m.under * 0.5) : on(a, clamp(t - (0.45 * L) / Math.max(m.rx, m.rz))), b);
+        const far = Math.max(0, 1 - (0.25 * L) / Math.max(1e-3, len(e)));
+        for (const k of [0, 1, 2]) b[k] += e[k] * far;
+      }
       const v = (below ? (st.needles ? 0.5 : 0.42) + 0.12 * m.shade : value(m, p, t)) + (detail === 2 ? 0.3 : 0.2) * (R() - 0.5) + (st.needles && detail === 2 ? 0.14 : 0),
         nn = lit(f, p),
         g = clamp(m.wind + 0.4),
