@@ -42,3 +42,49 @@ export function plunge(o: { top: V3; foot: V3; wide: number; a: number; out: num
   mesh.frustumCulled = false, (mesh.renderOrder = 3);
   return { meshes: [mesh] };
 }
+
+/** Where a high fall strikes: water that boils up white, throws rings outward that break and die, and only near its rim is seen to be deep. `hit`: where it strikes (x, the water's level, z); `r`: how far the water reaches (the land hides what is too much). */
+export function churn(o: { hit: V3; r: number; wide: number; clear: string; deep: string; foam: string; sky: string; warm: string; sun: V3 }): Live {
+  const J = 46, N = 88, pos: number[] = [], idx: number[] = [], n = (v: number) => v.toFixed(3);
+  for (let j = 0; j <= J; j++) for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2, d = (j / J) ** 1.25 * o.r; pos.push(Math.cos(a) * d, d, Math.sin(a) * d); }
+  for (let j = 0; j < J; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; idx.push(a, a + 1, a + N + 2, a, a + N + 2, a + N + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)), g.setIndex(idx);
+  const HIGH = `${VN3} float high(vec2 p, float T){ float d = length(p) + 1e-3; vec2 c = p / d; float W = ${n(o.wide / 2)}, boil = exp(-pow(d / (W * 1.9), 2.0)) * (0.5 + 1.5 * vn3(vec3(p * 0.9, T * 3.1))), ring = (vn3(vec3(c * 1.7, d * 0.62 - T * 2.3)) - 0.5) * 1.5 * exp(-d / 6.5) * smoothstep(0.4, 2.6, d), lap = (vn3(vec3(p * 0.7 + 7.0, T * 1.1)) - 0.5) * 0.24; return boil + ring + lap; }`;
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...AIR, hit: { value: new THREE.Vector3(...o.hit) }, clear: { value: lin(o.clear) }, deep: { value: lin(o.deep) }, foam: { value: lin(o.foam) }, sky: { value: lin(o.sky) }, warm: { value: lin(o.warm) }, sd: { value: new THREE.Vector3(...o.sun).normalize() } },
+    vertexShader: `uniform float windT; uniform vec3 hit; varying vec3 w, nn; varying vec2 q; ${HIGH} void main(){ q = position.xz; float h = high(q, windT), a = high(q + vec2(0.25, 0.0), windT), b = high(q + vec2(0.0, 0.25), windT); nn = normalize(vec3(h - a, 0.25, h - b)); w = hit + vec3(q.x, h, q.y); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+    fragmentShader: `uniform float windT; uniform vec3 clear, deep, foam, sky, warm, sd; varying vec3 w, nn; varying vec2 q; ${VN3}
+      void main(){ float d = length(q), T = windT; vec2 c = q / (d + 1e-3); vec3 up = normalize(nn), view = normalize(w - cameraPosition), r = reflect(view, up); float F = 0.05 + 0.95 * pow(1.0 - clamp(dot(-view, up), 0.0, 1.0), 4.0);
+        float far = smoothstep(${n(o.wide * 0.55)}, ${n(o.r * 0.98)}, d), a = vn3(vec3(c * 3.4, d * 0.75 - T * 1.7)), b = vn3(vec3(q * 1.5 - c * T * 1.5, T * 0.6)), l = vn3(vec3(q * 3.6 - c * T * 1.1, T * 0.9 + 5.0)), k = 0.42 * a + 0.34 * b + 0.24 * l, th = mix(0.12, 0.62, pow(far, 0.75)), white = smoothstep(th - 0.09, th + 0.09, k);
+        vec3 body = mix(clear, deep, smoothstep(0.2, 0.9, far)); body = mix(body, sky, clamp(F, 0.0, 1.0) * 0.8); vec3 fo = foam * (0.72 + 0.4 * smoothstep(0.2, 0.75, l) + 0.25 * (up.z - 0.1)); float thru = pow(max(dot(view, sd), 0.0), 3.0); fo += warm * thru * 0.22;
+        gl_FragColor = vec4(mix(body, fo, white), 1.0); }` }), mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false;
+  return { meshes: [mesh] };
+}
+
+/** Water thrown up where a fall strikes: gouts that leave in bursts, rise, open, and come down again by their weight. `up`, `out`: how fast at most (m/s); `ring`: how far from the middle they start. */
+export function spray(o: { from: { at: V3; ring: number; up: number; out: number; n: number; size: number }[]; white: string; shade: string; warm: string; sun: V3; wind?: [number, number] }): Live {
+  const g = new THREE.InstancedBufferGeometry(), at: number[] = [], k: number[] = [], who: number[] = []; let i = 0; for (const f of o.from) for (let j = 0; j < f.n; j++) at.push(...f.at, f.ring), k.push(f.up, f.out, f.size), who.push(i++);
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)), g.setIndex([0, 1, 2, 0, 2, 3]), g.setAttribute("at", new THREE.InstancedBufferAttribute(new Float32Array(at), 4)), g.setAttribute("k", new THREE.InstancedBufferAttribute(new Float32Array(k), 3)), g.setAttribute("who", new THREE.InstancedBufferAttribute(new Float32Array(who), 1)), (g.instanceCount = i);
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...AIR, white: { value: lin(o.white) }, shade: { value: lin(o.shade) }, warm: { value: lin(o.warm) }, sd: { value: new THREE.Vector3(...o.sun).normalize() }, go: { value: new THREE.Vector2(...(o.wind ?? [0, 0])) } },
+    vertexShader: `uniform float windT; uniform vec2 go; attribute vec4 at; attribute vec3 k; attribute float who; varying vec2 q; varying float a, s; varying vec3 w; float h1(float x){ return fract(sin(x * 91.345 + 12.7) * 43758.5453); }
+      void main(){ q = position.xy; float own = h1(who), v = k.x * (0.35 + 0.65 * h1(who + 0.31)), life = 2.0 * v / 9.8 + 0.25, c = windT / life + own * 7.0, id = floor(c), u = fract(c), seed = who + id * 17.13; float A = 6.28318 * h1(seed), burst = 0.6 + 0.4 * h1(floor(windT * 1.7) + 3.0); vec2 d = vec2(cos(A), sin(A)); float T = u * life, V = v * burst;
+        vec3 p = at.xyz + vec3(d.x, 0.0, d.y) * (at.w * sqrt(h1(seed + 0.5)) + k.y * (0.3 + 0.7 * h1(seed + 0.7)) * T * (1.0 - 0.18 * T)) + vec3(go.x, 0.0, go.y) * T * T * 0.5; p.y += V * T - 4.9 * T * T; vec3 vel = vec3(d.x * k.y * 0.6, V - 9.8 * T, d.y * k.y * 0.6);
+        s = h1(seed + 0.9); float size = k.z * (0.4 + 0.8 * s) * (0.55 + 1.1 * u); a = smoothstep(0.0, 0.1, u) * smoothstep(1.0, 0.55, u) * (0.45 + 0.55 * s); w = p; vec4 c4 = viewMatrix * vec4(p, 1.0); vec2 e = normalize((viewMatrix * vec4(vel, 0.0)).xy + vec2(1e-4, 1e-3)), f = vec2(-e.y, e.x); c4.xy += (f * q.x + e * q.y * (1.0 + 0.16 * length(vel))) * size; gl_Position = projectionMatrix * c4; }`,
+    fragmentShader: `uniform vec3 white, shade, warm, sd; varying vec2 q; varying float a, s; varying vec3 w; ${VN3} void main(){ float d = length(q), n = vn3(vec3(q * 2.3 + s * 40.0, s * 9.0)), al = smoothstep(1.0, 0.35, d + 0.7 * (n - 0.5)) * a; if (al < 0.01) discard; float thru = pow(max(dot(normalize(w - cameraPosition), sd), 0.0), 3.0); gl_FragColor = vec4(mix(shade, white, 0.55 + 0.45 * n) + warm * thru * 0.35, al * 0.85); }` }), mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false, (mesh.renderOrder = 4);
+  return { meshes: [mesh] };
+}
+
+/** The cloud a high fall makes of itself: heaps of spray that roll out from where it strikes, climb, tear and are blown off. Each heap is lit as a round thing, bright toward the sun and at its torn rim, so that it reads as billows and not as one fog. `high`: how high most of it climbs (m). */
+export function billow(o: { at: V3; r: number; high: number; n: number; size: number; life: number; dark: string; bright: string; sun: V3; wind: [number, number]; thick?: number }): Live {
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)), g.setIndex([0, 1, 2, 0, 2, 3]), g.setAttribute("who", new THREE.InstancedBufferAttribute(Float32Array.from({ length: o.n }, (_, i) => i), 1)), (g.instanceCount = o.n);
+  const n = (v: number) => v.toFixed(3), m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...AIR, dark: { value: lin(o.dark) }, bright: { value: lin(o.bright) }, sd: { value: new THREE.Vector3(...o.sun).normalize() } },
+    vertexShader: `uniform float windT; attribute float who; varying vec2 q; varying float a, s, up; float h1(float x){ return fract(sin(x * 71.317 + 4.1) * 43758.5453); }
+      void main(){ q = position.xy; float life = ${n(o.life)} * (0.7 + 0.6 * h1(who + 0.2)), c = windT / life + (who + h1(who)) / ${n(o.n)}, id = floor(c), u = fract(c), k = who + id * 13.7, A = 6.28318 * h1(k), tall = h1(k + 0.4); tall *= tall; float T = u * life, slow = 1.0 - exp(-T * 1.1);
+        vec3 p = vec3(${o.at.map(n).join(", ")}) + vec3(cos(A), 0.0, sin(A)) * ${n(o.r)} * (0.25 + (0.35 + 0.75 * (1.0 - tall)) * slow); p.y += ${n(o.high)} * (0.12 + 0.95 * tall) * slow; p.xz += vec2(${n(o.wind[0])}, ${n(o.wind[1])}) * T * (0.3 + 0.9 * tall); s = h1(k + 0.8); float size = ${n(o.size)} * (0.45 + 0.75 * s) * (0.5 + 1.15 * sqrt(u)); up = clamp((p.y - ${n(o.at[1])}) / ${n(o.high)}, 0.0, 1.0);
+        a = smoothstep(0.0, 0.08, u) * pow(1.0 - u, 1.2) * ${n(o.thick ?? 0.5)}; vec4 v = viewMatrix * vec4(p, 1.0); v.xy += q * size; v.z += size * 0.3; gl_Position = projectionMatrix * v; }`,
+    fragmentShader: `uniform float windT; uniform vec3 dark, bright, sd; varying vec2 q; varying float a, s, up; ${VN3} void main(){ float n1 = vn3(vec3(q * 1.7 + s * 31.0, windT * 0.35 + s * 9.0)), n2 = vn3(vec3(q * 4.3 + s * 17.0, windT * 0.6)), d = length(q) + 0.55 * (n1 - 0.5) + 0.28 * (n2 - 0.5), al = smoothstep(0.86, 0.42, d) * a; if (al < 0.006) discard;
+        vec3 nn = normalize(vec3(q + 0.9 * vec2(n1 - 0.5, n2 - 0.5), sqrt(max(0.05, 1.0 - dot(q, q))))), sv = normalize((viewMatrix * vec4(sd, 0.0)).xyz); float lit = clamp(0.3 + 0.6 * dot(nn.xy, normalize(sv.xy + vec2(0.0, 0.35))) + 0.3 * smoothstep(0.45, 0.8, d) + 0.22 * up + 0.5 * (n2 - 0.5), 0.0, 1.0); gl_FragColor = vec4(mix(dark, bright, lit), al); }` }), mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false, (mesh.renderOrder = 4); mesh.userData.unmirrored = true;
+  return { meshes: [mesh] };
+}

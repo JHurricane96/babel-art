@@ -1,5 +1,6 @@
 // Hills that hang in the air (scenes/aloft.ts): each with a shape of its own on top, a broken side and a root that hangs; and the stones, bridges and stairs by which one gets from one to the next.
 import { Mesh, clamp, hex, lerp, mix, norm, rng, smooth, tone, tube, type V3 } from "../models/mesh";
+import { box } from "./kit";
 import type { MeshData } from "../models/types";
 import { vnoise } from "../../vista/common";
 
@@ -49,3 +50,19 @@ export function handrail(at: V3[], side = 1, off = 1.1): MeshData {
   return m.done();
 }
 void clamp;
+/** Stones to walk over, from `a` to `b`, no two alike: slabs, lumps and long ones, their tops in one even slope (so that planks may lie from each to the next); a crumb or two hangs by some. */
+export function stepping(a: V3, b: V3, o: { n: number; r: [number, number]; seed: number; bend?: number }): { stones: Isle[]; at: V3[]; crumbs: Isle[] } {
+  const R = rng(o.seed), side = norm([-(b[2] - a[2]), 0, b[0] - a[0]]), size = Array.from({ length: o.n }, () => lerp(o.r[0], o.r[1], R() ** 1.4)), all = size.reduce((k, r) => k + r, 0), crumbs: Isle[] = []; let run = 0;
+  const at = size.map((r, i): V3 => { const u = (run + r + ((i + 1) / (o.n + 1)) * all) / (3 * all) ; run += 2 * r; const k = (o.bend ?? 0) * Math.sin(Math.PI * u) + 1.5 * (R() - 0.5); return [lerp(a[0], b[0], u) + side[0] * k, lerp(a[1], b[1], u), lerp(a[2], b[2], u) + side[2] * k]; });
+  return { at, crumbs, stones: at.map((p, i) => { const r = size[i], kind = R(); if (R() < 0.6) { const w = R() * TAU, k = r * (0.18 + 0.2 * R()); crumbs.push({ at: [p[0] + Math.cos(w) * r * 1.5, p[1] - r * (0.4 + 1.2 * R()), p[2] + Math.sin(w) * r * 1.5], r: k, deep: k * (1 + R()), seed: o.seed * 17 + i, swell: 0.1, block: R() }); } return { at: p, r, deep: r * (kind < 0.4 ? 0.55 + 0.3 * R() : kind < 0.75 ? 1.1 + 0.5 * R() : 2.1 + 0.8 * R()), seed: o.seed * 31 + i, swell: 0.03, block: kind < 0.4 ? 0.9 : kind < 0.75 ? 0.6 * R() : 0.25, long: 0.72 + 0.7 * R() }; }) };
+}
+/** Planks from each stone to the next (`reach`: how far from its middle a stone carries them), `wide` m, on two beams. */
+export function planks(at: V3[], reach: number[], wide: number, seed: number): MeshData {
+  const m = new Mesh("solid", true), R = rng(seed);
+  for (let i = 0; i < at.length - 1; i++) {
+    const a = at[i], b = at[i + 1], L = Math.hypot(b[0] - a[0], b[2] - a[2]), d = [(b[0] - a[0]) / L, (b[2] - a[2]) / L], s0 = reach[i], s1 = L - reach[i + 1], turn = Math.atan2(-d[1], d[0]), p = (s: number, off = 0, up = 0): V3 => [a[0] + d[0] * s - d[1] * off, lerp(a[1], b[1], s / L) + up, a[2] + d[1] * s + d[0] * off]; if (s1 - s0 < 0.4) continue;
+    for (const e of [-0.32, 0.32]) tube(m, { p: [p(s0 - 0.5, e * wide, 0.02), p(s1 + 0.5, e * wide, 0.02)], r: [0.13, 0.12], w: [0, 0] }, 6, () => hex("#6a4c34"));
+    const n = Math.round((s1 - s0 + 0.6) / 0.36); for (let k = 0; k <= n; k++) box(m, p(s0 - 0.3 + (k / n) * (s1 - s0 + 0.6), 0.1 * (R() - 0.5), 0.17), [0.31, 0.08, wide + 0.35 * R()], tone(hex("#a07c54"), 0.72 + 0.5 * R()), turn + 0.07 * (R() - 0.5), Math.atan2(b[1] - a[1], L));
+  }
+  return m.done();
+}
