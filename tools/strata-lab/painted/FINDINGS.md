@@ -18,7 +18,7 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 
 ### The candidate 73ce74b: the tester's word, 2026-12-24, 16:50 UTC: may be offered, the giant forest still to be looked at on this very id
 - **Heavy set**, 13 of 16 pieces, held against cb81fc8 where both finished (11): 53 clear marks there, 30 here; ten without a fellow by place and second, all looked at (one of them on 0e58076): leaves and reeds drawn coarser. Both filmed places, the meadow and the rice are free of the wandering shadows; the hill at the maple lakes is wooded at once.
-- **Show me: Village of stone houses**, five seconds: no mark. (A first run showed a big tree half a second late: the test had opened the page at detail 1. Withdrawn before it was reported as a finding.)
+- **Show me: Village of stone houses**, five seconds: no mark. cb81fc8 gives none there either, so this does not show that the grass going down round a village is cured: that fault was not brought about here. (A first run showed a big tree half a second late: the test had opened the page at detail 1. Withdrawn before it was reported as a finding.)
 - **Carried over** from bfdf071, which differs in near trees' shadows alone: animals and villages, and one crossing of a move of the origin.
 - **Not cured or not known:** two big trees late in the dunes (22.660 km; a real card is needed), a mark of 250 cells in the giant forest at 8.308 km that cb81fc8 has too.
 - **Not looked at:** something being built as the origin moves, a real card, the page's own loop and governor, rain, falling leaves, wind, the brushes, other days.
