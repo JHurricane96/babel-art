@@ -9,7 +9,7 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 
 | | |
 | --- | --- |
-| `live.mjs` | **first of all:** the page as the owner has it, in its own loop, only watched: what comes, goes or changes at once, as strips of frames to look at. Real time on the render desk; `--slow` here (not yet run anywhere) |
+| `live.mjs` | **first of all:** the page as the owner has it, in its own loop, only watched: what comes, goes or changes at once, as strips of frames to look at. Real time on the render desk; `--slow` here. With `["high",60,-0.35]` before the walk: from high up, only what lies on the ground |
 | `governor.js` | standing still, only the page's steps in how far off trees change their versions: do they show? |
 | `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`) |
 | `herds.js` | each herd round a place from several distances: how much is seen of its bodies and of its reflections, and a picture (`"wet":true`: only those that stand in water; `"far":[0]`: from the way; `"lie":true`: how the land lies between) |
@@ -30,3 +30,5 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 - Who comes takes some seconds to fade in: 18 flamingos "not there" after 3.5 s were there after 5.
 - `P.watch` itself changes things (which trees are chosen; in the seamless branch also where the sharp shadows lie): the first frame after it differed, and trees seemed to flicker every fifth frame. The first picture of each stand is now drawn after the switch.
 - `go` puts the walker where a jump does: at 10.6 km some 175 m from where an unbroken walk passes.
+- The desk's tab is often out of view, and the page's own loop rests then: `live.mjs` twice came back with few pictures or none. It now goes on, and says how many frames were out of view.
+- From high up, `live.mjs` first took all it saw for flat ground: a rock wall sliding past counted as 18% of the ground changing, and ground coming out from behind a crown as 9%. Both were reported as pops from small pictures, and withdrawn. It now follows points of the land itself, lays the picture before over the one after, and plants a shadow of its own to show that it would see one. Look at both pictures in full size before a word is said.
