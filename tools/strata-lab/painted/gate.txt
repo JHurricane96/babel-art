@@ -27,4 +27,4 @@ walk.mjs versions --seed=20261224
 walk.mjs stays --seed=20261224
 walk.mjs shadows --seed=20261224
 walk.mjs blanks --patient --lite --pace=30 --seed=20261224
-visit.mjs
+# (visit.mjs runs with every build, before this list: it builds a page itself, which a version looked at with --of cannot)
