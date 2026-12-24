@@ -104,6 +104,9 @@ Then, with the claude-artifacts tools:
 - **How soon:** the page asks for jobs every five seconds, out of view too, and takes them in the order in which they came to it. Write the real time in `at` (`date -u`): it is only shown and sorted by, but
   invented times confuse whoever looks. (Before version 4,
   2026-12-24 03:32 UTC, one waited more than 40 s with nothing else going on, and one failed because its code could not be fetched at the first try.) One job is drawn at a time: most of a wait is the job before.
+- **It has to be loaded anew every three hours:** claude.ai lets an open tab read its files for some three hours after it was loaded. After that each is "404", while the list of jobs goes on, and new versions
+  no longer reach the tab either (2026-12-24: loaded 08:11 UTC, good at 11:19, refused at 11:21, and so till the owner loaded it at 20:57). A new version loads it anew, so the render machine's session puts one up
+  every 2 h 15 min. Since version 6 a job is then not failed but put back into the line; `desk/now` says `loaded` and, if files cannot be read, `shut`.
 - **Paused or closed? Films go to GitHub's machines** (`github/film.sh`, below), small stills are drawn in the session's own container. Do not wait for the laptop with those, and if one was already in
   the list, delete its document there first (`db_write` `delete`, only while it says waiting), or it is drawn twice. Only what measures speed on a real card waits for Resume.
 - **New versions of the page** come to the open tab by themselves within seconds, and it stays switched on. Publish what changed of `index.html`, `run.html` and `poster.jpg`; count `APP` up, and
