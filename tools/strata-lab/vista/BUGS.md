@@ -234,3 +234,4 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **A dead straight edge on a flat bank** (painted page, since 258c7df, 2026-12-22, in `main` too). The bank is darkened by the wet only in cells of the fine land that have a corner in the water (`wetBeside` in
   `ground.ts`); where the ground is hardly higher than the water it is still dark at the cell's edge, and stops there. Seen at 10.735 km of 20261224, along z = 31100. Cure to try: times how much of the point's
   weight its wet corners have (0 at such an edge, from both sides). For the batch after 2026-12-24.
+- **A low bush seen through tall grass is a row of loose dark scraps** (painted page, 20261225, Golden plains by 11.3 km, some 35 m off): only the tips of its leaves stand out of the grass. Seen by the tester, 2026-12-24.
