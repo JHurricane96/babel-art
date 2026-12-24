@@ -1,20 +1,15 @@
 {
- "at": "2026-12-24 09:17:06",
+ "at": "2026-12-24T12:20:23.670Z",
  "parts": 20,
- "frames": 300,
- "fps": 30,
- "limit": 600,
+ "frames": 20,
+ "fps": 1,
+ "limit": 1100,
  "commit": "",
  "run": [
-  "tools/strata-lab/painted/walk.mjs",
-  "film",
-  "--seed=20261224",
-  "--at=18.9",
-  "--w=1600",
-  "--h=900",
-  "--skip={from}",
-  "--s={secs}",
-  "--crf=6",
-  "--out={out}"
+  "tools/strata-lab/painted/fan.mjs",
+  "part",
+  "--n={from}",
+  "--file={out}",
+  "--list=WyJsaW1pdHMubWpzIiwidmlzaXQubWpzIiwid2Fsay5tanMgY29tcGFueSAtLXNlZWQ9MjAyNjEyMjQiLCJ3YWxrLm1qcyBjYXN0ZXJzIC0tc2VlZD0yMDI2MTIyNCIsIndhbGsubWpzIHN0YXlzIC0tc2VlZD0yMDI2MTIyNCIsIndhbGsubWpzIHNoYWRvd3MgLS1zZWVkPTIwMjYxMjI0Iiwid2Fsay5tanMgb253YXJkIC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQiLCJ3YWxrLm1qcyB2ZXJzaW9ucyAtLXNlZWQ9MjAyNjEyMjQiLCJ3YWxrLm1qcyB0dXJucyAtLXBhdGllbnQgLS1zZWVkPTIwMjYxMjI0Iiwid2Fsay5tanMgYmVoaW5kIC0tc2VlZD0yMDI2MTIyNCIsIndhbGsubWpzIGxhY2tzIC0tc2VlZD0yMDI2MTIyNCIsIndhbGsubWpzIGhvcHMgLS1zZWVkPTIwMjYxMjI0Iiwid2Fsay5tanMgdHJpYW5nbGVzIC0tbGl0ZSAtLXc9Mjg4IC0taD0zMjQgLS1zZWVkPTIwMjYxMjI0Iiwid2Fsay5tanMgbWVuZGVkIC0tc2VlZD0yMDI2MTIyNCIsIndhbGsubWpzIGFzdHJheSAtLXNlZWQ9MjAyNjEyMjQgLS13PTczNiAtLWg9Mzc2IFwiLS13aXRoPSZmdXJ0aGVyPTEmZmluZT0xXCIgLS1kcmF3PTEgLS1uPTMgLS1vZj02IC0tb3V0PXdvcnN0LmpwZyAtLXBhcnQ9MCIsIndhbGsubWpzIGFzdHJheSAtLXNlZWQ9MjAyNjEyMjQgLS13PTczNiAtLWg9Mzc2IFwiLS13aXRoPSZmdXJ0aGVyPTEmZmluZT0xXCIgLS1kcmF3PTEgLS1uPTMgLS1vZj02IC0tb3V0PXdvcnN0LmpwZyAtLXBhcnQ9MSIsIndhbGsubWpzIGFzdHJheSAtLXNlZWQ9MjAyNjEyMjQgLS13PTczNiAtLWg9Mzc2IFwiLS13aXRoPSZmdXJ0aGVyPTEmZmluZT0xXCIgLS1kcmF3PTEgLS1uPTMgLS1vZj02IC0tb3V0PXdvcnN0LmpwZyAtLXBhcnQ9MiIsIndhbGsubWpzIGFzdHJheSAtLXNlZWQ9MjAyNjEyMjQgLS13PTczNiAtLWg9Mzc2IFwiLS13aXRoPSZmdXJ0aGVyPTEmZmluZT0xXCIgLS1kcmF3PTEgLS1uPTMgLS1vZj02IC0tb3V0PXdvcnN0LmpwZyAtLXBhcnQ9MyIsIndhbGsubWpzIGFzdHJheSAtLXNlZWQ9MjAyNjEyMjQgLS13PTczNiAtLWg9Mzc2IFwiLS13aXRoPSZmdXJ0aGVyPTEmZmluZT0xXCIgLS1kcmF3PTEgLS1uPTMgLS1vZj02IC0tb3V0PXdvcnN0LmpwZyAtLXBhcnQ9NCIsIndhbGsubWpzIGFzdHJheSAtLXNlZWQ9MjAyNjEyMjQgLS13PTczNiAtLWg9Mzc2IFwiLS13aXRoPSZmdXJ0aGVyPTEmZmluZT0xXCIgLS1kcmF3PTEgLS1uPTMgLS1vZj02IC0tb3V0PXdvcnN0LmpwZyAtLXBhcnQ9NSJd"
  ]
 }
