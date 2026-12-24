@@ -1404,7 +1404,7 @@ function about(): Here {
   const x = eye.x + origin.x,
     z = eye.z + origin.z,
     [ax, az] = walkOn ? onWay(along + 4) : [x, z];
-  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), crowns: wood.crowns };
+  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns };
 }
 /** And the herds. */
 const walker = (): Walker => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half() });
@@ -2157,6 +2157,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   marks,
   loaded: () => ({ ...loaded, cameBy, began: Math.round(t0) }),
   places: () => places.map((p) => ({ ...p, name: nameOf(p.biome) })),
+  /** From where to where along the day each country lies (m). */
+  countries: () => stretches((s) => regionOf(biomeAt(...pointAt(coarse.pts, coarse.at, s))), dayTo()).map((q) => ({ ...q, name: REGIONS[q.region]?.name })),
   go,
   /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
   stand: async (at: number) => {
