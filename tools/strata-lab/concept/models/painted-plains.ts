@@ -37,7 +37,7 @@ const drybush = twigs({
     // a broad mound, all shoulders
     {},
     // cropped flat by whatever eats it: a table, wide and low, ragged at its rim
-    { h: [1.1, 1.5], lobes: 10, spread: 1.75, size: 0.62, fall: 0.12, brush: 0.05, dead: 3, leaves: ["#5f533a", "#8b784c", "#a49665", "#cbc08f"] },
+    { h: [1.1, 1.5], mid: 1.3, lobes: 10, spread: 1.75, size: 0.62, fall: 0.12, brush: 0.05, dead: 3, leaves: ["#5f533a", "#8b784c", "#a49665", "#cbc08f"] },
     // laid over by the wind, long on one side
     { h: [1.3, 1.8], lobes: 8, spread: 1.2, size: 0.58, fall: 0.8, blown: 1.5, dead: 4, leaves: ["#61402c", "#95643d", "#b5854d", "#d7ad6c"], bark: ["#4a3326", "#79583f", "#a08063"] },
     // half of it dead, and silver
@@ -45,7 +45,7 @@ const drybush = twigs({
     // old: died out in its middle and grown on in a ring
     { h: [1.1, 1.6], lobes: 9, spread: 1.55, size: 0.5, fall: 0.7, ring: 1, dead: 6, leaves: ["#634a32", "#8d6a42", "#a98859", "#ceb27e"] },
     // a thicket of straight wands
-    { h: [1.7, 2.3], lobes: 6, spread: 0.85, size: 0.42, fall: 0.35, brush: 0.92, per: 11, bare: 0.25, leaf: 0.22, wide: 0.28, off: 0.35, dead: 8, leaves: ["#564731", "#847847", "#a19956", "#cec47f"] },
+    { h: [1.7, 2.3], mid: 1.2, lobes: 6, spread: 0.85, size: 0.42, fall: 0.35, brush: 0.92, per: 11, bare: 0.25, leaf: 0.22, wide: 0.28, off: 0.35, dead: 8, leaves: ["#564731", "#847847", "#a19956", "#cec47f"] },
   ],
 });
 
@@ -66,7 +66,9 @@ const deadstalks: Model = (seed, P) => {
     thick = H * [0.011, 0.014, 0.009, 0.006, 0.01, 0.01][habit] * [1.8, 1.4, 1][detail],
     bend = (y: number) => clamp(y / H) ** 1.5,
     room = (k: number) => m.tris + k <= most,
-    stroke = (a: V3, b: V3, w: number, n0: V3, cs: V3[], x0: number, x1: number, side?: V3) => dab(m, a, b, side ?? across(norm(sub(b, a)), ph + a[0] * 9), w, n0, ramp(cs, x0), ramp(cs, x1), bend(a[1]), bend(b[1]), 0.55 + 0.45 * clamp(b[1] / H)),
+    // (few strokes far off have to be broader ones, or it thins out as one goes away from it)
+    broad = [[1, 1, 1.35, 1.75, 1.75, 1.35][habit], [1, 1, 1.12, 1.48, 1.45, 1.65][habit], 1][detail],
+    stroke = (a: V3, b: V3, w: number, n0: V3, cs: V3[], x0: number, x1: number, side?: V3) => dab(m, a, b, side ?? across(norm(sub(b, a)), ph + a[0] * 9), w * broad, n0, ramp(cs, x0), ramp(cs, x1), bend(a[1]), bend(b[1]), 0.55 + 0.45 * clamp(b[1] / H)),
     /** A stalk through `ps`: two strips across one another, so that it has a width from every side. */
     stalk = (ps: V3[], r: number, k: number, cs = stalkC) => {
       const at = Array.from({ length: k + 1 }, (_, i) => curve(ps, i / k)),

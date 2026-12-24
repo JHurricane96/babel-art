@@ -468,7 +468,7 @@ const TWIGS: Record<string, Twiggy> = {
       // a broad dome with shoulders
       {},
       // old, one side dead: silver thorns against the sky
-      { lobes: 6, spread: 0.8, size: 0.44, fall: 0.7, half: 1, dead: 14, leaves: leaves("#7d8064", "#bdb487") },
+      { mid: 1.5, lobes: 6, spread: 0.8, size: 0.44, fall: 0.7, half: 1, dead: 14, leaves: leaves("#7d8064", "#bdb487") },
       // a tall clump of straight wands, drawn together
       { lobes: 5, spread: 0.56, size: 0.36, fall: 0.5, brush: 0.9, per: 11, bare: 0.2, dead: 4, core: 0.6, leaf: 0.2, wide: 0.42, off: 0.5, leaves: leaves("#747f48", "#c0b566") },
       // in flower, two heads of unlike height
@@ -476,7 +476,7 @@ const TWIGS: Record<string, Twiggy> = {
       // laid over by the wind
       { lobes: 9, spread: 0.95, size: 0.42, fall: 0.8, blown: 1.35, dead: 5, leaves: leaves("#77704a", "#b9a162") },
       // a thicket: low, wide, uneven
-      { lobes: 14, spread: 1.5, size: 0.42, fall: 0.3, dead: 6, leaves: leaves("#56643f", "#9d9a5c") },
+      { mid: 1.4, lobes: 14, spread: 1.5, size: 0.42, fall: 0.3, dead: 6, leaves: leaves("#56643f", "#9d9a5c") },
     ],
   },
   mastic: { h: [1, 2.5], far: [1, 0], stems: 4, lobes: 14, spread: 0.6, size: 0.23, fall: 0.85, low: 0.14, girth: 0.016, leaf: 0.27, wide: 0.5, leaves: leaves("#465a30", "#8f9a56"), bloom: { form: "dots", c: ["#6e2a1e", "#96402c"], on: 0.14 } },
