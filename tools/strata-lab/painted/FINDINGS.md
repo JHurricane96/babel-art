@@ -4,24 +4,9 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
-### 1. 20261225: lakes in the jungle stand as slabs with sheer walls 50 m high
-- **Seen:** the lakes are flat square-cornered blocks, as if cut from cake, with a cliff of bare rock and hanging water all along their edge, high above the jungle floor. At 1.7 and 2.6 km the walker stands on top, on the water, to its edge.
-- **Where:** **20261225**, 1.4 to 3 km, 6:20, right at the day's beginning; f69e8f4. Seen from the walker's height and from 60 m up.
-- **By arithmetic** (`shores.ts`, within 200 m of the way): 648 of 1375 shore points in that jungle have water more than 0.5 m over the dry land beside it, at most 51.6 m (x 25596, z 44196). At 6c14b36, before the water was levelled, at most 5.8 m.
-- **Other days, the same check at f69e8f4** (rice terraces left out, their walls are meant): 20261223 blue ice near 40.0 km 1.9 m; 20261224 dunes near 22.3 km 2.0 m and maple lakes near 10.6 km 2.3 m; 20261227 maple lakes near 31.8 km 3.8 m; 20261226, 28 and 29 none. None of these looked at in a picture.
-- **Again:** `spots '{"spots":[[1.4,25596,44196],[1.7,25596,44196],[2.6,25596,44196]],"up":[1.7,60]}' --seed=20261225 --w=960 --h=540 "--with=&further=1" --out=x`; `npx tsx tools/strata-lab/painted/tester/shores.ts 20261225`
-- **Likely:** the levelling of the water (69bb7bc), where a level country's lake reaches past low ground. Not tried.
-- **Picture:** `lakes-as-slabs-20261225-1.4km-f69e8f4.jpg` (left from the walker's height, right from 60 m up; 1.4 and 1.7 km)
-
-### 2. Animals seem to float: their shadows begin well away from their feet
-- **Seen:** on the bright dry sand there is a gap of light between the hooves and the shadow, up to about the length of a leg. Clear from 8 to 20 m.
-- **Where:** 10.3 km (horses, camels) and 10.45 km (gazelles), 9:30, 3872eb1 and still in 5b954f5; from 60 m up also the caravan in the dunes (1.72 km, 6:30, 5b954f5), whose shadows lie apart from the camels.
-- **Again:** `herds '{"at":[10.3,10.45],"most":4,"far":[20,13,8],"w":860,"h":560}' --w=1920 --h=1080 "--with=&further=1" --out=x`
-- **How often:** all four herds that stood on dry ground there, some animals more than others. Not looked at in the other ten countries, nor for people, trees and houses.
-- **Cause, tried:** the legs are thinner than what the sharp shadows can hold. Without any bias the picture is the same; with the sharp shadows' square 30 m to each side instead of 80 (so finer) most leg shadows are there and the gap nearly closes. (`feet '{"km":10.45}' --w=640 --h=360 "--with=&further=1" --out=x`, in software.) The caravan stands further off and was not tried.
-- **Since then:** 86da7f6 gives animals shadows from far off. In 69bb7bc the camels at 10.2 km, from 12 m, still have theirs beginning apart from the hooves (one small picture, in software).
-- **Pictures:** `shadow-off-feet-gazelles-10.45km-3872eb1.jpg`, `shadow-off-feet-cause-10.45km-5b954f5.jpg` (as it is, two ways without bias, finer), `shadow-off-feet-caravan-1.72km-5b954f5.jpg`
-- **Mended on claude/strata-seamless (7a5607b), not yet on the page:** three walkers on the evening snow at 34.4 km, 14 and 8 m off, have shadows that begin at their feet but for a hand's breadth; no stripes on them in the low sun (`shadow-at-feet-34.4km-7a5607b.jpg`). Not looked at: animals on dry sand by day, sunlit walls.
+### 1. Water still a few metres over its shore at two places, days ahead
+- **By arithmetic only** (`shores.ts`, cb81fc8, within 200 m of the way, terraces left out): 20261227 maple lakes near 31.8 km, up to 3.5 m (27 points; x 25626, z 68796); 20261224 an oasis in the dunes near 22.3 km, 2.0 m (27 points; x 5994, z 41616; the lead has it in BUGS.md); on the blue ice near 40 km of 20261223, 5 points. No picture of any yet.
+- **Again:** `npx tsx tools/strata-lab/painted/tester/shores.ts 20261224,20261227`
 
 ### 3. Bushes and plants melt away in full view as one walks up to them
 - **Seen:** a bush a quarter of the picture high, in the middle of the view, turns to a ghost and is gone, leaving the grass it stood in; a prickly pear a third of the picture wide lets the red ground through its pads; a stone at the lower edge comes back the same way.
@@ -57,10 +42,12 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 Nothing at the moment.
 
 ## Closed
+- **Lakes that stood as slabs with sheer walls 50 m high** (20261225, 1.4 to 3 km; f69e8f4). Mended by 0b13639, looked at in cb81fc8 at 1.4, 1.7 and 2.6 km from the walker's height and 60 m up: ordinary jungle; by arithmetic no step is left in that jungle. Was: `lakes-as-slabs-20261225-1.4km-f69e8f4.jpg`; is: `no-slabs-20261225-1.4km-cb81fc8.jpg`.
+- **Animals that seemed to float, their shadows beginning away from their feet** (6c14b36 to f69e8f4). Mended by 7a5607b, looked at in cb81fc8: gazelles on dry sand at 10.3 km and three walkers at 10.6 km, by day, from 24, 14 and 8 m, and at 7a5607b walkers on evening snow at 34.4 km: the shadow begins at the feet. Was: `shadow-off-feet-gazelles-10.45km-3872eb1.jpg`, `shadow-off-feet-caravan-1.72km-5b954f5.jpg`; what I tried: `shadow-off-feet-cause-10.45km-5b954f5.jpg`; is: `shadow-at-feet-gazelles-10.3km-cb81fc8.jpg`, `shadow-at-feet-34.4km-7a5607b.jpg`. Not looked at: stripes on sunlit walls.
 - **A floating rock that materialised in open sky after a jump** (14.5 km; 6c14b36, 3872eb1). At f69e8f4 it is whole as soon as it comes into view; at 2.6, 20.4 and 34.4 km nothing built appears in the first 4 s either. Was: `rock-after-jump-14.5km-3872eb1.jpg`. Not looked at: an unbroken walk.
 - **Trees and shadows that came late when the view was turned quickly** (never listed here; the second programmer's). In 6c14b36 up to 5.2% of the picture came or changed after a turn of 92 degrees in 6 frames (27.5 and 30.7 km), at f69e8f4 at most 0.7% (10.6, 21.7, 27.5, 30.7 km).
 - **Holes in the bodies of animals** (the owner's second example). Found on the old page, where they said: at 10.3 km of 20261223 in 6c14b36, horses that are just coming are bare outlines at first, torn full of holes half way (1.5 s in), and whole after some 2 s; elephants at 5 km likewise. While they came they were painted so wet that the brushes tore them. At f69e8f4 whoever comes is evenly thin and solid from the first: flamingos, elephants, a fox, camels, walkers. Was: `holes-horses-10.3km-6c14b36.jpg`; is: `no-holes-elephants-5km-f69e8f4.jpg`. (`arriving '{"at":[10.3,5],"most":2,"far":14}' --w=1280 --h=720 "--with=&further=1" --out=x`.) Not looked at: herds that go, horses in the new version.
-- **A herd that hung in the sky over a pool higher than its shore** (20261223, 10.6 km after a jump; b75ad7c). Mended by f69e8f4 by arithmetic: no step is left within 200 m of the way in the salt flats, nor at the maple lake near 29.7 km. Not looked at again in a picture. Was: `gazelles-in-the-sky-10.6km-b75ad7c.jpg`.
+- **A herd that hung in the sky over a pool higher than its shore** (20261223, 10.6 km after a jump; b75ad7c). Mended by f69e8f4 by arithmetic: no step is left within 200 m of the way in the salt flats, nor at the maple lake near 29.7 km. Looked at again at 10.6 km in cb81fc8: whoever is there stands on the ground. Was: `gazelles-in-the-sky-10.6km-b75ad7c.jpg`.
 - **Reflections in the salt flats cut off below the feet** (the owner's first example; seen in 6c14b36, 3872eb1, 5b954f5). Closed by 86da7f6 and 69bb7bc, looked at again in b75ad7c: from 110, 50 and 24 m, with the eye at 1.7 m, six herds and groups at 7.6, 8.1, 8.6, 9.1 and 9.6 km have 87 to 112% of their bodies' size in the water, whole and with no cut; so do the horses at 8.0 km from the page's own camera. Was: `reflections-cut-walkers-10.2km-3872eb1.jpg`, `reflections-cut-horses-10.45km-3872eb1.jpg`, `reflections-camels-10.2km-3872eb1.jpg` (the last two from a wrong height); is: `reflections-whole-9.1km-b75ad7c.jpg`. Not looked at: rice terraces, other days, animals that run.
 
 ## Looked at, and how
@@ -83,6 +70,7 @@ Always: 20261223, each country in its middle (1.7, 5, 10.2, 11.7, 14.5, 18.6, 21
 | eleven crossings: 3.25, 6.95, 11.25, 12.15, 16.85, 20.35, 23.05, 25.65, 28.95, 32.25, 36.45 km | 6x, 2.8 s (23 m each) | walker | 1 | f69e8f4 | nothing jumps; what it marked at 3.27 km is a caravan walking by. One frame in five not compared; a crossing is longer than 23 m |
 | 10.6, 21.7, 27.5, 30.7 km | the view turned by 92 degrees in 6 frames, left and right | walker | 1 | f69e8f4 | all but 0.7% of the picture at most is there with the first frame |
 | 20261225: 1.4, 1.7, 2.6 km; the land of 20261223 to 29 by arithmetic | standing | walker and 60 m up | 1 | f69e8f4 | no. 1 |
+| 10.3, 10.6 km; 20261225: 1.4, 1.7, 2.6 km | standing | walker (the 25th also 60 m up) | 1 | cb81fc8 | clean; no shore seen from near by |
 | all twelve | standing, 5.3 s after a jump | walker | 1 | 3872eb1 | no. 4. Its hits at the left edge of the picture were my look's fault |
 | 5, 14.5, 18.6, 21.7, 27.5, 30.7, 34.4, 38 km | standing, 4 s after a jump, wind on | walker | 1 | 3872eb1 | no. 4 again. The rest of what it marked is shadows and grass moving in the wind |
 | mirror flats: 8.5, 10.2, 10.3, 10.45, 10.5, 10.6 km | standing | walker | 1 | 6c14b36, 3872eb1, 5b954f5 | from wrong heights: no. 1, no. 2. The walkers at 10.5 and 10.6 km stand on dry sand and rightly have none |
