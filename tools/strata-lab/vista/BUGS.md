@@ -236,5 +236,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Straight shores on the mirror flats** (painted page, `regions.ts`, 2026-12-24): the film of water is centimetres deep, and near the country's border the ground rises from the middles of a row of cells, so its shore is
   as straight as they are: 462 m at 23.56 km of 20261228, 210 m at the start of 20261227, all more than 200 m from the way (`npx tsx painted/tester/straight.ts DAYS 900 90`). No wall, and not touched yet: a cure has to
   let the ground rise along a line that wanders, and moves up to a metre of land along the border. (What it tells of the blue ice, 0.68 km, and the flower hills, 14.82 km of 20261224, are curves of a lead and of a river.)
-- **Crests beside gorges** (the same, 2026-12-24): where a river runs 35 to 100 m deep past a lake, the bank between them falls steeply. `pools.ts` still counts some twenty of them in five worlds as walls (102 before, 22 to 13 a day),
-  none within 900 m of a way.
+- **Crests beside gorges** (the same, 2026-12-24): where a river runs 35 to 100 m deep past a lake, the bank between them falls steeply. `pools.ts` still counts some twenty of them in five worlds as walls (102 before),
+  none of them within 900 m of a way (`shores.ts`).
