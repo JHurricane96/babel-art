@@ -30,7 +30,8 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **Likely:** their shapes are made only after the picture is shown.
 - **Picture:** `comes-late-after-a-jump-10.72km-cb81fc8.jpg` (page before, page then, as it ought to be before, and then)
 
-- **Also, large, seen in the pictures:** sand dunes, 22.660 km, 1.7 m up, detail 1: two big trees some 100 m off stand there at once, 0.3 s after arriving in cb81fc8, 0.8 s in main 8fc189c (`desert-tree-late-22.660km-cb81fc8.jpg`). High peaks, 4.683 km, 6x, 1.7 m up, detail 2.4: three big conifers 70, 138 and 289 m off, 0.9 to 1.3 s after the first picture in staging 22bbaa7, in software too (`conifer-late-4.685km-22bbaa7.jpg`).
+- **Also, large, seen in the pictures:** sand dunes, 22.660 km, 1.7 m up, detail 1: two big trees some 100 m off stand there at once, 0.3 s after arriving in cb81fc8, 0.8 s in main 8fc189c (`desert-tree-late-22.660km-cb81fc8.jpg`). **Withdrawn:** three late conifers at high peaks 4.683 km. My test opened the page at detail 1 and asked for 2.4 after the jump, so their shapes had never been waited for; opened at 2.4 they are all there from the first picture (cb81fc8, looked at).
+- **In doubt for the same reason (found by the speed programmer):** the conifer, trunk and bushes above, and how late the wood of item 0 comes: both were seen at detail 2.4 with the page opened at 1. To be looked at again, opened at 2.4. The dunes were run at detail 1 throughout and stand.
 
 ### 0b. Maples 100 to 180 m off turn coarse for a moment as one comes nearer
 - **Seen:** at 30x from high up a crown of fine leaves gets large jagged ones and darker patches, though one comes nearer; then it is fine again. Several trees in 6 s.
