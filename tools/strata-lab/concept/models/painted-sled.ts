@@ -202,7 +202,7 @@ const dogsled: Model = (seed, P0) => {
       const [a, b] = [foot(i), foot((i + 1) % n)],
         o = norm(sub(mix(a, b, 0.5), at)),
         p = (u: number, v: number): V3 => along(add(mix(mix(a, b, u), mix(top, [mix(a, b, u)[0], 2.65, mix(a, b, u)[2]], 0.05), v), [0, -0.05 * (1 - v), 0]), o, -0.13 * Math.sin(Math.PI * u) * Math.sin(Math.PI * clamp(v * 1.1)) ** 0.8);
-      sheet(Y.m, breaks(0, 1, [0.5, 0.2, 0.1][d]), breaks(0, 1, [0.5, 0.17, 0.08][d], [0.03, 0.13, 0.71, 0.74]), p, () => o, (q, u, v) => mix(tone(v > 0.72 ? CREAM : OCHRE, mottle(q, 0.6, i) * (1 - 0.1 * smooth(0.4, 0, Math.min(u, 1 - u)))), SNOW, 0.9 * smooth(0.14, 0.02, v + 0.03 * Math.sin(u * 13 + i))));
+      sheet(Y.m, breaks(0, 1, [0.5, 0.2, 0.1][d]), breaks(0, 1, [0.5, 0.17, 0.08][d], [0.03, 0.13, 0.71, 0.74]), p, () => o, (q, u, v) => mix(tone(v > 0.72 ? CREAM : HIDE, mottle(q, 0.6, i) * (1 - 0.1 * smooth(0.4, 0, Math.min(u, 1 - u)))), SNOW, 0.9 * smooth(0.14, 0.02, v + 0.03 * Math.sin(u * 13 + i))));
       stick(Y, foot(i, 1.02), add(top, mul(sub(top, foot(i, 0.9)), 0.13)), 0.03, 0.022, ASH);
       if (d) stick(Y, mix(foot(i), top, 0.62), along(foot(i, 1), norm(sub(foot(i), at)), 1.1), 0.01, 0.01, LINE, { sides: 3 });
       // the snow heaped on its skirts holds it down
