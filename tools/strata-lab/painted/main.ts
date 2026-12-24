@@ -15,7 +15,7 @@ import { REGIONS, regionOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
-import { Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
+import { type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, OWN, terrain } from "./ground";
@@ -376,9 +376,9 @@ function pose(dt: number) {
   return fwd;
 }
 /** All that throws a shadow beyond the sharp ones, some at a time: within some hundred metres everything, and further off what is tall enough to be told there. */
-function* shades(at: { x: number; z: number }, range: 0 | 1) {
-  yield* wood.shades(at, range ? 1400 : 700, 0, !range && !lite);
-  yield* low.shades(at, range ? 600 : 420, range ? 1.3 : 0);
+function* shades(at: { x: number; z: number }, range: 0 | 1, box: Box) {
+  yield* wood.shades(at, range ? 1400 : 700, box, 0, !range && !lite);
+  yield* low.shades(at, range ? 600 : 420, box, range ? 1.3 : 0);
   yield* works.shades(at, range ? 1300 : 500, origin);
 }
 function draw(dt: number) {
@@ -415,7 +415,7 @@ function draw(dt: number) {
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
   // (more can throw a shadow now than when they were last drawn; but one drawing is ended first, or while much arrives none would be)
   if ((wood.cast || low.cast || works.cast) && !light.drawing) (light.stale = true), (wood.cast = low.cast = works.cast = false);
-  light.follow(cam.position, fwd.setY(0).normalize(), level, true, (range) => shades(at, range), patient && frames > 3);
+  light.follow(cam.position, fwd.setY(0).normalize(), level, true, (range, box) => shades(at, range, box), patient && frames > 3);
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
   renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   shifted = false;

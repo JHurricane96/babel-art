@@ -192,6 +192,8 @@ export class Cards {
     });
     delete this.mesh.userData.moves;
     this.mesh.castShadow = false;
+    // (after all that may stand before them)
+    this.mesh.renderOrder = 1;
     this.mesh.onBeforeRender = (r) => void (this.many.value = r.getRenderTarget()?.samples ? 1 : 0);
   }
   /** Fill it with so many, as `put` says of each: where it stands (4), its pictures and shape (4), how (3), how it is turned (2), its hue (3). */

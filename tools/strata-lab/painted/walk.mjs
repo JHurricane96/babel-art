@@ -969,9 +969,27 @@ try {
         const half = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect), yaw0 = P.eye.yaw,
           pic = () => { P.set({ time: 20 }); P.pose(1e3); P.style().resize(W, H, true); for (let i = 0; i < 4; i++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; },
           count = () => two.reduce((s, w) => s + [...w.kinds.values()].reduce((s, k) => s + (k.caster?.list.length ? (k.caster.list.length * k.caster.g.index.count) / 3 : k.meshes.reduce((s, m) => s + (m?.cast ? (m.cast.list.length * m.cast.g.index.count) / 3 : 0), 0)), 0), 0);
+        // (and the far shadows' two pictures: every point of them)
+        const R = P.renderer, gl = R.getContext(), far = [true, true, false].map((all) => {
+          for (const w of two) w.allCast = all;
+          L.stale = true;
+          const render = R.render; let tris = 0, sets = 0;
+          R.render = function (...a) { const to = R.getRenderTarget(), t0 = R.info.autoReset ? 0 : R.info.render.triangles; render.apply(this, a); if (to === L.woods) (tris += R.info.render.triangles - t0), sets++; };
+          P.quiet(false); P.draw(0); R.render = render;
+          const N = L.woods.width, data = new Float32Array(N * N * 4);
+          R.setRenderTarget(L.woods); gl.readPixels(0, 0, N, N, gl.RGBA, gl.FLOAT, data); R.setRenderTarget(null);
+          return { tris, sets, data, use: [L.woodAt?.[0]?.use, L.woodAt?.[1]?.use], N };
+        });
+        // (they are drawn into two places by turns, and rounded a little otherwise in each: so the first and the third are held against each other)
+        far.splice(1, 1);
+        for (const w of two) w.allCast = false;
+        let off = 0, some = 0, most = 0; const spots = []; { const N = far[0].N, w = N / 2, val = (f, i, x, y) => f.data[((i * w + y) * N + f.use[i] * w + x) * 4]; for (const i of [0, 1]) for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const a = val(far[0], i, x, y); const d = Math.abs(a - val(far[1], i, x, y)) * 5990; if (d > most) most = d; if (d > 0.05) off++, spots.push(`${i}:${x},${y} ${(a * 5990).toFixed(1)}/${(val(far[1], i, x, y) * 5990).toFixed(1)}`); if (a < 1) some++; } }
+        out.push({ far: { tris: far.map((f) => f.tris), sets: far.map((f) => f.sets), off, some, most, spots: spots.filter((_, i) => i % Math.ceil(spots.length / 12) === 0), use: far.map((f) => f.use.join()) } });
+        L.noWood = true;
         for (const turn of turns) {
           const at = { x: P.eye.x, z: P.eye.z, yaw: yaw0 + turn }, got = [];
-          for (const all of [true, false]) {
+          // (once before it counts: the first picture after a turn has things in it that are still on their way)
+          for (const all of [true, true, false]) {
             Object.assign(P.eye, at); P.pose(1e3);
             for (const w of two) (w.held = false), (w.allCast = all), (w.was.x = P.eye.x), (w.was.z = P.eye.z), (w.was.y = cam.position.y), (w.was.yaw = at.yaw), w.all(half), (w.held = true);
             const tris = count(), pics = [pic()], keep = c.toDataURL();
@@ -979,14 +997,17 @@ try {
             Object.assign(P.eye, at);
             got.push({ tris, pics, keep });
           }
+          got.shift();
           for (const w of two) (w.held = false), (w.allCast = false), (w.again = true);
           const most = got[0].pics.map((a, i) => { const b = got[1].pics[i]; let m = 0, n = 0; for (let k = 0; k < a.length; k++) { const d = Math.abs(a[k] - b[k]); if (d > m) m = d; if (d > 2) n++; } let s = 0; for (let k = 0; k < a.length; k++) s += Math.abs(a[k] - b[k]); return [m, n, s / (3 * W * H)]; });
           out.push({ keep: got.map((q) => q.keep), turn, tris: got.map((q) => q.tris), most, sun: [Math.asin(L.dir.y) * 57.3, (((Math.atan2(L.dir.x, -L.dir.z) - at.yaw) * 57.3 + 900) % 360) - 180] });
         }
         P.eye.yaw = yaw0;
+        L.noWood = false;
         return out;
       }, [km, opt("turns", "0,1.6").split(",").map(Number)]);
-      if (opt("out", "")) r.forEach((o) => o.keep.forEach((p, i) => writeFileSync(`${opt("out")}-${km}-${o.turn}-${i}.png`, Buffer.from(p.split(",")[1], "base64"))));
+      if (opt("out", "")) r.slice(1).forEach((o) => o.keep.forEach((p, i) => writeFileSync(`${opt("out")}-${km}-${o.turn}-${i}.png`, Buffer.from(p.split(",")[1], "base64"))));
+      { const { far } = r.shift(); tell(far.off === 0 && far.some > 0, `${km} km: ${Math.round(far.tris[1] / 1000)} thousand triangles in ${far.sets[1]} goes into the far shadows' two pictures, where all that stands round about would be ${Math.round(far.tris[0] / 1000)} in ${far.sets[0]}; ${far.off} of the ${far.some} points with something in them lie elsewhere by over 5 cm (${far.most.toFixed(3)} m at most)${far.off ? `: ${far.spots.join("; ")}` : ""}`); }
       for (const o of r) tell(o.most.every(([, n]) => n === 0), `${km} km, turned by ${o.turn}, the sun ${o.sun[0].toFixed(0)} degrees up and ${o.sun[1].toFixed(0)} from where we look: ${Math.round(o.tris[1] / 1000)} thousand triangles into the sharp shadows where all would be ${Math.round(o.tris[0] / 1000)}; the picture differs by ${o.most.map(([m, n]) => `${m} (${n} points)`).join(", ")} at most: as chosen, and 7 m on`);
     }
     console.log(since());
@@ -1178,6 +1199,8 @@ try {
           P.walk(walk > 0, 6);
           for (let k = 0; k < Math.max(45, walk * 30); k++) { P.step(1 / 30); P.pose(1 / 30); while (P.busy() && k % 5 === 0) { P.step(0); await rest(); } }
           P.walk(false);
+          // (chosen anew as in a walk that was drawn all the way: with some metres to spare, and not with as many as after a leap)
+          P.quiet(true); for (let k = 0; k < 3; k++) P.draw(0); for (const w of [P.wood(), P.low()]) w.again = true; for (let k = 0; k < 8; k++) P.draw(0); P.quiet(false);
           // (what is drawn is told by what is drawn: each shape's own count, in the scene's pass and in the shadows')
           const by = {}, shade = {}, info = R.info.render, direct = R.renderBufferDirect, main = P.parts.dev().main, of = new Map(), f1 = P.fine();
           const name = (g, n) => g.traverse((o) => of.set(o, n));

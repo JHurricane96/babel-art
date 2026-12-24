@@ -87,6 +87,13 @@ const LIT = {
 // more, and the ground is not drawn at all if it asks for 17: `limits.mjs` counts.)
 /** Half as wide as each of the pictures of the far shadows (m). */
 const WOOD_HALF = [230, 620];
+/** The box a far shadow's picture is taken of: its middle, the two ways across it, and so many metres to each side. (Its depth takes in all there is.) */
+export interface Box {
+  m: THREE.Vector3;
+  right: THREE.Vector3;
+  up: THREE.Vector3;
+  half: number;
+}
 /** How deep they are, towards the sun. */
 const WOOD_DEEP = 5990;
 const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[2]; uniform vec4 woodOn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
@@ -392,7 +399,7 @@ export class Light {
   }
   /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's; `level`: how high the ground lies there; `gather`: the trees that throw those, some at a
    * time; `slow`: to be drawn so too, over some frames, while the ones before serve. */
-  follow(eye: THREE.Vector3, fwd: THREE.Vector3, level: number, woods: boolean, gather?: (range: 0 | 1) => Generator<THREE.Mesh[]>, slow = false) {
+  follow(eye: THREE.Vector3, fwd: THREE.Vector3, level: number, woods: boolean, gather?: (range: 0 | 1, box: Box) => Generator<THREE.Mesh[]>, slow = false) {
     const n = this.near,
       step = (2 * n) / this.fine,
       c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, level, eye.z + fwd.z * n * 0.72);
@@ -436,7 +443,7 @@ export class Light {
       k.lookAt(m);
       k.updateProjectionMatrix();
       k.updateMatrixWorld();
-      this.job = { i, some: gather!(i), m: new THREE.Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse) };
+      this.job = { i, some: gather!(i, { m: m.clone(), right, up, half: R }), m: new THREE.Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse) };
       for (const v of [T.viewport, T.scissor]) v.set((1 - o.use) * w, i * w, w, w);
       const was = this.r.getClearColor(new THREE.Color()),
         al = this.r.getClearAlpha();
