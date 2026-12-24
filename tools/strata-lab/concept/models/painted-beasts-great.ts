@@ -89,7 +89,7 @@ const WHITE: Build = sized(
 
 // ---- The wolf, 0.8 m at the shoulder: long legged and narrow, dark over the back, pale below and on its legs and cheeks.
 const WF = { coat: hex("#66696f"), dark: hex("#35383e"), pale: hex("#93959a"), nose: hex("#222223"), warm: hex("#716b65") };
-const WOLF: Build = {
+export const WOLF: Build = {
   coat: WF.coat,
   under: WF.pale,
   pale: [-0.25, -0.65],
