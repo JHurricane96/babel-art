@@ -98,7 +98,7 @@ function work(job: any) {
         for (let i = 0; i < l.length; i += 6) if (Math.abs(l[i] - o1.x) < o1.r - 4 && Math.abs(l[i + 2] - o1.z) < o1.r - 4) for (let e = 0; e < 6; e++) out.push(l[i + e]);
         return out;
       },
-      b = o1 ? roughBand(job.gi, job.r0, job.r1, job.spec, way, WADE, o1) : buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE),
+      b = o1 ? roughBand(job.gi, job.r0, job.r1, job.spec, way, WADE, o1) : buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, undefined, job.sketch),
       few: number[] = [],
       T = b.trees;
     if (T)

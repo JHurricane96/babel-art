@@ -231,6 +231,8 @@ export class Light {
   private woodAt = { m: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3() };
   /** Other trees stand there now: draw them anew. */
   stale = true;
+  /** For a check: leave out the far woods' shadows. */
+  noWood = false;
   /** A picture of the far woods' shadows under way: a few kinds of tree a frame. */
   private job?: { some: Generator<THREE.Mesh[]>; m: THREE.Matrix4 };
   constructor(
@@ -378,7 +380,7 @@ export class Light {
     this.sun.target.updateMatrixWorld();
     LIT.nearAt.value.set(c.x, c.y, c.z, n);
     this.flash.target.position.copy(c);
-    LIT.woodOn.value = woods ? 1 : 0;
+    LIT.woodOn.value = woods && !this.noWood ? 1 : 0;
     if (!woods) return;
     // (their trees stand still and the sun hardly moves: the picture of them serves until we have gone some way. Put on whole steps of its own grid, so that
     // the next one falls on the same places.)

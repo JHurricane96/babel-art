@@ -396,6 +396,54 @@ export class Wood {
     this.cards?.moved(dx, dz);
     this.leaves?.moved(dx, dz);
   }
+  /** Which versions of which shapes are wanted for what stands in `T`, seen from a place in the world: by `(kind * seeds + seed) * 3 + version`, how urgent each is. 0: before the next picture (it
+   * is in view, or throws its shadow there; or `all`); 1: we need only turn round; more: when we have gone so far (m), as far as `ahead`. `only`: of these trees. */
+  wanted(T: Float32Array, at: { x: number; z: number; yaw: number }, half: number, ahead: number, all = false, only?: number[]) {
+    const out = new Map<number, number>(),
+      { reach, seeds, low } = this,
+      flats = !!this.flats,
+      fx = Math.sin(at.yaw),
+      fz = Math.cos(at.yaw),
+      tan = Math.tan(Math.min(1.4, half + 0.2)),
+      want = (id: number, lod: number, u: number) => {
+        const k = id * 3 + lod;
+        if (u <= 1 + ahead && u < (out.get(k) ?? 1e9)) out.set(k, u);
+      };
+    for (let o = 0, n = only ? only.length : T.length / 6; o < n; o++) {
+      const i = (only ? only[o] : o) * 6,
+        x = T[i] - at.x,
+        z = T[i + 2] - at.z,
+        e = Math.sqrt(x * x + z * z),
+        kind = T[i + 4],
+        id = kind * seeds + ((T[i + 5] % 100) % seeds),
+        f = x * fx + z * fz,
+        // (`sorted` gives each tree its own line; `choose` has some slack)
+        j = 0.88 + 0.24 * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 5),
+        now = all || e < 130 || (f > -30 && Math.abs(x * fz - z * fx) < Math.max(0, f) * tan + 40) ? 0 : 1;
+      if (low && e > reach[2] * j * seenBy(T[i + 3]) + 24 + ahead) continue;
+      for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
+        const last = lod === 2 || (this.whole && lod === 1),
+          gap = Math.max(0, lod ? reach[lod - 1] * j * OVER[0] - 24 - e : 0, last ? 0 : e - reach[lod] * j * OVER[1] - 24),
+          u = gap ? 1 + gap : now;
+        want(id, lod, u);
+        // (a low thing's picture is taken of its middle version; and the leaves that fall are learnt from the first of a kind)
+        if (low && flats && lod === 2) want(id, 1, u);
+        if (!low && !lod && kind < 100) want(kind * seeds, 0, u);
+      }
+      // (the far woods' shadows are thrown by the far versions of all, in view or not, and with a low sun from far behind us; a phone's bushes throw theirs by the middle one; and what a stone is coloured by is its first shape)
+      if (!low) want(id, 2, 0);
+      else if (flats && e < LOW_CASTS + 24) want(id, 1, now);
+      if (isRock(kind)) want(kind * seeds, 0, 0);
+    }
+    return out;
+  }
+  /** The same for what stands about us now, when we have gone on `ahead` metres. */
+  coming(at: { x: number; z: number; yaw: number }, half: number, ahead: number) {
+    const r = this.reach[this.low ? 1 : 0] * 1.3 + ahead + TILE,
+      only: number[] = [];
+    for (let i = Math.floor((at.x - r) / TILE); i <= Math.floor((at.x + r) / TILE); i++) for (let j = Math.floor((at.z - r) / TILE); j <= Math.floor((at.z + r) / TILE); j++) for (const q of this.tiles.get(i * 4096 + j) ?? []) only.push(q);
+    return this.wanted(this.T, at, half, ahead, false, only);
+  }
   has = (kind: number) => this.kinds.has(kind * this.seeds);
   /** Make trees (places in the world) ready to stand here: by the tile they stand on, and what the card is told of each. Some milliseconds' work, for
    * frames of their own, once their kinds are made: `part` of `parts` of them, on to what the parts before have made. */
@@ -615,7 +663,9 @@ export class Wood {
     return Math.hypot(cam.x - this.made.x, cam.z - this.made.z) + (step < 60 ? step : 0) > this.slack - 1;
   }
   /** To be chosen anew, wherever we are; a little at a time will do. */
-  private again = false;
+  again = false;
+  /** How many things in view had no shape yet when it was last chosen. */
+  lacks = 0;
   /** Choose what is drawn for a camera (from the origin; `yaw` from north toward east). True if it had to choose anew. `most`: the time it may take of this
    * frame (ms); it goes on in the next, and what was chosen before is drawn meanwhile. */
   see(cam: { x: number; y: number; z: number; yaw: number }, half: number, horizon?: Horizon, most = Infinity) {
@@ -664,7 +714,8 @@ export class Wood {
       for (const m of k.meshes) if (m) (m.next = []), m.cast && (m.cast.next = []);
       if (k.caster) k.caster.next = [];
     }
-    let n = 0;
+    let n = 0,
+      lack = 0;
     for (const [key, list] of this.tiles) {
       const tx = Math.floor(key / 4096 + 1e-9),
         cx = tx * TILE + TILE / 2 - ox - cam.x,
@@ -698,6 +749,8 @@ export class Wood {
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
           if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - this.slack) || (lod < 2 && !(this.whole && lod) && e > reach[lod] * j * OVER[1] + this.slack)) continue;
           const m: Kind["meshes"][number] | undefined = k.meshes[lod];
+          // (asked for well before: `wanted`. For a check, how many in view are not there yet, that should be seen in full)
+          if (!m && seen && (!lod || e > reach[lod - 1] * j * OVER[1]) && (lod === 2 || e < reach[lod] * j * OVER[0])) lack++;
           if (!m) continue;
           if (seen) m.next.push(q), drawn[lod]++;
           // (its shadow goes over from one version to the next as it does itself, seen or not: a shadow that changes at once shows)
@@ -726,6 +779,7 @@ export class Wood {
     }
     if (flats) flats.pics.done(), this.tellFlat(flats);
     this.drawn = drawn;
+    this.lacks = lack;
   }
 }
 

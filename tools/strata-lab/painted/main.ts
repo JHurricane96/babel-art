@@ -8,8 +8,9 @@ import * as THREE from "three";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec, hash2 } from "../vista/common";
+import { PART } from "../vista/grids";
 import { append, cumulativeOf, pointAt } from "../vista/journey";
-import { type LandData, setLand, shaped, worldSize } from "../vista/land";
+import { type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
 import { REGIONS, regionOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { FINE, Styler } from "../concept/stage/looks";
@@ -40,8 +41,8 @@ const $ = (id: string) => document.getElementById(id)!,
 
 // ---- Workers -----------------------------------------------------------------------------------------
 const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" })),
-  nW = Number(Q.get("workers")) || Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
-interface Job { msg: any; ok: (d: any) => void; no: (e: Error) => void; /** When it was asked for, and when begun. */ at: number; begun: number }
+  nW = Number(Q.get("workers")) || Math.max(2, Math.min(12, (navigator.hardwareConcurrency || 4) - 1));
+interface Job { /** Nobody waits for it any more (another place was chosen): it need not be done; and what to do then. */ stale?: () => boolean; drop?: () => void; msg: any; ok: (d: any) => void; no: (e: Error) => void; /** When it was asked for, and when begun. */ at: number; begun: number }
 const queue: Job[] = [],
   idle: Worker[] = [],
   busy = new Map<Worker, Job>(),
@@ -72,7 +73,7 @@ const jobs: Record<string, { n: number; most: number; /** Worked at (ms, by all 
 const pump = () => {
     // (while we are being shown the land, the next is made by one worker, as long as there is plenty of it round us: two of them took the processor from the drawing on a
     // machine with four: at 6x the longest frame was 38 ms, and is 22. If it runs short, by half of them; and the faster we go the sooner: at 30x one alone let it shrink to 606 m)
-    const most = $("loading").hidden ? (room() > 1000 + 20 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
+    const most = completing ? Math.max(2, nW - 1) : $("loading").hidden ? (room() > 1000 + 20 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
     while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
         // (a laying is some twenty bands, asked for at once: a hamlet, or an animal's shape, does not wait for the end of it)
@@ -82,7 +83,7 @@ const pump = () => {
       w.postMessage(j.msg);
     }
   },
-  ask = (msg: any) => new Promise<any>((ok, no) => (queue.push({ msg, ok, no, at: performance.now(), begun: 0 }), pump()));
+  ask = (msg: any, stale?: () => boolean, drop?: () => void) => new Promise<any>((ok, no) => (queue.push({ msg, ok, no, at: performance.now(), begun: 0, stale, drop }), pump()));
 const say = (t: string) => {
   $("loading").hidden = !t;
   $("loading").textContent = t;
@@ -121,9 +122,10 @@ const scene = new THREE.Scene(),
 const without = (what: string) => (Q.get("without") ?? "").split(",").includes(what);
 /** On a small screen what stands far off is drawn as pictures of itself (cards.ts). */
 const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures(renderer, of) : undefined),
-  wood = new Wood(light.casters, false, false, pictures(TREES)),
+  sheets = [pictures(TREES), pictures(LOW)],
+  wood = new Wood(light.casters, false, false, sheets[0]),
   /** Shrubs and rocks. */
-  low = new Wood(undefined, true, !lite, pictures(LOW)),
+  low = new Wood(undefined, true, !lite, sheets[1]),
   life = new Life(),
   herds: Herds = new Herds(
     { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
@@ -235,15 +237,15 @@ function resize() {
   style.clear = clear;
 }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
-function sunny(p: { x: number; z: number; az: number }, a: number, up: number) {
+function sunny(p: { x: number; z: number; az: number }, a: number, up: number, height = (x: number, z: number) => grids.height(x, z)) {
   let lit = 0,
     n = 0;
   for (const [d, r, k] of [[8, 0, 2], [20, 8, 2], [30, -12, 2], [60, 20, 2], [90, -30, 1.5], [150, 0, 1.5], [260, 70, 1], [260, -70, 1], [500, 0, 1], [900, 200, 1], [900, -200, 1], [1800, 0, 1]]) {
     const x = p.x + Math.sin(p.az) * d + Math.cos(p.az) * r,
       z = p.z + Math.cos(p.az) * d - Math.sin(p.az) * r,
-      h = grids.height(x, z) + 1.5;
+      h = height(x, z) + 1.5;
     let free = 1;
-    for (let t = 12; t < 12000; t *= 1.25) if (grids.height(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
+    for (let t = 12; t < 12000; t *= 1.25) if (height(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
     lit += free * k;
     n += k;
   }
@@ -254,12 +256,12 @@ let opened = 1,
   ahead = 1;
 /** Where the sun stands for a view, as a painter would have it: off to one side and behind us, where it lights the most of
  * what lies in front. Hills to that side may be in its way, so each side is tried against the land. (Degrees from north.) */
-function sunFor(p: { x: number; z: number; az: number }, el: number) {
+function sunFor(p: { x: number; z: number; az: number }, el: number, height?: (x: number, z: number) => number) {
   const az = p.az / deg;
   let best = { az: az + 216, el, s: -9 };
   for (const off of [216, 232, 144, 128, 200, 160, 250, 110])
     for (const up of [el, el + 6, el + 14, el + 24]) {
-      const s = sunny(p, (az + off) * deg, Math.tan(up * deg)) - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.011 * (up - el);
+      const s = sunny(p, (az + off) * deg, Math.tan(up * deg), height) - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.011 * (up - el);
       if (s > best.s) best = { az: az + off, el: up, s };
     }
   return best;
@@ -298,12 +300,18 @@ function shine() {
 }
 let held = { az: 0, el: 20 };
 /** Set it all at once: we are somewhere else, or it was asked for. */
+/** Where the sun stands at each place of the day. The land itself is asked what would hide it, not what lies here of it: that is not all there yet when a place is come to. */
+let all: typeof suns | undefined;
+const daySuns = () => (all ??= places.map((p) => ({ at: p.at, ...sunFor(p, light1.at(p.at / DAY()).look.sun.el, ground) })));
+/** The place we went to last, and where the sun was to stand there, in what weather. */
+let bound: { p: Spot; sun: { az: number; el: number }; weather: string } | undefined;
 function dress() {
   resets++;
   skyAz = eye.yaw;
   const here1 = { x: eye.x + origin.x, z: eye.z + origin.z, az: skyAz };
-  suns = places.map((p) => ({ at: p.at, ...sunFor(p, light1.at(p.at / DAY()).look.sun.el) }));
-  if (weather !== "day") held = sunFor(here1, light1.fixed(weather).look.sun.el);
+  // (at the place we have just come to it stands where it was reckoned with when its land was laid)
+  suns = daySuns();
+  if (weather !== "day") held = bound && bound.weather === weather && Math.hypot(bound.p.x - here1.x, bound.p.z - here1.z) < 3 ? bound.sun : sunFor(here1, light1.fixed(weather).look.sun.el, ground);
   light.begin(skyAz, { x: eye.x, z: eye.z }, light1.fixed("storm").look.storm);
   shine();
   opened = ahead = sunny(here1, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
@@ -397,8 +405,8 @@ const spec = (gi: number, x: number, z: number): GridSpec => {
     return gi === 2 ? { x0: 0, z0: 0, cell: S / g.n, n: g.n } : { x0: at(x), z0: at(z), cell: g.cell, n: g.n };
   },
   /** A grid in bands, each a worker's job. `way`: where the walk will pass (no trees on it). */
-  bands = (gi: number, s: GridSpec, way: [number, number][], got: (b: any, r0: number, r1: number) => unknown) =>
-    Promise.all(Array.from({ length: Math.ceil(s.n / 128) }, (_, k) => ask({ type: "band", gi, r0: k * 128, r1: Math.min(s.n, k * 128 + 128), spec: s, way, across: lite }).then((d) => got(d.band, k * 128, Math.min(s.n, k * 128 + 128))))),
+  bands = (gi: number, s: GridSpec, way: [number, number][], got: (b: any, r0: number, r1: number) => unknown, sketch?: (r0: number) => Uint8Array) =>
+    Promise.all(Array.from({ length: Math.ceil(s.n / 128) }, (_, k) => ask({ type: "band", gi, r0: k * 128, r1: Math.min(s.n, k * 128 + 128), spec: s, way, across: lite, sketch: sketch?.(k * 128) }, stale()).then((d) => got(d.band, k * 128, Math.min(s.n, k * 128 + 128))))),
   joined = (a: Float32Array[]) => {
     const T = new Float32Array(a.reduce((n, t) => n + t.length, 0));
     a.reduce((o, t) => (T.set(t, o), o + t.length), 0);
@@ -407,6 +415,79 @@ const spec = (gi: number, x: number, z: number): GridSpec => {
   /** What stands here and has not been made yet: each kind in a few shapes and three versions. */
   grow = (w: Wood, T: Float32Array, got: (add: () => THREE.Mesh) => unknown) =>
     Promise.all(Wood.kindsIn(T).filter((k) => !w.has(k)).flatMap((k) => Array.from({ length: w.seeds * 3 }, (_, i) => ask({ type: "tree", kind: k, seed: Math.floor(i / 3), lod: i % 3 }).then((d) => got(() => w.add(k, Math.floor(i / 3), i % 3, d.tree))))));
+/** Show a place as soon as there is what is in view, and make the rest behind it. (A check is given all of it at once, unless it asks.) */
+const quick = !Q.has("hold") || Q.has("sketch");
+/** Whether we have gone to yet another place since now. */
+const stale = () => {
+  const my = trip;
+  return () => my !== trip;
+};
+/** The shapes of trees and of low things that are made or being made, by `Wood.wanted`'s numbers. They are kept, wherever we go. */
+const shapes = new Map<Wood, Map<number, Promise<unknown>>>();
+/** Shapes that have come and are not on the card yet: they go there one a frame, or all at once while there is no picture to hold up. */
+let arrived: (() => void)[] = [];
+/** Have shapes made, the most urgent first, those that are not. Kept waiting till all of these are on the card. */
+function shape(w: Wood, want: Map<number, number>, most = Infinity) {
+  const have = shapes.get(w) ?? shapes.set(w, new Map()).get(w)!;
+  return Promise.all(
+    [...want]
+      .filter((a) => a[1] <= most)
+      .sort((a, b) => a[1] - b[1])
+      .map(([key]) => {
+        let p = have.get(key);
+        if (!p) {
+          const lod = key % 3,
+            id = (key - lod) / 3,
+            seed = id % w.seeds,
+            kind = (id - seed) / w.seeds;
+          p = ask({ type: "tree", kind, seed, lod }, stale(), () => have.delete(key)).then((d) => new Promise<void>((ok) => {
+            const put = () => (ready(w.add(kind, seed, lod, d.tree)), (w.again = true), ok());
+            if (leaving) put();
+            else arrived.push(put);
+          }));
+          have.set(key, p);
+        }
+        return p;
+      }),
+  );
+}
+/** Before the first picture of a place the land need only be sketched (../vista/grids.ts, `buildBand`) where we do not look, and are not near: it is laid in full behind the picture
+ * (`complete`). Which parts of a band those are. What stands between us and the sun throws its shadow before us, further the lower that is: there it is laid in full, too. (`sun`: where it
+ * will stand, in degrees.) */
+const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: Spot, sun: { az: number; el: number }) => (r0: number) => {
+  const long = Math.min([2300, 16000, 27000][gi], [60, 400, 900][gi] / Math.tan(Math.max(2, sun.el) * deg) + [200, 1500, 0][gi]),
+    wide = [260, 1600, 4000][gi],
+    [sx, sz] = [Math.sin(sun.az * deg), Math.cos(sun.az * deg)],
+    near = [300, 2600, 0][gi],
+    side = [130, 700, 5000][gi],
+    tan = Math.tan(Math.min(1.45, half() + 0.12)),
+    [fx, fz] = [Math.sin(p.az), Math.cos(p.az)],
+    W = PART * s.cell,
+    H = 128 * s.cell,
+    z = s.z0 + r0 * s.cell - p.z;
+  return Uint8Array.from({ length: s.n / PART }, (_, k) => {
+    const x = s.x0 + k * W - p.x;
+    if (Math.hypot(Math.max(x, 0, -x - W), Math.max(z, 0, -z - H)) <= near) return 0;
+    // (toward the sun: does it come within so far of the line to there?)
+    const cx = x + W / 2,
+      cz = z + H / 2,
+      on = Math.min(long, Math.max(0, cx * sx + cz * sz));
+    if (long && Math.hypot(cx - on * sx, cz - on * sz) < wide + 0.6 * Math.hypot(W, H) * 0.7) return 0;
+    let behind = 0,
+      left = 0,
+      right = 0;
+    for (let q = 0; q < 4; q++) {
+      const ex = x + (q & 1) * W,
+        ez = z + (q >> 1) * H,
+        d = ex * fx + ez * fz,
+        l = ex * fz - ez * fx;
+      if (d < 0) behind++;
+      if (l < -Math.max(d, 0) * tan - side) left++;
+      if (l > Math.max(d, 0) * tan + side) right++;
+    }
+    return +(behind === 4 || left === 4 || right === 4);
+  });
+};
 /** Put the origin at a place in the world (whole metres, and whole tiles of grass). */
 function put(x: number, z: number) {
   origin = { x: Math.round(x / 24) * 24, z: Math.round(z / 24) * 24 };
@@ -488,7 +569,9 @@ let chores: (() => void)[] = [];
 const chore = <T,>(f: () => T) => new Promise<T>((ok, no) => chores.push(() => { try { ok(f()); } catch (e) { no(e as Error); } })),
   /** For checks: what happened in which frame, and how long the layings took. */
   notes: { frame: number; what: string; ms: number }[] = [];
-let ticks = 0;
+let ticks = 0,
+  /** How long a frame takes just now (ms). */
+  pulse = 16;
 const note = (what: string, ms = 0) => notes.push({ frame: ticks, what, ms }) > 400 && notes.shift();
 
 /** Layings at work on their shadows; and the sun's own round of them, strip by strip over both grids, while it moves (-1: none under way). */
@@ -529,7 +612,11 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   const T = joined(trees),
     U = joined(lows),
     make = (add: () => THREE.Mesh) => (my === trip ? chore(() => ready(add())) : 0);
-  if (!gi) await Promise.all([grow(wood, T, make), grow(low, U, make)]);
+  if (!gi && quick) {
+    const at = { x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw },
+      ahead = 40 + going * 8;
+    await Promise.all([shape(wood, wood.wanted(T, at, half(), ahead, true)), shape(low, low.wanted(U, at, half(), ahead, true))]);
+  } else if (!gi) await Promise.all([grow(wood, T, make), grow(low, U, make)]);
   // the hills' shadows on it, a strip at a time (again, if the sun was moved meanwhile)
   while (sweeping >= 0 && my === trip) await chore(() => ((swept = -1), sweep())); // (the sun's own round of them is finished first)
   striping++;
@@ -537,11 +624,12 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     if (sun !== resets) (sun = resets), (k = 0);
     await chore(() => light.hillsOf(gi, { tex: grids.back(gi).tex, at: grids.at(s) }, k, STRIPS));
   }
-  striping--;
   if (my !== trip) return;
+  striping--;
   const stand = gi ? undefined : [await sorted(wood, T), await sorted(low, U)];
   await chore(() => {
     grids.swap(gi, s);
+    lies[gi] = "whole";
     light.hillsIn(gi, false);
     if (stand) wood.plant(stand[0]), low.plant(stand[1]), (light.stale = true);
     grass.again();
@@ -549,6 +637,19 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     note(gi ? "middle" : "fine", performance.now() - t);
   });
   laying[gi] = false;
+}
+/** What was only sketched for the first picture is laid in full behind it, as the land is on the way. (The far one has but one laying: it is filled in where it lies.) */
+let completing = false;
+/** Each going to a place, from the press to the first picture: when its parts were done (ms), and how long this side was at work putting shapes on the card. */
+const goings: Record<string, number>[] = [];
+async function complete(p: Spot, farToo: boolean) {
+  const my = trip,
+    s = spec(2, p.x, p.z);
+  completing = true;
+  await Promise.all([lay(0, p.x, p.z), lay(1, p.x, p.z), farToo && bands(2, s, [], (b, r0, r1) => chore(() => my === trip && grids.fill(2, r0, r1, b))).then(() => chore(() => my === trip && (grids.swap(2, s), (lies[2] = "whole"))))]);
+  if (my !== trip) return;
+  completing = false;
+  mark("complete");
 }
 /** See that there is land ahead: a grid is laid anew as soon as the best place for its middle, some way ahead, has moved on from
  * where that is. The fine one then always reaches past the furthest trees. */
@@ -619,7 +720,8 @@ async function find(to: number) {
 }
 
 let trip = 0,
-  far = false,
+  /** How each of the three grids lies there: not at all yet, only sketched out of view (`unseen`), or whole. */
+  lies: ("" | "sketched" | "whole")[] = ["", "", ""],
   /** On our way to another place, the land of which is being made. */
   leaving = false,
   warmed = false,
@@ -646,7 +748,7 @@ async function foresee() {
       if (!seen.has(key)) seen.add(key), noted.push({ o: o as THREE.Mesh, m, s, c, to });
     };
   resize();
-  samples.push(Wood.samples(false, false), Wood.samples(true, !lite));
+  samples.push(Wood.samples(false, false, sheets[0]), Wood.samples(true, !lite, sheets[1]));
   // (all that may move is there for this once: the wet paint has programs only for a frame in which something does)
   const strange = samples.map((w) => w.group),
     hid: THREE.Object3D[] = [],
@@ -663,6 +765,8 @@ async function foresee() {
     // (which way things face, for the brushes: of what is not to be seen just now, too)
     renderer.setRenderTarget(tiny);
     scene.traverse((o) => o.userData.facing && note(o, scene, cam, o.userData.facing as THREE.Material));
+    sheets[0]?.foreseen((m, s, c, to) => (renderer.setRenderTarget(to), note(m, s, c)));
+    renderer.setRenderTarget(tiny);
     // (their shadows, a tree's as `ready` has them; and those of the far woods)
     scene.traverse((o) => (o.userData.casts || (o as THREE.Mesh).castShadow) && (o as THREE.Mesh).customDepthMaterial && note(o, o.userData.casts ? wings : scene, cam, (o as THREE.Mesh).customDepthMaterial));
     note(new THREE.Mesh(new THREE.BufferGeometry(), SHADE), light.casters, cam);
@@ -688,12 +792,26 @@ async function foresee() {
     }
   }
 }
-async function go(i: number) {
-  const p = places[i],
-    my = ++trip,
+/** Go to a place of the day, or to any other spot. Whoever is asked to go on to yet another before that is there lets it be: only the last one goes on to its end (true). */
+async function go(to: number | Spot): Promise<boolean> {
+  const p = typeof to === "number" ? places[to] : to,
+    next = trip + 1;
+  if (!p) return false;
+  try {
+    return await travel(p, typeof to === "number" ? to : Math.max(0, places.findIndex((q) => q.at > p.at) - 1));
+  } catch (e) {
+    // (what goes wrong on the way to where nobody wants to go any more is nobody's concern)
+    if (trip !== next) return void console.warn("on the way to a place given up:", e), false;
+    throw e;
+  }
+}
+async function travel(p: Spot, i: number): Promise<boolean> {
+  const my = ++trip,
     count = { left: 0, all: 0 },
     trees: Float32Array[] = [],
     lows: Float32Array[] = [],
+    view = { x: p.x, z: p.z, yaw: p.az },
+    firsts: Promise<unknown>[] = [],
     build = (gi: 0 | 1 | 2, w: [number, number][]) => {
       const s = spec(gi, p.x, p.z);
       count.left += s.n / 128;
@@ -702,9 +820,25 @@ async function go(i: number) {
         if (my !== trip) return;
         say(`Building the land… ${Math.round((1 - --count.left / count.all) * 100)}%`);
         if (b.trees) trees.push(b.trees), lows.push(b.low);
+        // (what shapes it takes is known band by band: they need not wait for the last)
+        if (b.trees && quick) firsts.push(shape(wood, wood.wanted(b.trees, view, half(), 0), 0), shape(low, low.wanted(b.low, view, half(), 0), 0));
         grids.fill(gi, r0, r1, b);
-      }).then(() => my === trip && grids.swap(gi, s));
-    };
+      }, quick ? unseen(gi, s, p, sun) : undefined).then(() => my === trip && (grids.swap(gi, s), (lies[gi] = quick ? "sketched" : "whole")));
+    },
+    farToo = lies[2] !== "whole",
+    // (as `dress` will have it)
+    sun = weather === "day" ? ((suns = daySuns()), sunAlong(p.at)) : sunFor(p, light1.fixed(weather).look.sun.el, ground);
+  bound = { p, sun, weather };
+  completing = false;
+  if (!dev) resize();
+  // (what the last place was still waiting for is let go)
+  for (const j of queue.splice(0)) j.stale?.() ? j.drop?.() : queue.push(j);
+  for (const f of arrived.splice(0)) f();
+  const began = performance.now(),
+    trek: Record<string, number> = { place: i, card: 0 },
+    // (with what the graphics chip has been given to do till then: it is waited for)
+    stage = (k: string) => (renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)), (trek[k] = Math.round(performance.now() - began)));
+  goings.push(trek);
   here = i;
   leaving = true;
   chores = [];
@@ -718,18 +852,28 @@ async function go(i: number) {
   cursor = p.at;
   label(p.biome, p.at);
   say("Building the land…");
-  const rest = far ? [build(1, [])] : [build(2, []), build(1, [])];
+  const rest = farToo ? [build(2, []), build(1, [])] : [build(1, [])];
   await find(5000);
   await Promise.all([...rest, my === trip && build(0, way)]);
-  if (my !== trip) return;
+  if (my !== trip) return false;
   mark("land");
-  far = true;
+  stage("land");
+  say("Growing what stands on it…");
   const T = joined(trees),
     U = joined(lows),
-    make = (add: () => THREE.Mesh) => my === trip && ready(add());
-  const [cast] = (await Promise.all([herds.forBiomes([p.biome]), grow(wood, T, make), grow(low, U, make)]))[0];
-  if (my !== trip) return;
+    make = (add: () => THREE.Mesh) => {
+      if (my !== trip) return;
+      const t = performance.now();
+      ready(add());
+      trek.card += performance.now() - t;
+    };
+  const [cast] = (await Promise.all([herds.forBiomes([p.biome]), ...(quick ? firsts : [grow(wood, T, make), grow(low, U, make)])]))[0] as [string];
+  if (my !== trip) return false;
   mark("shapes");
+  stage("shapes");
+  say("Lighting it…");
+  await new Promise((f) => setTimeout(f, 0));
+  if (my !== trip) return false;
   wood.plant(wood.sorted(T));
   low.plant(low.sorted(U));
   light.stale = true;
@@ -752,13 +896,18 @@ async function go(i: number) {
   dress();
   resize();
   style?.resize(size.w, size.h, true);
+  stage("lit");
   if (!warmed) {
     // everything that may come into view is drawn once before anything is shown: a shader takes a while to be made, and that is a stop if it is made while walking
-    warmed = true;
     say("Mixing the colours…");
     await foreseen;
+    if (my !== trip) return false;
+    stage("asked");
     madeAhead = renderer.info.programs?.length ?? 0;
     await new Promise((f) => setTimeout(f, 30));
+    if (my !== trip) return false;
+    // (from here on nothing is waited for, and nobody can come between)
+    warmed = true;
     herds.warm(cast);
     ready(works.warm(true));
     motes.warm(true);
@@ -798,6 +947,14 @@ async function go(i: number) {
     landed = true;
   }
   say("");
+  draw(1 / 60);
+  stage("shown");
+  if (!loaded.marks) {
+    mark("ready");
+    loaded = { marks: { ...marks }, jobs: Object.fromEntries(Object.entries(jobs).map(([k, o]) => [k, [o.n, Math.round(o.work)]])), workers: nW, goings, programs: [madeAhead, renderer.info.programs?.length ?? 0], late: (renderer.info.programs ?? []).slice(madeAhead).map((q: any) => (renderer.getContext().getShaderSource(q.fragmentShader) ?? "").replace(/^#.*$/gm, "").replace(/\s+/g, " ").slice(-260)) };
+  }
+  if (quick) void complete(p, farToo).catch(fail);
+  return true;
 }
 const nameOf = (b: number) => REGIONS[regionOf(b)]?.name ?? BIOMES[b]?.name ?? "";
 /** Say where we are: the biome underfoot, and how far along the day's walk. */
@@ -923,11 +1080,19 @@ function advance(dt: number) {
   clouds(dt, frames < 3);
   stream();
   if (!reorigin()) {
-    const c = chores.shift();
+    const c = chores.shift() ?? arrived.shift(),
+      t = performance.now();
     if (c) c();
+    // (after the first picture of a place there is much to be done: a seventh of each frame is for that)
+    while (completing && patient && performance.now() - t < Math.min(250, Math.max(3, 0.14 * pulse)) && (chores.length || arrived.length)) (chores.shift() ?? arrived.shift())!();
     if (sweeping >= 0 || !c) sweep();
   }
   if (way.length > 1 && !finding && wayEnd() - along < 6000 && cursor < dayEnd() - 1) void find(along + 9000).catch(fail);
+  // (shapes for what we come near to, well before we do)
+  if (ticks % 20 === 7 && quick && !leaving) {
+    const at = { x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw };
+    for (const w of [wood, low]) void shape(w, w.coming(at, half(), 40 + going * 8)).catch(fail);
+  }
   // (if land has run short meanwhile, more of the workers may take what waits)
   if (ticks % 30 === 0 && queue.length) pump();
   if (ticks % 30 === 0 && way.length > 1) {
@@ -1047,8 +1212,6 @@ async function start() {
   void listed?.().catch(fail);
   if (!Q.has("late")) foreseen = foresee().then(() => void mark("asked"), (e) => void console.warn("programs not asked for beforehand:", e));
   await go(want !== null ? Math.min(places.length - 1, Math.max(0, Number(want))) : best);
-  mark("ready");
-  loaded = { marks: { ...marks }, jobs: Object.fromEntries(Object.entries(jobs).map(([k, o]) => [k, [o.n, Math.round(o.work)]])), workers: nW, programs: [madeAhead, renderer.info.programs?.length ?? 0], late: (renderer.info.programs ?? []).slice(madeAhead).map((q: any) => (renderer.getContext().getShaderSource(q.fragmentShader) ?? "").replace(/^#.*$/gm, "").replace(/\s+/g, " ").slice(-260)) };
   if (Q.has("walk")) (pace = Number(Q.get("walk")) || pace), (walkOn = true), shown();
 }
 
@@ -1088,7 +1251,12 @@ function move(dt: number) {
   return true;
 }
 const press = (id: string, f: () => void) => ($(id).onclick = f),
-  step = (d: number) => void go((here + d + places.length) % places.length).catch(fail);
+  /** Counts what was asked for with the buttons: what takes a while to be found gives way to what was asked since. */
+  step = (d: number) => {
+    wishes++;
+    if (places.length) void go((here + d + places.length) % places.length).catch(fail);
+  };
+let wishes = 0;
 press("prev", () => step(-1));
 press("next", () => step(1));
 press("walk", () => ((walkOn = !walkOn), shown()));
@@ -1162,20 +1330,19 @@ if (typeof TRYING !== "undefined" && TRYING) {
       biomes: w.biome !== undefined ? [w.biome] : w.herd === "flamingo" ? BIOMES.flatMap((b, i) => (HOT.has(b.zone) ? [i] : [])) : w.herd && !w.bank ? herdsOf(w.herd).biomes : undefined,
     }),
     go1 = async (w: Sight) => {
+      const my = ++wishes;
       const group = w.herd ? (WADERS[w.herd] ?? herdsOf(w.herd).group) : undefined;
       if (group) await Promise.all(group.map(([k]) => herds.ask(k)));
       // (a herd may find no room after all, among trees that only the page knows of: then the next place)
       for (let tries = 0; tries < 5; tries++) {
         say(`Looking for: ${w.label.toLowerCase()}…`);
         const { shown: o } = (await ask({ type: "show", coarse: coarse.pts, coarseAt: coarse.at, total: Math.min(dayEnd(), dayLong), wanted: wants(w), after: last.get(w) ?? -1 })) as { shown?: Shown };
+        if (my !== wishes) return;
         if (!o) break;
         last.set(w, o.s);
         herds.wanted = group;
         herds.wade = !!w.bank;
-        places.push(o.spot);
-        await go(places.length - 1);
-        places.pop();
-        here = Math.max(0, places.findIndex((p) => p.at > o.spot.at) - 1);
+        if (!(await go(o.spot)) || my !== wishes) return;
         // (the storm only for the storm, dawn for the clouds, and afterwards the weather as it was)
         if (w.sky && weather !== w.sky) (before ??= weather), (weather = w.sky), shown(), dress();
         else if (!w.sky && before) (weather = before), (before = undefined), shown(), dress();
@@ -1186,11 +1353,13 @@ if (typeof TRYING !== "undefined" && TRYING) {
         if (w.kind !== "skystone") wood.clearing(lane), low.clearing(lane);
         if (w.kind === "skystone") aside.pitch = eye.pitch = 0.12;
         if (o.built) await works.add(o.built.way, o.built.s, o.built.seed, time, false, origin, o.built.kind);
+        if (my !== wishes) return;
         if (w.stream) {
           // the walk builds its own bridge, where it comes to the water: we wait for that, and look at it
           for (let k = 0; k < 80 && !works.all.some((q) => q.site.over); k++) {
             for (let n = 0; n < 4; n++) works.step(walker(), origin);
             await new Promise((f) => setTimeout(f, 40));
+            if (my !== wishes) return;
           }
           const b = works.all.find((q) => q.site.over)?.site;
           if (!b || Math.hypot(b.x - o.spot.x, b.z - o.spot.z) > 110) continue;
@@ -1268,6 +1437,7 @@ function loop(t: number) {
   if (took < EVERY - 5) return;
   was = t;
   mean += (Math.min(3000, took) - mean) * (took > 200 ? 0.3 : 0.05);
+  pulse = mean;
   const t0 = performance.now();
   if (resized) (resized = false), resize();
   advance(dt);
@@ -1275,7 +1445,8 @@ function loop(t: number) {
   work += (performance.now() - t0 - work) * 0.05;
   if (frames % (mean > 200 ? 3 : 20) === 0 && t - testedAt > 15000) $("speed").textContent = `${refused.length ? "Some of the scene is not drawn: the graphics chip refused it. " : ""}${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
-  slow = mean > EVERY * 1.13 ? slow + 1 : 0;
+  // (not while there is more to be done than on the walk: how large the picture is is kept for good)
+  slow = mean > EVERY * 1.13 && !completing ? slow + 1 : 0;
   easy = mean < EVERY * 1.03 ? easy + 1 : 0;
   // (much too slow: sooner, and by as much as it takes)
   if (slow > (mean > EVERY * 1.8 ? 12 : 45) && scale > 0.36) (most = scale * 0.94), (scale = Math.max(0.35, scale * Math.min(0.82, Math.max(0.55, Math.sqrt(EVERY / mean))))), (slow = 0), (mean = EVERY), keep("strata-scale-3", scale), (resized = true);
@@ -1289,6 +1460,8 @@ start().catch(fail);
 let testing = false;
 async function test() {
   if (testing || !dev || !style) return;
+  while (completing) ($("speed").textContent = "Testing… as soon as all the land is laid"), await new Promise((f) => setTimeout(f, 200));
+  if (testing) return;
   testing = true;
   const out: Record<string, unknown> = {},
     gl = renderer.getContext(),
@@ -1506,8 +1679,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
   stand: async (at: number) => {
     const { spot } = await ask({ type: "spot", coarse: coarse.pts, coarseAt: coarse.at, at });
-    places.push(spot);
-    await go(places.length - 1);
+    await go(spot);
     return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
   },
   /** For a check: as if chosen from the list of things to see. */
@@ -1557,6 +1729,11 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),
   lay: (gi: 0 | 1) => lay(gi, eye.x + origin.x, eye.z + origin.z),
   reorigin,
+  completing: () => completing,
+  lies: () => lies.join(", "),
+  here: () => here,
+  waits: () => ({ queue: queue.length, busy: busy.size, chores: chores.length, arrived: arrived.length, striping, sweeping, laying: [...laying] }),
+  goings: () => goings,
   busy: () => laying[0] || laying[1] || finding || chores.length > 0,
   notes,
   jobs,
