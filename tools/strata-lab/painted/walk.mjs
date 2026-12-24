@@ -48,6 +48,7 @@
 //   casters what throws a sharp shadow is only what can throw one into view: is the picture the same to the last point as with all of it? (--at=km,... --turns=0,1.6)
 //   first   before the first picture of a place, the land that is not in view is only sketched, and laid in full behind it: is anything to be seen of that? (What drifts in the air is left out: it is never twice in the same place, and blown sand looked like a fault.) (--places=0,2,4,6; --parts: with what left out is it gone? --whole: all of the land from the start, to see what else changes)
 //   lacks   the shapes of trees and bushes are made as one comes near them: walking on at once from a place just come to, is any late? (--places=2,5 --paces=6,30 --s=12)
+//   floor   how much of the ground in the walker's own picture goes light or dark within a third of a second, by how far off (--at=7.5,... --pace=30 --up=30 --out=X)? What a shadow's handover costs on the way there; `kinds` says what it is worth at the edge
 //   blanks  while the wood is chosen anew, spread over frames as on the page (--patient --lite --pace=30): is every kind that stands far off drawn in every frame, as a shape or as a picture, and not as both? Nothing is drawn. (It found 26 that were not, in a page that hid the shapes too soon and had room for 8 kinds.)
 //   hops    on and back along the day by the steps beside its bar (--places=2,4 --steps=100,-300,1000): is one where one asked to be, does what is laid afterwards show, and is it as it was where one has been?
 //   triangles  how many triangles does a frame draw, and in what? No card needed. At places along the day (--at=km,km...; without it the day's places), as a phone has it with
@@ -68,6 +69,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../vista/harness/lib.mjs";
 import { ASTRAY, journeys } from "./astray.mjs";
+import { FLOOR } from "./floor.mjs";
 import { ASK, HELP } from "./help.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
@@ -131,7 +133,9 @@ try {
     window.holdWorkers = (on) => { window.holding = on; if (!on) for (const f of held.splice(0)) f(); return held.length; };
     Object.defineProperty(Worker.prototype, "onmessage", { ...own, set(f) { own.set.call(this, f && ((e) => (window.holding ? held.push(() => f.call(this, e)) : f.call(this, e)))); } });
   });
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("jumps") || what.includes("mended") || what.includes("record") || what.includes("lacks") || what.includes("astray") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward") || what.includes("own") || what.includes("kinds") || what.includes("nearing")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") || what.includes("astray") ? "&patient" : ""}`);
+  // (the finer trees as far off as on the owner's laptop, unless --with=&further= or &fine= says otherwise; without `fine` a small picture draws them in again, 480 points wide from 173 m to 90. At 1, where every check ran until 2026-12-24, the trees at the edge of the sharp shadows are of their middle version
+  // already, and what 089fa3d did there and before our feet could not be seen in any of them)
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("jumps") || what.includes("mended") || what.includes("record") || what.includes("lacks") || what.includes("astray") ? "&sketch" : ""}${opt("with", "")}${args.includes("--lite") ? "" : ["further=2.4", "fine=1"].map((o) => (new RegExp(`&${o.split("=")[0]}=`).test(opt("with", "")) ? "" : `&${o}`)).join("")}${(what.includes("first") || what.includes("hops") || what.includes("onward") || what.includes("own") || what.includes("kinds") || what.includes("nearing")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") || what.includes("astray") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -805,6 +809,13 @@ try {
     for (const l of r.said) tell(!l.bad, l.text);
     for (const w of r.why) console.log(`   ${w}`);
     if (r.png && opt("out", "")) writeFileSync(opt("out"), Buffer.from(r.png, "base64"));
+    console.log(since());
+  }
+  if (what.includes("floor")) {
+    // how much of the ground in the walker's own picture goes light or dark within a third of a second (floor.mjs)? --at=7.5,10.8,34.3 [--pace=30] [--up=30] [--out=X: X-0.jpg ..., the ground at six moments]
+    const r = await page.evaluate(FLOOR, [opt("at", "7.5").split(",").map(Number), { pace: Number(opt("pace", 30)), up: Number(opt("up", 30)), png: !!opt("out", "") }]);
+    for (const o of r.out) tell(...o);
+    r.shots.forEach((b, i) => writeFileSync(`${opt("out")}-${i}.jpg`, Buffer.from(b, "base64")));
     console.log(since());
   }
   if (what.includes("plots")) {

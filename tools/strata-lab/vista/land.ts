@@ -453,7 +453,7 @@ export function ground(x: number, z: number) {
       h += (S * (i + smooth(e, 1, f) - off) - h) * tw * patch * smooth(0.42, 0.68, 0.6 * vnoise(x / 520 + i * 7.3, z / 520 - i * 4.1, 107) + 0.4 * vnoise(i * 3.7, 0.5, 109));
     }
   }
-  if (shaper) h = shaper.at(x, z, base, h, quiet);
+  if (shaper) (RIVER.off = dr), (RIVER.half = rw), (RIVER.reach = fp), (RIVER.level = lv), (h = shaper.at(x, z, base, h, quiet));
   // A river has its level from the coarse world, and hollows have come since: across one its water stood over the land on both sides, up to 20 m, with
   // walls. So the land is filled there, to a floor that falls gently away from the river. (Not into a lake or the sea it runs to.)
   const reach = rw * 4 + 56;
@@ -503,6 +503,8 @@ export function ground(x: number, z: number) {
 /** Where the border of a biome or a region is looked for, for a point: some way off, by a wander of its own. (The map's cells are 200 m squares: their edges wander at every scale from kilometres down to a
  * few metres, or seen from afar a staircase of cells was a long straight line, and blocks of colour.) Into WANDER. */
 export const WANDER = [0, 0];
+/** The river nearest to the point the shaper is asked about: how far off its middle is, half its width, how far its valley reaches (m), and how high it lies. */
+export const RIVER = { off: 1e9, half: 0, reach: 0, level: 0 };
 export function wander(x: number, z: number) {
   WANDER[0] = x + 500 * (vnoise(x / 1600, z / 1600, 61) - 0.5) + 280 * (vnoise(x / 430, z / 430, 71) - 0.5) + 120 * (vnoise(x / 150, z / 150, 75) - 0.5) + 50 * (vnoise(x / 55, z / 55, 91) - 0.5) + 20 * (vnoise(x / 19, z / 19, 95) - 0.5);
   WANDER[1] = z + 500 * (vnoise(x / 1600, z / 1600, 63) - 0.5) + 280 * (vnoise(x / 430, z / 430, 73) - 0.5) + 120 * (vnoise(x / 150, z / 150, 77) - 0.5) + 50 * (vnoise(x / 55, z / 55, 93) - 0.5) + 20 * (vnoise(x / 19, z / 19, 97) - 0.5);

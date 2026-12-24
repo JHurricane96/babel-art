@@ -1,6 +1,7 @@
-// Is a tree's shadow the same when another of its versions throws it? The sharp shadows are thrown by its nearest version, which by then has turned into the next one, those beyond by its middle version; and a
-// bamboo's shadow dissolved into quite another where the one gave way to the other. Each version is seen from the sun, and what lies in only one
-// of two shadows is held against what lies in either. Arithmetic only, 20 s:   npx tsx tools/strata-lab/painted/shades.ts [kind] [--all: every kind, and what no longer happens]
+// How much of a tree's shadow is another when another of its versions throws it? The sharp shadows are thrown by its nearest version, those beyond by its middle one, and far off by the last. Each version is seen from
+// the sun, and what lies in only one of two shadows is held against what lies in either. A fifth to a third is what a crown has; a kind far above that is one to look at. (To let the nearest one's turn into the
+// middle one's before the edge brings that to a twentieth, and was worse to look at: the ground then changes right before us. walk.mjs floor.) Arithmetic only, 20 s:
+//   npx tsx tools/strata-lab/painted/shades.ts [kind] [--all: every kind, and the other handovers]
 import { TREE_KINDS } from "../vista/common";
 import { AUTUMN, LAND_NAMES, isTall } from "./lands";
 import { grown } from "./trees";
@@ -62,7 +63,8 @@ for (const kind of kinds) {
 }
 const p = (v: number) => `${(100 * v).toFixed(0)}%`,
   mean = (i: number) => rows.reduce((a, r) => a + (r[i] as number), 0) / rows.length,
-  bad = rows.filter((r) => r[1] > 0.25);
-for (const r of all ? rows : bad) console.log(`${r[1] > 0.25 ? "BAD " : "ok  "} ${r[0]}: ${p(r[1])} of the nearest version's shadow is another when the middle one throws it${all ? ` (${p(r[2])} had it not turned into that; the middle one's by the last ${p(r[3])}, and ${p(r[4])} turned)` : ""}`);
-console.log(`${bad.length ? "BAD" : "ok "}  ${rows.length} kinds, ${p(mean(1))} of a shadow is another on average where the sharp ones give way${all ? `; had the nearest version not turned, ${p(mean(2))}; the middle one's by the last version, ${p(mean(3))}, and ${p(mean(4))} turned` : ""}`);
+  MOST = 0.45,
+  bad = rows.filter((r) => r[2] > MOST);
+for (const r of all ? rows : bad) console.log(`${r[2] > MOST ? "BAD " : "ok  "} ${r[0]}: ${p(r[2])} of the nearest version's shadow is another when the middle one throws it${all ? ` (${p(r[1])} if it turned into that first; the middle one's by the last ${p(r[3])}, and ${p(r[4])} turned)` : ""}`);
+console.log(`${bad.length ? "BAD" : "ok "}  ${rows.length} kinds, ${p(mean(2))} of a shadow is another on average where the sharp ones give way${all ? `; if the nearest version turned first, ${p(mean(1))}; the middle one's by the last version, ${p(mean(3))}, and ${p(mean(4))} turned` : ""}`);
 process.exitCode = bad.length ? 1 : 0;
