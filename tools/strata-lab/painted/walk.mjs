@@ -1040,6 +1040,8 @@ try {
         P.parts.light.noWood = true;
         P.parts.light.turn(9); // (the hills' new shadows come in over three seconds)
         const a = keep(), A = stand(); for (let k = 0; k < 60; k++) P.step(0), await rest();
+        // (as on a phone: what stands far off is drawn as pictures, and those are taken as they are first needed, one kind in a frame)
+        if (P.wood().cards) for (let k = 0; k < 8; k++) look();
         const pa = look();
         for (const gi of [0, 1]) { const p = P.lay(gi); let on = true; p.then(() => (on = false)); while (on) { P.step(0); await rest(); } }
         const b = keep(), B = stand(), pb = look();
