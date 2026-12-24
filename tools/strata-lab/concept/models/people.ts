@@ -23,7 +23,8 @@ const COATS: Record<string, string> = { red: "#a5372b", blue: "#34578d", yellow:
  * (pack and staff by seed if not given; the lantern's flame is its own mesh of kind "emissive");
  * `head` "hood", "hat", "cap" or "bare"; `cloak` 1 or 0 (by seed if not given): a cloak to mid-calf
  * that flares and swings with the stride, with the arms inside it unless they are busy; `scarf`,
- * `beard`, `apron` 1 or 0 (scarf and beard by seed).
+ * `beard`, `apron` 1 or 0 (scarf and beard by seed); `trim` "#rrggbb": fur of that colour round the hood, at
+ * the cuffs and the hem, and a coat that has seen years of use.
  */
 export const walker: Model = (seed, P): MeshData[] => person(seed, P).out;
 
@@ -163,9 +164,19 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
     plain = (c: V3) => (_i: number, _a: number, own: V3) => own ?? c,
     Z: V3 = [0, 0, 1],
     /** Cloth is never one flat colour: it is worn, and the weave catches light unevenly. */
-    worn = (c: V3, a: number, y: number) => (detail === 0 ? c : tone(c, 0.93 + 0.14 * drift(seed + 3, a * 9, y * 14) + (fine ? 0.05 * (hash(seed, Math.round(a * 90), Math.round(y * 90)) - 0.5) : 0))),
+    fur = P.trim ? hex(String(P.trim)) : null,
+    worn = (c0: V3, a: number, y: number, c = fur ? used(c0, a, y) : c0) => (detail === 0 ? c : tone(c, 0.93 + 0.14 * drift(seed + 3, a * 9, y * 14) + (fine ? 0.05 * (hash(seed, Math.round(a * 90), Math.round(y * 90)) - 0.5) : 0))),
     strap = (pts: V3[], w: number, c: V3) => tube(m, { p: pts, r: pts.map(() => w * k), w: pts.map(() => 0) }, fine ? 5 : 3, () => c, {});
 
+  /** Darker and dirtier toward the hem, rubbed pale at the shoulders, and no two hides of it quite alike. */
+  function used(c: V3, a: number, y: number): V3 {
+    const patch = drift(seed + 31, a * 2.3, y * 3.1) - 0.5;
+    return tone(mix(mix(c, hex("#4a4036"), 0.55 * smooth(0.02, -0.5, y + 0.12 * patch)), hex("#a8997f"), 0.26 * smooth(0.3, 0.5, y + 0.2 * patch)), 1 + 0.26 * patch);
+  }
+  /** A roll of fur along a line: thick, and uneven. */
+  function ruff(pts: V3[], w: number) {
+    tube(m, { p: pts, r: pts.map((_, i) => w * k * (0.84 + 0.4 * hash(seed, i, 7))), w: pts.map(() => 0) }, fine ? 7 : 4, (i) => tone(fur!, 0.82 + 0.3 * hash(seed, Math.round(i * 7), 11)), {});
+  }
   // legs: the feet are placed, the knees solved
   let kneeX = 0; // how far forward a knee comes: a cloak hangs over it
   const shins: [number, number][] = []; // places down both legs, from the hips
@@ -336,6 +347,10 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
   };
   /** A line drawn on the coat at angle a, between two heights. */
   const seam = (a: number, y0: number, y1: number, w: number, c: V3, n = fine ? 18 : 5) => strap(Array.from({ length: n + 1 }, (_, i) => skin3(a, lerp(vAt(y0), vAt(y1), i / n), 0.004)), w, c);
+  if (fur) {
+    const n = [7, 14, 32][detail];
+    ruff(Array.from({ length: n + 1 }, (_, i) => skin3(((i % n) / n) * 6.283, 0.02, 0.004)), 0.03);
+  }
   if (detail > 0) {
     const y0 = rows[0][0];
     if (cloak) {
@@ -489,13 +504,15 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
       hv = [7, 11, 34][detail];
     sheet(m, hu, hv, cap, cc, way(1), false);
     sheet(m, hu, hv, (u, v) => cap(u, v, -0.012), () => tone(coat, 0.3), way(-1), false);
+    if (fur && !detail) ruff([0.62, 0.42, 0.22].map((v) => cap(0, v, 0)).concat([0.22, 0.42, 0.62].map((v) => cap(1, v, 0))), 0.034);
     if (detail > 0) {
       // the rolled edge round the face, and the cape's hem
       const rim: V3[] = [],
         n = fine ? 16 : 6;
       for (let i = 0; i <= n; i++) rim.push(cap(0, lerp(0.2, 0.7, i / n), -0.004));
       const other = rim.map((_, i) => cap(1, lerp(0.2, 0.7, i / n), -0.004));
-      strap([...rim.slice().reverse(), ...other], 0.012, tone(coat, 1.12));
+      if (fur) ruff([...rim.slice().reverse(), ...other], 0.034);
+      else strap([...rim.slice().reverse(), ...other], 0.012, tone(coat, 1.12));
       const q = fine ? 40 : 14;
       strap(Array.from({ length: q + 1 }, (_, i) => cap(i / q, 1, 0)), 0.009, tone(coat, 0.72));
     }
@@ -575,13 +592,14 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
   /** An arm in its sleeve, from the shoulder over the elbow to the wrist, and its hand. */
   const sleeve = (i: number, top: V3, el: V3, hd: V3, holds: boolean) => {
     const d = norm(sub(hd, el));
-    if (detail === 0) loft(m, [ring(top, 0.056, 0.058), ring(el, 0.05, 0.05), ring(hd, 0.042, 0.042)], sides, ref, plain(coat), coat);
+    if (detail === 0) loft(m, [ring(top, 0.056, 0.058), ring(el, 0.05, 0.05), ring(hd, 0.042, 0.042, fur ?? undefined)], sides, ref, plain(coat), coat);
     else {
       limb(m, [top, el, hd], [0.068 * k, 0.057 * k, 0.05 * k], fine ? (S ? 15 : 26) : 6, fine ? (S ? 11 : 16) : 7, ref, seed + 20 + i, 0.09, (v, q) => worn(tone(coat, 0.84 + 0.28 * q), v * 3, 5 + i), true);
       // a turned-back cuff
       const c0 = along(hd, d, -0.075 * k),
         c1 = along(hd, d, 0.004 * k);
-      loft(m, [ring(c0, 0.05, 0.05, tone(coat, 0.6)), ring(along(c0, d, 0.006), 0.06, 0.06), ring(c1, 0.059, 0.059), ring(along(c1, d, 0.008), 0.042, 0.042, tone(coat, 0.35))], sides, ref, plain(tone(coat, 1.12)), tone(coat, 1.12));
+      if (fur) loft(m, [ring(c0, 0.05, 0.05, tone(fur, 0.7)), ring(along(c0, d, 0.012), 0.068, 0.068), ring(along(c1, d, -0.02), 0.072, 0.072), ring(along(c1, d, 0.012), 0.046, 0.046, tone(fur, 0.6))], sides, ref, (_i, a, c) => tone(c, 0.9 + 0.2 * hash(seed, Math.round(a * 40), 3)), fur);
+      else loft(m, [ring(c0, 0.05, 0.05, tone(coat, 0.6)), ring(along(c0, d, 0.006), 0.06, 0.06), ring(c1, 0.059, 0.059), ring(along(c1, d, 0.008), 0.042, 0.042, tone(coat, 0.35))], sides, ref, plain(tone(coat, 1.12)), tone(coat, 1.12));
     }
     hand(m, hd, d, i ? -1 : 1, holds ? 1.6 : 0.55, k, tone(skin, 0.92), detail);
   };

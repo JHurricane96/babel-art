@@ -1,6 +1,7 @@
 // The painted page as a visitor has it: its own loop running, on a phone-shaped and a wide window, looked round, walked, paused,
 // its weather and its place changed. Says what went wrong, and leaves a picture of each.
 //   node visit.mjs OUT [--seed=YYYYMMDD] [--only=wide|phone] [--test: the test page, and something chosen from its "Show me"]
+//     [--pause: only the space bar and Stop all]
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -47,6 +48,38 @@ const visit = async (w, h, touch) => {
     const b = await at();
     must(Math.abs(b.yaw - a.yaw) > 0.05, "dragging does not turn the view");
     must(b.along === a.along, "it walks without being asked");
+    // the space bar walks and stands still, also just after a button was clicked; "Stop all" stops all work, and a key, or any button, goes on with it
+    {
+      const now = () => p.evaluate(() => ({ ...painted.still(), says: document.getElementById("walk").textContent, all: document.getElementById("freeze").textContent }));
+      await press('[data-pace="1"]');
+      await p.keyboard.press("Space");
+      const s1 = await now();
+      must(s1.walking && s1.says === "Pause", `the space bar does not walk (the button says ${s1.says})`);
+      await p.keyboard.press("Space");
+      must(!(await now()).walking, "the space bar does not stop the walk");
+      await p.keyboard.press("Space");
+      await press("#freeze");
+      await p.waitForFunction(() => painted.still().busy === 0, null, { timeout: 20000 }).catch(() => must(false, "the workers go on after Stop all"));
+      const s2 = await now();
+      await wait(2500);
+      const s3 = await now();
+      must(s3.frozen && s3.ticks === s2.ticks && s3.busy === 0, `Stop all does not stop all (${s3.ticks - s2.ticks} frames in 2.5 s, ${s3.busy} workers busy)`);
+      must(s3.all === "Resume" && s3.says === "Walk", `after Stop all the buttons say ${s3.all} and ${s3.says}`);
+      if (args.includes("--pause")) await p.screenshot({ path: `${out}-stopped-${w}.png` });
+      await p.keyboard.press("Space");
+      await p.waitForFunction((t) => painted.still().ticks > t, s3.ticks, { timeout: 20000 }).catch(() => must(false, "it does not go on after Stop all"));
+      const s4 = await now();
+      must(!s4.frozen && s4.walking && s4.all === "Stop all", "after Stop all it does not walk on as it did");
+      await press("#freeze");
+      await press("#walk");
+      await wait(1500);
+      must((await now()).walking, "Walk does not walk on after Stop all");
+      await press("#walk");
+      await wait(500);
+      must(!(await now()).walking, "Pause does not stop the walk");
+      done("space bar, stop all");
+    }
+    if (args.includes("--pause")) return void console.log(`${wrong.length ? "BAD " : "ok  "} ${w}x${h}: the space bar, and Stop all${wrong.length ? `: ${wrong.join(" | ")}` : ""} (${steps.join(", ")})`);
     await press("#walk");
     await press('[data-pace="30"]');
     await wait(7000);

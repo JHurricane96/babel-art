@@ -24,7 +24,7 @@ function antler(k: Kit, side: number, beam: V3[], tines: [number, V3, number][],
   }
 }
 /** The same beast so much bigger or smaller (its hair, horns and marks are its own to give). */
-export const sized = (b: Build, k: number): Build => {
+export const sized = (b: Build, k: number, all = false): Build => {
   const slice = (s: Slice): Slice => [s[0] * k, s[1] * k, s[2] * k, s[3] * k, s[4] * k, s[5]],
     leg = (l: Leg): Leg => ({ ...l, at: [l.at[0] * k, l.at[1] * k], z: l.z * k, len: l.len.map((v) => v * k) as Leg["len"], r: l.r.map(([a, c]): [number, number] => [a * k, c * k]) });
   return {
@@ -36,6 +36,18 @@ export const sized = (b: Build, k: number): Build => {
     neck: { ...b.neck, at: [b.neck.at[0] * k, b.neck.at[1] * k], long: b.neck.long * k, r: b.neck.r.map((s): Slice => [s[0], s[1] * k, s[2] * k, s[3] * k, s[4] * k, s[5]]) },
     walk: { ...b.walk, stride: b.walk.stride * k, lift: b.walk.lift * k },
     run: { ...b.run, stride: b.run.stride * k, lift: b.run.lift * k, rise: b.run.rise * k },
+    ...(all && {
+      more: (K) =>
+        b.more({
+          ...K,
+          B: (x, y, z = 0) => K.B(x * k, y * k, z * k),
+          on: (x, up, side, off = 0) => K.on(x * k, up, side, off * k),
+          N: (s, up, z = 0) => K.N(s, up * k, z * k),
+          H: (f, up, z = 0) => K.H(f * k, up * k, z * k),
+          rod: (p, r, c, swing = 0, sides) => K.rod(p, r.map((v) => v * k), c, swing * k, sides),
+          lock: (root, way, long, thick, c, swing = 0, fall) => K.lock(root, way, long * k, thick * k, c, swing * k, fall),
+        }),
+    }),
   };
 };
 
@@ -217,8 +229,8 @@ const IBEX: Build = {
 };
 
 // ---- The camel, 1.85 m at the shoulder and 2.1 at its one hump: long legs, a neck that dips and rises, wool on hump, throat and shoulder.
-const CM = { coat: hex("#97826b"), wool: hex("#5e4d3f"), under: hex("#a8957d"), leg: hex("#8a7763"), foot: hex("#5b4d42"), nose: hex("#7a6757") };
-const CAMEL: Build = {
+export const CM = { coat: hex("#97826b"), wool: hex("#5e4d3f"), under: hex("#a8957d"), leg: hex("#8a7763"), foot: hex("#5b4d42"), nose: hex("#7a6757") };
+export const camel = (CM: Record<"coat" | "wool" | "under" | "leg" | "foot" | "nose", V3>, laden = false): Build => ({
   coat: CM.coat,
   under: CM.under,
   trunk: [
@@ -254,11 +266,11 @@ const CAMEL: Build = {
   more(k) {
     ears(k, -0.05, 0.075, 0.06, 0.1, 0.028, CM.wool, -0.3);
     // wool on the crown of its hump, along its throat, over its shoulders
-    each([5, 14, 36][k.detail], (t) => k.lock(k.B(lerp(-0.2, 0.14, t), 2.045 - 1.6 * (lerp(-0.2, 0.14, t) + 0.04) ** 2, 0.16 * (k.R() - 0.5)), [-0.9, 0.15 - 0.5 * k.R(), 1.2 * (k.R() - 0.5)], 0.11 + 0.06 * k.R(), [0.06, 0.045, 0.032][k.detail], tone(CM.wool, 0.85 + 0.35 * k.R()), 0.05, 0.4));
+    if (!laden) each([5, 14, 36][k.detail], (t) => k.lock(k.B(lerp(-0.2, 0.14, t), 2.045 - 1.6 * (lerp(-0.2, 0.14, t) + 0.04) ** 2, 0.16 * (k.R() - 0.5)), [-0.9, 0.15 - 0.5 * k.R(), 1.2 * (k.R() - 0.5)], 0.11 + 0.06 * k.R(), [0.06, 0.045, 0.032][k.detail], tone(CM.wool, 0.85 + 0.35 * k.R()), 0.05, 0.4));
     each([5, 13, 34][k.detail], (t) => k.lock(k.N(lerp(0.02, 0.8, t), lerp(-0.18, -0.09, t), 0.12 * (k.R() - 0.5)), [-0.2, -1, 0.4 * (k.R() - 0.5)], 0.14 + 0.08 * k.R(), [0.05, 0.04, 0.03][k.detail], tone(CM.wool, 0.9 + 0.35 * k.R()), 0.1));
     each([2, 5, 10][k.detail], (t) => k.lock(k.H(0.05 * t - 0.03, 0.09, 0.1 * (k.R() - 0.5)), inHead(k, -0.6, 0.6, k.R() - 0.5), 0.07 + 0.04 * k.R(), 0.022, CM.wool, 0.02));
     tail(k, -0.98, 1.62, 0.55, 0.024, CM.coat, CM.wool, 0.6, 0.12);
   },
-};
+});
 
-export const FAR_BEASTS: Record<string, Build> = { stag: STAG, hind: HIND, caribou: CARIBOU, ibex: IBEX, camel: CAMEL };
+export const FAR_BEASTS: Record<string, Build> = { stag: STAG, hind: HIND, caribou: CARIBOU, ibex: IBEX, camel: camel(CM) };

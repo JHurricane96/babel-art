@@ -80,27 +80,53 @@ export function skyMesh() {
  * the trees beyond the near shadows stand in the way of. And the clouds' patches. */
 const LIT = {
   hillsT: { value: null as THREE.Texture | null }, layer: { value: new THREE.Vector4() }, turned: { value: new THREE.Vector2(1, 1) },
-  woodT: { value: null as THREE.Texture | null }, woodM: { value: new THREE.Matrix4() }, woodOn: { value: 0 }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) },
+  woodT: { value: null as THREE.Texture | null }, woodM: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Matrix4()) }, /** Where in each of their two pictures there are any animals or people (from, to; 0 to 1): the rest is neither drawn nor asked. */ figIn: { value: [0, 1].map(() => new THREE.Vector4(2, 2, -1, -1)) }, /** How far the newer picture of each range has come in over the one before. */ woodIn: { value: new THREE.Vector2(1, 1) }, /** Which picture of each range is in use (x, y); whether any is (z); how much sun is left in them (w: none, as in the sharp ones. With a quarter of it they were so pale that shadows seemed to end some way round us: the owner, 2026-12-24). */ woodOn: { value: new THREE.Vector4(0, 0, 0, 0) }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) }, nearX: { value: new THREE.Vector3(1, 0, 0) }, nearY: { value: new THREE.Vector3(0, 0, 1) },
   passing: { value: new THREE.Vector4() }, gap: { value: new THREE.Vector4(0, 0, 1, 0) },
 };
 // (The hills' shadows, now and before, of two grids, are layers of one picture: `layer`. Direct3D, which draws for every browser on Windows, lets a pixel read 16 pictures and no
 // more, and the ground is not drawn at all if it asks for 17: `limits.mjs` counts.)
-const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM; uniform float woodOn; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
+/** Half as wide as each of the pictures of the far shadows (m). */
+const WOOD_HALF = [230, 620],
+  /** And of those of the animals' and people's, which are drawn anew every frame; and how far ahead of us their middles lie. (Sharp ones end some 137 m ahead, 87 on a phone, and herds are let go 620 m off.) */
+  FIGURE_HALF = [160, 420],
+  FIGURE_AHEAD = [128, 357];
+/** The box a far shadow's picture is taken of: its middle, the two ways across it, and so many metres to each side. (Its depth takes in all there is.) */
+export interface Box {
+  m: THREE.Vector3;
+  right: THREE.Vector3;
+  up: THREE.Vector3;
+  half: number;
+}
+/** How deep they are, towards the sun. */
+const WOOD_DEEP = 5990;
+const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[6]; uniform vec4 figIn[2]; uniform vec4 woodOn; uniform vec2 woodIn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
 float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
 float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
+float woodL(vec3 u, vec2 tile, float lift) { float s = 0.0; vec2 n = vec2(textureSize(woodT, 0)); for (int i = 0; i < 4; i++) s += step(u.z - lift, texture2D(woodT, (tile + u.xy) / vec2(2.0, 3.0) + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n).r); return 0.25 * s; }
+float wood1(vec3 u, vec2 tile) { return woodL(u, tile, tile.y < 0.5 ? woodLift.x : woodLift.y); }
+// (animals and people, in the third row: they move, so theirs are drawn anew every frame. Until they were, a herd had no shadow till it came into the sharp ones' square)
+float figure1(vec3 w, int i) { vec3 u = (woodM[4 + i] * vec4(w, 1.0)).xyz; vec4 g = i == 0 ? figIn[0] : figIn[1]; return all(greaterThan(u.xy, g.xy)) && all(lessThan(u.xy, g.zw)) ? woodL(u, vec2(float(i), 2.0), i == 0 ? woodLift.x : woodLift.y) : 1.0; }
+float figures(vec3 w) { vec2 u = abs((woodM[4] * vec4(w, 1.0)).xy - 0.5); float m = smoothstep(0.86, 0.97, 2.0 * max(u.x, u.y)); return mix(m < 1.0 ? figure1(w, 0) : 1.0, m > 0.0 ? figure1(w, 1) : 1.0, m); }
+// (the further range; and both, by which of its pictures the nearer one is asked. A new picture comes in over the one before: when they changed at once, some shadow or other jumped every 24 m)
+float wood0(vec3 w, float use) { vec3 v = (woodM[2 + int(use + 0.5)] * vec4(w, 1.0)).xyz; return all(lessThan(abs(v.xy - 0.5), vec2(0.495))) ? wood1(v, vec2(use, 1.0)) : 1.0; }
+float wood2(vec3 w, float use) { vec3 u = (woodM[int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = max(abs(u.x - 0.5), abs(u.y - 0.5)) * 2.0, m = smoothstep(0.86, 0.97, e), s = 1.0;
+  if (m < 1.0) s = wood1(u, vec2(use, 0.0)); if (m > 0.0) { float t = wood0(w, woodOn.y); if (woodIn.y < 1.0) t = mix(wood0(w, 1.0 - woodOn.y), t, woodIn.y); s = mix(s, t, m); } return s; }
 float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
-  if (woodOn > 0.5) { vec4 q = woodM * vec4(w, 1.0); vec3 u = q.xyz; float far = smoothstep(nearAt.w * 0.8, nearAt.w, max(abs(w.x - nearAt.x), abs(w.z - nearAt.z)));
-    if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / float(textureSize(woodT, 0).x)).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
+  // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
+  if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
+    float far = smoothstep(nearAt.w * 0.8, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
+    if (far > 0.0) { float s = wood2(w, woodOn.x); if (woodIn.x < 1.0) s = mix(wood2(w, 1.0 - woodOn.x), s, woodIn.x); s = min(s, figures(w));
+      k *= mix(1.0, woodOn.w + (1.0 - woodOn.w) * s, far); } }
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
-/** Put that sun on any of three's Lambert materials. */
-export function lit<M extends THREE.Material>(m: M): M {
+/** Put that sun on any of three's Lambert materials. `lift`: what stands less than so many metres before it, towards the sun, throws no shadow on it beyond the sharp ones, in the nearer range and in the further: as coarse as those are, a leaf would lie in its own. */
+export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.35, 0.6]): M {
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
-    Object.assign(sh.uniforms, AIR, LIT, { g0: LAND.g0, g1: LAND.g1 });
+    Object.assign(sh.uniforms, AIR, LIT, { g0: LAND.g0, g1: LAND.g1, woodLift: { value: new THREE.Vector2(lift[0] / WOOD_DEEP, lift[1] / WOOD_DEEP) } });
     const has = sh.fragmentShader.includes("uniform vec4 g0, g1, g2;"),
       swap = (s: string, a: string, b: string) => {
         if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 50)}`);
@@ -223,18 +249,27 @@ export class Light {
   private march: Pass;
   /** The land the march reads: the laying drawn, or the one to come. */
   private over = Object.fromEntries(Object.entries(LAND).map(([k, u]) => [k, { value: u.value }])) as unknown as typeof LAND;
-  /** Those of the far woods: the one in use, and the one being drawn. */
-  private woods: THREE.WebGLRenderTarget[] = [];
-  private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 6000);
+  /** Those of all that stands beyond the sharp ones: one picture of six, side by side. In the third row, the animals' and people's. In the first two what stands still, four of them (of each of the two ranges the one in use, and the one being drawn: a pixel may read no more pictures than it does). */
+  private woods?: THREE.WebGLRenderTarget;
+  private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 10 + WOOD_DEEP);
   /** What throws those shadows: a scene of its own, drawn from the sun; and where they were last drawn for. */
   casters = new THREE.Scene();
-  private woodAt = { m: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3() };
-  /** Other trees stand there now: draw them anew. */
-  stale = true;
+  /** Who else throws them, and moves (`Band`): what is drawn, and where it is. */
+  figures: Figure[] = [];
+  private figured = new THREE.Scene();
+  private woodAt = [0, 1].map(() => ({ m: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3(), use: 0, stale: true }));
+  /** Other things stand there now: draw them anew. */
+  set stale(on: boolean) {
+    if (on) for (const o of this.woodAt) o.stale = true;
+  }
+  /** Is one of them being drawn? */
+  get drawing() {
+    return !!this.job || this.woodAt.some((o) => o.stale);
+  }
   /** For a check: leave out the far woods' shadows. */
   noWood = false;
   /** A picture of the far woods' shadows under way: a few kinds of tree a frame. */
-  private job?: { some: Generator<THREE.Mesh[]>; m: THREE.Matrix4 };
+  private job?: { i: 0 | 1; some: Generator<THREE.Mesh[]>; m: THREE.Matrix4 };
   constructor(
     private r: THREE.WebGLRenderer,
     /** Half the width (m) of the square with sharp shadows. */
@@ -313,10 +348,10 @@ export class Light {
   moved(by: THREE.Vector3) {
     LIT.gap.value.x -= by.x;
     LIT.gap.value.y -= by.z;
-    LIT.woodM.value.multiply(new THREE.Matrix4().makeTranslation(by.x, by.y, by.z));
-    this.woodAt.m.sub(by);
+    for (const m of LIT.woodM.value) m.multiply(new THREE.Matrix4().makeTranslation(by.x, by.y, by.z));
+    for (const o of this.woodAt) o.m.sub(by);
     // (what was being drawn was drawn from the old origin)
-    if (this.job) this.stale = true;
+    if (this.job) (this.woodAt[this.job.i].stale = true), (this.job = undefined);
   }
   /** Work out what the hills shade: when the light or the land has changed. */
   hills() {
@@ -352,24 +387,37 @@ export class Light {
   fineAs(n: number) {
     const s = this.sun.shadow,
       w = n > 2500 ? 2048 : n > 1700 ? 1536 : 1024;
-    if (s.mapSize.x !== n || !this.woods.length) {
+    if (s.mapSize.x !== n || !this.woods) {
       this.fine = n;
       s.mapSize.set(n, n);
       s.map?.dispose();
       s.map = null;
     }
-    if (this.woods[0]?.width === w) return;
-    for (const t of this.woods) t.dispose();
-    this.woods = [0, 1].map(() => new THREE.WebGLRenderTarget(w, w, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
-    LIT.woodT.value = this.woods[0].texture;
+    if (this.woods?.width === 2 * w) return;
+    this.woods?.dispose();
+    this.woods = new THREE.WebGLRenderTarget(2 * w, 3 * w, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.woods.scissorTest = true;
+    LIT.woodT.value = this.woods.texture;
+    LIT.woodOn.value.z = 0;
+    LIT.woodIn.value.set(1, 1);
+    for (const g of LIT.figIn.value) g.set(2, 2, -1, -1);
+    this.job = undefined;
     this.stale = true;
   }
-  /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's; `gather`: the trees that throw those, some at a
+  /** Sharp shadows as far as this (m), to each side. */
+  reach(near: number) {
+    const s = this.sun.shadow;
+    this.near = near;
+    Object.assign(s.camera, { left: -near, right: near, top: near, bottom: -near });
+    s.camera.updateProjectionMatrix();
+    s.normalBias = near / 1100;
+  }
+  /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's; `level`: how high the ground lies there; `gather`: the trees that throw those, some at a
    * time; `slow`: to be drawn so too, over some frames, while the ones before serve. */
-  follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean, gather?: () => Generator<THREE.Mesh[]>, slow = false) {
+  follow(eye: THREE.Vector3, fwd: THREE.Vector3, level: number, woods: boolean, gather?: (range: 0 | 1, box: Box) => Generator<THREE.Mesh[]>, slow = false, /** How much of the way a new one comes in now (0 to 1). */ by = 1, /** Draw the animals' and people's anew. */ moving = true) {
     const n = this.near,
       step = (2 * n) / this.fine,
-      c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, eye.y - 3, eye.z + fwd.z * n * 0.72);
+      c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, level, eye.z + fwd.z * n * 0.72);
     // (whole steps of the shadow's own grid, so its edges do not crawl)
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), this.dir).normalize(),
       up = new THREE.Vector3().crossVectors(this.dir, right),
@@ -379,64 +427,161 @@ export class Light {
     this.sun.target.position.copy(c);
     this.sun.target.updateMatrixWorld();
     LIT.nearAt.value.set(c.x, c.y, c.z, n);
+    LIT.nearX.value.copy(right);
+    LIT.nearY.value.copy(up);
     this.flash.target.position.copy(c);
-    LIT.woodOn.value = woods && !this.noWood ? 1 : 0;
+    const on = LIT.woodOn.value;
+    if (!woods || this.noWood) on.z = 0;
     if (!woods) return;
-    // (their trees stand still and the sun hardly moves: the picture of them serves until we have gone some way. Put on whole steps of its own grid, so that
+    // (what stands there stands still and the sun hardly moves: a picture of it serves until we have gone some way. Put on whole steps of its own grid, so that
     // the next one falls on the same places.)
-    const R = 620,
-      m = new THREE.Vector3(eye.x + fwd.x * R * 0.85, eye.y, eye.z + fwd.z * R * 0.85),
-      k = this.woodCam,
-      back = this.woods[1];
-    if (this.stale) this.job = undefined;
-    if (!this.job) {
-      if (!this.stale && m.distanceTo(this.woodAt.m) < 45 && this.dir.angleTo(this.woodAt.dir) < 0.004) return;
-      this.stale = false;
-      this.woodAt.m.copy(m);
-      this.woodAt.dir.copy(this.dir);
-      const big = (2 * R) / back.width,
+    const T = this.woods!,
+      w = T.width / 2,
+      back = this.woodAt;
+    const begin = (i: 0 | 1) => {
+      const R = WOOD_HALF[i],
+        o = back[i],
+        m = new THREE.Vector3(eye.x + fwd.x * R * (i ? 0.85 : 0.6), eye.y, eye.z + fwd.z * R * (i ? 0.85 : 0.6)),
+        k = this.woodCam,
+        big = (2 * R) / w,
         snap2 = (v: THREE.Vector3, a: THREE.Vector3) => v.addScaledVector(a, Math.round(v.dot(a) / big) * big - v.dot(a));
+      // (the picture that goes is needed till the other is all there)
+      if (into.getComponent(i) < 1 || (!o.stale && m.distanceTo(o.m) < (i ? 45 : 24) && this.dir.angleTo(o.dir) < 0.004)) return false;
+      o.stale = false;
+      o.m.copy(m);
+      o.dir.copy(this.dir);
       snap2(m, right);
       snap2(m, up);
       k.left = k.bottom = -R;
       k.right = k.top = R;
-      k.position.copy(m).addScaledVector(this.dir, 3000);
+      k.position.copy(m).addScaledVector(this.dir, WOOD_DEEP / 2);
       k.up.set(0, 1, 0);
       k.lookAt(m);
       k.updateProjectionMatrix();
       k.updateMatrixWorld();
-      this.job = { some: gather!(), m: new THREE.Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse) };
+      this.job = { i, some: gather!(i, { m: m.clone(), right, up, half: R }), m: new THREE.Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse) };
+      for (const v of [T.viewport, T.scissor]) v.set((1 - o.use) * w, i * w, w, w);
       const was = this.r.getClearColor(new THREE.Color()),
         al = this.r.getClearAlpha();
-      this.r.setRenderTarget(back);
+      this.r.setRenderTarget(T);
       this.r.setClearColor(0xffffff, 1);
       this.r.clear();
       this.r.setClearColor(was, al);
-    }
+      return true;
+    };
+    const into = LIT.woodIn.value;
+    into.set(slow ? Math.min(1, into.x + by) : 1, slow ? Math.min(1, into.y + by) : 1);
+    if (this.job && back[this.job.i].stale) this.job = undefined;
     const dirty = this.r.shadowMap.needsUpdate,
       auto = this.r.autoClear;
     this.r.shadowMap.needsUpdate = false;
     this.r.autoClear = false;
-    this.r.setRenderTarget(back);
-    do {
-      const { done, value } = this.job.some.next();
+    if (moving) this.figure(T, eye, fwd, level, right, up);
+    for (;;) {
+      if (!this.job && !begin(0) && !begin(1)) break;
+      const job = this.job!,
+        { done, value } = job.some.next();
       if (done) {
-        LIT.woodM.value.copy(this.job.m);
-        LIT.woodT.value = back.texture;
-        this.woods.reverse();
+        const o = back[job.i];
+        o.use = 1 - o.use;
+        LIT.woodM.value[job.i * 2 + o.use].copy(job.m);
+        on.setComponent(job.i, o.use);
+        if (slow && on.z > 0.5) into.setComponent(job.i, 0);
         this.job = undefined;
-        break;
+      } else if (value.length) {
+        for (const c of this.casters.children) c.visible = value.includes(c as THREE.Mesh);
+        this.r.setRenderTarget(T);
+        this.r.render(this.casters, this.woodCam);
       }
-      if (!value.length) continue;
-      for (const c of this.casters.children) c.visible = value.includes(c as THREE.Mesh);
-      this.r.render(this.casters, k);
-    } while (!slow);
+      if (slow) break;
+    }
+    // (none before there is one of each)
+    on.z = !this.noWood && (on.z > 0.5 || !this.drawing) ? 1 : 0;
     this.r.autoClear = auto;
     this.r.shadowMap.needsUpdate = dirty;
     this.r.setRenderTarget(null);
   }
+  /** The shadows of whoever moves, beyond the sharp ones: drawn anew, only where there are any. Those who stand wholly within the sharp ones need none here; and whoever is wholly outside those is left out there. */
+  private figure(T: THREE.WebGLRenderTarget, eye: THREE.Vector3, fwd: THREE.Vector3, level: number, right: THREE.Vector3, up: THREE.Vector3) {
+    const w = T.width / 2,
+      c = LIT.nearAt.value,
+      n = this.near,
+      // (how far a shadow reaches over level ground, for each metre of height)
+      long = Math.min(12, Math.hypot(this.dir.x, this.dir.z) / Math.max(0.05, this.dir.y)),
+      far = this.figures.filter(({ mesh, ball: { center: b, radius: r } }) => {
+        if (!mesh.visible) return false;
+        const o = new THREE.Vector3(b.x - c.x, b.y - c.y, b.z - c.z),
+          a = Math.max(Math.abs(o.dot(right)), Math.abs(o.dot(up)));
+        mesh.castShadow = a - r < n;
+        return Math.max(a, Math.abs(o.x) + 5 * long, Math.abs(o.z) + 5 * long) + r > 0.8 * n;
+      }),
+      k = this.woodCam,
+      was = [T.viewport.clone(), T.scissor.clone()],
+      had = this.r.getClearColor(new THREE.Color()),
+      al = this.r.getClearAlpha();
+    for (const i of [0, 1]) {
+      const R = FIGURE_HALF[i],
+        big = (2 * R) / w,
+        m = new THREE.Vector3(eye.x + fwd.x * FIGURE_AHEAD[i], level, eye.z + fwd.z * FIGURE_AHEAD[i]);
+      // (on whole steps of its own grid, so that edges do not crawl as we go)
+      for (const v of [right, up]) m.addScaledVector(v, Math.round(m.dot(v) / big) * big - m.dot(v));
+      const g = [2, 2, -1, -1];
+      for (const f of this.figures) f.shade.visible = false;
+      for (const { shade, ball: { center: b, radius: r } } of far) {
+        const o = new THREE.Vector3().subVectors(b, m),
+          x = o.dot(right),
+          y = o.dot(up);
+        // (in the wider one only who is not wholly in the middle of the other)
+        if (Math.abs(x) - r > R || Math.abs(y) - r > R) continue;
+        if (i) {
+          const q = b.clone().sub(this.figureAt);
+          if (Math.max(Math.abs(q.dot(right)), Math.abs(q.dot(up))) + r < 0.86 * FIGURE_HALF[0]) continue;
+        }
+        shade.visible = true;
+        (g[0] = Math.min(g[0], x - r)), (g[1] = Math.min(g[1], y - r)), (g[2] = Math.max(g[2], x + r)), (g[3] = Math.max(g[3], y + r));
+      }
+      if (!i) this.figureAt.copy(m);
+      const at = LIT.figIn.value[i];
+      if (g[2] < g[0]) {
+        at.set(2, 2, -1, -1);
+        continue;
+      }
+      // (whole points, and two at each edge that are not asked)
+      const p = g.map((v, j) => Math.max(0, Math.min(w, j < 2 ? Math.floor(((v / R) * 0.5 + 0.5) * w) - 2 : Math.ceil(((v / R) * 0.5 + 0.5) * w) + 2)));
+      at.set((p[0] + 2) / w, (p[1] + 2) / w, (p[2] - 2) / w, (p[3] - 2) / w);
+      k.left = k.bottom = -R;
+      k.right = k.top = R;
+      k.position.copy(m).addScaledVector(this.dir, WOOD_DEEP / 2);
+      k.up.set(0, 1, 0);
+      k.lookAt(m);
+      k.updateProjectionMatrix();
+      k.updateMatrixWorld();
+      LIT.woodM.value[4 + i].makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse);
+      T.viewport.set(i * w, 2 * w, w, w);
+      T.scissor.set(i * w + p[0], 2 * w + p[1], p[2] - p[0], p[3] - p[1]);
+      this.r.setRenderTarget(T);
+      this.r.setClearColor(0xffffff, 1);
+      this.r.clear();
+      this.r.render(this.figured, k);
+    }
+    this.r.setClearColor(had, al);
+    T.viewport.copy(was[0]);
+    T.scissor.copy(was[1]);
+  }
+  private figureAt = new THREE.Vector3();
+  /** Those who may ever throw one. */
+  cast(who: Figure[]) {
+    this.figures = who;
+    this.figured.add(...who.map((f) => f.shade));
+  }
 }
 
+/** Animals or people that throw shadows (beasts.ts, `Band`): as the scene has them, as the far shadows' picture has them, and the ball they are all in (m, from the origin). */
+export interface Figure {
+  mesh: THREE.Mesh;
+  shade: THREE.Mesh;
+  ball: THREE.Sphere;
+}
 /** From the scene as drawn to the picture the brushes start from. */
 /** A sea of cloud in the low land, seen from above it: a rolling top that the line of sight meets on its way (or not, where a hill stands out of it). It thins to
  * nothing where the land behind comes near, so that a hill rises out of it softly. `sea`: how high it lies, how much of it there is, how high its billows are, and its drift. */

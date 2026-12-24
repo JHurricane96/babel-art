@@ -83,9 +83,9 @@ function dog(Y: Yard, at: [number, number], yaw: number, up: boolean, id: number
 }
 
 type Lay = (x: number, y: number, z: number) => V3;
-interface Load { cloth: V3; stripe?: V3; high: number; from: number; to: number; empty?: boolean }
+interface Load { cloth: V3; stripe?: V3; high: number; from: number; to: number; empty?: boolean; /** No snow lies on it: it is on its way. */ clean?: boolean }
 /** The sled: two runners that turn up in front, posts, a floor of slats, a bow to push it by behind; `L` long. */
-function sled(Y: Yard, P: Lay, L: number, load: Load, id: number) {
+export function sled(Y: Yard, P: Lay, L: number, load: Load, id: number) {
   const d = Y.detail,
     way = (x: number, y: number, z: number): V3 => sub(P(x, y, z), P(0, 0, 0)),
     [h, w] = [0.34, 0.31],
@@ -117,7 +117,7 @@ function sled(Y: Yard, P: Lay, L: number, load: Load, id: number) {
     };
   sheet(Y.m, breaks(0, 1, [0.17, 0.06, 0.025][d], ropes), breaks(0, 1, [0.25, 0.125, 0.07][d]), over, (_u, v) => way(0, 0.6, v - 0.5), (p, u, v) => {
     const n = 1 - Math.abs(v - 0.5) * 2;
-    return mix(tone(load.stripe && Math.abs(u - 0.5) < 0.1 ? load.stripe : load.cloth, mottle(p, 0.35, id) * (1 - 0.18 * Math.min(1, pinch(u) * 18))), SNOW, 0.75 * smooth(0.62, 0.95, n + 0.25 * Math.sin(u * 23 + id)) * (d ? 1 : 0.6));
+    return mix(tone(load.stripe && Math.abs(u - 0.5) < 0.1 ? load.stripe : load.cloth, mottle(p, 0.35, id) * (1 - 0.18 * Math.min(1, pinch(u) * 18))), SNOW, load.clean ? 0 : 0.75 * smooth(0.62, 0.95, n + 0.25 * Math.sin(u * 23 + id)) * (d ? 1 : 0.6));
   });
   for (const u of [0, 1]) quad(Y.m, breaks(0, 1, [0.25, 0.25, 0.1][d]).map((v) => over(u, v)), way(u ? 1 : -1, 0.2, 0), tone(load.cloth, 0.8));
   for (const u of ropes) for (const vs = breaks(0, 1, d === 2 ? 0.1 : 0.2); vs.length > 1; vs.shift()) stick(Y, over(u, vs[0], 0.012), over(u, vs[1], 0.012), 0.013, 0.013, LINE, { sides: 3 });
@@ -202,7 +202,7 @@ const dogsled: Model = (seed, P0) => {
       const [a, b] = [foot(i), foot((i + 1) % n)],
         o = norm(sub(mix(a, b, 0.5), at)),
         p = (u: number, v: number): V3 => along(add(mix(mix(a, b, u), mix(top, [mix(a, b, u)[0], 2.65, mix(a, b, u)[2]], 0.05), v), [0, -0.05 * (1 - v), 0]), o, -0.13 * Math.sin(Math.PI * u) * Math.sin(Math.PI * clamp(v * 1.1)) ** 0.8);
-      sheet(Y.m, breaks(0, 1, [0.5, 0.2, 0.1][d]), breaks(0, 1, [0.5, 0.17, 0.08][d], [0.03, 0.13, 0.71, 0.74]), p, () => o, (q, u, v) => mix(tone(v > 0.72 ? CREAM : OCHRE, mottle(q, 0.6, i) * (1 - 0.1 * smooth(0.4, 0, Math.min(u, 1 - u)))), SNOW, 0.9 * smooth(0.14, 0.02, v + 0.03 * Math.sin(u * 13 + i))));
+      sheet(Y.m, breaks(0, 1, [0.5, 0.2, 0.1][d]), breaks(0, 1, [0.5, 0.17, 0.08][d], [0.03, 0.13, 0.71, 0.74]), p, () => o, (q, u, v) => mix(tone(v > 0.72 ? CREAM : HIDE, mottle(q, 0.6, i) * (1 - 0.1 * smooth(0.4, 0, Math.min(u, 1 - u)))), SNOW, 0.9 * smooth(0.14, 0.02, v + 0.03 * Math.sin(u * 13 + i))));
       stick(Y, foot(i, 1.02), add(top, mul(sub(top, foot(i, 0.9)), 0.13)), 0.03, 0.022, ASH);
       if (d) stick(Y, mix(foot(i), top, 0.62), along(foot(i, 1), norm(sub(foot(i), at)), 1.1), 0.01, 0.01, LINE, { sides: 3 });
       // the snow heaped on its skirts holds it down

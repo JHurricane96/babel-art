@@ -85,6 +85,8 @@ export interface Laid {
 }
 /** The three grids. The fine and the middle one are laid anew as the walk goes on: each has a second laying, filled band by band
  * while the first is drawn, and then the two change places. */
+/** For a check that looks on from behind us (main.ts, `watch`): keep what lies up to so many metres behind us, too. */
+export const SPARE = { back: 0 };
 export class Grids {
   now: Laid[];
   next: (Laid | null)[];
@@ -113,9 +115,10 @@ export class Grids {
   }
   /** The laying being filled for a grid (the far one, the whole world, has only one). */
   back = (gi: number) => this.next[gi] ?? this.now[gi];
-  /** A band a worker made goes into it, and straight on to the card. `only`: just its heights (0), slopes (1) or kinds (2), to spread it over frames. */
-  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array; off?: Float32Array[] }, only?: number) {
-    const l = this.back(gi),
+  /** A band a worker made goes into it, and straight on to the card. `only`: just its heights (0), slopes (1) or kinds (2), to spread it over frames. `live`: into the laying that is drawn, whose
+   * place it has (a band that was sketched there, now in full): `mended` is to be said after it. */
+  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array; off?: Float32Array[] }, only?: number, live = false) {
+    const l = live ? this.now[gi] : this.back(gi),
       n = l.spec.n,
       gl = this.gl;
     if (only !== 1 && only !== 2) b.off?.forEach((o, i) => l.off[i].set(o, (r0 / (BLOCK * STEPS[i])) * (n / (BLOCK * STEPS[i]))));
@@ -136,6 +139,12 @@ export class Grids {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, n, r1 - r0, f, ty, d);
     }
     this.r.state.unbindTexture();
+  }
+  /** Some of the land that is drawn is another now, where it lies. */
+  mended(gi: 0 | 1) {
+    this.tops.clear();
+    this.now[gi].most = this.now[gi].off[2].reduce((a, v) => Math.max(a, v), 0);
+    this.changes++;
   }
   /** A grid's next laying is whole: draw from it. */
   swap(gi: number, spec: GridSpec) {
@@ -293,6 +302,17 @@ export class Grids {
       c = Math.floor((x - g.x0) / g.cell),
       r = Math.floor((z - g.z0) / g.cell);
     return c >= 0 && r >= 0 && c < g.n && r < g.n && kinds[(r * g.n + c) * 2] === KIND.STILL;
+  }
+  private anyFilm = { of: -1, is: false };
+  /** Whether there is any of it on the fine land laid now. */
+  filmy() {
+    if (this.anyFilm.of !== this.changes) {
+      const { kinds } = this.now[0];
+      let is = false;
+      for (let i = 0; i < kinds.length && !is; i += 2) is = kinds[i] === KIND.STILL;
+      this.anyFilm = { of: this.changes, is };
+    }
+    return this.anyFilm.is;
   }
   /** The surface's height (m) at a world place. */
   height(x: number, z: number) {
@@ -478,6 +498,10 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
         float rim = 1.0 - smoothstep(0.03, 0.2, a2 - a1); c = mix(c, c * mix(0.86, 1.22, rim), oHow.w * (1.0 - smoothstep(90.0, 260.0, d))); }
       // dunes are of two colours, gold to the wind and rose behind their crests, and from one stretch to the next of more
       if (oHow.z > 0.5) { float lee = dot(nh, vec2(0.82, 0.57)), k = oHow.z; c *= mix(vec3(1.0), vec3(1.0, 0.72, 0.66), 0.75 * k * smoothstep(0.42, 0.72, vn3(vec3(wp / 760.0, 227.0)))); c *= mix(vec3(1.0), vec3(0.86, 0.62, 0.74), k * smoothstep(0.1, 0.42, lee)); c *= mix(vec3(1.0), vec3(1.1, 1.05, 0.94), k * smoothstep(0.02, 0.24, -lee)); }
+      // and the wind takes sand along over them: long pale veils close to the ground, in stretches, where a gust goes over it
+      if (oHow.z > 0.5 && d < 170.0 && gust > 0.02) { vec2 W = normalize(vec2(blow.x, -blow.y)); float al = dot(wp, W), ac = dot(wp, vec2(-W.y, W.x)) + 2.4 * (vn3(vec3(wp / 17.0, 241.0)) - 0.5), t = windT;
+        float over = smoothstep(0.42, 0.78, vn3(vec3((al - 5.0 * t) / 46.0, ac / 15.0, 243.0))), thread = 0.62 * vn3(vec3((al - 7.5 * t) / 11.0, ac / 0.75, 245.0 + 0.12 * t)) + 0.38 * vn3(vec3((al - 9.0 * t) / 5.0, ac / 0.3, 247.0 + 0.2 * t));
+        c = mix(c, c * vec3(1.2, 1.18, 1.12) + vec3(0.03, 0.022, 0.012), 0.6 * oHow.z * over * smoothstep(0.4, 0.75, thread) * (0.35 + 0.65 * min(1.0, 1.6 * gust)) * smoothstep(2.0, 7.0, d) * (1.0 - smoothstep(70.0, 170.0, d))); }
       // the frozen sea: where the wind has swept the snow off one sees into it, blue, with white cracks through it
       float seeThrough = 0.0; if (oHow.w < -0.01 && steep < 0.3) { float k = min(1.0, -oHow.w); vec2 q = wp / 13.0 + 0.7 * (vec2(vn3(vec3(wp / 21.0, 231.0)), vn3(vec3(wp / 21.0, 233.0))) - 0.5), n = floor(q), own1 = n; float a1 = 9.0, a2 = 9.0; for (int i = 0; i < 9; i++) { vec2 o = n + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0); float e = length(o + 0.5 + 0.42 * sin(6.2832 * vec2(h21(o + 3.0), h21(o + 29.0))) - q); if (e < a1) { a2 = a1; a1 = e; own1 = o; } else a2 = min(a2, e); }
         float crack = 1.0 - smoothstep(0.015, 0.075 + 0.0004 * d, a2 - a1), deepIce = 0.6 * vn3(vec3(wp / 61.0, 235.0)) + 0.28 * vn3(vec3(wp / 17.0, 237.0)) + 0.12 * h21(own1); seeThrough = k * smoothstep(0.5, 0.6, deepIce);
@@ -542,7 +566,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       visit = (x: number, z: number, s: number) => {
         let behind = 0, left = 0, right = 0;
         for (let k = 0; k < 4; k++) {
-          const ex = x + (k & 1) * s - cam.x, ez = z + (k >> 1) * s - cam.z, d = ex * fx + ez * fz, l = ex * fz - ez * fx;
+          const ex = x + (k & 1) * s - cam.x, ez = z + (k >> 1) * s - cam.z, d = ex * fx + ez * fz + SPARE.back, l = ex * fz - ez * fx;
           if (d < -s * 0.05) behind++;
           if (l < -Math.max(d, 0) * tan - 50) left++;
           if (l > Math.max(d, 0) * tan + 50) right++;
