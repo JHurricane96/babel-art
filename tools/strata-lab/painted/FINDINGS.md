@@ -60,7 +60,7 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 
 ### 00c. The day's way climbs what is steep as a wall, and the camera hops (old: the same in cb81fc8 and 99517ec)
 - **Measured:** 20261224, high peaks, 5.296 km, set off at 4.75 km at 30x: the camera goes 15 m up and down again within a second, and sinks to 1.7 m over the land on the way up (`leaps.js`).
-- **How often** (`hops.ts`: 5 m or more up or down within 12 m of way): 20261224 6 places, 25 11, 26 6, 27 4, 28 3, 29 5; at the worst 99 m within 12, up a jungle tower (20261229, 2.8 km of the way; on the page, set off at 2.6 km, the way went by the tower: not seen). By arithmetic from the day's beginning; the way differs by where one sets out.
+- **How often** (`hops.ts`: 5 m or more up or down within 12 m of way): 20261224 6 places, 25 11, 26 6, 27 4, 28 3, 29 5; at the worst 99 m within 12, up a jungle tower (20261229, 2.8 km of the way; on the page, set off from the day's beginning, the camera went up it by 76 m within half a second at 2.30 km, `leaps.js`; set off at 2.6 km the way goes by the tower). By arithmetic from the day's beginning; the way differs by where one sets out.
 - **Seen:** at 5.30 km it goes straight at a rock face till that fills the picture, stands on top 0.4 s later, and is down again after another 0.4 s: `camera-hops-over-crag-5.30km-99517ec.jpg`.
 - **Again:** `npx tsx tools/strata-lab/painted/tester/hops.ts 20261224`
 
