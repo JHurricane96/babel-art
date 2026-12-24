@@ -3,6 +3,7 @@
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
+import { timberFlue } from "../concept/models/painted-timber";
 import { LANDS, turning } from "../concept/models/painted-lands";
 import type { MeshData, Params } from "../concept/models/types";
 import { hash2 } from "../vista/common";
@@ -153,7 +154,7 @@ function shores(x: number, z: number, R: (k: number) => number): { x: number; z:
   return out;
 }
 /** What people build in a country: the model, its shape, how large its foot is. */
-type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number; /** They stand wall to wall, each so wide (m). */ row?: number };
+type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** How many unlike ones there are (6); and whether they stand by the ground at their middle, and not by its lowest. */ many?: number; mid?: boolean; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number; /** They stand wall to wall, each so wide (m). */ row?: number };
 const HOMES: Record<string, Home> = {
   cottage: { model: "house", params: [{ shape: "cottage" }, { shape: "cottage", roof: "thatch" }, { shape: "inn" }, { shape: "cottage" }], r: 4.4, steep: 1.7, along: 13, extras: ["washing", "handcart", "crates", "barrel", "pots"] },
   north: { model: "house", params: [{ shape: "cottage", roof: "shingle" }, { shape: "netloft", roof: "shingle" }, { shape: "cottage", roof: "slate" }], r: 4.2, steep: 1.7, along: 13, extras: ["crates", "barrel", "washing"] },
@@ -161,6 +162,8 @@ const HOMES: Record<string, Home> = {
   mud: { model: "mudhouse", params: [{}], r: 4.8, steep: 1.3, along: 13, extras: ["barrel", "crates", "handcart", "pots"], n: [2, 6] },
   hide: { model: "hidetent", params: [{}], r: 3.8, steep: 1.1, along: 13, extras: ["crates"], n: [2, 5], top: 4.6 },
   log: { model: "logcabin", params: [{}], r: 4.6, steep: 1.3, along: 15, extras: ["barrel", "crates", "handcart"], n: [1, 4] },
+  // (on stone feet that go two metres down: they stand on a slope as others on the level)
+  timber: { model: "timberhouse", params: [{ snow: 1, lit: 0.3 }], r: 5, steep: 3.2, along: 15, extras: ["barrel", "crates"], n: [3, 6], many: 12, mid: true },
   stilt: { model: "house", params: [{ shape: "stilt", roof: "thatch" }, { shape: "stilt", roof: "shingle" }], r: 3.8, steep: 2.4, along: 12, extras: ["creels", "washing", "netrack", "pots"] },
   town: { model: "townhouse", params: [{}], r: 3.4, steep: 2.6, along: 8.6, extras: ["pots", "handcart", "stall", "crates", "pots"], row: 5.2 },
 };
@@ -176,7 +179,7 @@ const HOME: Partial<Record<number, string[]>> = {
   };
 /** The regions' own (regions.ts): what people build is part of what one knows a country by. */
 const OWN_HOME: Record<string, string[]> = {
-    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["north", "log"],
+    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"],
   },
   homesOf = (biome: number) => OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1],
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
@@ -443,9 +446,13 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       if (!g.dry || g.hi - g.lo > home.steep || !free(p.x, p.z, home.r + 0.8) || !clearOfWay(way, p.x, p.z, home.r + 2.6)) continue;
       // (its front to the way, a little askew)
       const a = Math.atan2(p.dx * side, -p.dz * side) + 0.5 * (R(400 + k) - 0.5) + (R(500 + k) < 0.25 ? 1.57 : 0),
-        params = { ...home.params[Math.floor(R(600 + k) * home.params.length * 0.999)], lit: 0.5 };
-      put({ model: home.model, seed: LANDS[home.model] ? Math.floor(6 * R(700 + k)) : 1 + Math.floor(9000 * R(700 + k)), params, x: p.x, y: g.lo * 0.75 + g.hi * 0.25, z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: LANDS[home.model] ? 2 : 1 }, home.r, home.model === "house" && R(800 + k) < 0.8);
+        params = { lit: 0.5, ...home.params[Math.floor(R(600 + k) * home.params.length * 0.999)] },
+        seed = LANDS[home.model] ? Math.floor((home.many ?? 6) * R(700 + k)) : 1 + Math.floor(9000 * R(700 + k)),
+        y = home.mid ? ground(p.x, p.z) : g.lo * 0.75 + g.hi * 0.25,
+        flue = home.model === "timberhouse" ? timberFlue(seed, params) : undefined;
+      put({ model: home.model, seed, params, x: p.x, y, z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: LANDS[home.model] ? 2 : 1 }, home.r, home.model === "house" && R(800 + k) < 0.8);
       if (home.top && R(850 + k) < 0.7) smoke.push([p.x, g.lo * 0.75 + g.hi * 0.25 + home.top, p.z]);
+      if (flue && R(850 + k) < 0.75) smoke.push([p.x + flue[0] * Math.cos(a) + flue[2] * Math.sin(a), y + flue[1], p.z + flue[0] * Math.sin(a) - flue[2] * Math.cos(a)]);
       homes++;
     }
     if (!homes || (kind === "hamlet" && homes < 2)) return undefined;
@@ -565,6 +572,26 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       };
       if (cattle && kind === "hamlet") beast(cattle, 0.7, 1760, 7, 24, 14);
       if (style !== "hide") beast([[R(1830) < 0.5 ? "donkey" : "donkey-pack", 1, 1]], 0.4, 1840, 2, 5, 3);
+    }
+    // a well, and somebody who draws water: in dry country with a long weighted pole, else with a rope under a small roof
+    if (kind === "hamlet" && style !== "hide") {
+      const pole = style === "mud" || style === "ger",
+        r = pole ? 3.6 : 1.7;
+      for (let q = 0; q < 50; q++) {
+        const [hx, hz, hr] = houses[Math.floor(R(2000 + q) * houses.length * 0.999)],
+          a = 6.283 * R(2060 + q),
+          l = hr + r + 1 + 6 * R(2120 + q),
+          x = hx + Math.cos(a) * l,
+          z = hz + Math.sin(a) * l,
+          g = under(x, z, r),
+          // (seen from the side)
+          b = Math.atan2(mz - z, mx - x) + (R(2180 + q) < 0.5 ? 1.57 : -1.57) + 0.5 * (R(2240 + q) - 0.5);
+        if (!g.dry || g.hi - g.lo > (pole ? 0.3 : 0.22) || !free(x, z, r) || !clearOfWay(way, x, z, r + 1.8)) continue;
+        folk.push({ kind: pole ? "folk-sweep" : "folk-well", x, z, fx: Math.cos(b), fz: Math.sin(b) });
+        taken.push([x, z, r + 0.6]);
+        mown.push([x, z, r + 1.6, 0.8]);
+        break;
+      }
     }
     for (const [kind2, chance, n] of [["folk-pails", 0.5, 1], ["folk-child", 0.6, 2]] as [string, number, number][]) {
       if (kind === "lone" || R(1620 + n) > chance) continue;

@@ -85,6 +85,8 @@ export interface Laid {
 }
 /** The three grids. The fine and the middle one are laid anew as the walk goes on: each has a second laying, filled band by band
  * while the first is drawn, and then the two change places. */
+/** For a check that looks on from behind us (main.ts, `watch`): keep what lies up to so many metres behind us, too. */
+export const SPARE = { back: 0 };
 export class Grids {
   now: Laid[];
   next: (Laid | null)[];
@@ -293,6 +295,17 @@ export class Grids {
       c = Math.floor((x - g.x0) / g.cell),
       r = Math.floor((z - g.z0) / g.cell);
     return c >= 0 && r >= 0 && c < g.n && r < g.n && kinds[(r * g.n + c) * 2] === KIND.STILL;
+  }
+  private anyFilm = { of: -1, is: false };
+  /** Whether there is any of it on the fine land laid now. */
+  filmy() {
+    if (this.anyFilm.of !== this.changes) {
+      const { kinds } = this.now[0];
+      let is = false;
+      for (let i = 0; i < kinds.length && !is; i += 2) is = kinds[i] === KIND.STILL;
+      this.anyFilm = { of: this.changes, is };
+    }
+    return this.anyFilm.is;
   }
   /** The surface's height (m) at a world place. */
   height(x: number, z: number) {
@@ -546,7 +559,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       visit = (x: number, z: number, s: number) => {
         let behind = 0, left = 0, right = 0;
         for (let k = 0; k < 4; k++) {
-          const ex = x + (k & 1) * s - cam.x, ez = z + (k >> 1) * s - cam.z, d = ex * fx + ez * fz, l = ex * fz - ez * fx;
+          const ex = x + (k & 1) * s - cam.x, ez = z + (k >> 1) * s - cam.z, d = ex * fx + ez * fz + SPARE.back, l = ex * fz - ez * fx;
           if (d < -s * 0.05) behind++;
           if (l < -Math.max(d, 0) * tan - 50) left++;
           if (l > Math.max(d, 0) * tan + 50) right++;

@@ -166,6 +166,7 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 | `mudhouse` | a flat-roofed house of mud, 5 to 7 m wide, with a walled yard, an oven or a shade; seed 2 has an upper room, seed 5 a straw-hatted store; `earth` its colour | 620 / 1,900 / 4,500 | desert, savanna, dry shores: 2 to 6, 9 to 20 m apart |
 | `hidetent` | hides on poles, 3.5 to 5 m; seed 1 a pair, seed 3 low and domed | 320 / 1,200 / 3,300 | tundra, lichen woodland: 2 to 5, 10 to 20 m apart |
 | `logcabin` | logs under a roof of turf, 5 to 8 m long, 4.5 m high; seed 3 a store up on legs | 450 / 2,700 / 7,400 | spruce and pine country, mountain valleys: 1 to 4, on ground no steeper than 1 in 8 |
+| `timberhouse` | the tall house of a mountain hamlet, 6.5 to 10.5 m: a storey of stone, boards over it, a steep rust-red roof. Seed 0 the stable below and the rooms above, 1 a dormer and a small roof over the door, 2 a gallery with stairs up to it, 3 a store on four stone feet, 4 a roof that runs on down over the firewood, 5 with a lower wing; from 6 on the same six the other way round, in other colours. `snow: 1` where snow lies | 340 / 2,900 / 15,400 | High peaks, and hills with snow or steep green ones: 3 to 8, 11 to 18 m apart, each at its own turn |
 | `cairn` | piled stones, 0.8 to 2.3 m; seed 4 with a post, seed 3 flat slabs | 400 / 950 / 2,300 | passes, ridges, tundra: by the way, one to 200 m or more |
 | `standing` | set stones, 1.7 to 4.2 m: one, a pair, three in a row, a roofed chamber (seed 4), one fallen | 100 / 500 / 1,700 | grassland, moor, downs: one group in sight at a time |
 | `shrine` | a small niche or a pole, with cloths that blow, 2.3 to 3.3 m, of no particular faith | 260 / 600 / 1,900 | by the way, at passes, fords and before dwellings: rare |
@@ -174,7 +175,9 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 
 The dwellings (`painted-homes.ts`) have their door toward +x, and so has what stands by the way (`painted-wayside.ts`) its best side.
 `lit` (0 to 1) is how many of their lights burn, in a mesh of its own (`emissive`). They go 0.6 m
-under the ground, enough for a slope of 1 in 8; on a steeper one choose a flatter place near by. Keep tall grass off the floor they cover. Cloths are `foliage` and blow to +z at rest.
+under the ground, enough for a slope of 1 in 8 (`timberhouse` 2 m, enough for 1 in 3: put its foot at the height of the ground at its middle, its door downhill or along the slope, not up it); on a steeper one choose a flatter place near by. Keep tall grass off the floor they cover. Cloths are `foliage` and blow to +z at rest.
+`timberFlue(seed, P)` (`painted-timber.ts`) is where the smoke of a `timberhouse` comes out, in its own frame; the store (seed 3) has none. One light in three or four (`lit: 0.3`) looks lived in;
+all of them lit looks like a stage. None of them has two windows side by side over a door: that makes a face.
 
 `hoodoo` and `arch` take `tint`, the colour of the rock they stand on, and make their bands from it. They go a tenth of their height
 under the ground. They are few and big, so they have more triangles than a tree has: swap them by size, as the rocks. `kapok` too:
@@ -314,7 +317,7 @@ anything slow and heavy.
 `studio/poses.ts OUT.png bison` draws every clip in strips in Node, and checks what a picture does not show: the same points in every
 pose, no foot off its place or under the ground, near, middle and far one outline, triangles.
 
-### People: of a hamlet, on the ice, in the dunes (`painted-folk.ts`, `painted-folk-far.ts`, `painted-team.ts`; the bodies are `people.ts`'s)
+### People: of a hamlet, on the ice, in the dunes (`painted-folk.ts`, `painted-folk-far.ts`, `painted-well.ts`, `painted-team.ts`; the bodies are `people.ts`'s)
 
 In `BEASTS` with the animals, with the same clips, so the card draws them the same way. No faces. They face +x. `front`, `rear` and `top` are of the
 body standing. `raise` ends with them standing up (or sitting straight) and looking. Keep the grass under about 0.3 m where they are: it hides the work.
@@ -333,7 +336,11 @@ On the ice, one strongly coloured coat to a view: the fisher's red, or the ochre
 | `folk-hauler` | leaning into a rope over the shoulder, a loaded sled behind; grey-brown wool | 1.74 m, 3.6 m with the sled | 1,190 / 3,740 / 17,000 | they stand, the rope hangs: a look back at the load, a deep breath, the weight on the other leg | crossing the ice or a snowfield, level ground, alone, 20 to 60 m off and side on |
 | `folk-leader` | in a long blue robe and a pale head cloth, a tall staff that goes down once in two steps | 1.76 m | 500 / 1,980 / 9,030 | both hands on the staff, waiting: a look to one side, then back along the caravan | before the first camel of a caravan, 4 to 6 m ahead of its nose; or by `desertcamp` |
 | `folk-tea` | on a red rug, a brass pot in one hand: it goes up at arm's length and pours a long thin stream into a glass | 1.05 m kneeling | 780 / 2,320 / 10,300 | one glass poured, and held out to whoever sits beside them | by the fire of `desertcamp` 1, 4 or 5, 1.5 to 2.5 m from it, facing it. Kneels in every clip |
+| `folk-well` | a woman in ochre at a round stone well with a small shingled roof: one piece with the well, whose middle is 1.06 m before her | 1.64 m, the roof 2.9 m | 1,000 / 3,090 / 11,600 | four pulls on the rope, hand over hand, and the pail comes up over the edge; she swings it to the rim, stands and looks aside, lets it down again and looks after it | in the middle of a hamlet or beside its path, level ground, one to a hamlet; seen best from the side. Stands in every clip |
+| `folk-sweep` | a man in a straw hat at a low mud well with a sweep: a long pole on a forked trunk, stones bound to its thick end; a trough beside it. One piece, 7 m long, from the man at the origin to the weight at +x 6.7 m | 1.74 m, the pole's tip up to 5 m | 960 / 3,220 / 12,500 | he hauls the pole down against its weight, waits for the pail to fill, and the weight lifts it for him; he holds it on the rim and looks round | dry country: steppe, golden plains, the edge of the dunes, with camels, goats or cattle near the trough; alone, side on, 20 to 80 m off, on ground level to within 15 cm. Stands in every clip |
 | `dogteam` | five dogs in two pairs and one before them, their lines, a loaded sled, a driver on its runners; one piece, 8.5 m long, its middle at the origin | 1.8 m | 5,500 / 6,200 / 18,000 | the dogs lie in the snow and look about, the driver waits | blue ice, sea ice, snowfield, on ground level to within 10 cm over its length and wide turns only (it does not bend): one in view, 20 to 80 m off, crossing. `walk` is a trot, 2.2 m/s; `run` a gallop, 5 m/s; `raise` is the dogs getting up one after another, 2.5 s, and played backwards they lie down. It can come from afar, stop by the snow houses, rest, and go on |
+
+The pails of the two wells go down into the ground (1 m and 2.7 m), hidden by the land; `under` tells the check so. The dark in a well lies 15 cm below its rim, so grass up to that height does not show in it.
 
 A new one is a list of stances (`Stance` in `people.ts`: hips, bend, feet, where the hands close) and what they hold.
 

@@ -150,7 +150,7 @@ function hoe(m: Mesh, k: Held, d: Doing) {
   face(m, [v, u, q, p], [-way[0], -way[1], 0], tone(IRON, 0.7));
 }
 /** A pail of staves, hung by its bail from `top`. */
-function pail(m: Mesh, k: Held, top: V3, swing: number) {
+export function pail(m: Mesh, k: Held, top: V3, swing: number) {
   const s = k.size,
     n = [6, 9, 14][k.detail],
     at = (y: number, x = 0, z = 0): V3 => [top[0] + (Math.sin(swing) * -y + Math.cos(swing) * x) * s, top[1] + (Math.cos(swing) * y + Math.sin(swing) * x) * s, top[2] + z * s],

@@ -80,7 +80,7 @@ export function skyMesh() {
  * the trees beyond the near shadows stand in the way of. And the clouds' patches. */
 const LIT = {
   hillsT: { value: null as THREE.Texture | null }, layer: { value: new THREE.Vector4() }, turned: { value: new THREE.Vector2(1, 1) },
-  woodT: { value: null as THREE.Texture | null }, woodM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, /** Which picture of each range is in use (x, y); whether any is (z); how much sun is left in them (w: none, as in the sharp ones. With a quarter of it they were so pale that shadows seemed to end some way round us: the owner, 2026-12-24). */ woodOn: { value: new THREE.Vector4(0, 0, 0, 0) }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) }, nearX: { value: new THREE.Vector3(1, 0, 0) }, nearY: { value: new THREE.Vector3(0, 0, 1) },
+  woodT: { value: null as THREE.Texture | null }, woodM: { value: [0, 1, 2, 3].map(() => new THREE.Matrix4()) }, /** How far the newer picture of each range has come in over the one before. */ woodIn: { value: new THREE.Vector2(1, 1) }, /** Which picture of each range is in use (x, y); whether any is (z); how much sun is left in them (w: none, as in the sharp ones. With a quarter of it they were so pale that shadows seemed to end some way round us: the owner, 2026-12-24). */ woodOn: { value: new THREE.Vector4(0, 0, 0, 0) }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) }, nearX: { value: new THREE.Vector3(1, 0, 0) }, nearY: { value: new THREE.Vector3(0, 0, 1) },
   passing: { value: new THREE.Vector4() }, gap: { value: new THREE.Vector4(0, 0, 1, 0) },
 };
 // (The hills' shadows, now and before, of two grids, are layers of one picture: `layer`. Direct3D, which draws for every browser on Windows, lets a pixel read 16 pictures and no
@@ -96,17 +96,20 @@ export interface Box {
 }
 /** How deep they are, towards the sun. */
 const WOOD_DEEP = 5990;
-const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[2]; uniform vec4 woodOn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
+const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[4]; uniform vec4 woodOn; uniform vec2 woodIn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
 float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
 float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
 float wood1(vec3 u, vec2 tile) { float s = 0.0, lift = tile.y < 0.5 ? woodLift.x : woodLift.y, n = float(textureSize(woodT, 0).x); for (int i = 0; i < 4; i++) s += step(u.z - lift, texture2D(woodT, (tile + u.xy) * 0.5 + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n).r); return 0.25 * s; }
+// (the further range; and both, by which of its pictures the nearer one is asked. A new picture comes in over the one before: when they changed at once, some shadow or other jumped every 24 m)
+float wood0(vec3 w, float use) { vec3 v = (woodM[2 + int(use + 0.5)] * vec4(w, 1.0)).xyz; return all(lessThan(abs(v.xy - 0.5), vec2(0.495))) ? wood1(v, vec2(use, 1.0)) : 1.0; }
+float wood2(vec3 w, float use) { vec3 u = (woodM[int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = max(abs(u.x - 0.5), abs(u.y - 0.5)) * 2.0, m = smoothstep(0.86, 0.97, e), s = 1.0;
+  if (m < 1.0) s = wood1(u, vec2(use, 0.0)); if (m > 0.0) { float t = wood0(w, woodOn.y); if (woodIn.y < 1.0) t = mix(wood0(w, 1.0 - woodOn.y), t, woodIn.y); s = mix(s, t, m); } return s; }
 float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
   // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
   if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
     float far = smoothstep(nearAt.w * 0.8, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
-    if (far > 0.0) { vec3 u = (woodM[0] * vec4(w, 1.0)).xyz; float e = max(abs(u.x - 0.5), abs(u.y - 0.5)) * 2.0, m = smoothstep(0.86, 0.97, e), s = 1.0;
-      if (m < 1.0) s = wood1(u, vec2(woodOn.x, 0.0)); if (m > 0.0) { vec3 v = (woodM[1] * vec4(w, 1.0)).xyz; s = mix(s, all(lessThan(abs(v.xy - 0.5), vec2(0.495))) ? wood1(v, vec2(woodOn.y, 1.0)) : 1.0, m); }
+    if (far > 0.0) { float s = wood2(w, woodOn.x); if (woodIn.x < 1.0) s = mix(wood2(w, 1.0 - woodOn.x), s, woodIn.x);
       k *= mix(1.0, woodOn.w + (1.0 - woodOn.w) * s, far); } }
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
@@ -386,6 +389,7 @@ export class Light {
     this.woods.scissorTest = true;
     LIT.woodT.value = this.woods.texture;
     LIT.woodOn.value.z = 0;
+    LIT.woodIn.value.set(1, 1);
     this.job = undefined;
     this.stale = true;
   }
@@ -399,7 +403,7 @@ export class Light {
   }
   /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's; `level`: how high the ground lies there; `gather`: the trees that throw those, some at a
    * time; `slow`: to be drawn so too, over some frames, while the ones before serve. */
-  follow(eye: THREE.Vector3, fwd: THREE.Vector3, level: number, woods: boolean, gather?: (range: 0 | 1, box: Box) => Generator<THREE.Mesh[]>, slow = false) {
+  follow(eye: THREE.Vector3, fwd: THREE.Vector3, level: number, woods: boolean, gather?: (range: 0 | 1, box: Box) => Generator<THREE.Mesh[]>, slow = false, /** How much of the way a new one comes in now (0 to 1). */ by = 1) {
     const n = this.near,
       step = (2 * n) / this.fine,
       c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, level, eye.z + fwd.z * n * 0.72);
@@ -430,7 +434,8 @@ export class Light {
         k = this.woodCam,
         big = (2 * R) / w,
         snap2 = (v: THREE.Vector3, a: THREE.Vector3) => v.addScaledVector(a, Math.round(v.dot(a) / big) * big - v.dot(a));
-      if (!o.stale && m.distanceTo(o.m) < (i ? 45 : 24) && this.dir.angleTo(o.dir) < 0.004) return false;
+      // (the picture that goes is needed till the other is all there)
+      if (into.getComponent(i) < 1 || (!o.stale && m.distanceTo(o.m) < (i ? 45 : 24) && this.dir.angleTo(o.dir) < 0.004)) return false;
       o.stale = false;
       o.m.copy(m);
       o.dir.copy(this.dir);
@@ -453,6 +458,8 @@ export class Light {
       this.r.setClearColor(was, al);
       return true;
     };
+    const into = LIT.woodIn.value;
+    into.set(slow ? Math.min(1, into.x + by) : 1, slow ? Math.min(1, into.y + by) : 1);
     if (this.job && back[this.job.i].stale) this.job = undefined;
     const dirty = this.r.shadowMap.needsUpdate,
       auto = this.r.autoClear;
@@ -465,8 +472,9 @@ export class Light {
       if (done) {
         const o = back[job.i];
         o.use = 1 - o.use;
-        LIT.woodM.value[job.i].copy(job.m);
+        LIT.woodM.value[job.i * 2 + o.use].copy(job.m);
         on.setComponent(job.i, o.use);
+        if (slow && on.z > 0.5) into.setComponent(job.i, 0);
         this.job = undefined;
       } else if (value.length) {
         for (const c of this.casters.children) c.visible = value.includes(c as THREE.Mesh);
