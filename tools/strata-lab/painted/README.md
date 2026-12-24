@@ -128,7 +128,8 @@ folder. **Test speed** saves when each part of getting ready was done (`loading`
 
 **Coming to a place** (`go` in `main.ts`; the owner: "Annoying when seeking") waits only for what is in view. The land that is neither in view nor near is sketched (`unseen`; `buildBand`: every fourth point, no trees), and laid in full behind the
 picture, as land is laid on the way (`complete`): nothing shows when that takes its place (`walk.mjs first`: 0.02 of 255 at most). Of the shapes of trees and bushes only those are waited for that stand in view, each in the version its distance asks for
-(`Wood.wanted`): 128 of 600. The others are made after, the nearest to being needed first, and always well before one comes to where they are (`walk.mjs lacks`: none late at 6x and 30x). Whoever goes on to another place before that is done leaves the rest undone.
+(`Wood.wanted`): 128 of 600. The others are made after, the nearest to being needed first, and always well before one comes to where they are (`walk.mjs lacks`: none late at 6x and 30x). Whoever goes on to another place before that is done leaves the rest undone (`load.mjs --rush` presses again at every stage). Who lives there comes when they are ready.
+**The next place** is laid beforehand in the two spare grids while we stand and look and there is nothing else to do (`prepare`): going on to it is but to change over. It is let go of when the walk needs the grids (`load.mjs --page --next=2`).
 `node load.mjs --page --worlds=OUT --seek=3,6,1` times it, with what the graphics chip has to do for it.
 
 The drawing programs, some fifty, are made by the graphics driver, on its own time once it is asked for them. They are asked for as soon as the world is there (`foresee` in `main.ts`: a frame is gone through without drawing it), and made while the workers
