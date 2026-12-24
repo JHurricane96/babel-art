@@ -89,7 +89,9 @@ kept in the store as before. What is filmed is the branch as committed (or `--co
   see drafts, says GitHub; the logs are open to anyone.
 - **A session may not make releases itself.** The owner allowed GitHub's machines to (2026-12-24), for this alone.
 - **Two at once** share the 20 machines: the second waits for some to be free.
-- **One that fails** is tried once more. The films' joins cannot be seen if the video is made once, at the end: made of finished videos, each join showed a little.
+- **What to expect (mist, 600 frames at 1920x1080 drawn twice as large):** the machines are not alike; the first is done after 3 min 30, the last after some 6. The L4 took 1 minute, when there was one.
+- **One that fails** is tried once more. One machine in twenty once stood still while it installed, for ten minutes: every step of that has a time limit now, and three tries.
+- **The joins** cannot be told from other frames (the first eight stretches of mist, by `jumps.py`) because the video is made once, at the end. Joined from finished videos, each showed a little.
 - **Not for** timing (`walk.mjs time`, `passes`) nor for a look on a real driver: that needs a card.
 - GitHub lends the machines for building and testing the project, so film what is needed and no more.
 
