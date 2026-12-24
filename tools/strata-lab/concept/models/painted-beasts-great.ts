@@ -1,13 +1,14 @@
 // The painted land's bear and wolf, and its two giants, the elephant and the giraffe. Built and posed as the others are (beast-kit.ts).
 import { clamp, hex, lerp, mix, norm, smooth, sub, tone, type V3 } from "./mesh";
 import { add, each, tail, type Build, type Kit } from "./beast-kit";
+import { sized } from "./painted-beasts-far";
 
 const DEG = Math.PI / 180,
   h1 = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
 // ---- The brown bear, 1.1 m at the shoulder and higher at its hump: heavy, low headed, grizzled over the back.
 const BR = { coat: hex("#50463e"), dark: hex("#332c28"), grizzle: hex("#81735f"), nose: hex("#242120"), muzzle: hex("#756657") };
-const BEAR: Build = {
+const bear = (BR: Record<"coat" | "dark" | "grizzle" | "nose" | "muzzle", V3>, ear = 1): Build => ({
   coat: BR.coat,
   under: BR.dark,
   trunk: [
@@ -42,14 +43,49 @@ const BEAR: Build = {
   walk: { stride: 0.86, lift: 0.1, seconds: 1.2 },
   run: { stride: 2.3, lift: 0.2, seconds: 0.58, rock: 7, rise: 0.06, bow: 11 },
   more(k) {
-    for (const s of [1, -1]) k.rod([k.H(-0.05, 0.13, 0.12 * s), k.H(-0.06, 0.18, 0.14 * s), k.H(-0.065, 0.215, 0.148 * s), k.H(-0.067, 0.235, 0.148 * s)], [0.052, 0.058, 0.046, 0.014], (i) => tone(BR.coat, i ? 0.95 : 0.7));
+    for (const s of [1, -1]) k.rod([[-0.05, 0.13, 0.12], [-0.06, 0.18, 0.14], [-0.065, 0.215, 0.148], [-0.067, 0.235, 0.148]].map(([x, y, z]) => k.H(x, ear < 1 ? 0.06 + (y - 0.1) * ear : y, (ear < 1 ? 0.1 + (z - 0.12) * ear : z) * s)), [0.052, 0.058, 0.046, 0.014].map((v) => v * ear), (i) => tone(BR.coat, i ? 0.95 : 0.7));
     // hair standing off its hump and its back, hanging from its belly, its throat and behind its legs
     each([5, 16, 42][k.detail], (t, i) => k.lock(k.on(lerp(-0.85, 0.62, t), 0.93 + 0.06 * h1(i + 2), i % 2 ? 1 : -1, -0.02), [-1, 0.12, 0.5 * (h1(i + 9) - 0.5)], 0.13 + 0.05 * k.R(), [0.055, 0.042, 0.03][k.detail], mix(BR.coat, BR.grizzle, 0.3 + 0.6 * k.R()), 0.02, 0.35));
     each([5, 16, 40][k.detail], (t, i) => k.lock(k.on(lerp(-0.5, 0.55, t), -0.8 - 0.18 * h1(i + 3), i % 2 ? 1 : -1, -0.02), [-0.7, -1, 0], 0.09 + 0.05 * k.R(), [0.05, 0.036, 0.026][k.detail], tone(BR.dark, 0.9 + 0.35 * k.R()), 0.04));
     each([3, 10, 24][k.detail], (t, i) => k.lock(k.N(lerp(0, 0.9, t), lerp(-0.26, -0.16, t), 0.2 * (h1(i + 5) - 0.5)), sub(k.N(t - 0.35, -0.3), k.N(t, -0.1)), 0.1 + 0.04 * k.R(), [0.05, 0.036, 0.026][k.detail], tone(BR.coat, 0.75 + 0.3 * k.R()), 0.05));
     each([2, 4, 8][k.detail], () => k.lock(k.B(-0.96, 0.95, 0.06 * (k.R() - 0.5)), [-1, -1.1, 0.5 * (k.R() - 0.5)], 0.11, 0.035, tone(BR.coat, 0.85), 0.03));
   },
-};
+});
+const BEAR = bear(BR);
+// ---- The white bear, 1.3 m at the shoulder: longer than the brown one, highest at its haunches, its neck long and its head narrow; cream,
+// yellower than the snow it walks on, dark only at nose, eye and foot.
+const WH = { coat: hex("#dcd6c8"), dark: hex("#b9b2a4"), grizzle: hex("#f0ece1"), nose: hex("#1f1d20"), muzzle: hex("#c6bfb1") };
+const WHITE: Build = sized(
+  {
+    ...bear(WH, 0.62),
+    trunk: [
+      [-1, 0.74, 0.06, 0.1, 0.12],
+      [-0.94, 0.77, 0.2, 0.21, 0.27],
+      [-0.78, 0.82, 0.32, 0.31, 0.38],
+      [-0.52, 0.83, 0.37, 0.37, 0.41],
+      [-0.18, 0.79, 0.385, 0.34, 0.43],
+      [0.16, 0.77, 0.375, 0.3, 0.42],
+      [0.44, 0.78, 0.31, 0.28, 0.37],
+      [0.68, 0.79, 0.2, 0.21, 0.26],
+      [0.8, 0.78, 0.06, 0.08, 0.1],
+    ],
+    neck: { at: [0.52, 0.8], long: 0.62, lie: -4, r: [[-0.35, 0, 0.3, 0.27, 0.34], [0, 0, 0.29, 0.275, 0.34], [0.35, 0, 0.245, 0.235, 0.285], [0.7, 0, 0.2, 0.185, 0.225], [1, 0, 0.165, 0.152, 0.175]] },
+    head: [
+      [-0.13, 0, 0.12, 0.12, 0.14],
+      [-0.02, 0.015, 0.175, 0.145, 0.165],
+      [0.1, 0.01, 0.168, 0.132, 0.16],
+      [0.2, -0.004, 0.118, 0.1, 0.128],
+      [0.29, -0.018, 0.095, 0.08, 0.106, WH.muzzle],
+      [0.36, -0.024, 0.082, 0.066, 0.084, mix(WH.muzzle, WH.nose, 0.6)],
+      [0.388, -0.02, 0.05, 0.046, 0.044, WH.nose],
+    ],
+    carry: { walk: [-8, -24], run: [-4, -18], look: [15, -6], graze: -58, stoop: 4, tug: 6 },
+    pale: [-0.2, -0.8],
+    limb: (t, own) => mix(own, WH.dark, 0.25 * smooth(0.6, 1, t)),
+  },
+  1.16,
+  true,
+);
 
 // ---- The wolf, 0.8 m at the shoulder: long legged and narrow, dark over the back, pale below and on its legs and cheeks.
 const WF = { coat: hex("#66696f"), dark: hex("#35383e"), pale: hex("#93959a"), nose: hex("#222223"), warm: hex("#716b65") };
@@ -280,4 +316,11 @@ const GIRAFFE: Build = {
   },
 };
 
-export const GREAT_BEASTS: Record<string, Build> = { bear: BEAR, wolf: WOLF, elephant: ELEPHANT, giraffe: GIRAFFE };
+// (a cub of the year: less than half as long, its head and its legs large for it, its steps quick)
+const CUB: Build = (() => {
+  // (it stands a little lower on them, so that every foot stays down when it looks up)
+  const c = sized({ ...WHITE, crouch: 0.13, tall: 0 }, 0.46, true),
+    big = 1.22;
+  return { ...c, head: c.head.map((s) => [s[0] * 1.05, s[1], s[2] * big, s[3] * big, s[4] * big, s[5]]), walk: { ...c.walk, seconds: 0.72 }, run: { ...c.run, seconds: 0.42 } };
+})();
+export const GREAT_BEASTS: Record<string, Build> = { bear: BEAR, "bear-white": WHITE, "bear-white-cub": CUB, wolf: WOLF, elephant: ELEPHANT, giraffe: GIRAFFE };
