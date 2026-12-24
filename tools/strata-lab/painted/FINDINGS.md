@@ -33,14 +33,6 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **Pictures:** `bushes-melt-27.53km-5b954f5.jpg` (one frame apart), `cactus-thins-11.74km-3872eb1.jpg`, `banana-thins-22.62km-b75ad7c.jpg`
 - **Mended on claude/strata-seamless (7a5607b), not yet on the page:** the cactus at 11.7 km and the banana plant at 22.6 km stay whole at 6x; at 30x nothing melts in 100 m of walk each at 11.7, 20.8, 21.7, 22.6 and 27.5 km. Closed once it is on the page and looked at there.
 
-### 4. A floating rock materialises in open sky after a jump
-- **Seen:** within the first four seconds after coming to a place, a rock as large as a hill comes into the empty sky as a grid of dots that fills up.
-- **Where:** 14.5 km, 11:00, walker's height, 6c14b36 and 3872eb1.
-- **Again:** `sweep '{"at":[14.5],"secs":4,"pace":0.02,"lead":0,"hold":20}' --w=960 --h=540 "--with=&further=1" --out=x` (picture `x-slow`)
-- **How often:** each of the four times I went there, wind stilled or not. Not looked at: whether one comes like this on an unbroken walk, or at other places.
-- **Likely:** buildings and rocks (`works.ts`): what is made more than 140 m off comes in over 4 s, in view or not.
-- **Picture:** `rock-after-jump-14.5km-3872eb1.jpg` (some 1.3 s apart)
-
 ### 5. A dark blot of shadow on a mountainside changes its shape at once
 - **Seen:** a hard-edged streak of shadow lies alone on the far mountain, over the tree tops, and is another shape from one frame to the next. Small.
 - **Where:** 34.4 km, 18:20, 6x, walker's height, 6c14b36. Twice in 3.6 s, both times as the far shadows were drawn anew. Not seen in the same walk in 3872eb1, which changes how far shadows come in; but that was at detail 2.4, so it stays open till looked at again at 1.
@@ -65,6 +57,8 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 Nothing at the moment.
 
 ## Closed
+- **A floating rock that materialised in open sky after a jump** (14.5 km; 6c14b36, 3872eb1). At f69e8f4 it is whole as soon as it comes into view; at 2.6, 20.4 and 34.4 km nothing built appears in the first 4 s either. Was: `rock-after-jump-14.5km-3872eb1.jpg`. Not looked at: an unbroken walk.
+- **Trees and shadows that came late when the view was turned quickly** (never listed here; the second programmer's). In 6c14b36 up to 5.2% of the picture came or changed after a turn of 92 degrees in 6 frames (27.5 and 30.7 km), at f69e8f4 at most 0.7% (10.6, 21.7, 27.5, 30.7 km).
 - **Holes in the bodies of animals** (the owner's second example). Found on the old page, where they said: at 10.3 km of 20261223 in 6c14b36, horses that are just coming are bare outlines at first, torn full of holes half way (1.5 s in), and whole after some 2 s; elephants at 5 km likewise. While they came they were painted so wet that the brushes tore them. At f69e8f4 whoever comes is evenly thin and solid from the first: flamingos, elephants, a fox, camels, walkers. Was: `holes-horses-10.3km-6c14b36.jpg`; is: `no-holes-elephants-5km-f69e8f4.jpg`. (`arriving '{"at":[10.3,5],"most":2,"far":14}' --w=1280 --h=720 "--with=&further=1" --out=x`.) Not looked at: herds that go, horses in the new version.
 - **A herd that hung in the sky over a pool higher than its shore** (20261223, 10.6 km after a jump; b75ad7c). Mended by f69e8f4 by arithmetic: no step is left within 200 m of the way in the salt flats, nor at the maple lake near 29.7 km. Not looked at again in a picture. Was: `gazelles-in-the-sky-10.6km-b75ad7c.jpg`.
 - **Reflections in the salt flats cut off below the feet** (the owner's first example; seen in 6c14b36, 3872eb1, 5b954f5). Closed by 86da7f6 and 69bb7bc, looked at again in b75ad7c: from 110, 50 and 24 m, with the eye at 1.7 m, six herds and groups at 7.6, 8.1, 8.6, 9.1 and 9.6 km have 87 to 112% of their bodies' size in the water, whole and with no cut; so do the horses at 8.0 km from the page's own camera. Was: `reflections-cut-walkers-10.2km-3872eb1.jpg`, `reflections-cut-horses-10.45km-3872eb1.jpg`, `reflections-camels-10.2km-3872eb1.jpg` (the last two from a wrong height); is: `reflections-whole-9.1km-b75ad7c.jpg`. Not looked at: rice terraces, other days, animals that run.
@@ -85,8 +79,12 @@ Always: 20261223, each country in its middle (1.7, 5, 10.2, 11.7, 14.5, 18.6, 21
 | 11.7, 20.8, 22.6, 27.5, 30.7 km | 6x, 3.6 s | walker | 1 | 7a5607b (seamless) | nothing melts. Trees that seemed to flicker were my look's fault |
 | 11.7, 20.8, 21.7, 22.6, 27.5 km | 30x, 2.5 s (100 m) | walker | 1 | 7a5607b (seamless) | nothing melts; no. 7. One frame in three not compared |
 | 5, 10.3, 30.7, 34.4 km, close-ups at 14 and 8 m | standing | walker | 1 | 7a5607b (seamless) | shadows at the feet; no. 6 |
+| 14.5, 2.6, 20.4, 34.4 km | standing, 4 s after a jump, wind on | walker | 1 | f69e8f4 | nothing appears; what it marked is wind in grass and trees |
+| eleven crossings: 3.25, 6.95, 11.25, 12.15, 16.85, 20.35, 23.05, 25.65, 28.95, 32.25, 36.45 km | 6x, 2.8 s (23 m each) | walker | 1 | f69e8f4 | nothing jumps; what it marked at 3.27 km is a caravan walking by. One frame in five not compared; a crossing is longer than 23 m |
+| 10.6, 21.7, 27.5, 30.7 km | the view turned by 92 degrees in 6 frames, left and right | walker | 1 | f69e8f4 | all but 0.7% of the picture at most is there with the first frame |
+| 20261225: 1.4, 1.7, 2.6 km; the land of 20261223 to 29 by arithmetic | standing | walker and 60 m up | 1 | f69e8f4 | no. 1 |
 | all twelve | standing, 5.3 s after a jump | walker | 1 | 3872eb1 | no. 4. Its hits at the left edge of the picture were my look's fault |
 | 5, 14.5, 18.6, 21.7, 27.5, 30.7, 34.4, 38 km | standing, 4 s after a jump, wind on | walker | 1 | 3872eb1 | no. 4 again. The rest of what it marked is shadows and grass moving in the wind |
 | mirror flats: 8.5, 10.2, 10.3, 10.45, 10.5, 10.6 km | standing | walker | 1 | 6c14b36, 3872eb1, 5b954f5 | from wrong heights: no. 1, no. 2. The walkers at 10.5 and 10.6 km stand on dry sand and rightly have none |
 
-**Not looked at yet:** looking round; other weather and hours; crossings from one country into the next; other days; the page without `?hold`, with its own loop.
+**Not looked at yet:** other weather and hours; other days, but for the one place in 20261225; the page without `?hold`, with its own loop.
