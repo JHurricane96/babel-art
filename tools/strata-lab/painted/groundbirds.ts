@@ -181,18 +181,18 @@ export class GroundBirds {
           float line = part > 3.5 ? position.z * 60.0 : atan(position.y, position.z) * 2.2, s = 0.62 * h1(floor(line)) + 0.38 * h1(floor(line * 2.0) + 0.5), streak = smoothstep(0.25, 0.85, s), k = back * (0.3 + 1.1 * streak * streak);
           // (a wing stays a wing: its tip trails, and one or two soft tongues are drawn out of its hind edge)
           if (part > 0.5 && part < 1.5) { float m = 0.5 + 0.5 * sin(wing.x * (7.0 + 4.0 * who.y) + who.z * 9.0 + wing.y * 1.7); k = back * (0.05 + 0.75 * smoothstep(0.7, 1.02, wing.x) + 0.75 * m * m * m); }
-          wet = go * smoothstep(0.12, 0.75, k) * (0.1 + 0.9 * leap) * (part > 0.5 && part < 1.5 ? 0.6 : 1.0); return go * deform * sqrt(clamp(pace, 0.0, 1.0)) * k * (0.03 + 0.09 * leap); }`,
+          wet = go * smoothstep(0.12, 0.75, k) * leap * (part > 0.5 && part < 1.5 ? 0.45 : 0.8); return go * deform * sqrt(clamp(pace, 0.0, 1.0)) * k * (0.03 + 0.09 * leap); }`,
       pulls: true,
       pose: `if (float(gl_InstanceID) >= fly.w) { p = vec3(0.0, -1e5, 0.0); return; }
         pt = part; wg = wing; lag1 = 0.0; wetK = 0.0; float held = grip(T), late = 0.0, at = T, u = wing.x; vec3 q = position, qn = normal;
         if (part > 5.5) { // the strokes: lying in the bird, unseen, when there is nothing to draw
-          float L = strokes(T); wetK = (0.05 + 1.05 * u) * (0.4 + 0.6 * fresh(T - left()));
+          float L = strokes(T); wetK = (0.05 + 0.8 * u) * (0.12 + 0.88 * fresh(T - left())); // (wet only as it leaves the ground: in flight what comes off a stroke would hang in the sky as a scrap, with nothing near it)
           if (part < 6.5 && held <= 0.0 && L > 0.0) { stroke(T, L, p, n); a = vec3(u * 1.2, position.z * 0.1, 0.3) + who.w * 31.0; return; }
           float y = 0.5 + 0.5 * position.z, own = h1(part + wing.y * 3.0 + 0.7); qn = vec3(0.0, 1.0, 0.0); a = vec3(u * 1.2, position.z * 0.13, 0.7 + wing.y) + who.w * 31.0;
           if (part < 6.5) { // on the ground: the arc its head has just gone through, as broad as the head itself; it is there only while the head is quick, and runs up into it as it stops
             at = T - 0.08 * deform * u * (0.75 + 0.5 * h1(floor(y * 4.0) + 0.7)); pt = 2.0; wg = vec2(1.0, 0.0); q = mix(vec3(0.285, 0.172, 0.0), vec3(0.43, 0.108, 0.0), mix(y, 0.45, 0.55 * u)); wetK = 0.05 + 0.95 * u; a = vec3(u * 0.5, y * 0.12, 0.9) + who.w * 31.0; }
           else { // each wing along the arc its end has just swung through
-            at = T - min(L * 0.66, bird.w > 0.5 ? 9.0 : 0.6 * max(0.0, T - left() - 0.2)) * u * (0.8 + 0.4 * own); pt = 1.0; wg = vec2(mix(mix(0.36, 1.02, y), 0.93 + 0.09 * y, u * u), wing.y); q = L > 0.0 ? vec3(-0.15 - 0.12 * smoothstep(0.5, 1.0, wg.x), 0.02, 0.0) : vec3(0.0); if (L <= 0.0) { pt = 0.0; wg = vec2(0.0); } wetK *= 1.3; } }
+            at = T - min(L * 0.66, bird.w > 0.5 ? 9.0 : 0.6 * max(0.0, T - left() - 0.2)) * u * (0.8 + 0.4 * own); pt = 1.0; wg = vec2(mix(mix(0.36, 1.02, y), 0.93 + 0.09 * y, u * u), wing.y); q = L > 0.0 ? vec3(-0.15 - 0.12 * smoothstep(0.5, 1.0, wg.x), 0.02, 0.0) : vec3(0.0); if (L <= 0.0) { pt = 0.0; wg = vec2(0.0); } } }
         else { late = pulledBy(T, wetK); a = (part > 0.5 && part < 1.5 ? vec3(position.x, 0.02, wing.x * wing.y) : position) + who.w * 31.0; if (deform > 0.0) lag1 = 0.85 * deform * held * after1(); at = T - lag1 - min(late, 0.035); late = max(0.0, late - 0.035); }
         whole(at, late, q, qn, p, n);
         if (part < 5.5) wetK = max(wetK, held * 0.35 * smoothstep(0.3, 1.1, quick) * smoothstep(0.04, 0.1, lag1)); else if (part > 6.5) n = normalize(n * sign(n.y + 1e-3) + vec3(0.0, 0.5, 0.0)); else n = normalize(eyeAt - p);
