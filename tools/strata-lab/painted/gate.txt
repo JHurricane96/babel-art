@@ -3,16 +3,17 @@
 # and beside it the general test (tester/). Put today's and tomorrow's day in. Twenty lines at most. A check that fails on the version the owner has as well is no news, but goes on the list of what is open.
 # (`onward` not at 27.7 km: a storm stands there on that day, and its lightning is sudden on purpose.)
 # `seams` is here since 2026-12-24: it had been there for days and would have shown trees hanging in the sky at every move of the origin, but nobody ran it.
+# (`further=2.4`: the finer trees as far off as on the owner's laptop. At 1, where our checks ran until 2026-12-24, trees change to plainer versions so near that whole kinds of fault cannot show.)
 walk.mjs seams --seed=20261224 --place=1
 walk.mjs seams --seed=20261224 --place=4
 walk.mjs seams --seed=20261225 --place=2
 walk.mjs seams --seed=20261225 --place=6
 walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=1&fine=1" --draw=5 --n=2 --of=4 --out=worst.jpg --part=0
 walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=1&fine=1" --draw=5 --n=2 --of=4 --out=worst.jpg --part=1
-walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=1&fine=1" --draw=5 --n=2 --of=4 --out=worst.jpg --part=2
-walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=1&fine=1" --draw=5 --n=2 --of=4 --out=worst.jpg --part=3
+walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=2.4&fine=1" --draw=5 --n=1 --of=4 --out=worst.jpg --part=2
+walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=2.4&fine=1" --draw=5 --n=1 --of=4 --out=worst.jpg --part=3
 walk.mjs astray --seed=20261225 --w=736 --h=376 "--with=&further=1&fine=1" --draw=6 --n=2 --of=2 --out=worst.jpg --part=0
-walk.mjs astray --seed=20261225 --w=736 --h=376 "--with=&further=1&fine=1" --draw=6 --n=2 --of=2 --out=worst.jpg --part=1
+walk.mjs astray --seed=20261225 --w=736 --h=376 "--with=&further=2.4&fine=1" --draw=6 --n=1 --of=2 --out=worst.jpg --part=1
 walk.mjs onward --at=14.2 --far=24 --seed=20261224 --patient
 walk.mjs lacks --seed=20261224
 walk.mjs hops --seed=20261224
