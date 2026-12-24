@@ -9,7 +9,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec, hash2 } from "../vista/common";
 import { PART } from "../vista/grids";
-import { append, cumulativeOf, pointAt } from "../vista/journey";
+import { append, cumulativeOf, pointAt, tailOf } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
 import { REGIONS, regionOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
@@ -33,6 +33,7 @@ import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
+import { Glide, LOOK, outlook } from "./glide";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -141,7 +142,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (t) => renderer.initTexture(t),
   ),
   works: Works = new Works(
-    (way, seed, kind, nth) => ask({ type: "site", way, seed, kind, nth }).then((d) => d.site),
+    (way, seed, kind, nth, lane) => ask({ type: "site", way, seed, kind, nth, lane }).then((d) => d.site),
     (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
     () => $("loading").hidden,
     (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
@@ -190,7 +191,8 @@ const eye = { x: 0, z: 0, up: 4.6, yaw: 0, pitch: 0 };
 const CHIP = (() => {
   const gl = renderer.getContext(),
     x = gl.getExtension("WEBGL_debug_renderer_info");
-  return `strata-size ${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
+  // (2: what the first kept may be from one slow visit, and never came back up: the owner's laptop, 2026-12-24)
+  return `strata-size 2 ${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
 })();
 function kept(): Held | undefined {
   try {
@@ -376,15 +378,41 @@ let time = 0,
 /** A recording drawn again (`painted.be`): so high the camera stood. */
 let put1: number | undefined;
 /** Stand the camera where we are; it says which way it looks. */
+/** How high the ground is to whoever walks there: evened out over some metres, for nobody's head follows every bump. (x, z: in the world) */
+function trodden(x: number, z: number) {
+  const g = grids.height(x, z);
+  return Math.max(g, 0.4 * g + 0.15 * (grids.height(x + 6, z) + grids.height(x - 6, z) + grids.height(x, z + 6) + grids.height(x, z - 6)));
+}
+/** How high the camera goes on the walk (glide.ts); and where the eye should be over the land in the next seconds, if we walk on as we do. */
+const glide = new Glide();
+function foreseen1() {
+  const n = Math.round(outlook(going) / LOOK),
+    out: number[] = [];
+  let a = along,
+    v = going;
+  for (let i = 0; i < n; i++) {
+    v += (stride(a, v) - v) * (1 - Math.exp(-LOOK / 0.8));
+    a = Math.min(wayEnd(), a + v * LOOK);
+    // (the eye comes half a second behind)
+    out.push(trodden(...onWay(a - v * 0.5)) + eye.up + rise.now);
+  }
+  return out;
+}
+/** How fast one goes at a place of the way: slower uphill. By the rise over a few metres, and at speed over some more: a wall across the way is no hill. */
+function stride(at: number, v: number) {
+  const wide = Math.max(2, v * 0.25),
+    grade = (grids.height(...onWay(at + wide)) - grids.height(...onWay(at - wide))) / (2 * wide);
+  return (WALK * pace) / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade));
+}
 function pose(dt: number) {
   const x = eye.x,
     z = eye.z,
     H = (dx: number, dz: number) => grids.height(x + origin.x + dx, z + origin.z + dz),
     ground = H(0, 0),
-    // (the ground round about, evened out: nobody's head follows every bump)
-    y = Math.max(ground, 0.4 * ground + 0.15 * (H(6, 0) + H(-6, 0) + H(0, 6) + H(0, -6))) + eye.up + rise.now,
+    y = trodden(x + origin.x, z + origin.z) + eye.up + rise.now,
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
-  cam.position.set(x, landed ? y : Math.max(ground + 1.7, cam.position.y + (y - cam.position.y) * (1 - Math.exp(-dt * (2.5 + going * 0.3)))), -z);
+  if (landed) glide.land();
+  cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined), -z);
   landed = false;
   if (put1 !== undefined) cam.position.y = put1;
   cam.lookAt(cam.position.clone().add(fwd));
@@ -914,7 +942,7 @@ async function trace(p: Spot, to: number): Promise<Fore["road"]> {
   while (wayAt[wayAt.length - 1] < past + to && cursor < dayEnd() - 1) {
     const [x, z] = way[way.length - 1],
       until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: tailOf(way) });
     cursor = until;
     if (!d.way || d.way.length < 2) continue;
     if (way.length < 2) way = d.way;
@@ -931,7 +959,7 @@ async function find(to: number) {
   while (my === trip && wayEnd() < to && cursor < dayEnd() - 1) {
     const [x, z] = way[way.length - 1],
       until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: tailOf(way), avoid: works.all.flatMap((w) => (w.site.floats || w.site.over ? [] : w.site.clear.map(([a, b, r]) => [a, b, r + 5]))) });
     if (my !== trip) return;
     cursor = until;
     if (!d.way || d.way.length < 2) continue;
@@ -1202,16 +1230,22 @@ async function travel(p: Spot, i: number): Promise<boolean> {
       // On an RTX 3060 2.4 costs 1 to 5 ms more than 1.6; the slower must do with less. By the card, not by the place: `Sizer.far`)
       if (lite) further = 1;
       else {
-        const t = five(),
-          million = renderer.info.render.triangles / 1e6,
+        let t = five();
+        const million = renderer.info.render.triangles / 1e6,
           things = scene.children.filter((o) => o.visible && !(o as THREE.Light).isLight && o !== light.sun.target && o !== light.flash.target),
-          shadows = renderer.shadowMap.render;
-        for (const o of things) o.visible = false;
-        renderer.shadowMap.render = () => {};
-        const empty = five();
-        renderer.shadowMap.render = shadows;
-        for (const o of things) o.visible = true;
-        further = sizer.far(t, Math.min(t, empty), million);
+          shadows = renderer.shadowMap.render,
+          bare = () => {
+            for (const o of things) o.visible = false;
+            renderer.shadowMap.render = () => {};
+            const e = five();
+            renderer.shadowMap.render = shadows;
+            for (const o of things) o.visible = true;
+            return e;
+          };
+        let empty = Math.min(t, bare());
+        // (whatever else is at work on the card can only make it slower: so of several looks the quickest counts, for half a second at most, and where the first is as good as it gets, or says what is kept, nothing more is asked)
+        for (const until = performance.now() + 500; !sizer.sure(t, empty, million) && performance.now() < until; ) (t = Math.min(t, five())), (empty = Math.min(t, empty, bare()));
+        further = sizer.far(t, empty, million);
         if (!Q.has("scale")) keep();
       }
       light.stormPx = lite ? 640 : gauge > 17 ? 960 : gauge > 11 ? 1200 : 1600;
@@ -1524,10 +1558,7 @@ function advance(dt: number) {
 }
 /** On along the way. */
 function walk(dt: number) {
-  const [ax, az] = onWay(along - 2),
-    [bx, bz] = onWay(along + 2),
-    grade = (grids.height(bx, bz) - grids.height(ax, az)) / 4,
-    v = (WALK * pace) / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade)),
+  const v = stride(along, going),
     [px, pz] = onWay(along),
     dx = px - origin.x - eye.x,
     dz = pz - origin.z - eye.z,
@@ -1557,7 +1588,8 @@ function walk(dt: number) {
     d = Math.hypot(ux, uz);
   if (d > 20) {
     const w = 0.9,
-      up = grids.height(tx, tz) + 4 - (grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up + 0.55 * rise.now);
+      // (from where the camera is: over a gorge that is high over the ground)
+      up = grids.height(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
     gaze.v += (w * w * turn(Math.atan2(ux, uz) + lean.now - gaze.yaw) - 2 * w * gaze.v) * dt;
     gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
     gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) - gaze.pitch) - 2 * w * gaze.w) * dt;
@@ -2285,6 +2317,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** For a check: as if chosen from the list of things to see. */
   sights: () => shows.filter((_, i) => !document.querySelector<HTMLOptionElement>(`#show option[value="${i}"]`)?.disabled).map((w) => w.label),
   show: (label: string) => sight?.(shows.find((w) => w.label === label)!).then(() => $("place").textContent),
+  /** For a check: where the square of the sharp shadows lies before us, of half its width. */
+  ahead: (a: number) => ((light.ahead = a), sharpen(light.near, a), wood.anew(), low.anew()),
   /** How far the day's walk goes (m). */
   long: () => Math.min(dayEnd(), dayLong),
   eye,

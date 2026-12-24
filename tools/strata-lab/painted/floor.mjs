@@ -1,0 +1,27 @@
+// How much of the ground in the walker's own picture goes light or dark while they go on (walk.mjs floor)? The other checks of shadows hold two kinds of them against each other where one gives way; this one asks what it
+// costs on the way there. 089fa3d of 2026-12-24 let a tree's sharp shadow turn into its next version's between 40 and 88 m off, and the edge at 120 m got three times as good; the tester's eye found that the floor
+// of the giant forest now changed right before us, eight times as much of the picture as before. The ground is drawn from high above with the shadows as they are for the walker, so that it lies still in the picture,
+// and each spot counts by how large they see it. What grows hides nothing here, and the animals are off: it is the shadows of what stands still that are asked about.
+/** In the page. `list`: km of the day; in 22 looks, 15 a second. */
+export const FLOOR = async ([list, { pace, up, png }]) => {
+const P=painted,R=P.renderer,L=P.parts.light,dev=P.parts.dev(),run=dev.run.bind(dev),st=P.style(),cam=P.parts.cam,scene=P.wood().group.parent,W=dev.out.width,H=dev.out.height,out=[],shots=[],G=P.parts.grids,V=cam.position.clone().constructor;st.draw=()=>"";P.life.next={stream:1e9,skein:1e9,circle:1e9,flush:1e9};dev.run=()=>{};
+for(const at of list){await P.stand(at*1000);P.herds.on=false;P.herds.clear();P.calm(true);const w0=P.walker(),yaw=w0.yaw,fx=Math.sin(yaw),fz=Math.cos(yaw),UP=up,DS=pace*1.4/15,N=22,B=6,X=Math.floor(W/B),Y=Math.floor(H/B);
+const u=()=>R.properties.get(P.parts.land.mesh.material).uniforms,mx=w0.x+fx*95,mz=w0.z+fz*95,top=G.height(mx,mz)+190;
+const put=(s)=>{const o=P.origin();P.eye.x=w0.x+fx*s-o.x;P.eye.z=w0.z+fz*s-o.z;P.eye.yaw=yaw;P.eye.up=UP;P.eye.pitch=-0.35;};
+for(let k=0;k<2;k++){put(0);P.step(1/300);put(0);P.draw(3);}
+const pics=[],o0={...P.origin()};let pts;
+for(let i=0;i<N;i++){put(i*DS);P.step(1/300);put(i*DS);L.stale=true;P.draw(1/300);const keep=[cam.position.clone(),cam.quaternion.clone(),cam.fov],o=P.origin();
+ const hid=[];for(const g of [P.wood().group,P.low().group,P.works.group])g.traverse(m=>{if(!m.isMesh)return;const r=m.onBeforeRender,h=m.onBeforeShadow,q=m.geometry,inst=q.isInstancedBufferGeometry;let n;const back=()=>{if(n===undefined)return;inst?(q.instanceCount=n):q.setDrawRange(0,Infinity);n=undefined;};m.onBeforeShadow=function(...a){back();h.apply(this,a);};m.onBeforeRender=function(...a){r.apply(this,a);if(n===undefined)n=inst?q.instanceCount:0;inst?(q.instanceCount=0):q.setDrawRange(0,0);};hid.push(()=>{m.onBeforeRender=r;m.onBeforeShadow=h;back();});});
+ const gone=[P.parts.grass.group,P.wood().leaves?.mesh].filter(Boolean),was=gone.map(g=>g.visible);gone.forEach(g=>g.visible=false);
+ cam.position.set(mx-o.x,top,o.z-mz);cam.fov=48;cam.updateProjectionMatrix();cam.up.set(fx,0,-fz);cam.lookAt(mx-o.x,0,o.z-mz);cam.up.set(0,1,0);cam.updateMatrixWorld();R.shadowMap.needsUpdate=true;run(R,scene,cam);const f=new Uint8Array(W*H*4);R.readRenderTargetPixels(dev.out,0,0,W,H,f);
+ if(!pts){pts=[];for(let y=0;y<Y;y++)for(let x=0;x<X;x++){const r=new V((2*(x+0.5))/X-1,(2*(y+0.5))/Y-1,0.5).unproject(cam).sub(cam.position).normalize();let t=(top-G.height(mx,mz))/-r.y;for(let k=0;k<4;k++)t=(top-G.height(cam.position.x+r.x*t+o.x,o.z-(cam.position.z+r.z*t)))/-r.y;pts.push([cam.position.x+r.x*t+o.x,o.z-(cam.position.z+r.z*t)]);}}
+ cam.position.copy(keep[0]);cam.quaternion.copy(keep[1]);cam.fov=keep[2];cam.updateProjectionMatrix();cam.updateMatrixWorld();gone.forEach((g,j)=>g.visible=was[j]);hid.forEach(q=>q());
+ const a=new Float32Array(X*Y);for(let y=0;y<Y;y++)for(let x=0;x<X;x++){let s=0;for(let j=0;j<B;j++)for(let q=0;q<B;q++){const m=((y*B+j)*W+x*B+q)*4;s+=0.3*f[m]+0.6*f[m+1]+0.1*f[m+2];}a[y*X+x]=s/B/B;}pics.push({a,f});}
+// a cell's size in the walker's own picture (points of 2208 x 1127), and which of them are in it
+const cell=2*(top-G.height(mx,mz))*Math.tan(24*Math.PI/180)/Y,F=1360,belt=[[12,40],[40,60],[60,90],[90,120],[120,150]],sum=belt.map(()=>[0,0,0]);const all=[];
+for(let i=0;i+5<N;i++){let now=0,seen=0;for(let q=0;q<X*Y;q++){const dx=pts[q][0]-w0.x-fx*i*DS,dz=pts[q][1]-w0.z-fz*i*DS,ah=dx*fx+dz*fz,si=dx*fz-dz*fx,r=Math.hypot(dx,dz);if(ah-14<12||Math.abs(si)>ah*0.8||r>150)continue;const e=Math.hypot(r,UP),px=cell*cell*F*F*UP/(e*e*e),d=Math.abs(pics[i+5].a[q]-pics[i].a[q]),k=belt.findIndex(([p,q2])=>r>=p&&r<q2);seen+=px;if(k>=0){sum[k][0]+=px;if(d>11)sum[k][1]+=px;sum[k][2]+=d*px;}if(d>11)now+=px;}all.push(now/seen*100);}
+const mean=all.reduce((p,q)=>p+q)/all.length;out.push([mean<0.6&&Math.max(...all)<1.5,`${at} km, ${pace}x, ${up} m up: of the floor in the walker's picture another by over 11 of 255 within a third of a second: ${mean.toFixed(1)}% on average, ${Math.max(...all).toFixed(1)}% at worst; by how far off ${belt.map((b,k)=>`${b.join("-")} m ${(100*sum[k][1]/sum[k][0]).toFixed(1)}% (mean ${(sum[k][2]/sum[k][0]).toFixed(1)})`).join(", ")}`]);if(!png)continue;
+const c=document.createElement("canvas");c.width=3*W;c.height=2*H;const g=c.getContext("2d");[0,4,8,12,16,20].forEach((k,j)=>{const im=new ImageData(W,H),f=pics[k].f;for(let y=0;y<H;y++)for(let x=0;x<W*4;x++)im.data[y*W*4+x]=x%4===3?255:f[(H-1-y)*W*4+x];g.putImageData(im,(j%3)*W,Math.floor(j/3)*H);g.fillStyle="#f0f";const o=P.origin(),yy=H/2+(95-k*DS)/cell*B;g.fillRect((j%3)*W+W/2-3,Math.floor(j/3)*H+yy-3,6,6);g.fillStyle="#fff";g.font="13px sans-serif";g.fillText(`${(k/15).toFixed(2)} s`,(j%3)*W+5,Math.floor(j/3)*H+15);});
+shots.push(c.toDataURL("image/jpeg",0.92).split(",")[1]);}
+return{out,shots};
+};

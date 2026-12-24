@@ -73,10 +73,8 @@ const SEEDS = 6;
 const TILE = 64,
   /** The square of sharp shadows. */
   SHARP = { half: 80, ahead: 58, level: 0 };
-/** From where to where (m) a tree's sharp shadow goes over into that of its next version. (In a wide view the sharp ones begin to give way to the far ones no nearer than some 1.2 times their half width.) */
-const CAST_AT = { value: new THREE.Vector2(40, 88) };
 /** Sharp shadows lie in a square of so many metres to each side (Light.near), its middle ahead of us. */
-export const sharpen = (near: number, ahead = 0.72) => void ((SHARP.half = near), (SHARP.ahead = near * ahead), CAST_AT.value.set(near * 0.5, near * 1.1)),
+export const sharpen = (near: number, ahead = 0.72) => void ((SHARP.half = near), (SHARP.ahead = near * ahead)),
   /** How high the ground lies where they are (m): the square lies on it, however high we are. */
   levelled = (y: number) => (SHARP.level = y);
 
@@ -86,13 +84,14 @@ export const PARTS = { value: 1 };
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
  * further (`turn.w`). The brushes close over the grain of it. */
 const TREE = {
-  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; uniform vec2 castAt; varying vec2 vFade; ${NEARBY}
+  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
     // As it goes further off a version becomes the next one, point by point (trees.ts, towards), and is just that when the next takes over: nothing is seen of it.
     // (change: from where to where, m, or never; how large the next one is drawn.)
     float becomes() {
       #ifdef CASTS
       // (not its shadow: that is of the version's own shape, and dissolves into the next one's where that takes over. A leaf that grew into another moved the edges of its shade, and those go by whole points of
-      // the shadow map: 5 cm at once, all along it, before our feet)
+      // the shadow map: 5 cm at once, all along it, before our feet. A quarter of a crown's shadow is another when the next version throws it (shades.ts), so somewhere on our way it changes: where the sharp ones
+      // end, 120 m off, it is a small part of the picture. Between 40 and 88 m, where it was for some hours of 2026-12-24, it was fifteen times as much: walk.mjs floor)
       return 0.0;
       #endif
       if (change.y <= 0.0) return 0.0; float t = clamp(log(max(distance(stand.xz, eyeAt.xz) / turn.w, 1.0) / change.x) / log(change.y / change.x), 0.0, 1.0); return mix(t, t * t * (3.0 - 2.0 * t), 0.4); }
@@ -374,7 +373,7 @@ export class Wood {
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, castAt: CAST_AT, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
     // (the nearest first, trees before what stands low, all of it before the grass: what they hide is then not painted first. In the giant forest a point was painted 2.5 times, now 2.1)
@@ -385,10 +384,14 @@ export class Wood {
     this.group.add(mesh);
     // (a tree becomes its far version before it is a picture, so that is what the picture shows; a low thing's far version is too plain for that)
     this.cards?.band.set(...this.bandOf(2));
-    if (this.cards && this.low && lod === 1) {
+    // (One and the same version throws the sharp shadow of a tree or bush wherever it stands, and it is the one the far shadows are thrown by: so none changes its shape as we come nearer. A quarter of a crown's
+    // shadow is another when another version throws it, and that showed wherever it was done: the owner's films, 2026-12-24)
+    if (lod === 1) {
+      const pictures = !!this.cards && this.low,
+        end = pictures ? LOW_CASTS : this.reach[2];
       const h = new THREE.InstancedBufferGeometry(),
         c = new THREE.Mesh(h, NONE),
-        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { sized: { value: 0 }, bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, castAt: CAST_AT, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { sized: { value: this.low && !pictures ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, end * (this.low && !pictures ? GOES : 0.84), end * 0.98) }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
       for (const n of ["position", "normal", "color", "more", "to", "toNor", "toCol"]) if (g.getAttribute(n)) h.setAttribute(n, g.getAttribute(n));
       h.setIndex(g.index);
       h.instanceCount = 0;
@@ -502,7 +505,8 @@ export class Wood {
       // (and by their middle ones, of all as far as the far shadows go: until one of those had come its shadow was thrown by the last, and when it came the shadow dissolved into another within a second or so,
       // wherever we stood. A check that has every shape made beforehand, as `?hold` does, never sees it)
       if (!low) want(id, 2, 0), want(id, 1, 0);
-      else if (flats && e < LOW_CASTS + 24) want(id, 1, now);
+      else if (!flats) want(id, 1, 0);
+      else if (e < LOW_CASTS + 24) want(id, 1, now);
       if (isRock(kind)) want(kind * seeds, 0, 0);
     }
     return out;
@@ -921,7 +925,7 @@ export class Wood {
           wide = k.wide * told[q * TOLD],
           edge = SHARP.half + (this.allCast ? 32 : Math.min(32, this.slack + 14 + wide)),
           casts = by && Math.abs(dx * sz - dz * sx) < edge && foot + flat * k.root * told[q * TOLD] < edge && foot + flat * k.top * told[q * TOLD] > -edge && (this.allCast || falls(f, l, wide));
-        if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
+        if (casts && (!plain || e < LOW_CASTS + 8)) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
           if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - this.slack) || (lod < 2 && !(this.whole && lod) && e > reach[lod] * j * OVER[1] + this.slack)) continue;
@@ -930,8 +934,8 @@ export class Wood {
           if (!m && seen && (!lod || e > reach[lod - 1] * j * OVER[1]) && (lod === 2 || e < reach[lod] * j * OVER[0])) lack++;
           if (!m) continue;
           if (seen) m.next.push(q), drawn[lod]++;
-          // (its shadow goes over from one version to the next as it does itself, seen or not: a shadow that changes at once shows)
-          if (casts && !plain) m.cast?.next.push(q);
+          // (till that one is there it throws its own)
+          if (casts && !plain && !k.caster) m.cast?.next.push(q);
         }
       }
       if ((n += list.length + 4) > 160) (n = 0), yield;

@@ -231,9 +231,13 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Small things on open ground come up as one flies** at 30x from high up (stones and tufts 0.3 m high, from 140 m, some 10 points wide). Tried and left out, 2026-12-24: all that stands low from 1.25 times as far, coming in
   over twice the way, took 0.3 to 0.4 million triangles more in the giant forest and could hardly be told from what it is. The large bushes are there from 225 m on.
 - **Checks that fail for no fault of the page:** `casters` where a storm stands in the sky (27.7 km of 20261224: only the clouds move). `onward --patient` takes longer than a quarter of an hour on GitHub's machines.
-- **A dead straight edge on a flat bank** (painted page, since 258c7df, 2026-12-22, in `main` too). The bank is darkened by the wet only in cells of the fine land that have a corner in the water (`wetBeside` in
-  `ground.ts`); where the ground is hardly higher than the water it is still dark at the cell's edge, and stops there. Seen at 10.735 km of 20261224, along z = 31100. Cure to try: times how much of the point's
-  weight its wet corners have (0 at such an edge, from both sides). For the batch after 2026-12-24.
+- **Small animals' shadows are fainter from far off** (painted page, 2026-12-24): six hares at 14.2 km of 20261224 darken the ground half as much seen from 250 m as from 60 m, and about three quarters as much from 170 m on
+  (`walk.mjs company --at=14.2`). Probably because they are hardly larger than a point of the far shadows' picture. Nothing of it comes at once; larger animals are within a third all the way.
+- **Straight shores on the mirror flats** (painted page, `regions.ts`, 2026-12-24): the film of water is centimetres deep, and near the country's border the ground rises from the middles of a row of cells, so its shore is
+  as straight as they are: 462 m at 23.56 km of 20261228, 210 m at the start of 20261227, all more than 200 m from the way (`npx tsx painted/tester/straight.ts DAYS 900 90`). No wall, and not touched yet: a cure has to
+  let the ground rise along a line that wanders, and moves up to a metre of land along the border. (What it tells of the blue ice, 0.68 km, and the flower hills, 14.82 km of 20261224, are curves of a lead and of a river.)
+- **Crests beside gorges** (the same, 2026-12-24): where a river runs 35 to 100 m deep past a lake, the bank between them falls steeply. `pools.ts` still counts some twenty of them in five worlds as walls (102 before),
+  none of them within 900 m of a way (`shores.ts`).
 - **A low bush seen through tall grass is a row of loose dark scraps** (painted page, 20261225, Golden plains by 11.3 km, some 35 m off): only the tips of its leaves stand out of the grass. Seen by the tester, 2026-12-24.
 - **A pale spot for one or two frames at the left edge of the picture** (painted page, vista-staging 937d341, 20261224, Flower hills): on from 14.2 km, 11.9 m on, 24x24 of 640 points, by 12 of 255, gone two frames later. Every
   time in this container (SwiftShader), never on GitHub's machines (Mesa); not looked for on a real card. The birds' branch has it to the same digit, so it is not theirs. Shown by

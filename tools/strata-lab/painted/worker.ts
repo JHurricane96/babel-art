@@ -88,7 +88,9 @@ function work(job: any) {
   } else if (job.type === "way") {
     // the walk on from a point, in full detail, as far as `to` metres along the day's way
     const j = { coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey;
-    post({ way: refine(j, job.x, job.z, job.to, 0.45) ?? refine(j, job.x, job.z, job.to, 0.45, true) });
+    // (over no wall, wherever there is a way round, nor through what is built already; `tail`: the end of the walk that it goes on from)
+    const firm = { tail: job.tail ?? [], avoid: job.avoid };
+    post({ way: refine(j, job.x, job.z, job.to, 0.45, false, firm) ?? refine(j, job.x, job.z, job.to, 0.45, true, firm) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
       b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, undefined, job.sketch),
@@ -112,7 +114,7 @@ function work(job: any) {
     const low = job.gi ? undefined : Float32Array.from([...lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far), ...own!.low]);
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
   } else if (job.type === "site") {
-    const o = site(job.way, job.seed, job.kind, false, job.nth);
+    const o = site(job.way, job.seed, job.kind, false, job.nth, job.lane);
     post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
   } else if (job.type === "beast") {
     const b = posesOf(job.kind, job.detail);
