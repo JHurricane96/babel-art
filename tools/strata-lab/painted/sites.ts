@@ -230,7 +230,7 @@ const clearOfWay = (way: [number, number][], x: number, z: number, r: number) =>
 
 /** A site by a stretch of the way (`way`: points some 6 m apart), or none if the land has no room for it. `kind`: what is wanted, else what suits the country. `plan`: only
  * whether it finds room and where, nothing made. `nth`: of those that one walk comes to, so that the great things take turns. */
-export function site(way: [number, number][], seed: number, kind?: string, plan = false, nth = seed): Site | undefined {
+export function site(way: [number, number][], seed: number, kind?: string, plan = false, nth = seed, /** Where nobody may stand in the way: points of the walk, near and further on (it may come back to here), and of the line the eye takes in its bends. */ lane = way): Site | undefined {
   const R = (k: number) => hash2(seed, k, 821),
     [mx, mz] = way[way.length >> 1],
     biome = biomeAt(mx, mz),
@@ -286,7 +286,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
           x = b.x - b.dx * (r + 1.6 + 2 * q(22 + r)) + b.dz * u,
           z = b.z - b.dz * (r + 1.6 + 2 * q(22 + r)) - b.dx * u,
           g = under(x, z, r);
-        if (!g.dry || g.hi - g.lo > 0.6 * r + 0.3 || !free(x, z, r) || !clearOfWay(way, x, z, r + 1.2)) continue;
+        if (!g.dry || g.hi - g.lo > 0.6 * r + 0.3 || !free(x, z, r) || !clearOfWay(lane, x, z, r + 1.2)) continue;
         const a = 6.283 * q(23 + r);
         put({ model: what, seed: 1 + Math.floor(900 * q(24 + r)), params, x, y: (g.lo + g.hi) / 2, z, fx: Math.cos(a), fz: Math.sin(a) }, r);
       }
@@ -302,7 +302,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
           g = under(x - 1.4 * b.dx, z - 1.4 * b.dz, 2.5),
           // (it stands on the bank, and its wheel hangs as low as the water is)
           y = Math.max(b.level + 0.4, g.hi - 0.5);
-        if (!g.dry || g.lo < y - 1.1 || y > b.level + 1.5 || !free(x, z, 4.5) || !clearOfWay(way, x, z, 9)) continue;
+        if (!g.dry || g.lo < y - 1.1 || y > b.level + 1.5 || !free(x, z, 4.5) || !clearOfWay(lane, x, z, 9)) continue;
         parts.push(...mill("watermill", { seed, x, y, z, fx: b.dx, fz: b.dz, fine: 2 }, { lit: 0.6, water: b.level - y }));
         taken.push([x, z, 6]);
         break;
@@ -351,7 +351,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
         size = parts.length && !o.close ? 0.55 + 0.35 * R(700 + k) : 1,
         r = o.r * size,
         g = under(p.x, p.z, r);
-      if (!g.dry || g.hi - g.lo > o.up || !clearOfWay(way, p.x, p.z, r + 4) || !free(p.x, p.z, 0.7 * r)) continue;
+      if (!g.dry || g.hi - g.lo > o.up || !clearOfWay(lane, p.x, p.z, r + 4) || !free(p.x, p.z, 0.7 * r)) continue;
       // (its x along the way, a little askew; what is open to one side, to us)
       const a = o.close ? (first ? Math.atan2(first.fz, first.fx) : Math.atan2(-side * p.dx, side * p.dz)) + 0.8 * (R(400 + k) - 0.5) : o.faces ? Math.atan2(-side * p.dz, -side * p.dx) + 0.5 * (R(400 + k) - 0.5) : Math.atan2(p.dz, p.dx) + (R(500 + k) < 0.5 ? Math.PI : 0) + 0.7 * (R(400 + k) - 0.5) + (o.askew ? 0.95 * side : 0);
       parts.push({ model: what, seed: o.close ? (Math.floor(6 * R(2)) + parts.length) % 6 : Math.floor(6 * R(2 + 40 * parts.length)), params: { lit: what === "snowhouse" ? 0.5 : 1 }, x: p.x, y: g.lo + 0.35 * (g.hi - g.lo) - (o.sink ?? 0), z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 2, size });
@@ -365,7 +365,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
             x = p.x + Math.cos(b) * l,
             z = p.z + Math.sin(b) * l,
             u = under(x, z, 1.6);
-          if (!u.dry || u.hi - u.lo > 0.4 || !clearOfWay(way, x, z, 4) || !free(x, z, 1.5)) continue;
+          if (!u.dry || u.hi - u.lo > 0.4 || !clearOfWay(lane, x, z, 4) || !free(x, z, 1.5)) continue;
           folk.push({ kind: half ? "folk-cutter" : "folk-fisher", x, z, fx: Math.cos(b + 1.9), fz: Math.sin(b + 1.9) });
           taken.push([x, z, 2.5]);
           break;
@@ -378,14 +378,14 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
           const x = p.x + tx * (r + 1) + tz * (i ? -2.2 : 2),
             z = p.z + tz * (r + 1) - tx * (i ? -2.2 : 2),
             u = under(x, z, 0.6);
-          if (u.dry && u.hi - u.lo < 0.5 && clearOfWay(way, x, z, 2.2)) folk.push({ kind: who, x, z, fx: tx * (i ? -1 : 1), fz: tz * (i ? -1 : 1) });
+          if (u.dry && u.hi - u.lo < 0.5 && clearOfWay(lane, x, z, 2.2)) folk.push({ kind: who, x, z, fx: tx * (i ? -1 : 1), fz: tz * (i ? -1 : 1) });
         }
         for (let q = 0; q < 12; q++) {
           const b = 6.283 * R(800 + q),
             x = p.x + Math.cos(b) * (r + 13),
             z = p.z + Math.sin(b) * (r + 13),
             u = under(x, z, 4);
-          if (!u.dry || u.hi - u.lo > 2.4 || !clearOfWay(way, x, z, 7)) continue;
+          if (!u.dry || u.hi - u.lo > 2.4 || !clearOfWay(lane, x, z, 7)) continue;
           flocks.push({ group: [["camel-lying", 1, 3], ["camel-pack-lying", 1, 2], ["camel-pack-pale-lying", 1, 1], ["camel", 1, 2]], x, z, ux: 1, uz: 0, along: 13, across: 13 });
           break;
         }
@@ -401,7 +401,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       const side = R(100 + k) < 0.5 ? -1 : 1,
         p = beside(way, 0.2 + 0.6 * R(200 + k), side * (r + 3 + (what === "ruin" ? 22 : 9) * R(300 + k) ** 1.3)),
         g = under(p.x, p.z, r);
-      if (!g.dry || g.hi - g.lo > 0.5 * r + 0.3 || !clearOfWay(way, p.x, p.z, r + 1.8)) continue;
+      if (!g.dry || g.hi - g.lo > 0.5 * r + 0.3 || !clearOfWay(lane, p.x, p.z, r + 1.8)) continue;
       const a = Math.atan2(p.dx * side, -p.dz * side) + 0.9 * (R(400 + k) - 0.5);
       parts.push({ model: what, seed: Math.floor(6 * R(2)), params: { lit: 1 }, x: p.x, y: g.lo * 0.6 + g.hi * 0.4, z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 2, size: what === "ruin" ? 1.15 : 1.1 });
       taken.push([p.x, p.z, r]);
@@ -432,7 +432,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
             // (the model's front wall stands at its origin, the house goes back from there)
             back = spots.map((q) => ({ x: q.x + p.dz * side * 3, z: q.z - p.dx * side * 3 })),
             g = back.map((q) => under(q.x, q.z, 3.4));
-          if (!g.every((q) => q.dry && q.hi - q.lo < home.steep) || !back.every((q) => free(q.x, q.z, 3) && clearOfWay(way, q.x, q.z, 6)) || !spots.every((q) => clearOfWay(way, q.x, q.z, 4))) continue;
+          if (!g.every((q) => q.dry && q.hi - q.lo < home.steep) || !back.every((q) => free(q.x, q.z, 3) && clearOfWay(lane, q.x, q.z, 6)) || !spots.every((q) => clearOfWay(lane, q.x, q.z, 4))) continue;
           if (g.some((q, i) => i > 0 && Math.abs(q.lo - g[i - 1].lo) > 1.6)) continue;
           spots.forEach((q, i) => {
             put({ model: home.model, seed: 1 + Math.floor(9000 * R(700 + k + 60 * i + 7 * side)), params: { lit: 0.5, wide: w }, x: q.x, y: ground(q.x, q.z) + 0.05, z: q.z, fx: -p.dz * side, fz: p.dx * side, fine: 1 }, 3);
@@ -446,7 +446,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       const side = kind === "lone" ? side0 : R(100 + k) < 0.68 ? side0 : -side0,
         p = beside(way, 0.5 + ((homes % 2 ? 1 : -1) * (Math.ceil(homes / 2) * home.along + 5 * R(200 + k))) / (6 * way.length), side * (home.r + 5.5 + (kind === "lone" ? 26 : 15) * R(300 + k))),
         g = under(p.x, p.z, home.r);
-      if (!g.dry || g.hi - g.lo > home.steep || !free(p.x, p.z, home.r + 0.8) || !clearOfWay(way, p.x, p.z, home.r + 2.6)) continue;
+      if (!g.dry || g.hi - g.lo > home.steep || !free(p.x, p.z, home.r + 0.8) || !clearOfWay(lane, p.x, p.z, home.r + 2.6)) continue;
       // (its front to the way, a little askew)
       const a = Math.atan2(p.dx * side, -p.dz * side) + 0.5 * (R(400 + k) - 0.5) + (R(500 + k) < 0.25 ? 1.57 : 0),
         params = { lit: 0.5, ...home.params[Math.floor(R(600 + k) * home.params.length * 0.999)] },
@@ -468,7 +468,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       for (let k = 0; k < 40; k++) {
         const p = beside(way, 0.1 + 0.8 * R(1210 + k), (R(1260 + k) < 0.5 ? -1 : 1) * (24 + 55 * R(1310 + k))),
           g = under(p.x, p.z, 4);
-        if (g.dry && g.hi - g.lo < 1.6 && free(p.x, p.z, 11) && clearOfWay(way, p.x, p.z, 14) && (!best || g.lo > best[2])) best = [p.x, p.z, g.lo, g.hi];
+        if (g.dry && g.hi - g.lo < 1.6 && free(p.x, p.z, 11) && clearOfWay(lane, p.x, p.z, 14) && (!best || g.lo > best[2])) best = [p.x, p.z, g.lo, g.hi];
       }
       if (best) {
         const [x, z, lo, hi] = best,
@@ -489,7 +489,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
           x = hx + Math.cos(a) * (hr + 4 + 5 * R(1440 + k)),
           z = hz + Math.sin(a) * (hr + 4 + 5 * R(1440 + k)),
           g = under(x, z, 2);
-        if (!g.dry || g.hi - g.lo > 1 || !free(x, z, 2) || !clearOfWay(way, x, z, 4)) continue;
+        if (!g.dry || g.hi - g.lo > 1 || !free(x, z, 2) || !clearOfWay(lane, x, z, 4)) continue;
         const b = Math.atan2(hz - z, hx - x);
         put({ model: "beehive", seed, params: {}, x, y: g.lo * 0.7 + g.hi * 0.3, z, fx: Math.cos(b), fz: Math.sin(b), fine: 2 }, 2);
         m++;
@@ -503,7 +503,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
           to = (u: number, v: number): [number, number] => [p.x + p.dx * u + p.dz * side * v, p.z + p.dz * u - p.dx * side * v],
           W = nx * 3,
           D = nz * 3;
-        if (![[0, 0], [W, D], [-W, D], [W, -D], [-W, -D], [W, 0], [-W, 0], [0, D], [0, -D]].every(([u, v]) => { const [x, z] = to(u, v); return deep(x, z) < 0 && clearOfWay(way, x, z, 6); }) || !free(p.x, p.z, Math.min(W, D) + 1)) continue;
+        if (![[0, 0], [W, D], [-W, D], [W, -D], [-W, -D], [W, 0], [-W, 0], [0, D], [0, -D]].every(([u, v]) => { const [x, z] = to(u, v); return deep(x, z) < 0 && clearOfWay(lane, x, z, 6); }) || !free(p.x, p.z, Math.min(W, D) + 1)) continue;
         const seed = Math.floor(6 * R(1580)),
           facing = 6.283 * R(1581);
         // one or two hoeing, some way apart, much the same way round
@@ -541,7 +541,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     const fronts = parts.filter((p) => p.model === home.model),
       stand = (kind: string, x: number, z: number, fx: number, fz: number, r = 0.6) => {
         const g = under(x, z, r);
-        if (!g.dry || g.hi - g.lo > 0.5 || !clearOfWay(way, x, z, 2.2)) return false;
+        if (!g.dry || g.hi - g.lo > 0.5 || !clearOfWay(lane, x, z, 2.2)) return false;
         folk.push({ kind, x, z, fx, fz });
         taken.push([x, z, 0.2]);
         return true;
@@ -567,7 +567,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
             d = hr + from + (to - from) * R(k0 + 40 + k),
             [x, z] = [hx + Math.cos(a) * d, hz + Math.sin(a) * d],
             g = under(x, z, 3);
-          if (!g.dry || g.hi - g.lo > 1.6 || !free(x, z, 2.5) || !clearOfWay(way, x, z, 5)) continue;
+          if (!g.dry || g.hi - g.lo > 1.6 || !free(x, z, 2.5) || !clearOfWay(lane, x, z, 5)) continue;
           flocks.push({ group, x, z, ux: 1, uz: 0, along: room, across: room });
           mown.push([x, z, room + 2, 0.55]);
           return;
@@ -589,7 +589,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
           g = under(x, z, r),
           // (seen from the side)
           b = Math.atan2(mz - z, mx - x) + (R(2180 + q) < 0.5 ? 1.57 : -1.57) + 0.5 * (R(2240 + q) - 0.5);
-        if (!g.dry || g.hi - g.lo > (pole ? 0.3 : 0.22) || !free(x, z, r) || !clearOfWay(way, x, z, r + 1.8)) continue;
+        if (!g.dry || g.hi - g.lo > (pole ? 0.3 : 0.22) || !free(x, z, r) || !clearOfWay(lane, x, z, r + 1.8)) continue;
         folk.push({ kind: pole ? "folk-sweep" : "folk-well", x, z, fx: Math.cos(b), fz: Math.sin(b) });
         taken.push([x, z, r + 0.6]);
         mown.push([x, z, r + 1.6, 0.8]);
@@ -618,7 +618,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
         x = hx + Math.cos(a) * (hr + r + 0.4 + 2 * R(1050 + k)),
         z = hz + Math.sin(a) * (hr + r + 0.4 + 2 * R(1050 + k)),
         g = under(x, z, r);
-      if (!g.dry || g.hi - g.lo > 0.55 * r + 0.2 || !free(x, z, r) || !clearOfWay(way, x, z, r + 1.3)) continue;
+      if (!g.dry || g.hi - g.lo > 0.55 * r + 0.2 || !free(x, z, r) || !clearOfWay(lane, x, z, r + 1.3)) continue;
       const b = 6.283 * R(1100 + k);
       put({ model: what, seed: 1 + Math.floor(9000 * R(1150 + k)), params: {}, x, y: (g.lo + g.hi) / 2 - 0.03, z, fx: Math.cos(b), fz: Math.sin(b) }, r);
       m++;
