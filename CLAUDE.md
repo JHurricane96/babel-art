@@ -34,7 +34,8 @@ The owner's choice, 2026-12-24; how to is in `tools/render-machine/README.md`.
 
 - **The owner's laptop** (RTX 3060), through the private page "Strata render desk": tests, speed on a real card, stills and
   films in seconds. It is their own computer: look at `desk/now` first, do not count on it being open, and send what is needed.
-- **GitHub's machines** (`tools/render-machine/github/film.sh`): films when the desk is closed or paused, in 6 to 10 minutes.
+- **GitHub's machines** (`tools/render-machine/github/film.sh`): films whenever the desk is closed or
+  paused, in 6 to 10 minutes. Speed tests wait for the desk.
 - **This container**, in software: small stills and checks (`tools/render-machine/warm.mjs` keeps a browser ready).
 
 ## Reviewing what Vista shows
