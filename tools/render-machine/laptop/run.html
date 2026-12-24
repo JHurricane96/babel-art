@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A job</title>
+<style>html,body{margin:0;background:#000}</style>
+<script>
+// An empty page that becomes what it is sent by the page it stands in: a job, or a page that a job opens (index.html, stand-ins.js).
+addEventListener("message", (e) => {
+  if (e.source !== parent || e.data?.desk !== "page") return;
+  document.open();
+  document.write(e.data.html);
+  document.close();
+});
+parent.postMessage({ desk: 1, type: "empty" }, "*");
+</script>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strata render desk</title>
+<meta name="claude:search" content="A render desk for the Strata landscapes: a page left open on a computer with a good graphics card. Claude's sessions send it jobs (films, still pictures, speed tests, checks of the walk), it draws them on that computer one after another, and shows and keeps the results. A large stage shows what is being drawn, beside a list of jobs waiting and done.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--lake:#11403f;--deep:#0b2d2e;--night:#061a1b;--mist:#f4edd8;--soft:#b9cdc4;--cloak:#e4502f;--sun:#f6c84c}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--lake);color:var(--mist);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h1{font-size:34px;line-height:1.05;font-weight:800}h2{font-size:20px;font-weight:800;line-height:1.2}
+button{font:600 16px/1.2 Figtree,system-ui,sans-serif;color:var(--mist);background:var(--deep);border:0;border-radius:10px;min-height:44px;padding:10px 16px;cursor:pointer}
+button:hover{background:var(--night)}button:focus-visible,video:focus-visible{outline:3px solid var(--sun);outline-offset:2px}button[disabled]{opacity:.5;cursor:default}
+button.go{background:var(--cloak);color:#fff}button.go:hover{background:#c83f20}
+.quiet{color:var(--soft)}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:20px 24px}
+header div{flex:1 1 320px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px}
+#stage{position:relative;aspect-ratio:16/9;background:var(--night);overflow:hidden}
+#stage>img,#stage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#stage>img.poster{object-fit:cover}
+#stage iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#000}
+#bar{height:8px;background:var(--night)}#bar i{display:block;height:100%;width:0;background:var(--sun);transition:width .3s}
+#about{padding:18px 24px 24px;display:grid;gap:14px}
+#about .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+#made{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#made button{padding:0;overflow:hidden;display:grid;text-align:start;align-content:start}#made img,#made video{width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--night);display:block;pointer-events:none}
+#made span{padding:8px 10px;font-size:14px;overflow-wrap:anywhere}
+pre{margin:0;padding:14px 16px;background:var(--night);border-radius:10px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow-y:auto}pre:empty{display:none}
+aside{background:var(--deep);padding:20px 20px 28px;display:grid;gap:26px;align-content:start}
+aside button{background:var(--lake)}aside section{display:grid;gap:10px}
+#presets{display:grid;gap:8px}#presets button{text-align:start}#presets small{display:block;font-weight:400;color:var(--soft);font-size:14px;margin-top:2px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+li button.job{text-align:start}li button.job[aria-current=true]{background:var(--mist);color:var(--night)}li button.job[aria-current=true] small{color:#3c5550}
+li small{display:block;font-weight:400;font-size:14px;color:var(--soft)}li b.bad{color:var(--sun);font-weight:600}li button[aria-current=true] b.bad{color:#a5300f}
+footer{padding:16px 24px 28px;font-size:15px}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Strata render desk</h1><p id="state" class="quiet" role="status">Connecting…</p></div>
+  <button id="power" class="go" disabled>Use this computer</button>
+</header>
+<main>
+  <div>
+    <div id="stage"><img class="poster" src="poster.jpg" alt="A painted wood in mist: a huge long-necked beast wades between tall trees while four travellers in cloaks watch from an islet"></div>
+    <div id="bar" aria-hidden="true"><i></i></div>
+    <div id="about">
+      <div class="row"><div><h2 id="title">Nothing is being drawn</h2><p id="note" class="quiet">Press “Use this computer” on the laptop with the good graphics card, then leave this window open and in view. Jobs that Claude sends are drawn here one after another.</p></div><div class="row" id="acts"></div></div>
+      <div id="made"></div>
+      <pre id="log" tabindex="0" aria-label="What the job said"></pre>
+    </div>
+  </div>
+  <aside>
+    <section id="now" hidden><h2>Run now</h2><div id="presets"></div></section>
+    <section><h2>Waiting</h2><ul id="waiting"></ul></section>
+    <section><h2>Done</h2><ul id="done"></ul><button id="clear" hidden>Delete everything that is done</button></section>
+  </aside>
+</main>
+<footer class="quiet" id="foot"></footer>
+<script>
+{
+const $ = (id) => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const LOG = 100000, blob = (id) => "/_blob/" + id;
+let me = store.get("desk-me"); if (!me) store.set("desk-me", (me = "d" + Math.random().toString(36).slice(2, 12)));
+let db = null, assets = null, jobs = [], presets = [], ready = false, on = false, run = null, shown = null, trying = false, told = "";
+
+// ---- This computer
+const card = (() => {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2", { powerPreference: "high-performance" });
+    if (!gl) return "";
+    const x = gl.getExtension("WEBGL_debug_renderer_info"), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return name;
+  } catch { return ""; }
+})();
+const cardName = /ANGLE \([^,]*, ([^,(]*)/.exec(card)?.[1].trim() || card || "none found", slow = !card || /swiftshader|llvmpipe|intel|basic render/i.test(card);
+const device = () => ({ id: me, card, browser: navigator.userAgent, processors: navigator.hardwareConcurrency ?? 0, screen: `${screen.width}x${screen.height} at ${devicePixelRatio}` });
+
+// ---- What it says
+const mins = (s) => (s < 90 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1).replace(/\.0$/, "")} min`);
+const say = (t) => { if (t !== told) $("state").textContent = told = t; };
+function state() {
+  if (!db) return;
+  $("power").disabled = !ready; $("power").textContent = on ? "Stop using this computer" : "Use this computer"; $("power").classList.toggle("go", !on);
+  const waiting = jobs.filter((j) => j.status === "waiting").length, else_ = jobs.find((j) => j.status === "running" && j.device?.id !== me);
+  say(run ? `Drawing on ${cardName}` : on ? (waiting ? "Starting the next job…" : `Ready for jobs, on ${cardName}`) : else_ ? "Another computer is drawing" : waiting ? `${waiting} ${waiting === 1 ? "job is" : "jobs are"} waiting for a computer` : "No jobs waiting");
+  $("foot").textContent = (slow ? `This browser draws with: ${cardName}. That is not a fast card. On a laptop with two, set the browser to “High performance” in Windows (Settings, System, Display, Graphics) and start it again. ` : "") + (on ? "Keep the laptop plugged in and set not to sleep (this page cannot keep it awake), and this window in view: browsers slow down what cannot be seen." : "");
+}
+const line = (j) => ({ waiting: j.by ? `sent by ${j.by}` : "waiting", running: "being drawn", done: `${j.faults ? "found faults, " : ""}${mins(j.secs ?? 0)}${j.results?.length ? `, ${j.results.length} ${j.results.length === 1 ? "file" : "files"}` : ""}`, failed: "failed", stopped: "stopped" })[j.status] ?? j.status;
+function lists() {
+  const row = (j) => {
+    const b = el("button", { className: "job", onclick: () => show(j.id) }, j.title || j.id, el("small", {}, j.status === "failed" || j.status === "stopped" || j.faults ? el("b", { className: "bad" }, line(j)) : line(j)));
+    b.setAttribute("aria-current", String(shown === j.id));
+    const x = el("button", { textContent: "Remove", onclick: () => sure(x, "Remove?", () => remove([j])) });
+    return el("li", {}, b, j.status === "running" ? null : x);
+  };
+  const w = jobs.filter((j) => j.status === "waiting" || j.status === "running"), d = jobs.filter((j) => j.status !== "waiting" && j.status !== "running").reverse();
+  $("waiting").replaceChildren(...(w.length ? w.map(row) : [el("li", { className: "quiet" }, "No jobs")]));
+  $("done").replaceChildren(...(d.length ? d.map(row) : [el("li", { className: "quiet" }, "Nothing yet")]));
+  $("clear").hidden = !d.length;
+}
+/** Ask by the button itself: a second press within four seconds does it. */
+function sure(b, ask, f) {
+  if (b.dataset.sure) return f();
+  const was = b.textContent; b.dataset.sure = 1; b.textContent = ask;
+  setTimeout(() => { delete b.dataset.sure; b.textContent = was; }, 4000);
+}
+
+// ---- The stage: what is being drawn, or what a job made
+const stage = $("stage"), poster = stage.firstElementChild;
+const fit = () => { if (run?.frame) run.frame.style.transform = `scale(${Math.min(stage.clientWidth / 1280, stage.clientHeight / 760)})`; };
+const watch = new ResizeObserver(fit); watch.observe(stage);
+const media = (r) => (r.type.startsWith("video/") ? el("video", { src: blob(r.id), controls: true, playsInline: true, loop: true }) : r.type.startsWith("image/") ? el("img", { src: blob(r.id), alt: r.name }) : null);
+function put(r) { for (const e of [...stage.children]) if (e !== run?.frame && e !== poster) e.remove(); const m = r && media(r); poster.hidden = !!m || !!(run && shown === run.id); if (m) stage.append(m); if (run?.frame) run.frame.style.visibility = shown === run.id ? "visible" : "hidden"; }
+function show(id) {
+  shown = id;
+  const j = jobs.find((x) => x.id === id), live = run && run.id === id;
+  $("made").replaceChildren(); $("acts").replaceChildren(); $("bar").firstElementChild.style.width = live ? $("bar").firstElementChild.style.width : 0;
+  if (!j) { $("title").textContent = "Nothing is being drawn"; $("log").textContent = ""; put(null); return lists(); }
+  $("title").textContent = j.title || j.id;
+  $("note").textContent = live ? (run.of ? `${run.now} of ${run.of}` : "Getting ready…") : [line(j), j.error, j.device?.card && j.status !== "waiting" ? `on ${/ANGLE \([^,]*, ([^,(]*)/.exec(j.device.card)?.[1].trim() ?? j.device.card}` : "", j.unseen ? "the window was out of view for a while, so its times may be too long" : ""].filter(Boolean).join("; ");
+  $("log").textContent = live ? run.log : j.log ?? "";
+  if (live) $("acts").append(el("button", { textContent: "Stop this job", onclick: () => end("stopped") }));
+  else if (j.status !== "waiting" && j.status !== "running") $("acts").append(el("button", { textContent: "Run it again", onclick: () => add(j) }));
+  const files = live ? run.results : j.results ?? [], seen = files.filter((r) => /^(video|image)\//.test(r.type));
+  put(live ? null : seen[0]);
+  if (files.length > 1 || (files.length && !seen.length)) $("made").append(...files.map((r) => { const m = media(r); if (m) m.controls = false; return el("button", { onclick: () => (m ? put(r) : read(r)) }, m, el("span", {}, r.name)); }));
+  lists();
+}
+async function read(r) { try { $("log").textContent = await (await fetch(blob(r.id))).text(); } catch { $("log").textContent = `${r.name} could not be read.`; } }
+
+// ---- Jobs
+const ref = (id) => db.doc(`jobs/${id}`);
+const add = (from) => { const { title, code, minutes } = from, id = `${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`; return ref(id).set({ title, code, minutes: minutes ?? 20, by: "you", at: new Date().toISOString(), status: "waiting" }).then(() => show(id)).catch((e) => say(`That job could not be added: ${e.message ?? e.code}`)); };
+async function remove(list) {
+  const gone = new Set(list.map((j) => j.id)), kept = new Set([...jobs.filter((j) => !gone.has(j.id)), ...presets].flatMap((j) => [j.code, ...(j.results ?? []).map((r) => r.id)]));
+  for (const j of list) {
+    try { await ref(j.id).delete(); } catch (e) { say(`Not removed: ${e.message ?? e.code}`); return; }
+    for (const id of [j.code, ...(j.results ?? []).map((r) => r.id)]) if (id && !kept.has(id) && assets) { kept.add(id); await assets.delete(id).catch(() => {}); }
+  }
+  if (gone.has(shown)) show(null);
+}
+$("clear").onclick = () => sure($("clear"), "Press again to delete them all", () => remove(jobs.filter((j) => j.status !== "waiting" && j.status !== "running")));
+async function next() {
+  if (!on || run || trying || !ready || !assets) return;
+  trying = true;
+  try {
+    for (const j of jobs.filter((x) => x.status === "waiting")) {
+      if (!(await ref(j.id).acquire({ holder: me, ttlMs: 60000 })).acquired) continue;
+      const now = (await ref(j.id).get()).data();
+      if (!now || (now.status ?? "waiting") !== "waiting") continue;
+      await begin(j.id, now);
+      break;
+    }
+  } catch (e) { say(`A job could not be started: ${e.message ?? e.code}`); setTimeout(next, 15000); }
+  trying = false;
+}
+async function begin(id, job) {
+  const r = (run = { id, job, log: "", results: [], files: Promise.resolve(), now: 0, of: 0, t0: performance.now(), unseen: document.hidden, note: 0 });
+  await ref(id).update({ status: "running", started: new Date().toISOString(), device: device(), tries: (job.tries ?? 0) + 1, error: "", log: "", results: [] });
+  shown = id; state(); beat();
+  let html;
+  try { const a = await fetch(blob(job.code)); if (!a.ok) throw new Error(String(a.status)); html = await a.text(); } catch (e) { return end("failed", `its code could not be fetched (${e.message})`); }
+  if (run !== r) return;
+  r.html = html;
+  r.limit = setTimeout(() => end("failed", `it was not through after ${job.minutes ?? 20} minutes`), (job.minutes ?? 20) * 60000);
+  r.lease = setInterval(() => { ref(id).acquire({ holder: me, ttlMs: 60000 }).catch(() => {}); tell(); }, 25000);
+  r.frame = el("iframe", { title: "What is being drawn" }); Object.assign(r.frame.style, { width: "1280px", height: "760px" });
+  r.frame.src = "run.html"; stage.append(r.frame); fit(); show(id);
+}
+/** How far the running job is, for Claude to read: only when there is something new. */
+function tell() { const r = run; if (!r) return; const s = `${r.now}/${r.of} ${r.log.length}`; if (s === r.said) return; r.said = s; r.writing = (r.writing ?? Promise.resolve()).then(() => run === r && ref(r.id).update({ now: r.now, of: r.of, log: r.log.slice(-LOG) })).catch(() => {}); }
+const TYPES = /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm)|text\/(csv|markdown|plain)|application\/json)$/;
+async function keep(r, name, b) {
+  const type = TYPES.test(b.type) ? b.type : "text/plain";
+  for (let i = 0; ; i++)
+    try { const a = await assets.upload(b, { type }); r.results.push({ name: String(name).slice(0, 120), id: a.id, bytes: a.sizeBytes, type }); if (run === r && shown === r.id) show(r.id); return; }
+    catch (e) { if (i < 3 && (e.code === "store_unavailable" || e.code === "rate_limited")) { await new Promise((f) => setTimeout(f, 3000 * (i + 1))); continue; } r.log += `\n${name} could not be kept: ${e.message ?? e.code}\n`; r.lost = `${name} could not be kept`; return; }
+}
+addEventListener("message", (e) => {
+  const r = run, m = e.data;
+  if (!r?.frame || e.source !== r.frame.contentWindow || !m?.desk) return;
+  if (m.type === "empty") { if (r.html) r.frame.contentWindow.postMessage({ desk: "page", html: r.html }, "*"); r.html = null; }
+  else if (m.type === "log" || m.type === "pageerror") { r.log = (r.log + (m.type === "log" ? m.text : `page error: ${m.text}\n`)).slice(-LOG * 2); if (shown === r.id) { const p = $("log"), low = p.scrollHeight - p.scrollTop - p.clientHeight < 40; p.textContent = r.log; if (low) p.scrollTop = p.scrollHeight; } }
+  else if (m.type === "progress") { r.now = m.now; r.of = m.of; if (shown === r.id && performance.now() - r.note > 200) { r.note = performance.now(); $("bar").firstElementChild.style.width = m.of ? `${(100 * m.now) / m.of}%` : 0; $("note").textContent = m.of ? `${m.now} of ${m.of}` : `${m.now}`; } }
+  else if (m.type === "file" && m.blob instanceof Blob) r.files = r.files.then(() => keep(r, m.name, m.blob));
+  else if (m.type === "done") r.files.then(() => end(m.error || r.lost ? "failed" : "done", m.error ? String(m.error).slice(0, 500) : r.lost, !m.ok));
+});
+async function end(status, error = "", faults = false) {
+  const r = run; if (!r || r.over) return;
+  r.over = true; clearTimeout(r.limit); clearInterval(r.lease); r.frame?.remove();
+  await r.files; await r.writing;
+  const said = { status, error: error ?? "", ended: new Date().toISOString(), secs: Math.round((performance.now() - r.t0) / 100) / 10, log: r.log.slice(-LOG), results: r.results, unseen: r.unseen, faults };
+  for (let i = 0; i < 5; i++) try { await ref(r.id).update(said); break; } catch { await new Promise((f) => setTimeout(f, 4000)); }
+  const j = jobs.find((x) => x.id === r.id); if (j) Object.assign(j, said);
+  run = null; if (shown === r.id) show(r.id);
+  state(); beat(); setTimeout(next, 500);
+}
+document.addEventListener("visibilitychange", () => { if (run && document.hidden) run.unseen = true; });
+
+// ---- On and off. `desk/now` tells Claude whether a computer is there: written when something changes, and every three minutes
+const beat = () => db.doc("desk/now").set({ on, doing: run?.id ?? "", at: new Date().toISOString(), ...device() }).catch(() => {});
+$("power").onclick = () => { on = !on; store.set("desk-on", on ? "1" : ""); if (!on && run) end("stopped"); state(); beat(); if (on) again(); next(); };
+/** Jobs this computer had begun when its page was closed or loaded anew: once more, but not for ever. */
+function again() { for (const j of jobs) if (j.status === "running" && j.device?.id === me && run?.id !== j.id) ref(j.id).update((j.tries ?? 1) < 3 ? { status: "waiting" } : { status: "failed", error: "the page was closed while it was being drawn" }).catch(() => {}); }
+setInterval(() => { if (on && db) beat(); }, 180000);
+
+(async () => {
+  const wait = setTimeout(() => say("Still connecting. This page works when it is opened on claude.ai by its owner."), 10000);
+  [db, assets] = await Promise.all([window.claude?.use?.("db") ?? null, window.claude?.use?.("assets") ?? null]);
+  if (!db) { clearTimeout(wait); return say("The list of jobs cannot be reached here. Open this page on claude.ai, signed in as its owner."); }
+  if (!assets) say("Only the owner of this page can draw with it.");
+  db.collection("presets").onSnapshot((s) => {
+    presets = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    $("now").hidden = !presets.length || !assets;
+    $("presets").replaceChildren(...presets.map((p) => el("button", { onclick: () => add(p) }, p.title, p.note ? el("small", {}, p.note) : null)));
+  }, () => {});
+  db.collection("jobs").onSnapshot((s) => {
+    const first = !ready;
+    if (!s.metadata.fromCache) { clearTimeout(wait); ready = !!assets; }
+    jobs = s.docs.map((d) => ({ id: d.id, ...d.data(), status: d.data().status ?? "waiting" })).sort((a, b) => String(a.at ?? a.id).localeCompare(String(b.at ?? b.id)));
+    if (first && ready) { on = store.get("desk-on") === "1"; if (on) again(), beat(); }
+    if (shown && !(run && run.id === shown)) show(shown); else lists();
+    state(); next();
+  }, (e) => { clearTimeout(wait); say(`The list of jobs stopped answering (${e.code}). Load the page again.`); });
+})();
+}
+</script>
+</body>
+</html>

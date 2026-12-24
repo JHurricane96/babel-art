@@ -1,0 +1,44 @@
+// The page with a stand-in for claude.ai's database and storage, in a browser here: does it take a job, draw it and hand over what it made?
+//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900]       (JOB: what pack.mjs made)
+// Draws in software, so give it small jobs. The jobs' files, their words and pictures of the page go into OUTDIR.
+import { createServer } from "node:http";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { basename, dirname, extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d, [out, ...files] = args.filter((a) => !a.startsWith("--")),
+  blobs = new Map(files.map((f, i) => [`code${i}`, { type: "text/plain", data: readFileSync(f) }])), TYPES = { ".html": "text/html", ".js": "text/javascript", ".jpg": "image/jpeg" };
+mkdirSync(out, { recursive: true });
+const claude = `{
+  const docs = new Map(${JSON.stringify([...files.map((f, i) => [`jobs/${i}`, { title: `Try ${basename(f, ".txt")}`, code: `code${i}`, minutes: 9, by: "a session", at: `2026-01-01T00:00:0${i}Z` }]), ["presets/a", { title: "Speed on four screens", note: "The walk at 3840x2160, about 2 minutes", code: "code0", order: 1 }]])}), subs = [];
+  const snap = (id, d) => ({ id, exists: !!d, data: () => d, metadata: { fromCache: false } }), list = (c) => ({ docs: [...docs].filter(([p]) => p.startsWith(c + "/")).map(([p, d]) => snap(p.split("/")[1], d)), metadata: { fromCache: false } }), tell = () => subs.forEach(([c, f]) => setTimeout(() => f(list(c)), 5));
+  const doc = (p) => ({ get: async () => snap(p, docs.get(p)), set: async (d) => (docs.set(p, structuredClone(d)), tell()), update: async (d) => { if (!docs.has(p)) throw { code: "invalid_argument" }; docs.set(p, { ...docs.get(p), ...structuredClone(d) }); tell(); }, delete: async () => (docs.delete(p), tell()), acquire: async () => ({ acquired: true }) });
+  const db = { doc, collection: (c) => ({ onSnapshot: (f) => (subs.push([c, f]), setTimeout(() => f(list(c)), 50)) }) };
+  const assets = { upload: async (b, o) => { const id = await (await fetch("/_up?type=" + encodeURIComponent(o.type), { method: "POST", body: b })).text(); return { id, sizeBytes: b.size, contentType: o.type }; }, delete: async () => ({ deleted: true }) };
+  window.__docs = docs; window.claude = { use: async (n) => ({ db, assets })[n] ?? null };
+}`;
+const server = createServer(async (q, r) => {
+  const p = new URL(q.url, "http://x"), at = p.pathname === "/" ? "/index.html" : p.pathname;
+  if (at === "/_up") { const c = []; for await (const x of q) c.push(x); const id = `made${blobs.size}`; blobs.set(id, { type: p.searchParams.get("type"), data: Buffer.concat(c) }); return r.end(id); }
+  if (at.startsWith("/_blob/")) { const b = blobs.get(at.slice(7)); if (!b) return r.writeHead(404).end(); return r.setHeader("content-type", b.type).end(b.data); }
+  try { let d = readFileSync(join(HERE, at)); if (at === "/index.html") d = String(d).replace("<head>", `<head><script>${claude}</script>`); r.setHeader("content-type", TYPES[extname(at)] ?? "text/plain").end(d); } catch { r.writeHead(404).end(); }
+});
+await new Promise((f) => server.listen(0, "127.0.0.1", f));
+const { chromium } = createRequire(import.meta.url)("playwright"), browser = await chromium.launch({ channel: "chromium", args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), page = await browser.newPage({ viewport: { width: Number(opt("w", 1400)), height: Number(opt("h", 900)) } });
+page.on("pageerror", (e) => console.log("PAGE ERROR", e.message)); page.on("console", (m) => m.type() === "error" && console.log("console:", m.text().slice(0, 300)));
+await page.goto(`http://127.0.0.1:${server.address().port}/`);
+await page.waitForTimeout(600); await page.screenshot({ path: join(out, "1-before.png") });
+await page.click("#power");
+let shot = 0;
+for (const t = Date.now(); Date.now() - t < 9 * 60e3; ) {
+  await page.waitForTimeout(1000);
+  const s = await page.evaluate(() => [...__docs].filter(([p]) => p.startsWith("jobs/")).map(([, d]) => d));
+  if (!shot && s.some((d) => d.now > 1)) (shot = 1), await page.screenshot({ path: join(out, "2-drawing.png") });
+  if (s.every((d) => ["done", "failed", "stopped"].includes(d.status))) break;
+}
+await page.waitForTimeout(500); await page.screenshot({ path: join(out, "3-after.png"), fullPage: true });
+for (const [p, d] of await page.evaluate(() => [...__docs].filter(([p]) => p.startsWith("jobs/")))) {
+  console.log(`== ${p} ${d.title}: ${d.status} ${d.error} in ${d.secs} s\n${(d.log ?? "").trim().slice(-1500)}`);
+  for (const f of d.results ?? []) writeFileSync(join(out, f.name), blobs.get(f.id).data), console.log(`   ${f.name} ${f.type} ${f.bytes}`);
+}
+await browser.close(); server.close(); process.exit();

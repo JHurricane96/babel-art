@@ -12,6 +12,7 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | `jobs/` | the work it is asked to do; only on the branches it watches |
 | `branches.txt` | the branches it watches besides its own |
 | `warm.mjs` | without any machine: a browser in the session's own container that stays open and draws with Mesa, for stills (below) |
+| `laptop/` | **the render desk:** a private page on claude.ai that the owner leaves open on their laptop; its graphics card draws what sessions send (below) |
 | `github/film.sh` | **a film,** shared out over 20 of GitHub's own machines, free, without a card (below) |
 | `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
 
@@ -69,6 +70,38 @@ with Mesa's software renderer, which keeps them; SwiftShader does not. One momen
 - Films split over browsers instead: 4 browsers with a processor each (`LP_NUM_THREADS=1`) give a frame every 4.4 s, one with all four every 6.1 s.
 - What GLSL leaves undefined comes out otherwise here than on a card: a division by zero loses the whole point (the gannets of
   coast were gone). Look at a new scene once with SwiftShader too, or on a card.
+
+## The render desk: the owner's laptop
+
+A private page on claude.ai, "Strata render desk" (`list_artifacts` finds it). While the owner has it open on their laptop and has pressed "Use this computer", it draws jobs one after another
+on the laptop's graphics card (they said an RTX 3060): films, stills, and above all **speed on a real card**. Nothing starts it from here: if nobody has it open, a job waits.
+
+A job is a command of ours that drives a browser, with the same words as after `node`. `pack.mjs` runs it here up to its first page, and packs script, page and all into one file; in
+the page on the laptop, Playwright, the file system and ffmpeg are stood in for (`stand-ins.js`).
+
+```sh
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt tools/strata-lab/painted/walk.mjs time --w=3840 --h=2160 --place=5 --s=25
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt tools/strata-lab/concept/stage/live.mjs tools/strata-lab/concept/stage/scenes/mist.ts --looks=paint
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt tools/strata-lab/concept/stage/at.mjs tools/strata-lab/concept/stage/scenes/mist.ts mist 9 --w=1920 --h=1080
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt --secs=10 tools/strata-lab/painted/walk.mjs film --at=28.3 --s=10 --w=1920 --h=1080 --out=walk.mp4
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt --secs=20 tools/render-machine/laptop/film.mjs tools/strata-lab/concept/stage/scenes/mist.ts mist.mp4     # a scene's film (not the stage's film.mjs)
+```
+
+Then, with the claude-artifacts tools:
+
+1. `db_get desk/now`: is a computer there? `on` is true and `at` no more than some four minutes old. `card` says which.
+2. `upload_asset` the file, named `.txt`; then `db_write` `set` `jobs/YYYYMMDD-HHMM-NAME`: `{ title, code: the asset's opaque_id, minutes: 15, by: "your session", at: ISO time, status: "waiting" }`.
+3. `db_get` that document now and then: `status` goes from waiting to running (`now` of `of`, `log`) to done, failed or stopped. `faults: true`: it ran, and what it checked is not right.
+   `log` is what the script printed, `results` the files: `{ name, id, bytes, type }`. `unseen: true`: the window was out of view for a while, so do not trust its times.
+4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`. One file may have 32 MB, all together 1 GB:
+   the owner clears what is done with a button on the page.
+
+- **Do not publish the page anew while a job runs:** it loads again (the job starts over, three times at most). After a change to `index.html`, `run.html` or `poster.jpg`, publish those three.
+- **Try a job here first,** in software and small: `node tools/render-machine/laptop/try.mjs OUTDIR /tmp/job.txt` opens the page with a stand-in for claude.ai.
+- **Not to be had there:** other programs than ffmpeg (which only makes a film of pictures), screenshots by Playwright, pages from the network. What the script asks of Node before its first page is
+  asked here, once, when it is packed.
+- **Its speeds are the laptop's,** not the mini PC's, and Windows draws WebGL through Direct3D, not as Linux does.
+- **Tried (2026-12-24):** all five commands above in software, small; a still in claude.ai's own viewer, run here. On the laptop: not yet.
 
 ## Films on GitHub's machines
 
