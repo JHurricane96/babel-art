@@ -1822,8 +1822,8 @@ function another(k: number) {
   resized = true;
 }
 /** How long the card takes for a frame, by its own clock (where the browser lets us read it), asked now and then: for Test speed. (For a morning the trees' distance followed it while one walked, from 1 to 2.6 in the
- * first 45 s: so all trees of a wood turned into other versions, and their shadows with them, before the eyes of whoever had just opened the page. The owner, 2026-12-24: "for maple lake at least the pop in of
- * assets/shadows is much worse now". No check saw it, for none runs this loop. That distance is set once, before the first picture, and stays.) */
+ * first 45 s, so that trees far and near turned into other versions while one stood still. Taken out on 2026-12-24 as a suspect, when the owner saw "the pop in of assets/shadows" at the maple lakes "much worse
+ * now"; standing still, its first steps showed next to nothing changing at once, so it is not proven. That distance is set once, before the first picture, and stays.) */
 const governor = {
   ext: (renderer.getContext() as WebGL2RenderingContext).getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null,
   asked: undefined as WebGLQuery | undefined,

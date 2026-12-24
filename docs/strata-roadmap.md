@@ -19,7 +19,8 @@ design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner
 
 Agreed with the owner, 2026-12-24, so that no change goes past them:
 
-1. **Fixes** go to the test page as they are ready: they add nothing new.
+1. **Three versions** ([`vista-board.md`](vista-board.md)): finished work gathers in `vista-staging`; a batch goes onto the integration page (it was the test page) only when the owner asks for it; `main` takes it once they approve.
+   Fixes need no picture first: they add nothing new.
 2. **Small additions** (new animals, trees, things) come in one batch at a time, with pictures. The owner says yes or no to each before the next batch.
 3. **Big things** go one at a time through three stops, each with the owner's yes: an idea with concept pictures; one real place on the test page; the whole world.
 4. The test page gets a **"What's new" list**: a button to go to each new thing, and a switch to leave it out (to be built). The regular preview and `main` change on the owner's word only.
