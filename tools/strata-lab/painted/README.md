@@ -59,7 +59,7 @@ tools/render-machine/card.sh do NAME - tools/strata-lab/painted/walk.mjs time --
 what is being drawn, by one worker while there is plenty of land round us (two of them took the processor from the drawing on a machine with four), by half of them when it runs short; short jobs, a hamlet or an animal's shape, go before it, a third of a band to the card each frame, then the hills' shadows on it in strips, and only when it
 is whole does the page change over. The origin of the scene comes along when we are 1.2 km from it; whatever hangs on world places (gusts,
 cloud shadows, grass, the grain of the brushwork) is told where the origin is, in `AIR.here` or `LAND.world`, so nothing jumps. Anything new
-that uses a place in the scene as a seed or a phase has to do the same: `walk.mjs seams` finds out. What was chosen to be drawn moves with the origin at once
+that uses a place in the scene as a seed or a phase has to do the same: `walk.mjs seams` finds out (also with something being built while the origin moves: whoever waits for a worker and then places things has to ask where the origin is *then*). What was chosen to be drawn moves with the origin at once
 (`Wood.from`), and serves on after new land has come in until it is chosen anew, a little a frame (`walk.mjs late` says which frames take the processor long).
 
 **The head** looks along the way, and leans up to 60 degrees to the side with more to see (`weigh`, by the survey's own scores), at most every 9 s.

@@ -212,6 +212,19 @@ try {
         keep["grid" + gi] = c.toDataURL();
         a = settle();
       }
+      // (the origin moves while something is being built, brought about on purpose: whatever was built stood by the old origin from then on, 2026-12-24, and villages went out of the picture)
+      for (let i = 0; i < 400 && P.works.busy; i++) P.step(0), await rest();
+      const W = P.works, had = W.all.length;
+      W.next = 1;
+      P.walk(true, 6); P.step(1 / 30); P.walk(false);
+      if (W.busy) {
+        a = settle();
+        P.reorigin(1);
+        for (let i = 0; i < 2000 && W.busy; i++) P.step(0), await rest();
+        P.draw(0);
+        if (W.all.length > had) (out["origin moved while something was being built"] = apart(a, shot())), (keep.built = c.toDataURL());
+        a = settle();
+      }
       // (what an ordinary step of the walk changes, to hold them against)
       P.walk(true, 6);
       for (let i = 0; i < 12; i++) P.step(1 / 30), P.draw(1 / 30);
