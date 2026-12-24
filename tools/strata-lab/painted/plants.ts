@@ -352,6 +352,10 @@ export class Wood {
   }
   /** A version of a tree has been made (\`lod\` 0 near, 1, 2 far). */
   add(kind: number, seed: number, lod: number, m: Grown) {
+    // (once: a second of the same took the first one's place in the lists, and that one stayed in the scene, where nobody told it anything any more: trees of the place before, and their shadows. 2026-12-24, in
+    // every check that has all shapes made beforehand)
+    const had = this.kinds.get(kind * this.seeds + seed)?.meshes[lod];
+    if (had) return had.mesh;
     const id = kind * this.seeds + seed,
       k = this.kinds.get(id) ?? { wide: 0.1, top: 1, root: 0, meshes: [] },
       g = new THREE.InstancedBufferGeometry();
