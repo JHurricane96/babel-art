@@ -31,7 +31,8 @@ await page.addInitScript(({ slow, cost, every }) => {
   }
   // (the page's own loop rests when its tab is out of view, and the desk's tab often is: twice a look came back with no pictures. The desk gives frames all the same, so in them the page is told that it is seen. T.unseen: how many.)
   const seen = Object.getOwnPropertyDescriptor(Document.prototype, "hidden").get; let inside = false; Object.defineProperty(document, "hidden", { configurable: true, get: () => !inside && seen.call(document) }); T.unseen = 0; T.count = 0;
-  window.requestAnimationFrame = (f) => raf((t) => { T.count++; if (seen.call(document)) T.unseen++; inside = true; try { f(slow > 1 ? t / slow : t); T.after?.(); } finally { inside = false; } });
+  const plain = (g) => (...a) => { const w = inside; inside = false; try { return g(...a); } finally { inside = w; } }, late = window.setTimeout; window.setTimeout = plain((...a) => late.apply(window, a)); // (but the desk's own clocks are told the truth: they go another way then)
+  window.requestAnimationFrame = plain((f) => raf((t) => { T.count++; if (seen.call(document)) T.unseen++; inside = true; try { f(slow > 1 ? t / slow : t); T.after?.(); } finally { inside = false; } }));
 }, { slow, cost: Number(opt("cost", 8)), every: Number(opt("every", 100)) });
 const t0 = Date.now(); await page.goto(`file://${join(dir, "p.html")}?seed=${seed}`);
 const wait = (f, a, timeout = 600000) => page.waitForFunction(f, a, { timeout, polling: 100 });
