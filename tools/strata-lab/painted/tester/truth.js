@@ -4,11 +4,12 @@
 // Then every point of the world that is seen (by B's depth) is followed from picture to picture: where D changes by more than `least` of 255 within 0.1, 0.3, 0.5 or 1 s, something came, went or changed at once. The camera's motion,
 // what slides past, the light and the hour are in both, and fall out. Patches that hang together, in place and time, are one pop.
 // Left out, and so NOT seen: animals, people, birds, falling leaves (off), wind (stands still), the brushes (the picture they start from is compared), what is further off than 0.75 `near`, and grass that both have alike.
-// O: at (km), pace, up, pitch, turn (a step), secs, lead, hz, further (the page's detail, 1 to 2.6), near, plant (a list of faults put in on purpose, below), same (B with none of the truth in it: must find nothing).
-const o = { at: 10.8, pace: 6, up: 1.7, pitch: undefined, turn: 0, secs: 4, lead: 1.5, hz: 10, further: 2.4, near: 500, map: 8192, least: 12, cells: 5, plant: [], same: false, loud: false, pics: 6, real: false, ...O };
+// O: at (km), pace, up, pitch, turn (a step), secs, stand (s before it sets off), lead (s before the first picture), whole (wait till all is made first), hz, further (the page's detail, 1 to 2.6), near, plant (a list of faults put in on purpose, below), same (B with none of the truth in it: must find nothing).
+const o = { at: 10.8, pace: 6, up: 1.7, pitch: undefined, turn: 0, secs: 4, lead: 0, stand: 1.5, whole: false, hz: 10, further: 2.4, near: 320, map: 8192, least: 11, cells: 5, plant: [], same: false, loud: false, pics: 6, real: false, ...O };
 const rest = (n = 0) => new Promise((f) => setTimeout(f, n)), dt = 1 / 30, every = Math.round(30 / o.hz), C = 8, log = [], say = (s) => log.push(s), took = {}, mark = (n, t) => { took[n] = Math.round((took[n] ?? 0) + performance.now() - t); tell(n); }, tell = (s) => o.loud && console.error(`truth: ${s}, ${((performance.now() - began) / 1000).toFixed(1)} s`), began = performance.now();
 const R = P.renderer, gl = R.getContext(), light = P.parts.light, cam = P.parts.cam, dev = P.parts.dev(), wood = P.wood(), low = P.low();
-let t0 = performance.now(); await go(o.at); mark("go", t0);
+// (as the day's bar takes one there: nothing is waited for but what the page itself waits for. `go`, which the other looks use, has every shape made and all land laid first, and hid what comes late: both of the owner's films)
+let t0 = performance.now(); if (o.whole) await go(o.at); else { const m = o.at * 1000; void P.seek(m); for (let k = 0; k < 60000; k++) { await rest(5); if (P.ready() && P.aim() === undefined && Math.abs(P.where().day - m) < 120) break; } } mark("go", t0);
 P.herds.on = false; if (P.sea) P.sea.on = false; const birds = []; for (const v of Object.values(P.life ?? {}).flat(2)) for (const m of [v, v?.mesh, v?.group]) if (m?.isObject3D) birds.push(m), (m.visible = false); wood.leaves.mesh.visible = false; for (const b of P.herds.bands ?? []) b.mesh.visible = false;
 P.quiet(true); // (no brushes from here on; the picture before them only when `dev.quiet` is off)
 wood.setFine(1); for (const w of [wood, low]) w.roomy(o.further);
@@ -39,9 +40,10 @@ const PLANTS = {
 };
 const planted = o.plant.map((p) => ({ secs: 0.6, ...p })), act = (p, on) => (p.do ? Function("P", "on", "keep", p.do)(P, on, (p.keep ??= {})) : PLANTS[p.what](on)); // (`do`: code of somebody else's, told P, on or off, and an object of its own to keep things in; `blind`: nothing is said of it)
 // ---- A: as the page goes
-P.eye.up = o.up; P.walk(true, o.pace); const poses = [], A = [], turned = () => { if (o.pitch !== undefined) P.eye.pitch = o.pitch; if (o.turn) P.eye.yaw += o.turn * (poses.turn = (poses.turn ?? 0) + 1); }, N = Math.round(o.secs * 30), lead = Math.round(o.lead * 30);
+P.eye.up = o.up; const setOff = Math.round((o.stand - o.lead) * 30), poses = [], A = [], turned = () => { if (o.pitch !== undefined) P.eye.pitch = o.pitch; if (o.turn) P.eye.yaw += o.turn * (poses.turn = (poses.turn ?? 0) + 1); }, N = Math.round(o.secs * 30), lead = Math.round(o.lead * 30);
 t0 = performance.now(); let clock = performance.now();
 for (let k = -lead; k <= N; k++) {
+  if (k === Math.max(-lead, setOff)) P.walk(true, o.pace); // (stood for so long, then set off)
   P.step(dt); turned(); still(dt); const on = k >= 0 && k % every === 0; for (const p of planted) { const now = k / 30 >= p.at && k / 30 < p.at + p.secs; if (now !== !!p.on) act(p, (p.on = now)); }
   for (const m of birds) m.visible = false; dev.quiet = !on; P.draw(dt);
   if (on) { const w = P.where(), g = P.origin(); poses.push({ t: k / 30, x: w.x, z: w.z, day: w.day, yaw: P.eye.yaw, pitch: P.eye.pitch, up: P.eye.up, y: cam.position.y, dir: light.dir.clone() }); A.push(await grab()); tell(`A ${A.length}`); }
@@ -90,5 +92,5 @@ if (pops.length && o.pics) { const top = pops.slice(0, o.pics), w = 640, h = Mat
       else { const l = Math.max(0, Math.min(W - side, x - side / 2)), t = Math.max(0, Math.min(H - side, y - side / 2)); g.drawImage(im, l, t, side, side, w + 4 + (k - 1) * (z + 4), y0, z, z); } im.close(); }
     text(`${(poses[p.f].day / 1000).toFixed(3)} km, ${o.pace}x, ${o.up} m up: ${p.n} cells by ${p.by.toFixed(0)}, ${p.far.toFixed(0)} m off`, 0, y0); ["page, before", `page, ${(p.s / o.hz).toFixed(1)} s on`, "ought, before", "ought, then"].forEach((t, k) => text(t, w + 4 + k * (z + 4), y0)); }
   window.pictures[o.name ?? "pops"] = s.toDataURL("image/jpeg", 0.85).split(",")[1]; }
-say(`DATA ${JSON.stringify({ id: o.name, at: o.at, pace: o.pace, up: o.up, pitch: o.pitch, turn: o.turn, further: o.further, secs: o.secs, name, share: +share.toFixed(3), pops: pops.map((p) => [+(poses[p.f].day / 1000).toFixed(3), +poses[p.f].t.toFixed(2), p.n, Math.round(p.by), p.s / o.hz, Math.round(p.far)]) })}`);
+say(`DATA ${JSON.stringify({ id: o.name, at: o.at, pace: o.pace, up: o.up, pitch: o.pitch, turn: o.turn, further: o.further, secs: o.secs, name, share: +share.toFixed(3), count: pops.length, large: pops.filter((p) => p.n >= 25).length, pops: pops.slice(0, 20).map((p) => [+(poses[p.f].day / 1000).toFixed(3), +poses[p.f].t.toFixed(2), p.n, Math.round(p.by), p.s / o.hz, Math.round(p.far)]) })}`);
 return log.join("\n");

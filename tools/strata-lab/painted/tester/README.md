@@ -9,7 +9,8 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 
 | | |
 | --- | --- |
-| `live.mjs` | **first of all:** the page as the owner has it, in its own loop, only watched: what comes, goes or changes at once, as strips of frames to look at. Real time on the render desk; `--slow` here. With `["high",60,-0.35]` before the walk: from high up, only what lies on the ground |
+| `truth.js` | **the general test:** every frame as the page draws it held against the same as it ought to be, points of the world followed by depth; `gate.mjs` draws stretches at random and gives a version its figure, `fan.sh` does that on GitHub's machines |
+| `live.mjs` | the page as the owner has it, in its own loop, only watched: what comes, goes or changes at once, as strips of frames to look at. Real time on the render desk; `--slow` here. With `["high",60,-0.35]` before the walk: from high up, only what lies on the ground |
 | `governor.js` | standing still, only the page's steps in how far off trees change their versions: do they show? |
 | `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`) |
 | `herds.js` | each herd round a place from several distances: how much is seen of its bodies and of its reflections, and a picture (`"wet":true`: only those that stand in water; `"far":[0]`: from the way; `"lie":true`: how the land lies between) |
@@ -32,3 +33,23 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 - `go` puts the walker where a jump does: at 10.6 km some 175 m from where an unbroken walk passes.
 - The desk's tab is often out of view, and the page's own loop rests then: `live.mjs` twice came back with few pictures or none. It now goes on, and says how many frames were out of view.
 - From high up, `live.mjs` first took all it saw for flat ground: a rock wall sliding past counted as 18% of the ground changing, and ground coming out from behind a crown as 9%. Both were reported as pops from small pictures, and withdrawn. It now follows points of the land itself, lays the picture before over the one after, and plants a shadow of its own to show that it would see one. Look at both pictures in full size before a word is said.
+
+## What differs between how `truth.js` looks and how the owner does
+
+Struck off only when the test really runs that way; what is not struck off it can miss.
+
+| The owner | The test | |
+|---|---|---|
+| comes to a place by the day's bar and sets off with things still being made | `seek`, off after `stand` seconds, nothing waited for; `&sketch&patient` (with `whole` it waits, and was blind to all that comes late) | done, on the desk |
+| 30 frames a second by the clock, workers beside it | steps of 1/30 s; `real` waits for the clock. In software the workers are far too quick for it: what comes late does not show there | on the desk only |
+| the page's own loop, no `?hold` | `?hold`, stepped. The loop's own choices (smaller picture when slow, detail by the card's clock: `governor`) do not run | **open** (`live.mjs` watches that loop, but cannot measure as well) |
+| the detail their card gets, moving from 2.4 down to 1 | one fixed at random: 1, 1.6 or 2.4 | open while it moves |
+| 2367x1208 | that size when asked; the random stretches are smaller, and small things are missed there | in part |
+| the painted picture | the picture the brushes start from: a stroke that jumps by itself is not seen | open |
+| wind, clouds and water move | all of one moment | open |
+| animals, people, birds, rain, snow, fireflies, falling leaves | off | open (`herds.js`, `arriving.js`, `sweep.js` look at some) |
+| light by the hour, and Dawn, Noon, Storm, Dusk | by the hour only | open |
+| turns and drags the view, goes up with E, pauses, goes on | a steady turn, one height, set off once | in part |
+| a day of 38 km, unbroken for minutes, tab in the background and back | stretches of some seconds after a jump | open |
+| a phone | not at all | open |
+| sees to the horizon | judged to 240 m | open beyond |
