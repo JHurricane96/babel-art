@@ -72,5 +72,16 @@ tell("another program works for three minutes", look(slowly(by(5, 26), 100, 280,
   if (!ok) bad++;
   console.log(`${ok ? "ok  " : "BAD "} opened eight times on a chip near the edge: ${line.join(", ")}`);
 }
+if (!old) {
+  // a chip that is slow until it has been busy for a while: what is it taken to need, and how long does that take?
+  for (const [what, cost, awake, slower, most, wait] of [["awake after 0.4 s, and 2.2 times as slow till then", 12.8, 400, 2.2, 13, 0.75], ["awake after 0.9 s", 12.8, 900, 2.2, 13, 1.4], ["awake at once, and quick", 6, 0, 1, 6.1, 0.05], ["a phone: 100 ms, whatever it does", 100, 0, 1, 101, 1.7]]) {
+    let t = 0;
+    const z = new Sizer(EVERY, undefined, 0.85, () => 1e12),
+      got = z.wake(() => { let sum = 0; for (let k = 0; k < 5; k++) { const c = cost * (t < awake ? slower : 1); (t += c), (sum += c); } return sum / 5; }, () => t),
+      ok = got <= most && t / 1000 <= wait;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "BAD "} ${what}: taken for ${got.toFixed(1)} ms a frame (${cost} in truth), after ${(t / 1000).toFixed(2)} s`);
+  }
+}
 console.log(bad ? `BAD  ${bad}` : "ok   it finds one size and keeps it");
 process.exit(bad ? 1 : 0);

@@ -16,7 +16,7 @@ export const TALL = [90, 500, 6400],
   LEAVES = [70, 340, 1900];
 
 /** Leaf tones from deep shade to full light, round the colour the kind has in the world. */
-const leaves = (c: string, top = "#a9a765"): string[] => {
+export const leaves = (c: string, top = "#a9a765"): string[] => {
   const own = hex(c),
     out = [mix(tone(own, 0.42), hex("#17231f"), 0.3), tone(own, 0.72), own, mix(tone(own, 1.22), hex(top), 0.4)];
   return out.map((v) => "#" + v.map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join(""));
@@ -44,6 +44,7 @@ export interface Twiggy {
   /** The shape its lobes make: 0 a flat top, 1 a cone. How low the lowest are. */
   fall: number;
   low?: number;
+  /** (0: no wood of it shows, as in the middle of a thicket.) */
   girth?: number;
   /** Bare dead stems that stand out of it. */
   dead?: number;
@@ -215,7 +216,7 @@ export const twigs =
 
     // its wood
     const bare = T.dead ?? 0,
-      shown = detail === 2 ? limbs : limbs.filter((w, i) => (T.stems || (bare && detail) ? w.level < 2 : i === 0 || (bare && w.level < 2 && i % 3 === 1))).slice(0, detail ? (asked ? 99 : 7) : 2 + (T.stems ? (bare ? 1 : 0) : Math.min(6, bare)));
+      shown = T.girth === 0 ? [] : detail === 2 ? limbs : limbs.filter((w, i) => (T.stems || (bare && detail) ? w.level < 2 : i === 0 || (bare && w.level < 2 && i % 3 === 1))).slice(0, detail ? (asked ? 99 : 7) : 2 + (T.stems ? (bare ? 1 : 0) : Math.min(6, bare)));
     for (const w of shown) {
       const [sides, segs] = detail === 2 ? [w.level < 2 ? 5 : 3, w.level < 2 ? 5 : 3] : detail ? [3, 2] : [3, 1],
         l: Limb = { p: [], r: [], w: [] };
@@ -459,7 +460,25 @@ const TWIGS: Record<string, Twiggy> = {
   holly: { h: [2, 5], stems: 2, lobes: 15, spread: 0.3, size: 0.16, high: 1.1, fall: 1, low: 0.12, girth: 0.02, leaf: 0.34, wide: 0.55, off: 0.8, leaves: leaves("#2f4a2b", "#7d9468"), bark: ["#4c4a40", "#6c695a"], bloom: { form: "dots", c: ["#8e2018", "#b5372a"], on: 0.2 } },
   hawthorn: { h: [2, 4.5], mid: 1.14, stems: 3, lobes: 15, spread: 0.5, size: 0.17, fall: 0.62, low: 0.26, girth: 0.02, core: 0.6, leaf: 0.32, wide: 0.6, off: 0.75, leaves: leaves("#4b662f"), bloom: { form: "dots", c: ["#7a2418", "#a03a28"], on: 0.22 } },
   alder: { h: [2, 4], far: [1.05, 0.03], mid: 1.04, stems: 6, lobes: 12, spread: 0.56, size: 0.165, fall: 0.42, low: 0.34, brush: 0.2, core: 0.52, leaf: 0.38, wide: 0.58, leaves: leaves("#3f5c2e"), bark: ["#3b3732", "#57524a", "#6b655a"] },
-  thornbush: { h: [1.5, 3.5], far: [1, -0.12], mid: 1.25, stems: 5, lobes: 13, spread: 0.72, size: 0.2, high: 0.52, fall: 0.22, low: 0.45, dead: 1, girth: 0.016, leaf: 0.28, wide: 0.5, off: 0.8, leaves: leaves("#6d7c52", "#b0a870"), bark: ["#4a3c2e", "#6f5c46", "#8a765a"] },
+  // (a bush, not a small acacia: leaves down to the grass, or in long grass its crown floats; six outlines, since it stands in dozens)
+  thornbush: {
+    h: [1.5, 3.5], most: [150, 560, 5600], lobes: 9, spread: 0.92, size: 0.46, fall: 0.62, brush: 0.12, bare: 0.12, dead: 3, girth: 0.02, core: 0.72, mid: 1.05, leaf: 0.2, wide: 0.5, off: 0.8,
+    leaves: leaves("#66714a", "#b3a866"), bark: ["#4b4036", "#7d6f5f", "#aa9d89"],
+    six: [
+      // a broad dome with shoulders
+      {},
+      // old, one side dead: silver thorns against the sky
+      { mid: 1.5, lobes: 6, spread: 0.8, size: 0.44, fall: 0.7, half: 1, dead: 14, leaves: leaves("#7d8064", "#bdb487") },
+      // a tall clump of straight wands, drawn together
+      { lobes: 5, spread: 0.56, size: 0.36, fall: 0.5, brush: 0.9, per: 11, bare: 0.2, dead: 4, core: 0.6, leaf: 0.2, wide: 0.42, off: 0.5, leaves: leaves("#747f48", "#c0b566") },
+      // in flower, two heads of unlike height
+      { lobes: 7, spread: 0.86, size: 0.5, fall: 0.95, dead: 1, leaves: leaves("#5c6a45", "#a8a060"), bloom: { form: "head", c: ["#a9842c", "#d8b850"], on: 0.24 } },
+      // laid over by the wind
+      { lobes: 9, spread: 0.95, size: 0.42, fall: 0.8, blown: 1.35, dead: 5, leaves: leaves("#77704a", "#b9a162") },
+      // a thicket: low, wide, uneven
+      { mid: 1.4, lobes: 14, spread: 1.5, size: 0.42, fall: 0.3, dead: 6, leaves: leaves("#56643f", "#9d9a5c") },
+    ],
+  },
   mastic: { h: [1, 2.5], far: [1, 0], stems: 4, lobes: 14, spread: 0.6, size: 0.23, fall: 0.85, low: 0.14, girth: 0.016, leaf: 0.27, wide: 0.5, leaves: leaves("#465a30", "#8f9a56"), bloom: { form: "dots", c: ["#6e2a1e", "#96402c"], on: 0.14 } },
   oleander: { h: [1.5, 3.5], far: [1.1, 0.01], mid: 1.18, stems: 8, lobes: 12, spread: 0.52, size: 0.19, high: 1.15, fall: 0.5, low: 0.26, girth: 0.01, brush: 0.4, leaf: 0.5, wide: 0.24, off: 0.45, leaves: leaves("#54694a", "#a3aa7a"), bloom: { form: "head", c: ["#b0526a", "#d298a0"], on: 0.28 } },
   "mountain-pine": { h: [1, 2.5], mid: 1.02, far: [0.9, -0.08], stems: 6, lobes: 13, spread: 0.85, size: 0.2, high: 1.1, fall: 0.75, low: 0.2, girth: 0.022, brush: 0.65, leaf: 0.4, wide: 0.16, off: 0.45, per: 10, leaves: ["#14241d", "#2a4632", "#435f45", "#74855a"], bark: ["#3d3129", "#5c4a3d", "#75604e"] },
@@ -484,7 +503,7 @@ const TWIGS: Record<string, Twiggy> = {
 };
 
 /** The most triangles a shrub may have, far, middle and near. */
-export const shrubBudget = (name: string) => LEAFY[name]?.[1] ?? (TWIGS[name]?.stems ? TALL : LOW);
+export const shrubBudget = (name: string) => LEAFY[name]?.[1] ?? TWIGS[name]?.most ?? (TWIGS[name]?.stems ? TALL : LOW);
 /** `SHRUBS.hazel(seed, { detail, h, season })`. */
 export const SHRUBS: Record<string, Model> = {
   ...Object.fromEntries(Object.entries(TWIGS).map(([name, t]) => [name, twigs(t)])),

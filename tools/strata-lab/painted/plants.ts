@@ -11,7 +11,7 @@ import { type Box, Pass, lit } from "./air";
 import { Cards, type Pictures, type Slot } from "./cards";
 import { HEADED, LAND, READ, SPARE, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
-import { wideOf } from "./lands";
+import { roomOf, wideOf } from "./lands";
 import { GUSTS, NEARBY } from "./gusts";
 import { AUTUMN, isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
@@ -709,9 +709,13 @@ export class Wood {
   /** How high (above the sea) the tallest tree within `r` m of a place in the world stands; 0: none. */
   crowns = (x: number, z: number, r: number) => {
     let top = 0;
-    for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++)
-      for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++)
-        for (const q of this.tiles.get(i * 4096 + j) ?? []) if (Math.abs(this.T[q * 6] - x) < r && Math.abs(this.T[q * 6 + 2] - z) < r) top = Math.max(top, this.T[q * 6 + 1] + this.told[q * TOLD]);
+    const R = r + 4;
+    for (let i = Math.floor((x - R) / TILE); i <= Math.floor((x + R) / TILE); i++)
+      for (let j = Math.floor((z - R) / TILE); j <= Math.floor((z + R) / TILE); j++)
+        for (const q of this.tiles.get(i * 4096 + j) ?? []) {
+          const m = r + roomOf(this.T[q * 6 + 4]);
+          if (Math.abs(this.T[q * 6] - x) < m && Math.abs(this.T[q * 6 + 2] - z) < m) top = Math.max(top, this.T[q * 6 + 1] + this.told[q * TOLD]);
+        }
     return top;
   };
   /** The choosing under way. */
@@ -911,22 +915,65 @@ export class Grass {
   }
   /** Where the grass is short: x, z in the world, how far round (m), by how much. */
   mow(l: [number, number, number, number][]) {
-    (this.place.m.uniforms.mown.value as THREE.Vector4[]).forEach((v, i) => (l[i] ? v.set(...l[i]) : v.set(0, 0, 1, 0)));
+    const key = (q: ArrayLike<number>) => `${q[0]} ${q[1]} ${q[2]}`,
+      now = new Set(l.map(key));
+    for (const m of this.short) if (!now.has(key(m.at))) m.to = 0;
+    for (const q of l.slice(0, MOWN)) {
+      const m = this.short.find((m) => key(m.at) === key(q));
+      if (m) m.to = q[3];
+      else this.short.push({ at: [q[0], q[1], q[2]], is: this.slow ? 0 : q[3], to: q[3] });
+    }
     this.again();
+  }
+  /** Where it is kept short: how much, and how much it is to be. */
+  private short: { at: [number, number, number]; is: number; to: number }[] = [];
+  /** Let it grow, or be kept shorter, a little. True while it does. */
+  private grows() {
+    const now = performance.now(),
+      dt = this.slow ? Math.min(0.1, (now - this.then) / 1000) : 1e9;
+    this.then = now;
+    let busy = this.leeIn < 1;
+    this.leeIn = Math.min(1, this.leeIn + dt / 2.5);
+    for (const m of this.short) if (m.is !== m.to) (busy = true), (m.is += Math.max(-dt / 4, Math.min(dt / 4, m.to - m.is)));
+    this.short = this.short.filter((m) => m.is > 0 || m.to > 0);
+    (this.place.m.uniforms.mown.value as THREE.Vector4[]).forEach((v, i) => (this.short[i] ? v.set(...this.short[i].at, this.short[i].is) : v.set(0, 0, 1, 0)));
+    this.place.m.uniforms.leeIn.value = this.leeIn;
+    return busy;
   }
   /** What stands low round a place of the world, and how tall it is (Wood.standing). */
   about?: (x: number, z: number, r: number, f: (x: number, z: number, h: number, wide: number) => void) => void;
   /** How tall the grass may be at each metre round us (0 to 254 cm; 255: as it likes): short about stones and bushes. As it grows up near us it covered all that was lower, which had
    * stood in plain view from further off (the owner, 2026-12-23: "sometimes disappearing when I get close"). */
-  private lee = Object.assign(new THREE.DataTexture(new Uint8Array(LEE * LEE).fill(255), LEE, LEE, THREE.RedFormat, THREE.UnsignedByteType), { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
+  private lee = Object.assign(new THREE.DataTexture(new Uint8Array(LEE * LEE * 2).fill(255), LEE, LEE, THREE.RGFormat, THREE.UnsignedByteType), { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
+  /** (Beside it, in the second channel, how tall it might be before: it grows into the one from the other, over some seconds. At once, a whole patch changed its height every 20 m, or when a house was built.) */
   private leeAt = { x: 1e9, z: 1e9 };
+  private leeOf = { x0: 1e9, z0: 1e9 };
+  private leeIn = 1;
+  /** Take time over it. (A check that stands still wants it done.) */
+  slow = false;
+  private then = 0;
+  /** What stands low has changed: ask anew how tall the grass may be. */
+  fresh() {
+    this.leeAt.x = 1e9;
+  }
   /** `cam`: from the origin; `ox`, `oz`: the origin in the world. */
   private lees(cam: { x: number; z: number }, ox: number, oz: number) {
     const x0 = Math.round(cam.x + ox) - LEE / 2,
       z0 = Math.round(cam.z + oz) - LEE / 2,
-      d = this.lee.image.data as Uint8Array;
+      D = this.lee.image.data as Uint8Array,
+      d = new Uint8Array(LEE * LEE).fill(255),
+      // (as it is just now, moved to where the new one lies; beyond that nothing was asked of the grass)
+      was = new Uint8Array(LEE * LEE).fill(255),
+      [mx, mz] = [x0 - this.leeOf.x0, z0 - this.leeOf.z0];
+    if (Math.abs(mx) < LEE && Math.abs(mz) < LEE)
+      for (let j = Math.max(0, -mz); j < Math.min(LEE, LEE - mz); j++)
+        for (let i = Math.max(0, -mx); i < Math.min(LEE, LEE - mx); i++) {
+          const k = ((j + mz) * LEE + i + mx) * 2;
+          was[j * LEE + i] = D[k + 1] + (D[k] - D[k + 1]) * this.leeIn;
+        }
+    const known = this.leeOf.x0 < 1e8 && Math.abs(mx) < LEE && Math.abs(mz) < LEE;
+    this.leeOf = { x0, z0 };
     this.leeAt = { x: cam.x + ox, z: cam.z + oz };
-    d.fill(255);
     this.about?.(cam.x + ox, cam.z + oz, LEE / 2 - 4, (x, z, h, wide) => {
       // (lower than half of it at its foot, and up again over some metres: we look down on it at a slant)
       const foot = 34 * h,
@@ -940,13 +987,15 @@ export class Grass {
           if (v < d[k]) d[k] = v;
         }
     });
+    for (let k = 0; k < d.length; k++) (D[k * 2] = d[k]), (D[k * 2 + 1] = known ? was[k] : d[k]);
+    this.leeIn = known && this.slow ? 0 : 1;
     this.lee.needsUpdate = true;
     (this.place.m.uniforms.leeAt.value as THREE.Vector3).set(x0, z0, 1 / LEE);
   }
   /** `share`: how many of the tufts to grow (1 all). (A phone has as many as a wall, that bend in as many pieces: in two pieces they missed the pale heads, and a meadow was darker.) */
   constructor(share = 1) {
     this.place = new Pass(
-      `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; uniform highp sampler2D lee; uniform vec3 leeAt; uniform vec4 mown[${MOWN}]; ${READ} ${VN3} ${groundShader.code}
+      `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; uniform highp sampler2D lee; uniform vec3 leeAt; uniform float leeIn; uniform vec4 mown[${MOWN}]; ${READ} ${VN3} ${groundShader.code}
       layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
       float rnd(vec2 c, float s) { c = mod(c, 1021.0); return fract(sin(dot(c, vec2(127.1, 311.7)) + s * 74.7) * 43758.5453); }
       void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per); vec3 t3 = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rgb; int k = id - tile * int(per) + int(t3.z) * int(per); vec2 t = t3.xy, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
@@ -958,9 +1007,9 @@ export class Grass {
         // (kept short: grazed, hoed, trodden)
         for (int i = 0; i < ${MOWN}; i++) if (mown[i].w > 0.0) tall *= 1.0 - mown[i].w * (1.0 - smoothstep(0.72, 1.0, distance(wp, mown[i].xy) / mown[i].z + 0.14 * (rnd(c, 7.0) - 0.5)));
         // (lower than what stands in it: a blade grows to some 1.35 of this)
-        { vec2 q = (wp - leeAt.xy) * leeAt.z; if (all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) { float may = texture(lee, q).r * 2.55; if (may < 2.5) tall = min(tall, may / 1.35 * (0.85 + 0.3 * rnd(c, 8.0))); } }
+        { vec2 q = (wp - leeAt.xy) * leeAt.z; if (all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) { vec2 may = texture(lee, q).rg * 2.55, low = min(vec2(tall), mix(vec2(tall), may / 1.35 * (0.85 + 0.3 * rnd(c, 8.0)), step(may, vec2(2.5)))); tall = mix(low.y, low.x, leeIn); } }
         o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, heads, floor(1000.0 * (float(k) + 0.5) / (per * float(${SHARES}))) + min(0.9999, rnd(c, 4.0))); o2 = vec4(d, 1.0); }`,
-      { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 }, mown: { value: Array.from({ length: MOWN }, () => new THREE.Vector4()) }, lee: { value: null }, leeAt: { value: new THREE.Vector3(0, 0, 1) } },
+      { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 }, mown: { value: Array.from({ length: MOWN }, () => new THREE.Vector4()) }, lee: { value: null }, leeAt: { value: new THREE.Vector3(0, 0, 1) }, leeIn: { value: 1 } },
       { glslVersion: THREE.GLSL3 },
     );
     this.rings = RINGS.map((r0, i) => {
@@ -1006,6 +1055,7 @@ export class Grass {
     const w = LAND.world.value;
     this.place.m.uniforms.lee.value = this.lee;
     if (Math.hypot(cam.x + w.x - this.leeAt.x, cam.z + w.y - this.leeAt.z) > 20) this.lees(cam, w.x, w.y);
+    if (this.grows()) for (const R of this.rings) R.last = "";
     if (!this.held) this.at.value.copy(EYE.value);
     for (const R of this.rings) {
       const { size, per } = R.o,
