@@ -1,1 +1,21 @@
-{ "scene": "mist", "commit": "0dc7359d20ebefe4cc9699f6774fed7ac06dd5eb", "parts": 20, "frames": 600, "lead": 0.4 }
+{
+ "at": "2026-12-24 00:18:20",
+ "parts": 2,
+ "frames": 6,
+ "fps": 30,
+ "commit": "075e3f4e4d154136f95416b8dfaa2fdee8ba0368",
+ "run": [
+  "tools/strata-lab/concept/stage/film.mjs",
+  "tools/strata-lab/concept/stage/scenes/mist.ts",
+  "{out}",
+  "--look=paint",
+  "--w=1920",
+  "--h=1080",
+  "--fps=30",
+  "--from={from}",
+  "--secs={secs}",
+  "--jobs=1",
+  "--lead=0.4",
+  "--crf=6"
+ ]
+}
