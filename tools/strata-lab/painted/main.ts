@@ -452,13 +452,9 @@ function shape(w: Wood, want: Map<number, number>, most = Infinity) {
   );
 }
 /** Before the first picture of a place the land need only be sketched (../vista/grids.ts, `buildBand`) where we do not look, and are not near: it is laid in full behind the picture
- * (`complete`). Which parts of a band those are. What stands between us and the sun throws its shadow before us, further the lower that is: there it is laid in full, too. (`sun`: where it
- * will stand, in degrees.) */
-const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: Spot, sun: { az: number; el: number }) => (r0: number) => {
-  const long = Math.min([2300, 16000, 27000][gi], [60, 400, 900][gi] / Math.tan(Math.max(2, sun.el) * deg) + [200, 1500, 0][gi]),
-    wide = [260, 1600, 4000][gi],
-    [sx, sz] = [Math.sin(sun.az * deg), Math.cos(sun.az * deg)],
-    near = [300, 2600, 0][gi],
+ * (`complete`). Which parts of a band those are. (Hills out of sight throw shadows into it: a sketch of them will do, with the lowest sun, too.) */
+const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: Spot) => (r0: number) => {
+  const near = [300, 2600, 0][gi],
     side = [130, 700, 5000][gi],
     tan = Math.tan(Math.min(1.45, half() + 0.12)),
     [fx, fz] = [Math.sin(p.az), Math.cos(p.az)],
@@ -468,11 +464,6 @@ const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: Spot, sun: { az: number; el: numb
   return Uint8Array.from({ length: s.n / PART }, (_, k) => {
     const x = s.x0 + k * W - p.x;
     if (Math.hypot(Math.max(x, 0, -x - W), Math.max(z, 0, -z - H)) <= near) return 0;
-    // (toward the sun: does it come within so far of the line to there?)
-    const cx = x + W / 2,
-      cz = z + H / 2,
-      on = Math.min(long, Math.max(0, cx * sx + cz * sz));
-    if (long && Math.hypot(cx - on * sx, cz - on * sz) < wide + 0.6 * Math.hypot(W, H) * 0.7) return 0;
     let behind = 0,
       left = 0,
       right = 0;
@@ -823,7 +814,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
         // (what shapes it takes is known band by band: they need not wait for the last)
         if (b.trees && quick) firsts.push(shape(wood, wood.wanted(b.trees, view, half(), 0), 0), shape(low, low.wanted(b.low, view, half(), 0), 0));
         grids.fill(gi, r0, r1, b);
-      }, quick ? unseen(gi, s, p, sun) : undefined).then(() => my === trip && (grids.swap(gi, s), (lies[gi] = quick ? "sketched" : "whole")));
+      }, quick ? unseen(gi, s, p) : undefined).then(() => my === trip && (grids.swap(gi, s), (lies[gi] = quick ? "sketched" : "whole")));
     },
     farToo = lies[2] !== "whole",
     // (as `dress` will have it)
@@ -867,7 +858,10 @@ async function travel(p: Spot, i: number): Promise<boolean> {
       ready(add());
       trek.card += performance.now() - t;
     };
-  const [cast] = (await Promise.all([herds.forBiomes([p.biome]), ...(quick ? firsts : [grow(wood, T, make), grow(low, U, make)])]))[0] as [string];
+  // (who lives here is not waited for, but the first time, when something must be there to have its programs tried: they come when they are ready)
+  const beasts = herds.forBiomes([p.biome]);
+  await Promise.all(quick ? firsts : [grow(wood, T, make), grow(low, U, make)]);
+  const cast = !warmed || !quick ? (await beasts)[0] : void beasts.catch(fail);
   if (my !== trip) return false;
   mark("shapes");
   stage("shapes");
@@ -908,7 +902,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     if (my !== trip) return false;
     // (from here on nothing is waited for, and nobody can come between)
     warmed = true;
-    herds.warm(cast);
+    herds.warm(cast!);
     ready(works.warm(true));
     motes.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
