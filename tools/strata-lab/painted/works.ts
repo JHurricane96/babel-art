@@ -43,6 +43,8 @@ function drawn(b: Built, u: Record<string, THREE.IUniform>, turns = false) {
   mesh.userData.casts = true;
   return mesh;
 }
+/** How far ahead on the road what is built is made (m): so far off that nobody sees it come in. A floating rock is some twenty metres tall, eleven points of a picture 1080 high at 2.4 km. */
+const AHEAD = 2400;
 /** From how far off the finer version is drawn (m). */
 const FINE = 330;
 interface Work {
@@ -89,7 +91,7 @@ export class Works {
     return this.on && (this.making > 0 || this.due(w.mark(w.along)).length > 0 || (!!this.wet && w.long > 60 && this.looked < Math.min(w.long - 50, w.along + 600)));
   }
   /** What stands round about somebody so far along the road; and what of it does not yet, nor is on its way. */
-  private near = (mark: number) => this.plots.filter((q) => q.s > mark - 700 && q.s < mark + 1700);
+  private near = (mark: number) => this.plots.filter((q) => q.s > mark - 700 && q.s < mark + AHEAD);
   private due = (mark: number) => this.near(mark).filter((q) => !this.coming.has(q.s) && !this.all.some((w) => w.plot === q.s));
   private coming = new Set<number>();
   /** Somebody will be there soon, or may be (`perhaps`): have it made. */
