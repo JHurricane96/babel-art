@@ -1937,6 +1937,7 @@ const WEATHERS = ["day", "dawn", "noon", "storm", "dusk"],
         openedAgo: Math.round((performance.now() - t0) / 100) / 10, jumps: goings.length, jumpAgo: Math.round((performance.now() - jumpedAt) / 100) / 10, frameEvery: Math.round(mean * 10) / 10, kept: { ...sizer.held },
       };
     },
+    say: (t) => void ($("speed").textContent = t),
     still: (on) => {
       const was1 = frozen;
       freeze(on);

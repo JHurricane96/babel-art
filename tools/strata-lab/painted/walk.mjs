@@ -73,8 +73,9 @@ let from = HERE, REC;
 if (what.includes("replay")) {
   const D = resolve(opt("record", "."));
   REC = JSON.parse(readFileSync(existsSync(join(D, "record.json")) ? join(D, "record.json") : D, "utf8"));
+  if (!REC.columns) REC.columns = readFileSync(join(D, `${REC.columnsIn}.json`), "utf8");
   for (const k of ["columns", "notes", "pics", "airs"]) if (typeof REC[k] === "string") REC[k] = JSON.parse(REC[k]);
-  REC.col = Object.fromEntries(REC.names.map((n, i) => [n, REC.columns[i]]));
+  REC.col = Object.fromEntries(REC.names.map((n, i) => [n, Array.isArray(REC.columns[i]) ? REC.columns[i] : Array(REC.frames).fill(REC.columns[i])]));
   REC.files = REC.sheets.map((id) => { const f = id && [`${id}.jpg`, `${id}.jpeg`, id].map((n) => join(D, n)).find((n) => existsSync(n)); return f ? `data:image/jpeg;base64,${readFileSync(f).toString("base64")}` : null; });
   const c = REC.col, was = new URLSearchParams(REC.once.options), full = args.includes("--full"), keep = ["storm", "smear", "clear", "new", "laid", "over"].filter((k) => was.has(k)).map((k) => `&${k}=${was.get(k)}`).join("");
   const tan = Math.tan((c.fov[0] * Math.PI) / 360), fine = Math.max(0.27, Math.min(1, Math.min(c.h[0], 1080) / (2 * tan) / 1303.7));
@@ -107,7 +108,7 @@ try {
   if (day) await page.addInitScript((d) => void (window.paintedDay = d), day);
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("mended") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("mended") || what.includes("record") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -1273,13 +1274,14 @@ try {
   }
   if (what.includes("record")) {
     // (a recording as the page makes it, for a check of `replay`: --at=27.7 --s=5 --pace=6 --out=DIR; --turn=0.5: turning meanwhile, radians a second)
-    const r = await page.evaluate(async ([km, s, pace, turn]) => {
+    const r = await page.evaluate(async ([km, s, pace, turn, jump]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 3));
       await P.stand(km * 1000);
       for (let k = 0; (P.completing() || P.busy()) && k < 9000; k++) P.step(0), await rest();
       P.walk(true, pace);
       let seen = P.notes.length;
-      for (let k = 0; k < s * 30; k++) { P.step(1 / 30); if (turn) P.look(turn / 30); /* (a picture is kept of every third) */ P.quiet(k % 3 === 1); P.draw(1 / 30); P.recorder.frame(1000 + (k * 1000) / 30, 1 / 30, P.notes.slice(seen)); seen = P.notes.length; await rest(); }
+      // (--jump=13.6: after a third of the time, there)
+      for (let k = 0; k < s * 30; k++) { if (jump && k === s * 10) await P.stand(jump * 1000), P.walk(true, pace); P.step(1 / 30); if (turn) P.look(turn / 30); /* (a picture is kept of every third) */ P.quiet(k % 3 === 1); P.draw(1 / 30); P.recorder.frame(1000 + (k * 1000) / 30, 1 / 30, P.notes.slice(seen)); seen = P.notes.length; await rest(); }
       P.quiet(false); P.walk(false);
       const store = {}, files = [];
       window.claude = { use: async (n) => ({ db: { doc: (k) => ({ get: async () => ({ exists: false }), set: async (d) => void (store[k] = d), update: async () => {} }) }, assets: { upload: async (b) => { const u = await new Promise((f) => { const r = new FileReader(); r.onload = () => f(r.result); r.readAsDataURL(b); }); files.push(u); return { id: `sheet${files.length}` }; } } })[n] ?? null };
@@ -1287,12 +1289,12 @@ try {
       [...document.querySelectorAll("#rec button")].find((b) => b.textContent === "Send").click();
       for (let k = 0; !Object.keys(store).length && k < 400; k++) await new Promise((f) => setTimeout(f, 50));
       return { doc: Object.values(store)[0], files, said: document.querySelector("#rec p").textContent };
-    }, [Number(opt("at", 27.7)), Number(opt("s", 5)), pace, Number(opt("turn", 0))]);
+    }, [Number(opt("at", 27.7)), Number(opt("s", 5)), pace, Number(opt("turn", 0)), Number(opt("jump", 0))]);
     const D = resolve(opt("out", "record"));
     mkdirSync(D, { recursive: true });
     writeFileSync(join(D, "record.json"), JSON.stringify(r.doc));
     r.files.forEach((f, i) => writeFileSync(join(D, `sheet${i + 1}.jpg`), Buffer.from(f.split(",")[1], "base64")));
-    tell(!!r.doc, `${JSON.parse(r.doc.pics).length} pictures and ${JSON.parse(r.doc.columns)[0].length} frames, ${(JSON.stringify(r.doc).length / 1024).toFixed(0)} KB of numbers, in ${D} (${r.said}) ${since()}`);
+    tell(!!r.doc, `${JSON.parse(r.doc.pics).length} pictures and ${r.doc.frames} frames, ${(JSON.stringify(r.doc).length / 1024).toFixed(0)} KB of numbers, in ${D} (${r.said}) ${since()}`);
   }
   if (what.includes("replay")) {
     // (the same frames once more: where it stood, looked and how long each frame was, as recorded; the land is laid, and all that is chosen and arrives, by the page itself. Theirs above, ours below)
@@ -1302,31 +1304,15 @@ try {
     // what is not where and when, and changed in steps
     for (const k of ["scale", "gauge", "further", "w", "h", "weather", "originX", "originZ", "fineX", "fineZ", "middleX", "middleZ", "completing", "laying", "lacks", "farShadowA", "farShadowB"]) c[k]?.forEach((v, i) => i && v !== c[k][i - 1] && console.log(`  ${ago(i)} s: ${k} ${c[k][i - 1]} -> ${v}`));
     const range = [m < 0 ? 0 : Math.max(0, c.t.findIndex((t) => t >= c.t[m] - Number(opt("before", 4)) * 1000)), m < 0 ? last : c.t.findLastIndex((t) => t <= c.t[m] + Number(opt("after", 1.5)) * 1000)],
-      r = await page.evaluate(async ([c, pics, files, sheet, spot, notes, [a, z], all, WEATHERS, airs]) => {
-        const P = painted, rest = () => new Promise((f) => setTimeout(f, 3)), view = document.getElementById("view"), row = (k) => Object.fromEntries(Object.keys(c).map((n) => [n, c[n][k]]));
-        // (whoever came to a place just then came to land that was still being laid: so do we)
-        const came = notes.filter((n) => n[1] === "came to a place").map((n) => c.frame.indexOf(n[0])).filter((k) => k >= 0 && k <= z).pop(), first = came !== undefined && came >= 0 ? came : a, s = row(first);
-        await P.go({ at: s.day, x: s.x, z: s.z, az: s.yaw, biome: P.parts.grids.kind(s.x, s.z), staged: false, score: 0 });
-        if (came === undefined) {
-          for (let k = 0; (P.completing() || P.busy()) && k < 20000; k++) P.step(0), await rest();
-          for (const [gi, x, z] of [[0, s.fineX, s.fineZ], [1, s.middleX, s.middleZ]]) { const [x0, z0, span] = P.laidAt()[gi]; if (x0 !== x || z0 !== z) { let on = true; P.lay(gi, x + span / 2 + 1, z + span / 2 + 1).then(() => (on = false)); while (on) P.step(0), await rest(); } }
-        }
-        P.walk(!!s.walking, s.pace);
-        P.be(s);
-        P.lit({ weather: WEATHERS[s.weather], time: s.time - s.dt, skyAz: s.skyAz, sunAz: s.sunAz, sunEl: s.sunEl, air: (airs ?? []).filter((q) => c.frame.indexOf(q[0]) <= first).pop()?.[1] });
-        for (let k = 0; k < 6; k++) P.draw(0);
-        const W = sheet.w, H = sheet.h, sheets = await Promise.all(files.map(async (f) => { if (!f) return null; const im = new Image(); im.src = f; await im.decode(); return im; })), cut = (cell) => { const n = sheet.across * sheet.down, t = document.createElement("canvas"), im = sheets[Math.floor(cell / n)], q = cell % n; (t.width = W), (t.height = H); im && t.getContext("2d").drawImage(im, (q % sheet.across) * W, Math.floor(q / sheet.across) * H, W, H, 0, 0, W, H); return t; };
-        const shown = new Map(pics.map(([cell, f]) => [c.frame.indexOf(f), cell])), out = [];
-        for (let k = first; k <= z; k++) {
-          const o = row(k);
-          if (k > first && o.walking !== c.walking[k - 1]) P.walk(!!o.walking, o.pace);
-          P.step(o.dt); P.be(o);
+      r = await page.evaluate(HELP).then(() => page.evaluate(async ([c, pics, files, sheet, spot, notes, [a, z], all, airs]) => {
+        const P = painted, view = document.getElementById("view"),
+          W = sheet.w, H = sheet.h, sheets = await Promise.all(files.map(async (f) => { if (!f) return null; const im = new Image(); im.src = f; await im.decode(); return im; })), cut = (cell) => { const n = sheet.across * sheet.down, t = document.createElement("canvas"), im = sheets[Math.floor(cell / n)], q = cell % n; (t.width = W), (t.height = H); im && t.getContext("2d").drawImage(im, (q % sheet.across) * W, Math.floor(q / sheet.across) * H, W, H, 0, 0, W, H); return t; },
+          shown = new Map(pics.map(([cell, f]) => [c.frame.indexOf(f), cell])), out = [];
+        await again(c, notes, airs, [a, z], (k, o) => {
           const pic = shown.has(k) && k >= a;
           P.quiet(!all && !pic && !shown.has(k + 1)); P.draw(o.dt);
           if (pic) { const t = document.createElement("canvas"); (t.width = W), (t.height = H); t.getContext("2d").drawImage(view, 0, 0, W, H); out.push({ k, theirs: cut(shown.get(k)), ours: t }); }
-          await rest();
-        }
-        P.quiet(false); P.be();
+        });
         // from one picture to the next: how much does each patch change, against what it does before and after? A pop stands out
         const X = 16, Y = Math.max(4, Math.round((X * H) / W)), data = (t) => t.getContext("2d").getImageData(0, 0, W, H).data, small = (d) => { const s = new Float32Array(X * Y * 3), bw = Math.floor(W / X), bh = Math.floor(H / Y); return { d, bw, bh, s }; };
         const steps = (key) => { const D = out.map((o) => small(data(o[key]))), n = D.length, by = Array.from({ length: X * Y }, () => new Float32Array(n)); for (let i = 1; i < n; i++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const { d: p, bw, bh } = D[i], q = D[i - 1].d; let s = 0; for (let v = 0; v < bh; v += 2) for (let u = 0; u < bw; u += 2) { const j = ((y * bh + v) * W + x * bw + u) * 4; s += Math.abs(p[j] - q[j]) + Math.abs(p[j + 1] - q[j + 1]) + Math.abs(p[j + 2] - q[j + 2]); } by[y * X + x][i] = s / ((bw * bh) / 4) / 3; }
@@ -1339,7 +1325,7 @@ try {
         (S.width = take.length * W), (S.height = rows * H);
         take.forEach((o, i) => [o.theirs, o.ours].forEach((t, r) => { g.drawImage(t, i * W, r * H); if (at) { const x = Math.max(0, Math.min(W - zw, at.u * W - zw / 2)), y = Math.max(0, Math.min(H - zh, at.v * H - zh / 2)); g.imageSmoothingEnabled = false; g.drawImage(t, x, y, zw, zh, i * W, (2 + r) * H, W, H); g.strokeStyle = "#e8b35e"; g.lineWidth = 2; g.strokeRect(i * W + x, r * H + y, zw, zh); } }));
         return { theirs, ours, apart, n: out.length, ks: out.map((o) => o.k), sheet: S.toDataURL("image/jpeg", 0.9), took: take.map((o) => o.k) };
-      }, [c, REC.pics, REC.files, REC.sheet, spot, REC.notes, range, args.includes("--all"), ["day", "dawn", "noon", "storm", "dusk"], REC.airs]);
+      }, [c, REC.pics, REC.files, REC.sheet, spot, REC.notes, range, args.includes("--all"), REC.airs]));
     for (const [who, o] of [["theirs", r.theirs], ["ours", r.ours]]) { console.log(`  what changes most at once in ${who} (patch, how much of 255 over what is usual there):`); for (const f of o.found) console.log(`    ${ago(f.k)} s at ${f.x.toFixed(2)}, ${f.y.toFixed(2)}: ${f.over.toFixed(1)} over ${f.usual.toFixed(1)}`); if (o.at.length) console.log(`    at the marked place, from picture to picture: ${o.at.map((v) => v.toFixed(1)).join(" ")}`); }
     const mean = r.apart.reduce((p, q) => p + q, 0) / r.apart.length, near = r.theirs.found[0] && r.ours.found.some((f) => Math.abs(f.i - r.theirs.found[0].i) < 3 && Math.hypot(f.x - r.theirs.found[0].x, f.y - r.theirs.found[0].y) < 0.15);
     console.log(`  ours against theirs: ${mean.toFixed(1)} of 255 apart in the mean, ${Math.max(...r.apart).toFixed(1)} at most; their largest change ${near ? "is in ours too" : "is NOT in ours"}`);

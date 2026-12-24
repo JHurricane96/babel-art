@@ -29,6 +29,7 @@ interface Host {
   once: () => Record<string, unknown>;
   /** Stop everything while the recording is looked at; and go on. True if it did stop now. */
   still: (on: boolean) => boolean;
+  say: (t: string) => void;
 }
 type Any = any;
 const use = async (name: string, ms = 9000): Promise<Any> => Promise.race([(window as Any).claude?.use?.(name) ?? null, new Promise((f) => setTimeout(() => f(null), ms))]).catch(() => null),
@@ -60,7 +61,8 @@ export class Recorder {
     const now = new Map<object, () => string>(this.host.things());
     for (const [o, say] of now) if (!this.there.has(o)) this.notes.push({ t, frame, what: `${this.rows.length < 2 ? "there" : "came"}: ${say()}`, ms: 0 }), this.there.set(o, say());
     for (const [o, was] of this.there) if (!now.has(o)) this.notes.push({ t, frame, what: `went: ${was} when it came`, ms: 0 }), this.there.delete(o);
-    if (!this.airs.length || t - this.airs[this.airs.length - 1].t > 1500) this.airs.push({ t, frame, air: this.host.air() });
+    // (and at once where we have just come to)
+    if (!this.airs.length || t - this.airs[this.airs.length - 1].t > 1500 || what.some((w) => w.what === "came to a place")) this.airs.push({ t, frame, air: this.host.air() });
     while (this.airs[0].t < t - KEPT - 1500) this.airs.shift();
     while (this.rows[0].t < t - KEPT) this.rows.shift();
     while (this.notes.length && this.notes[0].t < t - KEPT) this.notes.shift();
@@ -90,7 +92,8 @@ export class Recorder {
   }
   /** Show what was kept. */
   mark() {
-    if (this.open || this.pics.length < 2) return;
+    if (this.open) return;
+    if (this.pics.length < 2) return this.host.say("Nothing is kept yet: a moment, please");
     const stopped = this.host.still(true),
       once = this.host.once(),
       { pics, sheets, cw, ch } = this,
@@ -212,20 +215,29 @@ export class Recorder {
       short = (v: number) => (Number.isFinite(v) ? Math.round(v * 1e4) / 1e4 : 0),
       names = ["frame", "t", "dt", ...this.host.names];
     say("Sending the numbers…");
-    await db.doc(`records/${id}`).set({
-      at: new Date().toISOString(),
-      text,
-      spot: spot ?? null,
-      once,
-      names,
-      // (a column each, as text: some 400 frames of 40 numbers)
-      columns: JSON.stringify(names.map((_, c) => this.rows.map((r) => short(r.n[c])))),
-      notes: JSON.stringify(this.notes.map((q) => [q.frame, q.what, Math.round(q.ms)])),
-      airs: JSON.stringify(this.airs.map((a) => [a.frame, a.air])),
-      pics: JSON.stringify(this.pics.map((p) => [p.cell, p.frame])),
-      sheets: ids,
-      sheet: { w: this.cw, h: this.ch, across: ACROSS, down: DOWN },
-      lost,
+    // (a column each, as text: some 400 frames of 50 numbers; what never changed is told once)
+    const told = (l: number[]) => (l.every((v) => v === l[0]) ? l[0] : l),
+      columns = JSON.stringify(names.map((_, c) => told(this.rows.map((r) => short(r.n[c]))))),
+      record = {
+        at: new Date().toISOString(),
+        text,
+        spot: spot ?? null,
+        once,
+        names,
+        frames: this.rows.length,
+        columns,
+        notes: JSON.stringify(this.notes.map((q) => [q.frame, q.what, Math.round(q.ms)])),
+        airs: JSON.stringify(this.airs.map((a) => [a.frame, a.air])),
+        pics: JSON.stringify(this.pics.map((p) => [p.cell, p.frame])),
+        sheets: ids,
+        sheet: { w: this.cw, h: this.ch, across: ACROSS, down: DOWN },
+        lost,
+      };
+    // (too much for one document? Then the numbers go beside the pictures)
+    await db.doc(`records/${id}`).set(record).catch(async (e: Any) => {
+      if (!assets) throw e;
+      const f = await assets.upload(new Blob([columns], { type: "application/json" }), { type: "application/json" });
+      await db.doc(`records/${id}`).set({ ...record, columns: null, columnsIn: f.id });
     });
     say("Kept. Waking us…");
     const rang = await this.ring(db).catch((e) => (console.warn("the bell", e), false));
