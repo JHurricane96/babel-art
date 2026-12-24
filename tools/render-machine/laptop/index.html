@@ -67,10 +67,10 @@ footer{padding:16px 24px 28px;font-size:15px}
 const $ = (id) => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 // (told to Claude with the rest, so that it can see when a new version of this page has come to a computer)
-const APP = 4, LOG = 100000, blob = (id) => "/_blob/" + id;
+const APP = 5, LOG = 100000, blob = (id) => "/_blob/" + id;
 const came = new Map(); // (which job came first: what the senders write as their time is not to be relied on)
 let me = store.get("desk-me"); if (!me) store.set("desk-me", (me = "d" + Math.random().toString(36).slice(2, 12)));
-let db = null, assets = null, jobs = [], presets = [], ready = false, asking = false, slowly = 0, on = false, used = !!store.get("desk-used"), run = null, shown = null, trying = false, told = "";
+let db = null, assets = null, jobs = [], presets = [], ready = false, presetsKnown = false, room = null, asking = false, slowly = 0, on = false, used = !!store.get("desk-used"), run = null, shown = null, trying = false, told = "";
 
 // ---- Time. Out of view, a page's own timers go once a minute at last, and what the database has to tell comes as late; a worker's go on.
 const waits = new Map(); let clock = null, ticks = 0;
@@ -103,7 +103,7 @@ function state() {
   $("power").disabled = !ready; $("power").textContent = on ? "Pause" : run ? "Resume" : used ? "Resume" : "Use this computer"; $("power").classList.toggle("go", !on);
   const waiting = jobs.filter((j) => j.status === "waiting").length, else_ = jobs.find((j) => j.status === "running" && j.device?.id !== me);
   say(run ? (on ? `Drawing on ${cardName}` : "Paused: your graphics card is free. The job goes on from the same frame when you press Resume") : on ? (waiting ? "Starting the next job…" : `Ready for jobs, on ${cardName}`) : else_ ? "Another computer is drawing" : used ? `Paused${waiting ? `, ${waiting} waiting` : ""}` : waiting ? `${waiting} ${waiting === 1 ? "job is" : "jobs are"} waiting for a computer` : "No jobs waiting");
-  $("foot").textContent = (slow ? `This browser draws with: ${cardName}. That is not a fast card. On a laptop with two, set the browser to “High performance” in Windows (Settings, System, Display, Graphics) and start it again. ` : "") + (on ? "Keep the laptop plugged in and set not to sleep (this page cannot keep it awake), and leave this tab open. It draws in the background too, but speed tests count only while you can see it." : "");
+  $("foot").textContent = (room ? `Storage: ${room.usedMB} of ${room.ofMB} MB used${room.usedMB > 0.85 * room.ofMB ? ", nearly full: delete what is done and not needed" : ""}. ` : "") + (slow ? `This browser draws with: ${cardName}. That is not a fast card. On a laptop with two, set the browser to “High performance” in Windows (Settings, System, Display, Graphics) and start it again. ` : "") + (on ? "Keep the laptop plugged in and set not to sleep (this page cannot keep it awake), and leave this tab open. It draws in the background too, but speed tests count only while you can see it." : "");
 }
 const line = (j) => ({ waiting: j.by ? `sent by ${j.by}` : "waiting", running: run?.id === j.id && run.since ? "paused" : "being drawn", done: `${j.faults ? "found faults, " : ""}${mins(j.secs ?? 0)}${j.results?.length ? `, ${j.results.length} ${j.results.length === 1 ? "file" : "files"}` : ""}`, failed: "failed", stopped: "stopped" })[j.status] ?? j.status;
 function lists() {
@@ -151,15 +151,37 @@ async function read(r) { try { $("log").textContent = await (await fetch(blob(r.
 // ---- Jobs
 const ref = (id) => db.doc(`jobs/${id}`);
 const add = (from) => { const { title, code, minutes, timed } = from, id = `${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`; return ref(id).set({ title, code, minutes: minutes ?? 20, timed: !!timed, by: "you", at: new Date().toISOString(), status: "waiting" }).then(() => show(id)).catch((e) => say(`That job could not be added: ${e.message ?? e.code}`)); };
+/** Take jobs away with their files, but no file that another job or a button still uses. The files go first: a job whose files could not all go stays, to be tried again. */
 async function remove(list) {
-  const gone = new Set(list.map((j) => j.id)), kept = new Set([...jobs.filter((j) => !gone.has(j.id)), ...presets].flatMap((j) => [j.code, ...(j.results ?? []).map((r) => r.id)]));
+  if (!assets || !presetsKnown || !ready) return false;
+  const gone = new Set(list.map((j) => j.id)), filesOf = (j) => [j.code, ...(j.results ?? []).map((r) => r.id)].filter(Boolean);
+  let all = true;
   for (const j of list) {
-    try { await ref(j.id).delete(); } catch (e) { say(`Not removed: ${e.message ?? e.code}`); return; }
-    for (const id of [j.code, ...(j.results ?? []).map((r) => r.id)]) if (id && !kept.has(id) && assets) { kept.add(id); await assets.delete(id).catch(() => {}); }
+    // (asked for each anew: a job may have come meanwhile that uses the same)
+    const used = new Set([...jobs.filter((x) => !gone.has(x.id)), ...presets].flatMap(filesOf));
+    try {
+      for (const id of new Set(filesOf(j))) if (!used.has(id)) await assets.delete(id);
+      await ref(j.id).delete();
+      jobs = jobs.filter((x) => x.id !== j.id);
+    } catch (e) { all = false; say(`Not removed: ${e.message ?? e.code}`); if (e.code === "rate_limited" || e.code === "resource_exhausted") break; }
   }
-  if (gone.has(shown)) show(null);
+  if (gone.has(shown) && !jobs.some((j) => j.id === shown)) show(null);
+  await storage(); beat();
+  return all;
 }
-$("clear").onclick = () => sure($("clear"), "Press again to delete them all", () => remove(jobs.filter((j) => j.status !== "waiting" && j.status !== "running")));
+/** Jobs whose senders have marked them `clear: true` (they have what they wanted of them) go by themselves: some at a time, between jobs, and not the one that is being looked at. */
+let sweeping = false, rest = 0;
+async function sweep() {
+  if (sweeping || run || !on || !presetsKnown || !ready || performance.now() < rest) return;
+  const spent = jobs.filter((j) => j.clear === true && ["done", "failed", "stopped"].includes(j.status) && j.id !== shown).slice(0, 5);
+  if (!spent.length) return;
+  sweeping = true;
+  if (!(await remove(spent))) rest = performance.now() + 60000;
+  sweeping = false;
+}
+/** How much of the storage is used, for the page and, in desk/now, for Claude. */
+async function storage() { try { const { usage } = await assets.list(); room = { usedMB: Math.round(usage.bytes / 1e6), ofMB: Math.round(usage.maxBytes / 1e6) }; state(); } catch {} }
+$("clear").onclick = () => sure($("clear"), "Press again to delete them all", () => void remove(jobs.filter((j) => j.status !== "waiting" && j.status !== "running")));
 const line_up = () => { for (const j of jobs) if (j.status === "waiting" && !came.has(j.id)) came.set(j.id, Date.now()); };
 /** Ask for jobs that wait, rather than be told. */
 async function ask() {
@@ -217,7 +239,7 @@ async function keep(r, name, b) {
   const type = TYPES.test(b.type) ? b.type : "text/plain";
   for (let i = 0; ; i++)
     try { const a = await assets.upload(b, { type }); r.results.push({ name: String(name).slice(0, 120), id: a.id, bytes: a.sizeBytes, type }); if (run === r && shown === r.id) show(r.id); return; }
-    catch (e) { if (i < 3 && (e.code === "store_unavailable" || e.code === "rate_limited" || e.code === "upstream_error")) { await sleep(3000 * (i + 1)); continue; } r.log += `\n${name} could not be kept: ${e.message ?? e.code}\n`; r.lost = `${name} could not be kept`; return; }
+    catch (e) { if (i < 3 && (e.code === "store_unavailable" || e.code === "rate_limited" || e.code === "upstream_error")) { await sleep(3000 * (i + 1)); continue; } r.log += `\n${name} could not be kept: ${e.message ?? e.code}\n`; r.lost = e.code === "quota_or_state" ? `the storage is full: ${name} could not be kept` : `${name} could not be kept`; return; }
 }
 addEventListener("message", (e) => {
   const r = run, m = e.data;
@@ -236,12 +258,12 @@ async function end(status, error = "", faults = false) {
   for (let i = 0; i < 5; i++) try { await ref(r.id).update(said); break; } catch { await sleep(4000); }
   const j = jobs.find((x) => x.id === r.id); if (j) Object.assign(j, said);
   run = null; if (shown === r.id) show(r.id);
-  state(); beat(); later(ask, 300);
+  state(); later(ask, 300); await storage(); beat();
 }
 document.addEventListener("visibilitychange", () => { if (run && document.hidden) run.unseen = true; });
 
 // ---- On and off. `desk/now` tells Claude whether a computer is there: written when something changes, and every three minutes
-const beat = () => db.doc("desk/now").set({ app: APP, on, paused: used && !on, doing: run?.id ?? "", at: new Date().toISOString(), ...device() }).catch(() => {});
+const beat = () => db.doc("desk/now").set({ app: APP, on, paused: used && !on, doing: run?.id ?? "", ...room, at: new Date().toISOString(), ...device() }).catch(() => {});
 $("power").onclick = () => { on = !on; used = true; store.set("desk-used", "1"); store.set("desk-on", on ? "1" : ""); if (run) on ? resume() : pause(); state(); beat(); if (on) again(); next(); };
 /** Hold the running job between two frames. A speed test is put back in the line instead: it would measure the pause. */
 function pause() {
@@ -253,7 +275,7 @@ function resume() { const r = run; if (r.since) r.rest += performance.now() - r.
 /** Jobs this computer had begun when its page was closed or loaded anew: once more, but not for ever. */
 function again() { for (const j of jobs) if (j.status === "running" && j.device?.id === me && run?.id !== j.id) ref(j.id).update((j.tries ?? 1) < 5 ? { status: "waiting" } : { status: "failed", error: "the page was closed while it was being drawn" }).catch(() => {}); }
 every(180000, () => { if (on && db) beat(); });
-let turn = 0; every(5000, () => { if (slowly && ++turn % slowly) return; ask(); });
+let turn = 0; every(5000, async () => { if (slowly && ++turn % slowly) return; await ask(); sweep(); });
 
 (async () => {
   const wait = setTimeout(() => say("Still connecting. This page works when it is opened on claude.ai by its owner."), 10000);
@@ -261,6 +283,7 @@ let turn = 0; every(5000, () => { if (slowly && ++turn % slowly) return; ask(); 
   if (!db) { clearTimeout(wait); return say("The list of jobs cannot be reached here. Open this page on claude.ai, signed in as its owner."); }
   if (!assets) say("Only the owner of this page can draw with it.");
   db.collection("presets").onSnapshot((s) => {
+    if (!s.metadata.fromCache) presetsKnown = true;
     presets = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     $("now").hidden = !presets.length || !assets;
     $("presets").replaceChildren(...presets.map((p) => el("button", { onclick: () => add(p) }, p.title, p.note ? el("small", {}, p.note) : null)));
@@ -270,7 +293,7 @@ let turn = 0; every(5000, () => { if (slowly && ++turn % slowly) return; ask(); 
     if (!s.metadata.fromCache) { clearTimeout(wait); ready = !!assets; }
     jobs = s.docs.map((d) => ({ id: d.id, ...d.data(), status: d.data().status ?? "waiting" })).sort((a, b) => String(a.at ?? a.id).localeCompare(String(b.at ?? b.id)));
     line_up();
-    if (first && ready) { on = store.get("desk-on") === "1"; if (on) again(), beat(); }
+    if (first && ready) { on = store.get("desk-on") === "1"; if (on) again(); storage().then(() => on && beat()); }
     if (shown && !(run && run.id === shown)) show(shown); else lists();
     state(); next();
   }, (e) => { clearTimeout(wait); say(`The list of jobs stopped answering (${e.code}). Load the page again.`); });

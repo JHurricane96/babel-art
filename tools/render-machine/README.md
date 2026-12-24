@@ -95,8 +95,11 @@ Then, with the claude-artifacts tools:
    with `timed: true` if it measures speed.
 3. `db_get` that document now and then: `status` goes from waiting to running (`now` of `of`, `log`) to done, failed or stopped. `faults: true`: it ran, and what it checked is not right.
    `log` is what the script printed, `results` the files: `{ name, id, bytes, type }`. `unseen` or `paused`: the tab was out of view, or the job was held, for a while, so do not go by its times.
-4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`. One file may have 32 MB, all together 1 GB:
-   the owner clears what is done with a button on the page.
+4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`.
+5. **Clear up after yourself:** when you have what you need, `db_write` `merge` `{ clear: true }` into the job's document (with its `ifVersion`). The page then takes it away between jobs, with its code and its
+   results, but no file that another job or a button on the page still uses. One film is some 30 MB and all of us together have 1 GB: it was full on the first morning, and nobody could send anything.
+   `desk/now` says `usedMB` of `ofMB`. Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file uploaded for a job that was never
+   sent belongs to nobody: `delete_asset` it yourself.
 
 - **How soon:** the page asks for jobs every five seconds, out of view too, and takes them in the order in which they came to it. Write the real time in `at` (`date -u`): it is only shown and sorted by, but
   invented times confuse whoever looks. (Before version 4,
