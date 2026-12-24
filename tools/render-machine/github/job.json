@@ -1,21 +1,21 @@
 {
- "at": "2026-12-24 18:36:11",
- "parts": 20,
- "frames": 600,
+ "at": "2026-12-24 19:08:04",
+ "parts": 6,
+ "frames": 180,
  "fps": 30,
  "limit": 1200,
- "commit": "73ce74bad4fd98787b6da7ed5bb0cea70503beef",
+ "commit": "99517ec92b4e35b80cd0db3fe1e019c42f87dc5a",
  "run": [
   "../tools/strata-lab/painted/tester/gate.mjs",
   "run",
   "--draw=0",
   "--part={from}",
-  "--parts=20",
+  "--parts=6",
   "--each=1",
   "--days=20261224",
   "--root=.",
   "--limit=1080",
-  "--list=trial/rest.json",
+  "--list=trial/shore.json",
   "--out={out}"
  ]
 }
