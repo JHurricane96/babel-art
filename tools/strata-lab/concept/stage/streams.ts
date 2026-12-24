@@ -74,7 +74,7 @@ export function spray(o: { from: { at: V3; ring: number; up: number; out: number
         s = h1(seed + 0.9); age = u; float size = k.z * (0.4 + 0.8 * s) * (0.55 + 0.75 * min(u, 1.0)); a = smoothstep(0.0, 0.07, u) * step(u, 1.3) * smoothstep(-2.6, -1.4, p.y - at.y); w = p; vec4 c4 = viewMatrix * vec4(p, 1.0); vec2 e = normalize((viewMatrix * vec4(vel, 0.0)).xy + vec2(1e-4, 1e-3)), f = vec2(-e.y, e.x); c4.xy += (f * q.x * (1.0 - 0.02 * length(vel)) + e * q.y * (1.0 + 0.15 * length(vel))) * size; gl_Position = projectionMatrix * c4; }`,
     fragmentShader: `uniform vec3 white, shade, warm, sd; varying vec2 q; varying float a, s, age; varying vec3 w; ${VN3} void main(){ float d = length(q), n = vn3(vec3(q * vec2(2.6, 1.7) + s * 40.0, s * 9.0 + age * 0.8)), m = vn3(vec3(q * vec2(6.0, 2.6) + s * 23.0, age * 1.5)), u = clamp(age, 0.0, 1.0),
         // whole as it leaves; then torn, more and more, into strings and drops
-        al = smoothstep(1.0, 0.6, d + 0.8 * (n - 0.5)) * smoothstep(0.62 * u - 0.12, 0.62 * u + 0.08, 0.5 * n + 0.5 * m + 0.12) * a; if (al < 0.01) discard; float thru = pow(max(dot(normalize(w - cameraPosition), sd), 0.0), 3.0);
+        al = smoothstep(1.0, 0.6, d + 0.8 * (n - 0.5)) * smoothstep(0.46 * u - 0.12, 0.46 * u + 0.08, 0.5 * n + 0.5 * m + 0.12) * a; if (al < 0.01) discard; float thru = pow(max(dot(normalize(w - cameraPosition), sd), 0.0), 3.0);
         gl_FragColor = vec4(mix(shade, white, clamp(0.2 + 0.75 * s + 0.7 * (n - 0.4) - 0.35 * q.y, 0.0, 1.0)) + warm * thru * 0.12 * s, al); }` }), mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false, (mesh.renderOrder = 4);
   return { meshes: [mesh] };

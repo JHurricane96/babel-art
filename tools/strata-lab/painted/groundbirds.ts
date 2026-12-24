@@ -10,7 +10,7 @@ import type { Here } from "./life";
 export interface Sitter { /** Length, m (larger than life, to be seen). */ size: number; beat: number; glide: number; /** Breadth and length of its wings. */ chord: number; span: number; speed: number; back: string; belly: string; /** The end of its wings, and its head. */ dark: string; crest?: boolean }
 export const SITTERS: Record<string, Sitter> = {
   /** Meadows and wet land: dark above, white below, broad round wings: it flickers black and white, and is seen from far off. */
-  lapwing: { size: 0.86, beat: 15, glide: 0.12, chord: 1.45, span: 0.96, speed: 9, back: "#4c5a5c", belly: "#f8f4ea", dark: "#1f2226", crest: true },
+  lapwing: { size: 0.86, beat: 15, glide: 0.12, chord: 1.45, span: 0.96, speed: 9, back: "#66756f", belly: "#fbf7ee", dark: "#23272c", crest: true },
   finch: { size: 0.6, beat: 23, glide: 0.3, chord: 1.25, span: 0.8, speed: 9, back: "#8a6a4c", belly: "#ead9bd", dark: "#453a34" },
   /** Dry country. */
   sandgrouse: { size: 0.8, beat: 19, glide: 0.1, chord: 1.2, span: 0.92, speed: 11, back: "#b08a58", belly: "#e8cfa2", dark: "#4a3828" },
@@ -118,7 +118,7 @@ export class GroundBirds {
           c.y += still * (0.27 * k + g.z * calm * (after ? 1.0 : 1.0 - tall)) + (1.0 - still) * 0.27 * k * max(smoothstep(0.35, 0.0, t) * step(bird.w, 0.5), smoothstep(0.35, 0.0, rem) * lands) - 0.07 * k * smoothstep(-0.16, -0.05, t) * smoothstep(0.04, -0.04, t) * step(bird.w, 0.5);
           p = c + (f2 * l.x + u2 * l.y + r2 * l.z) * k; n = part > 0.5 && part < 1.5 ? normalize(mix(u2, normalize(u2 * 0.6 + r2 * wing.y), shut)) : normalize(f2 * qn.x + u2 * qn.y + r2 * qn.z); }`,
       pose: `if (float(gl_InstanceID) >= fly.w) { p = vec3(0.0, -1e5, 0.0); return; } float air = step(0.15, T - left()) * step(0.4, form.z > 0.5 ? lasts() - T + left() : 1.0), k = deform > 0.0 ? air * clamp(0.4 - position.x + 0.5 * wing.x * wing.x, 0.0, 1.3) : 0.0; whole(T - 0.045 * deform * sqrt(pace) * k, position, normal, p, n); wetK = deform > 0.0 ? smoothstep(0.35, 1.0, k) : 1.0; a = position + who.w * 31.0;`,
-      tint: `{ vec3 c = backC * (0.85 + 0.35 * who.w); if (part < 0.5) { c = mix(c, bellyC, smoothstep(0.055, 0.0, position.y)); c = mix(c, darkC, smoothstep(0.17, 0.21, position.x) * smoothstep(-0.08, -0.03, position.y)); } else if (part < 1.5) { vec3 P, M; whole(windT, position, normal, P, M); float tip = smoothstep(0.5, 0.62, wing.x); if (dot(M, eyeAt - P) * 1.0 < 0.0) c = mix(bellyC, darkC, tip); else c = mix(c, darkC, tip); } else if (part < 2.5) c = mix(position.y < 0.085 ? bellyC : darkC, darkC, smoothstep(0.37, 0.42, position.x)); else if (part < 3.5) c = darkC * 1.3; else if (part < 4.5) c = mix(bellyC, darkC, smoothstep(-0.5, -0.56, position.x)); else c = darkC; vColor.rgb = c; }`,
+      tint: `{ vec3 c = backC * (0.85 + 0.35 * who.w); if (part < 0.5) { c = mix(c, bellyC, smoothstep(0.055, 0.0, position.y)); c = mix(c, darkC, smoothstep(0.17, 0.21, position.x) * smoothstep(-0.08, -0.03, position.y)); } else if (part < 1.5) { vec3 P, M; whole(windT, position, normal, P, M); float tip = smoothstep(0.68, 0.9, wing.x); if (dot(M, eyeAt - P) * 1.0 < 0.0) c = mix(bellyC, darkC, tip); else c = mix(c, darkC, tip); } else if (part < 2.5) c = mix(position.y < 0.085 ? bellyC : darkC, darkC, smoothstep(0.37, 0.42, position.x)); else if (part < 3.5) c = darkC * 1.3; else if (part < 4.5) c = mix(bellyC, darkC, smoothstep(-0.5, -0.56, position.x)); else c = darkC; vColor.rgb = c; }`,
     });
     this.mesh.visible = false;
   }
@@ -142,7 +142,7 @@ export class GroundBirds {
   /** Send them: from their seats (or out of the air, `from` far off) to seats round `to`; with no `to` they fly off and are gone far away. */
   private go(h: Here, from: P2, to: P2 | null, away: number, swing: number, high: number, air: boolean) {
     const b = SITTERS[this.kind], end = to ?? { x: from.x + Math.sin(away) * 170, z: from.z + Math.cos(away) * 170 }, dx = end.x - from.x, dz = end.z - from.z, L = Math.hypot(dx, dz) || 1, sx = dz / L, sz = -dx / L, W = this.u.way.value, put = (i: number, x: number, z: number, y: number, w: number) => W[i].set(x - h.origin.x, y, -(z - h.origin.z), w);
-    for (let i = 1; i <= 6; i++) { const u = (i - 1) / 5, bow = Math.sin(Math.PI * u) ** 0.9 * swing, x = from.x + dx * u + sx * bow, z = from.z + dz * u + sz * bow, g = h.height(x, z), c = h.crowns(x, z, 12), up = i === 1 && !air ? 0 : i === 6 && to ? 0 : high * [air ? 1.1 : 0, 0.8, 1, 0.95, 0.62, to ? 0 : 1.2][i - 1]; put(i, x, z, Math.max(g + up, c > 0 ? c + 2 : -1e9), 2.6 + 1.2 * Math.sin(Math.PI * u)); }
+    for (let i = 1; i <= 6; i++) { const u = (i - 1) / 5, bow = Math.sin(Math.PI * u) ** 0.9 * swing, x = from.x + dx * u + sx * bow, z = from.z + dz * u + sz * bow, g = h.height(x, z), c = h.crowns(x, z, 5), up = i === 1 && !air ? 0 : i === 6 && to ? 0 : high * [air ? 1.1 : 0, 0.8, 1, 0.95, 0.62, to ? 0 : 1.2][i - 1]; put(i, x, z, Math.max(g + up, c > 0 ? c + 2 : -1e9), 2.6 + 1.2 * Math.sin(Math.PI * u)); }
     W[0].copy(W[1]).multiplyScalar(2).sub(W[2]), (W[0].w = W[1].w); if (!air) W[0].y = W[1].y - 0.2 * high; W[7].copy(W[6]).multiplyScalar(2).sub(W[5]), (W[7].w = W[6].w); if (to) W[7].y = W[6].y - 0.1 * high;
     let long = 0; for (let i = 1; i < 6; i++) long += Math.hypot(W[i + 1].x - W[i].x, W[i + 1].y - W[i].y, W[i + 1].z - W[i].z);
     if (to) this.seats(h, to, this.u.baseB.value, this.b, 2.6);
@@ -165,7 +165,7 @@ export class GroundBirds {
     // someone is too near. The nearest go first, the rest within a second or so, one or two late
     const o = this.u.baseA.value; let first = 1e9; const far = Array.from({ length: this.n }, (_, i) => { const q = Math.hypot(this.a.getX(i) + o.x + h.origin.x - h.x, -(this.a.getZ(i) + o.z) + h.origin.z - h.z); first = Math.min(first, q); return q; });
     far.forEach((q, i) => this.a.setW(i, 0.62 + 0.13 * (q - first) + 0.4 * hash2(i, this.last, 572) ** 2 + (hash2(i, this.last, 573) > 0.88 ? 0.7 : 0))), (this.a.needsUpdate = true);
-    this.rounds++; const side = (this.at.x - h.x) * Math.cos(h.way) - (this.at.z - h.z) * Math.sin(h.way) >= 0 ? 1 : -1, quick = h.going > 5, to = quick || this.rounds > 3 ? null : GroundBirds.place(h, h, h.way + side * 0.12, 0.42, 44, 68, this.last * 7 + 1);
+    this.rounds++; const side = (this.at.x - h.x) * Math.cos(h.way) - (this.at.z - h.z) * Math.sin(h.way) >= 0 ? 1 : -1, quick = h.going > 5, to = quick || this.rounds > 3 ? null : GroundBirds.place(h, h, h.way + side * 0.1, 0.42, 36, 56, this.last * 7 + 1);
     this.go(h, this.at, to, h.way + side * (quick ? 1.5 : 0.7), to ? this.round(h, this.at, to, side, 7.5) : side * 10, to ? 7.5 : 12, false);
   }
 }

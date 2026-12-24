@@ -15,7 +15,7 @@ import { BIOMES } from "../../../../../engine/strata/biomes";
 
 const n01 = (x: number, z: number, k: number) => vnoise(x + 6000, z + 6000, k), TAU = Math.PI * 2, SECS = 24, PACE = 1.4, EYE_UP = 4.6;
 /** The land (some metres over the sea, or the walk sends no birds up): long swells, a path worn into it, and by the path a place that is grazed short. North is -z; we go north. */
-const path = (z: number) => 2.2 * Math.sin(z / 17 + 0.6) + 5 * Math.sin(z / 61) - 1.2, BARE = { x: 6.5, z: -21, rx: 8.5, rz: 6 }, NEXT = { x: -3.5, z: -66, rx: 13, rz: 8 };
+const path = (z: number) => 2.2 * Math.sin(z / 17 + 0.6) + 5 * Math.sin(z / 61) - 1.2, BARE = { x: 6.5, z: -21, rx: 8.5, rz: 6 }, NEXT = { x: 3.5, z: -49, rx: 11, rz: 6.5 };
 const y = (x: number, z: number) => { const r = Math.hypot(x, z); return 6 + 3.2 * (n01(x / 60, z / 60, 21) - 0.5) + 0.7 * (n01(x / 17, z / 17, 22) - 0.5) + 0.12 * (n01(x / 3, z / 3, 23) - 0.5) - 0.16 * smooth(1.5, 0.5, Math.abs(x - path(z))) + smooth(170, 700, r) * (14 + 60 * n01(x / 240, z / 240, 24)) + smooth(700, 2000, r) * 190 * n01(x / 900 + 3, z / 900, 25) ** 1.6; };
 /** How open the ground is (1: bare or grazed; 0: deep grass). */
 const open = (x: number, z: number) => Math.max(...[BARE, NEXT].map((q) => smooth(1.35, 0.75, Math.hypot((x - q.x) / q.rx, (z - q.z) / q.rz) + 0.5 * (n01(x / 3, z / 3, 26) - 0.5))), smooth(1.9, 0.9, Math.abs(x - path(z)) + 0.8 * (n01(x / 2, z / 2, 27) - 0.5)));
