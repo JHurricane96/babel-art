@@ -1,39 +1,91 @@
-# A film shared out over GitHub's machines (tools/render-machine/README.md): each draws a stretch of it in software.
-# Runs when tools/render-machine/github/job.json changes on the branch below.
+# A film shared out over GitHub's machines: each draws a stretch of it in software. tools/render-machine/github/film.sh starts it,
+# by pushing a new job.json, and fetches the stretches from a draft release, which only who may write here can see.
 name: Film
 on:
   push:
-    branches: [claude/strata-render-machine]
+    branches: ["claude/**"]
     paths: [tools/render-machine/github/job.json]
-permissions:
-  contents: read
-concurrency:
-  group: film
-  cancel-in-progress: true
+permissions: {}
 jobs:
+  # Makes the draft release, and clears away those that were left behind.
+  open:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    outputs:
+      release: ${{ steps.make.outputs.release }}
+      parts: ${{ steps.job.outputs.parts }}
+      commit: ${{ steps.job.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/render-machine/github
+      - id: job
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import json, re
+          j = json.load(open("tools/render-machine/github/job.json"))
+          c = j.get("commit") or ""
+          assert re.fullmatch("[0-9a-f]{40}|", c) and 1 <= j["parts"] <= 20
+          print(f"commit={c}\nparts={list(range(j['parts']))}")
+          P
+      - id: make
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R=repos/$GITHUB_REPOSITORY/releases
+          gh api "$R?per_page=100" --jq '.[] | select(.draft and (.tag_name | startswith("film-")) and (now - (.created_at | fromdate) > 7200)) | .id' | while read -r old; do gh api -X DELETE "$R/$old"; done || true
+          gh api -X POST "$R" -f tag_name="film-$GITHUB_SHA" -f name="A film being made" -f body="Goes away by itself once it is fetched." -F draft=true --jq '"release=\(.id)"' >> "$GITHUB_OUTPUT"
   part:
+    needs: open
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    permissions:
+      contents: write # for the draft release alone: only the last step is given the token
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        part: ${{ fromJSON(needs.open.outputs.parts) }}
     steps:
       - uses: actions/checkout@v4
-      - id: job
-        run: echo "commit=$(python3 -c 'import json,re; c = json.load(open("tools/render-machine/github/job.json"))["commit"]; assert re.fullmatch("[0-9a-f]{40}", c); print(c)')" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.job.outputs.commit }}
-          path: films
+          persist-credentials: false
+      - if: needs.open.outputs.commit != ''
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ needs.open.outputs.commit }}
+          path: other
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: mv films "$RUNNER_TEMP/films" && cd "$RUNNER_TEMP" && bash "$GITHUB_WORKSPACE/tools/render-machine/github/part.sh" ${{ matrix.part }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: part-${{ matrix.part }}
-          path: tools/render-machine/github/out/
-          if-no-files-found: ignore
-          retention-days: 1
-          compression-level: 0
+      - run: |
+          [ ! -d other ] || cd other
+          bash "$GITHUB_WORKSPACE/tools/render-machine/github/part.sh" ${{ matrix.part }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsS --retry 4 --retry-all-errors -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: video/mp4" \
+            --data-binary @tools/render-machine/github/out/part-${{ matrix.part }}.mp4 \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/${{ needs.open.outputs.release }}/assets?name=part-${{ matrix.part }}.mp4"
+  # Deletes the draft release once every stretch has been fetched, or after half an hour.
+  close:
+    needs: [open, part]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          R=repos/$GITHUB_REPOSITORY/releases/${{ needs.open.outputs.release }}
+          for _ in $(seq 120); do
+            left=$(gh api "$R/assets?per_page=100" --jq '[.[] | select(.download_count == 0)] | length' || echo "?")
+            echo "$left still to be fetched"
+            [ "$left" != 0 ] || break
+            sleep 15
+          done
+          gh api -X DELETE "$R"
