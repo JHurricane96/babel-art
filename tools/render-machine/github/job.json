@@ -1,21 +1,21 @@
 {
- "at": "2026-12-24 13:00:14",
- "parts": 20,
- "frames": 600,
+ "at": "2026-12-24 13:22:36",
+ "parts": 16,
+ "frames": 480,
  "fps": 30,
  "limit": 1200,
- "commit": "0e580767f1a6931c1de03ab7c8c98d5ef2d5815c",
+ "commit": "cb81fc8ae4da0906b70d890fac2c66edd4adec5d",
  "run": [
   "../tools/strata-lab/painted/tester/gate.mjs",
   "run",
   "--draw=0",
   "--part={from}",
-  "--parts=20",
+  "--parts=16",
   "--each=1",
   "--days=20261224",
   "--root=.",
   "--limit=1080",
-  "--list=trial/beasts.json",
+  "--list=trial/heavy.json",
   "--out={out}"
  ]
 }
