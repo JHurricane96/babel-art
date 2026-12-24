@@ -15,9 +15,21 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system
 #loading[hidden] { display: none; }
 #walk { position: absolute; right: 16px; bottom: 16px; width: 64px; height: 64px; border-radius: 50%; font-size: 13px; background: rgb(20 23 26 / 0.6); touch-action: none; user-select: none; -webkit-user-select: none; }
 .bar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding-block: 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+/* The day: a strip of its countries, tall enough for a thumb, with what goes by steps at its two ends; on a phone the strip has a row to itself. */
+.seek { display: flex; gap: 4px; align-items: center; padding-block: 6px 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.seek button { padding-inline: 8px; white-space: nowrap; }
+#day { position: relative; flex: 1; height: 44px; margin-inline: 10px; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#day:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
+#day span { position: absolute; top: 11px; height: 22px; background: linear-gradient(var(--of), var(--of)) no-repeat; background-size: calc(100% - 2px) 100%; display: flex; align-items: center; justify-content: center; }
+#day span:first-child { border-radius: 4px 0 0 4px; }
+#day b { font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap; color: #f7f2e8; pointer-events: none; }
+#day b[hidden], #day output[hidden] { display: none; }
+#day .here { position: absolute; top: 6px; left: 0; width: 4px; height: 32px; margin-left: -2px; border-radius: 2px; background: var(--fg); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
+#day.held .here { background: var(--on); }
+#day output { position: absolute; bottom: 48px; transform: translateX(-50%); padding: 6px 12px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 1; }
 .group { display: flex; gap: 4px; align-items: center; min-width: 0; }
 .group span { color: var(--muted); font-size: 13px; margin-right: 4px; }
-#place { color: var(--fg); font-size: 14px; margin: 0 6px; }
+#place { color: var(--fg); font-size: 14px; font-variant-numeric: tabular-nums; }
 .end { display: flex; gap: 10px; align-items: center; margin-left: auto; }
 #speed { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 button { font: inherit; font-size: 13px; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; min-height: 44px; min-width: 44px; cursor: pointer; }
@@ -29,20 +41,55 @@ select:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 button:disabled { opacity: 0.45; cursor: default; }
 #new { flex-wrap: wrap; }
 @media (max-width: 600px) { #new { flex-wrap: nowrap; overflow-x: auto; width: 100%; } #new > * { flex: none; } }
+@media (max-width: 700px) {
+  .seek { flex-wrap: wrap; justify-content: space-between; }
+  #day { order: -1; flex: 1 0 100%; margin-inline: 0; }
+  .seek button { flex: 1 0 auto; }
+  .bar { gap: 6px 10px; }
+  .bar .group > span:not(#place) { display: none; }
+  .bar .where { order: -2; flex: 1 0 100%; line-height: 20px; }
+  .bar .group[aria-label="Light"], .bar .group[aria-label="Pace"], .bar .end { order: -1; }
+  #speed { max-width: 76px; text-align: right; font-size: 12px; line-height: 1.25; }
+  .bar button { padding-inline: 10px; }
+  .bar .group:has(select) { flex: 1 0 170px; }
+  .bar select { flex: 1; width: 90px; }
+}
+/* Where there is a mouse, and room: it lies over the lower edge of the picture, and is gone when the mouse has been still for a while (seek.ts). */
+@media (hover: hover) and (min-width: 701px) and (min-height: 501px) {
+  .seek { position: relative; z-index: 1; margin-top: -62px; padding-block: 12px 6px; background: linear-gradient(rgb(20 23 26 / 0), rgb(20 23 26 / 0.72)); transition: opacity 0.6s; }
+  .seek button { background: rgb(20 23 26 / 0.6); }
+  .quiet .seek:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+  #walk { bottom: 74px; }
+}
+@media (prefers-reduced-motion: reduce) { .seek { transition: none; } }
+/* (a phone held sideways: the picture gets the height, and what does not fit beside the rest is reached by a push) */
+@media (max-height: 500px) {
+  .bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 12px; }
+  .bar > *, .bar .group:has(select) { flex: none; }
+  .bar select { width: 136px; }
+  .bar .where { order: -3; flex: none; }
+  .bar .end { order: -2; margin-left: 0; }
+  .bar #new { flex-wrap: nowrap; width: auto; }
+}
 button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 </style>
 <div class="app">
   <div class="stage">
     <canvas id="view" aria-label="A place in today's generated world, painted. Drag to look around."></canvas>
-    <button id="walk">Walk</button>
+    <button id="walk" title="Space">Walk</button>
     <div id="loading">Making today's world…</div>
   </div>
+  <div class="seek" role="group" aria-label="Where in the day">
+    <button id="prev" aria-label="The place before">◀</button><button data-by="-1000" aria-label="Back by a kilometre">−1 km</button><button data-by="-100" aria-label="Back by 100 metres">−100 m</button>
+    <div id="day" role="slider" tabindex="0" aria-label="The day's walk" aria-valuemin="0"></div>
+    <button data-by="100" aria-label="On by 100 metres">+100 m</button><button data-by="1000" aria-label="On by a kilometre">+1 km</button><button id="next" aria-label="The next place">▶</button>
+  </div>
   <div class="bar">
-    <div class="group" role="group" aria-label="Place"><button id="prev" aria-label="The place before">◀</button><span id="place">–</span><button id="next" aria-label="The next place">▶</button></div>
+    <div class="group where"><span id="place">–</span></div>
     <div class="group" role="group" aria-label="Light"><span>Light</span><button data-weather="day">By the hour</button><button data-weather="dawn">Dawn</button><button data-weather="noon">Noon</button><button data-weather="storm">Storm</button><button data-weather="dusk">Dusk</button></div>
     <div class="group" role="group" aria-label="Pace"><span>Pace</span><button data-pace="1">1×</button><button data-pace="6">6×</button><button data-pace="30">30×</button></div>
     <div class="group" id="new" role="group" aria-label="What is new" hidden><span>New</span></div>
-    <div class="end"><div id="speed"></div><button id="test">Test speed</button></div>
+    <div class="end"><div id="speed"></div><button id="freeze" title="Stops drawing and all other work, until you resume">Stop all</button><button id="test">Test speed</button></div>
   </div>
 </div>
 <!-- SCRIPT -->

@@ -11,13 +11,15 @@ import { PLAINS, PLAINS_BUDGET } from "./painted-plains";
 import { DROWNED, DROWNED_BUDGET } from "./painted-drowned";
 import { CAMPS, CAMP_BUDGET } from "./painted-camp";
 import { SLEDS, SLED_BUDGET } from "./painted-sled";
+import { SNOWHOUSES, SNOWHOUSE_BUDGET } from "./painted-snowhouse";
+import { TIMBER, TIMBER_BUDGET } from "./painted-timber";
 import { WAYSIDE, WAYSIDE_BUDGET } from "./painted-wayside";
 import { WORK, WORK_BUDGET } from "./painted-work";
 import type { Model } from "./types";
 export { turning } from "./painted-work";
 
-export const LANDS: Record<string, Model> = { ...DRY, ...WET, ...COLD, ...HOMES, ...WAYSIDE, ...WORK, ...COVER, ...ICE_THINGS, ...DUNE_THINGS, ...SHIPS, ...PLAINS, ...DROWNED, ...CAMPS, ...SLEDS };
+export const LANDS: Record<string, Model> = { ...DRY, ...WET, ...COLD, ...HOMES, ...WAYSIDE, ...WORK, ...COVER, ...ICE_THINGS, ...DUNE_THINGS, ...SHIPS, ...PLAINS, ...DROWNED, ...CAMPS, ...SLEDS, ...SNOWHOUSES, ...TIMBER };
 /** The most triangles of one, far, middle and near. */
-export const landBudget = (name: string): number[] => dryBudget(name) ?? wetBudget(name) ?? coldBudget(name) ?? HOME_BUDGET[name] ?? WAYSIDE_BUDGET[name] ?? WORK_BUDGET[name] ?? COVER_BUDGET[name] ?? ICE_BUDGET[name] ?? DUNE_BUDGET[name] ?? SHIP_BUDGET[name] ?? PLAINS_BUDGET[name] ?? DROWNED_BUDGET[name] ?? CAMP_BUDGET[name] ?? SLED_BUDGET[name];
+export const landBudget = (name: string): number[] => dryBudget(name) ?? wetBudget(name) ?? coldBudget(name) ?? HOME_BUDGET[name] ?? WAYSIDE_BUDGET[name] ?? WORK_BUDGET[name] ?? COVER_BUDGET[name] ?? ICE_BUDGET[name] ?? DUNE_BUDGET[name] ?? SHIP_BUDGET[name] ?? PLAINS_BUDGET[name] ?? DROWNED_BUDGET[name] ?? CAMP_BUDGET[name] ?? SLED_BUDGET[name] ?? SNOWHOUSE_BUDGET[name] ?? TIMBER_BUDGET[name];
 /** Those grown as the trees are, for the check that nothing of them floats. */
 export const LANDS_GROWN = { ...WET_GROWN, ...COLD_GROWN };

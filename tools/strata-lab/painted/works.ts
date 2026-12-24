@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { EYE, flowing } from "../concept/stage/flow";
 import { AIR } from "../concept/stage/wind";
 import { hash2 } from "../vista/common";
-import { GRAIN, thinning } from "./plants";
+import { GRAIN, SHADE1, thinning } from "./plants";
 import type { Built, Site } from "./sites";
 import { SKY, lit } from "./air";
 
@@ -19,7 +19,7 @@ const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; unif
   STILL = { spinAt: { value: new THREE.Vector4(0, 0, 0, 0) }, spinAxis: { value: new THREE.Vector3(1, 0, 0) } };
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
-  lit(m);
+  lit(m, [0.9, 2]);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
@@ -51,6 +51,8 @@ interface Work {
   far: THREE.Mesh;
   /** Sails and wheels; and how much of them is to be seen. */
   turns: THREE.Mesh[];
+  /** The same once more, for the shadows beyond the sharp ones. */
+  shades: THREE.Mesh[];
   c: THREE.Vector4;
   u: { siteAt: { value: THREE.Vector3 }; hangs: { value: number }; lamp: typeof LAMP; eyeAt: typeof EYE };
   a: THREE.Vector4;
@@ -73,9 +75,26 @@ export class Works {
   /** What is under the way there: whether it is water. */
   wet?: (x: number, z: number) => boolean;
   private busy = false;
+  private making = 0;
+  /** Is there more to come within sight just now? */
+  awaits(w: { along: number; long: number }) {
+    return this.on && (this.busy || this.making > 0 || (w.long > 400 && this.next < w.along + 1700 && this.next + 80 < w.long));
+  }
+  /** What throws shadows beyond the sharp ones (Light.casters); and whether there is more of it than when this was last looked at. */
+  casters?: THREE.Scene;
+  cast = false;
+  /** All that is built within `r` m, as those shadows need it. */
+  *shades(cam: { x: number; z: number }, r: number, origin: { x: number; z: number }): Generator<THREE.Mesh[]> {
+    if (!this.on) return;
+    for (const w of this.all) {
+      if (Math.hypot(w.site.x - origin.x - cam.x, w.site.z - origin.z - cam.z) > r + w.site.r) continue;
+      for (const m of w.shades) m.matrixWorld.makeTranslation(w.u.siteAt.value.x, w.u.siteAt.value.y, w.u.siteAt.value.z);
+      yield w.shades;
+    }
+  }
   private trip = 0;
   /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
-  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, private clearing: (at: [number, number, number][]) => void) {
+  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, /** Whether there is a picture to be seen. */ private seen: () => boolean, private clearing: (at: [number, number, number][]) => void) {
     this.group.add(this.smoke.mesh);
   }
   private dummy?: THREE.Mesh;
@@ -98,15 +117,24 @@ export class Works {
     this.looked = 0;
     this.smoke.from([]);
   }
+  /** For a check: all that is on its way in is there. */
+  settle() {
+    for (const w of this.all) w.soft = false;
+    for (const w of this.all) w.a.x = w.b.x = w.c.x = 1;
+  }
   private drop(w: Work) {
+    for (const m of w.shades) this.casters?.remove(m), m.geometry.dispose();
     for (const m of [w.near, w.far, ...w.turns]) this.group.remove(m), m.geometry.dispose(), (m.material as THREE.Material).dispose(), m.customDepthMaterial!.dispose(), (m.userData.moves as THREE.Material | undefined)?.dispose();
   }
   /** Have one made and stand it there. */
   async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string) {
-    const my = this.trip,
-      site = await this.make(way, seed, kind, this.nth);
+    const my = this.trip;
+    this.making++;
+    const site = await this.make(way, seed, kind, this.nth).finally(() => void this.making--);
     if (site?.kind === "great") this.nth++;
     if (!site || my !== this.trip) return undefined;
+    // (where nothing is shown yet, it is simply there)
+    soft &&= this.seen();
     const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE, ...STILL },
       a = new THREE.Vector4(soft ? 0 : 1, -30, FINE + 20, 0),
       b = new THREE.Vector4(soft ? 0 : 1, FINE + 20, 0, 0),
@@ -116,7 +144,16 @@ export class Works {
       turns = site.turns.map((t) => drawn(t.built, { ...base, shown: { value: c }, spinAt: { value: new THREE.Vector4(...t.at, t.speed) }, spinAxis: { value: new THREE.Vector3(...t.axis) } }, true));
     for (const m of [near, far, ...turns]) await this.ready(m);
     if (my !== this.trip) return undefined;
-    const w: Work = { s, site, near, far, turns, u: base, a, b, c, since: now, soft };
+    const w: Work = { s, site, near, far, turns, shades: [far, ...turns].map((m) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", m.geometry.getAttribute("position"));
+      g.setIndex(m.geometry.index);
+      const e = new THREE.Mesh(g, SHADE1);
+      e.frustumCulled = false;
+      this.casters?.add(e);
+      return e;
+    }), u: base, a, b, c, since: now, soft };
+    this.cast = true;
     this.group.add(near, far, ...turns);
     this.all.push(w);
     this.clearing(site.clear);
@@ -161,14 +198,14 @@ export class Works {
         my = this.trip,
         seed = 1 + (Math.floor(Math.abs(w.at(s)[0] * 3.1 + w.at(s)[1] * 1.7)) % 60000);
       this.busy = true;
-      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, Math.hypot(w.at(s)[0] - w.x, w.at(s)[1] - w.z) > 140, origin).then((got) => {
+      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, true, origin).then((got) => {
         if (my !== this.trip) return;
         this.busy = false;
         // (no room there: a little further on)
         this.next = s + (got ? 260 + 420 * hash2(seed, 2, 827) : 90);
       });
     }
-    // streams that the way goes over: a bridge, while they are still some way off (or at once where we have been put by one)
+    // streams that the way goes over: a bridge, while they are still some way off (or where we have been put by one)
     if (this.wet && w.long > 60) {
       this.looked = Math.max(this.looked, w.along - 30);
       const to = Math.min(w.long - 50, w.along + 620);
@@ -181,7 +218,7 @@ export class Works {
         this.looked = b;
         // (unless there is one)
         const [mx, mz] = w.at((a + b) / 2);
-        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 3.8)), w.at(b + 2.2)], (a + b) / 2, Math.floor(a) + 7, w.now, Math.abs(a - w.along) > 120, origin, "bridge");
+        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 3.8)), w.at(b + 2.2)], (a + b) / 2, Math.floor(a) + 7, w.now, true, origin, "bridge");
       }
     }
     for (const q of this.all.slice()) {

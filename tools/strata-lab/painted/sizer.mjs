@@ -1,0 +1,87 @@
+// Does the picture find one size and keep it (sizer.ts)? Machines made up of numbers: how long a frame takes them at each size, on a screen of 60 pictures a second, for as long as one looks.
+// How often does the size change while one looks, does it ever go up and down, and does it end where thirty frames a second hold? --old: by the rule there was till 2026-12-24.
+//   node sizer.mjs [--old] [--tell]
+import { build } from "esbuild";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const here = dirname(fileURLToPath(import.meta.url)),
+  { Sizer } = await import(`data:text/javascript;base64,${Buffer.from((await build({ entryPoints: [join(here, "sizer.ts")], bundle: true, format: "esm", write: false })).outputFiles[0].text).toString("base64")}`),
+  EVERY = 1000 / 30, V = 1000 / 60, old = process.argv.includes("--old");
+/** The rule there was: down when slow, up again after ten seconds to a little under what had been too much. */
+class Old {
+  constructor(first) { Object.assign(this, { scale: first, slow: 0, easy: 0, mean: EVERY, most: 1 }); }
+  open(cost) { if (cost > 30) this.scale = Math.max(0.35, this.scale * Math.sqrt(28 / cost)); }
+  frame(took) {
+    this.mean += (Math.min(3000, took) - this.mean) * (took > 200 ? 0.3 : 0.05);
+    this.slow = this.mean > EVERY * 1.13 ? this.slow + 1 : 0;
+    this.easy = this.mean < EVERY * 1.03 ? this.easy + 1 : 0;
+    if (this.slow > (this.mean > EVERY * 1.8 ? 12 : 45) && this.scale > 0.36) return (this.most = this.scale * 0.94), (this.scale = Math.max(0.35, this.scale * Math.min(0.82, Math.max(0.55, Math.sqrt(EVERY / this.mean))))), (this.slow = 0), (this.mean = EVERY), true;
+    if (this.easy > 300 && this.scale < this.most) return (this.scale = Math.min(this.most, this.scale * 1.15)), (this.easy = 0), true;
+    return false;
+  }
+}
+let seed = 7;
+const dice = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296),
+  /** `cost(s, t)`: a frame of size s takes so long (ms), t seconds after opening. `passing(t)`: is something going on then that will be over soon. */
+  look = (cost, { secs = 300, first = 0.85, held, passing = () => false, noise = 0.06 } = {}) => {
+    let at = 0;
+    const z = old ? new Old(held?.scale ?? first) : new Sizer(EVERY, held, first, () => 1e12 + at);
+    z.open(cost(z.scale, 0));
+    const from = z.scale, sizes = [from];
+    let ready = 0, shown = 0, late = 0, n = 0;
+    while (at < secs * 1000) {
+      // (a frame is begun when the last is shown, and shown at the screen's next turn after it is done, at the earliest after two)
+      ready = Math.max(ready, shown) + cost(z.scale, at / 1000) * (1 + noise * (dice() + dice() - 1) * 2);
+      const next = Math.max(shown + 2 * V, Math.ceil(ready / V - 1e-6) * V), took = next - shown;
+      shown = at = next;
+      if (at > (secs - 60) * 1000) n++, (late += took > EVERY * 1.3);
+      if (z.frame(took, passing(at / 1000)) || (!old && z.due && z.again(cost(z.scale, at / 1000)))) sizes.push(z.scale);
+    }
+    return { sizes, late: late / n, held: old ? { scale: z.scale } : z.held };
+  };
+let bad = 0;
+const tell = (what, r, most, more = "", holds = 0.35) => {
+  const s = r.sizes, turns = s.filter((v, i) => i > 1 && Math.sign(s[i] - s[i - 1]) !== Math.sign(s[i - 1] - s[i - 2])).length, ok = s.length - 1 <= most && turns === 0 && (r.late < holds || s.at(-1) < 0.36);
+  if (!ok) bad++;
+  console.log(`${ok ? "ok  " : "BAD "} ${what}: ${s.length - 1} changes (${most} allowed), ${turns} times to and fro; ${s.length > 9 ? `${s.slice(0, 9).map((v) => v.toFixed(2)).join(" ")} …` : s.map((v) => v.toFixed(2)).join(" ")}; ${(100 * r.late).toFixed(0)}% of the last minute's frames late${more}`);
+};
+const by = (fixed, area) => (s) => fixed + area * s * s,
+  slowly = (f, from, to, by) => (s, t) => f(s) * (t > from && t < to ? by : 1);
+tell("a fast chip (6 ms at full size)", look(by(2, 4)), 0);
+tell("a chip that just manages", look(by(6, 30)), 0);
+tell("near the edge (33 ms at the first size), and noisy", look(by(8, 34), { noise: 0.2 }), 1);
+tell("a little too slow (40 ms)", look(by(6, 47)), 0);
+tell("a phone far too slow (90 ms at the least size)", look(by(60, 240), { first: 0.55 }), 0);
+tell("a jump: one slow second, then as before", look(slowly(by(4, 24), 60, 61, 6)), 0);
+tell("a jump: slow for 12 s while its land is laid, and told so", look(slowly(by(4, 24), 60, 72, 2.2), { passing: (t) => t > 60 && t < 76 }), 0);
+tell("the way comes into a country that costs half as much again, for two minutes", look(slowly(by(6, 30), 60, 180, 1.55), { secs: 600 }), 2);
+tell("ten countries in turn, each dearer or cheaper", look((s, t) => by(5, 26)(s) * [1, 1.5, 0.8, 1.7, 1, 1.3, 0.7, 1.6, 0.9, 1.2][Math.floor(t / 90) % 10], { secs: 1800 }), 3);
+tell("the tab is looked at again: two slow seconds, three times", look((s, t) => by(4, 26)(s) * (t % 60 < 2 && t > 30 && t < 200 ? 5 : 1)), 0);
+tell("another program works for three minutes", look(slowly(by(5, 26), 100, 280, 1.8), { secs: 900 }), 2, "");
+{
+  // a wall: the same, but looked at for a day; it may go up again, once
+  const r = look(slowly(by(5, 20), 100, 280, 2.2), { secs: 7200 }), s = r.sizes, ups = s.filter((v, i) => i && v > s[i - 1]).length, ok = old || (ups <= 1 && s.length <= 5);
+  if (!ok) bad++;
+  console.log(`${ok ? "ok  " : "BAD "} a wall for two hours, slow for three minutes of it: ${s.map((v) => v.toFixed(2)).slice(0, 12).join(" ")}; ${ups} times up (1 allowed)`);
+}
+{
+  // opened again and again: does it settle from visit to visit?
+  let held, line = [];
+  for (let k = 0; k < 8; k++) { const r = look(by(8, 36), { held, secs: 120, noise: 0.15 }); held = r.held; line.push(r.sizes.map((v) => v.toFixed(2)).join(">")); }
+  const last = line.slice(-4), ok = last.every((l) => !l.includes(">")) && new Set(last).size === 1;
+  if (!ok) bad++;
+  console.log(`${ok ? "ok  " : "BAD "} opened eight times on a chip near the edge: ${line.join(", ")}`);
+}
+if (!old) {
+  // a chip that is slow until it has been busy for a while: what is it taken to need, and how long does that take?
+  for (const [what, cost, awake, slower, most, wait] of [["awake after 0.4 s, and 2.2 times as slow till then", 12.8, 400, 2.2, 13, 0.75], ["awake after 0.9 s", 12.8, 900, 2.2, 13, 1.4], ["awake at once, and quick", 6, 0, 1, 6.1, 0.05], ["a phone: 100 ms, whatever it does", 100, 0, 1, 101, 1.7]]) {
+    let t = 0;
+    const z = new Sizer(EVERY, undefined, 0.85, () => 1e12),
+      got = z.wake(() => { let sum = 0; for (let k = 0; k < 5; k++) { const c = cost * (t < awake ? slower : 1); (t += c), (sum += c); } return sum / 5; }, () => t),
+      ok = got <= most && t / 1000 <= wait;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "BAD "} ${what}: taken for ${got.toFixed(1)} ms a frame (${cost} in truth), after ${(t / 1000).toFixed(2)} s`);
+  }
+}
+console.log(bad ? `BAD  ${bad}` : "ok   it finds one size and keeps it");
+process.exit(bad ? 1 : 0);

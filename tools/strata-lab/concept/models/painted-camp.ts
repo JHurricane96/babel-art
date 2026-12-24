@@ -1,5 +1,5 @@
-// A camp in the sand: low tents of striped cloth on poles, or a round one with a high middle; carpets, cushions, jars, bales, a well.
-// The only colour for miles, so it has all of it. Open to +z; about the origin; `h` its highest pole.
+// A camp in the sand: low tents of goat hair and undyed wool on poles; carpets, cushions, jars, bales, a well.
+// Dark against the sand, a band of red or blue in the cloth, the carpets the brightest thing there. Open to +z; about the origin; `h` its highest pole.
 //
 // `LANDS.desertcamp(seed, { detail, h, lit })`: detail 2 near, 1 middle, 0 far; seeds 0 to 5; `lit` 1: the fire burns.
 import { UP, add, along, clamp, cross, hex, lerp, mix, mul, norm, smooth, sub, tone, type V3 } from "./mesh";
@@ -18,7 +18,10 @@ const SAND = hex("#b98a58"),
   GOAT = hex("#4c3d34"),
   TEAL = hex("#2f7a78"),
   ROSE = hex("#c0675a"),
-  WHITE = hex("#ece5d6");
+  SACK = hex("#b39a76"),
+  /** Undyed: brown wool, and pale. */
+  WOOL = hex("#75593f"),
+  PALE = hex("#cbb999");
 
 /** A cloth's stripes: their colours, how wide each is (m; they repeat). */
 type Cloth = [V3[], number[]];
@@ -106,58 +109,6 @@ function longTent(Y: Yard, put: Put, T: { long: number; deep: number; high: numb
   }
   return at;
 }
-/** A round tent with a high middle, its cloth in gores, its wall striped; open toward +z. */
-function pavilion(Y: Yard, put: Put, T: { r: number; wall: number; high: number; gores: number; cs: V3[]; trim: V3 }) {
-  const s = Y.detail,
-    g = T.gores,
-    n = [g, g * 2, g * 4][s],
-    door = Math.PI / 2,
-    at = (a: number, v0: number): V3 => {
-      const v = clamp(v0);
-      // drawn up to its pole in a curve, hung a little between its ribs
-      const r = T.r * (1.08 * (1 - v)) + 0.02,
-        sag = 0.035 * T.r * (1 - v) * Math.abs(Math.sin((a * g) / 2)) ** 0.7;
-      return put(Math.cos(a) * r, lerp(T.wall, T.high, v ** 1.55) - sag, Math.sin(a) * r);
-    },
-    gore = (a: number) => T.cs[((Math.floor((a * g) / TAU + 0.001) % T.cs.length) + T.cs.length) % T.cs.length],
-    open = (a: number) => Math.abs(((a - door + 3 * Math.PI) % TAU) - Math.PI) < 0.42,
-    shade = (p: V3) => mottle(p, 0.8, Y.ph);
-  for (let i = 0; i < n; i++) {
-    // (each gore its own colour, so no colour runs into the next)
-    const [a, b] = [(i / n) * TAU, ((i + 1) / n) * TAU],
-      c = gore((a + b) / 2);
-    sheet(Y.m, [a, b], breaks(0, 1, [0.5, 0.25, 0.12][s]), at, (u) => add(put(Math.cos(u), 1.2, Math.sin(u)), mul(put(0, 0, 0), -1)), (p, _u, v) => tone(c, shade(p) * (1 - 0.12 * smooth(0.7, 1, v))));
-    const o = norm(sub(put(Math.cos((a + b) / 2), 0, Math.sin((a + b) / 2)), put(0, 0, 0)));
-    // the fringe
-    const [p, q] = [at(a, 0), at(b, 0)];
-    quad(Y.m, [p, q, add(q, [0, -0.2, 0]), add(mix(p, q, 0.5), [0, s ? -0.46 : -0.3, 0]), add(p, [0, -0.2, 0])], o, [T.trim, T.trim, c, T.trim, c]);
-    if (open((a + b) / 2)) continue;
-    for (const f of [1, -1]) {
-      const w = (u: number, v: number): V3 => { const r = T.r * (1 + 0.05 * v) - (f < 0 ? 0.04 : 0); return put(Math.cos(u) * r, lerp(T.wall, -0.25, v), Math.sin(u) * r); };
-      sheet(Y.m, [a, b], breaks(0, 1, [1, 0.5, 0.25][s]), w, () => mul(o, f), (x, _u, v) => mix(tone(c, shade(x) * (f > 0 ? 0.97 : 0.5)), SAND, f > 0 ? 0.65 * smooth(0.7, 1, v) : 0), { open: () => (f > 0 ? 0.9 : 0.35) });
-    }
-  }
-  // the door's cloths, tied back; its ropes
-  if (s) for (const f of [-1, 1]) {
-    const a = door + f * 0.42,
-      p = put(Math.cos(a) * T.r, T.wall, Math.sin(a) * T.r),
-      k = put(Math.cos(a) * T.r * 1.03, T.wall * 0.45, Math.sin(a) * T.r * 1.03),
-      q = put(Math.cos(door + f * 0.12) * T.r, T.wall, Math.sin(door + f * 0.12) * T.r * 1.02),
-      e = put(Math.cos(a) * T.r * 1.1, 0, Math.sin(a) * T.r * 1.1),
-      e2 = put(Math.cos(a - f * 0.09) * T.r * 1.12, 0, Math.sin(a - f * 0.09) * T.r * 1.12),
-      o = norm(sub(put(0, 0, 1), put(0, 0, 0)));
-    quad(Y.m, [p, q, k], add(o, [0, 0.2, 0]), [T.trim, tone(T.cs[0], 0.95), T.trim]), quad(Y.m, [k, e2, e], o, [T.trim, T.cs[0], T.cs[0]]);
-  }
-  if (s) for (let i = 0; i < g; i += s === 2 ? 1 : 2) {
-    const a = ((i + 0.5) / g) * TAU;
-    if (open(a)) continue;
-    const p = at(a, 0);
-    stick(Y, p, put(Math.cos(a) * T.r * 1.75, -0.05, Math.sin(a) * T.r * 1.75), 0.018, 0.018, hex("#a08a68"), { sides: 3 });
-  }
-  const top = put(0, T.high, 0);
-  stick(Y, [top[0], -0.3, top[2]], add(top, [0, 0.55, 0]), 0.07, 0.04, POLE);
-  if (s) turned(Y, add(top, [0, 0.45, 0]), [[0.01, 0], [0.11, 0.09], [0.1, 0.2], [0.02, 0.36]], s === 2 ? 8 : 5, () => SAFFRON);
-}
 /** A carpet, with a border and a figure in its middle. */
 function carpet(Y: Yard, put: Put, x: number, z: number, long: number, wide: number, cs: V3[], id: number) {
   const s = Y.detail,
@@ -241,54 +192,67 @@ function hearth(Y: Yard, c: V3) {
   for (let i = 0; i < 3; i++) stick(Y, add(along(c, azel(i * 2.094 + 0.4, 0), 0.62), [0, -0.1, 0]), add(top, mul(azel(i * 2.094 + 0.4, 0), -0.08)), 0.03, 0.02, POLE, { sides: 4 });
   turned(Y, add(c, [0, 0.5, 0]), [[0.05, 0], [0.18, 0.08], [0.2, 0.2], [0.13, 0.32]], Y.detail === 2 ? 8 : 5, () => hex("#3f3a38"));
 }
-/** A pennant on a tall pole; the wind has it. */
-function banner(Y: Yard, p: V3, h: number, long: number, cs: V3[]) {
-  stick(Y, [p[0], -0.4, p[2]], [p[0], h, p[2]], 0.05, 0.03, POLE);
-  sheet(Y.leaf, breaks(0, 1, [0.5, 0.2, 0.09][Y.detail]), [0, 0.5, 1], (u, v) => [p[0] + 0.12 * Math.sin(u * 5 + 1) * u, h - 0.08 - (0.5 * (1 - 0.75 * u)) * v - 0.25 * u * u, p[2] + u * long], () => [1, 0, 0], (_p, u, v) => cs[Math.floor(u * 5 + (v > 0.5 ? 0.5 : 0)) % cs.length], { wind: (u) => 0.75 * u });
+/** Loads set down in a curve against the wind, two high here and there, a saddle or a folded cloth on them. */
+function loads(Y: Yard, c: V3, r: number, from: number, to: number, id: number) {
+  const n = [6, 9, 12][Y.detail];
+  for (let i = 0; i < n; i++) {
+    const a = azel(lerp(from, to, i / (n - 1)), 0),
+      q = (j: number) => h1(i * 3.9 + j * 2.3 + id),
+      p = along(c, a, r + 0.3 * (q(1) - 0.5)),
+      col = [WOOL, GOAT, SACK, MADDER, SACK, WOOL][Math.floor(q(2) * 6)],
+      h = 0.27 + 0.1 * q(3);
+    bale(Y, add(p, [0, h * 0.8, 0]), [0.42 + 0.14 * q(4), h, 0.36], i + id, col);
+    if (Y.detail && q(5) < 0.45) bale(Y, add(p, [0.06, h * 2.1, 0]), [0.32, 0.2, 0.28], i + id + 40, [SACK, INDIGO, WOOL][Math.floor(q(6) * 3)]);
+  }
 }
 
 const desertcamp: Model = (seed, P) => {
   const Y = yard(seed, P),
     habit = habitOf(seed),
-    own = [3, 5.2, 3, 3.4, 3.6, 4.6][habit],
+    own = [3, 2.9, 3, 3.4, 2, 4.2][habit],
     k = (P.h === undefined ? own * (0.94 + 0.14 * h1(seed * 3.7)) : Number(P.h)) / own,
     e = (i: number) => h1(i * 3.1 + Y.ph),
     ground = setAt([0, 0], 0),
-    rug = [[MADDER, INDIGO, CREAM, SAFFRON], [INDIGO, MADDER, SAFFRON, CREAM], [ROSE, GOAT, CREAM, TEAL], [TEAL, MADDER, CREAM, SAFFRON]],
+    rug = [[MADDER, INDIGO, CREAM, SACK], [INDIGO, MADDER, SACK, CREAM], [MADDER, GOAT, CREAM, SACK], [GOAT, MADDER, CREAM, INDIGO]],
     /** Cushions and jars, bales and saddles, so many of each about a place. */
     things = (put: Put, x: number, z: number, n: number, id: number) => {
       for (let i = 0; i < Math.ceil(n * [0.4, 0.8, 1][Y.detail]); i++) {
         const q = (j: number) => h1(i * 4.7 + j * 1.9 + id),
           c = put(x + (q(1) - 0.5) * 2.6, 0, z + (q(2) - 0.5) * 1.2);
         if (q(3) < 0.35) jar(Y, c, 0.55 + 0.45 * q(4), [hex("#a5684a"), hex("#c08f66"), TEAL][Math.floor(q(5) * 3)]);
-        else bale(Y, add(c, [0, 0.2, 0]), [0.32 + 0.2 * q(4), 0.2 + 0.1 * q(5), 0.24], i + id, [MADDER, SAFFRON, INDIGO, CREAM, ROSE, GOAT][Math.floor(q(6) * 6)]);
+        else bale(Y, add(c, [0, 0.2, 0]), [0.32 + 0.2 * q(4), 0.2 + 0.1 * q(5), 0.24], i + id, [MADDER, SACK, INDIGO, CREAM, WOOL, GOAT][Math.floor(q(6) * 6)]);
       }
     };
   if (habit === 0) {
     const t = setAt([-1.6, -1], 0.12);
-    longTent(Y, t, { long: 9, deep: 4.2, high: 2.9, poles: 3, cloth: stripes([MADDER, CREAM, MADDER, INDIGO, CREAM], [0.62, 0.16, 0.5, 0.28, 0.16]), wall: stripes([GOAT, CREAM], [0.5, 0.12]) });
+    longTent(Y, t, { long: 9, deep: 4.2, high: 2.9, poles: 3, cloth: stripes([WOOL, PALE, WOOL, MADDER, PALE], [0.8, 0.12, 0.6, 0.3, 0.12]), wall: stripes([GOAT, CREAM], [0.5, 0.12]) });
     carpet(Y, t, -1.6, 0.2, 3, 2, rug[0], 1), carpet(Y, t, 1.9, 0.5, 2.6, 1.8, rug[1], 2), carpet(Y, t, 0.2, 3, 2.7, 1.7, rug[3], 3);
     things(t, -2, -0.9, 6, 11), things(t, 2.2, -0.9, 5, 23);
     well(Y, ground, 5.6, 1.9, false);
     for (let i = 0; i < 3; i++) jar(Y, ground(4.1 + 0.45 * i, 0, 2.5 + 0.35 * e(i)), 0.6 + 0.25 * e(i + 5), hex(["#a5684a", "#8f5a44", "#bd8a62"][i]));
   } else if (habit === 1) {
-    const t = setAt([-1.5, -0.6], -0.1);
-    pavilion(Y, t, { r: 3, wall: 2, high: 4.7, gores: 14, cs: [WHITE, INDIGO], trim: SAFFRON });
-    longTent(Y, setAt([4.6, -0.9], -0.35), { long: 4.6, deep: 3, high: 2.2, poles: 2, cloth: stripes([SAFFRON, CREAM, ROSE], [0.55, 0.14, 0.3]), wall: stripes([SAFFRON, CREAM], [0.6, 0.14]) });
-    carpet(Y, t, 0, 4.2, 1.7, 3.1, rug[0], 4), things(setAt([4.6, -0.9], -0.35), 0, 0.2, 5, 31);
-    banner(Y, ground(1.9, 0, 2.6), 4.9, 2, [MADDER, SAFFRON]), banner(Y, ground(-4.9, 0, 2), 4.5, 1.8, [INDIGO, CREAM]);
+    // three of one family, no two of a size, round one fire
+    const cloth = stripes([GOAT, WOOL, GOAT, PALE], [0.7, 0.3, 0.5, 0.1]),
+      a = setAt([-4.4, 0.3], 0.75),
+      b = setAt([0.4, -2.2], 0.05),
+      c = setAt([4.7, 0.6], -0.8);
+    longTent(Y, a, { long: 5.2, deep: 3.4, high: 2.3, poles: 2, cloth, wall: stripes([GOAT, PALE], [0.6, 0.1]), shut: true });
+    longTent(Y, b, { long: 7.2, deep: 4, high: 2.8, poles: 3, cloth: stripes([WOOL, GOAT, WOOL, MADDER], [0.6, 0.35, 0.6, 0.18]), wall: stripes([WOOL, PALE], [0.6, 0.1]), shut: true });
+    longTent(Y, c, { long: 3.8, deep: 3, high: 2, poles: 1, cloth: stripes([PALE, WOOL], [0.7, 0.16]), wall: stripes([PALE, WOOL], [0.5, 0.1]), shut: true });
+    carpet(Y, b, 0, 0.7, 3.2, 1.9, rug[0], 4), carpet(Y, a, 0, 0.6, 2.4, 1.6, rug[2], 5);
+    hearth(Y, ground(0.3, 0, 2.9)), things(b, 0.4, -0.6, 5, 31), things(a, 0, -0.5, 3, 37), things(ground, 1.9, 3.6, 3, 41);
   } else if (habit === 2) {
     const cloth = stripes([GOAT, CREAM, GOAT, MADDER, GOAT], [0.75, 0.13, 0.4, 0.16, 0.3]),
       a = setAt([-3.6, -0.6], 0.55),
       b = setAt([3.9, -1], -0.5);
     longTent(Y, a, { long: 7.4, deep: 4, high: 2.6, poles: 3, cloth, wall: stripes([GOAT, CREAM], [0.6, 0.1]), shut: true });
-    longTent(Y, b, { long: 6, deep: 3.8, high: 2.9, poles: 2, cloth: stripes([GOAT, ROSE, GOAT, CREAM], [0.55, 0.2, 0.7, 0.13]), wall: stripes([GOAT, MADDER], [0.6, 0.12]), shut: true });
+    longTent(Y, b, { long: 6, deep: 3.8, high: 2.9, poles: 2, cloth: stripes([GOAT, WOOL, GOAT, CREAM], [0.55, 0.2, 0.7, 0.13]), wall: stripes([GOAT, MADDER], [0.6, 0.12]), shut: true });
     carpet(Y, a, 0.4, 0.6, 3.2, 1.9, rug[2], 5), carpet(Y, b, 0, 0.6, 2.8, 1.9, rug[0], 6);
     hearth(Y, ground(0.3, 0, 3.4)), things(a, 0.5, -0.7, 5, 43), things(b, 0, -0.6, 5, 57), things(ground, 1.2, 4.6, 3, 61);
   } else if (habit === 3) {
     // no more than a shade, and what lies under it
     const t = setAt([-1.4, 0], 0.2),
-      cloth = stripes([TEAL, CREAM, SAFFRON, CREAM], [0.5, 0.2, 0.32, 0.2]),
+      cloth = stripes([PALE, INDIGO, PALE, WOOL], [0.9, 0.2, 0.9, 0.1]),
       top = (u: number, v: number): V3 => t((u - 0.5) * 6.2 * (1 - 0.1 * Math.sin(Math.PI * v)), 2.1 + 1.05 * (1 - v) * (0.35 + 0.65 * u) + 0.25 * u - 0.55 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) - 0.22 * Math.sin(Math.PI * u) - 0.16 * Math.sin(Math.PI * v), (v - 0.5) * 4.4 * (1 - 0.13 * Math.sin(Math.PI * u)));
     for (const f of [1, -1]) striped(Y, cloth, 6.2, breaks(0, 1, [0.25, 0.1, 0.05][Y.detail]), breaks(0, 1, [0.25, 0.1, 0.05][Y.detail]), (u, v) => add(top(u, v), [0, f > 0 ? 0 : -0.03, 0]), [0, f, 0], (p) => mottle(p, 0.8, Y.ph) * (f > 0 ? 1 : 0.62), { by: "u", open: f > 0 ? 0.95 : 0.5 });
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
@@ -301,20 +265,18 @@ const desertcamp: Model = (seed, P) => {
     things(t, -0.6, -0.8, 7, 71), things(t, 1.6, -0.4, 3, 83);
     well(Y, ground, 4.3, 0.7, true);
   } else if (habit === 4) {
-    // three small ones in a row, each its own colour
-    for (const [i, [x, z, w]] of [[-4.3, 0, 0.25], [0, -0.8, 0], [4.2, 0.1, -0.3]].entries()) {
-      const t = setAt([x, z], w);
-      pavilion(Y, t, { r: 1.75 + 0.15 * i * (2 - i), wall: 1.55, high: [3.2, 3.6, 3][i], gores: 10, cs: [[INDIGO, CREAM], [MADDER, SAFFRON], [TEAL, WHITE]][i], trim: [SAFFRON, INDIGO, ROSE][i] });
-      carpet(Y, t, 0, 2.5, 1.3, 1.8, rug[(i + 1) % 4], 9 + i);
-    }
-    hearth(Y, ground(1.6, 0, 3.9)), things(ground, -1.9, 2.8, 4, 91), things(ground, 6.6, 1.6, 4, 97);
+    // a caravan's halt: its loads set down in a ring, one low tent, a fire
+    const t = setAt([-1.6, -1.5], 0.15);
+    longTent(Y, t, { long: 4.2, deep: 2.8, high: 1.9, poles: 2, cloth: stripes([PALE, WOOL, PALE, MADDER], [0.8, 0.14, 0.8, 0.14]), wall: stripes([PALE, WOOL], [0.6, 0.12]), shut: true });
+    loads(Y, ground(0.4, 0, 0.6), 4.3, -0.95, 1.05, 3), loads(Y, ground(0.4, 0, 0.6), 4.5, 2.3, 3.6, 17);
+    hearth(Y, ground(1.3, 0, 1.6)), carpet(Y, t, 0.1, 0.4, 2.2, 1.5, rug[0], 9), carpet(Y, ground, 0, 2.9, 1.9, 1.2, rug[2], 10), things(ground, 2.7, 2.7, 3, 91);
   } else {
-    // open on all sides under two high peaks
+    // a great one, open in front from end to end
     const t = setAt([-1, -0.3], 0.05);
-    longTent(Y, t, { long: 9.5, deep: 5.6, high: 4.1, poles: 2, front: 0.6, cloth: stripes([SAFFRON, WHITE, MADDER, WHITE], [0.55, 0.16, 0.55, 0.16]), wall: stripes([MADDER, WHITE], [0.5, 0.16]) });
+    longTent(Y, t, { long: 9.5, deep: 5.6, high: 3.6, poles: 3, front: 0.6, cloth: stripes([GOAT, MADDER, GOAT, WOOL], [0.9, 0.34, 0.9, 0.2]), wall: stripes([GOAT, MADDER], [0.8, 0.16]) });
     carpet(Y, t, -2.4, 0.6, 3.1, 2.2, rug[0], 12), carpet(Y, t, 1.5, 0.7, 3.4, 2.2, rug[3], 13), carpet(Y, t, -0.6, 3.6, 1.7, 2.6, rug[1], 14);
     things(t, -2.4, -0.9, 7, 101), things(t, 1.8, -0.8, 6, 109);
-    well(Y, ground, 6.2, 2.4, false), banner(Y, ground(-6.1, 0, 2.6), 4.9, 2.1, [TEAL, SAFFRON]), banner(Y, ground(4.4, 0, 3.4), 4.5, 1.9, [MADDER, WHITE]);
+    well(Y, ground, 6.2, 2.4, false), loads(Y, ground(-1.5, 0, 0.5), 5.6, 1.9, 2.9, 23);
   }
   return [Y.m, Y.glow, Y.leaf].filter((m) => m.tris > 0).map((m) => {
     const d = m.done();

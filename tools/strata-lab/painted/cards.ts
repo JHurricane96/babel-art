@@ -126,6 +126,10 @@ export class Pictures {
 export const LINES = { value: 1 };
 /** How much finer than the points of the screen a picture is read (halvings), and how much harder its edge is made. */
 export const CRISP = { value: new THREE.Vector2(1, 1.6) };
+/** How far each of four clearings has got: what stands where something is being built dissolves over some seconds, and only then is it off the lists. (It went at once: two trees 75 points high at 27.7 km of
+ * 20261223.) Which of them a thing goes with is the whole part of its own number, `turn.z` (0: it stays). */
+export const CLEARS = 4;
+export const LEAVES = (z: string) => `(${z} < 1.0 ? 0.0 : dot(leaves4, vec4(equal(ivec4(int(${z})), ivec4(1, 2, 3, 4)))))`;
 /** All of one wood's (or of what stands low): one draw. */
 export class Cards {
   mesh: THREE.Mesh;
@@ -138,6 +142,7 @@ export class Cards {
   constructor(
     public pics: Pictures,
     fading: <M extends THREE.Material>(m: M) => M,
+    leaving: { value: THREE.Vector4 },
   ) {
     const g = this.g,
       { slot: SLOT, sides: SIDES, across: ACROSS, kinds } = pics.size,
@@ -149,17 +154,17 @@ export class Cards {
     this.mesh = flowing(g, {
       leafy: "1.0",
       shadow: false,
-      uniforms: { eyeAt: EYE, band: { value: this.band }, cardC: { value: pics.colour }, cardN: { value: pics.faces }, cardD: { value: pics.depths }, lines: LINES, crisp: CRISP, many: this.many },
-      // card: its pictures' place, half their width, its foot; how: its top, its own line (Wood's `turn.w`), and how the wind moves it (0: not); turn: how it stands
-      decl: `attribute vec4 stand, card; attribute vec3 how, hue; attribute vec2 turn; uniform vec4 band; uniform vec3 eyeAt; uniform float lines; uniform vec2 crisp; varying vec2 vFade; varying vec3 vCard, vFace, vOut, vCast; varying vec2 vOn;`,
+      uniforms: { eyeAt: EYE, band: { value: this.band }, cardC: { value: pics.colour }, cardN: { value: pics.faces }, cardD: { value: pics.depths }, lines: LINES, crisp: CRISP, many: this.many, leaves4: leaving },
+      // card: its pictures' place, half their width, its foot; how: its top, its own line (Wood's `turn.w`), and how the wind moves it (0: not), and twice the number of the clearing it goes with; turn: how it stands
+      decl: `attribute vec4 stand, card; attribute vec3 how, hue; attribute vec2 turn; uniform vec4 band; uniform vec3 eyeAt; uniform float lines; uniform vec4 leaves4; uniform vec2 crisp; varying vec2 vFade; varying vec3 vCard, vFace, vOut, vCast; varying vec2 vOn;`,
       pose: `vec3 f = vec3(eyeAt.x - stand.x, 0.0, eyeAt.z - stand.z); float d = length(f); f /= max(d, 0.01); vec3 r = vec3(f.z, 0.0, -f.x); float y = mix(card.w, how.x, position.y), h = clamp(y, 0.0, 1.25);
         // (which of its sides we see: the fragments choose)
         vFace = vec3(f.x, f.z, atan(turn.x * f.x - turn.y * f.z, turn.y * f.x + turn.x * f.z) * ${(SIDES / 2 / Math.PI).toFixed(6)}); vOn = vec2(position.x, position.y);
         n = f; a = stand.xyz + (r * position.x * card.z + vec3(0.0, y, 0.0)) * stand.w; p = a;
         // (it leans as the far versions of trees do, plants.ts, AFAR)
-        if (how.z > 0.0) { float H = stand.w, top = 0.075 * H * h * sqrt(h), swing = sin(6.2832 / (1.5 + 0.095 * H) * T + how.z * 6.2832), front = vn3(vec3((dot(stand.xz + here, blow) - (T - 0.5) * 15.0) / 21.0, dot(stand.xz + here, vec2(-blow.y, blow.x)) / 52.0, T * 0.06 + 3.0)), g = gust * (0.12 + 0.72 * smoothstep(0.24, 0.78, front));
+        float own = how.z - 2.0 * floor(how.z * 0.5); if (own > 0.0) { float H = stand.w, top = 0.075 * H * h * sqrt(h), swing = sin(6.2832 / (1.5 + 0.095 * H) * T + own * 6.2832), front = vn3(vec3((dot(stand.xz + here, blow) - (T - 0.5) * 15.0) / 21.0, dot(stand.xz + here, vec2(-blow.y, blow.x)) / 52.0, T * 0.06 + 3.0)), g = gust * (0.12 + 0.72 * smoothstep(0.24, 0.78, front));
           p.xz += blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing); }
-        vFade = vec2(smoothstep(band.x, band.y, d / how.y), smoothstep(band.z, band.w, d / (band.w > 1400.0 ? 1.0 : how.y * clamp(0.35 + 0.65 * stand.w, 0.5, 1.8))));
+        vFade = vec2(smoothstep(band.x, band.y, d / how.y), max(smoothstep(band.z, band.w, d / (band.w > 1400.0 ? 1.0 : how.y * clamp(0.35 + 0.65 * stand.w, 0.5, 1.8))), ${LEAVES("(how.z * 0.5)")}));
         vCard = vec3(card.xy, clamp(log2(${(SLOT - 2 * ROOM).toFixed(1)} * max(d, 1.0) / (lines * stand.w * (how.x - card.w))) - crisp.x, 0.0, ${LEAST.toFixed(1)})); vOut = f * card.z * stand.w;`,
       tint: "vColor.rgb = hue;",
       lit: (m) => {
@@ -192,6 +197,8 @@ export class Cards {
     });
     delete this.mesh.userData.moves;
     this.mesh.castShadow = false;
+    // (after all that may stand before them)
+    this.mesh.renderOrder = 1;
     this.mesh.onBeforeRender = (r) => void (this.many.value = r.getRenderTarget()?.samples ? 1 : 0);
   }
   /** Fill it with so many, as `put` says of each: where it stands (4), its pictures and shape (4), how (3), how it is turned (2), its hue (3). */
