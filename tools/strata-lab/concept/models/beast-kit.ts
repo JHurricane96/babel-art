@@ -283,7 +283,7 @@ function resting(b: Build, u: number, w: number): Pose {
         x: lerp(x, STAND[i][0] * leg, e),
         y: e > 0.999 ? 0 : low * (1 - e) + 0.05 * leg * Math.sin(Math.PI * e),
         lean: lerp(i < 2 ? 90 : -90, stand, e),
-        fold: i < 2 ? lerp((30 - (l.hock ?? -22)) / 20, 0, back) : lerp(kneel.fold, 0, front),
+        fold: i < 2 ? lerp((30 - (l.hock ?? -22)) / 20, 0, back) : lerp(kneel.fold, 0.62 * (1 - front), e), // (the knee goes up and forward as the foot is put down)
         out: (1 - e) * Math.max(0, (i < 2 ? 0.95 : 0.8) * wide(l.at[0] + (i < 2 ? 0.3 : 0.1) * leg) - l.z),
       };
     },

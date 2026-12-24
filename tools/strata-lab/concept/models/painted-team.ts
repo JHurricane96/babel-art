@@ -48,7 +48,7 @@ const dog = ([dark, side, pale]: [V3, V3, V3], rests: boolean): Build => {
       const d = k.detail;
       for (const s of [1, -1]) k.rod([k.H(-0.02, 0.05, 0.04 * s), k.H(-0.035, 0.09, 0.046 * s), k.H(-0.035, 0.132, 0.044 * s)], [0.028, 0.022, 0.002], (i) => tone(dark, i ? 1 : 1.3));
       // the tail curls up over the back, pale underneath; lying down, it is round beside them
-      const up = 1 - clamp(1.2 * (k.B(-0.4, 0.5)[1] < 0.42 ? 1 - smooth(0.2, 0.42, k.B(-0.4, 0.5)[1]) : 0)),
+      const up = smooth(0.17, 0.48, k.B(-0.4, 0.5)[1]),
         T = ([[-0.4, 0.565, 0], [-0.52, 0.66, 0.01], [-0.5, 0.8, 0.03], [-0.36, 0.83, 0.05], [-0.27, 0.75, 0.06]] as V3[]).map((p, i) => mix(add(k.B(-0.4, 0.56), [[0, 0, 0], [-0.13, -0.07, 0.05], [-0.13, -0.13, 0.17], [-0.01, -0.15, 0.24], [0.1, -0.16, 0.25]][i] as V3), k.B(p[0], p[1] + 0.02 * k.pose.tail, p[2]), up));
       k.rod(T, [0.036, 0.05, 0.062, 0.055, 0.008], (i) => (i > 2 ? pale : mix(dark, side, 0.2)));
       // the harness: a red band round the chest, another along to the tail
@@ -110,7 +110,8 @@ function pose(clip: ClipName, u: number, detail: number): Posed {
     const lies = clip === "graze" || clip === "raise",
       b = DOGS[coat][lies ? 1 : 0],
       // (the one in front is up first)
-      t = clip === "raise" ? clamp(1.45 * u - 0.09 * (4 - i)) : (u + on) % 1,
+      // (lying, each begins with its head straight, as they are when they start to get up)
+      t = clip === "raise" ? clamp(1.45 * u - 0.09 * (4 - i)) : lies ? (u * (i === 2 ? 2 : 1) + (i % 2) / 2) % 1 : (u + on) % 1,
       p = poseAt(b, clip, t),
       o = build(b, p, fine),
       tug = frame(b, p).B(-0.36, 0.6);

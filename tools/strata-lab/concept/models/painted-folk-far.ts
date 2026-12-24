@@ -35,10 +35,10 @@ function block(m: Mesh, k: Held, x: number, y: number, z: number, [l, h, w]: V3,
 const fishing = (o: Own): Folk => {
   const HOLE = 1.02,
     // how high the rod's tip is over the round
-    tip = (u: number) => 0.62 + 0.07 * Math.max(0, wave(4 * u)) * smooth(0.62, 0.52, u) + 0.46 * smooth(0.58, 0.72, u) * smooth(0.98, 0.82, u),
+    tip = (u: number) => 0.62 + 0.07 * Math.max(0, wave(4 * u)) * smooth(0.54, 0.48, u) + 0.42 * smooth(0.5, 0.74, u) * smooth(1, 0.76, u),
     at = (u: number): Doing => {
       const y = tip(u),
-        up = (y - 0.62) / 0.46,
+        up = (y - 0.62) / 0.42,
         hand: V3 = [0.44 - 0.04 * up, 0.6 + 0.3 * up, 0.13];
       return { hip: [0, 0.4, 0], bend: 0.5 - 0.2 * up, head: 0.62 - 0.12 * up + 0.03 * wave(u), turn: -0.06, face: 0.06, feet: [[0.44, 0.08, 0.19], [0.4, 0.08, -0.17]], toes: [0, 0], hands: [hand, [0.33, 0.5, -0.1]] };
     };
@@ -204,7 +204,7 @@ const leading = (o: Own): Folk => {
 
 /** On their heels by the fire: the pot goes up at arm's length and pours a long thin stream into a glass, and comes down again. */
 const pouring = (o: Own): Folk => {
-  const lift = (u: number) => smooth(0.08, 0.36, u) * smooth(0.86, 0.66, u),
+  const lift = (u: number) => smooth(0.02, 0.4, u) * smooth(0.98, 0.62, u),
     at = (u: number): Doing => {
       const y = lift(u);
       return { hip: [0, 0.27, 0], bend: 0.3 - 0.14 * y, head: 0.55 - 0.3 * y, turn: -0.12 * y, face: 0.1, feet: [[-0.03, 0.09, 0.13], [-0.05, 0.09, -0.13]], toes: [2.75, 2.75], hands: [[0.42 - 0.18 * y, 0.56 + 0.62 * y, 0.17], [0.47, 0.45, -0.1]] };
@@ -218,7 +218,7 @@ const pouring = (o: Own): Folk => {
     more(m, k, _d, clip, u) {
       const s = k.size,
         n = [6, 9, 16][k.detail],
-        pour = clip === "raise" ? 0 : smooth(0.2, 0.3, u) * smooth(0.8, 0.72, u),
+        pour = clip === "raise" ? 0 : smooth(0.12, 0.34, u) * smooth(0.86, 0.68, u),
         [h, g] = k.hands,
         tip = 0.85 * smooth(0, 0.4, pour) + 0.1,
         // the pot hangs from its handle at the back and tips toward the glass
@@ -228,10 +228,10 @@ const pouring = (o: Own): Folk => {
       const mouth = P(0.31, 0.05);
       rod(m, k, [P(0.18, -0.08), P(0.25, -0.03), mouth], 0.014, BRASS);
       rod(m, k, [P(0.06, 0.02), P(-0.02, 0.0), P(0.05, -0.09)], 0.012, tone(BRASS, 0.6));
-      // the stream, as thin as a pencil; not there, it lies in the glass
+      // the stream, as thin as a pencil: it comes down from the spout, and goes back up into it
       const glass = add(g, [0.06 * s, 0.03 * s, 0.01 * s]),
-        c1 = pour > 0.5 ? mouth : add(glass, [0, 0.012 * s, 0]);
-      rod(m, k, [c1, mix(c1, glass, 0.5), glass], pour > 0.5 ? (k.detail ? 0.006 : 0.011) : 0.003, hex("#b0703a"));
+        low = mix(add(mouth, [0, -0.01 * s, 0]), glass, pour);
+      rod(m, k, [mouth, mix(mouth, low, 0.5), low], (k.detail ? 0.006 : 0.011) * smooth(0, 0.2, pour) + 0.0005, hex("#b0703a"));
       const cup = (c: V3, r = 0.03) => loft(m, [-0.045, 0.045, 0.046].map((y, i): Ring => ({ c: add(c, [0, y * s, 0]), w: (i === 2 ? 0.6 : 1) * r * s, h: (i === 2 ? 0.6 : 1) * r * s, col: i ? hex("#a8622e") : undefined })), [4, 6, 10][k.detail], [1, 0, 0], (_i, _a, c) => c, hex("#cfe0d8"));
       cup(glass);
       // a rug under them, and a tray with more glasses
