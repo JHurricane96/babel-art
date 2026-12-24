@@ -1,13 +1,13 @@
 {
- "at": "2026-12-24 06:52:12",
+ "at": "2026-12-24 09:06:38",
  "parts": 20,
- "frames": 420,
+ "frames": 1020,
  "fps": 30,
  "limit": 600,
  "commit": "",
  "run": [
   "tools/strata-lab/concept/stage/film.mjs",
-  "tools/strata-lab/concept/stage/scenes/flush.ts",
+  "tools/strata-lab/concept/stage/scenes/squall.ts",
   "{out}",
   "--look=paint",
   "--w=1920",
@@ -18,6 +18,6 @@
   "--jobs=1",
   "--lead=0.4",
   "--crf=6",
-  "--view=close"
+  "--view=film"
  ]
 }
