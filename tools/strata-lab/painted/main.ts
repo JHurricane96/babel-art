@@ -9,7 +9,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec, hash2 } from "../vista/common";
 import { PART } from "../vista/grids";
-import { append, cumulativeOf, pointAt } from "../vista/journey";
+import { append, cumulativeOf, pointAt, tailOf } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
 import { REGIONS, regionOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
@@ -32,6 +32,7 @@ import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
+import { Glide, LOOK, outlook } from "./glide";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -140,7 +141,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (t) => renderer.initTexture(t),
   ),
   works: Works = new Works(
-    (way, seed, kind, nth) => ask({ type: "site", way, seed, kind, nth }).then((d) => d.site),
+    (way, seed, kind, nth, lane) => ask({ type: "site", way, seed, kind, nth, lane }).then((d) => d.site),
     (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
     () => $("loading").hidden,
     (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
@@ -150,7 +151,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   gusts = new Gusts();
 herds.on = !without("herds");
 works.on = !without("works");
-works.changed = () => grass.mow(works.all.flatMap((w) => w.site.mown.map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) }))).sort((a, b) => a.d - b.d).map((q) => q.m));
+works.changed = life.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
 works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
@@ -167,7 +168,7 @@ grass.slow = true;
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -371,15 +372,41 @@ let time = 0,
 /** A recording drawn again (`painted.be`): so high the camera stood. */
 let put1: number | undefined;
 /** Stand the camera where we are; it says which way it looks. */
+/** How high the ground is to whoever walks there: evened out over some metres, for nobody's head follows every bump. (x, z: in the world) */
+function trodden(x: number, z: number) {
+  const g = grids.height(x, z);
+  return Math.max(g, 0.4 * g + 0.15 * (grids.height(x + 6, z) + grids.height(x - 6, z) + grids.height(x, z + 6) + grids.height(x, z - 6)));
+}
+/** How high the camera goes on the walk (glide.ts); and where the eye should be over the land in the next seconds, if we walk on as we do. */
+const glide = new Glide();
+function foreseen1() {
+  const n = Math.round(outlook(going) / LOOK),
+    out: number[] = [];
+  let a = along,
+    v = going;
+  for (let i = 0; i < n; i++) {
+    v += (stride(a, v) - v) * (1 - Math.exp(-LOOK / 0.8));
+    a = Math.min(wayEnd(), a + v * LOOK);
+    // (the eye comes half a second behind)
+    out.push(trodden(...onWay(a - v * 0.5)) + eye.up + rise.now);
+  }
+  return out;
+}
+/** How fast one goes at a place of the way: slower uphill. By the rise over a few metres, and at speed over some more: a wall across the way is no hill. */
+function stride(at: number, v: number) {
+  const wide = Math.max(2, v * 0.25),
+    grade = (grids.height(...onWay(at + wide)) - grids.height(...onWay(at - wide))) / (2 * wide);
+  return (WALK * pace) / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade));
+}
 function pose(dt: number) {
   const x = eye.x,
     z = eye.z,
     H = (dx: number, dz: number) => grids.height(x + origin.x + dx, z + origin.z + dz),
     ground = H(0, 0),
-    // (the ground round about, evened out: nobody's head follows every bump)
-    y = Math.max(ground, 0.4 * ground + 0.15 * (H(6, 0) + H(-6, 0) + H(0, 6) + H(0, -6))) + eye.up + rise.now,
+    y = trodden(x + origin.x, z + origin.z) + eye.up + rise.now,
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
-  cam.position.set(x, landed ? y : Math.max(ground + 1.7, cam.position.y + (y - cam.position.y) * (1 - Math.exp(-dt * (2.5 + going * 0.3)))), -z);
+  if (landed) glide.land();
+  cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined), -z);
   landed = false;
   if (put1 !== undefined) cam.position.y = put1;
   cam.lookAt(cam.position.clone().add(fwd));
@@ -625,6 +652,8 @@ let chores: (() => void)[] = [];
 const chore = <T,>(f: () => T) => new Promise<T>((ok, no) => chores.push(() => { try { ok(f()); } catch (e) { no(e as Error); } })),
   /** For checks: what happened in which frame, and how long the layings took. */
   notes: { frame: number; what: string; ms: number }[] = [];
+/** Steps in which time went on. Where we look and how high we rise go by these: by all of them, those of waiting for land counted too, and two parts of one film, drawn on two machines, looked different ways. */
+let strides = 0;
 let ticks = 0,
   /** How long a frame takes just now (ms). */
   pulse = 16;
@@ -904,7 +933,7 @@ async function trace(p: Spot, to: number): Promise<Fore["road"]> {
   while (wayAt[wayAt.length - 1] < past + to && cursor < dayEnd() - 1) {
     const [x, z] = way[way.length - 1],
       until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: tailOf(way) });
     cursor = until;
     if (!d.way || d.way.length < 2) continue;
     if (way.length < 2) way = d.way;
@@ -921,7 +950,7 @@ async function find(to: number) {
   while (my === trip && wayEnd() < to && cursor < dayEnd() - 1) {
     const [x, z] = way[way.length - 1],
       until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: tailOf(way), avoid: works.all.flatMap((w) => (w.site.floats || w.site.over ? [] : w.site.clear.map(([a, b, r]) => [a, b, r + 5]))) });
     if (my !== trip) return;
     cursor = until;
     if (!d.way || d.way.length < 2) continue;
@@ -1155,12 +1184,14 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     ready(works.warm(true));
     motes.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
-    const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
+    const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
+    life.ground.warm(true);
     for (const [m] of hid) m.visible = true;
     for (let k = 0; k < 2; k++) draw(1 / 60);
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
+    life.ground.warm(false);
     herds.warm();
     works.warm(false);
     motes.warm(false);
@@ -1434,18 +1465,25 @@ function weigh(v: number) {
   }
   if (best !== lean.to) (lean.to = best), (lean.held = 0);
 }
+/** How open the ground is, for a small bird: short grass by a house or where others grazed; not among bushes. */
+function bare(x: number, z: number) {
+  let o = works.all.some((w) => w.site.mown.some((m) => Math.hypot(m[0] - x, m[1] - z) < 0.8 * m[2])) ? 0.9 : 0.6;
+  low.standing(x, z, 2, (_a, _b, h) => (o -= 0.3 * Math.min(1, h)));
+  return Math.max(0, o);
+}
 /** What the birds are told. */
 function about(): Here {
   const x = eye.x + origin.x,
     z = eye.z + origin.z,
     [ax, az] = walkOn ? onWay(along + 4) : [x, z];
-  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns };
+  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
 const walker = (): Walker => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half() });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
+  if (dt > 0) strides++;
   const x0 = eye.x,
     z0 = eye.z;
   if (walkOn) walk(dt);
@@ -1501,10 +1539,7 @@ function advance(dt: number) {
 }
 /** On along the way. */
 function walk(dt: number) {
-  const [ax, az] = onWay(along - 2),
-    [bx, bz] = onWay(along + 2),
-    grade = (grids.height(bx, bz) - grids.height(ax, az)) / 4,
-    v = (WALK * pace) / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade)),
+  const v = stride(along, going),
     [px, pz] = onWay(along),
     dx = px - origin.x - eye.x,
     dz = pz - origin.z - eye.z,
@@ -1518,13 +1553,13 @@ function walk(dt: number) {
   eye.x += dx * k;
   eye.z += dz * k;
   rise.t += dt;
-  if (rise.on && ticks % 20 === 0 && pace < 20) lift();
+  if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
   rise.v += (0.05 * Math.max(-24, Math.min(24, rise.to - rise.now)) - 0.45 * rise.v) * dt;
   rise.now = Math.max(0, rise.now + rise.v * dt);
   lean.held += dt;
-  if (lean.on && lean.held > 9 && ticks % 30 === 0 && way.length > 8) weigh(v);
+  if (lean.on && lean.held > 9 && strides % 30 === 0 && way.length > 8) weigh(v);
   lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
   lean.now += lean.v * dt;
   // look to where the way goes, some way on, turning as a head does: gently off, never fast
@@ -1534,7 +1569,8 @@ function walk(dt: number) {
     d = Math.hypot(ux, uz);
   if (d > 20) {
     const w = 0.9,
-      up = grids.height(tx, tz) + 4 - (grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up + 0.55 * rise.now);
+      // (from where the camera is: over a gorge that is high over the ground)
+      up = grids.height(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
     gaze.v += (w * w * turn(Math.atan2(ux, uz) + lean.now - gaze.yaw) - 2 * w * gaze.v) * dt;
     gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
     gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) - gaze.pitch) - 2 * w * gaze.w) * dt;
