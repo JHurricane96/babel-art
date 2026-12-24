@@ -1,0 +1,399 @@
+[
+ {
+  "name": "map0",
+  "at": 12.38,
+  "pace": 30,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.5,
+  "film": [
+   0,
+   0.7,
+   1.4
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "map1",
+  "at": 12.42,
+  "pace": 30,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.5,
+  "film": [
+   0,
+   0.7,
+   1.4
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "map2",
+  "at": 12.46,
+  "pace": 30,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.5,
+  "film": [
+   0,
+   0.7,
+   1.4
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "map3",
+  "at": 12.5,
+  "pace": 30,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.5,
+  "film": [
+   0,
+   0.7,
+   1.4
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "map4",
+  "at": 12.4,
+  "pace": 30,
+  "up": 40,
+  "pitch": -0.6,
+  "secs": 1.5,
+  "film": [
+   0,
+   0.7,
+   1.4
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "map5",
+  "at": 12.44,
+  "pace": 30,
+  "up": 40,
+  "pitch": -0.6,
+  "secs": 1.5,
+  "film": [
+   0,
+   0.7,
+   1.4
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "map6",
+  "at": 12.48,
+  "pace": 30,
+  "up": 40,
+  "pitch": -0.6,
+  "secs": 1.5,
+  "film": [
+   0,
+   0.7,
+   1.4
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "map7",
+  "at": 12.42,
+  "pace": 30,
+  "up": 30,
+  "pitch": -0.5,
+  "secs": 1.5,
+  "film": [
+   0,
+   0.7,
+   1.4
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "map8",
+  "at": 12.46,
+  "pace": 30,
+  "up": 30,
+  "pitch": -0.5,
+  "secs": 1.5,
+  "film": [
+   0,
+   0.7,
+   1.4
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "ric0",
+  "at": 34.46,
+  "pace": 6,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.8,
+  "film": [
+   0,
+   0.9,
+   1.8
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "ric1",
+  "at": 34.475,
+  "pace": 6,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.8,
+  "film": [
+   0,
+   0.9,
+   1.8
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "ric2",
+  "at": 34.49,
+  "pace": 6,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.8,
+  "film": [
+   0,
+   0.9,
+   1.8
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "ric3",
+  "at": 34.505,
+  "pace": 6,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.8,
+  "film": [
+   0,
+   0.9,
+   1.8
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "ric4",
+  "at": 34.52,
+  "pace": 6,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.8,
+  "film": [
+   0,
+   0.9,
+   1.8
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "ric5",
+  "at": 34.535,
+  "pace": 6,
+  "up": 56,
+  "pitch": -0.6,
+  "secs": 1.8,
+  "film": [
+   0,
+   0.9,
+   1.8
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "ric6",
+  "at": 34.48,
+  "pace": 6,
+  "up": 35,
+  "pitch": -0.5,
+  "secs": 1.8,
+  "film": [
+   0,
+   0.9,
+   1.8
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "ric7",
+  "at": 34.5,
+  "pace": 6,
+  "up": 35,
+  "pitch": -0.5,
+  "secs": 1.8,
+  "film": [
+   0,
+   0.9,
+   1.8
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "ric8",
+  "at": 34.52,
+  "pace": 6,
+  "up": 35,
+  "pitch": -0.5,
+  "secs": 1.8,
+  "film": [
+   0,
+   0.9,
+   1.8
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "water1",
+  "at": 34.5,
+  "pace": 6,
+  "own": true,
+  "secs": 1.0,
+  "film": [
+   0,
+   1
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ },
+ {
+  "name": "water2",
+  "at": 34.5,
+  "pace": 6,
+  "up": 20,
+  "pitch": -0.35,
+  "secs": 1.0,
+  "film": [
+   0,
+   1
+  ],
+  "hz": 10,
+  "pics": 8,
+  "more": 14,
+  "further": 2.4,
+  "open": 2.4,
+  "stand": 0.4,
+  "day": "20261224"
+ }
+]
