@@ -716,11 +716,14 @@ async function complete(p: Spot, farToo: boolean) {
     over = () => my !== trip,
     r = sketchy!,
     s = spec(2, p.x, p.z),
-    began = performance.now();
+    began = performance.now(),
+    // (Test speed keeps when the land near by was laid in full, and when all of it, counted from the first picture)
+    trek = goings[goings.length - 1],
+    since = () => Math.round(performance.now() - began);
   completing = true;
   laying[0] = laying[1] = true;
   const some = r.bands.some((l) => l.some(Boolean));
-  await mend(r, [{ ...GRIDS[0] }, { ...GRIDS[1] }], p.z, within(way, GRIDS[0]), true, over, async () => {
+  await mend(r, [{ ...GRIDS[0] }, { ...GRIDS[1] }], p.z, within(way, GRIDS[0]), true, over, async (all) => {
     const T = joined(r.trees),
       U = joined(r.lows),
       at = { x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw },
@@ -737,6 +740,7 @@ async function complete(p: Spot, farToo: boolean) {
       grass.again();
       floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
       note("mended", performance.now() - began);
+      trek[all ? "fineWhole" : "nearWhole"] = since();
     });
   });
   if (over()) return;
@@ -748,6 +752,7 @@ async function complete(p: Spot, farToo: boolean) {
   if (farToo) await bands(2, s, [], (b, r0, r1) => chore(() => !over() && grids.fill(2, r0, r1, b))).then(() => chore(() => !over() && (grids.swap(2, s), (lies[2] = "whole"))));
   if (over()) return;
   completing = false;
+  trek.whole = since();
   mark("complete");
 }
 /** The hills' shadows on a grid, a strip at a time (again, if the sun was moved meanwhile), and `then` what is to be done in the same turn as they are shown. */
