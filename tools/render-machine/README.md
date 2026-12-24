@@ -98,6 +98,8 @@ Then, with the claude-artifacts tools:
 4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`. One file may have 32 MB, all together 1 GB:
    the owner clears what is done with a button on the page.
 
+- **How soon:** the page asks for jobs every five seconds, out of view too, and takes them in the order in which they came to it. Write the real time in `at` (`date -u`): it is only shown and sorted by, but
+  invented times confuse whoever looks. (Until version 4, 2026-12-24 03:35 UTC, a job could wait half a minute and more while the tab was out of view, and one failed when its code could not be fetched at once.)
 - **Paused or closed? Films go to GitHub's machines** (`github/film.sh`, below), small stills are drawn in the session's own container. Do not wait for the laptop with those, and if one was already in
   the list, delete its document there first (`db_write` `delete`, only while it says waiting), or it is drawn twice. Only what measures speed on a real card waits for Resume.
 - **New versions of the page** come to the open tab by themselves within seconds, and it stays switched on. Publish what changed of `index.html`, `run.html` and `poster.jpg`; count `APP` up, and

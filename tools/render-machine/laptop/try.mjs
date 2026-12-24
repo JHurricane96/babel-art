@@ -1,7 +1,8 @@
 // The page with a stand-in for claude.ai's database and storage, in a browser here: does it take a job, draw it and hand over what it made?
-//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900] [--hidden] [--pause] [--timed]       (JOB: what pack.mjs made)
+//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900] [--hidden] [--pause] [--timed] [--deaf]       (JOB: what pack.mjs made)
 // --hidden: as if the page were out of view, with timers that go once a second and no animation frames.
 // --pause: pause once for 5 s in the middle of the first job, and see that it stands still and then goes on (--timed: as a speed test, that begins again).
+// --deaf: the database tells nothing after the beginning, a job is added later, and the first try to fetch its code fails: it is found and drawn all the same.
 // Draws in software, so give it small jobs. The jobs' files, their words and pictures of the page go into OUTDIR.
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,9 +14,9 @@ const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(
 mkdirSync(out, { recursive: true });
 const claude = `{
   const docs = new Map(${JSON.stringify([...files.map((f, i) => [`jobs/${i}`, { title: `Try ${basename(f, ".txt")}`, code: `code${i}`, minutes: 9, by: "a session", timed: args.includes("--timed"), at: `2026-01-01T00:00:0${i}Z` }]), ["presets/a", { title: "Speed on four screens", note: "The walk at 3840x2160, about 2 minutes", code: "code0", order: 1 }]])}), subs = [];
-  const snap = (id, d) => ({ id, exists: !!d, data: () => d, metadata: { fromCache: false } }), list = (c) => ({ docs: [...docs].filter(([p]) => p.startsWith(c + "/")).map(([p, d]) => snap(p.split("/")[1], d)), metadata: { fromCache: false } }), tell = () => subs.forEach(([c, f]) => setTimeout(() => f(list(c)), 5));
+  const snap = (id, d) => ({ id, exists: !!d, data: () => d, metadata: { fromCache: false } }), list = (c) => ({ docs: [...docs].filter(([p]) => p.startsWith(c + "/")).map(([p, d]) => snap(p.split("/")[1], d)), metadata: { fromCache: false } }), deaf = ${args.includes('--deaf')}, tell = () => deaf || subs.forEach(([c, f]) => setTimeout(() => f(list(c)), 5));
   const doc = (p) => ({ get: async () => snap(p, docs.get(p)), set: async (d) => (docs.set(p, structuredClone(d)), tell()), update: async (d) => { if (!docs.has(p)) throw { code: "invalid_argument" }; docs.set(p, { ...docs.get(p), ...structuredClone(d) }); tell(); }, delete: async () => (docs.delete(p), tell()), acquire: async () => ({ acquired: true }) });
-  const db = { doc, collection: (c) => ({ onSnapshot: (f) => (subs.push([c, f]), setTimeout(() => f(list(c)), 50)) }) };
+  const db = { doc, collection: (c) => ({ where: (k, _, v) => ({ get: async () => ({ docs: list(c).docs.filter((d) => d.data()[k] === v) }) }), onSnapshot: (f) => (subs.push([c, f]), setTimeout(() => f(list(c)), 50)) }) };
   const assets = { upload: async (b, o) => { const id = await (await fetch("/_up?type=" + encodeURIComponent(o.type), { method: "POST", body: b })).text(); return { id, sizeBytes: b.size, contentType: o.type }; }, delete: async () => ({ deleted: true }) };
   window.__docs = docs; window.claude = { use: async (n) => ({ db, assets })[n] ?? null };
 }`;
@@ -32,6 +33,10 @@ if (args.includes("--hidden")) await page.addInitScript(() => { const s = window
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForTimeout(600); await page.screenshot({ path: join(out, "1-before.png") });
 await page.click("#power");
+if (args.includes("--deaf")) {
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => { const was = window.fetch; let n = 0; window.fetch = (u, o) => (String(u).startsWith("/_blob/code") && !n++ ? Promise.reject(new TypeError("Failed to fetch")) : was(u, o)); __docs.set("jobs/late", { title: "Late", code: "code0", minutes: 5, status: "waiting", at: "2020" }); window.__late = Date.now(); });
+}
 let shot = 0;
 for (const t = Date.now(); Date.now() - t < 9 * 60e3; ) {
   await page.waitForTimeout(1000);

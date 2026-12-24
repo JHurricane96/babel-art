@@ -67,9 +67,20 @@ footer{padding:16px 24px 28px;font-size:15px}
 const $ = (id) => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 // (told to Claude with the rest, so that it can see when a new version of this page has come to a computer)
-const APP = 3, LOG = 100000, blob = (id) => "/_blob/" + id;
+const APP = 4, LOG = 100000, blob = (id) => "/_blob/" + id;
+const came = new Map(); // (which job came first: what the senders write as their time is not to be relied on)
 let me = store.get("desk-me"); if (!me) store.set("desk-me", (me = "d" + Math.random().toString(36).slice(2, 12)));
-let db = null, assets = null, jobs = [], presets = [], ready = false, on = false, used = !!store.get("desk-used"), run = null, shown = null, trying = false, told = "";
+let db = null, assets = null, jobs = [], presets = [], ready = false, asking = false, slowly = 0, on = false, used = !!store.get("desk-used"), run = null, shown = null, trying = false, told = "";
+
+// ---- Time. Out of view, a page's own timers go once a minute at last, and what the database has to tell comes as late; a worker's go on.
+const waits = new Map(); let clock = null, ticks = 0;
+try {
+  clock = new Worker(URL.createObjectURL(new Blob(["onmessage = ({ data: [id, ms] }) => setTimeout(() => postMessage(id), ms);"], { type: "text/javascript" })));
+  clock.onmessage = ({ data: id }) => { const f = waits.get(id); waits.delete(id); f?.(); };
+  clock.onerror = () => { clock = null; for (const f of waits.values()) setTimeout(f, 0); waits.clear(); };
+} catch {}
+const later = (f, ms) => { if (!clock) return void setTimeout(f, ms); const id = ++ticks; waits.set(id, f); clock.postMessage([id, ms]); };
+const sleep = (ms) => new Promise((f) => later(f, ms)), every = (ms, f) => { let on = true; const go = () => { if (!on) return; f(); later(go, ms); }; later(go, ms); return () => (on = false); };
 
 // ---- This computer
 const card = (() => {
@@ -149,18 +160,34 @@ async function remove(list) {
   if (gone.has(shown)) show(null);
 }
 $("clear").onclick = () => sure($("clear"), "Press again to delete them all", () => remove(jobs.filter((j) => j.status !== "waiting" && j.status !== "running")));
+const line_up = () => { for (const j of jobs) if (j.status === "waiting" && !came.has(j.id)) came.set(j.id, Date.now()); };
+/** Ask for jobs that wait, rather than be told. */
+async function ask() {
+  if (!on || run || trying || !ready || asking) return;
+  asking = true;
+  try {
+    const s = await Promise.race([db.collection("jobs").where("status", "==", "waiting").get(), sleep(15000)]);
+    if (s?.docs.length) {
+      const got = new Map(s.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+      jobs = [...jobs.filter((j) => !got.has(j.id)), ...got.values()].sort((a, b) => String(a.at ?? a.id).localeCompare(String(b.at ?? b.id)));
+      line_up(); lists(); state(); next();
+    }
+    slowly = 0;
+  } catch (e) { slowly = e.code === "resource_exhausted" ? 12 : 3; }
+  asking = false;
+}
 async function next() {
   if (!on || run || trying || !ready || !assets) return;
   trying = true;
   try {
-    for (const j of jobs.filter((x) => x.status === "waiting")) {
+    for (const j of jobs.filter((x) => x.status === "waiting").sort((a, b) => (came.get(a.id) ?? 0) - (came.get(b.id) ?? 0))) {
       if (!(await ref(j.id).acquire({ holder: me, ttlMs: 60000 })).acquired) continue;
       const now = (await ref(j.id).get()).data();
       if (!now || (now.status ?? "waiting") !== "waiting") continue;
       await begin(j.id, now);
       break;
     }
-  } catch (e) { say(`A job could not be started: ${e.message ?? e.code}`); setTimeout(next, 15000); }
+  } catch (e) { say(`A job could not be started: ${e.message ?? e.code}`); later(next, 15000); }
   trying = false;
 }
 async function begin(id, job) {
@@ -168,12 +195,16 @@ async function begin(id, job) {
   await ref(id).update({ status: "running", started: new Date().toISOString(), device: device(), tries: (job.tries ?? 0) + 1, error: "", log: "", results: [] });
   shown = id; state(); beat();
   let html;
-  try { const a = await fetch(blob(job.code)); if (!a.ok) throw new Error(String(a.status)); html = await a.text(); } catch (e) { return end("failed", `its code could not be fetched (${e.message})`); }
-  if (run !== r) return;
+  // (a laptop's network comes and goes)
+  for (let i = 0; html === undefined; i++) {
+    try { const a = await fetch(blob(job.code)); if (!a.ok) throw new Error(String(a.status)); html = await a.text(); }
+    catch (e) { if (run !== r) return; if (i === 7) return end("failed", `its code could not be fetched in eight tries (${e.message})`); r.log += `its code could not be fetched (${e.message}): again\n`; await sleep(2000 + 2000 * i); }
+    if (run !== r) return;
+  }
   r.html = html;
-  r.lease = setInterval(() => {
+  r.lease = every(25000, () => {
     if (worked(r) > (job.minutes ?? 20) * 60) return void end("failed", `it was not through after ${job.minutes ?? 20} minutes`);
-    ref(id).acquire({ holder: me, ttlMs: 60000 }).catch(() => {}); tell(); }, 25000);
+    ref(id).acquire({ holder: me, ttlMs: 60000 }).catch(() => {}); tell(); });
   r.frame = el("iframe", { title: "What is being drawn" }); Object.assign(r.frame.style, { width: "1280px", height: "760px" });
   r.frame.src = "run.html"; stage.append(r.frame); fit(); show(id);
 }
@@ -186,7 +217,7 @@ async function keep(r, name, b) {
   const type = TYPES.test(b.type) ? b.type : "text/plain";
   for (let i = 0; ; i++)
     try { const a = await assets.upload(b, { type }); r.results.push({ name: String(name).slice(0, 120), id: a.id, bytes: a.sizeBytes, type }); if (run === r && shown === r.id) show(r.id); return; }
-    catch (e) { if (i < 3 && (e.code === "store_unavailable" || e.code === "rate_limited")) { await new Promise((f) => setTimeout(f, 3000 * (i + 1))); continue; } r.log += `\n${name} could not be kept: ${e.message ?? e.code}\n`; r.lost = `${name} could not be kept`; return; }
+    catch (e) { if (i < 3 && (e.code === "store_unavailable" || e.code === "rate_limited" || e.code === "upstream_error")) { await sleep(3000 * (i + 1)); continue; } r.log += `\n${name} could not be kept: ${e.message ?? e.code}\n`; r.lost = `${name} could not be kept`; return; }
 }
 addEventListener("message", (e) => {
   const r = run, m = e.data;
@@ -199,13 +230,13 @@ addEventListener("message", (e) => {
 });
 async function end(status, error = "", faults = false) {
   const r = run; if (!r || r.over) return;
-  const secs = Math.round(worked(r) * 10) / 10; r.over = true; clearInterval(r.lease); r.frame?.remove();
+  const secs = Math.round(worked(r) * 10) / 10; r.over = true; r.lease?.(); r.frame?.remove();
   await r.files; await r.writing;
   const said = { status, error: error ?? "", ended: new Date().toISOString(), secs, paused: !!r.paused, log: r.log.slice(-LOG), results: r.results, unseen: r.unseen, faults };
-  for (let i = 0; i < 5; i++) try { await ref(r.id).update(said); break; } catch { await new Promise((f) => setTimeout(f, 4000)); }
+  for (let i = 0; i < 5; i++) try { await ref(r.id).update(said); break; } catch { await sleep(4000); }
   const j = jobs.find((x) => x.id === r.id); if (j) Object.assign(j, said);
   run = null; if (shown === r.id) show(r.id);
-  state(); beat(); setTimeout(next, 500);
+  state(); beat(); later(ask, 300);
 }
 document.addEventListener("visibilitychange", () => { if (run && document.hidden) run.unseen = true; });
 
@@ -215,13 +246,14 @@ $("power").onclick = () => { on = !on; used = true; store.set("desk-used", "1");
 /** Hold the running job between two frames. A speed test is put back in the line instead: it would measure the pause. */
 function pause() {
   const r = run; r.paused = true;
-  if (r.job.timed) { r.over = true; clearInterval(r.lease); r.frame?.remove(); run = null; ref(r.id).update({ status: "waiting", tries: r.job.tries ?? 0, now: 0, of: 0, log: "" }).catch(() => {}); return show(null); }
+  if (r.job.timed) { r.over = true; r.lease?.(); r.frame?.remove(); run = null; ref(r.id).update({ status: "waiting", tries: r.job.tries ?? 0, now: 0, of: 0, log: "" }).catch(() => {}); return show(null); }
   r.since = performance.now(); r.frame?.contentWindow.postMessage({ desk: "pause", on: true }, "*");
 }
 function resume() { const r = run; if (r.since) r.rest += performance.now() - r.since; r.since = 0; r.frame?.contentWindow.postMessage({ desk: "pause", on: false }, "*"); }
 /** Jobs this computer had begun when its page was closed or loaded anew: once more, but not for ever. */
 function again() { for (const j of jobs) if (j.status === "running" && j.device?.id === me && run?.id !== j.id) ref(j.id).update((j.tries ?? 1) < 5 ? { status: "waiting" } : { status: "failed", error: "the page was closed while it was being drawn" }).catch(() => {}); }
-setInterval(() => { if (on && db) beat(); }, 180000);
+every(180000, () => { if (on && db) beat(); });
+let turn = 0; every(5000, () => { if (slowly && ++turn % slowly) return; ask(); });
 
 (async () => {
   const wait = setTimeout(() => say("Still connecting. This page works when it is opened on claude.ai by its owner."), 10000);
@@ -237,6 +269,7 @@ setInterval(() => { if (on && db) beat(); }, 180000);
     const first = !ready;
     if (!s.metadata.fromCache) { clearTimeout(wait); ready = !!assets; }
     jobs = s.docs.map((d) => ({ id: d.id, ...d.data(), status: d.data().status ?? "waiting" })).sort((a, b) => String(a.at ?? a.id).localeCompare(String(b.at ?? b.id)));
+    line_up();
     if (first && ready) { on = store.get("desk-on") === "1"; if (on) again(), beat(); }
     if (shown && !(run && run.id === shown)) show(shown); else lists();
     state(); next();
