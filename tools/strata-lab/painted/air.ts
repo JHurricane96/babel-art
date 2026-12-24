@@ -80,36 +80,27 @@ export function skyMesh() {
  * the trees beyond the near shadows stand in the way of. And the clouds' patches. */
 const LIT = {
   hillsT: { value: null as THREE.Texture | null }, layer: { value: new THREE.Vector4() }, turned: { value: new THREE.Vector2(1, 1) },
-  woodT: { value: null as THREE.Texture | null }, woodM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, /** Which picture of each range is in use (x, y); whether any is (z); how much sun is left in them (w). */ woodOn: { value: new THREE.Vector4(0, 0, 0, 0.25) }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) }, nearX: { value: new THREE.Vector3(1, 0, 0) }, nearY: { value: new THREE.Vector3(0, 0, 1) },
+  woodT: { value: null as THREE.Texture | null }, woodM: { value: new THREE.Matrix4() }, woodOn: { value: 0 }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) },
   passing: { value: new THREE.Vector4() }, gap: { value: new THREE.Vector4(0, 0, 1, 0) },
 };
 // (The hills' shadows, now and before, of two grids, are layers of one picture: `layer`. Direct3D, which draws for every browser on Windows, lets a pixel read 16 pictures and no
 // more, and the ground is not drawn at all if it asks for 17: `limits.mjs` counts.)
-/** Half as wide as each of the pictures of the far shadows (m). */
-const WOOD_HALF = [230, 620];
-/** How deep they are, towards the sun. */
-const WOOD_DEEP = 5990;
-const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[2]; uniform vec4 woodOn; uniform float woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
+const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM; uniform float woodOn; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
 float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
 float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
-float wood1(vec3 u, vec2 tile) { float s = 0.0, n = float(textureSize(woodT, 0).x); for (int i = 0; i < 4; i++) s += step(u.z - woodLift, texture2D(woodT, (tile + u.xy) * 0.5 + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n).r); return 0.25 * s; }
 float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
-  // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
-  if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
-    float far = smoothstep(nearAt.w * 0.8, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
-    if (far > 0.0) { vec3 u = (woodM[0] * vec4(w, 1.0)).xyz; float e = max(abs(u.x - 0.5), abs(u.y - 0.5)) * 2.0, m = smoothstep(0.86, 0.97, e), s = 1.0;
-      if (m < 1.0) s = wood1(u, vec2(woodOn.x, 0.0)); if (m > 0.0) { vec3 v = (woodM[1] * vec4(w, 1.0)).xyz; s = mix(s, all(lessThan(abs(v.xy - 0.5), vec2(0.495))) ? wood1(v, vec2(woodOn.y, 1.0)) : 1.0, m); }
-      k *= mix(1.0, woodOn.w + (1.0 - woodOn.w) * s, far); } }
+  if (woodOn > 0.5) { vec4 q = woodM * vec4(w, 1.0); vec3 u = q.xyz; float far = smoothstep(nearAt.w * 0.8, nearAt.w, max(abs(w.x - nearAt.x), abs(w.z - nearAt.z)));
+    if (far > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) { float s = 0.0; for (int i = 0; i < 4; i++) s += step(u.z - 0.0012, texture2D(woodT, u.xy + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / float(textureSize(woodT, 0).x)).r); k *= mix(1.0, 0.25 + 0.75 * s * 0.25, far); } }
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
-/** Put that sun on any of three's Lambert materials. `lift`: what stands less than so many metres before it, towards the sun, throws no shadow on it beyond the sharp ones: a crown would lie in its own. */
-export function lit<M extends THREE.Material>(m: M, lift = 0.35): M {
+/** Put that sun on any of three's Lambert materials. */
+export function lit<M extends THREE.Material>(m: M): M {
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
-    Object.assign(sh.uniforms, AIR, LIT, { g0: LAND.g0, g1: LAND.g1, woodLift: { value: lift / WOOD_DEEP } });
+    Object.assign(sh.uniforms, AIR, LIT, { g0: LAND.g0, g1: LAND.g1 });
     const has = sh.fragmentShader.includes("uniform vec4 g0, g1, g2;"),
       swap = (s: string, a: string, b: string) => {
         if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 50)}`);
@@ -232,24 +223,18 @@ export class Light {
   private march: Pass;
   /** The land the march reads: the laying drawn, or the one to come. */
   private over = Object.fromEntries(Object.entries(LAND).map(([k, u]) => [k, { value: u.value }])) as unknown as typeof LAND;
-  /** Those of all that stands beyond the sharp ones: one picture of four, side by side (of each of the two ranges the one in use, and the one being drawn: a pixel may read no more pictures than it does). */
-  private woods?: THREE.WebGLRenderTarget;
-  private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 10 + WOOD_DEEP);
+  /** Those of the far woods: the one in use, and the one being drawn. */
+  private woods: THREE.WebGLRenderTarget[] = [];
+  private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 6000);
   /** What throws those shadows: a scene of its own, drawn from the sun; and where they were last drawn for. */
   casters = new THREE.Scene();
-  private woodAt = [0, 1].map(() => ({ m: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3(), use: 0, stale: true }));
-  /** Other things stand there now: draw them anew. */
-  set stale(on: boolean) {
-    if (on) for (const o of this.woodAt) o.stale = true;
-  }
-  /** Is one of them being drawn? */
-  get drawing() {
-    return !!this.job || this.woodAt.some((o) => o.stale);
-  }
+  private woodAt = { m: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3() };
+  /** Other trees stand there now: draw them anew. */
+  stale = true;
   /** For a check: leave out the far woods' shadows. */
   noWood = false;
   /** A picture of the far woods' shadows under way: a few kinds of tree a frame. */
-  private job?: { i: 0 | 1; some: Generator<THREE.Mesh[]>; m: THREE.Matrix4 };
+  private job?: { some: Generator<THREE.Mesh[]>; m: THREE.Matrix4 };
   constructor(
     private r: THREE.WebGLRenderer,
     /** Half the width (m) of the square with sharp shadows. */
@@ -328,10 +313,10 @@ export class Light {
   moved(by: THREE.Vector3) {
     LIT.gap.value.x -= by.x;
     LIT.gap.value.y -= by.z;
-    for (const m of LIT.woodM.value) m.multiply(new THREE.Matrix4().makeTranslation(by.x, by.y, by.z));
-    for (const o of this.woodAt) o.m.sub(by);
+    LIT.woodM.value.multiply(new THREE.Matrix4().makeTranslation(by.x, by.y, by.z));
+    this.woodAt.m.sub(by);
     // (what was being drawn was drawn from the old origin)
-    if (this.job) (this.woodAt[this.job.i].stale = true), (this.job = undefined);
+    if (this.job) this.stale = true;
   }
   /** Work out what the hills shade: when the light or the land has changed. */
   hills() {
@@ -367,35 +352,24 @@ export class Light {
   fineAs(n: number) {
     const s = this.sun.shadow,
       w = n > 2500 ? 2048 : n > 1700 ? 1536 : 1024;
-    if (s.mapSize.x !== n || !this.woods) {
+    if (s.mapSize.x !== n || !this.woods.length) {
       this.fine = n;
       s.mapSize.set(n, n);
       s.map?.dispose();
       s.map = null;
     }
-    if (this.woods?.width === 2 * w) return;
-    this.woods?.dispose();
-    this.woods = new THREE.WebGLRenderTarget(2 * w, 2 * w, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    this.woods.scissorTest = true;
-    LIT.woodT.value = this.woods.texture;
-    LIT.woodOn.value.z = 0;
-    this.job = undefined;
+    if (this.woods[0]?.width === w) return;
+    for (const t of this.woods) t.dispose();
+    this.woods = [0, 1].map(() => new THREE.WebGLRenderTarget(w, w, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
+    LIT.woodT.value = this.woods[0].texture;
     this.stale = true;
   }
-  /** Sharp shadows as far as this (m), to each side. */
-  reach(near: number) {
-    const s = this.sun.shadow;
-    this.near = near;
-    Object.assign(s.camera, { left: -near, right: near, top: near, bottom: -near });
-    s.camera.updateProjectionMatrix();
-    s.normalBias = near / 1100;
-  }
-  /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's; `level`: how high the ground lies there; `gather`: the trees that throw those, some at a
+  /** Keep the sharp shadows round what is looked at, and draw the woods' far ones. `eye`, `fwd`: the camera's; `gather`: the trees that throw those, some at a
    * time; `slow`: to be drawn so too, over some frames, while the ones before serve. */
-  follow(eye: THREE.Vector3, fwd: THREE.Vector3, level: number, woods: boolean, gather?: (range: 0 | 1) => Generator<THREE.Mesh[]>, slow = false) {
+  follow(eye: THREE.Vector3, fwd: THREE.Vector3, woods: boolean, gather?: () => Generator<THREE.Mesh[]>, slow = false) {
     const n = this.near,
       step = (2 * n) / this.fine,
-      c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, level, eye.z + fwd.z * n * 0.72);
+      c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, eye.y - 3, eye.z + fwd.z * n * 0.72);
     // (whole steps of the shadow's own grid, so its edges do not crawl)
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), this.dir).normalize(),
       up = new THREE.Vector3().crossVectors(this.dir, right),
@@ -405,71 +379,58 @@ export class Light {
     this.sun.target.position.copy(c);
     this.sun.target.updateMatrixWorld();
     LIT.nearAt.value.set(c.x, c.y, c.z, n);
-    LIT.nearX.value.copy(right);
-    LIT.nearY.value.copy(up);
     this.flash.target.position.copy(c);
-    const on = LIT.woodOn.value;
-    if (!woods || this.noWood) on.z = 0;
+    LIT.woodOn.value = woods && !this.noWood ? 1 : 0;
     if (!woods) return;
-    // (what stands there stands still and the sun hardly moves: a picture of it serves until we have gone some way. Put on whole steps of its own grid, so that
+    // (their trees stand still and the sun hardly moves: the picture of them serves until we have gone some way. Put on whole steps of its own grid, so that
     // the next one falls on the same places.)
-    const T = this.woods!,
-      w = T.width / 2,
-      back = this.woodAt;
-    const begin = (i: 0 | 1) => {
-      const R = WOOD_HALF[i],
-        o = back[i],
-        m = new THREE.Vector3(eye.x + fwd.x * R * (i ? 0.85 : 0.6), eye.y, eye.z + fwd.z * R * (i ? 0.85 : 0.6)),
-        k = this.woodCam,
-        big = (2 * R) / w,
+    const R = 620,
+      m = new THREE.Vector3(eye.x + fwd.x * R * 0.85, eye.y, eye.z + fwd.z * R * 0.85),
+      k = this.woodCam,
+      back = this.woods[1];
+    if (this.stale) this.job = undefined;
+    if (!this.job) {
+      if (!this.stale && m.distanceTo(this.woodAt.m) < 45 && this.dir.angleTo(this.woodAt.dir) < 0.004) return;
+      this.stale = false;
+      this.woodAt.m.copy(m);
+      this.woodAt.dir.copy(this.dir);
+      const big = (2 * R) / back.width,
         snap2 = (v: THREE.Vector3, a: THREE.Vector3) => v.addScaledVector(a, Math.round(v.dot(a) / big) * big - v.dot(a));
-      if (!o.stale && m.distanceTo(o.m) < (i ? 45 : 24) && this.dir.angleTo(o.dir) < 0.004) return false;
-      o.stale = false;
-      o.m.copy(m);
-      o.dir.copy(this.dir);
       snap2(m, right);
       snap2(m, up);
       k.left = k.bottom = -R;
       k.right = k.top = R;
-      k.position.copy(m).addScaledVector(this.dir, WOOD_DEEP / 2);
+      k.position.copy(m).addScaledVector(this.dir, 3000);
       k.up.set(0, 1, 0);
       k.lookAt(m);
       k.updateProjectionMatrix();
       k.updateMatrixWorld();
-      this.job = { i, some: gather!(i), m: new THREE.Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse) };
-      for (const v of [T.viewport, T.scissor]) v.set((1 - o.use) * w, i * w, w, w);
+      this.job = { some: gather!(), m: new THREE.Matrix4().makeTranslation(0.5, 0.5, 0.5).multiply(new THREE.Matrix4().makeScale(0.5, 0.5, 0.5)).multiply(k.projectionMatrix).multiply(k.matrixWorldInverse) };
       const was = this.r.getClearColor(new THREE.Color()),
         al = this.r.getClearAlpha();
-      this.r.setRenderTarget(T);
+      this.r.setRenderTarget(back);
       this.r.setClearColor(0xffffff, 1);
       this.r.clear();
       this.r.setClearColor(was, al);
-      return true;
-    };
-    if (this.job && back[this.job.i].stale) this.job = undefined;
+    }
     const dirty = this.r.shadowMap.needsUpdate,
       auto = this.r.autoClear;
     this.r.shadowMap.needsUpdate = false;
     this.r.autoClear = false;
-    for (;;) {
-      if (!this.job && !begin(0) && !begin(1)) break;
-      const job = this.job!,
-        { done, value } = job.some.next();
+    this.r.setRenderTarget(back);
+    do {
+      const { done, value } = this.job.some.next();
       if (done) {
-        const o = back[job.i];
-        o.use = 1 - o.use;
-        LIT.woodM.value[job.i].copy(job.m);
-        on.setComponent(job.i, o.use);
+        LIT.woodM.value.copy(this.job.m);
+        LIT.woodT.value = back.texture;
+        this.woods.reverse();
         this.job = undefined;
-      } else if (value.length) {
-        for (const c of this.casters.children) c.visible = value.includes(c as THREE.Mesh);
-        this.r.setRenderTarget(T);
-        this.r.render(this.casters, this.woodCam);
+        break;
       }
-      if (slow) break;
-    }
-    // (none before there is one of each)
-    on.z = !this.noWood && (on.z > 0.5 || !this.drawing) ? 1 : 0;
+      if (!value.length) continue;
+      for (const c of this.casters.children) c.visible = value.includes(c as THREE.Mesh);
+      this.r.render(this.casters, k);
+    } while (!slow);
     this.r.autoClear = auto;
     this.r.shadowMap.needsUpdate = dirty;
     this.r.setRenderTarget(null);

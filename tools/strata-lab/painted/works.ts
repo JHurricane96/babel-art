@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { EYE, flowing } from "../concept/stage/flow";
 import { AIR } from "../concept/stage/wind";
 import { hash2 } from "../vista/common";
-import { GRAIN, SHADE1, thinning } from "./plants";
+import { GRAIN, thinning } from "./plants";
 import type { Built, Site } from "./sites";
 import { SKY, lit } from "./air";
 
@@ -19,7 +19,7 @@ const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; unif
   STILL = { spinAt: { value: new THREE.Vector4(0, 0, 0, 0) }, spinAxis: { value: new THREE.Vector3(1, 0, 0) } };
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
-  lit(m, 5);
+  lit(m);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
@@ -51,8 +51,6 @@ interface Work {
   far: THREE.Mesh;
   /** Sails and wheels; and how much of them is to be seen. */
   turns: THREE.Mesh[];
-  /** The same once more, for the shadows beyond the sharp ones. */
-  shades: THREE.Mesh[];
   c: THREE.Vector4;
   u: { siteAt: { value: THREE.Vector3 }; hangs: { value: number }; lamp: typeof LAMP; eyeAt: typeof EYE };
   a: THREE.Vector4;
@@ -75,18 +73,6 @@ export class Works {
   /** What is under the way there: whether it is water. */
   wet?: (x: number, z: number) => boolean;
   private busy = false;
-  /** What throws shadows beyond the sharp ones (Light.casters); and whether there is more of it than when this was last looked at. */
-  casters?: THREE.Scene;
-  cast = false;
-  /** All that is built within `r` m, as those shadows need it. */
-  *shades(cam: { x: number; z: number }, r: number, origin: { x: number; z: number }): Generator<THREE.Mesh[]> {
-    if (!this.on) return;
-    for (const w of this.all) {
-      if (Math.hypot(w.site.x - origin.x - cam.x, w.site.z - origin.z - cam.z) > r + w.site.r) continue;
-      for (const m of w.shades) m.matrixWorld.makeTranslation(w.u.siteAt.value.x, w.u.siteAt.value.y, w.u.siteAt.value.z);
-      yield w.shades;
-    }
-  }
   private trip = 0;
   /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
   constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, private clearing: (at: [number, number, number][]) => void) {
@@ -113,7 +99,6 @@ export class Works {
     this.smoke.from([]);
   }
   private drop(w: Work) {
-    for (const m of w.shades) this.casters?.remove(m), m.geometry.dispose();
     for (const m of [w.near, w.far, ...w.turns]) this.group.remove(m), m.geometry.dispose(), (m.material as THREE.Material).dispose(), m.customDepthMaterial!.dispose(), (m.userData.moves as THREE.Material | undefined)?.dispose();
   }
   /** Have one made and stand it there. */
@@ -131,16 +116,7 @@ export class Works {
       turns = site.turns.map((t) => drawn(t.built, { ...base, shown: { value: c }, spinAt: { value: new THREE.Vector4(...t.at, t.speed) }, spinAxis: { value: new THREE.Vector3(...t.axis) } }, true));
     for (const m of [near, far, ...turns]) await this.ready(m);
     if (my !== this.trip) return undefined;
-    const w: Work = { s, site, near, far, turns, shades: [far, ...turns].map((m) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", m.geometry.getAttribute("position"));
-      g.setIndex(m.geometry.index);
-      const e = new THREE.Mesh(g, SHADE1);
-      e.frustumCulled = false;
-      this.casters?.add(e);
-      return e;
-    }), u: base, a, b, c, since: now, soft };
-    this.cast = true;
+    const w: Work = { s, site, near, far, turns, u: base, a, b, c, since: now, soft };
     this.group.add(near, far, ...turns);
     this.all.push(w);
     this.clearing(site.clear);
