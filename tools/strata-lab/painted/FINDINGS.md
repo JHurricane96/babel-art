@@ -4,13 +4,16 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
-### 1. Water higher than the walker's eyes: a herd hangs in the sky
+### 1. Water that stands higher than its own shore: a herd hangs in the sky
 - **Seen:** ten gazelles stand in mid-air over the horizon, nothing under their feet but sky; below them a grey bank with dark blue splinters of water in it.
-- **Where:** 10.6 km, 9:40, from the way itself (herd 49 m off), b75ad7c. The same from 35 and 24 m; from 12 m one stands in the pool and all is right.
-- **Measured there:** the ground is level for 28 m, then rises 2.3 m within some 8 m, and the film of water begins 2.17 m above the walker's feet; the eye is at 1.7 m. So one looks at the water from below, and it is not seen from there.
-- **Again:** `herds '{"at":[10.6],"only":"gazelle","wet":true,"most":1,"far":[0,35,24],"lie":true,"w":600,"h":390,"lead":5}' --w=1920 --h=1080 "--with=&further=1" --out=x`
-- **How often:** one of nine places looked at in the salt flats. How often water stands so high along the whole way, and on other days, could be worked out from the land alone: not done.
-- **Likely:** new in 69bb7bc, which levels the water and puts a rim round it. Not compared with before.
+- **Where:** 10.6 km, 9:40, b75ad7c, **come to by a jump** (world x 53100, z 27034; herd 49 m off). An unbroken walk passes some 175 m from there, and has no water above its feet anywhere in the salt flats (by arithmetic).
+- **Cause, by arithmetic:** the pool there has no bank. The dry ground beside it is at 0.97 m over the walker's feet, its water at 2.29 m; the eye is at 1.7 m and looks at it from below.
+- **Where else** (`shores.ts`, within 200 m of the day's way, steps of over 0.5 m from water down to the dry land beside it; kilometres of the planned way, which differ a little from the page's):
+  - 20261223: salt flats near 10.3 km (up to 2.9 m); **a maple lake near 29.7 km (2.8 m; x 50994, z 44094)**; blue ice near 40.0 km (1.9 m).
+  - 20261224: maple lakes near 10.6 km (2.3 m; x 7896, z 31002); dunes near 22.3 km (2.0 m; x 5994, z 41616); salt flats near 23.9 km (0.8 m).
+  - Rice terraces have many, as walls of terraces should. None of these but the first has been looked at in a picture.
+- **Again:** `npx tsx tools/strata-lab/painted/tester/shores.ts 20261223,20261224` (30 s a day, no page); the picture: `herds '{"at":[10.6],"only":"gazelle","wet":true,"most":1,"far":[0,35,24],"lie":true,"w":600,"h":390,"lead":5}' --w=1920 --h=1080 "--with=&further=1" --out=x`
+- **Likely:** new in 69bb7bc, which levels the water. Not compared with before.
 - **Picture:** `gazelles-in-the-sky-10.6km-b75ad7c.jpg` (49, 35 and 24 m)
 
 ### 2. Animals seem to float: their shadows begin well away from their feet
@@ -21,6 +24,7 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **Cause, tried:** the legs are thinner than what the sharp shadows can hold. Without any bias the picture is the same; with the sharp shadows' square 30 m to each side instead of 80 (so finer) most leg shadows are there and the gap nearly closes. (`feet '{"km":10.45}' --w=640 --h=360 "--with=&further=1" --out=x`, in software.) The caravan stands further off and was not tried.
 - **Since then:** 86da7f6 gives animals shadows from far off. In 69bb7bc the camels at 10.2 km, from 12 m, still have theirs beginning apart from the hooves (one small picture, in software).
 - **Pictures:** `shadow-off-feet-gazelles-10.45km-3872eb1.jpg`, `shadow-off-feet-cause-10.45km-5b954f5.jpg` (as it is, two ways without bias, finer), `shadow-off-feet-caravan-1.72km-5b954f5.jpg`
+- **Mended on claude/strata-seamless (7a5607b), not yet on the page:** three walkers on the evening snow at 34.4 km, 14 and 8 m off, have shadows that begin at their feet but for a hand's breadth; no stripes on them in the low sun (`shadow-at-feet-34.4km-7a5607b.jpg`). Not looked at: animals on dry sand by day, sunlit walls.
 
 ### 3. Bushes and plants melt away in full view as one walks up to them
 - **Seen:** a bush a quarter of the picture high, in the middle of the view, turns to a ghost and is gone, leaving the grass it stood in; a prickly pear a third of the picture wide lets the red ground through its pads; a stone at the lower edge comes back the same way.
@@ -30,6 +34,7 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **How often:** in three of twelve countries, six things. Not looked at closely at 1x, where it would take longer.
 - **Likely:** new in 3872eb1: what stands low dissolves from 4.2 to 2.6 m from its foot (`plants.ts`), and is still in front of us then. Not tried with that taken out.
 - **Pictures:** `bushes-melt-27.53km-5b954f5.jpg` (one frame apart), `cactus-thins-11.74km-3872eb1.jpg`, `banana-thins-22.62km-b75ad7c.jpg`
+- **Mended on claude/strata-seamless (7a5607b), not yet on the page:** the cactus at 11.7 km and the banana plant at 22.6 km stay whole at 6x. Not looked at yet: 30x and the bushes at 27.53 km.
 
 ### 4. A floating rock materialises in open sky after a jump
 - **Seen:** within the first four seconds after coming to a place, a rock as large as a hill comes into the empty sky as a grid of dots that fills up.
@@ -44,6 +49,12 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **Where:** 34.4 km, 18:20, 6x, walker's height, 6c14b36. Twice in 3.6 s, both times as the far shadows were drawn anew. Not seen in the same walk in 3872eb1, which changes how far shadows come in; but that was at detail 2.4, so it stays open till looked at again at 1.
 - **Again:** `sweep '{"at":[34.4],"secs":3.6,"pace":6,"lead":3}' --w=960 --h=540 "--with=&further=1" --out=x`
 - **Picture:** `shadow-on-mountain-34.4km-6c14b36.jpg` (before and after, two moments)
+
+### 6. The shore of the salt flats runs in zigzags
+- **Seen:** where wet sand meets dry, the edge goes in straight lines and sharp corners some metres long, as if cut out of triangles.
+- **Where:** 10.3 km, 9:30, 14 m off, walker's height (7a5607b); also in pictures of b75ad7c at 10.1 km. Whether it moves as one walks: not looked at.
+- **Again:** `herds '{"at":[10.3],"only":"flamingo","most":2,"far":[14,8],"w":800,"h":450,"lead":5}' --w=1920 --h=1080 "--with=&further=1" --out=x`
+- **Picture:** `shore-zigzag-10.3km-7a5607b.jpg`
 
 ## Being looked into
 - Holes in the bodies of the herd after 10.3 km (the owner's): **not found again, and not called closed.** In 3872eb1, 18 close-ups (8, 13 and 20 m) of six herds at 10.3 and 10.45 km, standing still, show none. Not tried: herds just coming or going (they now dissolve), running, or in 6c14b36.
@@ -64,6 +75,8 @@ Always: 20261223, each country in its middle (1.7, 5, 10.2, 11.7, 14.5, 18.6, 21
 | mirror flats: 10.2 km | standing | walker | 1 | 69bb7bc | in software, small: no. 2 still there; nobody there stands in water |
 | shores: 8, 9, 10.2, 10.9, 20.8, 21.7, 22.6, 29.6, 30.7, 31.9 km | 6x, 3 s | walker | 1 | b75ad7c | no jumps at the water; no. 3 at 22.62 km. One frame in five not compared |
 | mirror flats: 7.6 to 11 km, herds that stand in water | standing | walker | 1 | b75ad7c | reflections whole; no. 1 at 10.6 km |
+| 11.7, 20.8, 22.6, 27.5, 30.7 km | 6x, 3.6 s | walker | 1 | 7a5607b (seamless) | nothing melts. Trees that seemed to flicker were my look's fault |
+| 5, 10.3, 30.7, 34.4 km, close-ups at 14 and 8 m | standing | walker | 1 | 7a5607b (seamless) | shadows at the feet; no. 6 |
 | all twelve | standing, 5.3 s after a jump | walker | 1 | 3872eb1 | no. 4. Its hits at the left edge of the picture were my look's fault |
 | 5, 14.5, 18.6, 21.7, 27.5, 30.7, 34.4, 38 km | standing, 4 s after a jump, wind on | walker | 1 | 3872eb1 | no. 4 again. The rest of what it marked is shadows and grass moving in the wind |
 | mirror flats: 8.5, 10.2, 10.3, 10.45, 10.5, 10.6 km | standing | walker | 1 | 6c14b36, 3872eb1, 5b954f5 | from wrong heights: no. 1, no. 2. The walkers at 10.5 and 10.6 km stand on dry sand and rightly have none |

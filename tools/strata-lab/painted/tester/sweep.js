@@ -49,7 +49,7 @@ for (const km of o.at) {
     P.step(dt); turned(); const hid = o.plant && k === o.plant ? [P.wood().group, P.low().group, ...P.herds.bands.map((b) => b.mesh)].filter((m) => m.visible) : [];
     for (const m of hid) m.visible = false;
     P.draw(dt); for (const m of hid) m.visible = true;
-    if (anew) P.watch(true), (yaw0 = P.eye.yaw), (lo = 2), (hi = X - 2);
+    if (anew) P.watch(true), P.draw(0), P.draw(0), (yaw0 = P.eye.yaw), (lo = 2), (hi = X - 2);
     // (only what the walker's own view has too: as the head turns, what leaves it is rightly no longer drawn, and mountains seemed to lose pieces)
     { const h = Math.atan(Math.tan((P.parts.cam.fov * Math.PI) / 360) * c.width / c.height), a = Math.atan2(Math.sin(P.eye.yaw - yaw0), Math.cos(P.eye.yaw - yaw0)), col = (v) => ((Math.tan(v) / Math.tan(h) + 1) / 2) * X; if (a > 0) lo = Math.max(lo, Math.ceil(col(a - h)) + 2); else if (a < 0) hi = Math.min(hi, Math.floor(col(a + h)) - 2); }
     g.drawImage(c, 0, 0, W, H);
