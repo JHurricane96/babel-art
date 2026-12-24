@@ -12,3 +12,19 @@ v07 FAULT, one tree's shadow gone: a small patch on the grass by the zebras, 82 
 v08 none (silent)
 
 Before opening the key: four called none, and only two are; so two faults were missed among v02, v04, v05, v08.
+
+## Against the key (opened 23:33)
+
+| | planted | my call |
+| --- | --- | --- |
+| v01 | a wayside thing 6 m tall, 171 m off, gone 1.3 to 2.2 s, 190 points | right |
+| v02 | the FAR shadow of one fir, 217 m off, gone 1.2 to 2.1 s, 370 points | **wrong: none.** A mark of 20 cells stood at that very place and time (68% across, 57% up, 1.3 s, 222 m), and I put it aside as a fir drawn coarser |
+| v03 | the near shadow of one fir, gone 1.5 to 2.2 s, 7500 points | right |
+| v04 | a hamlet 378 m off, gone 0.9 to 1.9 s, 200 points by 27 of 255 | **missed:** no mark; some three cells, under the test's five |
+| v05 | nothing | right |
+| v06 | a footbridge, gone 1.1 to 1.9 s | right |
+| v07 | see the key: one tree's shadow, middling | right |
+| v08 | nothing | right |
+
+Of 6 faults 5 have a mark at their place, 4 were called rightly, 1 was put aside by me, 1 has no mark. Both empty ones silent. What it teaches: near and middling both kinds are seen; far off (over 200 m) a thing of 200 points is too small for the test, and a mark there must be opened and looked at, not explained.
+Whether the mark in v02 is the plant's or stood there anyway is not proven (it is told from 0.6 s on, before the plant).
