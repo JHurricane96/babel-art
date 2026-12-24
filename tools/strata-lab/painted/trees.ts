@@ -91,20 +91,41 @@ function towards(m: Grown, next: Grown) {
       k = [0, 1, 2].sort((a, b) => far(a) - far(b))[0];
     v.forEach((p, q) => (give(p, t, +((q + k) % 3 === 0), +((q + k) % 3 === 1), +((q + k) % 3 === 2)), (done[p] = 1)));
   }
-  /** The next one's nearest place to a point, on the same part of it if it has that. */
-  const near = (x: number, y: number, z: number, of: number): [number, number, number, number] => {
-    let d = 1e9,
-      out: [number, number, number, number] = [0, 1, 0, 0];
-    for (let t = 0; t < N; t++) {
-      if (has[of] && kind[t] !== of) continue;
-      const g = Math.sqrt((x - M[t * 4]) ** 2 + (y - M[t * 4 + 1]) ** 2 + (z - M[t * 4 + 2]) ** 2) - M[t * 4 + 3];
-      if (g > 0 && g * g >= d) continue;
-      const w = onto(P, next.idx[t * 3] * 3, next.idx[t * 3 + 1] * 3, next.idx[t * 3 + 2] * 3, x, y, z),
-        e = [0, 1, 2].reduce((s, q) => s + (w[0] * P[next.idx[t * 3] * 3 + q] + w[1] * P[next.idx[t * 3 + 1] * 3 + q] + w[2] * P[next.idx[t * 3 + 2] * 3 + q] - [x, y, z][q]) ** 2, 0);
-      if (e < d) (d = e), (out = [t, ...w]);
-    }
-    return out;
-  };
+  /** The next one's nearest place to a point, on the same part of it if it has that. (Of places just as near, that in the first triangle. A point's neighbours mostly lie by one triangle:
+   * the last answer is tried first, and leaves hardly any other to look at.) */
+  const last = [-1, -1],
+    X = next.idx.map((v) => v * 3),
+    near = (x: number, y: number, z: number, of: number): [number, number, number, number] => {
+      let d = 1e9,
+        // (nothing whose middle is further off than this and its own reach can be nearer)
+        reach = Math.sqrt(d),
+        best = 0,
+        w0 = 1,
+        w1 = 0,
+        w2 = 0,
+        found = false;
+      const only = has[of],
+        look = (t: number) => {
+          const a = X[t * 3],
+            b = X[t * 3 + 1],
+            c = X[t * 3 + 2],
+            w = onto(P, a, b, c, x, y, z),
+            e = (w[0] * P[a] + w[1] * P[b] + w[2] * P[c] - x) ** 2 + (w[0] * P[a + 1] + w[1] * P[b + 1] + w[2] * P[c + 1] - y) ** 2 + (w[0] * P[a + 2] + w[1] * P[b + 2] + w[2] * P[c + 2] - z) ** 2;
+          if (e < d || (e === d && found && t < best)) (d = e), (reach = Math.sqrt(d) * 1.000001), (best = t), (found = true), ([w0, w1, w2] = w);
+        };
+      if (last[of] >= 0) look(last[of]);
+      for (let t = 0; t < N; t++) {
+        if (only && kind[t] !== of) continue;
+        const o = t * 4,
+          dx = x - M[o],
+          dy = y - M[o + 1],
+          dz = z - M[o + 2],
+          far = reach + M[o + 3];
+        if (dx * dx + dy * dy + dz * dz <= far * far) look(t);
+      }
+      if (found) last[of] = best;
+      return [best, w0, w1, w2];
+    };
   for (const t of single) {
     const v = [m.idx[t * 3], m.idx[t * 3 + 1], m.idx[t * 3 + 2]];
     if (done[v[0]]) continue;

@@ -51,6 +51,10 @@ export class Pictures {
   get depths() {
     return this.to.textures[2];
   }
+  /** With what the pictures are taken, for the program to be made beforehand (main.ts, `foresee`). */
+  foreseen(f: (m: THREE.Mesh, s: THREE.Scene, c: THREE.Camera, to: THREE.WebGLRenderTarget) => void) {
+    f(new THREE.Mesh(new THREE.BufferGeometry(), this.m), this.scene, this.cam, this.to);
+  }
   /** Take pictures of a shape, from its sides. If there is no room left, in the place of one that is not to be seen; nothing if there is none. */
   take(g: THREE.BufferGeometry, owner: Owner): Slot | undefined {
     const O = this.owners,
@@ -155,7 +159,7 @@ export class Cards {
         // (it leans as the far versions of trees do, plants.ts, AFAR)
         if (how.z > 0.0) { float H = stand.w, top = 0.075 * H * h * sqrt(h), swing = sin(6.2832 / (1.5 + 0.095 * H) * T + how.z * 6.2832), front = vn3(vec3((dot(stand.xz + here, blow) - (T - 0.5) * 15.0) / 21.0, dot(stand.xz + here, vec2(-blow.y, blow.x)) / 52.0, T * 0.06 + 3.0)), g = gust * (0.12 + 0.72 * smoothstep(0.24, 0.78, front));
           p.xz += blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing); }
-        vFade = vec2(smoothstep(band.x, band.y, d / how.y), smoothstep(band.z, band.w, d / (band.w > 1400.0 ? 1.0 : how.y)));
+        vFade = vec2(smoothstep(band.x, band.y, d / how.y), smoothstep(band.z, band.w, d / (band.w > 1400.0 ? 1.0 : how.y * clamp(0.35 + 0.65 * stand.w, 0.5, 1.8))));
         vCard = vec3(card.xy, clamp(log2(${(SLOT - 2 * ROOM).toFixed(1)} * max(d, 1.0) / (lines * stand.w * (how.x - card.w))) - crisp.x, 0.0, ${LEAST.toFixed(1)})); vOut = f * card.z * stand.w;`,
       tint: "vColor.rgb = hue;",
       lit: (m) => {

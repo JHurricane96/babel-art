@@ -22,12 +22,17 @@ export interface Band {
   trees?: Float32Array;
 }
 
-/** `wade` (m): in water, put how deep it is where the hollowness goes, 0..255 for 0 to `wade` m (the painted page lays the water over its bed). */
-export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][], wade = 0): Band {
+/** How many columns a part of a band has that may be sketched, and every how many points it is then asked for. */
+export const PART = 128,
+  SPARSE = 4;
+/** `wade` (m): in water, put how deep it is where the hollowness goes, 0..255 for 0 to `wade` m (the painted page lays the water over its bed). `sketch`: for each PART columns, whether
+ * they need only be sketched for now (1): every fourth point each way, straight between, and no trees; a sixteenth of the work. */
+export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][], wade = 0, most = g.n, sketch?: Uint8Array): Band {
+  // (`most`: how many rows the grid has, where a band is only part of its columns)
   const n = g.n,
     M = 4,
     ra = Math.max(0, r0 - M),
-    rb = Math.min(n, r1 + M),
+    rb = Math.min(most, r1 + M),
     rows = rb - ra,
     groundH = new Float32Array(rows * n),
     surf = new Float32Array(rows * n),
@@ -36,6 +41,10 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
   for (let r = ra; r < rb; r++) {
     const z = g.z0 + r * g.cell;
     for (let c = 0; c < n; c++) {
+      if (sketch?.[(c / PART) | 0]) {
+        c += PART - 1;
+        continue;
+      }
       const x = g.x0 + c * g.cell,
         i = (r - ra) * n + c,
         h = ground(x, z);
@@ -45,6 +54,31 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       DR[i] = G.river - G.rw;
     }
   }
+  if (sketch)
+    for (let part = 0; part < sketch.length; part++) {
+      if (!sketch[part]) continue;
+      const c0 = part * PART,
+        w = PART / SPARSE + 1,
+        tall = Math.ceil(rows / SPARSE) + 1,
+        H = new Float32Array(w * tall);
+      for (let q = 0; q < tall; q++)
+        for (let p = 0; p < w; p++) {
+          const h = ground(g.x0 + (c0 + p * SPARSE) * g.cell, g.z0 + (ra + q * SPARSE) * g.cell),
+            wet = G.level > h ? (G.lava ? 3 : G.glass ? 4 : G.lake || G.sea ? 2 : 1) : 0;
+          H[q * w + p] = h;
+          for (let y = q * SPARSE; y < Math.min(rows, (q + 1) * SPARSE); y++)
+            for (let c = c0 + p * SPARSE; c < Math.min(c0 + PART, n, c0 + (p + 1) * SPARSE); c++) (wk[y * n + c] = wet), (DR[y * n + c] = G.river - G.rw), (surf[y * n + c] = G.level);
+        }
+      for (let y = 0; y < rows; y++)
+        for (let c = c0; c < Math.min(c0 + PART, n); c++) {
+          const v = (y % SPARSE) / SPARSE,
+            u = ((c - c0) % SPARSE) / SPARSE,
+            a = Math.floor(y / SPARSE) * w + Math.floor((c - c0) / SPARSE),
+            h = (H[a] * (1 - u) + H[a + 1] * u) * (1 - v) + (H[a + w] * (1 - u) + H[a + w + 1] * u) * v;
+          groundH[y * n + c] = h;
+          surf[y * n + c] = wk[y * n + c] ? Math.max(h, surf[y * n + c]) : h;
+        }
+    }
   // The day's route, on the fine grid: its distance (for the path's edges, drawn when asked) and no
   // trees on it.
   const out = r1 - r0,
@@ -102,12 +136,15 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       const nl = hypot3(hx, 1, hz),
         nx = water && !wade ? 0 : -hx / nl,
         nz = water && !wade ? 0 : -hz / nl;
-      // What the ground is.
-      const b = biomeAt(x, z);
+      // What the ground is. (Of what is sketched: as at the last point that was asked for.)
+      const rough = !!sketch?.[(c / PART) | 0],
+        like = rough && (c % SPARSE || r % SPARSE) ? (r - (r % SPARSE) - r0) * n + c - (c % SPARSE) : -1,
+        b = like >= 0 ? kind[like * 2 + 1] : biomeAt(x, z, cell);
       let k: number = KIND.GRASS,
         forest = 0,
         edge = 0;
-      if (water) k = water === 4 ? KIND.STILL : water === 3 ? KIND.LAVA : water === 2 ? KIND.LAKE : KIND.RIVER;
+      if (like >= 0) (k = kind[like * 2]), (forest = nrm[like * 4 + 3] / 255);
+      else if (water) k = water === 4 ? KIND.STILL : water === 3 ? KIND.LAVA : water === 2 ? KIND.LAKE : KIND.RIVER;
       else if (DR[i] < 4 && cell <= 16) k = KIND.SHORE;
       else (k = kindOf(x, z, gh, slope, b)), (forest = GK.forest), (edge = GK.edge);
       h[o] = surf[i];
@@ -118,7 +155,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       kind[o * 2] = k;
       kind[o * 2 + 1] = water ? 255 : b;
       // Trees (fine grid): thick in the woods, scattered in the open, by what the biome grows.
-      if (gi !== 0 || water || onRoad[o] || slope > 0.9) continue;
+      if (gi !== 0 || rough || water || onRoad[o] || slope > 0.9) continue;
       // Trees hang on the world's own cells (not the grid's), so a grid laid elsewhere grows the
       // same trees where it overlaps.
       const t = treeAtCell(c + ac, r + ar, x, z, gh, slope, b, k, forest, edge, cell);

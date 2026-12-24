@@ -11,6 +11,7 @@ import { Pass, lit } from "./air";
 import { Cards, type Pictures, type Slot } from "./cards";
 import { HEADED, LAND, READ, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
+import { wideOf } from "./lands";
 import { GUSTS, NEARBY } from "./gusts";
 import { AUTUMN, isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
@@ -51,6 +52,18 @@ const REACH: Reach = [72, 260, 1700],
   LOW_FLAT: Reach = [26, 42, 270],
   /** How far (m) low things throw sharp shadows then: by their middle version, all of them. (By the plainest, a round lump, a thorn bush laid a dark patch on the grass.) */
   LOW_CASTS = 60;
+/** How much further (or less far) than that a low thing is to be seen, by how tall it is (m): all were gone at one distance, a stone and a thicket, and came in there all at once
+ * as one went fast (the owner, 2026-12-23: they "pop in and out"). In the shader too. */
+const seenBy = (h: number) => Math.min(1.8, Math.max(0.5, 0.35 + 0.65 * h)),
+  SEEN_BY = "clamp(0.35 + 0.65 * stand.w, 0.5, 1.8)",
+  /** From which part of its way it begins to go. */
+  GOES = 0.7;
+/** How much further off than another a tree changes, by its height (m): a giant of 60 m filled the picture at the 70 m at which it became a few cones on a pole, its leaves shrinking away in the air
+ * beside it, as if they fell (the owner, 2026-12-24). A small screen, with a slower card, gets less of it. */
+const TALLEST = 2.6,
+  tallness = (h: number, most = TALLEST) => Math.min(most, Math.max(1, h / 23)),
+  /** How tall one stands (m), of the height it was planned with: `sorted` and `wanted` must agree. */
+  stands = (h: number, kind: number, c: number, r: number, low: boolean) => h * (low || kind >= 400 ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
 /** A version goes over into the next between these parts of its reach. */
 const OVER = [0.92, 1.08];
 const SEEDS = 6;
@@ -62,7 +75,7 @@ const TILE = 64,
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
  * further (`turn.w`). The brushes close over the grain of it. */
 const TREE = {
-  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
+  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
     // As it goes further off a version becomes the next one, point by point (trees.ts, towards), and is just that when the next takes over: nothing is seen of it.
     // (change: from where to where, m, or never; how large the next one is drawn.)
     float becomes() { if (change.y <= 0.0) return 0.0; float t = clamp(log(max(distance(stand.xz, eyeAt.xz) / turn.w, 1.0) / change.x) / log(change.y / change.x), 0.0, 1.0); return mix(t, t * t * (3.0 - 2.0 * t), 0.4); }
@@ -74,8 +87,10 @@ const TREE = {
       float become = becomes(), calm = change.z < 0.0 ? 1.0 - become : 1.0; vec2 side = vec2(-blow.y, blow.x); vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing) + calm * side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
       float dip = calm * 0.06 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * c + id * 6.0) + 0.1 * v.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(c + id * 9.0));
       return o + more.x * mix(more.y, toCol.w, become) * calm * 0.011 * H * (0.3 + g) * vec3(sin(t * 3.9 + id * 40.0 + v.y * 1.1 + v.x), 0.7 * sin(t * 3.1 + id * 40.0 + v.z), sin(t * 4.4 + id * 80.0 + v.x * 0.9)); }`,
-  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w; vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, smoothstep(band.z, band.w, d / j)); }
+  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, smoothstep(band.z, band.w, d / j)); }
     vec3 v = vec3(turn.x * q.x + turn.y * q.z, q.y, -turn.y * q.x + turn.x * q.z) * stand.w; n = vec3(turn.x * nq.x + turn.y * nq.z, nq.y, -turn.y * nq.x + turn.x * nq.z);
+    // (far off a trunk is thinner than a point of the picture, and crowns floated over the bright lake behind them: the owner, 2026-12-24. So there it is no thinner than a brush would make it.)
+    if (band.w > 1400.0 && more.x < 0.5) v.xz += normalize(n.xz + 1e-4) * clamp((distance(stand.xz, eyeAt.xz) - 180.0) * 0.0009, 0.0, 0.06 * stand.w);
     a = stand.xyz + v; p = bends > 0.5 ? a + leans(v, T) : a;`,
 };
 /** The far version of what stands low, brought to the size of the one it takes over from: as made it covers a quarter more, and grew as one went away from it. */
@@ -89,7 +104,7 @@ const AFAR = {
   pose: TREE.pose,
 };
 /** Writes how far from the sun things stand (Light's far shadows). */
-const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
+export const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
 /** (three notes how many instances a shape has room for when it first draws it, and never draws more: to be told when there is room for more.) */
 const grew = (g: THREE.InstancedBufferGeometry) => void ((g as { _maxInstanceCount?: number })._maxInstanceCount = undefined);
 /** Trees on their land: as given, by tile, and for each its height, turn (2), pace, line, hue (3) and shape. */
@@ -118,8 +133,9 @@ interface Kind {
   caster?: Cast;
 }
 /** Leaves that have let go of the trees near us: each comes down from its own tree, rocking, goes off with the wind, lies a while, and is another.
- * On the card, from the moment alone. (Conifers and palms shed none.) */
-const KEEPS = new Set(["spruce", "fir", "pine", "stone-pine", "juniper", "cypress", "palm", "fan-palm", "joshua-tree", "tree-fern", "snag"]);
+ * On the card, from the moment alone. (Conifers and palms shed none; green trees one now and then, for only what has turned comes down by the handful. And none falls from a giant: there it was a rain
+ * of leaves without end, that began in the empty air beside the crown: the owner, 2026-12-24, "something seems wrong with those".) */
+const KEEPS = new Set(["redwood", "sequoia", "spruce", "fir", "pine", "stone-pine", "juniper", "cypress", "palm", "fan-palm", "joshua-tree", "tree-fern", "snag"]);
 class Leaves {
   static MOST = 900;
   mesh: THREE.Mesh;
@@ -177,9 +193,11 @@ class Leaves {
       const c = Math.floor(T[i]),
         r = Math.floor(T[i + 2]),
         h = T[i + 3] * (0.62 + 0.3 * hash2(c, r, 9));
-      for (let j = 0; j < (o < 24 ? 16 : 8) && k < Leaves.MOST; j++, k++) {
+      if (h > 26) continue;
+      for (let j = 0; j < (kind >= AUTUMN ? (o < 24 ? 9 : 5) : o < 24 && hash2(c, r, 10) < 0.5 ? 1 : 0) && k < Leaves.MOST; j++, k++) {
         const a = hash2(c, r, 30 + j) * 6.2832,
-          d = 0.36 * h * Math.sqrt(hash2(c, r, 60 + j)),
+          // (from within its crown, not from beside it)
+          d = 0.24 * h * Math.sqrt(hash2(c, r, 60 + j)),
           up = h * (0.42 + 0.45 * hash2(c, r, 90 + j)),
           // (most as green as the tree, some turned)
           old = hash2(c, r, 120 + j) ** 2,
@@ -203,6 +221,8 @@ export class Wood {
   /** How fine a picture they are for (1: a wall's, of which the brushes make 1080 lines; less for a smaller one): there all of it changes nearer by, at the same size
    * in the picture. */
   fine = 1;
+  /** How much further off the tallest change (`tallness`). */
+  tallest = TALLEST;
   seeds: number;
   private tones = new Map<number, THREE.Color>();
   private kinds = new Map<number, Kind>();
@@ -271,14 +291,21 @@ export class Wood {
   /** From where to where (m) a version comes in, and goes out. */
   private bandOf(lod: number): [number, number, number, number] {
     const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]];
-    if (this.whole && lod) return [a * OVER[0], a * OVER[1], this.reach[2] * 0.84, this.reach[2] * 0.98];
-    return lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * 0.84, b * 0.98];
+    if (this.whole && lod) return [a * OVER[0], a * OVER[1], this.reach[2] * GOES, this.reach[2] * 0.98];
+    return lod < 2 ? [a * OVER[0], a * OVER[1], b * OVER[0], b * OVER[1]] : [a * OVER[0], a * OVER[1], b * (this.low ? GOES : 0.84), b * 0.98];
   }
   /** The kinds of tree that stand here. */
   static kindsIn(trees: Float32Array) {
     const s = new Set<number>();
     for (let i = 4; i < trees.length; i += 6) s.add(trees[i]);
     return [...s];
+  }
+  /** One of each sort of thing, a single triangle, to have their drawing programs made before there are any (main.ts, `foresee`). To be kept: with the last that uses it a program goes. */
+  static samples(low: boolean, whole: boolean, pics?: Pictures) {
+    const w = new Wood(undefined, low, whole, pics),
+      four = () => new Uint8Array(12);
+    for (const kind of low ? [100, 200] : [0]) for (let lod = 0; lod < 3; lod++) w.add(kind, 1, lod, { pos: new Float32Array(9), nor: new Int8Array(12), col: new Uint16Array(9), more: four(), idx: new Uint32Array([0, 1, 2]), ...(lod < 2 ? { to: new Int16Array(12), toNor: new Int8Array(12), toCol: new Uint16Array(12) } : {}) });
+    return w;
   }
   /** A version of a tree has been made (\`lod\` 0 near, 1, 2 far). */
   add(kind: number, seed: number, lod: number, m: Grown) {
@@ -299,7 +326,7 @@ export class Wood {
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
     const own: Kind["meshes"][number] = { mesh, g, band, change, count: 0, list: [], next: [] };
@@ -311,7 +338,7 @@ export class Wood {
     if (this.cards && this.low && lod === 1) {
       const h = new THREE.InstancedBufferGeometry(),
         c = new THREE.Mesh(h, NONE),
-        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
+        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { sized: { value: 0 }, bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
       for (const n of ["position", "normal", "color", "more", "to", "toNor", "toCol"]) if (g.getAttribute(n)) h.setAttribute(n, g.getAttribute(n));
       h.setIndex(g.index);
       h.instanceCount = 0;
@@ -358,6 +385,7 @@ export class Wood {
     if (this.job) (this.job = undefined), (this.again = true);
     this.was.x -= dx;
     this.was.z -= dz;
+    for (const q of [this.made, this.from1, this.last1]) (q.x -= dx), (q.z -= dz);
     for (const k of this.kinds.values())
       for (const m of k.meshes)
         for (const l of m ? [m, m.cast] : []) {
@@ -381,6 +409,56 @@ export class Wood {
     this.cards?.moved(dx, dz);
     this.leaves?.moved(dx, dz);
   }
+  /** Which versions of which shapes are wanted for what stands in `T`, seen from a place in the world: by `(kind * seeds + seed) * 3 + version`, how urgent each is. 0: before the next picture (it
+   * is in view, or throws its shadow there; or `all`); 1: we need only turn round; more: when we have gone so far (m), as far as `ahead`. `only`: of these trees. */
+  wanted(T: Float32Array, at: { x: number; z: number; yaw: number }, half: number, ahead: number, all = false, only?: number[]) {
+    const out = new Map<number, number>(),
+      { reach, seeds, low } = this,
+      flats = !!this.flats,
+      fx = Math.sin(at.yaw),
+      fz = Math.cos(at.yaw),
+      tan = Math.tan(Math.min(1.4, half + 0.2)),
+      want = (id: number, lod: number, u: number) => {
+        const k = id * 3 + lod;
+        if (u <= 1 + ahead && u < (out.get(k) ?? 1e9)) out.set(k, u);
+      };
+    for (let o = 0, n = only ? only.length : T.length / 6; o < n; o++) {
+      const i = (only ? only[o] : o) * 6,
+        x = T[i] - at.x,
+        z = T[i + 2] - at.z,
+        e = Math.sqrt(x * x + z * z),
+        kind = T[i + 4],
+        id = kind * seeds + ((T[i + 5] % 100) % seeds),
+        f = x * fx + z * fz,
+        // (`sorted` gives each tree its own line; `choose` has some slack)
+        cx = Math.floor(T[i]),
+        cz = Math.floor(T[i + 2]),
+        j = (0.88 + 0.24 * hash2(cx, cz, 5)) * (low ? 1 : tallness(stands(T[i + 3], kind, cx, cz, false), this.tallest)),
+        now = all || e < 130 || (f > -30 && Math.abs(x * fz - z * fx) < Math.max(0, f) * tan + 40) ? 0 : 1;
+      if (low && e > reach[2] * j * seenBy(T[i + 3]) + 24 + ahead) continue;
+      for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
+        const last = lod === 2 || (this.whole && lod === 1),
+          gap = Math.max(0, lod ? reach[lod - 1] * j * OVER[0] - 24 - e : 0, last ? 0 : e - reach[lod] * j * OVER[1] - 24),
+          u = gap ? 1 + gap : now;
+        want(id, lod, u);
+        // (a low thing's picture is taken of its middle version; and the leaves that fall are learnt from the first of a kind)
+        if (low && flats && lod === 2) want(id, 1, u);
+        if (!low && !lod && kind < 100) want(kind * seeds, 0, u);
+      }
+      // (the far woods' shadows are thrown by the far versions of all, in view or not, and with a low sun from far behind us; a phone's bushes throw theirs by the middle one; and what a stone is coloured by is its first shape)
+      if (!low) want(id, 2, 0);
+      else if (flats && e < LOW_CASTS + 24) want(id, 1, now);
+      if (isRock(kind)) want(kind * seeds, 0, 0);
+    }
+    return out;
+  }
+  /** The same for what stands about us now, when we have gone on `ahead` metres. */
+  coming(at: { x: number; z: number; yaw: number }, half: number, ahead: number) {
+    const r = this.reach[this.low ? 1 : 0] * 1.3 * (this.low ? 1 : this.tallest) + ahead + TILE,
+      only: number[] = [];
+    for (let i = Math.floor((at.x - r) / TILE); i <= Math.floor((at.x + r) / TILE); i++) for (let j = Math.floor((at.z - r) / TILE); j <= Math.floor((at.z + r) / TILE); j++) for (const q of this.tiles.get(i * 4096 + j) ?? []) only.push(q);
+    return this.wanted(this.T, at, half, ahead, false, only);
+  }
   has = (kind: number) => this.kinds.has(kind * this.seeds);
   /** Make trees (places in the world) ready to stand here: by the tile they stand on, and what the card is told of each. Some milliseconds' work, for
    * frames of their own, once their kinds are made: `part` of `parts` of them, on to what the parts before have made. */
@@ -402,12 +480,12 @@ export class Wood {
         t = hash2(c, r, 7),
         warm = hash2(c, r, 8);
       if (!clear.get(key)?.some(([a, b, r]) => Math.abs(trees[i] - a) < r && Math.abs(trees[i + 2] - b) < r)) (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
-      told[o] = trees[i + 3] * (this.low || kind >= 400 ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
+      told[o] = stands(trees[i + 3], kind, c, r, this.low);
       told[o + 1] = Math.cos(a);
       told[o + 2] = Math.sin(a);
       told[o + 3] = t;
       // (each has its own line, a little nearer or further, so a wood does not change in a ring)
-      told[o + 4] = 0.88 + 0.24 * hash2(c, r, 5);
+      told[o + 4] = (0.88 + 0.24 * hash2(c, r, 5)) * (this.low ? 1 : tallness(told[o], this.tallest));
       told[o + 8] = kind * this.seeds + ((trees[i + 5] % 100) % this.seeds);
       if (isRock(kind)) {
         const own = this.tones.get(kind) ?? BED[0],
@@ -446,6 +524,18 @@ export class Wood {
     this.again = true;
     this.job = undefined;
   }
+  /** All that stands within `r` m of a place in the world: where, how tall, how wide (m). */
+  standing = (x: number, z: number, r: number, f: (x: number, z: number, h: number, wide: number) => void) => {
+    for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++)
+      for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++)
+        for (const q of this.tiles.get(i * 4096 + j) ?? []) {
+          const a = this.T[q * 6],
+            b = this.T[q * 6 + 2],
+            wide = wideOf(this.T[q * 6 + 4]),
+            h = this.told[q * TOLD] / wide;
+          if (Math.abs(a - x) < r && Math.abs(b - z) < r && h > 0.2) f(a, b, h, Math.min(2.5, 0.3 * h * wide));
+        }
+  };
   private ox = 0;
   private oz = 0;
   /** All trees within `r` m, as the woods' far shadows need them: a few kinds at a time, which are given to be drawn. */
@@ -575,13 +665,31 @@ export class Wood {
   };
   /** The choosing under way. */
   private job?: Generator<void>;
+  /** From where that was chosen which is drawn now, and that which is being chosen. */
+  private made = { x: 1e9, z: 0 };
+  private from1 = { x: 1e9, z: 0 };
+  /** Where we were when last asked; how far we may go before what is chosen no longer serves (m): further when we take long strides. */
+  private last1 = { x: 1e9, z: 0 };
+  private slack = 8;
+  /** Whether what is drawn was chosen from so far back that it must be chosen anew in this frame. At 30x trees were chosen nearly every frame, and never bushes in the same one: theirs grew old, and
+   * one that had come near by then was in neither list (`walk.mjs stays`). */
+  late(cam: { x: number; z: number }) {
+    const step = Math.hypot(cam.x - this.last1.x, cam.z - this.last1.z);
+    return Math.hypot(cam.x - this.made.x, cam.z - this.made.z) + (step < 60 ? step : 0) > this.slack - 1;
+  }
   /** To be chosen anew, wherever we are; a little at a time will do. */
-  private again = false;
+  again = false;
+  /** How many things in view had no shape yet when it was last chosen. */
+  lacks = 0;
   /** Choose what is drawn for a camera (from the origin; `yaw` from north toward east). True if it had to choose anew. `most`: the time it may take of this
    * frame (ms); it goes on in the next, and what was chosen before is drawn meanwhile. */
   see(cam: { x: number; y: number; z: number; yaw: number }, half: number, horizon?: Horizon, most = Infinity) {
     const w = this.was;
     if (this.held) return false;
+    if (this.late(cam)) most = Infinity;
+    const step = Math.hypot(cam.x - this.last1.x, cam.z - this.last1.z);
+    if (step < 60) this.slack = Math.max(8, Math.min(24, 5 + 3.2 * step));
+    (this.last1.x = cam.x), (this.last1.z = cam.z);
     const gone = Math.hypot(cam.x - w.x, cam.z - w.z);
     // (what is chosen serves for 8 m. Or up: from higher we see over what hid them)
     if (!this.job && (this.again || gone > (most < Infinity ? 5.2 : 7) || Math.abs(cam.y - w.y) > RISE * 0.8 || Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) > 0.1)) {
@@ -589,11 +697,12 @@ export class Wood {
       if (gone > 60) most = Infinity;
       Object.assign(w, cam);
       this.again = false;
+      this.from1 = { x: cam.x, z: cam.z };
       this.job = this.choose({ ...cam }, half, horizon);
     } else if (!this.job) return false;
     else if (gone > 1.6) most = Infinity;
     const until = most < Infinity ? performance.now() + most : Infinity;
-    do if (this.job.next().done) return (this.job = undefined), true;
+    do if (this.job.next().done) return (this.job = undefined), (this.made = this.from1), true;
     while (until === Infinity || performance.now() < until);
     return true;
   }
@@ -604,7 +713,9 @@ export class Wood {
       fz = Math.cos(cam.yaw),
       tan = Math.tan(Math.min(1.4, half + 0.2)),
       near: [number, number][] = [],
-      far2 = reach[2] ** 2,
+      // (as far as the largest is seen)
+      farthest = this.low ? reach[2] * 1.8 * 1.13 : reach[2],
+      far2 = farthest ** 2,
       // What throws a sharp shadow is what stands in the square the sun sees (Light.follow), however far off and wherever its shadow falls.
       // So: how far across it a thing stands, and how far up it. (`sx`, `sz`: toward the sun, over the ground.)
       sun = this.sun.clone(),
@@ -618,7 +729,8 @@ export class Wood {
       for (const m of k.meshes) if (m) (m.next = []), m.cast && (m.cast.next = []);
       if (k.caster) k.caster.next = [];
     }
-    let n = 0;
+    let n = 0,
+      lack = 0;
     for (const [key, list] of this.tiles) {
       const tx = Math.floor(key / 4096 + 1e-9),
         cx = tx * TILE + TILE / 2 - ox - cam.x,
@@ -627,17 +739,18 @@ export class Wood {
         l = Math.abs(cx * fz - cz * fx);
       // in view? Behind a hill, with the tallest tree there is? Near enough for a shadow?
       const by = Math.hypot(cx, cz) < about,
-        shown = d > -90 && d < reach[2] + TILE && l < Math.max(0, d) * tan + 120 && !horizon?.hides(cx, cz, TILE * 0.71, this.high(key, list), 0.13);
+        shown = d > -90 && d < farthest + TILE && l < Math.max(0, d) * tan + 120 && !horizon?.hides(cx, cz, TILE * 0.71, this.high(key, list), 0.13);
       if (!shown && !by) continue;
       for (const q of list) {
         const ex = T[q * 6] - ox - cam.x,
           ez = T[q * 6 + 2] - oz - cam.z,
           e2 = ex * ex + ez * ez;
-        if (e2 > far2 || e2 < 6.25 || (this.low && e2 > 16900 && told[q * TOLD] < 0.5)) continue;
+        if (e2 > far2 || e2 < 6.25) continue;
         const e = Math.sqrt(e2),
           j = told[q * TOLD + 4],
+          size = this.low ? seenBy(told[q * TOLD]) : 1,
           k = this.kinds.get(told[q * TOLD + 8]);
-        if (!k) continue;
+        if (!k || (this.low && e > reach[2] * j * size + this.slack)) continue;
         if (this.leaves && e < 100) near.push([e, q * 6]);
         // in view, or near enough to be when we have gone on a little?
         const f = ex * fx + ez * fz,
@@ -649,8 +762,10 @@ export class Wood {
         if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
-          if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - 8) || (lod < 2 && e > reach[lod] * j * OVER[1] + 8)) continue;
+          if (reach.forced !== undefined ? lod !== reach.forced : (lod && e < reach[lod - 1] * j * OVER[0] - this.slack) || (lod < 2 && !(this.whole && lod) && e > reach[lod] * j * OVER[1] + this.slack)) continue;
           const m: Kind["meshes"][number] | undefined = k.meshes[lod];
+          // (asked for well before: `wanted`. For a check, how many in view are not there yet, that should be seen in full)
+          if (!m && seen && (!lod || e > reach[lod - 1] * j * OVER[1]) && (lod === 2 || e < reach[lod] * j * OVER[0])) lack++;
           if (!m) continue;
           if (seen) m.next.push(q), drawn[lod]++;
           // (its shadow goes over from one version to the next as it does itself, seen or not: a shadow that changes at once shows)
@@ -679,6 +794,7 @@ export class Wood {
     }
     if (flats) flats.pics.done(), this.tellFlat(flats);
     this.drawn = drawn;
+    this.lacks = lack;
   }
 }
 
@@ -686,17 +802,22 @@ export class Wood {
  * and no edge walks along with us; tiles of `size` m with `per` tufts, blades to a tuft, pieces to a blade. The fewer reach the further. */
 interface Ring { near: number; to: number; size: number; per: number; blades: number; seg: number; wide: number; tall: number }
 const RINGS: Ring[] = [
-  { near: 11, to: 36, size: 4, per: 118, blades: 14, seg: 4, wide: 0.32, tall: 0.6 },
+  // (all of these are up before we come within 18 m: when they came up from 36 m to 7, a walk of 3 m changed 2 to 3% of a meadow's picture, and that was the "dome" round us in the
+  // grass, whatever the blades' shading; now 0 to 0.7%, for a third more of them and no more time on an RTX 3060)
+  { near: 30, to: 36, size: 4, per: 118, blades: 14, seg: 4, wide: 0.32, tall: 0.6 },
   { near: 30, to: 96, size: 8, per: 125, blades: 8, seg: 3, wide: 0.5, tall: 0.62 },
   { near: 70, to: 235, size: 24, per: 160, blades: 6, seg: 2, wide: 1.2, tall: 0.66 },
 ];
-/** How dark a blade is at its foot and how light at its tip, of the colour of its ground: so chosen that a meadow is as light as its ground alone
- * would be; less so where it stands thin, and its feet would be seen (`walk.mjs grass` says how far off that is). */
-const FOOT = "0.42",
-  TIP = "1.25";
+/** How dark a blade is at its foot and how light at its tip, of the colour of its ground, close by and far off: so chosen that a meadow is as light as its ground alone would be; less so where it stands
+ * thin, and its feet would be seen (`walk.mjs grass` says how far off that is). The difference is small: it was twice as large (0.42 and
+ * 1.25 close by), and as it all came between 34 and 8 m, that was seen as shading that "grows in detail in a dome around where I'm standing" (the owner, 2026-12-24). And how much a blade's lean turns it to or from the sun; from where to where it goes over (m). */
+export const BLADE = { value: new THREE.Vector4(0.6, 0.78, 1.18, 1.12) },
+  LEAN = { value: new THREE.Vector4(0.25, 8, 34, 0) };
 const COLS = 512, // (texels to a row of the tufts' picture)
   /** A tile's tufts in so many shares, by how far off they are gone: the far tiles ask for the last shares only. */
   SHARES = 6;
+/** The map of how tall grass may be round us: so many metres a side, a point a metre. */
+const LEE = 256;
 /** So many places at once where the grass is kept short. */
 const MOWN = 16;
 export class Grass {
@@ -721,39 +842,72 @@ export class Grass {
     (this.place.m.uniforms.mown.value as THREE.Vector4[]).forEach((v, i) => (l[i] ? v.set(...l[i]) : v.set(0, 0, 1, 0)));
     this.again();
   }
-  /** `share`: how many of the tufts to grow (1 all); `plain`: for a small screen, where a blade bends in fewer pieces. */
-  constructor(share = 1, plain = false) {
+  /** What stands low round a place of the world, and how tall it is (Wood.standing). */
+  about?: (x: number, z: number, r: number, f: (x: number, z: number, h: number, wide: number) => void) => void;
+  /** How tall the grass may be at each metre round us (0 to 254 cm; 255: as it likes): short about stones and bushes. As it grows up near us it covered all that was lower, which had
+   * stood in plain view from further off (the owner, 2026-12-23: "sometimes disappearing when I get close"). */
+  private lee = Object.assign(new THREE.DataTexture(new Uint8Array(LEE * LEE).fill(255), LEE, LEE, THREE.RedFormat, THREE.UnsignedByteType), { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
+  private leeAt = { x: 1e9, z: 1e9 };
+  /** `cam`: from the origin; `ox`, `oz`: the origin in the world. */
+  private lees(cam: { x: number; z: number }, ox: number, oz: number) {
+    const x0 = Math.round(cam.x + ox) - LEE / 2,
+      z0 = Math.round(cam.z + oz) - LEE / 2,
+      d = this.lee.image.data as Uint8Array;
+    this.leeAt = { x: cam.x + ox, z: cam.z + oz };
+    d.fill(255);
+    this.about?.(cam.x + ox, cam.z + oz, LEE / 2 - 4, (x, z, h, wide) => {
+      // (lower than half of it at its foot, and up again over some metres: we look down on it at a slant)
+      const foot = 34 * h,
+        r = 0.4 + wide,
+        R = Math.min(9, r + (110 - foot) / 17);
+      if (foot > 105) return;
+      for (let j = Math.max(0, Math.floor(z - z0 - R)); j <= Math.min(LEE - 1, Math.ceil(z - z0 + R)); j++)
+        for (let i = Math.max(0, Math.floor(x - x0 - R)); i <= Math.min(LEE - 1, Math.ceil(x - x0 + R)); i++) {
+          const v = foot + 17 * Math.max(0, Math.hypot(i + 0.5 + x0 - x, j + 0.5 + z0 - z) - r),
+            k = j * LEE + i;
+          if (v < d[k]) d[k] = v;
+        }
+    });
+    this.lee.needsUpdate = true;
+    (this.place.m.uniforms.leeAt.value as THREE.Vector3).set(x0, z0, 1 / LEE);
+  }
+  /** `share`: how many of the tufts to grow (1 all). (A phone has as many as a wall, that bend in as many pieces: in two pieces they missed the pale heads, and a meadow was darker.) */
+  constructor(share = 1) {
     this.place = new Pass(
-      `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; uniform vec4 mown[${MOWN}]; ${READ} ${VN3} ${groundShader.code}
+      `uniform highp sampler2D tiles; uniform vec4 ring; uniform float per, tallest; uniform highp sampler2D lee; uniform vec3 leeAt; uniform vec4 mown[${MOWN}]; ${READ} ${VN3} ${groundShader.code}
       layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
       float rnd(vec2 c, float s) { c = mod(c, 1021.0); return fract(sin(dot(c, vec2(127.1, 311.7)) + s * 74.7) * 43758.5453); }
       void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per); vec3 t3 = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rgb; int k = id - tile * int(per) + int(t3.z) * int(per); vec2 t = t3.xy, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
         vec2 p = (t + vec2(rnd(c, 1.0), rnd(c, 2.0))) * ring.z; float e = 0.7, h = landH(p), sx = (landH(p + vec2(e, 0.0)) - landH(p - vec2(e, 0.0))) / (2.0 * e), sz = (landH(p + vec2(0.0, e)) - landH(p - vec2(0.0, e))) / (2.0 * e), grass, wet;
         vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = int(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).g * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
-        vec2 wp = p + world.xy; vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass); d = mix(d, headed(d), heads); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
+        vec2 wp = p + world.xy; vec4 oS, oH; float oL; ownAt(p, oS, oH, oL); /* (of the colour the ground has there: where that is pure, blades with straw and pale heads among them were seen to come up) */ vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass) * (1.0 - oH.y); d = mix(mix(d, headed(d), heads), col, oH.y); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
         // (kept short: grazed, hoed, trodden)
         for (int i = 0; i < ${MOWN}; i++) if (mown[i].w > 0.0) tall *= 1.0 - mown[i].w * (1.0 - smoothstep(0.72, 1.0, distance(wp, mown[i].xy) / mown[i].z + 0.14 * (rnd(c, 7.0) - 0.5)));
+        // (lower than what stands in it: a blade grows to some 1.35 of this)
+        { vec2 q = (wp - leeAt.xy) * leeAt.z; if (all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) { float may = texture(lee, q).r * 2.55; if (may < 2.5) tall = min(tall, may / 1.35 * (0.85 + 0.3 * rnd(c, 8.0))); } }
         o0 = vec4(p.x, h, -p.y, here * tall); o1 = vec4(sx, -sz, heads, floor(1000.0 * (float(k) + 0.5) / (per * float(${SHARES}))) + min(0.9999, rnd(c, 4.0))); o2 = vec4(d, 1.0); }`,
-      { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 }, mown: { value: Array.from({ length: MOWN }, () => new THREE.Vector4()) } },
+      { ...LAND, ...groundShader.uniforms, rough: { value: null }, tiles: { value: null }, ring: { value: new THREE.Vector4() }, per: { value: 1 }, tallest: { value: 1 }, mown: { value: Array.from({ length: MOWN }, () => new THREE.Vector4()) }, lee: { value: null }, leeAt: { value: new THREE.Vector3(0, 0, 1) } },
       { glslVersion: THREE.GLSL3 },
     );
     this.rings = RINGS.map((r0, i) => {
-      const o = { ...r0, seg: plain ? [2, 2, 1][i] : r0.seg, per: Math.max(1, Math.round((r0.per * share) / SHARES)), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
+      const o = { ...r0, per: Math.max(1, Math.round((r0.per * share) / SHARES)), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
         most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * 0.42 * SHARES * 0.75) + 60,
         rows = Math.ceil((most * o.per) / COLS),
         t = new THREE.DataTexture(new Float32Array(256 * Math.ceil(most / 256) * 4), 256, Math.ceil(most / 256), THREE.RGBAFormat, THREE.FloatType),
         to = new THREE.WebGLRenderTarget(COLS, rows, { count: 3, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }),
         g = blades(o, i),
+        // (between how many metres its tufts begin to come up, each at its own; and at which part of that each is as tall as it gets)
+        comes = new THREE.Vector3(o.near, o.to, i ? 0.62 : 0.6),
         mesh = flowing(g, {
           lit,
           shadow: false, // (only the nearest could, and then a dark disc would walk along with us: blades are dark at the foot instead)
           leafy: "vGrass",
-          uniforms: { eyeAt: EYE, ...GUSTS, fine: this.fine, growAt: this.at, t0: { value: to.textures[0] }, t1: { value: to.textures[1] }, t2: { value: to.textures[2] } },
-          decl: `attribute vec3 blade; uniform highp sampler2D t0, t1, t2; uniform vec3 eyeAt, growAt; uniform float fine; varying float vGrass; ivec2 mine() { return ivec2(gl_InstanceID % ${COLS}, gl_InstanceID / ${COLS}); }
+          uniforms: { eyeAt: EYE, ...GUSTS, bladeA: BLADE, bladeB: LEAN, fine: this.fine, growAt: this.at, comes: { value: comes }, t0: { value: to.textures[0] }, t1: { value: to.textures[1] }, t2: { value: to.textures[2] } },
+          decl: `attribute vec3 blade; uniform vec4 bladeA, bladeB; uniform vec3 comes; uniform highp sampler2D t0, t1, t2; uniform vec3 eyeAt, growAt; uniform float fine; varying float vGrass; ivec2 mine() { return ivec2(gl_InstanceID % ${COLS}, gl_InstanceID / ${COLS}); }
             ${NEARBY} float gHere = -1.0; // (the gust at this tuft, once asked)
-            ${HEADED} float grown(vec2 at, float rank) { float mine = fine * mix(${o.near.toFixed(1)}, ${o.to.toFixed(1)}, rank); return 1.0 - smoothstep(0.62 * mine, mine, distance(at, growAt.xz)); }`,
+            ${HEADED} float grown(vec2 at, float rank) { float mine = fine * mix(comes.x, comes.y, rank); return 1.0 - smoothstep(comes.z * mine, mine, distance(at, growAt.xz)); }`,
           pose: `vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float grow = grown(tuft.xz, floor(more.w) * 0.001); more.w = fract(more.w);
             float hh = tuft.w * grow; if (hh < 0.02) { p = vec3(0.0, -1e5, 0.0); vGrass = 0.0; return; }
             float c = cos(more.w * 6.2832), s = sin(more.w * 6.2832), v = blade.y, id = fract(blade.z + more.w * 7.13); vec2 at = mat2(c, s, -s, c) * position.xy;
@@ -764,12 +918,12 @@ export class Grass {
             vec3 q = r + vec3(d.x * along, up, d.y * along), tan1 = vec3(d.x * sin(ang), cos(ang), d.y * sin(ang)), toEye = normalize(eyeAt - q), side = normalize(cross(tan1, toEye) + 0.001);
             float far = distance(eyeAt, q), wide = max(${o.thick.toFixed(4)}, far * 0.0021 / fine) * // (about as wide as a brush's mark: so the grass covers the ground, and more of it coming up does not show)
               (plume > 0.5 ? mix(0.6, 1.15, smoothstep(0.45, 0.65, v)) : 1.0 - 0.55 * v);
-            p = q + side * blade.x * wide; n = normalize(vec3(-more.x, 1.0, -more.y) + 0.25 * vec3(-d.x * sin(ang), 0.0, -d.y * sin(ang))); a = r + vec3(0.0, h * v, 0.0); vGrass = mix(0.2, 1.0, smoothstep(0.0, 0.8, v));`,
-          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float rank = floor(more.w) * 0.001; more.w = fract(more.w); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = smoothstep(8.0, 34.0, distance(tuft.xz, growAt.xz) / fine), v = blade.y, plume = step(position.z + 0.02, more.z), g = gHere = max(0.0, gustsAt(tuft.xz).x); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(${FOOT} + 0.36 * thin, ${TIP} - 0.13 * thin, smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, rank))); } // (a tuft comes up in the colour of the ground it stands on)`,
+            p = q + side * blade.x * wide; n = normalize(vec3(-more.x, 1.0, -more.y) + bladeB.x * vec3(-d.x * sin(ang), 0.0, -d.y * sin(ang))); a = r + vec3(0.0, h * v, 0.0); vGrass = mix(0.2, 1.0, smoothstep(0.0, 0.8, v));`,
+          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float rank = floor(more.w) * 0.001; more.w = fract(more.w); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = clamp(log(max(distance(tuft.xz, growAt.xz) / fine, 1.0) / bladeB.y) / log(bladeB.z / bladeB.y), 0.0, 1.0), v = blade.y, plume = step(position.z + 0.02, more.z), g = gHere = max(0.0, gustsAt(tuft.xz).x); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(mix(bladeA.x, bladeA.y, thin), mix(bladeA.z, bladeA.w, thin), smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, rank))); } // (a tuft comes up in the colour of the ground it stands on)`,
         });
       delete mesh.userData.moves; // (it stands where it stands)
       this.group.add(mesh);
-      return { o, tiles: t, rows, to, mesh, g, last: "" };
+      return { o, comes, tiles: t, rows, to, mesh, g, last: "" };
     });
   }
   see(r: THREE.WebGLRenderer, cam: { x: number; z: number; yaw: number }, half: number, noise: THREE.Texture, grassy: (x: number, z: number, s: number) => boolean) {
@@ -777,6 +931,9 @@ export class Grass {
       fz = Math.cos(cam.yaw),
       tan = Math.tan(Math.min(1.4, half + 0.16));
     this.tufts = 0;
+    const w = LAND.world.value;
+    this.place.m.uniforms.lee.value = this.lee;
+    if (Math.hypot(cam.x + w.x - this.leeAt.x, cam.z + w.y - this.leeAt.z) > 20) this.lees(cam, w.x, w.y);
     if (!this.held) this.at.value.copy(EYE.value);
     for (const R of this.rings) {
       const { size, per } = R.o,
@@ -826,6 +983,7 @@ export class Grass {
   }
   /** The land has changed under it. */
   again() {
+    this.leeAt.x = 1e9;
     for (const R of this.rings) R.last = "";
   }
 }

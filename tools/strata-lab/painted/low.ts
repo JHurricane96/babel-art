@@ -106,7 +106,9 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
     const core = smooth(0.5, 0.78, most),
       [h0, h1] = HEIGHT[best.name],
       low = h1 < 1.4,
-      p = Math.min(low ? 0.75 : 0.42, 0.1 + 5 * S) * core + 0.012;
+      // (on the plains in thickets, with a hundred metres of nothing but grass between them: sprinkled evenly they looked copied)
+      thicket = BIOMES[b].name === "Golden plains" ? smooth(0.6, 0.7, vnoise(x / 88, z / 88, 316)) : -1,
+      p = thicket < 0 ? Math.min(low ? 0.75 : 0.42, 0.1 + 5 * S) * core + 0.012 : thicket * (low ? 0.6 : 0.4) * (0.35 + 0.65 * core);
     if (hash2(c, r, 313) >= p || steep(x, z) > 0.85) return;
     // (smaller toward the edge of the patch; the low ones two or three together)
     for (let j = 0; j < (low ? 1 + Math.floor(2.4 * hash2(c, r, 314)) : 1); j++) {
@@ -139,7 +141,10 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
       R = (q: number) => hash2(c, r, 420 + q),
       lay = (role: (typeof ROLES)[number], px: number, pz: number, q: number) => {
         const [a, d] = TALL[role];
-        put(px, pz, a + (d - a) * R(q) ** 1.6, 200 + ROLES.indexOf(role) * LITHOLOGIES.length + j, Math.floor(R(q + 1) * LOW_SEEDS) + 100 * bed);
+        const tall = a + (d - a) * R(q) ** 1.6;
+        // (nor pebbles where the grass stands higher than they do)
+        if (tall < 0.42 && k <= KIND.CONIFER && look.tall > 4 && look.tufts > 0.7) return;
+        put(px, pz, tall, 200 + ROLES.indexOf(role) * LITHOLOGIES.length + j, Math.floor(R(q + 1) * LOW_SEEDS) + 100 * bed);
       },
       pick = R(0),
       big = shore || up > 0.7 ? (pick < 0.4 ? "boulder" : "rubble") : pick < 0.5 ? "boulder" : pick < 0.72 ? "slab" : pick < 0.86 ? "outcrop" : pick < 0.93 ? "erratic" : "rubble";
@@ -215,7 +220,8 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
     if ((k === KIND.FOREST || k === KIND.CONIFER) && steep(x, z) < 0.4) {
       if (p < 0.028) put(x, z, 0.85 + 0.35 * hash2(c, r, 805), about("log"), which);
       else if (p < 0.05) put(x, z, 0.8 + 0.5 * hash2(c, r, 805), about("stump"), which);
-    } else if ((look.zone === ZONE.ALPINE || look.zone === ZONE.TUNDRA) && look.tall <= 3 && p < 0.35 * smooth(0.45, 0.7, vnoise(x / 38, z / 38, 806))) put(x, z, 0.8 + 0.6 * hash2(c, r, 805), about("cushion"), which);
+    } else if ((look.zone === ZONE.ALPINE || look.zone === ZONE.TUNDRA) && look.tall <= 3 && look.name !== "High peaks" && // (that lies under snow)
+      p < 0.35 * smooth(0.45, 0.7, vnoise(x / 38, z / 38, 806))) put(x, z, 0.8 + 0.6 * hash2(c, r, 805), about("cushion"), which);
     else if (look.reeds > 0.3 && p < 0.3 * look.reeds * smooth(0.52, 0.72, vnoise(x / 30, z / 30, 807)))
       for (let j = 0; j < 4; j++) put(x + 3 * (hash2(c, r, 810 + j) - 0.5), z + 3 * (hash2(c, r, 820 + j) - 0.5), 0.45 + 0.5 * hash2(c, r, 830 + j), about("sedge"), Math.floor(LOW_SEEDS * hash2(c, r, 840 + j)));
   }, 3);

@@ -8,8 +8,9 @@ import { landFromWorld, setLand, shaped } from "../vista/land";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
+import { pack, settled, unpack } from "./pack";
 import { posesOf } from "./poses";
-import { settle, shapeOf } from "./regions";
+import { countries as laid, shapeOf, withTables } from "./regions";
 import { countries, show } from "./show";
 import { site } from "./sites";
 import { grown } from "./trees";
@@ -53,20 +54,29 @@ function work(job: any) {
     post({ ok: true });
   } else if (job.type === "world") {
     const w = generateWorld(job.seed, { n: job.n, progress: (f) => post({ progress: f }) }),
-      region = job.regions ? settle(w) : undefined,
-      L = landFromWorld(w);
-    L.region = region;
+      L = settled(job.regions ? laid(w) : landFromWorld(w));
     setLand(L);
+    if (L.region) withTables(L, L.region);
     post({ land: L });
+  } else if (job.type === "day") {
+    // (one that was packed, by worlds.mjs)
+    const d = unpack(job.bytes);
+    setLand(d.land);
+    if (d.land.region) withTables(d.land, d.land.region);
+    post(d);
+  } else if (job.type === "pack") {
+    const bytes = pack(job.day);
+    post({ bytes }, [bytes.buffer]);
   } else if (job.type === "places") {
-    const j = planJourney(job.land),
+    // (the way of a land in countries was chosen with it; `spots`: they are known)
+    const j = (job.land.route ? { ...job.land.route, stops: [] } : planJourney(job.land)) as Journey,
       all = j.coarseAt[j.coarseAt.length - 1],
-      from = job.from ?? begin((s) => pointAt(j.coarse, j.coarseAt, s), all, job.km * 1000),
+      from = job.from ?? job.land.route?.from ?? begin((s) => pointAt(j.coarse, j.coarseAt, s), all, job.km * 1000),
       // (the journey from there on)
       k = Math.max(1, j.coarseAt.findIndex((s) => s > from)),
       coarse = [pointAt(j.coarse, j.coarseAt, from), ...j.coarse.slice(k)] as [number, number][],
       coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)];
-    post({ coarse, coarseAt, from, spots: spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
+    post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
   } else if (job.type === "spot") {
     post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at) });
   } else if (job.type === "show") {
@@ -79,7 +89,7 @@ function work(job: any) {
     post({ way: refine(j, job.x, job.z, job.to, 0.45) ?? refine(j, job.x, job.z, job.to, 0.45, true) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
-      b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE),
+      b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, undefined, job.sketch),
       few: number[] = [],
       T = b.trees;
     if (T)
@@ -94,9 +104,9 @@ function work(job: any) {
     for (const v of own?.tall ?? []) few.push(v);
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from([...lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far), ...own!.low]);
-    post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
+    post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
   } else if (job.type === "site") {
-    const o = site(job.way, job.seed, job.kind);
+    const o = site(job.way, job.seed, job.kind, false, job.nth);
     post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
   } else if (job.type === "beast") {
     const b = posesOf(job.kind, job.detail);

@@ -5,14 +5,14 @@ import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common"
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
-  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas"];
+  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks"];
 export const LAND_NAMES: Record<number, string> = Object.fromEntries(NAMES.map((n, i) => [400 + i, n]));
 const kindOf = (n: string) => 400 + NAMES.indexOf(n);
 /** Those that no wind moves, and what they are asked for besides. */
 export const isStiff = (kind: number) => ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "serac", "lichen-boulder", "mosshummock", "waterlily"].includes(LAND_NAMES[kind]),
   landParams = (kind: number): Record<string, string> => (["hoodoo", "arch"].includes(LAND_NAMES[kind]) ? { tint: "#b5623c" } : LAND_NAMES[kind] === "termite" ? { earth: "#a4552f" } : {});
 /** What reaches much further to the sides than up: it is made, and stands here, as if it were so many times as tall (trees.ts packs no point further out than twice the height). */
-const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, waterlily: 8.5 };
+const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, waterlily: 8.5, drybush: 1.4 };
 export const wideOf = (kind: number) => WIDE[LAND_NAMES[kind]] ?? 1;
 interface Rule {
   of: string;
@@ -27,12 +27,14 @@ interface Rule {
   /** The steepest it stands on (0.5), and whether it stands in shallow water too. */
   steep?: number;
   wet?: boolean;
-  /** On the water itself, near its bank. */
+  /** On the water itself, near its bank: not where it is deep, or they are rafts out on the open lake. */
   float?: boolean;
   /** Small, and seen only from near by: no further from the way than this (m). */
   near?: number;
   /** On snow. */
   snow?: boolean;
+  /** All of a group are the same one. */
+  same?: boolean;
   tall: boolean;
 }
 const t = (of: string, cell: number, p: number, h: [number, number], o: Partial<Rule> = {}): Rule => ({ of, cell, p, h, tall: true, ...o }),
@@ -101,7 +103,7 @@ const COVER: Record<string, Rule[]> = {
   "Jungle among limestone towers": [LOTUS(0.6), LILIES(0.6)],
   // the regions (regions.ts)
   "Red rock towers": [SPINIFEX(0.3)],
-  "Golden plains": [TUSSOCK(0.35)],
+  "Golden plains": [TUSSOCK(0.35), l("drybush", 58, 0.62, [1.1, 2.1], { n: [2, 7], spread: 15, patch: [170, 0.52] }), l("deadstalks", 21, 0.5, [1.3, 2.4], { n: [2, 5], spread: 2.6, patch: [85, 0.4], near: 290, same: true })],
   "Jungle towers": [LOTUS(0.7), LILIES(0.8)],
   "Rice terraces": [],
   "Poppy hills": [drift("poppy", 0.9, [0.55, 0.9], [8, 16], 0.8)],
@@ -216,13 +218,13 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             deep = sunk ? (nrm[j * 4 + 2] / 255) * wade : 0,
             up = q.float ? 0 : steep(px, pz),
             ground = kinds[j * 2];
-          if ((q.float ? !sunk || deep < 0.12 || deep > wade * 0.9 : sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
+          if ((q.float ? !sunk || deep < 0.12 || deep > 1.7 : sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
             tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
           if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
-          (q.tall ? out.tall : out.low).push(px, q.float ? h[j] : h[j] - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall * wideOf(id), id, Math.floor(6 * hash2(c * 31 + k, r, salt + 9)));
+          (q.tall ? out.tall : out.low).push(px, q.float ? h[j] : h[j] - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall * wideOf(id), id, Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)));
         }
       }
   }

@@ -30,7 +30,16 @@ export interface Weather {
 export const SKY = {
   top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, cloudC: { value: new THREE.Color() }, cloudS: { value: new THREE.Color() }, clouds: { value: 0 }, sd: { value: new THREE.Vector3(0, 1, 0) }, sc: { value: new THREE.Color() },
   storm: { value: null as THREE.Texture | null }, stormView: { value: new THREE.Vector4(0, 0, 1, 1) }, stormy1: { value: 0 },
+  /** Northern lights (0 to 1), and a ring round the sun, of ice in the air. */
+  north: { value: 0 }, halo: { value: 0 },
 };
+/** Curtains of light, after the stage's (`AURORA`), with fewer looks. */
+const NORTHERN = `uniform float north, halo;
+vec3 curtains(vec3 r, float jit) { vec3 sum = vec3(0.0); for (int i = 0; i < 12; i++) { float a = (float(i) + jit) / 12.0; vec2 p = r.xz / (r.y + 0.07) * (1.0 + 0.95 * a);
+  float w = 1.15 * vn3(vec3(p * 0.33 + vec2(windT * 0.05, 3.0), 0.5)) + 0.42 * vn3(vec3(p * 0.95 + vec2(4.0, windT * 0.09), 4.5)), g = p.y * 0.42 + 0.13 * p.x + w * 1.5 + windT * 0.012 + 0.3, n = floor(g), d = abs(fract(g) - 0.5) * 2.0;
+  float band = (1.0 - smoothstep(0.0, 0.14, d)) + 0.18 * (1.0 - smoothstep(0.0, 0.46, d)), along = p.x + 1.6 * w, rays = 0.15 + 1.9 * pow(vn3(vec3(along * 6.5 + n * 9.0, windT * 0.35, 1.5)), 2.2) * (0.35 + 1.3 * vn3(vec3(along * 17.0, windT * 0.6 + n, 2.5)));
+  sum += band * rays * smoothstep(0.0, 0.07, a) * exp(-a * 2.8) * mix(vec3(0.08, 0.85, 0.42), vec3(0.36, 0.16, 0.78), smoothstep(0.04, 0.62, a)); }
+  sum *= north * 0.95 * smoothstep(0.02, 0.2, r.y); return sum / (1.0 + 0.5 * max(sum.r, max(sum.g, sum.b))); }`;
 /** The storm is a picture of one side of the sky. The stage never looks past its edges; a walk does, so here it thins out well before them. */
 const thin = (s: string) => {
   const edge = "smoothstep(0.0, 0.03, u.x) * smoothstep(1.0, 0.97, u.x)";
@@ -51,11 +60,14 @@ export function skyMesh() {
       depthWrite: false,
       uniforms: { ...SKY, ...AIR },
       vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }",
-      fragmentShader: `varying vec3 d; uniform float windT; uniform vec2 blow; ${VN3} ${SKYAT}
+      fragmentShader: `varying vec3 d; uniform float windT; uniform vec2 blow; ${VN3} ${SKYAT} ${NORTHERN}
         float heaps(vec2 q) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn3(vec3(q, 2.5 + float(i) * 3.0 + windT * 0.004)); q = mat2(1.6, 1.2, -1.2, 1.6) * q + 7.3; a *= 0.5; } return s; }
         void main(){ vec3 r = normalize(d), c = mix(low, top, pow(smoothstep(0.0, 0.75, max(r.y, 0.0)), 0.7)) + sc * 0.03 * pow(max(dot(r, sd), 0.0), 6.0);
           if (r.y > 0.0) { vec2 q = r.xz / (r.y + 0.1) * 1.05 - blow * windT * 0.006, e = sd.xz * 0.13; float n = heaps(q), n2 = heaps(q + e), a = smoothstep(1.0 - clouds, 1.0 - clouds + 0.2, n) * smoothstep(0.0, 0.1, r.y);
             c = mix(c, mix(cloudS, cloudC, clamp(0.5 + 3.4 * (n - n2) + 0.25 * n, 0.0, 1.0)), a * 0.92); }
+          if (halo > 0.0 && r.y > 0.0) { float w = acos(clamp(dot(r, sd), -1.0, 1.0)), ring = exp(-pow((w - 0.385) / 0.02, 2.0)), red = exp(-pow((w - 0.366) / 0.016, 2.0)); vec2 a = normalize(r.xz), b = normalize(sd.xz + 1e-4); float dogs = ring * exp(-pow((r.y - sd.y) / 0.045, 2.0));
+            c += halo * (sc * 0.05 * ring + vec3(0.05, 0.012, 0.0) * red + (sc * 0.22 + vec3(0.12, 0.05, 0.0)) * dogs + sc * 0.02 * exp(-pow((r.y - sd.y) / 0.012, 2.0)) * smoothstep(0.7, 0.0, w)); c *= 1.0 - 0.07 * halo * smoothstep(0.385, 0.3, w); }
+          if (north > 0.0 && r.y > 0.02) { c *= 1.0 - 0.55 * north * smoothstep(0.0, 0.3, r.y); c += curtains(r, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))); }
           if (stormy1 > 0.0) c = mix(c, stormy(r, c), stormy1); gl_FragColor = vec4(c, 1.0); }`,
     }),
   );
@@ -219,6 +231,8 @@ export class Light {
   private woodAt = { m: new THREE.Vector3(1e9, 0, 0), dir: new THREE.Vector3() };
   /** Other trees stand there now: draw them anew. */
   stale = true;
+  /** For a check: leave out the far woods' shadows. */
+  noWood = false;
   /** A picture of the far woods' shadows under way: a few kinds of tree a frame. */
   private job?: { some: Generator<THREE.Mesh[]>; m: THREE.Matrix4 };
   constructor(
@@ -366,7 +380,7 @@ export class Light {
     this.sun.target.updateMatrixWorld();
     LIT.nearAt.value.set(c.x, c.y, c.z, n);
     this.flash.target.position.copy(c);
-    LIT.woodOn.value = woods ? 1 : 0;
+    LIT.woodOn.value = woods && !this.noWood ? 1 : 0;
     if (!woods) return;
     // (their trees stand still and the sun hardly moves: the picture of them serves until we have gone some way. Put on whole steps of its own grid, so that
     // the next one falls on the same places.)

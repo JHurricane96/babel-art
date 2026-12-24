@@ -3,11 +3,11 @@
 import { generateWorld } from "../../../engine/strata/world2d";
 import { planJourney, pointAt, refine } from "../vista/journey";
 import { G, biomeAt, ground, landFromWorld, setLand, shaped } from "../vista/land";
-import { REGIONS, regionOf, settle, shapeOf } from "./regions";
+import { REGIONS, countries, regionOf, shapeOf } from "./regions";
 import { begin } from "./survey";
-const seed = Number(process.argv[2]), w = generateWorld(seed, { n: 512 }), region = settle(w), L = landFromWorld(w);
-L.region = region; setLand(L); shaped(shapeOf(L, region));
-const j0 = planJourney(L), all = j0.coarseAt.at(-1), from = begin((s) => pointAt(j0.coarse, j0.coarseAt, s), all, 40000), j = { ...j0, stops: [] };
+const seed = Number(process.argv[2]), w = generateWorld(seed, { n: 512 }), L = countries(w), region = L.region;
+setLand(L); shaped(shapeOf(L, region));
+const j0 = L.route, all = j0.coarseAt.at(-1), from = j0.from, j = { ...j0, stops: [] };
 let [x, z] = pointAt(j.coarse, j.coarseAt, from), long = 0, none = 0, waded = 0, slow = 0; const deep = {}, steep = {}, t0 = performance.now();
 for (let s = 2500; s <= 40000; s += 2500) {
   const t = performance.now(); let way = refine(j, x, z, from + s, 0.45);

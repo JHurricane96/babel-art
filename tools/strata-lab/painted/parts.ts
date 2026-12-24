@@ -6,7 +6,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { generateWorld } from "../../../engine/strata/world2d";
 import { planJourney, pointAt, refine } from "../vista/journey";
 import { G, biomeAt, ground, landFromWorld, setLand, shaped } from "../vista/land";
-import { REGIONS, regionOf, settle, shapeOf } from "./regions";
+import { REGIONS, WARM, countries, regionOf, shapeOf } from "./regions";
 import { begin } from "./survey";
 
 const HUES = ["#f0b45a", "#d0502c", "#f6e6e4", "#e0c040", "#1f8a4a", "#a6dc4c", "#30262c", "#8fd0f4", "#e070c0", "#205c38", "#e08a20", "#8a94b4"],
@@ -15,15 +15,14 @@ for (const seed of process.argv[2].split(",").map(Number)) {
   const t0 = Date.now(),
     w = generateWorld(seed, { n: 512 }),
     t1 = Date.now(),
-    region = settle(w),
-    L = landFromWorld(w);
-  L.region = region;
+    L = countries(w),
+    region = L.region;
   setLand(L);
   shaped(shapeOf(L, region));
   const t2 = Date.now(),
-    j = planJourney(L),
+    j = L.route,
     all = j.coarseAt.at(-1),
-    from = begin((s) => pointAt(j.coarse, j.coarseAt, s), all, 40000),
+    from = j.from,
     runs = [];
   for (let s = 0; s < 40000 && from + s < all; s += 100) {
     const [x, z] = pointAt(j.coarse, j.coarseAt, from + s), r = REGIONS[regionOf(biomeAt(x, z))]?.name ?? BIOMES[biomeAt(x, z)].name;
@@ -41,6 +40,11 @@ for (const seed of process.argv[2].split(",").map(Number)) {
     [x, z] = way.at(-1);
   }
   console.log(`  walked 12 km in ${Date.now() - t3} ms: steep at ${steep} of ${n} points, in water at ${wet}`);
+  // what lies within 4 km of the ice, or of anything else, that has no business there
+  const at = new Map(), near = {};
+  for (let c = 0; c < 512 * 512; c += 3) if (region[c]) { const k = `${Math.floor((c % 512) / 10)} ${Math.floor(c / 5120)}`; (at.get(k) ?? at.set(k, new Set()).get(k)).add(region[c] - 1); }
+  for (const [k, s] of at) { const [x, y] = k.split(" ").map(Number); for (const a of s) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const b of at.get(`${x + dx} ${y + dy}`) ?? []) if (a < b && Math.abs(WARM[a] - WARM[b]) > 3.7) { const n = `${REGIONS[a].name} / ${REGIONS[b].name}`; near[n] = (near[n] ?? 0) + 1; } }
+  console.log(`  too near to one another anywhere in the world (within some 2 to 4 km): ${Object.entries(near).map(([n, k]) => `${n} ${k}`).join(", ") || "none"}`);
   const out = process.argv[3];
   if (!out) continue;
   const N = 512, img = Buffer.alloc(N * N * 3);
