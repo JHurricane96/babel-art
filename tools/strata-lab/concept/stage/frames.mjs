@@ -1,5 +1,5 @@
 // The frames of a movement one after another, small and quickly, to see how it goes without filming it (at.mjs draws single moments).
-//   node frames.mjs SCENE.ts DIR FROM [--n=30] [--look=paint] [--w=960] [--h=540] [--smear=1] [--deform=0.85] [--view=NAME] [--before=5]      writes DIR/000.png ... 30 a second
+//   node frames.mjs SCENE.ts DIR FROM [--n=30] [--look=paint] [--w=960] [--h=540] [--smear=1] [--deform=0.85] [--view=NAME] [--before=5] [--fps=30]      writes DIR/000.png ...
 // Lay them side by side: ffmpeg -i DIR/%03d.png -vf "crop=W:H:X:Y,tile=10x3" -frames:v 1 strip.png
 import { build } from "esbuild";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -29,7 +29,7 @@ try {
   page.on("console", (m) => m.type() === "error" && console.error(m.text().slice(0, 900)));
   await page.goto(`file://${join(dir, "p.html")}`, { timeout: 300000 });
   const t0 = Number(times), n = Number(opt("n", 30)), before = smear ? Number(opt("before", 5)) : 1, T = Date.now(); mkdirSync(out, { recursive: true });
-  for (let i = -before; i < n; i++) { const r = await page.evaluate(([t, png]) => window.one(t, png), [t0 + i / 30, i >= 0]); if (i >= 0) writeFileSync(join(out, String(i).padStart(3, "0") + ".png"), Buffer.from(r.split(",")[1], "base64")); if (i === -before) console.log("first after", (Date.now() - T) / 1000, "s"); }
+  for (let i = -before; i < n; i++) { const r = await page.evaluate(([t, png]) => window.one(t, png), [t0 + i / Number(opt("fps", 30)), i >= 0]); if (i >= 0) writeFileSync(join(out, String(i).padStart(3, "0") + ".png"), Buffer.from(r.split(",")[1], "base64")); if (i === -before) console.log("first after", (Date.now() - T) / 1000, "s"); }
   console.log(n, "frames,", (Date.now() - T) / 1000, "s");
 } finally {
   await browser.close();

@@ -3,6 +3,7 @@
 //   --view=close  among them, from a hide: how they feed, seen from 8 m; then someone comes, and they go
 //   --view=near   three or four of them large, from one place: how their heads, necks and tails go
 //   --view=walk-bare, close-bare  the same without grass and trees: quick to draw, to look at the birds alone
+//   --view=past   those that only fly past (../../painted/life.ts): swallows, geese, starlings, a kite
 //   --view=now    as it was on 2026-12-24 (only at the commit that says so)
 import type { Cast, Stage, V3 } from "../stage";
 import { grasses, type Live, type Tuft } from "../flow";
@@ -32,10 +33,10 @@ const here = (t: number): Here => { const p = walk(t), c = camera(t); return { n
 const MEADOW = Math.max(0, BIOMES.findIndex((b) => /meadow|pasture|downs/i.test(b.name)));
 
 /** The walk's birds, stepped as the walk steps them, 30 times a second from some while before; a film may ask for any moment. */
-function birds(sends: { t: number; n: number }[]): Live {
+function birds(sends: { t: number; n: number; habit?: "stream" | "skein" | "circle"; which?: string }[]): Live {
   const life = new Life(stageLit); let at = 1e9;
   const back = () => { life.clear(-6); (life as unknown as { next: Record<string, number> }).next = { stream: 1e9, skein: 1e9, circle: 1e9, flush: 1e9 }; at = -6; };
-  return { meshes: life.flocks.map((f) => f.mesh), tick(t) { if (t < at - 1e-6 || at > 1e8) back(); while (at < t - 1e-6) { const was = at; at = Math.min(t, at + 1 / 30); for (const q of sends) if (was < q.t && at >= q.t) { (life as unknown as { n: number }).n = q.n; life.come("flush", here(at)); (life as unknown as { next: Record<string, number> }).next.flush = 1e9; } life.step(here(at)); } } };
+  return { meshes: life.flocks.map((f) => f.mesh), tick(t) { if (t < at - 1e-6 || at > 1e8) back(); while (at < t - 1e-6) { const was = at; at = Math.min(t, at + 1 / 30); for (const q of sends) if (was < q.t && at >= q.t) { (life as unknown as { n: number }).n = q.n; const h = q.habit ?? "flush"; life.come(h, { ...here(at), hour: 8 }, q.which); (life as unknown as { next: Record<string, number> }).next[h] = 1e9; } life.step(here(at)); } } };
 }
 
 /** The new ones: they come over from the left and settle on the first open place before the film is two seconds old; the rest they do by themselves. */
@@ -61,8 +62,8 @@ const scene = (asked: string): Stage => {
       colour: (x, z, h) => { const c = hue(x, z), o = Math.hypot(x, z) < 90 ? open(x, z) : 0, far = smooth(300, 1500, Math.hypot(x, z)), e = mix(tone(SHORT, 0.85 + 0.3 * n01(x / 1.7, z / 1.7, 31)), EARTH, smooth(0.42, 0.68, n01(x / 2.4, z / 2.4, 32) + 0.35 * smooth(1.1, 0.4, Math.abs(x - path(z))))); return mix(mix(tone(c, 0.86 + 0.28 * n01(x / 3, z / 3, 33)), e, o), mix(hex("#5f7d4a"), hex("#7f93a0"), smooth(30, 160, h)), far); } },
     grade: { exposure: 1, saturation: 1.1, contrast: 1.05, shadows: "#e6ecfa", lights: "#fff8e8", vignette: 0.22 }, bloom: 0.7,
     build(s) { if (!bare) country(s); },
-    flows(s) { return [...(bare ? [] : meadow(s, view)), view === "now" ? birds([{ t: 2.2, n: 4 }, { t: 8, n: 9 }]) : grounded(view === "close" || view === "near")]; },
-    film: { secs: view === "now" ? 13 : view === "close" ? 14 : SECS, camera: view === "near" ? near : view === "close" ? hide : camera, wind: 0.45, blow: [0.9, 0.3] },
+    flows(s) { return [...(bare ? [] : meadow(s, view)), view === "past" ? birds([{ t: 0, n: 2, habit: "stream", which: "swallow" }, { t: 0.1, n: 5, habit: "skein", which: "goose" }, { t: 5, n: 6, habit: "stream", which: "starling" }, { t: 0.2, n: 7, habit: "circle", which: "kite" }]) : view === "now" ? birds([{ t: 2.2, n: 4 }, { t: 8, n: 9 }]) : grounded(view === "close" || view === "near")]; },
+    film: { secs: view === "now" ? 13 : view === "past" ? 12 : view === "close" ? 14 : SECS, camera: view === "near" ? near : view === "close" ? hide : camera, wind: 0.45, blow: [0.9, 0.3] },
   };
   void start;
 };

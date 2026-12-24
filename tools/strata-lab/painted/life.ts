@@ -70,12 +70,13 @@ class Flock {
           float s = alongAt(T), live = fly.w > 1.5 && fly.w < 2.5 ? smoothstep(0.0, 6.0, T - fly.y) : smoothstep(0.0, fly.w > 2.5 ? 1.5 : 8.0, s) * smoothstep(fly.z, fly.z - 12.0, s); vec3 c = birdAt(T), f = normalize(birdAt(T + 0.06) - c + vec3(1e-5, 0.0, 0.0)), f2 = normalize(birdAt(T + 0.5) - birdAt(T + 0.44) + vec3(1e-5, 0.0, 0.0)), r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
           // it leans into its turns; a stream leans together, so that pale and dark run down it
           float roll = clamp(-2.4 * dot(f2 - f, r), -0.9, 0.9) + (fly.w < 0.5 ? 0.7 * sin(s * 0.22 - T * 3.0 + who.w * 1.6) : 0.0); vec3 u = cross(r, f), r2 = r * cos(roll) + u * sin(roll), u2 = cross(r2, f);
-          float w = T * bird.y * (1.0 + 0.2 * who.w) + who.w * 90.0, rest = bird.z > 0.8 ? smoothstep(-0.75, -0.55, sin(T * 0.35 + who.w * 30.0)) : smoothstep(1.0 - 2.0 * bird.z, 1.4 - 2.0 * bird.z, sin(T * 2.1 + who.w * 30.0)), up = mix(0.8 * sin(w), 0.16, rest), hand = mix(0.8 * sin(w - 0.9), 0.06, rest);
+          float w = T * bird.y * (1.0 + 0.2 * who.w) + who.w * 90.0, rest = bird.z > 0.8 ? smoothstep(-0.75, -0.55, sin(T * 0.35 + who.w * 30.0)) : smoothstep(1.0 - 2.0 * bird.z, 1.4 - 2.0 * bird.z, sin(T * 2.1 + who.w * 30.0)), up = mix(0.8 * sin(w + 0.3 * cos(w)), 0.16, rest), hand = mix(0.8 * sin(w - 0.9 + 0.3 * cos(w - 0.9)), 0.06, rest); c.y += (bird.x > 1.0 ? 0.075 : 0.03) * bird.x * cos(w) * (1.0 - rest); // (each beat lifts it a little)
+         
           q.x = q.x > 0.2 && wing.x <= 0.0 ? 0.2 + (q.x - 0.2) * (1.0 + 2.2 * bird.w) : wing.x > 0.0 ? 0.05 + (q.x - 0.05) * more.x : q.x; float span = wing.x * more.y, a1 = min(span, 0.42), a2 = max(0.0, span - 0.42);
           vec3 l = vec3(q.x - 0.12 * a2 * (1.0 - cos(hand)), q.y + a1 * sin(up) + a2 * sin(hand), q.z + wing.y * (a1 * cos(up) + a2 * cos(hand)));
           float k = max(bird.x, (bird.x > 1.0 ? 0.013 : 0.0095) * distance(c, eyeAt)) * (0.88 + 0.24 * who.w) * live; p = c + (f * l.x + u2 * l.y + r2 * l.z) * k; n = wing.x > 0.0 ? u2 : normalize(f * 0.1 + u2 * q.y + r2 * q.z); }`,
       pose: `if (float(gl_InstanceID) >= more.w) { p = vec3(0.0, -1e5, 0.0); return; } float k = deform > 0.0 ? clamp(0.45 - position.x + 0.55 * wing.x * wing.x, 0.0, 1.4) : 0.0; whole(T - 0.05 * deform * sqrt(pace) * k, position, p, n); wetK = deform > 0.0 ? smoothstep(0.35, 1.0, k) : 1.0; a = position + who.w * 31.0;`,
-      tint: `{ float under = position.y < -0.03 ? 1.0 : 0.0; if (wing.x > 0.0) { vec3 P, M; whole(windT, position, P, M); under = dot(M, eyeAt - P) < 0.0 ? 1.0 : 0.0; } vColor.rgb = mix(backC * (0.8 + 0.45 * who.w), bellyC, under) * (wing.x > 0.8 && bird.x > 1.0 ? 0.35 : 1.0); }`,
+      tint: `{ float under = position.y < -0.03 ? 1.0 : 0.0; if (wing.x > 0.0) { vec3 P, M; whole(windT, position, P, M); under = smoothstep(0.2, -0.2, dot(M, normalize(eyeAt - P))); } /* (seen edge on it is half of each, or a stream changes colour between two frames) */ vColor.rgb = mix(backC * (0.8 + 0.45 * who.w), bellyC, under) * (wing.x > 0.8 && bird.x > 1.0 ? 0.35 : 1.0); }`,
     });
     this.mesh.visible = false;
   }
