@@ -41,22 +41,24 @@ const PLANTS = {
 };
 const planted = o.plant.map((p) => ({ secs: 0.6, ...p })), act = (p, on) => (p.do ? Function("P", "on", "keep", p.do)(P, on, (p.keep ??= {})) : PLANTS[p.what](on)); // (`do`: code of somebody else's, told P, on or off, and an object of its own to keep things in; `blind`: nothing is said of it)
 // ---- A: as the page goes
+// (the gap in the clouds comes along with the walker, unhurried, and the light of the sky with it: where it was is kept for each picture. Till then a meadow seemed to grow lighter at the end of a walk, for the truth had its last state throughout)
+const lead0 = light.lead, gap = { x: 0, z: 0 }; if (lead0) { light.lead = (x, z, az, by) => { const g = P.origin(); gap.x += (x + g.x + Math.sin(az) * 90 - gap.x) * by; gap.z += (z + g.z + Math.cos(az) * 90 - gap.z) * by; lead0.call(light, x, z, az, by); }; light.lead(P.eye.x, P.eye.z, P.eye.yaw, 1); }
 P.eye.up = o.up; const setOff = Math.round((o.stand - o.lead) * 30), poses = [], A = [], turned = () => { if (o.yaw !== undefined) P.eye.yaw = o.yaw; if (o.aside) P.eye.yaw += o.aside; if (o.pitch !== undefined) P.eye.pitch = o.pitch; if (o.turn) P.eye.yaw += o.turn * (poses.turn = (poses.turn ?? 0) + 1); }, N = Math.round(o.secs * 30), lead = Math.round(o.lead * 30);
 t0 = performance.now(); let clock = performance.now();
 for (let k = -lead; k <= N; k++) {
   if (k === Math.max(-lead, setOff)) P.walk(true, o.pace); // (stood for so long, then set off)
   P.step(dt); turned(); still(dt); const on = k >= 0 && k % every === 0; for (const p of planted) { const now = k / 30 >= p.at && k / 30 < p.at + p.secs; if (now !== !!p.on) act(p, (p.on = now)); }
   for (const m of birds) m.visible = false; dev.quiet = !on; P.draw(dt);
-  if (on) { const w = P.where(), g = P.origin(); poses.push({ t: k / 30, x: w.x, z: w.z, day: w.day, yaw: P.eye.yaw, pitch: P.eye.pitch, up: P.eye.up, y: cam.position.y, dir: light.dir.clone() }); A.push(await grab()); tell(`A ${A.length}`); }
+  if (on) { const w = P.where(), g = P.origin(); poses.push({ t: k / 30, x: w.x, z: w.z, day: w.day, yaw: P.eye.yaw, pitch: P.eye.pitch, up: P.eye.up, y: cam.position.y, dir: light.dir.clone(), gap: { ...gap }, sky: light.hemi?.intensity }); A.push(await grab()); tell(`A ${A.length}`); }
   clock += 1000 * dt; await rest(o.real ? Math.max(0, clock - performance.now()) : 0); if (clock < performance.now() - 100) clock = performance.now();
 }
 for (const p of planted) if (p.on) act(p, false);
-P.walk(false, o.pace); mark("A", t0); const name = document.getElementById("place").textContent;
+P.walk(false, o.pace); if (lead0) light.lead = lead0; mark("A", t0); const name = document.getElementById("place").textContent;
 // ---- B: the same, as it ought to be
 t0 = performance.now(); const keep = [...low.reach], deep = light.sun.shadow.camera, sh0 = { z: [deep.near, deep.far], near: light.near, map: light.sun.shadow.mapSize.x, ahead: light.ahead, fine: light.fine };
 if (!o.same) { P.horizon.on = false; for (const w of [wood, low]) w.allCast = true; low.reach[2] = Math.max(low.reach[2], 512); wood.roomy(Math.max(3.6, o.further)); low.roomy(Math.max(8, o.further));
   light.noWood = true; /* (what lies beyond `near` is not judged) */ }
-const B = [], set = (p) => { const g = P.origin(); P.eye.x = p.x - g.x; P.eye.z = p.z - g.z; P.eye.yaw = p.yaw; P.eye.pitch = p.pitch; P.eye.up = p.up; cam.position.y = p.y; P.say(p.day); light.dir.copy(p.dir); }, idle = () => !wood.job && !low.job && (!o.same || (!light.drawing && !light.job));
+const B = [], set = (p) => { const g = P.origin(); P.eye.x = p.x - g.x; P.eye.z = p.z - g.z; P.eye.yaw = p.yaw; P.eye.pitch = p.pitch; P.eye.up = p.up; cam.position.y = p.y; P.say(p.day); light.dir.copy(p.dir); if (lead0) light.lead(p.gap.x - g.x, p.gap.z - g.z, 0, 1), light.lead(p.gap.x - g.x, p.gap.z - g.z - 90, 0, 1); if (p.sky !== undefined) light.hemi.intensity = p.sky; }, idle = () => !wood.job && !low.job && (!o.same || (!light.drawing && !light.job));
 // (the shapes that the finer choice asks for are made first)
 for (let k = 0; k < 4000; k++) { set(poses[k % 2 ? poses.length - 1 : 0]); if (k % 20 === 0) for (const w of [wood, low]) anew(w); P.step(0); const w = P.waits(); if (k > 60 && !w.queue && !w.busy && !w.arrived && !w.chores) break; await rest(w.busy ? 5 : 0); } mark("shapes", t0); t0 = performance.now();
 const rings = o.same ? [[650, 0]] : o.rings, IMG = rings.map(() => []); /* (one after another over all the pictures; how far off things are is told by the first) */
