@@ -124,6 +124,9 @@ then another, and the page, which believes no file of other code, makes its worl
 bit either way: one made in the browser goes through the same rounding (`pack.ts`: heights to 1.6 cm). If raw bytes cannot be served beside the page, `--as=json`. The checks of `walk.mjs` keep the day's world in the system's temporary
 folder. **Test speed** saves when each part of getting ready was done (`loading`): the world, the places, the land, the shapes, and `ready`, which has the drawing programs in it.
 
+The drawing programs, some fifty, are made by the graphics driver, on its own time once it is asked for them. They are asked for as soon as the world is there (`foresee` in `main.ts`: a frame is gone through without drawing it), and made while the workers
+make the land, not after. `node load.mjs --page --late` names those that were not foreseen: a new thing with a program of its own belongs in there.
+
 **On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change
 versions, grass thins out and shadows are drawn by that. What stands low keeps its distances: its far versions are too plain to come nearer. Choosing the trees, looking for what hills hide and the
 far woods' shadows are spread over frames (`patient`; checks that step by hand have it done at once, unless given `--patient`). Lightning lies in a picture of its own: drawing the storm anew
