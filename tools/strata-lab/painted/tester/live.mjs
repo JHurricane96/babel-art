@@ -3,7 +3,7 @@
 //   node tools/strata-lab/painted/tester/live.mjs --seed=20261224 '--do=[["wait",20],["seek",9500],["wait",8],["walk",1,60]]' --out=x            (real time: only on a real card, so on the render desk:)
 //   node tools/render-machine/laptop/pack.mjs JOB.txt tools/strata-lab/painted/tester/live.mjs ...the same words
 // Here, in software: --slow=90 makes the page's clock go 90 times as slow, so that its loop sees full speed; its workers are then far too quick, so what comes LATE for want of time does not show here. --cost=8: what the card's
-// clock would say of a frame (ms). --view=1505x769: the window (the laptop's, at 1.5 points to a point).
+// clock would say of a frame (ms). --do=["high",60,-0.35] after a ["seek",m]: the eye 60 m up, looking down so far, and the walk (30x) judged as seen on the ground (below). --view=1505x769: the window (the laptop's, at 1.5 points to a point).
 // Results: OUT-events.jpg (the worst moments, five pictures each: two before, three from it on), OUT-strip.jpg (every so many seconds), and what the page was doing.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -39,19 +39,46 @@ await page.evaluate((WIDE) => {
   T.w = WIDE; T.all = []; T.after = () => {
     const P = painted, t = performance.now(); if (!P.ready() || !T.on || t - last < T.every - 8) return; const n = P.still().ticks; if (n === tick) return; tick = n; last = t;
     const h = Math.round((WIDE * c.height) / c.width) & ~7; if (q.height !== h || q.width !== WIDE) (q.width = WIDE), (q.height = h); g.drawImage(c, 0, 0, WIDE, h);
-    const r = P.room(), w = P.where(), s = P.stats(), f = { t, h, km: w.day / 1000, yaw: w.yaw, up: w.up, further: r.further, cost: r.cost, size: `${s.size.w}x${s.size.h}`, trees: s.trees?.join("/"), low: s.low?.join("/"), herds: P.herds.all.length, built: P.works.all.length, land: P.lies(), late: !!P.completing(), notes: P.notes.length };
+    const r = P.room?.() ?? {}, w = P.where(), s = P.stats(), O = P.origin(), k = P.parts.cam, a = k.position, gx = Math.sin(P.eye.yaw), gz = Math.cos(P.eye.yaw), f = { t, cam: [a.x + O.x, a.y, a.z - O.z], q: k.quaternion.toArray(), tan: Math.tan((k.fov * Math.PI) / 360), wide: c.width / c.height, ground: P.parts.grids.height(w.x + gx * 90, w.z + gz * 90), h, km: w.day / 1000, yaw: w.yaw, up: w.up, further: r.further ?? 0, cost: r.cost ?? 0, size: `${s.size.w}x${s.size.h}`, trees: s.trees?.join("/"), low: s.low?.join("/"), herds: P.herds.all.length, built: P.works.all.length, land: P.lies?.() ?? "", late: !!P.completing?.(), notes: P.notes.length };
     T.all.push(f); q.toBlob((b) => (f.blob = b), "image/jpeg", 0.8);
   }; T.on = true;
 }, Number(opt("wide", 640)));
-await wait(() => painted.ready()); console.log("ready", ((Date.now() - t0) / 1000).toFixed(0), "s", await page.evaluate(() => `${painted.info()}; ${JSON.stringify(painted.room())}; canvas ${document.getElementById("view").width}x${document.getElementById("view").height}, ${document.getElementById("place").textContent}`));
+await wait(() => painted.ready()); console.log("ready", ((Date.now() - t0) / 1000).toFixed(0), "s", await page.evaluate(() => `${painted.info()}; ${JSON.stringify(painted.room?.() ?? "")}; canvas ${document.getElementById("view").width}x${document.getElementById("view").height}, ${document.getElementById("place").textContent}`));
 const until = async (s) => { const from = await page.evaluate(() => performance.now()); await wait(([f, s]) => performance.now() - f > s * 1000, [from, s], s * 1000 * slow * 3 + 60000); };
 for (const [what, a, b] of todo) {
   await page.evaluate((m) => TAPE.all.push({ mark: m, t: performance.now() }), `${what} ${a ?? ""}${b ? ` ${b} s` : ""}`);
   if (what === "wait") await until(a);
   if (what === "seek") { await page.evaluate((m) => void painted.seek(m), a); await until(0.3); await wait(() => !!(painted.ready() && document.getElementById("loading").hidden)); }
+  // (as the owner looks: up by the E key, the view drawn down by the mouse, which is held)
+  if (what === "high") await page.evaluate(([up, pitch]) => { painted.eye.up = up; clearInterval(window.HELD); const c = document.getElementById("view"), e = (n, y) => c.dispatchEvent(new PointerEvent(n, { clientX: 300, clientY: y, pointerId: 1, bubbles: true, isPrimary: true, button: 0, buttons: 1 })); c.setPointerCapture = () => {}; let y = 300; e("pointerdown", y); window.HELD = setInterval(() => { const d = pitch - painted.eye.pitch; if (Math.abs(d) > 0.01) { y += Math.max(-40, Math.min(40, d * 300)); e("pointermove", y); } else e("pointermove", y); }, 60); }, [a, b ?? -0.35]);
   if (what === "walk") { await page.evaluate((p) => painted.walk(true, p), a); await until(b); await page.evaluate((p) => painted.walk(false, p), a); }
 }
-const r = await page.evaluate(async ({ most, strip }) => {
+const HIGH = todo.some((d) => d[0] === "high"), r = await page.evaluate(async ({ most, strip, high, lag }) => {
+  if (high) {
+    // From high up and fast: every picture laid over the one a third of a second before as both see the ground (a plane at the height it has before us), in cells of 8 points made even, each looked for one cell to each side.
+    // What is lighter or darker by more than 14 of 255 then has changed: broad shadows that go or come. Crowns that stand out of the plane move against it and are marked too, in every version alike: so hold one version against another.
+    TAPE.on = false; clearInterval(window.HELD); await new Promise((f) => setTimeout(f, 500));
+    const W = TAPE.w, C = 8, X = W / C, out = [], rows = [], tape = TAPE.all, cv = (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; }, small = cv(X, 8), g = small.getContext("2d", { willReadFrequently: true });
+    const turn = (q, v, back) => { const [x, y, z, w] = back ? [-q[0], -q[1], -q[2], q[3]] : q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]; };
+    const parts = []; let name = "", walking = false, up = false; for (const f of tape) { if (f.mark) { if (/^seek/.test(f.mark)) (name = f.mark), (up = false); if (/^high/.test(f.mark)) up = true; walking = /^walk/.test(f.mark); if (walking) parts.push({ name, up, f: [] }); } else if (walking && f.blob) parts.at(-1).f.push(f); }
+    for (const p of parts.filter((p) => p.up && p.f.length > 8)) {
+      const F = p.f, Y = Math.floor(F[0].h / C), sums = []; small.height = Y; for (const f of F) { const b = await createImageBitmap(f.blob); g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, W, Y * C, 0, 0, X, Y); b.close(); f.low = g.getImageData(0, 0, X, Y).data; }
+      for (let n = 1; n < F.length; n++) {
+        let m = n - 1; while (m > 0 && F[n].t - F[m].t < lag) m--; const f = F[n], e = F[m]; if (f.t - e.t < lag * 0.8 || f.t - e.t > lag * 2) continue; const hot = []; let all = 0;
+        for (let y = 1; y < Y - 1; y++) for (let x = 1; x < X - 1; x++) {
+          const ray = turn(f.q, [(((x + 0.5) / X) * 2 - 1) * f.tan * f.wide, (1 - ((y + 0.5) / Y) * 2) * f.tan, -1]); if (ray[1] > -0.06) continue; const k = (f.ground - f.cam[1]) / ray[1], at = [0, 1, 2].map((i) => f.cam[i] + ray[i] * k); if (k <= 0 || k > 600) continue;
+          const v = turn(e.q, at.map((c, i) => c - e.cam[i]), true); if (v[2] > -1) continue; const u = ((v[0] / -v[2] / (e.tan * e.wide) + 1) / 2) * X - 0.5, w = ((1 - v[1] / -v[2] / e.tan) / 2) * Y - 0.5; if (u < 1 || w < 1 || u > X - 3 || w > Y - 3) continue; all++;
+          const i = (y * X + x) * 4, L = (d, i) => 0.3 * d[i] + 0.6 * d[i + 1] + 0.1 * d[i + 2], l = L(f.low, i); let best = 1e9, sign = 0; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) { const d = l - L(e.low, ((Math.floor(w) + b) * X + Math.floor(u) + a) * 4); if (Math.abs(d) < best) (best = Math.abs(d)), (sign = Math.sign(d)); }
+          if (best > 14) hot.push([x, y, best * sign]); }
+        if (all > 200) sums.push({ n, m, hot, all, share: hot.length / all, sum: hot.reduce((s, h) => s + Math.abs(h[2]), 0) / all });
+      }
+      if (!sums.length) { out.push(`${p.name}: nothing to compare`); continue; }
+      const mean = (k) => sums.reduce((s, q) => s + q[k], 0) / sums.length, worst = [...sums].sort((a, b) => b.sum - a.sum)[0]; rows.push([p, worst]);
+      out.push(`${p.name}: ${F.length} pictures in ${((F.at(-1).t - F[0].t) / 1000).toFixed(1)} s, ${F[0].km.toFixed(2)} to ${F.at(-1).km.toFixed(2)} km, eye ${F.at(-1).up.toFixed(0)} m up; changed in a third of a second: ${(100 * mean("share")).toFixed(2)}% of the ground on average, ${(100 * worst.share).toFixed(1)}% at worst (${F[worst.n].km.toFixed(2)} km); as light ${mean("sum").toFixed(2)}; lighter ${((100 * sums.reduce((s, q) => s + q.hot.filter((h) => h[2] > 0).length, 0)) / Math.max(1, sums.reduce((s, q) => s + q.hot.length, 0))).toFixed(0)}% of it; detail x${F[0].further.toFixed(2)} to x${F.at(-1).further.toFixed(2)}, ${F[0].size}`);
+    }
+    if (rows.length) { const w = 440, h = Math.round((w * rows[0][0].f[0].h) / W), s = cv(4 * w, rows.length * (h + 4)), e = s.getContext("2d"); e.font = "14px sans-serif"; for (const [r, [p, q]] of rows.entries()) for (const [i, n] of [q.m, Math.round((q.m + q.n) / 2), q.n, q.n].entries()) { const f = p.f[n], b = await createImageBitmap(f.blob); e.drawImage(b, i * w, r * (h + 4), w, h); b.close(); if (i === 3) for (const [x, y, d] of q.hot) (e.fillStyle = d > 0 ? "rgba(255,255,255,.75)" : "rgba(0,0,255,.7)"), e.fillRect((x * C * w) / W, r * (h + 4) + (y * C * w) / W, (C * w) / W, (C * w) / W); e.fillStyle = "rgba(0,0,0,.65)"; e.fillRect(i * w, r * (h + 4), i ? 70 : 260, 18); e.fillStyle = "#fff"; e.fillText(i ? `+${(f.t - p.f[q.m].t).toFixed(0)} ms` : `${p.name}: ${f.km.toFixed(2)} km, ${(100 * q.share).toFixed(1)}%`, i * w + 4, r * (h + 4) + 13); } window.EVENTS = s.toDataURL("image/jpeg", 0.8).split(",")[1]; }
+    return { out, events: window.EVENTS };
+  }
   TAPE.on = false; await new Promise((f) => setTimeout(f, 500));
   const F = TAPE.all.filter((f) => f.blob), marks = TAPE.all.filter((f) => f.mark), W = TAPE.w, B = 16, cv = (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; }, out = [], ev = [], load = async (f) => { const b = await createImageBitmap(f.blob), q = cv(W, f.h); q.getContext("2d", { willReadFrequently: true }).drawImage(b, 0, 0); b.close(); return q; };
   const lum = (q) => { const d = q.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, q.width, q.height).data, l = new Float32Array(q.width * q.height * 3); for (let i = 0, k = 0; i < d.length; i += 4) (l[k++] = d[i]), (l[k++] = d[i + 1]), (l[k++] = d[i + 2]); return l; };
@@ -79,7 +106,7 @@ const r = await page.evaluate(async ({ most, strip }) => {
   for (const e of top) { const f = F[e.n], g = F[e.n - 1], d = ["further", "size", "trees", "low", "herds", "built", "land", "late", "notes"].filter((k) => f[k] !== g[k]).map((k) => `${k} ${typeof g[k] === "number" ? +g[k].toFixed(3) : g[k]} > ${typeof f[k] === "number" ? +f[k].toFixed(3) : f[k]}`); out.push(`  ${(f.t / 1000).toFixed(2)} s, ${f.km.toFixed(3)} km: ${e.hot.length} patches, ${Math.round(e.score)}; meanwhile ${d.join("; ") || "nothing told"}`); }
   const u = F.filter((f, i) => i % Math.max(1, Math.floor(F.length / 14)) === 0); out.push(`detail and size on the way: ${u.map((f) => `${(f.t / 1000).toFixed(0)} s x${f.further.toFixed(2)} ${f.cost.toFixed(1)} ms ${f.size}`).join(", ")}`);
   return { out, events: window.EVENTS, strip: window.STRIP };
-}, { most: Number(opt("most", 14)), strip: Number(opt("strip", 6)) });
+}, { most: Number(opt("most", 14)), strip: Number(opt("strip", 6)), high: HIGH, lag: Number(opt("lag", 330)) });
 for (const l of r.out) console.log(l);
-if (r.events) writeFileSync(`${opt("out", "live")}-events.jpg`, Buffer.from(r.events, "base64")); writeFileSync(`${opt("out", "live")}-strip.jpg`, Buffer.from(r.strip, "base64"));
+if (r.events) writeFileSync(`${opt("out", "live")}-events.jpg`, Buffer.from(r.events, "base64")); if (r.strip) writeFileSync(`${opt("out", "live")}-strip.jpg`, Buffer.from(r.strip, "base64"));
 await browser.close(); console.log("in all", ((Date.now() - t0) / 1000).toFixed(0), "s");
