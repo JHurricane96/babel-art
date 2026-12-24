@@ -11,6 +11,7 @@ import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf } from "./regions";
+import { type Rough, roughBand } from "./rough";
 import { countries, show } from "./show";
 import { site } from "./sites";
 import { grown } from "./trees";
@@ -87,7 +88,15 @@ function work(job: any) {
     post({ way: refine(j, job.x, job.z, job.to, 0.45) ?? refine(j, job.x, job.z, job.to, 0.45, true) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
-      b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE),
+      // (`rough`: a first land, exact only round a place, where alone anything stands on it: rough.ts)
+      o1: Rough | undefined = job.rough,
+      by = (l: ArrayLike<number>): number[] => {
+        if (!o1) return l as number[];
+        const out: number[] = [];
+        for (let i = 0; i < l.length; i += 6) if (Math.abs(l[i] - o1.x) < o1.r - 4 && Math.abs(l[i + 2] - o1.z) < o1.r - 4) for (let e = 0; e < 6; e++) out.push(l[i + e]);
+        return out;
+      },
+      b = o1 ? roughBand(job.gi, job.r0, job.r1, job.spec, way, WADE, o1) : buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE),
       few: number[] = [],
       T = b.trees;
     if (T)
@@ -100,8 +109,8 @@ function work(job: any) {
     const far = (x: number, z: number, r: number) => clear(way, x, z, r),
       own = job.gi ? undefined : landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far);
     for (const v of own?.tall ?? []) few.push(v);
-    b.trees = T && Float32Array.from(few);
-    const low = job.gi ? undefined : Float32Array.from([...lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far), ...own!.low]);
+    b.trees = T && Float32Array.from(by(few));
+    const low = job.gi ? undefined : Float32Array.from([...by(lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far, o1 && Math.min(820, o1.r + 64 * job.spec.cell))), ...by(own!.low)]);
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
   } else if (job.type === "site") {
     const o = site(job.way, job.seed, job.kind, false, job.nth);
