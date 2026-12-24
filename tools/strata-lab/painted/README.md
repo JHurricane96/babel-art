@@ -18,6 +18,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `herd.ts` | how a herd lives, as arithmetic: every animal one unbroken plan of grazing, looking, walking, running |
 | `poses.ts`, `beasts.ts` | the artist's animals and walkers in all their poses, packed by the worker; and drawn, every kind by one shader |
 | `sites.ts`, `works.ts` | hamlets, lone houses, wayside things and floating rocks: chosen by country and stood on the land by the worker; brought in, lit and given smoke by the page |
+| `road.ts` | **the day's road**: the one way through the day in full detail, the lanes to it from the day's chosen places, and what is built along it (`plots`) |
 | `lands.ts` | what grows and stands in particular countries (cacti, hoodoos, bamboo, mangroves, seracs...), and which woods have turned |
 | `floors.ts` | the ground of each biome besides its grass: two kinds of patches |
 | `climes.ts` | the light of each climate, mixed into the hour's |
@@ -157,8 +158,13 @@ too, each in the version its distance asks for (`Wood.wanted`, all round). `walk
 enough (34 s here): then nothing at all is left to change. Whoever goes on to another place before that is done leaves the rest undone (`load.mjs --rush` presses again at every stage). Who lives there comes when they are ready.
 **Seeking** (the owner, 2026-12-24: "seek bar/rewind/fast forward by X seconds/meters would be useful"): the bar and the buttons beside it go to any metre of the day (`seek` in `main.ts`). What lies there already is but a step (`hop`): nothing is laid, only the
 light is set for that hour, and one looks where one looked. That holds within some 400 m of where the fine land was laid round, and only where no part of what comes into view is still a sketch (`covered`). Further off one goes as to a place; the land round about is kept if it
-is still the same. 1.5 km of the way behind a place is known too, counted below nothing. Pressed again before one is there, a step goes on from where one is being taken (`aim`). `walk.mjs hops` compares the picture after a step with the same when all is laid, and with how it
+is still the same. All of the road is known, that behind a place counted below nothing. Pressed again before one is there, a step goes on from where one is being taken (`aim`). `walk.mjs hops` compares the picture after a step with the same when all is laid, and with how it
 was there before; `load.mjs --rush=seek` presses quickly; `visit.mjs` drags the bar.
+**One road** (`road.ts`, 2026-12-24, waiting for the owner's yes): the way through the day is found once, by a worker (0.4 s for 48 km), and the houses, rocks and ruins along it are planned once (`plots`, 0.5 s), so today's world is one world: whoever comes to a kilometre by the bar, from
+a place or on foot from before stands on the same spot, among the same houses and trees. (Till then each arrival looked for a way of its own; two of them ran up to 700 m apart past the same kilometre, and the houses with them.) The day's chosen places lie beside the road, for their views, and stay as they
+were: a lane leads from each on to the road and back to it, sought so that it does not turn sharply, climb steeply or go through water (`hard`). Nothing grows on the road or on any of the lanes, for anybody (`lanes`), and nothing is built on them, within 110 m of a chosen place, over another building or
+on another bend of the road. The spacing and the shares are those it had. What is built is asked for with the land, waited for before the picture, and made 2.4 km ahead on the walk. Metres are counted along the way from where one arrived (`along`), along the road (`mark`: `Led.stones` tells the one by the
+other) and along the day as planned (`day`: `knots`). Bridges are looked for at every other metre of the road, so that they too are the same. "Show me" goes by the road as well, but puts up a building of its own if one is asked for.
 **The next place** is laid beforehand in the two spare grids while we stand and look and there is nothing else to do (`prepare`): going on to it is but to change over. It is let go of when the walk needs the grids (`load.mjs --page --next=2`).
 `node load.mjs --page --worlds=OUT --seek=3,6,1` times it, with what the graphics chip has to do for it.
 
