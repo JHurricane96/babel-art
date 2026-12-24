@@ -18,6 +18,8 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `herd.ts` | how a herd lives, as arithmetic: every animal one unbroken plan of grazing, looking, walking, running |
 | `poses.ts`, `beasts.ts` | the artist's animals and walkers in all their poses, packed by the worker; and drawn, every kind by one shader |
 | `sites.ts`, `works.ts` | hamlets, lone houses, wayside things and floating rocks: chosen by country and stood on the land by the worker; brought in, lit and given smoke by the page |
+| `glide.ts` | how high the camera goes on the walk: it looks some seconds ahead and climbs betimes and evenly, never nearer to the land than if it followed it; and the line the eye takes in the bends (`cut`) |
+| `sums/` | arithmetic on a day, in Node: `opened.ts` opens one from its file on the very land the page stands on (the countries' shapes are easily forgotten: use it), `glides.ts` flies whole days, `through.ts` tells who walks through what is built |
 | `lands.ts` | what grows and stands in particular countries (cacti, hoodoos, bamboo, mangroves, seracs...), and which woods have turned |
 | `floors.ts` | the ground of each biome besides its grass: two kinds of patches |
 | `climes.ts` | the light of each climate, mixed into the hour's |
@@ -166,6 +168,9 @@ then another, and the page, which believes no file of other code, makes its worl
 bit either way: one made in the browser goes through the same rounding (`pack.ts`: heights to 1.6 cm). If raw bytes cannot be served beside the page, `--as=json`. The checks of `walk.mjs` keep the day's world in the system's temporary
 folder. **Test speed** saves when each part of getting ready was done (`loading`): the world, the places, the land, the shapes, and `ready`, which has the drawing programs in it.
 
+**Walls and gorges** (the tester, 2026-12-24: at 30x the camera hopped 12 m up and down within a second). Three things see to it. The way climbs no walls (`refine`, `firm`, in `../vista/journey.ts`): its lattice sees the land only every 32 m, so the walk that comes out is gone over metre by metre, and
+sought again round whatever goes up more than 4.4 m within 12; on six days 159 such spots became 40, in two places that have no way round, a gorge right across the land and a day that begins on a peak, and there it goes aslant. There, and everywhere at speed, the camera glides (`glide.ts`): 59 hops a day at 30x became none; at 1x
+and 6x it goes 1 and 8 cm higher on the whole. And what is built keeps clear of all of the way that comes near it, and of the line the eye takes in its bends at 30x (`Works.lane`). `walk.mjs way --start=4.75 --pace=30` counts hops in the page, `tester/hops.ts` the walls.
 **Coming to a place** (`go` in `main.ts`; the owner: "Annoying when seeking") waits until everything that can be seen from there has its place, whichever way one turns (the owner: "We cannot tolerate any of this popping"; for some days it waited only for what was in view, and whoever
 turned on arriving saw a wood come two seconds late). The fine land within 840 m, the middle land within 6 km and all that is in view is laid in full. What lies elsewhere is only sketched (`unseen`; `buildBand`: every second point each way; at every fourth the snow and the ridges of peaks a kilometre off were seen to shift), and **the trees on a
 sketch stand where they will, to the last bit** (`exact`: the ground is asked in full just where one may stand; the same trees at 14 places of two days): with what is laid in full besides, a jump's land is a quarter to a half more work for the workers than it was, where all of the fine land in full would be three quarters more or twice as much. The shapes of all that stands round about are waited for

@@ -46,3 +46,19 @@ export class Glide {
     return y;
   }
 }
+/** The line the eye takes at 30x along a way: it comes half a second behind, 20 m, and so cuts the bends. A point every 4 m. */
+export function cut(way: [number, number][]): [number, number][] {
+  const out: [number, number][] = [];
+  if (!way.length) return out;
+  let [x, z] = way[0];
+  for (let i = 1; i < way.length; i++) {
+    const [ax, az] = way[i - 1],
+      [bx, bz] = way[i],
+      n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 4));
+    for (let k = 1; k <= n; k++) {
+      (x += (ax + ((bx - ax) * k) / n - x) * 0.18), (z += (az + ((bz - az) * k) / n - z) * 0.18);
+      out.push([x, z]);
+    }
+  }
+  return out;
+}
