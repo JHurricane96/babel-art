@@ -26,7 +26,6 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
   jumps. Marks looked at: maples and bamboos drawn coarser; sparks over the fire land and, from 30 m up, the first moment at 27.7 km were the test's own. Not shown by this: a storm building over minutes (each stretch is 2.5 s), and falling leaves close by, of which few were in the air.
 - **The worlds of 20261226, 27 and 28**, twenty random stretches, 15 finished, 13 counted: 4.6 clear marks a minute. Looked at: conifers, bushes and reeds drawn coarser; nothing comes or goes. The only large mark (20261228, 29.859 km, 1778 cells) is the shadow of a rock the test itself had hung there, coming in softly with it.
   The five that ran out of time, and the five of 20261225, drawn again in short pieces (`trial/rest.json`, 19 counted): 63 clear marks a minute, so the low figures above are partly low because dense places had dropped out. Eleven of the strongest looked at: leaves, ferns, needles drawn coarser.
-- **Not cured or not known:** two big trees late in the dunes (22.660 km; a real card is needed), nothing else known.
 - **Giant forest**, 7.5 km at 30x and 6x, 8.3 km at 30x, `fine=1`: page and truth alike at every moment looked at; the marks of 236 and 251 cells that bfdf071 had are gone (28 left at 8.31 km, cb81fc8 has 30). Of the floor 1.34% changes by more than 16 of 255 within 0.3 s in the page, 1.34% in the truth.
 - **Not looked at:** something being built as the origin moves, a real card, the page's own loop and governor, rain, falling leaves, wind, the brushes, other days.
 
@@ -51,6 +50,7 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **Likely:** their shapes are made only after the picture is shown.
 - **Picture:** `comes-late-after-a-jump-10.72km-cb81fc8.jpg` (page before, page then, as it ought to be before, and then)
 
+- **The dunes are closed (the laptop, 21:28 and 21:38, the page in its own loop, 2258x1064):** two jumps to 22.660 km each on 99517ec and cb81fc8: both trees stand in the first picture shown, every time. What stands below was the test's own (detail 1, not the page's loop).
 - **Also, large, seen in the pictures:** sand dunes, 22.660 km, 1.7 m up, detail 1: two big trees some 100 m off stand there at once, 0.3 s after arriving in cb81fc8, 0.8 s in main 8fc189c (`desert-tree-late-22.660km-cb81fc8.jpg`). **Withdrawn:** three late conifers at high peaks 4.683 km. My test opened the page at detail 1 and asked for 2.4 after the jump, so their shapes had never been waited for; opened at 2.4 they are all there from the first picture (cb81fc8, looked at).
 - **In doubt for the same reason (found by the speed programmer):** the conifer, trunk and bushes above, and how late the wood of item 0 comes (that it is missing stands: opened and asked at 1.6, the hill at 10.713 km is bare in the page and wooded in the truth): both were seen at detail 2.4 with the page opened at 1. To be looked at again, opened at 2.4. The dunes were run at detail 1 throughout and stand.
 
