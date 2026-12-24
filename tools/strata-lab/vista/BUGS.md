@@ -235,3 +235,6 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   `ground.ts`); where the ground is hardly higher than the water it is still dark at the cell's edge, and stops there. Seen at 10.735 km of 20261224, along z = 31100. Cure to try: times how much of the point's
   weight its wet corners have (0 at such an edge, from both sides). For the batch after 2026-12-24.
 - **A low bush seen through tall grass is a row of loose dark scraps** (painted page, 20261225, Golden plains by 11.3 km, some 35 m off): only the tips of its leaves stand out of the grass. Seen by the tester, 2026-12-24.
+- **A pale spot for one or two frames at the left edge of the picture** (painted page, vista-staging 937d341, 20261224, Flower hills): on from 14.2 km, 11.9 m on, 24x24 of 640 points, by 12 of 255, gone two frames later. Every
+  time in this container (SwiftShader), never on GitHub's machines (Mesa); not looked for on a real card. The birds' branch has it to the same digit, so it is not theirs. Shown by
+  `walk.mjs onward --at=14.2 --far=12.7 --seed=20261224 --patient --least=9 --out=NAME`. Cause not known. The nine single squares of `onward --at=14.2 --far=24` (by 5 to 6 of 255) are in staging as well.
