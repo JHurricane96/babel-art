@@ -28,7 +28,7 @@ import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
 import { type Here, Life } from "./life";
-import { BLADE, Grass, LEAN, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
+import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Spot, look, mean as meanOf, score } from "./survey";
@@ -134,14 +134,15 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   low = new Wood(light.casters, true, !lite, sheets[1]),
   life = new Life(),
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
   works: Works = new Works(
     (way, seed, kind, nth) => ask({ type: "site", way, seed, kind, nth }).then((d) => d.site),
     (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
-    (at) => { wood.clearing(at); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4])); light.stale = true; grass.fresh(); },
+    () => $("loading").hidden,
+    (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
   ),
   motes = new Motes(),
   horizon = new Horizon(),
@@ -156,10 +157,11 @@ let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 sharpen(light.near);
 works.casters = light.casters;
+wood.left = low.left = () => void ((light.stale = true), grass.fresh());
 light.cast(herds.bands);
 grass.about = low.standing;
-// (off: with it, `onward` found the grass at the maple lakes and the golden plains flickering between two heights for some seconds, where before it changed once)
-grass.slow = false;
+// (it grows into another height over some seconds. Asked anew half way, as whenever something is built, a thousand tufts jumped up by as much as 35 cm: `lees` waits for that now)
+grass.slow = true;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
@@ -399,6 +401,8 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   herds.tell(time);
+  // (what stands where something is being built goes in some 2.5 s)
+  wood.leave(dt / 2.5), low.leave(dt / 2.5);
   {
     const x = eye.x + origin.x,
       z = eye.z + origin.z;
@@ -410,11 +414,11 @@ function draw(dt: number) {
   const hill = watcher ? undefined : horizon; // (whoever looks on from behind sees over other hills than we)
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
   // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
-  const reach = light.near * 0.72,
+  const reach = light.near * light.ahead,
     level = levelled((grids.height(at.x + origin.x, at.z + origin.z) + grids.height(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
-  if (!wood.see(at, half(), hill, most) || frames < 4 || low.late(at)) low.see(at, half(), hill, most);
+  if (!wood.see(at, half(), hill, most) || frames < 4 || wood.swift || low.late(at)) low.see(at, half(), hill, most);
   grass.see(renderer, at, half(), rough(), grids.grassy);
   gusts.draw(renderer, cam.position, lite ? 128 : 240);
   const f = flash(time);
@@ -1166,6 +1170,14 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     frames = 0;
     landed = true;
   }
+  // what is built in sight is there when the picture is (or a floating rock came into the open sky as a grid of dots, for four seconds). No longer than it is worth waiting for: the rest comes softly
+  for (const until = performance.now() + 1500; performance.now() < until; ) {
+    works.step(walker(), origin);
+    if (!works.awaits(walker())) break;
+    await new Promise((f) => setTimeout(f, 15));
+    if (my !== trip) return false;
+  }
+  works.step(walker(), origin);
   say("");
   draw(1 / 60);
   stage("shown");
@@ -1693,7 +1705,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
     SIGHTS: [string, Sight[]][] = [
       ["Large animals", [herd("Elephants", "elephant"), herd("Giraffes", "giraffe"), herd("Bison", "bison"), herd("Wildebeest and zebras", "wildebeest"), herd("Wild horses", "horse-bay"), herd("Camels", "camel"), herd("Red deer", "stag"), herd("Caribou", "caribou"), herd("Pronghorn", "pronghorn"), herd("Gazelles", "gazelle"), herd("Ibex", "ibex"), herd("Bear", "bear"), herd("Wolves", "wolf")]],
       ["Small animals", [herd("Fox", "fox"), herd("Hares", "hare"), herd("Boar and piglets", "boar"), herd("Herons", "heron", true), herd("Flamingos", "flamingo", true)]],
-      ["Built", [built("Village of stone houses", "hamlet:cottage"), built("Windmill", "hamlet:cottage", true), built("Water mill", "boats", true), built("Boats and jetty", "boats"), { label: "Bridge", stream: true }, built("Log cabins", "hamlet:log"), ...((Q.get("new") ?? "").split(",").includes("timber") ? [built("Mountain hamlet", "hamlet:timber")] : []), built("Town street", "hamlet:town"), built("Mud houses", "hamlet:mud"), built("Felt tents", "hamlet:ger"), built("Hide tents", "hamlet:hide"), built("Houses on stilts", "hamlet:stilt")]],
+      ["Built", [built("Village of stone houses", "hamlet:cottage"), built("Windmill", "hamlet:cottage", true), built("Water mill", "boats", true), built("Boats and jetty", "boats"), { label: "Bridge", stream: true }, built("Log cabins", "hamlet:log"), built("Mountain hamlet", "hamlet:timber"), built("Town street", "hamlet:town"), built("Mud houses", "hamlet:mud"), built("Felt tents", "hamlet:ger"), built("Hide tents", "hamlet:hide"), built("Houses on stilts", "hamlet:stilt")]],
       ["Kept animals", [{ label: "Sheep", kind: "hamlet", flock: "sheep" }, { label: "Cows", kind: "hamlet", flock: "cow" }, { label: "Goats", kind: "hamlet", flock: "goat" }, { label: "Hens at a door", kind: "hamlet", flock: "hen" }, { label: "Donkey", kind: "hamlet", flock: "donkey" }]],
       ["By the way", [built("Ruin", "wayside:ruin"), built("Standing stones", "wayside:standing"), built("Shrine", "wayside:shrine"), built("Cairn", "wayside:cairn")]],
       ["In the dunes", [built("Great bones", "great:bones"), built("Drowned city", "great:drownedcity"), built("Desert camp", "great:desertcamp"), herd("Caravan", "camel-rider"), herd("Oryx", "oryx"), built("Wind-carved rock", "great:windrock")]],
@@ -1809,8 +1821,9 @@ function another(k: number) {
   scale = k;
   resized = true;
 }
-/** How far off the trees change their versions goes by how long the card takes for a frame, by its own clock (where the browser lets us read it): asked now and then, and followed so slowly, a
- * hundredth at a time, that nothing is seen of it. */
+/** How long the card takes for a frame, by its own clock (where the browser lets us read it), asked now and then: for Test speed. (For a morning the trees' distance followed it while one walked, from 1 to 2.6 in the
+ * first 45 s, so that trees far and near turned into other versions while one stood still. Taken out on 2026-12-24 as a suspect, when the owner saw "the pop in of assets/shadows" at the maple lakes "much worse
+ * now"; standing still, its first steps showed next to nothing changing at once, so it is not proven. That distance is set once, before the first picture, and stays.) */
 const governor = {
   ext: (renderer.getContext() as WebGL2RenderingContext).getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null,
   asked: undefined as WebGLQuery | undefined,
@@ -1835,10 +1848,6 @@ const governor = {
     if (!gl.getParameter(this.ext!.GPU_DISJOINT_EXT) && ms > 0.2) this.cost += (ms - this.cost) * (this.cost ? 0.12 : 1);
     gl.deleteQuery(this.asked);
     this.asked = undefined;
-    if (lite || Q.has("further")) return;
-    // (a card that idles goes slower, so what it takes is never less than this makes it out to be: up while there is much to spare, down before there is too little)
-    const to = this.cost < EVERY * 0.5 ? Math.min(2.6, further * 1.012) : this.cost > EVERY * 0.68 ? Math.max(1, further / 1.012) : further;
-    if (Math.abs(to - further) > 0.004) roomy(to);
   },
 };
 let was = 0,
@@ -2182,6 +2191,10 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   watch: (on: boolean) => {
     watcher = on ? { p: cam.position.clone(), q: cam.quaternion.clone() } : undefined;
     SPARE.back = on ? 45 : 0;
+    PARTS.value = on ? 0 : 1;
+    light.ahead = on ? 0.26 : 0.72;
+    sharpen(light.near, light.ahead);
+    grass.eye.value = watcher?.p ?? EYE.value;
     for (const w of [wood, low]) (w.allCast = on), w.anew();
     grass.again();
   },
@@ -2236,8 +2249,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   pose,
   lean,
   rise,
-  /** The hills' shadows for where the sun is now, at once. */
-  settle: () => (light.hills(), light.turn(1)),
+  /** At once what else takes its time: the hills' shadows for where the sun is now, what gives way to something built, and that. */
+  settle: () => (light.hills(), light.turn(1), wood.leave(1), low.leave(1), works.settle(), grass.settle()),
   /** For a film of a whole day from one place: the sun goes round behind us from one side to the other (degrees from the way we look). */
   round: (from: number, to: number) => {
     const d = DAY();

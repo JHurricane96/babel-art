@@ -303,6 +303,17 @@ export class Grids {
       r = Math.floor((z - g.z0) / g.cell);
     return c >= 0 && r >= 0 && c < g.n && r < g.n && kinds[(r * g.n + c) * 2] === KIND.STILL;
   }
+  /** The level of the first film of water on the way from a place to the eye, as far as anybody there can be mirrored in it (undefined: none): a film lies level, all of it. */
+  pool(x: number, z: number, ex: number, ez: number) {
+    const { spec: g, heights, kinds } = this.now[0];
+    for (let k = 0; k <= 24; k++) {
+      const t = (k / 24) * 0.75,
+        c = Math.floor((x + (ex - x) * t - g.x0) / g.cell),
+        r = Math.floor((z + (ez - z) * t - g.z0) / g.cell);
+      if (c >= 0 && r >= 0 && c < g.n && r < g.n && kinds[(r * g.n + c) * 2] === KIND.STILL) return heights[r * g.n + c];
+    }
+    return undefined;
+  }
   private anyFilm = { of: -1, is: false };
   /** Whether there is any of it on the fine land laid now. */
   filmy() {
