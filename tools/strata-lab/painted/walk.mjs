@@ -36,6 +36,10 @@
 //           Is a phone's picture still the wall's? --against=PATH holds each way against the pictures another run left with --out=PATH: run it once without --lite, once with, at one size
 //   mended  the land that was only sketched when we came is laid in full after that, the nearest first: how soon, and is it what a laying of all of it gives? (--places=2,5 --next: at the next place, laid beforehand)
 //   turns   the view turned quickly, as with the mouse: is all that comes into the picture there in time, and its shadow? (--patient --at=27.7,13.6 --speeds=1,2,3, radians a second; nothing drawn)
+//   replay  a recording of "Mark a problem" (recorder.ts) drawn again, by the version it was made with, beside what was seen: --record=DIR (record.json and its sheets) --out=PATH (--here: by the code as it is;
+//           --full: at its own size, for a real card; --all: every frame drawn). Says what it was, what changed in it at once and where, and whether it does so here
+//   costs   what keeping the last twelve seconds takes of a frame: with it and without, by turns (for a real card: --w=1920 --h=1080 --at=27.7)
+//   record  makes such a recording, for a check of that (--at=27.7 --s=5 --pace=6 --out=DIR)
 //   casters what throws a sharp shadow is only what can throw one into view: is the picture the same to the last point as with all of it? (--at=km,... --turns=0,1.6)
 //   first   before the first picture of a place, the land that is not in view is only sketched, and laid in full behind it: is anything to be seen of that? (What drifts in the air is left out: it is never twice in the same place, and blown sand looked like a fault.) (--places=0,2,4,6; --parts: with what left out is it gone? --whole: all of the land from the start, to see what else changes)
 //   lacks   the shapes of trees and bushes are made as one comes near them: walking on at once from a place just come to, is any late? (--places=2,5 --paces=6,30 --s=12)
@@ -64,7 +68,22 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   dir = mkdtempSync(join(tmpdir(), "painted-")),
   t0 = Date.now(),
   since = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
-let from = HERE;
+let from = HERE, REC;
+// (a recording drawn again: the day, the version and the page's options are the recording's)
+if (what.includes("replay")) {
+  const D = resolve(opt("record", "."));
+  REC = JSON.parse(readFileSync(existsSync(join(D, "record.json")) ? join(D, "record.json") : D, "utf8"));
+  for (const k of ["columns", "notes", "pics", "airs"]) if (typeof REC[k] === "string") REC[k] = JSON.parse(REC[k]);
+  REC.col = Object.fromEntries(REC.names.map((n, i) => [n, REC.columns[i]]));
+  REC.files = REC.sheets.map((id) => { const f = id && [`${id}.jpg`, `${id}.jpeg`, id].map((n) => join(D, n)).find((n) => existsSync(n)); return f ? `data:image/jpeg;base64,${readFileSync(f).toString("base64")}` : null; });
+  const c = REC.col, was = new URLSearchParams(REC.once.options), full = args.includes("--full"), keep = ["storm", "smear", "clear", "new", "laid", "over"].filter((k) => was.has(k)).map((k) => `&${k}=${was.get(k)}`).join("");
+  const tan = Math.tan((c.fov[0] * Math.PI) / 360), fine = Math.max(0.27, Math.min(1, Math.min(c.h[0], 1080) / (2 * tan) / 1303.7));
+  args.push("--patient", `--seed=${REC.once.seed}`, `--w=${full ? c.w[0] : REC.sheet.w}`, `--h=${full ? c.h[0] : REC.sheet.h}`, `--with=&sketch&further=${c.further[0]}${full ? "" : `&fine=${fine.toFixed(4)}`}${keep}`, ...(REC.once.lite ? ["--lite"] : []));
+  if (!opt("as", "") && !args.includes("--here")) {
+    const v = REC.once.commit.replace("+", "");
+    try { execFileSync("git", ["-C", HERE, "cat-file", "-e", `${v}:tools/strata-lab/painted/recorder.ts`], { stdio: "ignore" }); args.push(`--as=${v}`); } catch { console.log(`(its version, ${REC.once.commit}, is not here: drawn by the code as it is)`); }
+  }
+}
 const QUESTION = opt("js", "") && readFileSync(opt("js"), "utf8");
 if (opt("as", "")) {
   const root = join(HERE, "../../.."), old = join(dir, "old");
@@ -1232,6 +1251,99 @@ try {
       }, [place, opt("speeds", "1,2,3").split(",").map(Number)]);
       for (const o of r.out) tell(!o.late, `${r.where}, turning by ${o.speed} a second: in ${o.late} of ${o.frames} frames something is missing${o.late ? `, at most ${o.trees} trees and ${o.low} low things in view (the tallest ${o.tall.toFixed(0)} points, the nearest ${o.near < 1e9 ? `${o.near.toFixed(0)} m off` : "none"}), and the sharp shadows of ${o.dark} that are` : ""}; the longest frame took the processor ${o.longest.toFixed(1)} ms`);
     }
+    console.log(since());
+  }
+  if (what.includes("costs")) {
+    // (does what is always kept for "Mark a problem" cost anything? The walk with it and without, by turns, each frame waited for)
+    const r = await page.evaluate(async ([at, n, turns]) => {
+      const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), rest = () => new Promise((f) => setTimeout(f, 0)), on = [], off = [], own = [[], []];
+      await P.stand(at * 1000);
+      for (let k = 0; (P.completing() || P.busy()) && k < 9000; k++) P.step(0), await rest();
+      P.walk(true, 6);
+      let t0 = 1000;
+      const frame = async (keep, into) => { const t = performance.now(); P.step(1 / 30); P.draw(1 / 30); if (keep) { const a = performance.now(), pics = P.recorder.taken().pics.at(-1)?.t; P.recorder.frame((t0 += 1000 / 30), 1 / 30, []); own[+(P.recorder.taken().pics.at(-1)?.t !== pics)].push(performance.now() - a); } done(); into?.push(performance.now() - t); await rest(); };
+      for (let k = 0; k < n; k++) await frame(k % 2);
+      for (let q = 0; q < turns * 2; q++) for (let k = 0; k < n; k++) await frame(q % 2, k > 3 ? (q % 2 ? on : off) : undefined);
+      P.walk(false);
+      const at1 = (l, k) => l.sort((a, b) => a - b)[Math.floor((l.length - 1) * k)] ?? 0;
+      return { on: [0.5, 0.95, 0.99, 1].map((k) => at1(on, k)), off: [0.5, 0.95, 0.99, 1].map((k) => at1(off, k)), own: own.map((l) => [at1(l, 0.5), at1(l, 1), l.length]), n: on.length };
+    }, [Number(opt("at", 27.7)), Number(opt("n", 60)), Number(opt("turns", 5))]);
+    const l = (a) => a.map((v) => v.toFixed(1)).join(", ");
+    tell(r.on[0] < r.off[0] + 0.5 && r.on[2] < r.off[2] + 3, `${opt("w", 480)}x${opt("h", 270)}, ${r.n} frames each way: half, 95 and 99 in 100, the longest: with the recording ${l(r.on)} ms, without ${l(r.off)}; its own work ${r.own[0][0].toFixed(2)} ms (${r.own[0][1].toFixed(1)} at most), where it keeps a picture ${r.own[1][0].toFixed(2)} (${r.own[1][1].toFixed(1)})`);
+  }
+  if (what.includes("record")) {
+    // (a recording as the page makes it, for a check of `replay`: --at=27.7 --s=5 --pace=6 --out=DIR; --turn=0.5: turning meanwhile, radians a second)
+    const r = await page.evaluate(async ([km, s, pace, turn]) => {
+      const P = painted, rest = () => new Promise((f) => setTimeout(f, 3));
+      await P.stand(km * 1000);
+      for (let k = 0; (P.completing() || P.busy()) && k < 9000; k++) P.step(0), await rest();
+      P.walk(true, pace);
+      let seen = P.notes.length;
+      for (let k = 0; k < s * 30; k++) { P.step(1 / 30); if (turn) P.look(turn / 30); /* (a picture is kept of every third) */ P.quiet(k % 3 === 1); P.draw(1 / 30); P.recorder.frame(1000 + (k * 1000) / 30, 1 / 30, P.notes.slice(seen)); seen = P.notes.length; await rest(); }
+      P.quiet(false); P.walk(false);
+      const store = {}, files = [];
+      window.claude = { use: async (n) => ({ db: { doc: (k) => ({ get: async () => ({ exists: false }), set: async (d) => void (store[k] = d), update: async () => {} }) }, assets: { upload: async (b) => { const u = await new Promise((f) => { const r = new FileReader(); r.onload = () => f(r.result); r.readAsDataURL(b); }); files.push(u); return { id: `sheet${files.length}` }; } } })[n] ?? null };
+      P.recorder.mark();
+      [...document.querySelectorAll("#rec button")].find((b) => b.textContent === "Send").click();
+      for (let k = 0; !Object.keys(store).length && k < 400; k++) await new Promise((f) => setTimeout(f, 50));
+      return { doc: Object.values(store)[0], files, said: document.querySelector("#rec p").textContent };
+    }, [Number(opt("at", 27.7)), Number(opt("s", 5)), pace, Number(opt("turn", 0))]);
+    const D = resolve(opt("out", "record"));
+    mkdirSync(D, { recursive: true });
+    writeFileSync(join(D, "record.json"), JSON.stringify(r.doc));
+    r.files.forEach((f, i) => writeFileSync(join(D, `sheet${i + 1}.jpg`), Buffer.from(f.split(",")[1], "base64")));
+    tell(!!r.doc, `${JSON.parse(r.doc.pics).length} pictures and ${JSON.parse(r.doc.columns)[0].length} frames, ${(JSON.stringify(r.doc).length / 1024).toFixed(0)} KB of numbers, in ${D} (${r.said}) ${since()}`);
+  }
+  if (what.includes("replay")) {
+    // (the same frames once more: where it stood, looked and how long each frame was, as recorded; the land is laid, and all that is chosen and arrives, by the page itself. Theirs above, ours below)
+    const c = REC.col, last = c.t.length - 1, spot = REC.spot, m = spot ? Math.max(0, c.frame.indexOf(spot.frame)) : -1, ago = (k) => ((c.t[k] - c.t[m < 0 ? last : m]) / 1000).toFixed(1);
+    console.log(`"${REC.text || "(nothing written)"}", ${REC.once.place}, seed ${REC.once.seed}, version ${REC.once.commit}, ${REC.once.card}; ${c.w[last]}x${c.h[last]}, ${REC.once.lite ? "as on a phone, " : ""}${c.walking[last] ? `walking at ${c.pace[last]}x` : "standing"}; ${last + 1} frames in ${((c.t[last] - c.t[0]) / 1000).toFixed(1)} s, the longest ${Math.max(...c.dt.map((_, k) => (k ? c.t[k] - c.t[k - 1] : 0))).toFixed(0)} ms${spot ? `; marked ${(spot.before / 1000).toFixed(1)} s before the end, at ${spot.u.toFixed(2)}, ${spot.v.toFixed(2)}` : "; no place marked"}`);
+    for (const [f, w, ms] of REC.notes) if (Math.abs(ago(Math.max(0, c.frame.indexOf(f)))) < Number(opt("near", 12))) console.log(`  ${ago(Math.max(0, c.frame.indexOf(f)))} s: ${w}${ms ? ` (${ms} ms)` : ""}`);
+    // what is not where and when, and changed in steps
+    for (const k of ["scale", "gauge", "further", "w", "h", "weather", "originX", "originZ", "fineX", "fineZ", "middleX", "middleZ", "completing", "laying", "lacks", "farShadowA", "farShadowB"]) c[k]?.forEach((v, i) => i && v !== c[k][i - 1] && console.log(`  ${ago(i)} s: ${k} ${c[k][i - 1]} -> ${v}`));
+    const range = [m < 0 ? 0 : Math.max(0, c.t.findIndex((t) => t >= c.t[m] - Number(opt("before", 4)) * 1000)), m < 0 ? last : c.t.findLastIndex((t) => t <= c.t[m] + Number(opt("after", 1.5)) * 1000)],
+      r = await page.evaluate(async ([c, pics, files, sheet, spot, notes, [a, z], all, WEATHERS, airs]) => {
+        const P = painted, rest = () => new Promise((f) => setTimeout(f, 3)), view = document.getElementById("view"), row = (k) => Object.fromEntries(Object.keys(c).map((n) => [n, c[n][k]]));
+        // (whoever came to a place just then came to land that was still being laid: so do we)
+        const came = notes.filter((n) => n[1] === "came to a place").map((n) => c.frame.indexOf(n[0])).filter((k) => k >= 0 && k <= z).pop(), first = came !== undefined && came >= 0 ? came : a, s = row(first);
+        await P.go({ at: s.day, x: s.x, z: s.z, az: s.yaw, biome: P.parts.grids.kind(s.x, s.z), staged: false, score: 0 });
+        if (came === undefined) {
+          for (let k = 0; (P.completing() || P.busy()) && k < 20000; k++) P.step(0), await rest();
+          for (const [gi, x, z] of [[0, s.fineX, s.fineZ], [1, s.middleX, s.middleZ]]) { const [x0, z0, span] = P.laidAt()[gi]; if (x0 !== x || z0 !== z) { let on = true; P.lay(gi, x + span / 2 + 1, z + span / 2 + 1).then(() => (on = false)); while (on) P.step(0), await rest(); } }
+        }
+        P.walk(!!s.walking, s.pace);
+        P.be(s);
+        P.lit({ weather: WEATHERS[s.weather], time: s.time - s.dt, skyAz: s.skyAz, sunAz: s.sunAz, sunEl: s.sunEl, air: (airs ?? []).filter((q) => c.frame.indexOf(q[0]) <= first).pop()?.[1] });
+        for (let k = 0; k < 6; k++) P.draw(0);
+        const W = sheet.w, H = sheet.h, sheets = await Promise.all(files.map(async (f) => { if (!f) return null; const im = new Image(); im.src = f; await im.decode(); return im; })), cut = (cell) => { const n = sheet.across * sheet.down, t = document.createElement("canvas"), im = sheets[Math.floor(cell / n)], q = cell % n; (t.width = W), (t.height = H); im && t.getContext("2d").drawImage(im, (q % sheet.across) * W, Math.floor(q / sheet.across) * H, W, H, 0, 0, W, H); return t; };
+        const shown = new Map(pics.map(([cell, f]) => [c.frame.indexOf(f), cell])), out = [];
+        for (let k = first; k <= z; k++) {
+          const o = row(k);
+          if (k > first && o.walking !== c.walking[k - 1]) P.walk(!!o.walking, o.pace);
+          P.step(o.dt); P.be(o);
+          const pic = shown.has(k) && k >= a;
+          P.quiet(!all && !pic && !shown.has(k + 1)); P.draw(o.dt);
+          if (pic) { const t = document.createElement("canvas"); (t.width = W), (t.height = H); t.getContext("2d").drawImage(view, 0, 0, W, H); out.push({ k, theirs: cut(shown.get(k)), ours: t }); }
+          await rest();
+        }
+        P.quiet(false); P.be();
+        // from one picture to the next: how much does each patch change, against what it does before and after? A pop stands out
+        const X = 16, Y = Math.max(4, Math.round((X * H) / W)), data = (t) => t.getContext("2d").getImageData(0, 0, W, H).data, small = (d) => { const s = new Float32Array(X * Y * 3), bw = Math.floor(W / X), bh = Math.floor(H / Y); return { d, bw, bh, s }; };
+        const steps = (key) => { const D = out.map((o) => small(data(o[key]))), n = D.length, by = Array.from({ length: X * Y }, () => new Float32Array(n)); for (let i = 1; i < n; i++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const { d: p, bw, bh } = D[i], q = D[i - 1].d; let s = 0; for (let v = 0; v < bh; v += 2) for (let u = 0; u < bw; u += 2) { const j = ((y * bh + v) * W + x * bw + u) * 4; s += Math.abs(p[j] - q[j]) + Math.abs(p[j + 1] - q[j + 1]) + Math.abs(p[j + 2] - q[j + 2]); } by[y * X + x][i] = s / ((bw * bh) / 4) / 3; }
+          const found = []; by.forEach((l, b) => { for (let i = 1; i < n; i++) { const near = []; for (let j = Math.max(1, i - 5); j <= Math.min(n - 1, i + 5); j++) if (j !== i) near.push(l[j]); near.sort((p, q) => p - q); const usual = near[near.length >> 1] ?? 0; found.push({ i, k: out[i].k, over: l[i] - usual, usual, x: ((b % X) + 0.5) / X, y: (Math.floor(b / X) + 0.5) / Y }); } });
+          return { found: found.sort((p, q) => q.over - p.over).slice(0, 5), at: spot ? Array.from(by[Math.min(Y - 1, Math.floor(spot.v * Y)) * X + Math.min(X - 1, Math.floor(spot.u * X))]) : [] }; };
+        const theirs = steps("theirs"), ours = steps("ours"), apart = out.map((o) => { const p = data(o.theirs), q = data(o.ours); let s = 0; for (let i = 0; i < p.length; i += 4) s += Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]); return s / (3 * W * H); });
+        // the sheet to look at: the moments round the marked one, or round the largest change
+        const mid = spot ? out.findIndex((o) => c.frame[o.k] >= spot.frame) : theirs.found[0]?.i ?? out.length - 1, from = Math.max(0, Math.min(out.length - 6, (mid < 0 ? out.length - 1 : mid) - 3)), take = out.slice(from, from + 6), S = document.createElement("canvas"), g = S.getContext("2d"), at = spot ?? (theirs.found[0] && { u: theirs.found[0].x, v: theirs.found[0].y });
+        const zw = Math.round(W / 4), zh = Math.round(H / 4), rows = 4;
+        (S.width = take.length * W), (S.height = rows * H);
+        take.forEach((o, i) => [o.theirs, o.ours].forEach((t, r) => { g.drawImage(t, i * W, r * H); if (at) { const x = Math.max(0, Math.min(W - zw, at.u * W - zw / 2)), y = Math.max(0, Math.min(H - zh, at.v * H - zh / 2)); g.imageSmoothingEnabled = false; g.drawImage(t, x, y, zw, zh, i * W, (2 + r) * H, W, H); g.strokeStyle = "#e8b35e"; g.lineWidth = 2; g.strokeRect(i * W + x, r * H + y, zw, zh); } }));
+        return { theirs, ours, apart, n: out.length, ks: out.map((o) => o.k), sheet: S.toDataURL("image/jpeg", 0.9), took: take.map((o) => o.k) };
+      }, [c, REC.pics, REC.files, REC.sheet, spot, REC.notes, range, args.includes("--all"), ["day", "dawn", "noon", "storm", "dusk"], REC.airs]);
+    for (const [who, o] of [["theirs", r.theirs], ["ours", r.ours]]) { console.log(`  what changes most at once in ${who} (patch, how much of 255 over what is usual there):`); for (const f of o.found) console.log(`    ${ago(f.k)} s at ${f.x.toFixed(2)}, ${f.y.toFixed(2)}: ${f.over.toFixed(1)} over ${f.usual.toFixed(1)}`); if (o.at.length) console.log(`    at the marked place, from picture to picture: ${o.at.map((v) => v.toFixed(1)).join(" ")}`); }
+    const mean = r.apart.reduce((p, q) => p + q, 0) / r.apart.length, near = r.theirs.found[0] && r.ours.found.some((f) => Math.abs(f.i - r.theirs.found[0].i) < 3 && Math.hypot(f.x - r.theirs.found[0].x, f.y - r.theirs.found[0].y) < 0.15);
+    console.log(`  ours against theirs: ${mean.toFixed(1)} of 255 apart in the mean, ${Math.max(...r.apart).toFixed(1)} at most; their largest change ${near ? "is in ours too" : "is NOT in ours"}`);
+    if (opt("out", "")) writeFileSync(`${opt("out")}.jpg`, Buffer.from(r.sheet.split(",")[1], "base64")), console.log(`  ${opt("out")}.jpg: ${r.took.map((k) => `${ago(k)} s`).join(", ")}; theirs, ours, and the marked place of each four times as large`);
     console.log(since());
   }
   if (what.includes("casters")) {

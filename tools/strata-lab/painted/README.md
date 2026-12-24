@@ -37,6 +37,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `pack.ts`, `worlds.mjs`, `code.mjs` | the coming days' worlds, made beforehand and packed small, to lie beside the page (**Loading**) |
 | `load.mjs` | how long getting ready takes, and in what: in Node (`node --cpu-prof load.mjs`), or the page as a visitor opens it (`--page --worlds=DIR --budget`) |
 | `seek.ts` | the day as a bar under the picture: its countries, where we are, and wherever one lets go one is taken |
+| `recorder.ts` | "Mark a problem": the last twelve seconds, kept all the time, looked at again and sent |
 | `sizer.ts`, `sizer.mjs` | how large the picture is drawn where thirty frames a second cannot be held at full size: one size, looked for and kept; and made-up machines to see that it is |
 | `limits.mjs` | will every graphics chip take the page's drawing programs? A pixel may read 16 textures (Direct3D, so every browser on Windows); our own machines allow 32 and never complain. Run it after anything that adds a texture; half a minute |
 | `torn.ts` | does a tree tear as one version becomes the next (wood drawn out from limb to limb, a sheet across the crown)? Arithmetic, 20 s; run it when the artist sends new trees |
@@ -155,6 +156,13 @@ was there before; `load.mjs --rush=seek` presses quickly; `visit.mjs` drags the 
 
 The drawing programs, some fifty, are made by the graphics driver, on its own time once it is asked for them. They are asked for as soon as the world is there (`foresee` in `main.ts`: a frame is gone through without drawing it), and made while the workers
 make the land, not after. `node load.mjs --page --late` names those that were not foreseen: a new thing with a program of its own belongs in there.
+
+**"Mark a problem"** (`recorder.ts`; the owner, 2026-12-24: "maybe some diagnostics recording viewer for me would help you"). The page keeps its last twelve seconds in memory: for each frame where we stood and looked, how long it was, and whatever may change the picture (some fifty
+numbers), what came and went (herds, buildings, birds, shapes, land, with how far off and on which side), and ten small pictures a second. The button, or M, stops everything and shows them; one goes to the moment, taps the place, writes a line if one likes, and sends or throws away. Nothing
+leaves the page before Send. Then: the numbers to the page's store, `records/<id>` (some 100 KB), the sheets of pictures to its `assets` (seven at most, some 5 MB), and the bell named in `settings/bell` (`{ trigger }`) is rung. The page has to declare `assets: {}` and
+`mcp: { servers: [{ server: "Claude Code Remote", tools: ["update_trigger"] }] }` beside `db`.
+**To see it here:** save the document as `record.json` (`db_get`, its `data`) and its sheets as `<id>.jpg` (`read_asset`) in one folder, then `node walk.mjs replay --record=FOLDER --out=PICTURE`. It says what happened when, finds what changed at once and where, draws the same frames by the version they
+were made with (`--here`: by the code as it is; `--full`: as large as it was, for the desk) and lays them beside what was seen. Animals are chosen anew, so they stand elsewhere; workers have more time here for each frame, so what is late there may be in time here. `walk.mjs costs`: what keeping it takes of a frame.
 
 **One size, and kept** (the owner, 2026-12-24: "on laptop sometimes the res flips between low and high"). A slow machine draws the picture smaller. It is set when the page is opened, before the first picture, by what a frame takes, and by what this graphics chip
 was found to hold before (kept in the browser by the chip's name: a laptop has two). (A chip is slow for its first moments, 28 ms a frame on the owner's laptop where it takes 12.8 on the walk: `Sizer.wake` keeps it at it first.) **How far off the finer trees begin** is found the same way, once, before the first picture, and kept with the size (`Sizer.far`): by what this card takes for a million triangles, a frame as it is against one with nothing in it, so that it does not matter at which place the page is
