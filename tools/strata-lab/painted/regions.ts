@@ -667,6 +667,7 @@ for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towe
 
 /** The dunes, by number and 1 (their water stands in oases). */
 const DUNES = AT["Sand dunes"] + 1;
+const SALT = AT["Mirror flats"] + 1;
 /** Which countries are level (by number and 1). */
 const LEVEL = [false, ...REGIONS.map((r) => r.keep === "level")];
 /** What `shapeOf` looks up by cell. It goes with the land to every worker, made once: each made its own, half a second here and more on a phone. */
@@ -822,6 +823,14 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     }
     return c >> 3 === mine && (c & 7) >= cells;
   };
+  /** How far (in cells, 1 at most) a place lies from the nearest cell that knows how high the water stands. */
+  const beside = (at: number, x: number, z: number) => {
+    const fx = (x / L.cell) % 1,
+      fz = (n - z / L.cell) % 1;
+    let far = 1;
+    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (region[at + r * n + c] === mine && water[at + r * n + c] > -1e8) far = Math.min(far, Math.hypot(c < 0 ? fx : c > 0 ? 1 - fx : 0, r < 0 ? fz : r > 0 ? 1 - fz : 0));
+    return far;
+  };
   /** (Just inside the border the curve through the cells' heights dips below the level of all the rest, by a hand's breadth beside a low rim and by metres at the foot of a mountain: there the water ended in a wall,
    * and a herd in it stood in the sky for whoever came along below. So the ground there is no lower than the level. What lies much lower, a lake's bed, stays.
    * Out of the last cell that knows the level it goes on for half a cell, less and less: it stopped at the cell's edge, a ledge a metre high and straight as a ruler.) */
@@ -832,11 +841,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     if (top < -1e8 || d <= 0 || d > 9) return base;
     const up = d < 5 ? d : d - 2.25 * (d - 5);
     if (region[at] === mine && water[at] > -1e8) return base + up;
-    const fx = (x / L.cell) % 1,
-      fz = (n - z / L.cell) % 1;
-    let far = 1;
-    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (region[at + r * n + c] === mine && water[at + r * n + c] > -1e8) far = Math.min(far, Math.hypot(c < 0 ? fx : c > 0 ? 1 - fx : 0, r < 0 ? fz : r > 0 ? 1 - fz : 0));
-    return base + up * smooth(0.5, 0, far);
+    return base + up * smooth(0.5, 0, beside(at, x, z));
   };
   /** And how far (m) from where a river ends it: outside of what its valley cuts into land as high as the water (that is done after this: land.ts), which is the wider the deeper it lies. And away from what lakes the world itself has (`still`). */
   const byRiver = (still: number, top: number) => {
@@ -858,6 +863,16 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     // (between a lake and a river the land is as it is without either, and no lake's bed: that was a ditch four metres below both)
     return river < 0 ? Math.max(y, Math.min(h, top) + 0.5 * Math.min(0, inside)) : y;
   };
+  /** The film on the mirror flats lies a few centimetres deep, and the ground rises out of it from the middles of a row of cells: the shore was as straight as they are, 462 m at 23.5 km of 20261228. So it begins to rise further out,
+   * here more and there less, by up to a metre and a half; five metres up it is as it was. The salt itself stays level. */
+  const wanders = (at: number, low: number, x: number, z: number) => {
+    if (mine !== SALT) return low;
+    const top = level(at),
+      up = low - top;
+    if (top < -1e8 || up <= 0 || up > 6) return low;
+    const dent = 1.2 * smooth(0.2, 0.8, 0.62 * vnoise(x / 130, z / 130, 361) + 0.26 * vnoise(x / 47, z / 47, 362) + 0.12 * vnoise(x / 17, z / 17, 363));
+    return top + Math.max(0, up - dent * smooth(4, 1.5, up) * smooth(0.9, 0.3, beside(at, x, z)));
+  };
   const out: Shaper = {
     level: -1e9,
     lava: false,
@@ -872,7 +887,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         mine = region[at];
         S.level = -1e9;
         S.lava = S.glass = S.hot = false;
-        const low = floor(at, base, x, z),
+        const low = wanders(at, floor(at, base, x, z), x, z),
           y = SHAPES[mine - 1](x, z, low);
         lies(at, low);
         out.hot = S.hot;
@@ -917,7 +932,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         S.level = -1e9;
         S.lava = S.glass = S.hot = false;
         mine = here[k];
-        const low = floor(at, base, x, z),
+        const low = wanders(at, floor(at, base, x, z), x, z),
           deep = SHAPES[mine - 1](x, z, low),
           y = deep < low ? low - (low - deep) * bed : deep;
         lies(at, low);
