@@ -53,3 +53,12 @@ Struck off only when the test really runs that way; what is not struck off it ca
 | a day of 38 km, unbroken for minutes, tab in the background and back | stretches of some seconds after a jump | open |
 | a phone | not at all | open |
 | sees to the horizon | judged to 240 m | open beyond |
+
+## Clear marks and leaves (`truth.js`, 2026-12-24)
+
+The page draws leaves coarser than the finest nearly everywhere. As one walks, that standing difference shifts and is marked (95 marks in 4 s of
+giant forest, with nothing to be seen coming or going). So a mark is called *clear* when it covers 8 cells and all of it goes one way, darker or
+lighter (15% or less, 85% or more), or when it is strong (30 of 255 and more). The gate's figure counts clear marks; the figure of all marks stands
+beside it. **The rule was made after the blind trial and fitted to it** (all 12 hidden faults keep at least one clear mark; going one way alone would
+have lost three), so it is not proven until faults hidden anew are found with it. What it can miss: a weak change of leaves from coarse to fine.
+In the first second after a jump one change was told once for each span of time; it is now told once.
