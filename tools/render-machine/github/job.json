@@ -1,7 +1,7 @@
 {
- "at": "2026-12-24 19:08:04",
- "parts": 6,
- "frames": 180,
+ "at": "2026-12-24 19:21:48",
+ "parts": 4,
+ "frames": 120,
  "fps": 30,
  "limit": 1200,
  "commit": "99517ec92b4e35b80cd0db3fe1e019c42f87dc5a",
@@ -10,12 +10,12 @@
   "run",
   "--draw=0",
   "--part={from}",
-  "--parts=6",
+  "--parts=4",
   "--each=1",
   "--days=20261224",
   "--root=.",
   "--limit=1080",
-  "--list=trial/shore.json",
+  "--list=trial/gazelles.json",
   "--out={out}"
  ]
 }
