@@ -80,7 +80,7 @@ export function skyMesh() {
  * the trees beyond the near shadows stand in the way of. And the clouds' patches. */
 const LIT = {
   hillsT: { value: null as THREE.Texture | null }, layer: { value: new THREE.Vector4() }, turned: { value: new THREE.Vector2(1, 1) },
-  woodT: { value: null as THREE.Texture | null }, woodM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, /** Which picture of each range is in use (x, y); whether any is (z); how much sun is left in them (w). */ woodOn: { value: new THREE.Vector4(0, 0, 0, 0.25) }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) }, nearX: { value: new THREE.Vector3(1, 0, 0) }, nearY: { value: new THREE.Vector3(0, 0, 1) },
+  woodT: { value: null as THREE.Texture | null }, woodM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, /** Which picture of each range is in use (x, y); whether any is (z); how much sun is left in them (w: none, as in the sharp ones. With a quarter of it they were so pale that shadows seemed to end some way round us: the owner, 2026-12-24). */ woodOn: { value: new THREE.Vector4(0, 0, 0, 0) }, nearAt: { value: new THREE.Vector4(0, 0, 0, 1) }, nearX: { value: new THREE.Vector3(1, 0, 0) }, nearY: { value: new THREE.Vector3(0, 0, 1) },
   passing: { value: new THREE.Vector4() }, gap: { value: new THREE.Vector4(0, 0, 1, 0) },
 };
 // (The hills' shadows, now and before, of two grids, are layers of one picture: `layer`. Direct3D, which draws for every browser on Windows, lets a pixel read 16 pictures and no
@@ -89,11 +89,11 @@ const LIT = {
 const WOOD_HALF = [230, 620];
 /** How deep they are, towards the sun. */
 const WOOD_DEEP = 5990;
-const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[2]; uniform vec4 woodOn; uniform float woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
+const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[2]; uniform vec4 woodOn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
 float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
 float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
-float wood1(vec3 u, vec2 tile) { float s = 0.0, n = float(textureSize(woodT, 0).x); for (int i = 0; i < 4; i++) s += step(u.z - woodLift, texture2D(woodT, (tile + u.xy) * 0.5 + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n).r); return 0.25 * s; }
+float wood1(vec3 u, vec2 tile) { float s = 0.0, lift = tile.y < 0.5 ? woodLift.x : woodLift.y, n = float(textureSize(woodT, 0).x); for (int i = 0; i < 4; i++) s += step(u.z - lift, texture2D(woodT, (tile + u.xy) * 0.5 + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n).r); return 0.25 * s; }
 float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
   // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
   if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
@@ -104,12 +104,12 @@ float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ?
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
-/** Put that sun on any of three's Lambert materials. `lift`: what stands less than so many metres before it, towards the sun, throws no shadow on it beyond the sharp ones: a crown would lie in its own. */
-export function lit<M extends THREE.Material>(m: M, lift = 0.35): M {
+/** Put that sun on any of three's Lambert materials. `lift`: what stands less than so many metres before it, towards the sun, throws no shadow on it beyond the sharp ones, in the nearer range and in the further: as coarse as those are, a leaf would lie in its own. */
+export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.35, 0.6]): M {
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
-    Object.assign(sh.uniforms, AIR, LIT, { g0: LAND.g0, g1: LAND.g1, woodLift: { value: lift / WOOD_DEEP } });
+    Object.assign(sh.uniforms, AIR, LIT, { g0: LAND.g0, g1: LAND.g1, woodLift: { value: new THREE.Vector2(lift[0] / WOOD_DEEP, lift[1] / WOOD_DEEP) } });
     const has = sh.fragmentShader.includes("uniform vec4 g0, g1, g2;"),
       swap = (s: string, a: string, b: string) => {
         if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 50)}`);

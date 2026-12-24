@@ -32,7 +32,7 @@ export function thinning(m: THREE.Material) {
 }
 /** The light on a tree, and where it is left out while it dissolves. */
 function fading<M extends THREE.Material>(m: M): M {
-  lit(m, 7);
+  lit(m, [0.8, 2.2]);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
@@ -130,12 +130,19 @@ interface Cast {
   list: number[];
   next: number[];
 }
+interface Shade {
+  mesh: THREE.Mesh;
+  g: THREE.InstancedBufferGeometry;
+  count: number;
+}
 interface Kind {
   /** How far from its foot it reaches to the side, for each metre of its height, the wind in it. */
   wide: number;
   meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; change: THREE.Vector3; count: number; list: number[]; /** What it will draw when all is chosen. */ next: number[]; cast?: Cast }[];
   /** Its last version once more, for the shadows beyond the sharp ones (Light.follow): all of its shape, whichever version they are seen in. */
-  shade?: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number };
+  shade?: Shade;
+  /** And its middle version, for the nearer of the two ranges: a crown with gaps in it, that shades itself. */
+  shade1?: Shade;
   /** Its picture, where far ones are drawn as such; and what throws its shadow then. */
   card?: Slot;
   caster?: Cast;
@@ -378,14 +385,16 @@ export class Wood {
     }
     mesh.castShadow = false;
     mesh.userData.casts = lod < 2;
-    if (this.casters && lod === (this.low ? 1 : 2)) {
+    if (this.casters && lod) {
       const h = new THREE.InstancedBufferGeometry();
       h.setAttribute("position", g.getAttribute("position"));
       h.setIndex(g.index);
       h.instanceCount = 0;
-      k.shade = { mesh: new THREE.Mesh(h, SHADE), g: h, count: 0 };
-      k.shade.mesh.frustumCulled = false;
-      this.casters.add(k.shade.mesh);
+      const e: Shade = { mesh: new THREE.Mesh(h, SHADE), g: h, count: 0 };
+      e.mesh.frustumCulled = false;
+      if (lod === (this.low ? 1 : 2)) k.shade = e;
+      else k.shade1 = e;
+      this.casters.add(e.mesh);
       this.cast = true;
     }
     return mesh;
@@ -555,8 +564,8 @@ export class Wood {
   private oz = 0;
   /** More shapes can throw a far shadow than could when this was last looked at. */
   cast = false;
-  /** All within `r` m that are at least `tall` (m), and are seen at all, as the shadows beyond the sharp ones need them: a few kinds at a time, which are given to be drawn. */
-  *shades(cam: { x: number; z: number }, r: number, tall = 0): Generator<THREE.Mesh[]> {
+  /** All within `r` m that are at least `tall` (m), and are seen at all, as the shadows beyond the sharp ones need them: a few kinds at a time, which are given to be drawn. `fine`: by their middle versions, where there are any. */
+  *shades(cam: { x: number; z: number }, r: number, tall = 0, fine = false): Generator<THREE.Mesh[]> {
     const { T, told, ox, oz } = this,
       by = new Map<number, number[]>();
     let n = 0;
@@ -577,7 +586,7 @@ export class Wood {
     let out: THREE.Mesh[] = [];
     for (const [id, k] of this.kinds) {
       const L = by.get(id),
-        s = k.shade;
+        s = (fine && k.shade1) || k.shade;
       if (!s || !L) continue;
       s.g.instanceCount = L.length;
       if (L.length > s.count) {
@@ -594,7 +603,8 @@ export class Wood {
       });
       for (const n of ["stand", "turn"]) s.g.getAttribute(n).needsUpdate = true;
       out.push(s.mesh);
-      if ((n += L.length) > 700) (n = 0), yield out, (out = []);
+      // (some 400 thousand triangles at a time, or as many trees as are told to the card in a moment)
+      if ((n += Math.max(L.length, (L.length * (s.g.index!.count / 3)) / 600)) > 700) (n = 0), yield out, (out = []);
     }
     yield out;
   }
