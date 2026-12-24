@@ -28,7 +28,8 @@ lip, breaks into strands that fall faster the lower they are, spreads, and is mi
 
 **The cloud** (`cloudsea.ts`) drifts and turns over. It no longer pours over a pass: the mountain looked like where it came from. Near land its heaps lie low (`calm`), and thin mist hangs where the two meet, so that there is no hard line.
 
-**What goes on.** Three people cross the bridge; flags; smoke; sails turning; nine large white birds in a line low over the cloud, where white shows (before: seventy small ones, which shimmered). At about 9 s the ray comes up, passes 45 m from us at 11 s
+**What goes on.** Three people cross the bridge; flags; smoke; sails turning; five great birds in a line that come in over the mills, cross the gold
+about the sun and are gone over the top by 9 s. They are dark on the brightest of the sky: that is where a bird reads (seventy small white ones shimmered; nine large white ones low over the cloud turned blue in the shade and were lost). At about 9 s the ray comes up, passes 45 m from us at 11 s
 and turns away along the mountain with two lesser ones after it.
 
 **The ray** (`ray.ts`) is 42 m across and beats once in four seconds; the wave of the beat runs out along the wing, and its tail lies where it has just been. It banks as it turns.
@@ -37,5 +38,5 @@ and turns away along the mountain with two lesser ones after it.
 
 **How often.** The cloud: many clear mornings in high country. The hills: a country of their own, some days long. The rays: every few days there, always going the same way.
 
-**Weak:** the grass on the hills is one plain green from far off; the birds are small in the picture; the ladders between the stones of the stair are thin.
-**What it costs live:** not measured since the hills were made anew.
+**Weak:** the grass on the hills is one plain green from far off; the ladders between the stones of the stair are thin.
+**What it costs live:** not measured since the hills were made anew. Filmed on an RTX 3060, each frame took 106 ms of the processor before anything was drawn (the mist scene: 8): what `moving` makes anew each frame would have to become `flows` first.
