@@ -26,7 +26,7 @@ import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
 import { type Here, Life } from "./life";
-import { Grass, Wood, SHADE } from "./plants";
+import { BLADE, Grass, LEAN, Wood, SHADE } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Spot, look, mean as meanOf, score } from "./survey";
@@ -1777,6 +1777,9 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   walker,
   about,
   parts: { light, land, grass, grids, sky, cam, dev: () => dev },
+  /** To try: how blades are shaded (plants.ts). */
+  blade: BLADE.value,
+  blade2: LEAN.value,
   /** For a check: as if all were so many times as far off, to the ground's shader. */
   lens: (k: number) => void (OWN.lens.value = k),
   style: () => style,

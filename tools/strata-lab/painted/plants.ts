@@ -806,10 +806,11 @@ const RINGS: Ring[] = [
   { near: 30, to: 96, size: 8, per: 125, blades: 8, seg: 3, wide: 0.5, tall: 0.62 },
   { near: 70, to: 235, size: 24, per: 160, blades: 6, seg: 2, wide: 1.2, tall: 0.66 },
 ];
-/** How dark a blade is at its foot and how light at its tip, of the colour of its ground: so chosen that a meadow is as light as its ground alone
- * would be; less so where it stands thin, and its feet would be seen (`walk.mjs grass` says how far off that is). */
-const FOOT = "0.42",
-  TIP = "1.25";
+/** How dark a blade is at its foot and how light at its tip, of the colour of its ground, close by and far off: so chosen that a meadow is as light as its ground alone would be; less so where it stands
+ * thin, and its feet would be seen (`walk.mjs grass` says how far off that is). From the one to the other it goes slowly, over many times its distance: it did between 34 and 8 m, and that was seen as
+ * shading that "grows in detail in a dome around where I'm standing" (the owner, 2026-12-24). And how much a blade's lean turns it to or from the sun; from where to where it goes over (m). */
+export const BLADE = { value: new THREE.Vector4(0.42, 0.78, 1.25, 1.12) },
+  LEAN = { value: new THREE.Vector4(0.25, 8, 34, 0) };
 const COLS = 512, // (texels to a row of the tufts' picture)
   /** A tile's tufts in so many shares, by how far off they are gone: the far tiles ask for the last shares only. */
   SHARES = 6;
@@ -899,8 +900,8 @@ export class Grass {
           lit,
           shadow: false, // (only the nearest could, and then a dark disc would walk along with us: blades are dark at the foot instead)
           leafy: "vGrass",
-          uniforms: { eyeAt: EYE, ...GUSTS, fine: this.fine, growAt: this.at, t0: { value: to.textures[0] }, t1: { value: to.textures[1] }, t2: { value: to.textures[2] } },
-          decl: `attribute vec3 blade; uniform highp sampler2D t0, t1, t2; uniform vec3 eyeAt, growAt; uniform float fine; varying float vGrass; ivec2 mine() { return ivec2(gl_InstanceID % ${COLS}, gl_InstanceID / ${COLS}); }
+          uniforms: { eyeAt: EYE, ...GUSTS, bladeA: BLADE, bladeB: LEAN, fine: this.fine, growAt: this.at, t0: { value: to.textures[0] }, t1: { value: to.textures[1] }, t2: { value: to.textures[2] } },
+          decl: `attribute vec3 blade; uniform vec4 bladeA, bladeB; uniform highp sampler2D t0, t1, t2; uniform vec3 eyeAt, growAt; uniform float fine; varying float vGrass; ivec2 mine() { return ivec2(gl_InstanceID % ${COLS}, gl_InstanceID / ${COLS}); }
             ${NEARBY} float gHere = -1.0; // (the gust at this tuft, once asked)
             ${HEADED} float grown(vec2 at, float rank) { float mine = fine * mix(${o.near.toFixed(1)}, ${o.to.toFixed(1)}, rank); return 1.0 - smoothstep(0.62 * mine, mine, distance(at, growAt.xz)); }`,
           pose: `vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float grow = grown(tuft.xz, floor(more.w) * 0.001); more.w = fract(more.w);
@@ -913,8 +914,8 @@ export class Grass {
             vec3 q = r + vec3(d.x * along, up, d.y * along), tan1 = vec3(d.x * sin(ang), cos(ang), d.y * sin(ang)), toEye = normalize(eyeAt - q), side = normalize(cross(tan1, toEye) + 0.001);
             float far = distance(eyeAt, q), wide = max(${o.thick.toFixed(4)}, far * 0.0021 / fine) * // (about as wide as a brush's mark: so the grass covers the ground, and more of it coming up does not show)
               (plume > 0.5 ? mix(0.6, 1.15, smoothstep(0.45, 0.65, v)) : 1.0 - 0.55 * v);
-            p = q + side * blade.x * wide; n = normalize(vec3(-more.x, 1.0, -more.y) + 0.25 * vec3(-d.x * sin(ang), 0.0, -d.y * sin(ang))); a = r + vec3(0.0, h * v, 0.0); vGrass = mix(0.2, 1.0, smoothstep(0.0, 0.8, v));`,
-          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float rank = floor(more.w) * 0.001; more.w = fract(more.w); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = smoothstep(8.0, 34.0, distance(tuft.xz, growAt.xz) / fine), v = blade.y, plume = step(position.z + 0.02, more.z), g = gHere = max(0.0, gustsAt(tuft.xz).x); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(${FOOT} + 0.36 * thin, ${TIP} - 0.13 * thin, smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, rank))); } // (a tuft comes up in the colour of the ground it stands on)`,
+            p = q + side * blade.x * wide; n = normalize(vec3(-more.x, 1.0, -more.y) + bladeB.x * vec3(-d.x * sin(ang), 0.0, -d.y * sin(ang))); a = r + vec3(0.0, h * v, 0.0); vGrass = mix(0.2, 1.0, smoothstep(0.0, 0.8, v));`,
+          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float rank = floor(more.w) * 0.001; more.w = fract(more.w); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = clamp(log(max(distance(tuft.xz, growAt.xz) / fine, 1.0) / bladeB.y) / log(bladeB.z / bladeB.y), 0.0, 1.0), v = blade.y, plume = step(position.z + 0.02, more.z), g = gHere = max(0.0, gustsAt(tuft.xz).x); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(mix(bladeA.x, bladeA.y, thin), mix(bladeA.z, bladeA.w, thin), smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, rank))); } // (a tuft comes up in the colour of the ground it stands on)`,
         });
       delete mesh.userData.moves; // (it stands where it stands)
       this.group.add(mesh);
