@@ -42,7 +42,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `limits.mjs` | will every graphics chip take the page's drawing programs? A pixel may read 16 textures (Direct3D, so every browser on Windows); our own machines allow 32 and never complain. Run it after anything that adds a texture; half a minute |
 | `torn.ts` | does a tree tear as one version becomes the next (wood drawn out from limb to limb, a sheet across the crown)? Arithmetic, 20 s; run it when the artist sends new trees |
 | `tints.ts` | does a petal turn into a green leaf as one version of a plant becomes the next, shrink to a sliver on its way, or fly across to another leaf? Arithmetic, 15 s; run it when the artist sends new plants |
-| `shades.ts` | is a tree's shadow the same when another of its versions throws it, which is what happens where the sharp shadows end? Arithmetic, 20 s (`--all`: every kind, and the other handovers); run it when the artist sends new trees, or when the versions, or what throws which shadow, are touched |
+| `shades.ts` | how much of a tree's shadow is another when another of its versions throws it, which is what happens where the sharp shadows end? Arithmetic, 20 s (`--all`: every kind, and the other handovers); run it when the artist sends new trees, or when the versions are touched: a kind far above a third is one to look at |
 | `ford.ts` | does any animal of a herd get into the water, startled every way beside a river? Arithmetic, 4 s; run it after any change to `herd.ts` |
 | `visit.mjs` | the page as a visitor has it, phone and wide: every button, dragging, errors |
 
@@ -105,11 +105,12 @@ animals (`herds.ts`), its houses, with who works there and what they keep (`site
 **How far off a tree is simplified goes by its height** (`tallness` in `plants.ts`): a giant of 60 m became a few cones on a pole 70 m from us, its leaves shrinking away in the air beside it, which was seen as leaves
 that never stopped falling. Far off a trunk is drawn no thinner than a brush would: crowns floated over the lakes.
 
-**Where one thing gives way to another**, and what is then another in the picture (20261224; what a row says is to be measured again when its two sides are touched):
+**Where one thing gives way to another**, and what is then another in the picture (20261224; what a row says is to be measured again when its two sides are touched, and at detail 2.4, as on the owner's laptop: `walk.mjs` opens so):
 
 | what gives way | where | what changes | says |
 |---|---|---|---|
-| sharp shadows to the nearer far picture | 122 to 137 m ahead, 64 to 79 m aside | of the ground: giant forest 3.6% (10.4% that morning), maple lakes 0.7%, rice terraces 0.1% | `kinds` |
+| sharp shadows to the nearer far picture | 106 to 137 m ahead, 48 to 79 m aside | of the ground, were it to change all at once: giant forest 11.6%, maple lakes 1.5%, rice terraces 0.1%. (Here stood 3.6, 0.7 and 0.1%: that is at detail 1, where the trees at the edge are of their middle version already) | `kinds` |
+| the same, for who goes on over it | 12 to 150 m ahead, at 30x from 30 m up | of the ground as large as it is in the walker's picture, by over 11 of 255 within a third of a second: giant forest 0.1%, all of it beyond 90 m (1.6% of what lies beyond 120 m; 0.8% since they give way over 31 m and not 15) | `floor` |
 | the nearer far picture to the further | 336 to 361 m ahead | 0.0% at all three (up to 2.1% that morning) | `kinds` |
 | the further one to none | from 0.7 of its half width | pales; it ended at a line | |
 | a new take of either | every 24 and 45 m | under 0.3 of 255 from one frame to the next, at 30x | |
@@ -120,7 +121,11 @@ that never stopped falling. Far off a trunk is drawn no thinner than a brush wou
 | a house's finer version to the plain one | 330 m, and as much further as a thing is larger | a hamlet 230 points by 22 of 255 at most, boats 43 points. A floating rock keeps the finer one for good: it changed 12,000 by 136 while it went by the houses' rule | |
 | lists chosen anew, what comes from behind a hill or for want of its shape | every few metres | nothing late, gone or in the wrong place | `stays`, `behind`, `lacks`, `plots` |
 | land only sketched to land laid in full | some seconds after a jump | 0.00 of 255 | `first`, `mended` |
-| animals' and people's shadows from one kind to the next | 0.8 of the sharp square | as dark from 250 to 60 m, within a third | `company` |
+| animals' and people's shadows from one kind to the next | 0.6 of the sharp square | as dark from 250 to 60 m, within a third | `company` |
+
+**What a handover costs on the way there.** A change can be made smaller at its edge by letting it begin sooner, and it is then nearer to us and larger in the picture. 089fa3d let a tree's sharp shadow turn into its next version's
+between 40 and 88 m: 11.6% at the edge became 3.2%, and the floor of the giant forest changed before our feet, 1.5% of it within a third of a second, 3.8% at worst, for 0.1% without. The tester's eye found it; it was taken out the same day. Turning by
+where a shadow falls and not where its tree stands is no better (1.0% for 0.2%, at detail 1.6). So ask both: `kinds` at the edge, `floor` (`floor.mjs`: the ground from high above under the walker's own shadows) on the way.
 
 **Shadows of nothing** (`astray.mjs`). On 2026-12-24 the owner filmed shadows that came and went by themselves, and five of us looked a day for it, each with a guess of what it was. A check without a guess found it in minutes: the
 ground as the page shades it, against the same ground with all shadows taken afresh at that moment. `walk.mjs astray --go="Red maple lakes;Red maple lakes;10.7km;+160"` goes there by "Show me", by the bar and by a step, as people do;
