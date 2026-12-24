@@ -32,6 +32,7 @@ import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
+import { type Led, type Plot, type Road, type Spur, alongOf, lanes, lead, markOf, metreOf, stretch } from "./road";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -661,7 +662,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   if (!gi) laying0 = s;
   // (it takes the spare grid, where the next place may lie)
   if (fore) (fore = undefined), purge();
-  await bands(gi, s, gi ? [] : within(way, s), (b, r0, r1) => {
+  await bands(gi, s, gi ? [] : lanesIn(s), (b, r0, r1) => {
     if (my !== trip) return;
     // (in their own order, whichever worker is done first: what stands in one place with another would else change over with each laying)
     if (b.trees) (trees[r0 / 128] = b.trees), (lows[r0 / 128] = b.low);
@@ -741,7 +742,7 @@ async function complete(p: Spot, farToo: boolean) {
   completing = true;
   laying[0] = laying[1] = true;
   const some = r.bands.some((l) => l.some(Boolean));
-  await mend(r, [{ ...GRIDS[0] }, { ...GRIDS[1] }], p.z, within(way, GRIDS[0]), true, over, async (all) => {
+  await mend(r, [{ ...GRIDS[0] }, { ...GRIDS[1] }], p.z, lanesIn(GRIDS[0]), true, over, async (all) => {
     const T = joined(r.trees),
       U = joined(r.lows),
       at = { x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw },
@@ -785,19 +786,15 @@ async function shaded(gi: 0 | 1, tex: () => THREE.Texture[], s: GridSpec, over: 
   striping--;
   if (then) await chore(then);
 }
-/** So much of a way as lies on a grid. */
-const within = (l: [number, number][], s: GridSpec) => {
-  const span = s.cell * s.n,
-    inside = l.map(([a, b]) => a > s.x0 - 20 && a < s.x0 + span + 20 && b > s.z0 - 20 && b < s.z0 + span + 20);
-  return l.slice(Math.max(0, inside.indexOf(true) - 1), inside.lastIndexOf(true) + 2);
-};
+/** All lanes of the day that lie on a grid: the road, those from its places to it, and the one we came by. */
+const lanesIn = (s: GridSpec) => lanes(road1!, s.x0, s.z0, s.cell * s.n, astray && [astray]);
 /** The place one most likely goes to next, laid beforehand in the two spare grids while we stand and look and nothing else is to be done: then going there is but to change over to it. */
 interface Fore {
   p: Spot;
   half: number;
   specs: [GridSpec, GridSpec];
   rough: Rough;
-  road: { way: [number, number][]; wayAt: number[]; knots: [number, number][]; cursor: number; past: number };
+  road: Led;
   /** All of it is there, if some of it sketched, and the shapes for its first picture are on the card. */
   whole: boolean;
   /** And nothing of it is sketched any more. */
@@ -807,15 +804,16 @@ let fore: Fore | undefined,
   /** How long there has been nothing to do (s). */
   idle1 = 0;
 async function prepare(p: Spot) {
-  const f: Fore = { p, half: half(), specs: [spec(0, p.x, p.z), spec(1, p.x, p.z)], rough: roughly(), road: await trace(p, 5000), whole: false },
+  const f: Fore = { p, half: half(), specs: [spec(0, p.x, p.z), spec(1, p.x, p.z)], rough: roughly(), road: await trace(p), whole: false },
     my = trip,
     over = () => my !== trip || fore !== f,
     view = { x: p.x, z: p.z, yaw: p.az },
     firsts: Promise<unknown>[] = [];
   if (my !== trip || laying[0] || laying[1]) return;
   fore = f;
+  void plotted.then(() => !over() && works.expect(markOf(f.road.stones, 0), true)).catch(fail);
   const lay1 = (gi: 0 | 1) =>
-    bands(gi, f.specs[gi], gi ? [] : f.road.way, (b, r0, r1) => {
+    bands(gi, f.specs[gi], gi ? [] : lanesIn(f.specs[0]), (b, r0, r1) => {
       if (over()) return;
       if (b.trees) (f.rough.trees[r0 / 128] = b.trees), (f.rough.lows[r0 / 128] = b.low), firsts.push(shape(wood, wood.wanted(b.trees, view, f.half, 0, true), 0, over), shape(low, low.wanted(b.low, view, f.half, 0, true), 0, over));
       return Promise.all([0, 1, 2].map((k) => chore(() => !over() && grids.fill(gi, r0, r1, b, k))));
@@ -826,7 +824,7 @@ async function prepare(p: Spot) {
   f.whole = true;
   // (and in full, as long as nothing else is to be done: then nothing is left to change when we have come there)
   const gone = () => over() || leaving || walkOn || testing;
-  await mend(f.rough, f.specs, p.z, within(f.road.way, f.specs[0]), false, gone, async () => {
+  await mend(f.rough, f.specs, p.z, lanesIn(f.specs[0]), false, gone, async () => {
     const T = joined(f.rough.trees),
       U = joined(f.rough.lows);
     if (!gone()) await Promise.all([shape(wood, wood.wanted(T, view, f.half, 0), 0, gone), shape(low, low.wanted(U, view, f.half, 0), 0, gone)]);
@@ -857,15 +855,24 @@ const room = () => {
 };
 
 // ---- The way ------------------------------------------------------------------------------------------------
-/** The day's walk, roughly; and from the place we started at, in full detail, as far as it has been looked for. */
+/** The day's walk, roughly (by it the places, the light and the bar are told); the road, the same in full detail, found once for the day (road.ts); and what is built along it. */
 let coarse: { pts: [number, number][]; at: number[] } = { pts: [], at: [] },
+  roads: Promise<Road>,
+  road1: Road | undefined,
+  plotted: Promise<Plot[]>,
+  /** So far (m of the day's walk) the road has been found. */
+  roadTo = 0,
+  /** The way from the place we went to on to the road and along it, and the road before it. */
   way: [number, number][] = [],
   wayAt: number[] = [0],
   /** So much of it lies behind the place we went to: from there it is counted, and back from there below nothing. */
   past = 0,
-  /** Metres along the detailed way, and along the day's: the one found so far ends at `cursor` of the other. */
+  /** Metres along the way, and along the day's walk; and metres along the way, and along the road. */
   knots: [number, number][] = [],
-  cursor = 0,
+  stones: [number, number][] = [[0, 0], [1, 1]],
+  /** Where that place is, for when the road is found further; and the lane to it from the road, if it is none of the day's places. */
+  led: Spot | undefined,
+  astray: [number, number][] | undefined,
   finding = false,
   along = 0,
   walkOn = false,
@@ -885,47 +892,31 @@ const wayEnd = () => wayAt[wayAt.length - 1] - past,
       [a0, d0] = knots[i - 1] ?? knots[0];
     return d0 + (d1 - d0) * (a1 > a0 ? Math.min(1, Math.max(0, (along - a0) / (a1 - a0))) : 0);
   };
-/** The way on from a place, in full detail, for so many metres (`find` finds more of it), and a piece of the way there, for whoever wants to go back a little. */
-const BEHIND = 1500;
-async function trace(p: Spot, to: number): Promise<Fore["road"]> {
-  const from = Math.max(0, p.at - BEHIND),
-    // (sought from here backwards: so it ends just where we stand)
-    back: [number, number][] | undefined = p.at - from > 60 ? (await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x: p.x, z: p.z, to: from })).way : undefined;
-  let way: [number, number][] = back && back.length > 1 ? back.reverse() : [[p.x, p.z]],
-    wayAt = cumulativeOf(way),
-    cursor = p.at;
-  const past = wayAt[wayAt.length - 1],
-    knots: [number, number][] = past ? [[-past, from], [0, p.at]] : [[0, p.at]];
-  while (wayAt[wayAt.length - 1] < past + to && cursor < dayEnd() - 1) {
-    const [x, z] = way[way.length - 1],
-      until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
-    cursor = until;
-    if (!d.way || d.way.length < 2) continue;
-    if (way.length < 2) way = d.way;
-    else append(way, d.way);
-    wayAt = cumulativeOf(way);
-    knots.push([wayAt[wayAt.length - 1] - past, cursor]);
-  }
-  return { way, wayAt, knots, cursor, past };
+/** Have the road found as far as `to` metres of the day (some way beyond its last place, and further when somebody walks on), and what is built along it planned. */
+function survey(to: number) {
+  // (in whole pieces, so that a longer one begins as the shorter did)
+  roadTo = Math.min(dayEnd(), Math.ceil(to / 2500) * 2500);
+  const all = places.map(({ x, z, at }) => ({ x, z, at }));
+  roads = ask({ type: "road", coarse: coarse.pts, coarseAt: coarse.at, total: roadTo, places: all }).then((d) => (road1 = d.road));
+  plotted = roads.then((road) => ask({ type: "plots", road, places: all, seed: SEED })).then((d) => (works.plots = d.plots as Plot[]));
+  works.stretch = (m) => stretch(road1!, m);
 }
-/** Find the way on, until it reaches `to` metres. */
-async function find(to: number) {
+/** The way from a place to the road and along it. */
+async function trace(p: Spot): Promise<Led> {
+  const R = await roads,
+    i = places.indexOf(p),
+    own = p.on !== undefined || i >= 0 ? undefined : ((await ask({ type: "spur", road: R, place: p })) as { spur?: Spur }).spur;
+  return { ...lead(R, p, p.on !== undefined ? undefined : (own ?? R.spurs[i])), lane: own && [...own.back, ...own.on] };
+}
+/** Find more of the road. */
+async function find() {
   const my = trip;
   finding = true;
-  while (my === trip && wayEnd() < to && cursor < dayEnd() - 1) {
-    const [x, z] = way[way.length - 1],
-      until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
-    if (my !== trip) return;
-    cursor = until;
-    if (!d.way || d.way.length < 2) continue;
-    if (way.length < 2) way = d.way;
-    else append(way, d.way);
-    wayAt = cumulativeOf(way);
-    knots.push([wayEnd(), cursor]);
-  }
-  if (my === trip) finding = false;
+  survey(roadTo + 20000);
+  const all = await trace(led!);
+  await plotted;
+  finding = false;
+  if (my === trip) ({ way, wayAt, knots, stones, past } = all);
 }
 
 let trip = 0,
@@ -1078,19 +1069,25 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   way = [[p.x, p.z]];
   wayAt = [0];
   knots = [[0, p.at]];
-  cursor = p.at;
+  stones = [[0, 0], [1, 1]];
+  astray = undefined;
+  led = p;
   label(p.biome, p.at);
   say("Building the land…");
   if (ready1) {
-    ({ way, wayAt, knots, cursor, past } = ready1.road);
+    ({ way, wayAt, knots, stones, past } = ready1.road);
+    void plotted.then(() => my === trip && works.expect(markOf(stones, 0))).catch(fail);
     own = ready1.rough;
     for (const gi of [1, 0] as const) grids.swap(gi, ready1.specs[gi]), (lies[gi] = own.bands[gi].some(Boolean) ? "sketched" : "whole");
   } else {
     const rest = [farToo && build(2, []), middleToo && build(1, [])],
-      road = await trace(p, 5000);
+      road = await trace(p);
     if (my !== trip) return false;
-    ({ way, wayAt, knots, cursor, past } = road);
-    await Promise.all([...rest, build(0, way)]);
+    ({ way, wayAt, knots, stones, past } = road);
+    astray = road.lane;
+    // (what is built in sight is made meanwhile)
+    void plotted.then(() => my === trip && works.expect(markOf(stones, 0))).catch(fail);
+    await Promise.all([...rest, build(0, lanesIn(spec(0, p.x, p.z)))]);
   }
   if (my !== trip) return false;
   mark("land");
@@ -1201,7 +1198,9 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     landed = true;
   }
   // what is built in sight is there when the picture is (or a floating rock came into the open sky as a grid of dots, for four seconds). No longer than it is worth waiting for: the rest comes softly
-  for (const until = performance.now() + 1500; performance.now() < until; ) {
+  await plotted;
+  if (my !== trip) return false;
+  for (const until = performance.now() + 5000; performance.now() < until; ) {
     works.step(walker(), origin);
     if (!works.awaits(walker())) break;
     await new Promise((f) => setTimeout(f, 15));
@@ -1322,11 +1321,15 @@ async function seek(at: number) {
   try {
     if (await hop(at, mine)) return;
     if (mine !== wishes) return;
-    const { spot: p } = (await ask({ type: "spot", coarse: coarse.pts, coarseAt: coarse.at, at })) as { spot: Spot };
+    // (on the road: whoever walks here from before comes by just this place)
+    const R = await roads,
+      on = metreOf(R, at),
+      { spot: p } = (await ask({ type: "spot", coarse: R.way, coarseAt: R.at, at: on, built: (await plotted).filter((q) => Math.abs(q.s - on) < 200).map((q) => [q.x, q.z, q.r]) })) as { spot: Spot };
     if (mine !== wishes) return;
+    Object.assign(p, { at, on });
     // (on the walk one looks along the way, and does not turn to it from the best view)
     if (walkOn) {
-      const [bx, bz] = pointAt(coarse.pts, coarse.at, at + 150);
+      const [bx, bz] = pointAt(R.way, R.at, on + 150);
       p.az = Math.atan2(bx - p.x, bz - p.z);
     }
     await go(p);
@@ -1429,7 +1432,7 @@ function about(): Here {
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns };
 }
 /** And the herds. */
-const walker = (): Walker => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half() });
+const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -1466,7 +1469,7 @@ function advance(dt: number) {
     while (completing && patient && performance.now() - t < Math.min(250, Math.max(3, 0.14 * pulse)) && (chores.length || arrived.length)) (chores.shift() ?? arrived.shift())!();
     if (sweeping >= 0 || !c) sweep();
   }
-  if (way.length > 1 && !finding && wayEnd() - along < 6000 && cursor < dayEnd() - 1) void find(along + 9000).catch(fail);
+  if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && roadTo < dayEnd() - 1) void find().catch(fail);
   // (nothing to do for a second, and we stand and look: the next place, then)
   // (and let go of if we set out before it is whole)
   if (walkOn && fore && !fore.done && queue.length) (fore = fore.whole ? fore : undefined), purge();
@@ -1595,6 +1598,7 @@ async function start() {
   const want = Q.get("place"),
     best = places.reduce((a, p, i) => (p.score > places[a].score ? i : a), 0);
   coarse = { pts: found.coarse, at: found.coarseAt };
+  survey(dayTo() + 6000);
   dayBar.set(stretches((s) => regionOf(biomeAt(...pointAt(coarse.pts, coarse.at, s))), dayTo()), dayTo());
   void listed?.().catch(fail);
   if (!Q.has("late")) foreseen = foresee().then(() => void mark("asked"), (e) => void console.warn("programs not asked for beforehand:", e));
@@ -1773,7 +1777,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
       // (a herd may find no room after all, among trees that only the page knows of: then the next place)
       for (let tries = 0; tries < 5; tries++) {
         say(`Looking for: ${w.label.toLowerCase()}…`);
-        const { shown: o } = (await ask({ type: "show", coarse: coarse.pts, coarseAt: coarse.at, total: Math.min(dayEnd(), dayLong), wanted: wants(w), after: last.get(w) ?? -1 })) as { shown?: Shown };
+        const { shown: o } = (await ask({ type: "show", road: await roads, total: Math.min(dayEnd(), dayLong), wanted: wants(w), after: last.get(w) ?? -1 })) as { shown?: Shown };
         if (my !== wishes) return;
         if (!o) break;
         last.set(w, o.s);
@@ -2263,6 +2267,9 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   },
   stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
   time: () => time,
+  road: () => road1,
+  /** How far along the road one is so many metres along the way. */
+  mark: (s = along) => markOf(stones, s),
   renderer,
   wood: () => wood,
   low: () => low,

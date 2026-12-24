@@ -46,7 +46,9 @@ const
   p = found.spots[Number(opt("place", found.spots.reduce((a, q, i) => (q.score > found.spots[a].score ? i : a), 0)))];
 console.log(`${seed}: ${found.spots.length} places, stood at ${(p.at / 1000).toFixed(1)} km; the world's data ${Object.entries(L).filter(([, v]) => ArrayBuffer.isView(v)).map(([k, v]) => `${k} ${(v.byteLength / 1e6).toFixed(1)}`).join(", ")} MB`);
 if (only !== "world") {
-  const way = ask({ type: "way", coarse: found.coarse, coarseAt: found.coarseAt, x: p.x, z: p.z, to: p.at + 5000 }).way,
+  const road = ask({ type: "road", coarse: found.coarse, coarseAt: found.coarseAt, total: found.spots.at(-1).at + 8000, places: found.spots }, "the day's road").road,
+    way = road.way,
+    plots = ask({ type: "plots", road, places: found.spots, seed: Number(seed) }, "what is built along it").plots,
     GRIDS = [{ cell: 2, n: 2048 }, { cell: 16, n: 2048 }, { cell: 96, n: 1024 }],
     S = L.n * L.cell, trees = [], lows = [];
   for (const gi of [2, 1, 0]) {

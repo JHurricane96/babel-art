@@ -3,12 +3,13 @@
 import { generateWorld } from "../../../engine/strata/world2d";
 import { TREE_KINDS, hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
-import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
+import { type Journey, planJourney, pointAt } from "../vista/journey";
 import { landFromWorld, setLand, shaped } from "../vista/land";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
+import { plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf, withTables } from "./regions";
 import { countries, show } from "./show";
@@ -80,15 +81,18 @@ function work(job: any) {
       coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)];
     post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
   } else if (job.type === "spot") {
-    post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at) });
+    post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built) });
   } else if (job.type === "show") {
-    post({ shown: show({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wanted, job.after) });
+    post({ shown: show(job.road, job.total, job.wanted, job.after) });
   } else if (job.type === "countries") {
     post(countries({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wants));
-  } else if (job.type === "way") {
-    // the walk on from a point, in full detail, as far as `to` metres along the day's way
-    const j = { coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey;
-    post({ way: refine(j, job.x, job.z, job.to, 0.45) ?? refine(j, job.x, job.z, job.to, 0.45, true) });
+  } else if (job.type === "road") {
+    // the day's way in full detail, and from its places to it; and what is built along it
+    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.places) });
+  } else if (job.type === "plots") {
+    post({ plots: plots(job.road, job.places, job.seed) });
+  } else if (job.type === "spur") {
+    post({ spur: spur(job.road, job.place) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
       b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, undefined, job.sketch),
