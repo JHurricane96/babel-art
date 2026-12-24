@@ -57,7 +57,7 @@
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card) (--profile: by function)
 //   jumps   how long a jump is waited for, and is anything missing after its first picture, or changes, wherever one turns? (--places=4,1,5 --look; on a real card for the times)
-//   legs    the same for several stretches in one go, each frame a thirtieth of a second on (--legs=27.7x6,31.8x30 --s=20): one version against another, on a real card
+//   legs    the same for several stretches in one go, each frame a thirtieth of a second on (--legs=27.7x6,31.8x30 --s=20): one version against another, on a real card; 20.72x1-sand: without the sand on the wind, 14.2x1-birds: without the birds; --call=lapwing: these feed near by where they are to be compared
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
@@ -1996,22 +1996,25 @@ try {
   }
   if (what.includes("legs")) {
     // (several stretches one after another, each as `time` walks: --legs=27.7x6,27.7x30: at so many km, at that pace, for --s seconds. For holding one version against another on a real card)
-    for (const [km, by] of opt("legs", "27.7x6,27.7x30").split(",").map((l) => l.split("x").map(Number))) {
-      const r = await page.evaluate(async ([km, pace, s]) => {
+    for (const [km, by, less] of opt("legs", "27.7x6,27.7x30").split(",").map((l) => l.match(/^([\d.]+)x([\d.]+)(?:-(\w+))?$/)).map((m) => [Number(m[1]), Number(m[2]), m[3]])) {
+      const r = await page.evaluate(async ([km, pace, s, less, lead, call]) => {
         const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), rest = () => new Promise((f) => setTimeout(f, 0)), all = [];
+        // (what is left out is still there, but on a layer no camera sees)
+        for (const [what, l] of [["sand", [P.parts.drift?.mesh]], ["birds", P.life.meshes ?? P.life.flocks.map((f) => f.mesh)]]) for (const m of l) m?.layers.set(what === less ? 31 : 0);
         P.walk(false);
         await P.stand(km * 1000);
         for (let k = 0; (P.completing?.() || P.busy()) && k < 20000; k++) P.step(0), await rest();
         P.walk(true, pace);
-        for (let i = 0; i < 90; i++) { P.step(1 / 30); P.draw(1 / 30); if (i % 10 === 9) done(), await rest(); }
+        if (call && P.life.lives && P.life.come) P.life.clear(P.about().now), P.life.come("feed", P.about(), call);
+        for (let i = 0; i < lead; i++) { P.step(1 / 30); P.draw(1 / 30); if (i % 10 === 9) done(), await rest(); }
         const until = performance.now() + s * 1000, a0 = P.where().along;
         // (each frame a thirtieth of a second on, however long it took: so both versions walk through the same)
         while (performance.now() < until) { const n = P.notes.length, t = performance.now(); P.step(1 / 30); const t1 = performance.now(); P.draw(1 / 30); const t2 = performance.now(); done(); const t3 = performance.now(); all.push([t3 - t, t1 - t, t2 - t1, t3 - t2, P.notes.slice(n).map((x) => x.what).join("+"), P.renderer.info.render.triangles]); await rest(); }
         P.walk(false);
-        return { all, m: P.where().along - a0, where: document.getElementById("place").textContent };
-      }, [km, by, Number(opt("s", 20))]);
+        return { all, m: P.where().along - a0, where: document.getElementById("place").textContent, birds: (P.life.meshes ?? []).filter((m) => m.visible).length };
+      }, [km, by, Number(opt("s", 20)), less, Number(opt("lead", 90)), opt("legs", "").includes(`${km}x${by}-birds`) && opt("call", "")]);
       const T = r.all.map((f) => f[0]).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1), tri = r.all.map((f) => f[5]).sort((a, b) => a - b);
-      console.log(`${r.where}, ${by}x: ${T.length} frames, ${Math.round(r.m)} m: half ${q(0.5)}, 95 in 100 ${q(0.95)}, 99 ${q(0.99)}, longest ${q(1)}; over 33.4: ${T.filter((t) => t > 33.4).length}; triangles half ${(tri[tri.length >> 1] / 1e6).toFixed(1)} M, most ${(tri.at(-1) / 1e6).toFixed(1)}; the longest (step, draw, card): ${[...r.all].sort((a, b) => b[0] - a[0]).slice(0, 5).map((f) => `${f[0].toFixed(0)}: ${f.slice(1, 4).map((v) => v.toFixed(0)).join(" ")}${f[4] ? ` (${f[4].slice(0, 60)})` : ""}`).join("; ")}`);
+      console.log(`${r.where}, ${by}x${less ? ` without the ${less}` : ""}${r.birds ? ` (${r.birds} flocks about)` : ""}: ${T.length} frames, ${Math.round(r.m)} m: half ${q(0.5)}, 95 in 100 ${q(0.95)}, 99 ${q(0.99)}, longest ${q(1)}; over 33.4: ${T.filter((t) => t > 33.4).length}; triangles half ${(tri[tri.length >> 1] / 1e6).toFixed(1)} M, most ${(tri.at(-1) / 1e6).toFixed(1)}; the longest (step, draw, card): ${[...r.all].sort((a, b) => b[0] - a[0]).slice(0, 5).map((f) => `${f[0].toFixed(0)}: ${f.slice(1, 4).map((v) => v.toFixed(0)).join(" ")}${f[4] ? ` (${f[4].slice(0, 60)})` : ""}`).join("; ")}`);
     }
     console.log(since());
   }
