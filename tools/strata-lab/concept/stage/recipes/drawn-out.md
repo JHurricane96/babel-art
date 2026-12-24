@@ -4,7 +4,7 @@ The owner, 2026-12-24, after the birds' take-off (`scenes/flush.ts`): "closer bu
 deformation/smearing, depending on the action itself. We also shouldn't overdo it." The work was then handed to the sprite artist's session. Earlier words that still hold: the trail goes "somewhat proportional to animal speed"; "the animations must flow perfectly"; things must have weight; feeding must not be
 "a perfectly smooth motion like a toy".
 
-**The rule: it goes by how sudden the act is, not by the kind of animal.** What moves fast against the size of its own body is drawn out; what is still is whole. (The figures are a starting point, not yet seen by the owner.)
+**The rule: it goes by how sudden the act is, not by the kind of animal.** What moves fast against the size of its own body is drawn out; what is still is whole. (The figures are a starting point; the owner has not said yes to them.)
 
 | Act | How long the stroke is | Where | How it ends |
 | --- | --- | --- | --- |
@@ -27,7 +27,6 @@ deformation/smearing, depending on the action itself. We also shouldn't overdo i
 - *Few at a time.* If more than a third of what moves in view is in long strokes, they mean nothing. Far off, none (under some 20 pixels it is only noise).
 - *Never when it is slow:* no smear on grazing herds, on people who walk.
 
-**Where it is.** Everything that is drawn by `flowing(..., { pulls: true })` can have it: `wetK` says how far each point is pulled (the bristles, the paint left behind), `late` where it was how long ago. Herds: `PULLED` in `flow.ts`, set by `slow` and `wet` (m/s) in `painted/beasts.ts`; it knows speed only, not
-sudden acts. Birds in the air: the last line of `pose` in `painted/life.ts`. Ground birds: `painted/groundbirds.ts`, `DRAWN` (1 was too much; 0.5 now, seen only in stills), `strokes` and `stroke` for the leap, `pulledBy` for the rest; on the ground there is nothing yet, which is why their pecks and turns look jerky beside the leap.
+**Where it is.** Everything that is drawn by `flowing(..., { pulls: true })` can have it: `wetK` says how far each point is pulled (the bristles, the paint left behind), `late` where it was how long ago. Herds: `PULLED` in `flow.ts`, set in `painted/beasts.ts` by `slow` and `wet` (how fast it goes, m/s) and by `acts` (how quickly a part of it moves by itself, in heights of its own middle a second: a grazing head 0.1 to 0.3, a hen's peck 1.1, a hoe 1.6, a head thrown up 2 to 3.5). By `acts` a neck, an arm, a handle bends into its arc, up to a twentieth of a second late; a head goes as one; horns and handles (rods without a swing, `beast-kit.ts`) bend and stay thin. Birds in the air: the last line of `pose` in `painted/life.ts`. Ground birds: `painted/groundbirds.ts`, `DRAWN` (1 and 0.5 were too much; 0.3 now), `strokes` and `stroke` for the leap, `pulledBy` for the rest, `after1` on the ground.
 
-**To look at it:** `node at.mjs scenes/flush.ts OUT 11.2,11.6 --view=walk-bare --smear=1 --before=6` (seconds, no grass or trees); film: `../../../../render-machine/github/film.sh OUT.mp4 --secs=24 flush:walk`. Judge it in motion: a still shows the stroke, never the jerk.
+**To look at it:** frames one after another, `node frames.mjs scenes/acts.ts DIR 0.7 --n=30` (about 0.4 s a frame at 960 x 540; `--view=wild`, `--view=others`; `--deform=0 --smear=0` to compare), laid side by side; single moments, `node at.mjs scenes/flush.ts OUT 11.2,11.6 --view=walk-bare --smear=1 --before=6` (seconds, no grass or trees); film: `../../../../render-machine/github/film.sh OUT.mp4 --secs=24 flush:walk`. Judge it in motion: a still shows the stroke, never the jerk.
