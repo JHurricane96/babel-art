@@ -46,15 +46,17 @@ export class Drift {
         depthWrite: false,
         side: THREE.DoubleSide,
         uniforms: { ...AIR, ...LAND, ...GUSTS, ...this.u, low: SKY.low, top: SKY.top, sc: SKY.sc, sd: SKY.sd },
-        vertexShader: `${READ} ${GUST} ${NEARBY} attribute vec4 who; uniform vec2 went[3]; uniform float much; varying vec4 q; varying vec3 at; varying float how, id, part;
+        vertexShader: `${READ} ${GUST} ${NEARBY} attribute vec4 who; uniform vec2 went[3]; uniform float much; varying vec4 q; varying vec3 at; varying float how, id, part, air;
           float ground(vec2 p) { return landH(vec2(p.x, -p.y)); }
           /** Is there sand in dunes? */
-          float dune(vec2 s) { vec2 p = vec2(s.x, -s.y); bool a = within(g0, p), b = within(g1, p); vec4 g = a ? g0 : b ? g1 : g2; ivec2 o = clamp(ivec2(floor((p - g.xy) / g.z + 0.5)), ivec2(0), ivec2(int(g.w) - 1)); int k = int((a ? texelFetch(k0, o, 0) : b ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).g * 255.0 + 0.5); return k == 255 ? 0.0 : biome(k, 9).z; }
+          float dune1(vec2 s) { vec2 p = vec2(s.x, -s.y); bool a = within(g0, p), b = within(g1, p); vec4 g = a ? g0 : b ? g1 : g2; ivec2 o = clamp(ivec2(floor((p - g.xy) / g.z + 0.5)), ivec2(0), ivec2(int(g.w) - 1)); int k = int((a ? texelFetch(k0, o, 0) : b ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).g * 255.0 + 0.5); return k == 255 ? 0.0 : biome(k, 9).z; }
+          /** (And all round: the edge of a country is drawn ragged, metres from where it is in the grid, and none is to cross the green of an oasis.) */
+          float dune(vec2 s) { float d = 0.0; for (int k = 0; k < 4; k++) { float a = 0.6 + 1.5708 * float(k); d += dune1(s + 7.0 * vec2(cos(a), sin(a))); } return smoothstep(0.7, 1.0, 0.25 * d); }
           void main() {
             int r = int(who.w + 0.5); float B = float[3](${list((r) => r.box)})[r], L = float[3](${list((r) => r.long)})[r] * (0.6 + 0.8 * who.y), H = float[3](${list((r) => r.high)})[r] * (0.6 + 0.8 * fract(who.y * 7.7)), s = float[3](1.0, 3.4, 11.0)[r], n0 = float[3](${list((r) => r.from[0])})[r], n1 = float[3](${list((r) => r.from[1])})[r], t = windT, u = position.x, v = position.y;
             vec2 cam = cameraPosition.xz + mod(here, B), side = vec2(-blow.y, blow.x), h = cameraPosition.xz + mod(who.xz * B + went[r] - cam, B) - 0.5 * B, p = h - blow * u * L, w = p + here;
-            // the bends lie in the land and shift slowly; what goes along them snakes
-            float al = dot(w, blow) / s, ac = dot(w, side) / s; p += side * s * (9.0 * (vn3(vec3((al - 0.6 * t) / 17.0, ac / 34.0, 61.0 + 0.03 * t)) - 0.5) + 3.6 * (vn3(vec3((al - 1.4 * t) / 6.0, ac / 15.0, 67.0 + 0.1 * t)) - 0.5));
+            // the bends lie in the land and shift slowly; what goes along them snakes (less where one looks along the wind: foreshortened, they were hooks and letters)
+            float al = dot(w, blow) / s, ac = dot(w, side) / s; p += side * s * mix(0.08, 1.0, smoothstep(0.2, 0.85, abs(dot(normalize(p - cameraPosition.xz + 1e-3), side)))) * (9.0 * (vn3(vec3((al - 0.6 * t) / 17.0, ac / 34.0, 61.0 + 0.03 * t)) - 0.5) + 3.6 * (vn3(vec3((al - 1.4 * t) / 6.0, ac / 15.0, 67.0 + 0.1 * t)) - 0.5));
             // over a crest it goes straight on, and comes down slowly
             float g = ground(p), y = g; for (int k = 1; k < 5; k++) { float b = s * 2.6 * float(k * k); y = max(y, ground(p - blow * b) - 0.1 * b - 0.0016 * b * b / s); }
             float fly = y - g, loose = smoothstep(0.3 * H, 3.0 * H, fly), rise = (y - ground(p - blow * 3.0 * s)) / (3.0 * s);
@@ -62,15 +64,16 @@ export class Drift {
             float wide = H * (0.35 + 0.65 * smoothstep(0.0, 0.3, u)) * (1.0 + 2.2 * loose * smoothstep(0.15, 0.6, end)) * mix(3.4, 1.0, a.y);
             at = c + a * wide * (v - 0.5) + vec3(0.0, 0.5 * wide * a.y + 0.04 * s, 0.0);
             float far = length(e.xz), band = smoothstep(0.28, 0.52, vn3(vec3((al - 2.0 * t) / 60.0, ac / 17.0, 71.0 + 0.02 * t))), G = gustsAt(p).x / max(gust, 0.05);
-            how = much * dune(p) * (0.04 + 0.96 * band) * (0.5 + 0.5 * smoothstep(0.2, 0.8, G)) * smoothstep(0.5 * B, 0.36 * B, length((h - cameraPosition.xz))) * smoothstep(n0, n1, far) * smoothstep(0.08, 0.42, end) * (1.0 + 0.8 * loose);
-            q = vec4(u * L / s, v, a.y, wide / s); part = u; id = who.x * 40.0 + who.z * 17.0; gl_Position = how < 0.004 ? vec4(0.0, 0.0, 9.0, 1.0) : projectionMatrix * viewMatrix * vec4(at, 1.0); }`,
-        fragmentShader: `uniform float windT; uniform vec3 low, top, sc, sd; uniform highp sampler3D rough; varying vec4 q; varying vec3 at; varying float how, id, part;
+            how = much * dune(p) * (0.04 + 0.96 * band) * (0.5 + 0.5 * smoothstep(0.2, 0.8, G)) * smoothstep(0.5 * B, 0.36 * B, length((h - cameraPosition.xz))) * smoothstep(n0, n1, far) * mix(smoothstep(0.04, 0.26, end), smoothstep(0.3, 0.6, end), smoothstep(45.0, 12.0, far)) * (1.0 + 0.8 * loose); // (near by, none that comes at us: its bends would be hooks)
+            q = vec4(u * L / s, v, a.y, wide / s); part = u; air = loose; id = who.x * 40.0 + who.z * 17.0; gl_Position = how < 0.004 ? vec4(0.0, 0.0, 9.0, 1.0) : projectionMatrix * viewMatrix * vec4(at, 1.0); }`,
+        fragmentShader: `uniform float windT; uniform vec3 low, top, sc, sd; uniform highp sampler3D rough; varying vec4 q; varying vec3 at; varying float how, id, part, air;
           float vn3(vec3 p){ vec3 i = floor(p), f = p - i; return texture(rough, (i + f*f*(3.0-2.0*f) + 0.5) / 64.0).r; }
           void main() { // threads that run along it, faster than itself; it is thickest low down, and its upper hem is in wisps
             float v = q.y, x = q.x + 2.5 * windT, w = v * q.w, th = 0.42 * vn3(vec3(x / 5.0, w / 0.55, id)) + 0.36 * vn3(vec3(x / 2.4, w / 0.22, id + 9.0)) + 0.22 * vn3(vec3(x / 1.3, w / 0.1, id + 19.0)),
               body = mix(smoothstep(0.0, 0.35, v) * smoothstep(1.0, 0.65, v), smoothstep(0.0, 0.1, v) * pow(1.0 - v, 0.7) * 1.15, q.z), ends = smoothstep(0.0, 0.22, part) * smoothstep(1.0, 0.35, part);
+            // (behind a crest it is in the air, and more of a veil than of threads)
             // (its ends and hems do not fade as a whole: fewer and fewer of its threads go on)
-            float less = 0.3 + 0.34 * (1.0 - body * ends), k = min(0.85, how * (0.35 + 0.65 * body * ends) * smoothstep(0.0, 0.12, body * ends) * smoothstep(less, less + 0.26, th)); if (k < 0.006) discard;
+            float less = 0.3 + 0.34 * (1.0 - body * ends), k = min(0.85, how * (0.35 + 0.65 * body * ends) * smoothstep(0.0, 0.12, body * ends) * smoothstep(less, less + mix(0.26, 0.5, air), mix(th, 0.5 + 0.8 * (vn3(vec3(x / 7.0, w / 1.6, id + 29.0)) - 0.5) + 0.35 * (th - 0.5), air))); if (k < 0.006) discard;
             // (before the sky it is darker than what is behind it, unless the sun shines through it)
             vec3 dir = normalize(at - cameraPosition); float into = pow(max(0.0, dot(dir, sd)), 5.0), sky = smoothstep(-0.03, 0.01, dir.y);
             vec3 lit = (mix(low, top, 0.4) * 0.6 + sc * (0.32 + 0.3 * into)) * mix(vec3(0.98, 0.74, 0.46), vec3(1.0, 0.88, 0.66), smoothstep(0.05, 0.6, v)) * mix(vec3(1.0), vec3(0.82, 0.56, 0.36), sky * (1.0 - into)); gl_FragColor = vec4(lit, k); }`,
