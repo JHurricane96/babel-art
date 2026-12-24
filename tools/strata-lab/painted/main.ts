@@ -141,7 +141,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (t) => renderer.initTexture(t),
   ),
   works: Works = new Works(
-    (way, seed, kind, nth) => ask({ type: "site", way, seed, kind, nth }).then((d) => d.site),
+    (way, seed, kind, nth, lane) => ask({ type: "site", way, seed, kind, nth, lane }).then((d) => d.site),
     (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
     () => $("loading").hidden,
     (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },

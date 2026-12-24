@@ -4,6 +4,7 @@ import { EYE, flowing } from "../concept/stage/flow";
 import { AIR } from "../concept/stage/wind";
 import { hash2 } from "../vista/common";
 import { GRAIN, SHADE1, thinning } from "./plants";
+import { cut } from "./glide";
 import type { Built, Site } from "./sites";
 import { SKY, lit } from "./air";
 
@@ -112,7 +113,7 @@ export class Works {
   /** Where the origin is, as last told. */
   private now?: { x: number; z: number };
   /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
-  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, /** Whether there is a picture to be seen. */ private seen: () => boolean, private clearing: (at: [number, number, number][]) => void) {
+  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number, lane?: [number, number][]) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, /** Whether there is a picture to be seen. */ private seen: () => boolean, private clearing: (at: [number, number, number][]) => void) {
     this.group.add(this.smoke.mesh);
   }
   private dummy?: THREE.Mesh;
@@ -145,10 +146,10 @@ export class Works {
     for (const m of [w.near, w.far, ...w.turns]) this.group.remove(m), m.geometry.dispose(), (m.material as THREE.Material).dispose(), m.customDepthMaterial!.dispose(), (m.userData.moves as THREE.Material | undefined)?.dispose();
   }
   /** Have one made and stand it there. */
-  async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string) {
+  async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string, lane?: [number, number][]) {
     const my = this.trip;
     this.making++;
-    const site = await this.make(way, seed, kind, this.nth).finally(() => void this.making--);
+    const site = await this.make(way, seed, kind, this.nth, lane).finally(() => void this.making--);
     if (site?.kind === "great") this.nth++;
     if (!site || my !== this.trip) return undefined;
     // (where nothing is shown yet, it is simply there)
@@ -214,6 +215,18 @@ export class Works {
     for (const w of this.all) w.u.siteAt.value.set(w.site.x - o.x, w.site.y, o.z - w.site.z);
     this.smoke.from(this.all.flatMap((w) => w.site.smoke.map(([x, y, z]) => new THREE.Vector3(x, y, z).add(w.u.siteAt.value))));
   }
+  /** All of the walk that comes near a place of it, as far as it is known, and the line the eye takes there. */
+  private lane(w: { long: number; at: (s: number) => [number, number] }, s: number): [number, number][] {
+    const [x, z] = w.at(s),
+      out: [number, number][] = [];
+    let run: [number, number][] = [];
+    for (let a = 0; a <= w.long; a += 6) {
+      const p = w.at(a);
+      if (Math.hypot(p[0] - x, p[1] - z) < 420) run.push(p);
+      if (run.length && (Math.hypot(p[0] - x, p[1] - z) >= 420 || a + 6 > w.long)) out.push(...run, ...cut(run)), (run = []);
+    }
+    return out;
+  }
   step(w: { now: number; x: number; z: number; along: number; long: number; at: (s: number) => [number, number] }, origin: { x: number; z: number }) {
     if (!this.on) return;
     if (!this.next) (this.next = w.along + 160 + 200 * hash2(Math.floor(w.x), 1, 827)), (this.nth = Math.floor(5 * hash2(Math.floor(w.x), 3, 827)));
@@ -222,7 +235,7 @@ export class Works {
         my = this.trip,
         seed = 1 + (Math.floor(Math.abs(w.at(s)[0] * 3.1 + w.at(s)[1] * 1.7)) % 60000);
       this.busy = true;
-      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, true, origin).then((got) => {
+      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, true, origin, undefined, this.lane(w, s)).then((got) => {
         if (my !== this.trip) return;
         this.busy = false;
         // (no room there: a little further on)
