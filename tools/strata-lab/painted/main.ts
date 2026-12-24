@@ -1150,6 +1150,8 @@ function advance(dt: number) {
   }
   if (way.length > 1 && !finding && wayEnd() - along < 6000 && cursor < dayEnd() - 1) void find(along + 9000).catch(fail);
   // (nothing to do for a second, and we stand and look: the next place, then)
+  // (and let go of if we set out before it is whole)
+  if (walkOn && fore && !fore.whole) (fore = undefined), purge();
   idle1 = quick && patient && !walkOn && !leaving && !completing && !fore && !laying[0] && !laying[1] && !finding && !queue.length && !busy.size && !chores.length && !arrived.length ? idle1 + dt : 0;
   if (idle1 > 1 && places.length > 1) (idle1 = 0), void prepare(places[(here + 1) % places.length]).catch(fail);
   // (shapes for what we come near to, well before we do)
@@ -1526,6 +1528,7 @@ async function test() {
   if (testing || !dev || !style) return;
   while (completing) ($("speed").textContent = "Testing… as soon as all the land is laid"), await new Promise((f) => setTimeout(f, 200));
   if (testing) return;
+  if (fore && !fore.whole) (fore = undefined), purge();
   testing = true;
   const out: Record<string, unknown> = {},
     gl = renderer.getContext(),
