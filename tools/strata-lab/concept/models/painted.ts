@@ -590,16 +590,25 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
   const full = detail === 1 && plan.masses.length > 40,
     room = full ? Math.max(3, Math.floor((Math.max(240, budget - (plan.masses.length * 8) / 0.84) - boles.length * 60) / 12)) : 0,
     limbs = full ? plan.wood.filter((w) => w.level === 1).sort((a, b) => b.l.r[0] - a.l.r[0]).slice(0, room) : [];
+  /** Far off, where the twigs that carry the leaves are left out, a limb goes up into the leaves itself, or it would end in the air below them. */
+  const intoLeaves = (l: Limb): Limb => {
+    const e = l.p[l.p.length - 1],
+      over = plan.masses.filter((m) => m.c[1] > e[1]).sort((a, b) => len(sub(a.c, e)) - len(sub(b.c, e)))[0];
+    if (!over || len(sub(over.c, e)) > 0.35 * h) return l;
+    return { ...l, p: [...l.p.slice(0, -1), mix(e, over.c, 0.9)] };
+  };
   for (const w of full ? [...boles, ...limbs] : detail ? plan.wood : [...boles, ...few]) {
     const [sides, segs] = detail === 2 ? (NEAR[w.level] ?? [0, 0]) : detail === 1 ? (full && w.level ? [3, 2] : (MID[w.level] ?? [0, 0])) : [w.level ? 3 : (st.sides ?? 3), w.level || small ? 1 : plan.fronds.length ? (boles.length > 1 ? 2 : 4) : boles.length > 1 ? 1 : 2];
     if (!sides) continue;
-    const l = resample(w.l, segs, w.level ? 1 : detail ? 1.4 : plan.fronds.length ? 1.3 : 2.2),
+    const l = resample(w.level === 1 && !detail ? intoLeaves(w.l) : w.l, segs, w.level ? 1 : detail ? 1.4 : plan.fronds.length ? 1.3 : 2.2),
       // (far off a thin trunk is stouter than it is: under a pixel wide it would go, and leave the crown afloat)
       least = small ? 0 : Math.min(w.level ? 0.23 : 0.41, 0.045 * h),
       swell = st.stout ?? (plan.fronds.length ? 1.2 : 1.8),
       // (and the limbs that hold a flat crown up, thinner still, keep their thickness to the end)
       own = (r: number) => (w.level && !st.stout ? Math.max(r, 0.8 * l.r[0]) : r) * swell,
-      thin = detail < 2 ? { ...l, r: l.r.map((r) => (detail ? r * 1.06 : 1.15 * Math.max(r, Math.min(own(r), least)))) } : l,
+      // (in the middle distance too: against a bright sky a branch under a hand wide is gone, and the crown hangs in the air)
+      hand = st.arms && w.level && !small ? Math.min(w.level > 1 ? 0.07 : 0.15, (w.level > 1 ? 0.007 : 0.0135) * h) : 0,
+      thin = detail < 2 ? { ...l, r: l.r.map((r) => (detail ? Math.max(r * 1.06, hand) : 1.15 * Math.max(r, Math.min(own(r), least)))) } : l,
       rel = st.relief ?? 0;
     tube(wood, thin, sides, (_, k, p) => st.bark(p, clamp(p[1] / h), k, h1(k * 3.1 + Math.floor(p[1] * 2.7) * 7.7 + w.level)), {
       lobes: w.level === 0 ? (i) => (i < 3 ? [0.3, 0.16, 0.06][i] : 0) : undefined,

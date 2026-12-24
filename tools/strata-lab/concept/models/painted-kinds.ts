@@ -257,7 +257,7 @@ function acacia(g: Grow, habit: number): Style {
       rho = S * g.r(0.42, 0.6),
       e = add(shift, add(mul(azel(az, 0), rho), [0, h * g.r(0.74, 0.82), 0]));
     const bole = boles.reduce((b, l) => (len(sub(at(l, 1).p, e)) < len(sub(at(b, 1).p, e)) ? l : b));
-    arms.push(g.limb(bole, i < boles.length ? 0.99 : g.r(0.8, 0.95), e, { r: r0 * (i < boles.length ? 0.66 : 0.5), end: r0 * 0.13, along: 0.9, up: -0.1, crook: 0.045 }));
+    arms.push(g.limb(bole, i < boles.length ? 0.99 : g.r(0.8, 0.95), e, { r: r0 * (i < boles.length ? 0.68 : 0.56), end: r0 * 0.27, along: 0.9, up: -0.1, crook: 0.045 }));
   }
   const plates: [number, number][] = [[0, 0]];
   const six = Math.round(5 + H.spread * 3);
