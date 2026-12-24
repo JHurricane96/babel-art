@@ -87,7 +87,7 @@ function work(job: any) {
     post({ way: refine(j, job.x, job.z, job.to, 0.45) ?? refine(j, job.x, job.z, job.to, 0.45, true) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
-      b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE),
+      b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, job.sketch),
       few: number[] = [],
       T = b.trees;
     if (T)

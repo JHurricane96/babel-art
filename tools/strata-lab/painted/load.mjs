@@ -1,6 +1,6 @@
 // How long does it take to make the day's world and land, and what in it? The worker's own jobs, asked for as the page asks for them (main.ts, `start` and `go`), one after another in
 // Node: no browser, so it is quick, can be profiled (node --cpu-prof load.mjs), and tells what the processor does and nothing of the graphics chip.
-//   node load.mjs --page [--budget] [--worlds=DIR: as worlds.mjs made them] [--lite] [--again: opened a second time, too] [--w=640 --h=360] [--as=json]
+//   node load.mjs --page [--budget] [--worlds=DIR: as worlds.mjs made them] [--lite] [--again: opened a second time, too] [--seek=3,5: and then on to those places] [--w=640 --h=360] [--as=json]
 // serves the page as a visitor gets it, opens it in Chromium and says when each part of getting ready was done, and what the workers worked at; with --budget it fails if a part took longer than it may in our container (4 cores, no graphics chip).
 //   node load.mjs [--seed=YYYYMMDD] [--place=N] [--only=world] [--world=PATH: keep the world there, and take it from there]
 import { build } from "esbuild";
@@ -102,6 +102,10 @@ async function page() {
       if (o.programs) console.log(`  drawing programs: ${o.programs[0]} asked for before the first frame, ${o.programs[1]} in all`);
       if (process.argv.includes("--late")) for (const q of o.late) console.log(`    late: … ${q}`);
       console.log(`  ${o.workers} workers: ${Object.entries(o.jobs).map(([k, [n, ms]]) => `${k} ${n}, ${(ms / 1000).toFixed(1)} s`).join("; ")}`);
+      for (const k of opt("seek", "").split(",").filter(Boolean).map(Number)) {
+        const g = await p.evaluate(async (k) => { const j = JSON.parse(JSON.stringify(painted.jobs)); await painted.go(k); const w = {}; for (const [q, o] of Object.entries(painted.jobs)) if (o.n > (j[q]?.n ?? 0)) w[q] = [o.n - (j[q]?.n ?? 0), o.work - (j[q]?.work ?? 0)]; return { ...painted.goings().at(-1), what: document.getElementById("place").textContent, w }; }, k);
+        console.log(`on to ${g.what}: land ${(g.land / 1000).toFixed(1)} s, shapes ${((g.shapes - g.land) / 1000).toFixed(1)} (of it ${(g.card / 1000).toFixed(1)} putting them on the card), light ${((g.lit - g.shapes) / 1000).toFixed(1)}, first picture ${((g.shown - g.lit) / 1000).toFixed(1)}: ${(g.shown / 1000).toFixed(1)} s in all; ${Object.entries(g.w).map(([q, [n, ms]]) => `${q} ${n}, ${(ms / 1000).toFixed(1)} s`).join("; ")}`);
+      }
       if (time === "first" && process.argv.includes("--again")) await p.waitForTimeout(6000);
     }
     if (process.argv.includes("--budget")) console.log(bad ? `BAD  ${bad} parts too long` : "ok   every part within its time");

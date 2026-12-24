@@ -124,6 +124,11 @@ then another, and the page, which believes no file of other code, makes its worl
 bit either way: one made in the browser goes through the same rounding (`pack.ts`: heights to 1.6 cm). If raw bytes cannot be served beside the page, `--as=json`. The checks of `walk.mjs` keep the day's world in the system's temporary
 folder. **Test speed** saves when each part of getting ready was done (`loading`): the world, the places, the land, the shapes, and `ready`, which has the drawing programs in it.
 
+**Coming to a place** (`go` in `main.ts`; the owner: "Annoying when seeking") waits only for what is in view. The land that is neither in view nor near is sketched (`unseen`; `buildBand`: every fourth point, no trees), and laid in full behind the
+picture, as land is laid on the way (`complete`): nothing shows when that takes its place (`walk.mjs first`: 0.02 of 255 at most). Of the shapes of trees and bushes only those are waited for that stand in view, each in the version its distance asks for
+(`Wood.wanted`): 128 of 600. The others are made after, the nearest to being needed first, and always well before one comes to where they are (`walk.mjs lacks`: none late at 6x and 30x). Whoever goes on to another place before that is done leaves the rest undone.
+`node load.mjs --page --worlds=OUT --seek=3,6,1` times it, with what the graphics chip has to do for it.
+
 The drawing programs, some fifty, are made by the graphics driver, on its own time once it is asked for them. They are asked for as soon as the world is there (`foresee` in `main.ts`: a frame is gone through without drawing it), and made while the workers
 make the land, not after. `node load.mjs --page --late` names those that were not foreseen: a new thing with a program of its own belongs in there.
 

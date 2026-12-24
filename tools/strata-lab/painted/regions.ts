@@ -327,19 +327,35 @@ const S = { level: -1e9, lava: false, glass: false, hot: false };
 type Shape = (x: number, z: number, base: number) => number;
 /** Whether a place lies so many cells of the world (200 m) inside the region whose shape is asked for: what stands up does so well inside its own country, or half of it would stand in the next, in its colours. */
 let within: (x: number, z: number, cells: number) => boolean = () => true;
+/** The country whose shape is being asked for (as `settle` numbers them), whose middles `within` lets by. */
+let mine = 0;
 /** The nearest middles on a grid of `C` metres, `inside` their region by so many cells: calls `f` with where from the middle the place is, how far, and dice for it. */
 function round(x: number, z: number, C: number, salt: number, chance: number, inside: number, f: (dx: number, dz: number, d: number, dice: (k: number) => number) => void) {
   const c0 = Math.floor(x / C),
-    r0 = Math.floor(z / C);
-  for (let r = r0 - 1; r <= r0 + 1; r++)
-    for (let c = c0 - 1; c <= c0 + 1; c++) {
-      if (hash2(c, r, salt) >= chance) continue;
-      const dx = x - (c + 0.2 + 0.6 * hash2(c, r, salt + 1)) * C,
-        dz = z - (r + 0.2 + 0.6 * hash2(c, r, salt + 2)) * C;
-      if (!within(x - dx, z - dz, inside)) continue;
-      f(dx, dz, Math.hypot(dx, dz), (k) => hash2(c, r, salt + 3 + k));
-    }
+    r0 = Math.floor(z / C),
+    slot = salt & (LAST - 1);
+  let l = last[slot];
+  // (whoever asks next asks as a rule from beside, and has the same nine to choose from)
+  if (!l || l.c0 !== c0 || l.r0 !== r0 || l.salt !== salt || l.C !== C || l.chance !== chance || l.inside !== inside || l.mine !== mine || l.land !== within) {
+    l = last[slot] = { c0, r0, salt, C, chance, inside, mine, land: within, middles: [] };
+    for (let r = r0 - 1; r <= r0 + 1; r++)
+      for (let c = c0 - 1; c <= c0 + 1; c++) {
+        if (hash2(c, r, salt) >= chance) continue;
+        const mx = (c + 0.2 + 0.6 * hash2(c, r, salt + 1)) * C,
+          mz = (r + 0.2 + 0.6 * hash2(c, r, salt + 2)) * C;
+        if (within(mx, mz, inside)) l.middles.push({ x: mx, z: mz, dice: (k) => hash2(c, r, salt + 3 + k) });
+      }
+  }
+  for (const m of l.middles) {
+    const dx = x - m.x,
+      dz = z - m.z;
+    f(dx, dz, Math.hypot(dx, dz), m.dice);
+  }
 }
+/** What `round` found last, for each of its kinds. */
+interface Nine { c0: number; r0: number; salt: number; C: number; chance: number; inside: number; mine: number; land: unknown; middles: { x: number; z: number; dice: (k: number) => number }[] }
+const LAST = 256,
+  last: (Nine | undefined)[] = Array(LAST).fill(undefined);
 /** A peak with ridges running down from it: `arms` of them, that bend as they go out; `steep` their sides'. */
 function horn(dx: number, dz: number, d: number, H: number, R: number, arms: number, turn: number, steep: number, bend: number) {
   if (d > R) return 0;
@@ -667,7 +683,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       depth[y * n + x] = Math.max(0, k - 1);
     }
   const cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / L.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / L.cell)));
-  let mine = 0;
+  mine = 0;
   // (asked for the same few middles again and again: remembered. The border wanders, so it is looked for where the biomes look for it)
   const known = new Map<number, number>();
   within = (x, z, cells) => {
@@ -687,6 +703,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     lava: false,
     glass: false,
     hot: false,
+    whole: (x, z) => depth[cell(x, z)] >= 5,
     at(x, z, base, h, still) {
       out.level = -1e9;
       out.lava = out.glass = out.hot = false;
