@@ -1,7 +1,7 @@
 {
- "at": "2026-12-24T17:19:30.944Z",
- "parts": 3,
- "frames": 3,
+ "at": "2026-12-24T17:38:17.272Z",
+ "parts": 1,
+ "frames": 1,
  "fps": 1,
  "limit": 1100,
  "commit": "",
@@ -10,6 +10,6 @@
   "part",
   "--n={from}",
   "--file={out}",
-  "--list=WyJ3YWxrLm1qcyBvbndhcmQgLS1hdD0xNC4yIC0tZmFyPTI0IC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQiLCJ3YWxrLm1qcyBvbndhcmQgLS1hdD0xNC4yIC0tZmFyPTI0IC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQiLCJ3YWxrLm1qcyBvbndhcmQgLS1hdD0xNC4yIC0tZmFyPTI0IC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQiXQ=="
+  "--list=WyJ3YWxrLm1qcyBvbndhcmQgLS1hdD0xNC4yIC0tZmFyPTI0IC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQiXQ=="
  ]
 }
