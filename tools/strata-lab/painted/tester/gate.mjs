@@ -14,7 +14,7 @@ const rng = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>
 export function stretch(draw, n, all, days) {
   const r = rng(draw * 7919 + n * 104729), pick = (a) => a[Math.floor(r() * a.length)]; for (let i = 0; i < 5; i++) r();
   const at = +(0.4 + ((n + r()) / all) * 36.5).toFixed(3), [pace, secs] = pick([[1, 4], [6, 4], [6, 4], [30, 3], [30, 3]]), up = pick([1.7, 1.7, 1.7, 4.6, 30, 60]), pitch = up >= 30 ? pick([-0.35, -0.6]) : undefined, turn = r() < 0.25 ? pick([-1, 1]) * 0.006 : 0;
-  return { day: pick(days), o: { at, pace, secs, up, pitch, turn, further: pick([1, 1.6, 2.4]), stand: pick([0.5, 1, 2.5]), aside: r() < 0.5 ? +((r() - 0.5) * 3).toFixed(2) : 0 } };
+  return { day: pick(days), o: { at, pace, secs, up, pitch, turn, further: pick([1, 1.6, 2.4]), stand: pick([0.5, 1, 2.5]), aside: r() < 0.5 ? +((r() - 0.5) * 3).toFixed(2) : 0, build: r() < 0.25 ? [{ kind: "skystone", on: Math.round(60 + 260 * r()), seed: 1 + Math.floor(5e4 * r()) }] : [] } };
 }
 if (what === "run") {
   const draw = Number(opt("draw")), part = Math.round(Number(opt("part", 0))), parts = Number(opt("parts", 1)), each = Number(opt("each", 2)), root = resolve(opt("root", join(HERE, "../../../.."))), days = opt("days", "20261224").split(","), out = mkdtempSync(join(tmpdir(), "gate-")), size = opt("size", "960x540").split("x"), limit = Number(opt("limit", 1100)), t0 = Date.now();
