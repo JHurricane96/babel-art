@@ -4,7 +4,7 @@
 // Then every point of the world that is seen (by B's depth) is followed from picture to picture: where D changes by more than `least` of 255 within 0.1, 0.3, 0.5 or 1 s, something came, went or changed at once. The camera's motion,
 // what slides past, the light and the hour are in both, and fall out. Patches that hang together, in place and time, are one pop.
 // Left out, and so NOT seen: animals, people, birds, falling leaves (off), wind (stands still), the brushes (the picture they start from is compared), what is further off than 650 m, and grass that both have alike.
-// O: at (km), pace, up, pitch, turn (a step), secs, stand (s before it sets off), lead (s before the first picture), whole (wait till all is made first), hz, further (the page's detail, 1 to 2.6), rings (each: to so far off (m), judged with a map of so many metres to each side; 0: the page's own), plant (a list of faults put in on purpose, below), same (B with none of the truth in it: must find nothing).
+// O: at (km), pace, up, pitch, turn (a step), yaw (looking there, in the world) or aside (so far from the way one goes), secs, stand (s before it sets off), lead (s before the first picture), whole (wait till all is made first), hz, further (the page's detail, 1 to 2.6), rings (each: to so far off (m), judged with a map of so many metres to each side; 0: the page's own), plant (a list of faults put in on purpose, below), same (B with none of the truth in it: must find nothing).
 const o = { at: 10.8, pace: 6, up: 1.7, pitch: undefined, turn: 0, secs: 4, lead: 0, stand: 1.5, whole: false, hz: 10, further: 2.4, rings: [[45, 0], [200, 320], [650, 900]], map: 8192, least: 11, cells: 5, plant: [], same: false, loud: false, pics: 6, more: 0, real: false, ...O };
 const rest = (n = 0) => new Promise((f) => setTimeout(f, n)), dt = 1 / 30, every = Math.round(30 / o.hz), C = 8, log = [], say = (s) => log.push(s), took = {}, mark = (n, t) => { took[n] = Math.round((took[n] ?? 0) + performance.now() - t); tell(n); }, tell = (s) => o.loud && console.error(`truth: ${s}, ${((performance.now() - began) / 1000).toFixed(1)} s`), began = performance.now();
 const R = P.renderer, gl = R.getContext(), light = P.parts.light, cam = P.parts.cam, dev = P.parts.dev(), wood = P.wood(), low = P.low();
@@ -41,7 +41,7 @@ const PLANTS = {
 };
 const planted = o.plant.map((p) => ({ secs: 0.6, ...p })), act = (p, on) => (p.do ? Function("P", "on", "keep", p.do)(P, on, (p.keep ??= {})) : PLANTS[p.what](on)); // (`do`: code of somebody else's, told P, on or off, and an object of its own to keep things in; `blind`: nothing is said of it)
 // ---- A: as the page goes
-P.eye.up = o.up; const setOff = Math.round((o.stand - o.lead) * 30), poses = [], A = [], turned = () => { if (o.pitch !== undefined) P.eye.pitch = o.pitch; if (o.turn) P.eye.yaw += o.turn * (poses.turn = (poses.turn ?? 0) + 1); }, N = Math.round(o.secs * 30), lead = Math.round(o.lead * 30);
+P.eye.up = o.up; const setOff = Math.round((o.stand - o.lead) * 30), poses = [], A = [], turned = () => { if (o.yaw !== undefined) P.eye.yaw = o.yaw; if (o.aside) P.eye.yaw += o.aside; if (o.pitch !== undefined) P.eye.pitch = o.pitch; if (o.turn) P.eye.yaw += o.turn * (poses.turn = (poses.turn ?? 0) + 1); }, N = Math.round(o.secs * 30), lead = Math.round(o.lead * 30);
 t0 = performance.now(); let clock = performance.now();
 for (let k = -lead; k <= N; k++) {
   if (k === Math.max(-lead, setOff)) P.walk(true, o.pace); // (stood for so long, then set off)
