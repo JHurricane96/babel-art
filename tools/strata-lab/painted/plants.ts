@@ -73,8 +73,10 @@ const SEEDS = 6;
 const TILE = 64,
   /** The square of sharp shadows. */
   SHARP = { half: 80, ahead: 58, level: 0 };
+/** From where to where (m) a tree's sharp shadow goes over into that of its next version. (In a wide view the sharp ones begin to give way to the far ones no nearer than some 1.2 times their half width.) */
+const CAST_AT = { value: new THREE.Vector2(40, 88) };
 /** Sharp shadows lie in a square of so many metres to each side (Light.near), its middle ahead of us. */
-export const sharpen = (near: number, ahead = 0.72) => void ((SHARP.half = near), (SHARP.ahead = near * ahead)),
+export const sharpen = (near: number, ahead = 0.72) => void ((SHARP.half = near), (SHARP.ahead = near * ahead), CAST_AT.value.set(near * 0.5, near * 1.1)),
   /** How high the ground lies where they are (m): the square lies on it, however high we are. */
   levelled = (y: number) => (SHARP.level = y);
 
@@ -84,11 +86,17 @@ export const PARTS = { value: 1 };
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
  * further (`turn.w`). The brushes close over the grain of it. */
 const TREE = {
-  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
+  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; uniform vec2 castAt; varying vec2 vFade; ${NEARBY}
     // As it goes further off a version becomes the next one, point by point (trees.ts, towards), and is just that when the next takes over: nothing is seen of it.
     // (change: from where to where, m, or never; how large the next one is drawn.)
-    // (its shadow grows into the next version's with it. 5e576fc gave each version a shadow of its own shape, dissolving into the next one's: taken back the same day as a suspect at the maple lakes, not proven)
     float becomes() {
+      #ifdef CASTS
+      // (its shadow has gone over into the next one's shape before the sharp shadows end, whatever the tree itself looks like there: those beyond are thrown by that next version. With the nearest version's own
+      // shape as far as there, a third of a bamboo's shadow was another within 8 m of walk (shades.ts). And not close by: a leaf that grows into another moves the edges of its shade by whole points of
+      // the shadow map, 5 cm at once, before our feet)
+      if (band.y > 0.0 || change.y <= 0.0) return 0.0;
+      float gone = min(castAt.y, change.y * turn.w), from = min(castAt.x, 0.45 * gone), s = clamp(log(max(distance(stand.xz, eyeAt.xz), 1.0) / from) / log(gone / from), 0.0, 1.0); return mix(s, s * s * (3.0 - 2.0 * s), 0.4);
+      #endif
       if (change.y <= 0.0) return 0.0; float t = clamp(log(max(distance(stand.xz, eyeAt.xz) / turn.w, 1.0) / change.x) / log(change.y / change.x), 0.0, 1.0); return mix(t, t * t * (3.0 - 2.0 * t), 0.4); }
     // How far the wind has moved a point of a tree (v, from its foot): the whole of it leans with the gusts that reach it, a little late, and
     // swings back in its own time, the slower the taller; its limbs dip and rise, each side on its own; its leaves shiver. (After the
@@ -142,6 +150,8 @@ interface Cast {
   count: number;
   list: number[];
   next: number[];
+  /** The wood that list was chosen from: its numbers mean nothing in another. */
+  of?: Float32Array;
 }
 interface Shade {
   mesh: THREE.Mesh;
@@ -153,7 +163,7 @@ interface Kind {
   wide: number;
   top: number;
   root: number;
-  meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; change: THREE.Vector3; count: number; list: number[]; /** What it will draw when all is chosen. */ next: number[]; cast?: Cast }[];
+  meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; change: THREE.Vector3; count: number; list: number[]; /** What it will draw when all is chosen. */ next: number[]; /** The wood that was chosen from (Cast). */ of?: Float32Array; cast?: Cast }[];
   /** Its last version once more, for the shadows beyond the sharp ones (Light.follow): all of its shape, whichever version they are seen in. */
   shade?: Shade;
   /** And its middle version, for the nearer of the two ranges: a crown with gaps in it, that shades itself. */
@@ -344,6 +354,10 @@ export class Wood {
   }
   /** A version of a tree has been made (\`lod\` 0 near, 1, 2 far). */
   add(kind: number, seed: number, lod: number, m: Grown) {
+    // (once: a second of the same took the first one's place in the lists, and that one stayed in the scene, where nobody told it anything any more: trees of the place before, and their shadows. 2026-12-24, in
+    // every check that has all shapes made beforehand)
+    const had = this.kinds.get(kind * this.seeds + seed)?.meshes[lod];
+    if (had) return had.mesh;
     const id = kind * this.seeds + seed,
       k = this.kinds.get(id) ?? { wide: 0.1, top: 1, root: 0, meshes: [] },
       g = new THREE.InstancedBufferGeometry();
@@ -362,7 +376,7 @@ export class Wood {
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, castAt: CAST_AT, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
     // (the nearest first, trees before what stands low, all of it before the grass: what they hide is then not painted first. In the giant forest a point was painted 2.5 times, now 2.1)
@@ -376,7 +390,7 @@ export class Wood {
     if (this.cards && this.low && lod === 1) {
       const h = new THREE.InstancedBufferGeometry(),
         c = new THREE.Mesh(h, NONE),
-        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { sized: { value: 0 }, bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { sized: { value: 0 }, bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, castAt: CAST_AT, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
       for (const n of ["position", "normal", "color", "more", "to", "toNor", "toCol"]) if (g.getAttribute(n)) h.setAttribute(n, g.getAttribute(n));
       h.setIndex(g.index);
       h.instanceCount = 0;
@@ -487,7 +501,9 @@ export class Wood {
         if (!low && !lod && kind < 100) want(kind * seeds, 0, u);
       }
       // (the far woods' shadows are thrown by the far versions of all, in view or not, and with a low sun from far behind us; a phone's bushes throw theirs by the middle one; and what a stone is coloured by is its first shape)
-      if (!low) want(id, 2, 0);
+      // (and by their middle ones, of all as far as the far shadows go: until one of those had come its shadow was thrown by the last, and when it came the shadow dissolved into another within a second or so,
+      // wherever we stood. A check that has every shape made beforehand, as `?hold` does, never sees it)
+      if (!low) want(id, 2, 0), want(id, 1, 0);
       else if (flats && e < LOW_CASTS + 24) want(id, 1, now);
       if (isRock(kind)) want(kind * seeds, 0, 0);
     }
@@ -509,7 +525,7 @@ export class Wood {
       from = Math.floor((n * part) / parts),
       // (by the tiles they lie in: to hold each of some thousand trees against all of them took 20 to 40 ms of a frame)
       clear = new Map<number, [number, number, number][]>();
-    for (const c of this.cleared)
+    for (const c of this.bare())
       for (let i = Math.floor((c[0] - c[2]) / TILE); i <= Math.floor((c[0] + c[2]) / TILE); i++)
         for (let j = Math.floor((c[1] - c[2]) / TILE); j <= Math.floor((c[1] + c[2]) / TILE); j++) (clear.get(i * 4096 + j) ?? clear.set(i * 4096 + j, []).get(i * 4096 + j)!).push(c);
     for (let i = from * 6, o = from * TOLD, end = Math.floor((n * (part + 1)) / parts) * 6; i < end; i += 6, o += TOLD) {
@@ -547,20 +563,33 @@ export class Wood {
     const k = gently ? this.going.findIndex((g) => !g) : -1;
     if (k < 0) return this.clear(at);
     // (they are told so at once, those that are drawn; the choosing goes on as it was)
+    const kinds = this.mark(at, k);
+    if (!kinds.size) return;
+    this.going[k] = { at, gone: false };
+    this.leaving.value.setComponent(k, 0);
+    // (but not where new land has come in since and all is still being chosen anew: by the numbers of the old wood a maple would be told to stand wherever the new one's tree of that number does. It is told
+    // when it is chosen)
+    const now = (m?: { of?: Float32Array }) => m?.of === this.T;
+    for (const id of kinds) {
+      const K = this.kinds.get(id);
+      for (const m of K?.meshes ?? []) if (now(m)) this.tell(m, true), m.cast && this.tell(m.cast, false);
+      if (now(K?.caster)) this.tell(K!.caster!, false);
+    }
+    if (this.flats && [...this.kinds.values()].every((k) => !k.meshes[2]?.list.length || now(k.meshes[2]))) this.tellFlat(this.flats);
+  }
+  /** Who stands there goes with the `k`th clearing. Which kinds those are. */
+  private mark(at: [number, number, number][], k: number) {
     const kinds = new Set<number>();
     for (const [x, z, r] of at)
       for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++)
         for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++)
           for (const q of this.tiles.get(i * 4096 + j) ?? []) if (this.told[q * TOLD + 3] < 1 && Math.abs(this.T[q * 6] - x) < r && Math.abs(this.T[q * 6 + 2] - z) < r) (this.told[q * TOLD + 3] += k + 1), kinds.add(this.told[q * TOLD + 8]);
-    if (!kinds.size) return;
-    this.going[k] = { at, gone: false };
-    this.leaving.value.setComponent(k, 0);
-    for (const id of kinds) {
-      const K = this.kinds.get(id);
-      for (const m of K?.meshes ?? []) if (m) this.tell(m, true), m.cast && this.tell(m.cast, false);
-      if (K?.caster) this.tell(K.caster, false);
-    }
-    if (this.flats) this.tellFlat(this.flats);
+    return kinds;
+  }
+  /** What has been cleared, but for what is still going. */
+  private bare() {
+    const soft = new Set(this.going.flatMap((g) => (g && !g.gone ? g.at : [])));
+    return this.cleared.filter((c) => !soft.has(c));
   }
   left?: () => void;
   private going: ({ at: [number, number, number][]; gone: boolean } | undefined)[] = Array(CLEARS).fill(undefined);
@@ -598,6 +627,9 @@ export class Wood {
     this.tiles = o.tiles;
     this.told = o.told;
     this.highs.clear();
+    // (it was made ready over some frames: what was cleared in between is cleared in it too, or a village had its trees back; and what was going goes on)
+    this.clear(this.bare());
+    this.going.forEach((g, k) => g && !g.gone && this.mark(g.at, k));
     // (they stand where they stood: what was chosen of them is drawn on while it is chosen anew)
     this.again = true;
     this.job = undefined;
@@ -914,14 +946,14 @@ export class Wood {
       for (const m of k.meshes) {
         if (!m) continue;
         any += m.next.length + m.list.length;
-        (m.list = m.next), (m.next = []);
+        (m.list = m.next), (m.next = []), (m.of = T);
         // (pictures are told all together, below, and only then are the shapes gone that they stand for. Taking them is work for a frame: one kind in each)
         const had = !!k.card;
         if (!(flats && m === k.meshes[2] && this.pictured(k))) this.tell(m, true);
         else if (!had) any += 200;
         if (m.cast) (any += m.cast.next.length), (m.cast.list = m.cast.next), (m.cast.next = []), this.tell(m.cast, false);
       }
-      if (k.caster) (any += k.caster.next.length + k.caster.list.length), (k.caster.list = k.caster.next), (k.caster.next = []), this.tell(k.caster, false);
+      if (k.caster) (any += k.caster.next.length + k.caster.list.length), (k.caster.list = k.caster.next), (k.caster.next = []), (k.caster.of = T), this.tell(k.caster, false);
       if ((n += any) > 160) (n = 0), yield;
     }
     if (flats) flats.pics.done(), this.tellFlat(flats);
@@ -1047,12 +1079,19 @@ export class Grass {
         r = 0.4 + wide,
         R = Math.min(9, r + (110 - foot) / 17);
       if (foot > 105) return;
-      for (let j = Math.max(0, Math.floor(z - z0 - R)); j <= Math.min(LEE - 1, Math.ceil(z - z0 + R)); j++)
-        for (let i = Math.max(0, Math.floor(x - x0 - R)); i <= Math.min(LEE - 1, Math.ceil(x - x0 + R)); i++) {
-          const v = foot + 17 * Math.max(0, Math.hypot(i + 0.5 + x0 - x, j + 0.5 + z0 - z) - r),
+      const i0 = Math.max(0, Math.floor(x - x0 - R)),
+        i1 = Math.min(LEE - 1, Math.ceil(x - x0 + R)),
+        j1 = Math.min(LEE - 1, Math.ceil(z - z0 + R));
+      for (let j = Math.max(0, Math.floor(z - z0 - R)); j <= j1; j++) {
+        // (not Math.hypot: that took nine times as long, some 20 ms of one frame in the giant forest)
+        const b = (j + 0.5 + z0 - z) ** 2;
+        for (let i = i0; i <= i1; i++) {
+          const a = i + 0.5 + x0 - x,
+            v = foot + 17 * Math.max(0, Math.sqrt(a * a + b) - r),
             k = j * LEE + i;
           if (v < d[k]) d[k] = v;
         }
+      }
     });
     for (let k = 0; k < d.length; k++) (D[k * 2] = d[k]), (D[k * 2 + 1] = known ? was[k] : d[k]);
     this.leeIn = known && this.slow ? 0 : 1;
