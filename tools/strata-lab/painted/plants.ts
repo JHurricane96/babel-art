@@ -58,6 +58,12 @@ const seenBy = (h: number) => Math.min(1.8, Math.max(0.5, 0.35 + 0.65 * h)),
   SEEN_BY = "clamp(0.35 + 0.65 * stand.w, 0.5, 1.8)",
   /** From which part of its way it begins to go. */
   GOES = 0.7;
+/** How much further off than another a tree changes, by its height (m): a giant of 60 m filled the picture at the 70 m at which it became a few cones on a pole, its leaves shrinking away in the air
+ * beside it, as if they fell (the owner, 2026-12-24). A small screen, with a slower card, gets less of it. */
+const TALLEST = 2.6,
+  tallness = (h: number, most = TALLEST) => Math.min(most, Math.max(1, h / 23)),
+  /** How tall one stands (m), of the height it was planned with: `sorted` and `wanted` must agree. */
+  stands = (h: number, kind: number, c: number, r: number, low: boolean) => h * (low || kind >= 400 ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
 /** A version goes over into the next between these parts of its reach. */
 const OVER = [0.92, 1.08];
 const SEEDS = 6;
@@ -83,6 +89,8 @@ const TREE = {
       return o + more.x * mix(more.y, toCol.w, become) * calm * 0.011 * H * (0.3 + g) * vec3(sin(t * 3.9 + id * 40.0 + v.y * 1.1 + v.x), 0.7 * sin(t * 3.1 + id * 40.0 + v.z), sin(t * 4.4 + id * 80.0 + v.x * 0.9)); }`,
   pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, smoothstep(band.z, band.w, d / j)); }
     vec3 v = vec3(turn.x * q.x + turn.y * q.z, q.y, -turn.y * q.x + turn.x * q.z) * stand.w; n = vec3(turn.x * nq.x + turn.y * nq.z, nq.y, -turn.y * nq.x + turn.x * nq.z);
+    // (far off a trunk is thinner than a point of the picture, and crowns floated over the bright lake behind them: the owner, 2026-12-24. So there it is no thinner than a brush would make it.)
+    if (band.w > 1400.0 && more.x < 0.5) v.xz += normalize(n.xz + 1e-4) * clamp((distance(stand.xz, eyeAt.xz) - 180.0) * 0.0009, 0.0, 0.06 * stand.w);
     a = stand.xyz + v; p = bends > 0.5 ? a + leans(v, T) : a;`,
 };
 /** The far version of what stands low, brought to the size of the one it takes over from: as made it covers a quarter more, and grew as one went away from it. */
@@ -125,8 +133,9 @@ interface Kind {
   caster?: Cast;
 }
 /** Leaves that have let go of the trees near us: each comes down from its own tree, rocking, goes off with the wind, lies a while, and is another.
- * On the card, from the moment alone. (Conifers and palms shed none.) */
-const KEEPS = new Set(["spruce", "fir", "pine", "stone-pine", "juniper", "cypress", "palm", "fan-palm", "joshua-tree", "tree-fern", "snag"]);
+ * On the card, from the moment alone. (Conifers and palms shed none; green trees one now and then, for only what has turned comes down by the handful. And none falls from a giant: there it was a rain
+ * of leaves without end, that began in the empty air beside the crown: the owner, 2026-12-24, "something seems wrong with those".) */
+const KEEPS = new Set(["redwood", "sequoia", "spruce", "fir", "pine", "stone-pine", "juniper", "cypress", "palm", "fan-palm", "joshua-tree", "tree-fern", "snag"]);
 class Leaves {
   static MOST = 900;
   mesh: THREE.Mesh;
@@ -184,9 +193,11 @@ class Leaves {
       const c = Math.floor(T[i]),
         r = Math.floor(T[i + 2]),
         h = T[i + 3] * (0.62 + 0.3 * hash2(c, r, 9));
-      for (let j = 0; j < (o < 24 ? 16 : 8) && k < Leaves.MOST; j++, k++) {
+      if (h > 26) continue;
+      for (let j = 0; j < (kind >= AUTUMN ? (o < 24 ? 9 : 5) : o < 24 && hash2(c, r, 10) < 0.5 ? 1 : 0) && k < Leaves.MOST; j++, k++) {
         const a = hash2(c, r, 30 + j) * 6.2832,
-          d = 0.36 * h * Math.sqrt(hash2(c, r, 60 + j)),
+          // (from within its crown, not from beside it)
+          d = 0.24 * h * Math.sqrt(hash2(c, r, 60 + j)),
           up = h * (0.42 + 0.45 * hash2(c, r, 90 + j)),
           // (most as green as the tree, some turned)
           old = hash2(c, r, 120 + j) ** 2,
@@ -210,6 +221,8 @@ export class Wood {
   /** How fine a picture they are for (1: a wall's, of which the brushes make 1080 lines; less for a smaller one): there all of it changes nearer by, at the same size
    * in the picture. */
   fine = 1;
+  /** How much further off the tallest change (`tallness`). */
+  tallest = TALLEST;
   seeds: number;
   private tones = new Map<number, THREE.Color>();
   private kinds = new Map<number, Kind>();
@@ -418,7 +431,9 @@ export class Wood {
         id = kind * seeds + ((T[i + 5] % 100) % seeds),
         f = x * fx + z * fz,
         // (`sorted` gives each tree its own line; `choose` has some slack)
-        j = 0.88 + 0.24 * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 5),
+        cx = Math.floor(T[i]),
+        cz = Math.floor(T[i + 2]),
+        j = (0.88 + 0.24 * hash2(cx, cz, 5)) * (low ? 1 : tallness(stands(T[i + 3], kind, cx, cz, false), this.tallest)),
         now = all || e < 130 || (f > -30 && Math.abs(x * fz - z * fx) < Math.max(0, f) * tan + 40) ? 0 : 1;
       if (low && e > reach[2] * j * seenBy(T[i + 3]) + 24 + ahead) continue;
       for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
@@ -439,7 +454,7 @@ export class Wood {
   }
   /** The same for what stands about us now, when we have gone on `ahead` metres. */
   coming(at: { x: number; z: number; yaw: number }, half: number, ahead: number) {
-    const r = this.reach[this.low ? 1 : 0] * 1.3 + ahead + TILE,
+    const r = this.reach[this.low ? 1 : 0] * 1.3 * (this.low ? 1 : this.tallest) + ahead + TILE,
       only: number[] = [];
     for (let i = Math.floor((at.x - r) / TILE); i <= Math.floor((at.x + r) / TILE); i++) for (let j = Math.floor((at.z - r) / TILE); j <= Math.floor((at.z + r) / TILE); j++) for (const q of this.tiles.get(i * 4096 + j) ?? []) only.push(q);
     return this.wanted(this.T, at, half, ahead, false, only);
@@ -465,12 +480,12 @@ export class Wood {
         t = hash2(c, r, 7),
         warm = hash2(c, r, 8);
       if (!clear.get(key)?.some(([a, b, r]) => Math.abs(trees[i] - a) < r && Math.abs(trees[i + 2] - b) < r)) (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
-      told[o] = trees[i + 3] * (this.low || kind >= 400 ? 1 : 0.62 + 0.3 * hash2(c, r, 9));
+      told[o] = stands(trees[i + 3], kind, c, r, this.low);
       told[o + 1] = Math.cos(a);
       told[o + 2] = Math.sin(a);
       told[o + 3] = t;
       // (each has its own line, a little nearer or further, so a wood does not change in a ring)
-      told[o + 4] = 0.88 + 0.24 * hash2(c, r, 5);
+      told[o + 4] = (0.88 + 0.24 * hash2(c, r, 5)) * (this.low ? 1 : tallness(told[o], this.tallest));
       told[o + 8] = kind * this.seeds + ((trees[i + 5] % 100) % this.seeds);
       if (isRock(kind)) {
         const own = this.tones.get(kind) ?? BED[0],
