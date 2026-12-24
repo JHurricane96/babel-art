@@ -7,10 +7,10 @@ import { EYE, flowing } from "../concept/stage/flow";
 import { lit } from "./air";
 import type { Here } from "./life";
 
-export interface Sitter { /** Length, m (larger than life, to be seen). */ size: number; beat: number; glide: number; /** Breadth and length of its wings. */ chord: number; span: number; speed: number; back: string; belly: string; /** The end of its wings, and its head. */ dark: string; crest?: boolean }
+export interface Sitter { /** Length, m (larger than life, to be seen). */ size: number; beat: number; glide: number; /** Breadth and length of its wings. */ chord: number; span: number; speed: number; back: string; belly: string; /** The end of its wings, and its head. */ dark: string; /** A plover: it has a crest, and runs where others hop. */ crest?: boolean }
 export const SITTERS: Record<string, Sitter> = {
   /** Meadows and wet land: dark above, white below, broad round wings: it flickers black and white, and is seen from far off. */
-  lapwing: { size: 0.86, beat: 15, glide: 0.12, chord: 1.45, span: 0.96, speed: 9, back: "#66756f", belly: "#fbf7ee", dark: "#23272c", crest: true },
+  lapwing: { size: 0.86, beat: 15, glide: 0.12, chord: 1.2, span: 0.98, speed: 9, back: "#66756f", belly: "#fbf7ee", dark: "#23272c", crest: true },
   finch: { size: 0.6, beat: 23, glide: 0.3, chord: 1.25, span: 0.8, speed: 9, back: "#8a6a4c", belly: "#ead9bd", dark: "#453a34" },
   /** Dry country. */
   sandgrouse: { size: 0.8, beat: 19, glide: 0.1, chord: 1.2, span: 0.92, speed: 11, back: "#b08a58", belly: "#e8cfa2", dark: "#4a3828" },
@@ -18,19 +18,25 @@ export const SITTERS: Record<string, Sitter> = {
 const MOST = 18, TA = 0.55, TB = 0.9;
 type P2 = { x: number; z: number };
 
-/** A bird 1 long, nose to +x, its feet 0.27 under its middle. `part`: 0 body, 1 wing, 2 head, 3 leg, 4 tail, 5 crest. */
+/** A bird 1 long, nose to +x, its feet 0.27 under its middle. `part`: 0 body, 1 wing, 2 neck and head, 3 leg, 4 tail, 5 crest. `wing`: on a wing how far out, and which side; on the neck how much it goes with the head (0 at its root); on a leg how far down (0 hip, 1 foot), and which side.
+ * Fine along the wings' hind edges and round the body: there the brush draws it out in streaks. */
 function shape(g: THREE.InstancedBufferGeometry) {
-  const pos: number[] = [], wing: number[] = [], part: number[] = [], nor: number[] = [], idx: number[] = [], S = 7;
+  const pos: number[] = [], wing: number[] = [], part: number[] = [], nor: number[] = [], idx: number[] = [], S = 8;
   const v = (x: number, y: number, z: number, p: number, w = 0, side = 0, n: [number, number, number] = [0, 1, 0]) => (pos.push(x, y, z), wing.push(w, side), part.push(p), nor.push(...n), part.length - 1);
-  const tube = (rings: [number, number, number][], p: number) => { const ids = rings.map(([x, y, r]) => Array.from({ length: S }, (_, k) => { const a = (k / S) * Math.PI * 2; return v(x, y + r * Math.sin(a), r * 0.92 * Math.cos(a), p, 0, 0, [0, Math.sin(a), Math.cos(a)]); })); for (let i = 1; i < rings.length; i++) for (let k = 0; k < S; k++) { const [a, b, c, d] = [ids[i - 1][k], ids[i - 1][(k + 1) % S], ids[i][(k + 1) % S], ids[i][k]]; idx.push(a, b, c, a, c, d); } };
-  tube([[0.3, 0.05, 0.035], [0.24, 0.03, 0.09], [0.12, 0, 0.125], [-0.04, -0.005, 0.13], [-0.2, 0.01, 0.095], [-0.36, 0.03, 0.035]], 0);
-  tube([[0.21, 0.05, 0.055], [0.28, 0.1, 0.075], [0.35, 0.125, 0.072], [0.405, 0.12, 0.035], [0.5, 0.1, 0.004]], 2);
-  for (const z of [1, -1]) idx.push(v(-0.26, 0.03, 0.035 * z, 4), v(-0.62, 0.02, 0.1 * z, 4), v(-0.6, 0.025, 0, 4)), idx.push(v(-0.26, 0.03, 0.035 * z, 4), v(-0.6, 0.025, 0, 4), v(-0.26, 0.04, 0, 4));
-  idx.push(v(0.3, 0.17, 0, 5), v(0.35, 0.185, 0, 5), v(0.14, 0.28, 0, 5));
-  for (const z of [1, -1]) { // (a wing: an arm and a broad hand, rounded at its end)
-    const L: [number, number][] = [[0.17, 0], [0.2, 0.34], [0.17, 0.66], [0.06, 0.95], [-0.08, 1.02], [-0.17, 0.88], [-0.17, 0.62], [-0.16, 0.32], [-0.17, 0]], q = L.map(([x, w]) => v(x, 0.02, 0, 1, Math.max(w, 1e-4), z));
-    for (const [a, b, c] of [[0, 1, 7], [0, 7, 8], [1, 2, 6], [1, 6, 7], [2, 3, 5], [2, 5, 6], [3, 4, 5]]) idx.push(q[a], q[b], q[c]);
-    const t = 0.014, x = -0.02; idx.push(v(x - t, -0.09, 0.05 * z, 3), v(x + t, -0.09, 0.05 * z, 3), v(x + t, -0.27, 0.055 * z, 3)), idx.push(v(x - t, -0.09, 0.05 * z, 3), v(x + t, -0.27, 0.055 * z, 3), v(x - t, -0.27, 0.055 * z, 3)), idx.push(v(x - 0.03, -0.268, 0.055 * z, 3), v(x + 0.1, -0.268, 0.055 * z + 0.035, 3), v(x + 0.1, -0.268, 0.055 * z - 0.035, 3));
+  const tube = (rings: [number, number, number, number?][], p: number) => { const ids = rings.map(([x, y, r, w]) => Array.from({ length: S }, (_, k) => { const a = (k / S) * Math.PI * 2; return v(x, y + r * Math.sin(a), r * 0.92 * Math.cos(a), p, w ?? 0, 0, [0, Math.sin(a), Math.cos(a)]); })); for (let i = 1; i < rings.length; i++) for (let k = 0; k < S; k++) { const [a, b, c, d] = [ids[i - 1][k], ids[i - 1][(k + 1) % S], ids[i][(k + 1) % S], ids[i][k]]; idx.push(a, b, c, a, c, d); } };
+  tube([[0.3, 0.05, 0.035], [0.24, 0.03, 0.09], [0.12, 0, 0.125], [-0.04, -0.005, 0.13], [-0.14, 0, 0.115], [-0.24, 0.015, 0.082], [-0.36, 0.03, 0.03]], 0);
+  tube([[0.17, 0.03, 0.075, 0], [0.225, 0.06, 0.062, 0.25], [0.27, 0.09, 0.06, 0.6], [0.31, 0.115, 0.07, 1], [0.355, 0.125, 0.069, 1], [0.4, 0.12, 0.036, 1], [0.5, 0.1, 0.004, 1]], 2);
+  for (let k = 0; k < 6; k++) { const a = (k / 6 - 0.5) * 0.36, b = ((k + 1) / 6 - 0.5) * 0.36; idx.push(v(-0.26, 0.03, a * 0.2, 4), v(-0.6, 0.02, a * 0.62, 4), v(-0.6, 0.02, b * 0.62, 4)), idx.push(v(-0.26, 0.03, a * 0.2, 4), v(-0.6, 0.02, b * 0.62, 4), v(-0.26, 0.03, b * 0.2, 4)); }
+  idx.push(v(0.3, 0.17, 0, 5, 1), v(0.35, 0.185, 0, 5, 1), v(0.15, 0.265, 0, 5, 1));
+  const at = (L: number[], u: number) => { const q = u * (L.length - 1), i = Math.min(L.length - 2, Math.floor(q)); return L[i] + (L[i + 1] - L[i]) * (q - i); };
+  for (const z of [1, -1]) {
+    const lead = [0.17, 0.2, 0.2, 0.18, 0.13, 0.03], trail = [-0.17, -0.165, -0.17, -0.175, -0.16, -0.06], N = 14, K = 4, ids: number[][] = [];
+    for (let i = 0; i <= N; i++) { const u = i / N, a = at(lead, u), b = at(trail, u); ids.push(Array.from({ length: K + 1 }, (_, k) => v(a + (b - a) * (k / K), 0.02, 0, 1, Math.max(1.02 * u, 1e-4), z))); }
+    for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) idx.push(ids[i][k], ids[i + 1][k], ids[i + 1][k + 1], ids[i][k], ids[i + 1][k + 1], ids[i][k + 1]);
+    // (a leg: three thin sides, from the hip to the joint that bends back, and to the foot; two toes)
+    const ring = (w: number, r: number) => [0, 1, 2].map((k) => v(r * Math.cos(k * 2.094), 0, r * Math.sin(k * 2.094), 3, w, z)), R = [ring(0, 0.026), ring(0.5, 0.012), ring(1, 0.011)];
+    for (let i = 0; i < 2; i++) for (let k = 0; k < 3; k++) idx.push(R[i][k], R[i][(k + 1) % 3], R[i + 1][(k + 1) % 3], R[i][k], R[i + 1][(k + 1) % 3], R[i + 1][k]);
+    idx.push(v(-0.03, 0.004, 0, 3, 1, z), v(0.1, 0.004, 0.035, 3, 1, z), v(0.1, 0.004, -0.035, 3, 1, z));
   }
   const put = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k));
   put("position", pos, 3), put("normal", nor, 3), put("wing", wing, 2), put("part", part, 1), put("color", new Array(pos.length).fill(1), 3), g.setIndex(idx);
@@ -47,7 +53,7 @@ export class GroundBirds {
     fly: { value: new THREE.Vector4(9, 1e6, 1, 0) },
     /** Size, beats, gliding; 1: they set out in the air. */
     bird: { value: new THREE.Vector4(0.6, 20, 0.2, 0) },
-    /** Breadth and length of wing; 1: they come down at the end; crest. */
+    /** Breadth and length of wing; 1: they come down at the end; 1: a plover's ways (a crest, and it runs; others hop). */
     form: { value: new THREE.Vector4(1, 1, 1, 0) },
     baseA: { value: new THREE.Vector3() },
     baseB: { value: new THREE.Vector3() },
@@ -70,7 +76,7 @@ export class GroundBirds {
     this.g.setAttribute("seatA", this.a), this.g.setAttribute("seatB", this.b);
     this.g.instanceCount = 0;
     this.mesh = flowing(this.g, {
-      lit: sun, leafy: "0.55", smear: 0.35, uniforms: this.u,
+      lit: sun, leafy: "0.55", smear: 1, uniforms: this.u,
       decl: `attribute vec4 who, seatA, seatB; attribute vec2 wing; attribute float part; uniform vec4 way[8], fly, bird, form; uniform vec3 baseA, baseB, eyeAt, backC, bellyC, darkC;
         const float PI2 = 6.28318;
         float h1(float x) { return fract(sin(x * 57.31 + who.x * 311.7 + who.w * 74.7) * 43758.5453); }
@@ -82,43 +88,64 @@ export class GroundBirds {
         float slow(float t, float k) { t = max(t, 0.0); return t - k * (1.0 - exp(-t / k)); }
         float along2(float t) { float D = lasts(), go = bird.w > 0.5 ? max(t, 0.0) : slow(t, ${TA.toFixed(2)}); return form.z > 0.5 && t > 0.5 * D ? fly.z - fly.x * slow(D - t, ${TB.toFixed(2)}) : fly.x * go; }
         float left() { return fly.y + seatA.w; }
-        /** On the ground: from one small place to the next in a few hops, and between them it pecks, or stands and looks. xy: where, from its seat; z: how high the hop is; w: which way it faces. e: how far it bows (peck), and how it turns its head. */
-        vec2 spot(float i) { return vec2(h1(i * 1.7) - 0.5, h1(i * 2.3 + 5.0) - 0.5) * 1.5 * bird.x; }
-        vec4 busy(float T, out vec2 e) { float per = 2.4 + 2.0 * who.y, c = T / per + who.z * 9.0 + 40.0, i = floor(c), u = fract(c), hop = 0.5 / per, go = smoothstep(1.0 - hop, 1.0, u); vec2 p0 = spot(i - 1.0), p1 = spot(i), p2 = spot(i + 1.0); vec2 d0 = p1 - p0, d1 = p2 - p1;
-          float y0 = atan(d0.y, d0.x), y1 = atan(d1.y, d1.x), pecks = h1(i + 0.5) < 0.72 ? 1.0 : 0.0, win = smoothstep(0.08, 0.16, u) * smoothstep(1.0 - hop - 0.14, 1.0 - hop - 0.24, u);
-          e.x = pecks * win * pow(0.5 - 0.5 * cos(T * (6.5 + 2.5 * who.x)), 0.55); e.y = (1.0 - pecks) * win * 0.9 * sin(floor(T * 1.3 + who.x * 7.0) * 2.4);
-          return vec4(mix(p1, p2, go), abs(sin(go * 6.28318)) * 0.16 * bird.x, turn(y0, y1, smoothstep(1.0 - hop - 0.16, 1.0 - hop, u))); }
+        /** On the ground: from one small place to the next in a quick run (or hops), and stop; between them it feeds, or stands and looks. Each of these is short and sudden, with stillness in between: nothing swings.
+         * Gives xy: where, from its seat; z: how high a hop is; w: which way it faces. e: how far it leans down; the jab of its beak; how its head is turned; how far into its run it is (steps), 0 when it stands. */
+        vec2 spot(float i) { return vec2(h1(i * 1.7) - 0.5, h1(i * 2.3 + 5.0) - 0.5) * 1.7 * bird.x; }
+        // one to three jabs, none as long after the last as the one before; then up, a little too far, and still
+        vec2 bout(float x, float k) { float n = 1.0 + floor(h1(k + 0.13) * 2.99), jab = 0.0, last = 0.17; for (int j = 0; j < 3; j++) { if (float(j) >= n) break; float d = x - last; jab = max(jab, smoothstep(-0.065, 0.0, d) * (1.0 - smoothstep(0.03, 0.13, d)) * (0.7 + 0.3 * h1(k + float(j) + 0.51))); last += 0.19 + 0.2 * h1(k + float(j) + 0.71); }
+          float o = x - last; return vec2(smoothstep(0.0, 0.13, x) * (1.0 - smoothstep(-0.02, 0.13, o)) - 0.22 * smoothstep(0.06, 0.15, o) * (1.0 - smoothstep(0.17, 0.4, o)), jab); }
+        vec4 busy(float T, out vec4 e) { float per = 2.7 + 2.2 * who.y, c = T / per + who.z * 9.0 + 40.0, i = floor(c), x = fract(c) * per, run = 0.45, go = smoothstep(per - run, per, x); vec2 p0 = spot(i - 1.0), p1 = spot(i), p2 = spot(i + 1.0), d0 = p1 - p0, d1 = p2 - p1; float y0 = atan(d0.y, d0.x), y1 = atan(d1.y, d1.x), s0 = 0.18 + 0.35 * h1(i + 0.1);
+          e = vec4(0.0); if (h1(i + 0.5) < 0.82) e.xy = bout(x - s0, i); if (per > 3.9 && h1(i + 0.9) > 0.4) { vec2 b = bout(x - s0 - 1.4, i + 0.37); if (abs(b.x) > abs(e.x)) e.xy = b; }
+          float q = T * (1.1 + 0.6 * who.w) + who.x * 7.0, g0 = floor(q); e.z = mix(sin((g0 - 1.0) * 2.4 + who.y * 9.0), sin(g0 * 2.4 + who.y * 9.0), smoothstep(0.0, 0.13, fract(q))) * 0.85 * (1.0 - clamp(e.x, 0.0, 1.0));
+          e.w = form.w > 0.5 && go > 0.0 && go < 1.0 ? go * max(1.0, floor(length(d1) / (0.26 * bird.x) + 0.5)) + 1e-3 : 0.0;
+          return vec4(mix(p1, p2, go), form.w > 0.5 ? 0.0 : abs(sin(go * 6.28318)) * 0.16 * bird.x, turn(y0, y1, smoothstep(per - run - 0.14, per - run, x))); }
         // it has seen someone: it stands still, tall, and turns to go
         float startled() { return fly.y - 0.15 + 0.5 * who.w * min(1.0, seatA.w); }
-        vec3 lies(float T, out vec4 b, out vec2 e, out float calm) { float t = T - left(), D = lasts(); if (form.z > 0.5 && t > 0.5 * D) { b = busy(T, e); calm = smoothstep(0.35, 1.3, t - D); return baseB + seatB.xyz + vec3(b.x, 0.0, b.y) * calm; } b = busy(min(T, startled()), e); calm = 1.0; return baseA + seatA.xyz + vec3(b.x, 0.0, b.y); }
+        vec3 lies(float T, out vec4 b, out vec4 e, out float calm) { float t = T - left(), D = lasts(); if (form.z > 0.5 && t > 0.5 * D) { b = busy(T, e); calm = smoothstep(0.35, 1.3, t - D); return baseB + seatB.xyz + vec3(b.x, 0.0, b.y) * calm; } b = busy(min(T, startled()), e); calm = 1.0; return baseA + seatA.xyz + vec3(b.x, 0.0, b.y); }
         vec3 birdAt(float T) {
-          float t = T - left(), s = along2(t), D = lasts(), rem = D - t; vec4 w = wayAt(s), g; vec2 e; float calm; vec3 seat = lies(T, g, e, calm); if (bird.w < 0.5 && t <= 0.0 || form.z > 0.5 && rem <= 0.0) return seat;
+          float t = T - left(), s = along2(t), D = lasts(), rem = D - t; vec4 w = wayAt(s), g, e; float calm; vec3 seat = lies(T, g, e, calm); if (bird.w < 0.5 && t <= 0.0 || form.z > 0.5 && rem <= 0.0) return seat;
           vec3 d = normalize(wayAt(s + 1.0).xyz - wayAt(s - 1.0).xyz + vec3(0.0, 0.0, 1e-5)), r = normalize(cross(d, vec3(0.0, 1.0, 0.0))), u = cross(r, d);
           float an = who.z * PI2 + 0.35 * sin(T * 1.1 + who.w * 60.0), rad = sqrt(who.y) * w.w * (0.8 + 0.3 * sin(s * 0.13 - T * 0.7)), k1 = bird.w > 0.5 ? 1.0 : smoothstep(0.0, 17.0, s), k2 = form.z > 0.5 ? smoothstep(fly.z - 19.0, fly.z, s) : 0.0;
           vec3 band = r * cos(an) * rad * 1.35 + u * (0.25 + 0.5 * abs(sin(an))) * rad, o = mix(k2 > 0.0 ? band : mix(seat - wayAt(0.0).xyz, band, k1), seat - wayAt(fly.z).xyz, k2);
           // it springs steeply off, and comes down the last of it steeply too
           float up = bird.w > 0.5 ? 0.0 : 1.5 * (1.0 - exp(-3.2 * max(t, 0.0))) * exp(-0.4 * max(t, 0.0)), dn = form.z > 0.5 ? 0.9 * (1.0 - exp(-2.0 * max(rem, 0.0))) * exp(-0.45 * max(rem, 0.0)) : 0.0;
           return w.xyz + o + vec3(0.0, up * (1.0 - k2) + dn * k2, 0.0) + 0.12 * bird.x * min(1.0, min(max(t, 0.0), max(rem, 0.0))) * vec3(sin(T * 3.7 + who.w * 51.0), sin(T * 4.3 + who.w * 77.0), sin(T * 3.1 + who.w * 93.0)); }
-        void whole(float T, vec3 q, vec3 qn, out vec3 p, out vec3 n) {
-          float t = T - left(), D = lasts(), rem = D - t, lands = form.z; vec4 g; vec2 e; float calm; lies(T, g, e, calm); vec3 c = birdAt(T);
-          bool after = lands > 0.5 && t > 0.5 * D; float air = (bird.w > 0.5 ? 1.0 : smoothstep(0.0, 0.2, t)) * (lands > 0.5 ? smoothstep(0.0, 0.3, rem) : 1.0), tall = after ? 1.0 - calm : smoothstep(startled(), startled() + 0.22, T);
-          vec3 v = birdAt(T + 0.05) - birdAt(T - 0.03), gone = after ? wayAt(fly.z).xyz - wayAt(fly.z - 6.0).xyz : wayAt(5.0).xyz - wayAt(0.0).xyz; float flat1 = atan(gone.z, gone.x), yaw = after ? turn(flat1, g.w, calm) : turn(g.w, flat1 + 0.9 * (who.x - 0.5), smoothstep(0.0, 0.3, T - startled())); vec3 sit = vec3(cos(yaw), 0.0, sin(yaw)), f = normalize(mix(sit, normalize(v + 1e-5 * sit), air) + 1e-4 * sit), r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
+        /** late: how many seconds ago this point of it is drawn (the brush pulls it out behind). Only where it was goes by that; how it holds itself hardly does, or a wing would be in two beats at once. */
+        void whole(float now, float late, vec3 q, vec3 qn, out vec3 p, out vec3 n) {
+          float T = now - min(late, 0.035), t = T - left(), D = lasts(), rem = D - t, lands = form.z, up0 = step(bird.w, 0.5); vec4 g, e; float calm; lies(T, g, e, calm); vec3 c = birdAt(now - late);
+          bool after = lands > 0.5 && t > 0.5 * D; float air = (up0 < 0.5 ? 1.0 : smoothstep(0.0, 0.16, t)) * (lands > 0.5 ? smoothstep(0.0, 0.3, rem) : 1.0), still = 1.0 - air, tall = after ? 1.0 - calm : smoothstep(startled(), startled() + 0.12, T); e *= after ? calm : 1.0 - tall;
+          vec3 v = birdAt(T + 0.05) - birdAt(T - 0.03), gone = after ? wayAt(fly.z).xyz - wayAt(fly.z - 6.0).xyz : wayAt(5.0).xyz - wayAt(0.0).xyz; float flat1 = atan(gone.z, gone.x), yaw = after ? turn(flat1, g.w, calm) : turn(g.w, flat1 + 0.9 * (who.x - 0.5), smoothstep(0.12, 0.3, T - startled())); vec3 sit = vec3(cos(yaw), 0.0, sin(yaw)), f = normalize(mix(sit, normalize(v + 1e-5 * sit), air) + 1e-4 * sit), r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
           vec3 v2 = normalize(birdAt(T + 0.45) - birdAt(T + 0.4) + 1e-5 * sit); float roll = air * clamp(-2.2 * dot(v2 - normalize(v + 1e-5 * sit), r), -0.9, 0.9);
-          // how it holds itself: level in the air, thrown up as it leaves, reared back as it lands; on the ground a little up, tall when it is wary, down to peck
-          float leave = bird.w > 0.5 ? 0.0 : smoothstep(-0.12, 0.05, t) * exp(-2.4 * max(t, 0.0)), rear = lands > 0.5 ? smoothstep(1.0, 0.2, rem) * smoothstep(-0.25, 0.0, rem) : 0.0, still = 1.0 - air, bow = still * (1.0 - tall) * e.x, lift = 0.55 * leave * air + 0.9 * rear + still * (0.3 + 0.4 * tall - 0.9 * bow);
+          // springing (the crouch, then the leap), landing, running; how it holds its body
+          float crouch = up0 * smoothstep(-0.17, -0.06, t) * smoothstep(0.03, -0.03, t), leave = up0 * smoothstep(-0.04, 0.05, t) * exp(-2.4 * max(t, 0.0)), rear = lands > 0.5 ? smoothstep(1.0, 0.2, rem) * smoothstep(-0.25, 0.0, rem) : 0.0, runs = e.w > 0.0 ? 1.0 : 0.0;
+          float lift = 0.55 * leave * air + 0.9 * rear + still * (0.17 + (0.1 + 0.16 * who.y) * tall - 0.43 * e.x - 0.1 * e.y - 0.12 * runs + 0.25 * crouch);
           vec3 u0 = cross(r, f), f2 = f * cos(lift) + u0 * sin(lift), u = cross(r, f2), r2 = r * cos(roll) + u * sin(roll), u2 = cross(r2, f2);
           // the wings: shut along its sides, thrown open as it springs, beating hard at first; shut again a moment after it is down
-          float shut = (bird.w > 0.5 ? 0.0 : smoothstep(0.03, -0.07, t)) + (lands > 0.5 ? smoothstep(-0.08, -0.4, rem) : 0.0); shut = clamp(shut, 0.0, 1.0);
-          float hard = max(leave, rear), w = T * bird.y * (1.0 + 0.14 * who.w) + who.w * 90.0, rest = smoothstep(1.0 - 2.0 * bird.z, 1.4 - 2.0 * bird.z, sin(T * 2.1 + who.w * 30.0)) * (1.0 - hard), big = 0.8 + 0.45 * hard, a = mix(big * sin(w) + 0.22, 0.14, rest), hand = mix(1.15 * big * sin(w - 1.0) + 0.12, 0.04, rest);
+          float shut = clamp(up0 * smoothstep(0.02, -0.06, t) + (lands > 0.5 ? smoothstep(-0.08, -0.34, rem) : 0.0), 0.0, 1.0), hard = max(leave, rear), w = T * bird.y * (1.0 + 0.14 * who.w) + who.w * 90.0, rest = smoothstep(1.0 - 2.0 * bird.z, 1.4 - 2.0 * bird.z, sin(T * 2.1 + who.w * 30.0)) * (1.0 - hard), big = 0.8 + 0.45 * hard, a = mix(big * sin(w) + 0.22, 0.14, rest), hand = mix(1.15 * big * sin(w - 1.0) + 0.12, 0.04, rest);
           vec3 l = q; if (part > 0.5 && part < 1.5) { float x = 0.02 + q.x * form.x, span = wing.x * form.y, a1 = min(span, 0.4), a2 = max(0.0, span - 0.4); vec3 wide = vec3(x + 0.06 - 0.16 * a2 * (1.0 - cos(hand)) - 0.1 * hard * span, 0.05 + a1 * sin(a) + a2 * sin(hand), wing.y * (0.06 + a1 * cos(a) + a2 * cos(hand))), closed = vec3(0.15 + 0.35 * q.x - 0.6 * wing.x, 0.075 + 0.3 * q.x - 0.035 * wing.x, wing.y * (0.118 - 0.07 * wing.x)); l = mix(wide, closed, shut); }
-          if (part > 1.5 && part < 2.5 || part > 4.5) { if (part > 4.5 && form.w < 0.5) l = vec3(0.28, 0.1, 0.0); float hp = still * (-0.2 - 0.3 * tall - 0.75 * bow) - 0.8 * rear - 0.45 * leave * air, hy = still * (1.0 - tall) * e.y; vec2 h = l.xy - vec2(0.2, 0.05); h = mat2(cos(hp), sin(hp), -sin(hp), cos(hp)) * h; l = vec3(0.2 + h.x * cos(hy) + 0.03 * bow, 0.05 + h.y + still * 0.055 * tall, l.z + h.x * sin(hy)); }
-          if (part > 2.5 && part < 3.5) { float legs = max(still, max(smoothstep(0.3, 0.1, t) * step(bird.w, 0.5), smoothstep(0.7, 0.35, rem) * lands)); l = mix(vec3(-0.12 + 0.3 * q.y, -0.075, q.z * 0.6), q, legs); if (still > 0.0) { vec2 h = l.xy; float b = -lift * still; l.xy = mix(l.xy, vec2(0.0, -0.09) + mat2(cos(b), sin(b), -sin(b), cos(b)) * (h - vec2(0.0, -0.09)), still); } }
+          // the neck bends along its length and reaches; the head keeps level whatever the body does, but for the jab
+          if (part > 1.5 && part < 2.5 || part > 4.5) { if (part > 4.5 && form.w < 0.5) l = vec3(0.28, 0.1, 0.0); float level = still * (0.05 * tall - 0.2 * e.x - 0.82 * e.y) - 0.25 * rear, hp = (level - lift) * mix(0.75, 1.0, still) * wing.x, reach = still * (0.05 * tall + 0.03 * e.x + 0.07 * e.y) * wing.x; vec2 h = l.xy - vec2(0.17, 0.03); h = mat2(cos(hp), sin(hp), -sin(hp), cos(hp)) * h; vec2 to = normalize(vec2(1.0, 0.5 + 1.3 * tall - 1.7 * e.x - 1.6 * e.y)); float hy = still * e.z * wing.x; l = vec3(0.17 + h.x * mix(1.0, cos(hy), 0.6) + to.x * reach, 0.03 + h.y + to.y * reach, l.z + (h.x - 0.1) * sin(hy) * wing.x); }
           if (part > 3.5 && part < 4.5) l.z *= 1.0 + 1.6 * hard;
-          float live = (bird.w > 0.5 ? smoothstep(0.0, 5.0, t) : 1.0) * (lands > 0.5 ? 1.0 : smoothstep(fly.z, fly.z - 30.0, along2(t))), k = max(bird.x, 0.0105 * distance(c, eyeAt)) * (0.9 + 0.2 * who.w) * live;
-          c.y += still * (0.27 * k + g.z * calm * (after ? 1.0 : 1.0 - tall)) + (1.0 - still) * 0.27 * k * max(smoothstep(0.35, 0.0, t) * step(bird.w, 0.5), smoothstep(0.35, 0.0, rem) * lands) - 0.07 * k * smoothstep(-0.16, -0.05, t) * smoothstep(0.04, -0.04, t) * step(bird.w, 0.5);
-          p = c + (f2 * l.x + u2 * l.y + r2 * l.z) * k; n = part > 0.5 && part < 1.5 ? normalize(mix(u2, normalize(u2 * 0.6 + r2 * wing.y), shut)) : normalize(f2 * qn.x + u2 * qn.y + r2 * qn.z); }`,
-      pose: `if (float(gl_InstanceID) >= fly.w) { p = vec3(0.0, -1e5, 0.0); return; } float air = step(0.15, T - left()) * step(0.4, form.z > 0.5 ? lasts() - T + left() : 1.0), k = deform > 0.0 ? air * clamp(0.4 - position.x + 0.5 * wing.x * wing.x, 0.0, 1.3) : 0.0; whole(T - 0.045 * deform * sqrt(pace) * k, position, normal, p, n); wetK = deform > 0.0 ? smoothstep(0.35, 1.0, k) : 1.0; a = position + who.w * 31.0;`,
-      tint: `{ vec3 c = backC * (0.85 + 0.35 * who.w); if (part < 0.5) { c = mix(c, bellyC, smoothstep(0.055, 0.0, position.y)); c = mix(c, darkC, smoothstep(0.17, 0.21, position.x) * smoothstep(-0.08, -0.03, position.y)); } else if (part < 1.5) { vec3 P, M; whole(windT, position, normal, P, M); float tip = smoothstep(0.68, 0.9, wing.x); if (dot(M, eyeAt - P) * 1.0 < 0.0) c = mix(bellyC, darkC, tip); else c = mix(c, darkC, tip); } else if (part < 2.5) c = mix(position.y < 0.085 ? bellyC : darkC, darkC, smoothstep(0.37, 0.42, position.x)); else if (part < 3.5) c = darkC * 1.3; else if (part < 4.5) c = mix(bellyC, darkC, smoothstep(-0.5, -0.56, position.x)); else c = darkC; vColor.rgb = c; }`,
+          // it is drawn out along its leap, and thinner for it
+          float leap = up0 * smoothstep(0.0, 0.07, t) * exp(-3.0 * max(t, 0.0)) * min(1.0, deform); l.x *= 1.0 + 0.3 * leap; if (part < 0.5) l.yz *= 1.0 - 0.18 * leap;
+          float live = (up0 < 0.5 ? smoothstep(0.0, 5.0, t) : 1.0) * (lands > 0.5 ? 1.0 : smoothstep(fly.z, fly.z - 30.0, along2(t))), k = max(bird.x, 0.0105 * distance(c, eyeAt)) * (0.9 + 0.2 * who.w) * live;
+          // it stands on its legs, which give: it leans from the hips, not from its middle, sits back as it leans, and sinks before it springs
+          float on = still + (1.0 - still) * max(up0 * smoothstep(0.35, 0.0, t), smoothstep(0.35, 0.0, rem) * lands), sink = 0.035 * max(e.x, 0.0) + 0.012 * e.y + 0.095 * crouch + 0.02 * runs * abs(sin(e.w * 3.14159)) - 0.02 * tall; vec2 hip = vec2(-0.07, -0.05), hr = vec2(hip.x * cos(lift) - hip.y * sin(lift), hip.x * sin(lift) + hip.y * cos(lift));
+          vec3 ground0 = c; c.y += (still * g.z * calm * (after ? 1.0 : 1.0 - tall)) + on * 0.27 * k; vec3 foot0 = c - vec3(0.0, 0.27 * k, 0.0); c += still * k * (f * (hip.x - hr.x - 0.045 * max(e.x, 0.0)) + vec3(0.0, hip.y - hr.y - sink, 0.0));
+          if (part > 2.5 && part < 3.5) { // a leg: its hip goes with the body, its foot stays where it was set down, and the joint between bends back by what is left over
+            float legs = max(still, max(up0 * smoothstep(0.3, 0.12, t), smoothstep(0.7, 0.35, rem) * lands)), st = 3.14159 * e.w + (wing.y > 0.0 ? 0.0 : 3.14159), sw = runs * sin(st); vec3 hipP = c + (f2 * hip.x + u2 * (hip.y - 0.03) + r2 * 0.052 * wing.y) * k, footP = foot0 + (sit * (-0.03 + 0.035 * wing.y * (who.x > 0.5 ? 1.0 : -1.0) * (1.0 - runs) + 0.12 * sw) + r * 0.055 * wing.y + vec3(0.0, 0.055 * runs * max(0.0, cos(st)), 0.0)) * k, tuck = c + (f2 * (-0.1 - 0.26 * wing.x) - u2 * 0.075 + r2 * 0.04 * wing.y) * k, m = mix(hipP, footP, wing.x) - sit * k * (0.035 + 0.9 * sink) * sin(3.14159 * wing.x);
+            p = mix(tuck, m, legs) + (sit * q.x + r * q.z + vec3(0.0, q.y, 0.0)) * k; n = normalize(sit * 0.3 + vec3(0.0, 0.6, 0.0)); return; }
+          p = c + (f2 * l.x + u2 * l.y + r2 * l.z) * k; n = part > 0.5 && part < 1.5 ? normalize(mix(u2, normalize(u2 * 0.6 + r2 * wing.y), shut)) : normalize(f2 * qn.x + u2 * qn.y + r2 * qn.z); }
+        /** How far the brush pulls each point of it, s: more the farther back it lies, in streaks, most as it leaves the ground, and by its speed after that; nothing of a bird that stands. */
+        float pulledBy(float T, out float wet) { float t = T - left(), rem = form.z > 0.5 ? lasts() - t : 9.0, go = step(0.0, t) * smoothstep(0.1, 0.6, rem); wet = 0.0; if (deform <= 0.0 || go <= 0.0 || part > 2.5 && part < 3.5) return 0.0;
+          float leap = bird.w > 0.5 ? 0.0 : smoothstep(0.0, 0.1, t) * exp(-1.7 * t), back = part > 0.5 && part < 1.5 ? smoothstep(0.12, -0.2, position.x) * (0.45 + 0.55 * wing.x) : part > 3.5 && part < 4.5 ? smoothstep(-0.2, -0.6, position.x) : part < 0.5 ? smoothstep(0.16, -0.36, position.x) * 0.8 : 0.0;
+          float line = part > 3.5 ? position.z * 60.0 : atan(position.y, position.z) * 2.2, s = 0.62 * h1(floor(line)) + 0.38 * h1(floor(line * 2.0) + 0.5), streak = smoothstep(0.25, 0.85, s), k = back * (0.3 + 1.1 * streak * streak);
+          // (a wing stays a wing: its tip trails, and one or two soft tongues are drawn out of its hind edge)
+          if (part > 0.5 && part < 1.5) { float m = 0.5 + 0.5 * sin(wing.x * (7.0 + 4.0 * who.y) + who.z * 9.0 + wing.y * 1.7); k = back * (0.05 + 0.75 * smoothstep(0.7, 1.02, wing.x) + 0.75 * m * m * m); }
+          wet = go * smoothstep(0.12, 0.75, k) * (0.35 + 0.65 * leap); return go * deform * sqrt(clamp(pace, 0.0, 1.0)) * k * (0.036 + 0.17 * leap); }`,
+      pulls: true,
+      pose: `if (float(gl_InstanceID) >= fly.w) { p = vec3(0.0, -1e5, 0.0); return; } float wet, late = pulledBy(T, wet); whole(T, late, position, normal, p, n); wetK = wet; a = (part > 0.5 && part < 1.5 ? vec3(position.x, 0.02, wing.x * wing.y) : position) + who.w * 31.0;`,
+      tint: `{ vec3 c = backC * (0.85 + 0.35 * who.w); if (part < 0.5) { c = mix(c, bellyC, smoothstep(0.055, 0.0, position.y)); c = mix(c, darkC, smoothstep(0.17, 0.21, position.x) * smoothstep(-0.08, -0.03, position.y)); } else if (part < 1.5) { vec3 P, M; whole(windT, 0.0, position, normal, P, M); float tip = smoothstep(0.68, 0.9, wing.x); if (dot(M, eyeAt - P) * 1.0 < 0.0) c = mix(bellyC, darkC, tip); else c = mix(c, darkC, tip); /* (feathers: a line between each two, and the hind edge paler) */ c *= 1.0 - 0.2 * step(0.5, fract(wing.x / 1.02 * 7.0 + 0.01)) * smoothstep(0.12, -0.05, position.x); c = mix(c, bellyC, 0.22 * smoothstep(-0.1, -0.17, position.x) * (1.0 - tip)); } else if (part < 2.5) c = mix(position.y < 0.085 ? bellyC : darkC, darkC, smoothstep(0.37, 0.42, position.x)); else if (part < 3.5) c = darkC * 1.3; else if (part < 4.5) c = mix(bellyC, darkC, smoothstep(-0.5, -0.56, position.x)); else c = darkC; vColor.rgb = c; }`,
     });
     this.mesh.visible = false;
   }

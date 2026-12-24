@@ -1,6 +1,7 @@
 // Birds that go up from a meadow as someone comes walking (the owner, 2026-12-24, about the live walk: "it looks like they're flying out of the ground"). One small piece of country and nothing else in it, seen as the walk sees: from 4.6 m, going on at 1.4 m a second.
 // The birds are the walk's own (../../painted), told the same things it tells them; so what is mended here is mended there.
-//   --view=now  as it was on 2026-12-24 (only at the commit that says so)
+//   --view=close  among them, from a hide: how they feed, seen from 8 m; then someone comes, and they go
+//   --view=now    as it was on 2026-12-24 (only at the commit that says so)
 import type { Cast, Stage, V3 } from "../stage";
 import { grasses, type Live, type Tuft } from "../flow";
 import { lit as stageLit } from "../stage";
@@ -36,16 +37,17 @@ function birds(sends: { t: number; n: number }[]): Live {
 }
 
 /** The new ones: they come over from the left and settle on the first open place before the film is two seconds old; the rest they do by themselves. */
-function grounded(): Live {
+function grounded(close = false): Live {
   const flock = new GroundBirds(7, stageLit); let at = 1e9;
-  return { meshes: [flock.mesh], tick(t) { if (t < at - 1e-6 || at > 1e8) { flock.clear(); at = -9; const h = here(at); (flock as unknown as { last: number }).last = 0; flock.come(h, "lapwing", 13, { x: BARE.x, z: -BARE.z }, { x: -62, z: 58 }, -8); } while (at < t - 1e-6) { at = Math.min(t, at + 1 / 30); flock.step(here(at)); } } };
+  return { meshes: [flock.mesh], tick(t) { if (t < at - 1e-6 || at > 1e8) { flock.clear(); at = -9; const h = here(at); (flock as unknown as { last: number }).last = 0; flock.come(h, "lapwing", 13, { x: BARE.x, z: -BARE.z }, { x: -62, z: 58 }, -8); } while (at < t - 1e-6) { at = Math.min(t, at + 1 / 30); flock.step(close ? { ...here(0), now: at, x: BARE.x - 4, z: -BARE.z - (at < 9 ? 60 : 12) } : here(at)); } } };
 }
+const hide = (t: number) => { const at: V3 = [BARE.x - 3.2 + 0.03 * t, y(BARE.x - 3.2, BARE.z + 8.6) + 1.7, BARE.z + 8.6]; return { at, look: [BARE.x - 0.2, y(BARE.x, BARE.z) + 0.55 + 1.1 * smooth(9.4, 11, t), BARE.z] as V3 }; };
 
 const scene = (view: string): Stage => {
   const start = camera(0);
   return {
     name: "Birds that go up",
-    camera: { ...camera(2), fov: 45 },
+    camera: view === "close" ? { ...hide(4), fov: 34 } : { ...camera(2), fov: 45 },
     sun: { az: -62, el: 27, color: "#ffe2b4", power: 6.2, reach: 62, centre: [0, 0, -22] },
     sky: { top: "#4f86cf", low: "#dfe6e2", glow: "#ffe9c4", glowPower: 0.45, clouds: 0.42, cloudColor: "#fffaf0", cloudShade: "#b3bfd6" },
     ambient: { sky: "#a9c2ee", ground: "#8f9a5e", power: 1.9 },
@@ -54,15 +56,16 @@ const scene = (view: string): Stage => {
       colour: (x, z, h) => { const c = hue(x, z), o = Math.hypot(x, z) < 90 ? open(x, z) : 0, far = smooth(300, 1500, Math.hypot(x, z)), e = mix(tone(SHORT, 0.85 + 0.3 * n01(x / 1.7, z / 1.7, 31)), EARTH, smooth(0.42, 0.68, n01(x / 2.4, z / 2.4, 32) + 0.35 * smooth(1.1, 0.4, Math.abs(x - path(z))))); return mix(mix(tone(c, 0.86 + 0.28 * n01(x / 3, z / 3, 33)), e, o), mix(hex("#5f7d4a"), hex("#7f93a0"), smooth(30, 160, h)), far); } },
     grade: { exposure: 1, saturation: 1.1, contrast: 1.05, shadows: "#e6ecfa", lights: "#fff8e8", vignette: 0.22 }, bloom: 0.7,
     build(s) { country(s); },
-    flows(s) { return [...meadow(s), view === "now" ? birds([{ t: 2.2, n: 4 }, { t: 8, n: 9 }]) : grounded()]; },
-    film: { secs: view === "now" ? 13 : SECS, camera, wind: 0.45, blow: [0.9, 0.3] },
+    flows(s) { return [...meadow(s, view), view === "now" ? birds([{ t: 2.2, n: 4 }, { t: 8, n: 9 }]) : grounded(view === "close")]; },
+    film: { secs: view === "now" ? 13 : view === "close" ? 12.5 : SECS, camera: view === "close" ? hide : camera, wind: 0.45, blow: [0.9, 0.3] },
   };
   void start;
 };
-function meadow(s: Cast): Live[] {
+function meadow(s: Cast, view: string): Live[] {
   const R = rng(4), long: Tuft[] = [], short: Tuft[] = [], bloom: Tuft[] = [], put = (l: Tuft[], x: number, z: number, h: number, c: V3) => l.push({ p: [x, s.ground(x, z), z], slope: [0, 0], h, c: c.map((v) => v ** 2.2) as V3, plume: 0 });
   for (let i = 0; i < 260000 && long.length < 33000; i++) {
     const u = R() ** 0.62, z = 10 - 78 * u, x = path(z) + (R() - 0.5) * (24 + 84 * u), o = open(x, z), c = tone(hue(x, z), 0.8 + 0.5 * R()); if (R() < 0.35 && u > 0.6) continue;
+    if (view === "close" && Math.hypot(x - hide(0).at[0], z - hide(0).at[2]) < 3.4) continue;
     if (o > 0.55) { if (short.length < 5200 && n01(x / 2.4, z / 2.4, 32) < 0.6 && Math.abs(x - path(z)) > 0.7) put(short, x, z, 0.07 + 0.08 * R(), tone(mix(c, SHORT, 0.6), 1.05)); continue; }
     const h = (0.34 + 0.34 * n01(x / 5, z / 5, 34)) * (1 - 0.6 * smooth(0.1, 0.55, o)); put(long, x, z, h, c);
     if (n01(x / 5, z / 5, 35) > 0.6 && R() < 0.1) put(bloom, x, z, h * 1.15, hex(["#f1ead6", "#e9c84e", "#c8b6e4"][Math.floor(n01(x / 14, z / 14, 36) * 2.99)]));
