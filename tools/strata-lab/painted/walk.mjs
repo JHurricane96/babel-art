@@ -15,6 +15,8 @@
 //   onward  does anything come, go or change its shape at once? We go straight on and look all the while from where we began: whatever changes from frame to frame is a seam
 //           (--at=km,... --pace=2 --far=40 --up=60 from above; --less=far,sharp,trees,low,grass,built to find out whose it is; --out=PATH: before and after of the largest)
 //   shadows do they end some way round us, or change there? From 60 m up, what lies in shadow at each distance, against the same with sharp ones everywhere (--at=km,...; --out=PATH; --turn=radians)
+//   company do the animals' and people's shadows and reflections come and go with them, or change as we come nearer? One herd, seen as large from every distance: how much of the picture is its shadow
+//           (the nearest herd on dry ground at --at=km,...), and how much its reflection for each point of itself (--film=km,...: the nearest in a film of water) (--out=PATH)
 //   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
@@ -776,6 +778,50 @@ try {
       if (o.url) for (const [k, u] of [["drawn", o.url], ["sharp", o.url2]]) writeFileSync(`${opt("out")}-${i}-${k}.png`, Buffer.from(u.split(",")[1], "base64"));
       const p = (v) => `${(100 * v).toFixed(0)}%`, bad = o.a.filter((q) => q.now > q.whole + 0.05);
       tell(!bad.length, `${o.name}: from 60 m up, light left where there is shadow with sharp ones everywhere: ${o.a.map((q) => `from ${q.from} m ${p(q.now)}, should be ${p(q.whole)} (${(100 * q.share).toFixed(1)}% of the ground there)`).join("; ")}`);
+    }
+    console.log(since());
+  }
+  if (what.includes("company")) {
+    // (the owner, 2026-12-24: "You can see the shadow popping here it's very obvious with the animals on the left." They had none until they came into the square of the sharp ones, and no reflection where the film
+    // rises toward us.) The herd stands still, and so do the wind and the light; we stand at several distances, and look at it through a glass, so that it is always as large
+    await page.evaluate(HELP);
+    const r = await page.evaluate(async ([dry, wet, show]) => {
+      const P = painted, G = P.parts.grids, L = P.parts.light, R = P.renderer, cam = P.parts.cam, dev = P.parts.dev(), scene = P.wood().group.parent, bands = P.herds.bands, figures = L.figures, st = P.style(), paint = st.draw, W = dev.out.width, H = dev.out.height, out = [], rest = () => new Promise((f) => setTimeout(f, 0));
+      for (const [km, film] of [...dry.map((k) => [k, false]), ...wet.map((k) => [k, true])]) {
+        await go(km); for (let i = 0; i < 90; i++) P.step(1 / 30); P.settle(); P.calm(true); st.draw = () => ""; P.draw(0);
+        const w = P.where(), o = P.origin(), yaw = w.yaw, name = document.getElementById("place").textContent, off = (h) => Math.hypot(h.herd.home.x - w.x, h.herd.home.z - w.z),
+          h = P.herds.all.filter((h) => G.film(h.herd.home.x, h.herd.home.z) === film && h.herd.animals.length > 2 && off(h) < 300).sort((a, b) => off(a) - off(b))[0];
+        if (!h) { out.push({ km, name, film }); P.calm(false); st.draw = paint; continue; }
+        // (a film is seen from where we came to it, and no further off: who knows what lies there)
+        const m = h.herd.home, D = off(h), to = film ? Math.atan2(m.x - w.x, m.z - w.z) : yaw, rows = [],
+          look = (d) => { /* (twice: a phone draws its shadows every other frame) */ P.draw(0); P.draw(0); const fov = cam.fov, q = cam.quaternion.clone(); cam.fov = (2 * Math.atan(9 / d) * 180) / Math.PI; cam.updateProjectionMatrix(); cam.lookAt(m.x - o.x, G.height(m.x, m.z) + (film ? 0 : 1), o.z - m.z); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = false; return () => { cam.fov = fov; cam.quaternion.copy(q); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }; },
+          grab = () => { dev.run(R, scene, cam); const f = new Uint8Array(W * H * 4); R.readRenderTargetPixels(dev.out, 0, 0, W, H, f); return f; },
+          other = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 15) n++; return n; };
+        for (const d of film ? [1, 0.85, 0.7, 0.55, 0.45].map((k) => D * k) : [250, 170, 135, 115, 90, 60]) {
+          P.eye.x = m.x - o.x - Math.sin(to) * d; P.eye.z = m.z - o.z - Math.cos(to) * d; P.eye.yaw = to; P.eye.pitch = 0; P.eye.up = film ? 4.6 : 0.2 * d; P.draw(9);
+          let back = look(d); const a = grab(); let part;
+          if (film) {
+            const seen = bands.map((b) => [b.mirror.visible, b.mesh.visible]);
+            for (const b of bands) b.mirror.visible = false; const b1 = grab(); for (const b of bands) b.mesh.visible = false; const none = grab(); bands.forEach((b, i) => ([b.mirror.visible, b.mesh.visible] = seen[i]));
+            back(); part = other(a, b1) / other(b1, none);
+          } else {
+            back(); if (figures) L.figures = []; for (const b of bands) b.mesh.castShadow = false; back = look(d); const b1 = grab(); back(); if (figures) L.figures = figures; for (const b of bands) b.mesh.castShadow = true;
+            part = 0; for (let i = 0; i < a.length; i += 4) part += Math.max(0, b1[i] + b1[i + 1] + b1[i + 2] - a[i] - a[i + 1] - a[i + 2]); part /= 3 * 255;
+          }
+          const row = { d, part };
+          if (show) { const c = document.createElement("canvas"), im = new ImageData(W, H); c.width = W; c.height = H; for (let y = 0; y < H; y++) for (let x = 0; x < W * 4; x++) im.data[y * W * 4 + x] = x % 4 === 3 ? 255 : a[(H - 1 - y) * W * 4 + x]; c.getContext("2d").putImageData(im, 0, 0); row.url = c.toDataURL("image/png"); }
+          rows.push(row); await rest();
+        }
+        st.draw = paint; P.calm(false); P.eye.up = 1.7; out.push({ km, name, film, kind: h.kind, n: h.herd.animals.length, rows });
+      }
+      return out;
+    }, [opt("at", "5").split(",").filter(Boolean).map(Number), opt("film", "10.3").split(",").filter(Boolean).map(Number), !!opt("out", "")]);
+    for (const o of r) {
+      if (!o.rows) { tell(false, `${o.name}, ${o.km} km: no herd ${o.film ? "in a film of water" : "on dry ground"} within 300 m, so nothing was looked at`); continue; }
+      const v = o.rows.map((q) => q.part), most = Math.max(...v), least = Math.min(...v);
+      if (!o.film && most < 10) { tell(false, `${o.name}, ${o.km} km: ${o.n} of ${o.kind} stand in the shade at every distance, so nothing was looked at`); continue; }
+      tell(most > (o.film ? 0.3 : 10) && least > 0.7 * most, `${o.name}: ${o.n} of ${o.kind}, ${o.film ? "their reflection for each point of themselves" : "how dark their shadows make the ground"}: ${o.rows.map((q) => `at ${q.d.toFixed(0)} m ${q.part.toFixed(o.film ? 2 : 0)}`).join(", ")}`);
+      for (const q of o.rows) if (q.url) writeFileSync(`${opt("out")}-${o.km}-${q.d.toFixed(0)}m.png`, Buffer.from(q.url.split(",")[1], "base64"));
     }
     console.log(since());
   }

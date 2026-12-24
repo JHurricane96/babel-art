@@ -156,7 +156,7 @@ const RULES: Record<string, Rule[]> = {
 };
 Object.assign(RULES, {
   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
-  "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8]), t("thicket", 62, 0.62, [2.6, 4.3], { n: [1, 2], patch: [190, 0.62] })],
+  "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8]), t("thicket", 56, 0.5, [2.6, 4.3], { n: [1, 2], patch: [190, 0.6] })],
   "Jungle towers": [t("kapok", 130, 0.5, [26, 34], { steep: 0.6 }), t("bamboo", 10, 0.55, [6, 12], { patch: [60, 0.2], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
   "Rice terraces": [t("bamboo", 9, 0.7, [7, 12], { patch: [42, 0.14], steep: 1 })],
   "Blue ice": [t("serac", 120, 0.6, [2, 7], { n: [3, 10], spread: 16, steep: 0.5, snow: true })],
@@ -216,8 +216,10 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
           b = water ? -1 : kinds[i * 2 + 1],
           // (over water: as the land beside it has it)
           q = water ? (any.wet || any.float ? any : undefined) : any.float ? undefined : byBiome[b]?.find((e) => `${e.of} ${e.cell}` === key);
-        if (!q || hash2(c, r, salt + 2) >= q.p || (q.near && clear(x, z, q.near))) continue;
-        if (q.patch) {
+        // (thickets come more often near the way: the owner chose them on pictures with four within a hundred metres)
+        const by = q?.of === "thicket" && !clear(x, z, 110);
+        if (!q || hash2(c, r, salt + 2) >= (by ? 0.9 : q.p) || (q.near && clear(x, z, q.near))) continue;
+        if (q.patch && !by) {
           const v = 0.7 * vnoise(x / q.patch[0], z / q.patch[0], salt + 3) + 0.3 * vnoise(x / (q.patch[0] * 0.31), z / (q.patch[0] * 0.31), salt + 4);
           if (v < 0.72 - 0.44 * q.patch[1]) continue;
         }
