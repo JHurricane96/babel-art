@@ -28,6 +28,7 @@
 //   first   before the first picture of a place, the land that is not in view is only sketched, and laid in full behind it: is anything to be seen of that? (What drifts in the air is left out: it is never twice in the same place, and blown sand looked like a fault.) (--places=0,2,4,6; --parts: with what left out is it gone? --whole: all of the land from the start, to see what else changes)
 //   lacks   the shapes of trees and bushes are made as one comes near them: walking on at once from a place just come to, is any late? (--places=2,5 --paces=6,30 --s=12)
 //   blanks  while the wood is chosen anew, spread over frames as on the page (--patient --lite --pace=30): is every kind that stands far off drawn in every frame, as a shape or as a picture, and not as both? Nothing is drawn. (It found 26 that were not, in a page that hid the shapes too soon and had room for 8 kinds.)
+//   hops    on and back along the day by the steps beside its bar (--places=2,4 --steps=100,-300,1000): is one where one asked to be, does what is laid afterwards show, and is it as it was where one has been?
 //   triangles  how many triangles does a frame draw, and in what? No card needed. At places along the day (--at=km,km...; without it the day's places), as a phone has it with
 //           --lite --w=288 --h=324. --walk=14: come there on foot, for so many seconds; --budget=800000: fails where the scene has more besides grass
 //   echo    lines in the sky that follow a hard edge (a far ridge, a crown)? How uneven the sky is just outside the skyline, against further off, with each brush step left out in turn
@@ -75,7 +76,7 @@ try {
   if (day) await page.addInitScript((d) => void (window.paintedDay = d), day);
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${what.includes("first") && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -885,6 +886,45 @@ try {
         }
       }
     }
+  }
+  if (what.includes("hops")) {
+    // (on and back by the buttons beside the day's bar: is one where one asked to be, and is anything to be seen of what is laid after that?)
+    for (const place of opt("places", "2,4").split(",").map(Number)) {
+      const rows = await page.evaluate(async ([place, steps]) => {
+        const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), rest = () => new Promise((f) => setTimeout(f, 2)), [W, H] = [(t.width = c.width), (t.height = c.height)], g = t.getContext("2d", { willReadFrequently: true }), B = 16, rows = [];
+        const pic = () => { const yaw = P.eye.yaw; P.set({ time: 20 }); P.eye.yaw = yaw; P.pose(1e3); P.style().resize(W, H, true); for (let i = 0; i < 6; i++) P.draw(1 / 30); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; },
+          settle = async () => { for (let k = 0; (P.completing() || P.busy() || k < 200) && k < 20000; k++) { P.step(0); if (k % 4 === 0) await rest(); } };
+        await P.go(place);
+        await settle();
+        // (onto the way: a place's own view may be a metre or two beside it)
+        await P.seek(P.day());
+        await settle();
+        // (back where we have been it must look as it did, the light too)
+        const been = new Map([[`${P.day().toFixed(0)} ${P.eye.yaw.toFixed(3)}`, pic()]]), start = c.toDataURL();
+        for (const by of steps) {
+          const to = P.day() + by, t0 = performance.now(), n = P.goings().length;
+          await P.seek(to);
+          const took = performance.now() - t0, last = P.goings().at(-1), off = P.day() - to, a = pic(), pa = c.toDataURL();
+          await settle();
+          const b = pic(), d = [];
+          let sum = 0;
+          for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+          for (let y = 0; y + B <= H; y += B) for (let u = 0; u + B <= W; u += B) { let s = 0; for (let v = 0; v < B; v++) for (let q = 0; q < B; q++) { const k = ((y + v) * W + u + q) * 4; s += b[k] + b[k + 1] + b[k + 2] - a[k] - a[k + 1] - a[k + 2]; } d.push([Math.abs(s) / (3 * B * B), u / W, y / H]); }
+          d.sort((p, q) => q[0] - p[0]);
+          const at = `${P.day().toFixed(0)} ${P.eye.yaw.toFixed(3)}`, was = been.get(at);
+          let again;
+          if (was) { again = 0; for (let i = 0; i < b.length; i++) again += Math.abs(was[i] - b[i]) / (3 * W * H); }
+          been.set(at, b);
+          rows.push({ again, by, off, took, hop: last.hop !== undefined && P.goings().length > n, km: P.day() / 1000, mean: sum / (3 * W * H), worst: d[0], shows: d.filter((v) => v[0] > 8).length / d.length, aim: P.aim(), pics: [pa, c.toDataURL(), start] });
+        }
+        return rows;
+      }, [place, opt("steps", "100,100,-300,1000,-100").split(",").map(Number)]);
+      rows.forEach((r, i) => {
+        tell(!(r.again > 0.6) && Math.abs(r.off) < 25 && r.aim === undefined && r.shows < 0.002 && r.worst[0] < 14, `${r.by > 0 ? "+" : ""}${r.by} m to ${r.km.toFixed(2)} km (${r.off.toFixed(0)} m off): ${r.hop ? "a step" : "gone to as a place"}, ${(r.took / 1000).toFixed(1)} s; what is laid after changes the picture by ${r.mean.toFixed(2)} of 255, the worst patch by ${r.worst[0].toFixed(0)} (at ${r.worst.slice(1).map((v) => v.toFixed(2)).join(", ")})${r.again === undefined ? "" : `; ${r.again.toFixed(2)} from how it was here before`}`);
+        if (opt("out", "")) r.pics.forEach((p, k) => writeFileSync(`${opt("out")}-${place}-${i}-${k}.png`, Buffer.from(p.split(",")[1], "base64")));
+      });
+    }
+    console.log(since());
   }
   if (what.includes("first")) {
     // (the page is asked for the quick land of a visitor, which a check is spared otherwise)

@@ -10,7 +10,7 @@ import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec, hash2 } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, cumulativeOf, pointAt } from "../vista/journey";
-import { type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
+import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
 import { REGIONS, regionOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { FINE, Styler } from "../concept/stage/looks";
@@ -20,6 +20,7 @@ import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, OWN, terrain } from "./ground";
 import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
+import { DayBar, stretches } from "./seek";
 import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
@@ -452,7 +453,7 @@ function shape(w: Wood, want: Map<number, number>, most = Infinity, over = stale
             kind = (id - seed) / w.seeds;
           p = ask({ type: "tree", kind, seed, lod }, over, () => have.delete(key)).then((d) => new Promise<void>((ok) => {
             const put = () => (ready(w.add(kind, seed, lod, d.tree)), (w.again = true), ok());
-            if (leaving) put();
+            if (leaving || hopping) put();
             else arrived.push(put);
           }));
           have.set(key, p);
@@ -467,7 +468,7 @@ function purge() {
 }
 /** Before the first picture of a place the land need only be sketched (../vista/grids.ts, `buildBand`) where we do not look, and are not near: it is laid in full behind the picture
  * (`complete`). Which parts of a band those are. (Hills out of sight throw shadows into it: a sketch of them will do, with the lowest sun, too.) */
-const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: Spot) => (r0: number) => {
+const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: { x: number; z: number; az: number }) => (r0: number) => {
   const near = [300, 2600, 0][gi],
     side = [130, 700, 5000][gi],
     tan = Math.tan(Math.min(1.45, half() + 0.12)),
@@ -598,6 +599,8 @@ function sweep() {
 }
 const STRIPS = 64,
   laying: [boolean, boolean] = [false, false];
+/** Where the fine one that is being laid will lie. */
+let laying0: GridSpec | undefined;
 /** Lay a grid anew round a place, behind what is being drawn, and change over to it. */
 async function lay(gi: 0 | 1, x: number, z: number) {
   const my = trip,
@@ -608,6 +611,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     trees: Float32Array[] = [],
     lows: Float32Array[] = [];
   laying[gi] = true;
+  if (!gi) laying0 = s;
   // (it takes the spare grid, where the next place may lie)
   if (fore) (fore = undefined), purge();
   await bands(gi, s, gi ? [] : way.slice(Math.max(0, inside.indexOf(true) - 1), inside.lastIndexOf(true) + 2), (b, r0, r1) => {
@@ -637,6 +641,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   await chore(() => {
     grids.swap(gi, s);
     lies[gi] = "whole";
+    if (!gi) laying0 = undefined;
     light.hillsIn(gi, false);
     if (stand) wood.plant(stand[0]), low.plant(stand[1]), (light.stale = true);
     grass.again();
@@ -653,7 +658,7 @@ async function complete(p: Spot, farToo: boolean) {
   const my = trip,
     s = spec(2, p.x, p.z);
   completing = true;
-  await Promise.all([lay(0, p.x, p.z), lay(1, p.x, p.z), farToo && bands(2, s, [], (b, r0, r1) => chore(() => my === trip && grids.fill(2, r0, r1, b))).then(() => chore(() => my === trip && (grids.swap(2, s), (lies[2] = "whole"))))]);
+  await Promise.all([lay(0, p.x, p.z), lies[1] !== "whole" && lay(1, p.x, p.z), farToo && bands(2, s, [], (b, r0, r1) => chore(() => my === trip && grids.fill(2, r0, r1, b))).then(() => chore(() => my === trip && (grids.swap(2, s), (lies[2] = "whole"))))]);
   if (my !== trip) return;
   completing = false;
   mark("complete");
@@ -665,7 +670,7 @@ interface Fore {
   specs: [GridSpec, GridSpec];
   trees: Float32Array[];
   lows: Float32Array[];
-  road: { way: [number, number][]; wayAt: number[]; knots: [number, number][]; cursor: number };
+  road: { way: [number, number][]; wayAt: number[]; knots: [number, number][]; cursor: number; past: number };
   /** All of it is there, and the shapes for its first picture are on the card. */
   whole: boolean;
 }
@@ -699,7 +704,7 @@ function stream() {
     if (laying[gi]) continue;
     const g = GRIDS[gi],
       lead = gi ? 2500 : Math.min(700, 300 + going * 5),
-      [x, z] = walkOn ? pointAt(way, wayAt, along + lead) : [eye.x + origin.x, eye.z + origin.z],
+      [x, z] = walkOn ? onWay(along + lead) : [eye.x + origin.x, eye.z + origin.z],
       s = spec(gi, x, z);
     if (Math.max(Math.abs(s.x0 - g.x0), Math.abs(s.z0 - g.z0)) > (gi ? 5000 : 384)) void lay(gi, x, z).catch(fail);
   }
@@ -718,6 +723,8 @@ const room = () => {
 let coarse: { pts: [number, number][]; at: number[] } = { pts: [], at: [] },
   way: [number, number][] = [],
   wayAt: number[] = [0],
+  /** So much of it lies behind the place we went to: from there it is counted, and back from there below nothing. */
+  past = 0,
   /** Metres along the detailed way, and along the day's: the one found so far ends at `cursor` of the other. */
   knots: [number, number][] = [],
   cursor = 0,
@@ -728,7 +735,8 @@ let coarse: { pts: [number, number][]; at: number[] } = { pts: [], at: [] },
   /** How fast we are going (m/s). */
   going = 0;
 let said: number | undefined;
-const wayEnd = () => wayAt[wayAt.length - 1],
+const wayEnd = () => wayAt[wayAt.length - 1] - past,
+  onWay = (s: number) => pointAt(way, wayAt, s + past),
   dayEnd = () => coarse.at[coarse.at.length - 1],
   /** Metres along the day's walk. (A check may say it is elsewhere, for the light.) */
   day = () => {
@@ -739,13 +747,18 @@ const wayEnd = () => wayAt[wayAt.length - 1],
       [a0, d0] = knots[i - 1] ?? knots[0];
     return d0 + (d1 - d0) * (a1 > a0 ? Math.min(1, Math.max(0, (along - a0) / (a1 - a0))) : 0);
   };
-/** The way on from a place, in full detail, for so many metres (as `find` finds it). */
+/** The way on from a place, in full detail, for so many metres (`find` finds more of it), and a piece of the way there, for whoever wants to go back a little. */
+const BEHIND = 1500;
 async function trace(p: Spot, to: number): Promise<Fore["road"]> {
-  let way: [number, number][] = [[p.x, p.z]],
-    wayAt = [0],
+  const from = Math.max(0, p.at - BEHIND),
+    // (sought from here backwards: so it ends just where we stand)
+    back: [number, number][] | undefined = p.at - from > 60 ? (await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x: p.x, z: p.z, to: from })).way : undefined;
+  let way: [number, number][] = back && back.length > 1 ? back.reverse() : [[p.x, p.z]],
+    wayAt = cumulativeOf(way),
     cursor = p.at;
-  const knots: [number, number][] = [[0, p.at]];
-  while (wayAt[wayAt.length - 1] < to && cursor < dayEnd() - 1) {
+  const past = wayAt[wayAt.length - 1],
+    knots: [number, number][] = past ? [[-past, from], [0, p.at]] : [[0, p.at]];
+  while (wayAt[wayAt.length - 1] < past + to && cursor < dayEnd() - 1) {
     const [x, z] = way[way.length - 1],
       until = Math.min(dayEnd(), cursor + 2500),
       d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
@@ -754,9 +767,9 @@ async function trace(p: Spot, to: number): Promise<Fore["road"]> {
     if (way.length < 2) way = d.way;
     else append(way, d.way);
     wayAt = cumulativeOf(way);
-    knots.push([wayAt[wayAt.length - 1], cursor]);
+    knots.push([wayAt[wayAt.length - 1] - past, cursor]);
   }
-  return { way, wayAt, knots, cursor };
+  return { way, wayAt, knots, cursor, past };
 }
 /** Find the way on, until it reaches `to` metres. */
 async function find(to: number) {
@@ -850,6 +863,18 @@ async function foresee() {
     }
   }
 }
+/** Be somewhere else, at once: nothing goes on from where we were. */
+function stand(p: { x: number; z: number }, yaw: number, pitch: number) {
+  Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw, pitch });
+  Object.assign(gaze, { yaw, pitch, v: 0, w: 0 });
+  Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
+  Object.assign(lean, { to: 0, now: 0, v: 0, held: 99 });
+  Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
+  icy = nameOf(grids.kind(p.x, p.z)) === "Blue ice" ? 1 : 0;
+  frames = 0;
+  landed = true;
+  floor = floorTo = lowest(p.x, p.z, yaw);
+}
 /** Go to a place of the day, or to any other spot. Whoever is asked to go on to yet another before that is there lets it be: only the last one goes on to its end (true). */
 async function go(to: number | Spot): Promise<boolean> {
   const p = typeof to === "number" ? places[to] : to,
@@ -884,6 +909,9 @@ async function travel(p: Spot, i: number): Promise<boolean> {
       }, quick ? unseen(gi, s, p) : undefined).then(() => my === trip && (grids.swap(gi, s), (lies[gi] = quick ? "sketched" : "whole")));
     },
     farToo = lies[2] !== "whole",
+    // (going on by a little, the land round about is the same)
+    m = spec(1, p.x, p.z),
+    middleToo = lies[1] !== "whole" || Math.max(Math.abs(m.x0 - GRIDS[1].x0), Math.abs(m.z0 - GRIDS[1].z0)) > 5000,
     // (as `dress` will have it)
     sun = weather === "day" ? ((suns = daySuns()), sunAlong(p.at)) : sunFor(p, light1.fixed(weather).look.sun.el, ground);
   bound = { p, sun, weather };
@@ -904,10 +932,11 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   here = i;
   leaving = true;
   chores = [];
-  laying[0] = laying[1] = false;
+  laying[0] = laying[1] = finding = false;
+  laying0 = undefined;
   striping = 0;
   sweeping = -1;
-  along = going = 0;
+  along = going = past = 0;
   way = [[p.x, p.z]];
   wayAt = [0];
   knots = [[0, p.at]];
@@ -915,13 +944,15 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   label(p.biome, p.at);
   say("Building the land…");
   if (ready1) {
-    ({ way, wayAt, knots, cursor } = ready1.road);
+    ({ way, wayAt, knots, cursor, past } = ready1.road);
     trees.push(...ready1.trees), lows.push(...ready1.lows);
     for (const gi of [1, 0] as const) grids.swap(gi, ready1.specs[gi]), (lies[gi] = "sketched");
   } else {
-    const rest = farToo ? [build(2, []), build(1, [])] : [build(1, [])];
-    await find(5000);
-    await Promise.all([...rest, my === trip && build(0, way)]);
+    const rest = [farToo && build(2, []), middleToo && build(1, [])],
+      road = await trace(p, 5000);
+    if (my !== trip) return false;
+    ({ way, wayAt, knots, cursor, past } = road);
+    await Promise.all([...rest, build(0, way)]);
   }
   if (my !== trip) return false;
   mark("land");
@@ -949,21 +980,13 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   low.plant(low.sorted(U));
   light.stale = true;
   put(p.x, p.z);
-  Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw: p.az, pitch: -0.03 });
+  stand(p, p.az, -0.03);
   leaving = false;
-  Object.assign(gaze, { yaw: p.az, pitch: -0.03, v: 0, w: 0 });
-  Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
-  Object.assign(lean, { to: 0, now: 0, v: 0, held: 99 });
-  Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   life.clear(time);
   herds.clear();
   works.clear();
   works.changed?.();
   clime.go(p.biome, 1);
-  icy = nameOf(p.biome) === "Blue ice" ? 1 : 0;
-  frames = 0;
-  landed = true;
-  floor = floorTo = lowest(p.x, p.z, p.az);
   dress();
   resize();
   style?.resize(size.w, size.h, true);
@@ -1025,11 +1048,121 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   if (quick) void complete(p, farToo).catch(fail);
   return true;
 }
+// ---- Seeking --------------------------------------------------------------------------------------------------
+// By the bar under the picture and the buttons beside it (seek.ts), to any metre of the day. A little way on or back lies there already, and is but a step (`hop`); further off is gone to as to a place.
+/** Where we are being taken to, along the day (m), until we are there: whoever presses again means from there. */
+let aim: number | undefined,
+  hopping = false;
+/** The place one is at or has passed last; and those the arrows go to from there: back to the one just passed before the one before it. */
+const lastPlace = (at: number) => Math.max(0, places.filter((q) => q.at <= at).length - 1),
+  nextPlace = (at: number) => Math.max(0, places.findIndex((q) => q.at > at + 60)),
+  placeBefore = (at: number) => (places.filter((q) => q.at < at - 150).length || places.length) - 1;
+/** How far the day goes. */
+const dayTo = () => Math.min(dayEnd(), dayLong),
+  /** Where on the way found so far a metre of the day is, or nothing. */
+  wayTo = (at: number) => {
+    if (knots.length < 2 || at < knots[0][1] || at > knots[knots.length - 1][1]) return undefined;
+    const i = Math.max(1, knots.findIndex((k) => k[1] >= at)),
+      [a0, d0] = knots[i - 1],
+      [a1, d1] = knots[i];
+    return a0 + ((a1 - a0) * (at - d0)) / Math.max(1e-6, d1 - d0);
+  },
+  /** Which way the walk goes on from there. */
+  onward = (s: number) => {
+    const [ax, az] = onWay(Math.min(s, wayEnd() - 60)),
+      [bx, bz] = onWay(Math.min(wayEnd(), s + 90));
+    return Math.atan2(bx - ax, bz - az);
+  };
+/** Whether what is seen from there lies there: near the middle of the fine grid, as when it was laid for it, and no part of it only sketched. */
+function covered(q: { x: number; z: number; az: number }) {
+  const c = spec(0, q.x, q.z);
+  // (the one being laid comes in the place of this one, and must do too)
+  for (const g of [GRIDS[0], laying0]) if (g && Math.max(Math.abs(c.x0 - g.x0), Math.abs(c.z0 - g.z0)) > 384) return false;
+  for (const gi of [0, 1, 2] as const) {
+    if (lies[gi] === "whole") continue;
+    if (lies[gi] !== "sketched" || !bound) return false;
+    const need = unseen(gi, GRIDS[gi], q),
+      have = unseen(gi, GRIDS[gi], bound.p);
+    for (let r0 = 0; r0 < GRIDS[gi].n; r0 += 128) {
+      const h = have(r0);
+      if (need(r0).some((v, k) => !v && h[k])) return false;
+    }
+  }
+  return true;
+}
+/** Go on or back by a step, if what is there to be seen lies there already: nothing is left but the light to be set. */
+async function hop(at: number, mine: number): Promise<boolean> {
+  const s = wayTo(at);
+  if (s === undefined || leaving || !warmed) return false;
+  const [x, z] = onWay(s),
+    // (standing, one looks where one looked)
+    az = walkOn ? onward(s) : eye.yaw,
+    my = trip,
+    t = performance.now();
+  if (!covered({ x, z, az })) return false;
+  const see = { x, z, yaw: az };
+  hopping = true;
+  try {
+    // (what has been grown and waits for its turn to be put on the card)
+    for (const f of arrived.splice(0)) f();
+    await Promise.all([shape(wood, wood.coming(see, half(), 0), 0), shape(low, low.coming(see, half(), 0), 0)]);
+  } finally {
+    hopping = false;
+  }
+  if (my !== trip || mine !== wishes) return true;
+  if (!covered({ x, z, az })) return false;
+  const pitch = walkOn ? -0.03 : eye.pitch;
+  along = s;
+  going = 0;
+  stand({ x, z }, az, pitch);
+  reorigin();
+  here = lastPlace(at);
+  clime.go(grids.kind(x, z), 1);
+  label(grids.kind(x, z), day());
+  // (the light of that hour, and all that goes by where we stand, at once; the sky and its wind stay as they are)
+  resets++;
+  sweeping = -1;
+  light.stale = true;
+  shine();
+  light.lead(eye.x, eye.z, az, 1);
+  opened = ahead = sunny({ x, z, az }, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
+  light.open(opened);
+  light.hills();
+  clouds(0, true);
+  renderer.shadowMap.needsUpdate = true;
+  dev?.set(moment.look, floor);
+  grass.again();
+  style?.resize(size.w, size.h, true);
+  goings.push({ place: here, hop: Math.round(performance.now() - t) });
+  return true;
+}
+/** Go to a metre of the day. */
+async function seek(at: number) {
+  const mine = ++wishes;
+  at = Math.max(0, Math.min(dayTo() - 20, at));
+  aim = at;
+  dayBar.show(at);
+  try {
+    if (await hop(at, mine)) return;
+    if (mine !== wishes) return;
+    const { spot: p } = (await ask({ type: "spot", coarse: coarse.pts, coarseAt: coarse.at, at })) as { spot: Spot };
+    if (mine !== wishes) return;
+    // (on the walk one looks along the way, and does not turn to it from the best view)
+    if (walkOn) {
+      const [bx, bz] = pointAt(coarse.pts, coarse.at, at + 150);
+      p.az = Math.atan2(bx - p.x, bz - p.z);
+    }
+    await go(p);
+  } finally {
+    if (mine === wishes) aim = undefined;
+  }
+}
 const nameOf = (b: number) => REGIONS[regionOf(b)]?.name ?? BIOMES[b]?.name ?? "";
 /** Say where we are: the biome underfoot, and how far along the day's walk. */
 let named = -1;
 let other = 0;
 function label(biome: number, at: number, walking = false) {
+  dayBar.show(aim ?? at);
   // (where two countries grow into one another it is still the first, until we have been a while in the next)
   if (biome >= 0 && biome !== 255 && (!walking || regionOf(biome) === regionOf(named) || ++other > 12)) (named = biome), (other = 0);
   else if (regionOf(biome) === regionOf(named)) other = 0;
@@ -1054,7 +1187,7 @@ function lift() {
   if (rise.t < rise.stay) return;
   const x = eye.x + origin.x,
     z = eye.z + origin.z,
-    n = Math.floor(along) % 9973;
+    n = Math.abs(Math.floor(along)) % 9973;
   rise.t = 0;
   if (rise.to > 0) (rise.to = 0), (rise.stay = 85 + 55 * hash2(n, 3, 901));
   else {
@@ -1062,7 +1195,7 @@ function lift() {
     const up = 15 + 17 * hash2(n, 1, 901),
       far = Math.max(60, Math.min(600, going * 75));
     let crowns = wood.crowns(x, z, 30);
-    for (let d = 40; d <= far; d += 40) crowns = Math.max(crowns, wood.crowns(...pointAt(way, wayAt, Math.min(wayEnd(), along + d)), 30));
+    for (let d = 40; d <= far; d += 40) crowns = Math.max(crowns, wood.crowns(...onWay(Math.min(wayEnd(), along + d)), 30));
     const need = crowns > 0 ? crowns + 5 - grids.height(x, z) - eye.up : 0,
       to = Math.max(up, need),
       gain = score(view(x, z, eye.yaw, eye.up + to)) - score(view(x, z, eye.yaw, eye.up));
@@ -1095,8 +1228,8 @@ function sights(x: number, z: number) {
 function weigh(v: number) {
   const s = [0, 5 * v].map((d) => {
       const a = Math.min(wayEnd() - 60, along + d),
-        [x, z] = pointAt(way, wayAt, a),
-        [tx, tz] = pointAt(way, wayAt, a + 60);
+        [x, z] = onWay(a),
+        [tx, tz] = onWay(a + 60);
       return { x, z, az: Math.atan2(tx - x, tz - z) };
     }),
     things = sights(s[0].x, s[0].z),
@@ -1115,11 +1248,11 @@ function weigh(v: number) {
 function about(): Here {
   const x = eye.x + origin.x,
     z = eye.z + origin.z,
-    [ax, az] = walkOn ? pointAt(way, wayAt, along + 4) : [x, z];
+    [ax, az] = walkOn ? onWay(along + 4) : [x, z];
   return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), crowns: wood.crowns };
 }
 /** And the herds. */
-const walker = (): Walker => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: (s) => pointAt(way, wayAt, Math.max(0, Math.min(wayEnd(), s))), going, half: half() });
+const walker = (): Walker => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half() });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
@@ -1161,7 +1294,8 @@ function advance(dt: number) {
   // (and let go of if we set out before it is whole)
   if (walkOn && fore && !fore.whole) (fore = undefined), purge();
   idle1 = quick && patient && !walkOn && !leaving && !completing && !fore && !laying[0] && !laying[1] && !finding && !queue.length && !busy.size && !chores.length && !arrived.length ? idle1 + dt : 0;
-  if (idle1 > 1 && places.length > 1) (idle1 = 0), void prepare(places[(here + 1) % places.length]).catch(fail);
+  if (fore && !leaving && fore.p !== places[nextPlace(day())]) (fore = undefined), purge();
+  if (idle1 > 1 && places.length > 1) (idle1 = 0), void prepare(places[nextPlace(day())]).catch(fail);
   // (shapes for what we come near to, well before we do)
   if (ticks % 20 === 7 && quick && !leaving) {
     const at = { x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw };
@@ -1176,11 +1310,11 @@ function advance(dt: number) {
 }
 /** On along the way. */
 function walk(dt: number) {
-  const [ax, az] = pointAt(way, wayAt, along - 2),
-    [bx, bz] = pointAt(way, wayAt, along + 2),
+  const [ax, az] = onWay(along - 2),
+    [bx, bz] = onWay(along + 2),
     grade = (grids.height(bx, bz) - grids.height(ax, az)) / 4,
     v = (WALK * pace) / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade)),
-    [px, pz] = pointAt(way, wayAt, along),
+    [px, pz] = onWay(along),
     dx = px - origin.x - eye.x,
     dz = pz - origin.z - eye.z,
     off = Math.hypot(dx, dz);
@@ -1203,7 +1337,7 @@ function walk(dt: number) {
   lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
   lean.now += lean.v * dt;
   // look to where the way goes, some way on, turning as a head does: gently off, never fast
-  const [tx, tz] = pointAt(way, wayAt, Math.min(wayEnd(), along + 90)),
+  const [tx, tz] = onWay(Math.min(wayEnd(), along + 90)),
     ux = tx - origin.x - eye.x,
     uz = tz - origin.z - eye.z,
     d = Math.hypot(ux, uz);
@@ -1283,6 +1417,7 @@ async function start() {
   const want = Q.get("place"),
     best = places.reduce((a, p, i) => (p.score > places[a].score ? i : a), 0);
   coarse = { pts: found.coarse, at: found.coarseAt };
+  dayBar.set(stretches((s) => regionOf(biomeAt(...pointAt(coarse.pts, coarse.at, s))), dayTo()), dayTo());
   void listed?.().catch(fail);
   if (!Q.has("late")) foreseen = foresee().then(() => void mark("asked"), (e) => void console.warn("programs not asked for beforehand:", e));
   await go(want !== null ? Math.min(places.length - 1, Math.max(0, Number(want))) : best);
@@ -1326,13 +1461,20 @@ function move(dt: number) {
 }
 const press = (id: string, f: () => void) => ($(id).onclick = f),
   /** Counts what was asked for with the buttons: what takes a while to be found gives way to what was asked since. */
-  step = (d: number) => {
-    wishes++;
-    if (places.length) void go((here + d + places.length) % places.length).catch(fail);
+  step = (d: 1 | -1) => {
+    const mine = ++wishes;
+    if (!places.length) return;
+    const k = (d > 0 ? nextPlace : placeBefore)(aim ?? day());
+    aim = places[k].at;
+    dayBar.show(aim);
+    void go(k).catch(fail).finally(() => mine === wishes && (aim = undefined));
   };
 let wishes = 0;
 press("prev", () => step(-1));
 press("next", () => step(1));
+// The day's bar, and steps along it. (Pressed again before we are there: on from where we are being taken.)
+const dayBar = new DayBar($("day"), (at) => (weather === "day" && light1 ? clock(light1.at(at / DAY()).hour) : ""), (at) => void seek(at).catch(fail));
+for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-by]"))) b.onclick = () => places.length && void seek((aim ?? day()) + Number(b.dataset.by)).catch(fail);
 press("walk", () => ((walkOn = !walkOn), shown()));
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-pace]"))) b.onclick = () => ((pace = Number(b.dataset.pace)), shown());
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-weather]")))
@@ -1845,6 +1987,10 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   completing: () => completing,
   lies: () => lies.join(", "),
   here: () => here,
+  /** Go to a metre of the day, as the bar does; where that is; and whether we are still on the way. */
+  seek,
+  day,
+  aim: () => aim,
   /** For a check: another size, as when the machine is found to be too slow; and what it has settled on. */
   another: (k: number) => (draw(0), another(k)),
   sizer,
@@ -1856,7 +2002,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   notes,
   jobs,
   where: () => {
-    const x = eye.x + origin.x, z = eye.z + origin.z, p = pointAt(way, wayAt, along);
+    const x = eye.x + origin.x, z = eye.z + origin.z, p = onWay(along);
     return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - grids.height(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
   },
   pose,
