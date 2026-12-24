@@ -19,6 +19,14 @@ the 23rd, 58 on the 24th. So **a morning over the clouds can be had on any day**
 | crown, slab | 66 to 140 m | far off: a hall with towers; ruins |
 | headland | 95 m | land again: its foot stands under the cloud |
 
+**What each thing is known by,** for whoever draws it again for the world:
+- *Houses:* tall for their width, a steep roof in rust red, walls of boards in cream or tan, on feet of stone. **Never a face:** no two windows side by side over a door; one window to a side, or two above each other. One in four is lit. Each at its own turn, no two alike in width and height.
+- *Gate:* two dark posts and one beam, a lantern hung inside each post. Plain timber, no red paint and no curved top: that made it a gate of one country.
+- *Mill:* a white tower that narrows, a brown cap, four bare sails that turn once in 9 to 12 s.
+- *Watchtower:* round, pale stone, a flat top with a few teeth; as wide as the rock it stands on, as if grown out of it.
+- *Hoist:* two poles that lean out over the rim, a rope, a round basket with one person in it. It was hard to see in the film: larger, and darker than the sky behind it.
+- *Colours:* rust red, cream, dark timber, grey-violet rock, green; one pink tree to an island at most. Blue is left to the cloud and the rays.
+
 **The one way over them** keeps to what the walk can do (the lead, 2026-12-24: no steeper than 0.45, better 0.3; no step over 0.3 m; bridges 2.4 m wide or more and 46 m long at most; no forks). `npx tsx recipes/loose-hills-way.ts` walks it in numbers in 2 s and
 says BAD where it breaks a rule, where a tree or a house stands too near, and where a house stands in the water or half over a wall. As it is:
 
