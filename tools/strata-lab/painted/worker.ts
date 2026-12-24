@@ -10,7 +10,7 @@ import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { posesOf } from "./poses";
-import { countries as laid, shapeOf } from "./regions";
+import { countries as laid, shapeOf, withTables } from "./regions";
 import { type Rough, roughBand } from "./rough";
 import { countries, show } from "./show";
 import { site } from "./sites";
@@ -57,11 +57,13 @@ function work(job: any) {
     const w = generateWorld(job.seed, { n: job.n, progress: (f) => post({ progress: f }) }),
       L = settled(job.regions ? laid(w) : landFromWorld(w));
     setLand(L);
+    if (L.region) withTables(L, L.region);
     post({ land: L });
   } else if (job.type === "day") {
     // (one that was packed, by worlds.mjs)
     const d = unpack(job.bytes);
     setLand(d.land);
+    if (d.land.region) withTables(d.land, d.land.region);
     post(d);
   } else if (job.type === "pack") {
     const bytes = pack(job.day);
