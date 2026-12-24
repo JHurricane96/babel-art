@@ -116,6 +116,8 @@ export class Works {
     }
   }
   private trip = 0;
+  /** Where the origin is, as last told. */
+  private now?: { x: number; z: number };
   /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
   constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, /** Whether there is a picture to be seen. */ private seen: () => boolean, private clearing: (at: [number, number, number][]) => void) {
     this.group.add(this.smoke.mesh);
@@ -178,7 +180,9 @@ export class Works {
     this.group.add(near, far, ...turns);
     this.all.push(w);
     this.clearing(site.clear);
-    this.from(origin);
+    // (by where the origin is now, not by where it was when this was begun: it may have moved in between, and all that is built would stand by the old one, up to 1200 m off. Whole villages went out of the
+    // picture, and rocks came into it that stand elsewhere: `walk.mjs seams`, 2026-12-24)
+    this.from(this.now ?? origin);
     if (site.mown.length) this.changed?.();
     return w;
   }
@@ -208,6 +212,7 @@ export class Works {
   }
   /** The origin is here now. */
   from(o: { x: number; z: number }) {
+    this.now = o;
     for (const w of this.all) w.u.siteAt.value.set(w.site.x - o.x, w.site.y, o.z - w.site.z);
     this.smoke.from(this.all.flatMap((w) => w.site.smoke.map(([x, y, z]) => new THREE.Vector3(x, y, z).add(w.u.siteAt.value))));
   }

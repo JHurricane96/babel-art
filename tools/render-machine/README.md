@@ -95,9 +95,15 @@ Then, with the claude-artifacts tools:
    with `timed: true` if it measures speed.
 3. `db_get` that document now and then: `status` goes from waiting to running (`now` of `of`, `log`) to done, failed or stopped. `faults: true`: it ran, and what it checked is not right.
    `log` is what the script printed, `results` the files: `{ name, id, bytes, type }`. `unseen` or `paused`: the tab was out of view, or the job was held, for a while, so do not go by its times.
-4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`. One file may have 32 MB, all together 1 GB:
-   the owner clears what is done with a button on the page.
+4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`.
+5. **Clear up after yourself:** when you have what you need, `db_write` `merge` `{ clear: true }` into the job's document (with its `ifVersion`). The page then takes it away between jobs, with its code and its
+   results, but no file that another job or a button on the page still uses. One film is some 30 MB and all of us together have 1 GB: it was full on the first morning, and nobody could send anything.
+   `desk/now` says `usedMB` of `ofMB`. Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file uploaded for a job that was never
+   sent belongs to nobody: `delete_asset` it yourself.
 
+- **How soon:** the page asks for jobs every five seconds, out of view too, and takes them in the order in which they came to it. Write the real time in `at` (`date -u`): it is only shown and sorted by, but
+  invented times confuse whoever looks. (Before version 4,
+  2026-12-24 03:32 UTC, one waited more than 40 s with nothing else going on, and one failed because its code could not be fetched at the first try.) One job is drawn at a time: most of a wait is the job before.
 - **Paused or closed? Films go to GitHub's machines** (`github/film.sh`, below), small stills are drawn in the session's own container. Do not wait for the laptop with those, and if one was already in
   the list, delete its document there first (`db_write` `delete`, only while it says waiting), or it is drawn twice. Only what measures speed on a real card waits for Resume.
 - **New versions of the page** come to the open tab by themselves within seconds, and it stays switched on. Publish what changed of `index.html`, `run.html` and `poster.jpg`; count `APP` up, and
@@ -132,7 +138,8 @@ kept in the store as before. What is filmed is the branch as committed (or `--co
 - **Two at once** share the 20 machines: the second waits for some to be free.
 - **What to expect (mist, 600 frames at 1920x1080 drawn twice as large):** the machines are not alike; the first is done after 3 min 30, the last after some 6. The L4 took 1 minute, when there was one.
   A clip of 2 s of night-lake:fireflies on all 20: 2 min 46 in all, of which the drawing is the small part. The painted page, a walk of 10 s at 1920x1080: 8 min 52 (each machine: a minute to be ready, then 7 to 8 s a frame, 15 of its own and 20 of run-up; `--lead=10` would save over a minute, not tried). The concept session's seven films, 140 stretches in one run: 50 minutes.
-- **One that fails** is tried once more. One machine in twenty once stood still while it installed, for ten minutes: every step of that has a time limit now, and three tries.
+- **One that fails** is tried once more. What usually went wrong was a machine that could not reach Ubuntu's packages (five films on 2026-12-24, one machine of some twenty each): since 13:43 UTC that day it takes them from
+  another place after a quarter of a minute to a minute (`part.sh`, `MIRRORS`).
 - **The joins** cannot be told from other frames (the first eight stretches of mist, by `jumps.py`) because the video is made once, at the end. Joined from finished videos, each showed a little.
 - **Not for** timing (`walk.mjs time`, `passes`) nor for a look on a real driver: that needs a card.
 - GitHub lends the machines for building and testing the project, so film what is needed and no more.
