@@ -803,7 +803,9 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       b = v % 1,
       [p, q, r, s] = [knows(c), knows(c + 1), knows(c + n), knows(c + n + 1)];
     // (beyond all of them: none of its business)
-    return Math.max(p, q, r, s) < 1 ? -1e9 : L.cell * ((p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + s * a) * b - 0.15);
+    if (Math.max(p, q, r, s) < 1) return -1e9;
+    const by = L.cell * ((p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + s * a) * b - 0.15);
+    return by > 0 ? by : 0.45 * by; // (as the line wanders, it is soon farther from it by this count than on foot)
   };
   const cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / L.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / L.cell)));
   // (asked for the same few middles again and again: remembered. The border wanders, so it is looked for where the biomes look for it)
@@ -851,7 +853,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     out.level = t > 0 ? top : -1e9;
     out.lava = false;
     out.glass = glassy && t > 0;
-    y = Math.max(y, top - (t > 0 ? 0.35 : river < inside ? -0.12 : -0.5) * t);
+    // (outside it falls away gently at first: beyond a lake's end there may lie dry bed a metre lower, and the bank between them was a dike)
+    y = Math.max(y, top - (t > 0 ? 0.35 * t : t * (0.003 * t - 0.06)));
     // (between a lake and a river the land is as it is without either, and no lake's bed: that was a ditch four metres below both)
     return river < 0 ? Math.max(y, Math.min(h, top) + 0.5 * Math.min(0, inside)) : y;
   };
@@ -923,7 +926,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
           whose = mine;
           glassy = S.glass;
           // (by the border, of whose share a hundredth is some ten metres; by the lake's bed; by the cells. An oasis may lie nearer to the border than a lake: it is a bowl, with a bank all round)
-          inside = LEVEL[mine] ? Math.min(1200 * (w - 0.985), L.cell * deepens, held(at, x, z)) : 600 * (w - 0.8);
+          inside = LEVEL[mine] ? Math.min((w > 0.985 ? 1200 : 500) * (w - 0.985), L.cell * deepens, held(at, x, z)) : 600 * (w - 0.8);
           if (LEVEL[mine]) (alone = Math.min(y, stands)), (own = smooth(0.955, 0.99, w));
         }
         sum += w;
