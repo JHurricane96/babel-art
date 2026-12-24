@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { hash2 } from "../vista/common";
 import { EYE, flowing } from "../concept/stage/flow";
 import { lit } from "./air";
-import { GroundBirds } from "./groundbirds";
+import { GroundBirds, type P2 } from "./groundbirds";
 import { REGIONS, regionOf } from "./regions";
 
 const MOST = 56,
@@ -165,6 +165,8 @@ export interface Here {
   open?: (x: number, z: number) => number;
   /** Whether those that are asked for live there (life.ts sets it). */
   lives?: (x: number, z: number) => boolean;
+  /** Where those that feed go next when we come too near, if that is settled (life.ts sets it; null: away, for good). */
+  hop?: () => { x: number; z: number } | null;
 }
 export class Life {
   flocks: Flock[];
@@ -187,7 +189,7 @@ export class Life {
   clear(now: number) {
     for (const f of this.flocks) (f.until = -1e6), (f.mesh.visible = false), (f.g.instanceCount = 0);
     this.next = { stream: now + 5, skein: now + 2, circle: now, feed: now + 3 };
-    this.ground.clear(), this.graze([]);
+    this.ground.clear(), (this.plan = null), this.graze([]);
   }
   moved(by: THREE.Vector3) {
     this.ground.moved(by);
@@ -201,25 +203,61 @@ export class Life {
     if (l.length === this.grazed.length && l.every((q, i) => q === this.grazed[i])) return;
     (this.grazed = l), this.changed?.();
   }
-  /** They come down some way ahead, and feed there till we are near. They set out behind us and to the side, so nobody sees them appear. Deep grass would hide them, so it is short where they are to be: it goes down
-   * while they are on their way, far off still, and grows again when we are well past. */
-  private settle(h: Here, bird: string, least: number, most: number, R: (k: number) => number) {
-    if (this.ground.state !== "away" || h.going > 9) return;
-    const side = R(2) < 0.5 ? -1 : 1,
-      to = GroundBirds.place(this.living(h, bird), h, h.way, 0.34, 50 + 5 * h.going, 78 + 7 * h.going, this.n * 7 + 3);
-    if (!to) return void (this.next.feed = h.now + 4);
-    const n = least + Math.floor((most - least + 1) * R(9)),
+  /** Where they are to come down, and where they go on to from there, a hop at a time, when we come too near. Deep grass would hide them, so it is short in those places; and as no grass may change in sight, all are
+   * chosen while they are over 100 m off, where its going short shows on no picture (at 60 to 75 m it did). It grows again when we are well past. */
+  private plan: { bird: string; n: number; spots: P2[]; here: boolean } | null = null;
+  /** (`atOnce`: near by and now, for a check.) */
+  private settle(h: Here, bird: string, least: number, most: number, R: (k: number) => number, atOnce: boolean) {
+    if (this.ground.state !== "away" || h.going > 9 || (this.plan && !atOnce)) return;
+    const l = this.living(h, bird),
+      n = least + Math.floor((most - least + 1) * R(9)),
+      first = atOnce ? GroundBirds.place(l, h, h.way, 0.34, 50 + 5 * h.going, 78 + 7 * h.going, this.n * 7 + 3) : GroundBirds.place(l, h, h.way, 0.3, 105 + 4 * h.going, 140 + 6 * h.going, this.n * 7 + 3);
+    if (!first) return void (this.next.feed = h.now + 4);
+    const spots = [first],
+      side = (first.x - h.x) * Math.cos(h.way) - (first.z - h.z) * Math.sin(h.way) >= 0 ? 1 : -1;
+    for (let k = 1; k < (h.going > 5 ? 1 : 4); k++) {
+      const p = GroundBirds.place(l, spots[k - 1], h.way + side * 0.1, 0.42, 36, 56, this.n * 7 + 11 * k);
+      if (!p) break;
+      spots.push(p);
+    }
+    this.plan = { bird, n, spots, here: false };
+    if (atOnce) this.send(h);
+  }
+  /** Can they come down there, as we go now? */
+  private fits(h: Here, p: P2, least: number) {
+    const d = Math.hypot(p.x - h.x, p.z - h.z);
+    return d > least && (p.x - h.x) * Math.sin(h.way) + (p.z - h.z) * Math.cos(h.way) > 0.72 * d && !(h.crowns(p.x, p.z, 6) > 0);
+  }
+  /** They set out behind us and to the side, so nobody sees them appear. */
+  private send(h: Here) {
+    const { bird, n, spots } = this.plan!,
+      side = hash2(this.n, 2, 513) < 0.5 ? -1 : 1,
       [s, c] = [Math.sin(h.way), Math.cos(h.way)];
-    this.ground.come(this.living(h, bird), bird, n, to, { x: h.x - 45 * s + side * 60 * c, z: h.z - 45 * c - side * 60 * s }, -side);
+    this.plan!.here = true;
+    this.ground.come(this.living(h, bird), bird, n, spots.shift()!, { x: h.x - 45 * s + side * 60 * c, z: h.z - 45 * c - side * 60 * s }, -side);
     this.sent.push({ habit: "feed", bird, n, at: h.now });
   }
+  /** They come when we are near enough to the place to see them there; not at all if our way has turned from it. */
+  private wait(h: Here) {
+    const p = this.plan;
+    if (!p) return;
+    if (p.here) return void (this.ground.state === "away" && (this.plan = null));
+    const [a] = p.spots;
+    if (h.going > 9 || !this.fits(h, a, 30) || Math.hypot(a.x - h.x, a.z - h.z) > 260) return void ((this.plan = null), (this.next.feed = h.now + 4));
+    if (Math.hypot(a.x - h.x, a.z - h.z) < 64 + 6 * h.going) this.send(h);
+  }
+  private hop = (h: Here) => () => {
+    const p = this.plan!.spots.shift();
+    return p && this.fits(h, p, 34) ? p : null;
+  };
   private living = (h: Here, bird: string): Here => ({ ...h, lives: (x, z) => { const k = h.kind?.(x, z) ?? 255; return k === 255 || Object.values(birdsOf(k)).some((o) => o[0] === bird); } });
   step(h: Here) {
-    this.ground.step(this.living(h, this.ground.kind));
+    this.wait(h);
+    this.ground.step({ ...this.living(h, this.ground.kind), hop: this.plan ? this.hop(h) : undefined });
     // (short round where they are, or will be; what lies behind us grows again, unseen)
     const { state, at, stays } = this.ground,
-      kept = this.grazed.filter((q) => Math.hypot(q[0] - h.x, q[1] - h.z) < 130 && (q[0] - h.x) * Math.sin(h.way) + (q[1] - h.z) * Math.cos(h.way) > -25);
-    if (state !== "away" && stays && !kept.some((q) => Math.hypot(q[0] - at.x, q[1] - at.z) < 0.1)) kept.push([at.x, at.z, 6.5, 0.72]);
+      kept = this.grazed.filter((q) => Math.hypot(q[0] - h.x, q[1] - h.z) < 420 && (q[0] - h.x) * Math.sin(h.way) + (q[1] - h.z) * Math.cos(h.way) > -25);
+    for (const p of [...(state !== "away" && stays ? [at] : []), ...(this.plan?.spots ?? [])]) if (!kept.some((q) => Math.hypot(q[0] - p.x, q[1] - p.z) < 0.1)) kept.push([p.x, p.z, 6.5, 0.72]);
     this.graze(kept);
     for (const f of this.flocks) if (f.mesh.visible && h.now > f.until) (f.mesh.visible = false), (f.g.instanceCount = 0);
     for (const habit of ["circle", "skein", "stream", "feed"] as Habit[]) if (h.now >= this.next[habit]) return void this.come(habit, h);
@@ -235,7 +273,7 @@ export class Life {
     // (fast walkers leave the small ones behind; and geese fly in the morning and the evening rather than at noon)
     if (h.going > 16 && habit !== "skein" && habit !== "circle") return;
     if (!which && habit === "skein" && h.hour >= 9 && h.hour <= 17 && R(3) < 0.35) return;
-    if (habit === "feed") return this.settle(h, which ?? own![0], own?.[2] ?? 10, own?.[3] ?? 16, R);
+    if (habit === "feed") return this.settle(h, which ?? own![0], own?.[2] ?? 10, own?.[3] ?? 16, R, !!which);
     const bird = which ?? own![0],
       b = BIRDS[bird],
       [least, most] = own?.[0] === bird ? [own[2], own[3]] : { stream: [24, 54], skein: [7, 17], circle: [1, 2], feed: [10, 18] }[habit],

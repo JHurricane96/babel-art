@@ -19,7 +19,7 @@ export const SITTERS: Record<string, Sitter> = {
 const DRAWN = 0.6;
 /** How slowly they gather speed and brake (s). (At 0.3 they left at three times the pull of the earth and stood a metre up after a fifth of a second: "airborne immediately without regard for physics".) */
 const MOST = 18, TA = 1.15, TB = 0.9;
-type P2 = { x: number; z: number };
+export type P2 = { x: number; z: number };
 /** How far to the side they are, `u` of the way along: out quickly at first, straight across the view of whoever put them up (flying away, nobody would see how long they are drawn out). */
 const bow = (u: number) => Math.sin(Math.PI * u ** 0.62);
 
@@ -266,7 +266,7 @@ export class GroundBirds {
     // someone is too near. The nearest go first, the rest within a second or so, one or two late
     const o = this.u.baseA.value; let first = 1e9; const far = Array.from({ length: this.n }, (_, i) => { const q = Math.hypot(this.a.getX(i) + o.x + h.origin.x - h.x, -(this.a.getZ(i) + o.z) + h.origin.z - h.z); first = Math.min(first, q); return q; });
     far.forEach((q, i) => this.a.setW(i, 0.95 + 0.19 * (q - first) + 0.55 * hash2(i, this.last, 572) ** 2 + (hash2(i, this.last, 573) > 0.9 ? 0.6 : 0))), (this.a.needsUpdate = true);
-    this.rounds++; const side = (this.at.x - h.x) * Math.cos(h.way) - (this.at.z - h.z) * Math.sin(h.way) >= 0 ? 1 : -1, quick = h.going > 5, to = quick || this.rounds > 3 ? null : GroundBirds.place(h, h, h.way + side * 0.1, 0.42, 36, 56, this.last * 7 + 1);
+    this.rounds++; const side = (this.at.x - h.x) * Math.cos(h.way) - (this.at.z - h.z) * Math.sin(h.way) >= 0 ? 1 : -1, quick = h.going > 5, to = quick || this.rounds > 3 ? null : h.hop ? h.hop() : GroundBirds.place(h, h, h.way + side * 0.1, 0.42, 36, 56, this.last * 7 + 1);
     this.go(h, this.at, to, h.way + side * (quick ? 1.5 : 0.7), to ? this.round(h, this.at, to, -side, 3.9) : -side * 12, to ? 3.9 : 9, false);
   }
 }

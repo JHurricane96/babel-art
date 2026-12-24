@@ -611,11 +611,14 @@ try {
       const all = P.countries().sort((a, b) => b.to - b.from - (a.to - a.from)).filter((p) => !seen.has(p.name) && seen.add(p.name)).filter((_, i) => half < 0 || i % 2 === half);
       for (const p of all) {
         await P.stand((p.from + p.to) / 2);
-        const h = P.about(), at = P.walker(), n0 = h.now, came = {}, wrong = []; let sent = 0, border = 0;
+        const h = P.about(), at = P.walker(), n0 = h.now, came = {}, wrong = []; let sent = 0, border = 0, short = [], nearest = 1e9;
         L.clear(n0); L.sent.length = 0;
         for (let t = 0; t < 1200; t += 0.5) {
           const s = (1.4 * t) % 280, [x, z] = at.at(at.along + s), [ax, az] = at.at(at.along + s + 4), way = Math.atan2(ax - x, az - z), b = P.parts.grids.kind(x, z);
           L.step({ ...h, now: n0 + t, x, z, way, yaw: way, going: 1.4, biome: b === 255 ? h.biome : b });
+          // (where they feed the grass is short: it may go short, or grow again, only where nobody sees it do so. The walk here jumps back every 280 m: then nothing is asked)
+          if (s >= 0.7) for (const q of [...L.grazed.filter((q) => !short.includes(q)), ...short.filter((q) => !L.grazed.includes(q))]) { const d = Math.hypot(q[0] - x, q[1] - z); if ((q[0] - x) * Math.sin(way) + (q[1] - z) * Math.cos(way) > 0) { nearest = Math.min(nearest, d); if (d < 100) wrong.push(`grass that changes ${d.toFixed(0)} m before us`); } }
+          short = L.grazed;
           while (sent < L.sent.length) {
             const q = L.sent[sent++], f = q.habit === "feed" ? L.ground : L.flocks.find((k) => k.mesh.visible && k.u.fly.value.y === q.at), w = f.u.way.value; came[`${q.bird} (${q.habit})`] = [...(came[`${q.bird} (${q.habit})`] ?? []), q.n];
             for (let i = 1; i < 6; i++) for (let k = 0; k <= 8; k++) {
@@ -626,12 +629,12 @@ try {
             }
           }
         }
-        out.push({ name: p.name, came: Object.entries(came).map(([k, v]) => `${v.length} times ${Math.min(...v)} to ${Math.max(...v)} ${k}`), wrong, border });
+        out.push({ name: p.name, came: Object.entries(came).map(([k, v]) => `${v.length} times ${Math.min(...v)} to ${Math.max(...v)} ${k}`), wrong, border, nearest });
         L.clear(P.about().now);
       }
       return out;
     }, [Number(opt("half", -1))]);
-    for (const o of r) tell(!o.wrong.length && !o.border, `${o.name}: ${o.came.join(", ") || "no birds"}${o.border ? `; ${o.border} points over a country where they do not live` : ""}${o.wrong.length ? `; ${o.wrong.length} too low: ${o.wrong[0]}` : ""}`);
+    for (const o of r) tell(!o.wrong.length && !o.border, `${o.name}: ${o.came.join(", ") || "no birds"}${o.nearest < 1e9 ? `; grass goes short ${o.nearest.toFixed(0)} m off at the nearest` : ""}${o.border ? `; ${o.border} points over a country where they do not live` : ""}${o.wrong.length ? `; ${o.wrong.length} wrong: ${o.wrong[0]}` : ""}`);
     console.log(since());
   }
   if (what.includes("birds")) {
