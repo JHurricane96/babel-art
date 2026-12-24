@@ -7,6 +7,7 @@ import { APART, PULLED, flowing } from "../concept/stage/flow";
 import { lit } from "./air";
 import type { Moment } from "./herd";
 import { mirrored } from "./mirror";
+import { GRAIN, thinning } from "./plants";
 import { BASE, NAMES, type Poses, W } from "./poses";
 
 /** A kind made ready for the card. */
@@ -33,6 +34,17 @@ export interface Seen {
   who: number;
   fade: number;
 }
+/** Who comes, or goes, does so by dissolving, as trees do. (They were only painted wetter for three seconds, and stood there, or were gone, from one frame to the next.) */
+function dissolving<M extends THREE.Material>(m: M): M {
+  lit(m);
+  const was = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    if (!sh.fragmentShader.includes("void main() {")) throw new Error("three's Lambert shader begins another way now");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", GRAIN);
+  };
+  return m;
+}
 export class Band {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;
@@ -48,11 +60,11 @@ export class Band {
     g.setIndex([0, 1, 2]);
     g.instanceCount = 0;
     this.mesh = flowing(g, {
-      lit,
+      lit: dissolving,
       smear: 0.75,
       pulls: true,
       uniforms: this.u,
-      decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; uniform highp sampler2D poseP, poseN; uniform int points; uniform vec4 form;
+      decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; varying vec2 vFade; uniform highp sampler2D poseP, poseN; uniform int points; uniform vec4 form;
         vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
         vec3 key(highp sampler2D s, int k){ int i = k * points + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }
         // a clip's poses: where they start, how many, and whether they go round
@@ -67,9 +79,10 @@ export class Band {
           v += wild * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
           v.x -= smear * s * s * 0.16 * wild * (0.3 + 1.2 * fract(flow.y * 37.0)); }
         ${PULLED({ front: "form.x", back: "form.y", mid: "form.z", head: "form.w", far: "1.00", wet: [3, 9], slow: [2, 8] })}`,
-      pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK = max(wetK, 1.5 * fade);`,
+      pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK = max(wetK, 1.5 * fade); vFade = vec2(1.0 - fade, 0.0);`,
       tint: "vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0));",
     });
+    if (this.mesh.customDepthMaterial) thinning(this.mesh.customDepthMaterial);
     this.mesh.visible = false;
     this.mirror = mirrored(this.mesh);
   }

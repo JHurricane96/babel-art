@@ -18,7 +18,7 @@ import { AIR, rough } from "../concept/stage/wind";
 import { type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
-import { Grids, OWN, terrain } from "./ground";
+import { SPARE, Grids, OWN, terrain } from "./ground";
 import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
 import { DayBar, stretches } from "./seek";
 import { type Held, LEAST, Sizer } from "./sizer";
@@ -402,13 +402,14 @@ function draw(dt: number) {
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
-  land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, horizon, fine); // (the brushes work at 1080 lines at most)
+  const hill = watcher ? undefined : horizon; // (whoever looks on from behind sees over other hills than we)
+  land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
   // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
   const reach = light.near * 0.72,
     level = levelled((grids.height(at.x + origin.x, at.z + origin.z) + grids.height(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
-  if (!wood.see(at, half(), horizon, most) || frames < 4 || low.late(at)) low.see(at, half(), horizon, most);
+  if (!wood.see(at, half(), hill, most) || frames < 4 || low.late(at)) low.see(at, half(), hill, most);
   grass.see(renderer, at, half(), rough(), grids.grassy);
   gusts.draw(renderer, cam.position, lite ? 128 : 240);
   const f = flash(time);
@@ -416,7 +417,7 @@ function draw(dt: number) {
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
   // (more can throw a shadow now than when they were last drawn; but one drawing is ended first, or while much arrives none would be)
   if ((wood.cast || low.cast || works.cast) && !light.drawing) (light.stale = true), (wood.cast = low.cast = works.cast = false);
-  light.follow(cam.position, fwd.setY(0).normalize(), level, true, (range, box) => shades(at, range, box), patient && frames > 3);
+  light.follow(cam.position, fwd.setY(0).normalize(), level, true, (range, box) => shades(at, range, box), patient && frames > 3, dt / Math.min(1.6, 10 / Math.max(0.1, going)));
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
   renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   shifted = false;
@@ -1049,11 +1050,18 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     // them would change at once), how fine the storm is, and on a slow machine how large the picture is to begin with.
     light.stormPx = Number(Q.get("storm")) || 640;
     if (!Q.has("hold")) {
-      // (five on end, and only then waited for: a chip is slow to start on a single one, and on the walk it draws one while the next is prepared)
-      const t = performance.now();
-      for (let k = 0; k < 5; k++) draw(1 / 60);
-      done();
-      gauge = (performance.now() - t) / 5;
+      // (five on end, and only then waited for: a chip is slow to start on a single one, and on the walk it draws one while the next is prepared. And again until they get no faster: a card that was
+      // asleep takes a while to wake. The owner's laptop took 28 ms a frame at first and 13 ever after, and was given the nearest trees for good, 2026-12-24)
+      gauge = Infinity;
+      for (let n = 0, began = performance.now(); n < 8 && performance.now() - began < 900; n++) {
+        const t = performance.now();
+        for (let k = 0; k < 5; k++) draw(1 / 60);
+        done();
+        const now = (performance.now() - t) / 5,
+          better = now < gauge * 0.93;
+        gauge = Math.min(gauge, now);
+        if (n && !better) break;
+      }
       if (!Q.has("scale")) (gauge = sizer.open(gauge)), keep(), sizer.scale !== scale && ((scale = sizer.scale), resize());
       // (so far that no shading is seen to grow on the trees round us as we walk, the owner's "dome": going 15% nearer changes 0 to 4% of the picture in the woods at 2.4, 1 to 7% at 1.6, up to 8% at 1. On
       // an RTX 3060 2.4 costs 1 to 5 ms more than 1.6; the slower must do with less. Which it is goes by the place the page is opened at: in the giant forest that card gets 1.6)
@@ -1707,6 +1715,38 @@ function another(k: number) {
   scale = k;
   resized = true;
 }
+/** How far off the trees change their versions goes by how long the card takes for a frame, by its own clock (where the browser lets us read it): asked now and then, and followed so slowly, a
+ * hundredth at a time, that nothing is seen of it. */
+const governor = {
+  ext: (renderer.getContext() as WebGL2RenderingContext).getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null,
+  asked: undefined as WebGLQuery | undefined,
+  /** What a frame takes (ms), evened out; 0: not known yet. */
+  cost: 0,
+  at: 0,
+  begin(t: number) {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    if (!this.ext || this.asked || t < this.at) return false;
+    this.asked = gl.createQuery()!;
+    gl.beginQuery(this.ext.TIME_ELAPSED_EXT, this.asked);
+    return true;
+  },
+  end(t: number) {
+    (renderer.getContext() as WebGL2RenderingContext).endQuery(this.ext!.TIME_ELAPSED_EXT);
+    this.at = t + 400;
+  },
+  look() {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    if (!this.asked || !gl.getQueryParameter(this.asked, gl.QUERY_RESULT_AVAILABLE)) return;
+    const ms = gl.getQueryParameter(this.asked, gl.QUERY_RESULT) / 1e6;
+    if (!gl.getParameter(this.ext!.GPU_DISJOINT_EXT) && ms > 0.2) this.cost += (ms - this.cost) * (this.cost ? 0.12 : 1);
+    gl.deleteQuery(this.asked);
+    this.asked = undefined;
+    if (lite || Q.has("further")) return;
+    // (a card that idles goes slower, so what it takes is never less than this makes it out to be: up while there is much to spare, down before there is too little)
+    const to = this.cost < EVERY * 0.5 ? Math.min(2.6, further * 1.012) : this.cost > EVERY * 0.68 ? Math.max(1, further / 1.012) : further;
+    if (Math.abs(to - further) > 0.004) roomy(to);
+  },
+};
 let was = 0,
   mean = EVERY,
   /** How long a frame's own work takes here (ms). */
@@ -1749,7 +1789,10 @@ function loop(t: number) {
   const t0 = performance.now();
   if (resized) (resized = false), resize();
   advance(dt);
+  governor.look();
+  const clocked = governor.begin(t);
   draw(dt);
+  if (clocked) governor.end(t);
   work += (performance.now() - t0 - work) * 0.05;
   if (frames % (mean > 200 ? 3 : 20) === 0 && t - testedAt > 15000) $("speed").textContent = `${refused.length ? "Some of the scene is not drawn: the graphics chip refused it. " : ""}${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
@@ -1926,7 +1969,7 @@ async function test() {
     const x = gl.getExtension("WEBGL_debug_renderer_info"),
       info = renderer.info.render;
     out.device = { graphics: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), textures: [gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)], refused, cores: navigator.hardwareConcurrency ?? 0, dpr: devicePixelRatio, screen: [innerWidth, innerHeight], lite };
-    out.drawn = { size: [size.w, size.h], scale, gauge: s1(gauge), further, tris: info.triangles, calls: info.calls, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell.drawn };
+    out.drawn = { size: [size.w, size.h], scale, gauge: s1(gauge), cost: s1(governor.cost), further: Math.round(further * 100) / 100, tris: info.triangles, calls: info.calls, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell.drawn };
     // (how long it took to get ready, once: the page's own code, and then ours)
     out.loading = { ...loaded, cameBy, began: Math.round(t0) };
     out.place = { seed: SEED, day: Math.round(day()), look: moment.look.name };
@@ -2034,8 +2077,13 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** For a check: sharp shadows so many metres to each side (`walk.mjs shadows` holds what lies beyond them against these). */
   sharp: (near = lite ? 50 : 80) => (light.reach(near), sharpen(near), wood.anew(), low.anew()),
   calm: (on: boolean) => void (calm = on ? time : undefined),
-  /** For a check: go on, but show what is seen from here (`walk.mjs seams`). */
-  watch: (on: boolean) => void (watcher = on ? { p: cam.position.clone(), q: cam.quaternion.clone() } : undefined),
+  /** For a check: go on, but show what is seen from here (`walk.mjs onward`). */
+  watch: (on: boolean) => {
+    watcher = on ? { p: cam.position.clone(), q: cam.quaternion.clone() } : undefined;
+    SPARE.back = on ? 45 : 0;
+    for (const w of [wood, low]) (w.allCast = on), w.anew();
+    grass.again();
+  },
   /** For a check: does everything stand still, how many frames were drawn, how many workers are at work. */
   still: () => ({ frozen, ticks, busy: busy.size, walking: walkOn }),
   /** For a check: as if all were so many times as far off, to the ground's shader. */

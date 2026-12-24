@@ -9,7 +9,7 @@ import { blade } from "../concept/stage/leaves";
 import { VN3 } from "../concept/stage/wind";
 import { type Box, Pass, lit } from "./air";
 import { Cards, type Pictures, type Slot } from "./cards";
-import { HEADED, LAND, READ, groundShader } from "./ground";
+import { HEADED, LAND, READ, SPARE, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
 import { wideOf } from "./lands";
 import { GUSTS, NEARBY } from "./gusts";
@@ -91,7 +91,7 @@ const TREE = {
       float become = becomes(), calm = change.z < 0.0 ? 1.0 - become : 1.0; vec2 side = vec2(-blow.y, blow.x); vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing) + calm * side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
       float dip = calm * 0.06 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * c + id * 6.0) + 0.1 * v.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(c + id * 9.0));
       return o + more.x * mix(more.y, toCol.w, become) * calm * 0.011 * H * (0.3 + g) * vec3(sin(t * 3.9 + id * 40.0 + v.y * 1.1 + v.x), 0.7 * sin(t * 3.1 + id * 40.0 + v.z), sin(t * 4.4 + id * 80.0 + v.x * 0.9)); }`,
-  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, smoothstep(band.z, band.w, d / j)); }
+  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : smoothstep(2.6, 4.2, d), /* (what we walk right by dissolves before we are in it: a fern was gone at once at 2.5 m) */ smoothstep(band.z, band.w, d / j)); }
     vec3 v = vec3(turn.x * q.x + turn.y * q.z, q.y, -turn.y * q.x + turn.x * q.z) * stand.w; n = vec3(turn.x * nq.x + turn.y * nq.z, nq.y, -turn.y * nq.x + turn.x * nq.z);
     // (far off a trunk is thinner than a point of the picture, and crowns floated over the bright lake behind them: the owner, 2026-12-24. So there it is no thinner than a brush would make it.)
     if (band.w > 1400.0 && more.x < 0.5) v.xz += normalize(n.xz + 1e-4) * clamp((distance(stand.xz, eyeAt.xz) - 180.0) * 0.0009, 0.0, 0.06 * stand.w);
@@ -807,7 +807,7 @@ export class Wood {
         l = Math.abs(cx * fz - cz * fx);
       // in view? Behind a hill, with the tallest tree there is? Near enough for a shadow?
       const by = Math.hypot(cx, cz) < about,
-        shown = d > -90 && d < farthest + TILE && l < Math.max(0, d) * tan + 120 && !horizon?.hides(cx, cz, TILE * 0.71, this.high(key, list), 0.13);
+        shown = d > -90 - SPARE.back && d < farthest + TILE && l < Math.max(0, d + SPARE.back) * tan + 120 && !horizon?.hides(cx, cz, TILE * 0.71, this.high(key, list), 0.13);
       if (!shown && !by) continue;
       for (const q of list) {
         const ex = T[q * 6] - ox - cam.x,
@@ -823,7 +823,7 @@ export class Wood {
         // in view, or near enough to be when we have gone on a little?
         const f = ex * fx + ez * fz,
           l = ex * fz - ez * fx,
-          seen = shown && f > -18 && Math.abs(l) < Math.max(0, f) * tan + 26,
+          seen = shown && f > -18 - SPARE.back && Math.abs(l) < Math.max(0, f + SPARE.back) * tan + 26,
           dx = ex - fx * SHARP.ahead,
           dz = ez - fz * SHARP.ahead,
           foot = flat * (T[q * 6 + 1] - level) - sun.y * (dx * sx + dz * sz),
@@ -965,7 +965,7 @@ export class Grass {
     );
     this.rings = RINGS.map((r0, i) => {
       const o = { ...r0, per: Math.max(1, Math.round((r0.per * share) / SHARES)), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
-        most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * 0.42 * SHARES * 0.75) + 60,
+        most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * SHARES * 0.8) + 60,
         rows = Math.ceil((most * o.per) / COLS),
         t = new THREE.DataTexture(new Float32Array(256 * Math.ceil(most / 256) * 4), 256, Math.ceil(most / 256), THREE.RGBAFormat, THREE.FloatType),
         to = new THREE.WebGLRenderTarget(COLS, rows, { count: 3, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }),
@@ -1029,7 +1029,7 @@ export class Grass {
             z = (r0 + j + 0.5) * size - cam.z,
             e = Math.hypot(x, z),
             f = x * fx + z * fz;
-          if (e > to + size || f < -size * 1.5 || Math.abs(x * fz - z * fx) > Math.max(0, f) * tan + size * 1.8 || !grassy((c0 + i) * size, (r0 + j) * size, size)) continue;
+          if (e > to + size || f < -size * 1.5 - SPARE.back || Math.abs(x * fz - z * fx) > Math.max(0, f + SPARE.back) * tan + size * 1.8 || !grassy((c0 + i) * size, (r0 + j) * size, size)) continue;
           // (every tuft of a share is gone by its share's end; we may go a tile's length before this is asked again)
           const least = Math.max(0, e - size * 0.71 - size * 1.5);
           for (let q = SHARES - 1; q >= 0 && k < most; q--) {
