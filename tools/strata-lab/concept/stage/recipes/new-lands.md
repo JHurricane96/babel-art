@@ -54,3 +54,15 @@ The owner, 2026-12-24 (passed on by the lead): "Ask the concept artist to make s
 | 8 Glowing caverns | a roof over everything, and pillars that join it to the floor. No sky, no sun: a light of its own | the roof with its stone icicles, pillars, toadstools that shine, a town with lamps, boats with lamps |
 | 9 Forest on its branches | all of it: one walks on boughs, with others over and under; no land to be seen | boughs as roads, trunks of 20 m across, hanging houses, ladders |
 | 10 Stone bridges | the bridges: a road on them and another under them | bridges with woods and houses on top (four, unlike), creepers under them |
+| 11 Ruined city | broken domes one can look into, the aqueduct one walks on with water under it | broken domes and arcades, trees in violet blossom, blossom that hangs, falls between terraces |
+| 12 Hill city | arches and a house over the street; else a street that climbs, with walls close on both sides | most is drawn (the street was built for an earlier picture); wanted: more kinds of people, a square, a harbour, the way in and out |
+| 13 Flooded forest | houses on stilts with water under them; boats to go in | trunks with broad feet, hanging moss, stilt houses with lamps, market boats, people who sit |
+| 14 Misty moor | none | great standing stones, a lintel or two, a castle in ruins, heather in drifts, peat pools |
+| 15 Bison steppe | none; bluffs 30 m high with a gap in them | poles with cloth on the graves, people on horseback, an eagle |
+| 16 Hot springs | none; steps with a level pool on each (as the rice terraces) | steam, a column of water, white basins, pools with coloured rims, plank ways |
+
+## All sixteen side by side
+
+Seen as thumbnails no two are taken for each other. What comes too often is **warm pale stone**: 2, 5, 6, 10, 11 and 16 all have it, and 15 a little. In the pictures the light and the shape keep them apart; on a walk through several of them it may tire. If most are built: 5 greyer and colder, 10 darker, with moss.
+Which ask for a new kind of land (ground over ground): 5, 7, 8 and 9 entirely, 2, 10, 11 and 12 in places. The other eight need only steeper and finer land than now.
+Which stand strongest, to my eye: 2, 3, 8, 13. Weakest: 1 (much like postcards one knows), 15 (reads well, but is quiet beside the rest).
