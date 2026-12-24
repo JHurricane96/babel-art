@@ -12,7 +12,11 @@ const R = P.renderer, gl = R.getContext(), light = P.parts.light, cam = P.parts.
 let t0 = performance.now(); if (o.whole) await go(o.at); else { const m = o.at * 1000; void P.seek(m); for (let k = 0; k < 60000; k++) { await rest(5); if (P.ready() && P.aim() === undefined && Math.abs(P.where().day - m) < 120) break; } } mark("go", t0);
 P.herds.on = false; if (P.sea) P.sea.on = false; const birds = []; for (const v of Object.values(P.life ?? {}).flat(2)) for (const m of [v, v?.mesh, v?.group]) if (m?.isObject3D) birds.push(m), (m.visible = false); wood.leaves.mesh.visible = false; for (const b of P.herds.bands ?? []) b.mesh.visible = false;
 // (something built, asked for by its kind, so many metres on along the way: a floating rock is met two or three times a day, and its shadow lies far from it)
-for (const b of o.build) { const w = P.walker(), s = w.along + b.on; await P.works.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, b.seed ?? 7, w.now, false, P.origin(), b.kind); }
+for (const b of o.build) { const w = P.walker(), s = w.along + b.on; let made; void P.works.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, b.seed ?? 7, w.now, false, P.origin(), b.kind).then((q) => (made = q ?? null), (e) => say(`   not hung: ${e.message}`));
+  for (let k = 0; made === undefined && k < 1500; k++) P.step(0), await rest(5); // (what it is made of goes to the card as the page steps)
+  if (!made) { say(`   not hung: ${b.kind} found no room, or took too long`); continue; }
+  // (`place`: [x, z, m over the ground]: its middle is brought there)
+  const q = made; if (b.place) { q.near.geometry.computeBoundingBox(); const m = q.near.geometry.boundingBox, c = [0, 1, 2].map((i) => (m.min.getComponent(i) + m.max.getComponent(i)) / 2), [x, z, up] = b.place; q.site.x = x - c[0]; q.site.z = z + c[2]; q.site.y = P.parts.grids.height(x, z) + up - c[1]; P.works.from(P.origin()); say(`   hung: ${b.kind}, ${[0, 1, 2].map((i) => (m.max.getComponent(i) - m.min.getComponent(i)).toFixed(0)).join(" x ")} m`); } }
 P.quiet(true); // (no brushes from here on; the picture before them only when `dev.quiet` is off)
 wood.setFine(1); for (const w of [wood, low]) w.roomy(o.further);
 const anew = (w) => (w.anew ? w.anew() : ((w.was.x = 1e9), (w.job = undefined)));
