@@ -781,11 +781,12 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     }
     return c >> 3 === mine && (c & 7) >= cells;
   };
-  /** (Just inside the rim the curve through the cells' heights dips a hand's breadth or two below the level of all the rest, and the film was too deep to walk there: not so. What lies truly lower, a lake's bed, stays.) */
+  /** (Just inside the border the curve through the cells' heights dips below the level of all the rest, by a hand's breadth beside a low rim and by metres at the foot of a mountain: there the water ended in a wall,
+   * and a herd in it stood in the sky for whoever came along below. So the ground there is no lower than the level. What lies much lower, a lake's bed, stays.) */
   const floor = (at: number, base: number) => {
     if (!LEVEL[mine] || region[at] !== mine || water[at] < -1e8) return base;
     const d = water[at] - base;
-    return d <= 0 || d > 0.6 ? base : d < 0.2 ? water[at] : water[at] - 1.5 * (d - 0.2);
+    return d <= 0 || d > 9 ? base : d < 5 ? water[at] : water[at] - 2.25 * (d - 5);
   };
   const out: Shaper = {
     level: -1e9,
@@ -827,14 +828,18 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         const a = share[k];
         let w = ((a[c] * (1 - fu) + a[c + 1] * fu) * (1 - fv) + (a[c + n] * (1 - fu) + a[c + n + 1] * fu) * fv) / 65535;
         if (w < 0.004) continue;
+        // (in a level country a lake's bed comes up toward the border till it is as high as the shore: water ended there in the middle of a lake, in a wall)
+        const bed = LEVEL[here[k]] ? smooth(0.93, 0.985, w) : 1;
         // (each keeps to itself: what lies between two is narrow)
         w = smooth(0.12, 0.88, w);
         S.level = -1e9;
         S.lava = S.glass = S.hot = false;
         mine = here[k];
         const low = floor(at, base),
-          y = SHAPES[mine - 1](x, z, low);
+          deep = SHAPES[mine - 1](x, z, low),
+          y = deep < low ? low - (low - deep) * bed : deep;
         lies(at, low);
+        if (bed <= 0) S.level = LEVEL[mine] ? -1e9 : S.level;
         sum += w;
         got += w * y;
         if (S.hot && w > 0.3) out.hot = true;
