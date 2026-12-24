@@ -1,15 +1,15 @@
 {
- "at": "2026-12-24T14:06:41.157Z",
- "parts": 5,
- "frames": 5,
+ "at": "2026-12-24T14:31:46.483Z",
+ "parts": 7,
+ "frames": 7,
  "fps": 1,
  "limit": 1100,
- "commit": "76b5351d9e1a46eccf6207f9affbe7eae839f120",
+ "commit": "",
  "run": [
-  "../tools/strata-lab/painted/fan.mjs",
+  "tools/strata-lab/painted/fan.mjs",
   "part",
   "--n={from}",
   "--file={out}",
-  "--list=WyJ3YWxrLm1qcyBvbndhcmQgLS1hdD0yNy43IC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQiLCJ3YWxrLm1qcyBvbndhcmQgLS1hdD0yMC40IC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQiLCJ3YWxrLm1qcyBvbndhcmQgLS1hdD0xMi45IC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQiLCJ2aXNpdC5tanMgLS10ZXN0IC0tb25seT13aWRlIiwidmlzaXQubWpzIC0tdGVzdCAtLW9ubHk9d2lkZSJd"
+  "--list=WyJ2aXNpdC5tanMiLCJ2aXNpdC5tanMgLS1vbmx5PXdpZGUiLCJ2aXNpdC5tanMgLS10ZXN0IC0tb25seT13aWRlIiwid2Fsay5tanMgb253YXJkIC0tYXQ9MTQuMiAtLXNlZWQ9MjAyNjEyMjQgLS1wYXRpZW50Iiwid2Fsay5tanMgYmVoaW5kIC0tYXQ9MzQuNCAtLXNlZWQ9MjAyNjEyMjQiLCJ3YWxrLm1qcyBiZWhpbmQgLS1hdD0xNC4yIC0tc2VlZD0yMDI2MTIyNCIsIndhbGsubWpzIGJlaGluZCAtLWF0PTI3LjcgLS1zZWVkPTIwMjYxMjI0Il0="
  ]
 }
