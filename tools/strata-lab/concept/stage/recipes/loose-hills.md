@@ -1,12 +1,35 @@
 # Recipe: loose hills
 
-The film: `scenes/aloft.ts` (`film.mjs --look=paint`), 20 s. Pieces of the land hang over a sea of cloud at sunrise; a great ray swims up out of it, past the four and away, and lesser ones after it.
+The film: `scenes/aloft.ts` (`film.mjs --look=paint`), 20 s. Hills hang loose over a sea of cloud at sunrise. People live on them, and one can walk from our edge to the highest. A great ray swims up out of the cloud, past the four who watch and away.
 
 **The place.** A high edge with land 80 m or more below it over a wide side: the cloud lies in there. `npx tsx recipes/four-places.ts YYYYMMDD` counts, every 200 m along 40 km of walk (200 stops): 143 on 2026-12-22, 121 on
-the 23rd, 58 on the 24th. So **a morning over the clouds can be had on any day**, with or without the hills and the ray. It is the cheapest great picture of the four.
+the 23rd, 58 on the 24th. So **a morning over the clouds can be had on any day**, with or without the hills and the ray.
 
-**What goes on.** The cloud (`cloudsea.ts`) drifts, turns over, and pours over a pass where the land lets it (`runs`). Streams run off the edges of the hills and are blown to mist. At about 5 s the ray comes up through the cloud, which heaps
-up and runs off its wings; it passes 45 m from us at 11 s; the grass lies down; the four turn after it, each in their own time.
+**The hills** (`isles.ts`: `isle`, and `topOf`, `edgeOf` to set things on them). No two alike in size, shape or use; each has one thing one knows it by:
+
+| hill | across | what it is |
+| --- | --- | --- |
+| landing | 15 m | a hut and one pine; the first bridge ends here |
+| village | 72 m | twelve houses on three steps of ground, a great blossoming tree, the stream |
+| spring | 30 m | a crag; water comes out of the rock into a pool |
+| needle | 17 m, 84 m deep | a watchtower |
+| mills | 46 by 62 m | fields in strips, two windmills that turn, a barn |
+| garden | 18 m | rows of one crop |
+| wood | 68 m | dark pines, half sunk in cloud |
+| crown, slab | 66 to 140 m | far off: a hall with towers; ruins |
+
+**The way from one to the next,** so that in the world one could get on and off: from our edge a *rope bridge* (31 m, 11 m down) to the landing; *ten loose stones* with a rope to hold (72 m, 8 m down) to the village; *a stair of 13 stones* that
+winds 53 m up to the spring, with steep stairs of planks between them; a *rope bridge* (53 m) on to the needle; a *plank bridge* (63 m, level) from the village to the mills. `steps` lays the stones (straight, bent or winding), `handrail` the rope,
+`ropeBridge` the bridges. The far hills have no way yet. Between two loose stones one must jump about 2 m: closer together, or planks, if the walker may not jump.
+**For the world, still to be settled:** how steep and how long a step the walker takes, and whether a hill may stand off the ground of the land at all (asked the lead, 2026-12-24).
+
+**The water can be followed** (`streams.ts`): it springs from the crag, stands in a pool, falls (`plunge`) to the village, runs through it over a pool (`rill`), and goes over the edge, 6.6 m wide. A `plunge` is clear where it bends over the
+lip, breaks into strands that fall faster the lower they are, spreads, and is mist before it is down. The rock behind it is wet and dark.
+
+**The cloud** (`cloudsea.ts`) drifts and turns over. It no longer pours over a pass: the mountain looked like where it came from. Near land its heaps lie low (`calm`), and thin mist hangs where the two meet, so that there is no hard line.
+
+**What goes on.** Three people cross the bridge; flags; smoke; sails turning; nine large white birds in a line low over the cloud, where white shows (before: seventy small ones, which shimmered). At about 9 s the ray comes up, passes 45 m from us at 11 s
+and turns away along the mountain with two lesser ones after it.
 
 **The ray** (`ray.ts`) is 42 m across and beats once in four seconds; the wave of the beat runs out along the wing, and its tail lies where it has just been. It banks as it turns.
 
@@ -14,6 +37,5 @@ up and runs off its wings; it passes 45 m from us at 11 s; the grass lies down; 
 
 **How often.** The cloud: many clear mornings in high country. The hills: a country of their own, some days long. The rays: every few days there, always going the same way.
 
-**Mended:** where the cloud ran over the pass it started over in full sight every 2.5 s (its two copies faded the wrong way round); `pops.py` looks for such things. **Weak:** the cloud is one surface: nothing goes into it softly; the rays' undersides are plain.
-
-**What it costs live** (NVIDIA L4, painted, smeared; `lives.mjs`): 150 frames a second at 1920x1080, 101 at 2560x1440, 55 on four screens. The sea of cloud (`cloudsea.ts`) is 2.9 ms of the 18 on four screens.
+**Weak:** the grass on the hills is one plain green from far off; the birds are small in the picture; the ladders between the stones of the stair are thin.
+**What it costs live:** not measured since the hills were made anew.

@@ -361,7 +361,7 @@ The owner, for the night: "make a bunch of films for concept art so I can review
 | --- | --- | --- | --- |
 | `scenes/mist.ts`, 20 s, [recipe](../tools/strata-lab/concept/stage/recipes/walking-giant.md) | a flooded wood at daybreak; some of the trunks are a giant's legs, and it walks over the four on their islet | low sun in thick mist, three tones | plain toes; it is seen to be an animal early on |
 | `scenes/coast.ts`, 18 s, [recipe](../tools/strata-lab/concept/stage/recipes/sea-cliffs.md) | cliffs, a swell that breaks on rock, white birds that dive, and the whale that drove the fish up | sun through the tops of the waves | small bursts on the far cliffs |
-| `scenes/aloft.ts`, 20 s, [recipe](../tools/strata-lab/concept/stage/recipes/loose-hills.md) | loose hills with falling streams over a sea of cloud; great rays come up through it | sunrise, rose over blue shadow | plain undersides; the cloud is one surface |
+| `scenes/aloft.ts`, 20 s, [recipe](../tools/strata-lab/concept/stage/recipes/loose-hills.md) | loose hills over a sea of cloud: a village, mills, a spring, a way to walk from one to the next, a stream one can follow; great rays come up through the cloud | sunrise, rose over blue shadow | plain undersides; the cloud is one surface |
 | `scenes/pass.ts`, 20 s, [recipe](../tools/strata-lab/concept/stage/recipes/white-wall.md) | a file of shaggy beasts on a crest; an avalanche opposite, which at the end stands up behind them | hard cold sun from behind | at the end single heaps can be told apart |
 
 **What they would need of the land** (`recipes/four-places.ts` counts, over 40 km of walk on three days): the cloud sea and the white wall can be had on most days; the giant and the coast never, as the day's
