@@ -25,7 +25,7 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **With the air on** (wind, rain, snow, dust, falling leaves, alike in both pictures; `trial/air.json`, twenty stretches of 2.5 s, 18 finished): into the storm and out of it, 24.2 to 30.2 km, snow, the meadows, the evening in the rice, five of the finished at 1x or so: nothing on the ground comes, goes or
   jumps. Marks looked at: maples and bamboos drawn coarser; sparks over the fire land and, from 30 m up, the first moment at 27.7 km were the test's own. Not shown by this: a storm building over minutes (each stretch is 2.5 s), and falling leaves close by, of which few were in the air.
 - **The worlds of 20261226, 27 and 28**, twenty random stretches, 15 finished, 13 counted: 4.6 clear marks a minute. Looked at: conifers, bushes and reeds drawn coarser; nothing comes or goes. The only large mark (20261228, 29.859 km, 1778 cells) is the shadow of a rock the test itself had hung there, coming in softly with it.
-  The five that ran out of time, and the five of 20261225, are drawn again in shorter pieces (`trial/rest.json`).
+  The five that ran out of time, and the five of 20261225, drawn again in short pieces (`trial/rest.json`, 19 counted): 63 clear marks a minute, so the low figures above are partly low because dense places had dropped out. Eleven of the strongest looked at: leaves, ferns, needles drawn coarser.
 - **Not cured or not known:** two big trees late in the dunes (22.660 km; a real card is needed), nothing else known.
 - **Giant forest**, 7.5 km at 30x and 6x, 8.3 km at 30x, `fine=1`: page and truth alike at every moment looked at; the marks of 236 and 251 cells that bfdf071 had are gone (28 left at 8.31 km, cb81fc8 has 30). Of the floor 1.34% changes by more than 16 of 255 within 0.3 s in the page, 1.34% in the truth.
 - **Not looked at:** something being built as the origin moves, a real card, the page's own loop and governor, rain, falling leaves, wind, the brushes, other days.
@@ -54,10 +54,11 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **Also, large, seen in the pictures:** sand dunes, 22.660 km, 1.7 m up, detail 1: two big trees some 100 m off stand there at once, 0.3 s after arriving in cb81fc8, 0.8 s in main 8fc189c (`desert-tree-late-22.660km-cb81fc8.jpg`). **Withdrawn:** three late conifers at high peaks 4.683 km. My test opened the page at detail 1 and asked for 2.4 after the jump, so their shapes had never been waited for; opened at 2.4 they are all there from the first picture (cb81fc8, looked at).
 - **In doubt for the same reason (found by the speed programmer):** the conifer, trunk and bushes above, and how late the wood of item 0 comes (that it is missing stands: opened and asked at 1.6, the hill at 10.713 km is bare in the page and wooded in the truth): both were seen at detail 2.4 with the page opened at 1. To be looked at again, opened at 2.4. The dunes were run at detail 1 throughout and stand.
 
-### 00b. Lakes cut off along a ruler (NEW in 73ce74b, not in cb81fc8 or 0e58076)
+### 00b. Lakes cut off along a ruler (in every version; more often in 73ce74b)
 - **Where:** 20261224: maple lakes, 225 m along z = 31100, seen from 10.72 to 10.77 km; mirror flats, 471 m along z = 43300 (24.70 km) and 198 m (24.94 km). By arithmetic also 20261225 maple lakes 27.58 km (249 m), 20261227 maple lakes 31.68 km (141 m), not looked at.
 - **Seen:** from 56 m up a lake with one natural shore and one straight as a canal's. From the walker's height not looked at yet.
-- **Cause, tried:** 018b8f3 (`regions.ts`, made for finding 1). With that file as in cb81fc8 the three of 20261224 are gone.
+- **How often**, 20261224 to 30, 100 m or longer, within 200 m of the way, terraces left out: cb81fc8 7, 73ce74b 13. The places above are in 73ce74b only, but for 20261227; in both: 20261229 maple lakes 28.82 km (162 m), 20261230 maple lakes 33.04 km (180 m).
+- **Cause of the added ones, tried:** 018b8f3 (`regions.ts`, made for finding 1). With that file as in cb81fc8 the three of 20261224 are gone.
 - **Again:** `npx tsx tools/strata-lab/painted/tester/straight.ts 20261224 200 100`
 - **Picture:** `lake-cut-straight-10.77km-73ce74b.jpg`
 
