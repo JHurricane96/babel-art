@@ -534,15 +534,26 @@ const karst: Shape = (x, z, base) => {
 };
 /** Rice terraces: hills cut into steps, each a field: water that shows the sky, or young rice. */
 const terraces: Shape = (x, z, base) => {
-  const H = base + 300 * (fbm(x / 640, z / 640, 271, 2) - 0.5) + 26 * (fbm(x / 170, z / 170, 272, 2) - 0.5),
+  const under = alongside ? baseAt(x, z) : 0,
+    high = (x: number, z: number) => 300 * (fbm(x / 640, z / 640, 271, 2) - 0.5) + 26 * (fbm(x / 170, z / 170, 272, 2) - 0.5),
+    h = high(x, z),
     // (steps no narrower than the land's own points can draw, 2 m apart: with 3.1 m, most of it in a rise of a metre or two, their edges were saw blades)
     s = 4.2,
-    t = H / s,
+    t = (base + h) / s,
     i = Math.floor(t),
-    f = t - i;
-  // (a low rim holds the water; every so often a field ends, along its step)
-  if (vnoise(x / 118, z / 118, 280 + (i % 7)) < 0.66 && f < 0.56) (S.level = s * i + 0.2), (S.glass = true);
-  return s * (i + smooth(0.6, 1, f)) + 0.55 * smooth(0.5, 0.58, f) * smooth(0.72, 0.62, f);
+    f = t - i,
+    // how much of a step 2.8 m of the way up the hill are, from one of the land's points to the next but one: by these hills and by what lies under them
+    rise = (dx: number, dz: number) => high(x + dx, z + dz) - h + (alongside ? baseAt(x + dx, z + dz) - under : 0),
+    wide = Math.min(0.52, (Math.hypot(rise(3, 0), rise(0, 3)) / 3) * (2.8 / s)),
+    // (a low rim holds the water where the step ends, over the wall down to the next. It stood at the other side, at the foot of the wall up, and out here the water lay 20 cm over the brink and stopped in the air:
+    // from below it hung down over every wall in scallops. The owner's films of 2026-12-24)
+    rim = f > 0.5 ? smooth(1 - 1.25 * wide, 1 - 0.6 * wide, f) : smooth(wide, 0.45 * wide, f),
+    // (every so often a field ends, along its step, and one that lies dry lies as high as the rim: the water ended there in the air too. And where a step is hardly three of the land's points wide nothing holds water)
+    v = vnoise(x / 118, z / 118, 280 + (i % 7)),
+    dry = Math.max(smooth(0.63, 0.665, v) * smooth(0.72, 0.685, v), smooth(0.40, 0.43, wide) * smooth(0.48, 0.45, wide), v > 0.675 || wide > 0.44 ? (0.55 / 0.45) * smooth(0.5, 0.58, f) * smooth(0.72, 0.62, f) : 0);
+  // (it stands as high as that in all of the step, and is seen where the ground is lower: nowhere is it said where it ends)
+  if (f < 0.8 && v < 0.675 && wide < 0.44) (S.level = s * i + 0.2), (S.glass = true);
+  return s * (i + smooth(0.6, 1, f)) + 0.45 * Math.max(rim, dry);
 };
 /** Fire land: black sand, cones with their heads blown off, and rivers of lava between. */
 const fire: Shape = (x, z, base) => {
@@ -671,7 +682,8 @@ const SHAPES: Shape[] = [];
 for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towers": towers, "Mirror flats": mirror, "Golden plains": plains, "Jungle towers": karst, "Rice terraces": terraces, "Fire land": fire, "Blue ice": ice, "Flower hills": hills, "Giant forest": woods, "Red maple lakes": lakes, "High peaks": peaks })) SHAPES[AT[n]] = f;
 
 /** The dunes, by number and 1 (their water stands in oases). */
-const DUNES = AT["Sand dunes"] + 1;
+const DUNES = AT["Sand dunes"] + 1,
+  RICE = AT["Rice terraces"] + 1;
 const SALT = AT["Mirror flats"] + 1;
 /** Which countries are level (by number and 1). */
 const LEVEL = [false, ...REGIONS.map((r) => r.keep === "level")];
@@ -896,7 +908,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
           y = SHAPES[mine - 1](x, z, low);
         lies(at, low);
         out.hot = S.hot;
-        if (LEVEL[mine] && S.level > -1e8 && (still < 1 || RIVER.off < RIVER.reach + 20)) return ends(h + (y - h) * still, S.level, L.cell, S.glass, byRiver(still, S.level), h);
+        if ((LEVEL[mine] || mine === RICE) && S.level > -1e8 && (still < 1 || RIVER.off < RIVER.reach + 20)) return ends(h + (y - h) * still, S.level, L.cell, S.glass, byRiver(still, S.level), h);
         if (still >= 0.98) (out.level = S.level), (out.lava = S.lava), (out.glass = S.glass);
         return still === 1 ? y : h + (y - h) * still;
       }
@@ -941,12 +953,12 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
           deep = SHAPES[mine - 1](x, z, low),
           y = deep < low ? low - (low - deep) * bed : deep;
         lies(at, low);
-        if (S.level > -1e8 && w > 0.7 && (LEVEL[mine] || mine === DUNES)) {
+        if (S.level > -1e8 && w > 0.7 && (LEVEL[mine] || mine === DUNES || mine === RICE)) {
           stands = S.level;
           whose = mine;
           glassy = S.glass;
           // (by the border, of whose share a hundredth is some ten metres; by the lake's bed; by the cells. An oasis may lie nearer to the border than a lake: it is a bowl, with a bank all round)
-          inside = LEVEL[mine] ? Math.min((w > 0.985 ? 1200 : 500) * (w - 0.985), L.cell * deepens, held(at, x, z)) : 600 * (w - 0.8);
+          inside = mine === RICE ? 1200 * (w - 0.998) : LEVEL[mine] ? Math.min((w > 0.985 ? 1200 : 500) * (w - 0.985), L.cell * deepens, held(at, x, z)) : 600 * (w - 0.8);
           if (LEVEL[mine]) (alone = Math.min(y, stands)), (own = smooth(0.955, 0.99, w));
         }
         sum += w;
@@ -961,7 +973,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       let y = h + (got / sum - h) * w;
       // (a neighbour's last hundredth, when it lies eighty metres lower, drew the ground a metre below the water)
       if (alone > y) y += (alone - y) * own * smooth(0.8, 1, still);
-      if (stands > -1e8 && (LEVEL[whose] || still >= 0.98)) return LEVEL[whose] ? ends(y, stands, inside, glassy, byRiver(still, stands), h) : ends(y, stands, inside, glassy);
+      if (stands > -1e8 && (whose !== DUNES || still >= 0.98)) return whose !== DUNES ? ends(y, stands, inside, glassy, byRiver(still, stands), h) : ends(y, stands, inside, glassy);
       // (and none where a river or a lake has its own)
       if (still < 0.98) out.level = -1e9;
       return y;
