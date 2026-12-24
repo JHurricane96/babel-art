@@ -10,7 +10,7 @@ import { AIR, GUST } from "../concept/stage/wind";
 import { floorOf, ownOf } from "./floors";
 import { GUSTS, NEARBY } from "./gusts";
 import type { Horizon } from "./horizon";
-import { BLOCK, STEPS, WADE } from "./wade";
+import { BLOCK, ROOT, STEPS, WADE, farther } from "./wade";
 
 const lin = (h: string) => new THREE.Color(h); // (three's colours are linear once parsed)
 const mix = (a: string, b: string, t: number) => lin(a).lerp(lin(b), t);
@@ -37,8 +37,9 @@ bool wetCell(ivec2 o) { return int(texelFetch(k0, o, 0).g * 255.0 + 0.5) == 255;
 vec2 bedAt(vec2 p) { vec2 f = clamp((p - g0.xy) / g0.z, vec2(0.0), vec2(g0.w - 1.001)); ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i); float top = -1e9, bed[4]; bool wet[4];
   for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); float h = texelFetch(h0, o, 0).r; wet[k] = wetCell(o); bed[k] = h; if (wet[k]) { top = max(top, h); bed[k] = h - texelFetch(n0, o, 0).b * ${WADE.toFixed(1)}; } }
   float h = 0.0, deep = 0.0; for (int k = 0; k < 4; k++) { float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y); h += w * bed[k]; deep += w * (top < -1e8 ? -9.0 : wet[k] ? top - bed[k] : min(-0.04, top - bed[k])); } return vec2(h, deep); }
-/** Whether any of the four cells round a place is water; is rock or scree. */
-bool wetBeside(vec2 p) { ivec2 i = ivec2(floor(clamp((p - g0.xy) / g0.z, vec2(0.0), vec2(g0.w - 1.001)))); return wetCell(i) || wetCell(i + ivec2(1, 0)) || wetCell(i + ivec2(0, 1)) || wetCell(i + ivec2(1, 1)); }
+/** How much of a place's weight those of the four cells round it have that are water: 1 among them, 0 where the last of them ends. (It was whether any of them is. On a bank hardly higher than the water the damp was
+ * still dark at the cell's edge, and stopped there in a dead straight line: 10.735 km of 20261224, along z = 31100.) */
+float wetBeside(vec2 p) { vec2 f = clamp((p - g0.xy) / g0.z, vec2(0.0), vec2(g0.w - 1.001)); ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i); return mix(mix(float(wetCell(i)), float(wetCell(i + ivec2(1, 0))), u.x), mix(float(wetCell(i + ivec2(0, 1))), float(wetCell(i + ivec2(1, 1))), u.x), u.y); }
 /** The water's level at a place, or by it, within r m (-1e9: none). */
 float levelBy(vec2 p, float r) { ivec2 o = ivec2(floor((p - g0.xy) / g0.z + 0.5)); if (wetCell(o)) return texelFetch(h0, o, 0).r;
   for (int k = 0; k < 16; k++) { float a = float(k) * 0.7854 + (k > 7 ? 0.39 : 0.0); ivec2 q = clamp(o + ivec2(round(vec2(cos(a), sin(a)) * r * (k > 7 ? 1.0 : 0.5) / g0.z)), ivec2(0), ivec2(int(g0.w) - 1)); if (wetCell(q)) return texelFetch(h0, q, 0).r; } return -1e9; }
@@ -68,8 +69,6 @@ function tables() {
   t.needsUpdate = true;
   return t;
 }
-/** The largest patch (m): the whole world and more. */
-const ROOT = 131072;
 /** One laying of a grid: its numbers, and the same on the card. */
 export interface Laid {
   spec: GridSpec;
@@ -147,49 +146,18 @@ export class Grids {
     this.changes++;
   }
   /** A grid's next laying is whole: draw from it. */
-  swap(gi: number, spec: GridSpec) {
+  swap(gi: number, spec: GridSpec, /** For the far one: what a worker found out about it (`farther`); a fifth of a second's work, and to be done here if nobody has. */ world?: Float32Array[]) {
     const b = this.next[gi];
     if (b) (this.next[gi] = this.now[gi]), (this.now[gi] = b);
     this.now[gi].spec = { ...spec };
     this.tops.clear();
     if (gi < 2) this.now[gi].most = this.now[gi].off[2].reduce((a, v) => Math.max(a, v), 0);
-    else this.farOff();
+    else this.world = world ?? farther(this.now[2].heights, spec);
     Object.assign(GRIDS[gi], spec);
     this.place();
   }
-  /** The same for the far grid, whose points do not fall on the patches' own: for patches of 128 m between points, 256 and so on up. */
+  /** The same for the far grid (`farther` in wade.ts). */
   private world: Float32Array[] = [];
-  private farOff() {
-    const { heights: H, spec: g } = this.now[2],
-      X0 = (g.cell * g.n) / 2 - ROOT / 2,
-      at = (x: number, z: number) => {
-        const u = Math.min(g.n - 1.001, Math.max(0, x / g.cell)),
-          v = Math.min(g.n - 1.001, Math.max(0, z / g.cell)),
-          c = u | 0,
-          r = v | 0,
-          i = r * g.n + c;
-        return (H[i] * (1 - u + c) + H[i + 1] * (u - c)) * (1 - v + r) + (H[i + g.n] * (1 - u + c) + H[i + g.n + 1] * (u - c)) * (v - r);
-      };
-    this.world = [0, 1, 2, 3, 4, 5].map((j) => {
-      const sp = 128 << j,
-        m = ROOT / sp,
-        V = new Float32Array((m + 1) * (m + 1)),
-        out = new Float32Array((m / BLOCK) ** 2);
-      for (let r = 0; r <= m; r++) for (let c = 0; c <= m; c++) V[r * (m + 1) + c] = at(X0 + c * sp, X0 + r * sp);
-      for (let r = 0; r < g.n; r++)
-        for (let c = 0; c < g.n; c++) {
-          const u = (c * g.cell - X0) / sp,
-            v = (r * g.cell - X0) / sp,
-            a = u | 0,
-            b = v | 0,
-            i = b * (m + 1) + a,
-            off = Math.abs(H[r * g.n + c] - ((V[i] * (1 - u + a) + V[i + 1] * (u - a)) * (1 - v + b) + (V[i + m + 1] * (1 - u + a) + V[i + m + 2] * (u - a)) * (v - b))),
-            o = Math.floor(b / BLOCK) * (m / BLOCK) + Math.floor(a / BLOCK);
-          if (off > out[o]) out[o] = off;
-        }
-      return out;
-    });
-  }
   /** How wrong (m) a patch would be, from the origin at x, z and `s` metres wide, drawn as it is, in so many squares a side. */
   off = (x: number, z: number, s: number, squares = 32) => {
     const sp = s / squares,
@@ -523,7 +491,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
         float crack = 1.0 - smoothstep(0.015, 0.075 + 0.0004 * d, a2 - a1), deepIce = 0.6 * vn3(vec3(wp / 61.0, 235.0)) + 0.28 * vn3(vec3(wp / 17.0, 237.0)) + 0.12 * h21(own1); seeThrough = k * smoothstep(0.5, 0.6, deepIce);
         c = mix(c, mix(vec3(0.045, 0.2, 0.34), vec3(0.12, 0.42, 0.56), h21(own1 + 7.0)) * (0.8 + 0.4 * vn3(vec3(wp / 3.0, 239.0))), 0.86 * seeThrough); c = mix(c, mix(vec3(0.24, 0.5, 0.68), vec3(0.72, 0.88, 0.95), seeThrough), k * crack * (0.45 + 0.35 * seeThrough) * (1.0 - smoothstep(300.0, 900.0, d))); }
       diffuseColor.rgb = max(c, vec3(0.002)); landNormal = normalize(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y));
-      ${water ? "wetness = smoothstep(0.0, mix(0.22, 0.05, glass), depth + (0.1 - 0.07 * glass) * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= mix(0.62, 0.4, smoothstep(0.0, 0.5, depth));" : "if (vBed > 0.5) { wetness = 0.0; float wetBy = d < 1500.0 && wetBeside(vP2) ? smoothstep(-0.35, 0.0, bedAt(vP2).y) : 0.0; diffuseColor.rgb *= 1.0 - 0.38 * wetBy; }"}
+      ${water ? "wetness = smoothstep(0.0, mix(0.22, 0.05, glass), depth + (0.1 - 0.07 * glass) * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb *= mix(0.62, 0.4, smoothstep(0.0, 0.5, depth));" : "if (vBed > 0.5) { wetness = 0.0; float wetBy = d < 1500.0 ? smoothstep(0.0, 0.4, wetBeside(vP2)) : 0.0; if (wetBy > 0.0) wetBy *= smoothstep(-0.35, 0.0, bedAt(vP2).y); diffuseColor.rgb *= 1.0 - 0.38 * wetBy; }"}
       // rock faces have relief: blocks and hollows, and each bed's top a ledge that catches the light
       float rocky = close * smoothstep(0.42, 0.62, steep) * (1.0 - wetness); if (rocky > 0.0) { vec3 q = vec3(wp / 8.5, vAt.y / 2.4), e = vec3(vn3(q + 31.0), vn3(q + 47.0), vn3(q.zxy + 13.0)) - 0.5, e2 = vec3(vn3(q * 3.1 + 5.0), vn3(q * 3.1 + 23.0), vn3(q.zxy * 3.1 + 37.0)) - 0.5; landNormal = normalize(landNormal + rocky * (0.42 * e + 0.34 * e2 + vec3(0.0, 0.5 * (smoothstep(0.0, 0.16, bf) - smoothstep(0.1, 0.5, bf)) - 0.16 * edge, 0.0))); }
       // sand lies in ripples across the wind

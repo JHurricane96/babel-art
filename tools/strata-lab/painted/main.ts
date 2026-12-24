@@ -153,7 +153,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   gusts = new Gusts();
 herds.on = !without("herds");
 works.on = !without("works");
-works.changed = () => grass.mow(works.all.flatMap((w) => w.site.mown.map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) }))).sort((a, b) => a.d - b.d).map((q) => q.m));
+works.changed = life.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
 works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
@@ -170,7 +170,7 @@ grass.slow = true;
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -660,6 +660,8 @@ let chores: (() => void)[] = [];
 const chore = <T,>(f: () => T) => new Promise<T>((ok, no) => chores.push(() => { try { ok(f()); } catch (e) { no(e as Error); } })),
   /** For checks: what happened in which frame, and how long the layings took. */
   notes: { frame: number; what: string; ms: number }[] = [];
+/** Steps in which time went on. Where we look and how high we rise go by these: by all of them, those of waiting for land counted too, and two parts of one film, drawn on two machines, looked different ways. */
+let strides = 0;
 let ticks = 0,
   /** How long a frame takes just now (ms). */
   pulse = 16;
@@ -807,7 +809,11 @@ async function complete(p: Spot, farToo: boolean) {
   if (over()) return;
   lies[0] = lies[1] = "whole";
   laying[0] = laying[1] = false;
-  if (farToo) await bands(2, s, [], (b, r0, r1) => chore(() => !over() && grids.fill(2, r0, r1, b))).then(() => chore(() => !over() && (grids.swap(2, s), (lies[2] = "whole"))));
+  if (farToo) await bands(2, s, [], (b, r0, r1) => chore(() => !over() && grids.fill(2, r0, r1, b))).then(async () => {
+    // (how coarsely it may be drawn a worker finds out: here it held the page up for 130 to 330 ms, some nine seconds after its first picture)
+    const world: Float32Array[] | undefined = over() ? undefined : (await ask({ type: "farther", heights: grids.back(2).heights, spec: s }, over)).world;
+    await chore(() => !over() && (grids.swap(2, s, world), (lies[2] = "whole")));
+  });
   if (over()) return;
   completing = false;
   trek.whole = since();
@@ -1183,12 +1189,14 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     ready(works.warm(true));
     motes.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
-    const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
+    const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
+    life.ground.warm(true);
     for (const [m] of hid) m.visible = true;
     for (let k = 0; k < 2; k++) draw(1 / 60);
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
+    life.ground.warm(false);
     herds.warm();
     works.warm(false);
     motes.warm(false);
@@ -1468,18 +1476,25 @@ function weigh(v: number) {
   }
   if (best !== lean.to) (lean.to = best), (lean.held = 0);
 }
+/** How open the ground is, for a small bird: short grass by a house or where others grazed; not among bushes. */
+function bare(x: number, z: number) {
+  let o = works.all.some((w) => w.site.mown.some((m) => Math.hypot(m[0] - x, m[1] - z) < 0.8 * m[2])) ? 0.9 : 0.6;
+  low.standing(x, z, 2, (_a, _b, h) => (o -= 0.3 * Math.min(1, h)));
+  return Math.max(0, o);
+}
 /** What the birds are told. */
 function about(): Here {
   const x = eye.x + origin.x,
     z = eye.z + origin.z,
     [ax, az] = walkOn ? onWay(along + 4) : [x, z];
-  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns };
+  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
 const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
+  if (dt > 0) strides++;
   const x0 = eye.x,
     z0 = eye.z;
   if (walkOn) walk(dt);
@@ -1549,13 +1564,13 @@ function walk(dt: number) {
   eye.x += dx * k;
   eye.z += dz * k;
   rise.t += dt;
-  if (rise.on && ticks % 20 === 0 && pace < 20) lift();
+  if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
   rise.v += (0.05 * Math.max(-24, Math.min(24, rise.to - rise.now)) - 0.45 * rise.v) * dt;
   rise.now = Math.max(0, rise.now + rise.v * dt);
   lean.held += dt;
-  if (lean.on && lean.held > 9 && ticks % 30 === 0 && way.length > 8) weigh(v);
+  if (lean.on && lean.held > 9 && strides % 30 === 0 && way.length > 8) weigh(v);
   lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
   lean.now += lean.v * dt;
   // look to where the way goes, some way on, turning as a head does: gently off, never fast
