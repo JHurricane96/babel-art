@@ -88,8 +88,8 @@ function work(job: any) {
   } else if (job.type === "way") {
     // the walk on from a point, in full detail, as far as `to` metres along the day's way
     const j = { coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey;
-    // (over no wall, wherever there is a way round; `tail`: the end of the walk that it goes on from)
-    const firm = { tail: job.tail ?? [] };
+    // (over no wall, wherever there is a way round, nor through what is built already; `tail`: the end of the walk that it goes on from)
+    const firm = { tail: job.tail ?? [], avoid: job.avoid };
     post({ way: refine(j, job.x, job.z, job.to, 0.45, false, firm) ?? refine(j, job.x, job.z, job.to, 0.45, true, firm) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],

@@ -948,7 +948,7 @@ async function find(to: number) {
   while (my === trip && wayEnd() < to && cursor < dayEnd() - 1) {
     const [x, z] = way[way.length - 1],
       until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: tailOf(way) });
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: tailOf(way), avoid: works.all.flatMap((w) => (w.site.floats || w.site.over ? [] : w.site.clear.map(([a, b, r]) => [a, b, r + 5]))) });
     if (my !== trip) return;
     cursor = until;
     if (!d.way || d.way.length < 2) continue;
