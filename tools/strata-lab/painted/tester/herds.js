@@ -15,13 +15,13 @@ for (const [i, km] of o.at.entries()) {
     const a = h.herd.animals.map((q) => q.at(0)), [hx, hz] = mid(h), dir = Math.atan2(hx - me.x, hz - me.z), said = [];
     for (const [k, d] of o.far.entries()) {
       P.eye.x = hx - Math.sin(dir) * d; P.eye.z = hz - Math.cos(dir) * d; P.eye.yaw = dir; P.eye.pitch = -Math.atan(1.3 / d);
-      const look = () => { P.eye.yaw = dir; P.eye.pitch = -Math.atan(1.3 / d); }; look(); P.settle(); for (let q = 0; q < 6; q++) look(), P.draw(0);
+      const look = () => { P.eye.yaw = dir; P.eye.pitch = -Math.atan(1.3 / d); }; look(); P.settle(); P.parts.cam.position.y = -1e4; for (let q = 0; q < 6; q++) look(), P.draw(0); const up = P.where().up.toFixed(1); // (set down on the ground there: the page lowers its camera only as time goes on, and these pictures were taken from too high)
       const now = new Uint8ClampedArray(grab()), f = Math.min(1, Math.max(0.09, 34 / d / 1.3)), w = c.width * f, y = c.height / 2, hh = (w * o.h) / o.w;
       s.drawImage(c, (c.width - w) / 2, Math.max(0, y - hh / 2), w, hh, k * o.w, r * o.h, o.w, o.h);
       const hide = (m, off) => m.layers.set(off ? 31 : 0);
       hide(h.band.mirror, true); const dry = new Uint8ClampedArray(grab()); hide(h.band.mesh, true); const none = grab(); hide(h.band.mesh, false); hide(h.band.mirror, false);
-      const body = apart(dry, none), mirror = apart(now, dry); said.push(`${d} m ${body}/${mirror}${body > 60 ? ` = ${((100 * mirror) / body).toFixed(0)}%` : ""}`);
-      s.font = "14px sans-serif"; s.fillStyle = "rgba(0,0,0,.6)"; s.fillRect(k * o.w, r * o.h, 210, 18); s.fillStyle = "#fff"; s.fillText(`${h.kind} ${d} m  ${body}/${mirror}`, k * o.w + 4, r * o.h + 14); await rest();
+      const body = apart(dry, none), mirror = apart(now, dry); said.push(`${d} m (eye ${up} m up) ${body}/${mirror}${body > 60 ? ` = ${((100 * mirror) / body).toFixed(0)}%` : ""}`);
+      s.font = "14px sans-serif"; s.fillStyle = "rgba(0,0,0,.6)"; s.fillRect(k * o.w, r * o.h, 260, 18); s.fillStyle = "#fff"; s.fillText(`${h.kind} ${d} m  ${body}/${mirror} up ${up}`, k * o.w + 4, r * o.h + 14); await rest();
     }
     out.push(`  ${h.kind} (${a.length}), points of bodies/reflections: ${said.join(", ")}`);
   }

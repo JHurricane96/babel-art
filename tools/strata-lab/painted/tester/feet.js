@@ -8,6 +8,7 @@ const herds = P.herds.all.filter((h) => h.kind.includes(o.kind) && h.band.g.inst
 const all = herds.flatMap((h) => Array.from({ length: h.band.g.instanceCount }, (_, i) => dry(h, i))).sort((a, b) => Math.hypot(a[0] - P.eye.x, a[1] - P.eye.z) - Math.hypot(b[0] - P.eye.x, b[1] - P.eye.z));
 const [x, z] = all[Math.min(o.nth ?? 0, all.length - 1)], az = Math.atan2(x - P.eye.x, z - P.eye.z), sheet = document.createElement("canvas"), g = sheet.getContext("2d");
 P.eye.x = x - Math.sin(az) * o.far; P.eye.z = z - Math.cos(az) * o.far; sheet.width = c.width * 2; sheet.height = c.height * Math.ceil(o.ways.length / 2);
+P.parts.cam.position.y = -1e4; // (or it would stay as high as it was)
 const was = [s.bias, s.normalBias], out = [`bias ${was}; light ${JSON.stringify(P.parts.light.dir)}; near ${L.near}`];
 for (const [i, w] of o.ways.entries()) {
   if (w === "square of 30 m") P.sharp(30);

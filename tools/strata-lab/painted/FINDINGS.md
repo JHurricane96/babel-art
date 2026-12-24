@@ -4,13 +4,14 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
-### 1. Reflections in the salt flats are sliced off, and grow down from the feet as one comes nearer
-- **Seen:** horses standing in the film of water have only their legs in it, cut off along a straight level line where the bodies should begin; from 20 m, still. Camels have next to no reflection from 160 to 75 m, the feet from 50 m, most of it from 32 m. So it no longer comes all at once, as the owner saw it, but it is not there "wherever the water lies level".
-- **Where:** 10.45 km (horses), 10.2 km (camels, walkers) and 10.3 km (gazelles), 9:30, from a walker's height. In 6c14b36 (10.3 km) and still in 3872eb1 (all three).
-- **Again:** `herds '{"at":[10.2,10.3,10.45],"most":4,"far":[110,50,32,20,13,8],"w":600,"h":390}' --w=1920 --h=1080 "--with=&further=1" --out=x`
-- **How often:** every herd and group there that stands in the film. The three walkers at 8.5 km were whole from 75 m on (6c14b36).
+### 1. Reflections in the salt flats are cut off below the feet
+- **Seen:** people and animals standing in the film of water have only the lower part of themselves in it, ending along a straight line, level or slanting, where the rest should go on. A walker's red cloak ends half way down its reflection; horses have legs and no bodies.
+- **Where:** 10.2 km (walkers, camels), 10.3 km (gazelles), 10.45 km (horses), 9:30, 3872eb1 and 5b954f5.
+- **How sure:** the walkers at 10.2 km are seen so from the page's own camera, just after a jump, some 24 m off (3872eb1). **All my other pictures and every percentage by distance I gave before were taken with the eye too high or at the wrong height** (my look's fault): they show the cut, but not at which distance a walker sees how much. To be measured again.
+- **Again:** `sweep '{"at":[10.2],"secs":2,"pace":0.02,"lead":0,"hold":20}' --w=960 --h=540 "--with=&further=1" --out=x` (picture `x-slow`); by distance: `herds '{"at":[10.2,10.3,10.45,8.5],"most":3,"far":[110,50,32,20,13,8],"w":440,"h":286}' --w=1920 --h=1080 "--with=&further=1" --out=x`
+- **How often:** every group and herd there that stands in the film.
 - **Likely:** `mirror.ts`: a point of a reflection is dropped where the water between us and the figure lies 0.2 to 0.55 m lower or higher than where it stands. A guess from the code, not tried.
-- **Pictures:** `reflections-cut-horses-10.45km-3872eb1.jpg` (20, 13 and 8 m), `reflections-camels-10.2km-3872eb1.jpg` (160, 110, 75, 50, 32, 18 and 9 m)
+- **Pictures:** `reflections-cut-walkers-10.2km-3872eb1.jpg` (the page's own camera); from a wrong height: `reflections-cut-horses-10.45km-3872eb1.jpg`, `reflections-camels-10.2km-3872eb1.jpg`
 
 ### 2. Animals seem to float: their shadows begin well away from their feet
 - **Seen:** on the bright dry sand there is a gap of light between the hooves and the shadow, up to about the length of a leg. Clear from 8 to 20 m.
@@ -20,13 +21,13 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **Cause, tried:** the legs are thinner than what the sharp shadows can hold. Without any bias the picture is the same; with the sharp shadows' square 30 m to each side instead of 80 (so finer) most leg shadows are there and the gap nearly closes. (`feet '{"km":10.45}' --w=640 --h=360 "--with=&further=1" --out=x`, in software.) The caravan stands further off and was not tried.
 - **Pictures:** `shadow-off-feet-gazelles-10.45km-3872eb1.jpg`, `shadow-off-feet-cause-10.45km-5b954f5.jpg` (as it is, two ways without bias, finer), `shadow-off-feet-caravan-1.72km-5b954f5.jpg`
 
-### 3. A large plant beside the way goes see-through while it is in full view
-- **Seen:** a prickly pear a third of the picture wide lets the red ground through all its pads as one walks up to it: green to brown within a sixth of a second at 6x.
-- **Where:** 11.74 km, 10:00, 6x, walker's height, detail 2.4, 3872eb1. The run at 6c14b36 (detail 1) had the same cactus whole.
-- **Again:** `sweep '{"at":[11.7],"secs":3.6,"pace":6,"lead":3}' --w=960 --h=540 "--with=&further=2.4" --out=x` (picture `x-slow`)
-- **How often:** once, in one walk of 29 m in each country. Not tried at 1x, where it would take six times as long.
-- **Likely:** new in 3872eb1: what stands low dissolves from 4.2 to 2.6 m from its foot (`plants.ts`), and a broad plant is still in front of us then. Not tried with that taken out.
-- **Picture:** `cactus-thins-11.74km-3872eb1.jpg` (five frames from first to last)
+### 3. Bushes and plants melt away in full view as one walks up to them
+- **Seen:** a bush a quarter of the picture high, in the middle of the view, turns to a ghost and is gone, leaving the grass it stood in; a prickly pear a third of the picture wide lets the red ground through its pads; a stone at the lower edge comes back the same way.
+- **Where:** giant forest 27.53 and 27.54 km, 30x (5b954f5): two bushes in 2.5 s. Red rock: cactus at 11.74 km, 6x, detail 2.4 (3872eb1), cactus and stone at 11.76 and 11.82 km, 30x (5b954f5). At 6c14b36 the cactus was whole.
+- **Again:** `sweep '{"at":[27.5,11.7],"secs":2.5,"pace":30,"lead":2}' --w=960 --h=540 "--with=&further=1" --out=x`
+- **How often:** in two of twelve countries, five things. Not looked at closely at 1x, where it would take longer.
+- **Likely:** new in 3872eb1: what stands low dissolves from 4.2 to 2.6 m from its foot (`plants.ts`), and is still in front of us then. Not tried with that taken out.
+- **Pictures:** `bushes-melt-27.53km-5b954f5.jpg` (one frame apart), `cactus-thins-11.74km-3872eb1.jpg`
 
 ### 4. A floating rock materialises in open sky after a jump
 - **Seen:** within the first four seconds after coming to a place, a rock as large as a hill comes into the empty sky as a grid of dots that fills up.
@@ -57,8 +58,9 @@ Always: 20261223, each country in its middle (1.7, 5, 10.2, 11.7, 14.5, 18.6, 21
 | all twelve | 6x, 3.6 s (29 m) | walker | 1 | 6c14b36 | no. 5; small changes in grass and its shade in the giant forest and by the maple lakes. One frame in five not compared |
 | all twelve | 6x, 3.6 s (29 m) | walker | 2.4 | 3872eb1 | no. 3; otherwise only small changes in the shade on grass (giant forest, maple lakes) and one in a snow shadow (34.43 km). One frame in five not compared |
 | all twelve | 6x, 2.5 s (20 m) | 60 m up | 1 | 5b954f5 | nothing that jumps, one small thing at 34.41 km apart; no. 2 at the caravan. One frame in five not compared |
+| all twelve | 30x, 2.5 s (100 m) | walker | 1 | 5b954f5 | no. 3. Also trees and bamboo that change their shape as one comes near (21.8, 34.45 km), not yet sorted out from what that is meant to do. One frame in three not compared |
 | all twelve | standing, 5.3 s after a jump | walker | 1 | 3872eb1 | no. 4. Its hits at the left edge of the picture were my look's fault |
 | 5, 14.5, 18.6, 21.7, 27.5, 30.7, 34.4, 38 km | standing, 4 s after a jump, wind on | walker | 1 | 3872eb1 | no. 4 again. The rest of what it marked is shadows and grass moving in the wind |
-| mirror flats: 8.5, 10.2, 10.3, 10.45, 10.5, 10.6 km | standing | walker | 1 | 6c14b36, 3872eb1 | no. 1, no. 2. The walkers at 10.5 and 10.6 km stand on dry sand and rightly have none |
+| mirror flats: 8.5, 10.2, 10.3, 10.45, 10.5, 10.6 km | standing | walker | 1 | 6c14b36, 3872eb1, 5b954f5 | from wrong heights: no. 1, no. 2. The walkers at 10.5 and 10.6 km stand on dry sand and rightly have none |
 
-**Not looked at yet:** 30x; looking round; other weather and hours; crossings from one country into the next; other days; the page without `?hold`, with its own loop.
+**Not looked at yet:** looking round; other weather and hours; crossings from one country into the next; other days; the page without `?hold`, with its own loop.
