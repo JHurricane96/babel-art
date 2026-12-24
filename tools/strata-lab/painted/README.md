@@ -13,7 +13,9 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `day.ts` | the day's light: what each hour looks like, which weather passes when (the day's seed), from first light to dusk along the walk |
 | `plants.ts` | the wood (each tree in one of three versions by distance, dissolving from one to the next, leaning with the wind), the leaves it lets go, and the grass (placed by the graphics card on the world's own cells) |
 | `low.ts` | shrubs and rocks: which grow or lie where, by the world's rules (its biomes' bushes, its bedrock). Each species in patches of its own, rocks in small groups |
-| `life.ts` | birds: streams, skeins, circling birds of prey, finches out of the grass. Which come, and how often, stands in one table by country (`LIVES`); over the dunes, the salt, the ash and the ice none do. A flock is sent only where its whole way lies over land it lives in (`walk.mjs skies` checks both) |
+| `life.ts` | birds: streams, skeins, circling birds of prey, lapwings that come down to feed. Which come, and how often, stands in one table by country (`LIVES`); over the dunes, the salt, the ash and the ice none do. A flock is sent only where its whole way lies over land it lives in (`walk.mjs skies` checks both) |
+| `groundbirds.ts` | the birds that feed: they land some way ahead, walk, peck and look about, and get up one after another when someone comes (recipe: `../concept/stage/recipes/ground-birds.md`). The grass is kept short where they are (`Life.grazed`) |
+| `drift.ts` | sand the wind takes along over the dunes: low streams, and smoke behind the crests; switch "Sand on the wind" |
 | `herds.ts` | which animals live where, where along the way they stand and what they do when we come; travellers on the way. New kinds go into its tables |
 | `herd.ts` | how a herd lives, as arithmetic: every animal one unbroken plan of grazing, looking, walking, running |
 | `poses.ts`, `beasts.ts` | the artist's animals and walkers in all their poses, packed by the worker; and drawn, every kind by one shader |

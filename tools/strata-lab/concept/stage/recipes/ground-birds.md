@@ -29,4 +29,4 @@ within two seconds, one or two late. They pour in one ribbon straight across the
 
 **What it costs.** One flock is one draw call (and one more in the shadows), at most 18 birds of some 800 triangles; where each sits is told to the card once a flight, all else comes from the time in the shader. Not measured on a phone.
 
-**To go into the walk** (after the owner has said yes): `Life` keeps one or two `GroundBirds` in place of its habit `flush`; it needs a mesh more in the scene, `open` from the page (paths, shores, short grass), and `come` some 70 m ahead of the walker, from the side, out of sight or far off.
+**In the walk** (the owner, 2026-12-24: "Birds look right"): `Life` keeps one flock of them, its habit `feed` (Flower hills and Golden plains). They set out behind the walker and to the side, come down 50 to 85 m ahead, and the grass there goes short while they are on their way (`Life.grazed`, `Grass.mow`): in deep grass only their heads were seen. When one is near they get up and come down again further off, three times at most, then they go for good. Finches on the ground looked like dropped leaves; only lapwings are used.
