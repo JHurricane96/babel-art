@@ -154,7 +154,7 @@ works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && Math.abs(
 motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
-wood.sun = low.sun = light.dir;
+wood.sun = low.sun = works.sun = light.dir;
 sharpen(light.near);
 works.casters = light.casters;
 wood.left = low.left = () => void ((light.stale = true), grass.fresh());
