@@ -502,13 +502,6 @@ function shape(w: Wood, want: Map<number, number>, most = Infinity, over = stale
       }),
   );
 }
-/** The far shadows are thrown by each tree's middle version (`Wood.shades`), wherever it stands. One that is not made yet throws its last version's, which is another shape: so all that stand on some land are asked
- * for with it, or their shadow would change once they come. (Some 10 to 30 at a new place, 14 ms each.) */
-const middles = (T: Float32Array) => {
-  const want = new Map<number, number>();
-  for (let i = 0; i < T.length; i += 6) want.set((T[i + 4] * wood.seeds + ((T[i + 5] % 100) % wood.seeds)) * 3 + 1, 0);
-  return want;
-};
 /** Let go of what nobody waits for any more. */
 function purge() {
   for (const j of queue.splice(0)) j.stale?.() ? j.drop?.() : queue.push(j);
@@ -677,7 +670,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
   if (!gi && quick) {
     const at = { x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw },
       ahead = 40 + going * 8;
-    await Promise.all([shape(wood, middles(T)), shape(wood, wood.wanted(T, at, half(), ahead, true)), shape(low, low.wanted(U, at, half(), ahead, true))]);
+    await Promise.all([shape(wood, wood.wanted(T, at, half(), ahead, true)), shape(low, low.wanted(U, at, half(), ahead, true))]);
   } else if (!gi) await Promise.all([grow(wood, T, make), grow(low, U, make)]);
   await shaded(gi, () => grids.back(gi).tex, s, () => my !== trip);
   if (my !== trip) return;
@@ -749,7 +742,7 @@ async function complete(p: Spot, farToo: boolean) {
       U = joined(r.lows),
       at = { x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw },
       ahead = 40 + going * 8;
-    await Promise.all([shape(wood, middles(T)), shape(wood, wood.wanted(T, at, half(), ahead, true)), shape(low, low.wanted(U, at, half(), ahead, true))]);
+    await Promise.all([shape(wood, wood.wanted(T, at, half(), ahead, true)), shape(low, low.wanted(U, at, half(), ahead, true))]);
     if (over()) return;
     const stand = [await sorted(wood, T), await sorted(low, U)];
     await chore(() => {
@@ -820,7 +813,7 @@ async function prepare(p: Spot) {
   const lay1 = (gi: 0 | 1) =>
     bands(gi, f.specs[gi], gi ? [] : f.road.way, (b, r0, r1) => {
       if (over()) return;
-      if (b.trees) (f.rough.trees[r0 / 128] = b.trees), (f.rough.lows[r0 / 128] = b.low), firsts.push(shape(wood, middles(b.trees), Infinity, over), shape(wood, wood.wanted(b.trees, view, f.half, 0), 0, over), shape(low, low.wanted(b.low, view, f.half, 0), 0, over));
+      if (b.trees) (f.rough.trees[r0 / 128] = b.trees), (f.rough.lows[r0 / 128] = b.low), firsts.push(shape(wood, wood.wanted(b.trees, view, f.half, 0), 0, over), shape(low, low.wanted(b.low, view, f.half, 0), 0, over));
       return Promise.all([0, 1, 2].map((k) => chore(() => !over() && grids.fill(gi, r0, r1, b, k))));
     }, unseen(gi, f.specs[gi], p), over);
   await Promise.all([lay1(1), lay1(0)]);
@@ -832,7 +825,7 @@ async function prepare(p: Spot) {
   await mend(f.rough, f.specs, p.z, within(f.road.way, f.specs[0]), false, gone, async () => {
     const T = joined(f.rough.trees),
       U = joined(f.rough.lows);
-    if (!gone()) await Promise.all([shape(wood, middles(T), Infinity, gone), shape(wood, wood.wanted(T, view, f.half, 0), 0, gone), shape(low, low.wanted(U, view, f.half, 0), 0, gone)]);
+    if (!gone()) await Promise.all([shape(wood, wood.wanted(T, view, f.half, 0), 0, gone), shape(low, low.wanted(U, view, f.half, 0), 0, gone)]);
   });
   if (!gone()) f.done = true;
 }
@@ -1043,7 +1036,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
         say(`Building the land… ${Math.round((1 - --count.left / count.all) * 100)}%`);
         if (b.trees) (own.trees[r0 / 128] = b.trees), (own.lows[r0 / 128] = b.low);
         // (what shapes it takes is known band by band: they need not wait for the last)
-        if (b.trees && quick) firsts.push(shape(wood, middles(b.trees)), shape(wood, wood.wanted(b.trees, view, half(), 0), 0), shape(low, low.wanted(b.low, view, half(), 0), 0));
+        if (b.trees && quick) firsts.push(shape(wood, wood.wanted(b.trees, view, half(), 0), 0), shape(low, low.wanted(b.low, view, half(), 0), 0));
         grids.fill(gi, r0, r1, b);
       }, quick ? unseen(gi, s, p) : undefined).then(() => my === trip && (grids.swap(gi, s), (lies[gi] = quick ? "sketched" : "whole")));
     };
