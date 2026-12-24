@@ -20,6 +20,7 @@ import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { Grids, OWN, terrain } from "./ground";
 import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
+import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
 import type { Shown, Wanted } from "./show";
@@ -169,29 +170,38 @@ let origin = { x: 0, z: 0 },
 /** Where we stand (from the origin, z north) and look. */
 const eye = { x: 0, z: 0, up: 4.6, yaw: 0, pitch: 0 };
 
-/** A small thing remembered on this device, or nothing. */
-function kept(k: string) {
+/** What was remembered of this graphics chip, or nothing. (By its name: a laptop has two, and what suits the one is far too much for the other, or too little.) */
+const CHIP = (() => {
+  const gl = renderer.getContext(),
+    x = gl.getExtension("WEBGL_debug_renderer_info");
+  return `strata-size ${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
+})();
+function kept(): Held | undefined {
   try {
-    const v = Number(localStorage.getItem(k));
-    return v >= 0.35 && v <= 1 ? v : undefined;
+    const v = JSON.parse(localStorage.getItem(CHIP) ?? "null") as Held | null;
+    return v && v.scale >= LEAST && v.scale <= 1 ? v : undefined;
   } catch {
     return undefined;
   }
 }
-const keep = (k: string, v: number) => {
+const keep = () => {
   try {
-    localStorage.setItem(k, String(v));
+    localStorage.setItem(CHIP, JSON.stringify(sizer.held));
   } catch {
     // (not allowed here: then it is looked for again)
   }
 };
+/** Thirty frames a second, held steady (the owner: "30 fps is fine"): a screen that shows 60 shows each twice, rather than some once and some twice. */
+const EVERY = 1000 / 30,
+  /** Where that cannot be held the picture is drawn smaller (sizer.ts). */
+  sizer = new Sizer(EVERY, Q.has("scale") ? { scale: Number(Q.get("scale")) } : kept(), lite ? 0.55 : 0.85);
 // ---- The picture ------------------------------------------------------------------------------------------
 let dev: Develop | undefined,
   style: Styler | undefined,
   /** How fine the picture is, against one of 1080 lines on a wall: trees, grass and shadows are drawn as finely as shows in it. */
   fine = 1,
   /** (What suited this device last time, if we have been here: looking for it is a stutter each time.) */
-  scale = Number(Q.get("scale") ?? kept("strata-scale-3") ?? (lite ? 0.55 : 0.85)),
+  scale = sizer.scale,
   size = { w: 0, h: 0 },
   /** No brush marks in the sky along the edge of a ridge or a crown, which looked like its echo (looks.ts; `walk.mjs echo`). */
   clear = Q.get("clear") !== "0",
@@ -990,16 +1000,14 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     // them would change at once), how fine the storm is, and on a slow machine how large the picture is to begin with.
     light.stormPx = Number(Q.get("storm")) || 640;
     if (!Q.has("hold")) {
-      gauge = 1e9;
-      for (let k = 0; k < 4; k++) {
-        const t = performance.now();
-        draw(1 / 60);
-        done();
-        gauge = Math.min(gauge, performance.now() - t);
-      }
+      // (five on end, and only then waited for: a chip is slow to start on a single one, and on the walk it draws one while the next is prepared)
+      const t = performance.now();
+      for (let k = 0; k < 5; k++) draw(1 / 60);
+      done();
+      gauge = (performance.now() - t) / 5;
+      if (!Q.has("scale")) (gauge = sizer.open(gauge)), keep(), sizer.scale !== scale && ((scale = sizer.scale), resize());
       further = lite || gauge > 17 ? 1 : gauge > 11 ? 1.25 : 1.6;
       light.stormPx = lite ? 640 : gauge > 17 ? 960 : gauge > 11 ? 1200 : 1600;
-      if (gauge > 30 && kept("strata-scale-3") === undefined) (scale = Math.max(0.35, scale * Math.sqrt(28 / gauge))), resize();
     }
     if (light.stormPx !== 640) dress();
     roomy(Number(Q.get("further")) || further);
@@ -1481,19 +1489,43 @@ function shown() {
   $("walk").textContent = walkOn ? "Pause" : "Walk";
 }
 shown();
-addEventListener("resize", () => void (resized = true));
+addEventListener("resize", () => ((resized = true), (passing = performance.now() + 4000)));
 
 // ---- The loop ----------------------------------------------------------------------------------------------------
-/** Thirty frames a second, held steady (the owner: "30 fps is fine"): a screen that shows 60 shows each twice, rather than some once and some twice.
- * Where that cannot be held the picture is drawn smaller; where it can with room to spare, larger again, but not beyond a size that was once too much. */
-const EVERY = 1000 / 30;
+/** Draw the picture at another size from the next frame on. (Just after one has been drawn: later there is nothing left of it to melt.) */
+function another(k: number) {
+  melt();
+  scale = k;
+  resized = true;
+}
 let was = 0,
-  slow = 0,
-  easy = 0,
   mean = EVERY,
-  /** How long a frame's own work takes here (ms), and the largest scale that has held. */
+  /** How long a frame's own work takes here (ms). */
   work = 10,
-  most = 1;
+  /** Till when what is slow has a passing reason; and since when more has been laid than is laid on a quiet walk (ms, the loop's). */
+  passing = 0,
+  laying1 = 0;
+document.addEventListener("visibilitychange", () => (passing = performance.now() + 4000));
+/** How long a frame takes, waited for to its end (ms). */
+function timed() {
+  const end = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4));
+  end();
+  const t = performance.now();
+  for (let k = 0; k < 3; k++) draw(0);
+  end();
+  return (performance.now() - t) / 3;
+}
+/** The picture goes over into one of another size, and does not jump: as it was lies over it, and fades once some frames of the other are there. */
+let veil: { e: HTMLCanvasElement; from: number } | undefined;
+function melt() {
+  veil?.e.remove();
+  const old = document.createElement("canvas");
+  (old.width = canvas.width), (old.height = canvas.height);
+  old.getContext("2d")!.drawImage(canvas, 0, 0);
+  old.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity 1.2s ease-in-out";
+  canvas.after(old);
+  veil = { e: old, from: ticks + 3 };
+}
 function loop(t: number) {
   requestAnimationFrame(loop);
   // (nothing is painted under the loading note: the land comes sooner)
@@ -1511,12 +1543,21 @@ function loop(t: number) {
   work += (performance.now() - t0 - work) * 0.05;
   if (frames % (mean > 200 ? 3 : 20) === 0 && t - testedAt > 15000) $("speed").textContent = `${refused.length ? "Some of the scene is not drawn: the graphics chip refused it. " : ""}${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
-  // (not while there is more to be done than on the walk: how large the picture is is kept for good)
-  slow = mean > EVERY * 1.13 && !completing ? slow + 1 : 0;
-  easy = mean < EVERY * 1.03 ? easy + 1 : 0;
-  // (much too slow: sooner, and by as much as it takes)
-  if (slow > (mean > EVERY * 1.8 ? 12 : 45) && scale > 0.36) (most = scale * 0.94), (scale = Math.max(0.35, scale * Math.min(0.82, Math.max(0.55, Math.sqrt(EVERY / mean))))), (slow = 0), (mean = EVERY), keep("strata-scale-3", scale), (resized = true);
-  else if (easy > 300 && scale < most) (scale = Math.min(most, scale * 1.15)), (easy = 0), keep("strata-scale-3", scale), (resized = true);
+  if (veil && ticks >= veil.from) {
+    const { e } = veil;
+    veil = undefined;
+    e.style.opacity = "0";
+    setTimeout(() => e.remove(), 1400);
+  }
+  if (Q.has("scale")) return;
+  if (completing || (fore && !fore.whole)) passing = t + 4000;
+  // (on a fast walk there is land to be laid nearly always: then that is no passing reason)
+  if (!laying[0] && !laying[1]) laying1 = t;
+  if (sizer.frame(took, t < passing || (t > laying1 && t - laying1 < 30000)) || (sizer.due && sizer.again(timed()))) {
+    another(sizer.scale);
+    keep();
+    passing = t + 2500;
+  }
 }
 requestAnimationFrame(loop);
 start().catch(fail);
@@ -1804,6 +1845,9 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   completing: () => completing,
   lies: () => lies.join(", "),
   here: () => here,
+  /** For a check: another size, as when the machine is found to be too slow; and what it has settled on. */
+  another: (k: number) => (draw(0), another(k)),
+  sizer,
   /** Whether the next place lies there already. */
   fore: () => !!fore?.whole,
   waits: () => ({ queue: queue.length, busy: busy.size, chores: chores.length, arrived: arrived.length, striping, sweeping, laying: [...laying] }),
