@@ -91,15 +91,17 @@ node tools/render-machine/laptop/pack.mjs /tmp/job.txt --secs=20 tools/render-ma
 Then, with the claude-artifacts tools:
 
 1. `db_get desk/now`: is a computer there? `on` is true and `at` no more than some four minutes old. `paused`: the owner wants the card for themselves. `card` says which it is.
-2. `upload_asset` the file, named `.txt`; then `db_write` `set` `jobs/YYYYMMDD-HHMM-NAME`: `{ title, code: the asset's opaque_id, minutes: 15, by: "your session", at: ISO time, status: "waiting" }`;
-   with `timed: true` if it measures speed.
+2. **Send it in parts through the page's database** (from version 8 on; `desk/now` says `app`): beside `job.txt`, `pack.mjs` leaves `job.txt.parts/0.json`, `1.json`... and prints `packed` and `parts`.
+   `db_write_files` them, `op: "set"`, `code/PACKED-0`, `code/PACKED-1`..., no more than four a call; then `db_write` `set` `jobs/YYYYMMDD-HHMM-NAME`:
+   `{ title, packed, parts, minutes: 15, by: "your session", at: ISO time, status: "waiting" }`; with `timed: true` if it measures speed. Such a job is drawn at any hour.
+   The older way, for a job of more than some 12 parts: `upload_asset` the file, named `.txt`, and `code: the asset's opaque_id` instead of `packed` and `parts`. It is drawn only while the tab may read files (below).
 3. `db_get` that document now and then: `status` goes from waiting to running (`now` of `of`, `log`) to done, failed or stopped. `faults: true`: it ran, and what it checked is not right.
    `log` is what the script printed, `results` the files: `{ name, id, bytes, type }`. `unseen` or `paused`: the tab was out of view, or the job was held, for a while, so do not go by its times.
 4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`.
-5. **Clear up after yourself:** when you have what you need, `db_write` `merge` `{ clear: true }` into the job's document (with its `ifVersion`). The page then takes it away between jobs, with its code and its
+5. **Clear up after yourself:** when you have what you need, `db_write` `merge` `{ clear: true }` into the job's document (with its `ifVersion`). The page then takes it away between jobs, with its code (or its parts) and its
    results, but no file that another job or a button on the page still uses. One film is some 30 MB and all of us together have 1 GB: it was full on the first morning, and nobody could send anything.
-   `desk/now` says `usedMB` of `ofMB`. Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file uploaded for a job that was never
-   sent belongs to nobody: `delete_asset` it yourself.
+   `desk/now` says `usedMB` of `ofMB`. Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file or parts uploaded for a job that was never
+   sent belong to nobody: `delete_asset` them, or `db_write` `delete`, yourself.
 
 - **How soon:** the page asks for jobs every five seconds, out of view too, and takes them in the order in which they came to it. Write the real time in `at` (`date -u`): it is only shown and sorted by, but
   invented times confuse whoever looks. (Before version 4,
@@ -109,9 +111,10 @@ Then, with the claude-artifacts tools:
   use right after it, its document says `shared: true`: do not believe its times. `late` in a job's document: how many of a hundred were late, before it, and at each look.
   Measured on the laptop: free, one in ten took over 1.2 ms; beside another picture of 9 ms at 58 a second, one in four over 4.9. **A rested card is slow by itself:** the same picture took 14.2 ms for the first 160 ms,
   then 2.4; after 2 s of rest 6. So warm it for half a second before you time anything short.
-- **It has to be loaded anew every three hours:** claude.ai lets an open tab read its files for some three hours after it was loaded. After that each is "404", while the list of jobs goes on, and new versions
-  no longer reach the tab either (2026-12-24: loaded 08:11 UTC, good at 11:19, refused at 11:21, and so till the owner loaded it at 20:57). A new version loads it anew, so the render machine's session puts one up
-  every 2 h 15 min. Since version 6 a job is then not failed but put back into the line; `desk/now` says `loaded` and, if files cannot be read, `shut`.
+- **Files can be read only for some three hours after the tab was last in view** (claude.ai's rule, as far as we can tell from outside: on 2026-12-24 last in view about 08:13 UTC, good at 11:19, refused from 11:21 till the owner
+  came at 20:57; earlier that day, four and a half hours on one load, since they looked at it now and then). New versions of the page reach the tab only when it is in view, too. The database and the keeping of results go on all the while:
+  hence the parts. A job whose file cannot be read is put back into the line, not failed; `desk/now` says `seen` (last in view), `loaded`, and, when files cannot be read, `shut`. The job must be packed by a `pack.mjs`
+  of 2026-12-24 23:20 UTC or later: an older one's own pages want a file as well.
 - **Paused or closed? Films go to GitHub's machines** (`github/film.sh`, below), small stills are drawn in the session's own container. Do not wait for the laptop with those, and if one was already in
   the list, delete its document there first (`db_write` `delete`, only while it says waiting), or it is drawn twice. Only what measures speed on a real card waits for Resume.
 - **New versions of the page** come to the open tab by themselves within seconds, and it stays switched on. Publish what changed of `index.html`, `run.html` and `poster.jpg`; count `APP` up, and
