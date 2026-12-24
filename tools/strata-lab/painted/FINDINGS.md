@@ -8,9 +8,17 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for the desk): what comes late does not come late in software.
 
+### 0. A whole wood on the hillside is not there for two seconds after a jump, when one turns the view
+- **Seen:** the hill 390 to 620 m off is bare ground; some two seconds after arriving a wood of maples and conifers stands on it. It takes the upper left quarter of the picture's width.
+- **Where:** 10.74 to 10.75 km, 50 m up, detail 2.4, cb81fc8, looking north by east (0.6), which is 1.3 away from where the page itself looks on arriving. The test turns there at once; somebody with a mouse sees it when they turn within the first two seconds. Without turning: not seen.
+- **How often:** one run, at one place. Whether the wood fades in or stands there from one frame to the next: not looked at.
+- **Again:** `truth '{"at":10.74,"pace":30,"up":50,"yaw":0.6,"pitch":-0.3,"secs":4,"stand":1,"real":true}' --w=2367 --h=1208`
+- **Likely:** land and woods out of view are only sketched for the first picture and made in full behind it (`unseen` in main.ts).
+- **Picture:** `wood-comes-late-10.75km-cb81fc8.jpg`
+
 ### 0a. Trees, trunks and bushes come in after a jump, in full view
 - **Seen:** 10.72 km, 56 m up, standing there just arrived: a tall conifer 146 m off is not there, and half a second later is; a fallen trunk and four bushes 70 to 80 m off come in through a pattern of dots, 1.9 s after arriving.
-- **How often:** in both runs made there (cb81fc8), at detail 2.4. Other places not yet counted.
+- **How often:** in both runs made there (cb81fc8), at detail 2.4. Other places not yet counted. Low bushes on a shore 400 m off come in through dots in the same way as one walks (10.736 km).
 - **Again:** `truth '{"at":10.72,"pace":30,"up":56,"pitch":-0.4,"secs":6,"stand":2,"real":true}' --w=2367 --h=1208`
 - **Likely:** their shapes are made only after the picture is shown.
 - **Picture:** `comes-late-after-a-jump-10.72km-cb81fc8.jpg` (page before, page then, as it ought to be before, and then)
