@@ -180,10 +180,23 @@ const OWN_HOME: Record<string, string[]> = {
   },
   homesOf = (biome: number) => OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1],
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
+/** Great things that stand alone in empty country (the artist's; the owner, 2026-12-23: dunes and ice are "too plain"): how far each reaches (m), how uneven the ground under it may be, how far from the way at least,
+ * how many of a kind together, whether it lies along the way (its x) or faces it (its z). */
+interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number }
+const GREAT: Record<string, Record<string, Great>> = {
+  "Sand dunes": {
+    sandship: { r: 14, up: 4.5, off: 26, sink: 0.5 }, bones: { r: 13, up: 4.5, off: 24, sink: 0.4, askew: true }, drownedcity: { r: 9, up: 3.5, off: 20, n: [1, 2], sink: 0.5 }, desertcamp: { r: 8, up: 1.3, off: 16, faces: true }, windrock: { r: 4, up: 1.8, off: 14, n: [2, 3], sink: 0.3 },
+  },
+  "Oasis": { desertcamp: { r: 8, up: 1.3, off: 15, faces: true } },
+  "Blue ice": {
+    iceship: { r: 15, up: 3, off: 28 }, icearch: { r: 10, up: 2.5, off: 20, sink: 0.3, askew: true }, dogsled: { r: 6, up: 0.9, off: 11 }, icespires: { r: 6, up: 2.2, off: 16, n: [2, 3], sink: 0.2 }, icefall: { r: 8, up: 2.2, off: 22, faces: true, sink: 0.3 },
+  },
+};
 /** Whether a kind of site ("hamlet:ger") is at home in a country. */
 export function belongs(kind: string, biome: number) {
   const [k, of] = kind.split(":"),
     zone = BIOMES[biome]?.zone ?? -1;
+  if (k === "great") return !!GREAT[BIOMES[biome]?.name ?? ""]?.[of];
   return k === "skystone" || k === "boats" || !of || !!(k === "wayside" ? WAYSIDE[zone] : homesOf(biome))?.includes(of);
 }
 /** Somewhere to put things: beside the way at a point of it. */
@@ -209,8 +222,8 @@ function mill(name: "windmill" | "watermill", p: Omit<Part, "model" | "params">,
 const clearOfWay = (way: [number, number][], x: number, z: number, r: number) => way.every(([a, b]) => Math.hypot(a - x, b - z) > r);
 
 /** A site by a stretch of the way (`way`: points some 6 m apart), or none if the land has no room for it. `kind`: what is wanted, else what suits the country. `plan`: only
- * whether it finds room and where, nothing made. */
-export function site(way: [number, number][], seed: number, kind?: string, plan = false): Site | undefined {
+ * whether it finds room and where, nothing made. `nth`: of those that one walk comes to, so that the great things take turns. */
+export function site(way: [number, number][], seed: number, kind?: string, plan = false, nth = seed): Site | undefined {
   const R = (k: number) => hash2(seed, k, 821),
     [mx, mz] = way[way.length >> 1],
     biome = biomeAt(mx, mz),
@@ -229,6 +242,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   // (by the water boats come before anything else)
   const banks = kind === undefined || kind === "boats" ? shores(mx, mz, R) : [];
   if (kind === undefined && banks.length >= 2 && R(4) < 0.9) kind = "boats";
+  const great = GREAT[BIOMES[biome]?.name ?? ""];
+  if (kind === undefined && great && R(6) < 0.8) kind = "great";
   kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
   if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
@@ -312,6 +327,47 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       const u = (i + 0.5) / n;
       parts.push({ model: "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
     }
+  } else if (kind === "great") {
+    if (!great) return undefined;
+    const names = Object.keys(great),
+      what = of ?? names[nth % names.length],
+      o = great[what];
+    if (!o) return undefined;
+    const many = o.n ? o.n[0] + Math.floor((o.n[1] - o.n[0] + 0.99) * R(1)) : 1,
+      side0 = R(5) < 0.5 ? -1 : 1;
+    for (let k = 0; k < 90 && parts.length < many; k++) {
+      const side = parts.length || R(100 + k) < 0.7 ? side0 : -side0,
+        p = beside(way, 0.12 + 0.76 * R(200 + k), side * (o.off + 30 * R(300 + k) ** 1.4)),
+        // (the smaller ones of a group stand by the first)
+        size = parts.length ? 0.55 + 0.35 * R(700 + k) : 1,
+        r = o.r * size,
+        g = under(p.x, p.z, r);
+      if (!g.dry || g.hi - g.lo > o.up || !clearOfWay(way, p.x, p.z, r + 4) || !free(p.x, p.z, 0.7 * r)) continue;
+      // (its x along the way, a little askew; what is open to one side, to us)
+      const a = o.faces ? Math.atan2(-side * p.dz, -side * p.dx) + 0.5 * (R(400 + k) - 0.5) : Math.atan2(p.dz, p.dx) + (R(500 + k) < 0.5 ? Math.PI : 0) + 0.7 * (R(400 + k) - 0.5) + (o.askew ? 0.95 * side : 0);
+      parts.push({ model: what, seed: Math.floor(6 * R(2 + 40 * parts.length)), params: { lit: 1 }, x: p.x, y: g.lo + 0.35 * (g.hi - g.lo) - (o.sink ?? 0), z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 2, size });
+      taken.push([p.x, p.z, r]);
+      if (what === "desertcamp") {
+        // somebody is at home, and their camels lie about
+        const [tx, tz] = [Math.sin(a), -Math.cos(a)];
+        for (const [i, who] of ["folk-sit-2", "folk-sit"].entries()) {
+          const x = p.x + tx * (r + 1) + tz * (i ? -2.2 : 2),
+            z = p.z + tz * (r + 1) - tx * (i ? -2.2 : 2),
+            u = under(x, z, 0.6);
+          if (u.dry && u.hi - u.lo < 0.5 && clearOfWay(way, x, z, 2.2)) folk.push({ kind: who, x, z, fx: tx * (i ? -1 : 1), fz: tz * (i ? -1 : 1) });
+        }
+        for (let q = 0; q < 12; q++) {
+          const b = 6.283 * R(800 + q),
+            x = p.x + Math.cos(b) * (r + 13),
+            z = p.z + Math.sin(b) * (r + 13),
+            u = under(x, z, 4);
+          if (!u.dry || u.hi - u.lo > 2.4 || !clearOfWay(way, x, z, 7)) continue;
+          flocks.push({ group: [["camel", 3, 6]], x, z, ux: 1, uz: 0, along: 11, across: 11 });
+          break;
+        }
+      }
+    }
+    if (!parts.length) return undefined;
   } else if (kind === "wayside") {
     const l = WAYSIDE[zone];
     if (!l && !of) return undefined;

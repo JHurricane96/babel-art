@@ -58,7 +58,7 @@ minute or two a small scene (a chase, a caravan, farmers at work); once in every
 
 ## Order
 
-1. **The countries**: built, all twelve stay. Dunes and ice were "too plain": the first answer is above; the artist makes models for them (ribs, a drowned colonnade, a ship in the ice, seals) and the concept session draws ideas for the owner to choose from.
+1. **The countries**: built, all twelve stay. Dunes and ice were "too plain": the first answer is above, the second are the artist's great things, on the test page since 2026-12-24: stranded ships, bones, drowned ruins, carved rock and striped camps in the dunes; ships in the ice, arches, spires, frozen falls, dog sleds and seals on the ice. They take turns, three or four on a walk through (one is in view a quarter of the time). The concept session has eleven stills of ideas for the owner to choose from.
 2. **Life up to the goal**, with small scenes, not only animals that stand and graze.
 3. **The big moments**, first those that exist as films: avalanche, giant, river of birds, goats.
 4. **Three faces for each country** (dunes: star dunes, an oasis, half-buried ruins).

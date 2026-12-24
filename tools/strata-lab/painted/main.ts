@@ -132,7 +132,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (t) => renderer.initTexture(t),
   ),
   works: Works = new Works(
-    (way, seed, kind) => ask({ type: "site", way, seed, kind }).then((d) => d.site),
+    (way, seed, kind, nth) => ask({ type: "site", way, seed, kind, nth }).then((d) => d.site),
     (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
     (at) => { wood.clearing(at); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4])); light.stale = true; },
   ),
@@ -1052,7 +1052,7 @@ function advance(dt: number) {
   // (if land has run short meanwhile, more of the workers may take what waits)
   if (ticks % 30 === 0 && queue.length) pump();
   if (ticks % 30 === 0 && way.length > 1) {
-    label(grids.kind(eye.x + origin.x, eye.z + origin.z), day(), true);
+    !leaving && label(grids.kind(eye.x + origin.x, eye.z + origin.z), day(), true);
     if (walkOn) for (let i = 0; i < places.length; i++) if (places[i].at <= day()) here = i;
   }
 }
@@ -1271,6 +1271,8 @@ if (typeof TRYING !== "undefined" && TRYING) {
       ["Built", [built("Village of stone houses", "hamlet:cottage"), built("Windmill", "hamlet:cottage", true), built("Water mill", "boats", true), built("Boats and jetty", "boats"), { label: "Bridge", stream: true }, built("Log cabins", "hamlet:log"), built("Town street", "hamlet:town"), built("Mud houses", "hamlet:mud"), built("Felt tents", "hamlet:ger"), built("Hide tents", "hamlet:hide"), built("Houses on stilts", "hamlet:stilt")]],
       ["Kept animals", [{ label: "Sheep", kind: "hamlet", flock: "sheep" }, { label: "Cows", kind: "hamlet", flock: "cow" }, { label: "Goats", kind: "hamlet", flock: "goat" }, { label: "Hens at a door", kind: "hamlet", flock: "hen" }, { label: "Donkey", kind: "hamlet", flock: "donkey" }]],
       ["By the way", [built("Ruin", "wayside:ruin"), built("Standing stones", "wayside:standing"), built("Shrine", "wayside:shrine"), built("Cairn", "wayside:cairn")]],
+      ["In the dunes", [built("Stranded ship", "great:sandship"), built("Great bones", "great:bones"), built("Drowned city", "great:drownedcity"), built("Desert camp", "great:desertcamp"), built("Wind-carved rock", "great:windrock")]],
+      ["On the ice", [built("Ship in the ice", "great:iceship"), built("Ice arch", "great:icearch"), built("Ice spires", "great:icespires"), built("Frozen fall", "great:icefall"), built("Dog sled", "great:dogsled"), herd("Seals", "seal")]],
       ["Wonders", [built("Floating rocks", "skystone"), { label: "Sea of cloud", over: true, sky: "dawn" }, { label: "Thunderstorm", sky: "storm" }]],
     ],
     flat = SIGHTS.flatMap(([, l]) => l),

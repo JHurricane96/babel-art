@@ -64,6 +64,8 @@ export class Works {
   all: Work[] = [];
   on = true;
   private next = 0;
+  /** How many great things we have come to: they take turns (sites.ts). */
+  private nth = 0;
   /** How far along the way streams have been looked for. */
   private looked = 0;
   /** Told when something has been built, or is gone. */
@@ -73,7 +75,7 @@ export class Works {
   private busy = false;
   private trip = 0;
   /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
-  constructor(private make: (way: [number, number][], seed: number, kind?: string) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, private clearing: (at: [number, number, number][]) => void) {
+  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, private clearing: (at: [number, number, number][]) => void) {
     this.group.add(this.smoke.mesh);
   }
   private dummy?: THREE.Mesh;
@@ -102,7 +104,8 @@ export class Works {
   /** Have one made and stand it there. */
   async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string) {
     const my = this.trip,
-      site = await this.make(way, seed, kind);
+      site = await this.make(way, seed, kind, this.nth);
+    if (site?.kind === "great") this.nth++;
     if (!site || my !== this.trip) return undefined;
     const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE, ...STILL },
       a = new THREE.Vector4(soft ? 0 : 1, -30, FINE + 20, 0),
@@ -152,7 +155,7 @@ export class Works {
   }
   step(w: { now: number; x: number; z: number; along: number; long: number; at: (s: number) => [number, number] }, origin: { x: number; z: number }) {
     if (!this.on) return;
-    if (!this.next) this.next = w.along + 160 + 200 * hash2(Math.floor(w.x), 1, 827);
+    if (!this.next) (this.next = w.along + 160 + 200 * hash2(Math.floor(w.x), 1, 827)), (this.nth = Math.floor(5 * hash2(Math.floor(w.x), 3, 827)));
     if (!this.busy && w.long > 400 && this.next < w.along + 1700 && this.next + 80 < w.long) {
       const s = this.next,
         my = this.trip,
