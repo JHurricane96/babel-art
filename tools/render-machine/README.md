@@ -12,7 +12,6 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | `jobs/` | the work it is asked to do; only on the branches it watches |
 | `branches.txt` | the branches it watches besides its own |
 | `warm.mjs` | without any machine: a browser in the session's own container that stays open and draws with Mesa, for stills (below) |
-| `cores.sh` | a trial, once: how fast 96 processors without a card make a film (below) |
 | `github/film.sh` | **a film,** shared out over 20 of GitHub's own machines, free, without a card (below) |
 | `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
 
@@ -90,18 +89,11 @@ kept in the store as before. What is filmed is the branch as committed (or `--co
 - **A session may not make releases itself.** The owner allowed GitHub's machines to (2026-12-24), for this alone.
 - **Two at once** share the 20 machines: the second waits for some to be free.
 - **What to expect (mist, 600 frames at 1920x1080 drawn twice as large):** the machines are not alike; the first is done after 3 min 30, the last after some 6. The L4 took 1 minute, when there was one.
+  A clip of 2 s of night-lake:fireflies on all 20: 2 min 46 in all, of which the drawing is the small part. The concept session's seven films, 140 stretches in one run: 50 minutes.
 - **One that fails** is tried once more. One machine in twenty once stood still while it installed, for ten minutes: every step of that has a time limit now, and three tries.
 - **The joins** cannot be told from other frames (the first eight stretches of mist, by `jumps.py`) because the video is made once, at the end. Joined from finished videos, each showed a little.
 - **Not for** timing (`walk.mjs time`, `passes`) nor for a look on a real driver: that needs a card.
 - GitHub lends the machines for building and testing the project, so film what is needed and no more.
-
-## Films on many processors: a trial
-
-`cores.sh`, run in Cloud Shell, makes one machine with 96 processors (or `CORES=32`), which films mist and coast split in several
-ways (`machine/cores.mjs`, from one fixed commit of the concept art, with a few changes it makes itself), then deletes itself.
-Google deletes it after 70 minutes in any case: at most about $5. Films, times and logs are in the bucket under `cores/`. Claude's
-key gets nothing new; the drawing machine's own identity may delete this one machine. By arithmetic from 4 processors, mist should take 4 to 5
-minutes (the L4: 1). Not run on Google yet (2026-12-23).
 
 ## Which cards are really free
 
