@@ -6,6 +6,7 @@ import { FAR_BEASTS } from "./painted-beasts-far";
 import { GREAT_BEASTS } from "./painted-beasts-great";
 import { HORSES } from "./painted-horses";
 import { FOLK } from "./painted-folk";
+import { FAR_FOLK } from "./painted-folk-far";
 import { CARAVAN } from "./painted-caravan";
 import { TAME_BEASTS } from "./painted-tame";
 import { SEALING } from "./painted-seals";
@@ -296,4 +297,4 @@ export const BEASTS: Record<string, Beast> = Object.fromEntries(
     return [name, { walk: b.walk, run: b.run, front: nose[0], rear: b.trunk[0][0], middle: (b.trunk[3][1] + b.trunk[4][1]) / 2, head: F.H(0, 0)[0], top: Math.max(up.H(0, 0.3)[1], ...b.trunk.map((r) => r[1] + r[3])), pose: (clip: ClipName, u: number, detail: number) => build(b, poseAt(b, clip, u), detail) }];
   }),
 );
-Object.assign(BEASTS, WADING, FOLK, SEALING);
+Object.assign(BEASTS, WADING, FOLK, FAR_FOLK, SEALING);
