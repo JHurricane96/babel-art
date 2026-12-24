@@ -38,6 +38,15 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 
 Struck off only when the test really runs that way; what is not struck off it can miss.
 
+**What we switched off comes first.** Whatever is left out for the sake of a quiet picture is a blind spot. Until 2026-12-24, 12:10 every look, of the
+tester and of everybody else, ran without animals and people; and it is they who spoil the woods' far shadows (`Light.figure()` moves the camera through
+which those are still being drawn). Nothing is left out of A any more that can be kept and shown to B too.
+
+- animals, people, birds: on; what the card is told of them is kept for each picture, and B is told the same. Checked in golden plains, 26 to 66 animals and people, 37 birds: no marks where there must be none
+- **still off:** rain, snow and fireflies (`motes`), falling leaves, the sea of cloud
+- **still standing:** wind, clouds, water
+- **not compared:** the brushes
+
 | The owner | The test | |
 |---|---|---|
 | comes to a place by the day's bar and sets off with things still being made | `seek`, off after `stand` seconds, nothing waited for; `&sketch&patient` (with `whole` it waits, and was blind to all that comes late) | done, on the desk |
