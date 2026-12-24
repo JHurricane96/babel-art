@@ -23,3 +23,4 @@ Scored against key2.json (opened afterwards): 11 planted, 5 clean.
 - not found: 3 (u03 a built thing gone, u07 one tree's shadow gone, u11 all sharp shadows paler). There the page's picture and the truth stayed 0.1 of 255 apart
   throughout, so nothing changed in the picture. Whether these faults took no effect or the test is blind to them is not known: open.
 - silent on all 5 clean ones
+- u11 looked into (limit lowered to 3): it took effect at its second, on one shadow 15 m off, by 8 of 255: below the test's limit of 11. So the test misses changes as weak as that. u03 and u07 not looked into yet.
