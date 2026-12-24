@@ -12,7 +12,7 @@ import { pack, settled, unpack } from "./pack";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf, withTables } from "./regions";
 import { countries, show } from "./show";
-import { site } from "./sites";
+import { WAITING, site } from "./sites";
 import { grown } from "./trees";
 import { WADE, coarser } from "./wade";
 
@@ -39,6 +39,7 @@ function clear(way: [number, number][], x: number, z: number, r: number) {
   return true;
 }
 
+for (const k of self.name.split(",")) WAITING.delete(k);
 self.onmessage = (e: MessageEvent) => {
   try {
     work(e.data);

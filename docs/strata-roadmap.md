@@ -15,6 +15,22 @@ from a flicker to an era, so the wall rewards a glance from across the room and 
 watching. Variety comes from processes (geology, climate, life, history), not palettes. Every
 design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner, 2026-12-22).
 
+## How we work
+
+Agreed with the owner, 2026-12-24, so that no change goes past them:
+
+1. **Fixes** go to the test page as they are ready: they add nothing new.
+2. **Small additions** (new animals, trees, things) come in one batch at a time, with pictures. The owner says yes or no to each before the next batch.
+3. **Big things** go one at a time through three stops, each with the owner's yes: an idea with concept pictures; one real place on the test page; the whole world.
+4. The test page gets a **"What's new" list**: a button to go to each new thing, and a switch to leave it out (to be built). The regular preview and `main` change on the owner's word only.
+
+Who has what: the lead the plan, new countries and the test page; a second programmer all that pops, shadows and reflections; the
+speed session loading and frame rate; a tester who looks through the days; the artist the models; the concept session pictures and films.
+
+**In talks: what comes next.** The owner wants many more countries, more kinds of animals and trees, peoples and civilizations, wonders, and
+high and low (cliffs, mountains, floating islands, underground). Height and countries belong together, they say, and what worked was to begin
+anew with twelve and add to all of them side by side until they came alive. Nothing of it is built before it is agreed.
+
 ## Order
 
 1. **The world** · done
