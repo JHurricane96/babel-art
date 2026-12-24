@@ -27,7 +27,8 @@ export async function film({ w, h, fps, name, secs, mbps }) {
       if (bad) throw bad;
       const t = { timestamp: Math.round((n * 1e6) / fps), duration: Math.round(1e6 / fps) },
         frame = picture instanceof Uint8Array ? new VideoFrame(picture, { ...t, format: "RGBA", codedWidth: w, codedHeight: h }) : new VideoFrame(picture, t);
-      encoder.encode(frame, { keyFrame: n % (fps * 2) === 0 });
+      // (only the first is a whole picture: each further one showed as a pulse where little moves)
+      encoder.encode(frame, { keyFrame: n === 0 });
       frame.close();
       n++;
       while (encoder.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 2));
