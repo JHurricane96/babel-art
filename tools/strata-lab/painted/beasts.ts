@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { CLIPS } from "../concept/models/painted-beasts";
 import { APART, PULLED, flowing } from "../concept/stage/flow";
-import { lit } from "./air";
+import { type Figure, lit } from "./air";
 import type { Moment } from "./herd";
 import { mirrored } from "./mirror";
 import { GRAIN, thinning } from "./plants";
@@ -45,12 +45,17 @@ function dissolving<M extends THREE.Material>(m: M): M {
   };
   return m;
 }
-export class Band {
+export class Band implements Figure {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;
   /** The same, upside down in the film of water they stand in or behind; `filmy` says whether there is any round about. */
   mirror: THREE.Mesh;
   filmy?: () => boolean;
+  /** The same for the picture of the shadows beyond the sharp ones (air.ts, `figure`); and the ball they are all in, from the origin. */
+  shade: THREE.Mesh;
+  ball = new THREE.Sphere();
+  /** How far any of its kind reaches from where it stands (m, before its size; with some room for how it moves). */
+  private large = 0;
   cast?: Cast;
   private u = { poseP: { value: null as THREE.Texture | null }, poseN: { value: null as THREE.Texture | null }, points: { value: 1 }, form: { value: new THREE.Vector4(1, -1, 1, 1) } };
   constructor() {
@@ -85,6 +90,11 @@ export class Band {
     if (this.mesh.customDepthMaterial) thinning(this.mesh.customDepthMaterial);
     this.mesh.visible = false;
     this.mirror = mirrored(this.mesh);
+    const facing = this.mesh.userData.facing as THREE.ShaderMaterial,
+      [decl, rest] = facing.vertexShader.split("varying vec3 vn; void main()");
+    if (!rest) throw new Error("flowing's shaders are put together another way now");
+    this.shade = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: facing.uniforms, vertexShader: `${decl} varying float z; void main(){ vec3 p, n, a; pose(false, p, n, a); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); z = gl_Position.z * 0.5 + 0.5; }`, fragmentShader: `varying float z; ${GRAIN} gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }` }));
+    this.shade.frustumCulled = false;
   }
   take(c: Cast) {
     this.cast = c;
@@ -95,6 +105,8 @@ export class Band {
     this.g.setIndex(new THREE.BufferAttribute(o.idx, 1));
     (this.u.poseP.value = c.tex[0]), (this.u.poseN.value = c.tex[1]);
     this.u.points.value = o.n;
+    this.large = 0;
+    for (let i = 0; i < o.pos.length; i += 3) this.large = Math.max(this.large, 1.25 * Math.hypot(o.pos[i], o.pos[i + 1], o.pos[i + 2]));
     this.u.form.value.copy(c.form);
   }
   private M = new THREE.Matrix4();
@@ -122,7 +134,10 @@ export class Band {
     const A = (k: string) => (this.g.getAttribute(k) as THREE.InstancedBufferAttribute).array as Float32Array,
       n = Math.min(MOST, all.length),
       arr = { s0: A("s0"), s1: A("s1"), s2: A("s2"), q0: A("q0"), q2: A("q2"), second: A("second"), hue: A("hue"), mine: A("mine"), fade: A("fade") };
-    let k = 0;
+    const lo = [1e9, 1e9, 1e9],
+      hi = [-1e9, -1e9, -1e9];
+    let k = 0,
+      wide = 0;
     for (let i = 0; i < n; i++) {
       const o = all[i];
       if (o.fade >= 1) continue;
@@ -151,9 +166,12 @@ export class Band {
       arr.hue.set([h, h * (0.97 + 0.05 * ((o.who * 3.7) % 1)), h * (0.95 + 0.07 * ((o.who * 5.3) % 1))], k * 3);
       arr.mine.set([o.who, o.size, a.clip, other ?? 0], k * 4);
       arr.fade[k] = o.fade;
+      wide = Math.max(wide, o.size);
+      for (let j = 0; j < 3; j++) (lo[j] = Math.min(lo[j], arr.s0[k * 4 + j])), (hi[j] = Math.max(hi[j], arr.s0[k * 4 + j]));
       k++;
     }
     this.g.instanceCount = k;
+    if (k) this.ball.center.set((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), (this.ball.radius = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + this.large * wide);
     this.mesh.visible = k > 0;
     this.mirror.visible = k > 0 && !!this.filmy?.();
     if (k)
