@@ -37,7 +37,7 @@ The owner, 2026-12-24 (passed on by the lead): "Ask the concept artist to make s
 - 16 / Rice terraces / 4: white basins with coloured rims, steam, and water that goes up.
 
 **My doubts about the list**
-- *10 Stone bridges* is the weakest as a land of its own: one arch is a thing, not a country, and arches would do well inside the red rock towers and by the sea. It holds only if whole woods and a road lie on the bridges. *16 Hot springs* is offered in its place: nothing else we have steams, or has rings of colour.
+- *10 Stone bridges* seemed the weakest as a land of its own: one arch is a thing, not a country, and arches would do well inside the red rock towers and by the sea. Drawn with whole woods, houses and a road on the bridges, one behind the other over a river, it holds better than I thought. Bare arches would not. *16 Hot springs* is offered in its place: nothing else we have steams, or has rings of colour.
 - *5* and *7* should not lie side by side on a day's walk. Nor should *2* and Red rock towers.
 
 ## What each would ask of the land, and what is not drawn yet
@@ -49,3 +49,8 @@ The owner, 2026-12-24 (passed on by the lead): "Ask the concept artist to make s
 | 3 Fjords | none; walls of 300 m and more straight out of the water | long thin falls, turf-roofed houses, a square-sailed boat, orcas |
 | 4 Waterfall country | none, unless one walks behind a fall (a ledge under a lip) | wide falls in strands, plank ways over water, spray, rainbow |
 | 5 Cliff paths | all of it: the wall leans out, the planks and houses hang over nothing. The walk would go on pieces, not on land | the wall as a piece, plank ways, pinned houses, cloth on ropes, bent pines, sea of cloud below |
+| 6 Sinkhole forests | none; round pits with upright walls, 40 to 60 m deep (a mesh of land finer than now, or the brim looks cut with scissors) | woods seen from above, creepers over the brim, a stair down, parrots |
+| 7 Floating islands | all of it: islands and bridges are pieces that one walks on; the land lies below | islands of six or more unlike kinds, long rope bridges, stepping stones, a ferry under a balloon |
+| 8 Glowing caverns | a roof over everything, and pillars that join it to the floor. No sky, no sun: a light of its own | the roof with its stone icicles, pillars, toadstools that shine, a town with lamps, boats with lamps |
+| 9 Forest on its branches | all of it: one walks on boughs, with others over and under; no land to be seen | boughs as roads, trunks of 20 m across, hanging houses, ladders |
+| 10 Stone bridges | the bridges: a road on them and another under them | bridges with woods and houses on top (four, unlike), creepers under them |
