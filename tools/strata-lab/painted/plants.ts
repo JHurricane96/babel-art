@@ -92,7 +92,7 @@ const TREE = {
     float becomes() {
       #ifdef CASTS
       // (its shadow has gone over into the next one's shape before the sharp shadows end, whatever the tree itself looks like there: those beyond are thrown by that next version. With the nearest version's own
-      // shape as far as there, a third of a bamboo's shadow was another within 8 m of walk (`shades.ts`). And not close by: a leaf that grows into another moves the edges of its shade by whole points of
+      // shape as far as there, a third of a bamboo's shadow was another within 8 m of walk (shades.ts). And not close by: a leaf that grows into another moves the edges of its shade by whole points of
       // the shadow map, 5 cm at once, before our feet)
       if (band.y > 0.0 || change.y <= 0.0) return 0.0;
       float gone = min(castAt.y, change.y * turn.w), from = min(castAt.x, 0.45 * gone), s = clamp(log(max(distance(stand.xz, eyeAt.xz), 1.0) / from) / log(gone / from), 0.0, 1.0); return mix(s, s * s * (3.0 - 2.0 * s), 0.4);
@@ -1057,12 +1057,19 @@ export class Grass {
         r = 0.4 + wide,
         R = Math.min(9, r + (110 - foot) / 17);
       if (foot > 105) return;
-      for (let j = Math.max(0, Math.floor(z - z0 - R)); j <= Math.min(LEE - 1, Math.ceil(z - z0 + R)); j++)
-        for (let i = Math.max(0, Math.floor(x - x0 - R)); i <= Math.min(LEE - 1, Math.ceil(x - x0 + R)); i++) {
-          const v = foot + 17 * Math.max(0, Math.hypot(i + 0.5 + x0 - x, j + 0.5 + z0 - z) - r),
+      const i0 = Math.max(0, Math.floor(x - x0 - R)),
+        i1 = Math.min(LEE - 1, Math.ceil(x - x0 + R)),
+        j1 = Math.min(LEE - 1, Math.ceil(z - z0 + R));
+      for (let j = Math.max(0, Math.floor(z - z0 - R)); j <= j1; j++) {
+        // (not Math.hypot: that took nine times as long, some 20 ms of one frame in the giant forest)
+        const b = (j + 0.5 + z0 - z) ** 2;
+        for (let i = i0; i <= i1; i++) {
+          const a = i + 0.5 + x0 - x,
+            v = foot + 17 * Math.max(0, Math.sqrt(a * a + b) - r),
             k = j * LEE + i;
           if (v < d[k]) d[k] = v;
         }
+      }
     });
     for (let k = 0; k < d.length; k++) (D[k * 2] = d[k]), (D[k * 2 + 1] = known ? was[k] : d[k]);
     this.leeIn = known && this.slow ? 0 : 1;

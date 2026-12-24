@@ -65,6 +65,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../vista/harness/lib.mjs";
+import { ASTRAY, journeys } from "./astray.mjs";
 import { ASK, HELP } from "./help.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
@@ -105,7 +106,7 @@ if (opt("as", "")) {
   symlinkSync(join(root, "node_modules"), join(old, "node_modules"));
   from = join(old, "tools/strata-lab/painted");
 }
-execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || opt("show") ? ["--test", ...(opt("diagnose") ? ["--diagnose"] : [])] : [])]);
+execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || what.includes("astray") || opt("show") ? ["--test", ...(opt("diagnose") ? ["--diagnose"] : [])] : [])]);
 // (the day's world is made once, and kept for the next check: it takes 12 s. --make: by the page itself)
 let day = "";
 if (existsSync(join(from, "worlds.mjs")) && !args.includes("--make") && !/make|land=old/.test(opt("with", ""))) {
@@ -120,7 +121,7 @@ try {
   if (day) await page.addInitScript((d) => void (window.paintedDay = d), day);
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("mended") || what.includes("record") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward") || what.includes("own") || what.includes("kinds") || what.includes("nearing")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("mended") || what.includes("record") || what.includes("lacks") || what.includes("astray") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward") || what.includes("own") || what.includes("kinds") || what.includes("nearing")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") || what.includes("astray") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -771,6 +772,17 @@ try {
     const o = await page.evaluate(ASK, QUESTION);
     for (const [n, b] of Object.entries(o.pictures)) writeFileSync(`${opt("out", "ask")}-${n}.png`, Buffer.from(b, "base64"));
     console.log(typeof o.said === "string" ? o.said : JSON.stringify(o.said), since());
+  }
+  if (what.includes("astray")) {
+    // is any shadow on the ground that nothing throws, or is one missing (astray.mjs)? --go="Red maple lakes;Red maple lakes;10.7km;+160" [--pace=30] [--up=30], or journeys at random: --draw=K [--n=4], and
+    // with --part=I --of=N the I-th N-th of them. --s=3 seconds each, a look every --look=10 frames; --out=NAME.jpg: the worst ones, beside the same moment with all shadows afresh
+    const n = Number(opt("n", 4)), part = Math.floor(Number(opt("part", 0))), of = Number(opt("of", 1)),
+      list = opt("draw", "") ? journeys(Number(opt("draw")), n * of).slice(part * n, (part + 1) * n) : opt("go", "Red maple lakes;Red maple lakes;Rice terraces;+160").split(";").map((go) => ({ go, pace: Number(opt("pace", 30)), up: Number(opt("up", 30)), turn: 0 }));
+    const r = await page.evaluate(ASTRAY, [list, { secs: Number(opt("s", 3)), every: Number(opt("look", 10)), least: Number(opt("least", 14)), by: Number(opt("by", 13)), wait: Number(opt("wait", 2)) }]);
+    for (const l of r.said) tell(!l.bad, l.text);
+    for (const w of r.why) console.log(`   ${w}`);
+    if (r.png && opt("out", "")) writeFileSync(opt("out"), Buffer.from(r.png, "base64"));
+    console.log(since());
   }
   if (what.includes("onward")) {
     // does anything come, go or change its shape at once (the owner, 2026-12-24: "We cannot tolerate any of this popping as this is supposed to be art, it needs to be seamless")? We go straight on,
