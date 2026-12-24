@@ -64,7 +64,9 @@ one can walk inside, so a street in it is drawn too (`scenes/city-street.ts`).
 **The style is painted** (the owner, 2026-12-22, on the thunderstorm film, `scenes/storm.ts`: "looks great"). They asked for smears on
 what moves, like watercolour and a little surreal, and chose: what runs is pulled out of shape and its ends run wet. Painted also runs live
 ([numbers](strata-concept-art.md)). Films are made on a machine with a graphics card in the owner's Google Cloud
-([how](../tools/render-machine/README.md)).
+([how](../tools/render-machine/README.md)). Since 2026-12-24 films need no card: GitHub lends
+this public repository up to 20 machines at once (`tools/render-machine/github/film.sh`; 20 s in some 6 minutes). A card is still wanted for speed at the wall's size
+and a look on a real driver, and seldom to be had.
 
 **Since 2026-12-23: [twelve countries](strata-countries.md)** in place of 65 biomes, each with a shape of land, a ground, a light and living things
 of its own (dunes, red rock towers, rice terraces, fire land...), after the owner found the page nothing but grass and trees and its biomes hard to
