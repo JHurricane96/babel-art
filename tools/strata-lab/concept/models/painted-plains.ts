@@ -1,15 +1,15 @@
-// What stands in the long grass of the golden plains, between the great flat trees: a low, wide, dry bush, and last year's tall
-// stalks. Both are browner and darker than the grass, so that they tell from afar, and none of them has a trunk under a round top:
+// What stands in the long grass of the golden plains, between the great flat trees: a low, wide, dry bush, last year's tall
+// stalks, and green thickets. All are darker than the grass, so that they tell from afar, and none of them has a trunk under a round top:
 // that reads as a tree far off.
 //
-// `LANDS.drybush(seed, { detail, h })`, `LANDS.deadstalks(seed, { detail, h })`: detail 2 near, 1 middle, 0 far; seeds 0 to 5.
+// `LANDS.drybush(seed, { detail, h })`, and so on for `deadstalks` and `thicket`: detail 2 near, 1 middle, 0 far; seeds 0 to 5.
 import { Mesh, UP, add, along, clamp, cross, hex, lerp, mix, mul, norm, rng, smooth, sub, tone, type V3 } from "./mesh";
 import { TAU, azel, ramp } from "./painted";
 import { across, colours, curve, dab, detailOf, h1, habitOf, r_, tall } from "./painted-kit";
-import { twigs } from "./painted-shrubs";
-import type { Model } from "./types";
+import { type Twiggy, leaves, twigs } from "./painted-shrubs";
+import type { MeshData, Model } from "./types";
 
-export const PLAINS_BUDGET: Record<string, number[]> = { drybush: [170, 560, 4200], deadstalks: [170, 560, 2600] };
+export const PLAINS_BUDGET: Record<string, number[]> = { drybush: [170, 560, 4200], deadstalks: [170, 560, 2600], thicket: [520, 1950, 13000] };
 
 const GREY = ["#4b4137", "#7a6d5e", "#a59a86"];
 /** The bush: dense to the ground, its edge broken by dead twigs. Every habit has its own outline and its own dry colour. */
@@ -229,4 +229,94 @@ const deadstalks: Model = (seed, P) => {
   return [m.done()];
 };
 
-export const PLAINS: Record<string, Model> = { drybush, deadstalks };
+// ------------------------------------------------------------ thickets
+
+/** A shrub of a thicket: where its foot is and how tall it is (shares of the thicket's height), its shape, and which of the thicket's greens. */
+type Shrub = [x: number, z: number, h: number, shape: "dome" | "wands" | "skirt" | "flat" | "dead", green: number];
+const SHAPES: Record<Shrub[3], Partial<Twiggy> & { spread: number }> = {
+  dome: { lobes: 6, spread: 0.72, size: 0.42, fall: 0.6, brush: 0.15 },
+  wands: { lobes: 5, spread: 0.52, size: 0.34, fall: 0.5, brush: 0.85, per: 11, wide: 0.4, off: 0.5 },
+  // (the outermost: broad and low, down into the grass)
+  skirt: { lobes: 6, spread: 1.35, size: 0.7, fall: 0.6, brush: 0.05 },
+  flat: { lobes: 7, spread: 0.8, size: 0.44, fall: 0.1, brush: 0.05 },
+  dead: { lobes: 2, spread: 0.5, size: 0.15, fall: 0.8, dead: 9, half: 0.4, girth: 0.022 },
+};
+const ringed = (n: number, f: (i: number, u: number) => Shrub): Shrub[] => Array.from({ length: n }, (_, i) => f(i, i / (n - 1)));
+/** Six outlines: how tall (m), its greens, its shrubs. Twice as long (x) as wide or more; highest within, and down to the grass at its rim. */
+const THICKETS: { h: [number, number]; greens: string[]; of: Shrub[] }[] = [
+  // a hill
+  {
+    h: [2.8, 3.4],
+    greens: ["#5e6b42", "#737a4a", "#4c5d3b"],
+    of: [[0, 0, 1, "dome", 0], [0.42, 0.12, 0.84, "wands", 1], [-0.4, -0.1, 0.9, "dome", 2], [0.78, -0.08, 0.62, "dome", 2], [-0.8, 0.1, 0.66, "dome", 1], [1.12, 0.06, 0.38, "skirt", 0], [-1.15, -0.02, 0.36, "skirt", 0], [0.3, 0.44, 0.42, "skirt", 2], [-0.4, 0.42, 0.38, "skirt", 1], [0.05, -0.44, 0.45, "skirt", 1], [-0.6, -0.4, 0.4, "dome", 0]],
+  },
+  // a wave: high at one end, a long tail behind it
+  {
+    h: [2.6, 3.2],
+    greens: ["#6b7046", "#556441", "#85794a"],
+    of: [...ringed(8, (i, u): Shrub => [lerp(-1, 1.45, u ** 0.9), 0.12 * (i % 2 ? 1 : -1), lerp(1, 0.26, u ** 0.8), i === 1 || i === 4 ? "wands" : i > 5 ? "skirt" : "dome", [0, 1, 0, 1, 2, 0, 1, 2][i]]), [-1.25, 0.08, 0.5, "skirt", 1], [-0.6, 0.4, 0.42, "skirt", 0], [0.1, -0.36, 0.36, "skirt", 1], [-0.75, -0.38, 0.44, "skirt", 2]],
+  },
+  // two heads, and what has died between them
+  {
+    h: [2.8, 3.3],
+    greens: ["#53623f", "#6f7449", "#7d7a50"],
+    of: [[-0.8, 0, 0.8, "dome", 0], [-1.08, 0.12, 0.55, "dome", 1], [-0.52, -0.1, 0.6, "wands", 1], [0.72, 0.02, 1, "dome", 1], [1.02, -0.12, 0.74, "dome", 0], [0.48, 0.16, 0.7, "dome", 0], [-0.02, -0.04, 0.72, "dead", 2], [0.06, 0.14, 0.36, "skirt", 2], [-1.35, -0.04, 0.32, "skirt", 0], [1.36, 0.06, 0.38, "skirt", 1], [0.8, 0.42, 0.4, "skirt", 0], [-0.75, 0.38, 0.34, "skirt", 1]],
+  },
+  // eaten level as high as a neck reaches, with a way worn through it
+  {
+    h: [1.8, 2.3],
+    greens: ["#626b45", "#7a784c", "#4f5d3c"],
+    of: [[-1.6, 0.02, 0.86, "flat", 0], [-1.1, -0.08, 0.98, "flat", 1], [-0.55, 0.06, 1, "flat", 0], [-0.02, -0.04, 0.93, "flat", 2], [0.42, 0.04, 0.5, "skirt", 1], [1.12, 0, 0.9, "flat", 0], [1.6, 0.08, 0.78, "flat", 2], [-1.95, 0, 0.42, "skirt", 1], [2, 0.02, 0.4, "skirt", 0], [-0.9, 0.5, 0.42, "skirt", 2], [0.05, 0.46, 0.4, "skirt", 0], [1.3, -0.44, 0.42, "skirt", 1]],
+  },
+  // a round one, and a small dead tree standing out of it
+  {
+    h: [3.7, 4.5],
+    greens: ["#5a6840", "#48593a", "#767748"],
+    of: [[0.14, 0, 0.84, "dead", 2], [-0.18, 0.06, 0.6, "dome", 0], [0.3, -0.12, 0.54, "dome", 1], [-0.44, -0.08, 0.5, "wands", 2], [0.56, 0.08, 0.44, "dome", 0], [0.1, 0.3, 0.38, "dome", 1], [-0.72, 0.04, 0.3, "skirt", 1], [0.82, -0.02, 0.27, "skirt", 2], [-0.3, 0.38, 0.28, "skirt", 0], [-0.1, -0.36, 0.32, "skirt", 0], [0.46, 0.34, 0.25, "skirt", 1]],
+  },
+  // a crescent, its horns down to nothing
+  {
+    h: [2.3, 3.0],
+    greens: ["#6f7648", "#596641", "#8a7c4c"],
+    of: ringed(11, (i, u): Shrub => { const a = lerp(-1.9, 1.9, u), k = Math.cos(a * 0.72); return [1.35 * Math.sin(a), 0.95 * (1 - Math.cos(a)) * -0.8 + 0.4 + 0.07 * (i % 2 ? 1 : -1), Math.max(0.3, 0.24 + 0.76 * k ** 0.8 * (i % 3 === 1 ? 0.86 : 1)), Math.abs(a) > 1.4 ? "skirt" : i % 4 === 2 ? "wands" : "dome", [0, 1, 0, 1, 2, 0, 1, 0, 2, 1, 0][i]]; }),
+  },
+];
+/** Shrubs grown into one: lit and shaded as one body, dark in the folds between them, and no stem of it shown. */
+const thicket: Model = (seed, P) => {
+  const detail = detailOf(P),
+    T = THICKETS[habitOf(seed)],
+    R = rng(Math.floor(seed) * 4421 + 9),
+    H = tall(P, R, T.h[0], T.h[1]),
+    side = seed >= 6 && Math.floor(seed / 6) % 2 ? -1 : 1,
+    of = T.of.map(([x, z, h, shape, g], i) => ({ x: side * (x + r_(R, -0.05, 0.05)) * H, z: (z + r_(R, -0.05, 0.05)) * H, h: h * (i ? r_(R, 0.93, 1.05) : 1) * H, shape, g, w: 0 })),
+    share = of.map((b) => (b.w = SHAPES[b.shape].spread * b.h * (b.shape === "dead" ? 0.8 : 1.12)) * (0.4 * H + b.h)),
+    all = share.reduce((a, b) => a + b, 0),
+    /** How high the whole stands over a place. */
+    top = (x: number, z: number) => of.reduce((a, b) => (b.shape === "dead" ? a : Math.max(a, b.h * Math.sqrt(Math.max(0, 1 - ((x - b.x) ** 2 + (z - b.z) ** 2) / (b.w * b.w))))), 0.02 * H),
+    out: MeshData[] = [];
+  of.forEach((b, i) => {
+    const most = PLAINS_BUDGET.thicket.map((n) => Math.floor((0.93 * n * share[i]) / all)),
+      own = twigs({ h: [1, 1], most, six: [{}, {}, {}, {}, {}, {}], per: 8, bare: 0.12, girth: 0, core: 0.76, mid: 1.05, leaf: 0.21, wide: 0.52, off: 0.75, bark: GREY, leaves: leaves(T.greens[b.g], "#b3a866"), ...SHAPES[b.shape] } as Twiggy)(Math.floor(seed) * 13 + i, { detail, h: b.h });
+    for (const m of [own].flat()) {
+      const { positions: p, normals: n, colors: c, open } = m;
+      if (!p.length) continue;
+      const e = 0.12 * H;
+      for (let k = 0; k < p.length; k += 3) {
+        const [x, y, z] = [p[k] + b.x, p[k + 1], p[k + 2] + b.z];
+        (p[k] = x), (p[k + 2] = z);
+        if (m.kind !== "foliage") continue;
+        // (how near to the outside of the whole, and which way that faces)
+        const up = smooth(0.3, 0.95, y / top(x, z)),
+          g = norm([top(x - e, z) - top(x + e, z), 1.5 * e, top(x, z - e) - top(x, z + e)]),
+          v = norm([lerp(n![k], g[0], 0.5), lerp(n![k + 1], g[1], 0.5), lerp(n![k + 2], g[2], 0.5)]),
+          light = lerp(0.74, 1.14, up) * [1.1, 1.03, 1.24][detail];
+        for (let q = 0; q < 3; q++) (n![k + q] = v[q]), (c[k + q] *= light);
+        if (open) open[k / 3] *= lerp(0.5, 1, up);
+      }
+      out.push(m);
+    }
+  });
+  return out;
+};
+
+export const PLAINS: Record<string, Model> = { drybush, deadstalks, thicket };

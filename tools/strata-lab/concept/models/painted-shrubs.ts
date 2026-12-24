@@ -16,7 +16,7 @@ export const TALL = [90, 500, 6400],
   LEAVES = [70, 340, 1900];
 
 /** Leaf tones from deep shade to full light, round the colour the kind has in the world. */
-const leaves = (c: string, top = "#a9a765"): string[] => {
+export const leaves = (c: string, top = "#a9a765"): string[] => {
   const own = hex(c),
     out = [mix(tone(own, 0.42), hex("#17231f"), 0.3), tone(own, 0.72), own, mix(tone(own, 1.22), hex(top), 0.4)];
   return out.map((v) => "#" + v.map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join(""));
@@ -44,6 +44,7 @@ export interface Twiggy {
   /** The shape its lobes make: 0 a flat top, 1 a cone. How low the lowest are. */
   fall: number;
   low?: number;
+  /** (0: no wood of it shows, as in the middle of a thicket.) */
   girth?: number;
   /** Bare dead stems that stand out of it. */
   dead?: number;
@@ -215,7 +216,7 @@ export const twigs =
 
     // its wood
     const bare = T.dead ?? 0,
-      shown = detail === 2 ? limbs : limbs.filter((w, i) => (T.stems || (bare && detail) ? w.level < 2 : i === 0 || (bare && w.level < 2 && i % 3 === 1))).slice(0, detail ? (asked ? 99 : 7) : 2 + (T.stems ? (bare ? 1 : 0) : Math.min(6, bare)));
+      shown = T.girth === 0 ? [] : detail === 2 ? limbs : limbs.filter((w, i) => (T.stems || (bare && detail) ? w.level < 2 : i === 0 || (bare && w.level < 2 && i % 3 === 1))).slice(0, detail ? (asked ? 99 : 7) : 2 + (T.stems ? (bare ? 1 : 0) : Math.min(6, bare)));
     for (const w of shown) {
       const [sides, segs] = detail === 2 ? [w.level < 2 ? 5 : 3, w.level < 2 ? 5 : 3] : detail ? [3, 2] : [3, 1],
         l: Limb = { p: [], r: [], w: [] };
