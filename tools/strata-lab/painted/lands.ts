@@ -166,6 +166,8 @@ const byBiome = BIOMES.map((b) => [...(RULES[b.name] ?? []), ...(COVER[b.name] ?
 for (const k of [...Object.keys(RULES), ...Object.keys(COVER)]) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
 /** Trees that have turned are numbered 50 on from their kind. */
 export const AUTUMN = 50;
+/** Whether it goes with the trees, not with what lies low. */
+export const isTall = (kind: number) => byBiome.some((rules) => rules.some((r) => r.tall && r.of === LAND_NAMES[kind]));
 /** Where they turn, and how much of the wood has: whole stands of it, not one here and one there. */
 const TURNED: Record<string, number> = { "Red maple lakes": 1.2, "Oak and maple woods": 0.8, "Birch and aspen groves": 0.85, "River bottomland": 0.4, "Prairie": 0.7, "Larch ridge": 0.95, "Birch and alder valley": 0.55, "Riverside poplars": 0.75, "Oak and beech woods": 0.22, "Treeline": 0.5, "Pine and lichen woodland": 0.5, "Bog": 0.6, "Bracken and bluebell glades": 0.3 },
   TURNS = new Set(TREE_KINDS.flatMap((t, i) => (t.turns ? [i] : [])));

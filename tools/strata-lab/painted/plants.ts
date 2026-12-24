@@ -73,8 +73,10 @@ const SEEDS = 6;
 const TILE = 64,
   /** The square of sharp shadows. */
   SHARP = { half: 80, ahead: 58, level: 0 };
+/** From where to where (m) a tree's sharp shadow goes over into that of its next version. (In a wide view the sharp ones begin to give way to the far ones no nearer than some 1.2 times their half width.) */
+const CAST_AT = { value: new THREE.Vector2(40, 88) };
 /** Sharp shadows lie in a square of so many metres to each side (Light.near), its middle ahead of us. */
-export const sharpen = (near: number, ahead = 0.72) => void ((SHARP.half = near), (SHARP.ahead = near * ahead)),
+export const sharpen = (near: number, ahead = 0.72) => void ((SHARP.half = near), (SHARP.ahead = near * ahead), CAST_AT.value.set(near * 0.5, near * 1.1)),
   /** How high the ground lies where they are (m): the square lies on it, however high we are. */
   levelled = (y: number) => (SHARP.level = y);
 
@@ -84,14 +86,16 @@ export const PARTS = { value: 1 };
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
  * further (`turn.w`). The brushes close over the grain of it. */
 const TREE = {
-  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
+  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; uniform vec2 castAt; varying vec2 vFade; ${NEARBY}
     // As it goes further off a version becomes the next one, point by point (trees.ts, towards), and is just that when the next takes over: nothing is seen of it.
     // (change: from where to where, m, or never; how large the next one is drawn.)
     float becomes() {
       #ifdef CASTS
-      // (not its shadow: that is of the version's own shape, and dissolves into the next one's where that takes over. A leaf that grew into another moved the edges of its shade, and those go by whole points of
-      // the shadow map: 5 cm at once, all along it, before our feet)
-      return 0.0;
+      // (its shadow has gone over into the next one's shape before the sharp shadows end, whatever the tree itself looks like there: those beyond are thrown by that next version. With the nearest version's own
+      // shape as far as there, a bamboo's shadow dissolved into quite another in 8 m of walk: the owner's film of the rice terraces, 34.3 km, 2026-12-24. And not close by: a leaf that grows into another moves
+      // the edges of its shade by whole points of the shadow map, 5 cm at once, before our feet)
+      if (band.y > 0.0 || change.y <= 0.0) return 0.0;
+      float gone = min(castAt.y, change.y * turn.w), from = min(castAt.x, 0.45 * gone), s = clamp(log(max(distance(stand.xz, eyeAt.xz), 1.0) / from) / log(gone / from), 0.0, 1.0); return mix(s, s * s * (3.0 - 2.0 * s), 0.4);
       #endif
       if (change.y <= 0.0) return 0.0; float t = clamp(log(max(distance(stand.xz, eyeAt.xz) / turn.w, 1.0) / change.x) / log(change.y / change.x), 0.0, 1.0); return mix(t, t * t * (3.0 - 2.0 * t), 0.4); }
     // How far the wind has moved a point of a tree (v, from its foot): the whole of it leans with the gusts that reach it, a little late, and
@@ -366,7 +370,7 @@ export class Wood {
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, castAt: CAST_AT, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
     // (the nearest first, trees before what stands low, all of it before the grass: what they hide is then not painted first. In the giant forest a point was painted 2.5 times, now 2.1)
@@ -380,7 +384,7 @@ export class Wood {
     if (this.cards && this.low && lod === 1) {
       const h = new THREE.InstancedBufferGeometry(),
         c = new THREE.Mesh(h, NONE),
-        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { sized: { value: 0 }, bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+        as = flowing(h, { ...TREE, leafy: "1.0", lit: fading, uniforms: { sized: { value: 0 }, bends: { value: isStill(kind) ? 0 : 1 }, band: { value: new THREE.Vector4(0, 0, LOW_CASTS * 0.84, LOW_CASTS * 0.98) }, change: { value: change }, eyeAt: EYE, castAt: CAST_AT, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
       for (const n of ["position", "normal", "color", "more", "to", "toNor", "toCol"]) if (g.getAttribute(n)) h.setAttribute(n, g.getAttribute(n));
       h.setIndex(g.index);
       h.instanceCount = 0;
