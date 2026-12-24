@@ -20,7 +20,7 @@ if (what === "run") {
   for (let i = 0; i < each; i++) {
     const n = part + i * parts, s = stretch(draw, n, parts * each, days), name = `s${String(n).padStart(3, "0")}`; if (process.argv.includes("--dry")) { console.log(name, JSON.stringify(s)); continue; }
     const left = limit - (Date.now() - t0) / 1000; if (i && left < 200) { writeFileSync(join(out, `${name}.txt`), `not done: no time left\n${JSON.stringify(s)}`); continue; }
-    const r = spawnSync("node", [join(HERE, "run.mjs"), "truth", JSON.stringify(s.o), `--root=${root}`, `--w=${size[0]}`, `--h=${size[1]}`, `--seed=${s.day}`, "--with=&further=1&sketch", `--out=${join(out, name)}`], { encoding: "utf8", timeout: left * 1000, killSignal: "SIGKILL", maxBuffer: 2 ** 28 });
+    const r = spawnSync("node", [join(HERE, "run.mjs"), "truth", JSON.stringify(s.o), `--root=${root}`, `--w=${size[0]}`, `--h=${size[1]}`, `--seed=${s.day}`, `--out=${join(out, name)}`], { encoding: "utf8", timeout: left * 1000, killSignal: "SIGKILL", maxBuffer: 2 ** 28 });
     writeFileSync(join(out, `${name}.txt`), `${JSON.stringify(s)}\n${r.stdout ?? ""}\n${(r.stderr ?? "").slice(-3000)}${r.error ? `\nnot done: ${r.error.message}` : ""}`); console.log(name, `${((Date.now() - t0) / 1000).toFixed(0)} s`, (r.stdout ?? "").split("\n").find((l) => / pops in /.test(l)) ?? `FAILED ${(r.stderr ?? "").slice(-400)}`);
   }
   if (opt("out")) execFileSync("tar", ["-czf", resolve(opt("out")), "-C", out, "."]);
