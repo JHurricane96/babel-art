@@ -39,7 +39,8 @@ function clear(way: [number, number][], x: number, z: number, r: number) {
   return true;
 }
 
-for (const k of self.name.split(",")) WAITING.delete(k);
+// (no name where the worlds of the days to come are made: worlds.mjs)
+for (const k of (self.name ?? "").split(",")) WAITING.delete(k);
 self.onmessage = (e: MessageEvent) => {
   try {
     work(e.data);

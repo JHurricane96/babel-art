@@ -11,7 +11,7 @@ import { type Box, Pass, lit } from "./air";
 import { Cards, type Pictures, type Slot } from "./cards";
 import { HEADED, LAND, READ, SPARE, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
-import { wideOf } from "./lands";
+import { roomOf, wideOf } from "./lands";
 import { GUSTS, NEARBY } from "./gusts";
 import { AUTUMN, isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
@@ -709,9 +709,13 @@ export class Wood {
   /** How high (above the sea) the tallest tree within `r` m of a place in the world stands; 0: none. */
   crowns = (x: number, z: number, r: number) => {
     let top = 0;
-    for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++)
-      for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++)
-        for (const q of this.tiles.get(i * 4096 + j) ?? []) if (Math.abs(this.T[q * 6] - x) < r && Math.abs(this.T[q * 6 + 2] - z) < r) top = Math.max(top, this.T[q * 6 + 1] + this.told[q * TOLD]);
+    const R = r + 4;
+    for (let i = Math.floor((x - R) / TILE); i <= Math.floor((x + R) / TILE); i++)
+      for (let j = Math.floor((z - R) / TILE); j <= Math.floor((z + R) / TILE); j++)
+        for (const q of this.tiles.get(i * 4096 + j) ?? []) {
+          const m = r + roomOf(this.T[q * 6 + 4]);
+          if (Math.abs(this.T[q * 6] - x) < m && Math.abs(this.T[q * 6 + 2] - z) < m) top = Math.max(top, this.T[q * 6 + 1] + this.told[q * TOLD]);
+        }
     return top;
   };
   /** The choosing under way. */
