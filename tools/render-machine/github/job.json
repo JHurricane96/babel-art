@@ -1,5 +1,5 @@
 {
- "at": "2026-12-24 21:34:25",
+ "at": "2026-12-24 21:45:58",
  "parts": 20,
  "frames": 600,
  "fps": 30,
@@ -15,7 +15,7 @@
   "--days=20261224",
   "--root=.",
   "--limit=1080",
-  "--list=trial/filmed.json",
+  "--list=trial/filmed2.json",
   "--out={out}"
  ]
 }
