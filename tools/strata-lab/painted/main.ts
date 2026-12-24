@@ -1755,6 +1755,8 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
 declare const TRYING: boolean;
 /** The owner's diagnostic page: the same picture, with a switch for each thing suspected of a fault. */
 declare const DIAGNOSING: boolean;
+/** The page on the open web (build.mjs --public): nobody there to send a marked problem to. */
+declare const PUBLIC: boolean;
 /** Something to be shown: a herd, something built, a stream with its bridge, a country, a storm. */
 interface Sight {
   label: string;
@@ -2023,7 +2025,7 @@ const WEATHERS = ["day", "dawn", "noon", "storm", "dusk"],
   });
 press("mark", () => recorder.mark());
 addEventListener("keydown", (e) => {
-  if (e.key.toLowerCase() === "m" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest?.("input, select, textarea")) recorder.mark();
+  if (!(typeof PUBLIC !== "undefined" && PUBLIC) && e.key.toLowerCase() === "m" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest?.("input, select, textarea")) recorder.mark();
 });
 function loop(t: number) {
   if (frozen) return;
