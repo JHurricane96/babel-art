@@ -312,7 +312,7 @@ anything slow and heavy.
 `studio/poses.ts OUT.png bison` draws every clip in strips in Node, and checks what a picture does not show: the same points in every
 pose, no foot off its place or under the ground, near, middle and far one outline, triangles.
 
-### The people of a hamlet (`painted-folk.ts`; the bodies are `people.ts`'s)
+### People: of a hamlet, on the ice, in the dunes (`painted-folk.ts`, `painted-folk-far.ts`, `painted-team.ts`; the bodies are `people.ts`'s)
 
 In `BEASTS` with the animals, with the same clips, so the card draws them the same way. No faces. They face +x. `front`, `rear` and `top` are of the
 body standing. `raise` ends with them standing up (or sitting straight) and looking. Keep the grass under about 0.3 m where they are: it hides the work.
@@ -323,6 +323,12 @@ body standing. `raise` ends with them standing up (or sitting straight) and look
 | `folk-pails`, `folk-pails-2` | a yoke across the shoulders and two pails of water | 1.63, 1.75 m | 790 / 2,900 / 11,500 | they stand and shift their weight, the pails swing | between water and a door; the yoke is 1.3 m wide |
 | `folk-sit`, `folk-sit-2` | an old man with both hands on a stick; a woman sorting from a basket at her side into one in her lap | 1.3 m sitting | 550 to 1,160 / 3,030 / 11,200 | the head goes slowly round; a hand goes down to the basket and back | by a door, back to the wall; the stool is theirs. They only sit: every clip but `raise` is the work |
 | `folk-child`, `folk-child-2` | a boy, a smaller girl in a skirt; `run` is a real run, both feet off the ground | 1.16, 1.02 m | 490 / 1,900 / 8,900 | bent over something in the grass, a hand goes out to it now and then | among the houses, two together, one behind the other |
+| `folk-fisher` | on a box by a hole in the ice, red coat, a wall of snow at the back, the catch in a row, a long chisel stood by | 1.35 m sitting | 1,140 / 3,060 / 15,700 | the rod dips four times, then goes up high and slowly down; about 9 s | blue ice, sea ice: alone, or two 15 m or more apart, the wall to the wind; some way from `seal` and out of sight of `bear-white`. Sits in every clip |
+| `folk-cutter` | in an ochre coat, sawing blocks from a bank of snow with a long blade, what is cut stacked behind | 1.72 m | 820 / 2,620 / 15,000 | two strokes of the saw; 2.4 s | 5 to 8 m from `snowhouse` 2 (half built), facing any way. Stands in every clip: does not walk |
+| `folk-hauler` | leaning into a rope over the shoulder, a loaded sled behind; blue coat | 1.74 m, 3.6 m with the sled | 1,080 / 3,590 / 16,600 | they stand, the rope hangs, they look back along the way | crossing the ice or a snowfield, level ground, alone, 20 to 60 m off and side on |
+| `folk-leader` | in a long blue robe and a pale head cloth, a tall staff that goes down once in two steps | 1.76 m | 500 / 1,980 / 9,030 | both hands on the staff, waiting | before the first camel of a caravan, 4 to 6 m ahead of its nose; or by `desertcamp` |
+| `folk-tea` | on a red rug, a brass pot in one hand: it goes up at arm's length and pours a long thin stream into a glass | 1.05 m kneeling | 770 / 2,270 / 10,100 | one glass poured; 5 s | by the fire of `desertcamp` 1, 4 or 5, 1.5 to 2.5 m from it, facing it. Kneels in every clip |
+| `dogteam` | five dogs in two pairs and one before them, their lines, a loaded sled, a driver on its runners; one piece, 8.5 m long, its middle at the origin | 1.8 m | 5,400 / 6,100 / 17,850 | the dogs lie in the snow and look about, the driver waits | blue ice, sea ice, snowfield, on ground level to within 10 cm over its length and wide turns only (it does not bend): one in view, 20 to 80 m off, crossing. `walk` is a trot, 2.2 m/s; `run` a gallop, 5 m/s; `raise` is the dogs getting up one after another, 2.5 s, and played backwards they lie down. It can come from afar, stop by the snow houses, rest, and go on |
 
 A new one is a list of stances (`Stance` in `people.ts`: hips, bend, feet, where the hands close) and what they hold.
 
