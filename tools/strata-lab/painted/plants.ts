@@ -7,7 +7,7 @@ import { rng } from "../concept/models/mesh";
 import { flowing, EYE } from "../concept/stage/flow";
 import { blade } from "../concept/stage/leaves";
 import { VN3 } from "../concept/stage/wind";
-import { Pass, lit } from "./air";
+import { type Box, Pass, lit } from "./air";
 import { Cards, type Pictures, type Slot } from "./cards";
 import { HEADED, LAND, READ, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
@@ -68,10 +68,10 @@ const TALLEST = 2.6,
 const OVER = [0.92, 1.08];
 const SEEDS = 6;
 const TILE = 64,
-  /** The square of sharp shadows, and some metres round it, as far as we may go before the lists are made again. */
-  SHARP = { half: 112, ahead: 58, level: 0 };
+  /** The square of sharp shadows. */
+  SHARP = { half: 80, ahead: 58, level: 0 };
 /** Sharp shadows lie in a square of so many metres to each side (Light.near), its middle ahead of us. */
-export const sharpen = (near: number) => void ((SHARP.half = near + 32), (SHARP.ahead = near * 0.72)),
+export const sharpen = (near: number) => void ((SHARP.half = near), (SHARP.ahead = near * 0.72)),
   /** How high the ground lies where they are (m): the square lies on it, however high we are. */
   levelled = (y: number) => (SHARP.level = y);
 
@@ -136,6 +136,10 @@ interface Shade {
   count: number;
 }
 interface Kind {
+  /** How far from its foot it reaches to the side, the wind in it, and up and down, for each metre of its height. */
+  wide: number;
+  top: number;
+  root: number;
   meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; change: THREE.Vector3; count: number; list: number[]; /** What it will draw when all is chosen. */ next: number[]; cast?: Cast }[];
   /** Its last version once more, for the shadows beyond the sharp ones (Light.follow): all of its shape, whichever version they are seen in. */
   shade?: Shade;
@@ -328,9 +332,10 @@ export class Wood {
   /** A version of a tree has been made (\`lod\` 0 near, 1, 2 far). */
   add(kind: number, seed: number, lod: number, m: Grown) {
     const id = kind * this.seeds + seed,
-      k = this.kinds.get(id) ?? { meshes: [] },
+      k = this.kinds.get(id) ?? { wide: 0.1, top: 1, root: 0, meshes: [] },
       g = new THREE.InstancedBufferGeometry();
     this.kinds.set(id, k);
+    for (let i = 0; i < m.pos.length; i += 3) (k.wide = Math.max(k.wide, 0.12 + Math.hypot(m.pos[i], m.pos[i + 2]))), (k.top = Math.max(k.top, m.pos[i + 1])), (k.root = Math.min(k.root, m.pos[i + 1]));
     g.setAttribute("position", new THREE.BufferAttribute(m.pos, 3));
     g.setAttribute("normal", new THREE.BufferAttribute(m.nor, 4, true));
     g.setAttribute("color", new THREE.BufferAttribute(m.col, 3, true));
@@ -347,6 +352,8 @@ export class Wood {
       mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
+    // (the nearest first, trees before what stands low, all of it before the grass: what they hide is then not painted first. In the giant forest a point was painted 2.5 times, now 2.1)
+    mesh.renderOrder = [-9, -5, -3][lod] + (this.low ? 1 : 0);
     const own: Kind["meshes"][number] = { mesh, g, band, change, count: 0, list: [], next: [] };
     this.becomes(own, lod);
     k.meshes[lod] = own;
@@ -562,8 +569,12 @@ export class Wood {
   /** More shapes can throw a far shadow than could when this was last looked at. */
   cast = false;
   /** All within `r` m that are at least `tall` (m), and are seen at all, as the shadows beyond the sharp ones need them: a few kinds at a time, which are given to be drawn. `fine`: by their middle versions, where there are any. */
-  *shades(cam: { x: number; z: number }, r: number, tall = 0, fine = false): Generator<THREE.Mesh[]> {
+  *shades(cam: { x: number; z: number }, r: number, box: Box, tall = 0, fine = false): Generator<THREE.Mesh[]> {
     const { T, told, ox, oz } = this,
+      // (only what stands in the box the picture is taken of, or reaches into it: the square round us holds half as much again. `right` lies level)
+      { m, right, up, half } = box,
+      across = (x: number, z: number) => (x - ox - m.x) * right.x + (oz - z - m.z) * right.z,
+      along = (x: number, y: number, z: number) => (x - ox - m.x) * up.x + (y - m.y) * up.y + (oz - z - m.z) * up.z,
       by = new Map<number, number[]>();
     let n = 0;
     for (const [key, list] of this.tiles) {
@@ -571,7 +582,15 @@ export class Wood {
         cx = (tx + 0.5) * TILE - ox - cam.x,
         cz = (key - tx * 4096 + 0.5) * TILE - oz - cam.z;
       if (Math.abs(cx) > r + TILE || Math.abs(cz) > r + TILE) continue;
+      if (!this.allCast && Math.abs(across((tx + 0.5) * TILE, (key - tx * 4096 + 0.5) * TILE)) > half + TILE * 0.71 + 60) continue;
       for (const q of list) {
+        const [x, y, z] = [T[q * 6], T[q * 6 + 1], T[q * 6 + 2]],
+          k = this.kinds.get(told[q * TOLD + 8]);
+        if (!k) continue;
+        const high = told[q * TOLD],
+          wide = k.wide * high,
+          v = along(x, y, z);
+        if (!this.allCast && (Math.abs(across(x, z)) > half + wide || v + up.y * k.root * high > half + wide || v + up.y * k.top * high < -half - wide)) continue;
         if (this.low) {
           const h = told[q * TOLD];
           if (h < tall || Math.hypot(T[q * 6] - ox - cam.x, T[q * 6 + 2] - oz - cam.z) > this.reach[2] * told[q * TOLD + 4] * seenBy(h) * 0.9) continue;
@@ -676,6 +695,8 @@ export class Wood {
     return h;
   }
   private highs = new Map<number, number>();
+  /** For a check: throw shadows with all that stands in the square and round it, whether any of it is seen or not. */
+  allCast = false;
   /** For a check: choose again as it was chosen last, from the same place, but leave out nothing for being hidden. */
   all(half: number) {
     const c = { ...this.was };
@@ -753,7 +774,23 @@ export class Wood {
       sx = sun.x / flat,
       sz = -sun.z / flat,
       about = reach[1] * 1.25 + 70,
-      level = SHARP.level;
+      level = SHARP.level,
+      // Which way a shadow goes, on from us and to the side; and whether it comes into view on its way over the ground: into the wedge we may see before this is asked again, and some way round it.
+      // (However far it goes: where the land falls away it is longer. What is never seen was a tenth to a half of all that was drawn for the sun: `walk.mjs casters`.)
+      gf = -(sx * fx + sz * fz),
+      gl = -(sx * fz - sz * fx),
+      falls = (f: number, l: number, wide: number) => {
+        let a = 0,
+          b = SHARP.half * 4;
+        const back = f + 18 + wide,
+          room = (f + 18) * tan + 26 + wide * 1.5;
+        for (const [c, d] of [[back, gf], [room - l, gf * tan - gl], [room + l, gf * tan + gl]]) {
+          if (d > 0) a = Math.max(a, -c / d);
+          else if (d < 0) b = Math.min(b, -c / d);
+          else if (c < 0) return false;
+        }
+        return a <= b;
+      };
     const flats = this.flats,
       plain = !!flats && this.low;
     for (const k of this.kinds.values()) {
@@ -785,11 +822,15 @@ export class Wood {
         if (this.leaves && e < 100) near.push([e, q * 6]);
         // in view, or near enough to be when we have gone on a little?
         const f = ex * fx + ez * fz,
-          seen = shown && f > -18 && Math.abs(ex * fz - ez * fx) < Math.max(0, f) * tan + 26,
+          l = ex * fz - ez * fx,
+          seen = shown && f > -18 && Math.abs(l) < Math.max(0, f) * tan + 26,
           dx = ex - fx * SHARP.ahead,
           dz = ez - fz * SHARP.ahead,
           foot = flat * (T[q * 6 + 1] - level) - sun.y * (dx * sx + dz * sz),
-          casts = by && Math.abs(dx * sz - dz * sx) < SHARP.half && foot < SHARP.half && foot + flat * told[q * TOLD] > -SHARP.half;
+          // (as far as we may go, and turn, before this is asked again; and its own width)
+          wide = k.wide * told[q * TOLD],
+          edge = SHARP.half + (this.allCast ? 32 : Math.min(32, this.slack + 10 + wide)),
+          casts = by && Math.abs(dx * sz - dz * sx) < edge && foot + flat * k.root * told[q * TOLD] < edge && foot + flat * k.top * told[q * TOLD] > -edge && (this.allCast || falls(f, l, wide));
         if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {
