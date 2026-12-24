@@ -19,7 +19,7 @@ design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner
 
 Agreed with the owner, 2026-12-24, so that no change goes past them:
 
-1. **Three versions** ([`vista-board.md`](vista-board.md)): finished work gathers in `vista-staging`; a batch goes onto the integration page (it was the test page) only when the owner asks for it; `main` takes it once they approve.
+1. **Three versions** ([`vista-board.md`](vista-board.md)): finished work gathers in `vista-staging`; a batch goes onto the integration page (it was the test page) only when the owner asks for it; `main` takes it once they approve, and what is on `main` is on the open web by itself: https://jhurricane96.github.io/babel-art/vista/ .
    Fixes need no picture first: they add nothing new.
 2. **Small additions** (new animals, trees, things) come in one batch at a time, with pictures. The owner says yes or no to each before the next batch.
 3. **Big things** go one at a time through three stops, each with the owner's yes: an idea with concept pictures; one real place on the test page; the whole world.
