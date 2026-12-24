@@ -376,8 +376,10 @@ try {
   }
   if (what.includes("dull")) {
     // how much of the walk has something going on in the picture: a living thing at least --least=0.03 of its height tall, and not behind a hill; something built; a stretch with neither is dull
-    const r = await page.evaluate(async ([pace, km, least]) => {
-      const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), o = { n: 0, alive: 0, built: 0, dull: 0, long: 0, longAt: 0, kinds: {}, lands: {} }, tall = { elephant: 3.2, giraffe: 5, camel: 2.2, bison: 1.9, bear: 1.4, caribou: 1.6, stag: 1.9, hind: 1.4, zebra: 1.5, wildebeest: 1.5, fox: 0.6, hare: 0.5, boar: 0.9, piglet: 0.4, wolf: 0.9, ibex: 1.2, heron: 1.2, flamingo: 1.4, sheep: 0.9, goat: 0.9, hen: 0.4 }, H = 2 * Math.tan(Math.PI / 8), W = Math.atan((H / 2) * (16 / 9));
+    // (--at=1.2: from there; --out=X: a picture, X-1.png and on, each time a great thing of the dunes or the ice first stands large in view, as a walker would see it)
+    const r = await page.evaluate(async ([pace, km, least, at, shots]) => {
+      if (at >= 0) await painted.stand(at * 1000);
+      const met = new Set(), P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), o = { great: 0, shots: [], n: 0, alive: 0, built: 0, dull: 0, long: 0, longAt: 0, kinds: {}, lands: {} }, tall = { elephant: 3.2, giraffe: 5, camel: 2.2, bison: 1.9, bear: 1.4, caribou: 1.6, stag: 1.9, hind: 1.4, zebra: 1.5, wildebeest: 1.5, fox: 0.6, hare: 0.5, boar: 0.9, piglet: 0.4, wolf: 0.9, ibex: 1.2, heron: 1.2, flamingo: 1.4, sheep: 0.9, goat: 0.9, hen: 0.4 }, H = 2 * Math.tan(Math.PI / 8), W = Math.atan((H / 2) * (16 / 9));
       P.walk(true, pace);
       let w = P.where(), last = w.along, dull = 0, from = 0, time = P.walker().now;
       const end = w.along + km * 1000;
@@ -401,16 +403,19 @@ try {
         let alive = false, built = false;
         const t = P.walker().now;
         for (const h of P.herds.all) { if (h.until !== undefined) continue; for (const an of h.herd.animals) { const p = an.at(t), k = h.kind.replace(/[-\d].*$/, ""); if (seen(p.x, p.z, (tall[k] ?? 1.75) * 1.3, least)) { alive = true; o.kinds[k] = (o.kinds[k] ?? 0) + 1; break; } } }
-        for (const { site: s } of P.works.all) if (seen(s.x, s.z, s.floats ? 60 : s.kind === "wayside" ? 3 : 6, least)) built = true;
+        let great;
+        for (const { site: s } of P.works.all) if (seen(s.x, s.z, s.floats ? 60 : s.kind === "wayside" ? 3 : 6, least)) { built = true; if (s.kind === "great") great = s; }
+        if (great) { o.great++; if (shots && !met.has(great) && seen(great.x, great.z, 6, 0.09)) { met.add(great); for (let k = 0; k < 3; k++) P.draw(0); o.shots.push([w.day / 1000, document.getElementById("view").toDataURL()]); } }
         if (o.n % 25 === 0) (o.said ??= []).push(`${(w.day / 1000).toFixed(1)} km ${P.herds.all.map((q) => `${q.herd.animals.length} ${q.kind}@${Math.round(Math.hypot(q.herd.home.x - w.x, q.herd.home.z - w.z))}`).join(", ")} | ${P.works.all.map((q) => `${q.site.kind}@${Math.round(Math.hypot(q.site.x - w.x, q.site.z - w.z))}`).join(", ")} | ${document.getElementById("loading").textContent}`);
         if (alive) o.alive++; if (built) o.built++;
         const name = document.getElementById("place").textContent.split(",")[0]; (o.lands[name] ??= [0, 0])[0]++; if (alive || built) o.lands[name][1]++;
         if (alive || built) dull = 0; else { if (!dull) from = w.day; dull += step; o.dull++; if (dull > o.long) (o.long = dull), (o.longAt = from); }
       }
       return o;
-    }, [Number(opt("pace", 6)), Number(opt("km", 8)), Number(opt("least", 0.03))]);
+    }, [Number(opt("pace", 6)), Number(opt("km", 8)), Number(opt("least", 0.03)), Number(opt("at", -1)), !!opt("out", "")]);
+    r.shots.forEach(([km, png], i) => { writeFileSync(`${opt("out")}-${i + 1}.png`, Buffer.from(png.split(",")[1], "base64")); console.log(`     ${opt("out")}-${i + 1}.png: ${km.toFixed(2)} km`); });
     const p = (k) => `${((100 * k) / r.n).toFixed(0)}%`;
-    console.log(`${opt("km", 8)} km: something alive in the picture ${p(r.alive)} of the time, something built ${p(r.built)}, neither ${p(r.dull)}; the longest without either ${Math.round(r.long)} m, ${(r.long / 1.35 / 60).toFixed(0)} minutes at 1x (from ${(r.longAt / 1000).toFixed(1)} km)`);
+    console.log(`${opt("km", 8)} km: something alive in the picture ${p(r.alive)} of the time, something built ${p(r.built)} (a great thing ${p(r.great)}), neither ${p(r.dull)}; the longest without either ${Math.round(r.long)} m, ${(r.long / 1.35 / 60).toFixed(0)} minutes at 1x (from ${(r.longAt / 1000).toFixed(1)} km)`);
     if (args.includes("--say")) for (const t of r.said ?? []) console.log("     " + t);
     console.log(`     what lives: ${Object.entries(r.kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${p(n)}`).join(", ")}`);
     console.log(`     by country: ${Object.entries(r.lands).map(([k, [n, m]]) => `${k} ${((100 * m) / n).toFixed(0)}% of ${(n / 100).toFixed(1)} km`).join(", ")}; ${since()}`);

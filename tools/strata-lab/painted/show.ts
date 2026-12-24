@@ -16,7 +16,8 @@ function fine(j: Journey, total: number) {
     at = [0];
   for (let c = 0; c < total; c += 2500) {
     const to = Math.min(total, c + 2500),
-      w = refine(j, ...p[p.length - 1], to, SHORE);
+      // (wading where there is no other way, as the walk does: without that nothing was found beyond the first such place)
+      w = refine(j, ...p[p.length - 1], to, SHORE) ?? refine(j, ...p[p.length - 1], to, SHORE, true);
     if (!w || w.length < 2) continue;
     w.slice(1).forEach((q, i) => (p.push(q), at.push(c + ((to - c) * (i + 1)) / (w.length - 1))));
   }

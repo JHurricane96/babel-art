@@ -266,7 +266,7 @@ export const BUSHES_OF: Record<string, string> = {
   "Lowland rainforest": "fern 3, aroid 1, palmetto 1",
   // the painted page's regions
   "Red rock towers": "sage 1, rabbitbrush 1, creosote 1, brittlebush 1, rosette 0.5",
-  "Golden plains": "creosote 1.4, rabbitbrush 1, wild-rose 0.8, rosette 0.4",
+  "Golden plains": "rabbitbrush 1",
   "Jungle towers": "fern 2, aroid 2, palmetto 1, lantana 1",
   "Giant forest": "fern 4, holly 0.4, bilberry 1, bramble 0.6",
   "Red maple lakes": "hazel 0.8, wild-rose 1, hawthorn 0.5, bramble 0.7, fern 1",
