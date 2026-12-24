@@ -138,7 +138,14 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
     const [x, z] = pointAt(R.way, R.at, s),
       own = 1 + (Math.floor(Math.abs(x * 3.1 + z * 1.7)) % 60000),
       it = site(stretch(R, s), own, undefined, true, nth),
-      free = it && lanes.every(([a, b]) => it.floats || it.clear.every(([u, v, r]) => Math.hypot(u - a, v - b) > r + 1.5)) && places.every((p) => Math.hypot(p.x - it.x, p.z - it.z) > it.r + 110);
+      // (nor on another bend of the road, nor in what stands by that)
+      clear = (a: number, b: number) => it!.floats || it!.clear.every(([u, v, r]) => Math.hypot(u - a, v - b) > r + 1.5),
+      free =
+        it &&
+        lanes.every(([a, b]) => clear(a, b)) &&
+        R.way.every(([a, b], i) => Math.abs(R.at[i] - s) < 100 || clear(a, b)) &&
+        places.every((p) => Math.hypot(p.x - it.x, p.z - it.z) > it.r + 110) &&
+        out.every((q) => Math.hypot(q.x - it.x, q.z - it.z) > it.r + q.r + 40);
     if (it && free) {
       out.push({ s, seed: own, nth, kind: it.kind, x: it.x, z: it.z, r: it.r });
       if (it.kind === "great") nth++;
