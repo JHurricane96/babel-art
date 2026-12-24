@@ -71,7 +71,7 @@ import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../vista/harness/lib.mjs";
 import { ASTRAY, journeys } from "./astray.mjs";
 import { FLOOR } from "./floor.mjs";
-import { STILL } from "./still.mjs";
+import { PAINTED, STILL } from "./still.mjs";
 import { ASK, HELP } from "./help.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
@@ -835,7 +835,9 @@ try {
   }
   if (what.includes("still")) {
     // what changes in a picture held still while the walker goes on (still.mjs)? --at=10.8,11.9 [--pace=30] [--up=35] [--pitch=-0.62] [--n=16: looks, 15 a second] [--out=X: X-0.jpg ...]
-    const r = await page.evaluate(STILL, [opt("at", "10.8").split(",").map(Number), { pace: Number(opt("pace", 30)), up: Number(opt("up", 35)), pitch: Number(opt("pitch", -0.62)), n: Number(opt("n", 16)), png: !!opt("out", "") }]);
+    // --painted: after the brushes, four times a third of a second [--most=1.5: so much of the picture may change in each, %, by more than 45 of 765]
+    const o = { pace: Number(opt("pace", 30)), up: Number(opt("up", 35)), n: Number(opt("n", 16)), png: !!opt("out", ""), most: Number(opt("most", 1.5)) },
+      r = await page.evaluate(args.includes("--painted") ? PAINTED : STILL, [opt("at", args.includes("--painted") ? "11.9" : "10.8").split(",").map(Number), { ...o, pitch: Number(opt("pitch", args.includes("--painted") ? -0.45 : -0.62)) }]);
     for (const o of r.out) tell(...o);
     r.shots.forEach((b, i) => writeFileSync(`${opt("out")}-${i}.jpg`, Buffer.from(b, "base64")));
     console.log(since());

@@ -33,3 +33,26 @@ export const STILL = async ([list, { pace, up, pitch, n, png }]) => {
   }
   return { out, shots };
 };
+/** The same after the brushes, which is what one sees: the walker goes on by a third of a second's way, four times. */
+export const PAINTED = async ([list, { pace, up, pitch, png, most }]) => {
+  const P = painted, view = document.getElementById("view"), W = view.width, H = view.height, out = [], shots = [], step = (pace * 1.4) / 3;
+  P.life.next = { stream: 1e9, skein: 1e9, circle: 1e9, flush: 1e9 };
+  for (const at of list) {
+    await P.stand(at * 1000); P.herds.on = false; P.herds.clear(); for (const f of P.life.flocks) f.mesh.visible = false; P.wood().leaves.mesh.visible = false; P.calm(true);
+    const w = P.walker(), fx = Math.sin(w.yaw), fz = Math.cos(w.yaw), name = document.getElementById("place").textContent, pics = [],
+      put = (s) => { const o = P.origin(); P.eye.x = w.x + fx * s - o.x; P.eye.z = w.z + fz * s - o.z; P.eye.up = up; P.eye.pitch = pitch; P.eye.yaw = w.yaw; };
+    // (looked at from where they are half way: `watch` in main.ts)
+    put(2 * step); P.step(1 / 300); put(2 * step); P.draw(1); P.watch(true);
+    for (let i = 0; i < 5; i++) {
+      for (let k = 0; k < 2; k++) { put(i * step); P.step(1 / 300); put(i * step); P.draw(3); }
+      const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }); c.width = W; c.height = H; g.drawImage(view, 0, 0); pics.push([c, g.getImageData(0, 0, W, H).data]);
+    }
+    P.watch(false);
+    const other = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 45) n++; return (100 * n) / W / H; },
+      each = [1, 2, 3, 4].map((i) => other(pics[i - 1][1], pics[i][1])), mean = each.reduce((a, b) => a + b) / 4;
+    out.push([mean < most, `${name}, ${at} km, ${pace}x, ${up} m up (trees change at ${P.wood().reach.slice(0, 2).map((r) => r.toFixed(0)).join(" and ")} m), painted, the picture held still: ${mean.toFixed(2)}% of it another in a third of a second (${each.map((v) => v.toFixed(2)).join(", ")}; ${most} allowed), ${other(pics[0][1], pics[4][1]).toFixed(2)}% from first to last`]);
+    if (!png) continue;
+    const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = W; c.height = 3 * H; [0, 2, 4].forEach((k, j) => { g.drawImage(pics[k][0], 0, j * H); g.fillStyle = "#fff"; g.font = "16px sans-serif"; g.fillText(`${(k * step).toFixed(0)} m on`, 6, j * H + 18); }); shots.push(c.toDataURL("image/jpeg", 0.93).split(",")[1]);
+  }
+  return { out, shots };
+};
