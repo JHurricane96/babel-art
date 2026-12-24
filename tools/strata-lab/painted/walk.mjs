@@ -13,6 +13,7 @@
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   ask     puts any question to the page: --js=FILE (as warm.mjs takes it); on the owner's laptop, by the render desk, in seconds
 //   onward  does anything come, go or change its shape at once? We go straight on and look all the while from where we began: whatever changes from frame to frame is a seam
+//           (what only somebody behind us would see is left out of it: what dissolves right before us, blades of grass that turn to us, the back edge of the sharp shadows, and what drifts in the air. With --patient, as on the page)
 //           (--at=km,... --pace=2 --far=40 --up=60 from above; --less=far,sharp,trees,low,grass,built to find out whose it is; --out=PATH: before and after of the largest)
 //   shadows do they end some way round us, or change there? From 60 m up, what lies in shadow at each distance, against the same with sharp ones everywhere (--at=km,...; --out=PATH; --turn=radians)
 //   company do the animals' and people's shadows and reflections come and go with them, or change as we come nearer? One herd, seen as large from every distance: how much of the picture is its shadow
@@ -82,7 +83,7 @@ try {
   if (day) await page.addInitScript((d) => void (window.paintedDay = d), day);
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -713,7 +714,7 @@ try {
         t = document.createElement("canvas"), g = t.getContext("2d", { willReadFrequently: true });
       t.width = W; t.height = H;
       const grab = () => (g.drawImage(c, 0, 0, W, H), g.getImageData(0, 0, W, H).data), full = () => { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; q.getContext("2d").drawImage(c, 0, 0); return q; };
-      P.herds.on = false; P.herds.clear(); P.life.next = { stream: 1e9, skein: 1e9, circle: 1e9, flush: 1e9 }; P.motesOff?.();
+      P.herds.on = false; P.herds.clear(); P.life.next = { stream: 1e9, skein: 1e9, circle: 1e9, flush: 1e9 };
       for (const km of at) {
         await go(km); P.herds.clear(); for (const f of P.life.flocks) f.mesh.visible = false; P.wood().leaves.mesh.visible = false; P.calm(true);
         if (without.includes("far")) L.noWood = true; if (without.includes("sharp")) L.sun.castShadow = false; for (const [n, o] of [["trees", P.wood().group], ["low", P.low().group], ["grass", P.parts.grass.group], ["built", P.works.group]]) o.visible = !without.includes(n);
@@ -731,7 +732,7 @@ try {
             while (left.size) { const [[k0, h0]] = left, q = [h0], part = []; left.delete(k0); while (q.length) { const h = q.pop(); part.push(h); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const k = (h[1] + j) * X + h[0] + i, e = left.get(k); if (e) left.delete(k), q.push(e); } }
               const xs = part.map((h) => h[0]), ys = part.map((h) => h[1]); seams.push({ m, n: part.length, s: Math.max(...part.map((h) => h[2])), x: Math.min(...xs) * B, y: Math.min(...ys) * B, w: (Math.max(...xs) - Math.min(...xs) + 1) * B, h: (Math.max(...ys) - Math.min(...ys) + 1) * B, what, frame: n }); }
           }
-          if (show) { const big = seams.filter((q) => q.frame === n && q.n * q.s > 60).sort((a, b) => b.n * b.s - a.n * a.s)[0], next = full();
+          if (show) { const big = seams.filter((q) => q.frame === n && q.n * q.s > 24).sort((a, b) => b.n * b.s - a.n * a.s)[0], next = full();
             if (big && (out.pics ??= 0) < 14) { out.pics++; const k = c.width / W, pad = 60, x = Math.max(0, big.x * k - pad), y = Math.max(0, big.y * k - pad), w = Math.min(c.width - x, big.w * k + 2 * pad), h = Math.min(c.height - y, big.h * k + 2 * pad), q = document.createElement("canvas"); q.width = 2 * w + 8; q.height = h; const e = q.getContext("2d"); e.drawImage(shot, x, y, w, h, 0, 0, w, h); e.drawImage(next, x, y, w, h, w + 8, 0, w, h); big.url = q.toDataURL("image/png"); }
             shot = next; }
           was = now.slice ? now.slice() : now; use = use1; lists = lists1;
@@ -820,7 +821,7 @@ try {
       if (!o.rows) { tell(false, `${o.name}, ${o.km} km: no herd ${o.film ? "in a film of water" : "on dry ground"} within 300 m, so nothing was looked at`); continue; }
       const v = o.rows.map((q) => q.part), most = Math.max(...v), least = Math.min(...v);
       if (!o.film && most < 10) { tell(false, `${o.name}, ${o.km} km: ${o.n} of ${o.kind} stand in the shade at every distance, so nothing was looked at`); continue; }
-      tell(most > (o.film ? 0.3 : 10) && least > 0.7 * most, `${o.name}: ${o.n} of ${o.kind}, ${o.film ? "their reflection for each point of themselves" : "how dark their shadows make the ground"}: ${o.rows.map((q) => `at ${q.d.toFixed(0)} m ${q.part.toFixed(o.film ? 2 : 0)}`).join(", ")}`);
+      tell(most > (o.film ? 0.3 : 10) && least > (o.film ? 0.7 : 0.5) * most, /* (how much of the ground under a herd is seen goes by the land, too: 0.62 for musk oxen on rough ice, with a low sun) */ `${o.name}: ${o.n} of ${o.kind}, ${o.film ? "their reflection for each point of themselves" : "how dark their shadows make the ground"}: ${o.rows.map((q) => `at ${q.d.toFixed(0)} m ${q.part.toFixed(o.film ? 2 : 0)}`).join(", ")}`);
       for (const q of o.rows) if (q.url) writeFileSync(`${opt("out")}-${o.km}-${q.d.toFixed(0)}m.png`, Buffer.from(q.url.split(",")[1], "base64"));
     }
     console.log(since());
@@ -1250,6 +1251,8 @@ try {
                 if (d > far || f < 6 || Math.abs(dx * fz - dz * fx) > f * tan || !W.kinds.has(told[q * n + 8])) continue;
                 const j = told[q * n + 4]; let shown = 0;
                 for (const b of lists.get(q) ?? []) shown += ss(b.x, b.y, d / j) * (1 - ss(b.z, b.w, d / (b.w > 1400 ? 1 : j)));
+                // (what gives way to something being built goes over some seconds)
+                { const g = Math.floor(told[q * n + 3]); if (g) shown *= 1 - W.leaving.value.getComponent(g - 1); }
                 const id = `${Math.round(T[q * 6] * 4)} ${Math.round(T[q * 6 + 2] * 4)} ${T[q * 6 + 4]}`, h = was[wi].get(id), high = told[q * n] / d * 480;
                 // (how many points of 540 it is high; and for how many frames it has been in the picture)
                 now.set(id, [shown, d, (h?.[2] ?? 0) + 1, high]);

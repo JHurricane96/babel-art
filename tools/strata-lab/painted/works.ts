@@ -112,6 +112,11 @@ export class Works {
     this.looked = 0;
     this.smoke.from([]);
   }
+  /** For a check: all that is on its way in is there. */
+  settle() {
+    for (const w of this.all) w.soft = false;
+    for (const w of this.all) w.a.x = w.b.x = w.c.x = 1;
+  }
   private drop(w: Work) {
     for (const m of w.shades) this.casters?.remove(m), m.geometry.dispose();
     for (const m of [w.near, w.far, ...w.turns]) this.group.remove(m), m.geometry.dispose(), (m.material as THREE.Material).dispose(), m.customDepthMaterial!.dispose(), (m.userData.moves as THREE.Material | undefined)?.dispose();
@@ -185,14 +190,14 @@ export class Works {
         my = this.trip,
         seed = 1 + (Math.floor(Math.abs(w.at(s)[0] * 3.1 + w.at(s)[1] * 1.7)) % 60000);
       this.busy = true;
-      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, Math.hypot(w.at(s)[0] - w.x, w.at(s)[1] - w.z) > 140, origin).then((got) => {
+      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, true, origin).then((got) => {
         if (my !== this.trip) return;
         this.busy = false;
         // (no room there: a little further on)
         this.next = s + (got ? 260 + 420 * hash2(seed, 2, 827) : 90);
       });
     }
-    // streams that the way goes over: a bridge, while they are still some way off (or at once where we have been put by one)
+    // streams that the way goes over: a bridge, while they are still some way off (or where we have been put by one)
     if (this.wet && w.long > 60) {
       this.looked = Math.max(this.looked, w.along - 30);
       const to = Math.min(w.long - 50, w.along + 620);
@@ -205,7 +210,7 @@ export class Works {
         this.looked = b;
         // (unless there is one)
         const [mx, mz] = w.at((a + b) / 2);
-        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 3.8)), w.at(b + 2.2)], (a + b) / 2, Math.floor(a) + 7, w.now, Math.abs(a - w.along) > 120, origin, "bridge");
+        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 3.8)), w.at(b + 2.2)], (a + b) / 2, Math.floor(a) + 7, w.now, true, origin, "bridge");
       }
     }
     for (const q of this.all.slice()) {

@@ -73,7 +73,8 @@ each square would be; `walk.mjs land` works it out again from the heights for ev
 **What is not drawn** (a phone stuttered on 8.3M triangles a frame; it is now 3.7M there, for the same picture): squares of land, trees and low things
 behind us or behind a hill (`horizon.ts`, asked again after 7 m on foot or 2 m up); tufts that would not be up yet at their distance; and into the sun's
 square of sharp shadows only what stands in it as the sun sees it, wherever its shadow falls. The far woods' shadows are drawn anew after 45 m; animals' and people's, in a third row of the same picture, every frame (`figure` in `air.ts`), and only where there are any: until they were, a herd had no shadow before it came into the sharp ones' square. Land is drawn after what stands on it, the sky last. A shadow dissolves with its tree: until it did, shadows came and
-went at once.
+went at once. The grid of the sharp ones goes on in whole steps from where it lay last (`GRID` in `air.ts`), and the grain a shadow dissolves in lies still on the land. What stands where something is
+being built dissolves over 2.5 s before it is off the lists (`leave` in `plants.ts`).
 
 **Speed.** The loop holds 30 a second. It draws smaller if a frame takes too long, never tries again what was too much, and remembers on that device what suited it.
 **Test speed** on the page walks for 14 s, then times a frame without each of its parts, and each step of it by itself (about two minutes on a phone; what it has is saved before the steps, too); it keeps the times, sizes, place, number of cores and the graphics chip's name in the

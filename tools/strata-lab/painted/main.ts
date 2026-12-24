@@ -28,7 +28,7 @@ import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
 import { type Here, Life } from "./life";
-import { BLADE, Grass, LEAN, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
+import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Spot, look, mean as meanOf, score } from "./survey";
@@ -141,7 +141,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   works: Works = new Works(
     (way, seed, kind, nth) => ask({ type: "site", way, seed, kind, nth }).then((d) => d.site),
     (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
-    (at) => { wood.clearing(at); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4])); light.stale = true; grass.fresh(); },
+    (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
   ),
   motes = new Motes(),
   horizon = new Horizon(),
@@ -156,10 +156,11 @@ let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 sharpen(light.near);
 works.casters = light.casters;
+wood.left = low.left = () => void ((light.stale = true), grass.fresh());
 light.cast(herds.bands);
 grass.about = low.standing;
-// (off: with it, `onward` found the grass at the maple lakes and the golden plains flickering between two heights for some seconds, where before it changed once)
-grass.slow = false;
+// (it grows into another height over some seconds. Asked anew half way, as whenever something is built, a thousand tufts jumped up by as much as 35 cm: `lees` waits for that now)
+grass.slow = true;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
@@ -397,6 +398,8 @@ function draw(dt: number) {
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
   herds.tell(time);
+  // (what stands where something is being built goes in some 2.5 s)
+  wood.leave(dt / 2.5), low.leave(dt / 2.5);
   {
     const x = eye.x + origin.x,
       z = eye.z + origin.z;
@@ -408,7 +411,7 @@ function draw(dt: number) {
   const hill = watcher ? undefined : horizon; // (whoever looks on from behind sees over other hills than we)
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
   // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
-  const reach = light.near * 0.72,
+  const reach = light.near * light.ahead,
     level = levelled((grids.height(at.x + origin.x, at.z + origin.z) + grids.height(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
@@ -2085,6 +2088,10 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   watch: (on: boolean) => {
     watcher = on ? { p: cam.position.clone(), q: cam.quaternion.clone() } : undefined;
     SPARE.back = on ? 45 : 0;
+    PARTS.value = on ? 0 : 1;
+    light.ahead = on ? 0.26 : 0.72;
+    sharpen(light.near, light.ahead);
+    grass.eye.value = watcher?.p ?? EYE.value;
     for (const w of [wood, low]) (w.allCast = on), w.anew();
     grass.again();
   },
@@ -2135,8 +2142,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   pose,
   lean,
   rise,
-  /** The hills' shadows for where the sun is now, at once. */
-  settle: () => (light.hills(), light.turn(1)),
+  /** At once what else takes its time: the hills' shadows for where the sun is now, what gives way to something built, and that. */
+  settle: () => (light.hills(), light.turn(1), wood.leave(1), low.leave(1), works.settle(), grass.settle()),
   /** For a film of a whole day from one place: the sun goes round behind us from one side to the other (degrees from the way we look). */
   round: (from: number, to: number) => {
     const d = DAY();
