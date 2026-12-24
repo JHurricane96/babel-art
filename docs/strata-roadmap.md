@@ -75,7 +75,7 @@ view; not its dark tone, not its style. And floating islands, each unlike the ne
 **Since 2026-12-23: [twelve countries](strata-countries.md)** in place of 65 biomes, each with a shape of land, a ground, a light and living things
 of its own (dunes, red rock towers, rice terraces, fire land...), after the owner found the page nothing but grass and trees and its biomes hard to
 tell apart. In `main` (#34, "This looks much better"). On the test page since: all twelve in every day's walk, in an order that makes sense (nothing hot near
-the ice), wide borders, bushes that stay in sight, oases, clear ice and northern lights, ships, ruins and camps in the dunes and on the ice, and people and animals mirrored in the water they stand in. **Loading is too slow** (the owner), "annoying when seeking": the speed session's first task.
+the ice), wide borders, bushes that stay in sight, oases, clear ice and northern lights, ships, ruins and camps in the dunes and on the ice, and people and animals mirrored in the water they stand in. **Loading is too slow** (the owner), "annoying when seeking": answered (days' worlds beside the page, only what is in view waited for, the next place laid beforehand; the owner, 2026-12-24: "Wait is fine"). Since then the day can be sought along by a bar with steps of 100 m and 1 km.
 The coming days' worlds lie beside the page now (#37: 0.4 s where it was 12); next, a picture as soon as the land is there, on a jump too. Next: something always going on, then a big moment for each country.
 
 **Now: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page. The owner said yes to
