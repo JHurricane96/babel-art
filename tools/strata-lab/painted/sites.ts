@@ -350,10 +350,25 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       const a = o.close ? (first ? Math.atan2(first.fz, first.fx) : Math.atan2(-side * p.dx, side * p.dz)) + 0.8 * (R(400 + k) - 0.5) : o.faces ? Math.atan2(-side * p.dz, -side * p.dx) + 0.5 * (R(400 + k) - 0.5) : Math.atan2(p.dz, p.dx) + (R(500 + k) < 0.5 ? Math.PI : 0) + 0.7 * (R(400 + k) - 0.5) + (o.askew ? 0.95 * side : 0);
       parts.push({ model: what, seed: o.close ? (Math.floor(6 * R(2)) + parts.length) % 6 : Math.floor(6 * R(2 + 40 * parts.length)), params: { lit: what === "snowhouse" ? 0.5 : 1 }, x: p.x, y: g.lo + 0.35 * (g.hi - g.lo) - (o.sink ?? 0), z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 2, size });
       taken.push([p.x, p.z, r]);
+      if (what === "snowhouse") {
+        // (by the half-built one somebody saws snow; and beside the first, some way off, somebody fishes)
+        const half = parts[parts.length - 1].seed === 2;
+        for (let q = 0; (half || parts.length === 1) && q < 14; q++) {
+          const b = 6.283 * R(900 + q + 20 * parts.length),
+            l = half ? 6.5 : 13 + 5 * R(960 + q),
+            x = p.x + Math.cos(b) * l,
+            z = p.z + Math.sin(b) * l,
+            u = under(x, z, 1.6);
+          if (!u.dry || u.hi - u.lo > 0.4 || !clearOfWay(way, x, z, 4) || !free(x, z, 1.5)) continue;
+          folk.push({ kind: half ? "folk-cutter" : "folk-fisher", x, z, fx: Math.cos(b + 1.9), fz: Math.sin(b + 1.9) });
+          taken.push([x, z, 2.5]);
+          break;
+        }
+      }
       if (what === "desertcamp") {
         // somebody is at home, and their camels lie about
         const [tx, tz] = [Math.sin(a), -Math.cos(a)];
-        for (const [i, who] of ["folk-sit-2", "folk-sit"].entries()) {
+        for (const [i, who] of ["folk-tea", "folk-sit"].entries()) {
           const x = p.x + tx * (r + 1) + tz * (i ? -2.2 : 2),
             z = p.z + tz * (r + 1) - tx * (i ? -2.2 : 2),
             u = under(x, z, 0.6);
@@ -365,7 +380,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
             z = p.z + Math.sin(b) * (r + 13),
             u = under(x, z, 4);
           if (!u.dry || u.hi - u.lo > 2.4 || !clearOfWay(way, x, z, 7)) continue;
-          flocks.push({ group: [["camel", 3, 6]], x, z, ux: 1, uz: 0, along: 11, across: 11 });
+          flocks.push({ group: [["camel-lying", 1, 3], ["camel-pack-lying", 1, 2], ["camel-pack-pale-lying", 1, 1], ["camel", 1, 2]], x, z, ux: 1, uz: 0, along: 13, across: 13 });
           break;
         }
       }

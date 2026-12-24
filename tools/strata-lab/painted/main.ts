@@ -1586,7 +1586,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
       ["Kept animals", [{ label: "Sheep", kind: "hamlet", flock: "sheep" }, { label: "Cows", kind: "hamlet", flock: "cow" }, { label: "Goats", kind: "hamlet", flock: "goat" }, { label: "Hens at a door", kind: "hamlet", flock: "hen" }, { label: "Donkey", kind: "hamlet", flock: "donkey" }]],
       ["By the way", [built("Ruin", "wayside:ruin"), built("Standing stones", "wayside:standing"), built("Shrine", "wayside:shrine"), built("Cairn", "wayside:cairn")]],
       ["In the dunes", [built("Great bones", "great:bones"), built("Drowned city", "great:drownedcity"), built("Desert camp", "great:desertcamp"), herd("Caravan", "camel-rider"), herd("Oryx", "oryx"), built("Wind-carved rock", "great:windrock")]],
-      ["On the ice", [built("Ship in the ice", "great:iceship"), built("Snow houses", "great:snowhouse"), built("Dog sled", "great:dogsled"), herd("Seals", "seal"), herd("White bear", "bear-white"), herd("Musk oxen", "muskox")]],
+      ["On the ice", [built("Ship in the ice", "great:iceship"), built("Snow houses", "great:snowhouse"), built("Dog sled", "great:dogsled"), herd("Seals", "seal"), herd("White bear", "bear-white"), herd("Musk oxen", "muskox"), herd("Dog team", "dogteam"), herd("Someone with a sled", "folk-hauler")]],
       ["Wonders", [built("Floating rocks", "skystone"), { label: "Sea of cloud", over: true, sky: "dawn" }, { label: "Thunderstorm", sky: "storm" }]],
     ],
     flat = SIGHTS.flatMap(([, l]) => l),
