@@ -23,6 +23,7 @@ export async function film({ w, h, fps, name, secs, mbps }) {
   return {
     codec: `${as.config.codec}, ${as.config.hardwareAcceleration}, ${(rate / 1e6).toFixed(0)} Mbit/s`,
     async add(picture) {
+      await window.__deskGate?.();
       if (bad) throw bad;
       const t = { timestamp: Math.round((n * 1e6) / fps), duration: Math.round(1e6 / fps) },
         frame = picture instanceof Uint8Array ? new VideoFrame(picture, { ...t, format: "RGBA", codedWidth: w, codedHeight: h }) : new VideoFrame(picture, t);

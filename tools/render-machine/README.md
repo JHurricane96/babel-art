@@ -74,7 +74,8 @@ with Mesa's software renderer, which keeps them; SwiftShader does not. One momen
 ## The render desk: the owner's laptop
 
 A private page on claude.ai, "Strata render desk" (`list_artifacts` finds it). While the owner has it open on their laptop and has pressed "Use this computer", it draws jobs one after another
-on the laptop's graphics card (they said an RTX 3060): films, stills, and above all **speed on a real card**. Nothing starts it from here: if nobody has it open, a job waits.
+on the laptop's graphics card (an RTX 3060): films, stills, and above all **speed on a real card**. Nothing starts it from here: if nobody has it open, or the owner has paused it, a job waits.
+First times (2026-12-24, partly out of view): mist, 20 s at 1920x1080, **38 s in all**; a still 12 s; the walk at 3840x2160 half of the frames under 11.5 ms.
 
 A job is a command of ours that drives a browser, with the same words as after `node`. `pack.mjs` runs it here up to its first page, and packs script, page and all into one file; in
 the page on the laptop, Playwright, the file system and ffmpeg are stood in for (`stand-ins.js`).
@@ -89,19 +90,22 @@ node tools/render-machine/laptop/pack.mjs /tmp/job.txt --secs=20 tools/render-ma
 
 Then, with the claude-artifacts tools:
 
-1. `db_get desk/now`: is a computer there? `on` is true and `at` no more than some four minutes old. `card` says which.
-2. `upload_asset` the file, named `.txt`; then `db_write` `set` `jobs/YYYYMMDD-HHMM-NAME`: `{ title, code: the asset's opaque_id, minutes: 15, by: "your session", at: ISO time, status: "waiting" }`.
+1. `db_get desk/now`: is a computer there? `on` is true and `at` no more than some four minutes old. `paused`: the owner wants the card for themselves. `card` says which it is.
+2. `upload_asset` the file, named `.txt`; then `db_write` `set` `jobs/YYYYMMDD-HHMM-NAME`: `{ title, code: the asset's opaque_id, minutes: 15, by: "your session", at: ISO time, status: "waiting" }`;
+   with `timed: true` if it measures speed.
 3. `db_get` that document now and then: `status` goes from waiting to running (`now` of `of`, `log`) to done, failed or stopped. `faults: true`: it ran, and what it checked is not right.
-   `log` is what the script printed, `results` the files: `{ name, id, bytes, type }`. `unseen: true`: the window was out of view for a while, so do not trust its times.
+   `log` is what the script printed, `results` the files: `{ name, id, bytes, type }`. `unseen` or `paused`: the tab was out of view, or the job was held, for a while, so do not go by its times.
 4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`. One file may have 32 MB, all together 1 GB:
    the owner clears what is done with a button on the page.
 
-- **Do not publish the page anew while a job runs:** it loads again (the job starts over, three times at most). After a change to `index.html`, `run.html` or `poster.jpg`, publish those three.
+- **New versions of the page** come to the open tab by themselves within seconds, and it stays switched on. Publish what changed of `index.html`, `run.html` and `poster.jpg`; count `APP` up, and
+  `desk/now` says in `app` when it is there. Not while a job runs: the page loads anew and the job starts over. Most changes need no new page: a job brings its own code.
+- **Pause** holds a job between two frames, and Resume goes on from there; a `timed` job starts over. **Out of view** it goes on (`run.html`: a worker keeps the time).
 - **Try a job here first,** in software and small: `node tools/render-machine/laptop/try.mjs OUTDIR /tmp/job.txt` opens the page with a stand-in for claude.ai.
 - **Not to be had there:** other programs than ffmpeg (which only makes a film of pictures), screenshots by Playwright, pages from the network. What the script asks of Node before its first page is
   asked here, once, when it is packed.
 - **Its speeds are the laptop's,** not the mini PC's, and Windows draws WebGL through Direct3D, not as Linux does.
-- **Tried (2026-12-24):** all five commands above in software, small; a still in claude.ai's own viewer, run here. On the laptop: not yet.
+- **Tried (2026-12-24):** all five commands above in software, small; a still in claude.ai's own viewer, run here. On the laptop: a still, a film, both speed tests.
 
 ## Films on GitHub's machines
 

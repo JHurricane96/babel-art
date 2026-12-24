@@ -6,35 +6,47 @@
 // An empty page that becomes what it is sent by the page it stands in: a job, or a page that a job opens (index.html, stand-ins.js).
 // A browser lets the timers of a page that is out of view go once a second or less, and its animation frames not at all: a job would all but stop.
 // Those of a worker go on, so out of view this page waits by one. (In view all is as it always is, for the speed tests.)
+// Paused, nothing that waited goes on until it is resumed: whatever a job does between two waits is the most that is still drawn.
 {
   const late = setTimeout.bind(window), off = clearTimeout.bind(window), frame = requestAnimationFrame.bind(window), offFrame = cancelAnimationFrame.bind(window), waits = new Map();
-  let n = 2 ** 40, worker = null;
+  let n = 2 ** 40, worker = null, paused = false, held = [];
+  const go_ = (id, f) => (paused ? held.push({ id, f }) : f());
   try {
     worker = new Worker(URL.createObjectURL(new Blob(["const t = new Map(); onmessage = ({ data: [id, ms] }) => { if (ms < 0) clearTimeout(t.get(id)), t.delete(id); else t.set(id, setTimeout(() => (t.delete(id), postMessage(id)), ms)); };"], { type: "text/javascript" })));
-    worker.onmessage = ({ data: id }) => { const f = waits.get(id); waits.delete(id); f?.(); };
+    worker.onmessage = ({ data: id }) => { const f = waits.get(id); waits.delete(id); if (f) go_(id, f); };
     worker.onerror = () => { worker = null; for (const f of waits.values()) late(f, 0); waits.clear(); };
   } catch {}
   const by = (f, ms) => { const id = ++n; waits.set(id, f); worker.postMessage([id, Math.max(0, Number(ms) || 0)]); return id; },
     drop = (id) => waits.delete(id) && worker?.postMessage([id, -1]);
-  window.setTimeout = (f, ms, ...a) => (worker && document.hidden && typeof f === "function" ? by(() => f(...a), ms) : late(f, ms, ...a));
-  window.clearTimeout = (id) => (id > 2 ** 40 ? drop(id) : off(id));
+  window.setTimeout = (f, ms, ...a) => {
+    if (typeof f !== "function") return late(f, ms);
+    if (worker && document.hidden) return by(() => f(...a), ms);
+    const id = late(() => go_(id, () => f(...a)), ms);
+    return id;
+  };
+  window.clearTimeout = (id) => { held = held.filter((h) => h.id !== id); id > 2 ** 40 ? drop(id) : off(id); };
+  /** For what does not wait by the clock (a film's frames, video.js). */
+  window.__deskGate = () => (paused ? new Promise((f) => held.push({ f })) : undefined);
+  window.__deskPause = (on) => { paused = on; for (let i = 0; i < frames.length; i++) frames[i].postMessage({ desk: "pause", on }, "*"); if (!on) for (const h of held.splice(0)) late(h.f, 0); };
   window.requestAnimationFrame = (f) => {
-    if (!worker) return frame(f);
+    if (!worker) return frame((t) => go_(0, () => f(t)));
     // (it may go out of view while it waits for a frame)
     let own, id, over = false;
-    const go = () => { if (over) return; over = true; offFrame(own); drop(id); waits.delete(-own); f(performance.now()); };
+    const go = () => { if (over) return; over = true; offFrame(own); drop(id); waits.delete(-own); go_(own, () => f(performance.now())); };
     own = frame(go);
     id = by(function again() { if (over) return; if (document.hidden) go(); else { waits.set(id, again); worker.postMessage([id, 250]); } }, document.hidden ? 16 : 250);
     waits.set(-own, () => { over = true; drop(id); });
     return own;
   };
-  window.cancelAnimationFrame = (own) => { const f = waits.get(-own); waits.delete(-own); f?.(); offFrame(own); };
+  window.cancelAnimationFrame = (own) => { const f = waits.get(-own); waits.delete(-own); held = held.filter((h) => h.id !== own); f?.(); offFrame(own); };
 }
 addEventListener("message", (e) => {
   if (e.source !== parent || e.data?.desk !== "page") return;
   document.open();
   document.write(e.data.html);
   document.close();
+  // (opening the document took away who listened)
+  addEventListener("message", (m) => m.source === parent && m.data?.desk === "pause" && __deskPause(m.data.on));
 });
 parent.postMessage({ desk: 1, type: "empty" }, "*");
 </script>

@@ -50,7 +50,7 @@ footer{padding:16px 24px 28px;font-size:15px}
     <div id="stage"><img class="poster" src="poster.jpg" alt="A painted wood in mist: a huge long-necked beast wades between tall trees while four travellers in cloaks watch from an islet"></div>
     <div id="bar" aria-hidden="true"><i></i></div>
     <div id="about">
-      <div class="row"><div><h2 id="title">Nothing is being drawn</h2><p id="note" class="quiet">Press “Use this computer” on the laptop with the good graphics card, then leave this tab open. Jobs that Claude sends are drawn here one after another.</p></div><div class="row" id="acts"></div></div>
+      <div class="row"><div><h2 id="title">Nothing is being drawn</h2><p id="note" class="quiet">Press “Use this computer” on the laptop with the good graphics card, then leave this tab open. Jobs that Claude sends are drawn here one after another. Pause whenever you want the card for yourself.</p></div><div class="row" id="acts"></div></div>
       <div id="made"></div>
       <pre id="log" tabindex="0" aria-label="What the job said"></pre>
     </div>
@@ -67,9 +67,9 @@ footer{padding:16px 24px 28px;font-size:15px}
 const $ = (id) => document.getElementById(id), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 // (told to Claude with the rest, so that it can see when a new version of this page has come to a computer)
-const APP = 2, LOG = 100000, blob = (id) => "/_blob/" + id;
+const APP = 3, LOG = 100000, blob = (id) => "/_blob/" + id;
 let me = store.get("desk-me"); if (!me) store.set("desk-me", (me = "d" + Math.random().toString(36).slice(2, 12)));
-let db = null, assets = null, jobs = [], presets = [], ready = false, on = false, run = null, shown = null, trying = false, told = "";
+let db = null, assets = null, jobs = [], presets = [], ready = false, on = false, used = !!store.get("desk-used"), run = null, shown = null, trying = false, told = "";
 
 // ---- This computer
 const card = (() => {
@@ -89,12 +89,12 @@ const mins = (s) => (s < 90 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1).repl
 const say = (t) => { if (t !== told) $("state").textContent = told = t; };
 function state() {
   if (!db) return;
-  $("power").disabled = !ready; $("power").textContent = on ? "Stop using this computer" : "Use this computer"; $("power").classList.toggle("go", !on);
+  $("power").disabled = !ready; $("power").textContent = on ? "Pause" : run ? "Resume" : used ? "Resume" : "Use this computer"; $("power").classList.toggle("go", !on);
   const waiting = jobs.filter((j) => j.status === "waiting").length, else_ = jobs.find((j) => j.status === "running" && j.device?.id !== me);
-  say(run ? `Drawing on ${cardName}` : on ? (waiting ? "Starting the next job…" : `Ready for jobs, on ${cardName}`) : else_ ? "Another computer is drawing" : waiting ? `${waiting} ${waiting === 1 ? "job is" : "jobs are"} waiting for a computer` : "No jobs waiting");
+  say(run ? (on ? `Drawing on ${cardName}` : "Paused: your graphics card is free. The job goes on from the same frame when you press Resume") : on ? (waiting ? "Starting the next job…" : `Ready for jobs, on ${cardName}`) : else_ ? "Another computer is drawing" : used ? `Paused${waiting ? `, ${waiting} waiting` : ""}` : waiting ? `${waiting} ${waiting === 1 ? "job is" : "jobs are"} waiting for a computer` : "No jobs waiting");
   $("foot").textContent = (slow ? `This browser draws with: ${cardName}. That is not a fast card. On a laptop with two, set the browser to “High performance” in Windows (Settings, System, Display, Graphics) and start it again. ` : "") + (on ? "Keep the laptop plugged in and set not to sleep (this page cannot keep it awake), and leave this tab open. It draws in the background too, but speed tests count only while you can see it." : "");
 }
-const line = (j) => ({ waiting: j.by ? `sent by ${j.by}` : "waiting", running: "being drawn", done: `${j.faults ? "found faults, " : ""}${mins(j.secs ?? 0)}${j.results?.length ? `, ${j.results.length} ${j.results.length === 1 ? "file" : "files"}` : ""}`, failed: "failed", stopped: "stopped" })[j.status] ?? j.status;
+const line = (j) => ({ waiting: j.by ? `sent by ${j.by}` : "waiting", running: run?.id === j.id && run.since ? "paused" : "being drawn", done: `${j.faults ? "found faults, " : ""}${mins(j.secs ?? 0)}${j.results?.length ? `, ${j.results.length} ${j.results.length === 1 ? "file" : "files"}` : ""}`, failed: "failed", stopped: "stopped" })[j.status] ?? j.status;
 function lists() {
   const row = (j) => {
     const b = el("button", { className: "job", onclick: () => show(j.id) }, j.title || j.id, el("small", {}, j.status === "failed" || j.status === "stopped" || j.faults ? el("b", { className: "bad" }, line(j)) : line(j)));
@@ -126,7 +126,7 @@ function show(id) {
   $("made").replaceChildren(); $("acts").replaceChildren(); $("bar").firstElementChild.style.width = live ? $("bar").firstElementChild.style.width : 0;
   if (!j) { $("title").textContent = "Nothing is being drawn"; $("log").textContent = ""; put(null); return lists(); }
   $("title").textContent = j.title || j.id;
-  $("note").textContent = live ? (run.of ? `${run.now} of ${run.of}` : "Getting ready…") : [line(j), j.error, j.device?.card && j.status !== "waiting" ? `on ${/ANGLE \([^,]*, ([^,(]*)/.exec(j.device.card)?.[1].trim() ?? j.device.card}` : "", j.unseen ? "the window was out of view for a while, so its times may be too long" : ""].filter(Boolean).join("; ");
+  $("note").textContent = live ? (run.of ? `${run.now} of ${run.of}` : "Getting ready…") : [line(j), j.error, j.device?.card && j.status !== "waiting" ? `on ${/ANGLE \([^,]*, ([^,(]*)/.exec(j.device.card)?.[1].trim() ?? j.device.card}` : "", j.unseen || j.paused ? `it was ${[j.paused && "paused", j.unseen && "out of view"].filter(Boolean).join(" and ")} for a while, so do not go by its times` : ""].filter(Boolean).join("; ");
   $("log").textContent = live ? run.log : j.log ?? "";
   if (live) $("acts").append(el("button", { textContent: "Stop this job", onclick: () => end("stopped") }));
   else if (j.status !== "waiting" && j.status !== "running") $("acts").append(el("button", { textContent: "Run it again", onclick: () => add(j) }));
@@ -139,7 +139,7 @@ async function read(r) { try { $("log").textContent = await (await fetch(blob(r.
 
 // ---- Jobs
 const ref = (id) => db.doc(`jobs/${id}`);
-const add = (from) => { const { title, code, minutes } = from, id = `${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`; return ref(id).set({ title, code, minutes: minutes ?? 20, by: "you", at: new Date().toISOString(), status: "waiting" }).then(() => show(id)).catch((e) => say(`That job could not be added: ${e.message ?? e.code}`)); };
+const add = (from) => { const { title, code, minutes, timed } = from, id = `${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`; return ref(id).set({ title, code, minutes: minutes ?? 20, timed: !!timed, by: "you", at: new Date().toISOString(), status: "waiting" }).then(() => show(id)).catch((e) => say(`That job could not be added: ${e.message ?? e.code}`)); };
 async function remove(list) {
   const gone = new Set(list.map((j) => j.id)), kept = new Set([...jobs.filter((j) => !gone.has(j.id)), ...presets].flatMap((j) => [j.code, ...(j.results ?? []).map((r) => r.id)]));
   for (const j of list) {
@@ -164,18 +164,21 @@ async function next() {
   trying = false;
 }
 async function begin(id, job) {
-  const r = (run = { id, job, log: "", results: [], files: Promise.resolve(), now: 0, of: 0, t0: performance.now(), unseen: document.hidden, note: 0 });
+  const r = (run = { id, job, log: "", results: [], files: Promise.resolve(), now: 0, of: 0, t0: performance.now(), unseen: document.hidden, note: 0, rest: 0 });
   await ref(id).update({ status: "running", started: new Date().toISOString(), device: device(), tries: (job.tries ?? 0) + 1, error: "", log: "", results: [] });
   shown = id; state(); beat();
   let html;
   try { const a = await fetch(blob(job.code)); if (!a.ok) throw new Error(String(a.status)); html = await a.text(); } catch (e) { return end("failed", `its code could not be fetched (${e.message})`); }
   if (run !== r) return;
   r.html = html;
-  r.limit = setTimeout(() => end("failed", `it was not through after ${job.minutes ?? 20} minutes`), (job.minutes ?? 20) * 60000);
-  r.lease = setInterval(() => { ref(id).acquire({ holder: me, ttlMs: 60000 }).catch(() => {}); tell(); }, 25000);
+  r.lease = setInterval(() => {
+    if (worked(r) > (job.minutes ?? 20) * 60) return void end("failed", `it was not through after ${job.minutes ?? 20} minutes`);
+    ref(id).acquire({ holder: me, ttlMs: 60000 }).catch(() => {}); tell(); }, 25000);
   r.frame = el("iframe", { title: "What is being drawn" }); Object.assign(r.frame.style, { width: "1280px", height: "760px" });
   r.frame.src = "run.html"; stage.append(r.frame); fit(); show(id);
 }
+/** Seconds it has been at it, without the pauses. */
+const worked = (r) => (performance.now() - r.t0 - r.rest - (r.since ? performance.now() - r.since : 0)) / 1000;
 /** How far the running job is, for Claude to read: only when there is something new. */
 function tell() { const r = run; if (!r) return; const s = `${r.now}/${r.of} ${r.log.length}`; if (s === r.said) return; r.said = s; r.writing = (r.writing ?? Promise.resolve()).then(() => run === r && ref(r.id).update({ now: r.now, of: r.of, log: r.log.slice(-LOG) })).catch(() => {}); }
 const TYPES = /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm)|text\/(csv|markdown|plain)|application\/json)$/;
@@ -196,9 +199,9 @@ addEventListener("message", (e) => {
 });
 async function end(status, error = "", faults = false) {
   const r = run; if (!r || r.over) return;
-  r.over = true; clearTimeout(r.limit); clearInterval(r.lease); r.frame?.remove();
+  const secs = Math.round(worked(r) * 10) / 10; r.over = true; clearInterval(r.lease); r.frame?.remove();
   await r.files; await r.writing;
-  const said = { status, error: error ?? "", ended: new Date().toISOString(), secs: Math.round((performance.now() - r.t0) / 100) / 10, log: r.log.slice(-LOG), results: r.results, unseen: r.unseen, faults };
+  const said = { status, error: error ?? "", ended: new Date().toISOString(), secs, paused: !!r.paused, log: r.log.slice(-LOG), results: r.results, unseen: r.unseen, faults };
   for (let i = 0; i < 5; i++) try { await ref(r.id).update(said); break; } catch { await new Promise((f) => setTimeout(f, 4000)); }
   const j = jobs.find((x) => x.id === r.id); if (j) Object.assign(j, said);
   run = null; if (shown === r.id) show(r.id);
@@ -207,10 +210,17 @@ async function end(status, error = "", faults = false) {
 document.addEventListener("visibilitychange", () => { if (run && document.hidden) run.unseen = true; });
 
 // ---- On and off. `desk/now` tells Claude whether a computer is there: written when something changes, and every three minutes
-const beat = () => db.doc("desk/now").set({ app: APP, on, doing: run?.id ?? "", at: new Date().toISOString(), ...device() }).catch(() => {});
-$("power").onclick = () => { on = !on; store.set("desk-on", on ? "1" : ""); if (!on && run) end("stopped"); state(); beat(); if (on) again(); next(); };
+const beat = () => db.doc("desk/now").set({ app: APP, on, paused: used && !on, doing: run?.id ?? "", at: new Date().toISOString(), ...device() }).catch(() => {});
+$("power").onclick = () => { on = !on; used = true; store.set("desk-used", "1"); store.set("desk-on", on ? "1" : ""); if (run) on ? resume() : pause(); state(); beat(); if (on) again(); next(); };
+/** Hold the running job between two frames. A speed test is put back in the line instead: it would measure the pause. */
+function pause() {
+  const r = run; r.paused = true;
+  if (r.job.timed) { r.over = true; clearInterval(r.lease); r.frame?.remove(); run = null; ref(r.id).update({ status: "waiting", tries: r.job.tries ?? 0, now: 0, of: 0, log: "" }).catch(() => {}); return show(null); }
+  r.since = performance.now(); r.frame?.contentWindow.postMessage({ desk: "pause", on: true }, "*");
+}
+function resume() { const r = run; if (r.since) r.rest += performance.now() - r.since; r.since = 0; r.frame?.contentWindow.postMessage({ desk: "pause", on: false }, "*"); }
 /** Jobs this computer had begun when its page was closed or loaded anew: once more, but not for ever. */
-function again() { for (const j of jobs) if (j.status === "running" && j.device?.id === me && run?.id !== j.id) ref(j.id).update((j.tries ?? 1) < 3 ? { status: "waiting" } : { status: "failed", error: "the page was closed while it was being drawn" }).catch(() => {}); }
+function again() { for (const j of jobs) if (j.status === "running" && j.device?.id === me && run?.id !== j.id) ref(j.id).update((j.tries ?? 1) < 5 ? { status: "waiting" } : { status: "failed", error: "the page was closed while it was being drawn" }).catch(() => {}); }
 setInterval(() => { if (on && db) beat(); }, 180000);
 
 (async () => {

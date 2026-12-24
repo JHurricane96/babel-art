@@ -1,6 +1,7 @@
 // The page with a stand-in for claude.ai's database and storage, in a browser here: does it take a job, draw it and hand over what it made?
-//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900] [--hidden]       (JOB: what pack.mjs made)
+//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900] [--hidden] [--pause] [--timed]       (JOB: what pack.mjs made)
 // --hidden: as if the page were out of view, with timers that go once a second and no animation frames.
+// --pause: pause once for 5 s in the middle of the first job, and see that it stands still and then goes on (--timed: as a speed test, that begins again).
 // Draws in software, so give it small jobs. The jobs' files, their words and pictures of the page go into OUTDIR.
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,7 +12,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(
   blobs = new Map(files.map((f, i) => [`code${i}`, { type: "text/plain", data: readFileSync(f) }])), TYPES = { ".html": "text/html", ".js": "text/javascript", ".jpg": "image/jpeg" };
 mkdirSync(out, { recursive: true });
 const claude = `{
-  const docs = new Map(${JSON.stringify([...files.map((f, i) => [`jobs/${i}`, { title: `Try ${basename(f, ".txt")}`, code: `code${i}`, minutes: 9, by: "a session", at: `2026-01-01T00:00:0${i}Z` }]), ["presets/a", { title: "Speed on four screens", note: "The walk at 3840x2160, about 2 minutes", code: "code0", order: 1 }]])}), subs = [];
+  const docs = new Map(${JSON.stringify([...files.map((f, i) => [`jobs/${i}`, { title: `Try ${basename(f, ".txt")}`, code: `code${i}`, minutes: 9, by: "a session", timed: args.includes("--timed"), at: `2026-01-01T00:00:0${i}Z` }]), ["presets/a", { title: "Speed on four screens", note: "The walk at 3840x2160, about 2 minutes", code: "code0", order: 1 }]])}), subs = [];
   const snap = (id, d) => ({ id, exists: !!d, data: () => d, metadata: { fromCache: false } }), list = (c) => ({ docs: [...docs].filter(([p]) => p.startsWith(c + "/")).map(([p, d]) => snap(p.split("/")[1], d)), metadata: { fromCache: false } }), tell = () => subs.forEach(([c, f]) => setTimeout(() => f(list(c)), 5));
   const doc = (p) => ({ get: async () => snap(p, docs.get(p)), set: async (d) => (docs.set(p, structuredClone(d)), tell()), update: async (d) => { if (!docs.has(p)) throw { code: "invalid_argument" }; docs.set(p, { ...docs.get(p), ...structuredClone(d) }); tell(); }, delete: async () => (docs.delete(p), tell()), acquire: async () => ({ acquired: true }) });
   const db = { doc, collection: (c) => ({ onSnapshot: (f) => (subs.push([c, f]), setTimeout(() => f(list(c)), 50)) }) };
@@ -35,6 +36,11 @@ let shot = 0;
 for (const t = Date.now(); Date.now() - t < 9 * 60e3; ) {
   await page.waitForTimeout(1000);
   const s = await page.evaluate(() => [...__docs].filter(([p]) => p.startsWith("jobs/")).map(([, d]) => d));
+  if (args.includes("--pause") && !shot && (await page.evaluate(() => Number(/^(\d+) of/.exec(document.getElementById("note").textContent)?.[1] ?? 0))) > 1) {
+    const at = () => page.evaluate(() => `${document.getElementById("note").textContent} | ${document.getElementById("state").textContent.slice(0, 60)} | ${document.getElementById("power").textContent}`);
+    await page.click("#power"); await page.waitForTimeout(1500); console.log("paused:", await at()); await page.waitForTimeout(5000); console.log("5 s on:", await at()); await page.screenshot({ path: join(out, "2-paused.png") }); await page.click("#power"); await page.waitForTimeout(700); console.log("resumed:", await at());
+    shot = 1;
+  }
   if (!shot && s.some((d) => d.now > 1)) (shot = 1), await page.screenshot({ path: join(out, "2-drawing.png") });
   if (s.every((d) => ["done", "failed", "stopped"].includes(d.status))) break;
 }
