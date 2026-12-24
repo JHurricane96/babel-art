@@ -87,17 +87,17 @@ export class Works {
   wet?: (x: number, z: number) => boolean;
   private making = 0;
   /** Is there more to come within sight just now? */
-  awaits(w: { along: number; long: number; mark: (s: number) => number }) {
-    return this.on && (this.making > 0 || this.due(w.mark(w.along)).length > 0 || (!!this.wet && w.long > 60 && this.looked < Math.min(w.long - 50, w.along + 600)));
+  awaits(w: { x: number; z: number; along: number; long: number; mark: (s: number) => number }) {
+    return this.on && (this.making > 0 || this.due(w.mark(w.along), w.x, w.z).length > 0 || (!!this.wet && w.long > 60 && this.looked < Math.min(w.long - 50, w.along + 600)));
   }
   /** What stands round about somebody so far along the road; and what of it does not yet, nor is on its way. */
-  private near = (mark: number) => this.plots.filter((q) => q.s > mark - 700 && q.s < mark + AHEAD);
-  private due = (mark: number) => this.near(mark).filter((q) => !this.coming.has(q.s) && !this.all.some((w) => w.plot === q.s));
+  private near = (mark: number, x: number, z: number) => this.plots.filter((q) => q.s < mark + AHEAD && (q.s > mark - 700 || Math.hypot(q.x - x, q.z - z) < 700));
+  private due = (mark: number, x: number, z: number) => this.near(mark, x, z).filter((q) => !this.coming.has(q.s) && !this.all.some((w) => w.plot === q.s));
   private coming = new Set<number>();
   /** Somebody will be there soon, or may be (`perhaps`): have it made. */
-  expect(mark: number, perhaps = false) {
+  expect(mark: number, x: number, z: number, perhaps = false) {
     if (!this.on) return;
-    const near = this.near(mark);
+    const near = this.near(mark, x, z);
     if (!perhaps) for (const s of [...this.asked.keys()]) if (!near.some((q) => q.s === s)) this.asked.delete(s);
     for (const q of near) if (!this.asked.has(q.s)) this.asked.set(q.s, this.make(this.stretch!(q.s), q.seed, undefined, q.nth));
   }
@@ -218,7 +218,7 @@ export class Works {
     const here = w.mark(w.along),
       seen = this.seen();
     if (!seen || !this.coming.size)
-      for (const q of this.due(here).sort((a, b) => Math.abs(a.s - here) - Math.abs(b.s - here)).slice(0, seen ? 1 : undefined)) {
+      for (const q of this.due(here, w.x, w.z).sort((a, b) => Math.abs(a.s - here) - Math.abs(b.s - here)).slice(0, seen ? 1 : undefined)) {
         const my = this.trip;
         this.coming.add(q.s);
         void this.add(this.stretch!(q.s), w.of(q.s), q.seed, w.now, true, origin, undefined, q).then((got) => {

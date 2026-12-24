@@ -822,7 +822,7 @@ async function prepare(p: Spot) {
     firsts: Promise<unknown>[] = [];
   if (my !== trip || laying[0] || laying[1]) return;
   fore = f;
-  void plotted.then(() => !over() && works.expect(markOf(f.road.stones, 0), true)).catch(fail);
+  void plotted.then(() => !over() && works.expect(markOf(f.road.stones, 0), p.x, p.z, true)).catch(fail);
   const lay1 = (gi: 0 | 1) =>
     bands(gi, f.specs[gi], gi ? [] : lanesIn(f.specs[0]), (b, r0, r1) => {
       if (over()) return;
@@ -1092,7 +1092,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   say("Building the land…");
   if (ready1) {
     ({ way, wayAt, knots, stones, past } = ready1.road);
-    void plotted.then(() => my === trip && works.expect(markOf(stones, 0))).catch(fail);
+    void plotted.then(() => my === trip && works.expect(markOf(stones, 0), p.x, p.z)).catch(fail);
     own = ready1.rough;
     for (const gi of [1, 0] as const) grids.swap(gi, ready1.specs[gi]), (lies[gi] = own.bands[gi].some(Boolean) ? "sketched" : "whole");
   } else {
@@ -1102,7 +1102,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     ({ way, wayAt, knots, stones, past } = road);
     astray = road.lane;
     // (what is built in sight is made meanwhile)
-    void plotted.then(() => my === trip && works.expect(markOf(stones, 0))).catch(fail);
+    void plotted.then(() => my === trip && works.expect(markOf(stones, 0), p.x, p.z)).catch(fail);
     await Promise.all([...rest, build(0, lanesIn(spec(0, p.x, p.z)))]);
   }
   if (my !== trip) return false;
