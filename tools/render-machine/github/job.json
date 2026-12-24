@@ -1,21 +1,20 @@
 {
- "at": "2026-12-24 19:27:07",
- "parts": 4,
- "frames": 120,
+ "at": "2026-12-24 20:55:56",
+ "parts": 20,
+ "frames": 600,
  "fps": 30,
  "limit": 1200,
- "commit": "cb81fc8ae4da0906b70d890fac2c66edd4adec5d",
+ "commit": "99517ec92b4e35b80cd0db3fe1e019c42f87dc5a",
  "run": [
   "../tools/strata-lab/painted/tester/gate.mjs",
   "run",
-  "--draw=0",
+  "--draw=1229",
   "--part={from}",
-  "--parts=4",
+  "--parts=20",
   "--each=1",
-  "--days=20261224",
+  "--days=20261229,20261230,20261231",
   "--root=.",
   "--limit=1080",
-  "--list=trial/gazelles.json",
   "--out={out}"
  ]
 }
