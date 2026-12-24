@@ -39,3 +39,13 @@ The owner, 2026-12-24 (passed on by the lead): "Ask the concept artist to make s
 **My doubts about the list**
 - *10 Stone bridges* is the weakest as a land of its own: one arch is a thing, not a country, and arches would do well inside the red rock towers and by the sea. It holds only if whole woods and a road lie on the bridges. *16 Hot springs* is offered in its place: nothing else we have steams, or has rings of colour.
 - *5* and *7* should not lie side by side on a day's walk. Nor should *2* and Red rock towers.
+
+## What each would ask of the land, and what is not drawn yet
+
+| | Ground above or below other ground (the land has one height at each spot) | Not drawn yet |
+| --- | --- | --- |
+| 1 Sea cliffs | none; steep walls only, and a sea at the way's side | lighthouse, chalk needles, stair in the cliff, fishing boats with sails set |
+| 2 Great canyon | the overhang over the town, and pillars wider above than below: as pieces, not land | canyon pillars, cliff houses, long rope bridges, condors |
+| 3 Fjords | none; walls of 300 m and more straight out of the water | long thin falls, turf-roofed houses, a square-sailed boat, orcas |
+| 4 Waterfall country | none, unless one walks behind a fall (a ledge under a lip) | wide falls in strands, plank ways over water, spray, rainbow |
+| 5 Cliff paths | all of it: the wall leans out, the planks and houses hang over nothing. The walk would go on pieces, not on land | the wall as a piece, plank ways, pinned houses, cloth on ropes, bent pines, sea of cloud below |
