@@ -67,6 +67,8 @@ that uses a place in the scene as a seed or a phase has to do the same: `walk.mj
 **The head** looks along the way, and leans up to 60 degrees to the side with more to see (`weigh`, by the survey's own scores), at most every 9 s.
 A drag turns it from there; 5 s after the last one it goes back.
 
+**Nothing heavy on the page's own thread.** How coarsely the far land may be drawn (`farther` in `wade.ts`) was reckoned there when that land was laid in full, some nine seconds after the first picture: everything stood still for 130 to 330 ms on the owner's laptop. A worker does it now, to the same numbers. `walk.mjs stalls` names what holds the page up.
+
 **Water** in the fine grid is a level surface over its bed; how deep it is comes in the normals' third channel (`wade.ts`).
 
 **Grass** has no edges that walk along with us: every tuft has its own distance to come up at, in the colour of its ground, and the ground is lit and

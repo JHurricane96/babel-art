@@ -59,8 +59,9 @@
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card) (--profile: by function)
 //   jumps   how long a jump is waited for, and is anything missing after its first picture, or changes, wherever one turns? (--places=4,1,5 --look; on a real card for the times)
 //   legs    the same for several stretches in one go, each frame a thirtieth of a second on (--legs=27.7x6,31.8x30 --s=20): one version against another, on a real card; 20.72x1-sand: without the sand on the wind, 14.2x1-birds: without the birds; --call=lapwing: these feed near by where they are to be compared
+//   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 --pace=6 --s=30; --most=100 ms)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -2034,6 +2035,23 @@ try {
       console.log(`${r.where}, ${by}x${less ? ` without the ${less}` : ""}${r.birds ? ` (${r.birds} flocks about)` : ""}: ${T.length} frames, ${Math.round(r.m)} m: half ${q(0.5)}, 95 in 100 ${q(0.95)}, 99 ${q(0.99)}, longest ${q(1)}; over 33.4: ${T.filter((t) => t > 33.4).length}; triangles half ${(tri[tri.length >> 1] / 1e6).toFixed(1)} M, most ${(tri.at(-1) / 1e6).toFixed(1)}; the longest (step, draw, card): ${[...r.all].sort((a, b) => b[0] - a[0]).slice(0, 5).map((f) => `${f[0].toFixed(0)}: ${f.slice(1, 4).map((v) => v.toFixed(0)).join(" ")}${f[4] ? ` (${f[4].slice(0, 60)})` : ""}`).join("; ")}`);
     }
     console.log(since());
+  }
+  if (what.includes("stalls")) {
+    // (by the clock, but of the page's own work only, which hardly depends on the card. Of the parts, those within are named after what called them)
+    const most = Number(opt("most", 100)),
+      r = await page.evaluate(async ([place, pace, secs, most]) => {
+        const P = painted, inside = [], out = []; let now = [];
+        for (const [n, o] of Object.entries({ ...P.parts, wood: P.wood() })) if (o && typeof o === "object" && n !== "cam") for (const k of Object.getOwnPropertyNames(Object.getPrototypeOf(o))) {
+          const f = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(o), k)?.value;
+          if (typeof f !== "function" || k === "constructor") continue;
+          o[k] = function (...a) { const t = performance.now(), d = inside.length; inside.push(k); try { return f.apply(this, a); } finally { inside.length = d; const ms = performance.now() - t; if (ms > most / 4) now.unshift(`${n}.${k} ${ms.toFixed(0)}`); } };
+        }
+        await P.go(place); P.walk(true, pace);
+        const t0 = performance.now(); let n = 0, long = 0, whole = 0;
+        while (performance.now() - t0 < secs * 1000) { now = []; const t = performance.now(); P.step(1 / 30); const ms = performance.now() - t; n++; long = Math.max(long, ms); if (ms > most) out.push(`${((t - t0) / 1000).toFixed(1)} s: ${ms.toFixed(0)} ms: ${now.join(", ") || "?"}`); if (!whole && !P.busy()) whole = t - t0; await new Promise((f) => setTimeout(f, 12)); }
+        return { n, long, out, whole };
+      }, [Number(opt("place", 1)), Number(opt("pace", 6)), Number(opt("s", 30)), most]);
+    tell(!r.out.length, `the page's own work takes at most ${r.long.toFixed(0)} ms a frame, in ${r.n} frames${r.whole ? `, all laid after ${(r.whole / 1000).toFixed(0)} s` : " (NOT ALL LAID YET: --s= longer)"}; over ${most}: ${r.out.join("; ") || "none"}`);
   }
   if (what.includes("time")) {
     const r = await page.evaluate(async ([pace, s]) => {
