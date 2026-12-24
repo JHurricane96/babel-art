@@ -417,7 +417,7 @@ function draw(dt: number) {
       z = eye.z + origin.z;
     motes.step(dt, grids.kind(x, z), moment.hour, moment.storm, grids.height(x, z), cam.position.y, frames < 3);
     // (are there dunes in sight? A few places are asked, now and then)
-    if (frames < 3 || time > dunesAt + 0.7) (dunesAt = time), (dunes = [0, 60, 250, 700].some((d) => [0, 1, 2, 3, 4, 5].some((k) => BIOMES[grids.kind(x + Math.sin(k * 1.047) * d, z + Math.cos(k * 1.047) * d)]?.name === "Sand dunes")));
+    if (frames < 3 || time > dunesAt + 0.7) (dunesAt = time), (dunes = [0, 60, 250, 700].some((d) => [0, 1, 2, 3, 4, 5].some((k) => BIOMES[grids.kind(x + Math.sin(k * 1.047) * d, z + Math.cos(k * 1.047) * d)]?.name === "Sand dunes"))), dunes && drift.about(works.all.flatMap((w) => (w.site.floats ? [] : w.site.clear)).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z)));
     drift.step(dt, dunes, frames < 3);
   }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
@@ -624,6 +624,8 @@ let chores: (() => void)[] = [];
 const chore = <T,>(f: () => T) => new Promise<T>((ok, no) => chores.push(() => { try { ok(f()); } catch (e) { no(e as Error); } })),
   /** For checks: what happened in which frame, and how long the layings took. */
   notes: { frame: number; what: string; ms: number }[] = [];
+/** Steps in which time went on. Where we look and how high we rise go by these: by all of them, those of waiting for land counted too, and two parts of one film, drawn on two machines, looked different ways. */
+let strides = 0;
 let ticks = 0,
   /** How long a frame takes just now (ms). */
   pulse = 16;
@@ -1443,6 +1445,7 @@ const walker = (): Walker => ({ now: time, x: eye.x + origin.x, z: eye.z + origi
 /** One step of everything but the drawing. */
 function advance(dt: number) {
   ticks++;
+  if (dt > 0) strides++;
   const x0 = eye.x,
     z0 = eye.z;
   if (walkOn) walk(dt);
@@ -1515,13 +1518,13 @@ function walk(dt: number) {
   eye.x += dx * k;
   eye.z += dz * k;
   rise.t += dt;
-  if (rise.on && ticks % 20 === 0 && pace < 20) lift();
+  if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
   rise.v += (0.05 * Math.max(-24, Math.min(24, rise.to - rise.now)) - 0.45 * rise.v) * dt;
   rise.now = Math.max(0, rise.now + rise.v * dt);
   lean.held += dt;
-  if (lean.on && lean.held > 9 && ticks % 30 === 0 && way.length > 8) weigh(v);
+  if (lean.on && lean.held > 9 && strides % 30 === 0 && way.length > 8) weigh(v);
   lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
   lean.now += lean.v * dt;
   // look to where the way goes, some way on, turning as a head does: gently off, never fast

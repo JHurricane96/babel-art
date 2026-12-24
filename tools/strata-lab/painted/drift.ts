@@ -15,6 +15,7 @@ const RANGES = [
     { n: 420, box: 520, long: 80, high: 2.2, speed: 11, from: [45, 90] },
     { n: 400, box: 2100, long: 270, high: 7, speed: 21, from: [190, 340] },
   ],
+  HOUSES = 16,
   LONG = 26,
   ACROSS = 4;
 const list = (f: (r: (typeof RANGES)[number]) => number) => RANGES.map((r) => f(r).toFixed(2)).join(", ");
@@ -25,7 +26,7 @@ export class Drift {
   /** How much of it there is where we are (0 to 1), and how far each range has gone (m, wrapped). */
   private much = 0;
   private warming = false;
-  private u = { went: { value: RANGES.map(() => new THREE.Vector2()) }, much: { value: 0 } };
+  private u = { went: { value: RANGES.map(() => new THREE.Vector2()) }, much: { value: 0 }, houses: { value: Array.from({ length: HOUSES }, () => new THREE.Vector3(0, 0, -1)) } };
   constructor(private lite = false) {
     const pos: number[] = [],
       idx: number[] = [];
@@ -46,7 +47,7 @@ export class Drift {
         depthWrite: false,
         side: THREE.DoubleSide,
         uniforms: { ...AIR, ...LAND, ...GUSTS, ...this.u, low: SKY.low, top: SKY.top, sc: SKY.sc, sd: SKY.sd },
-        vertexShader: `${READ} ${GUST} ${NEARBY} attribute vec4 who; uniform vec2 went[3]; uniform float much; uniform vec3 sd; varying vec4 q; varying vec3 at; varying float how, id, part, air, thin, sunny, sky; varying vec3 hue;
+        vertexShader: `${READ} ${GUST} ${NEARBY} attribute vec4 who; uniform vec2 went[3]; uniform float much; uniform vec3 sd, houses[${HOUSES}]; varying vec4 q; varying vec3 at; varying float how, id, part, air, thin, sunny, sky; varying vec3 hue;
           float ground(vec2 p) { return landH(vec2(p.x, -p.y)); }
           vec4 hues = vec4(0.0);
           /** Is there sand in dunes? (And of what colour.) */
@@ -70,6 +71,8 @@ export class Drift {
             float whole, far = length(e.xz), band = smoothstep(0.2, 0.46, vn3(vec3((mix(dot(h - blow * 0.5 * L + here, blow) / s, al, side0) - 2.0 * t) / 60.0, ac / 17.0, 71.0 + 0.02 * t))) /* (one that lies along the view has it as a whole: else it was cut into dabs) */, G = gustsAt(p).x / max(gust, 0.05);
             float fold = (ground(p + blow * 7.0 * s) + ground(p - blow * 7.0 * s) - 2.0 * g) / (7.0 * s);
             whole = much * smoothstep(0.5 * B, 0.36 * B, length(h - cameraPosition.xz)); how = whole * dune(p) * (0.04 + 0.96 * band) * (0.5 + 0.5 * smoothstep(0.2, 0.8, G)) * smoothstep(n0, n1, far) * mix(smoothstep(0.015, 0.09, end), smoothstep(0.2, 0.5, end), smoothstep(30.0, 9.0, far)) * smoothstep(mix(9.0, 4.5, before) * H, mix(2.0, 0.6, before) * H, fly) * (1.0 - loose * before * smoothstep(0.75, 0.35, end)) * (1.0 - 0.85 * (1.0 - before) * smoothstep(0.8 * H, 3.0 * H, fly)) * smoothstep(0.26, 0.08, fold) * mix(smoothstep(-0.28, -0.12, fold), 1.0, before); // (in a hollow it settles, and on a ridge that is not seen before the sky: there a ribbon was folded like a tick, or a roof) // (near by, none that comes at us. Behind a crest it thins out soon: carried on over the whole valley it was a scarf in the sky)
+            // (none over the walls of a house: one was seen through)
+            for (int k = 0; k < ${HOUSES}; k++) if (houses[k].z > 0.0) how *= smoothstep(1.0, 4.5, distance(p + here, houses[k].xy) - houses[k].z);
             thin = 1.0 - side0; sky = before; how *= mix(1.0, smoothstep(18.0, 75.0, far), thin); // (one that runs straight away from us near by was a hair on the picture)
             // (on the side of a dune that lies in its own shade it is in the shade too; there it glowed)
             float m = 2.0 + 1.3 * s; vec3 n = normalize(vec3(ground(p - vec2(m, 0.0)) - ground(p + vec2(m, 0.0)), 2.0 * m, ground(p - vec2(0.0, m)) - ground(p + vec2(0.0, m)))); sunny = max(0.3 * loose, pow(clamp(dot(n, sd) / (0.9 * max(sd.y, 0.12)), 0.0, 1.0), 1.4));
@@ -99,6 +102,10 @@ export class Drift {
   warm(on: boolean) {
     this.warming = on;
     if (on) this.mesh.visible = true;
+  }
+  /** The houses that stand about: x, z in the world, how far round (m); the nearest first. (131072: as `here` has it, main.ts.) */
+  about(l: number[][]) {
+    this.u.houses.value.forEach((v, i) => (l[i] ? v.set(l[i][0], 131072 - l[i][1], l[i][2]) : v.set(0, 0, -1)));
   }
   /** A frame. `dunes`: whether there are any within sight; `storm`: 0 to 1 (then rain or dust has the air). */
   step(dt: number, dunes: boolean, atOnce = false) {
