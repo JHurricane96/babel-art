@@ -10,7 +10,7 @@ import type { Moment } from "./herd";
 import { PEOPLE, type Poses } from "./poses";
 
 /** How much larger than life each is drawn (the owner: small animals must be seen; trees here are smaller than life, too). */
-const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, fox: 1.8, hare: 2.1, boar: 1.35, piglet: 1.6, heron: 1.6, seal: 1.3, "seal-pale": 1.3, flamingo: 1.6, sheep: 1.35, "sheep-brown": 1.35, goat: 1.35, "goat-tawny": 1.35, cow: 1.15, "cow-pied": 1.15, donkey: 1.2, "donkey-pack": 1.2, hen: 1.9, "hen-pale": 1.9, cock: 1.9, elephant: 1.1, giraffe: 1.05, bear: 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
+const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, fox: 1.8, hare: 2.1, boar: 1.35, piglet: 1.6, heron: 1.6, seal: 1.3, "seal-pale": 1.3, flamingo: 1.6, sheep: 1.35, "sheep-brown": 1.35, goat: 1.35, "goat-tawny": 1.35, cow: 1.15, "cow-pied": 1.15, donkey: 1.2, "donkey-pack": 1.2, hen: 1.9, "hen-pale": 1.9, cock: 1.9, elephant: 1.1, giraffe: 1.05, bear: 1.45, "bear-white": 1.45, "bear-white-cub": 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
 const large = (kind: string) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
 /** Where the waders by the water are flamingos as often as herons. */
@@ -29,7 +29,7 @@ const HERONS: Group = [["heron", 1, 3]],
   DEER: Group = [["stag", 1, 1], ["hind", 5, 9]],
   BY: Record<string, Group[]> = {
     caribou: [[["caribou", 14, 30]], [["caribou", 14, 30]], [["fox", 1, 1]], [["hare", 2, 5]], WOLVES, BEAR],
-    ice: [[["seal", 3, 6], ["seal-pale", 2, 4]], [["caribou", 14, 30]], [["seal", 2, 4], ["seal-pale", 2, 5]], [["hare", 2, 5]], WOLVES],
+    ice: [[["seal", 3, 6], ["seal-pale", 2, 4]], [["caribou", 14, 30]], [["seal", 2, 4], ["seal-pale", 2, 5]], [["hare", 2, 5]], WOLVES, [["bear-white", 1, 1], ["bear-white-cub", 1, 2]]],
     deer: [DEER, DEER, [["stag", 2, 3]], [["boar", 1, 2], ["piglet", 3, 6]], [["fox", 1, 1]], [["hare", 2, 5]]],
     boreal: [DEER, BEAR, WOLVES, [["stag", 2, 3]], [["fox", 1, 1]], [["hare", 2, 5]]],
     meadow: [DEER, [["hare", 3, 6]], [["fox", 1, 2]], ...HORSES],
@@ -307,7 +307,7 @@ export class Herds {
       const R = (i: number) => hash2(seed, i + 40 * k, 733),
         size = large(kind),
         n = least + Math.floor((most - least + 0.99) * R(1)),
-        apart = ({ bison: 3.3, camel: 4.2, ibex: 2.5, gazelle: 2.5, hare: 1.8, piglet: 0.75, fox: 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, wolf: 2.4, sheep: 1.25, "sheep-brown": 1.25, goat: 1.6, "goat-tawny": 1.6, cow: 2.8, "cow-pied": 2.8, hen: 0.55, "hen-pale": 0.55, cock: 0.55 }[kind] ?? 3) * size,
+        apart = ({ bison: 3.3, camel: 4.2, ibex: 2.5, gazelle: 2.5, hare: 1.8, piglet: 0.75, fox: 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, "bear-white": 3.4, "bear-white-cub": 1.4, wolf: 2.4, sheep: 1.25, "sheep-brown": 1.25, goat: 1.6, "goat-tawny": 1.6, cow: 2.8, "cow-pied": 2.8, hen: 0.55, "hen-pale": 0.55, cock: 0.55 }[kind] ?? 3) * size,
         a = R(2) * 6.283,
         // (the second kind stands beside the first, some among them)
         off = k ? apart * 3.2 : 0,

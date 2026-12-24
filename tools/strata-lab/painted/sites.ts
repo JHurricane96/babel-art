@@ -185,11 +185,12 @@ const OWN_HOME: Record<string, string[]> = {
 interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number }
 const GREAT: Record<string, Record<string, Great>> = {
   "Sand dunes": {
-    sandship: { r: 14, up: 4.5, off: 26, sink: 0.5 }, bones: { r: 13, up: 4.5, off: 24, sink: 0.4, askew: true }, drownedcity: { r: 9, up: 3.5, off: 20, n: [1, 2], sink: 0.5 }, desertcamp: { r: 8, up: 1.3, off: 16, faces: true }, windrock: { r: 4, up: 1.8, off: 14, n: [2, 3], sink: 0.3 },
+    // (the owner, 2026-12-24: "ship in desert is weird", and of the ice arch, spires and fall: "I don't know what they are": none of those)
+    bones: { r: 13, up: 4.5, off: 24, sink: 0.4, askew: true }, drownedcity: { r: 9, up: 3.5, off: 20, n: [1, 2], sink: 0.5 }, desertcamp: { r: 8, up: 1.3, off: 16, faces: true }, windrock: { r: 4, up: 1.8, off: 14, n: [2, 3], sink: 0.3 },
   },
   "Oasis": { desertcamp: { r: 8, up: 1.3, off: 15, faces: true } },
   "Blue ice": {
-    iceship: { r: 15, up: 3, off: 28 }, icearch: { r: 10, up: 2.5, off: 20, sink: 0.3, askew: true }, dogsled: { r: 6, up: 0.9, off: 11 }, icespires: { r: 6, up: 2.2, off: 16, n: [2, 3], sink: 0.2 }, icefall: { r: 8, up: 2.2, off: 22, faces: true, sink: 0.3 },
+    iceship: { r: 15, up: 3, off: 28 }, dogsled: { r: 6, up: 0.9, off: 11 },
   },
 };
 /** Whether a kind of site ("hamlet:ger") is at home in a country. */

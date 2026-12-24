@@ -25,7 +25,9 @@ const m = (o: Partial<Mote>): Mote => ({ many: 1, size: 0.03, long: 1, fall: 0, 
   NONE = m({ many: 0 }),
   SNOW = m({ many: 0.8, size: 0.038, fall: 1.1, blown: 0.9, wander: 0.6, c: [0.95, 0.97, 1], solid: 0.95 }),
   FLURRY = { ...SNOW, many: 0.28 },
-  DUST = m({ many: 0.6, size: 0.05, long: 9, fall: 0.05, blown: 2.6, wander: 0.5, c: [0.85, 0.55, 0.3], solid: 0.2, high: 3.4 }),
+  // (in a storm only, and fine as threads. On a clear day dabs of half a metre crossed the sand by us, and were "weird spots flying across the sand" (the owner, 2026-12-24): there the sand streams over
+  // the ground itself, in ground.ts)
+  DUST = m({ many: 1, size: 0.016, long: 30, fall: 0.05, blown: 2.6, wander: 0.4, c: [0.85, 0.55, 0.3], solid: 0.22, high: 3.4 }),
   DOWN = m({ many: 0.16, size: 0.034, fall: 0.05, blown: 0.55, wander: 1.1, c: [1, 0.97, 0.86], solid: 0.85, high: 7 }),
   POLLEN = m({ many: 0.3, size: 0.018, fall: 0, blown: 0.25, wander: 0.9, c: [1, 0.86, 0.45], glow: 0.35, solid: 0.7, high: 9 }),
   FLIES = m({ many: 0.22, size: 0.034, fall: 0, blown: 0.05, wander: 1.7, c: [0.95, 1, 0.35], glow: 5, solid: 1, high: 3.6 }),
@@ -36,11 +38,11 @@ function airOf(biome: number, hour: number, storm: number): Mote {
   if (!b) return NONE;
   const z = b.zone,
     evening = hour > 17.6 || hour < 6.6;
-  if (storm > 0.55) return z === ZONE.ICE || z === ZONE.TUNDRA || z === ZONE.ALPINE ? SNOW : z === ZONE.DESERT ? { ...DUST, many: 1, solid: 0.3 } : RAIN;
+  if (storm > 0.55) return z === ZONE.ICE || z === ZONE.TUNDRA || z === ZONE.ALPINE ? SNOW : z === ZONE.DESERT ? DUST : RAIN;
   if (z === ZONE.ICE) return b.name === "Bare peaks through the ice" ? FLURRY : SNOW;
   if (b.name === "Snowfield" || b.name === "Frozen shore") return FLURRY;
   if (z === ZONE.TUNDRA) return { ...FLURRY, many: 0.14 };
-  if (z === ZONE.DESERT) return b.name === "Oasis" ? POLLEN : DUST;
+  if (z === ZONE.DESERT) return b.name === "Oasis" ? POLLEN : NONE;
   if (evening && (z === ZONE.RAINFOREST || z === ZONE.MONSOON || z === ZONE.OCEANIC || z === ZONE.CONTINENTAL || z === ZONE.SAVANNA)) return FLIES;
   if (z === ZONE.STEPPE || ["Prairie", "River meadow", "Alpine meadow", "Riverside poplars", "River bottomland", "Fen and reedbed", "Limestone grassland"].includes(b.name)) return DOWN;
   if (z === ZONE.RAINFOREST || z === ZONE.MONSOON || z === ZONE.OCEANIC || z === ZONE.CONTINENTAL || z === ZONE.MEDITERRANEAN) return POLLEN;
