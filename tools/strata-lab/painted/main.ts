@@ -32,7 +32,8 @@ import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
-import { type Led, type Plot, type Road, type Spur, alongOf, lanes, lead, markOf, metreOf, stretch } from "./road";
+import { type Led, type Plot, type Road, type Spur, alongOf, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import type { Day } from "./pack";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -871,8 +872,6 @@ let coarse: { pts: [number, number][]; at: number[] } = { pts: [], at: [] },
   roads: Promise<Road>,
   road1: Road | undefined,
   plotted: Promise<Plot[]>,
-  /** So far (m of the day's walk) the road has been found. */
-  roadTo = 0,
   /** The way from the place we went to on to the road and along it, and the road before it. */
   way: [number, number][] = [],
   wayAt: number[] = [0],
@@ -903,13 +902,11 @@ const wayEnd = () => wayAt[wayAt.length - 1] - past,
       [a0, d0] = knots[i - 1] ?? knots[0];
     return d0 + (d1 - d0) * (a1 > a0 ? Math.min(1, Math.max(0, (along - a0) / (a1 - a0))) : 0);
   };
-/** Have the road found as far as `to` metres of the day (some way beyond its last place, and further when somebody walks on), and what is built along it planned. */
-function survey(to: number) {
-  // (in whole pieces, so that a longer one begins as the shorter did)
-  roadTo = Math.min(dayEnd(), Math.ceil(to / 2500) * 2500);
+/** Have the road found as far as `to` metres of the day (to begin with some way beyond its last place, and further when somebody walks on), and what is built along it planned; or take what came with the day. */
+function survey(to?: number, came?: { road?: Road; plots?: Plot[] }) {
   const all = places.map(({ x, z, at }) => ({ x, z, at }));
-  roads = ask({ type: "road", coarse: coarse.pts, coarseAt: coarse.at, total: roadTo, places: all }).then((d) => (road1 = d.road));
-  plotted = roads.then((road) => ask({ type: "plots", road, places: all, seed: SEED })).then((d) => (works.plots = d.plots as Plot[]));
+  roads = (came?.road ? Promise.resolve(came) : ask({ type: "road", coarse: coarse.pts, coarseAt: coarse.at, total: to && whole(to, dayEnd()), places: all })).then((d) => (road1 = d.road!));
+  plotted = roads.then((road) => (came?.road && came.plots ? { plots: came.plots } : ask({ type: "plots", road, places: all, seed: SEED }))).then((d) => (works.plots = d.plots as Plot[]));
   works.stretch = (m) => stretch(road1!, m);
 }
 /** The way from a place to the road and along it. */
@@ -923,7 +920,7 @@ async function trace(p: Spot): Promise<Led> {
 async function find() {
   const my = trip;
   finding = true;
-  survey(roadTo + 20000);
+  survey(road1!.to + 20000);
   const all = await trace(led!);
   await plotted;
   finding = false;
@@ -1488,7 +1485,7 @@ function advance(dt: number) {
     while (completing && patient && performance.now() - t < Math.min(250, Math.max(3, 0.14 * pulse)) && (chores.length || arrived.length)) (chores.shift() ?? arrived.shift())!();
     if (sweeping >= 0 || !c) sweep();
   }
-  if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && roadTo < dayEnd() - 1) void find().catch(fail);
+  if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && road1!.to < dayEnd() - 1) void find().catch(fail);
   // (nothing to do for a second, and we stand and look: the next place, then)
   // (and let go of if we set out before it is whole)
   if (walkOn && fore && !fore.done && queue.length) (fore = fore.whole ? fore : undefined), purge();
@@ -1593,7 +1590,7 @@ async function start() {
   say("Opening today's world…");
   type Kept = LandData & { spots?: Spot[] };
   const file = await shipped(),
-    day = file && ((await ask({ type: "day", bytes: file }).catch((e) => void console.warn("the world beside the page is of no use:", e))) as { land: LandData; spots: Spot[] } | undefined),
+    day = file && ((await ask({ type: "day", bytes: file }).catch((e) => void console.warn("the world beside the page is of no use:", e))) as Day | undefined),
     saved = day ? undefined : await load<Kept>("land", META, (v) => (v as LandData)?.n === N && (v as LandData).h?.length === N * N);
   cameBy = day ? "a file" : saved ? "the browser" : "making it";
   if (!day && !saved) say("Making today's world…");
@@ -1617,7 +1614,8 @@ async function start() {
   const want = Q.get("place"),
     best = places.reduce((a, p, i) => (p.score > places[a].score ? i : a), 0);
   coarse = { pts: found.coarse, at: found.coarseAt };
-  survey(dayTo() + 6000);
+  // (made for a day with nothing in it that waits for the owner's yes, and for the whole of it)
+  survey(undefined, Q.has("new") || Q.has("from") ? undefined : day);
   dayBar.set(stretches((s) => regionOf(biomeAt(...pointAt(coarse.pts, coarse.at, s))), dayTo()), dayTo());
   void listed?.().catch(fail);
   if (!Q.has("late")) foreseen = foresee().then(() => void mark("asked"), (e) => void console.warn("programs not asked for beforehand:", e));

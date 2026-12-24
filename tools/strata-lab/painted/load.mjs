@@ -6,6 +6,7 @@
 // goes on to another place before the last is there: while its land is made, its shapes grown, its first colours mixed, and three times in a row; on a first opening and later. Is the last one
 // asked for the one that is shown, whole, and is nothing thrown?
 //   node load.mjs [--seed=YYYYMMDD] [--place=N] [--only=world] [--world=PATH: keep the world there, and take it from there]
+import { isDeepStrictEqual } from "node:util";
 import { build } from "esbuild";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -37,18 +38,18 @@ if (kept && !existsSync(kept)) writeFileSync(kept, serialize(said));
 ask({ type: "land", data: said }, "land to a worker");
 const L = said, found = ask({ type: "places", land: L, km: 40 });
 // (packed as worlds.mjs packs it: is it the same day that comes out?)
-const file = deflateRawSync(ask({ type: "pack", day: { land: L, spots: found.spots } }).bytes, { level: 9 }),
+const { road } = ask({ type: "road", coarse: found.coarse, coarseAt: found.coarseAt, places: found.spots }, "the day's road"),
+  { plots } = ask({ type: "plots", road, places: found.spots, seed: Number(seed) }, "what is built along it"),
+  file = deflateRawSync(ask({ type: "pack", day: { land: L, spots: found.spots, road, plots } }).bytes, { level: 9 }),
   day = ask({ type: "day", bytes: new Uint8Array(inflateRawSync(file)) }, "a packed day opened"),
   plain = ({ derived, ...o }) => serialize(o),
-  same = plain(day.land).equals(plain(L)) && serialize(day.spots).equals(serialize(found.spots)) && serialize(ask({ type: "places", land: day.land, km: 40, spots: day.spots }, "its way").coarse).equals(serialize(found.coarse));
+  same = plain(day.land).equals(plain(L)) && isDeepStrictEqual(day.road, road) && isDeepStrictEqual(day.plots, plots) && serialize(day.spots).equals(serialize(found.spots)) && serialize(ask({ type: "places", land: day.land, km: 40, spots: day.spots }, "its way").coarse).equals(serialize(found.coarse));
 console.log(`${same ? "ok  " : "BAD "} packed: ${(file.length / 1024).toFixed(0)} KB, and ${same ? "the same" : "not the same"} when it is opened`);
 const
   p = found.spots[Number(opt("place", found.spots.reduce((a, q, i) => (q.score > found.spots[a].score ? i : a), 0)))];
 console.log(`${seed}: ${found.spots.length} places, stood at ${(p.at / 1000).toFixed(1)} km; the world's data ${Object.entries(L).filter(([, v]) => ArrayBuffer.isView(v)).map(([k, v]) => `${k} ${(v.byteLength / 1e6).toFixed(1)}`).join(", ")} MB`);
 if (only !== "world") {
-  const road = ask({ type: "road", coarse: found.coarse, coarseAt: found.coarseAt, total: found.spots.at(-1).at + 8000, places: found.spots }, "the day's road").road,
-    way = road.way,
-    plots = ask({ type: "plots", road, places: found.spots, seed: Number(seed) }, "what is built along it").plots,
+  const way = road.way,
     GRIDS = [{ cell: 2, n: 2048 }, { cell: 16, n: 2048 }, { cell: 96, n: 1024 }],
     S = L.n * L.cell, trees = [], lows = [];
   for (const gi of [2, 1, 0]) {

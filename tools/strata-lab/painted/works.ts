@@ -113,7 +113,7 @@ export class Works {
     if (!this.on) return;
     const near = this.near(mark, x, z);
     if (!perhaps) for (const s of [...this.asked.keys()]) if (!near.some((q) => q.s === s)) this.asked.delete(s);
-    for (const q of near) if (!this.asked.has(q.s)) this.asked.set(q.s, this.make(this.stretch!(q.s), q.seed, undefined, q.nth));
+    for (const q of near) if (!this.asked.has(q.s)) this.asked.set(q.s, this.make(this.stretch!(q.s), q.seed, q.as, q.nth));
   }
   /** What throws shadows beyond the sharp ones (Light.casters); and whether there is more of it than when this was last looked at. */
   casters?: THREE.Scene;
@@ -243,7 +243,7 @@ export class Works {
       for (const q of this.due(here, w.x, w.z).sort((a, b) => Math.abs(a.s - here) - Math.abs(b.s - here)).slice(0, seen ? 1 : undefined)) {
         const my = this.trip;
         this.coming.add(q.s);
-        void this.add(this.stretch!(q.s), w.of(q.s), q.seed, w.now, true, origin, undefined, q).then((got) => {
+        void this.add(this.stretch!(q.s), w.of(q.s), q.seed, w.now, true, origin, q.as, q).then((got) => {
           if (my !== this.trip) return;
           this.coming.delete(q.s);
           // (it was planned to stand there; were it not to be had after all, it is not asked for again)

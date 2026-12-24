@@ -9,7 +9,7 @@ import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
-import { plots, road, spur } from "./road";
+import { firstTo, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf, withTables } from "./regions";
 import { countries, show } from "./show";
@@ -88,7 +88,7 @@ function work(job: any) {
     post(countries({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wants));
   } else if (job.type === "road") {
     // the day's way in full detail, and from its places to it; and what is built along it
-    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.places) });
+    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total ?? firstTo(job.places, job.coarseAt[job.coarseAt.length - 1]), job.places) });
   } else if (job.type === "plots") {
     post({ plots: plots(job.road, job.places, job.seed) });
   } else if (job.type === "spur") {
