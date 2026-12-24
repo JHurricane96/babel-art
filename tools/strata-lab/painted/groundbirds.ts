@@ -15,6 +15,8 @@ export const SITTERS: Record<string, Sitter> = {
   /** Dry country. */
   sandgrouse: { size: 0.8, beat: 19, glide: 0.1, chord: 1.2, span: 0.92, speed: 11, back: "#b08a58", belly: "#e8cfa2", dark: "#4a3828" },
 };
+/** How far a bird is drawn out as it leaves: 1 was "closer but a bit too dramatic" (the owner, 2026-12-24). About 0.5 is two lengths of the bird at the most; 0 is none. */
+const DRAWN = 0.5;
 const MOST = 18, TA = 0.3, TB = 0.9;
 type P2 = { x: number; z: number };
 /** How far to the side they are, `u` of the way along: out quickly at first, straight across the view of whoever put them up (flying away, nobody would see how long they are drawn out). */
@@ -83,7 +85,7 @@ export class GroundBirds {
     this.g.setAttribute("seatA", this.a), this.g.setAttribute("seatB", this.b);
     this.g.instanceCount = 0;
     this.mesh = flowing(this.g, {
-      lit: sun, leafy: "0.55", smear: 0.68, uniforms: this.u,
+      lit: sun, leafy: "0.55", smear: 0.55, uniforms: this.u,
       decl: `attribute vec4 who, seatA, seatB; attribute vec2 wing; attribute float part; uniform vec4 way[8], fly, bird, form; uniform float lean; uniform vec3 baseA, baseB, eyeAt, backC, bellyC, darkC;
         const float PI2 = 6.28318; float pt; vec2 wg;
         float h1(float x) { return fract(sin(x * 57.31 + who.x * 311.7 + who.w * 74.7) * 43758.5453); }
@@ -137,7 +139,7 @@ export class GroundBirds {
           if (pt > 1.5 && pt < 2.5 || pt > 4.5) { if (pt > 4.5 && form.w < 0.5) l = vec3(0.28, 0.1, 0.0); float level = still * (0.05 * tall - 0.2 * e.x - 0.82 * e.y) - 0.25 * rear, hp = (level - lift) * mix(0.75, 1.0, still) * wg.x, reach = still * (0.05 * tall + 0.03 * e.x + 0.07 * e.y) * wg.x; vec2 h = l.xy - vec2(0.17, 0.03); h = mat2(cos(hp), sin(hp), -sin(hp), cos(hp)) * h; vec2 to = normalize(vec2(1.0, 0.5 + 1.3 * tall - 1.7 * e.x - 1.6 * e.y)); float hy = still * e.z * wg.x; l = vec3(0.17 + h.x * mix(1.0, cos(hy), 0.6) + to.x * reach, 0.03 + h.y + to.y * reach, l.z + (h.x - 0.1) * sin(hy) * wg.x); }
           if (pt > 3.5 && pt < 4.5) l.z *= 1.0 + 1.6 * hard;
           // it is drawn out along its leap, and thinner for it
-          float leap = up0 * smoothstep(0.0, 0.07, t) * exp(-2.4 * max(t, 0.0)) * min(1.0, deform); l.x *= 1.0 + 0.5 * leap; if (pt < 0.5) l.yz *= 1.0 - 0.24 * leap;
+          float leap = up0 * smoothstep(0.0, 0.07, t) * exp(-2.4 * max(t, 0.0)) * min(1.0, deform); l.x *= 1.0 + ${(0.5 * DRAWN).toFixed(3)} * leap; if (pt < 0.5) l.yz *= 1.0 - 0.24 * leap;
           float live = (up0 < 0.5 ? smoothstep(0.0, 5.0, t) : 1.0) * (lands > 0.5 ? 1.0 : smoothstep(fly.z, fly.z - 30.0, along2(t))), k = max(bird.x, 0.0105 * distance(c, eyeAt)) * (0.9 + 0.2 * who.w) * live;
           // it stands on its legs, which give: it leans from the hips, not from its middle, sits back as it leans, and sinks before it springs
           float on = still + (1.0 - still) * max(up0 * smoothstep(0.35, 0.0, t), smoothstep(0.35, 0.0, rem) * lands), sink = 0.035 * max(e.x, 0.0) + 0.012 * e.y + 0.095 * crouch + 0.02 * runs * abs(sin(e.w * 3.14159)) - 0.02 * tall; vec2 hip = vec2(-0.07, -0.05), hr = vec2(hip.x * cos(lift) - hip.y * sin(lift), hip.x * sin(lift) + hip.y * cos(lift));
@@ -149,7 +151,7 @@ export class GroundBirds {
         /** 1 as it leaves, 0 when it is well on its way. */
         float fresh(float t) { return bird.w > 0.5 ? 0.0 : exp(-0.85 * t) * smoothstep(2.4, 0.6, t); }
         /** How long a stroke is behind it, s: long as it leaps, short in flight, none on the ground. */
-        float strokes(float T) { float t = T - left(), rem = form.z > 0.5 ? lasts() - t : 9.0; return deform <= 0.0 || t <= 0.0 && bird.w < 0.5 ? 0.0 : deform * sqrt(clamp(pace, 0.0, 1.0)) * (0.085 + (bird.w > 0.5 ? 0.0 : 0.46 * smoothstep(0.0, 0.25, t) * fresh(t))) * (0.8 + 0.5 * smoothstep(7.0, 18.0, distance(birdAt(T), eyeAt))) * smoothstep(0.15, 0.9, rem) * (bird.w > 0.5 ? smoothstep(0.0, 1.0, t) : 1.0); }
+        float strokes(float T) { float t = T - left(), rem = form.z > 0.5 ? lasts() - t : 9.0; return deform <= 0.0 || t <= 0.0 && bird.w < 0.5 ? 0.0 : deform * sqrt(clamp(pace, 0.0, 1.0)) * (0.085 + (bird.w > 0.5 ? 0.0 : ${(0.46 * DRAWN).toFixed(3)} * smoothstep(0.0, 0.25, t) * fresh(t))) * (0.8 + 0.5 * smoothstep(7.0, 18.0, distance(birdAt(T), eyeAt))) * smoothstep(0.15, 0.9, rem) * (bird.w > 0.5 ? smoothstep(0.0, 1.0, t) : 1.0); }
         vec3 middle(float T, float k) { float t = T - left(); return birdAt(T) + vec3(0.0, bird.w > 0.5 ? 0.0 : 0.27 * k * smoothstep(0.35, 0.0, t), 0.0); }
         /** The bird drawn out into strokes: its body along the way it has just come, each wing along the arc its end has just swung through. They begin inside it, as broad as it is there, and end in the marks of the bristles. */
         void stroke(float T, out vec3 p, out vec3 n, out vec3 a, out float wet) { float L = strokes(T), u = wing.x, x = position.z, own = h1(part + wing.y * 3.0 + 0.7); vec3 c = birdAt(T); float k = max(bird.x, 0.0105 * distance(c, eyeAt)) * (0.9 + 0.2 * who.w);
