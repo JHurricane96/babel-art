@@ -203,7 +203,7 @@ export function walled(Y: Yard, W: Way, holes: Hole[], y0: number, top: (s: numb
 }
 
 /** Firewood, split and stacked: along `d` from `a`, its ends to `n`. */
-function woodpile(Y: Yard, a: V3, d: V3, n: V3, L: number, H: number, c: V3) {
+export function woodpile(Y: Yard, a: V3, d: V3, n: V3, L: number, H: number, c: V3) {
   const pale = mix(c, hex("#b09a78"), 0.6),
     r = [0.3, 0.17, 0.085][Y.detail],
     rows = Math.max(1, Math.round(H / (1.75 * r)));
@@ -218,7 +218,14 @@ function woodpile(Y: Yard, a: V3, d: V3, n: V3, L: number, H: number, c: V3) {
   // its bark, on top and at its ends
   const back = mul(n, -0.42);
   quad(Y.m, [along(a, UP, H), along(along(a, d, L), UP, H), add(along(along(a, d, L), UP, H), back), add(along(a, UP, H), back)], UP, tone(c, 0.9));
-  for (const [x, s] of [[a, -1], [along(a, d, L), 1]] as [V3, number][]) quad(Y.m, [x, along(x, UP, H), add(along(x, UP, H), back), add(x, back)], mul(d, s), mix(c, pale, 0.35));
+  for (const [x, s] of [[a, -1], [along(a, d, L), 1]] as [V3, number][])
+    for (let j = 0, k = Y.detail ? rows : 1; j < k; j++) {
+      const [y0, y1] = [(j / k) * H, ((j + 1) / k) * H],
+        o = Y.detail && j % 2 ? -0.05 : 0,
+        q = (y: number, z: number): V3 => along(add(along(x, UP, y), mul(back, z)), d, s * o),
+        e = tone(mix(c, pale, 0.3 * h1(j * 5.7 + s)), 0.85 + 0.3 * h1(j * 3.3 + s));
+      quad(Y.m, [q(y0, 0), q(y1, 0), q(y1, 1), q(y0, 1)], norm(add(mul(d, s), [0, 0.25, 0])), Y.detail ? [tone(e, 0.7), tone(e, 1.1), tone(e, 1.1), tone(e, 0.7)] : e);
+    }
 }
 
 // ------------------------------------------------------------ the felt tent

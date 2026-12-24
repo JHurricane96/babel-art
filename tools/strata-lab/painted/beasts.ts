@@ -4,9 +4,10 @@
 import * as THREE from "three";
 import { CLIPS } from "../concept/models/painted-beasts";
 import { APART, PULLED, flowing } from "../concept/stage/flow";
-import { lit } from "./air";
+import { type Figure, lit } from "./air";
 import type { Moment } from "./herd";
 import { mirrored } from "./mirror";
+import { GRAIN, thinning } from "./plants";
 import { BASE, NAMES, type Poses, W } from "./poses";
 
 /** A kind made ready for the card. */
@@ -23,7 +24,7 @@ export class Cast {
     this.form = new THREE.Vector4(...of.form);
   }
 }
-const PER = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4, fade: 1 },
+const PER = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4, fade: 1, pool: 2 },
   /** The most in one band. */
   MOST = 40;
 /** Where one is and what it does: as its herd says, with its size, its tint, a number of its own, and how far it is dissolved. */
@@ -33,12 +34,33 @@ export interface Seen {
   who: number;
   fade: number;
 }
-export class Band {
+/** Who comes, or goes, does so by dissolving, as trees do. (They were only painted wetter for three seconds, and stood there, or were gone, from one frame to the next.) */
+function dissolving<M extends THREE.Material>(m: M): M {
+  lit(m);
+  const was = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    if (!sh.fragmentShader.includes("void main() {")) throw new Error("three's Lambert shader begins another way now");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", GRAIN);
+  };
+  return m;
+}
+export class Band implements Figure {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;
-  /** The same, upside down in the film of water they stand in; `film` says where there is one. */
+  /** The same, upside down in the film of water they stand in or behind; `filmy` says whether there is any round about. */
   mirror: THREE.Mesh;
-  film?: (x: number, z: number) => boolean;
+  filmy?: () => boolean;
+  /** The level of the film of water that somebody there is seen in from where we are (undefined: none). */
+  pool?: (x: number, z: number) => number | undefined;
+  /** For each, at which it is turned over now, and how much of that there is (0 to 1): it goes over to another softly. */
+  private pools: { level: number; share: number }[] = [];
+  private then = 0;
+  /** The same for the picture of the shadows beyond the sharp ones (air.ts, `figure`); and the ball they are all in, from the origin. */
+  shade: THREE.Mesh;
+  ball = new THREE.Sphere();
+  /** How far any of its kind reaches from where it stands (m, before its size; with some room for how it moves). */
+  private large = 0;
   cast?: Cast;
   private u = { poseP: { value: null as THREE.Texture | null }, poseN: { value: null as THREE.Texture | null }, points: { value: 1 }, form: { value: new THREE.Vector4(1, -1, 1, 1) } };
   constructor() {
@@ -48,11 +70,11 @@ export class Band {
     g.setIndex([0, 1, 2]);
     g.instanceCount = 0;
     this.mesh = flowing(g, {
-      lit,
+      lit: dissolving,
       smear: 0.75,
       pulls: true,
       uniforms: this.u,
-      decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; uniform highp sampler2D poseP, poseN; uniform int points; uniform vec4 form;
+      decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; varying vec2 vFade; uniform highp sampler2D poseP, poseN; uniform int points; uniform vec4 form;
         vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
         vec3 key(highp sampler2D s, int k){ int i = k * points + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }
         // a clip's poses: where they start, how many, and whether they go round
@@ -67,11 +89,17 @@ export class Band {
           v += wild * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
           v.x -= smear * s * s * 0.16 * wild * (0.3 + 1.2 * fract(flow.y * 37.0)); }
         ${PULLED({ front: "form.x", back: "form.y", mid: "form.z", head: "form.w", far: "1.00", wet: [3, 9], slow: [2, 8] })}`,
-      pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK = max(wetK, 1.5 * fade);`,
+      pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); /* (no wetter for it: wet paint tears open, and while a herd came its bodies were hollow, with only their outlines there: the owner, 2026-12-24) */ vFade = vec2(1.0 - fade, 0.0);`,
       tint: "vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0));",
     });
+    if (this.mesh.customDepthMaterial) thinning(this.mesh.customDepthMaterial);
     this.mesh.visible = false;
     this.mirror = mirrored(this.mesh);
+    const facing = this.mesh.userData.facing as THREE.ShaderMaterial,
+      [decl, rest] = facing.vertexShader.split("varying vec3 vn; void main()");
+    if (!rest) throw new Error("flowing's shaders are put together another way now");
+    this.shade = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: facing.uniforms, vertexShader: `${decl} varying float z; void main(){ vec3 p, n, a; pose(false, p, n, a); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); z = gl_Position.z * 0.5 + 0.5; }`, fragmentShader: `varying float z; ${GRAIN} gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }` }));
+    this.shade.frustumCulled = false;
   }
   take(c: Cast) {
     this.cast = c;
@@ -82,6 +110,8 @@ export class Band {
     this.g.setIndex(new THREE.BufferAttribute(o.idx, 1));
     (this.u.poseP.value = c.tex[0]), (this.u.poseN.value = c.tex[1]);
     this.u.points.value = o.n;
+    this.large = 0;
+    for (let i = 0; i < o.pos.length; i += 3) this.large = Math.max(this.large, 1.25 * Math.hypot(o.pos[i], o.pos[i + 1], o.pos[i + 2]));
     this.u.form.value.copy(c.form);
   }
   private M = new THREE.Matrix4();
@@ -108,9 +138,15 @@ export class Band {
   tell(all: Seen[], now: number, origin: { x: number; z: number }, height: (x: number, z: number) => number) {
     const A = (k: string) => (this.g.getAttribute(k) as THREE.InstancedBufferAttribute).array as Float32Array,
       n = Math.min(MOST, all.length),
-      arr = { s0: A("s0"), s1: A("s1"), s2: A("s2"), q0: A("q0"), q2: A("q2"), second: A("second"), hue: A("hue"), mine: A("mine"), fade: A("fade") };
+      arr = { s0: A("s0"), s1: A("s1"), s2: A("s2"), q0: A("q0"), q2: A("q2"), second: A("second"), hue: A("hue"), mine: A("mine"), fade: A("fade"), pool: A("pool") };
+    const lo = [1e9, 1e9, 1e9],
+      hi = [-1e9, -1e9, -1e9];
     let k = 0,
-      wet = false;
+      wide = 0;
+    const wet = !!this.filmy?.(),
+      by = Math.min(0.1, Math.max(0, now - this.then));
+    this.then = now;
+    if (this.pools.length !== n) this.pools = [];
     for (let i = 0; i < n; i++) {
       const o = all[i];
       if (o.fade >= 1) continue;
@@ -129,7 +165,6 @@ export class Band {
             q = part(s, other)?.[1] ?? 0;
           return m + q > 0 ? q / (m + q) : 0;
         };
-      if (!wet && this.film) for (const [dx, dz] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) wet ||= this.film(a.x + dx, a.z + dz);
       this.stand(a, o.size, height, this.qa);
       this.stand(e, o.size, height, this.qe);
       const same = this.qa.reduce((s, v, j) => s + v * this.qe[j], 0) < 0 ? -1 : 1;
@@ -140,11 +175,19 @@ export class Band {
       arr.hue.set([h, h * (0.97 + 0.05 * ((o.who * 3.7) % 1)), h * (0.95 + 0.07 * ((o.who * 5.3) % 1))], k * 3);
       arr.mine.set([o.who, o.size, a.clip, other ?? 0], k * 4);
       arr.fade[k] = o.fade;
+      const at = wet ? this.pool?.(a.x, a.z) : undefined,
+        w = (this.pools[i] ??= { level: at ?? 0, share: at === undefined ? 0 : 1 });
+      if (at !== undefined && w.share <= 0) w.level = at;
+      w.share = Math.min(1, Math.max(0, w.share + (at !== undefined && Math.abs(at - w.level) < 0.02 ? by : -by)));
+      (arr.pool[k * 2] = w.level), (arr.pool[k * 2 + 1] = w.share);
+      wide = Math.max(wide, o.size);
+      for (let j = 0; j < 3; j++) (lo[j] = Math.min(lo[j], arr.s0[k * 4 + j])), (hi[j] = Math.max(hi[j], arr.s0[k * 4 + j]));
       k++;
     }
     this.g.instanceCount = k;
+    if (k) this.ball.center.set((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), (this.ball.radius = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + this.large * wide);
     this.mesh.visible = k > 0;
-    this.mirror.visible = k > 0 && wet;
+    this.mirror.visible = k > 0 && !!this.filmy?.();
     if (k)
       for (const [name, c] of Object.entries(PER)) {
         const x = this.g.getAttribute(name) as THREE.InstancedBufferAttribute;

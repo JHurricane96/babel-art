@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { EYE, flowing } from "../concept/stage/flow";
 import { AIR } from "../concept/stage/wind";
 import { hash2 } from "../vista/common";
-import { GRAIN, thinning } from "./plants";
+import { GRAIN, SHADE1, thinning } from "./plants";
 import type { Built, Site } from "./sites";
 import { SKY, lit } from "./air";
 
@@ -19,7 +19,7 @@ const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; unif
   STILL = { spinAt: { value: new THREE.Vector4(0, 0, 0, 0) }, spinAxis: { value: new THREE.Vector3(1, 0, 0) } };
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
-  lit(m);
+  lit(m, [0.9, 2]);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
@@ -42,8 +42,16 @@ function drawn(b: Built, u: Record<string, THREE.IUniform>, turns = false) {
   mesh.userData.casts = true;
   return mesh;
 }
-/** From how far off the finer version is drawn (m). */
-const FINE = 330;
+/** From how far off the finer version of a house is drawn (m); and of what is larger, as much further. (A floating rock, 70 m high and 300 points in the picture at that distance, went from crags to a smooth cone within 20 m
+ * of walking: 12,000 points by up to 136 of 255. A hamlet changes 230 there, by 22.) */
+const FINE = 330,
+  HOUSE = 12;
+/** From how low to how high it goes (m). */
+function upright(pos: ArrayLike<number>): [number, number] {
+  let [low, high] = [1e9, -1e9];
+  for (let i = 1; i < pos.length; i += 3) (low = Math.min(low, pos[i])), (high = Math.max(high, pos[i]));
+  return [low, high];
+}
 interface Work {
   s: number;
   site: Site;
@@ -51,14 +59,22 @@ interface Work {
   far: THREE.Mesh;
   /** Sails and wheels; and how much of them is to be seen. */
   turns: THREE.Mesh[];
+  /** The same once more, for the shadows beyond the sharp ones. */
+  shades: THREE.Mesh[];
   c: THREE.Vector4;
   u: { siteAt: { value: THREE.Vector3 }; hangs: { value: number }; lamp: typeof LAMP; eyeAt: typeof EYE };
   a: THREE.Vector4;
   b: THREE.Vector4;
   since: number;
   soft: boolean;
+  /** As far as this its finer version is drawn (m). */
+  fine: number;
+  /** How far up it goes (m, from the ground at its middle). */
+  tall: number;
 }
 export class Works {
+  /** Toward the sun. (Light's own; main.ts gives it.) */
+  sun = new THREE.Vector3(0, 1, 0);
   group = new THREE.Group();
   smoke = new Smoke();
   all: Work[] = [];
@@ -73,9 +89,30 @@ export class Works {
   /** What is under the way there: whether it is water. */
   wet?: (x: number, z: number) => boolean;
   private busy = false;
+  private making = 0;
+  /** Is there more to come within sight just now? */
+  awaits(w: { along: number; long: number }) {
+    return this.on && (this.busy || this.making > 0 || (w.long > 400 && this.next < w.along + 1700 && this.next + 80 < w.long));
+  }
+  /** What throws shadows beyond the sharp ones (Light.casters); and whether there is more of it than when this was last looked at. */
+  casters?: THREE.Scene;
+  cast = false;
+  /** How far over level ground a thing's shadow goes (m). */
+  private goes = (w: Work) => Math.min(1500, (w.tall * Math.hypot(this.sun.x, this.sun.z)) / Math.max(0.05, this.sun.y));
+  /** All that is built, and throws its shadow, within `r` m, as those shadows need it. */
+  *shades(cam: { x: number; z: number }, r: number, origin: { x: number; z: number }): Generator<THREE.Mesh[]> {
+    if (!this.on) return;
+    for (const w of this.all) {
+      if (Math.hypot(w.site.x - origin.x - cam.x, w.site.z - origin.z - cam.z) > r + w.site.r + this.goes(w)) continue;
+      for (const m of w.shades) m.matrixWorld.makeTranslation(w.u.siteAt.value.x, w.u.siteAt.value.y, w.u.siteAt.value.z);
+      yield w.shades;
+    }
+  }
   private trip = 0;
+  /** Where the origin is, as last told. */
+  private now?: { x: number; z: number };
   /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
-  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, private clearing: (at: [number, number, number][]) => void) {
+  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, /** Whether there is a picture to be seen. */ private seen: () => boolean, private clearing: (at: [number, number, number][]) => void) {
     this.group.add(this.smoke.mesh);
   }
   private dummy?: THREE.Mesh;
@@ -98,29 +135,52 @@ export class Works {
     this.looked = 0;
     this.smoke.from([]);
   }
+  /** For a check: all that is on its way in is there. */
+  settle() {
+    for (const w of this.all) w.soft = false;
+    for (const w of this.all) w.a.x = w.b.x = w.c.x = 1;
+  }
   private drop(w: Work) {
+    for (const m of w.shades) this.casters?.remove(m), m.geometry.dispose();
     for (const m of [w.near, w.far, ...w.turns]) this.group.remove(m), m.geometry.dispose(), (m.material as THREE.Material).dispose(), m.customDepthMaterial!.dispose(), (m.userData.moves as THREE.Material | undefined)?.dispose();
   }
   /** Have one made and stand it there. */
   async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string) {
-    const my = this.trip,
-      site = await this.make(way, seed, kind, this.nth);
+    const my = this.trip;
+    this.making++;
+    const site = await this.make(way, seed, kind, this.nth).finally(() => void this.making--);
     if (site?.kind === "great") this.nth++;
     if (!site || my !== this.trip) return undefined;
+    // (where nothing is shown yet, it is simply there)
+    soft &&= this.seen();
     const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE, ...STILL },
-      a = new THREE.Vector4(soft ? 0 : 1, -30, FINE + 20, 0),
-      b = new THREE.Vector4(soft ? 0 : 1, FINE + 20, 0, 0),
+      [low, high] = upright(site.near.pos),
+      // (a floating rock for good: its plain version has other crags and scraps for trees, and there is nothing behind it but the sky)
+      fine = site.floats ? 1e4 : FINE * Math.max(1, (high - low) / HOUSE),
+      a = new THREE.Vector4(soft ? 0 : 1, -30, fine + 20, 0),
+      b = new THREE.Vector4(soft ? 0 : 1, fine + 20, 0, 0),
       near = drawn(site.near, { ...base, shown: { value: a } }),
       far = drawn(site.far, { ...base, shown: { value: b } }),
       c = new THREE.Vector4(soft ? 0 : 1, -30, 0, 0),
       turns = site.turns.map((t) => drawn(t.built, { ...base, shown: { value: c }, spinAt: { value: new THREE.Vector4(...t.at, t.speed) }, spinAxis: { value: new THREE.Vector3(...t.axis) } }, true));
     for (const m of [near, far, ...turns]) await this.ready(m);
     if (my !== this.trip) return undefined;
-    const w: Work = { s, site, near, far, turns, u: base, a, b, c, since: now, soft };
+    const w: Work = { s, site, near, far, turns, shades: [fine > 2 * FINE ? near : far, ...turns].map((m) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", m.geometry.getAttribute("position"));
+      g.setIndex(m.geometry.index);
+      const e = new THREE.Mesh(g, SHADE1);
+      e.frustumCulled = false;
+      this.casters?.add(e);
+      return e;
+    }), u: base, a, b, c, since: -1, soft, fine, tall: Math.max(0, high) };
+    this.cast = true;
     this.group.add(near, far, ...turns);
     this.all.push(w);
     this.clearing(site.clear);
-    this.from(origin);
+    // (by where the origin is now, not by where it was when this was begun: it may have moved in between, and all that is built would stand by the old one, up to 1200 m off. Whole villages went out of the
+    // picture, and rocks came into it that stand elsewhere: `walk.mjs seams`, 2026-12-24)
+    this.from(this.now ?? origin);
     if (site.mown.length) this.changed?.();
     return w;
   }
@@ -150,6 +210,7 @@ export class Works {
   }
   /** The origin is here now. */
   from(o: { x: number; z: number }) {
+    this.now = o;
     for (const w of this.all) w.u.siteAt.value.set(w.site.x - o.x, w.site.y, o.z - w.site.z);
     this.smoke.from(this.all.flatMap((w) => w.site.smoke.map(([x, y, z]) => new THREE.Vector3(x, y, z).add(w.u.siteAt.value))));
   }
@@ -161,14 +222,14 @@ export class Works {
         my = this.trip,
         seed = 1 + (Math.floor(Math.abs(w.at(s)[0] * 3.1 + w.at(s)[1] * 1.7)) % 60000);
       this.busy = true;
-      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, Math.hypot(w.at(s)[0] - w.x, w.at(s)[1] - w.z) > 140, origin).then((got) => {
+      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, true, origin).then((got) => {
         if (my !== this.trip) return;
         this.busy = false;
         // (no room there: a little further on)
         this.next = s + (got ? 260 + 420 * hash2(seed, 2, 827) : 90);
       });
     }
-    // streams that the way goes over: a bridge, while they are still some way off (or at once where we have been put by one)
+    // streams that the way goes over: a bridge, while they are still some way off (or where we have been put by one)
     if (this.wet && w.long > 60) {
       this.looked = Math.max(this.looked, w.along - 30);
       const to = Math.min(w.long - 50, w.along + 620);
@@ -181,7 +242,7 @@ export class Works {
         this.looked = b;
         // (unless there is one)
         const [mx, mz] = w.at((a + b) / 2);
-        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 3.8)), w.at(b + 2.2)], (a + b) / 2, Math.floor(a) + 7, w.now, Math.abs(a - w.along) > 120, origin, "bridge");
+        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 3.8)), w.at(b + 2.2)], (a + b) / 2, Math.floor(a) + 7, w.now, true, origin, "bridge");
       }
     }
     for (const q of this.all.slice()) {
@@ -193,13 +254,20 @@ export class Works {
         if (q.site.mown.length) this.changed?.();
         continue;
       }
+      // (from when it was there, not from when it was asked for: what had taken a second to make was a quarter there at once)
+      if (q.since < 0) q.since = w.now;
       const k = q.soft ? Math.min(1, (w.now - q.since) / 4) : 1;
       q.a.x = q.b.x = q.c.x = k;
-      for (const m of q.turns) (m.visible = d < 1500), (m.castShadow = d < 190 + q.site.r);
-      q.near.visible = d < FINE + 40;
-      q.far.visible = d > FINE - 20;
-      q.near.castShadow = d < 190 + q.site.r;
-      q.far.castShadow = false;
+      // (its shadow lies where the sun puts it: a rock that floats 60 m up throws its own 100 m away and more. By how far off the thing itself was, that shadow would be missing among the sharp ones, and a broad
+      // dark patch go out as they reach it)
+      const flat = Math.hypot(this.sun.x, this.sun.z) || 1,
+        [sx, sz] = [-this.sun.x / flat, this.sun.z / flat],
+        t = Math.max(0, Math.min(this.goes(q), (w.x - q.site.x) * sx + (w.z - q.site.z) * sz)),
+        casts = Math.hypot(q.site.x + sx * t - w.x, q.site.z + sz * t - w.z) < 190 + q.site.r;
+      for (const m of q.turns) (m.visible = d < 1500), (m.castShadow = casts);
+      q.near.visible = d < q.fine + 40;
+      q.far.visible = d > q.fine - 20;
+      q.near.castShadow = q.far.castShadow = casts;
     }
   }
 }

@@ -14,10 +14,10 @@ import type { Params } from "./types";
 
 const TAU = Math.PI * 2;
 /** A stance, and a tool with a handle: where its two ends are (m), and how far down it from the first the hands are. */
-interface Doing extends Stance {
+export interface Doing extends Stance {
   tool?: { from: V3; to: V3; grips: [number, number] };
 }
-interface Folk {
+export interface Folk {
   seed: number;
   wears: Params;
   /** How tall (m); and the head beside a grown one's. */
@@ -35,8 +35,16 @@ interface Folk {
   more?(m: Mesh, k: Held, d: Doing, clip: ClipName, u: number): void;
 }
 
-const wave = (u: number, a = 0) => Math.sin(TAU * (u + a));
-const mixD = (a: Doing, b: Doing, t: number): Doing => {
+export const wave = (u: number, a = 0) => Math.sin(TAU * (u + a));
+/** What is done in a round, beat by beat: the card keeps twelve poses of the work and goes evenly from one to the next, half a second each. So
+ * an act takes one beat, and between two acts the same number stands several times: stillness. (Nothing alive goes to and fro as a wave does.) */
+export const beats = (u: number, v: number[]): number => {
+  const x = (((u % 1) + 1) % 1) * v.length,
+    i = Math.floor(x + 1e-6) % v.length,
+    f = Math.max(0, x - Math.floor(x + 1e-6));
+  return lerp(v[i], v[(i + 1) % v.length], f);
+};
+export const mixD = (a: Doing, b: Doing, t: number): Doing => {
   const n = (p: number, q: number) => lerp(p, q, t),
     v = (p: V3, q: V3) => mix(p, q, t);
   return {
@@ -52,7 +60,7 @@ const mixD = (a: Doing, b: Doing, t: number): Doing => {
   };
 };
 /** A round of stances, one after another, evenly in time. */
-const round = (keys: Doing[], u: number): Doing => {
+export const round = (keys: Doing[], u: number): Doing => {
   const x = (((u % 1) + 1) % 1) * keys.length,
     i = Math.floor(x);
   return mixD(keys[i], keys[(i + 1) % keys.length], x - i);
@@ -81,7 +89,7 @@ function pace(ph: number, long: number, z: number): { foot: V3; toe: number } {
     py = -0.075;
   return { foot: [x + px - (px * Math.cos(toe) + py * Math.sin(toe)), y + py - (py * Math.cos(toe) - px * Math.sin(toe)), z], toe };
 }
-const walking = (u: number, long: number, wide = 0.1): Pick<Doing, "hip" | "feet" | "toes" | "turn" | "face" | "bend" | "head" | "hands"> => {
+export const walking = (u: number, long: number, wide = 0.1): Pick<Doing, "hip" | "feet" | "toes" | "turn" | "face" | "bend" | "head" | "hands"> => {
   const [a, b] = [pace(u, long, wide), pace(u + 0.5, long, -wide)],
     hand = (ph: number, z: number): V3 => {
       const x = 0.25 * long * Math.cos(TAU * (ph - 0.05));
@@ -123,7 +131,7 @@ const running = (u: number): Doing => {
 
 const WOOD = hex("#6d5a45"),
   IRON = hex("#4a4745");
-const rod = (m: Mesh, k: Held, p: V3[], r: number, c: V3) => tube(m, { p, r: p.map(() => r * k.size), w: p.map(() => 0) }, [3, 4, 6][k.detail], () => c, {});
+export const rod = (m: Mesh, k: Held, p: V3[], r: number, c: V3) => tube(m, { p, r: p.map(() => r * k.size), w: p.map(() => 0) }, [3, 4, 6][k.detail], () => c, {});
 /** A draw hoe: a long handle, and a blade across its end, bent back toward whoever holds it. */
 function hoe(m: Mesh, k: Held, d: Doing) {
   const [a, b] = [k.at(...d.tool!.from), k.at(...d.tool!.to)],
@@ -142,7 +150,7 @@ function hoe(m: Mesh, k: Held, d: Doing) {
   face(m, [v, u, q, p], [-way[0], -way[1], 0], tone(IRON, 0.7));
 }
 /** A pail of staves, hung by its bail from `top`. */
-function pail(m: Mesh, k: Held, top: V3, swing: number) {
+export function pail(m: Mesh, k: Held, top: V3, swing: number) {
   const s = k.size,
     n = [6, 9, 14][k.detail],
     at = (y: number, x = 0, z = 0): V3 => [top[0] + (Math.sin(swing) * -y + Math.cos(swing) * x) * s, top[1] + (Math.cos(swing) * y + Math.sin(swing) * x) * s, top[2] + z * s],
@@ -203,24 +211,25 @@ function basketOf(m: Mesh, k: Held, c: V3, r: number, h: number, what: V3, seed:
 
 // --- who they are ---
 
-/** Hoeing: the blade falls, is drawn back through the soil, and goes up again; twice a round, not quite in one place. */
+/** Hoeing: the blade falls, is drawn back through the soil, and goes up again, a beat each: three times, not quite in one place, and then they
+ * stand up and look about, the blade on the ground. */
 const STAND: Pick<Doing, "feet" | "toes"> = { feet: [[-0.25, 0.095, 0.13], [0.2, 0.08, -0.11]], toes: [0.12, 0] };
 const HANDLE = 1.25;
 const strokes: Doing[] = ([
-  // hip x, y; bend; the butt of the handle x, y; how steep it points down (degrees); its far end's z; turn
-  [-0.05, 0.835, 0.64, 0.22, 0.965, 42, 0.0, 0.2],
-  [-0.06, 0.84, 0.6, 0.23, 1.03, 47, 0.01, 0.25],
-  [-0.075, 0.845, 0.52, 0.23, 1.11, 51, 0.02, 0.32],
-  [-0.06, 0.86, 0.43, 0.22, 1.04, 30, 0.04, 0.33],
-  [-0.045, 0.865, 0.36, 0.2, 1.01, 12, 0.08, 0.32],
-  [-0.045, 0.85, 0.5, 0.22, 1.0, 29, 0.09, 0.24],
-  [-0.045, 0.835, 0.63, 0.21, 0.97, 42.5, 0.12, 0.18],
-  [-0.055, 0.84, 0.58, 0.22, 1.04, 48, 0.12, 0.23],
-  [-0.07, 0.845, 0.51, 0.23, 1.11, 51.5, 0.11, 0.31],
-  [-0.06, 0.86, 0.42, 0.22, 1.05, 31, 0.07, 0.33],
-  [-0.045, 0.865, 0.35, 0.2, 1.02, 10, 0.02, 0.31],
-  [-0.045, 0.85, 0.5, 0.22, 1.0, 28, -0.01, 0.24],
-] as const).map(([hx, hy, bend, fx, fy, steep, tz, turn]) => ({ ...STAND, hip: [hx, hy, 0], bend, head: 0.35 + 0.62 * bend, turn, face: 0.1, hands: [[0, 0, 0], [0, 0, 0]], tool: { from: [fx, fy, 0.1], to: [fx + HANDLE * Math.cos((steep * Math.PI) / 180), fy - HANDLE * Math.sin((steep * Math.PI) / 180), tz], grips: [0.06, 0.31] } }));
+  // hip x, y; bend; the butt of the handle x, y; how steep it points down (degrees); its far end's z; turn; the head, if not over the work; the face
+  [-0.05, 0.83, 0.66, 0.22, 0.965, 42, 0.0, 0.2],
+  [-0.08, 0.845, 0.5, 0.23, 1.11, 51, 0.02, 0.33],
+  [-0.045, 0.865, 0.34, 0.2, 1.02, 10, 0.08, 0.32],
+  [-0.045, 0.828, 0.65, 0.21, 0.97, 42.5, 0.12, 0.18],
+  [-0.075, 0.845, 0.5, 0.23, 1.11, 51.5, 0.11, 0.32],
+  [-0.045, 0.865, 0.36, 0.2, 1.01, 13, 0.03, 0.31],
+  [-0.05, 0.83, 0.65, 0.22, 0.965, 42, 0.03, 0.2],
+  [-0.08, 0.848, 0.47, 0.23, 1.12, 52, 0.03, 0.31],
+  [-0.05, 0.872, 0.17, 0.25, 1.2, 60, 0.03, 0.2, 0.05, 0.1],
+  [-0.05, 0.874, 0.15, 0.25, 1.2, 60, 0.03, 0.2, 0.02, 0.65],
+  [-0.05, 0.874, 0.15, 0.25, 1.2, 60, 0.03, 0.2, 0.02, 0.65],
+  [-0.045, 0.865, 0.35, 0.2, 1.01, 11, -0.01, 0.3],
+] as number[][]).map(([hx, hy, bend, fx, fy, steep, tz, turn, head = 0.35 + 0.62 * bend, face = 0.1]) => ({ ...STAND, hip: [hx, hy, 0], bend, head, turn, face, hands: [[0, 0, 0], [0, 0, 0]], tool: { from: [fx, fy, 0.1], to: [fx + HANDLE * Math.cos((steep * Math.PI) / 180), fy - HANDLE * Math.sin((steep * Math.PI) / 180), tz], grips: [0.06, 0.31] } }));
 const hoeing = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => ({
   ...o,
   walk: [0.98, 1.05],
@@ -238,13 +247,14 @@ const hoeing = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => ({
   more: (m, k, d) => hoe(m, k, d),
 });
 
-/** Two pails: short quick steps, the hands on the cords. Resting, the weight goes from one foot to the other. */
+/** Two pails: short quick steps, the hands on the cords. Resting, they look one way and the other; the weight goes to the other foot, and the pails
+ * swing after it and come to rest. */
 const carrying = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => {
   const hands = (hip: V3, turn: number, x = 0.05): [V3, V3] => [1, -1].map((s): V3 => [x + hip[0] - s * 0.5 * Math.sin(turn), hip[1] + 0.27, hip[2] + s * 0.53]) as [V3, V3],
     rest = (u: number): Doing => {
-      const hip: V3 = [0, 0.892 - 0.006 * Math.abs(wave(u)), 0.032 * wave(u)],
-        turn = 0.1 * wave(u, 0.1);
-      return { hip, bend: 0.1, head: 0.06, turn, face: 0.42 * wave(u, 0.05), feet: [[0.05, 0.08, 0.12], [-0.05, 0.08, -0.12]], toes: [0, 0], hands: hands(hip, turn) };
+      const hip: V3 = [0, 0.886, beats(u, [0.03, 0.03, 0.03, 0.03, 0.03, -0.034, -0.03, -0.03, -0.03, -0.03, -0.03, 0.034])],
+        turn = beats(u, [0, 0, 0.1, 0.1, 0.1, 0, 0, 0, -0.08, -0.08, 0, 0]);
+      return { hip, bend: beats(u, [0.1, 0.1, 0.1, 0.1, 0.13, 0.07, 0.1, 0.1, 0.1, 0.1, 0.12, 0.09]), head: 0.06, turn, face: beats(u, [0, 0, 0.7, 0.7, 0.7, 0.05, 0, 0, -0.55, -0.55, 0, 0]), feet: [[0.05, 0.08, 0.12], [-0.05, 0.08, -0.12]], toes: [0, 0], hands: hands(hip, turn) };
     };
   return {
     ...o,
@@ -258,13 +268,13 @@ const carrying = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => {
         turn = w.turn * 0.5;
       return { ...w, bend: 0.13, turn, hands: hands(w.hip, turn) };
     },
-    more: (m, k, d, clip, u) => yoke(m, k, d, clip === "graze" ? 0.05 * wave(u, 0.2) : clip === "raise" ? 0.05 * wave(0, 0.2) * (1 - u) : 0.1 * wave(2 * u, 0.1)),
+    more: (m, k, d, clip, u) => yoke(m, k, d, clip === "graze" ? beats(u, [0, 0, 0, 0, 0, 0.09, -0.06, 0.035, -0.015, 0, 0, -0.04]) : clip === "raise" ? 0 : 0.1 * wave(2 * u, 0.1)),
   };
 };
 
-/** Old, on a stool, both hands on a stick: the head goes slowly from one side to the other. */
+/** Old, on a stool, both hands on a stick: a long look to one side, a nod, a sigh, a look to the other. */
 const resting = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => {
-  const at = (u: number): Doing => ({ hip: [0, 0.52, 0], bend: 0.3 + 0.03 * wave(u, 0.25), head: 0.24 + 0.1 * wave(2 * u, 0.1), turn: 0.08 * wave(u), face: 0.5 * wave(u, -0.04), feet: [[0.43, 0.08, 0.15], [0.35, 0.08, -0.15]], toes: [0, 0], hands: [[0, 0, 0], [0, 0, 0]], tool: { from: [0.4 + 0.012 * wave(u, 0.25), 0.88, 0.0], to: [0.52, 0.02, 0.03], grips: [0.0, 0.055] } });
+  const at = (u: number): Doing => ({ hip: [0, 0.52, 0], bend: beats(u, [0.31, 0.31, 0.31, 0.31, 0.32, 0.35, 0.36, 0.24, 0.31, 0.31, 0.31, 0.31]), head: beats(u, [0.24, 0.2, 0.2, 0.2, 0.24, 0.4, 0.44, 0.12, 0.2, 0.2, 0.2, 0.24]), turn: beats(u, [0, 0.09, 0.09, 0.09, 0, 0, 0, 0, -0.07, -0.07, -0.07, 0]), face: beats(u, [0, 0.62, 0.62, 0.62, 0.62, 0.05, 0, 0, -0.55, -0.55, -0.55, 0]), feet: [[0.43, 0.08, 0.15], [0.35, 0.08, -0.15]], toes: [0, 0], hands: [[0, 0, 0], [0, 0, 0]], tool: { from: [0.4, 0.88, 0.0], to: [0.52, 0.02, 0.03], grips: [0.0, 0.055] } });
   return {
     ...o,
     walk: [0, 6],
@@ -280,7 +290,7 @@ const resting = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => {
   };
 };
 
-/** On a stool with a basket in the lap: what is good goes from the basket at the side into it. */
+/** On a stool with a basket in the lap: down goes a hand to the basket at the side; what it finds is turned over, looked at, and dropped into the lap. */
 const sorting = (o: Pick<Folk, "seed" | "wears" | "tall">, what: string): Folk => {
   const lap: V3 = [0.3, 0.585, 0],
     side: V3 = [0.2, 0, 0.47],
@@ -288,17 +298,17 @@ const sorting = (o: Pick<Folk, "seed" | "wears" | "tall">, what: string): Folk =
     L: V3 = [0.36, 0.72, -0.12],
     keys = [
       key([0.36, 0.73, 0.1], L, 0.3, 0, 0),
-      key([0.33, 0.78, 0.17], L, 0.3, 0.08, 0.1),
-      key([0.28, 0.62, 0.38], L, 0.4, 0.24, 0.4),
-      key([0.25, 0.46, 0.45], [0.36, 0.7, -0.1], 0.5, 0.36, 0.6), // down to the basket at the side
-      key([0.28, 0.6, 0.39], L, 0.42, 0.24, 0.4),
-      key([0.36, 0.8, 0.12], [0.37, 0.78, -0.05], 0.27, 0.04, 0.05), // turned over in both hands
-      key([0.37, 0.83, 0.05], [0.38, 0.81, -0.05], 0.25, 0, 0, 0.66),
-      key([0.38, 0.8, 0.06], [0.37, 0.83, -0.05], 0.25, -0.02, 0, 0.66),
-      key([0.37, 0.83, 0.05], [0.38, 0.8, -0.06], 0.25, 0, -0.03, 0.68),
-      key([0.36, 0.75, 0.07], [0.37, 0.74, -0.09], 0.29, 0, 0),
-      key([0.38, 0.72, 0.03], L, 0.31, -0.03, -0.04),
-      key([0.35, 0.72, 0.08], L, 0.31, 0, 0),
+      key([0.36, 0.73, 0.1], L, 0.3, 0, 0.02),
+      key([0.25, 0.47, 0.45], [0.36, 0.7, -0.1], 0.5, 0.36, 0.6), // down to the basket at the side
+      key([0.23, 0.45, 0.43], [0.36, 0.7, -0.1], 0.52, 0.37, 0.6),
+      key([0.36, 0.8, 0.09], [0.37, 0.78, -0.05], 0.27, 0.03, 0.04), // turned over in both hands
+      key([0.38, 0.79, 0.06], [0.37, 0.84, -0.05], 0.25, 0, 0, 0.66),
+      key([0.37, 0.84, 0.05], [0.38, 0.79, -0.06], 0.25, 0, 0, 0.66),
+      key([0.36, 0.87, 0.05], [0.37, 0.8, -0.06], 0.22, 0, 0.02, 0.58), // held up
+      key([0.36, 0.87, 0.05], [0.37, 0.8, -0.06], 0.22, 0, 0.02, 0.58),
+      key([0.37, 0.73, 0.05], L, 0.33, 0, 0),
+      key([0.39, 0.72, 0.02], L, 0.33, -0.03, -0.03),
+      key([0.36, 0.73, 0.09], L, 0.3, 0, 0),
     ];
   return {
     ...o,
@@ -317,15 +327,16 @@ const sorting = (o: Pick<Folk, "seed" | "wears" | "tall">, what: string): Folk =
 /** A child: runs, or bends over something in the grass with a hand on a knee, and looks up from it. */
 const child = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => {
   const peer = (u: number): Doing => {
-    const hip: V3 = [-0.15, 0.79, 0.02 * wave(u)],
+    const hip: V3 = [-0.15, beats(u, [0.79, 0.79, 0.77, 0.77, 0.77, 0.79, 0.79, 0.79, 0.765, 0.79, 0.79, 0.79]), beats(u, [0, 0, 0.015, 0.015, 0.015, 0, -0.02, -0.02, 0.01, 0, 0, 0])],
       feet: [V3, V3] = [[0.03, 0.08, 0.11], [-0.07, 0.08, -0.11]],
       knee = (i: number): V3 => {
         const g = reach([hip[0], hip[1]], [feet[i][0], feet[i][1]], 0.42, 0.41, 1);
         return [g.mid[0] + 0.05, g.mid[1] + 0.07, feet[i][2] * 1.15 + hip[2] * 0.5];
       },
-      out = smooth(0.12, 0.3, u) * smooth(0.72, 0.55, u), // now and then a hand goes out to it
-      poke = out * 0.05 * Math.sin(TAU * 3 * u);
-    return { hip, bend: 1.0 + 0.1 * out, head: 1.15, turn: -0.12 * out, face: 0.22 * wave(u, 0.1) * (1 - out), feet, toes: [0, 0], hands: [mix(knee(0), [0.46 + poke, 0.72 - poke, 0.1], out), knee(1)] };
+      // a hand goes out to it, pokes, is pulled back quickly; and once more
+      out = beats(u, [0, 0, 1, 1, 1, 0.1, 0, 0, 1, 0, 0, 0]),
+      poke = beats(u, [0, 0, 0, 0.06, -0.03, 0, 0, 0, 0.05, 0, 0, 0]);
+    return { hip, bend: beats(u, [1, 1, 1.12, 1.12, 1.12, 0.92, 0.98, 0.98, 1.14, 0.94, 1, 1]), head: 1.15, turn: -0.12 * out, face: beats(u, [0, 0, 0, 0, 0, 0, 0.32, 0.32, 0, 0, 0, 0]), feet, toes: [0, 0], hands: [mix(knee(0), [0.46 + poke, 0.72 - poke, 0.1], out), knee(1)] };
   };
   return {
     ...o,
@@ -337,7 +348,7 @@ const child = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => {
   };
 };
 
-const plain = { pack: 0, staff: 0, lantern: 0, cloak: 0, scarf: 0, beard: 0, high: 0 };
+export const plain = { pack: 0, staff: 0, lantern: 0, cloak: 0, scarf: 0, beard: 0, high: 0 };
 const PEOPLE: Record<string, Folk> = {
   "folk-hoe": hoeing({ seed: 4, tall: 1.72, wears: { ...plain, coat: "#9d927a", trousers: "#4b443c", head: "hat", brim: "#b39a62" } }),
   "folk-hoe-2": hoeing({ seed: 9, tall: 1.62, wears: { ...plain, coat: "#a59a86", skirt: "#4a5663", head: "bare", kerchief: "#8a4136" } }),
@@ -351,7 +362,7 @@ const PEOPLE: Record<string, Folk> = {
 
 /** Triangles, far, middle and near. */
 const FOLK_BUDGET = [1200, 3200, 11600];
-function pose(f: Folk, clip: ClipName, u: number, detail: number): Posed {
+export function pose(f: Folk, clip: ClipName, u: number, detail: number): Posed {
   const d = clip === "raise" ? mixD(f.at("graze", 0), f.look, smooth(0, 1, clamp(u))) : f.at(clip, ((u % 1) + 1) % 1);
   if (d.tool) {
     // it keeps its length, whatever it is turned to: its far end is where it is meant to be
@@ -364,13 +375,15 @@ function pose(f: Folk, clip: ClipName, u: number, detail: number): Posed {
   const o = worker(f.seed, { ...f.wears, height: f.tall, detail, gait: f.walk[0] ? "stand" : "sit" }, { stance: d, headed: f.headed, across: f.across, more: f.more && ((m, k) => f.more!(m, k, d, clip, u)) });
   return { mesh: o.mesh, flow: new Float32Array((o.mesh.positions.length / 3) * 2), short: o.short };
 }
-export const FOLK = Object.fromEntries(
-  Object.entries(PEOPLE).map(([name, f]) => {
+/** Each of them as a beast is known to the card. */
+export const known = (people: Record<string, Folk>, budget = FOLK_BUDGET) => Object.fromEntries(
+  Object.entries(people).map(([name, f]) => {
     const P = pose(f, "raise", 1, 0).mesh.positions,
       size = f.tall / 1.75;
     let [front, rear, top] = [0, 0, 0];
     for (let i = 0; i < P.length; i += 3) (front = Math.max(front, P[i])), (rear = Math.min(rear, P[i])), (top = Math.max(top, P[i + 1]));
     const go = ([stride, seconds]: [number, number]) => ({ stride: stride * size, seconds });
-    return [name, { walk: go(f.walk), run: go(f.run), front, rear, middle: top * 0.6, head: front * 0.5, top, budget: FOLK_BUDGET, pose: (clip: ClipName, u: number, detail: number) => pose(f, clip, u, detail) }];
+    return [name, { walk: go(f.walk), run: go(f.run), front, rear, middle: top * 0.6, head: front * 0.5, top, budget, pose: (clip: ClipName, u: number, detail: number) => pose(f, clip, u, detail) }];
   }),
 );
+export const FOLK = known(PEOPLE);

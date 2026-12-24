@@ -12,6 +12,19 @@
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   ask     puts any question to the page: --js=FILE (as warm.mjs takes it); on the owner's laptop, by the render desk, in seconds
+//   onward  does anything come, go or change its shape at once? We go straight on and look all the while from where we began: whatever changes from frame to frame is a seam
+//           (what only somebody behind us would see is left out of it: what dissolves right before us, blades of grass that turn to us, the back edge of the sharp shadows, and what drifts in the air. With --patient, as on the page)
+//           (--back=3: from no more than 3 m behind the walker all the way, which is how to count what a walker sees)
+//           (Without that it makes too much of what stands right by where it began: a bush 3 m off turns into its plainer version for a walker who is 12 m past it. At the maple lakes, 31.8 km, that is most of it)
+//           (--at=km,... --pace=2 --far=40 --up=60 from above; --less=far,sharp,trees,low,grass,built to find out whose it is; --out=PATH: before and after of the largest)
+//   shadows do they end some way round us, or change there? From 60 m up, what lies in shadow at each distance, against the same with sharp ones everywhere (--at=km,...; --out=PATH; --turn=radians)
+//   kinds   is the same shadow another one further off? The same ground from 45 m up with each of the three kinds, the sharp and the two far pictures' (--at=km,...; --up=45 --turn=radians; --count: their triangles; --out=PATH: all three, and where they differ)
+//   nearing THE GENERAL ONE FOR WHAT CHANGES ITS LOOK OR ITS SHADOW AT ONCE AS ONE COMES NEARER, whatever the reason: trees and bushes, one by one, held still in the picture while the walker comes from 900 m to 15 m
+//           (--at=km,... --n=how many at each --of=names; --row: every step; --out=PATH: the three worst steps of each, before and after, and its whole way)
+//   company do the animals' and people's shadows and reflections come and go with them, or change as we come nearer? One herd, seen as large from every distance: how much of the picture is its shadow
+//           (the nearest herd on dry ground at --at=km,...), and how much its reflection for each point of itself (--film=km,...: the nearest in a film of water) (--out=PATH)
+//   own     PLACES THAT JUMP IN THE WALKER'S OWN VIEW, on the page as it is, on its own way: the one to believe (--at=km,... --pace=1 --s=6 --patient; --long: two drawings a frame and not ten, nearly in real time, without saying whose it is; --out=PATH: the worst, before and after)
+//   behind  walking on, or going up: does a tree or a bush come late from behind a hill, or for want of its shape? What is in plain sight and in no list (--at=km,... --ways=1,6,30,up7,up30 --s=8 --patient; --wrong=30: does it see a fault)
 //   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
@@ -20,11 +33,19 @@
 //   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
 //   book    the whole day on one sheet: --n=24 places evenly along the way (or --at=km,km), each at its own hour (or --weather=noon for all), named
 //   sites   a hamlet, a lone house and floating rocks stood before us at places along the way (--at=km,...; --kinds=hamlet,lone,skystone), on one sheet
+//   skies   which birds come in each country in twenty minutes of walking, and that none goes over a country where it does not live
 //   herds   herds as they stand and as they run, at places along the way (--at=km,km...), on one sheet; and what all that costs the processor
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 or --at=km,km, --turn=degrees --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them; --still: no walk)
 //           Is a phone's picture still the wall's? --against=PATH holds each way against the pictures another run left with --out=PATH: run it once without --lite, once with, at one size
+//   mended  the land that was only sketched when we came is laid in full after that, the nearest first: how soon, and is it what a laying of all of it gives? (--places=2,5 --next: at the next place, laid beforehand)
+//   turns   the view turned quickly, as with the mouse: is all that comes into the picture there in time, and its shadow? (--patient --at=27.7,13.6 --speeds=1,2,3, radians a second; nothing drawn)
+//   replay  a recording of "Mark a problem" (recorder.ts) drawn again, by the version it was made with, beside what was seen: --record=DIR (record.json and its sheets) --out=PATH (--here: by the code as it is;
+//           --full: at its own size, for a real card; --all: every frame drawn). Says what it was, what changed in it at once and where, and whether it does so here
+//   costs   what keeping the last twelve seconds takes of a frame: with it and without, by turns (for a real card: --w=1920 --h=1080 --at=27.7)
+//   record  makes such a recording, for a check of that (--at=27.7 --s=5 --pace=6 --out=DIR)
+//   casters what throws a sharp shadow is only what can throw one into view: is the picture the same to the last point as with all of it? (--at=km,... --turns=0,1.6)
 //   first   before the first picture of a place, the land that is not in view is only sketched, and laid in full behind it: is anything to be seen of that? (What drifts in the air is left out: it is never twice in the same place, and blown sand looked like a fault.) (--places=0,2,4,6; --parts: with what left out is it gone? --whole: all of the land from the start, to see what else changes)
 //   lacks   the shapes of trees and bushes are made as one comes near them: walking on at once from a place just come to, is any late? (--places=2,5 --paces=6,30 --s=12)
 //   blanks  while the wood is chosen anew, spread over frames as on the page (--patient --lite --pace=30): is every kind that stands far off drawn in every frame, as a shape or as a picture, and not as both? Nothing is drawn. (It found 26 that were not, in a page that hid the shapes too soon and had room for 8 kinds.)
@@ -34,9 +55,11 @@
 //   echo    lines in the sky that follow a hard edge (a far ridge, a crown)? How uneven the sky is just outside the skyline, against further off, with each brush step left out in turn
 //           (--show="Water mill" or --place=N, --w=960 --h=540, --out=PATH for the pictures; --few: only as it was and as it is)
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
-//   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
+//   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card) (--profile: by function)
+//   jumps   how long a jump is waited for, and is anything missing after its first picture, or changes, wherever one turns? (--places=4,1,5 --look; on a real card for the times)
+//   legs    the same for several stretches in one go, each frame a thirtieth of a second on (--legs=27.7x6,31.8x30 --s=20): one version against another, on a real card
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -44,6 +67,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../vista/harness/lib.mjs";
+import { ASTRAY, journeys } from "./astray.mjs";
 import { ASK, HELP } from "./help.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
@@ -52,8 +76,33 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   dir = mkdtempSync(join(tmpdir(), "painted-")),
   t0 = Date.now(),
   since = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
-let from = HERE;
+let from = HERE, REC;
+// (a recording drawn again: the day, the version and the page's options are the recording's)
+if (what.includes("replay")) {
+  const D = resolve(opt("record", "."));
+  REC = JSON.parse(readFileSync(existsSync(join(D, "record.json")) ? join(D, "record.json") : D, "utf8"));
+  if (!REC.columns) REC.columns = readFileSync(join(D, `${REC.columnsIn}.json`), "utf8");
+  for (const k of ["columns", "notes", "pics", "airs"]) if (typeof REC[k] === "string") REC[k] = JSON.parse(REC[k]);
+  REC.col = Object.fromEntries(REC.names.map((n, i) => [n, Array.isArray(REC.columns[i]) ? REC.columns[i] : Array(REC.frames).fill(REC.columns[i])]));
+  REC.files = REC.sheets.map((id) => { const f = id && [`${id}.jpg`, `${id}.jpeg`, id].map((n) => join(D, n)).find((n) => existsSync(n)); return f ? `data:image/jpeg;base64,${readFileSync(f).toString("base64")}` : null; });
+  const c = REC.col, was = new URLSearchParams(REC.once.options), full = args.includes("--full"), keep = ["storm", "smear", "clear", "new", "laid", "over"].filter((k) => was.has(k)).map((k) => `&${k}=${was.get(k)}`).join("");
+  const tan = Math.tan((c.fov[0] * Math.PI) / 360), fine = Math.max(0.27, Math.min(1, Math.min(c.h[0], 1080) / (2 * tan) / 1303.7));
+  args.push("--patient", `--seed=${REC.once.seed}`, `--w=${full ? c.w[0] : REC.sheet.w}`, `--h=${full ? c.h[0] : REC.sheet.h}`, `--with=&sketch&further=${c.further[0]}${full ? "" : `&fine=${fine.toFixed(4)}`}${keep}`, ...(REC.once.lite ? ["--lite"] : []));
+  if (!opt("as", "") && !args.includes("--here")) {
+    const v = REC.once.commit.replace("+", "");
+    try { execFileSync("git", ["-C", HERE, "cat-file", "-e", `${v}:tools/strata-lab/painted/recorder.ts`], { stdio: "ignore" }); args.push(`--as=${v}`); } catch { console.log(`(its version, ${REC.once.commit}, is not here: drawn by the code as it is)`); }
+  }
+}
 const QUESTION = opt("js", "") && readFileSync(opt("js"), "utf8");
+// Kinds by their names, for `nearing`: trees from 0, what else stands or lies there from 400. (Read before there is a page: on the laptop there are no files.)
+const text = (file) => (what.includes("nearing") ? readFileSync(join(HERE, file), "utf8") : ""),
+  names = text("lands.ts"),
+  LANDS = [...names.slice(names.indexOf("const NAMES"), names.indexOf("];", names.indexOf("const NAMES"))).matchAll(/"([a-z-]+)"/g)].map((q) => q[1]),
+  KINDS = [...text("../vista/common.ts").matchAll(/\{ name: "([a-z-]+)", h: \[/g)].map((q) => q[1]),
+  called = (k) => (k < 50 ? KINDS[k] : k >= 400 ? LANDS[k - 400] : `${k < 200 ? "bush" : k < 300 ? "rock" : k < 320 ? "ground" : "flower"}-${k}`) ?? `${k}`,
+  wanted = opt("of", "").split(",").filter(Boolean).map((n) => (KINDS.includes(n) ? KINDS.indexOf(n) : LANDS.includes(n) ? 400 + LANDS.indexOf(n) : Number(n)));
+// (--root=FOLDER: the page of another checkout, with the checks of this one)
+if (opt("root", "")) from = join(resolve(opt("root")), "tools/strata-lab/painted");
 if (opt("as", "")) {
   const root = join(HERE, "../../.."), old = join(dir, "old");
   mkdirSync(old);
@@ -61,7 +110,7 @@ if (opt("as", "")) {
   symlinkSync(join(root, "node_modules"), join(old, "node_modules"));
   from = join(old, "tools/strata-lab/painted");
 }
-execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || opt("show") ? ["--test"] : [])]);
+execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || what.includes("astray") || opt("show") ? ["--test", ...(opt("diagnose") ? ["--diagnose"] : [])] : [])]);
 // (the day's world is made once, and kept for the next check: it takes 12 s. --make: by the page itself)
 let day = "";
 if (existsSync(join(from, "worlds.mjs")) && !args.includes("--make") && !/make|land=old/.test(opt("with", ""))) {
@@ -76,7 +125,13 @@ try {
   if (day) await page.addInitScript((d) => void (window.paintedDay = d), day);
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
+  // (what the workers answer can be held back, for as long as a check wants: in software they are far quicker than the pictures, and nothing would ever seem to come late)
+  await page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(Worker.prototype, "onmessage"), held = [];
+    window.holdWorkers = (on) => { window.holding = on; if (!on) for (const f of held.splice(0)) f(); return held.length; };
+    Object.defineProperty(Worker.prototype, "onmessage", { ...own, set(f) { own.set.call(this, f && ((e) => (window.holding ? held.push(() => f.call(this, e)) : f.call(this, e)))); } });
+  });
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("jumps") || what.includes("mended") || what.includes("record") || what.includes("lacks") || what.includes("astray") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward") || what.includes("own") || what.includes("kinds") || what.includes("nearing")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") || what.includes("astray") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -155,6 +210,19 @@ try {
         P.draw(0);
         out[gi ? "middle grid laid" : "fine grid laid"] = apart(a, shot());
         keep["grid" + gi] = c.toDataURL();
+        a = settle();
+      }
+      // (the origin moves while something is being built, brought about on purpose: whatever was built stood by the old origin from then on, 2026-12-24, and villages went out of the picture)
+      for (let i = 0; i < 400 && P.works.busy; i++) P.step(0), await rest();
+      const W = P.works, had = W.all.length;
+      W.next = 1;
+      P.walk(true, 6); P.step(1 / 30); P.walk(false);
+      if (W.busy) {
+        a = settle();
+        P.reorigin(1);
+        for (let i = 0; i < 2000 && W.busy; i++) P.step(0), await rest();
+        P.draw(0);
+        if (W.all.length > had) (out["origin moved while something was being built"] = apart(a, shot())), (keep.built = c.toDataURL());
         a = settle();
       }
       // (what an ordinary step of the walk changes, to hold them against)
@@ -572,6 +640,36 @@ try {
     console.log(`the last herds took ${r.ms.toFixed(2)} ms of the processor a frame`, since());
     writeFileSync(opt("out", "herds.jpg"), Buffer.from(r.png.split(",")[1], "base64"));
   }
+  if (what.includes("skies")) {
+    // in the middle of every country (--half=0 or 1: of every other one, to run two at once), twenty minutes of walking for the birds alone: which come, how often, and that no way of theirs lies over a country where they do not live (seconds, not hours: nothing is drawn)
+    const r = await page.evaluate(async ([half]) => {
+      const P = painted, L = P.life, seen = new Set(), out = [], cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
+      const all = P.countries().sort((a, b) => b.to - b.from - (a.to - a.from)).filter((p) => !seen.has(p.name) && seen.add(p.name)).filter((_, i) => half < 0 || i % 2 === half);
+      for (const p of all) {
+        await P.stand((p.from + p.to) / 2);
+        const h = P.about(), at = P.walker(), n0 = h.now, came = {}, wrong = []; let sent = 0, border = 0;
+        L.clear(n0); L.sent.length = 0;
+        for (let t = 0; t < 1200; t += 0.5) {
+          const s = (1.4 * t) % 280, [x, z] = at.at(at.along + s), [ax, az] = at.at(at.along + s + 4), way = Math.atan2(ax - x, az - z), b = P.parts.grids.kind(x, z);
+          L.step({ ...h, now: n0 + t, x, z, way, yaw: way, going: 1.4, biome: b === 255 ? h.biome : b });
+          while (sent < L.sent.length) {
+            const q = L.sent[sent++], f = L.flocks.find((k) => k.mesh.visible && k.u.fly.value.y === q.at), w = f.u.way.value; came[`${q.bird} (${q.habit})`] = [...(came[`${q.bird} (${q.habit})`] ?? []), q.n];
+            for (let i = 1; i < 6; i++) for (let k = 0; k <= 8; k++) {
+              const g = (c) => (q.habit === "circle" ? w[1][c] + (w[i < 3 ? 2 : 3][c] - w[1][c]) * (k / 8) : cr(w[i - 1][c], w[i][c], w[i + 1][c], w[i + 2][c], k / 8)), over = P.parts.grids.kind(g("x") + h.origin.x, h.origin.z - g("z"));
+              const y = g("y") - P.parts.grids.height(g("x") + h.origin.x, h.origin.z - g("z"));
+              if (y < (q.habit === "flush" && i === 1 ? -1 : 1)) wrong.push(`${q.bird} ${y.toFixed(1)} m over the land`);
+              if (over !== 255 && !Object.values(L.lives(over)).some((o) => o[0] === q.bird)) border++;
+            }
+          }
+        }
+        out.push({ name: p.name, came: Object.entries(came).map(([k, v]) => `${v.length} times ${Math.min(...v)} to ${Math.max(...v)} ${k}`), wrong, border });
+        L.clear(P.about().now);
+      }
+      return out;
+    }, [Number(opt("half", -1))]);
+    for (const o of r) tell(!o.wrong.length && !o.border, `${o.name}: ${o.came.join(", ") || "no birds"}${o.border ? `; ${o.border} points over a country where they do not live` : ""}${o.wrong.length ? `; ${o.wrong.length} too low: ${o.wrong[0]}` : ""}`);
+    console.log(since());
+  }
   if (what.includes("birds")) {
     // each habit sent once, from where we stand; drawn at three moments of it; and that none of them goes through the land
     const r = await page.evaluate(async ([only]) => {
@@ -586,7 +684,7 @@ try {
         const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
         if (habit !== "circle") for (let i = 1; i < 6; i++) for (let k = 0; k < 20; k++) { const g = (q) => cr(w[i - 1][q], w[i][q], w[i + 1][q], w[i + 2][q], k / 20); if (habit !== "flush" || i > 1) low = Math.min(low, g("y") - grid.height(g("x") + o.x, o.z - g("z"))); }
         const shots = [];
-        for (const u of habit === "circle" ? [0.1, 0.12, 0.14] : habit === "flush" ? [0.05, 0.1, 0.2] : [0.38, 0.5, 0.62]) {
+        for (const u of habit === "circle" ? [0.06, 0.4, 0.42] : habit === "flush" ? [0.05, 0.1, 0.2] : [0.38, 0.5, 0.62]) {
           const to = t0 + u * (habit === "circle" ? 75 : long + (habit === "stream" ? 1 : 0));
           P.set({ time: to - 2 / 30 });
           for (let k = 0; k < 2; k++) P.draw(1 / 30);
@@ -697,6 +795,256 @@ try {
     const o = await page.evaluate(ASK, QUESTION);
     for (const [n, b] of Object.entries(o.pictures)) writeFileSync(`${opt("out", "ask")}-${n}.png`, Buffer.from(b, "base64"));
     console.log(typeof o.said === "string" ? o.said : JSON.stringify(o.said), since());
+  }
+  if (what.includes("astray")) {
+    // is any shadow on the ground that nothing throws, or is one missing (astray.mjs)? --go="Red maple lakes;Red maple lakes;10.7km;+160" [--pace=30] [--up=30], or journeys at random: --draw=K [--n=4], and
+    // with --part=I --of=N the I-th N-th of them. --s=3 seconds each, a look every --look=10 frames; --out=NAME.jpg: the worst ones, beside the same moment with all shadows afresh
+    const n = Number(opt("n", 4)), part = Math.floor(Number(opt("part", 0))), of = Number(opt("of", 1)),
+      list = opt("draw", "") ? journeys(Number(opt("draw")), n * of).slice(part * n, (part + 1) * n) : opt("go", "Red maple lakes;Red maple lakes;Rice terraces;+160").split(";").map((go) => ({ go, pace: Number(opt("pace", 30)), up: Number(opt("up", 30)), turn: 0 }));
+    const r = await page.evaluate(ASTRAY, [list, { secs: Number(opt("s", 3)), every: Number(opt("look", 10)), least: Number(opt("least", 14)), by: Number(opt("by", 13)), wait: Number(opt("wait", 2)) }]);
+    for (const l of r.said) tell(!l.bad, l.text);
+    for (const w of r.why) console.log(`   ${w}`);
+    if (r.png && opt("out", "")) writeFileSync(opt("out"), Buffer.from(r.png, "base64"));
+    console.log(since());
+  }
+  if (what.includes("plots")) {
+    // a village clears its plots just as new land has come in (forced, for it is a matter of some tenths of a second): does every tree drawn go on standing where one of its kind grows, and do the plots stay clear?
+    // The wood's lists were told to the card again by the numbers of the old trees, looked up among the new: 490 of 3820 stood in the wrong place until all was chosen anew (2026-12-24)
+    await page.evaluate(HELP);
+    for (const r of await page.evaluate(async (at) => {
+      const P = painted, out = []; await P.stand(at * 1000); P.quiet(true); for (let k = 0; k < 4; k++) P.step(1 / 30), P.draw(1 / 30);
+      for (const [name, W] of [["trees", P.wood()], ["low things", P.low()]]) {
+        const key = (x, z, id) => `${Math.round(x * 4)},${Math.round(z * 4)},${id}`, n = W.T.length / 6, T = new Float32Array(W.T.length), w = P.walker(), near = [];
+        const strays = () => { const s = new Set(); for (let i = 0; i < n; i++) s.add(key(W.T[i * 6], W.T[i * 6 + 2], W.told[i * 9 + 8])); let bad = 0, all = 0; for (const [id, k] of W.kinds) for (const z of k.meshes) for (const m of z ? [z, z.cast] : []) if (m?.list.length && m.mesh.visible) { const a = m.g.getAttribute("stand").array; for (let o = 0; o < m.list.length; o++) { all++; const x = a[o * 4] + W.ox, y = W.oz - a[o * 4 + 2]; if (![0, -0.25, 0.25].some((d) => [0, -0.25, 0.25].some((e) => s.has(key(x + d, y + e, id))))) bad++; } } return [bad, all]; };
+        const on = (c) => { let k = 0; for (const l of W.tiles.values()) for (const q of l) if (Math.abs(W.T[q * 6] - c[0]) < c[2] && Math.abs(W.T[q * 6 + 2] - c[1]) < c[2] && W.told[q * 9 + 3] < 1) k++; return k; };
+        // (the same trees in another order, as another laying of the land may bring them; one plot is cleared while that is made ready, and one when it has just been planted)
+        for (let i = 0; i < n; i++) T.set(W.T.subarray((n - 1 - i) * 6, (n - i) * 6), i * 6);
+        const so = W.sorted(T), first = strays();
+        for (let i = 0; i < n; i++) { const d = Math.hypot(T[i * 6] - w.x, T[i * 6 + 2] - w.z); if (d < 200) near.push([d, T[i * 6], T[i * 6 + 2]]); }
+        near.sort((a, b) => a[0] - b[0]); const A = [near[2][1], near[2][2], 9], B = [near[12][1], near[12][2], 9];
+        W.clearing([A], false); W.plant(so); const back = on(A); W.clearing([B], true); const then = strays();
+        out.push([first[0] + then[0] + back === 0, `${name}, ${at} km: ${then[0]} of ${then[1]} stand where none of their kind grows (${first[0]} before), ${back} on a plot that was clear`]);
+        for (let k = 0; k < 300 && (W.again || W.job); k++) P.step(1 / 30), P.draw(1 / 30);
+      }
+      return out;
+    }, Number(opt("at", 10.76)))) tell(...r);
+    console.log(since());
+  }
+  if (what.includes("onward")) {
+    // does anything come, go or change its shape at once (the owner, 2026-12-24: "We cannot tolerate any of this popping as this is supposed to be art, it needs to be seamless")? We go straight on,
+    // and look all the while from where we began: nothing moves in that picture, so whatever changes in it from one frame to the next is a seam. The wind, the clouds and the beasts stand still
+    await page.evaluate(HELP);
+    const r = await page.evaluate(async ([at, pace, far, up, show, without, back]) => {
+      const P = painted, L = P.parts.light, out = [], c = document.getElementById("view"), rest = (n = 0) => new Promise((f) => setTimeout(f, n)), W = 640, H = Math.round((W * c.height) / c.width), B = 8, X = Math.floor(W / B), Y = Math.floor(H / B),
+        t = document.createElement("canvas"), g = t.getContext("2d", { willReadFrequently: true });
+      t.width = W; t.height = H;
+      const grab = () => (g.drawImage(c, 0, 0, W, H), g.getImageData(0, 0, W, H).data), full = () => { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; q.getContext("2d").drawImage(c, 0, 0); return q; };
+      P.herds.on = false; P.herds.clear(); P.life.next = { stream: 1e9, skein: 1e9, circle: 1e9, flush: 1e9 };
+      for (const km of at) {
+        await go(km); P.herds.clear(); for (const f of P.life.flocks) f.mesh.visible = false; P.wood().leaves.mesh.visible = false; P.calm(true);
+        if (without.includes("far")) L.noWood = true; if (without.includes("sharp")) L.sun.castShadow = false; for (const [n, o] of [["trees", P.wood().group], ["low", P.low().group], ["grass", P.parts.grass.group], ["built", P.works.group]]) o.visible = !without.includes(n);
+        const yaw = P.eye.yaw, pitch = up > 5 ? -0.4 : 0, frame = (dt) => { P.step(dt); P.eye.yaw = yaw; P.eye.pitch = pitch; P.draw(dt); };
+        P.eye.up = up; for (let k = 0; k < 60; k++) frame(1 / 30), k % 4 || (await rest()); while (P.busy()) frame(0), await rest(4); for (let k = 0; k < 40; k++) frame(1 / 30), await rest();
+        P.watch(true); frame(0); let was = grab(), shot = show && full(); const seams = [], dt = 1 / 30, v = 1.4 * pace, total = new Float32Array(X * Y); let use = L.woodAt.map((o) => o.use).join(), lists = [P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), n = 0, begun = 0;
+        for (let m = 0; m < far; m += v * dt) {
+          // (looked at from no further behind than that: what is seen is then what the walker sees, but for what lies beside us)
+          if (back && m - begun > back) { begun = m; P.watch(false); P.watch(true); for (let k = 0; k < 3; k++) frame(0); was = grab().slice(); if (show) shot = full(); lists = [P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`); use = L.woodAt.map((o) => o.use).join(); }
+          P.eye.x += Math.sin(yaw) * v * dt; P.eye.z += Math.cos(yaw) * v * dt; frame(dt); n++;
+          const now = grab(), hit = []; let all = 0;
+          for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { let s = 0; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { const k = ((y * B + j) * W + x * B + i) * 4; s += Math.abs(now[k] - was[k]) + Math.abs(now[k + 1] - was[k + 1]) + Math.abs(now[k + 2] - was[k + 2]); } s /= 3 * B * B; all += s; total[y * X + x] += s; if (s > 5) hit.push([x, y, s]); }
+          const use1 = L.woodAt.map((o) => o.use).join(), lists1 = [P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`);
+          if (hit.length) {
+            // (neighbours belong together)
+            const left = new Map(hit.map((h) => [h[1] * X + h[0], h])), what = [use1 !== use && "far shadows anew", lists1[0] !== lists[0] && "trees chosen anew", lists1[1] !== lists[1] && "low things chosen anew"].filter(Boolean).join(", ");
+            while (left.size) { const [[k0, h0]] = left, q = [h0], part = []; left.delete(k0); while (q.length) { const h = q.pop(); part.push(h); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const k = (h[1] + j) * X + h[0] + i, e = left.get(k); if (e) left.delete(k), q.push(e); } }
+              const xs = part.map((h) => h[0]), ys = part.map((h) => h[1]); seams.push({ m, n: part.length, s: Math.max(...part.map((h) => h[2])), x: Math.min(...xs) * B, y: Math.min(...ys) * B, w: (Math.max(...xs) - Math.min(...xs) + 1) * B, h: (Math.max(...ys) - Math.min(...ys) + 1) * B, what, frame: n }); }
+          }
+          if (show) { const big = seams.filter((q) => q.frame === n && q.n * q.s > 24).sort((a, b) => b.n * b.s - a.n * a.s)[0], next = full();
+            if (big && (out.pics ??= 0) < 14) { out.pics++; const k = c.width / W, pad = 60, x = Math.max(0, big.x * k - pad), y = Math.max(0, big.y * k - pad), w = Math.min(c.width - x, big.w * k + 2 * pad), h = Math.min(c.height - y, big.h * k + 2 * pad), q = document.createElement("canvas"); q.width = 2 * w + 8; q.height = h; const e = q.getContext("2d"); e.drawImage(shot, x, y, w, h, 0, 0, w, h); e.drawImage(next, x, y, w, h, w + 8, 0, w, h); big.url = q.toDataURL("image/png"); }
+            shot = next; }
+          was = now.slice ? now.slice() : now; use = use1; lists = lists1;
+          await rest();
+        }
+        P.watch(false); P.calm(false); P.eye.up = 1.7; L.noWood = false; L.sun.castShadow = true;
+        out.push({ km, name: document.getElementById("place").textContent, n, seams, moved: [...total].filter((v) => v > 12).length / total.length });
+      }
+      return out;
+    }, [opt("at", "31.8,27.7,20.8,15.4").split(",").map(Number), Number(opt("pace", 2)), Number(opt("far", 40)), Number(opt("up", 1.7)), !!opt("out", ""), opt("less", "").split(","), Number(opt("back", 0))]);
+    let pic = 0;
+    for (const o of r) {
+      const by = {}; for (const q of o.seams) { const e = (by[q.what || "by itself"] ??= [0, 0, 0]); e[0]++; e[1] = Math.max(e[1], q.n); e[2] = Math.max(e[2], q.s); }
+      tell(!o.seams.length, `${o.name}: ${o.seams.length} seams, ${o.seams.reduce((a, q) => a + q.n, 0)} squares in all, in ${o.n} frames, ${opt("far", 40)} m on${o.seams.length ? `: ${Object.entries(by).sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, w, s]]) => `${n} ${k} (the largest ${w} squares, by ${s.toFixed(0)} of 255)`).join("; ")}` : ""}; ${(100 * o.moved).toFixed(1)}% of the picture changed in all`);
+      for (const q of o.seams.sort((a, b) => b.n * b.s - a.n * a.s).slice(0, 8)) { console.log(`     at ${q.m.toFixed(1)} m: ${q.n} squares, by ${q.s.toFixed(0)}, ${q.w}x${q.h} at ${q.x},${q.y} of 640; ${q.what || "by itself"}`); if (q.url) writeFileSync(`${opt("out")}-seam${pic++}-${o.km}-${q.m.toFixed(1)}m.png`, Buffer.from(q.url.split(",")[1], "base64")); }
+    }
+    console.log(since());
+  }
+  if (what.includes("shadows")) {
+    // do shadows end some way round us, or change there (the owner, 2026-12-24: "very obvious when taking an overhead shot and moving, the shadows are only rendered for objects within some
+    // certain radius")? From 60 m up, what lies in shadow at each distance, as drawn, held against the same with sharp ones as far as 300 m, and against none
+    await page.evaluate(HELP);
+    const r = await page.evaluate(async ([at, show, turn]) => {
+      const P = painted, L = P.parts.light, out = [], c = document.getElementById("view"), RING = [60, 100, 150, 200, 300, 450];
+      for (const km of at) {
+        await go(km); P.herds.on = false; P.herds.clear(); P.wood().leaves.mesh.visible = false;
+        await aloft(60, -0.42, turn);
+        const now = above(), url = show && c.toDataURL();
+        L.noWood = true; L.sun.castShadow = false; const none = above(); L.noWood = false; L.sun.castShadow = true;
+        P.sharp(300); above(); const all = above(), url2 = show && c.toDataURL(); P.sharp(); above();
+        const tan = Math.tan((P.parts.cam.fov * Math.PI) / 360), w = c.width, h = c.height, a = RING.map(() => [0, 0, 0, 0]), l = (d, k) => 0.3 * d[k] + 0.6 * d[k + 1] + 0.1 * d[k + 2];
+        for (let y = 0; y < h; y++) {
+          const down = 0.42 - Math.atan((1 - (2 * (y + 0.5)) / h) * tan), d = down > 0.05 ? 62 / Math.tan(down) : 1e9, i = RING.findLastIndex((v) => v <= d);
+          if (i < 0 || d > 700) continue;
+          // (of what lies in shadow with sharp ones everywhere: how much light is left there, as drawn and as it should be)
+          for (let x = 0; x < w; x++) { const k = (y * w + x) * 4, n = l(none, k), v = l(all, k), q = a[i]; q[0]++; if (v < n * 0.85) q[1]++, (q[2] += l(now, k) / n), (q[3] += v / n); }
+        }
+        out.push({ km, name: document.getElementById("place").textContent, url, url2, a: a.map((q, i) => ({ from: RING[i], n: q[0], share: q[1] / q[0], now: q[2] / q[1], whole: q[3] / q[1] })).filter((q) => q.n > w * 6 && q.share > 0.004) });
+        P.eye.up = 1.7; P.wood().leaves.mesh.visible = true; P.herds.on = true;
+      }
+      return out;
+    }, [opt("at", "31.8,15.4,21").split(",").map(Number), !!opt("out", ""), Number(opt("turn", 0))]);
+    for (const [i, o] of r.entries()) {
+      if (o.url) for (const [k, u] of [["drawn", o.url], ["sharp", o.url2]]) writeFileSync(`${opt("out")}-${i}-${k}.png`, Buffer.from(u.split(",")[1], "base64"));
+      const p = (v) => `${(100 * v).toFixed(0)}%`, bad = o.a.filter((q) => q.now > q.whole + 0.05);
+      tell(!bad.length, `${o.name}: from 60 m up, light left where there is shadow with sharp ones everywhere: ${o.a.map((q) => `from ${q.from} m ${p(q.now)}, should be ${p(q.whole)} (${(100 * q.share).toFixed(1)}% of the ground there)`).join("; ")}`);
+    }
+    console.log(since());
+  }
+  if (what.includes("kinds")) {
+    // (three kinds of shadow follow on each other as one comes near: those of the further picture, of the nearer one, and the sharp ones. The same ground is drawn with each, from high up, where they lie open:
+    // squares of 1/160 of the width that are another by over 10 of 255 will be seen to change when one gives way to the next. Birches threw whole ovals as far as 340 m, and thin ones
+    // nearer. `shadows` holds only against each other how dark the ground is all in all, and found nothing. --up=45; --count: how many triangles each picture takes)
+    await page.evaluate(HELP);
+    const r = await page.evaluate(async ([at, up, show, count, turn]) => {
+      const P = painted, L = P.parts.light, cam = P.parts.cam, dev = P.parts.dev(), R = P.renderer, W = dev.out.width, H = dev.out.height, B = Math.round(W / 160), X = Math.floor(W / B), Y = Math.floor(H / B), st = P.style(), paint = st.draw, out = [], rest = () => new Promise((f) => setTimeout(f, 0));
+      P.herds.on = false; P.life.next = { stream: 1e9, skein: 1e9, circle: 1e9, flush: 1e9 };
+      for (const km of at) {
+        await go(km); P.herds.clear(); for (const f of P.life.flocks) f.mesh.visible = false; P.wood().leaves.mesh.visible = false; P.calm(true); st.draw = () => "";
+        const yaw = P.eye.yaw + turn, fr = (dt = 0) => { P.eye.yaw = yaw; P.eye.pitch = -0.33; P.eye.up = up; P.draw(dt); }, take = () => { for (let i = 0; i < 4; i++) fr(); const f = new Uint8Array(W * H * 4); R.readRenderTargetPixels(dev.out, 0, 0, W, H, f); return f; };
+        fr(9); fr(1); P.settle(); await rest();
+        const M = R.properties.get(P.parts.land.mesh.material).uniforms.woodM.value, use = L.woodAt[0].use, V = cam.position.clone().constructor, full = take();
+        P.sharp(1); const near = take(), keep = [M[0].clone(), M[1].clone()]; for (const m of [M[0], M[1]]) m.makeTranslation(9, 9, 0); const far = take(); keep.forEach((m, i) => M[i].copy(m)); P.sharp(); fr();
+        // (only about where the one gives way to the other: close by the far ones are coarse, and never seen. By where the ground lies under a square, as if it were level)
+        const c = L.gridAt.clone(), right = new V(0, 1, 0).cross(L.dir).normalize(), upw = L.dir.clone().cross(right), low = c.y, a = [["sharp ones by those of the nearer picture", full, near, 0, 0, 0], ["nearer picture's by the further one's", near, far, 0, 0, 0]], hit = [];
+        for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
+          const v = new V((2 * (x + 0.5)) / X - 1, (2 * (y + 0.5)) / Y - 1, 0.5).unproject(cam).sub(cam.position).normalize(); if (v.y > -0.03) continue;
+          const g = v.multiplyScalar((low - cam.position.y) / v.y).add(cam.position), o = g.clone().sub(c), u = g.clone().applyMatrix4(keep[use]), e = 2 * Math.max(Math.abs(u.x - 0.5), Math.abs(u.y - 0.5)), h = Math.max(Math.abs(o.x), Math.abs(o.z), Math.abs(o.dot(right)), Math.abs(o.dot(upw))) / L.near, inn = [h > 0.6 && h < 0.99, h > 1 && e > 0.72 && e < 0.97];
+          a.forEach((q, i) => { if (!inn[i]) return; let s = 0, t = 0; for (let j = 0; j < B; j++) for (let k = 0; k < B; k++) { const p = ((y * B + j) * W + x * B + k) * 4; s += 0.3 * q[1][p] + 0.6 * q[1][p + 1] + 0.1 * q[1][p + 2]; t += 0.3 * q[2][p] + 0.6 * q[2][p + 1] + 0.1 * q[2][p + 2]; } const d = (s - t) / B / B; q[3]++; if (d > 10) q[4]++; if (d < -10) q[5]++; if (Math.abs(d) > 10) hit.push([i, x, y, d]); });
+        }
+        const o = { km, name: document.getElementById("place").textContent, a: a.map((q) => [q[0], q[4] / q[3], q[5] / q[3]]) };
+        if (count) { const e = { x: P.eye.x, z: P.eye.z }, tell = (w, r, half, tall, fine) => { let n = 0, t = 0; const box = { m: new V(e.x + Math.sin(yaw) * half * (half > 300 ? 0.85 : 0.6), low, -(e.z + Math.cos(yaw) * half * (half > 300 ? 0.85 : 0.6))), right, up: upw, half }; for (const l of w.shades(e, r, box, tall, fine)) for (const m of l) n += m.geometry.instanceCount, (t += (m.geometry.instanceCount * m.geometry.index.count) / 3); return `${n} of ${(t / 1e6).toFixed(2)} M`; }; o.count = `nearer, trees by last ${tell(P.wood(), 700, 230, 0, false)}, by middle ${tell(P.wood(), 700, 230, 0, true)}, low ${tell(P.low(), 420, 230, 0)}; further, trees by last ${tell(P.wood(), 1400, 620, 0, false)}, by middle ${tell(P.wood(), 1400, 620, 0, true)}, low over 1.3 m ${tell(P.low(), 600, 620, 1.3)}, all low ${tell(P.low(), 600, 620, 0)}`; }
+        if (show) { const pic = (f) => { const c = document.createElement("canvas"), im = new ImageData(W, H); c.width = W; c.height = H; for (let y = 0; y < H; y++) for (let x = 0; x < W * 4; x++) im.data[y * W * 4 + x] = x % 4 === 3 ? 255 : f[(H - 1 - y) * W * 4 + x]; c.getContext("2d").putImageData(im, 0, 0); return c; }, c = document.createElement("canvas"); c.width = 2 * W; c.height = 2 * H; const g = c.getContext("2d"); [full, near, far, near].forEach((f, i) => { g.drawImage(pic(f), (i % 2) * W, (i >> 1) * H); g.fillStyle = "#fff"; g.font = "16px sans-serif"; g.fillText(["as it is", "the nearer picture alone", "the further picture alone", "where they are another: orange sharp, blue the two pictures"][i], (i % 2) * W + 8, (i >> 1) * H + 20); }); for (const [i, x, y] of hit) (g.strokeStyle = i ? "#04f" : "#f80"), g.strokeRect(W + x * B, H + H - (y + 1) * B, B, B); o.url = c.toDataURL("image/jpeg", 0.9); }
+        out.push(o); P.calm(false); st.draw = paint; P.eye.up = 1.7; P.wood().leaves.mesh.visible = true;
+      }
+      return out;
+    }, [opt("at", "31.8,27.7,20.8").split(",").map(Number), Number(opt("up", 45)), !!opt("out", ""), args.includes("--count"), Number(opt("turn", 0))]);
+    for (const o of r) {
+      tell(o.a.every((q) => q[1] + q[2] < 0.02), `${o.name}: ${o.a.map(([n, d, l]) => `${n}, ${(100 * (d + l)).toFixed(1)}% of the ground is another (${(100 * d).toFixed(1)}% darker, ${(100 * l).toFixed(1)}% lighter)`).join("; ")}`);
+      if (o.count) console.log(`     throwers and triangles: ${o.count}`);
+      if (o.url) writeFileSync(`${opt("out")}-${o.km}.jpg`, Buffer.from(o.url.split(",")[1], "base64"));
+    }
+    console.log(since());
+  }
+  if (what.includes("nearing")) {
+    // (does anything change its look or its shadow at once as one comes nearer, whatever is behind it: a version of itself, a kind of shadow, an edge of something that goes with us? One thing after another is
+    // looked at from one and the same spot, 60 m off and up, so that its picture stands still, while the walker comes from 900 m to 15 m in steps of 5%, and all is as it is for them there. What changes from
+    // one step to the next is a handover, and how much of the thing and its shadow it takes says how rough. After the owner's two films of shadows that dissolve into others, 2026-12-24.
+    // --at=km,...: at each the nearest of each kind that stands by itself on dry ground; --of=names; --n=how many; --out=PATH: each at its worst step, before and after, and the whole way)
+    await page.evaluate(HELP);
+    const r = await page.evaluate(async ([at, most, show, of]) => {
+        const P = painted, L = P.parts.light, G = P.parts.grids, cam = P.parts.cam, dev = P.parts.dev(), R = P.renderer, scene = P.wood().group.parent, W = dev.out.width, H = dev.out.height, st = P.style(), paint = st.draw, out = [], V = cam.position.clone().constructor, rest = (n = 0) => new Promise((f) => setTimeout(f, n));
+        { const set = L.set.bind(L); L.set = (w, sun, storm) => set({ ...w, wind: 0 }, sun, storm); }
+        P.herds.on = false; P.life.next = { stream: 1e9, skein: 1e9, circle: 1e9, flush: 1e9 };
+        for (const km of at) {
+          await go(km); P.herds.clear(); for (const f of P.life.flocks) f.mesh.visible = false; P.wood().leaves.mesh.visible = false; P.calm(true); st.draw = () => ""; P.draw(0);
+          const o = P.origin(), ex = P.eye.x + o.x, ez = P.eye.z + o.z, flat = Math.hypot(L.dir.x, L.dir.z), sx = -L.dir.x / flat, sz = L.dir.z / flat, len = Math.min(5, flat / L.dir.y), all = [];
+          for (const [low, w] of [[0, P.wood()], [1, P.low()]]) for (let i = 0; i < w.T.length / 6; i++) { const x = w.T[i * 6], z = w.T[i * 6 + 2], d = Math.hypot(x - ex, z - ez); if (d < 900) all.push({ x, z, d, low, h: w.told[i * 9], k: w.T[i * 6 + 4] % 50 + (w.T[i * 6 + 4] >= 100 ? w.T[i * 6 + 4] - (w.T[i * 6 + 4] % 50) : 0) }); }
+          const near = new Map(); for (const a of all) { const k = `${Math.floor(a.x / 40)} ${Math.floor(a.z / 40)}`; (near.get(k) ?? near.set(k, []).get(k)).push(a); }
+          const by = (x, z, r) => { let n = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const b of near.get(`${Math.floor(x / 40) + i} ${Math.floor(z / 40) + j}`) ?? []) if (b.h > 1 && Math.hypot(b.x - x, b.z - z) < r) n++; return n; }, pick = new Map();
+          for (const a of all.sort((p, q) => p.d - q.d)) {
+            const name = a.k; if (pick.has(name) || a.h < 0.8 || (of.length && !of.includes(name))) continue;
+            const s = a.h * len; if (by(a.x, a.z, 3 + a.h * 0.4) > 1 || by(a.x + sx * s * 0.6, a.z + sz * s * 0.6, 3 + a.h * 0.4) > (s * 0.6 < 3 + a.h * 0.4 ? 1 : 0)) continue;
+            if ([0, 0.3, 0.6, 0.9, 1.2].some((e) => G.film(a.x + sx * s * e, a.z + sz * s * e))) continue;
+            pick.set(name, a); if (pick.size >= most) break;
+          }
+          for (const [name, a] of pick) {
+            // (from the side, so that its shadow lies across the picture; the walker comes the same way, high enough to see it)
+            const foot = G.height(a.x, a.z),
+              // (behind a hill nobody sees it: a tree that comes out from there is no handover. So from that side from which it is hidden the least)
+              open = (d, fx, fz) => { const y0 = G.height(a.x - fx * d, a.z - fz * d) + 2 + 0.12 * d, y1 = foot + 0.3; for (let t = 0.03; t < 0.97; t += Math.min(0.03, 6 / d)) if (G.height(a.x - fx * d * (1 - t), a.z - fz * d * (1 - t)) > y0 + (y1 - y0) * t) return false; return true; },
+              sides = [90, -90, 65, -65, 115, -115].map((q) => Math.atan2(sx, sz) + (q * Math.PI) / 180), hid = (az) => { let n = 0; for (let d = 600; d > 15; d /= 1.05) n += +!open(d, Math.sin(az), Math.cos(az)); return n; }, seenBest = sides.map((az) => [hid(az), az]).sort((p, q) => p[0] - q[0])[0];
+            if (seenBest[0] > 40) continue;
+            const az = seenBest[1], fx = Math.sin(az), fz = Math.cos(az), size = a.h * (1 + len), D = Math.max(14, size * 1.5), steps = Math.ceil(Math.log(900 / 15) / Math.log(1.05)), pics = [], ds = [], fov = cam.fov;
+            const put = (d) => { const q = P.origin(); P.eye.x = a.x - q.x - fx * d; P.eye.z = a.z - q.z - fz * d; P.eye.yaw = az; P.eye.up = 2 + 0.12 * d; P.eye.pitch = Math.atan2(foot - G.height(a.x - fx * d, a.z - fz * d) - P.eye.up, d); };
+            const look = () => { const p = cam.position.clone(), q = cam.quaternion.clone(), u = P.origin(), cx = a.x + sx * a.h * len * 0.5, cz = a.z + sz * a.h * len * 0.5; cam.position.set(cx - fx * D * 0.8 - u.x, foot + D * 0.75, u.z - cz + fz * D * 0.8); cam.lookAt(cx - u.x, foot + a.h * 0.3, u.z - cz); cam.updateMatrixWorld(); const dirty = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = false; dev.run(R, scene, cam); R.shadowMap.needsUpdate = dirty; const f = new Uint8Array(W * H * 4); R.readRenderTargetPixels(dev.out, 0, 0, W, H, f); cam.position.copy(p); cam.quaternion.copy(q); cam.updateMatrixWorld(); const l = new Uint8Array(W * H); for (let i = 0; i < l.length; i++) l[i] = 0.3 * f[i * 4] + 0.6 * f[i * 4 + 1] + 0.1 * f[i * 4 + 2]; return [l, show && f]; };
+            const clear = [];
+            // (as sharp as the walker sees it from there, on 1080 lines: this picture is so many times as close)
+            const soft = (l, d) => { const k = Math.min(24, Math.round((d * (H / 1080)) / D)); if (k < 2) return l; const m = new Uint8Array(l.length); for (let y = 0; y < H; y += k) for (let x = 0; x < W; x += k) { let v = 0, n = 0; for (let j = y; j < Math.min(H, y + k); j++) for (let i = x; i < Math.min(W, x + k); i++) (v += l[j * W + i]), n++; v /= n; for (let j = y; j < Math.min(H, y + k); j++) m.fill(v, j * W + x, j * W + Math.min(W, x + k)); } return m; };
+            for (let i = 0; i <= steps; i++) { const d = 900 / 1.05 ** i; put(d); clear.push(open(d, fx, fz)); P.step(0); put(d); if (!i) for (let k = 0; k < 40 || (P.busy() && k < 400); k++) P.step(0), put(d), await rest(4); P.draw(0); put(d); P.draw(0); pics.push(look()); ds.push(d); if (i % 8 === 0) await rest(); }
+            // (what is the thing and its shadow: what is another without them, near by or far off)
+            const seen = [P.wood().group.visible, P.low().group.visible]; P.wood().group.visible = P.low().group.visible = false; const none = L.noWood, cast = L.sun.castShadow; L.noWood = true; L.sun.castShadow = false; P.draw(0); const bare = look()[0]; L.noWood = none; L.sun.castShadow = cast; [P.wood().group.visible, P.low().group.visible] = seen;
+            let mine = 0; const last = pics[steps][0], half = pics[steps >> 1][0]; for (let i = 0; i < bare.length; i++) if (Math.abs(last[i] - bare[i]) > 12 || Math.abs(half[i] - bare[i]) > 12) mine++;
+            const row = []; for (let i = 1; i <= steps; i++) { if (!clear[i] || !clear[i - 1]) continue; let n = 0; const [p, q] = [soft(pics[i - 1][0], ds[i]), soft(pics[i][0], ds[i])]; for (let j = 0; j < p.length; j++) if (Math.abs(p[j] - q[j]) > 12) n++; row.push([ds[i], n / Math.max(1, mine)]); }
+            const e = { km, name, low: a.low, h: a.h, row, hid: clear.filter((q, i) => !q && ds[i] < 600).length, mine: mine / (W * H) };
+            if (show) { const pic = (f) => { const c = document.createElement("canvas"), im = new ImageData(W, H); c.width = W; c.height = H; for (let y = 0; y < H; y++) for (let x = 0; x < W * 4; x++) im.data[y * W * 4 + x] = x % 4 === 3 ? 255 : f[(H - 1 - y) * W * 4 + x]; c.getContext("2d").putImageData(im, 0, 0); return c; }, worst = row.map((q) => [q[1], ds.indexOf(q[0])]).filter(([, i]) => ds[i] < 600).sort((p, q) => q[0] - p[0]).slice(0, 3), c = document.createElement("canvas"); c.width = 1920; c.height = 4 * 270; const g = c.getContext("2d"); g.font = "14px sans-serif"; const at1 = (f, x, y, t) => { g.drawImage(pic(f), x, y, 480, 270); g.fillStyle = "#fff"; g.fillText(t, x + 6, y + 16); }; worst.forEach(([v, i], k) => { at1(pics[i - 1][1], 0, k * 270, `${name}, ${ds[i - 1].toFixed(0)} m`); at1(pics[i][1], 480, k * 270, `${ds[i].toFixed(0)} m: ${(100 * v).toFixed(0)}% another`); }); const way = [600, 340, 200, 138, 115, 80, 50, 25]; way.forEach((d, k) => { const i = ds.findIndex((q) => q <= d); at1(pics[i][1], 960 + (k % 2) * 480, (k >> 1) * 270, `${ds[i].toFixed(0)} m`); }); e.url = c.toDataURL("image/jpeg", 0.9); }
+            out.push(e); await rest();
+          }
+          P.calm(false); st.draw = paint; P.eye.up = 1.7; P.wood().leaves.mesh.visible = true;
+        }
+        return out;
+      }, [opt("at", "10.8,34.3").split(",").map(Number), Number(opt("n", 5)), !!opt("out", ""), wanted]);
+    for (const o of r) {
+      o.name = called(o.name);
+      // (further off than 600 m it is a few points high)
+      const row = o.row.filter(([d]) => d < 600), worst = [...row].sort((a, b) => b[1] - a[1]).slice(0, 3);
+      tell(worst[0][1] < 0.12, `${o.name}${o.low ? " (low)" : ""}, ${o.h.toFixed(1)} m, at ${o.km} km: the most of it and its shadow that is another 5% nearer: ${worst.map(([d, v]) => `${(100 * v).toFixed(0)}% at ${d.toFixed(0)} m`).join(", ")}`);
+      if (args.includes("--row")) console.log(`     ${row.map(([d, v]) => `${d.toFixed(0)}:${(100 * v).toFixed(0)}`).join(" ")}`);
+      if (o.url) writeFileSync(`${opt("out")}-${o.km}-${o.name}.jpg`, Buffer.from(o.url.split(",")[1], "base64"));
+    }
+    console.log(since());
+  }
+  if (what.includes("company")) {
+    // (the owner, 2026-12-24: "You can see the shadow popping here it's very obvious with the animals on the left." They had none until they came into the square of the sharp ones, and no reflection where the film
+    // rises toward us.) The herd stands still, and so do the wind and the light; we stand at several distances, and look at it through a glass, so that it is always as large
+    await page.evaluate(HELP);
+    const r = await page.evaluate(async ([dry, wet, show]) => {
+      const P = painted, G = P.parts.grids, L = P.parts.light, R = P.renderer, cam = P.parts.cam, dev = P.parts.dev(), scene = P.wood().group.parent, bands = P.herds.bands, figures = L.figures, st = P.style(), paint = st.draw, W = dev.out.width, H = dev.out.height, out = [], rest = () => new Promise((f) => setTimeout(f, 0));
+      for (const [km, film] of [...dry.map((k) => [k, false]), ...wet.map((k) => [k, true])]) {
+        await go(km); for (let i = 0; i < 90; i++) P.step(1 / 30); P.settle(); P.calm(true); st.draw = () => ""; P.draw(0);
+        const w = P.where(), o = P.origin(), yaw = w.yaw, name = document.getElementById("place").textContent, off = (h) => Math.hypot(h.herd.home.x - w.x, h.herd.home.z - w.z),
+          h = P.herds.all.filter((h) => G.film(h.herd.home.x, h.herd.home.z) === film && h.herd.animals.length > 2 && off(h) < 300).sort((a, b) => off(a) - off(b))[0];
+        if (!h) { out.push({ km, name, film }); P.calm(false); st.draw = paint; continue; }
+        // (a film is seen from where we came to it, and no further off: who knows what lies there)
+        const m = h.herd.home, D = off(h), to = film ? Math.atan2(m.x - w.x, m.z - w.z) : yaw, rows = [],
+          look = (d) => { /* (twice: a phone draws its shadows every other frame) */ P.draw(0); P.draw(0); const fov = cam.fov, q = cam.quaternion.clone(); cam.fov = (2 * Math.atan(9 / d) * 180) / Math.PI; cam.updateProjectionMatrix(); cam.lookAt(m.x - o.x, G.height(m.x, m.z) + (film ? 0 : 1), o.z - m.z); cam.updateMatrixWorld(); R.shadowMap.needsUpdate = false; return () => { cam.fov = fov; cam.quaternion.copy(q); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }; },
+          grab = () => { dev.run(R, scene, cam); const f = new Uint8Array(W * H * 4); R.readRenderTargetPixels(dev.out, 0, 0, W, H, f); return f; },
+          other = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 15) n++; return n; };
+        for (const d of film ? [1, 0.85, 0.7, 0.55, 0.45].map((k) => D * k) : [250, 170, 135, 115, 90, 60]) {
+          P.eye.x = m.x - o.x - Math.sin(to) * d; P.eye.z = m.z - o.z - Math.cos(to) * d; P.eye.yaw = to; P.eye.pitch = 0; P.eye.up = film ? 4.6 : 0.2 * d; P.draw(9);
+          let back = look(d); const a = grab(); let part;
+          if (film) {
+            const seen = bands.map((b) => [b.mirror.visible, b.mesh.visible]);
+            for (const b of bands) b.mirror.visible = false; const b1 = grab(); for (const b of bands) b.mesh.visible = false; const none = grab(); bands.forEach((b, i) => ([b.mirror.visible, b.mesh.visible] = seen[i]));
+            back(); part = other(a, b1) / other(b1, none);
+          } else {
+            back(); if (figures) L.figures = []; for (const b of bands) b.mesh.castShadow = false; back = look(d); const b1 = grab(); back(); if (figures) L.figures = figures; for (const b of bands) b.mesh.castShadow = true;
+            part = 0; for (let i = 0; i < a.length; i += 4) part += Math.max(0, b1[i] + b1[i + 1] + b1[i + 2] - a[i] - a[i + 1] - a[i + 2]); part /= 3 * 255;
+          }
+          const row = { d, part };
+          if (show) { const c = document.createElement("canvas"), im = new ImageData(W, H); c.width = W; c.height = H; for (let y = 0; y < H; y++) for (let x = 0; x < W * 4; x++) im.data[y * W * 4 + x] = x % 4 === 3 ? 255 : a[(H - 1 - y) * W * 4 + x]; c.getContext("2d").putImageData(im, 0, 0); row.url = c.toDataURL("image/png"); }
+          rows.push(row); await rest();
+        }
+        st.draw = paint; P.calm(false); P.eye.up = 1.7; out.push({ km, name, film, kind: h.kind, n: h.herd.animals.length, rows });
+      }
+      return out;
+    }, [opt("at", "5").split(",").filter(Boolean).map(Number), opt("film", "9.6").split(",").filter(Boolean).map(Number), !!opt("out", "")]);
+    for (const o of r) {
+      if (!o.rows) { tell(false, `${o.name}, ${o.km} km: no herd ${o.film ? "in a film of water" : "on dry ground"} within 300 m, so nothing was looked at`); continue; }
+      const v = o.rows.map((q) => q.part), most = Math.max(...v), least = Math.min(...v);
+      if (!o.film && most < 10) { tell(false, `${o.name}, ${o.km} km: ${o.n} of ${o.kind} stand in the shade at every distance, so nothing was looked at`); continue; }
+      tell(most > (o.film ? 0.3 : 10) && least > (o.film ? 0.7 : 0.5) * most, /* (how much of the ground under a herd is seen goes by the land, too: 0.62 for musk oxen on rough ice, with a low sun) */ `${o.name}: ${o.n} of ${o.kind}, ${o.film ? "their reflection for each point of themselves" : "how dark their shadows make the ground"}: ${o.rows.map((q) => `at ${q.d.toFixed(0)} m ${q.part.toFixed(o.film ? 2 : 0)}`).join(", ")}`);
+      for (const q of o.rows) if (q.url) writeFileSync(`${opt("out")}-${o.km}-${q.d.toFixed(0)}m.png`, Buffer.from(q.url.split(",")[1], "base64"));
+    }
+    console.log(since());
   }
   if (what.includes("dome")) {
     // does the ground's shading grow finer in a ring round us as we walk (the owner, 2026-12-24: "like shading grows in detail in a dome around where I'm standing")? The same picture, drawn as
@@ -926,6 +1274,332 @@ try {
     }
     console.log(since());
   }
+  if (what.includes("mended")) {
+    // (what was only sketched for the first picture is laid in full where it lies, the nearest first: how soon, and is it then to the last bit what a laying of all of it gives, the picture behind us too?
+    // --next: at the next place, that was laid beforehand)
+    for (const place of opt("places", "2").split(",").map(Number)) {
+      const r = await page.evaluate(async ([place, next]) => {
+        const P = painted, G = P.parts.grids, c = document.getElementById("view"), t = document.createElement("canvas"), rest = () => new Promise((f) => setTimeout(f, 1)), [W, H] = [(t.width = c.width), (t.height = c.height)], g = t.getContext("2d", { willReadFrequently: true });
+        const pic = () => { P.set({ time: 20 }); P.pose(1e3); P.style().resize(W, H, true); for (let i = 0; i < 6; i++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; };
+        await P.go(place);
+        let readied = 0;
+        if (next) {
+          P.quiet(true);
+          const t0 = performance.now();
+          while (!P.foreDone() && performance.now() - t0 < 100000) { P.step(1 / 30); await rest(); }
+          readied = P.foreDone() ? performance.now() - t0 : -1;
+          P.quiet(false);
+          await P.go((place + 1) % P.places().length);
+        }
+        const t0 = performance.now(), row = Math.floor((P.where().z - G.now[0].spec.z0) / 256), at = {}, lies0 = P.lies();
+        for (let k = 0; (P.completing() || P.busy()) && k < 30000; k++) {
+          P.step(0); if (k % 3 === 0) await rest();
+          const [f, m] = P.sketchy(), sec = (performance.now() - t0) / 1000;
+          if (!at.by && !/1/.test(f.slice(Math.max(0, row - 1), row + 2))) at.by = sec;
+          if (!at.fine && !/1/.test(f)) at.fine = sec;
+          if (!at.all && !/1/.test(f + m)) at.all = sec;
+        }
+        at.end = (performance.now() - t0) / 1000;
+        const yaw = P.eye.yaw, look = () => [0, 3.14, -1.6].map((a) => { P.eye.yaw = yaw + a; P.quiet(true); for (let i = 0; i < 60; i++) P.draw(0); P.quiet(false); const v = pic(); P.eye.yaw = yaw; return v; }),
+          keep = () => [0, 1].map((gi) => ({ h: G.now[gi].heights.slice(), n: G.now[gi].nrm.slice(), k: G.now[gi].kinds.slice(), p: G.now[gi].pools.slice(), off: G.now[gi].off.map((o) => o.slice()), at: `${G.now[gi].spec.x0} ${G.now[gi].spec.z0}` })),
+          stand = () => [P.wood(), P.low()].map((w) => { const s = new Set(); for (let i = 0; i < w.T.length; i += 6) s.add(Array.from(w.T.subarray(i, i + 6)).join()); return s; });
+        P.parts.light.noWood = true;
+        P.parts.light.turn(9); // (the hills' new shadows come in over three seconds)
+        const a = keep(), A = stand(); for (let k = 0; k < 60; k++) P.step(0), await rest();
+        // (as on a phone: what stands far off is drawn as pictures, and those are taken as they are first needed, one kind in a frame)
+        if (P.wood().cards) for (let k = 0; k < 8; k++) look();
+        const pa = look();
+        for (const gi of [0, 1]) { const p = P.lay(gi); let on = true; p.then(() => (on = false)); while (on) { P.step(0); await rest(); } }
+        const b = keep(), B = stand(), pb = look();
+        P.parts.light.noWood = false;
+        const other = (x, y) => { let n = 0; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) n++; return n; };
+        return { km: P.day() / 1000, at, lies0, readied, same: a.map((q, i) => q.at === b[i].at), land: a.map((q, i) => ["h", "n", "k", "p"].map((k) => other(q[k], b[i][k])).concat(q.off.map((o, j) => other(o, b[i].off[j])))), stand: A.map((q, i) => [q.size, B[i].size, [...q].filter((k) => !B[i].has(k)).length]), pics: pa.map((v, i) => { let m = 0, n = 0; for (let k = 0; k < v.length; k++) { const d = Math.abs(v[k] - pb[i][k]); if (d > m) m = d; if (d > 8) n++; } return [m, n]; }) };
+      }, [place, args.includes("--next")]);
+      const sec = (v) => (v === undefined ? "at once" : `after ${v.toFixed(1)} s`);
+      tell(r.same.every(Boolean) && r.land.flat().every((n) => !n) && r.stand.every(([a, b, c]) => a === b && !c) && r.pics.every(([, n]) => n === 0), `${r.km.toFixed(1)} km${r.readied ? ` (${r.readied > 0 ? `laid in full beforehand in ${(r.readied / 1000).toFixed(0)} s; on coming: ${r.lies0}` : "it was not laid in full beforehand"})` : ""}: the land within 256 m in full ${sec(r.at.by)}, all of the fine land ${sec(r.at.fine)}, the middle too ${sec(r.at.all)}, its hills' shadows after ${r.at.end.toFixed(1)}; against a laying of all of it: numbers that differ ${JSON.stringify(r.land)}, trees and low things ${JSON.stringify(r.stand)}, the picture ahead, behind and to the left ${JSON.stringify(r.pics)}`);
+    }
+    console.log(since());
+  }
+  if (what.includes("own")) {
+    // (pops in the walker's own view, on the page as it is, walking its own way: at each step the new view is drawn with everything as it was a frame ago, and again as the page has it now. Whatever differs is
+    // not the view: something came, went, or took another shape at once. `onward` looks on from behind, and has to switch off for that much of what can pop: the owner saw it, and that did not, 2026-12-24.
+    // Whose it is: the same two pictures without sharp shadows, trees, low things, grass. The wind, the beasts, birds and what drifts in the air are still. --patient, as on the page; --pace= --s=seconds)
+    const r = await page.evaluate(async ([at, pace, secs, show, long]) => {
+      const P = painted, L = P.parts.light, cam = P.parts.cam, dev = P.parts.dev(), R = P.renderer, scene = P.wood().group.parent, W = dev.out.width, H = dev.out.height, st = P.style(), B = Math.round(W / 80), X = Math.floor(W / B), Y = Math.floor(H / B), rest = (ms) => new Promise((f) => setTimeout(f, ms)), out = [], shade = L.sun.shadow,
+        ways = [["all", () => {}, () => {}], ["sharp", () => (shade.intensity = 0), () => (shade.intensity = 1)], ["trees", () => (P.wood().group.visible = false), () => (P.wood().group.visible = true)], ["low", () => (P.low().group.visible = false), () => (P.low().group.visible = true)], ["grass", () => (P.parts.grass.group.visible = false), () => (P.parts.grass.group.visible = true)]].slice(0, long ? 1 : 5),
+        take = () => { const dirty = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = false; const o = ways.map(([, off, on]) => { off(); dev.run(R, scene, cam); on(); const f = new Uint8Array(W * H * 4); R.readRenderTargetPixels(dev.out, 0, 0, W, H, f); return f; }); R.shadowMap.needsUpdate = dirty; return o; },
+        jumps = (a, b) => { const h = []; for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { let s = 0; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { const k = ((y * B + j) * W + x * B + i) * 4; s += Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]); } s /= 3 * B * B; if (s > 5) h.push([x, y, s]); } return h; },
+        url = (f) => { const c = document.createElement("canvas"), im = new ImageData(W, H); c.width = W; c.height = H; for (let y = 0; y < H; y++) for (let x = 0; x < W * 4; x++) im.data[y * W * 4 + x] = x % 4 === 3 ? 255 : f[(H - 1 - y) * W * 4 + x]; c.getContext("2d").putImageData(im, 0, 0); return c; };
+      // (no wind at all: a step sets it, and only a drawing stills it for a check, so that one of the two pictures had wind and the other none)
+      { const set = L.set.bind(L); L.set = (w, sun, storm) => set({ ...w, wind: 0 }, sun, storm); }
+      for (const km of at) {
+        P.herds.on = false; await P.stand(km * 1000); P.herds.clear(); P.life.next = { stream: 1e9, skein: 1e9, circle: 1e9, flush: 1e9 }; for (const f of P.life.flocks) f.mesh.visible = false; P.wood().leaves.mesh.visible = false;
+        for (let k = 0; (P.busy() || k < 60) && k < 6000; k++) P.step(0), await rest(1);
+        P.calm(true); for (let k = 0; k < 6; k++) P.draw(1 / 30); st.was ??= st.draw; const paint = st.draw; st.draw = () => ""; P.walk(true, pace);
+        for (let k = 0; k < 45; k++) { P.step(1 / 30); P.draw(1 / 30); await rest(4); }
+        const o = { km, name: document.getElementById("place").textContent, frames: 0, skipped: 0, by: Object.fromEntries(ways.map(([n]) => [n, 0])), hit: 0, worst: [], each: [] }, from = P.where().day; let took = 0;
+        for (let n = 0; n < secs * 30; n++) {
+          const t = performance.now(), was = { ...P.origin() }, lists = [P.wood().was, P.low().was].map((q) => `${q.x} ${q.z}`).join(), use = L.woodAt.map((q) => q.use).join(), notes = P.notes.length;
+          P.step(1 / 30); const now = P.origin();
+          if (now.x !== was.x || now.z !== was.z) { P.draw(1 / 30); o.skipped++; continue; }
+          P.pose(1 / 30); const p = cam.position.clone(), q = cam.quaternion.clone(), a = take();
+          P.draw(1 / 30); const p1 = cam.position.clone(), q1 = cam.quaternion.clone(); cam.position.copy(p); cam.quaternion.copy(q); cam.updateMatrixWorld(); const b = take(); cam.position.copy(p1); cam.quaternion.copy(q1); cam.updateMatrixWorld();
+          const hits = ways.map(([n], i) => { const h = jumps(a[i], b[i]); o.by[n] += h.length; return h; }), h = hits[0]; o.frames++; o.each.push(h.length); if (h.length) o.hit++;
+          if (h.length) { const why = [[P.wood().was, P.low().was].map((q) => `${q.x} ${q.z}`).join() !== lists && "chosen anew", L.woodAt.map((q) => q.use).join() !== use && "far shadows anew", ...P.notes.slice(notes).map((q) => q.what)].filter(Boolean).join("+");
+            const e = { n: h.length, s: Math.max(...h.map((q) => q[2])), at: P.where().day, why, x: Math.min(...h.map((q) => q[0])), y: Math.min(...h.map((q) => q[1])), x1: Math.max(...h.map((q) => q[0])), y1: Math.max(...h.map((q) => q[1])), without: hits.slice(1).map((q) => q.length) };
+            if (o.worst.length < 10 || e.n > o.worst[o.worst.length - 1].n) { if (show) { const [c, d] = [url(a[0]), url(b[0])], q = document.createElement("canvas"); q.width = 2 * W + 8; q.height = H; const g = q.getContext("2d"); g.drawImage(c, 0, 0); g.drawImage(d, W + 8, 0); g.strokeStyle = "red"; g.lineWidth = 2; for (const [x, y] of h) for (const z of [0, W + 8]) g.strokeRect(z + x * B, H - (y + 1) * B, B, B); e.url = q.toDataURL("image/jpeg", 0.85); } o.worst.push(e); o.worst.sort((i, j) => j.n - i.n); o.worst.length = Math.min(10, o.worst.length); } }
+          took += performance.now() - t; await rest(Math.max(0, 33 - (performance.now() - t)));
+        }
+        P.walk(false); P.calm(false); st.draw = paint; o.gone = P.where().day - from; o.took = took / Math.max(1, o.frames); out.push(o);
+      }
+      return out;
+    }, [opt("at", "11.3").split(",").map(Number), pace, Number(opt("s", 6)), !!opt("out", ""), args.includes("--long")]);
+    for (const o of r) {
+      const all = o.by.all;
+      tell(!all, `${o.name}, ${o.gone.toFixed(0)} m on at ${pace}x: ${all} squares of 1/80 of the width jump, in ${o.hit} of ${o.frames} frames${o.skipped ? ` (${o.skipped} not looked at)` : ""}; ${o.took.toFixed(0)} ms a frame${all && o.by.sharp !== undefined ? `; without sharp shadows ${o.by.sharp}, without trees ${o.by.trees}, without low things ${o.by.low}, without grass ${o.by.grass}` : ""}`);
+      for (const [i, e] of o.worst.entries()) { console.log(`     ${e.n} squares, by ${e.s.toFixed(0)} at most, at ${(e.at / 1000).toFixed(3)} km, x ${e.x}-${e.x1}, up ${e.y}-${e.y1}; ${e.without.length ? `without sharp, trees, low, grass: ${e.without.join(", ")}; ` : ""}${e.why || "by itself"}`); if (e.url) writeFileSync(`${opt("out")}-${o.km}-${i}.jpg`, Buffer.from(e.url.split(",")[1], "base64")); }
+    }
+    console.log(since());
+  }
+  if (what.includes("behind")) {
+    // (walking on, or going up as by the E key, does anything come late from behind a hill, or for want of its shape? What the eye has a clear line to and is in no list, frame by frame, and what should be
+    // seen in full in a version that is not made yet. By count, nothing drawn, in time as it passes: --patient, as on the page. `--ways=1,6,30,up7,up30`: paces, and metres a second straight up. `--lay`: new land comes in
+    // meanwhile; give it `--s=35` in software)
+    for (const km of opt("at", "34.4,14.2,27.7").split(",").map(Number)) {
+      const r = await page.evaluate(async ([km, ways, secs, wrong, lay]) => {
+        const P = painted, cam = P.parts.cam, e = P.eye, G = P.parts.grids, two = [["tree", P.wood()], ["low", P.low()]], out = [], rest = (ms) => new Promise((f) => setTimeout(f, ms)), TOLD = 9, tan = Math.tan(Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect)), PT = 1303.7 * P.fine();
+        // (does it see a fault when there is one? --wrong=30: things are taken for hidden though their tops stand 30 m over the hill)
+        if (wrong) { const h = P.horizon, was = h.hides.bind(h); h.hides = (x, z, r, top, stay) => was(x, z, r, top - wrong, stay); }
+        for (const way of ways) {
+          const up = way.startsWith("up") ? Number(way.slice(2)) : 0;
+          e.up = 1.7; await P.stand(km * 1000);
+          for (let k = 0; (P.busy() || k < 100) && k < 6000; k++) P.step(0), await rest(1);
+          P.quiet(true); for (let k = 0; k < 40; k++) P.draw(0);
+          if (!up) P.walk(true, Number(way));
+          // (--lay: the fine land is laid anew meanwhile, some way on, and whatever stands is handed over with it. For a frame or some the lists then still number things as the old land did, while the new ones are being
+          // made; what is drawn is as it was. So in those frames a thing is looked for by where it stands, in what is on the screen)
+          let laid = lay ? 0 : -1; if (lay) { const w = P.where(); void P.lay(0, w.x + 420, w.z + 420).then(() => (laid = 1)); }
+          const known = new Map(two.map(([name, w]) => [name, w.T])), at = (v) => Math.round(v * 2);
+          const r = { way, handed: 0, frames: 0, late: 0, most: 0, tall: 0, what: "", lack: 0, lacks: 0, longest: 0 }, from = P.where().day, F = Math.round(up ? (58 / up + 1) * 30 : secs * 30);
+          for (let f = 0; f < F; f++) {
+            const t = performance.now();
+            if (up) e.up = Math.min(60, e.up + up / 30);
+            P.step(1 / 30); P.draw(1 / 30); r.longest = Math.max(r.longest, performance.now() - t); r.frames++;
+            const X = e.x, Z = e.z, Y = cam.position.y, o = P.origin(), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw); let n = 0;
+            for (const [name, w] of two) {
+              const have = new Set(), fresh = known.get(name) !== w.T; for (const k of w.kinds.values()) for (const m of k.meshes) for (const q of m?.list ?? []) have.add(q);
+              if (fresh && !w.again && !w.job) known.set(name, w.T);
+              const shown = fresh && (w.again || w.job) ? new Set() : undefined;
+              if (shown) { r.handed++; for (const k of w.kinds.values()) for (const m of k.meshes) if (m && m.mesh.visible) { const A = m.g.getAttribute("stand").array; for (let i = 0; i < m.g.instanceCount * 4; i += 4) for (const p of [-0.1, 0.1]) for (const q of [-0.1, 0.1]) shown.add(`${at(A[i] + w.ox + p)} ${at(w.oz - A[i + 2] + q)}`); } }
+              const far = name === "low" ? 120 : 1200;
+              for (const list of w.tiles.values()) {
+                const c = list[0]; if (c === undefined || Math.abs(w.T[c * 6] - w.ox - X) > far + 64 || Math.abs(w.T[c * 6 + 2] - w.oz - Z) > far + 64) continue;
+                for (const q of list) {
+                  if (shown ? shown.has(`${at(w.T[q * 6])} ${at(w.T[q * 6 + 2])}`) : have.has(q)) continue;
+                  const x = w.T[q * 6] - w.ox - X, z = w.T[q * 6 + 2] - w.oz - Z, d = Math.hypot(x, z), a = x * fx + z * fz, h = w.told[q * TOLD];
+                  if (d > far || d < 4 || a < 3 || Math.abs(x * fz - z * fx) > a * tan || !w.kinds.get(w.told[q * TOLD + 8])?.meshes.some(Boolean) || (name === "low" && d > w.reach[2] * w.told[q * TOLD + 4] * 0.6)) continue;
+                  // (how much of it stands over what lies between, in points of the picture)
+                  const top = (w.T[q * 6 + 1] + h - Y) / d, foot = (w.T[q * 6 + 1] - Y) / d; let ridge = -1e9;
+                  if ((top - foot) * PT < 4) continue;
+                  for (let s = 4; s < d * 0.985 && ridge < top; s += Math.max(2, s * 0.02)) ridge = Math.max(ridge, (G.height(X + o.x + (x * s) / d, Z + o.z + (z * s) / d) - Y) / s);
+                  const seen = (top - Math.max(ridge, foot)) * PT; if (seen < 3) continue;
+                  n++; if (seen > r.tall) (r.tall = seen), (r.what = `${name} ${w.T[q * 6 + 4]} at ${d.toFixed(0)} m, ${P.where().up.toFixed(0)} m up`);
+                }
+              }
+            }
+            if (n) r.late++, (r.most = Math.max(r.most, n));
+            const lacks = P.wood().lacks + P.low().lacks; if (lacks) r.lack++, (r.lacks = Math.max(r.lacks, lacks));
+            await rest(Math.max(0, 33 - (performance.now() - t)));
+          }
+          r.laid = laid; P.walk(false); P.quiet(false); e.up = 1.7; r.gone = P.where().day - from; out.push(r);
+          while (laid === 0) P.step(0), await rest(2);
+        }
+        return { out, where: document.getElementById("place").textContent };
+      }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0)), args.includes("--lay")]);
+      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
+    }
+    console.log(since());
+  }
+  if (what.includes("turns")) {
+    // (the view turned quickly, as a drag of the mouse does it, on the spot: what should be in the picture, or throw a sharp shadow and stands in it, and is in no list, frame by frame? By count, nothing drawn.
+    // It comes a frame or more late then, and pops in. Run with --patient, as on the page: without it all is chosen at once)
+    if (!args.includes("--patient")) console.log("(without --patient nothing can come late)");
+    for (const place of opt("at", "27.7,13.6").split(",").map(Number)) {
+      const r = await page.evaluate(async ([km, speeds]) => {
+        const P = painted, cam = P.parts.cam, e = P.eye, L = P.parts.light, two = [["trees", P.wood()], ["low", P.low()]], out = [], rest = (ms) => new Promise((f) => setTimeout(f, ms)), TOLD = 9;
+        await P.stand(km * 1000);
+        for (let k = 0; (P.busy() || k < 100) && k < 6000; k++) P.step(0), await rest(1);
+        P.quiet(true);
+        const half = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect), tan = Math.tan(half), points = (h, d) => (h / d) * 1303.7 * P.fine(), sun = L.dir, flat = Math.hypot(sun.x, sun.z), sx = sun.x / flat, sz = -sun.z / flat, NEAR = L.near, yaw0 = e.yaw;
+        for (const speed of speeds) {
+          e.yaw = yaw0;
+          for (const [, w] of two) w.again = true;
+          for (let k = 0; k < 40; k++) P.draw(0);
+          const r = { speed, frames: 0, late: 0, trees: 0, low: 0, tall: 0, near: 1e9, dark: 0, longest: 0 }, missing = new Map();
+          for (let f = 0; f < Math.min(60, Math.round((3.1 / speed) * 30)); f++) {
+            e.yaw += speed / 30;
+            const t = performance.now(); P.draw(1 / 30); r.longest = Math.max(r.longest, performance.now() - t);
+            await rest(8); r.frames++;
+            const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), n = { trees: 0, low: 0 }; let dark = 0;
+            for (const [name, w] of two) {
+              const have = new Set(), cast = new Set();
+              for (const k of w.kinds.values()) { for (const m of k.meshes) { for (const q of m?.list ?? []) have.add(q); for (const q of m?.cast?.list ?? []) cast.add(q); } for (const q of k.caster?.list ?? []) cast.add(q); }
+              const far = name === "low" ? 120 : 900;
+              for (const list of w.tiles.values()) for (const q of list) {
+                const x = w.T[q * 6] - w.ox - e.x, z = w.T[q * 6 + 2] - w.oz - e.z, d = Math.hypot(x, z), a = x * fx + z * fz, h = w.told[q * TOLD];
+                if (d > far || d < 4 || a < 3 || Math.abs(x * fz - z * fx) > a * tan) continue;
+                // (what goes with the distance is no loss, nor what no shape is there for yet, nor what a hill hides)
+                if (!w.kinds.get(w.told[q * TOLD + 8])?.meshes.some(Boolean) || (name === "low" && d > w.reach[2] * w.told[q * TOLD + 4] * 0.6)) continue;
+                if (!have.has(q) && points(h, d) > 4 && !P.horizon.hides(x, z, 1, w.T[q * 6 + 1] + h, 0)) n[name]++, (r.tall = Math.max(r.tall, points(h, d))), (r.near = Math.min(r.near, d));
+                const dx = x - fx * NEAR * 0.72, dz = z - fz * NEAR * 0.72;
+                if (d < 80 && !cast.has(q) && Math.abs(dx * sz - dz * sx) < NEAR * 0.95 && Math.abs(dx * sx + dz * sz) * sun.y < NEAR * 0.8) dark++;
+              }
+            }
+            if (n.trees + n.low + dark) r.late++;
+            r.trees = Math.max(r.trees, n.trees); r.low = Math.max(r.low, n.low); r.dark = Math.max(r.dark, dark);
+          }
+          out.push(r);
+        }
+        e.yaw = yaw0;
+        for (const [, w] of two) w.again = true;
+        P.quiet(false);
+        return { out, where: document.getElementById("place").textContent };
+      }, [place, opt("speeds", "1,2,3").split(",").map(Number)]);
+      for (const o of r.out) tell(!o.late, `${r.where}, turning by ${o.speed} a second: in ${o.late} of ${o.frames} frames something is missing${o.late ? `, at most ${o.trees} trees and ${o.low} low things in view (the tallest ${o.tall.toFixed(0)} points, the nearest ${o.near < 1e9 ? `${o.near.toFixed(0)} m off` : "none"}), and the sharp shadows of ${o.dark} that are` : ""}; the longest frame took the processor ${o.longest.toFixed(1)} ms`);
+    }
+    console.log(since());
+  }
+  if (what.includes("costs")) {
+    // (does what is always kept for "Mark a problem" cost anything? The walk with it and without, by turns, each frame waited for)
+    const r = await page.evaluate(async ([at, n, turns]) => {
+      const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), rest = () => new Promise((f) => setTimeout(f, 0)), on = [], off = [], own = [[], []];
+      await P.stand(at * 1000);
+      for (let k = 0; (P.completing() || P.busy()) && k < 9000; k++) P.step(0), await rest();
+      P.walk(true, 6);
+      let t0 = 1000;
+      const frame = async (keep, into) => { const t = performance.now(); P.step(1 / 30); P.draw(1 / 30); if (keep) { const a = performance.now(), pics = P.recorder.taken().pics.at(-1)?.t; P.recorder.frame((t0 += 1000 / 30), 1 / 30, []); own[+(P.recorder.taken().pics.at(-1)?.t !== pics)].push(performance.now() - a); } done(); into?.push(performance.now() - t); await rest(); };
+      for (let k = 0; k < n; k++) await frame(k % 2);
+      for (let q = 0; q < turns * 2; q++) for (let k = 0; k < n; k++) await frame(q % 2, k > 3 ? (q % 2 ? on : off) : undefined);
+      P.walk(false);
+      const at1 = (l, k) => l.sort((a, b) => a - b)[Math.floor((l.length - 1) * k)] ?? 0;
+      return { on: [0.5, 0.95, 0.99, 1].map((k) => at1(on, k)), off: [0.5, 0.95, 0.99, 1].map((k) => at1(off, k)), own: own.map((l) => [at1(l, 0.5), at1(l, 1), l.length]), n: on.length };
+    }, [Number(opt("at", 27.7)), Number(opt("n", 60)), Number(opt("turns", 5))]);
+    const l = (a) => a.map((v) => v.toFixed(1)).join(", ");
+    tell(r.on[0] < r.off[0] + 0.5 && r.on[2] < r.off[2] + 3, `${opt("w", 480)}x${opt("h", 270)}, ${r.n} frames each way: half, 95 and 99 in 100, the longest: with the recording ${l(r.on)} ms, without ${l(r.off)}; its own work ${r.own[0][0].toFixed(2)} ms (${r.own[0][1].toFixed(1)} at most), where it keeps a picture ${r.own[1][0].toFixed(2)} (${r.own[1][1].toFixed(1)})`);
+  }
+  if (what.includes("record")) {
+    // (a recording as the page makes it, for a check of `replay`: --at=27.7 --s=5 --pace=6 --out=DIR; --turn=0.5: turning meanwhile, radians a second)
+    const r = await page.evaluate(async ([km, s, pace, turn, jump]) => {
+      const P = painted, rest = () => new Promise((f) => setTimeout(f, 3));
+      await P.stand(km * 1000);
+      for (let k = 0; (P.completing() || P.busy()) && k < 9000; k++) P.step(0), await rest();
+      P.walk(true, pace);
+      let seen = P.notes.length;
+      // (--jump=13.6: after a third of the time, there)
+      for (let k = 0; k < s * 30; k++) { if (jump && k === s * 10) await P.stand(jump * 1000), P.walk(true, pace); P.step(1 / 30); if (turn) P.look(turn / 30); /* (a picture is kept of every third) */ P.quiet(k % 3 === 1); P.draw(1 / 30); P.recorder.frame(1000 + (k * 1000) / 30, 1 / 30, P.notes.slice(seen)); seen = P.notes.length; await rest(); }
+      P.quiet(false); P.walk(false);
+      const store = {}, files = [];
+      window.claude = { use: async (n) => ({ db: { doc: (k) => ({ get: async () => ({ exists: false }), set: async (d) => void (store[k] = d), update: async () => {} }) }, assets: { upload: async (b) => { const u = await new Promise((f) => { const r = new FileReader(); r.onload = () => f(r.result); r.readAsDataURL(b); }); files.push(u); return { id: `sheet${files.length}` }; } } })[n] ?? null };
+      P.recorder.mark();
+      [...document.querySelectorAll("#rec button")].find((b) => b.textContent === "Send").click();
+      for (let k = 0; !Object.keys(store).length && k < 400; k++) await new Promise((f) => setTimeout(f, 50));
+      return { doc: Object.values(store)[0], files, said: document.querySelector("#rec p").textContent };
+    }, [Number(opt("at", 27.7)), Number(opt("s", 5)), pace, Number(opt("turn", 0)), Number(opt("jump", 0))]);
+    const D = resolve(opt("out", "record"));
+    mkdirSync(D, { recursive: true });
+    writeFileSync(join(D, "record.json"), JSON.stringify(r.doc));
+    r.files.forEach((f, i) => writeFileSync(join(D, `sheet${i + 1}.jpg`), Buffer.from(f.split(",")[1], "base64")));
+    tell(!!r.doc, `${JSON.parse(r.doc.pics).length} pictures and ${r.doc.frames} frames, ${(JSON.stringify(r.doc).length / 1024).toFixed(0)} KB of numbers, in ${D} (${r.said}) ${since()}`);
+  }
+  if (what.includes("replay")) {
+    // (the same frames once more: where it stood, looked and how long each frame was, as recorded; the land is laid, and all that is chosen and arrives, by the page itself. Theirs above, ours below)
+    const c = REC.col, last = c.t.length - 1, spot = REC.spot, m = spot ? Math.max(0, c.frame.indexOf(spot.frame)) : -1, ago = (k) => ((c.t[k] - c.t[m < 0 ? last : m]) / 1000).toFixed(1);
+    console.log(`"${REC.text || "(nothing written)"}", ${REC.once.place}, seed ${REC.once.seed}, version ${REC.once.commit}, ${REC.once.card}; ${c.w[last]}x${c.h[last]}, ${REC.once.lite ? "as on a phone, " : ""}${c.walking[last] ? `walking at ${c.pace[last]}x` : "standing"}; ${last + 1} frames in ${((c.t[last] - c.t[0]) / 1000).toFixed(1)} s, the longest ${Math.max(...c.dt.map((_, k) => (k ? c.t[k] - c.t[k - 1] : 0))).toFixed(0)} ms${spot ? `; marked ${(spot.before / 1000).toFixed(1)} s before the end, at ${spot.u.toFixed(2)}, ${spot.v.toFixed(2)}` : "; no place marked"}`);
+    for (const [f, w, ms] of REC.notes) if (Math.abs(ago(Math.max(0, c.frame.indexOf(f)))) < Number(opt("near", 12))) console.log(`  ${ago(Math.max(0, c.frame.indexOf(f)))} s: ${w}${ms ? ` (${ms} ms)` : ""}`);
+    // what is not where and when, and changed in steps
+    for (const k of ["scale", "gauge", "further", "w", "h", "weather", "originX", "originZ", "fineX", "fineZ", "middleX", "middleZ", "completing", "laying", "lacks", "farShadowA", "farShadowB"]) c[k]?.forEach((v, i) => i && v !== c[k][i - 1] && console.log(`  ${ago(i)} s: ${k} ${c[k][i - 1]} -> ${v}`));
+    const range = [m < 0 ? 0 : Math.max(0, c.t.findIndex((t) => t >= c.t[m] - Number(opt("before", 4)) * 1000)), m < 0 ? last : c.t.findLastIndex((t) => t <= c.t[m] + Number(opt("after", 1.5)) * 1000)],
+      r = await page.evaluate(HELP).then(() => page.evaluate(async ([c, pics, files, sheet, spot, notes, [a, z], all, airs]) => {
+        const P = painted, view = document.getElementById("view"),
+          W = sheet.w, H = sheet.h, sheets = await Promise.all(files.map(async (f) => { if (!f) return null; const im = new Image(); im.src = f; await im.decode(); return im; })), cut = (cell) => { const n = sheet.across * sheet.down, t = document.createElement("canvas"), im = sheets[Math.floor(cell / n)], q = cell % n; (t.width = W), (t.height = H); im && t.getContext("2d").drawImage(im, (q % sheet.across) * W, Math.floor(q / sheet.across) * H, W, H, 0, 0, W, H); return t; },
+          shown = new Map(pics.map(([cell, f]) => [c.frame.indexOf(f), cell])), out = [];
+        await again(c, notes, airs, [a, z], (k, o) => {
+          const pic = shown.has(k) && k >= a;
+          P.quiet(!all && !pic && !shown.has(k + 1)); P.draw(o.dt);
+          if (pic) { const t = document.createElement("canvas"); (t.width = W), (t.height = H); t.getContext("2d").drawImage(view, 0, 0, W, H); out.push({ k, theirs: cut(shown.get(k)), ours: t }); }
+        });
+        // from one picture to the next: how much does each patch change, against what it does before and after? A pop stands out
+        const X = 16, Y = Math.max(4, Math.round((X * H) / W)), data = (t) => t.getContext("2d").getImageData(0, 0, W, H).data, small = (d) => { const s = new Float32Array(X * Y * 3), bw = Math.floor(W / X), bh = Math.floor(H / Y); return { d, bw, bh, s }; };
+        const steps = (key) => { const D = out.map((o) => small(data(o[key]))), n = D.length, by = Array.from({ length: X * Y }, () => new Float32Array(n)); for (let i = 1; i < n; i++) for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { const { d: p, bw, bh } = D[i], q = D[i - 1].d; let s = 0; for (let v = 0; v < bh; v += 2) for (let u = 0; u < bw; u += 2) { const j = ((y * bh + v) * W + x * bw + u) * 4; s += Math.abs(p[j] - q[j]) + Math.abs(p[j + 1] - q[j + 1]) + Math.abs(p[j + 2] - q[j + 2]); } by[y * X + x][i] = s / ((bw * bh) / 4) / 3; }
+          const found = []; by.forEach((l, b) => { for (let i = 1; i < n; i++) { const near = []; for (let j = Math.max(1, i - 5); j <= Math.min(n - 1, i + 5); j++) if (j !== i) near.push(l[j]); near.sort((p, q) => p - q); const usual = near[near.length >> 1] ?? 0; found.push({ i, k: out[i].k, over: l[i] - usual, usual, x: ((b % X) + 0.5) / X, y: (Math.floor(b / X) + 0.5) / Y }); } });
+          return { found: found.sort((p, q) => q.over - p.over).slice(0, 5), at: spot ? Array.from(by[Math.min(Y - 1, Math.floor(spot.v * Y)) * X + Math.min(X - 1, Math.floor(spot.u * X))]) : [] }; };
+        const theirs = steps("theirs"), ours = steps("ours"), apart = out.map((o) => { const p = data(o.theirs), q = data(o.ours); let s = 0; for (let i = 0; i < p.length; i += 4) s += Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]); return s / (3 * W * H); });
+        // the sheet to look at: the moments round the marked one, or round the largest change
+        const mid = spot ? out.findIndex((o) => c.frame[o.k] >= spot.frame) : theirs.found[0]?.i ?? out.length - 1, from = Math.max(0, Math.min(out.length - 6, (mid < 0 ? out.length - 1 : mid) - 3)), take = out.slice(from, from + 6), S = document.createElement("canvas"), g = S.getContext("2d"), at = spot ?? (theirs.found[0] && { u: theirs.found[0].x, v: theirs.found[0].y });
+        const zw = Math.round(W / 4), zh = Math.round(H / 4), rows = 4;
+        (S.width = take.length * W), (S.height = rows * H);
+        take.forEach((o, i) => [o.theirs, o.ours].forEach((t, r) => { g.drawImage(t, i * W, r * H); if (at) { const x = Math.max(0, Math.min(W - zw, at.u * W - zw / 2)), y = Math.max(0, Math.min(H - zh, at.v * H - zh / 2)); g.imageSmoothingEnabled = false; g.drawImage(t, x, y, zw, zh, i * W, (2 + r) * H, W, H); g.strokeStyle = "#e8b35e"; g.lineWidth = 2; g.strokeRect(i * W + x, r * H + y, zw, zh); } }));
+        return { theirs, ours, apart, n: out.length, ks: out.map((o) => o.k), sheet: S.toDataURL("image/jpeg", 0.9), took: take.map((o) => o.k) };
+      }, [c, REC.pics, REC.files, REC.sheet, spot, REC.notes, range, args.includes("--all"), REC.airs]));
+    for (const [who, o] of [["theirs", r.theirs], ["ours", r.ours]]) { console.log(`  what changes most at once in ${who} (patch, how much of 255 over what is usual there):`); for (const f of o.found) console.log(`    ${ago(f.k)} s at ${f.x.toFixed(2)}, ${f.y.toFixed(2)}: ${f.over.toFixed(1)} over ${f.usual.toFixed(1)}`); if (o.at.length) console.log(`    at the marked place, from picture to picture: ${o.at.map((v) => v.toFixed(1)).join(" ")}`); }
+    const mean = r.apart.reduce((p, q) => p + q, 0) / r.apart.length, near = r.theirs.found[0] && r.ours.found.some((f) => Math.abs(f.i - r.theirs.found[0].i) < 3 && Math.hypot(f.x - r.theirs.found[0].x, f.y - r.theirs.found[0].y) < 0.15);
+    console.log(`  ours against theirs: ${mean.toFixed(1)} of 255 apart in the mean, ${Math.max(...r.apart).toFixed(1)} at most; their largest change ${near ? "is in ours too" : "is NOT in ours"}`);
+    if (opt("out", "")) writeFileSync(`${opt("out")}.jpg`, Buffer.from(r.sheet.split(",")[1], "base64")), console.log(`  ${opt("out")}.jpg: ${r.took.map((k) => `${ago(k)} s`).join(", ")}; theirs, ours, and the marked place of each four times as large`);
+    console.log(since());
+  }
+  if (what.includes("casters")) {
+    // (what throws a sharp shadow is only what can throw one into view. Against all that stands in the square and round it: as chosen, then 7 m on and turned by 0.1 with the same lists, which is as long as they serve)
+    for (const km of opt("at", "27.7,13.6,31.8").split(",").map(Number)) {
+      const r = await page.evaluate(async ([km, turns]) => {
+        const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), rest = () => new Promise((f) => setTimeout(f, 2)), [W, H] = [(t.width = c.width), (t.height = c.height)], g = t.getContext("2d", { willReadFrequently: true }), L = P.parts.light, cam = P.parts.cam, two = [P.wood(), P.low()], out = [];
+        await P.stand(km * 1000);
+        for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
+        const half = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect), yaw0 = P.eye.yaw,
+          pic = () => { P.set({ time: 20 }); P.pose(1e3); P.style().resize(W, H, true); for (let i = 0; i < 4; i++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; },
+          count = () => two.reduce((s, w) => s + [...w.kinds.values()].reduce((s, k) => s + (k.caster?.list.length ? (k.caster.list.length * k.caster.g.index.count) / 3 : k.meshes.reduce((s, m) => s + (m?.cast ? (m.cast.list.length * m.cast.g.index.count) / 3 : 0), 0)), 0), 0);
+        // (and the far shadows' two pictures: every point of them)
+        const R = P.renderer, gl = R.getContext(), far = [true, true, false].map((all) => {
+          for (const w of two) w.allCast = all;
+          L.stale = true;
+          const render = R.render; let tris = 0, sets = 0;
+          R.render = function (...a) { const to = R.getRenderTarget(), t0 = R.info.autoReset ? 0 : R.info.render.triangles; render.apply(this, a); if (to === L.woods) (tris += R.info.render.triangles - t0), sets++; };
+          P.quiet(false); P.draw(0); R.render = render;
+          const N = L.woods.width, data = new Float32Array(N * N * 4);
+          R.setRenderTarget(L.woods); gl.readPixels(0, 0, N, N, gl.RGBA, gl.FLOAT, data); R.setRenderTarget(null);
+          return { tris, sets, data, use: [L.woodAt?.[0]?.use, L.woodAt?.[1]?.use], N };
+        });
+        // (they are drawn into two places by turns, and rounded a little otherwise in each: so the first and the third are held against each other)
+        far.splice(1, 1);
+        for (const w of two) w.allCast = false;
+        let off = 0, some = 0, most = 0; const spots = []; { const N = far[0].N, w = N / 2, val = (f, i, x, y) => f.data[((i * w + y) * N + f.use[i] * w + x) * 4]; for (const i of [0, 1]) for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const a = val(far[0], i, x, y); const d = Math.abs(a - val(far[1], i, x, y)) * 5990; if (d > most) most = d; if (d > 0.05) off++, spots.push(`${i}:${x},${y} ${(a * 5990).toFixed(1)}/${(val(far[1], i, x, y) * 5990).toFixed(1)}`); if (a < 1) some++; } }
+        out.push({ far: { tris: far.map((f) => f.tris), sets: far.map((f) => f.sets), off, some, most, spots: spots.filter((_, i) => i % Math.ceil(spots.length / 12) === 0), use: far.map((f) => f.use.join()) } });
+        L.noWood = true;
+        for (const turn of turns) {
+          const at = { x: P.eye.x, z: P.eye.z, yaw: yaw0 + turn }, got = [];
+          // (once before it counts: the first picture after a turn has things in it that are still on their way)
+          for (const all of [true, true, false]) {
+            Object.assign(P.eye, at); P.pose(1e3);
+            for (const w of two) (w.held = false), (w.allCast = all), (w.was.x = P.eye.x), (w.was.z = P.eye.z), (w.was.y = cam.position.y), (w.was.yaw = at.yaw), w.all(half), (w.held = true);
+            const tris = count(), pics = [pic()], keep = c.toDataURL();
+            for (const [on, by] of [[7, 0.1]]) { P.eye.x = at.x + Math.sin(at.yaw + by * 12) * on; P.eye.z = at.z + Math.cos(at.yaw + by * 12) * on; P.eye.yaw = at.yaw + by; pics.push(pic()); }
+            Object.assign(P.eye, at);
+            got.push({ tris, pics, keep });
+          }
+          got.shift();
+          for (const w of two) (w.held = false), (w.allCast = false), (w.again = true);
+          const most = got[0].pics.map((a, i) => { const b = got[1].pics[i]; let m = 0, n = 0; for (let k = 0; k < a.length; k++) { const d = Math.abs(a[k] - b[k]); if (d > m) m = d; if (d > 2) n++; } let s = 0; for (let k = 0; k < a.length; k++) s += Math.abs(a[k] - b[k]); return [m, n, s / (3 * W * H)]; });
+          out.push({ keep: got.map((q) => q.keep), turn, tris: got.map((q) => q.tris), most, sun: [Math.asin(L.dir.y) * 57.3, (((Math.atan2(L.dir.x, -L.dir.z) - at.yaw) * 57.3 + 900) % 360) - 180] });
+        }
+        P.eye.yaw = yaw0;
+        L.noWood = false;
+        return out;
+      }, [km, opt("turns", "0,1.6").split(",").map(Number)]);
+      if (opt("out", "")) r.slice(1).forEach((o) => o.keep.forEach((p, i) => writeFileSync(`${opt("out")}-${km}-${o.turn}-${i}.png`, Buffer.from(p.split(",")[1], "base64"))));
+      { const { far } = r.shift(); tell(far.off === 0 && far.some > 0, `${km} km: ${Math.round(far.tris[1] / 1000)} thousand triangles in ${far.sets[1]} goes into the far shadows' two pictures, where all that stands round about would be ${Math.round(far.tris[0] / 1000)} in ${far.sets[0]}; ${far.off} of the ${far.some} points with something in them lie elsewhere by over 5 cm (${far.most.toFixed(3)} m at most)${far.off ? `: ${far.spots.join("; ")}` : ""}`); }
+      for (const o of r) tell(o.most.every(([, n]) => n === 0), `${km} km, turned by ${o.turn}, the sun ${o.sun[0].toFixed(0)} degrees up and ${o.sun[1].toFixed(0)} from where we look: ${Math.round(o.tris[1] / 1000)} thousand triangles into the sharp shadows where all would be ${Math.round(o.tris[0] / 1000)}; the picture differs by ${o.most.map(([m, n]) => `${m} (${n} points)`).join(", ")} at most: as chosen, and 7 m on`);
+    }
+    console.log(since());
+  }
   if (what.includes("first")) {
     // (the page is asked for the quick land of a visitor, which a check is spared otherwise)
     for (const place of opt("places", "0,2,4,6").split(",").map(Number)) {
@@ -1070,6 +1744,8 @@ try {
                 if (d > far || f < 6 || Math.abs(dx * fz - dz * fx) > f * tan || !W.kinds.has(told[q * n + 8])) continue;
                 const j = told[q * n + 4]; let shown = 0;
                 for (const b of lists.get(q) ?? []) shown += ss(b.x, b.y, d / j) * (1 - ss(b.z, b.w, d / (b.w > 1400 ? 1 : j)));
+                // (what gives way to something being built goes over some seconds)
+                { const g = Math.floor(told[q * n + 3]); if (g) shown *= 1 - W.leaving.value.getComponent(g - 1); }
                 const id = `${Math.round(T[q * 6] * 4)} ${Math.round(T[q * 6 + 2] * 4)} ${T[q * 6 + 4]}`, h = was[wi].get(id), high = told[q * n] / d * 480;
                 // (how many points of 540 it is high; and for how many frames it has been in the picture)
                 now.set(id, [shown, d, (h?.[2] ?? 0) + 1, high]);
@@ -1113,6 +1789,8 @@ try {
           P.walk(walk > 0, 6);
           for (let k = 0; k < Math.max(45, walk * 30); k++) { P.step(1 / 30); P.pose(1 / 30); while (P.busy() && k % 5 === 0) { P.step(0); await rest(); } }
           P.walk(false);
+          // (chosen anew as in a walk that was drawn all the way: with some metres to spare, and not with as many as after a leap)
+          P.quiet(true); for (let k = 0; k < 3; k++) P.draw(0); for (const w of [P.wood(), P.low()]) w.again = true; for (let k = 0; k < 8; k++) P.draw(0); P.quiet(false);
           // (what is drawn is told by what is drawn: each shape's own count, in the scene's pass and in the shadows')
           const by = {}, shade = {}, info = R.info.render, direct = R.renderBufferDirect, main = P.parts.dev().main, of = new Map(), f1 = P.fine();
           const name = (g, n) => g.traverse((o) => of.set(o, n));
@@ -1215,11 +1893,14 @@ try {
           }, [w, h, weather, Number(opt("times", 4)), Number(opt("tries", 3)), way, !!opt("show", "")]),
           sum = r.steps.reduce((a, s) => a + s.ms, 0);
         console.log(`\n${size}, ${weather}${way && `, ${way}`}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each${r.sea > 0.003 ? `; a sea of cloud (${r.sea.toFixed(2)})` : ""}`);
-        for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
+        for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}${s.give === undefined ? "" : ` ±${s.give.toFixed(2).padEnd(5)}`}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
         console.log(`          the scene without: ${Object.entries(r.sceneWithout).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
         console.log(since());
       }
   if (what.includes("late")) {
+    // (--profile: and which functions it is that take the time, their own, of what is not waiting)
+    const cdp = args.includes("--profile") && (await page.context().newCDPSession(page));
+    if (cdp) await cdp.send("Profiler.enable"), await cdp.send("Profiler.setSamplingInterval", { interval: 200 }), await cdp.send("Profiler.start");
     const r = await page.evaluate(async ([pace, lays, most, drawn]) => {
       const P = painted, L = P.parts, all = [], gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => P.notes.filter((n) => n.what === "fine").length;
       let now = {}, deep = [];
@@ -1250,6 +1931,18 @@ try {
       P.quiet(false);
       return { all, along: P.where().along, anew: anew.sort((a, b) => a - b)[4], tell: { ...L.land.tell }, sum, jobs: P.jobs, room: least };
     }, [pace, Number(opt("lays", 3)), Number(opt("s", 70)), args.includes("--drawn")]);
+    if (cdp) {
+      const { profile: P } = await cdp.send("Profiler.stop"), own = new Map(), at = new Map(P.nodes.map((n) => [n.id, n])), up = new Map();
+      for (const n of P.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+      P.samples.forEach((id, k) => {
+        const n = at.get(id), f = n.callFrame, name = `${f.functionName || "(no name)"} ${f.lineNumber + 1}:${f.columnNumber}`;
+        if (/^\((idle|program|garbage)/.test(f.functionName) && !/garbage/.test(f.functionName)) return;
+        const o = own.get(name) ?? own.set(name, { ms: 0, by: new Map() }).get(name), d = P.timeDeltas[k] / 1000, p = at.get(up.get(id))?.callFrame.functionName || "(no name)";
+        o.ms += d; o.by.set(p, (o.by.get(p) ?? 0) + d);
+      });
+      console.log(`  by function, ms a frame of its own (and who called it most):`);
+      for (const [n, o] of [...own].sort((a, b) => b[1].ms - a[1].ms).slice(0, Number(opt("top", 28)))) console.log(`  ${(o.ms / r.all.length).toFixed(2).padStart(6)}  ${n}  < ${[...o.by].sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]).join(", ")}`);
+    }
     const T = r.all.map((f) => f.ms).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1);
     console.log(`${T.length} frames, ${Math.round(r.along)} m, ${args.includes("--drawn") ? "" : "nothing drawn: "}the processor's half take ${q(0.5)} ms, 99 in 100 under ${q(0.99)}, the longest ${q(1)}`);
     console.log(`  the land's patches chosen anew: ${r.anew.toFixed(1)} ms (${r.tell.drawn} drawn, ${r.tell.hidden} hidden; which: ${r.sum})`);
@@ -1260,6 +1953,58 @@ try {
     r.all.filter((f) => f.what).slice(0, 14).forEach(line);
     console.log("  the longest:");
     [...r.all].sort((a, b) => b.ms - a.ms).slice(0, 14).forEach(line);
+    console.log(since());
+  }
+  if (what.includes("jumps")) {
+    // (how long a jump is waited for, and what is missing or changes after its first picture, wherever one turns: --places=4,1,5,22.66km (a kilometre: as the day's bar takes one there) --look: with pictures all round, at once and when all is done. On a real card for the times)
+    for (const place of opt("places", "4,1,5").split(",").map((v) => (v.endsWith("km") ? v : Number(v)))) {
+      const r = await page.evaluate(async ([place, look, views]) => {
+        const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), rest = () => new Promise((f) => setTimeout(f, 1)), [W, H] = [(t.width = c.width), (t.height = c.height)], g = t.getContext("2d", { willReadFrequently: true });
+        const n0 = P.jobs.tree?.n ?? 0, w0 = ["band", "tree"].map((k) => P.jobs[k]?.work ?? 0);
+        if (typeof place === "number") await P.go(place);
+        else for (void P.seek(1000 * parseFloat(place)); !(P.ready() && P.aim() === undefined && Math.abs(P.where().day - 1000 * parseFloat(place)) < 120); ) await rest();
+        // (what the workers have not answered by now stays away until all these pictures are taken: so what the first one lacks is seen, however slowly this machine draws)
+        const pending = P.waits(); if (look) window.holdWorkers(true);
+        // (the first second as it is shown, before anything else is asked of the page: a picture after so many frames; wind and water stand)
+        const dev = P.parts.dev(), out = dev.out, clock = P.time?.() ?? 40, still = (d) => { P.set({ time: clock - d }); P.draw(d); }, grab = () => { const px = new Uint8Array(4 * out.width * out.height); P.renderer.readRenderTargetPixels(out, 0, 0, out.width, out.height, px); return px; }, early = [];
+        if (look) { P.quiet(true); for (let i = 0; i <= 30; i++) { P.step(1 / 30); dev.quiet = ![0, 1, 3, 10, 30].includes(i); still(1 / 30); if (!dev.quiet) early.push([i, grab()]); await rest(); } dev.quiet = true; P.quiet(false); }
+        const yaw = P.eye.yaw, trek = { ...P.goings().at(-1) }, shapes = (P.jobs.tree?.n ?? 0) - n0, work = ["band", "tree"].map((k, i) => ((P.jobs[k]?.work ?? 0) - w0[i]) / 1000), trees = P.wood().T.length / 6;
+        const all = () => { P.parts.light.noWood = true; const v = views.map((a) => { P.eye.yaw = yaw + a; P.set({ time: clock }); P.quiet(true); for (const w of [P.wood(), P.low()]) w.again = true; for (let i = 0; i < 3 || (i < 40 && (P.wood().job || P.low().job)); i++) P.draw(0); P.quiet(false); P.pose(1e3); P.style().resize(W, H, true); for (let i = 0; i < 4; i++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; }); P.eye.yaw = yaw; P.parts.light.noWood = false; return v; };
+        // (which shapes that are wanted, in any direction, at their distance, are not there)
+        const lacks = () => [P.wood(), P.low()].map((w) => [...w.wanted(w.T, { x: P.where().x, z: P.where().z, yaw }, 3.2, 0, true)].filter(([k, u]) => u === 0 && !w.kinds.get(Math.floor(k / 3))?.meshes[k % 3]).length);
+        const lack = lacks(), a = look && all(); if (look) window.holdWorkers(false); const t0 = performance.now();
+        for (let k = 0; (P.completing() || P.busy()) && k < 30000; k++) { P.step(0); if (k % 3 === 0) await rest(); }
+        const after = performance.now() - t0;
+        P.parts.light.turn(9);
+        let late = [];
+        if (look) { P.quiet(true); dev.quiet = true; for (let i = 0; i < 60; i++) P.step(1 / 30), still(1 / 30); dev.quiet = false; still(1 / 30); const e = grab(); P.quiet(false); late = early.map(([i, v]) => { let s = 0, n = 0; for (let k = 0; k < v.length; k++) { const d = Math.abs(v[k] - e[k]); s += d; if (d > 24) n++; } return `${i}: ${(s / v.length).toFixed(2)} ${n}`; }); }
+        const b = look && all();
+        return { place, late, pending, km: P.day() / 1000, trek, shapes, work, lack, trees: [trees, P.wood().T.length / 6], after, off: a && a.map((v, i) => { let s = 0, m = 0, n = 0; for (let k = 0; k < v.length; k++) { const d = Math.abs(v[k] - b[i][k]); s += d; if (d > m) m = d; if (d > 24) n++; } return [+(s / (3 * W * H)).toFixed(2), m, n]; }) };
+      }, [place, args.includes("--look"), opt("views", "0,0.8,1.6,2.4,3.14,-2.4,-1.6,-0.8").split(",").map(Number)]);
+      const o = r.trek;
+      tell(!r.lack[0] && !r.lack[1] && r.trees[0] === r.trees[1] && (!r.off || r.off.every(([m]) => m < 0.3)), `${r.km.toFixed(1)} km: land ${(o.land / 1000).toFixed(2)} s, shapes ${((o.shapes - o.land) / 1000).toFixed(2)}, light ${((o.lit - o.shapes) / 1000).toFixed(2)}, first picture ${((o.shown - (o.asked ?? o.lit)) / 1000).toFixed(2)}: ${(o.shown / 1000).toFixed(2)} s; ${r.shapes} shapes, work of the workers ${r.work[0].toFixed(1)} s for the land, ${r.work[1].toFixed(1)} for shapes; shapes missing all round ${r.lack.join(" and ")}; trees ${r.trees.join(", then ")}; all done ${(r.after / 1000).toFixed(1)} s later${r.off ? `; the picture all round, at once against then (mean, most, points by more than 24): ${r.off.map((v) => v.join(" ")).join("; ")}; while the workers' answers were held back (${JSON.stringify(r.pending)}), as shown after so many frames, against then (mean, numbers by more than 24): ${r.late.join("; ")}` : ""}`);
+    }
+    console.log(since());
+  }
+  if (what.includes("legs")) {
+    // (several stretches one after another, each as `time` walks: --legs=27.7x6,27.7x30: at so many km, at that pace, for --s seconds. For holding one version against another on a real card)
+    for (const [km, by] of opt("legs", "27.7x6,27.7x30").split(",").map((l) => l.split("x").map(Number))) {
+      const r = await page.evaluate(async ([km, pace, s]) => {
+        const P = painted, gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), rest = () => new Promise((f) => setTimeout(f, 0)), all = [];
+        P.walk(false);
+        await P.stand(km * 1000);
+        for (let k = 0; (P.completing?.() || P.busy()) && k < 20000; k++) P.step(0), await rest();
+        P.walk(true, pace);
+        for (let i = 0; i < 90; i++) { P.step(1 / 30); P.draw(1 / 30); if (i % 10 === 9) done(), await rest(); }
+        const until = performance.now() + s * 1000, a0 = P.where().along;
+        // (each frame a thirtieth of a second on, however long it took: so both versions walk through the same)
+        while (performance.now() < until) { const n = P.notes.length, t = performance.now(); P.step(1 / 30); const t1 = performance.now(); P.draw(1 / 30); const t2 = performance.now(); done(); const t3 = performance.now(); all.push([t3 - t, t1 - t, t2 - t1, t3 - t2, P.notes.slice(n).map((x) => x.what).join("+"), P.renderer.info.render.triangles]); await rest(); }
+        P.walk(false);
+        return { all, m: P.where().along - a0, where: document.getElementById("place").textContent };
+      }, [km, by, Number(opt("s", 20))]);
+      const T = r.all.map((f) => f[0]).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1), tri = r.all.map((f) => f[5]).sort((a, b) => a - b);
+      console.log(`${r.where}, ${by}x: ${T.length} frames, ${Math.round(r.m)} m: half ${q(0.5)}, 95 in 100 ${q(0.95)}, 99 ${q(0.99)}, longest ${q(1)}; over 33.4: ${T.filter((t) => t > 33.4).length}; triangles half ${(tri[tri.length >> 1] / 1e6).toFixed(1)} M, most ${(tri.at(-1) / 1e6).toFixed(1)}; the longest (step, draw, card): ${[...r.all].sort((a, b) => b[0] - a[0]).slice(0, 5).map((f) => `${f[0].toFixed(0)}: ${f.slice(1, 4).map((v) => v.toFixed(0)).join(" ")}${f[4] ? ` (${f[4].slice(0, 60)})` : ""}`).join("; ")}`);
+    }
     console.log(since());
   }
   if (what.includes("time")) {

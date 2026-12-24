@@ -2,18 +2,22 @@
 // thick, how tall. What stands tall goes with the trees and is seen from far off, the rest with what lies low. Placed on cells of the world, so that every laying finds the same.
 import { BIOMES } from "../../../engine/strata/biomes";
 import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
+import type { Point } from "../vista/grids";
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
-  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks"];
+  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket"];
 export const LAND_NAMES: Record<number, string> = Object.fromEntries(NAMES.map((n, i) => [400 + i, n]));
 const kindOf = (n: string) => 400 + NAMES.indexOf(n);
 /** Those that no wind moves, and what they are asked for besides. */
 export const isStiff = (kind: number) => ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "serac", "lichen-boulder", "mosshummock", "waterlily"].includes(LAND_NAMES[kind]),
   landParams = (kind: number): Record<string, string> => (["hoodoo", "arch"].includes(LAND_NAMES[kind]) ? { tint: "#b5623c" } : LAND_NAMES[kind] === "termite" ? { earth: "#a4552f" } : {});
 /** What reaches much further to the sides than up: it is made, and stands here, as if it were so many times as tall (trees.ts packs no point further out than twice the height). */
-const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, waterlily: 8.5, drybush: 1.4 };
+const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, waterlily: 8.5, drybush: 1.4, thicket: 1.1 };
 export const wideOf = (kind: number) => WIDE[LAND_NAMES[kind]] ?? 1;
+/** How much further than others one keeps from its middle (m): a thicket is ten metres long. */
+const THICKET = kindOf("thicket");
+export const roomOf = (kind: number) => (kind === THICKET ? 3.6 : 0);
 interface Rule {
   of: string;
   /** One to a cell of so many metres, with this chance; so many together, within so many metres. */
@@ -103,7 +107,8 @@ const COVER: Record<string, Rule[]> = {
   "Jungle among limestone towers": [LOTUS(0.6), LILIES(0.6)],
   // the regions (regions.ts)
   "Red rock towers": [SPINIFEX(0.3)],
-  "Golden plains": [TUSSOCK(0.35), l("drybush", 58, 0.62, [1.1, 2.1], { n: [2, 7], spread: 15, patch: [170, 0.52] }), l("deadstalks", 21, 0.5, [1.3, 2.4], { n: [2, 5], spread: 2.6, patch: [85, 0.4], near: 290, same: true })],
+  // (the owner, 2026-12-24, on pictures of both: "a few big thickets", not loose bushes. So nothing else is sprinkled there but dead stalks)
+  "Golden plains": [l("deadstalks", 21, 0.5, [1.3, 2.4], { n: [2, 5], spread: 2.6, patch: [85, 0.4], near: 290, same: true })],
   "Jungle towers": [LOTUS(0.7), LILIES(0.8)],
   "Rice terraces": [],
   "Poppy hills": [drift("poppy", 0.9, [0.55, 0.9], [8, 16], 0.8)],
@@ -152,7 +157,7 @@ const RULES: Record<string, Rule[]> = {
 };
 Object.assign(RULES, {
   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
-  "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8])],
+  "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8]), t("thicket", 56, 0.5, [2.6, 4.3], { n: [1, 2], patch: [190, 0.6] })],
   "Jungle towers": [t("kapok", 130, 0.5, [26, 34], { steep: 0.6 }), t("bamboo", 10, 0.55, [6, 12], { patch: [60, 0.2], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
   "Rice terraces": [t("bamboo", 9, 0.7, [7, 12], { patch: [42, 0.14], steep: 1 })],
   "Blue ice": [t("serac", 120, 0.6, [2, 7], { n: [3, 10], spread: 16, steep: 0.5, snow: true })],
@@ -162,6 +167,8 @@ const byBiome = BIOMES.map((b) => [...(RULES[b.name] ?? []), ...(COVER[b.name] ?
 for (const k of [...Object.keys(RULES), ...Object.keys(COVER)]) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
 /** Trees that have turned are numbered 50 on from their kind. */
 export const AUTUMN = 50;
+/** Whether it goes with the trees, not with what lies low. */
+export const isTall = (kind: number) => byBiome.some((rules) => rules.some((r) => r.tall && r.of === LAND_NAMES[kind]));
 /** Where they turn, and how much of the wood has: whole stands of it, not one here and one there. */
 const TURNED: Record<string, number> = { "Red maple lakes": 1.2, "Oak and maple woods": 0.8, "Birch and aspen groves": 0.85, "River bottomland": 0.4, "Prairie": 0.7, "Larch ridge": 0.95, "Birch and alder valley": 0.55, "Riverside poplars": 0.75, "Oak and beech woods": 0.22, "Treeline": 0.5, "Pine and lichen woodland": 0.5, "Bog": 0.6, "Bracken and bluebell glades": 0.3 },
   TURNS = new Set(TREE_KINDS.flatMap((t, i) => (t.turns ? [i] : [])));
@@ -176,35 +183,70 @@ export function native(biome: number, kind: number, x: number, z: number): { kin
   return { kind };
 }
 
+/** How tall the artist's six thickets are (m, to the top of whatever stands out of them): they differ on purpose, and are as long as they are tall for. */
+const THICKETS = [4.23, 3.78, 3.43, 2.64, 3.8, 3.16];
+/** How much a place is inside a patch of what comes in patches some `wide` metres across. */
+const patch = (wide: number, x: number, z: number, salt: number) => 0.7 * vnoise(x / wide, z / wide, salt + 3) + 0.3 * vnoise(x / (wide * 0.31), z / (wide * 0.31), salt + 4);
 /** All of it in a band of the fine grid: what goes with the trees, and what with the low things (each x, its foot's height, z, how tall, kind, which one). `clear`: far enough from the way. */
-export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kinds: Uint8Array, nrm: Uint8Array, wade: number, clear: (x: number, z: number, r: number) => boolean): { tall: number[]; low: number[] } {
+export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kinds: Uint8Array, nrm: Uint8Array, wade: number, clear: (x: number, z: number, r: number) => boolean, sketched?: (o: number) => Point | undefined): { tall: number[]; low: number[] } {
   const out = { tall: [] as number[], low: [] as number[] },
     n = s.n,
     at = (x: number, z: number) => Math.min(r1 - r0 - 1, Math.max(0, Math.round((z - s.z0) / s.cell) - r0)) * n + Math.min(n - 1, Math.max(0, Math.round((x - s.x0) / s.cell))),
-    steep = (x: number, z: number) => Math.hypot(h[at(x + 4, z)] - h[at(x - 4, z)], h[at(x, z + 4)] - h[at(x, z - 4)]) / 8,
+    // (what is tall stands, on a part of the land that is only sketched yet, as it will when that is made in full: ../vista/grids.ts. What is low is not seen from so far)
+    exact = (o: number) => (tallish ? sketched?.(o) : undefined),
+    high = (o: number) => exact?.(o)?.h ?? h[o],
+    what = (o: number) => exact?.(o)?.more().kind ?? kinds[o * 2],
+    land = (o: number) => exact?.(o)?.biome ?? kinds[o * 2 + 1],
+    depth = (o: number) => exact?.(o)?.deep ?? nrm[o * 4 + 2],
+    steep = (x: number, z: number) => Math.hypot(high(at(x + 4, z)) - high(at(x - 4, z)), high(at(x, z + 4)) - high(at(x, z - 4))) / 8,
     inside = (x: number, z: number) => x > s.x0 + 6 && x < s.x0 + n * s.cell - 6 && z >= s.z0 + r0 * s.cell && z < s.z0 + r1 * s.cell,
     here = new Set<number>();
+  let tallish = false;
   for (let i = 1; i < kinds.length; i += 2 * 37) if (kinds[i] !== 255) here.add(kinds[i]);
+  /** A thicket, some ten metres long: on level ground only, or one end of it would float. */
+  const thicket = (x: number, z: number, which: number, u: number) => {
+    if (!inside(x, z)) return;
+    const j = at(x, z),
+      k = what(j);
+    if (land(j) === 255 || k === KIND.PATH || k === KIND.ROCK || k === KIND.SCREE || steep(x, z) > 0.07 || !clear(x, z, 8.5)) return;
+    const id = kindOf("thicket");
+    out.tall.push(x, high(j) - 0.2, z, THICKETS[which] * (0.93 + 0.14 * u) * wideOf(id), id, which);
+  };
   const rules = new Map<string, Rule>();
   for (const b of here) for (const q of byBiome[b] ?? []) rules.set(`${q.of} ${q.cell}`, q);
   for (const [key, any] of rules) {
     const id = kindOf(any.of),
       C = any.cell,
       m = any.spread ?? 0,
-      salt = 2000 + 20 * NAMES.indexOf(any.of) + (Math.round(C) % 17);
+      salt = 2000 + 20 * NAMES.indexOf(any.of) + (Math.round(C) % 17),
+      // (the same in all countries that have it; and no cell has one that is less likely than `most`, or `patchy` in all of them, in any)
+      like = byBiome.flatMap((l) => l.filter((e) => `${e.of} ${e.cell}` === key)),
+      most = any.of === "thicket" ? 0.9 : Math.max(...like.map((e) => e.p)),
+      patchy = any.of !== "thicket" && like.every((e) => e.patch && e.patch[0] === any.patch?.[0]) ? 0.72 - 0.44 * Math.max(...like.map((e) => e.patch![1])) : undefined;
+    tallish = any.of === "termite" || like.some((e) => e.tall);
     for (let r = Math.floor((s.z0 + r0 * s.cell - m) / C); r * C < s.z0 + r1 * s.cell + m; r++)
       for (let c = Math.floor((s.x0 - m) / C); c * C < s.x0 + n * s.cell + m; c++) {
+        if (hash2(c, r, salt + 2) >= most) continue;
         const x = (c + 0.1 + 0.8 * hash2(c, r, salt)) * C,
-          z = (r + 0.1 + 0.8 * hash2(c, r, salt + 1)) * C,
-          i = at(x, z),
-          water = kinds[i * 2 + 1] === 255,
-          b = water ? -1 : kinds[i * 2 + 1],
+          z = (r + 0.1 + 0.8 * hash2(c, r, salt + 1)) * C;
+        if (patchy !== undefined && patch(any.patch![0], x, z, salt) < patchy) continue;
+        const i = at(x, z),
+          water = land(i) === 255,
+          b = water ? -1 : land(i),
           // (over water: as the land beside it has it)
           q = water ? (any.wet || any.float ? any : undefined) : any.float ? undefined : byBiome[b]?.find((e) => `${e.of} ${e.cell}` === key);
-        if (!q || hash2(c, r, salt + 2) >= q.p || (q.near && clear(x, z, q.near))) continue;
-        if (q.patch) {
-          const v = 0.7 * vnoise(x / q.patch[0], z / q.patch[0], salt + 3) + 0.3 * vnoise(x / (q.patch[0] * 0.31), z / (q.patch[0] * 0.31), salt + 4);
-          if (v < 0.72 - 0.44 * q.patch[1]) continue;
+        // (thickets come more often near the way: the owner chose them on pictures with four within a hundred metres)
+        const by = q?.of === "thicket" && !clear(x, z, 110);
+        if (!q || hash2(c, r, salt + 2) >= (by ? 0.9 : q.p) || (q.near && clear(x, z, q.near))) continue;
+        if (q.patch && !by && patch(q.patch[0], x, z, salt) < 0.72 - 0.44 * q.patch[1]) continue;
+        if (q.of === "thicket") {
+          // (alone, or two with a gap between them; what stands next is another of the six)
+          const which = (((c + 2 * r) % 6) + 6) % 6,
+            a = 6.283 * hash2(c, r, salt + 6),
+            d = 15 + 14 * hash2(c, r, salt + 7);
+          thicket(x, z, which, hash2(c, r, salt + 8));
+          if (hash2(c, r, salt + 5) < 0.45) thicket(x + Math.cos(a) * d, z + Math.sin(a) * d, (which + 3) % 6, hash2(c, r, salt + 9));
+          continue;
         }
         const many = q.n ? q.n[0] + Math.floor((q.n[1] - q.n[0] + 0.99) * hash2(c, r, salt + 5) ** 1.4) : 1;
         for (let k = 0; k < many; k++) {
@@ -214,17 +256,19 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             pz = z + Math.sin(a) * d;
           if (!inside(px, pz)) continue;
           const j = at(px, pz),
-            sunk = kinds[j * 2 + 1] === 255,
-            deep = sunk ? (nrm[j * 4 + 2] / 255) * wade : 0,
+            sunk = land(j) === 255,
+            deep = sunk ? (depth(j) / 255) * wade : 0,
             up = q.float ? 0 : steep(px, pz),
-            ground = kinds[j * 2];
+            ground = what(j);
           if ((q.float ? !sunk || deep < 0.12 || deep > 1.7 : sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
             tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
           if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
-          (q.tall ? out.tall : out.low).push(px, q.float ? h[j] : h[j] - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall * wideOf(id), id, Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)));
+          // (and one in three of the termites' hills has a thicket at its side)
+          if (q.of === "termite" && BIOMES[b]?.name === "Golden plains" && hash2(c, r, salt + 10) < 0.34) thicket(px + Math.cos(a) * 5.2, pz + Math.sin(a) * 5.2, Math.floor(6 * hash2(c, r, salt + 11)), u);
+          (q.tall ? out.tall : out.low).push(px, q.float ? high(j) : high(j) - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall * wideOf(id), id, Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)));
         }
       }
   }

@@ -3,6 +3,7 @@
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
+import { timberFlue } from "../concept/models/painted-timber";
 import { LANDS, turning } from "../concept/models/painted-lands";
 import type { MeshData, Params } from "../concept/models/types";
 import { hash2 } from "../vista/common";
@@ -153,7 +154,10 @@ function shores(x: number, z: number, R: (k: number) => number): { x: number; z:
   return out;
 }
 /** What people build in a country: the model, its shape, how large its foot is. */
-type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number; /** They stand wall to wall, each so wide (m). */ row?: number };
+type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** How many unlike ones there are (6); and whether they stand by the ground at their middle, and not by its lowest. */ many?: number; mid?: boolean; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number; /** They stand wall to wall, each so wide (m). */ row?: number };
+/** What is made and waits for the owner's yes: left out of the world until then (docs/strata-roadmap.md, "How we work"); `&new=NAME,NAME` on the page's address lets it in. Once they say yes, it goes
+ * from here. (Timber houses and wells: yes, 2026-12-24; the houses "might have to modify as we add civilizations".) */
+export const WAITING = new Set<string>([]);
 const HOMES: Record<string, Home> = {
   cottage: { model: "house", params: [{ shape: "cottage" }, { shape: "cottage", roof: "thatch" }, { shape: "inn" }, { shape: "cottage" }], r: 4.4, steep: 1.7, along: 13, extras: ["washing", "handcart", "crates", "barrel", "pots"] },
   north: { model: "house", params: [{ shape: "cottage", roof: "shingle" }, { shape: "netloft", roof: "shingle" }, { shape: "cottage", roof: "slate" }], r: 4.2, steep: 1.7, along: 13, extras: ["crates", "barrel", "washing"] },
@@ -161,6 +165,8 @@ const HOMES: Record<string, Home> = {
   mud: { model: "mudhouse", params: [{}], r: 4.8, steep: 1.3, along: 13, extras: ["barrel", "crates", "handcart", "pots"], n: [2, 6] },
   hide: { model: "hidetent", params: [{}], r: 3.8, steep: 1.1, along: 13, extras: ["crates"], n: [2, 5], top: 4.6 },
   log: { model: "logcabin", params: [{}], r: 4.6, steep: 1.3, along: 15, extras: ["barrel", "crates", "handcart"], n: [1, 4] },
+  // (on stone feet that go two metres down: they stand on a slope as others on the level)
+  timber: { model: "timberhouse", params: [{ snow: 1, lit: 0.3 }], r: 5, steep: 3.2, along: 15, extras: ["barrel", "crates"], n: [3, 6], many: 12, mid: true },
   stilt: { model: "house", params: [{ shape: "stilt", roof: "thatch" }, { shape: "stilt", roof: "shingle" }], r: 3.8, steep: 2.4, along: 12, extras: ["creels", "washing", "netrack", "pots"] },
   town: { model: "townhouse", params: [{}], r: 3.4, steep: 2.6, along: 8.6, extras: ["pots", "handcart", "stall", "crates", "pots"], row: 5.2 },
 };
@@ -176,20 +182,21 @@ const HOME: Partial<Record<number, string[]>> = {
   };
 /** The regions' own (regions.ts): what people build is part of what one knows a country by. */
 const OWN_HOME: Record<string, string[]> = {
-    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["north", "log"],
+    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"],
   },
-  homesOf = (biome: number) => OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1],
+  homesOf = (biome: number) => (OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1]),
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
 /** Great things that stand alone in empty country (the artist's; the owner, 2026-12-23: dunes and ice are "too plain"): how far each reaches (m), how uneven the ground under it may be, how far from the way at least,
  * how many of a kind together, whether it lies along the way (its x) or faces it (its z). */
-interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number }
+interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number; /** A handful of them close together, all of one size and unlike, their doors (their x) to us. */ close?: boolean }
 const GREAT: Record<string, Record<string, Great>> = {
   "Sand dunes": {
-    sandship: { r: 14, up: 4.5, off: 26, sink: 0.5 }, bones: { r: 13, up: 4.5, off: 24, sink: 0.4, askew: true }, drownedcity: { r: 9, up: 3.5, off: 20, n: [1, 2], sink: 0.5 }, desertcamp: { r: 8, up: 1.3, off: 16, faces: true }, windrock: { r: 4, up: 1.8, off: 14, n: [2, 3], sink: 0.3 },
+    // (the owner, 2026-12-24: "ship in desert is weird", and of the ice arch, spires and fall: "I don't know what they are": none of those)
+    bones: { r: 13, up: 4.5, off: 24, sink: 0.4, askew: true }, drownedcity: { r: 9, up: 3.5, off: 20, n: [1, 2], sink: 0.5 }, desertcamp: { r: 8, up: 1.3, off: 16, faces: true }, windrock: { r: 4, up: 1.8, off: 14, n: [2, 3], sink: 0.3 },
   },
   "Oasis": { desertcamp: { r: 8, up: 1.3, off: 15, faces: true } },
   "Blue ice": {
-    iceship: { r: 15, up: 3, off: 28 }, icearch: { r: 10, up: 2.5, off: 20, sink: 0.3, askew: true }, dogsled: { r: 6, up: 0.9, off: 11 }, icespires: { r: 6, up: 2.2, off: 16, n: [2, 3], sink: 0.2 }, icefall: { r: 8, up: 2.2, off: 22, faces: true, sink: 0.3 },
+    iceship: { r: 15, up: 3, off: 28 }, snowhouse: { r: 5, up: 1.3, off: 22, n: [3, 5], sink: 0.15, close: true }, dogsled: { r: 6, up: 0.9, off: 11 },
   },
 };
 /** Whether a kind of site ("hamlet:ger") is at home in a country. */
@@ -337,20 +344,37 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       side0 = R(5) < 0.5 ? -1 : 1;
     for (let k = 0; k < 90 && parts.length < many; k++) {
       const side = parts.length || R(100 + k) < 0.7 ? side0 : -side0,
-        p = beside(way, 0.12 + 0.76 * R(200 + k), side * (o.off + 30 * R(300 + k) ** 1.4)),
+        first = o.close ? parts[0] : undefined,
+        p0 = beside(way, 0.12 + 0.76 * R(200 + k), side * (o.off + 30 * R(300 + k) ** 1.4)),
+        p = first ? { ...p0, x: first.x + Math.cos(6.283 * R(200 + k)) * (12 + 12 * R(300 + k)), z: first.z + Math.sin(6.283 * R(200 + k)) * (12 + 12 * R(300 + k)) } : p0,
         // (the smaller ones of a group stand by the first)
-        size = parts.length ? 0.55 + 0.35 * R(700 + k) : 1,
+        size = parts.length && !o.close ? 0.55 + 0.35 * R(700 + k) : 1,
         r = o.r * size,
         g = under(p.x, p.z, r);
       if (!g.dry || g.hi - g.lo > o.up || !clearOfWay(way, p.x, p.z, r + 4) || !free(p.x, p.z, 0.7 * r)) continue;
       // (its x along the way, a little askew; what is open to one side, to us)
-      const a = o.faces ? Math.atan2(-side * p.dz, -side * p.dx) + 0.5 * (R(400 + k) - 0.5) : Math.atan2(p.dz, p.dx) + (R(500 + k) < 0.5 ? Math.PI : 0) + 0.7 * (R(400 + k) - 0.5) + (o.askew ? 0.95 * side : 0);
-      parts.push({ model: what, seed: Math.floor(6 * R(2 + 40 * parts.length)), params: { lit: 1 }, x: p.x, y: g.lo + 0.35 * (g.hi - g.lo) - (o.sink ?? 0), z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 2, size });
+      const a = o.close ? (first ? Math.atan2(first.fz, first.fx) : Math.atan2(-side * p.dx, side * p.dz)) + 0.8 * (R(400 + k) - 0.5) : o.faces ? Math.atan2(-side * p.dz, -side * p.dx) + 0.5 * (R(400 + k) - 0.5) : Math.atan2(p.dz, p.dx) + (R(500 + k) < 0.5 ? Math.PI : 0) + 0.7 * (R(400 + k) - 0.5) + (o.askew ? 0.95 * side : 0);
+      parts.push({ model: what, seed: o.close ? (Math.floor(6 * R(2)) + parts.length) % 6 : Math.floor(6 * R(2 + 40 * parts.length)), params: { lit: what === "snowhouse" ? 0.5 : 1 }, x: p.x, y: g.lo + 0.35 * (g.hi - g.lo) - (o.sink ?? 0), z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 2, size });
       taken.push([p.x, p.z, r]);
+      if (what === "snowhouse") {
+        // (by the half-built one somebody saws snow; and beside the first, some way off, somebody fishes)
+        const half = parts[parts.length - 1].seed === 2;
+        for (let q = 0; (half || parts.length === 1) && q < 14; q++) {
+          const b = 6.283 * R(900 + q + 20 * parts.length),
+            l = half ? 6.5 : 13 + 5 * R(960 + q),
+            x = p.x + Math.cos(b) * l,
+            z = p.z + Math.sin(b) * l,
+            u = under(x, z, 1.6);
+          if (!u.dry || u.hi - u.lo > 0.4 || !clearOfWay(way, x, z, 4) || !free(x, z, 1.5)) continue;
+          folk.push({ kind: half ? "folk-cutter" : "folk-fisher", x, z, fx: Math.cos(b + 1.9), fz: Math.sin(b + 1.9) });
+          taken.push([x, z, 2.5]);
+          break;
+        }
+      }
       if (what === "desertcamp") {
         // somebody is at home, and their camels lie about
         const [tx, tz] = [Math.sin(a), -Math.cos(a)];
-        for (const [i, who] of ["folk-sit-2", "folk-sit"].entries()) {
+        for (const [i, who] of ["folk-tea", "folk-sit"].entries()) {
           const x = p.x + tx * (r + 1) + tz * (i ? -2.2 : 2),
             z = p.z + tz * (r + 1) - tx * (i ? -2.2 : 2),
             u = under(x, z, 0.6);
@@ -362,7 +386,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
             z = p.z + Math.sin(b) * (r + 13),
             u = under(x, z, 4);
           if (!u.dry || u.hi - u.lo > 2.4 || !clearOfWay(way, x, z, 7)) continue;
-          flocks.push({ group: [["camel", 3, 6]], x, z, ux: 1, uz: 0, along: 11, across: 11 });
+          flocks.push({ group: [["camel-lying", 1, 3], ["camel-pack-lying", 1, 2], ["camel-pack-pale-lying", 1, 1], ["camel", 1, 2]], x, z, ux: 1, uz: 0, along: 13, across: 13 });
           break;
         }
       }
@@ -425,9 +449,13 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       if (!g.dry || g.hi - g.lo > home.steep || !free(p.x, p.z, home.r + 0.8) || !clearOfWay(way, p.x, p.z, home.r + 2.6)) continue;
       // (its front to the way, a little askew)
       const a = Math.atan2(p.dx * side, -p.dz * side) + 0.5 * (R(400 + k) - 0.5) + (R(500 + k) < 0.25 ? 1.57 : 0),
-        params = { ...home.params[Math.floor(R(600 + k) * home.params.length * 0.999)], lit: 0.5 };
-      put({ model: home.model, seed: LANDS[home.model] ? Math.floor(6 * R(700 + k)) : 1 + Math.floor(9000 * R(700 + k)), params, x: p.x, y: g.lo * 0.75 + g.hi * 0.25, z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: LANDS[home.model] ? 2 : 1 }, home.r, home.model === "house" && R(800 + k) < 0.8);
+        params = { lit: 0.5, ...home.params[Math.floor(R(600 + k) * home.params.length * 0.999)] },
+        seed = LANDS[home.model] ? Math.floor((home.many ?? 6) * R(700 + k)) : 1 + Math.floor(9000 * R(700 + k)),
+        y = home.mid ? ground(p.x, p.z) : g.lo * 0.75 + g.hi * 0.25,
+        flue = home.model === "timberhouse" ? timberFlue(seed, params) : undefined;
+      put({ model: home.model, seed, params, x: p.x, y, z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: LANDS[home.model] ? 2 : 1 }, home.r, home.model === "house" && R(800 + k) < 0.8);
       if (home.top && R(850 + k) < 0.7) smoke.push([p.x, g.lo * 0.75 + g.hi * 0.25 + home.top, p.z]);
+      if (flue && R(850 + k) < 0.75) smoke.push([p.x + flue[0] * Math.cos(a) + flue[2] * Math.sin(a), y + flue[1], p.z + flue[0] * Math.sin(a) - flue[2] * Math.cos(a)]);
       homes++;
     }
     if (!homes || (kind === "hamlet" && homes < 2)) return undefined;
@@ -547,6 +575,26 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       };
       if (cattle && kind === "hamlet") beast(cattle, 0.7, 1760, 7, 24, 14);
       if (style !== "hide") beast([[R(1830) < 0.5 ? "donkey" : "donkey-pack", 1, 1]], 0.4, 1840, 2, 5, 3);
+    }
+    // a well, and somebody who draws water: in dry country with a long weighted pole, else with a rope under a small roof
+    if (kind === "hamlet" && style !== "hide") {
+      const pole = style === "mud" || style === "ger",
+        r = pole ? 3.6 : 1.7;
+      for (let q = 0; q < 50; q++) {
+        const [hx, hz, hr] = houses[Math.floor(R(2000 + q) * houses.length * 0.999)],
+          a = 6.283 * R(2060 + q),
+          l = hr + r + 1 + 6 * R(2120 + q),
+          x = hx + Math.cos(a) * l,
+          z = hz + Math.sin(a) * l,
+          g = under(x, z, r),
+          // (seen from the side)
+          b = Math.atan2(mz - z, mx - x) + (R(2180 + q) < 0.5 ? 1.57 : -1.57) + 0.5 * (R(2240 + q) - 0.5);
+        if (!g.dry || g.hi - g.lo > (pole ? 0.3 : 0.22) || !free(x, z, r) || !clearOfWay(way, x, z, r + 1.8)) continue;
+        folk.push({ kind: pole ? "folk-sweep" : "folk-well", x, z, fx: Math.cos(b), fz: Math.sin(b) });
+        taken.push([x, z, r + 0.6]);
+        mown.push([x, z, r + 1.6, 0.8]);
+        break;
+      }
     }
     for (const [kind2, chance, n] of [["folk-pails", 0.5, 1], ["folk-child", 0.6, 2]] as [string, number, number][]) {
       if (kind === "lone" || R(1620 + n) > chance) continue;

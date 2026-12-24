@@ -5,7 +5,8 @@ import { build } from "esbuild";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)),
-  { Sizer } = await import(`data:text/javascript;base64,${Buffer.from((await build({ entryPoints: [join(here, "sizer.ts")], bundle: true, format: "esm", write: false })).outputFiles[0].text).toString("base64")}`),
+  CODE = `data:text/javascript;base64,${Buffer.from((await build({ entryPoints: [join(here, "sizer.ts")], bundle: true, format: "esm", write: false })).outputFiles[0].text).toString("base64")}`,
+  { Sizer } = await import(CODE),
   EVERY = 1000 / 30, V = 1000 / 60, old = process.argv.includes("--old");
 /** The rule there was: down when slow, up again after ten seconds to a little under what had been too much. */
 class Old {
@@ -71,6 +72,29 @@ tell("another program works for three minutes", look(slowly(by(5, 26), 100, 280,
   const last = line.slice(-4), ok = last.every((l) => !l.includes(">")) && new Set(last).size === 1;
   if (!ok) bad++;
   console.log(`${ok ? "ok  " : "BAD "} opened eight times on a chip near the edge: ${line.join(", ")}`);
+}
+if (!old) {
+  // a chip that is slow until it has been busy for a while: what is it taken to need, and how long does that take?
+  for (const [what, cost, awake, slower, most, wait] of [["awake after 0.4 s, and 2.2 times as slow till then", 12.8, 400, 2.2, 13, 0.75], ["awake after 0.9 s", 12.8, 900, 2.2, 13, 1.4], ["awake at once, and quick", 6, 0, 1, 6.1, 0.05], ["a phone: 100 ms, whatever it does", 100, 0, 1, 101, 1.7]]) {
+    let t = 0;
+    const z = new Sizer(EVERY, undefined, 0.85, () => 1e12),
+      got = z.wake(() => { let sum = 0; for (let k = 0; k < 5; k++) { const c = cost * (t < awake ? slower : 1); (t += c), (sum += c); } return sum / 5; }, () => t),
+      ok = got <= most && t / 1000 <= wait;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "BAD "} ${what}: taken for ${got.toFixed(1)} ms a frame (${cost} in truth), after ${(t / 1000).toFixed(2)} s`);
+  }
+}
+if (!old) {
+  // how far off the finer trees begin (`far`): cards that take so long for nothing and for a million triangles, opened eight times, each time at another place (a frame there has so many million) and a little
+  // quicker or slower than the last: is it the same each time, and does the giant forest hold with it?
+  const { REACHES } = await import(CODE), AT = [6.7, 9.3, 3.1, 6.1, 9.3, 4.2, 6.7, 9.3];
+  for (const [what, empty, each, want] of [["the owner's laptop (7.5 ms and 0.8, by its test of 2026-12-24)", 7.5, 0.8, 2.4], ["one half as fast", 9, 1.05, 1.6], ["a small box", 14, 1.7, 1], ["a card twice as fast", 4, 0.4, 2.4], ["one on the edge", 7.5, 1.12, undefined]]) {
+    let held; const got = [];
+    for (const m of AT) { const z = new Sizer(EVERY, held, 0.85, () => 1e12), by = 1 + 0.24 * (dice() - 0.5); got.push(z.far((empty + each * m) * by, empty * (1 + 0.24 * (dice() - 0.5)), m)); held = z.held; }
+    const changes = got.filter((v, i) => i && v !== got[i - 1]).length, forest = empty + each * REACHES.find(([f]) => f === got.at(-1))[1], ok = changes <= (want ? 0 : 1) && (!want || got[0] === want) && (forest < EVERY || got.at(-1) === 1);
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "BAD "} ${what}: ${got.join(" ")}; the giant forest would then take ${forest.toFixed(0)} ms`);
+  }
 }
 console.log(bad ? `BAD  ${bad}` : "ok   it finds one size and keeps it");
 process.exit(bad ? 1 : 0);

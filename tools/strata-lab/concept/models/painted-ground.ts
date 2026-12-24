@@ -88,7 +88,7 @@ const reed: Model = (seed, P) => {
     plume = colours("#3c2c28", "#6b5044", "#96795f", "#b89f80"),
     s = strokes(H),
     step = [4, 2.5, 1][detail],
-    fat = [5.2, 2.7, 1][detail],
+    fat = [7.8, 3.7, 1][detail],
     wind = azel(way, 0);
   for (let q = 0; q < n; q += step) {
     const { foot, out, tall, dead, r, broken } = straws[Math.floor(q)],

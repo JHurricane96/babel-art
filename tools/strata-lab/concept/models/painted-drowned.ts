@@ -1,4 +1,4 @@
-// What the dunes have covered and let go again: a drowned city (a leaning colonnade, a great stone hand, the top of a gate, a dome,
+// What the dunes have covered and let go again: a drowned city (domes sunk to their shoulders, two slim towers, the top of a gate, a tomb,
 // an arcade going under, the tops of towers) and rock that the wind has carved. Both are sculpted (`painted-sculpt.ts`): worn, broken, sand in them.
 //
 // `LANDS.drownedcity(seed, { detail, h })`, `LANDS.windrock(seed, { detail, h, tint })`: detail 2 near, 1 middle, 0 far; seeds 0 to 5.
@@ -42,141 +42,133 @@ const through = (p: V3, x: number, w: number, y: number, point = 1) => {
     b = Math.max(0, p[1] - y) / point;
   return w - Math.hypot(a, b);
 };
+/** An arch that comes to a point, cut through a wall along x: `w` half as wide, springing at `y`. Over 0 inside it. */
+const pointed = (p: V3, x: number, w: number, y: number) => {
+  const a = Math.abs(p[0] - x),
+    b = Math.max(0, p[1] - y);
+  return b > 0 ? (1.5 * w - Math.hypot(a + 0.5 * w, b)) : w - a;
+};
+/** How wide a dome is at a height (shares of its radius): full a little above its foot, then in to a point. */
+const swell = (y: number) => curve([[0.96, 0, 0], [1, 0.16, 0], [0.99, 0.34, 0], [0.92, 0.53, 0], [0.76, 0.73, 0], [0.5, 0.92, 0], [0.22, 1.08, 0], [0.03, 1.2, 0]], clamp(y / 1.2))[0];
+/** A ribbed dome of radius `r` on a drum with eight sides that goes `down` under it, a gilt point on it; `q` in its own place, y up from the dome's foot. */
+const cupola = (q: V3, r: number, down: number, point = true) => {
+  const rr = Math.hypot(q[0], q[2]),
+    w = Math.atan2(q[2], q[0]),
+    y = q[1] / r,
+    side = ((w / TAU) * 8 + 16.5) % 1,
+    flat = (rr * Math.cos(((side - 0.5) * TAU) / 8)) / r;
+  let d = y > 1.19 ? Math.hypot(rr, q[1] - 1.19 * r) : Math.max(-q[1], (rr - swell(y) * r + 0.03 * r * Math.abs(Math.sin(w * 8))) * 0.75);
+  // the drum, a blind arch in each side of it, a cornice over them
+  let e = Math.max(flat - 0.9, y - 0.02, -down / r - y);
+  const u = Math.abs(side - 0.5) * 0.76,
+    b = Math.max(0, y + 0.3);
+  e = Math.max(e, -Math.max((b > 0 ? Math.hypot(u + 0.08, b) - 0.25 : u - 0.17), 0.83 - flat));
+  e = Math.min(e, Math.max(flat - 0.97, Math.abs(y + 0.03) - 0.035));
+  d = Math.min(d, e * r);
+  if (point) d = Math.min(d, bone(q, [0, 1.12 * r, 0], [0, 1.4 * r, 0], 0.03 * r, 0.012 * r), egg(q, [0, 1.28 * r, 0], [0.055 * r, 0.05 * r, 0.055 * r]));
+  return d;
+};
+/** The colours of a dome and its drum: blue where the glaze is left, laid in courses. */
+const glazed = (q: V3, r: number, lost: number, own: V3[] = BLUE): V3 => {
+  const w = Math.atan2(q[2], q[0]),
+    y = q[1] / r,
+    e = course(w * r + 40 * r, q[1] + 9 * r, 0.14 * r, 0.09 * r),
+    rib = Math.abs(Math.sin(w * 8));
+  if (y > 1.13) return GOLD;
+  if (y < -0.07) return y > -0.13 ? GOLD : ramp(STONE, 0.5 + 0.35 * e);
+  // (what has gone has gone course by course, lowest first)
+  if (lost + 0.25 * (e - 0.5) > 0.3 + 0.25 * y) return ramp(STONE, 0.35 + 0.35 * e);
+  if (y < 0.02 || Math.abs(y - 0.13) < 0.025) return GOLD;
+  return tone(ramp(own, 0.2 + 0.4 * e + 0.25 * rib), 0.9 + 0.14 * rib);
+};
+/** A slim round tower, in shares of its height: a gallery on corbels, a lantern with four openings, a small dome. */
+const slim = (t: number) => (t < 0.7 ? lerp(0.105, 0.074, clamp(t / 0.7)) : t < 0.75 ? lerp(0.074, 0.12, (t - 0.7) / 0.05) : t < 0.785 ? 0.122 : t < 0.9 ? 0.064 : t < 0.92 ? 0.08 : 0.07 * swell(((t - 0.92) / 0.07) * 0.98));
+const tower = (q: V3, H: number, whole = true) => {
+  const t = q[1] / H,
+    rr = Math.hypot(q[0], q[2]);
+  if (t > 1) return Math.max(rr - 0.007 * H, q[1] - 1.045 * H);
+  let d = rr - slim(t) * H;
+  // the lantern's four openings, dark; the gallery hollow behind its wall while it stands
+  if (t > 0.79 && t < 0.9) d = Math.max(d, -Math.max(Math.min(Math.abs(q[0]), Math.abs(q[2])) - 0.026 * H, Math.abs(q[1] - 0.842 * H) - 0.038 * H, 0.036 * H - rr));
+  if (whole && t > 0.72) d = Math.max(d, -Math.max(Math.abs(rr - 0.09 * H) - 0.018 * H, 0.768 * H - q[1], q[1] - 0.79 * H));
+  return d * 0.7;
+};
+/** Bands of blue tile round a tower, brick set in lozenges between them. */
+const banded = (q: V3, H: number, lost: number): V3 => {
+  const t = q[1] / H,
+    w = Math.atan2(q[2], q[0]);
+  if (t > 1) return GOLD;
+  const e = course(w * 0.09 * H + 9 * H, q[1] + 9 * H, 0.05 * H, 0.03 * H);
+  if (t > 0.925) return ramp(BLUE, 0.35 + 0.5 * e);
+  if (t > 0.8 && t < 0.89 && Math.hypot(q[0], q[2]) < 0.052 * H) return hex("#3b2f2b");
+  const blue = [[0.14, 0.022], [0.33, 0.04], [0.5, 0.018], [0.655, 0.035], [0.775, 0.012]].some(([m, h]) => Math.abs(t - m) < h),
+    edge = [[0.14, 0.03], [0.33, 0.05], [0.5, 0.026], [0.655, 0.045]].some(([m, h]) => Math.abs(t - m) < h);
+  if (blue && lost < 0.32) return ramp(BLUE, 0.15 + 0.7 * e);
+  if (edge) return STONE[4];
+  return tone(ramp(STONE, 0.5 + 0.25 * e), Math.sin(w * 5 + t * 62) * Math.sin(w * 5 - t * 62) > 0 ? 1.04 : 0.88);
+};
+/** What is off a place that stands at `c`, turned by `f`, in its own directions. */
+const within = (p: V3, c: V3, f: V3[]): V3 => { const d = sub(p, c); return [dot(d, f[0]), dot(d, f[1]), dot(d, f[2])]; };
 const CITY: Piece[] = [
-  // a colonnade: it leans, and goes under toward one end; a beam still lies over three of them, one lies broken in the sand
+  // the domes of a great house, sunk to their shoulders
   {
     h: [7, 8.5],
-    half: [1.35, 0.5],
+    half: [1.42, 0.85],
     make: (H, R, ph, detail) => {
-      const n = 6,
-        gap = 0.42 * H,
-        cols = Array.from({ length: n }, (_, i) => {
-          const x = (i - 2.5) * gap,
-            sunk = 0.085 * H * i + (i === 4 ? 0.28 * H : 0),
-            lean = norm([0.09 + 0.035 * i + r_(R, -0.02, 0.02), 1, 0.1 + r_(R, -0.05, 0.05)]);
-          return { foot: [x - lean[0] * 0.3 * H, -0.3 * H, 0] as V3, lean, top: H * (i === 4 ? 0.42 : 0.88) - (i === 4 ? 0 : sunk), whole: i !== 4, i };
-        }),
-        r = 0.066 * H,
-        head = (c: (typeof cols)[0]) => along(c.foot, c.lean, (c.top + 0.3 * H) / c.lean[1]),
-        beam = [head(cols[0]), head(cols[1]), head(cols[2])],
-        fallen: V3[] = [[-0.2 * H, 0.02 * H, 0.42 * H], [0.52 * H, 0.0, 0.5 * H]];
+      const D = ([[-0.12, 0.2, -0.05, 0.6, 0.05, 1.2], [0.86, 0.03, 0.34, 0.33, 0.1, 0.4], [-0.98, -0.02, 0.22, 0.37, 0.16, 2.9]] as number[][]).map(([x, y, z, r, dip, way], i) => ({ c: mul([x, y, z] as V3, H), r: r * H, f: frame(i * 0.9 + r_(R, 0, 0.4), dip, way) }));
+      const of = (p: V3) => {
+        let best = 0,
+          d = 99;
+        D.forEach((e, i) => { const q = len3(p, e.c) - e.r; if (q < d) (d = q), (best = i); });
+        return best;
+      };
       return {
-        share: 0.42,
-        // the beam, the drums that lie about, the back row's stumps
         f: (p) => {
-          let d = 99;
-          for (let i = 0; i < 2; i++) {
-            const a = beam[i],
-              b = beam[i + 1],
-              u = norm(sub(b, a)),
-              over = i ? 0.13 * H : 0.06 * H,
-              c = add(along(mix(a, b, 0.5), u, i ? 0.05 * H : -0.02 * H), [0, 0.066 * H, 0]);
-            d = Math.min(d, crate(p, c, [len3(a, b) / 2 + over * 0.5, 0.062 * H, 0.075 * H], [u, norm(cross([0, 0, 1], u)), [0, 0, 1]], 0.015 * H));
-          }
-          for (let k = 0; k < 3; k++) {
-            const e = (j: number) => h1(k * 5.1 + j * 1.7 + ph);
-            d = Math.min(d, crate(p, [(-0.75 + 0.62 * k) * H, (0.16 - 0.09 * k + 0.1 * e(1)) * H - 0.1 * H, -0.42 * H], [0.075 * H, 0.16 * H, 0.075 * H], frame(e(2), 0.08 + 0.12 * e(3), e(4) * 6), 0.06 * H));
-          }
-          return d + 0.02 * H * chips(mul(p, 5 / H), 3) * (detail ? 1 : 0.4);
+          let d = Math.min(...D.map((e, i) => cupola(within(p, e.c, e.f), e.r, 0.5 * H, i < 2)));
+          // the roof they stand on shows between them
+          d = Math.min(d, crate(p, [-0.05 * H, -0.14 * H, 0], [0.8 * H, 0.16 * H, 0.52 * H], frame(0.1, 0.04, 0.6), 0.02 * H));
+          return detail ? d + 0.009 * H * chips(mul(p, 7 / H), 5) * (p[1] < 0.85 * H ? 1 : 0.2) : d;
         },
-        look: (p, _n, open) => stained(tone(ramp(STONE, 0.55 + 0.3 * h1(Math.floor(p[0] / (0.4 * H)) + ph)), 1), p, H, ph, open),
-        more: (m) => {
-          const rows = [2, 5, 11][detail],
-            ribs = [3, 7, 11][detail];
-          for (const c of cols) {
-            const end = head(c),
-              long = len3(c.foot, end);
-            // drum on drum, each a little out of line with the last
-            const at = (s: number): V3 => {
-              const k = Math.floor(s * 6.99);
-              return add(along(c.foot, c.lean, s * long), detail === 2 ? [0.09 * r * (h1(k * 3 + c.i + ph) - 0.5), 0, 0.09 * r * (h1(k * 5 + c.i) - 0.5)] : [0, 0, 0]);
-            };
-            pleated(m, {
-              at,
-              r: (s) => r * (1.06 - 0.17 * s) * (c.whole ? 1 : s > 0.97 ? 0.86 : 1),
-              rows: Array.from({ length: rows + 1 }, (_, i) => i / rows),
-              ribs,
-              deep: detail === 2 ? 0.085 : 0.05,
-              cs: STONE.slice(1),
-              mark: (col, s, _k, crest, p) => stained(tone(col, (0.93 + 0.14 * h1(Math.floor(s * 6.99) * 3.3 + c.i * 7)) * (0.88 + 0.12 * crest)), p, H, ph, 0.7 + 0.3 * crest),
-            });
-            if (!c.whole) {
-              // broken off slantwise
-              const q = Array.from({ length: 7 }, (_, i) => add(end, add(mul(azel((i / 7) * TAU, 0), r * 0.86), [0, 0.05 * H * Math.sin(i * 1.9 + ph), 0])));
-              const mid = m.v(add(end, [0, 0.01 * H, 0]), STONE[3], UP, 0, 1),
-                rim = q.map((p) => m.v(p, STONE[2], UP, 0, 1));
-              for (let i = 0; i < 7; i++) m.tri(mid, rim[(i + 1) % 7], rim[i]);
-              continue;
-            }
-            // its head opens like a sheaf of palm, blue and red still in the folds; a slab on it
-            const base = along(end, c.lean, -0.115 * H),
-              N = [5, 8, 14][detail],
-              prof: [number, number][] = [[0.95, 0], [1.1, 0.25], [1.18, 0.55], [1.62, 1]],
-              rings = prof.map(([q, y]) => Array.from({ length: N }, (_, i) => {
-                const o = azel((i / N) * TAU + c.i, 0),
-                  p = add(along(base, c.lean, y * 0.115 * H), mul(o, r * 0.9 * q));
-                return m.v(p, stained(y < 0.1 ? GOLD : y < 0.9 && h1(i * 3 + c.i) > 0.35 ? (i % 2 ? BLUE[1] : RED) : STONE[3], p, H, ph, 0.9), norm(add(o, [0, 0.1 - y * 0.5, 0])), 0, 0.9 - 0.25 * y);
-              }));
-            for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < N; i++) m.quad(rings[j][i], rings[j][(i + 1) % N], rings[j + 1][(i + 1) % N], rings[j + 1][i]);
-          }
-          for (const [k, c] of fallen.entries()) {
-            // a length of one that fell
-            const d = azel(0.35 + 1.1 * k, -0.06);
-            pleated(m, { at: (s) => along(c, d, (s - 0.5) * (k ? 0.24 : 0.5) * H), r: (s) => (s < 0.001 || s > 0.999 ? 0.001 : r * 1.02), rows: [0, 0.002, 0.5, 0.998, 1].slice(detail ? 0 : 1, detail ? 5 : 4), ribs: [3, 6, 10][detail], deep: 0.07, cs: STONE.slice(1), mark: (col, _s, _k, crest, p) => stained(col, p, H, ph, 0.6 + 0.4 * crest) });
-          }
+        look: (p, n, open) => {
+          const i = of(p),
+            q = within(p, D[i].c, D[i].f);
+          if (Math.hypot(q[0], q[2]) > 1.02 * D[i].r) return stained(ramp(STONE, 0.45 + 0.3 * course(p[0] + 9 * H, p[2] + 9 * H, 0.14 * H, 0.1 * H)), p, H, ph, open);
+          return stained(glazed(q, D[i].r, drift(mul(p, 3.4 / H), 3) + 0.35 * drift(mul(p, 9 / H), 8) + [0, 0.1, 0.25][i], i === 1 ? colours("#8a5a34", "#b98444", "#d6ad68", "#ecd29a") : BLUE), p, H, ph, open);
         },
       };
     },
   },
-  // a hand of stone, as high as a house, open to the sky; the tip of one finger lies by it
+  // two slim towers: one leans, the other has snapped, and the top of it lies in the sand
   {
-    h: [7.5, 9.5],
+    h: [10, 12],
     half: [0.62, 0.55],
     make: (H, R, ph, detail) => {
-      // (built in shares of its height; the palm looks to +z)
-      const J = (...p: number[][]) => p.map((q): V3 => mul([q[0], q[1], q[2]], H)),
-        w = r_(R, -0.008, 0.008),
-        wrist: V3 = mul([0.01, 0.13, 0], H),
-        fingers: { p: V3[]; r: number[] }[] = [
-          { p: J([-0.125, 0.5, 0], [-0.165 + w, 0.665, 0.02], [-0.18 + w, 0.76, 0.06], [-0.178 + w, 0.825, 0.115]), r: [0.054, 0.051, 0.047, 0.04] },
-          { p: J([-0.038, 0.53, -0.004], [-0.05, 0.725, 0.004], [-0.055, 0.86, 0.04], [-0.052, 0.95, 0.095]), r: [0.057, 0.054, 0.049, 0.041] },
-          { p: J([0.05, 0.52, 0], [0.066, 0.69, 0.005]), r: [0.056, 0.053] },
-          { p: J([0.128, 0.475, 0], [0.168, 0.605, 0.02], [0.185, 0.69, 0.06], [0.185, 0.75, 0.11]), r: [0.048, 0.045, 0.041, 0.034] },
-          // the thumb
-          { p: J([-0.07, 0.22, 0.03], [-0.19, 0.34, 0.08], [-0.265, 0.455, 0.12], [-0.29, 0.55, 0.15]), r: [0.074, 0.066, 0.056, 0.043] },
+      const fell = 0.3,
+        L = frame(fell + Math.PI / 2, Math.PI / 2 + 0.03, fell),
+        T: { c: V3; f: V3[]; lo: number; hi: number }[] = [
+          { c: [-0.2 * H, -0.02 * H, -0.08 * H], f: frame(0.4, 0.13 + r_(R, 0, 0.05), Math.PI + 0.5), lo: -0.2, hi: 2 },
+          { c: [0.34 * H, -0.06 * H, -0.2 * H], f: frame(1.2, 0.05, 2), lo: -0.2, hi: 0.34 },
+          { c: along([0.08 * H, 0.06 * H, 0.3 * H], L[1], -0.72 * H), f: L, lo: 0.4, hi: 2 },
         ],
-        tip = J([0.36, 0.02, 0.3], [0.47, 0.035, 0.21], [0.55, -0.005, 0.17]);
+        one = (p: V3, t: (typeof T)[0], k: number) => {
+          const q = within(p, t.c, t.f),
+            rough = 0.04 * H * chips(mul(q, 8 / H), k + 3);
+          return Math.max(tower(q, H, k < 2), t.lo * H - q[1] + (t.lo > 0 ? rough + 0.5 * q[0] : 0), q[1] - t.hi * H + (t.hi < 1 ? rough + 0.5 * q[2] : 0));
+        };
       return {
         f: (p) => {
-          // the hand's own bones fan out from the wrist; the balls of the thumb and of the little finger, the hollow between
-          let d = bone(p, wrist, [0.015 * H, -0.25 * H, -0.01 * H], 0.092 * H, 0.105 * H);
-          for (const i of [0, 1, 2, 3]) d = join(d, bone(p, add(wrist, [(i - 1.5) * 0.045 * H, 0.05 * H, 0]), fingers[i].p[0], 0.07 * H, 0.058 * H), 0.05 * H);
-          d = join(d, egg(p, [-0.075 * H, 0.27 * H, 0.05 * H], [0.07 * H, 0.12 * H, 0.05 * H]), 0.05 * H);
-          d = join(d, egg(p, [0.085 * H, 0.28 * H, 0.04 * H], [0.05 * H, 0.13 * H, 0.045 * H]), 0.05 * H);
-          // a cuff was carved about the wrist
-          const c = p[1] - 0.07 * H;
-          d = Math.min(d, Math.max(Math.hypot((p[0] - 0.012 * H) / 1.12, p[2]) - 0.118 * H - 0.01 * H * Math.abs(Math.sin((c / H) * 70)), Math.abs(c) - 0.06 * H));
-          fingers.forEach((g, i) => {
-            for (let k = 0; k + 1 < g.p.length; k++) {
-              let e = bone(p, g.p[k], g.p[k + 1], g.r[k] * H, g.r[k + 1] * H);
-              // the one that broke: cut off short
-              if (i === 2) e = wedge(e, dot(sub(p, g.p[1]), norm([0.45, 1, 0.3])) + 0.025 * H + 0.03 * H * chips(mul(p, 22 / H), 8), 0.002 * H);
-              // (fingers stay apart above the knuckles)
-              d = join(d, e, (k ? 0.014 : 0.018) * H);
-            }
-          });
-          for (let k = 0; k < 2; k++) d = join(d, bone(p, tip[k], tip[k + 1], 0.047 * H, (k ? 0.03 : 0.045) * H), 0.012 * H);
-          // chipped, and the wind has pitted it on one side
-          if (detail) d += 0.011 * H * chips(mul(p, 7 / H), 5) - 0.004 * H + 0.008 * H * smooth(0.2, 0.8, drift(mul(p, 4 / H), 2)) * (1 - cups(mul(p, 16 / H), 4));
-          return d;
+          let d = Math.min(...T.map((t, k) => one(p, t, k)));
+          for (let k = 0; k < 4; k++) {
+            const e = (j: number) => h1(k * 5.1 + j * 1.7 + ph);
+            d = Math.min(d, crate(p, [(0.02 + 0.42 * e(1)) * H, 0, (0.02 + 0.16 * e(2)) * H], [(0.03 + 0.03 * e(3)) * H, 0.03 * H, 0.035 * H], frame(e(4) * 6, 0.5 * e(5), e(6) * 6), 0.008 * H));
+          }
+          return detail ? d + 0.006 * H * chips(mul(p, 9 / H), 5) : d;
         },
-        look: (p, n, open) => {
-          const cuff = Math.abs(p[1] - 0.07 * H) < 0.056 * H && Math.hypot(p[0] / 1.12, p[2]) < 0.15 * H && Math.hypot(p[0] / 1.12, p[2]) > 0.108 * H;
-          if (cuff && n[1] < 0.6) return stained(drift(mul(p, 6 / H), 4) > 0.25 ? STONE[2] : Math.abs(p[1] - 0.07 * H) < 0.028 * H ? BLUE[1] : GOLD, add(p, [0, 0.1 * H, 0]), H, ph, open);
-          const y = p[1] / (0.115 * H) + 0.05 * Math.sin(p[0] * 2),
-            e = course(p[0] + 9 * H, p[1], 0.19 * H, 0.115 * H),
-            seam = Math.abs(y - Math.round(y)) * 0.115 * H;
-          return stained(tone(ramp(STONE, 0.5 + 0.34 * e + 0.12 * drift(mul(p, 3 / H), 9)), 1 - 0.16 * (1 - smooth(0.004 * H, 0.02 * H, seam))), p, H, ph, open);
+        look: (p, _n, open) => {
+          let k = 0,
+            best = 99;
+          T.forEach((t, i) => { const d = one(p, t, i); if (d < best) (best = d), (k = i); });
+          return stained(banded(within(p, T[k].c, T[k].f), H, drift(mul(p, 5 / H), 3) + 0.3 * drift(mul(p, 12 / H), 8)), p, H, ph, open);
         },
       };
     },
@@ -223,96 +215,81 @@ const CITY: Piece[] = [
             round = Math.abs(through(p, 0, 0.33 * H, 0.2 * H, 1.15) + 0.035 * H) < 0.03 * H && p[1] > 0,
             beast = Math.abs(p[1] - 0.45 * H) < 0.055 * H && Math.sin((p[0] / H) * 21 + 1) > 0.2 && Math.abs(p[0]) > 0.5 * H,
             glaze = band || round ? GOLD : beast ? mix(GOLD, STONE[4], 0.5) : ramp(BLUE, 0.15 + 0.6 * e);
-          return stained(lost > 0.16 || Math.abs(n[1]) > 0.7 || p[2] < -0.05 * H ? tone(ramp(STONE, 0.35 + 0.4 * e), 0.98) : glaze, p0, H, ph, open);
+          return stained(lost + 0.3 * (e - 0.5) > 0.22 + 0.2 * smooth(0.3 * H, 0.75 * H, p[1]) || Math.abs(n[1]) > 0.7 || p[2] < -0.05 * H ? tone(ramp(STONE, 0.35 + 0.4 * e), 0.98) : glaze, p0, H, ph, open);
         },
       };
     },
   },
-  // a dome, tiled, half under and broken in on one side; the top of a slim tower leans by it
+  // a tomb: a dome on its drum on a square house, broken in on one side; its tower leans by it
   {
-    h: [8, 10],
-    half: [1.02, 0.72],
+    h: [8.5, 10.5],
+    half: [1.02, 0.66],
     make: (H, R, ph, detail) => {
-      const c: V3 = [-0.16 * H, 0, 0],
-        r = 0.56 * H,
-        up = norm([0.07, 1, 0.05]),
-        tw = norm([0.17 + r_(R, 0, 0.05), 1, 0.05]),
-        foot: V3 = [0.62 * H, -0.3 * H, 0.12 * H],
-        /** How wide it is at a height (shares): full above its drum, then in to a point. */
-        prof = (y: number) => (y < 0.12 ? 0.86 : y < 0.16 ? 0.95 : curve([[1, 0.16, 0], [1.05, 0.33, 0], [1.02, 0.51, 0], [0.9, 0.68, 0], [0.66, 0.85, 0], [0.3, 1.03, 0], [0.04, 1.2, 0]], clamp((y - 0.16) / 1.04))[0]),
-        dome = (p: V3, thin: number) => {
-          const q = sub(p, c),
-            y = dot(q, up),
-            a = along(q, up, -y),
-            rr = Math.hypot(...a),
-            w = Math.atan2(a[2], a[0]),
-            rib = y > 0.16 * r && !thin ? 0.035 * r * Math.abs(Math.sin(w * 8)) : 0;
-          return y > 1.19 * r ? Math.hypot(rr, y - 1.19 * r) : (rr - prof(y / r) * r + rib + thin) * 0.72;
-        },
-        hole: V3 = [c[0] + 0.42 * r, 0.72 * r, 0.8 * r],
-        // square, with a gallery below its top; what was over that has gone
-        side = frame(0.5, Math.hypot(tw[0], tw[2]), Math.atan2(tw[2], tw[0])),
-        tower = (p: V3) => {
-          const q = sub(p, foot),
-            [x, y, z] = side.map((e) => dot(q, e)),
-            t = y / H,
-            w = Math.max(Math.abs(x), Math.abs(z)) / H,
-            wall = w - (t > 0.8 && t < 0.86 ? 0.115 : t > 0.86 && t < 0.9 ? 0.13 : 0.085 + 0.012 * +(t > 0.66 && t < 0.69)),
-            top = t - 1.02 - 0.1 * drift([x * 7 / H, 3, z * 7 / H], 5) - (0.1 * x) / (0.08 * H),
-            arch = Math.min(Math.abs(x), Math.abs(z)) / H - 0.035;
-          let d = Math.max(wall, top);
-          // openings, one to a side, right through
-          d = Math.max(d, -Math.max(arch, Math.abs(t - 0.96) - 0.035));
-          if (detail) d = Math.max(d, -Math.max(arch + 0.012, Math.abs(t - 0.56) - 0.035, 0.05 - w));
-          return d * H * 0.85;
-        };
+      const r = 0.4 * H,
+        c: V3 = [-0.24 * H, 0.42 * H, 0],
+        f = frame(0.35, 0.05, 0.8),
+        t0: V3 = [0.62 * H, -0.12 * H, 0.1 * H],
+        tf = frame(0.5, 0.12 + r_(R, 0, 0.04), 0.3),
+        tall = 0.98 * H,
+        hole: V3 = [0.42 * r, 0.55 * r, 0.82 * r];
       return {
         f: (p) => {
-          // where it fell in, its edge broken: one sees into the dark of it
-          const g = sub(p, hole),
-            gap = 0.33 * r * (1 + 0.55 * drift(mul(p, 6 / H), 2) + 0.35 * drift(mul(p, 15 / H), 3)) - Math.hypot(g[0], g[1] * 0.85, g[2] * 0.42);
-          let d = wedge(dome(p, 0), Math.max(gap, -9), 0.004 * H);
-          d = Math.min(d, bone(p, along(c, up, 1.12 * r), along(c, up, 1.42 * r), 0.03 * r, 0.012 * r), egg(p, along(c, up, 1.29 * r), [0.055 * r, 0.05 * r, 0.055 * r]), tower(p));
-          if (detail) d += 0.008 * H * chips(mul(p, 8 / H), 5) * (p[1] < 0.95 * H ? 1 : 0.2);
-          return d;
+          const q = within(p, c, f),
+            g = sub(q, hole),
+            // where it fell in, its edge broken: one sees into the dark of it
+            gap = 0.36 * r * (1 + 0.5 * drift(mul(p, 6 / H), 2) + 0.35 * drift(mul(p, 15 / H), 3)) - Math.hypot(g[0], g[1] * 0.85, g[2] * 0.42);
+          let d = wedge(cupola(q, r, 0.3 * H), gap, 0.004 * H);
+          // the house under it, a tall blind arch in each side, its corner gone
+          let e = crate(q, [0, -0.62 * H, 0], [0.45 * H, 0.42 * H, 0.45 * H], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 0.015 * H);
+          const a = Math.abs(q[0]) > Math.abs(q[2]) ? q[2] : q[0],
+            b = Math.max(Math.abs(q[0]), Math.abs(q[2]));
+          e = Math.max(e, -Math.max(-pointed([a, q[1], 0], 0, 0.2 * H, -0.5 * H), 0.39 * H - b));
+          e = wedge(e, dot(q, norm([-0.7, 0.6, 0.6])) - 0.26 * H, 0.01 * H);
+          d = Math.min(d, e, tower(within(p, t0, tf), tall));
+          return detail ? d + 0.008 * H * chips(mul(p, 8 / H), 5) * (p[1] < 0.9 * H ? 1 : 0.2) : d;
         },
         look: (p, n, open) => {
-          const q = sub(p, c),
-            y = dot(q, up) / r,
-            w = Math.atan2(q[2], q[0]),
-            near = Math.hypot(q[0], q[2]) < 1.15 * r,
-            e = course(w * r + 40, p[1], 0.075 * H, 0.05 * H),
-            inside = near && dome(p, 0) < -0.05 * r;
-          if (inside) return mix(hex("#3b2f2b"), SAND, 0.45 * smooth(0.3, 0.9, n[1]) + 0.2 * e);
-          const lost = drift(mul(p, 3.6 / H), 3) + 0.4 * drift(mul(p, 10 / H), 8) > 0.3;
-          if (near && y > 1.1) return GOLD;
-          if (near && y > 0.17) return stained(lost ? ramp(STONE, 0.3 + 0.35 * e) : mix(ramp(BLUE, 0.25 + 0.6 * e), GOLD, Math.abs(y - 0.24) < 0.03 ? 0.8 : 0), p, H, ph, open);
-          const t = dot(sub(p, foot), tw) / H;
-          return stained(near && y > 0.02 && y < 0.1 && Math.sin(w * 22) > 0 ? BLUE[1] : !near && (Math.abs(t - 0.74) < 0.045 || Math.abs(t - 0.42) < 0.03) ? BLUE[1] : ramp(STONE, 0.5 + 0.35 * e), p, H, ph, open);
+          const q = within(p, c, f),
+            t = within(p, t0, tf);
+          if (Math.hypot(t[0], t[2]) < 0.15 * H) return stained(banded(t, tall, drift(mul(p, 5 / H), 3)), p, H, ph, open);
+          const lost = drift(mul(p, 3.6 / H), 3) + 0.35 * drift(mul(p, 10 / H), 8);
+          if (q[1] > -0.2 * H) return q[1] > 0 && cupola(q, r, 0.3 * H) < -0.06 * r ? mix(hex("#3b2f2b"), SAND, 0.4 * smooth(0.3, 0.9, n[1])) : stained(glazed(q, r, lost), p, H, ph, open);
+          const a = Math.abs(q[0]) > Math.abs(q[2]) ? q[2] : q[0],
+            k = pointed([a, q[1], 0], 0, 0.2 * H, -0.5 * H),
+            e = course(a + 9 * H, p[1], 0.1 * H, 0.055 * H);
+          return stained(k > -0.05 * H && k < 0 && lost < 0.3 ? BLUE[2] : k > 0 ? ramp(BLUE, 0.1 + 0.4 * e) : ramp(STONE, 0.45 + 0.35 * e), p, H, ph, open);
         },
       };
     },
   },
-  // an arcade that goes under: every arch lower than the last; one has fallen
+  // a long arcade of pointed arches, tiled over them once: it dips, and one end has gone under; one arch has fallen
   {
     h: [8, 9.5],
     half: [1.75, 0.42],
     make: (H, R, ph, detail) => {
-      const slope = 0.24,
-        gap = 0.56 * H,
+      const gap = 0.56 * H,
         x0 = -1.32 * H,
+        w = 0.205 * H,
+        spring = 0.4 * H,
         wind = r_(R, 0.1, 0.16),
-        // (it bends a little on its way)
-        z = (x: number) => wind * H * Math.sin((x / H) * 1.1);
+        // (the whole of it has tipped; and it bends a little on its way)
+        dip = 0.17,
+        into = (p: V3): V3 => {
+          const x = p[0] - x0,
+            z = p[2] - wind * H * Math.sin((p[0] / H) * 1.1);
+          return [x0 + x * Math.cos(dip) - p[1] * Math.sin(dip), p[1] * Math.cos(dip) + x * Math.sin(dip), z];
+        };
       return {
         f: (p0) => {
-          const p: V3 = [p0[0], p0[1] + slope * (p0[0] - x0), p0[2] - z(p0[0])];
-          let d = boxOf([0.02 * H, 0.38 * H, 0], [1.6 * H, 0.52 * H, 0.1 * H], undefined, 0.015 * H)(p);
-          // its cornices, above and where the arches spring
-          d = Math.min(d, boxOf([0.02 * H, 0.86 * H, 0], [1.61 * H, 0.022 * H, 0.13 * H], undefined, 0.01 * H)(p), boxOf([0.02 * H, 0.94 * H, 0], [1.6 * H, 0.1 * H, 0.04 * H], undefined, 0.01 * H)(p));
-          for (let i = 0; i < 5; i++) d = wedge(d, through(p, x0 + (0.35 + i) * gap, 0.195 * H, 0.52 * H), 0.006 * H);
-          // piers stand out of the wall between them
-          for (let i = 0; i < 6; i++) d = Math.min(d, boxOf([x0 + (i - 0.15) * gap, 0.36 * H, 0], [0.06 * H, 0.5 * H, 0.135 * H], undefined, 0.012 * H)(p));
+          const p = into(p0);
+          let d = boxOf([0.02 * H, 0.38 * H, 0], [1.6 * H, 0.54 * H, 0.1 * H], undefined, 0.015 * H)(p);
+          // the wall is set back over each arch in a tall frame; a cornice above
+          for (let i = 0; i < 5; i++) {
+            const x = x0 + (0.35 + i) * gap;
+            if (Math.abs(p[0] - x) < 0.24 * H && p[2] > 0) d = Math.max(d, -Math.max(Math.abs(p[0] - x) - 0.235 * H, p[1] - 0.82 * H, 0.075 * H - p[2]));
+            d = wedge(d, pointed(p, x, w, spring), 0.006 * H);
+          }
+          d = Math.min(d, boxOf([0.02 * H, 0.92 * H, 0], [1.61 * H, 0.03 * H, 0.13 * H], undefined, 0.01 * H)(p));
           // the third has fallen
           const g = p[0] - (x0 + 2.36 * gap);
           d = Math.max(d, 0.23 * H * (1 + 0.5 * drift(mul(p, 6 / H), 2)) - Math.hypot(g, Math.max(0, 0.72 * H - p[1])));
@@ -320,16 +297,19 @@ const CITY: Piece[] = [
             const e = (j: number) => h1(k * 5.1 + j * 1.7 + ph);
             d = Math.min(d, crate(p0, [x0 + 2.36 * gap + (e(1) - 0.5) * 0.6 * H, 0.02 * H, (e(2) - 0.35) * 0.6 * H], [0.09 * H * (0.6 + e(3)), 0.06 * H, 0.07 * H], frame(e(4) * 6, 0.5 * e(5), e(6) * 6), 0.01 * H));
           }
-          if (detail) d += 0.011 * H * chips(mul(p, 6 / H), 5) + 0.006 * H * smooth(0.2, 0.8, drift(mul(p, 4 / H), 6));
+          if (detail) d += 0.009 * H * chips(mul(p, 6 / H), 5) + 0.006 * H * smooth(0.2, 0.8, drift(mul(p, 4 / H), 6));
           return d;
         },
         look: (p0, n, open) => {
-          const p: V3 = [p0[0], p0[1] + slope * (p0[0] - x0), p0[2]],
-            e = course(p[0] + 9 * H, p[1], 0.15 * H, 0.075 * H);
-          const i = Math.round((p[0] - x0) / gap - 0.35),
-            q = through(p, x0 + (0.35 + i) * gap, 0.195 * H, 0.52 * H),
-            wedges = q > -0.07 * H && p[1] > 0.52 * H;
-          return stained(wedges ? (Math.sin(Math.atan2(p[1] - 0.52 * H, p[0] - (x0 + (0.35 + i) * gap)) * 11) > 0 ? mix(RED, STONE[2], 0.35) : STONE[4]) : ramp(STONE, 0.4 + 0.42 * e), p0, H, ph, open);
+          const p = into(p0),
+            e = course(p[0] + 9 * H, p[1] + 9 * H, 0.1 * H, 0.055 * H),
+            i = clamp(Math.round((p[0] - x0) / gap - 0.35), 0, 4),
+            x = x0 + (0.35 + i) * gap,
+            k = pointed(p, x, w, spring),
+            lost = drift(mul(p, 3.2 / H), 3) + 0.35 * drift(mul(p, 9 / H), 8) + 0.3 * (e - 0.5),
+            in_ = Math.abs(p[0] - x) < 0.225 * H && p[1] < 0.81 * H && p[1] > spring;
+          if (lost > 0.3 || n[1] > 0.7 || p[2] < -0.05 * H) return stained(ramp(STONE, 0.4 + 0.42 * e), p0, H, ph, open);
+          return stained(in_ ? (k > -0.035 * H ? GOLD : ramp(BLUE, 0.15 + 0.6 * e)) : Math.abs(p[1] - 0.86 * H) < 0.02 * H ? BLUE[1] : ramp(STONE, 0.5 + 0.35 * e), p0, H, ph, open);
         },
       };
     },
