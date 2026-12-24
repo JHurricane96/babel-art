@@ -508,10 +508,14 @@ function shape(w: Wood, want: Map<number, number>, most = Infinity, over = stale
 function purge() {
   for (const j of queue.splice(0)) j.stale?.() ? j.drop?.() : queue.push(j);
 }
-/** Before the first picture of a place the land need only be sketched (../vista/grids.ts, `buildBand`) where we do not look, and are not near: it is laid in full behind the picture
- * (`complete`). Which parts of a band those are. (Hills out of sight throw shadows into it: a sketch of them will do, with the lowest sun, too.) */
+/** Before the first picture of a place the land need only be sketched (../vista/grids.ts, `buildBand`) where we do not look, and are not near: it is laid in full behind the picture (`complete`). Which parts
+ * of a band those are. (Hills out of sight throw shadows into it: a sketch of them will do, with the lowest sun, too.) Whoever turns round on arriving must find everything in its place: the trees on
+ * a sketch stand where they will, all that is low is on land laid in full (it is seen for 820 m at most), and the shapes of all that stands round about are made before the picture as well. (A whole wood
+ * came two seconds late: the tester, 2026-12-24, maple lakes, 10.74 km.) */
 const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: { x: number; z: number; az: number }) => (r0: number) => {
-  const near = [300, 2600, 0][gi],
+  // (Whoever turns before all is laid sees the ridges far off shift as it is. Asked at every fourth point the middle land lay up to 17 points off within 6 km, and one place in a hundred by 2 beyond that; the
+  // snow on peaks a kilometre off changed its edge. So the middle land is laid in full within 6 km, and everything else asked at every second point: 99 in 100 within half a point, and a third of what shifted.)
+  const near = [840, 6000, 0][gi],
     side = [130, 700, 5000][gi],
     tan = Math.tan(Math.min(1.45, half() + 0.12)),
     [fx, fz] = [Math.sin(p.az), Math.cos(p.az)],
@@ -520,7 +524,7 @@ const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: { x: number; z: number; az: numbe
     z = s.z0 + r0 * s.cell - p.z;
   return Uint8Array.from({ length: s.n / PART }, (_, k) => {
     const x = s.x0 + k * W - p.x;
-    if (Math.hypot(Math.max(x, 0, -x - W), Math.max(z, 0, -z - H)) <= near) return 0;
+    if (Math.max(x, 0, -x - W, z, -z - H) <= near) return 0;
     let behind = 0,
       left = 0,
       right = 0;
@@ -533,7 +537,7 @@ const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: { x: number; z: number; az: numbe
       if (l < -Math.max(d, 0) * tan - side) left++;
       if (l > Math.max(d, 0) * tan + side) right++;
     }
-    return +(behind === 4 || left === 4 || right === 4);
+    return behind === 4 || left === 4 || right === 4 ? 2 : 0;
   });
 };
 /** Put the origin at a place in the world (whole metres, and whole tiles of grass). */
@@ -815,7 +819,7 @@ async function prepare(p: Spot) {
   const lay1 = (gi: 0 | 1) =>
     bands(gi, f.specs[gi], gi ? [] : f.road.way, (b, r0, r1) => {
       if (over()) return;
-      if (b.trees) (f.rough.trees[r0 / 128] = b.trees), (f.rough.lows[r0 / 128] = b.low), firsts.push(shape(wood, wood.wanted(b.trees, view, f.half, 0), 0, over), shape(low, low.wanted(b.low, view, f.half, 0), 0, over));
+      if (b.trees) (f.rough.trees[r0 / 128] = b.trees), (f.rough.lows[r0 / 128] = b.low), firsts.push(shape(wood, wood.wanted(b.trees, view, f.half, 0, true), 0, over), shape(low, low.wanted(b.low, view, f.half, 0, true), 0, over));
       return Promise.all([0, 1, 2].map((k) => chore(() => !over() && grids.fill(gi, r0, r1, b, k))));
     }, unseen(gi, f.specs[gi], p), over);
   await Promise.all([lay1(1), lay1(0)]);
@@ -1038,7 +1042,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
         say(`Building the land… ${Math.round((1 - --count.left / count.all) * 100)}%`);
         if (b.trees) (own.trees[r0 / 128] = b.trees), (own.lows[r0 / 128] = b.low);
         // (what shapes it takes is known band by band: they need not wait for the last)
-        if (b.trees && quick) firsts.push(shape(wood, wood.wanted(b.trees, view, half(), 0), 0), shape(low, low.wanted(b.low, view, half(), 0), 0));
+        if (b.trees && quick) firsts.push(shape(wood, wood.wanted(b.trees, view, half(), 0, true), 0), shape(low, low.wanted(b.low, view, half(), 0, true), 0));
         grids.fill(gi, r0, r1, b);
       }, quick ? unseen(gi, s, p) : undefined).then(() => my === trip && (grids.swap(gi, s), (lies[gi] = quick ? "sketched" : "whole")));
     };
@@ -1190,6 +1194,10 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     }
     if (light.stormPx !== 640) dress();
     roomy(Number(Q.get("further")) || further);
+    // (further off than was thought when the shapes were asked for: those that this asks for besides are waited for too)
+    hopping = true;
+    await Promise.all([shape(wood, wood.wanted(T, view, half(), 0, true), 0), shape(low, low.wanted(U, view, half(), 0, true), 0)]).finally(() => (hopping = false));
+    if (my !== trip) return false;
     style?.resize(size.w, size.h, true);
     frames = 0;
     landed = true;
@@ -1257,6 +1265,8 @@ function covered(q: { x: number; z: number; az: number }) {
   }
   return true;
 }
+/** All that stands on the land there is. */
+const stood = (w: Wood) => (w as unknown as { T: Float32Array }).T;
 /** Go on or back by a step, if what is there to be seen lies there already: nothing is left but the light to be set. */
 async function hop(at: number, mine: number): Promise<boolean> {
   const s = wayTo(at);
@@ -1272,7 +1282,7 @@ async function hop(at: number, mine: number): Promise<boolean> {
   try {
     // (what has been grown and waits for its turn to be put on the card)
     for (const f of arrived.splice(0)) f();
-    await Promise.all([shape(wood, wood.coming(see, half(), 0), 0), shape(low, low.coming(see, half(), 0), 0)]);
+    await Promise.all([shape(wood, wood.wanted(stood(wood), see, half(), 0, true), 0), shape(low, low.wanted(stood(low), see, half(), 0, true), 0)]);
   } finally {
     hopping = false;
   }
@@ -1590,6 +1600,8 @@ async function start() {
   dayBar.set(stretches((s) => regionOf(biomeAt(...pointAt(coarse.pts, coarse.at, s))), dayTo()), dayTo());
   void listed?.().catch(fail);
   if (!Q.has("late")) foreseen = foresee().then(() => void mark("asked"), (e) => void console.warn("programs not asked for beforehand:", e));
+  // (as far off as this card was found to draw the finer trees the last time, so that their shapes are asked for by that)
+  roomy(Number(Q.get("further")) || (lite ? 1 : sizer.held.reach ?? 1));
   await go(want !== null ? Math.min(places.length - 1, Math.max(0, Number(want))) : best);
   if (Q.has("walk")) (pace = Number(Q.get("walk")) || pace), (walkOn = true), shown();
 }
@@ -2252,6 +2264,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
     resize();
   },
   stats: () => ({ size, tufts: grass.tufts, trees: wood.drawn, low: low.drawn, patches: land.tell, tris: renderer.info.render.triangles, calls: renderer.info.render.calls, FINE }),
+  time: () => time,
   renderer,
   wood: () => wood,
   low: () => low,
