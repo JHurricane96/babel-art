@@ -30,6 +30,14 @@ speed session loading and frame rate; a tester who looks through the days; the a
 **In talks: what comes next.** The owner wants many more countries, more kinds of animals and trees, peoples and civilizations, wonders, and
 high and low (cliffs, mountains, floating islands, underground). Height and countries belong together, they say, and what worked was to begin
 anew with twelve and add to all of them side by side until they came alive. Nothing of it is built before it is agreed.
+**Asked of the concept session (the owner, 2026-12-24: "distinct like the ones we have, and well thought out"):** a rough still for each of
+fifteen candidates: sea cliffs, great canyon, fjords, waterfall country, cliff paths above the clouds, sinkhole forests, floating islands, glowing
+caverns, a forest walked along its branches, stone arches, a ruined city on several levels, a hill city on an olive coast, flooded forest, misty moor,
+bison steppe. The owner picks from the pictures.
+**And the twelve we have?** (the owner). They need height too. Their own shapes now, high to low over 1 km: High peaks 498 m, Jungle towers 235,
+Fire land 213, Rice terraces 174, Red rock towers 118, Sand dunes 74, Flower hills 65, Red maple lakes 57, Blue ice 51, Giant forest 24, Golden
+plains 18, Mirror flats 0; and walls steeper than 45 degrees hardly anywhere but in the first two. The way keeps to gentle ground, so heights are
+looked up at and seldom stood on. Proposed, waiting for the owner: the lower seven get one great high or low thing each, and the way climbs in all.
 What is drawn already, by country, and what is missing: [the artist's list](strata-art-set.md); a new country asks for about a dozen pieces.
 
 ## Order
