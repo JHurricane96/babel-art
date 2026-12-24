@@ -62,6 +62,13 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 
 - **On the owner's card, 99517ec, detail 2.4, the page's own loop** (`live.mjs`, 9 s at 30x each): film 1's place, 10.70 to 10.89 km from 56 m: of the ground 1.38% changes within a third of a second on average, 17.2% in the worst moment (10.89 km, at the end; light and dark cells scattered, no blotch in the pictures, cause not looked into); film 2's place, 34.25 to 34.51 km from 30 m: 0.38%, at worst 1.6%.
 
+### 000. A tree's shadow, and its crown, change their look within a second as one comes near (the owner's films of 2026-12-24, evening; 99517ec)
+- **Seen, tree by tree:** 20261224, maple lakes, noon, 30x, 40 m up, detail 2.4, 1920x980 on the owner's card, 11.95 km on: a maple 12 m high, 91 m off: its shadow goes from thin patches to one dark band within 0.8 s, darker than it ought to be by 2.7 then 16.0 of 255; in the truth it stays thin. Another 88 m off: the crown from lumps to leaves in 0.4 s,
+  its shadow by 4.1 then 11.4. Of 122 trees nearer than 130 m in 4 s, 8 shadows and 2 crowns changed by 5 or more. The marks: 63 in 4 s, 23 clear. The page against itself: none, and no tree.
+- **Why it was missed, and put aside:** the general test looked before the brushes, in small pictures, and I called such marks "leaves drawn coarser".
+- **Again:** `truth.js` with `"brushes":true,"trees":130,"follow":6` at the owner's size, on a real card (12 s a stretch).
+- **Picture:** `maples-change-crown-and-shadow-12.06km-99517ec.jpg` (above the page, below as it ought to be)
+
 ### 00c. The day's way climbs what is steep as a wall, and the camera hops (old: the same in cb81fc8 and 99517ec)
 - **Measured:** 20261224, high peaks, 5.296 km, set off at 4.75 km at 30x: the camera goes 15 m up and down again within a second, and sinks to 1.7 m over the land on the way up (`leaps.js`).
 - **How often** (`hops.ts`: 5 m or more up or down within 12 m of way): 20261224 6 places, 25 11, 26 6, 27 4, 28 3, 29 5; at the worst 99 m within 12, up a jungle tower (20261229, 2.8 km of the way; on the page, set off from the day's beginning, the camera went up it by 76 m within half a second at 2.30 km, `leaps.js`; set off at 2.6 km the way goes by the tower). By arithmetic from the day's beginning; the way differs by where one sets out.
