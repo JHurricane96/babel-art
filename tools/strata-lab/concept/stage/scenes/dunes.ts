@@ -16,7 +16,7 @@ import { vnoise } from "../../../vista/common";
 const n01 = (x: number, z: number, k: number) => vnoise(x + 6000, z + 6000, k), TAU = Math.PI * 2, rad = Math.PI / 180;
 const sunOf = (az: number, el: number): V3 => [Math.sin(az * rad) * Math.cos(el * rad), Math.sin(el * rad), -Math.cos(az * rad) * Math.cos(el * rad)];
 /** Rows of dunes across the wind (as the live land has them): a long back, a sharp crest, a steep fall. */
-const rows = (seed: number, apart: number, low: number, high: number, turn: number) => (x: number, z: number) => {
+export const rows = (seed: number, apart: number, low: number, high: number, turn: number) => (x: number, z: number) => {
   const c = Math.cos(turn * rad), s = Math.sin(turn * rad), u0 = x * c + z * s, v = -x * s + z * c, u = u0 + apart * 0.7 * (n01(v / (apart * 1.9), u0 / (apart * 5), seed) - 0.5) + apart * 0.2 * (n01(v / (apart * 0.55), u0 / (apart * 1.9), seed + 1) - 0.5), t = u / apart, i = Math.floor(t), p = t - i, H = low + (high - low) * smooth(0.2, 0.85, n01(v / (apart * 2.4) + i * 7.31, i * 3.17, seed + 2)), q = p < 0.68 ? Math.sin((p / 0.68) * 1.5708) ** 1.35 : (1 - (p - 0.68) / 0.32) ** 1.12;
   return H * q;
 };
