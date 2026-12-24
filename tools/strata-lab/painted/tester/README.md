@@ -12,6 +12,9 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 | `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`) |
 | `herds.js` | each herd round a place from several distances: how much is seen of its bodies and of its reflections, and a picture (`"wet":true`: only those that stand in water; `"far":[0]`: from the way; `"lie":true`: how the land lies between) |
 | `feet.js` | one animal of a herd from near by, its sharp shadow drawn as it is, without bias, and finer: where a gap between feet and shadow comes from |
+| `arriving.js` | herds that have just come, at a quarter, a half, three quarters of their coming, large: solid or hollow, and whether they come in view |
+| `turn.js` | the view turned quickly: what comes into it late |
+| `spots.js` | a picture from places of the day toward places of the world, as `shores.ts` names them; from 60 m up too |
 | `shores.ts` | by arithmetic, no page: where standing water lies higher than the dry land right beside it, along a day's way (30 s a day) |
 
 **What has fooled these looks, so far**

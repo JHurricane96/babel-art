@@ -4,17 +4,14 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
-### 1. Water that stands higher than its own shore: a herd hangs in the sky
-- **Seen:** ten gazelles stand in mid-air over the horizon, nothing under their feet but sky; below them a grey bank with dark blue splinters of water in it.
-- **Where:** 10.6 km, 9:40, b75ad7c, **come to by a jump** (world x 53100, z 27034; herd 49 m off). An unbroken walk passes some 175 m from there, and has no water above its feet anywhere in the salt flats (by arithmetic).
-- **Cause, by arithmetic:** the pool there has no bank. The dry ground beside it is at 0.97 m over the walker's feet, its water at 2.29 m; the eye is at 1.7 m and looks at it from below.
-- **Where else** (`shores.ts`, within 200 m of the day's way, steps of over 0.5 m from water down to the dry land beside it; kilometres of the planned way, which differ a little from the page's):
-  - 20261223: salt flats near 10.3 km (up to 2.9 m); **a maple lake near 29.7 km (2.8 m; x 50994, z 44094)**; blue ice near 40.0 km (1.9 m).
-  - 20261224: maple lakes near 10.6 km (2.3 m; x 7896, z 31002); dunes near 22.3 km (2.0 m; x 5994, z 41616); salt flats near 23.9 km (0.8 m).
-  - Rice terraces have many, as walls of terraces should. None of these but the first has been looked at in a picture.
-- **Again:** `npx tsx tools/strata-lab/painted/tester/shores.ts 20261223,20261224` (30 s a day, no page); the picture: `herds '{"at":[10.6],"only":"gazelle","wet":true,"most":1,"far":[0,35,24],"lie":true,"w":600,"h":390,"lead":5}' --w=1920 --h=1080 "--with=&further=1" --out=x`
-- **Likely:** new in 69bb7bc, which levels the water. Not compared with before.
-- **Picture:** `gazelles-in-the-sky-10.6km-b75ad7c.jpg` (49, 35 and 24 m)
+### 1. 20261225: lakes in the jungle stand as slabs with sheer walls 50 m high
+- **Seen:** the lakes are flat square-cornered blocks, as if cut from cake, with a cliff of bare rock and hanging water all along their edge, high above the jungle floor. At 1.7 and 2.6 km the walker stands on top, on the water, to its edge.
+- **Where:** **20261225**, 1.4 to 3 km, 6:20, right at the day's beginning; f69e8f4. Seen from the walker's height and from 60 m up.
+- **By arithmetic** (`shores.ts`, within 200 m of the way): 648 of 1375 shore points in that jungle have water more than 0.5 m over the dry land beside it, at most 51.6 m (x 25596, z 44196). At 6c14b36, before the water was levelled, at most 5.8 m.
+- **Other days, the same check at f69e8f4** (rice terraces left out, their walls are meant): 20261223 blue ice near 40.0 km 1.9 m; 20261224 dunes near 22.3 km 2.0 m and maple lakes near 10.6 km 2.3 m; 20261227 maple lakes near 31.8 km 3.8 m; 20261226, 28 and 29 none. None of these looked at in a picture.
+- **Again:** `spots '{"spots":[[1.4,25596,44196],[1.7,25596,44196],[2.6,25596,44196]],"up":[1.7,60]}' --seed=20261225 --w=960 --h=540 "--with=&further=1" --out=x`; `npx tsx tools/strata-lab/painted/tester/shores.ts 20261225`
+- **Likely:** the levelling of the water (69bb7bc), where a level country's lake reaches past low ground. Not tried.
+- **Picture:** `lakes-as-slabs-20261225-1.4km-f69e8f4.jpg` (left from the walker's height, right from 60 m up; 1.4 and 1.7 km)
 
 ### 2. Animals seem to float: their shadows begin well away from their feet
 - **Seen:** on the bright dry sand there is a gap of light between the hooves and the shadow, up to about the length of a leg. Clear from 8 to 20 m.
@@ -65,9 +62,10 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **Picture:** `flowers-shrink-21.77km-7a5607b.jpg`
 
 ## Being looked into
-- Holes in the bodies of the herd after 10.3 km (the owner's): **not found again, and not called closed.** In 3872eb1, 18 close-ups (8, 13 and 20 m) of six herds at 10.3 and 10.45 km, standing still, show none. Not tried: herds just coming or going (they now dissolve), running, or in 6c14b36.
+- Holes in the bodies of the herd after 10.3 km (the owner's; the second programmer found that herds dissolving in were hollow, but the owner saw holes before herds dissolved at all. At f69e8f4 herds that come are evenly thin and solid: flamingos, elephants, a fox, camels, walkers, at a quarter, a half and three quarters of their coming. The old page is being looked at): **not found again, and not called closed.** In 3872eb1, 18 close-ups (8, 13 and 20 m) of six herds at 10.3 and 10.45 km, standing still, show none. Not tried: herds just coming or going (they now dissolve), running, or in 6c14b36.
 
 ## Closed
+- **A herd that hung in the sky over a pool higher than its shore** (20261223, 10.6 km after a jump; b75ad7c). Mended by f69e8f4 by arithmetic: no step is left within 200 m of the way in the salt flats, nor at the maple lake near 29.7 km. Not looked at again in a picture. Was: `gazelles-in-the-sky-10.6km-b75ad7c.jpg`.
 - **Reflections in the salt flats cut off below the feet** (the owner's first example; seen in 6c14b36, 3872eb1, 5b954f5). Closed by 86da7f6 and 69bb7bc, looked at again in b75ad7c: from 110, 50 and 24 m, with the eye at 1.7 m, six herds and groups at 7.6, 8.1, 8.6, 9.1 and 9.6 km have 87 to 112% of their bodies' size in the water, whole and with no cut; so do the horses at 8.0 km from the page's own camera. Was: `reflections-cut-walkers-10.2km-3872eb1.jpg`, `reflections-cut-horses-10.45km-3872eb1.jpg`, `reflections-camels-10.2km-3872eb1.jpg` (the last two from a wrong height); is: `reflections-whole-9.1km-b75ad7c.jpg`. Not looked at: rice terraces, other days, animals that run.
 
 ## Looked at, and how
