@@ -518,6 +518,7 @@ const plains: Shape = (x, z, base) => {
 const karst: Shape = (x, z, base) => {
   const f = 0.6 * vnoise(x / 240, z / 240, 261) + 0.4 * vnoise(x / 74, z / 74, 262);
   let h = 1.2 + 7 * (f - 0.42);
+  if (Math.abs(h) < 1.4) h += frays(x, z, 267) * smooth(1.4, 0.3, Math.abs(h));
   if (h < 0) h = Math.max(-2.2, h * 2.2);
   round(x, z, 330, 263, 0.78, 2, (dx, dz, d, dice) => {
     const r = 34 + 46 * dice(0),
@@ -641,9 +642,13 @@ const ice: Shape = (x, z, base) => {
 const hills: Shape = (x, z, base) => base + 92 * (fbm(x / 390, z / 390, 311, 2) - 0.5) + 60 * (vnoise(x / 1150, z / 1150, 312) - 0.5);
 /** A wood of giants stands on uneven ground: humps where they fell, hollows with ferns. */
 const woods: Shape = (x, z, base) => base + 30 * (fbm(x / 260, z / 260, 321, 2) - 0.5) + 3.4 * (fbm(x / 26, z / 26, 322, 2) - 0.5);
+/** A shore's own wandering, some ten metres to and fro (-0.5 to 0.5). Where water ends is a line in a noise, and such a noise likes to run along its own squares: 180 m as straight as a ruler at a maple lake (33 km of 20261230) and at
+ * a pool among the towers (29.5 km of 20270101). It is given only to what lies within a metre or so of the water. */
+const frays = (x: number, z: number, seed: number) => 0.7 * vnoise(x / 115, z / 115, seed) + 0.3 * vnoise(x / 41, z / 41, seed + 1) - 0.5;
 /** Lakes with islands, and round hills between them. */
 const lakes: Shape = (x, z, base) => {
-  const f = fbm(x / 520, z / 520, 331, 3) - 0.455;
+  let f = fbm(x / 520, z / 520, 331, 3) - 0.455;
+  if (Math.abs(f) < 0.075) f += 0.045 * frays(x, z, 332) * smooth(0.075, 0.02, Math.abs(f));
   S.level = base;
   return base + (f < 0 ? Math.max(-5, f * 90) : 70 * f + 260 * f * f);
 };
