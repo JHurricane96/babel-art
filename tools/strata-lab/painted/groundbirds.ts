@@ -78,6 +78,8 @@ export class GroundBirds {
   /** Where they are, or are going (the world's metres), when they will all be down, how often they have been put up, and what they are. */
   at: P2 = { x: 0, z: 0 };
   downAt = 0;
+  /** Whether they come down at the end of their way, or are going for good. */
+  get stays() { return this.u.form.value.z > 0.5; }
   rounds = 0;
   kind = "lapwing";
   private n = 0;
@@ -209,6 +211,8 @@ export class GroundBirds {
     });
     this.mesh.visible = false;
   }
+  /** Drawn while the page loads, so that its shaders are made. */
+  warm(on: boolean) { this.g.instanceCount = on ? 1 : 0; }
   clear() { this.state = "away"; this.mesh.visible = false; this.g.instanceCount = 0; }
   moved(by: THREE.Vector3) { for (const w of this.u.way.value) (w.x -= by.x), (w.y -= by.y), (w.z -= by.z); this.u.baseA.value.sub(by), this.u.baseB.value.sub(by); }
 
@@ -222,13 +226,15 @@ export class GroundBirds {
   /** A place to come down: open ground, not steep, above the water, clear of trees; between `near` and `far` metres from `from`, within `wide` radians of a direction (0 north, clockwise). */
   static place(h: Here, from: P2, dir: number, wide: number, near: number, far: number, seed: number): P2 | null {
     let best: P2 | null = null, score = 0.35;
-    for (let k = 0; k < 40; k++) { const a = dir + wide * (2 * hash2(k, seed, 561) - 1), d = near + (far - near) * hash2(k, seed, 562), p = { x: from.x + Math.sin(a) * d, z: from.z + Math.cos(a) * d }, y = h.height(p.x, p.z); if (y < 0.6 || h.crowns(p.x, p.z, 6) > 0) continue; const slope = Math.hypot(h.height(p.x + 3, p.z) - y, h.height(p.x, p.z + 3) - y) / 3; if (slope > 0.32) continue; let o = 0; for (const [u, v] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2], [0, -2]]) o += (h.open?.(p.x + u, p.z + v) ?? 0.4) / 5; const s = o - 0.6 * slope; if (s > score) (score = s), (best = p); }
+    for (let k = 0; k < 40; k++) { const a = dir + wide * (2 * hash2(k, seed, 561) - 1), d = near + (far - near) * hash2(k, seed, 562), p = { x: from.x + Math.sin(a) * d, z: from.z + Math.cos(a) * d }, y = h.height(p.x, p.z); if (y < 0.6 || h.crowns(p.x, p.z, 6) > 0 || h.lives?.(p.x, p.z) === false) continue; const slope = Math.hypot(h.height(p.x + 3, p.z) - y, h.height(p.x, p.z + 3) - y) / 3; if (slope > 0.32) continue; let o = 0; for (const [u, v] of [[0, 0], [2.5, 0], [-2.5, 0], [0, 2], [0, -2]]) o += (h.open?.(p.x + u, p.z + v) ?? 0.4) / 5; const s = o - 0.6 * slope; if (s > score) (score = s), (best = p); }
     return best;
   }
   /** How wide to swing out, and to which side (`side` if both are as good), so that no trees stand in the way. */
   private round(h: Here, a: P2, b: P2, side: number, high: number) { const L = Math.hypot(b.x - a.x, b.z - a.z) || 1; let best = side * 12, cost = 1e9; [12, 8, 17, -12, -8, -17, 3].forEach((k, i) => { let c = 0.4 * i; for (let j = 1; j < 12; j++) { const u = j / 12, w = bow(u) * k * side, v = u ** 1.3, x = a.x + (b.x - a.x) * v + ((b.z - a.z) / L) * w, z = a.z + (b.z - a.z) * v - ((b.x - a.x) / L) * w, t = h.crowns(x, z, 7); if (t > 0) c += Math.max(0, t + 1.5 - h.height(x, z) - high * Math.min(1, 1.6 * Math.sin(Math.PI * u))); } if (c < cost) (cost = c), (best = k * side); }); return best; }
   /** Send them: from their seats (or out of the air, `from` far off) to seats round `to`; with no `to` they fly off and are gone far away. */
   private go(h: Here, from: P2, to: P2 | null, away: number, swing: number, high: number, air: boolean) {
+    // (going for good, not over a country where they do not live, if there is another way)
+    if (!to && h.lives) away += [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3].find((k) => [30, 70, 120, 170].every((d) => h.lives!(from.x + Math.sin(away + k) * d, from.z + Math.cos(away + k) * d))) ?? 0;
     const b = SITTERS[this.kind], end = to ?? { x: from.x + Math.sin(away) * 170, z: from.z + Math.cos(away) * 170 }, dx = end.x - from.x, dz = end.z - from.z, L = Math.hypot(dx, dz) || 1, sx = dz / L, sz = -dx / L, W = this.u.way.value, put = (i: number, x: number, z: number, y: number, w: number) => W[i].set(x - h.origin.x, y, -(z - h.origin.z), w);
     for (let i = 1; i <= 6; i++) { const u = (i - 1) / 5, b1 = (air ? Math.sin(Math.PI * u) ** 0.9 : bow(u)) * swing, on = air ? u : u ** 1.3, x = from.x + dx * on + sx * b1, z = from.z + dz * on + sz * b1, g = h.height(x, z), c = h.crowns(x, z, 5), up = i === 1 && !air ? 0 : i === 6 && to ? 0 : high * [air ? 1.1 : 0, 0.8, 1, 0.95, 0.62, to ? 0 : 1.2][i - 1]; put(i, x, z, Math.max(g + up, c > 0 ? c + 2 : -1e9), (air ? 2.6 : 4.7) + 1.3 * Math.sin(Math.PI * u)); }
     W[0].copy(W[1]).multiplyScalar(2).sub(W[2]), (W[0].w = W[1].w); if (!air) W[0].y = W[1].y - 0.2 * high; W[7].copy(W[6]).multiplyScalar(2).sub(W[5]), (W[7].w = W[6].w); if (to) W[7].y = W[6].y - 0.1 * high;
@@ -238,8 +244,8 @@ export class GroundBirds {
     (this.u.lean.value = air ? 0 : swing < 0 ? 1 : -1), this.u.fly.value.set(b.speed, h.now, long, this.n), this.u.bird.value.set(b.size, b.beat, b.glide, air ? 1 : 0), this.u.form.value.set(b.chord, b.span, to ? 1 : 0, b.crest ? 1 : 0), this.u.backC.value.set(b.back), this.u.bellyC.value.set(b.belly), this.u.darkC.value.set(b.dark);
     this.state = "flying"; this.at = end; this.downAt = h.now + latest + long / b.speed + TA + TB; this.g.instanceCount = this.n; this.mesh.visible = true;
   }
-  /** They come: out of the air from far off, down to a place ahead. */
-  come(h: Here, kind: string, n: number, to: P2, from: P2, swing: number) { this.kind = kind; this.n = Math.min(MOST, n); this.rounds = 0; for (let i = 0; i < this.n; i++) this.a.setXYZW(i, 0, 0, 0, 1.6 * hash2(i, this.last, 571)); this.a.needsUpdate = true; this.go(h, from, to, 0, swing, 9, true); }
+  /** They come: out of the air from far off, down to a place ahead. `swing`: how far they swing out (m); 1 or -1: to that side, clear of the trees. */
+  come(h: Here, kind: string, n: number, to: P2, from: P2, swing: number) { this.kind = kind; this.n = Math.min(MOST, n); this.rounds = 0; for (let i = 0; i < this.n; i++) this.a.setXYZW(i, 0, 0, 0, 1.6 * hash2(i, this.last, 571)); this.a.needsUpdate = true; this.go(h, from, to, 0, Math.abs(swing) > 1 ? swing : this.round(h, from, to, swing, 9), 9, true); }
   step(h: Here) {
     if (this.state === "away") return;
     if (this.state === "flying") {
