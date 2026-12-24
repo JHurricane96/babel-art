@@ -56,7 +56,7 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 
 ### 99517ec: the tester's word, 2026-12-24, 19:30
 - **May be offered.** The land is cb81fc8's to the last bit wherever compared (`landsame.ts`: 20261224 and 25), the rest is 73ce74b's. By eye: film 1's place and the shore at 10.72 to 10.77 km, mirror flats at 24.69 and 24.92 km.
-- **Seen there:** a dead straight dark edge of wet on the bank (old, in `BUGS.md`), `wet-edge-straight-10.72km-99517ec.jpg`; gazelles' shadows some 67 m off grow thicker within 0.3 to 0.5 s as one rises (24.920 km), being held against cb81fc8 (`trial/gazelles.json`).
+- **Seen there:** a dead straight dark edge of wet on the bank (old, in `BUGS.md`), `wet-edge-straight-10.72km-99517ec.jpg`; gazelles' shadows some 67 m off are thicker than the sharp ones nearer by (24.920 km, `trial/gazelles.json`): the same in cb81fc8, mark for mark. That it went quickly was the test's doing: its camera was still rising.
 
 ### 00b. Lakes cut off along a ruler (in every version; more often in 73ce74b)
 - **Where:** 20261224: maple lakes, 225 m along z = 31100, seen from 10.72 to 10.77 km; mirror flats, 471 m along z = 43300 (24.70 km) and 198 m (24.94 km). By arithmetic also 20261225 maple lakes 27.58 km (249 m), 20261227 maple lakes 31.68 km (141 m), not looked at.
