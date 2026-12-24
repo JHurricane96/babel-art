@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# The gate (gate.mjs) over twenty of GitHub's own machines side by side, in software: fan.sh DIR DRAW [COMMIT] [--parts=20] [--each=2] [--days=YYYYMMDD,...]
+# The gate (gate.mjs) over twenty of GitHub's own machines side by side, in software: fan.sh DIR DRAW [COMMIT] [--parts=20] [--each=2] [--days=YYYYMMDD,...] [--list=FILE beside gate.mjs]
 #   DIR: where words and pictures go; DRAW: a number, the same one for the versions that are to be held against each other; COMMIT: the version looked at (this branch, if none).
 # One at a time from one branch. It goes the way of tools/render-machine/github/film.sh (its workflow, its draft release); only what the machines do, and what is done with it here, is another.
 set -euo pipefail
 ME=$(cd "$(dirname "$0")" && pwd) HERE=$(cd "$(dirname "$0")/../../../render-machine/github" && pwd) R=repos/jhurricane96/babel-art T0=$SECONDS
-OUT=$(realpath -m "$1") DRAW=$2 PARTS=20 EACH=2 DAYS=20261224 COMMIT='' FPS=30 SECS=''
+OUT=$(realpath -m "$1") DRAW=$2 PARTS=20 EACH=2 DAYS=20261224 LIST='' COMMIT='' FPS=30 SECS=''
 shift 2
-for a in "$@"; do case $a in --parts=*) PARTS=${a#*=} ;; --each=*) EACH=${a#*=} ;; --days=*) DAYS=${a#*=} ;; *) COMMIT=$(git rev-parse "$a^{commit}") ;; esac; done
+for a in "$@"; do case $a in --parts=*) PARTS=${a#*=} ;; --each=*) EACH=${a#*=} ;; --days=*) DAYS=${a#*=} ;; --list=*) LIST=$a ;; *) COMMIT=$(git rev-parse "$a^{commit}") ;; esac; done
 cd "$HERE/../../.."
 BRANCH=$(git branch --show-current)
 [[ $BRANCH == claude/* ]] || { echo "only from a branch whose name begins with claude/" >&2; exit 1; }
 # (part.sh fills in {from}, a stretch's first second: with one second to a part that is the part's number. In another version's folder these files lie one up.)
 SECS=$PARTS G=tools/strata-lab/painted/tester/gate.mjs ROOT=.
 [ -z "$COMMIT" ] || G=../$G
-RUN=("$G" run "--draw=$DRAW" '--part={from}' "--parts=$PARTS" "--each=$EACH" "--days=$DAYS" --root=. --limit=1080 '--out={out}')
+RUN=("$G" run "--draw=$DRAW" '--part={from}' "--parts=$PARTS" "--each=$EACH" "--days=$DAYS" --root=. --limit=1080 $LIST '--out={out}')
 MSG="the gate, draw $DRAW"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT

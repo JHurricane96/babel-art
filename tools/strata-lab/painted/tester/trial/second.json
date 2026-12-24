@@ -1,0 +1,309 @@
+[
+ {
+  "name": "u01",
+  "at": 35.2,
+  "pace": 1,
+  "up": 4.6,
+  "secs": 3,
+  "further": 2.4,
+  "plant": [
+   {
+    "at": 1.3,
+    "secs": 0.3,
+    "blind": true,
+    "do": "/* */"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u02",
+  "at": 2.4,
+  "pace": 6,
+  "up": 4.6,
+  "secs": 3,
+  "further": 2.4,
+  "plant": [
+   {
+    "at": 1.5,
+    "secs": 9,
+    "blind": true,
+    "do": "/* */"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u03",
+  "at": 20.8,
+  "pace": 6,
+  "up": 30,
+  "pitch": -0.35,
+  "secs": 3,
+  "further": 1.6,
+  "plant": [
+   {
+    "at": 1.1,
+    "secs": 0.7,
+    "blind": true,
+    "do": "const W = P.wood(), L = P.low(), E = P.eye, O = P.origin(), G = P.parts.grids, cam = P.parts.cam, ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect, fx = Math.sin(E.yaw), fz = Math.cos(E.yaw), X0 = E.x + O.x, Z0 = E.z + O.z;\nconst free = (x, y, z) => { const y0 = cam.position.y; for (let s = 0.05; s < 0.96; s += 0.05) if (G.height(X0 + (x - X0) * s, Z0 + (z - Z0) * s) > y0 + (y - y0) * s) return false; return true; };\nconst seen = (w, near, far, side = 0.9) => { const T = w.T, K = w.told, n = T.length / 6, c = K.length / n, out = []; for (let q = 0; q < n; q++) { const x = T[q * 6] - X0, z = T[q * 6 + 2] - Z0, f = x * fx + z * fz, l = x * fz - z * fx, h = K[q * c], id = K[q * c + 8]; if (f < near || f > far || Math.abs(l) > f * tx * side || !w.kinds.get(id) || !free(T[q * 6], T[q * 6 + 1] + 0.7 * h, T[q * 6 + 2])) continue; out.push({ w, q, id, kind: T[q * 6 + 4], h, f, l, px: (h / f) * (302 / ty), key: T[q * 6] + \" \" + T[q * 6 + 2] }); } return out; };\nconst clear = (t, l) => !l.some((o) => o !== t && o.f < t.f && o.h / o.f > (0.4 * t.h) / t.f && Math.abs(o.l / o.f - t.l / t.f) < (0.4 * o.h) / o.f);\nconst best = (l, all, v) => { const s = l.map((t) => [v(t), t]).sort((a, b) => a[0] - b[0]).slice(0, 80).map((q) => q[1]); return s.find((t) => clear(t, all)) ?? s[0]; };\nconst retell = (w) => { for (const k of w.kinds.values()) for (const m of k.meshes) if (m) { w.tell(m, true); if (m.cast) w.tell(m.cast, false); } };\nconst edit = (w, key, f) => { const was = Object.getPrototypeOf(w).tell; keep.w = w; w.tell = function (m, hue) { const r = was.call(this, m, hue), T = this.T, A = m.g.getAttribute(\"stand\")?.array; if (A) m.list.forEach((q, o) => { if (T[q * 6] + \" \" + T[q * 6 + 2] === key) f(A, o * 4, hue); }); return r; }; retell(w); };\nconst unedit = () => { if (!keep.w) return; delete keep.w.tell; retell(keep.w); keep.w = undefined; };\nif (on) { const l = P.works.all.map((w) => { const x = w.site.x - X0, z = w.site.z - Z0; return { w, f: x * fx + z * fz, r: x * fz - z * fx }; }).filter((t) => t.f > 15 && t.f < 900 && Math.abs(t.r) < t.f * tx), ok = l.filter((t) => free(t.w.site.x, t.w.site.y + 5, t.w.site.z)).sort((a, b) => a.f - b.f)[0] ?? l.sort((a, b) => a.f - b.f)[0]; if (ok) { keep.l = [ok.w.near, ok.w.far, ...ok.w.turns].map((m) => [m.layers, m.layers.mask]); for (const [y] of keep.l) y.mask = 0; } else { const all = [...seen(L, 8, 150), ...seen(W, 8, 200)], t = best(all, all, (t) => -t.px); if (t) edit(t.w, t.key, (A, a) => { A[a + 3] = 0.001; }); } } else { for (const [y, m] of keep.l ?? []) y.mask = m; keep.l = undefined; unedit(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u04",
+  "at": 16.05,
+  "pace": 1,
+  "up": 1.7,
+  "secs": 3,
+  "further": 2.4,
+  "plant": [
+   {
+    "at": 1.5,
+    "secs": 0.5,
+    "blind": true,
+    "do": "const W = P.wood(), L = P.low(), E = P.eye, O = P.origin(), G = P.parts.grids, cam = P.parts.cam, ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect, fx = Math.sin(E.yaw), fz = Math.cos(E.yaw), X0 = E.x + O.x, Z0 = E.z + O.z;\nconst free = (x, y, z) => { const y0 = cam.position.y; for (let s = 0.05; s < 0.96; s += 0.05) if (G.height(X0 + (x - X0) * s, Z0 + (z - Z0) * s) > y0 + (y - y0) * s) return false; return true; };\nconst seen = (w, near, far, side = 0.9) => { const T = w.T, K = w.told, n = T.length / 6, c = K.length / n, out = []; for (let q = 0; q < n; q++) { const x = T[q * 6] - X0, z = T[q * 6 + 2] - Z0, f = x * fx + z * fz, l = x * fz - z * fx, h = K[q * c], id = K[q * c + 8]; if (f < near || f > far || Math.abs(l) > f * tx * side || !w.kinds.get(id) || !free(T[q * 6], T[q * 6 + 1] + 0.7 * h, T[q * 6 + 2])) continue; out.push({ w, q, id, kind: T[q * 6 + 4], h, f, l, px: (h / f) * (302 / ty), key: T[q * 6] + \" \" + T[q * 6 + 2] }); } return out; };\nconst clear = (t, l) => !l.some((o) => o !== t && o.f < t.f && o.h / o.f > (0.4 * t.h) / t.f && Math.abs(o.l / o.f - t.l / t.f) < (0.4 * o.h) / o.f);\nconst best = (l, all, v) => { const s = l.map((t) => [v(t), t]).sort((a, b) => a[0] - b[0]).slice(0, 80).map((q) => q[1]); return s.find((t) => clear(t, all)) ?? s[0]; };\nconst retell = (w) => { for (const k of w.kinds.values()) for (const m of k.meshes) if (m) { w.tell(m, true); if (m.cast) w.tell(m.cast, false); } };\nconst edit = (w, key, f) => { const was = Object.getPrototypeOf(w).tell; keep.w = w; w.tell = function (m, hue) { const r = was.call(this, m, hue), T = this.T, A = m.g.getAttribute(\"stand\")?.array; if (A) m.list.forEach((q, o) => { if (T[q * 6] + \" \" + T[q * 6 + 2] === key) f(A, o * 4, hue); }); return r; }; retell(w); };\nconst unedit = () => { if (!keep.w) return; delete keep.w.tell; retell(keep.w); keep.w = undefined; };\nif (on) { const n = new Map(); for (const t of seen(L, 2, 70)) if (t.kind >= 320) n.set(t.kind, (n.get(t.kind) ?? 0) + Math.min(t.px, 300) ** 2); let kind = [...n].sort((a, b) => b[1] - a[1])[0]?.[0]; const w = L; if (kind === undefined) for (const t of seen(L, 2, 90)) kind ??= t.kind; keep.l = []; const done = new Set(); for (const [id, k] of w.kinds) if (Math.floor(id / w.seeds) === kind) for (const m of k.meshes) for (const name of [\"color\", \"toCol\"]) { const c = m?.g.getAttribute(name), a = c?.array; if (!a || done.has(a)) continue; done.add(a); keep.l.push([c, a.slice()]); for (let i = 0; i < a.length; i += c.itemSize) { const [r, g, b] = [a[i], a[i + 1], a[i + 2]], v = Math.max(r, g, b); if (g >= r && g >= b && Math.min(r, b) < 0.8 * g) continue; if (b > 1.3 * r) (a[i] = v), (a[i + 1] = 0.35 * v), (a[i + 2] = 0.1 * v); else (a[i] = 0.2 * v), (a[i + 1] = 0.25 * v), (a[i + 2] = v); } c.needsUpdate = true; } } else { for (const [c, a] of keep.l ?? []) c.array.set(a), (c.needsUpdate = true); keep.l = undefined; }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u05",
+  "at": 12.35,
+  "pace": 1,
+  "up": 4.6,
+  "secs": 3,
+  "further": 2.4,
+  "plant": [
+   {
+    "at": 1.7,
+    "secs": 9,
+    "blind": true,
+    "do": "const W = P.wood(), L = P.low(), E = P.eye, O = P.origin(), G = P.parts.grids, cam = P.parts.cam, ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect, fx = Math.sin(E.yaw), fz = Math.cos(E.yaw), X0 = E.x + O.x, Z0 = E.z + O.z;\nconst free = (x, y, z) => { const y0 = cam.position.y; for (let s = 0.05; s < 0.96; s += 0.05) if (G.height(X0 + (x - X0) * s, Z0 + (z - Z0) * s) > y0 + (y - y0) * s) return false; return true; };\nconst seen = (w, near, far, side = 0.9) => { const T = w.T, K = w.told, n = T.length / 6, c = K.length / n, out = []; for (let q = 0; q < n; q++) { const x = T[q * 6] - X0, z = T[q * 6 + 2] - Z0, f = x * fx + z * fz, l = x * fz - z * fx, h = K[q * c], id = K[q * c + 8]; if (f < near || f > far || Math.abs(l) > f * tx * side || !w.kinds.get(id) || !free(T[q * 6], T[q * 6 + 1] + 0.7 * h, T[q * 6 + 2])) continue; out.push({ w, q, id, kind: T[q * 6 + 4], h, f, l, px: (h / f) * (302 / ty), key: T[q * 6] + \" \" + T[q * 6 + 2] }); } return out; };\nconst clear = (t, l) => !l.some((o) => o !== t && o.f < t.f && o.h / o.f > (0.4 * t.h) / t.f && Math.abs(o.l / o.f - t.l / t.f) < (0.4 * o.h) / o.f);\nconst best = (l, all, v) => { const s = l.map((t) => [v(t), t]).sort((a, b) => a[0] - b[0]).slice(0, 80).map((q) => q[1]); return s.find((t) => clear(t, all)) ?? s[0]; };\nconst retell = (w) => { for (const k of w.kinds.values()) for (const m of k.meshes) if (m) { w.tell(m, true); if (m.cast) w.tell(m.cast, false); } };\nconst edit = (w, key, f) => { const was = Object.getPrototypeOf(w).tell; keep.w = w; w.tell = function (m, hue) { const r = was.call(this, m, hue), T = this.T, A = m.g.getAttribute(\"stand\")?.array; if (A) m.list.forEach((q, o) => { if (T[q * 6] + \" \" + T[q * 6 + 2] === key) f(A, o * 4, hue); }); return r; }; retell(w); };\nconst unedit = () => { if (!keep.w) return; delete keep.w.tell; retell(keep.w); keep.w = undefined; };\nif (on) { const all = seen(W, 5, 300), t = best(all.filter((t) => t.f > 60 && t.kind < 400), all, (t) => Math.abs(Math.log(t.px / 85)) + Math.abs(t.l) / (t.f * tx)) ?? best(all, all, (t) => Math.abs(Math.log(t.px / 85))); if (!t) return; const c = W.told.length / (W.T.length / 6), full = [...W.kinds].filter(([id, k]) => id !== t.id && k.meshes[0] && k.meshes[1] && k.meshes[2]).map((q) => q[0]), kind = Math.floor(t.id / W.seeds), to = full.find((id) => Math.floor(id / W.seeds) !== kind && id / W.seeds < 100) ?? full[0]; if (to === undefined) return; keep.K = W.told; keep.i = t.q * c + 8; keep.v = keep.K[keep.i]; keep.K[keep.i] = to; W.anew(); } else if (keep.K) { keep.K[keep.i] = keep.v; keep.K = undefined; W.anew(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u06",
+  "at": 24.6,
+  "pace": 6,
+  "up": 1.7,
+  "secs": 3,
+  "further": 2.4,
+  "plant": [
+   {
+    "at": 1.3,
+    "secs": 0.3,
+    "blind": true,
+    "do": "const y = P.parts.land.water.layers; if (on) (keep.m = y.mask), (y.mask = 0); else if (keep.m !== undefined) y.mask = keep.m;"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u07",
+  "at": 29.25,
+  "pace": 1,
+  "up": 4.6,
+  "secs": 3,
+  "further": 1.6,
+  "plant": [
+   {
+    "at": 1.4,
+    "secs": 0.8,
+    "blind": true,
+    "do": "const W = P.wood(), L = P.low(), E = P.eye, O = P.origin(), G = P.parts.grids, cam = P.parts.cam, ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect, fx = Math.sin(E.yaw), fz = Math.cos(E.yaw), X0 = E.x + O.x, Z0 = E.z + O.z;\nconst free = (x, y, z) => { const y0 = cam.position.y; for (let s = 0.05; s < 0.96; s += 0.05) if (G.height(X0 + (x - X0) * s, Z0 + (z - Z0) * s) > y0 + (y - y0) * s) return false; return true; };\nconst seen = (w, near, far, side = 0.9) => { const T = w.T, K = w.told, n = T.length / 6, c = K.length / n, out = []; for (let q = 0; q < n; q++) { const x = T[q * 6] - X0, z = T[q * 6 + 2] - Z0, f = x * fx + z * fz, l = x * fz - z * fx, h = K[q * c], id = K[q * c + 8]; if (f < near || f > far || Math.abs(l) > f * tx * side || !w.kinds.get(id) || !free(T[q * 6], T[q * 6 + 1] + 0.7 * h, T[q * 6 + 2])) continue; out.push({ w, q, id, kind: T[q * 6 + 4], h, f, l, px: (h / f) * (302 / ty), key: T[q * 6] + \" \" + T[q * 6 + 2] }); } return out; };\nconst clear = (t, l) => !l.some((o) => o !== t && o.f < t.f && o.h / o.f > (0.4 * t.h) / t.f && Math.abs(o.l / o.f - t.l / t.f) < (0.4 * o.h) / o.f);\nconst best = (l, all, v) => { const s = l.map((t) => [v(t), t]).sort((a, b) => a[0] - b[0]).slice(0, 80).map((q) => q[1]); return s.find((t) => clear(t, all)) ?? s[0]; };\nconst retell = (w) => { for (const k of w.kinds.values()) for (const m of k.meshes) if (m) { w.tell(m, true); if (m.cast) w.tell(m.cast, false); } };\nconst edit = (w, key, f) => { const was = Object.getPrototypeOf(w).tell; keep.w = w; w.tell = function (m, hue) { const r = was.call(this, m, hue), T = this.T, A = m.g.getAttribute(\"stand\")?.array; if (A) m.list.forEach((q, o) => { if (T[q * 6] + \" \" + T[q * 6 + 2] === key) f(A, o * 4, hue); }); return r; }; retell(w); };\nconst unedit = () => { if (!keep.w) return; delete keep.w.tell; retell(keep.w); keep.w = undefined; };\nif (on) { const d = P.parts.light.dir, s = 0.55 / Math.max(0.12, d.y), T = W.T, c = W.told.length / (T.length / 6), l = []; for (let q = 0; q < T.length / 6; q++) { const h = W.told[q * c], k = W.kinds.get(W.told[q * c + 8]); if (!k || !k.meshes.some((m) => m?.cast?.list.includes(q))) continue; const x = T[q * 6] - d.x * s * h - X0, z = T[q * 6 + 2] + d.z * s * h - Z0, f = x * fx + z * fz, r = x * fz - z * fx; if (f < 7 || f > 105 || Math.abs(r) > f * tx * 0.85 || !free(x + X0, G.height(x + X0, z + Z0) + 0.4, z + Z0)) continue; l.push([Math.abs(Math.log(f / 28)) + Math.abs(r) / (f * tx) - 0.6 * Math.log(h), T[q * 6] + \" \" + T[q * 6 + 2]]); } l.sort((a, b) => a[0] - b[0]); if (l[0]) edit(W, l[0][1], (A, a, hue) => { if (!hue) A[a + 3] = 0.001; }); } else unedit();"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u08",
+  "at": 28.65,
+  "pace": 1,
+  "up": 1.7,
+  "secs": 3,
+  "further": 1,
+  "plant": [
+   {
+    "at": 1.4,
+    "secs": 9,
+    "blind": true,
+    "do": "/* */"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u09",
+  "at": 16.47,
+  "pace": 1,
+  "up": 1.7,
+  "secs": 3,
+  "further": 1,
+  "plant": [
+   {
+    "at": 1,
+    "secs": 9,
+    "blind": true,
+    "do": "const W = P.wood(), L = P.low(), E = P.eye, O = P.origin(), G = P.parts.grids, cam = P.parts.cam, ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect, fx = Math.sin(E.yaw), fz = Math.cos(E.yaw), X0 = E.x + O.x, Z0 = E.z + O.z;\nconst free = (x, y, z) => { const y0 = cam.position.y; for (let s = 0.05; s < 0.96; s += 0.05) if (G.height(X0 + (x - X0) * s, Z0 + (z - Z0) * s) > y0 + (y - y0) * s) return false; return true; };\nconst seen = (w, near, far, side = 0.9) => { const T = w.T, K = w.told, n = T.length / 6, c = K.length / n, out = []; for (let q = 0; q < n; q++) { const x = T[q * 6] - X0, z = T[q * 6 + 2] - Z0, f = x * fx + z * fz, l = x * fz - z * fx, h = K[q * c], id = K[q * c + 8]; if (f < near || f > far || Math.abs(l) > f * tx * side || !w.kinds.get(id) || !free(T[q * 6], T[q * 6 + 1] + 0.7 * h, T[q * 6 + 2])) continue; out.push({ w, q, id, kind: T[q * 6 + 4], h, f, l, px: (h / f) * (302 / ty), key: T[q * 6] + \" \" + T[q * 6 + 2] }); } return out; };\nconst clear = (t, l) => !l.some((o) => o !== t && o.f < t.f && o.h / o.f > (0.4 * t.h) / t.f && Math.abs(o.l / o.f - t.l / t.f) < (0.4 * o.h) / o.f);\nconst best = (l, all, v) => { const s = l.map((t) => [v(t), t]).sort((a, b) => a[0] - b[0]).slice(0, 80).map((q) => q[1]); return s.find((t) => clear(t, all)) ?? s[0]; };\nconst retell = (w) => { for (const k of w.kinds.values()) for (const m of k.meshes) if (m) { w.tell(m, true); if (m.cast) w.tell(m.cast, false); } };\nconst edit = (w, key, f) => { const was = Object.getPrototypeOf(w).tell; keep.w = w; w.tell = function (m, hue) { const r = was.call(this, m, hue), T = this.T, A = m.g.getAttribute(\"stand\")?.array; if (A) m.list.forEach((q, o) => { if (T[q * 6] + \" \" + T[q * 6 + 2] === key) f(A, o * 4, hue); }); return r; }; retell(w); };\nconst unedit = () => { if (!keep.w) return; delete keep.w.tell; retell(keep.w); keep.w = undefined; };\nif (on) { const low = seen(L, 6, 130), all = [...low, ...seen(W, 6, 200)], v = (t) => Math.abs(Math.log(t.px / 120)) + Math.abs(t.l) / (t.f * tx), t = best(low.filter((t) => t.kind >= 200 && t.kind < 300 && t.px > 25), all, v) ?? best(low.filter((t) => t.px > 25), all, v) ?? best(all, all, v); if (!t) return; const d = Math.max(1.5, 1.3 * t.h) * (t.l > 0 ? -1 : 1); edit(t.w, t.key, (A, a) => { A[a] += d * fz; A[a + 2] += d * fx; }); } else unedit();"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u10",
+  "at": 22.2,
+  "pace": 30,
+  "up": 1.7,
+  "secs": 3,
+  "further": 1.6,
+  "plant": [
+   {
+    "at": 1.3,
+    "secs": 9,
+    "blind": true,
+    "do": "/* */"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u11",
+  "at": 29.8,
+  "pace": 1,
+  "up": 1.7,
+  "secs": 3,
+  "further": 2.4,
+  "plant": [
+   {
+    "at": 1.2,
+    "secs": 9,
+    "blind": true,
+    "do": "const s = P.parts.light.sun.shadow; if (on) (keep.v = s.intensity), (s.intensity = 0.55 * s.intensity); else if (keep.v !== undefined) s.intensity = keep.v;"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u12",
+  "at": 7.35,
+  "pace": 6,
+  "up": 1.7,
+  "secs": 3,
+  "further": 1.6,
+  "plant": [
+   {
+    "at": 1.3,
+    "secs": 9,
+    "blind": true,
+    "do": "const w = P.low(); if (on) (keep.v = w.further), w.roomy(0.2); else if (keep.v !== undefined) w.roomy(keep.v);"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u13",
+  "at": 13,
+  "pace": 6,
+  "up": 1.7,
+  "secs": 3,
+  "further": 1,
+  "plant": [
+   {
+    "at": 1.6,
+    "secs": 9,
+    "blind": true,
+    "do": "const v = P.blade; if (on) (keep.c = v.clone()), v.multiplyScalar(1.35); else if (keep.c) v.copy(keep.c);"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u14",
+  "at": 26.28,
+  "pace": 1,
+  "up": 30,
+  "pitch": -0.35,
+  "secs": 3,
+  "further": 2.4,
+  "plant": [
+   {
+    "at": 1.6,
+    "secs": 0.6,
+    "blind": true,
+    "do": "const W = P.wood(), L = P.low(), E = P.eye, O = P.origin(), G = P.parts.grids, cam = P.parts.cam, ty = Math.tan((cam.fov * Math.PI) / 360), tx = ty * cam.aspect, fx = Math.sin(E.yaw), fz = Math.cos(E.yaw), X0 = E.x + O.x, Z0 = E.z + O.z;\nconst free = (x, y, z) => { const y0 = cam.position.y; for (let s = 0.05; s < 0.96; s += 0.05) if (G.height(X0 + (x - X0) * s, Z0 + (z - Z0) * s) > y0 + (y - y0) * s) return false; return true; };\nconst seen = (w, near, far, side = 0.9) => { const T = w.T, K = w.told, n = T.length / 6, c = K.length / n, out = []; for (let q = 0; q < n; q++) { const x = T[q * 6] - X0, z = T[q * 6 + 2] - Z0, f = x * fx + z * fz, l = x * fz - z * fx, h = K[q * c], id = K[q * c + 8]; if (f < near || f > far || Math.abs(l) > f * tx * side || !w.kinds.get(id) || !free(T[q * 6], T[q * 6 + 1] + 0.7 * h, T[q * 6 + 2])) continue; out.push({ w, q, id, kind: T[q * 6 + 4], h, f, l, px: (h / f) * (302 / ty), key: T[q * 6] + \" \" + T[q * 6 + 2] }); } return out; };\nconst clear = (t, l) => !l.some((o) => o !== t && o.f < t.f && o.h / o.f > (0.4 * t.h) / t.f && Math.abs(o.l / o.f - t.l / t.f) < (0.4 * o.h) / o.f);\nconst best = (l, all, v) => { const s = l.map((t) => [v(t), t]).sort((a, b) => a[0] - b[0]).slice(0, 80).map((q) => q[1]); return s.find((t) => clear(t, all)) ?? s[0]; };\nconst retell = (w) => { for (const k of w.kinds.values()) for (const m of k.meshes) if (m) { w.tell(m, true); if (m.cast) w.tell(m.cast, false); } };\nconst edit = (w, key, f) => { const was = Object.getPrototypeOf(w).tell; keep.w = w; w.tell = function (m, hue) { const r = was.call(this, m, hue), T = this.T, A = m.g.getAttribute(\"stand\")?.array; if (A) m.list.forEach((q, o) => { if (T[q * 6] + \" \" + T[q * 6 + 2] === key) f(A, o * 4, hue); }); return r; }; retell(w); };\nconst unedit = () => { if (!keep.w) return; delete keep.w.tell; retell(keep.w); keep.w = undefined; };\nif (on) { const u = P.renderer.properties.get(P.parts.land.mesh.material)?.uniforms?.woodM?.value; if (!u) return; const M = u[0].constructor, a = 16 * fz, b = 16 * fx, t = new M().makeTranslation(a, 0, b); keep.l = u.slice(0, 4); keep.i = new M().makeTranslation(-a, 0, -b); for (const m of keep.l) { m.multiply(t); m.copy = function (q) { M.prototype.copy.call(this, q); return this.multiply(t); }; } } else if (keep.l) { for (const m of keep.l) delete m.copy, m.multiply(keep.i); keep.l = undefined; }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u15",
+  "at": 31.8,
+  "pace": 6,
+  "up": 30,
+  "pitch": -0.35,
+  "secs": 3,
+  "further": 2.4,
+  "plant": [
+   {
+    "at": 1.3,
+    "secs": 0.6,
+    "blind": true,
+    "do": "/* */"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ },
+ {
+  "name": "u16",
+  "at": 4,
+  "pace": 30,
+  "up": 4.6,
+  "secs": 3,
+  "further": 2.4,
+  "plant": [
+   {
+    "at": 1.2,
+    "secs": 0.8,
+    "blind": true,
+    "do": "const t = P.parts.land.tell; if (on) (keep.v = t.px), (t.px = 20 * t.px); else if (keep.v !== undefined) t.px = keep.v;"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5
+ }
+]
