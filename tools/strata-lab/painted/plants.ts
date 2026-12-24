@@ -495,7 +495,9 @@ export class Wood {
         if (!low && !lod && kind < 100) want(kind * seeds, 0, u);
       }
       // (the far woods' shadows are thrown by the far versions of all, in view or not, and with a low sun from far behind us; a phone's bushes throw theirs by the middle one; and what a stone is coloured by is its first shape)
-      if (!low) want(id, 2, 0);
+      // (and by their middle ones, of all as far as the far shadows go: until one of those had come its shadow was thrown by the last, and when it came the shadow dissolved into another within a second or so,
+      // wherever we stood. A check that has every shape made beforehand, as `?hold` does, never sees it)
+      if (!low) want(id, 2, 0), want(id, 1, 0);
       else if (flats && e < LOW_CASTS + 24) want(id, 1, now);
       if (isRock(kind)) want(kind * seeds, 0, 0);
     }
