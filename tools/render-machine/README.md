@@ -13,6 +13,7 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | `branches.txt` | the branches it watches besides its own |
 | `warm.mjs` | without any machine: a browser in the session's own container that stays open and draws with Mesa, for stills (below) |
 | `cores.sh` | a trial, once: how fast 96 processors without a card make a film (below) |
+| `github/`, `.github/workflows/film.yml` | a film shared out over 20 of GitHub's own machines, free, without a card (below) |
 | `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
 
 ## Setting it up
@@ -69,6 +70,21 @@ with Mesa's software renderer, which keeps them; SwiftShader does not. One momen
 - Films split over browsers instead: 4 browsers with a processor each (`LP_NUM_THREADS=1`) give a frame every 4.4 s, one with all four every 6.1 s.
 - What GLSL leaves undefined comes out otherwise here than on a card: a division by zero loses the whole point (the gannets of
   coast were gone). Look at a new scene once with SwiftShader too, or on a card.
+
+## Films on GitHub's machines
+
+The repository is public, so GitHub lends it up to 20 machines at once, each with 4 processors, for nothing. Pushing a change to `github/job.json` on
+`claude/strata-render-machine` starts `film.yml`: each machine installs what it needs (20 to 35 s) and films its stretch in software with Mesa
+(`github/part.sh`); `github/fetch.sh RUN OUT.mp4` fetches the stretches and joins them (3 s).
+
+- **2026-12-23, mist, 600 frames at 1920x1080 drawn twice as large, 0.4 s of run-up:** all 20 machines started within seconds; the first was done after 3 min 30,
+  the last after 5 min 50. They differ: 191 to 313 s for the same work. The L4 took about 1 min, when there was one.
+- **The joins:** the change from one frame to the next is as on the card's film, but at the first two joins (1 and 2 s, where little moves) it is 1.6 and 1.9 times that of
+  its neighbours; at the others 1.0 to 1.35. Not yet known whether that is the run-up or the video beginning anew.
+- **What they make can be fetched by anyone,** so `films.pem` locks it. The key is not in the repository, and so far only in the container that made it.
+- **Fetching** needs GitHub's storage, `productionresultssaN.blob.core.windows.net` with N 0 to 19, 30 to 49 and 100 to 199, another for each run. The environment allows the first
+  40 of these 140.
+- One film at a time: a newer job stops the one before (`concurrency`).
 
 ## Films on many processors: a trial
 
