@@ -43,12 +43,12 @@ class Flock {
     eyeAt: EYE,
   };
   until = -1e6;
-  constructor(seed: number) {
+  constructor(seed: number, /** How the sun is put on it (a scene of the concept stage has its own). */ sun = lit) {
     shape(this.g);
     this.g.setAttribute("who", new THREE.InstancedBufferAttribute(Float32Array.from({ length: MOST * 4 }, (_, i) => hash2(i, seed, 501)), 4));
     this.g.instanceCount = 0;
     this.mesh = flowing(this.g, {
-      lit,
+      lit: sun,
       leafy: "0.9",
       smear: 0.4, // (more, and each drags a pale copy of itself as large as it is)
       uniforms: this.u,
@@ -132,7 +132,10 @@ export interface Here {
   crowns: (x: number, z: number, r: number) => number;
 }
 export class Life {
-  flocks = [1, 2, 3, 4, 5].map((s) => new Flock(s));
+  flocks: Flock[];
+  constructor(sun = lit) {
+    this.flocks = [1, 2, 3, 4, 5].map((s) => new Flock(s, sun));
+  }
   /** When the next of each habit may come. */
   private next: Record<Habit, number> = { stream: 6, skein: 3, circle: 0, flush: 14 };
   private n = 0;
