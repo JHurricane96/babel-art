@@ -1,4 +1,4 @@
-// What the dunes have covered and let go again: a drowned city (a leaning colonnade, a great stone hand, the top of a gate, a dome,
+// What the dunes have covered and let go again: a drowned city (a leaning colonnade, two needles of stone, the top of a gate, a dome,
 // an arcade going under, the tops of towers) and rock that the wind has carved. Both are sculpted (`painted-sculpt.ts`): worn, broken, sand in them.
 //
 // `LANDS.drownedcity(seed, { detail, h })`, `LANDS.windrock(seed, { detail, h, tint })`: detail 2 near, 1 middle, 0 far; seeds 0 to 5.
@@ -128,55 +128,76 @@ const CITY: Piece[] = [
       };
     },
   },
-  // a hand of stone, as high as a house, open to the sky; the tip of one finger lies by it
+  // two needles of stone that stood before a gate: one leans, the other has snapped, and its top lies by it
   {
-    h: [7.5, 9.5],
-    half: [0.62, 0.55],
+    h: [8.5, 10.5],
+    half: [0.78, 0.48],
     make: (H, R, ph, detail) => {
-      // (built in shares of its height; the palm looks to +z)
-      const J = (...p: number[][]) => p.map((q): V3 => mul([q[0], q[1], q[2]], H)),
-        w = r_(R, -0.008, 0.008),
-        wrist: V3 = mul([0.01, 0.13, 0], H),
-        fingers: { p: V3[]; r: number[] }[] = [
-          { p: J([-0.125, 0.5, 0], [-0.165 + w, 0.665, 0.02], [-0.18 + w, 0.76, 0.06], [-0.178 + w, 0.825, 0.115]), r: [0.054, 0.051, 0.047, 0.04] },
-          { p: J([-0.038, 0.53, -0.004], [-0.05, 0.725, 0.004], [-0.055, 0.86, 0.04], [-0.052, 0.95, 0.095]), r: [0.057, 0.054, 0.049, 0.041] },
-          { p: J([0.05, 0.52, 0], [0.066, 0.69, 0.005]), r: [0.056, 0.053] },
-          { p: J([0.128, 0.475, 0], [0.168, 0.605, 0.02], [0.185, 0.69, 0.06], [0.185, 0.75, 0.11]), r: [0.048, 0.045, 0.041, 0.034] },
-          // the thumb
-          { p: J([-0.07, 0.22, 0.03], [-0.19, 0.34, 0.08], [-0.265, 0.455, 0.12], [-0.29, 0.55, 0.15]), r: [0.074, 0.066, 0.056, 0.043] },
-        ],
-        tip = J([0.36, 0.02, 0.3], [0.47, 0.035, 0.21], [0.55, -0.005, 0.17]);
-      return {
-        f: (p) => {
-          // the hand's own bones fan out from the wrist; the balls of the thumb and of the little finger, the hollow between
-          let d = bone(p, wrist, [0.015 * H, -0.25 * H, -0.01 * H], 0.092 * H, 0.105 * H);
-          for (const i of [0, 1, 2, 3]) d = join(d, bone(p, add(wrist, [(i - 1.5) * 0.045 * H, 0.05 * H, 0]), fingers[i].p[0], 0.07 * H, 0.058 * H), 0.05 * H);
-          d = join(d, egg(p, [-0.075 * H, 0.27 * H, 0.05 * H], [0.07 * H, 0.12 * H, 0.05 * H]), 0.05 * H);
-          d = join(d, egg(p, [0.085 * H, 0.28 * H, 0.04 * H], [0.05 * H, 0.13 * H, 0.045 * H]), 0.05 * H);
-          // a cuff was carved about the wrist
-          const c = p[1] - 0.07 * H;
-          d = Math.min(d, Math.max(Math.hypot((p[0] - 0.012 * H) / 1.12, p[2]) - 0.118 * H - 0.01 * H * Math.abs(Math.sin((c / H) * 70)), Math.abs(c) - 0.06 * H));
-          fingers.forEach((g, i) => {
-            for (let k = 0; k + 1 < g.p.length; k++) {
-              let e = bone(p, g.p[k], g.p[k + 1], g.r[k] * H, g.r[k + 1] * H);
-              // the one that broke: cut off short
-              if (i === 2) e = wedge(e, dot(sub(p, g.p[1]), norm([0.45, 1, 0.3])) + 0.025 * H + 0.03 * H * chips(mul(p, 22 / H), 8), 0.002 * H);
-              // (fingers stay apart above the knuckles)
-              d = join(d, e, (k ? 0.014 : 0.018) * H);
-            }
-          });
-          for (let k = 0; k < 2; k++) d = join(d, bone(p, tip[k], tip[k + 1], 0.047 * H, (k ? 0.03 : 0.045) * H), 0.012 * H);
-          // chipped, and the wind has pitted it on one side
-          if (detail) d += 0.011 * H * chips(mul(p, 7 / H), 5) - 0.004 * H + 0.008 * H * smooth(0.2, 0.8, drift(mul(p, 4 / H), 2)) * (1 - cups(mul(p, 16 / H), 4));
-          return d;
+      const foot: V3[] = [[-0.26 * H, -0.01 * H, -0.06 * H], [0.32 * H, -0.03 * H, -0.02 * H]],
+        F = [frame(0.22 + r_(R, -0.05, 0.05), 0.12 + r_(R, 0, 0.05), Math.PI + 0.5), frame(-0.16, 0.05, 0.6)],
+        // the one that fell lies on its side, a corner of it under the sand
+        fell = Math.PI - 0.5,
+        L = frame(fell + Math.PI / 2, Math.PI / 2 - 0.02, fell),
+        lying = along([0.12 * H, 0.05 * H, 0.27 * H], L[1], -0.78 * H),
+        long = 1.06 * H,
+        snap = 0.4 * H,
+        wide = (y: number) => (y > long - 0.12 * H ? 0.062 * H * Math.max(0, (long - y) / (0.12 * H)) : lerp(0.088 * H, 0.062 * H, y / (long - 0.12 * H))),
+        put = (c: V3, f: V3[], q: V3): V3 => add(along(along(c, f[0], q[0]), f[1], q[1]), mul(f[2], q[2])),
+        own = (p: V3, c: V3, f: V3[]): V3 => { const d = sub(p, c); return [dot(d, f[0]), dot(d, f[1]), dot(d, f[2])]; },
+        /** One needle: `lo` to `hi` of it. */
+        needle = (q: V3, lo: number, hi: number, k: number) => {
+          const a = Math.abs(q[0]),
+            b = Math.abs(q[2]),
+            w = wide(clamp(q[1], 0, long)),
+            // its edges are chipped, its faces hardly
+            edge = smooth(0.55, 0.95, Math.min(a, b) / Math.max(w, 0.01));
+          return Math.max(Math.max(a, b) - w + 0.01 * H * edge + 0.016 * H * edge * chips(mul(q, 9 / H), k), (lo > 0 ? lo - q[1] + 0.035 * H * chips(mul(q, 7 / H), 4) + 0.35 * q[0] : -0.2 * H - q[1]), (hi < long ? q[1] - hi + 0.035 * H * chips(mul(q, 7 / H), 4) - 0.35 * q[0] : q[1] - long)) * 0.95;
         },
-        look: (p, n, open) => {
-          const cuff = Math.abs(p[1] - 0.07 * H) < 0.056 * H && Math.hypot(p[0] / 1.12, p[2]) < 0.15 * H && Math.hypot(p[0] / 1.12, p[2]) > 0.108 * H;
-          if (cuff && n[1] < 0.6) return stained(drift(mul(p, 6 / H), 4) > 0.25 ? STONE[2] : Math.abs(p[1] - 0.07 * H) < 0.028 * H ? BLUE[1] : GOLD, add(p, [0, 0.1 * H, 0]), H, ph, open);
-          const y = p[1] / (0.115 * H) + 0.05 * Math.sin(p[0] * 2),
-            e = course(p[0] + 9 * H, p[1], 0.19 * H, 0.115 * H),
-            seam = Math.abs(y - Math.round(y)) * 0.115 * H;
-          return stained(tone(ramp(STONE, 0.5 + 0.34 * e + 0.12 * drift(mul(p, 3 / H), 9)), 1 - 0.16 * (1 - smooth(0.004 * H, 0.02 * H, seam))), p, H, ph, open);
+        steps = (p: V3, c: V3, f: V3[]) => {
+          const q = own(p, c, f);
+          return Math.min(crate(q, [0, 0.02 * H, 0], [0.15 * H, 0.05 * H, 0.15 * H], frame(0, 0, 0), 0.02 * H), crate(q, [0, -0.06 * H, 0], [0.21 * H, 0.06 * H, 0.21 * H], frame(0, 0, 0), 0.02 * H)) + 0.012 * H * chips(mul(p, 6 / H), 2);
+        };
+      return {
+        share: detail === 2 ? 0.86 : detail ? 0.86 : 1,
+        f: (p) => Math.min(steps(p, foot[0], F[0]), steps(p, foot[1], F[1]), needle(own(p, foot[0], F[0]), 0, long, 3), needle(own(p, foot[1], F[1]), 0, snap, 5), needle(own(p, lying, L), 0.5 * H, long, 6)),
+        look: (p, _n, open) => {
+          // (gilded once, at the point)
+          const y = own(p, foot[0], F[0])[1],
+            z = own(p, lying, L)[1],
+            tip = Math.max(p[2] < 0.12 * H && p[0] < 0 ? smooth(long - 0.13 * H, long - 0.115 * H, y) : 0, p[2] > 0.14 * H ? smooth(long - 0.13 * H, long - 0.115 * H, z) : 0),
+            c = ramp(STONE, 0.5 + 0.2 * drift(mul(p, 3 / H), 9) + 0.16 * Math.sin((p[1] / H) * 21 + 2 * drift(mul(p, 2 / H), 3)));
+          return mix(stained(c, p, H, ph, open), tone(GOLD, 0.9 + 0.25 * h1(Math.round(p[1] * 3))), 0.8 * tip * smooth(-0.35, 0.1, drift(mul(p, 6 / H), 5)));
+        },
+        more: (m) => {
+          if (!detail) return;
+          // what was cut in their faces, a column of signs that nobody reads now; blue is left in some
+          const cell = 0.062 * H;
+          for (const [c, f, lo, hi] of [[foot[0], F[0], 0.1 * H, long - 0.15 * H], [foot[1], F[1], 0.1 * H, snap - 0.09 * H], [lying, L, 0.6 * H, long - 0.15 * H]] as [V3, V3[], number, number][])
+            for (const [ax, sg] of [[2, 1], [0, 1], [2, -1], [0, -1]] as [number, number][]) {
+              const n = mul(f[ax], sg),
+                on = (u: number, y: number): V3 => ((k) => put(c, f, ax ? [u * k, y, sg * (wide(y) + 0.002 * H)] : [sg * (wide(y) + 0.002 * H), y, u * k]))((0.85 * wide(y)) / (0.088 * H)),
+                mark = (u0: number, u1: number, y0: number, y1: number, col: V3, lean = 0) => {
+                  const q = [on(u0, y0), on(u1, y0), on(u1 + lean, y1), on(u0 + lean, y1)];
+                  if (Math.min(...q.map((p) => p[1])) < 0.03 * H) return;
+                  const i = q.map((p) => m.v(p, stained(col, p, H, ph, 1), n, 0, 0.7));
+                  m.quad(i[0], i[1], i[2], i[3]);
+                };
+              for (let i = 0; lo + (i + 1) * cell < hi; i++) {
+                const y = lo + i * cell,
+                  e = Math.floor(h1(i * 3.3 + ax * 5 + sg + lo) * 6),
+                  s = 0.042 * H,
+                  a = h1(i * 7.1 + ax) < 0.35 ? mix(BLUE[1], STONE[1], 0.25) : tone(STONE[0], 0.95),
+                  t = 0.0095 * H;
+                if (detail === 1) { mark(-s * 0.8, s * 0.8, y + 0.012 * H, y + (e % 2 ? 0.028 : 0.044) * H, a); continue; }
+                if (e < 2) { mark(-s, s, y + 0.008 * H, y + 0.008 * H + t, a); mark(-s, s, y + 0.03 * H, y + 0.03 * H + t, a); mark(e ? -s : s - t, e ? -s + t : s, y + 0.008 * H, y + 0.05 * H, a); }
+                else if (e === 2) { mark(-t / 2, t / 2, y + 0.006 * H, y + 0.05 * H, a); mark(-s * 0.7, s * 0.7, y + 0.036 * H, y + 0.036 * H + t, a); }
+                else if (e === 3) for (const k of [-1, 0, 1]) mark(k * 0.026 * H - t / 2, k * 0.026 * H + t / 2, y + 0.008 * H, y + 0.046 * H, a, 0.008 * H);
+                else if (e === 4) { mark(-s, s * 0.2, y + 0.006 * H, y + 0.006 * H + t, a); mark(-s * 0.2 - t, -s * 0.2, y + 0.006 * H, y + 0.05 * H, a, 0.02 * H); mark(s * 0.4, s, y + 0.028 * H, y + 0.05 * H, a); }
+                else { mark(-s * 0.55, s * 0.55, y + 0.01 * H, y + 0.044 * H, a); mark(-s * 0.55 + t, s * 0.55 - t, y + 0.01 * H + t, y + 0.044 * H - t, STONE[2]); }
+              }
+              // a line down each side of them
+              if (detail > 1) for (const k of [-1, 1]) for (let y = lo; y + 0.12 * H < hi; y += 0.12 * H) mark(k * 0.052 * H - 0.0035 * H, k * 0.052 * H + 0.0035 * H, y, y + 0.118 * H, STONE[1]);
+            }
         },
       };
     },
