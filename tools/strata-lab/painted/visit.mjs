@@ -44,13 +44,13 @@ const visit = async (w, h, touch) => {
     await wait(1200);
     const b = await at();
     must(Math.abs(b.yaw - a.yaw) > 0.05, "dragging does not turn the view");
-    must(b.along === 0, "it walks without being asked");
+    must(b.along === a.along, "it walks without being asked");
     await press("#walk");
     await press('[data-pace="30"]');
     await wait(7000);
     const c = await at();
     done("walked");
-    must(c.along > 1 && c.says === "Pause", `Walk does not walk (${c.along.toFixed(1)} m, the button says ${c.says})`);
+    must(c.along > b.along + 1 && c.says === "Pause", `Walk does not walk (${(c.along - b.along).toFixed(1)} m, the button says ${c.says})`);
     await press("#walk");
     await wait(5000);
     const d = await at();
@@ -66,9 +66,28 @@ const visit = async (w, h, touch) => {
     await wait(2500);
     const f = await at();
     done("next place");
-    must(f.place !== a.place && f.along === 0, "the next place is not another place");
+    must(f.place !== a.place, "the next place is not another place");
     must(f.wide <= w, `the page is ${f.wide} px wide in ${w}`);
     must(!/wrong/.test(f.note), f.note);
+    // the day's bar: on by a step, then a drag along it, which says what lies there and loads nothing till it is let go
+    const day = () => p.evaluate(() => painted.day()), d0 = await day();
+    await press('[data-by="100"]');
+    await p.waitForFunction(() => painted.aim() === undefined, null, { timeout: 60000 });
+    const d1 = await day();
+    must(Math.abs(d1 - d0 - 100) < 5, `+100 m went on by ${(d1 - d0).toFixed(0)} m`);
+    const [left, top, long, whole] = await p.evaluate(() => { const r = document.getElementById("day").getBoundingClientRect(); return [r.left, r.top + r.height / 2, r.width, Number(document.getElementById("day").getAttribute("aria-valuemax"))]; });
+    await p.mouse.move(left + long * 0.8, top);
+    await p.mouse.down();
+    await p.mouse.move(left + long * 0.4, top - 30, { steps: 3 });
+    const told = await p.evaluate(() => { const o = document.querySelector("#day output"), r = o.getBoundingClientRect(); return { text: o.textContent, seen: !o.hidden && r.left >= 0 && r.right <= innerWidth && r.top > 0, still: painted.aim() === undefined }; });
+    must(told.seen && told.still && /, \d+\.\d km/.test(told.text), `while dragging the bar it says "${told.text}"${told.still ? "" : ", and is on its way already"}`);
+    await p.mouse.up();
+    await p.waitForFunction(() => painted.aim() === undefined && painted.ready(), null, { timeout: 90000 });
+    const d2 = await day(), says = await p.getAttribute("#day", "aria-valuetext");
+    must(Math.abs(d2 - whole * 0.4) < 40, `let go at ${(whole * 0.4 / 1000).toFixed(2)} km, came to ${(d2 / 1000).toFixed(2)}`);
+    await wait(1500);
+    must((await at()).place.split(",")[0] === says.split(",")[0], `the bar says ${says}, the page ${(await at()).place}`);
+    done(`bar, to ${says}`);
     if (args.includes("--test")) {
       // (a keyboard's or a phone's way of choosing comes to the same)
       const shown = await p.evaluate(() => { const r = document.getElementById("show").getBoundingClientRect(); return r.width > 60 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
@@ -84,7 +103,7 @@ const visit = async (w, h, touch) => {
       done("windmill");
     }
     await p.screenshot({ path: `${out}-${w}.png` });
-    console.log(`${wrong.length ? "BAD " : "ok  "} ${w}x${h}: turned ${(((b.yaw - a.yaw) * 180) / Math.PI).toFixed(0)} degrees, walked ${c.along.toFixed(0)} m in 7 s, from ${a.place} to ${f.place}${wrong.length ? `: ${wrong.join(" | ")}` : ""} (${steps.join(", ")})`);
+    console.log(`${wrong.length ? "BAD " : "ok  "} ${w}x${h}: turned ${(((b.yaw - a.yaw) * 180) / Math.PI).toFixed(0)} degrees, walked ${(c.along - b.along).toFixed(0)} m in 7 s, from ${a.place} to ${f.place}${wrong.length ? `: ${wrong.join(" | ")}` : ""} (${steps.join(", ")})`);
   } catch (e) {
     wrong.push(e.message);
     console.log(`BAD  ${w}x${h}: ${e.message.split("\n")[0]}; ${wrong.join(" | ")} (${steps.join(", ")})`);
