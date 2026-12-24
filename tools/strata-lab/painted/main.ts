@@ -20,6 +20,7 @@ import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
 import { SPARE, Grids, OWN, terrain } from "./ground";
 import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
+import { Recorder } from "./recorder";
 import { DayBar, stretches } from "./seek";
 import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
@@ -332,13 +333,13 @@ let all: typeof suns | undefined;
 const daySuns = () => (all ??= places.map((p) => ({ at: p.at, ...sunFor(p, light1.at(p.at / DAY()).look.sun.el, ground) })));
 /** The place we went to last, and where the sun was to stand there, in what weather. */
 let bound: { p: Spot; sun: { az: number; el: number }; weather: string } | undefined;
-function dress() {
+function dress(az = eye.yaw, sun?: { az: number; el: number }) {
   resets++;
-  skyAz = eye.yaw;
+  skyAz = az;
   const here1 = { x: eye.x + origin.x, z: eye.z + origin.z, az: skyAz };
   // (at the place we have just come to it stands where it was reckoned with when its land was laid)
   suns = daySuns();
-  if (weather !== "day") held = bound && bound.weather === weather && Math.hypot(bound.p.x - here1.x, bound.p.z - here1.z) < 3 ? bound.sun : sunFor(here1, light1.fixed(weather).look.sun.el, ground);
+  if (weather !== "day") held = sun ?? (bound && bound.weather === weather && Math.hypot(bound.p.x - here1.x, bound.p.z - here1.z) < 3 ? bound.sun : sunFor(here1, light1.fixed(weather).look.sun.el, ground));
   light.begin(skyAz, { x: eye.x, z: eye.z }, light1.fixed("storm").look.storm);
   shine();
   opened = ahead = sunny(here1, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
@@ -372,6 +373,8 @@ let time = 0,
   steadily = false,
   /** We have just been put somewhere else: stand there at once. */
   landed = true;
+/** A recording drawn again (`painted.be`): so high the camera stood. */
+let put1: number | undefined;
 /** Stand the camera where we are; it says which way it looks. */
 function pose(dt: number) {
   const x = eye.x,
@@ -383,6 +386,7 @@ function pose(dt: number) {
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   cam.position.set(x, landed ? y : Math.max(ground + 1.7, cam.position.y + (y - cam.position.y) * (1 - Math.exp(-dt * (2.5 + going * 0.3)))), -z);
   landed = false;
+  if (put1 !== undefined) cam.position.y = put1;
   cam.lookAt(cam.position.clone().add(fwd));
   cam.updateMatrixWorld();
   return fwd;
@@ -496,7 +500,7 @@ function shape(w: Wood, want: Map<number, number>, most = Infinity, over = stale
             seed = id % w.seeds,
             kind = (id - seed) / w.seeds;
           p = ask({ type: "tree", kind, seed, lod }, over, () => have.delete(key)).then((d) => new Promise<void>((ok) => {
-            const put = () => (ready(w.add(kind, seed, lod, d.tree)), (w.again = true), ok());
+            const put = () => (leaving || note(`a new shape: ${w === low ? "low" : "tree"} ${kind}.${seed}, ${["near", "middle", "far"][lod]}`), ready(w.add(kind, seed, lod, d.tree)), (w.again = true), ok());
             if (leaving || hopping) put();
             else arrived.push(put);
           }));
@@ -623,7 +627,11 @@ const chore = <T,>(f: () => T) => new Promise<T>((ok, no) => chores.push(() => {
 let ticks = 0,
   /** How long a frame takes just now (ms). */
   pulse = 16;
-const note = (what: string, ms = 0) => notes.push({ frame: ticks, what, ms }) > 400 && notes.shift();
+let noted = 0,
+  noted0 = 0,
+  /** When we last came somewhere else, by a jump or a step. */
+  jumpedAt = 0;
+const note = (what: string, ms = 0) => (noted++, notes.push({ frame: ticks, what, ms }) > 400 && notes.shift());
 
 /** Layings at work on their shadows; and the sun's own round of them, strip by strip over both grids, while it moves (-1: none under way). */
 let striping = 0,
@@ -1209,6 +1217,8 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   say("");
   draw(1 / 60);
   stage("shown");
+  jumpedAt = performance.now();
+  note("came to a place");
   if (!loaded.marks) {
     mark("ready");
     loaded = { marks: { ...marks }, jobs: Object.fromEntries(Object.entries(jobs).map(([k, o]) => [k, [o.n, Math.round(o.work)]])), workers: nW, goings, programs: [madeAhead, renderer.info.programs?.length ?? 0], late: (renderer.info.programs ?? []).slice(madeAhead).map((q: any) => (renderer.getContext().getShaderSource(q.fragmentShader) ?? "").replace(/^#.*$/gm, "").replace(/\s+/g, " ").slice(-260)) };
@@ -1303,6 +1313,8 @@ async function hop(at: number, mine: number): Promise<boolean> {
   grass.again();
   style?.resize(size.w, size.h, true);
   goings.push({ place: here, hop: Math.round(performance.now() - t) });
+  jumpedAt = performance.now();
+  note("a step on or back");
   return true;
 }
 /** Go to a metre of the day. */
@@ -1335,7 +1347,7 @@ function label(biome: number, at: number, walking = false) {
   // (where two countries grow into one another it is still the first, until we have been a while in the next)
   if (biome >= 0 && biome !== 255 && (!walking || regionOf(biome) === regionOf(named) || ++other > 12)) (named = biome), (other = 0);
   else if (regionOf(biome) === regionOf(named)) other = 0;
-  $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(1)} km${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
+  $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(typeof DIAGNOSING !== "undefined" && DIAGNOSING ? 2 : 1)} km${typeof DIAGNOSING !== "undefined" && DIAGNOSING ? `, ${Math.round(eye.up + rise.now)} m up` : ""}${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
 }
 
 // ---- Walking --------------------------------------------------------------------------------------------------
@@ -1675,7 +1687,7 @@ document.addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest("button");
   // (a button that was clicked keeps the keyboard, and the space bar would press it again)
   if (b && e.detail) b.blur();
-  if (frozen && b && b.id !== "freeze" && b.id !== "walk") freeze(false);
+  if (frozen && b && b.id !== "freeze" && b.id !== "walk" && b.id !== "mark" && !b.closest("#rec")) freeze(false);
 }, true);
 // The space bar: walk, or stand still (the owner, 2026-12-24); and on again after a stop. Whoever goes from button to button by the keyboard presses them with it, as everywhere.
 addEventListener("keydown", (e) => {
@@ -1693,6 +1705,8 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
   };
 // What is new, each with a switch, on the test page: so that one sees what it adds, and says which to keep.
 declare const TRYING: boolean;
+/** The owner's diagnostic page: the same picture, with a switch for each thing suspected of a fault. */
+declare const DIAGNOSING: boolean;
 /** Something to be shown: a herd, something built, a stream with its bridge, a country, a storm. */
 interface Sight {
   label: string;
@@ -1715,7 +1729,14 @@ let listed: (() => Promise<void>) | undefined,
 if (typeof TRYING !== "undefined" && TRYING) {
   const row = $("new"),
     light2 = () => (clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
-    SWITCHES: [string, () => boolean, (on: boolean) => void][] = [
+    found = { sharp: true },
+    SWITCHES: [string, () => boolean, (on: boolean) => void][] = typeof DIAGNOSING !== "undefined" && DIAGNOSING ? [
+      ["Near shadows", () => found.sharp, (on) => ((found.sharp = on), light.reach(on ? (lite ? 50 : 80) : 4), sharpen(light.near), wood.anew(), low.anew())],
+      ["Far shadows", () => !light.noWood, (on) => (light.noWood = !on)],
+      ["Low plants", () => low.group.visible, (on) => (low.group.visible = on)],
+      ["Animals and people", () => herds.on, (on) => (herds.on = on)],
+      ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
+    ] : [
       ["Animals and people", () => herds.on, (on) => (herds.on = on)],
       ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
       ["Light by country", () => clime.on, (on) => ((clime.on = on), light2())],
@@ -1913,6 +1934,50 @@ function melt() {
   canvas.after(old);
   veil = { e: old, from: ticks + 3 };
 }
+// The last twelve seconds, always kept, for "Mark a problem" (recorder.ts): what is needed to draw each frame again, and what may have changed the picture.
+declare const COMMIT: string;
+const WEATHERS = ["day", "dawn", "noon", "storm", "dusk"],
+  recorder = new Recorder({
+    canvas,
+    names: ["x", "y", "z", "yaw", "pitch", "fov", "day", "along", "pace", "walking", "going", "weather", "hour", "time", "w", "h", "scale", "gauge", "further", "cost", "originX", "originZ", "fineX", "fineZ", "middleX", "middleZ", "tris", "calls", "treesNear", "treesMiddle", "treesFar", "lowNear", "lowMiddle", "lowFar", "lacks", "woodX", "woodZ", "woodYaw", "lowX", "lowZ", "lowYaw", "completing", "laying", "opened", "icy", "skyAz", "sunAz", "sunEl", "farShadowA", "farShadowB", "windT"],
+    row: () => {
+      const at = [wood, low].flatMap((w) => { const q = (w as unknown as { was: { x: number; z: number; yaw: number } }).was; return [q.x + origin.x, q.z + origin.z, q.yaw]; });
+      return [eye.x + origin.x, cam.position.y, eye.z + origin.z, eye.yaw, eye.pitch, cam.fov, day(), along, pace, +walkOn, going, WEATHERS.indexOf(weather), moment?.hour ?? 0, time, size.w, size.h, scale, gauge, further, governor.cost, origin.x, origin.z, GRIDS[0].x0, GRIDS[0].z0, GRIDS[1].x0, GRIDS[1].z0,
+        renderer.info.render.triangles, renderer.info.render.calls, ...wood.drawn, ...low.drawn, wood.lacks + low.lacks, ...at, +completing, +laying[0] + 2 * +laying[1], opened, icy, skyAz, held.az, held.el, ...(light as unknown as { woodAt: { use: number }[] }).woodAt.map((o) => o.use), AIR.windT.value];
+    },
+    // (the light of the country goes over slowly into the next one's: what it is just now)
+    air: () => Object.fromEntries(Object.entries(clime.now).map(([k, v]) => [k, (v as unknown as THREE.Color).isColor ? `#${(v as unknown as THREE.Color).getHexString()}` : v])),
+    things: () => {
+      const off = (x: number, z: number) => {
+        const a = Math.round((turn(Math.atan2(x - eye.x - origin.x, z - eye.z - origin.z) - eye.yaw) * 180) / Math.PI);
+        return `${Math.round(Math.hypot(x - eye.x - origin.x, z - eye.z - origin.z))} m off, ${Math.abs(a)} degrees to the ${a < 0 ? "left" : "right"}`;
+      };
+      return [
+        ...herds.all.map((h): [object, () => string] => [h, () => `${h.herd.animals?.length ?? ""} ${h.kind}, ${off(h.herd.home.x, h.herd.home.z)}${h.soft ? ", dissolving in" : ""}`]),
+        ...works.all.map((w): [object, () => string] => [w, () => `a building (${w.site.kind}), ${off(w.site.x, w.site.z)}${w.soft ? ", dissolving in" : ""}`]),
+        ...life.flocks.filter((f) => f.mesh.visible).map((f): [object, () => string] => [f, () => "a flock of birds"]),
+      ];
+    },
+    once: () => {
+      const gl = renderer.getContext(),
+        x = gl.getExtension("WEBGL_debug_renderer_info");
+      return {
+        seed: SEED, options: location.search, commit: typeof COMMIT === "undefined" ? "" : COMMIT, land: LAND_CODE, place: $("place").textContent, places: places.map((p) => Math.round(p.at)), lite,
+        card: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), browser: navigator.userAgent, dpr: devicePixelRatio, screen: [innerWidth, innerHeight], workers: nW, cameBy,
+        openedAgo: Math.round((performance.now() - t0) / 100) / 10, jumps: goings.length, jumpAgo: Math.round((performance.now() - jumpedAt) / 100) / 10, frameEvery: Math.round(mean * 10) / 10, kept: { ...sizer.held },
+      };
+    },
+    say: (t) => void ($("speed").textContent = t),
+    still: (on) => {
+      const was1 = frozen;
+      freeze(on);
+      return frozen !== was1;
+    },
+  });
+press("mark", () => recorder.mark());
+addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() === "m" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest?.("input, select, textarea")) recorder.mark();
+});
 function loop(t: number) {
   if (frozen) return;
   requestAnimationFrame(loop);
@@ -1931,6 +1996,8 @@ function loop(t: number) {
   const clocked = governor.begin(t);
   draw(dt);
   if (clocked) governor.end(t);
+  recorder.frame(t, dt, notes.slice(notes.length - (noted - noted0)));
+  noted0 = noted;
   work += (performance.now() - t0 - work) * 0.05;
   if (frames % (mean > 200 ? 3 : 20) === 0 && t - testedAt > 15000) $("speed").textContent = `${refused.length ? "Some of the scene is not drawn: the graphics chip refused it. " : ""}${mean > 200 ? (1000 / mean).toFixed(1) : Math.round(1000 / mean)} fps, ${size.w} × ${size.h}`;
   if (Q.has("w")) return;
@@ -2256,7 +2323,32 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** Walking, for checks: a step without drawing; set off or stop; force a laying or a move of the origin; what is still being made. */
   step: advance,
   walk: (on: boolean, at = pace) => ((walkOn = on), (pace = at), shown()),
-  lay: (gi: 0 | 1) => lay(gi, eye.x + origin.x, eye.z + origin.z),
+  lay: (gi: 0 | 1, x = eye.x + origin.x, z = eye.z + origin.z) => lay(gi, x, z),
+  laidAt: () => [0, 1].map((gi) => [GRIDS[gi].x0, GRIDS[gi].z0, GRIDS[gi].cell * GRIDS[gi].n]),
+  /** Turn the head from the way by so much, as a drag does. */
+  look: (by: number) => void ((aside.yaw += by), (aside.t = 0)),
+  /** A recording drawn again: in the light it had, under its own sky. */
+  lit: (o: { weather: string; time: number; skyAz: number; sunAz: number; sunEl: number; air?: Record<string, string | number | number[]> }) => {
+    weather = o.weather;
+    (time = o.time), (AIR.windT.value = o.time);
+    for (const [k, v] of Object.entries(o.air ?? {})) {
+      const n = clime.now as unknown as Record<string, unknown>;
+      if (typeof v === "string") (n[k] as THREE.Color).set(v);
+      else n[k] = Array.isArray(v) ? v.slice() : v;
+    }
+    shown();
+    dress(o.skyAz, { az: o.sunAz, el: o.sunEl });
+  },
+  /** A recording drawn again: be where that frame was, looking where it looked, at that metre of the day (`walk.mjs replay`). */
+  be: (o?: { x: number; y: number; z: number; yaw: number; pitch: number; day: number; going: number; further: number }) => {
+    (put1 = o?.y), (said = o?.day);
+    if (!o) return;
+    Object.assign(eye, { x: o.x - origin.x, z: o.z - origin.z, yaw: o.yaw, pitch: o.pitch });
+    Object.assign(gaze, { yaw: o.yaw, pitch: o.pitch, v: 0, w: 0 });
+    Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
+    going = o.going;
+    if (Math.abs(further - o.further) > 1e-4) roomy(o.further);
+  },
   reorigin,
   completing: () => completing,
   lies: () => lies.join(", "),
@@ -2279,6 +2371,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   busy: () => laying[0] || laying[1] || finding || chores.length > 0,
   notes,
   jobs,
+  recorder,
   where: () => {
     const x = eye.x + origin.x, z = eye.z + origin.z, p = onWay(along);
     return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - grids.height(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
