@@ -615,7 +615,7 @@ try {
         L.clear(n0); L.sent.length = 0;
         for (let t = 0; t < 1200; t += 0.5) {
           const s = (1.4 * t) % 280, [x, z] = at.at(at.along + s), [ax, az] = at.at(at.along + s + 4), way = Math.atan2(ax - x, az - z), b = P.parts.grids.kind(x, z);
-          L.step({ ...h, now: n0 + t, x, z, way, yaw: way, going: 1.4, biome: b === 255 ? h.biome : b });
+          L.step({ ...h, now: n0 + t, x, z, way, yaw: way, going: 1.4, biome: b === 255 ? h.biome : b, on: (d) => at.at(at.along + s + d) });
           // (where they feed the grass is short: it may go short, or grow again, only where nobody sees it do so. The walk here jumps back every 280 m: then nothing is asked)
           if (s >= 0.7) for (const q of [...L.grazed.filter((q) => !short.includes(q)), ...short.filter((q) => !L.grazed.includes(q))]) { const d = Math.hypot(q[0] - x, q[1] - z); if ((q[0] - x) * Math.sin(way) + (q[1] - z) * Math.cos(way) > 0) { nearest = Math.min(nearest, d); if (d < 100) wrong.push(`grass that changes ${d.toFixed(0)} m before us`); } }
           short = L.grazed;

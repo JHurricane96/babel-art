@@ -167,6 +167,8 @@ export interface Here {
   lives?: (x: number, z: number) => boolean;
   /** Where those that feed go next when we come too near, if that is settled (life.ts sets it; null: away, for good). */
   hop?: () => { x: number; z: number } | null;
+  /** While we walk: where we shall be in so many metres. */
+  on?: (d: number) => [number, number];
 }
 export class Life {
   flocks: Flock[];
@@ -211,13 +213,18 @@ export class Life {
     if (this.ground.state !== "away" || h.going > 9 || (this.plan && !atOnce)) return;
     const l = this.living(h, bird),
       n = least + Math.floor((most - least + 1) * R(9)),
-      first = atOnce ? GroundBirds.place(l, h, h.way, 0.34, 50 + 5 * h.going, 78 + 7 * h.going, this.n * 7 + 3) : GroundBirds.place(l, h, h.way, 0.3, 105 + 4 * h.going, 140 + 6 * h.going, this.n * 7 + 3);
+      // (by the way we shall go, or we should pass most of them too far off to put them up)
+      by = (d: number, k: number) => { const [x, z] = h.on!(d); return GroundBirds.place(l, { x, z }, 0, Math.PI, 4, 14, this.n * 7 + 3 + k); };
+    let first: P2 | null = null,
+      on = 118 + 6 * h.going;
+    if (atOnce || !h.on) first = GroundBirds.place(l, h, h.way, atOnce ? 0.34 : 0.3, atOnce ? 50 + 5 * h.going : 105 + 4 * h.going, atOnce ? 78 + 7 * h.going : 140 + 6 * h.going, this.n * 7 + 3);
+    else for (let k = 0; k < 4 && !first; k++, on += 15) (first = by(on, k)), first && Math.hypot(first.x - h.x, first.z - h.z) < 105 && (first = null);
     if (!first) return void (this.next.feed = h.now + 4);
     const spots = [first],
       side = (first.x - h.x) * Math.cos(h.way) - (first.z - h.z) * Math.sin(h.way) >= 0 ? 1 : -1;
     for (let k = 1; k < (h.going > 5 ? 1 : 4); k++) {
-      const p = GroundBirds.place(l, spots[k - 1], h.way + side * 0.1, 0.42, 36, 56, this.n * 7 + 11 * k);
-      if (!p) break;
+      const p = h.on && !atOnce ? by(on + 46 * k, 11 * k) : GroundBirds.place(l, spots[k - 1], h.way + side * 0.1, 0.42, 36, 56, this.n * 7 + 11 * k);
+      if (!p || Math.hypot(p.x - spots[k - 1].x, p.z - spots[k - 1].z) < 26) break;
       spots.push(p);
     }
     this.plan = { bird, n, spots, here: false };
