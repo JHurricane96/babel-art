@@ -160,7 +160,7 @@ export class Works {
       e.frustumCulled = false;
       this.casters?.add(e);
       return e;
-    }), u: base, a, b, c, since: now, soft, tall: site.far.pos.reduce((top, v, i) => (i % 3 === 1 && v > top ? v : top), 0) };
+    }), u: base, a, b, c, since: -1, soft, tall: site.far.pos.reduce((top, v, i) => (i % 3 === 1 && v > top ? v : top), 0) };
     this.cast = true;
     this.group.add(near, far, ...turns);
     this.all.push(w);
@@ -241,6 +241,8 @@ export class Works {
         if (q.site.mown.length) this.changed?.();
         continue;
       }
+      // (from when it was there, not from when it was asked for: what had taken a second to make was a quarter there at once)
+      if (q.since < 0) q.since = w.now;
       const k = q.soft ? Math.min(1, (w.now - q.since) / 4) : 1;
       q.a.x = q.b.x = q.c.x = k;
       // (its shadow lies where the sun puts it: a rock that floats 60 m up throws its own 100 m away and more. By how far off the thing itself was, that shadow would be missing among the sharp ones, and a broad
