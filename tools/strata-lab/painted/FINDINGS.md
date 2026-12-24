@@ -13,7 +13,7 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **Cause:** `Light.figure()` moved the camera through which the woods' far shadows were still being drawn, piece by piece. Read in the code and agreed with.
 - **Second witness, run by the tester 2026-12-24** (`walk.mjs astray` of claude/strata-seamless, "Red maple lakes;Red maple lakes;10.7km;+160", 30x, 30 m up): cb81fc8 32 of 40 looks wrong, up to 219 squares; cb81fc8 with 4077571 alone (0e58076) 1 of 40, 16 squares, one tree's shadow missing for one look.
 - **Picture:** `far-shadows-wander-10.6km-cb81fc8.jpg` (left as the page shades the ground, right with all shadows afresh)
-- **Now:** `truth.js` has them on. Whether it finds this unaided in cb81fc8, and not in cb81fc8 with 4077571 alone (0e58076), is being run.
+- **Found unaided by `truth.js` in cb81fc8** (stretches where animals live, `trial/beasts.json`): mirror flats 25.609 and 25.652 km, 30x, 30 m up: a dark shadow comes on the empty salt within a second, 117 to 137 m off, and nothing stands there that could throw it (21 and 65 cells by 36 and 38). Red rock towers 17.31 km, 4.6 m up: the shadows of two villages 150 to 164 m off shoot out far too long. Picture: `shadow-of-nothing-25.65km-cb81fc8.jpg` (page before, page then, as it ought to be before, and then). The same stretches with 0e58076 are being drawn.
 
 ### 0. A whole wood on the hillside is not there for two seconds after a jump, when one turns the view
 - **Seen:** the hill 390 to 620 m off is bare ground; some two seconds after arriving a wood of maples and conifers stands on it. It takes the upper left quarter of the picture's width.
