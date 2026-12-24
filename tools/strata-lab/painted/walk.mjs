@@ -73,7 +73,7 @@ if (opt("as", "")) {
   symlinkSync(join(root, "node_modules"), join(old, "node_modules"));
   from = join(old, "tools/strata-lab/painted");
 }
-execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || opt("show") ? ["--test"] : [])]);
+execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || opt("show") ? ["--test", ...(opt("diagnose") ? ["--diagnose"] : [])] : [])]);
 // (the day's world is made once, and kept for the next check: it takes 12 s. --make: by the page itself)
 let day = "";
 if (existsSync(join(from, "worlds.mjs")) && !args.includes("--make") && !/make|land=old/.test(opt("with", ""))) {

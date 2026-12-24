@@ -17,9 +17,10 @@ const here = dirname(fileURLToPath(import.meta.url)),
   files = dir && existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{8}\.(bin|json)$/.test(f)) : [],
   worlds = { as: files[0]?.split(".")[1] ?? "bin", days: files.map((f) => Number(f.slice(0, 8))).sort() },
   worker = await build({ ...common, entryPoints: [resolve(here, "worker.ts")] }),
-  main = await build({ ...common, entryPoints: [resolve(here, "main.ts")], define: { WORKER_SOURCE: JSON.stringify(worker.outputFiles[0].text), LAND_CODE: JSON.stringify(code), WORLDS: JSON.stringify(worlds), TRYING: String(process.argv.includes("--test")) } }),
+  main = await build({ ...common, entryPoints: [resolve(here, "main.ts")], define: { WORKER_SOURCE: JSON.stringify(worker.outputFiles[0].text), LAND_CODE: JSON.stringify(code), WORLDS: JSON.stringify(worlds), DIAGNOSING: String(process.argv.includes("--diagnose")), TRYING: String(process.argv.includes("--test")) } }),
   script = main.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 let html = readFileSync(resolve(here, "page.html"), "utf8").replace("<!-- SCRIPT -->", () => `<script>${script}</script>`);
+if (process.argv.includes("--diagnose")) html = html.replace("<title>Strata, painted</title>", "<title>Vista diagnostics</title>").replace('aria-label="What is new" hidden><span>New</span>', 'aria-label="Switches to find a fault" hidden><span>Find the fault</span>').replace(/(<meta name="claude:search" content=")/, "$1A diagnostic copy of a painted landscape: the same picture, with switches that turn off one kind of shadow or thing at a time, to find what causes a fault. ");
 if (process.argv.includes("--standalone")) html = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>\n${html}\n</body></html>\n`;
 writeFileSync(out, html);
 console.log(`${out}: ${(html.length / 1024).toFixed(0)} KB`);

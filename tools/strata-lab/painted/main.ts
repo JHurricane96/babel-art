@@ -1321,7 +1321,7 @@ function label(biome: number, at: number, walking = false) {
   // (where two countries grow into one another it is still the first, until we have been a while in the next)
   if (biome >= 0 && biome !== 255 && (!walking || regionOf(biome) === regionOf(named) || ++other > 12)) (named = biome), (other = 0);
   else if (regionOf(biome) === regionOf(named)) other = 0;
-  $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(1)} km${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
+  $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(typeof DIAGNOSING !== "undefined" && DIAGNOSING ? 2 : 1)} km${typeof DIAGNOSING !== "undefined" && DIAGNOSING ? `, ${Math.round(eye.up + rise.now)} m up` : ""}${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
 }
 
 // ---- Walking --------------------------------------------------------------------------------------------------
@@ -1673,6 +1673,8 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
   };
 // What is new, each with a switch, on the test page: so that one sees what it adds, and says which to keep.
 declare const TRYING: boolean;
+/** The owner's diagnostic page: the same picture, with a switch for each thing suspected of a fault. */
+declare const DIAGNOSING: boolean;
 /** Something to be shown: a herd, something built, a stream with its bridge, a country, a storm. */
 interface Sight {
   label: string;
@@ -1695,7 +1697,14 @@ let listed: (() => Promise<void>) | undefined,
 if (typeof TRYING !== "undefined" && TRYING) {
   const row = $("new"),
     light2 = () => (clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
-    SWITCHES: [string, () => boolean, (on: boolean) => void][] = [
+    found = { sharp: true },
+    SWITCHES: [string, () => boolean, (on: boolean) => void][] = typeof DIAGNOSING !== "undefined" && DIAGNOSING ? [
+      ["Near shadows", () => found.sharp, (on) => ((found.sharp = on), light.reach(on ? (lite ? 50 : 80) : 4), sharpen(light.near), wood.anew(), low.anew())],
+      ["Far shadows", () => !light.noWood, (on) => (light.noWood = !on)],
+      ["Low plants", () => low.group.visible, (on) => (low.group.visible = on)],
+      ["Animals and people", () => herds.on, (on) => (herds.on = on)],
+      ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
+    ] : [
       ["Animals and people", () => herds.on, (on) => (herds.on = on)],
       ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
       ["Light by country", () => clime.on, (on) => ((clime.on = on), light2())],
