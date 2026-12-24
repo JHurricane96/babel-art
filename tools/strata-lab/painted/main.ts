@@ -511,8 +511,8 @@ function purge() {
  * a sketch stand where they will, all that is low is on land laid in full (it is seen for 820 m at most), and the shapes of all that stands round about are made before the picture as well. (A whole wood
  * came two seconds late: the tester, 2026-12-24, maple lakes, 10.74 km.) */
 const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: { x: number; z: number; az: number }) => (r0: number) => {
-  // (Whoever turns before all is laid sees the ridges far off shift as it is. Asked at every fourth point they lay up to 17 points off within 6 km, and one in a hundred by 2 beyond that; so there the land
-  // is laid in full, and beyond asked at every second point: 99 in 100 within half a point.)
+  // (Whoever turns before all is laid sees the ridges far off shift as it is. Asked at every fourth point the middle land lay up to 17 points off within 6 km, and one place in a hundred by 2 beyond that; the
+  // snow on peaks a kilometre off changed its edge. So the middle land is laid in full within 6 km, and everything else asked at every second point: 99 in 100 within half a point, and a third of what shifted.)
   const near = [840, 6000, 0][gi],
     side = [130, 700, 5000][gi],
     tan = Math.tan(Math.min(1.45, half() + 0.12)),
@@ -535,7 +535,7 @@ const unseen = (gi: 0 | 1 | 2, s: GridSpec, p: { x: number; z: number; az: numbe
       if (l < -Math.max(d, 0) * tan - side) left++;
       if (l > Math.max(d, 0) * tan + side) right++;
     }
-    return behind === 4 || left === 4 || right === 4 ? [4, 2, 2][gi] : 0;
+    return behind === 4 || left === 4 || right === 4 ? 2 : 0;
   });
 };
 /** Put the origin at a place in the world (whole metres, and whole tiles of grass). */
