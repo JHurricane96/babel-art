@@ -1,10 +1,10 @@
 {
- "at": "2026-12-24 14:10:48",
+ "at": "2026-12-24 14:34:21",
  "parts": 16,
  "frames": 480,
  "fps": 30,
  "limit": 1200,
- "commit": "76b5351d9e1a46eccf6207f9affbe7eae839f120",
+ "commit": "bfdf071f4cd48d2c0443b88354a70d1816d1d248",
  "run": [
   "../tools/strata-lab/painted/tester/gate.mjs",
   "run",
