@@ -1,0 +1,33 @@
+// @ts-nocheck (runs in Node, whose types this project does not have)
+// A day opened outside the page, for arithmetic on it: from its file beside the page (worlds.mjs), on the very land the page stands on. The countries' shapes are part of that (`shaped`): without them everything
+// can be worked out just as well, and is wrong without saying so (2026-12-24: a map, the shares of what is built and the steepness of the lanes, all on land that no page shows).
+// `walk.mjs sameland` holds it against the page. Node only.
+import { readFileSync, readdirSync } from "node:fs";
+import { inflateRawSync } from "node:zlib";
+import { type Journey, pointAt } from "../../vista/journey";
+import { setLand, shaped } from "../../vista/land";
+import { type Day, unpack } from "../pack";
+import { shapeOf, withTables } from "../regions";
+
+/** The day's journey as the page has it, from where the day begins; and how far it goes (m). */
+export interface Opened extends Day {
+  journey: Journey;
+  end: number;
+}
+/** `file`: OUT/worlds/<hash>/<day>.bin; or the folder OUT and the day. The land asked from then on (`ground`, `biomeAt`) is that day's. */
+export function openDay(file: string, day?: string): Opened {
+  if (day) {
+    const all = readdirSync(`${file}/worlds`).filter((h) => readdirSync(`${file}/worlds/${h}`).includes(`${day}.bin`));
+    if (all.length !== 1) throw new Error(`${all.length} worlds of ${day} in ${file}: name the file itself`);
+    file = `${file}/worlds/${all[0]}/${day}.bin`;
+  }
+  const d = unpack(new Uint8Array(inflateRawSync(readFileSync(file)))),
+    L = d.land,
+    r = L.route!;
+  setLand(L);
+  if (L.region) withTables(L, L.region), shaped(shapeOf(L, L.region));
+  const from = r.from ?? 0,
+    k = Math.max(1, r.coarseAt.findIndex((s) => s > from)),
+    journey: Journey = { coarse: [pointAt(r.coarse, r.coarseAt, from), ...r.coarse.slice(k)], coarseAt: [0, ...r.coarseAt.slice(k).map((s) => s - from)], stops: [] };
+  return { ...d, journey, end: journey.coarseAt[journey.coarseAt.length - 1] };
+}
