@@ -38,7 +38,7 @@ to be sped up again and again. Keep them fast from the start:
 
 ### Test what the owner sees
 
-On 2026-12-24 the owner filmed a fault at a glance that five sessions could not reproduce for ten hours. The shadows broke whenever an animal was in sight, and every check of ours switched the animals off
+On 2026-12-24 the owner filmed a fault at a glance that five sessions could not reproduce for three hours. The shadows broke whenever an animal was in sight, and every check of ours switched the animals off
 to have a quiet picture. So:
 
 - **Whatever a check switches off is a blind spot.** Run with everything on: animals, people, birds, weather, the page's own loop and loading (no `?hold`, or `&sketch&patient`), the laptop's size, all paces,
