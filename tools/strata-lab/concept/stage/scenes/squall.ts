@@ -2,10 +2,10 @@
 // Open grassland, seen by whoever stands there and turns with the storm: it builds in the north-west, white in the sun; its shadow comes over the land; the shelf rolls over us and it is dark; rain; then light comes in under its back, and it goes off to the south-east with a bow in its rain.
 // (Hurried: what takes a quarter of an hour takes half a minute.) North is -z.   --view=bare  without grass, people and trees: quick to draw;  --view=film  the storm at half the size, for films (the brushes hide it)
 import type { Cast, Stage, V3 } from "../stage";
-import { cloths, grasses, herd, lightning, type Live, type Tuft } from "../flow";
+import { cloths, grasses, herd, type Live, type Tuft } from "../flow";
 import { N as HORSES, COATS, route, strike } from "./storm";
 import { hex, lerp, mix, norm, rng, smooth, tone } from "../../models/mesh";
-import { downpour, placeIn, rainWalls, rainbow, wayOf, type Squall } from "../stormbody";
+import { downpour, placeIn, rainWalls, rainbow, stroke, wayOf, type Squall } from "../stormbody";
 import { through } from "../steps";
 import { mill } from "../mill";
 import { n01, plant, rad, ridged, TAU } from "../lands";
@@ -20,7 +20,7 @@ const YAW = through([[0, -44, 0], [6, -42], [11, -36], [15, -20], [19, 14], [24,
 const camera = (t: number) => { const a = YAW(t) * rad, b = PITCH(t) * rad; return { at: EYE, look: [EYE[0] + 30 * Math.sin(a) * Math.cos(b), EYE[1] + 30 * Math.sin(b), EYE[2] - 30 * Math.cos(a) * Math.cos(b)] as V3 }; };
 const WHO = [[-11.9, -12.3, "#7a2c20", "#c63a22"], [-10.2, -13.6, "#6a5228", "#dca02c"], [-8.9, -13.1, "#2c4460", "#2f6c9c"], [-6.9, -14.2, "#38502c", "#4c7c40"]] as const;
 // horses that run before it, past us and away
-const WAY = route([[-420, -260], [-300, -190], [-190, -130], [-96, -78], [-30, -40], [30, -26], [96, -20], [190, 10], [320, 60], [460, 120]]), SP = 1 / 1, runAt = (i: number, t: number) => { const lead = i / 46, s = 40 + 150 * lead + 13.5 * t * SP, r = (((i * 0.618) % 1) - 0.5) * 22 + 1.4 * Math.sin(s / 19 + i), p = WAY(s, r), a = WAY(s - 0.8, r), b = WAY(s + 0.8, r); return { p: [p[0], y(...p) - 0.04, p[1]] as V3, go: norm([b[0] - a[0], y(...b) - y(...a), b[1] - a[1]]), up: [0, 1, 0] as V3, phase: ((i * 0.37) % 1) + (13.5 * t) / 6.4 }; };
+const WAY = route([[-150, -470], [-118, -350], [-86, -236], [-54, -140], [-18, -74], [34, -34], [96, -20], [190, 10], [320, 60], [460, 120]]), SP = 1 / 1, runAt = (i: number, t: number) => { const lead = i / 46, s = 40 + 150 * lead + 13.5 * t * SP, r = (((i * 0.618) % 1) - 0.5) * 22 + 1.4 * Math.sin(s / 19 + i), p = WAY(s, r), a = WAY(s - 0.8, r), b = WAY(s + 0.8, r); return { p: [p[0], y(...p) - 0.04, p[1]] as V3, go: norm([b[0] - a[0], y(...b) - y(...a), b[1] - a[1]]), up: [0, 1, 0] as V3, phase: ((i * 0.37) % 1) + (13.5 * t) / 6.4 }; };
 
 const DAY = { top: "#3f86cc", low: "#cfe2ea", air: "#c0d2dc" }, DARK = { top: "#46586a", low: "#aab4a4", air: "#7f8d8c" }, LATE = { top: "#4a86c4", low: "#f0dcc0", air: "#c8cfd0" };
 const light = (t: number) => { const k = over(t), back = smooth(DEEP - 300, DEEP + 1100, F(t)), pick = (n: "top" | "low" | "air") => mix(mix(hex(DAY[n]), hex(LATE[n]), back), hex(DARK[n]), k); return { ambient: lerp(1, 0.42, k), exposure: lerp(1, 1.14, k), top: pick("top"), low: pick("low"), air: mix(pick("air"), hex("#6f8292"), 0.85 * smooth(-7000, -2200, F(t)) * (1 - smooth(500, 2600, F(t)))), thick: 1 + 7 * wet(t), veil: 0.02 + 0.3 * wet(t) }; };
@@ -32,10 +32,10 @@ const scene = (asked: string): Stage => {
     sky: { top: DAY.top, low: DAY.low, glow: "#ffe8c4", glowPower: 0.25, clouds: 0, body: { ...S, colours: { sun: "#ffe6c4", sky: "#8fa6c6", under: "#2c3a44", haze: "#b4c8d4" }, clear: 21000, flash: glow, grows: 13, size: asked.includes("film") ? 0.5 : 1 } }, ambient: { sky: "#a4bfe4", ground: "#8f9a68", power: 1.75 },
     air: { color: DAY.air, glow: "#ffe9c8", density: 0.00011, base: 0, fall: 260, start: 120, sky: 0.02 },
     ground: { y, far: 7000, sheen: 0.7, grain: 0.7, wide: 3.2, colour: (x, z, h) => { const r = Math.hypot(x, z), c = tone(hue(x, z), 0.86 + 0.26 * n01(x / 3, z / 3, 7)), i = Math.floor((x * 0.9 + z * 0.4 + 40 * n01(x / 200, z / 200, 8)) / 130), j = Math.floor((z * 0.9 - x * 0.4) / 95), f = [hex("#8fa64e"), hex("#c4b45c"), hex("#6f8f44"), hex("#a9a24e")][Math.floor(n01(i * 3.7, j * 5.3, 9) * 3.99)]; return mix(mix(c, f, 0.7 * smooth(140, 420, r)), hex("#6f86a0"), smooth(40, 190, h) * smooth(1700, 3000, r)); } },
-    grade: { exposure: 0.96, saturation: 1.12, contrast: 1.1, shadows: "#dfe8fb", lights: "#fff6e4", vignette: 0.24 }, bloom: 0.75, flash: { at: (t) => glow(t).power, az: 320, el: 40, color: "#d4e2ff", power: 2.2 },
+    grade: { exposure: 0.96, saturation: 1.12, contrast: 1.1, shadows: "#dfe8fb", lights: "#fff6e4", vignette: 0.24 }, bloom: 0.75, flash: { at: (t) => glow(t).power, az: 320, el: 40, color: "#d4e2ff", power: 1.3 },
     build(s) { if (!bare) country(s); },
     flows(s) { const R = rng(31); return [rainWalls({ ...S, at1: [-700, -1200, -1750, -2300, -2900], wide: 3400, colour: "#46545e", bright: "#8fa0a6", strength: 0.75 }), downpour({ n: 15000, reach: 26, colour: "#c4d2d8", blow: [5, 5], how: wet }), rainbow({ sun: sd, far: 1500, from: EYE, power: (t) => 0.34 * smooth(24.5, 28, t) }),
-      ...BOLTS.slice(2, 7).map((b, i) => lightning({ from: placeIn(S, b.t, b.at[0], b.at[1], S.base + 30), to: placeIn(S, b.t, b.at[0] + 80 * (R() - 0.5), b.at[1] + 200 * (R() - 0.5), -10), wide: [9, 7, 6, 7, 6][i], seed: [5, 11, 21, 8, 14][i], on: (t) => strike(t, b.t) })), ...(bare ? [] : meadow(s))]; },
+      ...BOLTS.slice(2, 7).map((b, i) => stroke({ from: placeIn(S, b.t, b.at[0], b.at[1], S.base + 70), to: placeIn(S, b.t, b.at[0] + 80 * (R() - 0.5), b.at[1] + 260 * (R() - 0.5), -10), eye: EYE, wide: [9, 8, 4.4, 5.4, 5][i], seed: [5, 11, 21, 8, 14][i], on: (t) => strike(t, b.t) })), ...(bare ? [] : meadow(s))]; },
     film: { secs: SECS, camera, light, wind: (t) => 0.35 + 0.75 * smooth(11.5, 14.5, t) * (1 - 0.6 * smooth(19, 26, t)), blow: wayOf(S) },
   };
 };
@@ -47,7 +47,7 @@ function country(s: Cast) {
   WHO.forEach((w, i) => s.model("walker", 1 + i, { detail: 2, gait: "stand", cloak: 0, pack: 1, lantern: 0, scarf: 0, coat: w[2], head: i === 2 ? "bare" : "hood", staff: i % 3 === 0 ? 1 : 0, look: 0.35 }, { x: w[0], z: w[1], turn: 128 - 9 * i, scale: 1.06, tag: "party" }));
   plant(s, "oak", 4, 17, -9, 11.5); plant(s, "oak", 9, 58, -74, 14); plant(s, "poplar", 2, -104, -58, 17); plant(s, "poplar", 5, -112, -52, 14); const R = rng(8);
   for (let i = 0; i < 70; i++) { const a = R() * TAU, r = 130 + 620 * R(), x = Math.sin(a) * r, z = -Math.cos(a) * r; if (n01(x / 120, z / 120, 12) < 0.45) continue; plant(s, ["oak", "birch", "poplar", "beech"][i % 4], i, x, z, 10 + 7 * R(), { shadow: false }); }
-  const H: [number, number, number, number][] = [[122, -176, 200, 0], [140, -196, 160, 1], [104, -198, 240, 2], [158, -170, 180, 4]]; for (const [x, z, t, i] of H) s.model("painted-timberhouse", i, { detail: 1 }, { x, z, turn: t, tag: "houses", shadow: false }); s.add(mill(15), { at: [178, y(178, -140) - 0.4, -140], turn: -40, tag: "mill" }); for (const [x, z, t, i] of [[-176, -122, 20, 3], [-196, -128, 60, 5], [-188, -146, 100, 6], [-214, -112, 340, 7], [-160, -140, 300, 8]]) s.model("painted-timberhouse", i, { detail: 1 }, { x, z, turn: t, tag: "houses", shadow: false }); plant(s, "beech", 6, -183, -110, 13, { shadow: false }); plant(s, "oak", 7, -206, -138, 15, { shadow: false });
+  const H: [number, number, number, number][] = [[122, -176, 200, 0], [140, -196, 160, 1], [104, -198, 240, 2], [158, -170, 180, 4]]; for (const [x, z, t, i] of H) s.model("painted-timberhouse", i, { detail: 1 }, { x, z, turn: t, tag: "houses", shadow: false }); s.add(mill(15), { at: [178, y(178, -140) - 0.4, -140], turn: -40, tag: "mill" }); for (const [x, z, t, i] of [[-176, -122, 128, 3], [-196, -128, 150, 5], [-188, -148, 112, 6], [-216, -112, 170, 7], [-160, -142, 118, 8]]) s.model("painted-timberhouse", i, { detail: 1 }, { x, z, turn: t, tag: "houses", shadow: false }); plant(s, "beech", 6, -183, -110, 13, { shadow: false }); plant(s, "oak", 7, -206, -138, 15, { shadow: false });
 }
 void HORSES;
 export default scene;
