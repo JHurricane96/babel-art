@@ -8,6 +8,7 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **Seen:** people and animals standing in the film of water have only the lower part of themselves in it, ending along a straight line, level or slanting, where the rest should go on. A walker's red cloak ends half way down its reflection; horses have legs and no bodies.
 - **Where:** 10.2 km (walkers, camels), 10.3 km (gazelles), 10.45 km (horses), 9:30, 3872eb1 and 5b954f5.
 - **How sure:** the walkers at 10.2 km are seen so from the page's own camera, just after a jump, some 24 m off (3872eb1). **All my other pictures and every percentage by distance I gave before were taken with the eye too high or at the wrong height** (my look's fault): they show the cut, but not at which distance a walker sees how much. To be measured again.
+- **Since then:** 86da7f6 and 69bb7bc change reflections and level the water. **Not yet looked at:** with the new land the walkers and camels at 10.2 km stand on dry sand, so that place shows nothing any more; herds that do stand in water have to be found first (`herds` with `"wet":true`).
 - **Again:** `sweep '{"at":[10.2],"secs":2,"pace":0.02,"lead":0,"hold":20}' --w=960 --h=540 "--with=&further=1" --out=x` (picture `x-slow`); by distance: `herds '{"at":[10.2,10.3,10.45,8.5],"most":3,"far":[110,50,32,20,13,8],"w":440,"h":286}' --w=1920 --h=1080 "--with=&further=1" --out=x`
 - **How often:** every group and herd there that stands in the film.
 - **Likely:** `mirror.ts`: a point of a reflection is dropped where the water between us and the figure lies 0.2 to 0.55 m lower or higher than where it stands. A guess from the code, not tried.
@@ -19,6 +20,7 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **Again:** `herds '{"at":[10.3,10.45],"most":4,"far":[20,13,8],"w":860,"h":560}' --w=1920 --h=1080 "--with=&further=1" --out=x`
 - **How often:** all four herds that stood on dry ground there, some animals more than others. Not looked at in the other ten countries, nor for people, trees and houses.
 - **Cause, tried:** the legs are thinner than what the sharp shadows can hold. Without any bias the picture is the same; with the sharp shadows' square 30 m to each side instead of 80 (so finer) most leg shadows are there and the gap nearly closes. (`feet '{"km":10.45}' --w=640 --h=360 "--with=&further=1" --out=x`, in software.) The caravan stands further off and was not tried.
+- **Since then:** 86da7f6 gives animals shadows from far off. In 69bb7bc the camels at 10.2 km, from 12 m, still have theirs beginning apart from the hooves (one small picture, in software).
 - **Pictures:** `shadow-off-feet-gazelles-10.45km-3872eb1.jpg`, `shadow-off-feet-cause-10.45km-5b954f5.jpg` (as it is, two ways without bias, finer), `shadow-off-feet-caravan-1.72km-5b954f5.jpg`
 
 ### 3. Bushes and plants melt away in full view as one walks up to them
@@ -59,8 +61,9 @@ Always: 20261223, each country in its middle (1.7, 5, 10.2, 11.7, 14.5, 18.6, 21
 | all twelve | 6x, 3.6 s (29 m) | walker | 2.4 | 3872eb1 | no. 3; otherwise only small changes in the shade on grass (giant forest, maple lakes) and one in a snow shadow (34.43 km). One frame in five not compared |
 | all twelve | 6x, 2.5 s (20 m) | 60 m up | 1 | 5b954f5 | nothing that jumps, one small thing at 34.41 km apart; no. 2 at the caravan. One frame in five not compared |
 | all twelve | 30x, 2.5 s (100 m) | walker | 1 | 5b954f5 | no. 3. Also trees and bamboo that change their shape as one comes near (21.8, 34.45 km), not yet sorted out from what that is meant to do. One frame in three not compared |
+| mirror flats: 10.2 km | standing | walker | 1 | 69bb7bc | in software, small: no. 2 still there; nobody there stands in water |
 | all twelve | standing, 5.3 s after a jump | walker | 1 | 3872eb1 | no. 4. Its hits at the left edge of the picture were my look's fault |
 | 5, 14.5, 18.6, 21.7, 27.5, 30.7, 34.4, 38 km | standing, 4 s after a jump, wind on | walker | 1 | 3872eb1 | no. 4 again. The rest of what it marked is shadows and grass moving in the wind |
 | mirror flats: 8.5, 10.2, 10.3, 10.45, 10.5, 10.6 km | standing | walker | 1 | 6c14b36, 3872eb1, 5b954f5 | from wrong heights: no. 1, no. 2. The walkers at 10.5 and 10.6 km stand on dry sand and rightly have none |
 
-**Not looked at yet:** looking round; other weather and hours; crossings from one country into the next; other days; the page without `?hold`, with its own loop.
+**Not looked at yet:** 69bb7bc, but for that one place: above all the shores (salt flats, maple lakes, jungle); looking round; other weather and hours; crossings from one country into the next; other days; the page without `?hold`, with its own loop.

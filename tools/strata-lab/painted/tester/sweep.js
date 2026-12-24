@@ -5,7 +5,7 @@
 // SLOW: what has changed most between the first and the last picture of one stand of the camera (a thing that fades in within a second or two; a walking animal shows here too, so look at the picture).
 // plant: hides the biggest trees, shrubs or animals for one frame at that frame, to see that the look is not blind.
 // Blind: the one frame in `hold` where the camera is set down anew. Things at the picture's edges are left out (the walker's own view ends there).
-const o = { at: [10.3], pace: 1, secs: 5, up: 1.7, turn: 0, weather: "", calm: true, lead: 5, pics: 24, less: [], stills: 3, min: 6, least: 18, plant: 0, herds: true, sheet: 300, ...O };
+const o = { at: [10.3], pace: 1, secs: 5, up: 1.7, turn: 0, weather: "", calm: true, lead: 5, pics: 12, less: [], stills: 3, min: 6, least: 18, plant: 0, herds: true, sheet: 300, ...O };
 const c = document.getElementById("view"), rest = (n = 0) => new Promise((f) => setTimeout(f, n)), W = 640, H = Math.round((W * c.height) / c.width), B = 8, X = W / B, Y = Math.floor(H / B), dt = 1 / 30;
 const canvas = (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; };
 const t = canvas(W, H), g = t.getContext("2d", { willReadFrequently: true }), out = [], shots = [], stills = [], began = performance.now();
@@ -81,7 +81,7 @@ for (const km of o.at) {
   for (const e of events.slice(0, 6)) if (e.score > o.least) out.push(`    frame ${e.k}: score ${e.score}, ${e.n} patches by ${e.by}, ${e.w}x${e.h} at ${e.x},${e.y}; ${info[e.k].join(" ") || "nothing told"}`);
 }
 const label = (e, s, x, y) => { e.font = "15px sans-serif"; e.fillStyle = "rgba(0,0,0,.65)"; e.fillRect(x, y, e.measureText(s).width + 8, 20); e.fillStyle = "#fff"; e.fillText(s, x + 4, y + 15); };
-const sheet = (list, cols, w, name) => { if (!list.length) return; const h = Math.max(...list.map(([, q]) => Math.min(o.sheet, (q.height * w) / q.width))), s = canvas(cols * w, Math.ceil(list.length / cols) * (h + 4)), e = s.getContext("2d"); list.forEach(([l, q], i) => { const k = Math.min(w / q.width, h / q.height), x = (i % cols) * w, y = Math.floor(i / cols) * (h + 4); e.drawImage(q, x, y, q.width * k, q.height * k); label(e, l, x, y); }); window.pictures[name] = s.toDataURL("image/jpeg", 0.85).split(",")[1]; };
+const sheet = (list, cols, w, name) => { if (!list.length) return; const h = Math.max(...list.map(([, q]) => Math.min(o.sheet, (q.height * w) / q.width))), s = canvas(cols * w, Math.ceil(list.length / cols) * (h + 4)), e = s.getContext("2d"); list.forEach(([l, q], i) => { const k = Math.min(w / q.width, h / q.height), x = (i % cols) * w, y = Math.floor(i / cols) * (h + 4); e.drawImage(q, x, y, q.width * k, q.height * k); label(e, l, x, y); }); window.pictures[name] = s.toDataURL("image/jpeg", 0.72).split(",")[1]; };
 for (const [n, l] of [["spikes", shots.filter((s) => !s.slow)], ["slow", shots.filter((s) => s.slow)]]) sheet(l.sort((a, b) => b.score - a.score).slice(0, o.pics).map((s) => [`${(s.day / 1000).toFixed(2)} f${s.k} s${s.score} ${s.why.slice(0, 40)}`, s.pic]), 3, 640, n);
 sheet(stills, o.stills > 3 ? o.stills : 3, 480, "stills");
 return out.join("\n") + `\nin all ${((performance.now() - began) / 1000).toFixed(0)} s; camera held ${hold} frames at a time`;
