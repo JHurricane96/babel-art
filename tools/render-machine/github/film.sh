@@ -3,14 +3,15 @@
 #
 #   film.sh OUT.mp4 --secs=20 SCENE[:VIEW] [film.mjs's own options]        a scene of the concept stage, painted, 1920x1080, 30 a second
 #   film.sh OUT.mp4 --secs=20 -- SCRIPT ARGS...                            anything that films a stretch by itself: {from} and {secs} stand
-#                                                                          for where it begins and how long it is, {out} for the file
+#                                                                          for where it begins and how long it is, {out} for the file:
+#       film.sh OUT.mp4 --secs=12 -- tools/strata-lab/painted/walk.mjs film --at=28.3 --w=1920 --h=1080 --skip={from} --s={secs} --crf=6 --out={out}
 #   Before the scene or the --:  --parts=20   --fps=30   --commit=SHA (film that code; otherwise this branch as it is committed)
 #
 # It commits and pushes job.json on this branch, waits, joins the stretches and tidies up. They lie in a draft release meanwhile,
 # which only who may write to the repository can see.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd) R=repos/jhurricane96/babel-art T0=$SECONDS
-[ $# -ge 2 ] || { sed -n '2,12p' "$0"; exit 1; }
+[ $# -ge 2 ] || { sed -n '2,13p' "$0"; exit 1; }
 OUT=$(realpath -m "$1") SECS='' PARTS=20 FPS=30 COMMIT=''
 shift
 while [ $# -gt 0 ]; do
@@ -35,14 +36,16 @@ BRANCH=$(git branch --show-current)
 [ -n "$COMMIT" ] || git diff --quiet HEAD || echo "(what is not committed is not filmed)" >&2
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-python3 - "$HERE/job.json" "$PARTS" "$SECS" "$FPS" "$COMMIT" "${RUN[@]}" <<'P'
+N=$(python3 - "$HERE/job.json" "$PARTS" "$SECS" "$FPS" "$COMMIT" "${RUN[@]}" <<'P'
 import json, sys
 f, parts, secs, fps, commit, *run = sys.argv[1:]
 frames = round(float(secs) * int(fps))
 json.dump({"at": __import__("time").strftime("%F %T", __import__("time").gmtime()), "parts": min(int(parts), frames), "frames": frames, "fps": int(fps), "limit": 600, "commit": commit, "run": run}, open(f, "w"), indent=1)
+print(min(int(parts), frames))
 P
+)
 git add "$HERE/job.json"
-git commit -q -m "${MSG:-A film, on the machines of GitHub}" -- "$HERE/job.json"
+git commit -q -m "[film] ${MSG:-on the machines of GitHub}" -- "$HERE/job.json" # (film.yml looks for the [film])
 git push -q origin "HEAD:$BRANCH"
 SHA=$(git rev-parse HEAD) RUNID=''
 for _ in $(seq 30); do
@@ -51,7 +54,6 @@ for _ in $(seq 30); do
   sleep 3
 done
 [ -n "$RUNID" ] || { echo "GitHub did not start it: is .github/workflows/film.yml on this branch?" >&2; exit 1; }
-N=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["parts"])' "$HERE/job.json")
 echo "run $RUNID, $N machines"
 # (the run itself goes on until the stretches are fetched: what counts is how those who draw are doing)
 AGAIN='' SAID=0

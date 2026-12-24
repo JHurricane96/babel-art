@@ -12,7 +12,7 @@
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
-//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place); on the card, or small
+//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail; --own: at this screen's own size and distances, as with --lite --w=288 --h=324, and not as large as with 1080 lines; --flat=1,0: there, far ones as pictures and as shapes; --pair=1: only that change; --round: they keep their distance, and we go round them by a degree at a time: does a picture turn at once?)
 //   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
@@ -736,10 +736,13 @@ try {
     console.log(since());
   }
   if (what.includes("film")) {
-    // in pieces of a few frames, each a JPEG, straight into the film
-    const secs = Number(opt("s", 8)), fps = 30, file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
+    // in pieces of a few frames, each a JPEG, straight into the film.
+    // --skip=SECONDS: only a stretch of a longer film, that many seconds into it (for films shared out over many machines, tools/render-machine/github): all is
+    // done up to there but the painting. Then, as before any film, --lead frames (20) are painted and thrown away, for what remembers the frames before (the steadying, the wet paint)
+    const fps = 30, count = Math.round(Number(opt("s", 8)) * fps), skip = Math.round(Number(opt("skip", 0)) * fps), lead = Number(opt("lead", 20)), file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
+    if (skip && args.includes("--day")) throw new Error("--day goes by the whole film: no --skip with it");
     mkdirSync(dirname(resolve(file)), { recursive: true });
-    await page.evaluate(async ([from, pace, still, up, at, weather, show]) => {
+    await page.evaluate(async ([from, pace, still, up, at, weather, show, before, lead]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
       if (at >= 0) { await P.stand(at * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); }
       if (show) { let done; P.show(show).then(() => (done = true)); while (!done) P.step(0), await rest(); }
@@ -749,15 +752,22 @@ try {
       while (!show && P.where().along < from) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
       P.walk(!still, pace);
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
-      for (let i = 0; i < 150; i++) { P.step(1 / 30), P.draw(1 / 30); if (i % 5 === 0) await rest(); }
-    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", "")]);
+      // (a frame with nothing painted: the time, what drifts and what is chosen to be drawn go on as in any other)
+      const dev = P.parts.dev(), style = P.style(), unpainted = () => { dev.run = style.draw = () => {}; P.draw(1 / 30); delete dev.run; delete style.draw; };
+      for (let i = 0; i < before; i++) {
+        P.step(1 / 30);
+        i < before - lead ? unpainted() : P.draw(1 / 30);
+        while (P.busy()) { P.step(0); await rest(); }
+        if (i % 5 === 0) await rest();
+      }
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
-    for (let i = 0; i < secs * fps; i += 10) {
+    for (let i = 0; i < count; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {
         const P = painted, c = document.getElementById("view"), out = [];
-        for (let k = 0; k < n; k++) { if (whole) P.say((whole * (i + k)) / all), P.settle(); P.step(1 / 30); P.draw(1 / 30); out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); }
+        for (let k = 0; k < n; k++) { if (whole) P.say((whole * (i + k)) / all), P.settle(); P.step(1 / 30); P.draw(1 / 30); while (P.busy()) { P.step(0); await new Promise((f) => setTimeout(f, 4)); } out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); }
         return out;
-      }, [Math.min(10, secs * fps - i), i, secs * fps, whole]);
+      }, [Math.min(10, count - i), i, count, whole]);
       for (const j of part) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
     }
     ff.stdin.end();
@@ -766,7 +776,7 @@ try {
     // does anything leap from one frame to the next (woods gone, a house come)? Small grey pictures of all of them, each against the one before
     const W = 96, H = 54, raw = execFileSync("ffmpeg", ["-loglevel", "error", "-i", file, "-vf", `scale=${W}:${H},format=gray`, "-f", "rawvideo", "-"], { maxBuffer: 1 << 28 }), n = raw.length / (W * H), d = [];
     for (let i = 1; i < n; i++) { let s = 0; for (let k = 0; k < W * H; k++) s += Math.abs(raw[i * W * H + k] - raw[(i - 1) * W * H + k]); d.push(s / (W * H)); }
-    const mid = [...d].sort((a, b) => a - b)[d.length >> 1], leaps = d.flatMap((v, i) => (v > 1.5 + 5 * mid && v > 3 * Math.max(d[i - 1] ?? 0, 0.2) ? [`${((i + 1) / fps).toFixed(1)} s (${v.toFixed(1)})`] : []));
+    const mid = [...d].sort((a, b) => a - b)[d.length >> 1] ?? 0, leaps = d.flatMap((v, i) => (v > 1.5 + 5 * mid && v > 3 * Math.max(d[i - 1] ?? 0, 0.2) ? [`${((i + 1) / fps).toFixed(1)} s (${v.toFixed(1)})`] : []));
     tell(!leaps.length || opt("weather") === "storm", `from one frame to the next the picture changes by ${mid.toFixed(2)} of 255 as a rule${leaps.length ? `; it leaps at ${leaps.slice(0, 8).join(", ")}${opt("weather") === "storm" ? " (lightning, if a flash)" : ""}` : ", and nowhere leaps"}`);
   }
   if (what.includes("test")) {

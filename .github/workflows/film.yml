@@ -9,6 +9,8 @@ permissions: {}
 jobs:
   # Makes the draft release, and clears away those that were left behind.
   open:
+    # Only film.sh's own pushes start a film: a merge that brings another job.json does not.
+    if: startsWith(github.event.head_commit.message, '[film] ')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:

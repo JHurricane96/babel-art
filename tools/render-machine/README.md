@@ -77,7 +77,7 @@ nothing. From any session whose branch begins with `claude/` and has `.github/wo
 
 ```sh
 tools/render-machine/github/film.sh OUT.mp4 --secs=20 mist                    # a scene of the concept stage; SCENE:VIEW too, then film.mjs's options
-tools/render-machine/github/film.sh OUT.mp4 --secs=8 -- SCRIPT ARGS --from={from} --secs={secs} {out}      # anything that can film a stretch
+tools/render-machine/github/film.sh OUT.mp4 --secs=12 -- tools/strata-lab/painted/walk.mjs film --at=28.3 --w=1920 --h=1080 --skip={from} --s={secs} --crf=6 --out={out}
 ```
 
 Run it in the background: it commits and pushes `github/job.json`, waits, fetches the stretches, makes one video of them and leaves OUT.mp4 here, ready to be looked at or
@@ -87,6 +87,7 @@ kept in the store as before. What is filmed is the branch as committed (or `--co
   and cancels the run, whose last step then deletes the draft (without that, after ten minutes). So **"cancelled" is how a good run ends.** Only who may write to the repository can
   see drafts, says GitHub; the logs are open to anyone.
 - **A session may not make releases itself.** The owner allowed GitHub's machines to (2026-12-24), for this alone.
+- **Only `film.sh` starts a film:** its commit begins with `[film]`, and the workflow looks for that, so a merge that brings another `job.json` does nothing (a skipped run is listed).
 - **Two at once** share the 20 machines: the second waits for some to be free.
 - **What to expect (mist, 600 frames at 1920x1080 drawn twice as large):** the machines are not alike; the first is done after 3 min 30, the last after some 6. The L4 took 1 minute, when there was one.
   A clip of 2 s of night-lake:fireflies on all 20: 2 min 46 in all, of which the drawing is the small part. The concept session's seven films, 140 stretches in one run: 50 minutes.
