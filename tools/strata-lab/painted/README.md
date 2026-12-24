@@ -42,6 +42,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `limits.mjs` | will every graphics chip take the page's drawing programs? A pixel may read 16 textures (Direct3D, so every browser on Windows); our own machines allow 32 and never complain. Run it after anything that adds a texture; half a minute |
 | `torn.ts` | does a tree tear as one version becomes the next (wood drawn out from limb to limb, a sheet across the crown)? Arithmetic, 20 s; run it when the artist sends new trees |
 | `tints.ts` | does a petal turn into a green leaf as one version of a plant becomes the next, shrink to a sliver on its way, or fly across to another leaf? Arithmetic, 15 s; run it when the artist sends new plants |
+| `sums/hangs.ts`, `sums/chosen.ts` | does water hang over the walls of the rice terraces? And which views and suns does a day choose: to be held against what it says before a change of the land (`diff`). Arithmetic, 10 and 25 s a day |
 | `shades.ts` | how much of a tree's shadow is another when another of its versions throws it, which is what happens where the sharp shadows end? Arithmetic, 20 s (`--all`: every kind, and the other handovers); run it when the artist sends new trees, or when the versions are touched: a kind far above a third is one to look at |
 | `ford.ts` | does any animal of a herd get into the water, startled every way beside a river? Arithmetic, 4 s; run it after any change to `herd.ts` |
 | `visit.mjs` | the page as a visitor has it, phone and wide: every button, dragging, errors |
