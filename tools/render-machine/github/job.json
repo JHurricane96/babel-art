@@ -1,5 +1,5 @@
 {
- "at": "2026-12-24 15:30:45",
+ "at": "2026-12-24 15:50:48",
  "parts": 20,
  "frames": 600,
  "fps": 30,
@@ -8,14 +8,13 @@
  "run": [
   "../tools/strata-lab/painted/tester/gate.mjs",
   "run",
-  "--draw=0",
+  "--draw=1224",
   "--part={from}",
   "--parts=20",
   "--each=1",
   "--days=20261224",
   "--root=.",
   "--limit=1080",
-  "--list=trial/beasts.json",
   "--out={out}"
  ]
 }
