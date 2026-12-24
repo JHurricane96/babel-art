@@ -85,8 +85,9 @@ export class Sizer {
   far(whole: number, empty: number, million: number): number {
     const each = Math.max(0, whole - empty) / Math.max(0.5, million),
       holds = (share: number) => (REACHES.find(([, most]) => empty + each * most < this.every * share) ?? REACHES[REACHES.length - 1])[0],
-      // (what is kept stays until it is clearly too much, or clearly too little)
-      to = this.reach === undefined ? holds(0.75) : Math.min(holds(0.9), Math.max(this.reach, holds(0.6)));
+      // (what is kept stays until it is clearly too much, or clearly too little. Clearly too little was once so little, under 0.6, that the owner's laptop, at 0.63 when left alone, never came back to 2.4 once
+      // it had been slow on a first visit)
+      to = this.reach === undefined ? holds(0.75) : Math.min(holds(0.9), Math.max(this.reach, holds(0.7)));
     if (this.reach === undefined || this.reach === to) (this.reach = to), (this.other = undefined);
     else if (this.other?.[0] === to) (this.reach = to), (this.other = undefined);
     else this.other = [to, 1];

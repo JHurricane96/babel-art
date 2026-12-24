@@ -111,7 +111,7 @@ that never stopped falling. Far off a trunk is drawn no thinner than a brush wou
 
 | what gives way | where | what changes | says |
 |---|---|---|---|
-| sharp shadows to the nearer far picture | 106 to 137 m ahead, 48 to 79 m aside | of the ground, were it to change all at once: giant forest 10 to 11%, maple lakes 1.3%, rice terraces 0.1% (11.6, 1.5 and 0.1% while they gave way over 15 m). (Here stood 3.6, 0.7 and 0.1%: that is at detail 1, where the trees at the edge are of their middle version already) | `kinds` |
+| sharp shadows to the nearer far picture | 106 to 137 m ahead, 48 to 79 m aside | of the ground, were it to change all at once: giant forest 10 to 11%, maple lakes 1.3%, rice terraces 0.1% (11.6, 1.5 and 0.1% while they gave way over 15 m). (Here stood 3.6, 0.7 and 0.1%: that is at detail 1, where the trees at the edge are of their middle version already) Since the evening of 2026-12-24 one version throws both and they no longer lie on each other: with the camera still and only this strip moved, more than 45 of 765 is another in 0.07% of a picture of the rice (0.41 before) and 0.08% of one of the maples (0.27) | `kinds` |
 | the same, for who goes on over it | 12 to 150 m ahead, at 30x from 30 m up | of the ground as large as it is in the walker's picture, by over 11 of 255 within a third of a second: giant forest 0.1%, all of it beyond 90 m (1.6% of what lies beyond 120 m; 0.8% since they give way over 31 m and not 15) | `floor` |
 | the nearer far picture to the further | 336 to 361 m ahead | 0.0% at all three (up to 2.1% that morning) | `kinds` |
 | the further one to none | from 0.7 of its half width | pales; it ended at a line | |

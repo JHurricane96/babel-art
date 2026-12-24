@@ -85,6 +85,17 @@ if (!old) {
   }
 }
 if (!old) {
+  // and if something else kept the card busy when the page was first opened, or it was hot: does it find its way back, once the card is itself again? (Till 2026-12-24 it kept 1 or 1.6 for good on the
+  // owner's laptop, which picks 2.4 when left alone; the card took twice as long for the same picture within the hour, our own jobs beside it)
+  for (const [slow, visits] of [[1.35, 1], [2, 1], [2, 3]]) {
+    let held; const got = [];
+    for (let k = 0; k < visits + 6; k++) { const z = new Sizer(EVERY, held, 0.85, () => 1e12), by = (k < visits ? slow : 1) * (1 + 0.12 * (dice() - 0.5)), m = [6.7, 9.3, 3.1, 6.1][k % 4]; got.push(z.far((7.5 + 0.76 * m) * by, 7.5 * by, m)); held = z.held; }
+    const ok = got.at(-1) === 2.4 && got.filter((v, i) => i && v !== got[i - 1]).length <= 2;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "BAD "} the owner's laptop, ${slow} times as slow in its first ${visits} visit${visits > 1 ? "s" : ""}, then as ever: ${got.join(" ")}`);
+  }
+}
+if (!old) {
   // how far off the finer trees begin (`far`): cards that take so long for nothing and for a million triangles, opened eight times, each time at another place (a frame there has so many million) and a little
   // quicker or slower than the last: is it the same each time, and does the giant forest hold with it?
   const { REACHES } = await import(CODE), AT = [6.7, 9.3, 3.1, 6.1, 9.3, 4.2, 6.7, 9.3];

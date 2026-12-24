@@ -120,12 +120,13 @@ float figures(vec3 w) { vec2 u = abs((woodM[4] * vec4(w, 1.0)).xy - 0.5); float 
 float wood0(vec3 w, float use) { vec3 v = (woodM[2 + int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = 2.0 * max(abs(v.x - 0.5), abs(v.y - 0.5)); return e < 0.98 ? mix(wood1(v, vec2(use, 1.0)), 1.0, smoothstep(0.7, 0.98, e)) : 1.0; }
 float wood2(vec3 w, float use) { vec3 u = (woodM[int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = max(abs(u.x - 0.5), abs(u.y - 0.5)) * 2.0, m = smoothstep(0.86, 0.97, e), s = 1.0;
   if (m < 1.0) s = wood1(u, vec2(use, 0.0)); if (m > 0.0) { float t = wood0(w, woodOn.y); if (woodIn.y < 1.0) t = mix(wood0(w, 1.0 - woodOn.y), t, woodIn.y); s = mix(s, t, m); } return s; }
-float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
+float sunAt(vec3 w, float near) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
   // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
   if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
     float far = smoothstep(nearAt.w * ${GIVES.toFixed(2)}, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
     if (far > 0.0) { float s = wood2(w, woodOn.x); if (woodIn.x < 1.0) s = mix(wood2(w, 1.0 - woodOn.x), s, woodIn.x); s = min(s, figures(w));
-      k *= mix(1.0, woodOn.w + (1.0 - woodOn.w) * s, far); } }
+      near = mix(near, woodOn.w + (1.0 - woodOn.w) * s, far); } }
+  k *= near; // (one goes over into the other. Both lay on the ground in full where they meet, and it went dark there and light again as one came nearer: the owner's films, 2026-12-24)
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
@@ -140,11 +141,12 @@ export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.
         if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 50)}`);
         return s.replace(a, b);
       },
-      sun = "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]",
+      sun = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*);/,
       head = `${sh.fragmentShader.includes("float gustAt") ? "" : GUST}\n${has ? SUNAT.replace(" uniform vec4 g0, g1;", "") : SUNAT}`;
     // (what has leaves or a roof takes on that same `lift` under the sharp ones, too, over some 55 m before they end: a crown's own shade changed all at once as their edge reached it. Not the ground and the
     // animals: their shadows are to begin at their feet for as long as they can)
-    const lights = swap(THREE.ShaderChunk.lights_fragment_begin, sun, `directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition );\n\t\t${sun}`),
+    if (!sun.test(THREE.ShaderChunk.lights_fragment_begin)) throw new Error("three asks for the sun's shadow another way now");
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace(sun, "directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition, $1 );"),
       bias = "directionalLightShadow.shadowBias,",
       chunk = lift[0] > 0.5 ? swap(lights, bias, `${bias.slice(0, -1)} - woodLift.x * ${(WOOD_DEEP / SUN_DEEP).toFixed(4)} * smoothstep(0.7 * nearAt.w, 1.4 * nearAt.w, length(vViewPosition)),`) : lights;
     let f = swap(sh.fragmentShader, "#include <lights_fragment_begin>", chunk);
