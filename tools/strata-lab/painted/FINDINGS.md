@@ -4,7 +4,28 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
-**The owner, 2026-12-24, on the live page (cb81fc8, their laptop, the world of 20261224): "for maple lake at least the pop in of assets/shadows is much worse now."** Not caught here: every look below steps the page under `?hold`; its own loop was never watched. Being looked into first (`live.mjs`, `governor.js`). So far: the page's own steps in how far off trees change their versions (`governor.js`, 10.5 km, standing still, 26 steps from 1.00 to 1.36, software) make every tree stir a little over ten seconds (18% of the picture's patches in the end, none without them), but no step of it pops to the eye: probably not what the owner saw. Whatever is called clean below is clean only as far as `?hold` shows it, and what was marked at the maple lakes and put down to wind and shade has to be looked at again.
+**The owner, 2026-12-24, on the live page (cb81fc8, their laptop, the world of 20261224): "for maple lake at least the pop in of assets/shadows is much worse now",** and two films: a broad tree shadow that goes within a second (maple lakes, some 10.76 km, 30x, high up, the tree some 340 m off) and a bamboo's shadow that changes its shape (rice terraces, 34.25 to 34.30 km, 6x). Neither was caught here: every look stepped the page with all of it made beforehand, and compared one frame with the next, where the camera's motion drowns such things. Since then there is a general test, [`truth.js`](tester/README.md): each picture held against the same as it ought to be. It found 12 of 12 faults hidden by somebody else ([the trial](tester/trial/README.md)). **It has not yet reproduced either film.**
+
+Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for the desk): what comes late does not come late in software.
+
+### 0a. Trees, trunks and bushes come in after a jump, in full view
+- **Seen:** 10.72 km, 56 m up, standing there just arrived: a tall conifer 146 m off is not there, and half a second later is; a fallen trunk and four bushes 70 to 80 m off come in through a pattern of dots, 1.9 s after arriving.
+- **How often:** in both runs made there (cb81fc8), at detail 2.4. Other places not yet counted.
+- **Again:** `truth '{"at":10.72,"pace":30,"up":56,"pitch":-0.4,"secs":6,"stand":2,"real":true}' --w=2367 --h=1208`
+- **Likely:** their shapes are made only after the picture is shown.
+- **Picture:** `comes-late-after-a-jump-10.72km-cb81fc8.jpg` (page before, page then, as it ought to be before, and then)
+
+### 0b. Maples 100 to 180 m off turn coarse for a moment as one comes nearer
+- **Seen:** at 30x from high up a crown of fine leaves gets large jagged ones and darker patches, though one comes nearer; then it is fine again. Several trees in 6 s.
+- **Where:** 10.76, 10.79 km, cb81fc8, the command above. At 1x not looked at.
+- **Likely:** the middle of one version becoming the next, and sharp shadows arriving on the crown. Not tried apart.
+- **Picture:** `maple-crown-coarse-10.79km-cb81fc8.jpg`
+
+### 0c. A floating rock's shadow is a row of dark blocks on the far hillside
+- **Seen:** a streak of hard-edged dark blocks lies across the terraces some 200 m off, and changes its outline as one walks.
+- **Where:** 34.30 to 34.33 km, 17:40, 6x, 6 m up, cb81fc8. In both runs.
+- **Again:** `truth '{"at":34.27,"pace":6,"up":6,"secs":11,"stand":2,"real":true}' --w=2367 --h=1208`
+- **Picture:** `floating-rock-shadow-34.31km-cb81fc8.jpg` (in the pictures "as it ought to be" the shadow is missing, which is a gap in the test, not the truth)
 
 ### 1. Water still a few metres over its shore at two places, days ahead
 - **By arithmetic only** (`shores.ts`, cb81fc8, within 200 m of the way, terraces left out): 20261227 maple lakes near 31.8 km, up to 3.5 m (27 points; x 25626, z 68796); 20261224 an oasis in the dunes near 22.3 km, 2.0 m (27 points; x 5994, z 41616; the lead has it in BUGS.md); on the blue ice near 40 km of 20261223, 5 points. No picture of any yet.
