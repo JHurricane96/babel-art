@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetch a film that GitHub's machines made, join its pieces and encode it once: fetch.sh RUN FILM OUT.mp4 (FILM: its place in job.json, from 0; or "where": can this run's storage be reached?)
-# A piece that a machine never delivered can be drawn here (piece.sh); it is taken from ~/pieces/FILM-PART.mp4.
+# A piece that a machine never delivered can be drawn here (piece.sh); it is taken from ~/pieces/FILM-PART.mp4 (empty that folder when job.json gets other films).
 # The key that opens the pieces is not in the repository: ~/.strata-films-concept.key, or $FILMS_KEY.
 set -euo pipefail
 RUN=$1 FILM=$2 OUT=${3:-} KEY=${FILMS_KEY:-$HOME/.strata-films-concept.key} R=repos/jhurricane96/babel-art
