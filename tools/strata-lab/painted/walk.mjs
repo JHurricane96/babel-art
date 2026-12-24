@@ -11,6 +11,7 @@
 //   light   does the day's light change without a jump? (--from= --to=, metres along the day; --n= frames)
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
+//   ask     puts any question to the page: --js=FILE (as warm.mjs takes it); on the owner's laptop, by the render desk, in seconds
 //   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
@@ -42,6 +43,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../vista/harness/lib.mjs";
+import { ASK, HELP } from "./help.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
   opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
@@ -50,6 +52,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   t0 = Date.now(),
   since = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
 let from = HERE;
+const QUESTION = opt("js", "") && readFileSync(opt("js"), "utf8");
 if (opt("as", "")) {
   const root = join(HERE, "../../.."), old = join(dir, "old");
   mkdirSync(old);
@@ -686,6 +689,13 @@ try {
     }, [Number(opt("every", 400)), Number(opt("n", 4))]);
     for (const o of r.out) tell(o.wall <= r.room && o.shows < 0.01 && !o.over, `${o.km.toFixed(2)} km: ${o.drawn} patches of land drawn, a wall asks for ${o.wall} (room for ${r.room}); against land five times as exact (${o.exact}) ${(100 * o.shows).toFixed(1)}% of the picture differs by more than 8 of 255, the worst patch by ${o.worst.toFixed(0)}; by arithmetic ${o.over} of ${o.asked} are further out than they may be, the worst ${o.most.toFixed(2)} times as far`);
     console.log(since());
+  }
+  if (what.includes("ask")) {
+    // any question: --js=FILE, code as warm.mjs takes it; pictures it keeps go to --out=PREFIX-name.png
+    await page.evaluate(HELP);
+    const o = await page.evaluate(ASK, QUESTION);
+    for (const [n, b] of Object.entries(o.pictures)) writeFileSync(`${opt("out", "ask")}-${n}.png`, Buffer.from(b, "base64"));
+    console.log(typeof o.said === "string" ? o.said : JSON.stringify(o.said), since());
   }
   if (what.includes("dome")) {
     // does the ground's shading grow finer in a ring round us as we walk (the owner, 2026-12-24: "like shading grows in detail in a dome around where I'm standing")? The same picture, drawn as

@@ -21,7 +21,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `lands.ts` | what grows and stands in particular countries (cacti, hoodoos, bamboo, mangroves, seracs...), and which woods have turned |
 | `floors.ts` | the ground of each biome besides its grass: two kinds of patches |
 | `climes.ts` | the light of each climate, mixed into the hour's |
-| `rough.ts` | a first land after a jump: exact round the place, thin further off, for a sixth of the work. `rough.mjs` holds it against the true one |
+| `warm.mjs` | the page kept open for questions (`open`, `do FILE.js`): an answer in seconds. `walk.mjs ask --js=FILE` puts the same question once, and on the owner's laptop by the render desk |
 | `bench.mjs` | what a point of land costs, and a fingerprint of it, to tell whether a faster way still makes the same land (`--root=` another tree) |
 | `mirror.ts` | people and animals upside down in the film of water they stand in (salt flats, paddies) |
 | `motes.ts` | what is in the air near us: snow, dust, seeds, fireflies, rain |
@@ -95,6 +95,9 @@ animals (`herds.ts`), its houses, with who works there and what they keep (`site
 
 **The day's way** is 40 km of the world's journey (some 250 km), planned so that it passes through all twelve countries in an order that makes sense: `choose` in `regions.ts`, told in [`strata-countries.md`](../../../docs/strata-countries.md)
 (`&from=0` for the journey's beginning). To change what may lie where: `BESIDE`, `WARMTH`, `LIES` there; then `parts.ts` and `ways.ts` on three days.
+
+**How far off a tree is simplified goes by its height** (`tallness` in `plants.ts`): a giant of 60 m became a few cones on a pole 70 m from us, its leaves shrinking away in the air beside it, which was seen as leaves
+that never stopped falling. Far off a trunk is drawn no thinner than a brush would: crowns floated over the lakes.
 
 **What stands low in tall grass** was grown over as one came near, which looked like bushes vanishing: the grass is now kept lower round it (`lee` in `plants.ts`). `walk.mjs nearing` walks up to single bushes; `dull --at=0.3 --km=3 --out=X` walks a stretch and says how much of it has something in view, with a picture of each great thing as a walker sees it; `stays` watches that nothing in
 the picture leaves the lists of what is drawn, at 1x, 6x and 30x; `grass --at=4.3` tells whether one sees the grass itself come up.

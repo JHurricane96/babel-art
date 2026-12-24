@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../vista/harness/lib.mjs";
+import { ASK, HELP } from "./help.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   [what, file] = process.argv.slice(2).filter((a) => !a.startsWith("--")),
   opt = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
@@ -29,22 +30,12 @@ if (what === "open") {
   page.on("console", (m) => m.type() === "error" && wrong.push(m.text().slice(0, 800)));
   await page.goto(`file://${join(dir, "p.html")}?hold&w=${opt("w", 960)}&h=${opt("h", 540)}&seed=${seed}${process.argv.includes("--lite") ? "&lite" : ""}${opt("with", "")}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
-  await page.evaluate(() => {
-    const P = painted, rest = () => new Promise((f) => setTimeout(f, 4)), c = document.getElementById("view");
-    window.pictures = {};
-    window.go = async (km) => { await P.stand(km * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); P.settle(); return P.where(); };
-    window.walk = async (s, pace = 1) => { P.walk(true, pace); for (let i = 0; i < s * 30; i++) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) P.step(0), await rest(); } P.walk(false, pace); return P.where(); };
-    window.shot = async (name, o) => {
-      P.settle(); for (let k = 0; k < 4; k++) P.draw(0);
-      const { x = 0, y = 0, w = c.width, h = c.height, k = 1 } = o ?? {}, t = document.createElement("canvas"); t.width = w * k; t.height = h * k;
-      const g = t.getContext("2d"); g.drawImage(c, x, y, w, h, 0, 0, w * k, h * k); window.pictures[name] = t.toDataURL("image/png").split(",")[1];
-    };
-  });
+  await page.evaluate(HELP);
   const server = http.createServer(async (q, r) => {
     let code = ""; for await (const d of q) code += d;
     if (q.url === "/close") { r.end("{}"); await browser.close(); rmSync(dir, { recursive: true, force: true }); process.exit(0); }
     const t = Date.now(); let o;
-    try { o = await page.evaluate(async (code) => { window.pictures = {}; const f = Object.getPrototypeOf(async function () {}).constructor; return { said: await new f("P", code)(painted), pictures: window.pictures }; }, code); } catch (e) { o = { error: String(e.message).slice(0, 1500) }; }
+    try { o = await page.evaluate(ASK, code); } catch (e) { o = { error: String(e.message).slice(0, 1500) }; }
     r.end(JSON.stringify({ ...o, wrong: wrong.splice(0), ms: Date.now() - t }));
   });
   server.listen(0, "127.0.0.1", () => (writeFileSync(at, String(server.address().port)), console.log("open")));
