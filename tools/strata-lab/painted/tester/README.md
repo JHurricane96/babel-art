@@ -5,6 +5,9 @@
 **`truth.js` does not see what is wrong in the land itself.** It holds the page against a better drawing of the same land; a lake cut off along a ruler is in both and makes no mark (73ce74b, 2026-12-24, found by eye in a picture taken for something else). For the
 land there are `shores.ts` and `straight.ts`; run both, on both versions, whenever `regions.ts`, `land.ts`, `grids.ts` or the engine changed.
 
+**What the blind trials say of it** (`trial/calls*.md`): within some 200 m a built thing or a single shadow that goes gets a mark; a hamlet 378 m off (200 points at 960x540) got none. And twice the mark was there and the tester put it aside as "leaves drawn coarser": the owner's maples, and a fir's shadow 217 m off. So: every mark over 150 m off
+is opened, and a thing that stays and changes its look is a fault too (`trees`, `follow`, with `brushes`, at the owner's size on a real card: 12 s a stretch there, 15 minutes here).
+
 **What else is alike in both pictures, and so makes no mark** (each needs a look by eye, or a check of its own):
 
 - the land: shape, water, countries and their borders, roads. By arithmetic: `shores.ts`, `straight.ts`; `landsame.ts` says whether two versions have the same land, to the last bit
