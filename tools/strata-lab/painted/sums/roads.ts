@@ -46,8 +46,8 @@ const now: Built[] = [],
 for (const day of days) {
   const { journey: j, end, spots, road: R, plots: P } = openDay(dir, day);
   if (!R || !P) throw new Error(`${day} has no road in its file`);
-  const w = walls(R.way, 5),
-    u = R.spurs.flatMap((l) => (l ? [...walls(l.on, 5), ...walls(l.back, 5)] : []));
+  const w = walls(R.way, undefined, 5),
+    u = R.spurs.flatMap((l) => (l ? [...walls(l.on, undefined, 5), ...walls(l.back, undefined, 5)] : []));
   over.push(`${day}: ${w.length} on the road, ${steepest(R.way).toFixed(0)} m the highest${w.length ? `, by ${[...new Set(w.map((q) => { let b = 0; R.way.forEach((v, i) => Math.hypot(v[0] - q[0], v[1] - q[1]) < Math.hypot(R.way[b][0] - q[0], R.way[b][1] - q[1]) && (b = i)); return `${(dayOf(R, R.at[b]) / 1000).toFixed(1)} km`; }))].join(", ")}` : ""}; ${u.length} on the lanes`);
   P.forEach((q, i) => now.push({ kind: q.kind, gap: i ? q.s - P[i - 1].s : undefined }));
   // (as it was: one after another from where one came to, whatever stood in the way)

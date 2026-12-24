@@ -276,7 +276,7 @@ export function planJourney(L: LandData): Journey {
  * walk that comes out is gone over metre by metre, and where it is steeper than anybody walks, the steps of the lattice round about that are as steep are as good as barred, and the way is sought again,
  * until none is left, or there is no way round. `tail`: the last points of the walk it will be joined to (`append`), for that smooths it once more.
  */
-export function refine(j: Journey, x0: number, z0: number, to: number, /** What a step within sight of water costs, against one elsewhere (1: the same): under 1 the way seeks shores. */ shore = 1, /** Lakes may be waded, where nothing else is left. */ wade = false, firm?: { tail: [number, number][]; /** Where a wall is left, look once more on a lattice of 16 m: a pass between two peaks is narrower than 32. (Takes a second: not while somebody waits.) */ closely?: boolean; step?: number; /** How often it is sought again at most. */ tries?: number }): [number, number][] | null {
+export function refine(j: Journey, x0: number, z0: number, to: number, /** What a step within sight of water costs, against one elsewhere (1: the same): under 1 the way seeks shores. */ shore = 1, /** Lakes may be waded, where nothing else is left. */ wade = false, firm?: { tail: [number, number][]; /** Where a wall is left, look once more on a lattice of 16 m: a pass between two peaks is narrower than 32. (Takes a second: not while somebody waits.) */ closely?: boolean; step?: number; /** How often it is sought again at most. */ tries?: number; /** What is built and in the way (x, z, how far round): as good as a wall. */ avoid?: [number, number, number][] }): [number, number][] | null {
   const [x1, z1] = pointAt(j.coarse, j.coarseAt, to),
     step = firm?.step ?? 32,
     // (what is counted in steps of 32 m)
@@ -321,7 +321,7 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
     },
     at = (k: number): [number, number] => [bx0 + (k % w) * step, bz0 + Math.floor(k / w) * step],
     // (not to a place on a wall, nor from one to the lattice over a wall)
-    s0 = firm ? node(x0, z0, (k) => !walls([[x0, z0], at(k)]).length, 2 * U) : node(x0, z0),
+    s0 = firm ? node(x0, z0, (k) => !walls([[x0, z0], at(k)], firm.avoid).length, 2 * U) : node(x0, z0),
     /** Steps that go over a wall, and those that have been looked at: each by the lower of its ends, and which way it goes from there. */
     barred = new Map<number, number>(),
     seen = new Set<number>(),
@@ -343,8 +343,8 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
     /** The best there is; or a better one, looked for more closely. */
     closer = () => {
       if (!least || !firm?.closely || step < 32) return best!;
-      const w = refine(j, x0, z0, to, shore, wade, { tail: firm.tail, step: 16 });
-      return w && walls(firm.tail.length ? joined(firm.tail, w) : w).length < least ? w : best!;
+      const w = refine(j, x0, z0, to, shore, wade, { tail: firm.tail, step: 16, avoid: firm.avoid });
+      return w && walls(firm.tail.length ? joined(firm.tail, w) : w, firm.avoid).length < least ? w : best!;
     };
   for (let go = 0; ; go++) {
     // (nothing new to be learnt)
@@ -375,7 +375,7 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
     const pts: [number, number][] = [[x0, z0], ...path.map(at)],
       walk = resample(chaikin(pts, 3), 16);
     if (!firm) return walk;
-    const bad = walls(firm.tail.length ? joined(firm.tail, walk) : walk);
+    const bad = walls(firm.tail.length ? joined(firm.tail, walk) : walk, firm.avoid);
     // (once it is known that one has to go over, the last is the best: each walk before it had not seen all of what it goes over)
     if (must || bad.length < least) (least = bad.length), (best = walk);
     if (!bad.length || go > most) {
@@ -394,7 +394,7 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
               n = name(k, q);
             if (seen.has(n)) continue;
             seen.add(n);
-            const up = steepest([at(k), at(q)]);
+            const up = steepest([at(k), at(q)], firm.avoid);
             if (up > RISE) barred.set(n, up), fresh++;
           }
       // (and the step it was on, or cut the corner of, whatever that looks like by itself)
@@ -416,8 +416,8 @@ const RISE = 4.4,
   WITHIN = 12,
   /** What a step over a wall costs: as good as barred. */
   OVER = 1e5;
-/** Goes over a walk every other metre, and tells how much the land goes up and down there within the last twelve. */
-function over(pts: [number, number][], tell: (x: number, z: number, up: number) => void) {
+/** Goes over a walk every other metre, and tells how much the land goes up and down there within the last twelve; what is built counts as 40 m. */
+function over(pts: [number, number][], tell: (x: number, z: number, up: number) => void, avoid: [number, number, number][] = []) {
   const H: number[] = [];
   let left = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -432,21 +432,21 @@ function over(pts: [number, number][], tell: (x: number, z: number, up: number) 
       let low = 1e9,
         high = -1e9;
       for (let k = Math.max(0, H.length - 1 - WITHIN / 2); k < H.length; k++) (low = Math.min(low, H[k])), (high = Math.max(high, H[k]));
-      tell(x, z, high - low);
+      tell(x, z, avoid.some(([a, b, r]) => Math.abs(a - x) < r && Math.hypot(a - x, b - z) < r) ? 40 : high - low);
     }
     left -= l;
   }
 }
 /** Where a walk goes over a wall: a point for each, some ten metres apart. */
-export function walls(pts: [number, number][], rise = RISE): [number, number][] {
+export function walls(pts: [number, number][], avoid?: [number, number, number][], rise = RISE): [number, number][] {
   const out: [number, number][] = [];
-  over(pts, (x, z, up) => up > rise && (!out.length || Math.hypot(x - out[out.length - 1][0], z - out[out.length - 1][1]) > 10) && out.push([x, z]));
+  over(pts, (x, z, up) => up > rise && (!out.length || Math.hypot(x - out[out.length - 1][0], z - out[out.length - 1][1]) > 10) && out.push([x, z]), avoid);
   return out;
 }
 /** The highest wall on it (m). */
-export function steepest(pts: [number, number][]) {
+export function steepest(pts: [number, number][], avoid?: [number, number, number][]) {
   let most = 0;
-  over(pts, (x, z, up) => (most = Math.max(most, up)));
+  over(pts, (x, z, up) => (most = Math.max(most, up)), avoid);
   return most;
 }
 /** Whether a place lies on a wall, or right beside one. */
