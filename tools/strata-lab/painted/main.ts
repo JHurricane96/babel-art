@@ -424,6 +424,8 @@ function draw(dt: number) {
   const most = patient && frames > 3 ? 1.5 : Infinity;
   if (!wood.see(at, half(), hill, most) || frames < 4 || wood.swift || low.late(at)) low.see(at, half(), hill, most);
   grass.see(renderer, at, half(), rough(), grids.grassy);
+  // (from the first picture of a place on, it takes its time over growing or being cut)
+  grass.slow = true;
   gusts.draw(renderer, cam.position, lite ? 128 : 240);
   const f = flash(time);
   light.flash.intensity = f * 2.2;
@@ -1001,6 +1003,11 @@ async function foresee() {
     }
   }
 }
+/** The grass is as tall as it is to be, in the next picture. */
+function cut() {
+  grass.settle();
+  grass.slow = false;
+}
 /** Be somewhere else, at once: nothing goes on from where we were. */
 function stand(p: { x: number; z: number }, yaw: number, pitch: number) {
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw, pitch });
@@ -1209,6 +1216,8 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   }
   works.step(walker(), origin);
   say("");
+  // (and the grass round it short: it was seen to go down for four seconds, by every village one came to)
+  cut();
   draw(1 / 60);
   stage("shown");
   jumpedAt = performance.now();
@@ -1307,6 +1316,7 @@ async function hop(at: number, mine: number): Promise<boolean> {
   renderer.shadowMap.needsUpdate = true;
   dev?.set(moment.look, floor);
   grass.again();
+  cut();
   style?.resize(size.w, size.h, true);
   goings.push({ place: here, hop: Math.round(performance.now() - t) });
   jumpedAt = performance.now();
