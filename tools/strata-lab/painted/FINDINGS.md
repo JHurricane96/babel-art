@@ -4,6 +4,8 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ## Open
 
+**The owner, 2026-12-24, on the live page (cb81fc8, their laptop, the world of 20261224): "for maple lake at least the pop in of assets/shadows is much worse now."** Not caught here: every look below steps the page under `?hold`; its own loop was never watched. Being looked into first (`live.mjs`, `governor.js`). Whatever is called clean below is clean only as far as `?hold` shows it, and what was marked at the maple lakes and put down to wind and shade has to be looked at again.
+
 ### 1. Water still a few metres over its shore at two places, days ahead
 - **By arithmetic only** (`shores.ts`, cb81fc8, within 200 m of the way, terraces left out): 20261227 maple lakes near 31.8 km, up to 3.5 m (27 points; x 25626, z 68796); 20261224 an oasis in the dunes near 22.3 km, 2.0 m (27 points; x 5994, z 41616; the lead has it in BUGS.md); on the blue ice near 40 km of 20261223, 5 points. No picture of any yet.
 - **Again:** `npx tsx tools/strata-lab/painted/tester/shores.ts 20261224,20261227`
