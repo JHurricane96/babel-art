@@ -141,7 +141,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   works: Works = new Works(
     (way, seed, kind, nth) => ask({ type: "site", way, seed, kind, nth }).then((d) => d.site),
     (m) => ($("loading").hidden ? chore(() => ready(m)) : ready(m)),
-    (at) => { wood.clearing(at); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4])); light.stale = true; },
+    (at) => { wood.clearing(at); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4])); light.stale = true; grass.fresh(); },
   ),
   motes = new Motes(),
   horizon = new Horizon(),
@@ -157,6 +157,8 @@ wood.sun = low.sun = light.dir;
 sharpen(light.near);
 works.casters = light.casters;
 grass.about = low.standing;
+// (off: with it, `onward` found the grass at the maple lakes and the golden plains flickering between two heights for some seconds, where before it changed once)
+grass.slow = false;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
@@ -670,7 +672,7 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     lies[gi] = "whole";
     if (!gi) laying0 = undefined;
     light.hillsIn(gi, false);
-    if (stand) wood.plant(stand[0]), low.plant(stand[1]), (light.stale = true);
+    if (stand) wood.plant(stand[0]), low.plant(stand[1]), (light.stale = true), grass.fresh();
     grass.again();
     floorTo = lowest(eye.x + origin.x, eye.z + origin.z, eye.yaw);
     note(gi ? "middle" : "fine", performance.now() - t);
