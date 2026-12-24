@@ -79,9 +79,12 @@ any day's world.
 8. **Check the film:** `jumps.py` (nothing may stand out but lightning) and `pops.py` (no patch may change all at once: it names when and where), then crops of every moving thing over six frames.
 9. **Send one film at a time** with a one-line caption, by the file tool, not as an artifact.
 
-## The drawing machine
+## Where films are drawn
 
-A computer with a graphics card in the owner's Google Cloud: 10 s at 1080p in half a minute, against an hour or more here.
+**On GitHub's machines** (the owner's choice, 2026-12-24): free, no graphics card, every film in 20 pieces. A film takes 6 to 10 minutes from push to checked, seven took 50. [How](films/README.md).
+See each film whole before it goes anywhere: `jumps.py`, `pops.py`, and look at every moment they name.
+
+**The drawing machine,** when a card is free: a computer with a graphics card in the owner's Google Cloud: 10 s at 1080p in half a minute, against an hour or more here.
 [How it works](../../render-machine/README.md); `tools/render-machine/card.sh` does everything. It needs `~/.strata` (one line; the lead gives you what
 goes in it). The key is added by the network: you never see it and never ask for it.
 

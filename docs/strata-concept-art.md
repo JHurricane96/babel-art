@@ -369,9 +369,10 @@ walk keeps away from lakes and the sea. The night lake's count was wrong until n
 
 **The owner** (2026-12-23): "walker looks fine"; "loose hills is a great setting. The clouds seem to discontinuosly pop though"; "in the sea one there's probably too many birds. When birds dive it looks like they're dying. The
 whale seems a bit flat, I think making it more 'painting'like would help"; "white wall is a bit plain. Suggest ways to make it more interesting, though I'm also fine as it is." The two night films "look good now, embers are much better".
-Mended the same day: the clouds, the birds (240 down to 49, and those that dive come up again and fly off), the whale. All seven are to be drawn again (they wait for a graphics card) without the pale line in the sky along edges (`looks.ts`, `clear`).
+Mended the same day: the clouds, the birds (240 down to 49, and those that dive come up again and fly off), the whale. All seven drawn again (2026-12-24, on [GitHub's machines](../tools/strata-lab/concept/films/README.md), about 50 minutes for all) without the pale line in the sky along edges (`looks.ts`, `clear`).
 
-**Learned:** `jumps.py` looks at the whole picture and passed a film whose clouds jumped every 2.5 s; `pops.py` looks at every corner by itself. An animal that only falls looks dead: what makes it alive is what it does before and after.
+**Learned:** `jumps.py` looks at the whole picture and passed a film whose clouds jumped every 2.5 s; `pops.py` looks at every corner by itself. An animal that only falls looks dead: what makes it alive is what it does before and after. It also found what nobody had seen, a pale flash in the night lake
+for one frame at a time: a thin sheet seen edge on, whose shader left its range (`night.ts`, `veil`).
 
 **Countries that lack something** (2026-12-23). The owner, through the lead: "Might also be worth it to generate concept art for biomes with issues." Eleven painted stills, each with a light of its own, numbered as the owner got them; what each needs is in its recipe.
 
