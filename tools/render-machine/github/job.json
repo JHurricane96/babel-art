@@ -1,1 +1,22 @@
-{ "note": "film.sh writes here what to film" }
+{
+ "at": "2026-12-24 13:35:47",
+ "parts": 2,
+ "frames": 6,
+ "fps": 30,
+ "limit": 600,
+ "commit": "",
+ "run": [
+  "tools/strata-lab/concept/stage/film.mjs",
+  "tools/strata-lab/concept/stage/scenes/brook.ts",
+  "{out}",
+  "--look=paint",
+  "--w=1920",
+  "--h=1080",
+  "--fps=30",
+  "--from={from}",
+  "--secs={secs}",
+  "--jobs=1",
+  "--lead=0.4",
+  "--crf=6"
+ ]
+}
