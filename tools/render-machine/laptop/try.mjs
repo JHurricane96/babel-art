@@ -1,9 +1,10 @@
 // The page with a stand-in for claude.ai's database and storage, in a browser here: does it take a job, draw it and hand over what it made?
-//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900] [--hidden] [--pause] [--timed] [--deaf] [--clear]       (JOB: what pack.mjs made)
+//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900] [--hidden] [--pause] [--timed] [--deaf] [--clear] [--shut]       (JOB: what pack.mjs made)
 // --hidden: as if the page were out of view, with timers that go once a second and no animation frames.
 // --pause: pause once for 5 s in the middle of the first job, and see that it stands still and then goes on (--timed: as a speed test, that begins again).
 // --deaf: the database tells nothing after the beginning, a job is added later, and the first try to fetch its code fails: it is found and drawn all the same.
 // --clear: finished jobs marked `clear` go by themselves, with their files, and no others.
+// --shut: from the start no file can be read, as after some hours in one tab; two minutes later they can: the job waits, and is drawn then. A job whose file is really gone fails.
 // Draws in software, so give it small jobs. The jobs' files, their words and pictures of the page go into OUTDIR.
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,9 +12,9 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d, [out, ...files] = args.filter((a) => !a.startsWith("--")),
-  blobs = new Map(files.map((f, i) => [`code${i}`, { type: "text/plain", data: readFileSync(f) }])), TYPES = { ".html": "text/html", ".js": "text/javascript", ".jpg": "image/jpeg" };
+  blobs = new Map(files.map((f, i) => [`code${i}`, { type: "text/plain", data: readFileSync(f) }])), TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".jpg": "image/jpeg" };
 mkdirSync(out, { recursive: true });
-const gone = [];
+const gone = [], began = Date.now();
 const claude = `{
   const docs = new Map(${JSON.stringify([...files.map((f, i) => [`jobs/${i}`, { title: `Try ${basename(f, ".txt")}`, code: `code${i}`, minutes: 9, by: "a session", timed: args.includes("--timed"), at: `2026-01-01T00:00:0${i}Z` }]), ["presets/a", { title: "Speed on four screens", note: "The walk at 3840x2160, about 2 minutes", code: "code0", order: 1 }]])}), subs = [];
   const snap = (id, d) => ({ id, exists: !!d, data: () => d, metadata: { fromCache: false } }), list = (c) => ({ docs: [...docs].filter(([p]) => p.startsWith(c + "/")).map(([p, d]) => snap(p.split("/")[1], d)), metadata: { fromCache: false } }), deaf = ${args.includes('--deaf')}, tell = () => deaf || subs.forEach(([c, f]) => setTimeout(() => f(list(c)), 5));
@@ -26,6 +27,7 @@ const server = createServer(async (q, r) => {
   const p = new URL(q.url, "http://x"), at = p.pathname === "/" ? "/index.html" : p.pathname;
   if (at === "/_up") { const c = []; for await (const x of q) c.push(x); const id = `made${blobs.size}`; blobs.set(id, { type: p.searchParams.get("type"), data: Buffer.concat(c) }); return r.end(id); }
   if (at === "/_gone") { gone.push(p.searchParams.get("id")); return r.end(); }
+  if (at.startsWith("/_blob/") && args.includes("--shut") && Date.now() - began < 45000) return r.writeHead(404).end();
   if (at.startsWith("/_blob/")) { const b = blobs.get(at.slice(7)); if (!b) return r.writeHead(404).end(); return r.setHeader("content-type", b.type).end(b.data); }
   try { let d = readFileSync(join(HERE, at)); if (at === "/index.html") d = String(d).replace("<head>", `<head><script>${claude}</script>`); r.setHeader("content-type", TYPES[extname(at)] ?? "text/plain").end(d); } catch { r.writeHead(404).end(); }
 });
@@ -39,6 +41,11 @@ await page.click("#power");
 if (args.includes("--deaf")) {
   await page.waitForTimeout(1000);
   await page.evaluate(() => { const was = window.fetch; let n = 0; window.fetch = (u, o) => (String(u).startsWith("/_blob/code") && !n++ ? Promise.reject(new TypeError("Failed to fetch")) : was(u, o)); __docs.set("jobs/late", { title: "Late", code: "code0", minutes: 5, status: "waiting", at: "2020" }); window.__late = Date.now(); });
+}
+if (args.includes("--shut")) {
+  await page.waitForTimeout(12000);
+  console.log("shut:", await page.evaluate(() => JSON.stringify([__docs.get("jobs/0").status, __docs.get("jobs/0").tries, __docs.get("desk/now").shut, document.getElementById("state").textContent])));
+  await page.evaluate(() => __docs.set("jobs/lost", { title: "Its file is gone", code: "nowhere", minutes: 5, status: "waiting", at: "2027" }));
 }
 let shot = 0;
 for (const t = Date.now(); Date.now() - t < 9 * 60e3; ) {
