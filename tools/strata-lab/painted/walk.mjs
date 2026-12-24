@@ -28,6 +28,7 @@
 //   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
 //   book    the whole day on one sheet: --n=24 places evenly along the way (or --at=km,km), each at its own hour (or --weather=noon for all), named
 //   sites   a hamlet, a lone house and floating rocks stood before us at places along the way (--at=km,...; --kinds=hamlet,lone,skystone), on one sheet
+//   skies   which birds come in each country in twenty minutes of walking, and that none goes over a country where it does not live
 //   herds   herds as they stand and as they run, at places along the way (--at=km,km...), on one sheet; and what all that costs the processor
 //   parts   what each part of a frame costs (--w=480 --h=1000 for a phone's)
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 or --at=km,km, --turn=degrees --weather=day,storm --w=3840 --h=2160
@@ -47,7 +48,7 @@
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card) (--profile: by function)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -583,6 +584,36 @@ try {
     console.log(`the last herds took ${r.ms.toFixed(2)} ms of the processor a frame`, since());
     writeFileSync(opt("out", "herds.jpg"), Buffer.from(r.png.split(",")[1], "base64"));
   }
+  if (what.includes("skies")) {
+    // in the middle of every country (--half=0 or 1: of every other one, to run two at once), twenty minutes of walking for the birds alone: which come, how often, and that no way of theirs lies over a country where they do not live (seconds, not hours: nothing is drawn)
+    const r = await page.evaluate(async ([half]) => {
+      const P = painted, L = P.life, seen = new Set(), out = [], cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
+      const all = P.countries().sort((a, b) => b.to - b.from - (a.to - a.from)).filter((p) => !seen.has(p.name) && seen.add(p.name)).filter((_, i) => half < 0 || i % 2 === half);
+      for (const p of all) {
+        await P.stand((p.from + p.to) / 2);
+        const h = P.about(), at = P.walker(), n0 = h.now, came = {}, wrong = []; let sent = 0, border = 0;
+        L.clear(n0); L.sent.length = 0;
+        for (let t = 0; t < 1200; t += 0.5) {
+          const s = (1.4 * t) % 280, [x, z] = at.at(at.along + s), [ax, az] = at.at(at.along + s + 4), way = Math.atan2(ax - x, az - z), b = P.parts.grids.kind(x, z);
+          L.step({ ...h, now: n0 + t, x, z, way, yaw: way, going: 1.4, biome: b === 255 ? h.biome : b });
+          while (sent < L.sent.length) {
+            const q = L.sent[sent++], f = L.flocks.find((k) => k.mesh.visible && k.u.fly.value.y === q.at), w = f.u.way.value; came[`${q.bird} (${q.habit})`] = [...(came[`${q.bird} (${q.habit})`] ?? []), q.n];
+            for (let i = 1; i < 6; i++) for (let k = 0; k <= 8; k++) {
+              const g = (c) => (q.habit === "circle" ? w[1][c] + (w[i < 3 ? 2 : 3][c] - w[1][c]) * (k / 8) : cr(w[i - 1][c], w[i][c], w[i + 1][c], w[i + 2][c], k / 8)), over = P.parts.grids.kind(g("x") + h.origin.x, h.origin.z - g("z"));
+              const y = g("y") - P.parts.grids.height(g("x") + h.origin.x, h.origin.z - g("z"));
+              if (y < (q.habit === "flush" && i === 1 ? -1 : 1)) wrong.push(`${q.bird} ${y.toFixed(1)} m over the land`);
+              if (over !== 255 && !Object.values(L.lives(over)).some((o) => o[0] === q.bird)) border++;
+            }
+          }
+        }
+        out.push({ name: p.name, came: Object.entries(came).map(([k, v]) => `${v.length} times ${Math.min(...v)} to ${Math.max(...v)} ${k}`), wrong, border });
+        L.clear(P.about().now);
+      }
+      return out;
+    }, [Number(opt("half", -1))]);
+    for (const o of r) tell(!o.wrong.length && !o.border, `${o.name}: ${o.came.join(", ") || "no birds"}${o.border ? `; ${o.border} points over a country where they do not live` : ""}${o.wrong.length ? `; ${o.wrong.length} too low: ${o.wrong[0]}` : ""}`);
+    console.log(since());
+  }
   if (what.includes("birds")) {
     // each habit sent once, from where we stand; drawn at three moments of it; and that none of them goes through the land
     const r = await page.evaluate(async ([only]) => {
@@ -597,7 +628,7 @@ try {
         const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
         if (habit !== "circle") for (let i = 1; i < 6; i++) for (let k = 0; k < 20; k++) { const g = (q) => cr(w[i - 1][q], w[i][q], w[i + 1][q], w[i + 2][q], k / 20); if (habit !== "flush" || i > 1) low = Math.min(low, g("y") - grid.height(g("x") + o.x, o.z - g("z"))); }
         const shots = [];
-        for (const u of habit === "circle" ? [0.1, 0.12, 0.14] : habit === "flush" ? [0.05, 0.1, 0.2] : [0.38, 0.5, 0.62]) {
+        for (const u of habit === "circle" ? [0.06, 0.4, 0.42] : habit === "flush" ? [0.05, 0.1, 0.2] : [0.38, 0.5, 0.62]) {
           const to = t0 + u * (habit === "circle" ? 75 : long + (habit === "stream" ? 1 : 0));
           P.set({ time: to - 2 / 30 });
           for (let k = 0; k < 2; k++) P.draw(1 / 30);

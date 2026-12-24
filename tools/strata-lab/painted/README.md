@@ -13,7 +13,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `day.ts` | the day's light: what each hour looks like, which weather passes when (the day's seed), from first light to dusk along the walk |
 | `plants.ts` | the wood (each tree in one of three versions by distance, dissolving from one to the next, leaning with the wind), the leaves it lets go, and the grass (placed by the graphics card on the world's own cells) |
 | `low.ts` | shrubs and rocks: which grow or lie where, by the world's rules (its biomes' bushes, its bedrock). Each species in patches of its own, rocks in small groups |
-| `life.ts` | birds: streams, skeins, circling birds of prey, finches out of the grass; what comes goes by the country and the hour |
+| `life.ts` | birds: streams, skeins, circling birds of prey, finches out of the grass. Which come, and how often, stands in one table by country (`LIVES`); over the dunes, the salt, the ash and the ice none do. A flock is sent only where its whole way lies over land it lives in (`walk.mjs skies` checks both) |
 | `herds.ts` | which animals live where, where along the way they stand and what they do when we come; travellers on the way. New kinds go into its tables |
 | `herd.ts` | how a herd lives, as arithmetic: every animal one unbroken plan of grazing, looking, walking, running |
 | `poses.ts`, `beasts.ts` | the artist's animals and walkers in all their poses, packed by the worker; and drawn, every kind by one shader |
@@ -157,7 +157,8 @@ The drawing programs, some fifty, are made by the graphics driver, on its own ti
 make the land, not after. `node load.mjs --page --late` names those that were not foreseen: a new thing with a program of its own belongs in there.
 
 **One size, and kept** (the owner, 2026-12-24: "on laptop sometimes the res flips between low and high"). A slow machine draws the picture smaller. It is set when the page is opened, before the first picture, by what a frame takes, and by what this graphics chip
-was found to hold before (kept in the browser by the chip's name: a laptop has two). (A chip is slow for its first moments, 28 ms a frame on the owner's laptop where it takes 12.8 on the walk: `Sizer.wake` keeps it at it first.) While one looks it only goes down: after twelve slow seconds on end (four, if much too slow) in which nothing was going on that is soon over, and then the old picture melts into
+was found to hold before (kept in the browser by the chip's name: a laptop has two). (A chip is slow for its first moments, 28 ms a frame on the owner's laptop where it takes 12.8 on the walk: `Sizer.wake` keeps it at it first.) **How far off the finer trees begin** is found the same way, once, before the first picture, and kept with the size (`Sizer.far`): by what this card takes for a million triangles, a frame as it is against one with nothing in it, so that it does not matter at which place the page is
+opened; it is the most that leaves a quarter of the time to spare in the giant forest (17, 13.2 or 10.7 million triangles there). Another is believed only if it is clearly so in two visits on end. While one looks it only goes down: after twelve slow seconds on end (four, if much too slow) in which nothing was going on that is soon over, and then the old picture melts into
 the new. It goes up again but once in a visit, after twenty minutes, on a wall. `node sizer.mjs` counts the changes on thirteen made-up machines; `--old` shows how it used to go to and fro.
 
 **On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change
