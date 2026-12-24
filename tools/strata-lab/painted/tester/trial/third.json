@@ -1,0 +1,184 @@
+[
+ {
+  "name": "v01",
+  "at": 16.8,
+  "pace": 6,
+  "up": 4.6,
+  "secs": 3,
+  "hz": 10,
+  "further": 1.6,
+  "open": 1.6,
+  "plant": [
+   {
+    "at": 1.3,
+    "secs": 0.9,
+    "blind": true,
+    "do": "const Q = JSON.parse(atob(\"eyJrIjoxLCJ4Ijo3MDY2LjYwNTE4MDkyNTExLCJ6IjozNzE0MS4xOTE3NjIwMDc3NSwiciI6OSwiZiI6MH0=\")), O = P.origin(), W = P.wood(), L = P.parts.light, base = Object.getPrototypeOf(W), near = (l) => l.map((t, i) => [Math.hypot(t[0] - Q.x, t[1] - Q.z), i]).sort((a, b) => a[0] - b[0])[0], cast = () => { for (const k of W.kinds.values()) for (const m of k.meshes) if (m?.cast && m.of === W.T) W.tell(m.cast, false); }, fresh = () => { const R = P.renderer, T = L.woods, w = T.width / 2, M = R.properties.get(P.parts.land.mesh.material)?.uniforms?.woodM?.value, V = L.dir.constructor, C = L.woodCam.clone(), S = R.shadowMap, was = [R.getRenderTarget(), R.autoClear, S.needsUpdate, T.viewport.clone(), T.scissor.clone(), R.getClearColor(L.sun.color.clone()), R.getClearAlpha()], e = P.eye; if (!M) throw Error(\"no such thing here\"); R.autoClear = false; S.needsUpdate = false; if (L.job) L.woodAt[L.job.i].stale = true;\n  for (let n = 0; n < 4; n++) { const r = n >> 1, m = M[n], g = m.elements; if (Math.abs(g[15] - 1) > 1e-6 || Math.abs(g[0]) > 0.1) continue; const right = new V(g[0], g[4], g[8]), half = 0.5 / right.length(), up = new V(g[1], g[5], g[9]).normalize(), dir = new V().crossVectors(right.normalize(), up), c = new V(0.5, 0.5, 0.5).applyMatrix4(m.clone().invert());\n    C.left = C.bottom = -half; C.right = C.top = half; C.position.copy(c).addScaledVector(dir, (C.near + C.far) / 2); C.up.set(0, 1, 0); C.lookAt(c); C.updateProjectionMatrix(); C.updateMatrixWorld(); for (const v of [T.viewport, T.scissor]) v.set((n & 1) * w, r * w, w, w); R.setRenderTarget(T); R.setClearColor(0xffffff, 1); R.clear(); R.setClearColor(was[5], was[6]);\n    const at = { x: e.x, z: e.z }, box = { m: c, right, up, half }; for (const it of [W.shades(at, r ? 1400 : 700, box, 0, true), P.low().shades(at, 600, box, 0), P.works.shades(at, r ? 1300 : 500, O)]) for (const l of it) if (l.length) { for (const q of L.casters.children) q.visible = l.includes(q); R.setRenderTarget(T); R.render(L.casters, C); } }\n  T.viewport.copy(was[3]); T.scissor.copy(was[4]); R.autoClear = was[1]; S.needsUpdate = was[2]; R.setRenderTarget(was[0]); };\nif (Q.k === 1) { if (on) { const l = P.works.all, h = near(l.map((w) => [w.site.x, w.site.z])); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const w = l[h[1]]; keep.w = w; keep.l = [w.near, w.far, ...w.turns].map((m) => [m.layers, m.layers.mask]); for (const [y] of keep.l) y.mask = 0; for (const s of w.site.smoke) s[1] -= 9000; } else if (keep.w) { for (const [y, m] of keep.l) y.mask = m; for (const s of keep.w.site.smoke) s[1] += 9000; keep.w = undefined; } P.works.from(O); }\nif (Q.k === 2) { if (on) { const T = W.T, l = []; for (let q = 0; q < T.length; q += 6) l.push([T[q], T[q + 2]]); const h = near(l); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const [x, z] = (keep.at = l[h[1]]); W.tell = function (m, hue) { const r = base.tell.call(this, m, hue), A = m.g.getAttribute(\"stand\")?.array; if (!hue && A) m.list.forEach((q, o) => { if (this.T[q * 6] === x && this.T[q * 6 + 2] === z) A[o * 4 + 3] = 0.001; }); return r; }; W.shades = function* (...a) { for (const l of base.shades.apply(this, a)) { const p = P.origin(); for (const m of l) { const A = m.geometry.getAttribute(\"stand\").array; for (let i = 0; i < m.geometry.instanceCount; i++) if (Math.abs(A[i * 4] - x + p.x) < 0.02 && Math.abs(A[i * 4 + 2] + z - p.z) < 0.02) A[i * 4 + 3] = 0.001; } yield l; } }; } else if (keep.at) { delete W.tell; delete W.shades; keep.at = undefined; } cast(); if (Q.f) fresh(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5,
+  "loud": false,
+  "aside": 0.3
+ },
+ {
+  "name": "v02",
+  "at": 6.2,
+  "pace": 1,
+  "up": 4.6,
+  "secs": 3,
+  "hz": 10,
+  "further": 1.6,
+  "open": 1.6,
+  "plant": [
+   {
+    "at": 1.2,
+    "secs": 0.9,
+    "blind": true,
+    "do": "const Q = JSON.parse(atob(\"eyJrIjoyLCJ4Ijo3OTMwLjE1MTg1NTQ2ODc1LCJ6IjoyNjU1OS4xMjUsInIiOjAuNSwiZiI6MX0=\")), O = P.origin(), W = P.wood(), L = P.parts.light, base = Object.getPrototypeOf(W), near = (l) => l.map((t, i) => [Math.hypot(t[0] - Q.x, t[1] - Q.z), i]).sort((a, b) => a[0] - b[0])[0], cast = () => { for (const k of W.kinds.values()) for (const m of k.meshes) if (m?.cast && m.of === W.T) W.tell(m.cast, false); }, fresh = () => { const R = P.renderer, T = L.woods, w = T.width / 2, M = R.properties.get(P.parts.land.mesh.material)?.uniforms?.woodM?.value, V = L.dir.constructor, C = L.woodCam.clone(), S = R.shadowMap, was = [R.getRenderTarget(), R.autoClear, S.needsUpdate, T.viewport.clone(), T.scissor.clone(), R.getClearColor(L.sun.color.clone()), R.getClearAlpha()], e = P.eye; if (!M) throw Error(\"no such thing here\"); R.autoClear = false; S.needsUpdate = false; if (L.job) L.woodAt[L.job.i].stale = true;\n  for (let n = 0; n < 4; n++) { const r = n >> 1, m = M[n], g = m.elements; if (Math.abs(g[15] - 1) > 1e-6 || Math.abs(g[0]) > 0.1) continue; const right = new V(g[0], g[4], g[8]), half = 0.5 / right.length(), up = new V(g[1], g[5], g[9]).normalize(), dir = new V().crossVectors(right.normalize(), up), c = new V(0.5, 0.5, 0.5).applyMatrix4(m.clone().invert());\n    C.left = C.bottom = -half; C.right = C.top = half; C.position.copy(c).addScaledVector(dir, (C.near + C.far) / 2); C.up.set(0, 1, 0); C.lookAt(c); C.updateProjectionMatrix(); C.updateMatrixWorld(); for (const v of [T.viewport, T.scissor]) v.set((n & 1) * w, r * w, w, w); R.setRenderTarget(T); R.setClearColor(0xffffff, 1); R.clear(); R.setClearColor(was[5], was[6]);\n    const at = { x: e.x, z: e.z }, box = { m: c, right, up, half }; for (const it of [W.shades(at, r ? 1400 : 700, box, 0, true), P.low().shades(at, 600, box, 0), P.works.shades(at, r ? 1300 : 500, O)]) for (const l of it) if (l.length) { for (const q of L.casters.children) q.visible = l.includes(q); R.setRenderTarget(T); R.render(L.casters, C); } }\n  T.viewport.copy(was[3]); T.scissor.copy(was[4]); R.autoClear = was[1]; S.needsUpdate = was[2]; R.setRenderTarget(was[0]); };\nif (Q.k === 1) { if (on) { const l = P.works.all, h = near(l.map((w) => [w.site.x, w.site.z])); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const w = l[h[1]]; keep.w = w; keep.l = [w.near, w.far, ...w.turns].map((m) => [m.layers, m.layers.mask]); for (const [y] of keep.l) y.mask = 0; for (const s of w.site.smoke) s[1] -= 9000; } else if (keep.w) { for (const [y, m] of keep.l) y.mask = m; for (const s of keep.w.site.smoke) s[1] += 9000; keep.w = undefined; } P.works.from(O); }\nif (Q.k === 2) { if (on) { const T = W.T, l = []; for (let q = 0; q < T.length; q += 6) l.push([T[q], T[q + 2]]); const h = near(l); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const [x, z] = (keep.at = l[h[1]]); W.tell = function (m, hue) { const r = base.tell.call(this, m, hue), A = m.g.getAttribute(\"stand\")?.array; if (!hue && A) m.list.forEach((q, o) => { if (this.T[q * 6] === x && this.T[q * 6 + 2] === z) A[o * 4 + 3] = 0.001; }); return r; }; W.shades = function* (...a) { for (const l of base.shades.apply(this, a)) { const p = P.origin(); for (const m of l) { const A = m.geometry.getAttribute(\"stand\").array; for (let i = 0; i < m.geometry.instanceCount; i++) if (Math.abs(A[i * 4] - x + p.x) < 0.02 && Math.abs(A[i * 4 + 2] + z - p.z) < 0.02) A[i * 4 + 3] = 0.001; } yield l; } }; } else if (keep.at) { delete W.tell; delete W.shades; keep.at = undefined; } cast(); if (Q.f) fresh(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5,
+  "loud": false,
+  "aside": 0.3
+ },
+ {
+  "name": "v03",
+  "at": 4.13,
+  "pace": 1,
+  "up": 4.6,
+  "secs": 3,
+  "hz": 10,
+  "further": 1.6,
+  "open": 1.6,
+  "plant": [
+   {
+    "at": 1.5,
+    "secs": 0.7,
+    "blind": true,
+    "do": "const Q = JSON.parse(atob(\"eyJrIjoyLCJ4Ijo3NDc4Ljg1OTg2MzI4MTI1LCJ6IjoyNDU0NS45ODgyODEyNSwiciI6MC41LCJmIjowfQ==\")), O = P.origin(), W = P.wood(), L = P.parts.light, base = Object.getPrototypeOf(W), near = (l) => l.map((t, i) => [Math.hypot(t[0] - Q.x, t[1] - Q.z), i]).sort((a, b) => a[0] - b[0])[0], cast = () => { for (const k of W.kinds.values()) for (const m of k.meshes) if (m?.cast && m.of === W.T) W.tell(m.cast, false); }, fresh = () => { const R = P.renderer, T = L.woods, w = T.width / 2, M = R.properties.get(P.parts.land.mesh.material)?.uniforms?.woodM?.value, V = L.dir.constructor, C = L.woodCam.clone(), S = R.shadowMap, was = [R.getRenderTarget(), R.autoClear, S.needsUpdate, T.viewport.clone(), T.scissor.clone(), R.getClearColor(L.sun.color.clone()), R.getClearAlpha()], e = P.eye; if (!M) throw Error(\"no such thing here\"); R.autoClear = false; S.needsUpdate = false; if (L.job) L.woodAt[L.job.i].stale = true;\n  for (let n = 0; n < 4; n++) { const r = n >> 1, m = M[n], g = m.elements; if (Math.abs(g[15] - 1) > 1e-6 || Math.abs(g[0]) > 0.1) continue; const right = new V(g[0], g[4], g[8]), half = 0.5 / right.length(), up = new V(g[1], g[5], g[9]).normalize(), dir = new V().crossVectors(right.normalize(), up), c = new V(0.5, 0.5, 0.5).applyMatrix4(m.clone().invert());\n    C.left = C.bottom = -half; C.right = C.top = half; C.position.copy(c).addScaledVector(dir, (C.near + C.far) / 2); C.up.set(0, 1, 0); C.lookAt(c); C.updateProjectionMatrix(); C.updateMatrixWorld(); for (const v of [T.viewport, T.scissor]) v.set((n & 1) * w, r * w, w, w); R.setRenderTarget(T); R.setClearColor(0xffffff, 1); R.clear(); R.setClearColor(was[5], was[6]);\n    const at = { x: e.x, z: e.z }, box = { m: c, right, up, half }; for (const it of [W.shades(at, r ? 1400 : 700, box, 0, true), P.low().shades(at, 600, box, 0), P.works.shades(at, r ? 1300 : 500, O)]) for (const l of it) if (l.length) { for (const q of L.casters.children) q.visible = l.includes(q); R.setRenderTarget(T); R.render(L.casters, C); } }\n  T.viewport.copy(was[3]); T.scissor.copy(was[4]); R.autoClear = was[1]; S.needsUpdate = was[2]; R.setRenderTarget(was[0]); };\nif (Q.k === 1) { if (on) { const l = P.works.all, h = near(l.map((w) => [w.site.x, w.site.z])); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const w = l[h[1]]; keep.w = w; keep.l = [w.near, w.far, ...w.turns].map((m) => [m.layers, m.layers.mask]); for (const [y] of keep.l) y.mask = 0; for (const s of w.site.smoke) s[1] -= 9000; } else if (keep.w) { for (const [y, m] of keep.l) y.mask = m; for (const s of keep.w.site.smoke) s[1] += 9000; keep.w = undefined; } P.works.from(O); }\nif (Q.k === 2) { if (on) { const T = W.T, l = []; for (let q = 0; q < T.length; q += 6) l.push([T[q], T[q + 2]]); const h = near(l); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const [x, z] = (keep.at = l[h[1]]); W.tell = function (m, hue) { const r = base.tell.call(this, m, hue), A = m.g.getAttribute(\"stand\")?.array; if (!hue && A) m.list.forEach((q, o) => { if (this.T[q * 6] === x && this.T[q * 6 + 2] === z) A[o * 4 + 3] = 0.001; }); return r; }; W.shades = function* (...a) { for (const l of base.shades.apply(this, a)) { const p = P.origin(); for (const m of l) { const A = m.geometry.getAttribute(\"stand\").array; for (let i = 0; i < m.geometry.instanceCount; i++) if (Math.abs(A[i * 4] - x + p.x) < 0.02 && Math.abs(A[i * 4 + 2] + z - p.z) < 0.02) A[i * 4 + 3] = 0.001; } yield l; } }; } else if (keep.at) { delete W.tell; delete W.shades; keep.at = undefined; } cast(); if (Q.f) fresh(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5,
+  "loud": false,
+  "aside": -0.25
+ },
+ {
+  "name": "v04",
+  "at": 37.0,
+  "pace": 6,
+  "up": 25,
+  "secs": 3,
+  "hz": 10,
+  "further": 1.6,
+  "open": 1.6,
+  "plant": [
+   {
+    "at": 0.9,
+    "secs": 1.0,
+    "blind": true,
+    "do": "const Q = JSON.parse(atob(\"eyJrIjoxLCJ4Ijo0Njk3LjEwNzYyMDM5MjY5OSwieiI6NTMwNDUuOTY5NDc2MDQ4MjQsInIiOjksImYiOjB9\")), O = P.origin(), W = P.wood(), L = P.parts.light, base = Object.getPrototypeOf(W), near = (l) => l.map((t, i) => [Math.hypot(t[0] - Q.x, t[1] - Q.z), i]).sort((a, b) => a[0] - b[0])[0], cast = () => { for (const k of W.kinds.values()) for (const m of k.meshes) if (m?.cast && m.of === W.T) W.tell(m.cast, false); }, fresh = () => { const R = P.renderer, T = L.woods, w = T.width / 2, M = R.properties.get(P.parts.land.mesh.material)?.uniforms?.woodM?.value, V = L.dir.constructor, C = L.woodCam.clone(), S = R.shadowMap, was = [R.getRenderTarget(), R.autoClear, S.needsUpdate, T.viewport.clone(), T.scissor.clone(), R.getClearColor(L.sun.color.clone()), R.getClearAlpha()], e = P.eye; if (!M) throw Error(\"no such thing here\"); R.autoClear = false; S.needsUpdate = false; if (L.job) L.woodAt[L.job.i].stale = true;\n  for (let n = 0; n < 4; n++) { const r = n >> 1, m = M[n], g = m.elements; if (Math.abs(g[15] - 1) > 1e-6 || Math.abs(g[0]) > 0.1) continue; const right = new V(g[0], g[4], g[8]), half = 0.5 / right.length(), up = new V(g[1], g[5], g[9]).normalize(), dir = new V().crossVectors(right.normalize(), up), c = new V(0.5, 0.5, 0.5).applyMatrix4(m.clone().invert());\n    C.left = C.bottom = -half; C.right = C.top = half; C.position.copy(c).addScaledVector(dir, (C.near + C.far) / 2); C.up.set(0, 1, 0); C.lookAt(c); C.updateProjectionMatrix(); C.updateMatrixWorld(); for (const v of [T.viewport, T.scissor]) v.set((n & 1) * w, r * w, w, w); R.setRenderTarget(T); R.setClearColor(0xffffff, 1); R.clear(); R.setClearColor(was[5], was[6]);\n    const at = { x: e.x, z: e.z }, box = { m: c, right, up, half }; for (const it of [W.shades(at, r ? 1400 : 700, box, 0, true), P.low().shades(at, 600, box, 0), P.works.shades(at, r ? 1300 : 500, O)]) for (const l of it) if (l.length) { for (const q of L.casters.children) q.visible = l.includes(q); R.setRenderTarget(T); R.render(L.casters, C); } }\n  T.viewport.copy(was[3]); T.scissor.copy(was[4]); R.autoClear = was[1]; S.needsUpdate = was[2]; R.setRenderTarget(was[0]); };\nif (Q.k === 1) { if (on) { const l = P.works.all, h = near(l.map((w) => [w.site.x, w.site.z])); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const w = l[h[1]]; keep.w = w; keep.l = [w.near, w.far, ...w.turns].map((m) => [m.layers, m.layers.mask]); for (const [y] of keep.l) y.mask = 0; for (const s of w.site.smoke) s[1] -= 9000; } else if (keep.w) { for (const [y, m] of keep.l) y.mask = m; for (const s of keep.w.site.smoke) s[1] += 9000; keep.w = undefined; } P.works.from(O); }\nif (Q.k === 2) { if (on) { const T = W.T, l = []; for (let q = 0; q < T.length; q += 6) l.push([T[q], T[q + 2]]); const h = near(l); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const [x, z] = (keep.at = l[h[1]]); W.tell = function (m, hue) { const r = base.tell.call(this, m, hue), A = m.g.getAttribute(\"stand\")?.array; if (!hue && A) m.list.forEach((q, o) => { if (this.T[q * 6] === x && this.T[q * 6 + 2] === z) A[o * 4 + 3] = 0.001; }); return r; }; W.shades = function* (...a) { for (const l of base.shades.apply(this, a)) { const p = P.origin(); for (const m of l) { const A = m.geometry.getAttribute(\"stand\").array; for (let i = 0; i < m.geometry.instanceCount; i++) if (Math.abs(A[i * 4] - x + p.x) < 0.02 && Math.abs(A[i * 4 + 2] + z - p.z) < 0.02) A[i * 4 + 3] = 0.001; } yield l; } }; } else if (keep.at) { delete W.tell; delete W.shades; keep.at = undefined; } cast(); if (Q.f) fresh(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5,
+  "loud": false,
+  "pitch": -0.12
+ },
+ {
+  "name": "v05",
+  "at": 14.4,
+  "pace": 6,
+  "up": 4.6,
+  "secs": 3,
+  "hz": 10,
+  "further": 1.6,
+  "open": 1.6,
+  "plant": [
+   {
+    "at": 1.4,
+    "secs": 0.8,
+    "blind": true,
+    "do": "const Q = JSON.parse(atob(\"eyJrIjowLCJ4Ijo3NzEyLjQwMjgzMjAzMTI1LCJ6IjozNDg2Ni4zODI4MTI1LCJyIjowLjUsImYiOjF9\")), O = P.origin(), W = P.wood(), L = P.parts.light, base = Object.getPrototypeOf(W), near = (l) => l.map((t, i) => [Math.hypot(t[0] - Q.x, t[1] - Q.z), i]).sort((a, b) => a[0] - b[0])[0], cast = () => { for (const k of W.kinds.values()) for (const m of k.meshes) if (m?.cast && m.of === W.T) W.tell(m.cast, false); }, fresh = () => { const R = P.renderer, T = L.woods, w = T.width / 2, M = R.properties.get(P.parts.land.mesh.material)?.uniforms?.woodM?.value, V = L.dir.constructor, C = L.woodCam.clone(), S = R.shadowMap, was = [R.getRenderTarget(), R.autoClear, S.needsUpdate, T.viewport.clone(), T.scissor.clone(), R.getClearColor(L.sun.color.clone()), R.getClearAlpha()], e = P.eye; if (!M) throw Error(\"no such thing here\"); R.autoClear = false; S.needsUpdate = false; if (L.job) L.woodAt[L.job.i].stale = true;\n  for (let n = 0; n < 4; n++) { const r = n >> 1, m = M[n], g = m.elements; if (Math.abs(g[15] - 1) > 1e-6 || Math.abs(g[0]) > 0.1) continue; const right = new V(g[0], g[4], g[8]), half = 0.5 / right.length(), up = new V(g[1], g[5], g[9]).normalize(), dir = new V().crossVectors(right.normalize(), up), c = new V(0.5, 0.5, 0.5).applyMatrix4(m.clone().invert());\n    C.left = C.bottom = -half; C.right = C.top = half; C.position.copy(c).addScaledVector(dir, (C.near + C.far) / 2); C.up.set(0, 1, 0); C.lookAt(c); C.updateProjectionMatrix(); C.updateMatrixWorld(); for (const v of [T.viewport, T.scissor]) v.set((n & 1) * w, r * w, w, w); R.setRenderTarget(T); R.setClearColor(0xffffff, 1); R.clear(); R.setClearColor(was[5], was[6]);\n    const at = { x: e.x, z: e.z }, box = { m: c, right, up, half }; for (const it of [W.shades(at, r ? 1400 : 700, box, 0, true), P.low().shades(at, 600, box, 0), P.works.shades(at, r ? 1300 : 500, O)]) for (const l of it) if (l.length) { for (const q of L.casters.children) q.visible = l.includes(q); R.setRenderTarget(T); R.render(L.casters, C); } }\n  T.viewport.copy(was[3]); T.scissor.copy(was[4]); R.autoClear = was[1]; S.needsUpdate = was[2]; R.setRenderTarget(was[0]); };\nif (Q.k === 1) { if (on) { const l = P.works.all, h = near(l.map((w) => [w.site.x, w.site.z])); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const w = l[h[1]]; keep.w = w; keep.l = [w.near, w.far, ...w.turns].map((m) => [m.layers, m.layers.mask]); for (const [y] of keep.l) y.mask = 0; for (const s of w.site.smoke) s[1] -= 9000; } else if (keep.w) { for (const [y, m] of keep.l) y.mask = m; for (const s of keep.w.site.smoke) s[1] += 9000; keep.w = undefined; } P.works.from(O); }\nif (Q.k === 2) { if (on) { const T = W.T, l = []; for (let q = 0; q < T.length; q += 6) l.push([T[q], T[q + 2]]); const h = near(l); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const [x, z] = (keep.at = l[h[1]]); W.tell = function (m, hue) { const r = base.tell.call(this, m, hue), A = m.g.getAttribute(\"stand\")?.array; if (!hue && A) m.list.forEach((q, o) => { if (this.T[q * 6] === x && this.T[q * 6 + 2] === z) A[o * 4 + 3] = 0.001; }); return r; }; W.shades = function* (...a) { for (const l of base.shades.apply(this, a)) { const p = P.origin(); for (const m of l) { const A = m.geometry.getAttribute(\"stand\").array; for (let i = 0; i < m.geometry.instanceCount; i++) if (Math.abs(A[i * 4] - x + p.x) < 0.02 && Math.abs(A[i * 4 + 2] + z - p.z) < 0.02) A[i * 4 + 3] = 0.001; } yield l; } }; } else if (keep.at) { delete W.tell; delete W.shades; keep.at = undefined; } cast(); if (Q.f) fresh(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5,
+  "loud": false,
+  "aside": -0.25
+ },
+ {
+  "name": "v06",
+  "at": 2.6,
+  "pace": 1,
+  "up": 4.6,
+  "secs": 3,
+  "hz": 10,
+  "further": 1.6,
+  "open": 1.6,
+  "plant": [
+   {
+    "at": 1.1,
+    "secs": 0.8,
+    "blind": true,
+    "do": "const Q = JSON.parse(atob(\"eyJrIjoxLCJ4Ijo2ODIxLjc5NjU4MjIwNjM3OCwieiI6MjMyNTQuNTIwODAxODk2MzkzLCJyIjo5LCJmIjowfQ==\")), O = P.origin(), W = P.wood(), L = P.parts.light, base = Object.getPrototypeOf(W), near = (l) => l.map((t, i) => [Math.hypot(t[0] - Q.x, t[1] - Q.z), i]).sort((a, b) => a[0] - b[0])[0], cast = () => { for (const k of W.kinds.values()) for (const m of k.meshes) if (m?.cast && m.of === W.T) W.tell(m.cast, false); }, fresh = () => { const R = P.renderer, T = L.woods, w = T.width / 2, M = R.properties.get(P.parts.land.mesh.material)?.uniforms?.woodM?.value, V = L.dir.constructor, C = L.woodCam.clone(), S = R.shadowMap, was = [R.getRenderTarget(), R.autoClear, S.needsUpdate, T.viewport.clone(), T.scissor.clone(), R.getClearColor(L.sun.color.clone()), R.getClearAlpha()], e = P.eye; if (!M) throw Error(\"no such thing here\"); R.autoClear = false; S.needsUpdate = false; if (L.job) L.woodAt[L.job.i].stale = true;\n  for (let n = 0; n < 4; n++) { const r = n >> 1, m = M[n], g = m.elements; if (Math.abs(g[15] - 1) > 1e-6 || Math.abs(g[0]) > 0.1) continue; const right = new V(g[0], g[4], g[8]), half = 0.5 / right.length(), up = new V(g[1], g[5], g[9]).normalize(), dir = new V().crossVectors(right.normalize(), up), c = new V(0.5, 0.5, 0.5).applyMatrix4(m.clone().invert());\n    C.left = C.bottom = -half; C.right = C.top = half; C.position.copy(c).addScaledVector(dir, (C.near + C.far) / 2); C.up.set(0, 1, 0); C.lookAt(c); C.updateProjectionMatrix(); C.updateMatrixWorld(); for (const v of [T.viewport, T.scissor]) v.set((n & 1) * w, r * w, w, w); R.setRenderTarget(T); R.setClearColor(0xffffff, 1); R.clear(); R.setClearColor(was[5], was[6]);\n    const at = { x: e.x, z: e.z }, box = { m: c, right, up, half }; for (const it of [W.shades(at, r ? 1400 : 700, box, 0, true), P.low().shades(at, 600, box, 0), P.works.shades(at, r ? 1300 : 500, O)]) for (const l of it) if (l.length) { for (const q of L.casters.children) q.visible = l.includes(q); R.setRenderTarget(T); R.render(L.casters, C); } }\n  T.viewport.copy(was[3]); T.scissor.copy(was[4]); R.autoClear = was[1]; S.needsUpdate = was[2]; R.setRenderTarget(was[0]); };\nif (Q.k === 1) { if (on) { const l = P.works.all, h = near(l.map((w) => [w.site.x, w.site.z])); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const w = l[h[1]]; keep.w = w; keep.l = [w.near, w.far, ...w.turns].map((m) => [m.layers, m.layers.mask]); for (const [y] of keep.l) y.mask = 0; for (const s of w.site.smoke) s[1] -= 9000; } else if (keep.w) { for (const [y, m] of keep.l) y.mask = m; for (const s of keep.w.site.smoke) s[1] += 9000; keep.w = undefined; } P.works.from(O); }\nif (Q.k === 2) { if (on) { const T = W.T, l = []; for (let q = 0; q < T.length; q += 6) l.push([T[q], T[q + 2]]); const h = near(l); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const [x, z] = (keep.at = l[h[1]]); W.tell = function (m, hue) { const r = base.tell.call(this, m, hue), A = m.g.getAttribute(\"stand\")?.array; if (!hue && A) m.list.forEach((q, o) => { if (this.T[q * 6] === x && this.T[q * 6 + 2] === z) A[o * 4 + 3] = 0.001; }); return r; }; W.shades = function* (...a) { for (const l of base.shades.apply(this, a)) { const p = P.origin(); for (const m of l) { const A = m.geometry.getAttribute(\"stand\").array; for (let i = 0; i < m.geometry.instanceCount; i++) if (Math.abs(A[i * 4] - x + p.x) < 0.02 && Math.abs(A[i * 4 + 2] + z - p.z) < 0.02) A[i * 4 + 3] = 0.001; } yield l; } }; } else if (keep.at) { delete W.tell; delete W.shades; keep.at = undefined; } cast(); if (Q.f) fresh(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5,
+  "loud": false
+ },
+ {
+  "name": "v07",
+  "at": 29.5,
+  "pace": 1,
+  "up": 4.6,
+  "secs": 3,
+  "hz": 10,
+  "further": 1.6,
+  "open": 1.6,
+  "plant": [
+   {
+    "at": 1.0,
+    "secs": 0.7,
+    "blind": true,
+    "do": "const Q = JSON.parse(atob(\"eyJrIjoyLCJ4Ijo0OTczLjUyNzgzMjAzMTI1LCJ6Ijo0NjkzMy40MDYyNSwiciI6MC41LCJmIjowfQ==\")), O = P.origin(), W = P.wood(), L = P.parts.light, base = Object.getPrototypeOf(W), near = (l) => l.map((t, i) => [Math.hypot(t[0] - Q.x, t[1] - Q.z), i]).sort((a, b) => a[0] - b[0])[0], cast = () => { for (const k of W.kinds.values()) for (const m of k.meshes) if (m?.cast && m.of === W.T) W.tell(m.cast, false); }, fresh = () => { const R = P.renderer, T = L.woods, w = T.width / 2, M = R.properties.get(P.parts.land.mesh.material)?.uniforms?.woodM?.value, V = L.dir.constructor, C = L.woodCam.clone(), S = R.shadowMap, was = [R.getRenderTarget(), R.autoClear, S.needsUpdate, T.viewport.clone(), T.scissor.clone(), R.getClearColor(L.sun.color.clone()), R.getClearAlpha()], e = P.eye; if (!M) throw Error(\"no such thing here\"); R.autoClear = false; S.needsUpdate = false; if (L.job) L.woodAt[L.job.i].stale = true;\n  for (let n = 0; n < 4; n++) { const r = n >> 1, m = M[n], g = m.elements; if (Math.abs(g[15] - 1) > 1e-6 || Math.abs(g[0]) > 0.1) continue; const right = new V(g[0], g[4], g[8]), half = 0.5 / right.length(), up = new V(g[1], g[5], g[9]).normalize(), dir = new V().crossVectors(right.normalize(), up), c = new V(0.5, 0.5, 0.5).applyMatrix4(m.clone().invert());\n    C.left = C.bottom = -half; C.right = C.top = half; C.position.copy(c).addScaledVector(dir, (C.near + C.far) / 2); C.up.set(0, 1, 0); C.lookAt(c); C.updateProjectionMatrix(); C.updateMatrixWorld(); for (const v of [T.viewport, T.scissor]) v.set((n & 1) * w, r * w, w, w); R.setRenderTarget(T); R.setClearColor(0xffffff, 1); R.clear(); R.setClearColor(was[5], was[6]);\n    const at = { x: e.x, z: e.z }, box = { m: c, right, up, half }; for (const it of [W.shades(at, r ? 1400 : 700, box, 0, true), P.low().shades(at, 600, box, 0), P.works.shades(at, r ? 1300 : 500, O)]) for (const l of it) if (l.length) { for (const q of L.casters.children) q.visible = l.includes(q); R.setRenderTarget(T); R.render(L.casters, C); } }\n  T.viewport.copy(was[3]); T.scissor.copy(was[4]); R.autoClear = was[1]; S.needsUpdate = was[2]; R.setRenderTarget(was[0]); };\nif (Q.k === 1) { if (on) { const l = P.works.all, h = near(l.map((w) => [w.site.x, w.site.z])); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const w = l[h[1]]; keep.w = w; keep.l = [w.near, w.far, ...w.turns].map((m) => [m.layers, m.layers.mask]); for (const [y] of keep.l) y.mask = 0; for (const s of w.site.smoke) s[1] -= 9000; } else if (keep.w) { for (const [y, m] of keep.l) y.mask = m; for (const s of keep.w.site.smoke) s[1] += 9000; keep.w = undefined; } P.works.from(O); }\nif (Q.k === 2) { if (on) { const T = W.T, l = []; for (let q = 0; q < T.length; q += 6) l.push([T[q], T[q + 2]]); const h = near(l); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const [x, z] = (keep.at = l[h[1]]); W.tell = function (m, hue) { const r = base.tell.call(this, m, hue), A = m.g.getAttribute(\"stand\")?.array; if (!hue && A) m.list.forEach((q, o) => { if (this.T[q * 6] === x && this.T[q * 6 + 2] === z) A[o * 4 + 3] = 0.001; }); return r; }; W.shades = function* (...a) { for (const l of base.shades.apply(this, a)) { const p = P.origin(); for (const m of l) { const A = m.geometry.getAttribute(\"stand\").array; for (let i = 0; i < m.geometry.instanceCount; i++) if (Math.abs(A[i * 4] - x + p.x) < 0.02 && Math.abs(A[i * 4 + 2] + z - p.z) < 0.02) A[i * 4 + 3] = 0.001; } yield l; } }; } else if (keep.at) { delete W.tell; delete W.shades; keep.at = undefined; } cast(); if (Q.f) fresh(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5,
+  "loud": false
+ },
+ {
+  "name": "v08",
+  "at": 19.5,
+  "pace": 1,
+  "up": 25,
+  "secs": 3,
+  "hz": 10,
+  "further": 1.6,
+  "open": 1.6,
+  "plant": [
+   {
+    "at": 1.1,
+    "secs": 0.9,
+    "blind": true,
+    "do": "const Q = JSON.parse(atob(\"eyJrIjowLCJ4Ijo2MDE0LjcxOTIzODI4MTI1LCJ6IjozOTcyMC44NTE1NjI1LCJyIjo5LCJmIjowfQ==\")), O = P.origin(), W = P.wood(), L = P.parts.light, base = Object.getPrototypeOf(W), near = (l) => l.map((t, i) => [Math.hypot(t[0] - Q.x, t[1] - Q.z), i]).sort((a, b) => a[0] - b[0])[0], cast = () => { for (const k of W.kinds.values()) for (const m of k.meshes) if (m?.cast && m.of === W.T) W.tell(m.cast, false); }, fresh = () => { const R = P.renderer, T = L.woods, w = T.width / 2, M = R.properties.get(P.parts.land.mesh.material)?.uniforms?.woodM?.value, V = L.dir.constructor, C = L.woodCam.clone(), S = R.shadowMap, was = [R.getRenderTarget(), R.autoClear, S.needsUpdate, T.viewport.clone(), T.scissor.clone(), R.getClearColor(L.sun.color.clone()), R.getClearAlpha()], e = P.eye; if (!M) throw Error(\"no such thing here\"); R.autoClear = false; S.needsUpdate = false; if (L.job) L.woodAt[L.job.i].stale = true;\n  for (let n = 0; n < 4; n++) { const r = n >> 1, m = M[n], g = m.elements; if (Math.abs(g[15] - 1) > 1e-6 || Math.abs(g[0]) > 0.1) continue; const right = new V(g[0], g[4], g[8]), half = 0.5 / right.length(), up = new V(g[1], g[5], g[9]).normalize(), dir = new V().crossVectors(right.normalize(), up), c = new V(0.5, 0.5, 0.5).applyMatrix4(m.clone().invert());\n    C.left = C.bottom = -half; C.right = C.top = half; C.position.copy(c).addScaledVector(dir, (C.near + C.far) / 2); C.up.set(0, 1, 0); C.lookAt(c); C.updateProjectionMatrix(); C.updateMatrixWorld(); for (const v of [T.viewport, T.scissor]) v.set((n & 1) * w, r * w, w, w); R.setRenderTarget(T); R.setClearColor(0xffffff, 1); R.clear(); R.setClearColor(was[5], was[6]);\n    const at = { x: e.x, z: e.z }, box = { m: c, right, up, half }; for (const it of [W.shades(at, r ? 1400 : 700, box, 0, true), P.low().shades(at, 600, box, 0), P.works.shades(at, r ? 1300 : 500, O)]) for (const l of it) if (l.length) { for (const q of L.casters.children) q.visible = l.includes(q); R.setRenderTarget(T); R.render(L.casters, C); } }\n  T.viewport.copy(was[3]); T.scissor.copy(was[4]); R.autoClear = was[1]; S.needsUpdate = was[2]; R.setRenderTarget(was[0]); };\nif (Q.k === 1) { if (on) { const l = P.works.all, h = near(l.map((w) => [w.site.x, w.site.z])); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const w = l[h[1]]; keep.w = w; keep.l = [w.near, w.far, ...w.turns].map((m) => [m.layers, m.layers.mask]); for (const [y] of keep.l) y.mask = 0; for (const s of w.site.smoke) s[1] -= 9000; } else if (keep.w) { for (const [y, m] of keep.l) y.mask = m; for (const s of keep.w.site.smoke) s[1] += 9000; keep.w = undefined; } P.works.from(O); }\nif (Q.k === 2) { if (on) { const T = W.T, l = []; for (let q = 0; q < T.length; q += 6) l.push([T[q], T[q + 2]]); const h = near(l); if (!h || h[0] > Q.r) throw Error(\"no such thing here\"); const [x, z] = (keep.at = l[h[1]]); W.tell = function (m, hue) { const r = base.tell.call(this, m, hue), A = m.g.getAttribute(\"stand\")?.array; if (!hue && A) m.list.forEach((q, o) => { if (this.T[q * 6] === x && this.T[q * 6 + 2] === z) A[o * 4 + 3] = 0.001; }); return r; }; W.shades = function* (...a) { for (const l of base.shades.apply(this, a)) { const p = P.origin(); for (const m of l) { const A = m.geometry.getAttribute(\"stand\").array; for (let i = 0; i < m.geometry.instanceCount; i++) if (Math.abs(A[i * 4] - x + p.x) < 0.02 && Math.abs(A[i * 4 + 2] + z - p.z) < 0.02) A[i * 4 + 3] = 0.001; } yield l; } }; } else if (keep.at) { delete W.tell; delete W.shades; keep.at = undefined; } cast(); if (Q.f) fresh(); }"
+   }
+  ],
+  "whole": true,
+  "stand": 0,
+  "lead": 1.5,
+  "loud": false,
+  "pitch": -0.12
+ }
+]
