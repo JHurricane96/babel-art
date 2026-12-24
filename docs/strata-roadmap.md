@@ -30,6 +30,7 @@ speed session loading and frame rate; a tester who looks through the days; the a
 **In talks: what comes next.** The owner wants many more countries, more kinds of animals and trees, peoples and civilizations, wonders, and
 high and low (cliffs, mountains, floating islands, underground). Height and countries belong together, they say, and what worked was to begin
 anew with twelve and add to all of them side by side until they came alive. Nothing of it is built before it is agreed.
+What is drawn already, by country, and what is missing: [the artist's list](strata-art-set.md); a new country asks for about a dozen pieces.
 
 ## Order
 
