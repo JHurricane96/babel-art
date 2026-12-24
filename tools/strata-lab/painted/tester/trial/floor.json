@@ -1,0 +1,90 @@
+[
+ {
+  "name": "floor30",
+  "at": 7.5,
+  "pace": 30,
+  "up": 30,
+  "pitch": -0.35,
+  "secs": 2,
+  "stand": 0.2,
+  "further": 1.6,
+  "open": 1.6,
+  "floor": 200,
+  "film": [
+   0,
+   0.3,
+   0.6,
+   1,
+   1.5,
+   2
+  ],
+  "pics": 4,
+  "more": 0
+ },
+ {
+  "name": "floor6",
+  "at": 7.5,
+  "pace": 6,
+  "up": 30,
+  "pitch": -0.35,
+  "secs": 2.5,
+  "stand": 0.2,
+  "further": 1.6,
+  "open": 1.6,
+  "floor": 200,
+  "film": [
+   0,
+   0.3,
+   0.6,
+   1,
+   1.5,
+   2
+  ],
+  "pics": 4,
+  "more": 0
+ },
+ {
+  "name": "bamboo6",
+  "at": 34.3,
+  "pace": 6,
+  "up": 1.7,
+  "yaw": -1.239,
+  "secs": 2.5,
+  "stand": 0.4,
+  "further": 1.6,
+  "open": 1.6,
+  "floor": 400,
+  "film": [
+   0,
+   0.3,
+   0.6,
+   1,
+   1.5,
+   2
+  ],
+  "pics": 4,
+  "more": 0
+ },
+ {
+  "name": "bamboo30",
+  "at": 34.25,
+  "pace": 30,
+  "up": 8,
+  "yaw": -1.239,
+  "secs": 2,
+  "stand": 0.2,
+  "further": 1.6,
+  "open": 1.6,
+  "floor": 400,
+  "film": [
+   0,
+   0.3,
+   0.6,
+   1,
+   1.5,
+   2
+  ],
+  "pics": 4,
+  "more": 0
+ }
+]
