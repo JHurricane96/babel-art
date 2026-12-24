@@ -233,3 +233,6 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Checks that fail for no fault of the page:** `casters` where a storm stands in the sky (27.7 km of 20261224: only the clouds move). `onward --patient` takes longer than a quarter of an hour on GitHub's machines.
 - **Small animals' shadows are fainter from far off** (painted page, 2026-12-24): six hares at 14.2 km of 20261224 darken the ground half as much seen from 250 m as from 60 m, and about three quarters as much from 170 m on
   (`walk.mjs company --at=14.2`). Probably because they are hardly larger than a point of the far shadows' picture. Nothing of it comes at once; larger animals are within a third all the way.
+- **Lakes and their borders** (`regions.ts`, 2026-12-24). A lake's level goes by the countries' cells, how much of a country there is by the same border as it wanders. On 20261227 a maple lake (31.8 km) still ends in a step and a
+  straight shore of 165 m. 018b8f3 let lakes end before either border, and so cut others off dead straight (471 m in the mirror flats, 225 m at the maple lakes of 20261224): taken out the same day. A cure has to let the level wander with
+  the border. `npx tsx painted/tester/straight.ts DAYS 200 100` and `shores.ts DAYS` tell both faults.
