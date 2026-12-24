@@ -104,6 +104,11 @@ Then, with the claude-artifacts tools:
 - **How soon:** the page asks for jobs every five seconds, out of view too, and takes them in the order in which they came to it. Write the real time in `at` (`date -u`): it is only shown and sorted by, but
   invented times confuse whoever looks. (Before version 4,
   2026-12-24 03:32 UTC, one waited more than 40 s with nothing else going on, and one failed because its code could not be fetched at the first try.) One job is drawn at a time: most of a wait is the job before.
+- **It makes way for whoever uses the card** (version 7): before each job, and every 20 s within one (held for half a second between two frames), it asks the card thirty tiny questions. If a quarter of them are answered
+  late three times within three seconds, something else is drawing: it holds the job, says so (`elsewhere` in `desk/now`), and goes on half a minute after the card is free. A `timed` job is not held; if the card was in
+  use right after it, its document says `shared: true`: do not believe its times. `late` in a job's document: how many of a hundred were late, before it, and at each look.
+  Measured on the laptop: free, one in ten took over 1.2 ms; beside another picture of 9 ms at 58 a second, one in four over 4.9. **A rested card is slow by itself:** the same picture took 14.2 ms for the first 160 ms,
+  then 2.4; after 2 s of rest 6. So warm it for half a second before you time anything short.
 - **It has to be loaded anew every three hours:** claude.ai lets an open tab read its files for some three hours after it was loaded. After that each is "404", while the list of jobs goes on, and new versions
   no longer reach the tab either (2026-12-24: loaded 08:11 UTC, good at 11:19, refused at 11:21, and so till the owner loaded it at 20:57). A new version loads it anew, so the render machine's session puts one up
   every 2 h 15 min. Since version 6 a job is then not failed but put back into the line; `desk/now` says `loaded` and, if files cannot be read, `shut`.
