@@ -1,10 +1,10 @@
 {
- "at": "2026-12-24 15:08:32",
+ "at": "2026-12-24 15:39:38",
  "parts": 20,
  "frames": 240,
  "fps": 30,
  "limit": 600,
- "commit": "06df0b101947cd81dacf1f4db99bcf64e1e8c442",
+ "commit": "7b2a16e4439bc19811693bf45b850e84cd8cab14",
  "run": [
   "tools/strata-lab/painted/walk.mjs",
   "film",
