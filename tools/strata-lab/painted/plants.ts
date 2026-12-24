@@ -91,11 +91,9 @@ const TREE = {
     // (change: from where to where, m, or never; how large the next one is drawn.)
     float becomes() {
       #ifdef CASTS
-      // (its shadow has gone over into the next one's shape before the sharp shadows end, whatever the tree itself looks like there: those beyond are thrown by that next version. With the nearest version's own
-      // shape as far as there, a third of a bamboo's shadow was another within 8 m of walk (shades.ts). And not close by: a leaf that grows into another moves the edges of its shade by whole points of
-      // the shadow map, 5 cm at once, before our feet)
-      if (band.y > 0.0 || change.y <= 0.0) return 0.0;
-      float gone = min(castAt.y, change.y * turn.w), from = min(castAt.x, 0.45 * gone), s = clamp(log(max(distance(stand.xz, eyeAt.xz), 1.0) / from) / log(gone / from), 0.0, 1.0); return mix(s, s * s * (3.0 - 2.0 * s), 0.4);
+      // (not its shadow: that is of the version's own shape, and dissolves into the next one's where that takes over. A leaf that grew into another moved the edges of its shade, and those go by whole points of
+      // the shadow map: 5 cm at once, all along it, before our feet)
+      return 0.0;
       #endif
       if (change.y <= 0.0) return 0.0; float t = clamp(log(max(distance(stand.xz, eyeAt.xz) / turn.w, 1.0) / change.x) / log(change.y / change.x), 0.0, 1.0); return mix(t, t * t * (3.0 - 2.0 * t), 0.4); }
     // How far the wind has moved a point of a tree (v, from its foot): the whole of it leans with the gusts that reach it, a little late, and

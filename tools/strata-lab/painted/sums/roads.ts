@@ -2,10 +2,10 @@
 // The day's road by arithmetic, no page (road.ts): is every kind of thing built as often, and as far from the next, as when each walk had a way of its own, and are the lanes from the places no harder to walk?
 //   node worlds.mjs OUT --days=10 && npx tsx painted/sums/roads.ts OUT 20261223 20261224 ...
 import { hash2 } from "../../vista/common";
-import { type Journey, cumulativeOf, pointAt, refine } from "../../vista/journey";
+import { type Journey, cumulativeOf, pointAt, refine, steepest, walls } from "../../vista/journey";
 import { G, ground } from "../../vista/land";
 import { openDay } from "./opened";
-import { lead, stretch } from "../road";
+import { dayOf, lead, stretch } from "../road";
 import { site } from "../sites";
 
 type Way = [number, number][];
@@ -38,12 +38,17 @@ function judge(w: Way) {
   }
   return { steep, turn, wet };
 }
+/** Spots where the road goes over a wall, and the highest there is. */
+const over: string[] = [];
 const now: Built[] = [],
   was: Built[] = [],
   lanes: { now: ReturnType<typeof judge>; was: ReturnType<typeof judge> }[] = [];
 for (const day of days) {
   const { journey: j, end, spots, road: R, plots: P } = openDay(dir, day);
   if (!R || !P) throw new Error(`${day} has no road in its file`);
+  const w = walls(R.way, 5),
+    u = R.spurs.flatMap((l) => (l ? [...walls(l.on, 5), ...walls(l.back, 5)] : []));
+  over.push(`${day}: ${w.length} on the road, ${steepest(R.way).toFixed(0)} m the highest${w.length ? `, by ${[...new Set(w.map((q) => { let b = 0; R.way.forEach((v, i) => Math.hypot(v[0] - q[0], v[1] - q[1]) < Math.hypot(R.way[b][0] - q[0], R.way[b][1] - q[1]) && (b = i)); return `${(dayOf(R, R.at[b]) / 1000).toFixed(1)} km`; }))].join(", ")}` : ""}; ${u.length} on the lanes`);
   P.forEach((q, i) => now.push({ kind: q.kind, gap: i ? q.s - P[i - 1].s : undefined }));
   // (as it was: one after another from where one came to, whatever stood in the way)
   for (const from of [0, 6000]) {
@@ -81,3 +86,4 @@ for (const k of ["was", "now"] as const) {
   const n = (f: (l: ReturnType<typeof judge>) => boolean) => lanes.filter((l) => f(l[k])).length;
   console.log(`the first ${FAR} m from ${lanes.length} places, ${k === "was" ? "as it was" : "now      "}: steeper than 0.6 in ${n((l) => l.steep > 0.6)}, a turn over 60 degrees in ${n((l) => l.turn > 60)}, over 90 in ${n((l) => l.turn > 90)}, through water in ${n((l) => l.wet > 0)}`);
 }
+console.log(`over walls (5 m and more within 12):\n  ${over.join("\n  ")}`);

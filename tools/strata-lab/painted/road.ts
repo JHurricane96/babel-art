@@ -1,8 +1,9 @@
 // The day's way as it is walked, found once for the whole day, and all that is built along it. So a day has one way, one row of houses, and the trees keep clear of the same lanes, whoever comes to it from
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
 import { hash2 } from "../vista/common";
-import { type Journey, append, cumulativeOf, pointAt, refine } from "../vista/journey";
+import { type Journey, append, cumulativeOf, pointAt, refine, tailOf, walls } from "../vista/journey";
 import { G, ground } from "../vista/land";
+import { cut } from "./glide";
 import { site } from "./sites";
 import type { Spot } from "./survey";
 
@@ -65,8 +66,9 @@ export function road(j: Journey, total: number, places: Spot[]): Road {
   for (let c = 0; c < total - 1; ) {
     const to = Math.min(total, c + 2500),
       [x, z] = way[way.length - 1],
-      // (wading where there is no other way)
-      w = refine(j, x, z, to, SHORE) ?? refine(j, x, z, to, SHORE, true);
+      // (over no wall, if there is a way round; wading where there is no other way)
+      firm = { tail: way.length > 1 ? tailOf(way) : [], closely: true },
+      w = refine(j, x, z, to, SHORE, false, firm) ?? refine(j, x, z, to, SHORE, true, firm);
     c = to;
     if (!w || w.length < 2) continue;
     if (way.length < 2) way = w;
@@ -120,17 +122,17 @@ export function spur(R: Road, p: { x: number; z: number; at: number }): Spur | u
     lane = (by: 1 | -1): { l: Way; to: number } | undefined => {
       let best: { l: Way; to: number } | undefined,
         least = 1e9;
-      for (const k of [1, 1.35, 1.8, 0.75, 1.15, 1.55, 0.6, 2.1, 2.5, 3, 3.6]) {
+      for (const k of [1, 1.5, 0.7, 2.2, 3.2]) {
         const to = s + by * far * k;
         if (to < ALONG || to > end - ALONG) continue;
-        const w = refine(j, p.x, p.z, to, 1) ?? refine(j, p.x, p.z, to, 1, true);
+        const w = refine(j, p.x, p.z, to, 1, false, { tail: [], tries: 20 }) ?? refine(j, p.x, p.z, to, 1, true, { tail: [], tries: 20 });
         if (!w || w.length < 2) continue;
         const l: Way = w.slice();
         append(l, by > 0 ? piece(R, to, to + ALONG) : piece(R, to - ALONG, to).reverse());
         l[0] = [p.x, p.z];
-        const h = hard(l);
+        const h = hard(l) + walls(l).length;
         if (h < least) (least = h), (best = { l, to: to + by * ALONG });
-        if (h === 0) break;
+        if (h < 0.3) break;
       }
       return best;
     },
@@ -144,8 +146,7 @@ const ALONG = 130;
  * where one goes from a place to the road, nor round a place, for each was chosen for its view as it is. */
 export function plots(R: Road, places: Spot[], seed: number): Plot[] {
   const out: Plot[] = [],
-    end = R.at[R.at.length - 1],
-    lanes = R.spurs.flatMap((u) => (u ? [...u.back, ...u.on] : []));
+    end = R.at[R.at.length - 1];
   let s = 160 + 200 * hash2(seed, 1, 827),
     nth = Math.floor(5 * hash2(seed, 3, 827)),
     // (what stood in the way of a lane or of something else is tried for a little further on, and nothing else in its place: a hamlet is refused far more often than a cairn, and a floating rock hardly ever,
@@ -155,13 +156,12 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
   while (s + 80 < end) {
     const [x, z] = pointAt(R.way, R.at, s),
       own = 1 + (Math.floor(Math.abs(x * 3.1 + z * 1.7)) % 60000),
-      it = site(stretch(R, s), own, as, true, nth),
-      // (nor on another bend of the road, nor in what stands by that)
-      clear = (a: number, b: number) => it!.floats || it!.clear.every(([u, v, r]) => Math.hypot(u - a, v - b) > r + 1.5),
+      near = clearOf(R, s),
+      it = site(stretch(R, s), own, as, true, nth, near),
+      // (what is built looks for its room beside all lanes by itself; but boats lie where the water is, and somebody may wade there)
       free =
         it &&
-        lanes.every(([a, b]) => clear(a, b)) &&
-        R.way.every(([a, b], i) => Math.abs(R.at[i] - s) < 100 || clear(a, b)) &&
+        (it.floats || it.clear.every(([u, v, r]) => near.every(([a, b]) => Math.hypot(u - a, v - b) > r - 0.9))) &&
         places.every((p) => Math.hypot(p.x - it.x, p.z - it.z) > it.r + 110) &&
         out.every((q) => Math.hypot(q.x - it.x, q.z - it.z) > it.r + q.r + 40);
     if (it && free) {
@@ -233,3 +233,19 @@ export function lanes(R: Road, x0: number, z0: number, span: number, more: Way[]
     return inside.includes(true) ? [...l.slice(Math.max(0, inside.indexOf(true) - 1), inside.lastIndexOf(true) + 2), [NaN, NaN] as [number, number]] : [];
   });
 }
+/** Where nothing may be built round a metre of the road: all lanes of the day that come near it, now or later, and the line the eye takes along them at 30x, for it cuts the bends (glide.ts). Asked once more when
+ * a thing is made, so that it stands where it was planned. */
+export function clearOf(R: Road, s: number): Way {
+  let all = kept.get(R);
+  if (!all) {
+    const six = (l: Way): Way => {
+      const at = cumulativeOf(l);
+      return Array.from({ length: Math.floor(at[at.length - 1] / 6) + 1 }, (_, i) => pointAt(l, at, i * 6));
+    };
+    all = [R.way, ...R.spurs.flatMap((u) => (u ? [u.back, u.on] : []))].filter((l) => l.length > 1).flatMap((l) => [...six(l), ...cut(l)]);
+    kept.set(R, all);
+  }
+  const [x, z] = pointAt(R.way, R.at, s);
+  return all.filter(([a, b]) => Math.hypot(a - x, b - z) < 420);
+}
+const kept = new WeakMap<Road, Way>();

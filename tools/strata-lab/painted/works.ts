@@ -2,7 +2,6 @@
 import * as THREE from "three";
 import { EYE, flowing } from "../concept/stage/flow";
 import { AIR } from "../concept/stage/wind";
-import { hash2 } from "../vista/common";
 import { GRAIN, SHADE1, thinning } from "./plants";
 import type { Plot } from "./road";
 import type { Built, Site } from "./sites";
@@ -87,6 +86,8 @@ export class Works {
   /** All that is built along the day's road (road.ts), the same wherever one comes from, each known by where it stands (m along the road); and the stretch of road round a metre of it. */
   plots: Plot[] = [];
   stretch?: (mark: number) => [number, number][];
+  /** Where nothing may be built round it. */
+  lanes?: (mark: number) => [number, number][];
   /** Those asked for before anything else was ready for them. */
   private asked = new Map<number, Promise<Site | undefined>>();
   /** How far along the way streams have been looked for. */
@@ -113,7 +114,7 @@ export class Works {
     if (!this.on) return;
     const near = this.near(mark, x, z);
     if (!perhaps) for (const s of [...this.asked.keys()]) if (!near.some((q) => q.s === s)) this.asked.delete(s);
-    for (const q of near) if (!this.asked.has(q.s)) this.asked.set(q.s, this.make(this.stretch!(q.s), q.seed, q.as, q.nth));
+    for (const q of near) if (!this.asked.has(q.s)) this.asked.set(q.s, this.make(this.stretch!(q.s), q.seed, q.as, q.nth, this.lanes!(q.s)));
   }
   /** What throws shadows beyond the sharp ones (Light.casters); and whether there is more of it than when this was last looked at. */
   casters?: THREE.Scene;
@@ -133,7 +134,7 @@ export class Works {
   /** Where the origin is, as last told. */
   private now?: { x: number; z: number };
   /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
-  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, /** Whether there is a picture to be seen. */ private seen: () => boolean, private clearing: (at: [number, number, number][]) => void) {
+  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number, lane?: [number, number][]) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, /** Whether there is a picture to be seen. */ private seen: () => boolean, private clearing: (at: [number, number, number][]) => void) {
     this.group.add(this.smoke.mesh);
   }
   private dummy?: THREE.Mesh;
@@ -168,7 +169,7 @@ export class Works {
   async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string, plot?: Plot) {
     const my = this.trip;
     this.making++;
-    const site = await ((plot && this.asked.get(plot.s)) ?? this.make(way, seed, kind, plot?.nth ?? 0)).finally(() => void this.making--);
+    const site = await ((plot && this.asked.get(plot.s)) ?? this.make(way, seed, kind, plot?.nth ?? 0, plot && this.lanes!(plot.s))).finally(() => void this.making--);
     if (!site || my !== this.trip) return undefined;
     // (where nothing is shown yet, it is simply there)
     soft &&= this.seen();

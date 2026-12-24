@@ -137,9 +137,11 @@ try {
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
   if (what.includes("way")) {
-    const r = await page.evaluate(async ([pace, km, lean]) => {
-      const dt = 1 / 30, P = painted, o = { frames: 0, low: 99, lowAt: 0, high: 0, turn: 0, turnAt: 0, tilt: 0, jump: 0, jumpAt: 0, seen: 0, shut: 0, worth: 0, room: 9e9, rose: 0, climb: 0, off: 0, waited: 0, sums: 0 }, rest = () => new Promise((f) => setTimeout(f, 4));
+    // (--start=4.75: from that kilometre of the day, by the bar)
+    const r = await page.evaluate(async ([pace, km, lean, start]) => {
+      const dt = 1 / 30, P = painted, o = { frames: 0, low: 99, lowAt: 0, high: 0, turn: 0, turnAt: 0, tilt: 0, jump: 0, jumpAt: 0, seen: 0, shut: 0, worth: 0, room: 9e9, rose: 0, climb: 0, off: 0, waited: 0, sums: 0, hops: 0, hop: 0, hopAt: 0 }, Y = [], rest = () => new Promise((f) => setTimeout(f, 4));
       P.lean.on = lean;
+      if (start >= 0) for (void P.seek(1000 * start); !(P.ready() && P.aim() === undefined && Math.abs(P.where().day - 1000 * start) < 200); ) await rest();
       P.walk(true, pace);
       P.pose(0);
       let w = P.where(), prev = w;
@@ -152,6 +154,9 @@ try {
         w = P.where();
         if (w.up < o.low) (o.low = w.up), (o.lowAt = w.day);
         o.high = Math.max(o.high, w.up);
+        // (does the camera hop: how far is it off an even climb within two thirds of a second? The looks from above, that rise and sink by themselves, are left out)
+        Y.push(P.parts.cam.position.y - P.rise.now); const m = Y.length - 1, d = m < 20 ? 0 : Math.abs(Y[m] - 2 * Y[m - 10] + Y[m - 20]);
+        if (d > o.hop) (o.hop = d), (o.hopAt = w.day); if (d > 1.5 && !(o.last > m - 30)) o.hops++, (o.last = m);
         const t = Math.abs(Math.atan2(Math.sin(w.yaw - prev.yaw), Math.cos(w.yaw - prev.yaw))) / dt, j = Math.hypot(w.x - prev.x, w.z - prev.z) / dt;
         if (t > o.turn) (o.turn = t), (o.turnAt = w.day);
         o.tilt = Math.max(o.tilt, Math.abs(w.pitch - prev.pitch) / dt);
@@ -166,10 +171,11 @@ try {
       o.laid = P.notes.filter((n) => n.what === "fine" || n.what === "middle").map((n) => [n.what, Math.round(n.ms)]);
       o.origins = P.notes.filter((n) => n.what === "origin").length;
       return o;
-    }, [pace, Number(opt("km", 3)), !args.includes("--ahead")]);
+    }, [pace, Number(opt("km", 3)), !args.includes("--ahead"), Number(opt("start", -1))]);
     const deg = (a) => ((a * 180) / Math.PI).toFixed(1), v = 1.35 * pace;
     console.log(`walked ${opt("km", 3)} km at ${pace}x in ${r.frames} steps, ${r.laid.length} layings, ${r.origins} moves of the origin, ${since()}`);
     tell(r.low > 1.6, `camera never lower than ${r.low.toFixed(1)} m over the ground (at ${(r.lowAt / 1000).toFixed(2)} km), at most ${r.high.toFixed(1)}`);
+    tell(!r.hops, `hops ${r.hops} times; ${r.hop.toFixed(1)} m off an even climb within two thirds of a second at most (at ${(r.hopAt / 1000).toFixed(2)} km)`);
     tell(r.turn < 0.24, `turns at most ${deg(r.turn)} degrees a second (at ${(r.turnAt / 1000).toFixed(2)} km), tilts at most ${deg(r.tilt)}`);
     tell(r.jump < v * 1.6 + 2, `moves at most ${r.jump.toFixed(1)} m/s (at ${(r.jumpAt / 1000).toFixed(2)} km), ${r.off.toFixed(1)} m off the way`);
     console.log(`     a slope close by fills the view ${((100 * r.shut) / r.seen).toFixed(0)}% of the time; what is to be seen is worth ${(r.worth / r.seen).toFixed(2)} (--ahead: with the head kept to the way)`);

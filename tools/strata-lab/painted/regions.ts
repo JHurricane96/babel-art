@@ -826,12 +826,6 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         c = iv * n + iu;
       let m = near[c];
       if (!m) return h;
-      // (the same without the border's wandering: the water's level goes by these cells, how much of a country there is by those, and a lake must end before either)
-      const u0 = Math.min(n - 1.001, Math.max(0, x / L.cell - 0.5)),
-        v0 = Math.min(n - 1.001, Math.max(0, n - z / L.cell - 0.5)),
-        gu = u0 % 1,
-        gv = v0 % 1,
-        c0 = Math.floor(v0) * n + Math.floor(u0);
       let sum = 0,
         got = 0,
         most = 0;
@@ -843,8 +837,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         // (in a level country a lake's bed comes up toward the border till it is as high as the shore: water ended there in the middle of a lake, in a wall)
         // (by the cells two deep in it and level all round, softened between their middles: so it is all the way up in every cell at the border, be it only one of another country)
         const in2 = (q: number) => (region[q] === here[k] ? deepIn[q] : 0),
-          in4 = (q: number, a: number, b: number) => smooth(0, 1, (in2(q) * (1 - a) + in2(q + 1) * a) * (1 - b) + (in2(q + n) * (1 - a) + in2(q + n + 1) * a) * b),
-          bed = LEVEL[here[k]] ? in4(c, fu, fv) * in4(c0, gu, gv) : 1;
+          bed = LEVEL[here[k]] ? smooth(0, 1, (in2(c) * (1 - fu) + in2(c + 1) * fu) * (1 - fv) + (in2(c + n) * (1 - fu) + in2(c + n + 1) * fu) * fv) : 1;
         // (each keeps to itself: what lies between two is narrow)
         w = smooth(0.12, 0.88, w);
         S.level = -1e9;
