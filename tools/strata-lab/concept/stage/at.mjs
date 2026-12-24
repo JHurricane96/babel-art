@@ -2,7 +2,7 @@
 //   node at.mjs SCENE.ts OUT T1,T2,... [--look=paint] [--w=960] [--h=540] [--smear=0] [--deform=0.85] [--view=NAME] [--final]      writes OUT-T1.png ...
 // The browser stays open between runs and draws with Mesa (../../../render-machine/warm.mjs), about twice as fast; --cold starts one of its own, as film.mjs does here (SwiftShader).
 // --final draws at twice the size and brings it down: smoother edges, for a picture to show. About 25 s for the first here (no graphics card) and 6 to 12 for each more. With --smear the frames before are drawn
-// too, for the paint they leave (much slower: do that on the drawing machine).
+// too, for the paint they leave (30 of them, much slower: do that on the drawing machine; --before=8 is enough for what is quick).
 import { build } from "esbuild";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -20,7 +20,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   S = (f) => JSON.stringify(join(HERE, f)),
   js = (await build({ stdin: { contents: `import { openStage, SETS, skyClear } from ${S("stage.ts")}; import { Styler } from ${S("looks.ts")}; import { AIR } from ${S("wind.ts")}; import s0 from ${JSON.stringify(resolve(scene))}; AIR.deform.value = ${deform};
     const s = SETS[${JSON.stringify(look)}](typeof s0 === "function" ? s0(${JSON.stringify(opt("view", ""))}) : s0), o = openStage(s, document.getElementById("c"), ${w}, ${h}, ${args.includes("--final") ? 2 : 1}, false), p = o.pipe(${w}, ${h});
-    window.at = (t) => { const st = skyClear(new Styler(${JSON.stringify(look)}, ${w}, ${h}, ${look === "clean" ? "undefined" : 0.75}, ${smear})), n = ${smear ? 30 : 2}; let png = "";
+    window.at = (t) => { const st = skyClear(new Styler(${JSON.stringify(look)}, ${w}, ${h}, ${look === "clean" ? "undefined" : 0.75}, ${smear})), n = ${smear ? Number(opt("before", 30)) : 2}; let png = "";
       for (let i = n; i >= 0; i--) { o.go(t - i / 30); p.frame(); png = st.draw({ renderer: o.renderer, world: o.world, cam: o.cam, mats: o.mats, sky: o.sky, img: p.out.texture, depth: p.depth, W: p.out.width, H: p.out.height }, { png: i === 0, flicker: false }); }
       return png; };`, resolveDir: HERE, loader: "ts" }, bundle: true, format: "iife", write: false, target: "es2022", logLevel: "error" })).outputFiles[0].text,
   dir = mkdtempSync(join(tmpdir(), "at-"));
