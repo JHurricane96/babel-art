@@ -16,10 +16,23 @@ again() {
   done
   return 1
 }
-# (sudo's own processes can only be stopped from within)
-get_apt() { again 120 sudo timeout -k 5 100 bash -c 'dpkg --configure -a; apt-get update -q && apt-get install -yq ffmpeg libegl-mesa0 libegl1 libgl1-mesa-dri >/dev/null' >&2; }
+# Ubuntu's packages, from one place and, if that hangs, from the other: on a machine that could not reach the first, it stayed so however often it was asked (it broke five films on
+# 2026-12-24, one machine each). Only these lists are asked, not the image's others. It usually takes 10 to 30 s. (sudo's own processes can only be stopped from within)
+MIRRORS=${MIRRORS:-http://azure.archive.ubuntu.com http://archive.ubuntu.com https://mirrors.edge.kernel.org http://azure.archive.ubuntu.com}
+get_apt() {
+  local m list said
+  list=$(mktemp) said=$(mktemp)
+  for m in $MIRRORS; do
+    printf "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] $m/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME")%s main universe\n" '' -updates -security >"$list"
+    chmod a+r "$list"
+    sudo timeout -k 5 60 bash -c 'dpkg --configure -a; O="-o Dir::Etc::sourcelist=$1 -o Dir::Etc::sourceparts=- -o Acquire::http::Timeout=12 -o Acquire::Retries=1"
+      apt-get update -q $O && apt-get install -yq --no-install-recommends $O ffmpeg libegl-mesa0 libegl1 libgl1-mesa-dri' _ "$list" >"$said" 2>&1 && return
+    echo "== after $((SECONDS - T0)) s, from elsewhere: $m hung or failed: $(grep -vE '^(Get|Hit|Selecting|Preparing|Unpacking)' "$said" | tail -2 | tr '\n' ' ' | cut -c1-200)"
+  done
+  return 1
+}
 get_browser() { again 60 npm install -g playwright@1.63.0 >&2 && again 90 playwright install chromium >&2; }
-get_apt 2>&1 | grep -E "^==|^E:" &
+get_apt &
 again 90 npm ci --no-audit --no-fund 2>&1 | grep -E "^==|ERR" &
 get_browser 2>&1 | grep -E "^==|rror" &
 wait
