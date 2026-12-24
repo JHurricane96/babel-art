@@ -87,12 +87,8 @@ const TREE = {
   decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
     // As it goes further off a version becomes the next one, point by point (trees.ts, towards), and is just that when the next takes over: nothing is seen of it.
     // (change: from where to where, m, or never; how large the next one is drawn.)
+    // (its shadow grows into the next version's with it. 5e576fc gave each version a shadow of its own shape, dissolving into the next one's: taken back the same day as a suspect at the maple lakes, not proven)
     float becomes() {
-      #ifdef CASTS
-      // (not its shadow: that is of the version's own shape, and dissolves into the next one's where that takes over. A leaf that grew into another moved the edges of its shade, and those go by whole points of
-      // the shadow map: 5 cm at once, all along it, before our feet)
-      return 0.0;
-      #endif
       if (change.y <= 0.0) return 0.0; float t = clamp(log(max(distance(stand.xz, eyeAt.xz) / turn.w, 1.0) / change.x) / log(change.y / change.x), 0.0, 1.0); return mix(t, t * t * (3.0 - 2.0 * t), 0.4); }
     // How far the wind has moved a point of a tree (v, from its foot): the whole of it leans with the gusts that reach it, a little late, and
     // swings back in its own time, the slower the taller; its limbs dip and rise, each side on its own; its leaves shiver. (After the
