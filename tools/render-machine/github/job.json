@@ -1,1 +1,20 @@
-{ "note": "film.sh writes here what to film" }
+{
+ "at": "2026-12-24 10:14:28",
+ "parts": 2,
+ "frames": 60,
+ "fps": 30,
+ "limit": 1200,
+ "commit": "cb81fc8ae4da0906b70d890fac2c66edd4adec5d",
+ "run": [
+  "../tools/strata-lab/painted/tester/gate.mjs",
+  "run",
+  "--draw=11",
+  "--part={from}",
+  "--parts=2",
+  "--each=1",
+  "--days=20261224",
+  "--root=.",
+  "--limit=1080",
+  "--out={out}"
+ ]
+}
