@@ -85,6 +85,9 @@ const LIT = {
 };
 // (The hills' shadows, now and before, of two grids, are layers of one picture: `layer`. Direct3D, which draws for every browser on Windows, lets a pixel read 16 pictures and no
 // more, and the ground is not drawn at all if it asks for 17: `limits.mjs` counts.)
+/** How deep the sharp shadows' box is (m, toward the sun); and the most by which a shadow begins behind what throws it. */
+const SUN_DEEP = 1590,
+  BIAS = 0.477;
 /** How many points the sharp shadows' grid has gone on: what is counted from here lies still on the land, though the square goes with us. */
 export const GRID = { value: new THREE.Vector2() };
 /** Half as wide as each of the pictures of the far shadows (m). */
@@ -282,8 +285,8 @@ export class Light {
     const s = this.sun;
     s.castShadow = true;
     s.shadow.mapSize.set(fine, fine);
-    Object.assign(s.shadow.camera, { left: -near, right: near, top: near, bottom: -near, near: 10, far: 1600 });
-    s.shadow.bias = -0.0003;
+    Object.assign(s.shadow.camera, { left: -near, right: near, top: near, bottom: -near, near: 10, far: 10 + SUN_DEEP });
+    s.shadow.bias = -BIAS / SUN_DEEP;
     s.shadow.normalBias = near / 1100;
     s.shadow.radius = 1.6;
     this.layers = new THREE.WebGLArrayRenderTarget(1024, 1024, 6, { depthBuffer: false });
@@ -440,6 +443,9 @@ export class Light {
     this.gridAt.copy(c);
     this.gridStep = step;
     this.sun.position.copy(c).addScaledVector(this.dir, 800);
+    // (how much nearer to the sun a thing must be to throw a shadow on a place: as much as a point of the map is out by where the light falls so low, and no more. It was 48 cm at every hour, and whatever is
+    // lower threw none at its own foot: animals seemed to float beside their shadows)
+    this.sun.shadow.bias = -Math.min(BIAS, Math.max(0.07, (1.6 * step * Math.hypot(this.dir.x, this.dir.z)) / Math.max(0.02, this.dir.y))) / SUN_DEEP;
     this.sun.target.position.copy(c);
     this.sun.target.updateMatrixWorld();
     LIT.nearAt.value.set(c.x, c.y, c.z, n);

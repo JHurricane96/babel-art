@@ -14,6 +14,7 @@
 //   ask     puts any question to the page: --js=FILE (as warm.mjs takes it); on the owner's laptop, by the render desk, in seconds
 //   onward  does anything come, go or change its shape at once? We go straight on and look all the while from where we began: whatever changes from frame to frame is a seam
 //           (what only somebody behind us would see is left out of it: what dissolves right before us, blades of grass that turn to us, the back edge of the sharp shadows, and what drifts in the air. With --patient, as on the page)
+//           (It makes too much of what stands right by where it began: a bush 3 m off turns into its plainer version for a walker who is 12 m past it. At the maple lakes, 31.8 km, that is most of it)
 //           (--at=km,... --pace=2 --far=40 --up=60 from above; --less=far,sharp,trees,low,grass,built to find out whose it is; --out=PATH: before and after of the largest)
 //   shadows do they end some way round us, or change there? From 60 m up, what lies in shadow at each distance, against the same with sharp ones everywhere (--at=km,...; --out=PATH; --turn=radians)
 //   company do the animals' and people's shadows and reflections come and go with them, or change as we come nearer? One herd, seen as large from every distance: how much of the picture is its shadow
