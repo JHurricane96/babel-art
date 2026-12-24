@@ -56,6 +56,7 @@ const ORYX: Build = {
 // a pale saddle, pale stockings under a skirt of long hair.
 const MX = { coat: hex("#3f322b"), warm: hex("#5d483a"), saddle: hex("#a48d70"), leg: hex("#94826a"), horn: hex("#cfc2a6"), tip: hex("#4a4038"), nose: hex("#8d8072") };
 const MUSK: Build = {
+  tucks: true,
   coat: MX.coat,
   under: MX.coat,
   round: [[62, 20, -20, -62], [70, 40, 12, -16, -46, -76], [80, 58, 36, 14, -8, -30, -54, -80]],
@@ -97,17 +98,30 @@ const MUSK: Build = {
       k.rod(Array.from({ length: n + 1 }, (_, i) => at(i / n)), Array.from({ length: n + 1 }, (_, i) => lerp(0.062, 0.008, (i / n) ** 1.2)), (i) => mix(MX.horn, MX.tip, smooth(0.62, 0.95, i / n)));
     }
     ears(k, -0.06, -0.01, 0.12, 0.12, 0.034, MX.coat, 0.3);
-    // the skirt: long locks all along its lower edge, and a beard and a mane under the neck
-    for (const s of [1, -1])
-      each([7, 20, 40][k.detail], (t) => {
-        const x = lerp(-0.84, 0.66, t),
-          up = -0.62 - 0.3 * k.R(),
-          a = k.on(x, up, s, 0.0),
-          way = norm(add(sub(k.on(x - 0.12, up, s), a), [0, -0.34, 0.03 * s]));
-        k.lock(a, way, 0.17 + 0.07 * k.R(), [0.075, 0.05, 0.032][k.detail], tone(mix(MX.coat, MX.warm, 0.6 * k.R()), 0.85 + 0.3 * k.R()), 0.08, 0.5);
-      });
+    // the skirt: hair that hangs from the middle of its sides to the hocks as one curtain, in hanks of uneven depth and length
+    for (const s of [1, -1]) {
+      const J = [9, 19, 38][k.detail],
+        I = [2, 3, 5][k.detail],
+        own = Array.from({ length: J + 1 }, () => [k.R(), k.R(), k.R(), k.R()]),
+        rows = own.map(([a, b, c, d], j) => {
+          const x = lerp(-0.87, 0.7, j / J) + (0.7 * (a - 0.5)) / J,
+            hank = 0.5 + 0.5 * Math.sin(x * 10 + s * 1.3) * Math.sin(x * 4.3 + 2 * s),
+            // (nearly every other one ends short: that is what makes the edge ragged)
+            long = (0.12 + 0.15 * hank + 0.13 * b) * (j % 2 ? 1 : 0.35 + 0.5 * c) * (0.6 + 0.4 * smooth(0, 0.12, j / J) * smooth(1, 0.9, j / J)),
+            deep = 0.012 + 0.036 * d,
+            hem = k.on(x, -0.72, s, deep);
+          return Array.from({ length: I + 1 }, (_, i): V3 => {
+            const t = i / I,
+              q = t / 0.56;
+            if (q < 1) return k.on(x, lerp(0.16 - 0.42 * c, -0.72, q), s, lerp(-0.012, deep, smooth(0, 0.7, q)));
+            const e = (t - 0.56) / 0.44;
+            return add(hem, [-0.05 * e * (0.4 + a), -long * e, s * (0.012 - 0.05 * e * e)]);
+          });
+        });
+      k.sheet(rows, 0.014, (down, along) => { const [a, , c, d] = own[Math.round(along * J)]; return tone(mix(MX.coat, MX.warm, (0.55 - 0.4 * down) * (0.4 + 0.8 * a)), (0.74 + 0.36 * d + 0.1 * c) * lerp(1, 0.86, down)); }, 0.09);
+    }
     each([4, 11, 22][k.detail], (t) => k.lock(k.N(lerp(0, 1, t), lerp(-0.36, -0.17, t), 0.2 * (k.R() - 0.5)), [-0.15, -1, 0.3 * (k.R() - 0.5)], 0.16 + 0.07 * k.R(), [0.07, 0.05, 0.032][k.detail], tone(MX.coat, 0.85 + 0.4 * k.R()), 0.08));
-    each([3, 8, 18][k.detail], (t) => k.lock(k.on(lerp(0.56, 0.12, t), lerp(0.99, 0.8, k.R()), k.R() < 0.5 ? 1 : -1, -0.01), [-0.9, -0.28, 0.5 * (k.R() - 0.5)], 0.13 + 0.05 * k.R(), [0.06, 0.045, 0.03][k.detail], mix(MX.coat, MX.warm, k.R()), 0.03));
+    each([3, 8, 18][k.detail], (t) => k.lock(k.on(lerp(0.56, 0.12, t), lerp(0.99, 0.8, k.R()), k.R() < 0.5 ? 1 : -1, -0.01), [-0.9, -0.28, 0.5 * (k.R() - 0.5)], 0.13 + 0.05 * k.R(), [0.05, 0.03, 0.026][k.detail], mix(MX.coat, MX.warm, k.R()), 0.03, 0.35));
   },
 };
 export const WASTE_BEASTS: Record<string, Build> = { oryx: ORYX, muskox: MUSK };

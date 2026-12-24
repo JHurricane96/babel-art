@@ -36,6 +36,14 @@ export interface Folk {
 }
 
 export const wave = (u: number, a = 0) => Math.sin(TAU * (u + a));
+/** What is done in a round, beat by beat: the card keeps twelve poses of the work and goes evenly from one to the next, half a second each. So
+ * an act takes one beat, and between two acts the same number stands several times: stillness. (Nothing alive goes to and fro as a wave does.) */
+export const beats = (u: number, v: number[]): number => {
+  const x = (((u % 1) + 1) % 1) * v.length,
+    i = Math.floor(x + 1e-6) % v.length,
+    f = Math.max(0, x - Math.floor(x + 1e-6));
+  return lerp(v[i], v[(i + 1) % v.length], f);
+};
 export const mixD = (a: Doing, b: Doing, t: number): Doing => {
   const n = (p: number, q: number) => lerp(p, q, t),
     v = (p: V3, q: V3) => mix(p, q, t);

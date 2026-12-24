@@ -4,7 +4,7 @@
 //   walk   a trot, the sled and its driver behind      run     a gallop, the driver crouched
 //   graze  they lie in the snow and look about         raise   they get up, one after another
 import { type Build, type ClipName, type Posed, add, build, each, frame, poseAt } from "./beast-kit";
-import { type Doing, type Folk, plain, pose as posed, wave } from "./painted-folk";
+import { type Doing, type Folk, beats, plain, pose as posed, wave } from "./painted-folk";
 import { WOLF } from "./painted-beasts-great";
 import { sized } from "./painted-beasts-far";
 import { sled } from "./painted-sled";
@@ -13,7 +13,7 @@ import type { MeshData } from "./types";
 
 const K = 0.8,
   LINE = hex("#5d5145"),
-  RED = hex("#c8452f");
+  RED = hex("#a83e2c");
 /** Back, side, and the pale of face, belly and legs. */
 const COATS: [V3, V3, V3][] = [
   [hex("#33363d"), hex("#7f8388"), hex("#ddd8cd")],
@@ -22,8 +22,10 @@ const COATS: [V3, V3, V3][] = [
   [hex("#a99674"), hex("#cdbd9e"), hex("#eee5d3")],
   [hex("#40434b"), hex("#77797d"), hex("#e4e0d6")],
 ];
-const dog = ([dark, side, pale]: [V3, V3, V3], rests: boolean): Build => {
+const dog = ([dark, side, pale]: [V3, V3, V3], rests: boolean, i: number): Build => {
   const b = sized(WOLF, K),
+    // (each carries its head in its own way)
+    [neck, nose] = [[2, 3], [-7, 5], [5, -4], [-3, -6], [9, 0]][i],
     // (as pale as the belly, they were lost against the snow)
     leg = mix(side, pale, 0.3);
   return {
@@ -37,7 +39,7 @@ const dog = ([dark, side, pale]: [V3, V3, V3], rests: boolean): Build => {
     mark: (x, up, c) => mix(c, dark, 0.95 * smooth(0, 0.5, up + 0.1 * Math.sin(x * 21))),
     nape: (s, up, c) => mix(c, dark, 0.9 * smooth(0.05, 0.6, up) * smooth(1.15, 0.6, s)),
     face: (s, up, c) => mix(mix(c, dark, 0.9 * smooth(0.05, 0.6, up) * smooth(0.13, 0.06, s)), pale, 0.85 * smooth(0.1, -0.35, up)),
-    carry: { walk: [24, -14], run: [12, -10], look: [52, -8], graze: -56, stoop: 0 },
+    carry: { walk: [24 + neck, -14 + nose], run: [12 + 0.6 * neck, -10 + nose], look: [52 + 0.7 * neck, -8 + nose], graze: -56, stoop: 0 },
     // a trot: the far hind goes with the near fore
     walk: { stride: 0.68, lift: 0.1, seconds: 0.31, land: [0, 0.5, 0.5, 0], fold: [0.5, 0.75] },
     run: { ...b.run, stride: 2.05, seconds: 0.4 },
@@ -60,29 +62,31 @@ const dog = ([dark, side, pale]: [V3, V3, V3], rests: boolean): Build => {
     },
   };
 };
-/** Where each dog runs (x, z), its coat, and how far on in its stride it is. */
+/** Where each dog runs (x, z), its coat, and how far on in its stride it is: a tenth of it lies between any two, in the trot as in the gallop. */
 const TEAM: [number, number, number, number][] = [
   [1.05, 0.42, 0, 0],
   [1.0, -0.42, 1, 0.42],
   [2.42, 0.4, 2, 0.21],
-  [2.36, -0.41, 3, 0.66],
-  [3.75, 0, 4, 0.84],
+  [2.36, -0.41, 3, 0.61],
+  [3.75, 0, 4, 0.82],
 ];
-const DOGS = COATS.map((c) => [dog(c, false), dog(c, true)]);
+/** Where in the round of lying each begins (all of these with its head straight, as when it starts to get up). */
+const LIES = [0, 7, 2, 11, 6].map((x) => x / 12);
+const DOGS = COATS.map((c, i) => [dog(c, false, i), dog(c, true, i)]);
 
 /** On the runners behind, both hands on the bow, the knees giving. */
 const HANDS: [V3, V3] = [[0.5, 1.0, 0.21], [0.5, 1.0, -0.21]];
 const driver: Folk = {
   seed: 9,
   tall: 1.72,
-  wears: { ...plain, head: "hood", high: 1, coat: "#c8862e", trousers: "#94692d" },
+  wears: { ...plain, head: "hood", high: 1, coat: "#a87331", trousers: "#6a563f", trim: "#d3c7b0" },
   walk: [0, 1],
   run: [0, 1],
   look: { hip: [0, 0.945, 0], bend: 0.16, head: -0.08, turn: 0, face: 0.1, feet: [[0.04, 0.18, 0.3], [-0.04, 0.18, -0.3]], toes: [0, 0], hands: HANDS },
   at(clip, u): Doing {
     const low = clip === "run" ? 1 : 0,
       give = low ? 0.022 * wave(u) : 0.012 * wave(2 * u);
-    if (clip === "graze") return { ...this.look, hip: [0, 0.945, 0.02 * wave(u)], bend: 0.18, head: 0.02, face: 0.5 * wave(u, 0.05) };
+    if (clip === "graze") return { ...this.look, hip: [0, 0.945, beats(u, [0, 0, 0, 0.02, 0.02, 0.02, 0.02, 0.02, -0.01, 0, 0, 0])], bend: beats(u, [0.18, 0.18, 0.18, 0.14, 0.2, 0.2, 0.2, 0.2, 0.18, 0.18, 0.18, 0.18]), head: 0.02, face: beats(u, [0, 0, 0, 0.7, 0.7, 0.7, 0, 0, 0, -0.4, -0.4, 0]) };
     return { ...this.look, hip: [-0.02 - 0.1 * low, 0.93 - 0.08 * low + give, 0], bend: 0.2 + 0.24 * low, head: 0.05 + 0.08 * low, face: 0.08 * wave(u) };
   },
 };
@@ -111,7 +115,7 @@ function pose(clip: ClipName, u: number, detail: number): Posed {
       b = DOGS[coat][lies ? 1 : 0],
       // (the one in front is up first)
       // (lying, each begins with its head straight, as they are when they start to get up)
-      t = clip === "raise" ? clamp(1.45 * u - 0.09 * (4 - i)) : lies ? (u * (i === 2 ? 2 : 1) + (i % 2) / 2) % 1 : (u + on) % 1,
+      t = clip === "raise" ? clamp(1.45 * u - 0.09 * (4 - i)) : lies ? (u + LIES[i]) % 1 : (u + on) % 1,
       p = poseAt(b, clip, t),
       o = build(b, p, fine),
       tug = frame(b, p).B(-0.36, 0.6);
@@ -126,7 +130,7 @@ function pose(clip: ClipName, u: number, detail: number): Posed {
   // the sled runs in its own tracks; its load is lashed under a red cloth
   const Y = { m: new Mesh("solid"), glow: new Mesh("emissive", true), leaf: new Mesh("foliage"), detail, lit: 0, ph: 1 },
     jolt = clip === "walk" ? 0.004 * wave(2 * u) : clip === "run" ? 0.007 * wave(u, 0.3) : 0;
-  sled(Y, (x, y, z) => [x - 1.95, y + (y > 0.2 ? jolt : 0), z], 2.6, { cloth: RED, stripe: hex("#e9ddc4"), high: 0.42, from: -0.3, to: 0.42, clean: true }, 3);
+  sled(Y, (x, y, z) => [x - 1.95, y + (y > 0.2 ? jolt : 0), z], 2.6, { cloth: hex("#7d6347"), stripe: hex("#b09a78"), high: 0.42, from: -0.3, to: 0.42, clean: true }, 3);
   const s = Y.m.done(),
     n = s.normals!;
   // (its light comes from all round, off the snow: see painted-sled.ts)
