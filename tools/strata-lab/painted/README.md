@@ -105,6 +105,23 @@ animals (`herds.ts`), its houses, with who works there and what they keep (`site
 **How far off a tree is simplified goes by its height** (`tallness` in `plants.ts`): a giant of 60 m became a few cones on a pole 70 m from us, its leaves shrinking away in the air beside it, which was seen as leaves
 that never stopped falling. Far off a trunk is drawn no thinner than a brush would: crowns floated over the lakes.
 
+**Where one thing gives way to another**, and what is then another in the picture (20261224; what a row says is to be measured again when its two sides are touched):
+
+| what gives way | where | what changes | says |
+|---|---|---|---|
+| sharp shadows to the nearer far picture | 122 to 137 m ahead, 64 to 79 m aside | of the ground: giant forest 3.6% (10.4% that morning), maple lakes 0.7%, rice terraces 0.1% | `kinds` |
+| the nearer far picture to the further | 336 to 361 m ahead | 0.0% at all three (up to 2.1% that morning) | `kinds` |
+| the further one to none | from 0.7 of its half width | pales; it ended at a line | |
+| a new take of either | every 24 and 45 m | under 0.3 of 255 from one frame to the next, at 30x | |
+| a crown's own shade, where the sharp shadows end | as above | birch 0.5%, maple 0.7% of its picture | |
+| a tree's versions | 72 and 260 m, times the detail | a step of 5% nearer: at most 5.0% and 5.8% of what is seen | `versions` |
+| what stands low: its versions | 26 m (80 m on a phone) | at most 5.4% (0.6%) | `versions` |
+| what stands low: its end | 147 to 490 m, by its height | dissolves; at 30x over 1 to 3 s, 10 to 17 points wide | |
+| a house's finer version to the plain one | 330 m, and as much further as a thing is larger | a hamlet 230 points by 22 of 255 at most, boats 43 points. A floating rock keeps the finer one for good: it changed 12,000 by 136 while it went by the houses' rule | |
+| lists chosen anew, what comes from behind a hill or for want of its shape | every few metres | nothing late, gone or in the wrong place | `stays`, `behind`, `lacks`, `plots` |
+| land only sketched to land laid in full | some seconds after a jump | 0.00 of 255 | `first`, `mended` |
+| animals' and people's shadows from one kind to the next | 0.8 of the sharp square | as dark from 250 to 60 m, within a third | `company` |
+
 **Shadows of nothing** (`astray.mjs`). On 2026-12-24 the owner filmed shadows that came and went by themselves, and five of us looked a day for it, each with a guess of what it was. A check without a guess found it in minutes: the
 ground as the page shades it, against the same ground with all shadows taken afresh at that moment. `walk.mjs astray --go="Red maple lakes;Red maple lakes;10.7km;+160"` goes there by "Show me", by the bar and by a step, as people do;
 `--draw=K --n=4` draws journeys at random, and `--part=I --of=N` shares them out. It names what throws a shadow and says so if nothing stands there. Two things had hidden the fault from every other check: **they switch the animals
