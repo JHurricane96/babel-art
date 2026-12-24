@@ -7,11 +7,11 @@ tester and of everybody else, ran without animals and people; and it is they who
 which those are still being drawn). Nothing is left out of A any more that can be kept and shown to B too.
 
 - animals, people, birds: on; what the card is told of them is kept for each picture, and B is told the same. Checked in golden plains, 26 to 66 animals and people, 37 birds: no marks where there must be none
-- **still off:** rain, snow and fireflies (`motes`), falling leaves, the sea of cloud
-- **still standing:** wind, clouds, water
+- **off unless `air` is asked for:** wind, rain, snow, dust and falling leaves. With it they blow in both pictures, by the page's clock; sparks over the fire land do not lie quite alike yet
+- **still off:** the sea of cloud
 - **not compared:** the brushes
 - **not to be trusted yet:** marks in the mirror flats under a storm. The clouds in the water drift slowly apart in the two pictures (some 20 of 255 in a second)
-- **never looked at, by 2026-12-24, 18:00:** rain, falling leaves, wind, a storm coming and going (`air` is being tried); 1x but for a few stretches; a real card since 11:21; the page's own loop with its governor; the brushes; something being
+- **never looked at, by 2026-12-24, 18:00:** a storm building over minutes; falling leaves close by; 1x but for a few stretches; a real card since 11:21; the page's own loop with its governor; the brushes; something being
   built just as the origin moves; what is late in the dunes at 22.660 km, which software does not show on any version
 - **how the page is opened counts:** the detail asked for after a jump must be the one it was opened with (`open`), and `fine=1` with it in small pictures. Without it five "late" trees and a flicker of maples were the test's own, not the page's
 
