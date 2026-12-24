@@ -64,19 +64,24 @@ const skinOf = (D: Dome) => (a: number, t: number, out = 1): V3 => {
 /** A dome of blocks in one spiral, each course leaning in on the last. */
 function dome(Y: Yard, D: Dome) {
   const at = skinOf(D),
-    c = 0.44 / D.h,
+    c = (D.built ? 0.62 : 0.44) / D.h,
     foot = (A: number) => c * (A / TAU - 0.6),
     end = 1.32,
     stop = (D.built ?? 1) * end,
+    whole = stop >= end,
+    last = (stop / c + 0.6) * TAU,
     out = (a: number, t: number) => norm([Math.cos(a) * Math.cos(t), Math.sin(t) * (D.r / D.h), Math.sin(a) * Math.cos(t)]),
-    turn = h1(D.id) * TAU;
+    // (of one half built, the end of the row is on the side one sees)
+    turn = D.built ? 0.55 - last : h1(D.id) * TAU,
+    /** How high its wall stands at a place, when it is not closed yet. */
+    edge = (u: number) => foot(last - ((((turn + last - u) % TAU) + TAU) % TAU) + TAU);
   let A = 0,
     k = 0;
   const tops: [number, number, number][] = [];
-  while (foot(A) < stop && k < 400) {
+  while (A < last - 1e-6 && k < 400) {
     const t0 = Math.max(-0.06, foot(A)),
       wide = ((Y.detail ? 0.78 : 0.92) * (0.85 + 0.3 * h1(D.id * 7 + k))) / (D.r * Math.max(0.16, Math.cos(Math.max(0, t0 + c / 2)) ** 0.86)),
-      B = A + Math.min(wide, 1.1),
+      B = whole || A + 1.4 * wide < last ? A + Math.min(wide, 1.1) : last,
       lo = (x: number) => Math.max(-0.06, foot(x)),
       hi = (x: number) => Math.min(foot(x + TAU), end + 0.05),
       a0 = turn + A,
@@ -90,12 +95,11 @@ function dome(Y: Yard, D: Dome) {
       o = 1 + 0.012 * (h1(k * 4.3 + D.id) - 0.5) * (Y.detail ? 1 : 0),
       p = [at(a0, lo(B - (a1 - a0)), o), at(a1, lo(B), o), at(a1, hi(B), o), at(a0, hi(B - (a1 - a0)), o)];
     face(Y, p, out(mid, tm), cut(k + D.id * 13));
-    if (stop < end && foot(B) + TAU * 0 >= stop - c) tops.push([a0, a1, (hi(B) + hi(B - (a1 - a0))) / 2]);
+    if (!whole && B > last - TAU + 1e-6) tops.push([a0, a1, 0]);
   }
-  const whole = stop >= end;
   // what is seen between them; within, where it stands open
   const n = [8, 14, 22][Y.detail];
-  sheet(Y.m, breaks(0, TAU, TAU / n), breaks(0, 1, whole ? 0.25 : 0.5), (u, v) => at(u, v * (whole ? 1.45 : Math.min(stop + c * 0.45, end)), 0.955), (u, v) => out(u, v), () => SEAM, { open: () => 0.6 });
+  sheet(Y.m, breaks(0, TAU, TAU / n), breaks(0, 1, whole ? 0.25 : 0.5), (u, v) => at(u, v * (whole ? 1.45 : edge(u) - 0.03), 0.955), (u, v) => out(u, v), () => SEAM, { open: () => 0.6 });
   if (whole) {
     // the last block closes it
     const q = Array.from({ length: [5, 6, 8][Y.detail] }, (_, i, l = [5, 6, 8][Y.detail]) => at((i / l) * TAU + 0.3, end - 0.02, 1.004));
@@ -106,8 +110,14 @@ function dome(Y: Yard, D: Dome) {
     }
     return;
   }
-  sheet(Y.m, breaks(0, TAU, TAU / n), [0, 0.35, 0.7, 1], (u, v) => at(u, v * (stop + c * 0.4), 0.84), (u, v) => mul(out(u, v), -1), (p) => mix(COOL, SEAM, 0.75 - 0.4 * clamp((p[1] - D.c[1]) / D.h)), { open: (p) => 0.45 + 0.4 * clamp((p[1] - D.c[1]) / D.h) });
-  for (const [a0, a1, t] of tops) quad(Y.m, [at(a0, t), at(a1, t), at(a1, t, 0.84), at(a0, t, 0.84)], UP, tone(cut(a0 * 9), 1.02), 1);
+  sheet(Y.m, breaks(0, TAU, TAU / n), [0, 0.35, 0.7, 1], (u, v) => at(u, v * edge(u), 0.84), (u, v) => mul(out(u, v), -1), (p) => mix(COOL, SEAM, 0.75 - 0.4 * clamp((p[1] - D.c[1]) / D.h)), { open: (p) => 0.45 + 0.4 * clamp((p[1] - D.c[1]) / D.h) });
+  for (const [a0, a1] of tops) {
+    const [t0, t1] = [edge(a0 + 1e-4), edge(a1 - 1e-4)];
+    if (Math.abs(t0 - t1) < c * 0.5) quad(Y.m, [at(a0, t0), at(a1, t1), at(a1, t1, 0.84), at(a0, t0, 0.84)], UP, tone(cut(a0 * 9), 1.02), 1);
+  }
+  // the end of the last row
+  const z = turn + last;
+  quad(Y.m, [at(z, stop), at(z, stop + c), at(z, stop + c, 0.84), at(z, stop, 0.84)], [-Math.sin(z), 0, Math.cos(z)], tone(SNOW, 0.96), 0.95);
 }
 
 /** The way in: a low vault of blocks from the dome outward along `yaw`, its mouth `from + long` out. */
@@ -322,7 +332,7 @@ function sled(Y: Yard, c: V3, yaw: number) {
 }
 /** A strip of cloth on a tall pole, to be found by when it blows. */
 function flag(Y: Yard, c: V3, high: number, col: V3) {
-  stick(Y, add(c, [0, -0.2, 0]), add(c, [0.05, high, 0]), 0.045, 0.03, WOOD, { sides: 4 });
+  stick(Y, add(c, [0, -0.2, 0]), add(c, [0.05, high, 0]), 0.075, 0.055, tone(WOOD, 0.85), { sides: 4 });
   const w = norm([0.6, 0, 0.8]),
     side = norm(cross(w, UP));
   sheet(Y.m, breaks(0, 1, [0.5, 0.2, 0.1][Y.detail]), [0, 1], (u, v) => add(along(along(add(c, [0.05, high - 0.08, 0]), w, 1.5 * u), side, 0.13 * Math.sin(u * 7 + 1) * u), [0, -0.12 * u - (0.42 - 0.26 * u) * v, 0]), () => side, (_p, u) => tone(col, 0.94 + 0.16 * Math.sin(u * 7 + 2.4)));
@@ -358,7 +368,7 @@ const HOUSES: Home[] = [
   },
   // half built: the blocks cut for it lie about
   (Y) => {
-    const d = D(-0.3, 0, 2.5, 2.6, 4, { built: 0.52 });
+    const d = D(-0.3, 0, 2.5, 2.6, 4, { built: 0.44 });
     dome(Y, d);
     bank(Y, d.c, d.r, 0.2, 4);
     row(Y, [[3.1, 0, 1.0], [3.75, 0, 1.3]], 1);
