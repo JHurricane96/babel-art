@@ -1,5 +1,5 @@
 // Is a tree's shadow the same when another of its versions throws it? The sharp shadows are thrown by its nearest version, which by then has turned into the next one, those beyond by its middle version; and a
-// bamboo's shadow dissolved into quite another where the one gave way to the other (the owner's film of the rice terraces, 34.3 km of 20261224). Each version is seen from the sun, and what lies in only one
+// bamboo's shadow dissolved into quite another where the one gave way to the other. Each version is seen from the sun, and what lies in only one
 // of two shadows is held against what lies in either. Arithmetic only, 20 s:   npx tsx tools/strata-lab/painted/shades.ts [kind] [--all: every kind, and what no longer happens]
 import { TREE_KINDS } from "../vista/common";
 import { AUTUMN, LAND_NAMES, isTall } from "./lands";

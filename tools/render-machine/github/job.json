@@ -1,1 +1,20 @@
-{ "note": "film.sh writes here what to film" }
+{
+ "at": "2026-12-24 09:17:06",
+ "parts": 20,
+ "frames": 300,
+ "fps": 30,
+ "limit": 600,
+ "commit": "",
+ "run": [
+  "tools/strata-lab/painted/walk.mjs",
+  "film",
+  "--seed=20261224",
+  "--at=18.9",
+  "--w=1600",
+  "--h=900",
+  "--skip={from}",
+  "--s={secs}",
+  "--crf=6",
+  "--out={out}"
+ ]
+}

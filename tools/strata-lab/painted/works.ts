@@ -238,8 +238,8 @@ export class Works {
       }
       const k = q.soft ? Math.min(1, (w.now - q.since) / 4) : 1;
       q.a.x = q.b.x = q.c.x = k;
-      // (its shadow lies where the sun puts it: a rock that floats 60 m up throws its own 100 m away and more. By how far off the thing itself was, that shadow was missing among the sharp ones, and a broad dark
-      // patch went out within half a second as they reached it: the owner's film of the maple lakes, 2026-12-24)
+      // (its shadow lies where the sun puts it: a rock that floats 60 m up throws its own 100 m away and more. By how far off the thing itself was, that shadow would be missing among the sharp ones, and a broad
+      // dark patch go out as they reach it)
       const flat = Math.hypot(this.sun.x, this.sun.z) || 1,
         [sx, sz] = [-this.sun.x / flat, this.sun.z / flat],
         t = Math.max(0, Math.min(this.goes(q), (w.x - q.site.x) * sx + (w.z - q.site.z) * sz)),
