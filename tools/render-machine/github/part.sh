@@ -18,7 +18,7 @@ again() {
 }
 # Ubuntu's packages, from one place and, if that hangs, from the other: on a machine that could not reach the first, it stayed so however often it was asked (it broke five films on
 # 2026-12-24, one machine each). Only these lists are asked, not the image's others. It usually takes 10 to 30 s. (sudo's own processes can only be stopped from within)
-MIRRORS=${MIRRORS:-http://10.255.255.1 https://mirrors.edge.kernel.org http://archive.ubuntu.com http://azure.archive.ubuntu.com} # (a trial: the first never answers)
+MIRRORS=${MIRRORS:-http://azure.archive.ubuntu.com http://archive.ubuntu.com https://mirrors.edge.kernel.org http://azure.archive.ubuntu.com}
 get_apt() {
   local m list said
   list=$(mktemp) said=$(mktemp)
