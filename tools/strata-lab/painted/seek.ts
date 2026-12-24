@@ -81,6 +81,16 @@ export class DayBar {
       this.go(Math.min(this.total, Math.max(0, at)));
     });
     new ResizeObserver(() => this.fit()).observe(e);
+    // (it lies over the picture where there is a mouse: seen while that moves, and a while after)
+    const app = e.closest(".app")!;
+    let still = 0;
+    const wake = () => {
+      app.classList.remove("quiet");
+      clearTimeout(still);
+      still = window.setTimeout(() => (this.held === undefined ? app.classList.add("quiet") : wake()), 4000);
+    };
+    for (const n of ["pointermove", "pointerdown", "keydown"]) addEventListener(n, wake);
+    wake();
   }
   /** What there is to be shown: known as soon as the day is. */
   set(list: Stretch[], total: number) {

@@ -87,6 +87,12 @@ const visit = async (w, h, touch) => {
     must(Math.abs(d2 - whole * 0.4) < 40, `let go at ${(whole * 0.4 / 1000).toFixed(2)} km, came to ${(d2 / 1000).toFixed(2)}`);
     await wait(1500);
     must((await at()).place.split(",")[0] === says.split(",")[0], `the bar says ${says}, the page ${(await at()).place}`);
+    if (!touch) {
+      // (over the picture where there is a mouse: gone when that is still, there when it moves)
+      await p.waitForFunction(() => getComputedStyle(document.querySelector(".seek")).opacity === "0", null, { timeout: 15000 }).catch(() => wrong.push("the day's bar stays over the picture"));
+      await p.mouse.move(w / 2, h / 2);
+      await p.waitForFunction(() => getComputedStyle(document.querySelector(".seek")).opacity === "1", null, { timeout: 15000 }).catch(() => wrong.push("the day's bar does not come back"));
+    }
     done(`bar, to ${says}`);
     if (args.includes("--test")) {
       // (a keyboard's or a phone's way of choosing comes to the same)
