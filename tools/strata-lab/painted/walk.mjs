@@ -12,6 +12,7 @@
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
 //   ask     puts any question to the page: --js=FILE (as warm.mjs takes it); on the owner's laptop, by the render desk, in seconds
+//   shadows do they end some way round us, or change there? From 60 m up, what lies in shadow at each distance, against the same with sharp ones everywhere (--at=km,...; --out=PATH; --turn=radians)
 //   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
@@ -697,6 +698,36 @@ try {
     const o = await page.evaluate(ASK, QUESTION);
     for (const [n, b] of Object.entries(o.pictures)) writeFileSync(`${opt("out", "ask")}-${n}.png`, Buffer.from(b, "base64"));
     console.log(typeof o.said === "string" ? o.said : JSON.stringify(o.said), since());
+  }
+  if (what.includes("shadows")) {
+    // do shadows end some way round us, or change there (the owner, 2026-12-24: "very obvious when taking an overhead shot and moving, the shadows are only rendered for objects within some
+    // certain radius")? From 60 m up, what lies in shadow at each distance, as drawn, held against the same with sharp ones as far as 300 m, and against none
+    await page.evaluate(HELP);
+    const r = await page.evaluate(async ([at, show, turn]) => {
+      const P = painted, L = P.parts.light, out = [], c = document.getElementById("view"), RING = [60, 100, 150, 200, 300, 450];
+      for (const km of at) {
+        await go(km); P.herds.on = false; P.herds.clear(); P.wood().leaves.mesh.visible = false;
+        await aloft(60, -0.42, turn);
+        const now = above(), url = show && c.toDataURL();
+        L.noWood = true; L.sun.castShadow = false; const none = above(); L.noWood = false; L.sun.castShadow = true;
+        P.sharp(300); above(); const all = above(), url2 = show && c.toDataURL(); P.sharp(); above();
+        const tan = Math.tan((P.parts.cam.fov * Math.PI) / 360), w = c.width, h = c.height, a = RING.map(() => [0, 0, 0, 0, 0]), l = (d, k) => 0.3 * d[k] + 0.6 * d[k + 1] + 0.1 * d[k + 2];
+        for (let y = 0; y < h; y++) {
+          const down = 0.42 - Math.atan((1 - (2 * (y + 0.5)) / h) * tan), d = down > 0.05 ? 62 / Math.tan(down) : 1e9, i = RING.findLastIndex((v) => v <= d);
+          if (i < 0 || d > 700) continue;
+          for (let x = 0; x < w; x++) { const k = (y * w + x) * 4, n = l(none, k), u = l(now, k), v = l(all, k), q = a[i]; q[0]++; if (u < n * 0.9) q[1]++, (q[3] += u / n); if (v < n * 0.9) q[2]++, (q[4] += v / n); }
+        }
+        out.push({ km, name: document.getElementById("place").textContent, url, url2, a: a.map((q, i) => ({ from: RING[i], n: q[0], share: q[1] / q[0], whole: q[2] / q[0], dark: q[3] / q[1], deep: q[4] / q[2] })).filter((q) => q.n > w * 6) });
+        P.eye.up = 1.7; P.wood().leaves.mesh.visible = true; P.herds.on = true;
+      }
+      return out;
+    }, [opt("at", "31.8,15.4,21").split(",").map(Number), !!opt("out", ""), Number(opt("turn", 0))]);
+    for (const [i, o] of r.entries()) {
+      if (o.url) for (const [k, u] of [["drawn", o.url], ["sharp", o.url2]]) writeFileSync(`${opt("out")}-${i}-${k}.png`, Buffer.from(u.split(",")[1], "base64"));
+      const p = (v) => (v ? `${(100 * v).toFixed(0)}%` : "-"), bad = o.a.filter((q) => q.whole > 0.02 && (q.share < q.whole * 0.7 || (!args.includes("--lite") && q.share > q.whole * 1.4))); // (on a small screen low things throw sharp ones for 90 m only, however wide the square)
+      tell(!bad.length, `${o.name}: in shadow from 60 m up, as drawn and with sharp ones everywhere: ${o.a.map((q) => `from ${q.from} m ${p(q.share)} of ${p(q.whole)} (light left ${p(q.dark)}, ${p(q.deep)})`).join("; ")}`);
+    }
+    console.log(since());
   }
   if (what.includes("dome")) {
     // does the ground's shading grow finer in a ring round us as we walk (the owner, 2026-12-24: "like shading grows in detail in a dome around where I'm standing")? The same picture, drawn as

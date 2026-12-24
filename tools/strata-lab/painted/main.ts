@@ -28,7 +28,7 @@ import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
 import { type Here, Life } from "./life";
-import { BLADE, Grass, LEAN, Wood, SHADE } from "./plants";
+import { BLADE, Grass, LEAN, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Spot, look, mean as meanOf, score } from "./survey";
@@ -45,6 +45,8 @@ const $ = (id: string) => document.getElementById(id)!,
 const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" })),
   nW = Number(Q.get("workers")) || Math.max(2, Math.min(12, (navigator.hardwareConcurrency || 4) - 1));
 interface Job { /** Nobody waits for it any more (another place was chosen): it need not be done; and what to do then. */ stale?: () => boolean; drop?: () => void; msg: any; ok: (d: any) => void; no: (e: Error) => void; /** When it was asked for, and when begun. */ at: number; begun: number }
+/** All stands still: nothing is drawn, and nothing made (`freeze`). */
+let frozen = false;
 const queue: Job[] = [],
   idle: Worker[] = [],
   busy = new Map<Worker, Job>(),
@@ -75,6 +77,7 @@ const jobs: Record<string, { n: number; most: number; /** Worked at (ms, by all 
 const pump = () => {
     // (while we are being shown the land, the next is made by one worker, as long as there is plenty of it round us: two of them took the processor from the drawing on a
     // machine with four: at 6x the longest frame was 38 ms, and is 22. If it runs short, by half of them; and the faster we go the sooner: at 30x one alone let it shrink to 606 m)
+    if (frozen) return;
     const most = completing ? Math.max(2, nW - 1) : $("loading").hidden ? (room() > 1000 + 20 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
     while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
@@ -111,10 +114,11 @@ renderer.shadowMap.autoUpdate = false;
 renderer.info.autoReset = false;
 const scene = new THREE.Scene(),
   cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.3, 90000),
-  light = new Light(renderer),
-  grids = new Grids(renderer),
   /** A phone or a tablet: plainer things far off, and drawn smaller to begin with. */
   lite = Q.has("lite") || (matchMedia("(pointer: coarse)").matches && !Q.has("hold")),
+  /** (On a small screen the sharp ones reach less far: beyond them all have a shadow too, that need not be drawn anew every frame.) */
+  light = new Light(renderer, lite ? 50 : 80),
+  grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT, Number(Q.get("squares")) || (lite ? 16 : 32)),
   /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
   patient = !Q.has("hold") || Q.has("patient"),
@@ -127,7 +131,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   sheets = [pictures(TREES), pictures(LOW)],
   wood = Object.assign(new Wood(light.casters, false, false, sheets[0]), lite ? { tallest: 1.35 } : {}),
   /** Shrubs and rocks. */
-  low = new Wood(undefined, true, !lite, sheets[1]),
+  low = new Wood(light.casters, true, !lite, sheets[1]),
   life = new Life(),
   herds: Herds = new Herds(
     { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
@@ -150,6 +154,8 @@ motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
+sharpen(light.near);
+works.casters = light.casters;
 grass.about = low.standing;
 // (they lie at the origin for good, hundreds of meshes: three need not work out anew every frame where they are)
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
@@ -369,6 +375,12 @@ function pose(dt: number) {
   cam.updateMatrixWorld();
   return fwd;
 }
+/** All that throws a shadow beyond the sharp ones, some at a time: within some hundred metres everything, and further off what is tall enough to be told there. */
+function* shades(at: { x: number; z: number }, range: 0 | 1) {
+  yield* wood.shades(at, range ? 1400 : 700);
+  yield* low.shades(at, range ? 600 : 420, range ? 1.3 : 0);
+  yield* works.shades(at, range ? 1300 : 500, origin);
+}
 function draw(dt: number) {
   time += dt;
   frames++;
@@ -390,6 +402,9 @@ function draw(dt: number) {
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, horizon, fine); // (the brushes work at 1080 lines at most)
+  // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
+  const reach = light.near * 0.72,
+    level = levelled((grids.height(at.x + origin.x, at.z + origin.z) + grids.height(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
   if (!wood.see(at, half(), horizon, most) || frames < 4 || low.late(at)) low.see(at, half(), horizon, most);
@@ -398,7 +413,9 @@ function draw(dt: number) {
   const f = flash(time);
   light.flash.intensity = f * 2.2;
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
-  light.follow(cam.position, fwd.setY(0).normalize(), true, () => wood.shades(at, 1400), patient && frames > 3);
+  // (more can throw a shadow now than when they were last drawn; but one drawing is ended first, or while much arrives none would be)
+  if ((wood.cast || low.cast || works.cast) && !light.drawing) (light.stale = true), (wood.cast = low.cast = works.cast = false);
+  light.follow(cam.position, fwd.setY(0).normalize(), level, true, (range) => shades(at, range), patient && frames > 3);
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
   renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
   shifted = false;
@@ -840,7 +857,7 @@ async function foresee() {
     renderer.setRenderTarget(tiny);
     // (their shadows, a tree's as `ready` has them; and those of the far woods)
     scene.traverse((o) => (o.userData.casts || (o as THREE.Mesh).castShadow) && (o as THREE.Mesh).customDepthMaterial && note(o, o.userData.casts ? wings : scene, cam, (o as THREE.Mesh).customDepthMaterial));
-    note(new THREE.Mesh(new THREE.BufferGeometry(), SHADE), light.casters, cam);
+    for (const m of [SHADE, SHADE1]) note(new THREE.Mesh(new THREE.BufferGeometry(), m), light.casters, cam);
   } finally {
     renderer.render = render;
     renderer.setRenderTarget(null);
@@ -1433,6 +1450,7 @@ addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 addEventListener("blur", () => keys.clear());
 let drag: { x: number; y: number; id: number } | undefined;
 canvas.addEventListener("pointerdown", (e) => {
+  if (frozen) return;
   drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
   canvas.setPointerCapture(e.pointerId);
 });
@@ -1477,7 +1495,38 @@ press("next", () => step(1));
 // The day's bar, and steps along it. (Pressed again before we are there: on from where we are being taken.)
 const dayBar = new DayBar($("day"), (at) => (weather === "day" && light1 ? clock(light1.at(at / DAY()).hour) : ""), (at) => void seek(at).catch(fail));
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-by]"))) b.onclick = () => places.length && void seek((aim ?? day()) + Number(b.dataset.by)).catch(fail);
-press("walk", () => ((walkOn = !walkOn), shown()));
+press("walk", () => {
+  walkOn = frozen || !walkOn;
+  freeze(false);
+  shown();
+});
+/** Stop everything, so that the page takes no more of the machine than a picture would: no frame is asked for, and the workers are given nothing more to do. Or go on. */
+function freeze(on: boolean) {
+  if (frozen === on || (on && (testing || !$("loading").hidden))) return;
+  frozen = on;
+  shown();
+  if (on) return void ($("speed").textContent = "Stopped");
+  was = performance.now();
+  passing = was + 4000;
+  $("speed").textContent = "";
+  pump();
+  requestAnimationFrame(loop);
+}
+press("freeze", () => freeze(!frozen));
+// (whoever asks for another place, light or pace wants to see it)
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest("button");
+  // (a button that was clicked keeps the keyboard, and the space bar would press it again)
+  if (b && e.detail) b.blur();
+  if (frozen && b && b.id !== "freeze" && b.id !== "walk") freeze(false);
+}, true);
+// The space bar: walk, or stand still (the owner, 2026-12-24); and on again after a stop. Whoever goes from button to button by the keyboard presses them with it, as everywhere.
+addEventListener("keydown", (e) => {
+  if (e.key !== " " || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("button, select, input")) return;
+  e.preventDefault();
+  if (frozen) return freeze(false);
+  if ($("loading").hidden) $("walk").click();
+});
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-pace]"))) b.onclick = () => ((pace = Number(b.dataset.pace)), shown());
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-weather]")))
   b.onclick = () => {
@@ -1630,10 +1679,17 @@ if (typeof TRYING !== "undefined" && TRYING) {
 function shown() {
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-weather]"))) b.setAttribute("aria-pressed", String(b.dataset.weather === weather));
   for (const b of Array.from(document.querySelectorAll<HTMLElement>("[data-pace]"))) b.setAttribute("aria-pressed", String(Number(b.dataset.pace) === pace));
-  $("walk").textContent = walkOn ? "Pause" : "Walk";
+  $("walk").textContent = walkOn && !frozen ? "Pause" : "Walk";
+  $("freeze").textContent = frozen ? "Resume" : "Stop all";
+  $("freeze").setAttribute("aria-pressed", String(frozen));
 }
 shown();
-addEventListener("resize", () => ((resized = true), (passing = performance.now() + 4000)));
+addEventListener("resize", () => {
+  resized = true;
+  passing = performance.now() + 4000;
+  // (what stands still is drawn once at its new size)
+  if (frozen) requestAnimationFrame(() => frozen && resized && ((resized = false), resize(), draw(0)));
+});
 
 // ---- The loop ----------------------------------------------------------------------------------------------------
 /** Draw the picture at another size from the next frame on. (Just after one has been drawn: later there is nothing left of it to melt.) */
@@ -1671,6 +1727,7 @@ function melt() {
   veil = { e: old, from: ticks + 3 };
 }
 function loop(t: number) {
+  if (frozen) return;
   requestAnimationFrame(loop);
   // (nothing is painted under the loading note: the land comes sooner)
   if (!dev || testing || Q.has("hold") || document.hidden || !$("loading").hidden) return void (was = t);
@@ -1965,6 +2022,10 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,
+  /** For a check: sharp shadows so many metres to each side (`walk.mjs shadows` holds what lies beyond them against these). */
+  sharp: (near = lite ? 50 : 80) => (light.reach(near), sharpen(near), wood.anew(), low.anew()),
+  /** For a check: does everything stand still, how many frames were drawn, how many workers are at work. */
+  still: () => ({ frozen, ticks, busy: busy.size, walking: walkOn }),
   /** For a check: as if all were so many times as far off, to the ground's shader. */
   lens: (k: number) => void (OWN.lens.value = k),
   style: () => style,

@@ -76,7 +76,7 @@ button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 <div class="app">
   <div class="stage">
     <canvas id="view" aria-label="A place in today's generated world, painted. Drag to look around."></canvas>
-    <button id="walk">Walk</button>
+    <button id="walk" title="Space">Walk</button>
     <div id="loading">Making today's world…</div>
   </div>
   <div class="seek" role="group" aria-label="Where in the day">
@@ -89,7 +89,7 @@ button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
     <div class="group" role="group" aria-label="Light"><span>Light</span><button data-weather="day">By the hour</button><button data-weather="dawn">Dawn</button><button data-weather="noon">Noon</button><button data-weather="storm">Storm</button><button data-weather="dusk">Dusk</button></div>
     <div class="group" role="group" aria-label="Pace"><span>Pace</span><button data-pace="1">1×</button><button data-pace="6">6×</button><button data-pace="30">30×</button></div>
     <div class="group" id="new" role="group" aria-label="What is new" hidden><span>New</span></div>
-    <div class="end"><div id="speed"></div><button id="test">Test speed</button></div>
+    <div class="end"><div id="speed"></div><button id="freeze" title="Stops drawing and all other work, until you resume">Stop all</button><button id="test">Test speed</button></div>
   </div>
 </div>
 <!-- SCRIPT -->
