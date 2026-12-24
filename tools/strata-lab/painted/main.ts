@@ -1705,7 +1705,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
     SIGHTS: [string, Sight[]][] = [
       ["Large animals", [herd("Elephants", "elephant"), herd("Giraffes", "giraffe"), herd("Bison", "bison"), herd("Wildebeest and zebras", "wildebeest"), herd("Wild horses", "horse-bay"), herd("Camels", "camel"), herd("Red deer", "stag"), herd("Caribou", "caribou"), herd("Pronghorn", "pronghorn"), herd("Gazelles", "gazelle"), herd("Ibex", "ibex"), herd("Bear", "bear"), herd("Wolves", "wolf")]],
       ["Small animals", [herd("Fox", "fox"), herd("Hares", "hare"), herd("Boar and piglets", "boar"), herd("Herons", "heron", true), herd("Flamingos", "flamingo", true)]],
-      ["Built", [built("Village of stone houses", "hamlet:cottage"), built("Windmill", "hamlet:cottage", true), built("Water mill", "boats", true), built("Boats and jetty", "boats"), { label: "Bridge", stream: true }, built("Log cabins", "hamlet:log"), ...((Q.get("new") ?? "").split(",").includes("timber") ? [built("Mountain hamlet", "hamlet:timber")] : []), built("Town street", "hamlet:town"), built("Mud houses", "hamlet:mud"), built("Felt tents", "hamlet:ger"), built("Hide tents", "hamlet:hide"), built("Houses on stilts", "hamlet:stilt")]],
+      ["Built", [built("Village of stone houses", "hamlet:cottage"), built("Windmill", "hamlet:cottage", true), built("Water mill", "boats", true), built("Boats and jetty", "boats"), { label: "Bridge", stream: true }, built("Log cabins", "hamlet:log"), built("Mountain hamlet", "hamlet:timber"), built("Town street", "hamlet:town"), built("Mud houses", "hamlet:mud"), built("Felt tents", "hamlet:ger"), built("Hide tents", "hamlet:hide"), built("Houses on stilts", "hamlet:stilt")]],
       ["Kept animals", [{ label: "Sheep", kind: "hamlet", flock: "sheep" }, { label: "Cows", kind: "hamlet", flock: "cow" }, { label: "Goats", kind: "hamlet", flock: "goat" }, { label: "Hens at a door", kind: "hamlet", flock: "hen" }, { label: "Donkey", kind: "hamlet", flock: "donkey" }]],
       ["By the way", [built("Ruin", "wayside:ruin"), built("Standing stones", "wayside:standing"), built("Shrine", "wayside:shrine"), built("Cairn", "wayside:cairn")]],
       ["In the dunes", [built("Great bones", "great:bones"), built("Drowned city", "great:drownedcity"), built("Desert camp", "great:desertcamp"), herd("Caravan", "camel-rider"), herd("Oryx", "oryx"), built("Wind-carved rock", "great:windrock")]],
@@ -1821,8 +1821,9 @@ function another(k: number) {
   scale = k;
   resized = true;
 }
-/** How far off the trees change their versions goes by how long the card takes for a frame, by its own clock (where the browser lets us read it): asked now and then, and followed so slowly, a
- * hundredth at a time, that nothing is seen of it. */
+/** How long the card takes for a frame, by its own clock (where the browser lets us read it), asked now and then: for Test speed. (For a morning the trees' distance followed it while one walked, from 1 to 2.6 in the
+ * first 45 s: so all trees of a wood turned into other versions, and their shadows with them, before the eyes of whoever had just opened the page. The owner, 2026-12-24: "for maple lake at least the pop in of
+ * assets/shadows is much worse now". No check saw it, for none runs this loop. That distance is set once, before the first picture, and stays.) */
 const governor = {
   ext: (renderer.getContext() as WebGL2RenderingContext).getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null,
   asked: undefined as WebGLQuery | undefined,
@@ -1847,10 +1848,6 @@ const governor = {
     if (!gl.getParameter(this.ext!.GPU_DISJOINT_EXT) && ms > 0.2) this.cost += (ms - this.cost) * (this.cost ? 0.12 : 1);
     gl.deleteQuery(this.asked);
     this.asked = undefined;
-    if (lite || Q.has("further")) return;
-    // (a card that idles goes slower, so what it takes is never less than this makes it out to be: up while there is much to spare, down before there is too little)
-    const to = this.cost < EVERY * 0.5 ? Math.min(2.6, further * 1.012) : this.cost > EVERY * 0.68 ? Math.max(1, further / 1.012) : further;
-    if (Math.abs(to - further) > 0.004) roomy(to);
   },
 };
 let was = 0,

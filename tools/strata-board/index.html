@@ -51,7 +51,7 @@ dialog{border:0;padding:0;max-width:none;max-height:none;width:100vw;height:100d
 <script>
 {
 const $ = (i) => document.getElementById(i), view = $("view"), S = { items: null, changes: null, notes: null, people: null };
-let db = null, mcp, told = "";
+let db = null, mcp;
 const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k) } catch {} } };
 const el = (tag, at = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(at)) k.startsWith("on") ? n.addEventListener(k.slice(2), v) : v === true ? n.setAttribute(k, "") : v || v === 0 ? n.setAttribute(k, v) : 0; n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false && k !== "")); return n; };
 const ago = (t) => { const m = (Date.now() - new Date(t)) / 6e4; return !t || m !== m ? "" : m < 2 ? "just now" : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
@@ -61,15 +61,21 @@ const waits = (i) => i.state === "waiting" && !i.answer;
 const fill = (n, what, make) => { const k = JSON.stringify(what); if (n.k === k) return; n.k = k; n.replaceChildren(...[make()].flat().filter(Boolean)); };
 const failed = (n, e) => { n.textContent = `Not saved: ${e?.message ?? e?.code ?? "try again"}`; };
 
-/** A note: kept first, then whoever it is for is woken. */
+/** Wake whoever a note is for: their bell is a scheduled task bound to their own conversation, and it is set to ring at the next minute. (Not `fire_trigger`: rung from a page, that opens a new conversation that knows
+ * nothing, and it answered in the other's name. The owner, 2026-12-24: "the point of the board is to be one location for me to work from".) */
+async function ring(to) {
+  const bell = S.people?.find((p) => p.id === to)?.bell; mcp ??= await claude.use("mcp"); if (!mcp || !bell) return false;
+  const at = new Date(Math.ceil((Date.now() + 25e3) / 6e4) * 6e4).toISOString();
+  const r = await mcp.callTool("Claude Code Remote", "update_trigger", { trigger_id: bell, run_once_at: at, enabled: true }); return !!r;
+}
+/** A note is kept first; then its bell is rung. */
 async function send(to, item, text, answer, say) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at = new Date().toISOString();
   try { await db.doc("notes/" + id).set({ to, item: item?.id ?? "", title: item?.title ?? "", text, at, answer: !!answer }); if (answer) await db.doc("items/" + item.id).update({ answer: { text, at } }); } catch (e) { failed(say, e); return false; }
-  say.textContent = `Saved. Telling ${name(to)}…`;
-  const bell = S.people?.find((p) => p.id === to)?.bell; let ok = false;
-  try { mcp ??= await claude.use("mcp"); if (mcp && bell) { await mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: bell, text: `The owner's ${answer ? "answer" : "note"} on "${item?.title ?? "you"}" (item ${item?.id || "none"}, note ${id}): ${text}` }); ok = true; } } catch (e) { console.warn("bell", e); }
-  db.doc("notes/" + id).update({ rang: ok }).catch(() => {});
-  told = ok ? `Sent. ${name(to)} is reading it.` : `Saved. ${name(to)} could not be woken from here, and will read it at the next turn.`; say.textContent = told; return true;
+  say.textContent = `Saved. Waking ${name(to)}…`; let ok = false;
+  try { ok = await ring(to); } catch (e) { console.warn("bell", e); }
+  db.doc("notes/" + id).update({ rang: ok ? new Date().toISOString() : false }).catch(() => {});
+  say.textContent = ok ? `Sent. ${name(to)} is woken within a minute or two; you will see "read" below.` : `Saved. The bell did not ring; the board is looked through every hour, and ${name(to)} gets it then.`; return true;
 }
 const media = (l) => (l ?? []).filter((m) => m.id).map((m) => el("figure", {}, m.type === "video" ? el("video", { src: blob(m.id), controls: true, playsinline: true, preload: "metadata" }) : el("img", { src: blob(m.id), alt: m.caption ?? "", loading: "lazy", onclick: () => { $("fullimg").src = blob(m.id); $("fullimg").className = ""; $("full").showModal(); } }), m.caption && el("figcaption", {}, m.caption)));
 const links = (l) => (l ?? []).some((x) => web(x.url)) && el("div", { class: "acts" }, l.filter((x) => web(x.url)).map((x) => el("a", { class: "btn", href: x.url, target: "_blank", rel: "noopener" }, x.label)));
@@ -87,7 +93,8 @@ function gallery(n, id) {
   function paint() { const p = picks(), l = cur()?.choices ?? []; for (const [b, c, v] of marks) b.setAttribute("aria-pressed", String(p[c] === v)); const t = n.querySelector("#count"); if (t) t.textContent = `${l.filter((c) => p[c.id]).length} of ${l.length} chosen. They are kept as you go; you can come back and change them.`; }
 }
 const row = (i, extra) => el("article", { class: thumb(i) ? "row" : "row bare" }, thumb(i), el("div", {}, el("h3", {}, el("a", { href: "#item-" + i.id }, i.title)), i.ask && el("p", {}, i.ask), i.choices?.length && el("p", {}, el("a", { class: "btn", href: "#item-" + i.id }, chosen(i) ? `Go on choosing: ${chosen(i)} of ${i.choices.length}` : `Look at all ${i.choices.length} and choose`)), el("small", {}, `${name(i.who)} · ${ago(i.at)}`)), extra);
-const thread = (l) => l.sort(by("at")).map((n) => el("div", { class: "note" }, el("small", {}, `You to ${name(n.to)}, ${ago(n.at)} · ${n.reply ? "answered" : n.readAt ? "read" : "not read yet"}`), el("p", {}, n.text), n.reply && el("div", { class: "re" }, el("small", {}, `${name(n.to)}, ${ago(n.replyAt)}`), el("p", {}, n.reply))));
+const again = (n) => el("button", { style: "min-height:32px;padding:2px 10px;font-size:15px", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; let ok = false; try { ok = await ring(n.to); } catch {} b.textContent = ok ? "Ringing" : "The bell does not ring"; } }, "Ring again");
+const thread = (l) => l.sort(by("at")).map((n) => el("div", { class: "note" }, el("small", {}, `You to ${name(n.to)}, ${ago(n.at)} · ${n.reply ? "answered" : n.readAt ? "read" : "not read yet"}`, !n.readAt && Date.now() - new Date(n.at) > 4 * 6e4 && [" · ", again(n)]), el("p", {}, n.text), n.reply && el("div", { class: "re" }, el("small", {}, `${name(n.to)}, ${ago(n.replyAt)}`), el("p", {}, n.reply))));
 function form(to, item) {
   const key = "draft-" + (item?.id ?? "to-" + to), say = el("small", { role: "status" }), t = el("textarea", { id: "note", placeholder: "Say it as you would in chat", oninput: () => store.set(key, t.value) }), who = el("select", { id: "to" }), b = el("button", { class: "main" }, "Send");
   t.value = store.get(key) ?? ""; for (const p of S.people ?? []) who.append(el("option", { value: p.id, selected: p.id === to }, p.name));
