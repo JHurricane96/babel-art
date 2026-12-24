@@ -33,7 +33,7 @@ await page.addInitScript(({ slow, cost, every }) => {
 }, { slow, cost: Number(opt("cost", 8)), every: Number(opt("every", 100)) });
 const t0 = Date.now(); await page.goto(`file://${join(dir, "p.html")}?seed=${seed}`);
 const wait = (f, a, timeout = 600000) => page.waitForFunction(f, a, { timeout, polling: 100 });
-await wait(() => window.painted && document.getElementById("view"));
+await wait(() => !!(window.painted && document.getElementById("view"))); // (yes or no: a canvas cannot be handed over by the desk's page)
 await page.evaluate((WIDE) => {
   const T = window.TAPE, c = document.getElementById("view"), q = document.createElement("canvas"), g = q.getContext("2d"); let last = -1e9, tick = -1;
   T.w = WIDE; T.all = []; T.after = () => {
@@ -48,7 +48,7 @@ const until = async (s) => { const from = await page.evaluate(() => performance.
 for (const [what, a, b] of todo) {
   await page.evaluate((m) => TAPE.all.push({ mark: m, t: performance.now() }), `${what} ${a ?? ""}${b ? ` ${b} s` : ""}`);
   if (what === "wait") await until(a);
-  if (what === "seek") { await page.evaluate((m) => void painted.seek(m), a); await until(0.3); await wait(() => painted.ready() && !document.getElementById("loading").textContent.trim() || document.getElementById("loading").hidden); }
+  if (what === "seek") { await page.evaluate((m) => void painted.seek(m), a); await until(0.3); await wait(() => !!(painted.ready() && document.getElementById("loading").hidden)); }
   if (what === "walk") { await page.evaluate((p) => painted.walk(true, p), a); await until(b); await page.evaluate((p) => painted.walk(false, p), a); }
 }
 const r = await page.evaluate(async ({ most, strip }) => {
