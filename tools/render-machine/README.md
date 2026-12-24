@@ -90,7 +90,7 @@ kept in the store as before. What is filmed is the branch as committed (or `--co
 - **Only `film.sh` starts a film:** its commit begins with `[film]`, and the workflow looks for that, so a merge that brings another `job.json` does nothing (a skipped run is listed).
 - **Two at once** share the 20 machines: the second waits for some to be free.
 - **What to expect (mist, 600 frames at 1920x1080 drawn twice as large):** the machines are not alike; the first is done after 3 min 30, the last after some 6. The L4 took 1 minute, when there was one.
-  A clip of 2 s of night-lake:fireflies on all 20: 2 min 46 in all, of which the drawing is the small part. The concept session's seven films, 140 stretches in one run: 50 minutes.
+  A clip of 2 s of night-lake:fireflies on all 20: 2 min 46 in all, of which the drawing is the small part. The painted page, a walk of 10 s at 1920x1080: 8 min 52 (each machine: a minute to be ready, then 7 to 8 s a frame, 15 of its own and 20 of run-up; `--lead=10` would save over a minute, not tried). The concept session's seven films, 140 stretches in one run: 50 minutes.
 - **One that fails** is tried once more. One machine in twenty once stood still while it installed, for ten minutes: every step of that has a time limit now, and three tries.
 - **The joins** cannot be told from other frames (the first eight stretches of mist, by `jumps.py`) because the video is made once, at the end. Joined from finished videos, each showed a little.
 - **Not for** timing (`walk.mjs time`, `passes`) nor for a look on a real driver: that needs a card.
