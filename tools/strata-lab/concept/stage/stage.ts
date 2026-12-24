@@ -33,7 +33,7 @@ export interface Put {
 export interface Stage {
   name: string;
   /** `fov` is vertical, in degrees. */
-  camera: { at: V3; look: V3; fov: number };
+  camera: { at: V3; look: V3; fov: number; /** Nothing is nearer than this (m; 0.15). Larger, where far things have fine parts set close together (a window on its wall, 500 m off, flickers at 0.15). */ near?: number };
   /** `az`: where the sun stands, degrees, 0 toward -z, 90 toward +x. `reach`: shadows are cast over a
    * square of twice this round `centre` (smaller is sharper). */
   sun: { az: number; el: number; color: string; power: number; reach: number; centre?: V3; disc?: number;
@@ -604,7 +604,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   const az = s.sun.az * deg,
     el = s.sun.el * deg,
     sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)),
-    cam = new THREE.PerspectiveCamera(s.camera.fov, w / h, 0.15, 6000);
+    cam = new THREE.PerspectiveCamera(s.camera.fov, w / h, s.camera.near ?? 0.15, 6000);
   cam.position.set(...s.camera.at);
   cam.lookAt(...s.camera.look);
   cam.updateMatrixWorld();

@@ -113,7 +113,7 @@ function flows(s: Cast): Live[] {
     cloths(WHO.flatMap((w, i) => { const b = y(w.x, w.z); return [{ at: [w.x, b + 1.44, w.z] as V3, turn: w.turn, colour: w.cloak, long: 1.4, top: 0.46, hem: 1.2, seed: 0.2 + 0.23 * i }]; })),
     // the basin under the high fall, all white water; the rapids by which it leaves; then the stream, and the lip
     churn({ hit: FALL.hit, r: 11, wide: 5.5, clear: "#8fc4c4", deep: "#2c6c82", foam: "#f4f8ff", sky: "#b9c4e0", warm: "#ffcf9e", sun: sd }),
-    spray({ from: [{ at: FALL.hit, ring: 2.6, up: 19, out: 7, n: 90, size: 1.6 }, { at: [FALL.hit[0], FALL.hit[1], FALL.hit[2]], ring: 4, up: 11, out: 9, n: 130, size: 1.25 }, { at: [W0[0] - 14.2, W0[1] + 2.7, W0[2] - 1], ring: 2, up: 3.4, out: 1.6, n: 50, size: 0.3 }, { at: [FALL.spout[0] + 1.2, FALL.pool, FALL.spout[2] + 2.6], ring: 0.8, up: 4, out: 2, n: 40, size: 0.3 }], white: "#fbfdff", shade: "#8296d0", warm: "#ffcf9e", sun: sd, wind: [-1.6, 0.7] }),
+    spray({ from: [{ at: FALL.hit, ring: 2.4, up: 19, out: 5.5, n: 46, size: 1.6 }, { at: [FALL.hit[0], FALL.hit[1], FALL.hit[2]], ring: 3.4, up: 11.5, out: 6, n: 70, size: 1.3 }, { at: [W0[0] - 14.2, W0[1] + 2.7, W0[2] - 1], ring: 2, up: 3.8, out: 1.4, n: 50, size: 0.3 }, { at: [FALL.spout[0] + 1.2, FALL.pool, FALL.spout[2] + 2.6], ring: 0.8, up: 4, out: 1.6, n: 40, size: 0.3 }], white: "#fbfdff", shade: "#8296d0", warm: "#ffcf9e", sun: sd, wind: [-1.6, 0.7] }),
     rill({ ...WATERS, speed: 4.2, path: [[W0[0] - 14.8, W0[1] + 3.12, W0[2] - 5.4, 5.2, 1], ...RUN.slice(1, 6).map(([x, z, r, l], i): [number, number, number, number, number] => [W0[0] + x, W0[1] + l, W0[2] + z, r + 0.7, [1, 0.85, 0.5, 0.3, 0.3][i]]), [FALL.edge[0] - 1.6 * FALL.edgeDir[0], FALL.edge[1], FALL.edge[2] - 1.6 * FALL.edgeDir[1], 3.5, 0.34], [FALL.edge[0], FALL.edge[1] - 0.05, FALL.edge[2], 3.5, 0.42], [FALL.edge[0] + FALL.edgeDir[0], FALL.edge[1] - 0.35, FALL.edge[2] + FALL.edgeDir[1], 3.5, 0.5]] }),
     rill({ ...WATERS, speed: 1.6, path: [[S1[0] + 0.4, FALL.pool, S1[2] + 1, 2, 0.95], [S1[0] + 1.2, FALL.pool, S1[2] + 4, 4.6, 0.5], [S1[0] + 2, FALL.pool, S1[2] + 8, 2.4, 0.35], [FALL.lip[0], FALL.pool, FALL.lip[2], 2.3, 0.7], [FALL.lip[0] + 0.8 * FALL.lipDir[0], FALL.pool - 0.35, FALL.lip[2] + 0.8 * FALL.lipDir[1], 2.3, 0.8]] }),
     ...FALLS.map((f, i) => plunge({ ...f, clear: "#5f9fb4", shade: "#7fa6d6", white: "#f6faff", warm: "#ffcf9e", sun: sd, seed: 2 + i })),
@@ -139,7 +139,7 @@ function flows(s: Cast): Live[] {
 
 const scene: Stage = {
   name: "Loose hills",
-  camera: { ...camera(5.5), fov: 50 },
+  camera: { ...camera(5.5), fov: 50, near: 1.2 },
   sun: { ...SUN, color: "#ffc896", power: 5.6, reach: 74, centre: [20, -6, -88] },
   sky: { top: "#3a5fa8", low: "#f3bfb4", glow: "#ffd9a8", glowPower: 0.7, clouds: 0.2, cloudColor: "#ffdcc8", cloudShade: "#a9a6cc" },
   ambient: { sky: "#9fb0e0", ground: "#8a86a8", power: 2.0 },
