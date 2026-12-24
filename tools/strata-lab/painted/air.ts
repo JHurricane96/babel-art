@@ -140,7 +140,12 @@ export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.
       },
       sun = "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]",
       head = `${sh.fragmentShader.includes("float gustAt") ? "" : GUST}\n${has ? SUNAT.replace(" uniform vec4 g0, g1;", "") : SUNAT}`;
-    let f = swap(sh.fragmentShader, "#include <lights_fragment_begin>", swap(THREE.ShaderChunk.lights_fragment_begin, sun, `directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition );\n\t\t${sun}`));
+    // (what has leaves or a roof takes on that same `lift` under the sharp ones, too, over some 55 m before they end: a crown's own shade changed all at once as their edge reached it. Not the ground and the
+    // animals: their shadows are to begin at their feet for as long as they can)
+    const lights = swap(THREE.ShaderChunk.lights_fragment_begin, sun, `directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition );\n\t\t${sun}`),
+      bias = "directionalLightShadow.shadowBias,",
+      chunk = lift[0] > 0.5 ? swap(lights, bias, `${bias.slice(0, -1)} - woodLift.x * ${(WOOD_DEEP / SUN_DEEP).toFixed(4)} * smoothstep(0.7 * nearAt.w, 1.4 * nearAt.w, length(vViewPosition)),`) : lights;
+    let f = swap(sh.fragmentShader, "#include <lights_fragment_begin>", chunk);
     f = has ? swap(f, "varying vec2 vP2; varying vec3 vAt;", `varying vec2 vP2; varying vec3 vAt;\n${head}`) : swap(f, "#define LAMBERT", `#define LAMBERT\n${head}`);
     sh.fragmentShader = f;
   };
