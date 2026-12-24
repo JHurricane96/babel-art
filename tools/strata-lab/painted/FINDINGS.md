@@ -35,6 +35,7 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **In doubt for the same reason (found by the speed programmer):** the conifer, trunk and bushes above, and how late the wood of item 0 comes (that it is missing stands: opened and asked at 1.6, the hill at 10.713 km is bare in the page and wooded in the truth): both were seen at detail 2.4 with the page opened at 1. To be looked at again, opened at 2.4. The dunes were run at detail 1 throughout and stand.
 
 ### 0b. Maples 100 to 180 m off turn coarse for a moment as one comes nearer
+- **In doubt (the second programmer, 2026-12-24):** seen with the page opened at detail 1 and 2.4 set on the woods from outside; anything that tells the woods the page's own detail again drops just this belt (72 to 173 m) to the coarse version. They cannot find it on the page itself. Being run again, opened at 2.4, on 830b9b9 and cb81fc8.
 - **Seen:** at 30x from high up a crown of fine leaves gets large jagged ones and darker patches, though one comes nearer; then it is fine again. Several trees in 6 s.
 - **Where:** 10.76, 10.79 km, cb81fc8, the command above. At 1x not looked at.
 - **Likely:** the middle of one version becoming the next, and sharp shadows arriving on the crown. Not tried apart.
