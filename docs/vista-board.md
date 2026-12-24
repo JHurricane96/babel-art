@@ -29,7 +29,7 @@ me... You can queue up changes in the staging branch then merge batches of them 
 | Integration | `vista-integration` | "Vista integration" (it was the test page) | **It never changes by itself.** The lead offers a batch on the board (`items/next-batch`), and brings it in when the owner presses the button; branch and page together |
 | Main | `main` | the regular preview | By a pull request from `vista-integration`, once the owner has approved it on the board (`items/merge-main`) |
 
-Before a batch is offered: the checks that apply, both visits, and the tester has watched that build **running by itself** (no `?hold`), at the laptop's size, and said what they saw. What is said of a batch is
+Before a batch is offered: the fixed list of twenty checks on that very version (`tools/strata-lab/painted/gate.txt`, on GitHub's machines; what fails there is looked at, not explained away), the checks that apply, both visits, and the tester has watched that build **running by itself** (no `?hold`), at the laptop's size, and said what they saw. What is said of a batch is
 what was measured; a suspect is called a suspect.
 
 **When a note comes,** you are woken by it (a scheduled task of the owner's, "Vista board: note for..."). Look for unread ones at the start of a turn as well: `db_query` `notes` where `to` is you, and
