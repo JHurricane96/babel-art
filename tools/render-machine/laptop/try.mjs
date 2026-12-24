@@ -1,5 +1,6 @@
 // The page with a stand-in for claude.ai's database and storage, in a browser here: does it take a job, draw it and hand over what it made?
-//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900]       (JOB: what pack.mjs made)
+//   node tools/render-machine/laptop/try.mjs OUTDIR JOB.txt [JOB.txt...] [--w=1400] [--h=900] [--hidden]       (JOB: what pack.mjs made)
+// --hidden: as if the page were out of view, with timers that go once a second and no animation frames.
 // Draws in software, so give it small jobs. The jobs' files, their words and pictures of the page go into OUTDIR.
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -26,6 +27,7 @@ const server = createServer(async (q, r) => {
 await new Promise((f) => server.listen(0, "127.0.0.1", f));
 const { chromium } = createRequire(import.meta.url)("playwright"), browser = await chromium.launch({ channel: "chromium", args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), page = await browser.newPage({ viewport: { width: Number(opt("w", 1400)), height: Number(opt("h", 900)) } });
 page.on("pageerror", (e) => console.log("PAGE ERROR", e.message)); page.on("console", (m) => m.type() === "error" && console.log("console:", m.text().slice(0, 300)));
+if (args.includes("--hidden")) await page.addInitScript(() => { const s = window.setTimeout; window.setTimeout = (f, ms, ...a) => s(f, Math.max(1000, ms || 0), ...a); window.requestAnimationFrame = () => 0; Object.defineProperty(Document.prototype, "hidden", { get: () => true }); });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForTimeout(600); await page.screenshot({ path: join(out, "1-before.png") });
 await page.click("#power");
