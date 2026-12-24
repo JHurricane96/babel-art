@@ -9,15 +9,38 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `survey.ts` | looks the land over by arithmetic: which places have a view, and where a scene could be staged (`../concept/views.ts` prints a day's) |
 | `worker.ts` | off to the side: the world and its land (Vista's own code), its places, the grids round a place, the trees' shapes |
 | `ground.ts` | the land, drawn from Vista's three grids: patches finer near the camera, what the ground is, water. `READ` is how any shader asks the land its height and kind |
-| `air.ts` | sky, sun through passing clouds, the long shadows of hills and woods, and the step from the drawn scene to the picture the brushes start from. The looks are in `day.ts` |
+| `air.ts` | sky, sun through passing clouds, the long shadows of hills and woods, and the step from the drawn scene to the picture the brushes start from. The looks are in `day.ts`. At dawn, from high over low land, a sea of cloud lies in it (`CLOUDSEA`; `sea` in `main.ts` says when) |
 | `day.ts` | the day's light: what each hour looks like, which weather passes when (the day's seed), from first light to dusk along the walk |
 | `plants.ts` | the wood (each tree in one of three versions by distance, dissolving from one to the next, leaning with the wind), the leaves it lets go, and the grass (placed by the graphics card on the world's own cells) |
 | `low.ts` | shrubs and rocks: which grow or lie where, by the world's rules (its biomes' bushes, its bedrock). Each species in patches of its own, rocks in small groups |
 | `life.ts` | birds: streams, skeins, circling birds of prey, finches out of the grass; what comes goes by the country and the hour |
+| `herds.ts` | which animals live where, where along the way they stand and what they do when we come; travellers on the way. New kinds go into its tables |
+| `herd.ts` | how a herd lives, as arithmetic: every animal one unbroken plan of grazing, looking, walking, running |
+| `poses.ts`, `beasts.ts` | the artist's animals and walkers in all their poses, packed by the worker; and drawn, every kind by one shader |
+| `sites.ts`, `works.ts` | hamlets, lone houses, wayside things and floating rocks: chosen by country and stood on the land by the worker; brought in, lit and given smoke by the page |
+| `lands.ts` | what grows and stands in particular countries (cacti, hoodoos, bamboo, mangroves, seracs...), and which woods have turned |
+| `floors.ts` | the ground of each biome besides its grass: two kinds of patches |
+| `climes.ts` | the light of each climate, mixed into the hour's |
+| `warm.mjs` | the page kept open for questions (`open`, `do FILE.js`): an answer in seconds. `walk.mjs ask --js=FILE` puts the same question once, and on the owner's laptop by the render desk |
+| `bench.mjs` | what a point of land costs, and a fingerprint of it, to tell whether a faster way still makes the same land (`--root=` another tree) |
+| `mirror.ts` | people and animals upside down in the film of water they stand in (salt flats, paddies) |
+| `motes.ts` | what is in the air near us: snow, dust, seeds, fireflies, rain |
+| `show.ts` | "Show me" on the test page: where along the day a kind of animal, building, wonder or country can be looked at, and from where. `walk.mjs show --of=Elephants,Bridge` puts any of them on a sheet, `film --show=Elephants` films one |
+| `horizon.ts` | what hides what: how high the land stands each way we look, so that what is behind a hill is left out |
+| `gusts.ts` | the wind round us, worked out once a frame on a map, which every blade and leaf then reads |
 | `trees.ts` | the artist's trees, shrubs and rocks (`../concept/models/painted-*.ts`), made ready for the card |
 | `main.ts`, `page.html` | going to places, looking round, the loop, which draws smaller when a frame takes too long |
+| `cards.ts` | on a phone (`lite`), trees and low things far off as flat pictures of themselves, taken from all round when a kind is first seen far off, with their depths, and lit like the rest |
+| `passes.ts` | what each step of a frame costs (25 or so pictures, drawn one from another), each done many times over: so on any device, for few let a page read the card's own clock. **Test speed** and `walk.mjs passes` use it |
 | `check.mjs` | from outside: draw places to look at, or `--time` it |
-| `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `birds` (each habit at three moments, and clear of the land), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `look` (pictures along the way) |
+| `walk.mjs` | does the walk go on without a hitch? `way` (camera, turning, views, land always there; nothing drawn), `seams` (the picture across a change of land or origin), `pops` (trees changing version, and which one shows if it does), `hidden` (is what is left out for being behind a hill hidden indeed), `land` (is all of the land drawn, and exactly enough, on a wall too), `light` (does the day change without a jump), `birds` (each habit at three moments, and clear of the land), `grass` (grass growing in, and whether a meadow is as light as its ground), `film` (a short film of the page), `time` (every frame of a real minute), `parts` (what each part of a frame costs), `passes` (what each step of drawing it costs), `same` (does a cheaper way draw the same picture, and flicker no more; is a phone's picture still the wall's), `triangles` (how many a phone draws, and in what, against a budget), `blanks` (is every far tree there in every frame, while a phone takes its picture), `versions` (is a tree seen to change over, as it comes nearer or as we go round it), `late` (which frames take the processor long, and in what), `test` (the page's own speed test), `look` (pictures along the way) |
+| `pack.ts`, `worlds.mjs`, `code.mjs` | the coming days' worlds, made beforehand and packed small, to lie beside the page (**Loading**) |
+| `load.mjs` | how long getting ready takes, and in what: in Node (`node --cpu-prof load.mjs`), or the page as a visitor opens it (`--page --worlds=DIR --budget`) |
+| `seek.ts` | the day as a bar under the picture: its countries, where we are, and wherever one lets go one is taken |
+| `sizer.ts`, `sizer.mjs` | how large the picture is drawn where thirty frames a second cannot be held at full size: one size, looked for and kept; and made-up machines to see that it is |
+| `limits.mjs` | will every graphics chip take the page's drawing programs? A pixel may read 16 textures (Direct3D, so every browser on Windows); our own machines allow 32 and never complain. Run it after anything that adds a texture; half a minute |
+| `torn.ts` | does a tree tear as one version becomes the next (wood drawn out from limb to limb, a sheet across the crown)? Arithmetic, 20 s; run it when the artist sends new trees |
+| `ford.ts` | does any animal of a herd get into the water, startled every way beside a river? Arithmetic, 4 s; run it after any change to `herd.ts` |
 | `visit.mjs` | the page as a visitor has it, phone and wide: every button, dragging, errors |
 
 The brushes, the wind and what flows come from [the stage](../concept/stage/), which belongs to the concept art session: import, do not edit.
@@ -30,10 +53,11 @@ tools/render-machine/card.sh do NAME - tools/strata-lab/painted/walk.mjs time --
 ```
 
 **How the land keeps up.** The fine grid (2 m, 4 km across) is laid anew every 400 m or so, the middle one (16 m, 32 km) every 5 km: behind
-what is being drawn, by half the workers, a third of a band to the card each frame, then the hills' shadows on it in strips, and only when it
+what is being drawn, by one worker while there is plenty of land round us (two of them took the processor from the drawing on a machine with four), by half of them when it runs short; short jobs, a hamlet or an animal's shape, go before it, a third of a band to the card each frame, then the hills' shadows on it in strips, and only when it
 is whole does the page change over. The origin of the scene comes along when we are 1.2 km from it; whatever hangs on world places (gusts,
 cloud shadows, grass, the grain of the brushwork) is told where the origin is, in `AIR.here` or `LAND.world`, so nothing jumps. Anything new
-that uses a place in the scene as a seed or a phase has to do the same: `walk.mjs seams` finds out.
+that uses a place in the scene as a seed or a phase has to do the same: `walk.mjs seams` finds out. What was chosen to be drawn moves with the origin at once
+(`Wood.from`), and serves on after new land has come in until it is chosen anew, a little a frame (`walk.mjs late` says which frames take the processor long).
 
 **The head** looks along the way, and leans up to 60 degrees to the side with more to see (`weigh`, by the survey's own scores), at most every 9 s.
 A drag turns it from there; 5 s after the last one it goes back.
@@ -44,7 +68,97 @@ A drag turns it from there; 5 s after the last one it goes back.
 coloured as the meadow on it is, so that where the blades begin does not show. `walk.mjs grass` says how far apart the two are (within 6%).
 
 **The land's shape** is drawn as coarsely as it can be without being out by more than 1.3 pixels (`Grids.off`; the workers work out how wrong
-each square would be). By distance alone a wall wanted 2,500 patches, and far mountains fell off the end of the list.
+each square would be; `walk.mjs land` works it out again from the heights for every patch drawn). By distance alone a wall wanted 2,500 patches, and far mountains fell off the end of the list.
+
+**What is not drawn** (a phone stuttered on 8.3M triangles a frame; it is now 3.7M there, for the same picture): squares of land, trees and low things
+behind us or behind a hill (`horizon.ts`, asked again after 7 m on foot or 2 m up); tufts that would not be up yet at their distance; and into the sun's
+square of sharp shadows only what stands in it as the sun sees it, wherever its shadow falls. The far woods' shadows are drawn anew after 45 m. Land is drawn after what stands on it, the sky last. A shadow dissolves with its tree: until it did, shadows came and
+went at once.
+
+**Speed.** The loop holds 30 a second. It draws smaller if a frame takes too long, never tries again what was too much, and remembers on that device what suited it.
+**Test speed** on the page walks for 14 s, then times a frame without each of its parts, and each step of it by itself (about two minutes on a phone; what it has is saved before the steps, too); it keeps the times, sizes, place, number of cores and the graphics chip's name in the
+page's database (`tests`). Every shader is made while the page loads: `warmed` in `main.ts` draws once everything that may come into view, so
+a new thing with its own material has to be added there.
+
+**The storm** is drawn as whole pictures, a strip a frame, behind what is shown, and what is shown goes over from one to the next a little every frame (`Thunder` in `air.ts`). Shown strip by
+strip as it was drawn, it went in steps, four a second. `walk.mjs clouds` says whether the sky moves evenly. Lightning lies in a picture of its own. A wall-sized screen shows its points where they
+are read as they are: the picture is as fine as the card has time for (640 to 1600 points), and is read through a smooth curve (`soft`).
+
+**Versions** (`plants.ts`): a tree, shrub or rock has three, made by the artist, and they are different things to look at. So each becomes the next one as it goes further off (`towards` in `trees.ts`): for
+each triangle of the next one's leaves a leaf near it grows into just that, all other leaves dwindle, trunks and rocks come to lie on its surface, and normals, colours and wind go with them. When the next
+takes over it is the same shape. `walk.mjs versions` draws a row of them with nothing but those distances changing and says how much of what is seen changes at each step; `--still` leaves the becoming
+out (the change-over then shows: 9 to 15% in a step, against 2 to 3). While the page is made ready it times a frame: a fast card gets the finer versions from up to 1.6 times as far off. That is settled
+once, before anything is shown: changed on the way, every tree would change at once.
+
+**Countries.** A biome is told from another by six things, each in a table of its own: its light (`climes.ts`), its ground (`floors.ts`), what grows only there and whether its trees have turned (`lands.ts`), its
+animals (`herds.ts`), its houses, with who works there and what they keep (`sites.ts`: `folk`, `flocks`), and what is in its air (`motes.ts`). To add one thing to one country is a line in one of them. `walk.mjs book` puts a whole day on one sheet; `herds`, `sites`, `streams`
+(walks to the next stream, over its bridge and on) and `storm` show those. `&without=herds,works,climes,floors,motes` leaves some out, and `build.mjs --test` makes a page with a switch for each.
+
+**The day's way** is 40 km of the world's journey (some 250 km), planned so that it passes through all twelve countries in an order that makes sense: `choose` in `regions.ts`, told in [`strata-countries.md`](../../../docs/strata-countries.md)
+(`&from=0` for the journey's beginning). To change what may lie where: `BESIDE`, `WARMTH`, `LIES` there; then `parts.ts` and `ways.ts` on three days.
+
+**How far off a tree is simplified goes by its height** (`tallness` in `plants.ts`): a giant of 60 m became a few cones on a pole 70 m from us, its leaves shrinking away in the air beside it, which was seen as leaves
+that never stopped falling. Far off a trunk is drawn no thinner than a brush would: crowns floated over the lakes.
+
+**What stands low in tall grass** was grown over as one came near, which looked like bushes vanishing: the grass is now kept lower round it (`lee` in `plants.ts`). `walk.mjs nearing` walks up to single bushes; `dull --at=0.3 --km=3 --out=X` walks a stretch and says how much of it has something in view, with a picture of each great thing as a walker sees it; `stays` watches that nothing in
+the picture leaves the lists of what is drawn, at 1x, 6x and 30x; `grass --at=4.3` tells whether one sees the grass itself come up.
+
+**What comes on to the page while it runs** must not wait for the page to run: nothing steps while a place is being made ready (a jump to another place once hung for that). `visit.mjs` jumps.
+
+**The picture's size** is changed at the beginning of a frame, never after one has been drawn: that wipes the canvas, and an empty, dark picture was shown for a moment.
+
+**Where it has been seen** (2026-12-23): on the owner's phone (Adreno 640) at 18 frames a second, and on their Windows laptop, whose browser used the built-in Intel chip and not its RTX 3060, also
+at 18, without the ground: that read 18 textures. It reads 15 now, of the 16 there are, and is drawn there (RTX 3060: 30 a second, a frame takes 5 to 16 ms). The page says so when a chip refuses something, and **Test speed** keeps the chip's limits and what it refused. A change for one
+machine goes on a test page of its own first, not on the preview.
+
+**On a wall** the scene is drawn 1920 across, as large as the brushwork, and the last strokes, the finish and the steadying on 1440 lines at most (`laid`; on a wall 2560x1440), which the last step then draws as large as the screen is: the brushes made a scene of 3840 that small
+before their first stroke. `over` in `main.ts` says how many times as large it is (`&over=2`: as it was). On an NVIDIA L4 at 3840x2160 (2026-12-23) the steps of a frame in the wood take 7.9 ms together where
+they took 15.4 (9.6 with 1.25, 11.0 with 1.5); of 25 s of walking half the frames 8.5 ms where they took 14.1. The picture differs by 0.4 to 1.1 of 255 (`walk.mjs same`; to move the camera half a point: 0.3 to 0.7); under a
+magnifying glass the edge of a hill is a point rougher.
+Laying those last steps on 1440 lines and not 2160 took the steps in the wood from 8.5 to 7.1 ms (L4), for a picture 0.4 to 0.7 of 255 apart (half a point of camera: 0.6 to 0.9); `&laid=2160` puts it back.
+Tried and left (2026-12-23): the sharp shadows drawn every other frame, but every frame while an animal or a turning mill is in sight. It does not show (0.08 of 255), and saved 0.7 ms on one walk and nothing on another: if anything, something for a slow machine.
+
+**What a phone's frame spends regardless of points and things** (some 80 of 105 ms on an Adreno 640, by a test that did not yet hold each figure against a whole frame timed beside it: a chip goes faster the longer it is busy, and half of such a difference can be that) is what these ask, in what **Test speed** keeps under `parts`, each to be held against its own in `wholes` (the whole frame just before and after it): `oneSample`, `twoSamples`,
+`samplesLetGo` (is it writing out and taking up again the four samples of each point?), `smallerShadows`, `nothingInIt` (nothing but the passes: what is left are their loads and stores), `eightToAWait` (much less than the whole: it was the waiting
+and not the frame). three clears every target before it draws on it, so nothing old is taken up for that. Without samples a phone's picture has harder edges and specks where thin things stand far off (`walk.mjs same --lite --ways="samples=4 samples=0"`).
+
+**The skyline had an echo:** one or two faint lines in the sky along every ridge and crown. The bristles are laid along the forms, whose places the brushes know only roughly, some dozen points round them; so the sky there got marks along the
+mountain's edge. `Styler.clear` (looks.ts; on here, off for the films' recipes; `&clear=0` to compare) gives it no more relief than the open sky a little further out. `walk.mjs echo` leaves out the brush steps one by one and measures the sky beside the skyline.
+
+**Loading** (the owner, 2026-12-23: "loading takes so long"). What a day's world is follows from its date, so the coming days' are made beforehand: `node worlds.mjs OUT` writes `OUT/worlds/<hash of the code>/<day>.bin`
+for sixteen days from yesterday on (some 0.45 MB each, 5 s a day), `node build.mjs OUT/index.html --worlds=OUT` tells the page which there are, and both go up together. **After any change to the land, make them anew**: the hash is
+then another, and the page, which believes no file of other code, makes its world itself, as it does when a day or the network is missing: some 12 s of a processor's time instead of 0.2 (`&make` has it do so). It is the same land to the last
+bit either way: one made in the browser goes through the same rounding (`pack.ts`: heights to 1.6 cm). If raw bytes cannot be served beside the page, `--as=json`. The checks of `walk.mjs` keep the day's world in the system's temporary
+folder. **Test speed** saves when each part of getting ready was done (`loading`): the world, the places, the land, the shapes, and `ready`, which has the drawing programs in it.
+
+**Coming to a place** (`go` in `main.ts`; the owner: "Annoying when seeking") waits only for what is in view. The land that is neither in view nor near is sketched (`unseen`; `buildBand`: every fourth point, no trees), and laid in full behind the
+picture, as land is laid on the way (`complete`): nothing shows when that takes its place (`walk.mjs first`: 0.02 of 255 at most). Of the shapes of trees and bushes only those are waited for that stand in view, each in the version its distance asks for
+(`Wood.wanted`): 128 of 600. The others are made after, the nearest to being needed first, and always well before one comes to where they are (`walk.mjs lacks`: none late at 6x and 30x). Whoever goes on to another place before that is done leaves the rest undone (`load.mjs --rush` presses again at every stage). Who lives there comes when they are ready.
+**Seeking** (the owner, 2026-12-24: "seek bar/rewind/fast forward by X seconds/meters would be useful"): the bar and the buttons beside it go to any metre of the day (`seek` in `main.ts`). What lies there already is but a step (`hop`): nothing is laid, only the
+light is set for that hour, and one looks where one looked. That holds within some 400 m of where the fine land was laid round, and only where no part of what comes into view is still a sketch (`covered`). Further off one goes as to a place; the land round about is kept if it
+is still the same. 1.5 km of the way behind a place is known too, counted below nothing. Pressed again before one is there, a step goes on from where one is being taken (`aim`). `walk.mjs hops` compares the picture after a step with the same when all is laid, and with how it
+was there before; `load.mjs --rush=seek` presses quickly; `visit.mjs` drags the bar.
+**The next place** is laid beforehand in the two spare grids while we stand and look and there is nothing else to do (`prepare`): going on to it is but to change over. It is let go of when the walk needs the grids (`load.mjs --page --next=2`).
+`node load.mjs --page --worlds=OUT --seek=3,6,1` times it, with what the graphics chip has to do for it.
+
+The drawing programs, some fifty, are made by the graphics driver, on its own time once it is asked for them. They are asked for as soon as the world is there (`foresee` in `main.ts`: a frame is gone through without drawing it), and made while the workers
+make the land, not after. `node load.mjs --page --late` names those that were not foreseen: a new thing with a program of its own belongs in there.
+
+**One size, and kept** (the owner, 2026-12-24: "on laptop sometimes the res flips between low and high"). A slow machine draws the picture smaller. It is set when the page is opened, before the first picture, by what a frame takes, and by what this graphics chip
+was found to hold before (kept in the browser by the chip's name: a laptop has two). While one looks it only goes down: after twelve slow seconds on end (four, if much too slow) in which nothing was going on that is soon over, and then the old picture melts into
+the new. It goes up again but once in a visit, after twenty minutes, on a wall. `node sizer.mjs` counts the changes on thirteen made-up machines; `--old` shows how it used to go to and fro.
+
+**On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change
+versions, grass thins out and shadows are drawn by that. What stands low keeps its distances: its far versions are too plain to come nearer. Choosing the trees, looking for what hills hide and the
+far woods' shadows are spread over frames (`patient`; checks that step by hand have it done at once, unless given `--patient`). Lightning lies in a picture of its own: drawing the storm anew
+at each flash held everything up. In software at that size a frame now takes 764 ms of processor time where it took 1488 (heath), and 1094 where it took 1976 (rainforest).
+
+**A phone shows the same painting** (the owner's rule, 2026-12-23: what one sees on a phone must stand for the artwork). `lite` may leave out only what cannot be seen at a phone's size, so hold it
+against the wall's way at one size: `walk.mjs same --w=288 --h=324 --still --at=2,33.6 --out=PATH` once, then the same with `--lite --against=PATH`. An Adreno 640 drew 2.6M triangles a frame, for 93,000 points: a chip lights at least four
+points for each triangle that touches one, and a far tree had 230 for a few points of height. So with `lite` far trees and low things are pictures (`cards.ts`; `&without=cards` to compare), taken from 16 and 8 sides, with their depths, so that a crown
+lies in its own shadow; low things throw sharp shadows as far as 60 m, by their middle versions; and the land's shape may be out by 2 points of the picture, where a wall has 1.3 (`&px=`), in patches of 16 squares a side and not 32 (`&squares=`): one rough place then makes less of the land round it fine. And it is out by so much across itself, as one sees it, not straight up (`coarser` in `wade.ts`): a cliff that is 4 m too high is 1 m from its place. Besides the grass, the scene has 0.2 to 0.5M triangles at the
+eight places of 2026-12-23, the shadows as many at most (the first pictures alone: 0.4 to 1.6M). `walk.mjs triangles --lite --w=288 --h=324 --walk=4` counts them by what they are, and fails over 800,000 in the scene besides the grass, or in the shadows.
+Tried and seen, so not done: low things changing to their middle version at 10 or 15 m and not at 26 as on a wall (a creeper has fewer, larger leaves); near trees' shadows by their middle version (in the oak wood nobody could tell, but under a willow the shade was larger and darker). The grass is a wall's: with plainer blades a meadow was darker.
 
 **The day** goes by how far one has walked: 5:50 at the first step, dusk at the last place. Each place is lit from the side that suits its view, not by
 the compass; between places the sun goes over from one to the next, and the hills' shadows are worked out anew behind it, strip by strip.
@@ -54,6 +168,22 @@ the compass; between places the sun goes over from one to the next, and the hill
 (Figures before 21:00 that day left out part of the far land.)
 
 **Known, not yet dealt with:** near slopes are a blur of strokes; some gorges leave
-nothing but slope to look at; hard lines between scree and grass in places; no flowers, dead wood or animals on the ground yet.
+nothing but slope to look at; hard lines between scree and grass in places; a narrow gorge seen from a
+kilometre off reads as a road over the hill; far trees with thin trunks (acacias) seem to float on a small screen; trees within some 15 m look like torn paper; the way goes over streams without a bridge; the walk goes on after its last place, at dusk, for as long
+as the journey does.
 
 **Places** are in the world's metres (x east, z north). In the scene the origin is the place shown, x is east, y up and z **south**.
+
+## Countries (`regions.ts`)
+
+Twelve kinds of country, some 5 km across, each with a shape of land of its own ([plan](../../../docs/strata-countries.md)). `settle` parts a made world into them; `shapeOf` gives the
+land its shape at a point, which `../vista/land.ts` asks for (its `Shaper`; the old Vista has none). A new one: a line in `REGIONS`, a shape, a biome in `engine/strata/biomes.ts`, and its lines in
+`floors.ts`, `lands.ts`, `herds.ts`, `climes.ts` and `sites.ts`. What stands up asks for middles well `inside` its region, or half of it stands in the next. `&land=old`: the land as it was.
+
+| | |
+| --- | --- |
+| `npx tsx painted/landform.ts OUT.png` | the bare shapes, in seconds, no page needed: look at these first |
+| `npx tsx painted/parts.ts 20261223` | which countries a day passes through, and whether its beginning can be walked |
+| `npx tsx painted/ways.ts 20261223` | can the whole day be walked; where it wades, where it is steep |
+| `npx tsx painted/finest.ts 20261223` | where each country shows best, for pictures (`walk.mjs book "--with=&from=0" --at=...`) |
+| `node painted/walk.mjs dull --km=8` | how much of the walk has something alive or built in the picture |

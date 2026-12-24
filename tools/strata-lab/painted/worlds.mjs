@@ -1,0 +1,67 @@
+// Make the worlds of the coming days, to lie beside the page: it follows from the date what a day's world is, and to make one takes a visitor's processor 12 s and a phone's longer
+// (the owner, 2026-12-23: "loading takes so long"). Those that are there already, made by the same code, are left as they are.
+//   node worlds.mjs OUT [--from=YYYYMMDD: yesterday] [--days=16] [--as=bin|json: raw bytes, or the same in base64 within a .json, for a place that serves no others] [--threads=3] [--tidy: take away those of other code]
+// writes OUT/worlds/<hash of the code>/<day>.bin (some 0.4 MB each; 5 s a day with three threads). Then build the page with --worlds=OUT: it asks for no day that is not there.
+import { build } from "esbuild";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpus } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
+import { deflateRawSync } from "node:zlib";
+import { landCode } from "./code.mjs";
+const here = dirname(fileURLToPath(import.meta.url)),
+  /** Days as the page counts them: 20261223, by the calendar. */
+  dayOf = (d) => d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+if (!isMainThread) {
+  // the page's own worker, asked as the page asks it
+  const self = { postMessage: (m) => m.progress === undefined && (self.said = m) },
+    ask = (msg) => {
+      self.onmessage({ data: msg });
+      if (self.said.error) throw new Error(self.said.error);
+      return self.said;
+    };
+  new Function("self", workerData)(self);
+  parentPort.on("message", (seed) => {
+    const land = ask({ type: "world", seed, n: 512, regions: true }).land;
+    // (as the page does: the views are looked for on the land with its countries' own shapes)
+    ask({ type: "land", data: land });
+    const { spots } = ask({ type: "places", land, km: 40 });
+    parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots } }).bytes, { level: 9 }), views: spots.length });
+  });
+} else {
+  const args = process.argv.slice(2),
+    opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
+    out = resolve(args.find((a) => !a.startsWith("--")) ?? "."),
+    as = opt("as", "bin"),
+    from = opt("from", String(dayOf(new Date(Date.now() - 864e5)))),
+    first = Date.UTC(Number(from.slice(0, 4)), Number(from.slice(4, 6)) - 1, Number(from.slice(6, 8))),
+    code = await landCode(),
+    dir = join(out, "worlds", code),
+    want = Array.from({ length: Number(opt("days", 16)) }, (_, i) => dayOf(new Date(first + i * 864e5))),
+    path = (seed) => join(dir, `${seed}.${as}`),
+    t0 = performance.now();
+  mkdirSync(dir, { recursive: true });
+  const left = want.filter((d) => !existsSync(path(d))),
+    source = (await build({ entryPoints: [resolve(here, "worker.ts")], bundle: true, format: "iife", target: "es2022", write: false, logLevel: "error" })).outputFiles[0].text;
+  await Promise.all(
+    Array.from({ length: Math.min(left.length, Number(opt("threads", Math.max(1, cpus().length - 1)))) }, () => {
+      const w = new Worker(fileURLToPath(import.meta.url), { workerData: source });
+      return new Promise((ok, no) => {
+        const next = () => (left.length ? w.postMessage(left.shift()) : void w.terminate().then(ok));
+        w.on("error", no);
+        w.on("message", ({ seed, file, views }) => {
+          // (whole or not at all: another may be waiting for it)
+          writeFileSync(`${path(seed)}.${process.pid}`, as === "json" ? JSON.stringify(Buffer.from(file).toString("base64")) : file);
+          renameSync(`${path(seed)}.${process.pid}`, path(seed));
+          console.log(`${seed}: ${(file.length / 1024).toFixed(0)} KB, ${views} views`);
+          next();
+        });
+        next();
+      });
+    }),
+  );
+  const all = readdirSync(dir).map((f) => statSync(join(dir, f)).size);
+  console.log(`${dir}: ${all.length} days, ${(all.reduce((a, b) => a + b, 0) / 1e6).toFixed(1)} MB (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
+  if (args.includes("--tidy")) for (const old of readdirSync(join(out, "worlds"))) if (old !== code && /^[0-9a-f]{16}$/.test(old)) rmSync(join(out, "worlds", old), { recursive: true }), console.log(`${old}, of other code, taken away`);
+}

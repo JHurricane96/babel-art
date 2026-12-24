@@ -1,0 +1,156 @@
+// The artist's grazing animals (../concept/models/painted-beasts.ts) on the card: every pose of a kind lies in a picture, and each animal of a band says which moment of
+// which clip it is in, and may be on its way from one into another. (After ../concept/stage/beasts.ts, whose numbers are written into its shader: here they are told to it, so
+// that all kinds share one, and one can come while we walk without a stop.)
+import * as THREE from "three";
+import { CLIPS } from "../concept/models/painted-beasts";
+import { APART, PULLED, flowing } from "../concept/stage/flow";
+import { lit } from "./air";
+import type { Moment } from "./herd";
+import { mirrored } from "./mirror";
+import { BASE, NAMES, type Poses, W } from "./poses";
+
+/** A kind made ready for the card. */
+export class Cast {
+  tex: [THREE.DataTexture, THREE.DataTexture];
+  form: THREE.Vector4;
+  constructor(public of: Poses) {
+    const make = (d: Uint16Array | Uint8Array, t: THREE.TextureDataType) => {
+        const x = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, W, d.length / 4 / W, THREE.RGBAFormat, t);
+        x.needsUpdate = true;
+        return x;
+      };
+    this.tex = [make(of.p, THREE.HalfFloatType), make(of.f, THREE.UnsignedByteType)];
+    this.form = new THREE.Vector4(...of.form);
+  }
+}
+const PER = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4, fade: 1 },
+  /** The most in one band. */
+  MOST = 40;
+/** Where one is and what it does: as its herd says, with its size, its tint, a number of its own, and how far it is dissolved. */
+export interface Seen {
+  at: (t: number) => Moment;
+  size: number;
+  who: number;
+  fade: number;
+}
+export class Band {
+  g = new THREE.InstancedBufferGeometry();
+  mesh: THREE.Mesh;
+  /** The same, upside down in the film of water they stand in; `film` says where there is one. */
+  mirror: THREE.Mesh;
+  film?: (x: number, z: number) => boolean;
+  cast?: Cast;
+  private u = { poseP: { value: null as THREE.Texture | null }, poseN: { value: null as THREE.Texture | null }, points: { value: 1 }, form: { value: new THREE.Vector4(1, -1, 1, 1) } };
+  constructor() {
+    const g = this.g;
+    for (const [k, c] of Object.entries(PER)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(MOST * c), c).setUsage(THREE.DynamicDrawUsage));
+    for (const [k, c] of [["position", 3], ["color", 3], ["flow", 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9), c));
+    g.setIndex([0, 1, 2]);
+    g.instanceCount = 0;
+    this.mesh = flowing(g, {
+      lit,
+      smear: 0.75,
+      pulls: true,
+      uniforms: this.u,
+      decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; uniform highp sampler2D poseP, poseN; uniform int points; uniform vec4 form;
+        vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+        vec3 key(highp sampler2D s, int k){ int i = k * points + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }
+        // a clip's poses: where they start, how many, and whether they go round
+        ivec3 clipOf(int k){ ${NAMES.map((c, k) => `if (k == ${k}) return ivec3(${BASE[k]}, ${CLIPS[c].poses}, ${CLIPS[c].loop ? 1 : 0});`).join(" ")} return ivec3(0, 1, 0); }
+        int nth(ivec3 c, int i){ return c.x + (c.z == 1 ? (i + 4 * c.y) % c.y : clamp(i, 0, c.y - 1)); }
+        void clipAt(int k, float u, out vec3 v, out vec3 m){ ivec3 c = clipOf(k); u = c.z == 1 ? fract(u) * float(c.y) : clamp(u, 0.0, 1.0) * float(c.y - 1); int i = int(floor(u)); float f = u - float(i);
+          vec4 w = vec4(f * (-0.5 + f * (1.0 - 0.5 * f)), 1.0 + f * f * (-2.5 + 1.5 * f), f * (0.5 + f * (2.0 - 1.5 * f)), f * f * (-0.5 + 0.5 * f));
+          v = w.x * key(poseP, nth(c, i - 1)) + w.y * key(poseP, nth(c, i)) + w.z * key(poseP, nth(c, i + 1)) + w.w * key(poseP, nth(c, i + 2)); m = mix(key(poseN, nth(c, i)), key(poseN, nth(c, i + 1)), f) * 2.0 - 1.0; }
+        float phaseAt(float t){ return s0.w * (0.5 * (1.0 - t) * (2.0 - t)) + s1.w * (t * (2.0 - t)) + s2.w * (0.5 * t * (t - 1.0)); }
+        void body(float t, out vec3 v, out vec3 m){ float T = windT - t * ${APART.toFixed(3)}; clipAt(int(mine.z + 0.5), phaseAt(t), v, m); vec2 b = mix(second.xz, second.yw, 0.5 * t); if (b.y > 0.0) { vec3 v2, m2; clipAt(int(mine.w + 0.5), b.x, v2, m2); v = mix(v, v2, min(b.y, 1.0)); m = mix(m, m2, min(b.y, 1.0)); }
+          m = normalize(m); float s = flow.x, d = flow.y * 6.2832, e = mine.x * 40.0, wild = 0.35 + 0.65 * clamp(length(s0.xyz - s2.xyz) / 0.5, 0.0, 1.0);
+          v += wild * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
+          v.x -= smear * s * s * 0.16 * wild * (0.3 + 1.2 * fract(flow.y * 37.0)); }
+        ${PULLED({ front: "form.x", back: "form.y", mid: "form.z", head: "form.w", far: "1.00", wet: [3, 9], slow: [2, 8] })}`,
+      pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK = max(wetK, 1.5 * fade);`,
+      tint: "vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0));",
+    });
+    this.mesh.visible = false;
+    this.mirror = mirrored(this.mesh);
+  }
+  take(c: Cast) {
+    this.cast = c;
+    const o = c.of;
+    this.g.setAttribute("position", new THREE.BufferAttribute(o.pos, 3));
+    this.g.setAttribute("color", new THREE.BufferAttribute(o.col, 3));
+    this.g.setAttribute("flow", new THREE.BufferAttribute(o.flow, 2));
+    this.g.setIndex(new THREE.BufferAttribute(o.idx, 1));
+    (this.u.poseP.value = c.tex[0]), (this.u.poseN.value = c.tex[1]);
+    this.u.points.value = o.n;
+    this.u.form.value.copy(c.form);
+  }
+  private M = new THREE.Matrix4();
+  private Q = new THREE.Quaternion();
+  private X = new THREE.Vector3();
+  private Y = new THREE.Vector3();
+  private Z = new THREE.Vector3();
+  /** How it stands on the land: along its slope, and half over with it to the side. */
+  private stand(m: Moment, size: number, height: (x: number, z: number) => number, out: number[]) {
+    const l = 0.75 * size,
+      up = (height(m.x + m.dx * l, m.z + m.dz * l) - height(m.x - m.dx * l, m.z - m.dz * l)) / (2 * l),
+      over = (height(m.x + m.dz * 0.4, m.z - m.dx * 0.4) - height(m.x - m.dz * 0.4, m.z + m.dx * 0.4)) / 0.8;
+    // (the scene's z goes south)
+    this.X.set(m.dx, Math.max(-0.7, Math.min(0.7, up)), -m.dz).normalize();
+    this.Y.set(-0.5 * over * m.dz, 1, -0.5 * over * m.dx);
+    this.Z.crossVectors(this.X, this.Y).normalize();
+    this.Y.crossVectors(this.Z, this.X);
+    this.Q.setFromRotationMatrix(this.M.makeBasis(this.X, this.Y, this.Z)).toArray(out);
+    return out;
+  }
+  private qa = [0, 0, 0, 1];
+  private qe = [0, 0, 0, 1];
+  /** Tell the card where they all are. */
+  tell(all: Seen[], now: number, origin: { x: number; z: number }, height: (x: number, z: number) => number) {
+    const A = (k: string) => (this.g.getAttribute(k) as THREE.InstancedBufferAttribute).array as Float32Array,
+      n = Math.min(MOST, all.length),
+      arr = { s0: A("s0"), s1: A("s1"), s2: A("s2"), q0: A("q0"), q2: A("q2"), second: A("second"), hue: A("hue"), mine: A("mine"), fade: A("fade") };
+    let k = 0,
+      wet = false;
+    for (let i = 0; i < n; i++) {
+      const o = all[i];
+      if (o.fade >= 1) continue;
+      const a = o.at(now),
+        b = o.at(now - APART),
+        e = o.at(now - 2 * APART),
+        // (two clips at most, the same two at all three moments: a moment that was in only one of them has none of the other)
+        other = a.to?.[0] ?? (e.clip !== a.clip ? e.clip : e.to?.[0]),
+        part = (s: Moment, c: number | undefined): [number, number] | undefined => (s.clip === c ? [s.u, 1 - (s.to && s.to[0] !== c ? s.to[2] : 0)] : s.to?.[0] === c ? [s.to![1], s.to![2]] : undefined),
+        of = (s: Moment, c: number) => part(s, c)?.[0] ?? part(a, c)?.[0] ?? part(b, c)?.[0] ?? part(e, c)?.[0] ?? 0,
+        loop = (c: number) => CLIPS[NAMES[c]].loop,
+        w1 = loop(a.clip) ? Math.floor(a.u) : 0,
+        w2 = other !== undefined && loop(other) ? Math.floor(of(a, other)) : 0,
+        share = (s: Moment) => {
+          const m = part(s, a.clip)?.[1] ?? 0,
+            q = part(s, other)?.[1] ?? 0;
+          return m + q > 0 ? q / (m + q) : 0;
+        };
+      if (!wet && this.film) for (const [dx, dz] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) wet ||= this.film(a.x + dx, a.z + dz);
+      this.stand(a, o.size, height, this.qa);
+      this.stand(e, o.size, height, this.qe);
+      const same = this.qa.reduce((s, v, j) => s + v * this.qe[j], 0) < 0 ? -1 : 1;
+      for (const [to, s] of [[arr.s0, a], [arr.s1, b], [arr.s2, e]] as const) (to[k * 4] = s.x - origin.x), (to[k * 4 + 1] = height(s.x, s.z)), (to[k * 4 + 2] = origin.z - s.z), (to[k * 4 + 3] = of(s, a.clip) - w1);
+      for (let j = 0; j < 4; j++) (arr.q0[k * 4 + j] = this.qa[j]), (arr.q2[k * 4 + j] = this.qe[j] * same);
+      arr.second.set(other === undefined ? [0, 0, 0, 0] : [of(a, other) - w2, of(e, other) - w2, share(a), share(e)], k * 4);
+      const h = 0.9 + 0.2 * ((o.who * 7.31) % 1);
+      arr.hue.set([h, h * (0.97 + 0.05 * ((o.who * 3.7) % 1)), h * (0.95 + 0.07 * ((o.who * 5.3) % 1))], k * 3);
+      arr.mine.set([o.who, o.size, a.clip, other ?? 0], k * 4);
+      arr.fade[k] = o.fade;
+      k++;
+    }
+    this.g.instanceCount = k;
+    this.mesh.visible = k > 0;
+    this.mirror.visible = k > 0 && wet;
+    if (k)
+      for (const [name, c] of Object.entries(PER)) {
+        const x = this.g.getAttribute(name) as THREE.InstancedBufferAttribute;
+        x.clearUpdateRanges();
+        x.addUpdateRange(0, k * c);
+        x.needsUpdate = true;
+      }
+  }
+}

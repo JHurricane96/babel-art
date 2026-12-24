@@ -1,0 +1,23 @@
+// What tells one country from another, made to be painted, all in one table (README: Things of particular countries).
+import { COVER, COVER_BUDGET } from "./painted-cover";
+import { DRY, dryBudget } from "./painted-dry";
+import { COLD, COLD_GROWN, coldBudget } from "./painted-cold";
+import { DUNE_BUDGET, DUNE_THINGS } from "./painted-dunes";
+import { HOMES, HOME_BUDGET } from "./painted-homes";
+import { ICE_BUDGET, ICE_THINGS } from "./painted-ice";
+import { WET, WET_GROWN, wetBudget } from "./painted-wet";
+import { SHIPS, SHIP_BUDGET } from "./painted-ships";
+import { PLAINS, PLAINS_BUDGET } from "./painted-plains";
+import { DROWNED, DROWNED_BUDGET } from "./painted-drowned";
+import { CAMPS, CAMP_BUDGET } from "./painted-camp";
+import { SLEDS, SLED_BUDGET } from "./painted-sled";
+import { WAYSIDE, WAYSIDE_BUDGET } from "./painted-wayside";
+import { WORK, WORK_BUDGET } from "./painted-work";
+import type { Model } from "./types";
+export { turning } from "./painted-work";
+
+export const LANDS: Record<string, Model> = { ...DRY, ...WET, ...COLD, ...HOMES, ...WAYSIDE, ...WORK, ...COVER, ...ICE_THINGS, ...DUNE_THINGS, ...SHIPS, ...PLAINS, ...DROWNED, ...CAMPS, ...SLEDS };
+/** The most triangles of one, far, middle and near. */
+export const landBudget = (name: string): number[] => dryBudget(name) ?? wetBudget(name) ?? coldBudget(name) ?? HOME_BUDGET[name] ?? WAYSIDE_BUDGET[name] ?? WORK_BUDGET[name] ?? COVER_BUDGET[name] ?? ICE_BUDGET[name] ?? DUNE_BUDGET[name] ?? SHIP_BUDGET[name] ?? PLAINS_BUDGET[name] ?? DROWNED_BUDGET[name] ?? CAMP_BUDGET[name] ?? SLED_BUDGET[name];
+/** Those grown as the trees are, for the check that nothing of them floats. */
+export const LANDS_GROWN = { ...WET_GROWN, ...COLD_GROWN };

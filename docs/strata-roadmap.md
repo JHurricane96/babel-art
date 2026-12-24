@@ -5,7 +5,7 @@ as the work. Detail lives elsewhere: open defects in
 [`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
 [`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
 
-_Updated 2026-12-22._
+_Updated 2026-12-23._
 
 ## The idea
 
@@ -13,7 +13,7 @@ A whole generated world on the four-screen wall, new every day. A small party wa
 through it, and a director films it like a nature documentary. Something changes at every scale,
 from a flicker to an era, so the wall rewards a glance from across the room and an hour of
 watching. Variety comes from processes (geology, climate, life, history), not palettes. Every
-design must fit the mini PC (Radeon 780M) at 60 fps.
+design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner, 2026-12-22).
 
 ## Order
 
@@ -64,13 +64,28 @@ one can walk inside, so a street in it is drawn too (`scenes/city-street.ts`).
 **The style is painted** (the owner, 2026-12-22, on the thunderstorm film, `scenes/storm.ts`: "looks great"). They asked for smears on
 what moves, like watercolour and a little surreal, and chose: what runs is pulled out of shape and its ends run wet. Painted also runs live
 ([numbers](strata-concept-art.md)). Films are made on a machine with a graphics card in the owner's Google Cloud
-([how](../tools/render-machine/README.md)).
+([how](../tools/render-machine/README.md)). Since 2026-12-24 films need no card: GitHub lends
+this public repository up to 20 machines at once (`tools/render-machine/github/film.sh`; 20 s in some 6 minutes). A card is still wanted for speed at the wall's size
+and a look on a real driver, and seldom to be had.
+
+**What to aim for** (the owner, 2026-12-24): "Elden Ring... the biomes are so distinct there, there's so much happening in every frame, it's beautiful and there's a lot of verticality.
+We don't have to copy Elden Ring (it's tone is much darker after all and the art style is completely different)". So: distinct countries, much going on in every frame, high and low in every
+view; not its dark tone, not its style. And floating islands, each unlike the next, with houses and other things on them, joined by bridges, that the walk can get on to and off again.
+
+**Since 2026-12-23: [twelve countries](strata-countries.md)** in place of 65 biomes, each with a shape of land, a ground, a light and living things
+of its own (dunes, red rock towers, rice terraces, fire land...), after the owner found the page nothing but grass and trees and its biomes hard to
+tell apart. In `main` (#34, "This looks much better"). On the test page since: all twelve in every day's walk, in an order that makes sense (nothing hot near
+the ice), wide borders, bushes that stay in sight, oases, clear ice and northern lights, ships, ruins and camps in the dunes and on the ice, and people and animals mirrored in the water they stand in. **Loading is too slow** (the owner), "annoying when seeking": answered (days' worlds beside the page, only what is in view waited for, the next place laid beforehand; the owner, 2026-12-24: "Wait is fine"). Since then the day can be sought along by a bar with steps of 100 m and 1 km.
+The coming days' worlds lie beside the page now (#37: 0.4 s where it was 12); next, a picture as soon as the land is there, on a jump too. Next: something always going on, then a big moment for each country.
 
 **Now: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page. The owner said yes to
 stage 1 (2026-12-22). It is up, and so is half of stage 2: the page now walks the day's way without a loading stop. The artist has
-turned from sprites to 3D models: 22 kinds of tree, 28 of shrub
-and the rocks are made ([models](../tools/strata-lab/concept/models/README.md)) and on the page; grazing animals come next. Concept art has a session of its own since 2026-12-22
-([its brief](../tools/strata-lab/concept/HANDOVER.md)). Sprite work is parked,
+turned from sprites to 3D models ([models](../tools/strata-lab/concept/models/README.md)): 22 kinds of tree, 28 of shrub, the rocks
+(the owner: "plants and rocks seem fine"), flowers, reeds and dead wood are on the page. Ten grazing animals walk, run, graze and look
+up; the owner has passed bison, gazelle, wildebeest and zebra ("look fine"). Since the night of 2026-12-23 all ten live in herds on the test page, with foxes,
+hares, boar, travellers, hamlets for every climate and the artist's things of particular countries (cacti to seracs, ground cover from spinifex to lotus), large animals and wading birds, wild horses, windmills and water mills, each country with a light and a ground of its own: the owner picks what stays. Trees near by have finer leaves, and a close version for the few one walks right by (made by the artist; not on the page yet). A session of its own looks after speed. Concept art has a session of its own since 2026-12-22
+([its brief](../tools/strata-lab/concept/HANDOVER.md)). The [render machine](../tools/render-machine/README.md)
+has one too since 2026-12-23: a card that is there when it is wanted is what testing waits for. Sprite work is parked,
 and most of the engine items below go away with the sprites; the ones about the land and the camera carry over.
 
 ## Before that: finishing the landscape
@@ -98,6 +113,7 @@ and most of the engine items below go away with the sprites; the ones about the 
    until reloaded; nothing recovers a lost GPU context; never run for a whole day.
 6. **Speed on the mini PC**: never measured (not bought yet). The concept street is timed on a cloud graphics card,
    with what to optimize ([numbers](strata-concept-art.md)): ink and painted both run at 45 to 67 frames a second on four screens there.
+   On a phone the painted page must show what a wall shows (the owner's rule), so there only what cannot be seen at its size is left out: about half its triangles, so far; to be timed on the owner's phone.
 7. **Smaller**: the last frame held 2 to 3 s after a seek.
 
 ## From the original vision, not decided

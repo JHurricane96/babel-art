@@ -146,6 +146,10 @@ export const KIND = {
   PATH: 9,
   SHORE: 10,
   SAND: 11,
+  /** Only on the painted page (../painted/regions.ts). */
+  LAVA: 12,
+  /** Water as still as glass. */
+  STILL: 13,
 } as const;
 export const KIND_COUNT = 12;
 
@@ -260,6 +264,14 @@ export const BUSHES_OF: Record<string, string> = {
   "Red laterite scrub": "lantana 2, thornbush 1, rosette 1",
   "Vine tangle and wild bananas": "fern 3, aroid 1",
   "Lowland rainforest": "fern 3, aroid 1, palmetto 1",
+  // the painted page's regions
+  "Red rock towers": "sage 1, rabbitbrush 1, creosote 1, brittlebush 1, rosette 0.5",
+  "Golden plains": "rabbitbrush 1",
+  "Jungle towers": "fern 2, aroid 2, palmetto 1, lantana 1",
+  "Giant forest": "fern 4, holly 0.4, bilberry 1, bramble 0.6",
+  "Red maple lakes": "hazel 0.8, wild-rose 1, hawthorn 0.5, bramble 0.7, fern 1",
+  "Poppy hills": "wild-rose 1, lavender 1",
+  "Green hills": "wild-rose 1, hawthorn 0.6, lavender 1",
 };
 /** Rocks by what they are made of: the shapes a rock takes come from the bedrock under it
  * (world2d ROCKS, by index), in five families, each with its own drawings where the artist has made

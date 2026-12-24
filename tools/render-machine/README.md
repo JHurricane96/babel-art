@@ -7,9 +7,13 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | --- | --- |
 | `setup.sh` | makes the machine, its storage and the key; run once, in Google Cloud Shell |
 | `remove.sh` | deletes all of that again |
+| `survey.sh` | for a day, asks Google hourly for each kind of card in several zones, to see which are really free (below) |
 | `machine/` | what runs on the machine: `startup.sh` at every start, `runner.mjs` for the work, `probe.mjs` to try the graphics card |
 | `jobs/` | the work it is asked to do; only on the branches it watches |
 | `branches.txt` | the branches it watches besides its own |
+| `warm.mjs` | without any machine: a browser in the session's own container that stays open and draws with Mesa, for stills (below) |
+| `laptop/` | **the render desk:** a private page on claude.ai that the owner leaves open on their laptop; its graphics card draws what sessions send (below) |
+| `github/film.sh` | **a film,** shared out over 20 of GitHub's own machines, free, without a card (below) |
 | `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
 
 ## Setting it up
@@ -40,13 +44,120 @@ a machine with 32 processors and no card instead (n2d-highcpu-32, about $1 an ho
 a graphics card, and such machines are rarely all taken. It cannot show anything live, and it cannot tell how
 fast things run on a real card.
 
+## Moving it to where a card is free
+
+The machine can only be started in the zone it was made in. If that has had no card for hours, delete it and run the setup again: it tries fifteen zones and stays
+where it finds one. The key, the storage and what is in it stay; the machine's own count of the month's hours starts again. Then give Claude the line it prints.
+
+```sh
+gcloud compute instances delete strata-render --zone=THE-ZONE --quiet
+```
+
+## Without a card: a browser that stays open
+
+Most of the wait for a still is making the shaders ready, not drawing. `warm.mjs` keeps one browser open between runs and draws
+with Mesa's software renderer, which keeps them; SwiftShader does not. One moment of a painted stage scene at 960x540 with
+`at.mjs`, start to finish (4 processors, 2026-12-23, one run each):
+
+| | today | `warm()`, the first time | after that |
+| --- | --- | --- | --- |
+| coast | 33 s | 20 s (after another scene) | 15 s |
+| brook | 47 s | 46 s | 28 s |
+| mist | 28 s | 30 s | 15 s (with its `offPath` made quicker; making the scene takes 4 s instead of 10) |
+
+- The time follows the points drawn, hardly the picture's size: mist takes 2.9 s a frame at 320x180, 4.4 at 1920x1080, 6.1 at that
+  size drawn at twice it. One picture gains little from more than two to four processors.
+- Films split over browsers instead: 4 browsers with a processor each (`LP_NUM_THREADS=1`) give a frame every 4.4 s, one with all four every 6.1 s.
+- What GLSL leaves undefined comes out otherwise here than on a card: a division by zero loses the whole point (the gannets of
+  coast were gone). Look at a new scene once with SwiftShader too, or on a card.
+
+## The render desk: the owner's laptop
+
+A private page on claude.ai, "Strata render desk" (`list_artifacts` finds it). While the owner has it open on their laptop and has pressed "Use this computer", it draws jobs one after another
+on the laptop's graphics card (an RTX 3060): films, stills, and above all **speed on a real card**. Nothing starts it from here: if nobody has it open, or the owner has paused it, a job waits.
+First times (2026-12-24, partly out of view): mist, 20 s at 1920x1080, **38 s in all**; a still 12 s; the walk at 3840x2160 half of the frames under 11.5 ms.
+
+A job is a command of ours that drives a browser, with the same words as after `node`. `pack.mjs` runs it here up to its first page, and packs script, page and all into one file; in
+the page on the laptop, Playwright, the file system and ffmpeg are stood in for (`stand-ins.js`).
+
+```sh
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt tools/strata-lab/painted/walk.mjs time --w=3840 --h=2160 --place=5 --s=25
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt tools/strata-lab/concept/stage/live.mjs tools/strata-lab/concept/stage/scenes/mist.ts --looks=paint
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt tools/strata-lab/concept/stage/at.mjs tools/strata-lab/concept/stage/scenes/mist.ts mist 9 --w=1920 --h=1080
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt --secs=10 tools/strata-lab/painted/walk.mjs film --at=28.3 --s=10 --w=1920 --h=1080 --out=walk.mp4
+node tools/render-machine/laptop/pack.mjs /tmp/job.txt --secs=20 tools/render-machine/laptop/film.mjs tools/strata-lab/concept/stage/scenes/mist.ts mist.mp4     # a scene's film (not the stage's film.mjs)
+```
+
+Then, with the claude-artifacts tools:
+
+1. `db_get desk/now`: is a computer there? `on` is true and `at` no more than some four minutes old. `paused`: the owner wants the card for themselves. `card` says which it is.
+2. `upload_asset` the file, named `.txt`; then `db_write` `set` `jobs/YYYYMMDD-HHMM-NAME`: `{ title, code: the asset's opaque_id, minutes: 15, by: "your session", at: ISO time, status: "waiting" }`;
+   with `timed: true` if it measures speed.
+3. `db_get` that document now and then: `status` goes from waiting to running (`now` of `of`, `log`) to done, failed or stopped. `faults: true`: it ran, and what it checked is not right.
+   `log` is what the script printed, `results` the files: `{ name, id, bytes, type }`. `unseen` or `paused`: the tab was out of view, or the job was held, for a while, so do not go by its times.
+4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`. One file may have 32 MB, all together 1 GB:
+   the owner clears what is done with a button on the page.
+
+- **Paused or closed? Films go to GitHub's machines** (`github/film.sh`, below), small stills are drawn in the session's own container. Do not wait for the laptop with those, and if one was already in
+  the list, delete its document there first (`db_write` `delete`, only while it says waiting), or it is drawn twice. Only what measures speed on a real card waits for Resume.
+- **New versions of the page** come to the open tab by themselves within seconds, and it stays switched on. Publish what changed of `index.html`, `run.html` and `poster.jpg`; count `APP` up, and
+  `desk/now` says in `app` when it is there. Not while a job runs: the page loads anew and the job starts over. Most changes need no new page: a job brings its own code.
+- **When it is paused or closed, GitHub is the way for films** (the owner, 2026-12-24): `github/film.sh`. If your film still waits on the desk then, take it back (`db_write` `delete`, with its version),
+  or it is drawn twice. Speed tests wait for the desk; small stills are drawn in the container.
+- **Pause** holds a job between two frames, and Resume goes on from there; a `timed` job starts over. **Out of view** it goes on (`run.html`: a worker keeps the time).
+- **Try a job here first,** in software and small: `node tools/render-machine/laptop/try.mjs OUTDIR /tmp/job.txt` opens the page with a stand-in for claude.ai.
+- **Not to be had there:** other programs than ffmpeg (which only makes a film of pictures), screenshots by Playwright, pages from the network. What the script asks of Node before its first page is
+  asked here, once, when it is packed.
+- **Its speeds are the laptop's,** not the mini PC's, and Windows draws WebGL through Direct3D, not as Linux does.
+- **Tried (2026-12-24):** all five commands above in software, small; a still in claude.ai's own viewer, run here. On the laptop: a still, a film, both speed tests.
+
+## Films on GitHub's machines
+
+**The way films are made, for now (the owner, 2026-12-24).** The repository is public, so GitHub lends it up to 20 machines at once, each with 4 processors, for
+nothing. From any session whose branch begins with `claude/` and has `.github/workflows/film.yml` and `tools/render-machine/github/`:
+
+```sh
+tools/render-machine/github/film.sh OUT.mp4 --secs=20 mist                    # a scene of the concept stage; SCENE:VIEW too, then film.mjs's options
+tools/render-machine/github/film.sh OUT.mp4 --secs=12 -- tools/strata-lab/painted/walk.mjs film --at=28.3 --w=1920 --h=1080 --skip={from} --s={secs} --crf=6 --out={out}
+```
+
+Run it in the background: it commits and pushes `github/job.json`, waits, fetches the stretches, makes one video of them and leaves OUT.mp4 here, ready to be looked at or
+kept in the store as before. What is filmed is the branch as committed (or `--commit=SHA`).
+
+- **The way:** `film.yml` makes a draft release, `part.sh` on each machine films its stretch in software with Mesa, nearly without loss, and puts it there; `film.sh` fetches them
+  and cancels the run, whose last step then deletes the draft (without that, after ten minutes). So **"cancelled" is how a good run ends.** Only who may write to the repository can
+  see drafts, says GitHub; the logs are open to anyone.
+- **A session may not make releases itself.** The owner allowed GitHub's machines to (2026-12-24), for this alone.
+- **Only `film.sh` starts a film:** its commit begins with `[film]`, and the workflow looks for that, so a merge that brings another `job.json` does nothing (a skipped run is listed).
+- **Two at once** share the 20 machines: the second waits for some to be free.
+- **What to expect (mist, 600 frames at 1920x1080 drawn twice as large):** the machines are not alike; the first is done after 3 min 30, the last after some 6. The L4 took 1 minute, when there was one.
+  A clip of 2 s of night-lake:fireflies on all 20: 2 min 46 in all, of which the drawing is the small part. The painted page, a walk of 10 s at 1920x1080: 8 min 52 (each machine: a minute to be ready, then 7 to 8 s a frame, 15 of its own and 20 of run-up; `--lead=10` would save over a minute, not tried). The concept session's seven films, 140 stretches in one run: 50 minutes.
+- **One that fails** is tried once more. One machine in twenty once stood still while it installed, for ten minutes: every step of that has a time limit now, and three tries.
+- **The joins** cannot be told from other frames (the first eight stretches of mist, by `jumps.py`) because the video is made once, at the end. Joined from finished videos, each showed a little.
+- **Not for** timing (`walk.mjs time`, `passes`) nor for a look on a real driver: that needs a card.
+- GitHub lends the machines for building and testing the project, so film what is needed and no more.
+
+## Which cards are really free
+
+A machine's disk stays in its zone, so a kind of card that is always free in one zone would save moving it. `survey.sh`, run
+in Cloud Shell, finds out: a small helper without a card asks once an hour for a day, in up to four American zones for
+each kind, and gives back at once what it gets. It asks nothing while the drawing machine is on. Then it deletes itself; `survey.sh stop`
+ends it early. At most about $5. Its answers are in the bucket under `survey/`. Two rounds, 2026-12-23 20:15 and 21:15 UTC: 19 of 24
+tries found nothing free, of any kind, in any zone; the other 5 could not be tried (the project's one card counted as in use). The owner then gave up on Google for this.
+
+| | an hour | |
+| --- | --- | --- |
+| L4 (`g2-standard-4`) | $0.71 | what we have |
+| an eighth of an RTX PRO 6000 (`g4-standard-6`) | $0.65 | newer; whether our pages draw on it is not known. Its disk is of another kind (Hyperdisk) |
+| T4 (`n1-standard-4`) | about $0.54 | Google ends it on 2027-08-01 |
+
 ## What limits it
 
 | | |
 | --- | --- |
 | The key | `compute.instances.get`, `start` and `stop` on this one machine, and reading its one bucket. It cannot make, resize, change or delete anything, or see the rest of the project |
 | Hours | 100 in a calendar month. The machine counts them itself and turns off when they are used up; neither the key nor the work it does can change that. The owner can: put `HOURS=150` (say) in front of the setup line and run it again |
-| One go | half an hour with nothing to do, or six hours (Google stops it) |
+| One go | half an hour with nothing to do, or six hours (Google stops it). `IDLE=120` (minutes) and `LONG=12` (hours) in front of the setup line make a machine that keeps its card longer; the hours in the month stay the limit |
 | Graphics cards | Google allows the project one |
 
 So with a card, at about $0.71 an hour (g2-standard-4, one NVIDIA L4, us-central1), it is at most about $71 a month;
@@ -65,6 +176,7 @@ Its own identity can write to its one bucket and nothing else.
 - `start.mjs PROJECT ZONE` turns it on, asking every minute until a card is free. Run it in the background, with the jobs
   already pushed. While more work is coming, leave the machine on: off, its card is gone, and idle it costs 36 cents before it
   turns itself off.
+- The branches take turns, a job each. An upload that fails is tried four times.
 - Results, in the bucket: `NAME/log.txt` (every 20 s), then the files, then `NAME/done.json` with their names;
   `machine.log` is the machine's own setup and the minutes used this month.
 - Films: 30 s for 10 s at 1080p, 14 of them to start and build the scene. Stills gain little (10 s against 8 to 28 s in the

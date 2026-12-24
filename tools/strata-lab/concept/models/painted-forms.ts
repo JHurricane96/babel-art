@@ -12,13 +12,29 @@ export const barky =
 /** A side of the tree that is favoured: 1 toward `az`, less away from it. */
 export const toward = (az: number, to: number, k: number) => 1 + k * Math.cos(az - to);
 
-/** Dead wood standing out of a crown: a bent limb with a few broken arms. */
+/** Dead wood standing out of a crown: a bent limb with a few broken arms. Stout, blunt, and only a little over the leaves near by:
+ * a long thin one is a hair against the sky. */
 export function antler(g: Grow, from: Limb, s: number, to: V3, r: number) {
-  const l = g.limb(from, s, to, { r, end: r * 0.3, crook: 0.1, along: 0.4, up: 0.4, level: 1 });
+  // how high the leaves are at a place: the tops of the masses over it, or of the one nearest to it
+  const roof = (p: V3) => {
+      let top = -1,
+        near = 1e9,
+        its = 0;
+      for (const m of g.masses) {
+        const d = Math.hypot(m.c[0] - p[0], m.c[2] - p[2]) - 0.6 * Math.min(m.rx, m.rz),
+          y = m.c[1] + 0.8 * m.top;
+        if (d < 0) top = Math.max(top, y);
+        else if (d < near) (near = d), (its = y);
+      }
+      return top < 0 ? its : top;
+    },
+    under = (p: V3, over: number): V3 => (g.masses.length ? [p[0], Math.min(p[1], roof(p) + over * g.h), p[2]] : p),
+    thick = Math.max(r, 0.011 * g.h),
+    l = g.limb(from, s, under(to, -0.01), { r: thick, end: thick * 0.5, crook: 0.1, along: 0.4, up: 0.1, level: 1 });
   for (let i = 0; i < 3; i++) {
     const b = at(l, 0.45 + 0.18 * i),
-      L = g.h * g.r(0.05, 0.09);
-    g.limb(l, 0.45 + 0.18 * i, add(b.p, mul(norm(add(b.t, mul(ball(g.R), 0.9))), L)), { r: r * 0.45, end: 0.02, level: 2, n: 3, crook: 0.08 });
+      L = g.h * g.r(0.05, 0.09) * 0.75;
+    g.limb(l, 0.45 + 0.18 * i, under(add(b.p, mul(norm(add(b.t, mul(ball(g.R), 0.9))), L)), 0.015), { r: thick * 0.6, end: thick * 0.32, level: 2, n: 3, crook: 0.08 });
   }
 }
 

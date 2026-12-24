@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs on the drawing machine at every start (setup.sh gives it to Google). The first time it installs the
 # graphics driver and what drawing needs; every time it then runs runner.mjs, which does the work.
-# Whatever goes wrong, the machine is off again six hours after it was turned on.
+# Whatever goes wrong, the machine is off again six hours after it was turned on (or as many as setup.sh was given).
 shutdown -h +360 "six hours are up"
 PLAYWRIGHT=1.63.0 # the version these scripts are written with
 DIR=/srv/strata
@@ -9,6 +9,9 @@ exec > >(tee -a /var/log/strata.log) 2>&1
 echo "== start $(date -u +%FT%TZ)"
 google() { curl -fs -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/instance/$1"; }
 B=$(google attributes/strata-bucket) BRANCH=$(google attributes/strata-branch) REPO=$(google attributes/strata-repo)
+LONG=$(google attributes/strata-long) IDLE=$(google attributes/strata-idle)
+[[ $LONG =~ ^[0-9]+$ ]] && [ "$LONG" -le 24 ] && [ "$LONG" -ne 6 ] && shutdown -c && shutdown -h +$((LONG * 60)) "$LONG hours are up"
+[[ $IDLE =~ ^[0-9]+$ ]] || IDLE=30
 as() { sudo -H -u strata "$@"; }
 # Tell what happened, even when nothing else works yet.
 tell() {
@@ -67,7 +70,7 @@ cat >/etc/systemd/system/strata.service <<UNIT
 [Service]
 User=strata
 WorkingDirectory=$DIR/babel-art
-Environment=HOME=$DIR NODE_PATH=$(npm root -g) STRATA_BUCKET=$B STRATA_BRANCH=$BRANCH${CARD:+ VISTA_GL=egl}
+Environment=HOME=$DIR NODE_PATH=$(npm root -g) STRATA_BUCKET=$B STRATA_BRANCH=$BRANCH STRATA_IDLE=$((IDLE * 60000))${CARD:+ VISTA_GL=egl}
 ExecStart=/usr/local/bin/node tools/render-machine/machine/runner.mjs
 ExecStopPost=+/bin/sh -c 'if [ "\$EXIT_STATUS" = 0 ]; then systemctl poweroff; fi'
 Restart=on-failure
