@@ -1,0 +1,41 @@
+# Fifteen new lands, one rough picture each
+
+The owner, 2026-12-24 (passed on by the lead): "Ask the concept artist to make stills for the new biomes. I want them distinct like the ones we have, and well thought out." Scenes: `scenes/lands-*.ts`, one view each. Nothing is built from them until the owner has picked.
+
+**How they are kept apart.** Each has one great shape, one colour that no other has, and one light. Read down a column: nothing may stand there twice.
+
+| | One knows it in a second by | Its outline | Its colour | Its light | Where we stand |
+| --- | --- | --- | --- | --- | --- |
+| 1 Sea cliffs | a white wall over a bright sea | a long wall in bays, needles before it | chalk white, jade water | noon, wind, small clouds | on the edge, looking along it |
+| 2 Great canyon | looking down, and it does not end | steps cut into the earth, nothing above the rim | bands of cream, ochre, lilac, sage; blue below | late sun in, the bottom in shade | on a tongue of the rim |
+| 3 Fjords | black water between two walls | a V | slate black, one meadow of green | grey day, one beam of sun | low, in a boat's place |
+| 4 Waterfall country | white curtains on every side | rings of steps, broken, water over all | white and emerald | full day, spray, a rainbow | half way up, in the middle of it |
+| 5 Cliff paths above the clouds | a walk of planks on a bare wall | one upright face, half the picture | rose granite, cream cloud | first sun, from the side | on the planks |
+| 6 Sinkhole forests | round dark holes in a pale plain | level, with wells in it | bone and dry straw, bottle green inside | noon: the sun falls straight in | at the brim of one |
+| 7 Floating islands | land with air under it | tops, each unlike the next | blue air, a different colour on each island | afternoon, the land far below seen | on the first of them |
+| 8 Glowing caverns | no sky | pillars from roof to floor, a lake | black violet, blue-green glow, amber lamps | its own | on a stair round a pillar |
+| 9 Forest walked on its branches | roads of living wood, no ground | great level curves | gold-green, light through leaves | from all sides | on a bough |
+| 10 Stone bridges | a bridge no one built, with a wood on it | round openings, sky in them | honey stone, spring green | morning | under one, looking at the next |
+| 11 Ruined city | a drowned city hung with violet blossom | broken domes and arches on terraces | ivory, violet, green water | morning haze, soft | on a broken aqueduct |
+| 12 Hill city | people, stairs, houses up to the sky | gables on both sides, a dome on top | white wall, red tile, blue sea | hard afternoon sun, awnings | in its street |
+| 13 Flooded forest | trees and lamps standing in a mirror | trunks, upright, doubled | apricot sky, dark blue trunks, lamps | dusk | in a boat |
+| 14 Misty moor | stones in a ring on a brown hill | low, wide, long lines | rust, heather, silver | after rain, sun in patches | in the heather |
+| 15 Bison steppe | a dark river of bison in silver grass | wide steps, cut by white bluffs | silver-green, chalk, big blue sky | cool spring morning, cloud shadows | on a bluff |
+| 16 Hot springs | rings of colour that steam | white basins one over the other, a column of water | white, orange, yellow, blue | early, cold air | on the boards between |
+
+**Nearest neighbours, and what keeps them apart**
+- 1 / 12 (both have a bright sea): the cliffs are empty of houses, the city never shows the coast's edge. 1 / 10: arches belong to 10 by daylight and woods; in the sea there are only needles and one door.
+- 2 / Red rock towers: that stands up out of a floor and is red; this goes down, has no red, and one sees it from above.
+- 3 / High peaks / Red maple lakes: no snow but on top, nothing red but one sail; walls straight into deep water, and hardly any sky.
+- 4 / Rice terraces: those are still, level and made by people; this is loud, broken and nobody's.
+- 5 / 7 (both with cloud): 5 is one wall, near, that we hang on; 7 is open air on all sides with land to be seen below. 5 / Jungle towers: no green but a few bent pines.
+- 6 / Golden plains: nothing stands on it; what is high here is upside down.
+- 8 / 13 (dark, with lamps): 8 has a roof and glows blue-green; 13 is open, orange over blue.
+- 9 / Giant forest: that is dark trunks and a floor; here no floor, no trunk's foot, and light everywhere.
+- 11 / Jungle towers: violet and ivory, no stone towers, no palms. 11 / 12: one is empty and soft, one full and hard.
+- 14 / Flower hills: no bands and no bloom but heather; the sky is half the picture and it is quiet. 15 / Golden plains: silver, not gold; cut land, not heaps; no lone trees.
+- 16 / Rice terraces / 4: white basins with coloured rims, steam, and water that goes up.
+
+**My doubts about the list**
+- *10 Stone bridges* is the weakest as a land of its own: one arch is a thing, not a country, and arches would do well inside the red rock towers and by the sea. It holds only if whole woods and a road lie on the bridges. *16 Hot springs* is offered in its place: nothing else we have steams, or has rings of colour.
+- *5* and *7* should not lie side by side on a day's walk. Nor should *2* and Red rock towers.
