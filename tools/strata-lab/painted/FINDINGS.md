@@ -14,11 +14,11 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 
 ### 2. Animals seem to float: their shadows begin well away from their feet
 - **Seen:** on the bright dry sand there is a gap of light between the hooves and the shadow, up to about the length of a leg. Clear from 8 to 20 m.
-- **Where:** 10.3 km (horses, camels) and 10.45 km (gazelles), 9:30, 3872eb1.
+- **Where:** 10.3 km (horses, camels) and 10.45 km (gazelles), 9:30, 3872eb1 and still in 5b954f5; from 60 m up also the caravan in the dunes (1.72 km, 6:30, 5b954f5), whose shadows lie apart from the camels.
 - **Again:** `herds '{"at":[10.3,10.45],"most":4,"far":[20,13,8],"w":860,"h":560}' --w=1920 --h=1080 "--with=&further=1" --out=x`
-- **How often:** all four herds that stood on dry ground there, some animals more than others. Not looked at in other countries, nor for people, trees and houses.
-- **Likely:** the sharp shadows: thin legs lost, or the shadow pushed off by its bias (`air.ts`). Not tried.
-- **Picture:** `shadow-off-feet-gazelles-10.45km-3872eb1.jpg`
+- **How often:** all four herds that stood on dry ground there, some animals more than others. Not looked at in the other ten countries, nor for people, trees and houses.
+- **Cause, tried:** the legs are thinner than what the sharp shadows can hold. Without any bias the picture is the same; with the sharp shadows' square 30 m to each side instead of 80 (so finer) most leg shadows are there and the gap nearly closes. (`feet '{"km":10.45}' --w=640 --h=360 "--with=&further=1" --out=x`, in software.) The caravan stands further off and was not tried.
+- **Pictures:** `shadow-off-feet-gazelles-10.45km-3872eb1.jpg`, `shadow-off-feet-cause-10.45km-5b954f5.jpg` (as it is, two ways without bias, finer), `shadow-off-feet-caravan-1.72km-5b954f5.jpg`
 
 ### 3. A large plant beside the way goes see-through while it is in full view
 - **Seen:** a prickly pear a third of the picture wide lets the red ground through all its pads as one walks up to it: green to brown within a sixth of a second at 6x.
@@ -56,8 +56,9 @@ Always: 20261223, each country in its middle (1.7, 5, 10.2, 11.7, 14.5, 18.6, 21
 | all twelve | 1x, 6 s | walker | 1 | 6c14b36 | pictures looked at. The numbers of this run do not count: it could not see a flicker of one frame |
 | all twelve | 6x, 3.6 s (29 m) | walker | 1 | 6c14b36 | no. 5; small changes in grass and its shade in the giant forest and by the maple lakes. One frame in five not compared |
 | all twelve | 6x, 3.6 s (29 m) | walker | 2.4 | 3872eb1 | no. 3; otherwise only small changes in the shade on grass (giant forest, maple lakes) and one in a snow shadow (34.43 km). One frame in five not compared |
+| all twelve | 6x, 2.5 s (20 m) | 60 m up | 1 | 5b954f5 | nothing that jumps, one small thing at 34.41 km apart; no. 2 at the caravan. One frame in five not compared |
 | all twelve | standing, 5.3 s after a jump | walker | 1 | 3872eb1 | no. 4. Its hits at the left edge of the picture were my look's fault |
 | 5, 14.5, 18.6, 21.7, 27.5, 30.7, 34.4, 38 km | standing, 4 s after a jump, wind on | walker | 1 | 3872eb1 | no. 4 again. The rest of what it marked is shadows and grass moving in the wind |
 | mirror flats: 8.5, 10.2, 10.3, 10.45, 10.5, 10.6 km | standing | walker | 1 | 6c14b36, 3872eb1 | no. 1, no. 2. The walkers at 10.5 and 10.6 km stand on dry sand and rightly have none |
 
-**Not looked at yet:** anything in efdf90d; 30x; from 60 m up; looking round; other weather and hours; crossings from one country into the next; other days; the page without `?hold`, with its own loop.
+**Not looked at yet:** 30x; looking round; other weather and hours; crossings from one country into the next; other days; the page without `?hold`, with its own loop.

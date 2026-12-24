@@ -11,6 +11,7 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 | --- | --- |
 | `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`) |
 | `herds.js` | each herd round a place from several distances: how much is seen of its bodies and of its reflections, and a picture |
+| `feet.js` | one animal of a herd from near by, its sharp shadow drawn as it is, without bias, and finer: where a gap between feet and shadow comes from |
 
 **What has fooled these looks, so far**
 
