@@ -68,10 +68,10 @@ const TALLEST = 2.6,
 const OVER = [0.92, 1.08];
 const SEEDS = 6;
 const TILE = 64,
-  /** The square of sharp shadows, and some metres round it, as far as we may go before the lists are made again. */
-  SHARP = { half: 112, ahead: 58, level: 0 };
+  /** The square of sharp shadows. */
+  SHARP = { half: 80, ahead: 58, level: 0 };
 /** Sharp shadows lie in a square of so many metres to each side (Light.near), its middle ahead of us. */
-export const sharpen = (near: number) => void ((SHARP.half = near + 32), (SHARP.ahead = near * 0.72)),
+export const sharpen = (near: number) => void ((SHARP.half = near), (SHARP.ahead = near * 0.72)),
   /** How high the ground lies where they are (m): the square lies on it, however high we are. */
   levelled = (y: number) => (SHARP.level = y);
 
@@ -131,6 +131,8 @@ interface Cast {
   next: number[];
 }
 interface Kind {
+  /** How far from its foot it reaches to the side, for each metre of its height, the wind in it. */
+  wide: number;
   meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; change: THREE.Vector3; count: number; list: number[]; /** What it will draw when all is chosen. */ next: number[]; cast?: Cast }[];
   /** Its last version once more, for the shadows beyond the sharp ones (Light.follow): all of its shape, whichever version they are seen in. */
   shade?: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number };
@@ -321,9 +323,10 @@ export class Wood {
   /** A version of a tree has been made (\`lod\` 0 near, 1, 2 far). */
   add(kind: number, seed: number, lod: number, m: Grown) {
     const id = kind * this.seeds + seed,
-      k = this.kinds.get(id) ?? { meshes: [] },
+      k = this.kinds.get(id) ?? { wide: 0.1, meshes: [] },
       g = new THREE.InstancedBufferGeometry();
     this.kinds.set(id, k);
+    for (let i = 0; i < m.pos.length; i += 3) k.wide = Math.max(k.wide, 0.12 + Math.hypot(m.pos[i], m.pos[i + 2]));
     g.setAttribute("position", new THREE.BufferAttribute(m.pos, 3));
     g.setAttribute("normal", new THREE.BufferAttribute(m.nor, 4, true));
     g.setAttribute("color", new THREE.BufferAttribute(m.col, 3, true));
@@ -666,6 +669,10 @@ export class Wood {
     return h;
   }
   private highs = new Map<number, number>();
+  /** For a check: throw shadows with all that stands in the square and round it, whether any of it is seen or not. */
+  allCast = false;
+  /** For a check: draw them in no order. */
+  inTurn = true;
   /** For a check: choose again as it was chosen last, from the same place, but leave out nothing for being hidden. */
   all(half: number) {
     const c = { ...this.was };
@@ -743,7 +750,23 @@ export class Wood {
       sx = sun.x / flat,
       sz = -sun.z / flat,
       about = reach[1] * 1.25 + 70,
-      level = SHARP.level;
+      level = SHARP.level,
+      // Which way a shadow goes, on from us and to the side; and whether it comes into view on its way over the ground: into the wedge we may see before this is asked again, and some way round it.
+      // (However far it goes: where the land falls away it is longer. What is never seen was a third of all that was drawn for the sun.)
+      gf = -(sx * fx + sz * fz),
+      gl = -(sx * fz - sz * fx),
+      falls = (f: number, l: number, wide: number) => {
+        let a = 0,
+          b = SHARP.half * 4;
+        const back = f + 18 + wide,
+          room = (f + 18) * tan + 26 + wide * 1.5;
+        for (const [c, d] of [[back, gf], [room - l, gf * tan - gl], [room + l, gf * tan + gl]]) {
+          if (d > 0) a = Math.max(a, -c / d);
+          else if (d < 0) b = Math.min(b, -c / d);
+          else if (c < 0) return false;
+        }
+        return a <= b;
+      };
     const flats = this.flats,
       plain = !!flats && this.low;
     for (const k of this.kinds.values()) {
@@ -752,11 +775,18 @@ export class Wood {
     }
     let n = 0,
       lack = 0;
+    // (from the nearest tile to the furthest, and so they are drawn: what a trunk hides is then not painted first)
+    const order: { key: number; list: number[]; cx: number; cz: number; e: number }[] = [];
     for (const [key, list] of this.tiles) {
       const tx = Math.floor(key / 4096 + 1e-9),
         cx = tx * TILE + TILE / 2 - ox - cam.x,
         cz = (key - tx * 4096) * TILE + TILE / 2 - oz - cam.z,
-        d = cx * fx + cz * fz,
+        e = Math.hypot(cx, cz);
+      if (e < farthest + TILE) order.push({ key, list, cx, cz, e });
+    }
+    if (this.inTurn) order.sort((a, b) => a.e - b.e);
+    for (const { key, list, cx, cz } of order) {
+      const d = cx * fx + cz * fz,
         l = Math.abs(cx * fz - cz * fx);
       // in view? Behind a hill, with the tallest tree there is? Near enough for a shadow?
       const by = Math.hypot(cx, cz) < about,
@@ -775,11 +805,15 @@ export class Wood {
         if (this.leaves && e < 100) near.push([e, q * 6]);
         // in view, or near enough to be when we have gone on a little?
         const f = ex * fx + ez * fz,
-          seen = shown && f > -18 && Math.abs(ex * fz - ez * fx) < Math.max(0, f) * tan + 26,
+          l = ex * fz - ez * fx,
+          seen = shown && f > -18 && Math.abs(l) < Math.max(0, f) * tan + 26,
           dx = ex - fx * SHARP.ahead,
           dz = ez - fz * SHARP.ahead,
           foot = flat * (T[q * 6 + 1] - level) - sun.y * (dx * sx + dz * sz),
-          casts = by && Math.abs(dx * sz - dz * sx) < SHARP.half && foot < SHARP.half && foot + flat * told[q * TOLD] > -SHARP.half;
+          // (as far as we may go, and turn, before this is asked again; and its own width)
+          wide = k.wide * told[q * TOLD],
+          edge = SHARP.half + (this.allCast ? 32 : this.slack + 10 + wide),
+          casts = by && Math.abs(dx * sz - dz * sx) < edge && foot < edge && foot + flat * told[q * TOLD] > -edge && (this.allCast || falls(f, l, wide));
         if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
         for (let lod = 0; lod < (this.whole ? 2 : 3); lod++) {

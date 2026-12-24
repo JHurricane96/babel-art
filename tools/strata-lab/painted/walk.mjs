@@ -26,6 +26,7 @@
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 or --at=km,km, --turn=degrees --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them; --still: no walk)
 //           Is a phone's picture still the wall's? --against=PATH holds each way against the pictures another run left with --out=PATH: run it once without --lite, once with, at one size
+//   casters what throws a sharp shadow is only what can throw one into view: is the picture the same to the last point as with all of it? (--at=km,... --turns=0,1.6)
 //   first   before the first picture of a place, the land that is not in view is only sketched, and laid in full behind it: is anything to be seen of that? (What drifts in the air is left out: it is never twice in the same place, and blown sand looked like a fault.) (--places=0,2,4,6; --parts: with what left out is it gone? --whole: all of the land from the start, to see what else changes)
 //   lacks   the shapes of trees and bushes are made as one comes near them: walking on at once from a place just come to, is any late? (--places=2,5 --paces=6,30 --s=12)
 //   blanks  while the wood is chosen anew, spread over frames as on the page (--patient --lite --pace=30): is every kind that stands far off drawn in every frame, as a shape or as a picture, and not as both? Nothing is drawn. (It found 26 that were not, in a page that hid the shapes too soon and had room for 8 kinds.)
@@ -954,6 +955,38 @@ try {
         tell(!(r.again > 0.6) && Math.abs(r.off) < 25 && r.aim === undefined && r.shows < 0.002 && r.worst[0] < 14, `${r.by > 0 ? "+" : ""}${r.by} m to ${r.km.toFixed(2)} km (${r.off.toFixed(0)} m off): ${r.hop ? "a step" : "gone to as a place"}, ${(r.took / 1000).toFixed(1)} s; what is laid after changes the picture by ${r.mean.toFixed(2)} of 255, the worst patch by ${r.worst[0].toFixed(0)} (at ${r.worst.slice(1).map((v) => v.toFixed(2)).join(", ")})${r.again === undefined ? "" : `; ${r.again.toFixed(2)} from how it was here before`}`);
         if (opt("out", "")) r.pics.forEach((p, k) => writeFileSync(`${opt("out")}-${place}-${i}-${k}.png`, Buffer.from(p.split(",")[1], "base64")));
       });
+    }
+    console.log(since());
+  }
+  if (what.includes("casters")) {
+    // (what throws a sharp shadow is only what can throw one into view. Against all that stands in the square and round it: as chosen, then 7 m on and turned by 0.1 with the same lists, which is as long as they serve)
+    for (const km of opt("at", "27.7,13.6,31.8").split(",").map(Number)) {
+      const r = await page.evaluate(async ([km, turns]) => {
+        const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), rest = () => new Promise((f) => setTimeout(f, 2)), [W, H] = [(t.width = c.width), (t.height = c.height)], g = t.getContext("2d", { willReadFrequently: true }), L = P.parts.light, cam = P.parts.cam, two = [P.wood(), P.low()], out = [];
+        await P.stand(km * 1000);
+        for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
+        const half = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect), yaw0 = P.eye.yaw,
+          pic = () => { P.set({ time: 20 }); P.pose(1e3); P.style().resize(W, H, true); for (let i = 0; i < 4; i++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; },
+          count = () => two.reduce((s, w) => s + [...w.kinds.values()].reduce((s, k) => s + (k.caster?.list.length ? (k.caster.list.length * k.caster.g.index.count) / 3 : k.meshes.reduce((s, m) => s + (m?.cast ? (m.cast.list.length * m.cast.g.index.count) / 3 : 0), 0)), 0), 0);
+        for (const turn of turns) {
+          const at = { x: P.eye.x, z: P.eye.z, yaw: yaw0 + turn }, got = [];
+          for (const all of [true, false]) {
+            Object.assign(P.eye, at); P.pose(1e3);
+            for (const w of two) (w.held = false), (w.allCast = all), (w.was.x = P.eye.x), (w.was.z = P.eye.z), (w.was.y = cam.position.y), (w.was.yaw = at.yaw), w.all(half), (w.held = true);
+            const tris = count(), pics = [pic()], keep = c.toDataURL();
+            for (const [on, by] of [[7, 0.1]]) { P.eye.x = at.x + Math.sin(at.yaw + by * 12) * on; P.eye.z = at.z + Math.cos(at.yaw + by * 12) * on; P.eye.yaw = at.yaw + by; pics.push(pic()); }
+            Object.assign(P.eye, at);
+            got.push({ tris, pics, keep });
+          }
+          for (const w of two) (w.held = false), (w.allCast = false), (w.again = true);
+          const most = got[0].pics.map((a, i) => { const b = got[1].pics[i]; let m = 0, n = 0; for (let k = 0; k < a.length; k++) { const d = Math.abs(a[k] - b[k]); if (d > m) m = d; if (d > 2) n++; } let s = 0; for (let k = 0; k < a.length; k++) s += Math.abs(a[k] - b[k]); return [m, n, s / (3 * W * H)]; });
+          out.push({ keep: got.map((q) => q.keep), turn, tris: got.map((q) => q.tris), most, sun: [Math.asin(L.dir.y) * 57.3, (((Math.atan2(L.dir.x, -L.dir.z) - at.yaw) * 57.3 + 900) % 360) - 180] });
+        }
+        P.eye.yaw = yaw0;
+        return out;
+      }, [km, opt("turns", "0,1.6").split(",").map(Number)]);
+      if (opt("out", "")) r.forEach((o) => o.keep.forEach((p, i) => writeFileSync(`${opt("out")}-${km}-${o.turn}-${i}.png`, Buffer.from(p.split(",")[1], "base64"))));
+      for (const o of r) tell(o.most.every(([, n]) => n === 0), `${km} km, turned by ${o.turn}, the sun ${o.sun[0].toFixed(0)} degrees up and ${o.sun[1].toFixed(0)} from where we look: ${Math.round(o.tris[1] / 1000)} thousand triangles into the sharp shadows where all would be ${Math.round(o.tris[0] / 1000)}; the picture differs by ${o.most.map(([m, n]) => `${m} (${n} points)`).join(", ")} at most: as chosen, and 7 m on`);
     }
     console.log(since());
   }
