@@ -59,8 +59,12 @@ interface Work {
   b: THREE.Vector4;
   since: number;
   soft: boolean;
+  /** How far up it goes (m, from the ground at its middle). */
+  tall: number;
 }
 export class Works {
+  /** Toward the sun. (Light's own; main.ts gives it.) */
+  sun = new THREE.Vector3(0, 1, 0);
   group = new THREE.Group();
   smoke = new Smoke();
   all: Work[] = [];
@@ -83,11 +87,13 @@ export class Works {
   /** What throws shadows beyond the sharp ones (Light.casters); and whether there is more of it than when this was last looked at. */
   casters?: THREE.Scene;
   cast = false;
-  /** All that is built within `r` m, as those shadows need it. */
+  /** How far over level ground a thing's shadow goes (m). */
+  private goes = (w: Work) => Math.min(1500, (w.tall * Math.hypot(this.sun.x, this.sun.z)) / Math.max(0.05, this.sun.y));
+  /** All that is built, and throws its shadow, within `r` m, as those shadows need it. */
   *shades(cam: { x: number; z: number }, r: number, origin: { x: number; z: number }): Generator<THREE.Mesh[]> {
     if (!this.on) return;
     for (const w of this.all) {
-      if (Math.hypot(w.site.x - origin.x - cam.x, w.site.z - origin.z - cam.z) > r + w.site.r) continue;
+      if (Math.hypot(w.site.x - origin.x - cam.x, w.site.z - origin.z - cam.z) > r + w.site.r + this.goes(w)) continue;
       for (const m of w.shades) m.matrixWorld.makeTranslation(w.u.siteAt.value.x, w.u.siteAt.value.y, w.u.siteAt.value.z);
       yield w.shades;
     }
@@ -152,7 +158,7 @@ export class Works {
       e.frustumCulled = false;
       this.casters?.add(e);
       return e;
-    }), u: base, a, b, c, since: now, soft };
+    }), u: base, a, b, c, since: now, soft, tall: site.far.pos.reduce((top, v, i) => (i % 3 === 1 && v > top ? v : top), 0) };
     this.cast = true;
     this.group.add(near, far, ...turns);
     this.all.push(w);
@@ -232,11 +238,16 @@ export class Works {
       }
       const k = q.soft ? Math.min(1, (w.now - q.since) / 4) : 1;
       q.a.x = q.b.x = q.c.x = k;
-      for (const m of q.turns) (m.visible = d < 1500), (m.castShadow = d < 190 + q.site.r);
+      // (its shadow lies where the sun puts it: a rock that floats 60 m up throws its own 100 m away and more. By how far off the thing itself was, that shadow would be missing among the sharp ones, and a broad
+      // dark patch go out as they reach it)
+      const flat = Math.hypot(this.sun.x, this.sun.z) || 1,
+        [sx, sz] = [-this.sun.x / flat, this.sun.z / flat],
+        t = Math.max(0, Math.min(this.goes(q), (w.x - q.site.x) * sx + (w.z - q.site.z) * sz)),
+        casts = Math.hypot(q.site.x + sx * t - w.x, q.site.z + sz * t - w.z) < 190 + q.site.r;
+      for (const m of q.turns) (m.visible = d < 1500), (m.castShadow = casts);
       q.near.visible = d < FINE + 40;
       q.far.visible = d > FINE - 20;
-      q.near.castShadow = d < 190 + q.site.r;
-      q.far.castShadow = false;
+      q.near.castShadow = q.far.castShadow = casts;
     }
   }
 }
