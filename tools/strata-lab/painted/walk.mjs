@@ -31,6 +31,7 @@
 //   same    does a cheaper way draw the same picture? The same moments drawn each way (--ways="over=2 over=1", the first as it was; --places=1,5 or --at=km,km, --turn=degrees --weather=day,storm --w=3840 --h=2160
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them; --still: no walk)
 //           Is a phone's picture still the wall's? --against=PATH holds each way against the pictures another run left with --out=PATH: run it once without --lite, once with, at one size
+//   mended  the land that was only sketched when we came is laid in full after that, the nearest first: how soon, and is it what a laying of all of it gives? (--places=2,5 --next: at the next place, laid beforehand)
 //   casters what throws a sharp shadow is only what can throw one into view: is the picture the same to the last point as with all of it? (--at=km,... --turns=0,1.6)
 //   first   before the first picture of a place, the land that is not in view is only sketched, and laid in full behind it: is anything to be seen of that? (What drifts in the air is left out: it is never twice in the same place, and blown sand looked like a fault.) (--places=0,2,4,6; --parts: with what left out is it gone? --whole: all of the land from the start, to see what else changes)
 //   lacks   the shapes of trees and bushes are made as one comes near them: walking on at once from a place just come to, is any late? (--places=2,5 --paces=6,30 --s=12)
@@ -41,7 +42,7 @@
 //   echo    lines in the sky that follow a hard edge (a far ridge, a crown)? How uneven the sky is just outside the skyline, against further off, with each brush step left out in turn
 //           (--show="Water mill" or --place=N, --w=960 --h=540, --out=PATH for the pictures; --few: only as it was and as it is)
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
-//   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
+//   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card) (--profile: by function)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
@@ -83,7 +84,7 @@ try {
   if (day) await page.addInitScript((d) => void (window.paintedDay = d), day);
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("mended") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -1054,6 +1055,52 @@ try {
     }
     console.log(since());
   }
+  if (what.includes("mended")) {
+    // (what was only sketched for the first picture is laid in full where it lies, the nearest first: how soon, and is it then to the last bit what a laying of all of it gives, the picture behind us too?
+    // --next: at the next place, that was laid beforehand)
+    for (const place of opt("places", "2").split(",").map(Number)) {
+      const r = await page.evaluate(async ([place, next]) => {
+        const P = painted, G = P.parts.grids, c = document.getElementById("view"), t = document.createElement("canvas"), rest = () => new Promise((f) => setTimeout(f, 1)), [W, H] = [(t.width = c.width), (t.height = c.height)], g = t.getContext("2d", { willReadFrequently: true });
+        const pic = () => { P.set({ time: 20 }); P.pose(1e3); P.style().resize(W, H, true); for (let i = 0; i < 6; i++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; };
+        await P.go(place);
+        let readied = 0;
+        if (next) {
+          P.quiet(true);
+          const t0 = performance.now();
+          while (!P.foreDone() && performance.now() - t0 < 100000) { P.step(1 / 30); await rest(); }
+          readied = P.foreDone() ? performance.now() - t0 : -1;
+          P.quiet(false);
+          await P.go((place + 1) % P.places().length);
+        }
+        const t0 = performance.now(), row = Math.floor((P.where().z - G.now[0].spec.z0) / 256), at = {}, lies0 = P.lies();
+        for (let k = 0; (P.completing() || P.busy()) && k < 30000; k++) {
+          P.step(0); if (k % 3 === 0) await rest();
+          const [f, m] = P.sketchy(), sec = (performance.now() - t0) / 1000;
+          if (!at.by && !/1/.test(f.slice(Math.max(0, row - 1), row + 2))) at.by = sec;
+          if (!at.fine && !/1/.test(f)) at.fine = sec;
+          if (!at.all && !/1/.test(f + m)) at.all = sec;
+        }
+        at.end = (performance.now() - t0) / 1000;
+        const yaw = P.eye.yaw, look = () => [0, 3.14, -1.6].map((a) => { P.eye.yaw = yaw + a; P.quiet(true); for (let i = 0; i < 60; i++) P.draw(0); P.quiet(false); const v = pic(); P.eye.yaw = yaw; return v; }),
+          keep = () => [0, 1].map((gi) => ({ h: G.now[gi].heights.slice(), n: G.now[gi].nrm.slice(), k: G.now[gi].kinds.slice(), p: G.now[gi].pools.slice(), off: G.now[gi].off.map((o) => o.slice()), at: `${G.now[gi].spec.x0} ${G.now[gi].spec.z0}` })),
+          stand = () => [P.wood(), P.low()].map((w) => { const s = new Set(); for (let i = 0; i < w.T.length; i += 6) s.add(Array.from(w.T.subarray(i, i + 6)).join()); return s; });
+        P.parts.light.noWood = true;
+        P.parts.light.turn(9); // (the hills' new shadows come in over three seconds)
+        const a = keep(), A = stand(); for (let k = 0; k < 60; k++) P.step(0), await rest();
+        // (as on a phone: what stands far off is drawn as pictures, and those are taken as they are first needed, one kind in a frame)
+        if (P.wood().cards) for (let k = 0; k < 8; k++) look();
+        const pa = look();
+        for (const gi of [0, 1]) { const p = P.lay(gi); let on = true; p.then(() => (on = false)); while (on) { P.step(0); await rest(); } }
+        const b = keep(), B = stand(), pb = look();
+        P.parts.light.noWood = false;
+        const other = (x, y) => { let n = 0; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) n++; return n; };
+        return { km: P.day() / 1000, at, lies0, readied, same: a.map((q, i) => q.at === b[i].at), land: a.map((q, i) => ["h", "n", "k", "p"].map((k) => other(q[k], b[i][k])).concat(q.off.map((o, j) => other(o, b[i].off[j])))), stand: A.map((q, i) => [q.size, B[i].size, [...q].filter((k) => !B[i].has(k)).length]), pics: pa.map((v, i) => { let m = 0, n = 0; for (let k = 0; k < v.length; k++) { const d = Math.abs(v[k] - pb[i][k]); if (d > m) m = d; if (d > 8) n++; } return [m, n]; }) };
+      }, [place, args.includes("--next")]);
+      const sec = (v) => (v === undefined ? "at once" : `after ${v.toFixed(1)} s`);
+      tell(r.same.every(Boolean) && r.land.flat().every((n) => !n) && r.stand.every(([a, b, c]) => a === b && !c) && r.pics.every(([, n]) => n === 0), `${r.km.toFixed(1)} km${r.readied ? ` (${r.readied > 0 ? `laid in full beforehand in ${(r.readied / 1000).toFixed(0)} s; on coming: ${r.lies0}` : "it was not laid in full beforehand"})` : ""}: the land within 256 m in full ${sec(r.at.by)}, all of the fine land ${sec(r.at.fine)}, the middle too ${sec(r.at.all)}, its hills' shadows after ${r.at.end.toFixed(1)}; against a laying of all of it: numbers that differ ${JSON.stringify(r.land)}, trees and low things ${JSON.stringify(r.stand)}, the picture ahead, behind and to the left ${JSON.stringify(r.pics)}`);
+    }
+    console.log(since());
+  }
   if (what.includes("casters")) {
     // (what throws a sharp shadow is only what can throw one into view. Against all that stands in the square and round it: as chosen, then 7 m on and turned by 0.1 with the same lists, which is as long as they serve)
     for (const km of opt("at", "27.7,13.6,31.8").split(",").map(Number)) {
@@ -1400,11 +1447,14 @@ try {
           }, [w, h, weather, Number(opt("times", 4)), Number(opt("tries", 3)), way, !!opt("show", "")]),
           sum = r.steps.reduce((a, s) => a + s.ms, 0);
         console.log(`\n${size}, ${weather}${way && `, ${way}`}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each${r.sea > 0.003 ? `; a sea of cloud (${r.sea.toFixed(2)})` : ""}`);
-        for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
+        for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}${s.give === undefined ? "" : ` ±${s.give.toFixed(2).padEnd(5)}`}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
         console.log(`          the scene without: ${Object.entries(r.sceneWithout).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
         console.log(since());
       }
   if (what.includes("late")) {
+    // (--profile: and which functions it is that take the time, their own, of what is not waiting)
+    const cdp = args.includes("--profile") && (await page.context().newCDPSession(page));
+    if (cdp) await cdp.send("Profiler.enable"), await cdp.send("Profiler.setSamplingInterval", { interval: 200 }), await cdp.send("Profiler.start");
     const r = await page.evaluate(async ([pace, lays, most, drawn]) => {
       const P = painted, L = P.parts, all = [], gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => P.notes.filter((n) => n.what === "fine").length;
       let now = {}, deep = [];
@@ -1435,6 +1485,18 @@ try {
       P.quiet(false);
       return { all, along: P.where().along, anew: anew.sort((a, b) => a - b)[4], tell: { ...L.land.tell }, sum, jobs: P.jobs, room: least };
     }, [pace, Number(opt("lays", 3)), Number(opt("s", 70)), args.includes("--drawn")]);
+    if (cdp) {
+      const { profile: P } = await cdp.send("Profiler.stop"), own = new Map(), at = new Map(P.nodes.map((n) => [n.id, n])), up = new Map();
+      for (const n of P.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+      P.samples.forEach((id, k) => {
+        const n = at.get(id), f = n.callFrame, name = `${f.functionName || "(no name)"} ${f.lineNumber + 1}:${f.columnNumber}`;
+        if (/^\((idle|program|garbage)/.test(f.functionName) && !/garbage/.test(f.functionName)) return;
+        const o = own.get(name) ?? own.set(name, { ms: 0, by: new Map() }).get(name), d = P.timeDeltas[k] / 1000, p = at.get(up.get(id))?.callFrame.functionName || "(no name)";
+        o.ms += d; o.by.set(p, (o.by.get(p) ?? 0) + d);
+      });
+      console.log(`  by function, ms a frame of its own (and who called it most):`);
+      for (const [n, o] of [...own].sort((a, b) => b[1].ms - a[1].ms).slice(0, Number(opt("top", 28)))) console.log(`  ${(o.ms / r.all.length).toFixed(2).padStart(6)}  ${n}  < ${[...o.by].sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]).join(", ")}`);
+    }
     const T = r.all.map((f) => f.ms).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1);
     console.log(`${T.length} frames, ${Math.round(r.along)} m, ${args.includes("--drawn") ? "" : "nothing drawn: "}the processor's half take ${q(0.5)} ms, 99 in 100 under ${q(0.99)}, the longest ${q(1)}`);
     console.log(`  the land's patches chosen anew: ${r.anew.toFixed(1)} ms (${r.tell.drawn} drawn, ${r.tell.hidden} hidden; which: ${r.sum})`);

@@ -115,9 +115,10 @@ export class Grids {
   }
   /** The laying being filled for a grid (the far one, the whole world, has only one). */
   back = (gi: number) => this.next[gi] ?? this.now[gi];
-  /** A band a worker made goes into it, and straight on to the card. `only`: just its heights (0), slopes (1) or kinds (2), to spread it over frames. */
-  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array; off?: Float32Array[] }, only?: number) {
-    const l = this.back(gi),
+  /** A band a worker made goes into it, and straight on to the card. `only`: just its heights (0), slopes (1) or kinds (2), to spread it over frames. `live`: into the laying that is drawn, whose
+   * place it has (a band that was sketched there, now in full): `mended` is to be said after it. */
+  fill(gi: number, r0: number, r1: number, b: { h: Float32Array; nrm: Uint8Array; kind: Uint8Array; off?: Float32Array[] }, only?: number, live = false) {
+    const l = live ? this.now[gi] : this.back(gi),
       n = l.spec.n,
       gl = this.gl;
     if (only !== 1 && only !== 2) b.off?.forEach((o, i) => l.off[i].set(o, (r0 / (BLOCK * STEPS[i])) * (n / (BLOCK * STEPS[i]))));
@@ -138,6 +139,12 @@ export class Grids {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r0, n, r1 - r0, f, ty, d);
     }
     this.r.state.unbindTexture();
+  }
+  /** Some of the land that is drawn is another now, where it lies. */
+  mended(gi: 0 | 1) {
+    this.tops.clear();
+    this.now[gi].most = this.now[gi].off[2].reduce((a, v) => Math.max(a, v), 0);
+    this.changes++;
   }
   /** A grid's next laying is whole: draw from it. */
   swap(gi: number, spec: GridSpec) {

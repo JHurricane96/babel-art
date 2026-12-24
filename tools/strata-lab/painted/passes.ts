@@ -5,7 +5,7 @@
 import * as THREE from "three";
 
 /** A step: which it is, the picture it draws (points, and how many bytes to each), triangles, draws, and what it takes (ms). */
-export interface Step { name: string; size: string; tris: number; calls: number; ms: number }
+export interface Step { name: string; size: string; tris: number; calls: number; ms: number; /** How far apart the three times it was timed lay, half of it: what is less than this says nothing. */ give?: number }
 const KNOWN: [string, string][] = [
   ["float occ", "develop: hollows, air, colour"], ["l - th", "glow: what is bright"], ["float(i) * 1.6", "glow: blur"], ["gustAt(p, windT - 0.5)", "gusts"], ["struck", "storm: shown"], ["float up = sunD.y", "hills' shadows"],
   ["most = max(most", "hills' shadows"], ["o0 = vec4(p.x", "grass placed (every few metres)"], ["wasM; uniform vec3 eye; uniform float dt", "wet paint: carried on"], ["pigments", "wet paint: laid in"], ["float two", "brushes: made small"], ["0.03), solid", "brushes: hand"],
@@ -28,7 +28,8 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
     more = 0,
     only: THREE.Object3D[] | undefined,
     listing = false;
-  const over = (name: () => string, once: () => void, again = once) => {
+  const texts: string[] = [];
+  const over = (name: () => string, once: () => void, again = once, text = "") => {
     const kind = name(),
       nth = seen.get(kind) ?? 0,
       key = `${kind} ${nth}`,
@@ -39,7 +40,7 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
       // (a step within another, the shadows in the scene's: what they drew is not the other's)
       in0 = inner.slice();
     seen.set(kind, nth + 1);
-    if (listing) keys.push(key), steps.push({ name: kind, size: "", tris: 0, calls: 0, ms: 0 });
+    if (listing) keys.push(key), texts.push(text), steps.push({ name: kind, size: "", tris: 0, calls: 0, ms: 0 });
     once();
     if (listing) {
       const t = r.info.render.triangles - t0 - (inner[0] - in0[0]),
@@ -80,6 +81,8 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
       () => (scene === world ? (r.getRenderTarget()!.samples ? "scene" : "what moves") : nameOf(scene)),
       // (the shadows are drawn in the middle of the scene's own, the first time only: they are a step of their own)
       () => render.call(r, scene, cam),
+      undefined,
+      scene === world ? "" : (((scene.children[0] as THREE.Mesh)?.material as THREE.ShaderMaterial | undefined)?.fragmentShader ?? ""),
     );
   } as typeof render;
   try {
@@ -104,18 +107,36 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
     listing = true;
     draw();
     listing = false;
+    let spread = 0;
     const whole = await time("", 0),
       // (The card works while the processor still tells it what to do, so the first times over may cost nothing: a step is done often enough to be most of the
       // frame, and then as often again; what that adds is what it takes.)
+      // Held against each other by turns, and the middle one of three such differences taken: timed but once on a phone, one step read 12.5 ms and four 0 (2026-12-23).
       cost = async (key: string, out?: THREE.Object3D[]) => {
         let n = times,
           t = await time(key, n, out);
         while (t < whole * 1.3 + 3 && n < 64) (n = Math.min(64, n * 4)), (t = await time(key, n, out));
-        return Math.max(0, (await time(key, 2 * n, out)) - t) / n;
+        const d: number[] = [];
+        for (let k = 0; k < 3; k++) {
+          const two = await time(key, 2 * n, out);
+          d.push((two - t) / n);
+          if (k < 2) t = await time(key, n, out);
+        }
+        d.sort((a, b) => a - b);
+        spread = (d[2] - d[0]) / 2;
+        return Math.max(0, d[1]);
       },
       // (that one is done four times to a turn)
       change = (await cost("change")) / 4;
-    for (let i = 0; i < steps.length; i++) (steps[i].ms = Math.max(0, (await cost(keys[i])) - change)), on?.(((i + 1) / steps.length) * 0.8);
+    // (the same shader on a picture of the same size costs the same: it is timed once)
+    const known = new Map<string, Step>();
+    for (const [i, s] of steps.entries()) {
+      const same = texts[i] && s.calls === 1 ? `${s.size} ${texts[i]}` : `${i}`,
+        as = known.get(same);
+      if (as) (s.ms = as.ms), (s.give = as.give);
+      else (s.ms = Math.max(0, (await cost(keys[i])) - change)), (s.give = spread), known.set(same, s);
+      on?.(((i + 1) / steps.length) * 0.8);
+    }
     const main = steps.findIndex((s) => s.name === "scene"),
       without: Record<string, number> = {};
     if (main >= 0) for (const [k, o] of Object.entries(groups)) without[k] = Math.max(0, (await cost(keys[main], o)) - change);

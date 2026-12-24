@@ -155,6 +155,9 @@ function shores(x: number, z: number, R: (k: number) => number): { x: number; z:
 }
 /** What people build in a country: the model, its shape, how large its foot is. */
 type Home = { model: string; params: Params[]; r: number; steep: number; along: number; extras: string[]; /** How many stand together. */ n?: [number, number]; /** How many unlike ones there are (6); and whether they stand by the ground at their middle, and not by its lowest. */ many?: number; mid?: boolean; /** Where its smoke comes out (m up), if it has no chimney of its own. */ top?: number; /** They stand wall to wall, each so wide (m). */ row?: number };
+/** What is made and waits for the owner's yes: left out of the world until then (docs/strata-roadmap.md, "How we work"); `&new=timber,wells` on the page's address lets it in. Once they say yes, it goes
+ * from here. */
+export const WAITING = new Set(["timber", "wells"]);
 const HOMES: Record<string, Home> = {
   cottage: { model: "house", params: [{ shape: "cottage" }, { shape: "cottage", roof: "thatch" }, { shape: "inn" }, { shape: "cottage" }], r: 4.4, steep: 1.7, along: 13, extras: ["washing", "handcart", "crates", "barrel", "pots"] },
   north: { model: "house", params: [{ shape: "cottage", roof: "shingle" }, { shape: "netloft", roof: "shingle" }, { shape: "cottage", roof: "slate" }], r: 4.2, steep: 1.7, along: 13, extras: ["crates", "barrel", "washing"] },
@@ -181,7 +184,7 @@ const HOME: Partial<Record<number, string[]>> = {
 const OWN_HOME: Record<string, string[]> = {
     "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"],
   },
-  homesOf = (biome: number) => OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1],
+  homesOf = (biome: number) => (WAITING.has("timber") && BIOMES[biome]?.name === "High peaks" ? ["north", "log"] : (OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1])),
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
 /** Great things that stand alone in empty country (the artist's; the owner, 2026-12-23: dunes and ice are "too plain"): how far each reaches (m), how uneven the ground under it may be, how far from the way at least,
  * how many of a kind together, whether it lies along the way (its x) or faces it (its z). */
@@ -574,7 +577,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       if (style !== "hide") beast([[R(1830) < 0.5 ? "donkey" : "donkey-pack", 1, 1]], 0.4, 1840, 2, 5, 3);
     }
     // a well, and somebody who draws water: in dry country with a long weighted pole, else with a rope under a small roof
-    if (kind === "hamlet" && style !== "hide") {
+    if (kind === "hamlet" && style !== "hide" && !WAITING.has("wells")) {
       const pole = style === "mud" || style === "ger",
         r = pole ? 3.6 : 1.7;
       for (let q = 0; q < 50; q++) {

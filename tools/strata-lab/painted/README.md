@@ -126,6 +126,10 @@ Tried and left (2026-12-23): the sharp shadows drawn every other frame, but ever
 `samplesLetGo` (is it writing out and taking up again the four samples of each point?), `smallerShadows`, `nothingInIt` (nothing but the passes: what is left are their loads and stores), `eightToAWait` (much less than the whole: it was the waiting
 and not the frame). three clears every target before it draws on it, so nothing old is taken up for that. Without samples a phone's picture has harder edges and specks where thin things stand far off (`walk.mjs same --lite --ways="samples=4 samples=0"`).
 
+**What to believe in a Test speed** (mended 2026-12-24). Before that, on a phone, each step was timed once: the same step read 30.9 ms and 2.4 in two runs on the same machine, so no single step of the tests up to then says anything (all the brushes together, `parts.brushes` against `wholes.brushes`, does).
+Now each is timed three times by turns and the middle one kept, and `give` says how far apart they lay: what is less than that says nothing. `twiceThePoints` and `halfThePoints` also drew finer or plainer trees and grass; now only the points change. `nearShadows` told the sun to throw none, and every
+program was made anew in the middle of it (42 ms, where the whole frame took 13); now only their drawing is left out. `walk.mjs late --profile` says which functions of the page's own take the processor's time.
+
 **The skyline had an echo:** one or two faint lines in the sky along every ridge and crown. The bristles are laid along the forms, whose places the brushes know only roughly, some dozen points round them; so the sky there got marks along the
 mountain's edge. `Styler.clear` (looks.ts; on here, off for the films' recipes; `&clear=0` to compare) gives it no more relief than the open sky a little further out. `walk.mjs echo` leaves out the brush steps one by one and measures the sky beside the skyline.
 
@@ -135,8 +139,10 @@ then another, and the page, which believes no file of other code, makes its worl
 bit either way: one made in the browser goes through the same rounding (`pack.ts`: heights to 1.6 cm). If raw bytes cannot be served beside the page, `--as=json`. The checks of `walk.mjs` keep the day's world in the system's temporary
 folder. **Test speed** saves when each part of getting ready was done (`loading`): the world, the places, the land, the shapes, and `ready`, which has the drawing programs in it.
 
-**Coming to a place** (`go` in `main.ts`; the owner: "Annoying when seeking") waits only for what is in view. The land that is neither in view nor near is sketched (`unseen`; `buildBand`: every fourth point, no trees), and laid in full behind the
-picture, as land is laid on the way (`complete`): nothing shows when that takes its place (`walk.mjs first`: 0.02 of 255 at most). Of the shapes of trees and bushes only those are waited for that stand in view, each in the version its distance asks for
+**Coming to a place** (`go` in `main.ts`; the owner: "Annoying when seeking") waits only for what is in view. The land that is neither in view nor near is sketched (`unseen`; `buildBand`: every fourth point, no trees), and laid in full after
+that where it lies, a band at a time, those we stand on and beside first (`complete`, `mend`): nothing of it shows in the picture one came to (`walk.mjs first`: 0.02 of 255 at most), and whoever turns round finds the land within 256 m as it will stay after 2 s here with three
+workers, all of the fine land after 8. (It used to take the old land's place all at once, some ten seconds after one had come.) `walk.mjs mended` holds the end of it against a laying of all of it: not one number and not one point differs. The next place, laid beforehand while one stands
+and looks, is laid in full too, if one stands long enough (34 s here): then nothing at all is left to change. Of the shapes of trees and bushes only those are waited for that stand in view, each in the version its distance asks for
 (`Wood.wanted`): 128 of 600. The others are made after, the nearest to being needed first, and always well before one comes to where they are (`walk.mjs lacks`: none late at 6x and 30x). Whoever goes on to another place before that is done leaves the rest undone (`load.mjs --rush` presses again at every stage). Who lives there comes when they are ready.
 **Seeking** (the owner, 2026-12-24: "seek bar/rewind/fast forward by X seconds/meters would be useful"): the bar and the buttons beside it go to any metre of the day (`seek` in `main.ts`). What lies there already is but a step (`hop`): nothing is laid, only the
 light is set for that hour, and one looks where one looked. That holds within some 400 m of where the fine land was laid round, and only where no part of what comes into view is still a sketch (`covered`). Further off one goes as to a place; the land round about is kept if it
@@ -149,7 +155,7 @@ The drawing programs, some fifty, are made by the graphics driver, on its own ti
 make the land, not after. `node load.mjs --page --late` names those that were not foreseen: a new thing with a program of its own belongs in there.
 
 **One size, and kept** (the owner, 2026-12-24: "on laptop sometimes the res flips between low and high"). A slow machine draws the picture smaller. It is set when the page is opened, before the first picture, by what a frame takes, and by what this graphics chip
-was found to hold before (kept in the browser by the chip's name: a laptop has two). While one looks it only goes down: after twelve slow seconds on end (four, if much too slow) in which nothing was going on that is soon over, and then the old picture melts into
+was found to hold before (kept in the browser by the chip's name: a laptop has two). (A chip is slow for its first moments, 28 ms a frame on the owner's laptop where it takes 12.8 on the walk: `Sizer.wake` keeps it at it first.) While one looks it only goes down: after twelve slow seconds on end (four, if much too slow) in which nothing was going on that is soon over, and then the old picture melts into
 the new. It goes up again but once in a visit, after twenty minutes, on a wall. `node sizer.mjs` counts the changes on thirteen made-up machines; `--old` shows how it used to go to and fro.
 
 **On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change

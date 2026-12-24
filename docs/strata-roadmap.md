@@ -15,6 +15,23 @@ from a flicker to an era, so the wall rewards a glance from across the room and 
 watching. Variety comes from processes (geology, climate, life, history), not palettes. Every
 design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner, 2026-12-22).
 
+## How we work
+
+Agreed with the owner, 2026-12-24, so that no change goes past them:
+
+1. **Fixes** go to the test page as they are ready: they add nothing new.
+2. **Small additions** (new animals, trees, things) come in one batch at a time, with pictures. The owner says yes or no to each before the next batch.
+3. **Big things** go one at a time through three stops, each with the owner's yes: an idea with concept pictures; one real place on the test page; the whole world.
+4. The test page gets a **"What's new" list**: a button to go to each new thing, and a switch to leave it out (to be built). The regular preview and `main` change on the owner's word only.
+
+Who has what: the lead the plan, new countries and the test page; a second programmer all that pops, shadows and reflections; the
+speed session loading and frame rate; a tester who looks through the days; the artist the models; the concept session pictures and films.
+
+**In talks: what comes next.** The owner wants many more countries, more kinds of animals and trees, peoples and civilizations, wonders, and
+high and low (cliffs, mountains, floating islands, underground). Height and countries belong together, they say, and what worked was to begin
+anew with twelve and add to all of them side by side until they came alive. Nothing of it is built before it is agreed.
+What is drawn already, by country, and what is missing: [the artist's list](strata-art-set.md); a new country asks for about a dozen pieces.
+
 ## Order
 
 1. **The world** · done
@@ -76,7 +93,7 @@ view; not its dark tone, not its style. And floating islands, each unlike the ne
 of its own (dunes, red rock towers, rice terraces, fire land...), after the owner found the page nothing but grass and trees and its biomes hard to
 tell apart. In `main` (#34, "This looks much better"; and on 2026-12-24 all that follows here): all twelve in every day's walk, in an order that makes sense (nothing hot near
 the ice), wide borders, bushes that stay in sight, oases, clear ice and northern lights, ships, ruins and camps in the dunes and on the ice, and people and animals mirrored in the water they stand in. **Loading is too slow** (the owner), "annoying when seeking": answered (days' worlds beside the page, only what is in view waited for, the next place laid beforehand; the owner, 2026-12-24: "Wait is fine"). Since then the day can be sought along by a bar with steps of 100 m and 1 km, the space bar walks and stands still, and "Stop all" leaves the machine alone.
-**On the test page, not in `main`: shadows of everything, however far** (the owner: "only rendered for objects within some certain radius"): as dark far off as near by now, drawn for a third to two thirds of the triangles since #44, waiting for the owner's look and speed test. **Nothing may pop** (the owner, 2026-12-24: "it needs to be seamless"): a second programmer sees to that on `claude/strata-seamless`, by `walk.mjs onward` and `company`; done there, animals' and people's shadows as far off as they are seen, and their reflections wherever the water shows them. With them there: sand that streams along the ground in place of the flying spots; without the ship in the desert, the stone hand and the ice arch, spires and fall ("weird", the owner to the artist); a white bear, musk oxen and snow houses on the ice, a caravan in single file and oryx in the dunes, camels at rest and tea by the desert camp, a dog team and somebody with a sled crossing the ice, others cutting snow and fishing (all the artist's). On the branch since: a mountain hamlet of timber houses for the High peaks (the artist's). Next: beasts at rest among the herds, and birds that sit on the ground before they fly (the concept session's, waiting for the owner's yes).
+**On the test page, not in `main`: shadows of everything, however far** (the owner: "only rendered for objects within some certain radius"): as dark far off as near by now, drawn for a third to two thirds of the triangles since #44, waiting for the owner's look and speed test. **Nothing may pop** (the owner, 2026-12-24: "it needs to be seamless"): a second programmer sees to that on `claude/strata-seamless`, by `walk.mjs onward` and `company`; done there, animals' and people's shadows as far off as they are seen, and their reflections wherever the water shows them. With them there: sand that streams along the ground in place of the flying spots; without the ship in the desert, the stone hand and the ice arch, spires and fall ("weird", the owner to the artist); a white bear, musk oxen and snow houses on the ice, a caravan in single file and oryx in the dunes, camels at rest and tea by the desert camp, a dog team and somebody with a sled crossing the ice, others cutting snow and fishing (all the artist's). On the branch since: a mountain hamlet of timber houses for the High peaks (the artist's). The timber houses, and a well in every village, wait behind a switch (`WAITING` in `sites.ts`) for the owner's yes to their pictures. Built on the owner's choice, not on the test page yet: a few big thickets on the golden plains in place of scattered bushes. Next: beasts at rest among the herds, and birds that sit on the ground before they fly (the concept session's, waiting for the owner's yes).
 The coming days' worlds lie beside the page now (#37: 0.4 s where it was 12); next, a picture as soon as the land is there, on a jump too. Next: something always going on, then a big moment for each country.
 
 **Now: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page. The owner said yes to
