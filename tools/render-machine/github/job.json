@@ -1,7 +1,7 @@
 {
- "at": "2026-12-24 16:18:59",
- "parts": 16,
- "frames": 480,
+ "at": "2026-12-24 16:45:50",
+ "parts": 4,
+ "frames": 120,
  "fps": 30,
  "limit": 1200,
  "commit": "73ce74bad4fd98787b6da7ed5bb0cea70503beef",
@@ -10,12 +10,12 @@
   "run",
   "--draw=0",
   "--part={from}",
-  "--parts=16",
+  "--parts=4",
   "--each=1",
   "--days=20261224",
   "--root=.",
   "--limit=1080",
-  "--list=trial/heavy.json",
+  "--list=trial/floor.json",
   "--out={out}"
  ]
 }
