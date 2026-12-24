@@ -182,14 +182,15 @@ const OWN_HOME: Record<string, string[]> = {
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
 /** Great things that stand alone in empty country (the artist's; the owner, 2026-12-23: dunes and ice are "too plain"): how far each reaches (m), how uneven the ground under it may be, how far from the way at least,
  * how many of a kind together, whether it lies along the way (its x) or faces it (its z). */
-interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number }
+interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number; /** A handful of them close together, all of one size and unlike, their doors (their x) to us. */ close?: boolean }
 const GREAT: Record<string, Record<string, Great>> = {
   "Sand dunes": {
-    sandship: { r: 14, up: 4.5, off: 26, sink: 0.5 }, bones: { r: 13, up: 4.5, off: 24, sink: 0.4, askew: true }, drownedcity: { r: 9, up: 3.5, off: 20, n: [1, 2], sink: 0.5 }, desertcamp: { r: 8, up: 1.3, off: 16, faces: true }, windrock: { r: 4, up: 1.8, off: 14, n: [2, 3], sink: 0.3 },
+    // (the owner, 2026-12-24: "ship in desert is weird", and of the ice arch, spires and fall: "I don't know what they are": none of those)
+    bones: { r: 13, up: 4.5, off: 24, sink: 0.4, askew: true }, drownedcity: { r: 9, up: 3.5, off: 20, n: [1, 2], sink: 0.5 }, desertcamp: { r: 8, up: 1.3, off: 16, faces: true }, windrock: { r: 4, up: 1.8, off: 14, n: [2, 3], sink: 0.3 },
   },
   "Oasis": { desertcamp: { r: 8, up: 1.3, off: 15, faces: true } },
   "Blue ice": {
-    iceship: { r: 15, up: 3, off: 28 }, icearch: { r: 10, up: 2.5, off: 20, sink: 0.3, askew: true }, dogsled: { r: 6, up: 0.9, off: 11 }, icespires: { r: 6, up: 2.2, off: 16, n: [2, 3], sink: 0.2 }, icefall: { r: 8, up: 2.2, off: 22, faces: true, sink: 0.3 },
+    iceship: { r: 15, up: 3, off: 28 }, snowhouse: { r: 5, up: 1.3, off: 22, n: [3, 5], sink: 0.15, close: true }, dogsled: { r: 6, up: 0.9, off: 11 },
   },
 };
 /** Whether a kind of site ("hamlet:ger") is at home in a country. */
@@ -337,15 +338,17 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       side0 = R(5) < 0.5 ? -1 : 1;
     for (let k = 0; k < 90 && parts.length < many; k++) {
       const side = parts.length || R(100 + k) < 0.7 ? side0 : -side0,
-        p = beside(way, 0.12 + 0.76 * R(200 + k), side * (o.off + 30 * R(300 + k) ** 1.4)),
+        first = o.close ? parts[0] : undefined,
+        p0 = beside(way, 0.12 + 0.76 * R(200 + k), side * (o.off + 30 * R(300 + k) ** 1.4)),
+        p = first ? { ...p0, x: first.x + Math.cos(6.283 * R(200 + k)) * (12 + 12 * R(300 + k)), z: first.z + Math.sin(6.283 * R(200 + k)) * (12 + 12 * R(300 + k)) } : p0,
         // (the smaller ones of a group stand by the first)
-        size = parts.length ? 0.55 + 0.35 * R(700 + k) : 1,
+        size = parts.length && !o.close ? 0.55 + 0.35 * R(700 + k) : 1,
         r = o.r * size,
         g = under(p.x, p.z, r);
       if (!g.dry || g.hi - g.lo > o.up || !clearOfWay(way, p.x, p.z, r + 4) || !free(p.x, p.z, 0.7 * r)) continue;
       // (its x along the way, a little askew; what is open to one side, to us)
-      const a = o.faces ? Math.atan2(-side * p.dz, -side * p.dx) + 0.5 * (R(400 + k) - 0.5) : Math.atan2(p.dz, p.dx) + (R(500 + k) < 0.5 ? Math.PI : 0) + 0.7 * (R(400 + k) - 0.5) + (o.askew ? 0.95 * side : 0);
-      parts.push({ model: what, seed: Math.floor(6 * R(2 + 40 * parts.length)), params: { lit: 1 }, x: p.x, y: g.lo + 0.35 * (g.hi - g.lo) - (o.sink ?? 0), z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 2, size });
+      const a = o.close ? (first ? Math.atan2(first.fz, first.fx) : Math.atan2(-side * p.dx, side * p.dz)) + 0.8 * (R(400 + k) - 0.5) : o.faces ? Math.atan2(-side * p.dz, -side * p.dx) + 0.5 * (R(400 + k) - 0.5) : Math.atan2(p.dz, p.dx) + (R(500 + k) < 0.5 ? Math.PI : 0) + 0.7 * (R(400 + k) - 0.5) + (o.askew ? 0.95 * side : 0);
+      parts.push({ model: what, seed: o.close ? (Math.floor(6 * R(2)) + parts.length) % 6 : Math.floor(6 * R(2 + 40 * parts.length)), params: { lit: what === "snowhouse" ? 0.5 : 1 }, x: p.x, y: g.lo + 0.35 * (g.hi - g.lo) - (o.sink ?? 0), z: p.z, fx: Math.cos(a), fz: Math.sin(a), fine: 2, size });
       taken.push([p.x, p.z, r]);
       if (what === "desertcamp") {
         // somebody is at home, and their camels lie about

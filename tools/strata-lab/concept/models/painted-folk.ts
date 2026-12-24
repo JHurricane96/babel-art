@@ -14,10 +14,10 @@ import type { Params } from "./types";
 
 const TAU = Math.PI * 2;
 /** A stance, and a tool with a handle: where its two ends are (m), and how far down it from the first the hands are. */
-interface Doing extends Stance {
+export interface Doing extends Stance {
   tool?: { from: V3; to: V3; grips: [number, number] };
 }
-interface Folk {
+export interface Folk {
   seed: number;
   wears: Params;
   /** How tall (m); and the head beside a grown one's. */
@@ -35,8 +35,8 @@ interface Folk {
   more?(m: Mesh, k: Held, d: Doing, clip: ClipName, u: number): void;
 }
 
-const wave = (u: number, a = 0) => Math.sin(TAU * (u + a));
-const mixD = (a: Doing, b: Doing, t: number): Doing => {
+export const wave = (u: number, a = 0) => Math.sin(TAU * (u + a));
+export const mixD = (a: Doing, b: Doing, t: number): Doing => {
   const n = (p: number, q: number) => lerp(p, q, t),
     v = (p: V3, q: V3) => mix(p, q, t);
   return {
@@ -52,7 +52,7 @@ const mixD = (a: Doing, b: Doing, t: number): Doing => {
   };
 };
 /** A round of stances, one after another, evenly in time. */
-const round = (keys: Doing[], u: number): Doing => {
+export const round = (keys: Doing[], u: number): Doing => {
   const x = (((u % 1) + 1) % 1) * keys.length,
     i = Math.floor(x);
   return mixD(keys[i], keys[(i + 1) % keys.length], x - i);
@@ -81,7 +81,7 @@ function pace(ph: number, long: number, z: number): { foot: V3; toe: number } {
     py = -0.075;
   return { foot: [x + px - (px * Math.cos(toe) + py * Math.sin(toe)), y + py - (py * Math.cos(toe) - px * Math.sin(toe)), z], toe };
 }
-const walking = (u: number, long: number, wide = 0.1): Pick<Doing, "hip" | "feet" | "toes" | "turn" | "face" | "bend" | "head" | "hands"> => {
+export const walking = (u: number, long: number, wide = 0.1): Pick<Doing, "hip" | "feet" | "toes" | "turn" | "face" | "bend" | "head" | "hands"> => {
   const [a, b] = [pace(u, long, wide), pace(u + 0.5, long, -wide)],
     hand = (ph: number, z: number): V3 => {
       const x = 0.25 * long * Math.cos(TAU * (ph - 0.05));
@@ -123,7 +123,7 @@ const running = (u: number): Doing => {
 
 const WOOD = hex("#6d5a45"),
   IRON = hex("#4a4745");
-const rod = (m: Mesh, k: Held, p: V3[], r: number, c: V3) => tube(m, { p, r: p.map(() => r * k.size), w: p.map(() => 0) }, [3, 4, 6][k.detail], () => c, {});
+export const rod = (m: Mesh, k: Held, p: V3[], r: number, c: V3) => tube(m, { p, r: p.map(() => r * k.size), w: p.map(() => 0) }, [3, 4, 6][k.detail], () => c, {});
 /** A draw hoe: a long handle, and a blade across its end, bent back toward whoever holds it. */
 function hoe(m: Mesh, k: Held, d: Doing) {
   const [a, b] = [k.at(...d.tool!.from), k.at(...d.tool!.to)],
@@ -337,7 +337,7 @@ const child = (o: Pick<Folk, "seed" | "wears" | "tall">): Folk => {
   };
 };
 
-const plain = { pack: 0, staff: 0, lantern: 0, cloak: 0, scarf: 0, beard: 0, high: 0 };
+export const plain = { pack: 0, staff: 0, lantern: 0, cloak: 0, scarf: 0, beard: 0, high: 0 };
 const PEOPLE: Record<string, Folk> = {
   "folk-hoe": hoeing({ seed: 4, tall: 1.72, wears: { ...plain, coat: "#9d927a", trousers: "#4b443c", head: "hat", brim: "#b39a62" } }),
   "folk-hoe-2": hoeing({ seed: 9, tall: 1.62, wears: { ...plain, coat: "#a59a86", skirt: "#4a5663", head: "bare", kerchief: "#8a4136" } }),
@@ -351,7 +351,7 @@ const PEOPLE: Record<string, Folk> = {
 
 /** Triangles, far, middle and near. */
 const FOLK_BUDGET = [1200, 3200, 11600];
-function pose(f: Folk, clip: ClipName, u: number, detail: number): Posed {
+export function pose(f: Folk, clip: ClipName, u: number, detail: number): Posed {
   const d = clip === "raise" ? mixD(f.at("graze", 0), f.look, smooth(0, 1, clamp(u))) : f.at(clip, ((u % 1) + 1) % 1);
   if (d.tool) {
     // it keeps its length, whatever it is turned to: its far end is where it is meant to be
@@ -364,13 +364,15 @@ function pose(f: Folk, clip: ClipName, u: number, detail: number): Posed {
   const o = worker(f.seed, { ...f.wears, height: f.tall, detail, gait: f.walk[0] ? "stand" : "sit" }, { stance: d, headed: f.headed, across: f.across, more: f.more && ((m, k) => f.more!(m, k, d, clip, u)) });
   return { mesh: o.mesh, flow: new Float32Array((o.mesh.positions.length / 3) * 2), short: o.short };
 }
-export const FOLK = Object.fromEntries(
-  Object.entries(PEOPLE).map(([name, f]) => {
+/** Each of them as a beast is known to the card. */
+export const known = (people: Record<string, Folk>, budget = FOLK_BUDGET) => Object.fromEntries(
+  Object.entries(people).map(([name, f]) => {
     const P = pose(f, "raise", 1, 0).mesh.positions,
       size = f.tall / 1.75;
     let [front, rear, top] = [0, 0, 0];
     for (let i = 0; i < P.length; i += 3) (front = Math.max(front, P[i])), (rear = Math.min(rear, P[i])), (top = Math.max(top, P[i + 1]));
     const go = ([stride, seconds]: [number, number]) => ({ stride: stride * size, seconds });
-    return [name, { walk: go(f.walk), run: go(f.run), front, rear, middle: top * 0.6, head: front * 0.5, top, budget: FOLK_BUDGET, pose: (clip: ClipName, u: number, detail: number) => pose(f, clip, u, detail) }];
+    return [name, { walk: go(f.walk), run: go(f.run), front, rear, middle: top * 0.6, head: front * 0.5, top, budget, pose: (clip: ClipName, u: number, detail: number) => pose(f, clip, u, detail) }];
   }),
 );
+export const FOLK = known(PEOPLE);
