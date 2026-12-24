@@ -332,10 +332,13 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
     };
   let best: [number, number][] | undefined,
     least = 1e9,
+    // (there is no way round everything, for a gorge goes right across the land: then a step over a wall may be paid, and is worth going some way round, the further the higher it is)
+    must = false,
     s1 = firm ? node(x1, z1, (k) => !round(...at(k)), 12 * U) : node(x1, z1),
     // (where one may come to without a wall, nearest to where the way should end: if that is on a table mountain, it ends beside it)
     beside = -1;
-  const most = firm?.tries ?? 60,
+  const toll = (up?: number) => (up === undefined ? 0 : must ? 400 + 80 * up : OVER),
+    most = firm?.tries ?? 60,
     goal = s1,
     /** The best there is; or a better one, looked for more closely. */
     closer = () => {
@@ -344,13 +347,19 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
       return w && walls(firm.tail.length ? joined(firm.tail, w) : w).length < least ? w : best!;
     };
   for (let go = 0; ; go++) {
+    // (nothing new to be learnt)
+    const end = (bad: [number, number][]) => {
+      if (!bad.length || must) return true;
+      (must = true), (go = 0), (least = 1e9);
+      return false;
+    };
     const path = astar(w, h, step, s0, s1, (k, q, len) => {
       if (W[q] >= 2) return wade ? len * (W[q] === 3 ? 900 : 90) : Infinity;
       const sl = Math.abs(H[q] - H[k]) / len;
-      return len * (1 + 60 * sl * sl + (sl > 0.45 ? 40 : 0)) * (near.length && near[q] ? shore : 1) + (W[q] === 1 ? (shore < 1 ? 1100 : 500) : 0) + (barred.size ? (barred.get(name(k, q)) ?? 0) : 0);
+      return len * (1 + 60 * sl * sl + (sl > 0.45 ? 40 : 0)) * (near.length && near[q] ? shore : 1) + (W[q] === 1 ? (shore < 1 ? 1100 : 500) : 0) + (barred.size ? toll(barred.get(name(k, q))) : 0);
     }, (g, done) => {
       beside = -1;
-      if (!firm || g[s1] < OVER) return;
+      if (!firm || must || g[s1] < OVER) return;
       let d = 25 * U;
       const [i1, j1] = [goal % w, Math.floor(goal / w)];
       for (let k = 0; k < g.length; k++) if (done[k] && g[k] < OVER) {
@@ -367,8 +376,12 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
       walk = resample(chaikin(pts, 3), 16);
     if (!firm) return walk;
     const bad = walls(firm.tail.length ? joined(firm.tail, walk) : walk);
-    if (bad.length < least) (least = bad.length), (best = walk);
-    if (!bad.length || go > most) return closer();
+    // (once it is known that one has to go over, the last is the best: each walk before it had not seen all of what it goes over)
+    if (must || bad.length < least) (least = bad.length), (best = walk);
+    if (!bad.length || go > most) {
+      if (end(bad)) return closer();
+      continue;
+    }
     let fresh = 0;
     for (const [x, z] of bad) {
       const ci = Math.round((x - bx0) / step),
@@ -382,7 +395,7 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
             if (seen.has(n)) continue;
             seen.add(n);
             const up = steepest([at(k), at(q)]);
-            if (up > RISE) barred.set(n, toll(up)), fresh++;
+            if (up > RISE) barred.set(n, up), fresh++;
           }
       // (and the step it was on, or cut the corner of, whatever that looks like by itself)
       let d = 1e9,
@@ -393,17 +406,16 @@ export function refine(j: Journey, x0: number, z0: number, to: number, /** What 
           e = Math.hypot((ax + bx) / 2 - x, (az + bz) / 2 - z);
         if (e < d) (d = e), (i = q);
       }
-      if (i >= 0 && d < 40 && !barred.has(name(path[i], path[i + 1]))) barred.set(name(path[i], path[i + 1]), toll(RISE)), fresh++;
+      if (i >= 0 && d < 40 && !barred.has(name(path[i], path[i + 1]))) barred.set(name(path[i], path[i + 1]), RISE), fresh++;
     }
-    if (!fresh) return closer();
+    if (!fresh && end(bad)) return closer();
   }
 }
 /** How much the land may go up and down within so many metres of a walk (m): more is a wall. */
 const RISE = 4.4,
   WITHIN = 12,
-  /** What a step over a wall costs: as good as barred. Where there is nothing else (a gorge right across the land), it is worth going 100 m further for every metre that it is lower elsewhere, no more. */
-  OVER = 1e5,
-  toll = (up: number) => OVER + 100 * up;
+  /** What a step over a wall costs: as good as barred. */
+  OVER = 1e5;
 /** Goes over a walk every other metre, and tells how much the land goes up and down there within the last twelve. */
 function over(pts: [number, number][], tell: (x: number, z: number, up: number) => void) {
   const H: number[] = [];
