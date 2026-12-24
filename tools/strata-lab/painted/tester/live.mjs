@@ -29,7 +29,9 @@ await page.addInitScript(({ slow, cost, every }) => {
     P.getParameter = function (p) { return p === -72 ? false : was.getParameter.call(this, p); }; P.beginQuery = function (t, q) { if (t !== -71) was.beginQuery.call(this, t, q); }; P.endQuery = function (t) { if (t !== -71) was.endQuery.call(this, t); };
     P.getQueryParameter = function (q, p) { return p === this.QUERY_RESULT_AVAILABLE ? true : cost * 1e6; };
   }
-  window.requestAnimationFrame = (f) => raf((t) => { f(slow > 1 ? t / slow : t); T.after?.(); });
+  // (the page's own loop rests when its tab is out of view, and the desk's tab often is: twice a look came back with no pictures. The desk gives frames all the same, so in them the page is told that it is seen. T.unseen: how many.)
+  const seen = Object.getOwnPropertyDescriptor(Document.prototype, "hidden").get; let inside = false; Object.defineProperty(document, "hidden", { configurable: true, get: () => !inside && seen.call(document) }); T.unseen = 0; T.count = 0;
+  window.requestAnimationFrame = (f) => raf((t) => { T.count++; if (seen.call(document)) T.unseen++; inside = true; try { f(slow > 1 ? t / slow : t); T.after?.(); } finally { inside = false; } });
 }, { slow, cost: Number(opt("cost", 8)), every: Number(opt("every", 100)) });
 const t0 = Date.now(); await page.goto(`file://${join(dir, "p.html")}?seed=${seed}`);
 const wait = (f, a, timeout = 600000) => page.waitForFunction(f, a, { timeout, polling: 100 });
@@ -66,7 +68,7 @@ const HIGH = todo.some((d) => d[0] === "high"), r = await page.evaluate(async ({
     const W = TAPE.w, C = 8, X = W / C, out = [], rows = [], tape = TAPE.all, cv = (w, h) => { const q = document.createElement("canvas"); q.width = w; q.height = h; return q; }, small = cv(X, 8), g = small.getContext("2d", { willReadFrequently: true });
     const turn = (q, v, back) => { const [x, y, z, w] = back ? [-q[0], -q[1], -q[2], q[3]] : q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]; };
     const parts = []; let name = "", walking = false, up = false; for (const f of tape) { if (f.mark) { if (/^seek/.test(f.mark)) (name = f.mark), (up = false); if (/^high/.test(f.mark)) up = true; walking = /^walk/.test(f.mark); if (walking) parts.push({ name, up, f: [] }); } else if (walking && f.blob) parts.at(-1).f.push(f); }
-    out.push(`${tape.filter((f) => f.blob).length} pictures kept; ${parts.map((p) => `${p.name}: ${p.f.length}`).join(", ")}`); // (a look that finds nothing to look at must say so)
+    out.push(`${TAPE.unseen} of ${TAPE.count} frames out of view; ${tape.filter((f) => f.blob).length} pictures kept; ${parts.map((p) => `${p.name}: ${p.f.length}`).join(", ")}`); // (a look that finds nothing to look at must say so)
     const judged = parts.filter((p) => p.up && p.f.length > 8); if (judged[0]) judged.push({ ...judged[0], name: `a planted shadow, ${judged[0].name}`, plant: true });
     for (const p of judged) {
       const F = p.f, Y = Math.floor(F[0].h / C), sums = []; small.height = Y; for (const f of F) { const b = await createImageBitmap(f.blob); g.imageSmoothingQuality = "high"; g.drawImage(b, 0, 0, W, Y * C, 0, 0, X, Y); b.close(); f.low = g.getImageData(0, 0, X, Y).data; }
