@@ -13,7 +13,7 @@ import { append, cumulativeOf, pointAt, tailOf } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
 import { REGIONS, regionOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
-import { FINE, Styler } from "../concept/stage/looks";
+import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
 import { type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
@@ -2191,6 +2191,8 @@ async function test() {
         // (only their drawing: were the sun told to throw none, every program would be another, and made anew in the middle of it: that read 42 ms where the whole took 13)
         ["nearShadows", () => void (renderer.shadowMap.render = () => {}), () => void (renderer.shadowMap.render = sharp1)],
         ["brushes", () => void (st.draw = () => ""), () => void (st.draw = brushes)],
+        // (a small picture's first patches by 49 looks, as they were till 2026-12-24, and not by 25: a phone took 12 and 23 ms for that step alone. The shader is made before it is timed)
+        ["brushOf49", () => { BRUSH.rings = 3; draw(1 / 30); done(); }, () => void (BRUSH.rings = 0)],
         ["storm", () => void (light.storm = undefined), () => void (light.storm = storm)],
         // (the same with twice the points, and with half: is it the points of the picture, or what stands in it?)
         ["twiceThePoints", () => sized(1.414), () => sized(1)],
@@ -2275,7 +2277,8 @@ let testedAt = -1e9;
 press("test", () => void test().catch(fail));
 
 /** For a check of whether a cheaper way draws the same: each can be put back to how it was. */
-function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number }) {
+function tune(o: { over?: number; samples?: number; laid?: number; clear?: number; flat?: number; finer?: number; harder?: number; px?: number; rings?: number }) {
+  if (o.rings !== undefined) BRUSH.rings = o.rings;
   if (o.flat !== undefined) wood.flatly(!!o.flat), low.flatly(!!o.flat);
   land.tell.px = o.px ?? land.tell.px;
   CRISP.value.set(o.finer ?? CRISP.value.x, o.harder ?? CRISP.value.y);
