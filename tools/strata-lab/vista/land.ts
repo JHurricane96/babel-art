@@ -202,6 +202,10 @@ export interface Shaper {
   glass: boolean;
   /** Too near lava to go. */
   hot: boolean;
+  /** Whether a place lies so deep in a country that all of its shape is that country's. */
+  whole(x: number, z: number): boolean;
+  /** The biome of a place so far from any border that none can wander there; -1: it has to be looked for. */
+  sure(x: number, z: number): number;
   /** Which biome it is there, where two countries grow into one another; -1: as the map has it. `cell`: how far apart the points are that ask (m): nothing smaller is told. Asked with WANDER set for the point. */
   pick(x: number, z: number, cell: number): number;
   /** What kind of ground it is there (KIND), or -1: as everywhere. */
@@ -416,7 +420,9 @@ export function ground(x: number, z: number) {
   const fp = rw * 3 + 45,
         // (Quiet by how much the wet corners weigh: by how many there were, it stepped at cells' edges.)
     quiet = (dr < fp ? smooth(rw, fp, dr) : 1) * (1 - 0.88 * wet),
-    detail =
+    // (deep in a country the land is all its own shape, and nothing would be left of this)
+    whole = !!shaper && quiet === 1 && shaper.whole(x, z),
+    detail = whole ? 0 :
       (14 + 150 * rough) * (fbm(x / 1100, z / 1100, 61, 3) - 0.5) +
       (3 + 42 * rough) * (Math.abs(fbm(x / 260, z / 260, 63, 3) - 0.5) * -2 + 0.5) +
       (0.8 + 8 * rough) * (fbm(x / 60, z / 60, 65, 3) - 0.5) +
@@ -503,6 +509,8 @@ export function wander(x: number, z: number) {
 }
 /** The biome at a point (its borders wander a little), never water. */
 export function biomeAt(x: number, z: number, cell = 2) {
+  const sure = shaper ? shaper.sure(x, z) : -1;
+  if (sure >= 0) return sure;
   wander(x, z);
   const own = shaper ? shaper.pick(x, z, cell) : -1;
   if (own >= 0) return own;

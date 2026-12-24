@@ -5,7 +5,7 @@
 // likewise, and levels or raises what lies under them. `shapeOf` then gives the land its shape at a point; vista/land.ts asks it (its `SHAPER`), so that everything stands on it: the grids, the way, the herds.
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
-import { KIND, fbm, hash2, smooth, vnoise } from "../vista/common";
+import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { type LandData, type Shaper, WANDER, baseAt, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
@@ -331,15 +331,33 @@ let within: (x: number, z: number, cells: number) => boolean = () => true;
 function round(x: number, z: number, C: number, salt: number, chance: number, inside: number, f: (dx: number, dz: number, d: number, dice: (k: number) => number) => void) {
   const c0 = Math.floor(x / C),
     r0 = Math.floor(z / C);
-  for (let r = r0 - 1; r <= r0 + 1; r++)
-    for (let c = c0 - 1; c <= c0 + 1; c++) {
-      if (hash2(c, r, salt) >= chance) continue;
-      const dx = x - (c + 0.2 + 0.6 * hash2(c, r, salt + 1)) * C,
-        dz = z - (r + 0.2 + 0.6 * hash2(c, r, salt + 2)) * C;
-      if (!within(x - dx, z - dz, inside)) continue;
-      f(dx, dz, Math.hypot(dx, dz), (k) => hash2(c, r, salt + 3 + k));
-    }
+  let m = MIDDLES.get(salt);
+  // (the next point mostly has the same nine cells round it: who stands in them, and their dice, are kept)
+  if (!m || m.c0 !== c0 || m.r0 !== r0 || m.of !== mine || m.lay !== lay) {
+    MIDDLES.set(salt, (m = { c0, r0, of: mine, lay, all: [] }));
+    for (let r = r0 - 1; r <= r0 + 1; r++)
+      for (let c = c0 - 1; c <= c0 + 1; c++) {
+        if (hash2(c, r, salt) >= chance) continue;
+        const px = (c + 0.2 + 0.6 * hash2(c, r, salt + 1)) * C,
+          pz = (r + 0.2 + 0.6 * hash2(c, r, salt + 2)) * C;
+        if (!within(px, pz, inside)) continue;
+        const thrown: number[] = [];
+        m.all.push({ x: px, z: pz, dice: (k) => (thrown[k] ??= hash2(c, r, salt + 3 + k)) });
+      }
+  }
+  const all = m.all;
+  for (let i = 0; i < all.length; i++) {
+    const o = all[i],
+      dx = x - o.x,
+      dz = z - o.z;
+    f(dx, dz, hypot2(dx, dz), o.dice);
+  }
 }
+/** By salt: whose middles stand round the cell last asked about. `lay`: of which land. */
+const MIDDLES = new Map<number, { c0: number; r0: number; of: number; lay: number; all: { x: number; z: number; dice: (k: number) => number }[] }>();
+let lay = 0,
+  /** The country whose shape is asked for. */
+  mine = 0;
 /** A peak with ridges running down from it: `arms` of them, that bend as they go out; `steep` their sides'. */
 function horn(dx: number, dz: number, d: number, H: number, R: number, arms: number, turn: number, steep: number, bend: number) {
   if (d > R) return 0;
@@ -621,6 +639,7 @@ for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towe
 /** The land's shape for vista/land.ts. `region`: as `settle` gave it. */
 export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   alongside = true;
+  lay++;
   springs = [];
   icyWay = [];
   fromWay.clear();
@@ -667,7 +686,16 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       depth[y * n + x] = Math.max(0, k - 1);
     }
   const cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / L.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / L.cell)));
-  let mine = 0;
+  /** The biome (and 1) of a cell all round which, as far as a border may wander, it is the same, well inside one country. */
+  const calm = new Uint8Array(n * n);
+  for (let y = 4; y < n - 4; y++)
+    for (let x = 4; x < n - 4; x++) {
+      const c = y * n + x,
+        b = L.biome[c];
+      let same = b < 255;
+      for (let v = -3; v <= 3 && same; v++) for (let u = -3; u <= 3 && same; u++) same = L.biome[c + v * n + u] === b && region[c + v * n + u] === region[c] && depth[c + v * n + u] >= 4;
+      if (same) calm[c] = b + 1;
+    }
   // (asked for the same few middles again and again: remembered. The border wanders, so it is looked for where the biomes look for it)
   const known = new Map<number, number>();
   within = (x, z, cells) => {
@@ -699,7 +727,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         const y = SHAPES[mine - 1](x, z, base);
         if (still >= 0.98) (out.level = S.level), (out.lava = S.lava), (out.glass = S.glass);
         out.hot = S.hot;
-        return h + (y - h) * still;
+        return still === 1 ? y : h + (y - h) * still;
       }
       // (its border wanders as the biomes' do, and with them: a mountain had the colours of the fields beside it)
       wander(x, z);
@@ -739,6 +767,17 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       // (and none where a river or a lake has its own)
       if (still < 0.98) out.level = -1e9;
       return y;
+    },
+    whole: (x, z) => depth[cell(x, z)] >= 5,
+    sure(x, z) {
+      const c = cell(x, z),
+        b = calm[c] - 1;
+      if (b >= 0 && region[c] - 1 === AT["Sand dunes"]) {
+        mine = region[c];
+        oasis(x, z);
+        if (OASIS.d < 1.9 + 0.5 * (vnoise(x / 11, z / 11, 216) - 0.5)) return IDS[AT["Sand dunes"]][1];
+      }
+      return b;
     },
     pick(x, z, coarse) {
       // Well inside a country there is nothing to choose. Nearer its border the next one comes in: single patches of it, then more, then islands of the first in it.
