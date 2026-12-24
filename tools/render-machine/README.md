@@ -7,9 +7,12 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | --- | --- |
 | `setup.sh` | makes the machine, its storage and the key; run once, in Google Cloud Shell |
 | `remove.sh` | deletes all of that again |
+| `survey.sh` | for a day, asks Google hourly for each kind of card in several zones, to see which are really free (below) |
 | `machine/` | what runs on the machine: `startup.sh` at every start, `runner.mjs` for the work, `probe.mjs` to try the graphics card |
 | `jobs/` | the work it is asked to do; only on the branches it watches |
 | `branches.txt` | the branches it watches besides its own |
+| `warm.mjs` | without any machine: a browser in the session's own container that stays open and draws with Mesa, for stills (below) |
+| `github/film.sh` | **a film,** shared out over 20 of GitHub's own machines, free, without a card (below) |
 | `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
 
 ## Setting it up
@@ -48,6 +51,63 @@ where it finds one. The key, the storage and what is in it stay; the machine's o
 ```sh
 gcloud compute instances delete strata-render --zone=THE-ZONE --quiet
 ```
+
+## Without a card: a browser that stays open
+
+Most of the wait for a still is making the shaders ready, not drawing. `warm.mjs` keeps one browser open between runs and draws
+with Mesa's software renderer, which keeps them; SwiftShader does not. One moment of a painted stage scene at 960x540 with
+`at.mjs`, start to finish (4 processors, 2026-12-23, one run each):
+
+| | today | `warm()`, the first time | after that |
+| --- | --- | --- | --- |
+| coast | 33 s | 20 s (after another scene) | 15 s |
+| brook | 47 s | 46 s | 28 s |
+| mist | 28 s | 30 s | 15 s (with its `offPath` made quicker; making the scene takes 4 s instead of 10) |
+
+- The time follows the points drawn, hardly the picture's size: mist takes 2.9 s a frame at 320x180, 4.4 at 1920x1080, 6.1 at that
+  size drawn at twice it. One picture gains little from more than two to four processors.
+- Films split over browsers instead: 4 browsers with a processor each (`LP_NUM_THREADS=1`) give a frame every 4.4 s, one with all four every 6.1 s.
+- What GLSL leaves undefined comes out otherwise here than on a card: a division by zero loses the whole point (the gannets of
+  coast were gone). Look at a new scene once with SwiftShader too, or on a card.
+
+## Films on GitHub's machines
+
+**The way films are made, for now (the owner, 2026-12-24).** The repository is public, so GitHub lends it up to 20 machines at once, each with 4 processors, for
+nothing. From any session whose branch begins with `claude/` and has `.github/workflows/film.yml` and `tools/render-machine/github/`:
+
+```sh
+tools/render-machine/github/film.sh OUT.mp4 --secs=20 mist                    # a scene of the concept stage; SCENE:VIEW too, then film.mjs's options
+tools/render-machine/github/film.sh OUT.mp4 --secs=8 -- SCRIPT ARGS --from={from} --secs={secs} {out}      # anything that can film a stretch
+```
+
+Run it in the background: it commits and pushes `github/job.json`, waits, fetches the stretches, makes one video of them and leaves OUT.mp4 here, ready to be looked at or
+kept in the store as before. What is filmed is the branch as committed (or `--commit=SHA`).
+
+- **The way:** `film.yml` makes a draft release, `part.sh` on each machine films its stretch in software with Mesa, nearly without loss, and puts it there; `film.sh` fetches them
+  and cancels the run, whose last step then deletes the draft (without that, after ten minutes). So **"cancelled" is how a good run ends.** Only who may write to the repository can
+  see drafts, says GitHub; the logs are open to anyone.
+- **A session may not make releases itself.** The owner allowed GitHub's machines to (2026-12-24), for this alone.
+- **Two at once** share the 20 machines: the second waits for some to be free.
+- **What to expect (mist, 600 frames at 1920x1080 drawn twice as large):** the machines are not alike; the first is done after 3 min 30, the last after some 6. The L4 took 1 minute, when there was one.
+  A clip of 2 s of night-lake:fireflies on all 20: 2 min 46 in all, of which the drawing is the small part. The concept session's seven films, 140 stretches in one run: 50 minutes.
+- **One that fails** is tried once more. One machine in twenty once stood still while it installed, for ten minutes: every step of that has a time limit now, and three tries.
+- **The joins** cannot be told from other frames (the first eight stretches of mist, by `jumps.py`) because the video is made once, at the end. Joined from finished videos, each showed a little.
+- **Not for** timing (`walk.mjs time`, `passes`) nor for a look on a real driver: that needs a card.
+- GitHub lends the machines for building and testing the project, so film what is needed and no more.
+
+## Which cards are really free
+
+A machine's disk stays in its zone, so a kind of card that is always free in one zone would save moving it. `survey.sh`, run
+in Cloud Shell, finds out: a small helper without a card asks once an hour for a day, in up to four American zones for
+each kind, and gives back at once what it gets. It asks nothing while the drawing machine is on. Then it deletes itself; `survey.sh stop`
+ends it early. At most about $5. Its answers are in the bucket under `survey/`. Two rounds, 2026-12-23 20:15 and 21:15 UTC: 19 of 24
+tries found nothing free, of any kind, in any zone; the other 5 could not be tried (the project's one card counted as in use). The owner then gave up on Google for this.
+
+| | an hour | |
+| --- | --- | --- |
+| L4 (`g2-standard-4`) | $0.71 | what we have |
+| an eighth of an RTX PRO 6000 (`g4-standard-6`) | $0.65 | newer; whether our pages draw on it is not known. Its disk is of another kind (Hyperdisk) |
+| T4 (`n1-standard-4`) | about $0.54 | Google ends it on 2027-08-01 |
 
 ## What limits it
 

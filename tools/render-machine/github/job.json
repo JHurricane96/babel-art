@@ -1,0 +1,23 @@
+{
+ "at": "2026-12-24 01:23:05",
+ "parts": 20,
+ "frames": 60,
+ "fps": 30,
+ "limit": 600,
+ "commit": "20247a16ed30362fabed43d1ff2602b9bc1a7c5f",
+ "run": [
+  "tools/strata-lab/concept/stage/film.mjs",
+  "tools/strata-lab/concept/stage/scenes/night-lake.ts",
+  "{out}",
+  "--look=paint",
+  "--w=1920",
+  "--h=1080",
+  "--fps=30",
+  "--from={from}",
+  "--secs={secs}",
+  "--jobs=1",
+  "--lead=0.4",
+  "--crf=6",
+  "--view=fireflies"
+ ]
+}
