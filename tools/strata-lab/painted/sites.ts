@@ -573,6 +573,26 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       if (cattle && kind === "hamlet") beast(cattle, 0.7, 1760, 7, 24, 14);
       if (style !== "hide") beast([[R(1830) < 0.5 ? "donkey" : "donkey-pack", 1, 1]], 0.4, 1840, 2, 5, 3);
     }
+    // a well, and somebody who draws water: in dry country with a long weighted pole, else with a rope under a small roof
+    if (kind === "hamlet" && style !== "hide") {
+      const pole = style === "mud" || style === "ger",
+        r = pole ? 3.6 : 1.7;
+      for (let q = 0; q < 50; q++) {
+        const [hx, hz, hr] = houses[Math.floor(R(2000 + q) * houses.length * 0.999)],
+          a = 6.283 * R(2060 + q),
+          l = hr + r + 1 + 6 * R(2120 + q),
+          x = hx + Math.cos(a) * l,
+          z = hz + Math.sin(a) * l,
+          g = under(x, z, r),
+          // (seen from the side)
+          b = Math.atan2(mz - z, mx - x) + (R(2180 + q) < 0.5 ? 1.57 : -1.57) + 0.5 * (R(2240 + q) - 0.5);
+        if (!g.dry || g.hi - g.lo > (pole ? 0.3 : 0.22) || !free(x, z, r) || !clearOfWay(way, x, z, r + 1.8)) continue;
+        folk.push({ kind: pole ? "folk-sweep" : "folk-well", x, z, fx: Math.cos(b), fz: Math.sin(b) });
+        taken.push([x, z, r + 0.6]);
+        mown.push([x, z, r + 1.6, 0.8]);
+        break;
+      }
+    }
     for (const [kind2, chance, n] of [["folk-pails", 0.5, 1], ["folk-child", 0.6, 2]] as [string, number, number][]) {
       if (kind === "lone" || R(1620 + n) > chance) continue;
       for (let k = 0; k < 14; k++) {
