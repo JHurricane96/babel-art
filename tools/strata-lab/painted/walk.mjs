@@ -711,21 +711,22 @@ try {
         const now = above(), url = show && c.toDataURL();
         L.noWood = true; L.sun.castShadow = false; const none = above(); L.noWood = false; L.sun.castShadow = true;
         P.sharp(300); above(); const all = above(), url2 = show && c.toDataURL(); P.sharp(); above();
-        const tan = Math.tan((P.parts.cam.fov * Math.PI) / 360), w = c.width, h = c.height, a = RING.map(() => [0, 0, 0, 0, 0]), l = (d, k) => 0.3 * d[k] + 0.6 * d[k + 1] + 0.1 * d[k + 2];
+        const tan = Math.tan((P.parts.cam.fov * Math.PI) / 360), w = c.width, h = c.height, a = RING.map(() => [0, 0, 0, 0]), l = (d, k) => 0.3 * d[k] + 0.6 * d[k + 1] + 0.1 * d[k + 2];
         for (let y = 0; y < h; y++) {
           const down = 0.42 - Math.atan((1 - (2 * (y + 0.5)) / h) * tan), d = down > 0.05 ? 62 / Math.tan(down) : 1e9, i = RING.findLastIndex((v) => v <= d);
           if (i < 0 || d > 700) continue;
-          for (let x = 0; x < w; x++) { const k = (y * w + x) * 4, n = l(none, k), u = l(now, k), v = l(all, k), q = a[i]; q[0]++; if (u < n * 0.9) q[1]++, (q[3] += u / n); if (v < n * 0.9) q[2]++, (q[4] += v / n); }
+          // (of what lies in shadow with sharp ones everywhere: how much light is left there, as drawn and as it should be)
+          for (let x = 0; x < w; x++) { const k = (y * w + x) * 4, n = l(none, k), v = l(all, k), q = a[i]; q[0]++; if (v < n * 0.85) q[1]++, (q[2] += l(now, k) / n), (q[3] += v / n); }
         }
-        out.push({ km, name: document.getElementById("place").textContent, url, url2, a: a.map((q, i) => ({ from: RING[i], n: q[0], share: q[1] / q[0], whole: q[2] / q[0], dark: q[3] / q[1], deep: q[4] / q[2] })).filter((q) => q.n > w * 6) });
+        out.push({ km, name: document.getElementById("place").textContent, url, url2, a: a.map((q, i) => ({ from: RING[i], n: q[0], share: q[1] / q[0], now: q[2] / q[1], whole: q[3] / q[1] })).filter((q) => q.n > w * 6 && q.share > 0.004) });
         P.eye.up = 1.7; P.wood().leaves.mesh.visible = true; P.herds.on = true;
       }
       return out;
     }, [opt("at", "31.8,15.4,21").split(",").map(Number), !!opt("out", ""), Number(opt("turn", 0))]);
     for (const [i, o] of r.entries()) {
       if (o.url) for (const [k, u] of [["drawn", o.url], ["sharp", o.url2]]) writeFileSync(`${opt("out")}-${i}-${k}.png`, Buffer.from(u.split(",")[1], "base64"));
-      const p = (v) => (v ? `${(100 * v).toFixed(0)}%` : "-"), bad = o.a.filter((q) => q.whole > 0.02 && (q.share < q.whole * 0.7 || (!args.includes("--lite") && q.share > q.whole * 1.4))); // (on a small screen low things throw sharp ones for 90 m only, however wide the square)
-      tell(!bad.length, `${o.name}: in shadow from 60 m up, as drawn and with sharp ones everywhere: ${o.a.map((q) => `from ${q.from} m ${p(q.share)} of ${p(q.whole)} (light left ${p(q.dark)}, ${p(q.deep)})`).join("; ")}`);
+      const p = (v) => `${(100 * v).toFixed(0)}%`, bad = o.a.filter((q) => q.now > q.whole + 0.05);
+      tell(!bad.length, `${o.name}: from 60 m up, light left where there is shadow with sharp ones everywhere: ${o.a.map((q) => `from ${q.from} m ${p(q.now)}, should be ${p(q.whole)} (${(100 * q.share).toFixed(1)}% of the ground there)`).join("; ")}`);
     }
     console.log(since());
   }

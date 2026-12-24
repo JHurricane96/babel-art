@@ -19,7 +19,7 @@ const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; unif
   STILL = { spinAt: { value: new THREE.Vector4(0, 0, 0, 0) }, spinAxis: { value: new THREE.Vector3(1, 0, 0) } };
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
-  lit(m, 5);
+  lit(m, [0.9, 2]);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
