@@ -405,8 +405,8 @@ const spec = (gi: number, x: number, z: number): GridSpec => {
     return gi === 2 ? { x0: 0, z0: 0, cell: S / g.n, n: g.n } : { x0: at(x), z0: at(z), cell: g.cell, n: g.n };
   },
   /** A grid in bands, each a worker's job. `way`: where the walk will pass (no trees on it). */
-  bands = (gi: number, s: GridSpec, way: [number, number][], got: (b: any, r0: number, r1: number) => unknown, sketch?: (r0: number) => Uint8Array) =>
-    Promise.all(Array.from({ length: Math.ceil(s.n / 128) }, (_, k) => ask({ type: "band", gi, r0: k * 128, r1: Math.min(s.n, k * 128 + 128), spec: s, way, across: lite, sketch: sketch?.(k * 128) }, stale()).then((d) => got(d.band, k * 128, Math.min(s.n, k * 128 + 128))))),
+  bands = (gi: number, s: GridSpec, way: [number, number][], got: (b: any, r0: number, r1: number) => unknown, sketch?: (r0: number) => Uint8Array, over = stale()) =>
+    Promise.all(Array.from({ length: Math.ceil(s.n / 128) }, (_, k) => ask({ type: "band", gi, r0: k * 128, r1: Math.min(s.n, k * 128 + 128), spec: s, way, across: lite, sketch: sketch?.(k * 128) }, over).then((d) => got(d.band, k * 128, Math.min(s.n, k * 128 + 128))))),
   joined = (a: Float32Array[]) => {
     const T = new Float32Array(a.reduce((n, t) => n + t.length, 0));
     a.reduce((o, t) => (T.set(t, o), o + t.length), 0);
@@ -427,7 +427,7 @@ const shapes = new Map<Wood, Map<number, Promise<unknown>>>();
 /** Shapes that have come and are not on the card yet: they go there one a frame, or all at once while there is no picture to hold up. */
 let arrived: (() => void)[] = [];
 /** Have shapes made, the most urgent first, those that are not. Kept waiting till all of these are on the card. */
-function shape(w: Wood, want: Map<number, number>, most = Infinity) {
+function shape(w: Wood, want: Map<number, number>, most = Infinity, over = stale()) {
   const have = shapes.get(w) ?? shapes.set(w, new Map()).get(w)!;
   return Promise.all(
     [...want]
@@ -440,7 +440,7 @@ function shape(w: Wood, want: Map<number, number>, most = Infinity) {
             id = (key - lod) / 3,
             seed = id % w.seeds,
             kind = (id - seed) / w.seeds;
-          p = ask({ type: "tree", kind, seed, lod }, stale(), () => have.delete(key)).then((d) => new Promise<void>((ok) => {
+          p = ask({ type: "tree", kind, seed, lod }, over, () => have.delete(key)).then((d) => new Promise<void>((ok) => {
             const put = () => (ready(w.add(kind, seed, lod, d.tree)), (w.again = true), ok());
             if (leaving) put();
             else arrived.push(put);
@@ -450,6 +450,10 @@ function shape(w: Wood, want: Map<number, number>, most = Infinity) {
         return p;
       }),
   );
+}
+/** Let go of what nobody waits for any more. */
+function purge() {
+  for (const j of queue.splice(0)) j.stale?.() ? j.drop?.() : queue.push(j);
 }
 /** Before the first picture of a place the land need only be sketched (../vista/grids.ts, `buildBand`) where we do not look, and are not near: it is laid in full behind the picture
  * (`complete`). Which parts of a band those are. (Hills out of sight throw shadows into it: a sketch of them will do, with the lowest sun, too.) */
@@ -594,6 +598,8 @@ async function lay(gi: 0 | 1, x: number, z: number) {
     trees: Float32Array[] = [],
     lows: Float32Array[] = [];
   laying[gi] = true;
+  // (it takes the spare grid, where the next place may lie)
+  if (fore) (fore = undefined), purge();
   await bands(gi, s, gi ? [] : way.slice(Math.max(0, inside.indexOf(true) - 1), inside.lastIndexOf(true) + 2), (b, r0, r1) => {
     if (my !== trip) return;
     if (b.trees) trees.push(b.trees), lows.push(b.low);
@@ -641,6 +647,38 @@ async function complete(p: Spot, farToo: boolean) {
   if (my !== trip) return;
   completing = false;
   mark("complete");
+}
+/** The place one most likely goes to next, laid beforehand in the two spare grids while we stand and look and nothing else is to be done: then going there is but to change over to it. */
+interface Fore {
+  p: Spot;
+  half: number;
+  specs: [GridSpec, GridSpec];
+  trees: Float32Array[];
+  lows: Float32Array[];
+  road: { way: [number, number][]; wayAt: number[]; knots: [number, number][]; cursor: number };
+  /** All of it is there, and the shapes for its first picture are on the card. */
+  whole: boolean;
+}
+let fore: Fore | undefined,
+  /** How long there has been nothing to do (s). */
+  idle1 = 0;
+async function prepare(p: Spot) {
+  const f: Fore = { p, half: half(), specs: [spec(0, p.x, p.z), spec(1, p.x, p.z)], trees: [], lows: [], road: await trace(p, 5000), whole: false },
+    my = trip,
+    over = () => my !== trip || fore !== f,
+    view = { x: p.x, z: p.z, yaw: p.az },
+    firsts: Promise<unknown>[] = [];
+  if (my !== trip || laying[0] || laying[1]) return;
+  fore = f;
+  const lay1 = (gi: 0 | 1) =>
+    bands(gi, f.specs[gi], gi ? [] : f.road.way, (b, r0, r1) => {
+      if (over()) return;
+      if (b.trees) f.trees.push(b.trees), f.lows.push(b.low), firsts.push(shape(wood, wood.wanted(b.trees, view, f.half, 0), 0, over), shape(low, low.wanted(b.low, view, f.half, 0), 0, over));
+      return Promise.all([0, 1, 2].map((k) => chore(() => !over() && grids.fill(gi, r0, r1, b, k))));
+    }, unseen(gi, f.specs[gi], p), over);
+  await Promise.all([lay1(1), lay1(0)]);
+  await Promise.all(firsts);
+  if (!over()) f.whole = true;
 }
 /** See that there is land ahead: a grid is laid anew as soon as the best place for its middle, some way ahead, has moved on from
  * where that is. The fine one then always reaches past the furthest trees. */
@@ -691,6 +729,25 @@ const wayEnd = () => wayAt[wayAt.length - 1],
       [a0, d0] = knots[i - 1] ?? knots[0];
     return d0 + (d1 - d0) * (a1 > a0 ? Math.min(1, Math.max(0, (along - a0) / (a1 - a0))) : 0);
   };
+/** The way on from a place, in full detail, for so many metres (as `find` finds it). */
+async function trace(p: Spot, to: number): Promise<Fore["road"]> {
+  let way: [number, number][] = [[p.x, p.z]],
+    wayAt = [0],
+    cursor = p.at;
+  const knots: [number, number][] = [[0, p.at]];
+  while (wayAt[wayAt.length - 1] < to && cursor < dayEnd() - 1) {
+    const [x, z] = way[way.length - 1],
+      until = Math.min(dayEnd(), cursor + 2500),
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
+    cursor = until;
+    if (!d.way || d.way.length < 2) continue;
+    if (way.length < 2) way = d.way;
+    else append(way, d.way);
+    wayAt = cumulativeOf(way);
+    knots.push([wayAt[wayAt.length - 1], cursor]);
+  }
+  return { way, wayAt, knots, cursor };
+}
 /** Find the way on, until it reaches `to` metres. */
 async function find(to: number) {
   const my = trip;
@@ -822,8 +879,12 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   bound = { p, sun, weather };
   completing = false;
   if (!dev) resize();
+  // (it may lie there already)
+  const ready1 = fore?.whole && fore.p === p && !farToo && Math.abs(fore.half - half()) < 0.02 ? fore : undefined;
+  fore = undefined;
+  idle1 = 0;
   // (what the last place was still waiting for is let go)
-  for (const j of queue.splice(0)) j.stale?.() ? j.drop?.() : queue.push(j);
+  purge();
   for (const f of arrived.splice(0)) f();
   const began = performance.now(),
     trek: Record<string, number> = { place: i, card: 0 },
@@ -843,9 +904,15 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   cursor = p.at;
   label(p.biome, p.at);
   say("Building the land…");
-  const rest = farToo ? [build(2, []), build(1, [])] : [build(1, [])];
-  await find(5000);
-  await Promise.all([...rest, my === trip && build(0, way)]);
+  if (ready1) {
+    ({ way, wayAt, knots, cursor } = ready1.road);
+    trees.push(...ready1.trees), lows.push(...ready1.lows);
+    for (const gi of [1, 0] as const) grids.swap(gi, ready1.specs[gi]), (lies[gi] = "sketched");
+  } else {
+    const rest = farToo ? [build(2, []), build(1, [])] : [build(1, [])];
+    await find(5000);
+    await Promise.all([...rest, my === trip && build(0, way)]);
+  }
   if (my !== trip) return false;
   mark("land");
   stage("land");
@@ -1082,6 +1149,9 @@ function advance(dt: number) {
     if (sweeping >= 0 || !c) sweep();
   }
   if (way.length > 1 && !finding && wayEnd() - along < 6000 && cursor < dayEnd() - 1) void find(along + 9000).catch(fail);
+  // (nothing to do for a second, and we stand and look: the next place, then)
+  idle1 = quick && patient && !walkOn && !leaving && !completing && !fore && !laying[0] && !laying[1] && !finding && !queue.length && !busy.size && !chores.length && !arrived.length ? idle1 + dt : 0;
+  if (idle1 > 1 && places.length > 1) (idle1 = 0), void prepare(places[(here + 1) % places.length]).catch(fail);
   // (shapes for what we come near to, well before we do)
   if (ticks % 20 === 7 && quick && !leaving) {
     const at = { x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw };
@@ -1726,6 +1796,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   completing: () => completing,
   lies: () => lies.join(", "),
   here: () => here,
+  /** Whether the next place lies there already. */
+  fore: () => !!fore?.whole,
   waits: () => ({ queue: queue.length, busy: busy.size, chores: chores.length, arrived: arrived.length, striping, sweeping, laying: [...laying] }),
   goings: () => goings,
   busy: () => laying[0] || laying[1] || finding || chores.length > 0,
