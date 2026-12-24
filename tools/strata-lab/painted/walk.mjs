@@ -807,6 +807,29 @@ try {
     if (r.png && opt("out", "")) writeFileSync(opt("out"), Buffer.from(r.png, "base64"));
     console.log(since());
   }
+  if (what.includes("plots")) {
+    // a village clears its plots just as new land has come in (forced, for it is a matter of some tenths of a second): does every tree drawn go on standing where one of its kind grows, and do the plots stay clear?
+    // The wood's lists were told to the card again by the numbers of the old trees, looked up among the new: 490 of 3820 stood in the wrong place until all was chosen anew (2026-12-24)
+    await page.evaluate(HELP);
+    for (const r of await page.evaluate(async (at) => {
+      const P = painted, out = []; await P.stand(at * 1000); P.quiet(true); for (let k = 0; k < 4; k++) P.step(1 / 30), P.draw(1 / 30);
+      for (const [name, W] of [["trees", P.wood()], ["low things", P.low()]]) {
+        const key = (x, z, id) => `${Math.round(x * 4)},${Math.round(z * 4)},${id}`, n = W.T.length / 6, T = new Float32Array(W.T.length), w = P.walker(), near = [];
+        const strays = () => { const s = new Set(); for (let i = 0; i < n; i++) s.add(key(W.T[i * 6], W.T[i * 6 + 2], W.told[i * 9 + 8])); let bad = 0, all = 0; for (const [id, k] of W.kinds) for (const z of k.meshes) for (const m of z ? [z, z.cast] : []) if (m?.list.length && m.mesh.visible) { const a = m.g.getAttribute("stand").array; for (let o = 0; o < m.list.length; o++) { all++; const x = a[o * 4] + W.ox, y = W.oz - a[o * 4 + 2]; if (![0, -0.25, 0.25].some((d) => [0, -0.25, 0.25].some((e) => s.has(key(x + d, y + e, id))))) bad++; } } return [bad, all]; };
+        const on = (c) => { let k = 0; for (const l of W.tiles.values()) for (const q of l) if (Math.abs(W.T[q * 6] - c[0]) < c[2] && Math.abs(W.T[q * 6 + 2] - c[1]) < c[2] && W.told[q * 9 + 3] < 1) k++; return k; };
+        // (the same trees in another order, as another laying of the land may bring them; one plot is cleared while that is made ready, and one when it has just been planted)
+        for (let i = 0; i < n; i++) T.set(W.T.subarray((n - 1 - i) * 6, (n - i) * 6), i * 6);
+        const so = W.sorted(T), first = strays();
+        for (let i = 0; i < n; i++) { const d = Math.hypot(T[i * 6] - w.x, T[i * 6 + 2] - w.z); if (d < 200) near.push([d, T[i * 6], T[i * 6 + 2]]); }
+        near.sort((a, b) => a[0] - b[0]); const A = [near[2][1], near[2][2], 9], B = [near[12][1], near[12][2], 9];
+        W.clearing([A], false); W.plant(so); const back = on(A); W.clearing([B], true); const then = strays();
+        out.push([first[0] + then[0] + back === 0, `${name}, ${at} km: ${then[0]} of ${then[1]} stand where none of their kind grows (${first[0]} before), ${back} on a plot that was clear`]);
+        for (let k = 0; k < 300 && (W.again || W.job); k++) P.step(1 / 30), P.draw(1 / 30);
+      }
+      return out;
+    }, Number(opt("at", 10.76)))) tell(...r);
+    console.log(since());
+  }
   if (what.includes("onward")) {
     // does anything come, go or change its shape at once (the owner, 2026-12-24: "We cannot tolerate any of this popping as this is supposed to be art, it needs to be seamless")? We go straight on,
     // and look all the while from where we began: nothing moves in that picture, so whatever changes in it from one frame to the next is a seam. The wind, the clouds and the beasts stand still
