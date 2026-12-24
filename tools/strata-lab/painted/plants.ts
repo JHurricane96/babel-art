@@ -807,9 +807,9 @@ const RINGS: Ring[] = [
   { near: 70, to: 235, size: 24, per: 160, blades: 6, seg: 2, wide: 1.2, tall: 0.66 },
 ];
 /** How dark a blade is at its foot and how light at its tip, of the colour of its ground, close by and far off: so chosen that a meadow is as light as its ground alone would be; less so where it stands
- * thin, and its feet would be seen (`walk.mjs grass` says how far off that is). From the one to the other it goes slowly, over many times its distance: it did between 34 and 8 m, and that was seen as
- * shading that "grows in detail in a dome around where I'm standing" (the owner, 2026-12-24). And how much a blade's lean turns it to or from the sun; from where to where it goes over (m). */
-export const BLADE = { value: new THREE.Vector4(0.42, 0.78, 1.25, 1.12) },
+ * thin, and its feet would be seen (`walk.mjs grass` says how far off that is). The difference is small: it was twice as large (0.42 and
+ * 1.25 close by), and as it all came between 34 and 8 m, that was seen as shading that "grows in detail in a dome around where I'm standing" (the owner, 2026-12-24). And how much a blade's lean turns it to or from the sun; from where to where it goes over (m). */
+export const BLADE = { value: new THREE.Vector4(0.6, 0.78, 1.18, 1.12) },
   LEAN = { value: new THREE.Vector4(0.25, 8, 34, 0) };
 const COLS = 512, // (texels to a row of the tufts' picture)
   /** A tile's tufts in so many shares, by how far off they are gone: the far tiles ask for the last shares only. */
