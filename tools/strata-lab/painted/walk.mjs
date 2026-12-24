@@ -388,7 +388,7 @@ try {
     for (const weather of opt("weather", "storm,fair").split(",")) {
       const r = await page.evaluate(async ([weather, n]) => {
         const P = painted, { land, grass, sky } = P.parts, c = document.getElementById("view"), t = document.createElement("canvas"), B = 12;
-        for (const o of [land.mesh, land.water, grass.group, P.wood().group, P.low().group, ...P.life.meshes]) o.visible = false;
+        for (const o of [land.mesh, land.water, grass.group, P.wood().group, P.low().group, ...(P.life.meshes ?? P.life.flocks.map((f) => f.mesh))]) o.visible = false;
         P.parts.cam.rotation.x = 0;
         P.set({ weather, time: 40 });
         t.width = Math.round(c.width / 2); t.height = Math.round(c.height / 2);
@@ -421,7 +421,7 @@ try {
         const P = painted, W = of === "low" ? P.low() : P.wood(), O = of === "low" ? P.wood() : P.low(), { land, grass, cam } = P.parts, c = document.getElementById("view"), t = document.createElement("canvas"), out = [];
         t.width = c.width; t.height = c.height;
         const g = t.getContext("2d", { willReadFrequently: true }), had = [W.T, W.tiles, W.told, cam.fov, W.fine, W.further];
-        for (const o of [land.mesh, land.water, grass.group, O.group, ...P.life.meshes]) o.visible = false;
+        for (const o of [land.mesh, land.water, grass.group, O.group, ...(P.life.meshes ?? P.life.flocks.map((f) => f.mesh))]) o.visible = false;
         if (!own) (cam.fov = (2 * Math.atan(((t.height / 1080) * Math.tan((45 * Math.PI) / 360))) * 180) / Math.PI), cam.updateProjectionMatrix();
         P.eye.pitch = 0; P.set({ weather: "noon", time: 40 }); P.draw(0);
         const kinds = [...new Set([...W.kinds].filter(([, k]) => k.meshes.filter(Boolean).length === 3).map(([id]) => Math.floor(id / W.seeds)))], at = cam.position.clone(), way = cam.getWorldDirection(at.clone()).setY(0).normalize();

@@ -190,7 +190,8 @@ const eye = { x: 0, z: 0, up: 4.6, yaw: 0, pitch: 0 };
 const CHIP = (() => {
   const gl = renderer.getContext(),
     x = gl.getExtension("WEBGL_debug_renderer_info");
-  return `strata-size ${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
+  // (2: what the first kept may be from one slow visit, and never came back up: the owner's laptop, 2026-12-24)
+  return `strata-size 2 ${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
 })();
 function kept(): Held | undefined {
   try {
@@ -1767,6 +1768,8 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-w
 declare const TRYING: boolean;
 /** The owner's diagnostic page: the same picture, with a switch for each thing suspected of a fault. */
 declare const DIAGNOSING: boolean;
+/** The page on the open web (build.mjs --public): nobody there to send a marked problem to. */
+declare const PUBLIC: boolean;
 /** Something to be shown: a herd, something built, a stream with its bridge, a country, a storm. */
 interface Sight {
   label: string;
@@ -2035,7 +2038,7 @@ const WEATHERS = ["day", "dawn", "noon", "storm", "dusk"],
   });
 press("mark", () => recorder.mark());
 addEventListener("keydown", (e) => {
-  if (e.key.toLowerCase() === "m" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest?.("input, select, textarea")) recorder.mark();
+  if (!(typeof PUBLIC !== "undefined" && PUBLIC) && e.key.toLowerCase() === "m" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as HTMLElement).closest?.("input, select, textarea")) recorder.mark();
 });
 function loop(t: number) {
   if (frozen) return;
@@ -2316,6 +2319,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** For a check: as if chosen from the list of things to see. */
   sights: () => shows.filter((_, i) => !document.querySelector<HTMLOptionElement>(`#show option[value="${i}"]`)?.disabled).map((w) => w.label),
   show: (label: string) => sight?.(shows.find((w) => w.label === label)!).then(() => $("place").textContent),
+  /** For a check: where the square of the sharp shadows lies before us, of half its width. */
+  ahead: (a: number) => ((light.ahead = a), sharpen(light.near, a), wood.anew(), low.anew()),
   /** How far the day's walk goes (m). */
   long: () => Math.min(dayEnd(), dayLong),
   eye,
