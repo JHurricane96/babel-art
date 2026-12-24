@@ -231,6 +231,7 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Small things on open ground come up as one flies** at 30x from high up (stones and tufts 0.3 m high, from 140 m, some 10 points wide). Tried and left out, 2026-12-24: all that stands low from 1.25 times as far, coming in
   over twice the way, took 0.3 to 0.4 million triangles more in the giant forest and could hardly be told from what it is. The large bushes are there from 225 m on.
 - **Checks that fail for no fault of the page:** `casters` where a storm stands in the sky (27.7 km of 20261224: only the clouds move). `onward --patient` takes longer than a quarter of an hour on GitHub's machines.
-- **A dead straight edge on a flat bank** (painted page, since 258c7df, 2026-12-22, in `main` too). The bank is darkened by the wet only in cells of the fine land that have a corner in the water (`wetBeside` in
-  `ground.ts`); where the ground is hardly higher than the water it is still dark at the cell's edge, and stops there. Seen at 10.735 km of 20261224, along z = 31100. Cure to try: times how much of the point's
-  weight its wet corners have (0 at such an edge, from both sides). For the batch after 2026-12-24.
+- **Lakes and their borders** (`regions.ts`, 2026-12-24). A lake's level goes by the countries' cells, how much of a country there is by the same border as it wanders. On 20261227 a maple lake (31.8 km) still ends in a step and a
+  straight shore of 165 m. 018b8f3 let lakes end before either border, and so cut others off dead straight (471 m in the mirror flats, 225 m at the maple lakes of 20261224): taken out the same day. A cure has to let the level wander with
+  the border. `npx tsx painted/tester/straight.ts DAYS 200 100` and `shores.ts DAYS` tell both faults.
+- **A straight edge of the wet on flat banks** (`wetBeside` in `ground.ts`, in `main` too): mended on claude/strata-seamless (e3cfb87) for the batch after 2026-12-24. At z = 31100 of 20261224 the shore itself was straight, by 018b8f3.
