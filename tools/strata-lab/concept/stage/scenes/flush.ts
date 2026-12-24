@@ -82,7 +82,7 @@ function country(s: Cast) {
   const tree = (kind: string, seed: number, x: number, z: number, h: number) => { const d = Math.hypot(x, z), parts = [MODELS[`painted-${kind}`](seed, { h, detail: d < 90 ? 2 : 1 })].flat(); for (const m of d < 120 ? dressed(parts, { seed: seed + 1, dist: d, full: 1.25 }) : parts) s.add(m, { at: [x, y(x, z) - 0.2, z], tree: { moss: 0.4 }, tag: "trees", shadow: d < 140 }); };
   for (const q of TREES) tree(...q);
   const R = rng(9); for (let i = 0; i < 34; i++) { const u = i / 34, x = -90 + 200 * u, z = -128 - 26 * Math.sin(u * 5) - 8 * R(); for (const m of bush(i + 3, 3 + 2.6 * R(), [["#44602f", "#5f7f3c", "#8aa04e"], ["#54682f", "#7d8c40", "#b0a854"]][i % 2], 130)) s.add(m, { at: [x, y(x, z) - 0.3, z], turn: 360 * R(), tag: "hedge", shadow: false }); }
-  for (const [x, z, k] of [[BARE.x + 6.6, BARE.z - 3.2, 0.9], [BARE.x + 8.2, BARE.z - 2.2, 0.5], [-7.5, -8, 0.55]]) for (const q of [MODELS["painted-boulder-granite"](Math.round(x * 7 + 80), { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.15 * k, z], scale: k, turn: 40 * x, tag: "rocks" });
+  for (const [x, z, k] of [[BARE.x + 6.6, BARE.z - 3.2, 0.9], [BARE.x + 8.2, BARE.z - 2.2, 0.5]]) for (const q of [MODELS["painted-boulder-granite"](Math.round(x * 7 + 80), { detail: 2 })].flat()) s.add(q, { at: [x, y(x, z) - 0.15 * k, z], scale: k, turn: 40 * x, tag: "rocks" });
 }
 void clamp, void TAU, void lerp;
 export default scene;

@@ -1,5 +1,5 @@
 // What animals and people do of a sudden where they stand, large and by itself: heads thrown up and put down again, a hoe, hens that peck, a seal. To see how it is drawn out (../recipes/drawn-out.md); the walk's own way of drawing them (../flow.ts, `PULLED`), and its own numbers.
-//   --view=beasts (as it is without one), --view=folk
+//   --view=yard (as it is without one: a farm's own), --view=wild, --view=others (who never stand together: only to look at)
 import type { Stage, V3 } from "../stage";
 import { beasts, shape } from "../beasts";
 import { BEASTS } from "../../models/painted-beasts";
@@ -11,11 +11,12 @@ const names = Object.keys(CLIPS) as ClipName[], GRAZE = names.indexOf("graze"), 
 /** Kind, where, which way (degrees), size; and which of the two it does: "head": up and down, "work": what it does all day. */
 type One = [string, number, number, number, number, "head" | "work"];
 const VIEWS: Record<string, One[]> = {
-  beasts: [["horse-bay", -3.1, -2.4, 12, 1, "head"], ["gazelle", 0.4, 0.2, 172, 1, "head"], ["stag", 3.2, -2.2, 190, 1, "head"], ["sheep", 2.6, 1.2, 20, 1, "head"], ["hen", -1.3, 2.1, 30, 1.2, "work"], ["cock", -2.4, 1.7, 160, 1.2, "work"]],
-  folk: [["folk-hoe", -2.2, 0, 10, 1, "work"], ["folk-cutter", 0.6, -0.4, 20, 1, "work"], ["folk-tea", 2.6, 0.6, 175, 1, "work"], ["folk-well", 4.6, -1.8, 180, 1, "work"], ["hen", -0.4, 1.9, 30, 1.2, "work"], ["seal", 1.4, 2.0, 160, 1, "head"]],
+  yard: [["folk-hoe", -2.7, -0.3, 8, 1, "work"], ["folk-well", 3.9, -2.2, 178, 1, "work"], ["horse-bay", 0.5, -3.4, 14, 1, "head"], ["cow", -6.4, -4.4, -12, 1, "head"], ["sheep", 1.9, 0.5, 160, 1, "head"], ["sheep", 3.3, 1.1, 20, 0.94, "head"], ["goat", -0.3, -0.6, 200, 1, "head"], ["hen", -0.9, 1.9, 30, 1.1, "work"], ["cock", 0.5, 1.5, 165, 1.15, "work"], ["hen", 0.2, 2.6, 100, 1.05, "work"], ["hen", -2.0, 2.4, 205, 1.1, "work"]],
+  wild: [["horse-bay", -3.1, -2.4, 12, 1, "head"], ["gazelle", 0.4, 0.2, 172, 1, "head"], ["stag", 3.2, -2.2, 190, 1, "head"], ["sheep", 2.6, 1.2, 20, 1, "head"], ["hen", -1.3, 2.1, 30, 1.2, "work"], ["cock", -2.4, 1.7, 160, 1.2, "work"]],
+  others: [["folk-hoe", -2.2, 0, 10, 1, "work"], ["folk-cutter", 0.6, -0.4, 20, 1, "work"], ["folk-tea", 2.6, 0.6, 175, 1, "work"], ["folk-well", 4.6, -1.8, 180, 1, "work"], ["hen", -0.4, 1.9, 30, 1.2, "work"], ["seal", 1.4, 2.0, 160, 1, "head"]],
 };
 export default (view: string): Stage => {
-  const ones = VIEWS[view.replace("-bare", "")] ?? VIEWS.beasts;
+  const ones = VIEWS[view.replace("-bare", "")] ?? VIEWS.yard;
   return {
     name: "Sudden acts",
     camera: { at: [0.6, 1.9, 8.6], look: [0.4, 0.8, 0], fov: 38 },
