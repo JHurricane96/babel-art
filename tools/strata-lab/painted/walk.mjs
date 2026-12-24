@@ -51,6 +51,7 @@
 //           (--show="Water mill" or --place=N, --w=960 --h=540, --out=PATH for the pictures; --few: only as it was and as it is)
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card) (--profile: by function)
+//   jumps   how long a jump is waited for, and is anything missing after its first picture, or changes, wherever one turns? (--places=4,1,5 --look; on a real card for the times)
 //   legs    the same for several stretches in one go, each frame a thirtieth of a second on (--legs=27.7x6,31.8x30 --s=20): one version against another, on a real card
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
@@ -109,7 +110,13 @@ try {
   if (day) await page.addInitScript((d) => void (window.paintedDay = d), day);
   page.on("pageerror", (e) => (bad++, console.error("page error:", e.message.slice(0, 600))));
   page.on("console", (m) => m.type() === "error" && (bad++, console.error(m.text().slice(0, 1600))));
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("mended") || what.includes("record") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
+  // (what the workers answer can be held back, for as long as a check wants: in software they are far quicker than the pictures, and nothing would ever seem to come late)
+  await page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(Worker.prototype, "onmessage"), held = [];
+    window.holdWorkers = (on) => { window.holding = on; if (!on) for (const f of held.splice(0)) f(); return held.length; };
+    Object.defineProperty(Worker.prototype, "onmessage", { ...own, set(f) { own.set.call(this, f && ((e) => (window.holding ? held.push(() => f.call(this, e)) : f.call(this, e)))); } });
+  });
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("jumps") || what.includes("mended") || what.includes("record") || what.includes("lacks") ? "&sketch" : ""}${opt("with", "")}${(what.includes("first") || what.includes("hops") || what.includes("onward")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -1739,6 +1746,37 @@ try {
     r.all.filter((f) => f.what).slice(0, 14).forEach(line);
     console.log("  the longest:");
     [...r.all].sort((a, b) => b.ms - a.ms).slice(0, 14).forEach(line);
+    console.log(since());
+  }
+  if (what.includes("jumps")) {
+    // (how long a jump is waited for, and what is missing or changes after its first picture, wherever one turns: --places=4,1,5,22.66km (a kilometre: as the day's bar takes one there) --look: with pictures all round, at once and when all is done. On a real card for the times)
+    for (const place of opt("places", "4,1,5").split(",").map((v) => (v.endsWith("km") ? v : Number(v)))) {
+      const r = await page.evaluate(async ([place, look, views]) => {
+        const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), rest = () => new Promise((f) => setTimeout(f, 1)), [W, H] = [(t.width = c.width), (t.height = c.height)], g = t.getContext("2d", { willReadFrequently: true });
+        const n0 = P.jobs.tree?.n ?? 0, w0 = ["band", "tree"].map((k) => P.jobs[k]?.work ?? 0);
+        if (typeof place === "number") await P.go(place);
+        else for (void P.seek(1000 * parseFloat(place)); !(P.ready() && P.aim() === undefined && Math.abs(P.where().day - 1000 * parseFloat(place)) < 120); ) await rest();
+        // (what the workers have not answered by now stays away until all these pictures are taken: so what the first one lacks is seen, however slowly this machine draws)
+        const pending = P.waits(); if (look) window.holdWorkers(true);
+        // (the first second as it is shown, before anything else is asked of the page: a picture after so many frames; wind and water stand)
+        const dev = P.parts.dev(), out = dev.out, clock = P.time(), still = (d) => { P.set({ time: clock - d }); P.draw(d); }, grab = () => { const px = new Uint8Array(4 * out.width * out.height); P.renderer.readRenderTargetPixels(out, 0, 0, out.width, out.height, px); return px; }, early = [];
+        if (look) { P.quiet(true); for (let i = 0; i <= 30; i++) { P.step(1 / 30); dev.quiet = ![0, 1, 3, 10, 30].includes(i); still(1 / 30); if (!dev.quiet) early.push([i, grab()]); await rest(); } dev.quiet = true; P.quiet(false); }
+        const yaw = P.eye.yaw, trek = { ...P.goings().at(-1) }, shapes = (P.jobs.tree?.n ?? 0) - n0, work = ["band", "tree"].map((k, i) => ((P.jobs[k]?.work ?? 0) - w0[i]) / 1000), trees = P.wood().T.length / 6;
+        const all = () => { P.parts.light.noWood = true; const v = views.map((a) => { P.eye.yaw = yaw + a; P.set({ time: clock }); P.quiet(true); for (const w of [P.wood(), P.low()]) w.again = true; for (let i = 0; i < 3 || (i < 40 && (P.wood().job || P.low().job)); i++) P.draw(0); P.quiet(false); P.pose(1e3); P.style().resize(W, H, true); for (let i = 0; i < 4; i++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, W, H).data; }); P.eye.yaw = yaw; P.parts.light.noWood = false; return v; };
+        // (which shapes that are wanted, in any direction, at their distance, are not there)
+        const lacks = () => [P.wood(), P.low()].map((w) => [...w.wanted(w.T, { x: P.where().x, z: P.where().z, yaw }, 3.2, 0, true)].filter(([k, u]) => u === 0 && !w.kinds.get(Math.floor(k / 3))?.meshes[k % 3]).length);
+        const lack = lacks(), a = look && all(); if (look) window.holdWorkers(false); const t0 = performance.now();
+        for (let k = 0; (P.completing() || P.busy()) && k < 30000; k++) { P.step(0); if (k % 3 === 0) await rest(); }
+        const after = performance.now() - t0;
+        P.parts.light.turn(9);
+        let late = [];
+        if (look) { P.quiet(true); dev.quiet = true; for (let i = 0; i < 60; i++) P.step(1 / 30), still(1 / 30); dev.quiet = false; still(1 / 30); const e = grab(); P.quiet(false); late = early.map(([i, v]) => { let s = 0, n = 0; for (let k = 0; k < v.length; k++) { const d = Math.abs(v[k] - e[k]); s += d; if (d > 24) n++; } return `${i}: ${(s / v.length).toFixed(2)} ${n}`; }); }
+        const b = look && all();
+        return { place, late, pending, km: P.day() / 1000, trek, shapes, work, lack, trees: [trees, P.wood().T.length / 6], after, off: a && a.map((v, i) => { let s = 0, m = 0, n = 0; for (let k = 0; k < v.length; k++) { const d = Math.abs(v[k] - b[i][k]); s += d; if (d > m) m = d; if (d > 24) n++; } return [+(s / (3 * W * H)).toFixed(2), m, n]; }) };
+      }, [place, args.includes("--look"), opt("views", "0,0.8,1.6,2.4,3.14,-2.4,-1.6,-0.8").split(",").map(Number)]);
+      const o = r.trek;
+      tell(!r.lack[0] && !r.lack[1] && r.trees[0] === r.trees[1] && (!r.off || r.off.every(([m]) => m < 0.3)), `${r.km.toFixed(1)} km: land ${(o.land / 1000).toFixed(2)} s, shapes ${((o.shapes - o.land) / 1000).toFixed(2)}, light ${((o.lit - o.shapes) / 1000).toFixed(2)}, first picture ${((o.shown - (o.asked ?? o.lit)) / 1000).toFixed(2)}: ${(o.shown / 1000).toFixed(2)} s; ${r.shapes} shapes, work of the workers ${r.work[0].toFixed(1)} s for the land, ${r.work[1].toFixed(1)} for shapes; shapes missing all round ${r.lack.join(" and ")}; trees ${r.trees.join(", then ")}; all done ${(r.after / 1000).toFixed(1)} s later${r.off ? `; the picture all round, at once against then (mean, most, points by more than 24): ${r.off.map((v) => v.join(" ")).join("; ")}; while the workers' answers were held back (${JSON.stringify(r.pending)}), as shown after so many frames, against then (mean, numbers by more than 24): ${r.late.join("; ")}` : ""}`);
+    }
     console.log(since());
   }
   if (what.includes("legs")) {

@@ -93,16 +93,20 @@ function work(job: any) {
     const way: [number, number][] = job.way ?? [],
       b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, undefined, job.sketch),
       few: number[] = [],
-      T = b.trees;
+      T = b.trees,
+      exact = b.exact;
+    delete b.exact;
     if (T)
       for (let i = 0; i < T.length; i += 6) {
         const at = (Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n + Math.round((T[i] - job.spec.x0) / job.spec.cell);
-        if (!keeps(T[i], T[i + 2], b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3])) continue;
-        const o = native(b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
+        // (on a part that is only sketched: as it will be)
+        const q = exact?.(at);
+        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3])) continue;
+        const o = native(q?.biome ?? b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
         few.push(T[i], T[i + 1], T[i + 2], o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3], o.kind, T[i + 5]);
       }
     const far = (x: number, z: number, r: number) => clear(way, x, z, r),
-      own = job.gi ? undefined : landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far);
+      own = job.gi ? undefined : landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far, exact);
     for (const v of own?.tall ?? []) few.push(v);
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from([...lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far), ...own!.low]);

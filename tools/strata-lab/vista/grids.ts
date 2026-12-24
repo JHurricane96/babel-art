@@ -20,13 +20,26 @@ export interface Band {
   kind: Uint8Array;
   /** Fine grid only: trees, 6 floats each (x, y, z, height in metres, kind, variant). */
   trees?: Float32Array;
+  /** Of a band that is partly sketched: what a point of a sketched part is when it is made in full (undefined: it is so already). Points are counted as in `h`. */
+  exact?: (o: number) => Point | undefined;
+}
+/** A point of the land made in full: the same as `h`, `kind` and `nrm` say of it then, and what a tree there asks besides. */
+export interface Point {
+  h: number;
+  /** (255: water) */
+  biome: number;
+  /** The third of `nrm`: how deep the water is (of land: nothing). */
+  deep: number;
+  gh: number;
+  /** What the ground is there, how steep, and the woods. (Asks the ground four times more: only when it is wanted.) */
+  more: () => { kind: number; woods: number; slope: number; forest: number; edge: number };
 }
 
-/** How many columns a part of a band has that may be sketched, and every how many points it is then asked for. */
-export const PART = 128,
-  SPARSE = 4;
+/** How many columns a part of a band has that may be sketched. */
+export const PART = 128;
 /** `wade` (m): in water, put how deep it is where the hollowness goes, 0..255 for 0 to `wade` m (the painted page lays the water over its bed). `sketch`: for each PART columns, whether
- * they need only be sketched for now (1): every fourth point each way, straight between, and no trees; a sixteenth of the work. */
+ * they need only be sketched for now: 0, or every how many points each way the ground is asked (4: a sixteenth of the work; 2: a quarter), straight between. The trees on it stand where they will when it is made in full, to the last bit:
+ * the ground is asked in full where one may stand (`exact`). */
 export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][], wade = 0, most = g.n, sketch?: Uint8Array): Band {
   // (`most`: how many rows the grid has, where a band is only part of its columns)
   const n = g.n,
@@ -57,7 +70,8 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
   if (sketch)
     for (let part = 0; part < sketch.length; part++) {
       if (!sketch[part]) continue;
-      const c0 = part * PART,
+      const SPARSE = sketch[part],
+        c0 = part * PART,
         w = PART / SPARSE + 1,
         tall = Math.ceil(rows / SPARSE) + 1,
         H = new Float32Array(w * tall);
@@ -108,6 +122,43 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
     R = Math.max(1, Math.round(6 / cell)),
     ac = Math.round(g.x0 / cell),
     ar = Math.round(g.z0 / cell);
+  /** A point of a sketched part in full: as the loop below has it where nothing is sketched. */
+  const known = new Map<number, Point>(),
+    full = (r: number, c: number): Point => {
+      const o = (r - r0) * n + c,
+        had = known.get(o);
+      if (had) return had;
+      const x = g.x0 + c * cell,
+        z = g.z0 + r * cell,
+        whole = ground(x, z),
+        gh = Math.fround(whole),
+        surf = Math.fround(Math.max(whole, G.level)),
+        water = G.level > whole ? (G.lava ? 3 : G.glass ? 4 : G.lake || G.sea ? 2 : 1) : 0,
+        shore = Math.fround(G.river - G.rw) < 4 && cell <= 16,
+        b = biomeAt(x, z, cell),
+        up = (a: number, b: number) => Math.fround(ground(g.x0 + a * cell, g.z0 + b * cell));
+      let so: ReturnType<Point["more"]> | undefined;
+      const more = () => {
+        if (so) return so;
+        const [xl, xr] = [c > 0 ? c - 1 : c, c < n - 1 ? c + 1 : c],
+          [zd, zu] = [r > ra ? r - 1 : r, r < rb - 1 ? r + 1 : r],
+          slope = hypot2((up(xr, r) - up(xl, r)) / ((xr - xl) * cell || 1), (up(c, zu) - up(c, zd)) / ((zu - zd) * cell || 1));
+        let kind: number = water === 4 ? KIND.STILL : water === 3 ? KIND.LAVA : water === 2 ? KIND.LAKE : KIND.RIVER,
+          forest = 0,
+          edge = 0;
+        if (!water) shore ? (kind = KIND.SHORE) : ((kind = kindOf(x, z, gh, slope, b)), (forest = GK.forest), (edge = GK.edge));
+        return (so = { kind, woods: Math.round(forest * 255), slope, forest, edge });
+      };
+      const p = { h: surf, biome: water ? 255 : b, deep: water && wade ? Math.round(Math.min(1, Math.max(0.004, (surf - gh) / wade)) * 255) : 0, gh, more };
+      known.set(o, p);
+      return p;
+    },
+    // (how likely a tree is at most on each part: by the thickest woods of any country on it, or within the 25 m that they mix over)
+    likely = sketch && gi === 0 ? Array.from(sketch, (on, part) => {
+      let most = 0;
+      if (on) for (let r = r0 - 16; r <= r1 + 16; r += 16) for (let c = part * PART - 16; c <= (part + 1) * PART + 16; c += 16) most = Math.max(most, woodsOf(biomeAt(g.x0 + c * cell, g.z0 + r * cell)).dense);
+      return Math.min(0.24, most * 2.6);
+    }) : [];
   for (let r = r0; r < r1; r++) {
     const z = g.z0 + r * cell,
       li = r - ra;
@@ -137,8 +188,8 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         nx = water && !wade ? 0 : -hx / nl,
         nz = water && !wade ? 0 : -hz / nl;
       // What the ground is. (Of what is sketched: as at the last point that was asked for.)
-      const rough = !!sketch?.[(c / PART) | 0],
-        like = rough && (c % SPARSE || r % SPARSE) ? (r - (r % SPARSE) - r0) * n + c - (c % SPARSE) : -1,
+      const rough = sketch?.[(c / PART) | 0] ?? 0,
+        like = rough && (c % rough || r % rough) ? (r - (r % rough) - r0) * n + c - (c % rough) : -1,
         b = like >= 0 ? kind[like * 2 + 1] : biomeAt(x, z, cell);
       let k: number = KIND.GRASS,
         forest = 0,
@@ -155,16 +206,47 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       kind[o * 2] = k;
       kind[o * 2 + 1] = water ? 255 : b;
       // Trees (fine grid): thick in the woods, scattered in the open, by what the biome grows.
-      if (gi !== 0 || rough || water || onRoad[o] || slope > 0.9) continue;
+      if (gi !== 0 || onRoad[o]) continue;
+      if (rough) {
+        const drawn = hash2(c + ac, r + ar, 11);
+        if (drawn >= likely[(c / PART) | 0] || !mayGrow(drawn, c + ac, r + ar, x, z, gh, biomeAt(x, z, cell))) continue;
+        const p = full(r, c);
+        if (p.biome === 255) continue;
+        const m = p.more();
+        if (m.slope > 0.9) continue;
+        const t = treeAtCell(c + ac, r + ar, x, z, p.gh, m.slope, p.biome, m.kind, m.forest, m.edge, cell);
+        if (t) trees.push(...t);
+        continue;
+      }
+      if (water || slope > 0.9) continue;
       // Trees hang on the world's own cells (not the grid's), so a grid laid elsewhere grows the
       // same trees where it overlaps.
       const t = treeAtCell(c + ac, r + ar, x, z, gh, slope, b, k, forest, edge, cell);
       if (t) trees.push(...t);
     }
   }
-  return { gi, r0, r1, h, nrm, road, kind, trees: gi === 0 ? Float32Array.from(trees) : undefined };
+  return { gi, r0, r1, h, nrm, road, kind, trees: gi === 0 ? Float32Array.from(trees) : undefined, exact: sketch && ((o) => (sketch[((o % n) / PART) | 0] ? full(r0 + Math.floor(o / n), o % n) : undefined)) };
 }
 
+/** Whether a cell grows a tree, if it is drawn `p` (0 to 1) there: thick in the woods, thinning to their edge; outside, a wood thins out into the open over some tens of metres (from a third of its density
+ * at its edge), not from all to a few at a line. */
+function grows(p: number, b: number, k: number, forest: number, edge: number) {
+  const { dense } = woodsOf(b);
+  if (dense <= 0) return false;
+  const thick = Math.min(0.24, dense * 2.6),
+    open = dense * 0.09;
+  return k === KIND.FOREST || k === KIND.CONIFER ? p < thick * (0.35 + 0.65 * forest) : p < open + Math.max(0, thick * 0.35 - open) * edge * edge;
+}
+/** Whether `treeAtCell` could say yes there, whatever the slope: to know that the ground is asked five times, and 24 cells in 25 that are drawn low enough grow nothing for want of a wood.
+ * (Level and steep: woods stand on the steep sides of some lands only.) */
+function mayGrow(p: number, wc: number, wr: number, x: number, z: number, gh: number, b: number) {
+  const bo = biomeAt(x + (hash2(wc, wr, 18) - 0.5) * 50, z + (hash2(wc, wr, 19) - 0.5) * 50);
+  for (const c of bo === b ? [b] : [b, bo]) {
+    if (p >= woodsOf(c).dense * 2.6) continue;
+    for (const slope of [0, 0.7]) if (grows(p, c, kindOf(x, z, gh, slope, c), GK.forest, GK.edge)) return true;
+  }
+  return false;
+}
 /** The tree a world cell of the fine grid grows (cells `cell` apart, counted from 0), if any: where
  * it stands, its foot's height, its height, its kind (TREE_KINDS) and which drawing (any number:
  * main.ts takes it modulo the kind's drawings). Thick in the woods, scattered in the open, by what
@@ -183,15 +265,7 @@ export function treeAtCell(wc: number, wr: number, x: number, z: number, gh: num
     et = edge;
   const bo = biomeAt(x + (hash2(wc, wr, 18) - 0.5) * 50, z + (hash2(wc, wr, 19) - 0.5) * 50);
   if (bo !== b && k !== KIND.SHORE) (bt = bo), (kt = kindOf(x, z, gh, slope, bo)), (ft = GK.forest), (et = GK.edge);
-  const { dense } = woodsOf(bt);
-  if (dense <= 0) return null;
-  // Thick in the woods, thinning to their edge; outside, a wood thins out into the open over some
-  // tens of metres (from a third of its density at its edge), not from all to a few at a line.
-  const woods = kt === KIND.FOREST || kt === KIND.CONIFER,
-    thick = Math.min(0.24, dense * 2.6),
-    open = dense * 0.09,
-    want = woods ? p < thick * (0.35 + 0.65 * ft) : p < open + Math.max(0, thick * 0.35 - open) * et * et;
-  if (!want) return null;
+  if (!grows(p, bt, kt, ft, et)) return null;
   const tk = pickTree(bt, hash2(wc, wr, 17), x, z),
     [h0, h1] = TREE_KINDS[tk].h;
   return [x + (hash2(wc, wr, 12) - 0.5) * cell * 0.9, gh - 0.3, z + (hash2(wc, wr, 13) - 0.5) * cell * 0.9, h0 + (h1 - h0) * hash2(wc, wr, 15), tk, Math.floor(hash2(wc, wr, 16) * 720)] as const;
