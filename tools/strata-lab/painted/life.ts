@@ -206,7 +206,7 @@ export class Life {
     (this.grazed = l), this.changed?.();
   }
   /** Where they are to come down, and where they go on to from there, a hop at a time, when we come too near. Deep grass would hide them, so it is short in those places; and as no grass may change in sight, all are
-   * chosen while they are over 100 m off, where its going short shows on no picture (at 60 to 75 m it did). It grows again when we are well past. */
+   * chosen while they lie beyond the last of the blades (plants.ts, RINGS: 235 m; even at 200 m its going short showed). It grows again when we are well past. */
   private plan: { bird: string; n: number; spots: P2[]; here: boolean } | null = null;
   /** (`atOnce`: near by and now, for a check.) */
   private settle(h: Here, bird: string, least: number, most: number, R: (k: number) => number, atOnce: boolean) {
@@ -216,9 +216,9 @@ export class Life {
       // (by the way we shall go, or we should pass most of them too far off to put them up)
       by = (d: number, k: number) => { const [x, z] = h.on!(d); return GroundBirds.place(l, { x, z }, 0, Math.PI, 4, 14, this.n * 7 + 3 + k); };
     let first: P2 | null = null,
-      on = 118 + 6 * h.going;
-    if (atOnce || !h.on) first = GroundBirds.place(l, h, h.way, atOnce ? 0.34 : 0.3, atOnce ? 50 + 5 * h.going : 105 + 4 * h.going, atOnce ? 78 + 7 * h.going : 140 + 6 * h.going, this.n * 7 + 3);
-    else for (let k = 0; k < 4 && !first; k++, on += 15) (first = by(on, k)), first && Math.hypot(first.x - h.x, first.z - h.z) < 105 && (first = null);
+      on = 256;
+    if (atOnce || !h.on) first = GroundBirds.place(l, h, h.way, atOnce ? 0.34 : 0.3, atOnce ? 50 + 5 * h.going : 246, atOnce ? 78 + 7 * h.going : 280, this.n * 7 + 3);
+    else for (let k = 0; k < 4 && !first; k++, on += 15) (first = by(on, k)), first && Math.hypot(first.x - h.x, first.z - h.z) < 246 && (first = null);
     if (!first) return void (this.next.feed = h.now + 4);
     const spots = [first],
       side = (first.x - h.x) * Math.cos(h.way) - (first.z - h.z) * Math.sin(h.way) >= 0 ? 1 : -1;
@@ -250,7 +250,7 @@ export class Life {
     if (!p) return;
     if (p.here) return void (this.ground.state === "away" && (this.plan = null));
     const [a] = p.spots;
-    if (h.going > 9 || !this.fits(h, a, 30) || Math.hypot(a.x - h.x, a.z - h.z) > 260) return void ((this.plan = null), (this.next.feed = h.now + 4));
+    if (h.going > 9 || !this.fits(h, a, 30) || Math.hypot(a.x - h.x, a.z - h.z) > 340) return void ((this.plan = null), (this.next.feed = h.now + 4));
     if (Math.hypot(a.x - h.x, a.z - h.z) < 64 + 6 * h.going) this.send(h);
   }
   private hop = (h: Here) => () => {
@@ -264,7 +264,11 @@ export class Life {
     // (short round where they are, or will be; what lies behind us grows again, unseen)
     const { state, at, stays } = this.ground,
       kept = this.grazed.filter((q) => Math.hypot(q[0] - h.x, q[1] - h.z) < 420 && (q[0] - h.x) * Math.sin(h.way) + (q[1] - h.z) * Math.cos(h.way) > -25);
-    for (const p of [...(state !== "away" && stays ? [at] : []), ...(this.plan?.spots ?? [])]) if (!kept.some((q) => Math.hypot(q[0] - p.x, q[1] - p.z) < 0.1)) kept.push([p.x, p.z, 6.5, 0.72]);
+    for (const p of [...(state !== "away" && stays ? [at] : []), ...(this.plan?.spots ?? [])]) if (!kept.some((q) => Math.hypot(q[0] - p.x, q[1] - p.z) < 0.1)) {
+      // (two rounds that run into one another, or it looks cut out with a pair of compasses)
+      const R = (k: number) => hash2(Math.floor(p.x * 3) % 9973, Math.floor(p.z * 3) % 9973, 580 + k), a = R(1) * Math.PI * 2, d = 4.5 + 2.5 * R(2);
+      kept.push([p.x, p.z, 8 + 1.5 * R(3), 0.84], [p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, 5 + 2 * R(4), 0.8]);
+    }
     this.graze(kept);
     for (const f of this.flocks) if (f.mesh.visible && h.now > f.until) (f.mesh.visible = false), (f.g.instanceCount = 0);
     for (const habit of ["circle", "skein", "stream", "feed"] as Habit[]) if (h.now >= this.next[habit]) return void this.come(habit, h);
@@ -342,13 +346,19 @@ export class Life {
         });
       }
       // (never through the land between two points, by the same curve as it flies)
-      for (let k = 0; k < 3; k++)
+      for (let k = 0; k < 5; k++)
         for (let i = 1; i < 6; i++)
-          for (const t of [0.25, 0.5, 0.75]) {
+          for (let t = 0; t <= 1; t += 0.125) {
             const m = curve(pts, i, t),
               need = over({ x: m.x + h.origin.x, z: h.origin.z - m.z }, 3) - m.y;
             if (need > 0) (pts[i].y += need), (pts[i + 1].y += need);
           }
+      // (among steep towers that is not always enough: then not this way, and soon another)
+      for (let i = 1; i < 6; i++)
+        for (let t = 0; t <= 1; t += 0.0625) {
+          const m = curve(pts, i, t);
+          if (m.y - h.height(m.x + h.origin.x, h.origin.z - m.z) < 1.5) return void (this.next[habit] = h.now + 6);
+        }
     }
     // over land where it does not live it does not go: a flock of the next country's is not seen over the dunes
     const strange = (q: { x: number; z: number }) => {

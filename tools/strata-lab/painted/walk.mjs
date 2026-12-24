@@ -6,7 +6,7 @@
 //           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png, and which it is)
 //   hidden  is what is left out for being behind a hill hidden indeed? As it is against all of it, on foot and going up (--every=700 m, --n=8)
 //   clouds  standing still: does the sky move evenly, a little every frame, or in steps? (--weather=storm,fair)
-//   birds   each habit of theirs, drawn at three moments (--out=PATH), and whether they keep clear of the land
+//   birds   each habit of theirs, drawn at three moments (--out=PATH), and whether they keep clear of the land (--at=KM,KM: standing there; without it where the day begins)
 //   find    stand before the nearest of some kinds of low thing and draw it (--kinds=320-347,300 --back=11 --out=PATH)
 //   light   does the day's light change without a jump? (--from= --to=, metres along the day; --n= frames)
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
@@ -616,8 +616,8 @@ try {
         for (let t = 0; t < 1200; t += 0.5) {
           const s = (1.4 * t) % 280, [x, z] = at.at(at.along + s), [ax, az] = at.at(at.along + s + 4), way = Math.atan2(ax - x, az - z), b = P.parts.grids.kind(x, z);
           L.step({ ...h, now: n0 + t, x, z, way, yaw: way, going: 1.4, biome: b === 255 ? h.biome : b, on: (d) => at.at(at.along + s + d) });
-          // (where they feed the grass is short: it may go short, or grow again, only where nobody sees it do so. The walk here jumps back every 280 m: then nothing is asked)
-          if (s >= 0.7) for (const q of [...L.grazed.filter((q) => !short.includes(q)), ...short.filter((q) => !L.grazed.includes(q))]) { const d = Math.hypot(q[0] - x, q[1] - z); if ((q[0] - x) * Math.sin(way) + (q[1] - z) * Math.cos(way) > 0) { nearest = Math.min(nearest, d); if (d < 100) wrong.push(`grass that changes ${d.toFixed(0)} m before us`); } }
+          // (where they feed the grass is short: it may go short, or grow again, only where nobody sees it do so: beyond the last of the blades. The walk here jumps back every 280 m: then nothing is asked)
+          if (s >= 0.7) for (const q of [...L.grazed.filter((q) => !short.includes(q)), ...short.filter((q) => !L.grazed.includes(q))]) { const d = Math.hypot(q[0] - x, q[1] - z); if ((q[0] - x) * Math.sin(way) + (q[1] - z) * Math.cos(way) > 0) { nearest = Math.min(nearest, d); if (d < 235) wrong.push(`grass that changes ${d.toFixed(0)} m before us`); } }
           short = L.grazed;
           while (sent < L.sent.length) {
             const q = L.sent[sent++], f = q.habit === "feed" ? L.ground : L.flocks.find((k) => k.mesh.visible && k.u.fly.value.y === q.at), w = f.u.way.value; came[`${q.bird} (${q.habit})`] = [...(came[`${q.bird} (${q.habit})`] ?? []), q.n];
@@ -639,8 +639,11 @@ try {
   }
   if (what.includes("birds")) {
     // each habit sent once, from where we stand; drawn at three moments of it; and that none of them goes through the land
-    const r = await page.evaluate(async ([only]) => {
-      const P = painted, c = document.getElementById("view"), out = [], grid = P.parts.grids, o = P.origin();
+    for (const km of opt("at", "").split(",")) {
+    const r = await page.evaluate(async ([only, km]) => {
+      const P = painted, c = document.getElementById("view"), out = [];
+      if (km) await P.stand(Number(km) * 1000);
+      const grid = P.parts.grids, o = P.origin();
       for (const [habit, bird] of [["stream"], ["skein"], ["circle"], ["feed", "lapwing"], ["stream", "parakeet"], ["skein", "egret"]].filter((h) => !only || only.split(",").includes(h[1] ?? h[0]))) {
         P.life.clear(P.about().now);
         P.life.come(habit, P.about(), bird);
@@ -660,11 +663,12 @@ try {
         out.push({ habit, bird: s.bird, n: s.n, low, long, shots });
       }
       return out;
-    }, [opt("habit", "")]);
+    }, [opt("habit", ""), km]);
     for (const [i, o] of r.entries()) {
-      if (o.none) { tell(true, `${o.habit}: none here`); continue; }
-      o.shots.forEach((u, k) => writeFileSync(`${opt("out", "birds")}-${i}-${k}.png`, Buffer.from(u.split(",")[1], "base64")));
-      tell(o.low > 1.2, `${o.habit}: ${o.n} of ${o.bird}, ${o.long.toFixed(0)} s, never lower than ${o.low > 1e8 ? "-" : o.low.toFixed(1)} m over the land`);
+      if (o.none) { tell(true, `${km ? `${km} km, ` : ""}${o.habit}: none here`); continue; }
+      o.shots.forEach((u, k) => writeFileSync(`${opt("out", "birds")}${km ? `-${km}km` : ""}-${i}-${k}.png`, Buffer.from(u.split(",")[1], "base64")));
+      tell(o.low > 1.2, `${km ? `${km} km, ` : ""}${o.habit}: ${o.n} of ${o.bird}, ${o.long.toFixed(0)} s, never lower than ${o.low > 1e8 ? "-" : o.low.toFixed(1)} m over the land`);
+    }
     }
     console.log(since());
   }
