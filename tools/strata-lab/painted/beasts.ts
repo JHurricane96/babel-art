@@ -24,7 +24,7 @@ export class Cast {
     this.form = new THREE.Vector4(...of.form);
   }
 }
-const PER = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4, fade: 1 },
+const PER = { s0: 4, s1: 4, s2: 4, q0: 4, q2: 4, second: 4, hue: 3, mine: 4, fade: 1, pool: 2 },
   /** The most in one band. */
   MOST = 40;
 /** Where one is and what it does: as its herd says, with its size, its tint, a number of its own, and how far it is dissolved. */
@@ -51,6 +51,11 @@ export class Band implements Figure {
   /** The same, upside down in the film of water they stand in or behind; `filmy` says whether there is any round about. */
   mirror: THREE.Mesh;
   filmy?: () => boolean;
+  /** The level of the film of water that somebody there is seen in from where we are (undefined: none). */
+  pool?: (x: number, z: number) => number | undefined;
+  /** For each, at which it is turned over now, and how much of that there is (0 to 1): it goes over to another softly. */
+  private pools: { level: number; share: number }[] = [];
+  private then = 0;
   /** The same for the picture of the shadows beyond the sharp ones (air.ts, `figure`); and the ball they are all in, from the origin. */
   shade: THREE.Mesh;
   ball = new THREE.Sphere();
@@ -84,7 +89,7 @@ export class Band implements Figure {
           v += wild * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
           v.x -= smear * s * s * 0.16 * wild * (0.3 + 1.2 * fract(flow.y * 37.0)); }
         ${PULLED({ front: "form.x", back: "form.y", mid: "form.z", head: "form.w", far: "1.00", wet: [3, 9], slow: [2, 8], acts: [0.7, 2.8] })}`,
-      pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK = max(wetK, 1.5 * fade); vFade = vec2(1.0 - fade, 0.0);`,
+      pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); /* (no wetter for it: wet paint tears open, and while a herd came its bodies were hollow, with only their outlines there: the owner, 2026-12-24) */ vFade = vec2(1.0 - fade, 0.0);`,
       tint: "vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0));",
     });
     if (this.mesh.customDepthMaterial) thinning(this.mesh.customDepthMaterial);
@@ -133,11 +138,15 @@ export class Band implements Figure {
   tell(all: Seen[], now: number, origin: { x: number; z: number }, height: (x: number, z: number) => number) {
     const A = (k: string) => (this.g.getAttribute(k) as THREE.InstancedBufferAttribute).array as Float32Array,
       n = Math.min(MOST, all.length),
-      arr = { s0: A("s0"), s1: A("s1"), s2: A("s2"), q0: A("q0"), q2: A("q2"), second: A("second"), hue: A("hue"), mine: A("mine"), fade: A("fade") };
+      arr = { s0: A("s0"), s1: A("s1"), s2: A("s2"), q0: A("q0"), q2: A("q2"), second: A("second"), hue: A("hue"), mine: A("mine"), fade: A("fade"), pool: A("pool") };
     const lo = [1e9, 1e9, 1e9],
       hi = [-1e9, -1e9, -1e9];
     let k = 0,
       wide = 0;
+    const wet = !!this.filmy?.(),
+      by = Math.min(0.1, Math.max(0, now - this.then));
+    this.then = now;
+    if (this.pools.length !== n) this.pools = [];
     for (let i = 0; i < n; i++) {
       const o = all[i];
       if (o.fade >= 1) continue;
@@ -166,6 +175,11 @@ export class Band implements Figure {
       arr.hue.set([h, h * (0.97 + 0.05 * ((o.who * 3.7) % 1)), h * (0.95 + 0.07 * ((o.who * 5.3) % 1))], k * 3);
       arr.mine.set([o.who, o.size, a.clip, other ?? 0], k * 4);
       arr.fade[k] = o.fade;
+      const at = wet ? this.pool?.(a.x, a.z) : undefined,
+        w = (this.pools[i] ??= { level: at ?? 0, share: at === undefined ? 0 : 1 });
+      if (at !== undefined && w.share <= 0) w.level = at;
+      w.share = Math.min(1, Math.max(0, w.share + (at !== undefined && Math.abs(at - w.level) < 0.02 ? by : -by)));
+      (arr.pool[k * 2] = w.level), (arr.pool[k * 2 + 1] = w.share);
       wide = Math.max(wide, o.size);
       for (let j = 0; j < 3; j++) (lo[j] = Math.min(lo[j], arr.s0[k * 4 + j])), (hi[j] = Math.max(hi[j], arr.s0[k * 4 + j]));
       k++;
