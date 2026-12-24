@@ -32,6 +32,7 @@
 //           --out=PATH): mean difference and worst square of 1/60 of the width, against moving the camera by half a point; and how much each flickers on a walk (--with=&without=motes: what drifts in the air is never twice in the same place; --birds: with some in the air, which leave wet paint behind them; --still: no walk)
 //           Is a phone's picture still the wall's? --against=PATH holds each way against the pictures another run left with --out=PATH: run it once without --lite, once with, at one size
 //   mended  the land that was only sketched when we came is laid in full after that, the nearest first: how soon, and is it what a laying of all of it gives? (--places=2,5 --next: at the next place, laid beforehand)
+//   turns   the view turned quickly, as with the mouse: is all that comes into the picture there in time, and its shadow? (--patient --at=27.7,13.6 --speeds=1,2,3, radians a second; nothing drawn)
 //   casters what throws a sharp shadow is only what can throw one into view: is the picture the same to the last point as with all of it? (--at=km,... --turns=0,1.6)
 //   first   before the first picture of a place, the land that is not in view is only sketched, and laid in full behind it: is anything to be seen of that? (What drifts in the air is left out: it is never twice in the same place, and blown sand looked like a fault.) (--places=0,2,4,6; --parts: with what left out is it gone? --whole: all of the land from the start, to see what else changes)
 //   lacks   the shapes of trees and bushes are made as one comes near them: walking on at once from a place just come to, is any late? (--places=2,5 --paces=6,30 --s=12)
@@ -817,7 +818,7 @@ try {
         st.draw = paint; P.calm(false); P.eye.up = 1.7; out.push({ km, name, film, kind: h.kind, n: h.herd.animals.length, rows });
       }
       return out;
-    }, [opt("at", "5").split(",").filter(Boolean).map(Number), opt("film", "10.3").split(",").filter(Boolean).map(Number), !!opt("out", "")]);
+    }, [opt("at", "5").split(",").filter(Boolean).map(Number), opt("film", "9.6").split(",").filter(Boolean).map(Number), !!opt("out", "")]);
     for (const o of r) {
       if (!o.rows) { tell(false, `${o.name}, ${o.km} km: no herd ${o.film ? "in a film of water" : "on dry ground"} within 300 m, so nothing was looked at`); continue; }
       const v = o.rows.map((q) => q.part), most = Math.max(...v), least = Math.min(...v);
@@ -1098,6 +1099,55 @@ try {
       }, [place, args.includes("--next")]);
       const sec = (v) => (v === undefined ? "at once" : `after ${v.toFixed(1)} s`);
       tell(r.same.every(Boolean) && r.land.flat().every((n) => !n) && r.stand.every(([a, b, c]) => a === b && !c) && r.pics.every(([, n]) => n === 0), `${r.km.toFixed(1)} km${r.readied ? ` (${r.readied > 0 ? `laid in full beforehand in ${(r.readied / 1000).toFixed(0)} s; on coming: ${r.lies0}` : "it was not laid in full beforehand"})` : ""}: the land within 256 m in full ${sec(r.at.by)}, all of the fine land ${sec(r.at.fine)}, the middle too ${sec(r.at.all)}, its hills' shadows after ${r.at.end.toFixed(1)}; against a laying of all of it: numbers that differ ${JSON.stringify(r.land)}, trees and low things ${JSON.stringify(r.stand)}, the picture ahead, behind and to the left ${JSON.stringify(r.pics)}`);
+    }
+    console.log(since());
+  }
+  if (what.includes("turns")) {
+    // (the view turned quickly, as a drag of the mouse does it, on the spot: what should be in the picture, or throw a sharp shadow and stands in it, and is in no list, frame by frame? By count, nothing drawn.
+    // It comes a frame or more late then, and pops in. Run with --patient, as on the page: without it all is chosen at once)
+    if (!args.includes("--patient")) console.log("(without --patient nothing can come late)");
+    for (const place of opt("at", "27.7,13.6").split(",").map(Number)) {
+      const r = await page.evaluate(async ([km, speeds]) => {
+        const P = painted, cam = P.parts.cam, e = P.eye, L = P.parts.light, two = [["trees", P.wood()], ["low", P.low()]], out = [], rest = (ms) => new Promise((f) => setTimeout(f, ms)), TOLD = 9;
+        await P.stand(km * 1000);
+        for (let k = 0; (P.busy() || k < 100) && k < 6000; k++) P.step(0), await rest(1);
+        P.quiet(true);
+        const half = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect), tan = Math.tan(half), points = (h, d) => (h / d) * 1303.7 * P.fine(), sun = L.dir, flat = Math.hypot(sun.x, sun.z), sx = sun.x / flat, sz = -sun.z / flat, NEAR = L.near, yaw0 = e.yaw;
+        for (const speed of speeds) {
+          e.yaw = yaw0;
+          for (const [, w] of two) w.again = true;
+          for (let k = 0; k < 40; k++) P.draw(0);
+          const r = { speed, frames: 0, late: 0, trees: 0, low: 0, tall: 0, near: 1e9, dark: 0, longest: 0 }, missing = new Map();
+          for (let f = 0; f < Math.min(60, Math.round((3.1 / speed) * 30)); f++) {
+            e.yaw += speed / 30;
+            const t = performance.now(); P.draw(1 / 30); r.longest = Math.max(r.longest, performance.now() - t);
+            await rest(8); r.frames++;
+            const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), n = { trees: 0, low: 0 }; let dark = 0;
+            for (const [name, w] of two) {
+              const have = new Set(), cast = new Set();
+              for (const k of w.kinds.values()) { for (const m of k.meshes) { for (const q of m?.list ?? []) have.add(q); for (const q of m?.cast?.list ?? []) cast.add(q); } for (const q of k.caster?.list ?? []) cast.add(q); }
+              const far = name === "low" ? 120 : 900;
+              for (const list of w.tiles.values()) for (const q of list) {
+                const x = w.T[q * 6] - w.ox - e.x, z = w.T[q * 6 + 2] - w.oz - e.z, d = Math.hypot(x, z), a = x * fx + z * fz, h = w.told[q * TOLD];
+                if (d > far || d < 4 || a < 3 || Math.abs(x * fz - z * fx) > a * tan) continue;
+                // (what goes with the distance is no loss, nor what no shape is there for yet, nor what a hill hides)
+                if (!w.kinds.get(w.told[q * TOLD + 8])?.meshes.some(Boolean) || (name === "low" && d > w.reach[2] * w.told[q * TOLD + 4] * 0.6)) continue;
+                if (!have.has(q) && points(h, d) > 4 && !P.horizon.hides(x, z, 1, w.T[q * 6 + 1] + h, 0)) n[name]++, (r.tall = Math.max(r.tall, points(h, d))), (r.near = Math.min(r.near, d));
+                const dx = x - fx * NEAR * 0.72, dz = z - fz * NEAR * 0.72;
+                if (d < 80 && !cast.has(q) && Math.abs(dx * sz - dz * sx) < NEAR * 0.95 && Math.abs(dx * sx + dz * sz) * sun.y < NEAR * 0.8) dark++;
+              }
+            }
+            if (n.trees + n.low + dark) r.late++;
+            r.trees = Math.max(r.trees, n.trees); r.low = Math.max(r.low, n.low); r.dark = Math.max(r.dark, dark);
+          }
+          out.push(r);
+        }
+        e.yaw = yaw0;
+        for (const [, w] of two) w.again = true;
+        P.quiet(false);
+        return { out, where: document.getElementById("place").textContent };
+      }, [place, opt("speeds", "1,2,3").split(",").map(Number)]);
+      for (const o of r.out) tell(!o.late, `${r.where}, turning by ${o.speed} a second: in ${o.late} of ${o.frames} frames something is missing${o.late ? `, at most ${o.trees} trees and ${o.low} low things in view (the tallest ${o.tall.toFixed(0)} points, the nearest ${o.near < 1e9 ? `${o.near.toFixed(0)} m off` : "none"}), and the sharp shadows of ${o.dark} that are` : ""}; the longest frame took the processor ${o.longest.toFixed(1)} ms`);
     }
     console.log(since());
   }

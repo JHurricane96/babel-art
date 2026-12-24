@@ -28,6 +28,7 @@ export function thinning(m: THREE.Material) {
     if (!sh.fragmentShader.includes("void main() {")) throw new Error("three's depth shader begins another way now");
     // (its grain lies still on the land: it went along with the square, and what dissolved flickered in its shadow)
     sh.uniforms.grid = GRID;
+    sh.vertexShader = `#define CASTS\n${sh.vertexShader}`;
     sh.fragmentShader = `uniform vec2 grid;\n${sh.fragmentShader.replace("void main() {", GRAIN.replace("gl_FragCoord.xy", "gl_FragCoord.xy + grid"))}`;
   };
   m.customProgramCacheKey = () => key + "thinning";
@@ -77,7 +78,7 @@ export const sharpen = (near: number, ahead = 0.72) => void ((SHARP.half = near)
   /** How high the ground lies where they are (m): the square lies on it, however high we are. */
   levelled = (y: number) => (SHARP.level = y);
 
-/** Whether what we walk right by dissolves before us. (Not for a check that looks on from behind us: nobody is ever seen walking there, and every bush passed was a seam, `walk.mjs onward`.) */
+/** Whether what is right before our eyes dissolves. (Not for a check that looks on from behind us: nobody is ever seen walking there, and every bush passed was a seam, `walk.mjs onward`.) */
 export const PARTS = { value: 1 };
 /** A tree goes over from one version to the next by dissolving, over some metres: both are drawn there, each in the places of the
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
@@ -95,11 +96,17 @@ const TREE = {
       float become = becomes(), calm = change.z < 0.0 ? 1.0 - become : 1.0; vec2 side = vec2(-blow.y, blow.x); vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing) + calm * side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
       float dip = calm * 0.06 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * c + id * 6.0) + 0.1 * v.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(c + id * 9.0));
       return o + more.x * mix(more.y, toCol.w, become) * calm * 0.011 * H * (0.3 + g) * vec3(sin(t * 3.9 + id * 40.0 + v.y * 1.1 + v.x), 0.7 * sin(t * 3.1 + id * 40.0 + v.z), sin(t * 4.4 + id * 80.0 + v.x * 0.9)); }`,
-  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : max(smoothstep(2.6, 4.2, d), 1.0 - parts), /* (what we walk right by dissolves before we are in it: a fern was gone at once at 2.5 m) */ max(smoothstep(band.z, band.w, d / j), ${LEAVES("turn.z")})); }
+  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, max(smoothstep(band.z, band.w, d / j), ${LEAVES("turn.z")})); }
     vec3 v = vec3(turn.x * q.x + turn.y * q.z, q.y, -turn.y * q.x + turn.x * q.z) * stand.w; n = vec3(turn.x * nq.x + turn.y * nq.z, nq.y, -turn.y * nq.x + turn.x * nq.z);
     // (far off a trunk is thinner than a point of the picture, and crowns floated over the bright lake behind them: the owner, 2026-12-24. So there it is no thinner than a brush would make it.)
     if (band.w > 1400.0 && more.x < 0.5) v.xz += normalize(n.xz + 1e-4) * clamp((distance(stand.xz, eyeAt.xz) - 180.0) * 0.0009, 0.0, 0.06 * stand.w);
-    a = stand.xyz + v; p = bends > 0.5 ? a + leans(v, T) : a;`,
+    a = stand.xyz + v; p = bends > 0.5 ? a + leans(v, T) : a;
+    // (what we walk right by: only so much of it dissolves as is within an arm's length or two of the eye, or a fern is a wall of green. All of it did, by how far its foot was: a prickly pear a third of the
+    // picture wide went see-through before us, and bushes melted in mid view, the owner's test page, 2026-12-24. Its shadow stays)
+    #ifndef CASTS
+    if (band.y <= 0.0 && parts > 0.5) vFade.x = smoothstep(0.6, 1.5, distance(p, eyeAt));
+    #endif
+    `,
 };
 /** The far version of what stands low, brought to the size of the one it takes over from: as made it covers a quarter more, and grew as one went away from it. */
 const STOUT = { decl: `${TREE.decl}\n#define STOUT 0.89`, pose: TREE.pose.replace("+ turn.x * q.z) * stand.w;", "+ turn.x * q.z) * stand.w * STOUT;") };
@@ -765,7 +772,7 @@ export class Wood {
   private made = { x: 1e9, z: 0 };
   private from1 = { x: 1e9, z: 0 };
   /** Where we were when last asked; how far we may go before what is chosen no longer serves (m): further when we take long strides. */
-  private last1 = { x: 1e9, z: 0 };
+  private last1 = { x: 1e9, z: 0, yaw: 0 };
   private slack = 8;
   /** Whether what is drawn was chosen from so far back that it must be chosen anew in this frame. At 30x trees were chosen nearly every frame, and never bushes in the same one: theirs grew old, and
    * one that had come near by then was in neither list (`walk.mjs stays`). */
@@ -773,6 +780,8 @@ export class Wood {
     const step = Math.hypot(cam.x - this.last1.x, cam.z - this.last1.z);
     return Math.hypot(cam.x - this.made.x, cam.z - this.made.z) + (step < 60 ? step : 0) > this.slack - 1;
   }
+  /** Whether the view was turned quickly since the frame before. */
+  swift = false;
   /** To be chosen anew, wherever we are; a little at a time will do. */
   again = false;
   /** How many things in view had no shape yet when it was last chosen. */
@@ -785,7 +794,11 @@ export class Wood {
     if (this.late(cam)) most = Infinity;
     const step = Math.hypot(cam.x - this.last1.x, cam.z - this.last1.z);
     if (step < 60) this.slack = Math.max(8, Math.min(24, 5 + 3.2 * step));
-    (this.last1.x = cam.x), (this.last1.z = cam.z);
+    // (and where the view is turned quickly, in this very frame: spread over some, a drag of the mouse brought bushes and trees 60 points high into the picture some frames late. The speed session, 2026-12-24)
+    const round = (a: number) => Math.abs(Math.atan2(Math.sin(cam.yaw - a), Math.cos(cam.yaw - a)));
+    this.swift = round(this.last1.yaw) > 0.025;
+    if (this.swift || (this.job && round(w.yaw) > 0.04)) most = Infinity;
+    (this.last1.x = cam.x), (this.last1.z = cam.z), (this.last1.yaw = cam.yaw);
     const gone = Math.hypot(cam.x - w.x, cam.z - w.z);
     // (what is chosen serves for 8 m. Or up: from higher we see over what hid them)
     if (!this.job && (this.again || gone > (most < Infinity ? 5.2 : 7) || Math.abs(cam.y - w.y) > RISE * 0.8 || Math.abs(Math.atan2(Math.sin(cam.yaw - w.yaw), Math.cos(cam.yaw - w.yaw))) > 0.1)) {
@@ -858,7 +871,7 @@ export class Wood {
         const ex = T[q * 6] - ox - cam.x,
           ez = T[q * 6 + 2] - oz - cam.z,
           e2 = ex * ex + ez * ez;
-        if (e2 > far2 || (e2 < 6.25 && PARTS.value)) continue;
+        if (e2 > far2) continue;
         const e = Math.sqrt(e2),
           j = told[q * TOLD + 4],
           size = this.low ? seenBy(told[q * TOLD]) : 1,
@@ -874,7 +887,7 @@ export class Wood {
           foot = flat * (T[q * 6 + 1] - level) - sun.y * (dx * sx + dz * sz),
           // (as far as we may go, and turn, before this is asked again; and its own width)
           wide = k.wide * told[q * TOLD],
-          edge = SHARP.half + (this.allCast ? 32 : Math.min(32, this.slack + 10 + wide)),
+          edge = SHARP.half + (this.allCast ? 32 : Math.min(32, this.slack + 14 + wide)),
           casts = by && Math.abs(dx * sz - dz * sx) < edge && foot + flat * k.root * told[q * TOLD] < edge && foot + flat * k.top * told[q * TOLD] > -edge && (this.allCast || falls(f, l, wide));
         if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)

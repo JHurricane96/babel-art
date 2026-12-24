@@ -75,6 +75,11 @@ export class Works {
   /** What is under the way there: whether it is water. */
   wet?: (x: number, z: number) => boolean;
   private busy = false;
+  private making = 0;
+  /** Is there more to come within sight just now? */
+  awaits(w: { along: number; long: number }) {
+    return this.on && (this.busy || this.making > 0 || (w.long > 400 && this.next < w.along + 1700 && this.next + 80 < w.long));
+  }
   /** What throws shadows beyond the sharp ones (Light.casters); and whether there is more of it than when this was last looked at. */
   casters?: THREE.Scene;
   cast = false;
@@ -89,7 +94,7 @@ export class Works {
   }
   private trip = 0;
   /** `make`: has the worker make one; `ready`: gets a mesh on to the card in a frame of its own; `clear`: nothing may grow there. */
-  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, private clearing: (at: [number, number, number][]) => void) {
+  constructor(private make: (way: [number, number][], seed: number, kind?: string, nth?: number) => Promise<Site | undefined>, private ready: (m: THREE.Mesh) => Promise<unknown> | unknown, /** Whether there is a picture to be seen. */ private seen: () => boolean, private clearing: (at: [number, number, number][]) => void) {
     this.group.add(this.smoke.mesh);
   }
   private dummy?: THREE.Mesh;
@@ -123,10 +128,13 @@ export class Works {
   }
   /** Have one made and stand it there. */
   async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string) {
-    const my = this.trip,
-      site = await this.make(way, seed, kind, this.nth);
+    const my = this.trip;
+    this.making++;
+    const site = await this.make(way, seed, kind, this.nth).finally(() => void this.making--);
     if (site?.kind === "great") this.nth++;
     if (!site || my !== this.trip) return undefined;
+    // (where nothing is shown yet, it is simply there)
+    soft &&= this.seen();
     const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE, ...STILL },
       a = new THREE.Vector4(soft ? 0 : 1, -30, FINE + 20, 0),
       b = new THREE.Vector4(soft ? 0 : 1, FINE + 20, 0, 0),

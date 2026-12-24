@@ -23,7 +23,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `climes.ts` | the light of each climate, mixed into the hour's |
 | `warm.mjs` | the page kept open for questions (`open`, `do FILE.js`): an answer in seconds. `walk.mjs ask --js=FILE` puts the same question once, and on the owner's laptop by the render desk |
 | `bench.mjs` | what a point of land costs, and a fingerprint of it, to tell whether a faster way still makes the same land (`--root=` another tree) |
-| `mirror.ts` | people and animals upside down in the film of water they stand in (salt flats, paddies), turned over at the height of the water where each point is seen in it: the film may fall two metres in fifty |
+| `mirror.ts` | people and animals upside down in the film of water they stand in (salt flats, paddies), turned over at the level of the water they are seen in, whether they stand in it or on the shore beyond |
 | `motes.ts` | what is in the air near us: snow, dust, seeds, fireflies, rain |
 | `show.ts` | "Show me" on the test page: where along the day a kind of animal, building, wonder or country can be looked at, and from where. `walk.mjs show --of=Elephants,Bridge` puts any of them on a sheet, `film --show=Elephants` films one |
 | `horizon.ts` | what hides what: how high the land stands each way we look, so that what is behind a hill is left out |
@@ -74,7 +74,8 @@ each square would be; `walk.mjs land` works it out again from the heights for ev
 behind us or behind a hill (`horizon.ts`, asked again after 7 m on foot or 2 m up); tufts that would not be up yet at their distance; and into the sun's
 square of sharp shadows only what stands in it as the sun sees it, wherever its shadow falls. The far woods' shadows are drawn anew after 45 m; animals' and people's, in a third row of the same picture, every frame (`figure` in `air.ts`), and only where there are any: until they were, a herd had no shadow before it came into the sharp ones' square. Land is drawn after what stands on it, the sky last. A shadow dissolves with its tree: until it did, shadows came and
 went at once. The grid of the sharp ones goes on in whole steps from where it lay last (`GRID` in `air.ts`), and the grain a shadow dissolves in lies still on the land. What stands where something is
-being built dissolves over 2.5 s before it is off the lists (`leave` in `plants.ts`).
+being built dissolves over 2.5 s before it is off the lists (`leave` in `plants.ts`). Of what we walk right by only so much dissolves as is within 1.5 m of the eye, point by point. Where the view is turned quickly all is chosen anew
+in that very frame (`swift`; `walk.mjs turns`). What is built in sight of a place we come to is waited for, 1.5 s at most, and is there when the picture is.
 
 **Speed.** The loop holds 30 a second. It draws smaller if a frame takes too long, never tries again what was too much, and remembers on that device what suited it.
 **Test speed** on the page walks for 14 s, then times a frame without each of its parts, and each step of it by itself (about two minutes on a phone; what it has is saved before the steps, too); it keeps the times, sizes, place, number of cores and the graphics chip's name in the
