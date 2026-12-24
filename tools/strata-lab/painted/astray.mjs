@@ -72,7 +72,8 @@ export const ASTRAY = async ([list, { secs, every, least, by, wait }]) => {
       for (let k = 0; k < q.length; k++) { const j = q[k], x = j % X, y = (j - x) / X; (sum += Math.abs(d[j])), (sx += x), (sy += y); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = x + u, r = y + v, n = r * X + p; if (p < 0 || r < 0 || p >= X || r >= Y || seen[n] || d[n] * sg < by) continue; seen[n] = 1; q.push(n); } }
       if (q.length < least) continue;
       const m = where(sx / q.length, sy / q.length) ?? where(q[0] % X, Math.floor(q[0] / X));
-      if (m && m[2] > 45) l.push({ n: q.length, by: (sg * sum) / q.length, x: sx / q.length, y: sy / q.length, at: m });
+      // (nearer than 90 m a tree's sharp shadow still has its nearest version's own gaps of light: there it takes more)
+      if (m && m[2] > 45 && q.length > (m[2] < 90 ? 4 : 1) * least) l.push({ n: q.length, by: (sg * sum) / q.length, x: sx / q.length, y: sy / q.length, at: m });
     }
     return l.sort((p, q) => q.n * Math.abs(q.by) - p.n * Math.abs(p.by));
   };

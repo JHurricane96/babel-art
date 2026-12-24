@@ -99,6 +99,8 @@ const text = (file) => (what.includes("nearing") ? readFileSync(join(HERE, file)
   KINDS = [...text("../vista/common.ts").matchAll(/\{ name: "([a-z-]+)", h: \[/g)].map((q) => q[1]),
   called = (k) => (k < 50 ? KINDS[k] : k >= 400 ? LANDS[k - 400] : `${k < 200 ? "bush" : k < 300 ? "rock" : k < 320 ? "ground" : "flower"}-${k}`) ?? `${k}`,
   wanted = opt("of", "").split(",").filter(Boolean).map((n) => (KINDS.includes(n) ? KINDS.indexOf(n) : LANDS.includes(n) ? 400 + LANDS.indexOf(n) : Number(n)));
+// (--root=FOLDER: the page of another checkout, with the checks of this one)
+if (opt("root", "")) from = join(resolve(opt("root")), "tools/strata-lab/painted");
 if (opt("as", "")) {
   const root = join(HERE, "../../.."), old = join(dir, "old");
   mkdirSync(old);
