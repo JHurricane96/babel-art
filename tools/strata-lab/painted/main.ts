@@ -931,10 +931,13 @@ async function trace(p: Spot, to: number): Promise<Fore["road"]> {
   while (wayAt[wayAt.length - 1] < past + to && cursor < dayEnd() - 1) {
     const [x, z] = way[way.length - 1],
       until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: tailOf(way) });
+      // (both pieces are smooth, and begin just where we stand: smoothed across once more, a sharp turn drew the way up to 40 m from under our feet, and whoever set off was pulled there at once)
+      here = wayAt[wayAt.length - 1] === past,
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: here ? [] : tailOf(way) });
     cursor = until;
     if (!d.way || d.way.length < 2) continue;
     if (way.length < 2) way = d.way;
+    else if (here) way.push(...d.way.slice(1));
     else append(way, d.way);
     wayAt = cumulativeOf(way);
     knots.push([wayAt[wayAt.length - 1] - past, cursor]);
