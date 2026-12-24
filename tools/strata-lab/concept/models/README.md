@@ -317,7 +317,7 @@ anything slow and heavy.
 `studio/poses.ts OUT.png bison` draws every clip in strips in Node, and checks what a picture does not show: the same points in every
 pose, no foot off its place or under the ground, near, middle and far one outline, triangles.
 
-### People: of a hamlet, on the ice, in the dunes (`painted-folk.ts`, `painted-folk-far.ts`, `painted-team.ts`; the bodies are `people.ts`'s)
+### People: of a hamlet, on the ice, in the dunes (`painted-folk.ts`, `painted-folk-far.ts`, `painted-well.ts`, `painted-team.ts`; the bodies are `people.ts`'s)
 
 In `BEASTS` with the animals, with the same clips, so the card draws them the same way. No faces. They face +x. `front`, `rear` and `top` are of the
 body standing. `raise` ends with them standing up (or sitting straight) and looking. Keep the grass under about 0.3 m where they are: it hides the work.
@@ -336,7 +336,11 @@ On the ice, one strongly coloured coat to a view: the fisher's red, or the ochre
 | `folk-hauler` | leaning into a rope over the shoulder, a loaded sled behind; grey-brown wool | 1.74 m, 3.6 m with the sled | 1,190 / 3,740 / 17,000 | they stand, the rope hangs: a look back at the load, a deep breath, the weight on the other leg | crossing the ice or a snowfield, level ground, alone, 20 to 60 m off and side on |
 | `folk-leader` | in a long blue robe and a pale head cloth, a tall staff that goes down once in two steps | 1.76 m | 500 / 1,980 / 9,030 | both hands on the staff, waiting: a look to one side, then back along the caravan | before the first camel of a caravan, 4 to 6 m ahead of its nose; or by `desertcamp` |
 | `folk-tea` | on a red rug, a brass pot in one hand: it goes up at arm's length and pours a long thin stream into a glass | 1.05 m kneeling | 780 / 2,320 / 10,300 | one glass poured, and held out to whoever sits beside them | by the fire of `desertcamp` 1, 4 or 5, 1.5 to 2.5 m from it, facing it. Kneels in every clip |
+| `folk-well` | a woman in ochre at a round stone well with a small shingled roof: one piece with the well, whose middle is 1.06 m before her | 1.64 m, the roof 2.9 m | 1,000 / 3,090 / 11,600 | four pulls on the rope, hand over hand, and the pail comes up over the edge; she swings it to the rim, stands and looks aside, lets it down again and looks after it | in the middle of a hamlet or beside its path, level ground, one to a hamlet; seen best from the side. Stands in every clip |
+| `folk-sweep` | a man in a straw hat at a low mud well with a sweep: a long pole on a forked trunk, stones bound to its thick end; a trough beside it. One piece, 7 m long, from the man at the origin to the weight at +x 6.7 m | 1.74 m, the pole's tip up to 5 m | 960 / 3,220 / 12,500 | he hauls the pole down against its weight, waits for the pail to fill, and the weight lifts it for him; he holds it on the rim and looks round | dry country: steppe, golden plains, the edge of the dunes, with camels, goats or cattle near the trough; alone, side on, 20 to 80 m off, on ground level to within 15 cm. Stands in every clip |
 | `dogteam` | five dogs in two pairs and one before them, their lines, a loaded sled, a driver on its runners; one piece, 8.5 m long, its middle at the origin | 1.8 m | 5,500 / 6,200 / 18,000 | the dogs lie in the snow and look about, the driver waits | blue ice, sea ice, snowfield, on ground level to within 10 cm over its length and wide turns only (it does not bend): one in view, 20 to 80 m off, crossing. `walk` is a trot, 2.2 m/s; `run` a gallop, 5 m/s; `raise` is the dogs getting up one after another, 2.5 s, and played backwards they lie down. It can come from afar, stop by the snow houses, rest, and go on |
+
+The pails of the two wells go down into the ground (1 m and 2.7 m), hidden by the land; `under` tells the check so. The dark in a well lies 15 cm below its rim, so grass up to that height does not show in it.
 
 A new one is a list of stances (`Stance` in `people.ts`: hips, bend, feet, where the hands close) and what they hold.
 

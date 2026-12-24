@@ -43,7 +43,7 @@ for (const name of names) {
         tris[detail] = p.mesh.indices!.length / 3;
       }
       if (short > 0.012 * b.middle) fault(`${name} ${c}: a foot that should be down is ${(short * 100).toFixed(1)} cm off its place`);
-      if (low < -0.035 * b.middle - 0.01) fault(`${name} ${c}: ${(-low * 100).toFixed(1)} cm under the ground`);
+      if (low < -0.035 * b.middle - 0.01 - ((b as { under?: number }).under ?? 0)) fault(`${name} ${c}: ${(-low * 100).toFixed(1)} cm under the ground`);
     }
     const most = (b.budget ?? beastBudget)[detail];
     if (tris[detail] > most) fault(`${name}: ${tris[detail]} triangles, over ${most}`);
