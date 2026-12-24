@@ -32,7 +32,7 @@ export function thinning(m: THREE.Material) {
 }
 /** The light on a tree, and where it is left out while it dissolves. */
 function fading<M extends THREE.Material>(m: M): M {
-  lit(m);
+  lit(m, 7);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
@@ -51,7 +51,7 @@ const REACH: Reach = [72, 260, 1700],
   /** And that where far ones are pictures (cards.ts), on a small screen: a bush of a metre is 7 points high at 42 m there. (The near ones as far as on a wall: nearer by, a creeper's leaves were seen to be fewer and larger.) */
   LOW_FLAT: Reach = [26, 42, 270],
   /** How far (m) low things throw sharp shadows then: by their middle version, all of them. (By the plainest, a round lump, a thorn bush laid a dark patch on the grass.) */
-  LOW_CASTS = 60;
+  LOW_CASTS = 90;
 /** How much further (or less far) than that a low thing is to be seen, by how tall it is (m): all were gone at one distance, a stone and a thicket, and came in there all at once
  * as one went fast (the owner, 2026-12-23: they "pop in and out"). In the shader too. */
 const seenBy = (h: number) => Math.min(1.8, Math.max(0.5, 0.35 + 0.65 * h)),
@@ -68,8 +68,12 @@ const TALLEST = 2.6,
 const OVER = [0.92, 1.08];
 const SEEDS = 6;
 const TILE = 64,
-  /** The square of sharp shadows (Light.near, its middle ahead of us), and some metres round it, as far as we may go before the lists are made again. */
-  SHARP = { half: 112, ahead: 58 };
+  /** The square of sharp shadows, and some metres round it, as far as we may go before the lists are made again. */
+  SHARP = { half: 112, ahead: 58, level: 0 };
+/** Sharp shadows lie in a square of so many metres to each side (Light.near), its middle ahead of us. */
+export const sharpen = (near: number) => void ((SHARP.half = near + 32), (SHARP.ahead = near * 0.72)),
+  /** How high the ground lies where they are (m): the square lies on it, however high we are. */
+  levelled = (y: number) => (SHARP.level = y);
 
 /** A tree goes over from one version to the next by dissolving, over some metres: both are drawn there, each in the places of the
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
@@ -105,6 +109,8 @@ const AFAR = {
 };
 /** Writes how far from the sun things stand (Light's far shadows). */
 export const SHADE = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "attribute vec4 stand, turn; varying float z; void main(){ vec3 v = vec3(turn.x * position.x + turn.y * position.z, position.y, -turn.y * position.x + turn.x * position.z) * stand.w + stand.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: "varying float z; void main(){ gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }" });
+/** The same for what stands by itself, where its matrix puts it. */
+export const SHADE1 = new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, vertexShader: "varying float z; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); z = gl_Position.z * 0.5 + 0.5; }", fragmentShader: SHADE.fragmentShader });
 /** (three notes how many instances a shape has room for when it first draws it, and never draws more: to be told when there is room for more.) */
 const grew = (g: THREE.InstancedBufferGeometry) => void ((g as { _maxInstanceCount?: number })._maxInstanceCount = undefined);
 /** Trees on their land: as given, by tile, and for each its height, turn (2), pace, line, hue (3) and shape. */
@@ -126,7 +132,7 @@ interface Cast {
 }
 interface Kind {
   meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; change: THREE.Vector3; count: number; list: number[]; /** What it will draw when all is chosen. */ next: number[]; cast?: Cast }[];
-  /** Its far version once more, for the woods' far shadows (Light.follow): all the trees of its shape, whichever version they are seen in. */
+  /** Its last version once more, for the shadows beyond the sharp ones (Light.follow): all of its shape, whichever version they are seen in. */
   shade?: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; count: number };
   /** Its picture, where far ones are drawn as such; and what throws its shadow then. */
   card?: Slot;
@@ -272,6 +278,11 @@ export class Wood {
     this.fine = f;
     this.measure();
   }
+  /** Choose anew what is drawn, from the next frame on. */
+  anew() {
+    this.was.x = 1e9;
+    this.job = undefined;
+  }
   private measure() {
     // (What stands low keeps its distances whatever the picture's size: its far versions are too plain to come nearer, and it costs little. Trees' near ones go by that
     // size, which is most of what they cost; the plain far ones only some of the way, for they are told by their outline.)
@@ -364,7 +375,7 @@ export class Wood {
     }
     mesh.castShadow = false;
     mesh.userData.casts = lod < 2;
-    if (this.casters && lod === 2) {
+    if (this.casters && lod === (this.low ? 1 : 2)) {
       const h = new THREE.InstancedBufferGeometry();
       h.setAttribute("position", g.getAttribute("position"));
       h.setIndex(g.index);
@@ -372,6 +383,7 @@ export class Wood {
       k.shade = { mesh: new THREE.Mesh(h, SHADE), g: h, count: 0 };
       k.shade.mesh.frustumCulled = false;
       this.casters.add(k.shade.mesh);
+      this.cast = true;
     }
     return mesh;
   }
@@ -538,8 +550,10 @@ export class Wood {
   };
   private ox = 0;
   private oz = 0;
-  /** All trees within `r` m, as the woods' far shadows need them: a few kinds at a time, which are given to be drawn. */
-  *shades(cam: { x: number; z: number }, r: number): Generator<THREE.Mesh[]> {
+  /** More shapes can throw a far shadow than could when this was last looked at. */
+  cast = false;
+  /** All within `r` m that are at least `tall` (m), and are seen at all, as the shadows beyond the sharp ones need them: a few kinds at a time, which are given to be drawn. */
+  *shades(cam: { x: number; z: number }, r: number, tall = 0): Generator<THREE.Mesh[]> {
     const { T, told, ox, oz } = this,
       by = new Map<number, number[]>();
     let n = 0;
@@ -548,7 +562,13 @@ export class Wood {
         cx = (tx + 0.5) * TILE - ox - cam.x,
         cz = (key - tx * 4096 + 0.5) * TILE - oz - cam.z;
       if (Math.abs(cx) > r + TILE || Math.abs(cz) > r + TILE) continue;
-      for (const q of list) (by.get(told[q * TOLD + 8]) ?? by.set(told[q * TOLD + 8], []).get(told[q * TOLD + 8])!).push(q);
+      for (const q of list) {
+        if (this.low) {
+          const h = told[q * TOLD];
+          if (h < tall || Math.hypot(T[q * 6] - ox - cam.x, T[q * 6 + 2] - oz - cam.z) > this.reach[2] * told[q * TOLD + 4] * seenBy(h) * 0.9) continue;
+        }
+        (by.get(told[q * TOLD + 8]) ?? by.set(told[q * TOLD + 8], []).get(told[q * TOLD + 8])!).push(q);
+      }
       if ((n += list.length) > 2500) (n = 0), yield [];
     }
     let out: THREE.Mesh[] = [];
@@ -722,7 +742,8 @@ export class Wood {
       flat = Math.hypot(sun.x, sun.z) || 1,
       sx = sun.x / flat,
       sz = -sun.z / flat,
-      about = reach[1] * 1.25 + 70;
+      about = reach[1] * 1.25 + 70,
+      level = SHARP.level;
     const flats = this.flats,
       plain = !!flats && this.low;
     for (const k of this.kinds.values()) {
@@ -757,7 +778,7 @@ export class Wood {
           seen = shown && f > -18 && Math.abs(ex * fz - ez * fx) < Math.max(0, f) * tan + 26,
           dx = ex - fx * SHARP.ahead,
           dz = ez - fz * SHARP.ahead,
-          foot = flat * (T[q * 6 + 1] - cam.y + 3) - sun.y * (dx * sx + dz * sz),
+          foot = flat * (T[q * 6 + 1] - level) - sun.y * (dx * sx + dz * sz),
           casts = by && Math.abs(dx * sz - dz * sx) < SHARP.half && foot < SHARP.half && foot + flat * told[q * TOLD] > -SHARP.half;
         if (plain && casts && e < LOW_CASTS + 8) k.caster?.next.push(q);
         // (in both lists where it goes over, and as far as we may walk before this is asked again)
