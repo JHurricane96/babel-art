@@ -36,7 +36,7 @@
 //   echo    lines in the sky that follow a hard edge (a far ridge, a crown)? How uneven the sky is just outside the skyline, against further off, with each brush step left out in turn
 //           (--show="Water mill" or --place=N, --w=960 --h=540, --out=PATH for the pictures; --few: only as it was and as it is)
 //   passes  what each step of a frame costs, one by one, each done many times over (--sizes=3840x2160,1920x1080 --weather=day,storm --ways="over=2 over=1"; --show="Sea of cloud": before one of the things in the page's own list)
-//   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card)
+//   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card) (--profile: by function)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
@@ -1303,11 +1303,14 @@ try {
           }, [w, h, weather, Number(opt("times", 4)), Number(opt("tries", 3)), way, !!opt("show", "")]),
           sum = r.steps.reduce((a, s) => a + s.ms, 0);
         console.log(`\n${size}, ${weather}${way && `, ${way}`}: a frame ${r.whole.toFixed(1)} ms; its ${r.steps.length} steps together ${sum.toFixed(1)}; to change pictures ${r.change.toFixed(3)} each${r.sea > 0.003 ? `; a sea of cloud (${r.sea.toFixed(2)})` : ""}`);
-        for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
+        for (const s of r.steps) console.log(`${s.ms.toFixed(2).padStart(8)}${s.give === undefined ? "" : ` ±${s.give.toFixed(2).padEnd(5)}`}  ${s.name.padEnd(34)} ${s.size.padEnd(32)} ${(s.tris / 1e6).toFixed(2).padStart(5)}M, ${s.calls} draws`);
         console.log(`          the scene without: ${Object.entries(r.sceneWithout).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
         console.log(since());
       }
   if (what.includes("late")) {
+    // (--profile: and which functions it is that take the time, their own, of what is not waiting)
+    const cdp = args.includes("--profile") && (await page.context().newCDPSession(page));
+    if (cdp) await cdp.send("Profiler.enable"), await cdp.send("Profiler.setSamplingInterval", { interval: 200 }), await cdp.send("Profiler.start");
     const r = await page.evaluate(async ([pace, lays, most, drawn]) => {
       const P = painted, L = P.parts, all = [], gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => P.notes.filter((n) => n.what === "fine").length;
       let now = {}, deep = [];
@@ -1338,6 +1341,18 @@ try {
       P.quiet(false);
       return { all, along: P.where().along, anew: anew.sort((a, b) => a - b)[4], tell: { ...L.land.tell }, sum, jobs: P.jobs, room: least };
     }, [pace, Number(opt("lays", 3)), Number(opt("s", 70)), args.includes("--drawn")]);
+    if (cdp) {
+      const { profile: P } = await cdp.send("Profiler.stop"), own = new Map(), at = new Map(P.nodes.map((n) => [n.id, n])), up = new Map();
+      for (const n of P.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+      P.samples.forEach((id, k) => {
+        const n = at.get(id), f = n.callFrame, name = `${f.functionName || "(no name)"} ${f.lineNumber + 1}:${f.columnNumber}`;
+        if (/^\((idle|program|garbage)/.test(f.functionName) && !/garbage/.test(f.functionName)) return;
+        const o = own.get(name) ?? own.set(name, { ms: 0, by: new Map() }).get(name), d = P.timeDeltas[k] / 1000, p = at.get(up.get(id))?.callFrame.functionName || "(no name)";
+        o.ms += d; o.by.set(p, (o.by.get(p) ?? 0) + d);
+      });
+      console.log(`  by function, ms a frame of its own (and who called it most):`);
+      for (const [n, o] of [...own].sort((a, b) => b[1].ms - a[1].ms).slice(0, Number(opt("top", 28)))) console.log(`  ${(o.ms / r.all.length).toFixed(2).padStart(6)}  ${n}  < ${[...o.by].sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]).join(", ")}`);
+    }
     const T = r.all.map((f) => f.ms).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1);
     console.log(`${T.length} frames, ${Math.round(r.along)} m, ${args.includes("--drawn") ? "" : "nothing drawn: "}the processor's half take ${q(0.5)} ms, 99 in 100 under ${q(0.99)}, the longest ${q(1)}`);
     console.log(`  the land's patches chosen anew: ${r.anew.toFixed(1)} ms (${r.tell.drawn} drawn, ${r.tell.hidden} hidden; which: ${r.sum})`);

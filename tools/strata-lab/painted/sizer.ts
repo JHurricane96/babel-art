@@ -45,6 +45,18 @@ export class Sizer {
   get held(): Held {
     return { scale: this.scale, ...(this.failed < Infinity ? { failed: this.failed, when: this.when } : {}) };
   }
+  /** What a frame takes once the chip is awake (ms). `time`: some frames on end, waited for, and what one of them took. A chip that had nothing to do is slow at first: on the owner's laptop a frame took
+   * 28 ms just after opening, and 12.8 on the walk (2026-12-24). So where the first times are long it is kept at it, a second or so, or until it is quick; where they are short nothing is waited for. */
+  wake(time: () => number, clock: () => number = () => performance.now()): number {
+    const began = clock();
+    let best = time();
+    while (best > this.every * 0.4 && clock() - began < 1200) {
+      best = Math.min(best, time());
+      // (so slow that no waking makes up for it: a phone is not kept waiting)
+      if (best > this.every * 2.5 && clock() - began > 500) break;
+    }
+    return best;
+  }
   /** Before the first picture: a frame of the present size takes so long, waited for to its end. Gives how long it will take at the size it settles on. (The part that does not go by the size is
    * reckoned with it: so it asks for less than it might have.) */
   open(cost: number): number {

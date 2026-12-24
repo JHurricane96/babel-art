@@ -207,6 +207,8 @@ let dev: Develop | undefined,
   style: Styler | undefined,
   /** How fine the picture is, against one of 1080 lines on a wall: trees, grass and shadows are drawn as finely as shows in it. */
   fine = 1,
+  /** Test speed: held at this, however large the picture (0: not held). */
+  fineAs = 0,
   /** (What suited this device last time, if we have been here: looking for it is a stutter each time.) */
   scale = sizer.scale,
   size = { w: 0, h: 0 },
@@ -231,7 +233,7 @@ function resize() {
   // (on an upright screen, as much to the sides as keeps the scene a scene)
   cam.fov = w >= h ? 45 : 58;
   cam.updateProjectionMatrix();
-  fine = Number(Q.get("fine")) || Math.max(0.27, Math.min(1, Math.min(h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)) / 1303.7));
+  fine = fineAs || Number(Q.get("fine")) || Math.max(0.27, Math.min(1, Math.min(h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)) / 1303.7));
   LINES.value = Math.min(1, FINE / w) * h / (2 * Math.tan((cam.fov * deg) / 2));
   wood.setFine(fine);
   low.setFine(fine);
@@ -1863,11 +1865,13 @@ async function test() {
       brushes = st.draw,
       strip = 1024 / STRIPS,
       storm = light.storm,
+      sharp1 = renderer.shadowMap.render,
       own = scale,
       samples = dev.main.samples,
       shadow = light.sun.shadow.mapSize.x,
       things = scene.children.filter((o) => o.visible && !(o as THREE.Light).isLight && o !== light.sun.target && o !== light.flash.target),
-      sized = (k: number) => ((scale = own * k), resize()),
+      // (what stands in the picture stays as it is: a larger one has finer trees and grass, and half of what "twice the points" cost was that)
+      sized = (k: number) => ((fineAs = k === 1 ? 0 : fine), (scale = own * k), resize()),
       tries: [string, () => void, () => void][] = [
         ["whole", () => {}, () => {}],
         ["grass", ...hide(grass.group)],
@@ -1875,7 +1879,8 @@ async function test() {
         ["low", ...hide(low.group)],
         ["land", ...hide(land.mesh)],
         ["sky", ...hide(sky)],
-        ["nearShadows", () => void (light.sun.castShadow = false), () => void (light.sun.castShadow = true)],
+        // (only their drawing: were the sun told to throw none, every program would be another, and made anew in the middle of it: that read 42 ms where the whole took 13)
+        ["nearShadows", () => void (renderer.shadowMap.render = () => {}), () => void (renderer.shadowMap.render = sharp1)],
         ["brushes", () => void (st.draw = () => ""), () => void (st.draw = brushes)],
         ["storm", () => void (light.storm = undefined), () => void (light.storm = storm)],
         // (the same with twice the points, and with half: is it the points of the picture, or what stands in it?)
@@ -1934,7 +1939,7 @@ async function test() {
     // (so far, in case it is left before its end)
     await put();
     // and each step of a frame by itself, done many times over
-    out.passes = await stepwise(frame, lite ? { times: 8, tries: 1 } : { times: 16, tries: 2 }, (k) => tell(`Testing… step by step, ${75 + Math.round(k * 25)}%`));
+    out.passes = await stepwise(frame, lite ? { times: 2, tries: 1 } : { times: 8, tries: 2 }, (k) => tell(`Testing… step by step, ${75 + Math.round(k * 25)}%`));
     const saved = await put();
     (window as any).painted.tested = out;
     tell(`${saved ? "Saved" : "Not saved"}: ${Math.round(1000 / at(0.5))} fps, longest ${Math.round(at(1))} ms`);
@@ -1954,7 +1959,7 @@ function stepwise(rest: () => Promise<unknown>, how?: { times?: number; tries?: 
   steadily = true;
   // (the grass is placed anew each time: on a walk that is every few metres)
   return passes(renderer, scene, () => (grass.again(), draw(1 / 30)), () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), { grass: [grass.group], trees: [wood.group], low: [low.group], built: [works.group], land: [land.mesh, land.water], sky: [sky] }, rest, { ...how, on }).then((o) => ({
-    whole: round(o.whole), change: Math.round(o.change * 1000) / 1000, steps: o.steps.map((s) => ({ ...s, ms: round(s.ms) })), sceneWithout: Object.fromEntries(Object.entries(o.sceneWithout).map(([k, v]) => [k, round(v)])),
+    whole: round(o.whole), change: Math.round(o.change * 1000) / 1000, steps: o.steps.map((s) => ({ ...s, ms: round(s.ms), give: round(s.give ?? 0) })), sceneWithout: Object.fromEntries(Object.entries(o.sceneWithout).map(([k, v]) => [k, round(v)])),
   })).finally(() => (steadily = false));
 }
 let testedAt = -1e9;
