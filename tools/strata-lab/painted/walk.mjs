@@ -19,6 +19,7 @@
 //   shadows do they end some way round us, or change there? From 60 m up, what lies in shadow at each distance, against the same with sharp ones everywhere (--at=km,...; --out=PATH; --turn=radians)
 //   company do the animals' and people's shadows and reflections come and go with them, or change as we come nearer? One herd, seen as large from every distance: how much of the picture is its shadow
 //           (the nearest herd on dry ground at --at=km,...), and how much its reflection for each point of itself (--film=km,...: the nearest in a film of water) (--out=PATH)
+//   behind  walking on, or going up: does a tree or a bush come late from behind a hill, or for want of its shape? What is in plain sight and in no list (--at=km,... --ways=1,6,30,up7,up30 --s=8 --patient; --wrong=30: does it see a fault)
 //   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
@@ -1100,6 +1101,56 @@ try {
       }, [place, args.includes("--next")]);
       const sec = (v) => (v === undefined ? "at once" : `after ${v.toFixed(1)} s`);
       tell(r.same.every(Boolean) && r.land.flat().every((n) => !n) && r.stand.every(([a, b, c]) => a === b && !c) && r.pics.every(([, n]) => n === 0), `${r.km.toFixed(1)} km${r.readied ? ` (${r.readied > 0 ? `laid in full beforehand in ${(r.readied / 1000).toFixed(0)} s; on coming: ${r.lies0}` : "it was not laid in full beforehand"})` : ""}: the land within 256 m in full ${sec(r.at.by)}, all of the fine land ${sec(r.at.fine)}, the middle too ${sec(r.at.all)}, its hills' shadows after ${r.at.end.toFixed(1)}; against a laying of all of it: numbers that differ ${JSON.stringify(r.land)}, trees and low things ${JSON.stringify(r.stand)}, the picture ahead, behind and to the left ${JSON.stringify(r.pics)}`);
+    }
+    console.log(since());
+  }
+  if (what.includes("behind")) {
+    // (walking on, or going up as by the E key, does anything come late from behind a hill, or for want of its shape? What the eye has a clear line to and is in no list, frame by frame, and what should be
+    // seen in full in a version that is not made yet. By count, nothing drawn, in time as it passes: --patient, as on the page. `--ways=1,6,30,up7,up30`: paces, and metres a second straight up)
+    for (const km of opt("at", "34.4,14.2,27.7").split(",").map(Number)) {
+      const r = await page.evaluate(async ([km, ways, secs, wrong]) => {
+        const P = painted, cam = P.parts.cam, e = P.eye, G = P.parts.grids, two = [["tree", P.wood()], ["low", P.low()]], out = [], rest = (ms) => new Promise((f) => setTimeout(f, ms)), TOLD = 9, tan = Math.tan(Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect)), PT = 1303.7 * P.fine();
+        // (does it see a fault when there is one? --wrong=30: things are taken for hidden though their tops stand 30 m over the hill)
+        if (wrong) { const h = P.horizon, was = h.hides.bind(h); h.hides = (x, z, r, top, stay) => was(x, z, r, top - wrong, stay); }
+        for (const way of ways) {
+          const up = way.startsWith("up") ? Number(way.slice(2)) : 0;
+          e.up = 1.7; await P.stand(km * 1000);
+          for (let k = 0; (P.busy() || k < 100) && k < 6000; k++) P.step(0), await rest(1);
+          P.quiet(true); for (let k = 0; k < 40; k++) P.draw(0);
+          if (!up) P.walk(true, Number(way));
+          const r = { way, frames: 0, late: 0, most: 0, tall: 0, what: "", lack: 0, lacks: 0, longest: 0 }, from = P.where().day, F = Math.round(up ? (58 / up + 1) * 30 : secs * 30);
+          for (let f = 0; f < F; f++) {
+            const t = performance.now();
+            if (up) e.up = Math.min(60, e.up + up / 30);
+            P.step(1 / 30); P.draw(1 / 30); r.longest = Math.max(r.longest, performance.now() - t); r.frames++;
+            const X = e.x, Z = e.z, Y = cam.position.y, o = P.origin(), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw); let n = 0;
+            for (const [name, w] of two) {
+              const have = new Set(); for (const k of w.kinds.values()) for (const m of k.meshes) for (const q of m?.list ?? []) have.add(q);
+              const far = name === "low" ? 120 : 1200;
+              for (const list of w.tiles.values()) {
+                const c = list[0]; if (c === undefined || Math.abs(w.T[c * 6] - w.ox - X) > far + 64 || Math.abs(w.T[c * 6 + 2] - w.oz - Z) > far + 64) continue;
+                for (const q of list) {
+                  if (have.has(q)) continue;
+                  const x = w.T[q * 6] - w.ox - X, z = w.T[q * 6 + 2] - w.oz - Z, d = Math.hypot(x, z), a = x * fx + z * fz, h = w.told[q * TOLD];
+                  if (d > far || d < 4 || a < 3 || Math.abs(x * fz - z * fx) > a * tan || !w.kinds.get(w.told[q * TOLD + 8])?.meshes.some(Boolean) || (name === "low" && d > w.reach[2] * w.told[q * TOLD + 4] * 0.6)) continue;
+                  // (how much of it stands over what lies between, in points of the picture)
+                  const top = (w.T[q * 6 + 1] + h - Y) / d, foot = (w.T[q * 6 + 1] - Y) / d; let ridge = -1e9;
+                  if ((top - foot) * PT < 4) continue;
+                  for (let s = 4; s < d * 0.985 && ridge < top; s += Math.max(2, s * 0.02)) ridge = Math.max(ridge, (G.height(X + o.x + (x * s) / d, Z + o.z + (z * s) / d) - Y) / s);
+                  const seen = (top - Math.max(ridge, foot)) * PT; if (seen < 3) continue;
+                  n++; if (seen > r.tall) (r.tall = seen), (r.what = `${name} ${w.T[q * 6 + 4]} at ${d.toFixed(0)} m, ${P.where().up.toFixed(0)} m up`);
+                }
+              }
+            }
+            if (n) r.late++, (r.most = Math.max(r.most, n));
+            const lacks = P.wood().lacks + P.low().lacks; if (lacks) r.lack++, (r.lacks = Math.max(r.lacks, lacks));
+            await rest(Math.max(0, 33 - (performance.now() - t)));
+          }
+          P.walk(false); P.quiet(false); e.up = 1.7; r.gone = P.where().day - from; out.push(r);
+        }
+        return { out, where: document.getElementById("place").textContent };
+      }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0))]);
+      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most` : ""}; the longest frame took the processor ${o.longest.toFixed(1)} ms`);
     }
     console.log(since());
   }
