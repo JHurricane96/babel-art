@@ -327,8 +327,11 @@ export class Wood {
   }
   /** From where to where it becomes the next version: once the one before is gone, and done before the next begins to come in. (Below 0: that one has only the great movements of the wind.) */
   private becomes(m: { change: THREE.Vector3 }, lod: number) {
-    const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]];
-    m.change.set(Math.max(a * OVER[1], b * 0.27), lod === 2 || ((this.whole || (this.low && this.flats)) && lod) ? 0 : b * OVER[0], !lod ? 1 : this.low ? 0.89 : -1);
+    const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]],
+      // (a tree: from 12 of 72 m, and from 150 of 260. The middle one began to turn into the last, which is smooth lumps, where the nearest had just ended: hardly a tree was ever itself, and from 78 to 120 m off crowns
+      // were smooth red shields that broke up into leaves as one came: the owner's films of 2026-12-24, `walk.mjs still --painted`. The nearest one, the slower it goes the less is seen of it)
+      from = this.low ? 0.27 : lod ? 0.58 : 0.167;
+    m.change.set(Math.max(a * OVER[1], b * from), lod === 2 || ((this.whole || (this.low && this.flats)) && lod) ? 0 : b * OVER[0], !lod ? 1 : this.low ? 0.89 : -1);
   }
   /** From where to where (m) a version comes in, and goes out. */
   private bandOf(lod: number): [number, number, number, number] {
