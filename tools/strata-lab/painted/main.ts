@@ -9,7 +9,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec, hash2 } from "../vista/common";
 import { PART } from "../vista/grids";
-import { append, cumulativeOf, pointAt } from "../vista/journey";
+import { append, cumulativeOf, pointAt, tailOf } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
 import { REGIONS, regionOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
@@ -904,7 +904,7 @@ async function trace(p: Spot, to: number): Promise<Fore["road"]> {
   while (wayAt[wayAt.length - 1] < past + to && cursor < dayEnd() - 1) {
     const [x, z] = way[way.length - 1],
       until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: tailOf(way) });
     cursor = until;
     if (!d.way || d.way.length < 2) continue;
     if (way.length < 2) way = d.way;
@@ -921,7 +921,7 @@ async function find(to: number) {
   while (my === trip && wayEnd() < to && cursor < dayEnd() - 1) {
     const [x, z] = way[way.length - 1],
       until = Math.min(dayEnd(), cursor + 2500),
-      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until });
+      d = await ask({ type: "way", coarse: coarse.pts, coarseAt: coarse.at, x, z, to: until, tail: tailOf(way) });
     if (my !== trip) return;
     cursor = until;
     if (!d.way || d.way.length < 2) continue;
