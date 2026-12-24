@@ -48,6 +48,7 @@
 //   casters what throws a sharp shadow is only what can throw one into view: is the picture the same to the last point as with all of it? (--at=km,... --turns=0,1.6)
 //   first   before the first picture of a place, the land that is not in view is only sketched, and laid in full behind it: is anything to be seen of that? (What drifts in the air is left out: it is never twice in the same place, and blown sand looked like a fault.) (--places=0,2,4,6; --parts: with what left out is it gone? --whole: all of the land from the start, to see what else changes)
 //   lacks   the shapes of trees and bushes are made as one comes near them: walking on at once from a place just come to, is any late? (--places=2,5 --paces=6,30 --s=12)
+//   still   what changes in a picture that is held still while the walker goes on: versions of trees, their shadows (--at=km,... --pace=30 --up=35 --pitch=-0.62 --out=X)? As one sees it who holds the ground still in a film
 //   floor   how much of the ground in the walker's own picture goes light or dark within a third of a second, by how far off (--at=7.5,... --pace=30 --up=30 --out=X)? What a shadow's handover costs on the way there; `kinds` says what it is worth at the edge
 //   blanks  while the wood is chosen anew, spread over frames as on the page (--patient --lite --pace=30): is every kind that stands far off drawn in every frame, as a shape or as a picture, and not as both? Nothing is drawn. (It found 26 that were not, in a page that hid the shapes too soon and had room for 8 kinds.)
 //   hops    on and back along the day by the steps beside its bar (--places=2,4 --steps=100,-300,1000): is one where one asked to be, does what is laid afterwards show, and is it as it was where one has been?
@@ -70,6 +71,7 @@ import { fileURLToPath } from "node:url";
 import { LAUNCH } from "../vista/harness/lib.mjs";
 import { ASTRAY, journeys } from "./astray.mjs";
 import { FLOOR } from "./floor.mjs";
+import { STILL } from "./still.mjs";
 import { ASK, HELP } from "./help.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url)),
   args = process.argv.slice(2),
@@ -814,6 +816,13 @@ try {
   if (what.includes("floor")) {
     // how much of the ground in the walker's own picture goes light or dark within a third of a second (floor.mjs)? --at=7.5,10.8,34.3 [--pace=30] [--up=30] [--out=X: X-0.jpg ..., the ground at six moments]
     const r = await page.evaluate(FLOOR, [opt("at", "7.5").split(",").map(Number), { pace: Number(opt("pace", 30)), up: Number(opt("up", 30)), png: !!opt("out", "") }]);
+    for (const o of r.out) tell(...o);
+    r.shots.forEach((b, i) => writeFileSync(`${opt("out")}-${i}.jpg`, Buffer.from(b, "base64")));
+    console.log(since());
+  }
+  if (what.includes("still")) {
+    // what changes in a picture held still while the walker goes on (still.mjs)? --at=10.8,11.9 [--pace=30] [--up=35] [--pitch=-0.62] [--n=16: looks, 15 a second] [--out=X: X-0.jpg ...]
+    const r = await page.evaluate(STILL, [opt("at", "10.8").split(",").map(Number), { pace: Number(opt("pace", 30)), up: Number(opt("up", 35)), pitch: Number(opt("pitch", -0.62)), n: Number(opt("n", 16)), png: !!opt("out", "") }]);
     for (const o of r.out) tell(...o);
     r.shots.forEach((b, i) => writeFileSync(`${opt("out")}-${i}.jpg`, Buffer.from(b, "base64")));
     console.log(since());
