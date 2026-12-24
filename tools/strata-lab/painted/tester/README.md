@@ -5,6 +5,18 @@
 **`truth.js` does not see what is wrong in the land itself.** It holds the page against a better drawing of the same land; a lake cut off along a ruler is in both and makes no mark (73ce74b, 2026-12-24, found by eye in a picture taken for something else). For the
 land there are `shores.ts` and `straight.ts`; run both, on both versions, whenever `regions.ts`, `land.ts`, `grids.ts` or the engine changed.
 
+**What else is alike in both pictures, and so makes no mark** (each needs a look by eye, or a check of its own):
+
+- the land: shape, water, countries and their borders, roads. By arithmetic: `shores.ts`, `straight.ts`; `landsame.ts` says whether two versions have the same land, to the last bit
+- where things stand: trees in water or on a road, houses askew, rocks through houses, a herd on a slope or in a tree
+- the things' own shapes: a tree that is wrong in its finest version is wrong in both; so is a missing part
+- animals, people, birds: poses, gaits, feet that slide, where they go (`feet.js`, `herds.js` for some of it); B is told the same as A
+- colours and light: exposure, haze, the hour, the colour of a country; a jump of the light in time too, for both take it from the same clock
+- the sky, clouds, the storm, rain and wind as such: whether they move rightly, or jump
+- the water's waves and its mirror's far part; the ground's own painting and its repeats
+- the camera's way: through a hill, a tree or a house, or a jerk (`sweep.js` walks, it does not judge)
+- anything outside three.js: the brushes, the buttons, sound, and the speed
+
 **What we switched off comes first.** Whatever is left out for the sake of a quiet picture is a blind spot. Until 2026-12-24, 12:10 every look, of the
 tester and of everybody else, ran without animals and people; and it is they who spoil the woods' far shadows (`Light.figure()` moves the camera through
 which those are still being drawn). Nothing is left out of A any more that can be kept and shown to B too.

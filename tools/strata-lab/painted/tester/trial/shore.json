@@ -1,0 +1,114 @@
+[
+ {
+  "secs": 1.6,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.8,
+   1.6
+  ],
+  "stand": 0.4,
+  "name": "film1high",
+  "at": 10.72,
+  "pace": 30,
+  "up": 56,
+  "pitch": -0.4,
+  "further": 2.4,
+  "open": 2.4
+ },
+ {
+  "secs": 1.6,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.8,
+   1.6
+  ],
+  "stand": 0.4,
+  "name": "film1high2",
+  "at": 10.745,
+  "pace": 30,
+  "up": 56,
+  "pitch": -0.4,
+  "further": 2.4,
+  "open": 2.4
+ },
+ {
+  "secs": 1.6,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.8,
+   1.6
+  ],
+  "stand": 0.4,
+  "name": "film1own",
+  "at": 10.755,
+  "pace": 6,
+  "own": true,
+  "further": 2.4,
+  "open": 2.4
+ },
+ {
+  "secs": 1.6,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.8,
+   1.6
+  ],
+  "stand": 0.4,
+  "name": "flats",
+  "at": 24.69,
+  "pace": 30,
+  "own": true,
+  "further": 1.6,
+  "open": 1.6
+ },
+ {
+  "secs": 1.6,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.8,
+   1.6
+  ],
+  "stand": 0.4,
+  "name": "flatshigh",
+  "at": 24.69,
+  "pace": 30,
+  "up": 56,
+  "pitch": -0.4,
+  "further": 1.6,
+  "open": 1.6
+ },
+ {
+  "secs": 1.6,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.8,
+   1.6
+  ],
+  "stand": 0.4,
+  "name": "flats2",
+  "at": 24.92,
+  "pace": 30,
+  "up": 56,
+  "pitch": -0.4,
+  "further": 1.6,
+  "open": 1.6
+ }
+]
