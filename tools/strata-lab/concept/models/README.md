@@ -104,6 +104,9 @@ growing they share. Leaves big enough to be painted by themselves (palm, fern, b
 
 ### Painted shrubs and rocks (`painted-shrubs.ts`, `painted-rocks.ts`)
 
+`thornbush` is a bush with six outlines of its own (a dome, one half dead with silver thorns, a clump of wands, one in yellow flower, one laid over by the wind, a wide thicket), leaves down to the
+ground, 150 / 560 / 5,600 triangles: it is what grows on the golden plains, in loose thickets with open grass between. No bush under a metre there: in dozens on open grass they all look the same.
+
 Made the same way, one plant or rock in three versions, and named as Vista names them:
 
 - **Shrubs:** `painted-<bush>`, or `SHRUBS.hazel(seed, { detail, h, season })`: every one of `BUSH_KINDS`, and heather and
