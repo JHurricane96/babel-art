@@ -1425,13 +1425,13 @@ function weigh(v: number) {
   }
   if (best !== lean.to) (lean.to = best), (lean.held = 0);
 }
-/** What the birds are told. */
 /** How open the ground is, for a small bird: short grass by a house or where others grazed; not among bushes. */
 function bare(x: number, z: number) {
   let o = works.all.some((w) => w.site.mown.some((m) => Math.hypot(m[0] - x, m[1] - z) < 0.8 * m[2])) ? 0.9 : 0.6;
   low.standing(x, z, 2, (_a, _b, h) => (o -= 0.3 * Math.min(1, h)));
   return Math.max(0, o);
 }
+/** What the birds are told. */
 function about(): Here {
   const x = eye.x + origin.x,
     z = eye.z + origin.z,
