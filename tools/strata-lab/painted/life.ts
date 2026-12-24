@@ -1,12 +1,12 @@
 // Life on the walk, so far its birds: small flocks that stream past, geese that cross high in a V, one or two birds of prey that circle, and birds
 // that go up out of the grass before us. The bird and the way it flies are the concept session's (../concept/stage/flock.ts); here the way is told to
 // the card in numbers, not written into the shader, so that a flock can be sent anywhere at any moment without a hitch. A few flocks are kept, and sent
-// again and again. What comes, and how often, goes by the country and the hour.
+// again and again. What comes, and how often, goes by the country (`LIVES`).
 import * as THREE from "three";
-import { ZONE, BIOMES } from "../../../engine/strata/biomes";
 import { hash2 } from "../vista/common";
 import { EYE, flowing } from "../concept/stage/flow";
 import { lit } from "./air";
+import { REGIONS, regionOf } from "./regions";
 
 const MOST = 56,
   C = (h: string) => new THREE.Color(h);
@@ -26,13 +26,38 @@ const BIRDS: Record<string, Bird> = {
   kite: { size: 1.8, beat: 5, glide: 0.88, neck: 0.05, chord: 1.6, span: 1.25, back: "#7a4d38", belly: "#b8a590" },
 };
 
+/** Which birds a country has: for each way of coming, the bird, how often (s, on the walk), and the fewest and most of them. Each country has its own, so that they help to tell it; over the bare
+ * ones the sky is empty (the owner, 2026-12-24: "Birds should be biome specific. seems a bit weird to see birds flying in desert"). A country not named here is an error. */
+const LIVES: Record<string, Partial<Record<Habit, [bird: string, every: number, least: number, most: number]>>> = {
+  "Sand dunes": {},
+  "Mirror flats": {},
+  "Fire land": {},
+  "Blue ice": {},
+  "Red rock towers": { circle: ["eagle", 170, 1, 1] },
+  "High peaks": { circle: ["eagle", 75, 1, 2] },
+  "Golden plains": { circle: ["kite", 80, 1, 3], stream: ["starling", 60, 30, 54], flush: ["finch", 50, 10, 18] },
+  "Flower hills": { stream: ["swallow", 42, 14, 34], flush: ["finch", 55, 10, 18] },
+  "Rice terraces": { skein: ["egret", 65, 5, 13], stream: ["swallow", 80, 12, 24] },
+  "Jungle towers": { stream: ["parakeet", 38, 16, 36] },
+  "Giant forest": { stream: ["finch", 70, 16, 34] },
+  "Red maple lakes": { skein: ["goose", 60, 7, 17] },
+};
+for (const r of REGIONS) if (!LIVES[r.name]) throw new Error(`which birds has ${r.name}?`);
+/** The birds of a biome (none where it is no country of the walk). */
+export const birdsOf = (biome: number) => LIVES[REGIONS[regionOf(biome)]?.name ?? ""] ?? {};
+
+/** Where a way is, `t` (0 to 1) from its point i to the next, as the card works it out. */
+const curve = (w: THREE.Vector4[], i: number, t: number) => {
+  const g = (k: "x" | "y" | "z") => 0.5 * (2 * w[i][k] + (w[i + 1][k] - w[i - 1][k]) * t + (2 * w[i - 1][k] - 5 * w[i][k] + 4 * w[i + 1][k] - w[i + 2][k]) * t * t + (3 * w[i][k] - w[i - 1][k] - 3 * w[i + 1][k] + w[i + 2][k]) * t ** 3);
+  return { x: g("x"), y: g("y"), z: g("z") };
+};
 /** One flock on the card. */
 class Flock {
   mesh: THREE.Mesh;
   g = new THREE.InstancedBufferGeometry();
   u = {
     way: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
-    /** Speed, when it set out, how long its way is, which habit. */
+    /** Speed, when it set out, how long its way is (m; for those that circle: how long they stay, s), which habit. */
     fly: { value: new THREE.Vector4(10, -1e6, 1, 0) },
     /** Size, beats, gliding, neck. */
     bird: { value: new THREE.Vector4(0.4, 20, 0.3, 0) },
@@ -59,7 +84,9 @@ class Flock {
         float alongAt(float T) { float t = T - fly.y; if (fly.w > 2.5) return max(0.0, (t - 1.5 * who.x) * fly.x * smoothstep(0.0, 1.6, t - 1.5 * who.x)); if (fly.w > 0.5) return t * fly.x - ceil(float(gl_InstanceID) * 0.5) * 1.5 * bird.x + 0.5 * sin(T * 0.4 + who.w * 40.0);
           return t * fly.x - (0.3 * who.x + 0.7 * who.x * who.x) * more.z + 0.9 * sin(T * 0.8 + who.w * 40.0); }
         vec3 birdAt(float T) {
-          if (fly.w > 1.5 && fly.w < 2.5) { float r = way[1].w * (0.75 + 0.5 * who.x), an = who.y * 6.2832 + fly.x * T / r; return way[1].xyz + vec3(cos(an) * r + 5.0 * sin(T * 0.05 + who.z * 9.0), 3.0 * sin(T * 0.11 + who.w * 9.0) + 9.0 * (who.z - 0.5), sin(an) * r); }
+          if (fly.w > 1.5 && fly.w < 2.5) { float r = way[1].w * (0.75 + 0.5 * who.x), an = who.y * 6.2832 + fly.x * T / r, t = T - fly.y, i = max(0.0, 1.0 - t / 24.0), o = max(0.0, 1.0 - (fly.z - t) / 24.0);
+            // (it comes gliding from far off, circles, and leaves again)
+            return way[1].xyz + (way[2].xyz - way[1].xyz) * i * i + (way[3].xyz - way[1].xyz) * o * o + vec3(cos(an) * r + 5.0 * sin(T * 0.05 + who.z * 9.0), 3.0 * sin(T * 0.11 + who.w * 9.0) + 9.0 * (who.z - 0.5), sin(an) * r); }
           float s = alongAt(T); vec4 w = wayAt(s); vec3 t = normalize(wayAt(s + 1.0).xyz - wayAt(s - 1.0).xyz + vec3(0.0, 0.0, 1e-5)), r = normalize(cross(t, vec3(0.0, 1.0, 0.0))), u = cross(r, t);
           if (fly.w > 0.5 && fly.w < 1.5) { float id = float(gl_InstanceID), side = mod(id, 2.0) * 2.0 - 1.0; return w.xyz + r * side * (ceil(id * 0.5) * 1.25 * bird.x + 0.3 * sin(T * 0.5 + who.w * 30.0)) + u * (0.35 * sin(T * 0.7 + who.z * 30.0) - 0.05 * id); }
           // a band more than a tube, that twists as it goes, swells and is drawn in
@@ -67,7 +94,7 @@ class Flock {
           vec2 c = vec2(cos(an) * 1.35, sin(an) * 0.5) * rad; if (fly.w < 0.5) { c = mat2(cos(tw), sin(tw), -sin(tw), cos(tw)) * c; c.y += 0.35 * w.w * sin(s * 0.25 - T * 2.2); } else c.y = abs(c.y);
           return w.xyz + r * c.x + u * c.y + 0.2 * bird.x * vec3(sin(T * 3.7 + who.w * 51.0), sin(T * 4.3 + who.w * 77.0), sin(T * 3.1 + who.w * 93.0)); }
         void whole(float T, vec3 q, out vec3 p, out vec3 n) {
-          float s = alongAt(T), live = fly.w > 1.5 && fly.w < 2.5 ? smoothstep(0.0, 6.0, T - fly.y) : smoothstep(0.0, fly.w > 2.5 ? 1.5 : 8.0, s) * smoothstep(fly.z, fly.z - 12.0, s); vec3 c = birdAt(T), f = normalize(birdAt(T + 0.06) - c + vec3(1e-5, 0.0, 0.0)), f2 = normalize(birdAt(T + 0.5) - birdAt(T + 0.44) + vec3(1e-5, 0.0, 0.0)), r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
+          float s = alongAt(T), live = fly.w > 1.5 && fly.w < 2.5 ? smoothstep(0.0, 9.0, T - fly.y) * smoothstep(fly.z, fly.z - 9.0, T - fly.y) : smoothstep(0.0, fly.w > 2.5 ? 1.5 : 8.0, s) * smoothstep(fly.z, fly.z - 12.0, s); vec3 c = birdAt(T), f = normalize(birdAt(T + 0.06) - c + vec3(1e-5, 0.0, 0.0)), f2 = normalize(birdAt(T + 0.5) - birdAt(T + 0.44) + vec3(1e-5, 0.0, 0.0)), r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
           // it leans into its turns; a stream leans together, so that pale and dark run down it
           float roll = clamp(-2.4 * dot(f2 - f, r), -0.9, 0.9) + (fly.w < 0.5 ? 0.7 * sin(s * 0.22 - T * 3.0 + who.w * 1.6) : 0.0); vec3 u = cross(r, f), r2 = r * cos(roll) + u * sin(roll), u2 = cross(r2, f);
           float w = T * bird.y * (1.0 + 0.2 * who.w) + who.w * 90.0, rest = bird.z > 0.8 ? smoothstep(-0.75, -0.55, sin(T * 0.35 + who.w * 30.0)) : smoothstep(1.0 - 2.0 * bird.z, 1.4 - 2.0 * bird.z, sin(T * 2.1 + who.w * 30.0)), up = mix(0.8 * sin(w + 0.3 * cos(w)), 0.16, rest), hand = mix(0.8 * sin(w - 0.9 + 0.3 * cos(w - 0.9)), 0.06, rest); c.y += (bird.x > 1.0 ? 0.075 : 0.03) * bird.x * cos(w) * (1.0 - rest); // (each beat lifts it a little)
@@ -84,7 +111,7 @@ class Flock {
     let long = 0;
     for (let i = 1; i < 6; i++) long += Math.hypot(way[i + 1].x - way[i].x, way[i + 1].y - way[i].y, way[i + 1].z - way[i].z);
     way.forEach((w, i) => this.u.way.value[i].copy(w));
-    this.u.fly.value.set(speed, now, long, FORM[habit]);
+    this.u.fly.value.set(speed, now, stays || long, FORM[habit]);
     this.u.bird.value.set(b.size, b.beat, b.glide, b.neck);
     this.u.more.value.set(b.chord, b.span, strung, n);
     this.u.backC.value.copy(C(b.back));
@@ -131,6 +158,8 @@ export interface Here {
   height: (x: number, z: number) => number;
   /** How high the trees stand near a place. */
   crowns: (x: number, z: number, r: number) => number;
+  /** The biome there (255: water, or too far off to say). */
+  kind?: (x: number, z: number) => number;
   /** How open the ground is (1: bare or grazed short, a small bird is seen on it; 0: it is hidden by what grows there). */
   open?: (x: number, z: number) => number;
 }
@@ -142,7 +171,8 @@ export class Life {
   /** When the next of each habit may come. */
   private next: Record<Habit, number> = { stream: 6, skein: 3, circle: 0, flush: 14 };
   private n = 0;
-  /** For checks: what was sent, and when. */
+  /** For checks: the birds of a biome; what was sent, and when. */
+  lives = birdsOf;
   sent: { habit: Habit; bird: string; n: number; at: number }[] = [];
   /** We are somewhere else: nothing that was in the air is here. */
   clear(now: number) {
@@ -158,22 +188,23 @@ export class Life {
   }
   come(habit: Habit, h: Here, which?: string) {
     const R = (k: number) => hash2(Math.floor(h.x) % 9973, this.n * 37 + k, 511),
-      f = this.flocks.find((q) => !q.mesh.visible);
+      f = this.flocks.find((q) => !q.mesh.visible),
+      own = birdsOf(h.biome)[habit];
     this.n++;
-    // (fast walkers leave the small ones behind)
-    const wait = { stream: 38, skein: 85, circle: 70, flush: 46 }[habit] * (0.6 + 0.9 * R(0));
-    this.next[habit] = h.now + wait;
-    if (!f || (h.going > 16 && habit !== "skein" && habit !== "circle")) return;
-    const look = BIOMES[h.biome],
-      z = look.zone,
-      wet = look.reeds > 0.3,
-      hot = z === ZONE.RAINFOREST || z === ZONE.MONSOON || z === ZONE.SAVANNA,
-      early = h.hour < 9 || h.hour > 17,
-      bird = which ?? (habit === "circle" ? (z === ZONE.ALPINE || z === ZONE.TUNDRA || R(1) < 0.5 ? "eagle" : "kite") : habit === "skein" ? (hot || wet ? (R(1) < 0.5 ? "egret" : "crane") : R(1) < 0.75 ? "goose" : "crane") : z === ZONE.RAINFOREST || (z === ZONE.MONSOON && R(1) < 0.6) ? "parakeet" : habit === "flush" ? "finch" : R(1) < 0.55 ? "swallow" : "starling"),
+    // (none here: asked again soon, for the next country may have some)
+    this.next[habit] = h.now + (own ? own[1] * (0.6 + 0.8 * R(0)) : 5);
+    if (!f || !(own || which)) return;
+    // (fast walkers leave the small ones behind; and geese fly in the morning and the evening rather than at noon)
+    if (h.going > 16 && habit !== "skein" && habit !== "circle") return;
+    if (!which && habit === "skein" && h.hour >= 9 && h.hour <= 17 && R(3) < 0.35) return;
+    if (habit === "flush" && h.height(h.x, h.z) < 1) return;
+    const bird = which ?? own![0],
       b = BIRDS[bird],
-      side = R(2) < 0.5 ? -1 : 1;
-    if (habit === "skein" && !early && !which && R(3) < 0.5) return;
-    if (habit === "flush" && (look.tufts < 0.25 || h.height(h.x, h.z) < 1)) return;
+      [least, most] = own?.[0] === bird ? [own[2], own[3]] : { stream: [24, 54], skein: [7, 17], circle: [1, 2], flush: [10, 18] }[habit],
+      n = Math.min(MOST, least + Math.floor((most - least + 1) * R(habit === "circle" ? 8 : 9))),
+      side = R(2) < 0.5 ? -1 : 1,
+      // (a stream of finches goes between the trunks, under the crowns: over a forest nobody would see it)
+      amid = bird === "finch" && habit === "stream";
     const speed = { stream: 12.5, skein: 13, circle: 9, flush: 9 }[habit],
       /** A place `d` m off, `a` round from the way we look, from where we shall be in `t` seconds. */
       at = (a: number, d: number, t: number) => ({ x: h.x + Math.sin(h.way) * h.going * t + Math.sin(h.yaw + a) * d, z: h.z + Math.cos(h.way) * h.going * t + Math.cos(h.yaw + a) * d }),
@@ -183,7 +214,7 @@ export class Life {
       sky = (d: number, up: number) => eye + d * Math.tan(up),
       over = (p: { x: number; z: number }, clear: number) => {
         const g = h.height(p.x, p.z),
-          c = h.crowns(p.x, p.z, 14);
+          c = amid ? 0 : h.crowns(p.x, p.z, 14);
         return Math.max(g + clear, c > 0 ? c + 2 : 0);
       };
     let pts: THREE.Vector4[];
@@ -191,8 +222,18 @@ export class Life {
       const d = 75 + 45 * R(5),
         p = at(side * (0.08 + 0.3 * R(4)), d, 10),
         c = put(p, Math.max(over(p, 14), sky(d, 0.14 + 0.08 * R(6))), 12 + 10 * R(7));
-      pts = Array.from({ length: 8 }, () => c);
-      f.send(habit, b, pts, 1 + Math.floor(1.7 * R(8)), speed, h.now, 0, 75);
+      // where it comes from and where it goes: farther out, so high that no land stands between
+      const off = (a: number) => {
+        const q = at(a, d + 280, 10),
+          e = put(q, c.y + 30, 1);
+        for (let k = 1; k <= 8; k++) {
+          const u = k / 8,
+            y = over({ x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u }, 10);
+          e.y = Math.max(e.y, c.y + (y - c.y) / u);
+        }
+        return e;
+      };
+      pts = [c, c, off(side * 0.7), off(-side * 0.9), c, c, c, c];
     } else {
       if (habit === "skein") {
         // from one side far off to the other, over our heads or before us, high
@@ -226,16 +267,23 @@ export class Life {
           return put(p, i <= 1 ? h.height(p.x, p.z) + 0.2 : Math.max(over(p, 3 + 0.12 * s), sky(20 + s, 0.05)), 6);
         });
       }
-      // (never through the land between two points)
-      for (let k = 0; k < 2; k++)
-        for (let i = habit === "flush" ? 2 : 1; i < 7; i++) {
-          const mx = (pts[i].x + pts[i + 1].x) / 2,
-            mz = (pts[i].z + pts[i + 1].z) / 2,
-            need = over({ x: mx + h.origin.x, z: h.origin.z - mz }, 3) - (pts[i].y + pts[i + 1].y) / 2;
-          if (need > 0) (pts[i].y += need), (pts[i + 1].y += need);
-        }
-      f.send(habit, b, pts, habit === "skein" ? 7 + 2 * Math.floor(6 * R(9)) : habit === "stream" ? 24 + Math.floor(30 * R(9)) : 10 + Math.floor(9 * R(9)), speed, h.now, habit === "stream" ? 26 : habit === "skein" ? 24 : 14);
+      // (never through the land between two points, by the same curve as it flies)
+      for (let k = 0; k < 3; k++)
+        for (let i = habit === "flush" ? 2 : 1; i < 6; i++)
+          for (const t of [0.25, 0.5, 0.75]) {
+            const m = curve(pts, i, t),
+              need = over({ x: m.x + h.origin.x, z: h.origin.z - m.z }, 3) - m.y;
+            if (need > 0) (pts[i].y += need), (pts[i + 1].y += need);
+          }
     }
-    this.sent.push({ habit, bird, n: f.u.more.value.w, at: h.now });
+    // over land where it does not live it does not go: a flock of the next country's is not seen over the dunes
+    const strange = (q: { x: number; z: number }) => {
+      const k = h.kind?.(q.x + h.origin.x, h.origin.z - q.z) ?? 255;
+      return k !== 255 && !Object.values(birdsOf(k)).some((o) => o[0] === bird);
+    };
+    for (let i = 1; !which && i < 6; i++)
+      for (let t = 0; t <= 1; t += 0.125) if (strange(habit === "circle" ? pts[1].clone().lerp(pts[i < 3 ? 2 : 3], t) : curve(pts, i, t))) return void (this.next[habit] = h.now + 8);
+    f.send(habit, b, pts, n, speed, h.now, { stream: 26, skein: 24, circle: 0, flush: 14 }[habit], habit === "circle" ? 80 : 0);
+    this.sent.push({ habit, bird, n, at: h.now });
   }
 }
