@@ -58,6 +58,14 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **May be offered.** The land is cb81fc8's to the last bit wherever compared (`landsame.ts`: 20261224 and 25), the rest is 73ce74b's. By eye: film 1's place and the shore at 10.72 to 10.77 km, mirror flats at 24.69 and 24.92 km.
 - **Seen there:** a dead straight dark edge of wet on the bank (old, in `BUGS.md`), `wet-edge-straight-10.72km-99517ec.jpg`; gazelles' shadows some 67 m off are thicker than the sharp ones nearer by (24.920 km, `trial/gazelles.json`): the same in cb81fc8, mark for mark. That it went quickly was the test's doing: its camera was still rising.
 
+### 00c. The day's way climbs what is steep as a wall, and the camera hops (old: the same in cb81fc8 and 99517ec)
+- **Measured:** 20261224, high peaks, 5.296 km, set off at 4.75 km at 30x: the camera goes 15 m up and down again within a second, and sinks to 1.7 m over the land on the way up (`leaps.js`).
+- **How often** (`hops.ts`: 5 m or more up or down within 12 m of way): 20261224 6 places, 25 11, 26 6, 27 4, 28 3, 29 5; at the worst 99 m within 12, up a jungle tower (20261229, 2.8 km of the way). Pictures to come.
+- **Again:** `npx tsx tools/strata-lab/painted/tester/hops.ts 20261224`
+
+### 00d. The camera goes through something built (20261224, jungle towers, 38.396 km)
+- **By arithmetic only** (`leaps.js`, set off at 36.8 km, 30x): its way cuts a triangle of a hamlet. What it is, a wall, a fence or a cloth, is not looked at yet.
+
 ### 00b. Lakes cut off along a ruler (in every version; more often in 73ce74b)
 - **Where:** 20261224: maple lakes, 225 m along z = 31100, seen from 10.72 to 10.77 km; mirror flats, 471 m along z = 43300 (24.70 km) and 198 m (24.94 km). By arithmetic also 20261225 maple lakes 27.58 km (249 m), 20261227 maple lakes 31.68 km (141 m), not looked at.
 - **Seen:** from 56 m up a lake with one natural shore and one straight as a canal's. From the walker's height not looked at yet.
