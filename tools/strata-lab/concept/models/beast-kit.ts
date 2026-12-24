@@ -63,6 +63,8 @@ export interface Build {
   crouch?: number;
   /** It lies with its legs folded under it where the others graze, chewing; `raise` is its getting up, hind end first. */
   rests?: boolean;
+  /** Lying down, its legs are under it, out of sight (long hair hangs over them). */
+  tucks?: boolean;
   more: (k: Kit) => void;
 }
 interface Pose {
@@ -284,19 +286,20 @@ function resting(b: Build, u: number, w: number): Pose {
         y: e > 0.999 ? 0 : low * (1 - e) + 0.05 * leg * Math.sin(Math.PI * e),
         lean: lerp(i < 2 ? 90 : -90, stand, e),
         fold: i < 2 ? lerp((30 - (l.hock ?? -22)) / 20, 0, back) : lerp(kneel.fold, 0.62 * (1 - front), e), // (the knee goes up and forward as the foot is put down)
-        out: (1 - e) * Math.max(0, (i < 2 ? 0.95 : 0.8) * wide(l.at[0] + (i < 2 ? 0.3 : 0.1) * leg) - l.z),
+        out: (1 - e) * Math.max(0, (b.tucks ? 0.2 : i < 2 ? 0.95 : 0.8) * wide(l.at[0] + (i < 2 ? 0.3 : 0.1) * leg) - l.z),
       };
     },
-    done = smooth(0.5, 1, up);
+    done = smooth(0.5, 1, up),
+    // (lying it chews, stops, and looks round; what is not zero is an act of half a second, as in painted-folk.ts, and 0, 2, 6, 7 and 11 are as at the start)
+    act = (v: number[]) => { const x = (((u < 0 ? w / TAU : 0) % 1) + 1) * 12, i = Math.floor(x + 1e-6), t = Math.max(0, x - i); return lerp(v[i % 12], v[(i + 1) % 12], t); };
   return {
     pitch: Math.atan2(fy - hy, f.at[0] - h.at[0]) / DEG + 0.6 * done,
     rise: (hy + fy) / 2 + (b.tall ?? 0) * done,
     bow: 0,
-    // (lying it chews, and looks slowly about)
-    neck: b.carry.look[0] - 9 * (1 - done) + (u < 0 ? 2.5 * Math.sin(w) : 0) - 10 * Math.sin(Math.PI * back) * (1 - front),
-    nose: b.carry.look[1] - 3 * (1 - done) + (u < 0 ? 1.8 * Math.sin(w * 6) : 0),
-    turn: u < 0 ? 22 * Math.sin(w) * Math.abs(Math.sin(w)) : 0,
-    tail: u < 0 ? 0.12 * Math.max(0, Math.sin(w * 2)) ** 4 : 0.1 * Math.sin(Math.PI * up),
+    neck: b.carry.look[0] - 9 * (1 - done) + act([0, 0, 0, 6, 7, 7, 0, 0, -3, -3, 0, 0]) - 10 * Math.sin(Math.PI * back) * (1 - front),
+    nose: b.carry.look[1] - 3 * (1 - done) + act([0, 3, 0, 1, 0, 0, 0, 0, 3, 0, 3, 0]),
+    turn: act([0, 0, 0, 24, 27, 27, 0, 0, -13, -13, -13, 0]),
+    tail: u < 0 ? act([0, 0.13, 0, 0, 0, 0.1, 0, 0, 0, 0, 0.14, 0]) : 0.1 * Math.sin(Math.PI * up),
     feed: 0,
     bring: 0,
     feet: [0, 1, 2, 3].map(foot),
