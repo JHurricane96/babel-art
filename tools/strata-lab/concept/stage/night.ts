@@ -104,8 +104,8 @@ export function veil(o: { way: ReturnType<typeof along>; head: (t: number) => nu
         void main(){ u = position.x; v = position.y; s = head - u * ${o.span.toFixed(2)}; vec3 c = wayAt(s), t = normalize(wayAt(s + 1.0) - wayAt(s - 1.0) + vec3(1e-4, 0.0, 0.0)), r = normalize(cross(t, vec3(0.0, 1.0, 0.0)));
           float H = ${o.high.toFixed(2)} * (0.45 + 0.9 * vn3(vec3(s * 0.07, 3.0, windT * 0.2))) * smoothstep(0.0, 0.1, u); vec3 p = c + vec3(0.0, 1.0, 0.0) * (v * H + ${(o.lift ?? 0).toFixed(2)}) + r * (0.4 + 2.6 * v) * (vn3(vec3(s * 0.13, v * 1.2, windT * 0.45)) - 0.5) * 2.4 - t * v * H * 0.35;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-      fragmentShader: `uniform float power, windT; varying float s, v, u; ${VN3} void main(){ float rays = 0.2 + 1.5 * pow(vn3(vec3(s * 0.9, 1.0, windT * 0.5)), 2.0) + 0.5 * vn3(vec3(s * 3.1, 7.0, windT * 0.9)), env = smoothstep(0.0, 0.05, u) * pow(max(0.0, 1.0 - u), 1.3), a = smoothstep(0.0, ${o.lift ? 0.22 : 0.05}, v) * exp(-2.7 * v) * max(0.0, 1.0 - v); // (at its very edges u and v may be a little past 1)
-        gl_FragColor = vec4(mix(${C(o.low)}, ${C(o.top)}, smoothstep(0.05, 0.6, v)) * rays * env * a * power, 1.0); }` }),
+      fragmentShader: `uniform float power, windT; varying float s, v, u; ${VN3} void main(){ /* (seen edge on, both run far out of 0 to 1 between the corners, and exp then burns a white spot for one frame) */ float V = clamp(v, 0.0, 1.0), U = clamp(u, 0.0, 1.0); float rays = 0.2 + 1.5 * pow(vn3(vec3(s * 0.9, 1.0, windT * 0.5)), 2.0) + 0.5 * vn3(vec3(s * 3.1, 7.0, windT * 0.9)), env = smoothstep(0.0, 0.05, U) * pow(1.0 - U, 1.3), a = smoothstep(0.0, ${o.lift ? 0.22 : 0.05}, V) * exp(-2.7 * V) * (1.0 - V);
+        gl_FragColor = vec4(mix(${C(o.low)}, ${C(o.top)}, smoothstep(0.05, 0.6, V)) * rays * env * a * power, 1.0); }` }),
     mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false, (mesh.renderOrder = 5);
   return { meshes: [mesh], tick(t) { head.value = o.head(t), (power.value = o.power(t)), (mesh.visible = power.value > 0.002); } };

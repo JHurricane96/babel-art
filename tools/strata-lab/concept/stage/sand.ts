@@ -64,7 +64,7 @@ export function streaming(o: { crest: V3[]; go: V3; long: number; rise: number; 
       void main(){ q = position; p1 = pw; float s = q.x, v = q.y, k = q.z, L = ${o.long.toFixed(2)} * (0.35 + 1.1 * vn3(vec3(s * 0.045, k * 3.1, windT * 0.1))), up = ${o.rise.toFixed(2)} * (0.3 + 1.2 * vn3(vec3(s * 0.06 + 9.0, k * 5.0, windT * 0.16)));
         w = root + go * L * v + vec3(0.0, 1.0, 0.0) * (0.05 + up * (sqrt(v) * 0.75 - 0.35 * v * v) * (0.5 + 0.4 * k)) + vec3(-go.z, 0.0, go.x) * 2.5 * v * (vn3(vec3(s * 0.12, v * 2.0 - windT * 0.7, k)) - 0.5); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `uniform float windT; uniform vec3 sd, hot, cool; varying vec3 q, w; varying float p1; ${VN3}
-      void main(){ float s = q.x, v = q.y, k = q.z, thin = vn3(vec3(s * 0.3 + 1.6 * v, v * 1.6 - windT * 0.9, k * 4.0)), fine = vn3(vec3(s * 1.1 + 3.0 * v, v * 2.6 - windT * 1.5, k * 4.0 + 8.0)), big = vn3(vec3(s * 0.06, v * 0.5 - windT * 0.25, k * 2.0 + 3.0));
+      void main(){ float s = q.x, v = clamp(q.y, 0.0, 1.0), k = q.z, thin = vn3(vec3(s * 0.3 + 1.6 * v, v * 1.6 - windT * 0.9, k * 4.0)), fine = vn3(vec3(s * 1.1 + 3.0 * v, v * 2.6 - windT * 1.5, k * 4.0 + 8.0)), big = vn3(vec3(s * 0.06, v * 0.5 - windT * 0.25, k * 2.0 + 3.0));
         float a = p1 * smoothstep(0.0, 0.02, v) * pow(1.0 - v, 1.7) * (0.12 + 0.88 * smoothstep(0.25, 0.8, 0.6 * thin + 0.4 * fine)) * smoothstep(0.2, 0.62, big); if (a < 0.004) discard;
         float fwd = pow(max(dot(normalize(w - cameraPosition), sd), 0.0), 3.0); gl_FragColor = vec4(mix(cool, hot, 0.25 + 0.75 * fwd) * (1.0 + 0.9 * fwd), min(a, 0.85)); }` }), mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false, (mesh.renderOrder = 4);

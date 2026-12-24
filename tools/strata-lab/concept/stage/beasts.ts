@@ -112,7 +112,7 @@ export function beasts(o: { clips: Clip[]; make: (clip: number, u: number) => Sh
       v.x -= smear * s * s * 0.16 * (0.3 + 1.2 * fract(flow.y * 37.0)); }
       ${PULLED({ front: o.front ?? 0.9, back: o.rear ?? -0.85, mid: o.middle ?? 1.0, head: o.head ?? 0.86, far: o.wet || o.pull !== undefined ? (o.pull ?? 1).toFixed(2) : "0.8 + 0.35 * sin(6.2832 * phaseAt(t) - 1.2)", wet: o.wet })}`,
     pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); wetK = max(wetK, 1.5 * fade);`,
-    tint: o.glow ? `{ vec3 P, M, A; pose(false, P, M, A); float who = mine.x, rim = 1.0 - abs(dot(normalize(M), normalize(cameraPosition - P))); ${o.tint ?? "vColor.rgb = hue;"} }` : `vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0)); { float who = mine.x; ${o.tint ?? ""} }`,
+    tint: o.glow ? `{ vec3 P, M, A; pose(false, P, M, A); float who = mine.x, rim = clamp(1.0 - abs(dot(normalize(M), normalize(cameraPosition - P))), 0.0, 1.0); /* (a hair under 0 by rounding, and pow makes it a white spot) */ ${o.tint ?? "vColor.rgb = hue;"} }` : `vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0)); { float who = mine.x; ${o.tint ?? ""} }`,
   });
   mesh.userData.herd = { ...o, drawn: drawn.p, points: nv, base }; // (for smooth.ts, which looks for snaps)
   const M = new THREE.Matrix4(),
