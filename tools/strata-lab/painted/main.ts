@@ -26,6 +26,7 @@ import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
+import { Drift } from "./drift";
 import { Motes } from "./motes";
 import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
@@ -145,6 +146,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
   ),
   motes = new Motes(),
+  drift = new Drift(lite),
   horizon = new Horizon(),
   gusts = new Gusts();
 herds.on = !without("herds");
@@ -152,6 +154,7 @@ works.on = !without("works");
 works.changed = () => grass.mow(works.all.flatMap((w) => w.site.mown.map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) }))).sort((a, b) => a.d - b.d).map((q) => q.m));
 works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
+drift.on = !without("drift");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
 wood.sun = low.sun = light.dir;
@@ -166,7 +169,7 @@ grass.slow = true;
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.flocks.map((f) => f.mesh), ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, drift.mesh, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -363,6 +366,8 @@ const flash = (t: number) => {
 let icy = 0;
 let time = 0,
   frames = 0,
+  dunes = false,
+  dunesAt = -1e9,
   /** Do in every frame what else is done in some (to time it). */
   steadily = false,
   /** We have just been put somewhere else: stand there at once. */
@@ -407,6 +412,9 @@ function draw(dt: number) {
     const x = eye.x + origin.x,
       z = eye.z + origin.z;
     motes.step(dt, grids.kind(x, z), moment.hour, moment.storm, grids.height(x, z), cam.position.y, frames < 3);
+    // (are there dunes in sight? A few places are asked, now and then)
+    if (frames < 3 || time > dunesAt + 0.7) (dunesAt = time), (dunes = [0, 60, 250, 700].some((d) => [0, 1, 2, 3, 4, 5].some((k) => BIOMES[grids.kind(x + Math.sin(k * 1.047) * d, z + Math.cos(k * 1.047) * d)]?.name === "Sand dunes")));
+    drift.step(dt, dunes, frames < 3);
   }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
   horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
@@ -953,6 +961,7 @@ async function foresee() {
   AIR.gust.value = Math.max(0.3, gust);
   works.warm(true);
   motes.warm(true);
+  drift.warm(true);
   scene.add(...strange);
   scene.traverse((o) => o.userData.moves && !o.visible && (hid.push(o), (o.visible = true)));
   // (of the scene itself, what is not to be seen just now, too)
@@ -975,6 +984,7 @@ async function foresee() {
     AIR.gust.value = gust;
     works.warm(false);
     motes.warm(false);
+    drift.warm(false);
   }
   for (const { o, m, s, c, to } of noted) {
     await new Promise((f) => setTimeout(f, 0));
@@ -1132,6 +1142,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     herds.warm(cast!);
     ready(works.warm(true));
     motes.warm(true);
+    drift.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.flocks.map((f) => f.mesh)].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
@@ -1142,6 +1153,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     herds.warm();
     works.warm(false);
     motes.warm(false);
+    drift.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
@@ -1700,6 +1712,7 @@ if (typeof TRYING !== "undefined" && TRYING) {
       ["Houses, floating rocks", () => works.on, (on) => ((works.on = on), (works.group.visible = on))],
       ["Light by country", () => clime.on, (on) => ((clime.on = on), light2())],
       ["Snow, dust, rain", () => motes.on, (on) => (motes.on = on)],
+      ["Sand on the wind", () => drift.on, (on) => (drift.on = on)],
       ["Sea of cloud", () => sea.on, (on) => ((sea.on = on), clouds(0, true))],
       ["Ground by country", () => OWN.floors.value > 0, (on) => ((OWN.floors.value = on ? 1 : 0), grass.again())],
     ];
@@ -2193,7 +2206,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   sea,
   walker,
   about,
-  parts: { light, land, grass, grids, sky, cam, dev: () => dev },
+  parts: { light, land, drift, grass, grids, sky, cam, dev: () => dev },
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,

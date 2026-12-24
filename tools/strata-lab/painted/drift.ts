@@ -1,0 +1,99 @@
+// Sand that the wind takes along over the dunes (the owner, 2026-12-24: "don't see the sand streams in desert"; and on dabs that crossed the air by us: "weird spots flying across the sand").
+// Low ribbons of it, long and thin, run with the wind close over the ground. All of them follow the same bends, which lie in the land and shift slowly, so they snake, and neighbours go alike; they
+// lie together in broad bands, with bare sand between. Where the ground falls away under one, behind a crest, it goes on through the air: so the crests smoke. There are always some, and more where a
+// gust goes over. A tint on the ground alone was not seen: from eye height a stream two metres wide is a hand high at sixty metres.
+// Three sizes, one to a range: what is far off is broader and longer. Each keeps to a square that goes along with us, and is not there at its edges; none is drawn close by the eye.
+import * as THREE from "three";
+import { AIR, GUST } from "../concept/stage/wind";
+import { SKY } from "./air";
+import { LAND, READ } from "./ground";
+import { GUSTS, NEARBY } from "./gusts";
+
+/** How many; the square they keep to (m); how long and how high one is (m); how fast it goes (m/s); from where to where it comes up with distance (m). */
+const RANGES = [
+    { n: 460, box: 130, long: 24, high: 0.7, speed: 6.5, from: [5, 11] },
+    { n: 420, box: 520, long: 80, high: 2.2, speed: 11, from: [45, 90] },
+    { n: 400, box: 2100, long: 270, high: 7, speed: 21, from: [190, 340] },
+  ],
+  LONG = 26,
+  ACROSS = 4;
+const list = (f: (r: (typeof RANGES)[number]) => number) => RANGES.map((r) => f(r).toFixed(2)).join(", ");
+export class Drift {
+  mesh: THREE.Mesh;
+  on = true;
+  private g = new THREE.InstancedBufferGeometry();
+  /** How much of it there is where we are (0 to 1), and how far each range has gone (m, wrapped). */
+  private much = 0;
+  private warming = false;
+  private u = { went: { value: RANGES.map(() => new THREE.Vector2()) }, much: { value: 0 } };
+  constructor(private lite = false) {
+    const pos: number[] = [],
+      idx: number[] = [];
+    for (let i = 0; i <= LONG; i++) for (let k = 0; k <= ACROSS; k++) pos.push(i / LONG, k / ACROSS, 0);
+    for (let i = 0; i < LONG; i++) for (let k = 0; k < ACROSS; k++) { const a = i * (ACROSS + 1) + k; idx.push(a, a + ACROSS + 1, a + ACROSS + 2, a, a + ACROSS + 2, a + 1); }
+    this.g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)), this.g.setIndex(idx);
+    let a = 11;
+    const R = () => ((a = (a * 16807) % 2147483647), a / 2147483647),
+      who: number[] = [];
+    // (the far ones first: they are drawn from the back)
+    for (const r of [2, 1, 0]) for (let i = 0; i < Math.round(RANGES[r].n * (lite ? 0.5 : 1)); i++) who.push(R(), R(), R(), r);
+    this.g.setAttribute("who", new THREE.InstancedBufferAttribute(Float32Array.from(who), 4));
+    this.g.instanceCount = who.length / 4;
+    this.mesh = new THREE.Mesh(
+      this.g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: { ...AIR, ...LAND, ...GUSTS, ...this.u, low: SKY.low, top: SKY.top, sc: SKY.sc, sd: SKY.sd },
+        vertexShader: `${READ} ${GUST} ${NEARBY} attribute vec4 who; uniform vec2 went[3]; uniform float much; varying vec4 q; varying vec3 at; varying float how, id, part;
+          float ground(vec2 p) { return landH(vec2(p.x, -p.y)); }
+          /** Is there sand in dunes? */
+          float dune(vec2 s) { vec2 p = vec2(s.x, -s.y); bool a = within(g0, p), b = within(g1, p); vec4 g = a ? g0 : b ? g1 : g2; ivec2 o = clamp(ivec2(floor((p - g.xy) / g.z + 0.5)), ivec2(0), ivec2(int(g.w) - 1)); int k = int((a ? texelFetch(k0, o, 0) : b ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).g * 255.0 + 0.5); return k == 255 ? 0.0 : biome(k, 9).z; }
+          void main() {
+            int r = int(who.w + 0.5); float B = float[3](${list((r) => r.box)})[r], L = float[3](${list((r) => r.long)})[r] * (0.6 + 0.8 * who.y), H = float[3](${list((r) => r.high)})[r] * (0.6 + 0.8 * fract(who.y * 7.7)), s = float[3](1.0, 3.4, 11.0)[r], n0 = float[3](${list((r) => r.from[0])})[r], n1 = float[3](${list((r) => r.from[1])})[r], t = windT, u = position.x, v = position.y;
+            vec2 cam = cameraPosition.xz + mod(here, B), side = vec2(-blow.y, blow.x), h = cameraPosition.xz + mod(who.xz * B + went[r] - cam, B) - 0.5 * B, p = h - blow * u * L, w = p + here;
+            // the bends lie in the land and shift slowly; what goes along them snakes
+            float al = dot(w, blow) / s, ac = dot(w, side) / s; p += side * s * (9.0 * (vn3(vec3((al - 0.6 * t) / 17.0, ac / 34.0, 61.0 + 0.03 * t)) - 0.5) + 3.6 * (vn3(vec3((al - 1.4 * t) / 6.0, ac / 15.0, 67.0 + 0.1 * t)) - 0.5));
+            // over a crest it goes straight on, and comes down slowly
+            float g = ground(p), y = g; for (int k = 1; k < 5; k++) { float b = s * 2.6 * float(k * k); y = max(y, ground(p - blow * b) - 0.1 * b - 0.0016 * b * b / s); }
+            float fly = y - g, loose = smoothstep(0.3 * H, 3.0 * H, fly), rise = (y - ground(p - blow * 3.0 * s)) / (3.0 * s);
+            vec3 c = vec3(p.x, y, p.y), e = cameraPosition - c, d = normalize(vec3(blow.x, clamp(rise, -0.5, 0.5), blow.y)), a = cross(d, normalize(e)); float end = length(a); a *= a.y < 0.0 ? -1.0 : 1.0; a = normalize(a + vec3(0.0, 1e-3, 0.0)); // (end: 0 where one looks along it)
+            float wide = H * (0.35 + 0.65 * smoothstep(0.0, 0.3, u)) * (1.0 + 2.2 * loose * smoothstep(0.15, 0.6, end)) * mix(3.4, 1.0, a.y);
+            at = c + a * wide * (v - 0.5) + vec3(0.0, 0.5 * wide * a.y + 0.04 * s, 0.0);
+            float far = length(e.xz), band = smoothstep(0.28, 0.52, vn3(vec3((al - 2.0 * t) / 60.0, ac / 17.0, 71.0 + 0.02 * t))), G = gustsAt(p).x / max(gust, 0.05);
+            how = much * dune(p) * (0.04 + 0.96 * band) * (0.5 + 0.5 * smoothstep(0.2, 0.8, G)) * smoothstep(0.5 * B, 0.36 * B, length((h - cameraPosition.xz))) * smoothstep(n0, n1, far) * smoothstep(0.08, 0.42, end) * (1.0 + 0.8 * loose);
+            q = vec4(u * L / s, v, a.y, wide / s); part = u; id = who.x * 40.0 + who.z * 17.0; gl_Position = how < 0.004 ? vec4(0.0, 0.0, 9.0, 1.0) : projectionMatrix * viewMatrix * vec4(at, 1.0); }`,
+        fragmentShader: `uniform float windT; uniform vec3 low, top, sc, sd; uniform highp sampler3D rough; varying vec4 q; varying vec3 at; varying float how, id, part;
+          float vn3(vec3 p){ vec3 i = floor(p), f = p - i; return texture(rough, (i + f*f*(3.0-2.0*f) + 0.5) / 64.0).r; }
+          void main() { // threads that run along it, faster than itself; it is thickest low down, and its upper hem is in wisps
+            float v = q.y, x = q.x + 2.5 * windT, w = v * q.w, th = 0.42 * vn3(vec3(x / 5.0, w / 0.55, id)) + 0.36 * vn3(vec3(x / 2.4, w / 0.22, id + 9.0)) + 0.22 * vn3(vec3(x / 1.3, w / 0.1, id + 19.0)),
+              body = mix(smoothstep(0.0, 0.35, v) * smoothstep(1.0, 0.65, v), smoothstep(0.0, 0.1, v) * pow(1.0 - v, 0.7) * 1.15, q.z), ends = smoothstep(0.0, 0.22, part) * smoothstep(1.0, 0.35, part);
+            // (its ends and hems do not fade as a whole: fewer and fewer of its threads go on)
+            float less = 0.3 + 0.34 * (1.0 - body * ends), k = min(0.85, how * (0.35 + 0.65 * body * ends) * smoothstep(0.0, 0.12, body * ends) * smoothstep(less, less + 0.26, th)); if (k < 0.006) discard;
+            // (before the sky it is darker than what is behind it, unless the sun shines through it)
+            vec3 dir = normalize(at - cameraPosition); float into = pow(max(0.0, dot(dir, sd)), 5.0), sky = smoothstep(-0.03, 0.01, dir.y);
+            vec3 lit = (mix(low, top, 0.4) * 0.6 + sc * (0.32 + 0.3 * into)) * mix(vec3(0.98, 0.74, 0.46), vec3(1.0, 0.88, 0.66), smoothstep(0.05, 0.6, v)) * mix(vec3(1.0), vec3(0.82, 0.56, 0.36), sky * (1.0 - into)); gl_FragColor = vec4(lit, k); }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 13;
+    this.mesh.visible = false;
+  }
+  /** Drawn while the page loads, so that its shader is made. */
+  warm(on: boolean) {
+    this.warming = on;
+    if (on) this.mesh.visible = true;
+  }
+  /** A frame. `dunes`: whether there are any within sight; `storm`: 0 to 1 (then rain or dust has the air). */
+  step(dt: number, dunes: boolean, atOnce = false) {
+    const to = this.on && dunes ? 1 : 0;
+    this.much = atOnce ? to : this.much + (to - this.much) * (1 - Math.exp(-dt / 2.5));
+    this.u.much.value = this.much * (0.75 + 0.35 * Math.min(1, 1.6 * AIR.gust.value));
+    this.mesh.visible = this.warming || this.much > 0.01;
+    const w = AIR.blow.value,
+      wrap = (v: number, by: number) => ((v % by) + by) % by;
+    // (never quite still: even in a calm hour a little goes)
+    RANGES.forEach((r, i) => { const o = this.u.went.value[i], go = r.speed * (0.7 + 0.6 * AIR.gust.value) * dt; o.set(wrap(o.x + w.x * go, r.box), wrap(o.y + w.y * go, r.box)); });
+  }
+}
