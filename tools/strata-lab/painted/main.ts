@@ -156,6 +156,7 @@ let horizonOf = -1;
 wood.sun = low.sun = light.dir;
 sharpen(light.near);
 works.casters = light.casters;
+light.cast(herds.bands);
 grass.about = low.standing;
 // (off: with it, `onward` found the grass at the maple lakes and the golden plains flickering between two heights for some seconds, where before it changed once)
 grass.slow = false;
@@ -421,9 +422,10 @@ function draw(dt: number) {
   if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
   // (more can throw a shadow now than when they were last drawn; but one drawing is ended first, or while much arrives none would be)
   if ((wood.cast || low.cast || works.cast) && !light.drawing) (light.stale = true), (wood.cast = low.cast = works.cast = false);
-  light.follow(cam.position, fwd.setY(0).normalize(), level, true, (range, box) => shades(at, range, box), patient && frames > 3, dt / Math.min(1.6, 10 / Math.max(0.1, going)));
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
-  renderer.shadowMap.needsUpdate = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
+  const anew = !lite || steadily || frames % 2 === 0 || frames < 5 || shifted;
+  light.follow(cam.position, fwd.setY(0).normalize(), level, true, (range, box) => shades(at, range, box), patient && frames > 3, dt / Math.min(1.6, 10 / Math.max(0.1, going)), anew);
+  renderer.shadowMap.needsUpdate = anew;
   shifted = false;
   // (for a check: seen from where somebody stood a while ago, all else being as it is for us here. What changes in that picture as we go on is not the view: it is what comes, goes, or takes another shape)
   const here = watcher && { p: cam.position.clone(), q: cam.quaternion.clone() };
@@ -871,7 +873,7 @@ async function foresee() {
     renderer.setRenderTarget(tiny);
     // (their shadows, a tree's as `ready` has them; and those of the far woods)
     scene.traverse((o) => (o.userData.casts || (o as THREE.Mesh).castShadow) && (o as THREE.Mesh).customDepthMaterial && note(o, o.userData.casts ? wings : scene, cam, (o as THREE.Mesh).customDepthMaterial));
-    for (const m of [SHADE, SHADE1]) note(new THREE.Mesh(new THREE.BufferGeometry(), m), light.casters, cam);
+    for (const m of [SHADE, SHADE1, herds.bands[0].shade.material as THREE.Material]) note(new THREE.Mesh(new THREE.BufferGeometry(), m), light.casters, cam);
   } finally {
     renderer.render = render;
     renderer.setRenderTarget(null);
