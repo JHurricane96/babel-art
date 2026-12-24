@@ -85,6 +85,8 @@ const LIT = {
 };
 // (The hills' shadows, now and before, of two grids, are layers of one picture: `layer`. Direct3D, which draws for every browser on Windows, lets a pixel read 16 pictures and no
 // more, and the ground is not drawn at all if it asks for 17: `limits.mjs` counts.)
+/** How many points the sharp shadows' grid has gone on: what is counted from here lies still on the land, though the square goes with us. */
+export const GRID = { value: new THREE.Vector2() };
 /** Half as wide as each of the pictures of the far shadows (m). */
 const WOOD_HALF = [230, 620],
   /** And of those of the animals' and people's, which are drawn anew every frame; and how far ahead of us their middles lie. (Sharp ones end some 137 m ahead, 87 on a phone, and herds are let go 620 m off.) */
@@ -350,6 +352,7 @@ export class Light {
     LIT.gap.value.y -= by.z;
     for (const m of LIT.woodM.value) m.multiply(new THREE.Matrix4().makeTranslation(by.x, by.y, by.z));
     for (const o of this.woodAt) o.m.sub(by);
+    this.gridAt.sub(by);
     // (what was being drawn was drawn from the old origin)
     if (this.job) (this.woodAt[this.job.i].stale = true), (this.job = undefined);
   }
@@ -404,6 +407,11 @@ export class Light {
     this.job = undefined;
     this.stale = true;
   }
+  /** Where the middle of their square lay last, on their grid, and how fine that was. */
+  private gridAt = new THREE.Vector3(1e9, 0, 0);
+  private gridStep = 0;
+  /** How far ahead of us the middle of their square lies, of half its width. (Its back edge is some 6 to 22 m behind us, where nobody looks. A check that looks on from there has it further back.) */
+  ahead = 0.72;
   /** Sharp shadows as far as this (m), to each side. */
   reach(near: number) {
     const s = this.sun.shadow;
@@ -417,12 +425,20 @@ export class Light {
   follow(eye: THREE.Vector3, fwd: THREE.Vector3, level: number, woods: boolean, gather?: (range: 0 | 1, box: Box) => Generator<THREE.Mesh[]>, slow = false, /** How much of the way a new one comes in now (0 to 1). */ by = 1, /** Draw the animals' and people's anew. */ moving = true) {
     const n = this.near,
       step = (2 * n) / this.fine,
-      c = new THREE.Vector3(eye.x + fwd.x * n * 0.72, level, eye.z + fwd.z * n * 0.72);
-    // (whole steps of the shadow's own grid, so its edges do not crawl)
+      c = new THREE.Vector3(eye.x + fwd.x * n * this.ahead, level, eye.z + fwd.z * n * this.ahead);
+    // (whole steps of the shadow's own grid, so its edges do not crawl: on from where it lay last. The sun turns a little at every step we take; counted from the origin, hundreds of metres off, that
+    // slid the whole grid along under the shadows, and their edges near our feet jumped, `walk.mjs onward --at=27.7`)
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), this.dir).normalize(),
       up = new THREE.Vector3().crossVectors(this.dir, right),
-      snap = (v: THREE.Vector3) => v.addScaledVector(right, Math.round(v.dot(right) / step) * step - v.dot(right)).addScaledVector(up, Math.round(v.dot(up) / step) * step - v.dot(up));
-    snap(c);
+      by1 = new THREE.Vector3().subVectors(c, this.gridAt),
+      [i1, j1] = [Math.round(by1.dot(right) / step), Math.round(by1.dot(up) / step)];
+    if (by1.length() < 300 && this.gridStep === step) {
+      // (what it goes toward the sun does not matter, but it must not grow)
+      c.copy(this.gridAt).addScaledVector(right, i1 * step).addScaledVector(up, j1 * step).addScaledVector(this.dir, by1.dot(this.dir));
+      GRID.value.set((GRID.value.x + i1) % 65536, (GRID.value.y + j1) % 65536);
+    } else GRID.value.set(0, 0);
+    this.gridAt.copy(c);
+    this.gridStep = step;
     this.sun.position.copy(c).addScaledVector(this.dir, 800);
     this.sun.target.position.copy(c);
     this.sun.target.updateMatrixWorld();

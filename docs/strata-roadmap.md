@@ -37,7 +37,11 @@ bison steppe. The owner picks from the pictures.
 **And the twelve we have?** (the owner). They need height too. Their own shapes now, high to low over 1 km: High peaks 498 m, Jungle towers 235,
 Fire land 213, Rice terraces 174, Red rock towers 118, Sand dunes 74, Flower hills 65, Red maple lakes 57, Blue ice 51, Giant forest 24, Golden
 plains 18, Mirror flats 0; and walls steeper than 45 degrees hardly anywhere but in the first two. The way keeps to gentle ground, so heights are
-looked up at and seldom stood on. Proposed, waiting for the owner: the lower seven get one great high or low thing each, and the way climbs in all.
+looked up at and seldom stood on. The owner, the same day: "I wouldn't shoehorn in verticality where it doesn't make sense. I think your suggestions are fairly tasteful, as long as
+e.g. we don't make golden plains hilly... Let's get concept art for all." So stills of these too: the lower seven with one great thing each (a rock
+plateau with sand pouring over it in the dunes; a village on top of the flower hills; maple lakes at different heights joined by falls; a glacier's front and
+crevasses on the ice; a gorge crossed on a fallen trunk in the giant forest; one long cliff across the golden plains, which stay level; one tall island of rock in the mirror
+flats, which stay flat), and in the high five the walk itself going up.
 What is drawn already, by country, and what is missing: [the artist's list](strata-art-set.md); a new country asks for about a dozen pieces.
 
 ## Order
