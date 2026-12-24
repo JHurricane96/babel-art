@@ -18,3 +18,4 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 - The page's clock goes on only as it draws. Stepping without drawing (`P.quiet` draws without a picture) leaves whoever comes undrawn for ever.
 - Someone on dry sand has no reflection, and rightly: look at the picture before calling a 0% a fault.
 - As the head turns, land outside the walker's own view is no longer drawn, and a camera held still sees mountains lose pieces. Only what both views have is compared now.
+- With the wind stilled just after a jump, a meadow bent by the wind stands up within a second and looks as if it sprouted. Look again with `"calm":false`.
