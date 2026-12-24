@@ -28,6 +28,16 @@ to be sped up again and again. Keep them fast from the start:
 - **Time checks** (`run.mjs` prints timings). If one takes more than a minute or two, make it faster
   before running it again.
 
+## Where to draw: stills, films, tests
+
+The owner's choice, 2026-12-24; how to is in `tools/render-machine/README.md`.
+
+- **The owner's laptop** (RTX 3060), through the private page "Strata render desk": tests, speed on a real card, stills and
+  films in seconds. It is their own computer: look at `desk/now` first, do not count on it being open, and send what is needed.
+- **GitHub's machines** (`tools/render-machine/github/film.sh`): films whenever the desk is closed or
+  paused, in 6 to 10 minutes. Speed tests wait for the desk.
+- **This container**, in software: small stills and checks (`tools/render-machine/warm.mjs` keeps a browser ready).
+
 ## Reviewing what Vista shows
 
 The owner judges look and feel; bugs should not reach them. For any change to what Vista shows:

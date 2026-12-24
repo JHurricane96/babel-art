@@ -98,8 +98,12 @@ Then, with the claude-artifacts tools:
 4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`. One file may have 32 MB, all together 1 GB:
    the owner clears what is done with a button on the page.
 
+- **Paused or closed? Films go to GitHub's machines** (`github/film.sh`, below), small stills are drawn in the session's own container. Do not wait for the laptop with those, and if one was already in
+  the list, delete its document there first (`db_write` `delete`, only while it says waiting), or it is drawn twice. Only what measures speed on a real card waits for Resume.
 - **New versions of the page** come to the open tab by themselves within seconds, and it stays switched on. Publish what changed of `index.html`, `run.html` and `poster.jpg`; count `APP` up, and
   `desk/now` says in `app` when it is there. Not while a job runs: the page loads anew and the job starts over. Most changes need no new page: a job brings its own code.
+- **When it is paused or closed, GitHub is the way for films** (the owner, 2026-12-24): `github/film.sh`. If your film still waits on the desk then, take it back (`db_write` `delete`, with its version),
+  or it is drawn twice. Speed tests wait for the desk; small stills are drawn in the container.
 - **Pause** holds a job between two frames, and Resume goes on from there; a `timed` job starts over. **Out of view** it goes on (`run.html`: a worker keeps the time).
 - **Try a job here first,** in software and small: `node tools/render-machine/laptop/try.mjs OUTDIR /tmp/job.txt` opens the page with a stand-in for claude.ai.
 - **Not to be had there:** other programs than ffmpeg (which only makes a film of pictures), screenshots by Playwright, pages from the network. What the script asks of Node before its first page is

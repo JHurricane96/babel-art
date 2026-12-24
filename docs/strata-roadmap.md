@@ -68,6 +68,10 @@ what moves, like watercolour and a little surreal, and chose: what runs is pulle
 this public repository up to 20 machines at once (`tools/render-machine/github/film.sh`; 20 s in some 6 minutes). A card is still wanted for speed at the wall's size
 and a look on a real driver, and seldom to be had.
 
+**What to aim for** (the owner, 2026-12-24): "Elden Ring... the biomes are so distinct there, there's so much happening in every frame, it's beautiful and there's a lot of verticality.
+We don't have to copy Elden Ring (it's tone is much darker after all and the art style is completely different)". So: distinct countries, much going on in every frame, high and low in every
+view; not its dark tone, not its style. And floating islands, each unlike the next, with houses and other things on them, joined by bridges, that the walk can get on to and off again.
+
 **Since 2026-12-23: [twelve countries](strata-countries.md)** in place of 65 biomes, each with a shape of land, a ground, a light and living things
 of its own (dunes, red rock towers, rice terraces, fire land...), after the owner found the page nothing but grass and trees and its biomes hard to
 tell apart. In `main` (#34, "This looks much better"). On the test page since: all twelve in every day's walk, in an order that makes sense (nothing hot near
