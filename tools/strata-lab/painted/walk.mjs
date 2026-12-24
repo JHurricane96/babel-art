@@ -11,6 +11,7 @@
 //   light   does the day's light change without a jump? (--from= --to=, metres along the day; --n= frames)
 //   land    is the shape of the land drawn exactly enough, and all of it, on a wall too: against a far more exact one
 //   grass   the same, for the grass that grows as we come nearer: a second's walk of it, with nothing else moved
+//   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
 //   test    the page's own speed test, as its button does it
@@ -684,6 +685,30 @@ try {
       return { out, room: 2600 };
     }, [Number(opt("every", 400)), Number(opt("n", 4))]);
     for (const o of r.out) tell(o.wall <= r.room && o.shows < 0.01 && !o.over, `${o.km.toFixed(2)} km: ${o.drawn} patches of land drawn, a wall asks for ${o.wall} (room for ${r.room}); against land five times as exact (${o.exact}) ${(100 * o.shows).toFixed(1)}% of the picture differs by more than 8 of 255, the worst patch by ${o.worst.toFixed(0)}; by arithmetic ${o.over} of ${o.asked} are further out than they may be, the worst ${o.most.toFixed(2)} times as far`);
+    console.log(since());
+  }
+  if (what.includes("dome")) {
+    // does the ground's shading grow finer in a ring round us as we walk (the owner, 2026-12-24: "like shading grows in detail in a dome around where I'm standing")? The same picture, drawn as
+    // if all lay 15% further off to whatever goes by distance, and as it is: by how much each patch of 12 points gains in contrast, of what a picture can show
+    const r = await page.evaluate(async ([at, weather, show]) => {
+      const P = painted, c = document.getElementById("view"), t = document.createElement("canvas"), out = [];
+      t.width = c.width; t.height = c.height;
+      const g = t.getContext("2d", { willReadFrequently: true }), shot = () => { P.settle(); for (let k = 0; k < 4; k++) P.draw(0); g.drawImage(c, 0, 0); return g.getImageData(0, 0, t.width, t.height).data; };
+      for (const km of at) {
+        await P.stand(km * 1000); if (weather) P.set({ weather });
+        P.herds.on = false; P.herds.clear();
+        for (const o of [P.parts.grass.group, P.wood().group, P.low().group, P.works.group]) o.visible = false;
+        const B = 12, X = Math.floor(t.width / B), Y = Math.floor(t.height / B), rough = (d) => { const a = []; for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { let s = 0, q = 0; for (let v = 0; v < B; v++) for (let u = 0; u < B; u++) { const k = ((y * B + v) * t.width + x * B + u) * 4, l = 0.3 * d[k] + 0.6 * d[k + 1] + 0.1 * d[k + 2]; s += l; q += l * l; } const n = B * B; a.push(Math.sqrt(Math.max(0, q / n - (s / n) ** 2))); } return a; };
+        P.lens(1.15); const far = shot().slice(), url = show && c.toDataURL(); P.lens(1); const now = shot().slice(), a = rough(far), b = rough(now), d = b.map((v, i) => Math.abs(v - a[i])).sort((p, q) => q - p);
+        let all = 0; for (let k = 0; k < now.length; k += 4) all += Math.abs(now[k + 1] - far[k + 1]);
+        out.push({ km, name: document.getElementById("place").textContent, shows: d.filter((v) => v > 1.5).length / d.length, worst: d[Math.floor(d.length / 100)], all: all / (now.length / 4), url, now: show && c.toDataURL() });
+      }
+      return out;
+    }, [opt("at", "1.9,34.3,24.3,38.5").split(",").map(Number), opt("weather", ""), !!opt("out", "")]);
+    for (const [i, o] of r.entries()) {
+      if (o.url) for (const [k, u] of [["far", o.url], ["now", o.now]]) writeFileSync(`${opt("out")}-${i}-${k}.png`, Buffer.from(u.split(",")[1], "base64"));
+      tell(o.shows < 0.01, `${o.name}: 15% nearer, ${(100 * o.shows).toFixed(1)}% of the picture's patches change in contrast by more than 1.5 of 255, one in a hundred by ${o.worst.toFixed(1)}; the picture by ${o.all.toFixed(2)}`);
+    }
     console.log(since());
   }
   if (what.includes("grass")) {

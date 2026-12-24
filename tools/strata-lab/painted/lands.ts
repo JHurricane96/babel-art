@@ -27,7 +27,7 @@ interface Rule {
   /** The steepest it stands on (0.5), and whether it stands in shallow water too. */
   steep?: number;
   wet?: boolean;
-  /** On the water itself, near its bank. */
+  /** On the water itself, near its bank: not where it is deep, or they are rafts out on the open lake. */
   float?: boolean;
   /** Small, and seen only from near by: no further from the way than this (m). */
   near?: number;
@@ -218,7 +218,7 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             deep = sunk ? (nrm[j * 4 + 2] / 255) * wade : 0,
             up = q.float ? 0 : steep(px, pz),
             ground = kinds[j * 2];
-          if ((q.float ? !sunk || deep < 0.12 || deep > wade * 0.9 : sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
+          if ((q.float ? !sunk || deep < 0.12 || deep > 1.7 : sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
             tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);

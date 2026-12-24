@@ -123,7 +123,7 @@ const without = (what: string) => (Q.get("without") ?? "").split(",").includes(w
 /** On a small screen what stands far off is drawn as pictures of itself (cards.ts). */
 const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures(renderer, of) : undefined),
   sheets = [pictures(TREES), pictures(LOW)],
-  wood = new Wood(light.casters, false, false, sheets[0]),
+  wood = Object.assign(new Wood(light.casters, false, false, sheets[0]), lite ? { tallest: 1.7 } : {}),
   /** Shrubs and rocks. */
   low = new Wood(undefined, true, !lite, sheets[1]),
   life = new Life(),
@@ -1777,6 +1777,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   walker,
   about,
   parts: { light, land, grass, grids, sky, cam, dev: () => dev },
+  /** For a check: as if all were so many times as far off, to the ground's shader. */
+  lens: (k: number) => void (OWN.lens.value = k),
   style: () => style,
   horizon,
   /** For a check: draw this moment with nothing left out for being behind a hill (the lists as they were made, but for that). */

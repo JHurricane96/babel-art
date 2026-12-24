@@ -341,7 +341,7 @@ const K = Object.fromEntries(Object.entries(KIND)) as Record<keyof typeof KIND, 
 /** The colour of seed heads on grass of a colour. (Green grass has pale brown ones. Golden or red grass keeps its own hue in them: else golden plains turned brown and poppies pink as one came near.) */
 export const HEADED = "vec3 headed(vec3 c) { return mix(mix(vec3(0.5, 0.41, 0.29), c * 1.7, 0.45), c * 1.06, smoothstep(0.08, 0.36, (c.r - c.g) / max(c.r, 0.001))); }";
 const GROUND = `
-uniform vec3 alpine, scree, snow, shore, wayC; uniform float floors;
+uniform vec3 alpine, scree, snow, shore, wayC; uniform float floors, lens;
 // g, l: the grass and the leaves of the biomes round about; woods: how thick the wood stands (0 to 1).
 vec3 kindColour(int k, int b, vec3 stone, vec3 g, vec3 l, float woods, out float grass, out float wet) {
   vec3 e = biome(b, 2).rgb; grass = 0.0; wet = 0.0;
@@ -412,7 +412,7 @@ vec3 stoneAt(vec2 p) {
   return c; }`;
 
 /** What the ground is like, for other shaders (the grass asks it for its colour). */
-export const OWN = { alpine: { value: lin("#a8a56e") }, scree: { value: lin("#a49d93") }, snow: { value: lin("#e9eff4") }, shore: { value: lin("#b0a48a") }, wayC: { value: lin("#9a8466") }, /** Whether each country has its own floor. */ floors: { value: 1 } };
+export const OWN = { alpine: { value: lin("#a8a56e") }, scree: { value: lin("#a49d93") }, snow: { value: lin("#e9eff4") }, shore: { value: lin("#b0a48a") }, wayC: { value: lin("#9a8466") }, /** Whether each country has its own floor. */ floors: { value: 1 }, /** For a check (walk.mjs dome): what goes by how far off a place is, or how small it is in the picture, takes it for so many times as much. */ lens: { value: 1 } };
 export const groundShader = { code: GROUND, uniforms: OWN };
 
 /** The land's mesh. `near`: the camera (from the origin) and which way it looks; call `aim` each frame. `squares`: how many a side a patch has, 32 or 16. (With 16 one rough
@@ -455,7 +455,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
     f = swap(
       f,
       "#include <color_fragment>",
-      `${water ? "float depth = bedAt(vP2).y; if (depth <= 0.0) discard; " : ""}float d = distance(vAt, cameraPosition), grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0;
+      `${water ? "float depth = bedAt(vP2).y; if (depth <= 0.0) discard; " : ""}float d = distance(vAt, cameraPosition) * lens, grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0;
       // rock in beds, uneven, wherever it is steep; the beds bend a little and stand out by turns
       vec4 oSt, oHow; float hot; ownAt(vP2, oSt, oHow, hot); float steep = length(nh) - oHow.x, fy = 1.2 * fwidth(vAt.y) / 5.2, close = 1.0 - smoothstep(150.0, 900.0, d), edge = 0.0, bf = 0.5; vec3 beds = vec3(0.3);
       // (all that only where rock shows)
