@@ -284,7 +284,10 @@ export interface Beast {
   budget?: number[];
   pose(clip: ClipName, u: number, detail: number): Posed;
 }
-const BUILDS: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS, ...CARAVAN };
+const STANDING: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS, ...CARAVAN };
+/** Those that lie down where the others graze. */
+const RESTING = ["camel", "camel-pale", "camel-pack", "camel-pack-pale", "cow", "cow-pied", "sheep", "bison", "wildebeest", "hind", "caribou"];
+const BUILDS: Record<string, Build> = { ...STANDING, ...Object.fromEntries(RESTING.map((name) => [name + "-lying", { ...STANDING[name], rests: true }])) };
 export const BEASTS: Record<string, Beast> = Object.fromEntries(
   Object.entries(BUILDS).map(([name, b]) => {
     const F = frame(b, poseAt(b, "walk", 0)),

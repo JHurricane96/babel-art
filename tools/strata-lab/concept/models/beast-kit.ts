@@ -61,6 +61,8 @@ export interface Build {
   /** Metres its body is higher when it stands than when it walks, and lower when it feeds at the ground. */
   tall?: number;
   crouch?: number;
+  /** It lies with its legs folded under it where the others graze, chewing; `raise` is its getting up, hind end first. */
+  rests?: boolean;
   more: (k: Kit) => void;
 }
 interface Pose {
@@ -75,7 +77,7 @@ interface Pose {
   feed: number;
   bring: number;
   /** Near and far hind, near and far fore: toe along and up from under the joint, the pastern's lean, how folded it is. */
-  feet: { x: number; y: number; lean: number; fold: number }[];
+  feet: { x: number; y: number; lean: number; fold: number; /** How far it is put out to the side (m). */ out?: number }[];
 }
 export interface Ring {
   c: V3;
@@ -140,7 +142,9 @@ function foreLeg(l: Leg, top: [number, number], toe: [number, number], f: Pose["
     low = Math.sqrt(b * b + c * c + 2 * b * c * Math.cos(bend)),
     fet = toeOf(toe, f, d),
     r = reach(top, fet, a, low, -1),
-    knee = reach(r.mid, r.end, b, c, 1).mid,
+    // (folded flat when it lies, which `reach` does not go to)
+    w = Math.acos(clamp((b * b + low * low - c * c) / (2 * b * low), -1, 1)) + Math.atan2(r.end[1] - r.mid[1], r.end[0] - r.mid[0]),
+    knee = low > Math.abs(b - c) + 0.02 ? reach(r.mid, r.end, b, c, 1).mid : ([r.mid[0] + b * Math.cos(w), r.mid[1] + b * Math.sin(w)] as [number, number]),
     end = hang(f.lean * DEG);
   return { p: [top, r.mid, knee, r.end, [r.end[0] + end[0] * d, r.end[1] + end[1] * d]], short: Math.hypot(r.end[0] - fet[0], r.end[1] - fet[1]) };
 }
@@ -234,6 +238,7 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
       }),
     };
   }
+  if (b.rests) return resting(b, clip === "raise" ? u : -1, w);
   const feet = STAND.map(([x], i) => ({ x: x * leg, y: 0, lean: i === 1 || i === 2 ? 34 : 24, fold: 0 })),
     tear = clip === "graze" ? Math.max(0, Math.sin(w * 3)) ** 2 : 0,
     down: Pose = { pitch: -b.carry.stoop, rise: (b.tall ?? -0.02 * leg) - (b.crouch ?? 0), bow: 2, neck: -60, nose: (b.carry.feed?.[1] ?? b.carry.graze) + (b.carry.tug ?? 9) * tear, turn: clip === "graze" ? 13 * Math.sin(w) : 0, tail: 0.1 * Math.sin(w * 2), feed: 1, bring: clip === "graze" ? smooth(0.48, 0.66, u) * smooth(0.99, 0.82, u) : 0, feet };
@@ -242,6 +247,60 @@ export function poseAt(b: Build, clip: ClipName, u: number): Pose {
   const t = smooth(0, 1, u),
     late = smooth(0.12, 1, u);
   return { pitch: lerp(down.pitch, 0.6, t), rise: lerp(down.rise, b.tall ?? 0, t), bow: lerp(2, 0, t), neck: lerp(down.neck, b.carry.look[0], t), nose: lerp(down.nose, b.carry.look[1], late), turn: 0, tail: 0, feed: 1 - t, bring: 0, feet };
+}
+/** Lying, its legs folded (`u` below 0), or getting up from it: the hind end first, on its knees, then the fore. */
+function resting(b: Build, u: number, w: number): Pose {
+  const { hind: h, fore: f } = b,
+    leg = h.at[1],
+    sink = Math.min(...b.trunk.map(([, y, , , down]) => y - down)) - 0.012 * leg,
+    wide = (x: number) => Math.max(...b.trunk.filter(([q]) => Math.abs(q - x) < 0.35 * leg).map((q) => q[2])),
+    up = Math.max(0, u),
+    back = smooth(0.05, 0.6, up),
+    front = smooth(0.34, 0.95, up),
+    [hy, fy] = [-sink * (1 - back), -sink * (1 - front)],
+    // each foot is put down before there is weight on it
+    puts = [smooth(0.02, 0.3, up), smooth(0.06, 0.36, up), smooth(0.34, 0.58, up), smooth(0.42, 0.68, up)],
+    // the elbow back, the forearm along the ground, the foot under it again
+    kneel = (() => {
+      const [a, B, c, d] = f.len,
+        r = 1.15 * f.r[4][1],
+        h = f.at[1] - sink - r,
+        ey = Math.max(0, h - 0.96 * a),
+        ex = -Math.sqrt(Math.max(0, a * a - (h - ey) ** 2)),
+        // (the knee is on the ground, and the shin lies back along the forearm)
+        along = Math.max(0.06 * B, B - c) / B;
+      // (0.8: the shoulder goes a fifth of the way with the foot)
+      return { x: (ex + Math.sqrt(Math.max(0.01, B * B - ey * ey)) * along - d - 0.03 * f.at[1]) / 0.8, y: r + ey * (1 - along), fold: 1.488 };
+    })(),
+    foot = (i: number): Pose["feet"][0] => {
+      const l = i < 2 ? h : f,
+        e = puts[i],
+        low = i < 2 ? 1.15 * l.r[4][1] : kneel.y,
+        // hind: the hock back, the foot forward beside the belly
+        x = i < 2 ? 0.7 * l.len[0] + l.len[3] + 0.04 * l.at[1] : kneel.x,
+        stand = i === 1 || i === 2 ? 34 : 24;
+      return {
+        x: lerp(x, STAND[i][0] * leg, e),
+        y: e > 0.999 ? 0 : low * (1 - e) + 0.05 * leg * Math.sin(Math.PI * e),
+        lean: lerp(i < 2 ? 90 : -90, stand, e),
+        fold: i < 2 ? lerp((30 - (l.hock ?? -22)) / 20, 0, back) : lerp(kneel.fold, 0, front),
+        out: (1 - e) * Math.max(0, (i < 2 ? 0.95 : 0.8) * wide(l.at[0] + (i < 2 ? 0.3 : 0.1) * leg) - l.z),
+      };
+    },
+    done = smooth(0.5, 1, up);
+  return {
+    pitch: Math.atan2(fy - hy, f.at[0] - h.at[0]) / DEG + 0.6 * done,
+    rise: (hy + fy) / 2 + (b.tall ?? 0) * done,
+    bow: 0,
+    // (lying it chews, and looks slowly about)
+    neck: b.carry.look[0] - 9 * (1 - done) + (u < 0 ? 2.5 * Math.sin(w) : 0) - 10 * Math.sin(Math.PI * back) * (1 - front),
+    nose: b.carry.look[1] - 3 * (1 - done) + (u < 0 ? 1.8 * Math.sin(w * 6) : 0),
+    turn: u < 0 ? 22 * Math.sin(w) * Math.abs(Math.sin(w)) : 0,
+    tail: u < 0 ? 0.12 * Math.max(0, Math.sin(w * 2)) ** 4 : 0.1 * Math.sin(Math.PI * up),
+    feed: 0,
+    bring: 0,
+    feet: [0, 1, 2, 3].map(foot),
+  };
 }
 /** The neck's lean (degrees) that brings the muzzle down into the grass. */
 function toGrass(b: Build, p: Pose) {
@@ -492,7 +551,7 @@ export function build(b: Build, p: Pose, detail: number): Posed {
       toe: [number, number] = [l.at[0] + f.x + (hind ? -0.04 : 0.03) * l.at[1], f.y],
       j = (hind ? hindLeg : foreLeg)(l, [joint[0], joint[1]], toe, f);
     if (f.y === 0) short = Math.max(short, j.short);
-    const zs = [0.72, 0.96, 1, 1, 1].map((k) => k * l.z * side),
+    const zs = [0.72, 0.96, 1, 1, 1].map((k, q) => (k * l.z + (f.out ?? 0) * [0, 0.6, 1, 1, 1][q]) * side),
       P = (k: number): V3 => [j.p[k][0], j.p[k][1], zs[k]],
       ring = (c: V3, k: number, r: [number, number], col: V3, along = false): Ring => {
         // across a joint the ring stands half way between its bones; `along` a bone it stands square to it (or a folded leg would thin to a thread)
@@ -540,7 +599,11 @@ export function build(b: Build, p: Pose, detail: number): Posed {
     kit: Kit = { ...F, on, pose: p, R, detail, ...sk };
   b.more(kit);
   seen(0, 0);
-  return { mesh: m.done(true), flow: Float32Array.from(flow), short };
+  const mesh = m.done(true),
+    P = mesh.positions;
+  // what hangs lower than the ground when it lies (a tail, an udder, a beard) is spread out on it
+  if (b.rests) for (let i = 1; i < P.length; i += 3) if (P[i] < 0.03) P[i] = 0.03 * Math.exp((P[i] - 0.03) / 0.09);
+  return { mesh, flow: Float32Array.from(flow), short };
 }
 
 // ---- Parts they share.
