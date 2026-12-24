@@ -94,7 +94,8 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
       k = kinds[i * 2];
     if (b === 255 || k === KIND.ROCK || k === KIND.SCREE || k === KIND.SNOW || k === KIND.PATH || k === KIND.SAND) return;
     const S = BIOMES[b].shrubs;
-    if (S <= 0) return;
+    // (on the golden plains there are thickets in place of bushes: lands.ts)
+    if (S <= 0 || BIOMES[b].name === "Golden plains") return;
     // whose patch is this?
     let best: ReturnType<typeof bushesOf>[number] | undefined,
       most = 0;
@@ -106,9 +107,7 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
     const core = smooth(0.5, 0.78, most),
       [h0, h1] = HEIGHT[best.name],
       low = h1 < 1.4,
-      // (on the plains in thickets, with a hundred metres of nothing but grass between them: sprinkled evenly they looked copied)
-      thicket = BIOMES[b].name === "Golden plains" ? smooth(0.6, 0.7, vnoise(x / 88, z / 88, 316)) : -1,
-      p = thicket < 0 ? Math.min(low ? 0.75 : 0.42, 0.1 + 5 * S) * core + 0.012 : thicket * (low ? 0.6 : 0.4) * (0.35 + 0.65 * core);
+      p = Math.min(low ? 0.75 : 0.42, 0.1 + 5 * S) * core + 0.012;
     if (hash2(c, r, 313) >= p || steep(x, z) > 0.85) return;
     // (smaller toward the edge of the patch; the low ones two or three together)
     for (let j = 0; j < (low ? 1 + Math.floor(2.4 * hash2(c, r, 314)) : 1); j++) {
@@ -218,7 +217,8 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
       p = hash2(c, r, 803),
       which = Math.floor(LOW_SEEDS * hash2(c, r, 804));
     if ((k === KIND.FOREST || k === KIND.CONIFER) && steep(x, z) < 0.4) {
-      if (p < 0.028) put(x, z, 0.85 + 0.35 * hash2(c, r, 805), about("log"), which);
+      // (none in the tall grass of the plains: half hidden, it looked like a dark slab afloat)
+      if (p < 0.028 && look.name !== "Golden plains") put(x, z, 0.85 + 0.35 * hash2(c, r, 805), about("log"), which);
       else if (p < 0.05) put(x, z, 0.8 + 0.5 * hash2(c, r, 805), about("stump"), which);
     } else if ((look.zone === ZONE.ALPINE || look.zone === ZONE.TUNDRA) && look.tall <= 3 && look.name !== "High peaks" && // (that lies under snow)
       p < 0.35 * smooth(0.45, 0.7, vnoise(x / 38, z / 38, 806))) put(x, z, 0.8 + 0.6 * hash2(c, r, 805), about("cushion"), which);

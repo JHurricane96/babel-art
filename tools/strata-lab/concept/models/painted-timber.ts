@@ -7,7 +7,7 @@ import { breaks, built, quad, sheet, stick, timber, woodpile, yard, type Hole, t
 import { chunk, colours, dab, h1, habitOf, mottle } from "./painted-kit";
 import type { MeshData, Model, Params } from "./types";
 
-const ROOFS = [colours("#5f3428", "#834a36", "#a0654b"), colours("#573128", "#774537", "#935d49"), colours("#66392a", "#8c5238", "#a86d4e")],
+const ROOFS = [colours("#46302b", "#5c3f38", "#74554c"), colours("#402c29", "#543a35", "#6a4c45"), colours("#4a332b", "#63463b", "#7a5b4d")],
   WALLS = [colours("#b09c77", "#c6b48d", "#d3c39f"), colours("#8d7150", "#a68661", "#ba9a73"), colours("#a59880", "#b9ad95", "#c9bea6")],
   /** How far down its stone goes (m). */
   DEEP = -2,
@@ -199,6 +199,13 @@ function raise(seed: number, P: Params): { out: MeshData[]; flue?: V3 } {
   const shingled = (at: (u: number, t: number) => V3, up: V3, len: number, wide: number, id: number, c0 = red) => {
     const rows = Math.max(2, Math.round(len / [2.6, 0.75, 0.33][D])),
       cols = Math.max(1, Math.round(wide / [3.4, 0.95, 0.31][D]));
+    /** The roof's colour at a place on it: paler at the ridge, darker and mossy toward the eaves, changing slowly along it. */
+    const hue = (u: number, t: number): V3 => {
+      const p = at(clamp(u), clamp(t)),
+        slow = Math.sin(p[0] * 0.9 + p[2] * 0.7 + id) * Math.sin(p[1] * 0.8 + p[2] * 0.5 + id * 1.7 + Y.ph),
+        c = ramp(c0, clamp(lerp(0.78, 0.26, t ** 0.8) + 0.14 * slow));
+      return mix(c, hex("#565a37"), 0.5 * smooth(0.45, 1.05, t + 0.16 * slow + 0.08 * Math.sin(p[0] * 2.3 + p[2] * 2.9 + id)));
+    };
     for (let j = 0; j < rows; j++) {
       const [t0, t1] = [j / rows, Math.min(1, (j + 1) / rows + (j + 1 < rows ? 0.1 / len : 0))],
         off = j % 2 ? 0.5 : 0,
@@ -209,15 +216,13 @@ function raise(seed: number, P: Params): { out: MeshData[]; flue?: V3 } {
           jog = (x: number) => (x <= 0 || x >= cols ? 0 : 0.22 * (h1(x * 5.1 + j * 3.7 + id) - 0.5)),
           [x0, x1] = [Math.max(0, i - off), Math.min(cols, i + 1 - off)],
           [u0, u1] = [(x0 + jog(x0)) / cols, (x1 + jog(x1)) / cols],
-          p0 = at((u0 + u1) / 2, t1),
-          // newer ones, sun-bleached ones, and moss low down where the wet stays
-          moss = D ? 0.55 * smooth(0.62, 1, t1) * smooth(0.45, 0.9, h1(Math.round(p0[0] * 1.6) + Math.round(p0[2] * 1.6) * 3.1 + id)) : 0,
-          c = mix(tone(ramp(c0, 0.12 + 0.76 * e), (0.93 + 0.14 * h1(i + j * 3)) * mottle(p0, 1.7, Y.ph)), hex("#5e6238"), moss),
+          // one tile is hardly other than the next
+          own = lerp(1 - [0.015, 0.04, 0.085][D], 1 + [0.015, 0.04, 0.085][D], e),
           drop = j + 1 < rows ? (0.05 / len) * (h1(i * 5 + j + id) - 0.5) : 0,
           t = [0.05, 0.05, 0.04][D] * (0.8 + 0.6 * e),
           q = (u: number, v: number, o: number) => along(at(clamp(u), v), n, o);
-        quad(Y.m, [q(u0, t0, 0), q(u1, t0, 0), q(u1, t1 + drop, t), q(u0, t1 + drop, t)], n, [tone(c, 0.96), tone(c, 0.96), tone(c, 1.04), tone(c, 1.04)]);
-        if (D) quad(Y.m, [q(u0, t1 + drop, t), q(u1, t1 + drop, t), q(u1, t1 + drop, -0.02), q(u0, t1 + drop, -0.02)], norm(sub(at(0.5, 1), at(0.5, 0.9))), tone(c, 0.42), 0.5);
+        quad(Y.m, [q(u0, t0, 0), q(u1, t0, 0), q(u1, t1 + drop, t), q(u0, t1 + drop, t)], n, [tone(hue(u0, t0), own * 0.97), tone(hue(u1, t0), own * 0.97), tone(hue(u1, t1), own * 1.03), tone(hue(u0, t1), own * 1.03)]);
+        if (D) quad(Y.m, [q(u0, t1 + drop, t), q(u1, t1 + drop, t), q(u1, t1 + drop, -0.02), q(u0, t1 + drop, -0.02)], norm(sub(at(0.5, 1), at(0.5, 0.9))), tone(hue((u0 + u1) / 2, t1), 0.42), 0.5);
       }
     }
   };
