@@ -11,18 +11,18 @@ export const SLED_BUDGET: Record<string, number[]> = { dogsled: [800, 4500, 1100
 const SNOW = hex("#e6ebef"),
   ASH = hex("#a58a66"),
   LINE = hex("#6f6253"),
-  RED = hex("#a8392c"),
-  OCHRE = hex("#cf9638"),
-  BLUE = hex("#35557f"),
-  CREAM = hex("#ddd2bb"),
-  HIDE = hex("#8d6a4b");
+  RED = hex("#cc4a36"),
+  OCHRE = hex("#e0aa4a"),
+  BLUE = hex("#5c94c8"),
+  CREAM = hex("#efe6d2"),
+  HIDE = hex("#b58a5c");
 /** Back, side and pale parts. */
 const COATS: [V3, V3, V3][] = [
-  [hex("#2f3135"), hex("#5b5d61"), hex("#c9c4b9")],
-  [hex("#6e4a30"), hex("#a3754d"), hex("#dccdb4")],
-  [hex("#6b6a68"), hex("#94918b"), hex("#d3cec4")],
-  [hex("#b3a184"), hex("#cbbda2"), hex("#e4dac5")],
-  [hex("#232427"), hex("#38393c"), hex("#8f8a82")],
+  [hex("#474b52"), hex("#868a8f"), hex("#e2ded4")],
+  [hex("#8a5a37"), hex("#c08a5a"), hex("#ecdfc8")],
+  [hex("#7f7d7a"), hex("#aeaba4"), hex("#e6e2d9")],
+  [hex("#c9b896"), hex("#ddd0b6"), hex("#f0e8d8")],
+  [hex("#2b2c31"), hex("#5d5f64"), hex("#d0cbc1")],
 ];
 
 /** One dog, 0.95 m from chest to rump, lying at `at`, turned by `yaw`: `up` it has its head up, else it is curled round. */
@@ -34,8 +34,8 @@ function dog(Y: Yard, at: [number, number], yaw: number, up: boolean, id: number
     fine = Y.detail - 1;
   if (fine < 0) {
     // from afar: a back, and a head or none
-    chunk(Y.m, P(0, 0.17, 0), up ? [0.36 * Math.abs(c) + 0.2, 0.19, 0.36 * Math.abs(s) + 0.2] : [0.36, 0.19, 0.36], id, mix(dark, side, 0.45), true);
-    if (up) chunk(Y.m, P(0.42, 0.42, 0), [0.14, 0.19, 0.14], id + 5, mix(dark, side, 0.5), true);
+    chunk(Y.m, P(0, 0.17, 0), up ? [0.36 * Math.abs(c) + 0.2, 0.19, 0.36 * Math.abs(s) + 0.2] : [0.36, 0.19, 0.36], id, mix(side, pale, 0.3), true);
+    if (up) chunk(Y.m, P(0.42, 0.42, 0), [0.14, 0.19, 0.14], id + 5, side, true);
     return;
   }
   const R = rng(id * 7 + 3),
@@ -217,7 +217,7 @@ const dogsled: Model = (seed, P0) => {
     // two, one drawn up by the other
     sled(Y, flat(-2.6, -1.15, 0.05), 3.3, { cloth: OCHRE, stripe: RED, high: 0.55, from: -0.36, to: 0.4 }, 11), sled(Y, flat(-1.9, 1.5, -0.12), 3, { cloth: BLUE, high: 0.4, from: -0.36, to: 0.36 }, 13);
     team([-0.6, 0.4, -1.25], [1.15, 0, -0.06], 2, 4), team([-0.1, 0.4, 1.75], [1.15, 0, 0.16], 1, 7);
-    flag(Y, -4.45, 0.3, 2.9, 1.2, [RED, OCHRE, RED]);
+    flag(Y, -4.45, 0.3, 2.9, 1.2, [RED, RED, RED]);
   } else {
     // one that sails when the wind is behind it
     const P = flat(-1.7, 0, 0),
@@ -232,6 +232,11 @@ const dogsled: Model = (seed, P0) => {
   const k = P0.h === undefined ? 0.96 + 0.1 * h1(seed * 2.3) : Number(P0.h) / [1.1, 2.1, 3.3, 3, 2.9, 3.1][habit];
   return [Y.m, Y.leaf].filter((m: Mesh) => m.tris > 0).map((m) => {
     const o = m.done();
+    // small things on a white plain have its light all round them: turned a little up, they do not go dark on the side away from the sun
+    // (by less than a whole, so that none is turned over: see Mesh.done)
+    const n = o.normals!;
+    for (let i = 0; i < n.length; i += 3) n.set(norm([n[i], n[i + 1] + 0.9, n[i + 2]]), i);
+    o.open?.forEach((x, i) => (o.open![i] = 0.45 + 0.55 * x));
     for (let i = 0; i < o.positions.length; i++) o.positions[i] *= k;
     return o;
   });
