@@ -79,7 +79,7 @@ function beneath(): View {
 // ---- 2. The storm that froze.
 /** A wave that breaks, turned to ice: `along` it (0 to 1), how high, how far it leans over. A sheet from its back over the crest and down inside its curl; spray hangs from its lip as icicles. */
 function breaker(o: { seed: number; at: (u: number) => V3; go: (u: number) => [number, number]; high: (u: number) => number; curl: (u: number) => number; n?: number; /** Its far end (u = 1) is broken off and shows. */ end?: boolean; /** Where we stand and where the sun is: its light comes through where the ice is thin. */ eye: V3; sun: V3 }): MeshData[] {
-  const m = new Mesh("foliage"), glow = new Mesh("beam"), gl: number[][] = [], R = rng(o.seed), U = o.n ?? 120, V = 50, DEEP = hex("#1c7690"), MID = hex("#3fb2be"), THIN = hex("#a8efe2"), WHITE = hex("#f4fafb"), ids: number[][] = [], tips: { p: V3; d: V3; w: number }[] = [];
+  const m = new Mesh("foliage"), glow = new Mesh("beam" as never), gl: number[][] = [], R = rng(o.seed), U = o.n ?? 120, V = 50, DEEP = hex("#1c7690"), MID = hex("#3fb2be"), THIN = hex("#a8efe2"), WHITE = hex("#f4fafb"), ids: number[][] = [], tips: { p: V3; d: V3; w: number }[] = [];
   // its shape across, for a height of 1: [toward where it breaks, up], from its back round the lip and down the face
   const prof = (v: number, c: number): [number, number] => {
     const r = 0.13 + 0.13 * c, xs = 1.2 + 1.5 * c, turn = (72 + 74 * c) * rad, lipX = (a: number) => -0.2 + r * xs * Math.sin(a), lipY = (a: number) => 0.98 - r * (1 - Math.cos(a)) - 0.1 * c * Math.sin(Math.min(a, 1.5708));
