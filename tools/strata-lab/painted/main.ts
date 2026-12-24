@@ -389,9 +389,10 @@ function pose(dt: number) {
 /** All that throws a shadow beyond the sharp ones, some at a time: within some hundred metres everything, and further off what is tall enough to be told there. */
 function* shades(at: { x: number; z: number }, range: 0 | 1, box: Box) {
   // (both pictures of the same shapes. The further one was of the trees' last versions, which are solid: a birch threw a whole oval as far as 340 m, and a thin shadow nearer:
-  // `walk.mjs kinds`)
-  yield* wood.shades(at, range ? 1400 : 700, box, 0, true);
-  yield* low.shades(at, 600, box, 0);
+  // `walk.mjs kinds`. On a phone it still is, where a tree is ten points high so far off: twice the triangles for nothing one could see)
+  const plain = lite && !!range;
+  yield* wood.shades(at, range ? 1400 : 700, box, 0, !plain);
+  yield* low.shades(at, 600, box, plain ? 1.3 : 0);
   yield* works.shades(at, range ? 1300 : 500, origin);
 }
 function draw(dt: number) {
