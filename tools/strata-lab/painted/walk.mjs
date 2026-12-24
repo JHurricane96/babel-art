@@ -1,6 +1,7 @@
 // Does the painted walk go on without a hitch? From outside, on one day's world:
 //   dull    how much of the walk has something alive or built in the picture, and the longest stretch without (nothing drawn; --km=8 --place=0 --least=0.03 of the picture's height)
 //   way     walks by arithmetic (nothing drawn): how high the camera stands, how it turns, whether the land is always there in time
+//   sameland  is what is worked out in Node, outside the page (sums/), on the very land the page stands on? Heights at 900 points, the day's road, and all that is built along it
 //   seams   draws the frame before and after each change-over (a grid laid anew, the origin moved) with nothing else moved: they must be the same
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
 //           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png, and which it is)
@@ -177,6 +178,25 @@ try {
     tell(!r.waited, `waited for land in ${r.waited} steps`);
     const fine = r.laid.filter((l) => l[0] === "fine").map((l) => l[1]), most = Math.max(0, ...fine);
     tell(most / 1000 < 384 / v, `a laying takes at most ${(most / 1000).toFixed(1)} s here; at this pace there are ${(384 / v).toFixed(0)} s between them`);
+  }
+  if (what.includes("sameland")) {
+    // (a map and three figures were once worked out on land without the countries' shapes, and nothing said so: sums/opened.ts)
+    const { build } = await import("esbuild"), out = join(dir, "sums.mjs"), file = join(dir, "day.bin");
+    await build({ stdin: { contents: 'export * from "./sums/opened"; export { G, ground } from "../vista/land"; export { firstTo, plots, road } from "./road"; export { shaped } from "../vista/land";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+    writeFileSync(file, Buffer.from(day, "base64"));
+    const sums = await import(out), d = sums.openDay(file), seed = Number(opt("seed", "20261223")), R = sums.road(d.journey, sums.firstTo(d.spots, d.end), d.spots.map(({ x, z, at }) => ({ x, z, at }))), Q = sums.plots(R, d.spots, seed);
+    for (const place of opt("places", "0,2,4").split(",").map(Number)) {
+      const p = await page.evaluate(async (place) => {
+        const P = painted; await P.go(place); for (let k = 0; (P.completing() || P.busy()) && k < 60000; k++) { P.step(0); await new Promise((f) => setTimeout(f, 1)); }
+        const pts = []; for (const gi of [0, 1, 2]) { const g = P.parts.grids.now[gi], s = g.spec; for (let k = 0; k < 300; k++) { const i = Math.floor((k * 0.6180339887 % 1) * s.n), j = Math.floor((k * 0.7548776662 % 1) * s.n); pts.push([gi, s.x0 + i * s.cell, s.z0 + j * s.cell, g.heights[j * s.n + i]]); } }
+        return { pts, name: document.getElementById("place").textContent, road: P.road(), plots: P.works.plots };
+      }, place);
+      const off = () => { let most = 0, n = 0; for (const [, x, z, h] of p.pts) { const g = sums.ground(x, z), e = Math.abs(Math.max(g, sums.G.level) - h); if (e > 0.02) n++; most = Math.max(most, e); } return [n, most]; }, [n, most] = off(), flat = (v) => JSON.stringify(v, (k, u) => (u && typeof u === "object" && !Array.isArray(u) ? Object.fromEntries(Object.entries(u).filter(([, w]) => w !== undefined && w !== null).sort(([a], [b]) => (a < b ? -1 : 1))) : u));
+      tell(n === 0 && flat(p.road) === flat(R) && flat(p.plots) === flat(Q), `${p.name}: ${n} of ${p.pts.length} heights differ by more than 2 cm (${most.toFixed(3)} m at most); the road is ${flat(p.road) === flat(R) ? "" : "NOT "}the same, ${p.plots.length} buildings here and ${Q.length} there, ${flat(p.plots) === flat(Q) ? "" : "NOT "}the same`);
+    }
+    // (and does this check see it, when the countries' shapes are left out?)
+    if (args.includes("--wrong")) { sums.shaped(); const w = sums.road(d.journey, sums.firstTo(d.spots, d.end), d.spots); tell(JSON.stringify(w.way) !== JSON.stringify(R.way), "left without the countries' shapes on purpose: the road comes out as another"); }
+    console.log(since());
   }
   if (what.includes("seams")) {
     const r = await page.evaluate(async () => {
