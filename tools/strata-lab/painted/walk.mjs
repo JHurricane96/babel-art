@@ -848,7 +848,7 @@ try {
       const grab = () => (g.drawImage(c, 0, 0, W, H), g.getImageData(0, 0, W, H).data), full = () => { const q = document.createElement("canvas"); q.width = c.width; q.height = c.height; q.getContext("2d").drawImage(c, 0, 0); return q; };
       P.herds.on = false; P.herds.clear(); P.life.next = { stream: 1e9, skein: 1e9, circle: 1e9, feed: 1e9 };
       for (const km of at) {
-        await go(km); P.herds.clear(); for (const m of P.life.meshes) m.visible = false; P.wood().leaves.mesh.visible = false; P.calm(true);
+        await go(km); P.herds.clear(); for (const m of P.life.meshes ?? P.life.flocks.map((f) => f.mesh)) m.visible = false; P.wood().leaves.mesh.visible = false; P.calm(true);
         if (without.includes("far")) L.noWood = true; if (without.includes("sharp")) L.sun.castShadow = false; for (const [n, o] of [["trees", P.wood().group], ["low", P.low().group], ["grass", P.parts.grass.group], ["built", P.works.group]]) o.visible = !without.includes(n);
         const yaw = P.eye.yaw, pitch = up > 5 ? -0.4 : 0, frame = (dt) => { P.step(dt); P.eye.yaw = yaw; P.eye.pitch = pitch; P.draw(dt); };
         P.eye.up = up; for (let k = 0; k < 60; k++) frame(1 / 30), k % 4 || (await rest()); while (P.busy()) frame(0), await rest(4); for (let k = 0; k < 40; k++) frame(1 / 30), await rest();
@@ -1803,7 +1803,7 @@ try {
           const by = {}, shade = {}, info = R.info.render, direct = R.renderBufferDirect, main = P.parts.dev().main, of = new Map(), f1 = P.fine();
           const name = (g, n) => g.traverse((o) => of.set(o, n));
           name(L.grass.group, "grass"); name(L.land.mesh, "land"); name(L.land.water, "water"); name(L.sky, "sky"); name(P.works.group, "built");
-          for (const b of P.herds.bands) name(b.mesh, "animals"); for (const m of P.life.meshes) name(m, "birds");
+          for (const b of P.herds.bands) name(b.mesh, "animals"); for (const m of P.life.meshes ?? P.life.flocks.map((f) => f.mesh)) name(m, "birds");
           for (const [w, n] of [[P.wood(), "trees"], [P.low(), "low"]]) if (w.cards) of.set(w.cards.mesh, `${n} as pictures`);
           for (const [w, n] of [[P.wood(), "trees"], [P.low(), "low"]]) for (const k of w.kinds.values()) k.caster && of.set(k.caster.mesh, `${n} for their shadows`), k.meshes.forEach((m, lod) => { if (!m) return; of.set(m.mesh, `${n} ${["near", "middle", "far", "tiny"][lod]}`); if (m.cast) of.set(m.cast.mesh, `${n} ${["near", "middle", "far", "tiny"][lod]}`); });
           R.renderBufferDirect = function (cam, scene, g, m, o, group) { const t0 = info.triangles; direct.call(this, cam, scene, g, m, o, group); const to = R.getRenderTarget(), n = of.get(o) ?? "other", d = info.triangles - t0; if (to === main) by[n] = (by[n] ?? 0) + d; else if (o.castShadow && to === L.light.sun.shadow.map) shade[n] = (shade[n] ?? 0) + d; };
