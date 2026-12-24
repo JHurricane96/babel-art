@@ -1152,16 +1152,30 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     if (!Q.has("hold")) {
       // (five on end, and only then waited for: a chip is slow to start on a single one, and on the walk it draws one while the next is prepared. And again until they get no faster: a card that was
       // asleep takes a while to wake. The owner's laptop took 28 ms a frame at first and 13 ever after, and was given the nearest trees for good, 2026-12-24)
-      gauge = sizer.wake(() => {
+      const five = () => {
         const t = performance.now();
         for (let k = 0; k < 5; k++) draw(1 / 60);
         done();
         return (performance.now() - t) / 5;
-      });
+      };
+      gauge = sizer.wake(five);
       if (!Q.has("scale")) (gauge = sizer.open(gauge)), keep(), sizer.scale !== scale && ((scale = sizer.scale), resize());
-      // (so far that no shading is seen to grow on the trees round us as we walk, the owner's "dome": going 15% nearer changes 0 to 4% of the picture in the woods at 2.4, 1 to 7% at 1.6, up to 8% at 1. On
-      // an RTX 3060 2.4 costs 1 to 5 ms more than 1.6; the slower must do with less. Which it is goes by the place the page is opened at: in the giant forest that card gets 1.6)
-      further = lite || gauge > 17 ? 1 : gauge > 13 ? 1.6 : 2.4;
+      // (so far that no shading is seen to grow on the trees round us as we walk, the owner's "dome": going 15% nearer changes 0 to 4% of the picture in the woods at 2.4, 1 to 7% at 1.6, up to 8% at 1.
+      // On an RTX 3060 2.4 costs 1 to 5 ms more than 1.6; the slower must do with less. By the card, not by the place: `Sizer.far`)
+      if (lite) further = 1;
+      else {
+        const t = five(),
+          million = renderer.info.render.triangles / 1e6,
+          things = scene.children.filter((o) => o.visible && !(o as THREE.Light).isLight && o !== light.sun.target && o !== light.flash.target),
+          shadows = renderer.shadowMap.render;
+        for (const o of things) o.visible = false;
+        renderer.shadowMap.render = () => {};
+        const empty = five();
+        renderer.shadowMap.render = shadows;
+        for (const o of things) o.visible = true;
+        further = sizer.far(t, Math.min(t, empty), million);
+        if (!Q.has("scale")) keep();
+      }
       light.stormPx = lite ? 640 : gauge > 17 ? 960 : gauge > 11 ? 1200 : 1600;
     }
     if (light.stormPx !== 640) dress();

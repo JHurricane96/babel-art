@@ -8,7 +8,12 @@ export interface Held {
   scale: number;
   failed?: number;
   when?: number;
+  /** How far off the finer trees begin on it (`reach`); and what it would have been given in the last visits instead, and how many times on end. */
+  reach?: number;
+  other?: [number, number];
 }
+/** How much further off than at the least the finer trees and shrubs may begin; and how many million triangles a frame then has where it has the most, in the giant forest (`walk.mjs triangles`). */
+export const REACHES: [number, number][] = [[2.4, 17], [1.6, 13.2], [1, 10.7]];
 export const LEAST = 0.35;
 const /** So much is looked at in one go (ms, and frames): what is slow in its middle frame is slow. */
   WINDOW = 4000,
@@ -35,15 +40,19 @@ export class Sizer {
   private raised = false;
   /** What it came down from in this visit. */
   private above = 0;
+  private reach?: number;
+  private other?: [number, number];
   /** `every`: how long a frame may take (ms). `first`: the size to begin with where nothing is kept. */
   constructor(private every: number, held: Held | undefined, first: number, private now: () => number = Date.now) {
     this.scale = Math.min(1, Math.max(LEAST, held?.scale ?? first));
     const old = !held?.failed || this.now() - (held.when ?? 0) > FORGET;
     this.failed = old ? Infinity : held!.failed!;
     this.when = old ? 0 : held!.when!;
+    this.reach = held?.reach;
+    this.other = held?.other;
   }
   get held(): Held {
-    return { scale: this.scale, ...(this.failed < Infinity ? { failed: this.failed, when: this.when } : {}) };
+    return { scale: this.scale, ...(this.failed < Infinity ? { failed: this.failed, when: this.when } : {}), ...(this.reach ? { reach: this.reach } : {}), ...(this.other ? { other: this.other } : {}) };
   }
   /** What a frame takes once the chip is awake (ms). `time`: some frames on end, waited for, and what one of them took. A chip that had nothing to do is slow at first: on the owner's laptop a frame took
    * 28 ms just after opening, and 12.8 on the walk (2026-12-24). So where the first times are long it is kept at it, a second or so, or until it is quick; where they are short nothing is waited for. */
@@ -69,6 +78,19 @@ export class Sizer {
     const then = at(to);
     this.scale = to;
     return then;
+  }
+  /** How far off the finer trees begin, for the whole visit: it is not to change while one looks, nor from one visit to the next, nor to go by the place the page is opened at (the same card got one
+   * distance in the hills and another in the forest). So it goes by what the card takes for a triangle: a frame as it is (`whole`, ms, of so many million triangles) against one with nothing in it
+   * (`empty`). By that is reckoned what the giant forest would take, and that must leave a quarter of the time to spare. What was found is kept; another is believed only if it is clearly so, two visits on end. */
+  far(whole: number, empty: number, million: number): number {
+    const each = Math.max(0, whole - empty) / Math.max(0.5, million),
+      holds = (share: number) => (REACHES.find(([, most]) => empty + each * most < this.every * share) ?? REACHES[REACHES.length - 1])[0],
+      // (what is kept stays until it is clearly too much, or clearly too little)
+      to = this.reach === undefined ? holds(0.75) : Math.min(holds(0.9), Math.max(this.reach, holds(0.6)));
+    if (this.reach === undefined || this.reach === to) (this.reach = to), (this.other = undefined);
+    else if (this.other?.[0] === to) (this.reach = to), (this.other = undefined);
+    else this.other = [to, 1];
+    return this.reach;
   }
   /** A frame came so long after the last (ms). `passing`: something is going on that will soon be over, a place come to, its land being completed, the page looked at again: such frames say nothing.
    * True if the size is another now. */
