@@ -1,7 +1,7 @@
 {
- "at": "2026-12-24 14:34:21",
- "parts": 16,
- "frames": 480,
+ "at": "2026-12-24 15:02:43",
+ "parts": 4,
+ "frames": 120,
  "fps": 30,
  "limit": 1200,
  "commit": "bfdf071f4cd48d2c0443b88354a70d1816d1d248",
@@ -10,12 +10,12 @@
   "run",
   "--draw=0",
   "--part={from}",
-  "--parts=16",
+  "--parts=4",
   "--each=1",
   "--days=20261224",
   "--root=.",
   "--limit=1080",
-  "--list=trial/heavy.json",
+  "--list=trial/forest.json",
   "--out={out}"
  ]
 }
