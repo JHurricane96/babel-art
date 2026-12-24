@@ -60,12 +60,14 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 
 ### 00c. The day's way climbs what is steep as a wall, and the camera hops (old: the same in cb81fc8 and 99517ec)
 - **Measured:** 20261224, high peaks, 5.296 km, set off at 4.75 km at 30x: the camera goes 15 m up and down again within a second, and sinks to 1.7 m over the land on the way up (`leaps.js`).
-- **How often** (`hops.ts`: 5 m or more up or down within 12 m of way): 20261224 6 places, 25 11, 26 6, 27 4, 28 3, 29 5; at the worst 99 m within 12, up a jungle tower (20261229, 2.8 km of the way).
+- **How often** (`hops.ts`: 5 m or more up or down within 12 m of way): 20261224 6 places, 25 11, 26 6, 27 4, 28 3, 29 5; at the worst 99 m within 12, up a jungle tower (20261229, 2.8 km of the way; on the page, set off at 2.6 km, the way went by the tower: not seen). By arithmetic from the day's beginning; the way differs by where one sets out.
 - **Seen:** at 5.30 km it goes straight at a rock face till that fills the picture, stands on top 0.4 s later, and is down again after another 0.4 s: `camera-hops-over-crag-5.30km-99517ec.jpg`.
 - **Again:** `npx tsx tools/strata-lab/painted/tester/hops.ts 20261224`
 
 ### 00d. The camera goes through something built (20261224, jungle towers, 38.396 km)
-- **By arithmetic only** (`leaps.js`, set off at 36.8 km, 30x; in cb81fc8 at the same place, and once more at 40.017 km): its way cuts a triangle of a hamlet. Set off at 38.2 km the way is another and no hamlet is near. What it is, a wall, a fence or a cloth, is not looked at yet.
+- **Seen:** the camera goes straight at a house on stilts, through it, and out behind, within 0.6 s at 30x; then close by the roofs of three more: `camera-through-house-38.40km-99517ec.jpg`. The hamlet stands across the way.
+- **Where:** set off at 36.8 km; in cb81fc8 at the same place, and once more in a hamlet at 40.017 km. Set off at 38.2 km the way is another and no hamlet is near.
+- **Again:** `run.mjs leaps '{"at":[36.8],"secs":60,"pace":30}'`; pictures: `run.mjs strip '{"runs":[[36.8,38.35,10,8]]}'
 
 ### 00b. Lakes cut off along a ruler (in every version; more often in 73ce74b)
 - **Where:** 20261224: maple lakes, 225 m along z = 31100, seen from 10.72 to 10.77 km; mirror flats, 471 m along z = 43300 (24.70 km) and 198 m (24.94 km). By arithmetic also 20261225 maple lakes 27.58 km (249 m), 20261227 maple lakes 31.68 km (141 m), not looked at.
