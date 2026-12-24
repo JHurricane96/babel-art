@@ -29,11 +29,11 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **Likely:** the middle of one version becoming the next, and sharp shadows arriving on the crown. Not tried apart.
 - **Picture:** `maple-crown-coarse-10.79km-cb81fc8.jpg`
 
-### 0c. A floating rock's shadow is a row of dark blocks on the far hillside
-- **Seen:** a streak of hard-edged dark blocks lies across the terraces some 200 m off, and changes its outline as one walks.
-- **Where:** 34.30 to 34.33 km, 17:40, 6x, 6 m up, cb81fc8. In both runs.
-- **Again:** `truth '{"at":34.27,"pace":6,"up":6,"secs":11,"stand":2,"real":true}' --w=2367 --h=1208`
-- **Picture:** `floating-rock-shadow-34.31km-cb81fc8.jpg` (in the pictures "as it ought to be" the shadow is missing, which is a gap in the test, not the truth)
+### 0c. The upper end of a floating rock's shadow is missing on the far hillside (corrected)
+- **Seen:** first reported as a row of dark blocks that changes its outline. With the truth mended (it had left out what is built) the shadow ought to be just as blocky there: that is the terraces' own steps. What is left: its upper end is missing in the page, and comes and goes in some 40 patches as one walks.
+- **Where:** 34.30 to 34.33 km, 17:40, 6x, 6 to 8 m up, some 190 m off, cb81fc8.
+- **Again:** `truth '{"at":34.27,"pace":6,"up":8,"secs":14,"stand":1,"real":true,"only":[0,14,60,650]}' --w=2367 --h=1208`
+- **Picture:** `floating-rock-shadow-34.31km-cb81fc8.jpg` (made with the old truth: there it is missing in "as it ought to be")
 
 ### 1. Water still a few metres over its shore at two places, days ahead
 - **By arithmetic only** (`shores.ts`, cb81fc8, within 200 m of the way, terraces left out): 20261227 maple lakes near 31.8 km, up to 3.5 m (27 points; x 25626, z 68796); 20261224 an oasis in the dunes near 22.3 km, 2.0 m (27 points; x 5994, z 41616; the lead has it in BUGS.md); on the blue ice near 40 km of 20261223, 5 points. No picture of any yet.
