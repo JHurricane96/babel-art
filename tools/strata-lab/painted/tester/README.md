@@ -46,6 +46,7 @@ which those are still being drawn). Nothing is left out of A any more that can b
 - **still off:** rain, snow and fireflies (`motes`), falling leaves, the sea of cloud
 - **still standing:** wind, clouds, water
 - **not compared:** the brushes
+- **not to be trusted yet:** marks in the mirror flats under a storm. The clouds in the water drift slowly apart in the two pictures (some 20 of 255 in a second)
 
 | The owner | The test | |
 |---|---|---|

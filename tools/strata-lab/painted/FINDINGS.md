@@ -11,6 +11,8 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 ### 00. The woods' far shadows wander whenever an animal or a person is in sight (cause found and mended by the second programmer: 4077571)
 - **Seen:** the owner, both films. Not found here: every look, everybody's, ran without animals and people.
 - **Cause:** `Light.figure()` moved the camera through which the woods' far shadows were still being drawn, piece by piece. Read in the code and agreed with.
+- **Second witness, run by the tester 2026-12-24** (`walk.mjs astray` of claude/strata-seamless, "Red maple lakes;Red maple lakes;10.7km;+160", 30x, 30 m up): cb81fc8 32 of 40 looks wrong, up to 219 squares; cb81fc8 with 4077571 alone (0e58076) 1 of 40, 16 squares, one tree's shadow missing for one look.
+- **Picture:** `far-shadows-wander-10.6km-cb81fc8.jpg` (left as the page shades the ground, right with all shadows afresh)
 - **Now:** `truth.js` has them on. Whether it finds this unaided in cb81fc8, and not in cb81fc8 with 4077571 alone (0e58076), is being run.
 
 ### 0. A whole wood on the hillside is not there for two seconds after a jump, when one turns the view
