@@ -470,7 +470,7 @@ const spec = (gi: number, x: number, z: number): GridSpec => {
   },
   /** What stands here and has not been made yet: each kind in a few shapes and three versions. */
   grow = (w: Wood, T: Float32Array, got: (add: () => THREE.Mesh) => unknown) =>
-    Promise.all(Wood.kindsIn(T).filter((k) => !w.has(k)).flatMap((k) => Array.from({ length: w.seeds * 3 }, (_, i) => ask({ type: "tree", kind: k, seed: Math.floor(i / 3), lod: i % 3 }).then((d) => got(() => w.add(k, Math.floor(i / 3), i % 3, d.tree))))));
+    Promise.all(Wood.kindsIn(T).filter((k) => !w.has(k)).flatMap((k) => Array.from({ length: w.seeds * 3 }, (_, i) => known(w, k * w.seeds * 3 + i, ask({ type: "tree", kind: k, seed: Math.floor(i / 3), lod: i % 3 }).then((d) => got(() => w.add(k, Math.floor(i / 3), i % 3, d.tree)))))));
 /** Show a place as soon as there is what is in view, and make the rest behind it. (A check is given all of it at once, unless it asks.) */
 const quick = !Q.has("hold") || Q.has("sketch");
 /** Whether we have gone to yet another place since now. */
@@ -482,6 +482,12 @@ const stale = () => {
 const shapes = new Map<Wood, Map<number, Promise<unknown>>>();
 /** Shapes that have come and are not on the card yet: they go there one a frame, or all at once while there is no picture to hold up. */
 let arrived: (() => void)[] = [];
+/** Put down that a shape is made or being made. (`grow` did not, and what was asked for after it was made once more: a second mesh of every near tree, that nobody moved when the origin was moved. Only
+ * in checks, for the page itself never grows a wood that way.) */
+function known<T>(w: Wood, key: number, p: Promise<T>) {
+  (shapes.get(w) ?? shapes.set(w, new Map()).get(w)!).set(key, p as Promise<any>);
+  return p;
+}
 /** Have shapes made, the most urgent first, those that are not. Kept waiting till all of these are on the card. */
 function shape(w: Wood, want: Map<number, number>, most = Infinity, over = stale()) {
   const have = shapes.get(w) ?? shapes.set(w, new Map()).get(w)!;
