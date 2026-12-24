@@ -801,7 +801,11 @@ async function complete(p: Spot, farToo: boolean) {
   if (over()) return;
   lies[0] = lies[1] = "whole";
   laying[0] = laying[1] = false;
-  if (farToo) await bands(2, s, [], (b, r0, r1) => chore(() => !over() && grids.fill(2, r0, r1, b))).then(() => chore(() => !over() && (grids.swap(2, s), (lies[2] = "whole"))));
+  if (farToo) await bands(2, s, [], (b, r0, r1) => chore(() => !over() && grids.fill(2, r0, r1, b))).then(async () => {
+    // (how coarsely it may be drawn a worker finds out: here it held the page up for 130 to 330 ms, some nine seconds after its first picture)
+    const world: Float32Array[] | undefined = over() ? undefined : (await ask({ type: "farther", heights: grids.back(2).heights, spec: s }, over)).world;
+    await chore(() => !over() && (grids.swap(2, s, world), (lies[2] = "whole")));
+  });
   if (over()) return;
   completing = false;
   trek.whole = since();
