@@ -1,5 +1,6 @@
 // The gate: `truth.js` on stretches of the walk drawn at random, never the same twice unless the same --draw is given, and one figure for a version: visible pops for each minute of walking.
 //   node tools/strata-lab/painted/tester/gate.mjs run --draw=NUMBER [--part=0 --parts=1] [--each=2] [--root=FOLDER OF THE VERSION] [--days=20261224] [--dry] [--out=FILE.tgz]        some stretches, here
+//   node tools/strata-lab/painted/tester/gate.mjs pack JOB.txt --draw=NUMBER --first=0 [--each=5 --of=60 --size=2367x1208 --root= --days=]       the first (second, ...) five of them as a job for the desk; what it logs goes into DIR/*.txt
 //   node tools/strata-lab/painted/tester/gate.mjs tell DIR                          the figure of what was fetched into DIR (fan.sh), by country, with its spread, and which pictures to look at first
 // The same --draw gives every version the same stretches, so that they can be held against each other. `run` puts its words and pictures into one packed file.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -13,7 +14,7 @@ const rng = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>
 export function stretch(draw, n, all, days) {
   const r = rng(draw * 7919 + n * 104729), pick = (a) => a[Math.floor(r() * a.length)]; for (let i = 0; i < 5; i++) r();
   const at = +(0.4 + ((n + r()) / all) * 36.5).toFixed(3), [pace, secs] = pick([[1, 4], [6, 4], [6, 4], [30, 3], [30, 3]]), up = pick([1.7, 1.7, 1.7, 4.6, 30, 60]), pitch = up >= 30 ? pick([-0.35, -0.6]) : undefined, turn = r() < 0.25 ? pick([-1, 1]) * 0.006 : 0;
-  return { day: pick(days), o: { at, pace, secs, up, pitch, turn, further: pick([1, 1.6, 2.4]) } };
+  return { day: pick(days), o: { at, pace, secs, up, pitch, turn, further: pick([1, 1.6, 2.4]), stand: pick([0.5, 1, 2.5]) } };
 }
 if (what === "run") {
   const draw = Number(opt("draw")), part = Math.round(Number(opt("part", 0))), parts = Number(opt("parts", 1)), each = Number(opt("each", 2)), root = resolve(opt("root", join(HERE, "../../../.."))), days = opt("days", "20261224").split(","), out = mkdtempSync(join(tmpdir(), "gate-")), size = opt("size", "960x540").split("x"), limit = Number(opt("limit", 1100)), t0 = Date.now();
@@ -25,8 +26,13 @@ if (what === "run") {
   }
   if (opt("out")) execFileSync("tar", ["-czf", resolve(opt("out")), "-C", out, "."]);
 }
+if (what === "pack") { // for the render desk, on a real card and in real time, so that what comes late shows: --of=5 stretches in all, from --first=0, --each=5 to a job
+  const n0 = Number(opt("first", 0)), each = Number(opt("each", 5)), all = Number(opt("of", 60)), root = resolve(opt("root", join(HERE, "../../../.."))), days = opt("days", "20261224").split(","), size = opt("size", "2367x1208").split("x"), out = opt("out", `gate-${n0}`);
+  const list = Array.from({ length: each }, (_, i) => { const s = stretch(Number(opt("draw")), (n0 + i * Math.floor(all / each)) % all, all, [days[n0 % days.length]]); return { ...s.o, name: `s${String((n0 + i * Math.floor(all / each)) % all).padStart(3, "0")}`, real: true, pics: 4 }; });
+  execFileSync("node", [join(HERE, "run.mjs"), "truth", JSON.stringify(list), `--root=${root}`, `--w=${size[0]}`, `--h=${size[1]}`, `--seed=${days[n0 % days.length]}`, `--out=${out}`, `--pack=${resolve(dir)}`], { stdio: ["ignore", "ignore", "inherit"] }); console.log(list.map((o) => `${o.name} ${o.at} km ${o.pace}x ${o.up} m`).join("; "));
+}
 if (what === "tell") {
-  const all = [], bad = []; for (const f of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".txt"))) { const t = readFileSync(join(dir, f), "utf8"), d = t.split("\n").find((l) => l.startsWith("DATA ")); if (d) all.push({ f, ...JSON.parse(d.slice(5).replace(/ \d+ s$/, "")) }); else bad.push(`${f}: ${t.split("\n").filter(Boolean).pop()?.slice(0, 160)}`); }
+  const all = [], bad = []; for (const f of readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".txt"))) { const t = readFileSync(join(dir, f), "utf8"), d = t.split("\n").filter((l) => l.startsWith("DATA ")); for (const l of d) { const q = JSON.parse(l.slice(5).replace(/ \d+ s$/, "")); all.push({ f: q.id ? `${f.replace(".txt", "")} ${q.id}` : f, ...q }); } if (!d.length) bad.push(`${f}: ${t.split("\n").filter(Boolean).pop()?.slice(0, 160)}`); }
   const rate = (l) => (60 * l.reduce((s, q) => s + q.count, 0)) / Math.max(1e-9, l.reduce((s, q) => s + q.secs, 0)), r = rng(1), tries = Array.from({ length: 1000 }, () => rate(all.map(() => all[Math.floor(r() * all.length)]))).sort((a, b) => a - b);
   console.log(`${rate(all).toFixed(1)} visible pops for each minute of walking (from ${tries[25]?.toFixed(1)} to ${tries[975]?.toFixed(1)}, 19 times in 20), in ${all.length} stretches, ${all.reduce((s, q) => s + q.secs, 0)} s; large ones (25 cells and more) ${((60 * all.reduce((s, q) => s + q.large, 0)) / Math.max(1, all.reduce((s, q) => s + q.secs, 0))).toFixed(1)}`);
   const by = (n, k) => { const g = new Map(); for (const q of all) g.set(k(q), [...(g.get(k(q)) ?? []), q]); console.log(`${n}: ${[...g].map(([k, l]) => [k, rate(l), l.length]).sort((a, b) => b[1] - a[1]).map(([k, v, n]) => `${k} ${v.toFixed(0)} (${n})`).join(", ")}`); };
