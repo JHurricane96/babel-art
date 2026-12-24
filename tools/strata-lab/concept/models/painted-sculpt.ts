@@ -113,6 +113,8 @@ export function carve(m: Mesh, f: Field, lo: V3, hi: V3, most: number, S: Skin) 
       for (let i = 0; i <= N[0]; i++) for (let j = 0; j <= N[1]; j++) for (let k = 0; k <= N[2]; k++) {
         const was = first ? first.v[(near(i, 0) * (first.N[1] + 1) + near(j, 1)) * (first.N[2] + 1) + near(k, 2)] : 0;
         v[at(i, j, k)] = first && Math.abs(was) > 2.4 * first.h ? was : f([lo[0] + i * h, lo[1] + j * h, lo[2] + k * h]);
+        // (what comes to the end of its box is closed there: never a hole to look into)
+        if (i < 2 || k < 2 || i === N[0] || j === N[1] || k === N[2]) v[at(i, j, k)] = Math.max(v[at(i, j, k)], 0.3 * h);
       }
       first ??= { v, N, h };
       let n = 0;
