@@ -78,7 +78,10 @@ gh api "$R/releases/$ID/assets?per_page=100" --jq '.[] | "\(.id) \(.name)"' >"$T
 fetch() { local i; for i in 1 2 3 4; do gh api -H 'Accept: application/octet-stream' "$R/releases/assets/$1" >"$T/$2" 2>"$T/err" && [ -s "$T/$2" ] && return; sleep 3; done; cat "$T/err" >&2; return 1; }
 while read -r id name; do fetch "$id" "$name" & done <"$T/list"
 for j in $(jobs -p); do wait "$j"; done
-for ((i = 0; i < N; i++)); do [ -s "$T/part-$i.mp4" ] || { echo "stretch $i is missing" >&2; exit 1; }; echo "file '$T/part-$i.mp4'"; done >"$T/order"
+for ((i = 0; i < N; i++)); do [ -s "$T/part-$i.mp4" ] || { echo "stretch $i is missing" >&2; exit 1; }; done
+# (they are here: the run may end, and its last step deletes the draft)
+gh api -X POST "$R/actions/runs/$RUNID/cancel" >/dev/null || echo "the draft release goes away in ten minutes" >&2
+for ((i = 0; i < N; i++)); do echo "file '$T/part-$i.mp4'"; done >"$T/order"
 mkdir -p "$(dirname "$OUT")"
 ffmpeg -y -loglevel error -f concat -safe 0 -i "$T/order" -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart "$OUT"
 echo "$OUT: $(ffprobe -v error -count_packets -select_streams v -show_entries stream=nb_read_packets -of csv=p=0 "$OUT") frames, $((SECONDS - T0)) s in all"

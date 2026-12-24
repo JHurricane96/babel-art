@@ -70,22 +70,16 @@ jobs:
           curl -fsS --retry 4 --retry-all-errors -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: video/mp4" \
             --data-binary @tools/render-machine/github/out/part-${{ matrix.part }}.mp4 \
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/${{ needs.open.outputs.release }}/assets?name=part-${{ matrix.part }}.mp4"
-  # Deletes the draft release once every stretch has been fetched, or after half an hour.
+  # Deletes the draft release. film.sh cancels the run as soon as it has fetched the stretches, which ends the wait; without that, ten minutes.
   close:
     needs: [open, part]
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - env:
+      - run: sleep 600
+      - if: always()
+        env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          R=repos/$GITHUB_REPOSITORY/releases/${{ needs.open.outputs.release }}
-          for _ in $(seq 120); do
-            left=$(gh api "$R/assets?per_page=100" --jq '[.[] | select(.download_count == 0)] | length' || echo "?")
-            echo "$left still to be fetched"
-            [ "$left" != 0 ] || break
-            sleep 15
-          done
-          gh api -X DELETE "$R"
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/${{ needs.open.outputs.release }}"
