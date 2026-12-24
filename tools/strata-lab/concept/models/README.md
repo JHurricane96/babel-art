@@ -166,6 +166,7 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 | `mudhouse` | a flat-roofed house of mud, 5 to 7 m wide, with a walled yard, an oven or a shade; seed 2 has an upper room, seed 5 a straw-hatted store; `earth` its colour | 620 / 1,900 / 4,500 | desert, savanna, dry shores: 2 to 6, 9 to 20 m apart |
 | `hidetent` | hides on poles, 3.5 to 5 m; seed 1 a pair, seed 3 low and domed | 320 / 1,200 / 3,300 | tundra, lichen woodland: 2 to 5, 10 to 20 m apart |
 | `logcabin` | logs under a roof of turf, 5 to 8 m long, 4.5 m high; seed 3 a store up on legs | 450 / 2,700 / 7,400 | spruce and pine country, mountain valleys: 1 to 4, on ground no steeper than 1 in 8 |
+| `timberhouse` | the tall house of a mountain hamlet, 6.5 to 10.5 m: a storey of stone, boards over it, a steep rust-red roof. Seed 0 the stable below and the rooms above, 1 a dormer and a small roof over the door, 2 a gallery with stairs up to it, 3 a store on four stone feet, 4 a roof that runs on down over the firewood, 5 with a lower wing; from 6 on the same six the other way round, in other colours. `snow: 1` where snow lies | 340 / 2,900 / 15,400 | High peaks, and hills with snow or steep green ones: 3 to 8, 11 to 18 m apart, each at its own turn |
 | `cairn` | piled stones, 0.8 to 2.3 m; seed 4 with a post, seed 3 flat slabs | 400 / 950 / 2,300 | passes, ridges, tundra: by the way, one to 200 m or more |
 | `standing` | set stones, 1.7 to 4.2 m: one, a pair, three in a row, a roofed chamber (seed 4), one fallen | 100 / 500 / 1,700 | grassland, moor, downs: one group in sight at a time |
 | `shrine` | a small niche or a pole, with cloths that blow, 2.3 to 3.3 m, of no particular faith | 260 / 600 / 1,900 | by the way, at passes, fords and before dwellings: rare |
@@ -174,7 +175,9 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 
 The dwellings (`painted-homes.ts`) have their door toward +x, and so has what stands by the way (`painted-wayside.ts`) its best side.
 `lit` (0 to 1) is how many of their lights burn, in a mesh of its own (`emissive`). They go 0.6 m
-under the ground, enough for a slope of 1 in 8; on a steeper one choose a flatter place near by. Keep tall grass off the floor they cover. Cloths are `foliage` and blow to +z at rest.
+under the ground, enough for a slope of 1 in 8 (`timberhouse` 2 m, enough for 1 in 3: put its foot at the height of the ground at its middle, its door downhill or along the slope, not up it); on a steeper one choose a flatter place near by. Keep tall grass off the floor they cover. Cloths are `foliage` and blow to +z at rest.
+`timberFlue(seed, P)` (`painted-timber.ts`) is where the smoke of a `timberhouse` comes out, in its own frame; the store (seed 3) has none. One light in three or four (`lit: 0.3`) looks lived in;
+all of them lit looks like a stage. None of them has two windows side by side over a door: that makes a face.
 
 `hoodoo` and `arch` take `tint`, the colour of the rock they stand on, and make their bands from it. They go a tenth of their height
 under the ground. They are few and big, so they have more triangles than a tree has: swap them by size, as the rocks. `kapok` too:
