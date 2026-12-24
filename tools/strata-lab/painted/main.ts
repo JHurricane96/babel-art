@@ -1029,8 +1029,8 @@ async function travel(p: Spot, i: number): Promise<boolean> {
       done();
       gauge = (performance.now() - t) / 5;
       if (!Q.has("scale")) (gauge = sizer.open(gauge)), keep(), sizer.scale !== scale && ((scale = sizer.scale), resize());
-      // (so far that no shading is seen to grow on the trees round us as we walk, the owner's "dome": 15% nearer changed 8% of the picture in the woods, and changes 1 to 4% now. On an RTX 3060
-      // that costs 2 to 5 ms of the 33; the slower must do with less)
+      // (so far that no shading is seen to grow on the trees round us as we walk, the owner's "dome": going 15% nearer changes 0 to 4% of the picture in the woods at 2.4, 1 to 7% at 1.6, up to 8% at 1. On
+      // an RTX 3060 2.4 costs 1 to 5 ms more than 1.6; the slower must do with less. Which it is goes by the place the page is opened at: in the giant forest that card gets 1.6)
       further = lite || gauge > 17 ? 1 : gauge > 13 ? 1.6 : 2.4;
       light.stormPx = lite ? 640 : gauge > 17 ? 960 : gauge > 11 ? 1200 : 1600;
     }
