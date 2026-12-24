@@ -58,6 +58,8 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **May be offered.** The land is cb81fc8's to the last bit wherever compared (`landsame.ts`: 20261224 and 25), the rest is 73ce74b's. By eye: film 1's place and the shore at 10.72 to 10.77 km, mirror flats at 24.69 and 24.92 km.
 - **Seen there:** a dead straight dark edge of wet on the bank (old, in `BUGS.md`), `wet-edge-straight-10.72km-99517ec.jpg`; gazelles' shadows some 67 m off are thicker than the sharp ones nearer by (24.920 km, `trial/gazelles.json`): the same in cb81fc8, mark for mark. That it went quickly was the test's doing: its camera was still rising.
 
+- **The worlds of 20261229, 30 and 31** on 99517ec: twenty random stretches, 18 finished, 13 counted (52 s): 2.3 clear marks a minute (0 to 6.9). The five strongest looked at: firs, birches and maples drawn coarser; nothing comes or goes. Two that ran out of time are drawn again in short pieces (`trial/slow.json`).
+
 ### 00c. The day's way climbs what is steep as a wall, and the camera hops (old: the same in cb81fc8 and 99517ec)
 - **Measured:** 20261224, high peaks, 5.296 km, set off at 4.75 km at 30x: the camera goes 15 m up and down again within a second, and sinks to 1.7 m over the land on the way up (`leaps.js`).
 - **How often** (`hops.ts`: 5 m or more up or down within 12 m of way): 20261224 6 places, 25 11, 26 6, 27 4, 28 3, 29 5; at the worst 99 m within 12, up a jungle tower (20261229, 2.8 km of the way; on the page, set off from the day's beginning, the camera went up it by 76 m within half a second at 2.30 km, `leaps.js`; set off at 2.6 km the way goes by the tower). By arithmetic from the day's beginning; the way differs by where one sets out.
