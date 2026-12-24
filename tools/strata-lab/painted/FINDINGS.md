@@ -54,6 +54,10 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 - **Also, large, seen in the pictures:** sand dunes, 22.660 km, 1.7 m up, detail 1: two big trees some 100 m off stand there at once, 0.3 s after arriving in cb81fc8, 0.8 s in main 8fc189c (`desert-tree-late-22.660km-cb81fc8.jpg`). **Withdrawn:** three late conifers at high peaks 4.683 km. My test opened the page at detail 1 and asked for 2.4 after the jump, so their shapes had never been waited for; opened at 2.4 they are all there from the first picture (cb81fc8, looked at).
 - **In doubt for the same reason (found by the speed programmer):** the conifer, trunk and bushes above, and how late the wood of item 0 comes (that it is missing stands: opened and asked at 1.6, the hill at 10.713 km is bare in the page and wooded in the truth): both were seen at detail 2.4 with the page opened at 1. To be looked at again, opened at 2.4. The dunes were run at detail 1 throughout and stand.
 
+### 99517ec: the tester's word, 2026-12-24, 19:30
+- **May be offered.** The land is cb81fc8's to the last bit wherever compared (`landsame.ts`: 20261224 and 25), the rest is 73ce74b's. By eye: film 1's place and the shore at 10.72 to 10.77 km, mirror flats at 24.69 and 24.92 km.
+- **Seen there:** a dead straight dark edge of wet on the bank (old, in `BUGS.md`), `wet-edge-straight-10.72km-99517ec.jpg`; gazelles' shadows some 67 m off grow thicker within 0.3 to 0.5 s as one rises (24.920 km), being held against cb81fc8 (`trial/gazelles.json`).
+
 ### 00b. Lakes cut off along a ruler (in every version; more often in 73ce74b)
 - **Where:** 20261224: maple lakes, 225 m along z = 31100, seen from 10.72 to 10.77 km; mirror flats, 471 m along z = 43300 (24.70 km) and 198 m (24.94 km). By arithmetic also 20261225 maple lakes 27.58 km (249 m), 20261227 maple lakes 31.68 km (141 m), not looked at.
 - **Seen:** from 56 m up a lake with one natural shore and one straight as a canal's. From the walker's height not looked at yet.

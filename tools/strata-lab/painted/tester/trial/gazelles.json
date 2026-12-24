@@ -1,0 +1,78 @@
+[
+ {
+  "secs": 1.5,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.7,
+   1.5
+  ],
+  "stand": 4,
+  "up": 56,
+  "pitch": -0.4,
+  "further": 1.6,
+  "open": 1.6,
+  "name": "gaz30",
+  "at": 24.9,
+  "pace": 30
+ },
+ {
+  "secs": 1.5,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.7,
+   1.5
+  ],
+  "stand": 4,
+  "up": 56,
+  "pitch": -0.4,
+  "further": 1.6,
+  "open": 1.6,
+  "name": "gaz6",
+  "at": 24.92,
+  "pace": 6
+ },
+ {
+  "secs": 1.5,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.7,
+   1.5
+  ],
+  "stand": 4,
+  "up": 56,
+  "pitch": -0.4,
+  "further": 1.6,
+  "open": 1.6,
+  "name": "gaz30b",
+  "at": 24.94,
+  "pace": 30
+ },
+ {
+  "secs": 1.5,
+  "hz": 10,
+  "pics": 6,
+  "more": 6,
+  "film": [
+   0,
+   0.7,
+   1.5
+  ],
+  "stand": 4,
+  "up": 4.6,
+  "pitch": -0.05,
+  "further": 1.6,
+  "open": 1.6,
+  "name": "gazlow",
+  "at": 24.9,
+  "pace": 30
+ }
+]
