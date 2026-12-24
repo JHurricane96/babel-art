@@ -677,6 +677,8 @@ interface Tables {
   depth: Uint8Array;
   /** How high water stands in a level country: the same all over it, for water lies level (-1e9: no country of that kind, or too near its border). */
   water: Float32Array;
+  /** Where lakes may be as deep as they like: well inside such a country, level all round. */
+  bed: Uint8Array;
   /** The biome (and 1) of a cell all round which, as far as a border may wander, it is the same, well inside one country. */
   calm: Uint8Array;
 }
@@ -736,10 +738,14 @@ function tables(L: LandData, region: Uint8Array): Tables {
     calm = new Uint8Array(N);
   for (let y = 6; y < n - 6; y++) for (let c = y * n + 6, end = y * n + n - 6; c < end; c++) if (region[c]) depth[c] = Math.min(5, same[c]);
   const water = new Float32Array(N).fill(-1e9);
-  for (let c = 0; c < N; c++) if (same[c] >= 1 && LEVEL[region[c]]) water[c] = L.h[c];
+  // (only where the land was really made level: by the sea it keeps its own heights, fifty metres up and down from cell to cell, and each of them was taken for a water's level)
+  const round8 = [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1],
+    bed = new Uint8Array(N);
+  for (let c = 0; c < N; c++) if (same[c] >= 1 && LEVEL[region[c]] && round8.every((d) => same[c + d] < 1 || Math.abs(L.h[c + d] - L.h[c]) < 0.05)) water[c] = L.h[c];
+  for (let c = 0; c < N; c++) if (same[c] >= 2 && water[c] > -1e8 && round8.every((d) => water[c + d] > -1e8)) bed[c] = 1;
   // (four cells deep all round, as far as three cells off: seven)
   for (let y = 9; y < n - 9; y++) for (let c = y * n + 9, end = y * n + n - 9; c < end; c++) if (region[c] && same[c] >= 7 && biome[c] >= 3 && L.biome[c] < 255) calm[c] = L.biome[c] + 1;
-  return { here, share, near, depth, calm, water };
+  return { here, share, near, depth, calm, water, bed };
 }
 /** The land's shape for vista/land.ts. `region`: as `settle` gave it. */
 export function shapeOf(L: LandData, region: Uint8Array): Shaper {
@@ -763,7 +769,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     begun = p.to;
   }
   const n = L.n,
-    { here, share, near, depth, calm, water } = withTables(L, region);
+    { here, share, near, depth, calm, water, bed: deepIn } = withTables(L, region);
   /** What the shape says of the water goes by the base there; in a level country it goes by the country's own height instead. */
   const lies = (at: number, base: number) => void (S.level > -1e8 && LEVEL[mine] && (S.level = region[at] === mine && water[at] > -1e8 ? S.level - base + water[at] : -1e9));
   const cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / L.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / L.cell)));
@@ -798,7 +804,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       out.lava = out.glass = out.hot = false;
       if (still <= 0) return h;
       const at = cell(x, z);
-      if (depth[at] >= 5) {
+      if (depth[at] >= 5 && (!LEVEL[region[at]] || (deepIn[at] && deepIn[at + 1] && deepIn[at - 1] && deepIn[at + n] && deepIn[at - n] && deepIn[at + n + 1] && deepIn[at + n - 1] && deepIn[at - n + 1] && deepIn[at - n - 1]))) {
         mine = region[at];
         S.level = -1e9;
         S.lava = S.glass = S.hot = false;
@@ -829,7 +835,9 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         let w = ((a[c] * (1 - fu) + a[c + 1] * fu) * (1 - fv) + (a[c + n] * (1 - fu) + a[c + n + 1] * fu) * fv) / 65535;
         if (w < 0.004) continue;
         // (in a level country a lake's bed comes up toward the border till it is as high as the shore: water ended there in the middle of a lake, in a wall)
-        const bed = LEVEL[here[k]] ? smooth(0.93, 0.985, w) : 1;
+        // (by the cells two deep in it and level all round, softened between their middles: so it is all the way up in every cell at the border, be it only one of another country)
+        const in2 = (q: number) => (region[q] === here[k] ? deepIn[q] : 0),
+          bed = LEVEL[here[k]] ? smooth(0, 1, (in2(c) * (1 - fu) + in2(c + 1) * fu) * (1 - fv) + (in2(c + n) * (1 - fu) + in2(c + n + 1) * fu) * fv) : 1;
         // (each keeps to itself: what lies between two is narrow)
         w = smooth(0.12, 0.88, w);
         S.level = -1e9;
