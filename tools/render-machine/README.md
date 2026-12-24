@@ -13,7 +13,7 @@ owner makes it. Claude gets a key that can turn it on and off and read its resul
 | `branches.txt` | the branches it watches besides its own |
 | `warm.mjs` | without any machine: a browser in the session's own container that stays open and draws with Mesa, for stills (below) |
 | `cores.sh` | a trial, once: how fast 96 processors without a card make a film (below) |
-| `github/`, `.github/workflows/film.yml` | a film shared out over 20 of GitHub's own machines, free, without a card (below) |
+| `github/film.sh` | **a film,** shared out over 20 of GitHub's own machines, free, without a card (below) |
 | `card.sh` | for a session: is it on, ask for a card, give it a job and fetch what it made |
 
 ## Setting it up
@@ -73,18 +73,25 @@ with Mesa's software renderer, which keeps them; SwiftShader does not. One momen
 
 ## Films on GitHub's machines
 
-The repository is public, so GitHub lends it up to 20 machines at once, each with 4 processors, for nothing. Pushing a change to `github/job.json` on
-`claude/strata-render-machine` starts `film.yml`: each machine installs what it needs (20 to 35 s) and films its stretch in software with Mesa
-(`github/part.sh`); `github/fetch.sh RUN OUT.mp4` fetches the stretches and joins them (3 s).
+**The way films are made, for now (the owner, 2026-12-24).** The repository is public, so GitHub lends it up to 20 machines at once, each with 4 processors, for
+nothing. From any session whose branch begins with `claude/` and has `.github/workflows/film.yml` and `tools/render-machine/github/`:
 
-- **2026-12-23, mist, 600 frames at 1920x1080 drawn twice as large, 0.4 s of run-up:** all 20 machines started within seconds; the first was done after 3 min 30,
-  the last after 5 min 50. They differ: 191 to 313 s for the same work. The L4 took about 1 min, when there was one.
-- **The joins:** the change from one frame to the next is as on the card's film, but at the first two joins (1 and 2 s, where little moves) it is 1.6 and 1.9 times that of
-  its neighbours; at the others 1.0 to 1.35. Not yet known whether that is the run-up or the video beginning anew.
-- **What they make can be fetched by anyone,** so `films.pem` locks it. The key is not in the repository, and so far only in the container that made it.
-- **Fetching** needs GitHub's storage, `productionresultssaN.blob.core.windows.net` with N 0 to 19, 30 to 49 and 100 to 199, another for each run. The environment allows the first
-  40 of these 140.
-- One film at a time: a newer job stops the one before (`concurrency`).
+```sh
+tools/render-machine/github/film.sh OUT.mp4 --secs=20 mist                    # a scene of the concept stage; SCENE:VIEW too, then film.mjs's options
+tools/render-machine/github/film.sh OUT.mp4 --secs=8 -- SCRIPT ARGS --from={from} --secs={secs} {out}      # anything that can film a stretch
+```
+
+Run it in the background: it commits and pushes `github/job.json`, waits, fetches the stretches, makes one video of them and leaves OUT.mp4 here, ready to be looked at or
+kept in the store as before. What is filmed is the branch as committed (or `--commit=SHA`).
+
+- **The way:** `film.yml` makes a draft release, `part.sh` on each machine films its stretch in software with Mesa, nearly without loss, and puts it there; `film.sh` fetches them
+  and cancels the run, whose last step then deletes the draft (without that, after ten minutes). So **"cancelled" is how a good run ends.** Only who may write to the repository can
+  see drafts, says GitHub; the logs are open to anyone.
+- **A session may not make releases itself.** The owner allowed GitHub's machines to (2026-12-24), for this alone.
+- **Two at once** share the 20 machines: the second waits for some to be free.
+- **One that fails** is tried once more. The films' joins cannot be seen if the video is made once, at the end: made of finished videos, each join showed a little.
+- **Not for** timing (`walk.mjs time`, `passes`) nor for a look on a real driver: that needs a card.
+- GitHub lends the machines for building and testing the project, so film what is needed and no more.
 
 ## Films on many processors: a trial
 

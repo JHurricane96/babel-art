@@ -39,7 +39,7 @@ python3 - "$HERE/job.json" "$PARTS" "$SECS" "$FPS" "$COMMIT" "${RUN[@]}" <<'P'
 import json, sys
 f, parts, secs, fps, commit, *run = sys.argv[1:]
 frames = round(float(secs) * int(fps))
-json.dump({"at": __import__("time").strftime("%F %T", __import__("time").gmtime()), "parts": min(int(parts), frames), "frames": frames, "fps": int(fps), "commit": commit, "run": run}, open(f, "w"), indent=1)
+json.dump({"at": __import__("time").strftime("%F %T", __import__("time").gmtime()), "parts": min(int(parts), frames), "frames": frames, "fps": int(fps), "limit": 600, "commit": commit, "run": run}, open(f, "w"), indent=1)
 P
 git add "$HERE/job.json"
 git commit -q -m "${MSG:-A film, on the machines of GitHub}" -- "$HERE/job.json"
@@ -63,7 +63,7 @@ while :; do
   if [ "$DONE" -gt "$SAID" ]; then SAID=$DONE; echo "$DONE of $N drawn, $((SECONDS - T0)) s"; fi
   # One that fails is tried once more, when the others are through.
   if [ -n "$BAD" ] && ! grep -qE ' (in_progress|queued|pending|waiting) ' "$T/jobs"; then
-    gh api "$R/actions/jobs/$BAD/logs" 2>/dev/null | cut -c30- | grep -v '^##\[' | tail -25 >&2 || true
+    gh api "$R/actions/jobs/$BAD/logs" 2>/dev/null | cut -c30- | grep -E '^== |rror' | tail -15 >&2 || true
     [ -z "$AGAIN" ] || { echo "it failed twice" >&2; exit 1; }
     AGAIN=1
     echo "one failed (its last words are above): tried once more" >&2
