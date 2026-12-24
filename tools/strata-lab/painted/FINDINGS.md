@@ -65,6 +65,7 @@ Each command below that says `truth` needs a real card (`--pack=JOB.txt`, for th
 ### 000. A tree's shadow, and its crown, change their look within a second as one comes near (the owner's films of 2026-12-24, evening; 99517ec)
 - **Seen, tree by tree:** 20261224, maple lakes, noon, 30x, 40 m up, detail 2.4, 1920x980 on the owner's card, 11.95 km on: a maple 12 m high, 91 m off: its shadow goes from thin patches to one dark band within 0.8 s, darker than it ought to be by 2.7 then 16.0 of 255; in the truth it stays thin. Another 88 m off: the crown from lumps to leaves in 0.4 s,
   its shadow by 4.1 then 11.4. Of 122 trees nearer than 130 m in 4 s, 8 shadows and 2 crowns changed by 5 or more. The marks: 63 in 4 s, 23 clear. The page against itself: none, and no tree.
+- **In 3a6e5b6 (the small batch), the same trees:** maples at 2.4: shadows 8, now 3, crowns 2, now 0; at 1.6: shadows 8, now 3, crowns 8, now 10. Rice, 34.4 km, 40 m, 6x, 14 to 23 s on, at 1.6: shadows 5, now 2, crowns 1 and 1. The dark band under the tree at 91 m is gone (`maple-shadow-calm-3a6e5b6.jpg`); crowns still go from lumps to leaves (`maple-crown-lumps-to-leaves-3a6e5b6.jpg`).
 - **Why it was missed, and put aside:** the general test looked before the brushes, in small pictures, and I called such marks "leaves drawn coarser".
 - **Again:** `truth.js` with `"brushes":true,"trees":130,"follow":6` at the owner's size, on a real card (12 s a stretch).
 - **Picture:** `maples-change-crown-and-shadow-12.06km-99517ec.jpg` (above the page, below as it ought to be)
