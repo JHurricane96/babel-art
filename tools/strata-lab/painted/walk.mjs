@@ -807,6 +807,29 @@ try {
     if (r.png && opt("out", "")) writeFileSync(opt("out"), Buffer.from(r.png, "base64"));
     console.log(since());
   }
+  if (what.includes("plots")) {
+    // a village clears its plots just as new land has come in (forced, for it is a matter of some tenths of a second): does every tree drawn go on standing where one of its kind grows, and do the plots stay clear?
+    // The wood's lists were told to the card again by the numbers of the old trees, looked up among the new: 490 of 3820 stood in the wrong place until all was chosen anew (2026-12-24)
+    await page.evaluate(HELP);
+    for (const r of await page.evaluate(async (at) => {
+      const P = painted, out = []; await P.stand(at * 1000); P.quiet(true); for (let k = 0; k < 4; k++) P.step(1 / 30), P.draw(1 / 30);
+      for (const [name, W] of [["trees", P.wood()], ["low things", P.low()]]) {
+        const key = (x, z, id) => `${Math.round(x * 4)},${Math.round(z * 4)},${id}`, n = W.T.length / 6, T = new Float32Array(W.T.length), w = P.walker(), near = [];
+        const strays = () => { const s = new Set(); for (let i = 0; i < n; i++) s.add(key(W.T[i * 6], W.T[i * 6 + 2], W.told[i * 9 + 8])); let bad = 0, all = 0; for (const [id, k] of W.kinds) for (const z of k.meshes) for (const m of z ? [z, z.cast] : []) if (m?.list.length && m.mesh.visible) { const a = m.g.getAttribute("stand").array; for (let o = 0; o < m.list.length; o++) { all++; const x = a[o * 4] + W.ox, y = W.oz - a[o * 4 + 2]; if (![0, -0.25, 0.25].some((d) => [0, -0.25, 0.25].some((e) => s.has(key(x + d, y + e, id))))) bad++; } } return [bad, all]; };
+        const on = (c) => { let k = 0; for (const l of W.tiles.values()) for (const q of l) if (Math.abs(W.T[q * 6] - c[0]) < c[2] && Math.abs(W.T[q * 6 + 2] - c[1]) < c[2] && W.told[q * 9 + 3] < 1) k++; return k; };
+        // (the same trees in another order, as another laying of the land may bring them; one plot is cleared while that is made ready, and one when it has just been planted)
+        for (let i = 0; i < n; i++) T.set(W.T.subarray((n - 1 - i) * 6, (n - i) * 6), i * 6);
+        const so = W.sorted(T), first = strays();
+        for (let i = 0; i < n; i++) { const d = Math.hypot(T[i * 6] - w.x, T[i * 6 + 2] - w.z); if (d < 200) near.push([d, T[i * 6], T[i * 6 + 2]]); }
+        near.sort((a, b) => a[0] - b[0]); const A = [near[2][1], near[2][2], 9], B = [near[12][1], near[12][2], 9];
+        W.clearing([A], false); W.plant(so); const back = on(A); W.clearing([B], true); const then = strays();
+        out.push([first[0] + then[0] + back === 0, `${name}, ${at} km: ${then[0]} of ${then[1]} stand where none of their kind grows (${first[0]} before), ${back} on a plot that was clear`]);
+        for (let k = 0; k < 300 && (W.again || W.job); k++) P.step(1 / 30), P.draw(1 / 30);
+      }
+      return out;
+    }, Number(opt("at", 10.76)))) tell(...r);
+    console.log(since());
+  }
   if (what.includes("onward")) {
     // does anything come, go or change its shape at once (the owner, 2026-12-24: "We cannot tolerate any of this popping as this is supposed to be art, it needs to be seamless")? We go straight on,
     // and look all the while from where we began: nothing moves in that picture, so whatever changes in it from one frame to the next is a seam. The wind, the clouds and the beasts stand still
@@ -1340,9 +1363,10 @@ try {
   }
   if (what.includes("behind")) {
     // (walking on, or going up as by the E key, does anything come late from behind a hill, or for want of its shape? What the eye has a clear line to and is in no list, frame by frame, and what should be
-    // seen in full in a version that is not made yet. By count, nothing drawn, in time as it passes: --patient, as on the page. `--ways=1,6,30,up7,up30`: paces, and metres a second straight up)
+    // seen in full in a version that is not made yet. By count, nothing drawn, in time as it passes: --patient, as on the page. `--ways=1,6,30,up7,up30`: paces, and metres a second straight up. `--lay`: new land comes in
+    // meanwhile; give it `--s=35` in software)
     for (const km of opt("at", "34.4,14.2,27.7").split(",").map(Number)) {
-      const r = await page.evaluate(async ([km, ways, secs, wrong]) => {
+      const r = await page.evaluate(async ([km, ways, secs, wrong, lay]) => {
         const P = painted, cam = P.parts.cam, e = P.eye, G = P.parts.grids, two = [["tree", P.wood()], ["low", P.low()]], out = [], rest = (ms) => new Promise((f) => setTimeout(f, ms)), TOLD = 9, tan = Math.tan(Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect)), PT = 1303.7 * P.fine();
         // (does it see a fault when there is one? --wrong=30: things are taken for hidden though their tops stand 30 m over the hill)
         if (wrong) { const h = P.horizon, was = h.hides.bind(h); h.hides = (x, z, r, top, stay) => was(x, z, r, top - wrong, stay); }
@@ -1352,19 +1376,26 @@ try {
           for (let k = 0; (P.busy() || k < 100) && k < 6000; k++) P.step(0), await rest(1);
           P.quiet(true); for (let k = 0; k < 40; k++) P.draw(0);
           if (!up) P.walk(true, Number(way));
-          const r = { way, frames: 0, late: 0, most: 0, tall: 0, what: "", lack: 0, lacks: 0, longest: 0 }, from = P.where().day, F = Math.round(up ? (58 / up + 1) * 30 : secs * 30);
+          // (--lay: the fine land is laid anew meanwhile, some way on, and whatever stands is handed over with it. For a frame or some the lists then still number things as the old land did, while the new ones are being
+          // made; what is drawn is as it was. So in those frames a thing is looked for by where it stands, in what is on the screen)
+          let laid = lay ? 0 : -1; if (lay) { const w = P.where(); void P.lay(0, w.x + 420, w.z + 420).then(() => (laid = 1)); }
+          const known = new Map(two.map(([name, w]) => [name, w.T])), at = (v) => Math.round(v * 2);
+          const r = { way, handed: 0, frames: 0, late: 0, most: 0, tall: 0, what: "", lack: 0, lacks: 0, longest: 0 }, from = P.where().day, F = Math.round(up ? (58 / up + 1) * 30 : secs * 30);
           for (let f = 0; f < F; f++) {
             const t = performance.now();
             if (up) e.up = Math.min(60, e.up + up / 30);
             P.step(1 / 30); P.draw(1 / 30); r.longest = Math.max(r.longest, performance.now() - t); r.frames++;
             const X = e.x, Z = e.z, Y = cam.position.y, o = P.origin(), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw); let n = 0;
             for (const [name, w] of two) {
-              const have = new Set(); for (const k of w.kinds.values()) for (const m of k.meshes) for (const q of m?.list ?? []) have.add(q);
+              const have = new Set(), fresh = known.get(name) !== w.T; for (const k of w.kinds.values()) for (const m of k.meshes) for (const q of m?.list ?? []) have.add(q);
+              if (fresh && !w.again && !w.job) known.set(name, w.T);
+              const shown = fresh && (w.again || w.job) ? new Set() : undefined;
+              if (shown) { r.handed++; for (const k of w.kinds.values()) for (const m of k.meshes) if (m && m.mesh.visible) { const A = m.g.getAttribute("stand").array; for (let i = 0; i < m.g.instanceCount * 4; i += 4) for (const p of [-0.1, 0.1]) for (const q of [-0.1, 0.1]) shown.add(`${at(A[i] + w.ox + p)} ${at(w.oz - A[i + 2] + q)}`); } }
               const far = name === "low" ? 120 : 1200;
               for (const list of w.tiles.values()) {
                 const c = list[0]; if (c === undefined || Math.abs(w.T[c * 6] - w.ox - X) > far + 64 || Math.abs(w.T[c * 6 + 2] - w.oz - Z) > far + 64) continue;
                 for (const q of list) {
-                  if (have.has(q)) continue;
+                  if (shown ? shown.has(`${at(w.T[q * 6])} ${at(w.T[q * 6 + 2])}`) : have.has(q)) continue;
                   const x = w.T[q * 6] - w.ox - X, z = w.T[q * 6 + 2] - w.oz - Z, d = Math.hypot(x, z), a = x * fx + z * fz, h = w.told[q * TOLD];
                   if (d > far || d < 4 || a < 3 || Math.abs(x * fz - z * fx) > a * tan || !w.kinds.get(w.told[q * TOLD + 8])?.meshes.some(Boolean) || (name === "low" && d > w.reach[2] * w.told[q * TOLD + 4] * 0.6)) continue;
                   // (how much of it stands over what lies between, in points of the picture)
@@ -1380,11 +1411,12 @@ try {
             const lacks = P.wood().lacks + P.low().lacks; if (lacks) r.lack++, (r.lacks = Math.max(r.lacks, lacks));
             await rest(Math.max(0, 33 - (performance.now() - t)));
           }
-          P.walk(false); P.quiet(false); e.up = 1.7; r.gone = P.where().day - from; out.push(r);
+          r.laid = laid; P.walk(false); P.quiet(false); e.up = 1.7; r.gone = P.where().day - from; out.push(r);
+          while (laid === 0) P.step(0), await rest(2);
         }
         return { out, where: document.getElementById("place").textContent };
-      }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0))]);
-      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most` : ""}; the longest frame took the processor ${o.longest.toFixed(1)} ms`);
+      }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0)), args.includes("--lay")]);
+      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
     }
     console.log(since());
   }

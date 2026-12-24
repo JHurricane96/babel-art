@@ -150,6 +150,8 @@ interface Cast {
   count: number;
   list: number[];
   next: number[];
+  /** The wood that list was chosen from: its numbers mean nothing in another. */
+  of?: Float32Array;
 }
 interface Shade {
   mesh: THREE.Mesh;
@@ -161,7 +163,7 @@ interface Kind {
   wide: number;
   top: number;
   root: number;
-  meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; change: THREE.Vector3; count: number; list: number[]; /** What it will draw when all is chosen. */ next: number[]; cast?: Cast }[];
+  meshes: { mesh: THREE.Mesh; g: THREE.InstancedBufferGeometry; band: THREE.Vector4; change: THREE.Vector3; count: number; list: number[]; /** What it will draw when all is chosen. */ next: number[]; /** The wood that was chosen from (Cast). */ of?: Float32Array; cast?: Cast }[];
   /** Its last version once more, for the shadows beyond the sharp ones (Light.follow): all of its shape, whichever version they are seen in. */
   shade?: Shade;
   /** And its middle version, for the nearer of the two ranges: a crown with gaps in it, that shades itself. */
@@ -523,7 +525,7 @@ export class Wood {
       from = Math.floor((n * part) / parts),
       // (by the tiles they lie in: to hold each of some thousand trees against all of them took 20 to 40 ms of a frame)
       clear = new Map<number, [number, number, number][]>();
-    for (const c of this.cleared)
+    for (const c of this.bare())
       for (let i = Math.floor((c[0] - c[2]) / TILE); i <= Math.floor((c[0] + c[2]) / TILE); i++)
         for (let j = Math.floor((c[1] - c[2]) / TILE); j <= Math.floor((c[1] + c[2]) / TILE); j++) (clear.get(i * 4096 + j) ?? clear.set(i * 4096 + j, []).get(i * 4096 + j)!).push(c);
     for (let i = from * 6, o = from * TOLD, end = Math.floor((n * (part + 1)) / parts) * 6; i < end; i += 6, o += TOLD) {
@@ -561,20 +563,33 @@ export class Wood {
     const k = gently ? this.going.findIndex((g) => !g) : -1;
     if (k < 0) return this.clear(at);
     // (they are told so at once, those that are drawn; the choosing goes on as it was)
+    const kinds = this.mark(at, k);
+    if (!kinds.size) return;
+    this.going[k] = { at, gone: false };
+    this.leaving.value.setComponent(k, 0);
+    // (but not where new land has come in since and all is still being chosen anew: by the numbers of the old wood a maple would be told to stand wherever the new one's tree of that number does. It is told
+    // when it is chosen)
+    const now = (m?: { of?: Float32Array }) => m?.of === this.T;
+    for (const id of kinds) {
+      const K = this.kinds.get(id);
+      for (const m of K?.meshes ?? []) if (now(m)) this.tell(m, true), m.cast && this.tell(m.cast, false);
+      if (now(K?.caster)) this.tell(K!.caster!, false);
+    }
+    if (this.flats && [...this.kinds.values()].every((k) => !k.meshes[2]?.list.length || now(k.meshes[2]))) this.tellFlat(this.flats);
+  }
+  /** Who stands there goes with the `k`th clearing. Which kinds those are. */
+  private mark(at: [number, number, number][], k: number) {
     const kinds = new Set<number>();
     for (const [x, z, r] of at)
       for (let i = Math.floor((x - r) / TILE); i <= Math.floor((x + r) / TILE); i++)
         for (let j = Math.floor((z - r) / TILE); j <= Math.floor((z + r) / TILE); j++)
           for (const q of this.tiles.get(i * 4096 + j) ?? []) if (this.told[q * TOLD + 3] < 1 && Math.abs(this.T[q * 6] - x) < r && Math.abs(this.T[q * 6 + 2] - z) < r) (this.told[q * TOLD + 3] += k + 1), kinds.add(this.told[q * TOLD + 8]);
-    if (!kinds.size) return;
-    this.going[k] = { at, gone: false };
-    this.leaving.value.setComponent(k, 0);
-    for (const id of kinds) {
-      const K = this.kinds.get(id);
-      for (const m of K?.meshes ?? []) if (m) this.tell(m, true), m.cast && this.tell(m.cast, false);
-      if (K?.caster) this.tell(K.caster, false);
-    }
-    if (this.flats) this.tellFlat(this.flats);
+    return kinds;
+  }
+  /** What has been cleared, but for what is still going. */
+  private bare() {
+    const soft = new Set(this.going.flatMap((g) => (g && !g.gone ? g.at : [])));
+    return this.cleared.filter((c) => !soft.has(c));
   }
   left?: () => void;
   private going: ({ at: [number, number, number][]; gone: boolean } | undefined)[] = Array(CLEARS).fill(undefined);
@@ -612,6 +627,9 @@ export class Wood {
     this.tiles = o.tiles;
     this.told = o.told;
     this.highs.clear();
+    // (it was made ready over some frames: what was cleared in between is cleared in it too, or a village had its trees back; and what was going goes on)
+    this.clear(this.bare());
+    this.going.forEach((g, k) => g && !g.gone && this.mark(g.at, k));
     // (they stand where they stood: what was chosen of them is drawn on while it is chosen anew)
     this.again = true;
     this.job = undefined;
@@ -928,14 +946,14 @@ export class Wood {
       for (const m of k.meshes) {
         if (!m) continue;
         any += m.next.length + m.list.length;
-        (m.list = m.next), (m.next = []);
+        (m.list = m.next), (m.next = []), (m.of = T);
         // (pictures are told all together, below, and only then are the shapes gone that they stand for. Taking them is work for a frame: one kind in each)
         const had = !!k.card;
         if (!(flats && m === k.meshes[2] && this.pictured(k))) this.tell(m, true);
         else if (!had) any += 200;
         if (m.cast) (any += m.cast.next.length), (m.cast.list = m.cast.next), (m.cast.next = []), this.tell(m.cast, false);
       }
-      if (k.caster) (any += k.caster.next.length + k.caster.list.length), (k.caster.list = k.caster.next), (k.caster.next = []), this.tell(k.caster, false);
+      if (k.caster) (any += k.caster.next.length + k.caster.list.length), (k.caster.list = k.caster.next), (k.caster.next = []), (k.caster.of = T), this.tell(k.caster, false);
       if ((n += any) > 160) (n = 0), yield;
     }
     if (flats) flats.pics.done(), this.tellFlat(flats);

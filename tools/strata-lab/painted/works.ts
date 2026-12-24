@@ -43,10 +43,18 @@ function drawn(b: Built, u: Record<string, THREE.IUniform>, turns = false) {
   mesh.userData.casts = true;
   return mesh;
 }
-/** How far ahead on the road what is built is made (m): so far off that nobody sees it come in. A floating rock is some twenty metres tall, eleven points of a picture 1080 high at 2.4 km. */
-const AHEAD = 2400;
-/** From how far off the finer version is drawn (m). */
-const FINE = 330;
+/** How far off what is built is made (m), before it can well be made out: a house is some 8 m tall, 4 points of a picture 1080 high there; what is great 19 at most, 6 points; a floating rock 60 to 70, 10 points. */
+const AFAR = (kind: string) => (kind === "skystone" ? 9000 : kind === "great" ? 4000 : 2400);
+/** From how far off the finer version of a house is drawn (m); and of what is larger, as much further. (A floating rock, 70 m high and 300 points in the picture at that distance, went from crags to a smooth cone within 20 m
+ * of walking: 12,000 points by up to 136 of 255. A hamlet changes 230 there, by 22.) */
+const FINE = 330,
+  HOUSE = 12;
+/** From how low to how high it goes (m). */
+function upright(pos: ArrayLike<number>): [number, number] {
+  let [low, high] = [1e9, -1e9];
+  for (let i = 1; i < pos.length; i += 3) (low = Math.min(low, pos[i])), (high = Math.max(high, pos[i]));
+  return [low, high];
+}
 interface Work {
   /** Metres along the way. */
   s: number;
@@ -64,6 +72,8 @@ interface Work {
   b: THREE.Vector4;
   since: number;
   soft: boolean;
+  /** As far as this its finer version is drawn (m). */
+  fine: number;
   /** How far up it goes (m, from the ground at its middle). */
   tall: number;
 }
@@ -91,7 +101,11 @@ export class Works {
     return this.on && (this.making > 0 || this.due(w.mark(w.along), w.x, w.z).length > 0 || (!!this.wet && w.long > 60 && this.looked < Math.min(w.long - 50, w.along + 600)));
   }
   /** What stands round about somebody so far along the road; and what of it does not yet, nor is on its way. */
-  private near = (mark: number, x: number, z: number) => this.plots.filter((q) => q.s < mark + AHEAD && (q.s > mark - 700 || Math.hypot(q.x - x, q.z - z) < 700));
+  private near = (mark: number, x: number, z: number) =>
+    this.plots.filter((q) => {
+      const d = Math.hypot(q.x - x, q.z - z);
+      return AFAR(q.kind) > 2400 ? d < AFAR(q.kind) : q.s < mark + 2400 && (q.s > mark - 700 || d < 700);
+    });
   private due = (mark: number, x: number, z: number) => this.near(mark, x, z).filter((q) => !this.coming.has(q.s) && !this.all.some((w) => w.plot === q.s));
   private coming = new Set<number>();
   /** Somebody will be there soon, or may be (`perhaps`): have it made. */
@@ -159,15 +173,18 @@ export class Works {
     // (where nothing is shown yet, it is simply there)
     soft &&= this.seen();
     const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE, ...STILL },
-      a = new THREE.Vector4(soft ? 0 : 1, -30, FINE + 20, 0),
-      b = new THREE.Vector4(soft ? 0 : 1, FINE + 20, 0, 0),
+      [low, high] = upright(site.near.pos),
+      // (a floating rock for good: its plain version has other crags and scraps for trees, and there is nothing behind it but the sky)
+      fine = site.floats ? 1e4 : FINE * Math.max(1, (high - low) / HOUSE),
+      a = new THREE.Vector4(soft ? 0 : 1, -30, fine + 20, 0),
+      b = new THREE.Vector4(soft ? 0 : 1, fine + 20, 0, 0),
       near = drawn(site.near, { ...base, shown: { value: a } }),
       far = drawn(site.far, { ...base, shown: { value: b } }),
       c = new THREE.Vector4(soft ? 0 : 1, -30, 0, 0),
       turns = site.turns.map((t) => drawn(t.built, { ...base, shown: { value: c }, spinAt: { value: new THREE.Vector4(...t.at, t.speed) }, spinAxis: { value: new THREE.Vector3(...t.axis) } }, true));
     for (const m of [near, far, ...turns]) await this.ready(m);
     if (my !== this.trip) return undefined;
-    const w: Work = { s, plot: plot?.s, site, near, far, turns, shades: [far, ...turns].map((m) => {
+    const w: Work = { s, plot: plot?.s, site, near, far, turns, shades: [fine > 2 * FINE ? near : far, ...turns].map((m) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", m.geometry.getAttribute("position"));
       g.setIndex(m.geometry.index);
@@ -175,7 +192,7 @@ export class Works {
       e.frustumCulled = false;
       this.casters?.add(e);
       return e;
-    }), u: base, a, b, c, since: now, soft, tall: site.far.pos.reduce((top, v, i) => (i % 3 === 1 && v > top ? v : top), 0) };
+    }), u: base, a, b, c, since: -1, soft, fine, tall: Math.max(0, high) };
     this.cast = true;
     this.group.add(near, far, ...turns);
     this.all.push(w);
@@ -254,13 +271,16 @@ export class Works {
     }
     for (const q of this.all.slice()) {
       const d = Math.hypot(q.site.x - w.x, q.site.z - w.z);
-      if (d > 2600 || (q.s < w.along - 700 && d > 700)) {
+      const far = AFAR(q.site.kind);
+      if (d > far + 200 || (far <= 2400 && q.s < w.along - 700 && d > 700)) {
         this.drop(q);
         this.all.splice(this.all.indexOf(q), 1);
         this.from(origin);
         if (q.site.mown.length) this.changed?.();
         continue;
       }
+      // (from when it was there, not from when it was asked for: what had taken a second to make was a quarter there at once)
+      if (q.since < 0) q.since = w.now;
       const k = q.soft ? Math.min(1, (w.now - q.since) / 4) : 1;
       q.a.x = q.b.x = q.c.x = k;
       // (its shadow lies where the sun puts it: a rock that floats 60 m up throws its own 100 m away and more. By how far off the thing itself was, that shadow would be missing among the sharp ones, and a broad
@@ -270,8 +290,8 @@ export class Works {
         t = Math.max(0, Math.min(this.goes(q), (w.x - q.site.x) * sx + (w.z - q.site.z) * sz)),
         casts = Math.hypot(q.site.x + sx * t - w.x, q.site.z + sz * t - w.z) < 190 + q.site.r;
       for (const m of q.turns) (m.visible = d < 1500), (m.castShadow = casts);
-      q.near.visible = d < FINE + 40;
-      q.far.visible = d > FINE - 20;
+      q.near.visible = d < q.fine + 40;
+      q.far.visible = d > q.fine - 20;
       q.near.castShadow = q.far.castShadow = casts;
     }
   }
