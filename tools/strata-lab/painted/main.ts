@@ -187,7 +187,8 @@ const eye = { x: 0, z: 0, up: 4.6, yaw: 0, pitch: 0 };
 const CHIP = (() => {
   const gl = renderer.getContext(),
     x = gl.getExtension("WEBGL_debug_renderer_info");
-  return `strata-size ${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
+  // (2: what the first kept may be from one slow visit, and never came back up: the owner's laptop, 2026-12-24)
+  return `strata-size 2 ${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
 })();
 function kept(): Held | undefined {
   try {
@@ -2261,6 +2262,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** For a check: as if chosen from the list of things to see. */
   sights: () => shows.filter((_, i) => !document.querySelector<HTMLOptionElement>(`#show option[value="${i}"]`)?.disabled).map((w) => w.label),
   show: (label: string) => sight?.(shows.find((w) => w.label === label)!).then(() => $("place").textContent),
+  /** For a check: where the square of the sharp shadows lies before us, of half its width. */
+  ahead: (a: number) => ((light.ahead = a), sharpen(light.near, a), wood.anew(), low.anew()),
   /** How far the day's walk goes (m). */
   long: () => Math.min(dayEnd(), dayLong),
   eye,
