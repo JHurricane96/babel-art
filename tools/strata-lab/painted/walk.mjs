@@ -1363,9 +1363,10 @@ try {
   }
   if (what.includes("behind")) {
     // (walking on, or going up as by the E key, does anything come late from behind a hill, or for want of its shape? What the eye has a clear line to and is in no list, frame by frame, and what should be
-    // seen in full in a version that is not made yet. By count, nothing drawn, in time as it passes: --patient, as on the page. `--ways=1,6,30,up7,up30`: paces, and metres a second straight up)
+    // seen in full in a version that is not made yet. By count, nothing drawn, in time as it passes: --patient, as on the page. `--ways=1,6,30,up7,up30`: paces, and metres a second straight up. `--lay`: new land comes in
+    // meanwhile; give it `--s=35` in software)
     for (const km of opt("at", "34.4,14.2,27.7").split(",").map(Number)) {
-      const r = await page.evaluate(async ([km, ways, secs, wrong]) => {
+      const r = await page.evaluate(async ([km, ways, secs, wrong, lay]) => {
         const P = painted, cam = P.parts.cam, e = P.eye, G = P.parts.grids, two = [["tree", P.wood()], ["low", P.low()]], out = [], rest = (ms) => new Promise((f) => setTimeout(f, ms)), TOLD = 9, tan = Math.tan(Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect)), PT = 1303.7 * P.fine();
         // (does it see a fault when there is one? --wrong=30: things are taken for hidden though their tops stand 30 m over the hill)
         if (wrong) { const h = P.horizon, was = h.hides.bind(h); h.hides = (x, z, r, top, stay) => was(x, z, r, top - wrong, stay); }
@@ -1375,19 +1376,26 @@ try {
           for (let k = 0; (P.busy() || k < 100) && k < 6000; k++) P.step(0), await rest(1);
           P.quiet(true); for (let k = 0; k < 40; k++) P.draw(0);
           if (!up) P.walk(true, Number(way));
-          const r = { way, frames: 0, late: 0, most: 0, tall: 0, what: "", lack: 0, lacks: 0, longest: 0 }, from = P.where().day, F = Math.round(up ? (58 / up + 1) * 30 : secs * 30);
+          // (--lay: the fine land is laid anew meanwhile, some way on, and whatever stands is handed over with it. For a frame or some the lists then still number things as the old land did, while the new ones are being
+          // made; what is drawn is as it was. So in those frames a thing is looked for by where it stands, in what is on the screen)
+          let laid = lay ? 0 : -1; if (lay) { const w = P.where(); void P.lay(0, w.x + 420, w.z + 420).then(() => (laid = 1)); }
+          const known = new Map(two.map(([name, w]) => [name, w.T])), at = (v) => Math.round(v * 2);
+          const r = { way, handed: 0, frames: 0, late: 0, most: 0, tall: 0, what: "", lack: 0, lacks: 0, longest: 0 }, from = P.where().day, F = Math.round(up ? (58 / up + 1) * 30 : secs * 30);
           for (let f = 0; f < F; f++) {
             const t = performance.now();
             if (up) e.up = Math.min(60, e.up + up / 30);
             P.step(1 / 30); P.draw(1 / 30); r.longest = Math.max(r.longest, performance.now() - t); r.frames++;
             const X = e.x, Z = e.z, Y = cam.position.y, o = P.origin(), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw); let n = 0;
             for (const [name, w] of two) {
-              const have = new Set(); for (const k of w.kinds.values()) for (const m of k.meshes) for (const q of m?.list ?? []) have.add(q);
+              const have = new Set(), fresh = known.get(name) !== w.T; for (const k of w.kinds.values()) for (const m of k.meshes) for (const q of m?.list ?? []) have.add(q);
+              if (fresh && !w.again && !w.job) known.set(name, w.T);
+              const shown = fresh && (w.again || w.job) ? new Set() : undefined;
+              if (shown) { r.handed++; for (const k of w.kinds.values()) for (const m of k.meshes) if (m && m.mesh.visible) { const A = m.g.getAttribute("stand").array; for (let i = 0; i < m.g.instanceCount * 4; i += 4) for (const p of [-0.1, 0.1]) for (const q of [-0.1, 0.1]) shown.add(`${at(A[i] + w.ox + p)} ${at(w.oz - A[i + 2] + q)}`); } }
               const far = name === "low" ? 120 : 1200;
               for (const list of w.tiles.values()) {
                 const c = list[0]; if (c === undefined || Math.abs(w.T[c * 6] - w.ox - X) > far + 64 || Math.abs(w.T[c * 6 + 2] - w.oz - Z) > far + 64) continue;
                 for (const q of list) {
-                  if (have.has(q)) continue;
+                  if (shown ? shown.has(`${at(w.T[q * 6])} ${at(w.T[q * 6 + 2])}`) : have.has(q)) continue;
                   const x = w.T[q * 6] - w.ox - X, z = w.T[q * 6 + 2] - w.oz - Z, d = Math.hypot(x, z), a = x * fx + z * fz, h = w.told[q * TOLD];
                   if (d > far || d < 4 || a < 3 || Math.abs(x * fz - z * fx) > a * tan || !w.kinds.get(w.told[q * TOLD + 8])?.meshes.some(Boolean) || (name === "low" && d > w.reach[2] * w.told[q * TOLD + 4] * 0.6)) continue;
                   // (how much of it stands over what lies between, in points of the picture)
@@ -1403,11 +1411,12 @@ try {
             const lacks = P.wood().lacks + P.low().lacks; if (lacks) r.lack++, (r.lacks = Math.max(r.lacks, lacks));
             await rest(Math.max(0, 33 - (performance.now() - t)));
           }
-          P.walk(false); P.quiet(false); e.up = 1.7; r.gone = P.where().day - from; out.push(r);
+          r.laid = laid; P.walk(false); P.quiet(false); e.up = 1.7; r.gone = P.where().day - from; out.push(r);
+          while (laid === 0) P.step(0), await rest(2);
         }
         return { out, where: document.getElementById("place").textContent };
-      }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0))]);
-      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most` : ""}; the longest frame took the processor ${o.longest.toFixed(1)} ms`);
+      }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0)), args.includes("--lay")]);
+      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
     }
     console.log(since());
   }
