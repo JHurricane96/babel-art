@@ -1,0 +1,13 @@
+{
+  "try": 1,
+  "lead": 0.8,
+  "films": [
+    { "name": "mist", "scene": "mist", "frames": 600 },
+    { "name": "pass", "scene": "pass", "frames": 600 },
+    { "name": "night-lake-herd", "scene": "night-lake", "view": "herd", "frames": 540 },
+    { "name": "night-lake-fireflies", "scene": "night-lake", "view": "fireflies", "frames": 540 },
+    { "name": "brook", "scene": "brook", "frames": 600 },
+    { "name": "aloft", "scene": "aloft", "frames": 600 },
+    { "name": "coast", "scene": "coast", "frames": 540 }
+  ]
+}

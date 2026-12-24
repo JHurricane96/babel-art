@@ -1,0 +1,45 @@
+# Several concept films shared out over GitHub's machines (tools/strata-lab/concept/films/README.md; after tools/render-machine's film.yml).
+# Runs when job.json changes on the branch below, and draws the films as that commit has them.
+name: Concept films
+on:
+  push:
+    branches: [claude/strata-concept-art]
+    paths: [tools/strata-lab/concept/films/job.json]
+permissions:
+  contents: read
+concurrency:
+  group: concept-films
+  cancel-in-progress: true
+jobs:
+  # a tiny file, handed over at once: to see whether this run's storage can be reached from where the films are fetched
+  where:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: echo here > here.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: where
+          path: here.txt
+          retention-days: 1
+  part:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        film: [0, 1, 2, 3, 4, 5, 6]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: bash tools/strata-lab/concept/films/part.sh ${{ matrix.film }} ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film-${{ matrix.film }}-part-${{ matrix.part }}
+          path: tools/strata-lab/concept/films/out/
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
