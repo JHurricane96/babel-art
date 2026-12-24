@@ -34,7 +34,7 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **How often:** in three of twelve countries, six things. Not looked at closely at 1x, where it would take longer.
 - **Likely:** new in 3872eb1: what stands low dissolves from 4.2 to 2.6 m from its foot (`plants.ts`), and is still in front of us then. Not tried with that taken out.
 - **Pictures:** `bushes-melt-27.53km-5b954f5.jpg` (one frame apart), `cactus-thins-11.74km-3872eb1.jpg`, `banana-thins-22.62km-b75ad7c.jpg`
-- **Mended on claude/strata-seamless (7a5607b), not yet on the page:** the cactus at 11.7 km and the banana plant at 22.6 km stay whole at 6x. Not looked at yet: 30x and the bushes at 27.53 km.
+- **Mended on claude/strata-seamless (7a5607b), not yet on the page:** the cactus at 11.7 km and the banana plant at 22.6 km stay whole at 6x; at 30x nothing melts in 100 m of walk each at 11.7, 20.8, 21.7, 22.6 and 27.5 km. Closed once it is on the page and looked at there.
 
 ### 4. A floating rock materialises in open sky after a jump
 - **Seen:** within the first four seconds after coming to a place, a rock as large as a hill comes into the empty sky as a grid of dots that fills up.
@@ -56,6 +56,14 @@ Open faults, worst first; the day is 20261223 unless said. Pictures are in [`fin
 - **Again:** `herds '{"at":[10.3],"only":"flamingo","most":2,"far":[14,8],"w":800,"h":450,"lead":5}' --w=1920 --h=1080 "--with=&further=1" --out=x`
 - **Picture:** `shore-zigzag-10.3km-7a5607b.jpg`
 
+### 7. The orange flowers of a jungle plant shrink to slivers in the air
+- **Seen:** as one comes nearer, the flowers beside a banana-like leaf dwindle within three frames to thin slivers that hang in the sky with nothing to hold them. Small, but against the bright sky.
+- **Where:** 21.77 and 22.67 km, 30x, walker's height, 7a5607b (seamless). In 5b954f5 at 21.77 km too, at 30x.
+- **Again:** `sweep '{"at":[21.7,22.6],"secs":2.5,"pace":30,"lead":2}' --w=960 --h=540 "--with=&further=1" --out=x`
+- **How often:** two plants in some 300 m of jungle. Not looked at closely at 1x.
+- **Likely:** one version of the plant becoming the next. Not tried.
+- **Picture:** `flowers-shrink-21.77km-7a5607b.jpg`
+
 ## Being looked into
 - Holes in the bodies of the herd after 10.3 km (the owner's): **not found again, and not called closed.** In 3872eb1, 18 close-ups (8, 13 and 20 m) of six herds at 10.3 and 10.45 km, standing still, show none. Not tried: herds just coming or going (they now dissolve), running, or in 6c14b36.
 
@@ -76,6 +84,7 @@ Always: 20261223, each country in its middle (1.7, 5, 10.2, 11.7, 14.5, 18.6, 21
 | shores: 8, 9, 10.2, 10.9, 20.8, 21.7, 22.6, 29.6, 30.7, 31.9 km | 6x, 3 s | walker | 1 | b75ad7c | no jumps at the water; no. 3 at 22.62 km. One frame in five not compared |
 | mirror flats: 7.6 to 11 km, herds that stand in water | standing | walker | 1 | b75ad7c | reflections whole; no. 1 at 10.6 km |
 | 11.7, 20.8, 22.6, 27.5, 30.7 km | 6x, 3.6 s | walker | 1 | 7a5607b (seamless) | nothing melts. Trees that seemed to flicker were my look's fault |
+| 11.7, 20.8, 21.7, 22.6, 27.5 km | 30x, 2.5 s (100 m) | walker | 1 | 7a5607b (seamless) | nothing melts; no. 7. One frame in three not compared |
 | 5, 10.3, 30.7, 34.4 km, close-ups at 14 and 8 m | standing | walker | 1 | 7a5607b (seamless) | shadows at the feet; no. 6 |
 | all twelve | standing, 5.3 s after a jump | walker | 1 | 3872eb1 | no. 4. Its hits at the left edge of the picture were my look's fault |
 | 5, 14.5, 18.6, 21.7, 27.5, 30.7, 34.4, 38 km | standing, 4 s after a jump, wind on | walker | 1 | 3872eb1 | no. 4 again. The rest of what it marked is shadows and grass moving in the wind |
