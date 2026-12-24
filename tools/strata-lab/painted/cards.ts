@@ -51,6 +51,10 @@ export class Pictures {
   get depths() {
     return this.to.textures[2];
   }
+  /** With what the pictures are taken, for the program to be made beforehand (main.ts, `foresee`). */
+  foreseen(f: (m: THREE.Mesh, s: THREE.Scene, c: THREE.Camera, to: THREE.WebGLRenderTarget) => void) {
+    f(new THREE.Mesh(new THREE.BufferGeometry(), this.m), this.scene, this.cam, this.to);
+  }
   /** Take pictures of a shape, from its sides. If there is no room left, in the place of one that is not to be seen; nothing if there is none. */
   take(g: THREE.BufferGeometry, owner: Owner): Slot | undefined {
     const O = this.owners,

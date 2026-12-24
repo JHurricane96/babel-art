@@ -430,8 +430,8 @@ export class Wood {
         if (low && flats && lod === 2) want(id, 1, u);
         if (!low && !lod && kind < 100) want(kind * seeds, 0, u);
       }
-      // (the far woods' shadows are thrown by the far versions of all; a phone's bushes throw theirs by the middle one; and what a stone is coloured by is its first shape)
-      if (!low) want(id, 2, now);
+      // (the far woods' shadows are thrown by the far versions of all, in view or not, and with a low sun from far behind us; a phone's bushes throw theirs by the middle one; and what a stone is coloured by is its first shape)
+      if (!low) want(id, 2, 0);
       else if (flats && e < LOW_CASTS + 24) want(id, 1, now);
       if (isRock(kind)) want(kind * seeds, 0, 0);
     }
