@@ -258,6 +258,9 @@ export class Light {
   /** Those of all that stands beyond the sharp ones: one picture of six, side by side. In the third row, the animals' and people's. In the first two what stands still, four of them (of each of the two ranges the one in use, and the one being drawn: a pixel may read no more pictures than it does). */
   private woods?: THREE.WebGLRenderTarget;
   private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 10 + WOOD_DEEP);
+  /** The same for whoever moves. (One of its own: theirs are drawn every frame, the woods' a piece a frame, and each piece after the first was drawn from where theirs had left the camera. With a village or a
+   * herd in sight the far shadows were half as large again, and somewhere else, at every take: both of the owner's films of 2026-12-24.) */
+  private figureCam = this.woodCam.clone();
   /** What throws those shadows: a scene of its own, drawn from the sun; and where they were last drawn for. */
   casters = new THREE.Scene();
   /** Who else throws them, and moves (`Band`): what is drawn, and where it is. */
@@ -538,7 +541,7 @@ export class Light {
         mesh.castShadow = a - r < n;
         return Math.max(a, Math.abs(o.x) + 5 * long, Math.abs(o.z) + 5 * long) + r > 0.8 * n;
       }),
-      k = this.woodCam,
+      k = this.figureCam,
       was = [T.viewport.clone(), T.scissor.clone()],
       had = this.r.getClearColor(new THREE.Color()),
       al = this.r.getClearAlpha();
