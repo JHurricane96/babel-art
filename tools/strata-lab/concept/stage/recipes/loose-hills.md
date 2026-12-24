@@ -20,8 +20,23 @@ the 23rd, 58 on the 24th. So **a morning over the clouds can be had on any day**
 
 **The way from one to the next,** so that in the world one could get on and off: from our edge a *rope bridge* (31 m, 11 m down) to the landing; *ten loose stones* with a rope to hold (72 m, 8 m down) to the village; *a stair of 13 stones* that
 winds 53 m up to the spring, with steep stairs of planks between them; a *rope bridge* (53 m) on to the needle; a *plank bridge* (63 m, level) from the village to the mills. `steps` lays the stones (straight, bent or winding), `handrail` the rope,
-`ropeBridge` the bridges. The far hills have no way yet. Between two loose stones one must jump about 2 m: closer together, or planks, if the walker may not jump.
-**For the world, still to be settled:** how steep and how long a step the walker takes, and whether a hill may stand off the ground of the land at all (asked the lead, 2026-12-24).
+`ropeBridge` the bridges. The far hills have no way yet.
+
+**For the world.** What the walk can do (the lead, 2026-12-24): one way without forks; no steeper than 0.45, better 0.3; no step over 0.3 m; bridges 2.4 m wide or more, 46 m long at most as of now; 3 m clear over an island; the camera 4 to 5 m
+over the feet; under some 20,000 triangles an island near by, 3,000 from far off. **The film does not keep to all of that.** Measured, and what to do:
+
+| part | in the film | for the world |
+| --- | --- | --- |
+| rope bridge to the landing | 28.9 m along the ground, 11.3 down, sags 3.2: steepest 0.83; 1.5 m wide | landing 6.3 m higher, sag 1.6: steepest 0.39; 2.4 m wide |
+| loose stones to the village | 71.6 m, 7.8 down: 0.11; steps up to 1.6 m, gaps of 2 m | one sloping line to tread on (14.1 down then: 0.20), stones set to it, planks over the gaps |
+| the way over the village | 82 m, 11.8 up; 10 m of it too steep, where it meets the walls of the steps (up to 3.7) | a ramp cut slantwise into each wall: 19 and 21 m long at 0.3 |
+| bridge to the mills | 62.6 m, steepest 0.27; 1.5 m wide | the mills 17 m nearer, or longer bridges allowed; 2.4 m wide |
+| stair to the spring | 52.8 m up at 0.86 | not on the way: seen from below. If it shall be walked: 117 m at 0.45, two turns at 9.5 m |
+| triangles, bare ground | village 61,000, spring 47,000, mills 17,000, others 5,000 to 12,000 | `fine` larger for the first two |
+
+So one way: edge, rope bridge, landing, stones, village, mills, and down to the land again beyond them (that last piece is not in the film). Heights as formulas: a bridge from A to B with sag `s` is, at the part `u` of its way, `A.y + (B.y - A.y) u - 4 s u (1 - u)`;
+an island's top is `topOf(isle, x, z)` in `isles.ts` (x and z from its middle), its rim `edgeOf(isle, angle)`. The table's last column is arithmetic; nothing of it has been drawn or walked yet.
+
 
 **The water can be followed** (`streams.ts`): it springs from the crag, stands in a pool, falls (`plunge`) to the village, runs through it over a pool (`rill`), and goes over the edge, 6.6 m wide. A `plunge` is clear where it bends over the
 lip, breaks into strands that fall faster the lower they are, spreads, and is mist before it is down. The rock behind it is wet and dark.
