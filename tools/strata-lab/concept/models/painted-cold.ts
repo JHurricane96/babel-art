@@ -345,9 +345,9 @@ const at_ = (l: { p: V3[] }, s: number): V3 => {
 /** Those that are grown: how, how tall (m), the most triangles, their own share of them, and how deep in snow. */
 const KINDS: Record<string, { grow: Grower; h: [number, number]; budget: number[]; own?: number[]; snow?: number }> = {
   krummholz: { grow: krummholz, h: [1, 2.6], budget: [130, 700, 4200], own: [110, 640, 4000] },
-  "snow-spruce": { grow: GROWN.spruce[0], h: GROWN.spruce[1], budget: [160, 3250, 15000], snow: 0.7 },
-  "snow-fir": { grow: GROWN.fir[0], h: GROWN.fir[1], budget: [160, 3250, 15000], snow: 0.75 },
-  "snow-pine": { grow: GROWN.pine[0], h: GROWN.pine[1], budget: [160, 3250, 15000], snow: 0.7 },
+  "snow-spruce": { grow: GROWN.spruce[0], h: GROWN.spruce[1], budget: [160, 2350, 15000], snow: 0.7 },
+  "snow-fir": { grow: GROWN.fir[0], h: GROWN.fir[1], budget: [160, 2350, 15000], snow: 0.75 },
+  "snow-pine": { grow: GROWN.pine[0], h: GROWN.pine[1], budget: [160, 2350, 15000], snow: 0.7 },
 };
 const SOLID: Record<string, { model: Model; budget: number[] }> = {
   serac: { model: serac, budget: [380, 700, 3400] },

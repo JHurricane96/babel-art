@@ -79,11 +79,13 @@ dark inside, a broken edge. `MODELS["painted-oak"]`, or `PAINTED.oak(seed, { det
 trees (`TREE_KINDS`): all 22 are there. `season` ("autumn", or 0 to 1) turns those that turn.
 
 - **Three versions, one tree.** `detail` 2 near (to about 40 m, at most 12,000 triangles), 1 middle (to about 200 m,
-  2,200), 0 far (150). A seed is planned once, its wood and its masses, and all three are drawn from that plan.
+  1,300), 0 far (150). A seed is planned once, its wood and its masses, and all three are drawn from that plan.
 - **The middle version is a dark core to each mass and strokes round it** (spruce, fir and larch too), so that little is seen to
   change as one comes near. A stroke's foot is moved onto the core, or it is a leaf in the air. `Style.core` says how far out the
   core goes (small for what hangs in strands, or its plate shows), `Style.deep` how thick the strokes lie: it is set per kind so
-  that the middle version covers as much as the near one (`sheet.ts`, "cover mid": 0.97 to 1.03). Changing the budget means setting it anew.
+  that the middle version covers as much as the near one (`sheet.ts`, "cover mid": 0.97 to 1.03). More triangles bring
+  little more: by the difference of the two pictures 43.3 with plates and large strokes, 41.3 as now with 1,000, 39.8 with 1,300, 38.2 with 2,200, which
+  cost 3 to 8 ms a frame in the woods on the owner's laptop.
 - **A close version, for the few trees one walks right by:** `detail` 3, at most 34,000 triangles, for within about 14 m.
   It takes 0.2 to 0.5 s to make here, so make it off the main thread and keep it for a handful. The palms, the banana, the
   tree fern and the shrubs have no close version of their own: they come out as they do near.

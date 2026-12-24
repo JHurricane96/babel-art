@@ -5,7 +5,7 @@
 //
 //   detail 3  close   to about 14 m    at most 34,000            as near, in finer strokes: for the few one walks right by
 //   detail 2  near    to about 40 m    at most 12,000 triangles  every mass, parted into sprigs on their twigs: a broadleaf's small dark cores, its leaves strokes round them
-//   detail 1  middle  to about 200 m   at most 2,200             the same masses, a broadleaf's again a dark core with strokes round it; hidden wood left out
+//   detail 1  middle  to about 200 m   at most 1,300             the same masses, a broadleaf's again a dark core with strokes round it; hidden wood left out
 //   detail 0  far     beyond           at most   150             the masses gathered into a few
 //
 // The kinds themselves are in painted-kinds.ts.
@@ -16,7 +16,7 @@ export type Rand = () => number;
 export const TAU = Math.PI * 2,
   DEG = Math.PI / 180;
 /** The most triangles of a tree: far, middle, near, and close, for the few one walks right by. */
-export const PAINT_BUDGET = [150, 2200, 12000, 34000];
+export const PAINT_BUDGET = [150, 1300, 12000, 34000];
 
 /** A mass of leaves: a dome over a rim, its underside in shade. It stands on `up`, and is longest along `out`. */
 export interface Mass {

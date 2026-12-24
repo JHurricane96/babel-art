@@ -214,7 +214,7 @@ function birch(g: Grow, habit: number): Style {
     // white, with dark scars that lie across it, and a dark cracked foot
     bark: (p, u, k, n) => (u < 0.05 + 0.03 * n ? mix(foot, white[0], n * 0.4) : Math.sin(p[1] * 7.3 + k * 1.9 + n * 5) > 0.72 ? mix(mark, white[0], 0.15 + 0.3 * n) : mix(white[0], white[1], n)),
     full: 1.32,
-    deep: 0.77,
+    deep: 0.66,
     core: 0.44,
     dab: 0.5,
     wide: 0.42,

@@ -369,8 +369,8 @@ type Extra = (p: Plan, detail: number, seed: number) => MeshData[];
 /** How each grows, how tall (m), its most triangles, and what is added to its crown. */
 const KINDS: Record<string, { grow: Grower; h: [number, number]; budget: number[]; own?: number[]; more?: Extra }> = {
   bamboo: { grow: bamboo, h: [6, 12], budget: [420, 1500, 12000], more: blades },
-  mangrove: { grow: mangrove, h: [4, 9], budget: [390, 3100, 14500], more: stilts },
-  kapok: { grow: kapok, h: [25, 40], budget: [260, 2650, 15500], more: giant },
+  mangrove: { grow: mangrove, h: [4, 9], budget: [390, 2200, 14500], more: stilts },
+  kapok: { grow: kapok, h: [25, 40], budget: [260, 1800, 15500], more: giant },
   heliconia: { grow: heliconia, h: [1.6, 3.6], budget: [120, 480, 2600], own: [100, 420, 2400], more: bracts },
 };
 export const wetBudget = (name: string): number[] => KINDS[name]?.budget;
