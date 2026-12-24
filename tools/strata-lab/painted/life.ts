@@ -130,6 +130,8 @@ export interface Here {
   height: (x: number, z: number) => number;
   /** How high the trees stand near a place. */
   crowns: (x: number, z: number, r: number) => number;
+  /** How open the ground is (1: bare or grazed short, a small bird is seen on it; 0: it is hidden by what grows there). */
+  open?: (x: number, z: number) => number;
 }
 export class Life {
   flocks: Flock[];
