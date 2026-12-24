@@ -1,5 +1,21 @@
 # The tester's looks
 
+## First: what is switched off here, or was not looked at
+
+**What we switched off comes first.** Whatever is left out for the sake of a quiet picture is a blind spot. Until 2026-12-24, 12:10 every look, of the
+tester and of everybody else, ran without animals and people; and it is they who spoil the woods' far shadows (`Light.figure()` moves the camera through
+which those are still being drawn). Nothing is left out of A any more that can be kept and shown to B too.
+
+- animals, people, birds: on; what the card is told of them is kept for each picture, and B is told the same. Checked in golden plains, 26 to 66 animals and people, 37 birds: no marks where there must be none
+- **still off:** rain, snow and fireflies (`motes`), falling leaves, the sea of cloud
+- **still standing:** wind, clouds, water
+- **not compared:** the brushes
+- **not to be trusted yet:** marks in the mirror flats under a storm. The clouds in the water drift slowly apart in the two pictures (some 20 of 255 in a second)
+- **never looked at, by 2026-12-24, 18:00:** rain, falling leaves, wind, a storm coming and going (`air` is being tried); 1x but for a few stretches; a real card since 11:21; the page's own loop with its governor; the brushes; something being
+  built just as the origin moves; what is late in the dunes at 22.660 km, which software does not show on any version
+- **how the page is opened counts:** the detail asked for after a jump must be the one it was opened with (`open`), and `fine=1` with it in small pictures. Without it five "late" trees and a flicker of maples were the test's own, not the page's
+
+
 Questions put to the painted page through `walk.mjs ask`, here or on the render desk. Findings are in [`../FINDINGS.md`](../FINDINGS.md).
 
 ```sh
@@ -38,15 +54,6 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 
 Struck off only when the test really runs that way; what is not struck off it can miss.
 
-**What we switched off comes first.** Whatever is left out for the sake of a quiet picture is a blind spot. Until 2026-12-24, 12:10 every look, of the
-tester and of everybody else, ran without animals and people; and it is they who spoil the woods' far shadows (`Light.figure()` moves the camera through
-which those are still being drawn). Nothing is left out of A any more that can be kept and shown to B too.
-
-- animals, people, birds: on; what the card is told of them is kept for each picture, and B is told the same. Checked in golden plains, 26 to 66 animals and people, 37 birds: no marks where there must be none
-- **still off:** rain, snow and fireflies (`motes`), falling leaves, the sea of cloud
-- **still standing:** wind, clouds, water
-- **not compared:** the brushes
-- **not to be trusted yet:** marks in the mirror flats under a storm. The clouds in the water drift slowly apart in the two pictures (some 20 of 255 in a second)
 
 | The owner | The test | |
 |---|---|---|
