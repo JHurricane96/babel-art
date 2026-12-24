@@ -72,6 +72,8 @@ node tools/strata-lab/concept/stage/film.mjs SCENE.ts OUT.mp4 --look=ink --draft
 - `recipes/`: what each film needs of the land, for the simulator, and a count of the places.
 - `scenes/real.ts`: a day's real land from the generator, painted, with the storm scene's things placed by rule
   (`--view=YYYYMMDD:X:Z:AZ`); `../views.ts` finds places to try.
+- `stormbody.ts`: a thunderstorm that stands in the world and goes over it, with the white clouds round it (`sky.body`; `scenes/squall.ts`, [recipe](recipes/thunderstorm.md)): its shadow lies on the land; with `rainWalls`,
+  `downpour`, `stroke` (lightning), `rainbow`. `film.light` changes the light by the second.
 - `storm.ts`: a thunderstorm as a lit body of cloud (`sky.storm`; `loose: 1` where it is seen from any side, or its lesser towers show straight joins), with `flash` for lightning. `sun.patches` lets the sun through in moving
   patches. `scenes/storm.ts` uses all of these; `scenes/storm-sky.ts` is its sky alone.
 - **Films:** a scene says how its camera goes in `film`, and builds what moves by itself in `moving(s, t)`
