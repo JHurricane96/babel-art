@@ -5,7 +5,7 @@
 // likewise, and levels or raises what lies under them. `shapeOf` then gives the land its shape at a point; vista/land.ts asks it (its `SHAPER`), so that everything stands on it: the grids, the way, the herds.
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
-import { KIND, fbm, hash2, smooth, vnoise } from "../vista/common";
+import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { type LandData, type Shaper, WANDER, baseAt, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
@@ -327,35 +327,37 @@ const S = { level: -1e9, lava: false, glass: false, hot: false };
 type Shape = (x: number, z: number, base: number) => number;
 /** Whether a place lies so many cells of the world (200 m) inside the region whose shape is asked for: what stands up does so well inside its own country, or half of it would stand in the next, in its colours. */
 let within: (x: number, z: number, cells: number) => boolean = () => true;
-/** The country whose shape is being asked for (as `settle` numbers them), whose middles `within` lets by. */
-let mine = 0;
 /** The nearest middles on a grid of `C` metres, `inside` their region by so many cells: calls `f` with where from the middle the place is, how far, and dice for it. */
 function round(x: number, z: number, C: number, salt: number, chance: number, inside: number, f: (dx: number, dz: number, d: number, dice: (k: number) => number) => void) {
   const c0 = Math.floor(x / C),
-    r0 = Math.floor(z / C),
-    slot = salt & (LAST - 1);
-  let l = last[slot];
-  // (whoever asks next asks as a rule from beside, and has the same nine to choose from)
-  if (!l || l.c0 !== c0 || l.r0 !== r0 || l.salt !== salt || l.C !== C || l.chance !== chance || l.inside !== inside || l.mine !== mine || l.land !== within) {
-    l = last[slot] = { c0, r0, salt, C, chance, inside, mine, land: within, middles: [] };
+    r0 = Math.floor(z / C);
+  let m = MIDDLES.get(salt);
+  // (the next point mostly has the same nine cells round it: who stands in them, and their dice, are kept)
+  if (!m || m.c0 !== c0 || m.r0 !== r0 || m.of !== mine || m.lay !== lay) {
+    MIDDLES.set(salt, (m = { c0, r0, of: mine, lay, all: [] }));
     for (let r = r0 - 1; r <= r0 + 1; r++)
       for (let c = c0 - 1; c <= c0 + 1; c++) {
         if (hash2(c, r, salt) >= chance) continue;
-        const mx = (c + 0.2 + 0.6 * hash2(c, r, salt + 1)) * C,
-          mz = (r + 0.2 + 0.6 * hash2(c, r, salt + 2)) * C;
-        if (within(mx, mz, inside)) l.middles.push({ x: mx, z: mz, dice: (k) => hash2(c, r, salt + 3 + k) });
+        const px = (c + 0.2 + 0.6 * hash2(c, r, salt + 1)) * C,
+          pz = (r + 0.2 + 0.6 * hash2(c, r, salt + 2)) * C;
+        if (!within(px, pz, inside)) continue;
+        const thrown: number[] = [];
+        m.all.push({ x: px, z: pz, dice: (k) => (thrown[k] ??= hash2(c, r, salt + 3 + k)) });
       }
   }
-  for (const m of l.middles) {
-    const dx = x - m.x,
-      dz = z - m.z;
-    f(dx, dz, Math.hypot(dx, dz), m.dice);
+  const all = m.all;
+  for (let i = 0; i < all.length; i++) {
+    const o = all[i],
+      dx = x - o.x,
+      dz = z - o.z;
+    f(dx, dz, hypot2(dx, dz), o.dice);
   }
 }
-/** What `round` found last, for each of its kinds. */
-interface Nine { c0: number; r0: number; salt: number; C: number; chance: number; inside: number; mine: number; land: unknown; middles: { x: number; z: number; dice: (k: number) => number }[] }
-const LAST = 256,
-  last: (Nine | undefined)[] = Array(LAST).fill(undefined);
+/** By salt: whose middles stand round the cell last asked about. `lay`: of which land. */
+const MIDDLES = new Map<number, { c0: number; r0: number; of: number; lay: number; all: { x: number; z: number; dice: (k: number) => number }[] }>();
+let lay = 0,
+  /** The country whose shape is asked for. */
+  mine = 0;
 /** A peak with ridges running down from it: `arms` of them, that bend as they go out; `steep` their sides'. */
 function horn(dx: number, dz: number, d: number, H: number, R: number, arms: number, turn: number, steep: number, bend: number) {
   if (d > R) return 0;
@@ -634,9 +636,82 @@ const peaks: Shape = (x, z, base) => {
 const SHAPES: Shape[] = [];
 for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towers": towers, "Mirror flats": mirror, "Golden plains": plains, "Jungle towers": karst, "Rice terraces": terraces, "Fire land": fire, "Blue ice": ice, "Flower hills": hills, "Giant forest": woods, "Red maple lakes": lakes, "High peaks": peaks })) SHAPES[AT[n]] = f;
 
+/** What `shapeOf` looks up by cell. It goes with the land to every worker, made once: each made its own, half a second here and more on a phone. */
+interface Tables {
+  /** The regions there are. */
+  here: number[];
+  /** How much of each there is at a cell (0 to 65535), softened over some 500 m: they grow into one another over a kilometre. */
+  share: Uint16Array[];
+  /** Which of them are anywhere near a cell (a bit each). */
+  near: Uint16Array;
+  /** How many cells inside its region a cell lies (0: at its border; 5: so many or more, where all of the shape is its own). */
+  depth: Uint8Array;
+  /** The biome (and 1) of a cell all round which, as far as a border may wander, it is the same, well inside one country. */
+  calm: Uint8Array;
+}
+/** How far round each cell (at most `most` cells, along rows, columns and between) all are as it is. */
+function alike(a: Uint8Array, n: number, most: number) {
+  const out = new Uint8Array(n * n);
+  for (let k = 1; k <= most; k++)
+    for (let y = k; y < n - k; y++)
+      for (let c = y * n + k, end = y * n + n - k; c < end; c++) {
+        // (all alike so far round, and each neighbour as well)
+        if (out[c] !== k - 1) continue;
+        const v = a[c],
+          up = c - n,
+          down = c + n,
+          w = k - 1;
+        if (a[c - 1] === v && a[c + 1] === v && a[up - 1] === v && a[up] === v && a[up + 1] === v && a[down - 1] === v && a[down] === v && a[down + 1] === v && out[c - 1] >= w && out[c + 1] >= w && out[up - 1] >= w && out[up] >= w && out[up + 1] >= w && out[down - 1] >= w && out[down] >= w && out[down + 1] >= w) out[c] = k;
+      }
+  return out;
+}
+/** Those of a land, made if it has none yet. (Called where the land is made or opened, so that they are in it when it is sent on.) */
+export const withTables = (L: LandData & { tables?: Tables }, region: Uint8Array) => (L.tables ??= tables(L, region));
+function tables(L: LandData, region: Uint8Array): Tables {
+  const n = L.n,
+    N = n * n,
+    seen = new Uint8Array(256),
+    here: number[] = [];
+  for (let c = 0; c < N; c++) if (!seen[region[c]]) (seen[region[c]] = 1), region[c] > 0 && here.push(region[c]);
+  const near = new Uint16Array(N),
+    row = new Uint8Array(N),
+    share = here.map((r, bit) => {
+      // (how many of the 25 cells round each are of it: along the rows, then down the columns; the outermost stand for what lies beyond them)
+      const a = new Uint16Array(N),
+        by = Uint16Array.from({ length: 26 }, (_, q) => Math.round((q / 25) * 65535)),
+        in1 = (i: number) => (region[i] === r ? 1 : 0);
+      for (let y = 0; y < n; y++) {
+        const o = y * n;
+        let s = 3 * in1(o) + in1(o + 1) + in1(o + 2);
+        for (let x = 0; x < n; x++) {
+          row[o + x] = s;
+          s += in1(o + Math.min(n - 1, x + 3)) - in1(o + Math.max(0, x - 2));
+        }
+      }
+      for (let x = 0; x < n; x++) {
+        let s = 3 * row[x] + row[n + x] + row[2 * n + x];
+        for (let y = 0; y < n; y++) {
+          a[y * n + x] = by[s];
+          s += row[Math.min(n - 1, y + 3) * n + x] - row[Math.max(0, y - 2) * n + x];
+        }
+      }
+      const b = 1 << bit;
+      for (let y = 0; y < n - 1; y++) for (let c = y * n, end = c + n - 1; c < end; c++) if (a[c] | a[c + 1] | a[c + n] | a[c + n + 1]) near[c] |= b;
+      return a;
+    }),
+    same = alike(region, n, 7),
+    biome = alike(L.biome, n, 3),
+    depth = new Uint8Array(N),
+    calm = new Uint8Array(N);
+  for (let y = 6; y < n - 6; y++) for (let c = y * n + 6, end = y * n + n - 6; c < end; c++) if (region[c]) depth[c] = Math.min(5, same[c]);
+  // (four cells deep all round, as far as three cells off: seven)
+  for (let y = 9; y < n - 9; y++) for (let c = y * n + 9, end = y * n + n - 9; c < end; c++) if (region[c] && same[c] >= 7 && biome[c] >= 3 && L.biome[c] < 255) calm[c] = L.biome[c] + 1;
+  return { here, share, near, depth, calm };
+}
 /** The land's shape for vista/land.ts. `region`: as `settle` gave it. */
 export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   alongside = true;
+  lay++;
   springs = [];
   icyWay = [];
   fromWay.clear();
@@ -655,35 +730,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     begun = p.to;
   }
   const n = L.n,
-    here = [...new Set(region)].filter((r) => r > 0),
-    /** How much of each region there is at a cell (0 to 65535), softened over some 500 m. */
-    share = here.map((r) => {
-      const a = new Float32Array(n * n);
-      for (let c = 0; c < a.length; c++) a[c] = region[c] === r ? 1 : 0;
-      // (they grow into one another over a kilometre)
-      const b = blurred(a, n, 2, 1);
-      return Uint16Array.from(b, (v) => Math.round(v * 65535));
-    }),
-    /** Which of them are anywhere near a cell. */
-    near = new Uint16Array(n * n);
-  share.forEach((a, k) => {
-    for (let y = 0; y < n - 1; y++) for (let x = 0; x < n - 1; x++) if (a[y * n + x] || a[y * n + x + 1] || a[y * n + n + x] || a[y * n + n + x + 1]) near[y * n + x] |= 1 << k;
-  });
-  /** How many cells inside its region a cell lies (0: at its border; 5: so many or more, where all of the shape is its own). */
-  const depth = new Uint8Array(n * n);
-  for (let y = 6; y < n - 6; y++)
-    for (let x = 6; x < n - 6; x++) {
-      const r = region[y * n + x];
-      let k = r > 0 ? 1 : 0;
-      for (; k > 0 && k <= 5; k++) {
-        let all = true;
-        for (let a = -k; a <= k && all; a++) all = region[(y - k) * n + x + a] === r && region[(y + k) * n + x + a] === r && region[(y + a) * n + x - k] === r && region[(y + a) * n + x + k] === r;
-        if (!all) break;
-      }
-      depth[y * n + x] = Math.max(0, k - 1);
-    }
+    { here, share, near, depth, calm } = withTables(L, region);
   const cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / L.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / L.cell)));
-  mine = 0;
   // (asked for the same few middles again and again: remembered. The border wanders, so it is looked for where the biomes look for it)
   const known = new Map<number, number>();
   within = (x, z, cells) => {
@@ -703,7 +751,6 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     lava: false,
     glass: false,
     hot: false,
-    whole: (x, z) => depth[cell(x, z)] >= 5,
     at(x, z, base, h, still) {
       out.level = -1e9;
       out.lava = out.glass = out.hot = false;
@@ -716,7 +763,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         const y = SHAPES[mine - 1](x, z, base);
         if (still >= 0.98) (out.level = S.level), (out.lava = S.lava), (out.glass = S.glass);
         out.hot = S.hot;
-        return h + (y - h) * still;
+        return still === 1 ? y : h + (y - h) * still;
       }
       // (its border wanders as the biomes' do, and with them: a mountain had the colours of the fields beside it)
       wander(x, z);
@@ -756,6 +803,17 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       // (and none where a river or a lake has its own)
       if (still < 0.98) out.level = -1e9;
       return y;
+    },
+    whole: (x, z) => depth[cell(x, z)] >= 5,
+    sure(x, z) {
+      const c = cell(x, z),
+        b = calm[c] - 1;
+      if (b >= 0 && region[c] - 1 === AT["Sand dunes"]) {
+        mine = region[c];
+        oasis(x, z);
+        if (OASIS.d < 1.9 + 0.5 * (vnoise(x / 11, z / 11, 216) - 0.5)) return IDS[AT["Sand dunes"]][1];
+      }
+      return b;
     },
     pick(x, z, coarse) {
       // Well inside a country there is nothing to choose. Nearer its border the next one comes in: single patches of it, then more, then islands of the first in it.

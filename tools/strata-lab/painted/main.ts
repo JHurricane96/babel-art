@@ -41,7 +41,7 @@ const $ = (id: string) => document.getElementById(id)!,
 
 // ---- Workers -----------------------------------------------------------------------------------------
 const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" })),
-  nW = Number(Q.get("workers")) || Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+  nW = Number(Q.get("workers")) || Math.max(2, Math.min(12, (navigator.hardwareConcurrency || 4) - 1));
 interface Job { /** Nobody waits for it any more (another place was chosen): it need not be done; and what to do then. */ stale?: () => boolean; drop?: () => void; msg: any; ok: (d: any) => void; no: (e: Error) => void; /** When it was asked for, and when begun. */ at: number; begun: number }
 const queue: Job[] = [],
   idle: Worker[] = [],

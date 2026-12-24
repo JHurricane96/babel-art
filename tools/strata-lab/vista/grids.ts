@@ -27,11 +27,12 @@ export const PART = 128,
   SPARSE = 4;
 /** `wade` (m): in water, put how deep it is where the hollowness goes, 0..255 for 0 to `wade` m (the painted page lays the water over its bed). `sketch`: for each PART columns, whether
  * they need only be sketched for now (1): every fourth point each way, straight between, and no trees; a sixteenth of the work. */
-export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][], wade = 0, sketch?: Uint8Array): Band {
+export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][], wade = 0, most = g.n, sketch?: Uint8Array): Band {
+  // (`most`: how many rows the grid has, where a band is only part of its columns)
   const n = g.n,
     M = 4,
     ra = Math.max(0, r0 - M),
-    rb = Math.min(n, r1 + M),
+    rb = Math.min(most, r1 + M),
     rows = rb - ra,
     groundH = new Float32Array(rows * n),
     surf = new Float32Array(rows * n),

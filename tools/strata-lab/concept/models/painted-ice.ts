@@ -267,10 +267,33 @@ const icefall: Model = (seed, P) => {
     // it goes down to both sides, one further than the other, in broken corners
     ends = [-1, 1].map((f) => { const n = norm([f, r_(R, 0.35, 1), r_(R, 0.1, 0.35)]); return { n, d: dot(n, [f * A.wide * r_(R, 0.92, 1.04), r_(R, 0.5, 0.85), 0]) * H }; }),
     crest = { n: norm([r_(R, -0.12, 0.12), 1, 0]), d: H * r_(R, 0.98, 1.01) },
-    strands = A.of.flatMap(([x, y0, y1, r0, r1, z0, z1]) => {
+    wall: Field = (p) => {
+      let d = 99;
+      for (const b of walls) d = join(d, crate(p, b.c, b.r, b.f, 0.05 * H), 0.05 * H);
+      for (const c of [...ends, crest]) d = wedge(d, dot(p, c.n) - c.d, 0.04 * H);
+      return d;
+    },
+    // It stands alone more often than not, so it has run down behind and over both ends as well. The wall is felt for from
+    // outside, in shares of its height; a strand is as those in front, with which way is out of it, and where its foot is along.
+    Q = rng(Math.floor(seed) * 577 + 41),
+    feel = (from: V3, d: V3) => { const p = meet(wall, mul(from, H), d, 1.4 * H); return p && mul(p, 1 / H); },
+    round = [...Array.from({ length: Math.round(A.wide * 11) }, (_, i, n = Math.round(A.wide * 11)) => [0, (lerp(-0.88, 0.88, (i + 0.5) / n) + r_(Q, -0.05, 0.05)) * A.wide]), ...[-1, 1].flatMap((f) => [0.16, 0.42, 0.7].map((z) => [f, z]))].flatMap(([end, x]) => {
+      const deep = [Math.min(...A.wall.map((b) => b[2] - b[5])), Math.max(...A.wall.map((b) => b[2] + b[5]))],
+        back = end ? lerp(deep[0], deep[1], x + r_(Q, -0.06, 0.06)) : 0,
+        at = (y: number) => (end ? feel([end * (A.wide + 0.3), y, back], [-end, 0, 0]) : feel([x, y, -0.9], [0, 0, 1])),
+        [thick, long, foot] = [r_(Q, 0.05, 0.095) * (end ? 0.85 : 1), r_(Q, 0.25, 0.75), Q() < 0.62];
+      let y = 1.02,
+        t: V3 | undefined;
+      while (!t && y > 0.2) t = at((y -= 0.03));
+      const low = foot ? 0 : y * (1 - long),
+        b = at(Math.max(0.06, low + 0.04));
+      return t && b && Q() < 0.86 ? [[t[0], y, low, thick, foot ? thick * r_(Q, 1.1, 1.6) : 0.014, t[2], b[2], end ? 0 : -1, b[0]]] : [];
+    }),
+    strands = [...A.of, ...round].flatMap(([x, y0, y1, r0, r1, z0, z1, o = 1, x1 = x]) => {
       const X = x + r_(R, -0.02, 0.02),
+        over = x1 - x,
         foot = y1 <= 0,
-        main = { a: mul([X, y0 - 0.05, z0 - 0.07], H), b: mul([X + r_(R, -0.015, 0.015), foot ? -0.06 : y1, z1], H), r0: 0.7 * r0 * H, r1: r1 * H, foot };
+        main = { a: mul([X, y0 - 0.05, z0 - 0.07 * o], H), b: mul([X + over + r_(R, -0.015, 0.015), foot ? -0.06 : y1, z1], H), r0: 0.7 * r0 * H, r1: r1 * H, foot };
       if (r0 < 0.045 || y0 < 0.1) return [main];
       // what ran down over it later, and froze on the way: each strand its own length, one over another like tiles
       return [main, ...Array.from({ length: 5 }, (_, j) => {
@@ -278,26 +301,23 @@ const icefall: Model = (seed, P) => {
           top = j < 3 ? y0 - 0.04 : lerp(y0, Math.max(0, y1), r_(R, 0.3, 0.5)),
           long = (top - Math.max(0, y1)) * r_(R, 0.35, 0.85),
           t = (y0 - top) / (y0 - Math.max(0, y1)),
-          out = lerp(z0, z1, t) + lerp(r0, r1, t) * r_(R, 0.35, 0.7);
-        return { a: mul([X + f, top, j < 3 ? z0 - 0.03 : out - 0.03], H), b: mul([X + f + r_(R, -0.01, 0.01), top - long, out + 0.02], H), r0: r0 * r_(R, 0.4, 0.6) * H, r1: 0.012 * H, foot: false };
+          out = lerp(z0, z1, t) + o * lerp(r0, r1, t) * r_(R, 0.35, 0.7),
+          mid = X + f + over * t;
+        return { a: mul([mid, top, j < 3 ? z0 - 0.03 * o : out - 0.03 * o], H), b: mul([mid + (over * long) / y0 + r_(R, -0.01, 0.01), top - long, out + 0.02 * o], H), r0: r0 * r_(R, 0.4, 0.6) * H, r1: 0.012 * H, foot: false };
       })];
     }),
-    wall: Field = (p) => {
-      let d = 99;
-      for (const b of walls) d = join(d, crate(p, b.c, b.r, b.f, 0.05 * H), 0.05 * H);
-      for (const c of [...ends, crest]) d = wedge(d, dot(p, c.n) - c.d, 0.04 * H);
-      return d;
-    },
     fall: Field = (p) => {
       let d = 99;
       for (const q of strands) {
+        // (most of them are nowhere near)
+        if (p[1] > q.a[1] + 0.2 * H || p[1] < q.b[1] - 0.2 * H || p[2] > Math.max(q.a[2], q.b[2]) + 0.4 * H || p[2] < Math.min(q.a[2], q.b[2]) - 0.4 * H) continue;
         const y = clamp((q.a[1] - p[1]) / (q.a[1] - q.b[1])),
           // out over the edge, down, and wide again where it has splashed
           c = mix(q.a, q.b, y),
           r = q.r0 + (q.r1 - q.r0) * y + (q.foot ? 0.05 * H * smooth(0.8, 1, y) ** 2 : 0),
           dx = p[0] - c[0],
           dz = (p[2] - c[2]) * 1.15;
-        if (Math.abs(dx) > r + 0.2 * H) continue;
+        if (Math.abs(dx) > r + 0.2 * H || Math.abs(dz) > r + 0.2 * H) continue;
         const over = Math.max(0, p[1] - q.a[1], q.b[1] - p[1]);
         d = join(d, Math.hypot(Math.max(0, Math.hypot(dx, dz) - r), over) + Math.min(0, Math.hypot(dx, dz) - r), 0.035 * H);
       }
@@ -331,9 +351,9 @@ const icefall: Model = (seed, P) => {
         return mix(mix(tone(base.look(p, n, thick, open, k), 0.93), c, w), SNOW, smooth(0.5, 0.75, n[1]) * smooth(0.02, 0.1, q[1]));
       },
     },
-    back = Math.min(...A.wall.map(([, , z, , , c]) => z - c)) * H - 0.3,
-    lo: V3 = [-(A.wide + 0.14) * H, -0.7, back],
-    hi: V3 = [(A.wide + 0.14) * H, 1.1 * H, 0.42 * H],
+    back = (Math.min(...A.wall.map(([, , z, , , c]) => z - c)) - 0.2) * H,
+    lo: V3 = [-(A.wide + 0.22) * H, -0.7, back],
+    hi: V3 = [(A.wide + 0.22) * H, 1.1 * H, 0.42 * H],
     n = Math.round([6, 26, 80][detail] * A.teeth);
   carve(m, field, lo, hi, ICE_BUDGET.icefall[detail] - n * [1, 3, 15][detail] - 10, skin);
   // teeth along its edge and between the strands
