@@ -1,0 +1,20 @@
+# The tester's looks
+
+Questions put to the painted page through `walk.mjs ask`, here or on the render desk. Findings are in [`../FINDINGS.md`](../FINDINGS.md).
+
+```sh
+node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[14.5],"pace":6}' --w=960 --h=540 "--with=&further=1" --out=PATH            # here, in software: one place, a second or less
+node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=JOB.txt --w=960 --h=540 "--with=&further=1" --out=x   # a job for the render desk
+```
+
+| | |
+| --- | --- |
+| `sweep.js` | walks on at places, with the camera held still a few frames at a time; what changes at once (`spikes`), what has changed most within one stand of the camera (`slow`), and small pictures of the way (`stills`) |
+| `herds.js` | each herd round a place from several distances: how much is seen of its bodies and of its reflections, and a picture |
+
+**What has fooled these looks, so far**
+
+- Held only against the frame right before and after, a flicker of one frame is two changes on end and was missed. `"plant":7` hides trees, low things and animals for one frame: it must be found.
+- The page's clock goes on only as it draws. Stepping without drawing (`P.quiet` draws without a picture) leaves whoever comes undrawn for ever.
+- Someone on dry sand has no reflection, and rightly: look at the picture before calling a 0% a fault.
+- As the head turns, land outside the walker's own view is no longer drawn, and a camera held still sees mountains lose pieces. Only what both views have is compared now.
