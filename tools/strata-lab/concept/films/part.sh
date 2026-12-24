@@ -6,10 +6,11 @@ HERE=$(cd "$(dirname "$0")" && pwd) ROOT=$(cd "$HERE/../../../.." && pwd) PART=$
 read -r SCENE VIEW FRAMES LEAD < <(python3 -c 'import json,sys; j = json.load(open(sys.argv[1])); f = j["films"][int(sys.argv[2])]; print(f["scene"], f.get("view", "-"), f["frames"], j.get("lead", 0.8))' "$HERE/job.json" "$1")
 A=$((PART * FRAMES / PARTS)) B=$(((PART + 1) * FRAMES / PARTS)) t=$SECONDS
 echo "== $(date -u +%T) $SCENE $VIEW, frames $A to $B, $(nproc) processors"
-sudo apt-get update -q >/dev/null
-sudo apt-get install -yq ffmpeg libegl-mesa0 libegl1 libgl1-mesa-dri >/dev/null &
-(cd "$ROOT" && npm ci --no-audit --no-fund >/dev/null) &
-(npm install -g playwright@1.63.0 >/dev/null && playwright install chromium >/dev/null) &
+# SECONDS COMMAND...: a download that hangs is given up and tried again (3 machines of 120 stood still for 10 to 20 minutes, 2026-12-24; after the render machine's part.sh)
+again() { local i; for i in 1 2 3; do timeout -k 5 "$1" "${@:2}" && return; echo "== after $((SECONDS - t)) s, again: ${*:2}" | cut -c1-160 >&2; done; return 1; }
+(again 120 sudo timeout -k 5 100 bash -c 'dpkg --configure -a; apt-get update -q && apt-get install -yq ffmpeg libegl-mesa0 libegl1 libgl1-mesa-dri' >/dev/null) &
+(cd "$ROOT" && again 90 npm ci --no-audit --no-fund >/dev/null) &
+(again 60 npm install -g playwright@1.63.0 >/dev/null && again 90 playwright install chromium >/dev/null) &
 for j in $(jobs -p); do wait "$j"; done
 echo "== installed in $((SECONDS - t)) s"
 sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0 || true

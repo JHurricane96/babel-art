@@ -11,24 +11,29 @@ concurrency:
   group: concept-films
   cancel-in-progress: true
 jobs:
-  # a tiny file, handed over at once: to see whether this run's storage can be reached from where the films are fetched
+  # which films there are; and a tiny file, handed over at once: to see whether this run's storage can be reached from where the films are fetched
   where:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
+    outputs:
+      films: ${{ steps.films.outputs.films }}
     steps:
-      - run: echo here > here.txt
+      - uses: actions/checkout@v4
+      - id: films
+        run: python3 -c 'import json; print("films=" + json.dumps(list(range(len(json.load(open("tools/strata-lab/concept/films/job.json"))["films"])))))' >> "$GITHUB_OUTPUT" && echo here > here.txt
       - uses: actions/upload-artifact@v4
         with:
           name: where
           path: here.txt
           retention-days: 1
   part:
+    needs: where
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        film: [0, 1, 2, 3, 4, 5, 6]
+        film: ${{ fromJSON(needs.where.outputs.films) }}
         part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
