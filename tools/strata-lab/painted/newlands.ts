@@ -251,6 +251,8 @@ export const ISLES: readonly Aloft[] = [
   // and those one only sees: higher and lower, near and far, to both sides
   { s: 1560, d: 205, r: 44, h: 30, kind: "rock" }, { s: 1800, d: 178, r: 40, h: 150, kind: "wood" }, { s: 1935, d: -206, r: 62, h: 126, kind: "meadow" }, { s: 2030, d: 240, r: 84, h: 26, kind: "wood" }, { s: 2310, d: -290, r: 54, h: 188, kind: "rock" }, { s: 2330, d: 325, r: 104, h: 172, kind: "lake" },
   { s: 2640, d: 262, r: 72, h: -20, kind: "meadow" }, { s: 2790, d: -252, r: 88, h: 36, kind: "orchard" }, { s: 2660, d: -470, r: 48, h: 152, kind: "wood" }, { s: 3160, d: -230, r: 42, h: 128, kind: "rock" }, { s: 3420, d: -290, r: 66, h: 24, kind: "wood" },
+  // (three over the meadow before the cliffs, so that one sees from the start where one is going. At the end: the first are known by their number)
+  { s: 640, d: 210, r: 50, h: 128, kind: "wood" }, { s: 980, d: 330, r: 66, h: 176, kind: "meadow" }, { s: 1290, d: 205, r: 42, h: 112, kind: "rock" },
 ];
 /** The bridges: from where to where along the way (m), and how much each hangs through in its middle. */
 export const BRIDGES: readonly (readonly [number, number, number])[] = [[1742, 1791, 2.2], [1879, 1927, 2.2], [2051, 2113, 3.2], [2345, 2411, 3.4], [2599, 2655, 2.8], [2791, 2851, 3], [2951, 3010, 3]];
@@ -326,6 +328,18 @@ export function isleTop(k: number, s: number, d: number, x: number, z: number, /
   // the edge has crumbled: it falls by a man's height or two over the last steps, but not where a bridge begins
   h -= (1.2 + 3.4 * vnoise(x / 12, z / 12, 646)) * smooth(7, 0, inside) * (1 - on);
   return { h: o.h + lerp(h, 0.12 * (vnoise(x / 5, z / 5, 647) - 0.5), on), level };
+}
+/** To which side the land falls away right beside the way, `s` m into a country (1: the right; 0: to none): there one looks out, for it is what that land is about. (To the right as the way would lie unmirrored.) */
+export function openSide(name: string, s: number): 1 | -1 | 0 {
+  if (name === "Sea cliffs") return s > 150 && s < LONG - 150 && coastEdge(s) < 42 ? 1 : 0;
+  if (name === "Great canyon") return s > 60 && s < 2600 && rimAt(s) < 42 ? 1 : 0;
+  if (name !== "Floating islands" || s < 430 || s > 4560) return 0;
+  // (from some way before a bridge on already to where the next piece is open: one looks to one side of a bridge)
+  const on = s + 45;
+  if (on < ALOFT.wall[1]) return 1;
+  if (on > ISLES[5].s + ISLES[5].r) return -1;
+  const k = Math.max(0, ISLES.findIndex((o) => o.way && on < o.s + o.r)), [right, left] = REACHES[Math.min(5, k)];
+  return right <= NEAR && left <= NEAR ? 1 : right < left ? 1 : -1;
 }
 export const NEW: Record<string, NewShape> = { coast, canyon, moor, flood, aloft };
 void c1;

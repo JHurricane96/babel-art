@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, aloftWay, canyon, coast, coastEdge, flood, floodStands, isleOutline, isleTop, moor, shoreAt, springGreen } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, shoreAt, aloftWay, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -48,8 +48,8 @@ export const REGIONS: Region[] = [
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
 /** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. */
 export type Trial = false | "new" | "four";
-const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["Flower hills", 1800], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800]];
-// (the islands in the morning, the wood in the water in the early afternoon, the canyon toward evening. In the evening all that stands on an island is black against the sky)
+const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["Flower hills", 1800], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800], ["Red rock towers", 1800]];
+// (the islands in the morning, the wood in the water in the early afternoon, the canyon in the late afternoon: at the very end of the day it lay in blue dusk, and nothing in its far wall could be made out. In the evening all that stands on an island is black against the sky)
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
   if (i < 0) throw new Error(`no biome ${name}`);
@@ -880,6 +880,16 @@ export function placed(name: string, s: number, d: number): Placed | undefined {
 const COASTS = AT["Sea cliffs"],
   CANYONS = AT["Great canyon"];
 const ALOFTS = AT["Floating islands"];
+/** To which side of the way the land falls away at a place on it (1: the right, -1: the left, 0: to none), in the countries laid along the way (newlands.ts, `openSide`). */
+export function opensTo(x: number, z: number): 1 | -1 | 0 {
+  for (const [id, o] of ways) {
+    o.way.ask(x, z);
+    if (Math.abs(o.way.d) > 60) continue;
+    const s = openSide(REGIONS[id - 1].name, o.way.in(o.way.s));
+    if (s) return (s * o.side) as 1 | -1;
+  }
+  return 0;
+}
 /** The floating islands, for whoever asks from on top of them (../vista/aloft.ts). Those on the way lie in its own measure, for their two ends are where the bridges want them; those one only sees keep their shape however the way bends. */
 function islands(): Top[] {
   const o = ways.get(ALOFTS + 1);
@@ -1326,7 +1336,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         case "Sea cliffs":
           return slope > 0.8 ? KIND.ROCK : h < seaAt() + 3 ? KIND.SAND : KIND.GRASS;
         case "Great canyon":
-          return slope > 0.8 ? KIND.ROCK : KIND.SAND;
+          // (sand, but for the gardens; their banks are green too, where they do not break off)
+          return b === IDS[CANYONS][1] ? (slope > 1.1 ? KIND.ROCK : KIND.GRASS) : slope > 0.8 ? KIND.ROCK : KIND.SAND;
         case "Floating islands":
           return slope > 0.9 ? KIND.ROCK : KIND.GRASS;
         case "Misty moor":

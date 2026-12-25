@@ -11,7 +11,7 @@ import { type Box, GRID, Pass, lit } from "./air";
 import { CLEARS, Cards, LEAVES, type Pictures, type Slot } from "./cards";
 import { HEADED, LAND, READ, SPARE, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
-import { REACHES, isBent, roomOf, wideOf } from "./lands";
+import { REACHES, ROOTWOOD, isBent, roomOf, wideOf } from "./lands";
 import { GUSTS, NEARBY } from "./gusts";
 import { AUTUMN, isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
@@ -558,6 +558,10 @@ export class Wood {
           l = 0.9 + 0.2 * warm,
           mix = (v: number, w: number) => l * Math.min(1.9, Math.max(0.5, 0.5 + (0.5 * w) / Math.max(0.01, v)));
         (told[o + 5] = mix(own.r, bed.r)), (told[o + 6] = mix(own.g, bed.g)), (told[o + 7] = mix(own.b, bed.b));
+      } else if (kind === ROOTWOOD) {
+        // (one shape far off and one green: so each has its own, some yellower, some bluer, one in ten turning)
+        const turns = hash2(c, r, 14) < 0.1;
+        (told[o + 5] = turns ? 2.1 : 0.62 + 1.0 * warm), (told[o + 6] = turns ? 1.02 : 0.76 + 0.42 * t), (told[o + 7] = turns ? 0.55 : 1.35 - 0.8 * warm);
       } else (told[o + 5] = 0.78 + 0.44 * warm), (told[o + 6] = 0.84 + 0.24 * t), (told[o + 7] = 0.8 + 0.25 * (1 - warm));
     }
     return so;

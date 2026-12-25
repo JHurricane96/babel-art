@@ -122,7 +122,8 @@ export function daylight(seed: number, /** Nothing comes over it, neither a stor
   };
   return {
     events,
-    at: (through: number) => at(5.9 + 13.9 * Math.min(1, Math.max(0, through))),
+    // (a calm one, which shows the new countries, ends at six: its last lies in a gorge, and is to be seen)
+    at: (through: number) => at(5.9 + (calm ? 12 : 13.9) * Math.min(1, Math.max(0, through))),
     /** One look held still. */
     fixed: (name: string): Moment => ({ hour: 12, look: name === "storm" ? STORM : name === "grey" ? GREY : HOURS.find(([, w]) => w.name.toLowerCase() === name)![1], storm: name === "storm" ? 1 : 0 }),
   };

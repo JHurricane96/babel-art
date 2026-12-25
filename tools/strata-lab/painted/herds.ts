@@ -102,6 +102,8 @@ export interface Ground {
   /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
   tread: (x: number, z: number) => number;
   narrow: (s: number) => number;
+  /** Whether a place lies beyond the edge of a floating island, where the land still tells its height for some metres (../vista/aloft.ts, LEDGE): nobody stands there. */
+  ledge: (x: number, z: number) => boolean;
   /** What is built here just now, and who is about there. */
   homes: () => { x: number; z: number; folk: { kind: string; x: number; z: number; fx: number; fz: number }[]; flocks: { group: Group; x: number; z: number; ux: number; uz: number; along: number; across: number }[] }[];
 }
@@ -281,7 +283,7 @@ export class Herds {
   /** Whether an animal can stand there: dry, not steep, no tree. */
   free = (x: number, z: number) => {
     const { height, kind, crowns } = this.g;
-    if (kind(x, z) === 255 && !this.g.film(x, z)) return false;
+    if ((kind(x, z) === 255 && !this.g.film(x, z)) || this.g.ledge(x, z)) return false;
     const h = height(x, z),
       sx = height(x + 2, z) - height(x - 2, z),
       sz = height(x, z + 2) - height(x, z - 2);
