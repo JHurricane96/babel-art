@@ -502,7 +502,7 @@ const spec = (gi: number, x: number, z: number): GridSpec => {
    * stayed so for good, and `walk.mjs behind` missed one to three shapes of a low thing in five runs of ten. Only in checks) */
   grow = (w: Wood, T: Float32Array, got: (add: () => THREE.Mesh) => unknown) =>
     Promise.all(Wood.kindsIn(T).flatMap((k) => Array.from({ length: w.seeds * 3 }, (_, i) => ({ k, seed: Math.floor(i / 3), lod: i % 3 }))).filter((q) => !w.has(q.k, q.seed, q.lod))
-      .map((q) => known(w, (q.k * w.seeds + q.seed) * 3 + q.lod, ask({ type: "tree", kind: q.k, seed: q.seed, lod: q.lod }).then((d) => got(() => w.add(q.k, q.seed, q.lod, d.tree))))));
+      .map((q) => ask({ type: "tree", kind: q.k, seed: q.seed, lod: q.lod }).then((d) => got(() => w.add(q.k, q.seed, q.lod, d.tree)))));
 /** Show a place as soon as there is what is in view, and make the rest behind it. (A check is given all of it at once, unless it asks.) */
 const quick = !Q.has("hold") || Q.has("sketch");
 /** Whether we have gone to yet another place since now. */
@@ -514,12 +514,6 @@ const stale = () => {
 const shapes = new Map<Wood, Map<number, Promise<unknown>>>();
 /** Shapes that have come and are not on the card yet: they go there one a frame, or all at once while there is no picture to hold up. */
 let arrived: (() => void)[] = [];
-/** Put down that a shape is made or being made. (`grow` did not, and what was asked for after it was made once more: a second mesh of every near tree, that nobody moved when the origin was moved. Only
- * in checks, for the page itself never grows a wood that way.) */
-function known<T>(w: Wood, key: number, p: Promise<T>) {
-  (shapes.get(w) ?? shapes.set(w, new Map()).get(w)!).set(key, p as Promise<any>);
-  return p;
-}
 /** Have shapes made, the most urgent first, those that are not. Kept waiting till all of these are on the card. */
 function shape(w: Wood, want: Map<number, number>, most = Infinity, over = stale()) {
   const have = shapes.get(w) ?? shapes.set(w, new Map()).get(w)!;
