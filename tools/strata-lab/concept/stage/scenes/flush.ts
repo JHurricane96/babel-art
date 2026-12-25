@@ -33,8 +33,8 @@ const MEADOW = Math.max(0, BIOMES.findIndex((b) => /meadow|pasture|downs/i.test(
 /** The walk's birds, stepped as the walk steps them, 30 times a second from some while before; a film may ask for any moment. */
 function birds(sends: { t: number; n: number }[]): Live {
   const life = new Life(stageLit); let at = 1e9;
-  const back = () => { life.clear(-6); (life as unknown as { next: Record<string, number> }).next = { stream: 1e9, skein: 1e9, circle: 1e9, flush: 1e9 }; at = -6; };
-  return { meshes: life.flocks.map((f) => f.mesh), tick(t) { if (t < at - 1e-6 || at > 1e8) back(); while (at < t - 1e-6) { const was = at; at = Math.min(t, at + 1 / 30); for (const q of sends) if (was < q.t && at >= q.t) { (life as unknown as { n: number }).n = q.n; life.come("flush", here(at)); (life as unknown as { next: Record<string, number> }).next.flush = 1e9; } life.step(here(at)); } } };
+  const back = () => { life.clear(-6); (life as unknown as { next: Record<string, number> }).next = { stream: 1e9, skein: 1e9, circle: 1e9, feed: 1e9 }; at = -6; };
+  return { meshes: life.flocks.map((f) => f.mesh), tick(t) { if (t < at - 1e-6 || at > 1e8) back(); while (at < t - 1e-6) { const was = at; at = Math.min(t, at + 1 / 30); for (const q of sends) if (was < q.t && at >= q.t) { (life as unknown as { n: number }).n = q.n; life.come("feed", here(at)); (life as unknown as { next: Record<string, number> }).next.feed = 1e9; } life.step(here(at)); } } };
 }
 
 /** The new ones: they come over from the left and settle on the first open place before the film is two seconds old; the rest they do by themselves. */

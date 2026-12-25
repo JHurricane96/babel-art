@@ -5,7 +5,7 @@ as the work. Detail lives elsewhere: open defects in
 [`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
 [`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
 
-_Updated 2026-12-24._
+_Updated 2026-12-25._ The owner reads the short form of this on their board (tab "Roadmap", collections `plan` and `backlog`): change both together.
 
 ## The idea
 
@@ -19,7 +19,8 @@ design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner
 
 Agreed with the owner, 2026-12-24, so that no change goes past them:
 
-1. **Fixes** go to the test page as they are ready: they add nothing new.
+1. **Three versions** ([`vista-board.md`](vista-board.md)): finished work gathers in `vista-staging`; a batch goes onto the integration page (it was the test page) only when the owner asks for it; `main` takes it once they approve, and what is on `main` is on the open web by itself: https://jhurricane96.github.io/babel-art/vista/ .
+   Fixes need no picture first: they add nothing new.
 2. **Small additions** (new animals, trees, things) come in one batch at a time, with pictures. The owner says yes or no to each before the next batch.
 3. **Big things** go one at a time through three stops, each with the owner's yes: an idea with concept pictures; one real place on the test page; the whole world.
 4. The test page gets a **"What's new" list**: a button to go to each new thing, and a switch to leave it out (to be built). The regular preview and `main` change on the owner's word only.
@@ -33,7 +34,11 @@ anew with twelve and add to all of them side by side until they came alive. Noth
 **Asked of the concept session (the owner, 2026-12-24: "distinct like the ones we have, and well thought out"):** a rough still for each of
 fifteen candidates: sea cliffs, great canyon, fjords, waterfall country, cliff paths above the clouds, sinkhole forests, floating islands, glowing
 caverns, a forest walked along its branches, stone arches, a ruined city on several levels, a hill city on an olive coast, flooded forest, misty moor,
-bison steppe. The owner picks from the pictures.
+bison steppe. **Picked (2026-12-25, on the board; pictures and which country each feature is for stand there):**
+- *May be planned:* a new country, glowing caverns; features inside countries we have: waterfall steps, a forest walked along its branches, stone bridges, a ruined city, bison and white bluffs, hot springs.
+- *Yes, but closer pictures first, to see what there is to meet along the way:* great canyon, misty moor, and floating islands together with the cliff paths ("some interesting synergy here I want you to explore").
+- *Maybe, closer pictures first:* sea cliffs and fjords ("a lot of water, not sure if there will be a lot of features"), flooded forest (must not be the giant forest again), sinkholes shown inside the golden plains and the dunes.
+- *Waits for civilizations,* which "will probably shape this a lot": the hill city.
 **And the twelve we have?** (the owner). They need height too. Their own shapes now, high to low over 1 km: High peaks 498 m, Jungle towers 235,
 Fire land 213, Rice terraces 174, Red rock towers 118, Sand dunes 74, Flower hills 65, Red maple lakes 57, Blue ice 51, Giant forest 24, Golden
 plains 18, Mirror flats 0; and walls steeper than 45 degrees hardly anywhere but in the first two. The way keeps to gentle ground, so heights are
@@ -42,6 +47,10 @@ e.g. we don't make golden plains hilly... Let's get concept art for all." So sti
 plateau with sand pouring over it in the dunes; a village on top of the flower hills; maple lakes at different heights joined by falls; a glacier's front and
 crevasses on the ice; a gorge crossed on a fallen trunk in the giant forest; one long cliff across the golden plains, which stay level; one tall island of rock in the mirror
 flats, which stay flat), and in the high five the walk itself going up.
+**The owner has said yes to all twelve (2026-12-25, on the board).** They go through the same three stops as every big thing: the pictures (done), one real place, the whole world. First the High peaks: a way that
+climbs to a ledge high over the valley, as that asks for no new land, only for a way that goes up; what is learnt there serves the other four high ones (Jungle towers, Fire land, Rice terraces, Red rock towers). Then
+what the land must learn, one at a time: a long step (dunes, golden plains), water at several heights with falls (maple lakes), an upright front and cracks (ice), a gorge crossed on a trunk (giant forest), steeper
+hills with a village, a rock with a stair. It begins when the one path for the day is in: both are the same piece of code. The concept session's notes for each: `recipes/heights.md` on its branch.
 What is drawn already, by country, and what is missing: [the artist's list](strata-art-set.md); a new country asks for about a dozen pieces.
 
 ## Order
@@ -104,8 +113,17 @@ view; not its dark tone, not its style. And floating islands, each unlike the ne
 **Since 2026-12-23: [twelve countries](strata-countries.md)** in place of 65 biomes, each with a shape of land, a ground, a light and living things
 of its own (dunes, red rock towers, rice terraces, fire land...), after the owner found the page nothing but grass and trees and its biomes hard to
 tell apart. In `main` (#34, "This looks much better"; and on 2026-12-24 all that follows here): all twelve in every day's walk, in an order that makes sense (nothing hot near
-the ice), wide borders, bushes that stay in sight, oases, clear ice and northern lights, ships, ruins and camps in the dunes and on the ice, and people and animals mirrored in the water they stand in. **Loading is too slow** (the owner), "annoying when seeking": answered (days' worlds beside the page, only what is in view waited for, the next place laid beforehand; the owner, 2026-12-24: "Wait is fine"). Since then the day can be sought along by a bar with steps of 100 m and 1 km, the space bar walks and stands still, and "Stop all" leaves the machine alone.
-**On the test page, not in `main`: shadows of everything, however far** (the owner: "only rendered for objects within some certain radius"): as dark far off as near by now, drawn for a third to two thirds of the triangles since #44, waiting for the owner's look and speed test. **Nothing may pop** (the owner, 2026-12-24: "it needs to be seamless"): a second programmer sees to that on `claude/strata-seamless`, by `walk.mjs onward` and `company`; done there, animals' and people's shadows as far off as they are seen, and their reflections wherever the water shows them. With them there: sand that streams along the ground in place of the flying spots; without the ship in the desert, the stone hand and the ice arch, spires and fall ("weird", the owner to the artist); a white bear, musk oxen and snow houses on the ice, a caravan in single file and oryx in the dunes, camels at rest and tea by the desert camp, a dog team and somebody with a sled crossing the ice, others cutting snow and fishing (all the artist's). On the branch since: a mountain hamlet of timber houses for the High peaks (the artist's). The timber houses, and a well in every village, wait behind a switch (`WAITING` in `sites.ts`) for the owner's yes to their pictures. There too since 07:40: a few big thickets on the golden plains in place of scattered bushes (the owner's choice), and **water that lies level**: two thirds of all lakes and films lay on a slope, so nothing could be mirrored rightly in them. Next: beasts at rest among the herds, and birds that sit on the ground before they fly (the concept session's, waiting for the owner's yes).
+the ice), wide borders, bushes that stay in sight, oases, clear ice and northern lights, ships, ruins and camps in the dunes and on the ice, and people and animals mirrored in the water they stand in. **Loading is too slow** (the owner), "annoying when seeking": answered (days' worlds beside the page, the next place laid beforehand; the owner, 2026-12-24: "Wait is fine"). A jump waits until all that can be seen from there has its place, whichever way one turns (on `claude/strata-speed`; it had waited only for what was in view, and woods came two seconds late). Since then the day can be sought along by a bar with steps of 100 m and 1 km, the space bar walks and stands still, and "Stop all" leaves the machine alone.
+**Open, from the owner's next two films of that version (2026-12-24, evening; circled on the board under "What we see in your two new recordings"):** (1) maple lakes, 12.4 km, 30x, from above: trees near the camera change from soft lumps
+to jagged leaves within a second, and the shadow under them with them; (2) the same on the rice terraces, 34.5 km, 17:50 (the owner, of the shapes that slide over the ground there: the birds', "probably fine"); (3) rice water hangs over the
+edge of the steps far off, and a near pool ends in a smooth lip over the grass. The next batch gathers in `vista-staging` (59ea265: birds on the ground, natural shores, a way round walls, a camera that glides).
+**The shadows that popped (2026-12-24, both of the owner's films): found, mended, approved and in `main` (b609091, 2026-12-24).** The far shadows of trees were drawn a piece a frame through a
+camera that the shadows of animals and people moved in between (`air.ts`, since 86da7f6, not in `main`). Every check of ours had the animals off. Mended with it: villages and floating rocks that jumped away when the
+origin moved while something was being built (in `main` too), woods and grass that came late after a jump, trees by old numbers when new land came in, rocks that changed their shape at 330 m. The general test
+(`painted/tester/`) finds both films unaided and is the gate for every batch, with the fixed list `painted/gate.txt`. For the batch after it: the approved ground birds, flat shores, a softer edge of the sharp shadows
+(both on `claude/strata-seamless`, the edge not yet timed on the laptop), and lakes that end where the ground has come up to them (there too; before the 27th, whose maple lake ended in a wall). **One walk for the whole day** (the same kilometre is the same place, wherever one comes from) has the owner's yes (2026-12-25) and comes with this batch: one road through the day with what is built along it, found once and kept in the day's file (`road.ts`).
+
+**In `main`: shadows of everything, however far** (the owner: "only rendered for objects within some certain radius"): as dark far off as near by now, drawn for a third to two thirds of the triangles since #44. **Nothing may pop** (the owner, 2026-12-24: "it needs to be seamless"): a second programmer sees to that on `claude/strata-seamless`, by `walk.mjs astray`, `onward` and `company`; done there, animals' and people's shadows as far off as they are seen, and their reflections wherever the water shows them. With them there: sand that streams along the ground in place of the flying spots; without the ship in the desert, the stone hand and the ice arch, spires and fall ("weird", the owner to the artist); a white bear, musk oxen and snow houses on the ice, a caravan in single file and oryx in the dunes, camels at rest and tea by the desert camp, a dog team and somebody with a sled crossing the ice, others cutting snow and fishing (all the artist's). On the branch since: a mountain hamlet of timber houses for the High peaks (the artist's). The timber houses, and a well in every village, wait behind a switch (`WAITING` in `sites.ts`) for the owner's yes to their pictures. There too since 07:40: a few big thickets on the golden plains in place of scattered bushes (the owner's choice), and **water that lies level**: two thirds of all lakes and films lay on a slope, so nothing could be mirrored rightly in them. Next: beasts at rest among the herds, and birds that sit on the ground before they fly (the concept session's, waiting for the owner's yes).
 The coming days' worlds lie beside the page now (#37: 0.4 s where it was 12); next, a picture as soon as the land is there, on a jump too. Next: something always going on, then a big moment for each country.
 
 **Now: [Vista in paint](strata-painted-vista.md)**, seven stages from one real place to the live page. The owner said yes to

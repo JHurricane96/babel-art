@@ -5,7 +5,8 @@ import { build } from "esbuild";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)),
-  { Sizer } = await import(`data:text/javascript;base64,${Buffer.from((await build({ entryPoints: [join(here, "sizer.ts")], bundle: true, format: "esm", write: false })).outputFiles[0].text).toString("base64")}`),
+  CODE = `data:text/javascript;base64,${Buffer.from((await build({ entryPoints: [join(here, "sizer.ts")], bundle: true, format: "esm", write: false })).outputFiles[0].text).toString("base64")}`,
+  { Sizer } = await import(CODE),
   EVERY = 1000 / 30, V = 1000 / 60, old = process.argv.includes("--old");
 /** The rule there was: down when slow, up again after ten seconds to a little under what had been too much. */
 class Old {
@@ -81,6 +82,42 @@ if (!old) {
       ok = got <= most && t / 1000 <= wait;
     if (!ok) bad++;
     console.log(`${ok ? "ok  " : "BAD "} ${what}: taken for ${got.toFixed(1)} ms a frame (${cost} in truth), after ${(t / 1000).toFixed(2)} s`);
+  }
+}
+if (!old) {
+  // and if something else kept the card busy when the page was first opened, or it was hot (the owner's laptop, 2026-12-24: twice as long for the same picture within the hour)? How many visits till it is back
+  // at what the card can do, and how often does a card waver that is on the edge? 300 of each, every look up to 12% out; the page looks up to three times, and the quickest counts, as in main.ts
+  const visit = (held, empty, each, m, slow) => {
+      const z = new Sizer(EVERY, held, 0.85, () => 1e12), off = () => slow * (1 + 0.24 * (dice() - 0.5));
+      let t = (empty + each * m) * off(), e = Math.min(t, empty * off());
+      for (let k = 0; k < 2 && !z.sure(t, e, m); k++) (t = Math.min(t, (empty + each * m) * off())), (e = Math.min(t, e, empty * off()));
+      z.far(t, e, m);
+      return z.held;
+    }, AT = [6.7, 9.3, 3.1, 6.1, 9.3, 4.2], N = 300;
+  for (const [slow, times] of [[1.35, 1], [2, 1], [2, 3]]) {
+    let sum = 0, most = 0;
+    for (let n = 0; n < N; n++) { let held, k = 0; for (let i = 0; i < times; i++) held = visit(held, 7.5, 0.76, 6.7, slow); while (held.reach !== 2.4 && k < 20) held = visit(held, 7.5, 0.76, AT[k++ % 6], 1); sum += k; most = Math.max(most, k); }
+    const ok = sum / N < 3 && most < 12;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "BAD "} the owner's laptop, ${slow} times as slow in its first ${times > 1 ? `${times} visits` : "visit"}: back at 2.4 after ${(sum / N).toFixed(1)} more, ${most} at most`);
+  }
+  for (const [what, empty, each] of [["the owner's laptop", 7.5, 0.76], ["one half as fast", 9, 1.05], ["one on the edge", 7.5, 1.12], ["a small box", 14, 1.7]]) {
+    let n = 0; for (let i = 0; i < N; i++) { let held; for (let k = 0; k < 8; k++) { const was = held?.reach; held = visit(held, empty, each, AT[k % 6], 1); n += was !== undefined && was !== held.reach; } }
+    const ok = n / N < 0.15;
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "BAD "} ${what}, opened eight times: another detail ${(n / N).toFixed(2)} times`);
+  }
+}
+if (!old) {
+  // how far off the finer trees begin (`far`): cards that take so long for nothing and for a million triangles, opened eight times, each time at another place (a frame there has so many million) and a little
+  // quicker or slower than the last: is it the same each time, and does the giant forest hold with it?
+  const { REACHES } = await import(CODE), AT = [6.7, 9.3, 3.1, 6.1, 9.3, 4.2, 6.7, 9.3];
+  for (const [what, empty, each, want] of [["the owner's laptop (7.5 ms and 0.8, by its test of 2026-12-24)", 7.5, 0.8, 2.4], /* (1.6, or 2.4 on a lucky first visit: the giant forest holds with either) */ ["one half as fast", 9, 1.05, undefined], ["a small box", 14, 1.7, 1], ["a card twice as fast", 4, 0.4, 2.4], ["one on the edge", 7.5, 1.12, undefined]]) {
+    let held; const got = [];
+    for (const m of AT) { const z = new Sizer(EVERY, held, 0.85, () => 1e12), by = 1 + 0.24 * (dice() - 0.5); got.push(z.far((empty + each * m) * by, empty * (1 + 0.24 * (dice() - 0.5)), m)); held = z.held; }
+    const changes = got.filter((v, i) => i && v !== got[i - 1]).length, forest = empty + each * REACHES.find(([f]) => f === got.at(-1))[1], ok = changes <= (want ? 0 : 1) && (!want || got[0] === want) && (forest < EVERY || got.at(-1) === 1);
+    if (!ok) bad++;
+    console.log(`${ok ? "ok  " : "BAD "} ${what}: ${got.join(" ")}; the giant forest would then take ${forest.toFixed(0)} ms`);
   }
 }
 console.log(bad ? `BAD  ${bad}` : "ok   it finds one size and keeps it");

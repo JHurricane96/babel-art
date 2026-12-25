@@ -104,6 +104,8 @@ export interface Box {
 }
 /** How deep they are, towards the sun. */
 const WOOD_DEEP = 5990;
+/** From which part of their half width the sharp shadows begin to give way to the far ones. */
+const GIVES = 0.6;
 const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[6]; uniform vec4 figIn[2]; uniform vec4 woodOn; uniform vec2 woodIn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
 float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
@@ -114,15 +116,17 @@ float wood1(vec3 u, vec2 tile) { return woodL(u, tile, tile.y < 0.5 ? woodLift.x
 float figure1(vec3 w, int i) { vec3 u = (woodM[4 + i] * vec4(w, 1.0)).xyz; vec4 g = i == 0 ? figIn[0] : figIn[1]; return all(greaterThan(u.xy, g.xy)) && all(lessThan(u.xy, g.zw)) ? woodL(u, vec2(float(i), 2.0), i == 0 ? woodLift.x : woodLift.y) : 1.0; }
 float figures(vec3 w) { vec2 u = abs((woodM[4] * vec4(w, 1.0)).xy - 0.5); float m = smoothstep(0.86, 0.97, 2.0 * max(u.x, u.y)); return mix(m < 1.0 ? figure1(w, 0) : 1.0, m > 0.0 ? figure1(w, 1) : 1.0, m); }
 // (the further range; and both, by which of its pictures the nearer one is asked. A new picture comes in over the one before: when they changed at once, some shadow or other jumped every 24 m)
-float wood0(vec3 w, float use) { vec3 v = (woodM[2 + int(use + 0.5)] * vec4(w, 1.0)).xyz; return all(lessThan(abs(v.xy - 0.5), vec2(0.495))) ? wood1(v, vec2(use, 1.0)) : 1.0; }
+// (toward the outer end of the further one they pale: they ended there at a line, some 1.1 km ahead, that went on by 45 m at a time)
+float wood0(vec3 w, float use) { vec3 v = (woodM[2 + int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = 2.0 * max(abs(v.x - 0.5), abs(v.y - 0.5)); return e < 0.98 ? mix(wood1(v, vec2(use, 1.0)), 1.0, smoothstep(0.7, 0.98, e)) : 1.0; }
 float wood2(vec3 w, float use) { vec3 u = (woodM[int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = max(abs(u.x - 0.5), abs(u.y - 0.5)) * 2.0, m = smoothstep(0.86, 0.97, e), s = 1.0;
   if (m < 1.0) s = wood1(u, vec2(use, 0.0)); if (m > 0.0) { float t = wood0(w, woodOn.y); if (woodIn.y < 1.0) t = mix(wood0(w, 1.0 - woodOn.y), t, woodIn.y); s = mix(s, t, m); } return s; }
-float sunAt(vec3 w) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
+float sunAt(vec3 w, float near) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
   // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
   if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
-    float far = smoothstep(nearAt.w * 0.8, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
+    float far = smoothstep(nearAt.w * ${GIVES.toFixed(2)}, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
     if (far > 0.0) { float s = wood2(w, woodOn.x); if (woodIn.x < 1.0) s = mix(wood2(w, 1.0 - woodOn.x), s, woodIn.x); s = min(s, figures(w));
-      k *= mix(1.0, woodOn.w + (1.0 - woodOn.w) * s, far); } }
+      near = mix(near, woodOn.w + (1.0 - woodOn.w) * s, far); } }
+  k *= near; // (one goes over into the other. Both lay on the ground in full where they meet, and it went dark there and light again as one came nearer: the owner's films, 2026-12-24)
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
@@ -137,9 +141,15 @@ export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.
         if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 50)}`);
         return s.replace(a, b);
       },
-      sun = "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]",
+      sun = /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*);/,
       head = `${sh.fragmentShader.includes("float gustAt") ? "" : GUST}\n${has ? SUNAT.replace(" uniform vec4 g0, g1;", "") : SUNAT}`;
-    let f = swap(sh.fragmentShader, "#include <lights_fragment_begin>", swap(THREE.ShaderChunk.lights_fragment_begin, sun, `directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition );\n\t\t${sun}`));
+    // (what has leaves or a roof takes on that same `lift` under the sharp ones, too, over some 55 m before they end: a crown's own shade changed all at once as their edge reached it. Not the ground and the
+    // animals: their shadows are to begin at their feet for as long as they can)
+    if (!sun.test(THREE.ShaderChunk.lights_fragment_begin)) throw new Error("three asks for the sun's shadow another way now");
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace(sun, "directLight.color *= sunAt( cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition, $1 );"),
+      bias = "directionalLightShadow.shadowBias,",
+      chunk = lift[0] > 0.5 ? swap(lights, bias, `${bias.slice(0, -1)} - woodLift.x * ${(WOOD_DEEP / SUN_DEEP).toFixed(4)} * smoothstep(0.7 * nearAt.w, 1.4 * nearAt.w, length(vViewPosition)),`) : lights;
+    let f = swap(sh.fragmentShader, "#include <lights_fragment_begin>", chunk);
     f = has ? swap(f, "varying vec2 vP2; varying vec3 vAt;", `varying vec2 vP2; varying vec3 vAt;\n${head}`) : swap(f, "#define LAMBERT", `#define LAMBERT\n${head}`);
     sh.fragmentShader = f;
   };
@@ -257,6 +267,9 @@ export class Light {
   /** Those of all that stands beyond the sharp ones: one picture of six, side by side. In the third row, the animals' and people's. In the first two what stands still, four of them (of each of the two ranges the one in use, and the one being drawn: a pixel may read no more pictures than it does). */
   private woods?: THREE.WebGLRenderTarget;
   private woodCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 10 + WOOD_DEEP);
+  /** The same for whoever moves. (One of its own: theirs are drawn every frame, the woods' a piece a frame, and each piece after the first was drawn from where theirs had left the camera. With a village or a
+   * herd in sight the far shadows were half as large again, and somewhere else, at every take: both of the owner's films of 2026-12-24.) */
+  private figureCam = this.woodCam.clone();
   /** What throws those shadows: a scene of its own, drawn from the sun; and where they were last drawn for. */
   casters = new THREE.Scene();
   /** Who else throws them, and moves (`Band`): what is drawn, and where it is. */
@@ -535,9 +548,9 @@ export class Light {
         const o = new THREE.Vector3(b.x - c.x, b.y - c.y, b.z - c.z),
           a = Math.max(Math.abs(o.dot(right)), Math.abs(o.dot(up)));
         mesh.castShadow = a - r < n;
-        return Math.max(a, Math.abs(o.x) + 5 * long, Math.abs(o.z) + 5 * long) + r > 0.8 * n;
+        return Math.max(a, Math.abs(o.x) + 5 * long, Math.abs(o.z) + 5 * long) + r > GIVES * n;
       }),
-      k = this.woodCam,
+      k = this.figureCam,
       was = [T.viewport.clone(), T.scissor.clone()],
       had = this.r.getClearColor(new THREE.Color()),
       al = this.r.getClearAlpha();

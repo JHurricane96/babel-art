@@ -26,7 +26,9 @@ One-time setup: open **Settings → Pages → Build and deployment → Source** 
 
 Expected default address: https://JHurricane96.github.io/babel-art/ . The successful deployment job reports the actual URL. Private repositories require a GitHub plan that supports Pages; keep the repository private unless you intentionally choose to change its visibility. The published app and its frontend assets are normally publicly accessible even when the source repository is private.
 
-To inspect the deployment package locally, run `npm run build:pages`. Only the HTML entry point and bundled browser assets are included. Tests, development scripts, documentation, and Git metadata are excluded. Relative URLs support the `/babel-art/` project path without rewriting the app.
+**Vista**, the painted walk (`tools/strata-lab/painted/`), is deployed with it, at https://jhurricane96.github.io/babel-art/vista/ . Whatever is on `main` is what is there: every push to `main` deploys both, and twice a week the worlds of the coming two weeks are made anew. Only the pushed version is public there; the integration and diagnostics pages stay on claude.ai.
+
+To inspect the deployment package locally, run `npm run build:pages` (Vista alone: `npm run build:vista`). Only the HTML entry point and bundled browser assets are included. Tests, development scripts, documentation, and Git metadata are excluded. Relative URLs support the `/babel-art/` project path without rewriting the app.
 
 The hosted app uses browser storage at its hosting origin. Localhost saves do not transfer automatically; export and import JSON to move work to the hosted app.
 

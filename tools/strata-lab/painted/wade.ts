@@ -32,3 +32,37 @@ export function coarser(h: Float32Array, n: number, cell = 0): Float32Array[] {
     return out;
   });
 }
+
+/** The largest patch (m): the whole world and more. */
+export const ROOT = 131072;
+/** The same for the far grid, whose points do not fall on the patches' own: for patches of 128 m between points, 256 and so on up. (A fifth of a second's work: a worker does it, but for the first time.) */
+export function farther(H: Float32Array, g: { cell: number; n: number }): Float32Array[] {
+  const X0 = (g.cell * g.n) / 2 - ROOT / 2,
+    at = (x: number, z: number) => {
+      const u = Math.min(g.n - 1.001, Math.max(0, x / g.cell)),
+        v = Math.min(g.n - 1.001, Math.max(0, z / g.cell)),
+        c = u | 0,
+        r = v | 0,
+        i = r * g.n + c;
+      return (H[i] * (1 - u + c) + H[i + 1] * (u - c)) * (1 - v + r) + (H[i + g.n] * (1 - u + c) + H[i + g.n + 1] * (u - c)) * (v - r);
+    };
+  return [0, 1, 2, 3, 4, 5].map((j) => {
+    const sp = 128 << j,
+      m = ROOT / sp,
+      V = new Float32Array((m + 1) * (m + 1)),
+      out = new Float32Array((m / BLOCK) ** 2);
+    for (let r = 0; r <= m; r++) for (let c = 0; c <= m; c++) V[r * (m + 1) + c] = at(X0 + c * sp, X0 + r * sp);
+    for (let r = 0; r < g.n; r++)
+      for (let c = 0; c < g.n; c++) {
+        const u = (c * g.cell - X0) / sp,
+          v = (r * g.cell - X0) / sp,
+          a = u | 0,
+          b = v | 0,
+          i = b * (m + 1) + a,
+          off = Math.abs(H[r * g.n + c] - ((V[i] * (1 - u + a) + V[i + 1] * (u - a)) * (1 - v + b) + (V[i + m + 1] * (1 - u + a) + V[i + m + 2] * (u - a)) * (v - b))),
+          o = Math.floor(b / BLOCK) * (m / BLOCK) + Math.floor(a / BLOCK);
+        if (off > out[o]) out[o] = off;
+      }
+    return out;
+  });
+}

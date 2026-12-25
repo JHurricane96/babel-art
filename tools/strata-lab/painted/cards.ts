@@ -183,7 +183,7 @@ export class Cards {
           };
           swap("varying float vOpen;", "float vOpen = 1.0; uniform sampler2D cardC, cardN, cardD; uniform float many; uniform vec2 crisp; varying vec3 vCard, vFace, vOut, vCast; varying vec2 vOn; float deep = 0.0;");
           swap("vDirectionalShadowCoord[ i ]", "( vDirectionalShadowCoord[ i ] + vec4( vCast * deep, 0.0 ) )");
-          swap("* vViewPosition );\n", "* vViewPosition + vOut * deep );\n");
+          swap("* vViewPosition, (", "* vViewPosition + vOut * deep, (");
           // (what is dissolving is left out first; then where there is nothing of it: with but one sample by a grain, or thin crowns would be gone when they are drawn small)
           swap("|| grain < vFade.y) discard;", `|| grain < vFade.y) discard;
  // (it goes over from one of its sides to the next by the grain too, over a tenth of the way: else it would turn in one frame as we go past it)

@@ -6,10 +6,14 @@
 short and current: when work starts, finishes or changes the plan, update it in the same change.
 Defects go in `tools/strata-lab/vista/BUGS.md`; bigger proposals get their own doc linked from it.
 
-## The Strata board
+## The Vista board
 
-What the owner has to decide, look at or know goes on their board, not into a chat they would have to find: [`docs/strata-board.md`](docs/strata-board.md) says where it is, how to write to it, and how to answer
-the notes they leave there. Every session keeps its own part of it up to date.
+What the owner has to decide, look at or know goes on their board, not into a chat they would have to find: [`docs/vista-board.md`](docs/vista-board.md) says where it is, how to write to it, and how to answer
+the notes they leave there. **A note is read within a minute or two, not when you are done:** call `ReadNotifications` along with your other calls while you work, and run in the background what takes longer than a
+minute. Every session keeps its own part of it up to date.
+
+There are three versions, and work moves through them in this order: `vista-staging` (where finished work gathers), `vista-integration` (the page the owner looks at; it changes only when they ask for the
+next batch) and `main` (what they have approved). The same file says who may change which, and what has to be checked first.
 
 ## Testing what Vista draws
 
@@ -32,6 +36,18 @@ to be sped up again and again. Keep them fast from the start:
   README's table, rather than repeating slow whole runs.
 - **Time checks** (`run.mjs` prints timings). If one takes more than a minute or two, make it faster
   before running it again.
+
+### Test what the owner sees
+
+On 2026-12-24 the owner filmed a fault at a glance that five sessions could not reproduce for three hours. The shadows broke whenever an animal was in sight, and every check of ours switched the animals off
+to have a quiet picture. So:
+
+- **Whatever a check switches off is a blind spot.** Run with everything on: animals, people, birds, weather, the page's own loop and loading (no `?hold`, or `&sketch&patient`), the laptop's size and detail
+  (`&further=2.4`), all paces, from high up too, after a jump, turning. If something disturbs a comparison, mask it in both pictures; do not leave it out.
+- **Look for any difference, not for the fault you know.** `tools/strata-lab/painted/tester/` draws each moment twice, as the page draws it and as it should be, on random walks. It is the gate for every
+  batch. It counts for what it has been shown to find: faults hidden by somebody else, the key unopened.
+- **Look at the whole picture, at full size, before calling anything a fault or a cure.** A cropped strip made parrots into a shadow fault. Say "suspect" until it is shown by eye, and gone by eye with the cure.
+- **When a fault cannot be reproduced, ask what differs between how we look and how the owner looks,** before thinking of more causes. "Mark a problem" on the page "Vista diagnostics" records exactly that.
 
 ## Where to draw: stills, films, tests
 

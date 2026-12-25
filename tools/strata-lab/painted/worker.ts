@@ -3,18 +3,19 @@
 import { generateWorld } from "../../../engine/strata/world2d";
 import { TREE_KINDS, hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
-import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
+import { type Journey, planJourney, pointAt } from "../vista/journey";
 import { landFromWorld, setLand, shaped } from "../vista/land";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
+import { firstTo, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf, withTables } from "./regions";
 import { countries, show } from "./show";
 import { WAITING, site } from "./sites";
 import { grown } from "./trees";
-import { WADE, coarser } from "./wade";
+import { WADE, coarser, farther } from "./wade";
 
 /** Of Vista's trees, how many stand here: few, so that each is seen (the owner: "like 10x" fewer). They keep together: a wood
  * is where many of its cells keep theirs, with clearings, not an even thinning. */
@@ -80,35 +81,45 @@ function work(job: any) {
       coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)];
     post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
   } else if (job.type === "spot") {
-    post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at) });
+    post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built) });
   } else if (job.type === "show") {
-    post({ shown: show({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wanted, job.after) });
+    post({ shown: show(job.road, job.total, job.wanted, job.after) });
   } else if (job.type === "countries") {
     post(countries({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wants));
-  } else if (job.type === "way") {
-    // the walk on from a point, in full detail, as far as `to` metres along the day's way
-    const j = { coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey;
-    post({ way: refine(j, job.x, job.z, job.to, 0.45) ?? refine(j, job.x, job.z, job.to, 0.45, true) });
+  } else if (job.type === "road") {
+    // the day's way in full detail, and from its places to it; and what is built along it
+    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total ?? firstTo(job.places, job.coarseAt[job.coarseAt.length - 1]), job.places) });
+  } else if (job.type === "plots") {
+    post({ plots: plots(job.road, job.places, job.seed) });
+  } else if (job.type === "spur") {
+    post({ spur: spur(job.road, job.place) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
       b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, undefined, job.sketch),
       few: number[] = [],
-      T = b.trees;
+      T = b.trees,
+      exact = b.exact;
+    delete b.exact;
     if (T)
       for (let i = 0; i < T.length; i += 6) {
         const at = (Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n + Math.round((T[i] - job.spec.x0) / job.spec.cell);
-        if (!keeps(T[i], T[i + 2], b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3])) continue;
-        const o = native(b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
+        // (on a part that is only sketched: as it will be)
+        const q = exact?.(at);
+        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3])) continue;
+        const o = native(q?.biome ?? b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
         few.push(T[i], T[i + 1], T[i + 2], o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3], o.kind, T[i + 5]);
       }
     const far = (x: number, z: number, r: number) => clear(way, x, z, r),
-      own = job.gi ? undefined : landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far);
+      own = job.gi ? undefined : landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far, exact);
     for (const v of own?.tall ?? []) few.push(v);
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from([...lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far), ...own!.low]);
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
+  } else if (job.type === "farther") {
+    const world = farther(job.heights, job.spec);
+    post({ world }, world.map((o) => o.buffer));
   } else if (job.type === "site") {
-    const o = site(job.way, job.seed, job.kind, false, job.nth);
+    const o = site(job.way, job.seed, job.kind, false, job.nth, job.lane);
     post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
   } else if (job.type === "beast") {
     const b = posesOf(job.kind, job.detail);

@@ -26,6 +26,11 @@ export interface Grown {
 }
 
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+/** The ways to lay the corners of one triangle on another's. */
+const CORNERS = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]],
+  area = ([a, b, c]: number[][]) => Math.hypot((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+/** How far apart the colours of two leaves may be (0 to 1.7) for one to become the other. */
+const ALIKE = 0.3;
 /** Let a version become the next, simpler one as it goes further off, so that nothing is seen of the change from one to the other. For every triangle of the next one's
  * leaves a single leaf near it grows into just that; all other single leaves dwindle; and what hangs together (trunks, limbs, the masses of a crown, rocks) comes to lie on the next
  * one's surface. */
@@ -66,30 +71,49 @@ function towards(m: Grown, next: Grown) {
   for (let t = 0; t < m.idx.length / 3; t++) if (part(m, m.idx[t * 3]) && uses[m.idx[t * 3]] + uses[m.idx[t * 3 + 1]] + uses[m.idx[t * 3 + 2]] === 3) single.push(t);
   const done = new Uint8Array(n),
     // (three to choose from for each is enough to find one near by)
-    leaves = [...kind.keys()].filter((t) => kind[t]).sort((a, b) => M[b * 4 + 3] - M[a * 4 + 3]),
+    // (the single ones of the next version first, and then what hangs together there: that has what hangs together here to lie on it)
+    knit = next.idx.reduce((a, v) => (a[v]++, a), new Uint8Array(P.length / 3)),
+    alone = (t: number) => +(knit[next.idx[t * 3]] + knit[next.idx[t * 3 + 1]] + knit[next.idx[t * 3 + 2]] === 3),
+    leaves = [...kind.keys()].filter((t) => kind[t]).sort((a, b) => alone(b) - alone(a) || M[b * 4 + 3] - M[a * 4 + 3]),
     every = Math.max(1, Math.floor(single.length / (leaves.length * 3 + 1))),
     some = single.filter((_, i) => i % every === 0),
     S = Float32Array.from(some.flatMap((t) => [mid(m, t, 0), mid(m, t, 1), mid(m, t, 2)])),
-    taken = new Uint8Array(some.length);
+    taken = new Uint8Array(some.length),
+    /** How a leaf looks (each colour by its root, as the eye has it): of this version, and of the next. */
+    hue = (g: Grown, t: number) => [0, 1, 2].map((e) => (Math.sqrt(g.col[g.idx[t * 3] * 3 + e] / 65535) + Math.sqrt(g.col[g.idx[t * 3 + 1] * 3 + e] / 65535) + Math.sqrt(g.col[g.idx[t * 3 + 2] * 3 + e] / 65535)) / 3),
+    H = Float32Array.from(some.flatMap((t) => hue(m, t)));
   let all = leaves.length > 0;
   for (const t of leaves) {
     let best = -1,
       d = 1e9;
+    const h = hue(next, t),
+      far = (alone(t) ? 0.25 : 0.1) + M[t * 4 + 3];
     for (let i = 0; i < taken.length; i++) {
       if (taken[i]) continue;
+      // (near by, and of its colour: a petal does not grow into a green leaf. It did, whenever none was nearer: the pieces of a jungle flower flew across the sky into the great leaf beside it, and back)
+      const c = (H[i * 3] - h[0]) ** 2 + (H[i * 3 + 1] - h[1]) ** 2 + (H[i * 3 + 2] - h[2]) ** 2;
+      if (c > ALIKE ** 2) continue;
       const e = (S[i * 3] - M[t * 4]) ** 2 + (S[i * 3 + 1] - M[t * 4 + 1]) ** 2 + (S[i * 3 + 2] - M[t * 4 + 2]) ** 2;
-      if (e < d) (d = e), (best = i);
+      if (e > far * far) continue;
+      if (e + 0.25 * c < d) (d = e + 0.25 * c), (best = i);
     }
+    // (none left of its kind: it comes with the next version)
     if (best < 0) {
       all = false;
-      break;
+      continue;
     }
     taken[best] = 1;
-    // (which corner to which: the turn that moves them least)
+    // (which corner to which: as moves them least, turned or turned over; and not so that it is but a sliver half way, or a flower's petals seem to shrink to threads in the air)
     const v = [0, 1, 2].map((q) => m.idx[some[best] * 3 + q]),
-      far = (k: number) => v.reduce((a, p, q) => a + [0, 1, 2].reduce((b, e) => b + (m.pos[p * 3 + e] - P[next.idx[t * 3 + ((q + k) % 3)] * 3 + e]) ** 2, 0), 0),
-      k = [0, 1, 2].sort((a, b) => far(a) - far(b))[0];
-    v.forEach((p, q) => (give(p, t, +((q + k) % 3 === 0), +((q + k) % 3 === 1), +((q + k) % 3 === 2)), (done[p] = 1)));
+      w = [0, 1, 2].map((q) => next.idx[t * 3 + q]),
+      cost = (c: number[]) => {
+        const move = v.reduce((a, p, q) => a + [0, 1, 2].reduce((b, e) => b + (m.pos[p * 3 + e] - P[w[c[q]] * 3 + e]) ** 2, 0), 0),
+          half = v.map((p, q) => [0, 1, 2].map((e) => (m.pos[p * 3 + e] + P[w[c[q]] * 3 + e]) / 2)),
+          least = Math.min(area(v.map((p) => [0, 1, 2].map((e) => m.pos[p * 3 + e]))), area(w.map((p) => [0, 1, 2].map((e) => P[p * 3 + e]))));
+        return move + 8 * Math.max(0, 0.7 * least - area(half));
+      },
+      c = CORNERS.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    v.forEach((p, q) => (give(p, t, +(c[q] === 0), +(c[q] === 1), +(c[q] === 2)), (done[p] = 1)));
   }
   /** The next one's nearest place to a point, on the same part of it if it has that. (Of places just as near, that in the first triangle. A point's neighbours mostly lie by one triangle:
    * the last answer is tried first, and leaves hardly any other to look at.) */

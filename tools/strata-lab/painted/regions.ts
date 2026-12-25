@@ -7,7 +7,7 @@ import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
-import { type LandData, type Shaper, WANDER, baseAt, landFromWorld, setLand, shaped, wander } from "../vista/land";
+import { type LandData, RIVER, type Shaper, WANDER, baseAt, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
 export interface Region {
@@ -416,7 +416,9 @@ function oasis(x: number, z: number) {
     let h = pools.get(key);
     if (h === undefined) {
       if (pools.size > 4000) pools.clear();
-      pools.set(key, (h = alongside ? baseAt(cx, cz) : 0));
+      // (two that run into one another are one water: a step of 0.65 m went through the middle of theirs, 14.5 km of 20261225)
+      const [a, b] = springs.find(([a, b]) => Math.hypot(a - cx, b - cz) < 280) ?? [cx, cz];
+      pools.set(key, (h = alongside ? baseAt(a, b) : 0));
     }
     OASIS.level = h;
   };
@@ -663,6 +665,8 @@ const peaks: Shape = (x, z, base) => {
 const SHAPES: Shape[] = [];
 for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towers": towers, "Mirror flats": mirror, "Golden plains": plains, "Jungle towers": karst, "Rice terraces": terraces, "Fire land": fire, "Blue ice": ice, "Flower hills": hills, "Giant forest": woods, "Red maple lakes": lakes, "High peaks": peaks })) SHAPES[AT[n]] = f;
 
+/** The dunes, by number and 1 (their water stands in oases). */
+const DUNES = AT["Sand dunes"] + 1;
 /** Which countries are level (by number and 1). */
 const LEVEL = [false, ...REGIONS.map((r) => r.keep === "level")];
 /** What `shapeOf` looks up by cell. It goes with the land to every worker, made once: each made its own, half a second here and more on a phone. */
@@ -754,6 +758,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   springs = [];
   icyWay = [];
   fromWay.clear();
+  pools.clear();
   let begun = 0;
   for (const p of L.route?.parts ?? []) {
     if (p.region === AT["Blue ice"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
@@ -771,7 +776,35 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   const n = L.n,
     { here, share, near, depth, calm, water, bed: deepIn } = withTables(L, region);
   /** What the shape says of the water goes by the base there; in a level country it goes by the country's own height instead. */
-  const lies = (at: number, base: number) => void (S.level > -1e8 && LEVEL[mine] && (S.level = region[at] === mine && water[at] > -1e8 ? S.level - base + water[at] : -1e9));
+  const lies = (at: number, base: number) => void (S.level > -1e8 && LEVEL[mine] && (S.level = level(at) > -1e8 ? S.level - base + level(at) : -1e9));
+  /** How high it stands in the country asked about, at a cell or right beside it: a lake may reach out of the last cell that knows it. */
+  const level = (at: number) => {
+    if (region[at] === mine && water[at] > -1e8) return water[at];
+    if (at === asked && mine === by) return found;
+    (asked = at), (by = mine), (found = -1e9);
+    for (let k = 0; k < 8; k++) if (region[at + round[k]] === mine && water[at + round[k]] > -1e8) return (found = water[at + round[k]]);
+    return found;
+  };
+  let asked = -1,
+    by = 0,
+    found = -1e9;
+  const round = [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1];
+  /** How far (m) inside that part of a level country a place lies whose water's height is known (0: here it has to have ended; below: outside). The cells are square, and so were the lakes that ended with them, in a wall:
+   * so it ends some way out of the last of them, where the ground rises, along a line that wanders; and where it falls instead, as to the sea, before the last of them ends. */
+  const held = (at: number, x: number, z: number) => {
+    if (deepIn[at] && region[at] === mine) return L.cell; // (all round it know)
+    const top = level(at) + 0.3,
+      knows = (q: number) => (region[q] === mine && water[q] > -1e8 ? 1 : L.h[q] > top ? 0 : -1);
+    if (knows(at) > 0 && round.every((d) => knows(at + d) > 0)) return L.cell;
+    const u = Math.min(n - 1.001, Math.max(0, x / L.cell - 0.5 + 0.44 * (vnoise(x / 90, z / 90, 351) - 0.5) + 0.2 * (vnoise(x / 27, z / 27, 352) - 0.5))),
+      v = Math.min(n - 1.001, Math.max(0, n - z / L.cell - 0.5 + 0.44 * (vnoise(x / 90, z / 90, 353) - 0.5) + 0.2 * (vnoise(x / 27, z / 27, 354) - 0.5))),
+      c = Math.floor(v) * n + Math.floor(u),
+      a = u % 1,
+      b = v % 1,
+      [p, q, r, s] = [knows(c), knows(c + 1), knows(c + n), knows(c + n + 1)];
+    // (beyond all of them: none of its business)
+    return Math.max(p, q, r, s) < 1 ? -1e9 : L.cell * ((p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + s * a) * b - 0.15);
+  };
   const cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / L.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / L.cell)));
   // (asked for the same few middles again and again: remembered. The border wanders, so it is looked for where the biomes look for it)
   const known = new Map<number, number>();
@@ -788,11 +821,39 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     return c >> 3 === mine && (c & 7) >= cells;
   };
   /** (Just inside the border the curve through the cells' heights dips below the level of all the rest, by a hand's breadth beside a low rim and by metres at the foot of a mountain: there the water ended in a wall,
-   * and a herd in it stood in the sky for whoever came along below. So the ground there is no lower than the level. What lies much lower, a lake's bed, stays.) */
-  const floor = (at: number, base: number) => {
-    if (!LEVEL[mine] || region[at] !== mine || water[at] < -1e8) return base;
-    const d = water[at] - base;
-    return d <= 0 || d > 9 ? base : d < 5 ? water[at] : water[at] - 2.25 * (d - 5);
+   * and a herd in it stood in the sky for whoever came along below. So the ground there is no lower than the level. What lies much lower, a lake's bed, stays.
+   * Out of the last cell that knows the level it goes on for half a cell, less and less: it stopped at the cell's edge, a ledge a metre high and straight as a ruler.) */
+  const floor = (at: number, base: number, x: number, z: number) => {
+    if (!LEVEL[mine]) return base;
+    const top = level(at),
+      d = top - base;
+    if (top < -1e8 || d <= 0 || d > 9) return base;
+    const up = d < 5 ? d : d - 2.25 * (d - 5);
+    if (region[at] === mine && water[at] > -1e8) return base + up;
+    const fx = (x / L.cell) % 1,
+      fz = (n - z / L.cell) % 1;
+    let far = 1;
+    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (region[at + r * n + c] === mine && water[at + r * n + c] > -1e8) far = Math.min(far, Math.hypot(c < 0 ? fx : c > 0 ? 1 - fx : 0, r < 0 ? fz : r > 0 ? 1 - fz : 0));
+    return base + up * smooth(0.5, 0, far);
+  };
+  /** And how far (m) from where a river ends it: outside of what its valley cuts into land as high as the water (that is done after this: land.ts), which is the wider the deeper it lies. And away from what lakes the world itself has (`still`). */
+  const byRiver = (still: number, top: number) => {
+    const { off, half, reach, level: low } = RIVER,
+      wide = reach - 2 * half,
+      by = off - reach + wide * Math.min(0.35, Math.sqrt(1.2 / Math.max(1, top - low))),
+      quiet = off < reach ? smooth(half, reach, off) : 1;
+    return Math.min(by, still < quiet * 0.999 ? 230 * (still / quiet - 0.93) : 1e9);
+  };
+  /** The ground `y` where water standing at `top` has to end, `inside` metres on. It has come up to the water by then, from both sides: the water ended in a wall, 3.5 m high and in a straight line at a maple lake of 20261227,
+   * 4.9 m beside a river's valley, and an oasis was cut in two. A bank is made only where the ground would lie lower than that: any other shore stays where it is. */
+  const ends = (y: number, top: number, inside: number, glassy: boolean, river = 1e9, h = 0) => {
+    const t = Math.min(inside, river);
+    out.level = t > 0 ? top : -1e9;
+    out.lava = false;
+    out.glass = glassy && t > 0;
+    y = Math.max(y, top - (t > 0 ? 0.35 : river < inside ? -0.12 : -0.5) * t);
+    // (between a lake and a river the land is as it is without either, and no lake's bed: that was a ditch four metres below both)
+    return river < 0 ? Math.max(y, Math.min(h, top) + 0.5 * Math.min(0, inside)) : y;
   };
   const out: Shaper = {
     level: -1e9,
@@ -808,11 +869,12 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         mine = region[at];
         S.level = -1e9;
         S.lava = S.glass = S.hot = false;
-        const low = floor(at, base),
+        const low = floor(at, base, x, z),
           y = SHAPES[mine - 1](x, z, low);
         lies(at, low);
-        if (still >= 0.98) (out.level = S.level), (out.lava = S.lava), (out.glass = S.glass);
         out.hot = S.hot;
+        if (LEVEL[mine] && S.level > -1e8 && (still < 1 || RIVER.off < RIVER.reach + 20)) return ends(h + (y - h) * still, S.level, L.cell, S.glass, byRiver(still, S.level), h);
+        if (still >= 0.98) (out.level = S.level), (out.lava = S.lava), (out.glass = S.glass);
         return still === 1 ? y : h + (y - h) * still;
       }
       // (its border wanders as the biomes' do, and with them: a mountain had the colours of the fields beside it)
@@ -826,15 +888,17 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         c = iv * n + iu;
       let m = near[c];
       if (!m) return h;
-      // (the same without the border's wandering: the water's level goes by these cells, how much of a country there is by those, and a lake must end before either)
-      const u0 = Math.min(n - 1.001, Math.max(0, x / L.cell - 0.5)),
-        v0 = Math.min(n - 1.001, Math.max(0, n - z / L.cell - 0.5)),
-        gu = u0 % 1,
-        gv = v0 % 1,
-        c0 = Math.floor(v0) * n + Math.floor(u0);
       let sum = 0,
         got = 0,
-        most = 0;
+        most = 0,
+        // (the water that may have to end here: how high it stands, and how far inside we are, m, of where it has to have ended)
+        stands = -1e9,
+        inside = 0,
+        glassy = false,
+        // (and how high the ground would lie there without the neighbours, and how much of that it is to have)
+        alone = -1e9,
+        own = 0,
+        whose = 0;
       for (let k = 0; m; k++, m >>= 1) {
         if (!(m & 1)) continue;
         const a = share[k];
@@ -843,18 +907,25 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         // (in a level country a lake's bed comes up toward the border till it is as high as the shore: water ended there in the middle of a lake, in a wall)
         // (by the cells two deep in it and level all round, softened between their middles: so it is all the way up in every cell at the border, be it only one of another country)
         const in2 = (q: number) => (region[q] === here[k] ? deepIn[q] : 0),
-          in4 = (q: number, a: number, b: number) => smooth(0, 1, (in2(q) * (1 - a) + in2(q + 1) * a) * (1 - b) + (in2(q + n) * (1 - a) + in2(q + n + 1) * a) * b),
-          bed = LEVEL[here[k]] ? in4(c, fu, fv) * in4(c0, gu, gv) : 1;
+          deepens = LEVEL[here[k]] ? (in2(c) * (1 - fu) + in2(c + 1) * fu) * (1 - fv) + (in2(c + n) * (1 - fu) + in2(c + n + 1) * fu) * fv : 1,
+          bed = smooth(0, 1, deepens);
         // (each keeps to itself: what lies between two is narrow)
         w = smooth(0.12, 0.88, w);
         S.level = -1e9;
         S.lava = S.glass = S.hot = false;
         mine = here[k];
-        const low = floor(at, base),
+        const low = floor(at, base, x, z),
           deep = SHAPES[mine - 1](x, z, low),
           y = deep < low ? low - (low - deep) * bed : deep;
         lies(at, low);
-        if (bed <= 0) S.level = LEVEL[mine] ? -1e9 : S.level;
+        if (S.level > -1e8 && w > 0.7 && (LEVEL[mine] || mine === DUNES)) {
+          stands = S.level;
+          whose = mine;
+          glassy = S.glass;
+          // (by the border, of whose share a hundredth is some ten metres; by the lake's bed; by the cells. An oasis may lie nearer to the border than a lake: it is a bowl, with a bank all round)
+          inside = LEVEL[mine] ? Math.min(1200 * (w - 0.985), L.cell * deepens, held(at, x, z)) : 600 * (w - 0.8);
+          if (LEVEL[mine]) (alone = Math.min(y, stands)), (own = smooth(0.955, 0.99, w));
+        }
         sum += w;
         got += w * y;
         if (S.hot && w > 0.3) out.hot = true;
@@ -863,8 +934,11 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         most = Math.max(most, w);
       }
       if (sum < 1e-4) return h;
-      const w = Math.min(1, sum) * still,
-        y = h + (got / sum - h) * w;
+      const w = Math.min(1, sum) * still;
+      let y = h + (got / sum - h) * w;
+      // (a neighbour's last hundredth, when it lies eighty metres lower, drew the ground a metre below the water)
+      if (alone > y) y += (alone - y) * own * smooth(0.8, 1, still);
+      if (stands > -1e8 && (LEVEL[whose] || still >= 0.98)) return LEVEL[whose] ? ends(y, stands, inside, glassy, byRiver(still, stands), h) : ends(y, stands, inside, glassy);
       // (and none where a river or a lake has its own)
       if (still < 0.98) out.level = -1e9;
       return y;
