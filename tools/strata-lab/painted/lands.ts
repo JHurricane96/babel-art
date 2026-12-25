@@ -175,7 +175,7 @@ Object.assign(RULES, {
   "Sea cliffs": [t("windthorn", 11, 0.42, [0.8, 1.7], { patch: [70, 0.3], steep: 0.6 })],
   "Great canyon": [PEAR(0.12)],
   // (where they stand is for `floodedAt` to say)
-  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("tallwood", 47, 0.5, [28, 40], { wet: true }), t("youngwood", 21, 0.4, [3, 6], { wet: true, n: [1, 3], spread: 7 }), t("deadwood", 83, 0.45, [8, 20], { wet: true }), t("fallenwood", 67, 0.45, [5, 10], { wet: true }), t("mangrove", 9, 0.4, [3, 7], { wet: true, patch: [60, 0.3] })],
+  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("youngwood", 14, 0.6, [3, 6], { wet: true, n: [1, 3], spread: 6 }), t("tallwood", 118, 0.45, [28, 40], { wet: true }), t("deadwood", 131, 0.4, [8, 20], { wet: true }), t("fallenwood", 97, 0.4, [5, 10], { wet: true }), t("mangrove", 9, 0.25, [3, 7], { wet: true, patch: [70, 0.12] })],
   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
   "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8]), t("thicket", 56, 0.5, [2.6, 4.3], { n: [1, 2], patch: [190, 0.6] })],
   "Jungle towers": [t("kapok", 130, 0.5, [26, 34], { steep: 0.6 }), t("bamboo", 10, 0.55, [6, 12], { patch: [60, 0.2], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
@@ -250,7 +250,11 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
         const x = (c + 0.1 + 0.8 * hash2(c, r, salt)) * C,
           z = (r + 0.1 + 0.8 * hash2(c, r, salt + 1)) * C;
         // (the wood that stands in the water leaves lanes and a lake open; and is in no other water)
-        if (FLOODED[any.of] && hash2(c, r, salt + 12) > floodedAt(x, z) * (any.of === "rootwood" ? 1 : 2.5)) continue;
+        if (FLOODED[any.of]) {
+          // (a stand is one kind in all its ages: the old in its middle, the young at its edge and just outside; the others stand here and there. One of each beside the other was "a bunch of trees thrown together": the owner, 2026-12-25)
+          const stand = floodedAt(x, z);
+          if (any.of === "youngwood" ? stand > 0.55 || Math.max(stand, floodedAt(x + 9, z), floodedAt(x - 9, z), floodedAt(x, z + 9), floodedAt(x, z - 9)) < 0.12 : hash2(c, r, salt + 12) > stand * (any.of === "rootwood" ? 1 : 2.5)) continue;
+        }
         if (patchy !== undefined && patch(any.patch![0], x, z, salt) < patchy) continue;
         const i = at(x, z),
           water = land(i) === 255,
@@ -285,7 +289,7 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
           if ((q.float ? !sunk || deep < 0.12 || deep > (floodedAt(px, pz) >= 0 ? 3.6 : 1.7) : sunk && !(q.wet && deep < (q.of === "youngwood" ? 1.6 : FLOODED[q.of] ? 3.4 : 1))) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
-            tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
+            tall = q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
           if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
           // (and one in three of the termites' hills has a thicket at its side)
