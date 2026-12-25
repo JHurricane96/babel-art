@@ -1,5 +1,5 @@
 // Places of the day as one walks up to them (walk.mjs ask --js=acts/look.js --out=PREFIX): a picture of each, the hour, who is about, and how high the land lies to both sides.
-const L = [3000, 7600, 8450, 8620, 8800, 13700, 14700, 15470, 15560, 20500, 22500, 24800, 35700, 36000, 39700, 40300, 40900, 41240, 42300], out = [], rest = () => new Promise((r) => setTimeout(r, 4));
+const L = [2600, 7700, 8500, 8650, 8800, 13700, 14700, 15470, 15560, 20500, 22300, 24600, 35800, 40000, 40600, 41240], out = [], rest = () => new Promise((r) => setTimeout(r, 4));
 for (const m of L) {
   await P.stand(m); P.walk(true, 1); for (let k = 0; k < 240; k++) { P.step(1 / 30); if (k % 20 === 0) await rest(); while (P.busy()) { P.step(0); await rest(); } } for (let k = 0; k < 12; k++) P.draw(1 / 30); await shot(String(m)); P.walk(false);
   const w = P.where(), a = P.partyAt(), y = P.origin(), q = P.walker(), h = (d, f) => { const g = P.view ? 0 : 0; return Math.round(P.height?.(w.x + Math.cos(q.yaw) * d + Math.sin(q.yaw) * f, w.z - Math.sin(q.yaw) * d + Math.cos(q.yaw) * f) ?? NaN); };

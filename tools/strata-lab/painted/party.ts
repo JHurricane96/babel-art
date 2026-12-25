@@ -144,6 +144,8 @@ export class Party {
   private on: (Rest | false | undefined)[] = PARTY.map(() => undefined);
   private was: { t: number; s: number; v: number; legs: Float64Array; ahead: Float64Array; paces: Float64Array; on: (Rest | false | undefined)[] }[] = [];
   constructor(private at: Way) {}
+  /** Somebody else says where they are and how fast they go (a film that is played, acts/rig.js): they are there at 30x too. */
+  staged = false;
   /** What they turn to when they stand (a view, a herd that goes by): where it is; how far they have turned (0 to 1); and since when the first of them points at it (s; none: nobody does). */
   look?: { x: number; z: number; from?: number; to?: number };
   private seen = { x: 0, z: 0 };
