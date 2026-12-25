@@ -1127,7 +1127,8 @@ export class Grass {
     );
     this.rings = RINGS.map((r0, i) => {
       const o = { ...r0, per: Math.max(1, Math.round((r0.per * share) / SHARES)), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
-        most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * SHARES * 0.8) + 60,
+        // (room for all that may be asked for. A check that looks on from behind asks for the nearest ring all round, 1906: with room for 1282 strips of it came and went as we walked, in `onward` only)
+        most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * SHARES * (i ? 0.8 : 1.25)) + 60,
         rows = Math.ceil((most * o.per) / COLS),
         t = new THREE.DataTexture(new Float32Array(256 * Math.ceil(most / 256) * 4), 256, Math.ceil(most / 256), THREE.RGBAFormat, THREE.FloatType),
         to = new THREE.WebGLRenderTarget(COLS, rows, { count: 3, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }),
