@@ -36,6 +36,8 @@ export const grips = (seed: number, P: Params): V3[] => person(seed, { ...P, det
  * their right. Left and right come as pairs, the right first.
  */
 export interface Stance {
+  /** For one who sits on the ground: the coat lies over no more of the legs than this (m from the hips); all of them, if not given. */
+  lap?: number;
   hip: V3;
   /** How far the back is bent over (radians, at the shoulders), and which way the head tips from upright: down is more. */
   bend: number;
@@ -265,6 +267,7 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
   const round = (y: number, x: number, d: number, w: number, f: number) => {
     let [a, b] = [x - d, x + d];
     for (const [px, py] of shins) {
+      if (S?.lap !== undefined && Math.hypot(px, py) > S.lap) continue;
       const far = 0.085 - 0.9 * Math.abs(py - y);
       (a = Math.min(a, px - far)), (b = Math.max(b, px + far));
     }
@@ -277,7 +280,9 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
         : [[-0.1, 0.12, 0.27, 0.25, 0.09], [-0.04, 0.1, 0.25, 0.245, 0.07], ...coatTop]
       : skirt
         ? [round(-0.63, -0.01, 0.25, 0.3, 0.15), round(-0.44, -0.005, 0.235, 0.285, 0.14), round(-0.24, 0, 0.195, 0.255, 0.1), round(-0.09, 0, 0.165, 0.215, 0.06), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
-        : [round(-0.28, -0.005, 0.185, 0.235, 0.09), round(-0.13, 0, 0.168, 0.22, 0.07), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
+        : P.jacket
+          ? [round(-0.1, 0, 0.158, 0.2, 0.03), round(-0.04, 0, 0.154, 0.194, 0.03), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
+          : [round(-0.28, -0.005, 0.185, 0.235, 0.09), round(-0.13, 0, 0.168, 0.22, 0.07), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
     : cloak
     ? sit
       ? [[-0.3, 0.17, 0.4, 0.3, 0.1], [-0.14, 0.16, 0.41, 0.31, 0.09], [0.0, 0.14, 0.38, 0.3, 0.06], [0.07, 0.07, 0.29, 0.285, 0.05], [0.14, 0.01, 0.2, 0.265, 0.045], ...upper.slice(1)]

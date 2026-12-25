@@ -1,15 +1,23 @@
 // What people have built beside the way, and what floats over it: the artist's houses, boats and rocks (../concept/models), chosen by the country and stood on the land by rule,
 // each site one mesh. Made by the worker; works.ts draws it. World metres: x east, z north.
 import { marksOf } from "./marks";
+import { towerFire } from "../concept/models/painted-headland";
+import { lightFire } from "../concept/models/painted-lighttower";
+import type { Tied } from "./kites";
+import { edgeFlue } from "../concept/models/painted-overhang";
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
 import { timberFlue } from "../concept/models/painted-timber";
 import { LANDS, turning } from "../concept/models/painted-lands";
 import type { MeshData, Model, Params } from "../concept/models/types";
+import { burnfalls, chutes, outlets, pour } from "./falls";
 import { isle } from "./island";
+import { cloven } from "./cloven";
+import { caveroof, glowcaps } from "./cavern";
+import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree } from "./canyon";
 import { hash2 } from "../vista/common";
-import { G, biomeAt, ground } from "../vista/land";
+import { G, biomeAt, ground, tops } from "../vista/land";
 
 /** A mesh ready for the card (the scene's axes: z south), from the site's own middle. */
 export interface Built {
@@ -35,8 +43,12 @@ export interface Site {
   clear: [number, number, number][];
   /** Chimneys, from the middle. */
   smoke: [number, number, number][];
+  /** Kites that are tied to a post here (kites.ts), from the middle. */
+  kites?: Tied[];
   /** It hangs in the air. */
   floats: boolean;
+  /** One shape at any distance, though it does not float up and down. */
+  still?: boolean;
   /** A bridge: from where to where (x, z, x, z), and how high its planks are. */
   over?: [number, number, number, number, number];
   /** What turns (a mill's sails, its wheel): about which point (from the middle), about what axis, how fast (radians a second). In the scene's directions. */
@@ -61,6 +73,8 @@ interface Part {
   fx: number;
   fz: number;
   size?: number;
+  /** How much it rises along its own x (m a metre). */
+  slope?: number;
   /** Near by, in how much detail (1). */
   fine?: number;
   /** A part of a model that turns: where it sits on that, and along what its axle (its own x) lies. */
@@ -68,7 +82,7 @@ interface Part {
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** Shapes that are the page's own: what one is to stand on. */
-const OWN: Record<string, Model> = { isle };
+const OWN: Record<string, Model> = { caveroof, glowcaps, isle, pour, burnfalls, cloven, canyonroof, canyonbrow, canyonfalls, canyonlights, onetree };
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
   const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(OWN[p.model] ?? LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
     n = all.reduce((a, { m }) => a + m.positions.length / 3, 0),
@@ -81,7 +95,8 @@ function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: numbe
       c = p.fx,
       s = -p.fz,
       e = p.size ?? 1,
-      leaf = m.kind === "foliage" ? 255 : 0,
+      // (falling water, half as much: works.ts, `POURS`. Its `wind` is how far down it has come)
+      leaf = m.kind === "foliage" ? 255 : m.kind === "water" ? 128 : 0,
       glow = m.kind === "emissive" ? 255 : 0,
       X = p.on?.axis,
       lay = (u: number, v: number, w: number, at: number[]): [number, number, number] => {
@@ -97,7 +112,7 @@ function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: numbe
       if (X) ([x, y, z] = lay(x, y, z, p.on!.at)), ([a, b, d] = lay(a, b, d, [0, 0, 0]));
       const j = v + i;
       o.pos[j * 3] = p.x - ox + e * (x * c - z * s);
-      o.pos[j * 3 + 1] = p.y - oy + e * y;
+      o.pos[j * 3 + 1] = p.y - oy + e * (y + x * (p.slope ?? 0));
       o.pos[j * 3 + 2] = -(p.z - oz) + e * (x * s + z * c);
       o.nor[j * 4] = Math.round(127 * (a * c - d * s)), (o.nor[j * 4 + 1] = Math.round(127 * b)), (o.nor[j * 4 + 2] = Math.round(127 * (a * s + d * c)));
       for (let q = 0; q < 3; q++) o.col[j * 3 + q] = Math.round(65535 * Math.min(1, srgb(Math.max(0, m.colors[i * 3 + q]))));
@@ -186,14 +201,14 @@ const HOME: Partial<Record<number, string[]>> = {
   };
 /** The regions' own (regions.ts): what people build is part of what one knows a country by. */
 const OWN_HOME: Record<string, string[]> = {
-    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"],
+    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"], "High meadows": ["timber", "log"], "Cavern woods": ["log"],
   },
   homesOf = (biome: number) => (OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1]),
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
 /** Great things that stand alone in empty country (the artist's; the owner, 2026-12-23: dunes and ice are "too plain"): how far each reaches (m), how uneven the ground under it may be, how far from the way at least,
  * how many of a kind together, whether it lies along the way (its x) or faces it (its z). */
 interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number; /** A handful of them close together, all of one size and unlike, their doors (their x) to us. */ close?: boolean }
-const NO_SKYSTONE = new Set(["Great canyon", "Sea cliffs", "Fjord", "Tidal sand", "Misty moor", "Flooded forest", "Floating islands", "Cloud valley"]);
+const NO_SKYSTONE = new Set(["Great canyon", "Canyon gardens", "Sea cliffs", "Fjord", "Tidal sand", "Misty moor", "Flooded forest", "Floating islands", "Cloud valley", "Glowing caves", "Cavern woods"]);
 const GREAT: Record<string, Record<string, Great>> = {
   "Sand dunes": {
     // (the owner, 2026-12-24: "ship in desert is weird", and of the ice arch, spires and fall: "I don't know what they are": none of those)
@@ -258,7 +273,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   if (kind === undefined && great && R(6) < 0.8) kind = "great";
   kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
   // (nobody pitches a tent on the canyon's rim, before the view: its town comes with the peoples)
-  if ((kind === "hamlet" || kind === "lone") && ["Great canyon", "Floating islands", "Cloud valley"].includes(BIOMES[biome]?.name ?? "")) kind = "wayside";
+  if ((kind === "hamlet" || kind === "lone") && ["Great canyon", "Canyon gardens", "Floating islands", "Cloud valley", "Glowing caves"].includes(BIOMES[biome]?.name ?? "")) kind = "wayside";
   // (and no rock hangs before its wall, or in the fjord: each of these has a great thing of its own)
   if (kind === "skystone" && NO_SKYSTONE.has(BIOMES[biome]?.name ?? "")) return undefined;
   if (kind === "mark" && of!.startsWith("lookout:")) {
@@ -269,7 +284,12 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   } else if (kind === "mark") {
     const l = marksOf(of!);
     if (!l?.length) return undefined;
-    for (const { r, ...p } of l) p.model.startsWith("folk-") ? folk.push({ kind: p.model, x: p.x, z: p.z, fx: p.fx, fz: p.fz }) : (parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]));
+    for (const { r, ...p } of l) p.model.startsWith("folk-") ? folk.push({ kind: p.model, x: p.x, z: p.z, fx: p.fx, fz: p.fz }) : (p.model === "windmill" ? parts.push(...mill("windmill", { ...p, fine: 2 }, p.params)) : parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]));
+    // (whose hearth smokes, and the fire of a tower)
+    for (const p of l) {
+      const f = p.model === "timberhouse" && p.params.lit ? timberFlue(p.seed, p.params) : p.model === "edgehouse" && p.params.lit ? edgeFlue(p.seed, p.params) : p.model === "firetower" && p.params.lit ? towerFire(p.seed) : p.model === "lighttower" && p.params.lit ? lightFire(p.seed) : undefined;
+      if (f) smoke.push([p.x + p.size * (f[0] * p.fx + f[2] * p.fz), p.y + p.size * f[1], p.z + p.size * (f[0] * p.fz - f[2] * p.fx)]);
+    }
   } else if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
     for (let i = 0; i < n; i++) {
@@ -353,10 +373,25 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       parts.push({ model: BIOMES[biome]?.name === "Misty moor" ? "stonebridge" : "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
     }
   } else if (kind === "isle") {
-    // (a floating island, `wide` metres across, its top at y: road.ts says where)
-    const [x, y, z, wide] = of!.split(",").map(Number);
-    parts.push({ model: "isle", seed, params: { wide }, x, y, z, fx: 1, fz: 0 });
-    taken.push([x, z, wide / 2]);
+    // (a floating island: the land says which there are, ../vista/aloft.ts)
+    const k = Number(of), t = tops()[k];
+    if (!t) return undefined;
+    parts.push({ model: "isle", seed, params: { k }, x: t.x, y: t.ground(t.x, t.z).h, z: t.z, fx: 1, fz: 0, fine: t.trodden ? 1 : 0 });
+    // (its stream falls from step to step)
+    if (chutes(k).length) parts.push({ model: "burnfalls", seed, params: { k }, x: t.x, y: t.ground(t.x, t.z).h, z: t.z, fx: 1, fz: 0, fine: 1 });
+    // (its water goes over the edge wherever it comes to it)
+    for (const [i, o] of outlets(t).entries()) parts.push({ model: "pour", seed: seed + i, params: { wide: o.wide, drop: o.y - Math.max(ground(o.x + 6 * o.out[0], o.z + 6 * o.out[1]), G.level) }, x: o.x, y: o.y, z: o.z, fx: o.out[0], fz: o.out[1], fine: t.trodden ? 1 : 0 });
+  } else if (kind === "ropes") {
+    // (a bridge the road goes over from one place to another that may lie higher: road.ts, `bridges`)
+    const [ax, az, ya, bx, bz, yb, sag] = of!.split(",").map(Number), span = Math.hypot(bx - ax, bz - az);
+    parts.push({ model: "ropebridge", seed, params: { span, sag }, x: (ax + bx) / 2, y: (ya + yb) / 2, z: (az + bz) / 2, fx: (bx - ax) / span, fz: (bz - az) / span, slope: (yb - ya) / span, fine: 2 });
+  } else if (kind === "stones") {
+    // (stones that hang free, to be leapt on: road.ts, `leapt`. The artist's eight, painted-isles.ts, each as long as this one reaches along the way, no two neighbours alike and the large one with turf on it; small floating rocks till they are there)
+    const all = of!.split(";").map((o) => o.split(",").map(Number)), own = "leapstone" in LANDS, HALF = [1.8, 1.3, 0.95, 2.05, 1.15, 1.55, 0.8, 1.45], ROW = [0, 5, 4, 1, 6, 7, 3, 2];
+    all.forEach(([x, z, y, r], i) => {
+      const [ax, az] = all[Math.max(0, i - 1)], [bx, bz] = all[Math.min(all.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, k = r > 4 ? 3 : ROW[(i + (i > 8 ? 3 : 0)) % 8], a = 2.4 * i;
+      parts.push(own ? { model: "leapstone", seed: k, params: {}, x, y, z, fx: (bx - ax) / l, fz: (bz - az) / l, size: r / HALF[k] / 0.92, fine: 2 } : { model: "skystone", seed: seed + i, params: { size: r / 0.84, trees: 0, isle: 1 }, x, y: y - 0.05 * r, z, fx: Math.cos(a), fz: Math.sin(a), fine: 2 });
+    });
   } else if (kind === "trunk") {
     // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
     const [[ax, az], [bx, bz]] = [way[(way.length >> 1) - 1], way[(way.length >> 1) + 1]],
@@ -671,7 +706,9 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
-    floats: kind === "skystone" || kind === "isle",
+    kites: parts.filter((p) => p.model === "kitepost").map((p) => ({ at: [p.x - x, p.y - y, -(p.z - z)], seed: p.seed, long: Number(p.params?.long ?? 42), size: p.size ?? 1 })),
+    floats: kind === "skystone",
+    still: kind === "isle" || undefined,
     folk,
     flocks,
     mown,

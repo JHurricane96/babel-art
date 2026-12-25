@@ -36,7 +36,7 @@ export const LOW_SEEDS = 4;
 
 const OF_ZONE: Record<number, string> = { [ZONE.TUNDRA]: "dwarf-birch", [ZONE.BOREAL]: "bilberry", [ZONE.ALPINE]: "mountain-pine", [ZONE.OCEANIC]: "hazel", [ZONE.CONTINENTAL]: "hawthorn", [ZONE.MEDITERRANEAN]: "mastic", [ZONE.STEPPE]: "rabbitbrush", [ZONE.DESERT]: "creosote", [ZONE.SAVANNA]: "thornbush", [ZONE.MONSOON]: "lantana", [ZONE.RAINFOREST]: "aroid" },
   grows = new Map<number, { kind: number; name: string; w: number; seed: number }[]>();
-const BARE = new Set(BIOMES.flatMap((b, i) => (["Fire land", "Mirror flats", "Blue ice", "Sand dunes"].includes(b.name) ? [i] : [])));
+const BARE = new Set(BIOMES.flatMap((b, i) => (["Fire land", "Mirror flats", "Blue ice", "Sand dunes", "Glowing caves"].includes(b.name) ? [i] : [])));
 /** The bushes of a biome, with weights. */
 function bushesOf(b: number) {
   let l = grows.get(b);
@@ -127,6 +127,8 @@ export function lowIn(s: GridSpec, r0: number, r1: number, h: Float32Array, kind
       b = kinds[i * 2 + 1],
       k = kinds[i * 2];
     if (b === 255) return;
+    // (none in the caves: they came in the colour of the ridge outside, white on dark)
+    if (BIOMES[b].name === "Glowing caves") return;
     const look = BIOMES[b],
       bare = k === KIND.ROCK || k === KIND.SCREE,
       shore = k === KIND.SHORE,

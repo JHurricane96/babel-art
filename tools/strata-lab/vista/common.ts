@@ -150,6 +150,8 @@ export const KIND = {
   LAVA: 12,
   /** Water as still as glass. */
   STILL: 13,
+  /** Such water in a field: beside its depth it is known how far its edge is. */
+  POOL: 14,
 } as const;
 export const KIND_COUNT = 12;
 
@@ -243,6 +245,8 @@ export const BUSHES_OF: Record<string, string> = {
   "Sea cliffs": "gorse 2, heather 1",
   "Fjord": "heather 1, bilberry 1",
   "Great canyon": "sage 2, rabbitbrush 2, juniper-shrub 1",
+  "Cavern woods": "fern 1",
+  "High meadows": "heather 2, juniper-shrub 2, bilberry 1",
   "Misty moor": "heather 6, bilberry 1",
   "Flooded forest": "fern 1",
   "Floating islands": "heather 1, wild-rose 1, juniper-shrub 1",

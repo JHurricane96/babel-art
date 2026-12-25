@@ -17,6 +17,13 @@ export interface Deck {
   half: number;
   /** No faster than this on it (m/s): at 1x, and from 30x on; between them in between. */
   pace: [number, number];
+  /** Stones that hang free there and may be leapt on instead (newlands.ts, `STONES`): what the site is then, the way the eye goes over them, and each: its middle x and z, how high its top is, how far it reaches. The first and the last are
+   * the two edges. */
+  stones?: { site: string; line: Deck["line"]; all: [number, number, number, number][] };
+}
+/** Has the road go over the stones and not over the bridge there. */
+export function onStones(d: Deck): Deck {
+  return d.stones && d.kind !== "stones" ? { ...d, kind: "stones", site: d.stones.site, line: d.stones.line, half: 0.4, pace: [1.15, d.pace[1]] } : d;
 }
 type Decks = { decks?: Deck[] } | undefined;
 /** Over so many metres at its ends one steps up on to it. */
@@ -29,11 +36,32 @@ const STEP = 2.5,
 
 /** Where a place lies by a deck: how far along its line (below 0 before it, more than its length beyond), how far beside it, and how high one treads there. Into ON. */
 const ON = { u: 0, v: 0, y: 0, long: 0 };
+const known = new WeakMap<Deck, { long: number; straight: boolean }>();
+/** How long it is, and whether its points lie on one line, each as far from the next. */
+function lies(d: Deck) {
+  let k = known.get(d);
+  if (!k) {
+    const L = d.line, n = L.length - 1, [ax, az] = L[0], [bx, bz] = L[n];
+    let long = 0;
+    for (let i = 1; i <= n; i++) long += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]);
+    known.set(d, (k = { long, straight: L.every(([x, z], i) => Math.hypot(ax + ((bx - ax) * i) / n - x, az + ((bz - az) * i) / n - z) < 0.12) }));
+  }
+  return k;
+}
 function beside(d: Deck, x: number, z: number) {
   const L = d.line;
   let least = 1e18,
-    before = 0;
-  for (let i = 1; i < L.length; i++) {
+    before = 0,
+    first = 1,
+    last = L.length - 1;
+  // (a bridge is straight, and its points lie as far apart as each other: only those near by need be asked)
+  const { long, straight } = lies(d),
+    [x0, z0] = L[0];
+  if (straight) {
+    const i = Math.floor((((x - x0) * (L[last][0] - x0) + (z - z0) * (L[last][1] - z0)) / (long * long)) * last) + 1;
+    (first = Math.max(1, Math.min(last, i - 1))), (last = Math.max(first, Math.min(last, i + 1))), (before = ((first - 1) / (L.length - 1)) * long);
+  }
+  for (let i = first; i <= last; i++) {
     const [ax, az, ay] = L[i - 1],
       [bx, bz, by] = L[i],
       l = Math.hypot(bx - ax, bz - az),
@@ -49,9 +77,13 @@ function beside(d: Deck, x: number, z: number) {
     }
     before += l;
   }
-  ON.long = before;
+  ON.long = long;
 }
-const stepped = (h: number) => h + (Math.max(h, ON.y) - h) * smooth(0, 1, Math.min(ON.u + STEP, ON.long + STEP - ON.u) / STEP);
+/** (Land that is higher than a deck counts by its ends only. Beyond the edge of a floating island the fine land goes on telling its top's height for some metres, ../vista/aloft.ts, and whoever went on a bridge that hangs lower stepped up on to that.) */
+const stepped = (h: number) => {
+  const end = Math.min(ON.u, ON.long - ON.u);
+  return h + (ON.y + Math.max(0, h - ON.y) * (1 - smooth(0.5, 2.5, end)) - h) * smooth(0, 1, (end + STEP) / STEP);
+};
 /** Further beside it than this one is on a lane that goes along there, and not on it. */
 const ASIDE = 12;
 /** How high one treads who is `m` metres along the road, at x and z, where the land is `h` high. (Some way beside a deck too: whoever goes by it is on it, and the eye only cuts a bend.) */
@@ -96,15 +128,29 @@ export function closely(R: Decks, m: number) {
 }
 /** Whether one comes to a deck within `by` metres of the road, or is on it. */
 export const nearing = (R: Decks, m: number, by: number) => !!R?.decks?.some((d) => m > d.from - SLOWER - by && m < d.to + FASTER);
-/** How much one looks down into what a deck goes over (0 to 1): most of all in its middle. One looks level elsewhere, and over the gorge saw its other wall but not how deep it goes. */
-export function deepOn(R: Decks, m: number) {
-  let k = 0;
-  for (const d of R?.decks ?? []) if (m > d.from && m < d.to) k = Math.max(k, smooth(d.from, d.from + 0.4 * (d.to - d.from), m) * (1 - smooth(d.to - 0.4 * (d.to - d.from), d.to, m)));
-  return k;
-}
 /** (By some metres before its ends already: whoever comes by a lane has the road's metres to within some eight, and one step beside a bridge there is nothing.) */
 export function roomOn(R: Decks, m: number) {
   let k = 1;
   for (const d of R?.decks ?? []) k = Math.min(k, smooth(10, 24, Math.max(d.from - m, m - d.to)));
   return k;
+}
+/** How much of their usual four metres to the side of the road people may go at a metre of it (0 to 1): as far as there is ground beside it, hardly lower or higher than the way itself, on their own side (1: the right as the road runs, -1: the left); and little by little, for nobody
+ * jumps aside. (On terraces one walked in the air over a step, and at the edge of a cliff one stood aslant on it, 2026-12-25.) `kept`: what is known, by the metre; to be cleared when the land has changed. */
+export function shoulder(at: (s: number) => [number, number], height: (x: number, z: number) => number, kept: Map<number, number>, s: number, side: number): number {
+  const every = 3,
+    here = (k: number) => {
+      const key = 2 * k + (side > 0 ? 1 : 0);
+      let f = kept.get(key);
+      if (f !== undefined) return f;
+      const m = k * every, [ax, az] = at(m - 2.5), [bx, bz] = at(m + 2.5), [x, z] = at(m), l = Math.hypot(bx - ax, bz - az) || 1, h = height(x, z);
+      for (f = 1; f > 0.05; f -= 0.2) {
+        const far = 4.1 * f + 1;
+        if ([0.5, 0.8, 1].every((q) => { const d = height(x + ((bz - az) / l) * far * q * side, z - ((bx - ax) / l) * far * q * side) - h; return d > -0.9 && d < 1.4; })) break;
+      }
+      kept.set(key, (f = Math.max(0, f)));
+      return f;
+    };
+  let least = 1;
+  for (let k = Math.floor((s - 15) / every); k <= Math.ceil((s + 15) / every); k++) least = Math.min(least, here(k) + 0.075 * Math.max(0, Math.abs(k * every - s) - every / 2));
+  return least;
 }

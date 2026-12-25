@@ -1,7 +1,7 @@
 // Make the worlds of the coming days, to lie beside the page: it follows from the date what a day's world is, and to make one takes a visitor's processor 12 s and a phone's longer
 // (the owner, 2026-12-23: "loading takes so long"). Those that are there already, made by the same code, are left as they are.
 //   node worlds.mjs OUT [--from=YYYYMMDD: yesterday] [--days=16] [--as=bin|json: raw bytes, or the same in base64 within a .json, for a place that serves no others] [--threads=3] [--tidy: take away those of other code]
-//   LANDS=new: the trial day, through the new countries (regions.ts, `TRIAL`), in a folder of its own. The same word before warm.mjs, walk.mjs or build.mjs has them take that day.
+//   LANDS=new: the trial day, through the new countries (regions.ts, `TRIAL`), in a folder of its own; LANDS=four: without the last of them. The same word before warm.mjs, walk.mjs or build.mjs has them take that day.
 // writes OUT/worlds/<hash of the code>/<day>.bin (some 0.4 MB each; 5 s a day with three threads). Then build the page with --worlds=OUT: it asks for no day that is not there.
 import { build } from "esbuild";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ if (!isMainThread) {
     };
   new Function("self", workerData)(self);
   parentPort.on("message", (seed) => {
-    const land = ask({ type: "world", seed, n: 512, regions: true, trial: process.env.LANDS === "new" }).land;
+    const land = ask({ type: "world", seed, n: 512, regions: true, trial: ["new", "four"].includes(process.env.LANDS) && process.env.LANDS }).land;
     // (as the page does: the views are looked for on the land with its countries' own shapes)
     ask({ type: "land", data: land });
     const { spots, coarse, coarseAt } = ask({ type: "places", land, km: 40 });
@@ -56,6 +56,12 @@ if (!isMainThread) {
       ask({ type: "land", data: land });
       again();
       tops.forEach((p, i) => (p.on = road.climbs[i].top));
+    }
+    // (and a bank under it wherever it goes through the rice: laid along the road as it is by now, which is not looked for again)
+    const { dams } = ask({ type: "dams", road });
+    if (dams.length) {
+      land.dams = dams;
+      ask({ type: "land", data: land });
     }
     const { plots } = ask({ type: "plots", road, places: spots, seed });
     parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots, road, plots } }).bytes, { level: 9 }), views: spots.length });

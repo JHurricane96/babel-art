@@ -3,7 +3,7 @@
 // it, the eye keeps to its middle, at its own height over it, no faster than it allows and without a jolt; people walk on it one behind the other and step up on to it and down again; and it lies on both its banks.
 // `walk.mjs decks` runs it, and fails; --blind: as if nobody asked for the deck.
 import { cumulativeOf, pointAt } from "../../vista/journey";
-import { G, ground } from "../../vista/land";
+import { G, ground, onTop } from "../../vista/land";
 import { deckMost, footing, roomOn, treads } from "../decks";
 import { Glide, groundAhead, stride, trodden } from "../glide";
 import { alongOf, comes, dayOf, goes, held, lead, spur } from "../road";
@@ -12,7 +12,7 @@ const DT = 1 / 30, UP = 4.6;
 export function decks(file, paces, blind = false) {
   const { road: R } = openDay(file), end = R.at[R.at.length - 1], onWay = (s) => pointAt(R.way, R.at, Math.max(0, Math.min(end, s))), kept = new Map();
   // (the page's lattice: a point every 2 m, straight between)
-  const at = (i, j) => { const k = i * 1e6 + j; let h = kept.get(k); if (h === undefined) { h = ground(i * 2, j * 2); kept.set(k, (h = Math.max(h, G.level))); } return h; },
+  const at = (i, j) => { const k = i * 1e6 + j; let h = kept.get(k); if (h === undefined) { h = onTop(() => ground(i * 2, j * 2)); kept.set(k, (h = Math.max(h, G.level))); } return h; },
     H = (x, z) => { const i = Math.floor(x / 2), j = Math.floor(z / 2), u = x / 2 - i, v = z / 2 - j; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
   return (R.decks ?? []).map((d) => {
     const L = d.line, cum = cumulativeOf(L.map((p) => [p[0], p[1]])), long = cum[cum.length - 1], said = [], say = (ok, text) => said.push([ok, text]),
@@ -42,7 +42,7 @@ export function decks(file, paces, blind = false) {
       if (was !== undefined) most = Math.max(most, Math.abs(y - was)); was = y; if (s > d.from + 3 && s < d.to - 3) (wide = Math.max(wide, w.v)), (sunk = Math.max(sunk, w.y - y)); }
       say(wide < d.half && sunk < 0.02 && most < 0.25, `people walk on it, at most ${wide.toFixed(2)} m from its middle, ${(100 * sunk).toFixed(0)} cm in it, and no step of theirs (25 cm) goes up or down by more than ${(100 * most).toFixed(0)} cm`); }
     const [A, B] = [L[0], L[L.length - 1]], gap = Math.min(...Array.from({ length: 40 }, (_, i) => { const [x, z] = pointAt(L.map((p) => [p[0], p[1]]), cum, (long * i) / 39); return ground(x, z); }));
-    const lies = [A, B].map(([x, z, y]) => ground(x, z) - y); say(lies.every((o) => o > -1.4 && o < 1.4), `it lies on both banks: the land there is ${lies.map((o) => `${o > 0 ? "+" : ""}${o.toFixed(1)}`).join(" and ")} m off its ends, and ${(Math.min(A[2], B[2]) - gap).toFixed(0)} m lower under it`);
+    const lies = [A, B].map(([x, z, y]) => onTop(() => ground(x, z)) - y); say(lies.every((o) => o > -1.4 && o < 1.4), `it lies on both banks: the land there is ${lies.map((o) => `${o > 0 ? "+" : ""}${o.toFixed(1)}`).join(" and ")} m off its ends, and ${(Math.min(A[2], B[2]) - gap).toFixed(0)} m lower under it`);
     return { kind: d.kind, km: dayOf(R, d.from) / 1000, long, said };
   });
 }

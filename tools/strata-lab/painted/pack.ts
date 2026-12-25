@@ -70,7 +70,7 @@ export function pack(d: Day): Uint8Array {
   const way = L.route?.coarse ?? [],
     w = [0, 1].map((c) => Int32Array.from(way, (p) => Math.round(p[c] / FINE)));
   for (const a of w) parts.push(planes(a.map((v, i) => v - (i > 1 ? 2 * a[i - 1] - a[i - 2] : i ? a[i - 1] : 0))));
-  const head = new TextEncoder().encode(JSON.stringify({ seed: L.seed, n, cell: L.cell, places: L.places, climbs: L.climbs, gorge: L.gorge, route: L.route && { from: L.route.from, parts: L.route.parts, ...(L.route.led && { led: L.route.led }) }, spots, road: d.road && shut(d.road), plots: d.plots, sizes: parts.map((p) => p.length) })),
+  const head = new TextEncoder().encode(JSON.stringify({ seed: L.seed, n, cell: L.cell, places: L.places, climbs: L.climbs, gorge: L.gorge, dams: L.dams, route: L.route && { from: L.route.from, parts: L.route.parts, ...(L.route.led && { led: L.route.led }) }, spots, road: d.road && shut(d.road), plots: d.plots, sizes: parts.map((p) => p.length) })),
     out = new Uint8Array(4 + head.length + parts.reduce((s, p) => s + p.length, 0));
   new DataView(out.buffer).setUint32(0, head.length);
   out.set(head, 4);
@@ -79,11 +79,11 @@ export function pack(d: Day): Uint8Array {
 }
 export function unpack(b: Uint8Array): Day {
   const size = new DataView(b.buffer, b.byteOffset).getUint32(0),
-    { seed, n, cell, places, climbs, gorge, route, spots, road, plots, sizes } = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + size)));
+    { seed, n, cell, places, climbs, gorge, dams, route, spots, road, plots, sizes } = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + size)));
   let o = 4 + size,
     k = 0;
   const next = () => b.subarray(o, (o += sizes[k++])),
-    land = { seed, n, cell, places, ...(climbs?.length && { climbs }), ...(gorge && { gorge }) } as LandData;
+    land = { seed, n, cell, places, ...(climbs?.length && { climbs }), ...(gorge && { gorge }), ...(dams?.length && { dams }) } as LandData;
   for (const f of Object.keys(FLOATS) as Floats[]) {
     const [step, holes] = FLOATS[f],
       q = whole(next()),

@@ -21,6 +21,8 @@ const COLOURS: Record<string, string> = {
   "Misty moor": "#5f4a5c",
   "Flooded forest": "#2f7a5e",
   "Floating islands": "#8a6cae",
+  "High pass": "#4f7a68",
+  "Glowing caves": "#4a4480",
 };
 /** One country's stretch of the day (m). */
 export interface Stretch {

@@ -73,6 +73,8 @@ const ropebridge: Model = (seed, P) => {
     }
   timber(Y, [-span / 2 - 0.18, -0.06, -half - 0.3], [-span / 2 - 0.18, -0.06, half + 0.3], 0.3, 0.2, WOOD[1]), timber(Y, [span / 2 + 0.18, -0.06, -half - 0.3], [span / 2 + 0.18, -0.06, half + 0.3], 0.3, 0.2, WOOD[1]);
   // strips of cloth that people have tied to it: many on one, none on another
+  // (they hang below its ends, as it does: leaves are lifted to a model's own ground otherwise, and the cloths of a long bridge flew over it in a level row)
+  Y.leaf.aloft = true;
   const cloths = [0, 9, 26, 0, 5, 16][habit];
   for (let i = 0; i < cloths; i++) {
     if (!detail && i % 3) continue;

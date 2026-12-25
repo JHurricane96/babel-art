@@ -82,7 +82,7 @@ const HABITS: ((t: Twiggy) => Partial<Twiggy>)[] = [
   () => ({}),
   (t) => ({ spread: t.spread * 1.28, fall: t.fall * 0.7, lobes: t.lobes + 1 }),
   (t) => ({ blown: 0.62, spread: t.spread * 1.1, fall: t.fall * 0.85 }),
-  (t) => ({ spread: t.spread * 0.8, lobes: Math.max(2, t.lobes - 2), brush: Math.min(1, (t.brush ?? 0) + 0.15) }),
+  (t) => ({ spread: t.spread * 0.92, lobes: Math.max(2, t.lobes - 1), brush: Math.min(1, (t.brush ?? 0) + 0.15) }),
   (t) => ({ dead: (t.dead ?? 0) + 2, lobes: Math.max(2, t.lobes - 2), spread: t.spread * 1.12 }),
   (t) => ({ lobes: t.lobes + 3, size: t.size * 0.86, fall: Math.min(1, t.fall * 1.3 + 0.05) }),
 ];
@@ -113,13 +113,14 @@ function frame(T: Twiggy, H: number, R: () => number): { wood: { l: Limb; level:
         q = T.spread * H * (T.half ? g.r(0.15, 0.6) : g.r(0.1, 0.55)),
         out = azel(a, 0),
         foot = mul(out, q * 0.5),
-        up = H * g.r(0.75, 1.2),
-        l = g.trunk([foot, add(mul(out, q * 0.85), [g.r(-0.05, 0.05) * H, up * 0.5, g.r(-0.05, 0.05) * H]), add(mul(out, q * 1.35 + 0.18 * H), [g.r(-0.1, 0.1) * H, up, g.r(-0.1, 0.1) * H])], girth * g.r(0.7, 1.1), girth * 0.3, { flare: 0.1, n: 5, level: 1 });
+        // (no higher than its leaves: a bare stick above a bush is all one sees of it)
+        up = H * g.r(0.5, 0.84),
+        l = g.trunk([foot, add(mul(out, q * 0.85), [g.r(-0.05, 0.05) * H, up * 0.5, g.r(-0.05, 0.05) * H]), add(mul(out, q * 1.3 + 0.08 * H), [g.r(-0.1, 0.1) * H, up, g.r(-0.1, 0.1) * H])], girth * g.r(0.7, 1.1), girth * 0.3, { flare: 0.1, n: 5, level: 1 });
       for (let k = 0; k < 4; k++) {
         const s2 = 0.42 + 0.15 * k,
           b = at(l, s2),
           t = azel(a + (k % 2 ? 1 : -1) * g.r(0.5, 1.3), g.r(0.3, 1));
-        g.limb(l, s2, along(b.p, t, H * g.r(0.16, 0.34) * (1.1 - 0.15 * k)), { r: girth * 0.36, level: k < 2 ? 1 : 2, n: 3 });
+        g.limb(l, s2, along(b.p, t, H * g.r(0.12, 0.24) * (1.1 - 0.15 * k)), { r: girth * 0.36, level: k < 2 ? 1 : 2, n: 3 });
       }
     }
     return { wood: g.wood, lobes };
@@ -161,7 +162,7 @@ function frame(T: Twiggy, H: number, R: () => number): { wood: { l: Limb; level:
   });
   for (let i = 0; i < (T.dead ?? 0); i++) {
     const a = to + 1 + i * 2.6,
-      l = stem(9, add(mul(azel(a, 0), T.spread * H * g.r(0.4, 0.9)), [0, H * g.r(0.8, 0.98), 0]), girth * 0.7);
+      l = stem(9, add(mul(azel(a, 0), T.spread * H * g.r(0.4, 0.9)), [0, H * g.r(0.6, 0.85), 0]), girth * 0.7);
     for (let k = 0; k < 2; k++) {
       const b = at(l, 0.6 + 0.2 * k);
       g.limb(l, 0.6 + 0.2 * k, along(b.p, norm([Math.cos(a + 2 * k), 0.9, Math.sin(a + 2 * k)]), H * g.r(0.08, 0.15)), { r: girth * 0.35, level: 2, n: 2 });
@@ -314,7 +315,8 @@ export const twigs =
           d = azel(az, el),
           // most end about even; here and there a shoot of this year goes on past the rest
           shoot = R() < (T.stems ? 0.15 : 0.08) && d[1] > -0.1,
-          far = shoot ? 1.18 + 0.3 * R() : 0.8 + 0.3 * R(),
+          // (as one stroke, a shoot that goes on past the rest would hang in the air)
+          far = shoot ? (detail < 2 ? 1 : 1.12) + (detail < 2 ? 0.12 : 0.2) * R() : 0.8 + 0.3 * R(),
           tip: V3 = [l.c[0] + d[0] * l.r * far, l.c[1] + d[1] * l.up * far, l.c[2] + d[2] * l.r * far],
           droop = T.droop ?? 0.06,
           on = (s: number): V3 => {
@@ -456,10 +458,10 @@ const LEAFY: Record<string, Kind> = {
 const RED = ["#451612", "#86281c", "#a8432a", "#bd6b42"];
 const TWIGS: Record<string, Twiggy> = {
   // tall, on their stems
-  hazel: { h: [2, 5], stems: 7, lobes: 13, spread: 0.46, size: 0.17, fall: 0.5, low: 0.3, core: 0.52, leaf: 0.4, wide: 0.52, leaves: leaves("#58752f"), bark: ["#4a3f33", "#6b5c49", "#85755c"], autumn: ["#4a3512", "#8a6a1e", "#b8962e", "#cdb45a"] },
-  holly: { h: [2, 5], stems: 2, lobes: 15, spread: 0.3, size: 0.16, high: 1.1, fall: 1, low: 0.12, girth: 0.02, leaf: 0.34, wide: 0.55, off: 0.8, leaves: leaves("#2f4a2b", "#7d9468"), bark: ["#4c4a40", "#6c695a"], bloom: { form: "dots", c: ["#8e2018", "#b5372a"], on: 0.2 } },
-  hawthorn: { h: [2, 4.5], mid: 1.14, stems: 3, lobes: 15, spread: 0.5, size: 0.17, fall: 0.62, low: 0.26, girth: 0.02, core: 0.6, leaf: 0.32, wide: 0.6, off: 0.75, leaves: leaves("#4b662f"), bloom: { form: "dots", c: ["#7a2418", "#a03a28"], on: 0.22 } },
-  alder: { h: [2, 4], far: [1.05, 0.03], mid: 1.04, stems: 6, lobes: 12, spread: 0.56, size: 0.165, fall: 0.42, low: 0.34, brush: 0.2, core: 0.52, leaf: 0.38, wide: 0.58, leaves: leaves("#3f5c2e"), bark: ["#3b3732", "#57524a", "#6b655a"] },
+  hazel: { h: [2, 5], stems: 7, lobes: 13, spread: 0.56, size: 0.19, fall: 1, low: 0.06, core: 0.52, leaf: 0.4, wide: 0.52, leaves: leaves("#58752f"), bark: ["#4a3f33", "#6b5c49", "#85755c"], autumn: ["#4a3512", "#8a6a1e", "#b8962e", "#cdb45a"] },
+  holly: { h: [2, 5], stems: 2, lobes: 17, spread: 0.56, size: 0.19, high: 1.05, fall: 1, low: 0.04, girth: 0.02, leaf: 0.34, wide: 0.55, off: 0.8, leaves: leaves("#2f4a2b", "#7d9468"), bark: ["#4c4a40", "#6c695a"], bloom: { form: "dots", c: ["#8e2018", "#b5372a"], on: 0.2 } },
+  hawthorn: { h: [2, 4.5], mid: 1.14, stems: 3, lobes: 16, spread: 0.6, size: 0.185, fall: 1, low: 0.05, girth: 0.02, core: 0.6, leaf: 0.32, wide: 0.6, off: 0.75, leaves: leaves("#4b662f"), bloom: { form: "dots", c: ["#7a2418", "#a03a28"], on: 0.22 } },
+  alder: { h: [2, 4], far: [1.05, 0.03], mid: 1.04, stems: 6, lobes: 14, spread: 0.62, size: 0.19, fall: 1, low: 0.06, brush: 0.2, core: 0.52, leaf: 0.38, wide: 0.58, leaves: leaves("#3f5c2e"), bark: ["#3b3732", "#57524a", "#6b655a"] },
   // (a bush, not a small acacia: leaves down to the grass, or in long grass its crown floats; six outlines, since it stands in dozens)
   thornbush: {
     h: [1.5, 3.5], most: [150, 560, 5600], lobes: 9, spread: 0.92, size: 0.46, fall: 0.62, brush: 0.12, bare: 0.12, dead: 3, girth: 0.02, core: 0.72, mid: 1.05, leaf: 0.2, wide: 0.5, off: 0.8,
@@ -470,7 +472,7 @@ const TWIGS: Record<string, Twiggy> = {
       // old, one side dead: silver thorns against the sky
       { mid: 1.5, lobes: 6, spread: 0.8, size: 0.44, fall: 0.7, half: 1, dead: 14, leaves: leaves("#7d8064", "#bdb487") },
       // a tall clump of straight wands, drawn together
-      { lobes: 5, spread: 0.56, size: 0.36, fall: 0.5, brush: 0.9, per: 11, bare: 0.2, dead: 4, core: 0.6, leaf: 0.2, wide: 0.42, off: 0.5, leaves: leaves("#747f48", "#c0b566") },
+      { lobes: 6, spread: 0.8, size: 0.38, fall: 0.5, brush: 0.7, per: 11, bare: 0.2, dead: 4, core: 0.6, leaf: 0.2, wide: 0.42, off: 0.5, leaves: leaves("#747f48", "#c0b566") },
       // in flower, two heads of unlike height
       { lobes: 7, spread: 0.86, size: 0.5, fall: 0.95, dead: 1, leaves: leaves("#5c6a45", "#a8a060"), bloom: { form: "head", c: ["#a9842c", "#d8b850"], on: 0.24 } },
       // laid over by the wind
@@ -479,9 +481,9 @@ const TWIGS: Record<string, Twiggy> = {
       { mid: 1.4, lobes: 14, spread: 1.5, size: 0.42, fall: 0.3, dead: 6, leaves: leaves("#56643f", "#9d9a5c") },
     ],
   },
-  mastic: { h: [1, 2.5], far: [1, 0], stems: 4, lobes: 14, spread: 0.6, size: 0.23, fall: 0.85, low: 0.14, girth: 0.016, leaf: 0.27, wide: 0.5, leaves: leaves("#465a30", "#8f9a56"), bloom: { form: "dots", c: ["#6e2a1e", "#96402c"], on: 0.14 } },
-  oleander: { h: [1.5, 3.5], far: [1.1, 0.01], mid: 1.18, stems: 8, lobes: 12, spread: 0.52, size: 0.19, high: 1.15, fall: 0.5, low: 0.26, girth: 0.01, brush: 0.4, leaf: 0.5, wide: 0.24, off: 0.45, leaves: leaves("#54694a", "#a3aa7a"), bloom: { form: "head", c: ["#b0526a", "#d298a0"], on: 0.28 } },
-  "mountain-pine": { h: [1, 2.5], mid: 1.02, far: [0.9, -0.08], stems: 6, lobes: 13, spread: 0.85, size: 0.2, high: 1.1, fall: 0.75, low: 0.2, girth: 0.022, brush: 0.65, leaf: 0.4, wide: 0.16, off: 0.45, per: 10, leaves: ["#14241d", "#2a4632", "#435f45", "#74855a"], bark: ["#3d3129", "#5c4a3d", "#75604e"] },
+  mastic: { h: [1, 2.5], far: [1, 0], stems: 4, lobes: 14, spread: 0.6, size: 0.24, fall: 1, low: 0.05, girth: 0.016, leaf: 0.27, wide: 0.5, leaves: leaves("#465a30", "#8f9a56"), bloom: { form: "dots", c: ["#6e2a1e", "#96402c"], on: 0.14 } },
+  oleander: { h: [1.5, 3.5], far: [1.1, 0.01], mid: 1.18, stems: 8, lobes: 14, spread: 0.6, size: 0.205, high: 1.1, fall: 1, low: 0.06, girth: 0.01, brush: 0.4, leaf: 0.5, wide: 0.24, off: 0.45, leaves: leaves("#54694a", "#a3aa7a"), bloom: { form: "head", c: ["#b0526a", "#d298a0"], on: 0.28 } },
+  "mountain-pine": { h: [1, 2.5], mid: 1.02, far: [0.9, -0.08], stems: 6, lobes: 13, spread: 0.85, size: 0.21, high: 1.1, fall: 1, low: 0.06, girth: 0.022, brush: 0.65, leaf: 0.4, wide: 0.16, off: 0.45, per: 10, leaves: ["#14241d", "#2a4632", "#435f45", "#74855a"], bark: ["#3d3129", "#5c4a3d", "#75604e"] },
   // low and leafy
   gorse: { h: [0.6, 1.8], far: [0.88, 0], mid: 0.94, lobes: 5, spread: 0.7, size: 0.4, fall: 0.5, brush: 0.4, leaf: 0.2, wide: 0.24, off: 0.8, leaves: leaves("#40592f", "#8a9450"), bloom: { form: "spike", c: ["#a87c1c", "#d3a62e"], on: 0.6 } },
   creosote: { h: [1, 2.2], lobes: 4, spread: 0.6, size: 0.38, fall: 0.35, brush: 0.7, bare: 0.5, per: 10, leaf: 0.18, wide: 0.5, off: 0.7, leaves: leaves("#6a7238", "#b5ac5a"), bark: ["#2f2a24", "#4c443a"] },
