@@ -44,7 +44,7 @@ export interface LandData {
   /** Which region each cell lies in, if the land has any (../painted/regions.ts). */
   region?: Uint8Array;
   /** The day's way over it, if it has been chosen with the land (../painted/regions.ts, Route). */
-  route?: { coarse: [number, number][]; coarseAt: number[]; from: number; parts: { region: number; to: number }[] };
+  route?: { coarse: [number, number][]; coarseAt: number[]; from: number; parts: { region: number; to: number }[]; led?: [number, number][] };
   /** A path cut into it, up to a high place of the day's walk (../painted/climb.ts). */
   climb?: Climb;
   /** What setLand works out from the rest (kept with the land once worked out, so the threads it

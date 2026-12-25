@@ -3,7 +3,7 @@
 import { hash2, smooth } from "../vista/common";
 import type { Climb } from "../vista/bench";
 import { type Journey, append, cumulativeOf, pointAt, refine, tailOf, walls } from "../vista/journey";
-import { G, ground, uncut } from "../vista/land";
+import { G, ground, land, uncut } from "../vista/land";
 import { BEHIND, cut } from "./glide";
 import { site } from "./sites";
 import type { Spot } from "./survey";
@@ -103,12 +103,17 @@ function level(j: Journey, total: number): Road {
   let way: Way = [pointAt(j.coarse, j.coarseAt, 0)],
     at = [0];
   const knots: [number, number][] = [[0, 0]];
+  // (in whole pieces of 2.5 km; and where a country is laid along the planned way itself, a coast, a canyon, along just that and nowhere else)
+  const led = land().route?.led ?? [];
   for (let c = 0; c < total - 1; ) {
-    const to = Math.min(total, c + 2500),
+    const on = led.find(([a, b]) => c >= a - 1 && c < b - 1),
+      to = Math.min(total, on ? on[1] : c + 2500, ...led.map(([a]) => (a > c + 1 ? a : 1e9))),
       [x, z] = way[way.length - 1],
       // (over no wall, if there is a way round; wading where there is no other way)
       firm = { tail: way.length > 1 ? tailOf(way) : [], closely: true },
-      w = refine(j, x, z, to, SHORE, false, firm) ?? refine(j, x, z, to, SHORE, true, firm);
+      w = on
+        ? Array.from({ length: Math.round((to - c) / 16) + 1 }, (_, i, n = Math.round((to - c) / 16)) => pointAt(j.coarse, j.coarseAt, c + ((to - c) * i) / n))
+        : (refine(j, x, z, to, SHORE, false, firm) ?? refine(j, x, z, to, SHORE, true, firm));
     c = to;
     if (!w || w.length < 2) continue;
     if (way.length < 2) way = w;

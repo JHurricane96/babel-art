@@ -7,6 +7,7 @@ import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
+import { COAST, LONG, type NewShape, coast } from "./newlands";
 import { type LandData, RIVER, type Shaper, WANDER, baseAt, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -35,7 +36,11 @@ export const REGIONS: Region[] = [
   { name: "Giant forest", biomes: ["Giant forest"], zones: { [Z.OCEANIC]: 1, [Z.BOREAL]: 0.9, [Z.CONTINENTAL]: 0.4 }, keep: 0.55, rock: ROCK.GRANITE },
   { name: "Red maple lakes", biomes: ["Red maple lakes"], zones: { [Z.CONTINENTAL]: 1.2, [Z.BOREAL]: 0.7, [Z.OCEANIC]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
   { name: "High peaks", biomes: ["High peaks"], zones: { [Z.ALPINE]: 1.4, [Z.ICE]: 0.7, [Z.BOREAL]: 0.25, [Z.TUNDRA]: 0.5 }, keep: 0.6, rock: ROCK.GRANITE },
+  // New ones (the owner, 2026-12-25), on trial: only in a day made with `trial`, and only along its way. After the twelve, for what is known by its number.
+  { name: "Sea cliffs", biomes: ["Sea cliffs"], zones: { [Z.OCEANIC]: 1.1, [Z.CONTINENTAL]: 0.4, [Z.MEDITERRANEAN]: 0.4, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.LIMESTONE },
 ];
+/** The day on which the new ones are looked at: these, in this order, each some five kilometres long. */
+const TRIAL = ["Giant forest", "Sea cliffs", "Flower hills", "Red rock towers"];
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
   if (i < 0) throw new Error(`no biome ${name}`);
@@ -63,21 +68,24 @@ const BESIDE: Record<string, string[]> = {
     "Golden plains": ["Red rock towers", "Sand dunes", "Mirror flats"],
     "Red rock towers": ["Sand dunes", "Mirror flats"],
     "Sand dunes": ["Mirror flats"],
+    "Sea cliffs": ["Flower hills", "Giant forest", "Red maple lakes"],
   },
   /** How warm each is. Those that are next but one to each other, or come within sight, may not lie further apart than `CLASH`: a volcano beyond a narrow range was seen from the ice
    * (the owner, 2026-12-23: "there's literally a fire place next to ice"). */
-  WARMTH: Record<string, number> = { "Blue ice": 0, "High peaks": 1, "Giant forest": 2.6, "Red maple lakes": 3, "Flower hills": 4, "Rice terraces": 5, "Golden plains": 5.6, "Jungle towers": 6, "Fire land": 6.4, "Red rock towers": 6.4, "Mirror flats": 6.6, "Sand dunes": 7 },
+  WARMTH: Record<string, number> = { "Blue ice": 0, "High peaks": 1, "Giant forest": 2.6, "Red maple lakes": 3, "Flower hills": 4, "Rice terraces": 5, "Golden plains": 5.6, "Jungle towers": 6, "Fire land": 6.4, "Red rock towers": 6.4, "Mirror flats": 6.6, "Sand dunes": 7, "Sea cliffs": 3.4 },
   CLASH = 3.7,
   /** How high each lies (m), and how much of a day's way it takes against the others. */
   LIES: Record<string, [number, number]> = {
     "Mirror flats": [70, 0.95], "Sand dunes": [100, 1.1], "Golden plains": [115, 1.05], "Jungle towers": [75, 1.05], "Rice terraces": [150, 1], "Red rock towers": [170, 1.05], "Flower hills": [185, 1], "Red maple lakes": [215, 1],
-    "Giant forest": [270, 0.95], "Fire land": [190, 1], "Blue ice": [230, 1], "High peaks": [400, 1.1],
+    "Giant forest": [270, 0.95], "Fire land": [190, 1], "Blue ice": [230, 1], "High peaks": [400, 1.1], "Sea cliffs": [62, 1.05],
   },
   /** At what part of the day (0 to 1) it is at its best, and how much that weighs. */
   HOUR: Record<string, [number, number]> = { "Mirror flats": [0.02, 0.15], "Fire land": [0.9, 0.12], "Blue ice": [0.97, 0.08], "Golden plains": [0.75, 0.15], "Rice terraces": [0.08, 0.15], "Giant forest": [0.2, 0.1] };
-const N12 = REGIONS.length;
+/** The twelve, of which a day is made; what stands after them is on trial. */
+const N12 = 12,
+  ALL = REGIONS.length;
 export const WARM = REGIONS.map((r) => WARMTH[r.name]);
-const MAY = Array.from({ length: N12 }, () => new Uint8Array(N12));
+const MAY = Array.from({ length: ALL }, () => new Uint8Array(ALL));
 for (const [a, l] of Object.entries(BESIDE)) for (const b of l) MAY[AT[a]][AT[b]] = MAY[AT[b]][AT[a]] = 1;
 /** All orders of the twelve in which each may lie beside the next. */
 export const ORDERS: number[][] = (() => {
@@ -92,19 +100,27 @@ export const ORDERS: number[][] = (() => {
 /** How long a day's walk is (m). */
 const DAY = 40000;
 /** The day's way over the world, where on it the day begins, and which country lies along which part of it (metres from there, to where). */
-export interface Route { coarse: [number, number][]; coarseAt: number[]; from: number; parts: { region: number; to: number }[] }
+export interface Route {
+  coarse: [number, number][];
+  coarseAt: number[];
+  from: number;
+  parts: { region: number; to: number }[];
+  /** Stretches of it (metres from where the day begins) that the road follows to the letter: a coast and a canyon are laid along them, and so their line is a calm one. */
+  led?: [number, number][];
+}
 /** Chooses the day: where on the world's journey it begins, and the order of the countries. */
-function choose(w: World2D, coarse: [number, number][], coarseAt: number[]): Route {
+function choose(w: World2D, coarse: [number, number][], coarseAt: number[], trial = false): Route {
   const n = w.n,
     all = coarseAt[coarseAt.length - 1],
-    long = Math.min(DAY, all),
+    orders = trial ? [TRIAL.map((n) => AT[n]), TRIAL.map((n) => AT[n]).reverse()] : ORDERS,
+    long = Math.min(trial ? 5000 * TRIAL.length : DAY, all),
     seed = w.seed % 100000,
     STEP = 500,
     cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / w.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / w.cell))),
     pts = Array.from({ length: Math.floor(all / STEP) + 1 }, (_, i) => pointAt(coarse, coarseAt, i * STEP)),
     zone = pts.map(([x, z]) => w.zone[cell(x, z)]),
     share = REGIONS.map((r) => LIES[r.name][1]),
-    sum = share.reduce((a, b) => a + b, 0),
+    sum = (trial ? orders[0] : share.map((_, i) => i).slice(0, N12)).reduce((a, q) => a + share[q], 0),
     /** How well a country would do at a place of the way. */
     fits = REGIONS.map((r) => zone.map((z) => Math.min(1.2, r.zones[z] ?? 0))),
     run = fits.map((f) => f.reduce((a, v) => (a.push(a[a.length - 1] + v), a), [0]));
@@ -121,8 +137,8 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[]): Rou
       for (let k = 0; k < 8; k++) if (w.lake[cell(pts[a][0] + 900 * Math.cos(k * 0.785), pts[a][1] + 900 * Math.sin(k * 0.785))] > 0 || w.sea[cell(pts[a][0] + 900 * Math.cos(k * 0.785), pts[a][1] + 900 * Math.sin(k * 0.785))]) wet++;
     }
     const base = -0.08 * back - 0.012 * wet;
-    for (let o = 0; o < ORDERS.length; o++) {
-      const order = ORDERS[o];
+    for (let o = 0; o < orders.length; o++) {
+      const order = orders[o];
       let at = 0,
         v = base + 0.9 * hash2(o, Math.floor(from / 3000), seed + 5);
       for (const q of order) {
@@ -143,12 +159,12 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[]): Rou
   return best!;
 }
 /** The land of a day, in countries: the world as it was made, its journey, the day chosen on it, and the land under all of it readied. Changes `w`. */
-export function countries(w: World2D): LandData {
+export function countries(w: World2D, trial = false): LandData {
   const L0 = landFromWorld(w);
   setLand(L0);
   shaped();
   const j = planJourney(L0),
-    route = choose(w, j.coarse, j.coarseAt),
+    route = calmed(choose(w, j.coarse, j.coarseAt, trial)),
     region = settle(w, route),
     L = landFromWorld(w);
   L.region = region;
@@ -156,6 +172,42 @@ export function countries(w: World2D): LandData {
   return L;
 }
 
+/** The way through the countries that are laid along it, without its kinks: it turns by up to 180 degrees within 100 m, as the world's own journey does, and no coast can follow that. */
+function calmed(r: Route): Route {
+  if (!r.parts.some((p) => BYWAY[REGIONS[p.region].name])) return r;
+  const out: [number, number][] = [],
+    at = (s: number) => pointAt(r.coarse, r.coarseAt, r.from + s),
+    ends: number[] = [],
+    led: [number, number][] = [];
+  let long = 0;
+  const add = (p: [number, number]) => {
+    if (out.length) long += Math.hypot(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]);
+    out.push(p);
+  };
+  for (let i = 0; i < r.coarse.length && r.coarseAt[i] < r.from; i++) add(r.coarse[i]);
+  add(at(0));
+  const from = long;
+  let begun = 0;
+  for (const p of r.parts) {
+    if (!BYWAY[REGIONS[p.region].name]) r.coarse.forEach((q, i) => r.coarseAt[i] > r.from + begun && r.coarseAt[i] < r.from + p.to && add(q));
+    else {
+      // (evened out over a kilometre and more, its two ends held)
+      let l = Array.from({ length: Math.max(4, Math.round((p.to - begun) / 60)) + 1 }, (_, i, a = Math.max(4, Math.round((p.to - begun) / 60))) => at(begun + ((p.to - begun) * i) / a));
+      for (let go = 0; go < 260; go++) l = l.map((q, i) => (i && i < l.length - 1 ? [(l[i - 1][0] + 2 * q[0] + l[i + 1][0]) / 4, (l[i - 1][1] + 2 * q[1] + l[i + 1][1]) / 4] : q));
+      const a = long;
+      l.slice(out.length ? 1 : 0).forEach(add);
+      led.push([a - from, long - from]);
+    }
+    add(at(p.to));
+    ends.push(long - from);
+    begun = p.to;
+  }
+  r.coarse.forEach((q, i) => r.coarseAt[i] > r.from + begun && add(q));
+  const coarse = out.filter((p, i) => !i || Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > 1e-3),
+    coarseAt = [0];
+  for (let i = 1; i < coarse.length; i++) coarseAt.push(coarseAt[i - 1] + Math.hypot(coarse[i][0] - coarse[i - 1][0], coarse[i][1] - coarse[i - 1][1]));
+  return { coarse, coarseAt, from, parts: r.parts.map((p, i) => ({ region: p.region, to: ends[i] })), led };
+}
 /** How far apart the middles of the pieces lie that countries are put together from (m). */
 const APART = 1500;
 /** Parts a world into countries and readies its land for them. Changes `w`. Gives which country each cell lies in (1 on; 0: none, water). */
@@ -662,8 +714,72 @@ const peaks: Shape = (x, z, base) => {
   });
   return base + h;
 };
+/** A place told by the way through a country: metres into it and metres to the way's right (less than 0: left). By the nearest point of the way, looked up by squares of 100 m. */
+class Along {
+  private P: [number, number][];
+  private near: Int16Array;
+  private box: [number, number, number, number];
+  s = 0;
+  d = 0;
+  constructor(at: (s: number) => [number, number], readonly long: number) {
+    const n = Math.max(2, Math.round(long / 20)),
+      P = (this.P = Array.from({ length: n + 1 }, (_, i) => at((long * i) / n))),
+      x0 = Math.min(...P.map((p) => p[0])) - 3600,
+      z0 = Math.min(...P.map((p) => p[1])) - 3600,
+      w = Math.ceil((Math.max(...P.map((p) => p[0])) + 3600 - x0) / 100),
+      h = Math.ceil((Math.max(...P.map((p) => p[1])) + 3600 - z0) / 100);
+    this.box = [x0, z0, w, h];
+    this.near = new Int16Array(w * h);
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        let best = 1e18;
+        for (let k = 0; k <= n; k += 2) {
+          const d = (P[k][0] - x0 - i * 100 - 50) ** 2 + (P[k][1] - z0 - j * 100 - 50) ** 2;
+          if (d < best) (best = d), (this.near[j * w + i] = k);
+        }
+      }
+  }
+  ask(x: number, z: number) {
+    const [x0, z0, w, h] = this.box,
+      P = this.P,
+      n = P.length - 1,
+      c = this.near[Math.min(h - 1, Math.max(0, Math.floor((z - z0) / 100))) * w + Math.min(w - 1, Math.max(0, Math.floor((x - x0) / 100)))];
+    let best = 1e18;
+    for (let i = Math.max(1, c - 7); i <= Math.min(n, c + 8); i++) {
+      const [ax, az] = P[i - 1],
+        vx = P[i][0] - ax,
+        vz = P[i][1] - az,
+        l2 = vx * vx + vz * vz || 1;
+      let t = ((x - ax) * vx + (z - az) * vz) / l2;
+      // (before its beginning and beyond its end it goes straight on)
+      t = Math.max(i === 1 ? -200 : 0, Math.min(i === n ? 200 : 1, t));
+      const dx = x - ax - vx * t,
+        dz = z - az - vz * t,
+        d2 = dx * dx + dz * dz;
+      // (z is north: to the right of (vx, vz) lies (vz, -vx))
+      if (d2 < best) (best = d2), (this.s = ((i - 1 + t) * this.long) / n), (this.d = Math.sqrt(d2) * (dx * vz - dz * vx < 0 ? -1 : 1));
+    }
+  }
+}
+/** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
+const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast };
+/** How high the sea stands by the cliffs. */
+let SEA = 0;
+/** For the day as it lies: the way through each such country, by its number and 1, and on which side its sea or its gorge lies. */
+const ways = new Map<number, { way: Along; side: 1 | -1 }>();
+const byway =
+  (f: NewShape): Shape =>
+  (x, z, base) => {
+    const o = ways.get(mine);
+    if (!o) return base;
+    o.way.ask(x, z);
+    const g = f({ x, z, base, s: (o.way.s * LONG) / o.way.long, d: o.way.d * o.side });
+    S.level = g.level;
+    SEA = g.level;
+    return g.h;
+  };
 const SHAPES: Shape[] = [];
-for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towers": towers, "Mirror flats": mirror, "Golden plains": plains, "Jungle towers": karst, "Rice terraces": terraces, "Fire land": fire, "Blue ice": ice, "Flower hills": hills, "Giant forest": woods, "Red maple lakes": lakes, "High peaks": peaks })) SHAPES[AT[n]] = f;
+for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towers": towers, "Mirror flats": mirror, "Golden plains": plains, "Jungle towers": karst, "Rice terraces": terraces, "Fire land": fire, "Blue ice": ice, "Flower hills": hills, "Giant forest": woods, "Red maple lakes": lakes, "High peaks": peaks, ...Object.fromEntries(Object.entries(BYWAY).map(([n, f]) => [n, byway(f)])) })) SHAPES[AT[n]] = f;
 
 /** The dunes, by number and 1 (their water stands in oases). */
 const DUNES = AT["Sand dunes"] + 1;
@@ -760,7 +876,13 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   fromWay.clear();
   pools.clear();
   let begun = 0;
+  ways.clear();
   for (const p of L.route?.parts ?? []) {
+    if (BYWAY[REGIONS[p.region].name]) {
+      const a = begun,
+        r = L.route!;
+      ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a), side: hash2(L.seed % 100000, p.region, 641) < 0.5 ? 1 : -1 });
+    }
     if (p.region === AT["Blue ice"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
     if (p.region === AT["Sand dunes"])
       for (const u of [0.36, 0.72]) {
@@ -1016,6 +1138,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         case "Rice terraces":
         case "Flower hills":
           return KIND.GRASS;
+        case "Sea cliffs":
+          return slope > 0.8 ? KIND.ROCK : h < SEA + 3 ? KIND.SAND : KIND.GRASS;
         case "Giant forest":
         case "Red maple lakes":
           return slope > 0.95 ? KIND.ROCK : -1;

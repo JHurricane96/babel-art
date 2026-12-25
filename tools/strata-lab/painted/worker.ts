@@ -58,7 +58,7 @@ function work(job: any) {
     post({ ok: true });
   } else if (job.type === "world") {
     const w = generateWorld(job.seed, { n: job.n, progress: (f) => post({ progress: f }) }),
-      L = settled(job.regions ? laid(w) : landFromWorld(w));
+      L = settled(job.regions ? laid(w, !!job.trial) : landFromWorld(w));
     setLand(L);
     if (L.region) withTables(L, L.region);
     post({ land: L });

@@ -14,5 +14,5 @@ export async function landCode() {
       loader: "ts",
     },
   });
-  return createHash("sha256").update(land.outputFiles[0].text + readFileSync(fileURLToPath(new URL("worlds.mjs", import.meta.url)), "utf8")).digest("hex").slice(0, 16);
+  return createHash("sha256").update((process.env.LANDS ?? "") + land.outputFiles[0].text + readFileSync(fileURLToPath(new URL("worlds.mjs", import.meta.url)), "utf8")).digest("hex").slice(0, 16);
 }
