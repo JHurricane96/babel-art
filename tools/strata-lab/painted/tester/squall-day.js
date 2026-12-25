@@ -6,7 +6,7 @@ let due; for (let m = 0.4 * long; m < 0.9 * long && !due; m += 0.004 * long) { q
 if (!due) return "no storm on this day";
 out.push(`it comes up at ${P.moment().hour.toFixed(2)} h; its clock ${q.t.toFixed(1)}, shown ${q.shown}`);
 const kids = q.group.children.length; let held = 0, first, jump = 0, was = 0, ran = 0, away = 0, all = 0; const from = new Map(), far = [], homes = new Map(); let runs = 0, at = 0;
-for (let k = 0; k < 4600 && q.running; k++) {
+for (let k = 0; k < 6200 && q.running; k++) { // (it lasts 178 s of its clock since its end was made slower: 5340 frames)
   if (!q["seen"]) { P.draw(1 / 30); held++; await nap(); continue; }
   first ??= q.t; P.set({ time: P.time() + 1 / 30 }); P.step(1 / 30); // (time goes on only when the page draws)
   for (let w = 0; w < 80 && q.t > q["at"][1] && !q["come"] && !q["coming"]?.data; w++) await nap();
