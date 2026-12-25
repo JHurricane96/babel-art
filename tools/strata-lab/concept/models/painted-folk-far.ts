@@ -220,7 +220,7 @@ const hauling = (o: Own): Folk => {
         bow = k.at(-1.62, 0.3, 0),
         over = k.spine(0.5, -0.1, 0.1),
         [h0, h1] = k.hands,
-        q = [3, 6, 10][k.detail];
+        q = [3, 6, 8][k.detail];
       // the rope: from the hands over the shoulder and down to the sled
       rod(m, k, slack ? [h1, h1, h0] : [h1, h0, mix(h0, over, 0.6)], 0.014, LINE);
       const from = slack ? h0 : over;
@@ -230,7 +230,7 @@ const hauling = (o: Own): Folk => {
       // the sled: two runners turned up in front, bars across, the load lashed down under a hide, two skins rolled on top
       const X = (t: number) => lerp(-3.3, -1.55, t);
       for (const z of [0.27, -0.27]) {
-        const n = [3, 6, 10][k.detail];
+        const n = [3, 6, 8][k.detail];
         rod(m, k, Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return k.at(X(t), 0.03 + 0.3 * smooth(0.72, 1.04, t) ** 1.5, z); }), 0.03, tone(ASH, 0.85));
         rod(m, k, [k.at(X(0), 0.2, z * 0.95), k.at(X(0.5), 0.2, z * 0.95), k.at(X(0.95), 0.27, z * 0.9)], 0.02, ASH);
         for (const t of [0.06, 0.4, 0.72]) rod(m, k, [k.at(X(t), 0.03, z), k.at(X(t), 0.1, z * 0.97), k.at(X(t), 0.2, z * 0.95)], 0.018, ASH);

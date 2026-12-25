@@ -86,6 +86,7 @@ trees (`TREE_KINDS`): all 22 are there. `season` ("autumn", or 0 to 1) turns tho
   that the middle version covers as much as the near one (`sheet.ts`, "cover mid": 0.97 to 1.03). More triangles bring
   little more: by the difference of the two pictures 43.3 with plates and large strokes, 41.3 as now with 1,000, 39.8 with 1,300, 38.2 with 2,200, which
   cost 3 to 8 ms a frame in the woods on the owner's laptop.
+  Pine and fir keep 1,000 (`Style.middle`): they stand in woods by the thousand, and at that distance only a slightly coarser tuft is to be seen.
 - **A close version, for the few trees one walks right by:** `detail` 3, at most 34,000 triangles, for within about 14 m.
   It takes 0.2 to 0.5 s to make here, so make it off the main thread and keep it for a handful. The palms, the banana, the
   tree fern and the shrubs have no close version of their own: they come out as they do near.
