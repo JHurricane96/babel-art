@@ -5,7 +5,7 @@ as the work. Detail lives elsewhere: open defects in
 [`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
 [`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
 
-_Updated 2026-12-24._
+_Updated 2026-12-25._ The owner reads the short form of this on their board (tab "Roadmap", collections `plan` and `backlog`): change both together.
 
 ## The idea
 
@@ -34,7 +34,11 @@ anew with twelve and add to all of them side by side until they came alive. Noth
 **Asked of the concept session (the owner, 2026-12-24: "distinct like the ones we have, and well thought out"):** a rough still for each of
 fifteen candidates: sea cliffs, great canyon, fjords, waterfall country, cliff paths above the clouds, sinkhole forests, floating islands, glowing
 caverns, a forest walked along its branches, stone arches, a ruined city on several levels, a hill city on an olive coast, flooded forest, misty moor,
-bison steppe. The owner picks from the pictures.
+bison steppe. **Picked (2026-12-25, on the board; pictures and which country each feature is for stand there):**
+- *May be planned:* a new country, glowing caverns; features inside countries we have: waterfall steps, a forest walked along its branches, stone bridges, a ruined city, bison and white bluffs, hot springs.
+- *Yes, but closer pictures first, to see what there is to meet along the way:* great canyon, misty moor, and floating islands together with the cliff paths ("some interesting synergy here I want you to explore").
+- *Maybe, closer pictures first:* sea cliffs and fjords ("a lot of water, not sure if there will be a lot of features"), flooded forest (must not be the giant forest again), sinkholes shown inside the golden plains and the dunes.
+- *Waits for civilizations,* which "will probably shape this a lot": the hill city.
 **And the twelve we have?** (the owner). They need height too. Their own shapes now, high to low over 1 km: High peaks 498 m, Jungle towers 235,
 Fire land 213, Rice terraces 174, Red rock towers 118, Sand dunes 74, Flower hills 65, Red maple lakes 57, Blue ice 51, Giant forest 24, Golden
 plains 18, Mirror flats 0; and walls steeper than 45 degrees hardly anywhere but in the first two. The way keeps to gentle ground, so heights are
@@ -43,6 +47,10 @@ e.g. we don't make golden plains hilly... Let's get concept art for all." So sti
 plateau with sand pouring over it in the dunes; a village on top of the flower hills; maple lakes at different heights joined by falls; a glacier's front and
 crevasses on the ice; a gorge crossed on a fallen trunk in the giant forest; one long cliff across the golden plains, which stay level; one tall island of rock in the mirror
 flats, which stay flat), and in the high five the walk itself going up.
+**The owner has said yes to all twelve (2026-12-25, on the board).** They go through the same three stops as every big thing: the pictures (done), one real place, the whole world. First the High peaks: a way that
+climbs to a ledge high over the valley, as that asks for no new land, only for a way that goes up; what is learnt there serves the other four high ones (Jungle towers, Fire land, Rice terraces, Red rock towers). Then
+what the land must learn, one at a time: a long step (dunes, golden plains), water at several heights with falls (maple lakes), an upright front and cracks (ice), a gorge crossed on a trunk (giant forest), steeper
+hills with a village, a rock with a stair. It begins when the one path for the day is in: both are the same piece of code. The concept session's notes for each: `recipes/heights.md` on its branch.
 What is drawn already, by country, and what is missing: [the artist's list](strata-art-set.md); a new country asks for about a dozen pieces.
 
 ## Order
@@ -113,7 +121,7 @@ edge of the steps far off, and a near pool ends in a smooth lip over the grass. 
 camera that the shadows of animals and people moved in between (`air.ts`, since 86da7f6, not in `main`). Every check of ours had the animals off. Mended with it: villages and floating rocks that jumped away when the
 origin moved while something was being built (in `main` too), woods and grass that came late after a jump, trees by old numbers when new land came in, rocks that changed their shape at 330 m. The general test
 (`painted/tester/`) finds both films unaided and is the gate for every batch, with the fixed list `painted/gate.txt`. For the batch after it: the approved ground birds, flat shores, a softer edge of the sharp shadows
-(both on `claude/strata-seamless`, the edge not yet timed on the laptop), and lakes that end where the ground has come up to them (there too; before the 27th, whose maple lake ended in a wall). **One walk for the whole day** (the same kilometre is the same place, wherever one comes from) is built on `claude/strata-speed` and waits for the owner's yes.
+(both on `claude/strata-seamless`, the edge not yet timed on the laptop), and lakes that end where the ground has come up to them (there too; before the 27th, whose maple lake ended in a wall). **One walk for the whole day** (the same kilometre is the same place, wherever one comes from) has the owner's yes (2026-12-25) and comes with this batch: one road through the day with what is built along it, found once and kept in the day's file (`road.ts`).
 
 **In `main`: shadows of everything, however far** (the owner: "only rendered for objects within some certain radius"): as dark far off as near by now, drawn for a third to two thirds of the triangles since #44. **Nothing may pop** (the owner, 2026-12-24: "it needs to be seamless"): a second programmer sees to that on `claude/strata-seamless`, by `walk.mjs astray`, `onward` and `company`; done there, animals' and people's shadows as far off as they are seen, and their reflections wherever the water shows them. With them there: sand that streams along the ground in place of the flying spots; without the ship in the desert, the stone hand and the ice arch, spires and fall ("weird", the owner to the artist); a white bear, musk oxen and snow houses on the ice, a caravan in single file and oryx in the dunes, camels at rest and tea by the desert camp, a dog team and somebody with a sled crossing the ice, others cutting snow and fishing (all the artist's). On the branch since: a mountain hamlet of timber houses for the High peaks (the artist's). The timber houses, and a well in every village, wait behind a switch (`WAITING` in `sites.ts`) for the owner's yes to their pictures. There too since 07:40: a few big thickets on the golden plains in place of scattered bushes (the owner's choice), and **water that lies level**: two thirds of all lakes and films lay on a slope, so nothing could be mirrored rightly in them. Next: beasts at rest among the herds, and birds that sit on the ground before they fly (the concept session's, waiting for the owner's yes).
 The coming days' worlds lie beside the page now (#37: 0.4 s where it was 12); next, a picture as soon as the land is there, on a jump too. Next: something always going on, then a big moment for each country.

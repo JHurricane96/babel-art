@@ -389,6 +389,8 @@ function washed(x: Scene, st: Steps, img: THREE.Texture, wet: Wet, m: Motion, w:
 /** Brushwork. All its sizes are parts of the picture's width, so past `FINE` pixels across only the last strokes
  * are laid at the full size: the ways the forms run, the first patches and the bristles have no finer detail. */
 export const FINE = 1920;
+/** For checks: the first patches with so many rings of looks, whatever the size (0: by the size). */
+export const BRUSH = { rings: 0 };
 function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet, smear = 0, /** No marks in the sky along the edge of what stands before it. */ clear = false) {
   const V = (w: number, h: number) => new THREE.Vector2(1 / w, 1 / h),
     F = THREE.HalfFloatType,
@@ -450,7 +452,8 @@ function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet,
       { t: from, ten: ten.texture, slow: slow.texture, px, R },
       to,
     );
-  wedge(small, once, pw, 4.6 * ku, 3);
+  // (49 looks round each place, and 25 where the picture is so small that the brush is but a point or two wide)
+  wedge(small, once, pw, 4.6 * ku, BRUSH.rings || (ku < 0.3 ? 2 : 3));
   wedge(once.texture, done, px, 2.8 * k, 2);
   // bristles: grain drawn out along the forms
   st.run(

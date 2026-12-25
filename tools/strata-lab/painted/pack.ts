@@ -2,12 +2,16 @@
 // ones before it lead one to expect. Deflated, a day is some 0.4 MB. A world made in the browser goes through the same rounding (`settled`), so that the land is the same to the last
 // bit however one came by it.
 import type { LandData } from "../vista/land";
+import { type Plot, type Road, shut, unshut } from "./road";
 import type { Spot } from "./survey";
 
 /** The world, and the views of its default walk (worker.ts, `places`). */
 export interface Day {
   land: LandData;
   spots: Spot[];
+  /** Its road and what is built along it. */
+  road?: Road;
+  plots?: Plot[];
 }
 /** The floats: the smallest difference that is kept, and whether there are places without a value (-1e9). */
 const FLOATS = { h: [1 / 64, false], wet: [1 / 64, true], rough: [1 / 4096, false] } as const,
@@ -66,7 +70,7 @@ export function pack(d: Day): Uint8Array {
   const way = L.route?.coarse ?? [],
     w = [0, 1].map((c) => Int32Array.from(way, (p) => Math.round(p[c] / FINE)));
   for (const a of w) parts.push(planes(a.map((v, i) => v - (i > 1 ? 2 * a[i - 1] - a[i - 2] : i ? a[i - 1] : 0))));
-  const head = new TextEncoder().encode(JSON.stringify({ seed: L.seed, n, cell: L.cell, places: L.places, route: L.route && { from: L.route.from, parts: L.route.parts }, spots, sizes: parts.map((p) => p.length) })),
+  const head = new TextEncoder().encode(JSON.stringify({ seed: L.seed, n, cell: L.cell, places: L.places, route: L.route && { from: L.route.from, parts: L.route.parts }, spots, road: d.road && shut(d.road), plots: d.plots, sizes: parts.map((p) => p.length) })),
     out = new Uint8Array(4 + head.length + parts.reduce((s, p) => s + p.length, 0));
   new DataView(out.buffer).setUint32(0, head.length);
   out.set(head, 4);
@@ -75,7 +79,7 @@ export function pack(d: Day): Uint8Array {
 }
 export function unpack(b: Uint8Array): Day {
   const size = new DataView(b.buffer, b.byteOffset).getUint32(0),
-    { seed, n, cell, places, route, spots, sizes } = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + size)));
+    { seed, n, cell, places, route, spots, road, plots, sizes } = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + size)));
   let o = 4 + size,
     k = 0;
   const next = () => b.subarray(o, (o += sizes[k++])),
@@ -104,7 +108,7 @@ export function unpack(b: Uint8Array): Day {
     for (let i = 1; i < coarse.length; i++) coarseAt.push(coarseAt[i - 1] + Math.hypot(coarse[i][0] - coarse[i - 1][0], coarse[i][1] - coarse[i - 1][1]));
     land.route = { ...route, coarse, coarseAt };
   }
-  return { land, spots };
+  return { land, spots, road: road && unshut(road), plots };
 }
 /** A world as it would come out of its file. */
 export const settled = (land: LandData): LandData => unpack(pack({ land, spots: [] })).land;

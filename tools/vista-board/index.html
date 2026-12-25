@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vista board</title>
-<meta name="claude:search" content="One place to follow the making of Vista, a painted generated landscape: a checklist of what waits for the owner's answer, its three versions (main, integration, staging) with what is new in each and buttons to move a batch on, and who is working on what. Each item opens with its pictures and films, and takes a note that goes to whoever is responsible. A project board, status page and inbox in one.">
+<meta name="claude:search" content="One place to follow the making of Vista, a painted generated landscape: a checklist of what waits for the owner's answer, a roadmap in broad strokes with a backlog of smaller things, its three versions (main, integration, staging) with what is new in each and buttons to move a batch on, and who is working on what. Each item opens with its pictures and films, and takes a note that goes to whoever is responsible. A project board, status page and inbox in one.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#17152a);--ink:light-dark(#1d1a2f,#f3ecf0);--soft:light-dark(#5a5470,#b9b0cc);--panel:light-dark(#fbeee8,#252144);--line:light-dark(#e3d3d1,#3d3764);--red:light-dark(#b90f1c,#ff7a70);--link:light-dark(#3f43a0,#b4b8ff);--on:light-dark(#fff,#17152a)}
@@ -41,17 +41,20 @@ figure{margin:18px 0 0}figure img,figure video{max-width:100%;display:block;back
 .stage{padding:20px 0 26px;border-top:4px solid var(--ink);margin-top:34px}.stage h2{margin:0 0 4px}.stage .row{padding:14px 0}.stage.mid{background:var(--panel);padding:20px max(2vw,16px) 26px;margin-inline:calc(-1*max(2vw,16px))}
 .films{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 22px}
 .tag{display:inline-block;padding:1px 9px;margin-inline-end:8px;background:var(--panel);font-size:15px;font-weight:500}
+.steps{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:7px;max-width:68ch}.steps li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:0 12px}.steps li>span:first-child{color:var(--soft);font-size:15px;line-height:1.7}.steps .now>span:first-child{color:var(--red);font-weight:800}.steps .done{color:var(--soft)}
+.stage.lead{border-color:var(--red)}.stage.quiet{border-top-width:1px;border-color:var(--line);margin-top:20px;padding-bottom:6px}.stage .state{color:var(--soft);font-weight:500}.stage.lead .state{color:var(--red);font-weight:800}
+.todo{padding:13px 0;border-top:1px solid var(--line)}.todo h4{margin:0;font-size:18px;font-weight:500;line-height:1.3}.todo p{margin:2px 0;color:var(--soft)}
 details{border-top:1px solid var(--line);margin-top:32px}summary{cursor:pointer;padding:14px 0;font-size:20px;font-weight:800}
 dialog{border:0;padding:0;max-width:none;max-height:none;width:100vw;height:100dvh;background:#0b0a14;color:#fff}dialog div{width:100%;height:100%;overflow:auto;display:grid;place-items:center}dialog img{max-width:100%;max-height:100%}dialog img.big{max-width:none;max-height:none}dialog button{position:fixed;top:12px;right:12px;background:#0b0a14;border-color:#fff}
 @media(max-width:600px){.row{grid-template-columns:96px minmax(0,1fr);gap:6px 14px}.row .acts,.row .wide{grid-column:1/-1}}
 </style></head><body>
 <header><img src="header.jpg" alt="The four walkers and a herd of camels mirrored in the salt flats"><div><h1>Vista board</h1><p id="sum">Opening…</p></div></header>
-<nav aria-label="Views"><a href="#you">Waiting for you <b id="n"></b></a><a href="#versions">Versions</a><a href="#team">Who does what</a></nav>
+<nav aria-label="Views"><a href="#you">Waiting for you <b id="n"></b></a><a href="#roadmap">Roadmap</a><a href="#versions">Versions</a><a href="#team">Who does what</a></nav>
 <main id="view"></main>
 <dialog id="full"><div><img id="fullimg" alt=""></div><button id="shut">Close</button></dialog>
 <script>
 {
-const $ = (i) => document.getElementById(i), view = $("view"), S = { items: null, changes: null, notes: null, people: null, versions: null };
+const $ = (i) => document.getElementById(i), view = $("view"), S = { items: null, changes: null, notes: null, people: null, versions: null, plan: null, backlog: null };
 let db = null, mcp;
 const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k) } catch {} } };
 const el = (tag, at = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(at)) k.startsWith("on") ? n.addEventListener(k.slice(2), v) : v === true ? n.setAttribute(k, "") : v || v === 0 ? n.setAttribute(k, v) : 0; n.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false && k !== "")); return n; };
@@ -62,18 +65,23 @@ const waits = (i) => i.state === "waiting" && !i.answer;
 const fill = (n, what, make) => { const k = JSON.stringify(what); if (n.k === k) return; n.k = k; n.replaceChildren(...[make()].flat().filter(Boolean)); };
 const failed = (n, e) => { n.textContent = `Not saved: ${e?.message ?? e?.code ?? "try again"}`; };
 
-/** Wake whoever a note is for. First straight into their conversation, which takes a second or so and reaches them in the middle of their work, too. The owner, 2026-12-25: "I don't see why there can't be a clean,
- * efficient way of making that close to being instantly sent". If that is not to be had here (`session` missing, not allowed, refused), their bell: a scheduled task bound to their own conversation, set to ring at the
- * next full minute; that took 77 and 87 s. (Not `fire_trigger`: rung from a page, that opens a new conversation that knows nothing, and it answered in the other's name.) Says which way it went. */
+/** Wake whoever a note is for. The owner, 2026-12-25: "I don't see why there can't be a clean, efficient way of making that close to being instantly sent". Each has a bell: a scheduled task bound to their own
+ * conversation. Run at once it is there within a second; set to a time it rings when the clock of the service comes round, up to a minute later. A page may do no more than that with conversations (`send_message` is
+ * refused, whatever is set). Run from this page, with the note's text along, it had opened new conversations on 2026-12-24 that knew nothing and answered in the other's name. So it is run without any text, only
+ * once `bells/how` says that a run lands where it should, and the answer is looked at each time: it says in which conversation it landed. Says which way it went. */
+const RC = "Claude Code Remote", tail = (s) => String(s ?? "").split("_").pop();
+const run = async (trigger_id) => { const r = await mcp.callTool(RC, "fire_trigger", { trigger_id }), t = JSON.stringify(r?.payload ?? r?.content ?? r ?? ""); return tail(/session_id\\*"\s*:\s*\\*"(cse_\w+)/.exec(t)?.[1]) || t.slice(0, 200); };
 async function ring(to, id) {
-  const p = S.people?.find((q) => q.id === to); mcp ??= await claude.use("mcp"); if (!mcp || !p) return false;
-  if (p.session) try {
-    const r = await mcp.callTool("Claude Code Remote", "send_message", { session_id: p.session, priority: "next", message: `The Vista board: the owner left a note for you (to: "${to}", notes/${id}). Read it there and do as docs/vista-board.md says, "When a note comes": mark it read, act on it, answer it on the board, bring its item up to date. This message only wakes you; the note itself is what counts.` });
-    if (r) return "direct";
-  } catch (e) { console.warn("not sent directly", e?.code, e?.message); why = `${e?.code ?? ""} ${e?.message ?? e}`.slice(0, 200); }
-  if (!p.bell) return false;
-  const at = new Date(Math.ceil((Date.now() + 25e3) / 6e4) * 6e4).toISOString();
-  return (await mcp.callTool("Claude Code Remote", "update_trigger", { trigger_id: p.bell, run_once_at: at, enabled: true })) ? "bell" : false;
+  const p = S.people?.find((q) => q.id === to); mcp ??= await claude.use("mcp"); if (!mcp || !p?.bell) return false;
+  const how = db.doc("bells/how"), h = await how.get().then((d) => (d.exists ? d.data() : {}), () => ({}));
+  if (h.direct && p.session) try {
+    const at = await run(p.bell); if (at && at === tail(p.session)) return "direct";
+    why = `landed in ${at || "nobody knows where"}`; await how.update({ direct: false, why });
+  } catch (e) { why = `${e?.code ?? ""} ${e?.message ?? e}`.slice(0, 200); }
+  const ok = !!(await mcp.callTool(RC, "update_trigger", { trigger_id: p.bell, run_once_at: new Date(Date.now() + 5e3).toISOString(), enabled: true }));
+  // (once: does a run from here land in the conversation it is bound to? With a bell of its own, that asks for nothing)
+  if (h.test && !h.tested) try { const at = await run(h.test); await how.update({ tested: new Date().toISOString(), landed: at, direct: !!at && at === tail(h.session) }); } catch (e) { await how.update({ tested: new Date().toISOString(), landed: "", direct: false, why: `${e?.code ?? ""} ${e?.message ?? e}`.slice(0, 200) }).catch(() => {}); }
+  return ok ? "bell" : false;
 }
 /** Why the last one could not go directly: kept with the note, for whoever mends it. */
 let why = "";
@@ -84,7 +92,7 @@ async function send(to, item, text, answer, say) {
   say.textContent = `Saved. Waking ${name(to)}…`; let ok = false;
   why = ""; try { ok = await ring(to, id); } catch (e) { console.warn("bell", e); }
   db.doc("notes/" + id).update({ rang: ok ? new Date().toISOString() : false, via: ok || "none", ...(why ? { why } : {}) }).catch(() => {});
-  say.textContent = ok === "direct" ? `Delivered. You will see "read" below as soon as ${name(to)} has opened it.` : ok ? `Sent the slow way. ${name(to)} is woken within a minute or two; you will see "read" below.` : `Saved, but the bell did not ring. Use "Ring again" below.`; return true;
+  say.textContent = ok === "direct" ? `Delivered. You will see "read" below as soon as ${name(to)} has opened it.` : ok ? `Sent. It rings within a minute; you will see "read" below as soon as ${name(to)} has opened it.` : `Saved, but the bell did not ring. Use "Ring again" below.`; return true;
 }
 const media = (l) => (l ?? []).filter((m) => m.id).map((m) => el("figure", {}, m.type === "video" ? el("video", { src: blob(m.id), controls: true, playsinline: true, preload: "metadata" }) : el("img", { src: blob(m.id), alt: m.caption ?? "", loading: "lazy", onclick: () => { $("fullimg").src = blob(m.id); $("fullimg").className = ""; $("full").showModal(); } }), m.caption && el("figcaption", {}, m.caption)));
 const links = (l) => (l ?? []).some((x) => web(x.url)) && el("div", { class: "acts" }, l.filter((x) => web(x.url)).map((x) => el("a", { class: "btn", href: x.url, target: "_blank", rel: "noopener" }, x.label)));
@@ -104,11 +112,11 @@ function gallery(n, id) {
 const row = (i, extra) => el("article", { class: thumb(i) ? "row" : "row bare" }, thumb(i), el("div", {}, el("h3", {}, el("a", { href: "#item-" + i.id }, i.title)), i.ask && el("p", {}, i.ask), i.choices?.length && el("p", {}, el("a", { class: "btn", href: "#item-" + i.id }, chosen(i) ? `Go on choosing: ${chosen(i)} of ${i.choices.length}` : `Look at all ${i.choices.length} and choose`)), el("small", {}, `${name(i.who)} · ${ago(i.at)}`)), extra);
 const again = (n) => el("button", { style: "min-height:32px;padding:2px 10px;font-size:15px", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; let ok = false; try { ok = await ring(n.to, n.id); } catch {} b.textContent = ok === "direct" ? "Delivered" : ok ? "Ringing" : "The bell does not ring"; } }, "Ring again");
 const thread = (l) => l.sort(by("at")).map((n) => el("div", { class: "note" }, el("small", {}, `You to ${name(n.to)}, ${ago(n.at)} · ${n.reply ? "answered" : n.readAt ? "read" : "not read yet"}`, !n.readAt && (n.rang === false || Date.now() - new Date(n.at) > 4 * 6e4) && [" · ", again(n)]), el("p", {}, n.text), n.reply && el("div", { class: "re" }, el("small", {}, `${name(n.to)}, ${ago(n.replyAt)}`), el("p", {}, n.reply))));
-function form(to, item) {
+function form(to, item, ask = item ? "Leave a note on this" : "Leave a note") {
   const key = "draft-" + (item?.id ?? "to-" + to), say = el("small", { role: "status" }), t = el("textarea", { id: "note", placeholder: "Say it as you would in chat", oninput: () => store.set(key, t.value) }), who = el("select", { id: "to" }), b = el("button", { class: "main" }, "Send");
   t.value = store.get(key) ?? ""; for (const p of S.people ?? []) who.append(el("option", { value: p.id, selected: p.id === to }, p.name));
   b.addEventListener("click", async () => { const v = t.value.trim(); if (!v || !db) return t.focus(); b.disabled = true; if (await send(who.value, item, v, false, say)) (t.value = ""), store.set(key, ""); b.disabled = false; });
-  return el("section", { class: "box" }, el("label", { for: "note" }, item ? "Leave a note on this" : "Leave a note"), t, el("div", { class: "acts" }, el("label", { for: "to", class: "soft", style: "margin:0;align-self:center" }, "To"), who, b), say);
+  return el("section", { class: "box" }, el("label", { for: "note" }, ask), t, el("div", { class: "acts" }, el("label", { for: "to", class: "soft", style: "margin:0;align-self:center" }, "To"), who, b), say);
 }
 
 const pages = {
@@ -117,6 +125,14 @@ const pages = {
     fill(a, w, () => [el("h2", {}, w.length ? "Your answer is needed" : "Nothing waits for you"), ...w.map((i) => row(i, i.options?.length ? answers(i) : null))]);
     fill(b, [d, r], () => [r.length && el("h2", {}, "Answers to your notes"), ...r.map((n) => el("div", { class: "note" }, el("small", {}, `${name(n.to)}, ${ago(n.replyAt)}${n.title ? ", on " : ""}`, n.item && el("a", { href: "#item-" + n.item }, n.title)), el("p", {}, n.reply))), d.length && el("h2", {}, "You answered"), ...d.map((i) => row(i, el("p", { class: "wide" }, `You said: ${i.answer.text}`)))]);
     fill(c, g, () => [g.length && el("h2", {}, "On its way to you"), ...g.map((i) => row(i))]); }; },
+  // (the broad strokes from `plan`, each with its steps, and below them the small things from `backlog`; both are kept by whoever does the work, nothing of it is written in this page)
+  roadmap: () => { const a = el("div"), b = el("div"), f = el("div"), WORD = { done: "Done", now: "Now", next: "Next", later: "Later" }; let made = false; view.replaceChildren(a, b, f); return () => {
+    const go = (id, t) => id && S.items.some((i) => i.id === id && i.state !== "done") && el("a", { href: "#item-" + id }, t), P = [...S.plan].sort((x, y) => (x.order ?? 50) - (y.order ?? 50)), when = P.map((p) => p.at ?? "").sort().pop(), open = S.items.map((i) => [i.id, i.state]);
+    fill(a, [P, open], () => [el("h2", {}, "The big picture"), when && el("small", {}, `Last changed ${ago(when)}`), ...P.map((p) => el("section", { class: `stage ${p.state === "now" ? "lead" : p.state === "next" ? "" : "quiet"}` }, el("div", { class: "state" }, WORD[p.state] ?? p.state), el("h2", {}, p.title), p.text && el("p", {}, p.text),
+      p.steps?.length && el("ul", { class: "steps" }, p.steps.map((q) => el("li", { class: q.state }, el("span", {}, WORD[q.state] ?? q.state), el("span", {}, q.title, go(q.item, "Look at it") && [" · ", go(q.item, "Look at it")]))))))]);
+    const B = S.backlog, one = (t) => el("article", { class: "todo" }, el("h4", {}, t.title), t.text && el("p", {}, t.text), el("small", {}, [t.who && name(t.who), t.area, ago(t.at)].filter(Boolean).join(" · "), go(t.item, "more") && [" · ", go(t.item, "more")])), of = (k) => B.filter((t) => t.state === k).sort((x, y) => (x.order ?? 50) - (y.order ?? 50) || by("at")(x, y)), done = of("done").sort(by("at")).slice(0, 20);
+    fill(b, [B, S.people, open], () => [el("h2", { style: "margin-top:52px" }, "Backlog"), el("p", { class: "soft" }, "The smaller things: what is being worked on, what comes next, and what is known and can wait."), ...[["now", "Being worked on"], ["next", "Next"], ["later", "Later"]].map(([k, t]) => { const l = of(k); return l.length && el("section", { style: "margin-top:26px" }, el("h3", { style: "margin-bottom:8px" }, `${t}: ${l.length}`), ...l.map(one)); }), done.length && el("details", {}, el("summary", {}, `Done lately: ${done.length}`), ...done.map(one))]);
+    if (!made) (made = true), f.append(form("lead", null, "Something missing, or in the wrong place? Say so here")); }; },
   // (the three versions, from the one that is worked on to the one that is approved; a batch moves on when its button is pressed, and never by itself)
   versions: () => { const parts = ["integration", "staging", "main"].map((k) => [k, el("section", { class: k === "integration" ? "stage mid" : "stage" })]); view.replaceChildren(el("p", { class: "soft" }, "Work gathers in staging. A batch comes onto the integration page only when you press its button, and into the main version only when you approve it."), ...parts.map(([, n]) => n)); return () => { for (const [k, n] of parts) {
     const v = S.versions.find((x) => x.id === k) ?? {}, l = S.changes.filter((c) => c.where === k).sort(by("at")), i = S.items.find((x) => x.id === v.item && x.state === "waiting");

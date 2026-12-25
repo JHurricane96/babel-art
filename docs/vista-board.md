@@ -15,7 +15,8 @@ The page reads its database live (`db_*` tools of claude-artifacts, slug `a8d512
 | `changes/<id>` | one change somebody can see | `where`: `staging`, `integration` or `main`; `kind`: `New`, `Fixed`, `Gone`; `title`; `text`; `at`; `item`; `media` |
 | `notes/<id>` | written by the owner, on the page | theirs: `to`, `item`, `text`, `at`, `answer`; yours to add: `readAt`, `reply`, `replyAt` |
 | `people/<who>` | the seven of us: `lead`, `concept`, `artist`, `details`, `speed`, `tester`, `desk` | `now`: what you are at, one sentence; `at`. Leave `session`, `bell` and the rest alone |
-
+| `plan/<id>` | the roadmap's broad strokes (tab "Roadmap"; the owner, 2026-12-25). The lead's; `docs/strata-roadmap.md` is the long form | `title`; `text`; `state`: `done`, `now`, `next`, `later`; `order`; `at`; `steps`: `[{ title, state, item }]` |
+| `backlog/<id>` | the smaller things, below it. **Everybody keeps their own:** what the owner names or you find goes in at once, moves on as it does, and is `done` when the owner can see it | `title` (what one would see, not how it is mended); `text` (a sentence, if needed); `state`: `now` (being worked on), `next`, `later`, `done`; `who`; `area` (one or two words); `item` (its item, if it has one); `order` (1 first); `at` |
 | `versions/<main, integration, staging>` | the three versions (below) | `title`, `text`, `at` (unchanged since), `links`, `item` (the question whose buttons stand there). The lead's |
 
 ## Three versions
@@ -32,9 +33,10 @@ me... You can queue up changes in the staging branch then merge batches of them 
 Before a batch is offered: the fixed list of twenty checks on that very version (`tools/strata-lab/painted/gate.txt`, on GitHub's machines; what fails there is looked at, not explained away), the checks that apply, both visits, and the tester has watched that build **running by itself** (no `?hold`), at the laptop's size, and said what they saw. What is said of a batch is
 what was measured; a suspect is called a suspect.
 
-**When a note comes,** the board sends a message into your conversation, about a second after the owner pressed Send (`people/<who>.session` says which; if that is refused, their scheduled task "Vista board: note
-for..." rings within a minute or two; the note's `via` says which way it went). The owner, 2026-12-25, after a note had lain unread for six minutes: "I don't like the lag between me putting something on the board and
-it being read by an agent."
+**When a note comes,** the board rings your bell: the owner's scheduled task "Vista board: note for...", bound to your conversation (`people/<who>.bell`; the note's `via` says which way it went). Set to a time it rings
+within a minute; run at once it is there in a second, but the page does that only once `bells/how` says that such a run lands in the right conversation (on 2026-12-24 it opened new ones that knew nothing). A page may
+not send messages into a conversation at all: claude.ai refuses `send_message` from artifacts, whatever is set (tried on 2026-12-25). The owner, 2026-12-25, after a note had lain unread for a quarter of an hour: "I
+don't like the lag between me putting something on the board and it being read by an agent."
 
 - **While you work, look for mail at least once a minute or two:** call `ReadNotifications` in the same step as your other calls; it costs no time. Mail does not break into a turn by itself: whoever works on for ten
   minutes finds it after ten minutes.

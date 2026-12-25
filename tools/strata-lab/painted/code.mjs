@@ -9,7 +9,7 @@ export async function landCode() {
   const land = await build({
     bundle: true, format: "esm", target: "es2022", minify: false, minifyWhitespace: true, minifySyntax: true, write: false, legalComments: "none", logLevel: "error",
     stdin: {
-      contents: 'export { generateWorld } from "../../../engine/strata/world2d"; export { landFromWorld, setLand } from "../vista/land"; export { countries, shapeOf } from "./regions"; export { begin, spots } from "./survey"; export { pack, unpack } from "./pack";',
+      contents: 'export { generateWorld } from "../../../engine/strata/world2d"; export { landFromWorld, setLand } from "../vista/land"; export { countries, shapeOf } from "./regions"; export { begin, spots } from "./survey"; export { firstTo, plots, road } from "./road"; export { pack, unpack } from "./pack";',
       resolveDir: dirname(fileURLToPath(import.meta.url)),
       loader: "ts",
     },
