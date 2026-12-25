@@ -596,7 +596,8 @@ const termite: Model = (seed, P) => {
     m = new Mesh("solid"),
     way = R() * TAU,
     n = [6, 5, 8, 7, 5, 7][habit],
-    wide = [0.21, 0.27, 0.2, 0.3, 0.19, 0.23][habit];
+    // (broad at the foot: a narrow one is taken for somebody in a hood)
+    wide = [0.3, 0.34, 0.29, 0.37, 0.3, 0.32][habit];
   // many spires, so close that they are one mound with several points
   for (let i = 0; i < (detail ? n : Math.min(n, 5)); i++) {
     const a = way + i * 2.39996,
