@@ -326,6 +326,8 @@ export const BIOMES: BiomeDef[] = [
   b(Z.OCEANIC, "Giant forest", { ground: "moss", grass: "#4c8c36", leaf: "#2f5c36", giants: 0.02, pines: 0.02, shrubs: 0.1, logs: 0.008, tufts: 0.35, tall: 3, trees: "pine 2, redwood 3", bushes: "fern 4" }),
   b(Z.CONTINENTAL, "Red maple lakes", { grass: "#b98a30", leaf: "#c23d1c", broad: 0.05, shrubs: 0.03, tufts: 0.5, tall: 3, trees: "maple 6, birch 1, spruce 0.7", bushes: "bush 1, fern 1" }),
   b(Z.ALPINE, "High peaks", { ground: "snow", pines: 0.01, tufts: 0, tall: 1, trees: "fir 1, spruce 1", bushes: "" }),
+  // (new ones, 2026-12-25: on trial, regions.ts `TRIAL`)
+  b(Z.OCEANIC, "Sea cliffs", { ground: "grass", grass: "#7f9a50", earth: "#d2b48c", leaf: "#4f6a34", bloom: "#e889b0", flowers: 0.05, shrubs: 0.004, broad: 0.001, tufts: 0.5, tall: 1, trees: "pine 1, juniper 1", bushes: "" }),
 ];
 
 /** A colour that stands for a biome on maps: its ground, its trees, or its grass. */
