@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, shoreAt, aloftWay, springGreen } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, shoreAt, aloftWay, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -876,6 +876,8 @@ export function opensTo(x: number, z: number): 1 | -1 | 0 {
   }
   return 0;
 }
+/** The countries the islands' fields are painted as, by name. */
+const FIELD: Record<string, number> = Object.fromEntries(["Lavender hills", "Mustard hills", "Poppy hills", "Green hills", "Canyon gardens"].map((n) => [n, id(n)]));
 /** The floating islands, for whoever asks from on top of them (../vista/aloft.ts). Those on the way lie in its own measure, for their two ends are where the bridges want them; those one only sees keep their shape however the way bends. */
 function islands(): Top[] {
   const o = ways.get(ALOFTS + 1);
@@ -902,7 +904,7 @@ function islands(): Top[] {
         r = this.rim(Math.atan2(this.z - z, x - this.x)),
         { h, level } = isleTop(k, q.s + u, q.d + v, x, z, this.inside(x, z), Math.hypot(x - this.x, z - this.z) / r);
       return { h: base + h, level: level > -1e8 ? base + level : -1e9 };
-    }, !!q.way, p.on, q.kind, of);
+    }, !!q.way, p.on, q.kind, of, q.kind === "great" || q.kind === "gardens" ? (x, z) => { const [u, v] = of(x, z), n = isleLand(k, q.s + u, q.d + v); return n ? FIELD[n] : undefined; } : undefined);
   });
 }
 const FLOODED = AT["Flooded forest"] + 1;

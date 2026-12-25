@@ -587,7 +587,7 @@ export function wander(x: number, z: number) {
 }
 /** The biome at a point (its borders wander a little), never water. */
 export function biomeAt(x: number, z: number, cell = 2) {
-  if (high) for (const t of tops()) if (t.inside(x, z) > -LEDGE) return t.biome;
+  if (high) for (const t of tops()) if (t.inside(x, z) > -LEDGE) return t.land?.(x, z) ?? t.biome;
   const sure = shaper ? shaper.sure(x, z) : -1;
   if (sure >= 0) return sure;
   wander(x, z);

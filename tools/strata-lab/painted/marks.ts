@@ -120,7 +120,7 @@ const MARKS: Record<string, () => Piece[][]> = {
     // the great island: the town on its steps, by thirds
     ...[0, 1, 2].map((t): Piece[] => town().filter((_, i) => i % 3 === t)),
     [{ model: "windmill", seed: 2, params: { lit: 0.5 }, s: 2392, d: 86, to: "out", size: 1.25 }, { model: "hayrack", seed: 0, s: 2370, d: 60, round: 0.4 }, { model: "hayrack", seed: 1, s: 2402, d: 54, round: 1.2 }],
-    [{ model: "castle", seed: 0, s: 2216 + GREAT.peak[0], d: GREAT.peak[1], to: "out", round: Math.PI }],
+    [{ model: "castle", seed: 0, s: 2216 + GREAT.crag[0], d: GREAT.crag[1], to: "out", round: Math.PI, size: 1.35 }],
     [{ model: "ancient-oak", seed: 0, s: 2098, d: 92, size: 2.6 }],
     [{ model: "stilthut", seed: 3, s: 2216 + GREAT.lake[0] + 22, d: GREAT.lake[1] - 34, to: "out", round: Math.PI, at: "water" }, { model: "flatboat", seed: 0, s: 2216 + GREAT.lake[0] + 4, d: GREAT.lake[1] - 12, at: "water", round: 0.7, afloat: true }],
     [{ model: "hoist", seed: 1, params: { drop: 16 }, s: 2150, d: -12.5, to: "out", round: Math.PI }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: 2138, d: -7 }],
