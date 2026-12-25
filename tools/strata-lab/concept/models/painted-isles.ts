@@ -2,7 +2,7 @@
 import { Mesh, add, clamp, hex, lerp, mix, norm, rng, smooth, tone, tube, type V3 } from "./mesh";
 import { facet, h1, mottle, r_ } from "./painted-kit";
 import { carve, layers } from "./painted-towers";
-import { isle } from "./isle";
+import { isle, isleOf } from "./isle";
 import type { Model } from "./types";
 
 const TAU = Math.PI * 2;
@@ -24,7 +24,9 @@ const HANGS = [[0, 1.5], [0.12, 1.18], [0.35, 1.03], [0.62, 0.88], [0.8, 0.66], 
 const BEDS = ["#c39a86", "#b0857a", "#d0ad97", "#a27a73", "#c7a28b", "#b39489", "#d6bba0"].map(hex), DARK = hex("#7d5b54"), STREAK = hex("#6d5652"), MOSS = hex("#66794a"), SHADE = hex("#8f7f9a"), ROOT = hex("#6e5443"), WATER = hex("#e6eff0"), WET = hex("#5d5a58");
 
 const islebody: Model = (seed, P) => {
-  const detail = clamp(Math.round(Number(P.detail ?? 2)), 0, 2), kind = ((Math.floor(seed) % 4) + 4) % 4, size = Number(P.size ?? [200, 170, 220, 90][kind]), I = isle(seed, size), D = I.deep, u = size / 200, ph = seed * 2.3 + 0.9,
+  const detail = clamp(Math.round(Number(P.detail ?? 2)), 0, 2), kind = ((Math.floor(seed) % 4) + 4) % 4, list = (v: unknown) => String(v ?? "").split(",").filter(Boolean).map(Number), own = list(P.rim),
+    // (its edge may be handed over: `rim` and `high`, numbers with commas between; then its breadth is theirs)
+    size = own.length > 7 ? 2 * Math.sqrt(own.reduce((t, r) => t + r * r, 0) / own.length) : Number(P.size ?? [200, 170, 220, 90][kind]), I = own.length > 7 ? isleOf(seed, own, list(P.high)) : isle(seed, size), D = Number(P.deep ?? I.deep), u = size / 200, ph = seed * 2.3 + 0.9,
     R = rng(Math.floor(seed) * 3301 + 17), m = new Mesh("solid", true), turf = P.turf ? hex(String(P.turf)) : MOSS, C = Math.cos(I.turn), S = Math.sin(I.turn),
     // (the edge at 360 angles: it is asked often here)
     E = Array.from({ length: 361 }, (_, i) => I.rim((i / 360) * TAU)), rim = (a: number) => { const x = ((((a / TAU) % 1) + 1) % 1) * 360, i = Math.floor(x); return lerp(E[i], E[i + 1], x - i); },
@@ -72,10 +74,13 @@ const islebody: Model = (seed, P) => {
   // ---- the tongues
   // (the large ones break up below into splinters, one far longer than the others)
   const all: Tongue[] = TONGUES[kind].flatMap((t, n): Tongue[] => {
-    if (t.r < 0.4) return [t];
+    if (t.r < 0.4) return [{ ...t }];
     const w = h1(n * 4.7 + ph) * TAU, put = (d: number, a: number): [number, number] => [t.at[0] + Math.cos(w + a) * d * t.r, t.at[1] + Math.sin(w + a) * d * t.r * (t.flat ?? 0.9)];
     return [{ ...t, to: t.to * (t.straight ? 0.72 : 0.66), stump: true }, { at: put(0.34, 0), r: t.r * 0.52, to: t.to, from: 0.42 * t.to }, { at: put(0.52, 2.4 + 0.6 * h1(n + ph)), r: t.r * 0.4, to: t.to * 0.82, from: 0.4 * t.to }, { at: put(0.6, 4.3 + 0.5 * h1(n * 2 + ph)), r: t.r * 0.3, to: t.to * 0.71, from: 0.4 * t.to }];
   });
+  // (they were set for an edge of ours: beneath another edge each keeps its share of the way out to it)
+  const ours = own.length > 7 ? isle(seed, size) : undefined, share = (t: Tongue) => { const a = Math.atan2(t.at[1], t.at[0]); return ours ? lerp(1, rim(a + I.turn) / ours.rim(a + ours.turn), smooth(0, 0.3, Math.hypot(...t.at))) : 1; };
+  if (ours) for (const t of all) { const f = share(t); (t.at = [t.at[0] * f, t.at[1] * f]), (t.r *= clamp(f, 0.72, 1.1)); }
   all.forEach((t, n) => {
     const half = size / 2, x = t.at[0] * half, z = t.at[1] * half, ax = x * C - z * S, az = x * S + z * C, end = -D * t.to * (0.96 + 0.08 * h1(n * 3.9 + ph)), top = t.from ? -D * t.from : -0.045 * size, own = beds.filter((b) => b.b > end && b.a < top), slant = h1(n * 5.3 + ph) * TAU, th = I.turn + 0.7 * (h1(n * 2.9 + ph) - 0.5);
     own[0] = { ...own[0], a: Math.max(own[0].a, end) };
@@ -90,7 +95,7 @@ const islebody: Model = (seed, P) => {
         const c = Math.cos(a - th), s = Math.sin(a - th) / (t.flat ?? 0.92);
         let r = half * t.r * line(t.from ? SPLINTER : t.stump && !t.straight ? STUMP : t.straight ? BLOCK : HANGS, g) * k ** (-1 / 12) / Math.hypot(c, s);
         // never out past the edge above it
-        const p = axis(y), far = (r: number) => { const X = p[0] + Math.cos(a) * r, Z = p[2] + Math.sin(a) * r; return Math.hypot(X, Z) - 0.95 * rim(Math.atan2(Z, X)); };
+        const p = axis(y), far = (r: number) => { const X = p[0] + Math.cos(a) * r, Z = p[2] + Math.sin(a) * r; return Math.hypot(X, Z) - (ours ? 0.95 - 0.3 * Math.min(1, q) : 0.95) * rim(Math.atan2(Z, X)); };
         if (far(r) > 0) { let lo = 0, hi = r; for (let i = 0; i < 9; i++) { const c = (lo + hi) / 2; far(c) > 0 ? (hi = c) : (lo = c); } r = Math.max(lo, 0.06 * half); }
         return r;
       },

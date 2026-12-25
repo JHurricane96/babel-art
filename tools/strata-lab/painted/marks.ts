@@ -37,6 +37,9 @@ const MARKS: Record<string, () => Piece[][]> = {
       [{ model: "ruin", seed: 2, s: COAST.isle[0], d: COAST.isle[1], size: 1.5 }, { model: "standing", seed: 1, s: COAST.isle[0] - 22, d: COAST.isle[1] - 9 }],
       // (boats that the sea has left lying)
       [{ model: "sailboat", seed: 1, s: 3090, d: 46, round: 0.6, up: -0.5 }, { model: "sailboat", seed: 4, s: 3132, d: 72, round: 2.1, up: -0.5 }],
+      // (a farm in the fjord: by the path, looking at the water; and its neighbours' on a ledge across, 155 m up in a hanging valley, with a ladder down)
+      [{ model: "fjordhouse", seed: 0, s: 4470, d: -44, to: "out", round: 0.15 }, { model: "fjordhouse", seed: 1, s: 4494, d: -50, to: "out", round: -0.2 }, { model: "hayrack", seed: 0, s: 4452, d: -34, round: 0.3 }],
+      [{ model: "fjordhouse", seed: 3, s: 4660, d: coastEdge(4660) + 318, to: "out", round: Math.PI }, { model: "fjordhouse", seed: 2, s: 4682, d: coastEdge(4660) + 322, to: "out", round: Math.PI - 0.3 }, { model: "hayrack", seed: 1, s: 4671, d: coastEdge(4660) + 334 }],
     ];
   },
   "Great canyon": () => [
@@ -63,6 +66,10 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "flatboat", seed: 0, s: 2060, d: 34, at: "water", round: 0.5, afloat: true }, { model: "flatboat", seed: 2, s: 2110, d: 58, at: "water", round: 2, afloat: true }],
     [{ model: "flatboat", seed: 1, s: 2560, d: 40, at: "water", round: 1.1, afloat: true }],
     [{ model: "lotusbed", seed: 0, s: 2300, d: 22, at: "water" }, { model: "lotusbed", seed: 1, s: 2326, d: 31, at: "water" }, { model: "lotusbed", seed: 2, s: 2350, d: 20, at: "water" }],
+    // (a village on stilts at the lake's near side, its nets and traps, a light for the evening; and a shrine by itself, half drowned)
+    [{ model: "stilthut", seed: 0, s: 2330, d: 38, to: "out", round: Math.PI, at: "water" }, { model: "stilthut", seed: 1, s: 2354, d: 50, to: "out", round: 2.6, at: "water" }, { model: "stilthut", seed: 2, s: 2306, d: 54, to: "out", round: 3.6, at: "water" }, { model: "stilthut", seed: 3, s: 2378, d: 36, to: "out", round: 2.9, at: "water" },
+      { model: "levernet", seed: 0, params: { up: 0.6 }, s: 2286, d: 32, to: "out", at: "water" }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: 2343, d: 27, at: "water" }, { model: "fishtrap", seed: 1, s: 2402, d: 46, at: "water" }, { model: "fishtrap", seed: 2, s: 2266, d: 50, round: 0.8, at: "water" }] as Piece[],
+    [{ model: "drownedshrine", seed: 1, s: 1700, d: 26, to: "out", round: Math.PI, at: "water" }],
   ],
 };
 export interface Stood { model: string; seed: number; params: Params; x: number; y: number; z: number; fx: number; fz: number; size: number; afloat?: boolean; r: number }
@@ -87,6 +94,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));

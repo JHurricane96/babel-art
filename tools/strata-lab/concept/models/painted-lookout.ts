@@ -2,7 +2,7 @@
 import { UP, along, clamp, cross, hex, lerp, mix, norm, rng, smooth, tone, type V3 } from "./mesh";
 import { TAU, azel } from "./painted";
 import { drawn } from "./painted-cold";
-import { built, sheet, stick, yard } from "./painted-homes";
+import { built, sheet, stick, yard, type Yard } from "./painted-homes";
 import { colours, h1, r_ } from "./painted-kit";
 import { block, frame, type Block } from "./painted-rocks";
 import { tufts, weathered } from "./painted-wayside";
@@ -12,28 +12,33 @@ const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 },
 /** Old cloth: what the sun has left of its colour. */
 const CLOTH = colours("#a3685a", "#7d8a93", "#c0b59d", "#b0925f");
 
+/**
+ * A wall of dry stone along a line (`at`: 0 to 1 of its `L` metres): longer stones below, its top cut to `high`, uneven; its blocks go into `blocks`.
+ * `size` 1: stones a hand can lift; `gap`: where a door or a window is (metres along it, height). `feet` gathers where grass may grow.
+ */
+export function drystone(R: () => number, Y: Yard, blocks: Block[], at: (s: number) => V3, L: number, high: (s: number) => number, thick: number, o: { size?: number; feet?: V3[]; gap?: (s: number, y: number) => boolean; from?: number } = {}) {
+  const D = Y.detail, k = o.size ?? 1, row = [0.52, 0.3, 0.235][D] * k, long = [1.1, 0.62, 0.46][D] * k;
+  for (let j = 0, y = o.from ?? -0.12; y < 2.6; j++) {
+    const h = row * (0.82 + 0.36 * h1(j * 3.7 + Y.ph));
+    for (let s = -long * h1(j * 5.1 + Y.ph) * 0.7; s < L; ) {
+      const w = long * (0.65 + 0.75 * h1(j * 7.3 + s * 2.9 + Y.ph)), a = Math.max(0, s), b = Math.min(L, s + w), q = (a + b) / 2;
+      s += w;
+      if (b - a < 0.12) continue;
+      // (the last course is cut to where the wall ends)
+      const t = Math.min(h, high(q / L) - y); if (t < 0.4 * h || o.gap?.(q, y + t / 2)) continue;
+      const p = at(q / L), e = at(clamp(q / L + 0.02)), f = at(clamp(q / L - 0.02)), e2 = h1(j * 1.9 + s * 3.3 + Y.ph);
+      blocks.push(block(R, [p[0], y + t / 2, p[2]], [((b - a) / 2) * 0.985, (t / 2) * (0.96 + 0.1 * e2), (thick / 2) * (0.86 + 0.26 * e2) * (1 - 0.1 * (y / 2))], frame(Math.atan2(e[2] - f[2], e[0] - f[0]), 0.03, R() * TAU), { skew: 0.09, corners: D ? 2 : 0, bite: 0.88, worn: 0.1, tint: R() }));
+    }
+    y += h * 0.97;
+  }
+  if (o.feet) for (const s of steps(0, 1, Math.round(L))) o.feet.push(along(at(s), [1, 0, 0], thick * 0.6 * (h1(s * 9) > 0.5 ? 1 : -1)));
+}
+
 const lookout: Model = (seed, P) => {
   const Y = yard(seed, P), R = rng(Math.floor(seed) * 613 + 11), D = Y.detail, habit = ((Math.floor(seed) % 4) + 4) % 4, blocks: Block[] = [], paint = weathered(Y.ph, 0.35), feet: V3[] = [],
     // a stone laid down: middle, half sizes, turned; none quite true
     lay = (c: V3, half: V3, yaw: number, o: { dip?: number; way?: number; skew?: number; worn?: number; corners?: number } = {}) => blocks.push(block(R, c, half, frame(yaw, o.dip ?? 0.03, o.way ?? R() * TAU), { skew: o.skew ?? 0.09, corners: D ? (o.corners ?? 2) : 0, bite: 0.88, worn: o.worn ?? 0.1, tint: R() })),
-    /** A wall of dry stone along a line: longer stones below, a joint never over a joint, its top uneven. */
-    wall = (at: (s: number) => V3, L: number, high: (s: number) => number, thick: number) => {
-      const row = [0.52, 0.3, 0.235][D], long = [1.1, 0.62, 0.46][D];
-      for (let j = 0, y = -0.12; y < 2.6; j++) {
-        const h = row * (0.82 + 0.36 * h1(j * 3.7 + Y.ph));
-        for (let s = -long * h1(j * 5.1 + Y.ph) * 0.7; s < L; ) {
-          const w = long * (0.65 + 0.75 * h1(j * 7.3 + s * 2.9 + Y.ph)), a = Math.max(0, s), b = Math.min(L, s + w), q = (a + b) / 2;
-          s += w;
-          if (b - a < 0.12) continue;
-          // (the last course is cut to where the wall ends)
-          const t = Math.min(h, high(q / L) - y); if (t < 0.4 * h) continue;
-          const p = at(q / L), e = at(clamp(q / L + 0.02)), f = at(clamp(q / L - 0.02)), e2 = h1(j * 1.9 + s * 3.3 + Y.ph);
-          lay([p[0], y + t / 2, p[2]], [((b - a) / 2) * 0.985, (t / 2) * (0.96 + 0.1 * e2), (thick / 2) * (0.86 + 0.26 * e2) * (1 - 0.1 * (y / 2))], Math.atan2(e[2] - f[2], e[0] - f[0]));
-        }
-        y += h * 0.97;
-      }
-      for (const s of steps(0, 1, Math.round(L))) feet.push(along(at(s), [1, 0, 0], thick * 0.6 * (h1(s * 9) > 0.5 ? 1 : -1)));
-    },
+    wall = (at: (s: number) => V3, L: number, high: (s: number) => number, thick: number) => drystone(R, Y, blocks, at, L, high, thick, { feet }),
     /** A long strip of old cloth, tied at `a`, that the wind takes along `d`; it runs out into threads. */
     cloth = (a: V3, d: V3, w: number, l: number, i: number) => {
       const c = mix(CLOTH[i % CLOTH.length], hex("#b9b0a0"), 0.25 * h1(i * 3 + Y.ph)), side = norm(cross(d, UP)), at = (u: number, v: number): V3 => { const p = along(a, d, l * v * (0.72 + 0.12 * Math.sin(v * 4 + i)), UP, -l * (0.12 * v + 0.55 * v * v)); return along(p, UP, u * w * 0.5 * (0.35 + 0.65 * smooth(0, 0.25, v)) * (1 - 0.25 * v), side, 0.09 * l * Math.sin(v * 7 + i * 2 + u) * v); };
