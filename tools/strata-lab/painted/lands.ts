@@ -7,7 +7,7 @@ import { floodedAt } from "./regions";
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
-  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift", "windthorn", "tallwood", "youngwood", "deadwood", "fallenwood", "flamewood", "cottonwood", "ledgejuniper"];
+  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift", "windthorn", "tallwood", "youngwood", "deadwood", "fallenwood", "flamewood", "cottonwood", "ledgejuniper", "halfwood"];
 /** The trees that stand in deep water: how tall each of the six is by itself (m), and how far it goes on under the water. */
 const FLOODED: Record<string, { h: number[]; under: number }> = {
   rootwood: { h: [16.1, 12.7, 17.4, 17.5, 16.1, 10.8], under: 2.4 }, tallwood: { h: [34, 30, 32, 39, 30, 28], under: 2.4 }, youngwood: { h: [4.6, 4.9, 4.2, 3.9, 5.8, 4.3], under: 1.2 },
@@ -185,6 +185,8 @@ Object.assign(RULES, {
   "High peaks": [t("snow-spruce", 26, 0.5, [13, 24], { patch: [110, 0.34], steep: 0.6, snow: true }), t("snow-fir", 30, 0.45, [13, 22], { patch: [110, 0.34], steep: 0.6, snow: true }), t("serac", 260, 0.3, [3, 8], { n: [3, 8], spread: 14, steep: 0.8, snow: true })],
 } satisfies Record<string, Rule[]>);
 const byBiome = BIOMES.map((b) => [...(RULES[b.name] ?? []), ...(COVER[b.name] ?? [])]);
+// (a name that is not in the list had no number: the page stopped where the first of it was wanted, 24 km into a day)
+for (const r of byBiome.flat()) if (!Object.values(LAND_NAMES).includes(r.of)) throw new Error(`no kind ${r.of}: put it at the end of NAMES`);
 for (const k of [...Object.keys(RULES), ...Object.keys(COVER)]) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
 /** Trees that have turned are numbered 50 on from their kind. */
 export const AUTUMN = 50;
