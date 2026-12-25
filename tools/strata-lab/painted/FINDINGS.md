@@ -101,6 +101,11 @@ Maples from 11.95 km, noon, 30x, 40 m up, 4 s, 1920x980 after the brushes, a rea
 - **On the page itself** (99517ec, `leaps.js`, 30x, 700 s from 0 and from 20 km, 106 km in all): the camera went more than 5 m up or down within half a second 15 times: 20261224 3, 25 2, 26 5, 29 5 (four of them at one jungle tower); 7 in the high peaks, 2 in the rice terraces, 1 each in fire land and golden plains. Through no wall and no trunk on these ways. Not walked: some 12 to 20 km and the ends of the days, the high peaks at the end of 20261225 among them, where `hops.ts` has the most.
 - **Again:** `npx tsx tools/strata-lab/painted/tester/hops.ts 20261224`
 
+### 00e. The gliding camera is jolted by a narrow ridge (1dde7ca, 20261225, high peaks, 38.951 km)
+- **Seen:** at 30x, its own height, the camera goes down 3 cm a frame, then up 23 and 18 cm in two frames, then glides on. The ground under it rises some 1.6 m within 4 m; the camera is as low as 4.1 m over it there. By numbers, frame by frame; not seen in pictures.
+- **Again:** `jolt '{"at":38.75,"til":39.05,"pace":30}' --seed=20261225` (two minutes, no card needed).
+- **How often:** the one jolt of its kind in 74 km at 30x over 20261224 and 25 (`leaps.js`); the next hardest are 7 and 8 cm in a frame (20261225 14.565 km, 20261224 1.812 km). Not looked at: 1x and 6x there, other days.
+
 ### 00d. The camera goes through something built (20261224, jungle towers, 38.396 km)
 - **Seen:** the camera goes straight at a house on stilts, through it, and out behind, within 0.6 s at 30x; then close by the roofs of three more: `camera-through-house-38.40km-99517ec.jpg`. The hamlet stands across the way.
 - **Where:** set off at 36.8 km; in cb81fc8 at the same place, and once more in a hamlet at 40.017 km. Set off at 38.2 km the way is another and no hamlet is near.
