@@ -1,21 +1,20 @@
-// The party: four travellers, always the same, who walk before us and lead; and where the camera goes to see them. (The owner, 2026-12-25: "The camera just goes on the bridge but doesn't follow travelers, unlike the previous sprite
+// The party: three grown travellers, always the same, who walk before us and lead (four with characters of their own until 2026-12-25; the owner: "I think we should stick with 3 adult travelers"); and where the camera goes to see them. (The owner, 2026-12-25: "The camera just goes on the bridge but doesn't follow travelers, unlike the previous sprite
 // Vista." docs/strata-floating-islands.md.) From behind as a rule, along the way itself, for the eye goes there some metres up anyway; beside a bridge, out over what it goes over, while they cross it. One shot goes over into the other
 // slowly, and nothing is ever cut. Behind `?party` until the owner has seen it. Arithmetic only: metres of the world, x east, z north; seconds.
 import type { Deck } from "./decks";
-import { PARTY as WHO, handed, leapAt, leapOf } from "../concept/models/painted-party";
+import { PARTY as WHO, leapAt, leapOf } from "../concept/models/painted-party";
 import type { Moment } from "./herd";
 import { ACT } from "./poses";
 import type { Act } from "../concept/models/painted-party";
 /** Who they are (concept/models/painted-party.ts): how far behind the first each goes (m), and how far to the side of the way. */
 export const PARTY = [
-    // (two and two, loosely: in a row one would hide the next)
-    { kind: "party-guide", back: 0, side: 0.9 },
-    { kind: "party-child", back: 1.5, side: -1.1 },
-    { kind: "party-old", back: 4.6, side: 1.3 },
-    { kind: "party-bearer", back: 6.3, side: -0.9 },
+    // (loosely: in a row one would hide the next)
+    { kind: "walker-red", back: 0, side: 0.9 },
+    { kind: "walker-ochre", back: 2.1, side: -1.1 },
+    { kind: "walker-blue", back: 4.7, side: 1.2 },
   ],
   /** How far behind the first of them their middle is. */
-  MIDDLE = 3.1,
+  MIDDLE = 2.3,
   /** As large as all people here are: a little more than life. */
   LARGE = 1.3;
 type Way = (s: number) => [number, number];
@@ -42,8 +41,7 @@ interface Rest { s: number; x: number; z: number; face: number; act: Act; from: 
 /** From this pace on they run (m/s). */
 const RUNS = 2.4;
 const known = new WeakMap<Stones, Map<string, (Rest | undefined)[]>>();
-/** They gather on the large stone in the middle: the first stays where one lands and takes the old one's hand, the child goes on to the middle and points, the old one looks back for the last till they stand there; and when that one is there, on they go, the first before
- * the others. */
+/** They gather on the large stone in the middle: the first goes on to its edge and points to where it goes on, the second looks back for the last; and when that one is there, on they go, one after the other. */
 function rests(l: Stones, v0: number): (Rest | undefined)[] {
   const key = v0.toFixed(1), v = Number(key), was = known.get(l) ?? new Map<string, (Rest | undefined)[]>();
   known.set(l, was);
@@ -51,23 +49,20 @@ function rests(l: Stones, v0: number): (Rest | undefined)[] {
   let k = 0;
   l.forEach((q, i) => { if (i && i < l.length - 1 && q.r > 4 && (!k || q.r > l[k].r)) k = i; });
   const none: (Rest | undefined)[] = PARTY.map(() => undefined);
-  // (the hand takes some two seconds: at a run they go on without)
+  // (at a run nobody waits)
   if (!k || k > l.length - 3 || v > RUNS) return was.set(key, none), none;
-  const far = PARTY.map((o) => o.back * (1 + APART)), nth = (kind: string) => PARTY.findIndex((o) => o.kind === kind), [G, C, O, B] = ["party-guide", "party-child", "party-old", "party-bearer"].map(nth),
-    come = PARTY.map((o) => gapOf(o.kind, l, k - 1, v)), on = gapOf("party-guide", l, k, v), here = l[k],
-    old = come[O], h = handed(old.wide / LARGE, old.rise / LARGE), secs = (s: number) => old.lo + ((old.hi - old.lo) * s) / old.o.seconds,
+  const far = PARTY.map((o) => o.back * (1 + APART)), [R, O, B] = [0, 1, 2],
+    come = PARTY.map((o) => gapOf(o.kind, l, k - 1, v)), on = gapOf(PARTY[R].kind, l, k, v), here = l[k],
     // (the metres of the first of them: when the last has landed, and has had a moment)
     all = come[B].hi + far[B] + 0.7 * v,
     place = (i: number, s: number, x: number, z: number, face: number, act: Act, from: number, to: number, until: number): Rest => { const turn = Math.min(1.6 * v, 0.4 * (until - s)); return { s, x, z, face, act, from, to, until, turn, off: turn, look: 1, lands: come[i].hi, leaves: here.s + here.r }; },
-    ahead = Math.atan2(old.ux, old.uz), next = Math.atan2(on.ux, on.uz), inn = (m: number, side: number): [number, number] => [here.x + on.ux * m + on.uz * side, here.z + on.uz * m - on.ux * side],
-    hx = old.a.x + old.ux * (old.from + h.x * LARGE) + old.uz * h.z * LARGE, hz = old.a.z + old.uz * (old.from + h.x * LARGE) - old.ux * h.z * LARGE,
+    ahead = Math.atan2(come[B].ux, come[B].uz), next = Math.atan2(on.ux, on.uz), inn = (m: number, side: number): [number, number] => [here.x + on.ux * m + on.uz * side, here.z + on.uz * m - on.ux * side],
     // (nobody waits where a leap begins already: at 6x that is well before the edge)
-    edge = Math.min(0.16 * here.r, gapOf("party-child", l, k, 1.7 * v).lo - here.s - 0.6),
-    [cx, cz] = inn(edge, -2.4), [ox, oz] = inn(-0.25 * here.r, -2.1), [bx, bz] = inn(-0.58 * here.r, -2), long = here.s - l[k - 1].s, d = Math.hypot(here.x - l[k - 1].x, here.z - l[k - 1].z);
-  none[G] = place(G, Math.max(come[G].hi + 0.3, l[k - 1].s + ((old.from + h.x * LARGE) / d) * long), hx, hz, ahead + h.turn, "give", secs(h.from) + far[O] - 1.1 * v, secs(h.to) + far[O], all);
-  none[C] = place(C, here.s + edge, cx, cz, next + 0.5, "point", all - far[C] - 7 * v, all - far[C] - 1.5 * v, all + 5.5 - far[C]);
-  none[B] = place(B, Math.max(come[B].hi + 0.4, here.s - 0.58 * here.r), bx, bz, next - 0.4, "wait", 1e9, 1e9, all + 12.5 - far[B]);
-  none[O] = place(O, here.s - 0.25 * here.r, ox, oz, ahead + 2.5, "back", come[B].lo + far[B] - far[O] - 2 * v, none[B]!.s + far[B] - far[O] + 0.9 * v, all + 9.5 - far[O]);
+    edge = Math.min(0.16 * here.r, gapOf(PARTY[R].kind, l, k, 1.7 * v).lo - here.s - 0.6),
+    [rx, rz] = inn(edge, -1.6), [ox, oz] = inn(-0.25 * here.r, 1.9), [bx, bz] = inn(-0.58 * here.r, -1.4);
+  none[R] = place(R, here.s + edge, rx, rz, next + 0.3, "point", all - 7 * v, all - 1.5 * v, all);
+  none[B] = place(B, Math.max(come[B].hi + 0.4, here.s - 0.58 * here.r), bx, bz, next - 0.4, "wait", 1e9, 1e9, all + 10.5 - far[B]);
+  none[O] = place(O, here.s - 0.25 * here.r, ox, oz, ahead - 2.5, "back", come[B].lo + far[B] - far[O] - 2 * v, none[B]!.s + far[B] - far[O] + 0.9 * v, all + 5.5 - far[O]);
   was.set(key, none);
   return none;
 }
@@ -93,7 +88,7 @@ function leaping(kind: string, l: Stones, own: number, v0: number, pace: number,
   while (j < n - 1 && s >= l[j + 1].s) j++;
   const g = gap(j);
   if (s >= g.lo && s <= g.hi) {
-    // (the bearer and the old one leap off from standing, and come to it in the middle of a step: for the first moment something of that step is left. The artist)
+    // (whoever leaps off from standing comes to it in the middle of a step: for the first moment something of that step is left. The artist)
     const t = ((s - g.lo) / (g.hi - g.lo)) * g.o.seconds, p = leapAt(kind, t, g.wide / LARGE, g.rise / LARGE), step = 1 - smooth(0, 0.2, t);
     return { x: g.a.x + g.ux * (g.from + p.x * LARGE), z: g.a.z + g.uz * (g.from + p.x * LARGE), y: g.a.y + p.y * LARGE, dx: g.ux, dz: g.uz, v, clip: step > 0.5 ? ACT[v0 > RUNS ? "run" : "walk"] : ACT.leap, u: step > 0.5 ? 0.5 : p.u, to: step <= 0 ? undefined : step > 0.5 ? [ACT.leap, p.u, 1 - step] : [ACT[v0 > RUNS ? "run" : "walk"], 0.5, step] };
   }
