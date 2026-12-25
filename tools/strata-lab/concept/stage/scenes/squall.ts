@@ -1,5 +1,5 @@
 // A thunderstorm over open grassland, in two films (recipes/thunderstorm.md).
-//   --view=real   real time, 42 s: the storm's front has gone over us; its rain comes over the fields, takes the village, the trees, and then us
+//   --view=real   real time, 50 s: the storm's rain is 900 m off; it comes over the fields, takes the village, the trees, and then us
 //   --view=pass   sped up some six times, 58 s: all of it, from the darkening in the west to the light behind it
 // The owner of the first try (2026-12-25): "it's too fast"; "the rain coming from the clouds and then the screen filling with different rain, it's incoherent. There should be only 1 source of the rain"; "doesn't read as rain, it's like a curtain
 // of something"; "a bit weird that the rest of the sky is so clear and there's one cloud that's bringing the rain"; "maybe you can have 1 sped up version and one real time version".
@@ -24,16 +24,16 @@ const ROAD = route([[26, 40], [9, 14], [2, -10], [-12, -42], [-44, -72], [-88, -
 
 /** All that differs between the two films. */
 function run(real: boolean) {
-  const SECS = real ? 42 : 58, F = real ? (t: number) => -330 + 22 * t : through([[0, -3500, 105], [27, -500], [32, 60], [41, 1050], [50, 2150], [SECS, 3250, 140]]), S: Squall = { to: TO, front: F, base: 620, top: 4300 }, rain = rainOf(3), here = (t: number) => rain.at(-F(t), 0);
+  const SECS = real ? 50 : 58, F = real ? (t: number) => -620 + 22 * t : through([[0, -3500, 105], [27, -500], [32, 60], [41, 1050], [50, 2150], [SECS, 3250, 140]]), S: Squall = { to: TO, front: F, base: 620, top: 4300 }, rain = rainOf(3), here = (t: number) => rain.at(-F(t), 0);
   const over = (t: number) => smooth(-1500, 150, F(t)) * (1 - smooth(1700, 3000, F(t))), near = (t: number) => smooth(-4200, -900, F(t)) * (1 - smooth(1900, 3300, F(t)));
   // (where: ahead of the front line, to the side, up; those with a line are before the rain, or behind it; the others light it from inside)
-  const BOLTS: { t: number; at: V3; line?: number }[] = real ? [{ t: 14.2, at: [-225, -330, 740], line: 2.2 }, { t: 23.4, at: [-900, 160, 700] }, { t: 34.5, at: [-1050, -300, 700] }]
+  const BOLTS: { t: number; at: V3; line?: number }[] = real ? [{ t: 14.2, at: [-225, -330, 740], line: 2.2 }, { t: 26.4, at: [-900, 160, 700] }, { t: 39.5, at: [-1050, -300, 700] }]
     : [{ t: 6.2, at: [-420, 500, 1500] }, { t: 12.8, at: [-190, -420, 740], line: 9 }, { t: 20.6, at: [-180, 330, 740], line: 7 }, { t: 27.2, at: [-240, -260, 740], line: 3 }, { t: 34.6, at: [-900, -500, 700] }, { t: 40.4, at: [-1200, 300, 700] }, { t: 48.8, at: [-1500, -600, 760] }];
   const glow = (t: number) => BOLTS.reduce((k, b) => { const s = strike(t, b.t); return s > k.power ? { at: b.at, power: s } : k; }, { at: BOLTS[0].at, power: 0 });
-  const YAW = real ? through([[0, -43, 0], [14, -40], [29, -35], [SECS, -31, 0]]) : through([[0, -42, 0], [20, -40], [30, -34], [37, -16], [44, 30], [50, 72], [SECS, 98, 0]]), PITCH = real ? through([[0, 15, 0], [12, 13], [27, 9], [SECS, 8, 0]]) : through([[0, 11, 0], [18, 13], [27, 19], [33, 17], [41, 11], [50, 11], [SECS, 12, 0]]);
+  const YAW = real ? through([[0, -44, 0], [16, -42], [34, -36], [SECS, -31, 0]]) : through([[0, -42, 0], [20, -40], [30, -34], [37, -16], [44, 30], [50, 72], [SECS, 98, 0]]), PITCH = real ? through([[0, 13, 0], [16, 13], [32, 10], [SECS, 8, 0]]) : through([[0, 11, 0], [18, 13], [27, 19], [33, 17], [41, 11], [50, 11], [SECS, 12, 0]]);
   const camera = (t: number) => { const a = YAW(t) * rad, b = PITCH(t) * rad; return { at: EYE, look: [EYE[0] + 30 * Math.sin(a) * Math.cos(b), EYE[1] + 30 * Math.sin(b), EYE[2] - 30 * Math.cos(a) * Math.cos(b)] as V3 }; };
   // a day with clouds; toward the storm the light goes, by and by
-  const DAY = { top: "#6d9ac2", low: "#ccd8dc", air: "#b8c6cc" }, DARK = { top: "#56646e", low: "#a3ada8", air: "#7c8a8e" }, LATE = { top: "#6f98bc", low: "#e8dcc8", air: "#c0c8c8" };
+  const DAY = { top: "#6d9ac2", low: "#ccd8dc", air: "#b8c6cc" }, DARK = { top: "#56646e", low: "#dcd6c0", air: "#8c989a" }, LATE = { top: "#6f98bc", low: "#e8dcc8", air: "#c0c8c8" };
   const light = (t: number) => { const k = over(t), back = smooth(1900, 3300, F(t)), pick = (n: "top" | "low" | "air") => mix(mix(hex(DAY[n]), hex(LATE[n]), back), hex(DARK[n]), k); return { sun: lerp(0.86, 0.5, near(t)), ambient: lerp(1, 0.68, k), exposure: lerp(1, 1.2, k), top: pick("top"), low: pick("low"), air: mix(pick("air"), hex("#74848e"), 0.6 * near(t) * (1 - back)) }; };
   // the gust runs before the rain
   const wind = (t: number) => 0.35 + 0.8 * smooth(-150, 260, F(t)) * (1 - 0.55 * smooth(1300, 2300, F(t)));
@@ -45,13 +45,13 @@ const scene = (asked: string): Stage => {
   const bare = asked.includes("bare"), real = asked.includes("real"), Q = run(real), { S, SECS, glow } = Q;
   return {
     name: "Thunderstorm", camera: { ...Q.camera(0), fov: 58, far: 24000, near: 0.3 }, sun: { ...SUN, color: "#ffe4bc", power: 6, reach: 70, centre: [0, 0, -8] },
-    sky: { top: "#6d9ac2", low: "#ccd8dc", glow: "#ffeccc", glowPower: 0.2, clouds: 0, body: { ...S, colours: { sun: "#f4e2c8", sky: "#8f9aa6", under: "#333a3c", haze: "#b0bac0" }, clear: 15000, flash: glow, grows: 0.01, climb: real ? 5 : 26, rain: { dark: "#454b4c", light: "#7f8784", sight: 230 }, leak: real ? [70, 0.92] : [820, 0.55], size: asked.includes("film") ? 0.5 : 1 } }, ambient: { sky: "#b2bfcc", ground: "#8c9468", power: 1.7 },
+    sky: { top: "#6d9ac2", low: "#ccd8dc", glow: "#ffeccc", glowPower: 0.2, clouds: 0, body: { ...S, colours: { sun: "#f4e2c8", sky: "#8f9aa6", under: "#333a3c", haze: "#b0bac0" }, clear: 15000, flash: glow, grows: 0.01, climb: real ? 5 : 26, rain: { dark: "#454b4c", light: "#838c8a", sight: 270 }, leak: real ? [70, 0.92] : [820, 0.55], size: asked.includes("film") ? 0.5 : 1 } }, ambient: { sky: "#b2bfcc", ground: "#8c9468", power: 1.7 },
     air: { color: "#b8c6cc", glow: "#f4e6cc", density: 0.00016, base: 0, fall: 260, start: 120, sky: 0.02 },
     ground: { y, far: 7000, sheen: 0.7, grain: 0.7, wide: 3.2, colour: (x, z, h) => { const r = Math.hypot(x, z), c = tone(hue(x, z), 0.86 + 0.26 * n01(x / 3, z / 3, 7)), i = Math.floor((x * 0.9 + z * 0.4 + 40 * n01(x / 200, z / 200, 8)) / 130), j = Math.floor((z * 0.9 - x * 0.4) / 95), f = [hex("#8fa64e"), hex("#c4b45c"), hex("#6f8f44"), hex("#a9a24e")][Math.floor(n01(i * 3.7, j * 5.3, 9) * 3.99)], w = r < 520 ? road(x, z) : 99; return mix(mix(mix(c, f, 0.7 * smooth(140, 420, r)), hex("#b49a72"), 0.85 * smooth(2.3, 1.5, w)), hex("#6f86a0"), smooth(40, 190, h) * smooth(1700, 3000, r)); } },
     grade: { hues: 0.4, exposure: 0.97, saturation: 1.06, contrast: 1.1, shadows: "#dfe8f4", lights: "#fff6e8", vignette: 0.24 }, bloom: 0.7, flash: { at: (t) => glow(t).power, az: 320, el: 40, color: "#d4e2ff", power: 1.3 },
     build(s) { if (!bare) country(s); },
-    flows(s) { const R = rng(31), li = (t: number) => Q.light(t).ambient * (1 + 0.6 * glow(t).power), one = { ...S, seed: 3, colour: "#8a9394", light: li };
-      return [drops({ ...one, n: 12000, reach: 17, long: 0.7, thin: 0.7 }), drops({ ...one, n: 26000, reach: 75, long: 1.3, thin: 0.8 }), ...(real ? [] : [rainbow({ sun: sd, far: 1500, from: EYE, power: (t) => 0.17 * smooth(50, 55, t) })]),
+    flows(s) { const R = rng(31), li = (t: number) => Q.light(t).ambient * (1 + 0.6 * glow(t).power), one = { ...S, seed: 3, colour: "#a4aeb0", light: li };
+      return [drops({ ...one, n: 12000, reach: 17, long: 0.7, thin: 0.7 }), drops({ ...one, n: 26000, reach: 75, long: 1.3, thin: 0.8 }), ...(real ? [] : [rainbow({ sun: sd, far: 420, from: EYE, power: (t) => 0.2 * smooth(50, 55, t) })]),
         ...Q.BOLTS.flatMap((b) => (b.line ? [stroke({ from: placeIn(S, b.t, b.at[0], b.at[1], S.base + 70), to: placeIn(S, b.t, b.at[0] + 80 * (R() - 0.5), b.at[1] + 260 * (R() - 0.5), -10), eye: EYE, wide: b.line * 0.8, seed: Math.round(b.t * 3), on: (t) => strike(t, b.t) })] : [])), ...(bare ? [] : meadow(s, Q, real))]; },
     film: { secs: SECS, camera: Q.camera, light: Q.light, wind: Q.wind, blow: wayOf(S) },
   };
