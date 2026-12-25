@@ -1,7 +1,8 @@
 // The painted page's worker: makes the day's world and land, finds its places, and builds bands of the grids (as Vista's
 // does, ../vista/worker.ts), with few trees left of the many Vista grows.
 import { generateWorld } from "../../../engine/strata/world2d";
-import { TREE_KINDS, hash2 } from "../vista/common";
+import { KIND, TREE_KINDS, hash2 } from "../vista/common";
+import { rimIn } from "./rims";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt } from "../vista/journey";
 import { landFromWorld, setLand, shaped } from "../vista/land";
@@ -114,7 +115,13 @@ function work(job: any) {
     for (const v of own?.tall ?? []) few.push(v);
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from([...lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far), ...own!.low]);
+    // (what is planted has asked how deep the water is: from here on a pool's points and the dry ones say how far off its edge is)
+    if (b.shore) for (let i = 0; i < b.shore.length; i++) if (b.kind[i * 2 + 1] !== 255 || b.kind[i * 2] === KIND.POOL) b.nrm[i * 4 + 2] = b.shore[i];
+    delete b.shore;
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
+  } else if (job.type === "rim") {
+    const rim = rimIn(job.x0, job.z0, job.size, job.fine ? 1 : 2, job.fine);
+    post({ rim }, rim ? [rim.pos.buffer, rim.nor.buffer, rim.idx.buffer] : []);
   } else if (job.type === "farther") {
     const world = farther(job.heights, job.spec);
     post({ world }, world.map((o) => o.buffer));
