@@ -1553,6 +1553,8 @@ const PARTYING = WITH_PARTY,
     narrow: (s, side) => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)),
     stones: (s) => stonesAt(s),
     tread: (a, b) => treads(road1, a, b, works.tread(a, b, grids.height(a, b))),
+    // (as the model has them: concept/models/painted-canyon.ts, `grip`)
+    hand: (s) => { const m = marked(s), d = road1?.decks?.find((q) => /bridge/.test(q.kind) && m > q.from - 2 && m < q.to + 2), x = d ? Math.max(-1, Math.min(1, (2 * (m - d.mid)) / (d.to - d.from))) : 1; return { high: 1.02 - 0.12 * (1 - x * x), out: 0.68 }; },
     rope: (s) => { const m = marked(s); let k = 0; for (const d of road1?.decks ?? []) if (/bridge/.test(d.kind)) k = Math.max(k, smooth(d.from - 0.6, d.from + 0.8, m) * smooth(d.to + 0.6, d.to - 0.8, m)); return k; },
   },
   /** The gaps with stones on the road as it lies now (decks.ts), by the way. */

@@ -263,8 +263,8 @@ export class Walker {
   }
   /** The body from the hips up, but for the arms: what the legs hang on. */
   private trunk(t: number) {
-    const M = this.manner, { e, run, leap } = this.beat(t), late = this.beat(t - 0.05 * this.slow), yaw = this.heading(t), d = 0.05, M0 = this.hips(t), idle = 1 - smooth(0.05, 0.45, Math.hypot(...[0, 2].map((i) => (this.hips(t + d)[i] - this.hips(t - d)[i]) / (2 * d)))), shift = idle * this.shifts(t), P: V3 = [M0[0] + Math.cos(yaw) * 0.046 * shift, M0[1] - 0.012 * Math.abs(shift), M0[2] - Math.sin(yaw) * 0.046 * shift], P0 = this.hips(t - d), P1 = this.hips(t + d), v: V3 = mul(sub(P1, P0), 1 / (2 * d)), Q0 = this.hips(t - WIDE), Q1 = this.hips(t + WIDE), a = mul(add(sub(Q1, mul(M0, 2)), Q0), 1 / (WIDE * WIDE)), f: V3 = [Math.sin(yaw), 0, Math.cos(yaw)], fast = dot(v, f) * this.slow, push = clamp((dot(a, f) * this.size) / 9.81, -0.35, 0.35),
-      lean = (lerp(2.5, 4 + 1.05 * clamp(fast, 2, 8), run) + M.lean + this.bent(t)) * DEG + 0.5 * push, side = this.stood(t) * (1 - idle) + 1.5 * shift;
+    const M = this.manner, { e, run, leap } = this.beat(t), late = this.beat(t - 0.05 * this.slow), yaw = this.heading(t), d = 0.05, M0 = this.hips(t), idle = 1 - smooth(0.05, 0.45, Math.hypot(...[0, 2].map((i) => (this.hips(t + d)[i] - this.hips(t - d)[i]) / (2 * d)))), shift = idle * this.shifts(t), P: V3 = [M0[0] + Math.cos(yaw) * 0.046 * shift, M0[1] - 0.012 * Math.abs(shift) - 0.05 * this.careful, M0[2] - Math.sin(yaw) * 0.046 * shift], P0 = this.hips(t - d), P1 = this.hips(t + d), v: V3 = mul(sub(P1, P0), 1 / (2 * d)), Q0 = this.hips(t - WIDE), Q1 = this.hips(t + WIDE), a = mul(add(sub(Q1, mul(M0, 2)), Q0), 1 / (WIDE * WIDE)), f: V3 = [Math.sin(yaw), 0, Math.cos(yaw)], fast = dot(v, f) * this.slow, push = clamp((dot(a, f) * this.size) / 9.81, -0.35, 0.35),
+      lean = (lerp(2.5, 4 + 1.05 * clamp(fast, 2, 8), run) + M.lean + this.bent(t) + 21 * this.careful) * DEG + 0.5 * push, side = this.stood(t) * (1 - idle) + 1.5 * shift;
     const pelvis = turned(0.45 * lean + 1.5 * DEG * run, (-4.5 - 2.5 * run) * DEG * M.twist * e, (0.6 * run - 3.6) * DEG * side), chest = turned(lean, (6 + 6.5 * run) * DEG * M.twist * late.e, 1.4 * DEG * side);
     return { P, yaw, v, a, e, late, run, leap, lean, pelvis, chest, side, fast };
   }
@@ -299,6 +299,10 @@ export class Walker {
   gaze?: (t: number) => { right: number; up: number };
   /** What an arm does instead of swinging, and how much of it (0 to 1). */
   arms?: (t: number, side: "right" | "left") => { much: number; arm: Arm } | undefined;
+  /** Where a hand is to be instead (its middle, in the body's own frame about the ground under the hips: ahead, up, to the right), and how much of that: a rope it holds. */
+  grip?: (t: number, side: "right" | "left") => { much: number; at: V3 } | undefined;
+  /** How careful they go: stooped, and with bent knees (0 to 1). */
+  careful = 0;
   pose(t: number): Pose {
     const T = this.trunk(t), M = this.manner, b = T.yaw, look = this.gaze?.(t) ?? { right: 0, up: 0 }, P: V3 = [0, BODY.stand, 0], pelvis: Joint = { p: P, r: T.pelvis };
     // up the back: each part turned some more than the one below; the breath, when there is time for it
@@ -320,7 +324,13 @@ export class Walker {
       const [sw, ou, be, tw] = q.map((v) => v * DEG), sh = add(chest.p, by(chest.r, [BODY.shoulder[0], BODY.shoulder[1] - BODY.chest, s * BODY.shoulder[2]])),
         // (hanging, it is turned ahead about the shoulder, then out to its side; the forearm bends ahead and inward)
         u: V3 = [Math.sin(sw), -Math.cos(sw) * Math.cos(ou), s * Math.cos(sw) * Math.sin(ou)], hinge = norm(sub([0, 0, 1], mul(u, u[2]))), ahead = cross(hinge, u), fd = norm(add(add(mul(u, Math.cos(be)), mul(ahead, Math.sin(be))), [0, 0, -s * Math.sin(tw) * Math.sin(be)]));
-      const du = by(chest.r, u), df = by(chest.r, fd), hz = by(chest.r, [0, 0, 1]), el = add(sh, mul(du, BODY.upper)); upper.push({ p: sh, r: along(du, hz) }), fore.push({ p: el, r: along(df, hz) });
+      let du = by(chest.r, u), df = by(chest.r, fd); const hz = by(chest.r, [0, 0, 1]), hold = this.grip?.(t, f ? "left" : "right");
+      if (hold && hold.much > 0) {
+        // (upper arm and forearm so that the hand is there, the elbow down and out)
+        const d = sub(hold.at, sh), l = clamp(len(d), 0.12, (BODY.upper + BODY.fore) * 0.995), n = norm(d), a = Math.acos(clamp((BODY.upper ** 2 + l * l - BODY.fore ** 2) / (2 * BODY.upper * l), -1, 1)), pole: V3 = [-0.6, -0.55, 0.55 * s], side = norm(sub(pole, mul(n, dot(pole, n)))), u1 = norm(add(mul(n, Math.cos(a)), mul(side, Math.sin(a)))), f1 = norm(sub(mul(n, l), mul(u1, BODY.upper)));
+        (du = norm(add(mul(du, 1 - hold.much), mul(u1, hold.much)))), (df = norm(add(mul(df, 1 - hold.much), mul(f1, hold.much))));
+      }
+      const el = add(sh, mul(du, BODY.upper)); upper.push({ p: sh, r: along(du, hz) }), fore.push({ p: el, r: along(df, hz) });
     }
     // the pack hangs on the back: it comes after what the back does, up and down, and swings a little
     const drop = clamp((-this.accel(t - 0.05) / this.g) * 0.012, -0.022, 0.022), pack: Joint = { p: add(chest.p, by(chest.r, [0, drop, 0])), r: turned(T.lean + drop * 1.2, (6 + 6.5 * T.run) * DEG * M.twist * this.beat(t - 0.1 * this.slow).e * 0.8 + 0.32 * look.right, 1.4 * DEG * T.side) };

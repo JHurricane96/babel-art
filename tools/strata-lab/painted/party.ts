@@ -5,7 +5,7 @@ import type { Deck } from "./decks";
 import { PARTY as WHO } from "../concept/models/painted-party";
 import type { Moment } from "./herd";
 import { bonesOf } from "./motion/skin";
-import { type Arm, type Gap, Goer, type Manner, PLAIN, Walker } from "./motion/stride";
+import { type Arm, BODY, type Gap, Goer, type Manner, PLAIN, type V3, Walker } from "./motion/stride";
 /** Who they are (concept/models/painted-party.ts): how far behind the first each goes (m), and how far to the side of the way. */
 export const PARTY = [
     // (loosely: in a row one would hide the next)
@@ -25,7 +25,7 @@ const along = (at: Way, s: number, r: number): [number, number] => { const [ax, 
 /** A gap with stones to leap on, by the way: its two edges, first and last, and each stone between (middle, how high, how far it reaches, and at which metre of the way). */
 export type Stones = { x: number; z: number; y: number; r: number; s: number }[];
 /** What the place asks of them: how much room there is beside the way and whether there is a rope to hold (0 to 1), and which stones there are near a metre of the way. */
-export interface Asked { narrow(s: number, side: number): number; rope(s: number): number; stones(s: number): Stones | undefined; /** How high one treads at a place of the world (a bridge is not the ground). */ tread(x: number, z: number): number }
+export interface Asked { narrow(s: number, side: number): number; rope(s: number): number; stones(s: number): Stones | undefined; /** How high one treads at a place of the world (a bridge is not the ground). */ tread(x: number, z: number): number; /** On a bridge with ropes: how high over what one treads on the hand ropes hang at a metre of the way, and how far to each side. */ hand?(s: number): { high: number; out: number } }
 /** Over the stones they draw apart, so that no two stand on a small one: so much further behind each other, as a share of what it is elsewhere, from some way before the first to some way after the last. */
 const APART = 1.1,
   apart = (l: Stones | undefined, s: number) => (l ? 1 + APART * smooth(l[0].s - 26, l[0].s - 3, s) * smooth(l[l.length - 1].s + 30, l[l.length - 1].s + 3, s) : 1),
@@ -77,7 +77,7 @@ class One {
     this.g = new Goer(this.w, (s) => { const [x, z] = this.at(s * K); return [x / K, z / K]; }, (s) => this.lane(s * K) / K);
     // (nobody leaps on to a stone where the one before them still stands, unless it is a long one and they have gone on over it)
     this.g.may = (g) => { const on = g.s1 * K, o = i ? party.all[i - 1] : undefined, s = o ? o.g.s * o.size : 1e9, v = !o || o.g.still ? 0 : (o.g.v * o.size) / o.w.slow; return s < on - 12 || (party.v > 2.2 ? s + 0.9 * v > on + 1.6 : s > on + g.after * K + 5.5) ? 2 : s > on + Math.min(2.6, g.after * K + 0.3) ? 1 : 0; };
-    this.w.gaze = (t) => this.gaze(t); this.w.arms = (t, side) => this.arms(t, side); this.g.face = () => { const l = this.party.look; if (!l) return undefined; const h = this.w.hips(1e9), to = Math.atan2(l.x / K - h[0], l.z / K - h[2]); return to; };
+    this.w.gaze = (t) => this.gaze(t); this.w.arms = (t, side) => this.arms(t, side); this.w.grip = (t, side) => (this.party.asked?.hand ? this.grip(t, side) : undefined); this.g.face = () => { const l = this.party.look; if (!l) return undefined; const h = this.w.hips(1e9), to = Math.atan2(l.x / K - h[0], l.z / K - h[2]); return to; };
   }
   private at(s: number): [number, number] { const o = this.over; return o && s > o.from && s < o.to ? o.at(s) : this.way(s); }
   private ground(x: number, z: number) { return this.over?.y(x, z) ?? this.party.asked!.tread(x, z); }
@@ -94,13 +94,18 @@ class One {
     const { i } = this, look = this.party.look, f = side === "right" ? 0 : 1;
     // the first of them points at it
     if (i === 0 && f === 0 && look?.from !== undefined && t > look.from - 0.1 && t < (look.to ?? 1e9) + 1) { const k = smooth(0, 0.65, t - look.from) * (1 - smooth(0, 0.8, t - (look.to ?? 1e9))); if (k > 0) return { much: k, arm: [84 + 2 * Math.sin(t * 1.3), 9, 9, 2] }; }
-    // a hand on the rope of a bridge, the other a little out for balance
-    if (this.rope > 0.01) { const hand = (PARTY[i].side > 0 ? 0 : 1) === f, q = 9 * Math.sin(this.g.metre(t) * 2.1 + i); return { much: this.rope * (hand ? 0.9 : 0.35), arm: hand ? [22 + q, 40, 58, -6] : [4, 20, 26, 4] }; }
     // whoever looks at something for longer shades their eyes for a while, or puts a hand to the hip
     const since = this.party.since; if (look && this.g.still && since !== undefined) { const [a, b, arm] = ([[7, 99, HIP], [2.6, 99, HIP], [1.5, 4.6, SHADE]] as const)[i], hand = i === 1 ? 1 : 0, k = f === hand ? smooth(a, a + 0.8, t - since) * (1 - smooth(b, b + 0.8, t - since)) : 0; if (k > 0) return { much: k, arm: [...arm] as Arm }; }
     // now and then somebody takes hold of the straps of their pack, or puts a hand to the hip as they stand; not at a run, and not as they leap
     const v = this.party.v, calm = smooth(2.1, 1.5, v) * (this.g.gaps[0] && this.g.gaps[0].s0 - this.g.metre(t) < 5 ? 0 : 1), T = 11 + 2 * i, k = held(t + 13 * i, T, (n) => (own(n, i + 20) < [0.2, 0.45, 0.25][i] && (own(n, i + 30) < 0.6 || own(n, i + 40) < 0.5 === (f === 0)) ? 1 : 0), 0.09) * calm;
     return k > 0.01 ? { much: k, arm: [16 + 2 * Math.sin(t * 2 + f), 13, 128, 26] } : undefined;
+  }
+  /** On a bridge of ropes each hand takes hold of its rope, stays there as the body goes by, and reaches on to take hold again. */
+  private grip(t: number, side: "right" | "left"): { much: number; at: V3 } | undefined {
+    if (this.rope < 0.01) return undefined;
+    const K = this.size, k = side === "right" ? 1 : -1, m = this.g.metre(t) * K, long = 1.05, keeps = 0.7, x0 = 0.44, p = (((m / long + (k > 0 ? 0 : 0.5)) % 1) + 1) % 1, q = smooth(keeps, 1, p), x = p < keeps ? x0 - long * p : x0 - long * keeps + long * keeps * q, [ax, az] = this.at(m + x), [bx, bz] = this.at(m + x + 0.3), l = Math.hypot(bx - ax, bz - az) || 1, r = this.party.asked!.hand!(m + x), wx = ax + ((bz - az) / l) * k * r.out, wz = az - ((bx - ax) / l) * k * r.out, wy = this.ground(ax, az) + r.high + 0.02 + 0.07 * Math.sin(Math.PI * q),
+      h = this.w.hips(t), b = this.w.heading(t), dx = wx / K - h[0], dz = wz / K - h[2];
+    return { much: this.rope * (this.party.asked!.hand ? 1 : 0), at: [dx * Math.sin(b) + dz * Math.cos(b), wy / K - (h[1] - BODY.stand), dx * Math.cos(b) - dz * Math.sin(b)] };
   }
   /** They are there at once, and have been going like this for a while. */
   begin(now: number, s: number, v: number, l: Stones | undefined) {
@@ -151,7 +156,7 @@ export class Party {
     const l = this.near();
     this.all.forEach((o, i) => {
       const at = this.own(i, this.s, l), K = o.size; if (fresh) o.forget(), o.begin(now, at, this.v, l); else o.take(l);
-      const rope = asked.rope(o.g.metre(now) * K) * smooth(2.6, 1.6, this.v); o.rope += (rope - o.rope) * (fresh ? 1 : 1 - Math.exp(-dt / 0.3));
+      const rope = asked.rope(o.g.metre(now) * K) * smooth(2.6, 1.6, this.v); (o.rope += (rope - o.rope) * (fresh ? 1 : 1 - Math.exp(-dt / 0.3))), (o.w.careful = o.rope);
       // (planned to a little after now: the drawing asks for now and for a moment ago, and whoever goes over ground that is still to come may be told something else by then)
       o.w.forget(now - 1.5); o.g.runs = this.v > 2.2;
       o.g.plan(now + 0.03, (t, s) => this.wants(i, t, s * K, now, l, end) / K);
