@@ -188,9 +188,11 @@ class Page {
     });
   }
   async waitForFunction(f, arg, { timeout = 30000, polling = 100 } = {}) {
-    for (const t = performance.now(); ; ) {
+    // (held, for the owner's sake, for a quarter of an hour, it has not waited a quarter of an hour: of each turn no more than two seconds count)
+    for (let waited = 0, last = performance.now(); ; ) {
       if (await this.evaluate(f, arg)) return;
-      if (timeout && performance.now() - t > timeout) throw new Error(`waited ${timeout / 1000} s for ${String(f).slice(0, 100)}`);
+      waited += Math.min(2000, performance.now() - last); last = performance.now();
+      if (timeout && waited > timeout) throw new Error(`waited ${timeout / 1000} s for ${String(f).slice(0, 100)}`);
       await new Promise((r) => setTimeout(r, typeof polling === "number" ? polling : 50));
     }
   }
