@@ -1461,6 +1461,8 @@ function lift() {
 /** What there is to look at besides the land: the herds and people about, and what is built or floats (looks.ts). */
 const names = new WeakMap<object, string>();
 let named1 = 0;
+/** How often the birds by the way have been put up. */
+const startled = { rounds: 0 };
 function sights(): Thing[] {
   const out: Thing[] = [];
   for (const h of herds.on ? herds.all : []) {
@@ -1601,6 +1603,8 @@ function walk(dt: number) {
     side = lean.on ? opensTo(me.x, me.z) : 0,
     on = lean.on ? road1?.decks?.map((d) => overDeck(d, m1, going, opensTo)).find((o) => o) : undefined;
   if (on) (eyes.at = undefined), (eyes.last = eyes.now);
+  // (birds that feed by the way are put up, and fly on ahead: one looks after them)
+  else if (startled.rounds !== (startled.rounds = life.ground.state === "away" ? 0 : life.ground.rounds) && startled.rounds) eyes.ahead(7);
   else if (lean.on && strides % 15 === 0) eyes.choose(me, sights(), open, (off) => score(view(me.x, me.z, me.az + off)), side);
   const at = lean.on ? eyes.where(me) : undefined;
   if (on) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
