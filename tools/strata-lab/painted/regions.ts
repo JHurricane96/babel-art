@@ -189,6 +189,13 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
       best = { coarse, coarseAt, from, parts: order.map((q) => ({ region: q, to: (at += (long * share[q]) / sum) })) };
     }
   }
+  // (a trial day does not begin before a turn on the spot: that of 27 December went 880 m into the moor, and the same 880 m back. An ordinary day keeps its beginning until somebody has walked them all)
+  if (trial && best) {
+    const way = (m: number) => { const [x0, z0] = pointAt(coarse, coarseAt, m - 120), [x1, z1] = pointAt(coarse, coarseAt, m), [x2, z2] = pointAt(coarse, coarseAt, m + 120), a = Math.hypot(x1 - x0, z1 - z0) || 1, b = Math.hypot(x2 - x1, z2 - z1) || 1; return ((x1 - x0) * (x2 - x1) + (z1 - z0) * (z2 - z1)) / (a * b); };
+    let past = 0;
+    for (let m = 120; m < 2600; m += 20) if (best.from + m + 200 < all && way(best.from + m) < -0.4) past = m + 140;
+    best.from += past;
+  }
   return best!;
 }
 /** The land of a day, in countries: the world as it was made, its journey, the day chosen on it, and the land under all of it readied. Changes `w`. */
