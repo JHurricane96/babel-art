@@ -35,7 +35,7 @@ import { LAMP, Works } from "./works";
 import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, comes, goes, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
 import { deepOn, footing, nearing, roomOn, spanned, treads } from "./decks";
 import type { Day } from "./pack";
-import { BEHIND, Glide, groundAhead, stride, trodden } from "./glide";
+import { BEHIND, GAZE, Gaze, Glide, glance, groundAhead, stride, trodden } from "./glide";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -1401,7 +1401,7 @@ function label(biome: number, at: number, walking = false) {
 // ---- Walking --------------------------------------------------------------------------------------------------
 const WALK = 1.35,
   /** Where the walk looks by itself, and how fast that is turning; and how far the viewer has turned from it, `t` seconds ago. */
-  gaze = { yaw: 0, pitch: 0, v: 0, w: 0 },
+  gaze = new Gaze(),
   aside = { yaw: 0, pitch: 0, t: 9 },
   turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)),
   /** How far the head is turned from the way, toward the side with more to see: `to` what, for how long it has been so. */
@@ -1577,25 +1577,17 @@ function walk(dt: number) {
   lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
   lean.now += lean.v * dt;
   // look to where the way goes, some way on, turning as a head does: gently off, never fast
-  const at1 = Math.min(wayEnd(), along + 90),
+  const at1 = Math.min(wayEnd(), along + GAZE[0]),
     [tx, tz] = onWay(at1),
-    ux = tx - origin.x - eye.x,
-    uz = tz - origin.z - eye.z,
-    d = Math.hypot(ux, uz);
-  if (d > 20) {
-    const w = 0.9,
-      // (from where the camera is: over a gorge that is high over the ground)
-      // (and by what one will tread on there: one looked down at the bottom of the gorge from 60 m before the trunk)
-      up = under(at1)(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
+    { yaw, far, round } = glance(eye.x + origin.x, eye.z + origin.z, (m) => onWay(Math.min(wayEnd(), along + m))),
+    // (from where the camera is: over a gorge that is high over the ground)
+    // (and by what one will tread on there: one looked down at the bottom of the gorge from 60 m before the trunk)
+    up = under(at1)(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now),
     // On the climb the way goes to and fro: whoever walks slowly looks where it goes, whoever is faster looks out over the land as it sinks away, and at the top so does everybody.
-    const out = up1.on * Math.max(up1.top, 0.9 * smooth(2.5, 8, going)),
-      to1 = Math.atan2(ux, uz) + lean.now;
-    gaze.v += (w * w * turn(to1 + turn(up1.az - to1) * out - gaze.yaw) - 2 * w * gaze.v) * dt;
-    gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
-    gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) * (1 - out) - 0.07 * out - SINK * deepOn(road1, marked(along + 1.3 * going)) - gaze.pitch) - 2 * w * gaze.w) * dt;
-    gaze.yaw += gaze.v * dt;
-    gaze.pitch += gaze.w * dt;
-  }
+    out = up1.on * Math.max(up1.top, 0.9 * smooth(2.5, 8, going)),
+    to1 = yaw + lean.now,
+    tip = Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02));
+  gaze.step(dt, to1 + turn(up1.az - to1) * out, tip * (1 - out) - 0.07 * out - SINK * deepOn(road1, marked(along + 1.3 * going)), far + (GAZE[0] - far) * out, out > 0.5 ? () => 0 : round);
 }
 
 // ---- The day -----------------------------------------------------------------------------------------------

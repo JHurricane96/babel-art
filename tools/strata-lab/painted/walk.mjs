@@ -64,7 +64,7 @@
 //   welcome does whoever lives at a place stand there in its first picture? At every place of the day: who is there at first, who joins later, and does anybody join at once and in full view (--patient --with=&sketch, as on the page)
 //   decks   what the road goes over that is not the land, a trunk or a bridge: does the eye keep to it, at its height, slowly and without a jolt, at every pace and set down on it, and do people walk on it? By
 //           arithmetic, without a page (--days=3 --paces=1,6,30; --blind: as if nobody asked for it, which has to fail)
-//   jolts   is the camera ever thrown up or down on the walk? The whole road of so many days, frame by frame, by arithmetic with the page's own code, in seconds and without a page (--days=3 --paces=1,6,30 --starts=4: from so many places some metres apart)
+//   jolts   is the camera ever thrown up or down on the walk, and does the view ever turn by jerks? The whole road of so many days, frame by frame, by arithmetic with the page's own code, in seconds and without a page (--days=3 --paces=1,6,30 --starts=4: from so many places some metres apart)
 //   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 or --at=km --pace=6 --s=30; --most=100 ms). And is anything built made more than once?
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|decks|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
@@ -144,15 +144,16 @@ if (what.includes("decks")) {
   process.exit(bad ? 1 : 0);
 }
 if (what.includes("jolts")) {
-  // (the whole road of so many days, by arithmetic, with the page's own code: no page is opened. --days=3 --paces=1,6,30; --blind: with the look ahead as it was, which has to fail)
+  // (the whole road of so many days, by arithmetic, with the page's own code: no page is opened. --days=3 --paces=1,6,30; --blind: with the look ahead and the turning as they were, which has to fail)
   const { build } = esbuild(), out = join(dir, "jolts.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), t0 = Date.now(); let bad = 0;
   await build({ stdin: { contents: 'export { jolts } from "./sums/jolts";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
   const { jolts } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
   for (let k = 0; k < days; k++) {
     const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
     for (const r of jolts(join(at, `${name}.bin`), opt("paces", "1,6,30").split(",").map(Number), args.includes("--blind"), Number(opt("starts", 1)))) {
-      if (r.found.length) bad++;
-      console.log(`${r.found.length ? "BAD " : "ok  "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km${r.from ? `, begun ${r.from.toFixed(1)} m on` : ""}: ${r.found.length} jolts over 5 cm; it climbs or sinks ${(100 * r.step).toFixed(0)} cm a frame at most and is never nearer than ${r.over.toFixed(1)} m to the land${r.found.map((q) => `\n        ${q.day.toFixed(3)} km of the day (${q.way.toFixed(3)} of the way): ${q.cm.toFixed(0)} cm`).join("")}`);
+      if (r.found.length || r.jerks.length) bad++;
+      console.log(`${r.found.length || r.jerks.length ? "BAD " : "ok  "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km${r.from ? `, begun ${r.from.toFixed(1)} m on` : ""}: ${r.found.length} jolts over 5 cm; it climbs or sinks ${(100 * r.step).toFixed(0)} cm a frame at most and is never nearer than ${r.over.toFixed(1)} m to the land${r.found.map((q) => `\n        ${q.day.toFixed(3)} km of the day (${q.way.toFixed(3)} of the way): ${q.cm.toFixed(0)} cm`).join("")}
+      the view: ${r.jerks.length} jerks; it turns by ${r.turned.toFixed(1)} and tips by ${r.tipped.toFixed(1)} degrees a second at most, and by ${r.hard.toFixed(1)} more or less from one frame to the next${r.against.length ? `; it goes round the other way than the road at ${r.against.map((k) => k.toFixed(3)).join(", ")} km` : ""}${r.jerks.slice(0, 12).map((q) => `\n        ${q.day.toFixed(3)} km of the day (${q.way.toFixed(3)} of the way): by ${q.by.toFixed(1)}`).join("")}`);
     }
   }
   console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`);
