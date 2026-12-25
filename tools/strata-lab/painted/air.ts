@@ -567,6 +567,8 @@ export class Develop {
     W = w,
     H = h,
     samples = 4,
+    /** How many looks into a storm's rain (squall.ts). */
+    looks = 14,
   ) {
     const half = { type: THREE.HalfFloatType, depthBuffer: false } as const;
     this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, depthTexture: new THREE.DepthTexture(w, h, THREE.FloatType) });
@@ -576,7 +578,7 @@ export class Develop {
     this.blur = new Pass("uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.2; for (int i = 1; i < 5; i++) { float g = i == 1 ? 0.17 : i == 2 ? 0.12 : i == 3 ? 0.07 : 0.04; c += g * (texture2D(t, vUv + d * float(i) * 1.6).rgb + texture2D(t, vUv - d * float(i) * 1.6).rgb); } gl_FragColor = vec4(c, 1.0); }", { t: { value: null }, d: { value: new THREE.Vector2() } });
     this.last = new Pass(
       `uniform sampler2D img, dep, b0, b1; uniform mat4 inv, proj; uniform vec3 eye, sd, ac, ag, gs, gl; uniform vec2 px; uniform float dens, base, fall, start, con, sat, vig; varying vec2 vUv;
-      ${CLOUDSEA} ${CURTAIN} uniform float rainG;
+      ${CLOUDSEA} ${CURTAIN.replace("LOOKS", String(looks))} uniform float rainG;
       vec3 at(vec2 uv){ vec4 p = inv * vec4(uv * 2.0 - 1.0, texture2D(dep, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       void main(){
         float D = texture2D(dep, vUv).r; bool sky = D >= 1.0; vec3 c = texture2D(img, vUv).rgb, p = at(vUv), ray = p - eye; float len = length(ray); ray /= len; if (sky) len = 9000.0;

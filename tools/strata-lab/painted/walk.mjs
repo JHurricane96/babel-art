@@ -1249,7 +1249,7 @@ try {
       // (a storm's sky takes a third of a second a frame without a card: while nothing is painted, only its clock goes on)
       for (let i = 0; i < before; i++) {
         P.step(1 / 30);
-        const q = P.squall, skip = i < before - lead; if (q && q.idle !== skip) { q.idle = skip; if (!skip) { const c = P.parts.cam.position; q.whole(c, P.under(), P.eye.yaw); } }
+        const q = P.squall, skip = i < before - lead; /* (it comes up when we are under way and look along it: at the start the view turns, and it came from behind us) */ if (q?.running && weather === "storm" && i === 110) q.begin(P.eye.yaw, P.parts.light.dir, q.t); if (q && q.idle !== skip) { q.idle = skip; if (!skip) { const c = P.parts.cam.position; q.whole(c, P.under(), P.eye.yaw); } }
         skip ? unpainted() : P.draw(1 / 30);
         while (P.busy()) { P.step(0); await rest(); }
         if (i % 5 === 0) await rest();

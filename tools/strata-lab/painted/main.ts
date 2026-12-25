@@ -174,7 +174,6 @@ for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMat
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
 light.storm = squall;
-SKY.storm.value = squall.texture;
 SKY.stormView.value = squall.view;
 scene.add(squall.group, light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
@@ -261,7 +260,7 @@ function resize() {
   const k1 = Math.min(1, (FINE * over) / w),
     [dw, dh] = [Math.round(w * k1), Math.round(h * k1)];
   if (dev) dev.resize(dw, dh, w, h);
-  else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4));
+  else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4), Number(Q.get("looks")) || (lite ? 8 : 14));
   dev.set(moment.look, floor);
   // The last strokes, the finish and the steadying are laid on 1440 lines at most, and the last step draws that as large as the screen is: at 3840x2160, looked at
   // side by side and unscaled, the two could not be told apart (2026-12-23).
@@ -458,6 +457,8 @@ function draw(dt: number) {
   storms();
   if (light.storm?.running) {
     under1 += (grids.height(eye.x + origin.x, eye.z + origin.z) - under1) * (1 - Math.exp(-dt / 2));
+    // (its picture is another one when its size has changed: read once at the start, the sky stood without a cloud on every quick machine)
+    SKY.storm.value = squall.texture;
     squall.falls = motes.falls;
     squall.step(calm === undefined ? dt : 0, cam.position, under1, eye.yaw);
     // (it darkens and clears while we stand still, too)

@@ -39,10 +39,11 @@ export const PAST = `uniform vec4 squall;
 float pastStorm(vec2 o) { float a = dot(o, squall.xy) - squall.z, s = dot(o, vec2(-squall.y, squall.x)); a += 70.0 * sin(s * 0.0041 + 1.3 * sin(s * 0.0017)) + 26.0 * sin(s * 0.019 + a * 0.011); return mix(1.0, max(0.05, max(mix(0.55, 1.0, smoothstep(1100.0, 3600.0, a)) * smoothstep(740.0, 900.0, a), smoothstep(-2300.0, -3400.0, a))), squall.w); }`;
 /** The rain between the eye and what it sees (stormbody.ts, `VEIL`), told from us and from the land we stand on. */
 export const CURTAIN = (() => {
+  // (As many looks into it as `LOOKS` says, and not the film's 28: in the rain the storm cost 4 ms a frame on the owner's laptop, its clouds 1, 2026-12-25; the brushes hide the rest)
   // (`rainX`: how much of it is rain. Over snow and desert it is snow and sand that hang there: no strokes)
-  const v = VEIL(SHAPE.base), a = "s *= 1.0 + 0.34 * tex", b = "0.2 * tex * k";
-  if (!v.includes(a) || !v.includes(b)) throw new Error("the rain far off is drawn another way now");
-  return `uniform float rainX; ${v.replace(a, "s *= 1.0 + 0.34 * rainX * tex").replace(b, "0.2 * rainX * tex * k")}`;
+  const v = VEIL(SHAPE.base), a = "s *= 1.0 + 0.34 * tex", b = "0.2 * tex * k", n = "const int N = 28;";
+  if (!v.includes(a) || !v.includes(b) || !v.includes(n)) throw new Error("the rain far off is drawn another way now");
+  return `uniform float rainX; ${v.replace(a, "s *= 1.0 + 0.34 * rainX * tex").replace(b, "0.2 * rainX * tex * k").replace(n, "const int N = LOOKS;")}`;
 })();
 const lin = (c: string) => new THREE.Color(c), tint = new THREE.Color();
 export const RAINS = { rainR: { value: null as THREE.Texture | null }, bodyF: { value: new THREE.Vector4(1, 0, -1e5, 0) }, rainFl: { value: new THREE.Vector4() }, rainC: { value: lin(RAIN.dark) }, rainL: { value: lin(RAIN.light) }, rainK: { value: 1 / RAIN.sight }, rainW: { value: new THREE.Vector2() }, rainT: { value: 0 }, rainA: { value: 1 }, rainG: { value: 0 }, rainX: { value: 1 } };
