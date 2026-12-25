@@ -117,7 +117,8 @@ Then, with the claude-artifacts tools:
   then 2.4; after 2 s of rest 6. So warm it for half a second before you time anything short.
 - **Files can be read only for some three hours after the tab was last in view** (claude.ai's rule, as far as we can tell from outside: on 2026-12-24 last in view about 08:13 UTC, good at 11:19, refused from 11:21 till the owner
   came at 20:57; earlier that day, four and a half hours on one load, since they looked at it now and then). New versions of the page reach the tab only when it is in view, too. The database and the keeping of results go on all the while:
-  hence the parts. A job whose file cannot be read is put back into the line, not failed; `desk/now` says `seen` (last in view), `loaded`, and, when files cannot be read, `shut`. The job must be packed by a `pack.mjs`
+  hence the parts. A job whose file cannot be read is put back into the line, not failed; `desk/now` says `seen` (last in view), `loaded`, and, when files cannot be read, `shut`.
+  **Shown on the laptop** (2026-12-25, last in view 10:05 UTC, files refused): a job of seven small films in parts was drawn from 13:24 to 13:29, a small still in parts at 13:32 in 18 s, and a job with a file waited beside it. The job must be packed by a `pack.mjs`
   of 2026-12-24 23:20 UTC or later: an older one's own pages want a file as well.
 - **Paused or closed? Films go to GitHub's machines** (`github/film.sh`, below), small stills are drawn in the session's own container. Do not wait for the laptop with those, and if one was already in
   the list, delete its document there first (`db_write` `delete`, only while it says waiting), or it is drawn twice. Only what measures speed on a real card waits for Resume.
