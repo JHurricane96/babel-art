@@ -119,6 +119,7 @@ that never stopped falling. Far off a trunk is drawn no thinner than a brush wou
 | the further one to none | from 0.7 of its half width | pales; it ended at a line | |
 | a new take of either | every 24 and 45 m | under 0.3 of 255 from one frame to the next, at 30x | |
 | a crown's own shade, where the sharp shadows end | as above | birch 0.5%, maple 0.7% of its picture | |
+| a tree's versions, for who goes on toward them | the nearest turns into the middle one from 12 to 66 m (at detail 2.4 from 47 to 159), that into the last from 122 to 239 m, times the detail | painted, at 30x, of the picture held still in a third of a second: maple lakes from 35 m up, detail 1: 1.34% (1.72% while the middle one began at 78 m: smooth shields that broke up into leaves), 0.2% of it not theirs; giant forest on foot 2.05% (2.43). At 2.4: 0.50% (0.50) and 1.65% (1.70) | `still --painted` |
 | a tree's versions | 72 and 260 m, times the detail | a step of 5% nearer: at most 5.0% and 5.8% of what is seen | `versions` |
 | what stands low: its versions | 26 m (80 m on a phone) | at most 5.4% (0.6%) | `versions` |
 | what stands low: its end | 147 to 490 m, by its height | dissolves; at 30x over 1 to 3 s, 10 to 17 points wide | |
