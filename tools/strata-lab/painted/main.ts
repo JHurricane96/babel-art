@@ -96,8 +96,9 @@ const pump = () => {
     const most = completing ? Math.max(2, nW - 1) : $("loading").hidden ? (room() > 1000 + 20 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
     while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
-        // (a laying is some twenty bands, asked for at once: a hamlet, or an animal's shape, does not wait for the end of it)
-        j = queue.splice(Math.max(0, queue.findIndex((q) => q.msg.type !== "band")), 1)[0];
+        // (a laying is some twenty bands, asked for at once: a hamlet, or an animal's shape, does not wait for the end of it. But the fields' edges come after the land they lie on: before it, they held up every jump into the rice)
+        next = (of: (type: string) => boolean) => queue.findIndex((q) => of(q.msg.type)), first = next((t) => t !== "band" && t !== "rim"),
+        j = queue.splice(first >= 0 ? first : Math.max(0, next((t) => t === "band")), 1)[0];
       j.begun = performance.now();
       busy.set(w, j);
       w.postMessage(j.msg);
@@ -135,7 +136,7 @@ const scene = new THREE.Scene(),
   light = new Light(renderer, lite ? 50 : 80),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT, Number(Q.get("squares")) || (lite ? 16 : 32)),
-  edges = new Edges(land.mesh, (x0, z0, size, fine, stale) => ask({ type: "rim", x0, z0, size, fine }, stale).then((d) => d.rim), (x, z, size) => grids.pooled(x, z, size)),
+  edges = new Edges(land.mesh, (squares, size, stale) => ask({ type: "rim", squares, size }, stale).then((d) => d.rims), (x, z, size) => grids.pooled(x, z, size)),
   /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
   patient = !Q.has("hold") || Q.has("patient"),
   grass = new Grass(),
