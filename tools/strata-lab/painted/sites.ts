@@ -3,6 +3,7 @@
 import { marksOf } from "./marks";
 import { towerFire } from "../concept/models/painted-headland";
 import { lightFire } from "../concept/models/painted-lighttower";
+import type { Tied } from "./kites";
 import { edgeFlue } from "../concept/models/painted-overhang";
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
@@ -42,6 +43,8 @@ export interface Site {
   clear: [number, number, number][];
   /** Chimneys, from the middle. */
   smoke: [number, number, number][];
+  /** Kites that are tied to a post here (kites.ts), from the middle. */
+  kites?: Tied[];
   /** It hangs in the air. */
   floats: boolean;
   /** One shape at any distance, though it does not float up and down. */
@@ -703,6 +706,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
+    kites: parts.filter((p) => p.model === "kitepost").map((p) => ({ at: [p.x - x, p.y - y, -(p.z - z)], seed: p.seed, long: Number(p.params?.long ?? 42), size: p.size ?? 1 })),
     floats: kind === "skystone",
     still: kind === "isle" || undefined,
     folk,

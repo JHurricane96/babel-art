@@ -22,6 +22,7 @@ import { LAND, SPARE, Grids, OWN, terrain } from "./ground";
 import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
 import { Recorder } from "./recorder";
 import { DayBar, stretches } from "./seek";
+import { Kites } from "./kites";
 import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
@@ -145,6 +146,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   /** Shrubs and rocks. */
   low = new Wood(light.casters, true, !lite, sheets[1]),
   life = new Life(),
+  kites = new Kites(),
   /** How far to the side of the way there is ground to go on (decks.ts, `shoulder`), as the land lies now. */
   ground1 = { of: "", kept: new Map<number, number>() },
   beside = (s: number, side: number): number => {
@@ -186,7 +188,7 @@ grass.slow = true;
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, kites.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -1256,12 +1258,12 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
-    life.ground.warm(true), life.gulls.warm(true);
+    life.ground.warm(true), life.gulls.warm(true), kites.warm(true);
     for (const [m] of hid) m.visible = true;
     for (let k = 0; k < 2; k++) draw(1 / 60);
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
-    life.ground.warm(false), life.gulls.warm(false);
+    life.ground.warm(false), life.gulls.warm(false), kites.warm(false);
     herds.warm();
     works.warm(false);
     motes.warm(false);
@@ -1625,7 +1627,7 @@ function advance(dt: number) {
     if (Math.abs(floorTo - floor) > 0.5) floor += (floorTo - floor) * (1 - Math.exp(-dt / 15));
     dev?.set(moment.look, floor);
   }
-  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt), works.step(walker(), origin);
+  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt), works.step(walker(), origin), kites.step(works.on ? works.all : []);
   light.turn(dt / 3);
   clouds(dt, frames < 3);
   stream();
