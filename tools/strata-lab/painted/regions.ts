@@ -317,7 +317,8 @@ function settle(w: World2D, route: Route): Uint8Array {
     for (let k = 0; k < K; k++)
       for (const q of touch[k]) {
         const d = lie[k] - lie[q],
-          most = kind[k] === kind[q] ? 0 : 95;
+          // (what is laid along the way lies about level with what is beside it: its water or its gorge cannot begin on a slope, and that took the first kilometre)
+          most = kind[k] === kind[q] ? 0 : BYWAY[REGIONS[Math.max(0, kind[k])].name] || BYWAY[REGIONS[Math.max(0, kind[q])].name] ? 24 : 95;
         if (there(k) && there(q) && d > most) (lie[k] -= 0.4 * (d - most)), (lie[q] += 0.4 * (d - most));
       }
     level();

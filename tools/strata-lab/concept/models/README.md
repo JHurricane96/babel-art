@@ -182,6 +182,20 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 | `shrine` | a small niche or a pole, with cloths that blow, 2.3 to 3.3 m, of no particular faith | 260 / 600 / 1,900 | by the way, at passes, fords and before dwellings: rare |
 | `ruin` | a gate, a round tower, a wall with a window, a tower's corner, a row of columns (seed 4), two arches: 5 to 9 m, ivy on them | 500 / 1,800 / 9,500 | mild, warm and dry country: one in sight at a time; seed 4 suits dry shores |
 | `plankbridge` | planks on two logs along x, `span` m long (8), 1.1 to 1.7 m wide; some with rails | 280 / 750 / 1,500 | over a stream: its origin is the middle of the deck, whose ends are at y = 0; its footings go 1.5 m down |
+| `rootwood` | the tree of the flooded forest: a low broad crown on high arching roots, 13 to 17 m; y 0 the water, roots go 2.5 m under it | 720 / 2,960 / 17,500 | in water to 2.5 m deep, in stands, some near enough to walk under |
+| `boardwalk` | planks on posts along x, `span` long, y 0 the water | 160 / 360 / 670 | over a channel, end to end over a bog |
+| `flatboat` | a flat boat, y 0 the water; seeds differ in who and what is in it | 510 / 1,100 / 3,300 | on still water |
+| `lotusbed` | pads and pink flowers standing out of the water, 0.9 m | 250 / 700 / 3,200 | still water to 2.5 m deep, in fields |
+| `giant` | a fallen tree as a way over a gorge, along x, `span` (34) from rim to rim and 5 m more each side, y 0 the rims; `giantWay(span)` its height underfoot | 380 / 1,680 / 7,500 | giant forest: one |
+| `seastack` | a needle of white rock with turf on it, 23 to 60 m, y 0 the water, 3 m under it; `tint` | 690 / 3,230 / 7,700 | off sea cliffs, 40 to 190 m out |
+| `seaarch` | an arch of the same rock, 34 to 43 m high, its -x end to be set into the wall; `tint` | 290 / 1,100 / 7,100 | one to a coast |
+| `thrift` | cushions with pink heads, 0.2 to 0.3 m; seed 3 pale (`painted-cover.ts`) | 80 / 290 / 1,490 | turf near the edge of sea cliffs, in drifts |
+| `ropebridge` | rope and planks along x, `span` (24), `sag` (0.07 of it), `wide` (1.1); its ends at y 0; `ropeWay(span, sag)` its height underfoot; seeds 0 and 3 plain, the others with cloths | 220 / 1,050 / 2,740 | over a gorge, the ground level for 3 m behind each end |
+| `giantbones` | the bones of a giant beast half out of a wall, along x, seen from +z: `long` 46 m, 22 m high, with the piece of wall they lie in; that wall's face belongs at z = -1.5; `tint` its rock | 900 / 6,300 / 14,700 | great canyon: one, in a wall over the way |
+| `menhir` | one great standing stone, 3 to 5.3 m, `h`: seeds 0 and 3 a tall blade, 1 and 4 with shoulders, 2 and 5 a slab; broad to +x | 50 / 160 / 400 | moor: a ring or a row, 6 to 9 m apart, seeds mixed |
+| `trilithon` | two with a third laid over them, 5 m, to go through along x (2 m wide, 3.9 m high) | 80 / 360 / 820 | one or a few within such a ring |
+| `drownedstair` | a stair of eight square steps, 54 m wide, its head 14.6 m over the water (y 0), 30 to 34 m with the tree on it; a flight up it on +x between two doors; it goes 3.6 m under water. `stairTop(x, z)` (`painted-ruins.ts`) how high one stands on it | 1,800 / 8,300 / 35,300 | flooded forest: one. The land under it at least 1.2 m lower than its steps |
+| `castle` | a ruin in a ring 40 m across, y 0 the hill's head: gate to +x (3.3 m wide, one can go through), a gate tower, a broken keep to 30 m, a hall with pointed windows | 2,200 / 8,350 / 26,600 | moor: one, on a level head 46 m across |
 
 The dwellings (`painted-homes.ts`) have their door toward +x, and so has what stands by the way (`painted-wayside.ts`) its best side.
 `lit` (0 to 1) is how many of their lights burn, in a mesh of its own (`emissive`). They go 0.6 m

@@ -46,7 +46,7 @@ export const coast: NewShape = ({ x, z, base, s, d }) => {
 };
 // ---- Great canyon ---------------------------------------------------------------------------------------------------------------------------------------------------------
 /** The way starts and ends on the rim; between, it goes down to a broad bench in the wall, along it, and up again. */
-export const CANYON = { bench: -118, river: -330, down: [900, 2050], up: [3350, 4500], spring: 2450, town: 2950, /** A piece of the plain left standing by the rim: metres in, how thick it is (half), and how wide the gap to it is, where a rope bridge hangs. */ lookout: [640, 22, 38] } as const;
+export const CANYON = { bench: -118, river: -330, down: [1330, 2420], up: [3350, 4500], spring: 2620, town: 2950, /** A piece of the plain left standing by the rim: metres in, how thick it is (half), and how wide the gap to it is, where a rope bridge hangs. */ lookout: [1130, 22, 38], /** Where the bones of the great beast lie in the wall: that wall stands upright. */ bones: 2760 } as const;
 export const canyonWay = (s: number) => line([[0, 0], [CANYON.down[0], 0], [CANYON.down[1], CANYON.bench], [CANYON.up[0], CANYON.bench], [CANYON.up[1], 0], [LONG, 0]], s);
 /** The wall in steps, from the rim down: [metres out from the rim, height]. Hard beds stand upright, soft ones slope. */
 const STEPS: [number, number][] = [[0, 0], [5, -34], [22, -44], [27, -76], [52, -92], [58, -118], [104, -122], [110, -168], [150, -190], [157, -236], [214, -262], [221, -306], [262, -330]];
@@ -67,6 +67,7 @@ export const canyon: NewShape = ({ x, z, base, s, d }) => {
   const mid = d - rim - wide / 2 - 58 * Math.sin(s / 190 + 0.6) - 26 * Math.sin(s / 77), bed = CANYON.river - 6 * smooth(34, 14, Math.abs(mid)); h = Math.max(bed, h); if (Math.abs(mid) < 60) h = Math.min(h, lerp(bed, h, smooth(22, 60, Math.abs(mid))));
   // where the way is cut into the wall: a shelf with the wall over it on the left and the drop on the right; never a ditch between it and the wall
   if (s > CANYON.down[0] && s < CANYON.up[1] && d < 0 && d > -70) h = Math.max(h, W + 0.75 * Math.max(0, -d - 9));
+  if (Math.abs(s - CANYON.bones) < 36 && d < -12 && d > -60) h = Math.max(h, W + 30 * smooth(17.5, 19.5, -d) * smooth(36, 32, Math.abs(s - CANYON.bones)));
   h = lerp(h, W + 0.15 * (vnoise(x / 5, z / 5, 539) - 0.5), smooth(lerp(34, 11, smooth(3, 9, Math.abs(h - W))), 6, off));
   return { h: base + h, level: base + CANYON.river + 0.5 };
 };
@@ -106,8 +107,8 @@ export const flood: NewShape = ({ x, z, base, s, d }) => {
   const off = Math.abs(d), wood = floodWood({ x, z, s, d });
   // a floor of sand and leaves a man's height under the water, deeper where nothing grows; banks of mud that just come out
   let h = -3.4 + 1.5 * wood + 1.1 * (fbm(x / 60, z / 60, 576, 2) - 0.5); const bank = 0.6 * vnoise(x / 90, z / 90, 577) + 0.4 * vnoise(x / 27, z / 27, 578); h = lerp(h, 0.35 + 0.3 * vnoise(x / 6, z / 6, 579), smooth(0.66, 0.74, bank) * smooth(0.2, 0.5, wood));
-  // the drowned stair: eight steps of two metres, square, the lowest under water
-  { const w = Math.max(Math.abs(s - FLOOD.stair[0]), Math.abs(d - FLOOD.stair[1])), n = Math.ceil((FLOOD.stair[2] - w) / 2.9); if (n > 0) h = Math.max(h, -1.4 + 2 * Math.min(8, n)); }
+  // the drowned stair is built (the artist's `drownedstair`, marks.ts): the floor lies level and low under it
+  h = lerp(h, -2.6, smooth(38, 31, Math.hypot(s - FLOOD.stair[0], d - FLOOD.stair[1])));
   // the bank one walks on, three to eight metres wide, its edges eaten away; a channel through it now and then
   const k = Math.floor(s / FLOOD.channel), m = Math.min(...[k - 1, k, k + 1].map((q) => Math.abs(s - floodPlanks(q) - 5 * Math.sin(d / 21)))), W = 0.5 + 0.16 * (vnoise(x / 4, z / 4, 580) - 0.5);
   h = Math.max(h, lerp(-3.2, W, smooth(7.4, 2.4, off + 3.4 * (vnoise(x / 9, z / 9, 581) - 0.5) + 2 * (vnoise(x / 3, z / 3, 582) - 0.5)))); h = lerp(h, Math.min(h, -1.7), smooth(7.5, 4, m));

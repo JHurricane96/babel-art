@@ -7,14 +7,14 @@ import { floodedAt } from "./regions";
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
-  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood"];
+  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift"];
 export const LAND_NAMES: Record<number, string> = Object.fromEntries(NAMES.map((n, i) => [400 + i, n]));
 const kindOf = (n: string) => 400 + NAMES.indexOf(n);
 /** Those that no wind moves, and what they are asked for besides. */
 export const isStiff = (kind: number) => ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "serac", "lichen-boulder", "mosshummock", "waterlily"].includes(LAND_NAMES[kind]),
   landParams = (kind: number): Record<string, string> => (["hoodoo", "arch"].includes(LAND_NAMES[kind]) ? { tint: "#b5623c" } : LAND_NAMES[kind] === "termite" ? { earth: "#a4552f" } : {});
 /** What reaches much further to the sides than up: it is made, and stands here, as if it were so many times as tall (trees.ts packs no point further out than twice the height). */
-const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, waterlily: 8.5, drybush: 1.4, thicket: 1.1 };
+const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, thrift: 3, waterlily: 8.5, drybush: 1.4, thicket: 1.1 };
 export const wideOf = (kind: number) => WIDE[LAND_NAMES[kind]] ?? 1;
 /** How much further than others one keeps from its middle (m): a thicket is ten metres long. */
 const THICKET = kindOf("thicket");
@@ -118,7 +118,7 @@ const COVER: Record<string, Rule[]> = {
   "Green hills": [POPPIES(0.3)],
   "Giant forest": [MOSS(0.5), BRACKEN(0.7)],
   "Red maple lakes": [LILIES(0.8), BRACKEN(0.25)],
-  "Sea cliffs": [TUSSOCK(0.3)],
+  "Sea cliffs": [TUSSOCK(0.3), drift("thrift", 0.8, [0.2, 0.3], [5, 12], 0.4)],
   "Great canyon": [SPINIFEX(0.12), TUSSOCK(0.1)],
   "Misty moor": [COTTON(0.5), TUSSOCK(0.5), BRACKEN(0.3), MOSS(0.15)],
   "Flooded forest": [LOTUS(0.9), LILIES(0.8)],

@@ -605,7 +605,7 @@ function clouds(dt: number, atOnce = false) {
   sea.h = Math.min(sea.h, y - 28 - 0.5 * high);
   dev?.sea(sea.h, sea.k, high, time);
 }
-const lowest = (x: number, z: number, az: number) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * 150, z + Math.cos(az) * k * 150)));
+const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
 const tiny = new THREE.WebGLRenderTarget(1, 1),

@@ -408,8 +408,9 @@ uniform float rimY;
 vec3 bandsAt(float h) {
   vec3 c = mix(vec3(0.93, 0.8, 0.55), vec3(0.86, 0.66, 0.42), smoothstep(-30.0, -40.0, h));
   c = mix(c, mix(vec3(0.71, 0.47, 0.24), vec3(0.86, 0.68, 0.42), smoothstep(-46.0, -76.0, h)), smoothstep(-38.0, -45.0, h));
-  c = mix(c, vec3(0.27, 0.38, 0.32), smoothstep(-78.0, -92.0, h)); c = mix(c, vec3(0.6, 0.39, 0.55), smoothstep(-118.0, -123.0, h));
-  c = mix(c, mix(vec3(0.68, 0.38, 0.11), vec3(0.29, 0.41, 0.31), smoothstep(-200.0, -236.0, h)), smoothstep(-168.0, -190.0, h));
+  c = mix(c, vec3(0.34, 0.39, 0.29), smoothstep(-78.0, -92.0, h)); c = mix(c, vec3(0.57, 0.4, 0.43), smoothstep(-118.0, -123.0, h)); // (in the shade the sky adds its blue: lilac is told as nearly rose)
+ 
+  c = mix(c, mix(vec3(0.68, 0.42, 0.18), vec3(0.36, 0.42, 0.3), smoothstep(-200.0, -236.0, h)), smoothstep(-168.0, -190.0, h));
   c = mix(c, mix(vec3(0.53, 0.27, 0.3), vec3(0.43, 0.21, 0.24), smoothstep(-266.0, -306.0, h)), smoothstep(-240.0, -262.0, h)); return mix(c, vec3(0.13, 0.09, 0.15), smoothstep(-306.0, -326.0, h)); }
 vec3 stoneAt(vec2 p) {
   ivec2 n = textureSize(rocks, 0); vec2 w = p + world.xy, f = vec2(w.x, world.z - w.y) / world.z * vec2(n) - 0.5;
