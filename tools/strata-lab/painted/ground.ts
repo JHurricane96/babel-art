@@ -493,7 +493,10 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
     f = swap(
       f,
       "#include <color_fragment>",
-      `${water ? "float depth = bedAt(vP2).y; if (depth <= 0.0) discard; " : "below = vBelow > 0.5; "}float d = distance(vAt, cameraPosition) * lens, grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0;
+      `${water ? "float depth = bedAt(vP2).y; if (depth <= 0.0) discard; " : "below = vBelow > 0.5; "}float d = distance(vAt, cameraPosition) * lens, grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0; ${water ? "" : `
+      // (a wall drops within one step of the grid, which knows it as stairs: it faced now this way, now that, and in a low sun it lay in stripes like a barcode. From some way off it goes by which way it faces as a whole)
+      upright = smoothstep(0.82, 0.93, length(nh)) * smoothstep(120.0, 300.0, d); if (upright > 0.0) { vec2 s8 = nh; float r8 = fineAt(vP2) ? 8.0 : 40.0; for (int k = 0; k < 12; k++) { float a8 = 2.39996 * float(k); s8 += landN(vP2 + r8 * sqrt((float(k) + 1.0) / 12.0) * vec2(cos(a8), sin(a8))).rg * 2.0 - 1.0; }
+        aside = s8 / max(0.001, length(s8)); nh = mix(nh, aside * length(nh), upright); }`}
       // rock in beds, uneven, wherever it is steep; the beds bend a little and stand out by turns
       vec4 oSt, oHow; float hot; ownAt(vP2, oSt, oHow, hot); float steep = length(nh) - oHow.x, fy = 1.2 * fwidth(vAt.y) / 5.2, close = 1.0 - smoothstep(150.0, 900.0, d), edge = 0.0, bf = 0.5; vec3 beds = vec3(0.3);
       // (all that only where rock shows)

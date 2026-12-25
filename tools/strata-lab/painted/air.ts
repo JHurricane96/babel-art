@@ -76,7 +76,7 @@ export function skyMesh() {
   return m;
 }
 
-/** Shadows from far off: `s0`, `s1`, how much sun gets past the hills to each place of the fine and the middle grid; `wood`, what
+/** Shadows from far off: `s0`, `s1`, how much sun gets past the hills to each place of the fine and the middle grid, and up to which height their shade reaches there; `wood`, what
  * the trees beyond the near shadows stand in the way of. And the clouds' patches. */
 const LIT = {
   hillsT: { value: null as THREE.Texture | null }, layer: { value: new THREE.Vector4() }, turned: { value: new THREE.Vector2(1, 1) },
@@ -109,6 +109,10 @@ const GIVES = 0.6;
 const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[6]; uniform vec4 figIn[2]; uniform vec4 woodOn; uniform vec2 woodIn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
 float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
+// (a wall is all but upright: one point of the grid has its foot and its rim, lit or not as a whole, and the shade on it had steps for an edge. A wall some way off goes by how high up the shade reaches, asked a
+// little out from it, or it would stand in its own light. The ground says where that is (how much, and which way is out); all else goes by its place)
+float upright = 0.0; vec2 aside = vec2(0.0);
+float walls(float y, vec2 u, vec2 which, float over) { vec2 z = vec2(texture(hillsT, vec3(u, which.x)).g, texture(hillsT, vec3(u, which.y)).g); z = smoothstep(-5.0, 5.0, y - z); return mix(z.x, z.y, over); }
 float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
 float woodL(vec3 u, vec2 tile, float lift) { float s = 0.0; vec2 n = vec2(textureSize(woodT, 0)); for (int i = 0; i < 4; i++) s += step(u.z - lift, texture2D(woodT, (tile + u.xy) / vec2(2.0, 3.0) + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n).r); return 0.25 * s; }
 float wood1(vec3 u, vec2 tile) { return woodL(u, tile, tile.y < 0.5 ? woodLift.x : woodLift.y); }
@@ -120,7 +124,9 @@ float figures(vec3 w) { vec2 u = abs((woodM[4] * vec4(w, 1.0)).xy - 0.5); float 
 float wood0(vec3 w, float use) { vec3 v = (woodM[2 + int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = 2.0 * max(abs(v.x - 0.5), abs(v.y - 0.5)); return e < 0.98 ? mix(wood1(v, vec2(use, 1.0)), 1.0, smoothstep(0.7, 0.98, e)) : 1.0; }
 float wood2(vec3 w, float use) { vec3 u = (woodM[int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = max(abs(u.x - 0.5), abs(u.y - 0.5)) * 2.0, m = smoothstep(0.86, 0.97, e), s = 1.0;
   if (m < 1.0) s = wood1(u, vec2(use, 0.0)); if (m > 0.0) { float t = wood0(w, woodOn.y); if (woodIn.y < 1.0) t = mix(wood0(w, 1.0 - woodOn.y), t, woodIn.y); s = mix(s, t, m); } return s; }
-float sunAt(vec3 w, float near) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1, p) > 0.0 ? mix(1.0, hills1((p - g1.xy) / (g1.z * g1.w)), inside1(g1, p)) : 1.0; k = mix(k, hills0((p - g0.xy) / (g0.z * g0.w)), inside1(g0, p));
+float sunAt(vec3 w, float near) { vec2 p = vec2(w.x, -w.z); float k = 1.0, e1 = inside1(g1, p), e0 = inside1(g0, p); vec2 u1 = (p - g1.xy) / (g1.z * g1.w), u0 = (p - g0.xy) / (g0.z * g0.w);
+  if (e1 > 0.0) { if (upright < 1.0) k = hills1(u1); if (upright > 0.0) k = mix(k, walls(w.y, u1 + 1.5 * aside / g1.w, layer.wy, turned.y), upright); k = mix(1.0, k, e1); }
+  if (e0 > 0.0) { float h = upright < 1.0 ? hills0(u0) : 1.0; if (upright > 0.0) h = mix(h, walls(w.y, u0 + 4.0 * aside / g0.w, layer.zx, turned.x), upright); k = mix(k, h, e0); }
   // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
   if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
     float far = smoothstep(nearAt.w * ${GIVES.toFixed(2)}, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
@@ -303,14 +309,14 @@ export class Light {
     s.shadow.normalBias = near / 1100;
     s.shadow.radius = 1.6;
     this.layers = new THREE.WebGLArrayRenderTarget(1024, 1024, 6, { depthBuffer: false });
-    Object.assign(this.layers.texture, { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    Object.assign(this.layers.texture, { format: THREE.RGFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     LIT.hillsT.value = this.layers.texture;
     LIT.layer.value.set(this.shade[0], this.shade[1], this.was[0], this.was[1]);
     this.fineAs(fine);
     this.march = new Pass(
       `varying vec2 vUv; uniform vec3 sunD; uniform vec4 over;\n#define BELOW\n${READ.replace("precision highp sampler2D;", "")}
-      void main(){ vec2 p = over.xy + vUv * over.z * over.w, s = normalize(vec2(sunD.x, -sunD.z)); float h = landH(p) + 0.6; /* (a floating island is in the shade of hills by its own height, and is no hill itself) */ below = true; float up = sunD.y / length(sunD.xz), most = -9.0, t = over.z * 2.0;
-        for (int i = 0; i < 110; i++) { most = max(most, (landH(p + s * t) - h) / t - up); t *= 1.062; t += over.z * 0.6; if (t > 26000.0) break; } gl_FragColor = vec4(1.0 - smoothstep(-0.012, 0.012, most), 0.0, 0.0, 1.0); }`,
+      void main(){ vec2 p = over.xy + vUv * over.z * over.w, s = normalize(vec2(sunD.x, -sunD.z)); float h = landH(p) + 0.6; /* (a floating island is in the shade of hills by its own height, and is no hill itself) */ below = true; float up = sunD.y / length(sunD.xz), most = -9.0, top = -9999.0, t = over.z * 2.0;
+        for (int i = 0; i < 110; i++) { float o = landH(p + s * t); most = max(most, (o - h) / t - up); top = max(top, o - up * t); t *= 1.062; t += over.z * 0.6; if (t > 26000.0) break; } gl_FragColor = vec4(1.0 - smoothstep(-0.012, 0.012, most), top, 0.0, 1.0); }`,
       { ...this.over, sunD: { value: this.dir }, over: { value: new THREE.Vector4() } },
     );
   }
