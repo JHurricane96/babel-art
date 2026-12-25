@@ -27,7 +27,7 @@
 //   behind  walking on, or going up: does a tree or a bush come late from behind a hill, or for want of its shape? What is in plain sight and in no list (--at=km,... --ways=1,6,30,up7,up30 --s=8 --patient; --wrong=30: does it see a fault)
 //   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
-//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, --up=METRES to go that high and stay, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
+//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, --up=METRES to go that high and stay, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one; --call=lapwing: a flock comes down ahead); on the card, or small
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail; --own: at this screen's own size and distances, as with --lite --w=288 --h=324, and not as large as with 1080 lines; --flat=1,0: there, far ones as pictures and as shapes; --pair=1: only that change; --round: they keep their distance, and we go round them by a degree at a time: does a picture turn at once?)
 //   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
@@ -1150,7 +1150,7 @@ try {
     const fps = 30, count = Math.round(Number(opt("s", 8)) * fps), skip = Math.round(Number(opt("skip", 0)) * fps), lead = Number(opt("lead", 20)), file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
     if (skip && args.includes("--day")) throw new Error("--day goes by the whole film: no --skip with it");
     mkdirSync(dirname(resolve(file)), { recursive: true });
-    await page.evaluate(async ([from, pace, still, up, at, weather, show, before, lead, high]) => {
+    await page.evaluate(async ([from, pace, still, up, at, weather, show, before, lead, high, call]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
       if (at >= 0) { await P.stand(at * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); }
       if (show) { let done; P.show(show).then(() => (done = true)); while (!done) P.step(0), await rest(); }
@@ -1161,6 +1161,7 @@ try {
       P.walk(!still, pace);
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
       if (high) (P.rise.to = high), (P.rise.t = 0), (P.rise.stay = 1e9);
+      if (call) P.life.clear(P.about().now), P.life.come("feed", P.about(), call);
       // (a frame with nothing painted: the time, what drifts and what is chosen to be drawn go on as in any other)
       const dev = P.parts.dev(), style = P.style(), unpainted = () => { dev.run = style.draw = () => {}; P.draw(1 / 30); delete dev.run; delete style.draw; };
       for (let i = 0; i < before; i++) {
@@ -1169,7 +1170,7 @@ try {
         while (P.busy()) { P.step(0); await rest(); }
         if (i % 5 === 0) await rest();
       }
-    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0))]);
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0)), opt("call", "")]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < count; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {
