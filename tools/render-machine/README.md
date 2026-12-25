@@ -98,11 +98,15 @@ Then, with the claude-artifacts tools:
 3. `db_get` that document now and then: `status` goes from waiting to running (`now` of `of`, `log`) to done, failed or stopped. `faults: true`: it ran, and what it checked is not right.
    `log` is what the script printed, `results` the files: `{ name, id, bytes, type }`. `unseen` or `paused`: the tab was out of view, or the job was held, for a while, so do not go by its times.
 4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`.
-5. **Clear up after yourself:** when you have what you need, `db_write` `merge` `{ clear: true }` into the job's document (with its `ifVersion`). The page then takes it away between jobs, with its code (or its parts) and its
+5. **Clear up after yourself:** when you have what you need, `db_write` `merge` `{ clear: true }` into the job's document (with its `ifVersion`). The page then takes it away within a minute or so, also while it draws, with its code (or its parts) and its
    results, but no file that another job or a button on the page still uses. One film is some 30 MB and all of us together have 1 GB: it was full on the first morning, and nobody could send anything.
-   `desk/now` says `usedMB` of `ofMB`. Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file or parts uploaded for a job that was never
+   `desk/now` says `usedMB` of `ofMB`. **Never delete a job's document yourself:** its files stay behind and belong to nobody (440 MB of them after the first day). Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file or parts uploaded for a job that was never
    sent belong to nobody: `delete_asset` them, or `db_write` `delete`, yourself.
 
+- **Films keep their quality, however long** (the owner's wish, 2026-12-25): 16 Mbit/s at 1920x1080, some 120 MB a minute. A file may have 32 MiB on claude.ai, so a film goes on in a further file after 28 MB, each begun
+  with a whole picture: `climb-1.mp4`, `climb-2.mp4`..., in order in `results`. Fetch them all, then join them without coding them again (the job's `log` has this line ready):
+  `for f in climb-1.mp4 climb-2.mp4; do echo "file '$f'"; done >list; ffmpeg -f concat -i list -c copy climb.mp4`. A film of one file is `climb.mp4` as before. See that there is room (`desk/now`), and mark the
+  job `clear` as soon as you have the files. `pack.mjs --secs=62` says beforehand what it will come to.
 - **How soon:** the page asks for jobs every five seconds, out of view too, and takes them in the order in which they came to it. Write the real time in `at` (`date -u`): it is only shown and sorted by, but
   invented times confuse whoever looks. (Before version 4,
   2026-12-24 03:32 UTC, one waited more than 40 s with nothing else going on, and one failed because its code could not be fetched at the first try.) One job is drawn at a time: most of a wait is the job before.
@@ -149,6 +153,7 @@ kept in the store as before. What is filmed is the branch as committed (or `--co
 - **Two at once** share the 20 machines: the second waits for some to be free.
 - **What to expect (mist, 600 frames at 1920x1080 drawn twice as large):** the machines are not alike; the first is done after 3 min 30, the last after some 6. The L4 took 1 minute, when there was one.
   A clip of 2 s of night-lake:fireflies on all 20: 2 min 46 in all, of which the drawing is the small part. The painted page, a walk of 10 s at 1920x1080: 8 min 52 (each machine: a minute to be ready, then 7 to 8 s a frame, 15 of its own and 20 of run-up; `--lead=10` would save over a minute, not tried). The concept session's seven films, 140 stretches in one run: 50 minutes.
+- **Draft releases that are left** (the run was cancelled before its last step found a machine) go away by themselves: every new film first deletes those more than two hours old.
 - **One that fails** is tried once more. What usually went wrong was a machine that could not reach Ubuntu's packages (five films on 2026-12-24, one machine of some twenty each): since 13:43 UTC that day it takes them from
   another place after a quarter of a minute to a minute (`part.sh`, `MIRRORS`).
 - **The joins** cannot be told from other frames (the first eight stretches of mist, by `jumps.py`) because the video is made once, at the end. Joined from finished videos, each showed a little.
