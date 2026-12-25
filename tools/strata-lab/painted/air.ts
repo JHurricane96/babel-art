@@ -625,21 +625,21 @@ const CLOUDSEA = `uniform vec4 sea, lair; uniform vec2 here; uniform sampler2D h
       float torn(vec2 w) { float t = sea.w * 0.006; vec2 v = w + 130.0 * (vec2(vn3(vec3(w / 310.0, 151.0 + t)), vn3(vec3(w / 310.0, 157.0 + t))) - 0.5); return vn3(vec3(v / 620.0, 161.0 + t)) + 0.2 * (vn3(vec3(v / 110.0, 163.0 + 2.0 * t)) - 0.5); }
       // how high its top stands there (0 to 1), as one sees it who sees no less than s metres: here heaped, there a smooth sheet; the heaps of three sizes each go their own way, so it boils slowly
       float swell(vec2 w, float s) { float t = sea.w; w += t * vec2(1.5, 0.5); vec2 v = w + 90.0 * (vec2(vn3(vec3(w / 700.0, 141.0)), vn3(vec3(w / 700.0, 143.0))) - 0.5);
-        float o = vn3(vec3(w / 1700.0, 129.0)), full = smoothstep(0.22, 0.6, vn3(vec3(v / 900.0, 127.0 + t * 0.002))), a = textureLod(heap, v / 2300.0, log2(s * 0.223)).r, b = textureLod(heap, (mat2(0.8, 0.6, -0.6, 0.8) * v + 0.5 * t) / 2050.0, log2(s * 0.25)).g, c = textureLod(heap, (v.yx - 0.7 * t) / 1500.0, log2(s * 0.341)).b;
-        return 0.22 * o + mix(0.3 + 0.1 * a, 0.46 * a + (0.3 + 0.7 * a) * (0.24 * b + 0.08 * c), full); }
+        float o = vn3(vec3(w / 1700.0, 129.0)), full = smoothstep(0.12, 0.5, vn3(vec3(v / 900.0, 127.0 + t * 0.002))), a = textureLod(heap, v / 2300.0, log2(s * 0.223)).r, b = textureLod(heap, (mat2(0.8, 0.6, -0.6, 0.8) * v + 0.5 * t) / 2050.0, log2(s * 0.25)).g, c = textureLod(heap, (v.yx - 0.7 * t) / 1500.0, log2(s * 0.341)).b;
+        return 0.22 * o + mix(0.3 + 0.1 * a, 0.46 * a + (0.3 + 0.7 * a) * (0.24 * b + 0.12 * c), full); }
       vec4 cloudsea(vec3 ray, float far, float mu) {
         float up = eye.y - sea.x, A = sea.z, ta = max(0.0, (up - 0.5 * A) / -ray.y), tb = min((up + 0.5 * A) / -ray.y, 60000.0); if (ta > far || up < 0.5 * A) return vec4(0.0);
         const int N = 18; float s = (tb - ta) / float(N), was = 1e9, hit = tb, k = max(3.0, 0.7 * s);
         for (int i = 1; i <= N; i++) { float t = ta + s * float(i); vec3 q = eye + ray * t; float d = q.y - sea.x - A * (swell(q.xz + here, k) - 0.5); if (d < 0.0) { hit = was > 1e8 ? t : t - s * -d / (was - d); break; } was = d; }
         hit = min(hit, tb); vec3 at3 = eye + ray * hit; vec2 w = at3.xz + here; k = 3.0 + 0.0035 * hit; float e = 5.0 + 0.004 * hit, h = swell(w, k); vec2 g = (vec2(swell(w + vec2(e, 0.0), k), swell(w + vec2(0.0, e), k)) - h) * A / e;
-        vec2 to = sd.xz / max(0.05, length(sd.xz)); float rise = clamp(sd.y / max(0.05, length(sd.xz)), 0.25, 1.2), sh = 0.0; vec3 n = normalize(vec3(-2.0 * g.x, 1.0, -2.0 * g.y));
+        vec2 to = sd.xz / max(0.05, length(sd.xz)); float rise = clamp(sd.y / max(0.05, length(sd.xz)), 0.25, 1.2), sh = 0.0; float down = smoothstep(0.25, 0.8, -ray.y); vec3 n = normalize(vec3(-(2.0 + 1.6 * down) * g.x, 1.0, -(2.0 + 1.6 * down) * g.y)); // (from above nothing but light and shade tells of heaps)
         // (a heap throws its shade on the next one)
         for (int i = 1; i <= 3; i++) { float r = 22.0 * float(i * i); sh = max(sh, (A * (swell(w + to * r, 24.0) - h) - rise * r) / (10.0 + 0.25 * r)); }
-        float open = torn(w), rim = smoothstep(0.42, 0.62, open), hollow = smoothstep(0.25, 0.72, h) * (1.0 - 0.6 * rim), lit = smoothstep(0.0, 1.0, 0.48 + 0.75 * dot(n.xz, to)) * (1.0 - 0.8 * clamp(sh, 0.0, 1.0)) * mix(0.45, 1.0, hollow);
+        float open = torn(w), rim = smoothstep(0.5, 0.69, open), hollow = smoothstep(0.25, 0.72, h) * (1.0 - 0.6 * rim), lit = smoothstep(0.0, 1.0, 0.48 + 0.75 * dot(n.xz, to)) * (1.0 - 0.8 * clamp(sh, 0.0, 1.0)) * mix(0.45, 1.0, hollow);
         float L = dot(ag, vec3(0.3, 0.55, 0.15)), M = dot(ac, vec3(0.3, 0.55, 0.15)); vec3 warm = mix(vec3(1.0, 0.94, 0.84) * L, ag, 0.4), cool = mix(vec3(0.40, 0.52, 0.80) * mix(M, L, 0.5), ac, 0.15);
         vec3 c = mix(cool * mix(0.66, 1.0, hollow), warm * mix(1.0, 1.25, hollow), lit) + ag * 0.35 * pow(mu, 6.0) * (1.0 - 0.6 * hollow);
         float fray = 24.0 + 80.0 * vn3(vec3(w / 46.0, at3.y / 46.0 + 3.0));
-        seaT = hit; return vec4(c, sea.y * (1.0 - 0.94 * smoothstep(0.62, 0.74, open)) * (1.0 - exp(-max(0.0, far - hit) / fray)) * (1.0 - smoothstep(lair.z, lair.w, distance(w, lair.xy))) * smoothstep(60000.0, 30000.0, hit)); }`;
+        seaT = hit; return vec4(c, sea.y * (1.0 - 0.94 * smoothstep(0.68, 0.79, open)) * (1.0 - exp(-max(0.0, far - hit) / fray)) * (1.0 - smoothstep(lair.z, lair.w, distance(w, lair.xy))) * smoothstep(60000.0, 30000.0, hit)); }`;
 /** Heaps as a cloud's top has them: round ones, large and small, piled on one another, how high they stand (0 to 1). Three sizes of them (5, 13 and 31 across), in a picture that goes on over its edges. Drawn once. */
 const HEAPS = `varying vec2 vUv; vec4 rnd(vec2 c, float s) { return fract(sin(vec4(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)), dot(c, vec2(419.2, 371.9)), dot(c, vec2(73.3, 157.9))) + s) * 43758.5453); }
       float heaps(float n, float s) { vec2 p = vUv * n, c = floor(p); float h = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = c + vec2(i, j); vec4 q = rnd(mod(o, n), s); float r = 0.5 + 0.62 * q.z * sqrt(q.z); vec2 d = (o + 0.15 + 0.7 * q.xy - p) / r; float b = r * sqrt(max(0.0, 1.0 - dot(d, d))) * (0.75 + 0.4 * q.w), t = clamp(0.5 + 0.5 * (b - h) / 0.12, 0.0, 1.0); h = mix(h, b, t) + 0.12 * t * (1.0 - t); } return h / 1.2; }
