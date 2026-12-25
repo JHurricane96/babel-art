@@ -575,7 +575,8 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
         const dist = Math.max(1, Math.hypot(Math.max(x - cam.x, 0, cam.x - x - s), Math.max(z - cam.z, 0, cam.z - z - s))),
           sp = s / squares,
           least = over(LAND.g0.value, x, z, s) ? 2 : over(LAND.g1.value, x, z, s) ? 16 : 96;
-        if (sp > least && ((grids.off(x, z, s, squares) * px) / dist > tell.px || (sp <= 16 && sp / dist > 0.009 / fine && grids.wet(x, z, s, squares)))) {
+        // (what is wet in finer squares from far off: narrow water in coarse ones shows as rows of white points, and those went out all at once where it was 0.009. 0.1 to 0.2 million triangles more in the rice)
+        if (sp > least && ((grids.off(x, z, s, squares) * px) / dist > tell.px || (sp <= 16 && sp / dist > 0.0045 / fine && grids.wet(x, z, s, squares)))) {
           const h = s / 2;
           visit(x, z, h), visit(x + h, z, h), visit(x, z + h, h), visit(x + h, z + h, h);
         } else out.push(x, z, s, dist);
