@@ -8,6 +8,7 @@ import { flues } from "../concept/models/house";
 import { timberFlue } from "../concept/models/painted-timber";
 import { LANDS, turning } from "../concept/models/painted-lands";
 import type { MeshData, Model, Params } from "../concept/models/types";
+import { burnfalls, chutes, outlets, pour } from "./falls";
 import { isle } from "./island";
 import { cloven } from "./cloven";
 import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree } from "./canyon";
@@ -75,7 +76,7 @@ interface Part {
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** Shapes that are the page's own: what one is to stand on. */
-const OWN: Record<string, Model> = { isle, cloven, canyonroof, canyonbrow, canyonfalls, canyonlights, onetree };
+const OWN: Record<string, Model> = { isle, pour, burnfalls, cloven, canyonroof, canyonbrow, canyonfalls, canyonlights, onetree };
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
   const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(OWN[p.model] ?? LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
     n = all.reduce((a, { m }) => a + m.positions.length / 3, 0),
@@ -88,7 +89,8 @@ function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: numbe
       c = p.fx,
       s = -p.fz,
       e = p.size ?? 1,
-      leaf = m.kind === "foliage" ? 255 : 0,
+      // (falling water, half as much: works.ts, `POURS`. Its `wind` is how far down it has come)
+      leaf = m.kind === "foliage" ? 255 : m.kind === "water" ? 128 : 0,
       glow = m.kind === "emissive" ? 255 : 0,
       X = p.on?.axis,
       lay = (u: number, v: number, w: number, at: number[]): [number, number, number] => {
@@ -369,6 +371,10 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     const k = Number(of), t = tops()[k];
     if (!t) return undefined;
     parts.push({ model: "isle", seed, params: { k }, x: t.x, y: t.ground(t.x, t.z).h, z: t.z, fx: 1, fz: 0, fine: t.trodden ? 1 : 0 });
+    // (its stream falls from step to step)
+    if (chutes(k).length) parts.push({ model: "burnfalls", seed, params: { k }, x: t.x, y: t.ground(t.x, t.z).h, z: t.z, fx: 1, fz: 0, fine: 1 });
+    // (its water goes over the edge wherever it comes to it)
+    for (const [i, o] of outlets(t).entries()) parts.push({ model: "pour", seed: seed + i, params: { wide: o.wide, drop: o.y - Math.max(ground(o.x + 6 * o.out[0], o.z + 6 * o.out[1]), G.level) }, x: o.x, y: o.y, z: o.z, fx: o.out[0], fz: o.out[1], fine: t.trodden ? 1 : 0 });
   } else if (kind === "ropes") {
     // (a bridge the road goes over from one place to another that may lie higher: road.ts, `bridges`)
     const [ax, az, ya, bx, bz, yb, sag] = of!.split(",").map(Number), span = Math.hypot(bx - ax, bz - az);
