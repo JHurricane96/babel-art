@@ -1,0 +1,26 @@
+// A question for walk.mjs ask (put by run.mjs, which sets O): one jumps to a place of the day: who stands there from the first picture, and who comes after it, where one is looking?
+// Goes to every place of the day (or `at`: km) as the arrows and the bar do, then draws as the page does, in real time, for `secs`; walking on at `pace` (0: stands). Of every herd, person, bird on the ground: how far off, whether in view, how much of it
+// was there in the first picture, and when it came if it came later. COMES IN VIEW: joined after the first picture, before our eyes, nearer than `near` m; AT ONCE: and was whole within a tenth of a second. pics: seconds at which a picture is taken
+// (`met`: does it see a fault at all? sets the page back to coming at once, as before bd624e1: with it some place ought to be told)
+const o = { at: undefined, secs: 4, pace: 6, near: 150, pics: [0, 0.4, 1, 3.9], w: 480, met: false, ...O }, c = document.getElementById("view"), out = [], rows = [], dt = 1 / 30, sleep = (n = 0) => new Promise((f) => setTimeout(f, n));
+const list = o.at ? o.at.map((km) => ({ at: km * 1000, name: "" })) : P.places(), D = (a, b) => Math.hypot(a[0] - b.x, a[1] - b.z);
+const spots = (h) => { const g = h.band.g, v = g.getAttribute("s0")?.array, f = g.getAttribute("fade")?.array, n = g.instanceCount; if (!v || !n) return; const l = Array.from({ length: n }, (_, i) => [v[i * 4], -v[i * 4 + 2], f ? 1 - f[i] : 1]); return l; };
+const seen = (h) => { const l = spots(h), e = P.eye, half = Math.atan(Math.tan((P.parts.cam.fov * Math.PI) / 360) * (c.width / c.height)); if (!l) return { d: 1e4, view: false, there: 0 }; let best = { d: 1e4, view: false, there: 0 }; for (const [x, z, t] of l) { const d = Math.hypot(x - e.x, z - e.z), a = Math.atan2(x - e.x, z - e.z) - e.yaw, view = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < half; if ((view && !best.view) || (view === best.view && d < best.d)) best = { d, view, there: t }; } return best; };
+const shot = () => { const t = document.createElement("canvas"); t.width = o.w; t.height = Math.round((o.w * c.height) / c.width); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height); return t; };
+let bad = 0;
+for (const p of list) {
+  P.walk(false); void P.seek(p.at); for (let k = 0; k < 60000; k++) { await sleep(5); if (P.ready() && P.aim() === undefined && Math.abs(P.where().day - p.at) < 200) break; }
+  P.quiet?.(false); P.draw(0); const first = new Map(P.herds.all.map((h) => [h, seen(h)])), late = new Map(), pics = [[0, shot()]], want = o.pics.filter((s) => s > 0); if (o.pace) P.walk(true, o.pace); let clock = performance.now(), lands = 0, fed = [...P.herds.all];
+  for (let k = 1; k <= o.secs * 30; k++) {
+    if (o.met) P.herds.met1 = false; P.step(dt); P.draw(dt); const t = k * dt; if (want.length && t >= want[0]) pics.push([want.shift(), shot()]);
+    for (const h of P.herds.all) { if (first.has(h)) continue; const s = seen(h); let r = late.get(h); if (!r) late.set(h, (r = { t, h, d: s.d, view: s.view, soft: h.soft, grew: [] })); if (r.grew.length < 60) r.grew.push(s.there); if (s.view && !r.view && r.grew.length < 4) (r.view = true), (r.d = s.d); }
+    // (and whoever was there at first: did any of them come from thin to whole before our eyes?)
+    clock += 1000 * dt; await sleep(Math.max(0, clock - performance.now())); if (clock < performance.now() - 200) clock = performance.now();
+  }
+  const say = (k, s) => `${k} ${s.d.toFixed(0)} m`, there = [...first].filter(([, s]) => s.view && s.d < 400), thin = there.filter(([h, s]) => h.soft && s.there < 0.95 && s.d < o.near), came = [...late.values()].filter((r) => r.view && r.d < 400), before = came.filter((r) => r.d < o.near), once = before.filter((r) => (r.grew[3] ?? 0) > 0.9); bad += once.length;
+  out.push(`${(p.at / 1000).toFixed(2)} km ${document.getElementById("place").textContent}: in the first picture ${there.map(([h, s]) => say(h.kind, s)).join(", ") || "nobody"}${thin.length ? `; STILL COMING IN IT: ${thin.map(([h, s]) => `${say(h.kind, s)}, ${(100 * s.there).toFixed(0)}% there`).join(", ")}` : ""}; came later in view: ${came.map((r) => `${say(r.h.kind, r)} after ${r.t.toFixed(1)} s, ${r.grew.slice(0, 31).filter((_, i) => i % 10 === 0).map((q) => (100 * q).toFixed(0)).join("-")}% there`).join(", ") || "nobody"}${before.length ? `; COMES IN VIEW: ${before.length}` : ""}${once.length ? `; AT ONCE: ${once.length}` : ""}`);
+  rows.push([p.at, pics]);
+}
+P.walk(false); out.unshift(`${list.length} places, ${bad} where somebody nearer than ${o.near} m is there at once in view after the first picture`);
+if (o.pics.length > 1 && rows.length) { const n = o.pics.length, h = rows[0][1][0][1].height, s = document.createElement("canvas"); s.width = n * (o.w + 4); s.height = rows.length * (h + 4); const g = s.getContext("2d"); g.font = "15px sans-serif"; rows.forEach(([at, l], r) => l.forEach(([t, q], i) => { g.drawImage(q, i * (o.w + 4), r * (h + 4)); g.fillStyle = "rgba(0,0,0,.6)"; g.fillRect(i * (o.w + 4), r * (h + 4), 130, 20); g.fillStyle = "#fff"; g.fillText(`${(at / 1000).toFixed(2)} km ${t} s`, i * (o.w + 4) + 5, r * (h + 4) + 15); })); window.pictures.jump = s.toDataURL("image/png").split(",")[1]; }
+return out.join("\n");

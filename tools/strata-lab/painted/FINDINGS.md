@@ -100,11 +100,14 @@ Maples from 11.95 km, noon, 30x, 40 m up, 4 s, 1920x980 after the brushes, a rea
 - **Not known:** whether 75a5734 has it too; the cause (two pictures of the far shadows, handed over at that distance, is a guess).
 - The measure per tree (`trees`) did not tell it: it holds the shadow's darkness, and that hardly changes.
 
+### 1dde7ca on 20261225: 22 places, every one looked at (2026-12-25)
+Real card, 1920x980, detail 2.4, before the brushes unless said; 1x, 6x and 30x, own height, 30, 45, 60, 90 and 120 m up; of each place the 20 strongest marks opened. Nothing comes, goes or changes its look within a second, but for: the bamboos' shadows at 7.75 km (000d, the brushes hide it) and the palm's shadow at 2.49 km (000e, mild after the brushes). Steady, and not faults of a moment: small flower beds beyond some 300 m, bushes on shores beyond some 500 m and a pale block 460 m off on the salt flat are not drawn, or as specks; bushes 27 to 54 m off have leaves too large. Not looked at: detail 1 and 1.6, the weaker marks, falling things and wind (off in both pictures).
+
 ### 000e. A palm's shadow on a rock wall turns from pale and blurred to dark and sharp within a second (1dde7ca, 20261225, jungle towers, 2.48 to 2.50 km)
 - **Seen:** 30x, own height, detail 2.4, 1920x980, a real card. The palm stands 70 to 95 m off, its shadow on a light wall behind it. Before the brushes: a smeared dark middle and specks for fronds, then a whole palm. **After the brushes it stays to be seen, but milder:** the shadow is there all the while, its fronds pale, and dark a second later; some 60 by 60 points of the picture. At 6x no mark. The reference has it dark all the while.
 - **Pictures:** `palm-shadow-on-the-rock-2.49km-25dec-1dde7ca.jpg` (before the brushes), `palm-shadow-on-the-rock-brushed-2.49km-25dec-1dde7ca.jpg` (after): page before, page then, ought before, ought then.
 - **Not known:** whether it is new: 2c4ae01 walks another way there and does not pass that palm.
-- **Being looked into:** in 2c4ae01, 2.474 to 2.488 km, brushed, a shadow on the grass 10 to 22 m before the camera is missing for 0.2 s and there in the next picture (563 cells); in 1dde7ca at 2.507 km something like it 27 and 40 m off, at the last moment drawn.
+- **Beside it:** in 2c4ae01, 2.474 to 2.488 km, brushed, a shadow on the grass 10 to 22 m before the camera is missing for 0.2 s and there in the next picture (563 cells). In the version to come (2917b74) the same ground, 2.46 to 2.56 km at 30x and 2.50 at 6x, gives no mark nearer than 35 m, and page and truth look alike in ten moments. Its way is another one there, so this does not say the cause is gone.
 
 ### 00c. The day's way climbs what is steep as a wall, and the camera hops (old: the same in cb81fc8 and 99517ec)
 - **Measured:** 20261224, high peaks, 5.296 km, set off at 4.75 km at 30x: the camera goes 15 m up and down again within a second, and sinks to 1.7 m over the land on the way up (`leaps.js`).
