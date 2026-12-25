@@ -3,6 +3,7 @@
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
 import { CANYON, COAST, FLOOD, MOOR, coastEdge, rimAt } from "./newlands";
+import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, placed } from "./regions";
 
 /** One piece: how it is turned: its x goes on along the way, or out to the side (as `d` does), and so far round from there (radians); whether its foot is on the ground or at the water; and how much higher or lower. */
@@ -11,6 +12,17 @@ const ring = (n: number, r: number, s: number, d: number, p: (i: number) => Part
 /** The headland within so many metres of a place along the coast, where the cliff stands out furthest. */
 const headland = (s: number, by: number) => { let best = s; for (let k = s - by; k <= s + by; k += 10) if (coastEdge(k) > coastEdge(best)) best = k; return best; };
 const stack = (s: number, off: number, seed: number, h: number): Piece => ({ model: "seastack", seed, params: { h }, s, d: coastEdge(s) + off, at: "water", round: seed });
+/** So far out beyond the rim stand the stones over there that one goes round (road.ts, `lookout`). */
+export const CAIRN = (gap: number) => gap + 12;
+/** The rope bridge over a gap: how long it is, for it lies on both its edges; so far along it (-0.5 to 0.5) how far out that is; and how high its planks are over the rim at so many metres from its middle. (The land is
+ * drawn from a point every 2 m, and an edge gives way that much before it. So it begins 2 m behind each, a step up, and hangs through no more than so that it is level with the rim where that ends.) */
+export const ROPE = (rim: number, gap: number) => {
+  const span = gap + 4,
+    sag = 0.04 * span,
+    up = 0.32,
+    y = ropeWay(span, sag);
+  return { span, sag, up, out: (k: number) => rim + gap / 2 + k * span, at: (u: number) => up + y(u) };
+};
 const MARKS: Record<string, () => Piece[][]> = {
   "Sea cliffs": () => {
     const h1 = headland(1080, 140), h2 = headland(2010, 230);
@@ -28,7 +40,7 @@ const MARKS: Record<string, () => Piece[][]> = {
     // (its wall's face lies 1.5 m behind its middle; one sees it from the bench)
     [{ model: "giantbones", seed: 0, s: CANYON.bones, d: -17.2, up: -0.4 }],
     // (from the rim over to a piece of the plain that was left standing: newlands.ts, `CANYON.lookout`)
-    [{ model: "ropebridge", seed: 0, params: { span: CANYON.lookout[2] }, s: CANYON.lookout[0], d: rimAt(CANYON.lookout[0]) + CANYON.lookout[2] / 2 - 2, to: "out", at: "rim" }, { model: "cairn", seed: 2, s: CANYON.lookout[0] + 7, d: rimAt(CANYON.lookout[0]) + CANYON.lookout[2] + CANYON.lookout[1] - 4 }],
+    [{ model: "ropebridge", seed: 0, params: { span: ROPE(0, CANYON.lookout[2]).span, sag: ROPE(0, CANYON.lookout[2]).sag }, up: ROPE(0, CANYON.lookout[2]).up, s: CANYON.lookout[0], d: ROPE(rimAt(CANYON.lookout[0]), CANYON.lookout[2]).out(0), to: "out", at: "rim" }, { model: "cairn", seed: 2, s: CANYON.lookout[0], d: rimAt(CANYON.lookout[0]) + CAIRN(CANYON.lookout[2]) }],
   ],
   "Misty moor": () => [
     [...ring(9, 13.5, MOOR.ring[0], MOOR.ring[1], (i) => ({ seed: i % 6, params: { h: 3.4 + ((i * 7) % 5) * 0.4 } })), { model: "trilithon", seed: 1, s: MOOR.ring[0], d: MOOR.ring[1], round: 0.5 }],

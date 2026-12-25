@@ -7,8 +7,8 @@ import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
-import { LONG, type NewShape, canyon, coast, flood, floodWood, moor } from "./newlands";
-import { type LandData, RIVER, type Shaper, WANDER, baseAt, landFromWorld, setLand, shaped, wander } from "../vista/land";
+import { COAST, LONG, type NewShape, canyon, coast, coastEdge, flood, floodWood, moor, shoreAt } from "./newlands";
+import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
 export interface Region {
@@ -37,13 +37,13 @@ export const REGIONS: Region[] = [
   { name: "Red maple lakes", biomes: ["Red maple lakes"], zones: { [Z.CONTINENTAL]: 1.2, [Z.BOREAL]: 0.7, [Z.OCEANIC]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
   { name: "High peaks", biomes: ["High peaks"], zones: { [Z.ALPINE]: 1.4, [Z.ICE]: 0.7, [Z.BOREAL]: 0.25, [Z.TUNDRA]: 0.5 }, keep: 0.6, rock: ROCK.GRANITE },
   // New ones (the owner, 2026-12-25), on trial: only in a day made with `trial`, and only along its way. After the twelve, for what is known by its number.
-  { name: "Sea cliffs", biomes: ["Sea cliffs"], zones: { [Z.OCEANIC]: 1.1, [Z.CONTINENTAL]: 0.4, [Z.MEDITERRANEAN]: 0.4, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.LIMESTONE },
+  { name: "Sea cliffs", biomes: ["Sea cliffs", "Tidal sand", "Fjord"], zones: { [Z.OCEANIC]: 1.1, [Z.CONTINENTAL]: 0.4, [Z.MEDITERRANEAN]: 0.4, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.LIMESTONE },
   { name: "Great canyon", biomes: ["Great canyon"], zones: { [Z.DESERT]: 0.9, [Z.STEPPE]: 0.9, [Z.MEDITERRANEAN]: 0.5, [Z.SAVANNA]: 0.3 }, keep: "level", rock: ROCK.SANDSTONE },
   { name: "Misty moor", biomes: ["Misty moor"], zones: { [Z.OCEANIC]: 1.1, [Z.BOREAL]: 0.7, [Z.TUNDRA]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
   { name: "Flooded forest", biomes: ["Flooded forest"], zones: { [Z.RAINFOREST]: 1, [Z.MONSOON]: 0.9 }, keep: "level", rock: ROCK.MUDSTONE },
 ];
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
-const TRIAL: [name: string, long: number][] = [["Misty moor", 4400], ["Sea cliffs", 5000], ["Flower hills", 1800], ["Rice terraces", 1800], ["Flooded forest", 5000], ["Golden plains", 1800], ["Great canyon", 5000]];
+const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["Sea cliffs", 6800], ["Flower hills", 1800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800]];
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
   if (i < 0) throw new Error(`no biome ${name}`);
@@ -265,6 +265,19 @@ function settle(w: World2D, route: Route): Uint8Array {
     });
     // along the way: as the day has it
     if (far[k] < 2700) kind[k] = (route.parts.find((p) => p.to >= at) ?? route.parts[route.parts.length - 1]).region;
+  }
+  // (off the cliffs the sea goes on to where one sees no further: another country began behind it, 2.7 km out, and it was a broad river)
+  let begun1 = 0;
+  for (const p of route.parts) {
+    if (p.region === AT["Sea cliffs"]) {
+      const [ax, az] = pointAt(route.coarse, route.coarseAt, route.from + begun1), [bx, bz] = pointAt(route.coarse, route.coarseAt, route.from + p.to), l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, side = sideOf(w.seed, p.region);
+      for (let k = 0; k < K; k++) {
+        if (!there(k) || kind[k] >= 0) continue;
+        const ox = X(k % (m + 1), Math.floor(k / (m + 1))) * w.cell - ax, oz = (n - Y(k % (m + 1), Math.floor(k / (m + 1)))) * w.cell - az, u = ox * dx + oz * dz, v = (ox * dz - oz * dx) * side;
+        if (v > 1200 + 0.7 * Math.max(0, -u, u - l) && v < 11000) kind[k] = p.region;
+      }
+    }
+    begun1 = p.to;
   }
   // further off: each goes on for some way, then another that may lie beside all that it touches, and suits the climate
   const suits = (k: number, r: number) => {
@@ -737,12 +750,16 @@ const peaks: Shape = (x, z, base) => {
   return base + h;
 };
 /** A place told by the way through a country: metres into it and metres to the way's right (less than 0: left). By the nearest point of the way, looked up by squares of 100 m. */
+const EDGE = 850;
 class Along {
   private P: [number, number][];
   private near: Int16Array;
   private box: [number, number, number, number];
   s = 0;
   d = 0;
+  /** What the shape is told: from its beginning to its end (0 to 5000) between the borders, where one country goes over into the next (`EDGE` m on either side): a fjord told for the last kilometre was lost in that. */
+  in = (s: number) => ((s - EDGE) * LONG) / (this.long - 2 * EDGE);
+  of = (s: number) => EDGE + (s * (this.long - 2 * EDGE)) / LONG;
   constructor(at: (s: number) => [number, number], readonly long: number) {
     const n = Math.max(2, Math.round(long / 20)),
       P = (this.P = Array.from({ length: n + 1 }, (_, i) => at((long * i) / n))),
@@ -790,9 +807,17 @@ class Along {
 }
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
 const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood };
-/** How high the sea stands by the cliffs. */
-let SEA = 0;
+/** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
+let SEA: number | undefined;
+const seaAt = () => {
+  if (SEA !== undefined) return SEA;
+  const q = placed("Sea cliffs", 2300, 700), was = { ...G };
+  SEA = q ? (ground(q.x, q.z), G.level) : -1e9;
+  Object.assign(G, was);
+  return SEA;
+};
 /** For the day as it lies: the way through each such country, by its number and 1, and on which side its sea or its gorge lies. */
+const sideOf = (seed: number, region: number): 1 | -1 => (hash2(seed % 100000, region, 641) < 0.5 ? 1 : -1);
 const ways = new Map<number, { way: Along; side: 1 | -1 }>();
 const byway =
   (f: NewShape): Shape =>
@@ -800,9 +825,8 @@ const byway =
     const o = ways.get(mine);
     if (!o) return base;
     o.way.ask(x, z);
-    const g = f({ x, z, base, s: (o.way.s * LONG) / o.way.long, d: o.way.d * o.side });
+    const g = f({ x, z, base, s: o.way.in(o.way.s), d: o.way.d * o.side });
     S.level = g.level;
-    SEA = g.level;
     return g.h;
   };
 /** A place in a country laid along the way: metres into it, metres to its side; which way the way goes on there, which way that side lies, and whether that is the right (1) or the left. */
@@ -810,17 +834,18 @@ export interface Placed { x: number; z: number; on: [number, number]; out: [numb
 export function placed(name: string, s: number, d: number): Placed | undefined {
   const o = ways.get(AT[name] + 1);
   if (!o) return;
-  const [x, z, dx, dz] = o.way.spot((s * o.way.long) / LONG), out: [number, number] = [dz * o.side, -dx * o.side];
+  const [x, z, dx, dz] = o.way.spot(o.way.of(s)), out: [number, number] = [dz * o.side, -dx * o.side];
   return { x: x + out[0] * d, z: z + out[1] * d, on: [dx, dz], out, side: o.side };
 }
+const COASTS = AT["Sea cliffs"];
 const FLOODED = AT["Flooded forest"] + 1;
 /** How thick the flooded forest stands at a place (0 to 1; -1: it is not there, or this is not it). */
 export function floodedAt(x: number, z: number) {
   const o = ways.get(FLOODED);
   if (!o) return -1;
   o.way.ask(x, z);
-  const s = (o.way.s * LONG) / o.way.long;
-  return s < -60 || s > LONG + 60 || Math.abs(o.way.d) > 2600 ? -1 : floodWood({ x, z, s, d: o.way.d * o.side });
+  const s = o.way.in(o.way.s);
+  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodWood({ x, z, s, d: o.way.d * o.side });
 }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {
@@ -930,11 +955,12 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   pools.clear();
   let begun = 0;
   ways.clear();
+  SEA = undefined;
   for (const p of L.route?.parts ?? []) {
     if (BYWAY[REGIONS[p.region].name]) {
       const a = begun,
         r = L.route!;
-      ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a), side: hash2(L.seed % 100000, p.region, 641) < 0.5 ? 1 : -1 });
+      ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a), side: sideOf(L.seed, p.region) });
     }
     if (p.region === AT["Blue ice"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
     if (p.region === AT["Sand dunes"])
@@ -1122,6 +1148,18 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     sure(x, z) {
       const c = cell(x, z),
         b = calm[c] - 1;
+      // (by the sea: sand under the cliffs and where the tide goes out; and where the fjord begins, its own dark stone and green)
+      if (region[c] - 1 === COASTS && depth[c] >= 2) {
+        const o = ways.get(region[c]);
+        if (o) {
+          o.way.ask(x, z);
+          const s = o.way.in(o.way.s), d = o.way.d * o.side;
+          // (the wall across the water, too)
+          if (s > COAST.fjord[0] - 260 && d > coastEdge(s) + 110) return IDS[COASTS][2];
+          if (shoreAt(s, d)) return IDS[AT["Sea cliffs"]][1];
+          if (s + 160 * (vnoise(x / 130, z / 130, 645) - 0.5) + 0.35 * Math.max(0, -d) > COAST.fjord[0] - 130) return IDS[AT["Sea cliffs"]][2];
+        }
+      }
       if (b >= 0 && region[c] - 1 === AT["Sand dunes"]) {
         mine = region[c];
         oasis(x, z);
@@ -1192,7 +1230,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         case "Flower hills":
           return KIND.GRASS;
         case "Sea cliffs":
-          return slope > 0.8 ? KIND.ROCK : h < SEA + 3 ? KIND.SAND : KIND.GRASS;
+          return slope > 0.8 ? KIND.ROCK : h < seaAt() + 3 ? KIND.SAND : KIND.GRASS;
         case "Great canyon":
           return slope > 0.8 ? KIND.ROCK : KIND.SAND;
         case "Misty moor":

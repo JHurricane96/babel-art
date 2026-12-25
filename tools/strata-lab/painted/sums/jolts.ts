@@ -18,7 +18,7 @@ export function jolts(file, paces, blind = false, starts = 1) {
   // (whether a ridge throws it up hangs on where the looks ahead happen to fall: 11.804 km of 20261224 did from three starts and not from a fourth, the tester. So from several, some metres apart)
   for (const pace of paces) for (let k = 0; k < starts; k++) {
     const from = 2.3 * k;
-    const most = 1.35 * pace, g = new Glide(), under = (s) => (x, z) => footing(R, s, x, z, H(x, z)), behind = (s) => comes(R, s), stridden = (s, v) => goes(R, s, stride(under(s), onWay, s, v, most)), tread = (x, z, s) => trodden(under(s), x, z) + UP;
+    const most = 1.35 * pace, g = new Glide(), under = (s) => (x, z) => footing(R, s, x, z, H(x, z)), behind = (s) => comes(R, s), stridden = (s, v) => goes(R, s, stride(under(s), onWay, s, v, most), most), tread = (x, z, s) => trodden(under(s), x, z) + UP;
     let along = from, going = 0, [x, z] = onWay(from), y1, y2, n = 0, over = 1e9, step = 0;
     const found = [];
     while (along < end - 45) {

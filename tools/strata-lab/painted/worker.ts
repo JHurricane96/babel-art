@@ -9,7 +9,7 @@ import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
-import { climb } from "./climb";
+import { climbs } from "./climb";
 import { type Road, dayOf, firstTo, gorge, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf, withTables } from "./regions";
@@ -91,18 +91,18 @@ function work(job: any) {
     post(countries({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wants));
   } else if (job.type === "road") {
     // the day's way in full detail, and from its places to it; and what is built along it
-    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total ?? firstTo(job.places, job.coarseAt[job.coarseAt.length - 1]), job.places, land().climb, land().gorge) });
+    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total ?? firstTo(job.places, job.coarseAt[job.coarseAt.length - 1]), job.places, land().climbs, land().gorge) });
   } else if (job.type === "climb") {
-    // a path up to a high place, for a land that has none yet; and that place, once the road goes there (worlds.mjs)
-    post({ climb: climb(job.road) });
+    // a path up to each high place, for a land that has none yet; and such a place, once the road goes there (worlds.mjs)
+    post({ climbs: climbs(job.road) });
   } else if (job.type === "gorge") {
     // a gorge across the road, for the trunk to lie over (worlds.mjs)
     post({ gorge: gorge(job.road, job.places) });
   } else if (job.type === "top") {
     const R = job.road as Road,
-      c = R.climb!,
+      c = R.climbs![job.nth],
       [x, z] = pointAt(R.way, R.at, c.top);
-    post({ spot: { at: dayOf(R, c.top), x, z, az: c.az, staged: false, biome: biomeAt(x, z), score: 1, on: c.top } });
+    post({ spot: { at: dayOf(R, c.top), x, z, az: c.az, staged: false, biome: biomeAt(x, z), score: 1, on: c.top }, from: dayOf(R, c.from), to: dayOf(R, c.to) });
   } else if (job.type === "plots") {
     post({ plots: plots(job.road, job.places, job.seed) });
   } else if (job.type === "spur") {

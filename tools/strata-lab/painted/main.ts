@@ -42,6 +42,8 @@ declare const WORKER_SOURCE: string;
 declare const LAND_CODE: string;
 /** Of which days the worlds lie beside the page, and as what (build.mjs, --worlds). */
 declare const WORLDS: { as: "bin" | "json"; days: number[] };
+/** The one day this page shows, whenever one comes (0: today): for a page on which something is tried (build.mjs --day). */
+declare const ONLY_DAY: number;
 const $ = (id: string) => document.getElementById(id)!,
   Q = new URLSearchParams(location.search),
   deg = Math.PI / 180;
@@ -386,9 +388,9 @@ const under =
 /** How high the camera goes on the walk (glide.ts); and where the eye should be over the land in the next seconds, if we walk on as we do. */
 const glide = new Glide();
 const foreseen1 = () => groundAhead({ along, going, x: eye.x + origin.x, z: eye.z + origin.z }, wayEnd(), onWay, stridden, (x, z, at) => trodden(under(at), x, z) + eye.up + rise.now, (at) => comes(road1, marked(at)));
-const stridden = (at: number, v: number) => goes(road1, marked(at), stride(under(at), onWay, at, v, WALK * pace));
+const stridden = (at: number, v: number) => goes(road1, marked(at), stride(under(at), onWay, at, v, WALK * pace), WALK * pace);
 /** Whether the way is on the climb there, how near its top, and where one looks from there (road.ts). */
-const climbing = (at: number) => climbAt(road1, road1?.climb ? markOf(stones, at) : 0);
+const climbing = (at: number) => climbAt(road1, road1?.climbs ? markOf(stones, at) : 0);
 function pose(dt: number) {
   const x = eye.x,
     z = eye.z,
@@ -1595,7 +1597,7 @@ function walk(dt: number) {
 // ---- The day -----------------------------------------------------------------------------------------------
 const now = new Date(),
   asked = Q.get("seed"),
-  SEED = asked && /^\d{8}$/.test(asked) ? Number(asked) : now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(),
+  SEED = asked && /^\d{8}$/.test(asked) ? Number(asked) : ONLY_DAY || now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(),
   N = 512,
   /** The land in regions, each with a shape of its own (regions.ts); `land=old`: as it was till 2026-12-23. */
   PARTED = Q.get("land") !== "old",
@@ -2327,7 +2329,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
     // (by the climb, on the road itself, as the day's bar takes one there: a view beside it lies in the valley, and a check would look past what it was sent to)
     const R = await roads,
       on = metreOf(R, at),
-      up = !!R.climb && on > R.climb.from - 400 && on < R.climb.to + 100,
+      up = !!R.climbs?.some((c) => on > c.from - 400 && on < c.to + 100),
       { spot } = (await ask({ type: "spot", coarse: up ? R.way : coarse.pts, coarseAt: up ? R.at : coarse.at, at: up ? on : at })) as { spot: Spot };
     if (up) {
       const [bx, bz] = pointAt(R.way, R.at, on + 40);

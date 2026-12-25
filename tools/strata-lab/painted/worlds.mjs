@@ -31,13 +31,23 @@ if (!isMainThread) {
     // (and its road, and what is built along that)
     let { road } = ask({ type: "road", coarse, coarseAt, places: spots });
     const again = () => (road = ask({ type: "road", coarse, coarseAt, places: spots }).road);
-    // (a way up to a high place, if there is one worth it: it is cut into the land, the road goes by it, and it is a place of the day like the others)
-    const { climb } = ask({ type: "climb", road });
-    if (climb) {
-      land.climb = climb;
+    // (a way up to a high place in each high country that has one worth it: it is cut into the land, the road goes by it, and it is a place of the day like the others)
+    const { climbs } = ask({ type: "climb", road }),
+      tops = [];
+    if (climbs.length) {
+      land.climbs = climbs;
       ask({ type: "land", data: land });
       again();
-      if (road.climb) spots.push(ask({ type: "top", road }).spot), spots.sort((a, b) => a.at - b.at), again();
+    }
+    // (the canyon's lookout is one too, with no path cut for it)
+    if (road.climbs?.length) {
+      // (a view that lies beside a climb gives way to the one from its top: whoever began there came to the road beyond it, and never went up)
+      road.climbs.forEach((_, nth) => {
+        const { spot, from, to } = ask({ type: "top", road, nth });
+        for (let i = spots.length - 1; i >= 0; i--) if (spots[i].at > from - 60 && spots[i].at < to + 60) spots.splice(i, 1);
+        tops.push(spot);
+      });
+      spots.push(...tops), spots.sort((a, b) => a.at - b.at), again();
     }
     // (and a gorge across it in the giant forest, with a trunk to go over: it is cut into the land where the road is. The high place is known by its metre of the road, which may be another now)
     const { gorge } = ask({ type: "gorge", road, places: spots });
@@ -45,7 +55,7 @@ if (!isMainThread) {
       land.gorge = gorge;
       ask({ type: "land", data: land });
       again();
-      for (const p of spots) if (p.on !== undefined && road.climb) p.on = road.climb.top;
+      tops.forEach((p, i) => (p.on = road.climbs[i].top));
     }
     const { plots } = ask({ type: "plots", road, places: spots, seed });
     parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots, road, plots } }).bytes, { level: 9 }), views: spots.length });

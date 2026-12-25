@@ -9,7 +9,8 @@ import { REGIONS, regionOf } from "./regions";
 import type { Road } from "./road";
 
 /** The countries that have one, for now. */
-const HIGH = ["High peaks"],
+const HIGH = ["High peaks", "Fire land", "Rice terraces", "Jungle towers", "Red rock towers"],
+ 
   STEP = 12,
   /** How far beside the road is looked (m). */
   SIDE = 1100,
@@ -153,16 +154,22 @@ function eased(w: P2[]): P2[] {
   return Array.from({ length: n + 1 }, (_, i) => pointAt(p, at, (at[at.length - 1] * i) / n));
 }
 /** A climb for this day, if there is one worth the way. `say`: what was looked at (sums/climbs.ts). */
-export function climb(R: Road, say?: (s: string) => void): Climb | undefined {
-  return uncut(() => find(R, say));
+export function climb(R: Road, say?: (s: string) => void, among = HIGH[0]): Climb | undefined {
+  return uncut(() => find(R, among, say));
 }
-function find(R: Road, say?: (s: string) => void): Climb | undefined {
+/** One for each high country that has a place worth it, in the order in which the road comes to them. (Found each by itself on the land without any.) */
+export function climbs(R: Road, say?: (s: string) => void): Climb[] {
+  const l = HIGH.map((n) => climb(R, (s) => say?.(`${n}: ${s}`), n)).filter((c): c is Climb => !!c).sort((a, b) => a.from - b.from);
+  // (two on either side of a border: the first)
+  return l.filter((c, i) => !i || c.from > Math.max(...l.slice(0, i).map((q) => q.to)) + 150);
+}
+function find(R: Road, among: string, say?: (s: string) => void): Climb | undefined {
   const end = R.at[R.at.length - 1],
     // (not where the day begins, nor where it ends)
     on: [number, number, number][] = [];
   for (let s = 600; s < end - 2500; s += 24) {
     const [x, z] = pointAt(R.way, R.at, s);
-    if (HIGH.includes(REGIONS[regionOf(biomeAt(x, z))]?.name ?? "")) on.push([x, z, s]);
+    if (REGIONS[regionOf(biomeAt(x, z))]?.name === among) on.push([x, z, s]);
   }
   if (on.length < 20) return void say?.("the road does not come through a high country");
   const x0 = Math.min(...on.map((p) => p[0])) - SIDE,
@@ -198,8 +205,10 @@ function find(R: Road, say?: (s: string) => void): Climb | undefined {
     if (tried.some((k) => Math.hypot(at(k)[0] - x, at(k)[1] - z) < 60)) continue;
     tried.push(v.k);
     const c = path(R, F, v, mark, at, first, say);
-    if (typeof c !== "string") return c;
-    say?.(`not at ${x.toFixed(0)}, ${z.toFixed(0)} (${v.down.toFixed(0)} m down): ${c}`);
+    // (over both ends of it: one in the rice terraces of 20261225 went down to a lake, 50 m under the road it had left)
+    const over = typeof c === "string" ? 0 : c.path[c.top][2] - Math.max(c.path[0][2], c.path[c.path.length - 1][2]);
+    if (typeof c !== "string" && over >= 45) return c;
+    say?.(`not at ${x.toFixed(0)}, ${z.toFixed(0)} (${v.down.toFixed(0)} m down): ${typeof c === "string" ? c : `only ${over.toFixed(0)} m over where it leaves the road or comes back`}`);
   }
   say?.(`none of ${tried.length} high places will do`);
 }

@@ -77,7 +77,7 @@ const OF: Record<number, string> = {
     [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle",
   },
   /** Some have a light other than their climate's. */
-  OWN: Record<string, string> = { "Sand dunes": "dunes", "Red rock towers": "redrock", "Mirror flats": "mirror", "Golden plains": "gold", "Jungle towers": "jade", "Rice terraces": "silver", "Fire land": "ember", "Blue ice": "cyan", "Poppy hills": "bright", "Lavender hills": "bright", "Mustard hills": "bright", "Green hills": "bright", "Giant forest": "moss", "Red maple lakes": "crimson", "High peaks": "peaks", "Sea cliffs": "coast", "Great canyon": "canyon", "Misty moor": "moor", "Flooded forest": "flood", "Temperate rainforest": "jungle", "Oasis": "dunes", "Prairie": "steppe", "Gallery forest": "monsoon" };
+  OWN: Record<string, string> = { "Sand dunes": "dunes", "Red rock towers": "redrock", "Mirror flats": "mirror", "Golden plains": "gold", "Jungle towers": "jade", "Rice terraces": "silver", "Fire land": "ember", "Blue ice": "cyan", "Poppy hills": "bright", "Lavender hills": "bright", "Mustard hills": "bright", "Green hills": "bright", "Giant forest": "moss", "Red maple lakes": "crimson", "High peaks": "peaks", "Sea cliffs": "coast", "Tidal sand": "coast", "Fjord": "coast", "Great canyon": "canyon", "Misty moor": "moor", "Flooded forest": "flood", "Temperate rainforest": "jungle", "Oasis": "dunes", "Prairie": "steppe", "Gallery forest": "monsoon" };
 export const climeOf = (biome: number) => OWN[BIOMES[biome]?.name ?? ""] ?? OF[BIOMES[biome]?.zone ?? -1] ?? "plain";
 
 const a = new THREE.Color(),
