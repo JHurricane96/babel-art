@@ -273,3 +273,42 @@ COVER    "Flooded forest": [LOTUS(0.9), LILIES(0.8)], l("reed", ...) along the b
 
 **The weakest point:** the lake is empty until boats go on it. And one walks where one should go by boat; a boat ride is worth a thought once the rough version stands.
 
+## 5. Cliff paths and floating islands, one land
+
+Asked for by the lead on 2026-12-25, after the owner's yes; the measure is the still "Where the wall comes apart" (`scenes/closer-high.ts`). How islands are built: `docs/strata-islands.md` (the speed session's).
+
+**What it is in one look:** once it was one wall. Its middle broke, and the pieces hang in the air, with the sky behind them and a sea of cloud below.
+
+### Shape (`aloft`, and the tables beside it in `../newlands.ts`)
+
+| Metres in | What | Numbers |
+| --- | --- | --- |
+| 0 to 420 | pastures; the drop opens to the right, from 150 m beside the way to 7 | `shelfAt` |
+| 420 to 1742 | the cliff path: up from 6 to 62 m on a shelf 13 to 20 m wide, now and then a green place 40 m deep. Upright wall to the left, 250 to 600 m; to the right it goes down 330 m in three steps | `aloftWay`, `FALL`, `RISE` |
+| 905, 1392, 3392, 3946 | clefts 32 to 54 m wide: the ground is gone, the way goes on over planks | `PLANKS` |
+| 1690 to 1742 | the wall ends 50 m before the path does: a place to stand, all the islands before you | |
+| 1742 to 3010 | seven bridges of 48 to 66 m, six islands of 92 to 236 m: bare rock, meadow, terraces, a lake whose water goes over the edge, a wood, a ruin | `BRIDGES`, `ISLES` with `way` |
+| 3010 to 5000 | the same wall again, now to the right, the drop to the left; down to 0 | |
+
+Eleven more islands one only sees, 190 m over the way to 20 m under it, on both sides. None lies over another or over a path; the smallest gap is 44 m. `isleEdge`, `isleTop` give their outline and their top; `isleRoot` is only my stand-in for the artist's undersides.
+Below: wooded hills, a river some 70 m wide that runs through without a gap (`aloftRiver`), stumps of the old wall under the islands. With cloud at -205 about half of the land stands out of it.
+Nothing that is made of land is finer than the page can tell (every 2 m near by, 16 m far off): terraces 10 m deep, no cracks in the wall. What is finer is for models: loose rocks, struts, needles.
+
+Measured: the shelf is level within 0.14 m for 5 m to each side, the way rises about 1 in 20; the ends of planks and bridges stand on ground at the way's height within 0.2 m; 3 to 4 us a point.
+
+### Ground, light, cloud
+
+Rock in beds of `#c79a86 #b8877a #d8b09a #a87a72 #cfa58c #b99088`, the same in wall and islands. On the shelf turf `#6f9a48` with much bare ground `#b39a80`; in the valley dark wood `#3f6238`.
+Sun 25 to 30 degrees high, `#ffd8a4`, from the side; sky `#3a6cc0` to `#ffe6cc`; light from the sky `#9cb4ec`, from below `#e8ccb8`.
+Cloud `#fff8ec` in light, `#a8bce4` in shade. **It should tear open now and then** and show the wood and the river: closed for good, nobody would know how deep it is.
+
+### What there is to meet, in the order of what carries the place
+
+1. The end of the wall, with the islands behind it. 2. The bridges. 3. Houses on struts at the wall, red, white and yellow, flags on ropes between them (still 1). 4. The lake's water that falls into the cloud. 5. Loose rocks in the gap, hand-sized to house-sized, that turn slowly.
+6. Few birds, below you. 7. Goats on the ledges.
+
+### Weakest points
+
+- The shelf is as wide as a cart road; in the still it is a path of planks. Narrower than 13 m the page may not hold it level: to be tried.
+- The wall beside the path is plain within 20 m; it lives by its paint and by what is set on it.
+- Seen from the islands the hills below have flat heads.
