@@ -453,8 +453,10 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     const shape = water ? pool : land;
     sh.vertexShader = shape + swap(swap(sh.vertexShader, "#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);"), "#include <begin_vertex>", "vec3 transformed = placed(); vAt = transformed;");
     let f = sh.fragmentShader;
-    // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin)
-    f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL = mix( dotNL, dotNL * 0.85 + 0.15, grassy );"));
+    // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin.
+    // And toward the sun its blades glow (stage.ts, `leafMaterial`: 0.55, less at their feet): without that on the ground the meadow was up to 15% lighter as far as blades stand, a ring that walked along: the owner,
+    // 2026-12-25. `ring.js` measures it)
+    f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL = mix( dotNL, dotNL * 0.85 + 0.15 + 0.58 * pow( saturate( dot( geometryViewDir, -directLight.direction ) ), 3.0 ), grassy );"));
     f = swap(f, "#define LAMBERT", `#define LAMBERT\n${water ? "#define POOL\n" : ""}float grassy = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
       /** Lava: a crust that drifts and breaks, white-hot where it is open. */
 vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(vec3(w / 9.0, 203.0))) - 0.5); float t = windT * 0.05, a = vn3(vec3(q / 5.5 + vec2(t, 0.4 * t), 205.0 + t)), b = vn3(vec3(q / 1.7 + vec2(1.6 * t, 0.0), 207.0 + 2.0 * t)); float open = 1.0 - smoothstep(0.02, 0.24, abs(a - 0.5) + 0.22 * (b - 0.35)); return mix(vec3(0.42, 0.05, 0.008), vec3(3.6, 1.15, 0.16), open * open) * (0.75 + 0.5 * b); }
