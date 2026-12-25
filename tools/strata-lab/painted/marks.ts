@@ -69,7 +69,7 @@ const MARKS: Record<string, () => Piece[][]> = {
       { model: "mudhouse", seed: 2, params: { lit: 0.4 }, s: CANYON.spring + SPRING.house[0], d: SPRING.house[1], to: "out", round: 0.3 }, { model: "mudhouse", seed: 5, s: CANYON.spring + SPRING.hut[0], d: SPRING.hut[1], to: "out", round: -0.4 },
       { model: "folk-hoe", s: CANYON.spring - 24, d: -27, round: 1.1 }, { model: "folk-hoe-2", s: CANYON.spring + 34, d: -47, round: 2.4 }, { model: "folk-pails", s: CANYON.spring - 14, d: -31, round: 0.2 }],
     // (the dwellings under the long overhang in the far wall, seen from the path across the gorge; lights in every one, for they are 380 m away and more)
-    [sits("canyonroof", SITS.roof), ...DWELLINGS.map(({ ds, q, w, h, round }, i): Piece => { const [s, d] = overhangAt(ds, q); return round ? { model: "beehive", seed: 5, s, d, to: "out", round: Math.PI, size: h / 4.4 } : { model: "mudhouse", seed: h > 8 ? 2 : i % 5, params: { lit: 1 }, s, d, to: "out", round: Math.PI + 0.24 * (hash2(i, 5, 671) - 0.5), size: Math.max(w / 6, h / 8) }; })],
+    [sits("canyonroof", SITS.roof), sits("canyonlights", SITS.roof), ...DWELLINGS.map(({ ds, q, w, h, round }, i): Piece => { const [s, d] = overhangAt(ds, q); return round ? { model: "beehive", seed: 5, s, d, to: "out", round: Math.PI, size: h / 4.4 } : { model: "mudhouse", seed: h > 8 ? 2 : i % 5, params: { lit: 1 }, s, d, to: "out", round: Math.PI + 0.24 * (hash2(i, 5, 671) - 0.5), size: Math.max(w / 6, h / 8) }; })],
   ],
   "Misty moor": () => [
     [...ring(9, 13.5, MOOR.ring[0], MOOR.ring[1], (i) => ({ seed: i % 6, params: { h: 3.4 + ((i * 7) % 5) * 0.4 } })), { model: "trilithon", seed: 1, s: MOOR.ring[0], d: MOOR.ring[1], round: 0.5 }],
@@ -136,6 +136,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { canyonroof: 60, canyonbrow: 20, canyonfalls: 5, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { canyonroof: 60, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));

@@ -127,7 +127,8 @@ const OWNS: Record<string, Own> = {
   "Fjord": { stone: "#56636e", share: 1, bare: 0.45, pure: 0.6 },
   // (more than 1: in bands by height below the rim, ground.ts `bandsAt`)
   "Great canyon": { stone: "#dcb886", share: 2, bare: 0.12, ripples: 0.2 },
-  "Canyon gardens": { stone: "#dcb886", share: 2, bare: 0.12 },
+  // (share 1: with the canyon's 2 the dust of the beds above lay over all that is green)
+  "Canyon gardens": { stone: "#cfae7c", share: 1, bare: 0.3 },
   "Misty moor": { stone: "#7f828a", share: 0.8, bare: 0.5, pure: 0.7 },
   "Floating islands": { stone: "#c79a86", share: 1, bare: 0.4, pure: 0.6 },
   "Cloud valley": { stone: "#b8877a", share: 1, bare: 0.2 },

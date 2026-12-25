@@ -5,7 +5,7 @@ import { type V3, Mesh, cross, hex, lerp, mix, norm, smooth, sub, tone, tube } f
 import { PAINTED } from "../concept/models/painted-kinds";
 import { vnoise } from "../vista/common";
 import { ground } from "../vista/land";
-import { OVERHANG, SPRING, canyonWay, overhangAt, overhangRoof, springWater } from "./newlands";
+import { DWELLINGS, OVERHANG, SPRING, canyonWay, overhangAt, overhangRoof, springWater } from "./newlands";
 import { SITS } from "./marks";
 import { placed } from "./regions";
 
@@ -68,14 +68,15 @@ export const canyonfalls: Model = (_s, P: Params) => {
     w = springWater((s, d) => { const o = placed(LAND, s, d)!; return ground(o.x, o.z) - base; });
   for (let i = 1, a = 0; i <= w.length; i++) { if (i < w.length && w[i - 1][2] - w[i][2] > 1) continue; if (i - a > 1) falls.push([w[a], w[i - 1], 4.4]); a = i; }
   falls.forEach(([top, foot, wide], f) => {
-    const drop = top[2] - foot[2], n = [3, 6, 10][fine], s = [4, 8, 14][fine], out = Math.min(0.9, 0.25 + drop / 80);
-    for (let i = 0; i < n; i++) {
-      const o = (i / (n - 1) - 0.5) * wide, late = 0.03 * h1(i * 3.1 + f), long = 0.9 + 0.1 * h1(i * 7.7 + f * 2),
-        p = Array.from({ length: s + 1 }, (_, j): V3 => { const q = (j / s) * long; return at(lerp(top[0], foot[0], q) + o * (1 + 0.25 * q) + 0.25 * Math.sin(q * 9 + i * 2 + f), lerp(top[1], foot[1], Math.min(1, q ** out)) + 0.3 * h1(i + f * 5), top[2] + 0.15 - drop * Math.max(0, q - late) ** 1.7); });
-      tube(m, { p, r: p.map((_, j) => ((0.62 * wide) / n) * (0.8 + 0.5 * (j / s)) * (0.8 + 0.4 * h1(i * 5.3 + f))), w: p.map(() => 0) }, 4, (j, k) => mix(white, blue, 0.75 * h1(j * 2.3 + k + i * 1.7 + f) * (1 - 0.5 * (j / s))), { open: 1 });
-    }
+    // a sheet of water, uneven along its lip, that opens as it falls and comes down into what it falls into; streaks of white run down it
+    const drop = top[2] - foot[2], n = [4, 9, 18][fine], s = [4, 9, 18][fine], out = Math.min(0.9, 0.25 + drop / 80),
+      G = Array.from({ length: s + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i): V3 => {
+        const q = j / s, u = i / n - 0.5, fray = 1 - 0.22 * vnoise(q * 5 + f, 3.5 + Math.sign(u), 681) * smooth(0.1, 0.5, Math.abs(u));
+        return at(lerp(top[0], foot[0], q) + u * wide * (1 + 0.3 * q) * fray, lerp(top[1], foot[1], q ** out) + (0.25 + 0.012 * drop) * (vnoise(u * wide * 1.7 + 9 * f, q * 3, 682) - 0.5) - 0.8 * u * u, top[2] + 0.12 * (vnoise(u * 7, f, 683) - 0.5) - (drop + 0.6) * q ** 1.7);
+      }));
+    sheet(m, G, (_p, j, i) => { const q = j / s, k = vnoise((i / n) * wide * 2.3 + 17 * f, q * 2.2, 684); return mix(white, blue, Math.min(1, 0.95 * smooth(0.3, 0.7, k)) * (1 - 0.55 * smooth(0.7, 1, q))); }, true);
     // (and the foam where it comes down)
-    if (fine && drop > 3) for (let i = 0; i < 7; i++) { const a = i * 0.9, r = wide * (0.25 + 0.4 * h1(i + f * 3)), c = at(foot[0] + r * Math.cos(a), foot[1] + 0.6 * r * Math.sin(a), foot[2] + 0.1), t = 0.5 + 0.7 * h1(i * 2 + f); tube(m, { p: [[c[0] - t, c[1], c[2]], [c[0], c[1] + 0.35 * t, c[2]], [c[0] + t, c[1], c[2]]], r: [0.05, 0.6 * t, 0.05], w: [0, 0, 0] }, 5, () => white, { open: 1 }); }
+    if (fine && drop > 1.5) for (let i = 0; i < 7; i++) { const a = i * 0.9, r = wide * (0.2 + 0.4 * h1(i + f * 3)), c = at(foot[0] + r * Math.cos(a), foot[1] + 0.4 * r * Math.sin(a) + 0.4, foot[2] - 0.1), t = (0.35 + 0.5 * h1(i * 2 + f)) * Math.min(1, 0.5 + drop / 12); tube(m, { p: [[c[0] - t, c[1], c[2]], [c[0], c[1] + 0.3 * t, c[2]], [c[0] + t, c[1], c[2]]], r: [0.05, 0.5 * t, 0.05], w: [0, 0, 0] }, 5, () => white, { open: 1 }); }
   });
   // the green that hangs from the wet rock on both sides of the mouth
   const G = ["#5f9a40", "#8cc050", "#3f7a38"].map(hex), n = [30, 110, 190][fine], s = [2, 4, 6][fine];
@@ -86,6 +87,19 @@ export const canyonfalls: Model = (_s, P: Params) => {
     tube(green, { p, r: p.map((_, j) => wide * (1 - 0.8 * (j / s))), w: p.map((_, j) => 0.5 * (j / s)) }, 3, (j, k) => tone(c, 0.8 + 0.3 * h1(j * 3 + k + i)), { open: 0.9 });
   }
   return [m.done(), green.done()].filter((q): q is MeshData => q.positions.length > 0);
+};
+/** Lit windows in the dwellings under the overhang: seen from 380 m and more they carry them, for a window of the houses' own is less than a point there. They burn as all lamps do, toward evening. */
+export const canyonlights: Model = () => {
+  const [s0, d0, h0] = SITS.roof, at = from(s0, d0, h0), base = zero(s0), m = new Mesh("emissive");
+  DWELLINGS.forEach(({ ds, q, w, h }, i) => {
+    for (let k = 0; k < (w > 7 ? 2 : 1); k++) {
+      if (h1(i * 3.7 + k) < 0.22) continue;
+      const [s, d] = overhangAt(ds + (k ? 0.26 : -0.2) * w, q + w * 0.36 + 1.2), p = placed(LAND, s, d)!, y = ground(p.x, p.z) - base + h * (0.3 + 0.35 * h1(i + k * 5)), a = at(s - 0.45, d, y), b = at(s + 0.45, d, y), up: V3 = [0, 1.15, 0], n = norm(cross(sub(b, a), up)), c = tone(hex("#ffd08a"), 0.85 + 0.15 * h1(i * 9 + k)),
+        id = [a, b, [b[0], b[1] + 1.15, b[2]] as V3, [a[0], a[1] + 1.15, a[2]] as V3].map((v) => m.v(v, c, n));
+      m.quad(id[0], id[1], id[2], id[3]);
+    }
+  });
+  return m.done();
 };
 /** A tree that stands in one place of a country and nowhere else (`kind`). */
 export const onetree: Model = (seed, P: Params) => PAINTED[String(P.kind)](seed, { h: P.h, detail: P.detail });
