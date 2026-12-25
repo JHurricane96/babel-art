@@ -290,7 +290,7 @@ export class Herds {
   /** Whether a place is a rock that stands by itself, with a drop on every side: no herd gets there. (Sixteen horses grazed on the one in the canyon that a rope bridge leads to, 2026-12-25.) */
   private aloft = (x: number, z: number) => {
     const h = this.g.height(x, z);
-    return Array.from({ length: 12 }, (_, k) => k * 0.5236).every((a) => [30, 45, 60, 75].some((r) => this.g.height(x + r * Math.cos(a), z + r * Math.sin(a)) < h - 20));
+    return Array.from({ length: 12 }, (_, k) => k * 0.5236).every((a) => [30, 45, 60, 75, 95, 120].some((r) => this.g.height(x + r * Math.cos(a), z + r * Math.sin(a)) < h - 20));
   };
   /** Where a wader stands: dry, with water within a few steps. */
   private shore = (x: number, z: number) => {
