@@ -256,3 +256,4 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **The canyon's land takes about a quarter longer to work out since the town** (`painted/sums/cost.ts`, trial day, three runs each in turn: 5.3 to 5.9 µs a point at 049d136, 6.6 to 7.3 at 45eee53; 25 December). Suspect: the flooded forest too (1.7 to 3.2 before, 2.5 to 3.1 now; the runs
   scatter as much). The other countries are alike.
 - **A shore as straight as a ruler for 102 m, 49.76 km of 27 December, red maple lakes** (`tester/straight.ts 20261227 200 100`; suspect: just over the limit, by arithmetic, not looked at).
+- **One thin strip of a tree's shadow is missing for a second at 30x from 30 m up, in low sun** (36.31 km of 27 December, 161 m off; `astray --draw=6 --part=0` on that day, 4 of 10 looks; the same at bce11a3, before the storm). By then the further shadow picture was 18 m and 2.1 degrees of sun old.
