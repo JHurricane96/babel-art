@@ -275,76 +275,10 @@ function pads(p: Plan, detail: number): MeshData {
   return m.done();
 }
 
-// ------------------------------------------------------------ firs the wind has laid over
-
-/** The wind comes from -x: a mat close to the ground, rising behind its own shelter, and stems over it with boughs on their lee side only. */
-function krummholz(g: Grow, habit: number): Style {
-  const { h } = g,
-    H = [
-      { long: 1.5, wide: 0.9, mat: 0.42, flags: [[0.1, 1, 0.24]] }, // one flag over its mat
-      { long: 2.4, wide: 1.5, mat: 0.86, flags: [] }, // a mat and nothing over it
-      { long: 2, wide: 1, mat: 0.36, flags: [[-0.35, 0.78, 0.3], [0.12, 1, 0.24], [0.6, 0.9, 0.22]] }, // three in a row
-      { long: 1.1, wide: 0.7, mat: 0.24, flags: [[-0.1, 1, 0.55]] }, // an old one, bowed over
-      { long: 1.8, wide: 1.1, mat: 0.5, flags: [[0, 1, 0.2, 1], [0.5, 0.8, 0.28]] }, // one stem has died
-      { long: 1.7, wide: 1.2, mat: 0.46, flags: [[0.3, 0.9, 0.36], [0.05, 1, 0.3]] },
-    ][habit] as { long: number; wide: number; mat: number; flags: number[][] };
-  // the mat: its back to the wind, highest behind
-  const roots = g.trunk([[-0.32 * H.long * h, -0.02 * h, 0], [0, 0.07 * h, 0.03 * h], [0.4 * H.long * h, 0.14 * h, -0.03 * h]], 0.035 * h, 0.012 * h, { flare: 0, n: 4 }),
-    n = Math.round(8 + 6 * H.long * H.wide * 0.6);
-  for (let i = 0; i < n; i++) {
-    const u = (i + 0.5) / n,
-      x = lerp(-0.5, 0.5, u) + g.r(-0.05, 0.05),
-      z = (((i * 0.618) % 1) - 0.5) * (1 - 0.5 * Math.abs(x)),
-      y = H.mat * h * (0.2 + 0.72 * smooth(-0.55, 0.3, x)) * (1 - 0.9 * z * z) * g.j(0.12),
-      r = h * H.long * g.r(0.13, 0.19) * (H.long > 2 ? 0.86 : 1);
-    g.hold(g.mass([x * H.long * h, y * 0.62, z * H.wide * h], r, { up: norm([-0.55 + 0.4 * u, 1, z * 0.5]), out: norm([1, 0.16, z * 0.6]), long: 1.5, high: Math.min(0.75, (0.45 * y) / r + 0.14), under: Math.min(0.5, (0.55 * y) / r), hang: 0.12, shade: g.r(-0.8, 0.7), rough: 0.26, wind: 0.35 }), { r: 0.01 * h, from: [roots] });
-  }
-  for (const [x, k, lean, dead] of H.flags) {
-    const top = h * k,
-      z = g.r(-0.12, 0.12) * H.wide * h,
-      st = g.trunk([[x * h * 0.7, 0, z], [x * h * 0.7 + lean * top * 0.25, top * 0.5, z + g.r(-0.03, 0.03) * h], [x * h * 0.7 + lean * top, top * 0.97, z]], 0.034 * h, 0.007 * h, { flare: 0.5, n: 6 }),
-      m = dead ? 3 : 9;
-    for (let i = 0; i < m; i++) {
-      const s = lerp(H.mat * 0.75, 0.97, (i + 0.4) / m),
-        b = at_(st, s),
-        L = h * lerp(0.42, 0.13, ((i + 0.4) / m) ** 1.1) * g.j(0.2),
-        a = g.r(-0.75, 0.75);
-      if (dead) g.limb(st, s, along(b, norm([1, 0.2, a]), L * 0.6), { r: 0.009 * h, end: 0.002 * h, n: 3, level: 2, crook: 0.1 });
-      else g.hold(g.mass(along(b, norm([1, 0.05 + 0.12 * s, a * 0.8]), L * 0.52), L * 0.56, { out: norm([1, 0.1, a]), up: norm([-0.12, 1, 0]), long: 1.55, high: 0.5, under: 0.16, hang: 0.24, shade: g.r(-0.7, 0.8), rough: 0.26, wind: 0.5 }), { r: 0.008 * h, from: [st] });
-      // on the side of the wind, stubs
-      if (i % 2 === 0) g.limb(st, s, along(b, norm([-1, g.r(-0.1, 0.3), g.r(-0.6, 0.6)]), h * g.r(0.04, 0.09)), { r: 0.007 * h, end: 0.002 * h, n: 2, level: 3, crook: 0.05 });
-    }
-  }
-  return {
-    leaf: ["#1c2c25", "#39523f", "#5d7859", "#8f9e78"],
-    bark: barky(["#57504a", "#7f776d", "#a29a8d"]),
-    dab: 0.13 * Math.max(1, h * 0.55),
-    wide: 0.34,
-    body: 0.74,
-    hem: 0.4,
-    lift: 0.3,
-    droop: 0.15,
-    stray: 0.35,
-    rim: 0.66,
-    relief: 0.03,
-    form: 0.26,
-    puff: [0.08, -0.04],
-    bodies: 0.6,
-    lumps: 8,
-    whole: 0.35,
-  };
-}
-const at_ = (l: { p: V3[] }, s: number): V3 => {
-  const x = clamp(s) * (l.p.length - 1),
-    i = Math.min(l.p.length - 2, Math.floor(x));
-  return mix(l.p[i], l.p[i + 1], x - i);
-};
-
 // ------------------------------------------------------------
 
 /** Those that are grown: how, how tall (m), the most triangles, their own share of them, and how deep in snow. */
 const KINDS: Record<string, { grow: Grower; h: [number, number]; budget: number[]; own?: number[]; snow?: number }> = {
-  krummholz: { grow: krummholz, h: [1, 2.6], budget: [130, 700, 4200], own: [110, 640, 4000] },
   "snow-spruce": { grow: GROWN.spruce[0], h: GROWN.spruce[1], budget: [160, 2350, 15000], snow: 0.7 },
   "snow-fir": { grow: GROWN.fir[0], h: GROWN.fir[1], budget: [160, 2350, 15000], snow: 0.75 },
   "snow-pine": { grow: GROWN.pine[0], h: GROWN.pine[1], budget: [160, 2350, 15000], snow: 0.7 },

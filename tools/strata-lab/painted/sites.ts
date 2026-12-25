@@ -1,6 +1,7 @@
 // What people have built beside the way, and what floats over it: the artist's houses, boats and rocks (../concept/models), chosen by the country and stood on the land by rule,
 // each site one mesh. Made by the worker; works.ts draws it. World metres: x east, z north.
 import { marksOf } from "./marks";
+import { towerFire } from "../concept/models/painted-headland";
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
@@ -273,7 +274,12 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   } else if (kind === "mark") {
     const l = marksOf(of!);
     if (!l?.length) return undefined;
-    for (const { r, ...p } of l) p.model.startsWith("folk-") ? folk.push({ kind: p.model, x: p.x, z: p.z, fx: p.fx, fz: p.fz }) : (parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]));
+    for (const { r, ...p } of l) p.model.startsWith("folk-") ? folk.push({ kind: p.model, x: p.x, z: p.z, fx: p.fx, fz: p.fz }) : (p.model === "windmill" ? parts.push(...mill("windmill", { ...p, fine: 2 }, p.params)) : parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]));
+    // (whose hearth smokes, and the fire of a tower)
+    for (const p of l) {
+      const f = p.model === "timberhouse" && p.params.lit ? timberFlue(p.seed, p.params) : p.model === "firetower" && p.params.lit ? towerFire(p.seed) : undefined;
+      if (f) smoke.push([p.x + f[0] * p.fx + f[2] * p.fz, p.y + f[1], p.z + f[0] * p.fz - f[2] * p.fx]);
+    }
   } else if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
     for (let i = 0; i < n; i++) {
