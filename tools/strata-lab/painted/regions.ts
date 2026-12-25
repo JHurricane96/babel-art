@@ -385,6 +385,10 @@ const MIDDLES = new Map<number, { c0: number; r0: number; of: number; lay: numbe
 let lay = 0,
   /** The country whose shape is asked for. */
   mine = 0;
+/** What stands on a floor: `y`, how high it is over 0 there (more than 0), where the floor may lie lower: its foot goes down to that, and from `over` on it is as high as it was. (The higher of the two was taken, and
+ * what stands there begins at 0: where the floor lay below, the land broke off along the whole foot of it, up to 16 m under the peaks, up to 3.5 m in a ring of 90 m round each heap of rocks on the plains, and the lattice
+ * drew that as a row of teeth: the lead and the artist, 2026-12-25.) */
+const footed = (y: number, floor: number, over: number) => (floor < 0 ? y + floor * smooth(over, 0, y) : y);
 /** A peak with ridges running down from it: `arms` of them, that bend as they go out; `steep` their sides'. */
 function horn(dx: number, dz: number, d: number, H: number, R: number, arms: number, turn: number, steep: number, bend: number) {
   if (d > R) return 0;
@@ -440,7 +444,7 @@ const dunes: Shape = (x, z, base) => {
   let h = H * big;
   const w = u0 * 0.94 - v * 0.34 + 26 * (vnoise(x / 90, z / 90, 205) - 0.5),
     q = w / 54 - Math.floor(w / 54);
-  h += (0.6 + 2.6 * vnoise(x / 260, z / 260, 206)) * (p < back ? 1 - 0.5 * big : 0.12) * (q < 0.7 ? Math.sin((q / 0.7) * 1.5708) ** 1.3 : 1 - (q - 0.7) / 0.3);
+  h += (0.6 + 2.6 * vnoise(x / 260, z / 260, 206)) * (p < back ? 1 - 0.5 * big : 0.12 + 0.38 * smooth(back + 0.1, back, p) + 0.88 * smooth(0.9, 1, p)) * (q < 0.7 ? Math.sin((q / 0.7) * 1.5708) ** 1.3 : 1 - (q - 0.7) / 0.3);
   round(x, z, 1100, 211, 0.92, 3, (dx, dz, d, dice) => {
     h = Math.max(h, horn(dx, dz, d, 66 + 50 * dice(0), 380 + 140 * dice(1), 3 + Math.floor(2 * dice(2)), 6.28 * dice(3), 0.56, 0.9 - 1.8 * dice(4)));
   });
@@ -456,7 +460,9 @@ const dunes: Shape = (x, z, base) => {
 };
 /** Red rock: a level floor, and on it blocks and pillars as high as houses are long, straight-sided over a skirt of rubble. */
 const towers: Shape = (x, z, base) => {
-  let h = 5 * (fbm(x / 210, z / 210, 221, 2) - 0.5);
+  const floor = 5 * (fbm(x / 210, z / 210, 221, 2) - 0.5),
+    on = (y: number) => y > 0 && (h = Math.max(h, footed(y, floor, 20)));
+  let h = floor;
   const block = (d: number, r: number, H: number, skirt: number, frayed: number) => {
     const e = d - r - frayed,
       foot = H * skirt;
@@ -473,12 +479,12 @@ const towers: Shape = (x, z, base) => {
       t = 6.28 * dice(3),
       ex = (dx * Math.cos(t) + dz * Math.sin(t)) / a,
       ez = -dx * Math.sin(t) + dz * Math.cos(t);
-    h = Math.max(h, block(Math.hypot(ex, ez), r / Math.sqrt(a), H, 0.36, 0.55 * r * (vnoise(x / (r * 0.7), z / (r * 0.7), 223) - 0.5) + 9 * (vnoise(x / 13, z / 13, 225) - 0.5)));
+    on(block(Math.hypot(ex, ez), r / Math.sqrt(a), H, 0.36, 0.55 * r * (vnoise(x / (r * 0.7), z / (r * 0.7), 223) - 0.5) + 9 * (vnoise(x / 13, z / 13, 225) - 0.5)));
   });
   round(x, z, 330, 231, 0.26, 2, (_dx, _dz, d, dice) => {
     const r = 7 + 12 * dice(0),
       H = 34 + 58 * dice(1);
-    if (d < r + H) h = Math.max(h, block(d, r, H, 0.3, 5 * (vnoise(x / 8, z / 8, 232) - 0.5)));
+    if (d < r + H) on(block(d, r, H, 0.3, 5 * (vnoise(x / 8, z / 8, 232) - 0.5)));
   });
   return base + h;
 };
@@ -492,7 +498,8 @@ const mirror: Shape = (x, z, base) => {
 };
 /** Golden plains: a wide floor with hardly a swell, and heaps of round granite on it as large as houses. */
 const plains: Shape = (x, z, base) => {
-  let h = 9 * (fbm(x / 640, z / 640, 251, 2) - 0.5);
+  const floor = 9 * (fbm(x / 640, z / 640, 251, 2) - 0.5);
+  let h = floor;
   round(x, z, 380, 252, 0.62, 2, (dx, dz, d, dice) => {
     if (d > 90) return;
     const many = 7 + Math.floor(9 * dice(0)),
@@ -510,7 +517,7 @@ const plains: Shape = (x, z, base) => {
         e = (Math.abs(ex * Math.cos(lie) + ez * Math.sin(lie)) ** 2.7 + Math.abs(-ex * Math.sin(lie) + ez * Math.cos(lie)) ** 2.7) ** 0.3704;
       if (e < r) top = Math.max(top, ((1 - (e / r) ** 3.2) ** 0.45 * r * (0.75 + 0.5 * dice(30 + k)) + (k < 4 ? R * (0.9 - 0.2 * k) * smooth(1, 0.7, e / r) : 0)) * rough);
     }
-    h = Math.max(h, top);
+    if (top > 0) h = Math.max(h, footed(top, floor, R));
   });
   return base + h;
 };
@@ -547,38 +554,44 @@ const terraces: Shape = (x, z, base) => {
 const fire: Shape = (x, z, base) => {
   let h = 16 * (fbm(x / 330, z / 330, 291, 3) - 0.5),
     cone = 0,
-    runs = false;
+    // (how far from the middle of a river of lava that runs down: 1 at its edge)
+    runs = 1;
   round(x, z, 1500, 292, 0.95, 4, (dx, dz, d, dice) => {
     const R = 500 + 280 * dice(0),
       H = 210 + 160 * dice(1);
     if (d > R) return;
     const a = Math.atan2(dz, dx),
-      gully = (Math.abs(fbm(a * 5.1 + 40 * dice(2), d / 420, 293, 2) - 0.5) - 0.16) * 60 * smooth(0, 0.35, d / R) * smooth(1, 0.5, d / R),
+      // (all the way round and into itself: where the circle closes, two different gullies met in a wall, straight down the mountain)
+      furrow = (b: number) => fbm(b * 5.1 + 40 * dice(2), d / 420, 293, 2),
+      close = smooth(2.64, Math.PI, a),
+      gully = (Math.abs(furrow(a) * (1 - close) + (close > 0 ? furrow(a - 2 * Math.PI) * close : 0) - 0.5) - 0.16) * 60 * smooth(0, 0.35, d / R) * smooth(1, 0.5, d / R),
       y = H * (1 - d / R) ** 1.75 + gully,
       rim = R * 0.085;
     const top = d < rim ? Math.min(y, H * (1 - 0.085) ** 1.75 - 46 * (1 - (d / rim) ** 2)) : y;
     if (top <= cone) return;
     cone = top;
     // (one or two rivers run down it from its mouth)
-    runs = S.hot = false;
+    runs = 1;
+    S.hot = false;
     for (let k = 0; k < 2; k++) {
       const off = Math.atan2(Math.sin(a - 6.28 * dice(5 + k)), Math.cos(a - 6.28 * dice(5 + k))) + 0.7 * (vnoise(d / 130, 7.7 * dice(6 + k), 294) - 0.5) * smooth(0, 0.3, d / R),
         wide = 5 + 9 * vnoise(d / 60, 3.1 * dice(7 + k), 295) * smooth(0.1, 0.5, d / R);
       if (d < rim * 0.8 || d > R * 0.96) continue;
-      if (Math.abs(off) * d < wide) runs = true;
+      runs = Math.min(runs, (Math.abs(off) * d) / wide);
       if (Math.abs(off) * d < wide + 20) S.hot = true;
     }
   });
   round(x, z, 610, 296, 0.45, 2, (_dx, _dz, d, dice) => {
     const R = 70 + 70 * dice(0),
       H = 22 + 40 * dice(1);
-    if (d < R) cone = Math.max(cone, d < R * 0.2 ? H * 0.62 - H * 0.3 * (1 - (d / (R * 0.2)) ** 2) : H * (1 - (d - R * 0.2) / (R * 0.8)) ** 1.25 * 0.94);
+    // (its mouth has a steep wall, but no sheer one: that was a jump of up to 20 m from one point to the next)
+    if (d < R) cone = Math.max(cone, d < R * 0.2 ? H * 0.94 - H * (0.32 + 0.3 * (1 - (d / (R * 0.2)) ** 2)) * smooth(0.2, 0.11, d / R) : H * (1 - (d - R * 0.2) / (R * 0.8)) ** 1.25 * 0.94);
   });
   h += cone;
-  if (runs) {
+  if (runs < 1) {
     S.level = base + h - 0.6;
     S.lava = true;
-    return base + h - 2.4;
+    return base + h - 2.4 * (1 - runs ** 4);
   }
   // the rivers: where a slow noise passes through its middle, on what lies low; they come and go
   const g = fbm(x / 700, z / 700, 297, 3) - 0.5,
@@ -587,8 +600,8 @@ const fire: Shape = (x, z, base) => {
   if (wide > 0.001 && Math.abs(g) < wide * 1.9) {
     const e = Math.abs(g) / wide,
       y = base + h;
-    // (a bank of clinker on both sides)
-    h += e < 1 ? -2.6 * (1 - e ** 3) : 1.5 * smooth(1.9, 1.2, e);
+    // (a bank of clinker on both sides, that begins where the lava ends: it began a little further out, with a step of its whole height)
+    h += (e < 1 ? -2.6 * (1 - e ** 3) : 0) + 1.5 * smooth(0.84, 1.15, e) * smooth(1.9, 1.2, e);
     if (e < 1) (S.level = y - 1.1), (S.lava = true);
     S.hot = true;
   }
@@ -649,7 +662,8 @@ const lakes: Shape = (x, z, base) => {
 };
 /** Peaks: horns of rock with ridges as sharp as a roof's, over snow. */
 const peaks: Shape = (x, z, base) => {
-  let h = 60 * (fbm(x / 520, z / 520, 341, 3) - 0.5);
+  const floor = 60 * (fbm(x / 520, z / 520, 341, 3) - 0.5);
+  let h = floor;
   const bx = 150 * (fbm(x / 330, z / 330, 344, 3) - 0.5),
     bz = 150 * (fbm(x / 330, z / 330, 345, 3) - 0.5);
   round(x, z, 1150, 342, 0.95, 4, (dx0, dz0, d0, dice) => {
@@ -658,7 +672,7 @@ const peaks: Shape = (x, z, base) => {
       dz = dz0 + bz * f,
       d = Math.hypot(dx, dz),
       y = horn(dx, dz, d, 300 + 280 * dice(0), 620 + 200 * dice(1), 3 + Math.floor(2 * dice(2)), 6.28 * dice(3), 1.02 + 0.3 * dice(4), 0.5 - dice(5));
-    if (y > 0) h = Math.max(h, y + 34 * (Math.abs(fbm(x / 95, z / 95, 343, 3) - 0.5) * -2 + 0.5) * smooth(0, 160, y));
+    if (y > 0) h = Math.max(h, footed(y, floor, 160) + 34 * (Math.abs(fbm(x / 95, z / 95, 343, 3) - 0.5) * -2 + 0.5) * smooth(0, 160, y));
   });
   return base + h;
 };
