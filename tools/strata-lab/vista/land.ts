@@ -200,6 +200,8 @@ export interface Shaper {
   level: number;
   lava: boolean;
   glass: boolean;
+  /** How far (m) a place lies inside the edge of a pool whose shore is known as a line (below 0: outside it, by so much); -1e9: there is none. */
+  shore: number;
   /** Too near lava to go. */
   hot: boolean;
   /** Whether a place lies so deep in a country that all of its shape is that country's. */
@@ -292,7 +294,7 @@ export const worldSize = () => (L ? L.n * L.cell : 0);
 /** How far (m) a river wanders from the straight pieces it is kept as (setLand's buckets allow for it). */
 const MEANDER = 62;
 /** What the last ground() call learnt besides the height. */
-export const G = { level: -1e9, river: 1e9, rw: 0, lake: false, sea: false, rough: 0, lava: false, glass: false, hot: false };
+export const G = { level: -1e9, river: 1e9, rw: 0, lake: false, sea: false, rough: 0, lava: false, glass: false, hot: false, shore: -1e9 };
 
 const cr = (p0: number, p1: number, p2: number, p3: number, t: number) =>
   p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
@@ -491,6 +493,8 @@ export function ground(x: number, z: number) {
   G.lava = !!own && shaper!.lava;
   G.glass = !!own && shaper!.glass;
   G.hot = !!shaper && shaper.hot;
+  // (and none on what stands higher than the water there, a way's bank)
+  G.shore = !shaper ? -1e9 : own ? shaper.shore : Math.min(shaper.shore, -0.05);
   G.level = level;
   G.river = dr;
   G.rw = rw;
