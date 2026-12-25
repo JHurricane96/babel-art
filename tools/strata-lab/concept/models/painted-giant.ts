@@ -246,7 +246,7 @@ const giant: Model = (seed, P) => {
       g = ramp(MOSS, 0.3 + 0.6 * R());
     dab(Y.leaf, p, along(p, UP, r_(R, 0.07, 0.17), [r_(R, -0.6, 0.6), 0, -s * 0.3], 0.16), [1, 0, 0], r_(R, 0.08, 0.2), norm([0, 1, s * 0.3]), tone(g, 0.8), tone(g, 1.1), 0, 0.05);
   }
-  return built(Y);
+  return built(Y, [0, 0], 0);
 };
 
 export const GIANT_BUDGET: Record<string, number[]> = { giant: [560, 2200, 9000] };
