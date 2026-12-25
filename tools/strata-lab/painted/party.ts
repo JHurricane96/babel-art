@@ -153,7 +153,7 @@ export class Party {
       const at = this.own(i, this.s, l), K = o.size; if (fresh) o.forget(), o.begin(now, at, this.v, l); else o.take(l);
       const rope = asked.rope(o.g.metre(now) * K) * smooth(2.6, 1.6, this.v); o.rope += (rope - o.rope) * (fresh ? 1 : 1 - Math.exp(-dt / 0.3));
       // (planned to a little after now: the drawing asks for now and for a moment ago, and whoever goes over ground that is still to come may be told something else by then)
-      o.w.forget(now - 1.5);
+      o.w.forget(now - 1.5); o.g.runs = this.v > 2.2;
       o.g.plan(now + 0.03, (t, s) => this.wants(i, t, s * K, now, l, end) / K);
     });
   }
@@ -163,7 +163,7 @@ export class Party {
   private wants(i: number, t: number, s: number, now: number, l: Stones | undefined, end: number): number {
     const at = Math.min(end - 1, this.own(i, this.s + this.v * (t - now), l)), off = at - s, v = this.v;
     const over = !!this.all[i].over;
-    let w = v > 0.12 ? (off < -2.2 ? 0 : v * (1 + 0.05 * Math.sin(t * 0.31 + 2.1 * i)) + Math.max(-0.55 * v, Math.min((over ? 0.9 : 0.45) * v + 0.35, 0.5 * off))) : off > 0.9 ? Math.min(1.35, 0.6 * off) : 0;
+    let w = v > 0.12 ? (off < (v > 2.2 ? -9 : -2.2) ? 0 : v * (1 + 0.05 * Math.sin(t * 0.31 + 2.1 * i)) + Math.max(-(v > 2.2 ? 0.36 : 0.55) * v, Math.min((over ? 0.9 : 0.45) * v + 0.35, 0.5 * off))) : off > 0.9 ? Math.min(1.35, 0.6 * off) : 0;
     // (on the stones there is no room to go side by side)
     if (over && i) { const room = this.all[i - 1].g.s * this.all[i - 1].size - s; if (room > -1 && room < 2.2) w *= Math.max(0, Math.min(1, (room - 1.2) / 1)); }
     return Math.min(w, Math.max(1.2 * v, 8.6));

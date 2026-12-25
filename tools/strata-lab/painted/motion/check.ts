@@ -1,7 +1,7 @@
 // Does a body move as bodies do? By arithmetic: npx tsx motion/check.ts. No foot slides on the ground, no leg is longer than it is, nothing jumps, and how thigh and knee bend is held against what is measured on people.
 import { BODY, type Gap, Goer, PLAIN, Walker, type Pose, type V3 } from "./stride";
-const run = (name: string, want: (t: number) => number, secs: number, manner = PLAIN, size = 1.3, gaps: Gap[] = [], seed = 3) => {
-  const w = new Walker(seed, size, manner, (_, z) => gaps.reduce((y, q) => (z > (q.a.z + q.b.z) / 2 ? q.b.y : y), 0)), g = new Goer(w, (s) => [0, s]); g.begin(0, 0); g.gaps = [...gaps];
+const run = (name: string, want: (t: number) => number, secs: number, manner = PLAIN, size = 1.3, gaps: Gap[] = [], seed = 3, land?: (x: number, z: number) => number, way: (s: number) => [number, number] = (s) => [0, s]) => {
+  const w = new Walker(seed, size, manner, land ?? ((_, z) => gaps.reduce((y, q) => (z > (q.a.z + q.b.z) / 2 ? q.b.y : y), 0))), g = new Goer(w, way); g.begin(0, 0); g.gaps = [...gaps];
   let turned = 0; const kept: { t: number; o: string }[] = [], word = (o: Pose) => [...o.at, o.yaw, ...o.told.thigh, ...o.told.knee, ...o.fore[0].p, ...o.head.p, ...o.toe[0].p, ...o.toe[1].p].map((v) => (v + 1e-9).toFixed(4)).join();
   const dt = 1 / 120, was: Pose[] = [], says: Record<string, number> = { slide: 0, stretch: 0, kneeMin: 99, kneeMax: 0, jerkHip: 0, jump: 0, accFoot: 0, sink: 0 }, by: number[][] = [], world = (o: Pose, p: V3): V3 => { const s = Math.sin(o.yaw), c = Math.cos(o.yaw); return [o.at[0] + s * p[0] + c * p[2], o.at[1] + p[1], o.at[2] + c * p[0] - s * p[2]]; };
   let worst = "", slid = "";
@@ -27,4 +27,11 @@ if (process.argv[1]?.endsWith("check.ts")) {
 for (const h of [0.8, 1.2, 1.6, 2.4, 3.5, 5, 7]) { const { by, w } = run(`${h} m/s`, () => v(h), 9), C = w.contacts.filter((c) => c.foot === 0 && c.on > 6), a = C[0], b = C[1]; if (!b) continue; const row = (k: number) => Array.from({ length: 11 }, (_, i) => { const t = a.on + ((b.on - a.on) * i) / 10; return by.reduce((m, q) => (Math.abs(q[0] - t) < Math.abs(m[0] - t) ? q : m))[k]; }); console.log(`   thigh ${row(1).map((x) => x.toFixed(0)).join(" ")} | knee ${row(2).map((x) => x.toFixed(0)).join(" ")} | tilt ${row(3).map((x) => x.toFixed(0)).join(" ")} | hips cm ${row(4).map((x) => (x * 100).toFixed(1)).join(" ")} | stands ${(100 * (a.off - a.on) / (b.on - a.on)).toFixed(0)} in 100, ${(120 / (b.on - a.on)).toFixed(0)} steps a minute`); }
 run("stand, walk, run, sprint, walk, stand", (t) => v(t < 2 ? 0 : t < 6 ? 1.2 : t < 11 ? 3.4 : t < 15 ? 6.5 : t < 18 ? 1.1 : 0), 24);
 for (const h of [1.05, 2.0, 3.0, 6]) for (const seed of [3, 4, 5]) run(`stones at ${h}, somebody ${seed}`, () => v(h), h < 2 ? 50 : 20, PLAIN, 1.3, stones(), seed);
+// (uphill, downhill, over steps, over rough ground, and round a bend as tight as the way has them)
+for (const h of [1.05, 3, 6]) {
+  for (const [n, k] of [["uphill, 1 in 3", 0.33], ["downhill, 1 in 3", -0.33], ["downhill, 1 in 2", -0.5]] as const) run(`${n}, at ${h}`, () => v(h), 9, PLAIN, 1.3, [], 3, (_, z) => k * Math.max(0, z));
+  run(`up steps, at ${h}`, () => v(h), 9, PLAIN, 1.3, [], 3, (_, z) => 0.13 * Math.floor(Math.max(0, z) / 0.3)); run(`down steps, at ${h}`, () => v(h), 9, PLAIN, 1.3, [], 3, (_, z) => -0.13 * Math.floor(Math.max(0, z) / 0.3));
+  run(`rough ground, at ${h}`, () => v(h), 9, PLAIN, 1.3, [], 3, (x, z) => 0.12 * Math.sin(z * 2.3) + 0.06 * Math.sin(z * 6.1 + x));
+  run(`round a bend, at ${h}`, () => v(h), 9, PLAIN, 1.3, [], 3, () => 0, (s) => (s < 3 ? [0, s] : [4 - 4 * Math.cos((s - 3) / 4), 3 + 4 * Math.sin((s - 3) / 4)]));
+}
 }
