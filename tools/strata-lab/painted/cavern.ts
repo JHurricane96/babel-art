@@ -7,7 +7,7 @@ import { ground } from "../vista/land";
 import { CAVE, caveIn, caveLine, caveRoof } from "./caves";
 import { placed } from "./regions";
 
-const LAND = "Glowing caves", MID = (CAVE.hall[0] + CAVE.hall[1]) / 2, LAP = 6;
+const LAND = "Glowing caves", MID = (CAVE.hall[0] + CAVE.hall[1]) / 2, LAP = 11;
 /** How high the caves' 0 (the way before the ridge) lies in the world. */
 const zero = () => { const o = placed(LAND, 700, 0)!; return ground(o.x, o.z) - 0.1; };
 const ROCK = ["#4a4468", "#5d5486", "#3c4a6e", "#6c5a8c"].map(hex), STONE = ["#8d8a86", "#77757a", "#9d978c"].map(hex), TURF = hex("#64843e"), MOSS = hex("#3f8f8c");

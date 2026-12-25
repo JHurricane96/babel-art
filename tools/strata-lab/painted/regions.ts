@@ -1274,7 +1274,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       // (within the caves)
       if (region[c] - 1 === CAVES && depth[c] >= 2) {
         const o = ways.get(region[c]);
-        if (o) return o.way.ask(x, z), IDS[CAVES][caveIn(o.way.in(o.way.s), o.way.d * o.side) > -4 && o.way.in(o.way.s) > CAVE.mouth && o.way.in(o.way.s) < CAVE.out ? 1 : 0];
+        if (o) return o.way.ask(x, z), IDS[CAVES][caveIn(o.way.in(o.way.s), o.way.d * o.side) > 1.2 && o.way.in(o.way.s) > CAVE.mouth + 7 && o.way.in(o.way.s) < CAVE.out - 7 ? 1 : 0];
       }
       // (snow on the pass's mountains, from so high up on; meadows below)
       if (region[c] - 1 === PASSES && depth[c] >= 2) {
