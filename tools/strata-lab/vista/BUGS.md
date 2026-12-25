@@ -255,3 +255,4 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   beside a drop only the far shadows lay at our feet, for the sharp ones' middle went half way down it (`foot` in `main.ts`; 13.5, 14.0 and 14.6 km). Strike this when nobody has seen steps on the rock again.
 - **The canyon's land takes about a quarter longer to work out since the town** (`painted/sums/cost.ts`, trial day, three runs each in turn: 5.3 to 5.9 µs a point at 049d136, 6.6 to 7.3 at 45eee53; 25 December). Suspect: the flooded forest too (1.7 to 3.2 before, 2.5 to 3.1 now; the runs
   scatter as much). The other countries are alike.
+- **A shore as straight as a ruler for 102 m, 49.76 km of 27 December, red maple lakes** (`tester/straight.ts 20261227 200 100`; suspect: just over the limit, by arithmetic, not looked at).
