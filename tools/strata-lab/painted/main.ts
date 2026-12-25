@@ -2333,7 +2333,15 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   go,
   /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
   stand: async (at: number) => {
-    const { spot } = await ask({ type: "spot", coarse: coarse.pts, coarseAt: coarse.at, at });
+    // (by the climb, on the road itself, as the day's bar takes one there: a view beside it lies in the valley, and a check would look past what it was sent to)
+    const R = await roads,
+      on = metreOf(R, at),
+      up = !!R.climb && on > R.climb.from - 400 && on < R.climb.to + 100,
+      { spot } = (await ask({ type: "spot", coarse: up ? R.way : coarse.pts, coarseAt: up ? R.at : coarse.at, at: up ? on : at })) as { spot: Spot };
+    if (up) {
+      const [bx, bz] = pointAt(R.way, R.at, on + 40);
+      Object.assign(spot, { at, on, az: Math.atan2(bx - spot.x, bz - spot.z) });
+    }
     await go(spot);
     return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
   },

@@ -148,8 +148,11 @@ export function spur(R: Road, p: { x: number; z: number; at: number }): Spur | u
       let best: { l: Way; to: number } | undefined,
         least = 1e9;
       for (const k of [1, 1.5, 0.7, 2.2, 3.2]) {
-        const to = s + by * far * k;
-        if (to < ALONG || to > end - ALONG || (R.climb && to > R.climb.from - 20 && to < R.climb.to + 20)) continue;
+        let to = s + by * far * k;
+        // (the climb is not missed by whoever begins shortly before it, nor by whoever comes back from beyond: they come to the road at its foot. The first film of it, 2026-12-25, walked past it in the valley)
+        if (R.climb && by > 0 && s < R.climb.to && to > R.climb.from - 10) to = R.climb.from - 10;
+        if (R.climb && by < 0 && s > R.climb.from && to < R.climb.to + 10) to = R.climb.to + 10;
+        if (to < ALONG || to > end - ALONG) continue;
         const w = refine(j, p.x, p.z, to, 1, false, { tail: [], tries: 20 }) ?? refine(j, p.x, p.z, to, 1, true, { tail: [], tries: 20 });
         if (!w || w.length < 2) continue;
         const l: Way = w.slice();
