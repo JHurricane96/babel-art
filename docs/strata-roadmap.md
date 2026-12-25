@@ -51,6 +51,8 @@ e.g. we don't make golden plains hilly... Let's get concept art for all." So sti
 plateau with sand pouring over it in the dunes; a village on top of the flower hills; maple lakes at different heights joined by falls; a glacier's front and
 crevasses on the ice; a gorge crossed on a fallen trunk in the giant forest; one long cliff across the golden plains, which stay level; one tall island of rock in the mirror
 flats, which stay flat), and in the high five the walk itself going up.
+**The tunnel and the pass: yes to both (2026-12-25, 08:33 UTC, `road-height`).** Measures and notes: `recipes/road-height.md` on the concept session's branch; one of the two on a given day. They are built after the islands' party and the rice's edges, which the same people make.
+
 **Climbs up and back are out (2026-12-25, on the owner's word).** They were built in all five high countries (`painted/climb.ts`, `vista/bench.ts`; switched off by `SPURS`), and the owner saw the film: "facing the back of a mountain
 and the entire screen is obscured. Backtracking is boring. It's confusing and unclear why we're moving off the path. ... Maybe if a route organically had to climb/go in to a tunnel (with the underground glowing caves for example) it would look better."
 So: **the road never goes back over itself, and height comes in only where the road itself must go there:** a pass from one country into the next, a tunnel through the glowing caves. The concept session draws both first. The road that

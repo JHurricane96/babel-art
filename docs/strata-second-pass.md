@@ -38,6 +38,8 @@ a sky that turns blue where one sees it; the camera that looks to the side and d
 
 ## Floating islands
 
+**They have a page of their own now: [the floating islands](strata-floating-islands.md)** (the owner, 08:31 UTC: larger, no two alike, awe-inspiring, stones as bridges, the camera with the travellers).
+
 | What | Now | Wanted | By |
 |---|---|---|---|
 | Below | a valley in haze | a sea of cloud, right under the islands | D |
