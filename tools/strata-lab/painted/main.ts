@@ -460,6 +460,7 @@ function draw(dt: number) {
   if (calm !== undefined) AIR.gust.value = 0;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
+  caveGlow(cavern, AIR.here.value, eye.x + origin.x, eye.z + origin.z, calm ?? time, cam);
   herds.tell(time);
   // (what stands where something is being built goes in some 2.5 s)
   wood.leave(dt / 2.5), low.leave(dt / 2.5);
@@ -659,7 +660,6 @@ function clouds(dt: number, atOnce = false) {
   // (the hour's makes room for it, long before one could see both. By how high the eye is, too: where it hangs over the valley the ground below says nothing, and the cloud went out)
   if (u && off < 12000) dev?.sea(u.h, sea.on ? ramp(off, 12000, 9500) * ramp(Math.max(y, cam.position.y) - u.h, 50, 90) : 0, 90, time, u);
   else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
-  caveGlow(cavern, AIR.here.value, eye.x + origin.x, eye.z + origin.z, calm ?? time);
 }
 /** The light in the glowing caves, where a day has them. */
 let cavern: ReturnType<typeof caveLight>;
