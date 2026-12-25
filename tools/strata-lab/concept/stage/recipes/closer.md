@@ -18,3 +18,13 @@ features and detail)"; "sinkhole forest (put this in the biomes you mentioned ..
 | Misty moor | planks over the bog at dawn, rows of stones; the castle from inside; the old stone bridge, cattle, walls, a hut with smoke |
 | Sinkholes | one in the Golden plains, with the herds at its brim; one in the plateau of the Sand dunes, with sand running into it |
 | Islands and cliff paths | the wall is the way up to the islands: near its top the rock comes loose, and the path goes on from piece to piece; and the view back from the last island |
+
+## Where they are
+
+`scenes/closer-canyon.ts` (narrows, town, spring, bones), `closer-sea.ts` (beach, cleft, tide; ledge, behind, head), `closer-wet.ts` (roots, stair, rafts; planks, hall, brook), `closer-high.ts` (plains, sands, bottom;
+loose, back), each by `--view=`. On the board since 2026-12-25 as "A closer look at seven lands".
+
+What I advised there: yes to canyon, sea cliffs, flooded forest and moor; the fjord as a stretch of the sea cliffs; islands and cliff paths as one land; sinkholes in the dunes first. Places where people live
+(the canyon's town, the cleft, the island town, the fjord's hamlet) wait for civilizations, as the hill city does.
+
+Learned on the way: no animals that show only their heads (they become faces); no round dark hole over a fall (a hat); arches of single stones need both their directions given, or gaps open like teeth.
