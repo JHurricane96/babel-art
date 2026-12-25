@@ -11,7 +11,7 @@ import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
-import { REGIONS, regionOf, rimOf, shapeOf } from "./regions";
+import { REGIONS, cloudUnder, regionOf, rimOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
@@ -463,7 +463,7 @@ function draw(dt: number) {
   const here = watcher && { p: cam.position.clone(), q: cam.quaternion.clone() };
   if (watcher) cam.position.copy(watcher.p), cam.quaternion.copy(watcher.q), cam.updateMatrixWorld();
   dev!.run(renderer, scene, cam);
-  style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
+  style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.depth, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
   if (here) cam.position.copy(here.p), cam.quaternion.copy(here.q), cam.updateMatrixWorld();
 }
 /** For a check: the wind, the clouds and the water stand still at this moment. */
@@ -597,7 +597,8 @@ function reorigin(far = 1200) {
   return true;
 }
 /** A sea of cloud at dawn, where we stand high over low land (air.ts): how high it lies and how much of it there is. It comes and goes over some ten seconds, and never comes up to us. */
-const sea = { on: !without("sea"), h: 0, k: 0 };
+/** And one that lies under a country at any hour (`under`): it is there by place, so nothing of it comes or goes as we walk. */
+const sea = { on: !without("sea"), h: 0, k: 0, under: undefined as ReturnType<typeof cloudUnder> };
 function clouds(dt: number, atOnce = false) {
   // (by where we stand: the camera is put there only when a frame is drawn)
   const y = under()(eye.x + origin.x, eye.z + origin.z) + eye.up + rise.now,
@@ -611,7 +612,12 @@ function clouds(dt: number, atOnce = false) {
   else sea.h += (h - sea.h) * (atOnce ? 1 : 1 - Math.exp(-dt / 14));
   const high = Math.min(130, 0.5 * up);
   sea.h = Math.min(sea.h, y - 28 - 0.5 * high);
-  dev?.sea(sea.h, sea.k, high, time);
+  const u = sea.under,
+    ramp = (v: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); },
+    off = u ? Math.hypot(eye.x + origin.x - u.x, eye.z + origin.z - u.z) : 1e9;
+  // (the hour's makes room for it, long before one could see both)
+  if (u && off < 12000) dev?.sea(u.h, sea.on ? ramp(off, 12000, 9500) * ramp(y - u.h, 50, 90) : 0, 90, time, u);
+  else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
@@ -1640,6 +1646,7 @@ async function start() {
   setLand(L);
   shaped(L.region && shapeOf(L, L.region));
   OWN.rimY.value = rimOf(L.route, ground);
+  sea.under = cloudUnder(ground);
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
