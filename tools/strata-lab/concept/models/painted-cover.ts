@@ -474,7 +474,7 @@ const pampas: Model = (seed, P) => {
 // ------------------------------------------------------------ still water (y 0 is its surface)
 
 /** One round leaf: `cup` how far its rim stands above its middle, `notch` whether it is slit to the stalk. */
-function pad(m: Mesh, c: V3, r: number, n: V3, turn: number, N: number, cup: number, notch: boolean, cs: V3[], v: number, wavy: number, wind: number, two: boolean) {
+export function pad(m: Mesh, c: V3, r: number, n: V3, turn: number, N: number, cup: number, notch: boolean, cs: V3[], v: number, wavy: number, wind: number, two: boolean) {
   const x = across(n, turn),
     z = norm(cross(n, x)),
     at = (a: number, q: number): V3 => along(c, x, Math.cos(a) * r * q, z, Math.sin(a) * r * q, n, r * (cup * q * q + wavy * q * q * Math.sin(3 * a + turn * 7))),
@@ -492,7 +492,7 @@ function pad(m: Mesh, c: V3, r: number, n: V3, turn: number, N: number, cup: num
   }
 }
 /** A many-petalled bloom on the water or over it: outer petals laid open, inner ones standing. */
-function waterbloom(m: Mesh, c: V3, dir: V3, r: number, detail: number, own: V3, tip: V3, turn: number, wind: number) {
+export function bloom(m: Mesh, c: V3, dir: V3, r: number, detail: number, own: V3, tip: V3, turn: number, wind: number) {
   const x = across(dir, turn),
     z = norm(cross(dir, x)),
     rows: [number, number, number][] = [[[4, 0.95, 0.5]], [[6, 1, 0.35], [4, 0.6, 0.8]], [[9, 1, 0.24], [8, 0.8, 0.62], [5, 0.5, 0.85]]][detail] as [number, number, number][];
@@ -514,7 +514,7 @@ function waterbloom(m: Mesh, c: V3, dir: V3, r: number, detail: number, own: V3,
   for (let i = 0; i < 3; i++) m.tri(e, m.v(along(c, x, Math.cos((i + 1) * 2.1) * 0.17 * r, z, Math.sin((i + 1) * 2.1) * 0.17 * r, dir, 0.16 * r), hex("#b07a22"), dir, wind, 1), m.v(along(c, x, Math.cos(i * 2.1) * 0.17 * r, z, Math.sin(i * 2.1) * 0.17 * r, dir, 0.16 * r), hex("#b07a22"), dir, wind, 1));
 }
 /** Pads that do not lie on each other: `n` of them, big ones first. */
-function floating(n: number, wide: number, size: (i: number) => number, ph: number) {
+export function floating(n: number, wide: number, size: (i: number) => number, ph: number) {
   const out: { c: V3; r: number }[] = [];
   for (let i = 0; out.length < n && i < n * 14; i++) {
     const r = size(out.length),
@@ -543,7 +543,7 @@ const waterlily: Model = (seed, P) => {
   for (let i = 0; i < blooms && m.tris + [12, 24, 52][detail] < most; i++) {
     const o = ps[(i * 3 + 1) % ps.length],
       a = way + i * 2.2;
-    waterbloom(m, add(o.c, add(flat(a, o.r * 1.02), [0, 0.1 * H, 0])), norm(add(UP, flat(a, 0.16))), H * (0.82 + 0.2 * h1(i + ph)), detail, own, tip, i * 1.3, 0);
+    bloom(m, add(o.c, add(flat(a, o.r * 1.02), [0, 0.1 * H, 0])), norm(add(UP, flat(a, 0.16))), H * (0.82 + 0.2 * h1(i + ph)), detail, own, tip, i * 1.3, 0);
   }
   return m.done();
 };
@@ -585,7 +585,7 @@ const lotus: Model = (seed, P) => {
       continue;
     }
     if (m.tris + s.m.tris + [12, 24, 52][detail] > most) break;
-    waterbloom(m, top, f, H * 0.15 * (0.9 + 0.25 * h1(i)), detail, own, tip, i * 1.3, 0.55);
+    bloom(m, top, f, H * 0.15 * (0.9 + 0.25 * h1(i)), detail, own, tip, i * 1.3, 0.55);
   }
   return [m.done(), s.m.done()];
 };
