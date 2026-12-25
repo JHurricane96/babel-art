@@ -68,18 +68,7 @@ const HOURS: [number, Weather][] = [
     wind: 0.25,
   }],
 ];
-const STORM: Weather = {
-    name: "Storm",
-    sun: { off: 216, el: 17, color: "#ffc88c", power: 5.2 },
-    patches: patches(0.62),
-    sky: { top: "#2a4460", low: "#a5a896", cloud: "#8f9aa4", shade: "#4c5c6e", clouds: 0.5 },
-    storm: { off: -7, far: 9, top: 5.8, base: 0.98, under0: 0.5, sun: "#d9a873", sky: "#62758f", under: "#1b2a3b", rain: "#465664", pace: 5, px: 640, ends: 1 },
-    ambient: { sky: "#7d95b8", ground: "#7a6a4a", power: 1.15 },
-    air: { color: "#5f7384", glow: "#a8a08c", density: 0.0002, fall: 700, start: 70 },
-    grade: { contrast: 1.09, saturation: 1.1, shadows: "#dfe8ff", lights: "#fff4e2", vignette: 0.3 },
-    wind: 1,
-  },
-  GREY: Weather = {
+const GREY: Weather = {
     name: "Overcast",
     sun: { off: 232, el: 34, color: "#fff0d8", power: 3.4 },
     patches: patches(0.6),
@@ -96,36 +85,37 @@ const c0 = new THREE.Color(),
 export function between(a: Weather, b: Weather, t: number): Weather {
   if (t <= 0) return a;
   const mix = <T extends object>(p: T, q: T): T => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === "number" ? num(v, (q as any)[k], t) : colour(v, (q as any)[k], t)])) as T;
-  return { name: t < 0.5 ? a.name : b.name, sun: mix(a.sun, b.sun), patches: mix(a.patches, b.patches), sky: mix(a.sky, b.sky), ambient: mix(a.ambient, b.ambient), air: mix(a.air, b.air), grade: mix(a.grade, b.grade), wind: num(a.wind, b.wind, t), storm: a.storm ?? b.storm };
+  return { name: t < 0.5 ? a.name : b.name, sun: mix(a.sun, b.sun), patches: mix(a.patches, b.patches), sky: mix(a.sky, b.sky), ambient: mix(a.ambient, b.ambient), air: mix(a.air, b.air), grade: mix(a.grade, b.grade), wind: num(a.wind, b.wind, t) };
 }
 const ease = (t: number) => t * t * (3 - 2 * t);
-export interface Moment { hour: number; look: Weather; /** How much of the storm stands in the sky, 0 to 1. */ storm: number }
+export interface Moment { hour: number; look: Weather; /** How dark it is under a storm, 0 to 1 (squall.ts: that has its own clock, `main.ts` puts it in). */ storm: number }
 /** The light of a day, by how far through it one is (0 first light, 1 nightfall). */
 export function daylight(seed: number, /** Nothing comes over it, neither a storm nor a grey spell. */ calm = false) {
   const h = (k: number) => hash2(seed % 100000, k, 401),
     // most days have a storm somewhere past noon; some a grey spell in the other half
-    events: { look: Weather; hour: number; wide: number }[] = [];
-  if (h(1) < 0.75 && !calm) events.push({ look: STORM, hour: 13.2 + 3.6 * h(2), wide: 1.7 });
-  if (!calm && (h(3) < 0.5 || !events.length)) events.push({ look: GREY, hour: 9 + 2 * h(4), wide: 1.3 });
+    events: { look: Weather; hour: number; wide: number }[] = [],
+    /** From what hour on it may come up. */
+    storm = h(1) < 0.75 && !calm ? 12.6 + 3.6 * h(2) : undefined;
+  if (!calm && (h(3) < 0.5 || storm === undefined)) events.push({ look: GREY, hour: 9 + 2 * h(4), wide: 1.3 });
   const at = (hour: number): Moment => {
     let i = 0;
     while (i < HOURS.length - 2 && HOURS[i + 1][0] < hour) i++;
     const [[h0, a], [h1, b]] = [HOURS[i], HOURS[i + 1]];
-    let look = between(a, b, ease(Math.min(1, Math.max(0, (hour - h0) / (h1 - h0))))),
-      storm = 0;
+    let look = between(a, b, ease(Math.min(1, Math.max(0, (hour - h0) / (h1 - h0)))));
     for (const e of events) {
       const k = ease(Math.min(1, Math.max(0, 1.6 * (1 - Math.abs(hour - e.hour) / e.wide))));
       look = between(look, e.look, k);
-      if (e.look === STORM) storm = k;
     }
-    return { hour, look, storm };
+    return { hour, look, storm: 0 };
   };
   return {
     events,
+    storm,
     // (a calm one, which shows the new countries, ends at six: its last lies in a gorge, and is to be seen)
     at: (through: number) => at(5.9 + (calm ? 12 : 13.9) * Math.min(1, Math.max(0, through))),
     /** One look held still. */
-    fixed: (name: string): Moment => ({ hour: 12, look: name === "storm" ? STORM : name === "grey" ? GREY : HOURS.find(([, w]) => w.name.toLowerCase() === name)![1], storm: name === "storm" ? 1 : 0 }),
+/** (For the storm: the afternoon it comes up in.) */
+    fixed: (name: string): Moment => (name === "storm" ? { ...at(15.2), hour: 15.2 } : { hour: 12, look: name === "grey" ? GREY : HOURS.find(([, w]) => w.name.toLowerCase() === name)![1], storm: 0 }),
   };
 }
 export const clock = (hour: number) => `${Math.floor(hour)}:${String(Math.floor((hour % 1) * 6) * 10).padStart(2, "0")}`;

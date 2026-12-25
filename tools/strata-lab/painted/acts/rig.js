@@ -10,7 +10,7 @@ const last = {};
 /** What moves in bends and steps comes evenly: a critically damped spring for each number. */
 const evenly = (name, v, dt, w) => { const o = (last[name] ??= { x: v, v: 0 }); if (Math.abs(v - o.x) > 60) (o.x = v), (o.v = 0); const n = Math.max(1, Math.ceil(dt * 120)); for (let i = 0; i < n; i++) (o.v += (w * w * (v - o.x) - 2 * w * o.v) * (dt / n)), (o.x += (o.v * dt) / n); return o.x; };
 /** The three go as `goes(t)` says (m/s), from `s0` (metres of the way) on, whatever the walk under the camera does; the walk follows them, so that the land is there. */
-const s00 = P.where().along, lead = P.party.constructor.lead, staged = (goes, s0 = s00 + 14) => { const own = P.party.constructor.prototype.step; let S = s0, first = true; P.party.staged = true; P.party.step = function (now, dt, us, going, end, st) { const v = goes(clock.t); S = Math.max(S, this.s - 1) + (this.seated ? 0 : v * dt); if (first) (this.was = []), (first = false); own.call(this, now, dt, S - lead(v), v, end, st); }; };
+const s00 = P.where().along, lead = P.party.constructor.lead, staged = (goes, s0 = s00 + 14) => { const own = P.party.constructor.prototype.step; let S = s0, first = true; P.party.staged = true; P.party.step = function (now, dt, us, going, end, st) { const v = goes(clock.t); S = Math.max(S, this.s - 1) + v * dt; if (first) this.land(), (first = false); own.call(this, now, dt, S - lead(v), v, end, st); }; };
 const clock = { t: -5 };
 const camera = (keys, { hold, soft = 2.2, over = 1.7 } = {}) => (t, dt) => {
   clock.t = t; let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
@@ -20,3 +20,5 @@ const camera = (keys, { hold, soft = 2.2, over = 1.7 } = {}) => (t, dt) => {
   c.y = Math.max(c.y, evenly("floor", P.height(c.x, c.z) + over, d, 3));
   return { ...c, yaw: Math.atan2(g.x - c.x, g.z - c.z), pitch: Math.atan2(g.y - c.y, Math.hypot(g.x - c.x, g.z - c.z)) };
 };
+/** Nobody else about: for a close look at the three alone. */
+const alone = () => { for (const h of P.herds.all) if (h.site !== -9) h.until ??= P.time() - 9; };

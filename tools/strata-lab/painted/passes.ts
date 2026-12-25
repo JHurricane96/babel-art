@@ -7,7 +7,7 @@ import * as THREE from "three";
 /** A step: which it is, the picture it draws (points, and how many bytes to each), triangles, draws, and what it takes (ms). */
 export interface Step { name: string; size: string; tris: number; calls: number; ms: number; /** How far apart the three times it was timed lay, half of it: what is less than this says nothing. */ give?: number }
 const KNOWN: [string, string][] = [
-  ["float occ", "develop: hollows, air, colour"], ["l - th", "glow: what is bright"], ["float(i) * 1.6", "glow: blur"], ["gustAt(p, windT - 0.5)", "gusts"], ["struck", "storm: shown"], ["float up = sunD.y", "hills' shadows"],
+  ["float occ", "develop: hollows, air, colour"], ["l - th", "glow: what is bright"], ["float(i) * 1.6", "glow: blur"], ["gustAt(p, windT - 0.5)", "gusts"], ["marched(", "storm: a strip of its picture"], ["where1(", "storm: shown"], ["float up = sunD.y", "hills' shadows"],
   ["most = max(most", "hills' shadows"], ["o0 = vec4(p.x", "grass placed (every few metres)"], ["wasM; uniform vec3 eye; uniform float dt", "wet paint: carried on"], ["pigments", "wet paint: laid in"], ["float two", "brushes: made small"], ["0.03), solid", "brushes: hand"],
   ["0.55) + 0.4 * solid", "brushes: grain"], ["vec3 go(vec2 p)", "brushes: which way"], ["float(i * i) / 6.5", "brushes: which way, blurred"], ["gl_FragColor = way(vUv)", "brushes: which way, found"], ["pick(m0)", "brushes: patches"],
   ["float e = -1", "brushes: bristles"], ["int e = -1", "brushes: bristles"], ["float bite", "brushes: finish"], ["vec3 sharp", "steadied"], ["vec4(texture2D(t, vUv).rgb, 1.0)", "to the screen"],
