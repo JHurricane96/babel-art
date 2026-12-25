@@ -104,7 +104,7 @@ Maples from 11.95 km, noon, 30x, 40 m up, 4 s, 1920x980 after the brushes, a rea
 ### 00e. The gliding camera is jolted by a narrow ridge (1dde7ca, 20261225, high peaks, 38.951 km)
 - **Seen:** at 30x, its own height, the camera goes down 3 cm a frame, then up 23 and 18 cm in two frames, then glides on. The ground under it rises some 1.6 m within 4 m; the camera is as low as 4.1 m over it there. By numbers, frame by frame; not seen in pictures.
 - **Again:** `jolt '{"at":38.75,"til":39.05,"pace":30}' --seed=20261225` (two minutes, no card needed).
-- **How often:** the one jolt of its kind in 74 km at 30x over 20261224 and 25 (`leaps.js`); the next hardest are 7 and 8 cm in a frame (20261225 14.565 km, 20261224 1.812 km). Not looked at: 1x and 6x there, other days.
+- **How often: far oftener than first said here.** The speed session found eighteen on three days at 30x, up to 2.6 m in one frame (the camera looked ahead along the way and not along its own track). "The one of its kind in 74 km" was wrong: `leaps.js` wanted one frame that stands out alone and lost the rest. It counts jolts by their size now; both days are being walked again.
 
 ### 00d. The camera goes through something built (20261224, jungle towers, 38.396 km)
 - **Seen:** the camera goes straight at a house on stilts, through it, and out behind, within 0.6 s at 30x; then close by the roofs of three more: `camera-through-house-38.40km-99517ec.jpg`. The hamlet stands across the way.
