@@ -97,6 +97,8 @@ const F: Record<string, [Patch, Patch]> = {
   // (heather in drifts, never everywhere, and dull: a pure violet is the lavender hills')
   "Misty moor": [["#7a4a70", 0.42, 19, 1], ["#8c8450", 0.3, 26, 1]],
   "Flooded forest": [["#7f8c50", 0.4, 14, 1], ["#a89468", 0.2, 9, 0]],
+  "Floating islands": [["#b39a80", 0.3, 12, 0], ["#8aa850", 0.35, 20, 1]],
+  "Cloud valley": [["#35563a", 0.4, 24, 1], ["#5f7f48", 0.2, 16, 1]],
 };
 const NONE: [Patch, Patch] = [["#808080", 0, 20, 1], ["#808080", 0, 20, 1]];
 for (const k of Object.keys(F)) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
@@ -125,6 +127,8 @@ const OWNS: Record<string, Own> = {
   // (more than 1: in bands by height below the rim, ground.ts `bandsAt`)
   "Great canyon": { stone: "#dcb886", share: 2, bare: 0.12, ripples: 0.2 },
   "Misty moor": { stone: "#7f828a", share: 0.8, bare: 0.5, pure: 0.7 },
+  "Floating islands": { stone: "#c79a86", share: 1, bare: 0.4, pure: 0.6 },
+  "Cloud valley": { stone: "#b8877a", share: 1, bare: 0.2 },
 };
 for (const k of Object.keys(OWNS)) if (!F[k]) throw new Error(`no floor ${k}`);
 export const ownOf = (biome: number): Own => OWNS[BIOMES[biome].name] ?? {};

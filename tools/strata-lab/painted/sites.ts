@@ -193,7 +193,7 @@ const OWN_HOME: Record<string, string[]> = {
 /** Great things that stand alone in empty country (the artist's; the owner, 2026-12-23: dunes and ice are "too plain"): how far each reaches (m), how uneven the ground under it may be, how far from the way at least,
  * how many of a kind together, whether it lies along the way (its x) or faces it (its z). */
 interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number; /** A handful of them close together, all of one size and unlike, their doors (their x) to us. */ close?: boolean }
-const NO_SKYSTONE = new Set(["Great canyon", "Sea cliffs", "Fjord", "Tidal sand", "Misty moor", "Flooded forest"]);
+const NO_SKYSTONE = new Set(["Great canyon", "Sea cliffs", "Fjord", "Tidal sand", "Misty moor", "Flooded forest", "Floating islands", "Cloud valley"]);
 const GREAT: Record<string, Record<string, Great>> = {
   "Sand dunes": {
     // (the owner, 2026-12-24: "ship in desert is weird", and of the ice arch, spires and fall: "I don't know what they are": none of those)
@@ -258,7 +258,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   if (kind === undefined && great && R(6) < 0.8) kind = "great";
   kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
   // (nobody pitches a tent on the canyon's rim, before the view: its town comes with the peoples)
-  if ((kind === "hamlet" || kind === "lone") && BIOMES[biome]?.name === "Great canyon") kind = "wayside";
+  if ((kind === "hamlet" || kind === "lone") && ["Great canyon", "Floating islands", "Cloud valley"].includes(BIOMES[biome]?.name ?? "")) kind = "wayside";
   // (and no rock hangs before its wall, or in the fjord: each of these has a great thing of its own)
   if (kind === "skystone" && NO_SKYSTONE.has(BIOMES[biome]?.name ?? "")) return undefined;
   if (kind === "mark" && of!.startsWith("lookout:")) {
