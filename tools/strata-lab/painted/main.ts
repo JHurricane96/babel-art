@@ -1068,7 +1068,7 @@ function stand(p: { x: number; z: number }, yaw: number, pitch: number) {
   Object.assign(gaze, { yaw, pitch, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
   lean.now = 0;
-  eyes.land(), escort.land(), (shot.x = shot.z = shot.up = 0);
+  eyes.land(), party.land(), escort.land(), (shot.x = shot.z = shot.up = 0);
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   icy = nameOf(grids.kind(p.x, p.z)) === "Blue ice" ? 1 : 0;
   frames = 0;
@@ -1562,7 +1562,11 @@ function advance(dt: number) {
   const x0 = eye.x,
     z0 = eye.z;
   if (walkOn) walk(dt);
-  else if (!move(dt)) going = 0;
+  else {
+    if (!move(dt)) going = 0;
+    // (they stand before us when we stand)
+    if (PARTYING && pace < 20 && way.length > 1) party.step(time + dt, dt, along, 0, wayEnd(), stonesAt), (herds.party = mates);
+  }
   // the view: along the way while walking, and what the viewer has turned from that
   aside.t += dt;
   if (walkOn && aside.t > 5) (aside.yaw *= Math.exp(-dt / 1.5)), (aside.pitch *= Math.exp(-dt / 1.5));
@@ -1651,7 +1655,7 @@ function walk(dt: number) {
     tip = Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02));
   const them = PARTYING && pace < 20;
   if (them) {
-    party.step(time + dt, dt, along, going, wayEnd());
+    party.step(time + dt, dt, along, going, wayEnd(), stonesAt);
     escort.step(dt, marked(along), marked(party.mid(stonesAt)), going, road1?.decks, free, (d) => opensTo(d.line[d.line.length >> 1][0], d.line[d.line.length >> 1][1]));
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
