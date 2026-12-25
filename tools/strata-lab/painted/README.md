@@ -73,7 +73,7 @@ A drag turns it from there; 5 s after the last one it goes back.
 **Water** in the fine grid is a level surface over its bed; how deep it is comes in the normals' third channel (`wade.ts`).
 
 **Grass** has no edges that walk along with us: every tuft has its own distance to come up at, in the colour of its ground, and the ground is lit and
-coloured as the meadow on it is, so that where the blades begin does not show. `walk.mjs grass` says how far apart the two are (within 6%).
+coloured as the meadow on it is, so that where the blades begin does not show. `walk.mjs grass` says how much of the picture changes in a second as it grows (4% at most), `ring.js` how much lighter a meadow is with its blades than without, by distance.
 
 **The land's shape** is drawn as coarsely as it can be without being out by more than 1.3 pixels (`Grids.off`; the workers work out how wrong
 each square would be; `walk.mjs land` works it out again from the heights for every patch drawn). By distance alone a wall wanted 2,500 patches, and far mountains fell off the end of the list.
