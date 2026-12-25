@@ -6,6 +6,53 @@
 export const outlook = (going: number) => 1.5 + 0.11 * going;
 /** One look ahead every so many seconds of it. */
 export const LOOK = 0.15;
+type Height = (x: number, z: number) => number;
+/** How high the ground is to whoever walks there: evened out over some metres, for nobody's head follows every bump. */
+export function trodden(H: Height, x: number, z: number) {
+  const g = H(x, z);
+  return Math.max(g, 0.4 * g + 0.15 * (H(x + 6, z) + H(x - 6, z) + H(x, z + 6) + H(x, z - 6)));
+}
+/** How fast one goes at a place of the way who goes `most` (m/s) on the level and `v` just now: slower uphill. By the rise over a few metres, and at speed over some more: a wall across the way is no hill. */
+export function stride(H: Height, onWay: (s: number) => [number, number], at: number, v: number, most: number) {
+  const wide = Math.max(2, v * 0.25),
+    grade = (H(...onWay(at + wide)) - H(...onWay(at - wide))) / (2 * wide);
+  return most / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade));
+}
+/** So far behind the way the eye comes (s). */
+export const BEHIND = 0.5;
+/** Whoever walks: how far along the way, how fast (m/s), and where the eye is, which is behind that and cuts the way's bends. */
+export interface Goer {
+  along: number;
+  going: number;
+  x: number;
+  z: number;
+}
+/** How high the ground will be under the eye (`tread`) in 1, 2, 3... times LOOK seconds, if we walk on as we do. We go where the eye will go, a step or so at a time, and the highest of the ground between two looks
+ * counts, for the one before too. (It was the height at each look alone, and on the way itself. At 30x that is every 6 m, and some metres beside the eye: a ridge 4 m wide lay between, and threw the camera up 23 cm
+ * in a frame, the tester, 20261225, 38.951 km; on three days it was so 18 times, at the worst 2.6 m.) `end`: how long the way is; `stride`: how fast one goes at a place of it. */
+export function groundAhead(w: Goer, end: number, onWay: (s: number) => [number, number], stride: (s: number, v: number) => number, tread: Height, /** How far behind the eye comes at a place of the way (s). */ behind = (_: number) => BEHIND): number[] {
+  const n = Math.round(outlook(w.going) / LOOK),
+    out: number[] = [];
+  let { along: a, going: v, x, z } = w;
+  for (let i = 0; i < n; i++) {
+    v += (stride(a, v) - v) * (1 - Math.exp(-LOOK / 0.8));
+    const parts = Math.max(1, Math.ceil((v * LOOK) / 1.5)),
+      dt = LOOK / parts,
+      k1 = 1 - Math.exp(-dt / behind(a));
+    let most = -1e9;
+    for (let k = 1; k <= parts; k++) {
+      a = Math.min(end, a + v * dt);
+      const [px, pz] = onWay(a);
+      x += (px - x) * k1;
+      z += (pz - z) * k1;
+      const y = tread(x, z);
+      if (k < parts && i && y > out[i - 1]) out[i - 1] = y;
+      if (y > most) most = y;
+    }
+    out.push(most);
+  }
+  return out;
+}
 export class Glide {
   /** As high as it would be if it only followed the ground; and how much higher it is. */
   private foot?: number;
@@ -40,6 +87,8 @@ export class Glide {
     }
     up = Math.max(up, -3 - 0.2 * going);
     this.v += (up - this.v) * (1 - Math.exp(-dt / 0.4));
+    // (down on to its lowest it comes to rest: it sank as fast as before till it touched, and stopped in one frame. This only ever brakes; where the lowest rises, the look ahead has seen to it)
+    this.v = Math.max(this.v, Math.min(0, (this.foot - was) / dt) - (y - this.foot) / 0.35);
     y += this.v * dt;
     if (y < this.foot) (y = this.foot), (this.v = Math.max(this.v, Math.min(up, (this.foot - was) / dt)));
     this.over = y - this.foot;

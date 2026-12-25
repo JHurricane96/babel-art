@@ -34,7 +34,7 @@ import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
 import type { Day } from "./pack";
-import { Glide, LOOK, outlook } from "./glide";
+import { BEHIND, Glide, groundAhead, stride, trodden } from "./glide";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -375,38 +375,17 @@ let time = 0,
 /** A recording drawn again (`painted.be`): so high the camera stood. */
 let put1: number | undefined;
 /** Stand the camera where we are; it says which way it looks. */
-/** How high the ground is to whoever walks there: evened out over some metres, for nobody's head follows every bump. (x, z: in the world) */
-function trodden(x: number, z: number) {
-  const g = grids.height(x, z);
-  return Math.max(g, 0.4 * g + 0.15 * (grids.height(x + 6, z) + grids.height(x - 6, z) + grids.height(x, z + 6) + grids.height(x, z - 6)));
-}
+const under = (x: number, z: number) => grids.height(x, z);
 /** How high the camera goes on the walk (glide.ts); and where the eye should be over the land in the next seconds, if we walk on as we do. */
 const glide = new Glide();
-function foreseen1() {
-  const n = Math.round(outlook(going) / LOOK),
-    out: number[] = [];
-  let a = along,
-    v = going;
-  for (let i = 0; i < n; i++) {
-    v += (stride(a, v) - v) * (1 - Math.exp(-LOOK / 0.8));
-    a = Math.min(wayEnd(), a + v * LOOK);
-    // (the eye comes half a second behind)
-    out.push(trodden(...onWay(a - v * 0.5)) + eye.up + rise.now);
-  }
-  return out;
-}
-/** How fast one goes at a place of the way: slower uphill. By the rise over a few metres, and at speed over some more: a wall across the way is no hill. */
-function stride(at: number, v: number) {
-  const wide = Math.max(2, v * 0.25),
-    grade = (grids.height(...onWay(at + wide)) - grids.height(...onWay(at - wide))) / (2 * wide);
-  return (WALK * pace) / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade));
-}
+const foreseen1 = () => groundAhead({ along, going, x: eye.x + origin.x, z: eye.z + origin.z }, wayEnd(), onWay, stridden, (x, z) => trodden(under, x, z) + eye.up + rise.now);
+const stridden = (at: number, v: number) => stride(under, onWay, at, v, WALK * pace);
 function pose(dt: number) {
   const x = eye.x,
     z = eye.z,
     H = (dx: number, dz: number) => grids.height(x + origin.x + dx, z + origin.z + dz),
     ground = H(0, 0),
-    y = trodden(x + origin.x, z + origin.z) + eye.up + rise.now,
+    y = trodden(under, x + origin.x, z + origin.z) + eye.up + rise.now,
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
   cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined), -z);
@@ -1558,7 +1537,7 @@ function advance(dt: number) {
 }
 /** On along the way. */
 function walk(dt: number) {
-  const v = stride(along, going),
+  const v = stridden(along, going),
     [px, pz] = onWay(along),
     dx = px - origin.x - eye.x,
     dz = pz - origin.z - eye.z,
@@ -1568,7 +1547,7 @@ function walk(dt: number) {
   going += ((clear ? v : 0) - going) * (1 - Math.exp(-dt / 0.8));
   if (!clear && off < 12) note("waiting");
   along = Math.min(wayEnd(), along + going * dt);
-  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / 0.5)), Math.max(20, v * 3) * dt) / off : 0;
+  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / BEHIND)), Math.max(20, v * 3) * dt) / off : 0;
   eye.x += dx * k;
   eye.z += dz * k;
   rise.t += dt;
