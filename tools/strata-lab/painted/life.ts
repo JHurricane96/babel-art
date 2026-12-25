@@ -7,14 +7,15 @@ import { hash2 } from "../vista/common";
 import { EYE, flowing } from "../concept/stage/flow";
 import { lit } from "./air";
 import { GroundBirds, type P2 } from "./groundbirds";
+import { Gulls } from "./gulls";
 import { REGIONS, regionOf } from "./regions";
 
 const MOST = 56,
   C = (h: string) => new THREE.Color(h);
-type Habit = "stream" | "skein" | "circle" | "feed";
-const FORM: Record<Habit, number> = { stream: 0, skein: 1, circle: 2, feed: 3 };
+type Habit = "stream" | "skein" | "circle" | "feed" | "hang";
+const FORM: Record<Habit, number> = { stream: 0, skein: 1, circle: 2, feed: 3, hang: 3 };
 /** A bird: length (m, larger than life, to be seen), beats, how much of the time it glides (0 to 1), neck, breadth and length of wing, back and belly. */
-interface Bird { size: number; beat: number; glide: number; neck: number; chord: number; span: number; back: string; belly: string }
+interface Bird { size: number; beat: number; glide: number; neck: number; chord: number; span: number; back: string; belly: string; /** How dark the ends of its wings are (0: as the rest; 1: black). */ tips?: number }
 const BIRDS: Record<string, Bird> = {
   swallow: { size: 0.66, beat: 19, glide: 0.35, neck: 0, chord: 1, span: 1, back: "#3f5f86", belly: "#e3ddd0" },
   finch: { size: 0.56, beat: 24, glide: 0.45, neck: 0, chord: 1.25, span: 0.8, back: "#6f6350", belly: "#e4dcc6" },
@@ -24,6 +25,7 @@ const BIRDS: Record<string, Bird> = {
   goose: { size: 2, beat: 7.5, glide: 0.08, neck: 0.9, chord: 1.15, span: 1.05, back: "#5c554c", belly: "#d8cfbe" },
   crane: { size: 2.4, beat: 5.5, glide: 0.2, neck: 1.1, chord: 1.2, span: 1.2, back: "#a9b0b6", belly: "#e6e6e2" },
   eagle: { size: 2, beat: 4, glide: 0.93, neck: 0.1, chord: 2, span: 1.3, back: "#453a30", belly: "#8f8270" },
+  gull: { size: 1.15, beat: 6.5, glide: 0.7, neck: 0.08, chord: 1.05, span: 1.2, back: "#93a0ae", belly: "#f6f4ee", tips: 1 },
   kite: { size: 1.8, beat: 5, glide: 0.88, neck: 0.05, chord: 1.6, span: 1.25, back: "#7a4d38", belly: "#b8a590" },
 };
 
@@ -42,6 +44,8 @@ const LIVES: Record<string, Partial<Record<Habit, [bird: string, every: number, 
   "Jungle towers": { stream: ["parakeet", 38, 16, 36] },
   "Giant forest": { stream: ["finch", 70, 16, 34] },
   "Red maple lakes": { skein: ["goose", 60, 7, 17] },
+  // (gulls.ts: some hang in the wind at the edge; and now and then a few more go by)
+  "Sea cliffs": { hang: ["gull", 45, 3, 6], stream: ["gull", 150, 8, 12] },
 };
 for (const r of REGIONS) if (!LIVES[r.name]) throw new Error(`which birds has ${r.name}?`);
 /** The birds of a biome (none where it is no country of the walk). */
@@ -174,15 +178,18 @@ export class Life {
   flocks: Flock[];
   /** Those that come down and feed (groundbirds.ts). */
   ground: GroundBirds;
+  /** Those that hang in the wind at the edge of a cliff (gulls.ts). */
+  gulls: Gulls;
   /** Where the grass is short because birds feed there: x, z, how far round (m), by how much; and who is told when that changes. */
   grazed: [number, number, number, number][] = [];
   changed?: () => void;
   constructor(sun = lit) {
     this.ground = new GroundBirds(7, sun);
+    this.gulls = new Gulls(11, sun);
     this.flocks = [1, 2, 3, 4, 5].map((s) => new Flock(s, sun));
   }
   /** When the next of each habit may come. */
-  private next: Record<Habit, number> = { stream: 6, skein: 3, circle: 0, feed: 6 };
+  private next: Record<Habit, number> = { stream: 6, skein: 3, circle: 0, feed: 6, hang: 1e9 };
   private n = 0;
   /** For checks: the birds of a biome; what was sent, and when. */
   lives = birdsOf;
@@ -190,16 +197,16 @@ export class Life {
   /** We are somewhere else: nothing that was in the air is here. */
   clear(now: number) {
     for (const f of this.flocks) (f.until = -1e6), (f.mesh.visible = false), (f.g.instanceCount = 0);
-    this.next = { stream: now + 5, skein: now + 2, circle: now, feed: now + 3 };
-    this.ground.clear(), (this.plan = null), this.graze([]);
+    this.next = { stream: now + 5, skein: now + 2, circle: now, feed: now + 3, hang: 1e9 };
+    this.gulls.clear(now), this.ground.clear(), (this.plan = null), this.graze([]);
   }
   moved(by: THREE.Vector3) {
-    this.ground.moved(by);
+    this.ground.moved(by), this.gulls.moved(by);
     for (const f of this.flocks) for (const w of f.u.way.value) (w.x -= by.x), (w.y -= by.y), (w.z -= by.z);
   }
   /** All that is to be in the scene. */
   get meshes() {
-    return [...this.flocks.map((f) => f.mesh), this.ground.mesh];
+    return [...this.flocks.map((f) => f.mesh), this.ground.mesh, this.gulls.mesh];
   }
   private graze(l: Life["grazed"]) {
     if (l.length === this.grazed.length && l.every((q, i) => q === this.grazed[i])) return;
@@ -260,6 +267,8 @@ export class Life {
   private living = (h: Here, bird: string): Here => ({ ...h, lives: (x, z) => { const k = h.kind?.(x, z) ?? 255; return k === 255 || Object.values(birdsOf(k)).some((o) => o[0] === bird); } });
   step(h: Here) {
     this.wait(h);
+    const hang = birdsOf(h.biome).hang;
+    this.gulls.step(hang ? this.living(h, hang[0]) : h, hang?.[1] ?? 0, hang?.[2] ?? 0, hang?.[3] ?? 0);
     this.ground.step({ ...this.living(h, this.ground.kind), hop: this.plan ? this.hop(h) : undefined });
     // (short round where they are, or will be; what lies behind us grows again, unseen)
     const { state, at, stays } = this.ground,
@@ -287,12 +296,12 @@ export class Life {
     if (habit === "feed") return this.settle(h, which ?? own![0], own?.[2] ?? 10, own?.[3] ?? 16, R, !!which);
     const bird = which ?? own![0],
       b = BIRDS[bird],
-      [least, most] = own?.[0] === bird ? [own[2], own[3]] : { stream: [24, 54], skein: [7, 17], circle: [1, 2], feed: [10, 18] }[habit],
+      [least, most] = own?.[0] === bird ? [own[2], own[3]] : { stream: [24, 54], skein: [7, 17], circle: [1, 2], feed: [10, 18], hang: [3, 6] }[habit],
       n = Math.min(MOST, least + Math.floor((most - least + 1) * R(habit === "circle" ? 8 : 9))),
       side = R(2) < 0.5 ? -1 : 1,
       // (a stream of finches goes between the trunks, under the crowns: over a forest nobody would see it)
       amid = bird === "finch" && habit === "stream";
-    const speed = { stream: 12.5, skein: 13, circle: 9, feed: 9 }[habit],
+    const speed = { stream: 12.5, skein: 13, circle: 9, feed: 9, hang: 9 }[habit],
       /** A place `d` m off, `a` round from the way we look, from where we shall be in `t` seconds. */
       at = (a: number, d: number, t: number) => ({ x: h.x + Math.sin(h.way) * h.going * t + Math.sin(h.yaw + a) * d, z: h.z + Math.cos(h.way) * h.going * t + Math.cos(h.yaw + a) * d }),
       put = (p: { x: number; z: number }, up: number, w: number) => new THREE.Vector4(p.x - h.origin.x, up, -(p.z - h.origin.z), w),
@@ -367,7 +376,7 @@ export class Life {
     };
     for (let i = 1; !which && i < 6; i++)
       for (let t = 0; t <= 1; t += 0.125) if (strange(habit === "circle" ? pts[1].clone().lerp(pts[i < 3 ? 2 : 3], t) : curve(pts, i, t))) return void (this.next[habit] = h.now + 8);
-    f.send(habit, b, pts, n, speed, h.now, { stream: 26, skein: 24, circle: 0, feed: 0 }[habit], habit === "circle" ? 80 : 0);
+    f.send(habit, b, pts, n, speed, h.now, { stream: 26, skein: 24, circle: 0, feed: 0, hang: 0 }[habit], habit === "circle" ? 80 : 0);
     this.sent.push({ habit, bird, n, at: h.now });
   }
 }
