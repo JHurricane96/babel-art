@@ -102,7 +102,7 @@ function work(job: any) {
     const R = job.road as Road,
       c = R.climbs![job.nth],
       [x, z] = pointAt(R.way, R.at, c.top);
-    post({ spot: { at: dayOf(R, c.top), x, z, az: c.az, staged: false, biome: biomeAt(x, z), score: 1, on: c.top } });
+    post({ spot: { at: dayOf(R, c.top), x, z, az: c.az, staged: false, biome: biomeAt(x, z), score: 1, on: c.top }, from: dayOf(R, c.from), to: dayOf(R, c.to) });
   } else if (job.type === "plots") {
     post({ plots: plots(job.road, job.places, job.seed) });
   } else if (job.type === "spur") {

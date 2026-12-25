@@ -38,7 +38,12 @@ if (!isMainThread) {
       land.climbs = climbs;
       ask({ type: "land", data: land });
       again();
-      (road.climbs ?? []).forEach((_, nth) => tops.push(ask({ type: "top", road, nth }).spot));
+      // (a view that lies beside a climb gives way to the one from its top: whoever began there came to the road beyond it, and never went up)
+      (road.climbs ?? []).forEach((_, nth) => {
+        const { spot, from, to } = ask({ type: "top", road, nth });
+        for (let i = spots.length - 1; i >= 0; i--) if (spots[i].at > from - 60 && spots[i].at < to + 60) spots.splice(i, 1);
+        tops.push(spot);
+      });
       spots.push(...tops), spots.sort((a, b) => a.at - b.at), again();
     }
     // (and a gorge across it in the giant forest, with a trunk to go over: it is cut into the land where the road is. The high place is known by its metre of the road, which may be another now)

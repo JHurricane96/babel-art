@@ -255,6 +255,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
   // (nobody pitches a tent on the canyon's rim, before the view: its town comes with the peoples)
   if ((kind === "hamlet" || kind === "lone") && BIOMES[biome]?.name === "Great canyon") kind = "wayside";
+  // (and no rock hangs before its wall: that is the thing there)
+  if (kind === "skystone" && BIOMES[biome]?.name === "Great canyon") return undefined;
   if (kind === "mark") {
     const l = marksOf(of!);
     if (!l?.length) return undefined;
