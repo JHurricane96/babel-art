@@ -57,4 +57,6 @@ places in the code, would have to say which land they mean. Every new thing that
 - **Steps 1 to 3 are there:** the country says its islands (`Shaper.tops`, `vista/aloft.ts`); the fine land tells their tops, marked by the highest bit of a cell's country (`ALOFT`), the middle one the valley below; the body is the artist's `islebody` with this
   land's own edges. Eleven bridges carry the road over, seven from island to island and four across clefts in the cliff (`road.ts`, `bridges`); `walk.mjs decks` walks them.
 - **Nobody begins beside the road there:** beside it is air. The day's views and a jump along the bar lie on the way itself (`sheer`).
+- **One walks along the edge** (the lead, after the owner's first walk: "a bit meh"): on each island of the way one side is a cliff's edge 10 to 15 m from the path, with bites that come to within 6, and the other as wide as what stands there needs
+  (`REACHES`, `isleOutline`). The rock hangs 150 to 260 m deep, as far as the valley has room. **Trees go by the island's kind** (`groves.ts`): a wood, fruit trees in rows, an oak or two, willows by the lake, one pine, cypresses round the ruin.
 - **To come:** a look by the tester; the time of a frame on the laptop and the phone (step 4); planks of their own for the clefts, houses on the islands.

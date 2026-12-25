@@ -5,8 +5,9 @@ import { TREE_KINDS, hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt } from "../vista/journey";
 import { ALOFT } from "../vista/aloft";
-import { biomeAt, land, landFromWorld, onTop, setLand, shaped } from "../vista/land";
-import { roomAloft } from "./island";
+import { biomeAt, land, landFromWorld, onTop, setLand, shaped, tops } from "../vista/land";
+import { grove } from "./groves";
+import { aloftAt, roomAloft } from "./island";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
@@ -139,15 +140,25 @@ function work(job: any) {
         const at = (Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n + Math.round((T[i] - job.spec.x0) / job.spec.cell);
         // (on a part that is only sketched: as it will be)
         const q = exact?.(at);
-        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || !roomAloft(T[i], T[i + 2], 1 + 0.12 * T[i + 3])) continue;
+        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || aloftAt(T[i], T[i + 2])) continue;
         const o = native(q?.biome ?? b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
         few.push(T[i], T[i + 1], T[i + 2], o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3], o.kind, T[i + 5]);
       }
     const far = (x: number, z: number, r: number) => clear(way, x, z, r) && roomAloft(x, z, 0.4 * r),
       own = job.gi ? undefined : onTop(() => landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far, exact));
     for (const v of own?.tall ?? []) few.push(v);
+    // (what stands on the floating islands goes by their kind, groves.ts)
+    if (T) tops().forEach((t, k) => {
+      const g = grove(t, k), { x0, z0, cell, n } = job.spec;
+      for (let i = 0; i < g.length; i += 6) {
+        const c = Math.round((g[i] - x0) / cell), r = Math.round((g[i + 2] - z0) / cell);
+        if (r >= job.r0 && r < job.r1 && c >= 0 && c < n) few.push(...g.slice(i, i + 6));
+      }
+    });
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from([...onTop(() => lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far)), ...own!.low]);
+    for (let i = 0, l = b.corners ?? []; i < l.length; i += 4) (b.nrm[l[i] * 4] = l[i + 1]), (b.nrm[l[i] * 4 + 1] = l[i + 2]), (b.kind[l[i] * 2] = l[i + 3]);
+    delete b.corners;
     // (how much of its shape is lost with fewer points is asked of the land below: that is what is drawn with fewer)
     const lies = b.aloft ? under(b.h, b.aloft, job.spec.n) : b.h;
     if (b.aloft) for (let i = 0; i < b.aloft.length; i++) if (b.aloft[i]) b.kind[i * 2 + 1] === 255 ? (b.kind[i * 2] |= ALOFT) : (b.kind[i * 2 + 1] |= ALOFT);

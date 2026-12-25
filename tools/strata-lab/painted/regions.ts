@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, aloftWay, canyon, coast, coastEdge, flood, floodStands, isleEdge, isleTop, moor, shoreAt } from "./newlands";
+import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, aloftWay, canyon, coast, coastEdge, flood, floodStands, isleEdge, isleOutline, isleTop, moor, shoreAt } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -874,21 +874,24 @@ function islands(): Top[] {
     // (as high as the land has it at its middle, all of it: water lies level)
     ground(p.x, p.z);
     const base = S.level - ALOFT.water,
+      { edge, from } = isleOutline(k),
       of = (x: number, z: number): [number, number] => {
         if (!q.way) return [(x - p.x) * p.on[0] + (z - p.z) * p.on[1], (x - p.x) * p.out[0] + (z - p.z) * p.out[1]];
         o.way.ask(x, z);
         return [o.way.in(o.way.s) - q.s, o.way.d * o.side];
       },
-      to = (u: number, v: number): [number, number] => {
+      to = ([u, v]: [number, number]): [number, number] => {
         if (!q.way) return [p.x + u * p.on[0] + v * p.out[0], p.z + u * p.on[1] + v * p.out[1]];
         const e = placed("Floating islands", q.s + u, v)!;
         return [e.x, e.z];
-      };
-    return new Top(p.x, p.z, IDS[ALOFTS][0], Array.from({ length: 720 }, (_, i) => (i / 720) * 2 * Math.PI).map((a) => to(isleEdge(k, a) * Math.cos(a), isleEdge(k, a) * Math.sin(a))), (x, z) => {
+      },
+      [mx, mz] = to(from);
+    return new Top(mx, mz, IDS[ALOFTS][0], edge.map(to), function (x, z) {
       const [u, v] = of(x, z),
-        { h, level } = isleTop(k, q.s + u, q.d + v, x, z);
+        r = this.rim(Math.atan2(this.z - z, x - this.x)),
+        { h, level } = isleTop(k, q.s + u, q.d + v, x, z, this.inside(x, z), Math.hypot(x - this.x, z - this.z) / r);
       return { h: base + h, level: level > -1e8 ? base + level : -1e9 };
-    }, !!q.way);
+    }, !!q.way, p.on, q.kind, of);
   });
 }
 const FLOODED = AT["Flooded forest"] + 1;
