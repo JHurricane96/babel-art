@@ -33,7 +33,7 @@ import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } fro
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, comes, goes, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
-import { footing, nearing, roomOn, spanned, treads } from "./decks";
+import { deepOn, footing, nearing, roomOn, spanned, treads } from "./decks";
 import type { Day } from "./pack";
 import { BEHIND, Glide, groundAhead, stride, trodden } from "./glide";
 import { type Spot, look, mean as meanOf, score } from "./survey";
@@ -1545,6 +1545,8 @@ function advance(dt: number) {
     if (walkOn) for (let i = 0; i < places.length; i++) if (places[i].at <= day()) here = i;
   }
 }
+/** So far down one looks from the middle of a deck (radians): 14 degrees. (By where one is a good second later, for a head takes that long to turn.) */
+const SINK = 0.245;
 /** On along the way. */
 function walk(dt: number) {
   const up1 = climbing(along),
@@ -1575,20 +1577,22 @@ function walk(dt: number) {
   lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
   lean.now += lean.v * dt;
   // look to where the way goes, some way on, turning as a head does: gently off, never fast
-  const [tx, tz] = onWay(Math.min(wayEnd(), along + 90)),
+  const at1 = Math.min(wayEnd(), along + 90),
+    [tx, tz] = onWay(at1),
     ux = tx - origin.x - eye.x,
     uz = tz - origin.z - eye.z,
     d = Math.hypot(ux, uz);
   if (d > 20) {
     const w = 0.9,
       // (from where the camera is: over a gorge that is high over the ground)
-      up = grids.height(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
+      // (and by what one will tread on there: one looked down at the bottom of the gorge from 60 m before the trunk)
+      up = under(at1)(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
     // On the climb the way goes to and fro: whoever walks slowly looks where it goes, whoever is faster looks out over the land as it sinks away, and at the top so does everybody.
     const out = up1.on * Math.max(up1.top, 0.9 * smooth(2.5, 8, going)),
       to1 = Math.atan2(ux, uz) + lean.now;
     gaze.v += (w * w * turn(to1 + turn(up1.az - to1) * out - gaze.yaw) - 2 * w * gaze.v) * dt;
     gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
-    gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) * (1 - out) - 0.07 * out - gaze.pitch) - 2 * w * gaze.w) * dt;
+    gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) * (1 - out) - 0.07 * out - SINK * deepOn(road1, marked(along + 1.3 * going)) - gaze.pitch) - 2 * w * gaze.w) * dt;
     gaze.yaw += gaze.v * dt;
     gaze.pitch += gaze.w * dt;
   }
@@ -2324,16 +2328,16 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** From where to where along the day each country lies (m). */
   countries: () => stretches((s) => regionOf(biomeAt(...pointAt(coarse.pts, coarse.at, s))), dayTo()).map((q) => ({ ...q, name: REGIONS[q.region]?.name })),
   go,
-  /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
+  /** For the book, and for checks and films: stand on the road at a metre of the day, as the day's bar takes one there (`seek`), and look where there is most to see; by a climb, along the road. (It stood one on the best
+   * place beside the road, and one walked a lane of one's own from there, on which nobody comes who uses the page: through a house, at 3.907 km of 20261224, and round the gorge and not over it.) */
   stand: async (at: number) => {
-    // (by the climb, on the road itself, as the day's bar takes one there: a view beside it lies in the valley, and a check would look past what it was sent to)
     const R = await roads,
       on = metreOf(R, at),
-      up = !!R.climbs?.some((c) => on > c.from - 400 && on < c.to + 100),
-      { spot } = (await ask({ type: "spot", coarse: up ? R.way : coarse.pts, coarseAt: up ? R.at : coarse.at, at: up ? on : at })) as { spot: Spot };
-    if (up) {
+      { spot } = (await ask({ type: "spot", coarse: R.way, coarseAt: R.at, at: on, built: (await plotted).filter((q) => Math.abs(q.s - on) < 200).map((q) => [q.x, q.z, q.r]) })) as { spot: Spot };
+    Object.assign(spot, { at, on });
+    if (R.climbs?.some((c) => on > c.from - 400 && on < c.to + 100)) {
       const [bx, bz] = pointAt(R.way, R.at, on + 40);
-      Object.assign(spot, { at, on, az: Math.atan2(bx - spot.x, bz - spot.z) });
+      spot.az = Math.atan2(bx - spot.x, bz - spot.z);
     }
     await go(spot);
     return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
