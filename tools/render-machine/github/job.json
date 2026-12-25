@@ -1,10 +1,10 @@
 {
- "at": "2026-12-25T08:06:05.704Z",
+ "at": "2026-12-25T08:13:14.192Z",
  "parts": 6,
  "frames": 6,
  "fps": 1,
  "limit": 1100,
- "commit": "70cb96ba70f9606f99eca483c6d45454fbfb8ac2",
+ "commit": "73920e893c1fc55f8ef2ec79b173f41a78b0b2fb",
  "run": [
   "../tools/strata-lab/painted/fan.mjs",
   "part",
