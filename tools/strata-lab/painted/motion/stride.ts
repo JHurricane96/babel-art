@@ -197,7 +197,7 @@ export class Walker {
   }
   /** They come to a stand where the last foot is: the other comes up beside it, and the weight settles between them. */
   halt() {
-    const c0 = this.last, yaw = c0.yaw - (c0.foot ? -1 : 1) * this.manner.out * DEG, r: [number, number] = [Math.cos(yaw), -Math.sin(yaw)], f: [number, number] = [Math.sin(yaw), Math.cos(yaw)], w = 2 * this.manner.wide + 0.05, k = c0.foot ? 1 : -1, x = c0.x + r[0] * w * k + f[0] * 0.05, z = c0.z + r[1] * w * k + f[1] * 0.05, on = c0.on + 0.62 * this.slow, foot = (1 - c0.foot) as 0 | 1;
+    const c0 = this.last, yaw = c0.yaw - (c0.foot ? -1 : 1) * this.manner.out * DEG, r: [number, number] = [Math.cos(yaw), -Math.sin(yaw)], f: [number, number] = [Math.sin(yaw), Math.cos(yaw)], w = 2 * this.manner.wide + 0.05, k = c0.foot ? 1 : -1, ahead = 0.02 + 0.09 * even(this.seed + 1, c0.on), x = c0.x + r[0] * w * k + f[0] * ahead, z = c0.z + r[1] * w * k + f[1] * ahead, on = c0.on + 0.62 * this.slow, foot = (1 - c0.foot) as 0 | 1;
     c0.off = Infinity;
     this.contacts.push({ foot, on, off: Infinity, x, y: this.ground(x, z), z, yaw: yaw + (foot ? -1 : 1) * this.manner.out * DEG, land: -4, leave: 40, most: 0.5 * this.slow, flat: 0.1, lift: 0.7, swing: ["walk", "walk", 0] });
     const mx = (x + c0.x) / 2, mz = (z + c0.z) / 2; this.hold(on + 0.35 * this.slow, mx, mz);
@@ -207,7 +207,7 @@ export class Walker {
   turn(to: number, on: number): number {
     const S = this.slow, O = this.over[this.over.length - 1], from = this.heading(on), all = clamp(near(from, to) - from, -1.35, 1.35), yaw = from + all, first = (all > 0 ? 0 : 1) as 0 | 1, w = this.manner.wide + 0.03; this.rest(on), this.wend(on + 0.12 * S, from);
     [first, (1 - first) as 0 | 1].forEach((foot, i) => {
-      const t = on + (0.5 + 0.56 * i) * S, face = from + all * (i ? 1 : 0.62), k = foot ? -w : w, x = O.x + Math.cos(yaw) * k, z = O.z - Math.sin(yaw) * k, was = this.contacts.filter((c) => c.foot === foot).pop(); if (was) (was.off = t - 0.4 * S), (was.leave = 24);
+      const t = on + (0.5 + 0.56 * i) * S, face = from + all * (i ? 1 : 0.62), k = (foot ? -w : w) * (1 + 0.3 * rnd(this.seed, on)), a = (foot ? -1 : 1) * 0.075 * even(this.seed + 1, on), x = O.x + Math.cos(yaw) * k + Math.sin(yaw) * a, z = O.z - Math.sin(yaw) * k + Math.cos(yaw) * a, was = this.contacts.filter((c) => c.foot === foot).pop(); if (was) (was.off = t - 0.4 * S), (was.leave = 24);
       this.contacts.push({ foot, on: t, off: Infinity, x, y: this.ground(x, z), z, yaw: face + (foot ? -1 : 1) * this.manner.out * DEG, slope: this.steep(x, z, face), land: 6, leave: 45, most: 0.5 * S, flat: 0.1, lift: 0.7, swing: ["walk", "walk", 0] });
       const y = (this.contacts[this.contacts.length - 1].y + this.contacts[this.contacts.length - 2].y) / 2 + STAND; this.high.push({ t: t - 0.2 * S, y: y - 0.008, v: 0, a: 0 }, { t: t + 0.06 * S, y: y - 0.014, v: 0, a: 0 });
       this.beats.push({ t, e: 0, run: 0, leap: 0 }), this.wend(t + 0.05 * S, i ? yaw : from + all * 0.5);
@@ -252,8 +252,8 @@ export class Walker {
   }
   /** The body from the hips up, but for the arms: what the legs hang on. */
   private trunk(t: number) {
-    const M = this.manner, { e, run, leap } = this.beat(t), late = this.beat(t - 0.05 * this.slow), yaw = this.heading(t), d = 0.05, M0 = this.hips(t), idle = 1 - smooth(0.05, 0.45, Math.hypot(...[0, 2].map((i) => (this.hips(t + d)[i] - this.hips(t - d)[i]) / (2 * d)))), shift = idle * this.shifts(t), P: V3 = [M0[0] + Math.cos(yaw) * 0.024 * shift, M0[1] - 0.006 * Math.abs(shift), M0[2] - Math.sin(yaw) * 0.024 * shift], P0 = this.hips(t - d), P1 = this.hips(t + d), v: V3 = mul(sub(P1, P0), 1 / (2 * d)), Q0 = this.hips(t - WIDE), Q1 = this.hips(t + WIDE), a = mul(add(sub(Q1, mul(M0, 2)), Q0), 1 / (WIDE * WIDE)), f: V3 = [Math.sin(yaw), 0, Math.cos(yaw)], fast = dot(v, f) * this.slow, push = clamp((dot(a, f) * this.size) / 9.81, -0.35, 0.35),
-      lean = (lerp(2.5, 4 + 1.05 * clamp(fast, 2, 8), run) + M.lean + this.bent(t)) * DEG + 0.5 * push, side = this.stood(t) * (1 - idle) + 0.8 * shift;
+    const M = this.manner, { e, run, leap } = this.beat(t), late = this.beat(t - 0.05 * this.slow), yaw = this.heading(t), d = 0.05, M0 = this.hips(t), idle = 1 - smooth(0.05, 0.45, Math.hypot(...[0, 2].map((i) => (this.hips(t + d)[i] - this.hips(t - d)[i]) / (2 * d)))), shift = idle * this.shifts(t), P: V3 = [M0[0] + Math.cos(yaw) * 0.046 * shift, M0[1] - 0.012 * Math.abs(shift), M0[2] - Math.sin(yaw) * 0.046 * shift], P0 = this.hips(t - d), P1 = this.hips(t + d), v: V3 = mul(sub(P1, P0), 1 / (2 * d)), Q0 = this.hips(t - WIDE), Q1 = this.hips(t + WIDE), a = mul(add(sub(Q1, mul(M0, 2)), Q0), 1 / (WIDE * WIDE)), f: V3 = [Math.sin(yaw), 0, Math.cos(yaw)], fast = dot(v, f) * this.slow, push = clamp((dot(a, f) * this.size) / 9.81, -0.35, 0.35),
+      lean = (lerp(2.5, 4 + 1.05 * clamp(fast, 2, 8), run) + M.lean + this.bent(t)) * DEG + 0.5 * push, side = this.stood(t) * (1 - idle) + 1.5 * shift;
     const pelvis = turned(0.45 * lean + 1.5 * DEG * run, (-4.5 - 2.5 * run) * DEG * M.twist * e, (0.6 * run - 3.6) * DEG * side), chest = turned(lean, (6 + 6.5 * run) * DEG * M.twist * late.e, 1.4 * DEG * side);
     return { P, yaw, v, a, e, late, run, leap, lean, pelvis, chest, side, fast };
   }

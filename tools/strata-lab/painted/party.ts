@@ -66,6 +66,8 @@ const MANNERS: Manner[] = [
   { ...PLAIN, long: 0.95, wide: 0.094, out: 12, lean: 1.8, arms: 0.78, elbow: 80, bob: 0.86, twist: 1.12, heavy: 1.25, side: -0.4 },
   { ...PLAIN, long: 0.97, wide: 0.066, out: 5, lean: 0.6, arms: 1.14, elbow: 101, bob: 1.18, twist: 1.05, heavy: 0.8, side: 0.15 },
 ];
+/** A hand at the brow, against the light; and one on the hip. */
+const SHADE = [100, 38, 128, 20], HIP = [-22, 42, 82, 30];
 /** One of them: who moves, along what, in metres of their own (a body of 1.75 m; the world's by `size`). */
 class One {
   size: number; w: Walker; g: Goer; over?: Over; rope = 0;
@@ -94,6 +96,8 @@ class One {
     if (i === 0 && f === 0 && look?.from !== undefined && t > look.from - 0.1 && t < (look.to ?? 1e9) + 1) { const k = smooth(0, 0.65, t - look.from) * (1 - smooth(0, 0.8, t - (look.to ?? 1e9))); if (k > 0) return { much: k, arm: [84 + 2 * Math.sin(t * 1.3), 9, 9, 2] }; }
     // a hand on the rope of a bridge, the other a little out for balance
     if (this.rope > 0.01) { const hand = (PARTY[i].side > 0 ? 0 : 1) === f, q = 9 * Math.sin(this.g.metre(t) * 2.1 + i); return { much: this.rope * (hand ? 0.9 : 0.35), arm: hand ? [22 + q, 40, 58, -6] : [4, 20, 26, 4] }; }
+    // whoever looks at something for longer shades their eyes for a while, or puts a hand to the hip
+    const since = this.party.since; if (look && this.g.still && since !== undefined) { const [a, b, arm] = ([[7, 99, HIP], [2.6, 99, HIP], [1.5, 4.6, SHADE]] as const)[i], hand = i === 1 ? 1 : 0, k = f === hand ? smooth(a, a + 0.8, t - since) * (1 - smooth(b, b + 0.8, t - since)) : 0; if (k > 0) return { much: k, arm: [...arm] as Arm }; }
     // now and then somebody takes hold of the straps of their pack, or puts a hand to the hip as they stand; not at a run, and not as they leap
     const v = this.party.v, calm = smooth(2.1, 1.5, v) * (this.g.gaps[0] && this.g.gaps[0].s0 - this.g.metre(t) < 5 ? 0 : 1), T = 11 + 2 * i, k = held(t + 13 * i, T, (n) => (own(n, i + 20) < [0.2, 0.45, 0.25][i] && (own(n, i + 30) < 0.6 || own(n, i + 40) < 0.5 === (f === 0)) ? 1 : 0), 0.09) * calm;
     return k > 0.01 ? { much: k, arm: [16 + 2 * Math.sin(t * 2 + f), 13, 128, 26] } : undefined;
@@ -127,6 +131,8 @@ export class Party {
   /** What they turn to when they stand (a view, a herd that goes by): where it is; and from when to when the first of them points at it (s; none: nobody does). */
   look?: { x: number; z: number; from?: number; to?: number };
   last?: { x: number; z: number };
+  /** Since when there is something to look at (s). */
+  since?: number;
   /** How much they look there (0 to 1). */
   seen = 0;
   /** So far before whoever walks at `v` they go. */
@@ -135,7 +141,7 @@ export class Party {
   land() { this.then = undefined; }
   /** `going`: how fast we go; 0 and they come to a stand where they are, and wait till we have come up. */
   step(now: number, dt: number, us: number, going: number, end: number, asked: Asked) {
-    this.asked = asked; if (this.look) this.last = { x: this.look.x, z: this.look.z }; this.seen = Math.max(0, Math.min(1, this.seen + (this.look ? dt : -dt) / 0.9));
+    this.asked = asked; if (this.look) (this.last = { x: this.look.x, z: this.look.z }), (this.since ??= now); else this.since = undefined; this.seen = Math.max(0, Math.min(1, this.seen + (this.look ? dt : -dt) / 0.9));
     const to = Math.min(end, us + Party.lead(going));
     // (we have been put somewhere else)
     const fresh = this.then === undefined || Math.abs(to - this.s) > 40 || now < this.then;
