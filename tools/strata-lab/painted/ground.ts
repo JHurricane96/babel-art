@@ -12,7 +12,7 @@ import { AIR, GUST } from "../concept/stage/wind";
 import { floorOf, ownOf } from "./floors";
 import { GUSTS, NEARBY } from "./gusts";
 import type { Horizon } from "./horizon";
-import { BLOCK, ROOT, STEPS, WADE, farther } from "./wade";
+import { BLOCK, ROOT, STEP, STEPS, WADE, farther } from "./wade";
 
 const lin = (h: string) => new THREE.Color(h); // (three's colours are linear once parsed)
 const mix = (a: string, b: string, t: number) => lin(a).lerp(lin(b), t);
@@ -21,6 +21,8 @@ const mix = (a: string, b: string, t: number) => lin(a).lerp(lin(b), t);
 export const LAND = {
   /** Clear water: what the deep looks like by white light, and how much the water here is so (climes.ts). */
   waters: { value: new THREE.Vector4(0, 0.3, 0.2, 0) },
+  /** Where the bands along the fields' edges are drawn (edges.ts): round which place, and how far (m). */
+  edged: { value: new THREE.Vector4(0, 0, 0, 0) },
   h0: { value: null as THREE.DataTexture | null }, h1: { value: null as THREE.DataTexture | null }, h2: { value: null as THREE.DataTexture | null },
   n0: { value: null as THREE.DataTexture | null }, n1: { value: null as THREE.DataTexture | null }, n2: { value: null as THREE.DataTexture | null },
   k0: { value: null as THREE.DataTexture | null }, k1: { value: null as THREE.DataTexture | null }, k2: { value: null as THREE.DataTexture | null },
@@ -47,7 +49,14 @@ bool fineAt(vec2 p) { return within(g0, p) && !(below && aloftAt(p)); }
 #endif
 float landH(vec2 p) { return fineAt(p) ? readH(h0, g0, p) : within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); }
 /** The fine land under any water: its height, and how deep the water over it stands (m; under 0: dry, by so much). */
-bool wetCell(ivec2 o) { return int(texelFetch(k0, o, 0).g * 255.0 + 0.5) == 255; }
+// (a field's pool is none of that: the land itself is drawn as its water)
+// Of which country the ground of a cell is, by its two bytes (255: of none, water). A field's pool is of the rice's: where it ends is told by its shore, and a bank among nothing but such cells had no country's green and was black, or the shore of another's.
+int landOf(vec2 t) { return int(t.y) == 255 && int(t.x) == ${KIND.POOL} ? ${BIOMES.findIndex((b) => b.name === "Rice terraces")} : int(t.y); }
+bool poolCell(ivec2 o) { return int(texelFetch(k0, o, 0).r * 255.0 + 0.5) == ${KIND.POOL}; }
+bool wetCell(ivec2 o) { return int(texelFetch(k0, o, 0).g * 255.0 + 0.5) == 255 && !poolCell(o); }
+/** How far (m) a place lies inside the edge of a field's pool, 4 at most (below 0: outside it); -9: no pool near. (Told at the land's points, which are 2 m apart, it is right between them to some centimetres: so the edge is a line.) */
+float poolAt(vec2 p) { vec2 f = clamp((p - g0.xy) / g0.z, vec2(0.0), vec2(g0.w - 1.001)); ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i); bool any1 = false; float s = 0.0;
+  for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); float b = wetCell(o) ? 96.0 : texelFetch(n0, o, 0).b * 255.0; any1 = any1 || (b > 0.5 && b != 96.0); s += ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y) * (b - 128.0) / 32.0; } return any1 ? s : -9.0; }
 vec2 bedAt(vec2 p) { vec2 f = clamp((p - g0.xy) / g0.z, vec2(0.0), vec2(g0.w - 1.001)); ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i); float top = -1e9, bed[4]; bool wet[4];
   for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); float h = texelFetch(h0, o, 0).r; wet[k] = wetCell(o); bed[k] = h; if (wet[k]) { top = max(top, h); bed[k] = h - texelFetch(n0, o, 0).b * ${WADE.toFixed(1)}; } }
   float h = 0.0, deep = 0.0; for (int k = 0; k < 4; k++) { float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y); h += w * bed[k]; deep += w * (top < -1e8 ? -9.0 : wet[k] ? top - bed[k] : min(-0.04, top - bed[k])); } return vec2(h, deep); }
@@ -85,6 +94,8 @@ function tables() {
   t.needsUpdate = true;
   return t;
 }
+/** Whether there is a film of water, as still as glass. */
+const filmed = (k: number) => k === KIND.STILL || k === KIND.POOL;
 /** One laying of a grid: its numbers, and the same on the card. */
 export interface Laid {
   spec: GridSpec;
@@ -147,7 +158,7 @@ export class Grids {
         for (let r = r0; r < r1; r += BLOCK)
           for (let c = 0; c < n; c += BLOCK) {
             let got = 0;
-            for (let y = 0; y < BLOCK && !got; y++) for (let x = 0; x < BLOCK && !got; x++) if (d[((r - r0 + y) * n + c + x) * 2 + 1] === 255) got = 1;
+            for (let y = 0; y < BLOCK && !got; y++) for (let x = 0; x < BLOCK && !got; x++) if (d[((r - r0 + y) * n + c + x) * 2 + 1] === 255 && d[((r - r0 + y) * n + c + x) * 2] !== KIND.POOL) got = 1;
             l.pools[(r / BLOCK) * (n / BLOCK) + c / BLOCK] = got;
           }
       this.r.state.bindTexture(gl.TEXTURE_2D, (this.r.properties.get(t) as { __webglTexture: WebGLTexture }).__webglTexture);
@@ -286,7 +297,7 @@ export class Grids {
     const { spec: g, kinds } = this.now[0],
       c = Math.floor((x - g.x0) / g.cell),
       r = Math.floor((z - g.z0) / g.cell);
-    return c >= 0 && r >= 0 && c < g.n && r < g.n && kinds[(r * g.n + c) * 2] === KIND.STILL;
+    return c >= 0 && r >= 0 && c < g.n && r < g.n && filmed(kinds[(r * g.n + c) * 2]);
   }
   /** The level of the first film of water on the way from a place to the eye, as far as anybody there can be mirrored in it (undefined: none): a film lies level, all of it. */
   pool(x: number, z: number, ex: number, ez: number) {
@@ -295,9 +306,15 @@ export class Grids {
       const t = (k / 24) * 0.75,
         c = Math.floor((x + (ex - x) * t - g.x0) / g.cell),
         r = Math.floor((z + (ez - z) * t - g.z0) / g.cell);
-      if (c >= 0 && r >= 0 && c < g.n && r < g.n && kinds[(r * g.n + c) * 2] === KIND.STILL) return heights[r * g.n + c];
+      if (c >= 0 && r >= 0 && c < g.n && r < g.n && filmed(kinds[(r * g.n + c) * 2])) return heights[r * g.n + c];
     }
     return undefined;
+  }
+  /** Whether there is a field's pool in a square of the fine land (world). */
+  pooled(x: number, z: number, size: number) {
+    const { spec: g, kinds } = this.now[0], c0 = Math.max(0, Math.floor((x - g.x0) / g.cell) - 1), c1 = Math.min(g.n, Math.ceil((x + size - g.x0) / g.cell) + 1), r0 = Math.max(0, Math.floor((z - g.z0) / g.cell) - 1), r1 = Math.min(g.n, Math.ceil((z + size - g.z0) / g.cell) + 1);
+    for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) if (kinds[(r * g.n + c) * 2] === KIND.POOL) return true;
+    return false;
   }
   private anyFilm = { of: -1, is: false };
   /** Whether there is any of it on the fine land laid now. */
@@ -305,7 +322,7 @@ export class Grids {
     if (this.anyFilm.of !== this.changes) {
       const { kinds } = this.now[0];
       let is = false;
-      for (let i = 0; i < kinds.length && !is; i += 2) is = kinds[i] === KIND.STILL;
+      for (let i = 0; i < kinds.length && !is; i += 2) is = filmed(kinds[i]);
       this.anyFilm = { of: this.changes, is };
     }
     return this.anyFilm.is;
@@ -382,7 +399,7 @@ uniform vec3 alpine, scree, snow, shore, wayC; uniform float floors, lens;
 // g, l: the grass and the leaves of the biomes round about; woods: how thick the wood stands (0 to 1).
 vec3 kindColour(int k, int b, vec3 stone, vec3 g, vec3 l, float woods, out float grass, out float wet) {
   vec3 e = biome(b, 2).rgb; grass = 0.0; wet = 0.0;
-  if (k <= ${K.CONIFER}) { grass = 1.0 - 0.4 * woods; vec3 f = mix(g * 0.8, l * 0.8, 0.4); f = mix(f, vec3(dot(f, vec3(0.3, 0.6, 0.1))) * vec3(1.05, 1.1, 0.75), 0.35); if (k == ${K.ALPINE}) { grass *= 0.8; g = mix(g, alpine, 0.35); } return mix(g, f, woods); }
+  if (k <= ${K.CONIFER} || k == ${K.POOL}) { grass = 1.0 - 0.4 * woods; vec3 f = mix(g * 0.8, l * 0.8, 0.4); f = mix(f, vec3(dot(f, vec3(0.3, 0.6, 0.1))) * vec3(1.05, 1.1, 0.75), 0.35); if (k == ${K.ALPINE}) { grass *= 0.8; g = mix(g, alpine, 0.35); } return mix(g, f, woods); }
   if (k == ${K.ROCK}) return stone;
   if (k == ${K.SCREE}) return mix(scree, stone, 0.5);
   if (k == ${K.SNOW}) return snow;
@@ -406,22 +423,22 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   bool fine = fineAt(q), up = false; vec4 g = fine ? g0 : within(g1, q) ? g1 : g2; vec2 f = (q - g.xy) / g.z; if (!fine) f += (vec2(vn3(vec3(w0 / g.z * 1.3, 3.0)), vn3(vec3(w0 / g.z * 1.3, 8.0))) - 0.5) * 1.1;
   // one biome's green goes over into the next's across some tens of metres, not at a line
   vec3 gr = vec3(0.0), le = vec3(0.0); vec4 fa = vec4(0.0), fb = vec4(0.0), fz = vec4(0.0); float soft = 0.0, got = 0.0, wide = fine ? 26.0 : g.z * 1.4, turn1 = 6.2832 * vn3(vec3(w0 / wide * 0.9, 17.0));
-  for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); /* (no colours of the land below come up on to an island, nor the other way) */ if (k == 0) up = b == 255 ? fine && aloftCell(o) : b > 127; if (b != 255 && (!fine || (b > 127) == up)) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
+  for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = landOf((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5); /* (no colours of the land below come up on to an island, nor the other way) */ if (k == 0) up = b == 255 ? fine && aloftCell(o) : b > 127; if (b != 255 && (!fine || (b > 127) == up)) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
   gr /= max(got, 1.0); le /= max(got, 1.0); vec4 ln = landN(p); float woods = smoothstep(0.08, 0.7, ln.a + 0.25 * (vn3(vec3(w0 / 11.0, 27.0)) - 0.5));
   ivec2 i = ivec2(floor(f)); vec2 u = smoothstep(0.18, 0.82, f - vec2(i)); vec3 c = vec3(0.0); grass = wet = 0.0; float dry = 0.0; vec3 dc = vec3(0.0);
-  int bs = 255; for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5; if (int(t.y) != 255) bs = int(t.y); }
+  int bs = 255; for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5; if (landOf(t) != 255) bs = landOf(t); }
   // (on a narrow bank all five may lie in water: then it has the colours of the land beside it, and is not black)
   if (got < 0.5 && bs != 255) { gr = biome(bs, 0).rgb; le = biome(bs, 1).rgb; }
   for (int k = 0; k < 4; k++) {
     ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5;
-    float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = int(t.y); if (bi == 255) bi = bs == 255 ? 0 : bs;
+    float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = landOf(t); if (bi == 255) bi = bs == 255 ? 0 : bs;
     vec3 x = kindColour(int(t.x) & 127, bi, stone, gr, le, woods, a, b); if (fine && b > 0.5) { float a1, b1; x = kindColour(${K.SHORE}, bi, stone, gr, le, woods, a1, b1); } if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
     int ki = int(t.x); if (b < 0.5) soft += w * (ki <= ${K.CONIFER} || ki == ${K.SAND} ? 1.0 : ki == ${K.SCREE} ? 0.75 : 0.0);
   }
   // (of one country at each place, not of several mixed: their patches are of other sizes, and mixed sizes tear the pattern where a cell ends. Its border wanders by some tens of metres, and frays)
   if (floors > 0.5 && soft > 0.01) {
     vec2 s = p + 1.7 * (q - p) + wide * (1.1 * (vec2(vn3(vec3(w0 / wide * 0.8, 51.0)), vn3(vec3(w0 / wide * 0.8, 53.0))) - 0.5) + 0.4 * (vec2(vn3(vec3(w0 / wide * 3.1, 55.0)), vn3(vec3(w0 / wide * 3.1, 57.0))) - 0.5));
-    ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5);
+    ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = landOf((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5);
     if (b == 255 || (fine && (b > 127) != up)) b = bs; if (b != 255) { fa = biome(b, 4); fb = biome(b, 5); fz = biome(b, 6); }
   }
   // (not on a wall of rock: seen from above there is little of it, and from the side a patch would be a long dash)
@@ -440,7 +457,7 @@ bool stonyAt(vec2 p) { bool fine = fineAt(p); vec4 g = fine ? g0 : within(g1, p)
 /** What is a region's own (floors.ts, Own): its stone and how much of it, and its habits; and how much lava there is (its cells' corners mixed). */
 float glass = 0.0;
 void ownAt(vec2 p, out vec4 st, out vec4 how, out float hot) { st = how = vec4(0.0); hot = glass = 0.0; bool fine = fineAt(p); vec4 g = fine ? g0 : within(g1, p) ? g1 : g2; vec2 f = (p - g.xy) / g.z; ivec2 i = ivec2(floor(f)), top = ivec2(int(g.w) - 1); vec2 u = f - vec2(i); float got = 0.0;
-  for (int k = 0; k < 4; k++) { ivec2 o = clamp(i + ivec2(k & 1, k >> 1), ivec2(0), top); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).rg * 255.0 + 0.5; float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y); if (int(t.x) == ${K.LAVA}) hot += w; if (int(t.x) == ${K.STILL}) glass += w; if (int(t.y) != 255) { st += w * biome(int(t.y), 8); how += w * biome(int(t.y), 9); got += w; } }
+  for (int k = 0; k < 4; k++) { ivec2 o = clamp(i + ivec2(k & 1, k >> 1), ivec2(0), top); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).rg * 255.0 + 0.5; float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y); if (int(t.x) == ${K.LAVA}) hot += w; if (int(t.x) == ${K.STILL} || int(t.x) == ${K.POOL}) glass += w; int own = landOf(t); if (own != 255) { st += w * biome(own, 8); how += w * biome(own, 9); got += w; } }
   if (got > 0.0) { st /= got; how /= got; } }
 /** Which rock lies here. The world knows it by squares of some 200 m: their borders are bent and frayed, and one goes over into the next. */
 /** The great canyon's rock, by how far below its rim (m, less than 0): the same bands through both walls and all that stands between them. */
@@ -476,12 +493,16 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 40)}`);
     return s.replace(a, b);
   };
-  const land = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed, vBelow;
+  const land = `attribute vec4 patchAt; attribute vec3 rimN; uniform vec4 edged; varying vec2 vP2; varying vec3 vAt; varying vec4 vRim; varying float vBed, vBelow; float gives = 0.0;
 #define BELOW
 ${READ}
-    // (patchAt.w: 1, there is water in it, or by it; 2, there is a floating island over it; 3, both; -1, it is the top of such an island, a net of points with heights of their own)
-    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; vP2 = p; vBelow = 0.0; if (patchAt.w < -0.5) { vBed = 1.0; return vec3(p.x, position.y, -p.y); }
-      float sp = patchAt.z / ${squares}.0; below = patchAt.w > 1.5; vBelow = below ? 1.0 : 0.0; vBed = sp < 12.0 && fineAt(p) ? 1.0 : 0.0; float h = vBed > 0.5 ? (mod(patchAt.w, 2.0) > 0.5 ? bedAt(p).x : readH(h0, g0, p)) : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
+    // (patchAt.w: 1, there is water in it, or by it; 2, there is a floating island over it; 3, both; -1, it is the top of such an island, a net of points with heights of their own; -2, a band along the edge of a field, rims.ts, which grows out of the flat land)
+    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; vP2 = p; vBelow = 0.0; vRim = vec4(0.0); if (patchAt.w < -1.5) { p = patchAt.xy + position.xz; vP2 = p; vBed = 1.0; float up = 1.0 - smoothstep(0.55 * edged.z, 0.95 * edged.z, distance(p, edged.xy)); vRim = vec4(rimN * up, 1.0); return vec3(p.x, mix(readH(h0, g0, p) + 0.015, position.y, up), -p.y); }
+      if (patchAt.w < -0.5) { vBed = 1.0; return vec3(p.x, position.y, -p.y); }
+      float sp = patchAt.z / ${squares}.0; below = patchAt.w > 1.5; vBelow = below ? 1.0 : 0.0; vBed = sp < 12.0 && fineAt(p) ? 1.0 : 0.0; float h = vBed > 0.5 ? (mod(patchAt.w, 2.0) > 0.5 ? bedAt(p).x : readH(h0, g0, p)) : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p);
+      // (under such a band it sinks away, most at the foot of a bank, where its own points, 2 m apart, stand out over the shore)
+      if (vBed > 0.5 && patchAt.w < 1.5 && distance(p, edged.xy) < edged.z) { float e = poolAt(p); if (e > -8.0) gives = smoothstep(-4.0, -3.2, e) * smoothstep(3.9, 2.8, e) * (1.0 - smoothstep(0.9 * edged.z, edged.z, distance(p, edged.xy))), h -= 0.65 * smoothstep(-2.7, -1.0, e) * smoothstep(0.2, -0.5, e) * (1.0 - smoothstep(0.55 * edged.z, 0.95 * edged.z, distance(p, edged.xy))); }
+      return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
   /** The water by us: level, over the fine land's bed; shown where that lies lower. (Further off the land's mesh is the water's surface too.) */
   const pool = `attribute vec4 patchAt; varying vec2 vP2, vRun; varying vec3 vAt; varying float vBed; ${READ}
     // which way it runs (m/s): down its own slope; a lake has none
@@ -492,12 +513,15 @@ ${READ}
     Object.assign(sh.uniforms, LAND, own, AIR, GUSTS, sky);
     const shape = water ? pool : land;
     sh.vertexShader = shape + swap(swap(sh.vertexShader, "#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);"), "#include <begin_vertex>", "vec3 transformed = placed(); vAt = transformed;");
+    // (and it gives way to the band in depth as well, as if it lay 0.7 m lower but was seen at the same place: its triangles, 2 m long, span the hollow at the foot of a bank above the true ground, and stood out through the band as dark corners)
+    if (!water) sh.vertexShader = swap(sh.vertexShader, "#include <project_vertex>", `#include <project_vertex>
+ if (gives > 0.0 && mvPosition.z < -2.0) { vec3 to = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition; float l = length(to), by = min(4.0, 0.7 * gives * l / max(0.05 * l, abs(to.y))); vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1.0 + by / l), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`);
     let f = sh.fragmentShader;
     // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin.
     // And toward the sun its blades glow (stage.ts, `leafMaterial`: 0.55, less at their feet): without that on the ground the meadow was up to 21% lighter as far as blades stand, with the sun 8 degrees up 44%, a ring
     // that walked along: the owner, 2026-12-25. `ring.js` measures it. Only where blades grow, though: on the steep green banks of the rice there are none, and they lit up as pale stripes)
     f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float rawNL = dot( geometryNormal, directLight.direction ), dotNL = saturate( rawNL ); dotNL = mix( mix( dotNL, dotNL * 0.85 + 0.15, grassy ), saturate( rawNL * 0.85 + 0.15 ) + 0.28 * saturate( - rawNL ) + 0.58 * pow( saturate( dot( geometryViewDir, -directLight.direction ) ), 3.0 ), bladed );"));
-    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${water ? "" : "#define BELOW\nvarying float vBelow; uniform vec4 waters;"}\nfloat grassy = 0.0, bladed = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun; uniform vec4 waters;" : ""}
+    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${water ? "" : "#define BELOW\nvarying float vBelow; varying vec4 vRim; uniform vec4 waters, edged;"}\nfloat grassy = 0.0, bladed = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun; uniform vec4 waters;" : ""}
       /** Lava: a crust that drifts and breaks, white-hot where it is open. */
 vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(vec3(w / 9.0, 203.0))) - 0.5); float t = windT * 0.05, a = vn3(vec3(q / 5.5 + vec2(t, 0.4 * t), 205.0 + t)), b = vn3(vec3(q / 1.7 + vec2(1.6 * t, 0.0), 207.0 + 2.0 * t)); float open = 1.0 - smoothstep(0.02, 0.24, abs(a - 0.5) + 0.22 * (b - 0.35)); return mix(vec3(0.42, 0.05, 0.008), vec3(3.6, 1.15, 0.16), open * open) * (0.75 + 0.5 * b); }
       vec2 ripples(vec2 q, float t) { return vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.2, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5)); }
@@ -522,7 +546,14 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       beds = stone * mix(0.72, 1.28, bt) * (1.0 - mix(0.3, 0.34, close) * edge) * (0.86 + 0.3 * vn3(vec3(wp * 0.35, vAt.y * 1.4))) * (1.0 + close * (0.5 * r1 + 0.42 * r2 + 0.3 * r3));
       beds = mix(beds, stone, max(smoothstep(900.0, 4000.0, d) * 0.6, smoothstep(0.1, 0.34, fy))); // (beds too thin for a brush would be stripes)
       }
-      vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
+      vec3 c = groundAt(vP2, d, beds, grass, wetness);${water ? "" : `
+      // (a field's pool: its rim of earth, damp toward the water. Where the land draws the water itself, further off, that ends on the same line)
+      float pd = nr.b > 0.002 && fineAt(vP2) ? poolAt(vP2) : -9.0; if (vRim.w > 0.5 && distance(vP2, edged.xy) > edged.z) discard; if (pd > -8.0) { float soft = max(0.02, 0.6 * fwidth(pd)), far1 = smoothstep(120.0, 600.0, d), k = -pd + 0.15 * (vn3(vec3(wp / 0.6, 271.0)) - 0.5) + 0.06 * (vn3(vec3(wp / 0.17, 272.0)) - 0.5);
+        vec3 earth = vec3(0.296, 0.191, 0.102) * (0.85 + 0.3 * vn3(vec3(wp / 0.45, 273.0))), damp = vec3(0.112, 0.069, 0.037);
+        // (grass, bare earth, damp earth, and then the water; far off all that is less than a point of the picture wide)
+        float bare = 1.0 - smoothstep(${STEP.dry} - 0.18, ${STEP.dry} + 0.1, k); c = mix(c, mix(damp, earth, smoothstep(${STEP.damp} - 0.2, ${STEP.damp} + 0.1, k)), bare * (1.0 - 0.5 * far1)); grass *= 1.0 - bare; wetness = smoothstep(-soft, soft, pd); }`}
+
+      ${water ? "" : "if (pd > -8.0) steep = min(steep, 0.2); // (steep ground is bare rock, in its colour and in how the light falls on it; but not a field's bank, which is grown over: dark wedges stood on those here and there)\n"} c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
       // (on the canyon's slopes lies what has come down from the bed above them)
       if (oSt.a > 1.0) { float h = vAt.y - rimY; c = mix(c, bandsAt(h + 9.0 + 16.0 * (vn3(vec3(wp / 37.0, 72.0)) - 0.5)), 0.62 * (oSt.a - 1.0) * smoothstep(-6.0, -26.0, h) * (1.0 - wetness)); }
       // the grass changes in long drifts: straw, green, rust
@@ -549,8 +580,8 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       float seeThrough = 0.0; if (oHow.w < -0.01 && steep < 0.3) { float k = min(1.0, -oHow.w); vec2 q = wp / 13.0 + 0.7 * (vec2(vn3(vec3(wp / 21.0, 231.0)), vn3(vec3(wp / 21.0, 233.0))) - 0.5), n = floor(q), own1 = n; float a1 = 9.0, a2 = 9.0; for (int i = 0; i < 9; i++) { vec2 o = n + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0); float e = length(o + 0.5 + 0.42 * sin(6.2832 * vec2(h21(o + 3.0), h21(o + 29.0))) - q); if (e < a1) { a2 = a1; a1 = e; own1 = o; } else a2 = min(a2, e); }
         float crack = 1.0 - smoothstep(0.015, 0.075 + 0.0004 * d, a2 - a1), deepIce = 0.6 * vn3(vec3(wp / 61.0, 235.0)) + 0.28 * vn3(vec3(wp / 17.0, 237.0)) + 0.12 * h21(own1); seeThrough = k * smoothstep(0.5, 0.6, deepIce);
         c = mix(c, mix(vec3(0.045, 0.2, 0.34), vec3(0.12, 0.42, 0.56), h21(own1 + 7.0)) * (0.8 + 0.4 * vn3(vec3(wp / 3.0, 239.0))), 0.86 * seeThrough); c = mix(c, mix(vec3(0.24, 0.5, 0.68), vec3(0.72, 0.88, 0.95), seeThrough), k * crack * (0.45 + 0.35 * seeThrough) * (1.0 - smoothstep(300.0, 900.0, d))); }
-      diffuseColor.rgb = max(c, vec3(0.002)); landNormal = normalize(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y));
-      ${water ? "wetness = smoothstep(0.0, mix(0.22, 0.05, glass), depth + (0.1 - 0.07 * glass) * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.62, 0.4, smoothstep(0.0, 0.5, depth)), vec3(0.5, 0.39, 0.215) * (0.8 + 0.4 * vn3(vec3(wp * 0.9, 61.0))), waters.w * smoothstep(-0.3, -0.06, depth));" : "if (vBed > 0.5) { wetness = 0.0; float wetBy = d < 1500.0 ? smoothstep(0.0, 0.4, wetBeside(vP2)) : 0.0; if (wetBy > 0.0) wetBy *= smoothstep(-0.35, 0.0, bedAt(vP2).y); diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.38 * wetBy), vec3(0.5, 0.39, 0.215) * (0.8 + 0.4 * vn3(vec3(wp * 0.9, 61.0))), waters.w * smoothstep(0.25, 0.85, wetBy)); /* (where the water is clear, a rim of sand: dark and damp in a tree's shade it was a row of black holes) */ }"}
+      diffuseColor.rgb = max(c, vec3(0.002)); landNormal = normalize(vec3(nh.x, sqrt(max(0.04, 1.0 - dot(nh, nh))), -nh.y)); ${water ? "" : "if (vRim.w > 0.5) landNormal = normalize(landNormal * (1.0 - length(vRim.xyz)) + vec3(vRim.x, vRim.y, -vRim.z)); if (pd > 0.0) landNormal = normalize(mix(landNormal, vec3(0.0, 1.0, 0.0), smoothstep(0.0, 0.3, pd)));"}
+      ${water ? "wetness = smoothstep(0.0, mix(0.22, 0.05, glass), depth + (0.1 - 0.07 * glass) * (vn3(vec3(wp * 1.3, windT * 0.4)) - 0.35)); landNormal = vec3(0.0, 1.0, 0.0); diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.62, 0.4, smoothstep(0.0, 0.5, depth)), vec3(0.5, 0.39, 0.215) * (0.8 + 0.4 * vn3(vec3(wp * 0.9, 61.0))), waters.w * smoothstep(-0.3, -0.06, depth));" : "if (vBed > 0.5 && pd < -8.0) { wetness = 0.0; float wetBy = d < 1500.0 ? smoothstep(0.0, 0.4, wetBeside(vP2)) : 0.0; if (wetBy > 0.0) wetBy *= smoothstep(-0.35, 0.0, bedAt(vP2).y); diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.38 * wetBy), vec3(0.5, 0.39, 0.215) * (0.8 + 0.4 * vn3(vec3(wp * 0.9, 61.0))), waters.w * smoothstep(0.25, 0.85, wetBy)); /* (where the water is clear, a rim of sand: dark and damp in a tree's shade it was a row of black holes) */ }"}
       // rock faces have relief: blocks and hollows, and each bed's top a ledge that catches the light
       float rocky = close * smoothstep(0.42, 0.62, steep) * (1.0 - wetness); if (rocky > 0.0) { vec3 q = vec3(wp / 8.5, vAt.y / 2.4), e = vec3(vn3(q + 31.0), vn3(q + 47.0), vn3(q.zxy + 13.0)) - 0.5, e2 = vec3(vn3(q * 3.1 + 5.0), vn3(q * 3.1 + 23.0), vn3(q.zxy * 3.1 + 37.0)) - 0.5; landNormal = normalize(landNormal + rocky * (0.42 * e + 0.34 * e2 + vec3(0.0, 0.5 * (smoothstep(0.0, 0.16, bf) - smoothstep(0.1, 0.5, bf)) - 0.16 * edge, 0.0))); }
       // sand lies in ripples across the wind
@@ -578,8 +609,10 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
         ${water ? `// (clear water: near the edge one sees its floor, one soft sand, for the kinds of ground under it have hard borders and some are nearly white; further out its own colour, uneven, for weed grows down there; and it gives back less of the sky, for that stands behind trees)
         vec3 over = skyAt(r); if (waters.w > 0.001) { vec3 lamp = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02)); float weed = vn3(vec3(wp / 9.0, 261.0)) * 0.6 + 0.4 * vn3(vec3(wp / 2.6, 263.0));
           deep = mix(deep, mix(vec3(0.27, 0.215, 0.11) * (0.75 + 0.5 * weed), waters.rgb * mix(1.15, 0.5, smoothstep(0.4, 0.66, weed)), smoothstep(0.1, 1.7, depth)) * lamp, waters.w); fr *= 1.0 - 0.45 * waters.w; over *= mix(vec3(1.0), vec3(0.72, 0.98, 0.86), waters.w); }
-        vec3 w = mix(deep, over, fr);` : "vec3 w = mix(deep, skyAt(r), fr);"}
-        outgoingLight = mix(outgoingLight, w, ${water ? "wetness" : "smoothstep(0.35, 0.65, wetness)"}); }
+        vec3 w = mix(deep, over, fr);` : `// (a field's: mud one sees through it by the edge, and further in the sky's mirror)
+        if (pd > -8.0) { float mud = 1.0 - smoothstep(0.1, 1.4, pd); deep = mix(deep, mix(vec3(0.112, 0.069, 0.037), vec3(0.202, 0.144, 0.073), smoothstep(0.0, 0.5, pd)) * (0.85 + 0.3 * vn3(vec3(wp / 0.7, 275.0))) * (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02)), mud); fr *= 1.0 - 0.85 * mud; }
+        vec3 w = mix(deep, skyAt(r), fr);`}
+        outgoingLight = mix(outgoingLight, w, ${water ? "wetness" : "pd > -8.0 ? wetness : smoothstep(0.35, 0.65, wetness)"}); }
       if (hot > 0.02) outgoingLight = mix(outgoingLight, lavaAt(wp), smoothstep(0.3, 0.6, hot + 0.3 * (vn3(vec3(wp * 0.7, 215.0)) - 0.5)));
       #include <opaque_fragment>`,
     );
