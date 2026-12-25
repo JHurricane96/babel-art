@@ -72,7 +72,7 @@ function hang(m: Mesh, o: Mass) {
       return [at[0], y, at[1]];
     },
     // where a bed ends is not the same height all round
-    level = (i: number, k: number) => { if (i <= 0) return G[k].top; const b = o.beds[i - 1], id = o.beds[Math.min(i, o.beds.length - 1)].i, t = i < o.beds.length ? Math.min(b.b - b.a, o.beds[i].b - o.beds[i].a) : b.b - b.a, g = G[k]; return Math.min(G[k].top - 0.02 * id, b.a + t * (0.55 * (h1(g.l.k * 3.7 + id * 2.1 + ph) - 0.5) + 0.5 * (soft3(g.a * 2.6 + ph, id * 3.3, 1.7) - 0.5))); };
+    level = (i: number, k: number) => { if (i <= 0) return G[k].top; const b = o.beds[i - 1], id = o.beds[Math.min(i, o.beds.length - 1)].i, t = i < o.beds.length ? Math.min(b.b - b.a, o.beds[i].b - o.beds[i].a) : b.b - b.a, g = G[k]; return Math.min(G[k].top - 0.02 * id, b.a + t * (0.2 * (h1(g.l.k * 3.7 + id * 2.1 + ph) - 0.5) + 0.34 * (soft3(g.a * 2.6 + ph, id * 3.3, 1.7) - 0.5))); };
   const rows: { p: V3[]; i: number }[] = [];
   o.beds.forEach((b, i) => { for (const q of across(b, i)) rows.push({ i, p: G.map((_, k) => point(k, lerp(level(i, k), level(i + 1, k), q), i, o.rows > 1 ? q : 0.5)) }); });
   const last = rows[rows.length - 1].p, end: V3 = [o.tip[0], o.end * 1.012, o.tip[1]];

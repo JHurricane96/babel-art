@@ -16,17 +16,19 @@ const DEEP = 2.5;
 export const KNOT = [0.36, 0.33, 0.39, 0.35, 0.32, 0.37];
 /** How high the six habits stand to each other: not one level roof over the water. */
 const HIGH = [1, 0.86, 1.24, 1.06, 1.1, 0.78];
-export function rootwood(g: Grow, habit: number): Style {
-  broad(
-    g,
-    [
+export function rootwood(g: Grow, habit: number, half = false): Style {
+  const as = [
       { spread: 0.6, first: 0.5, fork: 0.68, lean: 0.03, side: 0.15, n: 8, girth: 0.05 },
       { spread: 0.72, first: 0.48, fork: 0.6, lean: 0.06, side: 0.25, n: 9, girth: 0.056 }, // a roof
       { spread: 0.5, first: 0.54, fork: 0.74, lean: 0.03, side: 0.1, n: 7, girth: 0.046 }, // taller
       { spread: 0.66, first: 0.5, fork: 0.62, lean: 0.03, side: 0.2, n: 9, girth: 0.054, twin: 1 },
       { spread: 0.62, first: 0.48, fork: 0.64, lean: 0.12, side: 0.45, n: 7, girth: 0.05 }, // leaning over the channel
       { spread: 0.58, first: 0.52, fork: 0.68, lean: 0.04, side: 0.2, n: 8, girth: 0.05, dead: 1 },
-    ][habit],
+    ][habit];
+  broad(
+    g,
+    // (half grown: slimmer and more upright, on fewer boughs, its crown still open)
+    half ? { ...as, spread: as.spread * 0.8, fork: as.fork + 0.06, n: as.n - 3, girth: as.girth * 0.78, twin: 0, dead: 0 } : as,
     { high: 0.6, under: 0.26, hang: 0.2, rough: 0.28, tilt: 0.26, long: 1.15, size: 1.2, crook: 0.14, flare: 0 },
   );
   // the trunk begins where its roots meet, and ends below in a blunt point among them
@@ -38,8 +40,8 @@ export function rootwood(g: Grow, habit: number): Style {
     r = l.r[j];
   l.p.splice(0, j, add(p, [0, -1.5 * r, 0]), add(p, [0, -0.7 * r, 0]), p), l.r.splice(0, j, 0.25 * r, 0.85 * r, 1.12 * r), l.w.splice(0, j, 0, 0, 0);
   return {
-    leaf: ["#1d3322", "#345a2e", "#577d3d", "#93a75a"],
-    spray: { long: 0.58, wide: 0.8, slant: 0.25 },
+    leaf: half ? ["#213a24", "#3f6a31", "#6a9244", "#a5b963"] : ["#1d3322", "#345a2e", "#577d3d", "#93a75a"],
+    spray: { long: half ? 0.44 : 0.58, wide: 0.8, slant: 0.25 },
     accent: "#b3a653",
     bark: barky(["#3b3429", "#5f5444", "#7f725e"]),
     dab: 0.34,
@@ -350,8 +352,8 @@ const lotusbed: Model = (seed, P) => {
 
 // ------------------------------------------------------------
 
-export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [150, 2000, 12000], flamewood: [150, 2000, 12000], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
-export const FLOOD_GROWN = { rootwood: [rootwood, [12, 16]] as [typeof rootwood, [number, number]] };
+export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [150, 2000, 12000], halfwood: [150, 1700, 10000], flamewood: [150, 2000, 12000], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
+export const FLOOD_GROWN: Record<string, [(g: Grow, habit: number) => Style, [number, number]]> = { rootwood: [(g, b) => rootwood(g, b), [12, 16]], halfwood: [(g, b) => rootwood(g, b, true), [6.4, 8.2]] };
 const kept = new Map<string, Plan>();
 /** What has fallen from a tree in flower and lies on the water: loose lines and curls of petals, thickest under the crown, carried off to one side. */
 function fallen(p: Plan, detail: number, seed: number, cs: V3[]): MeshData {
@@ -369,19 +371,21 @@ function fallen(p: Plan, detail: number, seed: number, cs: V3[]): MeshData {
 const FLOWERS = [["#a8401f", "#d9602c", "#f08a4c", "#f9b277"], ["#a34a22", "#e07434", "#f39a58", "#fbc48c"], ["#a99a78", "#ddd0ae", "#f3ead2", "#fffaf0"], ["#94301f", "#cf4a2a", "#ea6a3c", "#f59a68"], ["#a8481f", "#e27030", "#f29550", "#fbbd80"], ["#ab9470", "#e2cba4", "#f6e6c8", "#fff8ea"]];
 export const FLOOD: Record<string, Model> = {
   flamewood: (seed, P) => FLOOD.rootwood(seed, { ...P, inflower: "1" }),
+  // (half grown: the same bark, roots and leaf at 6 to 9 m)
+  halfwood: (seed, P) => FLOOD.rootwood(seed, { ...P, half: "1" }),
   rootwood: (seed, P) => {
-    const key = `${Math.floor(seed)}|${P.h ?? ""}`,
+    const half = !!P.half, key = `${Math.floor(seed)}|${P.h ?? ""}|${half}`, tall = half ? [6.4, 8.2] : [12, 16],
       detail = detailOf(P);
     let p = kept.get(key);
     if (!p) {
-      p = plan(rootwood, [12 * HIGH[habitOf(seed)], 16 * HIGH[habitOf(seed)]], seed, P.h === undefined ? undefined : Number(P.h));
-      if (kept.size > 11) kept.delete(kept.keys().next().value!);
+      p = plan((g, habit) => rootwood(g, habit, half), [tall[0] * HIGH[habitOf(seed)], tall[1] * HIGH[habitOf(seed)]], seed, P.h === undefined ? undefined : Number(P.h));
+      if (kept.size > 17) kept.delete(kept.keys().next().value!);
       kept.set(key, p);
     }
     // (its leaves get what its roots leave)
     const cs = P.inflower ? FLOWERS[habitOf(seed)] : null, roots = arches(p, detail, Math.floor(seed));
     if (cs) roots.push(fallen(p, detail, Math.floor(seed), cs.map(hex)));
-    const left = FLOOD_BUDGET.rootwood[detail] - roots.reduce((a, m) => a + m.indices!.length / 3, 0);
+    const left = FLOOD_BUDGET[half ? "halfwood" : "rootwood"][detail] - roots.reduce((a, m) => a + m.indices!.length / 3, 0);
     return [...draw({ ...p, style: cs ? { ...p.style, bloom: { share: 0.62, cs } } : p.style, budget: [left, left, left] }, detail), ...roots].filter((m) => m.indices!.length);
   },
   boardwalk,
