@@ -1,6 +1,7 @@
 // Does the painted walk go on without a hitch? From outside, on one day's world:
 //   dull    how much of the walk has something alive or built in the picture, and the longest stretch without (nothing drawn; --km=8 --place=0 --least=0.03 of the picture's height)
 //   way     walks by arithmetic (nothing drawn): how high the camera stands, how it turns, whether the land is always there in time
+//   sameland  is what is worked out in Node, outside the page (sums/), on the very land the page stands on? Heights at 900 points, the day's road, and all that is built along it
 //   seams   draws the frame before and after each change-over (a grid laid anew, the origin moved) with nothing else moved: they must be the same
 //   pops    at places along the walk, the wood as chosen 7 m back against the wood as chosen here, with nothing else moved: a tree that
 //           changes its version, or comes in far off, must hardly show (where one does, or over --show=0.5: OUT-popN-was.png, -now.png, and which it is)
@@ -60,7 +61,7 @@
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card) (--profile: by function)
 //   jumps   how long a jump is waited for, and is anything missing after its first picture, or changes, wherever one turns? (--places=4,1,5 --look; on a real card for the times)
 //   legs    the same for several stretches in one go, each frame a thirtieth of a second on (--legs=27.7x6,31.8x30 --s=20): one version against another, on a real card; 20.72x1-sand: without the sand on the wind, 14.2x1-birds: without the birds; --call=lapwing: these feed near by where they are to be compared
-//   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 --pace=6 --s=30; --most=100 ms)
+//   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 or --at=km --pace=6 --s=30; --most=100 ms). And is anything built made more than once?
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
 //   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
@@ -125,6 +126,24 @@ if (existsSync(join(from, "worlds.mjs")) && !args.includes("--make") && !/make|l
 const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH);
 let bad = 0;
 const tell = (ok, t) => (console.log(`${ok ? "ok  " : "BAD "} ${t}`), ok || bad++);
+/** Which functions of the page's own take the processor's time (--profile, with late, behind or ask): begun with the one, told with the other, by the frame or, without `frames`, in all. */
+const profiler = async (page) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Profiler.enable"), await cdp.send("Profiler.setSamplingInterval", { interval: 200 }), await cdp.send("Profiler.start");
+    return cdp;
+  },
+  functions = async (cdp, frames = 1) => {
+  const { profile: P } = await cdp.send("Profiler.stop"), own = new Map(), at = new Map(P.nodes.map((n) => [n.id, n])), up = new Map();
+  for (const n of P.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+  P.samples.forEach((id, k) => {
+    const n = at.get(id), f = n.callFrame, name = `${f.functionName || "(no name)"} ${f.lineNumber + 1}:${f.columnNumber}`;
+    if (/^\((idle|program|garbage)/.test(f.functionName) && !/garbage/.test(f.functionName)) return;
+    const o = own.get(name) ?? own.set(name, { ms: 0, by: new Map() }).get(name), d = P.timeDeltas[k] / 1000, p = at.get(up.get(id))?.callFrame.functionName || "(no name)";
+    o.ms += d; o.by.set(p, (o.by.get(p) ?? 0) + d);
+  });
+  console.log(`  by function, ms of its own${frames > 1 ? " a frame" : ""} (and who called it most):`);
+  for (const [n, o] of [...own].sort((a, b) => b[1].ms - a[1].ms).slice(0, Number(opt("top", 28)))) console.log(`  ${(o.ms / frames).toFixed(2).padStart(6)}  ${n}  < ${[...o.by].sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]).join(", ")}`);
+  };
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
   if (day) await page.addInitScript((d) => void (window.paintedDay = d), day);
@@ -195,6 +214,25 @@ try {
     tell(!r.waited, `waited for land in ${r.waited} steps`);
     const fine = r.laid.filter((l) => l[0] === "fine").map((l) => l[1]), most = Math.max(0, ...fine);
     tell(most / 1000 < 384 / v, `a laying takes at most ${(most / 1000).toFixed(1)} s here; at this pace there are ${(384 / v).toFixed(0)} s between them`);
+  }
+  if (what.includes("sameland")) {
+    // (a map and three figures were once worked out on land without the countries' shapes, and nothing said so: sums/opened.ts)
+    const { build } = await import("esbuild"), out = join(dir, "sums.mjs"), file = join(dir, "day.bin");
+    await build({ stdin: { contents: 'export * from "./sums/opened"; export { G, ground } from "../vista/land"; export { firstTo, plots, road } from "./road"; export { shaped } from "../vista/land";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+    writeFileSync(file, Buffer.from(day, "base64"));
+    const sums = await import(out), d = sums.openDay(file), seed = Number(opt("seed", "20261223")), R = sums.road(d.journey, sums.firstTo(d.spots, d.end), d.spots.map(({ x, z, at }) => ({ x, z, at }))), Q = sums.plots(R, d.spots, seed);
+    for (const place of opt("places", "0,2,4").split(",").map(Number)) {
+      const p = await page.evaluate(async (place) => {
+        const P = painted; await P.go(place); for (let k = 0; (P.completing() || P.busy()) && k < 60000; k++) { P.step(0); await new Promise((f) => setTimeout(f, 1)); }
+        const pts = []; for (const gi of [0, 1, 2]) { const g = P.parts.grids.now[gi], s = g.spec; for (let k = 0; k < 300; k++) { const i = Math.floor((k * 0.6180339887 % 1) * s.n), j = Math.floor((k * 0.7548776662 % 1) * s.n); pts.push([gi, s.x0 + i * s.cell, s.z0 + j * s.cell, g.heights[j * s.n + i]]); } }
+        return { pts, name: document.getElementById("place").textContent, road: P.road(), plots: P.works.plots };
+      }, place);
+      const off = () => { let most = 0, n = 0; for (const [, x, z, h] of p.pts) { const g = sums.ground(x, z), e = Math.abs(Math.max(g, sums.G.level) - h); if (e > 0.02) n++; most = Math.max(most, e); } return [n, most]; }, [n, most] = off(), flat = (v) => JSON.stringify(v, (k, u) => (u && typeof u === "object" && !Array.isArray(u) ? Object.fromEntries(Object.entries(u).filter(([, w]) => w !== undefined && w !== null).sort(([a], [b]) => (a < b ? -1 : 1))) : u));
+      tell(n === 0 && flat(p.road) === flat(R) && flat(p.plots) === flat(Q), `${p.name}: ${n} of ${p.pts.length} heights differ by more than 2 cm (${most.toFixed(3)} m at most); the road is ${flat(p.road) === flat(R) ? "" : "NOT "}the same, ${p.plots.length} buildings here and ${Q.length} there, ${flat(p.plots) === flat(Q) ? "" : "NOT "}the same`);
+    }
+    // (and does this check see it, when the countries' shapes are left out?)
+    if (args.includes("--wrong")) { sums.shaped(); const w = sums.road(d.journey, sums.firstTo(d.spots, d.end), d.spots); tell(JSON.stringify(w.way) !== JSON.stringify(R.way), "left without the countries' shapes on purpose: the road comes out as another"); }
+    console.log(since());
   }
   if (what.includes("seams")) {
     const r = await page.evaluate(async () => {
@@ -817,7 +855,8 @@ try {
   if (what.includes("ask")) {
     // any question: --js=FILE, code as warm.mjs takes it; pictures it keeps go to --out=PREFIX-name.png
     await page.evaluate(HELP);
-    const o = await page.evaluate(ASK, QUESTION);
+    const cdp = args.includes("--profile") && (await profiler(page)), o = await page.evaluate(ASK, QUESTION);
+    if (cdp) await functions(cdp);
     for (const [n, b] of Object.entries(o.pictures)) writeFileSync(`${opt("out", "ask")}-${n}.png`, Buffer.from(b, "base64"));
     console.log(typeof o.said === "string" ? o.said : JSON.stringify(o.said), since());
   }
@@ -1417,6 +1456,7 @@ try {
     // seen in full in a version that is not made yet. By count, nothing drawn, in time as it passes: --patient, as on the page. `--ways=1,6,30,up7,up30`: paces, and metres a second straight up. `--lay`: new land comes in
     // meanwhile; give it `--s=35` in software)
     for (const km of opt("at", "34.4,14.2,27.7").split(",").map(Number)) {
+      const cdp = args.includes("--profile") && (await profiler(page));
       const r = await page.evaluate(async ([km, ways, secs, wrong, lay]) => {
         const P = painted, cam = P.parts.cam, e = P.eye, G = P.parts.grids, two = [["tree", P.wood()], ["low", P.low()]], out = [], rest = (ms) => new Promise((f) => setTimeout(f, ms)), TOLD = 9, tan = Math.tan(Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect)), PT = 1303.7 * P.fine();
         // (does it see a fault when there is one? --wrong=30: things are taken for hidden though their tops stand 30 m over the hill)
@@ -1469,6 +1509,7 @@ try {
         }
         return { out, where: document.getElementById("place").textContent };
       }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0)), args.includes("--lay")]);
+      if (cdp) await functions(cdp);
       for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most (${o.missing})` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
     }
     console.log(since());
@@ -1952,8 +1993,7 @@ try {
       }
   if (what.includes("late")) {
     // (--profile: and which functions it is that take the time, their own, of what is not waiting)
-    const cdp = args.includes("--profile") && (await page.context().newCDPSession(page));
-    if (cdp) await cdp.send("Profiler.enable"), await cdp.send("Profiler.setSamplingInterval", { interval: 200 }), await cdp.send("Profiler.start");
+    const cdp = args.includes("--profile") && (await profiler(page));
     const r = await page.evaluate(async ([pace, lays, most, drawn]) => {
       const P = painted, L = P.parts, all = [], gl = P.renderer.getContext(), px = new Uint8Array(4), done = () => P.notes.filter((n) => n.what === "fine").length;
       let now = {}, deep = [];
@@ -1985,16 +2025,7 @@ try {
       return { all, along: P.where().along, anew: anew.sort((a, b) => a - b)[4], tell: { ...L.land.tell }, sum, jobs: P.jobs, room: least };
     }, [pace, Number(opt("lays", 3)), Number(opt("s", 70)), args.includes("--drawn")]);
     if (cdp) {
-      const { profile: P } = await cdp.send("Profiler.stop"), own = new Map(), at = new Map(P.nodes.map((n) => [n.id, n])), up = new Map();
-      for (const n of P.nodes) for (const c of n.children ?? []) up.set(c, n.id);
-      P.samples.forEach((id, k) => {
-        const n = at.get(id), f = n.callFrame, name = `${f.functionName || "(no name)"} ${f.lineNumber + 1}:${f.columnNumber}`;
-        if (/^\((idle|program|garbage)/.test(f.functionName) && !/garbage/.test(f.functionName)) return;
-        const o = own.get(name) ?? own.set(name, { ms: 0, by: new Map() }).get(name), d = P.timeDeltas[k] / 1000, p = at.get(up.get(id))?.callFrame.functionName || "(no name)";
-        o.ms += d; o.by.set(p, (o.by.get(p) ?? 0) + d);
-      });
-      console.log(`  by function, ms a frame of its own (and who called it most):`);
-      for (const [n, o] of [...own].sort((a, b) => b[1].ms - a[1].ms).slice(0, Number(opt("top", 28)))) console.log(`  ${(o.ms / r.all.length).toFixed(2).padStart(6)}  ${n}  < ${[...o.by].sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]).join(", ")}`);
+      await functions(cdp, r.all.length);
     }
     const T = r.all.map((f) => f.ms).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1);
     console.log(`${T.length} frames, ${Math.round(r.along)} m, ${args.includes("--drawn") ? "" : "nothing drawn: "}the processor's half take ${q(0.5)} ms, 99 in 100 under ${q(0.99)}, the longest ${q(1)}`);
@@ -2066,19 +2097,22 @@ try {
   if (what.includes("stalls")) {
     // (by the clock, but of the page's own work only, which hardly depends on the card. Of the parts, those within are named after what called them)
     const most = Number(opt("most", 100)),
-      r = await page.evaluate(async ([place, pace, secs, most]) => {
+      r = await page.evaluate(async ([place, pace, secs, most, at]) => {
         const P = painted, inside = [], out = []; let now = [];
         for (const [n, o] of Object.entries({ ...P.parts, wood: P.wood() })) if (o && typeof o === "object" && n !== "cam") for (const k of Object.getOwnPropertyNames(Object.getPrototypeOf(o))) {
           const f = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(o), k)?.value;
           if (typeof f !== "function" || k === "constructor") continue;
           o[k] = function (...a) { const t = performance.now(), d = inside.length; inside.push(k); try { return f.apply(this, a); } finally { inside.length = d; const ms = performance.now() - t; if (ms > most / 4) now.unshift(`${n}.${k} ${ms.toFixed(0)}`); } };
         }
-        await P.go(place); P.walk(true, pace);
+        // (what is built must be made once: what is made, dropped and made again comes and goes 700 m off, and all far shadows are drawn anew each time)
+        const made = new Map(), add = P.works.add; P.works.add = function (...a) { if (a[7]) made.set(a[7].s, (made.get(a[7].s) ?? 0) + 1); return add.apply(this, a); };
+        await (at ? P.stand(at * 1000) : P.go(place)); made.clear(); P.walk(true, pace);
         const t0 = performance.now(); let n = 0, long = 0, whole = 0;
         while (performance.now() - t0 < secs * 1000) { now = []; const t = performance.now(); P.step(1 / 30); const ms = performance.now() - t; n++; long = Math.max(long, ms); if (ms > most) out.push(`${((t - t0) / 1000).toFixed(1)} s: ${ms.toFixed(0)} ms: ${now.join(", ") || "?"}`); if (!whole && !P.busy()) whole = t - t0; await new Promise((f) => setTimeout(f, 12)); }
-        return { n, long, out, whole };
-      }, [Number(opt("place", 1)), Number(opt("pace", 6)), Number(opt("s", 30)), most]);
+        return { n, long, out, whole, again: [...made].filter(([, k]) => k > 1).map(([m, k]) => `${(m / 1000).toFixed(2)} km ${k} times`) };
+      }, [Number(opt("place", 1)), Number(opt("pace", 6)), Number(opt("s", 30)), most, Number(opt("at", 0))]);
     tell(!r.out.length, `the page's own work takes at most ${r.long.toFixed(0)} ms a frame, in ${r.n} frames${r.whole ? `, all laid after ${(r.whole / 1000).toFixed(0)} s` : " (NOT ALL LAID YET: --s= longer)"}; over ${most}: ${r.out.join("; ") || "none"}`);
+    tell(!r.again.length, `what is built is made once: ${r.again.length ? `made again and again: ${r.again.join(", ")}` : "nothing made twice"}`);
   }
   if (what.includes("time")) {
     const r = await page.evaluate(async ([pace, s]) => {

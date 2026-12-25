@@ -26,8 +26,11 @@ if (!isMainThread) {
     const land = ask({ type: "world", seed, n: 512, regions: true }).land;
     // (as the page does: the views are looked for on the land with its countries' own shapes)
     ask({ type: "land", data: land });
-    const { spots } = ask({ type: "places", land, km: 40 });
-    parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots } }).bytes, { level: 9 }), views: spots.length });
+    const { spots, coarse, coarseAt } = ask({ type: "places", land, km: 40 });
+    // (and its road, and what is built along that)
+    const { road } = ask({ type: "road", coarse, coarseAt, places: spots }),
+      { plots } = ask({ type: "plots", road, places: spots, seed });
+    parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots, road, plots } }).bytes, { level: 9 }), views: spots.length });
   });
 } else {
   const args = process.argv.slice(2),
