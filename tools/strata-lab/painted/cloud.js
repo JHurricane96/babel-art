@@ -1,6 +1,6 @@
 // Pictures of the sea of cloud, and what it costs (`walk.mjs ask --js=.../cloud.js --out=NAME`; with LANDS=new on the trial day). At these places: km of the day, how far to turn from the way (degrees, right), how far to look
 // down, how high over the way, how far beside it in that direction (m), the sun (degrees from where we look, degrees up), the cloud's time (s).
-const SHOTS = [["path", 31.0, 70, -14, 1.7, 0, [70, 27], 300], ["end", 31.4, 5, -10, 3, 0, [70, 27], 300], ["isles", 32.0, 40, -16, 6, 0, [-60, 27], 700], ["above", 32.0, 10, -38, 60, 0, [70, 27], 700], ["far", 32.9, -70, -5, 25, 0, [-50, 20], 1100], ["against", 31.0, 60, -10, 1.7, 0, [15, 12], 1500]];
+const SHOTS = [["path", 34.6, 70, -14, 1.7, 0, [70, 27], 300], ["drop", 35.2, 80, -30, 6, 30, [70, 27], 300], ["end", 35.45, 20, -12, 3, 0, [70, 27], 700], ["above", 35.8, 20, -35, 90, 0, [70, 27], 700], ["far", 35.8, 100, -7, 40, 0, [-50, 20], 1100], ["against", 34.9, 60, -10, 1.7, 0, [15, 12], 1500]];
 const out = [], rest = (n = 0) => new Promise((f) => setTimeout(f, n)), view = document.getElementById("view"), dev = P.parts.dev(), R = P.renderer, one = new Uint8Array(4), U = dev.last.m.uniforms.sea.value, sea = dev.sea.bind(dev);
 P.herds.on = false; P.herds.clear();
 const cost = () => { const t = []; for (let r = 0; r < 5; r++) { const a = performance.now(); for (let k = 0; k < 8; k++) dev.last.run(R, dev.out); R.readRenderTargetPixels(dev.out, 0, 0, 1, 1, one); t.push((performance.now() - a) / 8); } return t.sort((a, b) => a - b)[2]; };
