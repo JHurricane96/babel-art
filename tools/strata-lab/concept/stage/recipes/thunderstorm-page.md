@@ -29,10 +29,14 @@ Built (`painted/squall.ts`; the worker's part `squallshape.ts` and `../stormfill
 | Textures: `limits.mjs`, also `--lite` | 15 of 16 |
 | A filling of the cells, in the worker | 85 ms here |
 
-## Still to be measured
+## Measured on the owner's laptop (RTX 3060, 1920x1080, standing still, `tester/squall-time.js`)
 
-Frame times on a real card with and without it (`tester/squall-time.js`), on a phone, `onward` in it at 6x, `looks`; and a film from the page itself for the owner. 20261223 and 20261225 have no storm: checks need `weather=storm` (`&squall=SECONDS`: where its clock begins) or another day.
+Without it 18.2 ms a frame, clouds coming 19.9, in the rain 21.0 (28 looks into the rain: +3.9 instead of +2.8; the page takes 14, `lite` 8, `?looks=N`). Frames that take in new cells 19.5; the longest 28; never waited for cells.
+
+The first film from a real card showed rain out of a fair sky: the storm's picture is made larger on a quick machine, and the sky went on reading the first one. `tester/squall-sky.js` looks at the sky as it is shown, in three sizes, and finds that. Everything before it had looked at the storm's own picture only.
+
+Not measured: a phone. 20261223 and 20261225 have no storm: checks need `weather=storm` (`&squall=SECONDS`: where its clock begins) or another day.
 
 ## Weak
 
-Few flakes near us in the snow. At its edge one country's rain goes over into another's snow in some five seconds, wherever one stands. The far curtain of rain is a haze without a shape.
+Few flakes near us in the snow. At its edge one country's rain goes over into another's snow in some five seconds, wherever one stands. The far curtain of rain is a haze without a shape. The strokes of lightning stand in the storm: who looks along its edge sees the land light up, but no stroke. For some twenty seconds in the rain the sky is a plain grey.
