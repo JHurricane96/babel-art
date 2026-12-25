@@ -34,7 +34,7 @@ import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
 import type { Day } from "./pack";
-import { BEHIND, Glide, groundAhead, stride, trodden } from "./glide";
+import { BEHIND, GAZE, Gaze, Glide, glance, groundAhead, stride, trodden } from "./glide";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -1391,7 +1391,7 @@ function label(biome: number, at: number, walking = false) {
 // ---- Walking --------------------------------------------------------------------------------------------------
 const WALK = 1.35,
   /** Where the walk looks by itself, and how fast that is turning; and how far the viewer has turned from it, `t` seconds ago. */
-  gaze = { yaw: 0, pitch: 0, v: 0, w: 0 },
+  gaze = new Gaze(),
   aside = { yaw: 0, pitch: 0, t: 9 },
   turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)),
   /** How far the head is turned from the way, toward the side with more to see: `to` what, for how long it has been so. */
@@ -1561,20 +1561,11 @@ function walk(dt: number) {
   lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
   lean.now += lean.v * dt;
   // look to where the way goes, some way on, turning as a head does: gently off, never fast
-  const [tx, tz] = onWay(Math.min(wayEnd(), along + 90)),
-    ux = tx - origin.x - eye.x,
-    uz = tz - origin.z - eye.z,
-    d = Math.hypot(ux, uz);
-  if (d > 20) {
-    const w = 0.9,
-      // (from where the camera is: over a gorge that is high over the ground)
-      up = grids.height(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
-    gaze.v += (w * w * turn(Math.atan2(ux, uz) + lean.now - gaze.yaw) - 2 * w * gaze.v) * dt;
-    gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
-    gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) - gaze.pitch) - 2 * w * gaze.w) * dt;
-    gaze.yaw += gaze.v * dt;
-    gaze.pitch += gaze.w * dt;
-  }
+  const { yaw, far, round } = glance(eye.x + origin.x, eye.z + origin.z, (m) => onWay(Math.min(wayEnd(), along + m))),
+    [tx, tz] = onWay(Math.min(wayEnd(), along + GAZE[0])),
+    // (from where the camera is: over a gorge that is high over the ground)
+    up = grids.height(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
+  gaze.step(dt, yaw + lean.now, Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02)), far, round);
 }
 
 // ---- The day -----------------------------------------------------------------------------------------------

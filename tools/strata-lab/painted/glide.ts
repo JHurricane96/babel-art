@@ -95,6 +95,63 @@ export class Glide {
     return y;
   }
 }
+/** How far on along the way one looks (m); and how far where that place is near, because the way doubles back. */
+export const GAZE = [90, 45];
+const soft = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); },
+  turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Where one looks to from a place: which way (from north toward east), and how far that is (m). `there(m)`: the way so many metres on. Where the way doubles back, the place 90 m on comes close, and swings round one in
+ * no time: there one looks into the bend, half as far on. */
+export function glance(x: number, z: number, there: (m: number) => [number, number]): { yaw: number; far: number; /** How far round the way itself bends till there (radians, clockwise more than 0). */ round: () => number } {
+  let [u, v] = there(GAZE[0]);
+  (u -= x), (v -= z);
+  const k = soft(12, 45, Math.hypot(u, v));
+  if (k < 1) {
+    const [a, b] = there(GAZE[1]);
+    (u = k * u + (1 - k) * (a - x)), (v = k * v + (1 - k) * (b - z));
+  }
+  return { yaw: Math.atan2(u, v), far: Math.hypot(u, v), round: () => {
+    // (by its own bends, 3 m at a time. The bearing of its places as seen from here does not say it: where a way comes back beside itself they pass to the left of one or to the right by a hair)
+    let [a, b] = there(0),
+      was = NaN,
+      all = 0;
+    for (let m = 3; m <= (k < 0.5 ? GAZE[1] : GAZE[0]); m += 3) {
+      const [c, d] = there(m);
+      if (Math.hypot(c - a, d - b) < 0.1) break;
+      const to = Math.atan2(c - a, d - b);
+      if (was === was) all += turned(to - was);
+      (was = to), (a = c), (b = d);
+    }
+    return all;
+  } };
+}
+/** Which way one looks on the walk: as a head turns, gently off and never fast. (Till 2026-12-25 it was let alone while the place it looks to was nearer than 20 m, and kept its speed: at 30x a turning view stood still
+ * for 0.43 s and went on in one frame, the tester, 20261225, 4.968 km. And what lay behind one was now to the left, now to the right: it turned about within five frames, or went round against the road.) */
+export class Gaze {
+  yaw = 0;
+  pitch = 0;
+  /** How fast it turns, and tips (radians a second). */
+  v = 0;
+  w = 0;
+  /** Which way round it is turning to something behind it (0: to nothing). */
+  private side = 0;
+  /** `yaw`, `pitch`: where to; `far`: how far off that is (m): what is at one's feet draws no looks, and the head comes to rest. */
+  step(dt: number, yaw: number, pitch: number, far: number, /** How far round the way goes till there (`glance`): what lies behind one can be turned to either way, and one goes with the way. */ way: () => number) {
+    const w = 0.9,
+      pull = w * w * soft(3, 14, far);
+    let e = turned(yaw - this.yaw);
+    if (Math.abs(e) > 1.6) {
+      // (once begun one way round it goes on so, as long as that is not much the longer)
+      const by = this.side || way();
+      if (e * by < 0 && Math.abs(e) > 2.1 && Math.abs(by) > 0.9) e += Math.sign(by) * 2 * Math.PI;
+    }
+    this.side = Math.abs(e) > 1.6 ? Math.sign(e) : 0;
+    this.v += (pull * Math.max(-0.75, Math.min(0.75, e)) - 2 * w * this.v) * dt;
+    this.v = Math.max(-0.22, Math.min(0.22, this.v));
+    this.w += (pull * (pitch - this.pitch) - 2 * w * this.w) * dt;
+    this.yaw += this.v * dt;
+    this.pitch += this.w * dt;
+  }
+}
 /** The line the eye takes at 30x along a way: it comes half a second behind, 20 m, and so cuts the bends. A point every 4 m. */
 export function cut(way: [number, number][]): [number, number][] {
   const out: [number, number][] = [];
