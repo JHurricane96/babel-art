@@ -1455,6 +1455,8 @@ try {
             }
             if (n) r.late++, (r.most = Math.max(r.most, n));
             const lacks = P.wood().lacks + P.low().lacks; if (lacks) r.lack++, (r.lacks = Math.max(r.lacks, lacks));
+            // (which, by its number, how many stand here, and which of its shapes and versions are not there; since when; and what is still being made)
+            if (lacks && !r.missing) r.missing = `from frame ${f}: ` + two.flatMap(([n, w]) => { const here = new Map(), all = w.whole ? 2 : 3; for (let i = 4; i < w.T.length; i += 6) here.set(w.T[i], (here.get(w.T[i]) ?? 0) + 1); return [...here].flatMap(([k, c]) => { const no = []; for (let q = 0; q < w.seeds; q++) for (let l = 0; l < all; l++) if (!w.kinds.get(k * w.seeds + q)?.meshes[l]) no.push(`${q}/${l}`); return no.length ? [`${n} ${k}, ${c} of them, without ${no.length === w.seeds * all ? "any" : no.join(" ")}`] : []; }); }).join("; ") + `; waiting ${JSON.stringify(P.waits?.())}`;
             await rest(Math.max(0, 33 - (performance.now() - t)));
           }
           r.laid = laid; P.walk(false); P.quiet(false); e.up = 1.7; r.gone = P.where().day - from; out.push(r);
@@ -1462,7 +1464,7 @@ try {
         }
         return { out, where: document.getElementById("place").textContent };
       }, [km, opt("ways", "1,6,30,up7,up30").split(","), Number(opt("s", 8)), Number(opt("wrong", 0)), args.includes("--lay")]);
-      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
+      for (const o of r.out) tell(!o.late && !o.lack, `${r.where}, ${o.way.startsWith("up") ? `up by ${o.way.slice(2)} m a second` : `on at ${o.way}x, ${o.gone.toFixed(0)} m`}: in ${o.late} of ${o.frames} frames something in plain sight is in no list${o.late ? `, ${o.most} at most (the most to be seen ${o.tall.toFixed(0)} points: ${o.what})` : ""}; in ${o.lack} a shape was not made yet${o.lack ? `, ${o.lacks} at most (${o.missing})` : ""};${o.handed ? ` handed over to new land in ${o.handed} of them;` : ""}${o.laid === 0 ? " (the new land was not ready in this time: --s=30)" : ""} the longest frame took the processor ${o.longest.toFixed(1)} ms`);
     }
     console.log(since());
   }
