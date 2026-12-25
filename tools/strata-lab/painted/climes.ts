@@ -33,8 +33,11 @@ export interface Clime {
   /** How much light the sky and the land send back. */
   fill: number;
   wind: number;
+  /** What deep water looks like where it is clear and one sees into it, and how much it is so (0: it only gives back the sky). */
+  water: string;
+  clear: number;
 }
-const PLAIN: Clime = { top: "#2f6ea8", low: "#bcd3d8", haze: "#9fbccf", sun: "#ffe6bc", up: "#94b6e0", down: "#8a7a54", k: [0, 0, 0, 0], gain: [1, 1], cloud: "#fff6e6", clouds: 0, dense: 1, reach: 6000, mist: 0, fall: 1, start: 1, sat: 1, con: 1, power: 1, fill: 1, wind: 1 },
+const PLAIN: Clime = { water: "#1c9c80", clear: 0, top: "#2f6ea8", low: "#bcd3d8", haze: "#9fbccf", sun: "#ffe6bc", up: "#94b6e0", down: "#8a7a54", k: [0, 0, 0, 0], gain: [1, 1], cloud: "#fff6e6", clouds: 0, dense: 1, reach: 6000, mist: 0, fall: 1, start: 1, sat: 1, con: 1, power: 1, fill: 1, wind: 1 },
   c = (o: Partial<Clime>): Clime => ({ ...PLAIN, ...o });
 export const CLIMES: Record<string, Clime> = {
   plain: PLAIN,
@@ -70,7 +73,7 @@ Object.assign(CLIMES, {
   coast: c({ top: "#2f78c8", low: "#cfe4ee", haze: "#d2e2ec", sun: "#fff0d0", up: "#a0c0ec", down: "#d0c4a8", cloud: "#ffffff", k: [0.85, 0.75, 0.5, 0.5], gain: [0.94, 1.04], clouds: 0.04, dense: 1.1, fall: 0.8, start: 1.1, sat: 1.04, con: 1.08, power: 1.06, wind: 1.7 }),
   canyon: c({ top: "#4f86c8", low: "#f3e2c8", haze: "#a9b3dc", sun: "#ffd79a", up: "#8fa6e6", down: "#b98f8a", cloud: "#fff4e2", k: [0.88, 0.82, 0.65, 0.6], gain: [0.88, 1.04], clouds: 0.02, dense: 6, fall: 0.32, start: 1.1, sat: 1.02, con: 1.08, power: 1.12, wind: 0.8 }),
   moor: c({ top: "#6c84a8", low: "#ffdcb8", haze: "#d4c0c0", sun: "#ffc890", up: "#a8b0dc", down: "#8c7464", cloud: "#fbf0e4", k: [0.8, 0.85, 0.7, 0.6], gain: [0.96, 1.02], clouds: 0.14, dense: 9, reach: 500, mist: 1, fall: 0.07, start: 0.45, sat: 0.98, con: 1.04, power: 1.02, wind: 0.9 }),
-  flood: c({ top: "#5fa8e0", low: "#e4f4e4", haze: "#cdeadc", sun: "#fff0c0", up: "#b8e0d8", down: "#8cc0a0", cloud: "#ffffff", k: [0.8, 0.85, 0.55, 0.65], gain: [1.04, 1.06], clouds: 0.02, dense: 4, fall: 0.25, start: 0.7, sat: 1.06, con: 1.02, power: 1.08, wind: 0.5 }),
+  flood: c({ water: "#17a487", clear: 1, top: "#5fa8e0", low: "#e4f4e4", haze: "#cdeadc", sun: "#fff0c0", up: "#b8e0d8", down: "#8cc0a0", cloud: "#ffffff", k: [0.8, 0.85, 0.55, 0.65], gain: [1.04, 1.06], clouds: 0.02, dense: 4, fall: 0.25, start: 0.7, sat: 1.06, con: 1.02, power: 1.08, wind: 0.5 }),
   aloft: c({ top: "#3a6cc0", low: "#ffe6cc", haze: "#c4cdec", sun: "#ffd8a4", up: "#9cb4ec", down: "#e8ccb8", cloud: "#fff8ec", k: [0.88, 0.82, 0.6, 0.6], gain: [0.92, 1.04], clouds: 0.05, dense: 4, reach: 700, fall: 0.3, start: 1, sat: 1.04, con: 1.07, power: 1.1, wind: 1.1 }),
 } satisfies Record<string, Clime>);
 const OF: Record<number, string> = {
@@ -93,10 +96,10 @@ function toward(from: THREE.ColorRepresentation, to: THREE.Color, k: number, gai
   a.multiplyScalar(1 / m);
   return x.lerp(a, k).multiplyScalar(1 + (gain - 1));
 }
-type Mix = Record<"top" | "low" | "haze" | "sun" | "up" | "down" | "cloud", THREE.Color> & Omit<Clime, "top" | "low" | "haze" | "sun" | "up" | "down" | "cloud">;
+type Mix = Record<"top" | "low" | "haze" | "sun" | "up" | "down" | "cloud" | "water", THREE.Color> & Omit<Clime, "top" | "low" | "haze" | "sun" | "up" | "down" | "cloud" | "water">;
 const HUES = ["top", "low", "haze", "sun", "up", "down", "cloud"] as const,
-  NUMS = ["clouds", "dense", "reach", "mist", "fall", "start", "sat", "con", "power", "fill", "wind"] as const;
-const ready = (o: Clime): Mix => ({ ...o, k: [...o.k], gain: [...o.gain], ...Object.fromEntries(HUES.map((h) => [h, new THREE.Color(o[h])])) }) as unknown as Mix;
+  NUMS = ["clouds", "dense", "reach", "mist", "fall", "start", "sat", "con", "power", "fill", "wind", "clear"] as const;
+const ready = (o: Clime): Mix => ({ ...o, k: [...o.k], gain: [...o.gain], ...Object.fromEntries([...HUES, "water" as const].map((h) => [h, new THREE.Color(o[h])])) }) as unknown as Mix;
 /** Where we are between countries: goes over to the one we walk in. */
 export class Air {
   now = ready(PLAIN);
@@ -116,6 +119,7 @@ export class Air {
         ka = n.k[i] * (1 - t);
       if (kb + ka > 1e-5) n[h].lerp(a.set(b[h]), kb / (kb + ka));
     }
+    if (b.clear * t + n.clear * (1 - t) > 1e-5) n.water.lerp(a.set(b.water), (b.clear * t) / (b.clear * t + n.clear * (1 - t)));
     for (let i = 0; i < 4; i++) n.k[i] += (b.k[i] - n.k[i]) * t;
     for (let i = 0; i < 2; i++) n.gain[i] += (b.gain[i] - n.gain[i]) * t;
     for (const q of NUMS) n[q] += (b[q] - n[q]) * t;

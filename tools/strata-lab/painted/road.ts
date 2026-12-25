@@ -1,6 +1,6 @@
 // The day's way as it is walked, found once for the whole day, and all that is built along it. So a day has one way, one row of houses, and the trees keep clear of the same lanes, whoever comes to it from
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
-import { CAIRN, ROPE, marksHere, marksOf } from "./marks";
+import { ROPE, marksHere, marksOf } from "./marks";
 import { BRIDGES, CANYON, PLANKS, rimAt } from "./newlands";
 import { placed } from "./regions";
 import { hash2, smooth } from "../vista/common";
@@ -166,43 +166,50 @@ function crossing(R: Road, g: Gorge) {
     { is: { kind: "trunk", site: `trunk:${g.rim.toFixed(2)}`, half: TRUNK.half, pace: ON_TRUNK }, at: [2, 4, 6], line: ys.map((h, i) => [...p(Math.min(x1, x0 + i * step)), g.rim + h]) },
   ]);
 }
-/** The canyon's lookout, a piece of the plain that stands by itself: the road goes over to it on its rope bridge, round the stones up there, and back over the same bridge. */
+/** The canyon's lookout, a long piece of the plain that stands by itself: the road goes over to it on one rope bridge, along its top, and back to the rim over another further on. */
 function lookout(R: Road) {
-  const [ss, , gap] = CANYON.lookout,
+  const [ss, thick, gap, by] = CANYON.lookout,
     land = "Great canyon",
-    rim = rimAt(ss),
-    o = placed(land, ss, 0),
-    s = o && nearestOn(R, o.x, o.z, 12);
-  if (!o || s === undefined) return;
-  // (so far along the way from there, and so far out)
-  const p = (on: number, out: number): [number, number] => [o.x + o.on[0] * on + o.out[0] * out, o.z + o.on[1] * on + o.out[1] * out],
-    { span, at: high, out } = ROPE(rim, gap),
-    // (it leaves the way in a bend as wide as there is room for)
-    w = Math.min(40, Math.max(14, rim - 6)),
-    leave = [-1, -0.62, -0.3, -0.08].map((k, i) => p(k * w, [0, 0.08, 0.3, 0.62][i] * w)),
-    over = [out(-0.5), out(-0.25), out(0), out(0.25), out(0.5)].map((d) => p(0, d)),
-    // (close round them: at 30x all of it is to take some 15 to 20 s, the lead)
-    round = Array.from({ length: 11 }, (_, i) => ((i + 1) / 12) * 6.2832).map((t) => p(7 * Math.sin(t), rim + CAIRN(gap) - 7 * Math.cos(t))),
-    before = p(0, Math.min(rim - 6, w)),
-    path = [pointAt(R.way, R.at, s - w), ...leave.slice(1), before, ...over, p(0, rim + gap + 4), ...round, p(0, rim + gap + 4), ...over.slice().reverse(), before, ...leave.slice(1).map((_, i) => p([0.08, 0.3, 0.62][i] * w, [0.62, 0.3, 0.08][i] * w)), pointAt(R.way, R.at, s + w)],
-    y = ground(...p(0, rim - 4)),
-    line = Array.from({ length: Math.ceil(span / 2) + 1 }, (_, i): [number, number, number] => {
-      const u = Math.min(span / 2, -span / 2 + 2 * i);
-      return [...p(0, out(u / span)), y + high(u)];
+    // the two ends: where each bridge is, and round it so far along the way and so far out
+    ends = [ss - by, ss + by].map((q) => {
+      const o = placed(land, q, 0),
+        s = o && nearestOn(R, o.x, o.z, 12),
+        rim = rimAt(q);
+      return o && s !== undefined ? { o, s, rim, w: Math.min(40, Math.max(14, rim - 6)), rope: ROPE(rim, gap), p: (on: number, out: number): [number, number] => [o.x + o.on[0] * on + o.out[0] * out, o.z + o.on[1] * on + o.out[1] * out] } : undefined;
     }),
+    [A, B] = ends;
+  if (!A || !B || B.s < A.s + by) return;
+  const KS = [-0.5, -0.25, 0, 0.25, 0.5],
+    // (it leaves the way in a bend as wide as there is room for, and comes back to it in one)
+    leave = [-0.62, -0.3, -0.08].map((k, i) => A.p(k * A.w, [0.08, 0.3, 0.62][i] * A.w)),
+    join = [0.08, 0.3, 0.62].map((k, i) => B.p(k * B.w, [0.62, 0.3, 0.08][i] * B.w)),
+    // (along the middle of the rock: as far out as that is there)
+    along = Array.from({ length: 9 }, (_, i) => ss - by + 22 + ((2 * by - 44) * i) / 8).map((q): [number, number] => { const o = placed(land, q, rimAt(q) + gap + thick - 2)!; return [o.x, o.z]; }),
+    top0 = [A.p(0, A.rim + gap + 4), A.p(2.5, A.rim + gap + 11), A.p(9, A.rim + gap + 16.5)],
+    top1 = [B.p(-9, B.rim + gap + 16.5), B.p(-2.5, B.rim + gap + 11), B.p(0, B.rim + gap + 4)],
+    path = [pointAt(R.way, R.at, A.s - A.w), ...leave, A.p(0, Math.min(A.rim - 6, A.w)), ...KS.map((k) => A.p(0, A.rope.out(k))), ...top0, ...along, ...top1, ...KS.map((k) => B.p(0, B.rope.out(-k))), B.p(0, Math.min(B.rim - 6, B.w)), ...join, pointAt(R.way, R.at, B.s + B.w)],
+    line = (E: typeof A) => {
+      const { span, at: high, out } = E.rope,
+        y = ground(...E.p(0, E.rim - 4));
+      return Array.from({ length: Math.ceil(span / 2) + 1 }, (_, i): [number, number, number] => {
+        const u = Math.min(span / 2, -span / 2 + 2 * i);
+        return [...E.p(0, out(u / span)), y + high(u)];
+      });
+    },
     is = { kind: "ropebridge", half: 0.55, pace: ON_ROPES },
     first = 5,
-    second = first + 5 + 1 + round.length + 1;
-  const at = lay(R, s - w, s + w, path, [
-      { is, at: [first, first + 2, first + 4], line },
-      { is, at: [second, second + 2, second + 4], line: line.slice().reverse() },
+    second = first + 5 + top0.length + along.length + top1.length,
+    at = lay(R, A.s - A.w, B.s + B.w, path, [
+      { is, at: [first, first + 2, first + 4], line: line(A) },
+      { is, at: [second, second + 2, second + 4], line: line(B).reverse() },
     ]),
-    // (one looks out over the canyon as one goes over and round, and on the way back along it, to where the road goes on)
-    [from, there, top, back, to] = [0, first - 1, first + 6 + (round.length - 1) / 2, second, path.length - 1].map(at),
-    ahead = Math.atan2(o.on[0], o.on[1]),
-    side = Math.atan2(Math.sin(Math.atan2(o.out[0], o.out[1]) - ahead), Math.cos(Math.atan2(o.out[0], o.out[1]) - ahead)),
-    look = Array.from({ length: 41 }, (_, i) => from + ((to - from) * i) / 40).map((m) => ahead + side * smooth(from, there, m) * (1 - smooth(top, (back + to) / 2, m)));
-  R.climbs = [...(R.climbs ?? []), { from, top, to, az: ahead + side, look }].sort((c, d) => c.from - d.from);
+    // (one looks out over the canyon as one goes over, along it and out on the rock, and on the way back along it, to where the road goes on)
+    [from, there, on, top, off, to] = [0, first - 1, first + 5, first + 5 + top0.length + (along.length - 1) / 2, second - 1, path.length - 1].map(at),
+    way = (E: typeof A) => Math.atan2(E.o.on[0], E.o.on[1]),
+    bend = Math.atan2(Math.sin(way(B) - way(A)), Math.cos(way(B) - way(A))),
+    side = Math.atan2(Math.sin(Math.atan2(A.o.out[0], A.o.out[1]) - way(A)), Math.cos(Math.atan2(A.o.out[0], A.o.out[1]) - way(A))),
+    look = Array.from({ length: 61 }, (_, i) => from + ((to - from) * i) / 60).map((m) => way(A) + bend * smooth(on, off, m) + side * (smooth(from, there, m) - 0.55 * smooth(on, top, m) - 0.45 * smooth(top, (off + to) / 2, m)));
+  R.climbs = [...(R.climbs ?? []), { from, top, to, az: way(A) + 0.45 * side, look }].sort((c, d) => c.from - d.from);
 }
 /** Leads the road along another path between two metres of it, which goes over decks: `at` says by which of its points each begins, has its middle and ends. */
 function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "kind" | "site" | "half" | "pace">; at: [number, number, number]; line: [number, number, number][] }[]): (k: number) => number {

@@ -19,6 +19,8 @@ const mix = (a: string, b: string, t: number) => lin(a).lerp(lin(b), t);
 
 /** Uniforms every shader that reads the land shares. */
 export const LAND = {
+  /** Clear water: what the deep looks like by white light, and how much the water here is so (climes.ts). */
+  waters: { value: new THREE.Vector4(0, 0.3, 0.2, 0) },
   h0: { value: null as THREE.DataTexture | null }, h1: { value: null as THREE.DataTexture | null }, h2: { value: null as THREE.DataTexture | null },
   n0: { value: null as THREE.DataTexture | null }, n1: { value: null as THREE.DataTexture | null }, n2: { value: null as THREE.DataTexture | null },
   k0: { value: null as THREE.DataTexture | null }, k1: { value: null as THREE.DataTexture | null }, k2: { value: null as THREE.DataTexture | null },
@@ -480,7 +482,7 @@ ${READ}
     let f = sh.fragmentShader;
     // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin)
     f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL = mix( dotNL, dotNL * 0.85 + 0.15, grassy );"));
-    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${water ? "" : "#define BELOW\nvarying float vBelow;"}\nfloat grassy = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
+    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${water ? "" : "#define BELOW\nvarying float vBelow;"}\nfloat grassy = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun; uniform vec4 waters;" : ""}
       /** Lava: a crust that drifts and breaks, white-hot where it is open. */
 vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(vec3(w / 9.0, 203.0))) - 0.5); float t = windT * 0.05, a = vn3(vec3(q / 5.5 + vec2(t, 0.4 * t), 205.0 + t)), b = vn3(vec3(q / 1.7 + vec2(1.6 * t, 0.0), 207.0 + 2.0 * t)); float open = 1.0 - smoothstep(0.02, 0.24, abs(a - 0.5) + 0.22 * (b - 0.35)); return mix(vec3(0.42, 0.05, 0.008), vec3(3.6, 1.15, 0.16), open * open) * (0.75 + 0.5 * b); }
       vec2 ripples(vec2 q, float t) { return vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.2, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5)); }
@@ -553,7 +555,11 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
         // (far off the ripples are too small to see one by one: long swells take over)
         rp = mix(rp, 0.7 * vec2(vn3(vec3(q * vec2(0.02, 0.09), t * 0.05)) - 0.5, vn3(vec3(q * vec2(0.024, 0.08) + 9.0, t * 0.05)) - 0.5), smoothstep(25.0, 220.0, d)) * (1.0 - 0.8 * glass);
         vec3 n = normalize(vec3(rp.x * 0.16, 1.0, rp.y * 0.16)), r = reflect(v, n); r.y = abs(r.y); float fr = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0); fr = mix(fr, 0.5 + 0.5 * fr, glass);
-        vec3 deep = diffuseColor.rgb * 0.35 * (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) + vec3(0.012, 0.03, 0.035), w = mix(deep, skyAt(r), fr);
+        vec3 deep = diffuseColor.rgb * 0.35 * (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) + vec3(0.012, 0.03, 0.035);
+        ${water ? `// (clear water: near the edge one sees its floor, further out its own colour, uneven, for weed grows down there; and it gives back less of the sky, for that stands behind trees)
+        vec3 over = skyAt(r); if (waters.w > 0.001) { vec3 lamp = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02)); float weed = vn3(vec3(wp / 9.0, 261.0)) * 0.6 + 0.4 * vn3(vec3(wp / 2.6, 263.0));
+          deep = mix(deep, mix(diffuseColor.rgb * 1.5, waters.rgb * mix(1.25, 0.6, smoothstep(0.42, 0.68, weed)), smoothstep(0.1, 1.7, depth)) * lamp, waters.w); fr *= 1.0 - 0.45 * waters.w; over *= mix(vec3(1.0), vec3(0.72, 0.98, 0.86), waters.w); }
+        vec3 w = mix(deep, over, fr);` : "vec3 w = mix(deep, skyAt(r), fr);"}
         outgoingLight = mix(outgoingLight, w, ${water ? "wetness" : "smoothstep(0.35, 0.65, wetness)"}); }
       if (hot > 0.02) outgoingLight = mix(outgoingLight, lavaAt(wp), smoothstep(0.3, 0.6, hot + 0.3 * (vn3(vec3(wp * 0.7, 215.0)) - 0.5)));
       #include <opaque_fragment>`,

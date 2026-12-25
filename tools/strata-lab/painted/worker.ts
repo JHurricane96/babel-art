@@ -14,7 +14,8 @@ import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
 import { type Road, dayOf, firstTo, gorge, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
-import { countries as laid, shapeOf, withTables } from "./regions";
+import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regions";
+import { LONG } from "./newlands";
 import { countries, show } from "./show";
 import { WAITING, site } from "./sites";
 import { grown } from "./trees";
@@ -94,9 +95,12 @@ function work(job: any) {
       k = Math.max(1, j.coarseAt.findIndex((s) => s > from)),
       coarse = [pointAt(j.coarse, j.coarseAt, from), ...j.coarse.slice(k)] as [number, number][],
       coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)],
-      // (a trial day ends where the last of its countries does)
-      parts = job.land.route?.parts;
-    post({ coarse, coarseAt, from, spots: job.spots ?? onTop(() => spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9))) });
+      // (a trial day ends where the last of its countries does; and one that is laid along the way ends with what is laid there, some 300 m on: the page goes 2 km beyond the last place. The islands were followed by 7 km of
+      // bare country, 2026-12-25)
+      parts = job.land.route?.parts,
+      last = parts && placed(REGIONS[parts[parts.length - 1].region].name, LONG, 0),
+      done = last ? coarseAt.reduce((a, s, i) => (Math.hypot(coarse[i][0] - last.x, coarse[i][1] - last.z) < a[0] ? [Math.hypot(coarse[i][0] - last.x, coarse[i][1] - last.z), s] : a), [1e9, 1e9])[1] - 1700 : 1e9;
+    post({ coarse, coarseAt, from, spots: job.spots ?? onTop(() => spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9, done))) });
   } else if (job.type === "spot") {
     post({ spot: onTop(() => spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built)) });
   } else if (job.type === "show") {

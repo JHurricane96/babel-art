@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, canyon, coast, coastEdge, flood, floodWood, isleEdge, isleTop, moor, shoreAt } from "./newlands";
+import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, canyon, coast, coastEdge, flood, floodStands, isleEdge, isleTop, moor, shoreAt } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -48,7 +48,8 @@ export const REGIONS: Region[] = [
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
 /** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. */
 export type Trial = false | "new" | "four";
-const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["Sea cliffs", 6800], ["Flower hills", 1800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800], ["Red maple lakes", 1800], ["Floating islands", 6800]];
+const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["Flower hills", 1800], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800]];
+// (the islands in the morning, the wood in the water in the early afternoon, the canyon toward evening. In the evening all that stands on an island is black against the sky)
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
   if (i < 0) throw new Error(`no biome ${name}`);
@@ -897,7 +898,7 @@ export function floodedAt(x: number, z: number) {
   if (!o) return -1;
   o.way.ask(x, z);
   const s = o.way.in(o.way.s);
-  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodWood({ x, z, s, d: o.way.d * o.side }) * smooth(10.5, 15, Math.abs(o.way.d));
+  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(10.5, 15, Math.abs(o.way.d));
 }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {

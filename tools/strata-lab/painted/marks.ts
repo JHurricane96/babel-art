@@ -15,8 +15,6 @@ const bay = (s: number, by: number) => { let best = s; for (let k = s - by; k <=
 const stack = (s: number, d: number, seed: number, h: number): Piece => ({ model: "seastack", seed, params: { h }, s, d, at: "water", round: seed });
 /** The headland within so many metres of a place along the coast, where the land goes out furthest. */
 const head = (s: number, by: number) => { let best = s; for (let k = s - by; k <= s + by; k += 10) if (coastEdge(k) > coastEdge(best)) best = k; return best; };
-/** So far out beyond the rim stand the stones over there that one goes round (road.ts, `lookout`). */
-export const CAIRN = (gap: number) => gap + 12;
 /** The rope bridge over a gap: how long it is, for it lies on both its edges; so far along it (-0.5 to 0.5) how far out that is; and how high its planks are over the rim at so many metres from its middle. (The land is
  * drawn from a point every 2 m, and an edge gives way that much before it. So it begins 2 m behind each, a step up, and hangs through no more than so that it is level with the rim where that ends.) */
 export const ROPE = (rim: number, gap: number) => {
@@ -42,16 +40,17 @@ const MARKS: Record<string, () => Piece[][]> = {
       // (a farm in the fjord: by the path, looking at the water; and its neighbours' on a ledge across, 155 m up in a hanging valley, with a ladder down)
       [{ model: "fjordhouse", seed: 0, s: 4470, d: -44, to: "out", round: 0.15 }, { model: "fjordhouse", seed: 1, s: 4494, d: -50, to: "out", round: -0.2 }, { model: "hayrack", seed: 0, s: 4452, d: -34, round: 0.3 }],
       [{ model: "fjordhouse", seed: 3, s: 4675, d: coastEdge(4660) + 309, to: "out", round: Math.PI }, { model: "fjordhouse", seed: 2, s: 4691, d: coastEdge(4660) + 312, to: "out", round: Math.PI - 0.3 }, { model: "hayrack", seed: 1, s: 4661, d: coastEdge(4660) + 315 }],
-      // (a light for the boats on one headland, its fire burning; on another, far from it, one that is cold for good)
-      [{ model: "firetower", seed: 2, params: { lit: 1 }, s: f1, d: coastEdge(f1) - 11, to: "out", round: 2.4 }],
-      [{ model: "firetower", seed: 3, s: f2, d: coastEdge(f2) - 12, to: "out", round: 2.8 }],
+      // (a light for the boats on one headland, its fire burning; on another, far from it, one that is cold for good. Half as large again and more: at its own 4 to 5 m, alone on an open headland, it looked like somebody sitting there)
+      [{ model: "firetower", seed: 0, params: { lit: 1 }, s: f1, d: coastEdge(f1) - 14, to: "out", round: 2.4, size: 1.8 }],
+      [{ model: "firetower", seed: 3, s: f2, d: coastEdge(f2) - 14, to: "out", round: 2.8, size: 1.7 }],
     ];
   },
   "Great canyon": () => [
     // (its wall's face lies 1.5 m behind its middle; one sees it from the bench)
     [{ model: "giantbones", seed: 0, params: { wall: 0 }, s: CANYON.bones, d: -17.2, up: -0.4 }],
     // (from the rim over to a piece of the plain that was left standing: newlands.ts, `CANYON.lookout`)
-    [{ model: "ropebridge", seed: 0, params: { span: ROPE(0, CANYON.lookout[2]).span, sag: ROPE(0, CANYON.lookout[2]).sag }, up: ROPE(0, CANYON.lookout[2]).up, s: CANYON.lookout[0], d: ROPE(rimAt(CANYON.lookout[0]), CANYON.lookout[2]).out(0), to: "out", at: "rim" }, { model: "cairn", seed: 2, s: CANYON.lookout[0], d: rimAt(CANYON.lookout[0]) + CAIRN(CANYON.lookout[2]) }],
+    ...[-1, 1].map((k): Piece[] => { const [ss, , gap, by] = CANYON.lookout, { span, sag, up, out } = ROPE(rimAt(ss + k * by), gap); return [{ model: "ropebridge", seed: 0, params: { span, sag }, up, s: ss + k * by, d: out(0), to: "out", at: "rim" }]; }),
+    [{ model: "cairn", seed: 2, s: CANYON.lookout[0] + 14, d: rimAt(CANYON.lookout[0] + 14) + CANYON.lookout[2] + 33, size: 1.4 }],
     // (standing stones of the canyon's own beds, on the plain across from the rim, each alone in sight. Models, not land: newlands.ts, at `DRY`)
     [{ model: "rocktower", seed: 1, s: 262, d: -66, round: 0.6 }],
     [{ model: "rocktower", seed: 0, s: 745, d: -118, round: 2 }],
@@ -117,6 +116,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 4, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));

@@ -278,7 +278,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     // (whose hearth smokes, and the fire of a tower)
     for (const p of l) {
       const f = p.model === "timberhouse" && p.params.lit ? timberFlue(p.seed, p.params) : p.model === "firetower" && p.params.lit ? towerFire(p.seed) : undefined;
-      if (f) smoke.push([p.x + f[0] * p.fx + f[2] * p.fz, p.y + f[1], p.z + f[0] * p.fz - f[2] * p.fx]);
+      if (f) smoke.push([p.x + p.size * (f[0] * p.fx + f[2] * p.fz), p.y + p.size * f[1], p.z + p.size * (f[0] * p.fz - f[2] * p.fx)]);
     }
   } else if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
