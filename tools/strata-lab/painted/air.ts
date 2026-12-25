@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { STORM, StormSky, type Storm } from "../concept/stage/storm";
 import { AIR, GUST, VN3, rough } from "../concept/stage/wind";
+import { CAVEGLOW, CAVES } from "./cavelight";
 import { LAND, READ } from "./ground";
 
 const deg = Math.PI / 180,
@@ -685,27 +686,29 @@ export class Develop {
     this.last = new Pass(
       `uniform sampler2D img, dep, b0, b1; uniform mat4 inv, proj; uniform vec3 eye, sd, ac, ag, gs, gl; uniform vec2 px; uniform float dens, base, fall, start, con, sat, vig; varying vec2 vUv;
       ${CLOUDSEA}
+      ${CAVEGLOW}
       vec3 at(vec2 uv){ vec4 p = inv * vec4(uv * 2.0 - 1.0, texture2D(dep, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       void main(){
         float D = texture2D(dep, vUv).r; bool sky = D >= 1.0; vec3 c = texture2D(img, vUv).rgb, p = at(vUv), ray = p - eye; float len = length(ray), whole = len; ray /= len; if (sky) len = 9000.0; gl_FragDepth = D;
         float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        if (!sky && len < 260.0) {
+        vec3 n = -ray; if (!sky && (len < 260.0 || cvSea.w > 0.0)) {
           vec3 a1 = at(vUv + vec2(px.x, 0.0)) - p, a2 = p - at(vUv - vec2(px.x, 0.0)), b1x = at(vUv + vec2(0.0, px.y)) - p, b2x = p - at(vUv - vec2(0.0, px.y));
-          vec3 n = normalize(cross(dot(a1, a1) < dot(a2, a2) ? a1 : a2, dot(b1x, b1x) < dot(b2x, b2x) ? b1x : b2x)); float occ = 0.0; const int N = 10;
+          n = normalize(cross(dot(a1, a1) < dot(a2, a2) ? a1 : a2, dot(b1x, b1x) < dot(b2x, b2x) ? b1x : b2x)); if (len < 260.0) { float occ = 0.0; const int N = 10;
           for (int i = 0; i < N; i++) { float f = (float(i) + jit) / float(N), a = float(i) * 2.399963 + jit * 6.2831, R = 0.25 + 3.2 * f * f; vec2 o = vec2(cos(a), sin(a)) * R * proj[1][1] * 0.5 / len; o.x *= px.x / px.y; vec3 q = at(vUv + o) - p; float dd = dot(q, q); occ += max(0.0, dot(q, n) - 0.03 * sqrt(dd) - 0.002 * len) / (sqrt(dd) + 1e-3) * smoothstep(R * 2.2, R * 0.6, sqrt(dd)); }
-          c *= pow(clamp(1.0 - 1.35 * occ / float(N), 0.0, 1.0), 1.1 * smoothstep(260.0, 160.0, len));
+          c *= pow(clamp(1.0 - 1.35 * occ / float(N), 0.0, 1.0), 1.1 * smoothstep(260.0, 160.0, len)); }
         }
+        if (cvSea.w > 0.0) c = caves(c, p, eye, ray, len, sky, n, 2.0 * len * px.y / proj[1][1]);
         float mu = max(dot(ray, sd), 0.0); if (sea.y > 0.003 && ray.y < -0.0005) { vec4 q = cloudsea(ray, sky ? 1e6 : len, mu); c = mix(c, q.rgb, q.a); if (q.a > 0.0) { len = mix(len, seaT, q.a); sky = sky && q.a < 0.5; if (q.a > 0.5) { float z = proj[3][2] / (D * 2.0 - 1.0 + proj[2][2]) * seaT / whole; gl_FragDepth = clamp(0.5 + 0.5 * (proj[3][2] / z - proj[2][2]), 0.0, 1.0); } } }
         float L = max(0.0, len - start), dy = ray.y * L / fall, od = dens * exp(-(eye.y + ray.y * min(start, len) - base) / fall) * L * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy); if (sky) od *= 0.22;
         c = mix(mix(ac, ag, 0.75 * pow(mu, 5.0) + 0.15 * mu), c, exp(-min(od, 30.0)));
-        c += 0.8 * (0.55 * texture2D(b0, vUv).rgb + 0.6 * texture2D(b1, vUv).rgb);
+        c += cvAir + 0.8 * (0.55 * texture2D(b0, vUv).rgb + 0.6 * texture2D(b1, vUv).rgb);
         c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0); float y = dot(c, vec3(0.2126, 0.7152, 0.0722)); c += vec3(0.011, 0.017, 0.023) * (1.0 - smoothstep(0.0, 0.16, y)); c = mix(vec3(y), c, sat); /* (no painter leaves a shadow black) */ c *= mix(gs, gl, smoothstep(0.0, 0.7, y));
         c = pow(max(c, 0.0), vec3(1.0 / 2.2)); c = mix(vec3(0.5), c, con); vec2 v = vUv - 0.5; c *= 1.0 - vig * smoothstep(0.25, 0.85, length(v * vec2(1.0, 0.9)));
         gl_FragColor = vec4(c + (jit - 0.5) / 255.0, 1.0); }`,
       {
         img: { value: this.main.texture }, dep: { value: this.main.depthTexture }, b0: { value: this.glow[0].a.texture }, b1: { value: this.glow[1].a.texture },
         inv: { value: new THREE.Matrix4() }, proj: { value: cam.projectionMatrix }, eye: { value: cam.position }, sd: SKY.sd, ac: { value: new THREE.Color() }, ag: { value: new THREE.Color() }, gs: { value: new THREE.Color() }, gl: { value: new THREE.Color() },
-        px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, lair: { value: new THREE.Vector4(0, 0, 1e9, 2e9) }, heap: { value: this.heap.texture }, here: AIR.here, rough: AIR.rough,
+        ...CAVES, px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, lair: { value: new THREE.Vector4(0, 0, 1e9, 2e9) }, heap: { value: this.heap.texture }, here: AIR.here, rough: AIR.rough,
         woodT: LIT.woodT, woodM: LIT.woodM, woodOn: LIT.woodOn, woodIn: LIT.woodIn, woodLift: { value: new THREE.Vector2(0.6 / WOOD_DEEP, 0.6 / WOOD_DEEP) },
       },
       // (it hands on how far off all is, the cloud with it: the brushes go by that, and drew the hidden hills' edges on it)
