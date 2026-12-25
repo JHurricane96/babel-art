@@ -334,3 +334,14 @@ Cloud `#fff8ec` in light, `#a8bce4` in shade. **It should tear open now and then
 - The shelf is as wide as a cart road; in the still it is a path of planks. Narrower than 13 m the page may not hold it level: to be tried.
 - The wall beside the path is plain within 20 m; it lives by its paint and by what is set on it.
 - Seen from the islands the hills below have flat heads.
+
+### Added for the second pass: the town in our own wall (2026-12-25)
+
+One walks through it (`TOWN` in `painted/newlands.ts`, 2950 m in, on 25 December at 42.80 to 42.97 km of the trial day, in the evening). Built in the page, not only told:
+
+- **Land** (`canyon`): a level street from the drop (5.6 m right of the way) to the step (some 27 m to the left), the step 5.5 m high and 16 m deep behind it, an upright back wall, 43 m from the way at the deepest. The drop is brought in from 20 m to 6: before, the shelf was so broad that one hardly saw the depth. The land keeps 1.7 m behind every built wall, or its corners come through.
+- **Rock** (`townvault` in `canyon.ts`, told by `townRoof(ds, d)`): the wall bulges out over the town, bed upon bed, 180 m long, 17 to 22 m of room, its brow some 4 m out over the way. A pier comes down at -34 m and parts it in two. Its underside is lit from the gorge (its normals lean that way): lit as what looks straight down it was black.
+- **Walls** (`townwork`): the street's edge laid of stones with a low wall on it, the face of the step with a coping, two stairs.
+- **What stands there** (`townHouses` and the pieces after it in `marks.ts`): fifteen clay houses and round towers in two rows, two hoists over the drop, lamps, stalls, pots, a cart, washing, flags from roof to brow, people sitting, fetching water, playing. No timber houses: they are of the mountains.
+- **Views:** `acts/town.look.js` (nine places on one sheet), `acts/town.js` (the three walk through it).
+- **Open:** wild herds graze and gallop in the streets (the film sends them away; the page should keep them out). It is rather dark under the rock in the evening. From across the gorge the bulge is still a little round.
