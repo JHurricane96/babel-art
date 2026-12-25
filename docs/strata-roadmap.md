@@ -188,6 +188,10 @@ land seen in perspective. These parts of it are open; keep or drop:
 
 ## Decisions waiting on the owner
 
+- **The rice terraces' edges (begun 2026-12-25).** The owner on the repair of the hanging water: "still needs more work"; water on narrow steps too, a nicer passage from water to land, "might be worth working with an artist". The concept session draws the edge with its measures first; built
+  it is as a line of its own, exactly where a step ends, not cut out of the 2 m grid (Details; feasible, the steps need not grow). The first repair (8e9f5f8) does not go in as it is.
+- **The storm:** "the sped up version here isn't too bad ... but make it slower", and animals run away from it, not along with it. A film at half that pace is being made.
+
 - The artist's open cards and `fineNear` (above)
 - The party as pale ghosts: keep or drop
 - In woods, how long the camera may hold a view with the party hidden: 48 s (now), 24 s, or none
