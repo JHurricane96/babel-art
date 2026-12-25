@@ -329,5 +329,17 @@ export function isleTop(k: number, s: number, d: number, x: number, z: number, /
   h -= (1.2 + 3.4 * vnoise(x / 12, z / 12, 646)) * smooth(7, 0, inside) * (1 - on);
   return { h: o.h + lerp(h, 0.12 * (vnoise(x / 5, z / 5, 647) - 0.5), on), level };
 }
+/** To which side the land falls away right beside the way, `s` m into a country (1: the right; 0: to none): there one looks out, for it is what that land is about. (To the right as the way would lie unmirrored.) */
+export function openSide(name: string, s: number): 1 | -1 | 0 {
+  if (name === "Sea cliffs") return s > 150 && s < LONG - 150 && coastEdge(s) < 42 ? 1 : 0;
+  if (name === "Great canyon") return s > 60 && s < 2600 && rimAt(s) < 42 ? 1 : 0;
+  if (name !== "Floating islands" || s < 430 || s > 4560) return 0;
+  // (from some way before a bridge on already to where the next piece is open: one looks to one side of a bridge)
+  const on = s + 45;
+  if (on < ALOFT.wall[1]) return 1;
+  if (on > ISLES[5].s + ISLES[5].r) return -1;
+  const k = Math.max(0, ISLES.findIndex((o) => o.way && on < o.s + o.r)), [right, left] = REACHES[Math.min(5, k)];
+  return right <= NEAR && left <= NEAR ? 1 : right < left ? 1 : -1;
+}
 export const NEW: Record<string, NewShape> = { coast, canyon, moor, flood, aloft };
 void c1;

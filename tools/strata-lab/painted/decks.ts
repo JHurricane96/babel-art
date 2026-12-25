@@ -121,10 +121,10 @@ export function closely(R: Decks, m: number) {
 }
 /** Whether one comes to a deck within `by` metres of the road, or is on it. */
 export const nearing = (R: Decks, m: number, by: number) => !!R?.decks?.some((d) => m > d.from - SLOWER - by && m < d.to + FASTER);
-/** How much one looks down into what a deck goes over (0 to 1): most of all in its middle. One looks level elsewhere, and over the gorge saw its other wall but not how deep it goes. */
-export function deepOn(R: Decks, m: number) {
-  let k = 0;
-  for (const d of R?.decks ?? []) if (m > d.from && m < d.to) k = Math.max(k, smooth(d.from, d.from + 0.4 * (d.to - d.from), m) * (1 - smooth(d.to - 0.4 * (d.to - d.from), d.to, m)));
+/** (By some metres before its ends already: whoever comes by a lane has the road's metres to within some eight, and one step beside a bridge there is nothing.) */
+export function roomOn(R: Decks, m: number) {
+  let k = 1;
+  for (const d of R?.decks ?? []) k = Math.min(k, smooth(10, 24, Math.max(d.from - m, m - d.to)));
   return k;
 }
 /** How much of their usual four metres to the side of the road people may go at a metre of it (0 to 1): as far as there is ground beside it, hardly lower or higher than the way itself, on both sides; and little by little, for nobody
@@ -145,10 +145,4 @@ export function shoulder(at: (s: number) => [number, number], height: (x: number
   let least = 1;
   for (let k = Math.floor((s - 15) / every); k <= Math.ceil((s + 15) / every); k++) least = Math.min(least, here(k) + 0.075 * Math.max(0, Math.abs(k * every - s) - every / 2));
   return least;
-}
-/** (By some metres before its ends already: whoever comes by a lane has the road's metres to within some eight, and one step beside a bridge there is nothing.) */
-export function roomOn(R: Decks, m: number) {
-  let k = 1;
-  for (const d of R?.decks ?? []) k = Math.min(k, smooth(10, 24, Math.max(d.from - m, m - d.to)));
-  return k;
 }
