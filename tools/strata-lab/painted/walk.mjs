@@ -28,6 +28,7 @@
 //   behind  walking on, or going up: does a tree or a bush come late from behind a hill, or for want of its shape? What is in plain sight and in no list (--at=km,... --ways=1,6,30,up7,up30 --s=8 --patient; --wrong=30: does it see a fault)
 //   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
+//   acts    films that are played (acts/*.js), one after the other: --names= --out=PREFIX
 //   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, --up=METRES to go that high and stay, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one); on the card, or small
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail; --own: at this screen's own size and distances, as with --lite --w=288 --h=324, and not as large as with 1080 lines; --flat=1,0: there, far ones as pictures and as shapes; --pair=1: only that change; --round: they keep their distance, and we go round them by a degree at a time: does a picture turn at once?)
@@ -287,7 +288,7 @@ try {
   // little otherwise each time; nor with --glide, --quick or a --still)
   const own = what.includes("film") && !args.some((w) => /^--(skip|glide|quick|still)/.test(w));
   if (what.includes("film") && !own && !args.includes("--patient")) console.log("(drawn the check's way: far shadows change at once. For the page's own: --patient \"--with=&sketch\")");
-  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("jumps") || what.includes("mended") || what.includes("record") || what.includes("lacks") || what.includes("astray") || own ? "&sketch" : ""}${opt("with", "")}${args.includes("--lite") ? "" : ["further=2.4", "fine=1"].map((o) => (new RegExp(`&${o.split("=")[0]}=`).test(opt("with", "")) ? "" : `&${o}`)).join("")}${(what.includes("first") || what.includes("hops") || what.includes("onward") || what.includes("own") || what.includes("kinds") || what.includes("nearing")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") || what.includes("astray") || own ? "&patient" : ""}`);
+  await page.goto(`file://${join(dir, "p.html")}?hold${(what.includes("first") && !args.includes("--whole")) || what.includes("hops") || what.includes("jumps") || what.includes("mended") || what.includes("record") || what.includes("lacks") || what.includes("astray") || what.includes("acts") || own ? "&sketch" : ""}${opt("with", "")}${args.includes("--lite") ? "" : ["further=2.4", "fine=1"].map((o) => (new RegExp(`&${o.split("=")[0]}=`).test(opt("with", "")) ? "" : `&${o}`)).join("")}${(what.includes("first") || what.includes("hops") || what.includes("onward") || what.includes("own") || what.includes("kinds") || what.includes("nearing")) && !/without=/.test(opt("with", "")) ? "&without=motes" : ""}&w=${opt("w", what.includes("time") || what.includes("film") ? 1920 : 480)}&h=${opt("h", what.includes("time") || what.includes("film") ? 1080 : 270)}&seed=${opt("seed", "20261223")}&place=${opt("place", 1)}${args.includes("--lite") ? "&lite" : ""}${args.includes("--patient") || what.includes("astray") || own ? "&patient" : ""}`);
   await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading").textContent), null, { timeout: 240000, polling: 250 });
   console.log(await page.evaluate(() => document.getElementById("loading").textContent || JSON.stringify(painted.marks)), "on", await page.evaluate(() => painted.info()), since());
   const pace = Number(opt("pace", 6));
@@ -1324,6 +1325,26 @@ try {
       tell(o.shows < 0.04 && o.worst < 22, `${o.km.toFixed(2)} km: a second's growing changes ${(100 * o.shows).toFixed(1)}% of the picture's patches (60 across) by more than 8 of 255, the worst by ${o.worst.toFixed(0)}, one in a hundred by ${o.tenth.toFixed(0)}; the meadow is ${o.tone.map((v) => `${v > 0 ? "+" : ""}${(100 * v).toFixed(0)}`).join(", ")}% lighter than its ground (near, further, far)`);
     }
     console.log(since());
+  }
+  if (what.includes("acts")) {
+    // films that are played (acts/*.js; their first line says where each is and how long), one after the other on one page: --names=walk,bridge,... (none: all) --out=PREFIX (PREFIX-walk.mp4 ...) --crf=17
+    const at0 = join(from, "acts"), rig = readFileSync(join(at0, "rig.js"), "utf8"), names = opt("names", "walk,bridge,stones,cliff,rest,herd,fast").split(",");
+    for (const name of names) {
+      const text = readFileSync(join(at0, `${name}.js`), "utf8"), [, km, secs] = text.match(/^\/\/ ([\d.]+) ([\d.]+) /), count = Math.round(Number(secs) * 30), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", `${opt("out", "act")}-${name}.mp4`], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
+      await page.evaluate(async ([km, code]) => {
+        const P = painted, rest = () => new Promise((f) => setTimeout(f, 3)); P.acted?.();
+        await P.stand(km * 1000); while (P.busy()) P.step(0), await rest(); P.walk(true, 1);
+        const own = P.step, play = await new (Object.getPrototypeOf(async () => {}).constructor)("P", code)(P), dev = P.parts.dev(), style = P.style(); let t = -5, us;
+        P.step = (dt) => { if (us) Object.assign(P.eye, us); own(dt); t += dt; const e = P.eye, c = dt ? (P.cam1 = play(t, dt)) : P.cam1; us = { x: e.x, z: e.z, yaw: e.yaw, pitch: e.pitch }; c ? P.be({ further: 2.4, going: 1.35, ...c }) : P.be(); };
+        P.acted = () => { P.step = own; P.be(); delete P.party.step; P.party.staged = false; P.party.look = undefined; P.party.resting = false; };
+        for (let i = 0; i < 150; i++) { P.step(1 / 30); if (i < 130) (dev.run = style.draw = () => {}), P.draw(1 / 30), delete dev.run, delete style.draw; else P.draw(1 / 30); while (P.busy()) { P.step(0); await rest(); } if (i % 5 === 0) await rest(); }
+      }, [Number(km), `${rig}\n${text}`]);
+      for (let i = 0; i < count; i += 10) {
+        const part = await page.evaluate(async (n) => { const P = painted, c = document.getElementById("view"), out = []; for (let k = 0; k < n; k++) { P.step(1 / 30); P.draw(1 / 30); while (P.busy()) { P.step(0); await new Promise((f) => setTimeout(f, 3)); } out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); } return out; }, Math.min(10, count - i));
+        for (const j of part) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
+      }
+      ff.stdin.end(); await ended; console.log(name, since());
+    }
   }
   if (what.includes("film")) {
     // in pieces of a few frames, each a JPEG, straight into the film.
