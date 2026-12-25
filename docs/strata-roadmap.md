@@ -51,13 +51,14 @@ e.g. we don't make golden plains hilly... Let's get concept art for all." So sti
 plateau with sand pouring over it in the dunes; a village on top of the flower hills; maple lakes at different heights joined by falls; a glacier's front and
 crevasses on the ice; a gorge crossed on a fallen trunk in the giant forest; one long cliff across the golden plains, which stay level; one tall island of rock in the mirror
 flats, which stay flat), and in the high five the walk itself going up.
-**The first climb stands (2026-12-25, not in staging yet; the owner sees it before anything else is built).** `painted/climb.ts` finds, in each day's own High peaks, a place high over the land that can be reached no steeper than a path is; the path is cut
-into the mountainside (`vista/bench.ts`), and the day's walk goes up it and down again: tomorrow's 142 m up, in five long bends. The other four high countries climb too: two to four climbs a day on six days tried, with something small left at each top (`inSight` in `painted/road.ts`). A page that finds no day's file has a day without.
+**Climbs up and back are out (2026-12-25, on the owner's word).** They were built in all five high countries (`painted/climb.ts`, `vista/bench.ts`; switched off by `SPURS`), and the owner saw the film: "facing the back of a mountain
+and the entire screen is obscured. Backtracking is boring. It's confusing and unclear why we're moving off the path. ... Maybe if a route organically had to climb/go in to a tunnel (with the underground glowing caves for example) it would look better."
+So: **the road never goes back over itself, and height comes in only where the road itself must go there:** a pass from one country into the next, a tunnel through the glowing caves. The concept session draws both first. The speed programmer counts where the
+road comes back on itself today, and mends it; then the camera, which is to turn to what happens beside the way and to look down from bridges (the owner, same day).
 **The walk can go over something other than the land (2026-12-25, not in staging yet):** decks (`painted/decks.ts`), lines with heights of their own that the day's road goes by. The first is a fallen trunk over a gorge of the
 giant forest (`vista/gorge.ts`, found and cut across the road on every day tried). Rope bridges, branches and galleries on cliffs are to be decks too. Floating islands: a deck leads to them, and where one floats the fine land tells its top ([plan and costs](strata-islands.md)); caverns a room of their own, last.
-**The owner has said yes to all twelve (2026-12-25, on the board).** They go through the same three stops as every big thing: the pictures (done), one real place, the whole world. First the High peaks: a way that
-climbs to a ledge high over the valley, as that asks for no new land, only for a way that goes up; what is learnt there serves the other four high ones (Jungle towers, Fire land, Rice terraces, Red rock towers). Then
-what the land must learn, one at a time: a long step (dunes, golden plains), water at several heights with falls (maple lakes), an upright front and cracks (ice), a gorge crossed on a trunk (giant forest), steeper
+**The owner has said yes to all twelve (2026-12-25, on the board).** They go through the same three stops as every big thing: the pictures (done), one real place, the whole world. What
+the land must learn, one at a time: a long step (dunes, golden plains), water at several heights with falls (maple lakes), an upright front and cracks (ice), a gorge crossed on a trunk (giant forest), steeper
 hills with a village, a rock with a stair. It begins when the one path for the day is in: both are the same piece of code. The concept session's notes for each: `recipes/heights.md` on its branch.
 What is drawn already, by country, and what is missing: [the artist's list](strata-art-set.md); a new country asks for about a dozen pieces.
 

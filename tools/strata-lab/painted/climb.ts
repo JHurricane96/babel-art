@@ -157,8 +157,12 @@ function eased(w: P2[]): P2[] {
 export function climb(R: Road, say?: (s: string) => void, among = HIGH[0]): Climb | undefined {
   return uncut(() => find(R, among, say));
 }
+const SPURS: boolean = false;
 /** One for each high country that has a place worth it, in the order in which the road comes to them. (Found each by itself on the land without any.) */
 export function climbs(R: Road, say?: (s: string) => void): Climb[] {
+  // (none, since the owner saw them, 2026-12-25: "facing the back of a mountain and the entire screen is obscured. Backtracking is boring. It's confusing and unclear why we're moving off the path." A road that has to go
+  // over a pass or through a tunnel may use what is here: the path cut into a slope, no steeper than one walks)
+  if (!SPURS) return [];
   const l = HIGH.map((n) => climb(R, (s) => say?.(`${n}: ${s}`), n)).filter((c): c is Climb => !!c).sort((a, b) => a.from - b.from);
   // (two on either side of a border: the first)
   return l.filter((c, i) => !i || c.from > Math.max(...l.slice(0, i).map((q) => q.to)) + 150);

@@ -558,7 +558,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
         vec3 deep = diffuseColor.rgb * 0.35 * (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) + vec3(0.012, 0.03, 0.035);
         ${water ? `// (clear water: near the edge one sees its floor, further out its own colour, uneven, for weed grows down there; and it gives back less of the sky, for that stands behind trees)
         vec3 over = skyAt(r); if (waters.w > 0.001) { vec3 lamp = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.02)); float weed = vn3(vec3(wp / 9.0, 261.0)) * 0.6 + 0.4 * vn3(vec3(wp / 2.6, 263.0));
-          deep = mix(deep, mix(diffuseColor.rgb * 1.5, waters.rgb * mix(1.25, 0.6, smoothstep(0.42, 0.68, weed)), smoothstep(0.1, 1.7, depth)) * lamp, waters.w); fr *= 1.0 - 0.45 * waters.w; over *= mix(vec3(1.0), vec3(0.72, 0.98, 0.86), waters.w); }
+          deep = mix(deep, mix(diffuseColor.rgb * 1.5, waters.rgb * mix(1.15, 0.5, smoothstep(0.4, 0.66, weed)), smoothstep(0.1, 1.7, depth)) * lamp, waters.w); fr *= 1.0 - 0.45 * waters.w; over *= mix(vec3(1.0), vec3(0.72, 0.98, 0.86), waters.w); }
         vec3 w = mix(deep, over, fr);` : "vec3 w = mix(deep, skyAt(r), fr);"}
         outgoingLight = mix(outgoingLight, w, ${water ? "wetness" : "smoothstep(0.35, 0.65, wetness)"}); }
       if (hot > 0.02) outgoingLight = mix(outgoingLight, lavaAt(wp), smoothstep(0.3, 0.6, hot + 0.3 * (vn3(vec3(wp * 0.7, 215.0)) - 0.5)));
