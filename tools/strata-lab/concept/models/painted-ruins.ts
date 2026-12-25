@@ -280,24 +280,24 @@ const castle: Model = (seed, P) => {
     const a = ring[(i + N - 1) % N], b = ring[i], { L, on } = line(a, b), seed2 = i * 7.7 + ph;
     if (i === 0) {
       // the gate, to +x: an arch in a thick block, between two round towers
-      const W: Wall = { on, from: 0, to: L, high: broken(3.4, 5.5, seed2, [[L / 2, 8.4, 3.1]]), thick: 3, holes: [{ s: L / 2, w: 1.65, sill: -9, spring: 2.5 }, { s: L / 2 + 0.2, w: 0.42, sill: 5.5, spring: 6.6 }], seed: seed2 };
+      const W: Wall = { on, from: 0, to: L, high: broken(5, 8, seed2, [[L / 2, 11.4, 3.2]]), thick: 3, holes: [{ s: L / 2, w: 1.65, sill: -9, spring: 2.5 }, { s: L / 2 + 0.2, w: 0.42, sill: 5.5, spring: 6.6 }], seed: seed2 };
       wall(Y, W, cs, moss, course, long);
-      for (const q of [-1, 1]) { const c = along(on(L / 2 + q * 4.3).p, on(0).n, on(0).n[0] > 0 ? 0.9 : -0.9), r = 2.1, tall = q > 0 === habit % 2 > 0 ? 12.5 : 6.6; wall(Y, { on: round(c, r), from: 0, to: TAU * r, high: broken(tall - 2.6, tall, seed2 + q), thick: 0.9, holes: [{ s: r * (q > 0 ? 0.5 : TAU - 0.5), w: 0.16, sill: 2.6, spring: 4, flat: true }], seed: seed2 + 40 * q }, cs, moss, course, long * 0.8); }
+      for (const q of [-1, 1]) { const c = along(on(L / 2 + q * 4.6).p, on(0).n, on(0).n[0] > 0 ? 0.9 : -0.9), r = 2.4, tall = q > 0 === habit % 2 > 0 ? 19 : 9; wall(Y, { on: round(c, r), from: 0, to: TAU * r, high: broken(tall - 2.6, tall, seed2 + q), thick: 0.9, holes: [2.6, 7.4, 12.6].map((y, i) => ({ s: r * (q > 0 ? 0.5 + 0.5 * i : TAU - 0.5 - 0.5 * i), w: 0.18, sill: y, spring: y + 1.5, flat: true })), seed: seed2 + 40 * q }, cs, moss, course, long * 0.8); }
     } else {
-      const low = i === 3 || i === 6 + (habit % 2), W: Wall = { on, from: 0, to: L, high: broken(low ? 0.2 : 2.6, low ? 1.6 : 5, seed2, low ? [] : [[L * 0.15, 6.4, 1.6]]), thick: 1.5, holes: low ? [] : [{ s: L * 0.62, w: 0.15, sill: 1.5, spring: 2.8, flat: true }], seed: seed2 };
+      const low = i === 3 || i === 6 + (habit % 2), W: Wall = { on, from: 0, to: L, high: broken(low ? 0.3 : 3.6, low ? 2.4 : 8, seed2, low ? [] : [[L * 0.15, 9.6, 1.8]]), thick: 1.5, holes: low ? [] : [{ s: L * 0.62, w: 0.15, sill: 1.5, spring: 2.8, flat: true }], seed: seed2 };
       wall(Y, W, cs, moss, course, long);
       if (i % 2 === 0) ivy.push([W, L * 0.4, 3.6, 3.2, i === 4 ? -1 : 1]);
     }
   }
   // the keep: a round tower, open to one side from half way up
-  const kc = mul(azel((142 + 24 * k) * DEG, 0), 13.4), kr = 4.6, open = kr * ((300 - 30 * habit) * DEG), T = TAU * kr,
-    keep: Wall = { on: round(kc, kr), from: 0, to: T, high: (s) => { const o = Math.min(Math.abs(s - open), T - Math.abs(s - open)) / (T / 2); return lerp(5.6, 19.5, smooth(0.1, 0.62, o)) + 1.2 * (h1(Math.floor(s / 1.4) + ph) - 0.5); }, thick: 1.3, holes: [{ s: kr * (open / kr > Math.PI ? 0.35 : Math.PI + 0.4), w: 0.75, sill: -9, spring: 1.6 }, ...[0.9, 2.3, 3.7, 5.2, 1.6, 4.5].map((a, i) => ({ s: a * kr, w: 0.32, sill: 5.6 + 3.4 * ((i * 2) % 4), spring: 6.9 + 3.4 * ((i * 2) % 4) }))], seed: 91 + ph };
+  const kc = mul(azel((142 + 24 * k) * DEG, 0), 13.4), kr = 5.2, open = kr * ((300 - 30 * habit) * DEG), T = TAU * kr,
+    keep: Wall = { on: round(kc, kr), from: 0, to: T, high: (s) => { const o = Math.min(Math.abs(s - open), T - Math.abs(s - open)) / (T / 2); return lerp(9, 30, smooth(0.1, 0.66, o)) + 1.2 * (h1(Math.floor(s / 1.4) + ph) - 0.5); }, thick: 1.3, holes: [{ s: kr * (open / kr > Math.PI ? 0.35 : Math.PI + 0.4), w: 0.75, sill: -9, spring: 1.6 }, ...[0.9, 2.3, 3.7, 5.2, 1.6, 4.5, 3].map((a, i) => ({ s: a * kr, w: 0.42, sill: 6 + 4.6 * ((i * 2) % 5), spring: 7.8 + 4.6 * ((i * 2) % 5) }))], seed: 91 + ph };
   wall(Y, keep, cs, moss, course, long * 0.92), ivy.push([keep, open + 5, 8, 5, 1]);
   // the hall: its gable with a tall window, and one long side with three
   const ha = mul(azel((262 - 20 * k) * DEG, 0), 1), hq = cross(UP, ha), g0 = along(mul(ha, 13.2), hq, -7), g1 = along(mul(ha, 4.2), hq, -7), h1b = along(mul(ha, 4.2), hq, 6.5),
     gable = line(g0, g1), side = line(g1, h1b),
-    G: Wall = { on: gable.on, from: 0, to: gable.L, high: (s) => 4.6 + 5.6 * (1 - Math.abs((2 * s) / gable.L - 1)) - (s > gable.L * 0.72 ? 1.4 : 0) - 0.5 * h1(Math.floor(s) + ph), thick: 1.1, holes: [{ s: gable.L / 2, w: 1.05, sill: 2.1, spring: 4.8, pointed: true }], seed: 131 + ph },
-    H: Wall = { on: side.on, from: 0, to: side.L, high: broken(2.4, 5, 5 + ph, [[3, 5.6, 2.6]]), thick: 1.1, holes: [2.7, 6.6, 10.4].map((s, i) => ({ s, w: i === 1 ? 0.8 : 0.6, sill: i === 1 ? -9 : 1.5, spring: i === 1 ? 1.7 : 3.1, pointed: i !== 1 })), seed: 151 + ph };
+    G: Wall = { on: gable.on, from: 0, to: gable.L, high: (s) => 6.4 + 7 * (1 - Math.abs((2 * s) / gable.L - 1)) - (s > gable.L * 0.72 ? 1.6 : 0) - 0.5 * h1(Math.floor(s) + ph), thick: 1.1, holes: [{ s: gable.L / 2, w: 1.25, sill: 2.3, spring: 6.4, pointed: true }], seed: 131 + ph },
+    H: Wall = { on: side.on, from: 0, to: side.L, high: broken(3, 6.6, 5 + ph, [[3, 7.6, 2.6]]), thick: 1.1, holes: [2.7, 6.6, 10.4].map((s, i) => ({ s, w: i === 1 ? 0.8 : 0.6, sill: i === 1 ? -9 : 1.5, spring: i === 1 ? 1.7 : 3.1, pointed: i !== 1 })), seed: 151 + ph };
   wall(Y, G, cs, moss, course, long), wall(Y, H, cs, moss, course, long), ivy.push([H, side.L * 0.78, 3, 2.6, 1]);
   if (detail) for (const [W, s, h, w, sd] of ivy) climbing(Y, W.on, s, h, w, W.thick / 2, sd, W.high);
   // what has come down, in heaps where the wall is low; grass at the foot of it all
@@ -311,5 +311,5 @@ const castle: Model = (seed, P) => {
   return built(Y, [0, 0], 0);
 };
 
-export const RUIN_BUDGET: Record<string, number[]> = { drownedstair: [1850, 9000, 36000], castle: [1650, 6800, 21000] };
+export const RUIN_BUDGET: Record<string, number[]> = { drownedstair: [1850, 9000, 36000], castle: [2350, 8900, 28000] };
 export const RUINS: Record<string, Model> = { drownedstair, castle };

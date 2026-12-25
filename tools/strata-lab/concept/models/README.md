@@ -195,7 +195,7 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 | `menhir` | one great standing stone, 3 to 5.3 m, `h`: seeds 0 and 3 a tall blade, 1 and 4 with shoulders, 2 and 5 a slab; broad to +x | 50 / 160 / 400 | moor: a ring or a row, 6 to 9 m apart, seeds mixed |
 | `trilithon` | two with a third laid over them, 5 m, to go through along x (2 m wide, 3.9 m high) | 80 / 360 / 820 | one or a few within such a ring |
 | `drownedstair` | a stair of eight square steps, 54 m wide, its head 14.6 m over the water (y 0), 30 to 34 m with the tree on it; a flight up it on +x between two doors; it goes 3.6 m under water. `stairTop(x, z)` (`painted-ruins.ts`) how high one stands on it | 1,800 / 8,300 / 35,300 | flooded forest: one. The land under it at least 1.2 m lower than its steps |
-| `castle` | a ruin in a ring 40 m across, y 0 the hill's head: gate to +x (3.3 m wide, one can go through), a gate tower, a broken keep to 20 m, a hall with pointed windows | 1,560 / 6,200 / 19,800 | moor: one, on a level head 46 m across |
+| `castle` | a ruin in a ring 40 m across, y 0 the hill's head: gate to +x (3.3 m wide, one can go through), a gate tower, a broken keep to 30 m, a hall with pointed windows | 2,200 / 8,350 / 26,600 | moor: one, on a level head 46 m across |
 
 The dwellings (`painted-homes.ts`) have their door toward +x, and so has what stands by the way (`painted-wayside.ts`) its best side.
 `lit` (0 to 1) is how many of their lights burn, in a mesh of its own (`emissive`). They go 0.6 m
