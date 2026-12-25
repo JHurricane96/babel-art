@@ -317,6 +317,12 @@ export class Grids {
     const { spec: g, kinds } = this.now[0], c = Math.floor((x - g.x0) / g.cell), r = Math.floor((z - g.z0) / g.cell);
     return c >= 0 && r >= 0 && c < g.n && r < g.n && this.aloft(kinds, r * g.n + c);
   }
+  /** Whether a place lies at the very edge of a floating island or beyond it, where the fine land still tells its height. */
+  ledge(x: number, z: number) {
+    const { spec: g, kinds } = this.now[0], c = Math.floor((x - g.x0) / g.cell), r = Math.floor((z - g.z0) / g.cell);
+    if (c < 0 || r < 0 || c >= g.n - 1 || r >= g.n - 1) return false;
+    return [0, 1, g.n, g.n + 1].some((o) => { const i = r * g.n + c + o; return this.aloft(kinds, i) && (kinds[i * 2] & (ALOFT - 1)) === KIND.SAND; });
+  }
   /** The land's height, under a floating island if there is one. */
   land = (x: number, z: number) => this.height(x, z, true);
   /** The surface's height (m) at a world place: on a floating island, if there is one (`below`: under it). */
