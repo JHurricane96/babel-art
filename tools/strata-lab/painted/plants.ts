@@ -59,17 +59,19 @@ const SPRAY = (() => {
   t.needsUpdate = true;
   return { value: t };
 })();
-function sprayed<M extends THREE.Material>(m: M): M {
+/** `soft`: a leaf's edge covers as many samples of a point as it covers of the point (as with the far trees, cards.ts); cut hard, thousands of thin leaves shimmered against the sky with every step. */
+function sprayed<M extends THREE.Material>(m: M, soft = false): M {
   const was = m.onBeforeCompile,
     key = m.customProgramCacheKey();
+  if (soft) m.alphaToCoverage = true;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
     sh.uniforms.sprays = SPRAY;
     if (!sh.fragmentShader.includes("void main() {")) throw new Error("a leaf's shader begins another way now");
-    sh.fragmentShader = `uniform sampler2D sprays; varying vec3 vSpray;\n${sh.fragmentShader.replace("void main() {", "void main() { vec2 leafy = texture2D(sprays, vec2((vSpray.z + clamp(vSpray.x, 0.02, 0.98)) * 0.125, vSpray.y)).rg; if (vSpray.z < -0.5) leafy = vec2(1.0, 0.5); else if (leafy.x < 0.5) discard;")}`
-      .replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= 2.0 * leafy.y;");
+    sh.fragmentShader = `uniform sampler2D sprays; varying vec3 vSpray;\n${sh.fragmentShader.replace("void main() {", "void main() { float leafA = 1.0; vec2 leafy = texture2D(sprays, vec2((vSpray.z + clamp(vSpray.x, 0.02, 0.98)) * 0.125, vSpray.y)).rg; if (vSpray.z < -0.5) leafy = vec2(1.0, 0.5); else " + (soft ? "{ leafA = clamp((leafy.x - 0.5) / max(fwidth(leafy.x), 0.02) + 0.5, 0.0, 1.0); if (leafA < 0.1) discard; }" : "if (leafy.x < 0.5) discard;"))}`
+      .replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= 2.0 * leafy.y;" + (soft ? " diffuseColor.a *= leafA;" : ""));
   };
-  m.customProgramCacheKey = () => key + "sprayed";
+  m.customProgramCacheKey = () => `${key}sprayed${soft ? "soft" : ""}`;
   return m;
 }
 /** How far (m) a tree is drawn near, middling and far. */
@@ -404,7 +406,7 @@ export class Wood {
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: (m) => sprayed(fading(m)), shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: (m) => sprayed(fading(m), true), shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
     sprayed(mesh.customDepthMaterial!);
