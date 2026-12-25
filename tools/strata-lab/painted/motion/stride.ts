@@ -128,8 +128,8 @@ export class Walker {
   /** They stand still until then. */
   rest(t: number) { const o = this.over[this.over.length - 1]; if (t > o.t + 0.02) this.hold(t, o.x, o.z); }
   private hold(t: number, x: number, z: number) { this.over.push({ t, x, z, vx: 0, vz: 0 }), this.high.push({ t, y: STAND, v: 0, a: 0 }), this.lie({ t, y: this.ground(x, z), v: 0 }), this.beats.push({ t, e: 0, run: 0, leap: 0 }); }
-  /** How steeply it goes from one place to another, so far on. */
-  climb(a: { x: number; z: number }, b: { x: number; z: number }, far: number) { return (this.ground(b.x, b.z) - this.ground(a.x, a.z)) / far; }
+  /** How steeply it goes from one place to another, so far on (over an edge: not at all, one does not step there). */
+  climb(a: { x: number; z: number }, b: { x: number; z: number }, far: number) { const k = (this.ground(b.x, b.z) - this.ground(a.x, a.z)) / far; return Math.abs(k) > 1 ? 0 : k; }
   /** How steep the ground is there, the way a foot points; where it breaks off (the edge of a stone, a step) it is as it is under the foot. */
   private steep(x: number, z: number, yaw: number) { const over = (d: number) => (this.ground(x + Math.sin(yaw) * d, z + Math.cos(yaw) * d) - this.ground(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d)) / (2 * d), a = over(0.16), b = over(0.05); return Math.abs(a) > 0.75 ? 0 : clamp(Math.atan(Math.abs(a) < Math.abs(b) ? a : b), -0.45, 0.45); }
   get last() { return this.contacts[this.contacts.length - 1]; }
@@ -148,7 +148,7 @@ export class Walker {
     c.slope = this.steep(c.x, c.z, c.yaw);
     this.contacts.push(c);
     // the hips go over the foot when it has stood for half its time, a little to its side
-    const r: [number, number] = [Math.cos(o.yaw), -Math.sin(o.yaw)], sway = side * (M.wide - 0.022 * (1 - 0.5 * G.run)), tm = on + (G.run ? 0.355 - 0.045 * G.sprint : 0.375) * stay; this.over.push({ t: tm, x: o.x - r[0] * sway, z: o.z - r[1] * sway });
+    const r: [number, number] = [Math.cos(o.yaw), -Math.sin(o.yaw)], sway = side * (M.wide - 0.022 * (1 - 0.5 * G.run)), /* (from a walk into a run the one before passes late and this one early: not at once after each other) */ tm = Math.max(on + (G.run ? 0.355 - 0.045 * G.sprint : 0.375) * stay, this.over[this.over.length - 1].t + 0.62 * T); this.over.push({ t: tm, x: o.x - r[0] * sway, z: o.z - r[1] * sway });
     this.lie({ t: tm, y });
     if (!first) { this.reaches(c0, G.run ? 0.86 : STAND - 0.03, y); if (!G.run) c0.off = Math.max(c0.off, on + 0.05); }
     // and how high: in a walk highest over the foot and lowest between two; in a run in the air what falls falls, and between two flights the bent leg takes it up
