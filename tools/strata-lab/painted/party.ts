@@ -230,10 +230,13 @@ export class Escort {
   /** How much of a side view it is now (0 to 1). */
   beside = 0;
   private side = 0;
+  /** To which side it steps from behind them, and since when (s). */
+  private hand = 1;
+  private kept = 99;
   private deck?: Deck;
   /** Whether it has turned back to them from beside this one. */
   private back = false;
-  land() { this.on = this.right = this.up = this.beside = this.x = this.z = this.vx = this.vz = 0; this.v = [0, 0, 0]; this.deck = undefined; }
+  land() { this.on = this.right = this.up = this.beside = this.x = this.z = this.vx = this.vz = 0; this.v = [0, 0, 0]; this.deck = undefined; this.hand = 1; this.kept = 99; }
   /** `us`, `them`: how far along the road we and the middle of them are (m); `v`: how fast we go; `free`: how far to a side (1: right) of a place of the road the camera may go without running into something (m); `open`: to which side there is
    * more to see: one looks across the bridge to there, from the other. */
   step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, free: (m: number, side: number, most: number) => number, open: (d: Deck) => number) {
@@ -250,7 +253,14 @@ export class Escort {
       if (far > 2 && !this.back) (right = this.side * far), (on = q * Math.max(0, them - us - 0.55 * far)), (up = -0.9 * q), (beside = q);
     }
     // (from straight behind each would hide the next: a step to the side, wherever there is room)
-    if (!right) { const s = this.right < 0 ? -1 : 1, far = Math.min(free(us + this.on, s, 4.5), free(us + this.on + 3 * v, s, 4.5)); if (far > 2.9) right = s * 2.6; }
+    // (where a tree is in the way on that side, to the other, and there for a while: it does not weave between them)
+    if (!right) {
+      if (Math.abs(this.right) > 3) this.hand = Math.sign(this.right);
+      const room = (s: number) => Math.min(free(us + this.on, s, 4.5), free(us + this.on + 3 * v, s, 4.5)) > 2.9, here = room(this.hand);
+      if (!here && this.kept > 12 && room(-this.hand)) (this.hand *= -1), (this.kept = 0);
+      if (here || !this.kept) right = this.hand * 2.6;
+    }
+    this.kept += dt;
     const w = 0.55 + 0.07 * Math.min(8, v), to = [on, right, up], now = [this.on, this.right, this.up];
     for (let i = 0; i < 3; i++) (this.v[i] += (w * w * (to[i] - now[i]) - 2 * w * this.v[i]) * dt), (now[i] += this.v[i] * dt);
     [this.on, this.right, this.up] = now;

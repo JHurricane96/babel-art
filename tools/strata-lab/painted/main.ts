@@ -25,7 +25,7 @@ import { DayBar, stretches } from "./seek";
 import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
-import { type Asked, Escort, PARTY, Party, type Stones } from "./party";
+import { type Asked, Escort, MIDDLE, PARTY, Party, type Stones } from "./party";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
@@ -866,10 +866,11 @@ let fore: Fore | undefined,
   /** How long there has been nothing to do (s). */
   idle1 = 0;
 async function prepare(p: Spot) {
-  const f: Fore = { p, half: half(), specs: [spec(0, p.x, p.z), spec(1, p.x, p.z)], rough: roughly(), road: await trace(p), whole: false },
+  const az = await facing(p),
+    f: Fore = { p, half: half(), specs: [spec(0, p.x, p.z), spec(1, p.x, p.z)], rough: roughly(), road: await trace(p), whole: false },
     my = trip,
     over = () => my !== trip || fore !== f,
-    view = { x: p.x, z: p.z, yaw: p.az },
+    view = { x: p.x, z: p.z, yaw: az },
     firsts: Promise<unknown>[] = [];
   if (my !== trip || laying[0] || laying[1]) return;
   fore = f;
@@ -879,7 +880,7 @@ async function prepare(p: Spot) {
       if (over()) return;
       if (b.trees) (f.rough.trees[r0 / 128] = b.trees), (f.rough.lows[r0 / 128] = b.low), firsts.push(shape(wood, wood.wanted(b.trees, view, f.half, 0, true), 0, over), shape(low, low.wanted(b.low, view, f.half, 0, true), 0, over));
       return Promise.all([0, 1, 2].map((k) => chore(() => !over() && grids.fill(gi, r0, r1, b, k))));
-    }, unseen(gi, f.specs[gi], p), over);
+    }, unseen(gi, f.specs[gi], { ...p, az }), over);
   await Promise.all([lay1(1), lay1(0)]);
   await Promise.all(firsts);
   if (over()) return;
@@ -1088,10 +1089,47 @@ async function go(to: number | Spot): Promise<boolean> {
     throw e;
   }
 }
+/** Which way one looks from a place when one comes there: where most is to be seen; and the party, who stand before us already, are in the picture from the first. */
+async function facing(p: Spot): Promise<number> {
+  if (!WITH_PARTY) return p.az;
+  const l = await trace(p);
+  return atThem(p, pointAt(l.way, l.wayAt, l.past + Party.lead(0) - MIDDLE), p.az);
+}
+/** (Not as far from them as the view may go when we walk: a bend may be near.) */
+function atThem(p: { x: number; z: number }, [x, z]: number[], want: number) {
+  const az = Math.atan2(x - p.x, z - p.z);
+  return az + Math.max(-0.28, Math.min(0.28, turn(want - az)));
+}
+/** Which way one looks to have the party in the picture, from there: toward what there is to see (`want`, `tip`) so far as they stay in it (`most`, radians); from beside, it is them one looks at, a little below the middle. */
+function holding(x: number, y: number, z: number, want: number, tip: number, most: number) {
+  const mid = party.mid(stonesAt), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside,
+    back = d < 40 ? az + Math.max(-most, Math.min(most, turn(want - az))) : want;
+  return { yaw: back + turn(az - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + Math.max(-0.5, low + 0.06) * k, k };
+}
+const lookout = (d: Deck) => opensTo(d.line[d.line.length >> 1][0], d.line[d.line.length >> 1][1]);
+/** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
+function meet(want: number) {
+  if (!PARTYING || pace >= 20 || way.length < 2) return;
+  party.step(time, 0, along, 0, wayEnd(), stonesAt);
+  const [x, z] = onWay(along);
+  // (as high as it will be here, and not where we come from: it asks for room between the trees)
+  cam.position.y = trodden(under(), x, z) + eye.up;
+  for (let i = 0; i < 100; i++) escort.step(0.1, marked(along), marked(party.mid(stonesAt)), WALK * pace, road1?.decks, free, lookout), escort.over(0.05, onWay, along);
+  [shot.x, shot.z] = escort.over(0, onWay, along);
+  shot.up = escort.up;
+  const x1 = x + shot.x, z1 = z + shot.z,
+    // (as `pose` will have it)
+    y = Math.max(trodden(under(), x, z) + eye.up + shot.up, grids.height(x1, z1) + 1.9), { yaw, pitch } = holding(x1, y, z1, want, -0.03, 0.28);
+  (eye.x += shot.x), (eye.z += shot.z);
+  Object.assign(eye, { yaw, pitch });
+  Object.assign(gaze, { yaw, pitch });
+}
 async function travel(p: Spot, i: number): Promise<boolean> {
   const my = ++trip,
-    count = { left: 0, all: 0 },
-    view = { x: p.x, z: p.z, yaw: p.az },
+    az = await facing(p);
+  if (my !== trip) return false;
+  const count = { left: 0, all: 0 },
+    view = { x: p.x, z: p.z, yaw: az },
     firsts: Promise<unknown>[] = [],
     build = (gi: 0 | 1 | 2, w: [number, number][]) => {
       const s = spec(gi, p.x, p.z);
@@ -1104,7 +1142,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
         // (what shapes it takes is known band by band: they need not wait for the last)
         if (b.trees && quick) firsts.push(shape(wood, wood.wanted(b.trees, view, half(), 0, true), 0), shape(low, low.wanted(b.low, view, half(), 0, true), 0));
         grids.fill(gi, r0, r1, b);
-      }, quick ? unseen(gi, s, p) : undefined).then(() => my === trip && (grids.swap(gi, s), (lies[gi] = quick ? "sketched" : "whole")));
+      }, quick ? unseen(gi, s, { ...p, az }) : undefined).then(() => my === trip && (grids.swap(gi, s), (lies[gi] = quick ? "sketched" : "whole")));
     };
   let own = roughly();
   const farToo = lies[2] !== "whole",
@@ -1113,7 +1151,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     middleToo = lies[1] !== "whole" || Math.max(Math.abs(m.x0 - GRIDS[1].x0), Math.abs(m.z0 - GRIDS[1].z0)) > 5000,
     // (as `dress` will have it)
     sun = weather === "day" ? ((suns = daySuns()), sunAlong(p.at)) : sunFor(p, light1.fixed(weather).look.sun.el, ground);
-  bound = { p, sun, weather };
+  bound = { p: { ...p, az }, sun, weather };
   completing = false;
   if (!middleToo) own.bands[1].fill(false);
   if (!dev) resize();
@@ -1189,7 +1227,8 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   low.plant(low.sorted(U));
   light.stale = true;
   put(p.x, p.z);
-  stand(p, p.az, -0.03);
+  stand(p, az, -0.03);
+  meet(p.az);
   leaving = false;
   life.clear(time);
   herds.clear();
@@ -1356,7 +1395,8 @@ async function hop(at: number, mine: number): Promise<boolean> {
   if (s === undefined || leaving || !warmed) return false;
   const [x, z] = onWay(s),
     // (standing, one looks where one looked)
-    az = walkOn ? onward(s) : eye.yaw,
+    want = walkOn ? onward(s) : eye.yaw,
+    az = PARTYING && pace < 20 ? atThem({ x, z }, onWay(Math.min(wayEnd(), s + Party.lead(0) - MIDDLE)), want) : want,
     my = trip,
     t = performance.now();
   if (!covered({ x, z, az })) return false;
@@ -1375,6 +1415,7 @@ async function hop(at: number, mine: number): Promise<boolean> {
   along = s;
   going = 0;
   stand({ x, z }, az, pitch);
+  meet(want);
   reorigin();
   here = lastPlace(at);
   clime.go(countryAt(x, z), 1);
@@ -1656,7 +1697,7 @@ function walk(dt: number) {
   const them = PARTYING && pace < 20;
   if (them) {
     party.step(time + dt, dt, along, going, wayEnd(), stonesAt);
-    escort.step(dt, marked(along), marked(party.mid(stonesAt)), going, road1?.decks, free, (d) => opensTo(d.line[d.line.length >> 1][0], d.line[d.line.length >> 1][1]));
+    escort.step(dt, marked(along), marked(party.mid(stonesAt)), going, road1?.decks, free, lookout);
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   [shot.x, shot.z] = escort.over(dt, onWay, along);
@@ -1673,10 +1714,9 @@ function walk(dt: number) {
   else if (lean.on && strides % 15 === 0) eyes.choose(me, sights(), open, (off) => score(view(me.x, me.z, me.az + off)), side);
   const at = lean.on ? eyes.where(me) : undefined;
   if (them) {
-    // (they are what is held in the picture. From behind, what there is to see beside them turns the view as far as they stay in it; from beside, it is them one looks at, a little below the middle)
-    const mid = party.mid(stonesAt), [mx, mz] = onWay(mid), cx = me.x + shot.x, cz = me.z + shot.z, d = Math.max(4, Math.hypot(mx - cx, mz - cz)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - cam.position.y, d), az = Math.atan2(mx - cx, mz - cz), k = escort.beside,
-      want = at ? at.yaw : yaw + turn(up1.az - yaw) * out, back = d < 40 ? az + Math.max(-0.42, Math.min(0.42, turn(want - az))) : want;
-    gaze.step(dt, back + turn(az - back) * k, (d < 40 ? Math.min(at?.pitch ?? tip, low + 0.26) : tip) * (1 - k) + Math.max(-0.5, low + 0.06) * k, GAZE[0], () => 0, 0.22 + 0.22 * k * smooth(2, 7, going));
+    // (they are what is held in the picture)
+    const to = holding(me.x + shot.x, cam.position.y, me.z + shot.z, at ? at.yaw : yaw + turn(up1.az - yaw) * out, at?.pitch ?? tip, 0.42);
+    gaze.step(dt, to.yaw, to.pitch, GAZE[0], () => 0, 0.22 + 0.22 * to.k * smooth(2, 7, going));
   } else if (on) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
   else if (at) gaze.step(dt, at.yaw, at.pitch ?? tip, GAZE[0], () => 0);
   else gaze.step(dt, yaw + turn(up1.az - yaw) * out, tip * (1 - out) - 0.07 * out, far + (GAZE[0] - far) * out, out > 0.5 ? () => 0 : round);
