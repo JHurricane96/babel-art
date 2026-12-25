@@ -624,10 +624,12 @@ export interface Figure {
 const CLOUDSEA = `uniform vec4 sea, lair; uniform vec2 here; ${VN3} float seaT;
       vec4 heaps(float s) { return 1.0 - smoothstep(vec4(420.0, 150.0, 55.0, 20.0), vec4(1500.0, 520.0, 190.0, 70.0), vec4(s)); }
       float torn(vec2 w) { float t = sea.w * 0.006; vec2 v = w + 130.0 * (vec2(vn3(vec3(w / 310.0, 151.0 + t)), vn3(vec3(w / 310.0, 157.0 + t))) - 0.5); return vn3(vec3(v / 620.0, 161.0 + t)) + 0.2 * (vn3(vec3(v / 110.0, 163.0 + 2.0 * t)) - 0.5); }
-      float dome(float n, float k) { n = abs(2.0 * n - 1.0); return mix(0.5, min(1.0, 1.25 * n) * (2.0 - min(1.0, 1.25 * n)), k); }
-      float swell(vec2 w, vec4 k) { float t = sea.w; w += t * vec2(1.5, 0.5); vec2 v = w + 150.0 * (vec2(vn3(vec3(w / 420.0, 141.0)), vn3(vec3(w / 420.0, 143.0))) - 0.5);
-        float o = vn3(vec3(w / 1700.0, 129.0)), a = dome(vn3(vec3(v / 430.0, 131.0 + t * 0.003)), k.x), b = k.y > 0.0 ? dome(vn3(vec3((v + 0.4 * t) / 170.0, 133.0 + t * 0.008)), k.y) : 0.5, c = k.z > 0.0 ? dome(vn3(vec3(v / 64.0, 137.0 + t * 0.02)), k.z) : 0.5, d = k.w > 0.0 ? dome(vn3(vec3(v / 25.0, 139.0 + t * 0.05)), k.w) : 0.5;
-        return 0.24 * o + 0.4 * a + (0.35 + 0.65 * a) * (0.23 * b + 0.09 * c + 0.04 * d); }
+      // (round above, and the fold between two of them no sharp line: that looked like paving)
+      float dome(float n, float k) { n = abs(2.0 * n - 1.0); n = sqrt(n * n + 0.016) - 0.05; return mix(0.5, min(1.0, 1.25 * n) * (2.0 - min(1.0, 1.25 * n)), k); }
+      float swell(vec2 w, vec4 k) { float t = sea.w; w += t * vec2(1.5, 0.5); vec2 v = w + 230.0 * (vec2(vn3(vec3(w / 460.0, 141.0)), vn3(vec3(w / 460.0, 143.0))) - 0.5);
+        // (here heaped up, there a smooth sheet)
+        float o = vn3(vec3(w / 1700.0, 129.0)), full = smoothstep(0.28, 0.66, vn3(vec3(v / 900.0, 127.0 + t * 0.002))), a = dome(vn3(vec3(v / 430.0, 131.0 + t * 0.003)), k.x), b = k.y > 0.0 ? dome(vn3(vec3((v + 0.4 * t) / 170.0, 133.0 + t * 0.008)), k.y) : 0.5, c = k.z > 0.0 ? dome(vn3(vec3(v / 64.0, 137.0 + t * 0.02)), k.z) : 0.5, d = k.w > 0.0 ? dome(vn3(vec3(v / 25.0, 139.0 + t * 0.05)), k.w) : 0.5;
+        return 0.24 * o + mix(0.3 + 0.08 * a, 0.42 * a + (0.3 + 0.7 * a) * (0.23 * b + 0.09 * c + 0.04 * d), full); }
       vec4 cloudsea(vec3 ray, float far, float mu) {
         float up = eye.y - sea.x, A = sea.z, ta = max(0.0, (up - 0.5 * A) / -ray.y), tb = min((up + 0.5 * A) / -ray.y, 60000.0); if (ta > far || up < 0.5 * A) return vec4(0.0);
         const int N = 18; float s = (tb - ta) / float(N), was = 1e9, hit = tb; vec4 k = heaps(s + 0.0012 * ta);
