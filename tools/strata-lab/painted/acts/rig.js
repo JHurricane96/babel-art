@@ -20,3 +20,5 @@ const camera = (keys, { hold, soft = 2.2, over = 1.7 } = {}) => (t, dt) => {
   c.y = Math.max(c.y, evenly("floor", P.height(c.x, c.z) + over, d, 3));
   return { ...c, yaw: Math.atan2(g.x - c.x, g.z - c.z), pitch: Math.atan2(g.y - c.y, Math.hypot(g.x - c.x, g.z - c.z)) };
 };
+/** Nobody else about: for a close look at the three alone. */
+const alone = () => { for (const h of P.herds.all) if (h.site !== -9) h.until ??= P.time() - 9; };
