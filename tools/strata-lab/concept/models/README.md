@@ -102,12 +102,18 @@ trees (`TREE_KINDS`): all 22 are there. `season` ("autumn", or 0 to 1) turns tho
   forked low...). Past 5 the habits come round again, each tree its own.
 - **`h`** sets the height in metres; without it the seed picks one from Vista's range. Scaling the mesh does as well.
 - `normals`, `wind` and `open` are there as for every tree. Leaf normals point out of the crown.
+- `studio/afloat.ts oak rootwood:0:2` finds what hangs in the air by itself, in all three versions (seeds 0 to 5, or from:to).
 - `studio/sheet.ts OUT.png oak pine` draws the versions side by side in Node in a few seconds and checks them: triangles,
   outline, how much sky each covers, tone, and that no mass floats free of the tree. Judge the look painted, on land.
 
 A kind is a function that grows wood and hangs masses on it (`Grow`), and a `Style`: `painted-kinds.ts` has the broad
 crowns and the spires, `painted-odd.ts` the umbrellas, columns, palms, giants and dead wood, `painted-forms.ts` the ways of
 growing they share. Leaves big enough to be painted by themselves (palm, fern, banana) are `Grow.frond`.
+
+**Sprays.** A crown whose leaves shall be seen as leaves is drawn as triangles with a picture cut into them, and not as thousands of small ones: `Style.spray` (`long`, m, and `wide`, a share of that). Such a stroke is marked in
+`MeshData.cut`, one byte to a corner: 0 no spray; else 1 + which corner (0 left foot, 1 tip, 2 right foot) + 4 × a number, of which the last three bits say which of the eight sprays. `sprays.ts` makes the picture (512 × 64, two
+channels: how far inside a leaf, 128 its edge; how light, 128 as painted), with its smaller versions, which leave as much sky as the first. Whoever draws the mesh looks it up, throws away what is under one half and multiplies the
+colour by twice the second. All three versions are made of them, fewer and larger ones farther off, so nothing else is seen when one gives way to the next. Without the cut the tree is a heap of large triangles.
 
 ### Painted shrubs and rocks (`painted-shrubs.ts`, `painted-rocks.ts`)
 
@@ -184,7 +190,7 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 | `ruin` | a gate, a round tower, a wall with a window, a tower's corner, a row of columns (seed 4), two arches: 5 to 9 m, ivy on them | 500 / 1,800 / 9,500 | mild, warm and dry country: one in sight at a time; seed 4 suits dry shores |
 | `plankbridge` | planks on two logs along x, `span` m long (8), 1.1 to 1.7 m wide; some with rails | 280 / 750 / 1,500 | over a stream: its origin is the middle of the deck, whose ends are at y = 0; its footings go 1.5 m down |
 | `stonebridge` | great slabs of grey stone laid flat on stacked piers, `span` m long (8), 1.4 to 2.1 m wide; 2 and 5 with a kerb of stones along one side, 1 and 4 with a slab that sags | 750-960 / 2,630-3,230 / 3,940-5,030 | over a brook on the moor; laid as `plankbridge` is: its origin the middle of the deck, the ends at y = 0, level all along (within 6 cm); its piers go 2.2 m down |
-| `rootwood` | the tree of the flooded forest: a low broad crown on high arching roots, 13 to 17 m; y 0 the water, roots go 2.5 m under it | 720 / 2,960 / 17,500 | in water to 2.5 m deep, in stands, some near enough to walk under |
+| `rootwood` | the tree of the flooded forest: a broad crown on dark, forked, arching roots, six outlines from 11 to 19 m (seeds 0 to 5); y 0 the water, roots go 2.5 m under it; its leaves are cut out of its strokes ("Sprays") | 150 / 1,290 / 11,800 | in water to 2.5 m deep, in stands, some near enough to walk under |
 | `boardwalk` | planks on posts along x, `span` long, y 0 the water | 160 / 360 / 670 | over a channel, end to end over a bog |
 | `flatboat` | a flat boat, y 0 the water; seeds differ in who and what is in it | 510 / 1,100 / 3,300 | on still water |
 | `lotusbed` | pads and pink flowers standing out of the water, 0.9 m | 250 / 700 / 3,200 | still water to 2.5 m deep, in fields |

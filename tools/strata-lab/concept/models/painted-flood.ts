@@ -14,6 +14,8 @@ const DEEP = 2.5;
 
 /** Where its roots meet and its trunk begins, a share of its height. */
 export const KNOT = [0.36, 0.33, 0.39, 0.35, 0.32, 0.37];
+/** How high the six habits stand to each other: not one level roof over the water. */
+const HIGH = [1, 0.86, 1.24, 1.06, 1.1, 0.78];
 export function rootwood(g: Grow, habit: number): Style {
   broad(
     g,
@@ -37,7 +39,7 @@ export function rootwood(g: Grow, habit: number): Style {
   l.p.splice(0, j, add(p, [0, -1.5 * r, 0]), add(p, [0, -0.7 * r, 0]), p), l.r.splice(0, j, 0.25 * r, 0.85 * r, 1.12 * r), l.w.splice(0, j, 0, 0, 0);
   return {
     leaf: ["#1d3322", "#345a2e", "#577d3d", "#93a75a"],
-    spray: { long: 0.5, wide: 0.8 },
+    spray: { long: 0.58, wide: 0.8 },
     accent: "#b3a653",
     bark: barky(["#3b3429", "#5f5444", "#7f725e"]),
     dab: 0.34,
@@ -92,10 +94,18 @@ const pow = r_(R, 1.7, slant ? 2 : 3.2), y = (f: number) => y0 * (1 - (f / 1.12)
 }
 /** Those roots drawn: of the trunk's own bark, wet and dark at the water with green over it, moss along their backs, hair where they are wet; and creepers let down from the crown, each a stem with its leaves on it. */
 function arches(p: Plan, detail: number, seed: number): MeshData[] {
-  const { h } = p, m = new Mesh("bark"), fol = new Mesh("foliage"), cs = colours("#2a241c", "#4b4134", "#6d604d"), weed = hex("#3d4a27"), moss = colours("#38461f", "#66743a"), mud = hex("#1d1b15"), all = rooted(p, seed), hair = colours("#241f17", "#4a4a2c");
+  const { h } = p, m = new Mesh("bark"), fol = new Mesh("foliage"), cs = colours("#211d18", "#3c342b", "#574c3e"), weed = hex("#3d4a27"), moss = colours("#38461f", "#66743a"), mud = hex("#1d1b15"), all = rooted(p, seed), hair = colours("#241f17", "#4a4a2c");
   for (const o of all) {
-    if (o.rank > [1, 2, 3][detail]) continue;
-    const seg = [[3, 5, 9], [4, 6, 12], [3, 4, 7], [2, 2, 3]][o.rank][detail], sides = [[4, 5, 8], [3, 3, 5], [3, 3, 4], [3, 3, 3]][o.rank][detail], l: Limb = { p: [], r: [], w: [] }, e = (a: number) => h1(o.k * 3.7 + a * 1.9 + seed);
+    if (o.rank > [1, 1, 3][detail]) continue;
+    if (!detail) {
+      // far off a root is one bent stroke, broad side to whoever looks along the water, and the next one across it
+      const [a, b, c] = [0, 0.5, 0.86].map((t) => curve(o.ps, t)), out = norm([c[0] - a[0], 0, c[2] - a[2]]), side: V3 = o.k % 2 ? UP : [-out[2], 0, out[0]], w = o.r0 * (o.rank ? 2.6 : 3), n = norm(along(out, UP, 0.5)), col = (y: number) => ramp(cs, 0.25 + 0.25 * h1(o.k * 3.3) + 0.3 * clamp(y / (0.3 * h)));
+      if (o.rank && o.k % 3 === 0) continue;
+      const v = [m.v(along(a, side, w / 2), col(a[1]), n, 0, 0.7), m.v(along(a, side, -w / 2), col(a[1]), n, 0, 0.7), m.v(along(b, side, w * 0.4), col(b[1]), n, 0, 0.7), m.v(along(b, side, -w * 0.4), col(b[1]), n, 0, 0.7), m.v(c[1] > 0 ? [c[0], -0.3, c[2]] : c, mud, n, 0, 0.6)];
+      m.tri(v[0], v[1], v[2]), m.tri(v[1], v[3], v[2]), m.tri(v[2], v[3], v[4]);
+      continue;
+    }
+    const seg = [[3, 3, 7], [4, 4, 9], [3, 3, 5], [2, 2, 3]][o.rank][detail], sides = [[4, 4, 7], [3, 3, 4], [3, 3, 3], [3, 3, 3]][o.rank][detail], l: Limb = { p: [], r: [], w: [] }, e = (a: number) => h1(o.k * 3.7 + a * 1.9 + seed);
     for (let i = 0; i <= seg; i++) {
       const s = i / seg, c = curve(o.ps, s), crook = detail && o.rank < 3 ? 0.55 * o.r0 * Math.sin(s * (9 + 5 * e(1)) + o.k) * Math.sin(Math.PI * s) : 0;
       l.p.push([c[0] + crook * Math.cos(o.k * 2.1), c[1] + 0.6 * crook * Math.cos(s * 14 + o.k), c[2] + crook * Math.sin(o.k * 2.1)]), l.w.push(0);
@@ -109,7 +119,7 @@ function arches(p: Plan, detail: number, seed: number): MeshData[] {
     }, { open: 0.8, relief: o.rank < 3 && detail ? (i, k) => 1 + 0.2 * Math.cos(((k / sides) * 2 + i * 0.09) * TAU + o.k) + 0.16 * (h1(k * 5.3 + o.k) - 0.5) + 0.1 * (h1(k * 3.1 + i * 7.9 + o.k) - 0.5) : undefined });
     if (detail < 2) continue;
     // root hair: from what is wet, and from the end of what hangs in the air
-    const tip = o.ps[o.ps.length - 1], many = o.rank === 3 ? (tip[1] > 0 ? 5 : 0) : o.rank === 0 ? 7 : 5;
+    const tip = o.ps[o.ps.length - 1], many = o.rank === 3 ? (tip[1] > 0 ? 4 : 0) : o.rank === 0 ? 5 : 3;
     for (let j = 0; j < many; j++) {
       let s = 0.94; if (o.rank < 3) { const y = 0.12 + 0.85 * e(j + 5); s = 0.5; for (let a = 0.3, b = 1, q = 0; q < 12; q++) (s = (a + b) / 2), curve(o.ps, s)[1] > y ? (a = s) : (b = s); }
       const c = at(l, s), g = azel(j * 2.4 + o.k, 0), f = along(c.p, g, 0.75 * c.r), L = Math.min(f[1] + 0.02, 0.16 + 0.34 * e(j + 9));
@@ -117,9 +127,9 @@ function arches(p: Plan, detail: number, seed: number): MeshData[] {
     }
   }
   // creepers from the under side of the crown: none to the water
-  if (detail) {
+  if (detail === 2) {
     const limbs = p.wood.filter((w) => w.level === 1), cg = colours("#2c4426", "#557338", "#8ea04f"), cane = hex("#4a4a2c");
-    for (let i = 0, count = detail === 2 ? 11 : 6; i < count && limbs.length; i++) {
+    for (let i = 0, count = 9; i < count && limbs.length; i++) {
       const w = limbs[i % limbs.length], b = at(w.l, 0.42 + 0.5 * h1(i * 3.1 + seed)), L = Math.min(b.p[1] - 1.6, h * (0.14 + 0.2 * h1(i * 1.7 + seed))), sway: V3 = mul(azel(i * 2.4, 0), 0.03 * h), ps: V3[] = [along(b.p, UP, -0.5 * b.r), add(along(b.p, UP, -0.5 * L), sway), along(b.p, UP, -L)], k = detail === 2 ? 8 : 4;
       if (L < 0.8) continue;
       // its stem, to be seen all the way
@@ -340,7 +350,7 @@ const lotusbed: Model = (seed, P) => {
 
 // ------------------------------------------------------------
 
-export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [760, 3500, 17000], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
+export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [150, 1300, 12000], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
 export const FLOOD_GROWN = { rootwood: [rootwood, [12, 16]] as [typeof rootwood, [number, number]] };
 const kept = new Map<string, Plan>();
 export const FLOOD: Record<string, Model> = {
@@ -349,7 +359,7 @@ export const FLOOD: Record<string, Model> = {
       detail = detailOf(P);
     let p = kept.get(key);
     if (!p) {
-      p = plan(rootwood, [12, 16], seed, P.h === undefined ? undefined : Number(P.h));
+      p = plan(rootwood, [12 * HIGH[habitOf(seed)], 16 * HIGH[habitOf(seed)]], seed, P.h === undefined ? undefined : Number(P.h));
       if (kept.size > 11) kept.delete(kept.keys().next().value!);
       kept.set(key, p);
     }
