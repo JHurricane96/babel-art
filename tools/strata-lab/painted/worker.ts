@@ -4,7 +4,9 @@ import { generateWorld } from "../../../engine/strata/world2d";
 import { TREE_KINDS, hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt } from "../vista/journey";
-import { biomeAt, land, landFromWorld, setLand, shaped } from "../vista/land";
+import { ALOFT } from "../vista/aloft";
+import { biomeAt, land, landFromWorld, onTop, setLand, shaped } from "../vista/land";
+import { roomAloft } from "./island";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
@@ -26,6 +28,18 @@ export const keeps = (x: number, z: number, wood: number) => {
   return hash2(c, r, 77) < (wood ? 0.1 : 0.3);
 };
 
+/** The land under floating islands, as far as it matters how rough it is: straight across from one side to the other, row by row. */
+function under(h: Float32Array, aloft: Uint8Array, n: number) {
+  const o = h.slice();
+  for (let i = 0; i < o.length; i++) {
+    if (!aloft[i]) continue;
+    const a = i - 1, row = Math.floor(i / n) * n;
+    while (i < row + n && aloft[i]) i++;
+    const p = a >= row ? h[a] : i < row + n ? h[i] : 0, q = i < row + n ? h[i] : p;
+    for (let k = a + 1; k < i; k++) o[k] = p + ((q - p) * (k - a)) / (i - a);
+  }
+  return o;
+}
 /** (Its crown hangs to the ground, and is coarse from close by.) */
 const WILLOW = TREE_KINDS.findIndex((t) => t.name === "willow");
 /** Whether no point of the way comes within `r` metres: nobody walks through a tree's crown. */
@@ -82,9 +96,9 @@ function work(job: any) {
       coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)],
       // (a trial day ends where the last of its countries does)
       parts = job.land.route?.parts;
-    post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9)) });
+    post({ coarse, coarseAt, from, spots: job.spots ?? onTop(() => spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9))) });
   } else if (job.type === "spot") {
-    post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built) });
+    post({ spot: onTop(() => spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built)) });
   } else if (job.type === "show") {
     post({ shown: show(job.road, job.total, job.wanted, job.after) });
   } else if (job.type === "countries") {
@@ -109,7 +123,9 @@ function work(job: any) {
     post({ spur: spur(job.road, job.place) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
-      b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, undefined, job.sketch),
+      // (the fine land tells the floating islands' tops, and what grows on them; the others what lies below)
+      aloft = <T>(f: () => T) => (job.gi ? f() : onTop(f)),
+      b = aloft(() => buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, undefined, job.sketch)),
       few: number[] = [],
       T = b.trees,
       exact = b.exact;
@@ -119,21 +135,27 @@ function work(job: any) {
         const at = (Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n + Math.round((T[i] - job.spec.x0) / job.spec.cell);
         // (on a part that is only sketched: as it will be)
         const q = exact?.(at);
-        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3])) continue;
+        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || !roomAloft(T[i], T[i + 2], 1 + 0.12 * T[i + 3])) continue;
         const o = native(q?.biome ?? b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
         few.push(T[i], T[i + 1], T[i + 2], o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3], o.kind, T[i + 5]);
       }
-    const far = (x: number, z: number, r: number) => clear(way, x, z, r),
-      own = job.gi ? undefined : landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far, exact);
+    const far = (x: number, z: number, r: number) => clear(way, x, z, r) && roomAloft(x, z, 0.4 * r),
+      own = job.gi ? undefined : onTop(() => landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far, exact));
     for (const v of own?.tall ?? []) few.push(v);
     b.trees = T && Float32Array.from(few);
-    const low = job.gi ? undefined : Float32Array.from([...lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far), ...own!.low]);
-    post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
+    const low = job.gi ? undefined : Float32Array.from([...onTop(() => lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far)), ...own!.low]);
+    // (how much of its shape is lost with fewer points is asked of the land below: that is what is drawn with fewer)
+    const lies = b.aloft ? under(b.h, b.aloft, job.spec.n) : b.h;
+    if (b.aloft) for (let i = 0; i < b.aloft.length; i++) if (b.aloft[i]) b.kind[i * 2 + 1] === 255 ? (b.kind[i * 2] |= ALOFT) : (b.kind[i * 2 + 1] |= ALOFT);
+    delete b.aloft;
+    post({ band: { ...b, low, off: job.gi < 2 ? coarser(lies, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
   } else if (job.type === "farther") {
     const world = farther(job.heights, job.spec);
     post({ world }, world.map((o) => o.buffer));
   } else if (job.type === "site") {
-    const o = site(job.way, job.seed, job.kind, false, job.nth, job.lane);
+    // (a house on a floating island stands on that; the island itself, and a bridge, over the land)
+    const make = () => site(job.way, job.seed, job.kind, false, job.nth, job.lane),
+      o = /^(isle|ropes)\b/.test(job.kind ?? "") ? make() : onTop(make);
     post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
   } else if (job.type === "beast") {
     const b = posesOf(job.kind, job.detail);

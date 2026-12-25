@@ -7,7 +7,8 @@ import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
-import { ALOFT, COAST, LONG, type NewShape, aloft, canyon, coast, coastEdge, flood, floodWood, isleOf, moor, shoreAt } from "./newlands";
+import { Top } from "../vista/aloft";
+import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, canyon, coast, coastEdge, flood, floodWood, isleEdge, isleTop, moor, shoreAt } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -860,6 +861,32 @@ export function placed(name: string, s: number, d: number): Placed | undefined {
 }
 const COASTS = AT["Sea cliffs"];
 const ALOFTS = AT["Floating islands"];
+/** The floating islands, for whoever asks from on top of them (../vista/aloft.ts). Those on the way lie in its own measure, for their two ends are where the bridges want them; those one only sees keep their shape however the way bends. */
+function islands(): Top[] {
+  const o = ways.get(ALOFTS + 1);
+  if (!o) return [];
+  return ISLES.map((q, k) => {
+    const p = placed("Floating islands", q.s, q.d)!;
+    // (as high as the land has it at its middle, all of it: water lies level)
+    ground(p.x, p.z);
+    const base = S.level - ALOFT.water,
+      of = (x: number, z: number): [number, number] => {
+        if (!q.way) return [(x - p.x) * p.on[0] + (z - p.z) * p.on[1], (x - p.x) * p.out[0] + (z - p.z) * p.out[1]];
+        o.way.ask(x, z);
+        return [o.way.in(o.way.s) - q.s, o.way.d * o.side];
+      },
+      to = (u: number, v: number): [number, number] => {
+        if (!q.way) return [p.x + u * p.on[0] + v * p.out[0], p.z + u * p.on[1] + v * p.out[1]];
+        const e = placed("Floating islands", q.s + u, v)!;
+        return [e.x, e.z];
+      };
+    return new Top(p.x, p.z, IDS[ALOFTS][0], Array.from({ length: 720 }, (_, i) => (i / 720) * 2 * Math.PI).map((a) => to(isleEdge(k, a) * Math.cos(a), isleEdge(k, a) * Math.sin(a))), (x, z) => {
+      const [u, v] = of(x, z),
+        { h, level } = isleTop(k, q.s + u, q.d + v, x, z);
+      return { h: base + h, level: level > -1e8 ? base + level : -1e9 };
+    }, !!q.way);
+  });
+}
 const FLOODED = AT["Flooded forest"] + 1;
 /** How thick the flooded forest stands at a place (0 to 1; -1: it is not there, or this is not it). */
 export function floodedAt(x: number, z: number) {
@@ -1167,6 +1194,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       return y;
     },
     whole: (x, z) => depth[cell(x, z)] >= 5,
+    tops: islands,
     sure(x, z) {
       const c = cell(x, z),
         b = calm[c] - 1;
@@ -1182,13 +1210,13 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
           if (s + 160 * (vnoise(x / 130, z / 130, 645) - 0.5) + 0.35 * Math.max(0, -d) > COAST.fjord[0] - 130) return IDS[AT["Sea cliffs"]][2];
         }
       }
-      // (the wood in the valley under the floating islands, and what is on them and on the cliff paths)
+      // (the wood in the valley under the floating islands, and what is on the cliff paths. What is on the islands they say themselves: `islands`)
       if (region[c] - 1 === ALOFTS && depth[c] >= 2) {
         const o = ways.get(region[c]);
         if (o) {
           o.way.ask(x, z);
           const s = o.way.in(o.way.s), d = o.way.d * o.side, side = s < 2376 ? d : -d;
-          return IDS[ALOFTS][!isleOf(s, d) && (side > 34 || (s > ALOFT.wall[1] && s < ALOFT.back[0])) && s > 560 && s < 4440 ? 1 : 0];
+          return IDS[ALOFTS][(side > 34 || (s > ALOFT.wall[1] && s < ALOFT.back[0])) && s > 560 && s < 4440 ? 1 : 0];
         }
       }
       if (b >= 0 && region[c] - 1 === AT["Sand dunes"]) {

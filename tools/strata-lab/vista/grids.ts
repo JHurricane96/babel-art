@@ -3,10 +3,13 @@
 // where there is water), its normal and hollowness (for shading), the woods' density, what the
 // ground is (KIND) and its biome. The fine grid also says where its trees stand and how far the
 // nearest road is.
-import { G, GK, biomeAt, ground, kindOf, pickTree, woodsOf } from "./land";
+import { LEDGE } from "./aloft";
+import { G, GK, biomeAt, ground, kindOf, pickTree, tops, woodsOf } from "./land";
 import { type GridSpec, KIND, TREE_KINDS, hash2, hypot2, hypot3, nearest } from "./common";
 
 export interface Band {
+  /** Where it is a floating island's (not 0), if there is one in it. */
+  aloft?: Uint8Array;
   gi: number;
   r0: number;
   r1: number;
@@ -42,6 +45,9 @@ export const PART = 128;
  * the ground is asked in full where one may stand (`exact`). */
 export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route: number[][], wade = 0, most = g.n, sketch?: Uint8Array): Band {
   // (`most`: how many rows the grid has, where a band is only part of its columns)
+  // (floating islands, for who asks from on top, `onTop`: 1 where the ground is an island's, 2 where that is bare, at its edge and beyond. Their parts are never only sketched)
+  const lofty = gi ? [] : tops().filter(({ x, z, reach }) => x + reach > g.x0 && x - reach < g.x0 + g.n * g.cell && z + reach > g.z0 + (r0 - 4) * g.cell && z - reach < g.z0 + (r1 + 4) * g.cell);
+  if (sketch && lofty.length) sketch = sketch.map((v, part) => (lofty.some(({ x, z, reach }) => x + reach > g.x0 + part * PART * g.cell && x - reach < g.x0 + (part + 1) * PART * g.cell) ? 0 : v));
   const n = g.n,
     M = 4,
     ra = Math.max(0, r0 - M),
@@ -51,6 +57,15 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
     surf = new Float32Array(rows * n),
     wk = new Uint8Array(rows * n),
     DR = new Float32Array(rows * n);
+  const up = lofty.length ? new Uint8Array(rows * n) : undefined,
+    /** Whether two points are both on an island, or both below. */
+    alike = (i: number, j: number) => !up || !up[i] === !up[j];
+  for (const t of lofty)
+    for (let r = Math.max(ra, Math.floor((t.z - t.reach - g.z0) / g.cell)); r < Math.min(rb, (t.z + t.reach - g.z0) / g.cell); r++)
+      for (let c = Math.max(0, Math.floor((t.x - t.reach - g.x0) / g.cell)); c < Math.min(n, (t.x + t.reach - g.x0) / g.cell); c++) {
+        const i = t.inside(g.x0 + c * g.cell, g.z0 + r * g.cell);
+        if (i > -LEDGE) up![(r - ra) * n + c] = i < 0.5 ? 2 : 1;
+      }
   for (let r = ra; r < rb; r++) {
     const z = g.z0 + r * g.cell;
     for (let c = 0; c < n; c++) {
@@ -167,10 +182,10 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         i = li * n + c,
         o = (r - r0) * n + c,
         gh = groundH[i],
-        xl = c > 0 ? i - 1 : i,
-        xr = c < n - 1 ? i + 1 : i,
-        zd = li > 0 ? i - n : i,
-        zu = li < rows - 1 ? i + n : i,
+        xl = c > 0 && alike(i, i - 1) ? i - 1 : i,
+        xr = c < n - 1 && alike(i, i + 1) ? i + 1 : i,
+        zd = li > 0 && alike(i, i - n) ? i - n : i,
+        zu = li < rows - 1 && alike(i, i + n) ? i + n : i,
         hx = (groundH[xr] - groundH[xl]) / ((xr - xl) * cell || 1),
         hz = (groundH[zu] - groundH[zd]) / (((zu - zd) / n) * cell || 1),
         slope = hypot2(hx, hz),
@@ -179,10 +194,10 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       let avg = 0,
         cnt = 0;
       // (R cells east, west, north and south, in that order.)
-      if (c + R < n) (avg += groundH[i + R]), cnt++;
-      if (c - R >= 0) (avg += groundH[i - R]), cnt++;
-      if (li + R < rows) (avg += groundH[i + R * n]), cnt++;
-      if (li - R >= 0) (avg += groundH[i - R * n]), cnt++;
+      if (c + R < n && alike(i, i + R)) (avg += groundH[i + R]), cnt++;
+      if (c - R >= 0 && alike(i, i - R)) (avg += groundH[i - R]), cnt++;
+      if (li + R < rows && alike(i, i + R * n)) (avg += groundH[i + R * n]), cnt++;
+      if (li - R >= 0 && alike(i, i - R * n)) (avg += groundH[i - R * n]), cnt++;
       const hollow = cnt ? Math.max(0, Math.min(1, 0.5 + (avg / cnt - gh) / (cell * R * 0.6))) : 0.5;
       const nl = hypot3(hx, 1, hz),
         nx = water && !wade ? 0 : -hx / nl,
@@ -198,6 +213,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       else if (water) k = water === 4 ? KIND.STILL : water === 3 ? KIND.LAVA : water === 2 ? KIND.LAKE : KIND.RIVER;
       else if (DR[i] < 4 && cell <= 16) k = KIND.SHORE;
       else (k = kindOf(x, z, gh, slope, b)), (forest = GK.forest), (edge = GK.edge);
+      if (up?.[i] === 2) (k = KIND.SAND), (forest = edge = 0);
       h[o] = surf[i];
       nrm[o * 4] = Math.round((nx * 0.5 + 0.5) * 255);
       nrm[o * 4 + 1] = Math.round((nz * 0.5 + 0.5) * 255);
@@ -225,7 +241,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       if (t) trees.push(...t);
     }
   }
-  return { gi, r0, r1, h, nrm, road, kind, trees: gi === 0 ? Float32Array.from(trees) : undefined, exact: sketch && ((o) => (sketch[((o % n) / PART) | 0] ? full(r0 + Math.floor(o / n), o % n) : undefined)) };
+  return { gi, r0, r1, h, nrm, road, kind, trees: gi === 0 ? Float32Array.from(trees) : undefined, aloft: up?.slice((r0 - ra) * n, (r1 - ra) * n), exact: sketch && ((o) => (sketch[((o % n) / PART) | 0] ? full(r0 + Math.floor(o / n), o % n) : undefined)) };
 }
 
 /** Whether a cell grows a tree, if it is drawn `p` (0 to 1) there: thick in the woods, thinning to their edge; outside, a wood thins out into the open over some tens of metres (from a third of its density

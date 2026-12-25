@@ -2,6 +2,8 @@
 // square patches, finer near the camera, whose heights the vertex shader reads. What the ground is comes from the same
 // grids, softened where one kind meets the next. Everything on the card is in metres from the origin O of the place
 // being shown: x east, y up (above the sea), z south (three's way round; the land's own z runs north).
+import { ALOFT, type Top } from "../vista/aloft";
+import { net } from "./island";
 import * as THREE from "three";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { ROCKS } from "../../../engine/strata/world2d";
@@ -31,7 +33,17 @@ uniform sampler2D h0, h1, h2, n0, n1, n2, k0, k1, k2, biomes, rocks; uniform vec
 bool within(vec4 g, vec2 p) { vec2 f = (p - g.xy) / g.z; return all(greaterThanEqual(f, vec2(1.0))) && all(lessThan(f, vec2(g.w - 2.0))); }
 float readH(sampler2D t, vec4 g, vec2 p) { vec2 f = clamp((p - g.xy) / g.z, vec2(0.0), vec2(g.w - 1.001)); ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i);
   return mix(mix(texelFetch(t, i, 0).r, texelFetch(t, i + ivec2(1, 0), 0).r, u.x), mix(texelFetch(t, i + ivec2(0, 1), 0).r, texelFetch(t, i + ivec2(1, 1), 0).r, u.x), u.y); }
-float landH(vec2 p) { return within(g0, p) ? readH(h0, g0, p) : within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); }
+/** Floating islands: the fine land tells their tops, and its cells there are marked (../vista/aloft.ts, ALOFT). Whoever draws the land itself defines BELOW, and sets "below" where it is the land under them that is meant: that is
+ * told by the middle grid, wherever one of the cells round a place is an island's. */
+bool aloftCell(ivec2 o) { ivec2 t = ivec2(texelFetch(k0, o, 0).rg * 255.0 + 0.5); return t.y > 127 && (t.y != 255 || t.x > 127); }
+bool aloftAt(vec2 p) { ivec2 i = ivec2(floor((p - g0.xy) / g0.z)); return aloftCell(i) || aloftCell(i + ivec2(1, 0)) || aloftCell(i + ivec2(0, 1)) || aloftCell(i + ivec2(1, 1)); }
+bool below = false;
+#ifdef BELOW
+bool fineAt(vec2 p) { return within(g0, p) && !(below && aloftAt(p)); }
+#else
+#define fineAt(p) within(g0, p)
+#endif
+float landH(vec2 p) { return fineAt(p) ? readH(h0, g0, p) : within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); }
 /** The fine land under any water: its height, and how deep the water over it stands (m; under 0: dry, by so much). */
 bool wetCell(ivec2 o) { return int(texelFetch(k0, o, 0).g * 255.0 + 0.5) == 255; }
 vec2 bedAt(vec2 p) { vec2 f = clamp((p - g0.xy) / g0.z, vec2(0.0), vec2(g0.w - 1.001)); ivec2 i = ivec2(floor(f)); vec2 u = f - vec2(i); float top = -1e9, bed[4]; bool wet[4];
@@ -43,7 +55,7 @@ float wetBeside(vec2 p) { vec2 f = clamp((p - g0.xy) / g0.z, vec2(0.0), vec2(g0.
 /** The water's level at a place, or by it, within r m (-1e9: none). */
 float levelBy(vec2 p, float r) { ivec2 o = ivec2(floor((p - g0.xy) / g0.z + 0.5)); if (wetCell(o)) return texelFetch(h0, o, 0).r;
   for (int k = 0; k < 16; k++) { float a = float(k) * 0.7854 + (k > 7 ? 0.39 : 0.0); ivec2 q = clamp(o + ivec2(round(vec2(cos(a), sin(a)) * r * (k > 7 ? 1.0 : 0.5) / g0.z)), ivec2(0), ivec2(int(g0.w) - 1)); if (wetCell(q)) return texelFetch(h0, q, 0).r; } return -1e9; }
-vec4 landN(vec2 p) { return within(g0, p) ? texture(n0, ((p - g0.xy) / g0.z + 0.5) / g0.w) : within(g1, p) ? texture(n1, ((p - g1.xy) / g1.z + 0.5) / g1.w) : texture(n2, ((p - g2.xy) / g2.z + 0.5) / g2.w); }
+vec4 landN(vec2 p) { return fineAt(p) ? texture(n0, ((p - g0.xy) / g0.z + 0.5) / g0.w) : within(g1, p) ? texture(n1, ((p - g1.xy) / g1.z + 0.5) / g1.w) : texture(n2, ((p - g2.xy) / g2.z + 0.5) / g2.w); }
 /** The biome's colours: 0 grass, 1 leaf, 2 earth; and 3, how tall its grass is, how much of it, how many flowers. */
 /** (And beside them, in 7, the rocks' colours: one picture for both, for the land's shader has none to spare, limits.mjs.) */
 vec4 biome(int b, int what) { return texelFetch(biomes, ivec2(what, b), 0); }`;
@@ -65,6 +77,8 @@ function tables() {
     const o = ownOf(i);
     d.set([...lin(o.stone ?? "#808080").toArray(), o.stone ? (o.share ?? 1) : 0], (i * COLS + 8) * 4), d.set([o.bare ?? 0, o.pure ?? 0, o.ripples ?? 0, o.plates ?? 0], (i * COLS + 9) * 4);
   });
+  // (and once more for each country's floating islands, whose cells are marked: ../vista/aloft.ts)
+  BIOMES.forEach((_, i) => [[0, 7], [8, COLS]].forEach(([a, b]) => d.copyWithin(((i + ALOFT) * COLS + a) * 4, (i * COLS + a) * 4, (i * COLS + b) * 4)));
   const t = new THREE.DataTexture(d, COLS, 256, THREE.RGBAFormat, THREE.FloatType);
   t.needsUpdate = true;
   return t;
@@ -207,7 +221,7 @@ export class Grids {
       t = -1e9;
       const n = 8,
         H = this.points;
-      for (let r = 0; r <= n; r++) for (let c = 0; c <= n; c++) t = Math.max(t, (H[r * 9 + c] = this.height(x + (c / n) * s, z + (r / n) * s)));
+      for (let r = 0; r <= n; r++) for (let c = 0; c <= n; c++) t = Math.max(t, (H[r * 9 + c] = this.land(x + (c / n) * s, z + (r / n) * s)));
       // (between points: as much again as the land falls and rises from one to the next)
       let step = 0;
       for (let r = 0; r <= n; r++) for (let c = 0; c < n; c++) step = Math.max(step, Math.abs(H[r * 9 + c] - H[r * 9 + c + 1]), Math.abs(H[c * 9 + r] - H[c * 9 + 9 + r]));
@@ -262,7 +276,8 @@ export class Grids {
     const { spec: g, kinds } = this.now[0],
       c = Math.floor((x - g.x0) / g.cell),
       r = Math.floor((z - g.z0) / g.cell);
-    return c < 0 || r < 0 || c >= g.n || r >= g.n ? 255 : kinds[(r * g.n + c) * 2 + 1];
+    const b = c < 0 || r < 0 || c >= g.n || r >= g.n ? 255 : kinds[(r * g.n + c) * 2 + 1];
+    return b === 255 ? b : b & (ALOFT - 1);
   }
   /** Whether there is only a film of water there, that one walks through (regions.ts). */
   film(x: number, z: number) {
@@ -293,17 +308,27 @@ export class Grids {
     }
     return this.anyFilm.is;
   }
-  /** The surface's height (m) at a world place. */
-  height(x: number, z: number) {
+  /** Whether a point of the fine land is a floating island's. */
+  private aloft = (kinds: Uint8Array, i: number) => kinds[i * 2 + 1] >= ALOFT && (kinds[i * 2 + 1] !== 255 || kinds[i * 2] >= ALOFT);
+  /** Whether it is an island's top that lies at a world place. */
+  isle(x: number, z: number) {
+    const { spec: g, kinds } = this.now[0], c = Math.floor((x - g.x0) / g.cell), r = Math.floor((z - g.z0) / g.cell);
+    return c >= 0 && r >= 0 && c < g.n && r < g.n && this.aloft(kinds, r * g.n + c);
+  }
+  /** The land's height, under a floating island if there is one. */
+  land = (x: number, z: number) => this.height(x, z, true);
+  /** The surface's height (m) at a world place: on a floating island, if there is one (`below`: under it). */
+  height(x: number, z: number, below = false) {
     for (let gi = 0; gi < 3; gi++) {
-      const { spec: g, heights: H } = this.now[gi],
+      const { spec: g, heights: H, kinds: K } = this.now[gi],
         u = (x - g.x0) / g.cell,
         v = (z - g.z0) / g.cell;
       if (gi < 2 && (u < 1 || v < 1 || u > g.n - 3 || v > g.n - 3)) continue;
       const c = Math.max(0, Math.min(g.n - 2, Math.floor(u))),
         r = Math.max(0, Math.min(g.n - 2, Math.floor(v))),
-        i = r * g.n + c,
-        a = Math.max(0, Math.min(1, u - c)),
+        i = r * g.n + c;
+      if (below && !gi && (this.aloft(K, i) || this.aloft(K, i + 1) || this.aloft(K, i + g.n) || this.aloft(K, i + g.n + 1))) continue;
+      const a = Math.max(0, Math.min(1, u - c)),
         b = Math.max(0, Math.min(1, v - r));
       return (H[i] * (1 - a) + H[i + 1] * a) * (1 - b) + (H[i + g.n] * (1 - a) + H[i + g.n + 1] * a) * b;
     }
@@ -365,24 +390,24 @@ vec3 drifts(vec3 c, vec2 wp) {
  * line between them wanders and frays, as a brush would leave it. */
 vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   vec2 w0 = p + world.xy, q = p; if (d < 260.0) q += 1.7 * (vec2(vn3(vec3(w0 * 0.33, 33.0)), vn3(vec3(w0 * 0.33, 41.0))) - 0.5) + 0.7 * (vec2(vn3(vec3(w0 * 1.7, 13.0)), vn3(vec3(w0 * 1.7, 21.0))) - 0.5);
-  bool fine = within(g0, q); vec4 g = fine ? g0 : within(g1, q) ? g1 : g2; vec2 f = (q - g.xy) / g.z; if (!fine) f += (vec2(vn3(vec3(w0 / g.z * 1.3, 3.0)), vn3(vec3(w0 / g.z * 1.3, 8.0))) - 0.5) * 1.1;
+  bool fine = fineAt(q), up = false; vec4 g = fine ? g0 : within(g1, q) ? g1 : g2; vec2 f = (q - g.xy) / g.z; if (!fine) f += (vec2(vn3(vec3(w0 / g.z * 1.3, 3.0)), vn3(vec3(w0 / g.z * 1.3, 8.0))) - 0.5) * 1.1;
   // one biome's green goes over into the next's across some tens of metres, not at a line
   vec3 gr = vec3(0.0), le = vec3(0.0); vec4 fa = vec4(0.0), fb = vec4(0.0), fz = vec4(0.0); float soft = 0.0, got = 0.0, wide = fine ? 26.0 : g.z * 1.4, turn1 = 6.2832 * vn3(vec3(w0 / wide * 0.9, 17.0));
-  for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); if (b != 255) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
+  for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); /* (no colours of the land below come up on to an island, nor the other way) */ if (k == 0) up = b == 255 ? fine && aloftCell(o) : b > 127; if (b != 255 && (!fine || (b > 127) == up)) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
   gr /= max(got, 1.0); le /= max(got, 1.0); vec4 ln = landN(p); float woods = smoothstep(0.08, 0.7, ln.a + 0.25 * (vn3(vec3(w0 / 11.0, 27.0)) - 0.5));
   ivec2 i = ivec2(floor(f)); vec2 u = smoothstep(0.18, 0.82, f - vec2(i)); vec3 c = vec3(0.0); grass = wet = 0.0; float dry = 0.0; vec3 dc = vec3(0.0);
   int bs = 255; for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5; if (int(t.y) != 255) bs = int(t.y); }
   for (int k = 0; k < 4; k++) {
     ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5;
     float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = int(t.y); if (bi == 255) bi = bs == 255 ? 0 : bs;
-    vec3 x = kindColour(int(t.x), bi, stone, gr, le, woods, a, b); if (fine && b > 0.5) { float a1, b1; x = kindColour(${K.SHORE}, bi, stone, gr, le, woods, a1, b1); } if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
+    vec3 x = kindColour(int(t.x) & 127, bi, stone, gr, le, woods, a, b); if (fine && b > 0.5) { float a1, b1; x = kindColour(${K.SHORE}, bi, stone, gr, le, woods, a1, b1); } if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
     int ki = int(t.x); if (b < 0.5) soft += w * (ki <= ${K.CONIFER} || ki == ${K.SAND} ? 1.0 : ki == ${K.SCREE} ? 0.75 : 0.0);
   }
   // (of one country at each place, not of several mixed: their patches are of other sizes, and mixed sizes tear the pattern where a cell ends. Its border wanders by some tens of metres, and frays)
   if (floors > 0.5 && soft > 0.01) {
     vec2 s = p + 1.7 * (q - p) + wide * (1.1 * (vec2(vn3(vec3(w0 / wide * 0.8, 51.0)), vn3(vec3(w0 / wide * 0.8, 53.0))) - 0.5) + 0.4 * (vec2(vn3(vec3(w0 / wide * 3.1, 55.0)), vn3(vec3(w0 / wide * 3.1, 57.0))) - 0.5));
     ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5);
-    if (b == 255) b = bs; if (b != 255) { fa = biome(b, 4); fb = biome(b, 5); fz = biome(b, 6); }
+    if (b == 255 || (fine && (b > 127) != up)) b = bs; if (b != 255) { fa = biome(b, 4); fb = biome(b, 5); fz = biome(b, 6); }
   }
   // (not on a wall of rock: seen from above there is little of it, and from the side a patch would be a long dash)
   { vec2 nh = ln.rg * 2.0 - 1.0; soft *= 1.0 - smoothstep(0.26, 0.5, dot(nh, nh)); }
@@ -396,10 +421,10 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   return dry > 0.02 && !fine ? dc / dry : c; // (on the fine land the bed is drawn, and goes dark into the water)
 }
 /** Whether there is rock or scree in the cells round a place (or beside them: the borders wander by a cell). */
-bool stonyAt(vec2 p) { bool fine = within(g0, p); vec4 g = fine ? g0 : within(g1, p) ? g1 : g2; ivec2 i = ivec2(floor((p - g.xy) / g.z)); for (int k = 0; k < 9; k++) { ivec2 o = clamp(i + ivec2(k % 3, k / 3) * (fine ? 2 : 1) - (fine ? 1 : 0), ivec2(0), ivec2(int(g.w) - 1)); int t = int((fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).r * 255.0 + 0.5); if (t == ${K.ROCK} || t == ${K.SCREE}) return true; } return false; }
+bool stonyAt(vec2 p) { bool fine = fineAt(p); vec4 g = fine ? g0 : within(g1, p) ? g1 : g2; ivec2 i = ivec2(floor((p - g.xy) / g.z)); for (int k = 0; k < 9; k++) { ivec2 o = clamp(i + ivec2(k % 3, k / 3) * (fine ? 2 : 1) - (fine ? 1 : 0), ivec2(0), ivec2(int(g.w) - 1)); int t = int((fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).r * 255.0 + 0.5); if (t == ${K.ROCK} || t == ${K.SCREE}) return true; } return false; }
 /** What is a region's own (floors.ts, Own): its stone and how much of it, and its habits; and how much lava there is (its cells' corners mixed). */
 float glass = 0.0;
-void ownAt(vec2 p, out vec4 st, out vec4 how, out float hot) { st = how = vec4(0.0); hot = glass = 0.0; bool fine = within(g0, p); vec4 g = fine ? g0 : within(g1, p) ? g1 : g2; vec2 f = (p - g.xy) / g.z; ivec2 i = ivec2(floor(f)), top = ivec2(int(g.w) - 1); vec2 u = f - vec2(i); float got = 0.0;
+void ownAt(vec2 p, out vec4 st, out vec4 how, out float hot) { st = how = vec4(0.0); hot = glass = 0.0; bool fine = fineAt(p); vec4 g = fine ? g0 : within(g1, p) ? g1 : g2; vec2 f = (p - g.xy) / g.z; ivec2 i = ivec2(floor(f)), top = ivec2(int(g.w) - 1); vec2 u = f - vec2(i); float got = 0.0;
   for (int k = 0; k < 4; k++) { ivec2 o = clamp(i + ivec2(k & 1, k >> 1), ivec2(0), top); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).rg * 255.0 + 0.5; float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y); if (int(t.x) == ${K.LAVA}) hot += w; if (int(t.x) == ${K.STILL}) glass += w; if (int(t.y) != 255) { st += w * biome(int(t.y), 8); how += w * biome(int(t.y), 9); got += w; } }
   if (got > 0.0) { st /= got; how /= got; } }
 /** Which rock lies here. The world knows it by squares of some 200 m: their borders are bent and frayed, and one goes over into the next. */
@@ -436,9 +461,12 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 40)}`);
     return s.replace(a, b);
   };
-  const land = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed; ${READ}
-    // (patchAt.w: there is water in it, or by it)
-    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; float sp = patchAt.z / ${squares}.0; vBed = sp < 12.0 && within(g0, p) ? 1.0 : 0.0; float h = vBed > 0.5 ? (patchAt.w > 0.5 ? bedAt(p).x : readH(h0, g0, p)) : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); vP2 = p; return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
+  const land = `attribute vec4 patchAt; varying vec2 vP2; varying vec3 vAt; varying float vBed, vBelow;
+#define BELOW
+${READ}
+    // (patchAt.w: 1, there is water in it, or by it; 2, there is a floating island over it; 3, both; -1, it is the top of such an island, a net of points with heights of their own)
+    vec3 placed() { vec2 p = patchAt.xy + position.xz * patchAt.z; vP2 = p; vBelow = 0.0; if (patchAt.w < -0.5) { vBed = 1.0; return vec3(p.x, position.y, -p.y); }
+      float sp = patchAt.z / ${squares}.0; below = patchAt.w > 1.5; vBelow = below ? 1.0 : 0.0; vBed = sp < 12.0 && fineAt(p) ? 1.0 : 0.0; float h = vBed > 0.5 ? (mod(patchAt.w, 2.0) > 0.5 ? bedAt(p).x : readH(h0, g0, p)) : sp < 90.0 && within(g1, p) ? readH(h1, g1, p) : readH(h2, g2, p); return vec3(p.x, h - position.y * (sp * 1.5 + 1.0), -p.y); }\n`;
   /** The water by us: level, over the fine land's bed; shown where that lies lower. (Further off the land's mesh is the water's surface too.) */
   const pool = `attribute vec4 patchAt; varying vec2 vP2, vRun; varying vec3 vAt; varying float vBed; ${READ}
     // which way it runs (m/s): down its own slope; a lake has none
@@ -452,7 +480,7 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     let f = sh.fragmentShader;
     // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin)
     f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL = mix( dotNL, dotNL * 0.85 + 0.15, grassy );"));
-    f = swap(f, "#define LAMBERT", `#define LAMBERT\nfloat grassy = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
+    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${water ? "" : "#define BELOW\nvarying float vBelow;"}\nfloat grassy = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
       /** Lava: a crust that drifts and breaks, white-hot where it is open. */
 vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(vec3(w / 9.0, 203.0))) - 0.5); float t = windT * 0.05, a = vn3(vec3(q / 5.5 + vec2(t, 0.4 * t), 205.0 + t)), b = vn3(vec3(q / 1.7 + vec2(1.6 * t, 0.0), 207.0 + 2.0 * t)); float open = 1.0 - smoothstep(0.02, 0.24, abs(a - 0.5) + 0.22 * (b - 0.35)); return mix(vec3(0.42, 0.05, 0.008), vec3(3.6, 1.15, 0.16), open * open) * (0.75 + 0.5 * b); }
       vec2 ripples(vec2 q, float t) { return vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.2, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5)); }
@@ -463,7 +491,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
     f = swap(
       f,
       "#include <color_fragment>",
-      `${water ? "float depth = bedAt(vP2).y; if (depth <= 0.0) discard; " : ""}float d = distance(vAt, cameraPosition) * lens, grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0;
+      `${water ? "float depth = bedAt(vP2).y; if (depth <= 0.0) discard; " : "below = vBelow > 0.5; "}float d = distance(vAt, cameraPosition) * lens, grass; vec2 wp = vP2 + world.xy; vec4 nr = landN(vP2); vec2 nh = nr.rg * 2.0 - 1.0;
       // rock in beds, uneven, wherever it is steep; the beds bend a little and stand out by turns
       vec4 oSt, oHow; float hot; ownAt(vP2, oSt, oHow, hot); float steep = length(nh) - oHow.x, fy = 1.2 * fwidth(vAt.y) / 5.2, close = 1.0 - smoothstep(150.0, 900.0, d), edge = 0.0, bf = 0.5; vec3 beds = vec3(0.3);
       // (all that only where rock shows)
@@ -553,6 +581,12 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
     // (as it was, until we have gone a step: there is room for that at the edges)
     if (Math.hypot(cam.x - was.x, cam.z - was.z) < 0.7 && Math.abs(cam.y - was.y) < 0.5 && Math.abs(Math.atan2(Math.sin(cam.yaw - was.yaw), Math.cos(cam.yaw - was.yaw))) < 0.02 && was.px === px * tell.px && was.now === grids.changes) return tell.drawn;
     was = { ...cam, px: px * tell.px, now: grids.changes };
+    for (const { t, mesh: m, at: a } of crowns) {
+      // (from the fine land, once all of it lies there; from farther off its body is seen, whose own top lies half a metre lower)
+      const g = LAND.g0.value, x = t.x - grids.origin.x, z = t.z - grids.origin.z, r = t.reach + 4 * g.z;
+      m.visible = x - r > g.x && z - r > g.y && x + r < g.x + g.z * g.w && z + r < g.y + g.z * g.w;
+      a.setXYZW(0, x, z, 1, -1), (a.needsUpdate = true);
+    }
     const out: number[] = [],
       fx = Math.sin(cam.yaw),
       fz = Math.cos(cam.yaw),
@@ -585,7 +619,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
     for (let i = 0; i < n; i++) {
       const o = order[i] * 4,
         [x, z, s] = [out[o], out[o + 1], out[o + 2]];
-      (at.array as Float32Array).set([x, z, s, s < squares * 12 && grids.wet(x, z, s, squares) ? 1 : 0], i * 4);
+      (at.array as Float32Array).set([x, z, s, (s < squares * 12 && grids.wet(x, z, s, squares) ? 1 : 0) + (crowns.some(({ t }) => x < t.x - grids.origin.x + t.reach && x + s > t.x - grids.origin.x - t.reach && z < t.z - grids.origin.z + t.reach && z + s > t.z - grids.origin.z - t.reach) ? 2 : 0)], i * 4);
     }
     g.instanceCount = n;
     at.needsUpdate = true;
@@ -594,19 +628,47 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
     let k = 0;
     for (let i = 0; i < n; i++) {
       const [x, z, s, w] = (at.array as Float32Array).subarray(i * 4, i * 4 + 4);
-      if (w) (wat.array as Float32Array).set([x, z, s, 0], k++ * 4);
+      if (w % 2) (wat.array as Float32Array).set([x, z, s, 0], k++ * 4);
     }
     wg.instanceCount = k;
     water.visible = k > 0;
     wat.needsUpdate = true;
     return n;
   };
+  /** The tops of the floating islands: each a net of points of its own, painted as the land is. */
+  const crowns: { t: Top; mesh: THREE.Mesh; at: THREE.InstancedBufferAttribute }[] = [],
+    crown = (tops: Top[]) => {
+      for (const c of crowns.splice(0)) mesh.remove(c.mesh), c.mesh.geometry.dispose();
+      for (const t of tops) {
+        const { at: p, tri, round } = net(t, 2.2),
+          n = p.length / 3,
+          v = new Float32Array((n + round) * 3),
+          g = new THREE.InstancedBufferGeometry(),
+          a = new THREE.InstancedBufferAttribute(new Float32Array(4), 4);
+        for (let i = 0; i < n; i++) v.set([p[i * 3], p[i * 3 + 1], -p[i * 3 + 2]], i * 3);
+        // (its edge: the turf hangs down over the rock)
+        for (let i = 0; i < round; i++) {
+          const o = (n - round + i) * 3, j = (i + 1) % round;
+          v.set([v[o] * 1.002, v[o + 1] - 0.7, v[o + 2] * 1.002], (n + i) * 3);
+          tri.push(n - round + i, n - round + j, n + j, n - round + i, n + j, n + i);
+        }
+        g.setAttribute("position", new THREE.BufferAttribute(v, 3));
+        g.setAttribute("patchAt", a);
+        g.setIndex(tri);
+        g.instanceCount = 1;
+        const c = new THREE.Mesh(g, mesh.material);
+        (c.frustumCulled = false), (c.receiveShadow = true), (c.visible = false), (c.renderOrder = 7);
+        mesh.add(c);
+        crowns.push({ t, mesh: c, at: a });
+      }
+      was.now = -1;
+    };
   /** For Test speed: the same land in one flat colour, to tell what its shape costs from what its colours do. */
   let flat: THREE.ShaderMaterial | undefined;
   const painted = mesh.material,
     plain = (on: boolean) => {
       flat ??= new THREE.ShaderMaterial({ uniforms: { ...LAND }, vertexShader: `${land}void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(placed(), 1.0); }`, fragmentShader: "void main() { gl_FragColor = vec4(0.16, 0.2, 0.07, 1.0); }" });
-      mesh.material = on ? (flat as unknown as typeof painted) : painted;
+      for (const m of [mesh, ...crowns.map((c) => c.mesh)]) m.material = on ? (flat as unknown as typeof painted) : painted;
     };
-  return { plain, mesh, water, aim, tell };
+  return { plain, mesh, water, aim, tell, crown };
 }
