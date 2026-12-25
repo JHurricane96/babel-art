@@ -45,4 +45,6 @@ In the sprite Vista the camera followed a party (`vista/main.ts`, the "Trail" sh
 | "Details" | the falls: from where, and moving; mist at their end | after the first picture of the rice |
 | The lead | room (the gap between the walls from 1.3 to some 2.4 km), outlines and sizes (`ISLES`, `isleOutline`), what stands where, the trial page | now |
 
+**Where it stands (08:56 UTC).** The lead's first rough layout is on their branch: the gap between the walls is 2.4 km, six islands on the way (a landing, a ridge, a great one of 600 m with a town, a lake, a crag with a castle and a horn 224 m high behind it, a temple's two halves, gardens in flower on steps), twenty more to be seen, from 17 to 150 m, 26 m below the way to 236 m above it. Two streams come down the steps, over the way and out over the edge (`BURNS`). Open: the rock under the large ones (the artist is on it: it was made for 200 m), the falls themselves ("Details"), the stones over the last gap, 3624 to 3740 (speed programmer), the pictures' ideas.
+
 **Stops:** the pictures and the first walk with the party go to the owner as soon as they are there, rough. Nothing of the islands goes on the integration page before their yes ("Not yet", 08:31).
