@@ -228,8 +228,11 @@ export function spur(R: Road, p: { x: number; z: number; at: number }): Spur | u
         // (the climb is not missed by whoever begins shortly before it, nor by whoever comes back from beyond: they come to the road at its foot. The first film of it, 2026-12-25, walked past it in the valley)
         if (R.climb && by > 0 && s < R.climb.to && to > R.climb.from - 10) to = R.climb.from - 10;
         if (R.climb && by < 0 && s > R.climb.from && to < R.climb.to + 10) to = R.climb.to + 10;
-        // (nor does one come to the road in the middle of a deck)
-        for (const d of R.decks ?? []) if (to > d.from - 40 && to < d.to + 40) to = by > 0 ? d.from - 40 : d.to + 40;
+        // (nor is a deck: a lane that came to the road beyond it led round the gorge and past the trunk. Nor does one come to the road in the middle of it)
+        for (const d of R.decks ?? []) {
+          if (by > 0 && s < d.to && to > d.from - 40) to = d.from - 40;
+          if (by < 0 && s > d.from && to < d.to + 40) to = d.to + 40;
+        }
         if (to < ALONG || to > end - ALONG) continue;
         const w = refine(j, p.x, p.z, to, 1, false, { tail: [], tries: 20 }) ?? refine(j, p.x, p.z, to, 1, true, { tail: [], tries: 20 });
         if (!w || w.length < 2) continue;
@@ -350,7 +353,8 @@ export function lead(R: Road, p: { x: number; z: number; at: number; on?: number
     // (where the lane from the place comes to the road, and where that from the road leaves it)
     last = cumulativeOf(on.length > 1 ? on : [[0, 0]]).pop()!,
     first = cumulativeOf(back.length > 1 ? back : [[0, 0]]).pop()!,
-    stones = ([[-first - from, 0], [-first, from], [0, s], [last, to], [last + end - to, end]] as [number, number][]).filter((m, i, l) => !i || (m[0] > l[i - 1][0] + 1e-3 && m[1] > l[i - 1][1] + 1e-3)),
+    // (the lanes go along the road for their last piece, `spur`: from there on it is the road's own metres, or whoever comes over a deck there would be told he is not on it yet)
+    stones = ([[-first - from, 0], [-first, from], ...(first > ALONG ? [[ALONG - first, from + ALONG]] : []), [0, s], ...(last > ALONG ? [[last - ALONG, to - ALONG]] : []), [last, to], [last + end - to, end]] as [number, number][]).filter((m, i, l) => !i || (m[0] > l[i - 1][0] + 1e-3 && m[1] > l[i - 1][1] + 1e-3)),
     of = (m: number) => across(stones, m, 1),
     knots = [...R.knots.filter(([m]) => m < from - 1), [from, dayOf(R, from)], [s, p.at], [to, dayOf(R, to)], ...R.knots.filter(([m]) => m > to + 1)]
       .map(([m, d]): [number, number] => [of(m), d])
