@@ -267,6 +267,26 @@ const shrine: Model = (seed, P) => {
 
 // ------------------------------------------------------------ ruins
 
+const IVY = colours("#27361f", "#40522f", "#606f45");
+/** Ivy from the ground up a wall: leaves in a widening sheet. `on`: a point of the wall's middle and its normal; `o` half its thickness; `side` which face; `top` how high it stands. */
+export function climbing(Y: Yard, on: (s: number) => { p: V3; n: V3 }, s0: number, H: number, wide: number, o: number, side: number, top: (s: number) => number) {
+  const n = Math.round([26, 110, 460][Y.detail] * clamp((H * wide) / 6, 0.4, 1.4)),
+    L = [0.6, 0.33, 0.17][Y.detail];
+  for (let i = 0; i < n; i++) {
+    // on strands that part as they climb, thickest low down
+    const e = (q: number) => h1(i * 1.9 + q * 3.7 + s0 + Y.ph),
+      [strands, w] = [[3, 5, 8][Y.detail], i % [3, 5, 8][Y.detail]],
+      t = e(1) ** 1.2 * (0.45 + 0.55 * h1(w * 5.3 + s0 + Y.ph)),
+      y = t * H,
+      s = s0 + ((w + 0.5) / strands - 0.5) * wide * (0.45 + 1.1 * t) + 0.16 * wide * Math.sin(y * 1.3 + w * 2.1) * t + (e(2) + e(9) - 1) * wide * 0.3 * (1.1 - t);
+    if (y > top(s) + 0.1) continue;
+    const { p, n: nn } = on(s),
+      q = along([p[0], y + 0.05, p[2]], nn, side * (o + 0.05 + 0.08 * e(3))),
+      d = norm(along(mul(norm(cross(UP, nn)), 1.6 * (e(4) - 0.5)), UP, -0.8 - 0.4 * e(5), nn, side * 0.35));
+    dab(Y.leaf, along(q, d, -L * 0.4), along(q, d, L * 0.6), norm(cross(d, nn)), L * 0.95, norm(along(mul(nn, side), UP, 0.5)), ramp(IVY, 0.2 + 0.5 * e(6)), ramp(IVY, 0.45 + 0.5 * e(7)), 0, 0.22);
+  }
+}
+
 /** An opening in a wall: its middle along the wall, half its width, its sill, and where it stops, or where its arch springs, whose ring is `arch` thick. */
 interface Gap { s: number; r: number; y: number; top: number; arch?: number }
 const ruin: Model = (seed, P) => {
@@ -274,7 +294,6 @@ const ruin: Model = (seed, P) => {
     habit = habitOf(seed),
     k = P.h === undefined ? 1 : Number(P.h) / [6.2, 8.5, 5.6, 7.4, 5.4, 5.2][habit],
     cs = colours("#6f685f", "#878075", "#9b948a"),
-    ivy = colours("#27361f", "#40522f", "#606f45"),
     moss = hex("#5c6240"),
     /** A wall of dressed stone, laid in courses, broken off along its top at `top(s)`. `on`: where a place on it is; `holes`: its doors and windows. */
     masonry = (L: number, top: (s: number) => number, on: (s: number) => { p: V3; n: V3 }, thick: number, holes: Gap[] = [], id = 0) => {
@@ -402,24 +421,7 @@ const ruin: Model = (seed, P) => {
         if (i === 0 || i === n - 1) { const [a, s] = i ? [v, 1] : [u, -1]; put([at(a, 0, -t2), at(a, 0, t2), at(a, out, t2), at(a, out, -t2)], mul(tan, s), 0.9); }
       }
     },
-    /** Ivy from the ground up a wall: leaves in a widening sheet. */
-    climb = (on: (s: number) => { p: V3; n: V3 }, s0: number, H: number, wide: number, o: number, side: number, top: (s: number) => number) => {
-      const n = Math.round([26, 110, 460][Y.detail] * clamp((H * wide) / 6, 0.4, 1.4)),
-        L = [0.6, 0.33, 0.17][Y.detail];
-      for (let i = 0; i < n; i++) {
-        // on strands that part as they climb, thickest low down
-        const e = (q: number) => h1(i * 1.9 + q * 3.7 + s0 + Y.ph),
-          [strands, w] = [[3, 5, 8][Y.detail], i % [3, 5, 8][Y.detail]],
-          t = e(1) ** 1.2 * (0.45 + 0.55 * h1(w * 5.3 + s0 + Y.ph)),
-          y = t * H,
-          s = s0 + ((w + 0.5) / strands - 0.5) * wide * (0.45 + 1.1 * t) + 0.16 * wide * Math.sin(y * 1.3 + w * 2.1) * t + (e(2) + e(9) - 1) * wide * 0.3 * (1.1 - t);
-        if (y > top(s) + 0.1) continue;
-        const { p, n: nn } = on(s),
-          q = along([p[0], y + 0.05, p[2]], nn, side * (o + 0.05 + 0.08 * e(3))),
-          d = norm(along(mul(norm(cross(UP, nn)), 1.6 * (e(4) - 0.5)), UP, -0.8 - 0.4 * e(5), nn, side * 0.35));
-        dab(Y.leaf, along(q, d, -L * 0.4), along(q, d, L * 0.6), norm(cross(d, nn)), L * 0.95, norm(along(mul(nn, side), UP, 0.5)), ramp(ivy, 0.2 + 0.5 * e(6)), ramp(ivy, 0.45 + 0.5 * e(7)), 0, 0.22);
-      }
-    },
+    climb = (...o: Parameters<typeof climbing> extends [Yard, ...infer A] ? A : never) => climbing(Y, ...o),
     fallen = (at: V3[], big: number) => at.forEach((c, i) => {
       for (let j = 0; j < [1, 3, 6][Y.detail]; j++) {
         const e = (q: number) => h1(i * 7.3 + j * 3.1 + q * 1.7 + Y.ph),

@@ -14,7 +14,7 @@ const DEEP = 2.5;
 
 /** Where its roots meet and its trunk begins, a share of its height. */
 const KNOT = [0.36, 0.33, 0.39, 0.35, 0.32, 0.37];
-function rootwood(g: Grow, habit: number): Style {
+export function rootwood(g: Grow, habit: number): Style {
   broad(
     g,
     [
