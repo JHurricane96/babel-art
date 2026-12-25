@@ -26,8 +26,8 @@ function post(Y: Yard, x: number, z: number, top: number, r: number, c: V3, o: {
   else stick(Y, at(o.from ?? UNDER), at(top), r * 1.15, r, mix(c, WET, 0.15));
 }
 /** A net over `at(u, v)`: `nu` by `nv` meshes, set on their points; the wind may take it. */
-function net(Y: Yard, at: (u: number, v: number) => V3, out: V3, nu: number, nv: number, c: V3, wind = 0) {
-  const w = [0.05, 0.028, 0.014][Y.detail], k = [0.35, 0.62, 1][Y.detail], [n, m] = [Math.max(3, Math.round(nu * k)), Math.max(2, Math.round(nv * k))];
+function net(Y: Yard, at: (u: number, v: number) => V3, out: V3, nu: number, nv: number, c: V3, wind = 0, thick = 1) {
+  const w = thick * [0.05, 0.028, 0.014][Y.detail], k = [0.35, 0.62, 1][Y.detail], [n, m] = [Math.max(3, Math.round(nu * k)), Math.max(2, Math.round(nv * k))];
   for (const s of [-1, 1]) for (let i = -m; i <= n + m; i++) for (let j = 0; j < m; j++) {
     const [u0, u1] = [(i + s * j) / n, (i + s * (j + 1)) / n]; if (Math.min(u0, u1) < -1e-6 || Math.max(u0, u1) > 1 + 1e-6) continue;
     const [a, b] = [at(u0, j / m), at(u1, (j + 1) / m)], d = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), q: V3 = norm(along([d[1] * out[2] - d[2] * out[1], d[2] * out[0] - d[0] * out[2], d[0] * out[1] - d[1] * out[0]], out, 0.75)), col = tone(c, 0.85 + 0.3 * h1(i * 3.1 + j)),
@@ -153,9 +153,9 @@ const levernet: Model = (seed, P) => {
   const blocks: Block[] = []; for (let i = 0; i < 3; i++) blocks.push(block(rng(i + 3), [-2.62 + 0.05 * i, 0.98 + 1.1 * (1 - up) - i * 0.02 + 0.14 * i, (i - 1) * 0.2], [0.17, 0.12, 0.13], frame(i, 0.1, 0), { skew: 0.15 })); stones(Y, blocks, 0.6, false);
   // the four canes, bent by the weight, and the net in them, bellied
   const corner = (i: number): V3 => [c + (i & 1 ? 1 : -1) * S, low + 0.95, (i & 2 ? 1 : -1) * S], bow = (i: number, t: number): V3 => { const e = corner(i); return [lerp(tip[0], e[0], Math.sin((t * Math.PI) / 2)), lerp(tip[1] - 0.1, e[1], 1 - Math.cos((t * Math.PI) / 2)), lerp(tip[2], e[2], Math.sin((t * Math.PI) / 2))]; };
-  for (let i = 0; i < 4; i++) for (let j = 0, k = [3, 5, 9][D]; j < k; j++) stick(Y, bow(i, j / k), bow(i, (j + 1) / k), 0.036 - 0.02 * (j / k), 0.036 - 0.02 * ((j + 1) / k), CANE[1]);
-  net(Y, (u, v) => { const [p, q] = [2 * u - 1, 2 * v - 1], in_ = 1 - 0.09 * (1 - Math.abs(p * q)); return [c + p * S * (1 - 0.1 * (1 - q * q)) * in_ ** 0.3, low + 0.95 - 0.95 * (1 - Math.max(Math.abs(p), Math.abs(q)) ** 2.4), q * S * (1 - 0.1 * (1 - p * p))]; }, UP, 22, 22, hex("#a9ad9a"), 0.12);
-  for (const [i, j] of [[0, 1], [1, 3], [3, 2], [2, 0]]) cord(Y, [corner(i), mix(mix(corner(i), corner(j), 0.5), [c, low + 0.95, 0], 0.1), corner(j)], 0.011);
+  for (let i = 0; i < 4; i++) for (let j = 0, k = [3, 5, 9][D]; j < k; j++) stick(Y, bow(i, j / k), bow(i, (j + 1) / k), 0.062 - 0.036 * (j / k), 0.062 - 0.036 * ((j + 1) / k), CANE[0]);
+  net(Y, (u, v) => { const [p, q] = [2 * u - 1, 2 * v - 1], in_ = 1 - 0.09 * (1 - Math.abs(p * q)); return [c + p * S * (1 - 0.1 * (1 - q * q)) * in_ ** 0.3, low + 0.95 - 0.95 * (1 - Math.max(Math.abs(p), Math.abs(q)) ** 2.4), q * S * (1 - 0.1 * (1 - p * p))]; }, UP, 20, 20, hex("#75705a"), 0.12, 1.7);
+  for (const [i, j] of [[0, 1], [1, 3], [3, 2], [2, 0]]) cord(Y, [corner(i), mix(mix(corner(i), corner(j), 0.5), [c, low + 0.95, 0], 0.1), corner(j)], 0.022);
   creel(Y, [-1.6, 0.84, 0.7], 0.24, 0.34, 3);
   return built(Y, [-1, 0], 0);
 };
