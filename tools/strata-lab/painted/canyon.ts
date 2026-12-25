@@ -36,10 +36,12 @@ function sheet(m: Mesh, G: V3[][], colour: (p: V3, i: number, j: number) => V3, 
 }
 export const canyonroof: Model = (_s, P: Params) => {
   const fine = Number(P.detail ?? 1), N = [48, 110, 200][fine], M = [6, 12, 22][fine], [s0, d0, h0] = SITS.roof, at = from(s0, d0, h0), m = new Mesh("solid"),
+    along = (i: number) => lerp(-OVERHANG.half + 0.4, OVERHANG.half - 0.4, i / N),
+    fronts = Array.from({ length: N + 1 }, (_, i) => { let front = 22; while (front < 78 && overhangRoof(along(i), front + 0.25)) front += 0.25; return front; }),
+    // (its brow in wide bends: every small one of them was a fold, light and dark by turns, and from over the gorge the whole was a pleated curtain)
+    W = Math.max(1, Math.round(N / 26)), low = fronts.map((_, i) => Math.min(...fronts.slice(Math.max(0, i - W), i + W + 1))), calm = low.map((_, i) => { const q = low.slice(Math.max(0, i - W), i + W + 1); return q.reduce((x, y) => x + y, 0) / q.length; }),
     row = (up: boolean) => Array.from({ length: N + 1 }, (_, i) => {
-      const ds = lerp(-OVERHANG.half + 0.4, OVERHANG.half - 0.4, i / N);
-      let front = 22;
-      while (front < 78 && overhangRoof(ds, front + 0.25)) front += 0.25;
+      const ds = along(i), front = Math.min(calm[i], fronts[i]);
       return Array.from({ length: M + 1 }, (_, j): V3 => { const q = lerp(22, front, j / M), o = overhangRoof(ds, q) ?? overhangRoof(ds, front)!, [s, d] = overhangAt(ds, q); return at(s, d, up ? o.top : o.under); });
     }),
     top = row(true), under = row(false), paint = (dark: number) => (p: V3): V3 => tone(bed(p[1] + h0, p[0], p[2]), dark);

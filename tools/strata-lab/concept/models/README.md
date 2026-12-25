@@ -427,7 +427,7 @@ Rocks (`rock.ts`), each with `rock` (what it is made of: `granite`, `sandstone`,
 | `slab` | a flat stone |
 | `outcrop` | ledges of one tilted bed with rubble at the foot (5-11 m) |
 | `scree` | small stones scattered over a patch |
-| `skystone` | a rock that floats: turf and a few trees on top, ledges tapering to hanging points below, creepers at the rim, pieces adrift round it. Its top is at the origin. `size` is the top's radius (22), `trees` 0 leaves it bare, `fall` 1 runs a stream off the rim (a mesh of kind `water`) |
+| `skystone` | a rock that floats: turf and a few trees on top, ledges tapering to hanging points below, creepers at the rim, pieces adrift round it. Its top is at the origin. `size` is the top's radius (22), `trees` 0 leaves it bare, `fall` 1 runs a stream off the rim (a mesh of kind `water`) |. `isle` 1: of the floating islands' own rock (`islebody`), with nothing adrift round it, for those that hang beside the islands
 
 Animals (`creature.ts`) are posed by rule. `gait` says what the animal is doing and `phase` (0 to 1)
 where it is in the stride; to make it move, ask for the model again each frame with the phase run on

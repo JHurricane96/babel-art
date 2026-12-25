@@ -405,6 +405,8 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   gr /= max(got, 1.0); le /= max(got, 1.0); vec4 ln = landN(p); float woods = smoothstep(0.08, 0.7, ln.a + 0.25 * (vn3(vec3(w0 / 11.0, 27.0)) - 0.5));
   ivec2 i = ivec2(floor(f)); vec2 u = smoothstep(0.18, 0.82, f - vec2(i)); vec3 c = vec3(0.0); grass = wet = 0.0; float dry = 0.0; vec3 dc = vec3(0.0);
   int bs = 255; for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5; if (int(t.y) != 255) bs = int(t.y); }
+  // (on a narrow bank all five may lie in water: then it has the colours of the land beside it, and is not black)
+  if (got < 0.5 && bs != 255) { gr = biome(bs, 0).rgb; le = biome(bs, 1).rgb; }
   for (int k = 0; k < 4; k++) {
     ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5;
     float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = int(t.y); if (bi == 255) bi = bs == 255 ? 0 : bs;

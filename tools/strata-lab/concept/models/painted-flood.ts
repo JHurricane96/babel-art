@@ -39,7 +39,7 @@ export function rootwood(g: Grow, habit: number): Style {
   l.p.splice(0, j, add(p, [0, -1.5 * r, 0]), add(p, [0, -0.7 * r, 0]), p), l.r.splice(0, j, 0.25 * r, 0.85 * r, 1.12 * r), l.w.splice(0, j, 0, 0, 0);
   return {
     leaf: ["#1d3322", "#345a2e", "#577d3d", "#93a75a"],
-    spray: { long: 0.58, wide: 0.8 },
+    spray: { long: 0.58, wide: 0.8, slant: 0.25 },
     accent: "#b3a653",
     bark: barky(["#3b3429", "#5f5444", "#7f725e"]),
     dab: 0.34,
@@ -350,7 +350,7 @@ const lotusbed: Model = (seed, P) => {
 
 // ------------------------------------------------------------
 
-export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [150, 1300, 12000], flamewood: [150, 1300, 12000], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
+export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [150, 2000, 12000], flamewood: [150, 2000, 12000], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
 export const FLOOD_GROWN = { rootwood: [rootwood, [12, 16]] as [typeof rootwood, [number, number]] };
 const kept = new Map<string, Plan>();
 /** What has fallen from a tree in flower and lies on the water: loose lines and curls of petals, thickest under the crown, carried off to one side. */
