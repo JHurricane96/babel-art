@@ -235,8 +235,22 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   --at=14.2 --far=12 --patient`), the same in every version since b609091. The tester: poppies and white flowers 15 to 60 m and some 210 m off that fill in as one comes nearer.
 - **Small animals' shadows are fainter from far off** (painted page, 2026-12-24): six hares at 14.2 km of 20261224 darken the ground half as much seen from 250 m as from 60 m, and about three quarters as much from 170 m on
   (`walk.mjs company --at=14.2`). Probably because they are hardly larger than a point of the far shadows' picture. Nothing of it comes at once; larger animals are within a third all the way.
+- **Three single squares come at once at 35.1 km of 20261224** (painted page, 2026-12-25): up to 7 of 255, on foot, 12 m on (`walk.mjs onward --at=35.1 --far=12 --patient`). Mild; not compared with an earlier version.
+- **Bright lines of water on far terraces change at once** at 6x (painted page, 2026-12-25): rice, 34.75 km of 20261224 (28 squares of 8 points, by 13 of 255), 22.9 km of the trial day: patches of ground 700 to 900 m off
+  take another net of points, each within 1.3 points of the picture of the truth, but a field seen edge on is no thicker than that. It was so before the fields had
+  their new shores (13 such changes in 48 m, against 4 in 60 m with them). A cure for every country: let the points of a patch move from the one net to the other.
+- **A bare patch of green ground, as big as a table, at the corner of a rice field** (painted page, 2026-12-25): between the earth of the bank and the grass behind it, with a sharp edge; it looks like a
+  leaf lying there. 20261225 at 4.41 km, 12 m ahead, to the right of the road's bank.
+- **The tip of a narrow rice field** is left without the band along its edge for some metres (1 to 5% of the band; `rims.ts`): the land lies up to 0.3 m too low there. Not seen by eye yet.
+- **Water by the road in the flower hills** (painted page, 20261224; suspect, by arithmetic only, not yet seen by eye): one shore point at 15.57 km stands 8.7 m over the dry ground beside it (`tester/shores.ts`), and shores of 60 to 141 m
+  run straight as a ruler at 14.64, 15.05, 15.17 and 15.41 to 15.47 km (`tester/straight.ts`). Both checks had looked along the day's first rough line, some 500 m off the road, until 2026-12-25; they follow the road now.
 - **Straight shores on the mirror flats** (painted page, `regions.ts`, 2026-12-24): the film of water is centimetres deep, and near the country's border the ground rises from the middles of a row of cells, so its shore is
   as straight as they are: 462 m at 23.56 km of 20261228, 210 m at the start of 20261227, all more than 200 m from the way (`npx tsx painted/tester/straight.ts DAYS 900 90`). No wall, and not touched yet: a cure has to
   let the ground rise along a line that wanders, and moves up to a metre of land along the border. (What it tells of the blue ice, 0.68 km, and the flower hills, 14.82 km of 20261224, are curves of a lead and of a river.)
 - **Crests beside gorges** (the same, 2026-12-24): where a river runs 35 to 100 m deep past a lake, the bank between them falls steeply. `pools.ts` still counts some twenty of them in five worlds as walls (102 before),
   none of them within 900 m of a way (`shores.ts`).
+- **Party on the stones: one dashes for a frame when we slow down from 6x to 1x there** (`walk.mjs leaps`: 38 m/s in one frame, 36 allowed; the three adults, 25 December).
+- **The town in the canyon's wall is rather dark in the evening** (43.06 km of the trial day): lamps throw no light on the ground.
+- **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left; 9.33 km of the day). Suspect: such a rock lies outside the sharp shadows and has only the far ones,
+  whose points are metres wide. (That all sharp shadows there changed in one frame, 15.45 km, is mended: the square they lie in followed the ground, which ends at an island's edge. It now slides, `lain` in `main.ts`; 14 seams before, none after.)
+- **The meadow's light changes at once at 9.05 km of the trial day** (`walk.mjs onward --at=9.05`: 16 seams, the largest 7 squares by 12 of 255; 25 December). Not looked into.

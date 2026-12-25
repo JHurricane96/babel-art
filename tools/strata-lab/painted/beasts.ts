@@ -2,19 +2,19 @@
 // which clip it is in, and may be on its way from one into another. (After ../concept/stage/beasts.ts, whose numbers are written into its shader: here they are told to it, so
 // that all kinds share one, and one can come while we walk without a stop.)
 import * as THREE from "three";
-import { CLIPS } from "../concept/models/painted-beasts";
 import { APART, PULLED, flowing } from "../concept/stage/flow";
 import { type Figure, lit } from "./air";
 import type { Moment } from "./herd";
 import { mirrored } from "./mirror";
 import { GRAIN, thinning } from "./plants";
-import { BASE, NAMES, type Poses, W } from "./poses";
+import { type Poses, TABLE, W } from "./poses";
 
 /** A kind made ready for the card. */
 export class Cast {
   tex: [THREE.DataTexture, THREE.DataTexture];
   form: THREE.Vector4;
-  constructor(public of: Poses) {
+  /** `upright`: it stands so on whatever slope, as people do. */
+  constructor(public of: Poses, readonly upright = false) {
     const make = (d: Uint16Array | Uint8Array, t: THREE.TextureDataType) => {
         const x = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, W, d.length / 4 / W, THREE.RGBAFormat, t);
         x.needsUpdate = true;
@@ -78,7 +78,7 @@ export class Band implements Figure {
         vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
         vec3 key(highp sampler2D s, int k){ int i = k * points + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }
         // a clip's poses: where they start, how many, and whether they go round
-        ivec3 clipOf(int k){ ${NAMES.map((c, k) => `if (k == ${k}) return ivec3(${BASE[k]}, ${CLIPS[c].poses}, ${CLIPS[c].loop ? 1 : 0});`).join(" ")} return ivec3(0, 1, 0); }
+        ivec3 clipOf(int k){ ${TABLE.map((c, k) => `if (k == ${k}) return ivec3(${c.base}, ${c.poses}, ${c.loop ? 1 : 0});`).join(" ")} return ivec3(0, 1, 0); }
         int nth(ivec3 c, int i){ return c.x + (c.z == 1 ? (i + 4 * c.y) % c.y : clamp(i, 0, c.y - 1)); }
         void clipAt(int k, float u, out vec3 v, out vec3 m){ ivec3 c = clipOf(k); u = c.z == 1 ? fract(u) * float(c.y) : clamp(u, 0.0, 1.0) * float(c.y - 1); int i = int(floor(u)); float f = u - float(i);
           vec4 w = vec4(f * (-0.5 + f * (1.0 - 0.5 * f)), 1.0 + f * f * (-2.5 + 1.5 * f), f * (0.5 + f * (2.0 - 1.5 * f)), f * f * (-0.5 + 0.5 * f));
@@ -101,8 +101,10 @@ export class Band implements Figure {
     this.shade = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: facing.uniforms, vertexShader: `${decl} varying float z; void main(){ vec3 p, n, a; pose(false, p, n, a); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); z = gl_Position.z * 0.5 + 0.5; }`, fragmentShader: `varying float z; ${GRAIN} gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }` }));
     this.shade.frustumCulled = false;
   }
+  private upright = false;
   take(c: Cast) {
     this.cast = c;
+    this.upright = c.upright;
     const o = c.of;
     this.g.setAttribute("position", new THREE.BufferAttribute(o.pos, 3));
     this.g.setAttribute("color", new THREE.BufferAttribute(o.col, 3));
@@ -124,9 +126,9 @@ export class Band implements Figure {
     const l = 0.75 * size,
       up = (height(m.x + m.dx * l, m.z + m.dz * l) - height(m.x - m.dx * l, m.z - m.dz * l)) / (2 * l),
       over = (height(m.x + m.dz * 0.4, m.z - m.dx * 0.4) - height(m.x - m.dz * 0.4, m.z + m.dx * 0.4)) / 0.8;
-    // (the scene's z goes south)
-    this.X.set(m.dx, Math.max(-0.7, Math.min(0.7, up)), -m.dz).normalize();
-    this.Y.set(-0.5 * over * m.dz, 1, -0.5 * over * m.dx);
+    // (the scene's z goes south; and somebody who walks uphill leans into it a little)
+    this.X.set(m.dx, this.upright ? 0.12 * Math.max(-0.7, Math.min(0.7, up)) : Math.max(-0.7, Math.min(0.7, up)), -m.dz).normalize();
+    this.Y.set(this.upright ? 0 : -0.5 * over * m.dz, 1, this.upright ? 0 : -0.5 * over * m.dx);
     this.Z.crossVectors(this.X, this.Y).normalize();
     this.Y.crossVectors(this.Z, this.X);
     this.Q.setFromRotationMatrix(this.M.makeBasis(this.X, this.Y, this.Z)).toArray(out);
@@ -157,7 +159,7 @@ export class Band implements Figure {
         other = a.to?.[0] ?? (e.clip !== a.clip ? e.clip : e.to?.[0]),
         part = (s: Moment, c: number | undefined): [number, number] | undefined => (s.clip === c ? [s.u, 1 - (s.to && s.to[0] !== c ? s.to[2] : 0)] : s.to?.[0] === c ? [s.to![1], s.to![2]] : undefined),
         of = (s: Moment, c: number) => part(s, c)?.[0] ?? part(a, c)?.[0] ?? part(b, c)?.[0] ?? part(e, c)?.[0] ?? 0,
-        loop = (c: number) => CLIPS[NAMES[c]].loop,
+        loop = (c: number) => TABLE[c].loop,
         w1 = loop(a.clip) ? Math.floor(a.u) : 0,
         w2 = other !== undefined && loop(other) ? Math.floor(of(a, other)) : 0,
         share = (s: Moment) => {
@@ -168,7 +170,7 @@ export class Band implements Figure {
       this.stand(a, o.size, height, this.qa);
       this.stand(e, o.size, height, this.qe);
       const same = this.qa.reduce((s, v, j) => s + v * this.qe[j], 0) < 0 ? -1 : 1;
-      for (const [to, s] of [[arr.s0, a], [arr.s1, b], [arr.s2, e]] as const) (to[k * 4] = s.x - origin.x), (to[k * 4 + 1] = height(s.x, s.z)), (to[k * 4 + 2] = origin.z - s.z), (to[k * 4 + 3] = of(s, a.clip) - w1);
+      for (const [to, s] of [[arr.s0, a], [arr.s1, b], [arr.s2, e]] as const) (to[k * 4] = s.x - origin.x), (to[k * 4 + 1] = s.y ?? height(s.x, s.z)), (to[k * 4 + 2] = origin.z - s.z), (to[k * 4 + 3] = of(s, a.clip) - w1);
       for (let j = 0; j < 4; j++) (arr.q0[k * 4 + j] = this.qa[j]), (arr.q2[k * 4 + j] = this.qe[j] * same);
       arr.second.set(other === undefined ? [0, 0, 0, 0] : [of(a, other) - w2, of(e, other) - w2, share(a), share(e)], k * 4);
       const h = 0.9 + 0.2 * ((o.who * 7.31) % 1);

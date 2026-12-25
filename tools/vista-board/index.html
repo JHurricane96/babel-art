@@ -37,6 +37,7 @@ select{min-height:44px;border:1.5px solid var(--soft);background:var(--bg);paddi
 label{display:block;font-weight:500;margin-bottom:6px}
 .note{border-top:1px solid var(--line);padding:12px 0}.note p{margin:2px 0}.note .re{margin:8px 0 0;padding-inline-start:16px;border-inline-start:3px solid var(--link)}
 figure{margin:18px 0 0}figure img,figure video{max-width:100%;display:block;background:var(--panel)}figure img{cursor:zoom-in}figcaption{margin-top:6px;color:var(--soft)}
+.reel{position:relative;background:#000}.reel video{display:none;width:100%}.reel video.on{display:block}.reel .bar{display:flex;gap:10px;align-items:center;padding:8px;background:var(--panel)}.reel .bar input{flex:1;min-width:60px;min-height:44px;accent-color:var(--red)}.reel small{flex:none}.reel:fullscreen{display:flex;flex-direction:column;justify-content:center}.reel:fullscreen video.on{flex:1;min-height:0;object-fit:contain}
 .pick{padding:22px 0;border-top:1px solid var(--line)}.pick figure{margin:0 0 12px}.pick .acts{align-items:center}
 .stage{padding:20px 0 26px;border-top:4px solid var(--ink);margin-top:34px}.stage h2{margin:0 0 4px}.stage .row{padding:14px 0}.stage.mid{background:var(--panel);padding:20px max(2vw,16px) 26px;margin-inline:calc(-1*max(2vw,16px))}
 .films{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 22px}
@@ -94,7 +95,21 @@ async function send(to, item, text, answer, say) {
   db.doc("notes/" + id).update({ rang: ok ? new Date().toISOString() : false, via: ok || "none", ...(why ? { why } : {}) }).catch(() => {});
   say.textContent = ok === "direct" ? `Delivered. You will see "read" below as soon as ${name(to)} has opened it.` : ok ? `Sent. It rings within a minute; you will see "read" below as soon as ${name(to)} has opened it.` : `Saved, but the bell did not ring. Use "Ring again" below.`; return true;
 }
-const media = (l) => (l ?? []).filter((m) => m.id).map((m) => el("figure", {}, m.type === "video" ? el("video", { src: blob(m.id), controls: true, playsinline: true, preload: "metadata" }) : el("img", { src: blob(m.id), alt: m.caption ?? "", loading: "lazy", onclick: () => { $("fullimg").src = blob(m.id); $("fullimg").className = ""; $("full").showModal(); } }), m.caption && el("figcaption", {}, m.caption)));
+/** A film in several files (a file may have 32 MB here, and a minute at full quality has four times that): `parts`, their ids in order. They lie one over the other, each ready before its turn, under one bar for all of it. */
+function reel(m) {
+  const all = m.parts.map((id, i) => el("video", { src: blob(id), playsinline: true, muted: true, preload: i < 2 ? "auto" : "metadata" })), long = all.map(() => 0), bar = el("input", { type: "range", min: 0, max: 1, step: 0.01, value: 0, "aria-label": "Where in the film" }), say = el("small", {}, "0:00"), play = el("button", {}, "Play"), whole = el("button", {}, "Full screen"), box = el("div", { class: "reel" }, ...all, el("div", { class: "bar" }, play, bar, say, whole));
+  let now = 0, on = false, held = false;
+  const begun = (k) => long.slice(0, k).reduce((a, b) => a + b, 0), clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`,
+    tell = () => { const t = begun(now) + all[now].currentTime, end = begun(all.length); if (!held) bar.value = t; say.textContent = `${clock(t)} of ${clock(end)}`; play.textContent = on ? "Pause" : "Play"; },
+    to = (k, t = 0) => { all.forEach((v, i) => { v.classList.toggle("on", i === k); if (i !== k) v.pause(); }); now = k; all[k].currentTime = t; if (all[k + 1]) all[k + 1].preload = "auto"; if (on) all[k].play().catch(() => {}); tell(); };
+  all.forEach((v, i) => { v.addEventListener("loadedmetadata", () => { long[i] = v.duration || 0; bar.max = begun(all.length); tell(); }); v.addEventListener("timeupdate", () => i === now && tell()); v.addEventListener("ended", () => { if (i !== now) return; if (i + 1 < all.length) to(i + 1); else (on = false), to(0); }); v.addEventListener("click", () => play.click()); });
+  play.addEventListener("click", () => { on = !on; on ? all[now].play().catch(() => {}) : all[now].pause(); tell(); });
+  bar.addEventListener("input", () => { held = true; let t = Number(bar.value), k = 0; while (k < all.length - 1 && t >= long[k]) t -= long[k++]; to(k, t); held = false; });
+  whole.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen?.())?.catch?.(() => {}));
+  all[0].classList.add("on");
+  return box;
+}
+const media = (l) => (l ?? []).filter((m) => m.id).map((m) => el("figure", {}, m.parts?.length > 1 ? reel(m) : m.type === "video" ? el("video", { src: blob(m.id), controls: true, playsinline: true, preload: "metadata" }) : el("img", { src: blob(m.id), alt: m.caption ?? "", loading: "lazy", onclick: () => { $("fullimg").src = blob(m.id); $("fullimg").className = ""; $("full").showModal(); } }), m.caption && el("figcaption", {}, m.caption)));
 const links = (l) => (l ?? []).some((x) => web(x.url)) && el("div", { class: "acts" }, l.filter((x) => web(x.url)).map((x) => el("a", { class: "btn", href: x.url, target: "_blank", rel: "noopener" }, x.label)));
 const thumb = (i) => { const m = i.media?.[0] ?? i.choices?.[0]?.media?.[0]; return m && el("a", { href: "#item-" + i.id, "aria-label": i.title }, m.type === "video" ? el("video", { src: blob(m.id) + "#t=1", muted: true, playsinline: true, preload: "metadata" }) : el("img", { src: blob(m.id), alt: "", loading: "lazy" })); };
 const answers = (i) => { const say = el("small", { role: "status" }); return el("div", { class: "acts" }, (i.options ?? []).map((o, n) => el("button", { class: i.options.length > 1 || i.answer ? "" : "main", "aria-pressed": i.answer ? String(i.answer.text === o) : null, onclick: async (e) => { const all = [...e.currentTarget.parentNode.querySelectorAll("button")]; all.forEach((b) => (b.disabled = true)); if (!(await send(i.who, i, o, true, say))) all.forEach((b) => (b.disabled = false)); } }, o)), say); };

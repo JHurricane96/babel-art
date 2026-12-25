@@ -29,8 +29,8 @@ export interface Goer {
 }
 /** How high the ground will be under the eye (`tread`) in 1, 2, 3... times LOOK seconds, if we walk on as we do. We go where the eye will go, a step or so at a time, and the highest of the ground between two looks
  * counts, for the one before too. (It was the height at each look alone, and on the way itself. At 30x that is every 6 m, and some metres beside the eye: a ridge 4 m wide lay between, and threw the camera up 23 cm
- * in a frame, the tester, 20261225, 38.951 km; on three days it was so 18 times, at the worst 2.6 m.) `end`: how long the way is; `stride`: how fast one goes at a place of it. */
-export function groundAhead(w: Goer, end: number, onWay: (s: number) => [number, number], stride: (s: number, v: number) => number, tread: Height, /** How far behind the eye comes at a place of the way (s). */ behind = (_: number) => BEHIND): number[] {
+ * in a frame, the tester, 20261225, 38.951 km; on three days it was so 18 times, at the worst 2.6 m.) `end`: how long the way is; `stride`: how fast one goes at a place of it; `tread`: how high the eye should be at x and z, `s` metres along the way. */
+export function groundAhead(w: Goer, end: number, onWay: (s: number) => [number, number], stride: (s: number, v: number) => number, tread: (x: number, z: number, s: number) => number, /** How far behind the eye comes at a place of the way (s). */ behind = (_: number) => BEHIND): number[] {
   const n = Math.round(outlook(w.going) / LOOK),
     out: number[] = [];
   let { along: a, going: v, x, z } = w;
@@ -45,7 +45,7 @@ export function groundAhead(w: Goer, end: number, onWay: (s: number) => [number,
       const [px, pz] = onWay(a);
       x += (px - x) * k1;
       z += (pz - z) * k1;
-      const y = tread(x, z);
+      const y = tread(x, z, a);
       if (k < parts && i && y > out[i - 1]) out[i - 1] = y;
       if (y > most) most = y;
     }
@@ -88,7 +88,9 @@ export class Glide {
     up = Math.max(up, -3 - 0.2 * going);
     this.v += (up - this.v) * (1 - Math.exp(-dt / 0.4));
     // (down on to its lowest it comes to rest: it sank as fast as before till it touched, and stopped in one frame. This only ever brakes; where the lowest rises, the look ahead has seen to it)
-    this.v = Math.max(this.v, Math.min(0, (this.foot - was) / dt) - (y - this.foot) / 0.35);
+    // (nor all at once: where the ground turned from falling to rising, at a step of a rice terrace, it braked by 1.6 m/s in one frame, 5 cm at 30x)
+    const brake = Math.min(0, (this.foot - was) / dt) - (y - this.foot) / 0.35;
+    if (brake > this.v) this.v = Math.min(brake, this.v + 24 * dt);
     y += this.v * dt;
     if (y < this.foot) (y = this.foot), (this.v = Math.max(this.v, Math.min(up, (this.foot - was) / dt)));
     this.over = y - this.foot;
@@ -135,7 +137,7 @@ export class Gaze {
   /** Which way round it is turning to something behind it (0: to nothing). */
   private side = 0;
   /** `yaw`, `pitch`: where to; `far`: how far off that is (m): what is at one's feet draws no looks, and the head comes to rest. */
-  step(dt: number, yaw: number, pitch: number, far: number, /** How far round the way goes till there (`glance`): what lies behind one can be turned to either way, and one goes with the way. */ way: () => number) {
+  step(dt: number, yaw: number, pitch: number, far: number, /** How far round the way goes till there (`glance`): what lies behind one can be turned to either way, and one goes with the way. */ way: () => number, /** No faster than this (radians a second). */ most = 0.22) {
     const w = 0.9,
       pull = w * w * soft(3, 14, far);
     let e = turned(yaw - this.yaw);
@@ -146,7 +148,7 @@ export class Gaze {
     }
     this.side = Math.abs(e) > 1.6 ? Math.sign(e) : 0;
     this.v += (pull * Math.max(-0.75, Math.min(0.75, e)) - 2 * w * this.v) * dt;
-    this.v = Math.max(-0.22, Math.min(0.22, this.v));
+    this.v = Math.max(-most, Math.min(most, this.v));
     this.w += (pull * (pitch - this.pitch) - 2 * w * this.w) * dt;
     this.yaw += this.v * dt;
     this.pitch += this.w * dt;

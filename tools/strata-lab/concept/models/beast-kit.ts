@@ -430,8 +430,10 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
       for (let k = 0; k < sides; k++) m.tri(c, rows[e][k], rows[e][(k + 1) % sides]);
     }
   };
-  const tubes = (pts: V3[], rs: number[], c: (i: number) => V3, sides: number, along: (i: number) => number) => {
-      const id = R(),
+  const tubes = (pts: V3[], rs: number[], c: (i: number) => V3, sides: number, along: (i: number) => number, stiff = false) => {
+      const own = R(),
+        // (what is thin and hard says so: it is bent as it is swung, never made thicker; ../stage/flow.ts, `PULLED`)
+        id = stiff ? -0.02 : own,
         rows = pts.map((q, i) => {
           const t = norm(sub(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)])),
             // (a frame that does not depend on the pose being this way up)
@@ -448,7 +450,7 @@ export function skins(m: Mesh, flow: number[], R: () => number, detail: number) 
       for (let i = 1; i < rows.length; i++) for (let k = 0; k < sides; k++) m.quad(rows[i - 1][k], rows[i - 1][(k + 1) % sides], rows[i][(k + 1) % sides], rows[i][k]);
     };
   const parts: Pick<Kit, "rod" | "lock" | "sheet"> = {
-    rod: (pts, rs, c, swing = 0, sides = [4, 5, 7][detail]) => tubes(pts, rs, typeof c === "function" ? c : () => c, sides, (i) => (swing * i) / (pts.length - 1)),
+    rod: (pts, rs, c, swing = 0, sides = [4, 5, 7][detail]) => tubes(pts, rs, typeof c === "function" ? c : () => c, sides, (i) => (swing * i) / (pts.length - 1), !swing),
     lock: (root, way, long, thick, c, swing = 0, fall = 0) => {
       const n = [2, 3, 4][detail],
         d = norm(way);

@@ -79,7 +79,7 @@ function slates(Y: Yard, at: (u: number, v: number) => V3, n: V3, rows: number, 
   }
 }
 /** A round roof of straw about `c`: a cone, its layers hanging one over the other, ragged at the hem. */
-function thatched(Y: Yard, c: V3, r: number, tall: number, cs = STRAW, knot = true) {
+export function thatched(Y: Yard, c: V3, r: number, tall: number, cs = STRAW, knot = true) {
   const n = [8, 12, 20][Y.detail],
     prof = (t: number) => lerp(0.05, r, (1 - t) ** 0.9),
     straw = (p: V3, t: number) => tone(ramp(cs, 0.42 + 0.2 * Math.sin(Math.atan2(p[2] - c[2], p[0] - c[0]) * 9 + Y.ph) + 0.15 * t), (0.86 + 0.16 * ((t * 4) % 1)) * mottle(p, 0.8, Y.ph));
@@ -103,7 +103,7 @@ function thatched(Y: Yard, c: V3, r: number, tall: number, cs = STRAW, knot = tr
   if (knot) stick(Y, add(c, [0, tall * 0.95, 0]), add(c, [0.02, tall * 1.1, 0.02]), 0.09, 0.05, tone(cs[0], 0.95));
 }
 /** Upright boards from `a` to `b`, from y0 to `top(u)`, looking to `n`. */
-function boards(Y: Yard, a: V3, b: V3, y0: number, top: (u: number) => number, n: V3, count: number, cs: V3[], o: { gap?: number } = {}) {
+export function boards(Y: Yard, a: V3, b: V3, y0: number, top: (u: number) => number, n: V3, count: number, cs: V3[], o: { gap?: number } = {}) {
   for (let i = 0; i < count; i++) {
     const [u, v] = [i / count, (i + 1) / count],
       g = Y.detail === 2 ? (o.gap ?? 0.008) : 0,
@@ -112,7 +112,7 @@ function boards(Y: Yard, a: V3, b: V3, y0: number, top: (u: number) => number, n
     quad(Y.m, [P(u, y0, g), P(v, y0, -g), P(v, top(v), -g), P(u, top(u), g)], n, [tone(c, 0.74), tone(c, 0.74), c, c]);
   }
 }
-const dark = (Y: Yard, q: V3[], n: V3, s: number) => {
+export const dark = (Y: Yard, q: V3[], n: V3, s: number) => {
   // a window laid on a wall that is not pierced for it
   if (h1(s * 3.7 + Y.ph) < Y.lit) { const g = q.map((x, i) => Y.glow.v(x, hex(i < 2 ? "#a8622a" : "#cf8a42"), n, 0, 1)); Y.glow.quad(g[0], g[1], g[2], g[3]); }
   else quad(Y.m, q, n, colours("#201f20", "#201f20", "#3a3b3e", "#3a3b3e"), 0.5);
@@ -653,12 +653,12 @@ const sailboat: Model = (seed, P) => {
   const Y = yard(seed, P),
     habit = habitOf(seed),
     B = [
-      { L: 6.6, W: 2, mast: 5.6, rig: "lug", sail: "#6f5146", hull: "#4f5a5e" },
-      { L: 7.6, W: 2.1, mast: 4.6, rig: "lateen", sail: "#a19a8a", hull: "#6b5642" },
-      { L: 8, W: 2.2, mast: 6, rig: "square", sail: "#958a78", hull: "#55483b" },
+      { L: 6.6, W: 2, mast: 5.6, rig: "lug", sail: "#dcb795", hull: "#4f5a5e" },
+      { L: 7.6, W: 2.1, mast: 4.6, rig: "lateen", sail: "#d8cdb4", hull: "#6b5642" },
+      { L: 8, W: 2.2, mast: 6, rig: "square", sail: "#cdbb98", hull: "#55483b" },
       { L: 6, W: 1.9, mast: 5, rig: "furled", sail: "#9c907b", hull: "#5b6660" },
-      { L: 7, W: 2.2, mast: 6.1, rig: "gaff", sail: "#7d6d5c", hull: "#43474a" },
-      { L: 5.4, W: 1.7, mast: 4.4, rig: "lug", sail: "#a79c86", hull: "#74604a" },
+      { L: 7, W: 2.2, mast: 6.1, rig: "gaff", sail: "#e2c79c", hull: "#43474a" },
+      { L: 5.4, W: 1.7, mast: 4.4, rig: "lug", sail: "#dccfae", hull: "#74604a" },
     ][habit],
     k = P.h === undefined ? 1 : Number(P.h) / (B.mast + 0.35),
     { L, W } = B,
@@ -711,7 +711,7 @@ const sailboat: Model = (seed, P) => {
         for (let j = 0; j < cloths; j++) {
           const own = tone(cloth, Y.detail ? 0.92 + 0.15 * h1(j * 3.7 + Y.ph) : 0.99),
             patch = Math.floor(h1(j * 5.3 + Y.ph) * vs * 3.2);
-          sheet(Y.leaf, breaks(j / cloths, (j + 1) / cloths, 1 / cloths / (Y.detail ? per : us)), breaks(0, 1, 1 / vs), (u, v) => along(at(u, v), norm(belly), 0.012 * f), () => mul(norm(belly), f), (p, u, v) => tone(mix(mix(own, hex("#5f5448"), 0.32 * (1 - smooth(0, 0.3, v))), hex("#8a8071"), Math.round(v * vs) === patch ? 0.45 : 0), mottle(p, 1.3, Y.ph) * (f > 0 ? 1 : 0.88) * (Y.detail > 1 && (Math.abs(u * cloths - j) < 1e-6) ? 0.86 : 1)), { wind: (u, v) => 0.05 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) });
+          sheet(Y.leaf, breaks(j / cloths, (j + 1) / cloths, 1 / cloths / (Y.detail ? per : us)), breaks(0, 1, 1 / vs), (u, v) => along(at(u, v), norm(belly), 0.012 * f), () => norm(add(mul(norm(belly), f), [0, 0.75, 0])) /* (light comes through cloth: seen against the sun it was black) */, (p, u, v) => tone(mix(mix(own, hex("#5f5448"), 0.32 * (1 - smooth(0, 0.3, v))), hex("#8a8071"), Math.round(v * vs) === patch ? 0.45 : 0), mottle(p, 1.3, Y.ph) * (f > 0 ? 1 : 0.88) * (Y.detail > 1 && (Math.abs(u * cloths - j) < 1e-6) ? 0.86 : 1)), { wind: (u, v) => 0.05 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) });
         }
       // the ropes sewn in its edges, and the reef points
       if (Y.detail) { const e = (a: [number, number], b: [number, number], n: number) => { for (let i = 0; i < n; i++) stick(Y, at(lerp(a[0], b[0], i / n), lerp(a[1], b[1], i / n)), at(lerp(a[0], b[0], (i + 1) / n), lerp(a[1], b[1], (i + 1) / n)), 0.016, 0.016, tone(cloth, 0.7), { sides: 3 }); }; const n = Y.detail > 1 ? 6 : 3; e([1, 0], [1, 1], n), e([0, 0], [1, 0], n); }

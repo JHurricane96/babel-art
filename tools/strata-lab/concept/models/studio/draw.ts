@@ -1,6 +1,7 @@
 // Meshes drawn in Node, with no browser: for the sheets (sheet.ts, poses.ts).
 import { deflateSync } from "node:zlib";
 import { clamp, cross, dot, norm, type V3 } from "../mesh";
+import { SPRAYS, sprayAt } from "../sprays";
 import type { MeshData } from "../types";
 
 const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -40,6 +41,10 @@ export function shot(ms: MeshData[], w: number, h: number, ppm: number, turn: nu
       const [a, b, d] = [I[t], I[t + 1], I[t + 2]],
         A = (sx[b] - sx[a]) * (sy[d] - sy[a]) - (sx[d] - sx[a]) * (sy[b] - sy[a]);
       if (Math.abs(A) < 1e-6) continue;
+      // (a spray is cut into its leaves, as the page does near by and in the middle distance)
+      const cut = m.cut?.[a] ? [a, b, d].map((i) => m.cut![i] & 3) : undefined,
+        tip = cut?.indexOf(2) ?? 0,
+        right = cut?.indexOf(3) ?? 0;
       const x0 = Math.max(0, Math.floor(Math.min(sx[a], sx[b], sx[d]))),
         x1 = Math.min(w - 1, Math.ceil(Math.max(sx[a], sx[b], sx[d]))),
         y0 = Math.max(0, Math.floor(Math.min(sy[a], sy[b], sy[d]))),
@@ -55,8 +60,15 @@ export function shot(ms: MeshData[], w: number, h: number, ppm: number, turn: nu
           const zz = wa * sz[a] + wb * sz[b] + wd * sz[d],
             i = y * w + x;
           if (zz <= z[i]) continue;
+          let light = 1;
+          if (cut) {
+            const g = [wa, wb, wd],
+              [inside, l] = sprayAt((m.cut![a] >> 2) % SPRAYS, 0.5 + 0.5 * (g[right] - g[3 - tip - right]), g[tip]);
+            if (inside < 0) continue;
+            light = l;
+          }
           z[i] = zz;
-          for (let e = 0; e < 3; e++) rgb[i * 3 + e] = wa * c[a * 3 + e] + wb * c[b * 3 + e] + wd * c[d * 3 + e];
+          for (let e = 0; e < 3; e++) rgb[i * 3 + e] = light * (wa * c[a * 3 + e] + wb * c[b * 3 + e] + wd * c[d * 3 + e]);
         }
     }
   }

@@ -3,20 +3,33 @@
 import { BIOMES } from "../../../engine/strata/biomes";
 import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
 import type { Point } from "../vista/grids";
+import { floodedAt } from "./regions";
+import { G, ground as landAt } from "../vista/land";
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
-  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket"];
+  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift", "windthorn", "tallwood", "youngwood", "deadwood", "fallenwood", "flamewood", "cottonwood", "ledgejuniper", "halfwood"];
+/** The trees that stand in deep water: how tall each of the six is by itself (m), and how far it goes on under the water. */
+const FLOODED: Record<string, { h: number[]; under: number }> = {
+  rootwood: { h: [16.1, 12.7, 17.4, 17.5, 16.1, 10.8], under: 2.4 }, tallwood: { h: [34, 30, 32, 39, 30, 28], under: 2.4 }, youngwood: { h: [4.6, 4.9, 4.2, 3.9, 5.8, 4.3], under: 1.2 },
+  deadwood: { h: [14.4, 20.1, 15.6, 8.1, 12.8, 14.6], under: 2.4 }, fallenwood: { h: [8.2, 9.4, 5.6, 8.5, 5.3, 8.4], under: 1.8 } };
 export const LAND_NAMES: Record<number, string> = Object.fromEntries(NAMES.map((n, i) => [400 + i, n]));
 const kindOf = (n: string) => 400 + NAMES.indexOf(n);
 /** Those that no wind moves, and what they are asked for besides. */
 export const isStiff = (kind: number) => ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "serac", "lichen-boulder", "mosshummock", "waterlily"].includes(LAND_NAMES[kind]),
   landParams = (kind: number): Record<string, string> => (["hoodoo", "arch"].includes(LAND_NAMES[kind]) ? { tint: "#b5623c" } : LAND_NAMES[kind] === "termite" ? { earth: "#a4552f" } : {});
-/** What reaches much further to the sides than up: it is made, and stands here, as if it were so many times as tall (trees.ts packs no point further out than twice the height). */
-const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, waterlily: 8.5, drybush: 1.4, thicket: 1.1 };
+/** How far from its foot a point may lie, in heights of the plant, and still be packed. (It was 2; bilberry, fern, cottongrass, bluebells, moss and lilies reach up to 2.63, so their outermost leaves moved at each change of version. 4 to 9 mm fine on the tallest tree.) */
+export const REACHES = 3;
+/** What reaches much further to the sides than up: it is made, and stands here, as if it were so many times as tall (trees.ts packs no point further out than `REACHES` heights). */
+const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, thrift: 3, waterlily: 8.5, drybush: 1.4, thicket: 1.1, krummholz: 1.5, windthorn: 1.5 };
+/** Shaped by the wind, which comes from their -x: all of a slope are turned the same way (plants.ts), and they reach nearly three times their height to the sides. */
+export const isBent = (kind: number) => LAND_NAMES[kind] === "krummholz" || LAND_NAMES[kind] === "windthorn";
+/** How far from its middle each of the six drawings of what floats reaches, in its own heights. */
+const SPREAD: Record<string, number[]> = { waterlily: [13.8, 18.4, 13, 17.4, 24.7, 13.6], lotus: [1.5, 1.9, 1.2, 2, 1.6, 1.5] };
 export const wideOf = (kind: number) => WIDE[LAND_NAMES[kind]] ?? 1;
 /** How much further than others one keeps from its middle (m): a thicket is ten metres long. */
 const THICKET = kindOf("thicket");
+export const ROOTWOOD = kindOf("rootwood");
 export const roomOf = (kind: number) => (kind === THICKET ? 3.6 : 0);
 interface Rule {
   of: string;
@@ -117,6 +130,13 @@ const COVER: Record<string, Rule[]> = {
   "Green hills": [POPPIES(0.3)],
   "Giant forest": [MOSS(0.5), BRACKEN(0.7)],
   "Red maple lakes": [LILIES(0.8), BRACKEN(0.25)],
+  "Sea cliffs": [TUSSOCK(0.3), drift("thrift", 0.8, [0.2, 0.3], [5, 12], 0.4)],
+  "Great canyon": [SPINIFEX(0.12), TUSSOCK(0.1)],
+  "Cavern woods": [BRACKEN(0.3), MOSS(0.3)],
+  "High meadows": [TUSSOCK(0.25), MOSS(0.2)],
+  "Misty moor": [COTTON(0.5), TUSSOCK(0.5), BRACKEN(0.3), MOSS(0.15)],
+  "Flooded forest": [LOTUS(0.9), LILIES(0.8)],
+  "Floating islands": [TUSSOCK(0.35)],
 };
 const RULES: Record<string, Rule[]> = {
   "Ice sheet": [t("serac", 210, 0.5, [3, 9], { n: [4, 12], spread: 16, steep: 0.8, snow: true })],
@@ -129,7 +149,7 @@ const RULES: Record<string, Rule[]> = {
   "Frozen shore": [l("lichen-boulder", 26, 0.4, [0.9, 2])],
   "Pine and lichen woodland": [l("lichen-boulder", 30, 0.42, [0.9, 2.2])],
   "Larch ridge": [l("lichen-boulder", 34, 0.35, [0.9, 2.4]), t("krummholz", 12, 0.3, [1, 2.4], { patch: [50, 0.2], steep: 0.8 })],
-  "Treeline": [t("krummholz", 9, 0.5, [1, 2.6], { patch: [45, 0.45], steep: 0.8 }), l("lichen-boulder", 30, 0.35, [0.9, 2.4])],
+  "Treeline": [t("krummholz", 11, 0.5, [1, 2.6], { patch: [45, 0.45], steep: 0.8 }), l("lichen-boulder", 30, 0.35, [0.9, 2.4])],
   "Alpine meadow": [l("lichen-boulder", 40, 0.3, [0.9, 2.2])],
   "Scree slope": [l("lichen-boulder", 34, 0.3, [0.9, 2.4], { steep: 0.8 })],
   "Rocky desert": [t("saguaro", 26, 0.3, [3, 9]), t("organpipe", 46, 0.3, [2.6, 4.6]), PEAR(0.35), BARREL(0.3), ROCKS(0.22), ARCH(0.5)],
@@ -156,6 +176,12 @@ const RULES: Record<string, Rule[]> = {
   "Jungle among limestone towers": [t("kapok", 110, 0.45, [26, 33], { steep: 0.7 }), l("heliconia", 8, 0.55, [1.6, 3.4], { patch: [22, 0.36], n: [1, 3], spread: 3 })],
 };
 Object.assign(RULES, {
+  // (low scrub the sea wind has cut, in patches; the bent pine that stood here read as a person in a cloak: two marks of the owner's, 2026-12-25)
+  "Sea cliffs": [t("windthorn", 11, 0.42, [0.8, 1.7], { patch: [70, 0.3], steep: 0.6 })],
+  // (where they stand is for `floodedAt` to say)
+  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("youngwood", 14, 0.6, [3, 6], { wet: true, n: [1, 3], spread: 6 }), t("tallwood", 118, 0.45, [28, 40], { wet: true }), t("deadwood", 131, 0.4, [8, 20], { wet: true }), t("fallenwood", 97, 0.4, [5, 10], { wet: true }), t("halfwood", 9, 0.5, [5, 10], { wet: true })],
+  "Great canyon": [PEAR(0.12), t("ledgejuniper", 46, 0.5, [3.4, 5.6], { patch: [230, 0.55] })],
+  "Canyon gardens": [t("cottonwood", 27, 0.6, [13, 18])],
   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
   "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8]), t("thicket", 56, 0.5, [2.6, 4.3], { n: [1, 2], patch: [190, 0.6] })],
   "Jungle towers": [t("kapok", 130, 0.5, [26, 34], { steep: 0.6 }), t("bamboo", 10, 0.55, [6, 12], { patch: [60, 0.2], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
@@ -164,6 +190,8 @@ Object.assign(RULES, {
   "High peaks": [t("snow-spruce", 26, 0.5, [13, 24], { patch: [110, 0.34], steep: 0.6, snow: true }), t("snow-fir", 30, 0.45, [13, 22], { patch: [110, 0.34], steep: 0.6, snow: true }), t("serac", 260, 0.3, [3, 8], { n: [3, 8], spread: 14, steep: 0.8, snow: true })],
 } satisfies Record<string, Rule[]>);
 const byBiome = BIOMES.map((b) => [...(RULES[b.name] ?? []), ...(COVER[b.name] ?? [])]);
+// (a name that is not in the list had no number: the page stopped where the first of it was wanted, 24 km into a day)
+for (const r of byBiome.flat()) if (!Object.values(LAND_NAMES).includes(r.of)) throw new Error(`no kind ${r.of}: put it at the end of NAMES`);
 for (const k of [...Object.keys(RULES), ...Object.keys(COVER)]) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
 /** Trees that have turned are numbered 50 on from their kind. */
 export const AUTUMN = 50;
@@ -229,6 +257,12 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
         if (hash2(c, r, salt + 2) >= most) continue;
         const x = (c + 0.1 + 0.8 * hash2(c, r, salt)) * C,
           z = (r + 0.1 + 0.8 * hash2(c, r, salt + 1)) * C;
+        // (the wood that stands in the water leaves lanes and a lake open; and is in no other water)
+        if (FLOODED[any.of]) {
+          // (a stand is one kind in all its ages: the old in its middle, the young at its edge and just outside; the others stand here and there. One of each beside the other was "a bunch of trees thrown together": the owner, 2026-12-25)
+          const stand = floodedAt(x, z);
+          if (any.of === "youngwood" ? stand > 0.55 || Math.max(stand, floodedAt(x + 9, z), floodedAt(x - 9, z), floodedAt(x, z + 9), floodedAt(x, z - 9)) < 0.12 : hash2(c, r, salt + 12) > stand * (any.of === "rootwood" ? 1 : 2.5)) continue;
+        }
         if (patchy !== undefined && patch(any.patch![0], x, z, salt) < patchy) continue;
         const i = at(x, z),
           water = land(i) === 255,
@@ -260,15 +294,26 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             deep = sunk ? (depth(j) / 255) * wade : 0,
             up = q.float ? 0 : steep(px, pz),
             ground = what(j);
-          if ((q.float ? !sunk || deep < 0.12 || deep > 1.7 : sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
+          if ((q.float ? !sunk || deep < 0.12 || deep > (floodedAt(px, pz) >= 0 ? 3.6 : 1.7) : sunk && !(q.wet && deep < (q.of === "youngwood" ? 1.6 : FLOODED[q.of] ? 3.4 : 1))) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
-            tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
-          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : 2.4 + 0.28 * tall)) continue;
+            seed = Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)),
+            // (in a field only as big as it has room for, leaves and all: a lily whose middle was in the water lay with half its leaves on the bank)
+            room = q.float && ground === KIND.POOL ? (landAt(px, pz), G.shore) / (SPREAD[q.of][seed] * q.h[1]) : 1,
+            tall = Math.min(1, room) * (q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u));
+          if (room < 0.45) continue;
+          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : any.of === "halfwood" ? 4.5 : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
           // (and one in three of the termites' hills has a thicket at its side)
           if (q.of === "termite" && BIOMES[b]?.name === "Golden plains" && hash2(c, r, salt + 10) < 0.34) thicket(px + Math.cos(a) * 5.2, pz + Math.sin(a) * 5.2, Math.floor(6 * hash2(c, r, salt + 11)), u);
-          (q.tall ? out.tall : out.low).push(px, q.float ? high(j) : high(j) - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall * wideOf(id), id, Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)));
+          const wood = FLOODED[q.of];
+          if (wood) {
+            // (its own height, a little more or less; what it has for the water goes under it, and only deeper water takes it down)
+            const own = wood.h[seed], size = q.of === "rootwood" ? tall : own * (0.92 + 0.16 * u);
+            out.tall.push(px, high(j) - Math.max(0, deep - (wood.under * size) / own), pz, size, q.of === "rootwood" && hash2(c * 31 + k, r, salt + 13) < 0.1 ? kindOf("flamewood") : id, seed);
+            continue;
+          }
+          (q.tall ? out.tall : out.low).push(px, q.float ? high(j) : high(j) - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall * wideOf(id), id, seed);
         }
       }
   }

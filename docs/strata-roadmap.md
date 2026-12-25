@@ -15,6 +15,19 @@ from a flicker to an era, so the wall rewards a glance from across the room and 
 watching. Variety comes from processes (geology, climate, life, history), not palettes. Every
 design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner, 2026-12-22).
 
+## The order of work now
+
+The owner, 2026-12-25, 10:11 UTC, with their yes to `main` (pull request 50, public since 10:26): "I'd like the next integration version to have the fix for rice terraces with the water, but apart from that I'd recommend focusing on
+the new biomes, verticality and the camera angles (i.e. new features) over fixing what we have now, as I think we're in a decent spot." So:
+
+1. **The next batch for integration waits for the rice terraces' water** (second programmer), and takes the grass and the road without dead ends along.
+2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
+3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
+
+4. **The speed programmer and the tester are paused** (the owner, 2026-12-25: "optimization work can be paused for now and testing can be paused. Once there's something compelling we can wake them up."). Nobody writes to them until
+   then: waking an idle session rereads its whole memory. The lead runs the fixed checks (`painted/gate.txt`) before anything goes to integration.
+5. **The party becomes three adults** (the owner, 10:32 UTC). Films of the camera work first (concept session), then a test page.
+
 ## How we work
 
 Agreed with the owner, 2026-12-24, so that no change goes past them:
@@ -22,7 +35,7 @@ Agreed with the owner, 2026-12-24, so that no change goes past them:
 1. **Three versions** ([`vista-board.md`](vista-board.md)): finished work gathers in `vista-staging`; a batch goes onto the integration page (it was the test page) only when the owner asks for it; `main` takes it once they approve, and what is on `main` is on the open web by itself: https://jhurricane96.github.io/babel-art/vista/ .
    Fixes need no picture first: they add nothing new.
 2. **Small additions** (new animals, trees, things) come in one batch at a time, with pictures. The owner says yes or no to each before the next batch.
-3. **Big things** go one at a time through three stops, each with the owner's yes: an idea with concept pictures; one real place on the test page; the whole world.
+3. **Big things** go through three stops, each with the owner's yes: an idea with concept pictures; rough versions on a trial page; the whole world. What the owner has chosen from pictures is begun **side by side, not one after another** (2026-12-25: "the last time you just added all 12 initial biomes simultaneously, why do we have to do 1 at a time now?"), on a page of its own, so that nothing changes under them.
 4. The test page gets a **"What's new" list**: a button to go to each new thing, and a switch to leave it out (to be built). The regular preview and `main` change on the owner's word only.
 
 Who has what: the lead the plan, new countries and the test page; a second programmer all that pops, shadows and reflections; the
@@ -34,11 +47,15 @@ anew with twelve and add to all of them side by side until they came alive. Noth
 **Asked of the concept session (the owner, 2026-12-24: "distinct like the ones we have, and well thought out"):** a rough still for each of
 fifteen candidates: sea cliffs, great canyon, fjords, waterfall country, cliff paths above the clouds, sinkhole forests, floating islands, glowing
 caverns, a forest walked along its branches, stone arches, a ruined city on several levels, a hill city on an olive coast, flooded forest, misty moor,
-bison steppe. **Picked (2026-12-25, on the board; pictures and which country each feature is for stand there):**
-- *May be planned:* a new country, glowing caverns; features inside countries we have: waterfall steps, a forest walked along its branches, stone bridges, a ruined city, bison and white bluffs, hot springs.
-- *Yes, but closer pictures first, to see what there is to meet along the way:* great canyon, misty moor, and floating islands together with the cliff paths ("some interesting synergy here I want you to explore").
-- *Maybe, closer pictures first:* sea cliffs and fjords ("a lot of water, not sure if there will be a lot of features"), flooded forest (must not be the giant forest again), sinkholes shown inside the golden plains and the dunes.
-- *Waits for civilizations,* which "will probably shape this a lot": the hill city.
+bison steppe. **Decided (2026-12-25, on the board, after closer pictures of seven of them; the pictures stand there, how they were made in `recipes/closer.md` on the concept session's branch):**
+- *Six new countries:* great canyon; sea cliffs, with a fjord as one stretch of them; flooded forest (by boat or on planks; it must not be the giant forest again); misty moor, quiet and shorter; floating islands and cliff paths
+  as one country; glowing caverns.
+- *New kinds of place in countries we have:* sinkholes (dunes first, then the golden plains), waterfall steps, a forest walked along its branches, stone bridges, a ruined city, bison and white bluffs, hot springs.
+- *Wait for the civilizations:* the hill city, and the towns in the canyon, the sea cliffs and the islands.
+- *Now: the second pass.* The owner walked all five on 25 December: moor and cliffs decent, flooded forest weak, canyon and islands "a bit meh", all to be populated properly. Who does what: [the second pass](strata-second-pass.md). The fifth pass is on the trial page since 12:30 UTC (the fourth, 10:27, with pass, tunnel, houses over the edge, kites): the islands made anew, larger and no two alike, with a party that leaps from stone to stone ([their plan](strata-floating-islands.md)); the forest and the canyon as in the third. Five new ideas for the forest are on the board.
+- *Begun (2026-12-25), side by side:* sea cliffs, great canyon, misty moor, flooded forest, on a trial day of their own (`painted/regions.ts`, `TRIAL`; `LANDS=new` before `worlds.mjs`, `warm.mjs`, `build.mjs`, and before a line for `fan.mjs`); all four can be walked, rough, on the page "Vista trial" (the owner's look: `items/four-new-countries`). Any day gives each its own land now: the way is chosen with 1.2 km of room beside it, free of the world's own water (nine days of nine), and rivers end at their borders. Before they go into the real days: popping, and the gate.
+- *The fifth:* floating islands and cliff paths can be walked, rough, on the same page since 25 December, 06:08 UTC (`aloft` in `painted/newlands.ts`, tops in `vista/aloft.ts`, bridges in `painted/decks.ts`; [plan and costs](strata-islands.md)): seven bridges, six islands. To come: what stands on them, the frame's time on the card, popping, a sea of cloud below (second programmer). Then the caverns, last. (`LANDS=four` leaves it out.)
+- *A rule learnt there:* what is made of land is 60 m across or lies low; anything narrower (standing stones) is a model, as the land is told every 16 m from some 300 m on.
 **And the twelve we have?** (the owner). They need height too. Their own shapes now, high to low over 1 km: High peaks 498 m, Jungle towers 235,
 Fire land 213, Rice terraces 174, Red rock towers 118, Sand dunes 74, Flower hills 65, Red maple lakes 57, Blue ice 51, Giant forest 24, Golden
 plains 18, Mirror flats 0; and walls steeper than 45 degrees hardly anywhere but in the first two. The way keeps to gentle ground, so heights are
@@ -47,9 +64,17 @@ e.g. we don't make golden plains hilly... Let's get concept art for all." So sti
 plateau with sand pouring over it in the dunes; a village on top of the flower hills; maple lakes at different heights joined by falls; a glacier's front and
 crevasses on the ice; a gorge crossed on a fallen trunk in the giant forest; one long cliff across the golden plains, which stay level; one tall island of rock in the mirror
 flats, which stay flat), and in the high five the walk itself going up.
-**The owner has said yes to all twelve (2026-12-25, on the board).** They go through the same three stops as every big thing: the pictures (done), one real place, the whole world. First the High peaks: a way that
-climbs to a ledge high over the valley, as that asks for no new land, only for a way that goes up; what is learnt there serves the other four high ones (Jungle towers, Fire land, Rice terraces, Red rock towers). Then
-what the land must learn, one at a time: a long step (dunes, golden plains), water at several heights with falls (maple lakes), an upright front and cracks (ice), a gorge crossed on a trunk (giant forest), steeper
+**The tunnel and the pass: yes to both (2026-12-25, 08:33 UTC, `road-height`).** Measures and notes: `recipes/road-height.md` on the concept session's branch; one of the two on a given day. Both are on the trial page since 12:30 UTC (`items/pass-and-caves`), first versions: the pass (`pass` in `painted/newlands.ts`, "High pass", between the moor and the islands) and the tunnel (`painted/caves.ts`: floor, walls and what the roof is; `painted/cavern.ts`: the roof as a mesh; "Glowing caves", between the flooded forest and the canyon; its own light is `cave` in `climes.ts`). Open: the ray of daylight over the island, more that glows, walls close up. Learnt: a day may hold up to 32 countries now (it was 16, and the seventeenth lost its shape near its borders).
+
+**Climbs up and back are out (2026-12-25, on the owner's word).** They were built in all five high countries (`painted/climb.ts`, `vista/bench.ts`; switched off by `SPURS`), and the owner saw the film: "facing the back of a mountain
+and the entire screen is obscured. Backtracking is boring. It's confusing and unclear why we're moving off the path. ... Maybe if a route organically had to climb/go in to a tunnel (with the underground glowing caves for example) it would look better."
+So: **the road never goes back over itself, and height comes in only where the road itself must go there:** a pass from one country into the next, a tunnel through the glowing caves. The concept session draws both first. The road that
+came back on itself is counted and mended (some 800 m a day became 100, `walk.mjs backs`), and the camera turns to what happens beside the way and looks down from bridges (the owner, same day; `painted/looks.ts`, `walk.mjs looks`): next for the owner to judge, on the trial day.
+Open there: at walking pace, between walls, it still looks straight ahead for up to two and a half minutes.
+**The walk can go over something other than the land (2026-12-25, not in staging yet):** decks (`painted/decks.ts`), lines with heights of their own that the day's road goes by. The first is a fallen trunk over a gorge of the
+giant forest (`vista/gorge.ts`, found and cut across the road on every day tried). Rope bridges, branches and galleries on cliffs are to be decks too. Floating islands: a deck leads to them, and where one floats the fine land tells its top ([plan and costs](strata-islands.md)); caverns a room of their own, last.
+**The owner has said yes to all twelve (2026-12-25, on the board).** They go through the same three stops as every big thing: the pictures (done), one real place, the whole world. What
+the land must learn, one at a time: a long step (dunes, golden plains), water at several heights with falls (maple lakes), an upright front and cracks (ice), a gorge crossed on a trunk (giant forest), steeper
 hills with a village, a rock with a stair. It begins when the one path for the day is in: both are the same piece of code. The concept session's notes for each: `recipes/heights.md` on its branch.
 What is drawn already, by country, and what is missing: [the artist's list](strata-art-set.md); a new country asks for about a dozen pieces.
 
@@ -178,6 +203,10 @@ land seen in perspective. These parts of it are open; keep or drop:
 - Rarity tiers: something new every hour, evening, week and few months
 
 ## Decisions waiting on the owner
+
+- **The rice terraces' edges (begun 2026-12-25).** The owner on the repair of the hanging water: "still needs more work"; water on narrow steps too, a nicer passage from water to land, "might be worth working with an artist". The concept session draws the edge with its measures first; built
+  it is as a line of its own, exactly where a step ends, not cut out of the 2 m grid (Details; feasible, the steps need not grow). The first repair (8e9f5f8) does not go in as it is.
+- **The storm:** "the sped up version here isn't too bad ... but make it slower", and animals run away from it, not along with it. The film in between (104 s) got the yes at 08:47 UTC: the concept artist builds it into the page.
 
 - The artist's open cards and `fineNear` (above)
 - The party as pale ghosts: keep or drop
