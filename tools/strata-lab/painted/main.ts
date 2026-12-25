@@ -158,7 +158,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   },
   herds: Herds = new Herds(
     { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
-    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
+    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : /^walker-/.test(kind) ? 2 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
   works: Works = new Works(
@@ -2614,7 +2614,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
     Object.assign(eye, { x: o.x - origin.x, z: o.z - origin.z, yaw: o.yaw, pitch: o.pitch });
     Object.assign(gaze, { yaw: o.yaw, pitch: o.pitch, v: 0, w: 0 });
     Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
-    going = o.going;
+    going = o.going ?? going;
     if (Math.abs(further - o.further) > 1e-4) roomy(o.further);
   },
   reorigin,

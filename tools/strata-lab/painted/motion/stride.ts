@@ -267,13 +267,16 @@ export class Walker {
     const d = sub(ankle, hip), s = Math.sin(yaw), c = Math.cos(yaw), x = d[0] * s + d[2] * c, z = d[0] * c - d[2] * s, w = Math.atan2(z, -d[1]), y = Math.hypot(d[1], z), l = clamp(Math.hypot(x, y), 0.12, LEG), A = BODY.thigh, B = BODY.shin, knee = Math.PI - Math.acos(clamp((A * A + B * B - l * l) / (2 * A * B), -1, 1)), thigh = Math.atan2(x, y) + Math.asin(clamp((B * Math.sin(knee)) / l, -1, 1));
     return [thigh, knee, w, tilt - (knee - thigh)] as [number, number, number, number];
   }
+  /** How a leg leaves the ground and comes down again, and how fast: worked out once for each swing. */
+  private ends = new WeakMap<Contact, [number, number, number, number][]>();
   private leg(foot: 0 | 1, t: number, T: ReturnType<Walker["trunk"]>): { q: [number, number, number, number]; tilt: number; down: number; yaw: number } {
     const C = this.contacts.filter((c) => c.foot === foot); let i = C.length - 1; while (i > 0 && C[i].on > t) i--;
     const c = C[i], hip = this.hipAt(T, foot);
     if (t <= c.off || i === C.length - 1) { const o = this.rolls(c, Math.min(t, c.off), hip); return { q: this.angles(hip, o.ankle, T.yaw, o.tilt), tilt: o.tilt, down: t <= c.off ? 1 : 0, yaw: c.yaw - T.yaw }; }
     // in the air: from how it left to how it will land, as such a leg swings
     const n = C[i + 1], h = n.on - c.off, u = (t - c.off) / h, d = 0.012, end = (o: Contact, at: number) => { const U = this.trunk(at), H = this.hipAt(U, foot), R = this.rolls(o, at, H); return this.angles(H, R.ankle, U.yaw, R.tilt); },
-      a0 = end(c, c.off), a1 = end(c, c.off - d), b0 = end(n, n.on), b1 = end(n, n.on + d), [k0, k1, k] = n.swing, S0 = SWING[k0], S1 = SWING[k1], N = (x: number) => [lerp(S0.thigh(x), S1.thigh(x), k) * DEG, lerp(S0.knee(x), S1.knee(x), k) * DEG, lerp(a0[2], b0[2], smooth(0, 1, x)), lerp(S0.ankle(x), S1.ankle(x), k) * DEG], x = 0.004, n0 = N(0), n1 = N(1), nu = N(u), m0 = N(x), m1 = N(1 - x);
+      kept = this.ends.get(n) ?? [end(c, c.off), end(c, c.off - d), end(n, n.on), end(n, n.on + d)], [a0, a1, b0, b1] = kept, [k0, k1, k] = n.swing, S0 = SWING[k0], S1 = SWING[k1], N = (x: number) => [lerp(S0.thigh(x), S1.thigh(x), k) * DEG, lerp(S0.knee(x), S1.knee(x), k) * DEG, lerp(a0[2], b0[2], smooth(0, 1, x)), lerp(S0.ankle(x), S1.ankle(x), k) * DEG], x = 0.004, n0 = N(0), n1 = N(1), nu = N(u), m0 = N(x), m1 = N(1 - x);
+    this.ends.set(n, kept);
     // (what is measured holds in the middle; how it really left and really lands goes over into that within the first half and the last third)
     const A = 0.5, B = 0.34, ease = [1, 1, 1, 0.35], q = nu.map((v, j) => { const v0 = (clamp(((a0[j] - a1[j]) / d) * h, -12, 12) - (m0[j] - n0[j]) / x) * ease[j], v1 = (clamp(((b1[j] - b0[j]) / d) * h, -12, 12) - (n1[j] - m1[j]) / x) * ease[j]; return v + (u < A ? quint(A, a0[j] - n0[j], v0 * 0.7, 0, 0, 0, 0, u) : 0) + (u > 1 - B ? quint(B, 0, 0, 0, b0[j] - n1[j], v1 * 0.7, 0, u - 1 + B) : 0); }) as [number, number, number, number];
     q[1] = Math.max(0.03, q[1]);
@@ -301,7 +304,7 @@ export class Walker {
     // the arms: each against the leg of its side, a little late; bent and high in a run
     const upper: Joint[] = [], fore: Joint[] = [], E = this.beat(t - 0.045 * this.slow).e, E2 = this.beat(t - 0.085 * this.slow).e;
     for (const f of [0, 1] as const) {
-      const s = f ? -1 : 1, e = -s * E, e2 = -s * E2, A = M.arms * (1 + 0.1 * s * M.side), swing = lerp(-4 + (e > 0 ? 13 : 19) * e * A, -14 + (e > 0 ? 27 : 36) * e * A, T.run), outw = lerp(7, 13 - 4 * e, T.run), bend = lerp(17 + 11 * Math.max(-0.4, e2) * A + 4 * idle, M.elbow + (e2 > 0 ? 12 : 16) * e2, T.run), inn = lerp(6, 14 + 13 * Math.max(-0.5, e2), T.run);
+      const s = f ? -1 : 1, e = -s * E, e2 = -s * E2, A = M.arms * (1 + 0.1 * s * M.side), swing = lerp(-4 + (e > 0 ? 13 : 19) * e * A, -14 + (e > 0 ? 27 : 31) * e * A, T.run), outw = lerp(7, 13 - 4 * e, T.run), bend = lerp(17 + 11 * Math.max(-0.4, e2) * A + 4 * idle, M.elbow + (e2 > 0 ? 12 : 16) * e2, T.run), inn = lerp(6, 14 + 13 * Math.max(-0.5, e2), T.run);
       let q: [number, number, number, number] = [swing + 2 * T.leap, outw, bend, inn]; const o = this.arms?.(t, f ? "left" : "right"); if (o) q = q.map((v, j) => lerp(v, o.arm[j], o.much)) as typeof q; q = this.armed(q, f ? "left" : "right", t);
       const [sw, ou, be, tw] = q.map((v) => v * DEG), sh = add(chest.p, by(chest.r, [BODY.shoulder[0], BODY.shoulder[1] - BODY.chest, s * BODY.shoulder[2]])),
         // (hanging, it is turned ahead about the shoulder, then out to its side; the forearm bends ahead and inward)
