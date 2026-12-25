@@ -95,7 +95,7 @@ export const isle: Model = (_seed, P) => {
   const deep = Math.max(0.5 * wide, Math.min(room, wide * (1.35 + 1.1 * smooth(150, 60, wide) + 0.6 * hash2(k, 3, 958)))),
     rock = [LANDS.islebody([3, 1, 2, 0, 5, 7, 7, 4, 2, 6, 3, 1, 5, 0, 7, 3, 4][k % 17], { deep, detail: fine ? 2 : 1, turf: look.grass, land: lowest(t, y0 + mean), edge: corners(t, 1.3 * (t.trodden ? 2.2 : 5)).map((a) => { const r = t.rim(a), x = Math.cos(a) * r, z = Math.sin(a) * r; return [x, t.ground(t.x + x, t.z - z).h - y0 - mean, z].map((v) => v.toFixed(2)).join(); }).join(),
       // (blade by blade where one comes close to it: beside the way, and where the bridges land)
-      near: t.trodden ? corners(t, 1.3 * 2.2).map((a) => { const r = t.rim(a); return Math.abs(t.local(t.x + Math.cos(a) * r, t.z - Math.sin(a) * r)[1]) < 32 ? 1 : 0; }).join() : undefined })].flat();
+      near: t.trodden ? corners(t, 1.3 * 2.2).map((a) => { const r = t.rim(a); return Math.abs(t.local(t.x + Math.cos(a) * r, t.z - Math.sin(a) * r)[1]) < 32 ? 1 : 0; }).join() : "" })].flat();
   for (const b of rock) for (let i = 1; i < b.positions.length; i += 3) b.positions[i] += mean;
   return [m, ...rock];
 };
