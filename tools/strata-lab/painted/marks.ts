@@ -44,6 +44,10 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "giantbones", seed: 0, params: { wall: 0 }, s: CANYON.bones, d: -17.2, up: -0.4 }],
     // (from the rim over to a piece of the plain that was left standing: newlands.ts, `CANYON.lookout`)
     [{ model: "ropebridge", seed: 0, params: { span: ROPE(0, CANYON.lookout[2]).span, sag: ROPE(0, CANYON.lookout[2]).sag }, up: ROPE(0, CANYON.lookout[2]).up, s: CANYON.lookout[0], d: ROPE(rimAt(CANYON.lookout[0]), CANYON.lookout[2]).out(0), to: "out", at: "rim" }, { model: "cairn", seed: 2, s: CANYON.lookout[0], d: rimAt(CANYON.lookout[0]) + CAIRN(CANYON.lookout[2]) }],
+    // (standing stones of the canyon's own beds, on the plain across from the rim, each alone in sight. Models, not land: newlands.ts, at `DRY`)
+    [{ model: "rocktower", seed: 1, s: 262, d: -66, round: 0.6 }],
+    [{ model: "rocktower", seed: 0, s: 745, d: -118, round: 2 }],
+    [{ model: "rocktower", seed: 3, s: 4690, d: -80, round: 1.2 }],
   ],
   "Misty moor": () => [
     [...ring(9, 13.5, MOOR.ring[0], MOOR.ring[1], (i) => ({ seed: i % 6, params: { h: 3.4 + ((i * 7) % 5) * 0.4 } })), { model: "trilithon", seed: 1, s: MOOR.ring[0], d: MOOR.ring[1], round: 0.5 }],
@@ -83,6 +87,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));

@@ -316,6 +316,44 @@ export function spur(R: Road, p: { x: number; z: number; at: number }): Spur | u
   return on || back ? { on: on ? even(on.l) : [[p.x, p.z]], back: back ? even(back.l.reverse()) : [[p.x, p.z]], from: back?.to ?? s, to: on?.to ?? s } : undefined;
 }
 const ALONG = 130;
+/** Where a small thing by the top of a climb is seen from the most places on the last 90 m up and just beyond, looking as one does there: on level ground beside the path. (Set 4.5 m before the top it lay under the lower edge
+ * of the picture.) If from fewer than three, it stands close by the top, where one comes past it. */
+function inSight(R: Road, c: NonNullable<Road["climbs"]>[number]): [number, number] | undefined {
+  const [tx, tz] = pointAt(R.way, R.at, c.top),
+    near = R.way.filter(([a, b]) => Math.hypot(a - tx, b - tz) < 160),
+    eyes = Array.from({ length: 21 }, (_, k) => {
+      const m = c.top - 90 + 6 * k, [x, z] = pointAt(R.way, R.at, m);
+      return { x, y: ground(x, z) + 4.6, z, az: climbAt(R, m).az };
+    }),
+    turn = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))),
+    /** How uneven it is under it, if there is room for it. */
+    room = (x: number, z: number) => {
+      const lie = [[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].map(([p, q]) => ground(x + p, z + q)), v = Math.max(...lie) - Math.min(...lie);
+      return v < 0.85 && near.every(([p, q]) => Math.hypot(p - x, q - z) > 3.4) ? v : undefined;
+    };
+  let most = 2, best: [number, number] | undefined;
+  for (const e of eyes)
+    for (let a = 0; a < 24; a++)
+      for (const r of [4.5, 6.5, 9]) {
+        const x = e.x + r * Math.sin(a * 0.2618), z = e.z + r * Math.cos(a * 0.2618), v = room(x, z), h = ground(x, z);
+        if (v === undefined) continue;
+        const n = eyes.filter((o) => {
+          const D = Math.hypot(x - o.x, z - o.z);
+          if (D < 8 || D > 60 || turn(Math.atan2(x - o.x, z - o.z) - o.az) > 0.5 || (o.y - h - 1) / D > 0.38) return false;
+          for (let q = 0.15; q < 0.95; q += 0.1) if (ground(o.x + (x - o.x) * q, o.z + (z - o.z) * q) > o.y + (h + 1.5 - o.y) * q) return false;
+          return true;
+        }).length - 0.5 * v;
+        if (n > most) (most = n), (best = [x, z]);
+      }
+  if (best) return best;
+  let least = 1.2;
+  for (let a = -5; a <= 5; a++)
+    for (const r of [4.5, 5.5, 7]) {
+      const x = tx + r * Math.sin(c.az + a * 0.26), z = tz + r * Math.cos(c.az + a * 0.26), v = room(x, z);
+      if (v !== undefined && Math.abs(ground(x, z) - ground(tx, tz)) < 1 && v + 0.03 * Math.abs(a) + 0.02 * r < least) (least = v + 0.03 * Math.abs(a) + 0.02 * r), (best = [x, z]);
+    }
+  return best;
+}
 
 /** All that is built along the road, from the day's beginning to its end: one every kilometre or two of a country, as `works.ts` had them follow one another from wherever one came to. Nothing stands
  * where one goes from a place to the road, nor round a place, for each was chosen for its view as it is. */
@@ -333,6 +371,13 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
     while (out.some((q) => q.s === s)) s += 0.5;
     out.push({ s, seed: 1 + out.length, nth: 0, kind: "mark", as: `mark:${name}`, x, z, r: l.reduce((a, p) => Math.max(a, p.r + Math.hypot(p.x - x, p.z - z)), 0) });
   }
+  // (at the top of each climb something small that others left there, beside the path and toward the view: no two alike in a day. Not where a deck leads: that place has its own)
+  (R.climbs ?? []).forEach((c, k) => {
+    if (R.decks?.some((d) => d.mid > c.from && d.mid < c.to)) return;
+    const best = inSight(R, c);
+    const first = Math.floor(4 * hash2(seed, 5, 877));
+    if (best) out.push({ s: c.top, seed: 1 + out.length, nth: 0, kind: "mark", as: `lookout:${((first + k) % 4) + 4 * (k & 1)}:${c.az.toFixed(3)}:${best[0].toFixed(2)}:${best[1].toFixed(2)}`, x: best[0], z: best[1], r: 2.4 });
+  });
   // (what one walks on is built too)
   for (const d of R.decks ?? []) {
     if (!d.site) continue;

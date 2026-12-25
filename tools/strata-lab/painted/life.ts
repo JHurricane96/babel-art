@@ -48,6 +48,7 @@ const LIVES: Record<string, Partial<Record<Habit, [bird: string, every: number, 
   "Great canyon": { circle: ["eagle", 55, 1, 3] },
   "Misty moor": { skein: ["crane", 80, 3, 9] },
   "Flooded forest": { skein: ["egret", 55, 4, 10], stream: ["parakeet", 60, 6, 14] },
+  "Floating islands": { circle: ["eagle", 60, 1, 2] },
 };
 for (const r of REGIONS) if (!LIVES[r.name]) throw new Error(`which birds has ${r.name}?`);
 /** The birds of a biome (none where it is no country of the walk). */

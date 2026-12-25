@@ -122,6 +122,7 @@ const COVER: Record<string, Rule[]> = {
   "Great canyon": [SPINIFEX(0.12), TUSSOCK(0.1)],
   "Misty moor": [COTTON(0.5), TUSSOCK(0.5), BRACKEN(0.3), MOSS(0.15)],
   "Flooded forest": [LOTUS(0.9), LILIES(0.8)],
+  "Floating islands": [TUSSOCK(0.35)],
 };
 const RULES: Record<string, Rule[]> = {
   "Ice sheet": [t("serac", 210, 0.5, [3, 9], { n: [4, 12], spread: 16, steep: 0.8, snow: true })],
