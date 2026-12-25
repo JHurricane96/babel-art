@@ -1631,7 +1631,7 @@ function advance(dt: number) {
   else {
     if (!move(dt)) going = 0;
     // (they stand before us when we stand)
-    if (PARTYING && pace < 20 && way.length > 1) party.step(time + dt, dt, along, 0, wayEnd(), stonesAt), (herds.party = mates);
+    if (PARTYING && (pace < 20 || party.staged) && way.length > 1) party.step(time + dt, dt, along, 0, wayEnd(), stonesAt), (herds.party = mates);
   }
   // the view: along the way while walking, and what the viewer has turned from that
   aside.t += dt;
@@ -1730,7 +1730,7 @@ function walk(dt: number) {
     // On the climb the way goes to and fro: whoever walks slowly looks where it goes, whoever is faster looks out over the land as it sinks away, and at the top so does everybody.
     out = up1.on * Math.max(up1.top, 0.9 * smooth(2.5, 8, going)),
     tip = Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02));
-  const them = PARTYING && pace < 20;
+  const them = PARTYING && (pace < 20 || party.staged);
   if (them) {
     party.step(time + dt, dt, along, going, wayEnd(), stonesAt);
     escort.step(dt, marked(along), marked(party.mid(stonesAt)), going, road1?.decks, free, lookout);
@@ -2643,7 +2643,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** How high the land lies at a place of the world, and the way. */
   height: (x: number, z: number) => grids.height(x, z),
   way: (s: number) => { const [x, z] = onWay(s); return { x, z, y: under(s)(x, z) }; },
-  /** One of the party at this moment. */
+  /** How far along the way the middle of the party is, waits on the stones and all; and one of them at this moment. */
+  mid: () => party.mid(stonesAt),
   mate: (i: number) => party.one(i, time, calls),
   /** Where the middle of the party is now. */
   partyAt: (): [number, number] => onWay(party.mid(stonesAt)),

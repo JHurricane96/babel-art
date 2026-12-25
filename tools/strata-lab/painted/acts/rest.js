@@ -1,0 +1,5 @@
+// 8.985 40 A great view, and what a pause looks like: they stop, one points, they put down their packs and sit; the camera rises behind them; when it goes on they get up and go.
+const stop = 4, go = 27, p0 = P.way(s00 + 14 + 330), [dx, dz] = heads(s00 + 30, 24), view = { x: P.way(s00 + 20).x + dx * 400 + dz * 60, z: P.way(s00 + 20).z + dz * 400 - dx * 60 };
+staged((t) => (t < stop || t > go ? 1.3 : 0));
+const cam = camera([[0, { on: -7, right: 2.4, up: 2.8 }, { on: 8, right: 0, up: 1.6 }], [5, { on: -7, right: 2.8, up: 2.8 }, { on: 12, right: 1, up: 1.6 }], [19, { on: -10.5, right: 4.2, up: 6.4 }, { on: 30, right: 1, up: 1 }], [27, { on: -11, right: 3.6, up: 7 }, { on: 30, right: 1, up: 0.6 }], [40, { on: -8, right: 2.6, up: 3.6 }, { on: 14, right: 0, up: 1.2 }]]);
+return (t, dt) => { P.party.look = t > stop + 0.5 && t < go + 0.2 ? { ...view, from: 0 } : undefined; if (P.party.look) (P.party.look.from = P.time() + (stop + 2.6 - t)), (P.party.look.to = P.time() + (stop + 5 - t)); P.party.resting = t > stop + 5.6 && t < go; return cam(t, dt); };
