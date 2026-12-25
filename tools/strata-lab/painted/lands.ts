@@ -24,6 +24,8 @@ export const REACHES = 3;
 const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, thrift: 3, waterlily: 8.5, drybush: 1.4, thicket: 1.1, krummholz: 1.5, windthorn: 1.5 };
 /** Shaped by the wind, which comes from their -x: all of a slope are turned the same way (plants.ts), and they reach nearly three times their height to the sides. */
 export const isBent = (kind: number) => LAND_NAMES[kind] === "krummholz" || LAND_NAMES[kind] === "windthorn";
+/** How far from its middle each of the six drawings of what floats reaches, in its own heights. */
+const SPREAD: Record<string, number[]> = { waterlily: [13.8, 18.4, 13, 17.4, 24.7, 13.6], lotus: [1.5, 1.9, 1.2, 2, 1.6, 1.5] };
 export const wideOf = (kind: number) => WIDE[LAND_NAMES[kind]] ?? 1;
 /** How much further than others one keeps from its middle (m): a thicket is ten metres long. */
 const THICKET = kindOf("thicket");
@@ -293,16 +295,18 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             up = q.float ? 0 : steep(px, pz),
             ground = what(j);
           if ((q.float ? !sunk || deep < 0.12 || deep > (floodedAt(px, pz) >= 0 ? 3.6 : 1.7) : sunk && !(q.wet && deep < (q.of === "youngwood" ? 1.6 : FLOODED[q.of] ? 3.4 : 1))) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
-          // (in a field, leaves and all: a lily whose middle was in the water lay with half its leaves on the bank)
-          if (q.float && ground === KIND.POOL && (landAt(px, pz), G.shore < 1.2)) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
-            tall = q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
+            seed = Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)),
+            // (in a field only as big as it has room for, leaves and all: a lily whose middle was in the water lay with half its leaves on the bank)
+            room = q.float && ground === KIND.POOL ? (landAt(px, pz), G.shore) / (SPREAD[q.of][seed] * q.h[1]) : 1,
+            tall = Math.min(1, room) * (q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u));
+          if (room < 0.45) continue;
           if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : any.of === "halfwood" ? 4.5 : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
           // (and one in three of the termites' hills has a thicket at its side)
           if (q.of === "termite" && BIOMES[b]?.name === "Golden plains" && hash2(c, r, salt + 10) < 0.34) thicket(px + Math.cos(a) * 5.2, pz + Math.sin(a) * 5.2, Math.floor(6 * hash2(c, r, salt + 11)), u);
-          const seed = Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)), wood = FLOODED[q.of];
+          const wood = FLOODED[q.of];
           if (wood) {
             // (its own height, a little more or less; what it has for the water goes under it, and only deeper water takes it down)
             const own = wood.h[seed], size = q.of === "rootwood" ? tall : own * (0.92 + 0.16 * u);
