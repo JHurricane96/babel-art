@@ -350,7 +350,7 @@ function blurred(a: Float32Array, n: number, r: number, times: number) {
 
 // ---- Shapes ------------------------------------------------------------------------------------------------------------------------------------------------------------
 /** What the last shape said besides the height: water standing there (its level, or -1e9), and whether it is lava. */
-const S = { level: -1e9, lava: false, glass: false, hot: false };
+const S = { level: -1e9, lava: false, glass: false, hot: false, /** The hillside the terraces are cut into. */ hill: 0 };
 type Shape = (x: number, z: number, base: number) => number;
 /** Whether a place lies so many cells of the world (200 m) inside the region whose shape is asked for: what stands up does so well inside its own country, or half of it would stand in the next, in its colours. */
 let within: (x: number, z: number, cells: number) => boolean = () => true;
@@ -551,6 +551,7 @@ const terraces: Shape = (x, z, base) => {
     // (every so often a field ends, along its step, and one that lies dry lies as high as the rim: the water ended there in the air too. And where a step is hardly three of the land's points wide nothing holds water)
     v = vnoise(x / 118, z / 118, 280 + (i % 7)),
     dry = Math.max(smooth(0.63, 0.665, v) * smooth(0.72, 0.685, v), smooth(0.40, 0.43, wide) * smooth(0.48, 0.45, wide), v > 0.675 || wide > 0.44 ? (0.55 / 0.45) * smooth(0.5, 0.58, f) * smooth(0.72, 0.62, f) : 0);
+  S.hill = base + h;
   // (it stands as high as that in all of the step, and is seen where the ground is lower: nowhere is it said where it ends)
   if (f < 0.8 && v < 0.675 && wide < 0.44) (S.level = s * i + 0.2), (S.glass = true);
   return s * (i + smooth(0.6, 1, f)) + 0.45 * Math.max(rim, dry);
@@ -933,7 +934,12 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         // (and how high the ground would lie there without the neighbours, and how much of that it is to have)
         alone = -1e9,
         own = 0,
-        whose = 0;
+        whose = 0,
+        // (the terraces' share, how high they lie, and the hillside they are cut into)
+        rice = 0,
+        steps = 0,
+        hill = 0,
+        foot = 0;
       for (let k = 0; m; k++, m >>= 1) {
         if (!(m & 1)) continue;
         const a = share[k];
@@ -958,9 +964,10 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
           whose = mine;
           glassy = S.glass;
           // (by the border, of whose share a hundredth is some ten metres; by the lake's bed; by the cells. An oasis may lie nearer to the border than a lake: it is a bowl, with a bank all round)
-          inside = mine === RICE ? 1200 * (w - 0.998) : LEVEL[mine] ? Math.min((w > 0.985 ? 1200 : 500) * (w - 0.985), L.cell * deepens, held(at, x, z)) : 600 * (w - 0.8);
+          inside = LEVEL[mine] ? Math.min((w > 0.985 ? 1200 : 500) * (w - 0.985), L.cell * deepens, held(at, x, z)) : 600 * (w - 0.8);
           if (LEVEL[mine]) (alone = Math.min(y, stands)), (own = smooth(0.955, 0.99, w));
         }
+        if (mine === RICE) (rice = w), (steps = y), (hill = S.hill), (foot = low);
         sum += w;
         got += w * y;
         if (S.hot && w > 0.3) out.hot = true;
@@ -971,6 +978,20 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       if (sum < 1e-4) return h;
       const w = Math.min(1, sum) * still;
       let y = h + (got / sum - h) * w;
+      // (near their border the terraces are cut into the ground as their neighbours draw it. It was drawn down after they were cut: a step's rim was lower than its water, and that ended in the air, 34.23 km of
+      // 20261224; and where it was not allowed to, a belt of fields was dry)
+      const mineOf = (rice * w) / sum;
+      if (mineOf > 0.3 && mineOf < 1 - 1e-7) {
+        const even = y + (hill - steps) * mineOf,
+          k = smooth(0.3, 0.85, mineOf),
+          glass = S.glass;
+        S.level = out.level = -1e9;
+        y = even + (terraces(x, z, foot + even - hill) - even) * k;
+        // (its water ends at 0.86; the bank beyond needs room to come down to the ground as it is)
+        if (S.level > -1e8 && mineOf > 0.8) (stands = S.level), (whose = RICE), (glassy = S.glass), (inside = 1200 * (mineOf - 0.86));
+        else if (whose === RICE) stands = -1e9;
+        S.glass = glass;
+      }
       // (a neighbour's last hundredth, when it lies eighty metres lower, drew the ground a metre below the water)
       if (alone > y) y += (alone - y) * own * smooth(0.8, 1, still);
       if (stands > -1e8 && (whose !== DUNES || still >= 0.98)) return whose !== DUNES ? ends(y, stands, inside, glassy, byRiver(still, stands), h) : ends(y, stands, inside, glassy);
