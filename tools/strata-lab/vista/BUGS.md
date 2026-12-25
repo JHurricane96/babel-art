@@ -249,8 +249,6 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   none of them within 900 m of a way (`shores.ts`).
 - **Party on the stones: one dashes for a frame when we slow down from 6x to 1x there** (`walk.mjs leaps`: 38 m/s in one frame, 36 allowed; the three adults, 25 December).
 - **The town in the canyon's wall is rather dark in the evening** (43.06 km of the trial day): lamps throw no light on the ground.
-- **One walks through a mangrove's branch in the flooded forest** (25 December, trial day, 29.01 km, 13:50; `LANDS=new`, `walk.mjs own --at=29 --seed=20261227 --pace=6 --s=3 --long --w=1920 --h=980`). Its leaves and wood fill half the picture and give way as a grid of points,
-  35 of 90 frames change by up to 49 of 255. `touch` does not look at trees' branches. Not looked into: whether the road should keep further from such trees, or the branch be left out.
 - **Small faint changes that are left** (25 December, `own` at 6x, 1920 wide, by 7 of 255 at most): the reeds along the dam in the flooded forest (31.0 km of the trial day, 371 squares in 81 of 90 frames; 33.0 km, 16), and under the red maples (26.5 km of 20261225, 26). The cause at the reeds is not known.
 - **The two far-shadow pictures differ at one place in the maple lakes** (27.7 km of 20261225, `kinds`: 4.3% of the ground, nearly all of it lighter in the further one; as on 60eae3c). Not looked at by eye.
 - **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left). Not to be seen there any more, on the version before the cure either (12.9 km). What was found close by is mended:
