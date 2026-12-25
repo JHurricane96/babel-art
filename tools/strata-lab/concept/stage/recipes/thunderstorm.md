@@ -1,45 +1,39 @@
 # A thunderstorm that comes, goes over and leaves
 
-`scenes/squall.ts` (34 s; `--view=bare`: sky and land only, quick to draw), `stormbody.ts`. Asked for by the owner on 2026-12-24, of the
-storm on the test page: "It covers a part of the sky, the clouds themselves are animated but they're just ripples and don't actually
-move, and there's a weird gradient with the white clouds. It looks obviously wrong and it's hard to tell what's happening."
+`scenes/squall.ts`: `--view=real` (50 s, real time: its rain comes over the fields and takes the village, the trees and then us) and `--view=pass` (58 s, sped up some
+six times: all of it, from the darkening in the west to the light behind it). `-bare`: no grass, people or trees; `-film`: the storm at half the size. `stormbody.ts`.
 
-## Why the one on the page looks wrong
+## What the owner said
 
-- It is a picture on one side of the sky. It keeps its place there, so its clouds can only stir: they never come nearer or go away.
-- Where the picture ends it thins out into other clouds, which are painted another way and lit another way. That is the odd gradient.
-- One never sees the whole of it (its top, its two ends, the rain under it), so one cannot tell what the grey shape is.
+- 2026-12-24, of the storm on the test page: "It covers a part of the sky, the clouds themselves are animated but they're just ripples and don't actually move, and
+  there's a weird gradient with the white clouds. It looks obviously wrong and it's hard to tell what's happening."
+- 2026-12-25, of the first try (one tall storm in a blue sky, 34 s): "it's too fast"; "I don't like the rain coming from the clouds and then the screen filling with different
+  rain, it's incoherent. There should be only 1 source of the rain"; "The rain from the clouds as they're approaching doesn't read as rain, it's like a curtain of something";
+  "a bit weird that the rest of the sky is so clear and there's one cloud that's bringing the rain"; "Maybe you can have 1 sped up version and one real time version."
 
-## What this one does
+## Rules that follow
 
-1. **It is seen whole first.** Far off, against blue: towers, a flat top spread wide, a dark foot, rain under it, sky on both sides.
-2. **It comes.** All of it goes one way over the land, white clouds and all. It is a thing at a place, so it grows as it nears and
-   its foot passes over our heads.
-3. **It builds as it comes.** Heaps climb in its towers, swell, and end in the flat top; new ones follow from below. The finer
-   heaps climb with them. Nothing ripples in place.
-4. **It has a front one can name:** a long low shelf in two lips. Behind that a dark ceiling, and rain in walls.
-5. **Light tells the time.** The land lies in the sun before a dark sky; then the storm's own shadow comes over the fields; under it
-   the light is low and grey; then sun comes in from behind it, and the land shines while the storm stands dark beyond.
-6. **It leaves, and one sees it whole again** from its sunlit side, with a bow in its rain, across from the sun.
-7. **All clouds are one body in one light.** The small white ones are made as the storm is, so there is no seam between them.
-
-Weather is hurried (what takes twenty minutes takes half a minute); people, horses, grass and rain go at their own pace.
+1. **One rain.** Where it rains, and how hard, is one map that belongs to the storm (`rainOf`). The veil far off, its edge as it comes over the fields and the drops before our
+   eyes are all read from it. The first drops one sees are at that edge, not on the screen. All of it is blown by one wind (`FALL`) and is of one grey.
+2. **Rain hides.** What says "rain" is that things behind it go: hills, then the mill, the village, single trees, each paler than the one before it. So put things at different distances
+   along the way it comes. The veil is worked out along each look, up to what is seen there (`VEIL`, in the last step of a frame, which knows how far off everything is).
+3. **No stripes one could count.** A plain grey veil looks like clear sky; upright stripes look like a curtain. Between them: fine leaning strokes, faint, finer the farther off, that fall.
+   (The brushes follow them, and that is what makes it look painted.) It thickens where it meets the cloud, without an edge, and stands in mist on the ground.
+4. **The sky is full of weather.** The storm is the dark part of a cloudy day: heaps that grow and close up toward it, a high sheet over everything, a line of towers
+   that goes on to both sides, torn cloud behind it. All of it is one body in one light and goes one way.
+5. **At its own pace.** 22 m/s in real time, as a fast one does. Sped up, not over some 110 m/s: faster, and its foot rushes over one's head.
+6. **The wind runs ahead** of the rain: grass lies down, cloaks fly, birds and horses go before it.
 
 ## How it is made
 
-A block of coarse cells (172 x 58 x 116, each 100 m wide and 74 m high) goes with the storm. Every frame some 700 heaps are put into
-it, the climbing ones a little higher than before. Then light is let down through it, layer by layer: how much sun and how much sky
-gets to each cell. The picture is made by looking through the block, with finer heaps from a small block that repeats. So no look
-toward the sun is needed for the large shadows (two short ones for the fine ones), and the shadow on the land is read from the same cells.
-
-`film.light` (new) sets the strength of the sky's light, how the eye adapts, how thick the air is and the colours of sky and air by the second.
+A block of coarse cells (172 x 58 x 116, each 100 m wide and 74 m high) goes with the storm. Every frame its heaps are put into it, the climbing ones a little higher than before.
+Then light is let down through it, layer by layer: how much sun and how much sky gets to each cell. The picture is made by looking through the block, with finer heaps from a small block
+that repeats. So no look toward the sun is needed for the large shadows, and the shadow on the land is read from the same cells. The high sheet is one look at a flat layer.
+`film.light` sets sun, sky light, how the eye adapts and the colours of sky and air by the second; `grade.hues` keeps the paint from putting warm and cool patches into grey weather.
 
 ## What it would ask of the live page
 
-- **The sky's picture must go all the way round**, not over one side, and be drawn from the block. The walk already draws its storm as
-  a picture, a strip a frame; this would be a larger one drawn the same way.
-- **The block can be filled slowly**: the heaps and the light change little in a second, so a fill can be spread over many frames, away
-  from the drawing. On a phone: a block of half as many cells each way, and one look for fine shadow.
-- **The page's other clouds must be put into the same block** while a storm is about, or the seam comes back.
-- **Its pace is the owner's to choose.** Over a whole storm of several minutes it moves slowly, as real ones do; hurried as here, it is an event.
-- Not measured on a phone or on the laptop yet.
+- **The sky's picture all the way round**, drawn from the block; the page's own clouds put into the same block while there is a storm.
+- **The block filled a piece at a time:** in real time it changes very little in a second. On a phone half as many cells each way.
+- **The veil** is some 40 looks at a small flat map for each point of the picture, where it rains. At half the size it would do; on a phone, 16 looks.
+- **The drops** cost next to nothing.
