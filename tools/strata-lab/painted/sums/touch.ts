@@ -7,10 +7,11 @@ import { footing } from "../decks";
 import { clearOf, dayOf, stretch } from "../road";
 import { site } from "../sites";
 import { openDay } from "./opened";
-export function touch(file) {
+/** `part`: only every so-manieth thing, for several to go side by side: [which, of how many]. */
+export function touch(file, part = [0, 1]) {
   const { road: R, plots } = openDay(file), H = (x, z) => Math.max(onTop(() => ground(x, z)), G.level), found = []; let n = 0;
-  for (const q of plots) {
-    if (q.kind === "isle") continue;
+  for (const [i, q] of plots.entries()) {
+    if (q.kind === "isle" || i % part[1] !== part[0]) continue;
     const way = [];
     for (let m = Math.max(0, q.s - q.r - 80); m < Math.min(R.at[R.at.length - 1], q.s + q.r + 80); m += 0.4) { const [x, z] = pointAt(R.way, R.at, m); if (Math.hypot(x - q.x, z - q.z) < q.r + 30) way.push([m, x, z]); }
     if (!way.length) continue;
