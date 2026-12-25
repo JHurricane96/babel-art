@@ -725,8 +725,8 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
       return turned && season > 0 ? mix(c, ramp(turned, v), clamp(season * 2.2 - 0.9 * h1(m.id * 0.37) - 0.3 * (1 - clamp((m.c[1] - lo) / (hi - lo))))) : c;
     },
     blown = st.bloom ? st.bloom.cs.map(hex) : null,
-    /** The colour of one spray: of the leaves, or, up there and in the light, of the flowers. */
-    petals = (m: Mass, low: boolean, t: number, u: number) => !!blown && !low && u < st.bloom!.share * lerp(1.55, 0.2, h1(m.id * 0.73 + 5)) * lerp(0.75, 1.2, t),
+    /** How far one spray is of the flowers' colour, up there and in the light. Near by it is one or the other; farther off, where a spray stands for many, a mass is it as a whole, more or less: single ones would look like leaves metres long. */
+    petals = (m: Mass, low: boolean, t: number, u: number) => { const much = !blown || low ? 0 : clamp(st.bloom!.share * lerp(1.55, 0.2, h1(m.id * 0.73 + 5)) * lerp(0.75, 1.2, t)); return detail === 2 ? +(u < much) : smooth(0.12, 0.72, much); },
     left = budget - wood.tris - fol.tris,
     // in the middle distance every mass of the near version is there, drawn with ten triangles, if they fit (eight, if
     // that is what it takes): gathered into fewer, they are smooth lumps with corners
@@ -767,7 +767,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
           o = open(tip, t),
           half = L * st.spray!.wide * 0.5,
           own = petals(m, low, t, e(10)),
-          cc = (dv: number) => tone(own ? mix(colour(m, v + dv), ramp(blown!, clamp(v + 0.2 + dv)), clamp(0.72 + 2 * dv)) : colour(m, v + dv), 0.94 + 0.12 * e(8));
+          cc = (dv: number) => tone(own ? mix(colour(m, v + dv), ramp(blown!, clamp(v + 0.2 + dv)), own * clamp(0.72 + (detail === 2 ? 2 : 1) * dv)) : colour(m, v + dv), 0.94 + 0.12 * e(8));
         fol.stroke(fol.v(along(b, x, half), cc(-0.13), norm(add(nn, mul(x, 0.3))), m.wind, o * 0.7), fol.v(tip, cc(0.13), nn, clamp(m.wind + 0.4), o), fol.v(along(b, x, -half), cc(-0.17), norm(add(nn, mul(x, -0.3))), m.wind, o * 0.7), Math.floor(e(9) * 63));
       }
     }
@@ -818,7 +818,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
             o = clamp(open(tip, low ? 1 : t) * lerp(0.62, 1, s)),
             half = L * st.spray!.wide * 0.5,
             own = petals(m, low, t, 0.35 * e(8) + 0.65 * q(11)),
-            cc = (dv: number) => tone(own ? mix(colour(m, v + dv), ramp(blown!, clamp(v + 0.2 + dv)), clamp(0.72 + 2 * dv)) : colour(m, v + dv), 0.94 + 0.12 * q(8));
+            cc = (dv: number) => tone(own ? mix(colour(m, v + dv), ramp(blown!, clamp(v + 0.2 + dv)), own * clamp(0.72 + (detail === 2 ? 2 : 1) * dv)) : colour(m, v + dv), 0.94 + 0.12 * q(8));
           fol.stroke(fol.v(along(b, x, half), cc(-0.13), norm(add(nn, mul(x, 0.3))), m.wind, o * 0.7), fol.v(tip, cc(0.13), nn, clamp(m.wind + 0.4), o), fol.v(along(b, x, -half), cc(-0.17), norm(add(nn, mul(x, -0.3))), m.wind, o * 0.7), Math.floor(q(9) * 63));
         }
       }
