@@ -2,12 +2,13 @@
 // know where they want them: `s` metres into the land (0 to 5000), `d` metres to the side its sea or gorge lies on. The road takes them up among all that is built (road.ts, `plots`).
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
-import { CANYON, COAST, FLOOD, MOOR, coastEdge, rimAt } from "./newlands";
+import { CANYON, COAST, DWELLINGS, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
+import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, placed } from "./regions";
 
 /** One piece: how it is turned: its x goes on along the way, or out to the side (as `d` does), and so far round from there (radians); whether its foot is on the ground or at the water; and how much higher or lower. */
-interface Piece { model: string; seed?: number; params?: Params; s: number; d: number; to?: "on" | "out"; round?: number; at?: "ground" | "water" | "rim"; up?: number; size?: number; afloat?: boolean }
+interface Piece { model: string; seed?: number; params?: Params; s: number; d: number; /** ("world": as the world lies, for what is told in it: canyon.ts) */ to?: "on" | "out" | "world"; round?: number; at?: "ground" | "water" | "rim"; up?: number; size?: number; afloat?: boolean }
 const ring = (n: number, r: number, s: number, d: number, p: (i: number) => Partial<Piece>): Piece[] => Array.from({ length: n }, (_, i) => ({ model: "menhir", s: s + r * Math.cos((i * 6.2832) / n), d: d + r * Math.sin((i * 6.2832) / n), round: (i * 6.2832) / n, ...p(i) }));
 /** The bay within so many metres of a place along the coast, where the edge comes nearest to the way. What stands in the sea stands off a bay: the way runs 65 m over the water, and from anywhere else the turf hides it
  * (the artist's sum, 2026-12-25: an arch set into a headland was seen from no point of the way). */
@@ -24,6 +25,12 @@ export const ROPE = (rim: number, gap: number) => {
     y = ropeWay(span, sag);
   return { span, sag, up, out: (k: number) => rim + gap / 2 + k * span, at: (u: number) => up + y(u) };
 };
+/** Where the canyon's own models are told from: metres in, metres to the side, height over the rim. */
+export const SITS = { roof: [OVERHANG.s, overhangAt(0, 40)[1], OVERHANG.roof], spring: [CANYON.spring, -60, CANYON.bench] } as const;
+const sits = (model: string, [s, d, h]: readonly [number, number, number]): Piece => ({ model, s, d, to: "world", at: "rim", up: h - canyonWay(s) });
+/** Bananas and reeds on the garden steps, by the water and away from it, never in it nor by the house. */
+const garden = (): Piece[] => Array.from({ length: 90 }, (_, i): [number, number] => [-104 + 208 * hash2(i, 1, 671), -20 - 84 * hash2(i, 2, 671)]).filter(([a, d]) => springGreen(CANYON.spring + a, d, a, d) > 0.6 && Math.abs(a - springRun(d)) > 5 && Math.hypot(a - SPRING.house[0], d - SPRING.house[1]) > 11 && Math.hypot(a - SPRING.hut[0], d - SPRING.hut[1]) > 9)
+  .slice(0, 26).map(([a, d], i) => ({ model: "onetree", seed: i % 6, params: { kind: "banana", h: 2.4 + 2 * hash2(i, 3, 671) }, s: CANYON.spring + a, d, round: i }));
 const MARKS: Record<string, () => Piece[][]> = {
   "Sea cliffs": () => {
     const h1 = bay(900, 250), h2 = bay(2050, 250), f1 = head(1390, 30), f2 = head(2480, 40);
@@ -57,6 +64,12 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "rocktower", seed: 1, s: 262, d: -66, round: 0.6 }],
     [{ model: "rocktower", seed: 0, s: 745, d: -118, round: 2 }],
     [{ model: "rocktower", seed: 3, s: 4690, d: -80, round: 1.2 }],
+    // (the spring that breaks out of the wall, and the gardens on the steps under it: a house, a store, palms, somebody at work)
+    [sits("canyonfalls", SITS.spring), { ...sits("canyonbrow", SITS.spring) }, ...SPRING.palms.map(([a, d], i): Piece => ({ model: "onetree", seed: i, params: { kind: "palm", h: 9 + 5 * hash2(i, 4, 671) }, s: CANYON.spring + a, d, round: i * 2 })), ...garden(),
+      { model: "mudhouse", seed: 2, params: { lit: 0.4 }, s: CANYON.spring + SPRING.house[0], d: SPRING.house[1], to: "out", round: 0.3 }, { model: "mudhouse", seed: 5, s: CANYON.spring + SPRING.hut[0], d: SPRING.hut[1], to: "out", round: -0.4 },
+      { model: "folk-hoe", s: CANYON.spring - 24, d: -27, round: 1.1 }, { model: "folk-hoe-2", s: CANYON.spring + 34, d: -47, round: 2.4 }, { model: "folk-pails", s: CANYON.spring - 14, d: -31, round: 0.2 }],
+    // (the dwellings under the long overhang in the far wall, seen from the path across the gorge; lights in every one, for they are 380 m away and more)
+    [sits("canyonroof", SITS.roof), ...DWELLINGS.map(({ ds, q, w, h, round }, i): Piece => { const [s, d] = overhangAt(ds, q); return round ? { model: "beehive", seed: 5, s, d, to: "out", round: Math.PI, size: h / 4.4 } : { model: "mudhouse", seed: h > 8 ? 2 : i % 5, params: { lit: 1 }, s, d, to: "out", round: Math.PI + 0.24 * (hash2(i, 5, 671) - 0.5), size: Math.max(w / 6, h / 8) }; })],
   ],
   "Misty moor": () => [
     [...ring(9, 13.5, MOOR.ring[0], MOOR.ring[1], (i) => ({ seed: i % 6, params: { h: 3.4 + ((i * 7) % 5) * 0.4 } })), { model: "trilithon", seed: 1, s: MOOR.ring[0], d: MOOR.ring[1], round: 0.5 }],
@@ -109,9 +122,9 @@ export function marksOf(name: string): Stood[] | undefined {
   return l?.flatMap((p) => {
     const o = placed(land, p.s, p.d);
     if (!o) return [];
-    const [ax, az] = p.to === "out" ? o.out : o.on,
+    const [ax, az] = p.to === "world" ? [1, 0] : p.to === "out" ? o.out : o.on,
       // (what is told by the side has its other side where that is mirrored: seen from the way it is the same)
-      t = (p.round ?? 0) * o.side, c = Math.cos(t), s = Math.sin(t), k = p.to === "out" ? 1 : o.side,
+      t = (p.round ?? 0) * o.side, c = Math.cos(t), s = Math.sin(t), k = p.to === "out" || p.to === "world" ? 1 : o.side,
       h = ground(o.x, o.z), wet = (d: number) => { const q = placed(land, p.s, d)!, g = ground(q.x, q.z); return G.level > g ? G.level : undefined; },
       // (what leans on the cliff has its foot in it, and the water before it)
       level = p.at === "water" ? [0, 25, 45, 65, 90].map((m) => wet(p.d + m)).find((v) => v !== undefined) : undefined;
@@ -123,6 +136,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { canyonroof: 60, canyonbrow: 20, canyonfalls: 5, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));
