@@ -93,10 +93,11 @@ Maples from 11.95 km, noon, 30x, 40 m up, 4 s, 1920x980 after the brushes, a rea
 - **So** no jerk like the film's at these four places. The frame at the peaks (2.30 s) is four times the unrest there and a quarter of the hard swap: not explained. The same stretch drawn again at 10 pictures a second, its 14 strongest marks looked at (46 to 112 m off): firs whose snow and needles are drawn a little otherwise than at their finest, and edges of their shadows; nothing comes, goes or jumps. Two marks of the first run, 172 and 228 m off, did not come again and were not seen.
 - **Not told by this:** whether the fade, begun anew about once a second, is seen as a pulse; other paces and heights; details 1 and 1.6; the sharp shadows near by as such.
 
-### 000d. Bamboos' far shadows go from soft streaks to a grainy net within a second (1dde7ca, 20261225, rice terraces, 7.75 to 7.78 km)
+### 000d. Under the brushes only: bamboos' far shadows go from soft streaks to a grainy net within a second (1dde7ca, 20261225, rice terraces, 7.75 to 7.78 km)
 - **Seen:** 30x, 30 m up, 8:30 in the morning, a real card, 1920x980 without the brushes, detail 2.4: the shadows of single bamboos 110 to 130 m off, on short grass, are soft and streaky, and within 0.4 to 1.0 s grainy, as if a net lay on them; in the reference they stay streaky. The shadow neither comes nor goes. Mild at the size it has on the screen; the pictures are enlarged. Its fifteen places in 4 s are one kind.
 - **Picture:** `bamboo-shadows-turn-to-a-net-7.76km-25dec-1dde7ca.jpg` (page before, page then, ought before, ought then).
-- **Not known:** whether the brushes hide it; whether 75a5734 has it too; the cause (two pictures of the far shadows, handed over at that distance, is a guess).
+- **After the brushes it is gone** (the same seconds, 1920x980, the six strongest marks looked at, 03:04 UTC): before and then the shadow is the same painted patch. So nobody sees it on the page at detail 2.4; it stands here for whoever changes the brushes or that shadow.
+- **Not known:** whether 75a5734 has it too; the cause (two pictures of the far shadows, handed over at that distance, is a guess).
 - The measure per tree (`trees`) did not tell it: it holds the shadow's darkness, and that hardly changes.
 
 ### 00c. The day's way climbs what is steep as a wall, and the camera hops (old: the same in cb81fc8 and 99517ec)
