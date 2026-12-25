@@ -350,10 +350,25 @@ const lotusbed: Model = (seed, P) => {
 
 // ------------------------------------------------------------
 
-export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [150, 1300, 12000], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
+export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [150, 1300, 12000], flamewood: [150, 1300, 12000], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
 export const FLOOD_GROWN = { rootwood: [rootwood, [12, 16]] as [typeof rootwood, [number, number]] };
 const kept = new Map<string, Plan>();
+/** What has fallen from a tree in flower and lies on the water: loose lines and curls of petals, thickest under the crown, carried off to one side. */
+function fallen(p: Plan, detail: number, seed: number, cs: V3[]): MeshData {
+  const m = new Mesh("bark"), wide = Math.max(...p.masses.map((c) => Math.hypot(c.c[0], c.c[2]) + c.rx)), way = seed * 1.7, n = [7, 90, 420][detail], size = [1.5, 0.42, 0.2][detail];
+  for (let i = 0; i < n; i++) {
+    // (in some twelve drifts, each a bent line of them)
+    const line = i % (detail ? 13 : 7), e = (k: number) => h1(i * 3.71 + k * 1.93 + seed), a0 = line * 2.39996 + seed, d0 = wide * (0.2 + 0.6 * h1(line * 7.3 + seed)), s = (e(1) - 0.5) * 2, c: V3 = add(mul(azel(a0, 0), d0), mul(azel(way, 0), 0.2 * wide)),
+      a1 = way + 0.9 * Math.sin(line * 1.9), L = wide * lerp(0.12, 0.3, h1(line * 3.1 + seed)), b = add(add(c, mul(azel(a1 + 0.8 * s, 0), L * s)), mul(azel(a1 + Math.PI / 2, 0), (e(2) + e(3) - 1) * (detail ? 0.6 : 0.2) * (1.4 - Math.abs(s)))),
+      a = TAU * e(4), w = size * (0.7 + 0.7 * e(5)), col = ramp(cs, 0.35 + 0.6 * e(6)), y = 0.03 + 0.02 * e(7), at0 = (q: number, k: number): V3 => [b[0] + Math.cos(q) * w * k, y, b[2] + Math.sin(q) * w * k];
+    m.tri(m.v(at0(a, 1), col, UP, 0, 1), m.v(at0(a + 2.2, 0.6), col, UP, 0, 1), m.v(at0(a - 2.2, 0.6), col, UP, 0, 1));
+  }
+  return m.done();
+}
+/** The same tree in flower: one in ten of them. Orange to red, and two of the six cream. */
+const FLOWERS = [["#a8401f", "#d9602c", "#f08a4c", "#f9b277"], ["#a34a22", "#e07434", "#f39a58", "#fbc48c"], ["#a99a78", "#ddd0ae", "#f3ead2", "#fffaf0"], ["#94301f", "#cf4a2a", "#ea6a3c", "#f59a68"], ["#a8481f", "#e27030", "#f29550", "#fbbd80"], ["#ab9470", "#e2cba4", "#f6e6c8", "#fff8ea"]];
 export const FLOOD: Record<string, Model> = {
+  flamewood: (seed, P) => FLOOD.rootwood(seed, { ...P, bloom: "1" }),
   rootwood: (seed, P) => {
     const key = `${Math.floor(seed)}|${P.h ?? ""}`,
       detail = detailOf(P);
@@ -364,8 +379,10 @@ export const FLOOD: Record<string, Model> = {
       kept.set(key, p);
     }
     // (its leaves get what its roots leave)
-    const roots = arches(p, detail, Math.floor(seed)), left = FLOOD_BUDGET.rootwood[detail] - roots.reduce((a, m) => a + m.indices!.length / 3, 0);
-    return [...draw({ ...p, budget: [left, left, left] }, detail), ...roots].filter((m) => m.indices!.length);
+    const cs = P.bloom ? FLOWERS[habitOf(seed)] : null, roots = arches(p, detail, Math.floor(seed));
+    if (cs) roots.push(fallen(p, detail, Math.floor(seed), cs.map(hex)));
+    const left = FLOOD_BUDGET.rootwood[detail] - roots.reduce((a, m) => a + m.indices!.length / 3, 0);
+    return [...draw({ ...p, style: cs ? { ...p.style, bloom: { share: 0.62, cs } } : p.style, budget: [left, left, left] }, detail), ...roots].filter((m) => m.indices!.length);
   },
   boardwalk,
   flatboat,

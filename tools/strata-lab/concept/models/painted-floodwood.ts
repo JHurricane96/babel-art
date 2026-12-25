@@ -57,7 +57,7 @@ function tallwood(g: Grow, habit: number): Style {
   // stubs of limbs it has lost on its way up, and what is bare in its crown
   for (let i = 0; i < 3 + (H.dead ?? 0); i++) { const s = i < 3 ? g.r(0.45, 0.72) : 0.74 + 0.12 * (i - 3), b = at(bole, s), big = i >= 3; if (H.fork && i) break; g.limb(bole, s, along(b.p, azel(to + 2 + i * 2.2, big ? 0.7 : 0.25), h * (big ? 0.17 : g.r(0.02, 0.045))), { r: r0 * (big ? 0.3 : 0.2), end: r0 * (big ? 0.05 : 0.1), along: 0.2, up: 0.5, crook: 0.12, level: big ? 1 : 2 }); }
   const bark = barky(["#7d7466", "#a69b88", "#cbc1ae"]);
-  return { leaf: ["#24401f", "#48702f", "#7b9a45", "#b4bf6e"], accent: "#c4a552", spray: { long: 0.72, wide: 0.72 }, bark: (p, u, k, n) => wet(bark(p, u, k, n), p, k), dab: 0.42, wide: 0.5, lift: 0.6, droop: 0, stray: 0.4, rim: 0.6, relief: 0.07, arms: 5, layered: 2.6, lumps: 9, puff: [0.1, 0.02], hem: 0.32, whole: 0.3, stout: 1.05, pale: [1.5, 1.03] };
+  return { leaf: ["#213f1e", "#3f6c2c", "#68903c", "#98ad58"], accent: "#a8a04a", spray: { long: 0.72, wide: 0.72 }, bark: (p, u, k, n) => wet(bark(p, u, k, n), p, k), dab: 0.42, wide: 0.5, lift: 0.6, droop: 0, stray: 0.4, rim: 0.6, relief: 0.07, arms: 5, layered: 2.6, lumps: 9, puff: [0.1, 0.02], hem: 0.32, whole: 0.3, stout: 1.05, pale: [1.06, 1] };
 }
 /** Where a stem is so high up. */
 const stemAt = (l: Limb, y: number): V3 => { let j = 1; while (j < l.p.length - 1 && l.p[j][1] < y) j++; const p = l.p[j - 1], q = l.p[j]; return mix(p, q, clamp((y - p[1]) / Math.max(1e-3, q[1] - p[1]))); };

@@ -175,11 +175,13 @@ export class Gulls {
     card(turnTo, this.u.face.value), card(out, this.u.off.value), card(go, this.u.away.value);
     const o = { x: p.x + out.x * wide, z: p.z + out.z * wide }; this.u.base.value.set(o.x - h.origin.x, y0, -(o.z - h.origin.z));
     const near = Math.min(NEAR, least + Math.floor((most - least + 1) * R(1))), sits = up ? 0 : Math.max(2, Math.round(near * (0.5 + 0.25 * R(2)))), far = 5 + Math.floor(4 * R(3)), rel = (w: P2, y: number): [number, number, number] => [w.x - o.x, y - y0, -(w.z - o.z)];
-    // where they hang: some metres from each other, at the height of one's eyes and a little over, none in a row; where the way lies well back from the edge, over the turf too
-    const hung: [number, number, number][] = []; for (let i = 0; i < near; i++) { let best: [number, number, number] = [0, 6, 2], score = -1; for (let k = 0; k < 24; k++) { const c: [number, number, number] = [-9 + 20 * R(100 + i * 31 + k), lerp(3.5, wide > 11 ? -3.5 : 1, R(400 + i * 31 + k)) + 5 * R(500 + i * 31 + k), 2 + 3.4 * R(700 + i * 31 + k)], s = Math.min(9, ...hung.map((g) => Math.hypot(g[0] - c[0], 0.8 * (g[1] - c[1]), 1.3 * (g[2] - c[2])))); if (s > score) (score = s), (best = c); } hung.push(best); }
+    // where they hang: some metres from each other, at the height of one's eyes and a little over, none in a row. Where the way lies well back from the edge, over the turf too, for what hangs 35 m to the side is
+    // out of the picture before it is large enough to be seen: from some 8 m beside the way, and most of them a little further on
+    const inner = wide > 11 ? Math.max(7.5, wide * 0.34) - wide : 1;
+    const hung: [number, number, number][] = []; for (let i = 0; i < near; i++) { let best: [number, number, number] = [0, 6, 2], score = -1; for (let k = 0; k < 24; k++) { const c: [number, number, number] = [-9 + (wide > 11 ? 30 : 20) * R(100 + i * 31 + k), lerp(8, inner, R(400 + i * 31 + k) ** 0.8), 2 + 3.4 * R(700 + i * 31 + k)], s = Math.min(wide > 11 ? 12 : 9, ...hung.map((g) => Math.hypot(g[0] - c[0], 0.8 * (g[1] - c[1]), 1.3 * (g[2] - c[2])))); if (s > score) (score = s), (best = c); } hung.push(best); }
     const sat: P2[] = [];
     for (let i = 0; i < near; i++) {
-      let seat: P2 = { x: 0, z: 0 }, score = -1; if (i < sits) for (let k = 0; k < 30; k++) { const a = -7 + 14 * R(1000 + i * 37 + k), w = at(a, 0), e = Gulls.edge(h, w, out, wide + 12); if (e === null) continue; const s = at(a, Math.max(2, e - 0.5 - 2.6 * R(1400 + i * 37 + k))), d = Math.min(3.4, ...sat.map((g) => Math.hypot(g.x - s.x, g.z - s.z))); if (d > score) (score = d), (seat = s); }
+      let seat: P2 = { x: 0, z: 0 }, score = -1; if (i < sits) for (let k = 0; k < 30; k++) { const a = -7 + (wide > 11 ? 22 : 14) * R(1000 + i * 37 + k), w = at(a, 0), e = Gulls.edge(h, w, out, wide + 12); if (e === null) continue; const s = at(a, Math.max(wide > 11 ? 7 : 2, e - 0.5 - (wide > 11 ? -0.9 * inner : 2.6) * R(1400 + i * 37 + k))), d = Math.min(wide > 11 ? 5 : 3.4, ...sat.map((g) => Math.hypot(g.x - s.x, g.z - s.z))); if (d > score) (score = d), (seat = s); }
       const sitter = i < sits && score > 0.9, e = Gulls.edge(h, at(hung[i][0], 0), out, wide + 14) ?? wide, H = at(hung[i][0], e + hung[i][1]), yh = h.height(at(hung[i][0], e - 0.5).x, at(hung[i][0], e - 0.5).z);
       if (sitter) { sat.push(seat); const y = h.height(seat.x, seat.z), f = { x: turnTo.x * 0.34, z: turnTo.z * 0.34 }; this.a.setXYZW(i, ...rel(seat, y), 1e6), this.c.setXYZW(i, 0, 6.283 * R(40 + i), R(60 + i) < 0.4 ? 1 : 0, h.height(seat.x + f.x, seat.z + f.z) - y); } else this.a.setXYZW(i, 0, 0, 0, 1e6), this.c.setXYZW(i, 1, 0, 0, 0);
       this.b.setXYZW(i, ...rel(H, yh + hung[i][2]), 1e6);
@@ -201,8 +203,8 @@ export class Gulls {
     const on = (this.at.x - h.x) * this.way.x + (this.at.z - h.z) * this.way.z, d = Math.hypot(this.at.x - h.x, this.at.z - h.z); let left = 0, new1 = false, turnOf = 0;
     for (let i = 0; i < this.n; i++) {
       const sitter = this.c.getX(i) < 0.5, up = this.a.getW(i), gone = this.b.getW(i);
-      if (up > 1e5) { // those that sit: when one is nearly beside them, one after another; the others come up a little before
-        const a = -(this.a.getX(i) * -this.way.x + this.a.getZ(i) * this.way.z), near = on + a; if (sitter ? near < 10 + 2.6 * h.going : on < 46 + 9 * h.going) this.a.setW(i, h.now + (sitter ? WAKES + 2.2 * R(20 + i) : 5 * R(30 + i))), (new1 = true); left++;
+      if (up > 1e5) { // those that sit: while they are still well in the picture, one after another; the others come up a little before
+        const a = -(this.a.getX(i) * -this.way.x + this.a.getZ(i) * this.way.z), near = on + a; if (sitter ? near < 28 + 2.8 * h.going : on < 70 + 10 * h.going) this.a.setW(i, h.now + (sitter ? WAKES + 2.2 * R(20 + i) : 5 * R(30 + i))), (new1 = true); left++;
       } else if (gone > 1e5) { // and they go one by one: the first while one looks on, the last when one is past
         const there = h.now - up - (sitter ? 5 : 9), stays = 7 + 6.5 * turnOf + 5 * R(50 + i); turnOf++; if (there > stays * (h.going < 0.2 ? 2 : 1) || (there > 0 && on < -16 - 5 * turnOf - 2 * h.going)) this.b.setW(i, h.now + 0.3 + 1.6 * R(70 + i)), (new1 = true); left++;
       } else { turnOf++; if (h.now < gone + 24) left++; }

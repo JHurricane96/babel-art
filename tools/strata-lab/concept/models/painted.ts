@@ -112,6 +112,8 @@ export interface Style {
   sprig?: number;
   /** Near by, the crown is built as it grows: twigs in every mass, twiglets on them, and on those sprays of leaves, so long (m) and so wide beside that, each one stroke (sprays.ts cuts them into leaves as one comes near). */
   spray?: { long: number; wide: number };
+  /** A crown of sprays in flower: such a share of those on top and outside, in these colours from dark to light, some masses full of them and others hardly. */
+  bloom?: { share: number; cs: string[] };
   /** Near by, how far in the gaps between the leaves of a sprig go (0.58): less for needles, which are cut to the twig. */
   cut?: number;
   /** Near by, how far its sprigs spread (1): more where the crown would be thinner than from afar. */
@@ -722,6 +724,9 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
       // it turns from the top and the outside, and each mass at its own time
       return turned && season > 0 ? mix(c, ramp(turned, v), clamp(season * 2.2 - 0.9 * h1(m.id * 0.37) - 0.3 * (1 - clamp((m.c[1] - lo) / (hi - lo))))) : c;
     },
+    blown = st.bloom ? st.bloom.cs.map(hex) : null,
+    /** The colour of one spray: of the leaves, or, up there and in the light, of the flowers. */
+    petals = (m: Mass, low: boolean, t: number, u: number) => !!blown && !low && u < st.bloom!.share * lerp(1.55, 0.2, h1(m.id * 0.73 + 5)) * lerp(0.75, 1.2, t),
     left = budget - wood.tris - fol.tris,
     // in the middle distance every mass of the near version is there, drawn with ten triangles, if they fit (eight, if
     // that is what it takes): gathered into fewer, they are smooth lumps with corners
@@ -761,7 +766,8 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
           v = value(m, tip, t) + (low ? -0.16 : 0) + 0.26 * (e(7) - 0.5),
           o = open(tip, t),
           half = L * st.spray!.wide * 0.5,
-          cc = (dv: number) => tone(colour(m, v + dv), 0.94 + 0.12 * e(8));
+          own = petals(m, low, t, e(10)),
+          cc = (dv: number) => tone(own ? ramp(blown!, clamp(v + 0.2 + 1.3 * dv)) : colour(m, v + dv), 0.94 + 0.12 * e(8));
         fol.stroke(fol.v(along(b, x, half), cc(-0.13), norm(add(nn, mul(x, 0.3))), m.wind, o * 0.7), fol.v(tip, cc(0.13), nn, clamp(m.wind + 0.4), o), fol.v(along(b, x, -half), cc(-0.17), norm(add(nn, mul(x, -0.3))), m.wind, o * 0.7), Math.floor(e(9) * 63));
       }
     }
@@ -797,17 +803,22 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
             b = mix(foot, end, s),
             L = st.spray!.long * (last ? 1.1 : lerp(1.12, 0.8, s)) * (0.76 + 0.48 * q(2)),
             k = (j % 2 ? 1 : -1) * (last ? 0.1 : 0.62 + 0.45 * q(3)),
-            d = norm(add(add(go, mul(side, k)), add(mul(f, 0.5 * (q(4) - 0.35)), [0, -(st.droop ?? 0.15) - 0.16 * q(5), 0]))),
+            // (they spread out and lie rather than stand, but for one here and there: all of them upright they are a crown of flames)
+            d1 = add(add(go, mul(side, k)), add(mul(f, 0.5 * (q(4) - 0.35)), [0, -(st.droop ?? 0.15) - 0.16 * q(5), 0])),
+            out = sub(b, m.c),
+            far = Math.hypot(out[0], out[2]) + 0.01,
+            d = norm(add([d1[0], d1[1] * lerp(0.28, 0.8, q(10) ** 3), d1[2]], mul([out[0] / far, 0, out[2] / far], 0.45))),
             w0 = norm(cross(d, f)),
             tw = 1.5 * (q(6) - 0.5),
             x = add(mul(w0, Math.cos(tw)), mul(cross(d, w0), Math.sin(tw))),
             tip = along(b, d, L),
             nn = lit(norm(add(f, mul(d, 0.4))), tip),
             // dark within, light at the ends
-            v = value(m, tip, low ? 1 : t) + lone + 0.2 * (q(7) - 0.5) + 0.16 * (s - 0.62),
+            v = value(m, tip, low ? 1 : t) + lone + 0.12 * (q(7) - 0.5) + 0.16 * (s - 0.62),
             o = clamp(open(tip, low ? 1 : t) * lerp(0.62, 1, s)),
             half = L * st.spray!.wide * 0.5,
-            cc = (dv: number) => tone(colour(m, v + dv), 0.94 + 0.12 * q(8));
+            own = petals(m, low, t, 0.35 * e(8) + 0.65 * q(11)),
+            cc = (dv: number) => tone(own ? ramp(blown!, clamp(v + 0.2 + 1.3 * dv)) : colour(m, v + dv), 0.94 + 0.12 * q(8));
           fol.stroke(fol.v(along(b, x, half), cc(-0.13), norm(add(nn, mul(x, 0.3))), m.wind, o * 0.7), fol.v(tip, cc(0.13), nn, clamp(m.wind + 0.4), o), fol.v(along(b, x, -half), cc(-0.17), norm(add(nn, mul(x, -0.3))), m.wind, o * 0.7), Math.floor(q(9) * 63));
         }
       }
