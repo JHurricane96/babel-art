@@ -12,7 +12,7 @@ const TAU = 2 * Math.PI;
 const LEAVES = 2.6, SPRAY = 170;
 /** (A mesh of the kind "water" says by its colour where across the fall a point lies, and how broad that is: told so that it is still that when the page has made it linear.) */
 const lin = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
-/** `wide`: how broad it is at the lip (m); `drop`: how far it is to what lies below. Its lip at the origin, x outward; it begins three metres before that, on the water it comes from. */
+/** `wide`: how broad it is at the lip (m); `drop`: how far it is to what lies below. Its lip at the origin, x outward; it begins two and a half metres before that, on the water it comes from, in single tongues (the blue of its colour). */
 export const pour: Model = (seed, P) => {
   const wide = Number(P.wide ?? 6), drop = Math.min(SPRAY, Number(P.drop ?? 60)), fine = Number(P.detail ?? 1), rows = [7, 16, 30][fine], cols = [3, 6, 10][fine],
     pos: number[] = [], nor: number[] = [], col: number[] = [], far: number[] = [], idx: number[] = [];
@@ -20,12 +20,12 @@ export const pour: Model = (seed, P) => {
     const n0 = pos.length / 3, own = [1, 0.7, 0.45][l], aside = [0, 0.22, -0.2][l] * wide;
     for (let j = 0; j <= rows + 2; j++) {
       // (two rows lie on the water above; then down, closer together where it bends)
-      const q = j < 2 ? 0 : ((j - 2) / rows) ** 1.7, y = j < 2 ? 0.04 : -drop * q, t = Math.sqrt((2 * -Math.min(0, y)) / 9.8), out = (j < 2 ? 0.8 * j - 1.6 : LEAVES * (1 + 0.16 * l) * t) + 0.5 + 0.5 * l * Math.min(1, t), open = 1 + 1.1 * (y < 0 ? -y / SPRAY : 0), steep = Math.min(1, (9.8 * t) / LEAVES / 3);
+      const q = j < 2 ? 0 : ((j - 2) / rows) ** 1.7, y = j < 2 ? 0.04 : -drop * q, t = Math.sqrt((2 * -Math.min(0, y)) / 9.8), out = (j < 2 ? 1.1 * j - 3 : LEAVES * (1 + 0.16 * l) * t) + 0.5 + 0.5 * l * Math.min(1, t), open = 1 + 1.1 * (y < 0 ? -y / SPRAY : 0), steep = Math.min(1, (9.8 * t) / LEAVES / 3);
       for (let i = 0; i <= cols; i++) {
         const u = i / cols - 0.5, fray = 1 + 0.25 * (vnoise(q * 9 + 3 * l, u < 0 ? 1.5 : 7.5, 971 + seed) - 0.5) * Math.min(1, 3 * q);
         pos.push(out + 0.9 * (vnoise(u * wide * 0.4 + 5 * l, q * 2.5, 973 + seed) - 0.5) * Math.min(1, 6 * q) - 1.2 * u * u * steep, y - (j < 2 ? 0 : 0.5 * vnoise(u * wide * 0.5, 2.5 + l, 975 + seed)), (aside * Math.min(1, 2 * q + 0.3) + u * wide * own * open * fray));
         const e = 0.5 * u, m = Math.hypot(steep, 1 - 0.7 * steep, e);
-        nor.push(steep / m, (1 - 0.7 * steep) / m, e / m), col.push(lin(i / cols), lin((wide * own) / 32), 0), far.push(Math.min(1, Math.max(0, -y) / SPRAY + 0.12 * l));
+        nor.push(steep / m, (1 - 0.7 * steep) / m, e / m), col.push(lin(i / cols), lin((wide * own) / 32), lin([1, 0.12][j] ?? 0)), far.push(Math.min(1, Math.max(0, -y) / SPRAY + 0.12 * l * Math.min(1, 4 * q)));
       }
     }
     for (let j = 0; j < rows + 2; j++) for (let i = 0; i < cols; i++) { const a = n0 + j * (cols + 1) + i, b = a + cols + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
