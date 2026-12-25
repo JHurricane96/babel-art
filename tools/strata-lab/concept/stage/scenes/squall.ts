@@ -1,5 +1,5 @@
 // A thunderstorm over open grassland, in two films (recipes/thunderstorm.md).
-//   --view=real   real time, 52 s: the storm's rain is 900 m off; it comes over the fields, takes the village, the trees, and then us
+//   --view=real   real time, 60 s: the storm's cloud comes over us; a few drops, more of them, the far land goes, then the village, and it pours
 //   --view=pass   sped up some six times, 58 s: all of it, from the darkening in the west to the light behind it
 // The owner of the first try (2026-12-25): "it's too fast"; "the rain coming from the clouds and then the screen filling with different rain, it's incoherent. There should be only 1 source of the rain"; "doesn't read as rain, it's like a curtain
 // of something"; "a bit weird that the rest of the sky is so clear and there's one cloud that's bringing the rain"; "maybe you can have 1 sped up version and one real time version".
@@ -24,7 +24,7 @@ const ROAD = route([[26, 40], [9, 14], [2, -10], [-12, -42], [-44, -72], [-88, -
 
 /** All that differs between the two films. */
 function run(real: boolean) {
-  const SECS = real ? 52 : 58, F = real ? (t: number) => -580 + 22 * t : through([[0, -3500, 105], [27, -500], [32, 60], [41, 1050], [50, 2150], [SECS, 3250, 140]]), S: Squall = { to: TO, front: F, base: 620, top: 4300 }, rain = rainOf(3), here = (t: number) => rain.at(-F(t), 0);
+  const SECS = real ? 60 : 58, F = real ? (t: number) => -560 + 22 * t : through([[0, -3500, 105], [27, -500], [32, 60], [41, 1050], [50, 2150], [SECS, 3250, 140]]), S: Squall = { to: TO, front: F, base: 620, top: 4300 }, rain = rainOf(3), here = (t: number) => rain.at(-F(t), 0);
   const over = (t: number) => smooth(-1500, 150, F(t)) * (1 - smooth(1700, 3000, F(t))), near = (t: number) => smooth(-4200, -900, F(t)) * (1 - smooth(1900, 3300, F(t)));
   // (where: ahead of the front line, to the side, up; those with a line are before the rain, or behind it; the others light it from inside)
   const BOLTS: { t: number; at: V3; line?: number }[] = real ? [{ t: 14.2, at: [-225, -330, 740], line: 2.2 }, { t: 26.4, at: [-900, 160, 700] }, { t: 39.5, at: [-1050, -300, 700] }]
