@@ -143,13 +143,13 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   life = new Life(),
   /** How far to the side of the way there is ground to go on (decks.ts, `shoulder`), as the land lies now. */
   ground1 = { of: "", kept: new Map<number, number>() },
-  beside = (s: number): number => {
+  beside = (s: number, side: number): number => {
     const of = `${grids.changes} ${trip}`;
     if (ground1.of !== of) (ground1.of = of), ground1.kept.clear();
-    return shoulder(onWay, (a, b) => grids.height(a, b), ground1.kept, s);
+    return shoulder(onWay, (a, b) => grids.height(a, b), ground1.kept, s, side);
   },
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s)), ledge: (a, b) => grids.ledge(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), ledge: (a, b) => grids.ledge(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),

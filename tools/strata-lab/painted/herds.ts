@@ -101,7 +101,7 @@ export interface Ground {
   crowns: (x: number, z: number, r: number) => number;
   /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
   tread: (x: number, z: number) => number;
-  narrow: (s: number) => number;
+  narrow: (s: number, side: number) => number;
   /** Whether a place lies beyond the edge of a floating island, where the land still tells its height for some metres (../vista/aloft.ts, LEDGE): nobody stands there. */
   ledge: (x: number, z: number) => boolean;
   /** What is built here just now, and who is about there. */
@@ -132,7 +132,7 @@ class Wayfarer implements Company {
   animals: Company["animals"];
   home = { x: 0, z: 0 };
   s = 0;
-  constructor(private at: (s: number) => [number, number], private s0: number, private t0: number, private v: number, private stride: number, side0: number, size: number, phase: number, narrow: (s: number) => number) {
+  constructor(private at: (s: number) => [number, number], private s0: number, private t0: number, private v: number, private stride: number, side0: number, size: number, phase: number, narrow: (s: number, side: number) => number) {
     const end = this.home,
       place = (s: number): [number, number, number, number] => {
         // (the way's corners are cut: nobody turns on the spot)
@@ -143,7 +143,7 @@ class Wayfarer implements Company {
           dx = (bx - ax) / l,
           dz = (bz - az) / l,
           // (one behind the other over a bridge)
-          side = side0 * narrow(s);
+          side = side0 * narrow(s, Math.sign(side0));
         return [(ax + bx + 2 * cx) / 4 + dz * side, (az + bz + 2 * cz) / 4 - dx * side, dx * Math.sign(v), dz * Math.sign(v)];
       };
     this.animals = [{ size, end, at: (t) => {
