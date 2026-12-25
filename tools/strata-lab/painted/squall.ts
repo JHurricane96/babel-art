@@ -220,9 +220,15 @@ export class Squall {
     }
     (this.warming = on), on ? this.tell(1) : this.running ? this.tell(this.shown) : this.stop();
   }
+  /** For films in stretches: its clock goes on, and nothing of it is drawn; what it needs for the next picture is made when that is asked for (`whole`). */
+  idle = false;
   /** A frame. `eye`: where we are; `ground`: how high the land is there; `yaw`: the way we look. */
   step(dt: number, eye: THREE.Vector3, ground: number, yaw: number) {
     if (!this.running) return;
+    if (this.idle) {
+      (this.t += dt), (RAINS.rainG.value = ground);
+      return this.t >= GONE ? this.stop() : this.tell(this.shown);
+    }
     this.cells(), this.weather(1 - Math.exp(-dt / 5));
     // (until its first picture is there, it waits, and its clock with it)
     if (this.at[1] < NONE && !this.come) return;

@@ -1246,9 +1246,11 @@ try {
       if (high) (P.rise.to = high), (P.rise.t = 0), (P.rise.stay = 1e9);
       // (a frame with nothing painted: the time, what drifts and what is chosen to be drawn go on as in any other)
       const dev = P.parts.dev(), style = P.style(), unpainted = () => { dev.run = style.draw = () => {}; P.draw(1 / 30); delete dev.run; delete style.draw; };
+      // (a storm's sky takes a third of a second a frame without a card: while nothing is painted, only its clock goes on)
       for (let i = 0; i < before; i++) {
         P.step(1 / 30);
-        i < before - lead ? unpainted() : P.draw(1 / 30);
+        const q = P.squall, skip = i < before - lead; if (q && q.idle !== skip) { q.idle = skip; if (!skip) { const c = P.parts.cam.position; q.whole(c, P.under(), P.eye.yaw); } }
+        skip ? unpainted() : P.draw(1 / 30);
         while (P.busy()) { P.step(0); await rest(); }
         if (i % 5 === 0) await rest();
       }

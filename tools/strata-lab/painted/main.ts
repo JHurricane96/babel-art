@@ -2475,8 +2475,9 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   },
   /** Let it be as light as `at` metres along the day (undefined: as we are). */
   say: (at?: number) => ((said = at), shine(), dev?.set(moment.look, floor)),
-  /** The thunderstorm. */
+  /** The thunderstorm; and how high the land lies under it. */
   squall,
+  under: () => under1,
   moment: () => ({ hour: moment.hour, look: moment.look.name, storm: moment.storm, sun: sunAlong(day()) }),
   /** What is in front of us, as the survey has it. */
   view: () => view(eye.x + origin.x, eye.z + origin.z, eye.yaw),
