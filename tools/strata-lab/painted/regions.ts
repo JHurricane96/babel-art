@@ -1312,7 +1312,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         case "Sea cliffs":
           return slope > 0.8 ? KIND.ROCK : h < seaAt() + 3 ? KIND.SAND : KIND.GRASS;
         case "Great canyon":
-          return slope > 0.8 ? KIND.ROCK : KIND.SAND;
+          // (sand, but for the gardens; their banks are green too, where they do not break off)
+          return b === IDS[CANYONS][1] ? (slope > 1.1 ? KIND.ROCK : KIND.GRASS) : slope > 0.8 ? KIND.ROCK : KIND.SAND;
         case "Floating islands":
           return slope > 0.9 ? KIND.ROCK : KIND.GRASS;
         case "Misty moor":

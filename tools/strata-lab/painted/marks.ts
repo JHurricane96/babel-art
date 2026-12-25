@@ -31,7 +31,7 @@ const sits = (model: string, [s, d, h]: readonly [number, number, number]): Piec
 /** Pieces of rock that hang between the islands, from the size of a house to that of a table, clear of the islands, the bridges and the walls. */
 const loose = (): Piece[] => Array.from({ length: 70 }, (_, i): Piece => {
   const big = hash2(i, 1, 691) ** 3, s = 1690 + 1370 * hash2(i, 2, 691);
-  return { model: "skystone", seed: 40 + i, params: { size: 1.6 + 11 * big, trees: big > 0.3 ? 1 : 0 }, s, d: (hash2(i, 3, 691) < 0.5 ? -1 : 1) * (34 + 150 * hash2(i, 4, 691)), at: "air", up: -58 + 105 * hash2(i, 5, 691), round: i };
+  return { model: "skystone", seed: 40 + i, params: { size: 1.6 + 11 * big, trees: big > 0.75 ? 1 : 0 }, s, d: (hash2(i, 3, 691) < 0.5 ? -1 : 1) * (34 + 150 * hash2(i, 4, 691)), at: "air", up: -58 + 105 * hash2(i, 5, 691), round: i };
 }).filter((p) => ISLES.every((o) => Math.hypot(p.s - o.s, p.d - o.d) > o.r * 1.25 + 2 * Number(p.params!.size))).slice(0, 34);
 /** Bananas and reeds on the garden steps, by the water and away from it, never in it nor by the house. */
 const garden = (): Piece[] => Array.from({ length: 90 }, (_, i): [number, number] => [-104 + 208 * hash2(i, 1, 671), -20 - 84 * hash2(i, 2, 671)]).filter(([a, d]) => springGreen(CANYON.spring + a, d, a, d) > 0.6 && Math.abs(a - springRun(d)) > 5 && Math.hypot(a - SPRING.house[0], d - SPRING.house[1]) > 11 && Math.hypot(a - SPRING.hut[0], d - SPRING.hut[1]) > 9)
@@ -74,7 +74,7 @@ const MARKS: Record<string, () => Piece[][]> = {
       { model: "mudhouse", seed: 2, params: { lit: 0.4 }, s: CANYON.spring + SPRING.house[0], d: SPRING.house[1], to: "out", round: 0.3 }, { model: "mudhouse", seed: 5, s: CANYON.spring + SPRING.hut[0], d: SPRING.hut[1], to: "out", round: -0.4 },
       { model: "folk-hoe", s: CANYON.spring - 24, d: -27, round: 1.1 }, { model: "folk-hoe-2", s: CANYON.spring + 34, d: -47, round: 2.4 }, { model: "folk-pails", s: CANYON.spring - 14, d: -31, round: 0.2 }],
     // (the dwellings under the long overhang in the far wall, seen from the path across the gorge; lights in every one, for they are 380 m away and more)
-    [sits("canyonroof", SITS.roof), sits("canyonlights", SITS.roof), ...DWELLINGS.map(({ ds, q, w, h, round }, i): Piece => { const [s, d] = overhangAt(ds, q); return round ? { model: "beehive", seed: 5, s, d, to: "out", round: Math.PI, size: h / 4.4 } : { model: "mudhouse", seed: h > 8 ? 2 : i % 5, params: { lit: 1 }, s, d, to: "out", round: Math.PI + 0.24 * (hash2(i, 5, 671) - 0.5), size: Math.max(w / 6, h / 8) }; })],
+    [sits("canyonroof", SITS.roof), sits("canyonlights", SITS.roof), ...DWELLINGS.map(({ ds, q, w, h, round }, i): Piece => { const [s, d] = overhangAt(ds, q); return round ? { model: "beehive", seed: 5, s, d, to: "out", round: Math.PI, size: h / 4.4 } : { model: "mudhouse", seed: h > 8 ? 2 : i % 5, params: { lit: 1, earth: ["#efdcb4", "#e6cba0", "#f2e2c2"][i % 3] }, s, d, to: "out", round: Math.PI + 0.24 * (hash2(i, 5, 671) - 0.5), size: Math.max(w / 6, h / 8) }; })],
   ],
   "Misty moor": () => [
     [...ring(9, 13.5, MOOR.ring[0], MOOR.ring[1], (i) => ({ seed: i % 6, params: { h: 3.4 + ((i * 7) % 5) * 0.4 } })), { model: "trilithon", seed: 1, s: MOOR.ring[0], d: MOOR.ring[1], round: 0.5 }],
