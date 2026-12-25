@@ -12,6 +12,7 @@ import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, tops, worldSize } from "../vista/land";
 import { REGIONS, regionOf, rimOf, opensTo, shapeOf, cloudUnder, placed } from "./regions";
+import { TOWN } from "./newlands";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
@@ -157,7 +158,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     return shoulder(onWay, (a, b) => grids.height(a, b), ground1.kept, s, side);
   },
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, ledge: (a, b) => grids.ledge(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
@@ -1548,6 +1549,11 @@ const PARTYING = WITH_PARTY,
     return leaps.l.find((q) => s > q.from - 40 && s < q.to + 45)?.l;
   },
   mates: Mate[] = PARTY.map((o, i) => ({ kind: o.kind, at: (t) => party.one(i, t, calls) }));
+/** Whether a place lies in the town in the canyon's own wall, or just before its houses. */
+function inTown(x: number, z: number) {
+  const o = placed("Great canyon", TOWN.s, -14);
+  return !!o && Math.hypot(x - o.x, z - o.z) < TOWN.half + 12;
+}
 /** How far to a side of a place of the road (m along it) the camera may go, as high as it is now: well over the ground, and into no tree. */
 function free(m: number, side: number, most: number) {
   const s = alongOf(stones, m), [ax, az] = onWay(s - 6), [bx, bz] = onWay(s + 6), [x, z] = onWay(s), l = Math.hypot(bx - ax, bz - az) || 1, y = Math.max(under(s)(x, z) + 3, cam.position.y - 1);
