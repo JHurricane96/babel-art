@@ -38,8 +38,10 @@ export interface Clime {
   /** What deep water looks like where it is clear and one sees into it, and how much it is so (0: it only gives back the sky). */
   water: string;
   clear: number;
+  /** How many hours earlier lamps are lit here: a gorge lies in the shade long before evening. */
+  dusk: number;
 }
-const PLAIN: Clime = { water: "#1c9c80", clear: 0, top: "#2f6ea8", low: "#bcd3d8", haze: "#9fbccf", sun: "#ffe6bc", up: "#94b6e0", down: "#8a7a54", k: [0, 0, 0, 0], gain: [1, 1], cloud: "#fff6e6", clouds: 0, band: 0.75, dense: 1, reach: 6000, mist: 0, fall: 1, start: 1, sat: 1, con: 1, power: 1, fill: 1, wind: 1 },
+const PLAIN: Clime = { water: "#1c9c80", clear: 0, dusk: 0, top: "#2f6ea8", low: "#bcd3d8", haze: "#9fbccf", sun: "#ffe6bc", up: "#94b6e0", down: "#8a7a54", k: [0, 0, 0, 0], gain: [1, 1], cloud: "#fff6e6", clouds: 0, band: 0.75, dense: 1, reach: 6000, mist: 0, fall: 1, start: 1, sat: 1, con: 1, power: 1, fill: 1, wind: 1 },
   c = (o: Partial<Clime>): Clime => ({ ...PLAIN, ...o });
 export const CLIMES: Record<string, Clime> = {
   plain: PLAIN,
@@ -73,7 +75,7 @@ Object.assign(CLIMES, {
   crimson: c({ top: "#4c94cc", low: "#ffdca8", haze: "#ecc4a0", sun: "#ffcc84", up: "#a4bcdc", down: "#a85c30", cloud: "#fff0d8", k: [0.75, 0.8, 0.65, 0.55], gain: [1, 1.05], clouds: -0.04, dense: 2.4, fall: 0.4, start: 0.8, sat: 1.12, con: 1.05, power: 1.04, wind: 0.6 }),
   // the new ones' (concept/stage/recipes/four-lands.md)
   coast: c({ top: "#2f78c8", low: "#cfe4ee", haze: "#d2e2ec", sun: "#fff0d0", up: "#a0c0ec", down: "#d0c4a8", cloud: "#ffffff", k: [0.85, 0.75, 0.5, 0.5], gain: [0.94, 1.04], clouds: 0.04, dense: 1.1, fall: 0.8, start: 1.1, sat: 1.04, con: 1.08, power: 1.06, wind: 1.7 }),
-  canyon: c({ top: "#4f86c8", low: "#f3e2c8", haze: "#a9b3dc", sun: "#ffd79a", up: "#aab2d8", down: "#b98f8a", cloud: "#fff4e2", k: [0.88, 0.82, 0.65, 0.4], gain: [0.88, 1.04], clouds: -0.2, band: 0.42, dense: 6, fall: 0.32, start: 1.1, sat: 1.02, con: 1.08, power: 1.12, fill: 1.22, wind: 0.8 }),
+  canyon: c({ dusk: 2, top: "#4f86c8", low: "#f3e2c8", haze: "#a9b3dc", sun: "#ffd79a", up: "#aab2d8", down: "#b98f8a", cloud: "#fff4e2", k: [0.88, 0.82, 0.65, 0.4], gain: [0.88, 1.04], clouds: -0.2, band: 0.42, dense: 3.2, fall: 0.32, start: 1.1, sat: 1.02, con: 1.08, power: 1.12, fill: 1.22, wind: 0.8 }),
   moor: c({ top: "#6c84a8", low: "#ffdcb8", haze: "#d4c0c0", sun: "#ffc890", up: "#a8b0dc", down: "#8c7464", cloud: "#fbf0e4", k: [0.8, 0.85, 0.7, 0.6], gain: [0.96, 1.02], clouds: 0.14, dense: 9, reach: 500, mist: 1, fall: 0.07, start: 0.45, sat: 0.98, con: 1.04, power: 1.02, wind: 0.9 }),
   flood: c({ water: "#2c8d78", clear: 1, top: "#5fa8e0", low: "#e4f4e4", haze: "#cdeadc", sun: "#fff0c0", up: "#b8e0d8", down: "#8cc0a0", cloud: "#ffffff", k: [0.8, 0.85, 0.55, 0.65], gain: [1.04, 1.06], clouds: -0.22, band: 0.42, dense: 4, fall: 0.25, start: 0.7, sat: 1.06, con: 1.02, power: 1.08, fill: 1.32, wind: 0.5 }),
   aloft: c({ top: "#3a6cc0", low: "#ffe6cc", haze: "#c4cdec", sun: "#ffd8a4", up: "#9cb4ec", down: "#e8ccb8", cloud: "#fff8ec", k: [0.88, 0.82, 0.6, 0.6], gain: [0.92, 1.04], clouds: -0.28, band: 0.38, dense: 4, reach: 700, fall: 0.3, start: 1, sat: 1.04, con: 1.07, power: 1.1, fill: 1.12, wind: 1.1 }),
@@ -100,7 +102,7 @@ function toward(from: THREE.ColorRepresentation, to: THREE.Color, k: number, gai
 }
 type Mix = Record<"top" | "low" | "haze" | "sun" | "up" | "down" | "cloud" | "water", THREE.Color> & Omit<Clime, "top" | "low" | "haze" | "sun" | "up" | "down" | "cloud" | "water">;
 const HUES = ["top", "low", "haze", "sun", "up", "down", "cloud"] as const,
-  NUMS = ["clouds", "band", "dense", "reach", "mist", "fall", "start", "sat", "con", "power", "fill", "wind", "clear"] as const;
+  NUMS = ["clouds", "band", "dense", "reach", "mist", "fall", "start", "sat", "con", "power", "fill", "wind", "clear", "dusk"] as const;
 const ready = (o: Clime): Mix => ({ ...o, k: [...o.k], gain: [...o.gain], ...Object.fromEntries([...HUES, "water" as const].map((h) => [h, new THREE.Color(o[h])])) }) as unknown as Mix;
 /** Where we are between countries: goes over to the one we walk in. */
 export class Air {

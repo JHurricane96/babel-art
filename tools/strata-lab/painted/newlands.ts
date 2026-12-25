@@ -221,7 +221,10 @@ export const floodWood = (p: { x: number; z: number; s: number; d: number }) => 
 export const floodStands = (p: { x: number; z: number; s: number; d: number }) => {
   const C = 64, c = Math.floor(p.x / C), r = Math.floor(p.z / C); let best = 0;
   for (let i = c - 1; i <= c + 1; i++) for (let j = r - 1; j <= r + 1; j++) { const thick = smooth(0.3, 0.68, vnoise(i / 4.2, j / 4.2, 586)); /* (thick stretches some 250 m long, and open ones where a few stand by themselves) */ if (hash2(i, j, 581) > 0.36 + 0.6 * thick) continue; const R = 7 + (8 + 20 * thick) * hash2(i, j, 582) ** 1.3, q = Math.hypot(p.x - (i + 0.2 + 0.6 * hash2(i, j, 583)) * C, p.z - (j + 0.2 + 0.6 * hash2(i, j, 584)) * C) + 5 * (vnoise(p.x / 14, p.z / 14, 585) - 0.5); best = Math.max(best, smooth(R + 2, R - 2, q)); }
-  return best > 0 ? best * smooth(0.12, 0.3, floodWood(p)) : 0;
+  // (and for a stretch they come close on both sides, so that one goes under them)
+  const off = Math.abs(p.d), over = smooth(860, 930, p.s) * smooth(1640, 1560, p.s) * smooth(9, 11, off) * smooth(24, 19, off);
+  best = best > 0 ? best * smooth(0.12, 0.3, floodWood(p)) : 0;
+  return Math.max(best, over * (vnoise(p.s / 38, p.d > 0 ? 3.5 : 7.5, 588) > 0.36 ? 0.9 : 0));
 };
 /** Where planks lead over a channel, by its number: metres in. */
 export const floodPlanks = (k: number) => (k + 0.3 + 0.4 * hash2(k, 1, 575)) * FLOOD.channel;
@@ -233,7 +236,9 @@ export const flood: NewShape = ({ x, z, base, s, d }) => {
   h = lerp(h, -2.6, smooth(38, 31, Math.hypot(s - FLOOD.stair[0], d - FLOOD.stair[1])));
   // the bank one walks on, three to eight metres wide, its edges eaten away; a channel through it now and then
   const k = Math.floor(s / FLOOD.channel), m = Math.min(...[k - 1, k, k + 1].map((q) => Math.abs(s - floodPlanks(q) - 5 * Math.sin(d / 21)))), W = 0.5 + 0.16 * (vnoise(x / 4, z / 4, 580) - 0.5);
-  h = Math.max(h, lerp(-3.2, W, smooth(7.4, 2.4, off + 3.4 * (vnoise(x / 9, z / 9, 581) - 0.5) + 2 * (vnoise(x / 3, z / 3, 582) - 0.5)))); h = lerp(h, Math.min(h, -1.7), smooth(7.5, 4, m));
+  // (it goes down into the water as a flat beach, and only then to the bottom: broken off steeply, its edge was a row of black holes)
+  const out = off + 3.4 * (vnoise(x / 9, z / 9, 581) - 0.5) + 1.2 * (vnoise(x / 3, z / 3, 582) - 0.5);
+  h = Math.max(h, lerp(-0.85, W, smooth(8.2, 2.2, out)) - 2.4 * smooth(7.2, 14, out)); h = lerp(h, Math.min(h, -1.7), smooth(7.5, 4, m));
   return { h: base + h, level: base };
 };
 // ---- Cliff paths and floating islands, one land -----------------------------------------------------------------------------------------------------------------------------

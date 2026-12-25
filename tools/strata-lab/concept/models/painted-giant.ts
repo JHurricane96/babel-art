@@ -1,5 +1,5 @@
 // A giant of the forest that has fallen across a gorge, and is the way over it: along x, its middle over the middle of the gorge, y 0 the ground on both
-// sides. It lies sunk in the rims, so that one walks up to it; its top is worn flat where people go. How high that is, a place for a place: `giantWay`.
+// sides. It lies sunk in the rims, so that one walks up to it, and it is round as it grew, with a trodden line along its crown. How high that is, a place for a place: `giantWay`.
 import { Mesh, UP, add, along, clamp, hex, len, lerp, mix, mul, norm, rng, smooth, sub, tone, tube, type V3 } from "./mesh";
 import { TAU, azel, ramp } from "./painted";
 import { breaks, built, stick, yard, type Yard } from "./painted-homes";
@@ -9,8 +9,8 @@ import type { Model } from "./types";
 /** From rim to rim, and how much more of it lies on each side (m). */
 const SPAN = 34,
   LIES = 5,
-  /** Half the walked strip, and how high it is over the rims. */
-  HALF = 0.8,
+  /** Half the trodden line, and how high it is over the rims. */
+  HALF = 0.28,
   HIGH = 1.3;
 /** The way over it: its height at x, metre for metre, and the same told every 2 m from `from` on; `half`: half its width. Outside of it the ground is at 0. */
 export function giantWay(span = SPAN) {
@@ -76,60 +76,98 @@ const giant: Model = (seed, P) => {
     e = span / 2 + LIES,
     /** The stem: how thick, and where its middle is; it goes on level where the way comes down through it at the far end. */
     girth = (x: number) => lerp(1.5, 1.24, clamp((x + e) / (2 * e))) + 0.55 * Math.exp(-(x + e) / 1.1),
-    lie = (x: number) => HIGH + 0.14 * Math.cos((x / e) * 1.5) + 0.03 * Math.sin(x * 0.7) - Math.sqrt(girth(Math.max(x, -e + 5)) ** 2 - HALF ** 2),
-    N = [8, 14, 30][detail],
-    F = [2, 3, 6][detail], // over the flat
-    xs = breaks(-e + 0.1, e + 0.5, [5.5, 2, 0.95][detail], [e - 4.6]),
-    /** One round of it: over the flat from -z to +z, then down and about. */
-    round = (x: number, i: number): V3[] => {
-      const r = girth(x),
+    lie = (x: number) => HIGH + 0.14 * Math.cos((x / e) * 1.5) + 0.03 * Math.sin(x * 0.7) - girth(Math.max(x, -e + 5)),
+    /** How it swells and sinks: slow, and never along a line. */
+    bump = (x: number, a: number) => 0.06 * Math.sin(x * 1.25 + 2 * a + ph) * Math.sin(x * 0.57 - 3 * a + ph * 2) + 0.045 * Math.sin(x * 2.6 - a * 1.3 + ph * 3) * Math.sin(a * 4 + x * 0.9),
+    /** A place on it: `a` round from the crown (0) to its underside (PI), towards +z; `off` over the bark (m). Round, but for the end where it broke and slopes down. */
+    on = (x: number, a: number, off = 0): V3 => {
+      const g = girth(x),
         c = lie(x),
-        up = clamp((W.at(x) - c) / r, -0.98, 0.98),
-        a0 = Math.asin(up),
-        w = Math.cos(a0) * r,
-        torn = smooth(e - 4.6, e - 2, x);
-      return Array.from({ length: N }, (_, k): V3 => {
-        if (k <= F) {
-          const q = (k / F) * 2 - 1;
-          // trodden a little lower in the middle; where it broke, in long steps of its own grain
-          return [x, W.at(x) - 0.05 * (1 - q * q) + (detail && Math.abs(q) < 1 ? torn * 0.12 * (h1(k * 3.1 + Math.floor(i / 2) * 1.7) - 0.6) : 0), q * w];
-        }
-        const a = a0 - ((k - F) / (N - F)) * (Math.PI + 2 * a0),
-          // its bark stands in long ridges, and here and there a plate of it has come away
-          ridge = detail === 2 ? 0.045 * (k % 2 ? 1 : -1) * (0.5 + 1.1 * h1(k * 1.9 + Math.floor((i + k * 1.7) / 4) * 2.3)) + 0.03 * Math.sin(k * 1.7 + x * 0.5) : 0.02 * Math.sin(k * 2.1 + x * 0.5);
-        return [x, c + Math.sin(a) * r * (1 + ridge), Math.cos(a) * r * (1 + ridge)];
-      });
+        k = Math.cos(a),
+        s = Math.sin(a),
+        b = 1 + bump(x, a) * smooth(0.25, 0.7, Math.abs(a)) + off / g;
+      return [x, c + k * (k > 0 ? Math.max(0.02, W.at(x) - c) : g) * b, s * g * b];
     },
-    rounds = xs.map(round);
-  const skin = (p: V3, n: V3, k: number, i: number): V3 => {
-    const flat = k < F,
-      q = Math.sin(p[0] * 0.9 + ph) * Math.sin(p[0] * 2.3 + p[2] * 1.9 + ph * 1.7),
-      moss = ramp(MOSS, 0.46 + 0.4 * q + 0.22 * Math.sin(p[0] * 3.1 + p[1] * 4.7 + ph) * Math.sin(p[2] * 5.3 - p[0] * 1.3) + 0.1 * (h1(k * 2.7 + i * 1.3) - 0.5));
-    if (flat) {
-      const edge = Math.abs(p[2]) / HALF,
-        torn = smooth(e - 4.6, e - 3, p[0]);
-      return tone(mix(ramp(WOOD, 0.42 + 0.34 * (h1(k * 5.1) - 0.5) + 0.12 * (h1(k * 5.1 + Math.floor((i + k * 2.3) / 5)) - 0.5) + 0.16 * q + 0.3 * torn), moss, (1 - torn) * smooth(0.6, 1.02, edge + 0.22 * q)), mottle(p, 1.4, ph));
-    }
-    const bark = ramp(BARK, 0.5 + (k % 2 ? 0.22 : -0.22) * (detail === 2 ? 1 : 0.4) + 0.26 * (h1(k * 1.9 + Math.floor((i + k * 1.7) / 4) * 2.3) - 0.5)),
-      // moss lies on what looks up, and hangs down from there in tongues
-      over = smooth(0.0, 0.5, n[1] + 0.1 + 0.42 * q + 0.2 * Math.sin(p[0] * 4.1 + ph) * Math.sin(p[0] * 1.7 + 2 * p[1]));
-    return tone(mix(bark, moss, 0.92 * over), mottle(p, 1.2, ph) * lerp(0.72, 1, smooth(-1, 0, n[1])));
-  };
+    /** How it looks up there: 1 the crown, 0 the side, -1 the underside. */
+    rise = (p: V3) => (p[1] - lie(p[0])) / girth(p[0]),
+    hump = (x: number, z: number) => lie(x) + Math.max(0.02, W.at(x) - lie(x)) * Math.sqrt(Math.max(0.02, 1 - (z / girth(x)) ** 2)),
+    broken = (x: number) => smooth(e - 4.6, e - 2.4, x),
+    /** Where moss lies: over the shoulders, running down the sides in uneven tongues, thin where people walk. */
+    mossy = (x: number, a: number) => {
+      const q = Math.sin(x * 0.83 + a * 0.9 + ph) * Math.sin(x * 0.31 - a * 1.7 + ph * 1.7),
+        t = Math.sin(x * 2.3 + ph * 2.1 + Math.sin(a * 2 + x * 0.4)) * Math.sin(x * 0.97 + ph),
+        path = smooth(0.34, 0.12, Math.abs(a) * (1 + 0.5 * q));
+      return clamp(smooth(-0.35, 0.45, Math.cos(a) - 0.12 + 0.55 * q + 0.38 * t) * (1 - path * smooth(-0.55, 0.1, q + 0.3 * t)) * (1 - broken(x)));
+    },
+    rounds: number[] = [[0.8, 1.6, 2.5], [0.25, 0.7, 1.2, 1.75, 2.4], [0.17, 0.4, 0.68, 1, 1.35, 1.72, 2.1, 2.55]][detail],
+    as = [...rounds.map((a) => -a).reverse(), 0, ...rounds, Math.PI],
+    xs = breaks(-e + 0.1, e + 0.5, [5.5, 2, 0.95][detail], [e - 4.6]);
+  const skin = (p: V3, a: number): V3 => {
+      const q = Math.sin(p[0] * 0.9 + a * 1.9 + ph) * Math.sin(p[0] * 0.37 - a * 2.3 + ph * 1.7),
+        up = rise(p),
+        path = smooth(0.4, 0.14, Math.abs(a)),
+        // (it is dark between the plates of its bark, and lighter where it is trodden)
+        bark = mix(ramp(BARK, 0.26 + 0.22 * q + 0.12 * up), ramp(EARTH, 0.62 + 0.4 * q), 0.75 * path),
+        moss = ramp(MOSS, 0.38 + 0.3 * q + 0.2 * Math.sin(p[0] * 2.1 + a * 5 + ph)),
+        torn = broken(p[0]) * smooth(-0.35, 0.1, up);
+      return tone(mix(mix(bark, moss, 0.94 * mossy(p[0], a)), ramp(WOOD, 0.45 + 0.5 * (h1(a * 7.3 + ph) - 0.3)), torn), mottle(p, 1.4, ph) * lerp(0.7, 1, smooth(-1, 0.1, up)));
+    },
+    out = (x: number, a: number): V3 => {
+      const d = 0.12,
+        t = sub(on(x, a + d), on(x, a - d)),
+        l = sub(on(x + 0.4, a), on(x - 0.4, a));
+      const n = norm([l[1] * t[2] - l[2] * t[1], l[2] * t[0] - l[0] * t[2], l[0] * t[1] - l[1] * t[0]]);
+      return n[1] * Math.cos(a) + n[2] * Math.sin(a) < 0 ? mul(n, -1) : n;
+    },
+    shade = (p: V3) => lerp(0.45, 0.98, smooth(-1, 0.3, rise(p)));
+  // its round, each ring a little turned against the next, so that nothing runs along it in a line
+  const ring = xs.map((x, i) =>
+    as.map((a0, k) => {
+      const a = a0 === 0 || a0 === Math.PI ? a0 : a0 + 0.13 * (h1(i * 3.7 + k * 5.1 + ph) - 0.5) * Math.min(1, Math.abs(a0) * 2),
+        p = on(x, a, broken(x) && Math.abs(a) < 1.4 && a ? -0.16 * broken(x) * h1(k * 3.1 + Math.floor(i / 2) * 1.7) : 0);
+      return m.v(p, skin(p, a), out(x, a), 0, shade(p));
+    }),
+  );
   for (let i = 0; i + 1 < xs.length; i++)
-    for (let k = 0; k < N; k++) {
-      const q = (k + 1) % N,
-        ps = [rounds[i][k], rounds[i + 1][k], rounds[i + 1][q], rounds[i][q]],
-        mid = mul(ps.reduce(add), 0.25),
-        out: V3 = k < F ? UP : norm([0, mid[1] - lie(mid[0]), mid[2]]);
-      if (ps.every((p) => p[1] < -0.5) && Math.abs(mid[0]) > span / 2 + 1.5) continue; // in the ground
-      facet(m, ps, out, (p) => skin(p, k < F ? UP : norm([0, p[1] - lie(p[0]), p[2]]), k, i), k < F ? 1 : lerp(0.45, 0.95, smooth(-1, 0.3, out[1])), 0.55);
+    for (let k = 0; k < as.length; k++) {
+      const q = (k + 1) % as.length;
+      if (Math.abs(xs[i]) > span / 2 + 1.5 && Math.cos(as[k]) < -0.4 && Math.cos(as[q]) < -0.4) continue; // in the ground
+      m.tri(ring[i][k], ring[i + 1][k], ring[i + 1][q]);
+      m.tri(ring[i][k], ring[i + 1][q], ring[i][q]);
     }
+  // its bark: long plates with dark between them, no two alike, thick here and fallen away there
+  for (let i = 0; i < [0, 280, 1350][detail]; i++) {
+    const x = r_(R, -e + 0.6, e - 3.4),
+      a = r_(R, 0.34, 2.75) * (i % 2 ? 1 : -1),
+      thick = Math.sin(x * 0.71 + a * 2.1 + ph * 1.3) * Math.sin(x * 0.29 - a * 1.4 + ph);
+    if (R() < 0.25 - 0.45 * thick || R() < 1.15 * mossy(x, a) || (Math.abs(x) > span / 2 + 1 && Math.abs(a) > 2)) continue;
+    const L = r_(R, 0.35, 0.8) * (1 + 0.9 * R() ** 2) * [1, 1.7, 1][detail],
+      w = (r_(R, 0.055, 0.13) * [1, 1.8, 1][detail]) / 1.4,
+      slant = r_(R, -0.09, 0.09),
+      lift = r_(R, 0.015, 0.045),
+      u = r_(R, 0.25, 0.6),
+      ps = [on(x - 0.5 * L, a - slant, 0.004), on(x + (u - 0.62) * L, a + w * r_(R, 0.7, 1.2), lift), on(x + 0.5 * L, a + slant, 0.004), on(x + (u - 0.3) * L, a - w * r_(R, 0.7, 1.2), lift)],
+      c = tone(mix(ramp(BARK, r_(R, 0.5, 1)), hex("#9a8c78"), 0.5 * R()), lerp(0.75, 1.12, smooth(-1, 0.2, Math.cos(a))));
+    facet(m, ps, out(x, a), (_, k) => tone(c, [0.86, 1.08, 0.94, 0.8][k]), shade(ps[1]), 1.2);
+  }
+  // moss: thick where it lies, in short strands that hang down, of the colour of what they grow from
+  for (let i = 0; i < [0, 300, 1700][detail]; i++) {
+    const x = r_(R, -e + 0.5, e - 3.6),
+      a = r_(R, 0.16, 2.1) * (i % 2 ? 1 : -1),
+      f = mossy(x, a);
+    if (f < 0.42) continue;
+    const L = r_(R, 0.12, 0.3) * (1 + 1.4 * R() ** 4) * [1, 1.8, 1][detail],
+      to = a + (Math.sign(a) * L) / 1.4,
+      p = on(x, a, 0.035),
+      g = tone(skin(on(x, a), a), r_(R, 0.86, 1.16) * (f < 0.75 ? 0.92 : 1));
+    dab(m, p, on(x + r_(R, -0.1, 0.1), to, 0.012), [1, 0, 0], L * r_(R, 0.35, 0.7), out(x, a), g, tone(g, 0.86), 0, 0, shade(p));
+  }
   // what stands up where it broke: splinters, beside the way
   for (let i = 0; i < [2, 5, 12][detail]; i++) {
     const s = i % 2 ? 1 : -1,
       x = e - r_(R, 0.6, 4.4),
-      z = s * r_(R, 0.98, 1.16),
-      y = W.at(x) - 0.25,
+      z = s * r_(R, 0.55, 1.05),
+      y = hump(x, z) - 0.25,
       h = r_(R, 0.5, 1.25);
     for (const [d, k] of [[[1, 0, 0], 1], [[0, 0, 1], 0.85]] as [V3, number][]) dab(m, [x, y, z], [x + r_(R, 0.1, 0.5), y + h, z + s * 0.1], d, 0.34, norm([0.2, 0.4, s]), tone(WOOD[0], k), tone(WOOD[2], k));
   }
@@ -222,9 +260,9 @@ const giant: Model = (seed, P) => {
   });
 
   // ---- what lives on it: young trees and ferns at its shoulders, moss hanging from its sides
-  const beside = (x: number, s: number, z = 1.12): V3 => [x, lie(x) + Math.sqrt(Math.max(0.05, girth(x) ** 2 - z * z)) - 0.06, s * z];
+  const beside = (x: number, s: number, z = 0.95): V3 => [x, hump(x, z) - 0.07, s * z];
   [[-0.72, -1, 2.3], [-0.5, 1, 1.5], [-0.42, 1, 2.6], [-0.1, -1, 1.7], [0.12, 1, 1.2], [0.36, -1, 2.5], [0.42, -1, 1.4], [0.66, 1, 2]].forEach(([u, s, h], i) => sapling(Y, R, beside((u + 0.05 * Math.sin(i * 3 + ph)) * e, s), h * r_(R, 0.85, 1.15), s));
-  for (let i = 0; i < 22; i++) ferns(Y, R, beside(lerp(-0.92, 0.76, (i + R() * 0.7) / 22) * e, i % 2 ? 1 : -1, 1.08 + 0.12 * R()), r_(R, 0.45, 0.8), i % 2 ? 1 : -1);
+  for (let i = 0; i < 22; i++) ferns(Y, R, beside(lerp(-0.92, 0.76, (i + R() * 0.7) / 22) * e, i % 2 ? 1 : -1, r_(R, 0.8, 1.15)), r_(R, 0.45, 0.8), i % 2 ? 1 : -1);
   for (let i = 0; i < [14, 34, 80][detail]; i++) {
     const s = i % 2 ? 1 : -1,
       // in curtains, not one by one
@@ -236,15 +274,6 @@ const giant: Model = (seed, P) => {
       g = ramp(MOSS, 0.2 + 0.6 * R());
     dab(Y.leaf, p, along(p, UP, -L, [0.1, 0, s * 0.1], 0.5), [1, 0, 0], w, norm([0, 0.3, s]), tone(g, 0.85), g, 0, 0.35, 0.85);
     if (detail === 2) dab(Y.leaf, along(p, [1, 0, 0], 0.08), along(p, UP, -0.6 * L, [0.2, 0, s * 0.05], 0.7), [1, 0, 0], w * 1.3, norm([0, 0.4, s]), tone(g, 0.7), tone(g, 1.05), 0, 0.25, 0.85);
-  }
-  // (moss over the edges of the way, so that they are not two lines)
-  for (let i = 0; i < [0, 0, 170][detail]; i++) {
-    const s = i % 2 ? 1 : -1,
-      x = r_(R, -e + 1, e - 4),
-      z = s * r_(R, 0.7, 0.92),
-      p: V3 = [x, W.at(x) - 0.05, z],
-      g = ramp(MOSS, 0.3 + 0.6 * R());
-    dab(Y.leaf, p, along(p, UP, r_(R, 0.07, 0.17), [r_(R, -0.6, 0.6), 0, -s * 0.3], 0.16), [1, 0, 0], r_(R, 0.08, 0.2), norm([0, 1, s * 0.3]), tone(g, 0.8), tone(g, 1.1), 0, 0.05);
   }
   return built(Y, [0, 0], 0);
 };

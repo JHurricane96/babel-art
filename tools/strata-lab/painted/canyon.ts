@@ -71,11 +71,20 @@ export const canyonfalls: Model = (_s, P: Params) => {
   for (let i = 1, a = 0; i <= w.length; i++) {
     if (i < w.length && w[i - 1][2] - w[i][2] > 1) continue;
     if (i - a > 1) {
-      const way = w.slice(Math.max(0, a - 1), Math.min(w.length, i + 1)), n = [3, 6, 11][fine], q = [6, 14, 30][fine], pt = (t: number) => { const x = t * (way.length - 1), k = Math.min(way.length - 2, Math.floor(x)), f = x - k; return [0, 1].map((e) => lerp(way[k][e], way[k + 1][e], f)); };
-      sheet(m, Array.from({ length: q + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, c): V3 => {
-        const t = j / q, [s, d] = pt(t), u = (c / n - 0.5) * (2.6 + 1.5 * t + 1.1 * (vnoise(t * 5 + 7 * i, c < n / 2 ? 1.5 : 6.5, 685) - 0.5)), edge = Math.abs(c / n - 0.5) * 2;
-        return at(s + u, d, lies(s + u, d) + 0.2 * (1 - edge ** 3) + 0.14 * (vnoise(u * 2.1, t * 11, 686) - 0.5) - 0.12 * edge ** 6);
-      })), (_p, j, c) => { const k = vnoise(c * (11 / n) * 0.62 + 5 * i, (j / q) * 7, 687); return mix(blue, white, smooth(0.32, 0.62, k)); }, true);
+      // (in strands that part and meet, between stones: one cloth of it looked like washing hung out)
+      const way = w.slice(Math.max(0, a - 1), Math.min(w.length, i + 1)), q = [5, 10, 22][fine], pt = (t: number) => { const x = t * (way.length - 1), k = Math.min(way.length - 2, Math.floor(x)), f = x - k; return [0, 1].map((e) => lerp(way[k][e], way[k + 1][e], f)); };
+      for (let v = 0; v < [2, 4, 7][fine]; v++) {
+        const many = [2, 4, 7][fine], from = (v + 0.5) / many - 0.5, t0 = v % 3 === 1 ? 0.12 + 0.2 * h1(v * 3.1 + i) : 0, broad = (0.34 + 0.4 * h1(v * 7.3 + i)) * (7 / many) ** 0.6;
+        sheet(m, Array.from({ length: q + 1 }, (_, j) => {
+          const t = lerp(t0, 1, j / q), [s, d] = pt(t), mid = from * (2.3 + 1.9 * t) + 0.9 * (vnoise(t * 3.4, v * 2.7 + i, 685) - 0.5), half = broad * (0.45 + 0.9 * vnoise(t * 6, v * 5.1 + i, 688)) * smooth(-0.02, 0.1, (j / q) * (t0 ? 1 : 9));
+          return [-1, 0, 1].map((e): V3 => at(s + mid + e * half, d, lies(s + mid + e * half, d) + (e ? 0.05 : 0.24)));
+        }), (_p, j, e) => mix(blue, white, (e === 1 ? 0.62 : 0.2) * (0.6 + 0.8 * vnoise((j / q) * 9, v * 3.3 + i, 687))), true);
+      }
+      // the stones it runs between
+      if (fine) for (let v = 0; v < 9; v++) {
+        const t = 0.06 + 0.9 * h1(v * 5.7 + i), side = v % 3 === 2 ? 0 : v % 2 ? 1 : -1, [s, d] = pt(t), u = side ? side * (1.7 + 1.1 * t + 0.8 * h1(v + 3 * i)) : 1.6 * (h1(v * 2.3 + i) - 0.5), r = 0.28 + 0.5 * h1(v * 9.1 + i), c = at(s + u, d, lies(s + u, d) + 0.18 * r), grey = tone(hex(["#a08a6c", "#8c7a64", "#b09a78"][v % 3]), 0.85 + 0.3 * h1(v * 1.7));
+        tube(m, { p: [[c[0] - r, c[1] - 0.2 * r, c[2]], [c[0] - 0.4 * r, c[1] + 0.35 * r, c[2] + 0.1], [c[0] + 0.45 * r, c[1] + 0.25 * r, c[2] - 0.1], [c[0] + r, c[1] - 0.25 * r, c[2]]], r: [0.25 * r, 0.75 * r, 0.7 * r, 0.2 * r], w: [0, 0, 0, 0] }, 6, () => grey, { open: 1 });
+      }
     }
     a = i;
   }
@@ -106,8 +115,8 @@ export const canyonlights: Model = () => {
   DWELLINGS.forEach(({ ds, q, w, h }, i) => {
     for (let k = 0; k < (w > 7 ? 2 : 1); k++) {
       if (h1(i * 3.7 + k) < 0.22) continue;
-      const [s, d] = overhangAt(ds + (k ? 0.26 : -0.2) * w, q + w * 0.36 + 1.2), p = placed(LAND, s, d)!, y = ground(p.x, p.z) - base + h * (0.3 + 0.35 * h1(i + k * 5)), a = at(s - 0.45, d, y), b = at(s + 0.45, d, y), up: V3 = [0, 1.15, 0], n = norm(cross(sub(b, a), up)), c = tone(hex("#ffd08a"), 0.85 + 0.15 * h1(i * 9 + k)),
-        id = [a, b, [b[0], b[1] + 1.15, b[2]] as V3, [a[0], a[1] + 1.15, a[2]] as V3].map((v) => m.v(v, c, n));
+      const [s, d] = overhangAt(ds + (k ? 0.26 : -0.2) * w, q + w * 0.36 + 1.2), p = placed(LAND, s, d)!, y = ground(p.x, p.z) - base + h * (0.3 + 0.35 * h1(i + k * 5)), a = at(s - 0.7, d, y), b = at(s + 0.7, d, y), up: V3 = [0, 1.7, 0], n = norm(cross(sub(b, a), up)), c = tone(hex("#ffd08a"), 0.85 + 0.15 * h1(i * 9 + k)),
+        id = [a, b, [b[0], b[1] + 1.7, b[2]] as V3, [a[0], a[1] + 1.7, a[2]] as V3].map((v) => m.v(v, c, n));
       m.quad(id[0], id[1], id[2], id[3]);
     }
   });

@@ -343,7 +343,7 @@ function shine() {
   // (a held light stands where it suits the place it was held at)
   light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
   // (lamps are lit toward evening, and when a storm makes it dark)
-  LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
+  LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour + clime.now.dusk - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
   light.open(opened);
 }
 let held = { az: 0, el: 20 };

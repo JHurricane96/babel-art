@@ -15,6 +15,7 @@ import { REACHES, ROOTWOOD, isBent, roomOf, wideOf } from "./lands";
 import { GUSTS, NEARBY } from "./gusts";
 import { AUTUMN, isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
+import { sprayPicture } from "../concept/models/sprays";
 import type { Grown } from "./trees";
 
 /** Leaves out what has dissolved. */
@@ -44,6 +45,31 @@ function fading<M extends THREE.Material>(m: M): M {
     if (!sh.fragmentShader.includes(less)) throw new Error("the stage's leaves are lit another way now");
     sh.fragmentShader = sh.fragmentShader.replace(less, "reflectedLight.indirectDiffuse *= mix(1.1, 2.1, vOpen);").replace("void main() {", GRAIN);
   };
+  return m;
+}
+/** The leaves of a spray (../concept/models/sprays.ts): a stroke of a crown is cut into them, and each is light or dark by itself. */
+const SPRAY = (() => {
+  const levels = sprayPicture(),
+    t = new THREE.DataTexture(levels[0].data, levels[0].width, levels[0].height, THREE.RGFormat, THREE.UnsignedByteType);
+  t.mipmaps = levels as unknown as typeof t.mipmaps;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return { value: t };
+})();
+function sprayed<M extends THREE.Material>(m: M): M {
+  const was = m.onBeforeCompile,
+    key = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    sh.uniforms.sprays = SPRAY;
+    if (!sh.fragmentShader.includes("void main() {")) throw new Error("a leaf's shader begins another way now");
+    sh.fragmentShader = `uniform sampler2D sprays; varying vec3 vSpray;\n${sh.fragmentShader.replace("void main() {", "void main() { vec2 leafy = texture2D(sprays, vec2((vSpray.z + clamp(vSpray.x, 0.02, 0.98)) * 0.125, vSpray.y)).rg; if (vSpray.z < -0.5) leafy = vec2(1.0, 0.5); else if (leafy.x < 0.5) discard;")}`
+      .replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= 2.0 * leafy.y;");
+  };
+  m.customProgramCacheKey = () => key + "sprayed";
   return m;
 }
 /** How far (m) a tree is drawn near, middling and far. */
@@ -84,7 +110,7 @@ export const PARTS = { value: 1 };
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
  * further (`turn.w`). The brushes close over the grain of it. */
 const TREE = {
-  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
+  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue; attribute vec4 more; varying vec3 vSpray; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
     // As it goes further off a version becomes the next one, point by point (trees.ts, towards), and is just that when the next takes over: nothing is seen of it.
     // (change: from where to where, m, or never; how large the next one is drawn.)
     float becomes() {
@@ -103,7 +129,8 @@ const TREE = {
       float become = becomes(), calm = change.z < 0.0 ? 1.0 - become : 1.0; vec2 side = vec2(-blow.y, blow.x); vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing) + calm * side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
       float dip = calm * 0.06 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * c + id * 6.0) + 0.1 * v.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(c + id * 9.0));
       return o + more.x * mix(more.y, toCol.w, become) * calm * 0.011 * H * (0.3 + g) * vec3(sin(t * 3.9 + id * 40.0 + v.y * 1.1 + v.x), 0.7 * sin(t * 3.1 + id * 40.0 + v.z), sin(t * 4.4 + id * 80.0 + v.x * 0.9)); }`,
-  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * ${REACHES.toFixed(1)} * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, max(smoothstep(band.z, band.w, d / j), ${LEAVES("turn.z")})); }
+  pose: `{ float cut = floor(more.w * 255.0 + 0.5), corner = mod(cut, 4.0); vSpray = vec3(corner == 1.0 ? 0.0 : corner == 3.0 ? 1.0 : 0.5, corner == 2.0 ? 1.0 : 0.0, cut < 0.5 ? -1.0 : mod(floor(cut * 0.25), 8.0)); }
+    float become = becomes(); vec3 q = mix(position, to.xyz * ${REACHES.toFixed(1)} * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, max(smoothstep(band.z, band.w, d / j), ${LEAVES("turn.z")})); }
     vec3 v = vec3(turn.x * q.x + turn.y * q.z, q.y, -turn.y * q.x + turn.x * q.z) * stand.w; n = vec3(turn.x * nq.x + turn.y * nq.z, nq.y, -turn.y * nq.x + turn.x * nq.z);
     // (far off a trunk is thinner than a point of the picture, and crowns floated over the bright lake behind them: the owner, 2026-12-24. So there it is no thinner than a brush would make it.)
     if (band.w > 1400.0 && more.x < 0.5) v.xz += normalize(n.xz + 1e-4) * clamp((distance(stand.xz, eyeAt.xz) - 180.0) * 0.0009, 0.0, 0.06 * stand.w);
@@ -377,9 +404,10 @@ export class Wood {
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: (m) => sprayed(fading(m)), shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
+    sprayed(mesh.customDepthMaterial!);
     // (the nearest first, trees before what stands low, all of it before the grass: what they hide is then not painted first. In the giant forest a point was painted 2.5 times, now 2.1)
     mesh.renderOrder = [-9, -5, -3][lod] + (this.low ? 1 : 0);
     const own: Kind["meshes"][number] = { mesh, g, band, change, count: 0, list: [], next: [] };
@@ -400,6 +428,7 @@ export class Wood {
       h.setIndex(g.index);
       h.instanceCount = 0;
       thinning(as.customDepthMaterial!);
+      sprayed(as.customDepthMaterial!);
       const own: Cast = (k.caster = { mesh: c, g: h, count: 0, list: [], next: [] });
       Object.assign(c, { frustumCulled: false, castShadow: true, customDepthMaterial: as.customDepthMaterial, onBeforeRender: () => void (h.instanceCount = 0), onBeforeShadow: () => void (h.instanceCount = own.list.length) });
       this.group.add(c);

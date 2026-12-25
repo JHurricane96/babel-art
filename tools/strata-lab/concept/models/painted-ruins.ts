@@ -2,7 +2,7 @@
 // head, and a castle on the moor's hill. Both are of single stones, laid in courses, that one may walk up to; one of each to its country.
 import { UP, add, along, cross, dot, hex, lerp, mix, mul, norm, rng, smooth, tone, tube, type Limb, type Mesh, type V3 } from "./mesh";
 import { DEG, TAU, azel, draw, plan, ramp } from "./painted";
-import { rootwood } from "./painted-flood";
+import { KNOT, rootwood } from "./painted-flood";
 import { built, quad, yard, type Yard } from "./painted-homes";
 import { chunk, colours, curve, dab, facet, h1, habitOf, mottle, r_ } from "./painted-kit";
 import { climbing, tufts } from "./painted-wayside";
@@ -143,10 +143,10 @@ const drownedstair: Model = (seed, P) => {
         stone(m, along(mul(o, 3.9), s, q, UP, head + 0.42 + c * 0.84), [0.45, 0.42, 1.18], [o, UP, s], id, 0.05, paint(id)), id++;
       }
   const p = plan(rootwood, [19, 21], habit, 20),
-    kn = p.wood[0].l.p[2][1],
+    kn = KNOT[habit] * p.h,
     lift = head + 3.4 - kn,
     out = draw(p, detail).map((d) => { const q = d.positions; for (let i = 1; i < q.length; i += 3) q[i] += lift; return d; });
-  const cs = colours("#645c4c", "#968b75", "#c0b59b"),
+  const cs = colours("#2f281f", "#544838", "#7a6b56"),
     n = [6, 11, 15][detail];
   for (let i = 0; i < n; i++) {
     // its roots go out over the edge and down from step to step, hold on to each, and thin out
