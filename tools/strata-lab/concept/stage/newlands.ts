@@ -25,32 +25,39 @@ export const coastEdge = (s: number) => { const t = s / 430 + 0.35 * (vnoise(s /
 export const shoreAt = (s: number, d: number) => d > coastEdge(s) + 5 || (d > 7 && s > COAST.sand[0] - 40 && s < COAST.sand[1] + 40 && Math.hypot(s - COAST.isle[0], d - COAST.isle[1]) > 74);
 /** Valleys that end high in the fjord's far wall, since the ice went deeper than they did: metres in, how high their floor is there (m over the sea). A fall comes out of each. */
 export const HANGS: readonly (readonly [number, number])[] = [[4290, 236], [4655, 158], [4930, 262]];
+/** It rises by and by where the fjord begins. */
+const grown = (s: number) => smooth(COAST.fjord[0] - 100, COAST.fjord[0] + 700, s);
+/** Its gullies and valleys lean, and wander as they go up: which of them a place belongs to, in metres in. */
+const leaning = (s: number, o: number, x: number, z: number) => s + 90 * (vnoise(o / 190, s / 900, 601) - 0.5) + 26 * (vnoise(x / 58, z / 58, 602) - 0.5);
 /** The fjord's far wall, `o` metres from its shore: how high over the sea. Buttresses with gullies between, no two as wide or as deep; two ledges with green on them, now broad, now gone; a line of tops with saddles in it. */
 export function farWall(s: number, o: number, x: number, z: number) {
-  // (the gullies lean, and wander as they go up)
-  const at = s + 90 * (vnoise(o / 190, s / 900, 601) - 0.5) + 26 * (vnoise(x / 58, z / 58, 602) - 0.5),
+  const at = leaning(s, o, x, z),
     cut = (wide: number, k: number) => 2 * Math.abs(vnoise(at / wide, 0.5 + o / 1400, k) - 0.5),
     back = 210 * (fbm(s / 560, 3.5, 607, 2) - 0.42) + 46 * cut(330, 603) ** 0.7 * (0.4 + 5 * vnoise(s / 610, 1.5, 604) ** 2) + 58 * cut(110, 605) * (0.25 + 1.5 * vnoise(s / 270, 2.5, 606)) + 20 * cut(37, 618) * vnoise(s / 140, 9.5, 619) + 9 * vnoise(at / 17, o / 60, 609),
     e = o - Math.max(0, back) + 14 * (vnoise(x / 23, z / 23, 610) - 0.5), T = 190 + 330 * smooth(0.3, 0.7, fbm(at / 470, o / 1500, 608, 3)) + 0.22 * Math.min(700, Math.max(0, e));
   if (e < 0) return Math.max(-11, 0.5 * e);
-  const a = 0.27 + 0.22 * (vnoise(s / 240, 4.5, 611) - 0.5), b = 0.63 + 0.24 * (vnoise(s / 310, 5.5, 612) - 0.5), w1 = 4 + 62 * smooth(0.42, 0.8, vnoise(s / 120, 6.5, 613)), w2 = 6 + 78 * smooth(0.4, 0.8, vnoise(s / 160, 7.5, 614)), foot = 0.05 + 0.09 * vnoise(s / 90, 8.5, 615),
+  const a = 0.27 + 0.22 * (vnoise(s / 240, 4.5, 611) - 0.5), b = 0.63 + 0.24 * (vnoise(s / 310, 5.5, 612) - 0.5), /* (under the mouth of a hanging valley no ledge: its water falls free) */ free = HANGS.reduce((a, [q]) => Math.min(a, smooth(34, 95, Math.abs(at - q))), 1), w1 = 4 + 62 * free * smooth(0.42, 0.8, vnoise(s / 120, 6.5, 613)), w2 = 4 + 80 * free * smooth(0.4, 0.8, vnoise(s / 160, 7.5, 614)), foot = 0.05 + 0.09 * vnoise(s / 90, 8.5, 615),
     share = line([[0, 0], [30, foot], [46, a], [46 + w1, a + 0.0011 * w1], [66 + w1, b], [66 + w1 + w2, b + 0.0012 * w2], [104 + w1 + w2, 0.9], [240 + w1 + w2, 1]], e);
   let h = T * share + 9 * (vnoise(x / 11, z / 11, 616) - 0.5) * smooth(0, 30, e);
   for (const [q, lip] of HANGS) { const f = at - q; if (Math.abs(f) < 190 && e > 34) h = Math.min(h, lip + 14 * (Math.abs(f) / 34) ** 2.4 + 0.2 * Math.max(0, e - 80) + 5 * (vnoise(x / 19, z / 19, 617) - 0.5)); }
   return Math.max(h, 0.5);
 }
-/** Where the water of a hanging valley goes over: metres in, metres to the right, how high over the sea; `world` says where such a place lies. (Looked for where its floor is lowest and the wall falls away before it.) */
+/** Where the water of a hanging valley goes over: metres in, metres to the right, how high over the sea; `world` says where such a place lies. (Along the valley's own middle, from the shore up, till the wall gives way to its floor.) */
 export function hangLip(k: number, world: (s: number, d: number) => [number, number]): { s: number; d: number; h: number } | undefined {
-  const [q] = HANGS[k]; let best: { s: number; d: number; h: number } | undefined;
-  for (let s = q - 80; s <= q + 80; s += 4) { const shore = coastEdge(s) + 190 + 60 * (vnoise(s / 300, 7.5, 517) - 0.5), at = (o: number) => { const [x, z] = world(s, shore + o); return farWall(s, o, x, z); };
-    for (let o = 12; o < 330; o += 4) { const h = at(o); if (h < 70 || h - at(o - 12) < 26 || at(o + 16) - h > 12) continue; if (!best || h < best.h) best = { s, d: shore + o, h }; break; } }
-  return best;
+  const [q, lip] = HANGS[k];
+  for (let o = 20; o < 420; o += 3) {
+    let s0 = q, off = 1e9; for (let s = q - 90; s <= q + 90; s += 3) { const [x, z] = world(s, coastEdge(s) + 190 + o), f = Math.abs(leaning(s, o, x, z) - q); if (f < off) (off = f), (s0 = s); }
+    const d = coastEdge(s0) + 190 + 60 * (vnoise(s0 / 300, 7.5, 517) - 0.5) + o, [x, z] = world(s0, d), h = farWall(s0, o, x, z); if (h > lip - 7) return { s: s0, d, h: -11 + (11 + h) * grown(s0) };
+  }
+  return undefined;
 }
 export const coast: NewShape = ({ x, z, base, s, d }) => {
   const sea = base + COAST.sea, W = coastWay(s), off = Math.abs(d), low = smooth(40, 6, W),
     rough = 5.5 * (vnoise(x / 17, z / 17, 503) - 0.5) + 2.4 * (vnoise(x / 6, z / 6, 504) - 0.5), bay = smooth(COAST.sand[0] - 160, COAST.sand[0] + 60, s) * smooth(COAST.sand[1] + 160, COAST.sand[1] - 60, s), e = d - coastEdge(s) + rough - 900 * smooth(0, 0.5, bay), fj = smooth(COAST.fjord[0], COAST.fjord[0] + 420, s);
   // the land's top: turf that swells, and rises inland; in the fjord a mountain stands behind it
   let h = W + smooth(7, 40, off) * (7 * (fbm(x / 170, z / 170, 505, 2) - 0.5) + 2.2 * (vnoise(x / 34, z / 34, 506) - 0.5)) + 0.05 * Math.min(300, Math.max(0, -d - 12)) * (1 - 0.6 * low);
+  // (and it falls gently to its edge, 1 in 5: were it level, the rim would hide the sea from all but a few metres of the way. The artist's, with the sum to it: 2026-12-25)
+  h -= 0.2 * Math.min(110, Math.max(0, d - 6)) * (1 - low);
   if (fj > 0) h += fj * 250 * smooth(26, 330, -d) * (0.55 + 0.9 * (1 - 2 * Math.abs(fbm(x / 260, z / 260, 507, 3) - 0.5)));
   // the cliff: down in some six metres, with a ledge where a soft bed has gone back; heaps at its foot, then flat rock with pools, then the sea
   const foot = 1.5 + 6 * vnoise(x / 26, z / 26, 508), top = h, ledge = top * (0.5 + 0.2 * vnoise(x / 90, z / 90, 509));
@@ -64,7 +71,7 @@ export const coast: NewShape = ({ x, z, base, s, d }) => {
   // the bay where the sea goes out: a floor of wet sand, water in its hollows; an island one can walk to
   { const f = bay; if (f > 0) { const sand = 0.28 + 0.5 * (vnoise(x / 34, z / 15, 514) - 0.5) + 0.12 * (vnoise(x / 6, z / 3, 515) - 0.5), o = Math.hypot(s - COAST.isle[0], d - COAST.isle[1]) + 14 * (vnoise(x / 40, z / 40, 516) - 0.5), isle = 74 * smooth(82, 6, o) ** 0.85 * (1 + 0.12 * (vnoise(x / 9, z / 9, 521) - 0.5)) - 0.5, flat = Math.max(sand - 0.012 * Math.max(0, d - 620), isle); if (d > 7) h = lerp(h, flat, f * smooth(7, 34, d)); else h = lerp(h, W, f * smooth(30, 8, off)); } }
   // the fjord's other wall, some 190 m away
-  if (fj > 0) { const o = d - coastEdge(s) - 190 - 60 * (vnoise(s / 300, 7.5, 517) - 0.5); if (o > -20 && o < 2600) { const ends = smooth(2500, 1500, o + 500 * (fbm(s / 420, 3.5, 524, 2) - 0.5)); h = Math.max(h, -11 + ends * smooth(COAST.fjord[0] - 100, COAST.fjord[0] + 700, s) * (11 + farWall(s, o, x, z)) - 11 * (1 - ends)); } }
+  if (fj > 0) { const o = d - coastEdge(s) - 190 - 60 * (vnoise(s / 300, 7.5, 517) - 0.5); if (o > -20 && o < 2600) { const ends = smooth(2500, 1500, o + 500 * (fbm(s / 420, 3.5, 524, 2) - 0.5)); h = Math.max(h, -11 + ends * grown(s) * (11 + farWall(s, o, x, z)) - 11 * (1 - ends)); } }
   // the way itself
   h = lerp(h, W + 0.15 * (vnoise(x / 5, z / 5, 519) - 0.5), smooth(12, 6, off));
   return { h: sea + h, level: sea };
