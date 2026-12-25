@@ -5,9 +5,9 @@ import { LAND } from "./ground";
 import type { Rim } from "./rims";
 
 const SIZE = 32,
-  /** As far as they are drawn (m); and near by with more points across. */
+  /** As far as they are drawn (m); and near by with more points along and across. */
   FAR = 96,
-  FINE = 40;
+  FINE = 24;
 interface Square { mesh?: THREE.Mesh; at?: THREE.InstancedBufferAttribute; x: number; z: number; fine: boolean; asked: boolean; here: boolean; next?: boolean }
 export class Edges {
   private all = new Map<string, Square>();

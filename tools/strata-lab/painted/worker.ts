@@ -120,7 +120,7 @@ function work(job: any) {
     delete b.shore;
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
   } else if (job.type === "rim") {
-    const rim = rimIn(job.x0, job.z0, job.size, 1, job.fine);
+    const rim = rimIn(job.x0, job.z0, job.size, job.fine ? 1 : 2, job.fine);
     post({ rim }, rim ? [rim.pos.buffer, rim.nor.buffer, rim.idx.buffer] : []);
   } else if (job.type === "farther") {
     const world = farther(job.heights, job.spec);

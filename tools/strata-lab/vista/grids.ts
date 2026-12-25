@@ -39,6 +39,8 @@ export interface Point {
 
 /** How far (m) a place lies inside a pool's edge as a byte: 3 cm a step, 4 m either way (0: no pool near). */
 export const shored = (m: number) => Math.max(0, Math.min(255, Math.round(m * 32) + 128));
+/** How deep a field's water is (m), so far inside its edge: the land there is told as high as the water, for it is drawn as that (../painted/ground.ts). */
+const waded = (m: number) => 0.28 * Math.max(0, Math.min(1, m / 1.4));
 /** How many columns a part of a band has that may be sketched. */
 export const PART = 128;
 /** `wade` (m): in water, put how deep it is where the hollowness goes, 0..255 for 0 to `wade` m (the painted page lays the water over its bed). `sketch`: for each PART columns, whether
@@ -157,7 +159,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         if (!water) shore ? (kind = KIND.SHORE) : ((kind = kindOf(x, z, gh, slope, b)), (forest = GK.forest), (edge = GK.edge));
         return (so = { kind, woods: Math.round(forest * 255), slope, forest, edge });
       };
-      const p = { h: surf, biome: water ? 255 : b, deep: water && wade ? Math.round(Math.min(1, Math.max(0.004, (surf - gh) / wade)) * 255) : 0, gh, more };
+      const p = { h: surf, biome: water ? 255 : b, deep: water && wade ? Math.round(Math.min(1, Math.max(0.004, (water === 5 ? waded(G.shore) : surf - gh) / wade)) * 255) : 0, gh, more };
       known.set(o, p);
       return p;
     },
@@ -209,7 +211,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       h[o] = surf[i];
       nrm[o * 4] = Math.round((nx * 0.5 + 0.5) * 255);
       nrm[o * 4 + 1] = Math.round((nz * 0.5 + 0.5) * 255);
-      nrm[o * 4 + 2] = Math.round((water && wade ? Math.min(1, Math.max(0.004, (surf[i] - gh) / wade)) : hollow) * 255);
+      nrm[o * 4 + 2] = Math.round((water && wade ? Math.min(1, Math.max(0.004, (water === 5 ? waded((SH![i] - 128) / 32) : surf[i] - gh) / wade)) : hollow) * 255);
       nrm[o * 4 + 3] = Math.round(forest * 255);
       kind[o * 2] = k;
       kind[o * 2 + 1] = water ? 255 : b;
