@@ -167,12 +167,14 @@ export const TOWN = { s: CANYON.town, half: 92, step: 5.5, edge: 5.6, pier: [-34
 const townOpen = (ds: number) => Math.min(1, 1.3 * Math.sqrt(Math.max(0, 1 - (ds / TOWN.half) ** 2)));
 /** Where its back wall stands, and where the step begins (m to the side of the way). */
 export const townBack = (ds: number) => -26 - 17 * townOpen(ds) + 5 * (vnoise(ds / 36 + 40, 0.5, 671) - 0.5), townStep = (ds: number) => townBack(ds) + 16 * smooth(0.5, 0.75, townOpen(ds)) + 1.6 * (vnoise(ds / 17 + 40, 1.5, 672) - 0.5);
+/** How far back into the wall the rock over it begins. */
+export const TOWNFROM = -62;
 /** Its roof is no land but a model: how high its top and its underside lie at a place (over the canyon's 0, its rim), or nothing where there is none. Highest beyond the middle; its brow is broken, and ends some metres out over the way. */
 export function townRoof(ds: number, d: number): { top: number; under: number } | undefined {
-  const c = townOpen(ds), front = lerp(-27, 4.5, c ** 1.4) + 7 * (vnoise(ds / 23 + 40, 1.5, 673) - 0.5) + 2.4 * (vnoise(ds / 6 + 40, 2.5, 674) - 0.5), from = -50; if (c <= 0 || d > front) return undefined;
-  const u = (d - from) / (front - from), pier = smooth(8.5, 5, Math.abs(ds - TOWN.pier[0]) + 3 * (vnoise(d / 6, 3.5, 675) - 0.5)) * smooth(TOWN.pier[1], TOWN.pier[1] - 5, d),
-    under = CANYON.bench + lerp(lerp(17, 22.5, smooth(-42, -4, d)) * (0.5 + 0.5 * c) * (0.92 + 0.2 * (ds / TOWN.half)) + 3 * (vnoise(ds / 21 + 40, d / 12, 676) - 0.5) + 1.2 * (vnoise(ds / 6 + 40, d / 5, 677) - 0.5), -1, pier), top = CANYON.bench + 33 + 2.5 * (vnoise(ds / 19 + 40, d / 9, 678) - 0.5) - 6 * u ** 1.8 - 3 * smooth(0.12, 0, u);
-  return { top: lerp(Math.max(top, under + 6), under + 3, smooth(0.86, 1, u)), under };
+  const c = townOpen(ds), front = lerp(-27, 4.5, c ** 1.4) + 7 * (vnoise(ds / 23 + 40, 1.5, 673) - 0.5) + 2.4 * (vnoise(ds / 6 + 40, 2.5, 674) - 0.5), from = TOWNFROM; if (c <= 0 || d > front || d < from) return undefined;
+  const u = (d - from) / (front - from), brow = (front - d) / Math.max(1, front - from), pier = smooth(8.5, 5, Math.abs(ds - TOWN.pier[0]) + 3 * (vnoise(d / 6, 3.5, 675) - 0.5)) * smooth(TOWN.pier[1], TOWN.pier[1] - 5, d),
+    under = CANYON.bench + lerp(lerp(17, 22.5, smooth(-42, -4, d)) * (0.5 + 0.5 * c) * (0.92 + 0.2 * (ds / TOWN.half)) + 3 * (vnoise(ds / 21 + 40, d / 12, 676) - 0.5) + 1.2 * (vnoise(ds / 6 + 40, d / 5, 677) - 0.5), -1, pier), /* (the wall itself bulges out over it, bed upon bed: as a slab that lay on the wall it was a table with one leg, from across the gorge) */ wall = line([[-62, 72], [-57, 44], [-32, 27], [-26, 0]], d), bulge = line([[0, 29], [0.05, 36], [0.2, 41], [0.24, 48], [0.5, 53], [0.55, 60], [0.85, 65], [1, 73]], brow + 0.05 * (vnoise(ds / 13 + 40, 4.5, 678) - 0.5)), top = CANYON.bench + lerp(wall + 1.5, bulge, smooth(0.15, 0.75, c)) + 2.2 * (vnoise(ds / 11 + 40, d / 7, 679) - 0.5);
+  return { top: lerp(Math.max(top, under + 5), under + 2.5, smooth(0.94, 1, u)), under };
 }
 export const canyon: NewShape = ({ x, z, base, s, d }) => {
   const W = canyonWay(s), off = Math.abs(d), rough = 8 * (vnoise(x / 34, z / 34, 533) - 0.5) + 4 * (vnoise(x / 11, z / 11, 534) - 0.5), wide = wideAt(s), rim = rimAt(s),
