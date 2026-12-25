@@ -88,7 +88,9 @@ export class Glide {
     up = Math.max(up, -3 - 0.2 * going);
     this.v += (up - this.v) * (1 - Math.exp(-dt / 0.4));
     // (down on to its lowest it comes to rest: it sank as fast as before till it touched, and stopped in one frame. This only ever brakes; where the lowest rises, the look ahead has seen to it)
-    this.v = Math.max(this.v, Math.min(0, (this.foot - was) / dt) - (y - this.foot) / 0.35);
+    // (nor all at once: where the ground turned from falling to rising, at a step of a rice terrace, it braked by 1.6 m/s in one frame, 5 cm at 30x)
+    const brake = Math.min(0, (this.foot - was) / dt) - (y - this.foot) / 0.35;
+    if (brake > this.v) this.v = Math.min(brake, this.v + 24 * dt);
     y += this.v * dt;
     if (y < this.foot) (y = this.foot), (this.v = Math.max(this.v, Math.min(up, (this.foot - was) / dt)));
     this.over = y - this.foot;
