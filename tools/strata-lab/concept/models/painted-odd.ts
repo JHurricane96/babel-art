@@ -533,8 +533,43 @@ function snag(g: Grow, habit: number): Style {
   };
 }
 
+/** A pine that grows out of the edge of a drop, +x out over the air: its trunk goes out before it goes up, roots hold on down the rock, and its needles lie in flat pads one over another with sky between them,
+ * most of them on the side away from the wind. Its height is from the turf; it reaches out about as far. */
+function cliffPine(g: Grow, habit: number): Style {
+  const { h } = g,
+    H = [
+      // out, up, and back over itself
+      { stems: [[[0, 0], [0.2, 0.09], [0.44, 0.27], [0.53, 0.52], [0.45, 0.74], [0.52, 0.9]]], pads: [[0.9, 0.5, 0.12, 0.27], [0.16, 0.6, -0.1, 0.2], [0.78, 0.72, -0.22, 0.23], [0.32, 0.83, 0.16, 0.2], [0.56, 0.95, 0, 0.24], [0.62, 0.36, 0.3, 0.17]] },
+      // low, far out over the air
+      { stems: [[[0, 0], [0.26, 0.07], [0.62, 0.15], [0.95, 0.33], [1.16, 0.52]]], pads: [[1.34, 0.56, 0.05, 0.3], [1.02, 0.62, -0.24, 0.25], [0.74, 0.46, 0.26, 0.24], [1.22, 0.4, 0.34, 0.2], [0.46, 0.38, -0.2, 0.19], [1.5, 0.42, -0.2, 0.18]] },
+      // two trunks from one root, one out and one up
+      { stems: [[[0, 0], [0.26, 0.11], [0.58, 0.3], [0.74, 0.55]], [[0, 0], [0.03, 0.3], [-0.05, 0.6], [0.06, 0.9]]], pads: [[0.9, 0.6, 0.1, 0.26], [0.62, 0.5, -0.24, 0.2], [1.08, 0.45, -0.1, 0.19], [0.14, 0.95, 0.02, 0.25], [0.3, 0.76, 0.18, 0.2], [-0.2, 0.7, -0.08, 0.17]] },
+      // old: its top has died, what lives is lower
+      { stems: [[[0, 0], [0.18, 0.12], [0.37, 0.38], [0.33, 0.68], [0.41, 0.84]]], pads: [[0.8, 0.44, -0.08, 0.27], [0.62, 0.62, 0.24, 0.23], [0.12, 0.6, -0.16, 0.18], [0.72, 0.8, -0.1, 0.22], [1.02, 0.34, 0.16, 0.18]], old: 1 },
+      // upright, all of it blown to one side
+      { stems: [[[0, 0], [0.05, 0.22], [0.13, 0.52], [0.1, 0.78], [0.16, 0.95]]], pads: [[0.5, 0.42, 0.08, 0.25], [0.46, 0.6, -0.16, 0.22], [0.42, 0.77, 0.1, 0.2], [0.28, 0.97, 0, 0.2], [0.72, 0.54, -0.02, 0.18], [0.24, 0.32, 0.22, 0.15]] },
+      // an arch, its end hanging
+      { stems: [[[0, 0], [0.16, 0.26], [0.46, 0.52], [0.84, 0.54], [1.1, 0.34]]], pads: [[1.24, 0.34, 0.04, 0.25], [0.98, 0.64, -0.16, 0.24], [0.62, 0.74, 0.14, 0.25], [0.3, 0.58, -0.18, 0.18], [0.86, 0.4, 0.3, 0.18]] },
+    ][habit] as { stems: number[][][]; pads: number[][]; old?: number },
+    flip = g.R() < 0.5 ? -1 : 1, r0 = h * (H.stems.length > 1 ? 0.03 : 0.037), boles: Limb[] = [];
+  for (const [i, st] of H.stems.entries()) boles.push(g.trunk(st.map(([x, y], j): V3 => [x * h - (j ? 0 : 0.03 * h), y * h - (j ? 0 : 0.02 * h), j ? (g.r(-0.045, 0.045) + (i ? -0.05 : 0.02) * j * 0.4) * h : 0]), r0 * (i ? 0.8 : 1), r0 * 0.3, { flare: 0.5, n: 13 }));
+  // roots that go back along the turf, and over the edge and down the rock
+  for (const [x, y, z] of [[0.13, -0.2, 0.07], [0.09, -0.13, -0.11], [-0.2, -0.015, 0.1], [-0.15, -0.02, -0.13]]) g.limb(boles[0], 0.03, [x * h * g.j(0.2), y * h, z * h * flip], { r: r0 * 0.5, end: r0 * 0.12, up: -0.15, crook: 0.12, level: 1 });
+  for (const [x, y, z, r] of H.pads) {
+    // (each pad is two or three clumps of unlike size, level, a little higher where it is held)
+    const c: V3 = [x * h + g.r(-0.02, 0.02) * h, y * h + g.r(-0.015, 0.015) * h, z * h * flip], out = norm([x - 0.25, 0, z * flip]), many = r > 0.21 ? 3 : 2;
+    const arm = g.hold({ ...g.mass(c, r * h * 0.72, { up: norm(add(UP, mul(out, 0.12))), out, long: 1.25, high: 0.34, under: 0.1, hang: 0.04, shade: g.r(-0.3, 0.6), rough: 0.26 }) }, { r: r0 * 0.36, level: 1, from: boles, up: 0.12 });
+    for (let i = 1; i < many; i++) { const a = g.r(0.5, 1.1) * (i % 2 ? 1 : -1), d = add(mul(out, Math.cos(a)), mul([-out[2], 0, out[0]], Math.sin(a) * 1.3)); g.hold(g.mass(add(c, add(mul(d, r * h * g.r(0.62, 0.85)), [0, g.r(-0.05, 0.015) * h, 0])), r * h * g.r(0.44, 0.58), { up: norm(add(UP, mul(d, 0.2))), out: d, long: 1.2, high: 0.32, under: 0.1, hang: 0.05, shade: g.r(-0.5, 0.4), rough: 0.26 }), { r: r0 * 0.16, from: [arm], up: 0.1 }); }
+  }
+  if (H.old) antler(g, boles[0], 0.86, [0.5 * h, 1.02 * h, 0.05 * h * flip], r0 * 0.34), antler(g, boles[0], 0.45, [0.05 * h, 0.5 * h, 0.16 * h * flip], r0 * 0.24);
+  return {
+    leaf: ["#15231c", "#2b4430", "#4b673d", "#83935a"], bark: barky(["#55392d", "#805843", "#a57d60"]), deep: 0.85, dab: 0.42, wide: 0.36, body: 0.72, lift: 0.5, droop: -0.1, stray: 0.4, twist: 1.1, rim: 0.55, relief: 0.2, arms: 5, layered: 2.2, puff: [0.16, 0.02], lumps: 6, hem: 0.16, whole: 0.4,
+  };
+}
+
 export const ODD: Record<string, [Grower, [number, number]]> = {
   "stone-pine": [stonePine, [10, 18]],
+  "cliff-pine": [cliffPine, [6, 11]],
   palm: [palm, [10, 20]],
   "fan-palm": [fanPalm, [8, 16]],
   juniper: [juniper, [3, 7]],

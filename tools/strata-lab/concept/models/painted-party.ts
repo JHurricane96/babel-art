@@ -1,4 +1,6 @@
-// The party of four that walks before us, seen from behind and a little above, 12 to 25 m off (the concept session's
+// The travellers who walk before us and what they do on the way. First of all three plain grown people in a red, an ochre and a blue coat (`walker-red`, `walker-ochre`, `walker-blue`; the owner's choice, 2026-12-25), below.
+//
+// And a party of four, set aside for now, that walks before us, seen from behind and a little above, 12 to 25 m off (the concept session's
 // choice, 2026-12-25): each has another outline, so that one knows them before any colour. The guide, tall and narrow in a
 // long red cloak, a lantern on the staff; the bearer, broad under a frame of baggage higher than the head; the child with a
 // kite on the back and a scarf that never hangs still; the old one, small, bent, under a flat straw hat, a basket on the arm.
@@ -13,7 +15,10 @@ import { type Held, worker } from "./people";
 import { type Doing, beats, mixD, plain, rod, running, walking, wave } from "./painted-folk";
 import type { MeshData, Params } from "./types";
 
-export type Act = "walk" | "run" | "leap" | "wait" | "give" | "back" | "point" | "rope";
+export type Act = "walk" | "run" | "leap" | "wait" | "give" | "back" | "point" | "rope" | Rest;
+/** Only the three plain ones have these: `sit`, the pack comes off and is put down beside them and they sit down on the ground (their feet stay where they stood, they sit 0.4 m behind them); `rest`, they sit there; `rise`, they get up and take
+ * the pack again (`sit` played backwards does too, but comes up as slowly as it went down); `hold`, standing with the left hand on the rope beside them. */
+export type Rest = "sit" | "rest" | "rise" | "hold";
 /** How many poses each act has, whether it goes round, and how long it takes (s; the walk and the run: see `PARTY[name].walk`, the leap: `leapAt`).
  * `give`, `back`, `point` go from standing to the held pose and stop there: played backwards they end. */
 export const PARTY_CLIPS: Record<Act, { poses: number; loop: boolean; seconds: number }> = {
@@ -25,6 +30,10 @@ export const PARTY_CLIPS: Record<Act, { poses: number; loop: boolean; seconds: n
   back: { poses: 8, loop: false, seconds: 0.7 },
   point: { poses: 8, loop: false, seconds: 0.6 },
   rope: { poses: 16, loop: true, seconds: 0 },
+  sit: { poses: 28, loop: false, seconds: 4 },
+  rest: { poses: 12, loop: true, seconds: 8 },
+  rise: { poses: 24, loop: false, seconds: 3.4 },
+  hold: { poses: 12, loop: true, seconds: 5 },
 };
 type Stand = Doing;
 /** One key of a leap: u, the hips x y, the bend, the head, the turn, the right foot x y toe, the left, the right hand x y z, the left. */
@@ -189,9 +198,8 @@ const staff = (hand: V3, foot: V3): Pick<Doing, "tool"> => { const w = norm(sub(
 // ---- The four.
 
 const still = (o: Partial<Stand> = {}): Stand => ({ hip: [0, 0.888, 0], bend: 0.07, head: 0.02, turn: 0, face: 0, feet: [[0.05, 0.08, 0.11], [-0.05, 0.08, -0.11]], toes: [0, 0], hands: [[0.05, 0.8, 0.26], [0.03, 0.8, -0.26]], ...o });
-/** A leap's stance: from its keys, evenly curved, and the feet on the ground where they stand. */
-function leaping(L: Leap, u: number): Stand {
-  const K = L.keys;
+/** A stance from keys, evenly curved between them. */
+function keyed(K: Key[], u: number): Stand {
   let i = 0;
   while (i < K.length - 2 && u > K[i + 1][0]) i++;
   const flat = (k: Key) => [...k[1], k[2], k[3], k[4], ...k[5], ...k[6], ...k[7], ...k[8]],
@@ -204,6 +212,11 @@ function leaping(L: Leap, u: number): Stand {
     [s, t] = [slope(i), slope(i + 1)],
     v = p.map((_, e) => { const f2 = f * f, f3 = f2 * f; return (2 * f3 - 3 * f2 + 1) * p[e] + (f3 - 2 * f2 + f) * h * s[e] + (3 * f2 - 2 * f3) * q[e] + (f3 - f2) * h * t[e]; }),
     d: Stand = { hip: [v[0], v[1], 0], bend: v[2], head: v[3], turn: v[4], face: 0, feet: [[v[5], v[6], 0.1], [v[8], v[9], -0.1]], toes: [v[7], v[10]], hands: [[v[11], v[12], v[13]], [v[14], v[15], v[16]]] };
+  return d;
+}
+/** A leap's stance: from its keys, and the feet on the ground where they stand. */
+function leaping(L: Leap, u: number): Stand {
+  const d = keyed(L.keys, u);
   // (on its toes, a foot turns about its ball, which stays)
   const plant = (e: number, x: number, toe: number) => { const c = Math.cos(toe), n = Math.sin(toe), px = toe > 0 ? 0.165 : -0.085, py = -0.075; d.feet[e] = [x + px - (px * c + py * n), 0.08 + py - (py * c - px * n), d.feet[e][2]]; d.toes[e] = toe; };
   if (u <= UP) { const s = u / UP; L.from.forEach((e, j) => plant(e, L.off - 0.1 * j - L.push * L.going(s), 0.95 * smooth(0.45, 1, s))); }
@@ -457,7 +470,126 @@ const LAG = {
     return (v: number): number => k * (act === "leap" ? L(clamp(u - 0.06 * v)) + 0.14 * Math.sin(9 * u - 5 * v) : act === "run" ? 1.22 + 0.2 * Math.sin(4 * Math.PI * u - 4.5 * v) : act === "walk" ? 0.42 + 0.22 * v + 0.16 * Math.sin(4 * Math.PI * u - 3.6 * v) : 0.2 + 0.3 * v + 0.16 * Math.sin(2 * Math.PI * u - 3 * v));
   },
 };
-const WHO: Record<string, Traveller> = { "party-guide": guide, "party-old": old, "party-bearer": bearer, "party-child": child };
+// ---- Three plain grown people. The same leap in its course, each with other arms, another landing: one strides over and goes on, one comes down deep and steadies himself with both arms, one flies, arms up.
+
+/** A stride over a gap: the left foot pushes, the right one lands. `arms`: where the hands are at each of the nine keys, right and left; `deep` how far the knees give when landing. */
+const stride = (o: Pick<Leap, "up" | "down" | "high" | "on"> & { arms: [V3, V3][]; deep: number; tuck?: number }): Leap => {
+  const q = o.tuck ?? 0, e = o.deep, legs: [number, [number, number], number, number, number, [number, number, number], [number, number, number]][] = [
+    [0, [0, 0.865], 0.15, 0.05, 0.1, [-0.34, 0.2, 0.9], [0.27, 0.08, 0]],
+    [0.12, [0, 0.82], 0.2, 0.05, 0.05, [0.02, 0.32, 0.6], [0, 0.08, 0]],
+    [0.25, [0, 0.9], 0.11, 0, -0.1, [0.46, 0.34 + q, 0], [-0.33, 0.17, 0.95]],
+    [0.42, [0, 0.92], 0.08, 0, -0.12, [0.56, 0.34 + q, -0.1], [-0.46, 0.33 + q, 1.1]],
+    [0.58, [0, 0.91], 0.12, 0.03, -0.04, [0.52, 0.24 + 0.4 * q, -0.2], [-0.42, 0.34 + q, 1.05]],
+    [0.68, [0, 0.8], 0.17, 0.05, 0, [0.42, 0.08, -0.15], [-0.36, 0.28 + 0.6 * q, 0.95]],
+    [0.79, [0, 0.76 - e], 0.24 + 1.6 * e, 0.04, 0.02, [0.1, 0.08, 0], [-0.22, 0.27, 0.8]],
+    [0.9, [0, 0.83 - 0.5 * e], 0.17 + 0.8 * e, 0.04, -0.05, [-0.14, 0.08, 0], [0.16, 0.2, 0.1]],
+    [1, [0, 0.875], 0.1, 0.03, -0.1, [-0.25, 0.1, 0.3], [0.3, 0.08, -0.1]],
+  ];
+  return { off: 0.27, push: 0.58, land: 0.42, from: [1], to: [0], going: (s) => s, stopping: brake, ...o, keys: legs.map((l, i): Key => [...l, ...o.arms[i]]) };
+};
+/** How much of `sit` the pack takes. */
+const OFF = 0.45;
+/** The pack in the hand and on the ground, `v` of the way: the middle of its foot, which way its top and its outer side look. */
+const carried = (v: number, g: number): { a: V3; up: V3; out: V3 } => {
+  const t = smooth(0.42, 0.78, v), hang: V3 = [0.02, 0.98 - 0.46 * g, 0.42];
+  return { a: add(mix(hang, [0.16, 0.005, 0.47], t), [0, 0, 0.05 * Math.sin(Math.PI * t)]), up: norm(mix([0.06, 1, -0.06], [-0.1, 1, 0.02], t)), out: norm(mix([-0.55, 0, 0.85], [-0.12, 0, 1], t)) };
+};
+interface Plain { seed: number; tall: number; broad?: number; wears: Params; walk: [number, number]; run: number; leap: Leap; /** How they sit: the last key of sitting down, and what they do then, `u` round. */ seat: Key; sits: (d: Stand, u: number) => Stand; waits: (u: number) => Partial<Stand>; pack: { c: string; big: number; roll?: string } }
+const traveller = (o: Plain): Traveller => {
+  const S = o.seat, own = S.slice(1) as [[number, number], ...unknown[]], end = (u: number): Key => [u, ...own] as unknown as Key,
+    // down: a look behind, the knees give, a hand goes to the ground, and only then the weight
+    down: Key[] = [
+      [0, [0, 0.888], 0.07, 0.02, 0, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.05, 0.8, 0.26], [0.03, 0.8, -0.26]],
+      [0.2, [-0.04, 0.8], 0.26, 0.16, -0.22, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.2, 0.7, 0.28], [-0.12, 0.66, -0.34]],
+      [0.45, [-0.18, 0.46], 0.56, 0.05, -0.2, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.24, 0.52, 0.24], [-0.42, 0.26, -0.38]],
+      [0.62, [-0.33, 0.21], 0.42, 0, -0.14, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.12, 0.44, 0.24], [-0.6, 0.05, -0.38]],
+      [0.74, [-0.4, 0.125], 0.24, 0.05, -0.08, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.08, 0.42, 0.22], [-0.6, 0.04, -0.38]],
+      end(1),
+    ],
+    // up: the feet drawn in, far forward over them, a hand on the ground, then on the knees
+    up: Key[] = [
+      end(0),
+      [0.2, [-0.38, 0.14], 0.42, 0.05, 0.05, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.1, 0.42, 0.2], [-0.52, 0.05, -0.36]],
+      [0.42, [-0.24, 0.31], 0.8, -0.1, 0.05, [0.05, 0.08, 0.1], [-0.05, 0.08, 0.1], [0.2, 0.44, 0.18], [-0.3, 0.12, -0.34]],
+      [0.64, [-0.1, 0.6], 0.62, -0.1, 0, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.18, 0.52, 0.17], [0.1, 0.5, -0.17]],
+      [0.84, [0.01, 0.85], 0.2, 0, 0, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.14, 0.78, 0.25], [0.1, 0.78, -0.25]],
+      [1, [0, 0.888], 0.07, 0.02, 0, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.05, 0.8, 0.26], [0.03, 0.8, -0.26]],
+    ],
+    low = (d: Stand): Stand => ({ ...d, lap: lerp(0.13, 0.9, smooth(0.3, 0.86, d.hip[1])) }),
+    // the pack: a thumb under the strap, a turn of the shoulders and it slides round to the right side, is let down by its handle and let go
+    off: Key[] = [
+      [0, [0, 0.888], 0.07, 0.02, 0, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.05, 0.8, 0.26], [0.03, 0.8, -0.26]],
+      [0.16, [0, 0.885], 0.06, 0.05, -0.12, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.17, 1.17, 0.17], [0.06, 0.86, -0.26]],
+      [0.36, [0, 0.87], 0.12, 0.1, 0.36, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0, 1, 0.42], [0.22, 1, 0.02]],
+      [0.5, [0, 0.86], 0.14, 0.2, 0.2, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0, 1, 0.42], [0.2, 0.9, -0.14]],
+      [0.78, [-0.1, 0.66], 0.72, 0.1, 0.1, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0, 1, 0.42], [0.14, 0.56, -0.2]],
+      [0.86, [-0.06, 0.74], 0.5, 0.1, 0.05, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.2, 0.62, 0.36], [0.12, 0.66, -0.22]],
+      [1, [0, 0.888], 0.07, 0.02, 0, [0.05, 0.08, 0], [-0.05, 0.08, 0], [0.05, 0.8, 0.26], [0.03, 0.8, -0.26]],
+    ],
+    putDown = (v: number): Stand => { const d = keyed(off, v), g = o.pack!.big, h = carried(v, g), t = smooth(0.2, 0.38, v) * smooth(0.88, 0.78, v); d.hands[0] = mix(d.hands[0], add(h.a, mul(h.up, 0.44 * g + (o.pack!.roll ? 0.07 : 0.02))), t); return d; },
+    // (a foot that goes to another place is lifted)
+    step = (d: Stand, u: number, a: number, b: number): Stand => { const t = clamp((u - a) / (b - a)); d.feet.forEach((f) => (f[1] += 0.05 * Math.sin(Math.PI * t))); return d; };
+  return {
+    seed: o.seed, tall: o.tall, broad: o.broad, wears: { ...plain, head: "bare", jacket: 1, ...o.wears }, walk: o.walk, run: [1.55, o.run], rope: [0.72, 1.1], leap: o.leap,
+    at(act, u) {
+      if (act === "leap") return leaping(o.leap, u);
+      if (act === "run") return running(u);
+      if (act === "walk") return walking(u, o.walk[0], 0.09);
+      if (act === "rope") { const w = walking(u, 0.72, 0.09); return { ...w, bend: 0.13, head: 0.22, hands: [w.hands[0], along3(u, 0.72, -1)] }; }
+      if (act === "hold") return still({ hip: [0, 0.878, beats(u, [-0.03, -0.03, -0.035, -0.02, 0.01, 0.02, 0.02, 0.02, 0, -0.02, -0.03, -0.03])], bend: beats(u, [0.1, 0.1, 0.12, 0.2, 0.24, 0.22, 0.12, 0.08, 0.08, 0.08, 0.1, 0.1]), head: beats(u, [0.05, 0.05, 0.1, 0.42, 0.5, 0.46, 0.1, 0, 0, 0, 0.05, 0.05]), face: beats(u, [0, 0, -0.1, -0.3, -0.3, -0.2, 0.1, 0.5, 0.5, 0.45, 0, 0]), feet: [[0.1, 0.08, 0.14], [-0.1, 0.08, -0.14]], hands: [[0.06, 0.82, 0.28], [0.24, ROPE.y, -ROPE.z]] });
+      if (act === "wait") return still(o.waits(u));
+      if (act === "sit") return u < OFF ? putDown(u / OFF) : low(step(keyed(down, (u - OFF) / (1 - OFF)), (u - OFF) / (1 - OFF), 0.74, 1));
+      if (act === "rise") return u > 0.45 ? putDown((1 - u) / 0.55) : low(step(keyed(up, u / 0.45), u / 0.45, 0, 0.2));
+      if (act === "rest") return low(o.sits(keyed(down, 1), u));
+      if (act === "give") return mixD(still(), still({ hip: [0.02, 0.82, 0], bend: 0.3, head: 0.05, feet: [[0.25, 0.08, 0.12], [-0.2, 0.08, -0.11]], hands: [[0.64, 0.98, 0.1], [-0.02, 0.82, -0.3]] }), smooth(0, 1, u));
+      if (act === "back") return mixD(still(), still({ turn: 0.6, face: 1.4, feet: [[0.02, 0.08, 0.13], [0.04, 0.08, -0.12]], hands: [[-0.08, 0.84, 0.27], [0.16, 0.84, -0.22]] }), smooth(0, 1, u));
+      return mixD(still(), still({ hip: [0.02, 0.885, 0], bend: 0.05, head: -0.06, turn: -0.22, feet: [[0.12, 0.08, 0.11], [-0.1, 0.08, -0.11]], hands: [[0.66, 1.4, 0.12], [0, 0.82, -0.28]] }), smooth(0, 1, u));
+    },
+    more(m, k, _d, act, u) {
+      // a soft pack, its flap, two pockets, the straps over the shoulders; it comes a moment after the body
+      const P = o.pack, D = k.detail, s = k.size, g = P.big, off = act === "rest" ? 1 : act === "sit" ? clamp(u / OFF) : act === "rise" ? clamp((1 - u) / 0.55) : 0, on = back(k), h = carried(off, g), gone = smooth(0.14, 0.4, off), loose = smooth(0.1, 0.24, off),
+        B = ((): Pick<ReturnType<typeof back>, "a" | "up" | "out" | "right"> => { if (!gone) return on; const o0 = k.at(0, 0, 0), dir = (d: V3) => norm(sub(k.at(...d), o0)), up = norm(mix(on.up, dir(h.up), gone)), out0 = mix(on.out, dir(h.out), gone), out = norm(sub(out0, mul(up, dot(out0, up)))), r0 = norm(cross(out, up)); return { a: add(mix(on.a, k.at(...h.a), gone), mul(dir([-0.3, 0, 1]), 0.12 * s * Math.sin(Math.PI * gone))), up, out, right: dot(r0, on.right) > 0 || gone > 0.5 ? (dot(r0, on.right) < 0 && dot(on.out, dir([1, 0, 0])) > 0 ? mul(r0, -1) : r0) : mul(r0, -1) }; })(), c = hex(P.c), dark = tone(c, 0.62), jolt = act === "leap" ? from([[0, 0], [0.14, 0.015], [0.25, -0.025], [0.5, 0.012], [0.66, 0.045], [0.76, 0.03], [0.83, -0.03], [0.92, 0.008], [1, 0]])(u) : act === "run" ? 0.016 * wave(2 * u, 0.1) : act === "walk" ? 0.007 * wave(2 * u, 0.1) : 0,
+        at = (y: number, x: number, z: number) => add(add(along(B.a, B.up, (y + jolt) * s), mul(B.out, x * s)), mul(B.right, z * s)), v = (y: number, x: number, z: number) => add(add(mul(B.up, y * s), mul(B.out, x * s)), mul(B.right, z * s));
+      crate(m, at(0.2 * g, 0.1 * g, 0), v(0.2 * g, 0, 0), v(0, 0.1 * g, 0), v(0, 0, 0.15), c, 0.16), crate(m, at(0.39 * g, 0.1 * g, 0), v(0.045, 0, 0), v(-0.012, 0.112 * g, 0), v(0, 0, 0.156), dark, 0.12);
+      if (D) for (const z of [-0.075, 0.075]) crate(m, at(0.13 * g, 0.21 * g, z), v(0.075 * g, 0, 0), v(0, 0.03, 0), v(0, 0, 0.055), tone(c, 0.84), 0.2);
+      if (P.roll) turned(m, at(0.44 * g + 0.03, 0.09 * g, -0.2), B.right, [[0.02, 0], [0.055, 0.01], [0.06, 0.1], [0.058, 0.2], [0.06, 0.3], [0.055, 0.39], [0.02, 0.4]].map(([r, y], i): [number, number, V3] => [r * s, y * s, tone(hex(P.roll!), i % 6 === 0 ? 0.6 : i % 2 ? 0.9 : 1.08)]), [5, 7, 12][D]);
+      if (D) for (const z of [-0.105, 0.105]) rod(m, k, [at(0.36, 0.005, z), mix(k.spine(0.505, -0.02, z), at(0.34, -0.06, z), loose), mix(k.spine(0.44, 0.125, z), at(0.24, -0.085, z * 1.1), loose), mix(k.spine(0.28, 0.152, z), at(0.12, -0.06, z * 1.2), loose), mix(k.spine(0.12, 0.06, z * 1.75), at(0.04, 0.005, z * 1.25), loose)], 0.016, dark);
+    },
+  };
+};
+/** With each stride of a leap: what the hands do. */
+const RED: [V3, V3][] = [[[0.28, 0.98, 0.27], [-0.24, 0.93, -0.28]], [[0.08, 0.88, 0.32], [-0.02, 0.88, -0.32]], [[-0.28, 1.02, 0.4], [0.42, 1.2, -0.3]], [[-0.22, 1.2, 0.5], [0.48, 1.3, -0.36]], [[0.1, 1.22, 0.52], [0.42, 1.24, -0.42]], [[0.26, 1.08, 0.46], [0.3, 1.1, -0.46]], [[0.24, 0.9, 0.38], [0.26, 0.92, -0.4]], [[0.12, 0.88, 0.3], [0.04, 0.86, -0.3]], [[0.24, 0.92, 0.27], [-0.16, 0.9, -0.27]]],
+  OCHRE: [V3, V3][] = [[[0.24, 0.96, 0.28], [-0.2, 0.9, -0.3]], [[-0.1, 0.86, 0.36], [-0.16, 0.86, -0.36]], [[0.2, 1.16, 0.5], [0.3, 1.2, -0.48]], [[0.3, 1.34, 0.56], [0.36, 1.36, -0.54]], [[0.34, 1.3, 0.56], [0.36, 1.34, -0.56]], [[0.36, 1.14, 0.56], [0.36, 1.2, -0.56]], [[0.3, 0.66, 0.46], [0.24, 0.98, -0.58]], [[0.2, 0.74, 0.34], [0.12, 0.9, -0.44]], [[0.22, 0.9, 0.28], [-0.12, 0.88, -0.28]]],
+  BLUE: [V3, V3][] = [[[0.32, 1.1, 0.22], [-0.3, 1.0, -0.3]], [[0.02, 0.88, 0.36], [-0.12, 0.9, -0.36]], [[0.0, 1.46, 0.54], [0.2, 1.5, -0.5]], [[-0.04, 1.58, 0.56], [0.14, 1.62, -0.52]], [[0, 1.5, 0.6], [0.06, 1.52, -0.58]], [[0.02, 1.36, 0.58], [0.02, 1.32, -0.58]], [[-0.06, 0.98, 0.48], [0.1, 1.0, -0.48]], [[-0.1, 0.96, 0.33], [0.2, 1.0, -0.28]], [[-0.24, 1.0, 0.3], [0.3, 1.1, -0.21]]];
+const red = traveller({
+  seed: 12, tall: 1.77, wears: { coat: "#a8322a", trousers: "#40362f" }, walk: [1.02, 1.04], run: 0.66, pack: { c: "#6b5a43", big: 1, roll: "#8f8468" },
+  leap: stride({ up: 0.3, down: 0.56, high: [0.1, 0.05], on: 0.64, deep: 0.02, arms: RED }),
+  // both arms round the knees, looks out, slowly from one side to the other
+  seat: [1, [-0.42, 0.12], 0.34, -0.04, 0, [0.05, 0.08, 0], [0.03, 0.08, 0], [0.05, 0.33, 0.05], [0.055, 0.36, -0.04]],
+  sits: (d, u) => ({ ...d, bend: beats(u, [0.34, 0.34, 0.33, 0.33, 0.34, 0.36, 0.36, 0.34, 0.34, 0.33, 0.33, 0.34]), turn: beats(u, [0, 0.03, 0.05, 0.05, 0.02, 0, 0, -0.04, -0.05, -0.05, -0.03, 0]), face: beats(u, [0, 0.45, 0.62, 0.62, 0.3, 0, 0, -0.4, -0.55, -0.55, -0.55, -0.2]), head: beats(u, [-0.04, -0.06, -0.08, -0.08, 0, 0.12, 0.12, 0, -0.08, -0.1, -0.1, -0.06]) }),
+  // a hand at the brow, a long look
+  waits: (u) => { const h = beats(u, [0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0]); return { turn: beats(u, [0, 0, 0.05, 0.05, 0.1, 0.12, -0.06, -0.08, 0, 0, 0, 0]), face: beats(u, [0, 0.3, 0.3, 0, 0.2, 0.3, -0.25, -0.3, 0, 0, -0.3, 0]), head: beats(u, [0.02, 0.02, 0.1, 0.1, -0.06, -0.06, -0.06, -0.06, 0.02, 0.02, 0.02, 0.02]), hands: [[lerp(0.05, 0.2, h), lerp(0.8, 1.6, smooth(0, 1, h)), lerp(0.26, 0.12, h) + 0.1 * Math.sin(Math.PI * h)], [0.03, 0.8, -0.26]] }; },
+});
+const ochre = traveller({
+  seed: 31, tall: 1.72, broad: 1.07, wears: { coat: "#bd8a33", trousers: "#5b4a38", beard: 1 }, walk: [0.94, 1.0], run: 0.7, pack: { c: "#57604a", big: 1.18 },
+  leap: stride({ up: 0.36, down: 0.86, high: [0.11, 0.05], on: 0.6, deep: 0.13, arms: OCHRE }),
+  // leans back on both hands, the legs out, one knee up; looks up at what goes by
+  seat: [1, [-0.4, 0.12], -0.26, 0.1, 0, [0.38, 0.09, -0.7], [0.04, 0.08, 0], [-0.76, 0.05, 0.3], [-0.74, 0.05, -0.32]],
+  sits: (d, u) => ({ ...d, bend: beats(u, [-0.26, -0.26, -0.25, -0.28, -0.3, -0.3, -0.3, -0.27, -0.25, -0.25, -0.26, -0.26]), head: beats(u, [0.1, 0.1, 0.12, -0.12, -0.2, -0.2, -0.18, 0, 0.14, 0.14, 0.12, 0.1]), face: beats(u, [0, 0, -0.2, -0.2, 0.1, 0.3, 0.45, 0.3, 0, 0, 0, 0]), toes: [beats(u, [-0.7, -0.7, -0.5, -0.8, -0.7, -0.7, -0.7, -0.7, -0.7, -0.45, -0.8, -0.7]), 0] }),
+  // thumbs under the straps; from one foot to the other
+  waits: (u) => ({ hip: [0, 0.882, beats(u, [0.03, 0.03, 0.03, 0.03, 0.02, -0.03, -0.035, -0.035, -0.035, -0.03, 0.01, 0.03])], feet: [[0.06, 0.08, 0.14], [-0.04, 0.08, -0.14]], bend: beats(u, [0.08, 0.08, 0.08, 0.1, 0.1, 0.08, 0.08, 0.05, 0.05, 0.08, 0.08, 0.08]), face: beats(u, [0, 0, 0.5, 0.55, 0.3, 0, 0, 0, -0.45, -0.45, 0, 0]), head: beats(u, [0.02, 0.02, 0.05, 0.05, 0.14, 0.14, 0.02, -0.14, -0.1, 0, 0.02, 0.02]), hands: [[0.17, 1.15, 0.15], [0.17, 1.15, -0.15]] }),
+});
+const blue = traveller({
+  seed: 5, tall: 1.66, broad: 0.96, wears: { coat: "#2f5f9e", trousers: "#57493a", kerchief: "#a89672" }, walk: [0.98, 0.96], run: 0.62, pack: { c: "#7c4b35", big: 0.84 },
+  leap: stride({ up: 0.24, down: 0.44, high: [0.17, 0.08], on: 0.66, deep: 0.05, tuck: 0.1, arms: BLUE }),
+  // the forearms on the knees, the hands hanging; looks down between them, and up
+  seat: [1, [-0.4, 0.12], 0.42, 0.04, 0, [0.09, 0.08, 0], [0.02, 0.08, 0], [0.09, 0.43, 0.13], [0.05, 0.45, -0.12]],
+  sits: (d, u) => ({ ...d, bend: beats(u, [0.42, 0.42, 0.46, 0.48, 0.48, 0.44, 0.4, 0.38, 0.38, 0.4, 0.42, 0.42]), head: beats(u, [0.04, 0.04, 0.3, 0.42, 0.42, 0.2, -0.05, -0.1, -0.1, -0.05, 0.04, 0.04]), face: beats(u, [0, 0.1, 0.1, 0, -0.05, 0, 0.3, 0.6, 0.6, 0.5, 0, -0.3]) }),
+  // to the edge with the head: bends forward to see down, straightens, looks round for the others
+  waits: (u) => ({ hip: [beats(u, [0, 0, -0.08, -0.1, -0.1, -0.03, 0, 0, 0, 0, 0, 0]), beats(u, [0.888, 0.888, 0.84, 0.83, 0.83, 0.88, 0.888, 0.888, 0.888, 0.888, 0.888, 0.888]), beats(u, [0.02, 0.02, 0, 0, 0, 0, -0.03, -0.03, -0.03, -0.02, 0.02, 0.02])], bend: beats(u, [0.06, 0.08, 0.45, 0.58, 0.56, 0.16, 0.04, 0.05, 0.05, 0.05, 0.06, 0.06]), head: beats(u, [0, 0.1, 0.5, 0.65, 0.6, 0.1, -0.05, 0, 0, 0, 0, 0]), turn: beats(u, [0, 0, 0, 0, 0, 0, 0.1, 0.35, 0.35, 0.2, 0, 0]), face: beats(u, [0, 0, 0, -0.1, 0.15, 0, 0.3, 1, 1, 0.5, 0, 0]), hands: [[beats(u, [0.05, 0.08, 0.2, 0.24, 0.24, 0.12, 0.05, 0.02, 0.02, 0.04, 0.05, 0.05]), beats(u, [0.8, 0.78, 0.6, 0.56, 0.56, 0.74, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8]), 0.26], [beats(u, [0.03, 0.06, 0.18, 0.22, 0.22, 0.1, 0.03, 0.08, 0.08, 0.05, 0.03, 0.03]), beats(u, [0.8, 0.78, 0.6, 0.56, 0.56, 0.74, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8]), -0.26]] }),
+});
+
+const WHO: Record<string, Traveller> = { "walker-red": red, "walker-ochre": ochre, "walker-blue": blue, "party-guide": guide, "party-old": old, "party-bearer": bearer, "party-child": child };
 /** Triangles, far, middle and near. */
 export const PARTY_BUDGET = [1100, 3500, 17500];
 
