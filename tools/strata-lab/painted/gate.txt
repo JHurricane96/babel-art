@@ -7,11 +7,11 @@
 # (`onward` not at 27.7 km: a storm stands there on that day, and its lightning is sudden on purpose.)
 # `seams` is here since 2026-12-24: it had been there for days and would have shown trees hanging in the sky at every move of the origin, but nobody ran it.
 # (`further=2.4`: the finer trees as far off as on the owner's laptop. At 1, where our checks ran until 2026-12-24, trees change to plainer versions so near that whole kinds of fault cannot show.)
-# (`jolts` in place of a fourth `seams`, since 2026-12-25: today and the two days after it, the whole road of each at three paces, by arithmetic; it opens no page. It counts jolts of the camera's height and jerks of the turning view)
+# (`jolts` in place of a fourth `seams`, since 2026-12-25: today and the two days after it, the whole road of each at three paces, by arithmetic; it opens no page. It counts jolts of the camera's height and jerks of the turning view; and `backs` how far one walks back beside one's own way)
 walk.mjs seams --seed=20261224 --place=1
 walk.mjs seams --seed=20261224 --place=4
 walk.mjs seams --seed=20261225 --place=2
-walk.mjs jolts --seed=20261225 --days=3 --paces=1,6,30 --starts=3
+walk.mjs backs,jolts --seed=20261225 --days=3 --paces=1,6,30 --starts=3
 walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=1&fine=1" --draw=5 --n=2 --of=4 --out=worst.jpg --part=0
 walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=1&fine=1" --draw=5 --n=2 --of=4 --out=worst.jpg --part=1
 walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=2.4&fine=1" --draw=5 --n=1 --of=4 --out=worst.jpg --part=2
