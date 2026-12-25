@@ -48,7 +48,7 @@ function sapling(Y: Yard, R: Rand, c: V3, h: number, off: number) {
       if (Y.detail === 2) for (const q of [-1, 1]) dab(Y.leaf, along(p, d, 0.35 * reach, UP, -0.02 * h), along(tip, s, q * 0.5 * reach, UP, 0.05 * reach), d, r * 0.4, norm(along(UP, s, 0.5 * q)), cs[0], tone(cs[1], 1.05), 0.05, 0.14, 0.9);
     }
   }
-  dab(Y.leaf, mix(c, top, 0.8), along(top, UP, 0.02 * h), [1, 0, 0], h * 0.07, [0.3, 0.8, 0.4], leaf[1], leaf[2], 0.1, 0.16);
+  dab(Y.leaf, mix(c, top, 0.8), along(top, UP, 0.02 * h), [1, 0, 0], h * 0.07, norm([0.3, 0.8, 0.4]), leaf[1], leaf[2], 0.1, 0.16);
 }
 /** Ferns, hanging over a little. */
 function ferns(Y: Yard, R: Rand, c: V3, s: number, off: number) {
@@ -234,8 +234,8 @@ const giant: Model = (seed, P) => {
       L = (0.5 + 2.4 * R() ** 2) * [1.4, 1.1, 1][detail],
       w = [0.3, 0.16, 0.1][detail] * r_(R, 0.7, 1.3),
       g = ramp(MOSS, 0.2 + 0.6 * R());
-    dab(Y.leaf, p, along(p, UP, -L, [0.1, 0, s * 0.1], 0.5), [1, 0, 0], w, [0, 0.3, s], tone(g, 0.85), g, 0, 0.35, 0.85);
-    if (detail === 2) dab(Y.leaf, along(p, [1, 0, 0], 0.08), along(p, UP, -0.6 * L, [0.2, 0, s * 0.05], 0.7), [1, 0, 0], w * 1.3, [0, 0.4, s], tone(g, 0.7), tone(g, 1.05), 0, 0.25, 0.85);
+    dab(Y.leaf, p, along(p, UP, -L, [0.1, 0, s * 0.1], 0.5), [1, 0, 0], w, norm([0, 0.3, s]), tone(g, 0.85), g, 0, 0.35, 0.85);
+    if (detail === 2) dab(Y.leaf, along(p, [1, 0, 0], 0.08), along(p, UP, -0.6 * L, [0.2, 0, s * 0.05], 0.7), [1, 0, 0], w * 1.3, norm([0, 0.4, s]), tone(g, 0.7), tone(g, 1.05), 0, 0.25, 0.85);
   }
   // (moss over the edges of the way, so that they are not two lines)
   for (let i = 0; i < [0, 0, 170][detail]; i++) {
