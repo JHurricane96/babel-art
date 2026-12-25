@@ -202,15 +202,15 @@ export class Gulls {
       if (h.going < 14) this.place(h, ahead, least, most, still && !atOnce); return;
     }
     // (when the view rises over the land, they are lifted with it and hang nearer, for up there no edge keeps them away: before one's eyes, not at the feet of one who stands 30 m up)
-    this.u.flock.value.w = LIFT * (h.up ?? 0);
+    const w = LIFT * (h.up ?? 0); this.u.flock.value.w = w;
     // how far on they are, along the way there
     const on = (this.at.x - h.x) * this.way.x + (this.at.z - h.z) * this.way.z, d = Math.hypot(this.at.x - h.x, this.at.z - h.z); let left = 0, new1 = false, turnOf = 0;
     for (let i = 0; i < this.n; i++) {
       const sitter = this.c.getX(i) < 0.5, up = this.a.getW(i), gone = this.b.getW(i);
-      if (up > 1e5) { // those that sit: while they are still well in the picture, one after another; the others come up a little before
-        const a = -(this.a.getX(i) * -this.way.x + this.a.getZ(i) * this.way.z), near = on + a; if (sitter ? near < 28 + 2.8 * h.going : on < 70 + 10 * h.going) this.a.setW(i, h.now + (sitter ? WAKES + 2.2 * R(20 + i) : 5 * R(30 + i))), (new1 = true); left++;
-      } else if (gone > 1e5) { // and they go one by one: the first while one looks on, the last when one is past
-        const there = h.now - up - (sitter ? 5 : 9), stays = 7 + 6.5 * turnOf + 5 * R(50 + i); turnOf++; if (there > stays * (h.going < 0.2 ? 2 : 1) || (there > 0 && on < -16 - 5 * turnOf - 2 * h.going)) this.b.setW(i, h.now + 0.3 + 1.6 * R(70 + i)), (new1 = true); left++;
+      if (up > 1e5) { // those that sit: while they are still well in the picture, one after another; the others come up a little before. (When the view stands high they are up by the time one could see them)
+        const a = -(this.a.getX(i) * -this.way.x + this.a.getZ(i) * this.way.z), near = on + a; if (sitter ? near < 28 + 2.8 * h.going + 1.4 * w : on < 40 + 12 * h.going) this.a.setW(i, h.now + (sitter ? WAKES + 2.2 * R(20 + i) : 5 * R(30 + i))), (new1 = true); left++;
+      } else if (gone > 1e5) { // and they go one by one: the first while one looks on and is near, the last when one is past
+        const there = h.now - up - (sitter ? 5 : 9), stays = 7 + 6.5 * turnOf + 5 * R(50 + i); turnOf++; if (there > stays * (h.going < 0.2 ? 2 : on < 9 + 2.5 * h.going - 6 * turnOf ? 1 : 5) || (there > 0 && on < -16 - 5 * turnOf - 2 * h.going)) this.b.setW(i, h.now + 0.3 + 1.6 * R(70 + i)), (new1 = true); left++;
       } else { turnOf++; if (h.now < gone + 24) left++; }
     }
     if (d > 420 || (on < -130 && d > 150)) left = 0;
