@@ -111,7 +111,7 @@ export interface Style {
   /** Near by, how far across (half, m) the sprigs are that a mass is parted into (1.05 dabs); 0 leaves it whole. */
   sprig?: number;
   /** Near by, the crown is built as it grows: twigs in every mass, twiglets on them, and on those sprays of leaves, so long (m) and so wide beside that, each one stroke (sprays.ts cuts them into leaves as one comes near). */
-  spray?: { long: number; wide: number };
+  spray?: { long: number; wide: number; /** In the middle distance, how much of their slant up or down they keep (1): less for a crown of level pads, or they stand up out of it like spikes. */ slant?: number };
   /** A crown of sprays in flower: such a share of those on top and outside, in these colours from dark to light, some masses full of them and others hardly. */
   bloom?: { share: number; cs: string[] };
   /** Near by, how far in the gaps between the leaves of a sprig go (0.58): less for needles, which are cut to the twig. */
@@ -739,7 +739,8 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     // farther off: straight from each twig its sprays, all round, fewer and as much larger, so that they cover as much sky
     const count = budget - wood.tris - fol.tris,
       many = count / all.length,
-      L0 = Math.sqrt((SPRAYED[detail] * plan.masses.reduce((s, m) => s + m.rx * m.rz, 0) ** 0.6) / (count * st.spray!.wide * 0.5));
+      broad = st.spray!.wide * (detail && st.spray!.slant !== undefined ? 1.4 : 1),
+      L0 = Math.sqrt((SPRAYED[detail] * plan.masses.reduce((s, m) => s + m.rx * m.rz, 0) ** 0.6) / (count * broad * 0.5));
     let owed = 0;
     for (const m of all) {
       const foot = along(m.c, m.up, -m.under * 0.8),
@@ -755,7 +756,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
           f = low ? norm(add(facing(m, a, 1), [0, 0.25, 0])) : facing(m, a, t),
           to = sub(low ? along(s0, m.up, -m.under * (0.8 + 0.9 * e(3))) : s0, foot),
           // (far off each lies over its mass, flat as the crown is)
-          go = norm(detail ? to : [to[0], 0.3 * to[1], to[2]]),
+          go = norm([to[0], (detail ? (st.spray!.slant ?? 1) : 0.3) * to[1], to[2]]),
           b = detail ? along(along(foot, m.up, -0.7 * m.under * e(5)), go, 0.12 * e(5)) : along(along(m.c, m.up, (0.7 * e(5) - 0.2) * m.top), go, -0.45 * L0),
           w0 = norm(cross(go, f)),
           tw = 1.3 * (e(6) - 0.5),
@@ -765,7 +766,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
           nn = lit(norm(add(f, mul(go, 0.4))), tip),
           v = value(m, tip, t) + (low ? -0.16 : 0) + 0.26 * (e(7) - 0.5),
           o = open(tip, t),
-          half = L * st.spray!.wide * 0.5,
+          half = L * broad * 0.5,
           own = petals(m, low, t, e(10)),
           cc = (dv: number) => tone(own ? mix(colour(m, v + dv), ramp(blown!, clamp(v + 0.2 + dv)), own * clamp(0.72 + (detail === 2 ? 2 : 1) * dv)) : colour(m, v + dv), 0.94 + 0.12 * e(8));
         fol.stroke(fol.v(along(b, x, half), cc(-0.13), norm(add(nn, mul(x, 0.3))), m.wind, o * 0.7), fol.v(tip, cc(0.13), nn, clamp(m.wind + 0.4), o), fol.v(along(b, x, -half), cc(-0.17), norm(add(nn, mul(x, -0.3))), m.wind, o * 0.7), Math.floor(e(9) * 63));
