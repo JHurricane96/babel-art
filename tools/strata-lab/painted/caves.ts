@@ -66,6 +66,6 @@ export function caveRoof(s: number, d: number, x: number, z: number, lap = 7): {
   const hole = Math.hypot(s - MID, d) + 3.5 * (vnoise(x / 6, z / 6, 737) - 0.5); if (hole < CAVE.hole) return;
   const W = hallAt(s), hall = smooth(20, 90, W), wide = lerp(CAVE.half + 2, Math.max(CAVE.half, W), hall), t = Math.min(1, Math.max(0, inside) / wide), arch = Math.sqrt(1 - (1 - t) ** 2),
     drips = hall * 15 * smooth(0.62, 0.95, vnoise(x / 13, z / 13, 738)) * smooth(0.1, 0.4, t) * smooth(CAVE.hole + 4, CAVE.hole + 30, hole), rough = 2.6 * (vnoise(x / 7, z / 7, 739) - 0.5) + 5 * hall * (vnoise(x / 31, z / 31, 740) - 0.5),
-    under = 5 + (lerp(CAVE.high[0], CAVE.high[1], hall) - 5) * arch * (1 + 0.16 * smooth(CAVE.hole + 60, CAVE.hole, hole)) + rough * smooth(0, 0.3, t) - drips, top = ridgeAt(s, d, x, z);
+    under = -1.5 + (lerp(CAVE.high[0], CAVE.high[1], hall) + 1.5) * arch * (1 + 0.16 * smooth(CAVE.hole + 60, CAVE.hole, hole)) + rough * smooth(0, 0.3, t) - drips, top = ridgeAt(s, d, x, z);
   return top > under + 1.5 ? { top, under } : undefined;
 }
