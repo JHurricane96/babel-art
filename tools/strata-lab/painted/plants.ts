@@ -1118,6 +1118,8 @@ export class Grass {
         vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = int(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).g * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
         vec2 wp = p + world.xy; vec4 oS, oH; float oL; ownAt(p, oS, oH, oL); /* (of the colour the ground has there: where that is pure, blades with straw and pale heads among them were seen to come up) */ vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass) * (1.0 - oH.y); /* (without its pale heads, they are on the blades; and as much of all that as the ground has: less under trees) */ d = mix(col, d, grass * (1.0 - oH.y)); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
+        // (none in a field's water nor on the bare earth beside it; and on its rim they stand as high as that is, rims.ts)
+        if (within(g0, p) && texelFetch(n0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).b > 0.002) { float pd = poolAt(p); if (pd > -8.0) { here *= 1.0 - smoothstep(-0.95, -0.6, pd + 0.3 * (rnd(c, 9.0) - 0.5)); h += 0.19 * smoothstep(-2.5, -0.3, pd); } }
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
         // (kept short: grazed, hoed, trodden)
         for (int i = 0; i < ${MOWN}; i++) if (mown[i].w > 0.0) tall *= 1.0 - mown[i].w * (1.0 - smoothstep(0.72, 1.0, distance(wp, mown[i].xy) / mown[i].z + 0.14 * (rnd(c, 7.0) - 0.5)));

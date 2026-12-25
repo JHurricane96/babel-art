@@ -18,6 +18,8 @@ export interface Band {
   road: Uint8Array;
   /** Two bytes a cell: the kind of ground, and the biome (255 for water). */
   kind: Uint8Array;
+  /** Fine grid of the painted page: how far each point lies inside the edge of a pool (`shored`). */
+  shore?: Uint8Array;
   /** Fine grid only: trees, 6 floats each (x, y, z, height in metres, kind, variant). */
   trees?: Float32Array;
   /** Of a band that is partly sketched: what a point of a sketched part is when it is made in full (undefined: it is so already). Points are counted as in `h`. */
@@ -35,6 +37,10 @@ export interface Point {
   more: () => { kind: number; woods: number; slope: number; forest: number; edge: number };
 }
 
+/** How far (m) a place lies inside a pool's edge as a byte: 3 cm a step, 4 m either way (0: no pool near). */
+export const shored = (m: number) => Math.max(0, Math.min(255, Math.round(m * 32) + 128));
+/** How deep a field's water is (m), so far inside its edge: the land there is told as high as the water, for it is drawn as that (../painted/ground.ts). */
+const waded = (m: number) => 0.28 * Math.max(0, Math.min(1, m / 1.4));
 /** How many columns a part of a band has that may be sketched. */
 export const PART = 128;
 /** `wade` (m): in water, put how deep it is where the hollowness goes, 0..255 for 0 to `wade` m (the painted page lays the water over its bed). `sketch`: for each PART columns, whether
@@ -50,7 +56,9 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
     groundH = new Float32Array(rows * n),
     surf = new Float32Array(rows * n),
     wk = new Uint8Array(rows * n),
-    DR = new Float32Array(rows * n);
+    DR = new Float32Array(rows * n),
+    /** How far inside a pool's edge each point lies, for the finest grid of the painted page. */
+    SH = gi === 0 && wade ? new Uint8Array(rows * n) : undefined;
   for (let r = ra; r < rb; r++) {
     const z = g.z0 + r * g.cell;
     for (let c = 0; c < n; c++) {
@@ -63,7 +71,8 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         h = ground(x, z);
       groundH[i] = h;
       surf[i] = Math.max(h, G.level);
-      wk[i] = G.level > h ? (G.lava ? 3 : G.glass ? 4 : G.lake || G.sea ? 2 : 1) : 0;
+      wk[i] = G.level > h ? (G.lava ? 3 : G.glass ? (SH && G.shore > -1e8 ? 5 : 4) : G.lake || G.sea ? 2 : 1) : 0;
+      if (SH) SH[i] = shored(G.shore);
       DR[i] = G.river - G.rw;
     }
   }
@@ -78,10 +87,11 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       for (let q = 0; q < tall; q++)
         for (let p = 0; p < w; p++) {
           const h = ground(g.x0 + (c0 + p * SPARSE) * g.cell, g.z0 + (ra + q * SPARSE) * g.cell),
-            wet = G.level > h ? (G.lava ? 3 : G.glass ? 4 : G.lake || G.sea ? 2 : 1) : 0;
+            wet = G.level > h ? (G.lava ? 3 : G.glass ? (SH && G.shore > -1e8 ? 5 : 4) : G.lake || G.sea ? 2 : 1) : 0,
+            edge = shored(G.shore);
           H[q * w + p] = h;
           for (let y = q * SPARSE; y < Math.min(rows, (q + 1) * SPARSE); y++)
-            for (let c = c0 + p * SPARSE; c < Math.min(c0 + PART, n, c0 + (p + 1) * SPARSE); c++) (wk[y * n + c] = wet), (DR[y * n + c] = G.river - G.rw), (surf[y * n + c] = G.level);
+            for (let c = c0 + p * SPARSE; c < Math.min(c0 + PART, n, c0 + (p + 1) * SPARSE); c++) (wk[y * n + c] = wet), SH && (SH[y * n + c] = edge), (DR[y * n + c] = G.river - G.rw), (surf[y * n + c] = G.level);
         }
       for (let y = 0; y < rows; y++)
         for (let c = c0; c < Math.min(c0 + PART, n); c++) {
@@ -133,7 +143,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         whole = ground(x, z),
         gh = Math.fround(whole),
         surf = Math.fround(Math.max(whole, G.level)),
-        water = G.level > whole ? (G.lava ? 3 : G.glass ? 4 : G.lake || G.sea ? 2 : 1) : 0,
+        water = G.level > whole ? (G.lava ? 3 : G.glass ? (SH && G.shore > -1e8 ? 5 : 4) : G.lake || G.sea ? 2 : 1) : 0,
         shore = Math.fround(G.river - G.rw) < 4 && cell <= 16,
         b = biomeAt(x, z, cell),
         up = (a: number, b: number) => Math.fround(ground(g.x0 + a * cell, g.z0 + b * cell));
@@ -143,13 +153,13 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         const [xl, xr] = [c > 0 ? c - 1 : c, c < n - 1 ? c + 1 : c],
           [zd, zu] = [r > ra ? r - 1 : r, r < rb - 1 ? r + 1 : r],
           slope = hypot2((up(xr, r) - up(xl, r)) / ((xr - xl) * cell || 1), (up(c, zu) - up(c, zd)) / ((zu - zd) * cell || 1));
-        let kind: number = water === 4 ? KIND.STILL : water === 3 ? KIND.LAVA : water === 2 ? KIND.LAKE : KIND.RIVER,
+        let kind: number = water === 5 ? KIND.POOL : water === 4 ? KIND.STILL : water === 3 ? KIND.LAVA : water === 2 ? KIND.LAKE : KIND.RIVER,
           forest = 0,
           edge = 0;
         if (!water) shore ? (kind = KIND.SHORE) : ((kind = kindOf(x, z, gh, slope, b)), (forest = GK.forest), (edge = GK.edge));
         return (so = { kind, woods: Math.round(forest * 255), slope, forest, edge });
       };
-      const p = { h: surf, biome: water ? 255 : b, deep: water && wade ? Math.round(Math.min(1, Math.max(0.004, (surf - gh) / wade)) * 255) : 0, gh, more };
+      const p = { h: surf, biome: water ? 255 : b, deep: water && wade ? Math.round(Math.min(1, Math.max(0.004, (water === 5 ? waded(G.shore) : surf - gh) / wade)) * 255) : 0, gh, more };
       known.set(o, p);
       return p;
     },
@@ -195,13 +205,13 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
         forest = 0,
         edge = 0;
       if (like >= 0) (k = kind[like * 2]), (forest = nrm[like * 4 + 3] / 255);
-      else if (water) k = water === 4 ? KIND.STILL : water === 3 ? KIND.LAVA : water === 2 ? KIND.LAKE : KIND.RIVER;
+      else if (water) k = water === 5 ? KIND.POOL : water === 4 ? KIND.STILL : water === 3 ? KIND.LAVA : water === 2 ? KIND.LAKE : KIND.RIVER;
       else if (DR[i] < 4 && cell <= 16) k = KIND.SHORE;
       else (k = kindOf(x, z, gh, slope, b)), (forest = GK.forest), (edge = GK.edge);
       h[o] = surf[i];
       nrm[o * 4] = Math.round((nx * 0.5 + 0.5) * 255);
       nrm[o * 4 + 1] = Math.round((nz * 0.5 + 0.5) * 255);
-      nrm[o * 4 + 2] = Math.round((water && wade ? Math.min(1, Math.max(0.004, (surf[i] - gh) / wade)) : hollow) * 255);
+      nrm[o * 4 + 2] = Math.round((water && wade ? Math.min(1, Math.max(0.004, (water === 5 ? waded((SH![i] - 128) / 32) : surf[i] - gh) / wade)) : hollow) * 255);
       nrm[o * 4 + 3] = Math.round(forest * 255);
       kind[o * 2] = k;
       kind[o * 2 + 1] = water ? 255 : b;
@@ -225,7 +235,7 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       if (t) trees.push(...t);
     }
   }
-  return { gi, r0, r1, h, nrm, road, kind, trees: gi === 0 ? Float32Array.from(trees) : undefined, exact: sketch && ((o) => (sketch[((o % n) / PART) | 0] ? full(r0 + Math.floor(o / n), o % n) : undefined)) };
+  return { gi, r0, r1, h, nrm, road, kind, shore: SH?.slice((r0 - ra) * n, (r1 - ra) * n), trees: gi === 0 ? Float32Array.from(trees) : undefined, exact: sketch && ((o) => (sketch[((o % n) / PART) | 0] ? full(r0 + Math.floor(o / n), o % n) : undefined)) };
 }
 
 /** Whether a cell grows a tree, if it is drawn `p` (0 to 1) there: thick in the woods, thinning to their edge; outside, a wood thins out into the open over some tens of metres (from a third of its density
