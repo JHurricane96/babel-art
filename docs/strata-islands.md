@@ -22,10 +22,10 @@ Three things are built for it:
 | | |
 |---|---|
 | Memory | no new pictures of land. A body of some 20,000 triangles is about 1 MB; eight islands 8 MB. (The fine land alone is 42 MB, twice.) |
-| Triangles | five islands in view, plainer further off: some 60,000 to 100,000, where a frame has two to three million |
+| Triangles | five islands in view, plainer further off: some 60,000 to 100,000, where a frame has 2.6 million on a phone and up to 17 on the laptop (giant forest) |
 | Time a frame | **reckoned, not measured:** five islands of 200 m across, half a kilometre off, fill at most a fifth of the picture where there was sky. On the laptop I expect less than 1 ms, on the phone 1 to 3 |
 | Laying the land | one more question for each point near an island: next to nothing |
-| Pictures a pixel may read | none more: 15 of 16 are taken, and this needs no new one. The shader is the ground's own, so opening the page takes no longer |
+| Pictures a pixel may read | none more: 15 of 16 are taken, and this needs no new one. If the shader can stay the ground's own (it should, with one switch in it), opening the page takes no longer |
 
 ## What one pays for it
 
