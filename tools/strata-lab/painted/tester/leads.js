@@ -1,0 +1,10 @@
+// A question for walk.mjs ask (put by run.mjs, which sets O): how well does the view lead along the road? From each of `at` (km), for `secs` at `pace`, nothing drawn: how far the view points beside the road some way on (90 m along it, and 30), how fast it turns,
+// and how hard that changes from frame to frame. To hold two versions against each other where nothing is wrong
+const o = { at: [12], secs: 60, pace: 30, ...O }, out = [], rest = () => new Promise((f) => setTimeout(f, 0)), deg = 180 / Math.PI, wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+for (const a of o.at) { void P.seek(a * 1000); for (let k = 0; k < 60000; k++) { await new Promise((f) => setTimeout(f, 5)); if (P.ready() && P.aim() === undefined && Math.abs(P.where().day - a * 1000) < 200) break; }
+  P.quiet(true); P.walk(true, o.pace); const r = []; for (let k = 0; k < 30 * o.secs; k++) { P.step(1 / 30); P.pose(1 / 30); const w = P.where(); r.push([w.day / 1000, w.yaw * deg, w.x, w.z, w.along]); if (k % 3 === 0 || P.busy()) await rest(); } P.walk(false);
+  // (where the road is so far on: by where the walker came to later, for the page does not give its road)
+  const off = (m) => { const l = []; let j = 0; for (let i = 60; i < r.length; i++) { while (j < r.length - 1 && r[j][4] < r[i][4] + m) j++; if (r[j][4] < r[i][4] + m) break; const dx = r[j][2] - r[i][2], dz = r[j][3] - r[i][3]; if (Math.hypot(dx, dz) > 5) l.push(Math.abs(wrap(Math.atan2(dx, dz) * deg - r[i][1]))); } l.sort((x, y) => x - y); return l; };
+  const v = r.map((q, i) => (i ? wrap(q[1] - r[i - 1][1]) * 30 : 0)), h = v.map((q, i) => (i > 1 ? Math.abs(q - v[i - 1]) : 0)), f = (l, q) => (l.length ? l[Math.min(l.length - 1, Math.floor(l.length * q))].toFixed(1) : "-");
+  out.push(`${a} km, ${o.pace}x, to ${r.at(-1)[0].toFixed(2)}: beside the road ${[90, 30].map((m) => { const l = off(m); return `${m} m on: half the time under ${f(l, 0.5)}, nine tenths under ${f(l, 0.9)}, at most ${f(l, 1)}`; }).join("; ")} degrees; turns at most ${Math.max(...v.map(Math.abs)).toFixed(1)} a second, hardest change in a frame ${Math.max(...h).toFixed(2)}`); }
+return out.join("\n");
