@@ -98,7 +98,7 @@ Then, with the claude-artifacts tools:
 3. `db_get` that document now and then: `status` goes from waiting to running (`now` of `of`, `log`) to done, failed or stopped. `faults: true`: it ran, and what it checked is not right.
    `log` is what the script printed, `results` the files: `{ name, id, bytes, type }`. `unseen` or `paused`: the tab was out of view, or the job was held, for a while, so do not go by its times.
 4. `read_asset` a result: it is saved here as a file; over 4 MB in parts (`byte_offset` 0, then each `next_byte_offset`), to be joined with `cat`.
-5. **Clear up after yourself:** when you have what you need, `db_write` `merge` `{ clear: true }` into the job's document (with its `ifVersion`). The page then takes it away within a minute or so, also while it draws, with its code (or its parts) and its
+5. **Clear up after yourself:** when you have what you need, `db_write` `merge` `{ clear: true }` into the job's document (with its `ifVersion`). The page then takes it away within a few minutes (one to three and a half, measured with its tab out of view), also while it draws, with its code (or its parts) and its
    results, but no file that another job or a button on the page still uses. One film is some 30 MB and all of us together have 1 GB: it was full on the first morning, and nobody could send anything.
    `desk/now` says `usedMB` of `ofMB`. **Never delete a job's document yourself:** its files stay behind and belong to nobody (440 MB of them after the first day). Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file or parts uploaded for a job that was never
    sent belong to nobody: `delete_asset` them, or `db_write` `delete`, yourself.
