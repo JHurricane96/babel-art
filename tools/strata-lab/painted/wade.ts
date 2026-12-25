@@ -1,5 +1,12 @@
 /** How deep (m) water's bed can be told to lie: only its edges matter. */
 export const WADE = 6;
+/** The rice's steps, by the concept session (its recipes/rice-edge.md, 2026-12-25). `high`: from one to the next (m); `over`: how high the rim stands over the water, everywhere; the damp and the dry earth between water and grass, where a step is wide. */
+export const STEP = { high: 4.2, over: 0.15, damp: 0.35, dry: 0.7 } as const;
+const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** A field across, from its outer edge inward (m), by how wide the flat of the step is. `crest`: the rim one walks on; `dry`: from there down to the water's edge; `wade`: on under the water till it is `deep`; `inner`: the shore at the foot of the next bank. */
+export function edgeOf(flat: number) { const k = smooth(2, 9, flat), g = (a: number, b: number) => a + (b - a) * k; return { crest: g(0.35, 0.8), dry: g(0.28, 0.7), wade: g(0.45, 1.4), inner: g(0.3, 1.1), deep: g(0.2, 0.28) }; }
+/** How deep the bank up to the next step is (m), in a step `w` metres deep in all: some 50 degrees. */
+export const bankOf = (w: number) => Math.max(2.6, Math.min(4, 0.34 * w));
 
 /** How wrong the land's shape gets if only every 2nd, 4th or 8th point of a grid is drawn (m, at most): for each square of 16 such steps, as many as a band's 128 rows hold
  * of the last. (The last few rows of a band, whose next points lie in another, are left out.) `cell`, if given: how far (m) from one point to the next, to say how far the
