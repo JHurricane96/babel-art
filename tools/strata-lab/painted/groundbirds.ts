@@ -200,7 +200,7 @@ export class GroundBirds {
           float leap = bird.w > 0.5 ? 0.0 : smoothstep(0.0, 0.12, t) * exp(-1.1 * t), back = part > 0.5 && part < 1.5 ? smoothstep(0.12, -0.2, position.x) * (0.45 + 0.55 * wing.x) : part > 3.5 && part < 4.5 ? smoothstep(-0.2, -0.6, position.x) : part < 0.5 ? smoothstep(0.16, -0.36, position.x) * 0.8 : 0.0;
           float line = part > 3.5 ? position.z * 60.0 : atan(position.y, position.z) * 2.2, s = 0.62 * h1(floor(line)) + 0.38 * h1(floor(line * 2.0) + 0.5), streak = smoothstep(0.25, 0.85, s), k = back * (0.3 + 1.1 * streak * streak);
           // (a wing stays a wing, as long as it is: only a soft tongue or two of its hind edge hangs back. What is drawn out is paint, and hangs from it)
-          if (part > 0.5 && part < 1.5) { float m = 0.5 + 0.5 * sin(wing.x * (7.0 + 4.0 * who.y) + who.z * 9.0 + wing.y * 1.7); k = back * (0.04 + ${f(HALF.tongues)} * m * m * m); }
+          if (part > 0.5 && part < 1.5) { float m = 0.5 + 0.5 * sin(wing.x * (7.0 + 4.0 * who.y) + who.z * 9.0 + wing.y * 1.7); k = back * (0.04 + ${f(HALF.tongues)} * m * m * m * smoothstep(0.96, 0.72, wing.x)); /* (none at its very end: there it was a spike beside the tip) */ }
           wet = go * smoothstep(0.12, 0.75, k) * leap * (part > 0.5 && part < 1.5 ? 0.45 : 0.8); return go * deform * sqrt(clamp(pace, 0.0, 1.0)) * k * (0.03 + 0.13 * leap); }`,
       pulls: true,
       pose: `if (float(gl_InstanceID) >= fly.w) { p = vec3(0.0, -1e5, 0.0); return; }
