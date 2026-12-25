@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, aloftWay, canyon, coast, coastEdge, flood, floodStands, isleEdge, isleOutline, isleTop, moor, shoreAt } from "./newlands";
+import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, aloftWay, canyon, coast, coastEdge, flood, floodStands, isleOutline, isleTop, moor, shoreAt } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
