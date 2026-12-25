@@ -9,7 +9,7 @@ Clouds that go in steps. A dark smear instead of a cloud, worse on the phone. Wh
 
 ## How
 
-1. **The storm has its own clock, in seconds, not in metres.** The hour of the day only says when it may begin. From then on 104 s pass at 1x, 6x and 30x alike; it stands still when the walk does (pause), and each storm of a day comes once. Whoever jumps into its hours finds it under way.
+1. **The storm has its own clock, in seconds, not in metres.** The hour of the day only says when it may begin. From then on 134 s pass at 1x, 6x and 30x alike (104 in the film: its end is slower here, for the owner wished it "a bit more gradual", 2026-12-25; the rain thins out over 15 s, the dark lifts over 30, the sun comes back last, and the clouds go off for 30 more); it stands still when the walk does (pause), and each storm of a day comes once. Whoever jumps into its hours finds it under way.
 2. **It is placed by us, not by the land.** Its front line is so far ahead of the walker as the clock says. At 30x (42 m/s) a storm fixed in the land would be run through or run away from.
 3. **The block of cloud is filled by a worker**, one every second or so, and the picture goes over from one to the next. (Cells are 75 to 100 m, the towers climb 13 m/s: in a second nothing moves by more than a fifth of a cell.)
 4. **The sky's picture is drawn in strips**, as before, behind what is shown. New: each keeps how far off the cloud is, so that what is shown can be moved to where the storm is NOW, every frame. Without that it goes in steps: it comes at 57 m/s, over our heads several degrees a second.

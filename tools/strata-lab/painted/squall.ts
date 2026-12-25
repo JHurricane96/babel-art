@@ -1,4 +1,4 @@
-// The thunderstorm, as the owner approved it (2026-12-25: "Yes, build it in"; ../concept/stage/scenes/squall.ts, `--view=mid`): a storm that comes up, goes over us and away in 104 seconds. How and why it is done otherwise here than in the film:
+// The thunderstorm, as the owner approved it (2026-12-25: "Yes, build it in"; ../concept/stage/scenes/squall.ts, `--view=mid`): a storm that comes up, goes over us and away in 134 seconds (104 in the film; its end is slower here). How and why it is done otherwise here than in the film:
 // ../concept/stage/recipes/thunderstorm-page.md. In short: it has a clock of its own, in seconds; it is placed by us, not by the land; a worker fills its block of cloud; the sky's picture of it is drawn a strip a frame, and what is shown is that picture moved to where the storm is now.
 import * as THREE from "three";
 import { FALL, MARCH, VEIL, rainOf, rainbow, stroke, wayOf, type Body } from "../concept/stage/stormbody";
@@ -14,15 +14,15 @@ const LOOK: Body["colours"] = { sun: "#f4e2c8", sky: "#8f9aa6", under: "#333a3c"
   /** What comes down instead where it is cold, and where there is nothing but sand. */
   FALLS = { snow: ["#7c8796", "#c4ceda"], sand: ["#6c4c34", "#b8845a"] } as const;
 /** When it comes in (its clouds take the sky), when all of it is over, and by when the day's own sky is back (s on its clock). */
-export const COMES = -16, LASTS = 104, GONE = 122;
+export const COMES = -16, LASTS = 134, GONE = 162;
 const sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, deg = Math.PI / 180;
 /** A smooth line through knots (when, what, how fast there), after `through` in ../concept/stage/steps.ts. */
 const line = (k: [number, number, number?][]) => {
   const n = k.length, d = k.slice(1).map((q, i) => (q[1] - k[i][1]) / (q[0] - k[i][0])), m = k.map((q, i) => q[2] ?? (i === 0 || i === n - 1 || d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
   return (t: number) => { if (t <= k[0][0]) return k[0][1] + m[0] * (t - k[0][0]); if (t >= k[n - 1][0]) return k[n - 1][1] + m[n - 1] * (t - k[n - 1][0]); let i = 0; while (t > k[i + 1][0]) i++; const h = k[i + 1][0] - k[i][0], u = (t - k[i][0]) / h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * k[i][1] + (u3 - 2 * u2 + u) * h * m[i] + (3 * u2 - 2 * u3) * k[i + 1][1] + (u3 - u2) * h * m[i + 1]; };
 };
-/** Where its front line is by the second, along its way, from us (m): the film's own pace. */
-export const FRONT = line([[0, -2750, 50], [30, -1230], [46, -420], [56, 60], [66, 590], [82, 1620], [LASTS, 3230, 72]]);
+/** Where its front line is by the second, along its way, from us (m): the film's own pace, but for the end. (The owner, 2026-12-25: "Exit of the storm should be a bit more gradual": at that pace the rain was over within six seconds and it was light again ten seconds later. The back of it goes by half as fast.) */
+export const FRONT = line([[0, -2750, 50], [30, -1230], [46, -420], [56, 60], [66, 590], [80, 1480], [88, 1770], [103, 2150], [118, 2680], [LASTS, 3370, 48]]);
 /** Lightning: when, and where (ahead of the front line, to the side, up; m). Those with a width strike down to the land where we see them, the others light the cloud. Never two within eleven seconds. */
 export const BOLTS: { t: number; at: [number, number, number]; line?: number }[] = [{ t: 11.4, at: [-420, 500, 1500] }, { t: 23.2, at: [-190, -420, 740], line: 9 }, { t: 37.5, at: [-180, 330, 740], line: 7 }, { t: 49.6, at: [-240, -260, 740], line: 3 }, { t: 62.8, at: [-900, -500, 700] }, { t: 74.4, at: [-1200, 300, 700] }, { t: 89, at: [-1500, -600, 760] }];
 /** (One flash and a flutter after it, not two: the film had 0.9 for the last. On the page nothing lights the whole picture twice within a second.) */
@@ -143,7 +143,7 @@ export class Squall {
     const R = rng(31), p = (u: number, w: number, y: number, t: number): [number, number, number] => { const f = FRONT(t) + u; return [d[0] * f - d[1] * w, y, d[1] * f + d[0] * w]; };
     for (const q of BOLTS) if (q.line) { const live = stroke({ from: p(q.at[0], q.at[1], SHAPE.base + 70, q.t), to: p(q.at[0] + 80 * (R() - 0.5), q.at[1] + 260 * (R() - 0.5), -40, q.t), eye: [0, 5, 0], wide: q.line * 0.8, seed: Math.round(q.t * 3), on: (t) => strike(t, q.t) }); this.bolts.push({ t: q.t, live }); for (const m of live.meshes) (m.visible = false), this.group.add(m as THREE.Object3D); }
     // (the sun has to stand low enough for it: under 38 degrees or so)
-    this.bow = rainbow({ sun: this.sun.toArray() as [number, number, number], far: 420, from: [0, 0, 0], power: (t) => 0.2 * sm(88, 96, t) * (1 - sm(108, 118, t)) });
+    this.bow = rainbow({ sun: this.sun.toArray() as [number, number, number], far: 420, from: [0, 0, 0], power: (t) => 0.2 * sm(110, 122, t) * (1 - sm(138, 152, t)) });
     this.group.add(...(this.bow.meshes as THREE.Object3D[]));
     this.bring(from);
   }

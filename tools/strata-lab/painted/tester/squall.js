@@ -1,6 +1,6 @@
 // Does the storm go in steps? (node warm.mjs do tester/squall.js) Only its own picture of the sky is drawn, 30 to the second, as the page draws it (strips, and cells from the worker), and held against the frame before. Where a new picture takes over (every 8th frame) or new cells do (every 2 s),
 // nothing may stand out. Flashes are left out. Says: how much changes a frame, the frames that stand out, and by which place in the 8 they do.
-const q = P.squall, R = P.renderer, V = P.parts.cam.position, FROM = [4, 30, 44, 84], N = 75, out = [];
+const q = P.squall, R = P.renderer, V = P.parts.cam.position, FROM = [4, 30, 44, 84, 98, 140], N = 75, out = [];
 P.set({ weather: "storm" });
 for (const from of FROM) {
   q.begin(P.eye.yaw, P.parts.light.dir, from); q.whole(V, V.y - 4, P.eye.yaw);
