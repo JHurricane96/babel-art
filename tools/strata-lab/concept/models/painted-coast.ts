@@ -130,7 +130,8 @@ const seastack: Model = (seed, P) => {
   return m.done();
 };
 
-/** Arches: how long over their height, how thick, their openings. The end at -x goes into the wall; the other stands in the sea. */
+/** Arches: how long over their height, how thick, their openings. The end at -x goes into the wall; the other stands in the sea. `free: 1`: it stands in the water by itself, a piece of coast the sea has left,
+ * worn at both ends: so it is seen from the rim, where one that is set into a headland is hidden by it. */
 const ARCHES = [
   { W: 1.75, deep: 0.2, open: [[0.1, 0.25, -0.2, 0.62, 2.1]] }, // wide and round
   { W: 1.5, deep: 0.17, open: [[0.14, 0.2, -0.2, 0.72, 2.5]] }, // a high gate
@@ -143,7 +144,8 @@ const seaarch: Model = (seed, P) => {
   const detail = detailOf(P),
     habit = habitOf(seed),
     R = rng(Math.floor(seed) * 2789 + 71),
-    H = tall(P, R, 32, 42),
+    free = Number(P.free ?? 0) > 0,
+    H = tall(P, R, ...((free ? [42, 50] : [32, 42]) as [number, number])),
     cs = stoneOf(P.tint),
     m = new Mesh("solid"),
     ph = seed * 2.1 + 1,
@@ -159,6 +161,7 @@ const seaarch: Model = (seed, P) => {
     // steep at the sea's end, worn back over its foot, broken away at its shoulder; the other end stays whole
     end: (y, s) => {
       const t = clamp(y / H);
+      if (s < 0 && free) return -W * (0.46 - 0.07 * t - 0.12 * smooth(0.35, 1, t) + 0.014 * Math.sin(t * 9 + ph * 1.7)) - 0.06 * H * Math.exp(-Math.max(0, y) / (0.05 * H));
       return s < 0 ? -W * 0.5 : W * (0.5 - 0.05 * t - 0.09 * smooth(0.55, 1, t) + 0.012 * Math.sin(t * 11 + ph)) + 0.05 * H * Math.exp(-Math.max(0, y) / (0.05 * H));
     },
     skin: seaworn(H, ph, H * 0.93, tone(cs[0], 0.95)),
@@ -166,7 +169,7 @@ const seaarch: Model = (seed, P) => {
   // no headland has a level top: it goes up and down, and the beds under it with it
   for (let i = 0; i < m.pos.length; i += 3) {
     const u = m.pos[i] / H;
-    m.pos[i + 1] += H * (0.045 * Math.sin(u * 2.7 + ph) + 0.022 * Math.sin(u * 7.3 + ph * 2) - 0.07 * smooth(0.3, 0.9, u)) * smooth(0.5, 1, m.pos[i + 1] / H);
+    m.pos[i + 1] += H * (0.045 * Math.sin(u * 2.7 + ph) + 0.022 * Math.sin(u * 7.3 + ph * 2) - 0.07 * smooth(0.3, 0.9, u) - (free ? 0.09 * smooth(0.25, 0.8, -u) : 0)) * smooth(0.5, 1, m.pos[i + 1] / H);
   }
   const sea = open[open.length - 1];
   fallen(m, detail, R, 16, (i) => (i % 3 ? [W * (0.42 + 0.14 * R()), 0, H * deep * r_(R, -1.5, 1.5)] : [W * (sea[0] + sea[1] * r_(R, -0.9, 0.9)), 0, H * deep * (i % 2 ? 1 : -1) * r_(R, 0.8, 1.5)]), H * 0.05, cs);

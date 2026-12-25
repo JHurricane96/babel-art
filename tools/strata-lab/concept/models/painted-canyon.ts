@@ -125,7 +125,8 @@ const giantbones: Model = (seed, P) => {
     },
     xs = breaks(-35, 35, [7, 3.5, 1.4][detail]),
     parts = [[0], [0, 0.5], [0, 0.14, 0.84]][detail];
-  for (let i = 19; i < 32; i++) {
+  // (`wall: 0`: where the land itself is the wall)
+  for (let i = 19; i < (Number(P.wall ?? 1) ? 32 : 0); i++) {
     // (a band is two or three beds thick, and at its ends it is the wall's own pale sand)
     const col = mix(bands[Math.floor(6 * h1(Math.floor((i + 1) / 2.5) * 5.3 + Math.floor(ph)))], bands[i % 6], 0.18);
     for (let r = 0; r < parts.length; r++)
