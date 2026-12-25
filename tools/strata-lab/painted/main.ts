@@ -479,7 +479,9 @@ function draw(dt: number) {
   // (and go up or down no faster than 8 m a second and a metre for each we go: where the middle of them came over the edge of a floating island they lay tens of metres lower in one frame, and every shadow on the rock changed)
   const reach = light.near * light.ahead,
     [px, pz] = [at.x + origin.x, at.z + origin.z],
-    lies1 = (under()(px, pz) + under()(px + Math.sin(at.yaw) * reach, pz + Math.cos(at.yaw) * reach)) / 2,
+    // (and never far above or below our feet: beside a drop of 400 m they lay half way down it, and at our feet were only the far ones, in squares a metre wide)
+    foot = under()(px, pz),
+    lies1 = foot + Math.max(-light.near / 4, Math.min(light.near / 4, (under()(px + Math.sin(at.yaw) * reach, pz + Math.cos(at.yaw) * reach) - foot) / 2)),
     gone = Math.hypot(px - lain.x, pz - lain.z),
     most1 = frames < 4 || !(gone < 40) ? Infinity : 8 * dt + gone,
     level = levelled(lies1 - lain.y > most1 ? lain.y + most1 : lain.y - lies1 > most1 ? lain.y - most1 : lies1);
