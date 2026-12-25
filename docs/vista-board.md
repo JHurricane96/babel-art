@@ -15,7 +15,8 @@ The page reads its database live (`db_*` tools of claude-artifacts, slug `a8d512
 | `changes/<id>` | one change somebody can see | `where`: `staging`, `integration` or `main`; `kind`: `New`, `Fixed`, `Gone`; `title`; `text`; `at`; `item`; `media` |
 | `notes/<id>` | written by the owner, on the page | theirs: `to`, `item`, `text`, `at`, `answer`; yours to add: `readAt`, `reply`, `replyAt` |
 | `people/<who>` | the seven of us: `lead`, `concept`, `artist`, `details`, `speed`, `tester`, `desk` | `now`: what you are at, one sentence; `at`. Leave `session`, `bell` and the rest alone |
-
+| `plan/<id>` | the roadmap's broad strokes (tab "Roadmap"; the owner, 2026-12-25). The lead's; `docs/strata-roadmap.md` is the long form | `title`; `text`; `state`: `done`, `now`, `next`, `later`; `order`; `at`; `steps`: `[{ title, state, item }]` |
+| `backlog/<id>` | the smaller things, below it. **Everybody keeps their own:** what the owner names or you find goes in at once, moves on as it does, and is `done` when the owner can see it | `title` (what one would see, not how it is mended); `text` (a sentence, if needed); `state`: `now` (being worked on), `next`, `later`, `done`; `who`; `area` (one or two words); `item` (its item, if it has one); `order` (1 first); `at` |
 | `versions/<main, integration, staging>` | the three versions (below) | `title`, `text`, `at` (unchanged since), `links`, `item` (the question whose buttons stand there). The lead's |
 
 ## Three versions
