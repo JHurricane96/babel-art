@@ -237,5 +237,3 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   lakes that end in a bank). The same version builds the same every time. The views do not move (ten days looked at). `straight.ts` still tells three leads in the ice and a river: curves, looked at.
 - **Crests beside gorges** (the same, 2026-12-24): where a river runs 35 to 100 m deep past a lake, the bank between them falls steeply. `pools.ts` still counts some twenty of them in five worlds as walls (102 before),
   none of them within 900 m of a way (`shores.ts`).
-- **After a jump from one place to another the middle land lies otherwise than when laid afresh** (painted page, in `main` too; seen 2026-12-25): `walk.mjs mended --seed=20261225 --places=1,2` says so at 10.4 km (nearly all of the middle
-  grid's numbers differ, the picture ahead by 95 of 255 at most), and nothing with `--places=2` alone. Not looked into: it may lie in another place by right, and only the check compares it wrongly.
