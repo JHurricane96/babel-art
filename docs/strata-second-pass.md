@@ -6,6 +6,11 @@ there", and slow on their laptop. The canyon and the floating islands are "a bit
 Measure: the concept pictures they said yes to (board, item `closer-look`). The page has their shapes and lacks what made them live. **Each stretch of some 400 m has one thing to see that no other stretch has, and something that moves.**
 `s` is metres into the land. In the last column: who makes it (L lead, A asset artist, S speed programmer, D second programmer, C concept session).
 
+**Where it stands (2026-12-25, 07:35 UTC).** On the trial page since 07:14: clear water, a fifth of the trees in stands, boats, the larger village, the sea of cloud, islands with an edge to walk along, two bridges in the canyon.
+Made since, for the next trial page: the canyon's spring with its gardens, the long overhang with dwellings (`painted/canyon.ts`), loose rocks between the islands and three to be seen from the meadow before them, clearer skies. Being made: new trees
+(artist), the camera that looks to the side and down (speed), houses on the wall, planks and flags (artist). Speed on the owner's laptop: flooded forest 64 to 83 pictures a second, before 38 to 45. The concept session holds each version against the pictures and names
+the three largest differences. **Still open from its list:** trees that close over the way at s 900 to 1600 (with the new tree), trees mirrored in the water (dear), the islands' rock painted like the walls'.
+
 ## Flooded forest
 
 | What | Now | Wanted | By |
