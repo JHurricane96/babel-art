@@ -323,6 +323,23 @@ function uncoiled(way: Way, knots: [number, number][], j: Journey | undefined, l
     for (let q = knots.length - 1; q > 0; q--) { if (knots[q][0] > a && knots[q][0] < b) knots.splice(q, 1); else if (knots[q][0] >= b) knots[q] = [knots[q][0] - (b - a) + d, knots[q][1]]; }
     way = gone;
   }
+  // (and wherever it turns about and goes back on its own line, it does not go there at all: where one country's own path began it went 70 m too far, back, and the same 70 m a third time, trial day, 22.95 km. That may be in a country laid along the
+  // way itself, too, for nothing of its line is lost)
+  for (let go = 0; go < 40; go++) {
+    const at = cumulativeOf(way), p = (m: number) => pointAt(way, at, m), end = at[at.length - 1];
+    let cut: [number, number] | undefined;
+    for (let i = 2; i < way.length - 2 && !cut; i++) {
+      const [ax, az] = p(at[i] - 6), [bx, bz] = p(at[i] + 6), [x, z] = way[i];
+      if ((x - ax) * (bx - x) + (z - az) * (bz - z) > -0.85 * Math.hypot(x - ax, z - az) * Math.hypot(bx - x, bz - z)) continue;
+      let t = 6;
+      while (at[i] - t - 4 > 0 && at[i] + t + 4 < end && Math.hypot(p(at[i] - t - 4)[0] - p(at[i] + t + 4)[0], p(at[i] - t - 4)[1] - p(at[i] + t + 4)[1]) < 5) t += 4;
+      if (t >= 14) cut = [at[i] - t, at[i] + t];
+    }
+    if (!cut) break;
+    const [a, b] = cut, d = Math.hypot(p(a)[0] - p(b)[0], p(a)[1] - p(b)[1]);
+    way = [...way.filter((_, i) => at[i] < a - 1), p(a), ...way.filter((_, i) => at[i] > b + 1)];
+    for (let q = knots.length - 1; q > 0; q--) { if (knots[q][0] > a && knots[q][0] < b) knots.splice(q, 1); else if (knots[q][0] >= b) knots[q] = [knots[q][0] - (b - a) + d, knots[q][1]]; }
+  }
   // (smoothing where it was joined has moved its metres a little)
   const all = cumulativeOf(way), end = all[all.length - 1], was = knots[knots.length - 1][0];
   knots.forEach((q, i) => (knots[i] = [(q[0] * end) / was, q[1]]));
