@@ -20,7 +20,8 @@ design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner
 The owner, 2026-12-25, 10:11 UTC, with their yes to `main` (pull request 50, public since 10:26): "I'd like the next integration version to have the fix for rice terraces with the water, but apart from that I'd recommend focusing on
 the new biomes, verticality and the camera angles (i.e. new features) over fixing what we have now, as I think we're in a decent spot." So:
 
-1. **The next batch for integration waits for the rice terraces' water** (second programmer), and takes the grass and the road without dead ends along.
+1. **The next batch for integration is on staging and waits for the owner's "Bring it in"** (`items/next-batch`, since 25 December, 15:35 UTC; checked as 1770b9e): the rice terraces anew with a dry bank for the road, the grass, the road
+   without dead ends, a camera that looks aside, the fallen trunk. On their yes: branch, integration page and diagnostics page together. The storm is on the concept session's branch and waits for a yes of its own.
 2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
 3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
 
