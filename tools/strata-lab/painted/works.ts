@@ -170,7 +170,7 @@ export class Works {
     const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE, ...STILL },
       [low, high] = upright(site.near.pos),
       // (a floating rock for good: its plain version has other crags and scraps for trees, and there is nothing behind it but the sky)
-      fine = site.floats ? 1e4 : FINE * Math.max(1, (high - low) / HOUSE),
+      fine = site.floats || site.still ? 1e4 : FINE * Math.max(1, (high - low) / HOUSE),
       a = new THREE.Vector4(soft ? 0 : 1, -30, fine + 20, 0),
       b = new THREE.Vector4(soft ? 0 : 1, fine + 20, 0, 0),
       near = drawn(site.near, { ...base, shown: { value: a } }),

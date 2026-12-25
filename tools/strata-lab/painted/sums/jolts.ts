@@ -4,7 +4,7 @@
 // And does the view turn as a head does? A jerk is a frame in which it turns by JERK degrees a second faster or slower than in the last. (It is said, too, where it goes round the other way than the road: no fault where that runs back beside itself within a metre or two and passes one on either side. Without what the walk looks round for by itself, `lean`, which has a spring of its own.)
 // `walk.mjs jolts` runs it, and fails; --blind: the look ahead and the turning as they were till 2026-12-25.
 import { pointAt } from "../../vista/journey";
-import { G, ground } from "../../vista/land";
+import { G, ground, onTop } from "../../vista/land";
 import { GAZE, Gaze, Glide, LOOK, glance, groundAhead, outlook, stride, trodden } from "../glide";
 import { footing } from "../decks";
 import { comes, dayOf, goes } from "../road";
@@ -22,7 +22,7 @@ function before(g, x, z, y, H, onWay, along) {
 }
 /** The ground as the page reads it: the lattice's points, each asked for once. */
 function lattice() {
-  const tiles = new Map(), at = (i, j) => { const k = Math.floor(i / SIDE) * 1e5 + Math.floor(j / SIDE); let t = tiles.get(k); if (!t) tiles.set(k, (t = new Float32Array(SIDE * SIDE).fill(NaN))); const o = (j & (SIDE - 1)) * SIDE + (i & (SIDE - 1)); if (t[o] !== t[o]) { const h = ground(i * 2, j * 2); t[o] = Math.max(h, G.level); } return t[o]; };
+  const tiles = new Map(), at = (i, j) => { const k = Math.floor(i / SIDE) * 1e5 + Math.floor(j / SIDE); let t = tiles.get(k); if (!t) tiles.set(k, (t = new Float32Array(SIDE * SIDE).fill(NaN))); const o = (j & (SIDE - 1)) * SIDE + (i & (SIDE - 1)); if (t[o] !== t[o]) { const h = onTop(() => ground(i * 2, j * 2)); t[o] = Math.max(h, G.level); } return t[o]; };
   return (x, z) => { const i = Math.floor(x / 2), j = Math.floor(z / 2), u = x / 2 - i, v = z / 2 - j; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
 }
 export function jolts(file, paces, blind = false, starts = 1) {

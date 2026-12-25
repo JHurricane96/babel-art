@@ -238,7 +238,7 @@ export function isleTop(k: number, s: number, d: number, x: number, z: number): 
   if (o.kind === "rock") h = roll(0.22 * r, 0.8 * r) + 3 * Math.floor(2.4 * vnoise(x / 24, z / 24, 644));
   else if (o.kind === "meadow") h = roll(0.16 * r, 1.2 * r) + 0.07 * r * (1 - q * q);
   else if (o.kind === "orchard") { const up = 0.15 * r * smooth(0.95, 0.15, Math.hypot(ds - 0.1 * r, dd - 0.45 * r) / (0.62 * r)); const st = up / 4.6, i = Math.floor(st); /* (each step 10 m and more deep, its bank 5 m: finer ones fray on a page that asks the land every 2 m) */ h = roll(0.05 * r, r) + 4.6 * (i + smooth(0.5, 1, st - i)); }
-  else if (o.kind === "lake") { const m = Math.hypot(ds, (dd - 0.44 * r) * 1.15) / (0.42 * r) + 0.3 * (vnoise(x / 17, z / 17, 645) - 0.5); level = o.h - 0.5; h = roll(0.1 * r, r) + 1.2; h = lerp(h, -3.2, smooth(1.08, 0.72, m)); /* (its water goes over the edge, on the side away from the way) */ if (dd > 0.5 * r) h = lerp(h, -0.95, smooth(7, 3, Math.abs(ds - 0.06 * r))); }
+  else if (o.kind === "lake") { const m = Math.hypot(ds, (dd - 0.44 * r) * 1.15) / (0.42 * r) + 0.3 * (vnoise(x / 17, z / 17, 645) - 0.5); /* (in the lake and where it runs out, and not wherever the edge has crumbled) */ if (m < 1.3 || (dd > 0.5 * r && Math.abs(ds - 0.06 * r) < 8)) level = o.h - 0.5; h = roll(0.1 * r, r) + 1.2; h = lerp(h, -3.2, smooth(1.08, 0.72, m)); /* (its water goes over the edge, on the side away from the way) */ if (dd > 0.5 * r) h = lerp(h, -0.95, smooth(7, 3, Math.abs(ds - 0.06 * r))); }
   else if (o.kind === "wood") h = roll(0.2 * r, 0.9 * r) + 0.13 * r * (1 - q * q);
   else h = roll(0.08 * r, r) + 0.05 * r * smooth(0.8, 0.3, q);
   // the edge has crumbled: it falls by a man's height or two over the last steps, but not where a bridge begins

@@ -308,8 +308,8 @@ export class Light {
     LIT.layer.value.set(this.shade[0], this.shade[1], this.was[0], this.was[1]);
     this.fineAs(fine);
     this.march = new Pass(
-      `varying vec2 vUv; uniform vec3 sunD; uniform vec4 over; ${READ.replace("precision highp sampler2D;", "")}
-      void main(){ vec2 p = over.xy + vUv * over.z * over.w, s = normalize(vec2(sunD.x, -sunD.z)); float h = landH(p) + 0.6, up = sunD.y / length(sunD.xz), most = -9.0, t = over.z * 2.0;
+      `varying vec2 vUv; uniform vec3 sunD; uniform vec4 over;\n#define BELOW\n${READ.replace("precision highp sampler2D;", "")}
+      void main(){ vec2 p = over.xy + vUv * over.z * over.w, s = normalize(vec2(sunD.x, -sunD.z)); float h = landH(p) + 0.6; /* (a floating island is in the shade of hills by its own height, and is no hill itself) */ below = true; float up = sunD.y / length(sunD.xz), most = -9.0, t = over.z * 2.0;
         for (int i = 0; i < 110; i++) { most = max(most, (landH(p + s * t) - h) / t - up); t *= 1.062; t += over.z * 0.6; if (t > 26000.0) break; } gl_FragColor = vec4(1.0 - smoothstep(-0.012, 0.012, most), 0.0, 0.0, 1.0); }`,
       { ...this.over, sunD: { value: this.dir }, over: { value: new THREE.Vector4() } },
     );

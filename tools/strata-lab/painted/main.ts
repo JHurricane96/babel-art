@@ -10,7 +10,7 @@ import { FORMAT, load, save } from "../vista/cache";
 import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
-import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
+import { biomeAt, type LandData, ground, setLand, shaped, tops, worldSize } from "../vista/land";
 import { REGIONS, regionOf, rimOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
@@ -269,7 +269,7 @@ function resize() {
   style.clear = clear;
 }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
-function sunny(p: { x: number; z: number; az: number }, a: number, up: number, height = (x: number, z: number) => grids.height(x, z)) {
+function sunny(p: { x: number; z: number; az: number }, a: number, up: number, height = (x: number, z: number) => grids.height(x, z), hills = grids.land) {
   let lit = 0,
     n = 0;
   for (const [d, r, k] of [[8, 0, 2], [20, 8, 2], [30, -12, 2], [60, 20, 2], [90, -30, 1.5], [150, 0, 1.5], [260, 70, 1], [260, -70, 1], [500, 0, 1], [900, 200, 1], [900, -200, 1], [1800, 0, 1]]) {
@@ -277,7 +277,7 @@ function sunny(p: { x: number; z: number; az: number }, a: number, up: number, h
       z = p.z + Math.cos(p.az) * d - Math.sin(p.az) * r,
       h = height(x, z) + 1.5;
     let free = 1;
-    for (let t = 12; t < 12000; t *= 1.25) if (height(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
+    for (let t = 12; t < 12000; t *= 1.25) if (hills(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
     lit += free * k;
     n += k;
   }
@@ -293,7 +293,7 @@ function sunFor(p: { x: number; z: number; az: number }, el: number, height?: (x
   let best = { az: az + 216, el, s: -9 };
   for (const off of [216, 232, 144, 128, 200, 160, 250, 110])
     for (const up of [el, el + 6, el + 14, el + 24]) {
-      const s = sunny(p, (az + off) * deg, Math.tan(up * deg), height) - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.011 * (up - el);
+      const s = sunny(p, (az + off) * deg, Math.tan(up * deg), height, height) - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.011 * (up - el);
       if (s > best.s) best = { az: az + off, el: up, s };
     }
   return best;
@@ -435,7 +435,7 @@ function draw(dt: number) {
     motes.step(dt, grids.kind(x, z), moment.hour, moment.storm, grids.height(x, z), cam.position.y, frames < 3);
   }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
-  horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
+  horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), grids.land, horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
   const hill = watcher ? undefined : horizon; // (whoever looks on from behind sees over other hills than we)
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
@@ -613,7 +613,7 @@ function clouds(dt: number, atOnce = false) {
   sea.h = Math.min(sea.h, y - 28 - 0.5 * high);
   dev?.sea(sea.h, sea.k, high, time);
 }
-const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
+const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
 const tiny = new THREE.WebGLRenderTarget(1, 1),
@@ -1407,7 +1407,7 @@ const WALK = 1.35,
   /** How far the head is turned from the way, toward the side with more to see: `to` what, for how long it has been so. */
   lean = { on: true, to: 0, now: 0, v: 0, held: 99 },
   /** A view as the survey has it, from a place in the world. */
-  view = (x: number, z: number, az: number, up?: number) => meanOf([-0.28, 0, 0.28].map((o) => look((a, b) => grids.height(a, b), x, z, az + o, 9000, up))),
+  view = (x: number, z: number, az: number, up?: number) => meanOf([-0.28, 0, 0.28].map((o) => look(grids.land, x, z, az + o, 9000, up))),
   /** The walk mostly goes at eye height; now and then, where there is more to see from above, the view rises, stays a while and comes down again, always
    * slowly. `to`, `now`: how much higher than the eye (m); `t`: seconds since it last set out for somewhere. */
   rise = { on: true, to: 0, now: 0, v: 0, t: 0, stay: 45 };
@@ -1640,6 +1640,7 @@ async function start() {
   setLand(L);
   shaped(L.region && shapeOf(L, L.region));
   OWN.rimY.value = rimOf(L.route, ground);
+  land.crown(tops());
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
