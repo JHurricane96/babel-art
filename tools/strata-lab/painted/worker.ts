@@ -10,7 +10,7 @@ import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { climb } from "./climb";
-import { type Road, dayOf, firstTo, plots, road, spur } from "./road";
+import { type Road, dayOf, firstTo, gorge, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf, withTables } from "./regions";
 import { countries, show } from "./show";
@@ -91,10 +91,13 @@ function work(job: any) {
     post(countries({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wants));
   } else if (job.type === "road") {
     // the day's way in full detail, and from its places to it; and what is built along it
-    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total ?? firstTo(job.places, job.coarseAt[job.coarseAt.length - 1]), job.places, land().climb) });
+    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total ?? firstTo(job.places, job.coarseAt[job.coarseAt.length - 1]), job.places, land().climb, land().gorge) });
   } else if (job.type === "climb") {
     // a path up to a high place, for a land that has none yet; and that place, once the road goes there (worlds.mjs)
     post({ climb: climb(job.road) });
+  } else if (job.type === "gorge") {
+    // a gorge across the road, for the trunk to lie over (worlds.mjs)
+    post({ gorge: gorge(job.road, job.places) });
   } else if (job.type === "top") {
     const R = job.road as Road,
       c = R.climb!,

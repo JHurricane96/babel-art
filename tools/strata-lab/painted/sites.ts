@@ -341,6 +341,11 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       const u = (i + 0.5) / n;
       parts.push({ model: "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
     }
+  } else if (kind === "trunk") {
+    // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
+    const [[ax, az], [bx, bz]] = [way[(way.length >> 1) - 1], way[(way.length >> 1) + 1]],
+      l = Math.hypot(bx - ax, bz - az);
+    parts.push({ model: "giant", seed, params: { span: 34 }, x: mx, y: Number(of), z: mz, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
   } else if (kind === "great") {
     if (!great) return undefined;
     const names = Object.keys(great),
