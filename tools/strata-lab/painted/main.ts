@@ -374,6 +374,8 @@ function storms(anew = false) {
   const due = light1.storm;
   if (anew) {
     (stormed = moment.hour - (due ?? 99) > 1), (under1 = grids.height(eye.x + origin.x, eye.z + origin.z)), squall.stop();
+    // (what comes down here is known at once: nothing is on its way yet)
+    motes.step(0, grids.kind(eye.x + origin.x, eye.z + origin.z), moment.hour, 0, under1, under1 + 4), (squall.falls = motes.falls);
     // (asked for, it is there at once: its front stands before us)
     if (weather === "storm") squall.begin(eye.yaw, light.dir, Number(Q.get("squall")) || 24), squall.whole(new THREE.Vector3(eye.x, under1 + 4, eye.z), under1, eye.yaw), shine();
   } else if (!squall.running && (weather === "storm" || (weather === "day" && !stormed && due !== undefined && moment.hour >= due && moment.hour < due + 1))) (stormed = true), squall.begin(eye.yaw, light.dir);
@@ -456,7 +458,7 @@ function draw(dt: number) {
   storms();
   if (light.storm?.running) {
     under1 += (grids.height(eye.x + origin.x, eye.z + origin.z) - under1) * (1 - Math.exp(-dt / 2));
-    squall.dry = motes.dry;
+    squall.falls = motes.falls;
     squall.step(calm === undefined ? dt : 0, cam.position, under1, eye.yaw);
     // (it darkens and clears while we stand still, too)
     shine(), dev?.set(moment.look, floor);

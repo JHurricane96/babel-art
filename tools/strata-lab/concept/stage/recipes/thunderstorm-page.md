@@ -18,6 +18,21 @@ Clouds that go in steps. A dark smear instead of a cloud, worse on the phone. Wh
 7. **Lightning:** the strokes of the film, never two over the whole picture within a second.
 8. **Animals and birds** get told where the dark comes from and run away from it, before the first drop.
 
-## To be measured
+## State, 2026-12-25
 
-Frame times on the desk with and without it, at 1x and 30x; the longest single frame; on a small machine the same with `lite`. Then `limits`, `onward` in the storm at 6x, `jolts`, `looks`, and a film from the page itself.
+Built (`painted/squall.ts`; the worker's part `squallshape.ts` and `../stormfill.ts`). Over snow and ice it is snow that hangs in the air, over the desert sand, and it changes by and by from one country to the next.
+
+| Asked | Answer |
+| --- | --- |
+| Does the sky go in steps? `warm.mjs do tester/squall.js`, `walk.mjs clouds --weather=storm` | no: a frame changes it by 1.1 to 1.3 times the usual at most; nothing where a new picture or new cells take over |
+| Does it come at its hour, once, softly, and go without a trace? Do animals run from it? `tester/squall-day.js` on a day that has one (20261224) | yes; 7 of 8 free herds ran some 300 m, all away from it |
+| Textures: `limits.mjs`, also `--lite` | 15 of 16 |
+| A filling of the cells, in the worker | 85 ms here |
+
+## Still to be measured
+
+Frame times on a real card with and without it (`tester/squall-time.js`), on a phone, `onward` in it at 6x, `looks`; and a film from the page itself for the owner. 20261223 and 20261225 have no storm: checks need `weather=storm` (`&squall=SECONDS`: where its clock begins) or another day.
+
+## Weak
+
+Few flakes near us in the snow. At its edge one country's rain goes over into another's snow in some five seconds, wherever one stands. The far curtain of rain is a haze without a shape.

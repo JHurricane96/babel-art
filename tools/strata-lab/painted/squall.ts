@@ -10,7 +10,9 @@ import { rng } from "../concept/models/mesh";
 import { AIR } from "../concept/stage/wind";
 import type { Weather } from "./air";
 
-const LOOK: Body["colours"] = { sun: "#f4e2c8", sky: "#8f9aa6", under: "#333a3c", haze: "#b0bac0" }, RAIN = { dark: "#454b4c", light: "#838c8a", sight: 270 };
+const LOOK: Body["colours"] = { sun: "#f4e2c8", sky: "#8f9aa6", under: "#333a3c", haze: "#b0bac0" }, RAIN = { dark: "#454b4c", light: "#838c8a", sight: 270 },
+  /** What comes down instead where it is cold, and where there is nothing but sand. */
+  FALLS = { snow: ["#7c8796", "#c4ceda"], sand: ["#6c4c34", "#b8845a"] } as const;
 /** When it comes in (its clouds take the sky), when all of it is over, and by when the day's own sky is back (s on its clock). */
 export const COMES = -16, LASTS = 104, GONE = 122;
 const sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, deg = Math.PI / 180;
@@ -36,9 +38,14 @@ export const SQUALL = { squall: { value: new THREE.Vector4(1, 0, -1e5, 0) } };
 export const PAST = `uniform vec4 squall;
 float pastStorm(vec2 o) { float a = dot(o, squall.xy) - squall.z, s = dot(o, vec2(-squall.y, squall.x)); a += 70.0 * sin(s * 0.0041 + 1.3 * sin(s * 0.0017)) + 26.0 * sin(s * 0.019 + a * 0.011); return mix(1.0, max(0.05, max(mix(0.55, 1.0, smoothstep(1100.0, 3600.0, a)) * smoothstep(740.0, 900.0, a), smoothstep(-2300.0, -3400.0, a))), squall.w); }`;
 /** The rain between the eye and what it sees (stormbody.ts, `VEIL`), told from us and from the land we stand on. */
-export const CURTAIN = VEIL(SHAPE.base);
-const lin = (c: string) => new THREE.Color(c);
-export const RAINS = { rainR: { value: null as THREE.Texture | null }, bodyF: { value: new THREE.Vector4(1, 0, -1e5, 0) }, rainFl: { value: new THREE.Vector4() }, rainC: { value: lin(RAIN.dark) }, rainL: { value: lin(RAIN.light) }, rainK: { value: 1 / RAIN.sight }, rainW: { value: new THREE.Vector2() }, rainT: { value: 0 }, rainA: { value: 1 }, rainG: { value: 0 } };
+export const CURTAIN = (() => {
+  // (`rainX`: how much of it is rain. Over snow and desert it is snow and sand that hang there: no strokes)
+  const v = VEIL(SHAPE.base), a = "s *= 1.0 + 0.34 * tex", b = "0.2 * tex * k";
+  if (!v.includes(a) || !v.includes(b)) throw new Error("the rain far off is drawn another way now");
+  return `uniform float rainX; ${v.replace(a, "s *= 1.0 + 0.34 * rainX * tex").replace(b, "0.2 * rainX * tex * k")}`;
+})();
+const lin = (c: string) => new THREE.Color(c), tint = new THREE.Color();
+export const RAINS = { rainR: { value: null as THREE.Texture | null }, bodyF: { value: new THREE.Vector4(1, 0, -1e5, 0) }, rainFl: { value: new THREE.Vector4() }, rainC: { value: lin(RAIN.dark) }, rainL: { value: lin(RAIN.light) }, rainK: { value: 1 / RAIN.sight }, rainW: { value: new THREE.Vector2() }, rainT: { value: 0 }, rainA: { value: 1 }, rainG: { value: 0 }, rainX: { value: 1 } };
 
 /** The look of a moment with it over us: the day's own, darkened. */
 export function under(w: Weather, t: number): Weather {
@@ -67,8 +74,10 @@ export class Squall {
   took: number[] = [];
   /** What is in the scene of it: the drops round us and the strokes that come down. */
   group = new THREE.Group();
-  /** Here it does not rain but snow, or sand flies (motes.ts). */
-  dry = false;
+  /** What comes down here (motes.ts); and how much of it there is of each just now: it changes by and by as one goes from one country into another. */
+  falls: "rain" | "snow" | "sand" = "rain";
+  private snow = 0;
+  private sand = 0;
   private way = new THREE.Vector2(1, 0);
   private to = 0;
   private sun = new THREE.Vector3(0, 1, 0);
@@ -197,9 +206,12 @@ export class Squall {
   private tell(on: number) {
     const f = this.running ? FRONT(this.t) : -1e5, d = this.way; SQUALL.squall.value.set(d.x, d.y, f, on), RAINS.bodyF.value.set(d.x, d.y, f, on);
     const lit1 = 1 - 0.32 * over(this.t), hit = this.struck; (RAINS.rainT.value = this.t), (RAINS.rainA.value = lit1); if (this.running) { const n = BOLTS.reduce((m, q) => (Math.abs(q.t - this.t) < Math.abs(m.t - this.t) ? q : m)); RAINS.rainFl.value.set(...n.at, hit); }
-    for (const w of this.wet) { w.mesh.visible = on > 0 && !this.dry && (this.warming || f > -700); w.u.how.value = lit1 * (1 + 0.6 * hit); w.u.squall.value.set(d.x, d.y, f, on); }
+    const wet = this.warming ? 1 : Math.max(0, 1 - this.snow - this.sand), c = (i: 0 | 1, to: THREE.Color, rain: string) => to.set(rain).multiplyScalar(wet).add(tint.set(FALLS.snow[i]).multiplyScalar(this.snow)).add(tint.set(FALLS.sand[i]).multiplyScalar(this.sand)); (RAINS.rainX.value = wet), c(0, RAINS.rainC.value, RAIN.dark), c(1, RAINS.rainL.value, RAIN.light);
+    for (const w of this.wet) { w.mesh.visible = on > 0 && wet > 0.02 && (this.warming || f > -700); w.u.how.value = lit1 * (1 + 0.6 * hit); w.u.squall.value.set(d.x, d.y, f, on * wet); }
   }
   private warming = false;
+  /** `k`: how much of the change is made now. */
+  private weather(k: number) { (this.snow += ((this.falls === "snow" ? 1 : 0) - this.snow) * k), (this.sand += ((this.falls === "sand" ? 1 : 0) - this.sand) * k); }
   /** All of it drawn once while the page loads, so that nothing has to be made ready when it comes. */
   warm(on: boolean) {
     if (on && !this.running) {
@@ -211,7 +223,7 @@ export class Squall {
   /** A frame. `eye`: where we are; `ground`: how high the land is there; `yaw`: the way we look. */
   step(dt: number, eye: THREE.Vector3, ground: number, yaw: number) {
     if (!this.running) return;
-    this.cells();
+    this.cells(), this.weather(1 - Math.exp(-dt / 5));
     // (until its first picture is there, it waits, and its clock with it)
     if (this.at[1] < NONE && !this.come) return;
     if (this.seen) this.t += dt;
@@ -230,7 +242,7 @@ export class Squall {
   /** All of it at once, where nothing has been shown yet (it takes some tenths of a second: while a place is made ready). */
   whole(eye: THREE.Vector3, ground: number, yaw: number) {
     if (!this.running) return;
-    this.trip++; const fill = (this.fillNow ??= filler(SHAPE, this.side)); (this.coming = undefined), this.see(yaw);
+    this.weather(1); this.trip++; const fill = (this.fillNow ??= filler(SHAPE, this.side)); (this.coming = undefined), this.see(yaw);
     for (const [i, t] of [[0, this.t], [1, this.t + GAP]] as const) this.put(this.tex[i], fill(t), 0, NW), (this.at[i] = t);
     this.march.m.uniforms.eye.value.set(0, Math.max(3, eye.y - ground), 0), (RAINS.rainG.value = ground), this.bring(this.at[1] + GAP);
     this.strip(0, 1), this.pics.push(this.pics.shift()!), (this.done = 0), (this.only = this.seen = true), this.show(1), this.tell(this.shown);

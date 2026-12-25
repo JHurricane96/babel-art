@@ -52,8 +52,8 @@ const MOST = 900;
 export class Motes {
   mesh: THREE.Mesh;
   on = true;
-  /** Here a storm brings snow or sand, not rain. */
-  dry = false;
+  /** What a storm brings here. */
+  falls: "rain" | "snow" | "sand" = "rain";
   private now = { ...NONE, c: [...NONE.c] as [number, number, number] };
   private to = NONE;
   private g = new THREE.InstancedBufferGeometry();
@@ -96,7 +96,7 @@ export class Motes {
   }
   /** A frame. `ground`: how high the land is where we stand; `at once`: we have been put somewhere else. */
   step(dt: number, biome: number, hour: number, storm: number, ground: number, eye: number, atOnce = false) {
-    if (biome !== 255) (this.to = this.on ? airOf(biome, hour, storm) : NONE), (this.dry = ([ZONE.ICE, ZONE.TUNDRA, ZONE.ALPINE, ZONE.DESERT] as number[]).includes(BIOMES[biome]?.zone ?? -1));
+    if (biome !== 255) (this.to = this.on ? airOf(biome, hour, storm) : NONE), (this.falls = ([ZONE.ICE, ZONE.TUNDRA, ZONE.ALPINE] as number[]).includes(BIOMES[biome]?.zone ?? -1) ? "snow" : BIOMES[biome]?.zone === ZONE.DESERT ? "sand" : "rain");
     const n = this.now,
       b = this.to,
       // (one thing goes before the next comes)
