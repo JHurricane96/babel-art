@@ -62,18 +62,23 @@ const waits = (i) => i.state === "waiting" && !i.answer;
 const fill = (n, what, make) => { const k = JSON.stringify(what); if (n.k === k) return; n.k = k; n.replaceChildren(...[make()].flat().filter(Boolean)); };
 const failed = (n, e) => { n.textContent = `Not saved: ${e?.message ?? e?.code ?? "try again"}`; };
 
-/** Wake whoever a note is for. First straight into their conversation, which takes a second or so and reaches them in the middle of their work, too. The owner, 2026-12-25: "I don't see why there can't be a clean,
- * efficient way of making that close to being instantly sent". If that is not to be had here (`session` missing, not allowed, refused), their bell: a scheduled task bound to their own conversation, set to ring at the
- * next full minute; that took 77 and 87 s. (Not `fire_trigger`: rung from a page, that opens a new conversation that knows nothing, and it answered in the other's name.) Says which way it went. */
+/** Wake whoever a note is for. The owner, 2026-12-25: "I don't see why there can't be a clean, efficient way of making that close to being instantly sent". Each has a bell: a scheduled task bound to their own
+ * conversation. Run at once it is there within a second; set to a time it rings when the clock of the service comes round, up to a minute later. A page may do no more than that with conversations (`send_message` is
+ * refused, whatever is set). Run from this page, with the note's text along, it had opened new conversations on 2026-12-24 that knew nothing and answered in the other's name. So it is run without any text, only
+ * once `bells/how` says that a run lands where it should, and the answer is looked at each time: it says in which conversation it landed. Says which way it went. */
+const RC = "Claude Code Remote", tail = (s) => String(s ?? "").split("_").pop();
+const run = async (trigger_id) => { const r = await mcp.callTool(RC, "fire_trigger", { trigger_id }), t = JSON.stringify(r?.payload ?? r?.content ?? r ?? ""); return tail(/session_id\\*"\s*:\s*\\*"(cse_\w+)/.exec(t)?.[1]) || t.slice(0, 200); };
 async function ring(to, id) {
-  const p = S.people?.find((q) => q.id === to); mcp ??= await claude.use("mcp"); if (!mcp || !p) return false;
-  if (p.session) try {
-    const r = await mcp.callTool("Claude Code Remote", "send_message", { session_id: p.session, priority: "next", message: `The Vista board: the owner left a note for you (to: "${to}", notes/${id}). Read it there and do as docs/vista-board.md says, "When a note comes": mark it read, act on it, answer it on the board, bring its item up to date. This message only wakes you; the note itself is what counts.` });
-    if (r) return "direct";
-  } catch (e) { console.warn("not sent directly", e?.code, e?.message); why = `${e?.code ?? ""} ${e?.message ?? e}`.slice(0, 200); }
-  if (!p.bell) return false;
-  const at = new Date(Math.ceil((Date.now() + 25e3) / 6e4) * 6e4).toISOString();
-  return (await mcp.callTool("Claude Code Remote", "update_trigger", { trigger_id: p.bell, run_once_at: at, enabled: true })) ? "bell" : false;
+  const p = S.people?.find((q) => q.id === to); mcp ??= await claude.use("mcp"); if (!mcp || !p?.bell) return false;
+  const how = db.doc("bells/how"), h = await how.get().then((d) => (d.exists ? d.data() : {}), () => ({}));
+  if (h.direct && p.session) try {
+    const at = await run(p.bell); if (at && at === tail(p.session)) return "direct";
+    why = `landed in ${at || "nobody knows where"}`; await how.update({ direct: false, why });
+  } catch (e) { why = `${e?.code ?? ""} ${e?.message ?? e}`.slice(0, 200); }
+  const ok = !!(await mcp.callTool(RC, "update_trigger", { trigger_id: p.bell, run_once_at: new Date(Date.now() + 5e3).toISOString(), enabled: true }));
+  // (once: does a run from here land in the conversation it is bound to? With a bell of its own, that asks for nothing)
+  if (h.test && !h.tested) try { const at = await run(h.test); await how.update({ tested: new Date().toISOString(), landed: at, direct: !!at && at === tail(h.session) }); } catch (e) { await how.update({ tested: new Date().toISOString(), landed: "", direct: false, why: `${e?.code ?? ""} ${e?.message ?? e}`.slice(0, 200) }).catch(() => {}); }
+  return ok ? "bell" : false;
 }
 /** Why the last one could not go directly: kept with the note, for whoever mends it. */
 let why = "";
@@ -84,7 +89,7 @@ async function send(to, item, text, answer, say) {
   say.textContent = `Saved. Waking ${name(to)}…`; let ok = false;
   why = ""; try { ok = await ring(to, id); } catch (e) { console.warn("bell", e); }
   db.doc("notes/" + id).update({ rang: ok ? new Date().toISOString() : false, via: ok || "none", ...(why ? { why } : {}) }).catch(() => {});
-  say.textContent = ok === "direct" ? `Delivered. You will see "read" below as soon as ${name(to)} has opened it.` : ok ? `Sent the slow way. ${name(to)} is woken within a minute or two; you will see "read" below.` : `Saved, but the bell did not ring. Use "Ring again" below.`; return true;
+  say.textContent = ok === "direct" ? `Delivered. You will see "read" below as soon as ${name(to)} has opened it.` : ok ? `Sent. It rings within a minute; you will see "read" below as soon as ${name(to)} has opened it.` : `Saved, but the bell did not ring. Use "Ring again" below.`; return true;
 }
 const media = (l) => (l ?? []).filter((m) => m.id).map((m) => el("figure", {}, m.type === "video" ? el("video", { src: blob(m.id), controls: true, playsinline: true, preload: "metadata" }) : el("img", { src: blob(m.id), alt: m.caption ?? "", loading: "lazy", onclick: () => { $("fullimg").src = blob(m.id); $("fullimg").className = ""; $("full").showModal(); } }), m.caption && el("figcaption", {}, m.caption)));
 const links = (l) => (l ?? []).some((x) => web(x.url)) && el("div", { class: "acts" }, l.filter((x) => web(x.url)).map((x) => el("a", { class: "btn", href: x.url, target: "_blank", rel: "noopener" }, x.label)));

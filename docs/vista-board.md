@@ -32,9 +32,10 @@ me... You can queue up changes in the staging branch then merge batches of them 
 Before a batch is offered: the fixed list of twenty checks on that very version (`tools/strata-lab/painted/gate.txt`, on GitHub's machines; what fails there is looked at, not explained away), the checks that apply, both visits, and the tester has watched that build **running by itself** (no `?hold`), at the laptop's size, and said what they saw. What is said of a batch is
 what was measured; a suspect is called a suspect.
 
-**When a note comes,** the board sends a message into your conversation, about a second after the owner pressed Send (`people/<who>.session` says which; if that is refused, their scheduled task "Vista board: note
-for..." rings within a minute or two; the note's `via` says which way it went). The owner, 2026-12-25, after a note had lain unread for six minutes: "I don't like the lag between me putting something on the board and
-it being read by an agent."
+**When a note comes,** the board rings your bell: the owner's scheduled task "Vista board: note for...", bound to your conversation (`people/<who>.bell`; the note's `via` says which way it went). Set to a time it rings
+within a minute; run at once it is there in a second, but the page does that only once `bells/how` says that such a run lands in the right conversation (on 2026-12-24 it opened new ones that knew nothing). A page may
+not send messages into a conversation at all: claude.ai refuses `send_message` from artifacts, whatever is set (tried on 2026-12-25). The owner, 2026-12-25, after a note had lain unread for a quarter of an hour: "I
+don't like the lag between me putting something on the board and it being read by an agent."
 
 - **While you work, look for mail at least once a minute or two:** call `ReadNotifications` in the same step as your other calls; it costs no time. Mail does not break into a turn by itself: whoever works on for ten
   minutes finds it after ten minutes.
