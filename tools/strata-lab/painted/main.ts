@@ -367,6 +367,8 @@ const half = () => Math.atan(Math.tan((cam.fov * deg) / 2) * cam.aspect);
 let stormed = false,
   /** How high the land is where we stand, by and by. */
   under1 = 0;
+/** Up to which second of it birds have been sent. */
+let fled = 0;
 /** Does the storm come up now? The day's hour only says when it may; from then on it goes by its own clock, in seconds, however fast we walk. `anew`: we are somewhere else, or other weather was asked for. */
 function storms(anew = false) {
   const due = light1.storm;
@@ -1521,7 +1523,16 @@ function advance(dt: number) {
     if (Math.abs(floorTo - floor) > 0.5) floor += (floorTo - floor) * (1 - Math.exp(-dt / 15));
     dev?.set(moment.look, floor);
   }
-  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt), works.step(walker(), origin);
+  if (dt && places.length && moment) {
+    const h = about();
+    // (before a storm: birds, then the herds, out from under it, past us and away, and all of them gone before the first drop, some 52 s on its clock. After that nobody flies till the worst is over)
+    if (squall.shown) {
+      (h.from = squall.goes + Math.PI), (h.hush = squall.dark > 0.75);
+      for (const t of [27, 33, 40]) if (squall.t >= t && fled < t && squall.t < t + 4) (fled = t), life.before(h);
+      if (squall.t > 30 && squall.t < 53) herds.flee(walker(), squall.goes);
+    } else fled = 0;
+    life.step(h), herds.step(walker(), dt), works.step(walker(), origin);
+  }
   light.turn(dt / 3);
   clouds(dt, frames < 3);
   stream();

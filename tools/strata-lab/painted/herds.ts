@@ -753,6 +753,20 @@ export class Herds {
     }
     return false;
   }
+  /** A storm goes `to` there (radians, from north toward east): all that run free run before it, away from it, herd after herd and as often as it takes until the rain is there. */
+  flee(w: Walker, to: number) {
+    for (const h of this.all) {
+      if (!h.herd.run || h.of || h.until !== undefined || w.now < (this.fled.get(h) ?? 0)) continue;
+      if (!this.fled.has(h)) { this.fled.set(h, w.now + 5 * hash2(h.site, 3, 71)); continue; }
+      let off = false;
+      for (let k = 0; k < 9 && !off; k++) {
+        const a = to + (k % 2 ? 1 : -1) * 0.17 * Math.ceil(k / 2), l = 84 + 24 * hash2(k, h.site, 73);
+        off = h.herd.run(Math.sin(a) * l, Math.cos(a) * l, w.now);
+      }
+      this.fled.set(h, w.now + (off ? 8 : 2)), (h.next = w.now + 90);
+    }
+  }
+  private fled = new WeakMap<Stand, number>();
   private inView(w: Walker, x: number, z: number) {
     const a = Math.atan2(x - w.x, z - w.z) - w.yaw;
     return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < w.half + 0.12;

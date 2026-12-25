@@ -169,6 +169,10 @@ export interface Here {
   hop?: () => { x: number; z: number } | null;
   /** While we walk: where we shall be in so many metres. */
   on?: (d: number) => [number, number];
+  /** A storm comes from there (radians, from north toward east): who flies now flies before it, away from it. */
+  from?: number;
+  /** It pours: nobody flies. */
+  hush?: boolean;
 }
 export class Life {
   flocks: Flock[];
@@ -271,7 +275,12 @@ export class Life {
     }
     this.graze(kept);
     for (const f of this.flocks) if (f.mesh.visible && h.now > f.until) (f.mesh.visible = false), (f.g.instanceCount = 0);
-    for (const habit of ["circle", "skein", "stream", "feed"] as Habit[]) if (h.now >= this.next[habit]) return void this.come(habit, h);
+    if (!h.hush) for (const habit of ["circle", "skein", "stream", "feed"] as Habit[]) if (h.now >= this.next[habit]) return void this.come(habit, h);
+  }
+  /** Birds before a storm that comes from `h.from`: a stream of those that live here, or a skein. */
+  before(h: Here) {
+    const own = birdsOf(h.biome), habit = own.stream && h.going <= 16 ? "stream" : "skein";
+    if (own[habit]) this.come(habit, h, own[habit]![0]);
   }
   come(habit: Habit, h: Here, which?: string) {
     const R = (k: number) => hash2(Math.floor(h.x) % 9973, this.n * 37 + k, 511),
@@ -289,7 +298,7 @@ export class Life {
       b = BIRDS[bird],
       [least, most] = own?.[0] === bird ? [own[2], own[3]] : { stream: [24, 54], skein: [7, 17], circle: [1, 2], feed: [10, 18] }[habit],
       n = Math.min(MOST, least + Math.floor((most - least + 1) * R(habit === "circle" ? 8 : 9))),
-      side = R(2) < 0.5 ? -1 : 1,
+      side = h.from !== undefined ? (Math.sin(h.from - h.yaw) < 0 ? -1 : 1) : R(2) < 0.5 ? -1 : 1,
       // (a stream of finches goes between the trunks, under the crowns: over a forest nobody would see it)
       amid = bird === "finch" && habit === "stream";
     const speed = { stream: 12.5, skein: 13, circle: 9, feed: 9 }[habit],
