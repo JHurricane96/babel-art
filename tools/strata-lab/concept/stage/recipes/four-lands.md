@@ -98,7 +98,7 @@ On the turf: sheep, and by the fjord goats. `BY: coast: [[["sheep", 6, 14]], [["
 
 ## 2. Great canyon
 
-**What it is in one look:** you look down. A gap a kilometre wide at your feet, in bands of cream, ochre, lilac, rose and sage, a river small as a thread; pieces of the plain left standing in it.
+**What it is in one look:** you look down. A gap half a kilometre wide at your feet, in bands of cream, ochre, lilac, rose and sage, a river small as a thread; pieces of the plain left standing in it.
 
 ### Shape (`canyon`)
 
