@@ -68,6 +68,8 @@ that uses a place in the scene as a seed or a phase has to do the same: `walk.mj
 **The head** looks along the way, and leans up to 60 degrees to the side with more to see (`weigh`, by the survey's own scores), at most every 9 s.
 A drag turns it from there; 5 s after the last one it goes back.
 
+**Nothing heavy on the page's own thread.** How coarsely the far land may be drawn (`farther` in `wade.ts`) was reckoned there when that land was laid in full, some nine seconds after the first picture: everything stood still for 130 to 330 ms on the owner's laptop. A worker does it now, to the same numbers. `walk.mjs stalls` names what holds the page up.
+
 **Water** in the fine grid is a level surface over its bed; how deep it is comes in the normals' third channel (`wade.ts`).
 
 **Grass** has no edges that walk along with us: every tuft has its own distance to come up at, in the colour of its ground, and the ground is lit and
@@ -112,7 +114,7 @@ that never stopped falling. Far off a trunk is drawn no thinner than a brush wou
 
 | what gives way | where | what changes | says |
 |---|---|---|---|
-| sharp shadows to the nearer far picture | 106 to 137 m ahead, 48 to 79 m aside | of the ground, were it to change all at once: giant forest 10 to 11%, maple lakes 1.3%, rice terraces 0.1% (11.6, 1.5 and 0.1% while they gave way over 15 m). (Here stood 3.6, 0.7 and 0.1%: that is at detail 1, where the trees at the edge are of their middle version already) | `kinds` |
+| sharp shadows to the nearer far picture | 106 to 137 m ahead, 48 to 79 m aside | of the ground, were it to change all at once: giant forest 10 to 11%, maple lakes 1.3%, rice terraces 0.1% (11.6, 1.5 and 0.1% while they gave way over 15 m). (Here stood 3.6, 0.7 and 0.1%: that is at detail 1, where the trees at the edge are of their middle version already) Since the evening of 2026-12-24 one version throws both and they no longer lie on each other: with the camera still and only this strip moved, more than 45 of 765 is another in 0.07% of a picture of the rice (0.41 before) and 0.08% of one of the maples (0.27) | `kinds` |
 | the same, for who goes on over it | 12 to 150 m ahead, at 30x from 30 m up | of the ground as large as it is in the walker's picture, by over 11 of 255 within a third of a second: giant forest 0.1%, all of it beyond 90 m (1.6% of what lies beyond 120 m; 0.8% since they give way over 31 m and not 15) | `floor` |
 | the nearer far picture to the further | 336 to 361 m ahead | 0.0% at all three (up to 2.1% that morning) | `kinds` |
 | the further one to none | from 0.7 of its half width | pales; it ended at a line | |
@@ -203,7 +205,7 @@ were made with (`--here`: by the code as it is; `--full`: as large as it was, fo
 
 **One size, and kept** (the owner, 2026-12-24: "on laptop sometimes the res flips between low and high"). A slow machine draws the picture smaller. It is set when the page is opened, before the first picture, by what a frame takes, and by what this graphics chip
 was found to hold before (kept in the browser by the chip's name: a laptop has two). (A chip is slow for its first moments, 28 ms a frame on the owner's laptop where it takes 12.8 on the walk: `Sizer.wake` keeps it at it first.) **How far off the finer trees begin** is found the same way, once, before the first picture, and kept with the size (`Sizer.far`): by what this card takes for a million triangles, a frame as it is against one with nothing in it, so that it does not matter at which place the page is
-opened; it is the most that leaves a quarter of the time to spare in the giant forest (17, 13.2 or 10.7 million triangles there). Another is believed only if it is clearly so in two visits on end. While one looks it only goes down: after twelve slow seconds on end (four, if much too slow) in which nothing was going on that is soon over, and then the old picture melts into
+opened; it is the most that leaves a quarter of the time to spare in the giant forest (17, 13.2 or 10.7 million triangles there). Another is believed only if it is clearly so in two visits on end. (Whatever else is at work on the card makes it slower, our own jobs on the owner's laptop too: twice as slow, 2026-12-24. So of up to three looks the quickest counts, and what a slow first visit chose is put right after two good ones; before that it took six, or stayed.) While one looks it only goes down: after twelve slow seconds on end (four, if much too slow) in which nothing was going on that is soon over, and then the old picture melts into
 the new. It goes up again but once in a visit, after twenty minutes, on a wall. `node sizer.mjs` counts the changes on thirteen made-up machines; `--old` shows how it used to go to and fro.
 
 **On a small picture** (the first phone, an Adreno 640, drew 18 frames a second at 288x394; 2026-12-23) `fine` in `main.ts` says how fine a picture is against a wall's: trees change

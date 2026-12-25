@@ -27,7 +27,7 @@ me... You can queue up changes in the staging branch then merge batches of them 
 | --- | --- | --- | --- |
 | Staging | `vista-staging` | none for the owner | The lead merges finished work from everybody's own branch. Everybody else pushes to their own branch only |
 | Integration | `vista-integration` | "Vista integration" (it was the test page) | **It never changes by itself.** The lead offers a batch on the board (`items/next-batch`), and brings it in when the owner presses the button; branch and page together |
-| Main | `main` | the regular preview | By a pull request from `vista-integration`, once the owner has approved it on the board (`items/merge-main`) |
+| Main | `main` | the public page, https://jhurricane96.github.io/babel-art/vista/ (open to anyone), and the regular preview on claude.ai | **Whatever comes onto `main` goes out by itself** (the owner, 2026-12-24: "Anything on main should get auto deployed"; `.github/workflows/pages.yml`). By a pull request from `vista-integration`, once the owner has approved it on the board (`items/merge-main`) |
 
 Before a batch is offered: the fixed list of twenty checks on that very version (`tools/strata-lab/painted/gate.txt`, on GitHub's machines; what fails there is looked at, not explained away), the checks that apply, both visits, and the tester has watched that build **running by itself** (no `?hold`), at the laptop's size, and said what they saw. What is said of a batch is
 what was measured; a suspect is called a suspect.

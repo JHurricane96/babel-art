@@ -10,8 +10,10 @@
 // browser (stand-ins.js). It opens local pages only; ffmpeg only makes a film out of pictures. --secs: how long a film will be, for its size.
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { gzipSync } from "node:zlib";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url)),
@@ -44,7 +46,11 @@ try {
     // (JSON inside a script: no < in it, or a page kept in it would end it)
     html = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#000}</style><body><script>window.JOB = ${JSON.stringify(job).replace(/</g, "\\u003c")};</script><script type="module">${safe(await bundle(join(HERE, "stand-ins.js"), "browser"))}</script>`;
   writeFileSync(out, html);
-  console.log(`${out}: ${(html.length / 1e6).toFixed(1)} MB, ${basename(script)} ${args.join(" ")}`);
+  // The same in parts for the page's database (a document holds 256 KiB, a call of db_write_files 960), named by what is in it.
+  const gz = gzipSync(html, { level: 9 }), packed = createHash("sha256").update(html).digest("hex").slice(0, 16), at = resolve(`${out}.parts`), n = Math.ceil(gz.length / 180000);
+  rmSync(at, { recursive: true, force: true }); mkdirSync(at, { recursive: true });
+  for (let i = 0; i < n; i++) writeFileSync(join(at, `${i}.json`), JSON.stringify({ d: gz.subarray(i * 180000, (i + 1) * 180000).toString("base64") }));
+  console.log(`${out}: ${(html.length / 1e6).toFixed(1)} MB, ${basename(script)} ${args.join(" ")}\n  in parts: packed: "${packed}", parts: ${n}   (db_write_files, op set, no more than four a call: code/${packed}-0 from ${join(at, "0.json")}${n > 1 ? ` ... code/${packed}-${n - 1} from ${n - 1}.json` : ""})`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
