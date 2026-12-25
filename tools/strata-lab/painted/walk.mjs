@@ -1348,7 +1348,8 @@ try {
         // (as on a phone: what stands far off is drawn as pictures, and those are taken as they are first needed, one kind in a frame)
         if (P.wood().cards) for (let k = 0; k < 8; k++) look();
         const pa = look();
-        for (const gi of [0, 1]) { const p = P.lay(gi); let on = true; p.then(() => (on = false)); while (on) { P.step(0); await rest(); } }
+        // (where it lies, and not round where we stand: the middle land stays as it is when the next place is less than 5 km off, and was held against another square of land)
+        for (const gi of [0, 1]) { const { x0, z0, cell, n } = G.now[gi].spec, p = P.lay(gi, x0 + (cell * n) / 2, z0 + (cell * n) / 2); let on = true; p.then(() => (on = false)); while (on) { P.step(0); await rest(); } }
         const b = keep(), B = stand(), pb = look();
         P.parts.light.noWood = false;
         const other = (x, y) => { let n = 0; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) n++; return n; };
