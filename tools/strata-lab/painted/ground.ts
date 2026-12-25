@@ -401,14 +401,24 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   bool fine = within(g0, q); vec4 g = fine ? g0 : within(g1, q) ? g1 : g2; vec2 f = (q - g.xy) / g.z; if (!fine) f += (vec2(vn3(vec3(w0 / g.z * 1.3, 3.0)), vn3(vec3(w0 / g.z * 1.3, 8.0))) - 0.5) * 1.1;
   // one biome's green goes over into the next's across some tens of metres, not at a line
   vec3 gr = vec3(0.0), le = vec3(0.0); vec4 fa = vec4(0.0), fb = vec4(0.0), fz = vec4(0.0); float soft = 0.0, got = 0.0, wide = fine ? 26.0 : g.z * 1.4, turn1 = 6.2832 * vn3(vec3(w0 / wide * 0.9, 17.0));
-  for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); if (b != 255) { gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
+  int by1 = 255, kd = -1; for (int k = 0; k < 5; k++) { float a = turn1 + float(k) * 2.5133; vec2 s = p + (k == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * wide * (0.45 + 0.75 * vn3(vec3(w0 / wide * 2.3, float(k) * 5.0)))); ivec2 o = ivec2(floor((s - g.xy) / g.z)); int b = int((fine ? texelFetch(k0, clamp(o, ivec2(0), ivec2(int(g0.w) - 1)), 0) : g == g1 ? texelFetch(k1, clamp(o, ivec2(0), ivec2(int(g1.w) - 1)), 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).g * 255.0 + 0.5); if (b != 255) { by1 = b; gr += biome(b, 0).rgb; le += biome(b, 1).rgb; got += 1.0; } }
   gr /= max(got, 1.0); le /= max(got, 1.0); vec4 ln = landN(p); float woods = smoothstep(0.08, 0.7, ln.a + 0.25 * (vn3(vec3(w0 / 11.0, 27.0)) - 0.5));
   ivec2 i = ivec2(floor(f)); vec2 u = smoothstep(0.18, 0.82, f - vec2(i)); vec3 c = vec3(0.0); grass = wet = 0.0; float dry = 0.0; vec3 dc = vec3(0.0);
-  int bs = 255; for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5; if (int(t.y) != 255) bs = int(t.y); }
+  int bs = 255; for (int k = 0; k < 4; k++) { ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5; if (int(t.y) != 255) (bs = int(t.y)), (kd = int(t.x)); }
+  // (with water at all four corners there is no country, and the bed had the earth of the table's first, white: at the foot of a terrace's wall it stood out of the water in pale spots. The tester, 2026-12-25)
+  #ifndef POOL
+  if (fine && bs == 255) bs = by1;
+  #endif
+  float high = fine ? landH(p) : 0.0;
   for (int k = 0; k < 4; k++) {
     ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5;
     float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = int(t.y); if (bi == 255) bi = bs == 255 ? 0 : bs;
-    vec3 x = kindColour(int(t.x), bi, stone, gr, le, woods, a, b); if (fine && b > 0.5) { float a1, b1; x = kindColour(${K.SHORE}, bi, stone, gr, le, woods, a1, b1); } if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
+    vec3 x = kindColour(int(t.x), bi, stone, gr, le, woods, a, b); if (fine && b > 0.5) { float a1, b1; x = kindColour(${K.SHORE}, bi, stone, gr, le, woods, a1, b1);
+      // (mud lies by the water and up to half a metre above it: up a terrace's wall it stood in red wedges as high as a man)
+      #ifndef POOL
+      float up = kd < 0 ? 0.0 : smoothstep(0.25, 0.8, high - texelFetch(h0, o, 0).r); if (up > 0.0) { x = mix(x, kindColour(kd, bi, stone, gr, le, woods, a1, b1), up); a = a1 * up; b = 1.0 - up; soft += w * up * (kd <= ${K.CONIFER} || kd == ${K.SAND} ? 1.0 : 0.0); }
+      #endif
+    } if (b < 0.5) { dc += x * w; dry += w; } c += x * w; grass += a * w; wet += b * w;
     int ki = int(t.x); if (b < 0.5) soft += w * (ki <= ${K.CONIFER} || ki == ${K.SAND} ? 1.0 : ki == ${K.SCREE} ? 0.75 : 0.0);
   }
   // (of one country at each place, not of several mixed: their patches are of other sizes, and mixed sizes tear the pattern where a cell ends. Its border wanders by some tens of metres, and frays)
@@ -476,7 +486,7 @@ export function terrain(lit: <M extends THREE.Material>(m: M) => M, sky: Record<
     let f = sh.fragmentShader;
     // (grass lets light through and stands every way, so it is lit more evenly than bare ground: the ground it covers is too, or its colour would change where the blades begin)
     f = swap(f, "#include <lights_lambert_pars_fragment>", swap(THREE.ShaderChunk.lights_lambert_pars_fragment, "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );", "float dotNL = saturate( dot( geometryNormal, directLight.direction ) ); dotNL = mix( dotNL, dotNL * 0.85 + 0.15, grassy );"));
-    f = swap(f, "#define LAMBERT", `#define LAMBERT\nfloat grassy = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
+    f = swap(f, "#define LAMBERT", `#define LAMBERT\n${water ? "#define POOL\n" : ""}float grassy = 0.0;\n${GUST}\n${NEARBY}\n${READ}\n${GROUND}\n${skyAt}\nvarying vec2 vP2; varying vec3 vAt; varying float vBed; float wetness; vec3 landNormal; ${water ? "varying vec2 vRun;" : ""}
       /** Lava: a crust that drifts and breaks, white-hot where it is open. */
 vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(vec3(w / 9.0, 203.0))) - 0.5); float t = windT * 0.05, a = vn3(vec3(q / 5.5 + vec2(t, 0.4 * t), 205.0 + t)), b = vn3(vec3(q / 1.7 + vec2(1.6 * t, 0.0), 207.0 + 2.0 * t)); float open = 1.0 - smoothstep(0.02, 0.24, abs(a - 0.5) + 0.22 * (b - 0.35)); return mix(vec3(0.42, 0.05, 0.008), vec3(3.6, 1.15, 0.16), open * open) * (0.75 + 0.5 * b); }
       vec2 ripples(vec2 q, float t) { return vec2(vn3(vec3(q * vec2(0.9, 1.7) + vec2(t * 0.2, 0.0), t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.9, 4.7), 7.0 + t * 0.8)) - 0.5), vn3(vec3(q * vec2(1.1, 1.6) + 40.0, 3.0 + t * 0.35)) - 0.5 + 0.6 * (vn3(vec3(q * vec2(2.6, 4.4) + 9.0, t * 0.8)) - 0.5)); }
