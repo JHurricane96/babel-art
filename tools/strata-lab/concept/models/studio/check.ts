@@ -19,7 +19,7 @@ import { SHRUBS, shrubBudget } from "../painted-shrubs";
 
 const BUDGET = [1500, 13500, 40000];
 const ALOFT = ["skystone", "painted-hanggreen"]; // these hang in the air, or on a wall: the rules about the ground do not apply, and they carry trees
-const OVER = ["painted-giant", "painted-ropebridge"]; // these lie over a gorge: what hangs from them hangs below both rims
+const OVER = ["painted-giant", "painted-ropebridge", "painted-edgehouse", "painted-washline", "painted-flagline"]; // these lie over a gorge: what hangs from them hangs below both rims
 // the broadleaves are heavier than the conifers near the camera: their crowns are leaves all through
 const ROOMY: Record<string, number> = { skystone: 3, willow: 2.4, beech: 2.4, oak: 2.4, maple: 2.2, poplar: 1.8, pine: 2.4, birch: 1.4, "ancient-oak": 3.6, house: 1.8, townhouse: 1.13 }; // triangles a model may have at detail 0, 1, 2
 // what is painted has triangles of its own; that each is one thing at every distance is sheet.ts's to check

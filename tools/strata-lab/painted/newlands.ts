@@ -359,6 +359,14 @@ export function isleOutline(k: number): { edge: [number, number][]; from: [numbe
   const at = Array.from({ length: N + 1 }, (_, i) => o.r * Math.sin((i / N - 0.5) * Math.PI)), [a, b] = REACHES[k];
   return { edge: [...at.map((u): [number, number] => [u, isleSide(k, u, 1)]), ...at.reverse().map((u): [number, number] => [u, -isleSide(k, u, -1)])], from: [0, (a - b) / 2] };
 }
+/** So many metres along an island's rim from where the way comes onto it, to one side: metres on from its middle, to the right, and by how much its face is turned from straight out toward straight on. */
+export function onRim(k: number, side: 1 | -1, metres: number): { ds: number; dd: number; turn: number } {
+  const r = ISLES[k].r, v = (u: number) => isleSide(k, u, side);
+  let u = -r + 0.5, left = metres;
+  while (left > 0 && u < r - 1) { const step = 0.25, l = Math.hypot(step, v(u + step) - v(u)); left -= l; u += step; }
+  // (its line over the breadth of a house: the rim's small notches do not turn one)
+  return { ds: u, dd: side * v(u), turn: -side * Math.atan((v(u + 4) - v(u - 4)) / 8) };
+}
 /** Where the ridge's watch tower stands (m on from the island's middle, m to the right of the way), and how high over the way. */
 export const RIDGE = { watch: [-9, -25], high: 35 } as const;
 /** On the great island (m on from its middle, m to the right of the way): the crag the castle stands on and how high its head is, the horn behind it, and its lake (how large, and how high its water lies over the way). */

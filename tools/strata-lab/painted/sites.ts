@@ -3,6 +3,7 @@
 import { marksOf } from "./marks";
 import { towerFire } from "../concept/models/painted-headland";
 import { lightFire } from "../concept/models/painted-lighttower";
+import { edgeFlue } from "../concept/models/painted-overhang";
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
@@ -282,7 +283,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     for (const { r, ...p } of l) p.model.startsWith("folk-") ? folk.push({ kind: p.model, x: p.x, z: p.z, fx: p.fx, fz: p.fz }) : (p.model === "windmill" ? parts.push(...mill("windmill", { ...p, fine: 2 }, p.params)) : parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]));
     // (whose hearth smokes, and the fire of a tower)
     for (const p of l) {
-      const f = p.model === "timberhouse" && p.params.lit ? timberFlue(p.seed, p.params) : p.model === "firetower" && p.params.lit ? towerFire(p.seed) : p.model === "lighttower" && p.params.lit ? lightFire(p.seed) : undefined;
+      const f = p.model === "timberhouse" && p.params.lit ? timberFlue(p.seed, p.params) : p.model === "edgehouse" && p.params.lit ? edgeFlue(p.seed, p.params) : p.model === "firetower" && p.params.lit ? towerFire(p.seed) : p.model === "lighttower" && p.params.lit ? lightFire(p.seed) : undefined;
       if (f) smoke.push([p.x + p.size * (f[0] * p.fx + f[2] * p.fz), p.y + p.size * f[1], p.z + p.size * (f[0] * p.fz - f[2] * p.fx)]);
     }
   } else if (kind === "skystone") {
