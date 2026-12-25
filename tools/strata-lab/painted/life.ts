@@ -50,6 +50,7 @@ const LIVES: Record<string, Partial<Record<Habit, [bird: string, every: number, 
   "Misty moor": { skein: ["crane", 80, 3, 9] },
   "Flooded forest": { skein: ["egret", 55, 4, 10], stream: ["parakeet", 60, 6, 14] },
   "Floating islands": { circle: ["eagle", 60, 1, 2] },
+  "Glowing caves": { stream: ["swallow", 70, 10, 20] },
   "High pass": { circle: ["eagle", 50, 1, 3] },
 };
 for (const r of REGIONS) if (!LIVES[r.name]) throw new Error(`which birds has ${r.name}?`);

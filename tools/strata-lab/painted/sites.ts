@@ -13,6 +13,7 @@ import type { MeshData, Model, Params } from "../concept/models/types";
 import { burnfalls, chutes, outlets, pour } from "./falls";
 import { isle } from "./island";
 import { cloven } from "./cloven";
+import { caveroof } from "./cavern";
 import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree } from "./canyon";
 import { hash2 } from "../vista/common";
 import { G, biomeAt, ground, tops } from "../vista/land";
@@ -78,7 +79,7 @@ interface Part {
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** Shapes that are the page's own: what one is to stand on. */
-const OWN: Record<string, Model> = { isle, pour, burnfalls, cloven, canyonroof, canyonbrow, canyonfalls, canyonlights, onetree };
+const OWN: Record<string, Model> = { caveroof, isle, pour, burnfalls, cloven, canyonroof, canyonbrow, canyonfalls, canyonlights, onetree };
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
   const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(OWN[p.model] ?? LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
     n = all.reduce((a, { m }) => a + m.positions.length / 3, 0),
@@ -197,14 +198,14 @@ const HOME: Partial<Record<number, string[]>> = {
   };
 /** The regions' own (regions.ts): what people build is part of what one knows a country by. */
 const OWN_HOME: Record<string, string[]> = {
-    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"], "High meadows": ["timber", "log"],
+    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"], "High meadows": ["timber", "log"], "Cavern woods": ["log"],
   },
   homesOf = (biome: number) => (OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1]),
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
 /** Great things that stand alone in empty country (the artist's; the owner, 2026-12-23: dunes and ice are "too plain"): how far each reaches (m), how uneven the ground under it may be, how far from the way at least,
  * how many of a kind together, whether it lies along the way (its x) or faces it (its z). */
 interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number; /** A handful of them close together, all of one size and unlike, their doors (their x) to us. */ close?: boolean }
-const NO_SKYSTONE = new Set(["Great canyon", "Canyon gardens", "Sea cliffs", "Fjord", "Tidal sand", "Misty moor", "Flooded forest", "Floating islands", "Cloud valley"]);
+const NO_SKYSTONE = new Set(["Great canyon", "Canyon gardens", "Sea cliffs", "Fjord", "Tidal sand", "Misty moor", "Flooded forest", "Floating islands", "Cloud valley", "Glowing caves", "Cavern woods"]);
 const GREAT: Record<string, Record<string, Great>> = {
   "Sand dunes": {
     // (the owner, 2026-12-24: "ship in desert is weird", and of the ice arch, spires and fall: "I don't know what they are": none of those)
@@ -269,7 +270,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   if (kind === undefined && great && R(6) < 0.8) kind = "great";
   kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
   // (nobody pitches a tent on the canyon's rim, before the view: its town comes with the peoples)
-  if ((kind === "hamlet" || kind === "lone") && ["Great canyon", "Canyon gardens", "Floating islands", "Cloud valley"].includes(BIOMES[biome]?.name ?? "")) kind = "wayside";
+  if ((kind === "hamlet" || kind === "lone") && ["Great canyon", "Canyon gardens", "Floating islands", "Cloud valley", "Glowing caves"].includes(BIOMES[biome]?.name ?? "")) kind = "wayside";
   // (and no rock hangs before its wall, or in the fjord: each of these has a great thing of its own)
   if (kind === "skystone" && NO_SKYSTONE.has(BIOMES[biome]?.name ?? "")) return undefined;
   if (kind === "mark" && of!.startsWith("lookout:")) {
