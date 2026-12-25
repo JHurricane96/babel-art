@@ -39,7 +39,7 @@ const MARKS: Record<string, () => Piece[][]> = {
       [{ model: "sailboat", seed: 1, s: 3090, d: 46, round: 0.6, up: -0.5 }, { model: "sailboat", seed: 4, s: 3132, d: 72, round: 2.1, up: -0.5 }],
       // (a farm in the fjord: by the path, looking at the water; and its neighbours' on a ledge across, 155 m up in a hanging valley, with a ladder down)
       [{ model: "fjordhouse", seed: 0, s: 4470, d: -44, to: "out", round: 0.15 }, { model: "fjordhouse", seed: 1, s: 4494, d: -50, to: "out", round: -0.2 }, { model: "hayrack", seed: 0, s: 4452, d: -34, round: 0.3 }],
-      [{ model: "fjordhouse", seed: 3, s: 4660, d: coastEdge(4660) + 318, to: "out", round: Math.PI }, { model: "fjordhouse", seed: 2, s: 4682, d: coastEdge(4660) + 322, to: "out", round: Math.PI - 0.3 }, { model: "hayrack", seed: 1, s: 4671, d: coastEdge(4660) + 334 }],
+      [{ model: "fjordhouse", seed: 3, s: 4675, d: coastEdge(4660) + 309, to: "out", round: Math.PI }, { model: "fjordhouse", seed: 2, s: 4691, d: coastEdge(4660) + 312, to: "out", round: Math.PI - 0.3 }, { model: "hayrack", seed: 1, s: 4661, d: coastEdge(4660) + 315 }],
     ];
   },
   "Great canyon": () => [
@@ -59,6 +59,10 @@ const MARKS: Record<string, () => Piece[][]> = {
     // (its gate looks at the way)
     [{ model: "castle", seed: 0, s: MOOR.castle[0], d: MOOR.castle[1], to: "out" }],
     // (the brook and the flooded forest's channels are bridged by works.ts, as every stream across the way is)
+    // (peat is dug by the bog, and dries in rows; an old cutting further on; a hut by the brook; stones with lines cut into them, where ways part)
+    [{ model: "painted-peatcut", seed: 0, s: 1096, d: 26, to: "out", round: Math.PI }, { model: "painted-peatcut", seed: 1, s: 1110, d: 32, round: 0.4 }, { model: "painted-peatcut", seed: 3, s: 1084, d: 34, round: 0.2 }],
+    [{ model: "painted-moorhut", seed: 0, s: 2390, d: -34, to: "out", round: 0.2 }, { model: "painted-peatcut", seed: 1, s: 2408, d: -40, round: 1.2 }],
+    [{ model: "painted-waystone", seed: 0, s: 640, d: -6.5, to: "out" }], [{ model: "painted-waystone", seed: 1, s: 2860, d: 6.2, to: "out", round: Math.PI }], [{ model: "painted-waystone", seed: 2, s: 4420, d: -7, to: "out" }],
   ],
   "Flooded forest": () => [
     // (its flight of steps looks at the way)
@@ -94,6 +98,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));
