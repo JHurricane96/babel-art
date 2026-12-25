@@ -247,7 +247,7 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   let the ground rise along a line that wanders, and moves up to a metre of land along the border. (What it tells of the blue ice, 0.68 km, and the flower hills, 14.82 km of 20261224, are curves of a lead and of a river.)
 - **Crests beside gorges** (the same, 2026-12-24): where a river runs 35 to 100 m deep past a lake, the bank between them falls steeply. `pools.ts` still counts some twenty of them in five worlds as walls (102 before),
   none of them within 900 m of a way (`shores.ts`).
-- **Floating islands: a shadow on their rock changes in one frame** (25 December, trial day, 15.45 km, 3.3 m on: 14 places at once, the largest 40 squares by 28 of 255; not there with `--less=built`; `walk.mjs onward --at=15.45 --far=4.2`
-  with `LANDS=new`). On the same rock some shadows have square steps (Floating islands s 1900, 46 degrees to the left; 9.33 km of the day before). Both look like one and the same cause: which islands throw a sharp shadow, and how fine it is
-  so far off. For the second programmer, after the rice.
+- **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left; 9.33 km of the day). Suspect: such a rock lies outside the sharp shadows and has only the far ones,
+  whose points are metres wide. (That all sharp shadows there changed in one frame, 15.45 km, is mended: the square they lie in followed the ground, which ends at an island's edge. It now slides, `lain` in `main.ts`; 14 seams before, none after.)
+- **The meadow's light changes at once at 9.05 km of the trial day** (`walk.mjs onward --at=9.05`: 16 seams, the largest 7 squares by 12 of 255; 25 December). Not looked into.
 - **Party on the large stone: the guide snaps round by 18 degrees in one frame** when the hand is given (`walk.mjs leaps`, 1x; standing still). Goes with the change to three adults.
