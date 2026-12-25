@@ -996,7 +996,8 @@ try {
         if (without.includes("far")) L.noWood = true; if (without.includes("sharp")) L.sun.castShadow = false; for (const [n, o] of [["trees", P.wood().group], ["low", P.low().group], ["grass", P.parts.grass.group], ["built", P.works.group]]) o.visible = !without.includes(n);
         const yaw = P.eye.yaw, pitch = up > 5 ? -0.4 : 0, frame = (dt) => { P.step(dt); P.eye.yaw = yaw; P.eye.pitch = pitch; P.draw(dt); };
         P.eye.up = up; for (let k = 0; k < 60; k++) frame(1 / 30), k % 4 || (await rest()); while (P.busy()) frame(0), await rest(4); for (let k = 0; k < 40; k++) frame(1 / 30), await rest();
-        P.watch(true); frame(0); let was = grab(), shot = show && full(); const seams = [], dt = 1 / 30, v = 1.4 * pace, total = new Float32Array(X * Y); let use = L.woodAt.map((o) => o.use).join(), lists = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])], n = 0, begun = 0;
+        // (to look on from behind, all that stands about is chosen anew, spread over some frames: until that is done nothing is held against the picture. A bush's shadow came one frame late at 9.14 km of the trial day, in the first frame only, and is not there with this)
+        P.watch(true); for (let k = 0; k < 8; k++) frame(0), await rest(); while (P.busy()) frame(0), await rest(4); frame(0); let was = grab(), shot = show && full(); const seams = [], dt = 1 / 30, v = 1.4 * pace, total = new Float32Array(X * Y); let use = L.woodAt.map((o) => o.use).join(), lists = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])], n = 0, begun = 0;
         for (let m = 0; m < far; m += v * dt) {
           // (looked at from no further behind than that: what is seen is then what the walker sees, but for what lies beside us)
           if (back && m - begun > back) { begun = m; P.watch(false); P.watch(true); for (let k = 0; k < 3; k++) frame(0); was = grab().slice(); if (show) shot = full(); lists = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])]; use = L.woodAt.map((o) => o.use).join(); }
@@ -1890,7 +1891,9 @@ try {
     let bad = 0;
     for (const p of opt("paces", "1,6,30").split(",").map(Number)) {
       const r = await page.evaluate(async ([pace, fps, secs, at]) => {
-        const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a || 1e-9))); return t * t * (3 - 2 * t); }, out = { frames: 0, followed: 0, gone: {}, came: {}, ways: [], km: 0 };
+        const P = painted, rest = () => new Promise((f) => setTimeout(f, 0)), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a || 1e-9))); return t * t * (3 - 2 * t); }, out = { frames: 0, followed: 0, gone: {}, came: {}, ways: [], km: 0, hidden: 0 },
+          // (by how much the land stands over the line from the eye to a thing's top, at the most (m): more than 0 and it is behind a hill. The page leaves out what is, a tile of 64 m at a time, and that may come and go as it likes)
+          over = (x, top, z) => { const e = P.parts.cam.position, o = P.origin(), ex = e.x + o.x, ez = e.z + o.z, n = Math.ceil(Math.hypot(x - ex, z - ez) / 1.5); let most = -1e9; for (let i = 2; i < n - 1; i++) { const k = i / n; most = Math.max(most, P.parts.grids.land(ex + (x - ex) * k, ez + (z - ez) * k) - (e.y + (top - e.y) * k)); } return most; };
         for (const km of at.length ? at : [undefined]) {
           if (km !== undefined) await P.stand(km * 1000);
           for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest();
@@ -1919,8 +1922,12 @@ try {
                 if (high < 5) continue;
                 out.followed++;
                 const say = (to) => { const g = Math.min(4, Math.floor(d / 20)) * 20; (to[`${names[wi]} at ${g}${g === 80 ? " m on" : `-${g + 20} m`}`] ??= [0, 0])[0]++; to[`${names[wi]} at ${g}${g === 80 ? " m on" : `-${g + 20} m`}`][1] = Math.max(to[`${names[wi]} at ${g}${g === 80 ? " m on" : `-${g + 20} m`}`][1], Math.round(high)); };
-                if (h && h[2] > 3 && h[0] > 0.8 && shown < 0.45) say(out.gone), out.ways.length < 6 && out.ways.push(`${(w.day / 1000).toFixed(3)} km: ${names[wi]} ${T[q * 6 + 4]} gone at ${d.toFixed(0)} m (${h[0].toFixed(2)} to ${shown.toFixed(2)}), in ${(lists.get(q) ?? []).length} lists`);
-                if (h && h[2] > 3 && h[0] < 0.2 && shown > 0.7) say(out.came);
+                const went = h && h[2] > 3 && h[0] > 0.8 && shown < 0.45, came = h && h[2] > 3 && h[0] < 0.2 && shown > 0.7;
+                if (!went && !came) continue;
+                const by = over(T[q * 6], T[q * 6 + 1] + told[q * n], T[q * 6 + 2]);
+                if (by > 0.1) { out.hidden++; if (out.hidden < 4) out.ways.push(`${(w.day / 1000).toFixed(3)} km: ${names[wi]} ${went ? "gone" : "come"} at ${d.toFixed(0)} m, ${high.toFixed(0)} points high, behind a hill: the land stands ${by.toFixed(1)} m over the line to its top`); continue; }
+                if (went) say(out.gone), out.ways.length < 9 && out.ways.push(`${(w.day / 1000).toFixed(3)} km: ${names[wi]} ${T[q * 6 + 4]} gone at ${d.toFixed(0)} m (${h[0].toFixed(2)} to ${shown.toFixed(2)}), in ${(lists.get(q) ?? []).length} lists; the line to its top is ${(-by).toFixed(1)} m clear of the land`);
+                if (came) say(out.came);
               }
               // (what was in the picture and is not in the land any more)
               for (const [id, h] of was[wi]) if (!now.has(id) && h[0] > 0.8 && h[2] > 3 && h[3] > 5) {
@@ -1937,7 +1944,7 @@ try {
       }, [p, Number(opt("fps", 17)), Number(opt("s", 20)), opt("at", "").split(",").filter(Boolean).map(Number)]);
       const list = (o) => Object.entries(o).sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, h]]) => `${n} ${k} (the largest ${h} points high)`).join(", ") || "none", n = Object.values(r.gone).reduce((a, x) => a + x[0], 0), m = Object.values(r.came).reduce((a, x) => a + x[0], 0);
       bad += n + m;
-      tell(!(n + m), `${p}x, ${r.km.toFixed(1)} km, ${r.frames} frames, ${opt("fps", 17)} a second: gone while in the picture: ${list(r.gone)}; there all at once: ${list(r.came)}`);
+      tell(!(n + m), `${p}x, ${r.km.toFixed(1)} km, ${r.frames} frames, ${opt("fps", 17)} a second: gone while in the picture: ${list(r.gone)}; there all at once: ${list(r.came)}${r.hidden ? `; and ${r.hidden} went or came behind a hill, where nobody sees it` : ""}`);
       for (const t of r.ways) console.log(`     ${t}`);
     }
     console.log("stays", since());
