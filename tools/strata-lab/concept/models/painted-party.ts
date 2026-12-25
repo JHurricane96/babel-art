@@ -11,7 +11,7 @@
 // pushes off and the foot that lands stay where they are put.
 import { reach } from "./creature";
 import { Mesh, type V3, add, along, clamp, cross, dot, hex, lerp, mix, mul, norm, smooth, sub, tone } from "./mesh";
-import { type Held, worker } from "./people";
+import { type Held, type Stance, worker } from "./people";
 import { type Doing, beats, mixD, plain, rod, running, walking, wave } from "./painted-folk";
 import type { MeshData, Params } from "./types";
 
@@ -626,4 +626,10 @@ export function leapAt(name: string, t: number, gap: number, rise = 0): { u: num
 export function handed(gap: number, rise = 0) {
   const o = leapOf("party-old", gap, rise), k = old.tall / 1.75, g = guide.tall / 1.75, turn = (2 * Math.PI) / 3, [hx, hz] = [0.62 * g, -0.14 * g], c = Math.cos(turn), s = Math.sin(turn);
   return { x: o.lands + HAND[0] * k - (hx * c + hz * s), z: HAND[2] * k - (-hx * s + hz * c), turn, from: o.up + 0.55 * o.air, to: o.up + o.air + 0.52 * old.leap.down };
+}
+/** One of the three plain ones in a stance of somebody else's, pack on the back, as a mesh of 1.75 m body metres: what hangs on a skeleton (../../painted/motion/skin.ts). `packed`: from which point on it is the pack's. */
+export function partyBody(name: string, detail: number, d: Stance): { mesh: MeshData; packed: number; broad: number } {
+  const t = WHO[name], k = t.tall / 1.75, make = (more: boolean) => worker(t.seed, { ...t.wears, height: t.tall, detail, gait: "stand" }, { stance: d, headed: t.headed, more: more ? (m, h) => t.more(m, h, d, "walk", 0, detail) : undefined }).mesh, mesh = make(true);
+  for (let i = 0; i < mesh.positions.length; i++) mesh.positions[i] /= k;
+  return { mesh, packed: make(false).positions.length / 3, broad: t.broad ?? 1 };
 }
