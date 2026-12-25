@@ -263,17 +263,30 @@ const giant: Model = (seed, P) => {
   const beside = (x: number, s: number, z = 0.95): V3 => [x, hump(x, z) - 0.07, s * z];
   [[-0.72, -1, 2.3], [-0.5, 1, 1.5], [-0.42, 1, 2.6], [-0.1, -1, 1.7], [0.12, 1, 1.2], [0.36, -1, 2.5], [0.42, -1, 1.4], [0.66, 1, 2]].forEach(([u, s, h], i) => sapling(Y, R, beside((u + 0.05 * Math.sin(i * 3 + ph)) * e, s), h * r_(R, 0.85, 1.15), s));
   for (let i = 0; i < 22; i++) ferns(Y, R, beside(lerp(-0.92, 0.76, (i + R() * 0.7) / 22) * e, i % 2 ? 1 : -1, r_(R, 0.8, 1.15)), r_(R, 0.45, 0.8), i % 2 ? 1 : -1);
-  for (let i = 0; i < [14, 34, 80][detail]; i++) {
-    const s = i % 2 ? 1 : -1,
-      // in curtains, not one by one
-      x = clamp(lerp(-0.8, 0.8, ((Math.floor(i / 5) * 0.618) % 1)) * e + r_(R, -1.1, 1.1), -span / 2 + 0.6, span / 2 - 0.6),
-      a = r_(R, -0.5, 0.15),
-      p: V3 = [x, lie(x) + Math.sin(a) * girth(x) * 1.02, s * Math.cos(a) * girth(x) * 1.02],
-      L = (0.5 + 2.4 * R() ** 2) * [1.4, 1.1, 1][detail],
-      w = [0.3, 0.16, 0.1][detail] * r_(R, 0.7, 1.3),
-      g = ramp(MOSS, 0.2 + 0.6 * R());
-    dab(Y.leaf, p, along(p, UP, -L, [0.1, 0, s * 0.1], 0.5), [1, 0, 0], w, norm([0, 0.3, s]), tone(g, 0.85), g, 0, 0.35, 0.85);
-    if (detail === 2) dab(Y.leaf, along(p, [1, 0, 0], 0.08), along(p, UP, -0.6 * L, [0.2, 0, s * 0.05], 0.7), [1, 0, 0], w * 1.3, norm([0, 0.4, s]), tone(g, 0.7), tone(g, 1.05), 0, 0.25, 0.85);
+  // (over the gorge they hang below the rims: leaves are lifted to a model's own ground otherwise, and all these ended in one line along its side)
+  Y.leaf.aloft = true;
+  // in beards, a few and none like the next: longest somewhere near their middle, ragged, from where its side turns under
+  for (let i = 0; i < [5, 8, 11][detail]; i++) {
+    const s = R() < 0.5 ? 1 : -1,
+      wide = 0.5 + 2.2 * R() ** 1.6,
+      x0 = clamp((((i + 0.8 * R()) / [5, 8, 11][detail]) * 1.7 - 0.85) * e, -span / 2 + 1.4, span / 2 - 1.4),
+      a0 = r_(R, -0.75, -0.35),
+      long = r_(R, 0.5, 1.7) * (0.6 + 0.3 * wide),
+      peak = r_(R, 0.25, 0.75),
+      n = Math.max(3, Math.round((wide * [3, 7, 15][detail]) / (0.7 + 0.3 * wide)));
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.7 * R()) / n,
+        x = x0 + (t - 0.5) * wide,
+        a = a0 + 0.5 * (R() - 0.5),
+        p: V3 = [x, lie(x) + Math.sin(a) * girth(x) * 0.97, s * Math.cos(a) * girth(x) * 0.97],
+        L = long * (0.3 + 0.7 * Math.max(0, 1 - Math.abs(t - peak) * 1.5)) * r_(R, 0.4, 1.1),
+        w = [0.42, 0.26, 0.2][detail] * r_(R, 0.7, 1.25),
+        g = tone(ramp(MOSS, 0.05 + 0.4 * R()), 0.74),
+        sway = r_(R, -0.06, 0.06) * L;
+      // (broad at its root, and thinning out from its upper half on)
+      dab(Y.leaf, p, along(p, UP, -0.62 * L, [1, 0, 0], sway), [1, 0, 0], w, norm([0, 0.25, s]), tone(g, 0.8), g, 0.04, 0.3, 0.9);
+      if (detail) dab(Y.leaf, along(p, UP, -0.3 * L, [1, 0, 0], 0.3 * sway), along(p, UP, -L, [1, 0, 0], 1.5 * sway), [1, 0, 0], w * 0.6, norm([0, 0.35, s]), g, tone(g, 1.12), 0.02, 0.2, 0.9);
+    }
   }
   return built(Y, [0, 0], 0);
 };

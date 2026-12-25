@@ -19,6 +19,7 @@ import { SHRUBS, shrubBudget } from "../painted-shrubs";
 
 const BUDGET = [1500, 13500, 40000];
 const ALOFT = ["skystone", "painted-hanggreen"]; // these hang in the air, or on a wall: the rules about the ground do not apply, and they carry trees
+const OVER = ["painted-giant", "painted-ropebridge"]; // these lie over a gorge: what hangs from them hangs below both rims
 // the broadleaves are heavier than the conifers near the camera: their crowns are leaves all through
 const ROOMY: Record<string, number> = { skystone: 3, willow: 2.4, beech: 2.4, oak: 2.4, maple: 2.2, poplar: 1.8, pine: 2.4, birch: 1.4, "ancient-oak": 3.6, house: 1.8, townhouse: 1.13 }; // triangles a model may have at detail 0, 1, 2
 // what is painted has triangles of its own; that each is one thing at every distance is sheet.ts's to check
@@ -61,7 +62,7 @@ function scan(tag: string, meshes: MeshData[]): number {
         if (m.kind === "bark" && !ALOFT.some((a) => tag.startsWith(a)) && m.positions[i * 3 + 1] <= 0.01 && m.wind[i] > 0.001) fail(`${tag}: the stem moves at the ground`);
       }
     // foliage must not reach under the ground
-    if (m.kind === "foliage" && !ALOFT.some((a) => tag.startsWith(a))) for (let i = 0; i < nv; i++) if (m.positions[i * 3 + 1] < -0.05) return fail(`${tag}: foliage under the ground`), tris;
+    if (m.kind === "foliage" && ![...ALOFT, ...OVER].some((a) => tag.startsWith(a))) for (let i = 0; i < nv; i++) if (m.positions[i * 3 + 1] < -0.05) return fail(`${tag}: foliage under the ground`), tris;
   }
   return tris;
 }

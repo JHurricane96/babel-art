@@ -139,7 +139,7 @@ const MARKS: Record<string, () => Piece[][]> = {
     // (picking, step by step)
     [who(5, "folk-hoe-2", -150, -27, 0.6), who(5, "folk-hoe", -132, -40, 2.1), who(5, "folk-pails", -112, -12, 1.5), who(5, "folk-hoe-2", -60, -30, 3.6)],
     [who(5, "folk-hoe", 24, -28, 1.1), who(5, "folk-hoe-2", 44, -44, 2.7), who(5, "folk-sit-2", 66, -24, 1.4), who(5, "folk-child", 58, -15, 4.4), who(5, "folk-hoe", 108, -32, 0.3)],
-    [{ model: "windmill", seed: 1, params: { lit: 0.4 }, s: 3268, d: -128, to: "out", size: 1.1 }],
+    [{ model: "windmill", seed: 1, params: { lit: 0.4 }, s: 3268, d: onStep(5, -6, -128), to: "out", size: 1.1 }],
     [{ model: "moorhut", seed: 1, params: { lit: 1 }, s: 3560, d: -36, to: "out" }],
     // the mountain that has come apart: seen from the first bridge on (the concept session's idea, 2026-12-25; it stands here so that one can judge it at its size, and goes again if the owner takes another)
     [{ model: "cloven", s: 2720, d: -830, at: "air", up: -90 }],
