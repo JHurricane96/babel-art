@@ -352,18 +352,21 @@ const lotusbed: Model = (seed, P) => {
 
 // ------------------------------------------------------------
 
-export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [150, 2000, 12000], halfwood: [150, 1700, 10000], flamewood: [150, 2000, 12000], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
+export const FLOOD_BUDGET: Record<string, number[]> = { rootwood: [150, 2000, 12000], halfwood: [150, 1700, 10000], flamewood: [165, 2180, 14500], boardwalk: [260, 520, 900], flatboat: [900, 2400, 6000], lotusbed: [420, 1400, 5200] };
 export const FLOOD_GROWN: Record<string, [(g: Grow, habit: number) => Style, [number, number]]> = { rootwood: [(g, b) => rootwood(g, b), [12, 16]], halfwood: [(g, b) => rootwood(g, b, true), [6.4, 8.2]] };
 const kept = new Map<string, Plan>();
 /** What has fallen from a tree in flower and lies on the water: loose lines and curls of petals, thickest under the crown, carried off to one side. */
 function fallen(p: Plan, detail: number, seed: number, cs: V3[]): MeshData {
-  const m = new Mesh("bark"), wide = Math.max(...p.masses.map((c) => Math.hypot(c.c[0], c.c[2]) + c.rx)), way = seed * 1.7, n = [7, 90, 420][detail], size = [1.5, 0.42, 0.2][detail];
+  const m = new Mesh("bark"), wide = Math.max(...p.masses.map((c) => Math.hypot(c.c[0], c.c[2]) + c.rx)), way = seed * 1.7, n = [21, 270, 1260][detail], size = [0.55, 0.15, 0.07][detail];
   for (let i = 0; i < n; i++) {
     // (in some twelve drifts, each a bent line of them)
     const line = i % (detail ? 13 : 7), e = (k: number) => h1(i * 3.71 + k * 1.93 + seed), a0 = line * 2.39996 + seed, d0 = wide * (0.2 + 0.6 * h1(line * 7.3 + seed)), s = (e(1) - 0.5) * 2, c: V3 = add(mul(azel(a0, 0), d0), mul(azel(way, 0), 0.2 * wide)),
       a1 = way + 0.9 * Math.sin(line * 1.9), L = wide * lerp(0.12, 0.3, h1(line * 3.1 + seed)), b = add(add(c, mul(azel(a1 + 0.8 * s, 0), L * s)), mul(azel(a1 + Math.PI / 2, 0), (e(2) + e(3) - 1) * (detail ? 0.6 : 0.2) * (1.4 - Math.abs(s)))),
-      a = TAU * e(4), w = size * (0.7 + 0.7 * e(5)), col = ramp(cs, 0.35 + 0.6 * e(6)), y = 0.03 + 0.02 * e(7), at0 = (q: number, k: number): V3 => [b[0] + Math.cos(q) * w * k, y, b[2] + Math.sin(q) * w * k];
-    m.tri(m.v(at0(a, 1), col, UP, 0, 1), m.v(at0(a + 2.2, 0.6), col, UP, 0, 1), m.v(at0(a - 2.2, 0.6), col, UP, 0, 1));
+      a = TAU * e(4), w = size * (0.7 + 0.7 * e(5)), col = tone(ramp(cs, 0.1 + 0.6 * e(6)), 0.86), y = 0.03 + 0.02 * e(7), // (wet, they are darker than on the tree)
+       at0 = (q: number, k: number): V3 => [b[0] + Math.cos(q) * w * k, y + 0.012 * k * (e(8) - 0.3), b[2] + Math.sin(q) * w * k];
+    // (near by with a round end, from further off a mere fleck)
+    const round = ([[[0, 1], [2.2, 0.6], [-2.2, 0.6]], [[0, 1], [2.2, 0.6], [-2.2, 0.6]], i % 3 ? [[0, 1], [1.2, 0.74], [Math.PI, 0.7], [-1.2, 0.74]] : [[0.42, 1], [1.5, 0.78], [Math.PI, 0.8], [-1.5, 0.78], [-0.42, 1]]] as [number, number][][])[detail].map(([q, k]) => m.v(at0(a + q, k), col, UP, 0, 1));
+    for (let j = 1; j + 1 < round.length; j++) m.tri(round[0], round[j + 1], round[j]);
   }
   return m.done();
 }
@@ -385,7 +388,7 @@ export const FLOOD: Record<string, Model> = {
     // (its leaves get what its roots leave)
     const cs = P.inflower ? FLOWERS[habitOf(seed)] : null, roots = arches(p, detail, Math.floor(seed));
     if (cs) roots.push(fallen(p, detail, Math.floor(seed), cs.map(hex)));
-    const left = FLOOD_BUDGET[half ? "halfwood" : "rootwood"][detail] - roots.reduce((a, m) => a + m.indices!.length / 3, 0);
+    const left = FLOOD_BUDGET[cs ? "flamewood" : half ? "halfwood" : "rootwood"][detail] - roots.reduce((a, m) => a + m.indices!.length / 3, 0);
     return [...draw({ ...p, style: cs ? { ...p.style, bloom: { share: 0.62, cs } } : p.style, budget: [left, left, left] }, detail), ...roots].filter((m) => m.indices!.length);
   },
   boardwalk,

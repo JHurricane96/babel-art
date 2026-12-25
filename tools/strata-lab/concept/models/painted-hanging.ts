@@ -27,10 +27,13 @@ export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; det
     // tongues side by side, broad and narrow, some grown together, bare rock between others
     const all: { u: number; w: number; L: number; f: number }[] = [];
     for (let u = S.from, i = 0; u < S.to; i++) {
-      const f = o.full?.(u) ?? 0.4, w = 1 + (3 + 2.5 * f) * R() ** 1.8, mid = u + w / 2, L = Math.max(1.2, S.long(mid) * (0.16 + 0.84 * R() ** (1.5 - 0.6 * f))), gap = R() < 0.5 * (1 - f) + 0.04 ? 0.4 + 2.4 * R() * (1.2 - f) : -(0.3 + 0.25 * f) * w;
+      const f = o.full?.(u) ?? 0.4, one = !!o.full;
+      // (told how thickly, it is one mass that thins out from the water and ends: a scrap by itself on the bare rock looks stuck on)
+      if (one && f < 0.12) { u += 0.5; continue; }
+      const w = 1 + (3 + 2.5 * f) * R() ** 1.8, mid = u + w / 2, L = Math.max(1.2, S.long(mid) * (one ? 0.3 + 0.7 * f : 1) * (0.16 + 0.84 * R() ** (1.5 - 0.6 * f))), gap = R() < 0.5 * (1 - f) + 0.04 && !one ? 0.4 + 2.4 * R() * (1.2 - f) : -(0.3 + 0.25 * f) * w;
       if (mid + w / 2 < S.to) all.push({ u: mid, w, L, f: i * 7.3 + k * 31 + seed });
       // (and the moss along the seep itself, that joins them)
-      if (gap < 0 && R() < 0.8 + 0.2 * f) all.push({ u: mid + w / 2, w: 2.4 + (2 + 2 * f) * R(), L: (1.1 + 1.3 * R()) * (1 + f), f: i * 7.3 + 3.1 + k * 31 + seed });
+      if (gap < 0 && (R() < 0.8 + 0.2 * f || one)) all.push({ u: mid + w / 2, w: 2.4 + (2 + 2 * f) * R(), L: (1.1 + 1.3 * R()) * (1 + f), f: i * 7.3 + 3.1 + k * 31 + seed });
       u += w + gap;
     }
     for (const T of all) {
