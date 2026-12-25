@@ -10,6 +10,8 @@ import { type GridSpec, KIND, TREE_KINDS, hash2, hypot2, hypot3, nearest } from 
 export interface Band {
   /** Where it is a floating island's (not 0), if there is one in it. */
   aloft?: Uint8Array;
+  /** Points by a cliff's edge to be told as part of it (below). */
+  corners?: number[];
   gi: number;
   r0: number;
   r1: number;
@@ -241,7 +243,28 @@ export function buildBand(gi: number, r0: number, r1: number, g: GridSpec, route
       if (t) trees.push(...t);
     }
   }
-  return { gi, r0, r1, h, nrm, road, kind, trees: gi === 0 ? Float32Array.from(trees) : undefined, aloft: up?.slice((r0 - ra) * n, (r1 - ra) * n), exact: sketch && ((o) => (sketch[((o % n) / PART) | 0] ? full(r0 + Math.floor(o / n), o % n) : undefined)) };
+  // Where the edge of a cliff runs aslant across the grid, a point can have level ground to all four sides and the drop only across a corner. It counted as level, and the triangle that hangs from it down the wall (or
+  // stands up it from its foot) was as green as the meadow: a row of teeth. It is told with that slope, and what the ground is on it, as everywhere else along the edge. (Four numbers each: which point, how it leans to
+  // the east and north, its kind. The caller puts them in once it has planted: what grows goes by the point itself.)
+  const corners: number[] = [];
+  if (gi < 2)
+    for (let r = Math.max(r0, ra + 1); r < Math.min(r1, rb - 1); r++)
+      for (let c = 1; c < n - 1; c++) {
+        const i = (r - ra) * n + c,
+          y = groundH[i];
+        let most = 2.83 * cell,
+          u = 0,
+          v = 0;
+        for (let k = 0; k < 4; k++) {
+          const a = k & 1 ? 1 : -1, b = k & 2 ? 1 : -1, d = Math.abs(groundH[i + a + b * n] - y);
+          if (d > most && alike(i, i + a + b * n)) (most = d), (u = a), (v = b);
+        }
+        if (!u || wk[i] || sketch?.[(c / PART) | 0]) continue;
+        if (hypot2(groundH[i + 1] - groundH[i - 1], groundH[i + n] - groundH[i - n]) > 2.4 * cell) continue;
+        const s = (groundH[i + u + v * n] - y) / (2 * cell), nl = hypot3(s, 1, s), x = g.x0 + c * cell, z = g.z0 + r * cell;
+        corners.push((r - r0) * n + c, Math.round(((-u * s) / nl) * 127.5 + 127.5), Math.round(((-v * s) / nl) * 127.5 + 127.5), kindOf(x, z, y, most / (1.414 * cell), kind[((r - r0) * n + c) * 2 + 1]));
+      }
+  return { gi, r0, r1, h, nrm, road, kind, corners, trees: gi === 0 ? Float32Array.from(trees) : undefined, aloft: up?.slice((r0 - ra) * n, (r1 - ra) * n), exact: sketch && ((o) => (sketch[((o % n) / PART) | 0] ? full(r0 + Math.floor(o / n), o % n) : undefined)) };
 }
 
 /** Whether a cell grows a tree, if it is drawn `p` (0 to 1) there: thick in the woods, thinning to their edge; outside, a wood thins out into the open over some tens of metres (from a third of its density

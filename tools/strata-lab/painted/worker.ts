@@ -157,6 +157,8 @@ function work(job: any) {
     });
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from([...onTop(() => lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far)), ...own!.low]);
+    for (let i = 0, l = b.corners ?? []; i < l.length; i += 4) (b.nrm[l[i] * 4] = l[i + 1]), (b.nrm[l[i] * 4 + 1] = l[i + 2]), (b.kind[l[i] * 2] = l[i + 3]);
+    delete b.corners;
     // (how much of its shape is lost with fewer points is asked of the land below: that is what is drawn with fewer)
     const lies = b.aloft ? under(b.h, b.aloft, job.spec.n) : b.h;
     if (b.aloft) for (let i = 0; i < b.aloft.length; i++) if (b.aloft[i]) b.kind[i * 2 + 1] === 255 ? (b.kind[i * 2] |= ALOFT) : (b.kind[i * 2 + 1] |= ALOFT);
