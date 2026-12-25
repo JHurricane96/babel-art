@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)), [out, ...names] = process.argv.slice(2), rig = readFileSync(join(here, "rig.js"), "utf8"), N = 9,
-  acts = (names.length ? names : readdirSync(here).filter((f) => f.endsWith(".js") && !["rig.js", "look.js"].includes(f)).map((f) => f.slice(0, -3))).map((name) => { const text = readFileSync(join(here, `${name}.js`), "utf8"), [, at, secs] = text.match(/^\/\/ ([\d.]+) ([\d.]+) /); return { name, at: Number(at), secs: Number(secs), text: `${rig}\n${text}` }; });
+  acts = (names.length ? names : readdirSync(here).filter((f) => f.endsWith(".js") && !["rig.js", "look.js", "town.look.js"].includes(f)).map((f) => f.slice(0, -3))).map((name) => { const text = readFileSync(join(here, `${name}.js`), "utf8"), [, at, secs] = text.match(/^\/\/ ([\d.]+) ([\d.]+) /); return { name, at: Number(at), secs: Number(secs), text: `${rig}\n${text}` }; });
 writeFileSync(out, `const out = [], rest = () => new Promise((r) => setTimeout(r, 3)), own = P.step, still = async () => { while (P.busy()) { own(0); await rest(); } }, Fn = Object.getPrototypeOf(async () => {}).constructor;
 for (const a of ${JSON.stringify(acts)}) { try {
   await P.stand(a.at * 1000); await still(); P.walk(true, 1); const play = await new Fn("P", a.text)(P); let t = -5, us, far = 0, was, fast = 0; const sheet = document.createElement("canvas"), g = sheet.getContext("2d"); sheet.width = 1440; sheet.height = 810; const n = Math.round((a.secs + 5) * 30), at = Array.from({ length: ${N} }, (_, i) => 150 + Math.round(((n - 151) * i) / ${N - 1}));

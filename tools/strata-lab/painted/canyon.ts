@@ -6,7 +6,7 @@ import { type V3, Mesh, cross, hex, lerp, mix, norm, smooth, sub, tone, tube } f
 import { PAINTED } from "../concept/models/painted-kinds";
 import { vnoise } from "../vista/common";
 import { ground } from "../vista/land";
-import { DWELLINGS, OVERHANG, SPRING, canyonWay, overhangAt, overhangRoof, springWater } from "./newlands";
+import { CANYON, DWELLINGS, OVERHANG, SPRING, TOWN, canyonWay, overhangAt, overhangRoof, springWater, townRoof, townStep } from "./newlands";
 import { SITS } from "./marks";
 import { placed } from "./regions";
 import { type Sheet, running } from "./running";
@@ -52,6 +52,34 @@ export const canyonroof: Model = (_s, P: Params) => {
   // (where the two meet: its brow, and its ends)
   const M1 = top.map((r, i) => [r[M], under[i][M]]);
   sheet(m, M1, paint(0.94), true);
+  return m.done();
+};
+/** The rock over the town in the near wall (newlands.ts, `townRoof`): its top goes on from the wall, its underside comes down to the ground at the pier. */
+export const townvault: Model = (_s, P: Params) => {
+  const fine = Number(P.detail ?? 1), N = [50, 120, 220][fine], M = [7, 15, 26][fine], [s0, d0, h0] = SITS.town, at = from(s0, d0, h0), m = new Mesh("solid"), back = -50,
+    along = (i: number) => lerp(-TOWN.half + 0.3, TOWN.half - 0.3, i / N),
+    fronts = Array.from({ length: N + 1 }, (_, i) => { let q = back + 1; while (q < 14 && townRoof(along(i), q + 0.25)) q += 0.25; return q; }),
+    W = Math.max(1, Math.round(N / 40)), calm = fronts.map((_, i) => { const q = fronts.slice(Math.max(0, i - W), i + W + 1); return Math.min(fronts[i], q.reduce((x, y) => x + y, 0) / q.length); }),
+    row = (up: boolean) => Array.from({ length: N + 1 }, (_, i) => { const ds = along(i); return Array.from({ length: M + 1 }, (_, j): V3 => { const q = lerp(back, calm[i], j / M), o = townRoof(ds, q) ?? townRoof(ds, calm[i] - 0.3)!; return at(s0 + ds, q, up ? o.top : o.under); }); }),
+    top = row(true), under = row(false), paint = (dark: number) => (p: V3): V3 => tone(bed(p[1] + h0, p[0], p[2]), dark),
+    // (soot over the hearths, and the light of the gorge that comes up from below toward the brow)
+    below = (p: V3, i: number, j: number): V3 => tone(bed(p[1] + h0, p[0], p[2]), lerp(0.5, 0.86, smooth(0.3, 1, j / M)) * (1 - 0.25 * smooth(0.55, 0.8, vnoise(i / (N / 16), j / (M / 4), 9))));
+  sheet(m, top, paint(1), true);
+  sheet(m, under, below, false);
+  sheet(m, top.map((r, i) => [r[M], under[i][M]]), paint(0.94), true);
+  return m.done();
+};
+/** What is built into the town: a low wall of clay along the drop, open where a house hangs out over it; and two stairs from the street up to the step. */
+export const TOWNGAPS: readonly [number, number][] = [[-66, 4.6], [-6, 4.2], [57, 4.8]];
+export const TOWNSTAIRS: readonly number[] = [-58, 11];
+export const townwork: Model = (_s, P: Params) => {
+  const fine = Number(P.detail ?? 1), [s0, d0, h0] = SITS.town, at = from(s0, d0, h0), m = new Mesh("solid"), clay = hex("#dcb98c"), y = CANYON.bench,
+    block = (ds0: number, ds1: number, q0: number, q1: number, y0: number, y1: number, c: V3, lift = 0) => { const p = (a: number, b: number, h: number) => at(s0 + a, b, h), v = [p(ds0, q0, y0), p(ds1, q0, y0), p(ds1, q1, y0), p(ds0, q1, y0), p(ds0, q0, y1), p(ds1, q0, y1 + lift), p(ds1, q1, y1 + lift), p(ds0, q1, y1)], face = (a: number, b: number, e: number, f: number, k: number) => { const n = norm(cross(sub(v[b], v[a]), sub(v[f], v[a]))), mid = [0, 1, 2].map((i) => v.reduce((q, o) => q + o[i], 0) / 8) as V3, out = sub(v[a], mid), w = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0 ? ([-n[0], -n[1], -n[2]] as V3) : n, i = [a, b, e, f].map((o) => m.v(v[o], tone(c, k), w)); m.quad(i[0], i[1], i[2], i[3]); }; face(4, 5, 6, 7, 1.06); face(0, 1, 5, 4, 0.98); face(3, 2, 6, 7, 0.94); face(0, 3, 7, 4, 0.9); face(1, 2, 6, 5, 0.9); };
+  // (in lengths of some two metres, each a hand higher or lower than the next)
+  const L = [8, 4, 2][fine], high = (ds: number) => y + 0.92 + 0.3 * (vnoise(ds / 7 + 40, 0.5, 681) - 0.5) + 0.14 * (h1(Math.round(ds / 2)) - 0.5);
+  for (let ds = -TOWN.half + 2; ds < TOWN.half - 2; ds += L) { if (TOWNGAPS.some(([g, w]) => ds + L > g - w && ds < g + w)) continue; const q = TOWN.edge + 0.5; block(ds, ds + L, q, q + 0.55, y - 0.5, high(ds), tone(clay, 0.92 + 0.16 * h1(ds)), high(ds + L) - high(ds)); if (fine && Math.round(ds / 2) % 5 === 0) block(ds - 0.4, ds + 0.4, q - 0.12, q + 0.67, y - 0.5, high(ds) + 0.45, clay); }
+  // (each stair lies along the face of the step, rising as one goes on)
+  for (const a of TOWNSTAIRS) { const n = [6, 11, 18][fine], run = 9; for (let i = 0; i < n; i++) { const q = townStep(a + run / 2) + 0.6; block(a + (run * i) / n, a + (run * (i + 1)) / n, q - 1.4, q + 1.3, y - 0.4, y + (TOWN.step * (i + 1)) / n, tone(clay, 0.86 + 0.1 * h1(i + a))); } }
   return m.done();
 };
 export const canyonbrow: Model = (_s, P: Params) => {

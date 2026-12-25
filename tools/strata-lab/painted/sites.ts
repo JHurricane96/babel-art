@@ -15,7 +15,7 @@ import { burnfalls, chutes, outlets, pour } from "./falls";
 import { isle } from "./island";
 import { cloven } from "./cloven";
 import { caveroof } from "./cavern";
-import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree } from "./canyon";
+import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree, townvault, townwork } from "./canyon";
 import { hash2 } from "../vista/common";
 import { G, biomeAt, ground, tops } from "../vista/land";
 
@@ -82,7 +82,7 @@ interface Part {
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** Shapes that are the page's own: what one is to stand on. */
-const OWN: Record<string, Model> = { caveroof, isle, pour, burnfalls, cloven, canyonroof, canyonbrow, canyonfalls, canyonlights, onetree };
+const OWN: Record<string, Model> = { caveroof, isle, pour, burnfalls, cloven, canyonroof, townvault, townwork, canyonbrow, canyonfalls, canyonlights, onetree };
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
   const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(OWN[p.model] ?? LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
     n = all.reduce((a, { m }) => a + m.positions.length / 3, 0),
