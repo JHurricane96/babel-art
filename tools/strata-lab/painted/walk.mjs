@@ -1341,11 +1341,16 @@ try {
         P.acted = () => { P.step = own; P.be(); delete P.party.step; P.party.staged = false; P.party.look = undefined; P.party.resting = false; };
         for (let i = 0; i < 150; i++) { P.step(1 / 30); if (i < 130) (dev.run = style.draw = () => {}), P.draw(1 / 30), delete dev.run, delete style.draw; else P.draw(1 / 30); while (P.busy()) { P.step(0); await rest(); } if (i % 5 === 0) await rest(); }
       }, [km, text]);
+      // (and, to look at without fetching the films: sixteen moments of each on a sheet, PREFIX-NAME.png, and which frames differ from the one before by far more than their neighbours do)
+      const steps = [];
       for (let i = 0; i < count; i += 10) {
-        const part = await page.evaluate(async (n) => { const P = painted, c = document.getElementById("view"), out = []; for (let k = 0; k < n; k++) { P.step(1 / 30); P.draw(1 / 30); while (P.busy()) { P.step(0); await new Promise((f) => setTimeout(f, 3)); } out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); } return out; }, Math.min(10, count - i));
-        for (const j of part) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
+        const part = await page.evaluate(async ([n, i, all]) => { const P = painted, c = document.getElementById("view"), out = [], S = (window.sheet1 = i ? window.sheet1 : Object.assign(document.createElement("canvas"), { width: 1920, height: 1080 })), T = (window.tiny1 = i ? window.tiny1 : Object.assign(document.createElement("canvas"), { width: 96, height: 54 })), tg = T.getContext("2d", { willReadFrequently: true }); for (let k = 0; k < n; k++) { P.step(1 / 30); P.draw(1 / 30); while (P.busy()) { P.step(0); await new Promise((f) => setTimeout(f, 3)); } tg.drawImage(c, 0, 0, 96, 54); const d = tg.getImageData(0, 0, 96, 54).data, was = i + k ? window.was1 : d; let m = 0; for (let j = 0; j < d.length; j++) m += Math.abs(d[j] - was[j]); window.was1 = d; (window.steps1 ??= []).push(m / (96 * 54 * 3)); const at = [...Array(16).keys()].findIndex((q) => Math.round((q * (all - 1)) / 15) === i + k); if (at >= 0) S.getContext("2d").drawImage(c, (at % 4) * 480, Math.floor(at / 4) * 270, 480, 270); out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); } const steps = window.steps1; window.steps1 = []; return { out, steps, sheet: i + n >= all ? S.toDataURL("image/png").split(",")[1] : undefined }; }, [Math.min(10, count - i), i, count]);
+        steps.push(...part.steps); if (part.sheet) writeFileSync(`${opt("out", "act")}-${name}.png`, Buffer.from(part.sheet, "base64"));
+        for (const j of part.out) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
       }
-      ff.stdin.end(); await ended; console.log(name, since());
+      ff.stdin.end(); await ended;
+      const odd = steps.map((v, i) => { const l = steps.slice(Math.max(1, i - 12), i + 13).sort((a, b) => a - b), mid = l[l.length >> 1]; return v > 2.5 * mid + 0.5 ? `${(i / 30).toFixed(1)} s (${v.toFixed(1)} among ${mid.toFixed(1)})` : ""; }).filter(Boolean);
+      console.log(`${odd.length ? "look" : "ok  "} ${name}: ${odd.length ? `frames that stand out at ${odd.slice(0, 8).join(", ")}` : "no frame stands out"}`, since());
     }
   }
   if (what.includes("film")) {

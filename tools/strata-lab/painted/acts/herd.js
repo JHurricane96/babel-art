@@ -1,7 +1,7 @@
-// 42.36 26 Horses run past them on the path above the canyon: they stop, the first points, they turn after them, and so does the camera, out over the edge; then on.
-const stop = 4.6, go = 17.5; staged((t) => (t < stop || t > go ? 1.35 : 0));
+// 42.36 21 Horses run past them on the path above the canyon: they stop, the first points, they turn after them, and so does the camera, out over the edge; then on.
+const stop = 4.6, go = 13; staged((t) => (t < stop || t > go ? 1.35 : 0));
 let l; const off = new Map(), all = () => l.flatMap((h) => h.herd.animals.map((q) => q.at(P.time())));
-const cam = camera([[0, { on: -9, right: 3, up: 3.2 }, { on: 8, right: 0, up: 1.4 }], [3, { on: -9, right: 3.4, up: 3 }, { on: 8, right: 0, up: 1.4 }], [10, { on: -9.5, right: 9.5, up: 2.8 }, { on: 9, right: -1, up: 1.2 }], [17, { on: -10, right: 11, up: 3.4 }, { on: 13, right: 0, up: 0.8 }], [26, { on: -9, right: 3, up: 3.6 }, { on: 10, right: 0, up: 1.2 }]]);
+const cam = camera([[0, { on: -9, right: 3, up: 3.2 }, { on: 8, right: 0, up: 1.4 }], [3, { on: -9, right: 3.4, up: 3 }, { on: 8, right: 0, up: 1.4 }], [9, { on: -8.5, right: 9, up: 2.7 }, { on: 9, right: -1, up: 1.3 }], [13, { on: -8.5, right: 9.6, up: 3 }, { on: 12, right: 0, up: 1 }], [21, { on: -9, right: 3, up: 3.6 }, { on: 10, right: 0, up: 1.2 }]]);
 return (t, dt) => {
   const s = P.mid(), e = P.way(s), now = P.walker().now;
   if (!l && t > -1) l = P.herds.all.filter((h) => /horse/.test(h.kind) && h.herd.run && !h.of && h.until === undefined).map((h) => ({ h, d: Math.hypot(h.herd.home.x - e.x, h.herd.home.z - e.z) })).filter((q) => q.d < 160).sort((a, b) => a.d - b.d).slice(0, 7).map((q) => q.h);

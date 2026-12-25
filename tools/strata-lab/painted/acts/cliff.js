@@ -1,6 +1,3 @@
-// 42.56 26 A path in the canyon's wall: from behind them the camera goes out over the drop, sees them small on their path with the depth under them, and comes back.
+// 12.885 26 A ledge in a great wall over the clouds: from behind them the camera goes out over the drop, sees from across how small they are under the wall, and comes back.
 staged(() => 1.35);
-// (the horses of the place are in the film `herd`)
-for (const h of P.herds.all) if (h.herd.run && !h.of) h.until ??= P.time() - 1;
-const cam = camera([[0, { on: -8.5, right: 1.8, up: 3.4 }, { on: 9, right: 1, up: 1.4 }], [2, { on: -8.5, right: 1.8, up: 3.4 }, { on: 9, right: 1, up: 1.4 }], [11, { on: -16, right: 25, up: 6 }, { on: 11, right: 3, up: -3 }], [18, { on: -9, right: 33, up: 2 }, { on: 9, right: 2, up: -4 }], [26, { on: -9, right: 2.4, up: 3.6 }, { on: 10, right: 1, up: 1.4 }]], { soft: 1.6 });
-return (t, dt) => { if (t < 1) for (const h of P.herds.all) if (h.herd.run && !h.of && h.until === undefined) h.until = P.time() - 1; return cam(t, dt); };
+return camera([[0, { on: -8.5, right: -1.8, up: 3.4 }, { on: 9, right: -0.5, up: 1.6 }], [2, { on: -8.5, right: -1.8, up: 3.4 }, { on: 9, right: -0.5, up: 1.6 }], [11, { on: -10, right: -27, up: 5 }, { on: 6, right: 2, up: 4 }], [18, { on: -1, right: -44, up: 3 }, { on: 3, right: 4, up: 8 }], [26, { on: -9, right: -2.4, up: 3.6 }, { on: 10, right: -0.5, up: 1.6 }]], { soft: 1.6 });
