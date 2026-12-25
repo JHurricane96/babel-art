@@ -1202,12 +1202,12 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
-    life.ground.warm(true);
+    life.ground.warm(true), life.gulls.warm(true);
     for (const [m] of hid) m.visible = true;
     for (let k = 0; k < 2; k++) draw(1 / 60);
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
-    life.ground.warm(false);
+    life.ground.warm(false), life.gulls.warm(false);
     herds.warm();
     works.warm(false);
     motes.warm(false);
@@ -1477,6 +1477,8 @@ function sights(): Thing[] {
     // (a hamlet lies on both sides of the way: going through it one looks at its houses)
     if (w.kind === "hamlet" || w.kind === "lone" || w.kind === "mark") for (const [hx, hz, r] of w.clear) if (r > 3.6 && Math.hypot(hx - eye.x - origin.x, hz - eye.z - origin.z) < 130) out.push({ id: `house:${Math.round(hx)}:${Math.round(hz)}`, x: hx, y: grids.height(hx, hz) + 3, z: hz, worth: 0.95 + 0.04 * Math.min(8, r), near: r + 5, far: 130 });
   }
+  // (and the gulls that hang at the edge, as high as the view has risen)
+  if (life.gulls.state === "here") { const { x, z } = life.gulls.at; out.push({ id: `live:gulls:${Math.round(x)}`, x, y: grids.height(x, z) + 3 + 0.92 * rise.now, z, worth: 1.7, near: 5, far: 150 }); }
   return out;
 }
 /** Whether the land lets us see it. */
@@ -1496,7 +1498,7 @@ function about(): Here {
   const x = eye.x + origin.x,
     z = eye.z + origin.z,
     [ax, az] = walkOn ? onWay(along + 4) : [x, z];
-  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
+  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
 const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
