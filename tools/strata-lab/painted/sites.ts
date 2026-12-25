@@ -379,6 +379,9 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     // (a bridge the road goes over from one place to another that may lie higher: road.ts, `bridges`)
     const [ax, az, ya, bx, bz, yb, sag] = of!.split(",").map(Number), span = Math.hypot(bx - ax, bz - az);
     parts.push({ model: "ropebridge", seed, params: { span, sag }, x: (ax + bx) / 2, y: (ya + yb) / 2, z: (az + bz) / 2, fx: (bx - ax) / span, fz: (bz - az) / span, slope: (yb - ya) / span, fine: 2 });
+  } else if (kind === "stones") {
+    // (stones that hang free, to be leapt on: road.ts, `leapt`. For now small floating rocks that reach as far; their own models are to come)
+    of!.split(";").forEach((o, i) => { const [x, z, y, r] = o.split(",").map(Number), a = 2.4 * i; parts.push({ model: "skystone", seed: seed + i, params: { size: r / 0.84, trees: 0, isle: 1 }, x, y: y - 0.05 * r, z, fx: Math.cos(a), fz: Math.sin(a), fine: 2 }); });
   } else if (kind === "trunk") {
     // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
     const [[ax, az], [bx, bz]] = [way[(way.length >> 1) - 1], way[(way.length >> 1) + 1]],

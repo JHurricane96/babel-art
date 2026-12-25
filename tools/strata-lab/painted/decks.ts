@@ -17,6 +17,13 @@ export interface Deck {
   half: number;
   /** No faster than this on it (m/s): at 1x, and from 30x on; between them in between. */
   pace: [number, number];
+  /** Stones that hang free there and may be leapt on instead (newlands.ts, `STONES`): what the site is then, the way the eye goes over them, and each: its middle x and z, how high its top is, how far it reaches. The first and the last are
+   * the two edges. */
+  stones?: { site: string; line: Deck["line"]; all: [number, number, number, number][] };
+}
+/** Has the road go over the stones and not over the bridge there. */
+export function onStones(d: Deck): Deck {
+  return d.stones && d.kind !== "stones" ? { ...d, kind: "stones", site: d.stones.site, line: d.stones.line, half: 0.4, pace: [1.15, d.pace[1]] } : d;
 }
 type Decks = { decks?: Deck[] } | undefined;
 /** Over so many metres at its ends one steps up on to it. */

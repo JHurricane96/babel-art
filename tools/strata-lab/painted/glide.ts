@@ -137,7 +137,7 @@ export class Gaze {
   /** Which way round it is turning to something behind it (0: to nothing). */
   private side = 0;
   /** `yaw`, `pitch`: where to; `far`: how far off that is (m): what is at one's feet draws no looks, and the head comes to rest. */
-  step(dt: number, yaw: number, pitch: number, far: number, /** How far round the way goes till there (`glance`): what lies behind one can be turned to either way, and one goes with the way. */ way: () => number) {
+  step(dt: number, yaw: number, pitch: number, far: number, /** How far round the way goes till there (`glance`): what lies behind one can be turned to either way, and one goes with the way. */ way: () => number, /** No faster than this (radians a second). */ most = 0.22) {
     const w = 0.9,
       pull = w * w * soft(3, 14, far);
     let e = turned(yaw - this.yaw);
@@ -148,7 +148,7 @@ export class Gaze {
     }
     this.side = Math.abs(e) > 1.6 ? Math.sign(e) : 0;
     this.v += (pull * Math.max(-0.75, Math.min(0.75, e)) - 2 * w * this.v) * dt;
-    this.v = Math.max(-0.22, Math.min(0.22, this.v));
+    this.v = Math.max(-most, Math.min(most, this.v));
     this.w += (pull * (pitch - this.pitch) - 2 * w * this.w) * dt;
     this.yaw += this.v * dt;
     this.pitch += this.w * dt;

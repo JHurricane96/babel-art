@@ -108,6 +108,8 @@ export interface Ground {
   /** How high one treads there, which on a bridge is not the ground; and how far to the side of the way people may go at a place along it (0: not at all). */
   tread: (x: number, z: number) => number;
   narrow: (s: number, side: number) => number;
+  /** Whether there are only stones to leap on at a place along the way: nobody but the party goes there. */
+  leaps: (s: number) => boolean;
   /** Whether a place lies beyond the edge of a floating island, where the land still tells its height for some metres (../vista/aloft.ts, LEDGE): nobody stands there. */
   ledge: (x: number, z: number) => boolean;
   /** What is built here just now, and who is about there. */
@@ -162,6 +164,14 @@ class Wayfarer implements Company {
     this.s = this.s0 + this.v * (now - this.t0);
     [this.home.x, this.home.z] = this.at(this.s);
   }
+}
+/** One of the party that walks before us (party.ts), who go where the walk itself has them. */
+export interface Mate { kind: string; at(t: number): Moment }
+class Member implements Company {
+  animals: Company["animals"];
+  home = { x: 0, z: 0 };
+  constructor(o: Mate, size: number, now: number) { (this.animals = [{ size, end: this.home, at: o.at }]), this.live(now); }
+  live(now: number) { const m = this.animals[0].at(now); (this.home.x = m.x), (this.home.z = m.z); }
 }
 /** A line over the land, and how far along it each point lies (m). */
 interface Track {
@@ -369,7 +379,7 @@ export class Herds {
     const kinds = new Set(this.on ? biomes.flatMap(groupsOf).flatMap((g) => g.map((k) => k[0])) : []);
     if (!kinds.size) kinds.add("gazelle"); // (one there must be: its shaders are made before anything is shown)
     // (and the people, who stand there when we arrive, not a second later)
-    if (this.on) for (const k of PEOPLE) kinds.add(k);
+    if (this.on) for (const k of [...PEOPLE, ...this.first]) kinds.add(k);
     await Promise.all([...kinds].map((k) => (this.want(k), this.casts.get(k))));
     this.load(true);
     return [...kinds];
@@ -637,6 +647,9 @@ export class Herds {
     });
     return true;
   }
+  /** Who walks before us now (party.ts); nobody: `undefined`. And whose poses the page waits for as it loads, so that they are there from the first step. */
+  party?: Mate[];
+  first: string[] = [];
   /** How far along the way the next people are met. */
   private met = 60;
   step(w: Walker, dt: number) {
@@ -795,7 +808,7 @@ export class Herds {
     // -- people, every half kilometre or so
     if (w.long > 200 && w.going > 0.3 && w.along > this.met && w.along + 190 < w.long && w.going < 14) {
       const n = Math.floor(this.met);
-      if (this.travellers(w, w.along + 150, n, true)) this.met = w.along + 150 + 190 * hash2(n, 9, 643);
+      if (this.g.leaps(w.along + 150) || this.travellers(w, w.along + 150, n, true)) this.met = w.along + 150 + 190 * hash2(n, 9, 643);
     }
     // -- what they do
     // who lives in what is built near by
@@ -822,9 +835,16 @@ export class Herds {
           for (const h of this.all.slice(n0)) (h.of = o), (h.next = Infinity);
         }
       }
+    if (this.party && !this.all.some((h) => h.herd instanceof Member) && this.party.every((o) => this.want(o.kind)) && this.bands.filter((b) => !this.all.some((q) => q.band === b)).length >= this.party.length)
+      for (const o of this.party) {
+        const band = this.free1()!;
+        band.take(this.want(o.kind)!);
+        this.all.push({ site: -9, s: w.along, herd: new Member(o, large("walker"), now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: true });
+      }
     const kept: Stand[] = [];
     for (const h of this.all) {
-      if (h.herd instanceof Wayfarer) h.s = h.herd.s;
+      if (h.herd instanceof Wayfarer && ((h.s = h.herd.s), this.g.leaps(h.s))) h.until ??= now;
+      if (h.herd instanceof Member && ((h.s = w.along), !this.party)) h.until ??= now;
       const d = Math.hypot(h.herd.home.x - w.x, h.herd.home.z - w.z),
         behind = h.s < w.along - 90 && !this.inView(w, h.herd.home.x, h.herd.home.z);
       if (h.until === undefined && (d > 620 || (behind && d > 90))) h.until = now;
@@ -872,7 +892,7 @@ export class Herds {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),
         fade = Math.max(come, go);
-      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer ? this.g.tread : h.kind === "flamingo" || h.kind === "egret" ? this.sunk : h.kind.startsWith("buffalo") ? this.belly : this.g.height);
+      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer || h.herd instanceof Member ? this.g.tread : h.kind === "flamingo" || h.kind === "egret" ? this.sunk : h.kind.startsWith("buffalo") ? this.belly : this.g.height);
     }
   }
 }
