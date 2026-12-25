@@ -39,7 +39,7 @@ const MARKS: Record<string, () => Piece[][]> = {
       [{ model: "sailboat", seed: 1, s: 3090, d: 46, round: 0.6, up: -0.5 }, { model: "sailboat", seed: 4, s: 3132, d: 72, round: 2.1, up: -0.5 }],
       // (a farm in the fjord: by the path, looking at the water; and its neighbours' on a ledge across, 155 m up in a hanging valley, with a ladder down)
       [{ model: "fjordhouse", seed: 0, s: 4470, d: -44, to: "out", round: 0.15 }, { model: "fjordhouse", seed: 1, s: 4494, d: -50, to: "out", round: -0.2 }, { model: "hayrack", seed: 0, s: 4452, d: -34, round: 0.3 }],
-      [{ model: "fjordhouse", seed: 3, s: 4675, d: coastEdge(4660) + 309, to: "out", round: Math.PI }, { model: "fjordhouse", seed: 2, s: 4691, d: coastEdge(4660) + 312, to: "out", round: Math.PI - 0.3 }, { model: "hayrack", seed: 1, s: 4661, d: coastEdge(4660) + 315 }],
+      [{ model: "fjordhouse", seed: 3, s: 4675, d: coastEdge(4660) + 313, to: "out", round: Math.PI }, { model: "fjordhouse", seed: 2, s: 4691, d: coastEdge(4660) + 312, to: "out", round: Math.PI - 0.3 }, { model: "hayrack", seed: 1, s: 4661, d: coastEdge(4660) + 315 }],
       // (a light for the boats on one headland, its fire burning; on another, far from it, one that is cold for good. Half as large again and more: at its own 4 to 5 m, alone on an open headland, it looked like somebody sitting there)
       [{ model: "firetower", seed: 0, params: { lit: 1 }, s: f1, d: coastEdge(f1) - 14, to: "out", round: 2.4, size: 1.8 }],
       [{ model: "firetower", seed: 3, s: f2, d: coastEdge(f2) - 14, to: "out", round: 2.8, size: 1.7 }],
