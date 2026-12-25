@@ -41,6 +41,7 @@ import { BEHIND, GAZE, Gaze, Glide, glance, groundAhead, stride, trodden } from 
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
+declare const PARTY_HERE: boolean;
 declare const LAND_CODE: string;
 /** Of which days the worlds lie beside the page, and as what (build.mjs, --worlds). */
 declare const WORLDS: { as: "bin" | "json"; days: number[] };
@@ -48,6 +49,8 @@ declare const WORLDS: { as: "bin" | "json"; days: number[] };
 declare const ONLY_DAY: number;
 const $ = (id: string) => document.getElementById(id)!,
   Q = new URLSearchParams(location.search),
+  /** Whether the four walk before us: where the page is built so (the trial page), or asked for (`?party`; `?alone`: not). */
+  WITH_PARTY = (PARTY_HERE || Q.has("party")) && !Q.has("alone"),
   deg = Math.PI / 180;
 
 // ---- Workers -----------------------------------------------------------------------------------------
@@ -164,7 +167,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   horizon = new Horizon(),
   gusts = new Gusts();
 herds.on = !without("herds");
-if (Q.has("party")) herds.first = PARTY.map((o) => o.kind);
+if (WITH_PARTY) herds.first = PARTY.map((o) => o.kind);
 works.on = !without("works");
 works.changed = life.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
 works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && !spanned(road1, x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
@@ -955,7 +958,7 @@ function survey(to?: number, came?: { road?: Road; plots?: Plot[] }) {
   roads = (came?.road ? Promise.resolve(came) : ask({ type: "road", coarse: coarse.pts, coarseAt: coarse.at, total: to && whole(to, dayEnd()), places: all })).then((d) => {
     // (with the party the last gap between the islands is leapt over)
     const R = d.road!, before = new Map<string, string>();
-    if (Q.has("party")) R.decks = R.decks?.map((o: Deck) => { const p = onStones(o); if (p !== o) before.set(o.site!, p.site!); return p; });
+    if (WITH_PARTY) R.decks = R.decks?.map((o: Deck) => { const p = onStones(o); if (p !== o) before.set(o.site!, p.site!); return p; });
     for (const p of came?.plots ?? []) if (p.kind === "deck" && before.has(p.as!)) p.as = before.get(p.as!);
     return (road1 = R);
   });
@@ -1474,7 +1477,7 @@ function lift() {
 const names = new WeakMap<object, string>();
 let named1 = 0;
 /** The party that walks before us, and where the camera is to see them, beside where the walk has it (party.ts): so far east, north and up. */
-const PARTYING = Q.has("party"),
+const PARTYING = WITH_PARTY,
   shot = { x: 0, z: 0, up: 0 },
   escort = new Escort(),
   party = new Party(onWay),
@@ -1504,7 +1507,7 @@ function free(m: number, side: number, most: number) {
   let far = 0;
   for (let d = 1.5; d <= most; d += 1.5) {
     const u = x + ((bz - az) / l) * side * d, v = z - ((bx - ax) / l) * side * d;
-    if (grids.height(u, v) > y - 1.5 || wood.crowns(u, v, 4) > y - 1) break;
+    if (grids.height(u, v) > y - 2.6 || wood.crowns(u, v, 4) > y - 1) break;
     far = d;
   }
   return far;

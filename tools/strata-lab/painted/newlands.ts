@@ -364,12 +364,14 @@ export function burnAt(k: number, ds: number, dd: number) {
 }
 /** The great island's mountain: a horn, and before it a crag with a level head. (No round hill: from afar that was a beehive.) */
 function mountain(ds: number, dd: number, x: number, z: number, inside: number) {
+  // (beyond its foot there is none: half of the island's making went into reckoning that)
+  if (Math.hypot(ds - GREAT.horn[0], dd - GREAT.horn[1]) > 246 && Math.hypot(ds - GREAT.crag[0], dd - GREAT.crag[1]) > 176) return 0;
   const ribs = (px: number, py: number, salt: number) => { const u = ds - px, v = dd - py, D = Math.hypot(u, v), a = Math.atan2(v, u); return { D, w: 1 + 0.62 * (vnoise(Math.cos(a) * 1.7 + 9, Math.sin(a) * 1.7 + 4, salt) - 0.5) + 0.3 * (vnoise(Math.cos(a) * 4.6 + 9, Math.sin(a) * 4.6 + 4, salt + 1) - 0.5) }; },
     crest = 1 - Math.abs(2 * vnoise(x / 47, z / 47, 660) - 1), rough = 0.6 * crest + 0.4 * (1 - Math.abs(2 * vnoise(x / 19, z / 19, 661) - 1)) - 0.5,
     H = ribs(...GREAT.horn, 662), t = H.D / (168 * H.w), horn = GREAT.tall * Math.max(0, 1 - t) ** 1.55 * (1 + 0.1 * smooth(0, 0.3, t)) + 66 * rough * smooth(0.05, 0.24, t) * smooth(1, 0.7, t),
     // (a second, lower tooth beside it)
     H2 = Math.hypot(ds - GREAT.horn[0] + 62, dd - GREAT.horn[1] - 8), tooth = 142 * Math.max(0, 1 - H2 / 96) ** 1.3,
-    C = ribs(...GREAT.crag, 664), flank = 34 * smooth(150, 40, C.D) + 14 * rough * smooth(30, 60, C.D), wall = (GREAT.high - 34) * smooth(1.32, 0.86, C.D / (46 * C.w)),
+    C = ribs(...GREAT.crag, 664), flank = 34 * smooth(150, 40, C.D) + 14 * rough * smooth(30, 60, C.D) * smooth(176, 140, C.D), wall = (GREAT.high - 34) * smooth(1.32, 0.86, C.D / (46 * C.w)),
     raw = Math.max(horn, tooth, flank + wall), bed = raw / 17, b = Math.floor(bed), h = lerp(raw, 17 * (b + smooth(0.25, 0.7, bed - b)), 0.42);
   return lerp(Math.min(22, h), C.D < 40 ? lerp(GREAT.high, h, smooth(31, 40, C.D)) : h, smooth(6, 46, inside));
 }
@@ -401,7 +403,7 @@ export function isleTop(k: number, s: number, d: number, x: number, z: number, /
   } else if (o.kind === "great") {
     // steps with a town on them by the way, a mountain with a castle behind it, a lake at the mountain's foot
     const [lx, ly, lr] = GREAT.lake, foot = stepsAt(k, ds, dd).h, m = Math.hypot(ds - lx, dd - ly) / lr + 0.26 * (vnoise(x / 19, z / 19, 645) - 0.5);
-    h = foot + roll(2.2, 34) * smooth(16, 40, dd); h = Math.max(h, (mountain(ds, dd, x, z, inside) + 0.4 * foot) * smooth(44, 84, dd));
+    h = foot + roll(2.2, 34) * smooth(16, 40, dd); if (dd > 44) h = Math.max(h, (mountain(ds, dd, x, z, inside) + 0.4 * foot) * smooth(44, 84, dd));
     // (level ground about the lake, so that its water has a shore)
     h = lerp(GREAT.shore + 1.3 + roll(1.5, 30), h, smooth(1.2, 1.7, m)); if (m < 1.2) level = o.h + GREAT.shore; h = lerp(h, GREAT.shore - 3.4, smooth(1.06, 0.74, m));
   } else if (o.kind === "gardens") h = stepsAt(k, ds, dd).h + roll(1.2, 30) * smooth(14, 30, -dd);

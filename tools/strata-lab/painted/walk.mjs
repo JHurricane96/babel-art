@@ -186,15 +186,15 @@ if (what.includes("looks")) {
   process.exit(bad ? 1 : 0);
 }
 if (what.includes("party")) {
-  // (the camera that goes with the four who walk before us, by arithmetic: is it ever thrown about, or near the land, and are they in the picture? --days=1 --paces=1,3,6 --from=KM --to=KM of the way)
+  // (the camera that goes with the four who walk before us, by arithmetic: is it ever thrown about, or near the land, and are they in the picture? --days=1 --paces=1,3,6 --from=KM --to=KM of the way; --blind: a camera that asks nobody for room, which has to fail)
   const { build } = esbuild(), out = join(dir, "party.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)); let bad = 0;
   await build({ stdin: { contents: 'export { party } from "./sums/party";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
   const { party } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
   for (let k = 0; k < days; k++) {
     const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
-    for (const r of party(join(at, `${name}.bin`), opt("paces", "1,3,6").split(",").map(Number), Number(opt("from", 0)) * 1000, Number(opt("to", 1e6)) * 1000)) {
-      const ok = !r.jolts.length && r.seen > 0.97 && r.low > 1.95; if (!ok) bad++;
-      console.log(`${ok ? "ok  " : "BAD "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km: the four are in the picture ${(100 * r.seen).toFixed(1)}% of the time${r.lost.length ? ` (not at ${r.lost.slice(0, 6).map((v) => v.toFixed(2)).join(", ")} km)` : ""}; the camera is beside them for ${r.beside.toFixed(0)} s${r.low < 1e8 ? `, never nearer the land there than ${r.low.toFixed(1)} m (${r.lowAt.toFixed(2)} km)` : ""}, and goes ${r.fast.toFixed(1)} m/s at most; ${r.jolts.length} jolts${r.jolts.slice(0, 6).map((q) => `, at ${q.day.toFixed(3)} km by ${q.by.toFixed(1)} m/s in a frame`).join("")}`);
+    for (const r of party(join(at, `${name}.bin`), opt("paces", "1,3,6").split(",").map(Number), Number(opt("from", 0)) * 1000, Number(opt("to", 1e6)) * 1000, args.includes("--blind"))) {
+      const hits = r.touches.filter((q) => q.near < 0.9), ok = !r.jolts.length && r.seen > 0.97 && r.low > 1.95 && !hits.length; if (!ok) bad++;
+      console.log(`${ok ? "ok  " : "BAD "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km: the four are in the picture ${(100 * r.seen).toFixed(1)}% of the time${r.lost.length ? ` (not at ${r.lost.slice(0, 6).map((v) => v.toFixed(2)).join(", ")} km)` : ""}; the camera is beside them for ${r.beside.toFixed(0)} s${r.low < 1e8 ? `, never nearer the land there than ${r.low.toFixed(1)} m (${r.lowAt.toFixed(2)} km)` : ""}, and goes ${r.fast.toFixed(1)} m/s at most; ${r.jolts.length} jolts${r.jolts.slice(0, 6).map((q) => `, at ${q.day.toFixed(3)} km by ${q.by.toFixed(1)} m/s in a frame`).join("")}; ${r.touches.length ? `nearest to what is built or hangs there: ${r.touches.slice(0, 3).map((q) => `${q.near.toFixed(1)} m from ${q.of.split(/[:,]/).slice(0, 2).join(" ").slice(0, 26)} at ${q.day.toFixed(2)} km`).join(", ")}` : "nothing built within 4 m"}`);
     }
   }
   rmSync(dir, { recursive: true, force: true });

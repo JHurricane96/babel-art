@@ -3,6 +3,7 @@
 import type { MeshData, Model, Params } from "../concept/models/types";
 import { type V3, Mesh, clamp, hex, lerp, mix, norm, rng, smooth, tone, tube } from "../concept/models/mesh";
 import { vnoise } from "../vista/common";
+import { type Sheet, running } from "./running";
 
 const TAU = 2 * Math.PI, RAD = 330, CLOUD = -120,
   n01 = (x: number, z: number, k: number) => vnoise(x + 6000, z + 6000, k),
@@ -64,24 +65,24 @@ export const cloven: Model = (_s, P: Params) => {
   out.push(rock.done());
   const at = (r: number, a: number, up = 0): { p: V3; k: number } => { const x = Math.sin(a) * r, z = Math.cos(a) * r, y = M(x, z), k = cellOf([x, y - 3, z]); return { p: move(k)([x, y + up, z]), k }; };
   // the river: down the side one sees, over the lip of each piece, through the air, on down the next
-  const water = new Mesh("solid"), white = hex("#ffffff"), blue = hex("#a8dcf4"),
-    strip = (l: V3[], w: (v: number) => number, c: (v: number) => V3) => { let was: number[] | null = null; l.forEach((p, i) => { const v = i / (l.length - 1), h = w(v) / 2, q = [-1, 0, 1].map((e) => water.v([p[0] + h * e, p[1] + (e ? 0 : 0.6), p[2]], tone(c(v), 0.92 + 0.16 * n01(i, e * 3, 109)), [0, 0.6, 0.8])); if (was) for (const e of [0, 1]) water.quad(was[e], was[e + 1], q[e + 1], q[e]); was = q; }); };
-  for (const [a0, r0, w0] of [[0.05, 74, 9], [-0.62, 150, 6]] as const) {
+  // (told as a sixth as broad as it is, so that its strands are as broad as one can still see from 800 m)
+  const runs: Sheet[] = [], strip = (l: V3[], w: (v: number) => number, far: (v: number) => number, n = 4) => runs.push({ wide: w(0) / 6, far, to: [0, 0.4, 0.9], p: l.map((p, i) => Array.from({ length: n + 1 }, (_, e): V3 => [p[0] + (e / n - 0.5) * w(i / (l.length - 1)), p[1] + (e && e < n ? 0.5 : 0), p[2]])) });
+  for (const [a0, r0, w0] of [[0.05, 74, 11], [-0.62, 150, 8]] as const) {
     let run: V3[] = [], last = -1; const N = fine ? 200 : 80;
     for (let i = 0; i <= N; i++) {
       const r = lerp(r0, 316, i / N), q = at(r, a0 + 0.2 * Math.sin(r / 31) + 0.05 * Math.sin(r / 9), 3.4);
       if (q.k !== last && run.length) {
-        if (run.length > 2) strip(run, () => w0, (u) => mix(blue, white, 0.35 + 0.4 * smooth(0.6, 1, u)));
+        if (run.length > 2) strip(run, () => w0, () => 0.07);
         const A = run[run.length - 1], B = q.p;
-        if (B[1] < A[1] + 6) for (let e = 0; e < 6; e++) { const o = (e - 2.5) * w0 * 0.2; strip(Array.from({ length: 13 }, (_, j): V3 => { const u = j / 12; return [lerp(A[0] + o, B[0] + o * 1.5, u), lerp(A[1], B[1], u ** 1.9), lerp(A[2], B[2], u ** 0.75) + 2]; }), (u) => w0 * 0.24 * (1 + 0.6 * u), () => white); }
+        if (B[1] < A[1] + 6) strip(Array.from({ length: 13 }, (_, j): V3 => { const u = j / 12; return [lerp(A[0], B[0], u), lerp(A[1], B[1], u ** 1.9), lerp(A[2], B[2], u ** 0.75) + 2]; }), (u) => w0 * (1 + 0.6 * u), (u) => 0.08 + 0.2 * u);
         run = [];
       }
       last = q.k; run.push(q.p);
     }
     const e = run[run.length - 1];
-    if (e && w0 > 7) for (let i = 0; i < 7; i++) strip(Array.from({ length: 16 }, (_, j): V3 => { const u = j / 15; return [e[0] + (i - 3) * w0 * 0.2 * (1 + u), lerp(e[1], CLOUD - 6, u ** 1.8), e[2] + 16 * u ** 0.6]; }), (u) => w0 * 0.22 * (1 + 0.9 * u), () => white);
+    if (e && w0 > 9) strip(Array.from({ length: 16 }, (_, j): V3 => { const u = j / 15; return [e[0], lerp(e[1], CLOUD - 6, u ** 1.8), e[2] + 16 * u ** 0.6]; }), (u) => w0 * (1 + 1.1 * u), (u) => 0.08 + 0.5 * u);
   }
-  out.push(water.done());
+  out.push(running(runs));
   // woods on its green parts, a town on one piece, a castle on another, watch towers up to the top, ropes between them
   const T = new Mesh("solid"), H = new Mesh("solid");
   for (let i = 0, n = fine ? 2600 : 500; i < n; i++) {

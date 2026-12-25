@@ -16,14 +16,20 @@ export class Top {
   readonly reach: number;
   /** `edge`: points along its edge, in order all round (world, so many that they lie closer than a degree or so); `ground`: how high it is at a place, and how high water stands there (or -1e9). */
   constructor(readonly x: number, readonly z: number, /** What country it is. */ readonly biome: number, edge: [number, number][], readonly ground: (this: Top, x: number, z: number) => { h: number; level: number }, /** Whether the way goes over it; which way it lies there (east, north); what the island is; and a place in its own measure: metres along that way from its middle, and beside it. */ readonly trodden: boolean, readonly along: [number, number], readonly kind: string, readonly local: (x: number, z: number) => [number, number], /** The country a place on it is painted and planted as, where that is another than its own. */ readonly land?: (x: number, z: number) => number | undefined) {
-    const l = edge.map(([a, b]): [number, number] => [(Math.atan2(z - b, a - x) + TAU) % TAU, Math.hypot(a - x, b - z)]).sort((p, q) => p[0] - q[0]);
-    for (let i = 0, k = 0; i <= N; i++) {
-      const a = (i / N) * TAU;
-      while (k < l.length && l[k][0] < a) k++;
-      const [p, r] = k ? l[k - 1] : [l[l.length - 1][0] - TAU, l[l.length - 1][1]],
-        [q, s] = k < l.length ? l[k] : [l[0][0] + TAU, l[0][1]];
-      this.rims[i] = r + (s - r) * (q > p ? (a - p) / (q - p) : 0);
-    }
+    // Straight out from its middle, as far as the edge ever goes there. (Its points were put in order of their angle: where it bends back, so that a line from the middle meets it three times, near and far ones took turns
+    // and stood out as needles up to 190 m long. The artist's, 2026-12-25.)
+    const l = edge.map(([a, b]): [number, number] => [a - x, z - b]);
+    l.forEach(([u, v], k) => {
+      const [p, q] = l[(k + 1) % l.length], a = Math.atan2(v, u), turn = Math.atan2(u * q - v * p, u * p + v * q), from = Math.min(a, a + turn), to = Math.max(a, a + turn), way = u * (q - v) - v * (p - u);
+      for (let i = Math.ceil((from / TAU) * N); i <= (to / TAU) * N; i++) {
+        const c = Math.cos((i / N) * TAU), s = Math.sin((i / N) * TAU), across = c * (q - v) - s * (p - u), r = Math.abs(across) > 1e-9 ? way / across : Math.hypot(u, v), n = ((i % N) + N) % N;
+        if (r > this.rims[n] && r < 1.01 * Math.max(Math.hypot(u, v), Math.hypot(p, q))) this.rims[n] = r;
+      }
+    });
+    // (a bay that goes in behind a corner is filled so far that its side is seen from the middle, if aslant)
+    const fall = Math.exp((-3.5 * TAU) / N);
+    for (const d of [1, -1]) for (let k = 0; k < 2 * N; k++) { const i = (((d * k) % N) + N) % N, j = (i + d + N) % N; this.rims[j] = Math.max(this.rims[j], fall * this.rims[i]); }
+    this.rims[N] = this.rims[0];
     for (let i = 0; i <= N; i++) {
       const a = this.rims[(i + N - 2) % N], b = this.rims[(i + 2) % N], r = this.rims[i], d = (b - a) / ((4 / N) * TAU);
       this.slant[i] = Math.max(0.3, r / Math.hypot(r, d));
