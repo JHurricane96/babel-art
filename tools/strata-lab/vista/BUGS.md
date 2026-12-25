@@ -233,6 +233,9 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Checks that fail for no fault of the page:** `casters` where a storm stands in the sky (27.7 km of 20261224: only the clouds move). `onward --patient` takes longer than a quarter of an hour on GitHub's machines.
 - **Faint patches that come at once in the flower hills** (painted page, 2026-12-25): at 14.2 km of 20261224, 7.9 and 11.3 m on, up to six squares of 8 points change by 8 of 255 in one frame (`walk.mjs onward
   --at=14.2 --far=12 --patient`), the same in every version since b609091. The tester: poppies and white flowers 15 to 60 m and some 210 m off that fill in as one comes nearer.
+- **Glints of water on a far hillside vanish at once** (painted page, 2026-12-25, with the rice water of 8e9f5f8, whose strips are thinner): 34.2 km of 20261224, two squares of 8 points by 6 of 255 in one frame, of a
+  whole picture at full size; at 960x490 the same check finds nothing (`walk.mjs onward --at=34.2 --far=6 --patient`). It stays with shadows, trees, low things and grass switched off. Cause not known: a replay of the first 2 m in a
+  small picture found no patch of ground or water changing its mesh and no square changing by more than 3.
 - **Small animals' shadows are fainter from far off** (painted page, 2026-12-24): six hares at 14.2 km of 20261224 darken the ground half as much seen from 250 m as from 60 m, and about three quarters as much from 170 m on
   (`walk.mjs company --at=14.2`). Probably because they are hardly larger than a point of the far shadows' picture. Nothing of it comes at once; larger animals are within a third all the way.
 - **What is built finds its place by the ground** (`sites.ts`): whatever moves a shore by some metres puts some houses, boats or floating rocks elsewhere (2026-12-24: at 2 of 16 places along 20261225, by the wandering shores; at 1, by the
