@@ -124,7 +124,11 @@ function springBay(s: number, d: number, x: number, z: number, wall: number): { 
   let h = lerp(up, ledge, lip), level = -1e9;
   const [ps, pd, a, b] = SPRING.pool, q = Math.hypot((ds - ps) / a, (d - pd) / b) + 0.14 * (vnoise(x / 4, z / 4, 656) - 0.5), across = Math.abs(ds - springRun(d));
   if (q < 1.35 && d < -90) { h = lerp(h, SPRING.top - 2.2, smooth(1.08, 0.8, q)); level = SPRING.top - 0.35; }
-  else if (d > pd && d < 24 && across < 9) { h -= 1.15 * smooth(4.2, 2.4, across); if (across < 5) level = under - 0.4; }
+  else if (d > pd && d < 24 && across < 9) {
+    // (on the banks themselves lies no water of the land's: drawn from cell to cell it hung there like washing. What runs down them is built, canyon.ts, `canyonfalls`)
+    const steep = SPRING.steps.some(([q]) => Math.abs(bend - q) < 4.6);
+    h -= (steep ? 0.5 : 1.15) * smooth(4.2, 2.4, across); if (across < 5 && !steep) level = under - 0.4;
+  }
   return { h, level };
 }
 /** How green it is there (0 to 1): the gardens, most of all along the water and round the pool; bare again at the foot of the wall and beside the way. */
