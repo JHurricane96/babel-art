@@ -1507,7 +1507,7 @@ function free(m: number, side: number, most: number) {
   let far = 0;
   for (let d = 1.5; d <= most; d += 1.5) {
     const u = x + ((bz - az) / l) * side * d, v = z - ((bx - ax) / l) * side * d;
-    if (grids.height(u, v) > y - 1.5 || wood.crowns(u, v, 4) > y - 1) break;
+    if (grids.height(u, v) > y - 2.6 || wood.crowns(u, v, 4) > y - 1) break;
     far = d;
   }
   return far;
