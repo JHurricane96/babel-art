@@ -28,6 +28,8 @@ export const coast: NewShape = ({ x, z, base, s, d }) => {
     rough = 5.5 * (vnoise(x / 17, z / 17, 503) - 0.5) + 2.4 * (vnoise(x / 6, z / 6, 504) - 0.5), bay = smooth(COAST.sand[0] - 160, COAST.sand[0] + 60, s) * smooth(COAST.sand[1] + 160, COAST.sand[1] - 60, s), e = d - coastEdge(s) + rough - 900 * smooth(0, 0.5, bay), fj = smooth(COAST.fjord[0], COAST.fjord[0] + 420, s);
   // the land's top: turf that swells, and rises inland; in the fjord a mountain stands behind it
   let h = W + smooth(7, 40, off) * (7 * (fbm(x / 170, z / 170, 505, 2) - 0.5) + 2.2 * (vnoise(x / 34, z / 34, 506) - 0.5)) + 0.05 * Math.min(300, Math.max(0, -d - 12)) * (1 - 0.6 * low);
+  // (and it falls gently to its edge, 1 in 5: were it level, the rim would hide the sea from all but a few metres of the way. The artist's, with the sum to it: 2026-12-25)
+  h -= 0.2 * Math.min(110, Math.max(0, d - 6)) * (1 - low);
   if (fj > 0) h += fj * 250 * smooth(26, 330, -d) * (0.55 + 0.9 * (1 - 2 * Math.abs(fbm(x / 260, z / 260, 507, 3) - 0.5)));
   // the cliff: down in some six metres, with a ledge where a soft bed has gone back; heaps at its foot, then flat rock with pools, then the sea
   const foot = 1.5 + 6 * vnoise(x / 26, z / 26, 508), top = h, ledge = top * (0.5 + 0.2 * vnoise(x / 90, z / 90, 509));
@@ -69,7 +71,8 @@ export const canyon: NewShape = ({ x, z, base, s, d }) => {
   const mid = d - rim - wide / 2 - 58 * Math.sin(s / 190 + 0.6) - 26 * Math.sin(s / 77), bed = CANYON.river - 6 * smooth(34, 14, Math.abs(mid)); h = Math.max(bed, h); if (Math.abs(mid) < 60) h = Math.min(h, lerp(bed, h, smooth(22, 60, Math.abs(mid))));
   // where the way is cut into the wall: a shelf with the wall over it on the left and the drop on the right; never a ditch between it and the wall
   if (s > CANYON.down[0] && s < CANYON.up[1] && d < 0 && d > -70) h = Math.max(h, W + 0.75 * Math.max(0, -d - 9));
-  if (Math.abs(s - CANYON.bones) < 36 && d < -12 && d > -60) h = Math.max(h, W + 30 * smooth(17.5, 19.5, -d) * smooth(36, 32, Math.abs(s - CANYON.bones)));
+  // (where the beast's bones lie: a level floor and an upright wall, both going over into what is beside them; the artist's numbers)
+  { const by = smooth(75, 33, Math.abs(s - CANYON.bones)); if (by > 0 && d < -7 && d > -60) h = Math.max(lerp(h, W, by * smooth(20, 17.5, -d)), W + 30 * smooth(17.2, 18.9, -d) * by); }
   h = lerp(h, W + 0.15 * (vnoise(x / 5, z / 5, 539) - 0.5), smooth(lerp(34, 11, smooth(3, 9, Math.abs(h - W))), 6, off));
   return { h: base + h, level: base + CANYON.river + 0.5 };
 };

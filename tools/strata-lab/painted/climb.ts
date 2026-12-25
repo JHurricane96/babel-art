@@ -2,7 +2,7 @@
 // all; the High peaks first: "a way that climbs to a ledge".) The mountains were there; but the road looks for the easiest way through them, and never goes up. So here all the ground round the road is asked how it can
 // be climbed to, by somebody who goes no steeper than a path does; of what is reached that way the place is taken from which one looks down furthest over the land; and the path is cut into the mountainside
 // (vista/bench.ts), for a hillside too steep to stand on is where the views are. Found once, when the day's file is made (worlds.mjs): it takes some seconds. A page that finds no file has a day without a climb.
-import type { Climb } from "../vista/bench";
+import { Bench, type Climb } from "../vista/bench";
 import { pointAt } from "../vista/journey";
 import { G, biomeAt, ground, uncut } from "../vista/land";
 import { REGIONS, regionOf } from "./regions";
@@ -189,8 +189,10 @@ function find(R: Road, among: string, say?: (s: string) => void): Climb | undefi
       const k = j * w + i,
         c = first.cost(k);
       if (c > 3000 || c < 250) continue;
-      const [x, z] = at(k),
-        v = outlook(x, z, F.H[k]);
+      const [x, z] = at(k);
+      // (in its own country: from the jungle towers one went up the next country's volcano, a kilometre beside that one's own way up)
+      if (REGIONS[regionOf(biomeAt(x, z))]?.name !== among) continue;
+      const v = outlook(x, z, F.H[k]);
       if (!v) continue;
       // (worth the way is how far one looks down, and how far one has come up: a brink right beside the road is no climb)
       const way = first.way(k),
@@ -207,10 +209,19 @@ function find(R: Road, among: string, say?: (s: string) => void): Climb | undefi
     const c = path(R, F, v, mark, at, first, say);
     // (over both ends of it: one in the rice terraces of 20261225 went down to a lake, 50 m under the road it had left)
     const over = typeof c === "string" ? 0 : c.path[c.top][2] - Math.max(c.path[0][2], c.path[c.path.length - 1][2]);
-    if (typeof c !== "string" && over >= 45) return c;
-    say?.(`not at ${x.toFixed(0)}, ${z.toFixed(0)} (${v.down.toFixed(0)} m down): ${typeof c === "string" ? c : `only ${over.toFixed(0)} m over where it leaves the road or comes back`}`);
+    // (and as the land will have it: where two legs lie close they pull at each other, by up to a metre at two climbs of 20261227)
+    const bench = typeof c === "string" ? undefined : new Bench(c),
+      off = bench ? Math.max(...(c as Climb).path.map(([x, z, y]) => Math.abs(lies(bench, x, z) - y))) : 0;
+    if (typeof c !== "string" && over >= 45 && off < 0.4) return c;
+    say?.(`not at ${x.toFixed(0)}, ${z.toFixed(0)} (${v.down.toFixed(0)} m down): ${typeof c === "string" ? c : off >= 0.4 ? `the land would lie ${off.toFixed(1)} m off the path` : `only ${over.toFixed(0)} m over where it leaves the road or comes back`}`);
   }
   say?.(`none of ${tried.length} high places will do`);
+}
+/** The ground as the land has it by a path (vista/land.ts, `ground`): the mean of as much of it as a point of the lattice stands for. */
+function lies(b: Bench, x: number, z: number) {
+  let h = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) h += (i && j ? 1 : i || j ? 2 : 4) * b.height(x + i * 1.3, z + j * 1.3, ground(x + i * 1.3, z + j * 1.3));
+  return h / 16;
 }
 /** A piece of path, from one end to the other. */
 interface Leg {

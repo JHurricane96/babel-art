@@ -9,9 +9,10 @@ import { type Placed, placed } from "./regions";
 /** One piece: how it is turned: its x goes on along the way, or out to the side (as `d` does), and so far round from there (radians); whether its foot is on the ground or at the water; and how much higher or lower. */
 interface Piece { model: string; seed?: number; params?: Params; s: number; d: number; to?: "on" | "out"; round?: number; at?: "ground" | "water" | "rim"; up?: number; size?: number; afloat?: boolean }
 const ring = (n: number, r: number, s: number, d: number, p: (i: number) => Partial<Piece>): Piece[] => Array.from({ length: n }, (_, i) => ({ model: "menhir", s: s + r * Math.cos((i * 6.2832) / n), d: d + r * Math.sin((i * 6.2832) / n), round: (i * 6.2832) / n, ...p(i) }));
-/** The headland within so many metres of a place along the coast, where the cliff stands out furthest. */
-const headland = (s: number, by: number) => { let best = s; for (let k = s - by; k <= s + by; k += 10) if (coastEdge(k) > coastEdge(best)) best = k; return best; };
-const stack = (s: number, off: number, seed: number, h: number): Piece => ({ model: "seastack", seed, params: { h }, s, d: coastEdge(s) + off, at: "water", round: seed });
+/** The bay within so many metres of a place along the coast, where the edge comes nearest to the way. What stands in the sea stands off a bay: the way runs 65 m over the water, and from anywhere else the turf hides it
+ * (the artist's sum, 2026-12-25: an arch set into a headland was seen from no point of the way). */
+const bay = (s: number, by: number) => { let best = s; for (let k = s - by; k <= s + by; k += 10) if (coastEdge(k) < coastEdge(best)) best = k; return best; };
+const stack = (s: number, d: number, seed: number, h: number): Piece => ({ model: "seastack", seed, params: { h }, s, d, at: "water", round: seed });
 /** So far out beyond the rim stand the stones over there that one goes round (road.ts, `lookout`). */
 export const CAIRN = (gap: number) => gap + 12;
 /** The rope bridge over a gap: how long it is, for it lies on both its edges; so far along it (-0.5 to 0.5) how far out that is; and how high its planks are over the rim at so many metres from its middle. (The land is
@@ -25,11 +26,13 @@ export const ROPE = (rim: number, gap: number) => {
 };
 const MARKS: Record<string, () => Piece[][]> = {
   "Sea cliffs": () => {
-    const h1 = headland(1080, 140), h2 = headland(2010, 230);
+    const h1 = bay(900, 250), h2 = bay(2050, 250);
     return [
-      [{ model: "seaarch", seed: 1, s: h1, d: coastEdge(h1) - 5, to: "out", at: "water" }],
-      [stack(h1 - 260, 95, 0, 48), stack(h1 - 205, 150, 1, 30)],
-      [stack(h2 + 40, 70, 2, 55), stack(h2 + 95, 120, 3, 36), stack(h2 - 20, 160, 4, 25)],
+      [{ model: "seaarch", seed: 1, params: { free: 1 }, s: h1 + 60, d: 215, to: "on", round: 0.3, at: "water" }],
+      [stack(h1 - 95, 190, 0, 44), stack(h1 - 60, 250, 1, 28)],
+      [stack(h2 + 30, 170, 2, 55), stack(h2 + 85, 235, 3, 36), stack(h2 - 55, 260, 4, 25)],
+      // (a shepherd by a wall, landward of the way)
+      [{ model: "fieldwall", seed: 1, s: 1330, d: -34 }, { model: "folk-shepherd", s: 1322, d: -26, round: 0.8 }],
       // (the island one can walk to)
       [{ model: "ruin", seed: 2, s: COAST.isle[0], d: COAST.isle[1], size: 1.5 }, { model: "standing", seed: 1, s: COAST.isle[0] - 22, d: COAST.isle[1] - 9 }],
       // (boats that the sea has left lying)
@@ -38,7 +41,7 @@ const MARKS: Record<string, () => Piece[][]> = {
   },
   "Great canyon": () => [
     // (its wall's face lies 1.5 m behind its middle; one sees it from the bench)
-    [{ model: "giantbones", seed: 0, s: CANYON.bones, d: -17.2, up: -0.4 }],
+    [{ model: "giantbones", seed: 0, params: { wall: 0 }, s: CANYON.bones, d: -17.2, up: -0.4 }],
     // (from the rim over to a piece of the plain that was left standing: newlands.ts, `CANYON.lookout`)
     [{ model: "ropebridge", seed: 0, params: { span: ROPE(0, CANYON.lookout[2]).span, sag: ROPE(0, CANYON.lookout[2]).sag }, up: ROPE(0, CANYON.lookout[2]).up, s: CANYON.lookout[0], d: ROPE(rimAt(CANYON.lookout[0]), CANYON.lookout[2]).out(0), to: "out", at: "rim" }, { model: "cairn", seed: 2, s: CANYON.lookout[0], d: rimAt(CANYON.lookout[0]) + CAIRN(CANYON.lookout[2]) }],
   ],

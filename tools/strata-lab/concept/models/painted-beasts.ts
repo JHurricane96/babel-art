@@ -8,6 +8,7 @@ import { HORSES } from "./painted-horses";
 import { FOLK } from "./painted-folk";
 import { WASTE_BEASTS } from "./painted-beasts-waste";
 import { FAR_FOLK } from "./painted-folk-far";
+import { LAND_FOLK } from "./painted-folk-lands";
 import { WELL_FOLK } from "./painted-well";
 import { TEAMS } from "./painted-team";
 import { CARAVAN } from "./painted-caravan";
@@ -300,4 +301,4 @@ export const BEASTS: Record<string, Beast> = Object.fromEntries(
     return [name, { walk: b.walk, run: b.run, front: nose[0], rear: b.trunk[0][0], middle: (b.trunk[3][1] + b.trunk[4][1]) / 2, head: F.H(0, 0)[0], top: Math.max(up.H(0, 0.3)[1], ...b.trunk.map((r) => r[1] + r[3])), pose: (clip: ClipName, u: number, detail: number) => build(b, poseAt(b, clip, u), detail) }];
   }),
 );
-Object.assign(BEASTS, WADING, FOLK, FAR_FOLK, WELL_FOLK, SEALING, TEAMS);
+Object.assign(BEASTS, WADING, FOLK, FAR_FOLK, LAND_FOLK, WELL_FOLK, SEALING, TEAMS);

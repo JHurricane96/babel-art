@@ -260,7 +260,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   if (kind === "mark") {
     const l = marksOf(of!);
     if (!l?.length) return undefined;
-    for (const { r, ...p } of l) parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]);
+    for (const { r, ...p } of l) p.model.startsWith("folk-") ? folk.push({ kind: p.model, x: p.x, z: p.z, fx: p.fx, fz: p.fz }) : (parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]));
   } else if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
     for (let i = 0; i < n; i++) {
@@ -341,7 +341,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       deck = Math.max(ya, yb, ground(mx, mz) + deep(mx, mz) + 0.55) + 0.1;
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) / n;
-      parts.push({ model: "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
+      parts.push({ model: BIOMES[biome]?.name === "Misty moor" ? "stonebridge" : "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
     }
   } else if (kind === "trunk") {
     // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
