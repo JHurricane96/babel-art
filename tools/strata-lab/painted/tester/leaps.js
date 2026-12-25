@@ -16,7 +16,7 @@ const tile = () => 64, cuts = ({ pos: p, idx: t }, a, b) => { const lo = [0, 1, 
 let near1;
 for (const km of [o.at].flat()) {
   near1 = 99;
-  const t0 = performance.now(); await go(km); P.quiet(true); if (o.up !== undefined) P.eye.up = o.up; P.walk(true, o.pace);
+  const t0 = performance.now(); if (o.stand) await go(km); else { void P.seek(km * 1000); for (let k = 0; k < 60000; k++) { await new Promise((f) => setTimeout(f, 5)); if (P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 200) break; } } /* (as the bar does it: on the road. `go` (P.stand, made for checks) sets one down beside it since 1dde7ca, and one walks a lane of one's own for hundreds of metres, which nothing built keeps clear of: through a house at 3.907 km of 20261224) */ P.quiet(true); if (o.up !== undefined) P.eye.up = o.up; P.walk(true, o.pace);
   for (let k = 0; k < 90; k++) { P.step(dt); P.pose(dt); if (k % 3 === 0 || P.busy()) await rest(); }
   const H = holders(), rows = new Map(), frames = Math.round(o.secs / dt), put = (n, k, v) => { let r = rows.get(n); if (!r) rows.set(n, (r = new Float64Array(frames).fill(NaN))); r[k] = v; }, when = [], overs = [], moved = [], seen = {}; let or = { ...P.origin() }, low = [1e9, 0], names = [], stems = new Map(), walls = new Map(), proven = new Map(), last;
   for (let k = 0; k < frames; k++) {
