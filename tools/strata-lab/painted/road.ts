@@ -249,3 +249,14 @@ export function clearOf(R: Road, s: number): Way {
   return all.filter(([a, b]) => Math.hypot(a - x, b - z) < 420);
 }
 const kept = new WeakMap<Road, Way>();
+
+/** How far off what is built is made (m), before it can well be made out: a house is some 8 m tall, 4 points of a picture 1080 high there; what is great 19 at most, 6 points; a floating rock 60 to 70, 10 points. */
+export const AFAR = (kind: string) => (kind === "skystone" ? 9000 : kind === "great" ? 4000 : 2400);
+/** Whether something planned at `s` metres of the road is to stand there for somebody at x, z, so far (`mark`) along the road. With `by` it asks whether it is so by so many metres' grace: what stands there goes
+ * only when that is no longer true. (One rule for both. They were two, the one by the road and the other by the way one had come: on the lane from a place to the road they contradicted each other at one
+ * metre in 300, and something 700 m off and more was made, dropped and made again without end, and all far shadows drawn anew each time.) */
+export const stands = (q: { s: number; x: number; z: number; kind: string }, mark: number, x: number, z: number, by = 0) => {
+  const d = Math.hypot(q.x - x, q.z - z),
+    far = AFAR(q.kind);
+  return far > 2400 ? d < far + by : q.s < mark + 2400 + by && (q.s > mark - 700 - by || d < 700 + by);
+};

@@ -68,7 +68,7 @@ that uses a place in the scene as a seed or a phase has to do the same: `walk.mj
 **The head** looks along the way, and leans up to 60 degrees to the side with more to see (`weigh`, by the survey's own scores), at most every 9 s.
 A drag turns it from there; 5 s after the last one it goes back.
 
-**Nothing heavy on the page's own thread.** How coarsely the far land may be drawn (`farther` in `wade.ts`) was reckoned there when that land was laid in full, some nine seconds after the first picture: everything stood still for 130 to 330 ms on the owner's laptop. A worker does it now, to the same numbers. `walk.mjs stalls` names what holds the page up.
+**Nothing heavy on the page's own thread.** How coarsely the far land may be drawn (`farther` in `wade.ts`) was reckoned there when that land was laid in full, some nine seconds after the first picture: everything stood still for 130 to 330 ms on the owner's laptop. A worker does it now, to the same numbers. `walk.mjs stalls` names what holds the page up. It also says whether anything built is made more than once: what is planned along the road is made and let go of by one rule (`stands` in `road.ts`). They were two, and on the lane from a place to the road they contradicted each other: 34.4 km on 20261224 made one building 38 times in a minute, and all far shadows with it. `--profile` (with `late`, `behind`, `ask`) says which functions take the processor's time.
 
 **Water** in the fine grid is a level surface over its bed; how deep it is comes in the normals' third channel (`wade.ts`).
 

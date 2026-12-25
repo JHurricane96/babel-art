@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { EYE, flowing } from "../concept/stage/flow";
 import { AIR } from "../concept/stage/wind";
 import { GRAIN, SHADE1, thinning } from "./plants";
-import type { Plot } from "./road";
+import { type Plot, stands } from "./road";
 import type { Built, Site } from "./sites";
 import { SKY, lit } from "./air";
 
@@ -42,8 +42,6 @@ function drawn(b: Built, u: Record<string, THREE.IUniform>, turns = false) {
   mesh.userData.casts = true;
   return mesh;
 }
-/** How far off what is built is made (m), before it can well be made out: a house is some 8 m tall, 4 points of a picture 1080 high there; what is great 19 at most, 6 points; a floating rock 60 to 70, 10 points. */
-const AFAR = (kind: string) => (kind === "skystone" ? 9000 : kind === "great" ? 4000 : 2400);
 /** From how far off the finer version of a house is drawn (m); and of what is larger, as much further. (A floating rock, 70 m high and 300 points in the picture at that distance, went from crags to a smooth cone within 20 m
  * of walking: 12,000 points by up to 136 of 255. A hamlet changes 230 there, by 22.) */
 const FINE = 330,
@@ -57,7 +55,7 @@ function upright(pos: ArrayLike<number>): [number, number] {
 interface Work {
   /** Metres along the way. */
   s: number;
-  plot?: number;
+  plot?: Plot;
   site: Site;
   near: THREE.Mesh;
   far: THREE.Mesh;
@@ -102,12 +100,8 @@ export class Works {
     return this.on && (this.making > 0 || this.due(w.mark(w.along), w.x, w.z).length > 0 || (!!this.wet && w.long > 60 && this.looked < Math.min(w.long - 50, w.along + 600)));
   }
   /** What stands round about somebody so far along the road; and what of it does not yet, nor is on its way. */
-  private near = (mark: number, x: number, z: number) =>
-    this.plots.filter((q) => {
-      const d = Math.hypot(q.x - x, q.z - z);
-      return AFAR(q.kind) > 2400 ? d < AFAR(q.kind) : q.s < mark + 2400 && (q.s > mark - 700 || d < 700);
-    });
-  private due = (mark: number, x: number, z: number) => this.near(mark, x, z).filter((q) => !this.coming.has(q.s) && !this.all.some((w) => w.plot === q.s));
+  private near = (mark: number, x: number, z: number) => this.plots.filter((q) => stands(q, mark, x, z));
+  private due = (mark: number, x: number, z: number) => this.near(mark, x, z).filter((q) => !this.coming.has(q.s) && !this.all.some((w) => w.plot?.s === q.s));
   private coming = new Set<number>();
   /** Somebody will be there soon, or may be (`perhaps`): have it made. */
   expect(mark: number, x: number, z: number, perhaps = false) {
@@ -185,7 +179,7 @@ export class Works {
       turns = site.turns.map((t) => drawn(t.built, { ...base, shown: { value: c }, spinAt: { value: new THREE.Vector4(...t.at, t.speed) }, spinAxis: { value: new THREE.Vector3(...t.axis) } }, true));
     for (const m of [near, far, ...turns]) await this.ready(m);
     if (my !== this.trip) return undefined;
-    const w: Work = { s, plot: plot?.s, site, near, far, turns, shades: [fine > 2 * FINE ? near : far, ...turns].map((m) => {
+    const w: Work = { s, plot, site, near, far, turns, shades: [fine > 2 * FINE ? near : far, ...turns].map((m) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", m.geometry.getAttribute("position"));
       g.setIndex(m.geometry.index);
@@ -272,8 +266,8 @@ export class Works {
     }
     for (const q of this.all.slice()) {
       const d = Math.hypot(q.site.x - w.x, q.site.z - w.z);
-      const far = AFAR(q.site.kind);
-      if (d > far + 200 || (far <= 2400 && q.s < w.along - 700 && d > 700)) {
+      // (what is planned along the road, by the road; a bridge, by the way one goes)
+      if (q.plot ? !stands(q.plot, here, w.x, w.z, 200) : d > 2600 || (q.s < w.along - 700 && d > 700)) {
         this.drop(q);
         this.all.splice(this.all.indexOf(q), 1);
         this.from(origin);
