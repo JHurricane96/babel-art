@@ -1,16 +1,18 @@
 // The day's way as it is walked, found once for the whole day, and all that is built along it. So a day has one way, one row of houses, and the trees keep clear of the same lanes, whoever comes to it from
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
 import { CAIRN, ROPE, marksHere, marksOf } from "./marks";
-import { CANYON, rimAt } from "./newlands";
+import { BRIDGES, CANYON, PLANKS, rimAt } from "./newlands";
 import { placed } from "./regions";
 import { hash2, smooth } from "../vista/common";
 import type { Climb } from "../vista/bench";
 import { type Journey, append, cumulativeOf, pointAt, refine, tailOf, walls } from "../vista/journey";
-import { G, biomeAt, ground, land, uncut } from "../vista/land";
+import { LEDGE } from "../vista/aloft";
+import { G, biomeAt, ground, land, onTop, tops, uncut } from "../vista/land";
 import { type Gorge, gorgeAt } from "../vista/gorge";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { type Deck, closely, deckPace } from "./decks";
 import { BEHIND, cut } from "./glide";
+import { ropeWay } from "../concept/models/painted-canyon";
 import { giantWay } from "../concept/models/painted-giant";
 import { site } from "./sites";
 import type { Spot } from "./survey";
@@ -95,6 +97,7 @@ export function road(j: Journey, total: number, places: Spot[], climbs: Climb[] 
   // (the last first: each is told in metres of the road without any)
   for (const c of climbs.slice().sort((a, b) => b.from - a.from)) if (c.to < R.at[R.at.length - 1]) over(R, c);
   if (gorge) crossing(R, gorge);
+  bridges(R);
   R.spurs = places.map((p) => (p.on === undefined ? spur(R, p) : undefined));
   return R;
 }
@@ -211,6 +214,35 @@ function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "k
   ].sort((c, d) => c.from - d.from);
   return at;
 }
+/** From one floating island to the next, and over the clefts in the cliff, on bridges of rope and planks: the road lies straight there already (newlands.ts), so they are only laid under it. */
+function bridges(R: Road) {
+  const land = "Floating islands";
+  // (on an island a bridge lies on the last step before the edge, which is just where it is told to be. The cliff is drawn from a point every 2 m and gives way so much before its edge: there it lies two steps back)
+  const last = BRIDGES.length - 1,
+    all = [...BRIDGES.map(([a, b, sag], i) => ({ a: a + (i ? 1 : -2), b: b - (i < last ? 1 : -2), sag, in: [i ? 1 : 2, i < last ? 1 : 2] })), ...PLANKS.map(([a, b]) => ({ a: a - 2, b: b + 2, sag: 0.035 * (b - a + 4), in: [2, 2] }))];
+  for (const { a, b, sag, in: back } of all) {
+    const at = (s: number): [number, number] | undefined => { const o = placed(land, s, 0); return o && [o.x, o.z]; },
+      p = at(a),
+      q = at(b);
+    if (!p || !q) return;
+    const s = nearestOn(R, ...p, 4),
+      t = nearestOn(R, ...q, 4);
+    if (s === undefined || t === undefined || t < s) continue;
+    const span = Math.hypot(q[0] - p[0], q[1] - p[1]),
+      hang = ropeWay(span, sag),
+      n = Math.ceil(span / 2),
+      on = (k: number): [number, number] => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k],
+      // (each end some hands over the level ground there: so high that it does not hang into the turf before the edge, above all at the upper end)
+      [ha, hb] = [a - 2, b + 2].map((m) => onTop(() => ground(...at(m)!))),
+      rise = (hb - ha) / span,
+      over = (k: 0 | 1) => Math.max(ROPE(0, 1).up, 0.06 + back[k] * ((4 * sag) / span + (k ? rise : -rise))),
+      ya = ha + over(0),
+      yb = hb + over(1);
+    lay(R, s - STRAIGHT, t + STRAIGHT, [pointAt(R.way, R.at, s - STRAIGHT), p, on(0.5), q, pointAt(R.way, R.at, t + STRAIGHT)], [
+      { is: { kind: "ropebridge", site: `ropes:${[...p, ya, ...q, yb, sag].map((v) => v.toFixed(2)).join(",")}`, half: 0.55, pace: ON_ROPES }, at: [1, 2, 3], line: Array.from({ length: n + 1 }, (_, i) => [...on(i / n), ya + ((yb - ya) * i) / n + hang(span * (i / n - 0.5))]) },
+    ]);
+  }
+}
 function level(j: Journey, total: number): Road {
   let way: Way = [pointAt(j.coarse, j.coarseAt, 0)],
     at = [0];
@@ -276,13 +308,17 @@ export function held(R: Road): [number, number][] {
   }
   return l;
 }
+/** Whether a place of the way lies in the land of cliff paths and floating islands. */
+export const sheer = (x: number, z: number) => tops().length > 0 && ["Floating islands", "Cloud valley"].includes(BIOMES[onTop(() => biomeAt(x, z))]?.name ?? "");
 /** From a place beside the road to it, on and back: where it is reached on an easy lane, the nearest such. */
 export function spur(R: Road, p: { x: number; z: number; at: number }): Spur | undefined {
   const end = R.at[R.at.length - 1],
     s = Math.min(end, Math.max(0, metreOf(R, p.at))),
     j: Journey = { coarse: R.way, coarseAt: R.at, stops: [] },
-    [x, z] = pointAt(R.way, R.at, s),
-    far = 200 + Math.hypot(x - p.x, z - p.z),
+    [x, z] = pointAt(R.way, R.at, s);
+  // (on the cliff paths and the islands one begins on the road itself: beside it is air, and a lane up from the valley's floor was looked for for 15 s)
+  if (sheer(x, z)) return undefined;
+  const far = 200 + Math.hypot(x - p.x, z - p.z),
     /** To the road, and some way along it, so that one comes to it in a bend and not at a corner; and where one is on it then. */
     lane = (by: 1 | -1): { l: Way; to: number } | undefined => {
       let best: { l: Way; to: number } | undefined,
@@ -384,17 +420,11 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
     const [x, z] = pointAt(R.way, R.at, d.mid);
     out.push({ s: d.mid, seed: 1 + (Math.floor(Math.abs(x * 3.1 + z * 1.7)) % 60000), nth: 0, kind: "deck", as: d.site, x, z, r: (d.to - d.from) / 2 + 2 });
   }
-  // (on the trial day, in the plains before the canyon: a floating island, to look at for now, docs/strata-islands.md)
-  if (marksHere().length)
-    for (let m = 600; m < end - 600; m += 60) {
-      if (![-600, -300, 0, 300].every((o) => BIOMES[biomeAt(...pointAt(R.way, R.at, m + o))]?.name === "Golden plains")) continue;
-      const [ax, az] = pointAt(R.way, R.at, m - 8), [bx, bz] = pointAt(R.way, R.at, m + 8), l = Math.hypot(bx - ax, bz - az) || 1, wide = 120,
-        side = [1, -1].map((k): [number, number] => [(ax + bx) / 2 + ((bz - az) / l) * (wide / 2 + 60) * k, (az + bz) / 2 - ((bx - ax) / l) * (wide / 2 + 60) * k]).find(([x, z]) => R.way.every(([u, v]) => Math.hypot(u - x, v - z) > wide / 2 + 50));
-      if (!side) continue;
-      const [x, z] = side;
-      out.push({ s: m, seed: 7, nth: 0, kind: "isle", as: `isle:${x.toFixed(1)},${(ground(x, z) + 80).toFixed(1)},${z.toFixed(1)},${wide}`, x, z, r: wide / 2 });
-      break;
-    }
+  // (and floating islands, those one goes over and those one only sees)
+  tops().forEach((t, k) => {
+    const s = nearestOn(R, t.x, t.z, 700);
+    if (s !== undefined) out.push({ s: s + 0.01 * k, seed: 1 + k, nth: 0, kind: "isle", as: `isle:${k}`, x: t.x, z: t.z, r: t.reach - LEDGE });
+  });
   const marks = out.length;
   let s = 160 + 200 * hash2(seed, 1, 827),
     nth = Math.floor(5 * hash2(seed, 3, 827)),

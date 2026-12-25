@@ -17,6 +17,7 @@
 import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { WATER, type World2D } from "../../../engine/strata/world2d";
 import { Bench, type Climb } from "./bench";
+import { LEDGE, type Top } from "./aloft";
 import { Cut, type Gorge } from "./gorge";
 import { KIND, TREE_KINDS, TREE_OF, fbm, hash2, smooth, vnoise } from "./common";
 
@@ -216,9 +217,11 @@ export interface Shaper {
   pick(x: number, z: number, cell: number): number;
   /** What kind of ground it is there (KIND), or -1: as everywhere. */
   kind(x: number, z: number, h: number, slope: number, b: number): number;
+  /** Its floating islands, if it has any. */
+  tops?(): Top[];
 }
 let shaper: Shaper | undefined;
-export const shaped = (s?: Shaper) => void (shaper = s);
+export const shaped = (s?: Shaper) => void ((shaper = s), (islands = undefined));
 
 // ---- Asking about a point -----------------------------------------------------------------------
 let L: LandData | null = null;
@@ -245,6 +248,30 @@ export function uncut<T>(f: () => T): T {
   } finally {
     benches = was;
     gorge = deep;
+  }
+}
+/** The floating islands of this land (aloft.ts), and whether who asks now asks from on top of them. */
+let islands: Top[] | undefined,
+  high = false;
+export const tops = (): Top[] => {
+  if (!islands) {
+    // (they are told by the land below them)
+    const was = high;
+    high = false;
+    islands = [];
+    islands = shaper?.tops?.() ?? [];
+    high = was;
+  }
+  return islands;
+};
+/** The ground and the country as they are on top of the islands, where there is one; without this, as they are below. */
+export function onTop<T>(f: () => T): T {
+  const was = high;
+  high = true;
+  try {
+    return f();
+  } finally {
+    high = was;
   }
 }
 /** Use this land (in each thread that asks). */
@@ -382,6 +409,15 @@ function bank(d: LandData, x: number, z: number, u: number, v: number) {
 }
 /** The ground's height at (x, z); the water there (G.level) and the nearest river (G.river, G.rw). */
 export function ground(x: number, z: number) {
+  if (high)
+    for (const t of tops()) {
+      const i = t.inside(x, z);
+      if (i <= -LEDGE) continue;
+      const { h, level } = t.ground(x, z);
+      // (its water ends where it does)
+      Object.assign(G, { level: i > 0.5 ? level : -1e9, river: 1e9, rw: 0, lake: true, sea: false, lava: false, glass: false, hot: false, rough: 0 });
+      return h;
+    }
   if (!byPath(x, z)) return sharp(x, z);
   // (By a path that is cut into a slope the land has edges, and it is drawn from a point every two metres: an edge that runs across that lattice stood in teeth, a point of the lattice being now on the one side of it
   // and now on the other. So there it is the mean of as much ground as a point stands for.)
@@ -551,6 +587,7 @@ export function wander(x: number, z: number) {
 }
 /** The biome at a point (its borders wander a little), never water. */
 export function biomeAt(x: number, z: number, cell = 2) {
+  if (high) for (const t of tops()) if (t.inside(x, z) > -LEDGE) return t.biome;
   const sure = shaper ? shaper.sure(x, z) : -1;
   if (sure >= 0) return sure;
   wander(x, z);

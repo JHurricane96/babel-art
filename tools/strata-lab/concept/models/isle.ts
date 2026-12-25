@@ -44,3 +44,13 @@ export function isle(seed: number, size: number): Isle {
   for (const o of bites) o[0] += turn;
   return { kind, turn, sides, bites, deep: size * [0.5, 0.62, 0.66, 1.35][kind], rim: (a) => k * shape(a), high: (a) => size * (0.016 * Math.sin(a + P[3]) + 0.008 * Math.sin(3 * a + P[4]) + 0.004 * Math.sin(7 * a + P[0])) };
 }
+
+/** An island whose edge is handed over: `rim` and `high` (m) at equal angles from 0 on round, joined by a curve through them; the rest by its seed. */
+export function isleOf(seed: number, rim: readonly number[], high: readonly number[]): Isle {
+  const round = (v: readonly number[]) => (a: number) => { const n = v.length, x = ((((a / TAU) % 1) + 1) % 1) * n, i = Math.floor(x), t = x - i, [p, q, r, s] = [-1, 0, 1, 2].map((k) => v[(i + k + n) % n]); return q + 0.5 * t * (r - p + t * (2 * p - 5 * q + 4 * r - s + t * (3 * (q - r) + s - p))); };
+  // its mean breadth, and which way it is long
+  let ground = 0, xx = 0, zz = 0, xz = 0;
+  rim.forEach((r, i) => { const a = (i / rim.length) * TAU, [c, s] = [Math.cos(a), Math.sin(a)]; (ground += r * r / rim.length), (xx += r ** 4 * c * c), (zz += r ** 4 * s * s), (xz += r ** 4 * c * s); });
+  const size = 2 * Math.sqrt(ground), I = isle(seed, size);
+  return { ...I, turn: 0.5 * Math.atan2(2 * xz, xx - zz), sides: [], bites: [], rim: round(rim), high: round(high.length ? high : [0]) };
+}

@@ -567,24 +567,22 @@ const hidetent: Model = (seed, P) => {
 
 // ------------------------------------------------------------ the cabin under turf
 
-const logcabin: Model = (seed, P) => {
-  const Y = yard(seed, P),
-    habit = habitOf(seed),
-    F = [
-      { L: 6.6, W: 4.4, H: 2.15, gable: 0 },
-      { L: 5.2, W: 4.0, H: 2.05, gable: 1, porch: 1 }, // the door in its gable, under the roof run forward
-      { L: 7.6, W: 4.6, H: 2.2, gable: 0, shed: 1 }, // with a lower room at one end
-      { L: 3.6, W: 3.2, H: 2.1, gable: 1, posts: 0.95 }, // a store, up on posts
-      { L: 6.0, W: 4.2, H: 2.1, gable: 0, old: 1 }, // old and grey, sunk at one end
-      { L: 5.8, W: 4.4, H: 2.15, gable: 1 },
-    ][habit] as { L: number; W: number; H: number; gable: number; porch?: number; shed?: number; posts?: number; old?: number },
-    wood = F.old ? colours("#5e5a55", "#77726a", "#8d877d") : [colours("#54463a", "#6d5c4b", "#857260"), colours("#5a4a3a", "#735f4a", "#8b775f"), colours("#4d4039", "#665549", "#7e6c5d")][habit % 3],
-    cut = hex(F.old ? "#98917f" : "#a18a6a"),
-    base = F.posts ?? 0.22,
+/** What a log house is built with. `gable`: its door is in the gable (the ridge along x), else in its long side (the ridge along z). */
+export interface Logs {
+  gable: number;
+  wood: V3[];
+  cut: V3;
+  /** How high its floor is. */
+  base: number;
+  door: V3;
+  seed: number;
+}
+/** Walls of logs, roofs of turf, a chimney of stones: the parts of a log house, set by its own directions (`U`: along its ridge, up, across it). */
+export function logKit(Y: Yard, K: Logs) {
+  const { wood, cut, base, door, seed } = K,
     r = 0.135,
-    door = hex(["#5c4636", "#6a5644", "#4f5c58", "#5b4838", "#6b6154", "#6e4438"][habit]),
     // the house in its own directions: `l` along its ridge, `w` across it; the ridge along z, or along x with the door in the gable
-    U = (l: number, y: number, w: number): V3 => (F.gable ? [l, y, w] : [w, y, l]),
+    U = (l: number, y: number, w: number): V3 => (K.gable ? [l, y, w] : [w, y, l]),
     dir = (l: number, y: number, w: number) => norm(U(l, y, w)),
     bark = (k: number, p: V3) => tone(ramp(wood, 0.3 + 0.5 * h1(k * 3.7 + Y.ph)), 0.95 + 0.1 * Math.sin(p[0] * 3 + p[2] * 4 + k)),
     /** One wall of logs, from `a` to `b` on the ground, looking to `n`. `top`: how high it is; `half`: whether its logs lie half a log up from its neighbours'. */
@@ -712,6 +710,25 @@ const logcabin: Model = (seed, P) => {
     },
     win = (s: number, y = 0.85, w = 0.62, h = 0.6): Hole => ({ s, y: base + y, w, h }),
     way = (s: number): Hole => ({ s, y: base + 0.05, w: 0.9, h: 1.72, door });
+  return { U, dir, logs, turf, cabin, chimney, win, way };
+}
+
+const logcabin: Model = (seed, P) => {
+  const Y = yard(seed, P),
+    habit = habitOf(seed),
+    F = [
+      { L: 6.6, W: 4.4, H: 2.15, gable: 0 },
+      { L: 5.2, W: 4.0, H: 2.05, gable: 1, porch: 1 }, // the door in its gable, under the roof run forward
+      { L: 7.6, W: 4.6, H: 2.2, gable: 0, shed: 1 }, // with a lower room at one end
+      { L: 3.6, W: 3.2, H: 2.1, gable: 1, posts: 0.95 }, // a store, up on posts
+      { L: 6.0, W: 4.2, H: 2.1, gable: 0, old: 1 }, // old and grey, sunk at one end
+      { L: 5.8, W: 4.4, H: 2.15, gable: 1 },
+    ][habit] as { L: number; W: number; H: number; gable: number; porch?: number; shed?: number; posts?: number; old?: number },
+    wood = F.old ? colours("#5e5a55", "#77726a", "#8d877d") : [colours("#54463a", "#6d5c4b", "#857260"), colours("#5a4a3a", "#735f4a", "#8b775f"), colours("#4d4039", "#665549", "#7e6c5d")][habit % 3],
+    cut = hex(F.old ? "#98917f" : "#a18a6a"),
+    base = F.posts ?? 0.22,
+    door = hex(["#5c4636", "#6a5644", "#4f5c58", "#5b4838", "#6b6154", "#6e4438"][habit]),
+    { U, cabin, chimney, win, way } = logKit(Y, { gable: F.gable, wood, cut, base, door, seed });
   const { L, W, H } = F,
     rise = W * 0.27;
   // what it stands on

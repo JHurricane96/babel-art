@@ -79,7 +79,7 @@ function slates(Y: Yard, at: (u: number, v: number) => V3, n: V3, rows: number, 
   }
 }
 /** A round roof of straw about `c`: a cone, its layers hanging one over the other, ragged at the hem. */
-function thatched(Y: Yard, c: V3, r: number, tall: number, cs = STRAW, knot = true) {
+export function thatched(Y: Yard, c: V3, r: number, tall: number, cs = STRAW, knot = true) {
   const n = [8, 12, 20][Y.detail],
     prof = (t: number) => lerp(0.05, r, (1 - t) ** 0.9),
     straw = (p: V3, t: number) => tone(ramp(cs, 0.42 + 0.2 * Math.sin(Math.atan2(p[2] - c[2], p[0] - c[0]) * 9 + Y.ph) + 0.15 * t), (0.86 + 0.16 * ((t * 4) % 1)) * mottle(p, 0.8, Y.ph));
@@ -103,7 +103,7 @@ function thatched(Y: Yard, c: V3, r: number, tall: number, cs = STRAW, knot = tr
   if (knot) stick(Y, add(c, [0, tall * 0.95, 0]), add(c, [0.02, tall * 1.1, 0.02]), 0.09, 0.05, tone(cs[0], 0.95));
 }
 /** Upright boards from `a` to `b`, from y0 to `top(u)`, looking to `n`. */
-function boards(Y: Yard, a: V3, b: V3, y0: number, top: (u: number) => number, n: V3, count: number, cs: V3[], o: { gap?: number } = {}) {
+export function boards(Y: Yard, a: V3, b: V3, y0: number, top: (u: number) => number, n: V3, count: number, cs: V3[], o: { gap?: number } = {}) {
   for (let i = 0; i < count; i++) {
     const [u, v] = [i / count, (i + 1) / count],
       g = Y.detail === 2 ? (o.gap ?? 0.008) : 0,
@@ -112,7 +112,7 @@ function boards(Y: Yard, a: V3, b: V3, y0: number, top: (u: number) => number, n
     quad(Y.m, [P(u, y0, g), P(v, y0, -g), P(v, top(v), -g), P(u, top(u), g)], n, [tone(c, 0.74), tone(c, 0.74), c, c]);
   }
 }
-const dark = (Y: Yard, q: V3[], n: V3, s: number) => {
+export const dark = (Y: Yard, q: V3[], n: V3, s: number) => {
   // a window laid on a wall that is not pierced for it
   if (h1(s * 3.7 + Y.ph) < Y.lit) { const g = q.map((x, i) => Y.glow.v(x, hex(i < 2 ? "#a8622a" : "#cf8a42"), n, 0, 1)); Y.glow.quad(g[0], g[1], g[2], g[3]); }
   else quad(Y.m, q, n, colours("#201f20", "#201f20", "#3a3b3e", "#3a3b3e"), 0.5);

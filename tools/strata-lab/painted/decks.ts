@@ -29,11 +29,32 @@ const STEP = 2.5,
 
 /** Where a place lies by a deck: how far along its line (below 0 before it, more than its length beyond), how far beside it, and how high one treads there. Into ON. */
 const ON = { u: 0, v: 0, y: 0, long: 0 };
+const known = new WeakMap<Deck, { long: number; straight: boolean }>();
+/** How long it is, and whether its points lie on one line, each as far from the next. */
+function lies(d: Deck) {
+  let k = known.get(d);
+  if (!k) {
+    const L = d.line, n = L.length - 1, [ax, az] = L[0], [bx, bz] = L[n];
+    let long = 0;
+    for (let i = 1; i <= n; i++) long += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]);
+    known.set(d, (k = { long, straight: L.every(([x, z], i) => Math.hypot(ax + ((bx - ax) * i) / n - x, az + ((bz - az) * i) / n - z) < 0.12) }));
+  }
+  return k;
+}
 function beside(d: Deck, x: number, z: number) {
   const L = d.line;
   let least = 1e18,
-    before = 0;
-  for (let i = 1; i < L.length; i++) {
+    before = 0,
+    first = 1,
+    last = L.length - 1;
+  // (a bridge is straight, and its points lie as far apart as each other: only those near by need be asked)
+  const { long, straight } = lies(d),
+    [x0, z0] = L[0];
+  if (straight) {
+    const i = Math.floor((((x - x0) * (L[last][0] - x0) + (z - z0) * (L[last][1] - z0)) / (long * long)) * last) + 1;
+    (first = Math.max(1, Math.min(last, i - 1))), (last = Math.max(first, Math.min(last, i + 1))), (before = ((first - 1) / (L.length - 1)) * long);
+  }
+  for (let i = first; i <= last; i++) {
     const [ax, az, ay] = L[i - 1],
       [bx, bz, by] = L[i],
       l = Math.hypot(bx - ax, bz - az),
@@ -49,9 +70,13 @@ function beside(d: Deck, x: number, z: number) {
     }
     before += l;
   }
-  ON.long = before;
+  ON.long = long;
 }
-const stepped = (h: number) => h + (Math.max(h, ON.y) - h) * smooth(0, 1, Math.min(ON.u + STEP, ON.long + STEP - ON.u) / STEP);
+/** (Land that is higher than a deck counts by its ends only. Beyond the edge of a floating island the fine land goes on telling its top's height for some metres, ../vista/aloft.ts, and whoever went on a bridge that hangs lower stepped up on to that.) */
+const stepped = (h: number) => {
+  const end = Math.min(ON.u, ON.long - ON.u);
+  return h + (ON.y + Math.max(0, h - ON.y) * (1 - smooth(0.5, 2.5, end)) - h) * smooth(0, 1, (end + STEP) / STEP);
+};
 /** Further beside it than this one is on a lane that goes along there, and not on it. */
 const ASIDE = 12;
 /** How high one treads who is `m` metres along the road, at x and z, where the land is `h` high. (Some way beside a deck too: whoever goes by it is on it, and the eye only cuts a bend.) */

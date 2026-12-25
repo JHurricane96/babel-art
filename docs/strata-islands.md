@@ -1,6 +1,6 @@
 # Floating islands one can walk on: how, and what they cost
 
-A plan, 2026-12-25, before any code. The owner wants islands in the air, each unlike the next, with houses and other things on them, joined by bridges, which the walk gets on to and off again (the roadmap).
+A plan, 2026-12-25; what is there of it stands at the end. The owner wants islands in the air, each unlike the next, with houses and other things on them, joined by bridges, which the walk gets on to and off again (the roadmap).
 The way on and off is there already: a deck (`painted/decks.ts`), like the canyon's rope bridge.
 
 ## The idea: an island is the land, where it is
@@ -53,4 +53,8 @@ places in the code, would have to say which land they mean. Every new thing that
 
 ## Where it stands
 
-- Step 1 is there: on the trial day (`LANDS=new`, 20261227, 18.78 km) one hangs over the golden plains, 120 m across, 80 m up, with a rough body of ours (`painted/island.ts`) until the artist's comes. One shape at any distance.
+- **The land is there** (trial day, `LANDS=new`, 20261227, from 33.4 km on): cliff paths and floating islands in one, by the concept artist's block (`painted/newlands.ts`: `ISLES`, `BRIDGES`, `PLANKS`). Six islands on the way, eleven only to be seen.
+- **Steps 1 to 3 are there:** the country says its islands (`Shaper.tops`, `vista/aloft.ts`); the fine land tells their tops, marked by the highest bit of a cell's country (`ALOFT`), the middle one the valley below; the body is the artist's `islebody` with this
+  land's own edges. Eleven bridges carry the road over, seven from island to island and four across clefts in the cliff (`road.ts`, `bridges`); `walk.mjs decks` walks them.
+- **Nobody begins beside the road there:** beside it is air. The day's views and a jump along the bar lie on the way itself (`sheer`).
+- **To come:** a look by the tester; the time of a frame on the laptop and the phone (step 4); planks of their own for the clefts, houses on the islands.

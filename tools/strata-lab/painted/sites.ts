@@ -9,7 +9,7 @@ import { LANDS, turning } from "../concept/models/painted-lands";
 import type { MeshData, Model, Params } from "../concept/models/types";
 import { isle } from "./island";
 import { hash2 } from "../vista/common";
-import { G, biomeAt, ground } from "../vista/land";
+import { G, biomeAt, ground, tops } from "../vista/land";
 
 /** A mesh ready for the card (the scene's axes: z south), from the site's own middle. */
 export interface Built {
@@ -37,6 +37,8 @@ export interface Site {
   smoke: [number, number, number][];
   /** It hangs in the air. */
   floats: boolean;
+  /** One shape at any distance, though it does not float up and down. */
+  still?: boolean;
   /** A bridge: from where to where (x, z, x, z), and how high its planks are. */
   over?: [number, number, number, number, number];
   /** What turns (a mill's sails, its wheel): about which point (from the middle), about what axis, how fast (radians a second). In the scene's directions. */
@@ -61,6 +63,8 @@ interface Part {
   fx: number;
   fz: number;
   size?: number;
+  /** How much it rises along its own x (m a metre). */
+  slope?: number;
   /** Near by, in how much detail (1). */
   fine?: number;
   /** A part of a model that turns: where it sits on that, and along what its axle (its own x) lies. */
@@ -97,7 +101,7 @@ function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: numbe
       if (X) ([x, y, z] = lay(x, y, z, p.on!.at)), ([a, b, d] = lay(a, b, d, [0, 0, 0]));
       const j = v + i;
       o.pos[j * 3] = p.x - ox + e * (x * c - z * s);
-      o.pos[j * 3 + 1] = p.y - oy + e * y;
+      o.pos[j * 3 + 1] = p.y - oy + e * (y + x * (p.slope ?? 0));
       o.pos[j * 3 + 2] = -(p.z - oz) + e * (x * s + z * c);
       o.nor[j * 4] = Math.round(127 * (a * c - d * s)), (o.nor[j * 4 + 1] = Math.round(127 * b)), (o.nor[j * 4 + 2] = Math.round(127 * (a * s + d * c)));
       for (let q = 0; q < 3; q++) o.col[j * 3 + q] = Math.round(65535 * Math.min(1, srgb(Math.max(0, m.colors[i * 3 + q]))));
@@ -353,10 +357,14 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       parts.push({ model: BIOMES[biome]?.name === "Misty moor" ? "stonebridge" : "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
     }
   } else if (kind === "isle") {
-    // (a floating island, `wide` metres across, its top at y: road.ts says where)
-    const [x, y, z, wide] = of!.split(",").map(Number);
-    parts.push({ model: "isle", seed, params: { wide }, x, y, z, fx: 1, fz: 0 });
-    taken.push([x, z, wide / 2]);
+    // (a floating island: the land says which there are, ../vista/aloft.ts)
+    const k = Number(of), t = tops()[k];
+    if (!t) return undefined;
+    parts.push({ model: "isle", seed, params: { k }, x: t.x, y: t.ground(t.x, t.z).h, z: t.z, fx: 1, fz: 0, fine: t.trodden ? 1 : 0 });
+  } else if (kind === "ropes") {
+    // (a bridge the road goes over from one place to another that may lie higher: road.ts, `bridges`)
+    const [ax, az, ya, bx, bz, yb, sag] = of!.split(",").map(Number), span = Math.hypot(bx - ax, bz - az);
+    parts.push({ model: "ropebridge", seed, params: { span, sag }, x: (ax + bx) / 2, y: (ya + yb) / 2, z: (az + bz) / 2, fx: (bx - ax) / span, fz: (bz - az) / span, slope: (yb - ya) / span, fine: 2 });
   } else if (kind === "trunk") {
     // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
     const [[ax, az], [bx, bz]] = [way[(way.length >> 1) - 1], way[(way.length >> 1) + 1]],
@@ -671,7 +679,8 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
-    floats: kind === "skystone" || kind === "isle",
+    floats: kind === "skystone",
+    still: kind === "isle" || undefined,
     folk,
     flocks,
     mown,

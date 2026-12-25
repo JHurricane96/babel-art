@@ -333,6 +333,8 @@ export const BIOMES: BiomeDef[] = [
   b(Z.STEPPE, "Great canyon", { ground: "sand", earth: "#e6cd9e", grass: "#b0a468", leaf: "#7f8a5c", shrubs: 0.02, broad: 0.0015, tufts: 0.1, tall: 1, trees: "juniper 3, stone pine 1", bushes: "sage 2" }),
   b(Z.OCEANIC, "Misty moor", { ground: "grass", grass: "#857258", earth: "#5a4c44", leaf: "#7f8450", bloom: "#8a4f7e", shrubs: 0.1, broad: 0.0008, tufts: 0.8, tall: 3, trees: "birch 2, juniper 1", bushes: "heather 6" }),
   b(Z.RAINFOREST, "Flooded forest", { ground: "soil", earth: "#8c7454", grass: "#7f8c50", leaf: "#4f8a3c", reeds: 0.25, tufts: 0.2, tall: 2, trees: "palm 1", bushes: "fern 1" }),
+  b(Z.ALPINE, "Floating islands", { ground: "grass", grass: "#6f9a48", earth: "#b39a80", leaf: "#4a7038", bloom: "#e8a0a8", shrubs: 0.015, broad: 0.0015, pines: 0.003, flowers: 0.02, tufts: 0.6, tall: 2, trees: "stone pine 2, birch 1, pine 1", bushes: "heather 1" }),
+  b(Z.OCEANIC, "Cloud valley", { ground: "moss", grass: "#3f6238", earth: "#5a5040", leaf: "#35563a", pines: 0.02, broad: 0.012, shrubs: 0.02, tufts: 0.3, tall: 2, trees: "spruce 3, pine 2, birch 1", bushes: "fern 1" }),
 ];
 
 /** A colour that stands for a biome on maps: its ground, its trees, or its grass. */
