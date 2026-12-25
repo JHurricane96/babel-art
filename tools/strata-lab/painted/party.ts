@@ -1,21 +1,21 @@
 // The party: four travellers, always the same, who walk before us and lead; and where the camera goes to see them. (The owner, 2026-12-25: "The camera just goes on the bridge but doesn't follow travelers, unlike the previous sprite
 // Vista." docs/strata-floating-islands.md.) From behind as a rule, along the way itself, for the eye goes there some metres up anyway; beside a bridge, out over what it goes over, while they cross it. One shot goes over into the other
 // slowly, and nothing is ever cut. Behind `?party` until the owner has seen it. Arithmetic only: metres of the world, x east, z north; seconds.
+import type { Angle } from "./angles";
 import type { Deck } from "./decks";
 import { PARTY as WHO, handed, leapAt, leapOf } from "../concept/models/painted-party";
 import type { Moment } from "./herd";
 import { ACT } from "./poses";
 import type { Act } from "../concept/models/painted-party";
+interface Who { kind: string; back: number; side: number }
+/** The four characters of before, and how they gathered on the large stone (`rests`): kept, and not used. */
+export const FOUR: Who[] = [{ kind: "party-guide", back: 0, side: 0.9 }, { kind: "party-child", back: 1.5, side: -1.1 }, { kind: "party-old", back: 4.6, side: 1.3 }, { kind: "party-bearer", back: 6.3, side: -0.9 }];
+/** Three adults (the owner, 2026-12-25: "three adult travelers", and the camera matters more than who they are), a loose diagonal: in a row one would hide the next. */
+export const THREE: Who[] = ["party-first", "party-second", "party-third"].map((k, i) => ({ kind: k in WHO ? k : ["party-guide", "party-bearer", "party-guide"][i], back: 2.6 * i, side: [0.9, -1, 0.8][i] }));
 /** Who they are (concept/models/painted-party.ts): how far behind the first each goes (m), and how far to the side of the way. */
-export const PARTY = [
-    // (two and two, loosely: in a row one would hide the next)
-    { kind: "party-guide", back: 0, side: 0.9 },
-    { kind: "party-child", back: 1.5, side: -1.1 },
-    { kind: "party-old", back: 4.6, side: 1.3 },
-    { kind: "party-bearer", back: 6.3, side: -0.9 },
-  ],
+export const PARTY = THREE,
   /** How far behind the first of them their middle is. */
-  MIDDLE = 3.1,
+  MIDDLE = PARTY.reduce((a, o) => a + o.back, 0) / PARTY.length,
   /** As large as all people here are: a little more than life. */
   LARGE = 1.3;
 type Way = (s: number) => [number, number];
@@ -52,8 +52,8 @@ function rests(l: Stones, v0: number): (Rest | undefined)[] {
   l.forEach((q, i) => { if (i && i < l.length - 1 && q.r > 4 && (!k || q.r > l[k].r)) k = i; });
   const none: (Rest | undefined)[] = PARTY.map(() => undefined);
   // (the hand takes some two seconds: at a run they go on without)
-  if (!k || k > l.length - 3 || v > RUNS) return was.set(key, none), none;
-  const far = PARTY.map((o) => o.back * (1 + APART)), nth = (kind: string) => PARTY.findIndex((o) => o.kind === kind), [G, C, O, B] = ["party-guide", "party-child", "party-old", "party-bearer"].map(nth),
+  if (!k || k > l.length - 3 || v > RUNS || PARTY !== FOUR) return was.set(key, none), none;
+  const far = PARTY.map((o) => o.back * (1 + APART)), nth = (kind: string) => PARTY.findIndex((o) => o.kind === kind), [G, C, O, B] = FOUR.map((o) => nth(o.kind)),
     come = PARTY.map((o) => gapOf(o.kind, l, k - 1, v)), on = gapOf("party-guide", l, k, v), here = l[k],
     old = come[O], h = handed(old.wide / LARGE, old.rise / LARGE), secs = (s: number) => old.lo + ((old.hi - old.lo) * s) / old.o.seconds,
     // (the metres of the first of them: when the last has landed, and has had a moment)
@@ -129,6 +129,8 @@ function aloft(kind: string, l: Stones, own: number, v0: number, rest: Rest | un
   return [0, false, -1];
 }
 const GOING = ["walk", "run", "rope"] as const;
+/** When one pauses they stop, put down their packs and sit (the owner was told so), one a little after the other; and get up again before they go on (s). */
+const acts = ACT as Record<string, number>, SITS = "sit" in ACT ? 4 : 0, LATER = 0.6, SEATED = SITS + LATER * (PARTY.length - 1) + 1;
 /** Where they are. The drawing asks where each was a moment ago as well, so the last seconds are kept. */
 export class Party {
   /** How far along the way the first of them is, and how fast they go (m/s). */
@@ -141,25 +143,32 @@ export class Party {
   private gather = 1.15;
   /** The pace each of them crosses the stones at. Where they are hangs on it everywhere but in the middle of a leap: there they take ours. */
   private paces = new Float64Array(PARTY.length).fill(1.15);
+  /** For how long we have stood (s), and how far they are with sitting down (s of it). */
+  private stood = 0;
+  private seat = 0;
   /** Who is in the first half of a leap. */
   private rising = PARTY.map(() => false);
   /** So many metres farther each of them is than they would be: nobody stops in the air, nor floats when we go slower, nor shoots over when we go faster. */
   private ahead = new Float64Array(PARTY.length);
   /** Who does not wait for the others any more, for we have begun to run: how long they stand there after all (false: not at all). */
   private on: (Rest | false | undefined)[] = PARTY.map(() => undefined);
-  private was: { t: number; s: number; v: number; legs: Float64Array; ahead: Float64Array; paces: Float64Array; on: (Rest | false | undefined)[] }[] = [];
+  private was: { t: number; s: number; v: number; legs: Float64Array; ahead: Float64Array; seat: number; paces: Float64Array; on: (Rest | false | undefined)[] }[] = [];
   constructor(private at: Way) {}
   /** So far before whoever walks at `v` they go. */
   static lead = (v: number) => 17 + 0.6 * Math.min(v, 8.5);
   /** We are somewhere else at once. */
-  land() { this.was = []; }
+  land() { this.was = []; this.stood = this.seat = 0; }
   /** `going`: how fast we go; 0 and they come to a stand where they are, and wait till we have come up. */
   step(now: number, dt: number, us: number, going: number, end: number, stones?: Asked["stones"]) {
     const to = Math.min(end, us + Party.lead(going)), last = this.was[this.was.length - 1];
     let s = this.s;
     // (we have been put somewhere else)
     if (!last || Math.abs(to - s) > 40 || now < last.t) (this.was = []), (this.v = going), (s = to);
+    // (first they get up)
+    else if (this.seat > 0) this.v = 0;
     else if (dt > 0) (this.v += (Math.max(0, Math.min(1.6 * going + 1.2, going + (stones?.(this.s) ? 0.35 : 0.9) * (to - s))) - this.v) * (1 - Math.exp(-dt / 0.35))), (s = Math.min(end, s + this.v * dt));
+    this.stood = going < 0.05 && this.v < 0.1 ? this.stood + dt : 0;
+    if (SITS) this.seat = Math.max(0, Math.min(SEATED, this.seat + (this.stood > 1 ? dt : this.stood ? 0 : -1.7 * dt)));
     this.s = s;
     PARTY.forEach((o, i) => GOING.forEach((g, k) => {
       const { stride, seconds } = WHO[o.kind][g], c = (this.v * seconds) / (stride * LARGE);
@@ -187,16 +196,16 @@ export class Party {
         this.ahead[i] = this.ahead[i] > 0 ? Math.max(0, this.ahead[i] - 0.4 * this.v * dt) : Math.min(0, this.ahead[i] + 0.4 * this.v * dt);
       }
     });
-    if (!this.was.length || now > this.was[this.was.length - 1].t) this.was.push({ t: now, s, v: this.v, legs: this.legs.slice(), ahead: this.ahead.slice(), paces: this.paces.slice(), on: this.on.slice() });
+    if (!this.was.length || now > this.was[this.was.length - 1].t) this.was.push({ t: now, s, v: this.v, legs: this.legs.slice(), ahead: this.ahead.slice(), seat: this.seat, paces: this.paces.slice(), on: this.on.slice() });
     if (this.was.length > 90) this.was.splice(0, 30);
   }
   private when(t: number) {
     const w = this.was;
     let i = w.length - 1;
-    if (i < 0) return { s: this.s, v: this.v, leg: (k: number) => this.legs[k], over: { ahead: this.ahead, paces: this.paces, on: this.on } };
+    if (i < 0) return { s: this.s, v: this.v, leg: (k: number) => this.legs[k], seat: this.seat, over: { ahead: this.ahead, paces: this.paces, on: this.on } };
     while (i > 0 && w[i].t > t) i--;
     const a = w[i], b = w[Math.min(w.length - 1, i + 1)], k = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 0;
-    return { s: a.s + (b.s - a.s) * k, v: a.v + (b.v - a.v) * k, leg: (j: number) => a.legs[j] + (b.legs[j] - a.legs[j]) * k, over: k > 0.5 ? b : a };
+    return { s: a.s + (b.s - a.s) * k, v: a.v + (b.v - a.v) * k, leg: (j: number) => a.legs[j] + (b.legs[j] - a.legs[j]) * k, seat: a.seat + (b.seat - a.seat) * k, over: k > 0.5 ? b : a };
   }
   /** How far along one of them is, at a metre of the first. */
   private own(i: number, s: number, l: Stones | undefined) { const m = s - PARTY[i].back; return s - PARTY[i].back * apart(l, m); }
@@ -211,7 +220,10 @@ export class Party {
       wait = 1 - smooth(0.12, 0.6, w.v), run = (1 - wait) * smooth(1.9, 3.2, w.v), rope = (1 - wait) * asked.rope(s) * (1 - run),
       // (two acts at most at a time)
       l = ([[ACT.wait, wait, t / 6 + 0.27 * i], [ACT.run, run, w.leg(i * 3 + 1) + 0.31 * i], [ACT.rope, rope, w.leg(i * 3 + 2) + 0.23 * i], [ACT.walk, 1 - wait - run - rope, w.leg(i * 3) + 0.27 * i]] as [number, number, number][]).sort((p, q) => q[1] - p[1]);
-    return { x: (ax + bx + 2 * cx) / 4 + dz * side, z: (az + bz + 2 * cz) / 4 - dx * side, dx, dz, v: w.v, clip: l[0][0], u: l[0][2], to: l[1][1] > 0.001 ? [l[1][0], l[1][2], l[1][1] / (l[0][1] + l[1][1])] : undefined };
+    const place = { x: (ax + bx + 2 * cx) / 4 + dz * side, z: (az + bz + 2 * cz) / 4 - dx * side, dx, dz, v: w.v }, sat = asked.rope(s) > 0.02 ? 0 : (w.seat - LATER * i) / Math.max(1, SITS);
+    if (sat >= 1) { const b = smooth(0, 1, w.seat - LATER * i - SITS), rest: [number, number, number] = [acts.rest, t / 8 + 0.31 * i, b]; return b > 0.5 ? { ...place, clip: rest[0], u: rest[1], to: b < 1 ? [acts.sit, 1, 1 - b] : undefined } : { ...place, clip: acts.sit, u: 1, to: rest }; }
+    if (sat > 0) { const b = smooth(0, 0.12, sat); return b < 0.5 ? { ...place, clip: ACT.wait, u: t / 6 + 0.27 * i, to: [acts.sit, sat, b] } : { ...place, clip: acts.sit, u: sat, to: b < 1 ? [ACT.wait, t / 6 + 0.27 * i, 1 - b] : undefined }; }
+    return { ...place, clip: l[0][0], u: l[0][2], to: l[1][1] > 0.001 ? [l[1][0], l[1][2], l[1][1] / (l[0][1] + l[1][1])] : undefined };
   }
   /** How far along the way the middle of them is, and where that is. */
   mid(stones?: Asked["stones"]) {
@@ -221,14 +233,27 @@ export class Party {
   }
 }
 
+/** How high the camera goes over the way on the walk (m). */
+export const EYE = 4.6;
 /** Where the camera is, beside where the walk has it: so far on along the way, so far to its right, so far up (m). */
 export class Escort {
   on = 0;
   right = 0;
   up = 0;
-  private v = [0, 0, 0];
-  /** How much of a side view it is now (0 to 1). */
+  /** How much one looks at them (0: ahead, as on the walk, as far as they stay in the picture), how far up from them and to the right of them the look is, and how near the ground it may come. */
   beside = 0;
+  tip = 0.06;
+  turn = 0;
+  least = 1.9;
+  /** The same as it would be without any angle (angles.ts). */
+  private own = { on: 0, right: 0, up: 0, beside: 0 };
+  private v = [0, 0, 0];
+  /** How far it has gone to each angle's place (0 to 1, by time). */
+  private gone = new Map<Angle, { g: number; side: number }>();
+  /** How much of them all: beside the way is then beside a longer piece of it. */
+  private wide = 0;
+  /** How much higher than it was to be, over what stands or rises there (m). */
+  private lift = 0;
   private side = 0;
   /** To which side it steps from behind them, and since when (s). */
   private hand = 1;
@@ -236,18 +261,19 @@ export class Escort {
   private deck?: Deck;
   /** Whether it has turned back to them from beside this one. */
   private back = false;
-  land() { this.on = this.right = this.up = this.beside = this.x = this.z = this.vx = this.vz = 0; this.v = [0, 0, 0]; this.deck = undefined; this.hand = 1; this.kept = 99; }
+  land() { this.own = { on: 0, right: 0, up: 0, beside: 0 }; this.gone.clear(); this.on = this.right = this.up = this.beside = this.turn = this.wide = this.lift = this.x = this.z = this.vx = this.vz = 0; this.v = [0, 0, 0]; this.deck = undefined; this.hand = 1; this.kept = 99; }
   /** `us`, `them`: how far along the road we and the middle of them are (m); `v`: how fast we go; `free`: how far to a side (1: right) of a place of the road the camera may go without running into something (m); `open`: to which side there is
-   * more to see: one looks across the bridge to there, from the other. */
-  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, free: (m: number, side: number, most: number) => number, open: (d: Deck) => number) {
+   * more to see: one looks across the bridge to there, from the other; `angles`: those of the road; `top`: how high the camera must be over the way to be clear of what is there, so far on and to the side of us, so near as it may come (m). */
+  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, free: (m: number, side: number, most: number) => number, open: (d: Deck) => number, angles?: Angle[], top?: (on: number, right: number, least: number) => number) {
+    const o = this.own;
     // (out a little before they step on to it, and back when they are nearly over)
     const early = 2.2 * v, d = decks?.find((q) => q.to - q.from > 12 && them > q.from - early && them < q.to - Math.min(4, 0.1 * (q.to - q.from)));
-    if (d && d !== this.deck) (this.side = Math.abs(this.right) > 2 ? Math.sign(this.right) : -(open(d) || 1)), (this.back = false);
+    if (d && d !== this.deck) (this.side = Math.abs(o.right) > 2 ? Math.sign(o.right) : -(open(d) || 1)), (this.back = false);
     this.deck = d;
     let on = 0, right = 0, up = 0, beside = 0;
     if (d) {
       // (whoever is over it in a few seconds stays behind, a little to the side: out and round and back again would be a fairground)
-      const long = (d.to - d.from) / Math.max(0.5, v), q = smooth(6, 15, long), most = d.kind === "stones" ? 16 : 13, want = 4 + (most - 4) * q, far = Math.min(want, ...[0, 1.5, 3, 4.5].map((t) => free(Math.min(us + this.on + t * v + (t ? 2 : 0), d.to + 6), this.side, most)));
+      const long = (d.to - d.from) / Math.max(0.5, v), q = smooth(6, 15, long), most = d.kind === "stones" ? 16 : 13, want = 4 + (most - 4) * q, far = Math.min(want, ...[0, 1.5, 3, 4.5].map((t) => free(Math.min(us + o.on + t * v + (t ? 2 : 0), d.to + 6), this.side, most)));
       // (once it must come in, because the other side is near, it comes in for good: it went out again when there was room for some metres more)
       if (far < 0.75 * want && them > d.mid) this.back = true;
       if (far > 2 && !this.back) (right = this.side * far), (on = q * Math.max(0, them - us - 0.55 * far)), (up = -0.9 * q), (beside = q);
@@ -255,16 +281,32 @@ export class Escort {
     // (from straight behind each would hide the next: a step to the side, wherever there is room)
     // (where a tree is in the way on that side, to the other, and there for a while: it does not weave between them)
     if (!right) {
-      if (Math.abs(this.right) > 3) this.hand = Math.sign(this.right);
-      const room = (s: number) => Math.min(free(us + this.on, s, 4.5), free(us + this.on + 3 * v, s, 4.5)) > 2.9, here = room(this.hand);
+      if (Math.abs(o.right) > 3) this.hand = Math.sign(o.right);
+      const room = (s: number) => Math.min(free(us + o.on, s, 4.5), free(us + o.on + 3 * v, s, 4.5)) > 2.9, here = room(this.hand);
       if (!here && this.kept > 12 && room(-this.hand)) (this.hand *= -1), (this.kept = 0);
       if (here || !this.kept) right = this.hand * 2.6;
     }
     this.kept += dt;
-    const w = 0.55 + 0.07 * Math.min(8, v), to = [on, right, up], now = [this.on, this.right, this.up];
+    const w = 0.55 + 0.07 * Math.min(8, v), to = [on, right, up], now = [o.on, o.right, o.up];
     for (let i = 0; i < 3; i++) (this.v[i] += (w * w * (to[i] - now[i]) - 2 * w * this.v[i]) * dt), (now[i] += this.v[i] * dt);
-    [this.on, this.right, this.up] = now;
-    this.beside += (beside - this.beside) * (1 - Math.exp(-dt * w));
+    [o.on, o.right, o.up] = now;
+    o.beside += (beside - o.beside) * (1 - Math.exp(-dt * w));
+    Object.assign(this, o, { tip: 0.06, turn: 0, least: 1.9, wide: 0 });
+    // (the angles, one over the other: there and back in so many seconds, whatever the pace; and not at all where there is no time for it)
+    const secs = v < 2 ? 18 : 12, need = secs * Math.max(0.5, v);
+    for (const a of angles ?? []) {
+      const was = this.gone.get(a) ?? { g: 0, side: a.either && o.right < 0 ? -1 : 1 }, to = them > a.from && them < a.to - 1.15 * need && (was.g > 0 || a.to - them > 2.6 * need) ? 1 : 0, g = was.g + Math.max(-dt / secs, Math.min(dt / secs, to - was.g));
+      if (g > 0) this.gone.set(a, { ...was, g }); else this.gone.delete(a);
+      if (g <= 0) continue;
+      // (to the side first and then on, and back the other way round: it goes past them and not through them)
+      const mix = (p: number, q: number, k = smooth(0, 1, g)) => p + (q - p) * k, aside = smooth(0, 0.66, g);
+      this.on = mix(this.on, them - us + a.on, smooth(0.24, 1, g)); this.right = mix(this.right, a.right * was.side, aside); this.up = mix(this.up, a.up - EYE);
+      this.beside = mix(this.beside, a.look, aside); this.tip = mix(this.tip, a.tip); this.turn = mix(this.turn, a.turn * was.side); this.least = mix(this.least, a.least); this.wide = mix(this.wide, 1);
+    }
+    // (over a tree or a rise there it goes in good time, and comes down again as slowly)
+    const over = this.wide > 0 && top ? Math.max(0, ...[0, 2, 4, 6].map((t) => top(this.on + t * v, this.right, this.least) - EYE - this.up)) * smooth(0, 0.15, this.wide) : 0;
+    this.lift += (over - this.lift) * (1 - Math.exp(-dt * (over > this.lift ? 0.9 : 0.35)));
+    this.up += this.lift;
   }
   private x = 0;
   private z = 0;
@@ -272,9 +314,9 @@ export class Escort {
   private vz = 0;
   /** That as so many metres east and north of a place of the way; eased once more, for in a bend "beside the way" swings round with it, and the camera was thrown before the canyon's bridges. */
   over(dt: number, at: Way, s: number): [number, number] {
-    const [x, z] = at(s), [px, pz] = at(s + this.on), [dx, dz] = along(at, s + this.on, 8), w = 2.4,
+    const [x, z] = at(s), [px, pz] = at(s + this.on), [dx, dz] = along(at, s + this.on, 8 + 32 * this.wide), w = 2.4,
       // (and where the way all but turns about, there is no side: it stays behind them)
-      [ax, az] = at(s - 12), [bx, bz] = at(s + 12), straight = smooth(0.35, 0.85, Math.hypot(bx - ax, bz - az) / 24), right = this.right * (this.beside > 0.05 ? 1 : straight), to = [px - x + dz * right, pz - z - dx * right];
+      [ax, az] = at(s - 12), [bx, bz] = at(s + 12), straight = smooth(0.35, 0.85, Math.hypot(bx - ax, bz - az) / 24), right = this.right * (this.beside > 0.05 || this.wide > 0 ? 1 : straight), to = [px - x + dz * right, pz - z - dx * right];
     if (dt > 0) {
       this.vx += (w * w * Math.max(-6, Math.min(6, to[0] - this.x)) - 2 * w * this.vx) * dt;
       this.vz += (w * w * Math.max(-6, Math.min(6, to[1] - this.z)) - 2 * w * this.vz) * dt;
@@ -283,4 +325,10 @@ export class Escort {
     }
     return Math.abs(this.x) + Math.abs(this.z) < 1e-3 && !this.right && !this.on ? [0, 0] : [this.x, this.z];
   }
+}
+/** Which way one looks to have the party in the picture: they lie at `az` and `low` from the camera, `d` metres off. Toward what there is to see (`want`, `tip`) so far as they stay in it (`most`, radians); from beside, it is them one looks at, a little below
+ * the middle, or as the angle has it. */
+export function held(e: Escort, az: number, low: number, d: number, want: number, tip: number, most: number) {
+  const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), k = e.beside, back = d < 40 || k > 0 ? az + Math.max(-most, Math.min(most, turned(want - az))) : want;
+  return { yaw: back + turned(az + e.turn - back) * k, pitch: (d < 40 || k > 0 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + Math.max(-0.6, low + e.tip) * k, k };
 }

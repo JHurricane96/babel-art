@@ -2,6 +2,7 @@
 // know where they want them: `s` metres into the land (0 to 5000), `d` metres to the side its sea or gorge lies on. The road takes them up among all that is built (road.ts, `plots`).
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
+import { CAVE } from "./caves";
 import { CANYON, COAST, DWELLINGS, GREAT, ISLES, onRim, onStep, PASS, RIDGE, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
@@ -114,6 +115,11 @@ const MARKS: Record<string, () => Piece[][]> = {
     // (the lotus is harvested before the drowned stair)
     [{ model: "lotusbed", seed: 3, s: 3622, d: 24, at: "water" }, { model: "lotusbed", seed: 4, s: 3646, d: 33, at: "water" }, { model: "lotusbed", seed: 5, s: 3672, d: 23, at: "water" }, { model: "flatboat", seed: 0, s: 3634, d: 29, round: 0.6, at: "water", afloat: true }, { model: "flatboat", seed: 1, s: 3660, d: 27, round: 2.3, at: "water", afloat: true }, { model: "flatboat", seed: 2, s: 3648, d: 45, round: 1.4, at: "water", afloat: true }],
   ],
+  // (the roof over the caves lies by the ground in the middle of their hall: cavern.ts)
+  "Glowing caves": () => [
+    [{ model: "caveroof", s: (CAVE.hall[0] + CAVE.hall[1]) / 2, d: 0, to: "world" }],
+    [{ model: "cairn", seed: 1, s: 980, d: 9 }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: CAVE.mouth - 8, d: 9 }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: CAVE.out + 10, d: -8 }],
+  ],
   "High pass": () => [
     // in the gap: the tower one has seen from the moor on, and the heap of stones whoever comes over adds one to
     [{ model: "lighttower", seed: 0, params: { lit: 1 }, s: PASS.top - 6, d: -17.5, to: "out", round: 0.5, size: 1.3 }, { model: "lookout", seed: 0, s: PASS.top + 4, d: 9.5, to: "out" }],
@@ -126,8 +132,8 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "moorhut", seed: 1, params: { lit: 1 }, s: 1886, d: 74, to: "out", round: 0.4 }],
     [{ model: "cairn", seed: 2, s: 640, d: -9 }, { model: "cairn", seed: 0, s: 2210, d: -9 }],
     // on the way down: a hamlet above the great lake
-    [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, s: 3452, d: 118, to: "out", round: 0.2 }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, s: 3492, d: 134, to: "out", round: -0.3 }, { model: "timberhouse", seed: 1, params: { lit: 0.6 }, s: 3536, d: 122, to: "out", round: 0.1 }, { model: "hayrack", seed: 0, s: 3476, d: 104, round: 0.4 }],
-    [{ model: "ruin", seed: 3, s: 4180, d: -34, size: 1.4, to: "out" }],
+    [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, s: 3182, d: 118, to: "out", round: 0.2 }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, s: 3222, d: 134, to: "out", round: -0.3 }, { model: "timberhouse", seed: 1, params: { lit: 0.6 }, s: 3266, d: 122, to: "out", round: 0.1 }, { model: "hayrack", seed: 0, s: 3206, d: 104, round: 0.4 }],
+    [{ model: "ruin", seed: 3, s: 3640, d: -34, size: 1.4, to: "out" }],
   ],
   // (each island its own: newlands.ts, `ISLES`, whose middles lie on the way at 1835, 1989, 2229, 2505, 2723 and 2901 m. Doors look at the way; the orchard's steps and the lake lie on its other side)
   "Floating islands": () => [
@@ -196,6 +202,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { skystone: 0, cloven: 0, canyonroof: 60, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, edgehouse: 5, flagline: 0, washline: 0, lookout: 2, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { caveroof: 0, skystone: 0, cloven: 0, canyonroof: 60, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, edgehouse: 5, flagline: 0, washline: 0, lookout: 2, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));
