@@ -929,6 +929,9 @@ try {
         const yaw = P.eye.yaw, pitch = up > 5 ? -0.4 : 0, frame = (dt) => { P.step(dt); P.eye.yaw = yaw; P.eye.pitch = pitch; P.draw(dt); };
         P.eye.up = up; for (let k = 0; k < 60; k++) frame(1 / 30), k % 4 || (await rest()); while (P.busy()) frame(0), await rest(4); for (let k = 0; k < 40; k++) frame(1 / 30), await rest();
         P.watch(true); frame(0); let was = grab(), shot = show && full(); const seams = [], dt = 1 / 30, v = 1.4 * pace, total = new Float32Array(X * Y); let use = L.woodAt.map((o) => o.use).join(), lists = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])], n = 0, begun = 0;
+        // (which patches of ground go over to another mesh: chosen anew every 0.7 m, and which of them hangs on the picture's size)
+        const mesh = () => { const a = P.parts.land.mesh.geometry.getAttribute("patchAt").array, e = new Map(); for (let i = 0; i < P.parts.land.mesh.geometry.instanceCount; i++) e.set(`${a[i * 4] + P.parts.grids.origin.x},${a[i * 4 + 1] + P.parts.grids.origin.z},${a[i * 4 + 2]}`, 1); return e; };
+        let patches = mesh();
         for (let m = 0; m < far; m += v * dt) {
           // (looked at from no further behind than that: what is seen is then what the walker sees, but for what lies beside us)
           if (back && m - begun > back) { begun = m; P.watch(false); P.watch(true); for (let k = 0; k < 3; k++) frame(0); was = grab().slice(); if (show) shot = full(); lists = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])]; use = L.woodAt.map((o) => o.use).join(); }
@@ -936,11 +939,12 @@ try {
           const now = grab(), hit = []; let all = 0;
           for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { let s = 0; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { const k = ((y * B + j) * W + x * B + i) * 4; s += Math.abs(now[k] - was[k]) + Math.abs(now[k + 1] - was[k + 1]) + Math.abs(now[k + 2] - was[k + 2]); } s /= 3 * B * B; all += s; total[y * X + x] += s; if (s > 5) hit.push([x, y, s]); }
           const use1 = L.woodAt.map((o) => o.use).join(), lists1 = [...[P.wood().was, P.low().was].map((o) => `${o.x} ${o.z}`), JSON.stringify(P.life.grazed ?? [])];
+          const patches1 = mesh(), anew = [...patches1.keys()].filter((k) => !patches.has(k)).map((k) => k.split(",").map(Number)); patches = patches1;
           if (hit.length) {
             // (neighbours belong together)
-            const left = new Map(hit.map((h) => [h[1] * X + h[0], h])), what = [use1 !== use && "far shadows anew", lists1[0] !== lists[0] && "trees chosen anew", lists1[1] !== lists[1] && "low things chosen anew", lists1[2] !== lists[2] && "grass laid short for the birds"].filter(Boolean).join(", ");
+            const left = new Map(hit.map((h) => [h[1] * X + h[0], h])), what = [use1 !== use && "far shadows anew", lists1[0] !== lists[0] && "trees chosen anew", lists1[1] !== lists[1] && "low things chosen anew", lists1[2] !== lists[2] && "grass laid short for the birds", anew.length && `${anew.length} patches of ground in another mesh`].filter(Boolean).join(", ");
             while (left.size) { const [[k0, h0]] = left, q = [h0], part = []; left.delete(k0); while (q.length) { const h = q.pop(); part.push(h); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const k = (h[1] + j) * X + h[0] + i, e = left.get(k); if (e) left.delete(k), q.push(e); } }
-              const xs = part.map((h) => h[0]), ys = part.map((h) => h[1]); seams.push({ m, n: part.length, s: Math.max(...part.map((h) => h[2])), x: Math.min(...xs) * B, y: Math.min(...ys) * B, w: (Math.max(...xs) - Math.min(...xs) + 1) * B, h: (Math.max(...ys) - Math.min(...ys) + 1) * B, what, frame: n }); }
+              const xs = part.map((h) => h[0]), ys = part.map((h) => h[1]); seams.push({ m, n: part.length, s: Math.max(...part.map((h) => h[2])), x: Math.min(...xs) * B, y: Math.min(...ys) * B, w: (Math.max(...xs) - Math.min(...xs) + 1) * B, h: (Math.max(...ys) - Math.min(...ys) + 1) * B, what, frame: n, patches: anew.map(([x, z, s]) => { const o = P.parts.grids.origin, ex = x + s / 2 - o.x - P.eye.x, ez = z + s / 2 - o.z - P.eye.z; return [s, Math.hypot(ex, ez), Math.atan2(ex * Math.cos(yaw) - ez * Math.sin(yaw), ex * Math.sin(yaw) + ez * Math.cos(yaw)) * 57.3]; }).sort((a, b) => a[1] - b[1]).slice(0, 12) }); }
           }
           if (show) { const big = seams.filter((q) => q.frame === n && q.n * q.s > least).sort((a, b) => b.n * b.s - a.n * a.s)[0], next = full();
             if (big && (out.pics ??= 0) < 14) { out.pics++; const k = c.width / W, pad = 60, x = Math.max(0, big.x * k - pad), y = Math.max(0, big.y * k - pad), w = Math.min(c.width - x, big.w * k + 2 * pad), h = Math.min(c.height - y, big.h * k + 2 * pad), q = document.createElement("canvas"); q.width = 2 * w + 8; q.height = h; const e = q.getContext("2d"); e.drawImage(shot, x, y, w, h, 0, 0, w, h); e.drawImage(next, x, y, w, h, w + 8, 0, w, h); big.url = q.toDataURL("image/png"); }
@@ -957,7 +961,7 @@ try {
     for (const o of r) {
       const by = {}; for (const q of o.seams) { const e = (by[q.what || "by itself"] ??= [0, 0, 0]); e[0]++; e[1] = Math.max(e[1], q.n); e[2] = Math.max(e[2], q.s); }
       tell(!o.seams.length, `${o.name}: ${o.seams.length} seams, ${o.seams.reduce((a, q) => a + q.n, 0)} squares in all, in ${o.n} frames, ${opt("far", 40)} m on${o.seams.length ? `: ${Object.entries(by).sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, w, s]]) => `${n} ${k} (the largest ${w} squares, by ${s.toFixed(0)} of 255)`).join("; ")}` : ""}; ${(100 * o.moved).toFixed(1)}% of the picture changed in all`);
-      for (const q of o.seams.sort((a, b) => b.n * b.s - a.n * a.s).slice(0, 8)) { console.log(`     at ${q.m.toFixed(1)} m: ${q.n} squares, by ${q.s.toFixed(0)}, ${q.w}x${q.h} at ${q.x},${q.y} of 640; ${q.what || "by itself"}`); if (q.url) writeFileSync(`${opt("out")}-seam${pic++}-${o.km}-${q.m.toFixed(1)}m.png`, Buffer.from(q.url.split(",")[1], "base64")); }
+      for (const q of o.seams.sort((a, b) => b.n * b.s - a.n * a.s).slice(0, 8)) { console.log(`     at ${q.m.toFixed(1)} m: ${q.n} squares, by ${q.s.toFixed(0)}, ${q.w}x${q.h} at ${q.x},${q.y} of 640; ${q.what || "by itself"}${q.patches?.length ? `: ${q.patches.map(([s, d, a]) => `${s} m wide ${d.toFixed(0)} m off ${Math.abs(a).toFixed(0)} deg ${a < 0 ? "left" : "right"}`).join(", ")}` : ""}`); if (q.url) writeFileSync(`${opt("out")}-seam${pic++}-${o.km}-${q.m.toFixed(1)}m.png`, Buffer.from(q.url.split(",")[1], "base64")); }
     }
     console.log(since());
   }
