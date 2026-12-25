@@ -34,11 +34,12 @@ anew with twelve and add to all of them side by side until they came alive. Noth
 **Asked of the concept session (the owner, 2026-12-24: "distinct like the ones we have, and well thought out"):** a rough still for each of
 fifteen candidates: sea cliffs, great canyon, fjords, waterfall country, cliff paths above the clouds, sinkhole forests, floating islands, glowing
 caverns, a forest walked along its branches, stone arches, a ruined city on several levels, a hill city on an olive coast, flooded forest, misty moor,
-bison steppe. **Picked (2026-12-25, on the board; pictures and which country each feature is for stand there):**
-- *May be planned:* a new country, glowing caverns; features inside countries we have: waterfall steps, a forest walked along its branches, stone bridges, a ruined city, bison and white bluffs, hot springs.
-- *Yes, but closer pictures first, to see what there is to meet along the way:* great canyon, misty moor, and floating islands together with the cliff paths ("some interesting synergy here I want you to explore").
-- *Maybe, closer pictures first:* sea cliffs and fjords ("a lot of water, not sure if there will be a lot of features"), flooded forest (must not be the giant forest again), sinkholes shown inside the golden plains and the dunes.
-- *Waits for civilizations,* which "will probably shape this a lot": the hill city.
+bison steppe. **Decided (2026-12-25, on the board, after closer pictures of seven of them; the pictures stand there, how they were made in `recipes/closer.md` on the concept session's branch):**
+- *Six new countries:* great canyon; sea cliffs, with a fjord as one stretch of them; flooded forest (by boat or on planks; it must not be the giant forest again); misty moor, quiet and shorter; floating islands and cliff paths
+  as one country; glowing caverns.
+- *New kinds of place in countries we have:* sinkholes (dunes first, then the golden plains), waterfall steps, a forest walked along its branches, stone bridges, a ruined city, bison and white bluffs, hot springs.
+- *Wait for the civilizations:* the hill city, and the towns in the canyon, the sea cliffs and the islands.
+- *Open:* which comes first. Moor and sea cliffs ask least of what our land cannot do; islands with cliff paths, caverns and the branches all need a walk over other ground than the land itself.
 **And the twelve we have?** (the owner). They need height too. Their own shapes now, high to low over 1 km: High peaks 498 m, Jungle towers 235,
 Fire land 213, Rice terraces 174, Red rock towers 118, Sand dunes 74, Flower hills 65, Red maple lakes 57, Blue ice 51, Giant forest 24, Golden
 plains 18, Mirror flats 0; and walls steeper than 45 degrees hardly anywhere but in the first two. The way keeps to gentle ground, so heights are
