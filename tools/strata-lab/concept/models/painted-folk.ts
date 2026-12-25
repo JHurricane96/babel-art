@@ -29,6 +29,8 @@ export interface Folk {
   run: [number, number];
   /** The length of the tool's handle (m). */
   handle?: number;
+  /** How far down what they work with goes, for who is in a boat (y 0 is the water). */
+  under?: number;
   at(clip: "walk" | "run" | "graze", u: number): Doing;
   /** Standing up from it, or lifting the head. */
   look: Doing;
@@ -388,7 +390,7 @@ export const known = (people: Record<string, Folk>, budget = FOLK_BUDGET) => Obj
     let [front, rear, top] = [0, 0, 0];
     for (let i = 0; i < P.length; i += 3) (front = Math.max(front, P[i])), (rear = Math.min(rear, P[i])), (top = Math.max(top, P[i + 1]));
     const go = ([stride, seconds]: [number, number]) => ({ stride: stride * size, seconds });
-    return [name, { walk: go(f.walk), run: go(f.run), front, rear, middle: top * 0.6, head: front * 0.5, top, budget, pose: (clip: ClipName, u: number, detail: number) => pose(f, clip, u, detail) }];
+    return [name, { walk: go(f.walk), run: go(f.run), front, rear, middle: top * 0.6, head: front * 0.5, top, budget, under: f.under, pose: (clip: ClipName, u: number, detail: number) => pose(f, clip, u, detail) }];
   }),
 );
 export const FOLK = known(PEOPLE);

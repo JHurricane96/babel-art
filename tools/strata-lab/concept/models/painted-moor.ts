@@ -1,6 +1,6 @@
 // The misty moor, made to be painted: the great stones that people long gone have set up, one by one for a ring or a row, and a pair with
 // a third laid over it. Smaller ones, chambers and fallen ones: `standing` (painted-wayside.ts).
-import { add, along, cross, dot, hex, mix, mul, norm, rng, smooth, tone, type V3 } from "./mesh";
+import { add, along, cross, dot, hex, lerp, mix, mul, norm, rng, smooth, tone, type V3 } from "./mesh";
 import { azel } from "./painted";
 import { drawn } from "./painted-cold";
 import { built, yard } from "./painted-homes";
@@ -70,5 +70,53 @@ const trilithon: Model = (seed, P) => {
   return finish(seed, P, [...two, over], h, [-1, 1].map((q) => [[0, 0, q * 1.72 * s], 0.62 * s]));
 };
 
-export const MOOR_BUDGET: Record<string, number[]> = { menhir: [90, 420, 1700], trilithon: [160, 800, 3400] };
-export const MOOR: Record<string, Model> = { menhir, trilithon };
+/** Great slabs laid flat from pier to pier, the piers stacked of blocks without mortar: over a brook, along x, `span` m long (8), its ends at y = 0 as those of `plankbridge` are, its feet
+ * 2.2 m down. Broad and level (0, 3), narrow with a sagging slab (1, 4), broad with a kerb of stones along one side (2, 5). */
+const stonebridge: Model = (seed, P) => {
+  const Y = yard(seed, P),
+    R = rng(seed * 617 + 5),
+    habit = habitOf(seed),
+    L = Number(P.span ?? 8),
+    wide = [1.9, 1.35, 1.8, 2.1, 1.45, 1.7][habit],
+    n = Math.max(2, Math.round(L / [3, 2.5, 3.4, 2.8, 2.6, 3.1][habit])),
+    // (stones are cut off at the ground: so it is built on it, and let down)
+    UPON = 2.3,
+    blocks: Block[] = [],
+    e = (a: number) => r_(R, -a, a),
+    // where one slab ends and the next begins: no two are as long
+    xs = Array.from({ length: n + 1 }, (_, i) => -L / 2 + (L * i) / n + (i % n ? e(0.12 * (L / n)) : 0)),
+    lay = (c: V3, half: V3, yaw: number, dip = 0, way = 0, skew = 0.05) => void blocks.push(block(R, [c[0], c[1] + UPON, c[2]], half, frame(yaw, dip, way), { skew, corners: 5, bite: 0.9, worn: 0.3, tint: R() }));
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [xs[i] - (i ? 0.02 : 0.35), xs[i + 1] + (i === n - 1 ? 0.35 : 0.02)],
+      thick = r_(R, 0.15, 0.2),
+      low = habit % 3 === 1 && i === 1 ? 0.06 : 0;
+    lay([(a + b) / 2, -thick - low + e(0.012), e(0.06)], [(b - a) / 2 - 0.015, thick, (wide / 2) * r_(R, 0.94, 1.06)], e(0.025), low ? e(0.03) : e(0.006), e(0.012));
+  }
+  // the piers, broader below; the last ones stand in the banks
+  for (let i = 0; i <= n; i++) {
+    const bank = i % n === 0,
+      x = xs[i] + (bank ? (i ? 0.22 : -0.22) : 0);
+    for (let y = -0.38, j = 0; y > -2.2; j++) {
+      const h = r_(R, 0.15, 0.23), q = (bank ? 0.55 : 0.42) + 0.05 * j, w = (wide / 2) * (0.96 + 0.05 * j);
+      // one stone right across, or two beside each other, turn about
+      if (j % 2) lay([x + e(0.04), y - h, e(0.05)], [q, h + 0.01, w], e(0.06), e(0.02));
+      else { const at = e(0.3) * w; lay([x + e(0.05), y - h, (at + w) / 2], [q * r_(R, 0.9, 1.05), h + 0.01, (w - at) / 2 - 0.01], e(0.08), e(0.03)), lay([x + e(0.05), y - h, (at - w) / 2], [q * r_(R, 0.9, 1.05), h + 0.01, (w + at) / 2 - 0.01], e(0.08), e(0.03)); }
+      y -= 2 * h;
+    }
+  }
+  if (habit % 3 === 2) for (let i = 0, k = Math.round(L / 1.25); i < k; i++) { const h = r_(R, 0.13, 0.22); lay([lerp(-L / 2, L / 2, (i + 0.5) / k) + e(0.12), h - 0.02, wide / 2 - 0.14], [(L / k) * r_(R, 0.3, 0.44), h, 0.12], e(0.1), e(0.05)); }
+  const own = weathered(Y.ph, 0.9, STONE);
+  drawn(Y.m, blocks, Y.detail, 1.1, Y.ph, {
+    cuts: [[[0.1, 0.97, 0.2], 0.3, Y.ph], [[0.96, 0.1, 0.24], 0.9, Y.ph + 1], [[0.2, 0.1, 0.97], 0.8, Y.ph + 2]].map(([d, w, q]) => [norm(d as V3), w as number, q as number]),
+    turn: 0.05,
+    round: Y.detail > 0,
+    // rubbed pale where one treads, dark and green toward the water
+    at: (q, d, shut, k, b) => { const p: V3 = [q[0], q[1] - UPON, q[2]], c = own(q, d, shut, k, b), worn = smooth(-0.1, 0.02, p[1]) * smooth(0.8, 0.95, d[1]) * smooth(wide * 0.5, wide * 0.2, Math.abs(p[2])); return mix(tone(mix(c, STONE[2], 0.5 * worn), 1 - 0.4 * smooth(-0.7, -1.7, p[1])), tone(MOSS, 0.8 + 0.3 * h1(k)), 0.7 * smooth(-0.35, -1.1, p[1] + 0.2 * Math.sin(p[0] * 2.3 + p[2] * 2.9 + Y.ph)) * (1 - 0.5 * worn)); },
+  });
+  for (let i = 1; i < Y.m.pos.length; i += 3) Y.m.pos[i] -= UPON;
+  tufts(Y, [-1, 1].flatMap((s) => [-1, -0.3, 0.8].map((z): V3 => [s * (L / 2 + 0.5), 0, z * wide * 0.62])), 0.36);
+  return built(Y, [0, 0], 0);
+};
+
+export const MOOR_BUDGET: Record<string, number[]> = { menhir: [90, 420, 1700], trilithon: [160, 800, 3400], stonebridge: [1000, 3400, 5300] };
+export const MOOR: Record<string, Model> = { menhir, trilithon, stonebridge };

@@ -69,7 +69,8 @@ export const canyon: NewShape = ({ x, z, base, s, d }) => {
   const mid = d - rim - wide / 2 - 58 * Math.sin(s / 190 + 0.6) - 26 * Math.sin(s / 77), bed = CANYON.river - 6 * smooth(34, 14, Math.abs(mid)); h = Math.max(bed, h); if (Math.abs(mid) < 60) h = Math.min(h, lerp(bed, h, smooth(22, 60, Math.abs(mid))));
   // where the way is cut into the wall: a shelf with the wall over it on the left and the drop on the right; never a ditch between it and the wall
   if (s > CANYON.down[0] && s < CANYON.up[1] && d < 0 && d > -70) h = Math.max(h, W + 0.75 * Math.max(0, -d - 9));
-  if (Math.abs(s - CANYON.bones) < 36 && d < -12 && d > -60) h = Math.max(h, W + 30 * smooth(17.5, 19.5, -d) * smooth(36, 32, Math.abs(s - CANYON.bones)));
+  // (where the beast's bones lie: a level floor and an upright wall, both going over into what is beside them; the artist's numbers)
+  { const by = smooth(75, 33, Math.abs(s - CANYON.bones)); if (by > 0 && d < -7 && d > -60) h = Math.max(lerp(h, W, by * smooth(20, 17.5, -d)), W + 30 * smooth(17.2, 18.9, -d) * by); }
   h = lerp(h, W + 0.15 * (vnoise(x / 5, z / 5, 539) - 0.5), smooth(lerp(34, 11, smooth(3, 9, Math.abs(h - W))), 6, off));
   return { h: base + h, level: base + CANYON.river + 0.5 };
 };
