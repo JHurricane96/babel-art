@@ -699,7 +699,8 @@ export class Herds {
       const n = 3 + (hash2(Math.floor(w.x), 9, 73) < 0.5 ? 1 : 0),
         first = Math.floor(6 * hash2(Math.floor(w.x), 8, 73)),
         who = Array.from({ length: n }, (_, i) => PEOPLE[(first + i) % PEOPLE.length]);
-      if (hash2(Math.floor(w.x), Math.floor(w.z), 73) > 0.62) this.done.add(-2);
+      // (not where the party stands already)
+      if (this.party || hash2(Math.floor(w.x), Math.floor(w.z), 73) > 0.62) this.done.add(-2);
       else if (who.map((k) => this.want(k)).every(Boolean)) {
         this.done.add(-2);
         const here = this.g.height(w.x, w.z);
@@ -839,7 +840,7 @@ export class Herds {
       for (const o of this.party) {
         const band = this.free1()!;
         band.take(this.want(o.kind)!);
-        this.all.push({ site: -9, s: w.along, herd: new Member(o, large("walker"), now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: true });
+        this.all.push({ site: -9, s: w.along, herd: new Member(o, large("walker"), now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
       }
     const kept: Stand[] = [];
     for (const h of this.all) {
