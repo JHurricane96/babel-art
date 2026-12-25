@@ -260,7 +260,7 @@ export const ISLES: readonly Aloft[] = [
   { s: 2634, d: 0, r: 62, h: 90, kind: "ruin", way: true }, { s: 2790, d: 0, r: 70, h: 90, kind: "ruin", way: true }, { s: 3274, d: 0, r: 350, h: 86, kind: "gardens", way: true },
   // and those one only sees, from a needle to a table: higher and lower, near and far, to both sides, none over another
   { s: 640, d: 210, r: 50, h: 128, kind: "wood" }, { s: 980, d: 340, r: 74, h: 190, kind: "meadow" }, { s: 1190, d: 190, r: 26, h: 96, kind: "rock" },
-  { s: 1480, d: -120, r: 17, h: 122, kind: "rock" }, { s: 1560, d: 230, r: 30, h: 22, kind: "rock" }, { s: 1560, d: -640, r: 150, h: 44, kind: "wood" }, { s: 1770, d: 420, r: 92, h: -34, kind: "lake" }, { s: 2010, d: -170, r: 34, h: 40, kind: "meadow" },
+  { s: 1500, d: 340, r: 17, h: 150, kind: "rock" }, { s: 1560, d: 230, r: 30, h: 22, kind: "rock" }, { s: 1560, d: -640, r: 150, h: 44, kind: "wood" }, { s: 1770, d: 420, r: 92, h: -34, kind: "lake" }, { s: 2010, d: -170, r: 34, h: 40, kind: "meadow" },
   { s: 2170, d: 560, r: 58, h: 236, kind: "wood" }, { s: 3620, d: -640, r: 104, h: 132, kind: "lake" }, { s: 2520, d: -150, r: 22, h: 108, kind: "rock" }, { s: 2720, d: 230, r: 80, h: 158, kind: "orchard" }, { s: 2700, d: -260, r: 44, h: 10, kind: "wood" },
   { s: 2960, d: 340, r: 128, h: 30, kind: "lake" }, { s: 3130, d: 130, r: 28, h: -26, kind: "rock" }, { s: 3390, d: 250, r: 84, h: 128, kind: "meadow" }, { s: 3560, d: 120, r: 20, h: 112, kind: "rock" }, { s: 3300, d: -480, r: 70, h: 176, kind: "wood" }, { s: 3900, d: -230, r: 52, h: 96, kind: "wood" }, { s: 4130, d: -360, r: 90, h: 4, kind: "meadow" },
 ];
