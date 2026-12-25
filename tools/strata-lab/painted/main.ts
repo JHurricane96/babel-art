@@ -25,7 +25,8 @@ import { DayBar, stretches } from "./seek";
 import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
-import { type Asked, Escort, MIDDLE, PARTY, Party, type Stones } from "./party";
+import { type Angle, anglesOn } from "./angles";
+import { type Asked, Escort, held as heldBy, MIDDLE, PARTY, Party, type Stones } from "./party";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
@@ -423,7 +424,7 @@ function pose(dt: number) {
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
   cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined) + shot.up, -z);
-  if (shot.x || shot.z) cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + 1.9);
+  if (shot.x || shot.z) cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + escort.least);
   landed = false;
   if (put1 !== undefined) cam.position.y = put1;
   cam.lookAt(cam.position.clone().add(fwd));
@@ -922,6 +923,8 @@ const room = () => {
 let coarse: { pts: [number, number][]; at: number[] } = { pts: [], at: [] },
   roads: Promise<Road>,
   road1: Road | undefined,
+  /** Where the camera sees the party from elsewhere than behind them (angles.ts). */
+  angles: Angle[] = [],
   plotted: Promise<Plot[]>,
   /** The way from the place we went to on to the road and along it, and the road before it. */
   way: [number, number][] = [],
@@ -961,6 +964,7 @@ function survey(to?: number, came?: { road?: Road; plots?: Plot[] }) {
     const R = d.road!, before = new Map<string, string>();
     if (WITH_PARTY) R.decks = R.decks?.map((o: Deck) => { const p = onStones(o); if (p !== o) before.set(o.site!, p.site!); return p; });
     for (const p of came?.plots ?? []) if (p.kind === "deck" && before.has(p.as!)) p.as = before.get(p.as!);
+    angles = WITH_PARTY ? anglesOn(R) : [];
     return (road1 = R);
   });
   plotted = roads.then((road) => (came?.road && came.plots ? { plots: came.plots } : ask({ type: "plots", road, places: all, seed: SEED }))).then((d) => (works.plots = d.plots as Plot[]));
@@ -1102,9 +1106,8 @@ function atThem(p: { x: number; z: number }, [x, z]: number[], want: number) {
 }
 /** Which way one looks to have the party in the picture, from there: toward what there is to see (`want`, `tip`) so far as they stay in it (`most`, radians); from beside, it is them one looks at, a little below the middle. */
 function holding(x: number, y: number, z: number, want: number, tip: number, most: number) {
-  const mid = party.mid(stonesAt), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside,
-    back = d < 40 ? az + Math.max(-most, Math.min(most, turn(want - az))) : want;
-  return { yaw: back + turn(az - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + Math.max(-0.5, low + 0.06) * k, k };
+  const mid = party.mid(stonesAt), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z));
+  return heldBy(escort, Math.atan2(mx - x, mz - z), Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), d, want, tip, most);
 }
 const lookout = (d: Deck) => opensTo(d.line[d.line.length >> 1][0], d.line[d.line.length >> 1][1]);
 /** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
@@ -1114,12 +1117,12 @@ function meet(want: number) {
   const [x, z] = onWay(along);
   // (as high as it will be here, and not where we come from: it asks for room between the trees)
   cam.position.y = trodden(under(), x, z) + eye.up;
-  for (let i = 0; i < 100; i++) escort.step(0.1, marked(along), marked(party.mid(stonesAt)), WALK * pace, road1?.decks, free, lookout), escort.over(0.05, onWay, along);
+  for (let i = 0; i < 250; i++) escort.step(0.1, marked(along), marked(party.mid(stonesAt)), WALK * pace, road1?.decks, free, lookout, angles, top), escort.over(0.05, onWay, along);
   [shot.x, shot.z] = escort.over(0, onWay, along);
   shot.up = escort.up;
   const x1 = x + shot.x, z1 = z + shot.z,
     // (as `pose` will have it)
-    y = Math.max(trodden(under(), x, z) + eye.up + shot.up, grids.height(x1, z1) + 1.9), { yaw, pitch } = holding(x1, y, z1, want, -0.03, 0.28);
+    y = Math.max(trodden(under(), x, z) + eye.up + shot.up, grids.height(x1, z1) + escort.least), { yaw, pitch } = holding(x1, y, z1, want, -0.03, 0.28);
   (eye.x += shot.x), (eye.z += shot.z);
   Object.assign(eye, { yaw, pitch });
   Object.assign(gaze, { yaw, pitch });
@@ -1553,6 +1556,11 @@ function free(m: number, side: number, most: number) {
   }
   return far;
 }
+/** How high over the way where we are the camera must be to be clear of the land and the trees there: so far on along it, so far to its right. */
+function top(on: number, right: number, least: number) {
+  const s = along + on, [ax, az] = onWay(s - 40), [bx, bz] = onWay(s + 40), [x, z] = onWay(s), l = Math.hypot(bx - ax, bz - az) || 1, u = x + ((bz - az) / l) * right, v = z - ((bx - ax) / l) * right, [x0, z0] = onWay(along);
+  return Math.max(grids.height(u, v) + least, wood.crowns(u, v, 5) + 1.5) - trodden(under(), x0, z0);
+}
 /** How often the birds by the way have been put up. */
 const startled = { rounds: 0 };
 function sights(): Thing[] {
@@ -1697,7 +1705,7 @@ function walk(dt: number) {
   const them = PARTYING && pace < 20;
   if (them) {
     party.step(time + dt, dt, along, going, wayEnd(), stonesAt);
-    escort.step(dt, marked(along), marked(party.mid(stonesAt)), going, road1?.decks, free, lookout);
+    escort.step(dt, marked(along), marked(party.mid(stonesAt)), going, road1?.decks, free, lookout, angles, top);
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   [shot.x, shot.z] = escort.over(dt, onWay, along);
@@ -2479,6 +2487,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** How far the day's walk goes (m). */
   long: () => Math.min(dayEnd(), dayLong),
   eye,
+  gaze,
   draw,
   set: (o: { weather?: string; smear?: number; time?: number }) => {
     if (o.weather) (weather = o.weather), dress();
