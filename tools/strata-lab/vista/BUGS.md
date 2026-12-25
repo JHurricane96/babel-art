@@ -242,3 +242,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **A pale spot for one or two frames at the left edge of the picture** (painted page, vista-staging 937d341, 20261224, Flower hills): on from 14.2 km, 11.9 m on, 24x24 of 640 points, by 12 of 255, gone two frames later. Every
   time in this container (SwiftShader), never on GitHub's machines (Mesa); not looked for on a real card. The birds' branch has it to the same digit, so it is not theirs. Shown by
   `walk.mjs onward --at=14.2 --far=12.7 --seed=20261224 --patient --least=9 --out=NAME`. Cause not known. The nine single squares of `onward --at=14.2 --far=24` (by 5 to 6 of 255) are in staging as well.
+- **Small jumps at the maple lakes** (2026-12-25): `walk.mjs onward --at=11.7 --far=12 --seed=20261224 --patient` finds 16 seams in 12 m, the largest 12 squares of 8 points, by 20 of 255, at 3.4 m and 9.5 m, by itself. The same, to the
+  square, with the trees' middle version before and after it was redrawn: not the crowns. Cause not known. The same at 34.2 km takes longer than GitHub's machines give it.
