@@ -2212,6 +2212,8 @@ async function test() {
         ["trees", ...hide(wood.group)],
         ["low", ...hide(low.group)],
         ["land", ...hide(land.mesh)],
+        // (its shape alone, in one flat colour: a phone saves 15 to 23 ms without the ground, and is it the shape or the fifty noises a point? The shader is made before it is timed)
+        ["plainGround", () => { land.plain(true); draw(1 / 30); done(); }, () => land.plain(false)],
         ["sky", ...hide(sky)],
         // (only their drawing: were the sun told to throw none, every program would be another, and made anew in the middle of it: that read 42 ms where the whole took 13)
         ["nearShadows", () => void (renderer.shadowMap.render = () => {}), () => void (renderer.shadowMap.render = sharp1)],

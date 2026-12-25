@@ -590,5 +590,12 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
     wat.needsUpdate = true;
     return n;
   };
-  return { mesh, water, aim, tell };
+  /** For Test speed: the same land in one flat colour, to tell what its shape costs from what its colours do. */
+  let flat: THREE.ShaderMaterial | undefined;
+  const painted = mesh.material,
+    plain = (on: boolean) => {
+      flat ??= new THREE.ShaderMaterial({ uniforms: { ...LAND }, vertexShader: `${land}void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(placed(), 1.0); }`, fragmentShader: "void main() { gl_FragColor = vec4(0.16, 0.2, 0.07, 1.0); }" });
+      mesh.material = on ? (flat as unknown as typeof painted) : painted;
+    };
+  return { plain, mesh, water, aim, tell };
 }
