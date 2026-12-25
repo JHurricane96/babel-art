@@ -18,6 +18,7 @@ import { AIR, rough } from "../concept/stage/wind";
 import { type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
+import { Edges } from "./edges";
 import { LAND, SPARE, Grids, OWN, terrain } from "./ground";
 import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
 import { Recorder } from "./recorder";
@@ -133,6 +134,7 @@ const scene = new THREE.Scene(),
   light = new Light(renderer, lite ? 50 : 80),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT, Number(Q.get("squares")) || (lite ? 16 : 32)),
+  edges = new Edges(land.mesh, (x0, z0, size, fine, stale) => ask({ type: "rim", x0, z0, size, fine }, stale).then((d) => d.rim), (x, z, size) => grids.pooled(x, z, size)),
   /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
   patient = !Q.has("hold") || Q.has("patient"),
   grass = new Grass(),
@@ -466,6 +468,7 @@ function draw(dt: number) {
   horizonOf = grids.changes;
   const hill = watcher ? undefined : horizon; // (whoever looks on from behind sees over other hills than we)
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
+  grids.filmy() ? edges.aim(at.x + origin.x, at.z + origin.z, origin, dt, grids.changes) : edges.clear();
   // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
   const reach = light.near * light.ahead,
     level = levelled((under()(at.x + origin.x, at.z + origin.z) + under()(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
@@ -2594,7 +2597,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   sketchy: () => sketchy?.bands.map((l) => l.map(Number).join("")),
   waits: () => ({ queue: queue.length, busy: busy.size, chores: chores.length, arrived: arrived.length, striping, sweeping, laying: [...laying] }),
   goings: () => goings,
-  busy: () => laying[0] || laying[1] || finding || chores.length > 0,
+  busy: () => laying[0] || laying[1] || finding || chores.length > 0 || edges.busy(),
   notes,
   jobs,
   recorder,
@@ -2612,7 +2615,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   shot,
   rise,
   /** At once what else takes its time: the hills' shadows for where the sun is now, what gives way to something built, and that. */
-  settle: () => (light.hills(), light.turn(1), wood.leave(1), low.leave(1), works.settle(), grass.settle()),
+  settle: () => (light.hills(), light.turn(1), wood.leave(1), low.leave(1), works.settle(), grass.settle(), edges.settle()),
   /** For a film of a whole day from one place: the sun goes round behind us from one side to the other (degrees from the way we look). */
   round: (from: number, to: number) => {
     const d = DAY();

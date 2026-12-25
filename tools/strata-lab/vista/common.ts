@@ -150,6 +150,8 @@ export const KIND = {
   LAVA: 12,
   /** Water as still as glass. */
   STILL: 13,
+  /** Such water in a field: beside its depth it is known how far its edge is. */
+  POOL: 14,
 } as const;
 export const KIND_COUNT = 12;
 

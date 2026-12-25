@@ -28,6 +28,7 @@ day's best places, to look around in; **Walk** follows the day's way from there.
 | `sums/` | arithmetic on a day, in Node: `opened.ts` opens one from its file **on the very land the page stands on** (the countries' shapes are easily forgotten, and then all is wrong without saying so: use it), `roads.ts` counts what is built and judges the lanes; `glides.ts` flies whole days, `through.ts` names what one passes under or beside, by circles; `touch.ts` (`walk.mjs touch`) measures by the meshes themselves whether anybody, or the eye, goes through it. `walk.mjs sameland` holds it against the page |
 | `lands.ts` | what grows and stands in particular countries (cacti, hoodoos, bamboo, mangroves, seracs...), and which woods have turned |
 | `floors.ts` | the ground of each biome besides its grass: two kinds of patches |
+| `rims.ts`, `edges.ts` | the edges of the rice's fields near us: a band of ground laid along the line where the water ends, made by the workers square by square (`rims.ts`), kept and drawn as far as 96 m (`edges.ts`) |
 | `climes.ts` | the light of each climate, mixed into the hour's |
 | `warm.mjs` | the page kept open for questions (`open`, `do FILE.js`): an answer in seconds. `walk.mjs ask --js=FILE` puts the same question once, and on the owner's laptop by the render desk |
 | `bench.mjs` | what a point of land costs, and a fingerprint of it, to tell whether a faster way still makes the same land (`--root=` another tree) |
@@ -228,6 +229,12 @@ other) and along the day as planned (`day`: `knots`). Bridges are looked for at 
 
 The drawing programs, some fifty, are made by the graphics driver, on its own time once it is asked for them. They are asked for as soon as the world is there (`foresee` in `main.ts`: a frame is gone through without drawing it), and made while the workers
 make the land, not after. `node load.mjs --page --late` names those that were not foreseen: a new thing with a program of its own belongs in there.
+
+**The edge of a rice field** (the owner, 2026-12-25, of the concept session's picture: "Yes, build it so"; its measures: `terraces` in `regions.ts`). The land's own points lie two metres apart, so a shore was two metres to and fro, and water hung out over the
+bank. Now the rules tell each place how far inside a field's edge it lies (`G.shore`; kept in the fine grid as a byte, 3 cm a step), and everything goes by that: where water is (`poolAt` in `ground.ts`, also for what is mirrored in it), the wet mud, the dark line, bare earth, grass. Near us
+the rim and the foot of the bank are ground of their own: `rimIn` follows the line all round a field and lays the true cross-section along it, out to where the field is 3.8 m off (so on a bank the two bands meet) or another piece of the line is nearer (it is this and not a distance, or the pieces cross each other in a bend and lie there face down).
+The land sinks under that band and counts as further off than it is there (`gives` in `ground.ts`: its triangles are two metres long and stand out over the hollow at the foot of a bank); it comes up again as the band ends, over the last half of its 96 m, so that nothing of it comes at once. At the country's
+border the steps are cut into the hill as it is with its neighbour's share in it (`cutInto`), so they lie level there too and hold water. One field in eleven lies dry. A square of 32 m takes a worker 10 to 125 ms; all of them some 25,000 to 60,000 triangles.
 
 **"Mark a problem"** (`recorder.ts`; the owner, 2026-12-24: "maybe some diagnostics recording viewer for me would help you"). The page keeps its last twelve seconds in memory: for each frame where we stood and looked, how long it was, and whatever may change the picture (some fifty
 numbers), what came and went (herds, buildings, birds, shapes, land, with how far off and on which side), and ten small pictures a second. The button, or M, stops everything and shows them; one goes to the moment, taps the place, writes a line if one likes, and sends or throws away. Nothing
