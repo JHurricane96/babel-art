@@ -16,6 +16,9 @@ export type MeshData = {
   // Extra, optional: how open to the sky the vertex is, 0 (buried in the crown) to 1 (outside).
   // Not light: geometry the rig can use for cheap ambient shading if it has no other.
   open?: Float32Array;
+  // Extra, optional: which corner of a spray of leaves the vertex is. 0: not one. Else 4 * id + 1 (left at its foot), 2 (its tip)
+  // or 3 (right at its foot), id 0 to 62: a renderer may cut such a triangle into the leaves of a spray near by (README, "Sprays").
+  cut?: Uint8Array;
 };
 
 export type Params = Record<string, number | string>;

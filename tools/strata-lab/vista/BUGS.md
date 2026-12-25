@@ -235,6 +235,7 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   --at=14.2 --far=12 --patient`), the same in every version since b609091. The tester: poppies and white flowers 15 to 60 m and some 210 m off that fill in as one comes nearer.
 - **Small animals' shadows are fainter from far off** (painted page, 2026-12-24): six hares at 14.2 km of 20261224 darken the ground half as much seen from 250 m as from 60 m, and about three quarters as much from 170 m on
   (`walk.mjs company --at=14.2`). Probably because they are hardly larger than a point of the far shadows' picture. Nothing of it comes at once; larger animals are within a third all the way.
+- **Three single squares come at once at 35.1 km of 20261224** (painted page, 2026-12-25): up to 7 of 255, on foot, 12 m on (`walk.mjs onward --at=35.1 --far=12 --patient`). Mild; not compared with an earlier version.
 - **Straight shores on the mirror flats** (painted page, `regions.ts`, 2026-12-24): the film of water is centimetres deep, and near the country's border the ground rises from the middles of a row of cells, so its shore is
   as straight as they are: 462 m at 23.56 km of 20261228, 210 m at the start of 20261227, all more than 200 m from the way (`npx tsx painted/tester/straight.ts DAYS 900 90`). No wall, and not touched yet: a cure has to
   let the ground rise along a line that wanders, and moves up to a metre of land along the border. (What it tells of the blue ice, 0.68 km, and the flower hills, 14.82 km of 20261224, are curves of a lead and of a river.)

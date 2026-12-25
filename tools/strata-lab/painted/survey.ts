@@ -5,6 +5,7 @@ import { KIND } from "../vista/common";
 import { ZONE, BIOMES } from "../../../engine/strata/biomes";
 import { G, biomeAt, ground, groundKind } from "../vista/land";
 import { regionOf } from "./regions";
+import { sheer } from "./road";
 
 export const RAYS = 36,
   /** Rays in a view: 70 degrees. */
@@ -170,7 +171,8 @@ export function spots(point: (s: number) => [number, number], total: number, ste
     const [x0, z0] = point(s),
       [x1, z1] = point(Math.min(total, s + 20)),
       l = Math.hypot(x1 - x0, z1 - z0) || 1;
-    for (const off of [0, -90, 90]) {
+    // (on cliff paths and islands only on the way itself)
+    for (const off of sheer(x0, z0) ? [0] : [0, -90, 90]) {
       const x = x0 - ((z1 - z0) / l) * off,
         z = z0 + ((x1 - x0) / l) * off;
       const h = ground(x, z);

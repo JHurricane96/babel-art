@@ -6,7 +6,7 @@ import { GROUND } from "../concept/models/painted-ground";
 import { ROCKS } from "../concept/models/painted-rocks";
 import { SHRUBS } from "../concept/models/painted-shrubs";
 import { TREE_KINDS } from "../vista/common";
-import { AUTUMN, LAND_NAMES, landParams, wideOf } from "./lands";
+import { AUTUMN, LAND_NAMES, REACHES, landParams, wideOf } from "./lands";
 import { LOW_NAMES, asMade, bloomOf } from "./low";
 import { LANDS } from "../concept/models/painted-lands";
 
@@ -15,10 +15,10 @@ export interface Grown {
   /** Packed: -127..127 and 0..65535 (linear). (4 numbers a point where 4 bytes make a word.) */
   nor: Int8Array;
   col: Uint16Array;
-  /** Leaf (1) or bark (0); how far the wind moves it (0 to 1); how open to the sky it is. */
+  /** Leaf (1) or bark (0); how far the wind moves it (0 to 1); how open to the sky it is; which corner of which spray of leaves (0 to 255: ../concept/models/types.ts, `cut`). */
   more: Uint8Array;
   idx: Uint32Array;
-  /** What each point becomes by the time the next version takes over (see `towards`): where it is then (2 is 32767); its normal, and how open to the sky; its colour,
+  /** What each point becomes by the time the next version takes over (see `towards`): where it is then (`REACHES` is 32767); its normal, and how open to the sky; its colour,
    * and how far the wind moves it. */
   to?: Int16Array;
   toNor?: Int8Array;
@@ -47,7 +47,7 @@ function towards(m: Grown, next: Grown) {
       const I = [next.idx[t * 3], next.idx[t * 3 + 1], next.idx[t * 3 + 2]],
         at = (q: ArrayLike<number>, w: number, e: number) => a * q[I[0] * w + e] + b * q[I[1] * w + e] + c * q[I[2] * w + e];
       for (let e = 0; e < 3; e++) {
-        to[v * 4 + e] = Math.round(32767 * Math.max(-1, Math.min(1, at(P, 3, e) / 2)));
+        to[v * 4 + e] = Math.round(32767 * Math.max(-1, Math.min(1, at(P, 3, e) / REACHES)));
         toNor[v * 4 + e] = Math.round(at(next.nor, 4, e));
         toCol[v * 4 + e] = Math.round(at(next.col, 3, e));
       }
@@ -110,7 +110,9 @@ function towards(m: Grown, next: Grown) {
         const move = v.reduce((a, p, q) => a + [0, 1, 2].reduce((b, e) => b + (m.pos[p * 3 + e] - P[w[c[q]] * 3 + e]) ** 2, 0), 0),
           half = v.map((p, q) => [0, 1, 2].map((e) => (m.pos[p * 3 + e] + P[w[c[q]] * 3 + e]) / 2)),
           least = Math.min(area(v.map((p) => [0, 1, 2].map((e) => m.pos[p * 3 + e]))), area(w.map((p) => [0, 1, 2].map((e) => P[p * 3 + e]))));
-        return move + 8 * Math.max(0, 0.7 * least - area(half));
+        // (a spray of leaves tip to tip, or its leaves would lie the wrong way round)
+        const tip = v.findIndex((p) => m.more[p * 4 + 3] % 4 === 2), over = w.findIndex((p) => next.more[p * 4 + 3] % 4 === 2);
+        return move + 8 * Math.max(0, 0.7 * least - area(half)) + (tip >= 0 && over >= 0 && c[tip] !== over ? 1e6 : 0);
       },
       c = CORNERS.reduce((a, b) => (cost(b) < cost(a) ? b : a));
     v.forEach((p, q) => (give(p, t, +(c[q] === 0), +(c[q] === 1), +(c[q] === 2)), (done[p] = 1)));
@@ -155,7 +157,7 @@ function towards(m: Grown, next: Grown) {
     if (done[v[0]]) continue;
     // (a leaf that is not needed: it dwindles where it is, in its own colour)
     for (const p of v) {
-      for (let e = 0; e < 3; e++) (to[p * 4 + e] = Math.round((32767 * mid(m, t, e)) / 2)), (toNor[p * 4 + e] = m.nor[p * 4 + e]), (toCol[p * 4 + e] = m.col[p * 3 + e]);
+      for (let e = 0; e < 3; e++) (to[p * 4 + e] = Math.round(32767 * Math.max(-1, Math.min(1, mid(m, t, e) / REACHES)))), (toNor[p * 4 + e] = m.nor[p * 4 + e]), (toCol[p * 4 + e] = m.col[p * 3 + e]);
       (toNor[p * 4 + 3] = Math.round(m.more[p * 4 + 2] / 2.01)), (toCol[p * 4 + 3] = m.more[p * 4 + 1] * 257), (done[p] = 1);
     }
   }
@@ -268,7 +270,7 @@ function made1(kind: number, seed: number, lod: number): Grown {
     const k = d.positions.length / 3,
       leaf = d.kind === "foliage" ? 1 : 0;
     for (let i = 0; i < k * 3; i++) (o.pos[v * 3 + i] = d.positions[i] / top), (o.col[v * 3 + i] = Math.round(65535 * srgb(clamp(d.colors[i]))));
-    for (let i = 0; i < k; i++) o.more.set([255 * leaf, Math.round(255 * clamp(d.wind?.[i] ?? 0)), Math.round(255 * clamp(d.open?.[i] ?? 1)), 0], (v + i) * 4), o.nor.set([0, 1, 2].map((q) => Math.round(127 * d.normals![i * 3 + q])), (v + i) * 4);
+    for (let i = 0; i < k; i++) o.more.set([255 * leaf, Math.round(255 * clamp(d.wind?.[i] ?? 0)), Math.round(255 * clamp(d.open?.[i] ?? 1)), d.cut?.[i] ?? 0], (v + i) * 4), o.nor.set([0, 1, 2].map((q) => Math.round(127 * d.normals![i * 3 + q])), (v + i) * 4);
     const m = d.indices?.length ?? k;
     for (let i = 0; i < m; i++) o.idx[t + i] = (d.indices ? d.indices[i] : i) + v;
     v += k;

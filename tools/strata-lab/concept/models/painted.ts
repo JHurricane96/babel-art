@@ -110,6 +110,10 @@ export interface Style {
   hem?: number;
   /** Near by, how far across (half, m) the sprigs are that a mass is parted into (1.05 dabs); 0 leaves it whole. */
   sprig?: number;
+  /** Near by, the crown is built as it grows: twigs in every mass, twiglets on them, and on those sprays of leaves, so long (m) and so wide beside that, each one stroke (sprays.ts cuts them into leaves as one comes near). */
+  spray?: { long: number; wide: number; /** In the middle distance, how much of their slant up or down they keep (1): less for a crown of level pads, or they stand up out of it like spikes. */ slant?: number };
+  /** A crown of sprays in flower: such a share of those on top and outside, in these colours from dark to light, some masses full of them and others hardly. */
+  bloom?: { share: number; cs: string[] };
   /** Near by, how far in the gaps between the leaves of a sprig go (0.58): less for needles, which are cut to the twig. */
   cut?: number;
   /** Near by, how far its sprigs spread (1): more where the crown would be thinner than from afar. */
@@ -564,7 +568,14 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     }
     return o;
   };
-  const NEAR = small
+  const NEAR = st.spray
+    ? [
+        [9, 14],
+        [5, 9],
+        [3, 5],
+        [3, 2],
+      ]
+    : small
       ? [
           [5, 5],
           [4, 4],
@@ -603,10 +614,23 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     if (!over || len(sub(over.c, e)) > 0.35 * h) return l;
     return { ...l, p: [...l.p.slice(0, -1), mix(e, over.c, 0.9)] };
   };
+  const drawn = st.spray && detail === 1 ? boles.map((w) => resample(w.l, MID[0][1], 1.4)) : [],
+    /** A limb from the trunk as it is drawn here, with fewer bends than it has. */
+    onTrunk = (l: Limb): Limb => {
+      let best = 1e9,
+        to = l.p[0];
+      for (const b of drawn)
+        for (let k = 0; k <= 60; k++) {
+          const q = at(b, k / 60).p,
+            d = len(sub(q, l.p[0]));
+          if (d < best) (best = d), (to = q);
+        }
+      return { ...l, p: [to, ...l.p.slice(1)] };
+    };
   for (const w of full ? [...boles, ...limbs] : detail ? plan.wood : [...boles, ...few]) {
     const [sides, segs] = detail === 2 ? (NEAR[w.level] ?? [0, 0]) : detail === 1 ? (full && w.level ? [3, 2] : (MID[w.level] ?? [0, 0])) : [w.level ? 3 : (st.sides ?? 3), w.level || small ? 1 : plan.fronds.length ? (boles.length > 1 ? 2 : 4) : boles.length > 1 ? 1 : 2];
     if (!sides) continue;
-    const l = resample(w.level === 1 && !detail ? intoLeaves(w.l) : w.l, segs, w.level ? 1 : detail ? 1.4 : plan.fronds.length ? 1.3 : 2.2),
+    const l = resample(w.level === 1 && !detail ? intoLeaves(w.l) : w.level && drawn.length ? onTrunk(w.l) : w.l, segs, w.level ? 1 : detail ? 1.4 : plan.fronds.length ? 1.3 : 2.2),
       // (far off a thin trunk is stouter than it is: under a pixel wide it would go, and leave the crown afloat)
       least = small ? 0 : Math.min(w.level ? 0.23 : 0.41, 0.045 * h),
       swell = st.stout ?? (plan.fronds.length ? 1.2 : 1.8),
@@ -625,27 +649,55 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
 
   // ---- leaves
   fronds(plan, detail, fol, R);
+  /** The nearest place on its limbs, as they are drawn. */
+  const onWood = (p: V3): V3 => {
+    let best = 1e9,
+      to = p;
+    for (const w of detail === 2 ? plan.wood : full ? limbs : plan.wood.filter((w) => w.level < 3))
+      if (w.level && w.l.r[0] > 0.0022 * h)
+        for (let k = 4; k <= 24; k++) {
+          const q = at(w.l, k / 24).p,
+            d = len(sub(q, p));
+          if (d < best) (best = d), (to = q);
+        }
+    return to;
+  };
   const sprig = st.sprig ?? (st.needles ? 0.8 : 1.05) * st.dab,
-    parts = plan.masses.map((m) => (detail === 2 && sprig > 0 ? Math.round(clamp((m.rx * m.rz) / (sprig * fine(m.c[1])) ** 2, 1, leafy ? 60 : close ? 34 : st.needles ? 22 : 14)) : 1)),
+    // (a crown of sprays is built the same way farther off, of fewer and larger ones)
+    sprayed = !!st.spray && detail < 2,
+    parts = plan.masses.map((m) => ((detail === 2 || sprayed) && sprig > 0 ? Math.round(clamp((m.rx * m.rz) / (sprig * fine(m.c[1])) ** 2, 1, leafy ? 60 : close ? 34 : st.needles ? 22 : 14)) : 1)),
     // (no more than leave the greater part of the triangles to the leaves)
-    share = small ? 0.58 : leafy ? 0.3 : close ? 0.34 : st.needles ? 0.52 : 0.5,
-    spread = Math.min(1, ((budget - wood.tris - fol.tris) * share) / ((leafy ? 18 : st.needles ? 26 : 30) * parts.reduce((s, n) => s + n, 0) + 1)),
-    all = detail === 2 ? plan.masses.flatMap((m, i) => {
-      const n = parts[i] < 2 ? 1 : Math.max(3, Math.round(parts[i] * spread)),
+    share = st.spray && detail ? 0.98 : small ? 0.58 : leafy ? 0.3 : close ? 0.34 : st.needles ? 0.52 : 0.5,
+    spread = Math.min(1, ((budget - wood.tris - fol.tris) * share) / ((sprayed ? 5.5 : st.spray && detail === 2 ? 45 : leafy ? 18 : st.needles ? 26 : 30) * parts.reduce((s, n) => s + n, 0) + 1)),
+    all = detail === 2 || (sprayed && detail) ? plan.masses.flatMap((m, i) => {
+      const n = parts[i] < 2 ? 1 : Math.max(sprayed ? 2 : 3, Math.round(parts[i] * spread)),
         ms = sprigs(m, n),
-        from = along(m.c, m.up, -m.under * 0.4),
+        from = st.spray ? onWood(along(m.c, m.up, -m.under * 0.4)) : along(m.c, m.up, -m.under * 0.4),
         r = small ? 0.004 * h : Math.min(0.05, 0.0022 * h);
       if (n > 1)
         for (const q of ms) {
           const to = along(q.c, q.up, -q.under * 0.8);
           // (not in what lies on the ground)
           if (Math.min(to[1], from[1]) < Math.min(0.3, 0.15 * h)) continue;
+          if (sprayed) {
+            // (one stroke)
+            const k = st.bark(mix(from, to, 0.5), clamp(from[1] / h), 1, h1(q.id));
+            const x = mul(norm(cross(sub(to, from), [Math.cos(q.id), 0.2, Math.sin(q.id)])), 0.065),
+              n = norm(add(q.up, [0.3 * Math.cos(q.id), 0, 0.3 * Math.sin(q.id)]));
+            wood.tri(wood.v(add(from, x), k, n, m.wind, 0.7), wood.v(to, k, n, m.wind, 0.7), wood.v(sub(from, x), k, n, m.wind, 0.7));
+            continue;
+          }
+          if (st.spray) {
+            // (to a point: three triangles)
+            tube(wood, { p: [from, to], r: [1.5 * r, 0.03], w: [m.wind, m.wind] }, 3, (_, k, p) => st.bark(p, clamp(p[1] / h), k, h1(k + q.id)), { open: 0.7 });
+            continue;
+          }
           tube(wood, { p: [from, to], r: [r, r * 0.4], w: [m.wind, m.wind] }, 3, (_, k, p) => st.bark(p, clamp(p[1] / h), k, h1(k + q.id)), { open: 0.7 });
         }
       return ms;
     }) : plan.masses;
   // (what sits between big fronds is too small to see far off, and so is moss)
-  if (!all.length || (detail === 0 && st.lumps === 0)) return [wood.done(detail === 2 && !!st.relief), fol.done()];
+  if (!all.length || (detail === 0 && st.lumps === 0 && !sprayed)) return [wood.done(detail === 2 && !!st.relief), fol.done()];
   const lo = Math.min(...all.map((m) => m.c[1] - m.hang - m.under)),
     hi = Math.max(...all.map((m) => m.c[1] + m.top)),
     W = all.reduce((s, m) => s + m.rx * m.rz, 0),
@@ -672,6 +724,9 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
       // it turns from the top and the outside, and each mass at its own time
       return turned && season > 0 ? mix(c, ramp(turned, v), clamp(season * 2.2 - 0.9 * h1(m.id * 0.37) - 0.3 * (1 - clamp((m.c[1] - lo) / (hi - lo))))) : c;
     },
+    blown = st.bloom ? st.bloom.cs.map(hex) : null,
+    /** How far one spray is of the flowers' colour, up there and in the light. Near by it is one or the other; farther off, where a spray stands for many, a mass is it as a whole, more or less: single ones would look like leaves metres long. */
+    petals = (m: Mass, low: boolean, t: number, u: number) => { const much = !blown || low ? 0 : clamp(st.bloom!.share * lerp(1.55, 0.2, h1(m.id * 0.73 + 5)) * lerp(0.75, 1.2, t)); return detail === 2 ? +(u < much) : smooth(0.12, 0.72, much); },
     left = budget - wood.tris - fol.tris,
     // in the middle distance every mass of the near version is there, drawn with ten triangles, if they fit (eight, if
     // that is what it takes): gathered into fewer, they are smooth lumps with corners
@@ -680,6 +735,99 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     // a mass is a cap over a rim: at the least three points up on its crown, six round its rim, and its
     // underside, 14 triangles; near by, a middle and two rings
     n = detail === 2 ? (ms.length > 120 ? 5 : ms.length > 44 ? 6 : 8) : plain || 6;
+  if (sprayed) {
+    // farther off: straight from each twig its sprays, all round, fewer and as much larger, so that they cover as much sky
+    const count = budget - wood.tris - fol.tris,
+      many = count / all.length,
+      broad = st.spray!.wide * (detail && st.spray!.slant !== undefined ? 1.4 : 1),
+      L0 = Math.sqrt((SPRAYED[detail] * plan.masses.reduce((s, m) => s + m.rx * m.rz, 0) ** 0.6) / (count * broad * 0.5));
+    let owed = 0;
+    for (const m of all) {
+      const foot = along(m.c, m.up, -m.under * 0.8),
+        k0 = h1(m.id) * TAU,
+        n = Math.floor((owed += many));
+      owed -= n;
+      for (let i = 0; i < n; i++) {
+        const e = (q: number) => h1(m.id * 0.0171 + i * 5.13 + q * 1.71),
+          a = k0 + i * 2.39996 + 0.5 * (e(1) - 0.5),
+          low = i % 3 === 2,
+          t = low ? 1 : Math.sqrt((i + 0.35) / n),
+          s0 = surface(m, a, t),
+          f = low ? norm(add(facing(m, a, 1), [0, 0.25, 0])) : facing(m, a, t),
+          to = sub(low ? along(s0, m.up, -m.under * (0.8 + 0.9 * e(3))) : s0, foot),
+          // (far off each lies over its mass, flat as the crown is)
+          go = norm([to[0], (detail ? (st.spray!.slant ?? 1) : 0.3) * to[1], to[2]]),
+          b = detail ? along(along(foot, m.up, -0.7 * m.under * e(5)), go, 0.12 * e(5)) : along(along(m.c, m.up, (0.7 * e(5) - 0.2) * m.top), go, -0.45 * L0),
+          w0 = norm(cross(go, f)),
+          tw = 1.3 * (e(6) - 0.5),
+          x = add(mul(w0, Math.cos(tw)), mul(cross(go, w0), Math.sin(tw))),
+          L = L0 * (0.74 + 0.5 * e(2)),
+          tip = add(along(b, go, L), [0, -(st.droop ?? 0.15) * L * 0.5, 0]),
+          nn = lit(norm(add(f, mul(go, 0.4))), tip),
+          v = value(m, tip, t) + (low ? -0.16 : 0) + 0.26 * (e(7) - 0.5),
+          o = open(tip, t),
+          half = L * broad * 0.5,
+          own = petals(m, low, t, e(10)),
+          cc = (dv: number) => tone(own ? mix(colour(m, v + dv), ramp(blown!, clamp(v + 0.2 + dv)), own * clamp(0.72 + (detail === 2 ? 2 : 1) * dv)) : colour(m, v + dv), 0.94 + 0.12 * e(8));
+        fol.stroke(fol.v(along(b, x, half), cc(-0.13), norm(add(nn, mul(x, 0.3))), m.wind, o * 0.7), fol.v(tip, cc(0.13), nn, clamp(m.wind + 0.4), o), fol.v(along(b, x, -half), cc(-0.17), norm(add(nn, mul(x, -0.3))), m.wind, o * 0.7), Math.floor(e(9) * 63));
+      }
+    }
+    return [wood.done(), fol.done()];
+  }
+  if (st.spray && detail === 2) {
+    // as it grows: from the end of each sprig's twig some twiglets, and along each its sprays of leaves, by turns to either side and one at the end. Every foot is on a twiglet
+    const every = Math.floor((budget - wood.tris - fol.tris) / all.length),
+      many = Math.max(3, Math.round(every / 8.5)),
+      on = Math.max(3, Math.min(9, Math.floor(every / many) - 2)),
+      twig = mix(st.bark([0, h * 0.7, 0], 0.7, 1, 0.5), cols[1], 0.35);
+    for (const m of all) {
+      const foot = along(m.c, m.up, -m.under * 0.8),
+        k0 = h1(m.id) * TAU;
+      for (let i = 0; i < many; i++) {
+        const e = (q: number) => h1(m.id * 0.0171 + i * 5.13 + q * 1.71),
+          a = k0 + i * 2.39996 + 0.5 * (e(1) - 0.5),
+          low = i % 3 === 2,
+          t = low ? 0.55 + 0.5 * e(2) : Math.sqrt((i + 0.35) / many) * (0.86 + 0.3 * e(2)),
+          s0 = surface(m, a, Math.min(1, t)),
+          end = low ? along(mix(m.c, s0, 1.05), m.up, -m.under * (0.6 + 0.9 * e(3))) : mix(m.c, s0, 0.86 + 0.34 * e(3)),
+          go = norm(sub(end, foot)),
+          f = low ? norm(add(facing(m, a, 1), [0, 0.25, 0])) : facing(m, a, Math.min(1, t)),
+          side = norm(cross(go, f)),
+          lone = (low ? -0.16 : 0) + 0.24 * (e(4) - 0.5),
+          w = 0.034 + 0.01 * e(5),
+          c = tone(twig, 0.8 + 0.4 * e(6));
+        // (two blades across each other, and a little beyond the last leaf's foot: one alone was gone when seen from its edge, and the leaves on it hung in the air)
+        const tipped = along(end, go, 0.18 * len(sub(end, foot))), across = norm(cross(side, go));
+        for (const x of [side, across]) fol.tri(fol.v(along(foot, x, w), c, f, m.wind, 0.6), fol.v(tipped, c, f, clamp(m.wind + 0.3), 0.7), fol.v(along(foot, x, -w), c, f, m.wind, 0.6));
+        for (let j = 0; j < on; j++) {
+          const last = j === on - 1,
+            q = (n: number) => h1(m.id * 0.0113 + i * 3.37 + j * 7.91 + n * 2.17),
+            s = last ? 0.97 : 0.24 + (0.74 * (j + 0.6 * q(1))) / (on - 1),
+            b = mix(foot, end, s),
+            L = st.spray!.long * (last ? 1.1 : lerp(1.12, 0.8, s)) * (0.76 + 0.48 * q(2)),
+            k = (j % 2 ? 1 : -1) * (last ? 0.1 : 0.62 + 0.45 * q(3)),
+            // (they spread out and lie rather than stand, but for one here and there: all of them upright they are a crown of flames)
+            d1 = add(add(go, mul(side, k)), add(mul(f, 0.5 * (q(4) - 0.35)), [0, -(st.droop ?? 0.15) - 0.16 * q(5), 0])),
+            out = sub(b, m.c),
+            far = Math.hypot(out[0], out[2]) + 0.01,
+            d = norm(add([d1[0], d1[1] * lerp(0.28, 0.8, q(10) ** 3), d1[2]], mul([out[0] / far, 0, out[2] / far], 0.45))),
+            w0 = norm(cross(d, f)),
+            tw = 1.5 * (q(6) - 0.5),
+            x = add(mul(w0, Math.cos(tw)), mul(cross(d, w0), Math.sin(tw))),
+            tip = along(b, d, L),
+            nn = lit(norm(add(f, mul(d, 0.4))), tip),
+            // dark within, light at the ends
+            v = value(m, tip, low ? 1 : t) + lone + 0.12 * (q(7) - 0.5) + 0.16 * (s - 0.62),
+            o = clamp(open(tip, low ? 1 : t) * lerp(0.62, 1, s)),
+            half = L * st.spray!.wide * 0.5,
+            own = petals(m, low, t, 0.35 * e(8) + 0.65 * q(11)),
+            cc = (dv: number) => tone(own ? mix(colour(m, v + dv), ramp(blown!, clamp(v + 0.2 + dv)), own * clamp(0.72 + (detail === 2 ? 2 : 1) * dv)) : colour(m, v + dv), 0.94 + 0.12 * q(8));
+          fol.stroke(fol.v(along(b, x, half), cc(-0.13), norm(add(nn, mul(x, 0.3))), m.wind, o * 0.7), fol.v(tip, cc(0.13), nn, clamp(m.wind + 0.4), o), fol.v(along(b, x, -half), cc(-0.17), norm(add(nn, mul(x, -0.3))), m.wind, o * 0.7), Math.floor(q(9) * 63));
+        }
+      }
+    }
+    return [wood.done(!!st.relief), fol.done()];
+  }
   const [thick, broad] = detail === 2 ? [1, 1] : detail === 1 ? [1 + (st.puff?.[0] ?? 0.3) * 0.5, 1 + (st.puff?.[1] ?? 0.06) * 0.5] : [1 + (st.puff?.[0] ?? 0.3), 1 + (st.puff?.[1] ?? 0.06)],
     body = st.body ?? 0.86,
     hem = st.hem ?? 0.25,
@@ -969,6 +1117,41 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
   return [wood.done(detail === 2 && !!st.relief), fol.done()];
 }
 
+/** The same limb through the same ends, its corners rounded off. */
+const supple = (l: Limb, n: number): Limb => {
+  let p = l.p;
+  for (let k = 0; k < 2 && p.length > 2; k++) p = p.map((q, i) => (i && i < p.length - 1 ? add(mul(q, 0.5), mul(add(p[i - 1], p[i + 1]), 0.25)) : q));
+  const f: Limb = { p, r: l.r, w: l.w }, N = p.length - 1, o: Limb = { p: [], r: [], w: [] };
+  for (let i = 0; i <= n; i++) {
+    const x = (i / n) * N, a = Math.min(N - 1, Math.floor(x)), t = x - a, q = (k: number) => p[clamp(k, 0, N)], b = at(f, i / n);
+    o.p.push([0, 1, 2].map((e) => 0.5 * (2 * q(a)[e] + (q(a + 1)[e] - q(a - 1)[e]) * t + (2 * q(a - 1)[e] - 5 * q(a)[e] + 4 * q(a + 1)[e] - q(a + 2)[e]) * t * t + (3 * q(a)[e] - q(a - 1)[e] - 3 * q(a + 1)[e] + q(a + 2)[e]) * t ** 3)) as V3), o.r.push(b.r), o.w.push(b.w);
+  }
+  return o;
+};
+/** Its limbs without elbows, and what grows on a limb still on it. */
+function eased(p: Plan) {
+  const was = new Map(p.wood.map((w) => [w, w.l]));
+  for (const w of [...p.wood].sort((a, b) => a.level - b.level)) {
+    const own = was.get(w)!,
+      l = supple(own, [18, 13, 8, 4][Math.min(3, w.level)]),
+      s0 = own.p[0];
+    let best = 1e9,
+      to = s0;
+    if (w.level)
+      for (const o of p.wood)
+        if (o.level < w.level)
+          for (let k = 0; k <= 40; k++) {
+            const q = at(was.get(o)!, k / 40),
+              d = len(sub(q.p, s0)) - q.r;
+            if (d < best) (best = d), (to = at(o.l, k / 40).p);
+          }
+    const by = sub(to, l.p[0]),
+      n = l.p.length - 1;
+    w.l = w.level ? { ...l, p: l.p.map((q, i) => along(q, by, (1 - i / n) ** 2)) } : l;
+  }
+}
+/** How much leaf a crown of sprays has in the far and the middle version, to the width of its masses. */
+const SPRAYED = [28, 29];
 export type Grower = (g: Grow, habit: number) => Style;
 /** The plan of one tree. `seed` 0 to 5 are six different trees by design; past that, more of the same six habits. */
 export function plan(grow: Grower, height: [number, number], seed: number, h?: number): Plan {
@@ -979,6 +1162,7 @@ export function plan(grow: Grower, height: [number, number], seed: number, h?: n
     g = new Grow(R, h ?? own),
     style = grow(g, habit);
   const p: Plan = { h: g.h, wood: g.wood, masses: g.masses, fronds: g.fronds, style };
+  if (style.spray) eased(p);
   // a mass that would seem to float is drawn in toward the wood near by, and grown a little, until it does not
   for (let i = 0; i < 20; i++) {
     const free = loose(p);

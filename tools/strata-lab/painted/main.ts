@@ -7,43 +7,51 @@
 import * as THREE from "three";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
-import { GRIDS, type GridSpec, hash2 } from "../vista/common";
+import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
-import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
-import { REGIONS, regionOf, shapeOf } from "./regions";
+import { biomeAt, type LandData, ground, setLand, shaped, tops, worldSize } from "../vista/land";
+import { REGIONS, regionOf, rimOf, opensTo, shapeOf, cloudUnder } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
 import { type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
-import { SPARE, Grids, OWN, terrain } from "./ground";
+import { LAND, SPARE, Grids, OWN, terrain } from "./ground";
 import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
 import { Recorder } from "./recorder";
 import { DayBar, stretches } from "./seek";
 import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
-import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
+import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
+import { type Asked, Escort, PARTY, Party, type Stones } from "./party";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
 import { Squall, under as darkened } from "./squall";
 import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
+import { Looks, type Thing, overDeck, worthOf } from "./looks";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
-import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, comes, goes, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import { type Deck, footing, nearing, onStones, roomOn, shoulder, spanned, treads } from "./decks";
 import type { Day } from "./pack";
 import { BEHIND, GAZE, Gaze, Glide, glance, groundAhead, stride, trodden } from "./glide";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
+declare const PARTY_HERE: boolean;
 declare const LAND_CODE: string;
 /** Of which days the worlds lie beside the page, and as what (build.mjs, --worlds). */
 declare const WORLDS: { as: "bin" | "json"; days: number[] };
+/** The one day this page shows, whenever one comes (0: today): for a page on which something is tried (build.mjs --day). */
+declare const ONLY_DAY: number;
 const $ = (id: string) => document.getElementById(id)!,
   Q = new URLSearchParams(location.search),
+  /** Whether the four walk before us: where the page is built so (the trial page), or asked for (`?party`; `?alone`: not). */
+  WITH_PARTY = (PARTY_HERE || Q.has("party")) && !Q.has("alone"),
   deg = Math.PI / 180;
 
 // ---- Workers -----------------------------------------------------------------------------------------
@@ -138,8 +146,15 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   /** Shrubs and rocks. */
   low = new Wood(light.casters, true, !lite, sheets[1]),
   life = new Life(),
+  /** How far to the side of the way there is ground to go on (decks.ts, `shoulder`), as the land lies now. */
+  ground1 = { of: "", kept: new Map<number, number>() },
+  beside = (s: number, side: number): number => {
+    const of = `${grids.changes} ${trip}`;
+    if (ground1.of !== of) (ground1.of = of), ground1.kept.clear();
+    return shoulder(onWay, (a, b) => grids.height(a, b), ground1.kept, s, side);
+  },
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, ledge: (a, b) => grids.ledge(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
@@ -155,9 +170,10 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   horizon = new Horizon(),
   gusts = new Gusts();
 herds.on = !without("herds");
+if (WITH_PARTY) herds.first = PARTY.map((o) => o.kind);
 works.on = !without("works");
 works.changed = life.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
-works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
+works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && !spanned(road1, x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
@@ -271,7 +287,7 @@ function resize() {
   style.clear = clear;
 }
 /** How much of what lies in front is in the sun (0 to 1): the sun toward `a`, `up` up for one along. */
-function sunny(p: { x: number; z: number; az: number }, a: number, up: number, height = (x: number, z: number) => grids.height(x, z)) {
+function sunny(p: { x: number; z: number; az: number }, a: number, up: number, height = (x: number, z: number) => grids.height(x, z), hills = grids.land) {
   let lit = 0,
     n = 0;
   for (const [d, r, k] of [[8, 0, 2], [20, 8, 2], [30, -12, 2], [60, 20, 2], [90, -30, 1.5], [150, 0, 1.5], [260, 70, 1], [260, -70, 1], [500, 0, 1], [900, 200, 1], [900, -200, 1], [1800, 0, 1]]) {
@@ -279,7 +295,7 @@ function sunny(p: { x: number; z: number; az: number }, a: number, up: number, h
       z = p.z + Math.cos(p.az) * d - Math.sin(p.az) * r,
       h = height(x, z) + 1.5;
     let free = 1;
-    for (let t = 12; t < 12000; t *= 1.25) if (height(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
+    for (let t = 12; t < 12000; t *= 1.25) if (hills(x + Math.sin(a) * t, z + Math.cos(a) * t) > h + up * t) (free = 0), (t = 1e9);
     lit += free * k;
     n += k;
   }
@@ -295,7 +311,7 @@ function sunFor(p: { x: number; z: number; az: number }, el: number, height?: (x
   let best = { az: az + 216, el, s: -9 };
   for (const off of [216, 232, 144, 128, 200, 160, 250, 110])
     for (const up of [el, el + 6, el + 14, el + 24]) {
-      const s = sunny(p, (az + off) * deg, Math.tan(up * deg), height) - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.011 * (up - el);
+      const s = sunny(p, (az + off) * deg, Math.tan(up * deg), height, height) - 0.0016 * Math.abs(off - 216) * (off < 180 ? 0.6 : 1) - 0.011 * (up - el);
       if (s > best.s) best = { az: az + off, el: up, s };
     }
   return best;
@@ -319,6 +335,13 @@ const DAY = () => dayLong,
     return { az: a.az + (turn((b.az - a.az) * deg) / deg) * k, el: a.el + (b.el - a.el) * k };
   };
 /** What the light is now, and set it. */
+/** Which country a place lies in, over water too: the nearest land's. (Water belongs to none. On the bank through the flooded forest the eye hangs over it nearly all the way, and the light and the water stayed those of the
+ * country before, 2026-12-25.) */
+const countryAt = (x: number, z: number) => {
+  let b = grids.kind(x, z);
+  for (let r = 5; b === 255 && r < 170; r *= 1.7) for (let k = 0; b === 255 && k < 10; k++) b = grids.kind(x + r * Math.cos(k * 0.6283 + r), z + r * Math.sin(k * 0.6283 + r));
+  return b;
+};
 /** The light of the country we are in. */
 const clime = new Air();
 clime.on = !without("climes");
@@ -329,10 +352,11 @@ function shine() {
   moment = { ...moment, storm: dark, look: clime.over(moment.look, dark) };
   if (squall.shown) moment.look = darkened(moment.look, squall.t);
   SKY.stormy1.value = squall.shown;
+  LAND.waters.value.set(clime.now.water.r, clime.now.water.g, clime.now.water.b, clime.now.clear * (1 - 0.6 * dark));
   // (a held light stands where it suits the place it was held at)
   light.set(moment.look, weather === "day" ? sunAlong(at) : held);
   // (lamps are lit toward evening, and when a storm makes it dark)
-  LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
+  LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour + clime.now.dusk - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
   light.open(opened);
 }
 let held = { az: 0, el: 20 };
@@ -390,20 +414,31 @@ let time = 0,
 /** A recording drawn again (`painted.be`): so high the camera stood. */
 let put1: number | undefined;
 /** Stand the camera where we are; it says which way it looks. */
-const under = (x: number, z: number) => grids.height(x, z);
+/** How far along the road one is, so many metres along the way. */
+const marked = (at = along) => (road1 ? markOf(stones, at) : 0);
+/** How high one treads who walks the way, so many metres along it: on the land, or on what the road goes over there (decks.ts). */
+const under =
+  (at = along) =>
+  (x: number, z: number) =>
+    road1?.decks ? footing(road1, marked(at), x, z, grids.height(x, z)) : grids.height(x, z);
 /** How high the camera goes on the walk (glide.ts); and where the eye should be over the land in the next seconds, if we walk on as we do. */
 const glide = new Glide();
-const foreseen1 = () => groundAhead({ along, going, x: eye.x + origin.x, z: eye.z + origin.z }, wayEnd(), onWay, stridden, (x, z) => trodden(under, x, z) + eye.up + rise.now);
-const stridden = (at: number, v: number) => stride(under, onWay, at, v, WALK * pace);
+const foreseen1 = () => groundAhead({ along, going, x: eye.x - shot.x + origin.x, z: eye.z - shot.z + origin.z }, wayEnd(), onWay, stridden, (x, z, at) => trodden(under(at), x, z) + eye.up + rise.now, (at) => comes(road1, marked(at)));
+const stridden = (at: number, v: number) => goes(road1, marked(at), stride(under(at), onWay, at, v, WALK * pace), WALK * pace);
+/** Whether the way is on the climb there, how near its top, and where one looks from there (road.ts). */
+const climbing = (at: number) => climbAt(road1, road1?.climbs ? markOf(stones, at) : 0);
 function pose(dt: number) {
   const x = eye.x,
     z = eye.z,
-    H = (dx: number, dz: number) => grids.height(x + origin.x + dx, z + origin.z + dz),
-    ground = H(0, 0),
-    y = trodden(under, x + origin.x, z + origin.z) + eye.up + rise.now,
+    // (on the way, wherever the camera is beside it: over a gorge it would drop to the bottom)
+    x1 = x - shot.x + origin.x,
+    z1 = z - shot.z + origin.z,
+    ground = under()(x1, z1),
+    y = trodden(under(), x1, z1) + eye.up + rise.now,
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
-  cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined), -z);
+  cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined) + shot.up, -z);
+  if (shot.x || shot.z) cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + 1.9);
   landed = false;
   if (put1 !== undefined) cam.position.y = put1;
   cam.lookAt(cam.position.clone().add(fwd));
@@ -440,13 +475,13 @@ function draw(dt: number) {
     motes.step(dt, grids.kind(x, z), moment.hour, moment.storm, grids.height(x, z), cam.position.y, frames < 3);
   }
   const at = { x: eye.x, y: cam.position.y, z: eye.z, yaw: eye.yaw };
-  horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), (a, b) => grids.height(a, b), horizonOf !== grids.changes && !(patient && frames > 3));
+  horizon.look(at.x + origin.x, cam.position.y, at.z + origin.z, at.yaw, half(), grids.land, horizonOf !== grids.changes && !(patient && frames > 3));
   horizonOf = grids.changes;
   const hill = watcher ? undefined : horizon; // (whoever looks on from behind sees over other hills than we)
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
   // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
   const reach = light.near * light.ahead,
-    level = levelled((grids.height(at.x + origin.x, at.z + origin.z) + grids.height(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
+    level = levelled((under()(at.x + origin.x, at.z + origin.z) + under()(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
   if (!wood.see(at, half(), hill, most) || frames < 4 || wood.swift || low.late(at)) low.see(at, half(), hill, most);
@@ -476,7 +511,7 @@ function draw(dt: number) {
   const here = watcher && { p: cam.position.clone(), q: cam.quaternion.clone() };
   if (watcher) cam.position.copy(watcher.p), cam.quaternion.copy(watcher.q), cam.updateMatrixWorld();
   dev!.run(renderer, scene, cam);
-  style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
+  style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.depth, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
   if (here) cam.position.copy(here.p), cam.quaternion.copy(here.q), cam.updateMatrixWorld();
 }
 /** For a check: the wind, the clouds and the water stand still at this moment. */
@@ -610,10 +645,11 @@ function reorigin(far = 1200) {
   return true;
 }
 /** A sea of cloud at dawn, where we stand high over low land (air.ts): how high it lies and how much of it there is. It comes and goes over some ten seconds, and never comes up to us. */
-const sea = { on: !without("sea"), h: 0, k: 0 };
+/** And one that lies under a country at any hour (`under`): it is there by place, so nothing of it comes or goes as we walk. */
+const sea = { on: !without("sea"), h: 0, k: 0, under: undefined as ReturnType<typeof cloudUnder> };
 function clouds(dt: number, atOnce = false) {
   // (by where we stand: the camera is put there only when a frame is drawn)
-  const y = grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up + rise.now,
+  const y = under()(eye.x + origin.x, eye.z + origin.z) + eye.up + rise.now,
     up = y - floor,
     dawn = weather === "dawn" ? 1 : weather === "day" ? Math.min(1, Math.max(0, (8.6 - moment.hour) / 1.3)) : 0,
     s = Math.min(1, Math.max(0, (up - 85) / 45)),
@@ -624,9 +660,14 @@ function clouds(dt: number, atOnce = false) {
   else sea.h += (h - sea.h) * (atOnce ? 1 : 1 - Math.exp(-dt / 14));
   const high = Math.min(130, 0.5 * up);
   sea.h = Math.min(sea.h, y - 28 - 0.5 * high);
-  dev?.sea(sea.h, sea.k, high, time);
+  const u = sea.under,
+    ramp = (v: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); },
+    off = u ? Math.hypot(eye.x + origin.x - u.x, eye.z + origin.z - u.z) : 1e9;
+  // (the hour's makes room for it, long before one could see both. By how high the eye is, too: where it hangs over the valley the ground below says nothing, and the cloud went out)
+  if (u && off < 12000) dev?.sea(u.h, sea.on ? ramp(off, 12000, 9500) * ramp(Math.max(y, cam.position.y) - u.h, 50, 90) : 0, 90, time, u);
+  else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
-const lowest = (x: number, z: number, az: number) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * 150, z + Math.cos(az) * k * 150)));
+const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
 const tiny = new THREE.WebGLRenderTarget(1, 1),
@@ -937,7 +978,13 @@ const wayEnd = () => wayAt[wayAt.length - 1] - past,
 /** Have the road found as far as `to` metres of the day (to begin with some way beyond its last place, and further when somebody walks on), and what is built along it planned; or take what came with the day. */
 function survey(to?: number, came?: { road?: Road; plots?: Plot[] }) {
   const all = places.map(({ x, z, at }) => ({ x, z, at }));
-  roads = (came?.road ? Promise.resolve(came) : ask({ type: "road", coarse: coarse.pts, coarseAt: coarse.at, total: to && whole(to, dayEnd()), places: all })).then((d) => (road1 = d.road!));
+  roads = (came?.road ? Promise.resolve(came) : ask({ type: "road", coarse: coarse.pts, coarseAt: coarse.at, total: to && whole(to, dayEnd()), places: all })).then((d) => {
+    // (with the party the last gap between the islands is leapt over)
+    const R = d.road!, before = new Map<string, string>();
+    if (WITH_PARTY) R.decks = R.decks?.map((o: Deck) => { const p = onStones(o); if (p !== o) before.set(o.site!, p.site!); return p; });
+    for (const p of came?.plots ?? []) if (p.kind === "deck" && before.has(p.as!)) p.as = before.get(p.as!);
+    return (road1 = R);
+  });
   plotted = roads.then((road) => (came?.road && came.plots ? { plots: came.plots } : ask({ type: "plots", road, places: all, seed: SEED }))).then((d) => (works.plots = d.plots as Plot[]));
   works.stretch = (m) => stretch(road1!, m);
   works.lanes = (m) => clearOf(road1!, m);
@@ -1043,7 +1090,8 @@ function stand(p: { x: number; z: number }, yaw: number, pitch: number) {
   Object.assign(eye, { x: p.x - origin.x, z: p.z - origin.z, yaw, pitch });
   Object.assign(gaze, { yaw, pitch, v: 0, w: 0 });
   Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
-  Object.assign(lean, { to: 0, now: 0, v: 0, held: 99 });
+  lean.now = 0;
+  eyes.land(), party.land(), escort.land(), (shot.x = shot.z = shot.up = 0);
   Object.assign(rise, { to: 0, now: 0, v: 0, t: 0, stay: 45 });
   icy = nameOf(grids.kind(p.x, p.z)) === "Blue ice" ? 1 : 0;
   frames = 0;
@@ -1192,12 +1240,12 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
-    life.ground.warm(true);
+    life.ground.warm(true), life.gulls.warm(true);
     for (const [m] of hid) m.visible = true;
     for (let k = 0; k < 2; k++) draw(1 / 60);
     for (const [m, v] of hid) m.visible = v;
     for (const f of life.flocks) f.g.instanceCount = 0;
-    life.ground.warm(false);
+    life.ground.warm(false), life.gulls.warm(false);
     herds.warm();
     works.warm(false);
     motes.warm(false), squall.warm(false);
@@ -1352,7 +1400,7 @@ async function hop(at: number, mine: number): Promise<boolean> {
   stand({ x, z }, az, pitch);
   reorigin();
   here = lastPlace(at);
-  clime.go(grids.kind(x, z), 1);
+  clime.go(countryAt(x, z), 1);
   label(grids.kind(x, z), day());
   // (the light of that hour, and all that goes by where we stand, at once; the sky and its wind stay as they are)
   resets++;
@@ -1418,9 +1466,12 @@ const WALK = 1.35,
   aside = { yaw: 0, pitch: 0, t: 9 },
   turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)),
   /** How far the head is turned from the way, toward the side with more to see: `to` what, for how long it has been so. */
-  lean = { on: true, to: 0, now: 0, v: 0, held: 99 },
+  /** Whether the view turns to what there is to see (for a check, not); and how far it is turned from the way now (radians). */
+  lean = { on: true, now: 0 },
+  /** What one turns to as one goes by. */
+  eyes = new Looks(),
   /** A view as the survey has it, from a place in the world. */
-  view = (x: number, z: number, az: number, up?: number) => meanOf([-0.28, 0, 0.28].map((o) => look((a, b) => grids.height(a, b), x, z, az + o, 9000, up))),
+  view = (x: number, z: number, az: number, up?: number) => meanOf([-0.28, 0, 0.28].map((o) => look(grids.land, x, z, az + o, 9000, up))),
   /** The walk mostly goes at eye height; now and then, where there is more to see from above, the view rises, stays a while and comes down again, always
    * slowly. `to`, `now`: how much higher than the eye (m); `t`: seconds since it last set out for somewhere. */
   rise = { on: true, to: 0, now: 0, v: 0, t: 0, stay: 45 };
@@ -1445,46 +1496,72 @@ function lift() {
     else rise.stay = 12;
   }
 }
-/** What there is to look at besides the land, within sight: where, and how much it is worth. */
-function sights(x: number, z: number) {
-  const out: { x: number; z: number; worth: number }[] = [],
-    y = grids.height(x, z) + eye.up,
-    add = (tx: number, tz: number, top: number, near: number, far: number, worth: number) => {
-      const d = Math.hypot(tx - x, tz - z);
-      if (d < near || d > far) return;
-      for (let i = 1; i < 12; i++) if (grids.height(x + ((tx - x) * i) / 12, z + ((tz - z) * i) / 12) > y + ((top - y) * i) / 12) return;
-      out.push({ x: tx, z: tz, worth: worth * Math.min(1, 1.6 * (1 - d / far)) });
-    };
-  for (const h of herds.on ? herds.all : []) {
-    if (h.until !== undefined) continue;
-    const a = h.herd.animals[0].at(time);
-    add(a.x, a.z, grids.height(a.x, a.z) + 1.5, 12, 300, Math.min(1.5, 0.5 + 0.12 * h.herd.animals.length));
+/** What there is to look at besides the land: the herds and people about, and what is built or floats (looks.ts). */
+const names = new WeakMap<object, string>();
+let named1 = 0;
+/** The party that walks before us, and where the camera is to see them, beside where the walk has it (party.ts): so far east, north and up. */
+const PARTYING = WITH_PARTY,
+  shot = { x: 0, z: 0, up: 0 },
+  escort = new Escort(),
+  party = new Party(onWay),
+  /** (Single file over a bridge, with a hand on its rope.) */
+  calls: Asked = {
+    narrow: (s, side) => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)),
+    stones: (s) => stonesAt(s),
+    rope: (s) => { const m = marked(s); let k = 0; for (const d of road1?.decks ?? []) if (/bridge/.test(d.kind)) k = Math.max(k, smooth(d.from - 0.6, d.from + 0.8, m) * smooth(d.to + 0.6, d.to - 0.8, m)); return k; },
+  },
+  /** The gaps with stones on the road as it lies now (decks.ts), by the way. */
+  leaps = { of: undefined as Road | undefined, wayed: 0, l: [] as { from: number; to: number; l: Stones }[] },
+  stonesAt = (s: number): Stones | undefined => {
+    const R = road1;
+    if (leaps.of !== R || leaps.wayed !== way.length) {
+      (leaps.of = R), (leaps.wayed = way.length);
+      leaps.l = (R?.decks ?? []).filter((d) => d.kind === "stones" && d.stones).map((d) => {
+        const all = d.stones!.all, [ax, az] = all[0], [bx, bz] = all[all.length - 1], long = (bx - ax) ** 2 + (bz - az) ** 2, a = alongOf(stones, d.from), b = alongOf(stones, d.to);
+        return { from: a, to: b, l: all.map(([x, z, y, r]) => ({ x, z, y, r, s: a + (b - a) * (((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long) })) };
+      });
+    }
+    return leaps.l.find((q) => s > q.from - 40 && s < q.to + 45)?.l;
+  },
+  mates: Mate[] = PARTY.map((o, i) => ({ kind: o.kind, at: (t) => party.one(i, t, calls) }));
+/** How far to a side of a place of the road (m along it) the camera may go, as high as it is now: well over the ground, and into no tree. */
+function free(m: number, side: number, most: number) {
+  const s = alongOf(stones, m), [ax, az] = onWay(s - 6), [bx, bz] = onWay(s + 6), [x, z] = onWay(s), l = Math.hypot(bx - ax, bz - az) || 1, y = Math.max(under(s)(x, z) + 3, cam.position.y - 1);
+  let far = 0;
+  for (let d = 1.5; d <= most; d += 1.5) {
+    const u = x + ((bz - az) / l) * side * d, v = z - ((bx - ax) / l) * side * d;
+    if (grids.height(u, v) > y - 2.6 || wood.crowns(u, v, 4) > y - 1) break;
+    far = d;
   }
-  for (const { site: w } of works.on ? works.all : [])
-    if (w.kind === "bridge") add(w.x, w.z, w.y + 2, 8, 170, 1.8);
-    else if (w.floats) add(w.x, w.z, w.y + 60, 60, 1500, 1.5);
-    else add(w.x, w.z, w.y + 5, 25, w.kind === "wayside" ? 260 : 620, w.kind === "wayside" ? 0.9 : 1.4);
+  return far;
+}
+/** How often the birds by the way have been put up. */
+const startled = { rounds: 0 };
+function sights(): Thing[] {
+  const out: Thing[] = [];
+  for (const h of herds.on ? herds.all : []) {
+    if (h.until !== undefined || h.site === -9) continue;
+    const a = h.herd.animals[0].at(time);
+    if (!names.has(h)) names.set(h, `live:${named1++}`);
+    out.push({ id: names.get(h)!, x: a.x, y: grids.height(a.x, a.z) + 1.2, z: a.z, worth: Math.min(1.7, 0.75 + 0.12 * h.herd.animals.length), near: 14, far: 300 });
+  }
+  for (const { site: w, tall } of works.on ? works.all : []) {
+    const [worth, far] = worthOf(w.kind);
+    // (one does not look round for the island one stands on)
+    if (w.kind === "isle" && Math.hypot(w.x - eye.x - origin.x, w.z - eye.z - origin.z) < w.r + 20) continue;
+    out.push({ id: `${w.kind}:${Math.round(w.x)}:${Math.round(w.z)}`, x: w.x, y: w.y + (w.kind === "isle" ? tall - 45 : w.floats ? 60 : Math.min(14, 0.45 * tall)), z: w.z, worth, near: Math.max(12, 0.8 * w.r), far });
+    // (a hamlet lies on both sides of the way: going through it one looks at its houses)
+    if (w.kind === "hamlet" || w.kind === "lone" || w.kind === "mark") for (const [hx, hz, r] of w.clear) if (r > 3.6 && Math.hypot(hx - eye.x - origin.x, hz - eye.z - origin.z) < 130) out.push({ id: `house:${Math.round(hx)}:${Math.round(hz)}`, x: hx, y: grids.height(hx, hz) + 3, z: hz, worth: 0.95 + 0.04 * Math.min(8, r), near: r + 5, far: 130 });
+  }
+  // (and the gulls that hang at the edge, as high as the view has risen)
+  if (life.gulls.state === "here") { const { x, z } = life.gulls.at; out.push({ id: `live:gulls:${Math.round(x)}`, x, y: grids.height(x, z) + 3 + 0.92 * rise.now, z, worth: 1.7, near: 5, far: 150 }); }
   return out;
 }
-/** Every second or so: is there more to see to one side? Then look there, and stay with it a while. */
-function weigh(v: number) {
-  const s = [0, 5 * v].map((d) => {
-      const a = Math.min(wayEnd() - 60, along + d),
-        [x, z] = onWay(a),
-        [tx, tz] = onWay(a + 60);
-      return { x, z, az: Math.atan2(tx - x, tz - z) };
-    }),
-    things = sights(s[0].x, s[0].z),
-    // (the best of them that would be well inside the picture)
-    seen = (p: { x: number; z: number; az: number }, off: number) => things.reduce((n, t) => Math.max(n, t.worth * Math.max(0, Math.min(1, 1.7 - (1.5 * Math.abs(turn(Math.atan2(t.x - p.x, t.z - p.z) - p.az - off))) / half()))), 0),
-    worth = (off: number) => s.reduce((n, p) => n + score(view(p.x, p.z, p.az + off)) + seen(p, off), 0) / 2 - 0.45 * Math.abs(off);
-  let best = lean.to,
-    most = worth(lean.to) + 0.45;
-  for (let k = -4; k <= 4; k++) {
-    const w = worth(k * 0.26);
-    if (w > most) (most = w), (best = k * 0.26);
-  }
-  if (best !== lean.to) (lean.to = best), (lean.held = 0);
+/** Whether the land lets us see it. */
+function open(s: Thing) {
+  const x = eye.x + origin.x, z = eye.z + origin.z, y = cam.position.y;
+  for (let i = 1; i < 16; i++) if (grids.height(x + ((s.x - x) * i) / 16, z + ((s.z - z) * i) / 16) > y + ((s.y + 2 - y) * i) / 16) return false;
+  return true;
 }
 /** How open the ground is, for a small bird: short grass by a house or where others grazed; not among bushes. */
 function bare(x: number, z: number) {
@@ -1497,7 +1574,7 @@ function about(): Here {
   const x = eye.x + origin.x,
     z = eye.z + origin.z,
     [ax, az] = walkOn ? onWay(along + 4) : [x, z];
-  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
+  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
 }
 /** And the herds. */
 const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
@@ -1508,7 +1585,11 @@ function advance(dt: number) {
   const x0 = eye.x,
     z0 = eye.z;
   if (walkOn) walk(dt);
-  else if (!move(dt)) going = 0;
+  else {
+    if (!move(dt)) going = 0;
+    // (they stand before us when we stand)
+    if (PARTYING && pace < 20 && way.length > 1) party.step(time + dt, dt, along, 0, wayEnd(), stonesAt), (herds.party = mates);
+  }
   // the view: along the way while walking, and what the viewer has turned from that
   aside.t += dt;
   if (walkOn && aside.t > 5) (aside.yaw *= Math.exp(-dt / 1.5)), (aside.pitch *= Math.exp(-dt / 1.5));
@@ -1518,7 +1599,7 @@ function advance(dt: number) {
     light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
     // (some 300 m from one country's light to the next one's; at a run no faster than in half a minute)
     const far = 1 - Math.exp(-Math.min(Math.hypot(eye.x - x0, eye.z - z0) / 130, dt / 9));
-    clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), far);
+    clime.go(countryAt(eye.x + origin.x, eye.z + origin.z), far);
     icy += ((nameOf(named) === "Blue ice" ? 1 : 0) - icy) * far;
     shine();
     if (ticks % 12 === 0) ahead = sunny({ x: eye.x + origin.x, z: eye.z + origin.z, az: eye.yaw }, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
@@ -1571,7 +1652,10 @@ function advance(dt: number) {
 }
 /** On along the way. */
 function walk(dt: number) {
-  const v = stridden(along, going),
+  // (all that follows is about the way, on which one walks; the camera may be beside it)
+  (eye.x -= shot.x), (eye.z -= shot.z);
+  const up1 = climbing(along),
+    v = stridden(along, going),
     [px, pz] = onWay(along),
     dx = px - origin.x - eye.x,
     dz = pz - origin.z - eye.z,
@@ -1581,31 +1665,63 @@ function walk(dt: number) {
   going += ((clear ? v : 0) - going) * (1 - Math.exp(-dt / 0.8));
   if (!clear && off < 12) note("waiting");
   along = Math.min(wayEnd(), along + going * dt);
-  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / BEHIND)), Math.max(20, v * 3) * dt) / off : 0;
+  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / comes(road1, marked()))), Math.max(20, v * 3) * dt) / off : 0;
   eye.x += dx * k;
   eye.z += dz * k;
   rise.t += dt;
-  if (rise.on && strides % 20 === 0 && pace < 20) lift();
+  // (up there one is high as it is)
+  // (and on a trunk over a gorge one is to be on the trunk: it takes some 45 s to come down from over the trees)
+  if (up1.on > 0 || nearing(road1, marked(), 45 * going)) rise.to = 0;
+  else if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
   rise.v += (0.05 * Math.max(-24, Math.min(24, rise.to - rise.now)) - 0.45 * rise.v) * dt;
   rise.now = Math.max(0, rise.now + rise.v * dt);
-  lean.held += dt;
-  if (lean.on && lean.held > 9 && strides % 30 === 0 && way.length > 8) weigh(v);
-  lean.v += (0.16 * (lean.to - lean.now) - 0.8 * lean.v) * dt;
-  lean.now += lean.v * dt;
   // look to where the way goes, some way on, turning as a head does: gently off, never fast
-  const { yaw, far, round } = glance(eye.x + origin.x, eye.z + origin.z, (m) => onWay(Math.min(wayEnd(), along + m))),
-    [tx, tz] = onWay(Math.min(wayEnd(), along + GAZE[0])),
+  const at1 = Math.min(wayEnd(), along + GAZE[0]),
+    [tx, tz] = onWay(at1),
+    { yaw, far, round } = glance(eye.x + origin.x, eye.z + origin.z, (m) => onWay(Math.min(wayEnd(), along + m))),
     // (from where the camera is: over a gorge that is high over the ground)
-    up = grids.height(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
-  gaze.step(dt, yaw + lean.now, Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02)), far, round);
+    // (and by what one will tread on there: one looked down at the bottom of the gorge from 60 m before the trunk)
+    up = under(at1)(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now),
+    // On the climb the way goes to and fro: whoever walks slowly looks where it goes, whoever is faster looks out over the land as it sinks away, and at the top so does everybody.
+    out = up1.on * Math.max(up1.top, 0.9 * smooth(2.5, 8, going)),
+    tip = Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02));
+  const them = PARTYING && pace < 20;
+  if (them) {
+    party.step(time + dt, dt, along, going, wayEnd(), stonesAt);
+    escort.step(dt, marked(along), marked(party.mid(stonesAt)), going, road1?.decks, free, (d) => opensTo(d.line[d.line.length >> 1][0], d.line[d.line.length >> 1][1]));
+  } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
+  herds.party = them ? mates : undefined;
+  [shot.x, shot.z] = escort.over(dt, onWay, along);
+  shot.up = escort.up;
+  // (what there is to see, looked at as one goes by; and on a bridge down to both sides)
+  eyes.now += dt;
+  const me = { x: eye.x + origin.x, y: cam.position.y, z: eye.z + origin.z, az: yaw, v: going },
+    m1 = marked(along),
+    side = lean.on ? opensTo(me.x, me.z) : 0,
+    on = lean.on && !them ? road1?.decks?.map((d) => overDeck(d, m1, going, opensTo)).find((o) => o) : undefined;
+  if (on) (eyes.at = undefined), (eyes.last = eyes.now);
+  // (birds that feed by the way are put up, and fly on ahead: one looks after them)
+  else if (startled.rounds !== (startled.rounds = life.ground.state === "away" ? 0 : life.ground.rounds) && startled.rounds) eyes.ahead(7);
+  else if (lean.on && strides % 15 === 0) eyes.choose(me, sights(), open, (off) => score(view(me.x, me.z, me.az + off)), side);
+  const at = lean.on ? eyes.where(me) : undefined;
+  if (them) {
+    // (they are what is held in the picture. From behind, what there is to see beside them turns the view as far as they stay in it; from beside, it is them one looks at, a little below the middle)
+    const mid = party.mid(stonesAt), [mx, mz] = onWay(mid), cx = me.x + shot.x, cz = me.z + shot.z, d = Math.max(4, Math.hypot(mx - cx, mz - cz)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - cam.position.y, d), az = Math.atan2(mx - cx, mz - cz), k = escort.beside,
+      want = at ? at.yaw : yaw + turn(up1.az - yaw) * out, back = d < 40 ? az + Math.max(-0.42, Math.min(0.42, turn(want - az))) : want;
+    gaze.step(dt, back + turn(az - back) * k, (d < 40 ? Math.min(at?.pitch ?? tip, low + 0.26) : tip) * (1 - k) + Math.max(-0.5, low + 0.06) * k, GAZE[0], () => 0, 0.22 + 0.22 * k * smooth(2, 7, going));
+  } else if (on) gaze.step(dt, yaw + on.off, tip - on.down, GAZE[0], () => 0);
+  else if (at) gaze.step(dt, at.yaw, at.pitch ?? tip, GAZE[0], () => 0);
+  else gaze.step(dt, yaw + turn(up1.az - yaw) * out, tip * (1 - out) - 0.07 * out, far + (GAZE[0] - far) * out, out > 0.5 ? () => 0 : round);
+  lean.now = turn(gaze.yaw - yaw);
+  (eye.x += shot.x), (eye.z += shot.z);
 }
 
 // ---- The day -----------------------------------------------------------------------------------------------
 const now = new Date(),
   asked = Q.get("seed"),
-  SEED = asked && /^\d{8}$/.test(asked) ? Number(asked) : now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(),
+  SEED = asked && /^\d{8}$/.test(asked) ? Number(asked) : ONLY_DAY || now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(),
   N = 512,
   /** The land in regions, each with a shape of its own (regions.ts); `land=old`: as it was till 2026-12-23. */
   PARTED = Q.get("land") !== "old",
@@ -1651,6 +1767,9 @@ async function start() {
   mark("world");
   setLand(L);
   shaped(L.region && shapeOf(L, L.region));
+  OWN.rimY.value = rimOf(L.route, ground);
+  land.crown(tops());
+  sea.under = cloudUnder(ground);
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
@@ -1659,7 +1778,8 @@ async function start() {
   const kept: Kept = { ...L, spots: places.slice() };
   if (!day && !saved && !Q.has("from")) setTimeout(() => void save("land", META, kept), 3000);
   dayLong = (places[places.length - 1]?.at ?? 1) + 2000;
-  light1 = daylight(SEED);
+  // (none on the day that shows the new countries: a storm stood over the flooded forest, and all its water was grey)
+  light1 = daylight(SEED, L.biome.includes(BIOMES.findIndex((b) => b.name === "Flooded forest")));
   moment = light1.fixed("noon");
   grids.rock(L.rock, L.n, L.cell);
   mark("places");
@@ -1796,7 +1916,7 @@ let listed: (() => Promise<void>) | undefined,
   shows: Sight[] = [];
 if (typeof TRYING !== "undefined" && TRYING) {
   const row = $("new"),
-    light2 = () => (clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
+    light2 = () => (clime.go(countryAt(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
     found = { sharp: true },
     SWITCHES: [string, () => boolean, (on: boolean) => void][] = typeof DIAGNOSING !== "undefined" && DIAGNOSING ? [
       ["Near shadows", () => found.sharp, (on) => ((found.sharp = on), light.reach(on ? (lite ? 50 : 80) : 4), sharpen(light.near), wood.anew(), low.anew())],
@@ -2331,9 +2451,17 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** From where to where along the day each country lies (m). */
   countries: () => stretches((s) => regionOf(biomeAt(...pointAt(coarse.pts, coarse.at, s))), dayTo()).map((q) => ({ ...q, name: REGIONS[q.region]?.name })),
   go,
-  /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
+  /** For the book, and for checks and films: stand on the road at a metre of the day, as the day's bar takes one there (`seek`), and look where there is most to see; by a climb, along the road. (It stood one on the best
+   * place beside the road, and one walked a lane of one's own from there, on which nobody comes who uses the page: through a house, at 3.907 km of 20261224, and round the gorge and not over it.) */
   stand: async (at: number) => {
-    const { spot } = await ask({ type: "spot", coarse: coarse.pts, coarseAt: coarse.at, at });
+    const R = await roads,
+      on = metreOf(R, at),
+      { spot } = (await ask({ type: "spot", coarse: R.way, coarseAt: R.at, at: on, built: (await plotted).filter((q) => Math.abs(q.s - on) < 200).map((q) => [q.x, q.z, q.r]) })) as { spot: Spot };
+    Object.assign(spot, { at, on });
+    if (R.climbs?.some((c) => on > c.from - 400 && on < c.to + 100)) {
+      const [bx, bz] = pointAt(R.way, R.at, on + 40);
+      spot.az = Math.atan2(bx - spot.x, bz - spot.z);
+    }
     await go(spot);
     return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
   },
@@ -2370,7 +2498,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   sea,
   walker,
   about,
-  parts: { light, land, grass, grids, sky, cam, dev: () => dev },
+  parts: { light, land, grass, grids, sky, cam, herds, dev: () => dev },
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,
@@ -2463,10 +2591,16 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   recorder,
   where: () => {
     const x = eye.x + origin.x, z = eye.z + origin.z, p = onWay(along);
-    return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - grids.height(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
+    return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - under()(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
   },
   pose,
   lean,
+  eyes,
+  party,
+  /** Where the middle of the party is now. */
+  partyAt: (): [number, number] => onWay(party.mid(stonesAt)),
+  escort,
+  shot,
   rise,
   /** At once what else takes its time: the hills' shadows for where the sun is now, what gives way to something built, and that. */
   settle: () => (light.hills(), light.turn(1), wood.leave(1), low.leave(1), works.settle(), grass.settle()),

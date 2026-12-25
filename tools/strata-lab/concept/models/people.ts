@@ -277,7 +277,9 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
         : [[-0.1, 0.12, 0.27, 0.25, 0.09], [-0.04, 0.1, 0.25, 0.245, 0.07], ...coatTop]
       : skirt
         ? [round(-0.63, -0.01, 0.25, 0.3, 0.15), round(-0.44, -0.005, 0.235, 0.285, 0.14), round(-0.24, 0, 0.195, 0.255, 0.1), round(-0.09, 0, 0.165, 0.215, 0.06), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
-        : [round(-0.28, -0.005, 0.185, 0.235, 0.09), round(-0.13, 0, 0.168, 0.22, 0.07), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
+        : P.jacket
+          ? [round(-0.1, 0, 0.158, 0.2, 0.03), round(-0.04, 0, 0.154, 0.194, 0.03), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
+          : [round(-0.28, -0.005, 0.185, 0.235, 0.09), round(-0.13, 0, 0.168, 0.22, 0.07), round(0.02, 0, 0.15, 0.188, 0.03), ...coatTop.slice(1)]
     : cloak
     ? sit
       ? [[-0.3, 0.17, 0.4, 0.3, 0.1], [-0.14, 0.16, 0.41, 0.31, 0.09], [0.0, 0.14, 0.38, 0.3, 0.06], [0.07, 0.07, 0.29, 0.285, 0.05], [0.14, 0.01, 0.2, 0.265, 0.045], ...upper.slice(1)]
@@ -566,7 +568,10 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
     sheet(m, [7, 14, 28][detail], [3, 5, 10][detail], K, (u, v) => worn(tone(kerchief, v < 0.06 ? 0.75 : 0.94 + 0.1 * Math.sin(u * 40) * (1 - v)), u * 2, v), ways);
     if (detail > 0)
       for (const s of [-1, 1]) {
-        const E = (u: number, v: number): V3 => sp(0.64 - 0.17 * v, -0.135 - 0.03 * v + 0.012 * Math.sin(v * 7), s * (0.012 + 0.045 * v) + (u - 0.5) * lerp(0.02, 0.07, v));
+        // its two ends come from under its own hem at the nape, wherever the head is, and hang from there
+        const knot = K(0.5, 0.12),
+          from = sp(0.64, -0.135, 0),
+          E = (u: number, v: number): V3 => add(knot, sub(sp(0.64 - 0.17 * v, -0.135 + 0.012 * smooth(0, 0.3, 0.3 - v) - 0.03 * v + 0.012 * Math.sin(v * 7), s * (0.012 + 0.045 * v) + (u - 0.5) * lerp(0.02, 0.07, v)), from));
         sheet(m, 2, fine ? 6 : 2, E, (_u, v) => tone(kerchief, 0.7 + 0.25 * v), () => [-1, 0.1, 0], false);
       }
   } else if (headKind === "cap") {

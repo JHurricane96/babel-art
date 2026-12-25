@@ -124,4 +124,55 @@ const MUSK: Build = {
     each([3, 8, 18][k.detail], (t) => k.lock(k.on(lerp(0.56, 0.12, t), lerp(0.99, 0.8, k.R()), k.R() < 0.5 ? 1 : -1, -0.01), [-0.9, -0.28, 0.5 * (k.R() - 0.5)], 0.13 + 0.05 * k.R(), [0.05, 0.03, 0.026][k.detail], mix(MX.coat, MX.warm, k.R()), 0.03, 0.35));
   },
 };
-export const WASTE_BEASTS: Record<string, Build> = { oryx: ORYX, muskox: MUSK };
+// ---- The bighorn of the canyon's ledges, 1 m at the shoulder: thickset, short in the neck, brown with a white rump, belly and muzzle. The ram's horns go once round his cheeks; the ewe's are short and bent back.
+const BH = { coat: hex("#86694e"), dark: hex("#4a382b"), white: hex("#efe7d8"), horn: hex("#a58d6c"), hoof: hex("#2a231e") };
+const bighorn = (ram: boolean): Build => {
+  const k0 = ram ? 1 : 0.88;
+  return {
+    coat: BH.coat,
+    under: BH.white,
+    pale: [-0.58, -0.8],
+    trunk: ([
+      [-0.62, 0.86, 0.03, 0.055, 0.075],
+      [-0.57, 0.855, 0.125, 0.12, 0.16],
+      [-0.43, 0.845, 0.178, 0.15, 0.215],
+      [-0.2, 0.825, 0.19, 0.145, 0.24],
+      [0.04, 0.815, 0.205, 0.15, 0.27],
+      [0.26, 0.82, 0.2, 0.178, 0.285],
+      [0.42, 0.83, 0.172, 0.18, 0.265],
+      [0.54, 0.84, 0.11, 0.13, 0.18],
+      [0.61, 0.84, 0.038, 0.05, 0.065],
+    ] as [number, number, number, number, number][]).map(([x, y, a, b, c]) => [x * k0, y * k0, a * k0 * (ram ? 1 : 0.92), b * k0, c * k0]),
+    // the white behind goes round the root of the tail; a darker breast
+    mark: (x, up, own) => mix(mix(own, BH.dark, 0.4 * smooth(0.3, 0.52, x / k0) * smooth(0.5, -0.2, up)), BH.white, smooth(-0.44, -0.52, x / k0 + 0.05 * Math.max(0, up)) * smooth(0.97, 0.86, up)),
+    hind: { at: [-0.41 * k0, 0.8 * k0], z: 0.112 * k0, len: [0.24 * k0, 0.28 * k0, 0.255 * k0, 0.11 * k0], r: [[0.095, 0.165], [0.064, 0.092], [0.035, 0.048], [0.027, 0.033], [0.034, 0.04], [0.04, 0.051]], low: mix(BH.coat, BH.dark, 0.6), hoof: BH.hoof },
+    fore: { at: [0.35 * k0, 0.72 * k0], z: 0.103 * k0, len: [0.19 * k0, 0.265 * k0, 0.22 * k0, 0.105 * k0], r: [[0.083, 0.138], [0.062, 0.08], [0.035, 0.04], [0.027, 0.032], [0.034, 0.039], [0.04, 0.05]], low: mix(BH.coat, BH.dark, 0.6), hoof: BH.hoof },
+    neck: { at: [0.39 * k0, 0.88 * k0], long: 0.43 * k0, lie: 30, r: ram ? [[-0.16, 0, 0.102, 0.115, 0.15], [0.15, 0, 0.115, 0.135, 0.17], [0.45, 0, 0.1, 0.115, 0.135], [0.75, 0, 0.086, 0.096, 0.108], [1, 0, 0.074, 0.082, 0.086]] : [[-0.16, 0, 0.082, 0.09, 0.12], [0.15, 0, 0.088, 0.105, 0.135], [0.45, 0, 0.07, 0.085, 0.1], [0.75, 0, 0.058, 0.068, 0.076], [1, 0, 0.052, 0.06, 0.062]] },
+    head: [
+      [-0.06, 0.005, 0.045, 0.05, 0.055],
+      [0, 0.014, 0.073, 0.077, 0.08],
+      [0.09, 0.004, 0.068, 0.067, 0.08],
+      [0.18, -0.012, 0.05, 0.049, 0.056, mix(BH.coat, BH.dark, 0.25)],
+      [0.24, -0.018, 0.043, 0.04, 0.043, mix(BH.coat, BH.white, 0.75)],
+      [0.292, -0.021, 0.036, 0.031, 0.034, BH.white],
+      [0.306, -0.021, 0.015, 0.013, 0.013, BH.dark],
+    ],
+    carry: { walk: [40, -26], run: [30, -18], look: [64, -14], graze: -70, stoop: 9 },
+    walk: { stride: 0.86 * k0, lift: 0.09, seconds: 1.1 },
+    run: { stride: 2.4, lift: 0.27, seconds: 0.46, rock: 7, rise: 0.1, bow: 10 },
+    more(k) {
+      for (const s of [1, -1]) {
+        // (a ram's: up from the brow, back, down behind the ear, forward under the eye, and its tip out; ridged all the way)
+        const n = ram ? 20 : 8,
+          at = ram
+            ? (t: number) => { const a = 0.95 + 5.5 * t, q = 0.138 + 0.05 * Math.sin(Math.PI * t) - 0.012 * t; return k.H(-0.082 + q * Math.cos(a), 0.012 + 1.06 * q * Math.sin(a), (0.036 + 0.15 * t ** 0.8 + 0.05 * smooth(0.75, 1, t)) * s); }
+            : (t: number) => k.H(0.02 - 0.15 * t ** 1.4, 0.06 + 0.17 * t - 0.05 * t * t, (0.034 + 0.05 * t) * s);
+        k.rod(Array.from({ length: n + 1 }, (_, i) => at(i / n)), Array.from({ length: n + 1 }, (_, i) => (ram ? 0.067 : 0.027) * (1 - 0.84 * (i / n) ** 1.6) * (i % 2 && i < n - 2 ? 1.1 : 0.95)), (i) => tone(mix(BH.horn, BH.dark, 0.35 * (i / n)), i % 2 ? 1.16 : 0.84));
+      }
+      ears(k, -0.03, 0.0, ram ? 0.075 : 0.055, 0.1, 0.024, BH.coat, 0.1);
+      tail(k, -0.61 * k0, 0.93 * k0, 0.1, 0.018, BH.dark, BH.dark, 0.2, 0.05);
+    },
+  };
+};
+
+export const WASTE_BEASTS: Record<string, Build> = { oryx: ORYX, muskox: MUSK, bighorn: bighorn(true), "bighorn-ewe": bighorn(false) };

@@ -90,13 +90,13 @@ export function between(a: Weather, b: Weather, t: number): Weather {
 const ease = (t: number) => t * t * (3 - 2 * t);
 export interface Moment { hour: number; look: Weather; /** How dark it is under a storm, 0 to 1 (squall.ts: that has its own clock, `main.ts` puts it in). */ storm: number }
 /** The light of a day, by how far through it one is (0 first light, 1 nightfall). */
-export function daylight(seed: number) {
+export function daylight(seed: number, /** Nothing comes over it, neither a storm nor a grey spell. */ calm = false) {
   const h = (k: number) => hash2(seed % 100000, k, 401),
     // most days have a storm somewhere past noon; some a grey spell in the other half
     events: { look: Weather; hour: number; wide: number }[] = [],
     /** From what hour on it may come up. */
-    storm = h(1) < 0.75 ? 12.6 + 3.6 * h(2) : undefined;
-  if (h(3) < 0.5 || storm === undefined) events.push({ look: GREY, hour: 9 + 2 * h(4), wide: 1.3 });
+    storm = h(1) < 0.75 && !calm ? 12.6 + 3.6 * h(2) : undefined;
+  if (!calm && (h(3) < 0.5 || storm === undefined)) events.push({ look: GREY, hour: 9 + 2 * h(4), wide: 1.3 });
   const at = (hour: number): Moment => {
     let i = 0;
     while (i < HOURS.length - 2 && HOURS[i + 1][0] < hour) i++;
@@ -111,7 +111,8 @@ export function daylight(seed: number) {
   return {
     events,
     storm,
-    at: (through: number) => at(5.9 + 13.9 * Math.min(1, Math.max(0, through))),
+    // (a calm one, which shows the new countries, ends at six: its last lies in a gorge, and is to be seen)
+    at: (through: number) => at(5.9 + (calm ? 12 : 13.9) * Math.min(1, Math.max(0, through))),
     /** One look held still. */
 /** (For the storm: the afternoon it comes up in.) */
     fixed: (name: string): Moment => (name === "storm" ? { ...at(15.2), hour: 15.2 } : { hour: 12, look: name === "grey" ? GREY : HOURS.find(([, w]) => w.name.toLowerCase() === name)![1], storm: 0 }),

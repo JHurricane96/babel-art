@@ -1,5 +1,5 @@
 // Build the painted page into one self-contained HTML file.
-//   node tools/strata-lab/painted/build.mjs OUT.html [--standalone | --public] [--test] [--worlds=DIR]
+//   node tools/strata-lab/painted/build.mjs OUT.html [--standalone | --public] [--test] [--worlds=DIR] [--day=YYYYMMDD]
 // (--test: with switches for what is new, for the test page. --standalone: a whole document, to open locally; without it, what an artifact wants. --public: the same for the
 // open web, under the name Vista: without the speed test and "Mark a problem", which have nobody to tell there. --worlds: there are days' worlds to
 // lie beside it, in DIR/worlds, made by worlds.mjs; the page is told which.) LAND_CODE is a hash of the code that makes the land, so that a land that was kept is only used by the code
@@ -14,6 +14,8 @@ const here = dirname(fileURLToPath(import.meta.url)),
   out = resolve(process.argv[2] ?? "painted.html"),
   common = { bundle: true, format: "iife", target: "es2022", minify: true, write: false, legalComments: "none", logLevel: "error" },
   open = process.argv.includes("--public"),
+  // (--day=YYYYMMDD: this day and no other, whenever one comes: for a page on which new countries are tried)
+  only = process.argv.find((a) => a.startsWith("--day="))?.slice(6),
   code = await landCode(),
   beside = process.argv.find((a) => a.startsWith("--worlds="))?.slice(9),
   dir = beside && join(resolve(beside), "worlds", code),
@@ -23,10 +25,11 @@ const here = dirname(fileURLToPath(import.meta.url)),
   git = (...a) => { try { return execFileSync("git", a, { cwd: here, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; } },
   commit = `${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain", "--", ".") ? "+" : ""}`,
   worker = await build({ ...common, entryPoints: [resolve(here, "worker.ts")] }),
-  main = await build({ ...common, entryPoints: [resolve(here, "main.ts")], define: { WORKER_SOURCE: JSON.stringify(worker.outputFiles[0].text), LAND_CODE: JSON.stringify(code), WORLDS: JSON.stringify(worlds), COMMIT: JSON.stringify(commit), PUBLIC: String(open), DIAGNOSING: String(process.argv.includes("--diagnose")), TRYING: String(process.argv.includes("--test")) } }),
+  main = await build({ ...common, entryPoints: [resolve(here, "main.ts")], define: { WORKER_SOURCE: JSON.stringify(worker.outputFiles[0].text), LAND_CODE: JSON.stringify(code), WORLDS: JSON.stringify(worlds), COMMIT: JSON.stringify(commit), PUBLIC: String(open), DIAGNOSING: String(process.argv.includes("--diagnose")), /* the party of four walks on the trial page, and so in every check of it */ PARTY_HERE: String(process.env.LANDS === "new"), TRYING: String(process.argv.includes("--test")), ONLY_DAY: String(Number(only ?? 0)) } }),
   script = main.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 let html = readFileSync(resolve(here, "page.html"), "utf8").replace("<!-- SCRIPT -->", () => `<script>${script}</script>`);
 if (process.argv.includes("--diagnose")) html = html.replace("<title>Strata, painted</title>", "<title>Vista diagnostics</title>").replace('aria-label="What is new" hidden><span>New</span>', 'aria-label="Switches to find a fault" hidden><span>Find the fault</span>').replace(/(<meta name="claude:search" content=")/, "$1A diagnostic copy of a painted landscape: the same picture, with switches that turn off one kind of shadow or thing at a time, to find what causes a fault. ");
+if (only) html = html.replace("<title>Strata, painted</title>", "<title>Vista trial</title>").replace(/<meta name="claude:search" content="[^"]*">/, '<meta name="claude:search" content="Vista trial: a painted landscape to walk through, on which new countries are tried while they are still rough: a misty moor, sea cliffs, a flooded forest and a great canyon, one after another in one day. Press Walk, or pick a place on the bar under the picture.">');
 // (three.js is given away under a licence that asks for its notice to go with it)
 const three = open && readFileSync(resolve(here, "../../../node_modules/three/LICENSE"), "utf8").trim().replace(/--/g, "- -");
 if (open) {

@@ -7,7 +7,7 @@ import { breaks, built, quad, sheet, stick, timber, woodpile, yard, type Hole, t
 import { chunk, colours, dab, h1, habitOf, mottle } from "./painted-kit";
 import type { MeshData, Model, Params } from "./types";
 
-const ROOFS = [colours("#46302b", "#5c3f38", "#74554c"), colours("#402c29", "#543a35", "#6a4c45"), colours("#4a332b", "#63463b", "#7a5b4d")],
+export const ROOFS = [colours("#46302b", "#5c3f38", "#74554c"), colours("#402c29", "#543a35", "#6a4c45"), colours("#4a332b", "#63463b", "#7a5b4d")],
   WALLS = [colours("#b09c77", "#c6b48d", "#d3c39f"), colours("#8d7150", "#a68661", "#ba9a73"), colours("#a59880", "#b9ad95", "#c9bea6")],
   /** How far down its stone goes (m). */
   DEEP = -2,
@@ -42,23 +42,23 @@ const HOUSES: House[] = [
   { L: 5.6, W: 4.4, S: 1.9, H: 5.3, T: 9.4, gable: true, wall: 0, roof: 2 },
 ];
 
-function raise(seed: number, P: Params): { out: MeshData[]; flue?: V3 } {
-  const Y = yard(seed, P),
-    habit = habitOf(seed),
-    more = Math.floor(Math.abs(seed) / 6),
-    D = Y.detail,
-    F = HOUSES[habit],
-    k = more % 2 ? -1 : 1,
-    skin = WALLS[(F.wall + more) % 3],
-    red = ROOFS[(F.roof + more) % 3],
-    trim = TRIM[(habit + more) % 3],
-    door = hex(DOORS[(habit + 2 * more) % 6]),
-    snow = clamp(Number(P.snow ?? 0)),
-    { L, W, S, H, T } = F,
-    U = (l: number, y: number, w: number): V3 => (F.gable ? [l, y, k * w] : [w, y, k * l]),
-    dir = (l: number, y: number, w: number) => norm(U(l, y, w)),
-    stone = (i: number, p: V3) => tone(mix(ramp(STONE, 0.1 + 0.8 * h1(i * 3.7 + Y.ph)), hex("#56603a"), 0.35 * (1 - smooth(0, 0.8, p[1])) * h1(i * 5.1)), 0.7 + 0.3 * smooth(-0.1, 0.7, p[1]));
-
+/** What a carpenter needs to know: where along the ridge, how high and how far across is in the model (`U`), and which way (`dir`); the colours. */
+export interface Trade {
+  U: (l: number, y: number, w: number) => V3;
+  dir: (l: number, y: number, w: number) => V3;
+  skin: V3[];
+  red: V3[];
+  trim: V3;
+  door: V3;
+  snow: number;
+  /** Boards that lie. */
+  lie?: boolean;
+  stone: (i: number, p: V3) => V3;
+}
+/** The carpenter's and the mason's work: walls of stone or boards with their openings, roofs of shingles, chimneys, stairs, snow. */
+export function carpenter(Y: Yard, K: Trade) {
+  const D = Y.detail,
+    { U, dir, skin, red, trim, door, snow, stone } = K;
   /** A place on the wall from a to b that looks to n: s along it, y up, o out of it. */
   const on = (a: V3, b: V3, n: V3) => {
     const d = norm(sub(b, a));
@@ -95,7 +95,7 @@ function raise(seed: number, P: Params): { out: MeshData[]; flue?: V3 } {
     }
   };
   /** Boards on a wall, standing or lying: `peak` where along it its top is (none: it is level), `h0`, `h1` how high its two ends are. */
-  const clad = (a: V3, b: V3, n: V3, y0: number, y1: number, holes: Hole[], peak?: [number, number], lie = F.lie) => {
+  const clad = (a: V3, b: V3, n: V3, y0: number, y1: number, holes: Hole[], peak?: [number, number], lie = K.lie) => {
     const q = on(a, b, n),
       len = Math.hypot(b[0] - a[0], b[2] - a[2]),
       [pk, py] = peak ?? [len / 2, y1],
@@ -295,7 +295,7 @@ function raise(seed: number, P: Params): { out: MeshData[]; flue?: V3 } {
     });
   };
   /** A cushion of snow on something flat: `x` and `z` half its size. */
-  const cap = (c: V3, x: number, z: number, h: number, X = U(0, 0, 1), Z = U(1, 0, 0)) => {
+  const cap = (c: V3, x: number, z: number, h: number, X = dir(0, 0, 1), Z = dir(1, 0, 0)) => {
     const vs = D === 2 ? [0, 0.12, 0.35, 0.65, 0.88, 1] : [0, 0.25, 0.75, 1],
       r = (v: number) => Math.sqrt(Math.max(0, 1 - Math.abs(2 * v - 1) ** 3));
     sheet(Y.m, vs, vs, (u, v) => along(along(along(c, X, (2 * clamp(u) - 1) * x), Z, (2 * clamp(v) - 1) * z), UP, h * r(clamp(u)) * r(clamp(v)) * (0.9 + 0.2 * Math.sin(u * 5 + v * 3 + c[0]))), () => UP, (_p, u, v) => mix(hex("#b7cad9"), hex("#e6ebef"), r(u) * r(v)));
@@ -310,7 +310,7 @@ function raise(seed: number, P: Params): { out: MeshData[]; flue?: V3 } {
   };
   const chimney = (l: number, w: number, y0: number, y1: number, r = 0.36) => {
     const rows = [1, 4, 8][D],
-      o = [U(1, 0, 0), U(0, 0, 1), U(-1, 0, 0), U(0, 0, -1)];
+      o = [dir(1, 0, 0), dir(0, 0, 1), dir(-1, 0, 0), dir(0, 0, -1)];
     for (let j = 0; j < rows; j++) {
       const [ya, yb] = [lerp(y0, y1, j / rows), lerp(y0, y1, (j + 1) / rows)];
       o.forEach((n, i) => {
@@ -354,6 +354,26 @@ function raise(seed: number, P: Params): { out: MeshData[]; flue?: V3 } {
     if (!solid) chunk(Y.m, [a[0], DEEP / 2 + 0.02, a[2]], [0.62, -DEEP * 0.6, 0.62], 41, STONE[1], D < 2);
     if (!solid) for (const s of [-1, 1]) timber(Y, along(add(a, [0, 0.14, 0]), side, (s * w) / 2), along(add(b, [0, 0.02, 0]), side, (s * w) / 2), 0.06, 0.26, trim, norm(cross(side, sub(b, a))));
   };
+  return { on, masonry, clad, fill, shingled, walk, lying, icicles, roofed, cap, ridgeCap, chimney, wood, stairs };
+}
+
+function raise(seed: number, P: Params): { out: MeshData[]; flue?: V3 } {
+  const Y = yard(seed, P),
+    habit = habitOf(seed),
+    more = Math.floor(Math.abs(seed) / 6),
+    D = Y.detail,
+    F = HOUSES[habit],
+    k = more % 2 ? -1 : 1,
+    skin = WALLS[(F.wall + more) % 3],
+    red = ROOFS[(F.roof + more) % 3],
+    trim = TRIM[(habit + more) % 3],
+    door = hex(DOORS[(habit + 2 * more) % 6]),
+    snow = clamp(Number(P.snow ?? 0)),
+    { L, W, S, H, T } = F,
+    U = (l: number, y: number, w: number): V3 => (F.gable ? [l, y, k * w] : [w, y, k * l]),
+    dir = (l: number, y: number, w: number) => norm(U(l, y, w)),
+    stone = (i: number, p: V3) => tone(mix(ramp(STONE, 0.1 + 0.8 * h1(i * 3.7 + Y.ph)), hex("#56603a"), 0.35 * (1 - smooth(0, 0.8, p[1])) * h1(i * 5.1)), 0.7 + 0.3 * smooth(-0.1, 0.7, p[1]));
+  const { on, masonry, clad, fill, shingled, walk, lying, icicles, roofed, cap, ridgeCap, chimney, wood, stairs } = carpenter(Y, { U, dir, skin, red, trim, door, snow, lie: F.lie, stone });
 
   // the corners of the house, gone round from its front gable
   const c4 = (h: number, lx = L / 2, wx = W / 2): [V3, V3, V3][] => [[U(lx, h, -wx), U(lx, h, wx), dir(1, 0, 0)], [U(lx, h, wx), U(-lx, h, wx), dir(0, 0, 1)], [U(-lx, h, wx), U(-lx, h, -wx), dir(-1, 0, 0)], [U(-lx, h, -wx), U(lx, h, -wx), dir(0, 0, -1)]],
