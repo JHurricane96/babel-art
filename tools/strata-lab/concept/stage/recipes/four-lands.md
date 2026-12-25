@@ -286,6 +286,15 @@ COVER    "Flooded forest": [LOTUS(0.9), LILIES(0.8)], l("reed", ...) along the b
 
 **The weakest point:** the lake is empty until boats go on it. And one walks where one should go by boat; a boat ride is worth a thought once the rough version stands.
 
+### One wood, not a sample case (2026-12-25)
+
+The owner of one tree of each kind side by side (`scenes/flood-old.ts`): "Looks like a bunch of trees thrown together, still needs work". Drawn anew: `scenes/flood-grove.ts`, views edge, nave, mother.
+- **One kind, all ages** (`rooted(age, ...)`): the same bark, leaf and way of standing. Saplings (age under 0.24): 1.5 to 4 m high, crown 2 to 4 m. Half grown: roots meet 7 to 8 m over the water, height some 14 m, crown 14 to 17 m across. Oldest: 28 m high, 70 m across, its trunk down to the ground.
+- **Where they stand follows from the water:** saplings out in the shallows, then higher ones, closed behind (8.6 m and more between two, their crowns touch). So the edge of the wood rises like a slope, and has one gap, where the way goes in.
+- **Inside** trees come to 7 to 9 m from the way, the crowns close over it at 12 to 14 m, roots of the old ones hang down between.
+- **The oldest stands free:** nothing grown within 46 m, only saplings; its own shade has made the room.
+- Another kind at most here and there, never several in one view.
+
 ## 5. Cliff paths and floating islands, one land
 
 Asked for by the lead on 2026-12-25, after the owner's yes; the measure is the still "Where the wall comes apart" (`scenes/closer-high.ts`). How islands are built: `docs/strata-islands.md` (the speed session's).
