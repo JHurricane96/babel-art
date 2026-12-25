@@ -41,6 +41,8 @@ declare const WORKER_SOURCE: string;
 declare const LAND_CODE: string;
 /** Of which days the worlds lie beside the page, and as what (build.mjs, --worlds). */
 declare const WORLDS: { as: "bin" | "json"; days: number[] };
+/** The one day this page shows, whenever one comes (0: today): for a page on which something is tried (build.mjs --day). */
+declare const ONLY_DAY: number;
 const $ = (id: string) => document.getElementById(id)!,
   Q = new URLSearchParams(location.search),
   deg = Math.PI / 180;
@@ -1588,7 +1590,7 @@ function walk(dt: number) {
 // ---- The day -----------------------------------------------------------------------------------------------
 const now = new Date(),
   asked = Q.get("seed"),
-  SEED = asked && /^\d{8}$/.test(asked) ? Number(asked) : now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(),
+  SEED = asked && /^\d{8}$/.test(asked) ? Number(asked) : ONLY_DAY || now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(),
   N = 512,
   /** The land in regions, each with a shape of its own (regions.ts); `land=old`: as it was till 2026-12-23. */
   PARTED = Q.get("land") !== "old",

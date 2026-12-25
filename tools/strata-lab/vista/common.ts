@@ -241,6 +241,7 @@ export const BUSHES_OF: Record<string, string> = {
   "Fen and reedbed": "willow-scrub 1",
   "Sea cliffs and coastal grass": "gorse 1, heather 1",
   "Sea cliffs": "gorse 2, heather 1",
+  "Fjord": "heather 1, bilberry 1",
   "Great canyon": "sage 2, rabbitbrush 2, juniper-shrub 1",
   "Misty moor": "heather 6, bilberry 1",
   "Flooded forest": "fern 1",

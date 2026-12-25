@@ -91,6 +91,8 @@ const F: Record<string, [Patch, Patch]> = {
   "Red maple lakes": [["#c4441c", 0.46, 20, 0.2], ["#e0932a", 0.26, 12, 0.4]],
   "High peaks": [["#dfeaf6", 0.3, 34, 0], ["#b9cbe0", 0.16, 14, 0]],
   "Sea cliffs": [["#a8b068", 0.34, 24, 1], ["#e4a8bc", 0.14, 9, 1]],
+  "Tidal sand": [["#93796a", 0.44, 26, 0], ["#cdb498", 0.3, 9, 0]],
+  "Fjord": [["#789048", 0.36, 22, 1], ["#4a5662", 0.12, 9, 0]],
   "Great canyon": [["#e6cd9e", 0.34, 30, 0], ["#8c9464", 0.2, 12, 0.6]],
   // (heather in drifts, never everywhere, and dull: a pure violet is the lavender hills')
   "Misty moor": [["#7a4a70", 0.42, 19, 1], ["#8c8450", 0.3, 26, 1]],
@@ -118,6 +120,8 @@ const OWNS: Record<string, Own> = {
   "Giant forest": { bare: 0.1 },
   "High peaks": { stone: "#6e7488", share: 0.8, bare: 0.08 },
   "Sea cliffs": { stone: "#ece7da", share: 1, bare: 0.3, pure: 0.6 },
+  "Tidal sand": { stone: "#ece7da", share: 1, bare: 0.3, ripples: 0.5 },
+  "Fjord": { stone: "#56636e", share: 1, bare: 0.45, pure: 0.6 },
   // (more than 1: in bands by height below the rim, ground.ts `bandsAt`)
   "Great canyon": { stone: "#dcb886", share: 2, bare: 0.12, ripples: 0.2 },
   "Misty moor": { stone: "#7f828a", share: 0.8, bare: 0.5, pure: 0.7 },
