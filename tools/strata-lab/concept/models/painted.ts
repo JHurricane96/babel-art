@@ -767,7 +767,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
           o = open(tip, t),
           half = L * st.spray!.wide * 0.5,
           own = petals(m, low, t, e(10)),
-          cc = (dv: number) => tone(own ? ramp(blown!, clamp(v + 0.2 + 1.3 * dv)) : colour(m, v + dv), 0.94 + 0.12 * e(8));
+          cc = (dv: number) => tone(own ? mix(colour(m, v + dv), ramp(blown!, clamp(v + 0.2 + dv)), clamp(0.72 + 2 * dv)) : colour(m, v + dv), 0.94 + 0.12 * e(8));
         fol.stroke(fol.v(along(b, x, half), cc(-0.13), norm(add(nn, mul(x, 0.3))), m.wind, o * 0.7), fol.v(tip, cc(0.13), nn, clamp(m.wind + 0.4), o), fol.v(along(b, x, -half), cc(-0.17), norm(add(nn, mul(x, -0.3))), m.wind, o * 0.7), Math.floor(e(9) * 63));
       }
     }
@@ -818,7 +818,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
             o = clamp(open(tip, low ? 1 : t) * lerp(0.62, 1, s)),
             half = L * st.spray!.wide * 0.5,
             own = petals(m, low, t, 0.35 * e(8) + 0.65 * q(11)),
-            cc = (dv: number) => tone(own ? ramp(blown!, clamp(v + 0.2 + 1.3 * dv)) : colour(m, v + dv), 0.94 + 0.12 * q(8));
+            cc = (dv: number) => tone(own ? mix(colour(m, v + dv), ramp(blown!, clamp(v + 0.2 + dv)), clamp(0.72 + 2 * dv)) : colour(m, v + dv), 0.94 + 0.12 * q(8));
           fol.stroke(fol.v(along(b, x, half), cc(-0.13), norm(add(nn, mul(x, 0.3))), m.wind, o * 0.7), fol.v(tip, cc(0.13), nn, clamp(m.wind + 0.4), o), fol.v(along(b, x, -half), cc(-0.17), norm(add(nn, mul(x, -0.3))), m.wind, o * 0.7), Math.floor(q(9) * 63));
         }
       }

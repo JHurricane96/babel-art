@@ -368,7 +368,7 @@ function fallen(p: Plan, detail: number, seed: number, cs: V3[]): MeshData {
 /** The same tree in flower: one in ten of them. Orange to red, and two of the six cream. */
 const FLOWERS = [["#a8401f", "#d9602c", "#f08a4c", "#f9b277"], ["#a34a22", "#e07434", "#f39a58", "#fbc48c"], ["#a99a78", "#ddd0ae", "#f3ead2", "#fffaf0"], ["#94301f", "#cf4a2a", "#ea6a3c", "#f59a68"], ["#a8481f", "#e27030", "#f29550", "#fbbd80"], ["#ab9470", "#e2cba4", "#f6e6c8", "#fff8ea"]];
 export const FLOOD: Record<string, Model> = {
-  flamewood: (seed, P) => FLOOD.rootwood(seed, { ...P, bloom: "1" }),
+  flamewood: (seed, P) => FLOOD.rootwood(seed, { ...P, inflower: "1" }),
   rootwood: (seed, P) => {
     const key = `${Math.floor(seed)}|${P.h ?? ""}`,
       detail = detailOf(P);
@@ -379,7 +379,7 @@ export const FLOOD: Record<string, Model> = {
       kept.set(key, p);
     }
     // (its leaves get what its roots leave)
-    const cs = P.bloom ? FLOWERS[habitOf(seed)] : null, roots = arches(p, detail, Math.floor(seed));
+    const cs = P.inflower ? FLOWERS[habitOf(seed)] : null, roots = arches(p, detail, Math.floor(seed));
     if (cs) roots.push(fallen(p, detail, Math.floor(seed), cs.map(hex)));
     const left = FLOOD_BUDGET.rootwood[detail] - roots.reduce((a, m) => a + m.indices!.length / 3, 0);
     return [...draw({ ...p, style: cs ? { ...p.style, bloom: { share: 0.62, cs } } : p.style, budget: [left, left, left] }, detail), ...roots].filter((m) => m.indices!.length);

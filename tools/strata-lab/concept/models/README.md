@@ -196,6 +196,8 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 | `youngwood` | young ones in a group, two to six slender stems on thin arched legs, 3.6 to 5 m | 150 / 1,300 / 9,000 | at the edge of a stand, in shallow water |
 | `deadwood` | the dead one, bleached, broken off: six outlines from 8 to 20 m, seeds 0, 2 and 5 with a nest | 80 / 400 / 2,600 | one to a kilometre or so, against open water |
 | `fallenwood` | the fallen one, 15 to 20 m along x, its torn-up roots at -x, moss, ferns and young trees along its back; ask for a height of 9 (8.4 to 9.7 is how large it is) | 150 / 1,300 / 12,000 | in water 1 to 2.5 m deep, its head may lie on a bank |
+| `floatgarden` | a garden that floats, 13 to 20 m along x by 3 m, on a mat of reeds between poles: greens, red flowers, blue ones, one just planted, beans on canes, leeks with yellow flowers and a gourd; `long` for its length | 230 / 1,750 / 10,500 | in rows side by side with lanes of 2 to 4 m, a boat between them |
+| `baskets` | three to five baskets set down together: lotus, greens, fruit, one empty; 1.4 m across | 440 / 1,000 / 4,100 | on planks, a landing, a garden's end |
 | `boardwalk` | planks on posts along x, `span` long, y 0 the water | 160 / 360 / 670 | over a channel, end to end over a bog |
 | `flatboat` | a flat boat, y 0 the water; seeds differ in who and what is in it | 510 / 1,100 / 3,300 | on still water |
 | `lotusbed` | pads and pink flowers standing out of the water, 0.9 m | 250 / 700 / 3,200 | still water to 2.5 m deep, in fields |
