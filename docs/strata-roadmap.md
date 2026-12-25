@@ -5,7 +5,7 @@ as the work. Detail lives elsewhere: open defects in
 [`BUGS.md`](../tools/strata-lab/vista/BUGS.md), the sprite artist's log in
 [`art/STYLE.md`](../tools/strata-lab/vista/art/STYLE.md), proposals in their own docs (below).
 
-_Updated 2026-12-24._
+_Updated 2026-12-25._ The owner reads the short form of this on their board (tab "Roadmap", collections `plan` and `backlog`): change both together.
 
 ## The idea
 

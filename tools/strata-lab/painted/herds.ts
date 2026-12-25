@@ -349,7 +349,10 @@ export class Herds {
   wade = false;
   /** Have a kind made, and wait for it. */
   ask = async (kind: string) => void (this.want(kind), await this.casts.get(kind));
+  /** There has been a picture of where we are: whoever joins from now on comes softly, however near. (They came at once where they were near and in view, that is, just where it is seen) */
+  met1 = false;
   clear() {
+    this.met1 = false;
     for (const s of this.all) s.band.tell([], 0, this.g.origin, this.g.height);
     this.all = [];
     this.done.clear();
@@ -576,8 +579,8 @@ export class Herds {
             v = by ? (by(x, z) && this.seen(w.x, w.z, x, z) ? 1.4 - Math.abs(d - 17) / 60 : 0) : this.worth(x, z, small ? 4 : 9, [[w.x, w.z]]) * (1.3 - Math.abs(d - (small ? 15 : this.wanted ? 38 : 52)) / 90) * (this.wanted ? 1 : 0.75 + 0.5 * Math.min(1, Math.abs(a - w.yaw) / (0.5 * w.half)));
           if (v > most) (most = v), (best = [x, z]);
         }
-        if (g && GOERS.has(g)) this.goers(g, [[w.x, w.z]], w.yaw, w.along, -1, now, false, Math.floor(w.x) % 9001) || (best && this.put(INSTEAD(g), best[0], best[1], w.along, -1, now, false, Math.floor(w.x) % 9001));
-        else if (g && best) this.put(g, best[0], best[1], w.along, -1, now, false, Math.floor(w.x) % 9001, by);
+        if (g && GOERS.has(g)) this.goers(g, [[w.x, w.z]], w.yaw, w.along, -1, now, this.met1, Math.floor(w.x) % 9001) || (best && this.put(INSTEAD(g), best[0], best[1], w.along, -1, now, this.met1, Math.floor(w.x) % 9001));
+        else if (g && best) this.put(g, best[0], best[1], w.along, -1, now, this.met1, Math.floor(w.x) % 9001, by);
         this.wanted = undefined;
       }
     }
@@ -616,7 +619,7 @@ export class Herds {
               c = Math.cos(w.yaw),
               s = Math.sin(w.yaw),
               home = { x: best![0] + c * u + s * v, z: best![1] - s * u + c * v };
-            this.all.push({ site: -2, s: w.along, herd: new Watcher(home, w.yaw + 0.5 * (q(3) - 0.5) - 0.12 * best![2], large(kind) * (0.93 + 0.14 * q(4)), q(5)), band, kind, who: [q(6)], since: now, next: Infinity, soft: false });
+            this.all.push({ site: -2, s: w.along, herd: new Watcher(home, w.yaw + 0.5 * (q(3) - 0.5) - 0.12 * best![2], large(kind) * (0.93 + 0.14 * q(4)), q(5)), band, kind, who: [q(6)], since: now, next: Infinity, soft: this.met1 });
           });
       }
     }
@@ -653,7 +656,7 @@ export class Herds {
         }
         if ((g && !ready(g)) || (bank && !ready(waders))) break; // (its kinds are being made)
         this.done.add(i);
-        if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS ? this.shoal : this.shore);
+        if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, this.met1 || Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS ? this.shoal : this.shore);
         if (!g) continue;
         if (GOERS.has(g)) {
           const from = [110, 75, 40].map((b) => w.at(Math.max(w.along, s0 - b))),
@@ -676,7 +679,7 @@ export class Herds {
             v = this.worth(x, z, 9, [w.at(Math.max(0, s - 110)), w.at(Math.max(0, s - 60)), w.at(Math.max(0, s - 25))]) * (1.2 - Math.abs(off) / 90);
           if (v > most) (most = v), (best = [x, z, s]);
         }
-        if (best) this.put(g, best[0], best[1], best[2], i, now, Math.hypot(best[0] - w.x, best[1] - w.z) > 90 || !this.inView(w, best[0], best[1]), i * 31 + (Math.floor(px) % 997));
+        if (best) this.put(g, best[0], best[1], best[2], i, now, this.met1 || Math.hypot(best[0] - w.x, best[1] - w.z) > 90 || !this.inView(w, best[0], best[1]), i * 31 + (Math.floor(px) % 997));
         break; // (one a frame)
       }
     }
