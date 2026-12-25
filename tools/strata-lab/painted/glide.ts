@@ -29,8 +29,8 @@ export interface Goer {
 }
 /** How high the ground will be under the eye (`tread`) in 1, 2, 3... times LOOK seconds, if we walk on as we do. We go where the eye will go, a step or so at a time, and the highest of the ground between two looks
  * counts, for the one before too. (It was the height at each look alone, and on the way itself. At 30x that is every 6 m, and some metres beside the eye: a ridge 4 m wide lay between, and threw the camera up 23 cm
- * in a frame, the tester, 20261225, 38.951 km; on three days it was so 18 times, at the worst 2.6 m.) `end`: how long the way is; `stride`: how fast one goes at a place of it. */
-export function groundAhead(w: Goer, end: number, onWay: (s: number) => [number, number], stride: (s: number, v: number) => number, tread: Height, /** How far behind the eye comes at a place of the way (s). */ behind = (_: number) => BEHIND): number[] {
+ * in a frame, the tester, 20261225, 38.951 km; on three days it was so 18 times, at the worst 2.6 m.) `end`: how long the way is; `stride`: how fast one goes at a place of it; `tread`: how high the eye should be at x and z, `s` metres along the way. */
+export function groundAhead(w: Goer, end: number, onWay: (s: number) => [number, number], stride: (s: number, v: number) => number, tread: (x: number, z: number, s: number) => number, /** How far behind the eye comes at a place of the way (s). */ behind = (_: number) => BEHIND): number[] {
   const n = Math.round(outlook(w.going) / LOOK),
     out: number[] = [];
   let { along: a, going: v, x, z } = w;
@@ -45,7 +45,7 @@ export function groundAhead(w: Goer, end: number, onWay: (s: number) => [number,
       const [px, pz] = onWay(a);
       x += (px - x) * k1;
       z += (pz - z) * k1;
-      const y = tread(x, z);
+      const y = tread(x, z, a);
       if (k < parts && i && y > out[i - 1]) out[i - 1] = y;
       if (y > most) most = y;
     }

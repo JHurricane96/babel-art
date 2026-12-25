@@ -30,14 +30,22 @@ if (!isMainThread) {
     const { spots, coarse, coarseAt } = ask({ type: "places", land, km: 40 });
     // (and its road, and what is built along that)
     let { road } = ask({ type: "road", coarse, coarseAt, places: spots });
+    const again = () => (road = ask({ type: "road", coarse, coarseAt, places: spots }).road);
     // (a way up to a high place, if there is one worth it: it is cut into the land, the road goes by it, and it is a place of the day like the others)
     const { climb } = ask({ type: "climb", road });
     if (climb) {
       land.climb = climb;
       ask({ type: "land", data: land });
-      const again = () => (road = ask({ type: "road", coarse, coarseAt, places: spots }).road);
       again();
       if (road.climb) spots.push(ask({ type: "top", road }).spot), spots.sort((a, b) => a.at - b.at), again();
+    }
+    // (and a gorge across it in the giant forest, with a trunk to go over: it is cut into the land where the road is. The high place is known by its metre of the road, which may be another now)
+    const { gorge } = ask({ type: "gorge", road, places: spots });
+    if (gorge) {
+      land.gorge = gorge;
+      ask({ type: "land", data: land });
+      again();
+      for (const p of spots) if (p.on !== undefined && road.climb) p.on = road.climb.top;
     }
     const { plots } = ask({ type: "plots", road, places: spots, seed });
     parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots, road, plots } }).bytes, { level: 9 }), views: spots.length });
