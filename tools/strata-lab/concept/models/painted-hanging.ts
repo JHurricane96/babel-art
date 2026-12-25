@@ -15,13 +15,10 @@ const GREENS = colours("#1f4326", "#386b30", "#62913c", "#9db454"),
   COOL = hex("#37705a"),
   DRY = hex("#8d8440");
 
-/** `bare`: where nothing may hang (before a mouth in the wall, say). `full`: how thickly it grows there (0 to 1): 1 a curtain with hardly a gap in it. `sunk`: how far its edges go into the wall (m): more where the wall is drawn more roughly than `W` knows it. */
-export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; detail: number; bare?: (u: number, y: number) => boolean; full?: (u: number) => number; sunk?: number }) {
-  const { detail, seed } = o,
-    R = rng(seed * 733 + 11),
-    ROW = [1.6, 0.62, 0.34][detail],
-    COL = [1.0, 0.42, 0.24][detail],
-    big = [2.1, 1.35, 1][detail];
+/** `bare`: where nothing may hang (before a mouth in the wall, say). `full`: how thickly it grows there (0 to 1): 1 a curtain with hardly a gap in it. `sunk`: how far its edges go into the wall (m): more where the wall is drawn more roughly than `W` knows it. `detail`: 0 to 2, or 3 where one passes some steps from it; it may differ along the wall. */
+export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; detail: number | ((u: number) => number); bare?: (u: number, y: number) => boolean; full?: (u: number) => number; sunk?: number }) {
+  const { seed } = o,
+    R = rng(seed * 733 + 11);
   let id = 0;
   seeps.forEach((S, k) => {
     // tongues side by side, broad and narrow, some grown together, bare rock between others
@@ -37,6 +34,10 @@ export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; det
       u += w + gap;
     }
     for (const T of all) {
+      const detail = typeof o.detail === "number" ? o.detail : o.detail(T.u),
+        ROW = [1.6, 0.62, 0.34, 0.21][detail],
+        COL = [1.0, 0.42, 0.24, 0.1][detail],
+        big = [2.1, 1.35, 1, 0.5][detail];
       const half = (v: number) => (T.w / 2) * (1 - 0.8 * v ** 1.6) * (0.82 + 0.36 * vnoise(v * T.L * 0.55, T.f, 21)) * smooth(-0.3, 0.5, (v * T.L) / T.w + 0.12),
         drift = (v: number) => 1.1 * smooth(0, 0.5, v) * (vnoise(v * T.L * 0.28 + 3, T.f, 22) - 0.5),
         fat = 0.2 + 0.1 * T.w,
@@ -54,17 +55,17 @@ export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; det
         // the way its surface looks there: by how it swells, not by the wall behind it
         faces = (a: number, v: number, q: { u: number; y: number; h: number; n: V3 }, s: V3): V3 => { const e = 0.18, hx = (out(clamp(a + e / Math.max(0.3, half(v)), -1, 1), v, q.u + e, q.y) - q.h) / e, hy = (q.h - out(a, v, q.u, q.y - e)) / e; return norm(add(add(q.n, mul(s, clamp(-hx, -1.2, 1.2))), [0, clamp(-hy, -0.9, 1.3), 0])); };
       // what is behind the leaves: the moss they grow in, in the shade
-      const N = [2, 3, 5][detail], M = Math.max(2, Math.round(T.L / [3.2, 1.3, 0.6][detail])),
+      const N = [2, 3, 5, 7][detail], M = Math.max(2, Math.round(T.L / [3.2, 1.3, 0.6, 0.45][detail])),
         G = Array.from({ length: M + 1 }, (_, j) => Array.from({ length: N + 1 }, (_, i) => { const a = -1 + (2 * i) / N, v = (j / M) * 0.97, q = at(a, v, i && i < N && j && j < M ? -0.1 : -(o.sunk ?? 0.1)), s = side(a, v); return { q, i: o.bare?.(q.u, q.y) ? -1 : m.v(q.p, tone(mix(GREENS[0], GREENS[1], 0.25 + 0.6 * vnoise(q.u * 1.7, q.y * 1.7, 24)), 0.95), faces(a, v, q, s), 0, 0.66) }; }));
       for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const c = [G[j][i].i, G[j][i + 1].i, G[j + 1][i + 1].i, G[j + 1][i].i]; if (Math.min(...c) >= 0) m.quad(c[0], c[1], c[2], c[3]); }
       // the ferns: row over row, each hanging over the one below, pale where the light gets at them
       const rows = Math.max(2, Math.round(T.L / ROW));
       for (let j = 0; j < rows; j++) {
-        const v0 = (j + 0.2) / rows, n = Math.max(1, Math.round((2 * half(v0)) / COL));
+        const v0 = (j + 0.2) / rows, n = Math.max(1, Math.round((2 * half(v0)) / COL) + (detail > 2 ? 4 : 0));
         for (let i = 0; i < n; i++) {
-          const e = (q: number) => h1(T.f * 3.7 + j * 17.3 + i * 5.9 + q * 2.3), a = clamp(-1 + (2 * (i + 0.5 + 0.8 * (e(1) - 0.5))) / n, -0.97, 0.97), v = clamp(v0 + (0.9 * (e(2) - 0.5)) / rows, 0, 0.97), q = at(a, v);
+          const e = (q: number) => h1(T.f * 3.7 + j * 17.3 + i * 5.9 + q * 2.3), a0 = clamp(-1 + (2 * (i + 0.5 + 0.8 * (e(1) - 0.5))) / n, -0.97, 0.97), a = detail > 2 ? Math.sign(a0) * Math.abs(a0) ** 0.6 : a0, v = clamp(v0 + (0.9 * (e(2) - 0.5)) / rows, 0, 0.97), q = at(a, v);
           if (o.bare?.(q.u, q.y)) continue;
-          const s = side(a, v), nn = faces(a, v, q, s), up = clamp(nn[1], 0, 1), l = (0.42 + 0.55 * e(3)) * big * (1 - 0.2 * v), w = (0.115 + 0.075 * e(4)) * big,
+          const s = side(a, v), nn = faces(a, v, q, s), up = clamp(nn[1], 0, 1), l = (0.42 + 0.55 * e(3)) * big * (1 - 0.2 * v) * (detail > 2 ? 1.25 : 1), w = (0.115 + 0.075 * e(4)) * big * (detail > 2 ? 0.62 : 1),
             // they arch out of the cushion and over; on its top some stand up
             to = norm(add(add([0, -0.9 + 0.9 * up * e(11), 0], mul(nn, 0.45 + 0.4 * e(5))), mul(s, 0.4 * a + 0.9 * (e(6) - 0.5)))),
             foot = add(q.p, mul(to, -0.25 * l)), tip = add(foot, mul(to, l)),
@@ -77,9 +78,9 @@ export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; det
         }
       }
       // its end: tails that hang free, and drip
-      const tails = [0, 1, 3][detail] + (detail && T.L > 6 ? 2 : 0);
+      const tails = [0, 1, 3, 6][detail] + (detail && T.L > 6 ? 2 : 0);
       for (let i = 0; i < tails; i++) {
-        const e = (q: number) => h1(T.f * 5.1 + i * 3.7 + q * 1.9), v = 0.72 + 0.26 * e(1), a = 1.5 * (e(2) - 0.5), q = at(a, v), s = side(a, v), l = (0.9 + 2.4 * e(3) ** 1.5) * (0.6 + 0.06 * T.L), n = [1, 2, 4][detail], w = 0.055 * big, c = mix(GREENS[1], GREENS[2], e(4));
+        const e = (q: number) => h1(T.f * 5.1 + i * 3.7 + q * 1.9), v = 0.72 + 0.26 * e(1), a = 1.5 * (e(2) - 0.5), q = at(a, v), s = side(a, v), l = (0.9 + 2.4 * e(3) ** 1.5) * (0.6 + 0.06 * T.L), n = [1, 2, 4, 6][detail], w = 0.055 * big, c = mix(GREENS[1], GREENS[2], e(4));
         if (o.bare?.(q.u, q.y - l)) continue;
         const pt = (t: number): V3 => add(add(q.p, mul(q.n, 0.1 * Math.sin(t * 3) + 0.05)), add([0, -l * t, 0], mul(s, 0.16 * Math.sin(t * 4 + e(5) * 6) * t))), ids = Array.from({ length: n + 1 }, (_, j) => { const t = j / n, r = w * (1 - 0.8 * t) * (1 + 0.5 * (j % 2)); return [-1, 1].map((b) => m.v(along(pt(t), s, b * r), tone(c, 0.8 + 0.35 * t), norm(add(q.n, [0, 0.5, 0])), 0.4 + 0.5 * t, 0.9)); });
         for (let j = 0; j < n; j++) m.quad(ids[j][0], ids[j][1], ids[j + 1][1], ids[j + 1][0]);

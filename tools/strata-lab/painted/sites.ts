@@ -197,7 +197,7 @@ const HOME: Partial<Record<number, string[]>> = {
   };
 /** The regions' own (regions.ts): what people build is part of what one knows a country by. */
 const OWN_HOME: Record<string, string[]> = {
-    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"],
+    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"], "High meadows": ["timber", "log"],
   },
   homesOf = (biome: number) => (OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1]),
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");

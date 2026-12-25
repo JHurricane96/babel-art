@@ -44,13 +44,13 @@ export const REGIONS: Region[] = [
   { name: "Flooded forest", biomes: ["Flooded forest"], zones: { [Z.RAINFOREST]: 1, [Z.MONSOON]: 0.9 }, keep: "level", rock: ROCK.MUDSTONE },
   // (cliff paths and floating islands, one land; and what lies below them)
   { name: "Floating islands", biomes: ["Floating islands", "Cloud valley"], zones: { [Z.ALPINE]: 1, [Z.OCEANIC]: 0.6, [Z.CONTINENTAL]: 0.5, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.SANDSTONE },
-  // (the way over the mountains from one country into the next: its meadows and its snow are those of others)
-  { name: "High pass", biomes: ["Green hills", "High peaks"], zones: { [Z.ALPINE]: 1.4, [Z.BOREAL]: 0.5, [Z.TUNDRA]: 0.5, [Z.OCEANIC]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
+  // (the way over the mountains from one country into the next: its snow is that of the high peaks)
+  { name: "High pass", biomes: ["High meadows", "High peaks"], zones: { [Z.ALPINE]: 1.4, [Z.BOREAL]: 0.5, [Z.TUNDRA]: 0.5, [Z.OCEANIC]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
 ];
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
 /** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. */
 export type Trial = false | "new" | "four";
-const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["High pass", 6700], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800], ["Red rock towers", 1800]];
+const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["High pass", 5600], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800], ["Red rock towers", 1800]];
 // (the islands in the morning, the wood in the water in the early afternoon, the canyon in the late afternoon: at the very end of the day it lay in blue dusk, and nothing in its far wall could be made out. In the evening all that stands on an island is black against the sky)
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
@@ -794,9 +794,9 @@ class Along {
   s = 0;
   d = 0;
   /** What the shape is told: from its beginning to its end (0 to 5000) between the borders, where one country goes over into the next (`EDGE` m on either side): a fjord told for the last kilometre was lost in that. */
-  in = (s: number) => ((s - EDGE) * LONG) / (this.long - 2 * EDGE);
-  of = (s: number) => EDGE + (s * (this.long - 2 * EDGE)) / LONG;
-  constructor(at: (s: number) => [number, number], readonly long: number) {
+  in = (s: number) => ((s - EDGE) * this.told) / (this.long - 2 * EDGE);
+  of = (s: number) => EDGE + (s * (this.long - 2 * EDGE)) / this.told;
+  constructor(at: (s: number) => [number, number], readonly long: number, /** How many metres of it are told. */ private told = LONG) {
     const n = Math.max(2, Math.round(long / 20)),
       P = (this.P = Array.from({ length: n + 1 }, (_, i) => at((long * i) / n))),
       x0 = Math.min(...P.map((p) => p[0])) - 3600,
@@ -841,6 +841,8 @@ class Along {
     }
   }
 }
+/** Those of them that are not told for 5000 m. */
+const TOLD: Record<string, number | undefined> = { "High pass": PASS.long };
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
 const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass };
 /** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
@@ -1048,7 +1050,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
     if (BYWAY[REGIONS[p.region].name]) {
       const a = begun,
         r = L.route!;
-      ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a), side: sideOf(L.seed, p.region) });
+      ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a, TOLD[REGIONS[p.region].name]), side: sideOf(L.seed, p.region) });
     }
     if (p.region === AT["Blue ice"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
     if (p.region === AT["Sand dunes"])

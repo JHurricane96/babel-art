@@ -126,8 +126,8 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "moorhut", seed: 1, params: { lit: 1 }, s: 1886, d: 74, to: "out", round: 0.4 }],
     [{ model: "cairn", seed: 2, s: 640, d: -9 }, { model: "cairn", seed: 0, s: 2210, d: -9 }],
     // on the way down: a hamlet above the great lake
-    [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, s: 3452, d: 118, to: "out", round: 0.2 }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, s: 3492, d: 134, to: "out", round: -0.3 }, { model: "timberhouse", seed: 1, params: { lit: 0.6 }, s: 3536, d: 122, to: "out", round: 0.1 }, { model: "hayrack", seed: 0, s: 3476, d: 104, round: 0.4 }],
-    [{ model: "ruin", seed: 3, s: 4180, d: -34, size: 1.4, to: "out" }],
+    [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, s: 3182, d: 118, to: "out", round: 0.2 }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, s: 3222, d: 134, to: "out", round: -0.3 }, { model: "timberhouse", seed: 1, params: { lit: 0.6 }, s: 3266, d: 122, to: "out", round: 0.1 }, { model: "hayrack", seed: 0, s: 3206, d: 104, round: 0.4 }],
+    [{ model: "ruin", seed: 3, s: 3640, d: -34, size: 1.4, to: "out" }],
   ],
   // (each island its own: newlands.ts, `ISLES`, whose middles lie on the way at 1835, 1989, 2229, 2505, 2723 and 2901 m. Doors look at the way; the orchard's steps and the lake lie on its other side)
   "Floating islands": () => [

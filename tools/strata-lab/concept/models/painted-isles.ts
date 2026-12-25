@@ -1,5 +1,5 @@
 // What hangs beneath a floating island: from the line where the land on its top ends (isle.ts) down. Broken out of a wall of level beds, and the beds still run through all of it at one height.
-import { Mesh, add, along, clamp, cross, hex, lerp, mix, mul, norm, smooth, sub, tone, tube, type V3 } from "./mesh";
+import { Mesh, UP, add, along, clamp, cross, hex, lerp, mix, mul, norm, smooth, sub, tone, tube, type V3 } from "./mesh";
 import { type Seep, type Wall, hangings } from "./painted-hanging";
 import { facet, h1, mottle } from "./painted-kit";
 import { isle, isleOf } from "./isle";
@@ -153,6 +153,58 @@ function peaksOf(E: Edge, size: number, deep: number, ph: number): Point[] {
   return out;
 }
 
+/** The turf's edge where one walks close by it, between the corners `Q` where `fine`: earth in a rounded, crumbled lip under the grass, grass that stands along it and hangs over it blade by blade, thin roots below.
+ * `rows`: the plainer lip's own points (from the edge itself, down and back in), which it follows, and meets at both ends of a stretch. */
+function fringe(m: Mesh, o: { Q: V3[]; n: V3[]; rows: V3[][]; fine: boolean[]; turf: V3; ph: number }) {
+  const { Q, rows, fine, turf, ph } = o, N = Q.length, STRAW = hex("#a39a5c"), EARTH = [hex("#4a3a2c"), hex("#6d5641"), hex("#8b7256")],
+    soft = (p: V3, w: number, j: number) => soft3(p[0] / w + ph, p[1] / w + j * 3.7 + ph, p[2] / w),
+    // (its rows: which of the plain ones, and how far on to the next)
+    R: [number, number][] = [[0, 0], [0, 0.45], [0, 0.9], [1, 0.35], [1, 0.75], [2, 0.12], [2, 0.5], [2, 1]];
+  let last: number[] | undefined;
+  for (let k = 0; k < N; k++) {
+    if (!fine[k]) { last = undefined; continue; }
+    const q = (k + 1) % N, [a, b] = [Q[k], Q[q]], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.ceil(L / 0.42)),
+      n0 = (u: number) => norm(mix(o.n[k], o.n[q], u)),
+      column = (u: number, own: number) => {
+        const out = n0(u), sag = smooth(0.35, 0.8, soft(mix(a, b, u), 1.7, 5));
+        return R.map(([i, f], j) => {
+          const r = mix(mix(rows[i][k], rows[i][q], u), mix(rows[i + 1][k], rows[i + 1][q], u), f), g = own * Math.sin((Math.PI * j) / (R.length - 1));
+          // (rounded where the plain one has corners; clods, and here and there it has sagged)
+          const p = add(add(r, mul(out, g * (0.12 + 0.5 * (soft(r, 0.8, j) - 0.45) + 0.16 * (h1(r[0] * 7.1 + r[2] * 5.3 + j) - 0.5)))), [0, -g * (0.5 * sag + 0.35 * (soft(r, 0.6, 9) - 0.5)), 0]), low = j / (R.length - 1);
+          const grass = mix(mix(turf, MOSS, 0.5 * soft(p, 1.4, 7)), STRAW, 0.35 * smooth(0.55, 0.8, soft(p, 0.9, 12))), soil = mix(mix(EARTH[0], EARTH[1], soft(p, 0.5, 14)), EARTH[2], 0.7 * smooth(0.55, 0.75, soft(p, 0.35, 15)));
+          return m.v(p, mix(tone(grass, 0.9 - 0.25 * low), tone(soil, 1.05 - 0.5 * smooth(0.6, 1, low)), smooth(0.16, 0.42, low + 0.22 * (soft(p, 0.55, 16) - 0.5))), norm(add(out, [0, lerp(1.4, -0.9, low), 0])), 0, lerp(0.95, 0.55, low));
+        });
+      };
+    last ??= column(0, fine[(k + N - 1) % N] ? 1 : 0);
+    for (let i = 1; i <= n; i++) { const c = column(i / n, i < n || fine[q] ? 1 : 0); for (let j = 0; j + 1 < c.length; j++) m.quad(last[j], last[j + 1], c[j + 1], c[j]); last = c; }
+    // grass: in tufts of unlike size, some standing up along the edge, most leaning out and over it
+    const flat = (p: V3[], w: number, side: V3, nl: V3, c: V3, wind: number, dark: number) => {
+      let u: [number, number] | undefined;
+      p.forEach((v, i) => { const f = i / (p.length - 1), t = tone(c, lerp(dark, 1.12, f)), W = w * (1 - 0.35 * f); if (i === p.length - 1) { m.tri(u![0], m.v(v, t, nl, wind, 1), u![1]); return; } const x: [number, number] = [m.v(along(v, side, -W), t, nl, wind * f * f, 0.75 + 0.25 * f), m.v(along(v, side, W), t, nl, wind * f * f, 0.75 + 0.25 * f)]; if (u) m.quad(u[0], x[0], x[1], u[1]); u = x; });
+    };
+    for (let s = 0.4 * h1(k * 3.7 + ph), i = 0; s < L; i++) {
+      const e = (x: number) => h1(k * 5.3 + i * 7.9 + x * 3.1 + ph), u = s / L, out = n0(u), side: V3 = [-out[2], 0, out[0]], big = 0.6 + 0.85 * e(1) ** 1.5, c = mix(mix(turf, MOSS, 0.6 * e(2)), STRAW, 0.5 * e(3) ** 3), root = add(add(mix(a, b, u), mul(out, -0.12 + 0.42 * e(4))), [0, -0.02, 0]);
+      for (let g = 0, G1 = 4 + Math.round(5 * e(5)); g < G1; g++) {
+        const f = (x: number) => h1(k * 5.3 + i * 7.9 + g * 13.1 + x * 3.7 + ph), stands = f(1) < 0.3, l = big * (0.45 + 0.5 * f(2)), fan = (g / Math.max(1, G1 - 1) - 0.5) * 1.3 + 0.4 * (f(3) - 0.5), way = norm(add(out, mul(side, fan))), foot = along(root, side, 0.12 * fan + 0.05 * (f(4) - 0.5)),
+          p = stands ? [foot, along(along(foot, UP, 0.62 * l), way, 0.12 * l), along(along(foot, UP, 0.95 * l), way, 0.45 * l)] : [0, 0.3, 0.62, 1].map((t) => along(along(foot, UP, l * (0.3 * t - 1.1 * t * t)), way, 0.72 * l * (1 - (1 - t) ** 1.7)));
+        flat(p, 0.02 + 0.02 * f(5), norm(add(side, mul(out, -fan * 0.6))), norm(add(mul(way, 0.6), [0, 1, 0])), tone(c, 0.86 + 0.3 * f(6)), 0.3, 0.72);
+      }
+      s += 0.14 + 0.26 * e(6);
+    }
+    // in the bare earth below: small stones, half out of it, and roots, thin, some forked, no two of a length
+    const lower = (u: number, f: number) => mix(mix(rows[1][k], rows[1][q], u), mix(rows[2][k], rows[2][q], u), f);
+    for (let i = 0; i < Math.round(L * 1.3); i++) {
+      const e = (x: number) => h1(k * 7.7 + i * 3.9 + x * 5.1 + ph); if (e(9) < 0.35) continue;
+      const u = e(1), out = n0(u), side: V3 = [-out[2], 0, out[0]], w = 0.05 + 0.13 * e(3) ** 2.5, at = along(lower(u, 0.1 + 0.55 * e(2)), out, 0.12), c = tone(mix(DIM[Math.floor(4 * e(4))], LIGHT[Math.floor(5 * e(4))], 0.45), 0.8), R1 = [0, 1, 2, 3, 4].map((j) => add(add(at, mul(side, w * Math.cos(j * 1.257 + e(5)) * (1 + 0.5 * h1(j + i)))), [0, 0.7 * w * Math.sin(j * 1.257 + e(5)), 0]) as V3), top = along(at, out, 0.7 * w);
+      R1.forEach((v, j) => { const g = R1[(j + 1) % 5], nn = norm(add(mul(norm(sub(mix(v, g, 0.5), at)), 0.9), out)), t = tone(c, 0.86 + 0.24 * clamp(0.5 + nn[1])); m.tri(m.v(v, t, nn, 0, 0.7), m.v(g, t, nn, 0, 0.7), m.v(top, tone(t, 1.06), nn, 0, 1)); });
+    }
+    for (let i = 0; i < Math.round(L * 2.2); i++) {
+      const e = (x: number) => h1(k * 9.7 + i * 6.1 + x * 4.3 + ph), u = e(1), out = n0(u), side: V3 = [-out[2], 0, out[0]], r = lower(u, 0.15 + 0.85 * e(2)), l = 0.2 + 1.25 * e(3) ** 2.4, x = 0.9 * (e(4) - 0.5), c = tone(mix(ROOT, EARTH[1], 0.6 * e(7)), 0.75 + 0.3 * e(8)), w = 0.009 + 0.012 * e(6), P = (t: number): V3 => along(along(along(r, UP, -l * t), out, 0.05 + 0.13 * Math.sin(2.6 * t) * e(5) - 0.08 * (1 - t)), side, l * (x * t * t + 0.07 * Math.sin(t * 6 + 6 * e(9)) * t));
+      flat([0, 0.3, 0.65, 1].map(P), w, side, out, c, 0.1, 1);
+      if (l > 0.6) flat([0.4, 0.7, 0.95].map((t) => along(P(t), side, (t - 0.4) * l * (x > 0 ? -0.55 : 0.55))), 0.7 * w, side, out, c, 0.1, 1);
+    }
+  }
+}
 /** The underside of a broad island, one surface: mountains upside down whose ridges run into each other, the beds stepping down round them. `low`: how deep it goes at a place; `step`: how far its corners stand apart (m). A place where a bed ends is a line of equal depth; there the bed's face stands, a hard one further out, and the next begins. */
 function range(m: Mesh, o: { E: Edge; step: number; ph: number; peaks: Spur[]; low: (x: number, z: number) => number; hidden: (x: number, z: number) => number; beds: Bed[]; skin: Mass["skin"]; open: Mass["open"] }) {
   const { E, step: g, ph, beds } = o, R = Math.max(...E.P.map((p) => Math.hypot(p[0], p[2]))) + g, n = Math.ceil(R / g), nz = Math.ceil(R / (0.866 * g)), W = 2 * n + 1, H = 2 * nz + 1, id = (i: number, j: number) => j * W + i;
@@ -232,7 +284,10 @@ const islebody: Model = (seed, P) => {
     // (the first lies inside, under the land: from afar one sees a plainer, lower top, and would look in between)
     rowsOf = detail === 2 ? [[-3, 9, 0.9, 0, 1], [0, 0, 0.95, 0, 1], [0.45, 0.3, 0.9, 0.05, 0.5], [0.3, 1, 0.68, 0.35, -0.1], [-1.9, 1.1, 0.42, 0.8, -0.9]] : detail ? [[-3, 9, 0.9, 0, 1], [0, 0, 0.95, 0, 0.8], [0.4, 0.5, 0.85, 0.1, 0.2], [-1.4, 1.1, 0.5, 0.6, -0.6]] : [[-7, 9, 0.9, 0, 1], [0, 0, 0.95, 0, 0.6], [0.1, 1, 0.75, 0.3, 0]],
     ids = rowsOf.map(([o, d, l, e, up], j) => Q.map((q) => { const out = o > 0 ? o * (0.6 + 1.1 * q.o) : o, down = d > 8 ? (detail === 2 ? 2.2 : 4.5) : d * (0.2 + q.t), p: V3 = [q.p[0] + q.n[0] * out, q.p[1] - down, q.p[2] + q.n[2] * out]; return m.v(p, tone(mix(mix(turf, MOSS, 0.5 * soft(p, 5, 7 + j)), ROOT, e), l * (0.84 + 0.32 * soft(p, 1.9, 11 + 2 * j))), norm(add(q.n, [0, 1.3 * up, 0])), 0, d > 1 && d < 8 ? 0.6 : 0.95); }));
-  for (let j = 0; j + 1 < ids.length; j++) for (let k = 0; k < Q.length; k++) { const q = (k + 1) % Q.length; m.quad(ids[j][k], ids[j + 1][k], ids[j + 1][q], ids[j][q]); }
+  // (`near`: for each corner of `edge`, 1 where one walks close by it: there the turf's edge is drawn blade by blade)
+  const close = detail === 2 ? list(P.near) : [], fine = Q.map((_, k) => close[k] === 1 && close[(k + 1) % Q.length] === 1);
+  for (let j = 0; j + 1 < ids.length; j++) for (let k = 0; k < Q.length; k++) { if (fine[k] && j) continue; const q = (k + 1) % Q.length; m.quad(ids[j][k], ids[j + 1][k], ids[j + 1][q], ids[j][q]); }
+  if (fine.some(Boolean)) fringe(m, { Q: Q.map((q) => q.p), n: Q.map((q) => q.n), rows: ids.slice(1).map((r) => r.map((i): V3 => [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]])), fine, turf, ph });
   // ---- the rock itself, and what it runs out into besides its deepest point
   const thick = (a: number) => { const e = E.at(a); return thickAt([e.x, e.y, e.z]); }, wall = { len: E.len, k: K, out: (a: number) => E.at(a).n, rim: (a: number): [number, number] => { const e = E.at(a), o = 0.7 * big; return [e.x - e.n[0] * o, e.z - e.n[1] * o]; }, top: (a: number) => E.at(a).y - 0.45 - (detail ? 0.55 * thick(a) : 0) },
     /** An outline about a place, kept so far inside the edge. */
@@ -286,24 +341,33 @@ const islebody: Model = (seed, P) => {
       const [k0, k1] = [(i - 1 + A.length) % A.length, i % A.length], a0 = A[k0] - (i ? 0 : TAU), a1 = A[k1] + (i < A.length ? 0 : TAU), col = (k: number) => { let [p, q] = [0, hung.rows.length - 1]; while (q - p > 1) { const c = (p + q) >> 1; hung.rows[c][k][1] > y ? (p = c) : (q = c); } const [f, g] = [hung.rows[p][k], hung.rows[q][k]]; return mix(f, g, clamp((f[1] - y) / Math.max(1e-6, f[1] - g[1]))); }, r = mix(col(k0), col(k1), clamp((a - a0) / Math.max(1e-6, a1 - a0)));
       return { p: mix(lip, [r[0], y, r[2]], s), n };
     };
-    // the turf's own fringe, a tuft every hand or two near by
-    if (detail === 2) for (let s = 0, i = 0; s < E.len; i++) {
-      const e = (q: number) => h1(i * 3.71 + q * 7.9 + ph), a = (s / E.len) * TAU, at = E.at(a), n: V3 = [at.n[0], 0, at.n[1]], side: V3 = [-n[2], 0, n[0]], t = thickAt([at.x, at.y, at.z]), low = e(1) < 0.45, foot: V3 = [at.x + n[0] * (low ? 0.45 : 0.3), at.y - (low ? 0.35 * t : -0.02), at.z + n[2] * (low ? 0.45 : 0.3)], l = (low ? 0.9 : 0.8) + 1.1 * e(3) ** 2, w = 0.3 + 0.4 * e(4), tip = add(foot, add([0, -l, 0], add(mul(n, 0.3 * l), mul(side, 0.7 * l * (e(5) - 0.5))))), c = mix(mix(turf, MOSS, 0.55 * e(6)), hex("#a39a5c"), 0.45 * e(7) ** 2), nl = norm(add(n, [0, 0.9, 0]));
-      m.stroke(m.v(along(foot, side, -w), tone(c, 0.8), nl, 0.1, 0.8), m.v(tip, tone(c, 0.94 + 0.2 * e(8)), nl, 0.3, 1), m.v(along(foot, side, w), tone(c, 0.8), nl, 0.1, 0.8), i);
-      s += 0.3 + 0.42 * e(9);
+    const closeBy = (u: number) => { if (!fine.some(Boolean)) return false; const e = E.at((((u / E.len) % 1) + 1) % 1 * TAU); let b = 0, d = 1e9; for (let i = 0; i < Q.length; i++) { const c = (Q[i].p[0] - e.x) ** 2 + (Q[i].p[2] - e.z) ** 2; if (c < d) (d = c), (b = i); } return fine[b]; };
+    // the turf's own fringe: narrow tufts, two or three together, a step or less apart
+    if (detail === 2) { const far = [0]; E.P.forEach((p, i) => { const q = E.P[(i + 1) % E.P.length]; far.push(far[i] + Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); });
+      for (let s = 0, i = 0, k = 0; s < E.len; i++) {
+        const e = (q: number) => h1(i * 3.71 + q * 7.9 + ph), a = (s / E.len) * TAU, at = E.at(a), n: V3 = [at.n[0], 0, at.n[1]], side: V3 = [-n[2], 0, n[0]], t = thickAt([at.x, at.y, at.z]);
+        while (k + 1 < Q.length && far[k + 1] <= s) k++;
+        if (!(every === 1 && fine[k])) for (let b = 0; b < 2 + (e(1) > 0.6 ? 1 : 0); b++) {
+          const g = (q: number) => h1(i * 5.13 + b * 17.7 + q * 7.9 + ph), low = g(1) < 0.45, foot = add(add([at.x, at.y - (low ? 0.35 * t : -0.02), at.z], mul(n, low ? 0.45 : 0.3)), mul(side, 0.7 * (g(9) - 0.5))), l = 0.5 + 1.0 * g(3) ** 2, w = 0.09 + 0.14 * g(4), tip = add(foot, add([0, -l, 0], add(mul(n, 0.3 * l), mul(side, 0.7 * l * (g(5) - 0.5))))), c = mix(mix(turf, MOSS, 0.55 * e(6)), hex("#a39a5c"), 0.45 * g(7) ** 2), nl = norm(add(n, [0, 0.9, 0]));
+          m.stroke(m.v(along(foot, side, -w), tone(c, 0.8), nl, 0.1, 0.8), m.v(tip, tone(c, 0.94 + 0.2 * g(8)), nl, 0.3, 1), m.v(along(foot, side, w), tone(c, 0.8), nl, 0.1, 0.8), i + b);
+        }
+        s += 0.4 + 0.5 * e(9);
+      }
     }
     const seeps: Seep[] = [];
     for (let s = 20 * h1(ph * 3), i = 0; s < E.len - 8; i++) { const e = (q: number) => h1(i * 5.3 + q * 3.1 + ph), w = big * (6 + 17 * e(1) ** 1.3), long = big * (3.5 + 11 * e(2) ** 1.8); if (e(3) < 0.8) seeps.push({ from: s, to: Math.min(E.len - 1, s + w), y: (u) => E.at((u / E.len) * TAU).y - 0.35, long: () => long }); s += w + big * (8 + 46 * e(4) ** 1.8); }
     // (thick in the middle and thin at both ends)
     const full = (u: number) => { const q = seeps.find((s) => u >= s.from && u <= s.to); return q ? 0.18 + 0.72 * Math.sin((Math.PI * (u - q.from)) / (q.to - q.from)) ** 0.8 : 0.2; };
-    if (detail === 2) hangings(m, W, seeps, { seed: seed + 3, detail: broad ? 0 : 1, full: (u: number) => (broad ? 0.72 : 1) * full(u), sunk: 0.5 });
+    if (detail === 2) hangings(m, W, seeps, { seed: seed + 3, detail: (u: number) => (closeBy(u) ? 3 : broad ? 0 : 1), full: (u: number) => (broad ? 0.72 : 1) * full(u), sunk: 0.5 });
     // (from afar the same green, a few broad strokes)
     else seeps.forEach((q, g) => { for (let u = q.from, i = 0; u < q.to; i++) { const e = (k: number) => h1(i * 4.3 + g * 9.1 + k * 3.7 + ph), a = W(u, q.y(u)), y = q.y(u) + 0.3, l = q.long!(u) * (0.35 + 0.65 * Math.sin((Math.PI * (u - q.from)) / (q.to - q.from))) * (0.6 + 0.6 * e(1)), w = big * (1.1 + 1.1 * e(2)), side: V3 = [-a.n[2], 0, a.n[0]], foot: V3 = [a.p[0] + 0.5 * a.n[0], y, a.p[2] + 0.5 * a.n[2]], b = W(u, y - l), c = tone(mix(turf, MOSS, 0.5 + 0.4 * e(3)), 0.62 + 0.3 * e(4)); m.stroke(m.v(along(foot, side, -w), c, a.n, 0.05, 0.8), m.v([b.p[0] + 0.7 * a.n[0], y - l, b.p[2] + 0.7 * a.n[2]], tone(c, 1.15), a.n, 0.15, 1), m.v(along(foot, side, w), c, a.n, 0.05, 0.8), i); u += big * (1.1 + 1.6 * e(5)); } });
   // roots, a few together
     for (let g = 0, G1 = Math.round(5 * Math.max(1, K)); g < G1; g++) for (let i = 0, n = detail === 2 ? 5 : 2; i < n; i++) {
-      const u0 = ((g + 0.7 * h1(g * 3.3 + ph)) / G1) * E.len + 2.2 * (i - 2) + 1.6 * h1(i * 5 + g), l = big * (4 + 13 * h1(i * 7.3 + g * 3 + ph) ** 1.7), w = big * (0.16 + 0.22 * h1(i * 3.7 + g)), s = detail === 2 ? 7 : 3, y0 = E.at((u0 / E.len) * TAU).y - 0.6;
-      const p = Array.from({ length: s + 1 }, (_, j): V3 => { const q = j / s, y = y0 - l * q ** 1.25, r = W(u0 + 1.6 * Math.sin(q * 5 + i * 2 + g) * q, y); return along(r.p, r.n, 0.25 + w + 0.9 * q * h1(i + g * 3)); });
-      tube(m, { p, r: p.map((_, j) => lerp(w, 0.012, (j / s) ** 0.8)), w: p.map(() => 0) }, 3, (j, k) => tone(j < 2 ? mix(ROOT, turf, 0.3) : ROOT, 0.85 + 0.25 * h1(j * 3 + k * 5 + i)), { open: 0.85 });
+      const u0 = ((g + 0.7 * h1(g * 3.3 + ph)) / G1) * E.len + 2.2 * (i - 2) + 1.6 * h1(i * 5 + g), l = big * (4 + 13 * h1(i * 7.3 + g * 3 + ph) ** 1.7), w = big * (0.16 + 0.22 * h1(i * 3.7 + g)), by = detail === 2 && closeBy(u0), s = by ? 16 : detail === 2 ? 7 : 3, y0 = E.at((u0 / E.len) * TAU).y - 0.6;
+      const p = Array.from({ length: s + 1 }, (_, j): V3 => { const q = j / s, y = y0 - l * q ** 1.25, r = W(u0 + 1.6 * Math.sin(q * 5 + i * 2 + g) * q, y); return along(r.p, r.n, j ? 0.25 + w + 0.9 * q * h1(i + g * 3) : -0.9); });
+      // (its first point lies in the earth: it comes out of it, and has no end to be seen. Close by it bends, and has no elbows)
+      if (by) for (let t = 0; t < 2; t++) for (let j = 2; j < s; j++) p[j] = mix(p[j], mix(p[j - 1], p[j + 1], 0.5), 0.6);
+      tube(m, { p, r: p.map((_, j) => lerp(w, 0.012, (j / s) ** 0.8)), w: p.map(() => 0) }, by ? 6 : 3, (j, k) => tone(j < 2 ? mix(ROOT, turf, 0.3) : ROOT, 0.85 + 0.25 * h1(j * 3 + k * 5 + i)), { open: 0.85 });
     }
   }
   return m.done();
