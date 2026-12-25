@@ -101,6 +101,9 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
 }
 /** (`film --path`; read before the first page opens, so that it is packed with a job for the laptop) */
 const PATH = opt("path", "") ? JSON.parse(readFileSync(opt("path"), "utf8")) : null;
+// (what is played, acts/*.js: read before the page is opened, or the owner's laptop does not have it)
+const ACT = opt("act", "") ? opt("act").split(",").map((f) => readFileSync(resolve(f), "utf8")).join("\n") : null,
+  ACTS = what.includes("acts") ? opt("names", "walk,bridge,stones,cliff,rest,herd,fast").split(",").map((name) => { const read = (n) => readFileSync(join(HERE, "acts", `${n}.js`), "utf8"), text = read(name), [, km, secs] = text.match(/^\/\/ ([\d.]+) ([\d.]+) /); return { name, km: Number(km), secs: Number(secs), text: `${read("rig")}\n${text}` }; }) : [];
 let from = HERE, REC;
 // (a recording drawn again: the day, the version and the page's options are the recording's)
 if (what.includes("replay")) {
@@ -1328,9 +1331,8 @@ try {
   }
   if (what.includes("acts")) {
     // films that are played (acts/*.js; their first line says where each is and how long), one after the other on one page: --names=walk,bridge,... (none: all) --out=PREFIX (PREFIX-walk.mp4 ...) --crf=17
-    const at0 = join(from, "acts"), rig = readFileSync(join(at0, "rig.js"), "utf8"), names = opt("names", "walk,bridge,stones,cliff,rest,herd,fast").split(",");
-    for (const name of names) {
-      const text = readFileSync(join(at0, `${name}.js`), "utf8"), [, km, secs] = text.match(/^\/\/ ([\d.]+) ([\d.]+) /), count = Math.round(Number(secs) * 30), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", `${opt("out", "act")}-${name}.mp4`], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
+    for (const { name, km, secs, text } of ACTS) {
+      const count = Math.round(secs * 30), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", `${opt("out", "act")}-${name}.mp4`], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
       await page.evaluate(async ([km, code]) => {
         const P = painted, rest = () => new Promise((f) => setTimeout(f, 3)); P.acted?.();
         await P.stand(km * 1000); while (P.busy()) P.step(0), await rest(); P.walk(true, 1);
@@ -1338,7 +1340,7 @@ try {
         P.step = (dt) => { if (us) Object.assign(P.eye, us); own(dt); t += dt; const e = P.eye, c = dt ? (P.cam1 = play(t, dt)) : P.cam1; us = { x: e.x, z: e.z, yaw: e.yaw, pitch: e.pitch }; c ? P.be({ further: 2.4, going: 1.35, ...c }) : P.be(); };
         P.acted = () => { P.step = own; P.be(); delete P.party.step; P.party.staged = false; P.party.look = undefined; P.party.resting = false; };
         for (let i = 0; i < 150; i++) { P.step(1 / 30); if (i < 130) (dev.run = style.draw = () => {}), P.draw(1 / 30), delete dev.run, delete style.draw; else P.draw(1 / 30); while (P.busy()) { P.step(0); await rest(); } if (i % 5 === 0) await rest(); }
-      }, [Number(km), `${rig}\n${text}`]);
+      }, [km, text]);
       for (let i = 0; i < count; i += 10) {
         const part = await page.evaluate(async (n) => { const P = painted, c = document.getElementById("view"), out = []; for (let k = 0; k < n; k++) { P.step(1 / 30); P.draw(1 / 30); while (P.busy()) { P.step(0); await new Promise((f) => setTimeout(f, 3)); } out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); } return out; }, Math.min(10, count - i));
         for (const j of part) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
@@ -1387,7 +1389,7 @@ try {
         while (P.busy()) { P.step(0); await rest(); }
         if (i % 5 === 0) await rest();
       }
-    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0)), opt("glide", "") ? opt("glide").split(",").map(Number) : null, count / fps, PATH, opt("act", "") ? opt("act").split(",").map((f) => readFileSync(resolve(f), "utf8")).join("\n") : null]);
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0)), opt("glide", "") ? opt("glide").split(",").map(Number) : null, count / fps, PATH, ACT]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < count; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {
