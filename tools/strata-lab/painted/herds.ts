@@ -300,6 +300,12 @@ export class Herds {
     const h = this.g.height(x, z);
     return Array.from({ length: 12 }, (_, k) => k * 0.5236).every((a) => [30, 45, 60, 75, 95, 120].some((r) => this.g.height(x + r * Math.cos(a), z + r * Math.sin(a)) < h - 20));
   };
+  /** Whether somebody can stand there and all about it within `r` metres is ground, no more than a step lower or higher: not at the edge of a cliff, nor over it. (Three stood on a cliff path and looked out, the third over the edge and
+   * laid flat along the rock, 2026-12-25; and four over the sea of cloud.) */
+  private firm = (x: number, z: number, r: number) => {
+    const h = this.g.height(x, z);
+    return !this.g.ledge(x, z) && [r / 2, r].every((d) => Array.from({ length: 8 }, (_, k) => k * 0.785).every((a) => Math.abs(this.g.height(x + d * Math.cos(a), z + d * Math.sin(a)) - h) < 0.35 + 0.75 * d));
+  };
   /** Where a wader stands: dry, with water within a few steps. */
   private shore = (x: number, z: number) => {
     const { kind, height } = this.g;
@@ -342,7 +348,7 @@ export class Herds {
       this.casts.set(
         kind,
         this.get(kind).then((p) => {
-          const cast = new Cast(p);
+          const cast = new Cast(p, /^(walker|party|folk-(?!hauler|poler))/.test(kind));
           this.waiting.push({ cast, left: [...cast.tex] });
           return cast;
         }),
@@ -695,7 +701,7 @@ export class Herds {
             // (on ground that stands up from what lies behind it, so that they are seen against the view)
             up = this.g.height(x, z),
             // (and all of them in the picture: not under its lower edge, where the land falls away before us)
-            v = !this.free(x, z) || !this.free(x + 2, z + 1) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
+            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.firm(x, z, 3.2) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
           if (v > most) (most = v), (best = [x, z, side]);
         }
         if (best)
