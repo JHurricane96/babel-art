@@ -741,9 +741,19 @@ export class Herds {
     this.n++;
     void dt;
   }
+  /** Where a storm that is coming goes to (radians, from north toward east): nobody then runs toward it, whatever made them run. (The first film of it: horses shied from us, straight at the dark.) */
+  storm?: number;
+  private before(h: Stand, w: Walker, to: number) {
+    for (let k = 0; k < 9; k++) {
+      const a = to + (k % 2 ? 1 : -1) * 0.17 * Math.ceil(k / 2), l = 84 + 24 * hash2(k, h.site, 73);
+      if (h.herd.run!(Math.sin(a) * l, Math.cos(a) * l, w.now)) return (h.next = w.now + 90), true;
+    }
+    return false;
+  }
   /** Away with them, some sixty metres or more: across before us, or away from us. */
   off(h: Stand, w: Walker, across: boolean) {
     if (!h.herd.run) return false;
+    if (this.storm !== undefined) return this.before(h, w, this.storm);
     const from = Math.atan2(h.herd.home.x - w.x, h.herd.home.z - w.z),
       side = Math.sin(from - w.yaw) > 0 ? -1 : 1;
     for (let k = 0; k < 9; k++) {
@@ -757,13 +767,8 @@ export class Herds {
   flee(w: Walker, to: number) {
     for (const h of this.all) {
       if (!h.herd.run || h.of || h.until !== undefined || w.now < (this.fled.get(h) ?? 0)) continue;
-      if (!this.fled.has(h)) { this.fled.set(h, w.now + 5 * hash2(h.site, 3, 71)); continue; }
-      let off = false;
-      for (let k = 0; k < 9 && !off; k++) {
-        const a = to + (k % 2 ? 1 : -1) * 0.17 * Math.ceil(k / 2), l = 84 + 24 * hash2(k, h.site, 73);
-        off = h.herd.run(Math.sin(a) * l, Math.cos(a) * l, w.now);
-      }
-      this.fled.set(h, w.now + (off ? 8 : 2)), (h.next = w.now + 90);
+      if (!this.fled.has(h)) { this.fled.set(h, w.now + 4 * hash2(h.site, 3, 71)); continue; }
+      this.fled.set(h, w.now + (this.before(h, w, to) ? 8 : 2)), (h.next = w.now + 90);
     }
   }
   private fled = new WeakMap<Stand, number>();

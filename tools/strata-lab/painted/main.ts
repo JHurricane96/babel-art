@@ -1532,8 +1532,10 @@ function advance(dt: number) {
     if (squall.shown) {
       (h.from = squall.goes + Math.PI), (h.hush = squall.dark > 0.75);
       for (const t of [27, 33, 40]) if (squall.t >= t && fled < t && squall.t < t + 4) (fled = t), life.before(h);
-      if (squall.t > 30 && squall.t < 53) herds.flee(walker(), squall.goes);
-    } else fled = 0;
+      // (they are off before its shade is over them, some 32 s on its clock)
+      herds.storm = squall.t < 53 ? squall.goes : undefined;
+      if (squall.t > 23 && squall.t < 53) herds.flee(walker(), squall.goes);
+    } else (fled = 0), (herds.storm = undefined);
     life.step(h), herds.step(walker(), dt), works.step(walker(), origin);
   }
   light.turn(dt / 3);
