@@ -11,12 +11,12 @@ export type Wall = (u: number, y: number) => { p: V3; n: V3 };
 export interface Seep { from: number; to: number; y: (u: number) => number; long: (u: number) => number }
 
 /** Moss in the shade, ferns, the young ones in the light, and the bluish of what grows where it drips. */
-const GREENS = colours("#2f5a2c", "#4f8a34", "#86b545", "#c3d765"),
-  COOL = hex("#4c8a68"),
-  DRY = hex("#a9a04a");
+const GREENS = colours("#1f4326", "#386b30", "#62913c", "#9db454"),
+  COOL = hex("#37705a"),
+  DRY = hex("#8d8440");
 
-/** `bare`: where nothing may hang (before a mouth in the wall, say). */
-export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; detail: number; bare?: (u: number, y: number) => boolean }) {
+/** `bare`: where nothing may hang (before a mouth in the wall, say). `full`: how thickly it grows there (0 to 1): 1 a curtain with hardly a gap in it. `sunk`: how far its edges go into the wall (m): more where the wall is drawn more roughly than `W` knows it. */
+export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; detail: number; bare?: (u: number, y: number) => boolean; full?: (u: number) => number; sunk?: number }) {
   const { detail, seed } = o,
     R = rng(seed * 733 + 11),
     ROW = [1.6, 0.62, 0.34][detail],
@@ -27,10 +27,10 @@ export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; det
     // tongues side by side, broad and narrow, some grown together, bare rock between others
     const all: { u: number; w: number; L: number; f: number }[] = [];
     for (let u = S.from, i = 0; u < S.to; i++) {
-      const w = 1.3 + 3.4 * R() ** 1.6, mid = u + w / 2, L = Math.max(1.2, S.long(mid) * (0.22 + 0.78 * R() ** 1.1)), gap = R() < 0.34 ? 0.4 + 2 * R() : -0.35 * w;
+      const f = o.full?.(u) ?? 0.4, w = 1 + (3 + 2.5 * f) * R() ** 1.8, mid = u + w / 2, L = Math.max(1.2, S.long(mid) * (0.16 + 0.84 * R() ** (1.5 - 0.6 * f))), gap = R() < 0.5 * (1 - f) + 0.04 ? 0.4 + 2.4 * R() * (1.2 - f) : -(0.3 + 0.25 * f) * w;
       if (mid + w / 2 < S.to) all.push({ u: mid, w, L, f: i * 7.3 + k * 31 + seed });
       // (and the moss along the seep itself, that joins them)
-      if (gap < 0 && R() < 0.8) all.push({ u: mid + w / 2, w: 2.4 + 2 * R(), L: 1.1 + 1.3 * R(), f: i * 7.3 + 3.1 + k * 31 + seed });
+      if (gap < 0 && R() < 0.8 + 0.2 * f) all.push({ u: mid + w / 2, w: 2.4 + (2 + 2 * f) * R(), L: (1.1 + 1.3 * R()) * (1 + f), f: i * 7.3 + 3.1 + k * 31 + seed });
       u += w + gap;
     }
     for (const T of all) {
@@ -52,7 +52,7 @@ export function hangings(m: Mesh, W: Wall, seeps: Seep[], o: { seed: number; det
         faces = (a: number, v: number, q: { u: number; y: number; h: number; n: V3 }, s: V3): V3 => { const e = 0.18, hx = (out(clamp(a + e / Math.max(0.3, half(v)), -1, 1), v, q.u + e, q.y) - q.h) / e, hy = (q.h - out(a, v, q.u, q.y - e)) / e; return norm(add(add(q.n, mul(s, clamp(-hx, -1.2, 1.2))), [0, clamp(-hy, -0.9, 1.3), 0])); };
       // what is behind the leaves: the moss they grow in, in the shade
       const N = [2, 3, 5][detail], M = Math.max(2, Math.round(T.L / [3.2, 1.3, 0.6][detail])),
-        G = Array.from({ length: M + 1 }, (_, j) => Array.from({ length: N + 1 }, (_, i) => { const a = -1 + (2 * i) / N, v = (j / M) * 0.97, q = at(a, v, -0.1), s = side(a, v); return { q, i: o.bare?.(q.u, q.y) ? -1 : m.v(q.p, tone(mix(GREENS[0], GREENS[1], 0.25 + 0.6 * vnoise(q.u * 1.7, q.y * 1.7, 24)), 0.95), faces(a, v, q, s), 0, 0.66) }; }));
+        G = Array.from({ length: M + 1 }, (_, j) => Array.from({ length: N + 1 }, (_, i) => { const a = -1 + (2 * i) / N, v = (j / M) * 0.97, q = at(a, v, i && i < N && j && j < M ? -0.1 : -(o.sunk ?? 0.1)), s = side(a, v); return { q, i: o.bare?.(q.u, q.y) ? -1 : m.v(q.p, tone(mix(GREENS[0], GREENS[1], 0.25 + 0.6 * vnoise(q.u * 1.7, q.y * 1.7, 24)), 0.95), faces(a, v, q, s), 0, 0.66) }; }));
       for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const c = [G[j][i].i, G[j][i + 1].i, G[j + 1][i + 1].i, G[j + 1][i].i]; if (Math.min(...c) >= 0) m.quad(c[0], c[1], c[2], c[3]); }
       // the ferns: row over row, each hanging over the one below, pale where the light gets at them
       const rows = Math.max(2, Math.round(T.L / ROW));
@@ -102,5 +102,5 @@ const hanggreen: Model = (seed, P) => {
   ], { seed, detail });
   return m.done();
 };
-export const HANGING_BUDGET: Record<string, number[]> = { hanggreen: [280, 1500, 5000] };
+export const HANGING_BUDGET: Record<string, number[]> = { hanggreen: [320, 1500, 5000] };
 export const HANGING: Record<string, Model> = { hanggreen };
