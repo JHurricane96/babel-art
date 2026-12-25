@@ -1558,13 +1558,15 @@ try {
         for (let k = 0; (P.busy() || k < 60) && k < 6000; k++) P.step(0), await rest(1);
         P.calm(true); for (let k = 0; k < 6; k++) P.draw(1 / 30); st.was ??= st.draw; const paint = st.draw; st.draw = () => ""; P.walk(true, pace);
         for (let k = 0; k < 45; k++) { P.step(1 / 30); P.draw(1 / 30); await rest(4); }
-        const o = { km, name: document.getElementById("place").textContent, frames: 0, skipped: 0, by: Object.fromEntries(ways.map(([n]) => [n, 0])), hit: 0, worst: [], each: [] }, from = P.where().day; let took = 0;
+        const o = { km, name: document.getElementById("place").textContent, frames: 0, skipped: 0, lit: 0, by: Object.fromEntries(ways.map(([n]) => [n, 0])), hit: 0, worst: [], each: [] }, from = P.where().day; let took = 0;
         for (let n = 0; n < secs * 30; n++) {
           const t = performance.now(), was = { ...P.origin() }, lists = [P.wood().was, P.low().was].map((q) => `${q.x} ${q.z}`).join(), use = L.woodAt.map((q) => q.use).join(), notes = P.notes.length;
           P.step(1 / 30); const now = P.origin();
           if (now.x !== was.x || now.z !== was.z) { P.draw(1 / 30); o.skipped++; continue; }
-          P.pose(1 / 30); const p = cam.position.clone(), q = cam.quaternion.clone(), a = take();
+          const lit = L.flash.intensity; P.pose(1 / 30); const p = cam.position.clone(), q = cam.quaternion.clone(), a = take();
           P.draw(1 / 30); const p1 = cam.position.clone(), q1 = cam.quaternion.clone(); cam.position.copy(p); cam.quaternion.copy(q); cam.updateMatrixWorld(); const b = take(); cam.position.copy(p1); cam.quaternion.copy(q1); cam.updateMatrixWorld();
+          // (lightning is meant to come at once)
+          if (Math.abs(L.flash.intensity - lit) > 0.004) { o.lit++; continue; }
           const hits = ways.map(([n], i) => { const h = jumps(a[i], b[i]); o.by[n] += h.length; return h; }), h = hits[0]; o.frames++; o.each.push(h.length); if (h.length) o.hit++;
           if (h.length) { const why = [[P.wood().was, P.low().was].map((q) => `${q.x} ${q.z}`).join() !== lists && "chosen anew", L.woodAt.map((q) => q.use).join() !== use && "far shadows anew", ...P.notes.slice(notes).map((q) => q.what)].filter(Boolean).join("+");
             const e = { n: h.length, s: Math.max(...h.map((q) => q[2])), at: P.where().day, why, x: Math.min(...h.map((q) => q[0])), y: Math.min(...h.map((q) => q[1])), x1: Math.max(...h.map((q) => q[0])), y1: Math.max(...h.map((q) => q[1])), without: hits.slice(1).map((q) => q.length) };
@@ -1577,7 +1579,7 @@ try {
     }, [opt("at", "11.3").split(",").map(Number), pace, Number(opt("s", 6)), !!opt("out", ""), args.includes("--long")]);
     for (const o of r) {
       const all = o.by.all;
-      tell(!all, `${o.name}, ${o.gone.toFixed(0)} m on at ${pace}x: ${all} squares of 1/80 of the width jump, in ${o.hit} of ${o.frames} frames${o.skipped ? ` (${o.skipped} not looked at)` : ""}; ${o.took.toFixed(0)} ms a frame${all && o.by.sharp !== undefined ? `; without sharp shadows ${o.by.sharp}, without trees ${o.by.trees}, without low things ${o.by.low}, without grass ${o.by.grass}` : ""}`);
+      tell(!all, `${o.name}, ${o.gone.toFixed(0)} m on at ${pace}x: ${all} squares of 1/80 of the width jump, in ${o.hit} of ${o.frames} frames${o.skipped ? ` (${o.skipped} not looked at)` : ""}${o.lit ? ` (and ${o.lit} with lightning, left out)` : ""}; ${o.took.toFixed(0)} ms a frame${all && o.by.sharp !== undefined ? `; without sharp shadows ${o.by.sharp}, without trees ${o.by.trees}, without low things ${o.by.low}, without grass ${o.by.grass}` : ""}`);
       for (const [i, e] of o.worst.entries()) { console.log(`     ${e.n} squares, by ${e.s.toFixed(0)} at most, at ${(e.at / 1000).toFixed(3)} km, x ${e.x}-${e.x1}, up ${e.y}-${e.y1}; ${e.without.length ? `without sharp, trees, low, grass: ${e.without.join(", ")}; ` : ""}${e.why || "by itself"}`); if (e.url) writeFileSync(`${opt("out")}-${o.km}-${i}.jpg`, Buffer.from(e.url.split(",")[1], "base64")); }
     }
     console.log(since());
