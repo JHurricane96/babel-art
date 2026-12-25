@@ -119,7 +119,7 @@ function bound(ph: number, z: number): { foot: V3; toe: number } {
     v = [0, 1, 2].map((q) => 0.5 * (2 * G(0)[q] + (G(1)[q] - G(-1)[q]) * f + (2 * G(-1)[q] - 5 * G(0)[q] + 4 * G(1)[q] - G(2)[q]) * f * f + (3 * G(0)[q] - G(-1)[q] - 3 * G(1)[q] + G(2)[q]) * f ** 3));
   return { foot: [v[0], Math.max(v[1], 0.08 + 0.12 * Math.max(0, Math.sin(v[2]))), z], toe: v[2] };
 }
-const running = (u: number): Doing => {
+export const running = (u: number): Doing => {
   const [a, b] = [bound(u, 0.07), bound(u + 0.5, -0.07)],
     // bent at the elbows, each against the leg of its side
     hand = (ph: number, s: number): V3 => {
