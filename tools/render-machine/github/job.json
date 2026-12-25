@@ -1,15 +1,15 @@
 {
- "at": "2026-12-25T09:52:59.733Z",
- "parts": 2,
- "frames": 2,
+ "at": "2026-12-25T10:29:06.448Z",
+ "parts": 8,
+ "frames": 8,
  "fps": 1,
  "limit": 1100,
- "commit": "6b796a53b07625403719620494b9c493bd75dda5",
+ "commit": "709d0c123fbbe7a70a6f4f167230414c89af83aa",
  "run": [
   "../tools/strata-lab/painted/fan.mjs",
   "part",
   "--n={from}",
   "--file={out}",
-  "--list=WyJ3YWxrLm1qcyBvbndhcmQgLS1hdD0zNC43OCAtLWZhcj0yNCAtLXBhY2U9NiAtLXNlZWQ9MjAyNjEyMjQgLS1wYXRpZW50IC0tb3V0PXAiLCJ3YWxrLm1qcyBvbndhcmQgLS1hdD0zNC43NiAtLWZhcj0yNCAtLXBhY2U9NiAtLXNlZWQ9MjAyNjEyMjQgLS1wYXRpZW50IC0tb3V0PXAiXQ=="
+  "--list=WyJ3YWxrLm1qcyBvbndhcmQgLS1hdD0zNC44IC0tZmFyPTEyIC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQgLS1vdXQ9cCIsIndhbGsubWpzIG9ud2FyZCAtLWF0PTM0LjIyIC0tZmFyPTEyIC0tc2VlZD0yMDI2MTIyNCAtLXBhdGllbnQgLS1vdXQ9cCIsIndhbGsubWpzIG9ud2FyZCAtLWF0PTM1LjQgLS1mYXI9MTIgLS1zZWVkPTIwMjYxMjI0IC0tcGF0aWVudCAtLW91dD1wIiwid2Fsay5tanMgb253YXJkIC0tYXQ9Ni4xIC0tZmFyPTEyIC0tc2VlZD0yMDI2MTIyNSAtLXBhdGllbnQgLS1vdXQ9cCIsIndhbGsubWpzIHNlYW1zIC0tc2VlZD0yMDI2MTIyNSIsIndhbGsubWpzIGxhY2tzIC0tc2VlZD0yMDI2MTIyNSIsIndhbGsubWpzIGJlaGluZCAtLXNlZWQ9MjAyNjEyMjQiLCJ3YWxrLm1qcyBncmFzcyAtLXNlZWQ9MjAyNjEyMjQgLS1hdD0xNC4yLDE1LjQiXQ=="
  ]
 }
