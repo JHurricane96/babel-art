@@ -376,7 +376,9 @@ vec3 groundAt(vec2 p, float d, vec3 stone, out float grass, out float wet) {
   #ifndef POOL
   if (fine && bs == 255) bs = by1;
   #endif
-  float high = fine ? landH(p) : 0.0;
+  #ifndef POOL
+  float high = fine && within(g0, p) ? readH(h0, g0, p) : -1e9; // (not by landH: that reads all three grids, and the water's program has no room for them, limits.mjs)
+  #endif
   for (int k = 0; k < 4; k++) {
     ivec2 o = i + ivec2(k & 1, k >> 1); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, clamp(o, ivec2(0), ivec2(int(g2.w) - 1)), 0)).rg * 255.0 + 0.5;
     float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y), a, b; int bi = int(t.y); if (bi == 255) bi = bs == 255 ? 0 : bs;
