@@ -891,13 +891,13 @@ function islands(): Top[] {
   });
 }
 const FLOODED = AT["Flooded forest"] + 1;
-/** How thick the flooded forest stands at a place (0 to 1; -1: it is not there, or this is not it). */
+/** How thick the flooded forest stands at a place (0 to 1; -1: it is not there, or this is not it): none within 10 m of the way, or one walks through crowns some 8 m to each side (a mark of the owner's, 2026-12-25). */
 export function floodedAt(x: number, z: number) {
   const o = ways.get(FLOODED);
   if (!o) return -1;
   o.way.ask(x, z);
   const s = o.way.in(o.way.s);
-  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodWood({ x, z, s, d: o.way.d * o.side });
+  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodWood({ x, z, s, d: o.way.d * o.side }) * smooth(10.5, 15, Math.abs(o.way.d));
 }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {
