@@ -47,6 +47,8 @@ e.g. we don't make golden plains hilly... Let's get concept art for all." So sti
 plateau with sand pouring over it in the dunes; a village on top of the flower hills; maple lakes at different heights joined by falls; a glacier's front and
 crevasses on the ice; a gorge crossed on a fallen trunk in the giant forest; one long cliff across the golden plains, which stay level; one tall island of rock in the mirror
 flats, which stay flat), and in the high five the walk itself going up.
+**The first climb stands (2026-12-25, not in staging yet; the owner sees it before anything else is built).** `painted/climb.ts` finds, in each day's own High peaks, a place high over the land that can be reached no steeper than a path is; the path is cut
+into the mountainside (`vista/bench.ts`), and the day's walk goes up it and down again: tomorrow's 142 m up, in five long bends. Seven of ten days have one so far. A page that finds no day's file has a day without.
 **The owner has said yes to all twelve (2026-12-25, on the board).** They go through the same three stops as every big thing: the pictures (done), one real place, the whole world. First the High peaks: a way that
 climbs to a ledge high over the valley, as that asks for no new land, only for a way that goes up; what is learnt there serves the other four high ones (Jungle towers, Fire land, Rice terraces, Red rock towers). Then
 what the land must learn, one at a time: a long step (dunes, golden plains), water at several heights with falls (maple lakes), an upright front and cracks (ice), a gorge crossed on a trunk (giant forest), steeper
