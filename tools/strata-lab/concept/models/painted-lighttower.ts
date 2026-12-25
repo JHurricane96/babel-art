@@ -28,7 +28,7 @@ const HIGH = [8.3, 7.7, 8.9, 8.8],
 export const lightFire = (seed: number, _P: Params = {}): V3 | undefined => (four(seed) < 3 ? [0, FIRE[four(seed)], 0] : undefined);
 
 /** Limewash over the stone: gone at the foot and where the rain drives, rust under the irons, green where it stays wet. */
-const limed = (ph: number, H: number, fire: V3): Skin => {
+const limed = (ph: number, H: number, fire: V3 = [0, -9, 0]): Skin => {
   const bare = salted(ph, fire, 1.2);
   return (p, n, shut, k, b) => {
     const a = Math.atan2(p[2], p[0]), t = b?.tint ?? h1(k), run = h1(Math.round(a * 6.5) * 3.7 + ph), wet = 0.5 + 0.5 * Math.cos(a - Math.PI), c = tone(ramp(LIME, 0.35 + 0.5 * t + 0.1 * n[1] - (shut ? 0.35 : 0)), mottle(p, 0.35, ph));
@@ -42,7 +42,7 @@ const limed = (ph: number, H: number, fire: V3): Skin => {
 const lighttower: Model = (seed, P) => {
   const Y = yard(seed, P), D = Y.detail, habit = four(seed), square = habit === 0 || habit === 3, H = HIGH[habit], R = rng(Math.floor(seed) * 71 + 23), blocks: Block[] = [], feet: V3[] = [], fire = lightFire(seed), lit = Y.lit > 0.02 && !!fire;
   const r = [(y: number) => lerp(1.82, 1.14, clamp(y / H) ** 0.8), (y: number) => lerp(1.78, 1.08, clamp(y / H) ** 0.7), (y: number) => lerp(1.72, 1.22, clamp(y / H) ** 0.8), (y: number) => lerp(1.92, 1.36, clamp(y / H) ** 0.85)][habit];
-  const bare = salted(Y.ph, fire ?? [0, -9, 0], 1.7), skin: Skin = habit === 1 ? limed(Y.ph, H, fire!) : habit < 3 ? bare : (p, n, shut, k, b) => {
+  const bare = salted(Y.ph, fire ?? [0, -9, 0], 1.7), white = limed(Y.ph, H, fire), skin: Skin = habit === 1 ? (p, n, shut, k, b) => (D && p[1] < H - 0.65 && Math.hypot(p[0], p[2]) < r(p[1]) - 0.005 ? bare : D ? white : (...q: Parameters<Skin>) => tone(white(...q), 1.1))(p, n, shut, k, b) : habit < 3 ? bare : (p, n, shut, k, b) => {
     // (inside, the ruin's wall is dark with damp, darkest where a floor lay)
     const c = bare(p, n, shut, k, b), y = p[1]; return y > 2.4 && Math.max(Math.abs(p[0]), Math.abs(p[2])) < r(y) - 0.3 ? mix(tone(c, Math.abs(y - 5.9) < 0.28 ? 0.5 : 0.74), GREEN, 0.3 * smooth(6, 3.2, y)) : c;
   };
@@ -54,7 +54,22 @@ const lighttower: Model = (seed, P) => {
   // slits light the stair inside: one turn of them up the wall
   const slits: Opening[] = ([[[1, 3.1, 0.35], [0, 4.6, -0.3], [3, 5.6, 0.2], [2, 6.4, 0], [0, 6.75, 0.25]], [[0.32, 3.5, 0], [1.75, 2.9, 0], [6.15, 5.55, 0], [4.7, 4.6, 0], [3, 5.6, 0]], [[1.1, 3.3, 0], [6.1, 4.1, 0], [4.7, 2.7, 0], [3.1, 4.4, 0]], [[1, 3.1, 0.3], [3, 4.8, -0.2], [0, 4.1, 0.1]]][habit] as [number, number, number][]).map(([w, y, s]) => ({ way: square ? (w * Math.PI) / 2 : w, a: s - 0.115, b: s + 0.115, y0: y, y1: y + 0.8 }));
   const broken = (p: V3) => { const u = (p[0] * 0.31 + p[2] * 0.95) / 1.65; return lerp(H, 3.3, smooth(-0.55, 0.75, u + 0.1 * Math.sin(p[0] * 3.1 + p[2] * 2.3))) - 0.55 * h1(Math.round(p[0] * 1.7) * 3 + Math.round(p[2] * 1.7) * 7 + Y.ph); };
-  raised(R, Y, blocks, skin, { H, r, round: !square, holes: [door, ...slits], stone: [1.2, 1.2], sunk: habit === 3 ? 1.15 : habit === 2 ? 1 : undefined, dark: habit === 1 ? hex("#8d8676") : undefined, top: habit === 3 ? broken : habit === 2 ? (p) => (Math.abs(Math.atan2(p[2], p[0]) - 1.45) < 0.3 ? H - 0.86 : H) : undefined });
+  raised(R, Y, blocks, skin, { H, r: habit === 1 && D ? (y) => r(y) - 0.1 : r, round: !square, holes: [door, ...slits], stone: habit ? [1.2, 1.2] : [1.28, 1.36], grade: (y) => lerp(habit ? 1.3 : 1.22, 0.62, clamp(y / H)), sunk: habit === 3 ? 1.15 : habit === 2 ? 1 : undefined, dark: habit === 1 ? hex("#8d8676") : undefined, top: habit === 3 ? broken : habit === 2 ? (p) => (Math.abs(Math.atan2(p[2], p[0]) - 1.45) < 0.3 ? H - 0.86 : H) : undefined });
+
+  // limewash, put on thick year after year: the stones only swell under it. Bare at the foot, and where a piece of it has come off
+  if (habit === 1 && D) {
+    const off: V3[] = [[2.9, 3.6, 0.75], [3.6, 5.9, 0.5], [0.95, 2.1, 0.42], [5.3, 4.4, 0.34], [1.7, 6.3, 0.3], [4.4, 1.7, 0.6]], wob = (a: number, y: number) => 0.5 * Math.sin(a * 5.1 + y * 2.3 + Y.ph) + 0.3 * Math.sin(a * 11.3 - y * 4.7) + 0.2 * Math.sin(a * 23 + y * 9.1), way = (a: number) => a - TAU * Math.round(a / TAU);
+    /** Over 0: bare. In metres, about. */
+    const gone = (a: number, y: number) => Math.max(0.5 + 0.35 * wob(a, 0) - 0.12 * Math.cos(a) - y, ...off.map(([w, h, k]) => k * (1 + 0.45 * wob(a * 1.7, y * 1.7)) - Math.hypot(way(a - w) * r(y), (y - h) * 1.25)));
+    const open = (a: number, y: number, m: number) => [door, ...slits].some((g) => { const s = way(a - g.way) * r(y); return s > g.a - m && s < g.b + m && y > g.y0 - m && y < g.y1 + m; });
+    // (stones that nothing shows of are not drawn)
+    const seen = blocks.filter((b) => { const a = Math.atan2(b.c[2], b.c[0]); return [-0.5, 0, 0.5].some((s) => [-0.3, 0, 0.3].some((y) => gone(a + s / r(b.c[1]), b.c[1] + y) > -0.08 || open(a + s / r(b.c[1]), b.c[1] + y, 0.1))); }); blocks.splice(0, blocks.length, ...seen);
+    const nu = [0, 26, 84][D], nv = [0, 20, 70][D];
+    sheet(Y.m, steps(0, TAU, nu), steps(0, H - 0.1, nv), (a, y) => { const q = r(clamp(y, 0, H)) + 0.012 + 0.016 * Math.sin(a * 3 + y * 1.1 + Y.ph) * Math.sin(y * 1.7 - a * 2) + 0.007 * Math.sin(y * 7.3 + 2 * Math.sin(a * 4)) * Math.sin(a * 8 + 1.7 * Math.sin(y * 3.1)) - 0.04 * smooth(-0.18, 0.02, gone(a, y)); return [Math.cos(a) * q, y, Math.sin(a) * q]; }, (a) => [Math.cos(a), 0, Math.sin(a)], (p, a, y) => {
+      const run = h1((Math.round(a * 7) % 44) * 3.7 + Y.ph), wet = 0.5 - 0.5 * Math.cos(a), edge = smooth(-0.28, 0, gone(a, y)); let c = tone(ramp(LIME, 0.72 + 0.16 * wob(a * 0.8, y * 0.6)), mottle(p, 0.35, Y.ph) * (0.975 + 0.05 * h1(Math.round(a * 14) * 1.9 + Math.floor(y * 1.3 + run) * 5.3)));
+      c = mix(c, RUST, 0.42 * (run > 0.66 ? smooth(H - 0.4 - 3.6 * run, H - 0.4, y) : 0)); c = mix(c, GREEN, 0.4 * smooth(2.6, 0.2, y) * (0.35 + 0.65 * wet)); return mix(c, PALE[0], 0.4 * edge);
+    }, { skip: (a, y) => gone(a, y) > 0 || open(a, y, 0.02) });
+  }
 
   // the door: a step before it, planks set back in the wall, two iron bands and a ring, a long stone over it
   const w0 = r(1), mid = (door.a + door.b) / 2, half = (door.b - door.a) / 2;
