@@ -2,6 +2,7 @@
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
 import { ROPE, marksHere, marksOf } from "./marks";
 import { BRIDGES, CANYON, PLANKS, STONES, aloftWay, rimAt } from "./newlands";
+import { CAVE, caveLine } from "./caves";
 import { placed } from "./regions";
 import { hash2, smooth } from "../vista/common";
 import type { Climb } from "../vista/bench";
@@ -94,6 +95,7 @@ export function road(j: Journey, total: number, places: Spot[], climbs: Climb[] 
   const R = uncut(() => level(j, total));
   // (first the canyon's lookout: the climbs are found on a road that goes there already)
   lookout(R);
+  tunnel(R);
   // (the last first: each is told in metres of the road without any)
   for (const c of climbs.slice().sort((a, b) => b.from - a.from)) if (c.to < R.at[R.at.length - 1]) over(R, c);
   if (gorge) crossing(R, gorge);
@@ -210,6 +212,14 @@ function lookout(R: Road) {
     side = Math.atan2(Math.sin(Math.atan2(A.o.out[0], A.o.out[1]) - way(A)), Math.cos(Math.atan2(A.o.out[0], A.o.out[1]) - way(A))),
     look = Array.from({ length: 61 }, (_, i) => from + ((to - from) * i) / 60).map((m) => way(A) + bend * smooth(on, off, m) + side * (smooth(from, there, m) - 0.55 * smooth(on, top, m) - 0.45 * smooth(top, (off + to) / 2, m)));
   R.climbs = [...(R.climbs ?? []), { from, top, to, az: way(A) + 0.45 * side, look }].sort((c, d) => c.from - d.from);
+}
+/** Through the glowing caves the road goes by the caves' own line: a bend before the hall, over its lake, and a bend back out (caves.ts). */
+function tunnel(R: Road) {
+  const land = "Glowing caves", at = (s: number): [number, number] | undefined => { const o = placed(land, s, caveLine(s)); return o && [o.x, o.z]; }, p = at(CAVE.mouth - 60), q = at(CAVE.out + 60);
+  if (!p || !q) return;
+  const a = nearestOn(R, ...p, 12), b = nearestOn(R, ...q, 12);
+  if (a === undefined || b === undefined || b < a) return;
+  lay(R, a, b, [pointAt(R.way, R.at, a), ...Array.from({ length: 53 }, (_, i) => at(CAVE.mouth - 40 + ((CAVE.out - CAVE.mouth + 80) * i) / 52)!), pointAt(R.way, R.at, b)], []);
 }
 /** Leads the road along another path between two metres of it, which goes over decks: `at` says by which of its points each begins, has its middle and ends. */
 function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "kind" | "site" | "half" | "pace" | "stones">; at: [number, number, number]; line: [number, number, number][] }[]): (k: number) => number {

@@ -201,7 +201,7 @@ export class Grow {
     return l;
   }
   /** A limb from a place on another to `to`: it leaves along its parent, then turns (`up` lifts its end, less than 0 lowers it). */
-  limb(from: Limb, s: number, to: V3, o: { r?: number; end?: number; up?: number; along?: number; crook?: number; level?: number; n?: number } = {}): Limb {
+  limb(from: Limb, s: number, to: V3, o: { r?: number; end?: number; up?: number; along?: number; crook?: number; level?: number; n?: number; /** A root: it may go under the ground (over an edge and down), and the wind does not move it. */ root?: boolean } = {}): Limb {
     const { R } = this,
       b = at(from, s),
       d = sub(to, b.p),
@@ -227,9 +227,9 @@ export class Grow {
         p: V3 = [0, 1, 2].map((e) => q ** 3 * b.p[e] + 3 * q * q * u * p1[e] + 3 * q * u * u * p2[e] + u ** 3 * to[e]) as V3;
       const q3 = along(p, a, ck * env * Math.sin(u * 7 + f1), c, ck * env * Math.sin(u * 9.5 + f2));
       // a low bough rests on the ground, it does not go into it
-      l.p.push([q3[0], Math.max(Math.min(0.08, 0.06 * this.h), q3[1]), q3[2]]);
+      l.p.push(o.root ? q3 : [q3[0], Math.max(Math.min(0.08, 0.06 * this.h), q3[1]), q3[2]]);
       l.r.push(lerp(r0, r1, u ** 0.8));
-      l.w.push(b.w + (0.75 - b.w) * u * u);
+      l.w.push(o.root ? 0 : b.w + (0.75 - b.w) * u * u);
     }
     this.wood.push({ l, level: o.level ?? 1 });
     return l;
@@ -263,7 +263,7 @@ export class Grow {
     return q;
   }
   /** A branch to a mass from the wood it would have grown from: near by, below it, and pointing its way. */
-  hold(m: Mass, o: { r?: number; level?: number; from?: Limb[]; up?: number } = {}): Limb {
+  hold(m: Mass, o: { r?: number; level?: number; from?: Limb[]; up?: number; n?: number } = {}): Limb {
     const to = along(m.c, m.up, -m.under * 0.2);
     let best = 1e9,
       on = this.wood[0].l,
@@ -276,7 +276,7 @@ export class Grow {
           cost = L * (1.35 - 0.6 * dot(norm(d), b.t)) + Math.max(0, b.p[1] - to[1]) * 0.8;
         if (cost < best) (best = cost), (on = l), (s = i / 10);
       }
-    return this.limb(on, s, to, { r: o.r, level: o.level ?? 2, n: 4, up: o.up ?? 0.35, crook: 0.06 });
+    return this.limb(on, s, to, { r: o.r, level: o.level ?? 2, n: o.n ?? 4, up: o.up ?? 0.35, crook: 0.06 });
   }
 }
 /** A smooth curve through points, s from 0 to 1. */

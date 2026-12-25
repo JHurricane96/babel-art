@@ -337,6 +337,8 @@ export const BIOMES: BiomeDef[] = [
   b(Z.OCEANIC, "Cloud valley", { ground: "moss", grass: "#3f6238", earth: "#5a5040", leaf: "#35563a", pines: 0.02, broad: 0.012, shrubs: 0.02, tufts: 0.3, tall: 2, trees: "spruce 3, pine 2, birch 1", bushes: "fern 1" }),
   b(Z.STEPPE, "Canyon gardens", { ground: "grass", grass: "#7fa844", earth: "#d9bb8c", leaf: "#5f8a3a", bloom: "#e8a0a8", shrubs: 0.03, broad: 0, flowers: 0.03, tufts: 0.7, tall: 2, trees: "palm 1", bushes: "sage 1" }),
   b(Z.ALPINE, "High meadows", { ground: "grass", grass: "#76914c", earth: "#8b8478", leaf: "#3f5f3a", bloom: "#6f5fc4", shrubs: 0.02, broad: 0, pines: 0.004, flowers: 0.03, tufts: 0.6, tall: 1, trees: "spruce 3, pine 1", bushes: "heather 1" }),
+  b(Z.OCEANIC, "Cavern woods", { ground: "moss", grass: "#54733e", earth: "#6b6355", leaf: "#3d5f3c", pines: 0.012, broad: 0.008, shrubs: 0.03, tufts: 0.45, tall: 2, trees: "spruce 2, birch 2, pine 1", bushes: "fern 2" }),
+  b(Z.OCEANIC, "Glowing caves", { ground: "soil", earth: "#6d6878", grass: "#4b7c86", leaf: "#4b7c86", tufts: 0, tall: 1, bushes: "" }),
 ];
 
 /** A colour that stands for a biome on maps: its ground, its trees, or its grass. */

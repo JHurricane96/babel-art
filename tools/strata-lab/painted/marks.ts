@@ -2,6 +2,7 @@
 // know where they want them: `s` metres into the land (0 to 5000), `d` metres to the side its sea or gorge lies on. The road takes them up among all that is built (road.ts, `plots`).
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
+import { CAVE, caveLine } from "./caves";
 import { CANYON, COAST, DWELLINGS, GREAT, ISLES, onRim, onStep, PASS, RIDGE, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
@@ -11,6 +12,8 @@ import { type Placed, placed } from "./regions";
 interface Piece { model: string; seed?: number; params?: Params; s: number; d: number; /** ("world": as the world lies, for what is told in it: canyon.ts) */ to?: "on" | "out" | "world"; round?: number; /** As high as the ground so many metres behind it. */ foot?: number; /** ("rim": as high as the way is there; "air": as high as the way of the cliffs and islands is there, bridge or not) */ at?: "ground" | "water" | "rim" | "air"; up?: number; size?: number; afloat?: boolean }
 /** A house that hangs out over an island's edge, so many metres along its rim from where the way comes onto it (its foot as high as the turf two metres in). */
 const rimHouse = (k: number, side: 1 | -1, metres: number, seed: number): Piece => { const { ds, dd, turn } = onRim(k, side, metres); return { model: "edgehouse", seed, params: { lit: 0.6 }, s: ISLES[k].s + ds, d: ISLES[k].d + dd, to: "out", round: turn + (side < 0 ? Math.PI : 0), size: 1.3, foot: 2.6 }; };
+/** A pine that grows out over an island's edge. */
+const rimPine = (k: number, side: 1 | -1, metres: number, seed: number): Piece => ({ ...rimHouse(k, side, metres, seed), model: "onetree", params: { kind: "cliff-pine", h: 8 + 3 * hash2(seed, k, 672) }, size: 1, foot: 0.8 });
 const ring = (n: number, r: number, s: number, d: number, p: (i: number) => Partial<Piece>): Piece[] => Array.from({ length: n }, (_, i) => ({ model: "menhir", s: s + r * Math.cos((i * 6.2832) / n), d: d + r * Math.sin((i * 6.2832) / n), round: (i * 6.2832) / n, ...p(i) }));
 /** The bay within so many metres of a place along the coast, where the edge comes nearest to the way. What stands in the sea stands off a bay: the way runs 65 m over the water, and from anywhere else the turf hides it
  * (the artist's sum, 2026-12-25: an arch set into a headland was seen from no point of the way). */
@@ -114,11 +117,23 @@ const MARKS: Record<string, () => Piece[][]> = {
     // (the lotus is harvested before the drowned stair)
     [{ model: "lotusbed", seed: 3, s: 3622, d: 24, at: "water" }, { model: "lotusbed", seed: 4, s: 3646, d: 33, at: "water" }, { model: "lotusbed", seed: 5, s: 3672, d: 23, at: "water" }, { model: "flatboat", seed: 0, s: 3634, d: 29, round: 0.6, at: "water", afloat: true }, { model: "flatboat", seed: 1, s: 3660, d: 27, round: 2.3, at: "water", afloat: true }, { model: "flatboat", seed: 2, s: 3648, d: 45, round: 1.4, at: "water", afloat: true }],
   ],
+  // (the roof over the caves lies by the ground in the middle of their hall: cavern.ts)
+  "Glowing caves": () => [
+    [{ model: "caveroof", s: (CAVE.hall[0] + CAVE.hall[1]) / 2, d: 0, to: "world" }],
+    [{ model: "cairn", seed: 1, s: 980, d: 9 }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: CAVE.mouth - 8, d: 9 }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: CAVE.out + 10, d: -8 }],
+    // lamps along the causeway and in the passages, by turns to the right and to the left
+    ...[0, 1, 2].map((t): Piece[] => Array.from({ length: 15 }, (_, i) => CAVE.mouth + 50 + 62 * i).filter((s, i) => i % 3 === t && s < CAVE.out - 20 && Math.abs(s - (CAVE.hall[0] + CAVE.hall[1]) / 2) > 34).map((s, i): Piece => ({ model: "polelantern", seed: (t + i) % 4, params: { lit: 1 }, s, d: caveLine(s) + ((i + t) % 2 ? 3.7 : -3.7), round: i }))),
+    // who lives by the lake: huts on stilts under the far wall, their nets and boats
+    ...[0, 1].map((t): Piece[] => [[1610, 92, 0, 3.0], [1640, 112, 1, 3.4], [1668, 88, 2, 2.7], [1700, 116, 3, 3.2], [1728, 94, 0, 2.9], [1582, 96, 2, 3.5]].filter((_, i) => i % 2 === t).map(([s, d, seed, round]): Piece => ({ model: "stilthut", seed, params: { lit: 1 }, s, d, to: "out", round, at: "water" }))),
+    [{ model: "levernet", seed: 0, params: { up: 0.6 }, s: 1655, d: 66, to: "out", at: "water" }, { model: "flatboat", seed: 0, s: 1690, d: 62, round: 0.5, at: "water", afloat: true }, { model: "flatboat", seed: 2, s: 1622, d: 58, round: 2.1, at: "water", afloat: true }, { model: "flatboat", seed: 1, s: 1880, d: 40, round: 1.2, at: "water", afloat: true }],
+    // on the island, under the hole in the roof, the one tree there is
+    [{ model: "ancient-oak", seed: 1, s: (CAVE.hall[0] + CAVE.hall[1]) / 2 + 2, d: -25, size: 1.5 }, { model: "shrine", seed: 1, params: { lit: 1 }, s: (CAVE.hall[0] + CAVE.hall[1]) / 2 - 8, d: 14, to: "out", round: Math.PI }],
+  ],
   "High pass": () => [
     // in the gap: the tower one has seen from the moor on, and the heap of stones whoever comes over adds one to
     [{ model: "lighttower", seed: 0, params: { lit: 1 }, s: PASS.top - 6, d: -17.5, to: "out", round: 0.5, size: 1.3 }, { model: "lookout", seed: 0, s: PASS.top + 4, d: 9.5, to: "out" }],
     // (an older tower across from it, fallen in; small flags from one to the other, over the road)
-    [{ model: "lighttower", seed: 3, s: PASS.top - 4, d: 17.5, to: "out", round: Math.PI, size: 1.15 }, ...[0, 1].map((i): Piece => ({ model: "flagline", seed: i, params: { span: 27, sag: 0.1 }, s: PASS.top - 6 + 2.6 * i, d: 0.4, to: "out", up: 8.6 - 0.9 * i }))],
+    [{ model: "lighttower", seed: 3, s: PASS.top - 4, d: 17.5, to: "out", round: Math.PI, size: 1.15 }, ...[0, 1].map((i): Piece => ({ model: "flagline", seed: i, params: { span: 27, sag: 0.07 }, s: PASS.top - 6 + 2.6 * i, d: 0.4, to: "out", up: 11.4 - 0.9 * i }))],
     // behind it, where the land opens
     [{ model: "lookout", seed: 1, s: PASS.top + 34, d: 11, to: "out" }],
     // the last hut before the top, and its beasts' shed; and one by the lake
@@ -143,6 +158,9 @@ const MARKS: Record<string, () => Piece[][]> = {
     [who(2, "folk-hoe", -84, 32, 0.8), who(2, "folk-hoe-2", -96, 50, 2.2), who(2, "folk-hoe", -128, 34, 1.6), who(2, "folk-hoe-2", -204, 30, 0.2)],
     // (houses that hang out over its edge, seen from the bridge onto it; washing between two of them)
     [rimHouse(2, 1, 74, 4), rimHouse(2, 1, 87, 1)], [rimHouse(2, 1, 112, 0), rimHouse(2, 1, 122, 3)], [rimHouse(5, -1, 46, 2)],
+    // (two kites: one over the town's green, one over the gardens; and pines that grow out over an edge)
+    [{ model: "kitepost", seed: 0, params: { long: 46 }, s: 2216 - 26, d: 22, size: 1.3 }], [{ model: "kitepost", seed: 3, params: { long: 42 }, s: 3274 + 96, d: -14, size: 1.3 }],
+    [rimPine(1, 1, 26, 0)], [rimPine(1, -1, 70, 2)], [rimPine(2, 1, 150, 1)], [rimPine(5, 1, 60, 3)], [rimPine(4, -1, 34, 4)],
     [{ model: "windmill", seed: 2, params: { lit: 0.5 }, s: 2392, d: 86, to: "out", size: 1.25 }, { model: "hayrack", seed: 0, s: 2370, d: 60, round: 0.4 }, { model: "hayrack", seed: 1, s: 2402, d: 54, round: 1.2 }],
     [{ model: "castle", seed: 0, s: 2216 + GREAT.crag[0], d: GREAT.crag[1], to: "out", round: Math.PI, size: 1.35 }],
     [{ model: "ancient-oak", seed: 0, s: 2098, d: 92, size: 2.6 }],
@@ -196,6 +214,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { skystone: 0, cloven: 0, canyonroof: 60, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, edgehouse: 5, flagline: 0, washline: 0, lookout: 2, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { caveroof: 0, skystone: 0, cloven: 0, canyonroof: 60, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, edgehouse: 5, kitepost: 1, flagline: 0, washline: 0, lookout: 2, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));

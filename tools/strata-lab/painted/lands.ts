@@ -129,6 +129,7 @@ const COVER: Record<string, Rule[]> = {
   "Red maple lakes": [LILIES(0.8), BRACKEN(0.25)],
   "Sea cliffs": [TUSSOCK(0.3), drift("thrift", 0.8, [0.2, 0.3], [5, 12], 0.4)],
   "Great canyon": [SPINIFEX(0.12), TUSSOCK(0.1)],
+  "Cavern woods": [BRACKEN(0.3), MOSS(0.3)],
   "High meadows": [TUSSOCK(0.25), MOSS(0.2)],
   "Misty moor": [COTTON(0.5), TUSSOCK(0.5), BRACKEN(0.3), MOSS(0.15)],
   "Flooded forest": [LOTUS(0.9), LILIES(0.8)],
