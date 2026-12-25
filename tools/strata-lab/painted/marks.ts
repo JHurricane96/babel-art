@@ -2,7 +2,7 @@
 // know where they want them: `s` metres into the land (0 to 5000), `d` metres to the side its sea or gorge lies on. The road takes them up among all that is built (road.ts, `plots`).
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
-import { CANYON, COAST, DWELLINGS, GREAT, ISLES, onStep, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
+import { CANYON, COAST, DWELLINGS, GREAT, ISLES, onStep, RIDGE, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, placed } from "./regions";
@@ -58,8 +58,8 @@ const MARKS: Record<string, () => Piece[][]> = {
       [{ model: "fjordhouse", seed: 0, s: 4470, d: -44, to: "out", round: 0.15 }, { model: "fjordhouse", seed: 1, s: 4494, d: -50, to: "out", round: -0.2 }, { model: "hayrack", seed: 0, s: 4452, d: -34, round: 0.3 }],
       [{ model: "fjordhouse", seed: 3, s: 4675, d: coastEdge(4660) + 313, to: "out", round: Math.PI }, { model: "fjordhouse", seed: 2, s: 4691, d: coastEdge(4660) + 312, to: "out", round: Math.PI - 0.3 }, { model: "hayrack", seed: 1, s: 4661, d: coastEdge(4660) + 315 }],
       // (a light for the boats on one headland, its fire burning; on another, far from it, one that is cold for good. Half as large again and more: at its own 4 to 5 m, alone on an open headland, it looked like somebody sitting there)
-      [{ model: "firetower", seed: 0, params: { lit: 1 }, s: f1, d: coastEdge(f1) - 14, to: "out", round: 2.4, size: 1.8 }],
-      [{ model: "firetower", seed: 3, s: f2, d: coastEdge(f2) - 14, to: "out", round: 2.8, size: 1.7 }],
+      [{ model: "lighttower", seed: 1, params: { lit: 1 }, s: f1, d: coastEdge(f1) - 14, to: "out", round: 2.4, size: 1.3 }],
+      [{ model: "lighttower", seed: 3, s: f2, d: coastEdge(f2) - 14, to: "out", round: -Math.PI / 2, size: 1.2 }],
     ];
   },
   "Great canyon": () => [
@@ -117,7 +117,7 @@ const MARKS: Record<string, () => Piece[][]> = {
     // the landing: a shrine for whoever has come over
     [{ model: "shrine", seed: 3, params: { lit: 1 }, s: 1386, d: -8, to: "out" }, { model: "cairn", seed: 1, s: 1364, d: 9 }, { model: "polelantern", seed: 0, params: { lit: 1 }, s: 1346, d: -5 }],
     // the ridge: a watchman's fire on its crest, a hoist on its edge
-    [{ model: "firetower", seed: 0, params: { lit: 1 }, s: 1712, d: -21, size: 1.5, round: 1.2 }, { model: "cairn", seed: 2, s: 1602, d: 7 }],
+    [{ model: "lighttower", seed: 0, params: { lit: 1 }, s: 1664 + RIDGE.watch[0], d: RIDGE.watch[1], size: 1.2, round: 1.2 }, { model: "cairn", seed: 2, s: 1602, d: 7 }],
     [{ model: "hoist", seed: 0, params: { drop: 14 }, s: 1660, d: 10.6, to: "out" }],
     // the great island: the town on its steps, by thirds
     ...[0, 1, 2].map((t): Piece[] => town().filter((_, i) => i % 3 === t)),

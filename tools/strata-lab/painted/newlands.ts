@@ -359,6 +359,8 @@ export function isleOutline(k: number): { edge: [number, number][]; from: [numbe
   const at = Array.from({ length: N + 1 }, (_, i) => o.r * Math.sin((i / N - 0.5) * Math.PI)), [a, b] = REACHES[k];
   return { edge: [...at.map((u): [number, number] => [u, isleSide(k, u, 1)]), ...at.reverse().map((u): [number, number] => [u, -isleSide(k, u, -1)])], from: [0, (a - b) / 2] };
 }
+/** Where the ridge's watch tower stands (m on from the island's middle, m to the right of the way), and how high over the way. */
+export const RIDGE = { watch: [-9, -25], high: 35 } as const;
 /** On the great island (m on from its middle, m to the right of the way): the crag the castle stands on and how high its head is, the horn behind it, and its lake (how large, and how high its water lies over the way). */
 export const GREAT = { crag: [88, 172], high: 106, horn: [70, 276], tall: 224, lake: [-160, 172, 46], shore: 19.6 } as const;
 /** The steps that some islands rise in from the way: how high the ground is there, which step it is, and how far across it (0 to 1; its bank from 0.52 on). */
@@ -424,6 +426,8 @@ export function isleTop(k: number, s: number, d: number, x: number, z: number, /
   else if (o.kind === "ridge") {
     // a crest beside the way, broken into teeth, with the sky on its other side
     const teeth = 0.45 + 0.9 * vnoise((ds + 400) / 26, 3.5, 656); h = roll(3, 40) + (20 + 9 * vnoise((ds + 400) / 80, 1.5, 657)) * teeth * smooth(-6.5, -15, dd) * smooth(-32, -22, dd) * smooth(r - 6, r - 60, Math.abs(ds));
+    // (levelled at its highest for a watch tower)
+    h = lerp(RIDGE.high, h, smooth(3.6, 9.5, Math.hypot(ds - RIDGE.watch[0], dd - RIDGE.watch[1])));
   } else if (o.kind === "great") {
     // steps with a town on them by the way, a mountain with a castle behind it, a lake at the mountain's foot
     const [lx, ly, lr] = GREAT.lake, foot = stepsAt(k, ds, dd).h, m = Math.hypot(ds - lx, dd - ly) / lr + 0.26 * (vnoise(x / 19, z / 19, 645) - 0.5);
