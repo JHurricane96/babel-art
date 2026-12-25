@@ -554,6 +554,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
         rp *= (0.6 + 1.5 * gu) * (1.0 - 0.86 * glass);
         // (far off the ripples are too small to see one by one: long swells take over)
         rp = mix(rp, 0.7 * vec2(vn3(vec3(q * vec2(0.02, 0.09), t * 0.05)) - 0.5, vn3(vec3(q * vec2(0.024, 0.08) + 9.0, t * 0.05)) - 0.5), smoothstep(25.0, 220.0, d)) * (1.0 - 0.8 * glass);
+        ${water ? "rp *= 1.0 - 0.45 * waters.w;" : ""}
         vec3 n = normalize(vec3(rp.x * 0.16, 1.0, rp.y * 0.16)), r = reflect(v, n); r.y = abs(r.y); float fr = 0.06 + 0.94 * pow(1.0 - max(dot(-v, n), 0.0), 4.0); fr = mix(fr, 0.5 + 0.5 * fr, glass);
         vec3 deep = diffuseColor.rgb * 0.35 * (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) + vec3(0.012, 0.03, 0.035);
         ${water ? `// (clear water: near the edge one sees its floor, one soft sand, for the kinds of ground under it have hard borders and some are nearly white; further out its own colour, uneven, for weed grows down there; and it gives back less of the sky, for that stands behind trees)
