@@ -56,7 +56,7 @@ export interface Stage {
   /** Soft light with no shadows, from the direction it comes from (like `sun`). */
   fills?: { az: number; el: number; color: string; power: number }[];
   /** Water wherever the ground is below `level`. */
-  water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; foam?: number; /** Whitecaps, 0 to 1. */ caps?: number; /** More than 1: a finer mesh near the camera, for a sea to the horizon (2 to 3). */ grade?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number;
+  water?: { level: number; shallow: string; deep: string; ripple?: number; size?: number; /** Points along a side of the water's mesh (420). More, where many small waters have edges to be seen from far. */ mesh?: number; /** How far off (m) stands what the water shows. For waters at other levels than `level`, whose mirror is false otherwise; `level` is then the lowest of them. */ mirrors?: number; foam?: number; /** Whitecaps, 0 to 1. */ caps?: number; /** More than 1: a finer mesh near the camera, for a sea to the horizon (2 to 3). */ grade?: number; /** Its level by place, for water in steps (mirrors are true only at `level`). */ at?: (x: number, z: number) => number;
     /** It runs: metres a second along x and z, and how broken with foam it is at a place (0 to 1). */ river?: { v: [number, number]; white?: (x: number, z: number) => number };
     /** A pool or a lake is never quite still: how much the wind ruffles it (1: it follows the gusts), and how many rings spread on it (0 to 1). */ breeze?: number; rings?: number; /** Clear water that runs: how deep one sees into it (m; about where two thirds of the ground's light is lost), and how much of the net of light the sun throws on its ground shows (0 to 1). */ clear?: number; net?: number; /** Something heavy went into it: a swell runs out from there (up to 24; `hard`: 1 is a giant's foot). */ swells?: { at: [number, number]; t: number; hard: number }[] };
   ground: { /** How much grass far off lightens where a gust lays it over (0; about 0.5). */ sheen?: number;
@@ -473,7 +473,7 @@ function skyMaterial(s: Stage, sunDir: THREE.Vector3, storm?: StormSky, body?: S
 function waterMesh(s: Stage, refl: THREE.Texture, reflM: THREE.Matrix4, sunDir: THREE.Vector3) {
   const wa = s.water!,
     size = wa.size ?? 260,
-    n = 420,
+    n = wa.mesh ?? 420,
     { at, look } = s.camera,
     f = new THREE.Vector2(look[0] - at[0], look[2] - at[2]).normalize(),
     cx = at[0] + f.x * size * 0.42,
@@ -562,7 +562,7 @@ function running(m: THREE.ShaderMaterial, s: Stage, v: [number, number]) {
       float w0 = wave(vP.xz); vec2 g = vec2(wave(vP.xz + vec2(e, 0.0)) - w0, wave(vP.xz + vec2(0.0, e)) - w0) / e * rip * (0.45 + 1.2 * vw);
       if (breeze > 0.0) { float gu = gustAt(vP.xz, windT); vec2 r = ruffled(vP.xz, gu) * breeze * (0.45 + 1.5 * gu) / (1.0 + 0.0009 * L * L); g += r * 2.2; w0 += 1.5 * dot(r, blow); } if (rings > 0.0) { vec2 r = ringed(vP.xz); g += r * 1.6; w0 += 0.5 * r.x; }
       ${SW.length ? "{ vec2 r = swelled(vP.xz); g += 0.85 * r; w0 += 0.3 * (r.x + r.y); }" : ""}
-      vec4 p = rm * vec4(vP, 1.0); vec2 uv = p.xy / p.w * 0.5 + 0.5 + clamp(g, -1.5, 1.5) * vec2(0.035, 0.09) * (0.35 + fade);
+      vec4 p = rm * vec4(vP + ${(s.water!.mirrors ?? 0).toFixed(1)} * reflect(normalize(vP - eye), vec3(0.0, 1.0, 0.0)), 1.0); vec2 uv = p.xy / p.w * 0.5 + 0.5 + clamp(g, -1.5, 1.5) * vec2(0.035, 0.09) * (0.35 + fade);
       vec3 R = vec3(0.0); for (int i = -2; i <= 2; i++) R += 0.2 * texture2D(refl, clamp(uv + vec2(0.0, 0.012 * float(i) * (0.4 + fade)) * (0.6 + 0.8 * w0), 0.001, 0.999)).rgb; vec3 n = normalize(vec3(-g.x * 0.6, 1.0, -g.y * 0.6)); float fr = 0.05 + 0.8 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 4.0);
       float lit = gateAt(vP); vec3 light = amb + sunL * lit;
       vec3 body = mix(sh, de, smoothstep(0.05, 1.1, vd)) * light * (0.72 + 0.6 * w0);
