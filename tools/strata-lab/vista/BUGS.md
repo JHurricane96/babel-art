@@ -231,8 +231,6 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Small things on open ground come up as one flies** at 30x from high up (stones and tufts 0.3 m high, from 140 m, some 10 points wide). Tried and left out, 2026-12-24: all that stands low from 1.25 times as far, coming in
   over twice the way, took 0.3 to 0.4 million triangles more in the giant forest and could hardly be told from what it is. The large bushes are there from 225 m on.
 - **Checks that fail for no fault of the page:** `casters` where a storm stands in the sky (27.7 km of 20261224: only the clouds move). `onward --patient` takes longer than a quarter of an hour on GitHub's machines.
-- **Faint patches that come at once in the flower hills** (painted page, 2026-12-25): at 14.2 km of 20261224, 7.9 and 11.3 m on, up to six squares of 8 points change by 8 of 255 in one frame (`walk.mjs onward
-  --at=14.2 --far=12 --patient`), the same in every version since b609091. The tester: poppies and white flowers 15 to 60 m and some 210 m off that fill in as one comes nearer.
 - **Small animals' shadows are fainter from far off** (painted page, 2026-12-24): six hares at 14.2 km of 20261224 darken the ground half as much seen from 250 m as from 60 m, and about three quarters as much from 170 m on
   (`walk.mjs company --at=14.2`). Probably because they are hardly larger than a point of the far shadows' picture. Nothing of it comes at once; larger animals are within a third all the way.
 - **Three single squares come at once at 35.1 km of 20261224** (painted page, 2026-12-25): up to 7 of 255, on foot, 12 m on (`walk.mjs onward --at=35.1 --far=12 --patient`). Mild; not compared with an earlier version.
@@ -253,6 +251,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **The town in the canyon's wall is rather dark in the evening** (43.06 km of the trial day): lamps throw no light on the ground.
 - **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left; 9.33 km of the day). Suspect: such a rock lies outside the sharp shadows and has only the far ones,
   whose points are metres wide. (That all sharp shadows there changed in one frame, 15.45 km, is mended: the square they lie in followed the ground, which ends at an island's edge. It now slides, `lain` in `main.ts`; 14 seams before, none after.)
-- **The meadow's light changes at once at 9.05 km of the trial day** (`walk.mjs onward --at=9.05`: 16 seams, the largest 7 squares by 12 of 255; 25 December). Not looked into.
 - **The canyon's land takes about a quarter longer to work out since the town** (`painted/sums/cost.ts`, trial day, three runs each in turn: 5.3 to 5.9 µs a point at 049d136, 6.6 to 7.3 at 45eee53; 25 December). Suspect: the flooded forest too (1.7 to 3.2 before, 2.5 to 3.1 now; the runs
   scatter as much). The other countries are alike.
