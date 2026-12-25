@@ -1,10 +1,10 @@
 {
- "at": "2026-12-25 00:13:44",
+ "at": "2026-12-25 00:13:54",
  "parts": 10,
  "frames": 252,
  "fps": 90,
  "limit": 600,
- "commit": "6b4de1200592785e2eb45af7485c7231c60b751b",
+ "commit": "8d35356e366b6863ab94faf0c132a5b14888438d",
  "run": [
   "tools/strata-lab/concept/stage/film.mjs",
   "tools/strata-lab/concept/stage/scenes/flush.ts",
