@@ -254,3 +254,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left; 9.33 km of the day). Suspect: such a rock lies outside the sharp shadows and has only the far ones,
   whose points are metres wide. (That all sharp shadows there changed in one frame, 15.45 km, is mended: the square they lie in followed the ground, which ends at an island's edge. It now slides, `lain` in `main.ts`; 14 seams before, none after.)
 - **The meadow's light changes at once at 9.05 km of the trial day** (`walk.mjs onward --at=9.05`: 16 seams, the largest 7 squares by 12 of 255; 25 December). Not looked into.
+- **The canyon's land takes about a quarter longer to work out since the town** (`painted/sums/cost.ts`, trial day, three runs each in turn: 5.3 to 5.9 µs a point at 049d136, 6.6 to 7.3 at 45eee53; 25 December). Suspect: the flooded forest too (1.7 to 3.2 before, 2.5 to 3.1 now; the runs
+  scatter as much). The other countries are alike.
