@@ -2,7 +2,7 @@
 // Vista." docs/strata-floating-islands.md.) From behind as a rule, along the way itself, for the eye goes there some metres up anyway; beside a bridge, out over what it goes over, while they cross it. One shot goes over into the other
 // slowly, and nothing is ever cut. Behind `?party` until the owner has seen it. Arithmetic only: metres of the world, x east, z north; seconds.
 import type { Deck } from "./decks";
-import { PARTY as WHO, leapAt, leapOf } from "../concept/models/painted-party";
+import { PARTY as WHO, PARTY_CLIPS, leapAt, leapOf } from "../concept/models/painted-party";
 import type { Moment } from "./herd";
 import { ACT } from "./poses";
 import type { Act } from "../concept/models/painted-party";
@@ -144,12 +144,42 @@ export class Party {
   private on: (Rest | false | undefined)[] = PARTY.map(() => undefined);
   private was: { t: number; s: number; v: number; legs: Float64Array; ahead: Float64Array; paces: Float64Array; on: (Rest | false | undefined)[] }[] = [];
   constructor(private at: Way) {}
+  /** What they turn to when they stand (a view, a herd that goes by): where it is; how far they have turned (0 to 1); and since when the first of them points at it (s; none: nobody does). */
+  look?: { x: number; z: number; from?: number; to?: number };
+  private seen = { x: 0, z: 0 };
+  private turned = 0;
+  /** They may sit down where they stand (the page says so when we have stopped for a moment and there is ground to sit on), each a moment after the other; and since when each sits, and gets up. */
+  resting = false;
+  private down: (number | undefined)[] = PARTY.map(() => undefined);
+  private rises: (number | undefined)[] = PARTY.map(() => undefined);
+  /** Whether anybody still sits or gets up: nobody goes on before that. */
+  get seated() { return this.down.some((q) => q !== undefined); }
+  private sits(now: number, dt: number) {
+    if (this.look) (this.seen.x = this.look.x), (this.seen.z = this.look.z);
+    this.turned = Math.max(0, Math.min(1, this.turned + ((this.look && this.v < 0.1 ? 1 : 0) - (this.turned > 0 && !this.look && !this.seated ? 1 : 0)) * (dt / 1.3)));
+    PARTY.forEach((_, i) => {
+      const d = this.down[i], u = this.rises[i];
+      if (d === undefined) { if (this.resting && this.v < 0.02 && (!this.look || this.turned >= 1)) this.down[i] = now + [0.5, 1.7, 1][i]; }
+      else if (now < d) { if (!this.resting) this.down[i] = undefined; }
+      else if (u === undefined) { if (!this.resting && now > d + PARTY_CLIPS.sit.seconds) this.rises[i] = now + [0, 0.7, 0.3][i]; }
+      else if (now > u + PARTY_CLIPS.rise.seconds) (this.down[i] = undefined), (this.rises[i] = undefined);
+    });
+  }
+  /** What somebody who sits does at a moment, and how much of it is there already. */
+  private seat(i: number, t: number): { act: Act; u: number; k: number; was?: [Act, number] } | undefined {
+    const d = this.down[i], u = this.rises[i], S = PARTY_CLIPS.sit.seconds, soft = (q: number) => smooth(0, 0.35, q);
+    if (d === undefined || t < d) return undefined;
+    if (u !== undefined && t >= u) { const q = t - u; return q < PARTY_CLIPS.rise.seconds ? { act: "rise", u: q / PARTY_CLIPS.rise.seconds, k: soft(q), was: ["rest", (u - d - S) / PARTY_CLIPS.rest.seconds] } : undefined; }
+    return t < d + S ? { act: "sit", u: (t - d) / S, k: soft(t - d) } : { act: "rest", u: (t - d - S) / PARTY_CLIPS.rest.seconds, k: soft(t - d - S), was: ["sit", 1] };
+  }
   /** So far before whoever walks at `v` they go. */
   static lead = (v: number) => 17 + 0.6 * Math.min(v, 8.5);
   /** We are somewhere else at once. */
   land() { this.was = []; }
   /** `going`: how fast we go; 0 and they come to a stand where they are, and wait till we have come up. */
   step(now: number, dt: number, us: number, going: number, end: number, stones?: Asked["stones"]) {
+    this.sits(now, dt);
+    if (this.seated) going = 0;
     const to = Math.min(end, us + Party.lead(going)), last = this.was[this.was.length - 1];
     let s = this.s;
     // (we have been put somewhere else)
@@ -206,7 +236,13 @@ export class Party {
       wait = 1 - smooth(0.12, 0.6, w.v), run = (1 - wait) * smooth(1.9, 3.2, w.v), rope = (1 - wait) * asked.rope(s) * (1 - run),
       // (two acts at most at a time)
       l = ([[ACT.wait, wait, t / 6 + 0.27 * i], [ACT.run, run, w.leg(i * 3 + 1) + 0.31 * i], [ACT.rope, rope, w.leg(i * 3 + 2) + 0.23 * i], [ACT.walk, 1 - wait - run - rope, w.leg(i * 3) + 0.27 * i]] as [number, number, number][]).sort((p, q) => q[1] - p[1]);
-    return { x: (ax + bx + 2 * cx) / 4 + dz * side, z: (az + bz + 2 * cz) / 4 - dx * side, dx, dz, v: w.v, clip: l[0][0], u: l[0][2], to: l[1][1] > 0.001 ? [l[1][0], l[1][2], l[1][1] / (l[0][1] + l[1][1])] : undefined };
+    const x = (ax + bx + 2 * cx) / 4 + dz * side, z = (az + bz + 2 * cz) / 4 - dx * side, here = { x, z, dx, dz, v: w.v };
+    // (they turn to what there is to see, sit down there, get up again)
+    if (this.turned > 0) { const own = Math.atan2(dx, dz), a = toward(own, Math.atan2(this.seen.x - x, this.seen.z - z), smooth(0.12 * i, 0.64 + 0.18 * i, this.turned)); (here.dx = Math.sin(a)), (here.dz = Math.cos(a)); }
+    const seat = wait > 0.5 ? this.seat(i, t) : undefined, idle: [number, number] = [ACT.wait, t / 6 + 0.27 * i];
+    if (seat) { const was: [number, number] = seat.was ? [ACT[seat.was[0]], seat.was[1]] : idle; return seat.k >= 1 ? { ...here, clip: ACT[seat.act], u: seat.u } : seat.k > 0.5 ? { ...here, clip: ACT[seat.act], u: seat.u, to: [was[0], was[1], 1 - seat.k] } : { ...here, clip: was[0], u: was[1], to: [ACT[seat.act], seat.u, seat.k] }; }
+    if (this.look?.from !== undefined && i === 0 && wait >= 1) { const p = smooth(0, 0.6, t - this.look.from) * (1 - smooth(0, 0.6, t - (this.look.to ?? 1e9))); if (p > 0) return p > 0.5 ? { ...here, clip: ACT.point, u: p, to: [idle[0], idle[1], 1 - p] } : { ...here, clip: idle[0], u: idle[1], to: [ACT.point, p, p] }; }
+    return { ...here, clip: l[0][0], u: l[0][2], to: l[1][1] > 0.001 ? [l[1][0], l[1][2], l[1][1] / (l[0][1] + l[1][1])] : undefined };
   }
   /** How far along the way the middle of them is, and where that is. */
   mid(stones?: Asked["stones"]) {
