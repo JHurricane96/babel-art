@@ -39,13 +39,18 @@ places in the code, would have to say which land they mean. Every new thing that
 
 ## In which order
 
-1. **One island, alone,** within sight of the canyon's lookout on the trial day: its body, painted as the ground is. Is it beautiful from below, from beside, from far? Pictures only; nobody goes there.
+1. **One island, alone,** over the golden plains of the trial day: its body, painted as the ground is. Is it beautiful from below, from beside, from far? Pictures only; nobody goes there.
 2. **The fine picture tells it:** grass, trees and a house on it, the land below from the middle picture, the three exceptions. Checked with `onward`, `shadows`, `seams`, and by eye from above and below.
 3. **The bridge:** the road goes over and back (`lookout` does just that), `walk.mjs decks` and `jolts`.
 4. **Measured** on the laptop and on the phone, with five in view, before there are more.
 5. **The country:** a chain of islands over a sea of cloud (which the page has), a road that goes from one to the next.
 
-## To be decided
+## Decided (the Vista lead, 2026-12-25)
 
-- How large, how high, how many (I would begin with 60 to 200 m across, 60 to 120 m up), and what the rock below looks like: the concept session and the artist.
-- Whether "nobody below" is acceptable: the Vista lead.
+- **Nobody below.** The way goes over the islands; under them lies a deep wooded valley with mist that nobody walks.
+- **Five to seven that one walks on,** 90 to 260 m across, their tops 60 to 140 m over the valley and up to 25 m higher or lower from one to the next; gaps of 25 to 60 m; round them smaller rocks that one only sees.
+- **The rock below is the artist's** (`islebody`), the top is made here; both ask one small file for the line of the edge (`concept/models/isle.ts`: how far out it is at an angle, and how high).
+
+## Where it stands
+
+- Step 1 is there: on the trial day (`LANDS=new`, 20261227, 18.78 km) one hangs over the golden plains, 120 m across, 80 m up, with a rough body of ours (`painted/island.ts`) until the artist's comes. One shape at any distance.
