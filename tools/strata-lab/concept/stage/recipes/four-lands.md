@@ -8,6 +8,15 @@
 
 The entries below are proposals in the tables' own words; colours are taken from the pictures, the numbers of the light are translated by eye and not tried on the page. **Not tried: anything on the live page.**
 
+Walked and measured (every 5 m of 5 km, 2 m to each side of the way):
+
+| | The way's height | Steepest along it | Height of 20 m and more within 60 m of it | Cost of a point here |
+| --- | --- | --- | --- | --- |
+| coast | -60 to 8 m | 0.12 | on 46 % of the way | 8.4 us |
+| canyon | -118 to 0 m | 0.12 | 90 % | 5.4 us |
+| moor | 0.6 to 5.4 m, and the brook | 0.12, but 0.34 into the brook: a bridge | nowhere, on purpose | 3.0 us |
+| flood | 0.5 m, and the channels | 0.28 into the channels: planks | nowhere | 2.0 us |
+
 ## 1. Sea cliffs, and the fjord
 
 
@@ -86,3 +95,181 @@ All of these there are (cushion, tussock, gorse, krummholz, heather). **Missing:
 On the turf: sheep, and by the fjord goats. `BY: coast: [[["sheep", 6, 14]], [["hare", 2, 5]], [["seal", 3, 6], ["seal-pale", 2, 4]], [["goat", 4, 9]]]`.
 
 **The weakest point:** turf is a plain green. What saves it is the edge being near. If the way wanders off by more than 40 m from it for longer than a minute, the land is lost.
+
+## 2. Great canyon
+
+**What it is in one look:** you look down. A gap a kilometre wide at your feet, in bands of cream, ochre, lilac, rose and sage, a river small as a thread; pieces of the plain left standing in it.
+
+### Shape (`canyon`)
+
+| Metres in | What | Numbers |
+| --- | --- | --- |
+| 0 to 900 | the way on the rim | the edge comes to 15 m from it and goes back by 60 to 130 m, every 520 m: from each bay one sees the wall one has walked on |
+| 900 to 2050 | it goes down | to -118 m, 1 in 10, on a shelf cut into the wall: wall on the left, drop on the right |
+| 2050 to 3350 | along the bench | a ledge 46 m broad between a wall of 118 m above and one of 210 m below. Here belong the spring (2450) and, later, the town (2950) |
+| 3350 to 4500 | up again | |
+| 4500 to 5000 | the rim | |
+
+- 480 to 640 m from rim to rim, 330 m deep, the other rim 14 m higher. The wall goes down in **hard beds that stand upright (34, 32, 26, 46, 46, 44 m) and soft ones that slope between them**: the table `STEPS`. That is what makes it a canyon and not a valley.
+- Gullies every 240 m or so in both walls, 26 to 48 m into them, with spurs between.
+- Pieces left standing: one to 330 m, in seven of ten, 40 to 130 m thick, their tops 4 to 62 m under the rim.
+- The river winds over the floor, 30 m wide. One hears more of it than one sees.
+- The narrows at the river need the way to go down all 330 m and up again: 6 km for that alone. Left out of the rough version.
+- **The way must not leave a ditch on its uphill side** (it did at first): the ground there is never lower than the way.
+
+```ts
+{ name: "Great canyon", biomes: ["Great canyon"], zones: { [Z.DESERT]: 0.9, [Z.STEPPE]: 0.9, [Z.MEDITERRANEAN]: 0.5, [Z.SAVANNA]: 0.3 }, keep: "level", rock: ROCK.SANDSTONE },
+BESIDE   "Great canyon": ["Red rock towers", "Golden plains", "Flower hills", "Sand dunes"]
+WARMTH   5.8      LIES  [360, 1.1]: the river then lies at 30 m      HOUR  [0.8, 0.12], low sun into it from one side
+kind()   slope > 0.8 ? KIND.ROCK : KIND.SAND
+```
+
+### Ground
+
+By height below the rim, not by place; the bands run level through everything, the standing pieces too. **No red: that is the Red rock towers'.**
+
+| From the rim down | Bed | Colour |
+| --- | --- | --- |
+| 0 to -34 | upright, cream | `#f7e8c6` |
+| -44 to -76 | upright, ochre to butter | `#dcb886 #f0dcb2` |
+| -92 to -118 | soft, sage | `#8fa79a` |
+| -122 to -168 | upright, lilac | `#cba9c4` |
+| -190 to -236 | upright, gold to sage | `#d8a75e #93ab98` |
+| -262 to -306 | upright, rose | `#c08f96 #b07f86` |
+| below | dark, violet | `#6c5870 #5a4a63` |
+
+```ts
+Look     { ground: "sand", earth: "#e6cd9e", leaf: "#7f8a5c", shrubs: 0.02, broad: 0.0015, tufts: 0.1, tall: 1 }
+floors   "Great canyon": [["#e6cd9e", 0.34, 30, 0], ["#8c9464", 0.2, 12, 0.6]]
+own      "Great canyon": { stone: "#dcb886", share: 0, bare: 0.12, ripples: 0.2 }     // share 0: the colour comes from the table above; it needs a few lines in ground.ts, as the ice's does
+```
+
+### Light
+
+```ts
+canyon: c({ top: "#4f86c8", low: "#f3e2c8", haze: "#a9b3dc", sun: "#ffd79a", up: "#8fa6e6", down: "#b98f8a", cloud: "#fff4e2", k: [0.88, 0.82, 0.65, 0.6], gain: [0.88, 1.04], clouds: 0.02, dense: 1.8, fall: 1.2, start: 1.1, sat: 1.06, con: 1.1, power: 1.12, wind: 0.8 })
+```
+
+- **Blue air in the depth** is what makes it deep: haze counted from the river up. The far wall violet in the shade, ours in the sun: the sun stands to the right, across the gap, some 27 high.
+
+### What grows
+
+Little: juniper, sage, rabbitbrush, now and then a stone pine at the edge; poplars and willows by the river, seen from above.
+
+```ts
+trees "juniper 3, pine 1"   bushes "sage 2, rabbitbrush 2, juniper-shrub 1"
+COVER    "Great canyon": [SPINIFEX(0.12), TUSSOCK(0.1)]        RULES "Great canyon": [PEAR(0.12)]
+```
+
+### What there is to meet
+
+| | What | There is | Missing |
+| --- | --- | --- | --- |
+| 1 | the look down, and the standing pieces | the shape | |
+| 2 | great birds that circle **below** you | `circle: ["eagle", 55, 1, 3]`, but their way must lie under the rim: -60 m | that they may fly lower than the way |
+| 3 | rope bridges from piece to piece | `ropeBridge` in `places.ts` | one may see them, not walk them yet |
+| 4 | the river that breaks out of the wall over the bench, with a garden | `plunge`, `strands` in the pictures; `palm`, `banana`, `reed` | a place in the shape: bench at 2450 |
+| 5 | bones of a giant beast in the wall over the bench | the drawing in `scenes/closer-canyon.ts`, view bones; `bones` of the artist's, smaller | |
+| 6 | the town under the overhang | the drawing, view town | waits; the overhang cannot be a height |
+
+Animals: ibex on the ledges, mustangs on the plain: `BY: canyon: [[["ibex", 5, 12]], ...HORSES]`.
+
+**The weakest point:** on the rim there is a plain to the left with nothing on it. Keep the way close to the edge, and the camera a little toward it.
+
+## 3. Misty moor
+
+**What it is in one look:** wide, low and quiet; brown and violet; black water that shows the sky; old stones. A rest between two loud lands, so let it be shorter than the others.
+
+### Shape (`moor`)
+
+| Metres in | What | Numbers |
+| --- | --- | --- |
+| 200 to 1400 | the bog | level; half of it black pools 5 to 40 m across, all at one height; the way on planks or a bank 0.6 m high |
+| 1750 | the ring | a level swell 5.4 m high, 46 m to the right, room for a ring of 34 m |
+| 2500 | the brook | 6 m wide, across the way: the bridge |
+| 3350 | the castle's hill | 150 m to the left, 35 m high with broken steps of rock, its head level and 46 m across |
+
+- Swells of 5 to 24 m, 640 m from one to the next, never near the way. A long ridge of 78 m on both sides from 500 m off: it closes the land in, and mist lies before it.
+- Granite that has come through: one to every 540 m in half the squares, 8 to 16 m across, three blocks on each other, 10 m high.
+- **One height for all water** (`MOOR.water`, -0.3): so the bog can be one level sheet.
+
+```ts
+{ name: "Misty moor", biomes: ["Misty moor"], zones: { [Z.OCEANIC]: 1.1, [Z.BOREAL]: 0.7, [Z.TUNDRA]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
+BESIDE   "Misty moor": ["Sea cliffs", "Giant forest", "High peaks", "Red maple lakes"]
+WARMTH   2.4      LIES  [240, 0.7]      HOUR  [0.02, 0.2]: it should have the sunrise
+```
+
+### Ground, light, plants
+
+```ts
+Look     { ground: "grass", grass: "#857258", earth: "#5a4c44", leaf: "#7f8450", bloom: "#8a4f7e", shrubs: 0.1, broad: 0.0008, tufts: 0.8, tall: 3 }
+floors   "Misty moor": [["#7a4a70", 0.42, 19, 1], ["#8c8450", 0.3, 26, 1]]        // heather in drifts, never everywhere; keep it dull: a pure violet looks like the lavender hills
+own      "Misty moor": { stone: "#7f828a", share: 0.8, bare: 0.5, pure: 0.7 }
+moor: c({ top: "#6c84a8", low: "#ffdcb8", haze: "#d4c0c0", sun: "#ffc890", up: "#a8b0dc", down: "#8c7464", cloud: "#fbf0e4", k: [0.8, 0.85, 0.7, 0.6], gain: [0.96, 1.02], clouds: 0.14, dense: 9, fall: 0.07, start: 0.45, sat: 0.98, con: 1.04, power: 1.02, wind: 0.9 })
+trees "birch 2, juniper 1" (hawthorn if it can be had)      bushes "heather 6, bush 1"
+COVER    "Misty moor": [COTTON(0.5), TUSSOCK(0.5), BRACKEN(0.3), MOSS(0.15)]
+```
+
+- **The mist lies low:** thick to some 5 m, thin at 15. One walks in it to the knees and sees over it. That is the land's name; without it it is a heath.
+- Black water: `#4a4444`, `#23222c`, still (ripple 0.08). It has to mirror.
+
+### What there is to meet
+
+| | What | There is | Missing |
+| --- | --- | --- | --- |
+| 1 | mist over black pools at sunrise, on planks | the shape; the drawing of the planks in `scenes/closer-wet.ts` | planks that follow the way |
+| 2 | rows of standing stones to both sides of them; the ring | `standing`, `cairn` | |
+| 3 | the castle on its hill, a place one can go into | `ruin` for now; walls of single stones in `closer-wet.ts`, view hall | one that large |
+| 4 | the bridge over the brook | the drawing, view brook; `plankbridge` | |
+| 5 | a stag on a swell, against the light; herons; cranes in the sky | `stag`, `hind`, `heron`; `skein: ["crane", 80, 3, 9]` | |
+| 6 | dark cattle with walls and a hut with smoke | `cow`, `fieldwall`, `logcabin` with turf | |
+
+**The weakest point:** at noon and without mist it is brown grass, close to the Golden plains. Give it its hour.
+
+## 4. Flooded forest
+
+**What it is in one look:** you walk with water to both sides, under trees that stand on their roots.
+
+### Shape (`flood`)
+
+- Water stands at the base; the floor lies 1.9 to 3.4 m under it, sand and leaves, and one sees it.
+- **The way is a low bank of earth**, half a metre over the water, three to eight metres wide, its edges eaten away. Every 270 m or so a channel 12 m wide goes through it: `floodPlanks(k)` says where planks must lead over.
+- Where trees stand is a function of its own, `floodWood` (0 to 1): stands some 120 m across, lanes of water between them.
+- 1900 to 2800 m: **a lake to the right of the way**, 400 m across: light, and room to see far.
+- 3650 m, 74 m to the right: the drowned stair, eight steps of 2 m, 54 m square.
+- Mud that just comes out of the water inside the stands, a third of a metre high.
+
+```ts
+{ name: "Flooded forest", biomes: ["Flooded forest"], zones: { [Z.RAINFOREST]: 1, [Z.MONSOON]: 0.9 }, keep: "level", rock: ROCK.MUDSTONE },
+BESIDE   "Flooded forest": ["Jungle towers", "Rice terraces", "Golden plains"]        // never the Giant forest: the owner feared they would be too alike
+WARMTH   6.2      LIES  [60, 1]      HOUR  [0.12, 0.12]
+```
+
+### Ground, light, plants
+
+```ts
+Look     { ground: "soil", earth: "#8c7454", grass: "#7f8c50", leaf: "#4f8a3c", reeds: 0.25, tufts: 0.2, tall: 2 }
+floors   "Flooded forest": [["#7f8c50", 0.4, 14, 1], ["#a89468", 0.2, 9, 0]]
+water    { shallow: "#a4d8bc", deep: "#256e66" }: clear and green, not blue
+flood: c({ top: "#5fa8e0", low: "#e4f4e4", haze: "#cdeadc", sun: "#fff0c0", up: "#b8e0d8", down: "#8cc0a0", cloud: "#ffffff", k: [0.8, 0.85, 0.55, 0.65], gain: [1.04, 1.06], clouds: 0.02, dense: 4, fall: 0.25, start: 0.7, sat: 1.06, con: 1.02, power: 1.08, wind: 0.5 })
+RULES    "Flooded forest": [t("stilt", 12, 0.7, [13, 20], { wet: true })] where floodWood says so
+COVER    "Flooded forest": [LOTUS(0.9), LILIES(0.8)], l("reed", ...) along the bank
+```
+
+- **The tree is what is missing**, and the land stands or falls with it. `mangrove` (4 to 9 m) is right but too small: here one walks under them. The drawing: `stilt` in `scenes/closer-wet.ts`: 12 to 22 roots that leave the
+  trunk 5 to 10 m over the water, arch out by 6 to 11 m and go in; a short trunk; a low broad crown. Six different ones would do. The roots nearest the way are what one sees most.
+- Bright and open, light on the water, and no ferns, no moss, no gloom: all that is the Giant forest's.
+
+### What there is to meet
+
+| | What | There is | Missing |
+| --- | --- | --- | --- |
+| 1 | the trees on their roots, doubled in the water | the drawing | the artist's own, six of them |
+| 2 | lotus in flower, whole fields | `lotus`, `waterlily` | |
+| 3 | the drowned stair with a tree on it | the shape; `ruin` on its head | |
+| 4 | boats, and people who go by standing in them | `sailboat`, `boat`; the walkers | boats that go |
+| 5 | white herons that stand and that fly; a bright small bird in the shade | `heron`; `skein: ["egret", 55, 4, 10]`, `stream: ["parakeet", 60, 6, 14]` | |
+| 6 | gardens that float, nets on poles, houses on stilts, on the lake | the drawings, view rafts | waits, as all where people live |
+
+**The weakest point:** the lake is empty until boats go on it. And one walks where one should go by boat; a boat ride is worth a thought once the rough version stands.
+

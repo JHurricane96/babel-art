@@ -44,5 +44,71 @@ export const coast: NewShape = ({ x, z, base, s, d }) => {
   h = lerp(h, W + 0.15 * (vnoise(x / 5, z / 5, 519) - 0.5), smooth(12, 6, off));
   return { h: sea + h, level: sea };
 };
-export const NEW: Record<string, NewShape> = { coast };
+// ---- Great canyon ---------------------------------------------------------------------------------------------------------------------------------------------------------
+/** The way starts and ends on the rim; between, it goes down to a broad bench in the wall, along it, and up again. */
+export const CANYON = { bench: -118, river: -330, down: [900, 2050], up: [3350, 4500], spring: 2450, town: 2950 } as const;
+export const canyonWay = (s: number) => line([[0, 0], [CANYON.down[0], 0], [CANYON.down[1], CANYON.bench], [CANYON.up[0], CANYON.bench], [CANYON.up[1], 0], [LONG, 0]], s);
+/** The wall in steps, from the rim down: [metres out from the rim, height]. Hard beds stand upright, soft ones slope. */
+const STEPS: [number, number][] = [[0, 0], [5, -34], [22, -44], [27, -76], [52, -92], [58, -118], [104, -122], [110, -168], [150, -190], [157, -236], [214, -262], [221, -306], [262, -330]];
+/** How far the rim lies to the right of the way: on the rim close by; on the bench it is behind us, to the left. */
+export const rimAt = (s: number) => { const t = s / 520 + 0.3 * (vnoise(s / 700, 1.5, 531) - 0.5), k = Math.floor(t), bay = 0.5 - 0.5 * Math.cos((t - k) * 6.2832), on = 15 + (60 + 70 * hash2(k, 1, 532)) * bay ** 1.6; return lerp(on, -84, smooth(CANYON.down[0], CANYON.down[0] + 420, s) * smooth(CANYON.up[1], CANYON.up[1] - 420, s)); };
+export const canyon: NewShape = ({ x, z, base, s, d }) => {
+  const W = canyonWay(s), off = Math.abs(d), rough = 8 * (vnoise(x / 34, z / 34, 533) - 0.5) + 4 * (vnoise(x / 11, z / 11, 534) - 0.5), wide = 560 + 160 * (vnoise(s / 900, 3.5, 535) - 0.5), rim = rimAt(s),
+    // gullies run back into both walls, and spurs stand out between them
+    gully = 74 * (Math.abs(fbm(s / 240, d / 900, 536, 2) - 0.5) * 2) ** 0.8 - 26, e = d - rim + rough - gully * smooth(20, 90, Math.abs(d)) * smooth(-10, 60, d), far = rim + wide - d + rough * 1.6 - 1.7 * gully;
+  const prof = (q: number) => line(STEPS, q) + (q > 0 && q < 262 ? 2.2 * (vnoise(x / 19, z / 19, 537) - 0.5) : 0), plain = 3.2 * (fbm(x / 210, z / 210, 538, 2) - 0.5);
+  let h = Math.max(e > 0 ? prof(e) : plain, far > 0 ? prof(far) + 14 : plain + 14);
+  // pieces of the plain that were left standing, their tops as high as the rim
+  { const c = Math.floor(s / 330); for (let k = c - 1; k <= c + 1; k++) { if (hash2(k, 2, 540) > 0.72) continue; const ss = (k + 0.2 + 0.6 * hash2(k, 3, 540)) * 330, r = 20 + 44 * hash2(k, 4, 540) ** 2, dd = rimAt(ss) + 150 + 230 * hash2(k, 5, 540), q = Math.hypot(s - ss, d - dd) - r + 1.2 * rough, H = -4 - 58 * hash2(k, 6, 540); if (q < 240) h = Math.max(h, q < 0 ? H + plain : H + line(STEPS, q * 1.7)); } }
+  // the river, in a bed of its own that winds
+  const mid = d - rim - wide / 2 - 58 * Math.sin(s / 190 + 0.6) - 26 * Math.sin(s / 77), bed = CANYON.river - 6 * smooth(34, 14, Math.abs(mid)); h = Math.max(bed, h); if (Math.abs(mid) < 60) h = Math.min(h, lerp(bed, h, smooth(22, 60, Math.abs(mid))));
+  // where the way is cut into the wall: a shelf with the wall over it on the left and the drop on the right; never a ditch between it and the wall
+  if (s > CANYON.down[0] && s < CANYON.up[1] && d < 0 && d > -70) h = Math.max(h, W + 0.75 * Math.max(0, -d - 9));
+  h = lerp(h, W + 0.15 * (vnoise(x / 5, z / 5, 539) - 0.5), smooth(lerp(34, 11, smooth(3, 9, Math.abs(h - W))), 6, off));
+  return { h: base + h, level: base + CANYON.river + 0.5 };
+};
+// ---- Misty moor -----------------------------------------------------------------------------------------------------------------------------------------------------------
+/** Metres in, metres to the right, what: the ring of stones, the castle on its hill, the brook with its bridge, the bog with its planks. */
+export const MOOR = { bog: [350, 1250], ring: [1750, 46], brook: 2500, castle: [3350, -150], water: -0.3 } as const;
+export const moor: NewShape = ({ x, z, base, s, d }) => {
+  const off = Math.abs(d), wet = smooth(MOOR.bog[0] - 150, MOOR.bog[0] + 60, s) * smooth(MOOR.bog[1] + 150, MOOR.bog[1] - 60, s);
+  // low swells of heath, a long way from one to the next; a hand's breadth of tussock on them
+  const swell = 24 * smooth(0.44, 0.8, fbm(x / 640, z / 640, 551, 2)) * smooth(10, 120, off) + 5 * (fbm(x / 150, z / 150, 552, 2) - 0.42), fine = 0.35 * (vnoise(x / 3.1, z / 3.1, 553) - 0.5);
+  let h = 1.4 + Math.max(0, swell) + fine;
+  // pools of black water: many in the bog, one here and there elsewhere, all at one height, since they are one water
+  const f = 0.64 * vnoise(x / 23, z / 16, 554) + 0.36 * vnoise(x / 7.5, z / 6, 555), pool = lerp(0.3, 0.5, wet), low = lerp(h, 0.45 + fine, wet * smooth(260, 120, off)); h = low; if (h < 2.6) h = lerp(h, -1.3, smooth(pool, pool - 0.07, f) * smooth(2.6, 1.6, h));
+  // granite that has come through on the high places: blocks on blocks, as large as houses
+  { const C = 540, c0 = Math.floor(x / C), r0 = Math.floor(z / C); for (let c = c0 - 1; c <= c0 + 1; c++) for (let q = r0 - 1; q <= r0 + 1; q++) { if (hash2(c, q, 556) > 0.55) continue; const dx = x - (c + 0.2 + 0.6 * hash2(c, q, 557)) * C, dz = z - (q + 0.2 + 0.6 * hash2(c, q, 558)) * C, o = Math.hypot(dx, dz); if (o > 120 || off < 34) continue; const R = 8 + 8 * hash2(c, q, 559), rag = 5 * (vnoise(x / 5, z / 5, 560) - 0.5), up = 9 * smooth(110, 10, o); h += up; for (const [k, H] of [[1, 3.2], [0.66, 7], [0.36, 10.5]]) if (o + rag < R * k) h = Math.max(h, 1.4 + swell + up + H + 0.8 * (vnoise(x / 4, z / 4, 561) - 0.5)); } }
+  // the castle's hill: steep on the side one sees, with a flat head 46 m across
+  { const o = Math.hypot(s - MOOR.castle[0], (d - MOOR.castle[1]) * 1.1) + 16 * (vnoise(x / 34, z / 34, 562) - 0.5), k = smooth(135, 26, o); const crag = h + 36 * k ** 1.3 + 4.5 * smooth(0.15, 0.5, k) * smooth(0.98, 0.7, k) * (Math.floor(3 * vnoise(x / 15, z / 15, 565)) + 1.2 * vnoise(x / 4, z / 4, 566) - 1.4); h = lerp(crag, 35, smooth(34, 26, o)); }
+  // the ring stands on a level swell
+  { const o = Math.hypot(s - MOOR.ring[0], d - MOOR.ring[1]); h = lerp(h, 5.4, smooth(58, 26, o)); }
+  // the brook: it comes from the left and goes under the bridge
+  { const m = Math.abs(s - MOOR.brook - 22 * Math.sin(d / 46) - 9 * Math.sin(d / 17)); h = lerp(h, 1.6, smooth(40, 14, m)); h = lerp(h, -1.1, smooth(6.5, 2.6, m)); if (off < 9 && m < 9) return { h: base + h, level: base + MOOR.water }; }
+  // far off, a long ridge on both sides
+  h += 78 * smooth(520, 1500, off) * (0.4 + 0.9 * fbm(x / 900, z / 900, 563, 3));
+  const W = lerp(1.6, 0.6, wet) + 3.8 * smooth(140, 30, Math.abs(s - MOOR.ring[0]));
+  h = lerp(h, W + 0.4 * fine, smooth(lerp(16, 4.6, wet) + 2.6 * (vnoise(x / 3.4, z / 3.4, 564) - 0.5), 1.6, off));
+  return { h: base + h, level: base + MOOR.water };
+};
+
+// ---- Flooded forest -------------------------------------------------------------------------------------------------------------------------------------------------------
+/** The lake (from, to), the drowned stair (metres in, to the right, half as wide as), and how often a channel crosses the bank one walks on. */
+export const FLOOD = { lake: [1900, 2800], stair: [3650, 74, 27], channel: 270 } as const;
+/** How thick the wood stands at a place (0 to 1): it leaves the lake open, and lanes of water between its stands. */
+export const floodWood = (p: { x: number; z: number; s: number; d: number }) => { const o = Math.min(p.s - FLOOD.lake[0], FLOOD.lake[1] - p.s) + 90 * (vnoise(p.d / 130, 1.5, 571) - 0.5), lake = smooth(0, 60, o) * smooth(230, 170, Math.abs(p.d - 215) + 60 * (vnoise(p.s / 120, 2.5, 572) - 0.5)); return (1 - lake) * smooth(0.36, 0.5, 0.6 * vnoise(p.x / 120, p.z / 120, 573) + 0.4 * vnoise(p.x / 38, p.z / 38, 574)) * smooth(44, 86, Math.hypot(p.s - FLOOD.stair[0], p.d - FLOOD.stair[1])); };
+/** Where planks lead over a channel, by its number: metres in. */
+export const floodPlanks = (k: number) => (k + 0.3 + 0.4 * hash2(k, 1, 575)) * FLOOD.channel;
+export const flood: NewShape = ({ x, z, base, s, d }) => {
+  const off = Math.abs(d), wood = floodWood({ x, z, s, d });
+  // a floor of sand and leaves a man's height under the water, deeper where nothing grows; banks of mud that just come out
+  let h = -3.4 + 1.5 * wood + 1.1 * (fbm(x / 60, z / 60, 576, 2) - 0.5); const bank = 0.6 * vnoise(x / 90, z / 90, 577) + 0.4 * vnoise(x / 27, z / 27, 578); h = lerp(h, 0.35 + 0.3 * vnoise(x / 6, z / 6, 579), smooth(0.66, 0.74, bank) * smooth(0.2, 0.5, wood));
+  // the drowned stair: eight steps of two metres, square, the lowest under water
+  { const w = Math.max(Math.abs(s - FLOOD.stair[0]), Math.abs(d - FLOOD.stair[1])), n = Math.ceil((FLOOD.stair[2] - w) / 2.9); if (n > 0) h = Math.max(h, -1.4 + 2 * Math.min(8, n)); }
+  // the bank one walks on, three to eight metres wide, its edges eaten away; a channel through it now and then
+  const k = Math.floor(s / FLOOD.channel), m = Math.min(...[k - 1, k, k + 1].map((q) => Math.abs(s - floodPlanks(q) - 5 * Math.sin(d / 21)))), W = 0.5 + 0.16 * (vnoise(x / 4, z / 4, 580) - 0.5);
+  h = Math.max(h, lerp(-3.2, W, smooth(7.4, 2.4, off + 3.4 * (vnoise(x / 9, z / 9, 581) - 0.5) + 2 * (vnoise(x / 3, z / 3, 582) - 0.5)))); h = lerp(h, Math.min(h, -1.7), smooth(7.5, 4, m));
+  return { h: base + h, level: base };
+};
+export const NEW: Record<string, NewShape> = { coast, canyon, moor, flood };
 void c1;
