@@ -20,6 +20,8 @@ export interface Climb {
   /** Which of them is the high place; and which way one looks from there. */
   top: number;
   az: number;
+  /** Which way one looks from each of the points when one does not look where one goes: to where it is open (radians, going over evenly from each to the next). */
+  look: number[];
   /** It leaves the road (metres along it as it is without the climb) and comes to it again. */
   from: number;
   to: number;

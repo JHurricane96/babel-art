@@ -1561,7 +1561,9 @@ function climbing(): { on: number; top: number; az: number } {
   const c = road1?.climb;
   if (!c) return { on: 0, top: 0, az: 0 };
   const m = markOf(stones, along);
-  return { on: smooth(c.from - 40, c.from + 50, m) * (1 - smooth(c.to - 50, c.to + 40, m)), top: Math.exp(-(((m - c.top) / 26) ** 2)), az: c.az };
+  const u = Math.max(0, Math.min(c.look.length - 1.001, ((m - c.from) / (c.to - c.from)) * (c.look.length - 1))),
+    i = Math.floor(u);
+  return { on: smooth(c.from - 40, c.from + 50, m) * (1 - smooth(c.to - 50, c.to + 40, m)), top: Math.exp(-(((m - c.top) / 26) ** 2)), az: c.look[i] + (c.look[i + 1] - c.look[i]) * (u - i) };
 }
 /** On along the way. */
 function walk(dt: number) {

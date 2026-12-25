@@ -245,6 +245,60 @@ function close(a: Leg, b: Leg): string | undefined {
       if (d < 2 * HALF + 3 + up / 2.4) return `its legs lie ${d.toFixed(0)} m apart, one ${up.toFixed(0)} m over the other`;
     }
 }
+/** Which way to look from each point of the path: where the land falls away and no rock stands before the eye, turning as slowly as that allows, and at the top where the view is for which one came. (Looking all the way up as
+ * one does from the top, the first film had a third of its picture, and for ten seconds all of it, full of the mountainside: 2026-12-25.) */
+export function gaze(P: [number, number, number, number][], top: number, az: number): number[] {
+  const N = 36,
+    TURN = (2 * Math.PI) / N,
+    // how much of the picture, some 60 degrees wide, rock would fill in each direction, and how far one would look down
+    cost = P.map(([x, z, y]) => {
+      const eye = y + 4.6,
+        rays = Array.from({ length: N }, (_, a) => {
+          const sx = Math.sin(a * TURN),
+            sz = Math.cos(a * TURN);
+          let up = -1,
+            sum = 0,
+            n = 0;
+          for (let r = 7; r < 1500; r *= 1.42) {
+            const g = ground(x + sx * r, z + sz * r);
+            // (a ridge far off is a view; what stands close by is a wall)
+            up = Math.max(up, (g - eye) / r - (r > 250 ? 0.25 : 0));
+            if (r > 100) (sum += eye - g), n++;
+          }
+          return 1.6 * Math.max(0, Math.min(1, (up + 0.15) / 0.35)) - 0.35 * Math.max(0, Math.min(1, sum / n / 120));
+        });
+      return rays.map((_, a) => 0.3 * rays[a] + 0.2 * (rays[(a + 1) % N] + rays[(a + N - 1) % N]) + 0.15 * (rays[(a + 2) % N] + rays[(a + N - 2) % N]) + 0.1 * (rays[(a + 3) % N] + rays[(a + N - 3) % N]));
+    }),
+    want = Math.round(az / TURN),
+    // the best row of them, no more than one step of 10 degrees from a point to the next, and each step costing something
+    best = [cost[0].slice()],
+    by: number[][] = [];
+  for (let i = 1; i < P.length; i++) {
+    const row: number[] = [],
+      from: number[] = [];
+    for (let a = 0; a < N; a++) {
+      let least = 1e9,
+        b0 = a;
+      for (const [d, c] of [[0, 0], [1, 0.05], [-1, 0.05]]) {
+        const b = (a + d + N) % N;
+        if (best[i - 1][b] + c < least) (least = best[i - 1][b] + c), (b0 = b);
+      }
+      const off = Math.abs(((a - want) % N + N + N / 2) % N - N / 2);
+      row.push(least + cost[i][a] + (Math.abs(i - top) < 4 ? 0.8 * off : 0.002 * off));
+      from.push(b0);
+    }
+    best.push(row);
+    by.push(from);
+  }
+  let a = best[P.length - 1].indexOf(Math.min(...best[P.length - 1]));
+  const out = [a];
+  for (let i = P.length - 2; i >= 0; i--) out.unshift((a = by[i][a]));
+  // (as one row of angles without a jump, its steps rounded off)
+  for (let i = 1; i < out.length; i++) while (Math.abs(out[i] - out[i - 1]) > N / 2) out[i] += out[i] < out[i - 1] ? N : -N;
+  let l = out.map((q) => q * TURN);
+  for (let go = 0; go < 14; go++) l = l.map((q, i) => (l[Math.max(0, i - 1)] + 2 * q + l[Math.min(l.length - 1, i + 1)]) / 4);
+  return l.map((q) => Math.round(q * 1000) / 1000);
+}
 /** The path up to one place and down again; or why there is none. */
 function path(R: Road, F: Field, v: { k: number; az: number }, mark: Map<number, number>, at: (k: number) => P2, first: ReturnType<typeof sweep>, say?: (s: string) => void): Climb | string {
   const ways = first.way(v.k).reverse(),
@@ -274,5 +328,5 @@ function path(R: Road, F: Field, v: { k: number; az: number }, mark: Map<number,
     six = (n: number) => Math.round(n * 16) / 16,
     all = [...a.q.map((q, i) => [...q, a.y[i], wide(a.at[i])]), ...b.q.slice(1).map((q, i) => [...q, b.y[i + 1], wide(end + b.at[i + 1])])].map((p) => p.map(six) as [number, number, number, number]);
   if (apart !== undefined) say?.(`down by the way one came: ${apart}`);
-  return { path: all, top, az: Math.round(v.az * 1000) / 1000, from: Math.min(s1, apart === undefined ? s2 : s1), to: Math.max(s1, apart === undefined ? s2 : s1 + 1) };
+  return { path: all, top, az: Math.round(v.az * 1000) / 1000, look: gaze(all, top, v.az), from: Math.min(s1, apart === undefined ? s2 : s1), to: Math.max(s1, apart === undefined ? s2 : s1 + 1) };
 }

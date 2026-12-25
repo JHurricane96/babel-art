@@ -22,7 +22,7 @@ export interface Road {
   /** So far along the day's walk it is found (m). */
   to: number;
   /** Where it climbs to a high place and comes down again (climb.ts), m along it: from, the top, to; and which way one looks from there. */
-  climb?: { from: number; top: number; to: number; az: number };
+  climb?: { from: number; top: number; to: number; az: number; look: number[] };
 }
 export interface Spur {
   /** From where it leaves the road up to the place, and from the place to where it comes to it again. */
@@ -84,7 +84,7 @@ function over(R: Road, c: Climb) {
   R.way = way;
   R.at = at;
   R.knots = was.map(([m, d]) => [of(m), d]);
-  R.climb = { from: a, top: at[before.length - 1 + c.top], to: b, az: c.az };
+  R.climb = { from: a, top: at[before.length - 1 + c.top], to: b, az: c.az, look: c.look };
 }
 function level(j: Journey, total: number): Road {
   let way: Way = [pointAt(j.coarse, j.coarseAt, 0)],
