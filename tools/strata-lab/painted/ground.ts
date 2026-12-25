@@ -646,7 +646,8 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
     crown = (tops: Top[]) => {
       for (const c of crowns.splice(0)) mesh.remove(c.mesh), c.mesh.geometry.dispose();
       for (const t of tops) {
-        const { at: p, tri, round } = net(t, 2.2),
+        // (finely where one walks; the others are never nearer than 130 m)
+        const { at: p, tri, round } = net(t, t.trodden ? 2.2 : 5),
           n = p.length / 3,
           v = new Float32Array((n + round) * 3),
           g = new THREE.InstancedBufferGeometry(),

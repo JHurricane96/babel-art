@@ -231,33 +231,42 @@ export const aloft: NewShape = ({ x, z, base, s, d }) => {
   if (out <= 0 && (s < ALOFT.wall[1] || s > ALOFT.back[0])) h = lerp(h, W + 0.14 * (vnoise(x / 5, z / 5, 633) - 0.5), smooth(8.5, 5.5, off));
   return { h: base + h, level: base + ALOFT.water };
 };
-/** How far an island reaches toward an angle (0: on along the way): its two ends on the way are where the bridges want them, for the rest it is no circle. */
-export const isleEdge = (k: number, a: number) => { const o = ISLES[k], f = o.way ? Math.sin(a) ** 2 : 1; return o.r * (1 + f * (0.62 * (vnoise(Math.cos(a) * 1.3 + 9 * k + 5, Math.sin(a) * 1.3 + 4, 641) - 0.42) + 0.16 * (vnoise(Math.cos(a) * 4 + 5 * k + 9, Math.sin(a) * 4 + 9, 642) - 0.5))); };
-/** Which island a place belongs to, and how far out on it (0 its middle, 1 its edge); or none. */
-export function isleOf(s: number, d: number): { k: number; q: number } | undefined {
-  for (let k = 0; k < ISLES.length; k++) { const o = ISLES[k], ds = s - o.s, dd = d - o.d, far = Math.hypot(ds, dd); if (far > o.r * 1.6) continue; const q = far / isleEdge(k, Math.atan2(dd, ds)); if (q < 1) return { k, q }; }
-  return undefined;
+/** How far an island one only sees reaches toward an angle (0: on along the way): no circle. */
+const isleEdge = (k: number, a: number) => { const o = ISLES[k]; return o.r * (1 + 0.62 * (vnoise(Math.cos(a) * 1.3 + 9 * k + 5, Math.sin(a) * 1.3 + 4, 641) - 0.42) + 0.16 * (vnoise(Math.cos(a) * 4 + 5 * k + 9, Math.sin(a) * 4 + 9, 642) - 0.5)); };
+/** Those on the way: how far they reach to its right and to its left (m). One walks along the edge: up there, in the middle of a meadow, it did not look like an island (the Vista lead, 2026-12-25). So one side is a
+ * cliff's edge some steps from the path, with bites out of it that nearly come to one's feet, and the other as wide as what stands there needs it. */
+const REACHES: [right: number, left: number][] = [[15, 17], [12, 58], [13, 86], [94, 12], [11, 56], [42, 30]];
+const NEAR = 20, /** half of what is left for the bridge at both ends */ END = 5;
+/** The edge to one side of the way (`side` 1: the right), `u` m on from the island's middle. */
+function isleSide(k: number, u: number, side: 1 | -1) {
+  const { r } = ISLES[k], W = REACHES[k][side > 0 ? 0 : 1], left = r - Math.abs(u), salt = 7 * k + side;
+  if (left <= 0) return END;
+  if (W > NEAR) { const t = Math.abs(u) / r; return END + (W - END) * (1 - t ** 2.6) ** (1 / 2.6) * (1 + 0.34 * (vnoise(u / 38 + 40, salt + 0.5, 641) - 0.5) + 0.16 * (vnoise(u / 11 + 40, salt + 0.5, 642) - 0.5)); }
+  const w = W + 6 * (vnoise(u / 21 + 40, salt + 0.5, 641) - 0.5) + 2.4 * (vnoise(u / 6 + 40, salt + 0.5, 642) - 0.5);
+  // (the bites: one to some forty metres)
+  let bite = 0; for (let i = -3; i <= 3; i++) { const m = i * 41 + 26 * (hash2(k, i + 9, 652) - 0.5), wide = 4 + 3.5 * hash2(k, i + 9, 653); if (Math.abs(m) < r - 18) bite = Math.max(bite, (0.5 + 0.5 * hash2(k, i + 9, 654)) * Math.exp(-(((u - m) / wide) ** 2))); }
+  return END + (Math.max(5.6, w - bite * (w - 5.6)) - END) * smooth(0, 13, left);
+}
+/** An island's edge all round, as places from its middle on the way: so many metres on, so many to the right; and from where it is told best (each point of the edge is seen from there). */
+export function isleOutline(k: number): { edge: [number, number][]; from: [number, number] } {
+  const o = ISLES[k], N = 420;
+  if (!o.way) return { edge: Array.from({ length: 720 }, (_, i) => (i / 720) * 2 * Math.PI).map((a): [number, number] => [isleEdge(k, a) * Math.cos(a), isleEdge(k, a) * Math.sin(a)]), from: [0, 0] };
+  const at = Array.from({ length: N + 1 }, (_, i) => o.r * Math.sin((i / N - 0.5) * Math.PI)), [a, b] = REACHES[k];
+  return { edge: [...at.map((u): [number, number] => [u, isleSide(k, u, 1)]), ...at.reverse().map((u): [number, number] => [u, -isleSide(k, u, -1)])], from: [0, (a - b) / 2] };
 }
 /** How high an island's top is there (as `aloft`'s heights: from the way's height at the land's edge), and where water stands on it, or -1e9. */
-export function isleTop(k: number, s: number, d: number, x: number, z: number): { h: number; level: number } {
-  const o = ISLES[k], ds = s - o.s, dd = d - o.d, a = Math.atan2(dd, ds), q = Math.hypot(ds, dd) / isleEdge(k, a), on = o.way ? smooth(22, 7, Math.abs(dd)) : 0, r = o.r; let h = 0, level = -1e9;
+export function isleTop(k: number, s: number, d: number, x: number, z: number, /** How far in from its edge (m), and how far out from its middle (0 to 1 at the edge). */ inside: number, q: number): { h: number; level: number } {
+  const o = ISLES[k], ds = s - o.s, dd = d - o.d, on = o.way ? smooth(22, 7, Math.abs(dd)) : 0, r = o.r; let h = 0, level = -1e9;
   const roll = (amp: number, wide: number) => amp * (fbm(x / wide + k, z / wide, 643, 2) - 0.42);
   if (o.kind === "rock") h = roll(0.22 * r, 0.8 * r) + 3 * Math.floor(2.4 * vnoise(x / 24, z / 24, 644));
   else if (o.kind === "meadow") h = roll(0.16 * r, 1.2 * r) + 0.07 * r * (1 - q * q);
-  else if (o.kind === "orchard") { const up = 0.15 * r * smooth(0.95, 0.15, Math.hypot(ds - 0.1 * r, dd - 0.45 * r) / (0.62 * r)); const st = up / 4.6, i = Math.floor(st); /* (each step 10 m and more deep, its bank 5 m: finer ones fray on a page that asks the land every 2 m) */ h = roll(0.05 * r, r) + 4.6 * (i + smooth(0.5, 1, st - i)); }
+  else if (o.kind === "orchard") { /* (on the side where there is room for it, behind the houses) */ const up = 0.15 * r * smooth(0.95, 0.15, o.way ? Math.hypot(ds - 0.6 * r, dd + 0.4 * r) / (0.4 * r) : Math.hypot(ds - 0.1 * r, dd - 0.45 * r) / (0.62 * r)); const st = up / 4.6, i = Math.floor(st); /* (each step 10 m and more deep, its bank 5 m: finer ones fray on a page that asks the land every 2 m) */ h = roll(0.05 * r, r) + 4.6 * (i + smooth(0.5, 1, st - i)); }
   else if (o.kind === "lake") { const m = Math.hypot(ds, (dd - 0.44 * r) * 1.15) / (0.42 * r) + 0.3 * (vnoise(x / 17, z / 17, 645) - 0.5); /* (in the lake and where it runs out, and not wherever the edge has crumbled) */ if (m < 1.3 || (dd > 0.5 * r && Math.abs(ds - 0.06 * r) < 8)) level = o.h - 0.5; h = roll(0.1 * r, r) + 1.2; h = lerp(h, -3.2, smooth(1.08, 0.72, m)); /* (its water goes over the edge, on the side away from the way) */ if (dd > 0.5 * r) h = lerp(h, -0.95, smooth(7, 3, Math.abs(ds - 0.06 * r))); }
   else if (o.kind === "wood") h = roll(0.2 * r, 0.9 * r) + 0.13 * r * (1 - q * q);
   else h = roll(0.08 * r, r) + 0.05 * r * smooth(0.8, 0.3, q);
   // the edge has crumbled: it falls by a man's height or two over the last steps, but not where a bridge begins
-  h -= (1.2 + 3.4 * vnoise(x / 12, z / 12, 646)) * smooth(0.9, 1, q) * (1 - on);
+  h -= (1.2 + 3.4 * vnoise(x / 12, z / 12, 646)) * smooth(7, 0, inside) * (1 - on);
   return { h: o.h + lerp(h, 0.12 * (vnoise(x / 5, z / 5, 647) - 0.5), on), level };
 }
-/** How far the rock hangs down (m under its top) at a place `q` out from an island's middle (1: its edge), toward the angle `a`. Four outlines, so that no two in a row are alike: a slab with a few uneven tongues; a keel, deepest at one end; two masses, one much deeper; a tall block, broken off slantwise. */
-export const isleRoot = (k: number, q: number, a: number) => {
-  const o = ISLES[k], kind = o.r < 56 ? 3 : k % 3, c = Math.cos(a - k), t = Math.sin(a - k), n = vnoise(Math.cos(a) * 2 + k * 7 + 20, Math.sin(a) * 2 + 20, 649), m = vnoise(q * c * 2.6 + k * 5 + 30, q * t * 2.6 + 30, 650), p = Math.max(0, 1 - q), r = o.r;
-  const deep = kind === 0 ? 0.42 * smooth(0, 0.16, p) + 0.95 * smooth(0.5, 0.74, m) * smooth(0.05, 0.3, p) : kind === 1 ? (0.25 + 1.15 * smooth(-0.9, 0.8, q * c)) * smooth(1, 0.35, Math.abs(q * t) * 1.5) * smooth(0, 0.3, p) + 0.12 * smooth(0, 0.1, p)
-    : kind === 2 ? 0.36 * smooth(0, 0.14, p) + 1.25 * smooth(0.52, 0.2, Math.hypot(q * c - 0.42, q * t)) + 0.7 * smooth(0.44, 0.18, Math.hypot(q * c + 0.5, q * t + 0.1)) : (2 + 0.5 * q * c) * smooth(0, 0.42, p) * (0.8 + 0.2 * smooth(0.3, 0.8, p));
-  return 5 + 0.05 * r * n + r * deep * (0.82 + 0.36 * n);
-};
 export const NEW: Record<string, NewShape> = { coast, canyon, moor, flood, aloft };
 void c1;
