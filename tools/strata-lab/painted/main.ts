@@ -1554,11 +1554,12 @@ const PARTYING = WITH_PARTY,
     rope: (s) => { const m = marked(s); let k = 0; for (const d of road1?.decks ?? []) if (/bridge/.test(d.kind)) k = Math.max(k, smooth(d.from - 0.6, d.from + 0.8, m) * smooth(d.to + 0.6, d.to - 0.8, m)); return k; },
   },
   /** The gaps with stones on the road as it lies now (decks.ts), by the way. */
-  leaps = { of: undefined as Road | undefined, wayed: 0, l: [] as { from: number; to: number; l: Stones }[] },
+  leaps = { of: undefined as Road | undefined, wayed: 0, first: undefined as [number, number] | undefined, l: [] as { from: number; to: number; l: Stones }[] },
   stonesAt = (s: number): Stones | undefined => {
     const R = road1;
-    if (leaps.of !== R || leaps.wayed !== way.length) {
-      (leaps.of = R), (leaps.wayed = way.length);
+    // (and by where that begins: after a jump along the same road the way was often just as long, the stones were looked for where they had lain by the way before, and the party walked over the gaps in the air)
+    if (leaps.of !== R || leaps.wayed !== way.length || leaps.first !== way[0]) {
+      (leaps.of = R), (leaps.wayed = way.length), (leaps.first = way[0]);
       leaps.l = (R?.decks ?? []).filter((d) => d.kind === "stones" && d.stones).map((d) => {
         const all = d.stones!.all, [ax, az] = all[0], [bx, bz] = all[all.length - 1], long = (bx - ax) ** 2 + (bz - az) ** 2, a = alongOf(stones, d.from), b = alongOf(stones, d.to);
         return { from: a, to: b, l: all.map(([x, z, y, r]) => ({ x, z, y, r, s: a + (b - a) * (((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long) })) };

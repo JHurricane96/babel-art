@@ -1,15 +1,17 @@
-// 40.6 26 A herd runs across their way: they stop, the first points, they turn after it, and so does the camera; then on.
-const stop = 5.2, go = 18; staged((t) => (t < stop || t > go ? 1.35 : 0));
-let l, seen; const at = () => { const a = l.flatMap((h) => h.herd.animals.map((q) => q.at(P.time()))); return { x: a.reduce((s, q) => s + q.x, 0) / a.length, z: a.reduce((s, q) => s + q.z, 0) / a.length }; }, off = new Set();
-const cam = camera([[0, { on: -8, right: 2.6, up: 3 }, { on: 9, right: 0, up: 1.4 }], [6, { on: -7.5, right: 3, up: 2.6 }, { on: 9, right: 0, up: 1.6 }], [18, { on: -8.5, right: 1.4, up: 3 }, { on: 9, right: 0, up: 1.6 }], [26, { on: -9, right: 2.6, up: 3.4 }, { on: 10, right: 0, up: 1.6 }]]);
+// 42.36 26 Horses run past them on the path above the canyon: they stop, the first points, they turn after them, and so does the camera, out over the edge; then on.
+const stop = 4.6, go = 17.5; staged((t) => (t < stop || t > go ? 1.35 : 0));
+let l; const off = new Map(), all = () => l.flatMap((h) => h.herd.animals.map((q) => q.at(P.time())));
+const cam = camera([[0, { on: -9, right: 3, up: 3.2 }, { on: 8, right: 0, up: 1.4 }], [3, { on: -9, right: 3.4, up: 3 }, { on: 8, right: 0, up: 1.4 }], [10, { on: -9.5, right: 9.5, up: 2.8 }, { on: 9, right: -1, up: 1.2 }], [17, { on: -10, right: 11, up: 3.4 }, { on: 13, right: 0, up: 0.8 }], [26, { on: -9, right: 3, up: 3.6 }, { on: 10, right: 0, up: 1.2 }]]);
 return (t, dt) => {
-  const e = P.way(P.mid()), [dx, dz] = heads(P.mid(), 20);
-  if (!l && t > -1) l = P.herds.all.filter((h) => /horse/.test(h.kind) && h.herd.run && !h.of && h.until === undefined).map((h) => ({ h, d: Math.hypot(h.herd.home.x - e.x, h.herd.home.z - e.z) })).filter((q) => q.d < 150).sort((a, b) => a.d - b.d).slice(0, 6).map((q) => q.h);
-  // (to the other side of the way, close before them, one group after the other)
-  (l ?? []).forEach((h, i) => { if (t > 2.6 + 0.7 * i && !off.has(h)) { off.add(h); const c = { x: e.x + dx * (13 + 4.5 * i), z: e.z + dz * (13 + 4.5 * i) }, a = h.herd.home, n = Math.hypot(c.x - a.x, c.z - a.z) || 1, far = n + 85; for (const q of [0, 0.12, -0.12, 0.25, -0.25]) { const y = Math.atan2(c.x - a.x, c.z - a.z) + q; if (h.herd.run(Math.sin(y) * far, Math.cos(y) * far, P.walker().now)) break; } h.next = P.walker().now + 90; } });
+  const s = P.mid(), e = P.way(s), now = P.walker().now;
+  if (!l && t > -1) l = P.herds.all.filter((h) => /horse/.test(h.kind) && h.herd.run && !h.of && h.until === undefined).map((h) => ({ h, d: Math.hypot(h.herd.home.x - e.x, h.herd.home.z - e.z) })).filter((q) => q.d < 160).sort((a, b) => a.d - b.d).slice(0, 7).map((q) => q.h);
+  // (nobody runs before; then one group after the other, along the path and past them, and on when they are there)
+  for (const h of l ?? []) h.next = now + 90;
+  (l ?? []).forEach((h, i) => { if (t < 1.4 + 0.9 * i || t > 13 || (off.get(h) ?? -9) > t - 5.5) return; const a = h.herd.home, ds = [150, 120, 95]; for (const far of ds) { const g = P.way(s + far + 10 * i), [hx, hz] = heads(s + far), y = { x: g.x - hz * (1 + 2.2 * (i % 3)), z: g.z + hx * (1 + 2.2 * (i % 3)) }, n = Math.hypot(y.x - a.x, y.z - a.z); if (n < 25) break; const m = Math.min(n, 100); if (h.herd.run(((y.x - a.x) * m) / n, ((y.z - a.z) * m) / n, now)) { off.set(h, t); return; } } off.set(h, t - 4.8); });
   const c = cam(t, dt); if (!l?.length) return c;
-  const m = at(); seen = { x: evenly("mx", m.x, dt || 1 / 30, 1.6), z: evenly("mz", m.z, dt || 1 / 30, 1.6) };
-  P.party.look = t > stop + 0.4 && t < go - 0.2 ? { ...seen, from: P.time() + (stop + 1.2 - t), to: P.time() + (stop + 3.6 - t) } : undefined;
-  // (the view turns with them, no farther than the three stay in the picture)
-  const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), k = 0.75 * step(3.4, 7, t) * (1 - step(14, 20, t)), to = Math.max(-0.62, Math.min(0.62, turn(Math.atan2(seen.x - c.x, seen.z - c.z) - c.yaw))); return { ...c, yaw: c.yaw + evenly("ty", k * to, dt || 1 / 30, 2) };
+  // (what they look after is the horses that are nearest before them)
+  const [dx, dz] = heads(s, 20), near = all().map((q) => ({ q, f: (q.x - e.x) * dx + (q.z - e.z) * dz, d: Math.hypot(q.x - e.x, q.z - e.z) })).filter((q) => q.d < 90).sort((a, b) => a.d - b.d).slice(0, 8), m = near.length ? { x: near.reduce((k, q) => k + q.q.x, 0) / near.length, z: near.reduce((k, q) => k + q.q.z, 0) / near.length } : { x: e.x + dx * 40, z: e.z + dz * 40 };
+  const seen = { x: evenly("mx", m.x, dt || 1 / 30, 1.3), z: evenly("mz", m.z, dt || 1 / 30, 1.3) };
+  P.party.look = t > stop + 0.3 && t < go - 0.2 ? { ...seen, from: P.time() + (stop + 1.4 - t), to: P.time() + (stop + 4 - t) } : undefined;
+  return c;
 };
