@@ -161,7 +161,7 @@ if (what.includes("touch")) {
   // (does the way, or the eye over it, go through anything that is built? By arithmetic, on the meshes themselves: --days=1)
   const { build } = esbuild(), out = join(dir, "touch.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)); let bad = 0;
   await build({ stdin: { contents: 'export { touch } from "./sums/touch";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
-  // (three side by side: 77 s became 35)
+  // (three side by side: 77 s became 50, half of it the making of the day)
   const { execFile } = await import("node:child_process"), one = (file, i) => new Promise((yes, no) => execFile("node", ["-e", `import(${JSON.stringify("file://" + out)}).then((m) => console.log("=" + JSON.stringify(m.touch(${JSON.stringify(file)}, [${i}, 3]))))`], { maxBuffer: 1 << 26 }, (e, o) => (e ? no(e) : yes(JSON.parse(o.slice(o.lastIndexOf("\n=") + 1).replace(/^=/, "")))))), touch = async (file) => { const l = await Promise.all([0, 1, 2].map((i) => one(file, i))); return { n: l.reduce((a, q) => a + q.n, 0), found: l.flatMap((q) => q.found).sort((a, b) => a.km - b.km) }; }, said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
   for (let k = 0; k < days; k++) {
     const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`, { n, found } = await touch(join(at, `${name}.bin`));
