@@ -249,7 +249,7 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   none of them within 900 m of a way (`shores.ts`).
 - **Party on the stones: one dashes for a frame when we slow down from 6x to 1x there** (`walk.mjs leaps`: 38 m/s in one frame, 36 allowed; the three adults, 25 December).
 - **The town in the canyon's wall is rather dark in the evening** (43.06 km of the trial day): lamps throw no light on the ground.
-- **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left; 9.33 km of the day). Suspect: such a rock lies outside the sharp shadows and has only the far ones,
-  whose points are metres wide. (That all sharp shadows there changed in one frame, 15.45 km, is mended: the square they lie in followed the ground, which ends at an island's edge. It now slides, `lain` in `main.ts`; 14 seams before, none after.)
+- **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left). Not to be seen there any more, on the version before the cure either (12.9 km). What was found close by is mended:
+  beside a drop only the far shadows lay at our feet, for the sharp ones' middle went half way down it (`foot` in `main.ts`; 13.5, 14.0 and 14.6 km). Strike this when nobody has seen steps on the rock again.
 - **The canyon's land takes about a quarter longer to work out since the town** (`painted/sums/cost.ts`, trial day, three runs each in turn: 5.3 to 5.9 µs a point at 049d136, 6.6 to 7.3 at 45eee53; 25 December). Suspect: the flooded forest too (1.7 to 3.2 before, 2.5 to 3.1 now; the runs
   scatter as much). The other countries are alike.
