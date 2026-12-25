@@ -1190,7 +1190,7 @@ try {
     const fps = 30, count = Math.round(Number(opt("s", 8)) * fps), skip = Math.round(Number(opt("skip", 0)) * fps), lead = Number(opt("lead", 20)), file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
     if (skip && args.includes("--day")) throw new Error("--day goes by the whole film: no --skip with it");
     mkdirSync(dirname(resolve(file)), { recursive: true });
-    await page.evaluate(async ([from, pace, still, up, at, weather, show, before, lead, high]) => {
+    await page.evaluate(async ([from, pace, still, up, at, weather, show, before, lead, high, glide, all]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
       if (at >= 0) { await P.stand(at * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); }
       if (show) { let done; P.show(show).then(() => (done = true)); while (!done) P.step(0), await rest(); }
@@ -1199,6 +1199,14 @@ try {
       from += at >= 0 ? P.where().along : 0;
       while (!show && P.where().along < from) { P.step(1 / 30); P.pose(1 / 30); while (P.busy()) { P.step(0); await rest(); } }
       P.walk(!still, pace);
+      // (--glide=11.7,12.33,-0.2: straight from one place of the day to another, so high (--up) and tilted so, in the time of the whole film with its run-up: two versions then have the very same camera. At 30x
+      // the page's own turns part by a little from run to run, and one film laid against another shows that and nothing else)
+      if (glide) {
+        const [a, b, tilt] = glide, spots = [], far = (before / 30 + all) || 1; for (const km of [b, a]) { await P.stand(km * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); const o = P.origin(); spots.unshift({ x: P.eye.x + o.x, z: P.eye.z + o.z }); }
+        if (weather) P.set({ weather });
+        P.walk(true, pace); const [A, B] = spots, yaw = Math.atan2(B.x - A.x, B.z - A.z), own = P.step; let t = 0;
+        P.step = (dt) => { own(dt); t += dt; const o = P.origin(), k = t / far, e = P.eye; e.x = A.x + (B.x - A.x) * k - o.x; e.z = A.z + (B.z - A.z) * k - o.z; e.yaw = yaw; e.pitch = tilt; e.up = high || 40; };
+      }
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
       if (high) (P.rise.to = high), (P.rise.t = 0), (P.rise.stay = 1e9);
       // (a frame with nothing painted: the time, what drifts and what is chosen to be drawn go on as in any other)
@@ -1209,7 +1217,7 @@ try {
         while (P.busy()) { P.step(0); await rest(); }
         if (i % 5 === 0) await rest();
       }
-    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0))]);
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0)), opt("glide", "") ? opt("glide").split(",").map(Number) : null, count / fps]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < count; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {

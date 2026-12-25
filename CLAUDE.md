@@ -9,7 +9,8 @@ Defects go in `tools/strata-lab/vista/BUGS.md`; bigger proposals get their own d
 ## The Vista board
 
 What the owner has to decide, look at or know goes on their board, not into a chat they would have to find: [`docs/vista-board.md`](docs/vista-board.md) says where it is, how to write to it, and how to answer
-the notes they leave there. Every session keeps its own part of it up to date.
+the notes they leave there. **A note is read within a minute or two, not when you are done:** call `ReadNotifications` along with your other calls while you work, and run in the background what takes longer than a
+minute. Every session keeps its own part of it up to date.
 
 There are three versions, and work moves through them in this order: `vista-staging` (where finished work gathers), `vista-integration` (the page the owner looks at; it changes only when they ask for the
 next batch) and `main` (what they have approved). The same file says who may change which, and what has to be checked first.
