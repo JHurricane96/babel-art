@@ -1,5 +1,5 @@
 // A thunderstorm over open grassland, in two films (recipes/thunderstorm.md).
-//   --view=real   real time, 50 s: the storm's rain is 900 m off; it comes over the fields, takes the village, the trees, and then us
+//   --view=real   real time, 52 s: the storm's rain is 900 m off; it comes over the fields, takes the village, the trees, and then us
 //   --view=pass   sped up some six times, 58 s: all of it, from the darkening in the west to the light behind it
 // The owner of the first try (2026-12-25): "it's too fast"; "the rain coming from the clouds and then the screen filling with different rain, it's incoherent. There should be only 1 source of the rain"; "doesn't read as rain, it's like a curtain
 // of something"; "a bit weird that the rest of the sky is so clear and there's one cloud that's bringing the rain"; "maybe you can have 1 sped up version and one real time version".
@@ -10,13 +10,13 @@ import { along, flock } from "../flock";
 import { Yard } from "../harbour";
 import { COATS, route, strike } from "./storm";
 import { hex, lerp, mix, norm, rng, smooth, tone } from "../../models/mesh";
-import { drops, placeIn, rainOf, rainbow, stroke, wayOf, type Squall } from "../stormbody";
+import { drops, placeIn, rainOf, rainbow, splashes, stroke, wayOf, type Squall } from "../stormbody";
 import { through } from "../steps";
 import { mill } from "../mill";
 import { herd as beasts, n01, plant, rad, ridged, TAU } from "../lands";
 
 const SUN = { az: 249, el: 25 }, sd: V3 = [Math.sin(SUN.az * rad) * Math.cos(SUN.el * rad), Math.sin(SUN.el * rad), -Math.cos(SUN.az * rad) * Math.cos(SUN.el * rad)], TO = 135;
-const y = (x: number, z: number) => { const r = Math.hypot(x, z); return 2.2 * (n01(x / 70, z / 70, 1) - 0.5) * smooth(4, 40, r) + 0.7 * (n01(x / 19, z / 19, 2) - 0.5) + 16 * (n01(x / 330, z / 330, 3) - 0.5) * smooth(60, 400, r) - 2.6 * smooth(10, 60, r) + 2.1 * Math.exp(-(((x + 9.6) / (x > -9.6 ? 9 : 6.2)) ** 2 + ((z + 13.2) / 5) ** 2)) + 230 * smooth(1700, 4200, r) * ridged(x, z, 1 / 1900, 11, 5); };
+const y = (x: number, z: number) => { const r = Math.hypot(x, z); return 2.2 * (n01(x / 70, z / 70, 1) - 0.5) * smooth(4, 40, r) + 0.7 * (n01(x / 19, z / 19, 2) - 0.5) + 16 * (n01(x / 330, z / 330, 3) - 0.5) * smooth(60, 400, r) - 2.6 * smooth(10, 60, r) + 2.1 * Math.exp(-(((x + 9.6) / (x > -9.6 ? 9 : 6.2)) ** 2 + ((z + 13.2) / 5) ** 2)) + 300 * smooth(4300, 6600, r) * ridged(x, z, 1 / 1900, 11, 5); };
 const EYE: V3 = [0, y(0, 0) + 3.3, 0], G = [hex("#7f9a48"), hex("#a4ac58"), hex("#c2b46a"), hex("#5f8040")], hue = (x: number, z: number): V3 => mix(mix(mix(G[0], G[1], smooth(0.3, 0.7, n01(x / 26, z / 26, 4))), G[2], 0.8 * smooth(0.55, 0.8, n01(x / 9, z / 9, 5))), G[3], 0.7 * smooth(0.55, 0.8, n01(x / 60, z / 60, 6)));
 const WHO = [[-11.9, -12.3, "#7a2c20", "#c63a22"], [-10.2, -13.6, "#6a5228", "#dca02c"], [-8.9, -13.1, "#2c4460", "#2f6c9c"], [-6.9, -14.2, "#38502c", "#4c7c40"]] as const;
 /** The road from us to the village, and past it toward the storm. */
@@ -24,7 +24,7 @@ const ROAD = route([[26, 40], [9, 14], [2, -10], [-12, -42], [-44, -72], [-88, -
 
 /** All that differs between the two films. */
 function run(real: boolean) {
-  const SECS = real ? 50 : 58, F = real ? (t: number) => -620 + 22 * t : through([[0, -3500, 105], [27, -500], [32, 60], [41, 1050], [50, 2150], [SECS, 3250, 140]]), S: Squall = { to: TO, front: F, base: 620, top: 4300 }, rain = rainOf(3), here = (t: number) => rain.at(-F(t), 0);
+  const SECS = real ? 52 : 58, F = real ? (t: number) => -580 + 22 * t : through([[0, -3500, 105], [27, -500], [32, 60], [41, 1050], [50, 2150], [SECS, 3250, 140]]), S: Squall = { to: TO, front: F, base: 620, top: 4300 }, rain = rainOf(3), here = (t: number) => rain.at(-F(t), 0);
   const over = (t: number) => smooth(-1500, 150, F(t)) * (1 - smooth(1700, 3000, F(t))), near = (t: number) => smooth(-4200, -900, F(t)) * (1 - smooth(1900, 3300, F(t)));
   // (where: ahead of the front line, to the side, up; those with a line are before the rain, or behind it; the others light it from inside)
   const BOLTS: { t: number; at: V3; line?: number }[] = real ? [{ t: 14.2, at: [-225, -330, 740], line: 2.2 }, { t: 26.4, at: [-900, 160, 700] }, { t: 39.5, at: [-1050, -300, 700] }]
@@ -34,7 +34,7 @@ function run(real: boolean) {
   const camera = (t: number) => { const a = YAW(t) * rad, b = PITCH(t) * rad; return { at: EYE, look: [EYE[0] + 30 * Math.sin(a) * Math.cos(b), EYE[1] + 30 * Math.sin(b), EYE[2] - 30 * Math.cos(a) * Math.cos(b)] as V3 }; };
   // a day with clouds; toward the storm the light goes, by and by
   const DAY = { top: "#6d9ac2", low: "#ccd8dc", air: "#b8c6cc" }, DARK = { top: "#56646e", low: "#dcd6c0", air: "#8c989a" }, LATE = { top: "#6f98bc", low: "#e8dcc8", air: "#c0c8c8" };
-  const light = (t: number) => { const k = over(t), back = smooth(1900, 3300, F(t)), pick = (n: "top" | "low" | "air") => mix(mix(hex(DAY[n]), hex(LATE[n]), back), hex(DARK[n]), k); return { sun: lerp(0.86, 0.5, near(t)), ambient: lerp(1, 0.68, k), exposure: lerp(1, 1.2, k), top: pick("top"), low: pick("low"), air: mix(pick("air"), hex("#74848e"), 0.6 * near(t) * (1 - back)) }; };
+  const light = (t: number) => { const k = over(t), back = smooth(1900, 3300, F(t)), pick = (n: "top" | "low" | "air") => mix(mix(hex(DAY[n]), hex(LATE[n]), back), hex(DARK[n]), k); return { sun: lerp(0.86, 0.5, near(t)), ambient: lerp(1, 0.68, k), exposure: lerp(1, 1.3, k), top: pick("top"), low: pick("low"), air: mix(pick("air"), hex("#74848e"), 0.6 * near(t) * (1 - back)) }; };
   // the gust runs before the rain
   const wind = (t: number) => 0.35 + 0.8 * smooth(-150, 260, F(t)) * (1 - 0.55 * smooth(1300, 2300, F(t)));
   return { SECS, F, S, here, over, BOLTS, glow, camera, light, wind };
@@ -51,7 +51,7 @@ const scene = (asked: string): Stage => {
     grade: { hues: 0.4, exposure: 0.97, saturation: 1.06, contrast: 1.1, shadows: "#dfe8f4", lights: "#fff6e8", vignette: 0.24 }, bloom: 0.7, flash: { at: (t) => glow(t).power, az: 320, el: 40, color: "#d4e2ff", power: 1.3 },
     build(s) { if (!bare) country(s); },
     flows(s) { const R = rng(31), li = (t: number) => Q.light(t).ambient * (1 + 0.6 * glow(t).power), one = { ...S, seed: 3, colour: "#a4aeb0", light: li };
-      return [drops({ ...one, n: 12000, reach: 17, long: 0.7, thin: 0.7 }), drops({ ...one, n: 26000, reach: 75, long: 1.3, thin: 0.8 }), ...(real ? [] : [rainbow({ sun: sd, far: 420, from: EYE, power: (t) => 0.2 * smooth(50, 55, t) })]),
+      return [drops({ ...one, n: 12000, reach: 17, long: 0.7, thin: 0.7 }), drops({ ...one, n: 26000, reach: 75, long: 1.3, thin: 0.8 }), splashes({ ...one, n: 5200, reach: 30, from: EYE, y, lift: (x, z) => (road(x, z) < 1.7 ? 0 : 0.42), colour: "#aebabc" }), ...(real ? [] : [rainbow({ sun: sd, far: 420, from: EYE, power: (t) => 0.2 * smooth(50, 55, t) })]),
         ...Q.BOLTS.flatMap((b) => (b.line ? [stroke({ from: placeIn(S, b.t, b.at[0], b.at[1], S.base + 70), to: placeIn(S, b.t, b.at[0] + 80 * (R() - 0.5), b.at[1] + 260 * (R() - 0.5), -10), eye: EYE, wide: b.line * 0.8, seed: Math.round(b.t * 3), on: (t) => strike(t, b.t) })] : [])), ...(bare ? [] : meadow(s, Q, real))]; },
     film: { secs: SECS, camera: Q.camera, light: Q.light, wind: Q.wind, blow: wayOf(S) },
   };
