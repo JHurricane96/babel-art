@@ -36,9 +36,9 @@ const ROCK = `uniform float rocky; varying vec3 vRock;
 const POURS = `if (vPours >= 0.0) { vec3 q = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition; float u = vColor.r, a = u * vColor.g * 32.0 + dot(here, vec2(0.031, 0.017)), fell = q.y + 10.0 * windT;
     a += 0.7 * (vn3(vec3(a / 2.4, fell / 11.0, 31.0)) - 0.5);
     float s1 = vn3(vec3(a / 1.5, fell / 15.0, 33.0)), s2 = vn3(vec3(a / 0.5, fell / 8.0, 35.0)), s3 = vn3(vec3(a / 0.19, fell / 3.6, 37.0)), body = 0.42 * s1 + 0.36 * s2 + 0.22 * s3,
-      side = smoothstep(0.0, 0.2, min(u, 1.0 - u) + 0.16 * (s2 - 0.5)), gone = mix(0.24, 0.66, pow(vPours, 0.65)) + 0.34 * (1.0 - side);
+      side = smoothstep(0.0, 0.2, min(u, 1.0 - u) + 0.16 * (s2 - 0.5)), gone = mix(0.24, 0.66, pow(vPours, 0.65)) + 0.34 * (1.0 - side) + 0.75 * vColor.b; /* (blue: how much it is still the water it comes from; there it lies on that in single tongues) */
     if (body + 0.07 * (grain - 0.5) < gone) discard;
-    diffuseColor.rgb = mix(mix(vec3(0.045, 0.16, 0.2), vec3(0.2, 0.36, 0.44), smoothstep(0.0, 0.1, vPours)), vec3(0.88, 0.95, 0.97), smoothstep(0.4, 0.62, body + 0.5 * smoothstep(0.02, 0.5, vPours) - 0.12 * (1.0 - smoothstep(0.0, 0.04, vPours)))); }`;
+    diffuseColor.rgb = mix(mix(mix(vec3(0.05, 0.17, 0.36), vec3(0.3, 0.46, 0.66), smoothstep(0.48, 0.66, s2)), vec3(0.2, 0.36, 0.44), smoothstep(0.0, 0.1, vPours)), vec3(0.88, 0.95, 0.97), smoothstep(0.4, 0.62, body + 0.5 * smoothstep(0.02, 0.5, vPours) - 0.2 * (1.0 - smoothstep(0.0, 0.05, vPours)))); }`;
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
   lit(m, [0.9, 2]);
