@@ -280,3 +280,6 @@ land its shape at a point, which `../vista/land.ts` asks for (its `Shaper`; the 
 | `npx tsx painted/ways.ts 20261223` | can the whole day be walked; where it wades, where it is steep |
 | `npx tsx painted/finest.ts 20261223` | where each country shows best, for pictures (`walk.mjs book "--with=&from=0" --at=...`) |
 | `node painted/walk.mjs dull --km=8` | how much of the walk has something alive or built in the picture |
+
+**Films that are played** (`acts/`, `walk.mjs acts --names=walk,bridge,... --out=PREFIX`, with `LANDS=new`; the owner, 2026-12-25: "high fidelity films of all the different scenarios the travelers will encounter"). An act says where the three walkers are and how fast they go (`staged`), and where the camera is, told by keys beside the way (`acts/rig.js`); the walk goes on underneath, so that the land is there.
+What the party can do for it, in `party.ts`: `look` (they turn to something when they stand, the first points at it), `resting` (they sit down, rest and get up again; nobody goes on before all have their packs on), `staged` (they are there at 30x too). All seven run on one page, one after the other, and each leaves a sheet of sixteen moments and the frames that stand out. `acts/board.mjs` makes storyboards of them.
