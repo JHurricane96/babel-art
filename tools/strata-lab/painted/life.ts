@@ -163,6 +163,8 @@ export interface Here {
   biome: number;
   hour: number;
   origin: { x: number; z: number };
+  /** How much higher than a walker's eye the view has risen (m). */
+  up?: number;
   height: (x: number, z: number) => number;
   /** How high the trees stand near a place. */
   crowns: (x: number, z: number, r: number) => number;

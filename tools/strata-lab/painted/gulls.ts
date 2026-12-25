@@ -15,7 +15,9 @@ import type { Here } from "./life";
 /** Length (m, larger than life, to be seen; the wings are 2.3 times that); most of them near by, and far below. */
 const SIZE = 0.92, NEAR = 7, FAR = 8, MOST = NEAR + FAR,
   /** How long before it is lifted it begins to move (s); half a wing, in lengths of the bird; how fast they slide away (m/s). */
-  WAKES = 2.6, WING = 1.13, FAST = 12.5;
+  WAKES = 2.6, WING = 1.13, FAST = 12.5,
+  /** How much of the view's rising they go along with. */
+  LIFT = 0.8;
 
 /** A gull 1 long, bill to +x. `part`: 0 body, 1 wing, 2 neck and head, 3 leg, 4 tail, 5 bill, 6 eye. `wing`: on a wing how far out (0 to 1), and which side; on the neck how much it goes with the head; on a leg how far down, and
  * which side; on the tail which side. A wing's points: x along the bird, y nothing, z how far back from its front edge (0 to 1). */
@@ -53,7 +55,7 @@ export class Gulls {
   private b = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   private c = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   u = {
-    /** How many; the water's height (from `base`); size. */
+    /** How many; the water's height (from `base`); size; how much higher they hang because the view has risen (m). */
     flock: { value: new THREE.Vector4(0, -40, SIZE, 0) },
     base: { value: new THREE.Vector3() },
     /** Which way they face, away from the land, and which way they leave along it (x, z on the card). */
@@ -86,9 +88,9 @@ export class Gulls {
           float p2 = 6.5 + 6.0 * who.w, c2 = T / p2 + who.x * 7.0 + 30.0, i2 = floor(c2), x2 = fract(c2) * p2, s0 = 0.6 + 1.6 * h1(i2 + 0.2), drop = (0.3 + 0.9 * h1(i2 + 0.8)) * (smoothstep(s0, s0 + 0.8, x2) - smoothstep(s0 + 1.0, s0 + 3.6, x2));
           return vec3(0.45 * sin(T * 0.31 + who.y * 20.0) + 0.2 * sin(T * 0.83 + who.x * 9.0), 0.05 * sin(T * 1.7 + who.z * 30.0) + 0.025 * sin(T * 3.1 + who.w * 50.0) - drop, side); }
         /** When it is off the ground, or has come; when it goes. */
-        float lifts() { return 4.4 + 1.4 * who.y; }
+        float lifts() { return 4.4 + 1.4 * who.y + 0.17 * flock.w; }
         vec3 hangs(float T) {
-          vec3 f0 = vec3(face.x, 0.0, face.y), o0 = vec3(off.x, 0.0, off.y), w0 = vec3(away.x, 0.0, away.y), h = gb.xyz, s = sway(T), own = f0 * s.x + UP * s.y + cross(f0, UP) * s.z; float t = T - ga.w;
+          vec3 f0 = vec3(face.x, 0.0, face.y), o0 = vec3(off.x, 0.0, off.y), w0 = vec3(away.x, 0.0, away.y), h = gb.xyz + UP * flock.w * (0.86 + 0.28 * who.x), s = sway(T), own = f0 * s.x + UP * s.y + cross(f0, UP) * s.z; float t = T - ga.w;
           if (gc.x < 0.5) { // the wind takes it off the turf: straight up at first, a little back, then out over the edge
             vec3 p = ga.xyz + (f0 * 0.34 * flock.z + UP * gc.w) * smoothstep(-1.3, -0.5, t); if (t <= 0.0) return p; float D = lifts(), q = min(t / D, 1.0); q = q * q * (3.0 - 2.0 * q); float m = 1.0 - q;
             return m * m * m * p + 3.0 * m * m * q * (p + UP * 2.1 - f0 * 0.7) + 3.0 * m * q * q * (mix(p, h, 0.75) + UP * 1.2 - f0 * 0.5) + q * q * q * h + own * smoothstep(0.35 * D, 1.1 * D, t); }
@@ -99,7 +101,7 @@ export class Gulls {
           if (gc.x > 1.5) { float R = 15.0 + 24.0 * who.x, an = (who.z > 0.5 ? 1.0 : -1.0) * T * (7.5 + 2.0 * who.y) / R + who.w * 6.2832; return base + gb.xyz + w0 * (cos(an) * R * 1.7 + 14.0 * sin(T * 0.043 + who.y * 9.0)) + o0 * (sin(an) * R + 9.0 * sin(T * 0.031 + who.x * 9.0)) + UP * 2.2 * sin(T * 0.17 + who.x * 9.0); }
           float g = T - gb.w; vec3 c = base + hangs(g < 0.0 ? T : gb.w + 0.8 * (1.0 - exp(-g / 0.8))); if (g <= 0.0) return c;
           // over a wing, round and down along the wall, and out over the water; the lower, the flatter
-          float s = ${FAST.toFixed(1)} * (g - 1.7 * (1.0 - exp(-g / 1.7))), u = min(s / 34.8, 1.0), more = max(s - 34.8, 0.0), K = max(4.0, gb.y - flock.y - 12.0 - 9.0 * who.x); vec3 B = o0 * 6.0 - UP * 1.5, C = o0 * 10.0 + w0 * 16.0 - UP * 7.0;
+          float s = ${FAST.toFixed(1)} * (g - 1.7 * (1.0 - exp(-g / 1.7))), u = min(s / 34.8, 1.0), more = max(s - 34.8, 0.0), K = max(4.0, gb.y + flock.w - flock.y - 12.0 - 9.0 * who.x); vec3 B = o0 * 6.0 - UP * 1.5, C = o0 * 10.0 + w0 * 16.0 - UP * 7.0;
           return c + 2.0 * (1.0 - u) * u * B + u * u * C + normalize(o0 * 4.0 + w0 * 16.0) * more + o0 * 0.0016 * more * more - UP * K * (1.0 - exp(-0.316 * more / K)); }
         void whole(float T, vec3 q, vec3 qn, float late, out vec3 p, out vec3 n) {
           bool sat = gc.x < 0.5, low = gc.x > 1.5; float t = T - ga.w, g = low ? -1.0 : T - gb.w, side = wing.y, S = flock.z * (0.93 + 0.14 * who.w);
@@ -188,7 +190,7 @@ export class Gulls {
     }
     for (let i = 0; i < far; i++) { const w = at(-30 + 110 * R(80 + i), wide + 45 + 80 * R(90 + i)); this.a.setXYZW(near + i, 0, 0, 0, h.now + 2 * R(95 + i)), this.b.setXYZW(near + i, ...rel(w, sea + 7 + 14 * R(110 + i)), 1e6), this.c.setXYZW(near + i, 2, 0, 0, 0); }
     this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = true; this.n = near; this.way = way; this.at = o; this.over = 1e9; this.state = "here";
-    this.u.flock.value.set(near + far, sea - y0, SIZE, 0); this.g.instanceCount = near + far; this.mesh.visible = true;
+    this.u.flock.value.set(near + far, sea - y0, SIZE, LIFT * (h.up ?? 0)); this.g.instanceCount = near + far; this.mesh.visible = true;
     return true;
   }
   /** `every`: how long till the next company (s); `least`, `most`: how many hang there; `atOnce`: near by and now, for a check. */
@@ -199,6 +201,8 @@ export class Gulls {
       const still = h.going < 0.2, ahead = atOnce ? 34 : still ? 4 + 10 * hash2(Math.floor(h.now), 3, 653) : 205 + 50 * hash2(Math.floor(h.now), 3, 653);
       if (h.going < 14) this.place(h, ahead, least, most, still && !atOnce); return;
     }
+    // (when the view rises over the land, they are lifted with it: they hang where one's eyes are, not at the feet of one who stands 30 m up)
+    this.u.flock.value.w = LIFT * (h.up ?? 0);
     // how far on they are, along the way there
     const on = (this.at.x - h.x) * this.way.x + (this.at.z - h.z) * this.way.z, d = Math.hypot(this.at.x - h.x, this.at.z - h.z); let left = 0, new1 = false, turnOf = 0;
     for (let i = 0; i < this.n; i++) {

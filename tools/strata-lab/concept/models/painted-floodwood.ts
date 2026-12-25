@@ -32,14 +32,14 @@ const TALL: { high: number; lean: number; bend: number; fork?: number; tiers: Ti
   { high: 0.8, lean: 0.16, bend: 0.075, tiers: [{ y: 0.94, s: 0.27, n: 8, off: 0.05 }] }, // bent twice on its way up
 ];
 function tallwood(g: Grow, habit: number): Style {
-  const { h } = g, H = TALL[habit], to = g.r(0, TAU), lean = azel(to, 0), side = azel(to + 1.5, 0), r0 = 0.0215 * h,
+  const { h } = g, H = TALL[habit], to = g.r(0, TAU), lean = azel(to, 0), side = azel(to + 1.5, 0), r0 = 0.024 * h,
     on = (y: number, k: number): V3 => add([0, y * h, 0], add(mul(lean, H.lean * h * y ** 1.3), mul(side, k * H.bend * h)));
   const bole = g.trunk([[0, 0, 0], on(0.22, 1), on(0.46, -0.7), on(0.7, 0.8), on(H.fork ? H.fork + 0.02 : 0.9, 0)], r0, r0 * (H.fork ? 0.8 : 0.5), { flare: 0, n: 14 });
   if (H.fork) { bole.p.splice(0, bole.p.length); bole.r.splice(0, bole.r.length); bole.w.splice(0, bole.w.length); const ps = [on(0, 0), on(H.fork * 0.35, 1), on(H.fork * 0.7, -0.5), on(H.fork, 0)]; for (let i = 0; i <= 12; i++) { const s = (i / 12) ** 1.3; bole.p.push(curve(ps, s)), bole.r.push(lerp(r0, r0 * 0.82, s)), bole.w.push(0.25 * clamp(curve(ps, s)[1] / h) ** 1.6); } }
   footed(bole, 1.15, 0.075 * h);
   const heads = H.fork ? H.tiers.map((t) => g.limb(bole, 0.97, add(on(t.y - 0.05, 0), mul(azel(to + (t.az ?? 0), 0), (t.off ?? 0) * h)), { r: r0 * 0.66, end: r0 * 0.3, along: 0.7, up: 1.3, crook: 0.05, level: 0, n: 9 })) : [bole];
   for (const t of H.tiers) {
-    const stem = heads[t.on ?? 0], mid = add(on(t.y, 0), mul(azel(to + (t.az ?? 0), 0), (t.off ?? 0) * h)), arms: Limb[] = [], S = t.s * h, from = clamp((t.y - 0.1) / 0.9, 0.5, 0.97), turn = g.r(0, TAU);
+    const stem = heads[t.on ?? 0], mid = add(on(t.y, 0), mul(azel(to + (t.az ?? 0), 0), (t.off ?? 0) * h)), arms: Limb[] = [], S = 1.14 * t.s * h, from = clamp((t.y - 0.1) / 0.9, 0.5, 0.97), turn = g.r(0, TAU);
     // limbs that go up and out like the ribs of an umbrella, with a thin roof of leaves over them, in plates
     const n = Math.max(2, Math.round(t.n * 0.75)), far = (t.off ?? 0) > 0 && !H.fork;
     const root = far ? g.limb(stem, from, add(mid, [0, -0.045 * h, 0]), { r: r0 * 0.5, end: r0 * 0.24, along: 0.5, up: 0.5, crook: 0.07, n: 7 }) : stem;
@@ -49,15 +49,21 @@ function tallwood(g: Grow, habit: number): Style {
     }
     for (let i = 0; i < t.n + 1; i++) {
       const az = turn + 0.4 + (i / t.n) * TAU + g.r(-0.3, 0.3), rho = i === t.n ? 0 : S * g.r(0.56, 0.84), out = azel(az, 0), R = S * (i === t.n ? 0.42 : g.r(0.3, 0.46)),
-        c = add(mid, add(mul(out, rho), [0, -0.22 * S * (rho / S) ** 2 + g.r(-0.05, 0.05) * S, 0]));
-      g.hold(g.mass(c, R, { up: norm(along(UP, out, 0.16)), out, long: g.r(1.15, 1.5), high: 0.3, under: 0.08, hang: 0.1, shade: g.r(-0.5, 0.6), rough: 0.34 }), { r: r0 * 0.1, from: arms, up: 0.3 });
+        c = add(mid, add(mul(out, rho), [0, -0.36 * S * (rho / S) ** 2 + g.r(-0.07, 0.07) * S, 0]));
+      g.hold(g.mass(c, R, { up: norm(along(UP, out, 0.2)), out, long: g.r(1.15, 1.5), high: 0.5, under: 0.16, hang: 0.14, shade: g.r(-0.5, 0.6), rough: 0.34 }), { r: r0 * 0.1, from: arms, up: 0.3 });
       if (i < t.n && g.R() < 0.6) { const r = R * g.r(0.34, 0.5), a = az + g.r(-0.5, 0.5); g.hold(g.mass(add(c, add(mul(azel(a, 0), R * 1.15), [0, -0.12 * R, 0])), r, { out: azel(a, 0), long: 1.4, high: 0.34, under: 0.1, shade: g.r(0, 0.7), rough: 0.36 }), { r: r0 * 0.07, from: arms }); }
     }
+  }
+  // (and a second storey under the roof, in its shade and nearer the stem: with the roof alone it was a plate on a pole from far off)
+  for (const t of H.tiers) {
+    const stem = heads[t.on ?? 0], mid = add(on(t.y, 0), mul(azel(to + (t.az ?? 0), 0), (t.off ?? 0) * h)), S = 1.14 * t.s * h, turn = g.r(0, TAU), n = Math.max(2, Math.round(t.n * 0.6));
+    if ((t.off ?? 0) > 0 && !H.fork) continue;
+    for (let i = 0; i < n; i++) { const out = azel(turn + ((i + g.r(-0.25, 0.25)) / n) * TAU, 0), c = add(mid, add(mul(out, S * g.r(0.34, 0.6)), [0, -S * g.r(0.42, 0.7), 0])); g.hold(g.mass(c, S * g.r(0.2, 0.31), { out, long: 1.3, high: 0.55, under: 0.2, shade: g.r(0.3, 1), rough: 0.36 }), { r: r0 * 0.12, from: [stem], up: 0.4 }); }
   }
   // stubs of limbs it has lost on its way up, and what is bare in its crown
   for (let i = 0; i < 3 + (H.dead ?? 0); i++) { const s = i < 3 ? g.r(0.45, 0.72) : 0.74 + 0.12 * (i - 3), b = at(bole, s), big = i >= 3; if (H.fork && i) break; g.limb(bole, s, along(b.p, azel(to + 2 + i * 2.2, big ? 0.7 : 0.25), h * (big ? 0.17 : g.r(0.02, 0.045))), { r: r0 * (big ? 0.3 : 0.2), end: r0 * (big ? 0.05 : 0.1), along: 0.2, up: 0.5, crook: 0.12, level: big ? 1 : 2 }); }
   const bark = barky(["#7d7466", "#a69b88", "#cbc1ae"]);
-  return { leaf: ["#213f1e", "#3f6c2c", "#68903c", "#98ad58"], accent: "#a8a04a", spray: { long: 0.72, wide: 0.72 }, bark: (p, u, k, n) => wet(bark(p, u, k, n), p, k), dab: 0.42, wide: 0.5, lift: 0.6, droop: 0, stray: 0.4, rim: 0.6, relief: 0.07, arms: 5, layered: 2.6, lumps: 9, puff: [0.1, 0.02], hem: 0.32, whole: 0.3, stout: 1.05, pale: [1.06, 1] };
+  return { leaf: ["#1b381d", "#33602a", "#547f35", "#7d9a48"], accent: "#8f9443", spray: { long: 0.72, wide: 0.72 }, bark: (p, u, k, n) => wet(bark(p, u, k, n), p, k), dab: 0.42, wide: 0.5, lift: 0.6, droop: 0, stray: 0.4, rim: 0.6, relief: 0.07, arms: 5, layered: 2.6, lumps: 9, puff: [0.1, 0.02], hem: 0.32, whole: 0.3, stout: 1.05, pale: [0.94, 0.97] };
 }
 /** Where a stem is so high up. */
 const stemAt = (l: Limb, y: number): V3 => { let j = 1; while (j < l.p.length - 1 && l.p[j][1] < y) j++; const p = l.p[j - 1], q = l.p[j]; return mix(p, q, clamp((y - p[1]) / Math.max(1e-3, q[1] - p[1]))); };
@@ -77,7 +83,7 @@ function ridges(m: Mesh, p: Plan, detail: number, R: () => number, o: { n: numbe
 }
 function buttresses(p: Plan, detail: number, seed: number): MeshData[] {
   const m = new Mesh("bark"), { h } = p;
-  ridges(m, p, detail, rng(seed * 401 + 3), { n: [7, 6, 8, 7, 9, 6][habitOf(seed)], r0: 0.0215 * h, up: [0.08 * h, 0.19 * h], out: [2.6, 4.4], thick: [0.34, 0.56], cs: colours("#6f6759", "#a0957f", "#cabfa9") });
+  ridges(m, p, detail, rng(seed * 401 + 3), { n: [7, 6, 8, 7, 9, 6][habitOf(seed)], r0: 0.024 * h, up: [0.08 * h, 0.19 * h], out: [2.6, 4.4], thick: [0.34, 0.56], cs: colours("#6f6759", "#a0957f", "#cabfa9") });
   return [m.done()];
 }
 
