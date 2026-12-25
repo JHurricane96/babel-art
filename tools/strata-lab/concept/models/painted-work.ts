@@ -653,11 +653,11 @@ const sailboat: Model = (seed, P) => {
   const Y = yard(seed, P),
     habit = habitOf(seed),
     B = [
-      { L: 6.6, W: 2, mast: 5.6, rig: "lug", sail: "#b9785c", hull: "#4f5a5e" },
+      { L: 6.6, W: 2, mast: 5.6, rig: "lug", sail: "#dcb795", hull: "#4f5a5e" },
       { L: 7.6, W: 2.1, mast: 4.6, rig: "lateen", sail: "#d8cdb4", hull: "#6b5642" },
       { L: 8, W: 2.2, mast: 6, rig: "square", sail: "#cdbb98", hull: "#55483b" },
       { L: 6, W: 1.9, mast: 5, rig: "furled", sail: "#9c907b", hull: "#5b6660" },
-      { L: 7, W: 2.2, mast: 6.1, rig: "gaff", sail: "#c98f5e", hull: "#43474a" },
+      { L: 7, W: 2.2, mast: 6.1, rig: "gaff", sail: "#e2c79c", hull: "#43474a" },
       { L: 5.4, W: 1.7, mast: 4.4, rig: "lug", sail: "#dccfae", hull: "#74604a" },
     ][habit],
     k = P.h === undefined ? 1 : Number(P.h) / (B.mast + 0.35),

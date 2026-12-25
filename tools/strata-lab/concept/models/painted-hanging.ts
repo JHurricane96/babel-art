@@ -102,5 +102,5 @@ const hanggreen: Model = (seed, P) => {
   ], { seed, detail });
   return m.done();
 };
-export const HANGING_BUDGET: Record<string, number[]> = { hanggreen: [260, 1500, 5000] };
+export const HANGING_BUDGET: Record<string, number[]> = { hanggreen: [280, 1500, 5000] };
 export const HANGING: Record<string, Model> = { hanggreen };

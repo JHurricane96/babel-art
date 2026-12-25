@@ -58,17 +58,18 @@ function hang(m: Mesh, o: Mass) {
     G = A.map((a) => { const l = lobe(a), mid = from[l.k] + l.wide * Math.PI, toward = 0.5 + 0.5 * Math.cos(mid - o.deep), e = lerp(0.42 + 0.46 * h1(l.k * 8.3 + ph), 1, toward ** 4) * (1 - 0.26 * l.t * l.t); return { a, l, e, x: o.rim(a), c: Math.cos(a), s: Math.sin(a), top: o.top(a) }; }),
     mean = (o.beds[0].b - o.beds[o.beds.length - 1].a) / o.beds.length, across = (b: Bed, i: number) => { const t = ((b.b - b.a) / mean) * (b.a < 0.45 * o.end ? 0.6 : 1); return o.rows > 2 ? (t > 1.5 ? [0, 0.12, 0.42, 0.52, 0.76, 0.98] : t > 0.6 ? [0, 0.22, 0.6, 0.97] : [0, 0.35, 0.96]) : o.rows > 1 ? (t > 1 ? [0, 0.4, 0.85] : [0, 0.7]) : [0]; }, H = -o.end,
     point = (k: number, y: number, bed: number, q: number): V3 => {
-      const g = G[k], down = clamp((g.top - y) / (g.top + H)), f = Math.max(line(o.shape, down / g.e), 0.46 * line(o.shape, down)), [X, Z] = [lerp(o.tip[0], g.x[0], f), lerp(o.tip[1], g.x[1], f)], r = Math.hypot(X - o.tip[0], Z - o.tip[1]), B = o.beds[bed], id = B.i, room = clamp(r / (16 * u)),
+      // (its clefts lean and wander on their way down, and its points with them: straight ones made a woven basket of it)
+      const g = G[k], down = clamp((g.top - y) / (g.top + H)), turn = 0.62 * smooth(0, 0.22, down) * (soft3(g.a * 1.1 + ph, y / (52 * u), 3.3) - 0.5) + 0.12 * smooth(0, 0.1, down) * (soft3(g.a * 4 + ph, y / (15 * u), 8.1) - 0.5), a = g.a + turn, C = Math.cos(a), S = Math.sin(a), edge = turn ? o.rim(a) : g.x, f = Math.max(line(o.shape, down / g.e), 0.46 * line(o.shape, down)), [X, Z] = [lerp(o.tip[0], edge[0], f), lerp(o.tip[1], edge[1], f)], r = Math.hypot(X - o.tip[0], Z - o.tip[1]), B = o.beds[bed], id = B.i, room = clamp(r / (16 * u)),
         // the cleft between two masses, deepest half way down; it wanders
-        cleft = Math.exp(-((((1 - Math.abs(g.l.t)) * g.l.wide * r * TAU) / (5.5 * u)) ** 2)) * (0.35 + 0.65 * smooth(0, 0.25, down)) * (0.5 + 0.8 * h1(g.l.k * 4.1 + ph)),
+        cleft = Math.exp(-((((1 - Math.abs(g.l.t)) * g.l.wide * r * TAU) / (5.5 * u)) ** 2)) * (0.35 + 0.65 * smooth(0, 0.25, down)) * (0.5 + 0.8 * h1(g.l.k * 4.1 + ph)) * smooth(0.22, 0.5, soft3(g.l.k * 5.3 + (g.l.t > 0 ? 5.3 : 0) + ph, down * 3.4, 6.1)),
         lobeOut = 0.07 * r * (1 - g.l.t ** 4) * (0.5 + h1(g.l.k * 6.1 + ph)) * smooth(0.02, 0.2, down),
-        // blocks along a bed, each a step further out or in than the next, one in ten gone
-        along = (g.a * (30 + 60 * h1(id * 3.1 + ph))) / TAU, b1 = h1(Math.floor(along) * 5.7 + id * 13.1 + ph), chip = (b1 < 0.14 ? -4 : 3 * (b1 - 0.5)) * u * (0.4 + B.hard),
+        // blocks along a bed: few, broad, each a step further out or in than the next, one in ten gone; most beds run on whole
+        along = (g.a * (7 + 13 * h1(id * 3.1 + ph))) / TAU + ph, b1 = h1(Math.floor(along) * 5.7 + id * 13.1 + ph), chip = (b1 < 0.12 ? -5.5 : 2.4 * (b1 - 0.5)) * u * (0.4 + B.hard) * smooth(0.35, 0.6, h1(id * 7.7 + ph)),
         ledge = (B.hard - 0.45) * 5.2 * u * (0.5 + h1(id * 4.9 + g.l.k * 2.3 + ph)), belly = B.hard > 0.5 ? (q <= 0 ? -0.7 : q > 0.4 && q < 0.45 && o.rows > 2 ? -1.1 * h1(id * 6.3 + g.l.k * 1.7 + ph) : 0.45) : 1.6 * q - 0.8,
-        big = 7 * u * (soft3(X / (34 * u) + ph, y / (46 * u), Z / (34 * u)) - 0.5), small = 4.6 * u * (soft3(X / (8 * u) + ph, y / (6 * u), Z / (8 * u)) - 0.5) + 1.5 * u * (h1(k * 5.3 + id * 9.7 + q * 31 + ph) - 0.5),
+        big = 7 * u * (soft3(X / (34 * u) + ph, y / (46 * u), Z / (34 * u)) - 0.5), small = 4.6 * u * (soft3(X / (8 * u) + ph, y / (6 * u), Z / (8 * u)) - 0.5) + 0.6 * u * (h1(k * 5.3 + id * 9.7 + q * 31 + ph) - 0.5),
         d = room * (ledge + chip + belly * u + big * smooth(0, 0.12, down) + small + lobeOut) - 0.2 * Math.min(r, 34 * u) * cleft * smooth(0, 0.06, down);
       // (never out over the edge above it)
-      const at: [number, number] = [X + g.c * Math.min(d, 0.5 * u + (0.05 + down) * 14 * u), Z + g.s * Math.min(d, 0.5 * u + (0.05 + down) * 14 * u)];
+      const at: [number, number] = [X + C * Math.min(d, 0.5 * u + (0.05 + down) * 14 * u), Z + S * Math.min(d, 0.5 * u + (0.05 + down) * 14 * u)];
       return [at[0], y, at[1]];
     },
     // where a bed ends is not the same height all round
@@ -76,11 +77,22 @@ function hang(m: Mesh, o: Mass) {
   const rows: { p: V3[]; i: number }[] = [];
   o.beds.forEach((b, i) => { for (const q of across(b, i)) rows.push({ i, p: G.map((_, k) => point(k, lerp(level(i, k), level(i + 1, k), q), i, o.rows > 1 ? q : 0.5)) }); });
   const last = rows[rows.length - 1].p, end: V3 = [o.tip[0], o.end * 1.012, o.tip[1]];
+  // one bed is one face that bends: its light runs on from point to point, sideways and down, and breaks only at its upper and lower edge, and where a block has broken out
+  const face = rows.slice(1).map((b, j) => G.map((g, k): V3 => {
+    const a = rows[j], q = (k + 1) % N, w = cross(sub(a.p[q], b.p[k]), sub(b.p[q], a.p[k])), l = Math.hypot(...w); if (l < 1e-6) return [0, 0, 0];
+    const n = mul(w, 1 / l); if (Math.abs(n[1]) >= 0.98) return [0, Math.hypot(b.p[k][0] - o.tip[0], b.p[k][2] - o.tip[1]) > Math.hypot(a.p[k][0] - o.tip[0], a.p[k][2] - o.tip[1]) ? 1 : -1, 0];
+    return n[0] * g.c + n[2] * g.s + 0.001 * n[1] < 0 ? mul(n, -1) : n;
+  })), same = (j: number, i: number) => j >= 0 && j + 1 < rows.length && rows[j].i === rows[j + 1].i && rows[j].i === i;
   for (let j = 0; j + 1 < rows.length; j++) for (let k = 0; k < N; k++) {
-    const q = (k + 1) % N, a = rows[j], b = rows[j + 1], ps = [a.p[k], a.p[q], b.p[q], b.p[k]], w = cross(sub(ps[1], ps[3]), sub(ps[2], ps[0])), l = Math.hypot(...w); if (l < 1e-6) continue;
-    const out: V3 = [G[k].c, 0, G[k].s]; let n = mul(w, 1 / l); if (n[0] * out[0] + n[2] * out[2] + 0.001 * n[1] < 0 && Math.abs(n[1]) < 0.98) n = mul(n, -1); if (Math.abs(n[1]) >= 0.98) n = [0, Math.hypot(b.p[k][0] - o.tip[0], b.p[k][2] - o.tip[1]) > Math.hypot(a.p[k][0] - o.tip[0], a.p[k][2] - o.tip[1]) ? 1 : -1, 0];
-    const B = o.beds[b.i], light = 0.9 + 0.2 * h1(k * 3.3 + j * 7.1 + ph) * h1(Math.floor(k / 3) * 1.9 + o.beds[b.i].i * 4.3 + ph) + 0.04 * h1(j * 2.3 + ph), deep = 1 - 0.3 * Math.exp(-((1 - Math.abs(G[k].l.t)) * 9));
-    facet(m, ps, add(n, mul(out, 0.3)), (p) => tone(o.skin(p, B.c, n[1]), light * (0.86 + 0.14 * deep)), (p) => o.open(p, n[1]) * deep, 0.3);
+    const q = (k + 1) % N, a = rows[j], b = rows[j + 1], own = face[j][k]; if (!own[0] && !own[1] && !own[2]) continue;
+    const B = o.beds[b.i], deep = 1 - 0.3 * Math.exp(-((1 - Math.abs(G[k].l.t)) * 9)), bed = a.i === b.i,
+      // (the faces that meet at a corner of this one, those of the same bed that look nearly the same way)
+      bend = (dj: number, dk: number): V3 => { let n = own; for (const [x, y] of [[0, dk], [dj, 0], [dj, dk]]) { if (x && !(bed && same(j + x, a.i))) continue; const f = face[j + x][(k + y + N) % N]; if (f[0] * own[0] + f[1] * own[1] + f[2] * own[2] > 0.45) n = add(n, f); } return mul(n, 1 / Math.hypot(...n)); },
+      ids = ([[a.p[k], -1, -1, k], [a.p[q], -1, 1, q], [b.p[q], 1, 1, q], [b.p[k], 1, -1, k]] as [V3, number, number, number][]).map(([p, dj, dk, at]) => {
+        const n = bend(dj, dk), g = G[at], light = 0.88 + 0.24 * soft3(g.a * 3.1 + ph + B.i * 1.7, p[1] / (3 * u) + B.i * 5.1, 4.4);
+        return m.v(p, tone(o.skin(p, B.c, n[1]), light * (0.86 + 0.14 * deep)), n, 0, o.open(p, n[1]) * deep);
+      });
+    m.quad(ids[0], ids[1], ids[2], ids[3]);
   }
   for (let k = 0; k < N; k++) facet(m, [last[k], last[(k + 1) % N], end], [G[k].c, -0.5, G[k].s], (p) => o.skin(p, o.beds[o.beds.length - 1].c, -0.4), 0.7);
 }

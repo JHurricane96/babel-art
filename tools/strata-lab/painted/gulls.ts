@@ -60,7 +60,7 @@ export class Gulls {
     base: { value: new THREE.Vector3() },
     /** Which way they face, away from the land, and which way they leave along it (x, z on the card). */
     face: { value: new THREE.Vector2(1, 0) }, off: { value: new THREE.Vector2(0, 1) }, away: { value: new THREE.Vector2(-1, 0) },
-    backC: { value: new THREE.Color("#93a0ae") }, darkC: { value: new THREE.Color("#2b2f37") }, whiteC: { value: new THREE.Color("#f3f0e8") }, billC: { value: new THREE.Color("#e2a92c") }, legC: { value: new THREE.Color("#c99a80") },
+    backC: { value: new THREE.Color("#64717f") }, darkC: { value: new THREE.Color("#2b2f37") }, whiteC: { value: new THREE.Color("#f3f0e8") }, billC: { value: new THREE.Color("#e2a92c") }, legC: { value: new THREE.Color("#c99a80") },
     eyeAt: EYE,
   };
   state: "away" | "here" = "away";
@@ -140,7 +140,7 @@ export class Gulls {
         whole(T - 0.09 * deform * sqrt(clamp(pace, 0.0, 1.0)) * k, position, normal, 0.0, p, n); wetK = 0.75 * smoothstep(0.25, 0.9, k); a = (part > 0.5 && part < 1.5 ? vec3(position.x, position.z * 0.2, wing.x * wing.y) : position) + who.w * 31.0;`,
       tint: `{ vec3 c = whiteC; bool shutNow = gc.x < 0.5 && windT < ga.w - 0.35;
         if (part > 0.5 && part < 1.5) { vec3 P, M; whole(windT, position, normal, 0.0, P, M); float below = shutNow ? 0.0 : smoothstep(0.2, -0.2, dot(M, normalize(eyeAt - P))), u = wing.x, z = position.z; /* (seen edge on it is half of each) */
-          vec3 top = mix(backC * (0.94 + 0.12 * who.x), whiteC, max(smoothstep(0.72, 0.9, z) * smoothstep(0.8, 0.7, u), 0.7 * smoothstep(0.12, 0.0, z) * smoothstep(0.75, 0.6, u))), under = mix(whiteC * 0.97, backC * 1.15, 0.3 * smoothstep(0.45, 0.75, u) + 0.2 * z); /* (black at the very ends only, and white beyond it: with a quarter of the wing black, over dark water it looked cut off at the wrist) */
+          vec3 top = mix(backC * (0.94 + 0.12 * who.x), whiteC, max(smoothstep(0.72, 0.9, z) * smoothstep(0.8, 0.7, u), 0.4 * smoothstep(0.1, 0.0, z) * smoothstep(0.75, 0.6, u))), under = mix(whiteC * 0.97, backC * 1.15, 0.3 * smoothstep(0.45, 0.75, u) + 0.2 * z); /* (black at the very ends only, and white beyond it: with a quarter of the wing black, over dark water it looked cut off at the wrist) */
           top = mix(top, darkC, smoothstep(0.86, 0.905, u)), under = mix(under, darkC * 1.6, smoothstep(0.92, 0.95, u)); c = mix(mix(top, under, below), whiteC, 0.9 * smoothstep(0.96, 0.995, u)); }
         else if (part > 4.5) c = part > 5.5 ? darkC : billC; else if (part > 2.5 && part < 3.5) c = legC;
         else if (part < 0.5) c = mix(whiteC, backC, smoothstep(0.25, 0.6, normal.y) * smoothstep(0.24, 0.16, position.x) * smoothstep(-0.3, -0.2, position.x));
