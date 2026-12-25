@@ -127,6 +127,25 @@ export function deepOn(R: Decks, m: number) {
   for (const d of R?.decks ?? []) if (m > d.from && m < d.to) k = Math.max(k, smooth(d.from, d.from + 0.4 * (d.to - d.from), m) * (1 - smooth(d.to - 0.4 * (d.to - d.from), d.to, m)));
   return k;
 }
+/** How much of their usual four metres to the side of the road people may go at a metre of it (0 to 1): as far as there is ground beside it, hardly lower or higher than the way itself, on both sides; and little by little, for nobody
+ * jumps aside. (On terraces one walked in the air over a step, and at the edge of a cliff one stood aslant on it, 2026-12-25.) `kept`: what is known, by the metre; to be cleared when the land has changed. */
+export function shoulder(at: (s: number) => [number, number], height: (x: number, z: number) => number, kept: Map<number, number>, s: number): number {
+  const every = 3,
+    here = (k: number) => {
+      let f = kept.get(k);
+      if (f !== undefined) return f;
+      const m = k * every, [ax, az] = at(m - 2.5), [bx, bz] = at(m + 2.5), [x, z] = at(m), l = Math.hypot(bx - ax, bz - az) || 1, h = height(x, z);
+      for (f = 1; f > 0.05; f -= 0.2) {
+        const far = 4.1 * f + 1;
+        if ([1, -1].every((side) => [0.5, 0.8, 1].every((q) => { const d = height(x + ((bz - az) / l) * far * q * side, z - ((bx - ax) / l) * far * q * side) - h; return d > -0.9 && d < 1.4; }))) break;
+      }
+      kept.set(k, (f = Math.max(0, f)));
+      return f;
+    };
+  let least = 1;
+  for (let k = Math.floor((s - 15) / every); k <= Math.ceil((s + 15) / every); k++) least = Math.min(least, here(k) + 0.075 * Math.max(0, Math.abs(k * every - s) - every / 2));
+  return least;
+}
 /** (By some metres before its ends already: whoever comes by a lane has the road's metres to within some eight, and one step beside a bridge there is nothing.) */
 export function roomOn(R: Decks, m: number) {
   let k = 1;
