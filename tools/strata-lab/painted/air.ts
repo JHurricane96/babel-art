@@ -438,6 +438,9 @@ export class Light {
   /** Where the middle of their square lay last, on their grid, and how fine that was. */
   private gridAt = new THREE.Vector3(1e9, 0, 0);
   private gridStep = 0;
+  /** Which way it ran. */
+  private gridX = new THREE.Vector3();
+  private gridY = new THREE.Vector3();
   /** How far ahead of us the middle of their square lies, of half its width. (Its back edge is some 6 to 22 m behind us, where nobody looks. A check that looks on from there has it further back.) */
   ahead = 0.72;
   /** Sharp shadows as far as this (m), to each side. */
@@ -455,17 +458,19 @@ export class Light {
       step = (2 * n) / this.fine,
       c = new THREE.Vector3(eye.x + fwd.x * n * this.ahead, level, eye.z + fwd.z * n * this.ahead);
     // (whole steps of the shadow's own grid, so its edges do not crawl: on from where it lay last. The sun turns a little at every step we take; counted from the origin, hundreds of metres off, that
-    // slid the whole grid along under the shadows, and their edges near our feet jumped, `walk.mjs onward --at=27.7`)
+    // slid the whole grid along under the shadows, and their edges near our feet jumped, `walk.mjs onward --at=27.7`. And it turns with the sun round the ground just ahead of our feet, where a point of it is six on the screen: round its middle, 58 m off, it slid by a tenth of a point a frame
+    // where the sun turns fastest, and the flecks of light between the leaves flickered: `walk.mjs own --at=26.5 --seed=20261225`)
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), this.dir).normalize(),
-      up = new THREE.Vector3().crossVectors(this.dir, right),
-      by1 = new THREE.Vector3().subVectors(c, this.gridAt),
-      [i1, j1] = [Math.round(by1.dot(right) / step), Math.round(by1.dot(up) / step)];
-    if (by1.length() < 300 && this.gridStep === step) {
-      // (what it goes toward the sun does not matter, but it must not grow)
-      c.copy(this.gridAt).addScaledVector(right, i1 * step).addScaledVector(up, j1 * step).addScaledVector(this.dir, by1.dot(this.dir));
-      GRID.value.set((GRID.value.x + i1) % 65536, (GRID.value.y + j1) % 65536);
+      up = new THREE.Vector3().crossVectors(this.dir, right);
+    if (c.distanceTo(this.gridAt) < 300 && this.gridStep === step) {
+      const feet = new THREE.Vector3(eye.x + fwd.x * 10, level, eye.z + fwd.z * 10), was = feet.clone().sub(this.gridAt), now = feet.sub(c),
+        // (by how many whole points it goes on, so that the ground there lies between its points as it did)
+        on1 = ([[right, this.gridX], [up, this.gridY]] as const).map(([to, from]) => { const u = was.dot(from) / step, v = now.dot(to) / step, i = Math.round(u - v); c.addScaledVector(to, (v - u + i) * step); return i; });
+      GRID.value.set((GRID.value.x + on1[0]) % 65536, (GRID.value.y + on1[1]) % 65536);
     } else GRID.value.set(0, 0);
     this.gridAt.copy(c);
+    this.gridX.copy(right);
+    this.gridY.copy(up);
     this.gridStep = step;
     this.sun.position.copy(c).addScaledVector(this.dir, 800);
     // (how much nearer to the sun a thing must be to throw a shadow on a place: as much as a point of the map is out by where the light falls so low, and no more. It was 48 cm at every hour, and whatever is
