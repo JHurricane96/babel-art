@@ -14,7 +14,7 @@ import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
-import { type Road, dayOf, firstTo, gorge, plots, road, spur } from "./road";
+import { type Road, dams, dayOf, firstTo, gorge, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regions";
 import { LONG } from "./newlands";
@@ -118,6 +118,9 @@ function work(job: any) {
   } else if (job.type === "gorge") {
     // a gorge across the road, for the trunk to lie over (worlds.mjs)
     post({ gorge: gorge(job.road, job.places) });
+  } else if (job.type === "dams") {
+    // a dry bank under the road through the rice (worlds.mjs)
+    post({ dams: dams(job.road) });
   } else if (job.type === "top") {
     const R = job.road as Road,
       c = R.climbs![job.nth],

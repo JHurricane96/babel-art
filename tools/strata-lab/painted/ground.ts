@@ -299,6 +299,11 @@ export class Grids {
       r = Math.floor((z - g.z0) / g.cell);
     return c >= 0 && r >= 0 && c < g.n && r < g.n && filmed(kinds[(r * g.n + c) * 2]);
   }
+  /** Whether that is in a field's water, by the land's nearest point: nobody who goes along the road's bank steps down into it. */
+  flooded(x: number, z: number) {
+    const { spec: g, kinds } = this.now[0], c = Math.round((x - g.x0) / g.cell), r = Math.round((z - g.z0) / g.cell);
+    return c >= 0 && r >= 0 && c < g.n && r < g.n && kinds[(r * g.n + c) * 2] === KIND.POOL;
+  }
   /** The level of the first film of water on the way from a place to the eye, as far as anybody there can be mirrored in it (undefined: none): a film lies level, all of it. */
   pool(x: number, z: number, ex: number, ez: number) {
     const { spec: g, heights, kinds } = this.now[0];

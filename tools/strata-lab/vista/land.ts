@@ -51,6 +51,8 @@ export interface LandData {
   climbs?: Climb[];
   /** A gorge cut into it across the road, for a trunk to lie over (../painted/road.ts). */
   gorge?: Gorge;
+  /** Where its road goes through the rice (world metres, piece by piece): a dry bank lies under it there (../painted/regions.ts, `cutInto`). */
+  dams?: [number, number][][];
   /** What setLand works out from the rest (kept with the land once worked out, so the threads it
    * is sent to need not work it out again). */
   derived?: { terr: Float32Array; mesa: Float32Array; bucketN: number; bucketStart: Int32Array; bucketList: Int32Array };
@@ -385,6 +387,19 @@ function lin(A: Float32Array, n: number, u: number, v: number) {
 
 /** The world's own height at a point, with none of the relief that is added to it. */
 export const baseAt = (x: number, z: number) => cubic(L!.h, L!.n, x / L!.cell - 0.5, L!.n - z / L!.cell - 0.5);
+/** The same there, `d` metres on along x, and `d` metres on along z, into `out`: to the bit what `baseAt` gives, for little more than one of them. */
+export function baseRound(x: number, z: number, d: number, out: Float64Array) {
+  const A = L!.h, n = L!.n, c = L!.cell, u = x / c - 0.5, v = n - z / c - 0.5, u1 = (x + d) / c - 0.5, v1 = n - (z + d) / c - 0.5, iu = Math.floor(u), iv = Math.floor(v), one = Math.floor(u1) === iu;
+  const x0 = clampI(iu - 1, n), x1 = clampI(iu, n), x2 = clampI(iu + 1, n), x3 = clampI(iu + 2, n);
+  let a = 0, b = 0, e = 0, f = 0, a1 = 0, b1 = 0, e1 = 0, f1 = 0;
+  for (let k = 0; k < 4; k++) {
+    const y = clampI(iv - 1 + k, n) * n, p = A[y + x0], q = A[y + x1], r = A[y + x2], s = A[y + x3], g = cr(p, q, r, s, u - iu), g1 = one ? cr(p, q, r, s, u1 - iu) : 0;
+    if (k === 0) (a = g), (a1 = g1); else if (k === 1) (b = g), (b1 = g1); else if (k === 2) (e = g), (e1 = g1); else (f = g), (f1 = g1);
+  }
+  out[0] = cr(a, b, e, f, v - iv);
+  out[1] = one ? cr(a1, b1, e1, f1, v - iv) : cubic(A, n, u1, v);
+  out[2] = Math.floor(v1) === iv ? cr(a, b, e, f, v1 - iv) : cubic(A, n, u, v1);
+}
 /** The bank where a lake's or the sea's reach ends (see ground), into BANK: how much the land at
  * (u, v) rises to the water's level (0 to 1), and that level. False where none reaches. */
 const BANK = new Float64Array(2);

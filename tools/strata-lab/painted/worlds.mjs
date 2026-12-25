@@ -57,6 +57,12 @@ if (!isMainThread) {
       again();
       tops.forEach((p, i) => (p.on = road.climbs[i].top));
     }
+    // (and a bank under it wherever it goes through the rice: laid along the road as it is by now, which is not looked for again)
+    const { dams } = ask({ type: "dams", road });
+    if (dams.length) {
+      land.dams = dams;
+      ask({ type: "land", data: land });
+    }
     const { plots } = ask({ type: "plots", road, places: spots, seed });
     parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots, road, plots } }).bytes, { level: 9 }), views: spots.length });
   });
