@@ -104,7 +104,8 @@ export class Recorder {
       bar = $("input", { type: "range", min: 0, max: pics.length - 1, step: 1, value: pics.length - 1, "aria-label": "The moment" }) as HTMLInputElement,
       when = $("output", {}),
       text = $("input", { type: "text", maxlength: 500, placeholder: "What is wrong? (if you like)", "aria-label": "What is wrong" }) as HTMLInputElement,
-      say = $("p", { role: "status" }, "Go to the moment it happens, and tap the place in the picture.");
+      say = $("p", { role: "status" }, "Go to the moment it happens, and tap the place in the picture."),
+      cannot = $("p", { class: "cannot", role: "alert", hidden: "" });
     let i = pics.length - 1,
       spot: { pic: number; u: number; v: number } | undefined,
       playing = 0,
@@ -175,6 +176,13 @@ export class Recorder {
         },
       }, "Send") as HTMLButtonElement,
       away = $("button", { type: "button", onclick: close }, "Throw away") as HTMLButtonElement;
+    // (said before anything is sent, not after: on 2026-12-24 the owner marked two problems on a page that kept no pictures and could wake nobody)
+    void this.able().then(({ db, assets, wakes }) => {
+      const l = !db ? ["Nothing can be sent from this page. Open it on claude.ai, signed in."] : [assets ? "" : "This page cannot keep pictures: only the numbers are sent. Please say in words what you see.", wakes ? "" : "This page cannot wake us: what you send is kept, but nobody is told. Please tell the lead that it is there."];
+      cannot.textContent = l.filter(Boolean).join(" ");
+      cannot.hidden = !cannot.textContent;
+      if (!db) send.disabled = true;
+    });
     view.addEventListener("click", (e) => {
       if (sent) return;
       stop();
@@ -189,7 +197,7 @@ export class Recorder {
       say.textContent = "Marked. Tap again to move it. Then Send.";
     });
     bar.addEventListener("input", () => (stop(), show(Number(bar.value))));
-    this.open = $("div", { id: "rec", role: "dialog", "aria-modal": "true", "aria-label": "Mark a problem" }, view, $("div", { class: "when" }, bar, when), $("div", { class: "row" }, play, slowly, $("button", { type: "button", "aria-label": "One picture back", onclick: () => (stop(), show(i - 1)) }, "◀"), $("button", { type: "button", "aria-label": "One picture on", onclick: () => (stop(), show(i + 1)) }, "▶"), text), say, $("div", { class: "row" }, send, away));
+    this.open = $("div", { id: "rec", role: "dialog", "aria-modal": "true", "aria-label": "Mark a problem" }, view, $("div", { class: "when" }, bar, when), $("div", { class: "row" }, play, slowly, $("button", { type: "button", "aria-label": "One picture back", onclick: () => (stop(), show(i - 1)) }, "◀"), $("button", { type: "button", "aria-label": "One picture on", onclick: () => (stop(), show(i + 1)) }, "▶"), text), cannot, say, $("div", { class: "row" }, send, away));
     // (the keys of the walk are not meant while this is open)
     for (const k of ["keydown", "keyup"]) this.open.addEventListener(k, (e) => (e.stopPropagation(), (e as KeyboardEvent).key === "Escape" && k === "keydown" && !send.disabled && close()));
     document.body.append(this.open);
@@ -199,10 +207,9 @@ export class Recorder {
   /** What is sent: the numbers as a document of the page's own store, the sheets of pictures beside it, as pictures. */
   private async send(once: Record<string, unknown>, text: string, spot: Record<string, number> | undefined, say: (t: string) => void) {
     say("Sending…");
-    const db = await use("db");
+    const { db, assets } = await this.able(true);
     if (!db) throw new Error("this page can only send when it is open on claude.ai, signed in");
-    const assets = await use("assets"),
-      ids: (string | null)[] = [];
+    const ids: (string | null)[] = [];
     let lost = "";
     for (const [k, s] of this.sheets.entries()) {
       say(`Sending the pictures… ${k + 1} of ${this.sheets.length}`);
@@ -242,16 +249,40 @@ export class Recorder {
     say("Kept. Waking us…");
     const rang = await this.ring(db).catch((e) => (console.warn("the bell", e), false));
     await db.doc(`records/${id}`).update({ rang: rang ? new Date().toISOString() : false }).catch(() => {});
-    say(`${lost ? `Sent, but without its pictures (${lost}).` : "Sent."} ${rang ? "We are woken within a minute or two." : "The bell did not ring, so nobody is woken: it is kept here, and we will find it."}`);
+    say(`${lost ? `Sent, but without its pictures (${lost}).` : "Sent."} ${rang === "direct" ? "It has reached us." : rang ? "We are woken within a minute." : "The bell did not ring, so nobody is woken: it is kept here. Please tell the lead that it is there."}`);
     return true;
   }
-  /** Wake whoever looks at them, as the board does (tools/vista-board): a scheduled task bound to their own conversation is set to the next minute. Which one, the page's store says: `settings/bell`. */
-  private async ring(db: Any) {
-    const s = await db.doc("settings/bell").get(),
-      bell = s.exists && s.data().trigger,
-      mcp = bell && (await use("mcp"));
-    if (!mcp) return false;
-    return !!(await mcp.callTool("Claude Code Remote", "update_trigger", { trigger_id: bell, run_once_at: new Date(Math.ceil((Date.now() + 25e3) / 6e4) * 6e4).toISOString(), enabled: true }));
+  /** What the page may do here: keep the numbers, keep pictures, wake somebody. Asked when a problem is marked, and once more, if something was missing, when it is sent. */
+  private may?: Promise<{ db: Any; assets: Any; wakes: { mcp: Any; bell: Record<string, string> } | undefined }>;
+  private async able(again = false) {
+    const ask = async () => {
+      const [db, assets, mcp] = await Promise.all([use("db"), use("assets"), use("mcp")]),
+        s = db && mcp && (await db.doc("settings/bell").get().catch(() => undefined)),
+        bell = s?.exists ? s.data() : undefined;
+      return { db, assets, wakes: bell?.trigger ? { mcp, bell } : undefined };
+    };
+    const was = await (this.may ??= ask());
+    return again && !(was.db && was.assets && was.wakes) ? await (this.may = ask()) : was;
+  }
+  /** Wake whoever looks at them, as the board does (tools/vista-board): each has a scheduled task bound to their own conversation. Run at once it is there within a second, but such a run has opened new conversations
+   * that knew nothing (2026-12-24): so only where `settings/bell` names the conversation (`session`) it is to land in, without any text, and the answer is looked at. If it lands elsewhere, that is noted there and
+   * never tried again. Otherwise the task is set to a time a few seconds on, and rings within a minute. */
+  private async ring(db: Any): Promise<"direct" | "bell" | false> {
+    const { wakes } = await this.able();
+    if (!wakes) return false;
+    const { mcp, bell } = wakes,
+      call = (tool: string, more: Record<string, unknown>) => mcp.callTool("Claude Code Remote", tool, { trigger_id: bell.trigger, ...more }),
+      tail = (v: unknown) => String(v ?? "").split("_").pop();
+    if (bell.session && String(bell.direct) !== "false")
+      try {
+        const got = await call("fire_trigger", {}),
+          at = tail(/session_id\\*"\s*:\s*\\*"(\w+)/.exec(JSON.stringify(got?.payload ?? got?.content ?? got ?? ""))?.[1]);
+        if (at && at === tail(bell.session)) return "direct";
+        await db.doc("settings/bell").update({ direct: false, why: `landed in ${at || "nobody knows where"}` }).catch(() => {});
+      } catch (e) {
+        console.warn("the bell, at once", e);
+      }
+    return (await call("update_trigger", { run_once_at: new Date(Date.now() + 5e3).toISOString(), enabled: true })) ? "bell" : false;
   }
   /** For a check: what would be sent, with its pictures, without sending it. */
   taken() {

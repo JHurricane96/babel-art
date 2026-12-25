@@ -94,6 +94,8 @@ export interface Spot {
   staged: boolean;
   biome: number;
   score: number;
+  /** It lies on the day's road, so far along it (road.ts). */
+  on?: number;
 }
 /** Where to begin. The world's journey is some 250 km and a day walks 40: the 40 that pass through the most kinds of country, none of them for too long. (From its beginning,
  * as it was, a day might see little but one climate's scrub.) Metres along the journey. */
@@ -147,11 +149,18 @@ export function begin(point: (s: number) => [number, number], total: number, day
   return best * step;
 }
 /** The best view from the way itself, `s` metres along it, whatever it is like there. */
-export function spot(point: (s: number) => [number, number], s: number): Spot {
+export function spot(point: (s: number) => [number, number], s: number, /** What is built near by (x, z, r): one does not look at a wall. */ built: [number, number, number][] = []): Spot {
   const [x, z] = point(s),
     // (toward what stands up some way off: a tower, a cone, a dune's crest)
     worth = (v: View) => score(v) + 1.6 * Math.min(1, Math.max(0, v.sky - 1.5) / 5) - 0.25 * Math.max(0, v.sky - 13),
-    best = round(x, z).reduce((a, b) => (worth(b.v) > worth(a.v) ? b : a));
+    walled = (az: number) =>
+      built.some(([a, b, r]) => {
+        const d = Math.hypot(a - x, b - z),
+          off = Math.atan2(a - x, b - z) - az;
+        return d < r + 45 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.45 + Math.atan2(r, Math.max(1, d));
+      }),
+    all = round(x, z).map((o) => ({ ...o, w: worth(o.v) - (walled(o.az) ? 4 : 0) })),
+    best = all.reduce((a, b) => (b.w > a.w ? b : a));
   return { at: s, x, z, az: best.az, staged: false, biome: biomeAt(x, z), score: score(best.v) };
 }
 /** The best places along a walk (`point` gives where it is `s` metres along), each at least `apart` metres from the next. */

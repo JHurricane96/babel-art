@@ -522,7 +522,8 @@ export class Wood {
     for (let i = Math.floor((at.x - r) / TILE); i <= Math.floor((at.x + r) / TILE); i++) for (let j = Math.floor((at.z - r) / TILE); j <= Math.floor((at.z + r) / TILE); j++) for (const q of this.tiles.get(i * 4096 + j) ?? []) only.push(q);
     return this.wanted(this.T, at, half, ahead, false, only);
   }
-  has = (kind: number) => this.kinds.has(kind * this.seeds);
+  /** Whether one version of one shape of a kind is made. */
+  has = (kind: number, seed: number, lod: number) => !!this.kinds.get(kind * this.seeds + seed)?.meshes[lod];
   /** Make trees (places in the world) ready to stand here: by the tile they stand on, and what the card is told of each. Some milliseconds' work, for
    * frames of their own, once their kinds are made: `part` of `parts` of them, on to what the parts before have made. */
   sorted(trees: Float32Array, part = 0, parts = 1, so: Stand = { trees, tiles: new Map(), told: new Float32Array((trees.length / 6) * TOLD) }): Stand {
