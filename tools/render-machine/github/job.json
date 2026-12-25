@@ -1,22 +1,15 @@
 {
- "at": "2026-12-25 09:43:50",
- "parts": 20,
- "frames": 420,
- "fps": 30,
- "limit": 600,
- "commit": "8df9d1ce9868d0177ed00d33684855487b4b0fd9",
+ "at": "2026-12-25T09:52:59.733Z",
+ "parts": 2,
+ "frames": 2,
+ "fps": 1,
+ "limit": 1100,
+ "commit": "6b796a53b07625403719620494b9c493bd75dda5",
  "run": [
-  "tools/strata-lab/painted/walk.mjs",
-  "film",
-  "--at=34.99",
-  "--seed=20261224",
-  "--w=1920",
-  "--h=980",
-  "--skip={from}",
-  "--s={secs}",
-  "--patient",
-  "--with=&sketch&further=2.4&fine=1",
-  "--crf=6",
-  "--out={out}"
+  "../tools/strata-lab/painted/fan.mjs",
+  "part",
+  "--n={from}",
+  "--file={out}",
+  "--list=WyJ3YWxrLm1qcyBvbndhcmQgLS1hdD0zNC43OCAtLWZhcj0yNCAtLXBhY2U9NiAtLXNlZWQ9MjAyNjEyMjQgLS1wYXRpZW50IC0tb3V0PXAiLCJ3YWxrLm1qcyBvbndhcmQgLS1hdD0zNC43NiAtLWZhcj0yNCAtLXBhY2U9NiAtLXNlZWQ9MjAyNjEyMjQgLS1wYXRpZW50IC0tb3V0PXAiXQ=="
  ]
 }
