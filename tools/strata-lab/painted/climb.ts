@@ -9,7 +9,10 @@ import { REGIONS, regionOf } from "./regions";
 import type { Road } from "./road";
 
 /** The countries that have one, for now. */
-const HIGH = ["High peaks"],
+let HIGH = ["High peaks"];
+/** For a try: look in these instead. */
+export const lookIn = (names: string[]) => void (HIGH = names);
+const
   STEP = 12,
   /** How far beside the road is looked (m). */
   SIDE = 1100,

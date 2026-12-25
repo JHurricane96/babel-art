@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { LONG, type NewShape, canyon, coast, flood, floodWood, moor } from "./newlands";
-import { type LandData, RIVER, type Shaper, WANDER, baseAt, landFromWorld, setLand, shaped, wander } from "../vista/land";
+import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
 export interface Region {
@@ -265,6 +265,19 @@ function settle(w: World2D, route: Route): Uint8Array {
     });
     // along the way: as the day has it
     if (far[k] < 2700) kind[k] = (route.parts.find((p) => p.to >= at) ?? route.parts[route.parts.length - 1]).region;
+  }
+  // (off the cliffs the sea goes on to where one sees no further: another country began behind it, 2.7 km out, and it was a broad river)
+  let begun1 = 0;
+  for (const p of route.parts) {
+    if (p.region === AT["Sea cliffs"]) {
+      const [ax, az] = pointAt(route.coarse, route.coarseAt, route.from + begun1), [bx, bz] = pointAt(route.coarse, route.coarseAt, route.from + p.to), l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, side = sideOf(w.seed, p.region);
+      for (let k = 0; k < K; k++) {
+        if (!there(k) || kind[k] >= 0) continue;
+        const ox = X(k % (m + 1), Math.floor(k / (m + 1))) * w.cell - ax, oz = (n - Y(k % (m + 1), Math.floor(k / (m + 1)))) * w.cell - az, u = ox * dx + oz * dz, v = (ox * dz - oz * dx) * side;
+        if (v > 1200 + 0.7 * Math.max(0, -u, u - l) && v < 11000) kind[k] = p.region;
+      }
+    }
+    begun1 = p.to;
   }
   // further off: each goes on for some way, then another that may lie beside all that it touches, and suits the climate
   const suits = (k: number, r: number) => {
@@ -776,9 +789,17 @@ class Along {
 }
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
 const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood };
-/** How high the sea stands by the cliffs. */
-let SEA = 0;
+/** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
+let SEA: number | undefined;
+const seaAt = () => {
+  if (SEA !== undefined) return SEA;
+  const q = placed("Sea cliffs", 2600, 700), was = { ...G };
+  SEA = q ? (ground(q.x, q.z), G.level) : -1e9;
+  Object.assign(G, was);
+  return SEA;
+};
 /** For the day as it lies: the way through each such country, by its number and 1, and on which side its sea or its gorge lies. */
+const sideOf = (seed: number, region: number): 1 | -1 => (hash2(seed % 100000, region, 641) < 0.5 ? 1 : -1);
 const ways = new Map<number, { way: Along; side: 1 | -1 }>();
 const byway =
   (f: NewShape): Shape =>
@@ -788,7 +809,6 @@ const byway =
     o.way.ask(x, z);
     const g = f({ x, z, base, s: (o.way.s * LONG) / o.way.long, d: o.way.d * o.side });
     S.level = g.level;
-    SEA = g.level;
     return g.h;
   };
 /** A place in a country laid along the way: metres into it, metres to its side; which way the way goes on there, which way that side lies, and whether that is the right (1) or the left. */
@@ -916,11 +936,12 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
   pools.clear();
   let begun = 0;
   ways.clear();
+  SEA = undefined;
   for (const p of L.route?.parts ?? []) {
     if (BYWAY[REGIONS[p.region].name]) {
       const a = begun,
         r = L.route!;
-      ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a), side: hash2(L.seed % 100000, p.region, 641) < 0.5 ? 1 : -1 });
+      ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a), side: sideOf(L.seed, p.region) });
     }
     if (p.region === AT["Blue ice"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
     if (p.region === AT["Sand dunes"])
@@ -1178,7 +1199,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         case "Flower hills":
           return KIND.GRASS;
         case "Sea cliffs":
-          return slope > 0.8 ? KIND.ROCK : h < SEA + 3 ? KIND.SAND : KIND.GRASS;
+          return slope > 0.8 ? KIND.ROCK : h < seaAt() + 3 ? KIND.SAND : KIND.GRASS;
         case "Great canyon":
           return slope > 0.8 ? KIND.ROCK : KIND.SAND;
         case "Misty moor":

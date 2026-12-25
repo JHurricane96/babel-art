@@ -73,7 +73,7 @@ export const canyon: NewShape = ({ x, z, base, s, d }) => {
 };
 // ---- Misty moor -----------------------------------------------------------------------------------------------------------------------------------------------------------
 /** Metres in, metres to the right, what: the ring of stones, the castle on its hill, the brook with its bridge, the bog with its planks. */
-export const MOOR = { bog: [350, 1250], ring: [1750, 46], brook: 2500, castle: [3350, -150], water: -0.3 } as const;
+export const MOOR = { bog: [350, 1250], ring: [1750, 46], brook: 2500, castle: [3350, -112], water: -0.3 } as const;
 export const moor: NewShape = ({ x, z, base, s, d }) => {
   const off = Math.abs(d), wet = smooth(MOOR.bog[0] - 150, MOOR.bog[0] + 60, s) * smooth(MOOR.bog[1] + 150, MOOR.bog[1] - 60, s);
   // low swells of heath, a long way from one to the next; a hand's breadth of tussock on them
@@ -82,9 +82,10 @@ export const moor: NewShape = ({ x, z, base, s, d }) => {
   // pools of black water: many in the bog, one here and there elsewhere, all at one height, since they are one water
   const f = 0.64 * vnoise(x / 23, z / 16, 554) + 0.36 * vnoise(x / 7.5, z / 6, 555), pool = lerp(0.33, 0.5, wet), low = lerp(h, 0.45 + fine, wet * smooth(260, 120, off)); h = low; if (h < 2.6) h = lerp(h, -1.3, smooth(pool, pool - lerp(0.16, 0.07, wet), f) * smooth(2.6, 1.6, h));
   // granite that has come through on the high places: blocks on blocks, as large as houses
-  { const C = 540, c0 = Math.floor(x / C), r0 = Math.floor(z / C); for (let c = c0 - 1; c <= c0 + 1; c++) for (let q = r0 - 1; q <= r0 + 1; q++) { if (hash2(c, q, 556) > 0.55) continue; const dx = x - (c + 0.2 + 0.6 * hash2(c, q, 557)) * C, dz = z - (q + 0.2 + 0.6 * hash2(c, q, 558)) * C, o = Math.hypot(dx, dz); if (o > 120 || off < 34) continue; const R = 8 + 8 * hash2(c, q, 559), rag = 5 * (vnoise(x / 5, z / 5, 560) - 0.5), up = 9 * smooth(110, 10, o); h += up; for (const [k, H] of [[1, 3.2], [0.66, 7], [0.36, 10.5]]) if (o + rag < R * k) h = Math.max(h, 1.4 + swell + up + H + 0.8 * (vnoise(x / 4, z / 4, 561) - 0.5)); } }
+  { const C = 540, c0 = Math.floor(x / C), r0 = Math.floor(z / C); for (let c = c0 - 1; c <= c0 + 1; c++) for (let q = r0 - 1; q <= r0 + 1; q++) { if (hash2(c, q, 556) > 0.55) continue; const dx = x - (c + 0.2 + 0.6 * hash2(c, q, 557)) * C, dz = z - (q + 0.2 + 0.6 * hash2(c, q, 558)) * C, o = Math.hypot(dx, dz); if (o > 120 || off < 34) continue; const R = 8 + 8 * hash2(c, q, 559), rag = 5 * (vnoise(x / 5, z / 5, 560) - 0.5), near = smooth(34, 84, off), up = 9 * smooth(110, 10, o) * near; h += up; // (its foot comes to an end before the way does)
+      for (const [k, H] of [[1, 3.2], [0.66, 7], [0.36, 10.5]]) if (o + rag < R * k) h = Math.max(h, 1.4 + swell + up + H * near + 0.8 * (vnoise(x / 4, z / 4, 561) - 0.5)); } }
   // the castle's hill: steep on the side one sees, with a flat head 46 m across
-  { const o = Math.hypot(s - MOOR.castle[0], (d - MOOR.castle[1]) * 1.1) + 16 * (vnoise(x / 34, z / 34, 562) - 0.5), k = smooth(135, 26, o); const crag = h + 36 * k ** 1.3 + 4.5 * smooth(0.15, 0.5, k) * smooth(0.98, 0.7, k) * (Math.floor(3 * vnoise(x / 15, z / 15, 565)) + 1.2 * vnoise(x / 4, z / 4, 566) - 1.4); h = lerp(crag, 35, smooth(34, 26, o)); }
+  { const o = Math.hypot(s - MOOR.castle[0], (d - MOOR.castle[1]) * 1.1) + 16 * (vnoise(x / 34, z / 34, 562) - 0.5), k = smooth(135, 26, o); const crag = h + 33 * k ** 1.3 + 4.5 * smooth(0.15, 0.5, k) * smooth(0.98, 0.7, k) * (Math.floor(3 * vnoise(x / 15, z / 15, 565)) + 1.2 * vnoise(x / 4, z / 4, 566) - 1.4); h = lerp(crag, 38, smooth(36, 27, o)); }
   // the ring stands on a level swell
   { const o = Math.hypot(s - MOOR.ring[0], d - MOOR.ring[1]); h = lerp(h, 5.4, smooth(58, 26, o)); }
   // the brook: it comes from the left and goes under the bridge
