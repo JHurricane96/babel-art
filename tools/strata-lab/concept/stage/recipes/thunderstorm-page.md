@@ -33,7 +33,7 @@ Built (`painted/squall.ts`; the worker's part `squallshape.ts` and `../stormfill
 
 Without it 18.2 ms a frame, clouds coming 19.9, in the rain 21.0 (28 looks into the rain: +3.9 instead of +2.8; the page takes 14, `lite` 8, `?looks=N`). Frames that take in new cells 19.5; the longest 28; never waited for cells.
 
-The first film from a real card showed rain out of a fair sky: the storm's picture is made larger on a quick machine, and the sky went on reading the first one. `tester/squall-sky.js` looks at the sky as it is shown, in three sizes, and finds that. Everything before it had looked at the storm's own picture only.
+The first film from a real card showed rain out of a fair sky: the storm's picture is made larger on a quick machine, and the sky went on reading the first one. `tester/squall-sky.js` looks at the sky as it is shown, in three sizes, and finds that. Everything before it had looked at the storm's own picture only. On the trial day it found another fault (2026-12-25): over the floating islands, which count as mountains, it snowed, and the white veil hid the clouds (`snowy` in `motes.ts`).
 
 Not measured: a phone. 20261223 and 20261225 have no storm: checks need `weather=storm` (`&squall=SECONDS`: where its clock begins) or another day.
 

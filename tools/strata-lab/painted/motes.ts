@@ -31,6 +31,8 @@ const m = (o: Partial<Mote>): Mote => ({ many: 1, size: 0.03, long: 1, fall: 0, 
   DOWN = m({ many: 0.16, size: 0.034, fall: 0.05, blown: 0.55, wander: 1.1, c: [1, 0.97, 0.86], solid: 0.85, high: 7 }),
   POLLEN = m({ many: 0.3, size: 0.018, fall: 0, blown: 0.25, wander: 0.9, c: [1, 0.86, 0.45], glow: 0.35, solid: 0.7, high: 9 }),
   FLIES = m({ many: 0.22, size: 0.034, fall: 0, blown: 0.05, wander: 1.7, c: [0.95, 1, 0.35], glow: 5, solid: 1, high: 3.6 });
+/** Whether a storm brings snow there: where it is cold, but for the high countries that are green (over the floating islands it snowed, and the white veil hid the storm's dark clouds, 2026-12-25). */
+const snowy = (b: { name: string; zone: number } | undefined) => !!b && (b.zone === ZONE.ICE || b.zone === ZONE.TUNDRA || b.zone === ZONE.ALPINE) && b.name !== "Floating islands" && b.name !== "Cloud valley";
 /** What there is in a country at an hour. `storm`: 0 to 1. */
 function airOf(biome: number, hour: number, storm: number): Mote {
   const b = BIOMES[biome];
@@ -38,7 +40,7 @@ function airOf(biome: number, hour: number, storm: number): Mote {
   const z = b.zone,
     evening = hour > 17.6 || hour < 6.6;
   // (rain is the storm's own: squall.ts)
-  if (storm > 0.55) return z === ZONE.ICE || z === ZONE.TUNDRA || z === ZONE.ALPINE ? SNOW : z === ZONE.DESERT ? DUST : NONE;
+  if (storm > 0.55) return snowy(b) ? SNOW : z === ZONE.DESERT ? DUST : NONE;
   if (z === ZONE.ICE) return b.name === "Bare peaks through the ice" ? FLURRY : SNOW;
   if (b.name === "Snowfield" || b.name === "Frozen shore") return FLURRY;
   if (z === ZONE.TUNDRA) return { ...FLURRY, many: 0.14 };
@@ -96,7 +98,7 @@ export class Motes {
   }
   /** A frame. `ground`: how high the land is where we stand; `at once`: we have been put somewhere else. */
   step(dt: number, biome: number, hour: number, storm: number, ground: number, eye: number, atOnce = false) {
-    if (biome !== 255) (this.to = this.on ? airOf(biome, hour, storm) : NONE), (this.falls = ([ZONE.ICE, ZONE.TUNDRA, ZONE.ALPINE] as number[]).includes(BIOMES[biome]?.zone ?? -1) ? "snow" : BIOMES[biome]?.zone === ZONE.DESERT ? "sand" : "rain");
+    if (biome !== 255) (this.to = this.on ? airOf(biome, hour, storm) : NONE), (this.falls = snowy(BIOMES[biome]) ? "snow" : BIOMES[biome]?.zone === ZONE.DESERT ? "sand" : "rain");
     const n = this.now,
       b = this.to,
       // (one thing goes before the next comes)
