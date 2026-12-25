@@ -16,6 +16,8 @@ import { countries, show } from "./show";
 import { WAITING, site } from "./sites";
 import { grown } from "./trees";
 import { WADE, coarser, farther } from "./wade";
+import { filler } from "../concept/stage/stormfill";
+import { SHAPE } from "./squallshape";
 
 /** Of Vista's trees, how many stand here: few, so that each is seen (the owner: "like 10x" fewer). They keep together: a wood
  * is where many of its cells keep theirs, with clearings, not an even thinning. */
@@ -25,6 +27,7 @@ export const keeps = (x: number, z: number, wood: number) => {
   return hash2(c, r, 77) < (wood ? 0.1 : 0.3);
 };
 
+let cloud: { key: string; fill: (t: number) => Uint8Array } | undefined;
 /** (Its crown hangs to the ground, and is coarse from close by.) */
 const WILLOW = TREE_KINDS.findIndex((t) => t.name === "willow");
 /** Whether no point of the way comes within `r` metres: nobody walks through a tree's crown. */
@@ -115,6 +118,13 @@ function work(job: any) {
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from([...lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far), ...own!.low]);
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
+  } else if (job.type === "squall") {
+    // (the storm's cells at one second: some tenth of a second's work. What fills them is kept for as long as the sun stands there)
+    const t0 = performance.now(),
+      key = job.sun.join();
+    if (!cloud || cloud.key !== key) cloud = { key, fill: filler(SHAPE, job.sun) };
+    const data = cloud.fill(job.t).slice();
+    post({ squall: { data, ms: performance.now() - t0 } }, [data.buffer]);
   } else if (job.type === "farther") {
     const world = farther(job.heights, job.spec);
     post({ world }, world.map((o) => o.buffer));

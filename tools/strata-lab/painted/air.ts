@@ -2,9 +2,10 @@
 // hills and woods throw a long way, and the last step before the brushes (shade in hollows, air by distance, glow, colour).
 // After the stage's (../concept/stage/stage.ts), made to run live on land without an edge.
 import * as THREE from "three";
-import { STORM, StormSky, type Storm } from "../concept/stage/storm";
+import { STORM } from "../concept/stage/storm";
 import { AIR, GUST, VN3, rough } from "../concept/stage/wind";
 import { LAND, READ } from "./ground";
+import { CURTAIN, PAST, RAINS, SQUALL, type Squall } from "./squall";
 
 const deg = Math.PI / 180,
   C = (h: THREE.ColorRepresentation) => new THREE.Color(h);
@@ -19,7 +20,6 @@ export interface Weather {
   sun: { off: number; el: number; color: Hue; power: number };
   patches: { size: number; cover: number; speed: number };
   sky: { top: Hue; low: Hue; cloud: Hue; shade: Hue; clouds: number };
-  storm?: Omit<Storm, "az" | "view"> & { off: number };
   ambient: { sky: Hue; ground: Hue; power: number };
   air: { color: Hue; glow: Hue; density: number; fall: number; start: number };
   grade: { contrast: number; saturation: number; shadows: Hue; lights: Hue; vignette: number };
@@ -40,7 +40,7 @@ vec3 curtains(vec3 r, float jit) { vec3 sum = vec3(0.0); for (int i = 0; i < 12;
   float band = (1.0 - smoothstep(0.0, 0.14, d)) + 0.18 * (1.0 - smoothstep(0.0, 0.46, d)), along = p.x + 1.6 * w, rays = 0.15 + 1.9 * pow(vn3(vec3(along * 6.5 + n * 9.0, windT * 0.35, 1.5)), 2.2) * (0.35 + 1.3 * vn3(vec3(along * 17.0, windT * 0.6 + n, 2.5)));
   sum += band * rays * smoothstep(0.0, 0.07, a) * exp(-a * 2.8) * mix(vec3(0.08, 0.85, 0.42), vec3(0.36, 0.16, 0.78), smoothstep(0.04, 0.62, a)); }
   sum *= north * 0.95 * smoothstep(0.02, 0.2, r.y); return sum / (1.0 + 0.5 * max(sum.r, max(sum.g, sum.b))); }`;
-/** The storm is a picture of one side of the sky. The stage never looks past its edges; a walk does, so here it thins out well before them. */
+/** The storm is a picture of the side of the sky we look to (squall.ts): 240 degrees of it. The stage never looks past its edges; here it thins out well before them. */
 const thin = (s: string) => {
   const edge = "smoothstep(0.0, 0.03, u.x) * smoothstep(1.0, 0.97, u.x)";
   if (!s.includes(edge)) throw new Error("the storm's edges are drawn another way now");
@@ -106,7 +106,7 @@ export interface Box {
 const WOOD_DEEP = 5990;
 /** From which part of their half width the sharp shadows begin to give way to the far ones. */
 const GIVES = 0.6;
-const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[6]; uniform vec4 figIn[2]; uniform vec4 woodOn; uniform vec2 woodIn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
+const SUNAT = `${PAST} uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[6]; uniform vec4 figIn[2]; uniform vec4 woodOn; uniform vec2 woodIn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
 float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
 float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
@@ -129,13 +129,14 @@ float sunAt(vec3 w, float near) { vec2 p = vec2(w.x, -w.z); float k = inside1(g1
   k *= near; // (one goes over into the other. Both lay on the ground in full where they meet, and it went dark there and light again as one came nearer: the owner's films, 2026-12-24)
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
+  if (squall.w > 0.0) k *= pastStorm(w.xz - cameraPosition.xz);
   return k * mix(0.06, 1.0, smoothstep(passing.y - 0.08, passing.y + 0.1, c)); }`;
 /** Put that sun on any of three's Lambert materials. `lift`: what stands less than so many metres before it, towards the sun, throws no shadow on it beyond the sharp ones, in the nearer range and in the further: as coarse as those are, a leaf would lie in its own. */
 export function lit<M extends THREE.Material>(m: M, lift: [number, number] = [0.35, 0.6]): M {
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
-    Object.assign(sh.uniforms, AIR, LIT, { g0: LAND.g0, g1: LAND.g1, woodLift: { value: new THREE.Vector2(lift[0] / WOOD_DEEP, lift[1] / WOOD_DEEP) } });
+    Object.assign(sh.uniforms, AIR, LIT, SQUALL, { g0: LAND.g0, g1: LAND.g1, woodLift: { value: new THREE.Vector2(lift[0] / WOOD_DEEP, lift[1] / WOOD_DEEP) } });
     const has = sh.fragmentShader.includes("uniform vec4 g0, g1, g2;"),
       swap = (s: string, a: string, b: string) => {
         if (!s.includes(a)) throw new Error(`three's shader has no ${a.slice(0, 50)}`);
@@ -173,85 +174,13 @@ export class Pass {
   }
 }
 
-/** The storm in motion. To draw all of it takes a frame's time on a small machine, and to draw a strip of it a frame made it go in steps, a few a second. So whole
- * pictures of it are drawn, each as it is at one moment, a strip a frame, behind what is shown; and what is shown goes over from the last one to the next, a
- * little every frame. (Between two of them a cloud moves by less than a point.) Lightning lies in a picture of its own, and is laid over as bright as it is. */
-class Thunder {
-  private sky: StormSky;
-  private pics: THREE.WebGLRenderTarget[];
-  private done = 0;
-  /** There is but one yet. */
-  private only = true;
-  private time = 0;
-  private out: THREE.WebGLRenderTarget;
-  private lay: Pass;
-  view: THREE.Vector4;
-  constructor(s: Storm, dir: THREE.Vector3) {
-    this.sky = new StormSky(s, dir, (c) => C(c));
-    const first = this.target;
-    this.view = this.sky.uniforms.stormView.value;
-    this.pics = [first, first.clone(), first.clone()];
-    this.out = new THREE.WebGLRenderTarget(first.width, first.height, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.lay = new Pass(
-      "in vec2 vUv; out vec4 o; uniform sampler2D a0, b0, a1, b1; uniform float on, struck; void main() { vec4 c = mix(texture(a0, vUv), texture(b0, vUv), on); o = vec4(c.rgb + struck * mix(texture(a1, vUv).rgb, texture(b1, vUv).rgb, on), c.a); }",
-      { a0: { value: null }, b0: { value: null }, a1: { value: null }, b1: { value: null }, on: { value: 0 }, struck: { value: 0 } },
-      { glslVersion: THREE.GLSL3 },
-    );
-  }
-  get texture() {
-    return this.out.texture;
-  }
-  private get target() {
-    return (this.sky as unknown as { to: THREE.WebGLRenderTarget }).to;
-  }
-  private strip(r: THREE.WebGLRenderer, to: THREE.WebGLRenderTarget, k: number, of: number) {
-    (this.sky as unknown as { to: THREE.WebGLRenderTarget }).to = to;
-    to.scissorTest = of > 1;
-    const from = Math.floor((k * to.height) / of);
-    to.scissor.set(0, from, to.width, Math.floor(((k + 1) * to.height) / of) - from);
-    this.sky.draw(r, this.time);
-  }
-  /** All of it, at once: where nothing has been shown yet. */
-  whole(r: THREE.WebGLRenderer, time: number) {
-    this.time = time;
-    this.strip(r, this.pics[1], 0, 1);
-    this.done = 0;
-    this.only = true;
-    this.show(r, 0, 0);
-  }
-  /** A frame: `of` of them to a picture; `struck`: how bright the lightning is. */
-  step(r: THREE.WebGLRenderer, time: number, of: number, struck: number) {
-    if (!this.done) this.time = time;
-    this.strip(r, this.pics[2], this.done, of);
-    this.show(r, ++this.done / of, struck);
-    if (this.done >= of) (this.done = 0), (this.only = false), this.pics.push(this.pics.shift()!);
-  }
-  private show(r: THREE.WebGLRenderer, on: number, struck: number) {
-    const u = this.lay.m.uniforms,
-      b = this.pics[1],
-      a = this.only ? b : this.pics[0];
-    (u.a0.value = a.textures[0]), (u.b0.value = b.textures[0]), (u.a1.value = a.textures[1]), (u.b1.value = b.textures[1]), (u.on.value = on), (u.struck.value = struck);
-    const dirty = r.shadowMap.needsUpdate,
-      was = r.getRenderTarget();
-    r.shadowMap.needsUpdate = false;
-    this.lay.run(r, this.out);
-    r.setRenderTarget(was);
-    r.shadowMap.needsUpdate = dirty;
-  }
-  dispose() {
-    for (const t of [...this.pics, this.out]) t.dispose();
-  }
-}
-
 /** The light of a place: the sun, the sky's, and what stands in their way. */
 export class Light {
   dir = new THREE.Vector3(0, 1, 0);
   sun = new THREE.DirectionalLight(0xffffff, 1);
   hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   flash = new THREE.DirectionalLight(C("#cfe0ff"), 0);
-  storm?: Thunder;
-  /** How many points across its picture is (for 164 degrees of the sky). */
-  stormPx = 640;
+  storm?: Squall;
   weather!: Weather;
   /** One picture of six layers, and which of them serve as what, for each of the two grids. */
   private layers: THREE.WebGLArrayRenderTarget;
@@ -314,27 +243,17 @@ export class Light {
       { ...this.over, sunD: { value: this.dir }, over: { value: new THREE.Vector4() } },
     );
   }
-  /** Begin somewhere: the way the view looks (radians from north toward east) decides where the storm stands and the wind goes, until the next beginning. */
-  begin(az: number, at: { x: number; z: number }, storm?: Weather["storm"]) {
+  /** Begin somewhere: the way the view looks (radians from north toward east) decides where the wind goes, until the next beginning. */
+  begin(az: number, at: { x: number; z: number }) {
     // the clouds leave a gap over what lies just ahead
     LIT.gap.value.set(at.x + Math.sin(az) * 90, -(at.z + Math.cos(az) * 90), 230, 0.5);
     // the wind comes from the right, a little toward us
     const go = [Math.sin(az), -Math.cos(az)],
       right = [Math.cos(az), Math.sin(az)];
     AIR.blow.value.set(-right[0] * 0.84 - go[0] * 0.54, -right[1] * 0.84 - go[1] * 0.54).normalize();
-    this.storm?.dispose();
-    this.storm = undefined;
-    if (!storm) return;
-    const { off, ...s } = storm,
-      a = az / deg;
-    // (where the lightning is: km from us)
-    const bolt = ((a + 6) * Math.PI) / 180;
-    this.storm = new Thunder({ ...s, px: this.stormPx, az: a + off, turn: a, apart: [Math.sin(bolt) * 7.4, 1.6, -Math.cos(bolt) * 7.4], lit: { az: a + 122, el: 22 }, view: { az: a + 2, wide: 164, low: -3, high: 52 } } as Storm, this.dir);
-    SKY.storm.value = this.storm.texture;
-    SKY.stormView.value.copy(this.storm.view);
   }
-  /** The light of a moment: how it looks, where the sun stands (degrees from north, and its height), how much of the storm is there. */
-  set(w: Weather, sun: { az: number; el: number }, storm: number) {
+  /** The light of a moment: how it looks, and where the sun stands (degrees from north, and its height). */
+  set(w: Weather, sun: { az: number; el: number }) {
     this.weather = w;
     this.dir.copy(toward(sun.az, sun.el));
     this.sun.color.copy(C(w.sun.color));
@@ -349,7 +268,6 @@ export class Light {
     SKY.sd.value.copy(this.dir);
     SKY.sc.value.copy(C(w.sun.color));
     LIT.passing.value.set(w.patches.size, w.patches.cover, w.patches.speed, 2.5);
-    SKY.stormy1.value = this.storm ? storm : 0;
     AIR.gust.value = w.wind;
   }
   /** A place mostly in shadow gets more of the sky's light, as an eye would open to it. `lit`: how much of what lies ahead is in the sun, 0 to 1. */
@@ -658,7 +576,7 @@ export class Develop {
     this.blur = new Pass("uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.2; for (int i = 1; i < 5; i++) { float g = i == 1 ? 0.17 : i == 2 ? 0.12 : i == 3 ? 0.07 : 0.04; c += g * (texture2D(t, vUv + d * float(i) * 1.6).rgb + texture2D(t, vUv - d * float(i) * 1.6).rgb); } gl_FragColor = vec4(c, 1.0); }", { t: { value: null }, d: { value: new THREE.Vector2() } });
     this.last = new Pass(
       `uniform sampler2D img, dep, b0, b1; uniform mat4 inv, proj; uniform vec3 eye, sd, ac, ag, gs, gl; uniform vec2 px; uniform float dens, base, fall, start, con, sat, vig; varying vec2 vUv;
-      ${CLOUDSEA}
+      ${CLOUDSEA} ${CURTAIN} uniform float rainG;
       vec3 at(vec2 uv){ vec4 p = inv * vec4(uv * 2.0 - 1.0, texture2D(dep, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       void main(){
         float D = texture2D(dep, vUv).r; bool sky = D >= 1.0; vec3 c = texture2D(img, vUv).rgb, p = at(vUv), ray = p - eye; float len = length(ray); ray /= len; if (sky) len = 9000.0;
@@ -672,6 +590,7 @@ export class Develop {
         float mu = max(dot(ray, sd), 0.0); if (sea.y > 0.003 && ray.y < -0.0005) { vec4 q = cloudsea(ray, sky ? 1e6 : len, mu); c = mix(c, q.rgb, q.a); if (q.a > 0.0) { len = mix(len, seaT, q.a); sky = sky && q.a < 0.5; } }
         float L = max(0.0, len - start), dy = ray.y * L / fall, od = dens * exp(-(eye.y + ray.y * min(start, len) - base) / fall) * L * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy); if (sky) od *= 0.22;
         c = mix(mix(ac, ag, 0.75 * pow(mu, 5.0) + 0.15 * mu), c, exp(-min(od, 30.0)));
+        if (bodyF.w > 0.0) { vec4 vl = veil(vec3(0.0, eye.y - rainG, 0.0), ray, sky ? 9500.0 : length(p - eye), jit); c = mix(c, c * vl.a + vl.rgb, bodyF.w); }
         c += 0.8 * (0.55 * texture2D(b0, vUv).rgb + 0.6 * texture2D(b1, vUv).rgb);
         c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0); float y = dot(c, vec3(0.2126, 0.7152, 0.0722)); c += vec3(0.011, 0.017, 0.023) * (1.0 - smoothstep(0.0, 0.16, y)); c = mix(vec3(y), c, sat); /* (no painter leaves a shadow black) */ c *= mix(gs, gl, smoothstep(0.0, 0.7, y));
         c = pow(max(c, 0.0), vec3(1.0 / 2.2)); c = mix(vec3(0.5), c, con); vec2 v = vUv - 0.5; c *= 1.0 - vig * smoothstep(0.25, 0.85, length(v * vec2(1.0, 0.9)));
@@ -679,7 +598,7 @@ export class Develop {
       {
         img: { value: this.main.texture }, dep: { value: this.main.depthTexture }, b0: { value: this.glow[0].a.texture }, b1: { value: this.glow[1].a.texture },
         inv: { value: new THREE.Matrix4() }, proj: { value: cam.projectionMatrix }, eye: { value: cam.position }, sd: SKY.sd, ac: { value: new THREE.Color() }, ag: { value: new THREE.Color() }, gs: { value: new THREE.Color() }, gl: { value: new THREE.Color() },
-        px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, here: AIR.here, rough: AIR.rough,
+        px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, here: AIR.here, rough: AIR.rough, ...RAINS,
       },
     );
   }

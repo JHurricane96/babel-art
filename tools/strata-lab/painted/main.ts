@@ -28,6 +28,7 @@ import { type Group, HOT, Herds, type Walker, herdsOf } from "./herds";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
+import { Squall, under as darkened } from "./squall";
 import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
@@ -149,6 +150,8 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
   ),
   motes = new Motes(),
+  /** The thunderstorm. */
+  squall: Squall = new Squall(renderer, lite, 1200, (t, sun, stale) => ask({ type: "squall", t, sun }, stale).then((d) => d.squall)),
   horizon = new Horizon(),
   gusts = new Gusts();
 herds.on = !without("herds");
@@ -170,7 +173,10 @@ grass.slow = true;
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+light.storm = squall;
+SKY.storm.value = squall.texture;
+SKY.stormView.value = squall.view;
+scene.add(squall.group, light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -320,9 +326,12 @@ clime.on = !without("climes");
 function shine() {
   const at = day();
   moment = weather === "day" ? light1.at(at / DAY()) : light1.fixed(weather);
-  moment = { ...moment, look: clime.over(moment.look, moment.storm) };
+  const dark = squall.dark;
+  moment = { ...moment, storm: dark, look: clime.over(moment.look, dark) };
+  if (squall.shown) moment.look = darkened(moment.look, squall.t);
+  SKY.stormy1.value = squall.shown;
   // (a held light stands where it suits the place it was held at)
-  light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
+  light.set(moment.look, weather === "day" ? sunAlong(at) : held);
   // (lamps are lit toward evening, and when a storm makes it dark)
   LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
   light.open(opened);
@@ -341,12 +350,12 @@ function dress(az = eye.yaw, sun?: { az: number; el: number }) {
   // (at the place we have just come to it stands where it was reckoned with when its land was laid)
   suns = daySuns();
   if (weather !== "day") held = sun ?? (bound && bound.weather === weather && Math.hypot(bound.p.x - here1.x, bound.p.z - here1.z) < 3 ? bound.sun : sunFor(here1, light1.fixed(weather).look.sun.el, ground));
-  light.begin(skyAz, { x: eye.x, z: eye.z }, light1.fixed("storm").look.storm);
+  light.begin(skyAz, { x: eye.x, z: eye.z });
   shine();
+  storms(true);
   opened = ahead = sunny(here1, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
   light.open(opened);
   light.hills();
-  light.storm?.whole(renderer, time);
   dev?.set(moment.look, floor);
   clouds(0, true);
   renderer.shadowMap.needsUpdate = true;
@@ -354,16 +363,19 @@ function dress(az = eye.yaw, sun?: { az: number; el: number }) {
 }
 const half = () => Math.atan(Math.tan((cam.fov * deg) / 2) * cam.aspect);
 
-/** Lightning: when, in a storm; each stroke flares, dies and flares again. */
-const flash = (t: number) => {
-  if (!light.storm || moment.storm < 0.5) return 0;
-  let k = 0;
-  for (const [every, at] of [[17, 4.4], [23, 13.3], [31, 21]]) {
-    const u = ((t - at) % every + every) % every;
-    for (const [d, a] of [[0, 1], [0.1, 0.55], [0.19, 0.9]]) if (u >= d) k = Math.max(k, a * Math.exp(-(u - d) / 0.075));
-  }
-  return k;
-};
+/** Has this day's storm been (or come up)? */
+let stormed = false,
+  /** How high the land is where we stand, by and by. */
+  under1 = 0;
+/** Does the storm come up now? The day's hour only says when it may; from then on it goes by its own clock, in seconds, however fast we walk. `anew`: we are somewhere else, or other weather was asked for. */
+function storms(anew = false) {
+  const due = light1.storm;
+  if (anew) {
+    (stormed = moment.hour - (due ?? 99) > 1), (under1 = grids.height(eye.x + origin.x, eye.z + origin.z)), squall.stop();
+    // (asked for, it is there at once: its front stands before us)
+    if (weather === "storm") squall.begin(eye.yaw, light.dir, Number(Q.get("squall")) || 24), squall.whole(new THREE.Vector3(eye.x, under1 + 4, eye.z), under1, eye.yaw), shine();
+  } else if (!squall.running && (weather === "storm" || (weather === "day" && !stormed && due !== undefined && moment.hour >= due && moment.hour < due + 1))) (stormed = true), squall.begin(eye.yaw, light.dir);
+}
 /** How much we are on the frozen sea (0 to 1). */
 let icy = 0;
 let time = 0,
@@ -439,9 +451,15 @@ function draw(dt: number) {
   // (from the first picture of a place on, it takes its time over growing or being cut)
   grass.slow = true;
   gusts.draw(renderer, cam.position, lite ? 128 : 240);
-  const f = flash(time);
-  light.flash.intensity = f * 2.2;
-  if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
+  storms();
+  if (light.storm?.running) {
+    under1 += (grids.height(eye.x + origin.x, eye.z + origin.z) - under1) * (1 - Math.exp(-dt / 2));
+    squall.dry = motes.dry;
+    squall.step(calm === undefined ? dt : 0, cam.position, under1, eye.yaw);
+    // (it darkens and clears while we stand still, too)
+    shine(), dev?.set(moment.look, floor);
+  } else SKY.stormy1.value = 0;
+  light.flash.intensity = squall.struck * 2.2;
   // (more can throw a shadow now than when they were last drawn; but one drawing is ended first, or while much arrives none would be)
   if ((wood.cast || low.cast || works.cast) && !light.drawing) (light.stale = true), (wood.cast = low.cast = works.cast = false);
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
@@ -973,7 +991,7 @@ async function foresee() {
     gust = AIR.gust.value;
   AIR.gust.value = Math.max(0.3, gust);
   works.warm(true);
-  motes.warm(true);
+  motes.warm(true), squall.warm(true);
   scene.add(...strange);
   scene.traverse((o) => o.userData.moves && !o.visible && (hid.push(o), (o.visible = true)));
   // (of the scene itself, what is not to be seen just now, too)
@@ -995,7 +1013,7 @@ async function foresee() {
     for (const o of hid) o.visible = false;
     AIR.gust.value = gust;
     works.warm(false);
-    motes.warm(false);
+    motes.warm(false), squall.warm(false);
   }
   for (const { o, m, s, c, to } of noted) {
     await new Promise((f) => setTimeout(f, 0));
@@ -1165,7 +1183,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     warmed = true;
     herds.warm(cast!);
     ready(works.warm(true));
-    motes.warm(true);
+    motes.warm(true), squall.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
@@ -1177,14 +1195,14 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     life.ground.warm(false);
     herds.warm();
     works.warm(false);
-    motes.warm(false);
+    motes.warm(false), squall.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
     done();
     // How long does a frame take here? By that the page is set up, once and for good: how far off the finer trees and shrubs begin (were that changed on the way, all of
     // them would change at once), how fine the storm is, and on a slow machine how large the picture is to begin with.
-    light.stormPx = Number(Q.get("storm")) || 640;
+    squall.sized(Number(Q.get("storm")) || (lite ? 900 : 1200));
     if (!Q.has("hold")) {
       // (five on end, and only then waited for: a chip is slow to start on a single one, and on the walk it draws one while the next is prepared. And again until they get no faster: a card that was
       // asleep takes a while to wake. The owner's laptop took 28 ms a frame at first and 13 ever after, and was given the nearest trees for good, 2026-12-24)
@@ -1218,9 +1236,9 @@ async function travel(p: Spot, i: number): Promise<boolean> {
         further = sizer.far(t, empty, million);
         if (!Q.has("scale")) keep();
       }
-      light.stormPx = lite ? 640 : gauge > 17 ? 960 : gauge > 11 ? 1200 : 1600;
+      if (!lite && !Q.has("storm")) squall.sized(gauge > 17 ? 1200 : gauge > 11 ? 1600 : 2000);
     }
-    if (light.stormPx !== 640) dress();
+    storms(true);
     roomy(Number(Q.get("further")) || further);
     // (further off than was thought when the shapes were asked for: those that this asks for besides are waited for too)
     hopping = true;
@@ -2444,6 +2462,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   },
   /** Let it be as light as `at` metres along the day (undefined: as we are). */
   say: (at?: number) => ((said = at), shine(), dev?.set(moment.look, floor)),
+  /** The thunderstorm. */
+  squall,
   moment: () => ({ hour: moment.hour, look: moment.look.name, storm: moment.storm, sun: sunAlong(day()) }),
   /** What is in front of us, as the survey has it. */
   view: () => view(eye.x + origin.x, eye.z + origin.z, eye.yaw),
