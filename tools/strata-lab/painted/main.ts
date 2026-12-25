@@ -623,8 +623,8 @@ function clouds(dt: number, atOnce = false) {
   const u = sea.under,
     ramp = (v: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); },
     off = u ? Math.hypot(eye.x + origin.x - u.x, eye.z + origin.z - u.z) : 1e9;
-  // (the hour's makes room for it, long before one could see both)
-  if (u && off < 12000) dev?.sea(u.h, sea.on ? ramp(off, 12000, 9500) * ramp(y - u.h, 50, 90) : 0, 90, time, u);
+  // (the hour's makes room for it, long before one could see both. By how high the eye is, too: where it hangs over the valley the ground below says nothing, and the cloud went out)
+  if (u && off < 12000) dev?.sea(u.h, sea.on ? ramp(off, 12000, 9500) * ramp(Math.max(y, cam.position.y) - u.h, 50, 90) : 0, 90, time, u);
   else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
