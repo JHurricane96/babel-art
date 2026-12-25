@@ -1,0 +1,375 @@
+diff --git a/tools/strata-lab/painted/lands.ts b/tools/strata-lab/painted/lands.ts
+index f26cac2..558d7fc 100644
+--- a/tools/strata-lab/painted/lands.ts
++++ b/tools/strata-lab/painted/lands.ts
+@@ -7,7 +7,11 @@ import { floodedAt } from "./regions";
+ 
+ /** Numbered on from 400. (New ones at the end.) */
+ const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
+-  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift", "windthorn"];
++  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift", "windthorn", "tallwood", "youngwood", "deadwood", "fallenwood", "flamewood"];
++/** The trees that stand in deep water: how tall each of the six is by itself (m), and how far it goes on under the water. */
++const FLOODED: Record<string, { h: number[]; under: number }> = {
++  rootwood: { h: [16.1, 12.7, 17.4, 17.5, 16.1, 10.8], under: 2.4 }, tallwood: { h: [34, 30, 32, 39, 30, 28], under: 2.4 }, youngwood: { h: [4.6, 4.9, 4.2, 3.9, 5.8, 4.3], under: 1.2 },
++  deadwood: { h: [14.4, 20.1, 15.6, 8.1, 12.8, 14.6], under: 2.4 }, fallenwood: { h: [8.2, 9.4, 5.6, 8.5, 5.3, 8.4], under: 1.8 } };
+ export const LAND_NAMES: Record<number, string> = Object.fromEntries(NAMES.map((n, i) => [400 + i, n]));
+ const kindOf = (n: string) => 400 + NAMES.indexOf(n);
+ /** Those that no wind moves, and what they are asked for besides. */
+@@ -171,7 +175,7 @@ Object.assign(RULES, {
+   "Sea cliffs": [t("windthorn", 11, 0.42, [0.8, 1.7], { patch: [70, 0.3], steep: 0.6 })],
+   "Great canyon": [PEAR(0.12)],
+   // (where they stand is for `floodedAt` to say)
+-  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("mangrove", 9, 0.4, [3, 7], { wet: true, patch: [60, 0.3] })],
++  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("tallwood", 47, 0.5, [28, 40], { wet: true }), t("youngwood", 21, 0.4, [3, 6], { wet: true, n: [1, 3], spread: 7 }), t("deadwood", 83, 0.45, [8, 20], { wet: true }), t("fallenwood", 67, 0.45, [5, 10], { wet: true }), t("mangrove", 9, 0.4, [3, 7], { wet: true, patch: [60, 0.3] })],
+   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
+   "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8]), t("thicket", 56, 0.5, [2.6, 4.3], { n: [1, 2], patch: [190, 0.6] })],
+   "Jungle towers": [t("kapok", 130, 0.5, [26, 34], { steep: 0.6 }), t("bamboo", 10, 0.55, [6, 12], { patch: [60, 0.2], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
+@@ -246,7 +250,7 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
+         const x = (c + 0.1 + 0.8 * hash2(c, r, salt)) * C,
+           z = (r + 0.1 + 0.8 * hash2(c, r, salt + 1)) * C;
+         // (the wood that stands in the water leaves lanes and a lake open; and is in no other water)
+-        if (any.of === "rootwood" && hash2(c, r, salt + 12) > floodedAt(x, z)) continue;
++        if (FLOODED[any.of] && hash2(c, r, salt + 12) > floodedAt(x, z) * (any.of === "rootwood" ? 1 : 2.5)) continue;
+         if (patchy !== undefined && patch(any.patch![0], x, z, salt) < patchy) continue;
+         const i = at(x, z),
+           water = land(i) === 255,
+@@ -278,15 +282,22 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
+             deep = sunk ? (depth(j) / 255) * wade : 0,
+             up = q.float ? 0 : steep(px, pz),
+             ground = what(j);
+-          if ((q.float ? !sunk || deep < 0.12 || deep > (floodedAt(px, pz) >= 0 ? 3.6 : 1.7) : sunk && !(q.wet && deep < (q.of === "rootwood" ? 3.4 : 1))) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
++          if ((q.float ? !sunk || deep < 0.12 || deep > (floodedAt(px, pz) >= 0 ? 3.6 : 1.7) : sunk && !(q.wet && deep < (q.of === "youngwood" ? 1.6 : FLOODED[q.of] ? 3.4 : 1))) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
+           // (the first of a group the tallest, as a rule)
+           const u = hash2(c * 31 + k, r, salt + 8),
+             tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
+-          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
++          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
+           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
+           // (and one in three of the termites' hills has a thicket at its side)
+           if (q.of === "termite" && BIOMES[b]?.name === "Golden plains" && hash2(c, r, salt + 10) < 0.34) thicket(px + Math.cos(a) * 5.2, pz + Math.sin(a) * 5.2, Math.floor(6 * hash2(c, r, salt + 11)), u);
+-          (q.tall ? out.tall : out.low).push(px, q.float ? high(j) : high(j) - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall * wideOf(id), id, Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)));
++          const seed = Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)), wood = FLOODED[q.of];
++          if (wood) {
++            // (its own height, a little more or less; what it has for the water goes under it, and only deeper water takes it down)
++            const own = wood.h[seed], size = q.of === "rootwood" ? tall : own * (0.92 + 0.16 * u);
++            out.tall.push(px, high(j) - Math.max(0, deep - (wood.under * size) / own), pz, size, q.of === "rootwood" && hash2(c * 31 + k, r, salt + 13) < 0.1 ? kindOf("flamewood") : id, seed);
++            continue;
++          }
++          (q.tall ? out.tall : out.low).push(px, q.float ? high(j) : high(j) - deep - (big ? tall * 0.1 + up * 2 : 0.05 + 0.4 * up), pz, tall * wideOf(id), id, seed);
+         }
+       }
+   }
+diff --git a/tools/strata-lab/painted/life.ts b/tools/strata-lab/painted/life.ts
+index 4c49d48..40b34de 100644
+--- a/tools/strata-lab/painted/life.ts
++++ b/tools/strata-lab/painted/life.ts
+@@ -7,14 +7,15 @@ import { hash2 } from "../vista/common";
+ import { EYE, flowing } from "../concept/stage/flow";
+ import { lit } from "./air";
+ import { GroundBirds, type P2 } from "./groundbirds";
++import { Gulls } from "./gulls";
+ import { REGIONS, regionOf } from "./regions";
+ 
+ const MOST = 56,
+   C = (h: string) => new THREE.Color(h);
+-type Habit = "stream" | "skein" | "circle" | "feed";
+-const FORM: Record<Habit, number> = { stream: 0, skein: 1, circle: 2, feed: 3 };
++type Habit = "stream" | "skein" | "circle" | "feed" | "hang";
++const FORM: Record<Habit, number> = { stream: 0, skein: 1, circle: 2, feed: 3, hang: 3 };
+ /** A bird: length (m, larger than life, to be seen), beats, how much of the time it glides (0 to 1), neck, breadth and length of wing, back and belly. */
+-interface Bird { size: number; beat: number; glide: number; neck: number; chord: number; span: number; back: string; belly: string }
++interface Bird { size: number; beat: number; glide: number; neck: number; chord: number; span: number; back: string; belly: string; /** How dark the ends of its wings are (0: as the rest; 1: black). */ tips?: number }
+ const BIRDS: Record<string, Bird> = {
+   swallow: { size: 0.66, beat: 19, glide: 0.35, neck: 0, chord: 1, span: 1, back: "#3f5f86", belly: "#e3ddd0" },
+   finch: { size: 0.56, beat: 24, glide: 0.45, neck: 0, chord: 1.25, span: 0.8, back: "#6f6350", belly: "#e4dcc6" },
+@@ -24,7 +25,7 @@ const BIRDS: Record<string, Bird> = {
+   goose: { size: 2, beat: 7.5, glide: 0.08, neck: 0.9, chord: 1.15, span: 1.05, back: "#5c554c", belly: "#d8cfbe" },
+   crane: { size: 2.4, beat: 5.5, glide: 0.2, neck: 1.1, chord: 1.2, span: 1.2, back: "#a9b0b6", belly: "#e6e6e2" },
+   eagle: { size: 2, beat: 4, glide: 0.93, neck: 0.1, chord: 2, span: 1.3, back: "#453a30", belly: "#8f8270" },
+-  gull: { size: 1.4, beat: 6, glide: 0.75, neck: 0.1, chord: 1.1, span: 1.25, back: "#f4f4f0", belly: "#ffffff" },
++  gull: { size: 1.15, beat: 6.5, glide: 0.7, neck: 0.08, chord: 1.05, span: 1.2, back: "#93a0ae", belly: "#f6f4ee", tips: 1 },
+   kite: { size: 1.8, beat: 5, glide: 0.88, neck: 0.05, chord: 1.6, span: 1.25, back: "#7a4d38", belly: "#b8a590" },
+ };
+ 
+@@ -43,8 +44,8 @@ const LIVES: Record<string, Partial<Record<Habit, [bird: string, every: number,
+   "Jungle towers": { stream: ["parakeet", 38, 16, 36] },
+   "Giant forest": { stream: ["finch", 70, 16, 34] },
+   "Red maple lakes": { skein: ["goose", 60, 7, 17] },
+-  // (gulls: the owner's yes, 2026-12-25; the concept session's advice on how they fly is still to come)
+-  "Sea cliffs": { stream: ["gull", 45, 12, 30], circle: ["gull", 60, 4, 9] },
++  // (gulls.ts: some hang in the wind at the edge; and now and then a few more go by)
++  "Sea cliffs": { hang: ["gull", 45, 3, 6], stream: ["gull", 150, 8, 12] },
+   "Great canyon": { circle: ["eagle", 55, 1, 3] },
+   "Misty moor": { skein: ["crane", 80, 3, 9] },
+   "Flooded forest": { skein: ["egret", 55, 4, 10], stream: ["parakeet", 60, 6, 14] },
+@@ -73,6 +74,8 @@ class Flock {
+     more: { value: new THREE.Vector4(1, 1, 20, 1) },
+     backC: { value: new THREE.Color() },
+     bellyC: { value: new THREE.Color() },
++    /** How black the ends of the wings are (large birds; 0: only darker than the rest). */
++    tips: { value: 0 },
+     eyeAt: EYE,
+   };
+   until = -1e6;
+@@ -85,7 +88,7 @@ class Flock {
+       leafy: "0.9",
+       smear: 0.4, // (more, and each drags a pale copy of itself as large as it is)
+       uniforms: this.u,
+-      decl: `attribute vec4 who; attribute vec2 wing; uniform vec4 way[8], fly, bird, more; uniform vec3 backC, bellyC, eyeAt;
++      decl: `attribute vec4 who; attribute vec2 wing; uniform vec4 way[8], fly, bird, more; uniform vec3 backC, bellyC, eyeAt; uniform float tips;
+         vec4 wayAt(float s) { float u = clamp(s / fly.z, 0.0, 1.0) * 5.0 + 1.0; int i = int(min(floor(u), 5.0)); float t = u - float(i); vec4 a = way[i - 1], b = way[i], c = way[i + 1], d = way[i + 2];
+           return 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t); }
+         // how far along its way: strung out behind the first; in a V, by its place in it; out of the grass, one after another
+@@ -111,7 +114,7 @@ class Flock {
+           vec3 l = vec3(q.x - 0.12 * a2 * (1.0 - cos(hand)), q.y + a1 * sin(up) + a2 * sin(hand), q.z + wing.y * (a1 * cos(up) + a2 * cos(hand)));
+           float k = max(bird.x, (bird.x > 1.0 ? 0.013 : 0.0095) * distance(c, eyeAt)) * (0.88 + 0.24 * who.w) * live; p = c + (f * l.x + u2 * l.y + r2 * l.z) * k; n = wing.x > 0.0 ? u2 : normalize(f * 0.1 + u2 * q.y + r2 * q.z); }`,
+       pose: `if (float(gl_InstanceID) >= more.w) { p = vec3(0.0, -1e5, 0.0); return; } float k = deform > 0.0 ? clamp(0.45 - position.x + 0.55 * wing.x * wing.x, 0.0, 1.4) : 0.0; whole(T - 0.05 * deform * sqrt(pace) * k, position, p, n); wetK = deform > 0.0 ? smoothstep(0.35, 1.0, k) : 1.0; a = position + who.w * 31.0;`,
+-      tint: `{ float under = position.y < -0.03 ? 1.0 : 0.0; if (wing.x > 0.0) { vec3 P, M; whole(windT, position, P, M); under = smoothstep(0.2, -0.2, dot(M, normalize(eyeAt - P))); } /* (seen edge on it is half of each, or a stream changes colour between two frames) */ vColor.rgb = mix(backC * (0.8 + 0.45 * who.w), bellyC, under) * (wing.x > 0.8 && bird.x > 1.0 ? 0.35 : 1.0); }`,
++      tint: `{ float under = position.y < -0.03 ? 1.0 : 0.0; if (wing.x > 0.0) { vec3 P, M; whole(windT, position, P, M); under = smoothstep(0.2, -0.2, dot(M, normalize(eyeAt - P))); } /* (seen edge on it is half of each, or a stream changes colour between two frames) */ vColor.rgb = mix(backC * (0.8 + 0.45 * who.w), bellyC, under) * (wing.x > 0.8 && bird.x > 1.0 ? mix(0.35, 0.09, tips) : 1.0); }`,
+     });
+     this.mesh.visible = false;
+   }
+@@ -124,6 +127,7 @@ class Flock {
+     this.u.more.value.set(b.chord, b.span, strung, n);
+     this.u.backC.value.copy(C(b.back));
+     this.u.bellyC.value.copy(C(b.belly));
++    this.u.tips.value = b.tips ?? 0;
+     this.g.instanceCount = n;
+     this.until = now + (stays || (long + strung + 20) / speed);
+     this.mesh.visible = true;
+@@ -163,6 +167,8 @@ export interface Here {
+   biome: number;
+   hour: number;
+   origin: { x: number; z: number };
++  /** How much higher than a walker's eye the view has risen (m). */
++  up?: number;
+   height: (x: number, z: number) => number;
+   /** How high the trees stand near a place. */
+   crowns: (x: number, z: number, r: number) => number;
+@@ -181,15 +187,18 @@ export class Life {
+   flocks: Flock[];
+   /** Those that come down and feed (groundbirds.ts). */
+   ground: GroundBirds;
++  /** Those that hang in the wind at the edge of a cliff (gulls.ts). */
++  gulls: Gulls;
+   /** Where the grass is short because birds feed there: x, z, how far round (m), by how much; and who is told when that changes. */
+   grazed: [number, number, number, number][] = [];
+   changed?: () => void;
+   constructor(sun = lit) {
+     this.ground = new GroundBirds(7, sun);
++    this.gulls = new Gulls(11, sun);
+     this.flocks = [1, 2, 3, 4, 5].map((s) => new Flock(s, sun));
+   }
+   /** When the next of each habit may come. */
+-  private next: Record<Habit, number> = { stream: 6, skein: 3, circle: 0, feed: 6 };
++  private next: Record<Habit, number> = { stream: 6, skein: 3, circle: 0, feed: 6, hang: 1e9 };
+   private n = 0;
+   /** For checks: the birds of a biome; what was sent, and when. */
+   lives = birdsOf;
+@@ -197,16 +206,16 @@ export class Life {
+   /** We are somewhere else: nothing that was in the air is here. */
+   clear(now: number) {
+     for (const f of this.flocks) (f.until = -1e6), (f.mesh.visible = false), (f.g.instanceCount = 0);
+-    this.next = { stream: now + 5, skein: now + 2, circle: now, feed: now + 3 };
+-    this.ground.clear(), (this.plan = null), this.graze([]);
++    this.next = { stream: now + 5, skein: now + 2, circle: now, feed: now + 3, hang: 1e9 };
++    this.gulls.clear(now), this.ground.clear(), (this.plan = null), this.graze([]);
+   }
+   moved(by: THREE.Vector3) {
+-    this.ground.moved(by);
++    this.ground.moved(by), this.gulls.moved(by);
+     for (const f of this.flocks) for (const w of f.u.way.value) (w.x -= by.x), (w.y -= by.y), (w.z -= by.z);
+   }
+   /** All that is to be in the scene. */
+   get meshes() {
+-    return [...this.flocks.map((f) => f.mesh), this.ground.mesh];
++    return [...this.flocks.map((f) => f.mesh), this.ground.mesh, this.gulls.mesh];
+   }
+   private graze(l: Life["grazed"]) {
+     if (l.length === this.grazed.length && l.every((q, i) => q === this.grazed[i])) return;
+@@ -267,6 +276,8 @@ export class Life {
+   private living = (h: Here, bird: string): Here => ({ ...h, lives: (x, z) => { const k = h.kind?.(x, z) ?? 255; return k === 255 || Object.values(birdsOf(k)).some((o) => o[0] === bird); } });
+   step(h: Here) {
+     this.wait(h);
++    const hang = birdsOf(h.biome).hang;
++    this.gulls.step(hang ? this.living(h, hang[0]) : h, hang?.[1] ?? 0, hang?.[2] ?? 0, hang?.[3] ?? 0);
+     this.ground.step({ ...this.living(h, this.ground.kind), hop: this.plan ? this.hop(h) : undefined });
+     // (short round where they are, or will be; what lies behind us grows again, unseen)
+     const { state, at, stays } = this.ground,
+@@ -294,12 +305,12 @@ export class Life {
+     if (habit === "feed") return this.settle(h, which ?? own![0], own?.[2] ?? 10, own?.[3] ?? 16, R, !!which);
+     const bird = which ?? own![0],
+       b = BIRDS[bird],
+-      [least, most] = own?.[0] === bird ? [own[2], own[3]] : { stream: [24, 54], skein: [7, 17], circle: [1, 2], feed: [10, 18] }[habit],
++      [least, most] = own?.[0] === bird ? [own[2], own[3]] : { stream: [24, 54], skein: [7, 17], circle: [1, 2], feed: [10, 18], hang: [3, 6] }[habit],
+       n = Math.min(MOST, least + Math.floor((most - least + 1) * R(habit === "circle" ? 8 : 9))),
+       side = R(2) < 0.5 ? -1 : 1,
+       // (a stream of finches goes between the trunks, under the crowns: over a forest nobody would see it)
+       amid = bird === "finch" && habit === "stream";
+-    const speed = { stream: 12.5, skein: 13, circle: 9, feed: 9 }[habit],
++    const speed = { stream: 12.5, skein: 13, circle: 9, feed: 9, hang: 9 }[habit],
+       /** A place `d` m off, `a` round from the way we look, from where we shall be in `t` seconds. */
+       at = (a: number, d: number, t: number) => ({ x: h.x + Math.sin(h.way) * h.going * t + Math.sin(h.yaw + a) * d, z: h.z + Math.cos(h.way) * h.going * t + Math.cos(h.yaw + a) * d }),
+       put = (p: { x: number; z: number }, up: number, w: number) => new THREE.Vector4(p.x - h.origin.x, up, -(p.z - h.origin.z), w),
+@@ -374,7 +385,7 @@ export class Life {
+     };
+     for (let i = 1; !which && i < 6; i++)
+       for (let t = 0; t <= 1; t += 0.125) if (strange(habit === "circle" ? pts[1].clone().lerp(pts[i < 3 ? 2 : 3], t) : curve(pts, i, t))) return void (this.next[habit] = h.now + 8);
+-    f.send(habit, b, pts, n, speed, h.now, { stream: 26, skein: 24, circle: 0, feed: 0 }[habit], habit === "circle" ? 80 : 0);
++    f.send(habit, b, pts, n, speed, h.now, { stream: 26, skein: 24, circle: 0, feed: 0, hang: 0 }[habit], habit === "circle" ? 80 : 0);
+     this.sent.push({ habit, bird, n, at: h.now });
+   }
+ }
+diff --git a/tools/strata-lab/painted/main.ts b/tools/strata-lab/painted/main.ts
+index d794278..1a90cfb 100644
+--- a/tools/strata-lab/painted/main.ts
++++ b/tools/strata-lab/painted/main.ts
+@@ -1193,12 +1193,12 @@ async function travel(p: Spot, i: number): Promise<boolean> {
+     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
+     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
+     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
+-    life.ground.warm(true);
++    life.ground.warm(true), life.gulls.warm(true);
+     for (const [m] of hid) m.visible = true;
+     for (let k = 0; k < 2; k++) draw(1 / 60);
+     for (const [m, v] of hid) m.visible = v;
+     for (const f of life.flocks) f.g.instanceCount = 0;
+-    life.ground.warm(false);
++    life.ground.warm(false), life.gulls.warm(false);
+     herds.warm();
+     works.warm(false);
+     motes.warm(false);
+@@ -1465,6 +1465,8 @@ function sights(x: number, z: number) {
+     if (w.kind === "bridge") add(w.x, w.z, w.y + 2, 8, 170, 1.8);
+     else if (w.floats) add(w.x, w.z, w.y + 60, 60, 1500, 1.5);
+     else add(w.x, w.z, w.y + 5, 25, w.kind === "wayside" ? 260 : 620, w.kind === "wayside" ? 0.9 : 1.4);
++  // (the gulls that hang at the edge: nobody walks past those looking straight on)
++  if (life.gulls.state === "here") add(life.gulls.at.x, life.gulls.at.z, grids.height(life.gulls.at.x, life.gulls.at.z) + 60, 4, 150, 1.9);
+   return out;
+ }
+ /** Every second or so: is there more to see to one side? Then look there, and stay with it a while. */
+@@ -1498,7 +1500,7 @@ function about(): Here {
+   const x = eye.x + origin.x,
+     z = eye.z + origin.z,
+     [ax, az] = walkOn ? onWay(along + 4) : [x, z];
+-  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
++  return { now: time, x, z, yaw: eye.yaw, going, way: walkOn ? Math.atan2(ax - x, az - z) : eye.yaw, biome: Math.max(0, named), hour: moment.hour, origin, up: rise.now, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), crowns: wood.crowns, open: bare, on: walkOn ? (d) => onWay(along + d) : undefined };
+ }
+ /** And the herds. */
+ const walker = () => ({ now: time, x: eye.x + origin.x, z: eye.z + origin.z, yaw: eye.yaw, along, long: way.length > 1 ? wayEnd() : 0, at: onWay, going, half: half(), mark: (s: number) => markOf(stones, s), of: (m: number) => alongOf(stones, m) });
+diff --git a/tools/strata-lab/painted/plants.ts b/tools/strata-lab/painted/plants.ts
+index db42be5..bff2acc 100644
+--- a/tools/strata-lab/painted/plants.ts
++++ b/tools/strata-lab/painted/plants.ts
+@@ -15,6 +15,7 @@ import { REACHES, ROOTWOOD, isBent, roomOf, wideOf } from "./lands";
+ import { GUSTS, NEARBY } from "./gusts";
+ import { AUTUMN, isStiff } from "./lands";
+ import { type Horizon, RISE } from "./horizon";
++import { sprayPicture } from "../concept/models/sprays";
+ import type { Grown } from "./trees";
+ 
+ /** Leaves out what has dissolved. */
+@@ -46,6 +47,31 @@ function fading<M extends THREE.Material>(m: M): M {
+   };
+   return m;
+ }
++/** The leaves of a spray (../concept/models/sprays.ts): a stroke of a crown is cut into them, and each is light or dark by itself. */
++const SPRAY = (() => {
++  const levels = sprayPicture(),
++    t = new THREE.DataTexture(levels[0].data, levels[0].width, levels[0].height, THREE.RGFormat, THREE.UnsignedByteType);
++  t.mipmaps = levels as unknown as typeof t.mipmaps;
++  t.generateMipmaps = false;
++  t.minFilter = THREE.LinearMipmapLinearFilter;
++  t.magFilter = THREE.LinearFilter;
++  t.unpackAlignment = 1;
++  t.needsUpdate = true;
++  return { value: t };
++})();
++function sprayed<M extends THREE.Material>(m: M): M {
++  const was = m.onBeforeCompile,
++    key = m.customProgramCacheKey();
++  m.onBeforeCompile = (sh, r) => {
++    was.call(m, sh, r);
++    sh.uniforms.sprays = SPRAY;
++    if (!sh.fragmentShader.includes("void main() {")) throw new Error("a leaf's shader begins another way now");
++    sh.fragmentShader = `uniform sampler2D sprays; varying vec3 vSpray;\n${sh.fragmentShader.replace("void main() {", "void main() { vec2 leafy = texture2D(sprays, vec2((vSpray.z + clamp(vSpray.x, 0.02, 0.98)) * 0.125, vSpray.y)).rg; if (vSpray.z < -0.5) leafy = vec2(1.0, 0.5); else if (leafy.x < 0.5) discard;")}`
++      .replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= 2.0 * leafy.y;");
++  };
++  m.customProgramCacheKey = () => key + "sprayed";
++  return m;
++}
+ /** How far (m) a tree is drawn near, middling and far. */
+ type Reach = [number, number, number] & { forced?: number };
+ const REACH: Reach = [72, 260, 1700],
+@@ -84,7 +110,7 @@ export const PARTS = { value: 1 };
+  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
+  * further (`turn.w`). The brushes close over the grain of it. */
+ const TREE = {
+-  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
++  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue; attribute vec4 more; varying vec3 vSpray; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
+     // As it goes further off a version becomes the next one, point by point (trees.ts, towards), and is just that when the next takes over: nothing is seen of it.
+     // (change: from where to where, m, or never; how large the next one is drawn.)
+     float becomes() {
+@@ -103,7 +129,8 @@ const TREE = {
+       float become = becomes(), calm = change.z < 0.0 ? 1.0 - become : 1.0; vec2 side = vec2(-blow.y, blow.x); vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing) + calm * side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
+       float dip = calm * 0.06 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * c + id * 6.0) + 0.1 * v.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(c + id * 9.0));
+       return o + more.x * mix(more.y, toCol.w, become) * calm * 0.011 * H * (0.3 + g) * vec3(sin(t * 3.9 + id * 40.0 + v.y * 1.1 + v.x), 0.7 * sin(t * 3.1 + id * 40.0 + v.z), sin(t * 4.4 + id * 80.0 + v.x * 0.9)); }`,
+-  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * ${REACHES.toFixed(1)} * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, max(smoothstep(band.z, band.w, d / j), ${LEAVES("turn.z")})); }
++  pose: `{ float cut = floor(more.w * 255.0 + 0.5), corner = mod(cut, 4.0); vSpray = vec3(corner == 1.0 ? 0.0 : corner == 3.0 ? 1.0 : 0.5, corner == 2.0 ? 1.0 : 0.0, cut < 0.5 ? -1.0 : mod(floor(cut * 0.25), 8.0)); }
++    float become = becomes(); vec3 q = mix(position, to.xyz * ${REACHES.toFixed(1)} * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, max(smoothstep(band.z, band.w, d / j), ${LEAVES("turn.z")})); }
+     vec3 v = vec3(turn.x * q.x + turn.y * q.z, q.y, -turn.y * q.x + turn.x * q.z) * stand.w; n = vec3(turn.x * nq.x + turn.y * nq.z, nq.y, -turn.y * nq.x + turn.x * nq.z);
+     // (far off a trunk is thinner than a point of the picture, and crowns floated over the bright lake behind them: the owner, 2026-12-24. So there it is no thinner than a brush would make it.)
+     if (band.w > 1400.0 && more.x < 0.5) v.xz += normalize(n.xz + 1e-4) * clamp((distance(stand.xz, eyeAt.xz) - 180.0) * 0.0009, 0.0, 0.06 * stand.w);
+@@ -377,9 +404,10 @@ export class Wood {
+     }
+     const band = new THREE.Vector4(...this.bandOf(lod)),
+       change = new THREE.Vector3(1, 0, 1),
+-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
++      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: (m) => sprayed(fading(m)), shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
+     thinning(mesh.customDepthMaterial!);
++    sprayed(mesh.customDepthMaterial!);
+     // (the nearest first, trees before what stands low, all of it before the grass: what they hide is then not painted first. In the giant forest a point was painted 2.5 times, now 2.1)
+     mesh.renderOrder = [-9, -5, -3][lod] + (this.low ? 1 : 0);
+     const own: Kind["meshes"][number] = { mesh, g, band, change, count: 0, list: [], next: [] };
+@@ -400,6 +428,7 @@ export class Wood {
+       h.setIndex(g.index);
+       h.instanceCount = 0;
+       thinning(as.customDepthMaterial!);
++      sprayed(as.customDepthMaterial!);
+       const own: Cast = (k.caster = { mesh: c, g: h, count: 0, list: [], next: [] });
+       Object.assign(c, { frustumCulled: false, castShadow: true, customDepthMaterial: as.customDepthMaterial, onBeforeRender: () => void (h.instanceCount = 0), onBeforeShadow: () => void (h.instanceCount = own.list.length) });
+       this.group.add(c);
+diff --git a/tools/strata-lab/painted/trees.ts b/tools/strata-lab/painted/trees.ts
+index 5076136..0b60f80 100644
+--- a/tools/strata-lab/painted/trees.ts
++++ b/tools/strata-lab/painted/trees.ts
+@@ -15,7 +15,7 @@ export interface Grown {
+   /** Packed: -127..127 and 0..65535 (linear). (4 numbers a point where 4 bytes make a word.) */
+   nor: Int8Array;
+   col: Uint16Array;
+-  /** Leaf (1) or bark (0); how far the wind moves it (0 to 1); how open to the sky it is. */
++  /** Leaf (1) or bark (0); how far the wind moves it (0 to 1); how open to the sky it is; which corner of which spray of leaves (0 to 255: ../concept/models/types.ts, `cut`). */
+   more: Uint8Array;
+   idx: Uint32Array;
+   /** What each point becomes by the time the next version takes over (see `towards`): where it is then (`REACHES` is 32767); its normal, and how open to the sky; its colour,
+@@ -110,7 +110,9 @@ function towards(m: Grown, next: Grown) {
+         const move = v.reduce((a, p, q) => a + [0, 1, 2].reduce((b, e) => b + (m.pos[p * 3 + e] - P[w[c[q]] * 3 + e]) ** 2, 0), 0),
+           half = v.map((p, q) => [0, 1, 2].map((e) => (m.pos[p * 3 + e] + P[w[c[q]] * 3 + e]) / 2)),
+           least = Math.min(area(v.map((p) => [0, 1, 2].map((e) => m.pos[p * 3 + e]))), area(w.map((p) => [0, 1, 2].map((e) => P[p * 3 + e]))));
+-        return move + 8 * Math.max(0, 0.7 * least - area(half));
++        // (a spray of leaves tip to tip, or its leaves would lie the wrong way round)
++        const tip = v.findIndex((p) => m.more[p * 4 + 3] % 4 === 2), over = w.findIndex((p) => next.more[p * 4 + 3] % 4 === 2);
++        return move + 8 * Math.max(0, 0.7 * least - area(half)) + (tip >= 0 && over >= 0 && c[tip] !== over ? 1e6 : 0);
+       },
+       c = CORNERS.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+     v.forEach((p, q) => (give(p, t, +(c[q] === 0), +(c[q] === 1), +(c[q] === 2)), (done[p] = 1)));
+@@ -268,7 +270,7 @@ function made1(kind: number, seed: number, lod: number): Grown {
+     const k = d.positions.length / 3,
+       leaf = d.kind === "foliage" ? 1 : 0;
+     for (let i = 0; i < k * 3; i++) (o.pos[v * 3 + i] = d.positions[i] / top), (o.col[v * 3 + i] = Math.round(65535 * srgb(clamp(d.colors[i]))));
+-    for (let i = 0; i < k; i++) o.more.set([255 * leaf, Math.round(255 * clamp(d.wind?.[i] ?? 0)), Math.round(255 * clamp(d.open?.[i] ?? 1)), 0], (v + i) * 4), o.nor.set([0, 1, 2].map((q) => Math.round(127 * d.normals![i * 3 + q])), (v + i) * 4);
++    for (let i = 0; i < k; i++) o.more.set([255 * leaf, Math.round(255 * clamp(d.wind?.[i] ?? 0)), Math.round(255 * clamp(d.open?.[i] ?? 1)), d.cut?.[i] ?? 0], (v + i) * 4), o.nor.set([0, 1, 2].map((q) => Math.round(127 * d.normals![i * 3 + q])), (v + i) * 4);
+     const m = d.indices?.length ?? k;
+     for (let i = 0; i < m; i++) o.idx[t + i] = (d.indices ? d.indices[i] : i) + v;
+     v += k;

@@ -17,7 +17,7 @@ const SIZE = 0.92, NEAR = 7, FAR = 8, MOST = NEAR + FAR,
   /** How long before it is lifted it begins to move (s); half a wing, in lengths of the bird; how fast they slide away (m/s). */
   WAKES = 2.6, WING = 1.13, FAST = 12.5,
   /** How much of the view's rising they go along with. */
-  LIFT = 0.8;
+  LIFT = 0.92;
 
 /** A gull 1 long, bill to +x. `part`: 0 body, 1 wing, 2 neck and head, 3 leg, 4 tail, 5 bill, 6 eye. `wing`: on a wing how far out (0 to 1), and which side; on the neck how much it goes with the head; on a leg how far down, and
  * which side; on the tail which side. A wing's points: x along the bird, y nothing, z how far back from its front edge (0 to 1). */
@@ -90,7 +90,7 @@ export class Gulls {
         /** When it is off the ground, or has come; when it goes. */
         float lifts() { return 4.4 + 1.4 * who.y + 0.17 * flock.w; }
         vec3 hangs(float T) {
-          vec3 f0 = vec3(face.x, 0.0, face.y), o0 = vec3(off.x, 0.0, off.y), w0 = vec3(away.x, 0.0, away.y), h = gb.xyz + UP * flock.w * (0.86 + 0.28 * who.x), s = sway(T), own = f0 * s.x + UP * s.y + cross(f0, UP) * s.z; float t = T - ga.w;
+          vec3 f0 = vec3(face.x, 0.0, face.y), o0 = vec3(off.x, 0.0, off.y), w0 = vec3(away.x, 0.0, away.y), h = gb.xyz + UP * flock.w * (0.88 + 0.24 * who.x) - o0 * min(flock.w * 0.55, 18.0), s = sway(T), own = f0 * s.x + UP * s.y + cross(f0, UP) * s.z; float t = T - ga.w;
           if (gc.x < 0.5) { // the wind takes it off the turf: straight up at first, a little back, then out over the edge
             vec3 p = ga.xyz + (f0 * 0.34 * flock.z + UP * gc.w) * smoothstep(-1.3, -0.5, t); if (t <= 0.0) return p; float D = lifts(), q = min(t / D, 1.0); q = q * q * (3.0 - 2.0 * q); float m = 1.0 - q;
             return m * m * m * p + 3.0 * m * m * q * (p + UP * 2.1 - f0 * 0.7) + 3.0 * m * q * q * (mix(p, h, 0.75) + UP * 1.2 - f0 * 0.5) + q * q * q * h + own * smoothstep(0.35 * D, 1.1 * D, t); }
@@ -137,7 +137,7 @@ export class Gulls {
       // what moves of a sudden is drawn out behind it: the ends of the wings and the tail are where they were a moment ago (the wings thrown open; tipping over)
       pose: `if (float(gl_InstanceID) >= flock.x) { p = vec3(0.0, -1e5, 0.0); return; }
         float t = T - ga.w, g = T - gb.w, quick = gc.x > 1.5 ? 0.0 : max(gc.x < 0.5 ? smoothstep(-0.6, -0.35, t) * smoothstep(1.1, 0.1, t) : 0.0, smoothstep(0.1, 0.7, g) * (0.45 + 0.55 * smoothstep(4.0, 2.0, g))), far = part > 0.5 && part < 1.5 ? wing.x * (0.45 + 0.55 * position.z) : part > 3.5 && part < 4.5 ? 0.5 * wing.x : part < 0.5 ? 0.3 * smoothstep(0.1, -0.35, position.x) : 0.0, k = deform > 0.0 ? quick * far : 0.0;
-        whole(T - 0.13 * deform * sqrt(clamp(pace, 0.0, 1.0)) * k, position, normal, 0.0, p, n); wetK = 0.75 * smoothstep(0.25, 0.9, k); a = (part > 0.5 && part < 1.5 ? vec3(position.x, position.z * 0.2, wing.x * wing.y) : position) + who.w * 31.0;`,
+        whole(T - 0.09 * deform * sqrt(clamp(pace, 0.0, 1.0)) * k, position, normal, 0.0, p, n); wetK = 0.75 * smoothstep(0.25, 0.9, k); a = (part > 0.5 && part < 1.5 ? vec3(position.x, position.z * 0.2, wing.x * wing.y) : position) + who.w * 31.0;`,
       tint: `{ vec3 c = whiteC; bool shutNow = gc.x < 0.5 && windT < ga.w - 0.35;
         if (part > 0.5 && part < 1.5) { vec3 P, M; whole(windT, position, normal, 0.0, P, M); float below = shutNow ? 0.0 : smoothstep(0.2, -0.2, dot(M, normalize(eyeAt - P))), u = wing.x, z = position.z; /* (seen edge on it is half of each) */
           vec3 top = mix(backC * (0.94 + 0.12 * who.x), whiteC, max(smoothstep(0.72, 0.9, z) * smoothstep(0.8, 0.7, u), 0.7 * smoothstep(0.12, 0.0, z) * smoothstep(0.75, 0.6, u))), under = mix(whiteC * 0.97, backC * 1.15, 0.55 * smoothstep(0.45, 0.75, u) + 0.2 * z);
@@ -201,7 +201,7 @@ export class Gulls {
       const still = h.going < 0.2, ahead = atOnce ? 34 : still ? 4 + 10 * hash2(Math.floor(h.now), 3, 653) : 205 + 50 * hash2(Math.floor(h.now), 3, 653);
       if (h.going < 14) this.place(h, ahead, least, most, still && !atOnce); return;
     }
-    // (when the view rises over the land, they are lifted with it: they hang where one's eyes are, not at the feet of one who stands 30 m up)
+    // (when the view rises over the land, they are lifted with it and hang nearer, for up there no edge keeps them away: before one's eyes, not at the feet of one who stands 30 m up)
     this.u.flock.value.w = LIFT * (h.up ?? 0);
     // how far on they are, along the way there
     const on = (this.at.x - h.x) * this.way.x + (this.at.z - h.z) * this.way.z, d = Math.hypot(this.at.x - h.x, this.at.z - h.z); let left = 0, new1 = false, turnOf = 0;
