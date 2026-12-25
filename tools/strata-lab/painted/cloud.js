@@ -6,7 +6,7 @@ P.herds.on = false; P.herds.clear();
 const cost = () => { const t = []; for (let r = 0; r < 5; r++) { const a = performance.now(); for (let k = 0; k < 8; k++) dev.last.run(R, dev.out); R.readRenderTargetPixels(dev.out, 0, 0, 1, 1, one); t.push((performance.now() - a) / 8); } return t.sort((a, b) => a - b)[2]; };
 for (const [name, km, turn, pitch, up, on, sun, time] of SHOTS) {
   await P.stand(km * 1000); while (P.busy()) { P.step(0); await rest(2); }
-  dev.sea = (h, k, high, _, at) => sea(h, k, high, time, at);
+  dev.sea = (h, k, high, _, at) => sea(h, 1, high, time, at);
   const o = P.origin(), x = P.eye.x + o.x, z = P.eye.z + o.z, g = P.parts.grids.height(x, z), yaw = P.eye.yaw + turn / 57.3, X = x + Math.sin(yaw) * on, Z = z + Math.cos(yaw) * on, low = [-90, 90].map((a) => Math.min(...[60, 120, 200, 300, 450].map((d) => P.parts.grids.height(x + Math.sin(P.eye.yaw + a / 57.3) * d, z + Math.cos(P.eye.yaw + a / 57.3) * d))) - g);
   P.lit({ weather: "noon", time: 100, skyAz: 0, sunAz: yaw * 57.3 + sun[0], sunEl: sun[1] });
   const way = dev.last.m.uniforms.sea.value.x + 265, set = () => P.be({ x: X, y: way + up, z: Z, yaw, pitch: pitch / 57.3, day: km * 1000, going: 0, further: 2.4 });
