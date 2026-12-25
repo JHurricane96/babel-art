@@ -30,9 +30,9 @@ export const SITS = { roof: [OVERHANG.s, overhangAt(0, 40)[1], OVERHANG.roof], s
 const sits = (model: string, [s, d, h]: readonly [number, number, number]): Piece => ({ model, s, d, to: "world", at: "rim", up: h - canyonWay(s) });
 /** Pieces of rock that hang between the islands, from the size of a house to that of a table, clear of the islands, the bridges and the walls. */
 const loose = (): Piece[] => Array.from({ length: 70 }, (_, i): Piece => {
-  const big = hash2(i, 1, 691) ** 3, s = 1690 + 1370 * hash2(i, 2, 691);
-  return { model: "skystone", seed: 40 + i, params: { size: 1.6 + 11 * big, trees: big > 0.75 ? 1 : 0 }, s, d: (hash2(i, 3, 691) < 0.5 ? -1 : 1) * (34 + 150 * hash2(i, 4, 691)), at: "air", up: -58 + 105 * hash2(i, 5, 691), round: i };
-}).filter((p) => ISLES.every((o) => Math.hypot(p.s - o.s, p.d - o.d) > o.r * 1.25 + 2 * Number(p.params!.size))).slice(0, 34);
+  const big = hash2(i, 1, 691) ** 1.8, s = 1690 + 1370 * hash2(i, 2, 691);
+  return { model: "skystone", seed: 40 + i, params: { size: 3.2 + 12 * big, trees: big > 0.6 ? 1 : 0 }, s, d: (hash2(i, 3, 691) < 0.5 ? -1 : 1) * (30 + 120 * hash2(i, 4, 691) ** 1.4), at: "air", up: -58 + 105 * hash2(i, 5, 691), round: i };
+}).filter((p) => ISLES.every((o) => Math.hypot(p.s - o.s, p.d - o.d) > o.r * 1.25 + 2 * Number(p.params!.size))).slice(0, 30);
 /** Bananas and reeds on the garden steps, by the water and away from it, never in it nor by the house. */
 const garden = (): Piece[] => Array.from({ length: 90 }, (_, i): [number, number] => [-104 + 208 * hash2(i, 1, 671), -20 - 84 * hash2(i, 2, 671)]).filter(([a, d]) => springGreen(CANYON.spring + a, d, a, d) > 0.6 && Math.abs(a - springRun(d)) > 5 && Math.hypot(a - SPRING.house[0], d - SPRING.house[1]) > 11 && Math.hypot(a - SPRING.hut[0], d - SPRING.hut[1]) > 9)
   .slice(0, 26).map(([a, d], i) => ({ model: "onetree", seed: i % 6, params: { kind: "banana", h: 2.4 + 2 * hash2(i, 3, 671) }, s: CANYON.spring + a, d, round: i }));

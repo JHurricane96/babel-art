@@ -62,11 +62,23 @@ export const canyonbrow: Model = (_s, P: Params) => {
 /** What falls: out of the mouth into the pool, over the four banks, and from the edge down to the river. And what grows and hangs where it is wet. */
 export const canyonfalls: Model = (_s, P: Params) => {
   const fine = Number(P.detail ?? 1), [s0, d0, h0] = SITS.spring, at = from(s0, d0, h0), base = zero(s0), m = new Mesh("solid"), green = new Mesh("foliage"),
-    white = hex("#f4fafa"), blue = hex("#9cc6d4"), falls: [V3, V3, number][] = [
+    white = hex("#f4fafa"), blue = hex("#a9c4c8"), falls: [V3, V3, number][] = [
       [[s0 + 5, -118, SPRING.mouth], [s0 + 5, -106, SPRING.top - 0.3], 9], [[s0 + 9, -118, SPRING.mouth], [s0 + 10, -107, SPRING.top - 0.3], 5],
     ],
     w = springWater((s, d) => { const o = placed(LAND, s, d)!; return ground(o.x, o.z) - base; });
-  for (let i = 1, a = 0; i <= w.length; i++) { if (i < w.length && w[i - 1][2] - w[i][2] > 1) continue; if (i - a > 1) falls.push([w[a], w[i - 1], 4.4]); a = i; }
+  // over a bank it runs down the bank itself, broken white by it, no thicker than a hand
+  const lies = (s: number, d: number) => { const o = placed(LAND, s, d)!; return ground(o.x, o.z) - base; };
+  for (let i = 1, a = 0; i <= w.length; i++) {
+    if (i < w.length && w[i - 1][2] - w[i][2] > 1) continue;
+    if (i - a > 1) {
+      const way = w.slice(Math.max(0, a - 1), Math.min(w.length, i + 1)), n = [3, 6, 11][fine], q = [6, 14, 30][fine], pt = (t: number) => { const x = t * (way.length - 1), k = Math.min(way.length - 2, Math.floor(x)), f = x - k; return [0, 1].map((e) => lerp(way[k][e], way[k + 1][e], f)); };
+      sheet(m, Array.from({ length: q + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, c): V3 => {
+        const t = j / q, [s, d] = pt(t), u = (c / n - 0.5) * (2.6 + 1.5 * t + 1.1 * (vnoise(t * 5 + 7 * i, c < n / 2 ? 1.5 : 6.5, 685) - 0.5)), edge = Math.abs(c / n - 0.5) * 2;
+        return at(s + u, d, lies(s + u, d) + 0.2 * (1 - edge ** 3) + 0.14 * (vnoise(u * 2.1, t * 11, 686) - 0.5) - 0.12 * edge ** 6);
+      })), (_p, j, c) => { const k = vnoise(c * (11 / n) * 0.62 + 5 * i, (j / q) * 7, 687); return mix(blue, white, smooth(0.32, 0.62, k)); }, true);
+    }
+    a = i;
+  }
   falls.forEach(([top, foot, wide], f) => {
     // a sheet of water, uneven along its lip, that opens as it falls and comes down into what it falls into; streaks of white run down it
     const drop = top[2] - foot[2], n = [4, 9, 18][fine], s = [4, 9, 18][fine], out = Math.min(0.9, 0.25 + drop / 80),

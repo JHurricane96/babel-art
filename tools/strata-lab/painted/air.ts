@@ -18,7 +18,8 @@ export interface Weather {
   /** The sun: degrees round from the way we look (positive to the right), and its height. */
   sun: { off: number; el: number; color: Hue; power: number };
   patches: { size: number; cover: number; speed: number };
-  sky: { top: Hue; low: Hue; cloud: Hue; shade: Hue; clouds: number };
+  /** (`band`: how high up it has gone over into the colour above, as a sine; 0.75 where nothing is said. A picture reaches up to some 0.4.) */
+  sky: { top: Hue; low: Hue; cloud: Hue; shade: Hue; clouds: number; band?: number };
   storm?: Omit<Storm, "az" | "view"> & { off: number };
   ambient: { sky: Hue; ground: Hue; power: number };
   air: { color: Hue; glow: Hue; density: number; fall: number; start: number };
@@ -28,7 +29,7 @@ export interface Weather {
 
 /** What the sky's shader needs, and the water's (`skyAt`: the sky without its small clouds). */
 export const SKY = {
-  top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, cloudC: { value: new THREE.Color() }, cloudS: { value: new THREE.Color() }, clouds: { value: 0 }, sd: { value: new THREE.Vector3(0, 1, 0) }, sc: { value: new THREE.Color() },
+  top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, cloudC: { value: new THREE.Color() }, cloudS: { value: new THREE.Color() }, clouds: { value: 0 }, skyBand: { value: 0.75 }, sd: { value: new THREE.Vector3(0, 1, 0) }, sc: { value: new THREE.Color() },
   storm: { value: null as THREE.Texture | null }, stormView: { value: new THREE.Vector4(0, 0, 1, 1) }, stormy1: { value: 0 },
   /** Northern lights (0 to 1), and a ring round the sun, of ice in the air. */
   north: { value: 0 }, halo: { value: 0 },
@@ -50,8 +51,8 @@ const thin = (s: string) => {
 /** A picture read so that its points do not show where it is drawn larger than it is (in between four of them each way, by a smooth curve; four looks). */
 const SOFT = `vec4 soft(sampler2D t, vec2 u) { vec2 n = vec2(textureSize(t, 0)), p = u * n - 0.5, i = floor(p), f = p - i, e = 1.0 - f, w0 = e * e * e / 6.0, w1 = (4.0 + f * f * (3.0 * f - 6.0)) / 6.0, w3 = f * f * f / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
   vec2 lo = (i - 0.5 + w1 / a) / n, hi = (i + 1.5 + w3 / b) / n; return (texture(t, lo) * a.x + texture(t, vec2(hi.x, lo.y)) * b.x) * a.y + (texture(t, vec2(lo.x, hi.y)) * a.x + texture(t, hi) * b.x) * b.y; }`;
-export const SKYAT = `uniform vec3 top, low, cloudC, cloudS, sd, sc; uniform float clouds, stormy1; ${SOFT} ${thin(STORM)}
-vec3 skyAt(vec3 r) { float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0); vec3 c = mix(low, top, pow(smoothstep(0.0, 0.75, y), 0.7)) + sc * 0.03 * pow(mu, 6.0); return stormy1 > 0.0 ? mix(c, stormy(r, c), stormy1) : c; }`;
+export const SKYAT = `uniform vec3 top, low, cloudC, cloudS, sd, sc; uniform float clouds, skyBand, stormy1; ${SOFT} ${thin(STORM)}
+vec3 skyAt(vec3 r) { float y = max(r.y, 0.0), mu = max(dot(r, sd), 0.0); vec3 c = mix(low, top, pow(smoothstep(0.0, skyBand, y), 0.7)) + sc * 0.03 * pow(mu, 6.0); return stormy1 > 0.0 ? mix(c, stormy(r, c), stormy1) : c; }`;
 export function skyMesh() {
   const m = new THREE.Mesh(
     new THREE.SphereGeometry(1, 48, 24),
@@ -62,7 +63,7 @@ export function skyMesh() {
       vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }",
       fragmentShader: `varying vec3 d; uniform float windT; uniform vec2 blow; ${VN3} ${SKYAT} ${NORTHERN}
         float heaps(vec2 q) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn3(vec3(q, 2.5 + float(i) * 3.0 + windT * 0.004)); q = mat2(1.6, 1.2, -1.2, 1.6) * q + 7.3; a *= 0.5; } return s; }
-        void main(){ vec3 r = normalize(d), c = mix(low, top, pow(smoothstep(0.0, 0.75, max(r.y, 0.0)), 0.7)) + sc * 0.03 * pow(max(dot(r, sd), 0.0), 6.0);
+        void main(){ vec3 r = normalize(d), c = mix(low, top, pow(smoothstep(0.0, skyBand, max(r.y, 0.0)), 0.7)) + sc * 0.03 * pow(max(dot(r, sd), 0.0), 6.0);
           if (r.y > 0.0) { vec2 q = r.xz / (r.y + 0.1) * 1.05 - blow * windT * 0.006, e = sd.xz * 0.13; float n = heaps(q), n2 = heaps(q + e), a = smoothstep(1.0 - clouds, 1.0 - clouds + 0.2, n) * smoothstep(0.0, 0.1, r.y);
             c = mix(c, mix(cloudS, cloudC, clamp(0.5 + 3.4 * (n - n2) + 0.25 * n, 0.0, 1.0)), a * 0.92); }
           if (halo > 0.0 && r.y > 0.0) { float w = acos(clamp(dot(r, sd), -1.0, 1.0)), ring = exp(-pow((w - 0.385) / 0.02, 2.0)), red = exp(-pow((w - 0.366) / 0.016, 2.0)); vec2 a = normalize(r.xz), b = normalize(sd.xz + 1e-4); float dogs = ring * exp(-pow((r.y - sd.y) / 0.045, 2.0));
@@ -346,6 +347,7 @@ export class Light {
     SKY.cloudC.value.copy(C(w.sky.cloud));
     SKY.cloudS.value.copy(C(w.sky.shade));
     SKY.clouds.value = w.sky.clouds;
+    SKY.skyBand.value = w.sky.band ?? 0.75;
     SKY.sd.value.copy(this.dir);
     SKY.sc.value.copy(C(w.sun.color));
     LIT.passing.value.set(w.patches.size, w.patches.cover, w.patches.speed, 2.5);
