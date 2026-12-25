@@ -324,9 +324,9 @@ const bearer: Traveller = {
     crate(m, at(0.58, 0.155, 0.02), v(0.11, 0, 0), v(0, 0.11, 0), v(0, 0, 0.17), tone(canvas, 0.86), 0.18);
     if (D) { crate(m, at(0.36, 0.16, 0.15), v(0.1, 0, 0), v(0, 0.08, 0), v(0, 0, 0.055), hex("#93603c"), 0.16); for (const z of [-0.1, 0.1]) rod(m, k, [at(-0.08, 0.31, z), at(0.2, 0.312, z), at(0.45, 0.305, z), at(0.7, 0.275, z), at(0.76, 0.1, z)], 0.009, hex("#3f3328")); }
     // the blanket rolled across the top, above the head
-    const e = [6, 8, 14][D], L = 0.36, c = at(0.86, 0.13, -L), R = [0.03, 0.082, 0.088, 0.086, 0.088, 0.082, 0.03], Y = [0, 0.012, 0.18, 0.36, 0.54, 0.708, 0.72];
+    const e = [6, 8, 14][D], L = 0.27, c = at(0.86, 0.13, -L), R = [0.03, 0.082, 0.088, 0.086, 0.088, 0.082, 0.03], Y = [0, 0.012, 0.135, 0.27, 0.405, 0.528, 0.54];
     turned(m, c, B.right, Y.map((y, i): [number, number, V3] => [R[i] * s, y * s, i === 0 || i === 6 ? tone(roll, 0.6) : i === 2 || i === 4 ? tone(roll, 1.12) : roll]), e);
-    if (D) for (const z of [-0.17, 0.17]) turned(m, at(0.86, 0.13, z - 0.012), B.right, [[0.09 * s, 0, dark], [0.094 * s, 0.012 * s, dark], [0.09 * s, 0.024 * s, dark]], e);
+    if (D) for (const z of [-0.13, 0.13]) turned(m, at(0.86, 0.13, z - 0.012), B.right, [[0.09 * s, 0, dark], [0.094 * s, 0.012 * s, dark], [0.09 * s, 0.024 * s, dark]], e);
     // and the pot, on a cord from the frame: it swings
     const sw = act === "leap" ? from([[0, 0.1], [0.18, -0.5], [0.3, 0.6], [0.5, 1.0], [0.66, 0.9], [0.76, -0.7], [0.86, 0.45], [0.95, -0.2], [1, 0.05]])(u) : act === "walk" || act === "run" ? 0.22 * wave(u, 0.2) : act === "wait" ? beats(u, [0, 0, 0, 0, 0.1, -0.25, 0.14, -0.06, 0, 0, 0, 0]) : 0.03,
       h = at(0.1, 0.2, 0.235), dn = norm([-Math.sin(sw), -Math.cos(sw), 0.12]), p = along(h, dn, 0.12 * s), soot = hex("#46403c");
@@ -390,6 +390,8 @@ const child: Traveller = {
   },
 };
 
+/** Where the old one's hand is taken: so far before the body as it lands, over the stone, to the right (of a body 1.75 m tall). */
+const HAND: V3 = [0.62, 1.193, 0.14];
 /** The old one: stops at the edge, looks down, a hand held out for the guide's; one careful step; and sets the hat straight. */
 const old: Traveller = {
   seed: 22,
@@ -416,7 +418,11 @@ const old: Traveller = {
   },
   at(act, u) {
     const arm: V3 = [0.22, 1.0, -0.2], rest = (o: Partial<Stand> = {}) => still({ hip: [-0.02, 0.848, 0], bend: 0.32, head: 0.2, feet: [[0.05, 0.08, 0.1], [-0.05, 0.08, -0.1]], hands: [[0.12, 0.86, 0.24], arm], ...o });
-    if (act === "leap") { const d = leaping(this.leap, u); if (u > FLY) { const s = (u - FLY) / (1 - FLY), q = smooth(0.12, 0.5, s); d.feet[1] = [lerp(-0.3, -0.05, q), 0.08 + 0.12 * (1 - q), -0.1], (d.toes[1] = 0.8 * (1 - q)); } return d; }
+    if (act === "leap") { const d = leaping(this.leap, u); if (u > FLY) { const s = (u - FLY) / (1 - FLY), q = smooth(0.12, 0.5, s); d.feet[1] = [lerp(-0.3, -0.05, q), 0.08 + 0.12 * (1 - q), -0.1], (d.toes[1] = 0.8 * (1 - q)); }
+      // (the hand goes into the guide's in the air, and stays there, where the guide is, while the body comes after it: `handed`)
+      const s = clamp((u - FLY) / (1 - FLY)), held = smooth(0.48, 0.66, u) * (1 - smooth(0.52, 0.7, s));
+      d.hands[0] = mix(d.hands[0], [HAND[0] - this.leap.on * this.leap.stopping(s), HAND[1], HAND[2]], held);
+      return d; }
     if (act === "walk" || act === "run") { const w = walking(u, this[act][0], 0.1); return { ...w, hip: [-0.02, w.hip[1] - 0.035, 1.4 * w.hip[2]], bend: 0.34, head: 0.2, turn: 0.6 * w.turn, hands: [[w.hands[0][0] + 0.1, w.hands[0][1] - 0.02, 0.24], [arm[0], arm[1] + w.hip[1] - 0.885, arm[2]]] }; }
     if (act === "rope") { const w = walking(u, this.rope[0], 0.1); return { ...w, hip: [-0.02, w.hip[1] - 0.045, 0], bend: 0.36, head: 0.42, turn: 0.12, hands: [along3(u, this.rope[0], 1), arm] }; }
     // at the edge: looks down, across, down again; the hand goes out and is drawn back
@@ -482,4 +488,10 @@ export function leapAt(name: string, t: number, gap: number, rise = 0): { u: num
   if (t < o.up + o.air) { const a = t - o.up; return { u: lerp(UP, FLY, a / o.air), x: lerp(o.left, o.lands, a / o.air), y: o.rising * a - (o.G * a * a) / 2 }; }
   const s = clamp((t - o.up - o.air) / L.down);
   return { u: lerp(FLY, 1, s), x: o.lands + L.on * k * L.stopping(s), y: rise };
+}
+/** Where the guide stands and turns to take the old one's hand at the end of a leap of `gap` m (`give` at 1 by the time the old one is in the air, and until half a second after the landing):
+ * `x` along the way from the first footprint, `z` to the right of the old one's own line, `turn` about y as three.js has it (radians; 0 looks along the way), `from` and `to`: seconds of the leap. */
+export function handed(gap: number, rise = 0) {
+  const o = leapOf("party-old", gap, rise), k = old.tall / 1.75, g = guide.tall / 1.75, turn = (2 * Math.PI) / 3, [hx, hz] = [0.62 * g, -0.14 * g], c = Math.cos(turn), s = Math.sin(turn);
+  return { x: o.lands + HAND[0] * k - (hx * c + hz * s), z: HAND[2] * k - (-hx * s + hz * c), turn, from: o.up + 0.55 * o.air, to: o.up + o.air + 0.52 * old.leap.down };
 }
