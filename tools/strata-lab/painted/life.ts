@@ -70,6 +70,8 @@ class Flock {
     more: { value: new THREE.Vector4(1, 1, 20, 1) },
     backC: { value: new THREE.Color() },
     bellyC: { value: new THREE.Color() },
+    /** How black the ends of the wings are (large birds; 0: only darker than the rest). */
+    tips: { value: 0 },
     eyeAt: EYE,
   };
   until = -1e6;
@@ -82,7 +84,7 @@ class Flock {
       leafy: "0.9",
       smear: 0.4, // (more, and each drags a pale copy of itself as large as it is)
       uniforms: this.u,
-      decl: `attribute vec4 who; attribute vec2 wing; uniform vec4 way[8], fly, bird, more; uniform vec3 backC, bellyC, eyeAt;
+      decl: `attribute vec4 who; attribute vec2 wing; uniform vec4 way[8], fly, bird, more; uniform vec3 backC, bellyC, eyeAt; uniform float tips;
         vec4 wayAt(float s) { float u = clamp(s / fly.z, 0.0, 1.0) * 5.0 + 1.0; int i = int(min(floor(u), 5.0)); float t = u - float(i); vec4 a = way[i - 1], b = way[i], c = way[i + 1], d = way[i + 2];
           return 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t); }
         // how far along its way: strung out behind the first; in a V, by its place in it; out of the grass, one after another
@@ -108,7 +110,7 @@ class Flock {
           vec3 l = vec3(q.x - 0.12 * a2 * (1.0 - cos(hand)), q.y + a1 * sin(up) + a2 * sin(hand), q.z + wing.y * (a1 * cos(up) + a2 * cos(hand)));
           float k = max(bird.x, (bird.x > 1.0 ? 0.013 : 0.0095) * distance(c, eyeAt)) * (0.88 + 0.24 * who.w) * live; p = c + (f * l.x + u2 * l.y + r2 * l.z) * k; n = wing.x > 0.0 ? u2 : normalize(f * 0.1 + u2 * q.y + r2 * q.z); }`,
       pose: `if (float(gl_InstanceID) >= more.w) { p = vec3(0.0, -1e5, 0.0); return; } float k = deform > 0.0 ? clamp(0.45 - position.x + 0.55 * wing.x * wing.x, 0.0, 1.4) : 0.0; whole(T - 0.05 * deform * sqrt(pace) * k, position, p, n); wetK = deform > 0.0 ? smoothstep(0.35, 1.0, k) : 1.0; a = position + who.w * 31.0;`,
-      tint: `{ float under = position.y < -0.03 ? 1.0 : 0.0; if (wing.x > 0.0) { vec3 P, M; whole(windT, position, P, M); under = smoothstep(0.2, -0.2, dot(M, normalize(eyeAt - P))); } /* (seen edge on it is half of each, or a stream changes colour between two frames) */ vColor.rgb = mix(backC * (0.8 + 0.45 * who.w), bellyC, under) * (wing.x > 0.8 && bird.x > 1.0 ? 0.35 : 1.0); }`,
+      tint: `{ float under = position.y < -0.03 ? 1.0 : 0.0; if (wing.x > 0.0) { vec3 P, M; whole(windT, position, P, M); under = smoothstep(0.2, -0.2, dot(M, normalize(eyeAt - P))); } /* (seen edge on it is half of each, or a stream changes colour between two frames) */ vColor.rgb = mix(backC * (0.8 + 0.45 * who.w), bellyC, under) * (wing.x > 0.8 && bird.x > 1.0 ? mix(0.35, 0.09, tips) : 1.0); }`,
     });
     this.mesh.visible = false;
   }
@@ -121,6 +123,7 @@ class Flock {
     this.u.more.value.set(b.chord, b.span, strung, n);
     this.u.backC.value.copy(C(b.back));
     this.u.bellyC.value.copy(C(b.belly));
+    this.u.tips.value = b.tips ?? 0;
     this.g.instanceCount = n;
     this.until = now + (stays || (long + strung + 20) / speed);
     this.mesh.visible = true;
