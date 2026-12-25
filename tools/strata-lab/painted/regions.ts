@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, aloftWay, canyon, coast, coastEdge, flood, floodStands, isleOutline, isleTop, moor, shoreAt, springGreen } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, shoreAt, aloftWay, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -866,6 +866,16 @@ export function placed(name: string, s: number, d: number): Placed | undefined {
 const COASTS = AT["Sea cliffs"],
   CANYONS = AT["Great canyon"];
 const ALOFTS = AT["Floating islands"];
+/** To which side of the way the land falls away at a place on it (1: the right, -1: the left, 0: to none), in the countries laid along the way (newlands.ts, `openSide`). */
+export function opensTo(x: number, z: number): 1 | -1 | 0 {
+  for (const [id, o] of ways) {
+    o.way.ask(x, z);
+    if (Math.abs(o.way.d) > 60) continue;
+    const s = openSide(REGIONS[id - 1].name, o.way.in(o.way.s));
+    if (s) return (s * o.side) as 1 | -1;
+  }
+  return 0;
+}
 /** The floating islands, for whoever asks from on top of them (../vista/aloft.ts). Those on the way lie in its own measure, for their two ends are where the bridges want them; those one only sees keep their shape however the way bends. */
 function islands(): Top[] {
   const o = ways.get(ALOFTS + 1);
