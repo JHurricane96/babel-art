@@ -205,8 +205,10 @@ function find(R: Road, among: string, say?: (s: string) => void): Climb | undefi
     if (tried.some((k) => Math.hypot(at(k)[0] - x, at(k)[1] - z) < 60)) continue;
     tried.push(v.k);
     const c = path(R, F, v, mark, at, first, say);
-    if (typeof c !== "string") return c;
-    say?.(`not at ${x.toFixed(0)}, ${z.toFixed(0)} (${v.down.toFixed(0)} m down): ${c}`);
+    // (over both ends of it: one in the rice terraces of 20261225 went down to a lake, 50 m under the road it had left)
+    const over = typeof c === "string" ? 0 : c.path[c.top][2] - Math.max(c.path[0][2], c.path[c.path.length - 1][2]);
+    if (typeof c !== "string" && over >= 45) return c;
+    say?.(`not at ${x.toFixed(0)}, ${z.toFixed(0)} (${v.down.toFixed(0)} m down): ${typeof c === "string" ? c : `only ${over.toFixed(0)} m over where it leaves the road or comes back`}`);
   }
   say?.(`none of ${tried.length} high places will do`);
 }
