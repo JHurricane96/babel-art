@@ -2370,7 +2370,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   sea,
   walker,
   about,
-  parts: { light, land, grass, grids, sky, cam, dev: () => dev },
+  parts: { light, land, grass, grids, sky, cam, herds, dev: () => dev },
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,

@@ -32,6 +32,9 @@ const HERONS: Group = [["heron", 1, 3]],
   HAULER: Group = [["folk-hauler", 1, 1]],
   /** Laden camels in single file over a crest, somebody on foot before them, a rider first and one last (`caravan`). How many of each is for that to say. */
   CARAVAN: Group = [["camel-rider", 1, 1], ["folk-leader", 1, 1], ["camel-pack", 1, 1], ["camel-pack-pale", 1, 1], ["camel-pack-dark", 1, 1], ["camel-rider-2", 1, 1]],
+  /** Somebody who poles a flat boat over the water of the flooded forest, each by itself (`rowing`). */
+  BOAT: Group = [["folk-poler", 1, 1]],
+  BOAT2: Group = [["folk-poler-2", 1, 1]],
   BY: Record<string, Group[]> = {
     caribou: [[["caribou", 14, 30]], [["caribou", 14, 30]], [["fox", 1, 1]], [["hare", 2, 5]], WOLVES, BEAR],
     ice: [[["seal", 3, 6], ["seal-pale", 2, 4]], [["caribou", 14, 30]], [["seal", 2, 4], ["seal-pale", 2, 5]], [["hare", 2, 5]], WOLVES, [["bear-white", 1, 1], ["bear-white-cub", 1, 2]], [["muskox", 5, 12]], DOGTEAM, HAULER],
@@ -58,7 +61,8 @@ const HERONS: Group = [["heron", 1, 3]],
     fjord: [[["goat", 4, 9]], [["goat-tawny", 3, 7]], [["stag", 1, 1], ["hind", 3, 6]]],
     canyon: [[["ibex", 5, 12]], ...HORSES],
     moor: [[["stag", 1, 1], ["hind", 3, 7]], [["cow", 3, 6]], HERONS, [["hare", 2, 4]], [["stag", 1, 2]]],
-    flood: [HERONS, HERONS],
+    // (herons come wherever a bank is, whatever else there is)
+    flood: [BOAT, BOAT2, BOAT, BOAT2, HERONS],
     mustangs: [...HORSES, ...HORSES, [["ibex", 5, 12]]],
   },
   /** By biome, or by its climate; "": none. */
@@ -70,8 +74,9 @@ const HERONS: Group = [["heron", 1, 3]],
   },
   ZONES: Partial<Record<number, string>> = { [ZONE.TUNDRA]: "caribou", [ZONE.BOREAL]: "boreal", [ZONE.ALPINE]: "alpine", [ZONE.OCEANIC]: "deer", [ZONE.CONTINENTAL]: "deer", [ZONE.MEDITERRANEAN]: "deer", [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle", [ZONE.ICE]: "" };
 /** Those that go by, and do not stand about; and who comes in their place where one of them was met but now, or finds no way. */
-const GOERS = new Set<Group>([CARAVAN, DOGTEAM, HAULER]),
-  INSTEAD = (g: Group): Group => (g === CARAVAN ? [["oryx", 5, 11]] : [["seal", 3, 6], ["seal-pale", 2, 4]]);
+const GOERS = new Set<Group>([CARAVAN, DOGTEAM, HAULER, BOAT, BOAT2]),
+  BOATS = new Set<Group>([BOAT, BOAT2]),
+  INSTEAD = (g: Group): Group => (BOATS.has(g) ? HERONS : g === CARAVAN ? [["oryx", 5, 11]] : [["seal", 3, 6], ["seal-pale", 2, 4]]);
 export const groupsOf = (biome: number): Group[] => BY[WHO[BIOMES[biome]?.name ?? ""] ?? ZONES[BIOMES[biome]?.zone ?? -1] ?? ""] ?? [];
 
 /** The herds a kind of animal comes in, and the countries they live in. */
@@ -502,8 +507,63 @@ export class Herds {
     this.train = s;
     return true;
   }
+  /** The way we go, by its metres (for `rowing`: no boat comes over it, or under its planks). */
+  private way?: Walker;
+  /** A boat on open water beside the way, coming toward us or going where we go, in a long bend: nowhere near a bank, a tree's roots or a hut. */
+  private rowing(kind: string, eyes: [number, number][], yaw: number, s: number, site: number, now: number, soft: boolean, seed: number) {
+    const cast = this.want(kind),
+      band = this.free1();
+    if (!cast || !band) return false;
+    const R = (i: number) => hash2(seed, i, 853),
+      STEP = 4,
+      [ex, ez] = eyes[0],
+      built = this.g.homes(),
+      road = this.way ? Array.from({ length: 60 }, (_, i) => this.way!.at(Math.min(this.way!.long, Math.max(0, s - 240 + 8 * i)))) : [],
+      open = (x: number, z: number) => {
+        const wet = (a: number, b: number) => this.g.kind(a, b) === 255 && !this.g.film(a, b);
+        if (!wet(x, z) || this.g.crowns(x, z, 8.5)) return false;
+        for (let k = 0; k < 8; k++) if (!wet(x + Math.cos(k * 0.785) * 5, z + Math.sin(k * 0.785) * 5)) return false;
+        return !built.some((o) => Math.hypot(o.x - x, o.z - z) < 12) && !road.some(([a, b]) => Math.hypot(a - x, b - z) < 10) && !this.all.some((q) => q.kind.startsWith("folk-poler") && Math.hypot(q.herd.home.x - x, q.herd.home.z - z) < 14);
+      };
+    let best: Track | undefined,
+      most = 0;
+    for (let k = 0; k < 60; k++) {
+      const on = 30 + 110 * R(k),
+        side = (R(k + 60) < 0.5 ? -1 : 1) * (13 + 45 * R(k + 120) ** 1.3),
+        x0 = ex + Math.sin(yaw) * on + Math.cos(yaw) * side,
+        z0 = ez + Math.cos(yaw) * on - Math.sin(yaw) * side;
+      if (!open(x0, z0)) continue;
+      const go = yaw + (R(k + 180) < 0.65 ? Math.PI : 0) + (R(k + 240) - 0.5) * 1.1,
+        bend = (R(k + 300) - 0.5) * 0.03,
+        half = (h: number, by: number, n: number) => {
+          const l: [number, number][] = [];
+          for (let [i, x, z] = [0, x0, z0]; i < n; i++, h += by) {
+            (x += Math.sin(h) * STEP), (z += Math.cos(h) * STEP);
+            if (!open(x, z)) break;
+            l.push([x, z]);
+          }
+          return l;
+        },
+        back = half(go + Math.PI, -bend, 9),
+        fore = half(go, bend, 40);
+      if (fore.length < 14) continue;
+      const v = Math.min(30, fore.length) * (1.3 - Math.abs(side) / 90) * (eyes.some(([a, b]) => this.seen(a, b, x0, z0)) ? 1 : 0.2);
+      if (v <= most) continue;
+      most = v;
+      const pts = [...back.slice().reverse(), [x0, z0] as [number, number], ...fore],
+        cum = pts.map((_, i) => i * STEP);
+      best = { pts, cum, mid: cum[back.length] };
+    }
+    if (!best) return false;
+    const { stride, seconds } = cast.of.gaits.walk,
+      size = large(kind);
+    band.take(cast);
+    this.all.push({ site, s, herd: new File(best, now, (stride / seconds) * size, Math.max(4, best.mid), stride, [{ back: 0, size, phase: R(700) }]), band, kind, who: [R(701)], since: now, next: Infinity, soft });
+    return true;
+  }
   /** Those that go their way by themselves: whether this is such a group, and they found one. */
   private goers(g: Group, eyes: [number, number][], yaw: number, s: number, site: number, now: number, soft: boolean, seed: number) {
+    if (BOATS.has(g)) return this.rowing(g[0][0], eyes, yaw, s, site, now, soft, seed);
     return g === CARAVAN ? this.caravan(eyes, yaw, s, site, now, soft, seed) : this.crossing(g[0][0], eyes, yaw, s, site, now, soft, seed);
   }
   /** A caravan over a crest: someone on foot, a rider, five to eight laden camels, a rider last, no two gaps alike. */
@@ -561,6 +621,7 @@ export class Herds {
       return;
     }
     const { now } = w;
+    this.way = w;
     this.load();
     // -- who comes
     const pick = (biome: number, r: number) => {
@@ -646,7 +707,7 @@ export class Herds {
         const [px, pz] = w.at(s0),
           biome = this.g.film(px, pz) ? this.g.here() : this.g.kind(px, pz),
           g0 = R(1) < 0.94 ? pick(biome, R(2)) : undefined,
-          g: Group | undefined = g0 && GOERS.has(g0) && s0 - this.train < 700 ? INSTEAD(g0) : g0;
+          g: Group | undefined = g0 && GOERS.has(g0) && !BOATS.has(g0) && s0 - this.train < 700 ? INSTEAD(g0) : g0;
         // (is there water beside the way? Then herons, whatever else there is)
         let bank: [number, number, number] | undefined;
         for (let k = 0; k < 26 && !bank; k++) {
