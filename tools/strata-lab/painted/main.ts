@@ -2457,6 +2457,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   loaded: () => ({ ...loaded, cameBy, began: Math.round(t0) }),
   places: () => places.map((p) => ({ ...p, name: nameOf(p.biome) })),
   /** From where to where along the day each country lies (m). */
+  kites,
   countries: () => stretches((s) => regionOf(biomeAt(...pointAt(coarse.pts, coarse.at, s))), dayTo()).map((q) => ({ ...q, name: REGIONS[q.region]?.name })),
   go,
   /** For the book, and for checks and films: stand on the road at a metre of the day, as the day's bar takes one there (`seek`), and look where there is most to see; by a climb, along the road. (It stood one on the best
