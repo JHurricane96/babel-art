@@ -1,6 +1,6 @@
 // Rock that the weather has carved, large: how a body of level beds is cut, and the standing stones of the great canyon's plain that are made with it.
 import { Mesh, add, clamp, cross, hex, lerp, mix, mul, norm, rng, smooth, sub, tone, type V3 } from "./mesh";
-import { chunk, facet, h1, habitOf, mottle, r_, type Rand } from "./painted-kit";
+import { chunk, facet, h1, mottle, r_, type Rand } from "./painted-kit";
 import type { Model } from "./types";
 
 const TAU = Math.PI * 2;
@@ -32,6 +32,11 @@ export interface Carved {
   skin: (p: V3, own: V3, up: number) => V3;
   /** Closed below, as what overhangs is; how open to the sky it is at a place. */
   under?: boolean;
+  /** It hangs: its top is hidden in what it hangs from, its lower end broken off. */
+  hang?: boolean;
+  /** How much one buttress between two cracks stands out before the next all the way (share), and how much sooner one breaks off than another. */
+  rib?: number;
+  ends?: number;
   open?: (p: V3, up: number) => number;
 }
 /** A body of level beds about an axis, cut upright by cracks into blocks, some of which have fallen. */
@@ -59,8 +64,8 @@ export function carve(m: Mesh, detail: number, o: Carved) {
       return A.map((e, k) => {
         const s = e.s, a = e.a + (detail === 2 ? 0.09 * (h1(i * 4.7 + s * 1.3 + ph) - 0.5) : 0), cut = h1(i * 1.9 + s * 3.1 + ph) < 0.4 ? 0.15 * e.cut : e.cut, y = y0 + (detail === 2 ? lerp(edge(i, s), edge(i + 1, s), q) : 0), c = o.axis(y);
         const gone = h1(i * 5.3 + s * 9.1 + ph) < 0.09 ? 0.75 : 0,
-          own = ledge * (b.hard - 0.5) * (0.2 + 1.6 * h1(s * 2.3 + i * 0.7 + ph)) + block * (h1(i * 3.3 + s * 7.7 + ph) - 0.5 - gone) * 2 + (detail === 2 ? 0.014 * (h1(k * 5.7 + i * 3.3 + ph) - 0.5) : 0),
-          r = o.out(a, y) * [1.03, 1.01, 1][detail] * (1 + own * [0.4, 0.9, 1][detail]) * (1 - 0.13 * cut * (0.4 + 0.6 * h1(s * 4.4 + ph))) * tuck;
+          own = (o.rib ?? 0) * (h1(s * 5.7 + ph * 1.3) - 0.6) + ledge * (b.hard - 0.5) * (0.2 + 1.6 * h1(s * 2.3 + i * 0.7 + ph)) + block * (h1(i * 3.3 + s * 7.7 + ph) - 0.5 - gone) * 2 + (detail === 2 ? 0.014 * (h1(k * 5.7 + i * 3.3 + ph) - 0.5) : 0),
+          r = o.out(a, o.ends ? y * (1 + o.ends * (h1(s * 8.3 + ph) - 0.25)) : y) * [1.03, 1.01, 1][detail] * (1 + own * [0.4, 0.9, 1][detail]) * (1 - 0.13 * cut * (0.4 + 0.6 * h1(s * 4.4 + ph))) * tuck;
         return [c[0] + Math.cos(a) * r, y, c[2] + Math.sin(a) * r];
       });
     };
@@ -70,19 +75,27 @@ export function carve(m: Mesh, detail: number, o: Carved) {
   o.beds.forEach((b, i) => {
     const d = b.b - b.a;
     if (!detail) { if (!i) push(b.a, b, i, 0.98); return void push(b.b, b, i, 0.98); }
+    // (what hangs is large and far off: in the middle one ring for each bed will do)
+    if (detail === 1 && o.hang && i) return void push(b.b, b, i, 0.985);
     push(b.a, b, i, detail === 2 ? 0.965 : 0.98);
     if (detail === 2 && d > 0.022 * tall) push(b.a + 0.2 * d, b, i, 1), push(b.b - 0.22 * d, b, i, 1.005);
     push(b.b, b, i, detail === 2 ? 0.95 : 0.97);
   });
-  // its top, worn round
-  const t = rings[rings.length - 1], c = o.axis(last.b), rise = 0.1 * o.out(0, last.b);
-  rings.push({ p: t.p.map((p) => { const q = mix(p, [c[0], last.b, c[2]], 0.42); return [q[0], last.b + 0.7 * rise, q[2]] as V3; }), b: last, i: 98 });
   const face = (ps: V3[], b: Layer, i: number, k: number) => {
     // (wound the same way all over it, so that way is out)
     const w = cross(sub(ps[1], ps[3]), sub(ps[2], ps[0])), l = Math.hypot(...w); if (l < 1e-9) return;
     const f = mul(w, 1 / l), q = mul(ps.reduce(add), 1 / ps.length), a = o.axis(q[1]), side = norm([q[0] - a[0], 0, q[2] - a[2]]), up = f[1], cut = detail === 2 && (A[k].cut || A[(k + 1) % N].cut);
     facet(m, ps, add(f, mul(side, 0.35)), (p) => tone(o.skin(p, b.c, up), (0.94 + 0.12 * h1(k * 3.3 + i * 7.1 + ph)) * (cut && up < 0.5 ? 0.8 : 1)), o.open ? (p) => o.open!(p, up) : up < -0.4 ? 0.4 : 0.95, [0.6, 0.35, 0.25][detail]);
   };
+  if (o.hang) {
+    const e = rings[0].p, c = o.axis(first.a), tip: V3 = [c[0], first.a - 0.12 * o.out(0, first.a), c[2]];
+    for (let j = 0; j + 1 < rings.length; j++) for (let k = 0; k < N; k++) { const s = rings[j], u = rings[j + 1], q = (k + 1) % N; face([s.p[k], u.p[k], u.p[q], s.p[q]], u.p[0][1] - s.p[0][1] > 0.004 * tall || !j ? u.b : s.b, s.i, k); }
+    for (let k = 0; k < N; k++) facet(m, [e[(k + 1) % N], e[k], tip], [0, -1, 0], (p) => o.skin(p, first.c, -1), o.open ? (p) => o.open!(p, -1) : 0.5, 0.3);
+    return;
+  }
+  // its top, worn round
+  const t = rings[rings.length - 1], c = o.axis(last.b), rise = 0.1 * o.out(0, last.b);
+  rings.push({ p: t.p.map((p) => { const q = mix(p, [c[0], last.b, c[2]], 0.42); return [q[0], last.b + 0.7 * rise, q[2]] as V3; }), b: last, i: 98 });
   for (let j = 0; j + 1 < rings.length; j++) {
     const s = rings[j], u = rings[j + 1], rises = u.p[0][1] - s.p[0][1] > 0.02 * tall;
     for (let k = 0; k < N; k++) { const q = (k + 1) % N; face([s.p[k], u.p[k], u.p[q], s.p[q]], rises || j === 0 ? u.b : s.b, s.i, k); }
@@ -100,32 +113,25 @@ const line = (ps: number[][], t: number) => {
 };
 /** One upright piece: where its foot is, how high it goes, how far its head stands off to the side; how thick it is at each share of its height (m, for the height it is told with); how much
  * thinner it is one way than the other, and turned how; its cap: from which share up, how far out, off to which side. */
-interface Standing { at: [number, number]; h: number; /** Fallen over towards -x by so much (radians), its beds with it. */ fell?: number; head: [number, number]; r: number[][]; flat?: number; turn?: number; bow?: number; cap?: { from: number; r: number[][]; off?: [number, number]; flat?: number; turn?: number } }
+interface Standing { at: [number, number]; h: number; /** Fallen over towards -x by so much (radians), its beds with it. */ fell?: number; head: [number, number]; r: number[][]; flat?: number; turn?: number; bow?: number; cap?: { from: number; r: number[][]; off?: [number, number]; flat?: number; turn?: number; /** How it dips along x and z. */ tilt?: [number, number] } }
 const STANDING: { h: number; of: Standing[] }[] = [
   // two necks, its cap pushed off its middle
-  { h: 27, of: [{ at: [0, 0], h: 27, head: [1.1, -0.4], r: [[0, 6.6], [0.07, 5.3], [0.26, 4.5], [0.4, 3.9], [0.49, 2.5], [0.58, 3.5], [0.68, 3.1], [0.79, 1.75], [0.83, 1.9]], flat: 0.86, turn: 0.5, cap: { from: 0.81, r: [[0, 3.6], [0.3, 4.6], [0.7, 4.3], [1, 2.6]], off: [0.8, 0.3], flat: 0.8, turn: 0.2 } }] },
+  { h: 27, of: [{ at: [0, 0], h: 27, head: [1.1, -0.4], r: [[0, 6.6], [0.07, 5.3], [0.26, 4.5], [0.4, 3.9], [0.49, 2.5], [0.58, 3.5], [0.7, 3.2], [0.82, 2.2], [0.88, 2.4]], flat: 0.86, turn: 0.5, cap: { from: 0.865, r: [[0, 5], [0.12, 6], [0.8, 6.2], [1, 5.3]], off: [2.1, 0.5], flat: 0.7, tilt: [-0.1, 0.05], turn: 0.2 } }] },
   // a thick one, and a slab that has come down against its shoulder: one sees through beneath
   { h: 23, of: [
-    { at: [-2.6, 0.2], h: 23, head: [0.9, -0.5], r: [[0, 5.2], [0.07, 4.2], [0.22, 3.7], [0.42, 3.3], [0.56, 2.5], [0.66, 2.9], [0.8, 1.7], [0.86, 1.9]], flat: 0.84, turn: 1.1, cap: { from: 0.82, r: [[0, 2.7], [0.3, 3.7], [0.55, 3.3], [0.8, 3.5], [1, 2]], off: [-0.6, 0.3], flat: 0.8 } },
+    { at: [-2.6, 0.2], h: 23, head: [0.9, -0.5], r: [[0, 5.2], [0.07, 4.2], [0.22, 3.7], [0.42, 3.3], [0.56, 2.5], [0.66, 2.9], [0.82, 1.9], [0.88, 2.1]], flat: 0.84, turn: 1.1, cap: { from: 0.865, r: [[0, 4.1], [0.15, 4.9], [0.8, 5], [1, 4.2]], off: [-1.9, 0.5], flat: 0.72, tilt: [0.13, 0.04], turn: 0.4 } },
     { at: [7.6, -0.8], h: 16, head: [0, 0.2], fell: 0.42, r: [[0, 2.5], [0.1, 2.6], [0.45, 2.3], [0.8, 2.1], [1, 1.3]], flat: 0.6, turn: 1.75, bow: 0 },
   ] },
   // a table: low, and its top far wider than its neck
-  { h: 13.5, of: [{ at: [0, 0], h: 13.5, head: [0.3, 0.2], r: [[0, 7.2], [0.12, 5.6], [0.35, 4.2], [0.55, 3], [0.7, 2.7], [0.78, 3.1]], flat: 0.9, turn: 1, cap: { from: 0.74, r: [[0, 5.6], [0.25, 7.6], [0.6, 7.9], [1, 6.2]], off: [0.7, -0.3], flat: 0.8, turn: 2.2 } }] },
+  { h: 13.5, of: [{ at: [0, 0], h: 13.5, head: [0.3, 0.2], r: [[0, 7.2], [0.12, 5.6], [0.35, 4.2], [0.55, 3], [0.7, 2.7], [0.78, 3.1]], flat: 0.9, turn: 1, cap: { from: 0.74, r: [[0, 6.2], [0.16, 7.5], [0.75, 7.9], [1, 6.8]], off: [1.7, -0.6], flat: 0.74, tilt: [-0.07, -0.05], turn: 2.2 } }] },
   // a fin: broad from one side, a blade from the other
-  { h: 21, of: [{ at: [0, 0], h: 21, head: [-0.6, 0.2], r: [[0, 7.8], [0.08, 6.7], [0.35, 5.7], [0.6, 5.1], [0.76, 4.1], [0.84, 4.5]], flat: 0.34, turn: 0, bow: 0.5, cap: { from: 0.82, r: [[0, 5.4], [0.3, 6.6], [0.75, 6.1], [1, 4.4]], off: [-0.9, 0], flat: 0.42 } }] },
-  // one with what is left of another grown to its foot
-  { h: 19, of: [
-    { at: [-1.2, 0], h: 19, head: [-0.5, 0.5], r: [[0, 5.4], [0.1, 4.3], [0.34, 3.4], [0.56, 2.9], [0.7, 1.8], [0.77, 2]], flat: 0.9, turn: 2, cap: { from: 0.75, r: [[0, 2.9], [0.3, 3.9], [0.55, 3.2], [0.75, 3.5], [1, 1.9]], off: [-0.4, 0.4], flat: 0.88 } },
-    { at: [4.4, 1.1], h: 8.6, head: [0.5, 0.2], r: [[0, 3.7], [0.15, 2.8], [0.5, 2.3], [0.75, 1.9], [1, 1.3]], flat: 0.85, turn: 0.7 },
-  ] },
-  // a great boulder on a small cone
-  { h: 16, of: [{ at: [0, 0], h: 16, head: [-0.5, -0.2], r: [[0, 7], [0.1, 5.4], [0.28, 3.4], [0.44, 1.6], [0.5, 1.5]], flat: 0.92, turn: 1.2, cap: { from: 0.47, r: [[0, 2.2], [0.14, 4.1], [0.42, 5.3], [0.7, 4.7], [1, 2.2]], off: [-0.5, 0.3], flat: 0.8, turn: 0.9 } }] },
+  { h: 21, of: [{ at: [0, 0], h: 21, head: [-0.6, 0.2], r: [[0, 7.8], [0.08, 6.7], [0.35, 5.7], [0.6, 5.1], [0.76, 4.1], [0.84, 4.5]], flat: 0.34, turn: 0, bow: 0.5, cap: { from: 0.82, r: [[0, 5.8], [0.15, 6.6], [0.8, 6.4], [1, 5.2]], off: [-1.5, 0], flat: 0.44, tilt: [0.09, 0] } }] },
 ];
 /** The canyon's own beds: pale sand, ochre, rose, and one dark band; what caps them is harder and darker. */
 const BEDS = ["#dfc593", "#d2ae78", "#c98f74", "#e4cfa4", "#c7a07c", "#b98a86", "#d8b684"].map(hex), DARK = hex("#7b5444"), HARD = ["#a27459", "#98806c", "#ad8465"].map(hex), VARNISH = hex("#5b3f38"), DUST = hex("#e2cb9f");
 
 const rocktower: Model = (seed, P) => {
-  const detail = clamp(Math.round(Number(P.detail ?? 2)), 0, 2), habit = habitOf(seed), R = rng(Math.floor(seed) * 4177 + 29), T = STANDING[habit], k = Number(P.h ?? T.h * r_(R, 0.96, 1.04)) / T.h, m = new Mesh("solid"), ph = seed * 1.9 + 0.7, dip = 0.03 * Math.sin(ph * 3),
+  const detail = clamp(Math.round(Number(P.detail ?? 2)), 0, 2), habit = ((Math.floor(seed) % STANDING.length) + STANDING.length) % STANDING.length, R = rng(Math.floor(seed) * 4177 + 29), T = STANDING[habit], k = Number(P.h ?? T.h * r_(R, 0.96, 1.04)) / T.h, m = new Mesh("solid"), ph = seed * 1.9 + 0.7, dip = 0.03 * Math.sin(ph * 3),
     // the beds lie across the whole of it, a little tilted, and are the same in both where there are two: one colour goes round it at one height
     dark = r_(R, 0.3, 0.42) * T.h, bed = (y: number, i: number): V3 => (Math.abs(y - dark) < 0.035 * T.h ? (detail ? DARK : mix(DARK, BEDS[1], 0.55)) : mix(BEDS[Math.floor(h1(i * 3.1 + ph) * BEDS.length)], BEDS[Math.floor(h1(Math.floor(y / 4.3) * 5.3 + ph) * BEDS.length)], 0.6)),
     skin = (top: number, hard: boolean) => (p: V3, own: V3, up: number): V3 => {
@@ -149,10 +155,11 @@ const rocktower: Model = (seed, P) => {
       for (let i = before; i < m.pos.length; i += 3) { const x = m.pos[i], y = m.pos[i + 1], X = m.nor[i], Y = m.nor[i + 1]; (m.pos[i] = s(q.at[0]) + x * c - y * z), (m.pos[i + 1] = x * z + y * c), (m.nor[i] = X * c - Y * z), (m.nor[i + 1] = X * z + Y * c); }
     }
     if (!q.cap) return;
-    const K = q.cap, y0 = q.h * K.from, c1 = HARD[Math.floor(own() * 3)], c2 = HARD[Math.floor(own() * 3)], off = K.off ?? [0, 0],
+    const K = q.cap, from = m.pos.length, y0 = q.h * K.from, c1 = HARD[Math.floor(own() * 3)], c2 = HARD[Math.floor(own() * 3)], off = K.off ?? [0, 0],
       tops = layers(own, y0, q.h, (q.h - y0) / [1.6, 2.2, 3.4][detail], (_y, i) => tone(i % 2 ? c2 : c1, 0.95 + 0.12 * h1(i * 4.1 + ph))).map((b) => ({ ...b, a: s(b.a), b: s(b.b), hard: 0.4 + 0.4 * b.hard }));
     carve(m, detail, { beds: tops, axis: (y) => { const a = axis(y); return [a[0] + s(off[0]), y, a[2] + s(off[1])]; }, seed: ph + 7 + n, cracks: 7, sides: [8, 15, 32], ledge: 0.09, block: 0.035, under: true, skin: skin(q.h, true),
-      out: (a, y) => s(line(K.r, (y / k - y0) / (q.h - y0))) * plan(a, y, K.flat ?? 0.9, K.turn ?? tq), open: (_p, up) => (up < -0.3 ? 0.42 : 0.98) });
+      out: (a, y) => { let e = 0; for (let i = 0; i < 6; i++) { const c = Math.cos(a - ((i + 0.55 * (h1(i * 3.9 + ph) - 0.5)) / 6) * TAU) / (0.88 + 0.22 * h1(i * 2.3 + ph * 1.7)); if (c > 0) e += c ** 14; } const g = a - (K.turn ?? tq); return (s(line(K.r, (y / k - y0) / (q.h - y0))) * e ** (-1 / 14)) / Math.hypot(Math.cos(g), Math.sin(g) / (K.flat ?? 0.9)); }, open: (_p, up) => (up < -0.3 ? 0.42 : 0.98) });
+    if (K.tilt) { const c = axis(s(y0)); for (let i = from; i < m.pos.length; i += 3) m.pos[i + 1] += K.tilt[0] * (m.pos[i] - c[0]) + K.tilt[1] * (m.pos[i + 2] - c[2]); }
   });
   // what has fallen off it lies about its foot, the largest near by
   if (detail) for (let i = 0, n = detail === 2 ? 26 : 8; i < n; i++) {
