@@ -374,6 +374,14 @@ function bank(d: LandData, x: number, z: number, u: number, v: number) {
 }
 /** The ground's height at (x, z); the water there (G.level) and the nearest river (G.river, G.rw). */
 export function ground(x: number, z: number) {
+  if (!bench?.near(x, z)) return sharp(x, z);
+  // (By a path that is cut into a slope the land has edges, and it is drawn from a point every two metres: an edge that runs across that lattice stood in teeth, a point of the lattice being now on the one side of it
+  // and now on the other. So there it is the mean of as much ground as a point stands for.)
+  let h = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) h += (i && j ? 1 : 2) * sharp(x + i * 1.3, z + j * 1.3);
+  return (h + 4 * sharp(x, z)) / 16;
+}
+function sharp(x: number, z: number) {
   const d = L!,
     n = d.n,
     u = x / d.cell - 0.5,

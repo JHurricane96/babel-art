@@ -3,11 +3,17 @@
 import { smooth } from "./common";
 
 /** How steep the land may be beside the path, above it, where it is cut, and below, where it is banked (m up for each m across); how far to the side it is changed at most (m from the strip's edge). */
-const STEEP = 2,
-  REACH = 15,
-  /** The squares by which the pieces near a point are found (m); and legs further apart than this along the path are another leg, not the same bend (m). */
-  SQUARE = 16,
-  OTHER = 45;
+const STEEP = 1.9,
+  REACH = 17,
+  /** The slope beside the strip begins as a hollow this wide (m), and goes over into the hillside as softly: the land is told every two metres, and a sharp edge that runs across that lattice stands in teeth 2 m wide
+   * and 4 m high (seen on the first pictures, 2026-12-25). */
+  HOLLOW = 3.6,
+  SOFT = 1.8,
+  slope = (o: number) => STEEP * (Math.hypot(o, HOLLOW) - HOLLOW),
+  /** The greater of two, gone over from one to the other within `k`; the lesser is -softly(-a, -b). */
+  softly = (a: number, b: number, k: number) => (k < 1e-3 || Math.abs(a - b) >= k ? Math.max(a, b) : Math.max(a, b) + (k - Math.abs(a - b)) ** 2 / (4 * k)),
+  /** The squares by which the points near one are found (m). */
+  SQUARE = 16;
 export interface Climb {
   /** Points of the path, some 5 m apart: x, z, the height it has there, and half its width. */
   path: [number, number, number, number][];
@@ -19,26 +25,37 @@ export interface Climb {
   to: number;
 }
 export class Bench {
-  private at: Float64Array;
-  private box: [number, number, number, number];
-  private cells = new Map<number, number[]>();
+  /** Points of the path every 2 m or so: x, z, height, half its width. */
+  private p: Float64Array;
+  private box: [number, number, number, number] = [1e9, 1e9, -1e9, -1e9];
+  /** Which of them lie within reach of each square of the land. */
+  private cells = new Map<number, Int32Array>();
   constructor(readonly c: Climb) {
     const P = c.path,
-      far = REACH + Math.max(...P.map((p) => p[3]));
-    this.at = new Float64Array(P.length);
-    this.box = [1e9, 1e9, -1e9, -1e9];
-    for (let i = 0; i < P.length; i++) {
-      if (i) this.at[i] = this.at[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
-      this.box = [Math.min(this.box[0], P[i][0] - far), Math.min(this.box[1], P[i][1] - far), Math.max(this.box[2], P[i][0] + far), Math.max(this.box[3], P[i][1] + far)];
-      if (!i) continue;
-      const [a, b] = [P[i - 1], P[i]];
-      for (let u = Math.floor((Math.min(a[0], b[0]) - far) / SQUARE); u <= Math.floor((Math.max(a[0], b[0]) + far) / SQUARE); u++)
-        for (let v = Math.floor((Math.min(a[1], b[1]) - far) / SQUARE); v <= Math.floor((Math.max(a[1], b[1]) + far) / SQUARE); v++) {
+      all: number[] = [],
+      lists = new Map<number, number[]>();
+    for (let i = 1; i < P.length; i++) {
+      const n = Math.max(1, Math.round(Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) / 2));
+      for (let k = i > 1 ? 1 : 0; k <= n; k++) for (let q = 0; q < 4; q++) all.push(P[i - 1][q] + ((P[i][q] - P[i - 1][q]) * k) / n);
+    }
+    this.p = Float64Array.from(all);
+    const B = this.box;
+    for (let i = 0; i < all.length; i += 4) {
+      const far = REACH + all[i + 3];
+      (B[0] = Math.min(B[0], all[i] - far)), (B[1] = Math.min(B[1], all[i + 1] - far)), (B[2] = Math.max(B[2], all[i] + far)), (B[3] = Math.max(B[3], all[i + 1] + far));
+      for (let u = Math.floor((all[i] - far) / SQUARE); u <= Math.floor((all[i] + far) / SQUARE); u++)
+        for (let v = Math.floor((all[i + 1] - far) / SQUARE); v <= Math.floor((all[i + 1] + far) / SQUARE); v++) {
           const k = u * 65536 + v,
-            l = this.cells.get(k);
-          l ? l.push(i) : this.cells.set(k, [i]);
+            l = lists.get(k);
+          l ? l.push(i) : lists.set(k, [i]);
         }
     }
+    for (const [k, l] of lists) this.cells.set(k, Int32Array.from(l));
+  }
+  /** Whether the path changes anything there. */
+  near(x: number, z: number): boolean {
+    const B = this.box;
+    return x > B[0] && z > B[1] && x < B[2] && z < B[3] && this.cells.has(Math.floor(x / SQUARE) * 65536 + Math.floor(z / SQUARE));
   }
   /** The land's height at a point with the path in it, `h` being what it is without. */
   height(x: number, z: number, h: number): number {
@@ -46,40 +63,26 @@ export class Bench {
     if (x < B[0] || z < B[1] || x > B[2] || z > B[3]) return h;
     const near = this.cells.get(Math.floor(x / SQUARE) * 65536 + Math.floor(z / SQUARE));
     if (!near) return h;
-    const P = this.c.path;
-    // the nearest point of the path; and of any other leg of it that comes by (above or below, at a bend back)
-    let d0 = 1e9,
-      y0 = 0,
-      w0 = 0,
-      s0 = 0;
-    const on = (i: number) => {
-      const [ax, az, ay, aw] = P[i - 1],
-        [bx, bz, by, bw] = P[i],
-        vx = bx - ax,
-        vz = bz - az,
-        t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
-      return [Math.hypot(ax + vx * t - x, az + vz * t - z), ay + (by - ay) * t, aw + (bw - aw) * t, this.at[i - 1] + (this.at[i] - this.at[i - 1]) * t];
-    };
-    for (const i of near) {
-      const [d, y, w, s] = on(i);
-      if (d < d0) (d0 = d), (y0 = y), (w0 = w), (s0 = s);
+    // How far off the path's edge is, and how high the path is there: by all of it that is near, the nearest counting by far the most. (Asked of the nearest point alone, the height jumped where one leg of a bend
+    // gave way to the next, and the land stood in steps there.)
+    const P = this.p;
+    let o = 1e9,
+      sum = 0,
+      all = 0;
+    for (let n = 0; n < near.length; n++) {
+      const i = near[n],
+        d2 = (P[i] - x) ** 2 + (P[i + 1] - z) ** 2,
+        e = Math.sqrt(d2) - P[i + 3];
+      if (e >= REACH) continue;
+      const k = ((1 - Math.max(0, e) / REACH) / (d2 + 1.5)) ** 2;
+      (sum += k * P[i + 2]), (all += k);
+      if (e < o) o = e;
     }
-    let d1 = 1e9,
-      y1 = 0,
-      w1 = 0;
-    for (const i of near) {
-      const [d, y, w, s] = on(i);
-      if (Math.abs(s - s0) > OTHER && d < d1) (d1 = d), (y1 = y), (w1 = w);
-    }
-    const o0 = Math.max(0, d0 - w0),
-      o1 = Math.max(0, d1 - w1);
-    let low = y0 - STEEP * o0,
-      high = y0 + STEEP * o0;
-    if (d1 < 1e8) {
-      // (two legs too near one another for a slope no steeper than that: one straight from edge to edge)
-      if (Math.abs(y1 - y0) > STEEP * (o0 + o1)) low = high = y0 + ((y1 - y0) * o0) / (o0 + o1 || 1);
-      else (low = Math.max(low, y1 - STEEP * o1)), (high = Math.min(high, y1 + STEEP * o1));
-    }
-    return h + (Math.max(low, Math.min(high, h)) - h) * (1 - smooth(REACH * 0.55, REACH, o0));
+    if (o >= REACH) return h;
+    const y = sum / all,
+      p = slope(Math.max(0, o)),
+      // (at the strip itself nothing is softened: it is as high as it is said to be)
+      soft = Math.min(SOFT, p);
+    return h + (-softly(-softly(h, y - p, soft), -(y + p), soft) - h) * (1 - smooth(REACH * 0.6, REACH, o));
   }
 }

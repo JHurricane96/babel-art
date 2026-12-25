@@ -17,8 +17,8 @@ const HIGH = ["High peaks"],
   ALONG = 0.3,
   ACROSS = 1.25,
   /** Half the path's width, and that of the place at the top (m): the land is told every two metres. */
-  HALF = 2.7,
-  TOP = 6.5;
+  HALF = 2,
+  TOP = 5.5;
 type P2 = [number, number];
 interface Field {
   x0: number;
@@ -242,7 +242,7 @@ function close(a: Leg, b: Leg): string | undefined {
         up = Math.abs(b.y[k] - a.y[i]);
       if (by < 45 || up < 1.2) continue;
       const d = Math.hypot(b.q[k][0] - a.q[i][0], b.q[k][1] - a.q[i][1]);
-      if (d < 2 * HALF + up / 3.2) return `its legs lie ${d.toFixed(0)} m apart, one ${up.toFixed(0)} m over the other`;
+      if (d < 2 * HALF + 3 + up / 2.4) return `its legs lie ${d.toFixed(0)} m apart, one ${up.toFixed(0)} m over the other`;
     }
 }
 /** The path up to one place and down again; or why there is none. */
