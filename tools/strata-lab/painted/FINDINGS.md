@@ -100,6 +100,12 @@ Maples from 11.95 km, noon, 30x, 40 m up, 4 s, 1920x980 after the brushes, a rea
 - **Not known:** whether 75a5734 has it too; the cause (two pictures of the far shadows, handed over at that distance, is a guess).
 - The measure per tree (`trees`) did not tell it: it holds the shadow's darkness, and that hardly changes.
 
+### 000e. A palm's shadow on a rock wall turns from pale and blurred to dark and sharp within a second (1dde7ca, 20261225, jungle towers, 2.48 to 2.50 km)
+- **Seen:** 30x, own height, detail 2.4, 1920x980, a real card. The palm stands 70 to 95 m off, its shadow on a light wall behind it. Before the brushes: a smeared dark middle and specks for fronds, then a whole palm. **After the brushes it stays to be seen, but milder:** the shadow is there all the while, its fronds pale, and dark a second later; some 60 by 60 points of the picture. At 6x no mark. The reference has it dark all the while.
+- **Pictures:** `palm-shadow-on-the-rock-2.49km-25dec-1dde7ca.jpg` (before the brushes), `palm-shadow-on-the-rock-brushed-2.49km-25dec-1dde7ca.jpg` (after): page before, page then, ought before, ought then.
+- **Not known:** whether it is new: 2c4ae01 walks another way there and does not pass that palm.
+- **Being looked into:** in 2c4ae01, 2.474 to 2.488 km, brushed, a shadow on the grass 10 to 22 m before the camera is missing for 0.2 s and there in the next picture (563 cells); in 1dde7ca at 2.507 km something like it 27 and 40 m off, at the last moment drawn.
+
 ### 00c. The day's way climbs what is steep as a wall, and the camera hops (old: the same in cb81fc8 and 99517ec)
 - **Measured:** 20261224, high peaks, 5.296 km, set off at 4.75 km at 30x: the camera goes 15 m up and down again within a second, and sinks to 1.7 m over the land on the way up (`leaps.js`).
 - **How often** (`hops.ts`: 5 m or more up or down within 12 m of way): 20261224 6 places, 25 11, 26 6, 27 4, 28 3, 29 5; at the worst 99 m within 12, up a jungle tower (20261229, 2.8 km of the way; on the page, set off from the day's beginning, the camera went up it by 76 m within half a second at 2.30 km, `leaps.js`; set off at 2.6 km the way goes by the tower). By arithmetic from the day's beginning; the way differs by where one sets out.
