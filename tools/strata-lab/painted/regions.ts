@@ -965,7 +965,7 @@ interface Tables {
   /** How much of each there is at a cell (0 to 65535), softened over some 500 m: they grow into one another over a kilometre. */
   share: Uint16Array[];
   /** Which of them are anywhere near a cell (a bit each). */
-  near: Uint16Array;
+  near: Uint32Array;
   /** How many cells inside its region a cell lies (0: at its border; 5: so many or more, where all of the shape is its own). */
   depth: Uint8Array;
   /** How high water stands in a level country: the same all over it, for water lies level (-1e9: no country of that kind, or too near its border). */
@@ -999,7 +999,8 @@ function tables(L: LandData, region: Uint8Array): Tables {
     seen = new Uint8Array(256),
     here: number[] = [];
   for (let c = 0; c < N; c++) if (!seen[region[c]]) (seen[region[c]] = 1), region[c] > 0 && here.push(region[c]);
-  const near = new Uint16Array(N),
+  // (a bit for each country: there were sixteen, and the seventeenth had no shape within four cells of its border, 2026-12-25)
+  const near = new Uint32Array(N),
     row = new Uint8Array(N),
     share = here.map((r, bit) => {
       // (how many of the 25 cells round each are of it: along the rows, then down the columns; the outermost stand for what lies beyond them)
@@ -1195,7 +1196,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         alone = -1e9,
         own = 0,
         whose = 0;
-      for (let k = 0; m; k++, m >>= 1) {
+      for (let k = 0; m; k++, m >>>= 1) {
         if (!(m & 1)) continue;
         const a = share[k];
         let w = ((a[c] * (1 - fu) + a[c + 1] * fu) * (1 - fv) + (a[c + n] * (1 - fu) + a[c + n + 1] * fu) * fv) / 65535;
@@ -1310,7 +1311,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
       let m = near[q],
         most = -1,
         best = 0;
-      for (let k = 0; m; k++, m >>= 1) {
+      for (let k = 0; m; k++, m >>>= 1) {
         if (!(m & 1)) continue;
         const a = share[k],
           w = ((a[q] * (1 - fu) + a[q + 1] * fu) * (1 - fv) + (a[q + n] * (1 - fu) + a[q + n + 1] * fu) * fv) / 65535;

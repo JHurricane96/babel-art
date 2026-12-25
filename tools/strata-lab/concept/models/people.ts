@@ -36,6 +36,8 @@ export const grips = (seed: number, P: Params): V3[] => person(seed, { ...P, det
  * their right. Left and right come as pairs, the right first.
  */
 export interface Stance {
+  /** For one who sits on the ground: the coat lies over no more of the legs than this (m from the hips); all of them, if not given. */
+  lap?: number;
   hip: V3;
   /** How far the back is bent over (radians, at the shoulders), and which way the head tips from upright: down is more. */
   bend: number;
@@ -265,6 +267,7 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
   const round = (y: number, x: number, d: number, w: number, f: number) => {
     let [a, b] = [x - d, x + d];
     for (const [px, py] of shins) {
+      if (S?.lap !== undefined && Math.hypot(px, py) > S.lap) continue;
       const far = 0.085 - 0.9 * Math.abs(py - y);
       (a = Math.min(a, px - far)), (b = Math.max(b, px + far));
     }
