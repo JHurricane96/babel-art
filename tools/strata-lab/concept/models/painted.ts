@@ -114,6 +114,8 @@ export interface Style {
   cut?: number;
   /** Near by, how far its sprigs spread (1): more where the crown would be thinner than from afar. */
   full?: number;
+  /** In the middle distance, its own most triangles (PAINT_BUDGET): fewer for what stands in woods by the thousand. */
+  middle?: number;
   /** In the middle distance, how many leaves deep it is beside how it is near by (1). */
   deep?: number;
   /** In the middle distance, how far out the core of a mass goes at the least (0.7 of the way to its rim). What hangs in strands needs a small one, or its plate shows between them. */
@@ -535,7 +537,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     // (what has a budget of its own has no close version)
     close = level > 2 && !plan.budget,
     detail = Math.min(2, level),
-    budget = most[close ? 3 : detail] * 0.985,
+    budget = ((detail === 1 && !plan.budget && st.middle) || most[close ? 3 : detail]) * 0.985,
     // a shrub: its stems are thin, and there are several
     small = !!plan.budget,
     R = rng(plan.masses.length * 31 + Math.round(h * 1000) + detail),
