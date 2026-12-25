@@ -176,7 +176,21 @@ export function countries(w: World2D, trial = false): LandData {
     L = landFromWorld(w);
   L.region = region;
   L.route = route;
+  L.rivers = outside(L.rivers, region, w.n, w.cell);
   return L;
+}
+/** The rivers without what of them lies well inside a country that is laid along the way: they end some 300 m within its border, in its sea or its bog. (They ran on through the open sea between banks, and in a ditch
+ * under the ring of stones: on ten of twelve trial days, 2026-12-25.) */
+function outside(rivers: Float32Array, region: Uint8Array, n: number, cell: number): Float32Array {
+  const led = REGIONS.map((r) => !!BYWAY[r.name]),
+    of = (c: number, r: number) => (c < 0 || r < 0 || c >= n || r >= n ? 0 : region[r * n + c]),
+    out: number[] = [];
+  for (let i = 0; i < rivers.length; i += 7) {
+    const c = Math.floor((rivers[i] + rivers[i + 2]) / 2 / cell), r = Math.floor(n - (rivers[i + 1] + rivers[i + 3]) / 2 / cell), k = of(c, r);
+    if (k && led[k - 1] && [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, 1], [-1, 1], [1, -1]].every(([a, b]) => of(c + a, r + b) === k)) continue;
+    for (let q = 0; q < 7; q++) out.push(rivers[i + q]);
+  }
+  return out.length === rivers.length ? rivers : Float32Array.from(out);
 }
 
 /** The way through the countries that are laid along it, without its kinks: it turns by up to 180 degrees within 100 m, as the world's own journey does, and no coast can follow that. */
