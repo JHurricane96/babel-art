@@ -323,6 +323,11 @@ export class Grids {
     if (c < 0 || r < 0 || c >= g.n - 1 || r >= g.n - 1) return false;
     return [0, 1, g.n, g.n + 1].some((o) => { const i = r * g.n + c + o; return this.aloft(kinds, i) && (kinds[i * 2] & (ALOFT - 1)) === KIND.SAND; });
   }
+  /** How deep the water is at a world place near us (m, 0 on land): as the shader has it, from the nearest of the fine land's points. */
+  deep(x: number, z: number) {
+    const { spec: g, kinds, nrm } = this.now[0], c = Math.round((x - g.x0) / g.cell), r = Math.round((z - g.z0) / g.cell), i = r * g.n + c;
+    return c < 0 || r < 0 || c >= g.n || r >= g.n || kinds[i * 2 + 1] !== 255 ? 0 : (nrm[i * 4 + 2] / 255) * WADE;
+  }
   /** The land's height, under a floating island if there is one. */
   land = (x: number, z: number) => this.height(x, z, true);
   /** The surface's height (m) at a world place: on a floating island, if there is one (`below`: under it). */
