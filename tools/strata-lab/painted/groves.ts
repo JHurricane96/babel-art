@@ -24,6 +24,10 @@ const RULES: Record<string, Rule> = {
   meadow: { sorts: [{ of: "oak", h: [12, 16] }], many: 2, apart: 25, off: 20 },
   lake: { sorts: [{ of: "willow", h: [8, 11] }], many: 4, apart: 11, off: 12, shore: true },
   rock: { sorts: [{ of: "stone-pine", h: [8, 10] }], many: 1, apart: 9, off: 12 },
+  ridge: { sorts: [{ of: "stone-pine", h: [7, 10] }], many: 5, apart: 14, off: 9 },
+  // (woods on the mountain's flanks, a tree by each house below)
+  great: { sorts: [{ of: "birch", h: [10, 15] }, { of: "stone-pine", h: [11, 17] }, { of: "stone-pine", h: [9, 14] }, { of: "oak", h: [11, 15] }], many: 120, apart: 6.5, off: 16 },
+  gardens: { sorts: [{ of: "olive", h: [4.2, 6] }, { of: "olive", h: [4, 5.6] }, { of: "cypress", h: [9, 13] }], many: 80, apart: 6, off: 12, rows: [10, 8] },
   ruin: { sorts: [{ of: "cypress", h: [9, 14] }], many: 6, apart: 4.5, off: 9, near: 24 },
 };
 const kept = new WeakMap<Top, number[]>();
