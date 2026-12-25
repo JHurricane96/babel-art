@@ -252,3 +252,7 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   so far off. For the second programmer, after the rice.
 - **Party on the stones: one dashes for a frame when we slow down from 6x to 1x there** (`walk.mjs leaps`: 38 m/s in one frame, 36 allowed; the three adults, 25 December).
 - **The town in the canyon's wall is rather dark in the evening** (43.06 km of the trial day): lamps throw no light on the ground.
+- **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left; 9.33 km of the day). Suspect: such a rock lies outside the sharp shadows and has only the far ones,
+  whose points are metres wide. (That all sharp shadows there changed in one frame, 15.45 km, is mended: the square they lie in followed the ground, which ends at an island's edge. It now slides, `lain` in `main.ts`; 14 seams before, none after.)
+- **The meadow's light changes at once at 9.05 km of the trial day** (`walk.mjs onward --at=9.05`: 16 seams, the largest 7 squares by 12 of 255; 25 December). Not looked into.
+- **Party on the large stone: the guide snaps round by 18 degrees in one frame** when the hand is given (`walk.mjs leaps`, 1x; standing still). Goes with the change to three adults.

@@ -444,6 +444,8 @@ function* shades(at: { x: number; z: number }, range: 0 | 1, box: Box) {
   yield* low.shades(at, 600, box, plain ? 1.3 : 0);
   yield* works.shades(at, range ? 1300 : 500, origin);
 }
+/** Where we were when the sharp shadows were last laid, and how high they lay (m). */
+let lain = { x: NaN, y: 0, z: 0 };
 function draw(dt: number) {
   time += dt;
   frames++;
@@ -471,8 +473,14 @@ function draw(dt: number) {
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
   grids.filmy() ? edges.aim(at.x + origin.x, at.z + origin.z, origin, dt, grids.changes) : edges.clear();
   // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
+  // (and go up or down no faster than 8 m a second and a metre for each we go: where the middle of them came over the edge of a floating island they lay tens of metres lower in one frame, and every shadow on the rock changed)
   const reach = light.near * light.ahead,
-    level = levelled((under()(at.x + origin.x, at.z + origin.z) + under()(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
+    [px, pz] = [at.x + origin.x, at.z + origin.z],
+    lies1 = (under()(px, pz) + under()(px + Math.sin(at.yaw) * reach, pz + Math.cos(at.yaw) * reach)) / 2,
+    gone = Math.hypot(px - lain.x, pz - lain.z),
+    most1 = frames < 4 || !(gone < 40) ? Infinity : 8 * dt + gone,
+    level = levelled(lies1 - lain.y > most1 ? lain.y + most1 : lain.y - lies1 > most1 ? lain.y - most1 : lies1);
+  lain = { x: px, y: level, z: pz };
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
   if (!wood.see(at, half(), hill, most) || frames < 4 || wood.swift || low.late(at)) low.see(at, half(), hill, most);
@@ -2630,7 +2638,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   shot,
   rise,
   /** At once what else takes its time: the hills' shadows for where the sun is now, what gives way to something built, and that. */
-  settle: () => (light.hills(), light.turn(1), wood.leave(1), low.leave(1), works.settle(), grass.settle(), edges.settle()),
+  settle: () => ((lain.x = NaN), light.hills(), light.turn(1), wood.leave(1), low.leave(1), works.settle(), grass.settle(), edges.settle()),
   /** For a film of a whole day from one place: the sun goes round behind us from one side to the other (degrees from the way we look). */
   round: (from: number, to: number) => {
     const d = DAY();
