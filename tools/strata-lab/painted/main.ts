@@ -187,7 +187,8 @@ const eye = { x: 0, z: 0, up: 4.6, yaw: 0, pitch: 0 };
 const CHIP = (() => {
   const gl = renderer.getContext(),
     x = gl.getExtension("WEBGL_debug_renderer_info");
-  return `strata-size ${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
+  // (2: what the first kept may be from one slow visit, and never came back up: the owner's laptop, 2026-12-24)
+  return `strata-size 2 ${gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`;
 })();
 function kept(): Held | undefined {
   try {
@@ -1186,16 +1187,22 @@ async function travel(p: Spot, i: number): Promise<boolean> {
       // On an RTX 3060 2.4 costs 1 to 5 ms more than 1.6; the slower must do with less. By the card, not by the place: `Sizer.far`)
       if (lite) further = 1;
       else {
-        const t = five(),
-          million = renderer.info.render.triangles / 1e6,
+        let t = five();
+        const million = renderer.info.render.triangles / 1e6,
           things = scene.children.filter((o) => o.visible && !(o as THREE.Light).isLight && o !== light.sun.target && o !== light.flash.target),
-          shadows = renderer.shadowMap.render;
-        for (const o of things) o.visible = false;
-        renderer.shadowMap.render = () => {};
-        const empty = five();
-        renderer.shadowMap.render = shadows;
-        for (const o of things) o.visible = true;
-        further = sizer.far(t, Math.min(t, empty), million);
+          shadows = renderer.shadowMap.render,
+          bare = () => {
+            for (const o of things) o.visible = false;
+            renderer.shadowMap.render = () => {};
+            const e = five();
+            renderer.shadowMap.render = shadows;
+            for (const o of things) o.visible = true;
+            return e;
+          };
+        let empty = Math.min(t, bare());
+        // (whatever else is at work on the card can only make it slower: so of several looks the quickest counts, for half a second at most, and where the first is as good as it gets, or says what is kept, nothing more is asked)
+        for (const until = performance.now() + 500; !sizer.sure(t, empty, million) && performance.now() < until; ) (t = Math.min(t, five())), (empty = Math.min(t, empty, bare()));
+        further = sizer.far(t, empty, million);
         if (!Q.has("scale")) keep();
       }
       light.stormPx = lite ? 640 : gauge > 17 ? 960 : gauge > 11 ? 1200 : 1600;
@@ -2263,6 +2270,8 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** For a check: as if chosen from the list of things to see. */
   sights: () => shows.filter((_, i) => !document.querySelector<HTMLOptionElement>(`#show option[value="${i}"]`)?.disabled).map((w) => w.label),
   show: (label: string) => sight?.(shows.find((w) => w.label === label)!).then(() => $("place").textContent),
+  /** For a check: where the square of the sharp shadows lies before us, of half its width. */
+  ahead: (a: number) => ((light.ahead = a), sharpen(light.near, a), wood.anew(), low.anew()),
   /** How far the day's walk goes (m). */
   long: () => Math.min(dayEnd(), dayLong),
   eye,

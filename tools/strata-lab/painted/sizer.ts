@@ -83,14 +83,24 @@ export class Sizer {
    * distance in the hills and another in the forest). So it goes by what the card takes for a triangle: a frame as it is (`whole`, ms, of so many million triangles) against one with nothing in it
    * (`empty`). By that is reckoned what the giant forest would take, and that must leave a quarter of the time to spare. What was found is kept; another is believed only if it is clearly so, two visits on end. */
   far(whole: number, empty: number, million: number): number {
-    const each = Math.max(0, whole - empty) / Math.max(0.5, million),
-      holds = (share: number) => (REACHES.find(([, most]) => empty + each * most < this.every * share) ?? REACHES[REACHES.length - 1])[0],
-      // (what is kept stays until it is clearly too much, or clearly too little)
-      to = this.reach === undefined ? holds(0.75) : Math.min(holds(0.9), Math.max(this.reach, holds(0.6)));
+    const holds = (share: number) => this.holds(share, whole, empty, million),
+      // (what is kept stays until it is clearly too much, or clearly too little. Clearly too little was once under 0.6; the owner's laptop, at 0.63 when left alone and kept at 1 or 1.6 by a slow first
+      // visit, took six visits to come back to 2.4, or more than twelve. Believing it at once is a visit quicker, but a card on the edge then wavers four times as often)
+      to = this.reach === undefined ? holds(0.75) : Math.min(holds(0.9), Math.max(this.reach, holds(0.7)));
     if (this.reach === undefined || this.reach === to) (this.reach = to), (this.other = undefined);
     else if (this.other?.[0] === to) (this.reach = to), (this.other = undefined);
     else this.other = [to, 1];
     return this.reach;
+  }
+  /** Whether one look (as for `far`) will do, or it is worth looking again: it says the most there is, or what was kept. */
+  sure(whole: number, empty: number, million: number): boolean {
+    const to = this.holds(0.75, whole, empty, million);
+    return to === REACHES[0][0] || to === this.reach;
+  }
+  /** The furthest with which the giant forest takes no more than so much of a frame's time. */
+  private holds(share: number, whole: number, empty: number, million: number) {
+    const each = Math.max(0, whole - empty) / Math.max(0.5, million);
+    return (REACHES.find(([, most]) => empty + each * most < this.every * share) ?? REACHES[REACHES.length - 1])[0];
   }
   /** A frame came so long after the last (ms). `passing`: something is going on that will soon be over, a place come to, its land being completed, the page looked at again: such frames say nothing.
    * True if the size is another now. */
