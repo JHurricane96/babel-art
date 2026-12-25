@@ -2,7 +2,7 @@
 // know where they want them: `s` metres into the land (0 to 5000), `d` metres to the side its sea or gorge lies on. The road takes them up among all that is built (road.ts, `plots`).
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
-import { CANYON, COAST, DWELLINGS, GREAT, ISLES, onStep, RIDGE, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
+import { CANYON, COAST, DWELLINGS, GREAT, ISLES, onStep, PASS, RIDGE, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, placed } from "./regions";
@@ -111,6 +111,19 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "drownedshrine", seed: 1, s: 1700, d: 26, to: "out", round: Math.PI, at: "water" }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: 1690, d: 19, at: "water" }, { model: "polelantern", seed: 3, params: { lit: 1 }, s: 1713, d: 21, at: "water" }],
     // (the lotus is harvested before the drowned stair)
     [{ model: "lotusbed", seed: 3, s: 3622, d: 24, at: "water" }, { model: "lotusbed", seed: 4, s: 3646, d: 33, at: "water" }, { model: "lotusbed", seed: 5, s: 3672, d: 23, at: "water" }, { model: "flatboat", seed: 0, s: 3634, d: 29, round: 0.6, at: "water", afloat: true }, { model: "flatboat", seed: 1, s: 3660, d: 27, round: 2.3, at: "water", afloat: true }, { model: "flatboat", seed: 2, s: 3648, d: 45, round: 1.4, at: "water", afloat: true }],
+  ],
+  "High pass": () => [
+    // in the gap: the tower one has seen from the moor on, and the heap of stones whoever comes over adds one to
+    [{ model: "lighttower", seed: 0, params: { lit: 1 }, s: PASS.top - 6, d: -17.5, to: "out", round: 0.5, size: 1.3 }, { model: "lookout", seed: 0, s: PASS.top + 4, d: 9.5, to: "out" }],
+    // behind it, where the land opens
+    [{ model: "lookout", seed: 1, s: PASS.top + 34, d: 11, to: "out" }],
+    // the last hut before the top, and its beasts' shed; and one by the lake
+    [{ model: "timberhouse", seed: 3, params: { lit: 0.7 }, s: 1330, d: -46, to: "out", round: 0.3 }, { model: "hayrack", seed: 1, s: 1352, d: -38, round: 0.7 }, { model: "cairn", seed: 1, s: 1296, d: 9 }],
+    [{ model: "moorhut", seed: 1, params: { lit: 1 }, s: 1886, d: 74, to: "out", round: 0.4 }],
+    [{ model: "cairn", seed: 2, s: 640, d: -9 }, { model: "cairn", seed: 0, s: 2210, d: -9 }],
+    // on the way down: a hamlet above the great lake
+    [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, s: 3452, d: 118, to: "out", round: 0.2 }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, s: 3492, d: 134, to: "out", round: -0.3 }, { model: "timberhouse", seed: 1, params: { lit: 0.6 }, s: 3536, d: 122, to: "out", round: 0.1 }, { model: "hayrack", seed: 0, s: 3476, d: 104, round: 0.4 }],
+    [{ model: "ruin", seed: 3, s: 4180, d: -34, size: 1.4, to: "out" }],
   ],
   // (each island its own: newlands.ts, `ISLES`, whose middles lie on the way at 1835, 1989, 2229, 2505, 2723 and 2901 m. Doors look at the way; the orchard's steps and the lake lie on its other side)
   "Floating islands": () => [

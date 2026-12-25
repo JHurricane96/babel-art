@@ -448,10 +448,54 @@ export function isleTop(k: number, s: number, d: number, x: number, z: number, /
   }
   return { h: o.h + h, level };
 }
+// ---- The pass ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+/** From one country over into the next (the owner, 2026-12-25: height only "if a route organically had to climb"; "Both" to a pass and a tunnel). One sees the gap from far off, goes up to it for two kilometres and a half, and then down
+ * straight toward what one has just seen. `lakes`: one beside the way up, dark under the mountain, and a large one to look down on (m in, m to the right, how wide, how far under the way beside it). `top`: where the gap is (m in); `horns`: the two mountains beside it (m on from the gap, m to the right, how high over the gap, how wide at the foot); `snow`: from so high over the gap on. */
+export const PASS = { top: 2700, gap: 118, horns: [[-60, -455, 372, 860], [70, 430, 290, 720]], snow: 128, half: 26, lakes: [[1980, 196, 92, 9], [3560, 330, 150, 46]] } as const;
+/** How high the way lies there: one in twelve up, one in seventeen down, and no corner in it. */
+const passLine = (s: number) => line([[-700, -128], [0, -100], [PASS.top - 70, PASS.gap], [PASS.top + 60, PASS.gap], [4300, 4], [5000, 0]], s);
+export const passWay = (s: number) => (passLine(s - 150) + passLine(s - 75) + passLine(s) + passLine(s + 75) + passLine(s + 150)) / 5;
+/** The mountains by themselves, over the gap (m; far below it where there are none). */
+export function passRock(u: number, d: number, x: number, z: number) {
+  let h = -1e3;
+  const crest = 1 - Math.abs(2 * vnoise(x / 74, z / 74, 690) - 1), rough = 0.8 * crest + 0.2 * (1 - Math.abs(2 * vnoise(x / 27, z / 27, 691) - 1)) - 0.5;
+  PASS.horns.forEach(([pu, pd, H, R], k) => {
+    const a0 = u - pu, b0 = d - pd, D = Math.hypot(a0, b0); if (D > 2.2 * R) return;
+    // (ribs that run down from the top, each with its own length)
+    const a = Math.atan2(b0, a0), w = 1 + 0.7 * (vnoise(Math.cos(a) * 1.8 + 9, Math.sin(a) * 1.8 + 4, 692 + 3 * k) - 0.5) + 0.34 * (vnoise(Math.cos(a) * 5 + 9, Math.sin(a) * 5 + 4, 693 + 3 * k) - 0.5), t = D / (R * w);
+    if (t < 1) h = Math.max(h, (H + 190) * (1 - t) ** 1.36 - 190 + 74 * rough * smooth(0.03, 0.22, t) * smooth(1, 0.6, t));
+  });
+  // the range they stand in: lower, and on to both sides
+  const off = Math.abs(d); if (off > 180) { const on = 150 + 190 * (fbm(d / 520 + 7, 2.5, 696, 2) - 0.5) + 60 * rough * smooth(700, 300, Math.abs(u)), over = Math.abs(u + 90 * (vnoise(d / 260, 1.5, 697) - 0.5)) + 60 * (fbm(x / 210, z / 210, 707, 2) - 0.5); h = Math.max(h, on - 0.52 * over - 420 * smooth(560, 180, off)); }
+  return h;
+}
+export const pass: NewShape = ({ x, z, base, s, d }) => {
+  const off = Math.abs(d), W = passWay(s), u = s - PASS.top, down = smooth(40, 520, u) * smooth(5000, 4300, s), up = smooth(-60, -420, u), roll = 13 * (fbm(x / 130, z / 130, 698, 2) - 0.5) + 1.1 * (vnoise(x / 11, z / 11, 699) - 0.5);
+  // going up one is in a wide trough; going down the slope is to the left, and to the right the land falls away
+  let h = W + up * (52 * smooth(24, 420, off) + 40 * smooth(400, 1200, off)) + down * (d < 0 ? 74 * smooth(16, 330, off) : -58 * smooth(14, 300, off) + 40 * smooth(420, 1100, off)) + roll * smooth(10, 70, off) + 88 * (fbm(x / 430, z / 430, 708, 3) - 0.46) * smooth(70, 420, off) * (0.35 + 0.65 * smooth(200, 700, Math.abs(u)));
+  // a brook's bed beside the way on both sides, as water has cut it
+  const bed = Math.abs(d - (u < 0 ? 64 : -58) - 24 * Math.sin(s / 94) - 9 * Math.sin(s / 31)); h -= 7 * smooth(26, 3, bed) * smooth(120, 460, Math.abs(u)) * smooth(-200, 200, s) * smooth(5000, 4600, s);
+  // the mountains, and between them the gap
+  const rock = PASS.gap + passRock(u, d, x, z), k = Math.min(1, Math.max(0, 0.5 + (rock - h) / 44)); h = lerp(h, lerp(h, rock, k) + 11 * k * (1 - k), smooth(PASS.half - 6, PASS.half + 74, off + 10 * (vnoise(s / 21, 3.5, 700) - 0.5)));
+  // rocks as large as houses that have come down from them
+  { const C = 46, c = Math.floor(x / C), q = Math.floor(z / C), a = hash2(c, q, 701); if (a < 0.3 * smooth(1300, 200, Math.abs(u)) && off > 20) { const R = 3 + 6 * hash2(c, q, 702), o = Math.hypot(x - (c + 0.3 + 0.4 * hash2(c, q, 703)) * C, z - (q + 0.3 + 0.4 * hash2(c, q, 704)) * C) + 2.4 * (vnoise(x / 2.6, z / 2.6, 705) - 0.5); h += 0.8 * R * smooth(R, 0.55 * R, o); } }
+  let level = -1e9;
+  for (const [ls, ld, R, under] of PASS.lakes) {
+    const a = Math.atan2(d - ld, s - ls), r = R * (1 + 0.5 * (vnoise(Math.cos(a) * 1.5 + 9, Math.sin(a) * 1.5 + ls / 100, 709) - 0.5) + 0.12 * (vnoise(x / 13, z / 13, 710) - 0.5)), o = Math.hypot(s - ls, (d - ld) * 1.25), L = passWay(ls) - under;
+    if (o > r + 130) continue;
+    // (its shore comes down to it from all sides, steep toward the mountain; and it lies in the ground, not on it: whatever is lower beside it comes up to its rim)
+    h = lerp(lerp(L - 5, L + 0.7, smooth(0.35 * r, r, o)), h > L + 0.7 ? h : L + 0.7 + 0.5 * (h - L - 0.7) * smooth(r + 40, r + 130, o), smooth(r, r + 110, o)); if (o < r + 26) level = L;
+  }
+  // (level at the gap, for what stands there)
+  return { h: base + lerp(h, W, Math.max(smooth(14, 2.4, off), smooth(27, 21, off) * smooth(60, 34, Math.abs(u)))), level: level > -1e8 ? base + level : level };
+};
+
 /** To which side the land falls away right beside the way, `s` m into a country (1: the right; 0: to none): there one looks out, for it is what that land is about. (To the right as the way would lie unmirrored.) */
 export function openSide(name: string, s: number): 1 | -1 | 0 {
   if (name === "Sea cliffs") return s > 150 && s < LONG - 150 && coastEdge(s) < 42 ? 1 : 0;
   if (name === "Great canyon") return s > 60 && s < 2600 && rimAt(s) < 42 ? 1 : 0;
+  // (up to the pass one looks where one goes; behind it out over the land)
+  if (name === "High pass") return s > PASS.top + 40 && s < 4500 ? 1 : 0;
   if (name !== "Floating islands" || s < 430 || s > 4560) return 0;
   // (from some way before a bridge on already to where the next piece is open: one looks to one side of a bridge)
   const on = s + 45;
@@ -460,5 +504,5 @@ export function openSide(name: string, s: number): 1 | -1 | 0 {
   const k = Math.max(0, ISLES.findIndex((o) => o.way && on < o.s + o.r)), [right, left] = REACHES[Math.min(5, k)];
   return right <= NEAR && left <= NEAR ? 1 : right < left ? 1 : -1;
 }
-export const NEW: Record<string, NewShape> = { coast, canyon, moor, flood, aloft };
+export const NEW: Record<string, NewShape> = { coast, canyon, moor, flood, aloft, pass };
 void c1;
