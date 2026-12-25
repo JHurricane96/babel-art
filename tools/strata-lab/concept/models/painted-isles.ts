@@ -18,19 +18,24 @@ const SPURS: Spur[][] = [
   [{ at: [-0.05, 0.02], r: 0.5, to: 1 }, { at: [0.45, 0.3], r: 0.42, to: 0.6 }, { at: [-0.5, -0.32], r: 0.4, to: 0.74 }],
 ];
 /** How wide it still is (share of the edge above) at a share of the way down. */
-const BODY = [[0, 1], [0.06, 0.985], [0.16, 0.95], [0.3, 0.84], [0.5, 0.63], [0.7, 0.41], [0.86, 0.23], [0.95, 0.13], [1, 0.07], [1.2, 0.01]], ARCH = [[0, 1], [0.08, 0.985], [0.25, 0.9], [0.5, 0.66], [0.75, 0.4], [0.92, 0.2], [1, 0.1], [1.2, 0.01]], SPUR = [[0, 1.12], [0.3, 0.92], [0.55, 0.68], [0.76, 0.42], [0.9, 0.24], [1, 0.11], [1.2, 0.01]],
+const BODY = [[0, 1], [0.06, 0.985], [0.16, 0.95], [0.3, 0.84], [0.5, 0.63], [0.7, 0.41], [0.86, 0.23], [0.95, 0.13], [1, 0.07], [1.2, 0.01]], ARCH = [[0, 1], [0.08, 0.985], [0.25, 0.9], [0.5, 0.66], [0.75, 0.4], [0.92, 0.2], [1, 0.1], [1.2, 0.01]], BLUNT = [[0, 1], [0.1, 0.96], [0.28, 0.8], [0.48, 0.6], [0.68, 0.44], [0.85, 0.3], [1, 0.13], [1.2, 0.01]], SPUR = [[0, 1.12], [0.3, 0.92], [0.55, 0.68], [0.76, 0.42], [0.9, 0.24], [1, 0.11], [1.2, 0.01]],
   line = (ps: number[][], t: number) => { for (let i = 1; i < ps.length; i++) if (t <= ps[i][0]) return lerp(ps[i - 1][1], ps[i][1], clamp((t - ps[i - 1][0]) / (ps[i][0] - ps[i - 1][0]))); return ps[ps.length - 1][1]; };
 /** The beds of the great wall they were broken out of: light ones that stand out, dark ones that the weather takes first. */
 const LIGHT = ["#d2b8a0", "#c8a994", "#dfcab2", "#ccb09a", "#bf9f8e"].map(hex), DIM = ["#7a6167", "#8a6c6b", "#6e5a62", "#937470"].map(hex), DARK = hex("#7d5b54"), STREAK = hex("#6d5652"), MOSS = hex("#66794a"), SHADE = hex("#7d7093"), ROOT = hex("#6e5443"), WATER = hex("#e6eff0"), WET = hex("#5d5a58");
 /** The same number for the same place, 0 to 1, softly from one to the next. */
 const at3 = (i: number, j: number, k: number) => h1(i * 1.37 + j * 57.31 + k * 113.77),
   soft3 = (x: number, y: number, z: number) => { const [i, j, k] = [x, y, z].map(Math.floor), [u, v, w] = [x - i, y - j, z - k].map((t) => t * t * (3 - 2 * t)); let s = 0; for (let c = 0; c < 8; c++) s += (c & 1 ? u : 1 - u) * (c & 2 ? v : 1 - v) * (c & 4 ? w : 1 - w) * at3(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2)); return s; };
-interface Bed { a: number; b: number; c: V3; hard: number }
-/** Beds from the top down, uneven: packs of thin ones between thick ones, light and dark by turns as a rule. */
-function bedsOf(ph: number, top: number, end: number, n: number): Bed[] {
+interface Bed { a: number; b: number; c: V3; hard: number; /** Its number in the finest version, by which its look is chosen. */ i: number }
+/** Beds from the top down, uneven: packs of thin ones between thick ones, light and dark by turns as a rule. From afar only `few` of the `n` are told apart: the thinnest go into the neighbour most like them, so that the others stay where they are. */
+function bedsOf(ph: number, top: number, end: number, n: number, few = n): Bed[] {
   const w = Array.from({ length: n }, (_, i) => (0.3 + 1.7 * h1(i * 5.3 + ph) ** 2) * (0.62 + (0.8 * i) / n)), all = w.reduce((a, b) => a + b, 0), out: Bed[] = [];
   let y = top, light = true;
-  w.forEach((t, i) => { const d = ((top - end) * t) / all, k = h1(i * 2.7 + ph * 3); out.push({ b: y, a: (y -= d), c: mix(light ? LIGHT[Math.floor(k * 5)] : DIM[Math.floor(k * 4)], light ? DIM[1] : LIGHT[4], 0.25 * h1(i * 9.1 + ph)), hard: light ? 0.55 + 0.45 * k : 0.35 * k }); if (h1(i * 7.7 + ph) < 0.8) light = !light; });
+  w.forEach((t, i) => { const d = ((top - end) * t) / all, k = h1(i * 2.7 + ph * 3); out.push({ b: y, a: (y -= d), c: mix(light ? LIGHT[Math.floor(k * 5)] : DIM[Math.floor(k * 4)], light ? DIM[1] : LIGHT[4], 0.25 * h1(i * 9.1 + ph)), hard: light ? 0.55 + 0.45 * k : 0.35 * k, i }); if (h1(i * 7.7 + ph) < 0.8) light = !light; });
+  while (out.length > few) {
+    let k = 1; const thick = (b: Bed) => b.b - b.a; out.forEach((b, i) => { if (i && thick(b) < thick(out[k])) k = i; });
+    const unlike = (b?: Bed) => (b ? Math.abs(b.c[0] - out[k].c[0]) + 0.02 * (thick(b) / (top - end)) : 9), j = unlike(out[k - 1]) < unlike(out[k + 1]) ? k - 1 : k + 1, [p, q] = [out[Math.min(j, k)], out[Math.max(j, k)]], w = thick(q) / (thick(p) + thick(q)), more = w > 0.5 ? q : p;
+    out.splice(Math.min(j, k), 2, { b: p.b, a: q.a, c: mix(p.c, q.c, w), hard: lerp(p.hard, q.hard, w), i: more.i });
+  }
   return out;
 }
 interface Mass {
@@ -51,33 +56,46 @@ function hang(m: Mesh, o: Mass) {
     // (a point stands at each cleft; the rest are spread between)
     A = [...from.map((a) => ((a % TAU) + TAU) % TAU), ...Array.from({ length: Math.max(4, o.n - L) }, (_, k) => ((k + 0.5 * h1(k * 3.3 + ph)) / Math.max(4, o.n - L)) * TAU)].sort((a, b) => a - b), N = A.length,
     G = A.map((a) => { const l = lobe(a), mid = from[l.k] + l.wide * Math.PI, toward = 0.5 + 0.5 * Math.cos(mid - o.deep), e = lerp(0.42 + 0.46 * h1(l.k * 8.3 + ph), 1, toward ** 4) * (1 - 0.26 * l.t * l.t); return { a, l, e, x: o.rim(a), c: Math.cos(a), s: Math.sin(a), top: o.top(a) }; }),
-    mean = (o.beds[0].b - o.beds[o.beds.length - 1].a) / o.beds.length, across = (b: Bed, i: number) => { const t = ((b.b - b.a) / mean) * (i > 0.55 * o.beds.length ? 0.6 : 1); return o.rows > 2 ? (t > 1.5 ? [0, 0.12, 0.42, 0.52, 0.76, 0.98] : t > 0.6 ? [0, 0.22, 0.6, 0.97] : [0, 0.35, 0.96]) : o.rows > 1 ? (t > 1 ? [0, 0.4, 0.85] : [0, 0.7]) : [0]; }, H = -o.end,
+    mean = (o.beds[0].b - o.beds[o.beds.length - 1].a) / o.beds.length, across = (b: Bed, i: number) => { const t = ((b.b - b.a) / mean) * (b.a < 0.45 * o.end ? 0.6 : 1); return o.rows > 2 ? (t > 1.5 ? [0, 0.12, 0.42, 0.52, 0.76, 0.98] : t > 0.6 ? [0, 0.22, 0.6, 0.97] : [0, 0.35, 0.96]) : o.rows > 1 ? (t > 1 ? [0, 0.4, 0.85] : [0, 0.7]) : [0]; }, H = -o.end,
     point = (k: number, y: number, bed: number, q: number): V3 => {
-      const g = G[k], down = clamp((g.top - y) / (g.top + H)), f = Math.max(line(o.shape, down / g.e), 0.46 * line(o.shape, down)), [X, Z] = [lerp(o.tip[0], g.x[0], f), lerp(o.tip[1], g.x[1], f)], r = Math.hypot(X - o.tip[0], Z - o.tip[1]), B = o.beds[bed], room = clamp(r / (16 * u)),
+      const g = G[k], down = clamp((g.top - y) / (g.top + H)), f = Math.max(line(o.shape, down / g.e), 0.46 * line(o.shape, down)), [X, Z] = [lerp(o.tip[0], g.x[0], f), lerp(o.tip[1], g.x[1], f)], r = Math.hypot(X - o.tip[0], Z - o.tip[1]), B = o.beds[bed], id = B.i, room = clamp(r / (16 * u)),
         // the cleft between two masses, deepest half way down; it wanders
         cleft = Math.exp(-((((1 - Math.abs(g.l.t)) * g.l.wide * r * TAU) / (5.5 * u)) ** 2)) * (0.35 + 0.65 * smooth(0, 0.25, down)) * (0.5 + 0.8 * h1(g.l.k * 4.1 + ph)),
         lobeOut = 0.07 * r * (1 - g.l.t ** 4) * (0.5 + h1(g.l.k * 6.1 + ph)) * smooth(0.02, 0.2, down),
         // blocks along a bed, each a step further out or in than the next, one in ten gone
-        along = (g.a * (30 + 60 * h1(bed * 3.1 + ph))) / TAU, b1 = h1(Math.floor(along) * 5.7 + bed * 13.1 + ph), chip = (b1 < 0.14 ? -4 : 3 * (b1 - 0.5)) * u * (0.4 + B.hard),
-        ledge = (B.hard - 0.45) * 5.2 * u * (0.5 + h1(bed * 4.9 + g.l.k * 2.3 + ph)), belly = B.hard > 0.5 ? (q <= 0 ? -0.7 : q > 0.4 && q < 0.45 && o.rows > 2 ? -1.1 * h1(bed * 6.3 + g.l.k * 1.7 + ph) : 0.45) : 1.6 * q - 0.8,
-        big = 7 * u * (soft3(X / (34 * u) + ph, y / (46 * u), Z / (34 * u)) - 0.5), small = 4.6 * u * (soft3(X / (8 * u) + ph, y / (6 * u), Z / (8 * u)) - 0.5) + 1.5 * u * (h1(k * 5.3 + bed * 9.7 + q * 31 + ph) - 0.5),
+        along = (g.a * (30 + 60 * h1(id * 3.1 + ph))) / TAU, b1 = h1(Math.floor(along) * 5.7 + id * 13.1 + ph), chip = (b1 < 0.14 ? -4 : 3 * (b1 - 0.5)) * u * (0.4 + B.hard),
+        ledge = (B.hard - 0.45) * 5.2 * u * (0.5 + h1(id * 4.9 + g.l.k * 2.3 + ph)), belly = B.hard > 0.5 ? (q <= 0 ? -0.7 : q > 0.4 && q < 0.45 && o.rows > 2 ? -1.1 * h1(id * 6.3 + g.l.k * 1.7 + ph) : 0.45) : 1.6 * q - 0.8,
+        big = 7 * u * (soft3(X / (34 * u) + ph, y / (46 * u), Z / (34 * u)) - 0.5), small = 4.6 * u * (soft3(X / (8 * u) + ph, y / (6 * u), Z / (8 * u)) - 0.5) + 1.5 * u * (h1(k * 5.3 + id * 9.7 + q * 31 + ph) - 0.5),
         d = room * (ledge + chip + belly * u + big * smooth(0, 0.12, down) + small + lobeOut) - 0.2 * Math.min(r, 34 * u) * cleft * smooth(0, 0.06, down);
       // (never out over the edge above it)
       const at: [number, number] = [X + g.c * Math.min(d, 0.5 * u + (0.05 + down) * 14 * u), Z + g.s * Math.min(d, 0.5 * u + (0.05 + down) * 14 * u)];
       return [at[0], y, at[1]];
     },
     // where a bed ends is not the same height all round
-    level = (i: number, k: number) => { if (i <= 0) return G[k].top; const b = o.beds[i - 1], t = i < o.beds.length ? Math.min(b.b - b.a, o.beds[i].b - o.beds[i].a) : b.b - b.a, g = G[k]; return Math.min(G[k].top - 0.02 * i, b.a + t * (0.55 * (h1(g.l.k * 3.7 + i * 2.1 + ph) - 0.5) + 0.5 * (soft3(g.a * 2.6 + ph, i * 3.3, 1.7) - 0.5))); };
+    level = (i: number, k: number) => { if (i <= 0) return G[k].top; const b = o.beds[i - 1], id = o.beds[Math.min(i, o.beds.length - 1)].i, t = i < o.beds.length ? Math.min(b.b - b.a, o.beds[i].b - o.beds[i].a) : b.b - b.a, g = G[k]; return Math.min(G[k].top - 0.02 * id, b.a + t * (0.55 * (h1(g.l.k * 3.7 + id * 2.1 + ph) - 0.5) + 0.5 * (soft3(g.a * 2.6 + ph, id * 3.3, 1.7) - 0.5))); };
   const rows: { p: V3[]; i: number }[] = [];
   o.beds.forEach((b, i) => { for (const q of across(b, i)) rows.push({ i, p: G.map((_, k) => point(k, lerp(level(i, k), level(i + 1, k), q), i, o.rows > 1 ? q : 0.5)) }); });
   const last = rows[rows.length - 1].p, end: V3 = [o.tip[0], o.end * 1.012, o.tip[1]];
   for (let j = 0; j + 1 < rows.length; j++) for (let k = 0; k < N; k++) {
     const q = (k + 1) % N, a = rows[j], b = rows[j + 1], ps = [a.p[k], a.p[q], b.p[q], b.p[k]], w = cross(sub(ps[1], ps[3]), sub(ps[2], ps[0])), l = Math.hypot(...w); if (l < 1e-6) continue;
     const out: V3 = [G[k].c, 0, G[k].s]; let n = mul(w, 1 / l); if (n[0] * out[0] + n[2] * out[2] + 0.001 * n[1] < 0 && Math.abs(n[1]) < 0.98) n = mul(n, -1); if (Math.abs(n[1]) >= 0.98) n = [0, Math.hypot(b.p[k][0] - o.tip[0], b.p[k][2] - o.tip[1]) > Math.hypot(a.p[k][0] - o.tip[0], a.p[k][2] - o.tip[1]) ? 1 : -1, 0];
-    const B = o.beds[b.i], light = 0.9 + 0.2 * h1(k * 3.3 + j * 7.1 + ph) * h1(Math.floor(k / 3) * 1.9 + b.i * 4.3 + ph) + 0.04 * h1(j * 2.3 + ph), deep = 1 - 0.3 * Math.exp(-((1 - Math.abs(G[k].l.t)) * 9));
+    const B = o.beds[b.i], light = 0.9 + 0.2 * h1(k * 3.3 + j * 7.1 + ph) * h1(Math.floor(k / 3) * 1.9 + o.beds[b.i].i * 4.3 + ph) + 0.04 * h1(j * 2.3 + ph), deep = 1 - 0.3 * Math.exp(-((1 - Math.abs(G[k].l.t)) * 9));
     facet(m, ps, add(n, mul(out, 0.3)), (p) => tone(o.skin(p, B.c, n[1]), light * (0.86 + 0.14 * deep)), (p) => o.open(p, n[1]) * deep, 0.3);
   }
   for (let k = 0; k < N; k++) facet(m, [last[k], last[(k + 1) % N], end], [G[k].c, -0.5, G[k].s], (p) => o.skin(p, o.beds[o.beds.length - 1].c, -0.4), 0.7);
+}
+
+/** The same rock for a small one that hangs beside the islands (rock.ts, `skystone` with `isle`): broken out of the same wall, so its beds are fewer. */
+export function looseRock(seed: number, o: { size: number; deep: number; detail: number; tip: [number, number]; rim: (a: number) => number; high: (a: number) => number }): Mesh {
+  const { size, detail } = o, ph = seed * 1.9 + 0.4, u = size / 44, m = new Mesh("solid", true);
+  const skin = (p: V3, own: V3, up: number): V3 => {
+    const a = Math.atan2(p[2], p[0]), near = p[1] - o.high(a), low = size * (0.06 + 0.3 * soft3(a * 3 + ph, 0.5, 7.7) ** 2);
+    let c = mix(own, MOSS, 0.8 * smooth(0.2, 0.6, up) * smooth(-0.6, -0.1, p[1] / o.deep) + 0.75 * smooth(-low, -0.3 * low, near) * smooth(0.3, 0.6, soft3(p[0] / (0.16 * size) + ph, p[1] / (0.25 * size), p[2] / (0.16 * size))) * (up > -0.4 ? 1 : 0));
+    c = mix(c, ROOT, 0.7 * smooth(-0.07 * size, -0.02 * size, near));
+    return tone(mix(c, SHADE, 0.32 * smooth(-0.15, -0.8, up)), mottle(p, 9 * u, ph));
+  };
+  hang(m, { n: [12, 22, 36][detail], lobes: 5, rows: [1, 2, 3][detail], ph, u, tip: o.tip, deep: Math.atan2(o.tip[1], o.tip[0]), end: -o.deep, top: o.high, rim: (a) => [Math.cos(a) * o.rim(a), Math.sin(a) * o.rim(a)], shape: BLUNT, beds: bedsOf(ph, -0.02 * size, -o.deep, 15, [7, 11, 15][detail]), skin, open: (_p, up) => (up < -0.4 ? 0.62 : 0.92) });
+  return m;
 }
 
 const islebody: Model = (seed, P) => {
@@ -111,13 +129,13 @@ const islebody: Model = (seed, P) => {
   for (let j = 0; j + 1 < lip.length; j++) for (let k = 0; k < N; k++) { const q = (k + 1) % N, a = ((k + 0.5) / N) * TAU; facet(m, [lip[j][k], lip[j][q], lip[j + 1][q], lip[j + 1][k]], j === 0 ? [0, 1, 0] : j === 1 ? [Math.cos(a), 0.4, Math.sin(a)] : [0, -1, 0], (p) => tone(j === 2 ? mix(ROOT, turf, 0.35) : mix(turf, ROOT, 0.3 * +(j === 1) * h1(k * 3.1 + ph)), (j === 1 ? 0.88 : 1) * (0.88 + 0.24 * h1(k * 1.7 + ph))), j === 2 ? 0.5 : 0.95, 0.4); }
 
   // ---- the rock itself, and what it runs out into besides its deepest point
-  const beds = bedsOf(ph, -0.4 * big, -D, [8, 17, 24][detail]), first = spurs[0], tipOf = (s: { x: number; z: number }): [number, number] => [s.x, s.z], two = kind === 2;
-  hang(m, { n: [26, 58, 90][detail], lobes: [7, 11, 13][detail], rows: [1, 1, 3][detail], ph, u: big, tip: two ? [0, 0] : tipOf(first), deep: Math.atan2(first.z, first.x), end: two ? -0.44 * D : -D, top: (a) => I.high(a) - 0.5 - (detail ? 0.55 * thick(a) : 0), rim: (a) => { const r = I.rim(a) - 0.7 * big; return [Math.cos(a) * r, Math.sin(a) * r]; }, shape: two ? ARCH : BODY, beds: two ? beds.filter((b) => b.b > -0.44 * D) : beds, skin, open });
+  const beds = bedsOf(ph, -0.4 * big, -D, 24, [12, 19, 24][detail]), first = spurs[0], tipOf = (s: { x: number; z: number }): [number, number] => [s.x, s.z], two = kind === 2;
+  hang(m, { n: [34, 68, 90][detail], lobes: 11, rows: [1, 2, 3][detail], ph, u: big, tip: two ? [0, 0] : tipOf(first), deep: Math.atan2(first.z, first.x), end: two ? -0.44 * D : -D, top: (a) => I.high(a) - 0.5 - (detail ? 0.55 * thick(a) : 0), rim: (a) => { const r = I.rim(a) - 0.7 * big; return [Math.cos(a) * r, Math.sin(a) * r]; }, shape: two ? ARCH : BODY, beds: two ? beds.filter((b) => b.b > -0.44 * D) : beds, skin, open });
   spurs.forEach((s, n) => {
     if (!n && !two) return;
     // (it stands out of the slope of the rock, no higher than that)
     const top = -0.1 * D, end = -D * s.to, w = I.turn + 0.8 * (h1(n * 3.7 + ph) - 0.5), rest = beds.filter((b) => b.b > end && b.a < top).map((b) => ({ ...b, b: Math.min(b.b, top), a: Math.max(b.a, end) })), inside = 0.93;
-    hang(m, { n: [9, 18, 22][detail], lobes: [3, 5, 5][detail], rows: [1, 1, 2][detail], ph: ph + n * 5.3, u: big * 0.8, tip: [s.x + 0.12 * s.r * Math.cos(n * 2 + ph), s.z + 0.12 * s.r * Math.sin(n * 2 + ph)], deep: n * 2.4 + ph, end, top: () => top, shape: SPUR, beds: rest, skin, open,
+    hang(m, { n: [9, 18, 22][detail], lobes: 4, rows: [1, 1, 2][detail], ph: ph + n * 5.3, u: big * 0.8, tip: [s.x + 0.12 * s.r * Math.cos(n * 2 + ph), s.z + 0.12 * s.r * Math.sin(n * 2 + ph)], deep: n * 2.4 + ph, end, top: () => top, shape: SPUR, beds: rest, skin, open,
       rim: (a) => {
         const c = Math.cos(a - w), t = Math.sin(a - w) / (s.flat ?? 0.9); let r = s.r / Math.hypot(c, t); const far = (r: number) => { const X = s.x + Math.cos(a) * r, Z = s.z + Math.sin(a) * r; return Math.hypot(X, Z) - inside * rim(Math.atan2(Z, X)); };
         if (far(r) > 0) { let lo = 0, hi = r; for (let i = 0; i < 9; i++) { const c = (lo + hi) / 2; far(c) > 0 ? (hi = c) : (lo = c); } r = Math.max(lo, 0.06 * half); }
