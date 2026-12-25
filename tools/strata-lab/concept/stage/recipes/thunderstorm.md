@@ -1,6 +1,6 @@
 # A thunderstorm that comes, goes over and leaves
 
-`scenes/squall.ts`: `--view=real` (50 s, real time: its rain comes over the fields and takes the village, the trees and then us) and `--view=pass` (58 s, sped up some
+`scenes/squall.ts`: `--view=real` (50 s, real time: its rain is 900 m off, comes over the fields and takes the village, the trees and then us) and `--view=pass` (58 s, sped up some
 six times: all of it, from the darkening in the west to the light behind it). `-bare`: no grass, people or trees; `-film`: the storm at half the size. `stormbody.ts`.
 
 ## What the owner said
@@ -17,8 +17,10 @@ six times: all of it, from the darkening in the west to the light behind it). `-
    eyes are all read from it. The first drops one sees are at that edge, not on the screen. All of it is blown by one wind (`FALL`) and is of one grey.
 2. **Rain hides.** What says "rain" is that things behind it go: hills, then the mill, the village, single trees, each paler than the one before it. So put things at different distances
    along the way it comes. The veil is worked out along each look, up to what is seen there (`VEIL`, in the last step of a frame, which knows how far off everything is).
-3. **No stripes one could count.** A plain grey veil looks like clear sky; upright stripes look like a curtain. Between them: fine leaning strokes, faint, finer the farther off, that fall.
-   (The brushes follow them, and that is what makes it look painted.) It thickens where it meets the cloud, without an edge, and stands in mist on the ground.
+3. **Rain far off is a shape, not strokes.** Tried and wrong: upright stripes all over the sky (a curtain), and an even grey (no rain at all). Right: single broad trails that hang from the
+   dark cloud, 300 to 700 m wide, soft at their sides, aloft a little ahead of where they come down, and between them **a bright strip of sky** low over the land (`TRAILS`). One of them
+   stands over the village and comes to us. No strokes farther off than some 100 m: nobody sees a drop there. They begin where one is in the rain.
+   And start with it 900 m away, not 300: from nearer it fills the sky from the first moment and nothing is seen to come.
 4. **The sky is full of weather.** The storm is the dark part of a cloudy day: heaps that grow and close up toward it, a high sheet over everything, a line of towers
    that goes on to both sides, torn cloud behind it. All of it is one body in one light and goes one way.
 5. **At its own pace.** 22 m/s in real time, as a fast one does. Sped up, not over some 110 m/s: faster, and its foot rushes over one's head.
