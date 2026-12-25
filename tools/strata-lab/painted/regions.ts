@@ -53,7 +53,7 @@ export const REGIONS: Region[] = [
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
 /** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. */
 export type Trial = false | "new" | "four";
-const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["High pass", 5600], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Glowing caves", 5000], ["Golden plains", 1800], ["Great canyon", 6800], ["Red rock towers", 1800]];
+const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["High pass", 5600], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Glowing caves", 5000], ["Great canyon", 6800], ["Red rock towers", 1800]];
 // (the islands in the morning, the wood in the water in the early afternoon, the canyon in the late afternoon: at the very end of the day it lay in blue dusk, and nothing in its far wall could be made out. In the evening all that stands on an island is black against the sky)
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
@@ -88,7 +88,7 @@ const BESIDE: Record<string, string[]> = {
     // (never the giant forest: the owner feared the two would be too alike)
     "Flooded forest": ["Jungle towers", "Rice terraces", "Golden plains"],
     "Floating islands": ["Red maple lakes", "Flower hills", "High peaks", "Giant forest"],
-    "Glowing caves": ["Flooded forest", "Golden plains", "Giant forest", "Red maple lakes", "Jungle towers", "Rice terraces"],
+    "Glowing caves": ["Flooded forest", "Great canyon", "Golden plains", "Giant forest", "Red maple lakes", "Jungle towers", "Rice terraces"],
     "High pass": ["Misty moor", "Floating islands", "High peaks", "Giant forest", "Red maple lakes", "Flower hills"],
   },
   /** How warm each is. Those that are next but one to each other, or come within sight, may not lie further apart than `CLASH`: a volcano beyond a narrow range was seen from the ice
