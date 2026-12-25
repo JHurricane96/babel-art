@@ -1,6 +1,6 @@
 # The floating islands: three ideas, and the party of four
 
-For `docs/strata-floating-islands.md`. Pictures: `scenes/isles-awe.ts` (`apart`, `fleet`, `hanging`) and the storyboard `scenes/isles-board.ts` (`b1` to `b6`). Rough; nothing here is approved until the owner says so on the board (`isles-awe`).
+For `docs/strata-floating-islands.md`. Pictures: `scenes/isles-awe.ts` (`apart`, `fleet`, `hanging`) and the storyboard `scenes/isles-board.ts` (`b1` to `b6`). Rough; nothing here is approved until the owner says so on the board (`isles-ideas`, `isles-party`).
 
 ## The three ideas, in numbers
 
