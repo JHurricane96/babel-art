@@ -22,7 +22,12 @@ export const coastWay = (s: number) => line([[0, 62], [900, 70], [1500, 58], [21
 /** How far off the way the edge is, to the right. Bay and headland by turns, some 430 m from one to the next: in the bay the way goes 13 m from the edge, and from there one sees the white wall of the headland, which stands out by 90 to 150 m. */
 export const coastEdge = (s: number) => { const t = s / 430 + 0.35 * (vnoise(s / 600, 1.5, 501) - 0.5), k = Math.floor(t), bay = 0.5 - 0.5 * Math.cos((t - k) * 6.2832), out = 90 + 60 * hash2(k, 1, 502), e = 14 + out * bay ** 1.5 + 9 * (vnoise(s / 47, 2.5, 503) - 0.5) * smooth(0.05, 0.3, bay); return lerp(lerp(e, 165, by(s, COAST.cleft, 90, 260)), 19 + 12 * vnoise(s / 130, 3.5, 502), smooth(COAST.fjord[0], COAST.fjord[0] + 300, s)); };
 /** Whether a place is down by the water: under the cliff, or on the flat the tide leaves. */
-export const shoreAt = (s: number, d: number) => d > coastEdge(s) + 5 || (d > 7 && s > COAST.sand[0] - 40 && s < COAST.sand[1] + 40 && Math.hypot(s - COAST.isle[0], d - COAST.isle[1]) > 74);
+export const shoreAt = (s: number, d: number) => d > coastEdge(s) + 5 || (d > 7 && bayAt(s, d) > 0.3 && Math.hypot(s - COAST.isle[0], d - COAST.isle[1]) > 74);
+/** How much of the bay is there where the tide goes out (0 to 1): its two ends swing out to sea in bends, and it narrows. (They depended on `s` alone: a shore as straight as a ruler, with a ridge of land on it, seen in a mark of the owner's, 2026-12-25.) */
+export function bayAt(s: number, d: number) {
+  const out = 0.28 * Math.max(0, d - 60), way = smooth(26, 150, d), a = out + way * (260 * (fbm(d / 300, 2.5, 611, 2) - 0.5) + 60 * (vnoise(d / 62, 4.5, 612) - 0.5)), b = out + way * (260 * (fbm(d / 300, 7.5, 613, 2) - 0.5) + 60 * (vnoise(d / 62, 9.5, 614) - 0.5));
+  return smooth(COAST.sand[0] - 160, COAST.sand[0] + 60, s - a) * smooth(COAST.sand[1] + 160, COAST.sand[1] - 60, s + b);
+}
 /** Valleys that end high in the fjord's far wall, since the ice went deeper than they did: metres in, how high their floor is there (m over the sea). A fall comes out of each. */
 export const HANGS: readonly (readonly [number, number])[] = [[4290, 236], [4655, 158], [4930, 262]];
 /** It rises by and by where the fjord begins. */
@@ -53,7 +58,7 @@ export function hangLip(k: number, world: (s: number, d: number) => [number, num
 }
 export const coast: NewShape = ({ x, z, base, s, d }) => {
   const sea = base + COAST.sea, W = coastWay(s), off = Math.abs(d), low = smooth(40, 6, W),
-    rough = 5.5 * (vnoise(x / 17, z / 17, 503) - 0.5) + 2.4 * (vnoise(x / 6, z / 6, 504) - 0.5), bay = smooth(COAST.sand[0] - 160, COAST.sand[0] + 60, s) * smooth(COAST.sand[1] + 160, COAST.sand[1] - 60, s), e = d - coastEdge(s) + rough - 900 * smooth(0, 0.5, bay), fj = smooth(COAST.fjord[0], COAST.fjord[0] + 420, s);
+    rough = 5.5 * (vnoise(x / 17, z / 17, 503) - 0.5) + 2.4 * (vnoise(x / 6, z / 6, 504) - 0.5), bay = bayAt(s, d), e = d - coastEdge(s) + rough - 900 * smooth(0, 0.5, bay) * smooth(62, 30, d), fj = smooth(COAST.fjord[0], COAST.fjord[0] + 420, s);
   // the land's top: turf that swells, and rises inland; in the fjord a mountain stands behind it
   let h = W + smooth(7, 40, off) * (7 * (fbm(x / 170, z / 170, 505, 2) - 0.5) + 2.2 * (vnoise(x / 34, z / 34, 506) - 0.5)) + 0.05 * Math.min(300, Math.max(0, -d - 12)) * (1 - 0.6 * low);
   // (and it falls gently to its edge, 1 in 5: were it level, the rim would hide the sea from all but a few metres of the way. The artist's, with the sum to it: 2026-12-25)
@@ -69,9 +74,10 @@ export const coast: NewShape = ({ x, z, base, s, d }) => {
   // the cleft: the sea comes in; its round head lies some 18 m from the way; both its walls go up in steps on which houses can stand
   { const a = s - COAST.cleft - 9 * Math.sin(d / 38), w = 12 + 0.05 * Math.max(0, d - 60) + 22 * smooth(140, 215, d), q = (d < 70 ? Math.hypot(a, d - 70) : Math.abs(a)) - w; if (d > 12 && q < 40) { const T: [number, number][] = [[0, 1.8], [6.5, 2], [9.5, 10], [16, 10.4], [19, 19], [25, 19.4], [28, 29], [33, 29.5], [38, 62]], g = q < 0 ? Math.max(-5, 1.8 + 2.2 * q) : line(T, q + 0.55 * rough + 3 * (vnoise(x / 30, z / 30, 520) - 0.5)); h = Math.min(h, g); } }
   // the bay where the sea goes out: a floor of wet sand, water in its hollows; an island one can walk to
-  { const f = bay; if (f > 0) { const sand = 0.28 + 0.5 * (vnoise(x / 34, z / 15, 514) - 0.5) + 0.12 * (vnoise(x / 6, z / 3, 515) - 0.5), o = Math.hypot(s - COAST.isle[0], d - COAST.isle[1]) + 14 * (vnoise(x / 40, z / 40, 516) - 0.5), isle = 74 * smooth(82, 6, o) ** 0.85 * (1 + 0.12 * (vnoise(x / 9, z / 9, 521) - 0.5)) - 0.5, flat = Math.max(sand - 0.012 * Math.max(0, d - 620), isle); if (d > 7) h = lerp(h, flat, f * smooth(7, 34, d)); else h = lerp(h, W, f * smooth(30, 8, off)); } }
+  { const f = bay; if (f > 0) { const sand = 0.28 + 0.5 * (vnoise(x / 34, z / 15, 514) - 0.5) + 0.12 * (vnoise(x / 6, z / 3, 515) - 0.5), o = Math.hypot(s - COAST.isle[0], d - COAST.isle[1]) + 14 * (vnoise(x / 40, z / 40, 516) - 0.5), isle = 74 * smooth(82, 6, o) ** 0.85 * (1 + 0.12 * (vnoise(x / 9, z / 9, 521) - 0.5)) - 0.5, flat = Math.max(sand - 0.012 * Math.max(0, d - 560 - 300 * (fbm(s / 330, 4.5, 615, 2) - 0.5) - 70 * (vnoise(s / 70, 6.5, 616) - 0.5)), isle); if (d > 7) h = lerp(h, flat, f * smooth(7, 34, d)); else h = lerp(h, W, f * smooth(30, 8, off)); } }
   // the fjord's other wall, some 190 m away
-  if (fj > 0) { const o = d - coastEdge(s) - 190 - 60 * (vnoise(s / 300, 7.5, 517) - 0.5); if (o > -20 && o < 2600) { const ends = smooth(2500, 1500, o + 500 * (fbm(s / 420, 3.5, 524, 2) - 0.5)); h = Math.max(h, -11 + ends * grown(s) * (11 + farWall(s, o, x, z)) - 11 * (1 - ends)); } }
+  // (it begins in bends too, and rises out of the sea: it stood there at once, along a straight line)
+  if (s > COAST.fjord[0] - 420) { const o = d - coastEdge(s) - 190 - 60 * (vnoise(s / 300, 7.5, 517) - 0.5), begins = s - 90 - 460 * (fbm(d / 360, 3.5, 617, 2) - 0.5); if (o > -20 && o < 2600 && grown(begins) > 0) { const ends = smooth(2500, 1500, o + 500 * (fbm(s / 420, 3.5, 524, 2) - 0.5)); h = Math.max(h, -11 + ends * grown(begins) * (11 + farWall(s, o, x, z)) - 11 * (1 - ends)); } }
   // the way itself
   h = lerp(h, W + 0.15 * (vnoise(x / 5, z / 5, 519) - 0.5), smooth(12, 6, off));
   return { h: sea + h, level: sea };

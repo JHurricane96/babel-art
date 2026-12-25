@@ -45,6 +45,8 @@ export const REGIONS: Region[] = [
   { name: "Floating islands", biomes: ["Floating islands", "Cloud valley"], zones: { [Z.ALPINE]: 1, [Z.OCEANIC]: 0.6, [Z.CONTINENTAL]: 0.5, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.SANDSTONE },
 ];
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
+/** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. */
+export type Trial = false | "new" | "four";
 const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["Sea cliffs", 6800], ["Flower hills", 1800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800], ["Red maple lakes", 1800], ["Floating islands", 6800]];
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
@@ -119,17 +121,18 @@ export interface Route {
   led?: [number, number][];
 }
 /** Chooses the day: where on the world's journey it begins, and the order of the countries. */
-function choose(w: World2D, coarse: [number, number][], coarseAt: number[], trial = false): Route {
+function choose(w: World2D, coarse: [number, number][], coarseAt: number[], trial: Trial = false): Route {
   const n = w.n,
     all = coarseAt[coarseAt.length - 1],
-    orders = trial ? [TRIAL.map(([n]) => AT[n])] : ORDERS,
-    long = Math.min(trial ? TRIAL.reduce((a, [, m]) => a + m, 0) : DAY, all),
+    T = TRIAL.filter(([n]) => trial !== "four" || !(n === "Floating islands" || n === "Red maple lakes")),
+    orders = trial ? [T.map(([n]) => AT[n])] : ORDERS,
+    long = Math.min(trial ? T.reduce((a, [, m]) => a + m, 0) : DAY, all),
     seed = w.seed % 100000,
     STEP = 500,
     cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / w.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / w.cell))),
     pts = Array.from({ length: Math.floor(all / STEP) + 1 }, (_, i) => pointAt(coarse, coarseAt, i * STEP)),
     zone = pts.map(([x, z]) => w.zone[cell(x, z)]),
-    share = REGIONS.map((r) => (trial ? (TRIAL.find(([n]) => n === r.name)?.[1] ?? 0) : LIES[r.name][1])),
+    share = REGIONS.map((r) => (trial ? (T.find(([n]) => n === r.name)?.[1] ?? 0) : LIES[r.name][1])),
     sum = (trial ? orders[0] : share.map((_, i) => i).slice(0, N12)).reduce((a, q) => a + share[q], 0),
     /** How well a country would do at a place of the way. */
     fits = REGIONS.map((r) => zone.map((z) => Math.min(1.2, r.zones[z] ?? 0))),
@@ -187,7 +190,7 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
   return best!;
 }
 /** The land of a day, in countries: the world as it was made, its journey, the day chosen on it, and the land under all of it readied. Changes `w`. */
-export function countries(w: World2D, trial = false): LandData {
+export function countries(w: World2D, trial: Trial = false): LandData {
   const L0 = landFromWorld(w);
   setLand(L0);
   shaped();
