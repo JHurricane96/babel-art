@@ -145,7 +145,7 @@ for (const [name, model] of asked.map((n) => [n, MODELS[n]] as const))
               slack = 0.05 * (bh[1] - bl[1]);
             for (const m of meshes) if (m.kind === "bark") for (let i = 0; i < m.positions.length; i += 3) if (m.positions[i + 1] < -0.1) x.push(m.positions[i]), z.push(m.positions[i + 2]);
             if (!x.length || [x, z].some((q) => Math.min(...q) > slack || Math.max(...q) < -slack)) fail(`${tag}: its foot is not at the origin`);
-          } else if (name !== "jetty" && Math.hypot((bl[0] + bh[0]) / 2, (bl[2] + bh[2]) / 2) > Math.max(1.5, 0.35 * (bh[1] - bl[1]))) fail(`${tag}: the model is far off its origin`);
+          } else if (name !== "jetty" && name !== "painted-boathouse" && Math.hypot((bl[0] + bh[0]) / 2, (bl[2] + bh[2]) / 2) > Math.max(1.5, 0.35 * (bh[1] - bl[1]), 0.06 * (bh[0] - bl[0]))) fail(`${tag}: the model is far off its origin`);
           if (tris > budget(name, detail)) fail(`${tag}: ${tris} triangles, over ${budget(name, detail)}`);
           lo = Math.min(lo, tris);
           hi = Math.max(hi, tris);

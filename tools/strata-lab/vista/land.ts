@@ -16,6 +16,8 @@
 // Vista's axes: x east, z north (the world map's rows run south, so they are turned over).
 import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { WATER, type World2D } from "../../../engine/strata/world2d";
+import { Bench, type Climb } from "./bench";
+import { Cut, type Gorge } from "./gorge";
 import { KIND, TREE_KINDS, TREE_OF, fbm, hash2, smooth, vnoise } from "./common";
 
 export interface Place {
@@ -43,7 +45,11 @@ export interface LandData {
   /** Which region each cell lies in, if the land has any (../painted/regions.ts). */
   region?: Uint8Array;
   /** The day's way over it, if it has been chosen with the land (../painted/regions.ts, Route). */
-  route?: { coarse: [number, number][]; coarseAt: number[]; from: number; parts: { region: number; to: number }[] };
+  route?: { coarse: [number, number][]; coarseAt: number[]; from: number; parts: { region: number; to: number }[]; led?: [number, number][] };
+  /** Paths cut into it, each up to a high place of the day's walk (../painted/climb.ts). */
+  climbs?: Climb[];
+  /** A gorge cut into it across the road, for a trunk to lie over (../painted/road.ts). */
+  gorge?: Gorge;
   /** What setLand works out from the rest (kept with the land once worked out, so the threads it
    * is sent to need not work it out again). */
   derived?: { terr: Float32Array; mesa: Float32Array; bucketN: number; bucketStart: Int32Array; bucketList: Int32Array };
@@ -226,9 +232,26 @@ const BUCKET = 400;
 let bucketN = 0,
   bucketStart: Int32Array = new Int32Array(0),
   bucketList: Int32Array = new Int32Array(0);
+/** The path cut into this land, if there is one; and the land without it, for as long as something is worked out that has to come out the same with it and without (../painted/road.ts). */
+let benches: Bench[] = [],
+  gorge: Cut | undefined;
+export function uncut<T>(f: () => T): T {
+  const was = benches,
+    deep = gorge;
+  benches = [];
+  gorge = undefined;
+  try {
+    return f();
+  } finally {
+    benches = was;
+    gorge = deep;
+  }
+}
 /** Use this land (in each thread that asks). */
 export function setLand(d: LandData) {
   L = d;
+  benches = (d.climbs ?? []).map((c) => new Bench(c));
+  gorge = d.gorge && new Cut(d.gorge);
   WETTOP = new Float32Array(d.n * d.n).fill(-1e9);
   for (let i = 0; i < d.n * d.n; i++)
     if (d.wet[i] > -1e8) {
@@ -359,6 +382,18 @@ function bank(d: LandData, x: number, z: number, u: number, v: number) {
 }
 /** The ground's height at (x, z); the water there (G.level) and the nearest river (G.river, G.rw). */
 export function ground(x: number, z: number) {
+  if (!byPath(x, z)) return sharp(x, z);
+  // (By a path that is cut into a slope the land has edges, and it is drawn from a point every two metres: an edge that runs across that lattice stood in teeth, a point of the lattice being now on the one side of it
+  // and now on the other. So there it is the mean of as much ground as a point stands for.)
+  let h = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) h += (i && j ? 1 : 2) * sharp(x + i * 1.3, z + j * 1.3);
+  return (h + 4 * sharp(x, z)) / 16;
+}
+function byPath(x: number, z: number) {
+  for (const b of benches) if (b.near(x, z)) return true;
+  return false;
+}
+function sharp(x: number, z: number) {
   const d = L!,
     n = d.n,
     u = x / d.cell - 0.5,
@@ -481,10 +516,15 @@ export function ground(x: number, z: number) {
   if (dr < rw) h = Math.min(h, lv - 0.3 - 1.8 * (1 - (dr / rw) ** 2));
   // (A river in a hollow below the water beside it would cut the bank, and that water stand over it.)
   if (bankB > 0 && h < bankH) h += (bankH - h) * bankB * smooth(0, 1, bankW - 0.3 - lv);
+  for (const b of benches) if (b.near(x, z)) h = b.height(x, z, h);
+  const deep = gorge?.near(x, z) ? gorge : undefined;
+  if (deep) h = deep.height(x, z, h);
   let level = -1e9;
   if (lake > -1e8 && h < lake) level = lake;
   if (sea && h < 0) level = Math.max(level, 0);
   if (dr < rw + 2.5 && h < lv) level = Math.max(level, lv);
+  // (the stream at the bottom of the gorge)
+  if (deep && deep.level > h) level = Math.max(level, deep.level);
   // (standing water of a region's own: a lake like any other)
   const own = shaper && shaper.level > h && shaper.level > level;
   if (own) level = lake = shaper!.level;

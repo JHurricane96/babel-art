@@ -62,9 +62,12 @@
 //   jumps   how long a jump is waited for, and is anything missing after its first picture, or changes, wherever one turns? (--places=4,1,5 --look; on a real card for the times)
 //   legs    the same for several stretches in one go, each frame a thirtieth of a second on (--legs=27.7x6,31.8x30 --s=20): one version against another, on a real card; 20.72x1-sand: without the sand on the wind, 14.2x1-birds: without the birds; --call=lapwing: these feed near by where they are to be compared
 //   welcome does whoever lives at a place stand there in its first picture? At every place of the day: who is there at first, who joins later, and does anybody join at once and in full view (--patient --with=&sketch, as on the page)
+//   decks   what the road goes over that is not the land, a trunk or a bridge: does the eye keep to it, at its height, slowly and without a jolt, at every pace and set down on it, and do people walk on it? By
+//           arithmetic, without a page (--days=3 --paces=1,6,30; --blind: as if nobody asked for it, which has to fail)
+//   jolts   is the camera ever thrown up or down on the walk, and does the view ever turn by jerks? The whole road of so many days, frame by frame, by arithmetic with the page's own code, in seconds and without a page (--days=3 --paces=1,6,30 --starts=4: from so many places some metres apart)
 //   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 or --at=km --pace=6 --s=30; --most=100 ms). And is anything built made more than once?
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|decks|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -125,6 +128,39 @@ let day = "";
 if (existsSync(join(from, "worlds.mjs")) && !args.includes("--make") && !/make|land=old/.test(opt("with", ""))) {
   const seed = opt("seed", "20261223"), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, "--days=1"], { encoding: "utf8" });
   day = readFileSync(join(said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), `${seed}.bin`)).toString("base64");
+}
+// (on GitHub's machines the packages lie by the version that is looked at, not by these checks: fan.mjs --of)
+const esbuild = () => createRequire(join(from, "build.mjs"))("esbuild");
+if (what.includes("decks")) {
+  // (what the road goes over that is not the land, by arithmetic with the page's own code: --days=3 --paces=1,6,30)
+  const { build } = esbuild(), out = join(dir, "decks.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)); let bad = 0, n = 0;
+  await build({ stdin: { contents: 'export { decks } from "./sums/decks";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { decks } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`, all = decks(join(at, `${name}.bin`), opt("paces", "1,6,30").split(",").map(Number), args.includes("--blind"));
+    if (!all.length) console.log(`     ${name}: no deck`);
+    for (const q of all) { n++; console.log(`     ${name}: ${q.kind.split(":")[0]}, ${q.long.toFixed(0)} m long, at ${q.km.toFixed(2)} km of the day`); for (const [ok, text] of q.said) { if (!ok) bad++; console.log(`${ok ? "ok  " : "BAD "} ${text}`); } }
+  }
+  if (!n) bad++, console.log("BAD  no deck on any of these days");
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+if (what.includes("jolts")) {
+  // (the whole road of so many days, by arithmetic, with the page's own code: no page is opened. --days=3 --paces=1,6,30; --blind: with the look ahead and the turning as they were, which has to fail)
+  const { build } = esbuild(), out = join(dir, "jolts.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), t0 = Date.now(); let bad = 0;
+  await build({ stdin: { contents: 'export { jolts } from "./sums/jolts";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { jolts } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
+    for (const r of jolts(join(at, `${name}.bin`), opt("paces", "1,6,30").split(",").map(Number), args.includes("--blind"), Number(opt("starts", 1)))) {
+      if (r.found.length || r.jerks.length) bad++;
+      console.log(`${r.found.length || r.jerks.length ? "BAD " : "ok  "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km${r.from ? `, begun ${r.from.toFixed(1)} m on` : ""}: ${r.found.length} jolts over 5 cm; it climbs or sinks ${(100 * r.step).toFixed(0)} cm a frame at most and is never nearer than ${r.over.toFixed(1)} m to the land${r.found.map((q) => `\n        ${q.day.toFixed(3)} km of the day (${q.way.toFixed(3)} of the way): ${q.cm.toFixed(0)} cm`).join("")}
+      the view: ${r.jerks.length} jerks; it turns by ${r.turned.toFixed(1)} and tips by ${r.tipped.toFixed(1)} degrees a second at most, and by ${r.hard.toFixed(1)} more or less from one frame to the next${r.against.length ? `; it goes round the other way than the road at ${r.against.map((k) => k.toFixed(3)).join(", ")} km` : ""}${r.jerks.slice(0, 12).map((q) => `\n        ${q.day.toFixed(3)} km of the day (${q.way.toFixed(3)} of the way): by ${q.by.toFixed(1)}`).join("")}`);
+    }
+  }
+  console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
 }
 const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH);
 let bad = 0;
@@ -220,7 +256,7 @@ try {
   }
   if (what.includes("sameland")) {
     // (a map and three figures were once worked out on land without the countries' shapes, and nothing said so: sums/opened.ts)
-    const { build } = await import("esbuild"), out = join(dir, "sums.mjs"), file = join(dir, "day.bin");
+    const { build } = esbuild(), out = join(dir, "sums.mjs"), file = join(dir, "day.bin");
     await build({ stdin: { contents: 'export * from "./sums/opened"; export { G, ground } from "../vista/land"; export { firstTo, plots, road } from "./road"; export { shaped } from "../vista/land";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
     writeFileSync(file, Buffer.from(day, "base64"));
     const sums = await import(out), d = sums.openDay(file), seed = Number(opt("seed", "20261223")), R = sums.road(d.journey, sums.firstTo(d.spots, d.end), d.spots.map(({ x, z, at }) => ({ x, z, at }))), Q = sums.plots(R, d.spots, seed);

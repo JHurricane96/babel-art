@@ -3,17 +3,18 @@
 import { BIOMES } from "../../../engine/strata/biomes";
 import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
 import type { Point } from "../vista/grids";
+import { floodedAt } from "./regions";
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
-  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket"];
+  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift"];
 export const LAND_NAMES: Record<number, string> = Object.fromEntries(NAMES.map((n, i) => [400 + i, n]));
 const kindOf = (n: string) => 400 + NAMES.indexOf(n);
 /** Those that no wind moves, and what they are asked for besides. */
 export const isStiff = (kind: number) => ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "serac", "lichen-boulder", "mosshummock", "waterlily"].includes(LAND_NAMES[kind]),
   landParams = (kind: number): Record<string, string> => (["hoodoo", "arch"].includes(LAND_NAMES[kind]) ? { tint: "#b5623c" } : LAND_NAMES[kind] === "termite" ? { earth: "#a4552f" } : {});
 /** What reaches much further to the sides than up: it is made, and stands here, as if it were so many times as tall (trees.ts packs no point further out than twice the height). */
-const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, waterlily: 8.5, drybush: 1.4, thicket: 1.1 };
+const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, thrift: 3, waterlily: 8.5, drybush: 1.4, thicket: 1.1 };
 export const wideOf = (kind: number) => WIDE[LAND_NAMES[kind]] ?? 1;
 /** How much further than others one keeps from its middle (m): a thicket is ten metres long. */
 const THICKET = kindOf("thicket");
@@ -117,6 +118,11 @@ const COVER: Record<string, Rule[]> = {
   "Green hills": [POPPIES(0.3)],
   "Giant forest": [MOSS(0.5), BRACKEN(0.7)],
   "Red maple lakes": [LILIES(0.8), BRACKEN(0.25)],
+  "Sea cliffs": [TUSSOCK(0.3), drift("thrift", 0.8, [0.2, 0.3], [5, 12], 0.4)],
+  "Great canyon": [SPINIFEX(0.12), TUSSOCK(0.1)],
+  "Misty moor": [COTTON(0.5), TUSSOCK(0.5), BRACKEN(0.3), MOSS(0.15)],
+  "Flooded forest": [LOTUS(0.9), LILIES(0.8)],
+  "Floating islands": [TUSSOCK(0.35)],
 };
 const RULES: Record<string, Rule[]> = {
   "Ice sheet": [t("serac", 210, 0.5, [3, 9], { n: [4, 12], spread: 16, steep: 0.8, snow: true })],
@@ -156,6 +162,10 @@ const RULES: Record<string, Rule[]> = {
   "Jungle among limestone towers": [t("kapok", 110, 0.45, [26, 33], { steep: 0.7 }), l("heliconia", 8, 0.55, [1.6, 3.4], { patch: [22, 0.36], n: [1, 3], spread: 3 })],
 };
 Object.assign(RULES, {
+  "Sea cliffs": [t("krummholz", 60, 0.2, [1.6, 3.4])],
+  "Great canyon": [PEAR(0.12)],
+  // (where they stand is for `floodedAt` to say)
+  "Flooded forest": [t("rootwood", 12.5, 0.72, [12, 16], { wet: true })],
   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
   "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8]), t("thicket", 56, 0.5, [2.6, 4.3], { n: [1, 2], patch: [190, 0.6] })],
   "Jungle towers": [t("kapok", 130, 0.5, [26, 34], { steep: 0.6 }), t("bamboo", 10, 0.55, [6, 12], { patch: [60, 0.2], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
@@ -229,6 +239,8 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
         if (hash2(c, r, salt + 2) >= most) continue;
         const x = (c + 0.1 + 0.8 * hash2(c, r, salt)) * C,
           z = (r + 0.1 + 0.8 * hash2(c, r, salt + 1)) * C;
+        // (the wood that stands in the water leaves lanes and a lake open; and is in no other water)
+        if (any.of === "rootwood" && hash2(c, r, salt + 12) > floodedAt(x, z)) continue;
         if (patchy !== undefined && patch(any.patch![0], x, z, salt) < patchy) continue;
         const i = at(x, z),
           water = land(i) === 255,
@@ -260,11 +272,11 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             deep = sunk ? (depth(j) / 255) * wade : 0,
             up = q.float ? 0 : steep(px, pz),
             ground = what(j);
-          if ((q.float ? !sunk || deep < 0.12 || deep > 1.7 : sunk && !(q.wet && deep < 1)) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
+          if ((q.float ? !sunk || deep < 0.12 || deep > (floodedAt(px, pz) >= 0 ? 3.6 : 1.7) : sunk && !(q.wet && deep < (q.of === "rootwood" ? 3.4 : 1))) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
             tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
-          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : 2.4 + 0.28 * tall)) continue;
+          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
           // (and one in three of the termites' hills has a thicket at its side)
           if (q.of === "termite" && BIOMES[b]?.name === "Golden plains" && hash2(c, r, salt + 10) < 0.34) thicket(px + Math.cos(a) * 5.2, pz + Math.sin(a) * 5.2, Math.floor(6 * hash2(c, r, salt + 11)), u);

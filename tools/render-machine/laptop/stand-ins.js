@@ -121,7 +121,7 @@ export const execFileSync = (cmd, args = []) => {
     let f, chain = Promise.resolve(), n = 0;
     const add = async (jpeg) => {
       const b = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }));
-      f ??= await makeFilm({ w: b.width & ~1, h: b.height & ~1, fps, name: basename(file), secs: JOB.secs ?? 20 });
+      f ??= await makeFilm({ w: b.width & ~1, h: b.height & ~1, fps, name: basename(file), secs: JOB.secs ?? 20, mbps: JOB.mbps });
       await f.add(b);
       g.drawImage(b, 0, 0, 96, 54);
       b.close();

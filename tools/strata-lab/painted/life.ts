@@ -24,6 +24,7 @@ const BIRDS: Record<string, Bird> = {
   goose: { size: 2, beat: 7.5, glide: 0.08, neck: 0.9, chord: 1.15, span: 1.05, back: "#5c554c", belly: "#d8cfbe" },
   crane: { size: 2.4, beat: 5.5, glide: 0.2, neck: 1.1, chord: 1.2, span: 1.2, back: "#a9b0b6", belly: "#e6e6e2" },
   eagle: { size: 2, beat: 4, glide: 0.93, neck: 0.1, chord: 2, span: 1.3, back: "#453a30", belly: "#8f8270" },
+  gull: { size: 1.4, beat: 6, glide: 0.75, neck: 0.1, chord: 1.1, span: 1.25, back: "#f4f4f0", belly: "#ffffff" },
   kite: { size: 1.8, beat: 5, glide: 0.88, neck: 0.05, chord: 1.6, span: 1.25, back: "#7a4d38", belly: "#b8a590" },
 };
 
@@ -42,6 +43,12 @@ const LIVES: Record<string, Partial<Record<Habit, [bird: string, every: number, 
   "Jungle towers": { stream: ["parakeet", 38, 16, 36] },
   "Giant forest": { stream: ["finch", 70, 16, 34] },
   "Red maple lakes": { skein: ["goose", 60, 7, 17] },
+  // (gulls wait for the owner's yes: { stream: ["gull", 45, 12, 30], circle: ["gull", 60, 4, 9] })
+  "Sea cliffs": {},
+  "Great canyon": { circle: ["eagle", 55, 1, 3] },
+  "Misty moor": { skein: ["crane", 80, 3, 9] },
+  "Flooded forest": { skein: ["egret", 55, 4, 10], stream: ["parakeet", 60, 6, 14] },
+  "Floating islands": { circle: ["eagle", 60, 1, 2] },
 };
 for (const r of REGIONS) if (!LIVES[r.name]) throw new Error(`which birds has ${r.name}?`);
 /** The birds of a biome (none where it is no country of the walk). */

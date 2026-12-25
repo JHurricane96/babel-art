@@ -1,9 +1,17 @@
 // The day's way as it is walked, found once for the whole day, and all that is built along it. So a day has one way, one row of houses, and the trees keep clear of the same lanes, whoever comes to it from
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
-import { hash2 } from "../vista/common";
+import { CAIRN, ROPE, marksHere, marksOf } from "./marks";
+import { CANYON, rimAt } from "./newlands";
+import { placed } from "./regions";
+import { hash2, smooth } from "../vista/common";
+import type { Climb } from "../vista/bench";
 import { type Journey, append, cumulativeOf, pointAt, refine, tailOf, walls } from "../vista/journey";
-import { G, ground } from "../vista/land";
-import { cut } from "./glide";
+import { G, biomeAt, ground, land, uncut } from "../vista/land";
+import { type Gorge, gorgeAt } from "../vista/gorge";
+import { BIOMES } from "../../../engine/strata/biomes";
+import { type Deck, closely, deckPace } from "./decks";
+import { BEHIND, cut } from "./glide";
+import { giantWay } from "../concept/models/painted-giant";
 import { site } from "./sites";
 import type { Spot } from "./survey";
 
@@ -20,6 +28,10 @@ export interface Road {
   spurs: (Spur | undefined)[];
   /** So far along the day's walk it is found (m). */
   to: number;
+  /** Where it climbs to a high place and comes down again (climb.ts), m along it: from, the top, to; and which way one looks from there. */
+  climbs?: { from: number; top: number; to: number; az: number; look: number[] }[];
+  /** Where it goes over something other than the land (decks.ts), one after another. */
+  decks?: Deck[];
 }
 export interface Spur {
   /** From where it leaves the road up to the place, and from the place to where it comes to it again. */
@@ -59,16 +71,161 @@ export const firstTo = (places: { at: number }[], end: number) => whole(places[p
 export const whole = (to: number, end: number) => Math.min(end, Math.ceil(to / 2500) * 2500);
 /** Points to a sixteenth of a metre: so a road is the same to the last bit whether it was found just now or came with the day's file (pack.ts). */
 const even = (w: Way): Way => w.map(([x, z]) => [Math.round(x * 16) / 16, Math.round(z * 16) / 16]);
-export function road(j: Journey, total: number, places: Spot[]): Road {
+/** At a metre of the road: whether it is on the climb there (0 to 1), how near its top (0 to 1), and which way one looks. */
+export function climbAt(R: Road | undefined, m: number): { on: number; top: number; az: number } {
+  const c = R?.climbs?.find((c) => m >= c.from - 40 && m <= c.to + 40);
+  if (!c) return NOT;
+  const u = Math.max(0, Math.min(c.look.length - 1.001, ((m - c.from) / (c.to - c.from)) * (c.look.length - 1))),
+    i = Math.floor(u);
+  return { on: smooth(c.from - 40, c.from + 50, m) * (1 - smooth(c.to - 50, c.to + 40, m)), top: Math.exp(-(((m - c.top) / 26) ** 2)), az: c.look[i] + (c.look[i + 1] - c.look[i]) * (u - i) };
+}
+const NOT = { on: 0, top: 0, az: 0 };
+/** How fast one goes there who would go `v` elsewhere: no faster than one can follow its bends, and slowly by the place one came for. */
+export const climbPace = (v: number, c: { on: number; top: number }) => (v + (Math.min(v, 15) - v) * c.on) * (1 - 0.7 * c.top);
+/** And how far behind the way the eye comes (s): closer, or it would fly past the bends. */
+export const climbBehind = (c: { on: number }) => BEHIND - 0.25 * c.on;
+/** How fast one goes at a metre of the road who would go `v` elsewhere (and `own` on the level), and how far behind the way the eye comes there (s): slower and closer on the climb and on a deck. (For the walk, its look ahead and the checks.) */
+export const goes = (R: Road | undefined, m: number, v: number, own: number) => deckPace(R, m, climbPace(v, climbAt(R, m)), own),
+  comes = (R: Road | undefined, m: number) => Math.min(climbBehind(climbAt(R, m)), BEHIND - 0.3 * closely(R, m));
+/** `climb`: the path up to a high place, which the road goes by (climb.ts). It is found on the land without it, and then led over it: so it is the same road before the path is cut and after. */
+export function road(j: Journey, total: number, places: Spot[], climbs: Climb[] = [], gorge?: Gorge): Road {
+  const R = uncut(() => level(j, total));
+  // (first the canyon's lookout: the climbs are found on a road that goes there already)
+  lookout(R);
+  // (the last first: each is told in metres of the road without any)
+  for (const c of climbs.slice().sort((a, b) => b.from - a.from)) if (c.to < R.at[R.at.length - 1]) over(R, c);
+  if (gorge) crossing(R, gorge);
+  R.spurs = places.map((p) => (p.on === undefined ? spur(R, p) : undefined));
+  return R;
+}
+/** Leads the road along another path between two metres of it. Where that begins and ends now, and where every other metre of the road has gone. */
+function through(R: Road, path: Way, from: number, to: number): { a: number; b: number; first: number } {
+  const before = piece(R, 0, from),
+    after = piece(R, to, R.at[R.at.length - 1]),
+    way = even([...before.slice(0, -1), ...path, ...after.slice(1)]),
+    at = cumulativeOf(way),
+    a = at[before.length - 1],
+    b = at[before.length + path.length - 2],
+    // (what lies along the piece it takes the place of, lies along the path)
+    of = (m: number) => (m <= from ? Math.min(m, a) : m >= to ? b + m - to : a + ((m - from) / (to - from)) * (b - a));
+  R.way = way;
+  R.at = at;
+  R.knots = R.knots.map(([m, d]) => [of(m), d]);
+  // (what the road goes over already lies elsewhere along it now)
+  R.climbs &&= R.climbs.map((c) => ({ ...c, from: of(c.from), top: of(c.top), to: of(c.to) }));
+  R.decks &&= R.decks.map((d) => ({ ...d, from: of(d.from), mid: of(d.mid), to: of(d.to) }));
+  return { a, b, first: before.length - 1 };
+}
+/** Leads the road over a climb. */
+function over(R: Road, c: Climb) {
+  const { a, b, first } = through(R, c.path.map(([x, z]): [number, number] => [x, z]), c.from, c.to);
+  R.climbs = [{ from: a, top: R.at[first + c.top], to: b, az: c.az, look: c.look }, ...(R.climbs ?? [])].sort((c, d) => c.from - d.from);
+}
+/** A trunk that has fallen over a gorge of the giant forest (the model tells its way itself: x along it, 0 at its middle), and how fast one goes on it at most, at 1x and at 30x (m/s; the Vista lead, 2026-12-25), and on the rope bridge. */
+const SPAN = 34,
+  TRUNK = giantWay(SPAN),
+  ON_TRUNK: Deck["pace"] = [1.35, 5],
+  ON_ROPES: Deck["pace"] = [0.9, 10],
+  /** The road runs up to a deck and away from it as straight as it lies, for so many metres; and turns to that from so far off. */
+  STRAIGHT = 6,
+  BEND = 50;
+/** Where the day's gorge is to be, across a road that is known: in the giant forest, away from the views and from the climb, and not where its bottom would lie below the sea. (Once, when the day's file is made: a page
+ * that finds none has a day without.) */
+export const gorge = (R: Road, places: Spot[]): Gorge | undefined => {
+  const last = places.length ? metreOf(R, places[places.length - 1].at) : 0,
+    dry = (x: number, z: number) => {
+      const h = ground(x, z);
+      return G.level > h;
+    };
+  return gorgeAt(R, ground, dry, (s, x, z) => s > 300 && s < last - 300 && !R.climbs?.some((c) => s > c.from - 300 && s < c.to + 300) && BIOMES[biomeAt(x, z)]?.name === "Giant forest" && places.every((p) => Math.hypot(p.x - x, p.z - z) > 200) && ground(x, z) > 24);
+};
+/** Where along the road one is nearest to a place; nothing if it goes by further off than `most`. */
+function nearestOn(R: Road, x: number, z: number, most: number) {
+  let s = 0,
+    least = 1e9;
+  for (let m = 0; m < R.at[R.at.length - 1]; m += least > 200 ? 100 : 0.5) {
+    const [px, pz] = pointAt(R.way, R.at, m),
+      off = Math.hypot(px - x, pz - z);
+    if (off < least) (least = off), (s = m);
+    else if (least < most && off > least + 60) break;
+  }
+  return least <= most ? s : undefined;
+}
+/** Lays the trunk over the gorge, and the road over that. */
+function crossing(R: Road, g: Gorge) {
+  const s = nearestOn(R, g.x, g.z, 20);
+  if (s === undefined) return;
+  const { from: x0, to: x1, ys, step } = TRUNK,
+    a = s - SPAN / 2 - BEND,
+    b = s + SPAN / 2 + BEND,
+    p = (u: number): [number, number] => [g.x + g.dx * u, g.z + g.dz * u];
+  lay(R, a, b, [pointAt(R.way, R.at, a), p(x0 - STRAIGHT), p(x0), p(x0 / 2), p(0), p(x1 / 2), p(x1), p(x1 + STRAIGHT), pointAt(R.way, R.at, b)], [
+    { is: { kind: "trunk", site: `trunk:${g.rim.toFixed(2)}`, half: TRUNK.half, pace: ON_TRUNK }, at: [2, 4, 6], line: ys.map((h, i) => [...p(Math.min(x1, x0 + i * step)), g.rim + h]) },
+  ]);
+}
+/** The canyon's lookout, a piece of the plain that stands by itself: the road goes over to it on its rope bridge, round the stones up there, and back over the same bridge. */
+function lookout(R: Road) {
+  const [ss, , gap] = CANYON.lookout,
+    land = "Great canyon",
+    rim = rimAt(ss),
+    o = placed(land, ss, 0),
+    s = o && nearestOn(R, o.x, o.z, 12);
+  if (!o || s === undefined) return;
+  // (so far along the way from there, and so far out)
+  const p = (on: number, out: number): [number, number] => [o.x + o.on[0] * on + o.out[0] * out, o.z + o.on[1] * on + o.out[1] * out],
+    { span, at: high, out } = ROPE(rim, gap),
+    // (it leaves the way in a bend as wide as there is room for)
+    w = Math.min(40, Math.max(14, rim - 6)),
+    leave = [-1, -0.62, -0.3, -0.08].map((k, i) => p(k * w, [0, 0.08, 0.3, 0.62][i] * w)),
+    over = [out(-0.5), out(-0.25), out(0), out(0.25), out(0.5)].map((d) => p(0, d)),
+    // (close round them: at 30x all of it is to take some 15 to 20 s, the lead)
+    round = Array.from({ length: 11 }, (_, i) => ((i + 1) / 12) * 6.2832).map((t) => p(7 * Math.sin(t), rim + CAIRN(gap) - 7 * Math.cos(t))),
+    before = p(0, Math.min(rim - 6, w)),
+    path = [pointAt(R.way, R.at, s - w), ...leave.slice(1), before, ...over, p(0, rim + gap + 4), ...round, p(0, rim + gap + 4), ...over.slice().reverse(), before, ...leave.slice(1).map((_, i) => p([0.08, 0.3, 0.62][i] * w, [0.62, 0.3, 0.08][i] * w)), pointAt(R.way, R.at, s + w)],
+    y = ground(...p(0, rim - 4)),
+    line = Array.from({ length: Math.ceil(span / 2) + 1 }, (_, i): [number, number, number] => {
+      const u = Math.min(span / 2, -span / 2 + 2 * i);
+      return [...p(0, out(u / span)), y + high(u)];
+    }),
+    is = { kind: "ropebridge", half: 0.55, pace: ON_ROPES },
+    first = 5,
+    second = first + 5 + 1 + round.length + 1;
+  const at = lay(R, s - w, s + w, path, [
+      { is, at: [first, first + 2, first + 4], line },
+      { is, at: [second, second + 2, second + 4], line: line.slice().reverse() },
+    ]),
+    // (one looks out over the canyon as one goes over and round, and on the way back along it, to where the road goes on)
+    [from, there, top, back, to] = [0, first - 1, first + 6 + (round.length - 1) / 2, second, path.length - 1].map(at),
+    ahead = Math.atan2(o.on[0], o.on[1]),
+    side = Math.atan2(Math.sin(Math.atan2(o.out[0], o.out[1]) - ahead), Math.cos(Math.atan2(o.out[0], o.out[1]) - ahead)),
+    look = Array.from({ length: 41 }, (_, i) => from + ((to - from) * i) / 40).map((m) => ahead + side * smooth(from, there, m) * (1 - smooth(top, (back + to) / 2, m)));
+  R.climbs = [...(R.climbs ?? []), { from, top, to, az: ahead + side, look }].sort((c, d) => c.from - d.from);
+}
+/** Leads the road along another path between two metres of it, which goes over decks: `at` says by which of its points each begins, has its middle and ends. */
+function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "kind" | "site" | "half" | "pace">; at: [number, number, number]; line: [number, number, number][] }[]): (k: number) => number {
+  const got = through(R, even(path), a, b),
+    at = (k: number) => R.at[got.first + k];
+  R.decks = [
+    ...(R.decks ?? []),
+    ...over.map(({ is, at: [i, m, k], line }) => ({ ...is, from: at(i), mid: at(m), to: at(k), line: line.map(([x, z, y]): [number, number, number] => [...even([[x, z]])[0], Math.round(y * 100) / 100]) })),
+  ].sort((c, d) => c.from - d.from);
+  return at;
+}
+function level(j: Journey, total: number): Road {
   let way: Way = [pointAt(j.coarse, j.coarseAt, 0)],
     at = [0];
   const knots: [number, number][] = [[0, 0]];
+  // (in whole pieces of 2.5 km; and where a country is laid along the planned way itself, a coast, a canyon, along just that and nowhere else)
+  const led = land().route?.led ?? [];
   for (let c = 0; c < total - 1; ) {
-    const to = Math.min(total, c + 2500),
+    const on = led.find(([a, b]) => c >= a - 1 && c < b - 1),
+      to = Math.min(total, on ? on[1] : c + 2500, ...led.map(([a]) => (a > c + 1 ? a : 1e9))),
       [x, z] = way[way.length - 1],
       // (over no wall, if there is a way round; wading where there is no other way)
       firm = { tail: way.length > 1 ? tailOf(way) : [], closely: true },
-      w = refine(j, x, z, to, SHORE, false, firm) ?? refine(j, x, z, to, SHORE, true, firm);
+      w = on
+        ? Array.from({ length: Math.round((to - c) / 16) + 1 }, (_, i, n = Math.round((to - c) / 16)) => pointAt(j.coarse, j.coarseAt, c + ((to - c) * i) / n))
+        : (refine(j, x, z, to, SHORE, false, firm) ?? refine(j, x, z, to, SHORE, true, firm));
     c = to;
     if (!w || w.length < 2) continue;
     if (way.length < 2) way = w;
@@ -80,9 +237,7 @@ export function road(j: Journey, total: number, places: Spot[]): Road {
   const ends = knots.map(([m]) => Math.max(0, at.findIndex((v) => v >= m - 1e-6)));
   way = even(way);
   at = cumulativeOf(way);
-  const R: Road = { way, at, knots: knots.map(([, d], i) => [at[ends[i]], d]), spurs: [], to: total };
-  R.spurs = places.map((p) => spur(R, p));
-  return R;
+  return { way, at, knots: knots.map(([, d], i) => [at[ends[i]], d]), spurs: [], to: total };
 }
 /** The piece of the road between two places on it. */
 export const piece = (R: Road, a: number, b: number): Way => [pointAt(R.way, R.at, a), ...R.way.filter((_, i) => R.at[i] > a + 0.5 && R.at[i] < b - 0.5), pointAt(R.way, R.at, b)];
@@ -111,6 +266,16 @@ function hard(w: Way): number {
   }
   return Math.max(0, turn - 0.8) + 2 * Math.max(0, steep - 0.3) + (wet ? 2 + 0.1 * wet : 0);
 }
+/** The stretches of road that decks take up, from the first to the last of those that lie close together (over a bridge and back). */
+export function held(R: Road): [number, number][] {
+  const l: [number, number][] = [];
+  for (const d of R.decks ?? []) {
+    const last = l[l.length - 1];
+    if (last && d.from < last[1] + 250) last[1] = d.to;
+    else l.push([d.from, d.to]);
+  }
+  return l;
+}
 /** From a place beside the road to it, on and back: where it is reached on an easy lane, the nearest such. */
 export function spur(R: Road, p: { x: number; z: number; at: number }): Spur | undefined {
   const end = R.at[R.at.length - 1],
@@ -123,7 +288,17 @@ export function spur(R: Road, p: { x: number; z: number; at: number }): Spur | u
       let best: { l: Way; to: number } | undefined,
         least = 1e9;
       for (const k of [1, 1.5, 0.7, 2.2, 3.2]) {
-        const to = s + by * far * k;
+        let to = s + by * far * k;
+        // (the climb is not missed by whoever begins shortly before it, nor by whoever comes back from beyond: they come to the road at its foot. The first film of it, 2026-12-25, walked past it in the valley)
+        for (const c of R.climbs ?? []) {
+          if (by > 0 && s < c.to && to > c.from - 10) to = Math.min(to, c.from - 10);
+          if (by < 0 && s > c.from && to < c.to + 10) to = Math.max(to, c.to + 10);
+        }
+        // (nor is a deck: a lane that came to the road beyond it led round the gorge and past the trunk. Nor does one come to the road in the middle of it, nor between two over the same gap)
+        for (const [from, till] of held(R)) {
+          if (by > 0 && s < till && to > from - 40) to = Math.min(to, from - 40);
+          if (by < 0 && s > from && to < till + 40) to = Math.max(to, till + 40);
+        }
         if (to < ALONG || to > end - ALONG) continue;
         const w = refine(j, p.x, p.z, to, 1, false, { tail: [], tries: 20 }) ?? refine(j, p.x, p.z, to, 1, true, { tail: [], tries: 20 });
         if (!w || w.length < 2) continue;
@@ -141,12 +316,86 @@ export function spur(R: Road, p: { x: number; z: number; at: number }): Spur | u
   return on || back ? { on: on ? even(on.l) : [[p.x, p.z]], back: back ? even(back.l.reverse()) : [[p.x, p.z]], from: back?.to ?? s, to: on?.to ?? s } : undefined;
 }
 const ALONG = 130;
+/** Where a small thing by the top of a climb is seen from the most places on the last 90 m up and just beyond, looking as one does there: on level ground beside the path. (Set 4.5 m before the top it lay under the lower edge
+ * of the picture.) If from fewer than three, it stands close by the top, where one comes past it. */
+function inSight(R: Road, c: NonNullable<Road["climbs"]>[number]): [number, number] | undefined {
+  const [tx, tz] = pointAt(R.way, R.at, c.top),
+    near = R.way.filter(([a, b]) => Math.hypot(a - tx, b - tz) < 160),
+    eyes = Array.from({ length: 21 }, (_, k) => {
+      const m = c.top - 90 + 6 * k, [x, z] = pointAt(R.way, R.at, m);
+      return { x, y: ground(x, z) + 4.6, z, az: climbAt(R, m).az };
+    }),
+    turn = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))),
+    /** How uneven it is under it, if there is room for it. */
+    room = (x: number, z: number) => {
+      const lie = [[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].map(([p, q]) => ground(x + p, z + q)), v = Math.max(...lie) - Math.min(...lie);
+      return v < 0.85 && near.every(([p, q]) => Math.hypot(p - x, q - z) > 3.4) ? v : undefined;
+    };
+  let most = 2, best: [number, number] | undefined;
+  for (const e of eyes)
+    for (let a = 0; a < 24; a++)
+      for (const r of [4.5, 6.5, 9]) {
+        const x = e.x + r * Math.sin(a * 0.2618), z = e.z + r * Math.cos(a * 0.2618), v = room(x, z), h = ground(x, z);
+        if (v === undefined) continue;
+        const n = eyes.filter((o) => {
+          const D = Math.hypot(x - o.x, z - o.z);
+          if (D < 8 || D > 60 || turn(Math.atan2(x - o.x, z - o.z) - o.az) > 0.5 || (o.y - h - 1) / D > 0.38) return false;
+          for (let q = 0.15; q < 0.95; q += 0.1) if (ground(o.x + (x - o.x) * q, o.z + (z - o.z) * q) > o.y + (h + 1.5 - o.y) * q) return false;
+          return true;
+        }).length - 0.5 * v;
+        if (n > most) (most = n), (best = [x, z]);
+      }
+  if (best) return best;
+  let least = 1.2;
+  for (let a = -5; a <= 5; a++)
+    for (const r of [4.5, 5.5, 7]) {
+      const x = tx + r * Math.sin(c.az + a * 0.26), z = tz + r * Math.cos(c.az + a * 0.26), v = room(x, z);
+      if (v !== undefined && Math.abs(ground(x, z) - ground(tx, tz)) < 1 && v + 0.03 * Math.abs(a) + 0.02 * r < least) (least = v + 0.03 * Math.abs(a) + 0.02 * r), (best = [x, z]);
+    }
+  return best;
+}
 
 /** All that is built along the road, from the day's beginning to its end: one every kilometre or two of a country, as `works.ts` had them follow one another from wherever one came to. Nothing stands
  * where one goes from a place to the road, nor round a place, for each was chosen for its view as it is. */
 export function plots(R: Road, places: Spot[], seed: number): Plot[] {
   const out: Plot[] = [],
     end = R.at[R.at.length - 1];
+  // (what has its one place in a new country stands there before anything else is thought of)
+  for (const name of marksHere()) {
+    const l = marksOf(name)!;
+    if (!l.length) continue;
+    const x = l.reduce((a, p) => a + p.x, 0) / l.length, z = l.reduce((a, p) => a + p.z, 0) / l.length;
+    let s = 0, least = 1e9;
+    for (let k = 0; k < R.way.length; k += 2) { const o = Math.hypot(R.way[k][0] - x, R.way[k][1] - z); if (o < least) (least = o), (s = R.at[k]); }
+    // (each is known by where it stands along the road: no two at the same metre)
+    while (out.some((q) => q.s === s)) s += 0.5;
+    out.push({ s, seed: 1 + out.length, nth: 0, kind: "mark", as: `mark:${name}`, x, z, r: l.reduce((a, p) => Math.max(a, p.r + Math.hypot(p.x - x, p.z - z)), 0) });
+  }
+  // (at the top of each climb something small that others left there, beside the path and toward the view: no two alike in a day. Not where a deck leads: that place has its own)
+  (R.climbs ?? []).forEach((c, k) => {
+    if (R.decks?.some((d) => d.mid > c.from && d.mid < c.to)) return;
+    const best = inSight(R, c);
+    const first = Math.floor(4 * hash2(seed, 5, 877));
+    if (best) out.push({ s: c.top, seed: 1 + out.length, nth: 0, kind: "mark", as: `lookout:${((first + k) % 4) + 4 * (k & 1)}:${c.az.toFixed(3)}:${best[0].toFixed(2)}:${best[1].toFixed(2)}`, x: best[0], z: best[1], r: 2.4 });
+  });
+  // (what one walks on is built too)
+  for (const d of R.decks ?? []) {
+    if (!d.site) continue;
+    const [x, z] = pointAt(R.way, R.at, d.mid);
+    out.push({ s: d.mid, seed: 1 + (Math.floor(Math.abs(x * 3.1 + z * 1.7)) % 60000), nth: 0, kind: "deck", as: d.site, x, z, r: (d.to - d.from) / 2 + 2 });
+  }
+  // (on the trial day, in the plains before the canyon: a floating island, to look at for now, docs/strata-islands.md)
+  if (marksHere().length)
+    for (let m = 600; m < end - 600; m += 60) {
+      if (![-600, -300, 0, 300].every((o) => BIOMES[biomeAt(...pointAt(R.way, R.at, m + o))]?.name === "Golden plains")) continue;
+      const [ax, az] = pointAt(R.way, R.at, m - 8), [bx, bz] = pointAt(R.way, R.at, m + 8), l = Math.hypot(bx - ax, bz - az) || 1, wide = 120,
+        side = [1, -1].map((k): [number, number] => [(ax + bx) / 2 + ((bz - az) / l) * (wide / 2 + 60) * k, (az + bz) / 2 - ((bx - ax) / l) * (wide / 2 + 60) * k]).find(([x, z]) => R.way.every(([u, v]) => Math.hypot(u - x, v - z) > wide / 2 + 50));
+      if (!side) continue;
+      const [x, z] = side;
+      out.push({ s: m, seed: 7, nth: 0, kind: "isle", as: `isle:${x.toFixed(1)},${(ground(x, z) + 80).toFixed(1)},${z.toFixed(1)},${wide}`, x, z, r: wide / 2 });
+      break;
+    }
+  const marks = out.length;
   let s = 160 + 200 * hash2(seed, 1, 827),
     nth = Math.floor(5 * hash2(seed, 3, 827)),
     // (what stood in the way of a lane or of something else is tried for a little further on, and nothing else in its place: a hamlet is refused far more often than a cairn, and a floating rock hardly ever,
@@ -154,6 +403,18 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
     as: string | undefined,
     tries = 0;
   while (s + 80 < end) {
+    // (nobody builds on the climb, and nothing stands before the view from it)
+    const up = R.climbs?.find((c) => s > c.from - 60 && s < c.to + 60);
+    if (up) {
+      s = up.to + 60 + 1;
+      continue;
+    }
+    // (nor on a deck, nor right before it)
+    const deck = held(R).find(([from, till]) => s > from - 70 && s < till + 70);
+    if (deck) {
+      s = deck[1] + 70 + 1;
+      continue;
+    }
     const [x, z] = pointAt(R.way, R.at, s),
       own = 1 + (Math.floor(Math.abs(x * 3.1 + z * 1.7)) % 60000),
       near = clearOf(R, s),
@@ -175,7 +436,7 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
       s += 90;
     }
   }
-  return out;
+  return marks ? out.sort((a, b) => a.s - b.s) : out;
 }
 /** The stretch of road something is built by, as `site` takes it. */
 export const stretch = (R: Road, s: number): Way => Array.from({ length: 31 }, (_, i) => pointAt(R.way, R.at, s + (i - 15) * 6));
@@ -184,7 +445,7 @@ export const stretch = (R: Road, s: number): Way => Array.from({ length: 31 }, (
 export const shut = (R: Road) => ({ ...R, at: undefined, way: steps(R.way), spurs: R.spurs.map((u) => (u ? { ...u, back: steps(u.back), on: steps(u.on) } : null)) });
 export const unshut = (o: ReturnType<typeof shut>): Road => {
   const way = points(o.way);
-  return { way, at: cumulativeOf(way), knots: o.knots, to: o.to, spurs: o.spurs.map((u) => (u ? { ...u, back: points(u.back), on: points(u.on) } : undefined)) };
+  return { way, at: cumulativeOf(way), knots: o.knots, to: o.to, ...(o.climbs && { climbs: o.climbs }), ...(o.decks && { decks: o.decks }), spurs: o.spurs.map((u) => (u ? { ...u, back: points(u.back), on: points(u.on) } : undefined)) };
 };
 const steps = (w: Way) => w.flatMap(([x, z], i) => [Math.round((x - (w[i - 1]?.[0] ?? 0)) * 16), Math.round((z - (w[i - 1]?.[1] ?? 0)) * 16)]),
   points = (l: number[]): Way => {
@@ -216,7 +477,8 @@ export function lead(R: Road, p: { x: number; z: number; at: number; on?: number
     // (where the lane from the place comes to the road, and where that from the road leaves it)
     last = cumulativeOf(on.length > 1 ? on : [[0, 0]]).pop()!,
     first = cumulativeOf(back.length > 1 ? back : [[0, 0]]).pop()!,
-    stones = ([[-first - from, 0], [-first, from], [0, s], [last, to], [last + end - to, end]] as [number, number][]).filter((m, i, l) => !i || (m[0] > l[i - 1][0] + 1e-3 && m[1] > l[i - 1][1] + 1e-3)),
+    // (the lanes go along the road for their last piece, `spur`: from there on it is the road's own metres, or whoever comes over a deck there would be told he is not on it yet)
+    stones = ([[-first - from, 0], [-first, from], ...(first > ALONG ? [[ALONG - first, from + ALONG]] : []), [0, s], ...(last > ALONG ? [[last - ALONG, to - ALONG]] : []), [last, to], [last + end - to, end]] as [number, number][]).filter((m, i, l) => !i || (m[0] > l[i - 1][0] + 1e-3 && m[1] > l[i - 1][1] + 1e-3)),
     of = (m: number) => across(stones, m, 1),
     knots = [...R.knots.filter(([m]) => m < from - 1), [from, dayOf(R, from)], [s, p.at], [to, dayOf(R, to)], ...R.knots.filter(([m]) => m > to + 1)]
       .map(([m, d]): [number, number] => [of(m), d])
@@ -251,7 +513,7 @@ export function clearOf(R: Road, s: number): Way {
 const kept = new WeakMap<Road, Way>();
 
 /** How far off what is built is made (m), before it can well be made out: a house is some 8 m tall, 4 points of a picture 1080 high there; what is great 19 at most, 6 points; a floating rock 60 to 70, 10 points. */
-export const AFAR = (kind: string) => (kind === "skystone" ? 9000 : kind === "great" ? 4000 : 2400);
+export const AFAR = (kind: string) => (kind === "skystone" || kind === "isle" ? 9000 : kind === "great" || kind === "mark" ? 4000 : 2400);
 /** Whether something planned at `s` metres of the road is to stand there for somebody at x, z, so far (`mark`) along the road. With `by` it asks whether it is so by so many metres' grace: what stands there goes
  * only when that is no longer true. (One rule for both. They were two, the one by the road and the other by the way one had come: on the lane from a place to the road they contradicted each other at one
  * metre in 300, and something 700 m off and more was made, dropped and made again without end, and all far shadows drawn anew each time.) */

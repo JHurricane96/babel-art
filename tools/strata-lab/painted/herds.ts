@@ -53,6 +53,12 @@ const HERONS: Group = [["heron", 1, 3]],
     paddy: [[["cow", 2, 4], ["cow-pied", 1, 2]], [["heron", 3, 7]], [["cow-pied", 2, 5]]],
     ash: [[["ibex", 4, 9]], [["wolf", 3, 6]], [["ibex", 5, 11]]],
     white: [[["camel", 5, 11]], [["gazelle", 6, 14]], [["horse-grey", 4, 9]]],
+    coast: [[["sheep", 6, 14]], [["hare", 2, 5]], [["sheep", 4, 9]]],
+    tide: [[["seal", 3, 6], ["seal-pale", 2, 4]], HERONS],
+    fjord: [[["goat", 4, 9]], [["goat-tawny", 3, 7]], [["stag", 1, 1], ["hind", 3, 6]]],
+    canyon: [[["ibex", 5, 12]], ...HORSES],
+    moor: [[["stag", 1, 1], ["hind", 3, 7]], [["cow", 3, 6]], HERONS, [["hare", 2, 4]], [["stag", 1, 2]]],
+    flood: [HERONS, HERONS],
     mustangs: [...HORSES, ...HORSES, [["ibex", 5, 12]]],
   },
   /** By biome, or by its climate; "": none. */
@@ -60,7 +66,7 @@ const HERONS: Group = [["heron", 1, 3]],
     "Bog": "caribou", "Pine and lichen woodland": "caribou", "Fen and reedbed": "deer", "River meadow": "meadow", "Heath and moor": "meadow", "Limestone grassland": "meadow", "Bracken and bluebell glades": "meadow", "Sea cliffs and coastal grass": "ibex", "Prairie": "prairie", "Dense scrub": "ibex", "Bare limestone and herbs": "ibex", "Oleander gully": "ibex", "Steppe in flower": "sage",
     "Grass steppe": "bison", "Sagebrush": "sage", "Salt steppe": "gazelle", "Silt bluffs and ravines": "sage", "Riverside poplars": "bison", "Dune sea": "camel", "Rocky desert": "ibex", "Gravel plain": "dry", "Slickrock canyons": "ibex", "Badlands": "ibex", "Salt pan": "",
     "Dry wash with acacias": "dry", "Oasis": "camel",
-    "Sand dunes": "dunes", "Red rock towers": "mustangs", "Mirror flats": "white", "Golden plains": "savanna", "Jungle towers": "monsoon", "Rice terraces": "paddy", "Fire land": "ash", "Blue ice": "ice", "Poppy hills": "meadow", "Lavender hills": "meadow", "Mustard hills": "meadow", "Green hills": "meadow", "Giant forest": "boreal", "Red maple lakes": "deer", "High peaks": "alpine", "Gallery forest": "", "Ice sheet": "", "Frozen coast": "",
+    "Sand dunes": "dunes", "Red rock towers": "mustangs", "Mirror flats": "white", "Golden plains": "savanna", "Jungle towers": "monsoon", "Rice terraces": "paddy", "Fire land": "ash", "Blue ice": "ice", "Poppy hills": "meadow", "Lavender hills": "meadow", "Mustard hills": "meadow", "Green hills": "meadow", "Giant forest": "boreal", "Red maple lakes": "deer", "High peaks": "alpine", "Sea cliffs": "coast", "Tidal sand": "tide", "Fjord": "fjord", "Great canyon": "canyon", "Misty moor": "moor", "Flooded forest": "flood", "Floating islands": "coast", "Cloud valley": "", "Gallery forest": "", "Ice sheet": "", "Frozen coast": "",
   },
   ZONES: Partial<Record<number, string>> = { [ZONE.TUNDRA]: "caribou", [ZONE.BOREAL]: "boreal", [ZONE.ALPINE]: "alpine", [ZONE.OCEANIC]: "deer", [ZONE.CONTINENTAL]: "deer", [ZONE.MEDITERRANEAN]: "deer", [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle", [ZONE.ICE]: "" };
 /** Those that go by, and do not stand about; and who comes in their place where one of them was met but now, or finds no way. */
@@ -276,6 +282,11 @@ export class Herds {
       sz = height(x, z + 2) - height(x, z - 2);
     return sx * sx + sz * sz < 3.4 && h > 0.5 && !crowns(x, z, 2.2);
   };
+  /** Whether a place is a rock that stands by itself, with a drop on every side: no herd gets there. (Sixteen horses grazed on the one in the canyon that a rope bridge leads to, 2026-12-25.) */
+  private aloft = (x: number, z: number) => {
+    const h = this.g.height(x, z);
+    return Array.from({ length: 12 }, (_, k) => k * 0.5236).every((a) => [30, 45, 60, 75].some((r) => this.g.height(x + r * Math.cos(a), z + r * Math.sin(a)) < h - 20));
+  };
   /** Where a wader stands: dry, with water within a few steps. */
   private shore = (x: number, z: number) => {
     const { kind, height } = this.g;
@@ -379,6 +390,7 @@ export class Herds {
     return see < 0.5 ? 0 : (ok / 9) * (0.4 + 0.6 * see);
   }
   private put(groups: Group, x: number, z: number, s: number, site: number, now: number, soft: boolean, seed: number, free = this.free) {
+    if (this.aloft(x, z)) return false;
     let k = 0;
     for (const [kind, least, most] of groups) {
       const cast = this.want(kind),

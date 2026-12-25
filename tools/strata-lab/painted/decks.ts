@@ -1,0 +1,110 @@
+// What one walks on that is not the land: a trunk over a gorge, a bridge of ropes, later branches and galleries. The land has one height at a place, and all that grows and lies on it is told by that; a deck is a
+// line over it, with heights of its own, that the day's road goes by for a stretch (road.ts leads it there, and the day's file keeps it). Only who walks the road asks for it: the eye, and people.
+// It is asked by how far along the road one is, not by the place alone: at 30x the eye comes as much as 20 m beside the way, and a trunk is 2 m wide; and what goes along below a bridge is not on it.
+import { smooth } from "../vista/common";
+
+export interface Deck {
+  /** What it is; and what `site` (sites.ts) is to build there, unless it stands there anyway (marks.ts). */
+  kind: string;
+  site?: string;
+  /** From where to where along the road one is on it, and where its middle is (m). */
+  from: number;
+  to: number;
+  mid: number;
+  /** Its middle: x, z, and how high one treads there; straight between. */
+  line: [number, number, number][];
+  /** Half its width (m). */
+  half: number;
+  /** No faster than this on it (m/s): at 1x, and from 30x on; between them in between. */
+  pace: [number, number];
+}
+type Decks = { decks?: Deck[] } | undefined;
+/** Over so many metres at its ends one steps up on to it. */
+const STEP = 2.5,
+  /** The eye comes behind the way: so far from a deck's ends, along the road, one may still be on it or already. */
+  NEAR = 60,
+  /** So far before it one begins to go slower, and so far behind it one is as fast as ever. */
+  SLOWER = 95,
+  FASTER = 45;
+
+/** Where a place lies by a deck: how far along its line (below 0 before it, more than its length beyond), how far beside it, and how high one treads there. Into ON. */
+const ON = { u: 0, v: 0, y: 0, long: 0 };
+function beside(d: Deck, x: number, z: number) {
+  const L = d.line;
+  let least = 1e18,
+    before = 0;
+  for (let i = 1; i < L.length; i++) {
+    const [ax, az, ay] = L[i - 1],
+      [bx, bz, by] = L[i],
+      l = Math.hypot(bx - ax, bz - az),
+      t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (l * l),
+      k = Math.min(1, Math.max(0, t)),
+      far = (ax + (bx - ax) * k - x) ** 2 + (az + (bz - az) * k - z) ** 2;
+    if (far < least) {
+      least = far;
+      // (beyond its ends it is told as if it went on)
+      ON.u = before + l * (i === 1 && t < 0 ? t : i === L.length - 1 && t > 1 ? t : k);
+      ON.v = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l;
+      ON.y = ay + (by - ay) * k;
+    }
+    before += l;
+  }
+  ON.long = before;
+}
+const stepped = (h: number) => h + (Math.max(h, ON.y) - h) * smooth(0, 1, Math.min(ON.u + STEP, ON.long + STEP - ON.u) / STEP);
+/** Further beside it than this one is on a lane that goes along there, and not on it. */
+const ASIDE = 12;
+/** How high one treads who is `m` metres along the road, at x and z, where the land is `h` high. (Some way beside a deck too: whoever goes by it is on it, and the eye only cuts a bend.) */
+export function footing(R: Decks, m: number, x: number, z: number, h: number): number {
+  for (const d of R?.decks ?? []) {
+    if (m < d.from - NEAR || m > d.to + NEAR) continue;
+    beside(d, x, z);
+    if (ON.v < ASIDE && ON.u > -STEP && ON.u < ON.long + STEP) return stepped(h);
+  }
+  return h;
+}
+/** The same for somebody of whom only the place is known: only right on it. */
+export function treads(R: Decks, x: number, z: number, h: number): number {
+  for (const d of R?.decks ?? []) {
+    const [ax, az] = d.line[0];
+    if (Math.abs(x - ax) > 400 || Math.abs(z - az) > 400) continue;
+    beside(d, x, z);
+    if (ON.v < d.half + 0.6 && ON.u > -STEP && ON.u < ON.long + STEP) return stepped(h);
+  }
+  return h;
+}
+/** Whether a deck goes over a place (what lies under it is not in one's way: no bridge is built over the stream at the bottom of the gorge). */
+export const spanned = (R: Decks, x: number, z: number) => treads(R, x, z, -1e6) > -1e6;
+/** Whether one is on a deck at a metre of the road (0 to 1): from some way before it, for one has to have slowed down, and to have come close behind the way, by then. */
+export function onDeck(d: Deck, m: number) {
+  return smooth(d.from - SLOWER, d.from - 25, m) * (1 - smooth(d.to + 5, d.to + FASTER, m));
+}
+/** How fast one goes there who would go `v` elsewhere, on level ground, where `own` is one's own pace (m/s: 1.35 at 1x). */
+export function deckPace(R: Decks, m: number, v: number, own = v) {
+  for (const d of R?.decks ?? []) {
+    const most = deckMost(d, own);
+    if (v > most && m > d.from - SLOWER && m < d.to + FASTER) v += (most - v) * onDeck(d, m);
+  }
+  return v;
+}
+export const deckMost = (d: Deck, own: number) => d.pace[0] + (d.pace[1] - d.pace[0]) * Math.min(1, Math.max(0, Math.log(own / 1.35) / Math.log(30)));
+/** How much nearer behind the way than elsewhere the eye comes there (0 to 1), and how far to the side of it people may go (1: as elsewhere, 0: one behind the other). */
+export function closely(R: Decks, m: number) {
+  let k = 0;
+  for (const d of R?.decks ?? []) k = Math.max(k, onDeck(d, m));
+  return k;
+}
+/** Whether one comes to a deck within `by` metres of the road, or is on it. */
+export const nearing = (R: Decks, m: number, by: number) => !!R?.decks?.some((d) => m > d.from - SLOWER - by && m < d.to + FASTER);
+/** How much one looks down into what a deck goes over (0 to 1): most of all in its middle. One looks level elsewhere, and over the gorge saw its other wall but not how deep it goes. */
+export function deepOn(R: Decks, m: number) {
+  let k = 0;
+  for (const d of R?.decks ?? []) if (m > d.from && m < d.to) k = Math.max(k, smooth(d.from, d.from + 0.4 * (d.to - d.from), m) * (1 - smooth(d.to - 0.4 * (d.to - d.from), d.to, m)));
+  return k;
+}
+/** (By some metres before its ends already: whoever comes by a lane has the road's metres to within some eight, and one step beside a bridge there is nothing.) */
+export function roomOn(R: Decks, m: number) {
+  let k = 1;
+  for (const d of R?.decks ?? []) k = Math.min(k, smooth(10, 24, Math.max(d.from - m, m - d.to)));
+  return k;
+}

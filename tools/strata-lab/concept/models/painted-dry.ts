@@ -329,8 +329,10 @@ const barrel: Model = (seed, P) => {
 
 // ------------------------------------------------------------ rock the weather has carved
 
+/** The colour of a place on worn rock: its bed's own there, and whether it looks up (1), down (-1) or out. */
+export type Skin = (p: V3, own: V3, up: number) => V3;
 /** A tower of beds about an axis: what is hard stands out, what is soft is worn back, and it is split upright in a few places. */
-function tower(m: Mesh, detail: number, R: Rand, beds: Bed[], o: { axis: (y: number) => V3; r: (y: number) => number; seed: number; sides: number; ledge?: number; ragged?: number; splits?: number; foot?: number }) {
+export function tower(m: Mesh, detail: number, R: Rand, beds: Bed[], o: { axis: (y: number) => V3; r: (y: number) => number; seed: number; sides: number; ledge?: number; ragged?: number; splits?: number; foot?: number; skin?: Skin }) {
   const N = o.sides,
     ph = o.seed * 1.7,
     y0 = beds[0].a,
@@ -364,6 +366,7 @@ function tower(m: Mesh, detail: number, R: Rand, beds: Bed[], o: { axis: (y: num
     rings.push({ p: ring(b.b, b, i, 0.955), b, i });
   });
   const shade = (b: Bed, i: number, k: number, up: number) => (p: V3) => {
+    if (o.skin) return tone(o.skin(p, b.c, up), 0.96 + 0.08 * h1(k * 3.3 + i * 7.1 + ph));
     const low = 1 - smooth(0, 0.16 * (y1 - Math.max(0, y0)), p[1]),
       streak = 0.5 + 0.5 * Math.sin(k * 2.3 + ph) * Math.sin(k * 1.1 + p[1] * 0.4 + ph);
     let c = mix(b.c, hex("#574b46"), 0.3 * streak * (1 - up));
@@ -456,31 +459,17 @@ const hoodoo: Model = (seed, P) => {
   return m.done();
 };
 
-/** A natural arch: a wall of level beds that has been worn through, standing on what fell out of it. */
-const arch: Model = (seed, P) => {
-  const detail = detailOf(P),
-    habit = habitOf(seed),
-    R = rng(Math.floor(seed) * 4813 + 37),
-    H = tall(P, R, ...([[8, 11], [9, 13], [6, 8], [8, 11], [7, 10], [7, 9]][habit] as [number, number])),
-    cs = bandsOf(P.tint as string | undefined),
-    m = new Mesh("solid"),
-    ph = seed * 2.1 + 1,
-    W = H * [1.75, 1.15, 2.7, 1.6, 2.35, 1.5][habit],
-    deep = H * [0.17, 0.15, 0.13, 0.19, 0.17, 0.24][habit],
-    // openings: the middle, half the width, foot and top, shares of W and H; how square their shoulders are
-    holes = [
-      [[0.06, 0.29, -0.2, 0.7, 2.3]],
-      [[0, 0.27, -0.2, 0.8, 2.6]],
-      [[0.02, 0.37, -0.2, 0.78, 2.4]],
-      [[0.1, 0.2, 0.18, 0.7, 2]],
-      [[-0.17, 0.22, -0.2, 0.74, 2.3], [0.25, 0.13, -0.2, 0.5, 2.1]],
-      [[-0.05, 0.22, -0.2, 0.52, 2.2]],
-    ][habit].map(([c, w, y0, y1, k]) => ({ c: c * W, w: w * W, y0: y0 * H, y1: y1 * H, k })),
+/** A wall of level beds worn through: `H` high, `W` long, `deep` half its thickness; `open`: its openings, each with its middle, half its width, foot and
+ * top (shares of W and H) and how square its shoulders are; `end`: how far it reaches at a height, either way, where it is not worn back like a wall in the open. */
+export function wornwall(m: Mesh, detail: number, R: Rand, o: { H: number; W: number; deep: number; open: number[][]; cs: V3[]; ph: number; skin?: Skin; end?: (y: number, s: number) => number }) {
+  const { H, W, deep, cs, ph } = o,
+    rough = (o.skin ? 0.005 : 0.012) * H,
+    holes = o.open.map(([c, w, y0, y1, k]) => ({ c: c * W, w: w * W, y0: y0 * H, y1: y1 * H, k })),
     /** How far it reaches at a height, either way: steep, wider at the foot; its shoulders come in over the span. */
-    end = (y: number, s: number) => {
+    end = o.end ?? ((y: number, s: number) => {
       const t = clamp(y / H);
       return s * W * (0.5 - 0.035 * t - 0.1 * smooth(0.62, 1, t) * (s > 0 ? 1.5 : 0.8) - 0.2 * smooth(0.86, 1.02, t)) + s * 0.12 * H * Math.exp(-Math.max(0, y) / (0.12 * H));
-    },
+    }),
     gap = (y: number) =>
       holes
         .filter((o) => y > o.y0 - 1e-6 && y < o.y1 - 1e-6)
@@ -531,7 +520,7 @@ const arch: Model = (seed, P) => {
         // (massive beds break into long blocks, thin ones into short)
         n = Math.max(1, Math.round((long / H) * [3, 5, full > 0.09 * H ? 6 : 8][detail])),
         cuts = Array.from({ length: n + 1 }, (_, k) => clamp((k + (k && k < n && detail ? 0.5 * (h1(k * 3.3 + i * 7.7 + j) - 0.5) : 0)) / n)),
-        step = (k: number) => (detail === 2 ? 0.11 * (h1(k * 5.1 + i * 2.3 + j + ph) - 0.5) : 0) + 0.24 * (b.hard - 0.62) * (detail ? 0.3 + 1.2 * (0.5 + 0.5 * Math.sin(k * 0.9 + i * 2.7 + ph)) : 0.4),
+        step = (k: number) => (detail === 2 ? (o.skin ? 0.05 : 0.11) * (h1(k * 5.1 + i * 2.3 + j + ph) - 0.5) : 0) + 0.24 * (b.hard - 0.62) * (detail ? 0.3 + 1.2 * (0.5 + 0.5 * Math.sin(k * 0.9 + i * 2.7 + ph)) : 0.4),
         at = (u: number, v: number, f: number, k: number, inward = 1): V3 => {
           const x = lerp(lerp(a0, a1, u), lerp(c0, c1, u), v),
             y = lerp(y0, y1, v);
@@ -541,6 +530,7 @@ const arch: Model = (seed, P) => {
           return [x, y, bend(x) + f * thick(x, y) * (1 + step(k)) * inward * round];
         },
         shade = (k: number, up: number) => (p: V3) => {
+          if (o.skin) return tone(o.skin(p, b.c, up), (0.97 + 0.06 * h1(k * 3.7 + i * 5.3 + j)) * (up < 0 ? 0.85 : 1));
           const streak = 0.5 + 0.5 * Math.sin(p[0] * 0.9 + ph) * Math.sin(p[0] * 2.3 + p[1] * 0.2 + ph * 2);
           // the dark that water leaves down a face
           let c = mix(b.c, hex("#4e4441"), (0.42 * streak ** 2 + 0.06) * (up ? 0 : 1));
@@ -553,9 +543,9 @@ const arch: Model = (seed, P) => {
           const nz: V3 = [0, 0, f];
           if (detail === 2 && over) {
             // its upper edge worn back
-            panel(m, [at(u0, 0, f, k), at(u1, 0, f, k), at(u1, 0.72, f, k), at(u0, 0.72, f, k)], nz, shade(k, 0), 0.92, 0.3, full > 0.06 * H ? 3 : 1, 0.012 * H);
+            panel(m, [at(u0, 0, f, k), at(u1, 0, f, k), at(u1, 0.72, f, k), at(u0, 0.72, f, k)], nz, shade(k, 0), 0.92, 0.3, full > 0.06 * H ? 3 : 1, rough);
             facet(m, [at(u0, 0.72, f, k), at(u1, 0.72, f, k), at(u1, 1, f, k, 0.94), at(u0, 1, f, k, 0.94)], [0, 0.3, f], shade(k, 0.001), 0.95, 0.3);
-          } else if (detail === 2) panel(m, [at(u0, 0, f, k), at(u1, 0, f, k), at(u1, 1, f, k), at(u0, 1, f, k)], nz, shade(k, 0), 0.92, 0.3, 3, 0.012 * H);
+          } else if (detail === 2) panel(m, [at(u0, 0, f, k), at(u1, 0, f, k), at(u1, 1, f, k), at(u0, 1, f, k)], nz, shade(k, 0), 0.92, 0.3, o.skin ? 2 : 3, rough);
           else facet(m, [at(u0, 0, f, k), at(u1, 0, f, k), at(u1, 1, f, k), at(u0, 1, f, k)], nz, shade(k, 0), 0.92, 0.3);
           // where the next block along stands farther out, the side of it
           if (detail === 2 && k) facet(m, [at(u0, 0, f, k - 1), at(u0, over ? 0.72 : 1, f, k - 1), at(u0, over ? 0.72 : 1, f, k), at(u0, 0, f, k)], [step(k) > step(k - 1) ? -1 : 1, 0, 0], tone(b.c, 0.66), 0.6);
@@ -572,6 +562,25 @@ const arch: Model = (seed, P) => {
       }
     });
   });
+}
+/** A natural arch: such a wall, standing on what fell out of it. */
+const arch: Model = (seed, P) => {
+  const detail = detailOf(P),
+    habit = habitOf(seed),
+    R = rng(Math.floor(seed) * 4813 + 37),
+    H = tall(P, R, ...([[8, 11], [9, 13], [6, 8], [8, 11], [7, 10], [7, 9]][habit] as [number, number])),
+    cs = bandsOf(P.tint as string | undefined),
+    m = new Mesh("solid"),
+    W = H * [1.75, 1.15, 2.7, 1.6, 2.35, 1.5][habit],
+    open = [
+      [[0.06, 0.29, -0.2, 0.7, 2.3]],
+      [[0, 0.27, -0.2, 0.8, 2.6]],
+      [[0.02, 0.37, -0.2, 0.78, 2.4]],
+      [[0.1, 0.2, 0.18, 0.7, 2]],
+      [[-0.17, 0.22, -0.2, 0.74, 2.3], [0.25, 0.13, -0.2, 0.5, 2.1]],
+      [[-0.05, 0.22, -0.2, 0.52, 2.2]],
+    ][habit];
+  wornwall(m, detail, R, { H, W, deep: H * [0.17, 0.15, 0.13, 0.19, 0.17, 0.24][habit], open, cs, ph: seed * 2.1 + 1 });
   scree(m, detail, R, 16, [0.12 * W, 0.3 * W], H * 0.045, cs);
   return m.done();
 };

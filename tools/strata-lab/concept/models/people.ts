@@ -566,7 +566,10 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
     sheet(m, [7, 14, 28][detail], [3, 5, 10][detail], K, (u, v) => worn(tone(kerchief, v < 0.06 ? 0.75 : 0.94 + 0.1 * Math.sin(u * 40) * (1 - v)), u * 2, v), ways);
     if (detail > 0)
       for (const s of [-1, 1]) {
-        const E = (u: number, v: number): V3 => sp(0.64 - 0.17 * v, -0.135 - 0.03 * v + 0.012 * Math.sin(v * 7), s * (0.012 + 0.045 * v) + (u - 0.5) * lerp(0.02, 0.07, v));
+        // its two ends come from under its own hem at the nape, wherever the head is, and hang from there
+        const knot = K(0.5, 0.12),
+          from = sp(0.64, -0.135, 0),
+          E = (u: number, v: number): V3 => add(knot, sub(sp(0.64 - 0.17 * v, -0.135 + 0.012 * smooth(0, 0.3, 0.3 - v) - 0.03 * v + 0.012 * Math.sin(v * 7), s * (0.012 + 0.045 * v) + (u - 0.5) * lerp(0.02, 0.07, v)), from));
         sheet(m, 2, fine ? 6 : 2, E, (_u, v) => tone(kerchief, 0.7 + 0.25 * v), () => [-1, 0.1, 0], false);
       }
   } else if (headKind === "cap") {

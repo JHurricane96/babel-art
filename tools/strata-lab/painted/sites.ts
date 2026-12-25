@@ -1,11 +1,13 @@
 // What people have built beside the way, and what floats over it: the artist's houses, boats and rocks (../concept/models), chosen by the country and stood on the land by rule,
 // each site one mesh. Made by the worker; works.ts draws it. World metres: x east, z north.
+import { marksOf } from "./marks";
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
 import { timberFlue } from "../concept/models/painted-timber";
 import { LANDS, turning } from "../concept/models/painted-lands";
-import type { MeshData, Params } from "../concept/models/types";
+import type { MeshData, Model, Params } from "../concept/models/types";
+import { isle } from "./island";
 import { hash2 } from "../vista/common";
 import { G, biomeAt, ground } from "../vista/land";
 
@@ -65,8 +67,10 @@ interface Part {
   on?: { at: number[]; axis: number[] };
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+/** Shapes that are the page's own: what one is to stand on. */
+const OWN: Record<string, Model> = { isle };
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
-  const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
+  const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(OWN[p.model] ?? LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
     n = all.reduce((a, { m }) => a + m.positions.length / 3, 0),
     o: Built = { pos: new Float32Array(n * 3), nor: new Int8Array(n * 4), col: new Uint16Array(n * 3), more: new Uint8Array(n * 4), idx: new Uint32Array(all.reduce((a, { m }) => a + (m.indices?.length ?? m.positions.length / 3), 0)) };
   let v = 0,
@@ -189,6 +193,7 @@ const OWN_HOME: Record<string, string[]> = {
 /** Great things that stand alone in empty country (the artist's; the owner, 2026-12-23: dunes and ice are "too plain"): how far each reaches (m), how uneven the ground under it may be, how far from the way at least,
  * how many of a kind together, whether it lies along the way (its x) or faces it (its z). */
 interface Great { r: number; up: number; off: number; n?: [number, number]; faces?: boolean; /** Turned half to us as we come: along the way an arch is a pillar. */ askew?: boolean; sink?: number; /** A handful of them close together, all of one size and unlike, their doors (their x) to us. */ close?: boolean }
+const NO_SKYSTONE = new Set(["Great canyon", "Sea cliffs", "Fjord", "Tidal sand", "Misty moor", "Flooded forest", "Floating islands", "Cloud valley"]);
 const GREAT: Record<string, Record<string, Great>> = {
   "Sand dunes": {
     // (the owner, 2026-12-24: "ship in desert is weird", and of the ice arch, spires and fall: "I don't know what they are": none of those)
@@ -252,7 +257,20 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   const great = GREAT[BIOMES[biome]?.name ?? ""];
   if (kind === undefined && great && R(6) < 0.8) kind = "great";
   kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
-  if (kind === "skystone") {
+  // (nobody pitches a tent on the canyon's rim, before the view: its town comes with the peoples)
+  if ((kind === "hamlet" || kind === "lone") && ["Great canyon", "Floating islands", "Cloud valley"].includes(BIOMES[biome]?.name ?? "")) kind = "wayside";
+  // (and no rock hangs before its wall, or in the fjord: each of these has a great thing of its own)
+  if (kind === "skystone" && NO_SKYSTONE.has(BIOMES[biome]?.name ?? "")) return undefined;
+  if (kind === "mark" && of!.startsWith("lookout:")) {
+    // (at the top of a climb: road.ts, `plots`. The land is seen toward its x)
+    const [q, az, x, z] = of!.split(":").slice(1).map(Number);
+    parts.push({ model: "painted-lookout", seed: q, params: {}, x, y: ground(x, z), z, fx: Math.sin(az), fz: Math.cos(az), fine: 2 });
+    taken.push([x, z, 2.4]);
+  } else if (kind === "mark") {
+    const l = marksOf(of!);
+    if (!l?.length) return undefined;
+    for (const { r, ...p } of l) p.model.startsWith("folk-") ? folk.push({ kind: p.model, x: p.x, z: p.z, fx: p.fx, fz: p.fz }) : (parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]));
+  } else if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
     for (let i = 0; i < n; i++) {
       const p = beside(way, 0.3 + 0.5 * R(10 + i), (R(20) < 0.5 ? -1 : 1) * (i ? -1 : 1) * (45 + 70 * R(30 + i))),
@@ -332,8 +350,18 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       deck = Math.max(ya, yb, ground(mx, mz) + deep(mx, mz) + 0.55) + 0.1;
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) / n;
-      parts.push({ model: "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
+      parts.push({ model: BIOMES[biome]?.name === "Misty moor" ? "stonebridge" : "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
     }
+  } else if (kind === "isle") {
+    // (a floating island, `wide` metres across, its top at y: road.ts says where)
+    const [x, y, z, wide] = of!.split(",").map(Number);
+    parts.push({ model: "isle", seed, params: { wide }, x, y, z, fx: 1, fz: 0 });
+    taken.push([x, z, wide / 2]);
+  } else if (kind === "trunk") {
+    // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
+    const [[ax, az], [bx, bz]] = [way[(way.length >> 1) - 1], way[(way.length >> 1) + 1]],
+      l = Math.hypot(bx - ax, bz - az);
+    parts.push({ model: "giant", seed, params: { span: 34 }, x: mx, y: Number(of), z: mz, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
   } else if (kind === "great") {
     if (!great) return undefined;
     const names = Object.keys(great),
@@ -643,7 +671,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
-    floats: kind === "skystone",
+    floats: kind === "skystone" || kind === "isle",
     folk,
     flocks,
     mown,
