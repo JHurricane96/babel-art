@@ -11,6 +11,7 @@ import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, tops, worldSize } from "../vista/land";
+import { caveGlow, caveLight } from "./cavelight";
 import { REGIONS, regionOf, rimOf, opensTo, shapeOf, cloudUnder, placed } from "./regions";
 import { TOWN } from "./newlands";
 import { EYE } from "../concept/stage/flow";
@@ -19,6 +20,7 @@ import { AIR, rough } from "../concept/stage/wind";
 import { type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
+import { Edges } from "./edges";
 import { LAND, SPARE, Grids, OWN, terrain } from "./ground";
 import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
 import { Recorder } from "./recorder";
@@ -96,8 +98,9 @@ const pump = () => {
     const most = completing ? Math.max(2, nW - 1) : $("loading").hidden ? (room() > 1000 + 20 * going ? 1 : lite ? 2 : Math.ceil(nW / 2)) : nW;
     while (idle.length && queue.length && busy.size < most) {
       const w = idle.pop()!,
-        // (a laying is some twenty bands, asked for at once: a hamlet, or an animal's shape, does not wait for the end of it)
-        j = queue.splice(Math.max(0, queue.findIndex((q) => q.msg.type !== "band")), 1)[0];
+        // (a laying is some twenty bands, asked for at once: a hamlet, or an animal's shape, does not wait for the end of it. But the fields' edges come after the land they lie on: before it, they held up every jump into the rice)
+        next = (of: (type: string) => boolean) => queue.findIndex((q) => of(q.msg.type)), first = next((t) => t !== "band" && t !== "rim"),
+        j = queue.splice(first >= 0 ? first : Math.max(0, next((t) => t === "band")), 1)[0];
       j.begun = performance.now();
       busy.set(w, j);
       w.postMessage(j.msg);
@@ -135,6 +138,7 @@ const scene = new THREE.Scene(),
   light = new Light(renderer, lite ? 50 : 80),
   grids = new Grids(renderer),
   land = terrain(lit, SKY, SKYAT, Number(Q.get("squares")) || (lite ? 16 : 32)),
+  edges = new Edges(land.mesh, (squares, size, stale) => ask({ type: "rim", squares, size }, stale).then((d) => d.rims), (x, z, size) => grids.pooled(x, z, size)),
   /** Spread what the processor has to do over frames. (Checks that step by hand want it done when they look.) */
   patient = !Q.has("hold") || Q.has("patient"),
   grass = new Grass(),
@@ -154,10 +158,10 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   beside = (s: number, side: number): number => {
     const of = `${grids.changes} ${trip}`;
     if (ground1.of !== of) (ground1.of = of), ground1.kept.clear();
-    return shoulder(onWay, (a, b) => grids.height(a, b), ground1.kept, s, side);
+    return shoulder(onWay, (a, b) => (grids.flooded(a, b) ? -1e9 : grids.height(a, b)), ground1.kept, s, side);
   },
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), field: (a, b) => grids.flooded(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : /^walker-/.test(kind) ? 2 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
@@ -457,6 +461,8 @@ function* shades(at: { x: number; z: number }, range: 0 | 1, box: Box) {
   yield* low.shades(at, 600, box, plain ? 1.3 : 0);
   yield* works.shades(at, range ? 1300 : 500, origin);
 }
+/** Where we were when the sharp shadows were last laid, and how high they lay (m). */
+let lain = { x: NaN, y: 0, z: 0 };
 function draw(dt: number) {
   time += dt;
   frames++;
@@ -469,6 +475,7 @@ function draw(dt: number) {
   if (calm !== undefined) AIR.gust.value = 0;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
+  caveGlow(cavern, AIR.here.value, eye.x + origin.x, eye.z + origin.z, calm ?? time, cam);
   herds.tell(time);
   // (what stands where something is being built goes in some 2.5 s)
   wood.leave(dt / 2.5), low.leave(dt / 2.5);
@@ -482,9 +489,18 @@ function draw(dt: number) {
   horizonOf = grids.changes;
   const hill = watcher ? undefined : horizon; // (whoever looks on from behind sees over other hills than we)
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
+  grids.filmy() ? edges.aim(at.x + origin.x, at.z + origin.z, origin, dt, grids.changes) : edges.clear();
   // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
+  // (and go up or down no faster than 8 m a second and a metre for each we go: where the middle of them came over the edge of a floating island they lay tens of metres lower in one frame, and every shadow on the rock changed)
   const reach = light.near * light.ahead,
-    level = levelled((under()(at.x + origin.x, at.z + origin.z) + under()(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
+    [px, pz] = [at.x + origin.x, at.z + origin.z],
+    // (and never far above or below our feet: beside a drop of 400 m they lay half way down it, and at our feet were only the far ones, in squares a metre wide)
+    foot = under()(px, pz),
+    lies1 = foot + Math.max(-light.near / 4, Math.min(light.near / 4, (under()(px + Math.sin(at.yaw) * reach, pz + Math.cos(at.yaw) * reach) - foot) / 2)),
+    gone = Math.hypot(px - lain.x, pz - lain.z),
+    most1 = frames < 4 || !(gone < 40) ? Infinity : 8 * dt + gone,
+    level = levelled(lies1 - lain.y > most1 ? lain.y + most1 : lain.y - lies1 > most1 ? lain.y - most1 : lies1);
+  lain = { x: px, y: level, z: pz };
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
   if (!wood.see(at, half(), hill, most) || frames < 4 || wood.swift || low.late(at)) low.see(at, half(), hill, most);
@@ -670,6 +686,8 @@ function clouds(dt: number, atOnce = false) {
   if (u && off < 12000) dev?.sea(u.h, sea.on ? ramp(off, 12000, 9500) * ramp(Math.max(y, cam.position.y) - u.h, 50, 90) : 0, 90, time, u);
   else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
+/** The light in the glowing caves, where a day has them. */
+let cavern: ReturnType<typeof caveLight>;
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
@@ -1821,7 +1839,7 @@ async function start() {
   shaped(L.region && shapeOf(L, L.region));
   OWN.rimY.value = rimOf(L.route, ground);
   land.crown(tops());
-  sea.under = cloudUnder(ground);
+  (sea.under = cloudUnder(ground)), (cavern = caveLight(ground));
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
@@ -2638,7 +2656,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   sketchy: () => sketchy?.bands.map((l) => l.map(Number).join("")),
   waits: () => ({ queue: queue.length, busy: busy.size, chores: chores.length, arrived: arrived.length, striping, sweeping, laying: [...laying] }),
   goings: () => goings,
-  busy: () => laying[0] || laying[1] || finding || chores.length > 0,
+  busy: () => laying[0] || laying[1] || finding || chores.length > 0 || edges.busy(),
   notes,
   jobs,
   recorder,
@@ -2664,7 +2682,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   shot,
   rise,
   /** At once what else takes its time: the hills' shadows for where the sun is now, what gives way to something built, and that. */
-  settle: () => (light.hills(), light.turn(1), wood.leave(1), low.leave(1), works.settle(), grass.settle()),
+  settle: () => ((lain.x = NaN), light.hills(), light.turn(1), wood.leave(1), low.leave(1), works.settle(), grass.settle(), edges.settle()),
   /** For a film of a whole day from one place: the sun goes round behind us from one side to the other (degrees from the way we look). */
   round: (from: number, to: number) => {
     const d = DAY();

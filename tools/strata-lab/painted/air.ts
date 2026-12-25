@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { STORM } from "../concept/stage/storm";
 import { AIR, GUST, VN3, rough } from "../concept/stage/wind";
+import { CAVEGLOW, CAVES } from "./cavelight";
 import { LAND, READ } from "./ground";
 import { CURTAIN, PAST, RAINS, SQUALL, type Squall } from "./squall";
 
@@ -355,6 +356,9 @@ export class Light {
   /** Where the middle of their square lay last, on their grid, and how fine that was. */
   private gridAt = new THREE.Vector3(1e9, 0, 0);
   private gridStep = 0;
+  /** Which way it ran. */
+  private gridX = new THREE.Vector3();
+  private gridY = new THREE.Vector3();
   /** How far ahead of us the middle of their square lies, of half its width. (Its back edge is some 6 to 22 m behind us, where nobody looks. A check that looks on from there has it further back.) */
   ahead = 0.72;
   /** Sharp shadows as far as this (m), to each side. */
@@ -372,17 +376,19 @@ export class Light {
       step = (2 * n) / this.fine,
       c = new THREE.Vector3(eye.x + fwd.x * n * this.ahead, level, eye.z + fwd.z * n * this.ahead);
     // (whole steps of the shadow's own grid, so its edges do not crawl: on from where it lay last. The sun turns a little at every step we take; counted from the origin, hundreds of metres off, that
-    // slid the whole grid along under the shadows, and their edges near our feet jumped, `walk.mjs onward --at=27.7`)
+    // slid the whole grid along under the shadows, and their edges near our feet jumped, `walk.mjs onward --at=27.7`. And it turns with the sun round the ground just ahead of our feet, where a point of it is six on the screen: round its middle, 58 m off, it slid by a tenth of a point a frame
+    // where the sun turns fastest, and the flecks of light between the leaves flickered: `walk.mjs own --at=26.5 --seed=20261225`)
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), this.dir).normalize(),
-      up = new THREE.Vector3().crossVectors(this.dir, right),
-      by1 = new THREE.Vector3().subVectors(c, this.gridAt),
-      [i1, j1] = [Math.round(by1.dot(right) / step), Math.round(by1.dot(up) / step)];
-    if (by1.length() < 300 && this.gridStep === step) {
-      // (what it goes toward the sun does not matter, but it must not grow)
-      c.copy(this.gridAt).addScaledVector(right, i1 * step).addScaledVector(up, j1 * step).addScaledVector(this.dir, by1.dot(this.dir));
-      GRID.value.set((GRID.value.x + i1) % 65536, (GRID.value.y + j1) % 65536);
+      up = new THREE.Vector3().crossVectors(this.dir, right);
+    if (c.distanceTo(this.gridAt) < 300 && this.gridStep === step) {
+      const feet = new THREE.Vector3(eye.x + fwd.x * 10, level, eye.z + fwd.z * 10), was = feet.clone().sub(this.gridAt), now = feet.sub(c),
+        // (by how many whole points it goes on, so that the ground there lies between its points as it did)
+        on1 = ([[right, this.gridX], [up, this.gridY]] as const).map(([to, from]) => { const u = was.dot(from) / step, v = now.dot(to) / step, i = Math.round(u - v); c.addScaledVector(to, (v - u + i) * step); return i; });
+      GRID.value.set((GRID.value.x + on1[0]) % 65536, (GRID.value.y + on1[1]) % 65536);
     } else GRID.value.set(0, 0);
     this.gridAt.copy(c);
+    this.gridX.copy(right);
+    this.gridY.copy(up);
     this.gridStep = step;
     this.sun.position.copy(c).addScaledVector(this.dir, 800);
     // (how much nearer to the sun a thing must be to throw a shadow on a place: as much as a point of the map is out by where the light falls so low, and no more. It was 48 cm at every hour, and whatever is
@@ -605,28 +611,30 @@ export class Develop {
     this.last = new Pass(
       `uniform sampler2D img, dep, b0, b1; uniform mat4 inv, proj; uniform vec3 eye, sd, ac, ag, gs, gl; uniform vec2 px; uniform float dens, base, fall, start, con, sat, vig; varying vec2 vUv;
       ${CLOUDSEA} ${CURTAIN.replace("LOOKS", String(looks))} uniform float rainG;
+      ${CAVEGLOW}
       vec3 at(vec2 uv){ vec4 p = inv * vec4(uv * 2.0 - 1.0, texture2D(dep, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       void main(){
         float D = texture2D(dep, vUv).r; bool sky = D >= 1.0; vec3 c = texture2D(img, vUv).rgb, p = at(vUv), ray = p - eye; float len = length(ray), whole = len; ray /= len; if (sky) len = 9000.0; gl_FragDepth = D;
         float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        if (!sky && len < 260.0) {
+        vec3 n = -ray; if (!sky && (len < 260.0 || cvSea.w > 0.0)) {
           vec3 a1 = at(vUv + vec2(px.x, 0.0)) - p, a2 = p - at(vUv - vec2(px.x, 0.0)), b1x = at(vUv + vec2(0.0, px.y)) - p, b2x = p - at(vUv - vec2(0.0, px.y));
-          vec3 n = normalize(cross(dot(a1, a1) < dot(a2, a2) ? a1 : a2, dot(b1x, b1x) < dot(b2x, b2x) ? b1x : b2x)); float occ = 0.0; const int N = 10;
+          n = normalize(cross(dot(a1, a1) < dot(a2, a2) ? a1 : a2, dot(b1x, b1x) < dot(b2x, b2x) ? b1x : b2x)); if (len < 260.0) { float occ = 0.0; const int N = 10;
           for (int i = 0; i < N; i++) { float f = (float(i) + jit) / float(N), a = float(i) * 2.399963 + jit * 6.2831, R = 0.25 + 3.2 * f * f; vec2 o = vec2(cos(a), sin(a)) * R * proj[1][1] * 0.5 / len; o.x *= px.x / px.y; vec3 q = at(vUv + o) - p; float dd = dot(q, q); occ += max(0.0, dot(q, n) - 0.03 * sqrt(dd) - 0.002 * len) / (sqrt(dd) + 1e-3) * smoothstep(R * 2.2, R * 0.6, sqrt(dd)); }
-          c *= pow(clamp(1.0 - 1.35 * occ / float(N), 0.0, 1.0), 1.1 * smoothstep(260.0, 160.0, len));
+          c *= pow(clamp(1.0 - 1.35 * occ / float(N), 0.0, 1.0), 1.1 * smoothstep(260.0, 160.0, len)); }
         }
+        if (cvSea.w > 0.0) c = caves(c, p, eye, ray, len, sky, n, 2.0 * len * px.y / proj[1][1]);
         float mu = max(dot(ray, sd), 0.0); if (sea.y > 0.003 && ray.y < -0.0005) { vec4 q = cloudsea(ray, sky ? 1e6 : len, mu); c = mix(c, q.rgb, q.a); if (q.a > 0.0) { len = mix(len, seaT, q.a); sky = sky && q.a < 0.5; if (q.a > 0.5) { float z = proj[3][2] / (D * 2.0 - 1.0 + proj[2][2]) * seaT / whole; gl_FragDepth = clamp(0.5 + 0.5 * (proj[3][2] / z - proj[2][2]), 0.0, 1.0); } } }
         float L = max(0.0, len - start), dy = ray.y * L / fall, od = dens * exp(-(eye.y + ray.y * min(start, len) - base) / fall) * L * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy); if (sky) od *= 0.22;
         c = mix(mix(ac, ag, 0.75 * pow(mu, 5.0) + 0.15 * mu), c, exp(-min(od, 30.0)));
         if (bodyF.w > 0.0) { vec4 vl = veil(vec3(0.0, eye.y - rainG, 0.0), ray, sky ? 9500.0 : length(p - eye), jit); c = mix(c, c * vl.a + vl.rgb, bodyF.w); }
-        c += 0.8 * (0.55 * texture2D(b0, vUv).rgb + 0.6 * texture2D(b1, vUv).rgb);
+        c += cvAir + 0.8 * (0.55 * texture2D(b0, vUv).rgb + 0.6 * texture2D(b1, vUv).rgb);
         c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0); float y = dot(c, vec3(0.2126, 0.7152, 0.0722)); c += vec3(0.011, 0.017, 0.023) * (1.0 - smoothstep(0.0, 0.16, y)); c = mix(vec3(y), c, sat); /* (no painter leaves a shadow black) */ c *= mix(gs, gl, smoothstep(0.0, 0.7, y));
         c = pow(max(c, 0.0), vec3(1.0 / 2.2)); c = mix(vec3(0.5), c, con); vec2 v = vUv - 0.5; c *= 1.0 - vig * smoothstep(0.25, 0.85, length(v * vec2(1.0, 0.9)));
         gl_FragColor = vec4(c + (jit - 0.5) / 255.0, 1.0); }`,
       {
         img: { value: this.main.texture }, dep: { value: this.main.depthTexture }, b0: { value: this.glow[0].a.texture }, b1: { value: this.glow[1].a.texture },
         inv: { value: new THREE.Matrix4() }, proj: { value: cam.projectionMatrix }, eye: { value: cam.position }, sd: SKY.sd, ac: { value: new THREE.Color() }, ag: { value: new THREE.Color() }, gs: { value: new THREE.Color() }, gl: { value: new THREE.Color() },
-        px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, lair: { value: new THREE.Vector4(0, 0, 1e9, 2e9) }, heap: { value: this.heap.texture }, here: AIR.here, rough: AIR.rough, ...RAINS,
+        ...CAVES, px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, lair: { value: new THREE.Vector4(0, 0, 1e9, 2e9) }, heap: { value: this.heap.texture }, here: AIR.here, rough: AIR.rough, ...RAINS,
         woodT: LIT.woodT, woodM: LIT.woodM, woodOn: LIT.woodOn, woodIn: LIT.woodIn, woodLift: { value: new THREE.Vector2(0.6 / WOOD_DEEP, 0.6 / WOOD_DEEP) },
       },
       // (it hands on how far off all is, the cloud with it: the brushes go by that, and drew the hidden hills' edges on it)

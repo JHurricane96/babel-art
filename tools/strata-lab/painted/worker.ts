@@ -1,7 +1,8 @@
 // The painted page's worker: makes the day's world and land, finds its places, and builds bands of the grids (as Vista's
 // does, ../vista/worker.ts), with few trees left of the many Vista grows.
 import { generateWorld } from "../../../engine/strata/world2d";
-import { TREE_KINDS, hash2 } from "../vista/common";
+import { KIND, TREE_KINDS, hash2 } from "../vista/common";
+import { rimIn } from "./rims";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt } from "../vista/journey";
 import { ALOFT } from "../vista/aloft";
@@ -13,7 +14,7 @@ import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
-import { type Road, dayOf, firstTo, gorge, plots, road, spur } from "./road";
+import { type Road, dams, dayOf, firstTo, gorge, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regions";
 import { LONG } from "./newlands";
@@ -120,6 +121,9 @@ function work(job: any) {
   } else if (job.type === "gorge") {
     // a gorge across the road, for the trunk to lie over (worlds.mjs)
     post({ gorge: gorge(job.road, job.places) });
+  } else if (job.type === "dams") {
+    // a dry bank under the road through the rice (worlds.mjs)
+    post({ dams: dams(job.road) });
   } else if (job.type === "top") {
     const R = job.road as Road,
       c = R.climbs![job.nth],
@@ -166,6 +170,9 @@ function work(job: any) {
     const lies = b.aloft ? under(b.h, b.aloft, job.spec.n) : b.h;
     if (b.aloft) for (let i = 0; i < b.aloft.length; i++) if (b.aloft[i]) b.kind[i * 2 + 1] === 255 ? (b.kind[i * 2] |= ALOFT) : (b.kind[i * 2 + 1] |= ALOFT);
     delete b.aloft;
+    // (what is planted has asked how deep the water is: from here on a pool's points and the dry ones say how far off its edge is)
+    if (b.shore) for (let i = 0; i < b.shore.length; i++) if (b.kind[i * 2 + 1] !== 255 || b.kind[i * 2] === KIND.POOL) b.nrm[i * 4 + 2] = b.shore[i];
+    delete b.shore;
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(lies, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
   } else if (job.type === "squall") {
     // (the storm's cells at one second: some tenth of a second's work. What fills them is kept for as long as the sun stands there)
@@ -174,6 +181,9 @@ function work(job: any) {
     if (!cloud || cloud.key !== key) cloud = { key, fill: filler(SHAPE, job.sun) };
     const data = cloud.fill(job.t).slice();
     post({ squall: { data, ms: performance.now() - t0 } }, [data.buffer]);
+  } else if (job.type === "rim") {
+    const rims = job.squares.map(([x0, z0, fine]: [number, number, boolean]) => rimIn(x0, z0, job.size, fine ? 1 : 2, fine));
+    post({ rims }, rims.flatMap((r: ReturnType<typeof rimIn>) => (r ? [r.pos.buffer, r.nor.buffer, r.idx.buffer] : [])));
   } else if (job.type === "farther") {
     const world = farther(job.heights, job.spec);
     post({ world }, world.map((o) => o.buffer));
