@@ -1146,8 +1146,10 @@ async function travel(p: Spot, i: number): Promise<boolean> {
       ready(add());
       trek.card += performance.now() - t;
     };
-  // (who lives here is not waited for, but the first time, when something must be there to have its programs tried: they come when they are ready)
+  // (who lives here is asked for now, and waited for with what is built, before the first picture; the first time before that, when something must be there to have its programs tried)
+  let living = false;
   const beasts = herds.forBiomes([p.biome]);
+  void beasts.catch(() => {}).then(() => (living = true));
   await Promise.all(quick ? firsts : [grow(wood, T, make), grow(low, U, make)]);
   const cast = !warmed || !quick ? (await beasts)[0] : void beasts.catch(fail);
   if (my !== trip) return false;
@@ -1254,11 +1256,14 @@ async function travel(p: Spot, i: number): Promise<boolean> {
   if (my !== trip) return false;
   for (const until = performance.now() + 5000; performance.now() < until; ) {
     works.step(walker(), origin);
-    if (!works.awaits(walker())) break;
+    if (living && !works.awaits(walker())) break;
     await new Promise((f) => setTimeout(f, 15));
     if (my !== trip) return false;
   }
   works.step(walker(), origin);
+  // (and they stand there in it: they came a frame later, or as long after as their shapes took, all at once: antelopes 37 m off, `walk.mjs jumps`. If there are none yet, they come softly)
+  herds.step(walker(), 0);
+  herds.met1 = true;
   say("");
   // (and the grass round it short: it was seen to go down for four seconds, by every village one came to)
   cut();

@@ -61,9 +61,10 @@
 //   late    which frames take the processor long, and in what? Walks on (--pace=30 --lays=3 changes of land), with all its choosing and laying but no picture drawn (--drawn: with it, on the card) (--profile: by function)
 //   jumps   how long a jump is waited for, and is anything missing after its first picture, or changes, wherever one turns? (--places=4,1,5 --look; on a real card for the times)
 //   legs    the same for several stretches in one go, each frame a thirtieth of a second on (--legs=27.7x6,31.8x30 --s=20): one version against another, on a real card; 20.72x1-sand: without the sand on the wind, 14.2x1-birds: without the birds; --call=lapwing: these feed near by where they are to be compared
+//   welcome does whoever lives at a place stand there in its first picture? At every place of the day: who is there at first, who joins later, and does anybody join at once and in full view (--patient --with=&sketch, as on the page)
 //   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 or --at=km --pace=6 --s=30; --most=100 ms). And is anything built made more than once?
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -2092,6 +2093,22 @@ try {
       const T = r.all.map((f) => f[0]).sort((a, b) => a - b), q = (k) => T[Math.floor((T.length - 1) * k)].toFixed(1), tri = r.all.map((f) => f[5]).sort((a, b) => a - b);
       console.log(`${r.where}, ${by}x${less ? ` without the ${less}` : ""}${r.birds ? ` (${r.birds} flocks about)` : ""}: ${T.length} frames, ${Math.round(r.m)} m: half ${q(0.5)}, 95 in 100 ${q(0.95)}, 99 ${q(0.99)}, longest ${q(1)}; over 33.4: ${T.filter((t) => t > 33.4).length}; triangles half ${(tri[tri.length >> 1] / 1e6).toFixed(1)} M, most ${(tri.at(-1) / 1e6).toFixed(1)}; the longest (step, draw, card): ${[...r.all].sort((a, b) => b[0] - a[0]).slice(0, 5).map((f) => `${f[0].toFixed(0)}: ${f.slice(1, 4).map((v) => v.toFixed(0)).join(" ")}${f[4] ? ` (${f[4].slice(0, 60)})` : ""}`).join("; ")}`);
     }
+    console.log(since());
+  }
+  if (what.includes("welcome")) {
+    // (the owner, 2026-12-24: nothing may pop. At none of sixteen places anybody stood in the first picture, and 42 herds and people came at once in full view after it, a frame later or as late as their shapes)
+    const r = await page.evaluate(async () => {
+      const P = painted, rest = (n) => new Promise((f) => setTimeout(f, n)), out = [];
+      for (let i = 0; i < P.places().length; i++) {
+        await P.go(i);
+        const w = P.where(), yaw = P.eye.yaw, first = new Set(P.herds.all), told = (h) => { const [x, z] = [h.herd.home.x - w.x, h.herd.home.z - w.z], a = Math.atan2(x, z) - yaw, view = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.75; return { bad: view && !h.soft, text: `${h.herd.animals?.length ?? 1} ${h.kind} ${Math.round(Math.hypot(x, z))} m${view ? " in view" : ""}` }; };
+        for (let k = 0; (P.completing() || P.busy() || k < 240) && k < 6000; k++) { P.step(k < 240 ? 1 / 30 : 0); await rest(k < 240 ? 8 : 1); }
+        const later = P.herds.all.filter((h) => !first.has(h)).map(told);
+        out.push({ km: w.day / 1000, first: [...first].map((h) => told(h).text), hard: later.filter((q) => q.bad).map((q) => q.text), soft: later.filter((q) => !q.bad).map((q) => q.text) });
+      }
+      return out;
+    });
+    for (const o of r) tell(!o.hard.length, `${o.km.toFixed(1)} km: there at first ${o.first.join(", ") || "nobody"}; at once in view after it ${o.hard.join(", ") || "nobody"}; softly, or out of view, ${o.soft.join(", ") || "nobody"}`);
     console.log(since());
   }
   if (what.includes("stalls")) {
