@@ -27,7 +27,7 @@
 //   behind  walking on, or going up: does a tree or a bush come late from behind a hill, or for want of its shape? What is in plain sight and in no list (--at=km,... --ways=1,6,30,up7,up30 --s=8 --patient; --wrong=30: does it see a fault)
 //   dome    does the ground's shading grow finer in a ring round us as we walk? (--at=km,...; the land alone)
 //   look    walks without drawing and draws a picture every so often, to look at (--out=PATH, --every=1000 m, --n=9)
-//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, --up=METRES to go that high and stay, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one; --call=lapwing: a flock comes down ahead); on the card, or small
+//   film    a film of the page (--out=FILE.mp4 --s=8 --from=METRES --pace=1 or --still, --rise to go up soon, --up=METRES to go that high and stay, or --day: the whole day from one place; --skip=SECONDS --lead=20 --crf=17: a stretch of a longer one; --call=lapwing: a flock comes down near by at once, --call=feed: as on the walk, 60 to 90 s on, by the way we go: 11.2 km of 20261225, --pace=2 --skip=81); on the card, or small
 //   test    the page's own speed test, as its button does it
 //   versions  do trees and shrubs change over from one version to the next unseen? (--of=wood|low; --w=960; --still: without one becoming the next, to see that it can fail; --own: at this screen's own size and distances, as with --lite --w=288 --h=324, and not as large as with 1080 lines; --flat=1,0: there, far ones as pictures and as shapes; --pair=1: only that change; --round: they keep their distance, and we go round them by a degree at a time: does a picture turn at once?)
 //   storm   the storm at places along the way (--at=km,...), looked at to the left, straight and to the right, on one sheet
@@ -1161,7 +1161,7 @@ try {
       P.walk(!still, pace);
       if (up) (P.rise.t = 0), (P.rise.stay = 2);
       if (high) (P.rise.to = high), (P.rise.t = 0), (P.rise.stay = 1e9);
-      if (call) P.life.clear(P.about().now), P.life.come("feed", P.about(), call);
+      if (call) P.life.clear(P.about().now), call === "feed" ? (P.life.next.feed = P.about().now) : P.life.come("feed", P.about(), call);
       // (a frame with nothing painted: the time, what drifts and what is chosen to be drawn go on as in any other)
       const dev = P.parts.dev(), style = P.style(), unpainted = () => { dev.run = style.draw = () => {}; P.draw(1 / 30); delete dev.run; delete style.draw; };
       for (let i = 0; i < before; i++) {
@@ -2023,7 +2023,7 @@ try {
         await P.stand(km * 1000);
         for (let k = 0; (P.completing?.() || P.busy()) && k < 20000; k++) P.step(0), await rest();
         P.walk(true, pace);
-        if (call && P.life.lives && P.life.come) P.life.clear(P.about().now), P.life.come("feed", P.about(), call);
+        if (call && P.life.lives && P.life.come) P.life.clear(P.about().now), call === "feed" ? (P.life.next.feed = P.about().now) : P.life.come("feed", P.about(), call);
         for (let i = 0; i < lead; i++) { P.step(1 / 30); P.draw(1 / 30); if (i % 10 === 9) done(), await rest(); }
         const until = performance.now() + s * 1000, a0 = P.where().along;
         // (each frame a thirtieth of a second on, however long it took: so both versions walk through the same)
