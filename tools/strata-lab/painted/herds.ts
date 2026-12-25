@@ -166,7 +166,7 @@ class Wayfarer implements Company {
   }
 }
 /** One of the party that walks before us (party.ts), who go where the walk itself has them. */
-export interface Mate { kind: string; at(t: number): Moment }
+export interface Mate { kind: string; size: number; at(t: number): Moment }
 class Member implements Company {
   animals: Company["animals"];
   home = { x: 0, z: 0 };
@@ -840,7 +840,7 @@ export class Herds {
       for (const o of this.party) {
         const band = this.free1()!;
         band.take(this.want(o.kind)!);
-        this.all.push({ site: -9, s: w.along, herd: new Member(o, large("walker"), now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
+        this.all.push({ site: -9, s: w.along, herd: new Member(o, o.size, now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
       }
     const kept: Stand[] = [];
     for (const h of this.all) {

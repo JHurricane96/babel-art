@@ -2,7 +2,7 @@
 import { BODY, type Gap, Goer, PLAIN, Walker, type Pose, type V3 } from "./stride";
 const run = (name: string, want: (t: number) => number, secs: number, manner = PLAIN, size = 1.3, gaps: Gap[] = [], seed = 3) => {
   const w = new Walker(seed, size, manner, (_, z) => gaps.reduce((y, q) => (z > (q.a.z + q.b.z) / 2 ? q.b.y : y), 0)), g = new Goer(w, (s) => [0, s]); g.begin(0, 0); g.gaps = [...gaps];
-  let turned = 0; const kept: { t: number; o: string }[] = [], word = (o: Pose) => [...o.at, o.yaw, ...o.told.thigh, ...o.told.knee, ...o.fore[0].p, ...o.head.p, ...o.toe[0].p, ...o.toe[1].p].map((v) => v.toFixed(4)).join();
+  let turned = 0; const kept: { t: number; o: string }[] = [], word = (o: Pose) => [...o.at, o.yaw, ...o.told.thigh, ...o.told.knee, ...o.fore[0].p, ...o.head.p, ...o.toe[0].p, ...o.toe[1].p].map((v) => (v + 1e-9).toFixed(4)).join();
   const dt = 1 / 120, was: Pose[] = [], says: Record<string, number> = { slide: 0, stretch: 0, kneeMin: 99, kneeMax: 0, jerkHip: 0, jump: 0, accFoot: 0, sink: 0 }, by: number[][] = [], world = (o: Pose, p: V3): V3 => { const s = Math.sin(o.yaw), c = Math.cos(o.yaw); return [o.at[0] + s * p[0] + c * p[2], o.at[1] + p[1], o.at[2] + c * p[0] - s * p[2]]; };
   let worst = "", slid = "";
   for (let t = 0; t < secs; t += dt) {

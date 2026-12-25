@@ -14,5 +14,5 @@ for (const a of ${JSON.stringify(acts)}) { try {
   }
   window.pictures[a.name] = sheet.toDataURL("image/png").split(",")[1];
   out.push(a.name + ": camera at most " + fast.toFixed(1) + " m/s, turning at most " + (far * 57.3).toFixed(0) + " degrees a second; ends at " + (P.day() / 1000).toFixed(2) + " km");
-} catch (e) { out.push(a.name + ": " + (e?.stack ?? e)); } P.be(); P.step = own; delete P.party.step; P.party.staged = false; P.party.look = undefined; P.party.resting = false; }
+} catch (e) { out.push(a.name + ": " + (e?.stack ?? e)); } P.be(); P.step = own; delete P.party.step; P.party.staged = false; P.party.look = undefined; }
 return out.join("\\n");`);

@@ -1128,7 +1128,7 @@ function atThem(p: { x: number; z: number }, [x, z]: number[], want: number) {
 }
 /** Which way one looks to have the party in the picture, from there: toward what there is to see (`want`, `tip`) so far as they stay in it (`most`, radians); from beside, it is them one looks at, a little below the middle. */
 function holding(x: number, y: number, z: number, want: number, tip: number, most: number) {
-  const mid = party.mid(stonesAt), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside,
+  const mid = party.mid(), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside,
     back = d < 40 ? az + Math.max(-most, Math.min(most, turn(want - az))) : want;
   return { yaw: back + turn(az - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + Math.max(-0.5, low + 0.06) * k, k };
 }
@@ -1136,11 +1136,11 @@ const lookout = (d: Deck) => opensTo(d.line[d.line.length >> 1][0], d.line[d.lin
 /** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
 function meet(want: number) {
   if (!PARTYING || pace >= 20 || way.length < 2) return;
-  party.step(time, 0, along, 0, wayEnd(), stonesAt);
+  party.step(time, 0, along, 0, wayEnd(), calls);
   const [x, z] = onWay(along);
   // (as high as it will be here, and not where we come from: it asks for room between the trees)
   cam.position.y = trodden(under(), x, z) + eye.up;
-  for (let i = 0; i < 100; i++) escort.step(0.1, marked(along), marked(party.mid(stonesAt)), WALK * pace, road1?.decks, free, lookout), escort.over(0.05, onWay, along);
+  for (let i = 0; i < 100; i++) escort.step(0.1, marked(along), marked(party.mid()), WALK * pace, road1?.decks, free, lookout), escort.over(0.05, onWay, along);
   [shot.x, shot.z] = escort.over(0, onWay, along);
   shot.up = escort.up;
   const x1 = x + shot.x, z1 = z + shot.z,
@@ -1552,6 +1552,7 @@ const PARTYING = WITH_PARTY,
   calls: Asked = {
     narrow: (s, side) => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)),
     stones: (s) => stonesAt(s),
+    tread: (a, b) => treads(road1, a, b, works.tread(a, b, grids.height(a, b))),
     rope: (s) => { const m = marked(s); let k = 0; for (const d of road1?.decks ?? []) if (/bridge/.test(d.kind)) k = Math.max(k, smooth(d.from - 0.6, d.from + 0.8, m) * smooth(d.to + 0.6, d.to - 0.8, m)); return k; },
   },
   /** The gaps with stones on the road as it lies now (decks.ts), by the way. */
@@ -1568,7 +1569,7 @@ const PARTYING = WITH_PARTY,
     }
     return leaps.l.find((q) => s > q.from - 40 && s < q.to + 45)?.l;
   },
-  mates: Mate[] = PARTY.map((o, i) => ({ kind: o.kind, at: (t) => party.one(i, t, calls) }));
+  mates: Mate[] = PARTY.map((o, i) => ({ kind: o.kind, size: party.all[i].size, at: (t) => party.one(i, t) }));
 /** Whether a place lies in the town in the canyon's own wall, or just before its houses. */
 function inTown(x: number, z: number) {
   const o = placed("Great canyon", TOWN.s, -14);
@@ -1638,7 +1639,7 @@ function advance(dt: number) {
   else {
     if (!move(dt)) going = 0;
     // (they stand before us when we stand)
-    if (PARTYING && (pace < 20 || party.staged) && way.length > 1) party.step(time + dt, dt, along, 0, wayEnd(), stonesAt), (herds.party = mates);
+    if (PARTYING && (pace < 20 || party.staged) && way.length > 1) party.step(time + dt, dt, along, 0, wayEnd(), calls), (herds.party = mates);
   }
   // the view: along the way while walking, and what the viewer has turned from that
   aside.t += dt;
@@ -1739,8 +1740,8 @@ function walk(dt: number) {
     tip = Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02));
   const them = PARTYING && (pace < 20 || party.staged);
   if (them) {
-    party.step(time + dt, dt, along, going, wayEnd(), stonesAt);
-    escort.step(dt, marked(along), marked(party.mid(stonesAt)), going, road1?.decks, free, lookout);
+    party.step(time + dt, dt, along, going, wayEnd(), calls);
+    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout);
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   [shot.x, shot.z] = escort.over(dt, onWay, along);
@@ -2653,10 +2654,10 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** Where a place of a country lies in the world: metres into it, metres to the side of the way (newlands.ts), and how high the land is there. */
   place: (land: string, s: number, d: number) => { const o = placed(land, s, d); return o && { x: o.x, z: o.z, y: grids.height(o.x, o.z) }; },
   /** How far along the way the middle of the party is, waits on the stones and all; and one of them at this moment. */
-  mid: () => party.mid(stonesAt),
-  mate: (i: number) => party.one(i, time, calls),
+  mid: () => party.mid(),
+  mate: (i: number) => party.one(i, time),
   /** Where the middle of the party is now. */
-  partyAt: (): [number, number] => onWay(party.mid(stonesAt)),
+  partyAt: (): [number, number] => onWay(party.mid()),
   escort,
   shot,
   rise,

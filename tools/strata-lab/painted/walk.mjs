@@ -215,7 +215,7 @@ if (what.includes("leaps")) {
     const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
     const all = leaps(join(at, `${name}.bin`), { blind: args.includes("--blind") });
     if (!all.length) console.log(`ok   ${name}: no stones to leap over`);
-    for (const r of all) { if (r.bad) bad++; console.log(`${r.bad ? "BAD " : "ok  "} ${name}, ${r.km} km, ${r.what}: ${r.places ? `${r.places} places, ${r.air} left in the air` : `never nearer to each other than ${r.near.toFixed(2)} m, ${Math.max(0, r.off).toFixed(2)} m off a stone, ${r.back} frames backward, turning by ${r.turn.toFixed(0)} degrees a second at most`}; ${r.fast.toFixed(1)} m/s at most${r.acts && Object.keys(r.acts).length ? `; ${Object.entries(r.acts).map(([a, n]) => `${a} ${n.toFixed(1)} s`).join(", ")}` : ""}`); }
+    for (const r of all) { if (r.bad) bad++; console.log(`${r.bad ? "BAD " : "ok  "} ${name}, ${r.km} km, ${r.what}: ${`feet ${r.off.toFixed(2)} m off a stone at most${r.where ? ` (${r.where})` : ""}, ` + (r.places ? `${r.places} places${r.going ? `, ${r.going} STILL GOING` : ""}` : `never nearer to each other than ${r.near.toFixed(2)} m, ${r.back} frames backward, turning by ${r.turn.toFixed(0)} degrees a second at most, up to ${r.behind.toFixed(1)} m from where they belong, one or the other stood for ${r.stood.toFixed(0)} s`)}; ${r.fast.toFixed(1)} m/s at most`); }
   }
   rmSync(dir, { recursive: true, force: true });
   process.exit(bad ? 1 : 0);
@@ -1338,7 +1338,7 @@ try {
         await P.stand(km * 1000); while (P.busy()) P.step(0), await rest(); P.walk(true, 1);
         const own = P.step, play = await new (Object.getPrototypeOf(async () => {}).constructor)("P", code)(P), dev = P.parts.dev(), style = P.style(); let t = -5, us;
         P.step = (dt) => { if (us) Object.assign(P.eye, us); own(dt); t += dt; const e = P.eye, c = dt ? (P.cam1 = play(t, dt)) : P.cam1; us = { x: e.x, z: e.z, yaw: e.yaw, pitch: e.pitch }; c ? P.be({ further: 2.4, going: 1.35, ...c }) : P.be(); };
-        P.acted = () => { P.step = own; P.be(); delete P.party.step; P.party.staged = false; P.party.look = undefined; P.party.resting = false; };
+        P.acted = () => { P.step = own; P.be(); delete P.party.step; P.party.staged = false; P.party.look = undefined; };
         for (let i = 0; i < 150; i++) { P.step(1 / 30); if (i < 130) (dev.run = style.draw = () => {}), P.draw(1 / 30), delete dev.run, delete style.draw; else P.draw(1 / 30); while (P.busy()) { P.step(0); await rest(); } if (i % 5 === 0) await rest(); }
       }, [km, text]);
       // (and, to look at without fetching the films: sixteen moments of each on a sheet, PREFIX-NAME.png, and which frames differ from the one before by far more than their neighbours do)
