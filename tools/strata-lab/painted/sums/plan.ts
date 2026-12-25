@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { ground, land } from "../../vista/land";
 import { cumulativeOf } from "../../vista/journey";
 import { openDay } from "./opened";
-const [dir, day, out] = process.argv.slice(2), { road: R } = openDay(dir, day), c = land().climb, P = c.path, m = 60,
+const [dir, day, out] = process.argv.slice(2), { road: R } = openDay(dir, day), c = land().climbs[Number(process.argv[5] ?? 0)], P = c.path, m = 60,
   x0 = Math.min(...P.map((p) => p[0])) - m, x1 = Math.max(...P.map((p) => p[0])) + m, z0 = Math.min(...P.map((p) => p[1])) - m, z1 = Math.max(...P.map((p) => p[1])) + m, k = Math.max(0.5, Math.max(x1 - x0, z1 - z0) / 1100), W = Math.ceil((x1 - x0) / k), H = Math.ceil((z1 - z0) / k), H0 = new Float32Array(W * H), img = Buffer.alloc(W * H * 3);
 for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) H0[j * W + i] = ground(x0 + i * k, z1 - j * k);
 for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const q = j * W + i, gx = (H0[q + 1] - H0[q - 1]) / (2 * k), gz = (H0[q + W] - H0[q - W]) / (2 * k), l = Math.hypot(gx, gz, 1), s = Math.max(0, (0.6 * -gx + 0.55 * -gz + 0.6) / l), line = Math.floor(H0[q] / 10) !== Math.floor(H0[q - 1] / 10) || Math.floor(H0[q] / 10) !== Math.floor(H0[q - W] / 10); for (let a = 0; a < 3; a++) img[q * 3 + a] = Math.min(255, (line ? 150 : 235) * (0.25 + 0.8 * s) * [1, 0.98, 0.92][a]); }

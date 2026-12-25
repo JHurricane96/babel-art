@@ -7,7 +7,7 @@ import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
-import { COAST, LONG, type NewShape, canyon, coast, flood, floodWood, moor, shoreAt } from "./newlands";
+import { COAST, LONG, type NewShape, canyon, coast, coastEdge, flood, floodWood, moor, shoreAt } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -1140,6 +1140,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         if (o) {
           o.way.ask(x, z);
           const s = o.way.in(o.way.s), d = o.way.d * o.side;
+          // (the wall across the water, too)
+          if (s > COAST.fjord[0] - 260 && d > coastEdge(s) + 110) return IDS[COASTS][2];
           if (shoreAt(s, d)) return IDS[AT["Sea cliffs"]][1];
           if (s + 160 * (vnoise(x / 130, z / 130, 645) - 0.5) + 0.35 * Math.max(0, -d) > COAST.fjord[0] - 130) return IDS[AT["Sea cliffs"]][2];
         }

@@ -390,7 +390,7 @@ const glide = new Glide();
 const foreseen1 = () => groundAhead({ along, going, x: eye.x + origin.x, z: eye.z + origin.z }, wayEnd(), onWay, stridden, (x, z, at) => trodden(under(at), x, z) + eye.up + rise.now, (at) => comes(road1, marked(at)));
 const stridden = (at: number, v: number) => goes(road1, marked(at), stride(under(at), onWay, at, v, WALK * pace));
 /** Whether the way is on the climb there, how near its top, and where one looks from there (road.ts). */
-const climbing = (at: number) => climbAt(road1, road1?.climb ? markOf(stones, at) : 0);
+const climbing = (at: number) => climbAt(road1, road1?.climbs ? markOf(stones, at) : 0);
 function pose(dt: number) {
   const x = eye.x,
     z = eye.z,
@@ -2329,7 +2329,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
     // (by the climb, on the road itself, as the day's bar takes one there: a view beside it lies in the valley, and a check would look past what it was sent to)
     const R = await roads,
       on = metreOf(R, at),
-      up = !!R.climb && on > R.climb.from - 400 && on < R.climb.to + 100,
+      up = !!R.climbs?.some((c) => on > c.from - 400 && on < c.to + 100),
       { spot } = (await ask({ type: "spot", coarse: up ? R.way : coarse.pts, coarseAt: up ? R.at : coarse.at, at: up ? on : at })) as { spot: Spot };
     if (up) {
       const [bx, bz] = pointAt(R.way, R.at, on + 40);
