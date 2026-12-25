@@ -9,6 +9,7 @@ import { ground } from "../vista/land";
 import { DWELLINGS, OVERHANG, SPRING, canyonWay, overhangAt, overhangRoof, springWater } from "./newlands";
 import { SITS } from "./marks";
 import { placed } from "./regions";
+import { type Sheet, running } from "./running";
 
 const LAND = "Great canyon",
   h1 = (x: number) => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); },
@@ -68,21 +69,18 @@ export const canyonfalls: Model = (_s, P: Params) => {
     white = hex("#f4fafa"), blue = hex("#a9c4c8"), falls: [V3, V3, number][] = [
       [[s0 + 5, -118, SPRING.mouth], [s0 + 5, -106, SPRING.top - 0.3], 9], [[s0 + 9, -118, SPRING.mouth], [s0 + 10, -107, SPRING.top - 0.3], 5],
     ],
+    runs: Sheet[] = [], outward = (() => { const a = at(s0, d0, h0), b = at(s0, d0 + 10, h0), l = Math.hypot(b[0] - a[0], b[2] - a[2]); return norm([(b[0] - a[0]) / l, 0.7, (b[2] - a[2]) / l]); })(),
     w = springWater((s, d) => { const o = placed(LAND, s, d)!; return ground(o.x, o.z) - base; });
   // over a bank it runs down the bank itself, broken white by it, no thicker than a hand
   const lies = (s: number, d: number) => { const o = placed(LAND, s, d)!; return ground(o.x, o.z) - base; };
   for (let i = 1, a = 0; i <= w.length; i++) {
     if (i < w.length && w[i - 1][2] - w[i][2] > 1) continue;
     if (i - a > 1) {
-      // (in strands that part and meet, between stones: one cloth of it looked like washing hung out)
-      const way = w.slice(Math.max(0, a - 1), Math.min(w.length, i + 1)), q = [5, 10, 22][fine], pt = (t: number) => { const x = t * (way.length - 1), k = Math.min(way.length - 2, Math.floor(x)), f = x - k; return [0, 1].map((e) => lerp(way[k][e], way[k + 1][e], f)); };
-      for (let v = 0; v < [2, 4, 7][fine]; v++) {
-        const many = [2, 4, 7][fine], from = (v + 0.5) / many - 0.5, t0 = v % 3 === 1 ? 0.12 + 0.2 * h1(v * 3.1 + i) : 0, broad = (0.34 + 0.4 * h1(v * 7.3 + i)) * (7 / many) ** 0.6;
-        sheet(m, Array.from({ length: q + 1 }, (_, j) => {
-          const t = lerp(t0, 1, j / q), [s, d] = pt(t), mid = from * (2.3 + 1.9 * t) + 0.9 * (vnoise(t * 3.4, v * 2.7 + i, 685) - 0.5), half = broad * (0.45 + 0.9 * vnoise(t * 6, v * 5.1 + i, 688)) * smooth(-0.02, 0.1, (j / q) * (t0 ? 1 : 9));
-          return [-1, 0, 1].map((e): V3 => at(s + mid + e * half, d, lies(s + mid + e * half, d) + (e ? 0.05 : 0.24)));
-        }), (_p, j, e) => mix(blue, white, (e === 1 ? 0.62 : 0.2) * (0.6 + 0.8 * vnoise((j / q) * 9, v * 3.3 + i, 687))), true);
-      }
+      const way = w.slice(Math.max(0, a - 1), Math.min(w.length, i + 1)), q = [5, 10, 22][fine], n = [2, 4, 9][fine], pt = (t: number) => { const x = t * (way.length - 1), k = Math.min(way.length - 2, Math.floor(x)), f = x - k; return [0, 1].map((e) => lerp(way[k][e], way[k + 1][e], f)); };
+      runs.push({ wide: 4.4, to: outward, far: (v) => 0.05 + 0.12 * v, p: Array.from({ length: q + 1 }, (_, j) => {
+        const t = j / q, [s, d] = pt(t);
+        return Array.from({ length: n + 1 }, (_, e): V3 => { const x = s + (e / n - 0.5) * 4.4 * (0.8 + 0.5 * t) + 0.8 * (vnoise(t * 3.4, 2.7 + i, 685) - 0.5); return at(x, d, lies(x, d) + 0.1 + 0.16 * vnoise(e * 0.9 + i, t * 6, 687)); });
+      }) });
       // the stones it runs between
       if (fine) for (let v = 0; v < 9; v++) {
         const t = 0.06 + 0.9 * h1(v * 5.7 + i), side = v % 3 === 2 ? 0 : v % 2 ? 1 : -1, [s, d] = pt(t), u = side ? side * (1.7 + 1.1 * t + 0.8 * h1(v + 3 * i)) : 1.6 * (h1(v * 2.3 + i) - 0.5), r = 0.28 + 0.5 * h1(v * 9.1 + i), c = at(s + u, d, lies(s + u, d) + 0.18 * r), grey = tone(hex(["#a08a6c", "#8c7a64", "#b09a78"][v % 3]), 0.85 + 0.3 * h1(v * 1.7));
@@ -98,7 +96,7 @@ export const canyonfalls: Model = (_s, P: Params) => {
         const q = j / s, u = i / n - 0.5, fray = 1 - 0.22 * vnoise(q * 5 + f, 3.5 + Math.sign(u), 681) * smooth(0.1, 0.5, Math.abs(u));
         return at(lerp(top[0], foot[0], q) + u * wide * (1 + 0.3 * q) * fray, lerp(top[1], foot[1], q ** out) + (0.25 + 0.012 * drop) * (vnoise(u * wide * 1.7 + 9 * f, q * 3, 682) - 0.5) - 0.8 * u * u, top[2] + 0.12 * (vnoise(u * 7, f, 683) - 0.5) - (drop + 0.6) * q ** 1.7);
       }));
-    sheet(m, G, (_p, j, i) => { const q = j / s, k = vnoise((i / n) * wide * 2.3 + 17 * f, q * 2.2, 684); return mix(white, blue, Math.min(1, 0.95 * smooth(0.3, 0.7, k)) * (1 - 0.55 * smooth(0.7, 1, q))); }, true);
+    runs.push({ p: G, wide, to: outward, far: (q) => 0.015 + 0.32 * q * Math.min(1, drop / 40) });
     // (and the foam where it comes down)
     if (fine && drop > 1.5) for (let i = 0; i < 7; i++) { const a = i * 0.9, r = wide * (0.2 + 0.4 * h1(i + f * 3)), c = at(foot[0] + r * Math.cos(a), foot[1] + 0.4 * r * Math.sin(a) + 0.4, foot[2] - 0.1), t = (0.35 + 0.5 * h1(i * 2 + f)) * Math.min(1, 0.5 + drop / 12); tube(m, { p: [[c[0] - t, c[1], c[2]], [c[0], c[1] + 0.3 * t, c[2]], [c[0] + t, c[1], c[2]]], r: [0.05, 0.5 * t, 0.05], w: [0, 0, 0] }, 5, () => white, { open: 1 }); }
   });
@@ -119,7 +117,8 @@ export const canyonfalls: Model = (_s, P: Params) => {
     { from: 9, to: 31, y: (u) => lip - 10 + dip(7, 3)(u), long: long(12, 15, 16) },
   ], { seed: 3, detail: fine, bare: (u, y) => Math.abs(u) < 6 && y < lip + 1, full: (u) => smooth(26, 8, Math.abs(u)), sunk: 0.7 }); // (thick by the water, thinner away from it; its edges in the rock)
   hangings(green, wall(browAt), [{ from: -13, to: 13, y: (u) => SPRING.brow.foot + 2.6 + dip(9, 1)(u), long: long(6, 2, 15) }], { seed: 4, detail: fine, full: () => 0.8, sunk: 0.5 });
-  return [m.done(), green.done()].filter((q): q is MeshData => q.positions.length > 0);
+  // (it runs: works.ts, `POURS`)
+  return [m.done(), green.done(), running(runs)].filter((q): q is MeshData => q.positions.length > 0);
 };
 /** Lit windows in the dwellings under the overhang: seen from 380 m and more they carry them, for a window of the houses' own is less than a point there. They burn as all lamps do, toward evening. */
 export const canyonlights: Model = () => {
