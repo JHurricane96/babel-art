@@ -28,14 +28,20 @@ export function caveLight(ground: (x: number, z: number) => number): CaveLight |
 /** The same for the painter, in the picture's own directions (z south), told from where it counts from. */
 export const CAVES = { cvHole: { value: new THREE.Vector4(0, 0, 0, 1) }, cvDown: { value: new THREE.Vector3(0, -1, 0) }, cvL: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, cvC: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, cvN: { value: 0 }, cvR: { value: ROOMS.map(() => new THREE.Vector4()) }, cvSea: { value: new THREE.Vector4() } };
 /** Each frame: `here` is where the picture counts from (air.ts, `AIR.here`), `x`, `z` where we are in the world. */
-export function caveGlow(o: CaveLight | undefined, here: THREE.Vector2, x: number, z: number, time: number) {
+export function caveGlow(o: CaveLight | undefined, here: THREE.Vector2, x: number, z: number, time: number, cam: THREE.Camera) {
   const far = o ? Math.hypot(x - o.x, z - o.z) : 1e9, on = 1 - smooth(1150, 1500, far);
   CAVES.cvSea.value.w = on;
   if (!o || on <= 0) return;
   const X = (v: number) => v - here.x, Z = (v: number) => 131072 - v - here.y;
-  CAVES.cvHole.value.set(X(o.x), o.hole, Z(o.z), CAVE.hole), CAVES.cvDown.value.set(o.down[0], o.down[1], -o.down[2]), CAVES.cvSea.value.set(o.level, time, o.turn, on), (CAVES.cvN.value = o.all.length);
+  CAVES.cvHole.value.set(X(o.x), o.hole, Z(o.z), CAVE.hole), CAVES.cvDown.value.set(o.down[0], o.down[1], -o.down[2]), CAVES.cvSea.value.set(o.level, time, o.turn, on);
   o.rooms.forEach(([x0, z0, wide, high], i) => CAVES.cvR.value[i].set(X(x0), Z(z0), wide, high));
-  o.all.forEach((q, i) => (CAVES.cvL.value[i].set(X(q.x), q.y, Z(q.z), q.r), CAVES.cvC.value[i].set(q.c[0] * on, q.c[1] * on, q.c[2] * on, q.air)));
+  // (a light that lies behind us by more than it reaches, and its likeness in the lake too, is not asked at every point: half of them, as a rule)
+  cam.updateMatrixWorld(); const m = cam.matrixWorld.elements; let n = 0;
+  for (const q of o.all) {
+    const ahead = -m[8] * (X(q.x) - m[12]) - m[10] * (Z(q.z) - m[14]), k = on * smooth(-6.5 * q.r, -5.2 * q.r, ahead + Math.max(-m[9] * (q.y - m[13]), -m[9] * (2 * o.level - q.y - m[13])));
+    if (k > 0) CAVES.cvL.value[n].set(X(q.x), q.y, Z(q.z), q.r), CAVES.cvC.value[n++].set(q.c[0] * k, q.c[1] * k, q.c[2] * k, q.air);
+  }
+  CAVES.cvN.value = n;
 }
 /** For the last step before the brushes: `caves` gives back a point with that light on it, and leaves in `cvAir` what of it hangs in the air on the way there. `n`: which way the surface looks. It needs `vn3`. */
 export const CAVEGLOW = `uniform vec4 cvHole, cvSea, cvL[${MOST}], cvC[${MOST}], cvR[${ROOMS.length}]; uniform vec3 cvDown; uniform int cvN; vec3 cvAir = vec3(0.0);
