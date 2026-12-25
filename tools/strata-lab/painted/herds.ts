@@ -746,15 +746,16 @@ export class Herds {
           }
         }
         // (the flooded forest has its own)
-        if (bank && BIOMES[biome]?.name === "Flooded forest") {
-          const [bx, bz, bs] = bank, herd = R(221) < 0.55;
-          waders = EGRETS;
-          for (let k = 0; k < 24; k++) {
-            const a = k * 0.785, r = herd ? [5, 8, 11][Math.floor(k / 8)] : 3 + 1.5 * Math.floor(k / 8), x = bx + Math.cos(a) * r, z = bz + Math.sin(a) * r;
-            if (herd ? !this.ford(x, z) : !this.shoal(x, z)) continue;
-            (waders = herd ? (R(222) < 0.35 ? BATHING : BUFFALO) : EGRETS), (bank = [x, z, bs]);
-            break;
-          }
+        if (BIOMES[biome]?.name === "Flooded forest") {
+          let at: [number, number, number] | undefined;
+          // (buffalo stand where the way's own bank goes down into the water as a flat beach, a few steps to the side)
+          if (R(221) < 0.6)
+            for (let k = 0; k < 40 && !at; k++) {
+              const s = Math.max(w.along + 40, s0 + (R(230 + k) - 0.5) * EVERY), [x0, z0] = w.at(s), [x1, z1] = w.at(s + 4), l = Math.hypot(x1 - x0, z1 - z0) || 1, d = (k % 2 ? 1 : -1) * (6 + 6 * R(280 + k)), x = x0 + ((z1 - z0) / l) * d, z = z0 - ((x1 - x0) / l) * d;
+              if (this.ford(x, z) && this.ford(x + 2, z) && this.ford(x - 2, z + 1)) at = [x, z, s];
+            }
+          if (at) (bank = at), (waders = R(222) < 0.35 ? BATHING : BUFFALO);
+          else if (bank) waders = EGRETS;
         }
         if ((g && !ready(g)) || (bank && !ready(waders))) break; // (its kinds are being made)
         this.done.add(i);
