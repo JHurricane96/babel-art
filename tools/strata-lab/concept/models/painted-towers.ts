@@ -116,10 +116,10 @@ const line = (ps: number[][], t: number) => {
 interface Standing { at: [number, number]; h: number; /** Fallen over towards -x by so much (radians), its beds with it. */ fell?: number; head: [number, number]; r: number[][]; flat?: number; turn?: number; bow?: number; cap?: { from: number; r: number[][]; off?: [number, number]; flat?: number; turn?: number; /** How it dips along x and z. */ tilt?: [number, number] } }
 const STANDING: { h: number; of: Standing[] }[] = [
   // two necks, its cap pushed off its middle
-  { h: 27, of: [{ at: [0, 0], h: 27, head: [1.1, -0.4], r: [[0, 6.6], [0.07, 5.3], [0.26, 4.5], [0.4, 3.9], [0.49, 2.5], [0.58, 3.5], [0.7, 3.2], [0.82, 2.2], [0.88, 2.4]], flat: 0.86, turn: 0.5, cap: { from: 0.865, r: [[0, 5], [0.12, 6], [0.8, 6.2], [1, 5.3]], off: [2.1, 0.5], flat: 0.7, tilt: [-0.1, 0.05], turn: 0.2 } }] },
+  { h: 27, of: [{ at: [0, 0], h: 27, head: [1.1, -0.4], r: [[0, 6.6], [0.07, 5.3], [0.26, 4.5], [0.4, 3.9], [0.49, 2.5], [0.58, 3.5], [0.7, 3.2], [0.82, 2.2], [0.88, 2.4]], flat: 0.86, turn: 0.5, cap: { from: 0.865, r: [[0, 5], [0.12, 6], [0.8, 6.2], [1, 5.3]], off: [1.3, 0.4], flat: 0.74, tilt: [-0.1, 0.05], turn: 0.2 } }] },
   // a thick one, and a slab that has come down against its shoulder: one sees through beneath
   { h: 23, of: [
-    { at: [-2.6, 0.2], h: 23, head: [0.9, -0.5], r: [[0, 5.2], [0.07, 4.2], [0.22, 3.7], [0.42, 3.3], [0.56, 2.5], [0.66, 2.9], [0.82, 1.9], [0.88, 2.1]], flat: 0.84, turn: 1.1, cap: { from: 0.865, r: [[0, 4.1], [0.15, 4.9], [0.8, 5], [1, 4.2]], off: [-1.9, 0.5], flat: 0.72, tilt: [0.13, 0.04], turn: 0.4 } },
+    { at: [-2.6, 0.2], h: 23, head: [0.9, -0.5], r: [[0, 5.2], [0.07, 4.2], [0.22, 3.7], [0.42, 3.3], [0.56, 2.5], [0.66, 2.9], [0.82, 1.9], [0.88, 2.1]], flat: 0.84, turn: 1.1, cap: { from: 0.865, r: [[0, 4.1], [0.15, 4.9], [0.8, 5], [1, 4.2]], off: [-1.4, 0.4], flat: 0.72, tilt: [0.13, 0.04], turn: 0.4 } },
     { at: [7.6, -0.8], h: 16, head: [0, 0.2], fell: 0.42, r: [[0, 2.5], [0.1, 2.6], [0.45, 2.3], [0.8, 2.1], [1, 1.3]], flat: 0.6, turn: 1.75, bow: 0 },
   ] },
   // a table: low, and its top far wider than its neck
@@ -146,7 +146,7 @@ const rocktower: Model = (seed, P) => {
       axis = (y: number): V3 => { const t = clamp(y / s(q.h)), e = t ** 1.25; return [s((q.fell ? 0 : q.at[0]) + q.head[0] * e + 0.25 * Math.sin(t * 6 + ph)), y, s(q.at[1] + q.head[1] * e + (q.bow ?? 0.2) * Math.sin(t * 4 + ph * 1.3))]; },
       // its plan is a worn block's: longer one way than the other, with corners, and not the same all the way up
       plan = (a: number, y: number, flat: number, turn: number) => { const c = Math.cos(a - turn), z = Math.sin(a - turn), t = y / s(q.h); return (1 / Math.hypot(c, z / flat)) * (1 + 0.07 * Math.sin(3 * a + ph + 2 * t) + 0.05 * Math.sin(5 * a + ph * 2.1 - 3 * t) + 0.05 * Math.sin(2 * a + 9 * t + ph) + 0.03 * Math.sin(7 * a + 13 * t + ph * 1.4)); },
-      thick = [T.h / 5, T.h / 10, T.h / 17][detail],
+      thick = T.h / [6, 16, 16][detail],
       own = rng(Math.floor(seed) * 811 + n * 37 + 3), beds = layers(own, foot, end, thick, bed).map((b) => ({ ...b, a: s(b.a), b: s(b.b) }));
     carve(m, detail, { beds, axis, seed: ph + n * 2.3, cracks: q.h < 12 || (q.flat ?? 1) < 0.5 ? 6 : 8, sides: q.h < 12 ? [6, 12, 24] : [8, 17, 36], ledge: 0.17, block: 0.045, skin: skin(end, false),
       out: (a, y) => { const t = y / s(q.h); return s(line(q.r, t) + (t < 0 ? -t * 9 : 0)) * plan(a, y, q.flat ?? 1, tq); }, open: (p, up) => (up < -0.4 ? 0.45 : 0.96 - 0.25 * smooth(s(end) * 0.8, s(end), p[1]) * (q.cap ? 1 : 0)) });
@@ -156,7 +156,7 @@ const rocktower: Model = (seed, P) => {
     }
     if (!q.cap) return;
     const K = q.cap, from = m.pos.length, y0 = q.h * K.from, c1 = HARD[Math.floor(own() * 3)], c2 = HARD[Math.floor(own() * 3)], off = K.off ?? [0, 0],
-      tops = layers(own, y0, q.h, (q.h - y0) / [1.6, 2.2, 3.4][detail], (_y, i) => tone(i % 2 ? c2 : c1, 0.95 + 0.12 * h1(i * 4.1 + ph))).map((b) => ({ ...b, a: s(b.a), b: s(b.b), hard: 0.4 + 0.4 * b.hard }));
+      tops = layers(own, y0, q.h, (q.h - y0) / [1.6, 3.2, 3.2][detail], (_y, i) => tone(i % 2 ? c2 : c1, 0.95 + 0.12 * h1(i * 4.1 + ph))).map((b) => ({ ...b, a: s(b.a), b: s(b.b), hard: 0.4 + 0.4 * b.hard }));
     carve(m, detail, { beds: tops, axis: (y) => { const a = axis(y); return [a[0] + s(off[0]), y, a[2] + s(off[1])]; }, seed: ph + 7 + n, cracks: 7, sides: [8, 15, 32], ledge: 0.09, block: 0.035, under: true, skin: skin(q.h, true),
       out: (a, y) => { let e = 0; for (let i = 0; i < 6; i++) { const c = Math.cos(a - ((i + 0.55 * (h1(i * 3.9 + ph) - 0.5)) / 6) * TAU) / (0.88 + 0.22 * h1(i * 2.3 + ph * 1.7)); if (c > 0) e += c ** 14; } const g = a - (K.turn ?? tq); return (s(line(K.r, (y / k - y0) / (q.h - y0))) * e ** (-1 / 14)) / Math.hypot(Math.cos(g), Math.sin(g) / (K.flat ?? 0.9)); }, open: (_p, up) => (up < -0.3 ? 0.42 : 0.98) });
     if (K.tilt) { const c = axis(s(y0)); for (let i = from; i < m.pos.length; i += 3) m.pos[i + 1] += K.tilt[0] * (m.pos[i] - c[0]) + K.tilt[1] * (m.pos[i + 2] - c[2]); }
