@@ -174,8 +174,10 @@ class Page {
       };
       addEventListener("message", this.hear);
     });
-    f.src = `run.html${query}${hash}`;
     document.body.append(f);
+    // (the desk keeps run.html: after some hours out of view it may not be read any more, desk.js)
+    if (!parent.deskRun) f.src = `run.html${query}${hash}`;
+    else { const d = f.contentDocument; d.open(); d.write(`<script>history.replaceState(null, "", ${JSON.stringify(`run.html${query}${hash}`).replace(/</g, "\\u003c")})<\/script>${parent.deskRun}`); d.close(); }
     await ready;
   }
   evaluate(f, arg) {

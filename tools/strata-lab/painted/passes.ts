@@ -53,13 +53,16 @@ export async function passes(r: THREE.WebGLRenderer, world: THREE.Scene, draw: (
     const face = r.getActiveCubeFace(),
       was = only?.map((o) => o.visible);
     only?.forEach((o) => (o.visible = false));
-    for (let k = 0; k < more; k++) {
-      r.setRenderTarget(tiny);
-      r.clear();
-      r.setRenderTarget(to, face);
-      again();
+    try {
+      for (let k = 0; k < more; k++) {
+        r.setRenderTarget(tiny);
+        r.clear();
+        r.setRenderTarget(to, face);
+        again();
+      }
+    } finally {
+      only?.forEach((o, k) => (o.visible = was![k]));
     }
-    only?.forEach((o, k) => (o.visible = was![k]));
   };
   const names = new Map<THREE.Object3D, string>(),
     nameOf = (s: THREE.Object3D) => {

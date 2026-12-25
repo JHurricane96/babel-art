@@ -47,10 +47,11 @@ function blades(p: Plan, detail: number, seed: number): MeshData[] {
     { h } = p,
     cs = colours("#22331b", "#40582a", "#69823e", "#a0a85e"),
     gold = hex("#b3a765"),
-    sprays = [5, 7, 10][detail],
-    each = [2, 4, 24][detail],
-    long = h * [0.15, 0.098, 0.052][detail],
-    wide = h * [0.062, 0.036, 0.0115][detail],
+    // the same sprays at every distance, each in its place: only the blades grow fewer and broader
+    sprays = 10,
+    each = [1, 5, 24][detail],
+    long = h * [0.125, 0.076, 0.052][detail],
+    wide = h * [0.062, 0.028, 0.0115][detail],
     mid: V3 = [0, h * 0.62, 0];
   p.wood.forEach((w, i) => {
     for (let k = 0; k < sprays; k++) {
@@ -66,7 +67,8 @@ function blades(p: Plan, detail: number, seed: number): MeshData[] {
       for (let j = 0; j < each; j++) {
         const u = each === 1 ? 0.5 : (j + 0.5) / each,
           f = (n: number) => h1(i * 7.7 + k * 13.1 + j * 3.9 + n * 2.3 + seed),
-          q = azel(a + (f(1) - 0.5) * 2.4 * (1 - 0.4 * u), 0),
+          // few blades are spread evenly, or some sprays would be a single lump and others a hole
+          q = azel(a + ((detail === 1 ? ((j * 2) % each + 0.5 + 0.5 * (f(1) - 0.5)) / each : f(1)) - 0.5) * 2.4 * (1 - 0.4 * u), 0),
           c = along(b.p, side, reach * u, UP, reach * (0.3 * u - 0.75 * u * u)),
           c1 = along(c, q, reach * 0.16 * f(2)),
           // out and over, and down
@@ -368,9 +370,9 @@ function bracts(p: Plan, detail: number, seed: number): MeshData[] {
 type Extra = (p: Plan, detail: number, seed: number) => MeshData[];
 /** How each grows, how tall (m), its most triangles, and what is added to its crown. */
 const KINDS: Record<string, { grow: Grower; h: [number, number]; budget: number[]; own?: number[]; more?: Extra }> = {
-  bamboo: { grow: bamboo, h: [6, 12], budget: [420, 1500, 12000], more: blades },
-  mangrove: { grow: mangrove, h: [4, 9], budget: [390, 1900, 14500], more: stilts },
-  kapok: { grow: kapok, h: [25, 40], budget: [260, 1700, 15500], more: giant },
+  bamboo: { grow: bamboo, h: [6, 12], budget: [420, 2100, 12000], more: blades },
+  mangrove: { grow: mangrove, h: [4, 9], budget: [390, 2200, 14500], more: stilts },
+  kapok: { grow: kapok, h: [25, 40], budget: [260, 1800, 15500], more: giant },
   heliconia: { grow: heliconia, h: [1.6, 3.6], budget: [120, 480, 2600], own: [100, 420, 2400], more: bracts },
 };
 export const wetBudget = (name: string): number[] => KINDS[name]?.budget;
