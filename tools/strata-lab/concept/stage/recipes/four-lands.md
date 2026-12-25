@@ -344,4 +344,5 @@ One walks through it (`TOWN` in `painted/newlands.ts`, 2950 m in, on 25 December
 - **Walls** (`townwork`): the street's edge laid of stones with a low wall on it, the face of the step with a coping, two stairs.
 - **What stands there** (`townHouses` and the pieces after it in `marks.ts`): fifteen clay houses and round towers in two rows, two hoists over the drop, lamps, stalls, pots, a cart, washing, flags from roof to brow, people sitting, fetching water, playing. No timber houses: they are of the mountains.
 - **Views:** `acts/town.look.js` (nine places on one sheet), `acts/town.js` (the three walk through it).
-- **Open:** wild herds graze and gallop in the streets (the film sends them away; the page should keep them out). It is rather dark under the rock in the evening. From across the gorge the bulge is still a little round.
+- **Herds** keep out of it (`inTown` in `main.ts`): horses galloped through the street.
+- **Open:** It is rather dark under the rock in the evening. From across the gorge the bulge is still a little round.
