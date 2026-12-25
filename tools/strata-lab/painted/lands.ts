@@ -4,6 +4,7 @@ import { BIOMES } from "../../../engine/strata/biomes";
 import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
 import type { Point } from "../vista/grids";
 import { floodedAt } from "./regions";
+import { G, ground as landAt } from "../vista/land";
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
@@ -292,6 +293,8 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             up = q.float ? 0 : steep(px, pz),
             ground = what(j);
           if ((q.float ? !sunk || deep < 0.12 || deep > (floodedAt(px, pz) >= 0 ? 3.6 : 1.7) : sunk && !(q.wet && deep < (q.of === "youngwood" ? 1.6 : FLOODED[q.of] ? 3.4 : 1))) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
+          // (in a field, leaves and all: a lily whose middle was in the water lay with half its leaves on the bank)
+          if (q.float && ground === KIND.POOL && (landAt(px, pz), G.shore < 1.2)) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
             tall = q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
