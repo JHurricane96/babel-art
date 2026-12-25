@@ -89,15 +89,13 @@ const wideAt = (s: number) => 560 + 160 * (vnoise(s / 900, 3.5, 535) - 0.5);
 export const riverAt = (s: number) => rimAt(s) + wideAt(s) / 2 + 58 * Math.sin(s / 190 + 0.6) + 26 * Math.sin(s / 77);
 /** Dry beds that come over the plain, cross the way in a shallow dip and go over the edge in a notch: metres in. */
 export const DRY: readonly number[] = [430, 4760];
-/** Stones that were left standing on the plain, of the canyon's own beds: metres in, metres to the right (less than 0: left), half as thick as, how high. */
-export const LEFT: readonly (readonly [number, number, number, number])[] = [[250, -64, 11, 19], [296, -96, 7, 12], [745, -128, 15, 27], [4690, -78, 12, 22]];
+// (Standing stones on the plain are models, not land: the land is told every 16 m from some 300 m on, and there a stone 15 m across was a wedge. What is made of land is 60 m across or lies low.)
 const bedAt = (s: number, d: number) => { let k = 0; for (const q of DRY) k = Math.max(k, smooth(8.5 + 3 * vnoise(d / 30, q, 545), 2.5, Math.abs(s - q - 0.35 * d - 15 * Math.sin(d / 41) - 6 * Math.sin(d / 15)))); return k; };
-/** What lies on the plain beside the way: ledges of bare rock, a hand to a man high, that run in long bent lines; the dry beds; the standing stones. */
+/** What lies on the plain beside the way: ledges of bare rock, a hand to a man high, that run in long bent lines; the dry beds. */
 function rimLand(s: number, d: number, x: number, z: number) {
   const off = smooth(9, 40, Math.abs(d)); let h = 0;
   if (d < 40) { const f = 5.5 * fbm(x / 170, z / 120, 546, 2) + 0.14 * vnoise(x / 13, z / 13, 547), i = Math.floor(f); h += 2.3 * (i + smooth(0.9, 0.98, f - i) - 2.7) * off * smooth(40, 14, d); }
   h -= bedAt(s, d) * (0.5 + 1.5 * off);
-  for (const [ss, dd, R, H] of LEFT) { const o = Math.hypot(s - ss, d - dd); if (o > R * 3.4) continue; const rag = o + 0.42 * R * (vnoise(x / (R * 0.8), z / (R * 0.8), 548) - 0.5) + 1.6 * (vnoise(x / 3, z / 3, 549) - 0.5); h = Math.max(h, line([[0, H], [R * 0.62, H * 0.97], [R * 0.7, H * 0.6], [R * 0.95, H * 0.54], [R * 1.05, H * 0.2], [R * 2.1, H * 0.05], [R * 3, 0]], rag)); }
   return h;
 }
 export const canyon: NewShape = ({ x, z, base, s, d }) => {

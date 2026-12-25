@@ -131,6 +131,24 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
     /** How well a country would do at a place of the way. */
     fits = REGIONS.map((r) => zone.map((z) => Math.min(1.2, r.zones[z] ?? 0))),
     run = fits.map((f) => f.reduce((a, v) => (a.push(a[a.length - 1] + v), a), [0]));
+  /** At how many places a country that is laid along the way has another part of the way where its own land should lie, 1200 m out to its open side: its sea or its lake begins there. (Where the way turned back sharply, the sea
+   * came up to the flooded forest, and neither had room: on five of nine trial days, 2026-12-25.) */
+  const tight = (order: number[], from: number) => {
+    let bad = 0, at = 0;
+    const ends = order.map((q) => (at += (long * share[q]) / sum));
+    order.forEach((q, k) => {
+      if (!BYWAY[REGIONS[q].name]) return;
+      const side = sideOf(w.seed, q), i0 = Math.ceil((from + (ends[k - 1] ?? 0)) / STEP), i1 = Math.min(pts.length - 1, Math.floor((from + ends[k]) / STEP));
+      for (let i = i0 + 1; i < i1; i++) {
+        const [px, pz] = pts[i - 1], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(nx - px, nz - pz) || 1, x = pts[i][0] + (1200 * side * (nz - pz)) / l, z = pts[i][1] - (1200 * side * (nx - px)) / l;
+        for (let j = Math.floor(from / STEP); j < Math.min(pts.length, (from + long) / STEP); j++) if ((j < i0 || j > i1) && Math.hypot(pts[j][0] - x, pts[j][1] - z) < 1200) { bad++; break; }
+        // (nor a lake or a sea of the world's own: it keeps its water and its shore, and the country has no land there)
+        const out = [-600, 0, 600, 1200, 1800].some((d) => { const c = cell(pts[i][0] + (d * side * (nz - pz)) / l, pts[i][1] - (d * side * (nx - px)) / l); return w.lake[c] > 0 || w.sea[c]; });
+        if (out) bad++;
+      }
+    });
+    return bad;
+  };
   let best: Route | undefined,
     most = -1e9;
   for (let from = 0; from + long <= all + 1; from += 3000) {
@@ -147,7 +165,7 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
     for (let o = 0; o < orders.length; o++) {
       const order = orders[o];
       let at = 0,
-        v = base + 0.9 * hash2(o, Math.floor(from / 3000), seed + 5);
+        v = base + 0.9 * hash2(o, Math.floor(from / 3000), seed + 5) - 0.12 * tight(order, from);
       for (const q of order) {
         const to = at + (long * share[q]) / sum,
           a = Math.round((from + at) / STEP),

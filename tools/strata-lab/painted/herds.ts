@@ -282,6 +282,11 @@ export class Herds {
       sz = height(x, z + 2) - height(x, z - 2);
     return sx * sx + sz * sz < 3.4 && h > 0.5 && !crowns(x, z, 2.2);
   };
+  /** Whether a place is a rock that stands by itself, with a drop on every side: no herd gets there. (Sixteen horses grazed on the one in the canyon that a rope bridge leads to, 2026-12-25.) */
+  private aloft = (x: number, z: number) => {
+    const h = this.g.height(x, z);
+    return Array.from({ length: 12 }, (_, k) => k * 0.5236).every((a) => [30, 45, 60, 75].some((r) => this.g.height(x + r * Math.cos(a), z + r * Math.sin(a)) < h - 20));
+  };
   /** Where a wader stands: dry, with water within a few steps. */
   private shore = (x: number, z: number) => {
     const { kind, height } = this.g;
@@ -385,6 +390,7 @@ export class Herds {
     return see < 0.5 ? 0 : (ok / 9) * (0.4 + 0.6 * see);
   }
   private put(groups: Group, x: number, z: number, s: number, site: number, now: number, soft: boolean, seed: number, free = this.free) {
+    if (this.aloft(x, z)) return false;
     let k = 0;
     for (const [kind, least, most] of groups) {
       const cast = this.want(kind),
