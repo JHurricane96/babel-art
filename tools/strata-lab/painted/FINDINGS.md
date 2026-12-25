@@ -87,6 +87,12 @@ Maples from 11.95 km, noon, 30x, 40 m up, 4 s, 1920x980 after the brushes, a rea
 - **Left, 2: pale patches at the foot of the wall**, at least two, 34.5 km, 40 m up, at the water's inner edge (upper left in the picture); not seen in c92d40b from there. What they are is not known.
 - **Not looked at:** the rice in motion, at 1x, from the walker's height; the borders with other countries, where the change also reaches; other days than by arithmetic.
 
+### 000c. Far shadows that change in jerks (the owner, on a film of the lead's; on the page's own drawing: not found)
+"In more discrete steps instead of gradually": true of the film, which was drawn with `?hold` alone, where a new picture of the far shadows is swapped in at once; the page fades it in (`--patient`).
+- **Measured** (`steps` in truth.js, `jerks.py`; 2c4ae01, 6x, 40 m up, 2.6 s at 30 pictures a second, 1920x980 without the brushes, a real card): share of the ground to 1200 m that changes by more than 3 of 255 from ONE frame to the next, and by how much the worst single frame stands out over its neighbours, in hundredths of all that is seen. Rice 34.4 km with the hard swap: 1.97, four times in 2.6 s. As the page draws: rice 0.25, maples 11.6 km 0.46, high peaks 4.7 km 0.52, jungle towers 38.0 km 0.11; the measure's own unrest there is 0.17, 0.24, 0.13, 0.03.
+- **So** no jerk like the film's at these four places. The frame at the peaks (2.30 s) is four times the unrest there and a quarter of the hard swap: not explained.
+- **Not told by this:** whether the fade, begun anew about once a second, is seen as a pulse; other paces and heights; details 1 and 1.6; the sharp shadows near by as such.
+
 ### 00c. The day's way climbs what is steep as a wall, and the camera hops (old: the same in cb81fc8 and 99517ec)
 - **Measured:** 20261224, high peaks, 5.296 km, set off at 4.75 km at 30x: the camera goes 15 m up and down again within a second, and sinks to 1.7 m over the land on the way up (`leaps.js`).
 - **How often** (`hops.ts`: 5 m or more up or down within 12 m of way): 20261224 6 places, 25 11, 26 6, 27 4, 28 3, 29 5; at the worst 99 m within 12, up a jungle tower (20261229, 2.8 km of the way; on the page, set off from the day's beginning, the camera went up it by 76 m within half a second at 2.30 km, `leaps.js`; set off at 2.6 km the way goes by the tower). By arithmetic from the day's beginning; the way differs by where one sets out.

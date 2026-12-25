@@ -97,3 +97,7 @@ right after, or the other way round, by 40% and more; leaves are as wrong before
 A first rule (all of it one way, darker or lighter, or strong) was dropped within the hour: it let a conifer pass that stood there at once 67 m off
 (snow and dark needles before a violet hill: 29% lighter), and called ferns clear where nothing happens.
 In the first second after a jump one change was told once for each span of time; it is now told once.
+
+## What changes in jerks (`steps`, 2026-12-25)
+
+A sum over a second cannot tell a slow change from a jerk. `truth` with `"hz":30,"steps":1200,"loud":true` says how much of the ground up to 1200 m changes from one drawn frame to the next; read "page less truth" (the picture's own movement changes a third of all points in any frame, and drowned a jerk of one in a hundred). `jerks.py FILE` (the job's document) says which single frames stand out over the four before and the four after. **Its proof, to be run again after any change to it:** the rice at 34.4 km, 6x, 40 m up, with `--swap` (the far shadows swapped at once): four frames must stand out by about 2; without `--swap` none by more than about 0.3. Two stretches a job: 95 s on the desk.
