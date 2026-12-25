@@ -11,7 +11,7 @@ import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
-import { REGIONS, regionOf, shapeOf } from "./regions";
+import { REGIONS, regionOf, rimOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
@@ -1634,6 +1634,7 @@ async function start() {
   mark("world");
   setLand(L);
   shaped(L.region && shapeOf(L, L.region));
+  OWN.rimY.value = rimOf(L.route, ground);
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");

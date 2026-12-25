@@ -331,7 +331,7 @@ const lotusbed: Model = (seed, P) => {
       c: V3 = add(o.c, [0, up || 0.012 + 0.0008 * i, 0]),
       young = h1(i * 5.1 + ph);
     if (up && detail) dab(m, [o.c[0], -0.05, o.c[2]], c, azel(a, 0), 0.05, azel(a + 1.57, 0.3), green[0], green[1], 0, 0.4 * up, 0.6);
-    pad(m, c, o.r * [1.26, 1.1, 1][detail], norm(add(UP, mul(azel(a, 0), tilt))), i * 1.9, N, up ? 0.22 : i % 5 === 1 ? 0.12 : 0.025, false, young > 0.9 ? old : green, 0.5 + 0.5 * (h1(i * 2.3 + ph) - 0.45), up ? 0.06 : 0.02, up ? 0.35 * up : 0, detail === 2);
+    pad(m, c, o.r * [1.4, 1.12, 1][detail], norm(add(UP, mul(azel(a, 0), tilt))), i * 1.9, N, up ? 0.22 : i % 5 === 1 ? 0.12 : 0.025, false, young > 0.9 ? old : green, 0.5 + 0.5 * (h1(i * 2.3 + ph) - 0.45), up ? 0.06 : 0.02, up ? 0.35 * up : 0, detail === 2);
   });
   for (let i = 0, k = [5, 9, 13][detail]; i < k; i++) {
     const o = ps[(i * 5 + 2) % ps.length],

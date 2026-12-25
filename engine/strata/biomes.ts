@@ -327,7 +327,10 @@ export const BIOMES: BiomeDef[] = [
   b(Z.CONTINENTAL, "Red maple lakes", { grass: "#b98a30", leaf: "#c23d1c", broad: 0.05, shrubs: 0.03, tufts: 0.5, tall: 3, trees: "maple 6, birch 1, spruce 0.7", bushes: "bush 1, fern 1" }),
   b(Z.ALPINE, "High peaks", { ground: "snow", pines: 0.01, tufts: 0, tall: 1, trees: "fir 1, spruce 1", bushes: "" }),
   // (new ones, 2026-12-25: on trial, regions.ts `TRIAL`)
-  b(Z.OCEANIC, "Sea cliffs", { ground: "grass", grass: "#7f9a50", earth: "#d2b48c", leaf: "#4f6a34", bloom: "#e889b0", flowers: 0.05, shrubs: 0.004, broad: 0.001, tufts: 0.5, tall: 1, trees: "pine 1, juniper 1", bushes: "" }),
+  b(Z.OCEANIC, "Sea cliffs", { ground: "grass", grass: "#7f9a50", earth: "#d2b48c", leaf: "#4f6a34", bloom: "#e889b0", flowers: 0.05, shrubs: 0.004, broad: 0.001, tufts: 0.5, tall: 1, trees: "pine 1, juniper 1", bushes: "gorse 1" }),
+  b(Z.STEPPE, "Great canyon", { ground: "sand", earth: "#e6cd9e", grass: "#b0a468", leaf: "#7f8a5c", shrubs: 0.02, broad: 0.0015, tufts: 0.1, tall: 1, trees: "juniper 3, stone pine 1", bushes: "sage 2" }),
+  b(Z.OCEANIC, "Misty moor", { ground: "grass", grass: "#857258", earth: "#5a4c44", leaf: "#7f8450", bloom: "#8a4f7e", flowers: 0.02, shrubs: 0.1, broad: 0.0008, tufts: 0.8, tall: 3, trees: "birch 2, juniper 1", bushes: "heather 6" }),
+  b(Z.RAINFOREST, "Flooded forest", { ground: "soil", earth: "#8c7454", grass: "#7f8c50", leaf: "#4f8a3c", reeds: 0.25, tufts: 0.2, tall: 2, trees: "palm 1", bushes: "fern 1" }),
 ];
 
 /** A colour that stands for a biome on maps: its ground, its trees, or its grass. */

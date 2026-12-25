@@ -10,7 +10,7 @@ const SAND = hex("#b98a58"),
 
 // ------------------------------------------------------------ bones
 
-interface Rod {
+export interface Rod {
   /** Along its middle, from its root to its end. */
   p: V3[];
   /** Half as wide and half as thick, along it. */
@@ -27,9 +27,10 @@ const boneWhite = (H: number, ph: number) => (p: V3, line: number, inner: number
     c = ramp(BONE, clamp(0.5 + 0.42 * smooth(0, 0.75 * H, p[1]) - 0.4 * inner - 0.45 * crack));
   return mix(tone(c, mottle(p, 1.1, ph)), SAND, 0.85 * (1 - smooth(0.02 * H, 0.2 * H, p[1] + 0.03 * H * Math.sin(p[0] * 1.9 + p[2] * 2.3 + ph))));
 };
-type White = ReturnType<typeof boneWhite>;
+/** The colour of bone at a place: which line along it, and how hollow it is there (0 to 1). */
+export type White = (p: V3, line: number, inner: number) => V3;
 /** A long flat bone, its edges round; worn thin and split where it ends. */
-function rod(m: Mesh, B: Rod, white: White, id: number) {
+export function rod(m: Mesh, B: Rod, white: White, id: number) {
   const rings: number[][] = [];
   for (let i = 0; i <= B.rows; i++) {
     const s = i / B.rows,
@@ -56,7 +57,7 @@ function rod(m: Mesh, B: Rod, white: White, id: number) {
   for (let k = 0; k < B.sides; k++) m.tri(rings[B.rows][k], rings[B.rows][(k + 1) % B.sides], o);
 }
 /** One of the back's bones: a waisted drum, a blade that stands up from it leaning back, a wing to either side. `d` along the back, `u` up from it. */
-function vertebra(m: Mesh, c: V3, d: V3, u: V3, r: number, half: number, blade: number, wing: number, detail: number, white: White, id: number) {
+export function vertebra(m: Mesh, c: V3, d: V3, u: V3, r: number, half: number, blade: number, wing: number, detail: number, white: White, id: number) {
   const s = norm(cross(d, u)),
     n = [4, 6, 9][detail],
     at = (x: number, y: number, z: number) => add(c, add(mul(d, x * half), add(mul(u, y * r), mul(s, z * r)))),

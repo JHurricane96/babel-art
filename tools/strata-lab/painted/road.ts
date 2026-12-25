@@ -1,5 +1,6 @@
 // The day's way as it is walked, found once for the whole day, and all that is built along it. So a day has one way, one row of houses, and the trees keep clear of the same lanes, whoever comes to it from
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
+import { marksHere, marksOf } from "./marks";
 import { hash2, smooth } from "../vista/common";
 import type { Climb } from "../vista/bench";
 import { type Journey, append, cumulativeOf, pointAt, refine, tailOf, walls } from "../vista/journey";
@@ -193,6 +194,16 @@ const ALONG = 130;
 export function plots(R: Road, places: Spot[], seed: number): Plot[] {
   const out: Plot[] = [],
     end = R.at[R.at.length - 1];
+  // (what has its one place in a new country stands there before anything else is thought of)
+  for (const name of marksHere()) {
+    const l = marksOf(name)!, x = l.reduce((a, p) => a + p.x, 0) / l.length, z = l.reduce((a, p) => a + p.z, 0) / l.length;
+    let s = 0, least = 1e9;
+    for (let k = 0; k < R.way.length; k += 2) { const o = Math.hypot(R.way[k][0] - x, R.way[k][1] - z); if (o < least) (least = o), (s = R.at[k]); }
+    // (each is known by where it stands along the road: no two at the same metre)
+    while (out.some((q) => q.s === s)) s += 0.5;
+    out.push({ s, seed: 1 + out.length, nth: 0, kind: "mark", as: `mark:${name}`, x, z, r: l.reduce((a, p) => Math.max(a, p.r + Math.hypot(p.x - x, p.z - z)), 0) });
+  }
+  const marks = out.length;
   let s = 160 + 200 * hash2(seed, 1, 827),
     nth = Math.floor(5 * hash2(seed, 3, 827)),
     // (what stood in the way of a lane or of something else is tried for a little further on, and nothing else in its place: a hamlet is refused far more often than a cairn, and a floating rock hardly ever,
@@ -226,7 +237,7 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
       s += 90;
     }
   }
-  return out;
+  return marks ? out.sort((a, b) => a.s - b.s) : out;
 }
 /** The stretch of road something is built by, as `site` takes it. */
 export const stretch = (R: Road, s: number): Way => Array.from({ length: 31 }, (_, i) => pointAt(R.way, R.at, s + (i - 15) * 6));

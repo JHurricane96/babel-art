@@ -79,8 +79,10 @@ function work(job: any) {
       // (the journey from there on)
       k = Math.max(1, j.coarseAt.findIndex((s) => s > from)),
       coarse = [pointAt(j.coarse, j.coarseAt, from), ...j.coarse.slice(k)] as [number, number][],
-      coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)];
-    post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
+      coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)],
+      // (a trial day ends where the last of its countries does)
+      parts = job.land.route?.parts;
+    post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9)) });
   } else if (job.type === "spot") {
     post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built) });
   } else if (job.type === "show") {

@@ -1,5 +1,6 @@
 // What people have built beside the way, and what floats over it: the artist's houses, boats and rocks (../concept/models), chosen by the country and stood on the land by rule,
 // each site one mesh. Made by the worker; works.ts draws it. World metres: x east, z north.
+import { marksOf } from "./marks";
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
@@ -252,7 +253,11 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   const great = GREAT[BIOMES[biome]?.name ?? ""];
   if (kind === undefined && great && R(6) < 0.8) kind = "great";
   kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
-  if (kind === "skystone") {
+  if (kind === "mark") {
+    const l = marksOf(of!);
+    if (!l?.length) return undefined;
+    for (const { r, ...p } of l) parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]);
+  } else if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
     for (let i = 0; i < n; i++) {
       const p = beside(way, 0.3 + 0.5 * R(10 + i), (R(20) < 0.5 ? -1 : 1) * (i ? -1 : 1) * (45 + 70 * R(30 + i))),

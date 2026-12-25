@@ -46,7 +46,7 @@ export const coast: NewShape = ({ x, z, base, s, d }) => {
 };
 // ---- Great canyon ---------------------------------------------------------------------------------------------------------------------------------------------------------
 /** The way starts and ends on the rim; between, it goes down to a broad bench in the wall, along it, and up again. */
-export const CANYON = { bench: -118, river: -330, down: [900, 2050], up: [3350, 4500], spring: 2450, town: 2950 } as const;
+export const CANYON = { bench: -118, river: -330, down: [900, 2050], up: [3350, 4500], spring: 2450, town: 2950, /** A piece of the plain left standing by the rim: metres in, how thick it is (half), and how wide the gap to it is, where a rope bridge hangs. */ lookout: [640, 22, 38] } as const;
 export const canyonWay = (s: number) => line([[0, 0], [CANYON.down[0], 0], [CANYON.down[1], CANYON.bench], [CANYON.up[0], CANYON.bench], [CANYON.up[1], 0], [LONG, 0]], s);
 /** The wall in steps, from the rim down: [metres out from the rim, height]. Hard beds stand upright, soft ones slope. */
 const STEPS: [number, number][] = [[0, 0], [5, -34], [22, -44], [27, -76], [52, -92], [58, -118], [104, -122], [110, -168], [150, -190], [157, -236], [214, -262], [221, -306], [262, -330]];
@@ -60,6 +60,9 @@ export const canyon: NewShape = ({ x, z, base, s, d }) => {
   let h = Math.max(e > 0 ? prof(e) : plain, far > 0 ? prof(far) + 14 : plain + 14);
   // pieces of the plain that were left standing, their tops as high as the rim
   { const c = Math.floor(s / 330); for (let k = c - 1; k <= c + 1; k++) { if (hash2(k, 2, 540) > 0.72) continue; const ss = (k + 0.2 + 0.6 * hash2(k, 3, 540)) * 330, r = 20 + 44 * hash2(k, 4, 540) ** 2, dd = rimAt(ss) + 150 + 230 * hash2(k, 5, 540), q = Math.hypot(s - ss, d - dd) - r + 1.2 * rough, H = -4 - 58 * hash2(k, 6, 540); if (q < 240) h = Math.max(h, q < 0 ? H + plain : H + line(STEPS, q * 1.7)); } }
+  // one stands close by the rim and as high as it, both edges of the gap between level and clean: a rope bridge hangs there
+  { const [ss, r, gap] = CANYON.lookout, dd = rimAt(ss) + gap + r, a = Math.abs(s - ss); if (a < 60 && d > dd - gap - r - 30 && d < dd + 160) { const q = Math.hypot(s - ss, d - dd) - r + 0.4 * rough * smooth(6, 16, a), in1 = d - rimAt(ss), level = smooth(9, 5, a);
+      const top = h; if (q < 190) h = Math.max(in1 > 0 && in1 < gap && a < 26 ? Math.min(h, prof(Math.min(in1, gap - in1) * 3)) : h, q < 0 ? 0 : line(STEPS, q * 1.7)); if (in1 <= 0 && in1 > -12) h = lerp(top, 0, level); } }
   // the river, in a bed of its own that winds
   const mid = d - rim - wide / 2 - 58 * Math.sin(s / 190 + 0.6) - 26 * Math.sin(s / 77), bed = CANYON.river - 6 * smooth(34, 14, Math.abs(mid)); h = Math.max(bed, h); if (Math.abs(mid) < 60) h = Math.min(h, lerp(bed, h, smooth(22, 60, Math.abs(mid))));
   // where the way is cut into the wall: a shelf with the wall over it on the left and the drop on the right; never a ditch between it and the wall
@@ -76,7 +79,7 @@ export const moor: NewShape = ({ x, z, base, s, d }) => {
   const swell = 24 * smooth(0.44, 0.8, fbm(x / 640, z / 640, 551, 2)) * smooth(10, 120, off) + 5 * (fbm(x / 150, z / 150, 552, 2) - 0.42), fine = 0.35 * (vnoise(x / 3.1, z / 3.1, 553) - 0.5);
   let h = 1.4 + Math.max(0, swell) + fine;
   // pools of black water: many in the bog, one here and there elsewhere, all at one height, since they are one water
-  const f = 0.64 * vnoise(x / 23, z / 16, 554) + 0.36 * vnoise(x / 7.5, z / 6, 555), pool = lerp(0.3, 0.5, wet), low = lerp(h, 0.45 + fine, wet * smooth(260, 120, off)); h = low; if (h < 2.6) h = lerp(h, -1.3, smooth(pool, pool - 0.07, f) * smooth(2.6, 1.6, h));
+  const f = 0.64 * vnoise(x / 23, z / 16, 554) + 0.36 * vnoise(x / 7.5, z / 6, 555), pool = lerp(0.33, 0.5, wet), low = lerp(h, 0.45 + fine, wet * smooth(260, 120, off)); h = low; if (h < 2.6) h = lerp(h, -1.3, smooth(pool, pool - lerp(0.16, 0.07, wet), f) * smooth(2.6, 1.6, h));
   // granite that has come through on the high places: blocks on blocks, as large as houses
   { const C = 540, c0 = Math.floor(x / C), r0 = Math.floor(z / C); for (let c = c0 - 1; c <= c0 + 1; c++) for (let q = r0 - 1; q <= r0 + 1; q++) { if (hash2(c, q, 556) > 0.55) continue; const dx = x - (c + 0.2 + 0.6 * hash2(c, q, 557)) * C, dz = z - (q + 0.2 + 0.6 * hash2(c, q, 558)) * C, o = Math.hypot(dx, dz); if (o > 120 || off < 34) continue; const R = 8 + 8 * hash2(c, q, 559), rag = 5 * (vnoise(x / 5, z / 5, 560) - 0.5), up = 9 * smooth(110, 10, o); h += up; for (const [k, H] of [[1, 3.2], [0.66, 7], [0.36, 10.5]]) if (o + rag < R * k) h = Math.max(h, 1.4 + swell + up + H + 0.8 * (vnoise(x / 4, z / 4, 561) - 0.5)); } }
   // the castle's hill: steep on the side one sees, with a flat head 46 m across

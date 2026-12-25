@@ -62,13 +62,18 @@ Object.assign(CLIMES, {
   bright: c({ top: "#2c84dc", low: "#cce8f8", haze: "#c4def0", sun: "#fff6dc", up: "#a4ccf4", down: "#a0a068", cloud: "#ffffff", k: [0.85, 0.75, 0.5, 0.5], gain: [0.98, 1.04], clouds: 0.04, dense: 1, fall: 1, start: 1.2, sat: 1.02, con: 1.06, power: 1 }),
   moss: c({ top: "#8cb09c", low: "#e8ecc0", haze: "#b8cc94", sun: "#fff0b0", up: "#a4cc9c", down: "#4c6c34", cloud: "#eef2d8", k: [0.88, 0.9, 0.7, 0.75], gain: [1.06, 1.04], clouds: 0.1, dense: 11, fall: 0.2, start: 0.3, sat: 1.08, con: 1.02, power: 1.3, fill: 1.7, wind: 0.5 }),
   crimson: c({ top: "#4c94cc", low: "#ffdca8", haze: "#ecc4a0", sun: "#ffcc84", up: "#a4bcdc", down: "#a85c30", cloud: "#fff0d8", k: [0.75, 0.8, 0.65, 0.55], gain: [1, 1.05], clouds: -0.04, dense: 2.4, fall: 0.4, start: 0.8, sat: 1.12, con: 1.05, power: 1.04, wind: 0.6 }),
+  // the new ones' (concept/stage/recipes/four-lands.md)
+  coast: c({ top: "#2f78c8", low: "#cfe4ee", haze: "#d2e2ec", sun: "#fff0d0", up: "#a0c0ec", down: "#d0c4a8", cloud: "#ffffff", k: [0.85, 0.75, 0.5, 0.5], gain: [0.94, 1.04], clouds: 0.04, dense: 1.1, fall: 0.8, start: 1.1, sat: 1.04, con: 1.08, power: 1.06, wind: 1.7 }),
+  canyon: c({ top: "#4f86c8", low: "#f3e2c8", haze: "#a9b3dc", sun: "#ffd79a", up: "#8fa6e6", down: "#b98f8a", cloud: "#fff4e2", k: [0.88, 0.82, 0.65, 0.6], gain: [0.88, 1.04], clouds: 0.02, dense: 1.8, fall: 1.2, start: 1.1, sat: 1.06, con: 1.1, power: 1.12, wind: 0.8 }),
+  moor: c({ top: "#6c84a8", low: "#ffdcb8", haze: "#d4c0c0", sun: "#ffc890", up: "#a8b0dc", down: "#8c7464", cloud: "#fbf0e4", k: [0.8, 0.85, 0.7, 0.6], gain: [0.96, 1.02], clouds: 0.14, dense: 9, fall: 0.07, start: 0.45, sat: 0.98, con: 1.04, power: 1.02, wind: 0.9 }),
+  flood: c({ top: "#5fa8e0", low: "#e4f4e4", haze: "#cdeadc", sun: "#fff0c0", up: "#b8e0d8", down: "#8cc0a0", cloud: "#ffffff", k: [0.8, 0.85, 0.55, 0.65], gain: [1.04, 1.06], clouds: 0.02, dense: 4, fall: 0.25, start: 0.7, sat: 1.06, con: 1.02, power: 1.08, wind: 0.5 }),
 } satisfies Record<string, Clime>);
 const OF: Record<number, string> = {
     [ZONE.SALT_FLAT]: "desert", [ZONE.ICE]: "ice", [ZONE.TUNDRA]: "tundra", [ZONE.BOREAL]: "north", [ZONE.ALPINE]: "peaks", [ZONE.OCEANIC]: "mild", [ZONE.CONTINENTAL]: "golden", [ZONE.MEDITERRANEAN]: "south", [ZONE.STEPPE]: "steppe", [ZONE.DESERT]: "desert",
     [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle",
   },
   /** Some have a light other than their climate's. */
-  OWN: Record<string, string> = { "Sand dunes": "dunes", "Red rock towers": "redrock", "Mirror flats": "mirror", "Golden plains": "gold", "Jungle towers": "jade", "Rice terraces": "silver", "Fire land": "ember", "Blue ice": "cyan", "Poppy hills": "bright", "Lavender hills": "bright", "Mustard hills": "bright", "Green hills": "bright", "Giant forest": "moss", "Red maple lakes": "crimson", "High peaks": "peaks", "Temperate rainforest": "jungle", "Oasis": "dunes", "Prairie": "steppe", "Gallery forest": "monsoon" };
+  OWN: Record<string, string> = { "Sand dunes": "dunes", "Red rock towers": "redrock", "Mirror flats": "mirror", "Golden plains": "gold", "Jungle towers": "jade", "Rice terraces": "silver", "Fire land": "ember", "Blue ice": "cyan", "Poppy hills": "bright", "Lavender hills": "bright", "Mustard hills": "bright", "Green hills": "bright", "Giant forest": "moss", "Red maple lakes": "crimson", "High peaks": "peaks", "Sea cliffs": "coast", "Great canyon": "canyon", "Misty moor": "moor", "Flooded forest": "flood", "Temperate rainforest": "jungle", "Oasis": "dunes", "Prairie": "steppe", "Gallery forest": "monsoon" };
 export const climeOf = (biome: number) => OWN[BIOMES[biome]?.name ?? ""] ?? OF[BIOMES[biome]?.zone ?? -1] ?? "plain";
 
 const a = new THREE.Color(),
