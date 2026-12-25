@@ -19,32 +19,37 @@ const PALE = colours("#6d6a63", "#8f8a7e", "#b1aa99"),
   WOOD = colours("#51473b", "#73685a", "#978b77"),
   ROPE = hex("#a2957a"),
   four = (seed: number) => ((Math.floor(seed) % 4) + 4) % 4;
-type Skin = (p: V3, n: V3, shut: boolean, k: number, b?: Block) => V3;
+export type Skin = (p: V3, n: V3, shut: boolean, k: number, b?: Block) => V3;
 /** Stone in salt wind: pale, ochre lichen where the weather comes from, green at the foot, black near the fire. */
-const salted = (ph: number, fire?: V3, reach = 1.4): Skin => (p, n, shut, k, b) => {
+export const salted = (ph: number, fire?: V3, reach = 1.4): Skin => (p, n, shut, k, b) => {
   const t = b?.tint ?? h1(k), q = Math.sin(p[0] * 2.3 + p[1] * 1.7 + ph) * Math.sin(p[2] * 2.9 - p[1] * 2.1 + ph * 1.7), c = ramp(PALE, 0.5 + 0.6 * (t - 0.5) + 0.12 * n[1] - (shut ? 0.35 : 0));
   const w = Math.sin(p[0] * 9.1 + 2 * q + ph) * Math.sin(p[1] * 8.3 - p[2] * 7.7 + ph * 2.3); let o = mix(tone(c, 0.86 + 0.24 * h1(t * 57)), q > 0 ? OCHRE : GREY, (q > 0 ? 0.4 : 0.55) * smooth(0.12, 0.45, Math.abs(q)) * smooth(0.05, 0.6, w) * (shut ? 0 : 1)); o = mix(o, MOSS, 0.45 * (1 - smooth(0.05, 0.75, p[1] + 0.3 * q)));
   if (fire) o = mix(o, SOOT, 0.75 * smooth(reach, 0.35, Math.hypot(p[0] - fire[0], (p[1] - fire[1]) * 0.8, p[2] - fire[2])));
   return tone(o, mottle(p, 0.45, ph));
 };
 
+/** A door or a slit in a tower's wall: which way it looks, from `a` to `b` along the wall there and from `y0` to `y1`. */
+export interface Opening { way: number; a: number; b: number; y0: number; y1: number }
 /** A tower of rough stone in courses, square (corner stones laid this way and that) or round, drawing in toward its top; dark behind the stones, so that nothing shows between them. */
-function raised(R: () => number, Y: Yard, blocks: Block[], skin: Skin, o: { H: number; r: (y: number) => number; round?: boolean; door?: [number, number, number, number]; top?: (p: V3) => number }) {
+export function raised(R: () => number, Y: Yard, blocks: Block[], skin: Skin, o: { H: number; r: (y: number) => number; round?: boolean; door?: [number, number, number, number]; top?: (p: V3) => number; stone?: [number, number]; holes?: Opening[]; dark?: V3; foot?: number; sunk?: number; grade?: (y: number) => number }) {
   const D = Y.detail, top = o.top ?? (() => o.H), off = o.round ? 0 : Math.PI / 4;
   // from afar the stones are only its colours
   const N = o.round ? [9, 14, 24][D] : [8, 12, 20][D], hull = (a: number, y: number, back: number): V3 => { const r = (o.r(y) - back) / (o.round ? 1 : Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))); return [Math.cos(a) * r, y, Math.sin(a) * r]; };
-  sheet(Y.m, steps(off, TAU + off, N), D ? [0, 1] : steps(0, 1, 5), (a, v) => { const t = top(hull(a, o.H, 0)) - (D ? (o.top ? 0.6 : 0.12) : 0); return hull(a, lerp(-0.3, t, v), D ? 0.2 : 0); }, (a) => [Math.cos(a), 0.05, Math.sin(a)], (p, a, v) => (D ? tone(SOOT, 0.8) : tone(skin(p, [0, 0, 0], false, Math.round(a * 7) + Math.round(v * 5) * 3), 0.92)), { flat: true, open: () => (D ? 0.35 : 0.9) });
+  sheet(Y.m, steps(off, TAU + off, N), D ? (o.holes ? steps(0, 1, 6) : [0, 1]) : steps(0, 1, 5), (a, v) => { const t = top(hull(a, o.H, 0)) - (D ? (o.sunk ?? (o.top ? 0.6 : 0.12)) : 0); return hull(a, lerp((o.foot ?? 0) - 0.3, t, v), D ? 0.2 : 0); }, (a) => [Math.cos(a), 0.05, Math.sin(a)], (p, a, v) => (D ? o.dark ?? tone(SOOT, 0.8) : tone(skin(p, [0, 0, 0], false, Math.round(a * 7) + Math.round(v * 5) * 3), 0.92)), { flat: true, open: () => (D ? 0.35 : 0.9) });
   if (!D) return;
-  const row = [0, 0.52, 0.33][D], long = [0, 1.05, 0.66][D], thick = 0.42;
-  for (let j = 0, y = -0.2; y < o.H; j++) {
+  const [big, wide] = o.stone ?? [1, 1], row0 = [0, 0.52, 0.33][D] * big, long0 = [0, 1.05, 0.66][D] * wide, thick = 0.42;
+  const turn = (a: number) => a - TAU * Math.round(a / TAU), near = (a: number, b: number) => b + turn(a - b), at4 = (s: number, y: number) => { const g = o.holes?.find((g) => Math.round((g.way / Math.PI) * 2) === s && y > g.y0 && y < g.y1); return g ? [g.a, g.b] : undefined; };
+  for (let j = 0, y = (o.foot ?? 0) - 0.2; y < o.H; j++) {
+    // (smaller stones higher up, if asked for: they were carried there)
+    const g = o.grade?.(y) ?? 1, row = row0 * g, long = long0 * g;
     const h = row * (0.62 + 0.76 * h1(j * 3.7 + Y.ph)), w = o.r(y + h / 2);
-    const lay = (c: V3, al: V3, L: number, id: number) => { const t = Math.min(h, top(c) - y); if (t < 0.35 * h || L < 0.1) return; const e = h1(id * 1.9 + j * 3.3 + Y.ph); blocks.push(block(R, [c[0], y + t / 2, c[2]], [(L / 2) * 0.985, (t / 2) * (0.96 + 0.08 * e), (thick / 2) * (0.92 + 0.16 * e)], frame(Math.atan2(al[2], al[0]), 0.02, R() * TAU), { skew: 0.11, corners: D === 2 ? 2 : 1, bite: 0.84, worn: 0.13, tint: R() })); };
-    if (o.round) { const m = Math.round((TAU * w) / long); for (let i = 0; i < m; i++) { const a = ((i + 0.5 * (j % 2)) / m) * TAU, e = (k: number) => 0.5 * (h1(((k + m) % m) * 5 + j * 3) - 0.5), a0 = a + ((e(i) - 0.5) / m) * TAU, a1 = a + ((e(i + 1) + 0.5) / m) * TAU, u = azel((a0 + a1) / 2, 0); lay(mul(u, w - thick / 2), [-u[2], 0, u[0]], (a1 - a0) * w * 1.03, i); } }
+    const lay = (c: V3, al: V3, L: number, id: number) => { const t = Math.min(h, top(c) - y); if (t < 0.35 * h || L < 0.1) return; const e = h1(id * 1.9 + j * 3.3 + Y.ph); blocks.push(block(R, [c[0], y + t / 2, c[2]], [(L / 2) * 0.985, (t / 2) * (0.96 + 0.08 * e), (thick / 2) * (0.92 + 0.16 * e)], frame(Math.atan2(al[2], al[0]), 0.02, R() * TAU), { skew: 0.11, corners: D === 2 && g > 0.8 ? 2 : 1, bite: 0.84, worn: 0.13, tint: R() })); };
+    if (o.round) { const m = Math.round((TAU * w) / long); for (let i = 0; i < m; i++) { const a = ((i + 0.5 * (j % 2)) / m) * TAU, e = (k: number) => 0.5 * (h1(((k + m) % m) * 5 + j * 3) - 0.5), a0 = a + ((e(i) - 0.5) / m) * TAU, a1 = a + ((e(i + 1) + 0.5) / m) * TAU, G = o.holes?.find((g) => y + h * 0.5 > g.y0 && y + h * 0.5 < g.y1 && Math.abs(turn((a0 + a1) / 2 - g.way)) * w < (g.b - g.a) / 2 + long); for (const [p, q] of G ? [[a0, Math.min(a1, near(G.way + G.a / w, a0))], [Math.max(a0, near(G.way + G.b / w, a0)), a1]] : [[a0, a1]]) { const u = azel((p + q) / 2, 0); lay(mul(u, w - thick / 2), [-u[2], 0, u[0]], (q - p) * w * 1.03, i); } } }
     else for (let s = 0; s < 4; s++) {
       const u = azel((s * Math.PI) / 2, 0), al: V3 = [-u[2], 0, u[0]], full = 2 * w - ((s + j) % 2 ? 2 * thick : 0), m = Math.max(2, Math.round(full / long)), cut = steps(0, 1, m).map((e, i) => (i && i < m ? e + (0.8 / m) * (h1(i * 7 + j * 3 + s * 5 + Y.ph) - 0.5) : e));
       for (let i = 0; i < m; i++) {
         // (stones end where the doorway begins)
-        const e: [number, number] = [full * (cut[i] - 0.5), full * (cut[i + 1] - 0.5)], G = !s && o.door && y + h * 0.5 > o.door[2] && y + h * 0.5 < o.door[3] ? o.door : undefined;
+        const e: [number, number] = [full * (cut[i] - 0.5), full * (cut[i + 1] - 0.5)], G = !s && o.door && y + h * 0.5 > o.door[2] && y + h * 0.5 < o.door[3] ? o.door : at4(s, y + h * 0.5);
         for (const [a, b] of G ? [[e[0], Math.min(e[1], G[0])], [Math.max(e[0], G[1]), e[1]]] : [e]) lay(along(mul(u, w - thick / 2), al, (a + b) / 2), al, b - a, i + s * 9);
       }
     }
@@ -52,7 +57,7 @@ function raised(R: () => number, Y: Yard, blocks: Block[], skin: Skin, o: { H: n
   }
 }
 /** An iron basket for a fire, its foot at `c`: bars that lean out, three hoops, wood in it. It burns when `lit`. */
-function basket(Y: Yard, c: V3, r: number, h: number, wood = true, lean: V3 = UP) {
+export function basket(Y: Yard, c: V3, r: number, h: number, wood = true, lean: V3 = UP) {
   const D = Y.detail, n = [5, 6, 9][D], prof = (t: number) => r * (0.5 + 0.5 * clamp(t) ** 0.7 + 0.12 * Math.max(0, t - 1)), x = norm(cross(lean, [0.2, 0, 1])), z = cross(x, lean), at = (a: number, t: number, k = 1): V3 => along(add(c, mul(lean, h * t)), x, Math.cos(a) * prof(t) * k, z, Math.sin(a) * prof(t) * k), rust = (i: number) => tone(ramp(IRON, 0.15 + 0.7 * h1(i * 3.7 + Y.ph)), 0.9 + 0.2 * h1(i * 5.1));
   if (!D) sheet(Y.m, steps(0, TAU, n), [0, 1], (a, v) => at(a, v), (a) => [Math.cos(a), -0.3, Math.sin(a)], (_p, _a, v) => tone(IRON[1], 0.7 + 0.4 * v));
   else {
@@ -72,7 +77,7 @@ function basket(Y: Yard, c: V3, r: number, h: number, wood = true, lean: V3 = UP
   }
 }
 /** A plank walk, a rung, a bar: a beam of old wood. */
-const beam = (Y: Yard, a: V3, b: V3, w: number, id: number, up: V3 = UP) => timber(Y, a, b, w, w, tone(ramp(WOOD, 0.2 + 0.6 * h1(id * 3.7)), 0.92 + 0.16 * h1(id * 7.1)), up);
+export const beam = (Y: Yard, a: V3, b: V3, w: number, id: number, up: V3 = UP) => timber(Y, a, b, w, w, tone(ramp(WOOD, 0.2 + 0.6 * h1(id * 3.7)), 0.92 + 0.16 * h1(id * 7.1)), up);
 
 const TALL = [5.1, 4.1, 4.3, 3.9];
 /** Where the fire of a `firetower` burns, in its own frame: the page's smoke and light come from there. Seed 3 is cold for good. */

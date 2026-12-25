@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, shoreAt, aloftWay, springGreen } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -44,11 +44,13 @@ export const REGIONS: Region[] = [
   { name: "Flooded forest", biomes: ["Flooded forest"], zones: { [Z.RAINFOREST]: 1, [Z.MONSOON]: 0.9 }, keep: "level", rock: ROCK.MUDSTONE },
   // (cliff paths and floating islands, one land; and what lies below them)
   { name: "Floating islands", biomes: ["Floating islands", "Cloud valley"], zones: { [Z.ALPINE]: 1, [Z.OCEANIC]: 0.6, [Z.CONTINENTAL]: 0.5, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.SANDSTONE },
+  // (the way over the mountains from one country into the next: its meadows and its snow are those of others)
+  { name: "High pass", biomes: ["Green hills", "High peaks"], zones: { [Z.ALPINE]: 1.4, [Z.BOREAL]: 0.5, [Z.TUNDRA]: 0.5, [Z.OCEANIC]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
 ];
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
 /** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. */
 export type Trial = false | "new" | "four";
-const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["Flower hills", 1800], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800], ["Red rock towers", 1800]];
+const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["High pass", 6700], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800], ["Red rock towers", 1800]];
 // (the islands in the morning, the wood in the water in the early afternoon, the canyon in the late afternoon: at the very end of the day it lay in blue dusk, and nothing in its far wall could be made out. In the evening all that stands on an island is black against the sky)
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
@@ -83,15 +85,16 @@ const BESIDE: Record<string, string[]> = {
     // (never the giant forest: the owner feared the two would be too alike)
     "Flooded forest": ["Jungle towers", "Rice terraces", "Golden plains"],
     "Floating islands": ["Red maple lakes", "Flower hills", "High peaks", "Giant forest"],
+    "High pass": ["Misty moor", "Floating islands", "High peaks", "Giant forest", "Red maple lakes", "Flower hills"],
   },
   /** How warm each is. Those that are next but one to each other, or come within sight, may not lie further apart than `CLASH`: a volcano beyond a narrow range was seen from the ice
    * (the owner, 2026-12-23: "there's literally a fire place next to ice"). */
-  WARMTH: Record<string, number> = { "Blue ice": 0, "High peaks": 1, "Giant forest": 2.6, "Red maple lakes": 3, "Flower hills": 4, "Rice terraces": 5, "Golden plains": 5.6, "Jungle towers": 6, "Fire land": 6.4, "Red rock towers": 6.4, "Mirror flats": 6.6, "Sand dunes": 7, "Sea cliffs": 3.4, "Great canyon": 5.8, "Misty moor": 2.4, "Flooded forest": 6.2, "Floating islands": 2.8 },
+  WARMTH: Record<string, number> = { "Blue ice": 0, "High peaks": 1, "Giant forest": 2.6, "Red maple lakes": 3, "Flower hills": 4, "Rice terraces": 5, "Golden plains": 5.6, "Jungle towers": 6, "Fire land": 6.4, "Red rock towers": 6.4, "Mirror flats": 6.6, "Sand dunes": 7, "Sea cliffs": 3.4, "Great canyon": 5.8, "Misty moor": 2.4, "Flooded forest": 6.2, "Floating islands": 2.8, "High pass": 2 },
   CLASH = 3.7,
   /** How high each lies (m), and how much of a day's way it takes against the others. */
   LIES: Record<string, [number, number]> = {
     "Mirror flats": [70, 0.95], "Sand dunes": [100, 1.1], "Golden plains": [115, 1.05], "Jungle towers": [75, 1.05], "Rice terraces": [150, 1], "Red rock towers": [170, 1.05], "Flower hills": [185, 1], "Red maple lakes": [215, 1],
-    "Giant forest": [270, 0.95], "Fire land": [190, 1], "Blue ice": [230, 1], "High peaks": [400, 1.1], "Sea cliffs": [62, 1.05], "Great canyon": [360, 1.1], "Misty moor": [240, 0.7], "Flooded forest": [60, 1], "Floating islands": [420, 1.1],
+    "Giant forest": [270, 0.95], "Fire land": [190, 1], "Blue ice": [230, 1], "High peaks": [400, 1.1], "Sea cliffs": [62, 1.05], "Great canyon": [360, 1.1], "Misty moor": [240, 0.7], "Flooded forest": [60, 1], "Floating islands": [420, 1.1], "High pass": [420, 1],
   },
   /** At what part of the day (0 to 1) it is at its best, and how much that weighs. */
   HOUR: Record<string, [number, number]> = { "Mirror flats": [0.02, 0.15], "Fire land": [0.9, 0.12], "Blue ice": [0.97, 0.08], "Golden plains": [0.75, 0.15], "Rice terraces": [0.08, 0.15], "Giant forest": [0.2, 0.1] };
@@ -188,6 +191,13 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
       at = 0;
       best = { coarse, coarseAt, from, parts: order.map((q) => ({ region: q, to: (at += (long * share[q]) / sum) })) };
     }
+  }
+  // (a trial day does not begin before a turn on the spot: that of 27 December went 880 m into the moor, and the same 880 m back. An ordinary day keeps its beginning until somebody has walked them all)
+  if (trial && best) {
+    const way = (m: number) => { const [x0, z0] = pointAt(coarse, coarseAt, m - 120), [x1, z1] = pointAt(coarse, coarseAt, m), [x2, z2] = pointAt(coarse, coarseAt, m + 120), a = Math.hypot(x1 - x0, z1 - z0) || 1, b = Math.hypot(x2 - x1, z2 - z1) || 1; return ((x1 - x0) * (x2 - x1) + (z1 - z0) * (z2 - z1)) / (a * b); };
+    let past = 0;
+    for (let m = 120; m < 2600; m += 20) if (best.from + m + 200 < all && way(best.from + m) < -0.4) past = m + 140;
+    best.from += past;
   }
   return best!;
 }
@@ -846,7 +856,7 @@ class Along {
   }
 }
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
-const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft };
+const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass };
 /** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
 let SEA: number | undefined;
 const seaAt = () => {
@@ -879,7 +889,8 @@ export function placed(name: string, s: number, d: number): Placed | undefined {
 }
 const COASTS = AT["Sea cliffs"],
   CANYONS = AT["Great canyon"];
-const ALOFTS = AT["Floating islands"];
+const ALOFTS = AT["Floating islands"],
+  PASSES = AT["High pass"];
 /** To which side of the way the land falls away at a place on it (1: the right, -1: the left, 0: to none), in the countries laid along the way (newlands.ts, `openSide`). */
 export function opensTo(x: number, z: number): 1 | -1 | 0 {
   for (const [id, o] of ways) {
@@ -1266,6 +1277,15 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
           return IDS[ALOFTS][(side > 34 || (s > ALOFT.wall[1] && s < ALOFT.back[0])) && s > 560 && s < 4440 ? 1 : 0];
         }
       }
+      // (snow on the pass's mountains, from so high up on; meadows below)
+      if (region[c] - 1 === PASSES && depth[c] >= 2) {
+        const o = ways.get(region[c]);
+        if (o) {
+          o.way.ask(x, z);
+          const s = o.way.in(o.way.s), d = o.way.d * o.side;
+          return IDS[PASSES][Math.abs(d) > 60 && passRock(s - PASS.top, d, x, z) > PASS.snow + 60 * (vnoise(x / 60, z / 60, 706) - 0.5) ? 1 : 0];
+        }
+      }
       if (b >= 0 && region[c] - 1 === AT["Sand dunes"]) {
         mine = region[c];
         oasis(x, z);
@@ -1341,6 +1361,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         case "Great canyon":
           // (sand, but for the gardens; their banks are green too, where they do not break off)
           return b === IDS[CANYONS][1] ? (slope > 1.1 ? KIND.ROCK : KIND.GRASS) : slope > 0.8 ? KIND.ROCK : KIND.SAND;
+        case "High pass":
+          return slope > 0.85 ? KIND.ROCK : b === IDS[PASSES][1] ? -1 : KIND.GRASS;
         case "Floating islands":
           return slope > 0.9 ? KIND.ROCK : KIND.GRASS;
         case "Misty moor":
