@@ -250,6 +250,8 @@ export const ISLES: readonly Aloft[] = [
   { s: 2505, d: 0, r: 96, h: 87, kind: "lake", way: true }, { s: 2723, d: 0, r: 70, h: 86, kind: "wood", way: true }, { s: 2901, d: 0, r: 52, h: 82, kind: "ruin", way: true },
   // and those one only sees: higher and lower, near and far, to both sides
   { s: 1560, d: 205, r: 44, h: 30, kind: "rock" }, { s: 1800, d: 178, r: 40, h: 150, kind: "wood" }, { s: 1935, d: -206, r: 62, h: 126, kind: "meadow" }, { s: 2030, d: 240, r: 84, h: 26, kind: "wood" }, { s: 2310, d: -290, r: 54, h: 188, kind: "rock" }, { s: 2330, d: 325, r: 104, h: 172, kind: "lake" },
+  // (three over the meadow before the cliffs, so that one sees from the start where one is going)
+  { s: -260, d: 190, r: 46, h: 175, kind: "wood" }, { s: 130, d: -230, r: 60, h: 205, kind: "meadow" }, { s: 470, d: 265, r: 42, h: 150, kind: "rock" },
   { s: 2640, d: 262, r: 72, h: -20, kind: "meadow" }, { s: 2790, d: -252, r: 88, h: 36, kind: "orchard" }, { s: 2660, d: -470, r: 48, h: 152, kind: "wood" }, { s: 3160, d: -230, r: 42, h: 128, kind: "rock" }, { s: 3420, d: -290, r: 66, h: 24, kind: "wood" },
 ];
 /** The bridges: from where to where along the way (m), and how much each hangs through in its middle. */

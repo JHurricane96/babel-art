@@ -22,6 +22,7 @@ export const isBent = (kind: number) => LAND_NAMES[kind] === "krummholz" || LAND
 export const wideOf = (kind: number) => WIDE[LAND_NAMES[kind]] ?? 1;
 /** How much further than others one keeps from its middle (m): a thicket is ten metres long. */
 const THICKET = kindOf("thicket");
+export const ROOTWOOD = kindOf("rootwood");
 export const roomOf = (kind: number) => (kind === THICKET ? 3.6 : 0);
 interface Rule {
   of: string;
