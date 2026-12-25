@@ -1,7 +1,7 @@
 // The day's way as it is walked, found once for the whole day, and all that is built along it. So a day has one way, one row of houses, and the trees keep clear of the same lanes, whoever comes to it from
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
 import { ROPE, marksHere, marksOf } from "./marks";
-import { BRIDGES, CANYON, PLANKS, rimAt } from "./newlands";
+import { BRIDGES, CANYON, PLANKS, STONES, aloftWay, rimAt } from "./newlands";
 import { placed } from "./regions";
 import { hash2, smooth } from "../vista/common";
 import type { Climb } from "../vista/bench";
@@ -212,7 +212,7 @@ function lookout(R: Road) {
   R.climbs = [...(R.climbs ?? []), { from, top, to, az: way(A) + 0.45 * side, look }].sort((c, d) => c.from - d.from);
 }
 /** Leads the road along another path between two metres of it, which goes over decks: `at` says by which of its points each begins, has its middle and ends. */
-function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "kind" | "site" | "half" | "pace">; at: [number, number, number]; line: [number, number, number][] }[]): (k: number) => number {
+function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "kind" | "site" | "half" | "pace" | "stones">; at: [number, number, number]; line: [number, number, number][] }[]): (k: number) => number {
   const got = through(R, even(path), a, b),
     at = (k: number) => R.at[got.first + k];
   R.decks = [
@@ -220,6 +220,19 @@ function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "k
     ...over.map(({ is, at: [i, m, k], line }) => ({ ...is, from: at(i), mid: at(m), to: at(k), line: line.map(([x, z, y]): [number, number, number] => [...even([[x, z]])[0], Math.round(y * 100) / 100]) })),
   ].sort((c, d) => c.from - d.from);
   return at;
+}
+/** The stones over a gap, from one edge to the other (`base`: what is to be added to the heights newlands.ts gives them), and the line the eye takes over them, which rises and sinks as they do, but softly. */
+function leapt(ends: [number, number], base: number, at: (s: number, d: number) => [number, number] | undefined, n: number, on: (k: number) => [number, number]): Deck["stones"] {
+  const cm = (v: number) => Math.round(v * 100) / 100,
+    edges = ends.map((m): [number, number, number, number] => { const [x, z] = at(m, 0)!; return [cm(x), cm(z), cm(onTop(() => ground(x, z))), 1.5]; }),
+    all = [edges[0], ...STONES.map((o): [number, number, number, number] => { const [x, z] = at(o.s, o.d)!; return [cm(x), cm(z), cm(base + o.h), o.r]; }), edges[1]],
+    line = Array.from({ length: n + 1 }, (_, i): [number, number, number] => {
+      const [x, z] = on(i / n);
+      let w = 0, y = 0;
+      for (const [a, b, h] of all) { const k = Math.exp(-(((a - x) ** 2 + (b - z) ** 2) / 98)); (w += k), (y += k * h); }
+      return [cm(x), cm(z), cm(y / w)];
+    });
+  return { site: `stones:${all.slice(1, -1).map((o) => o.map((v) => v.toFixed(2)).join(",")).join(";")}`, line, all };
 }
 /** From one floating island to the next, and over the clefts in the cliff, on bridges of rope and planks: the road lies straight there already (newlands.ts), so they are only laid under it. */
 function bridges(R: Road) {
@@ -244,9 +257,11 @@ function bridges(R: Road) {
       rise = (hb - ha) / span,
       over = (k: 0 | 1) => Math.max(ROPE(0, 1).up, 0.06 + back[k] * ((4 * sag) / span + (k ? rise : -rise))),
       ya = ha + over(0),
-      yb = hb + over(1);
+      yb = hb + over(1),
+      // (the last gap has stones as well, for who can leap)
+      stones = b === BRIDGES[last][1] + 2 && a === BRIDGES[last][0] + 1 ? leapt([a - 2.5, b + 0.5], ha - aloftWay(a - 2), (m, d) => { const o = placed(land, m, d); return o && [o.x, o.z]; }, n, on) : undefined;
     lay(R, s - STRAIGHT, t + STRAIGHT, [pointAt(R.way, R.at, s - STRAIGHT), p, on(0.5), q, pointAt(R.way, R.at, t + STRAIGHT)], [
-      { is: { kind: "ropebridge", site: `ropes:${[...p, ya, ...q, yb, sag].map((v) => v.toFixed(2)).join(",")}`, half: 0.55, pace: ON_ROPES }, at: [1, 2, 3], line: Array.from({ length: n + 1 }, (_, i) => [...on(i / n), ya + ((yb - ya) * i) / n + hang(span * (i / n - 0.5))]) },
+      { is: { kind: "ropebridge", site: `ropes:${[...p, ya, ...q, yb, sag].map((v) => v.toFixed(2)).join(",")}`, half: 0.55, pace: ON_ROPES, ...(stones && { stones }) }, at: [1, 2, 3], line: Array.from({ length: n + 1 }, (_, i) => [...on(i / n), ya + ((yb - ya) * i) / n + hang(span * (i / n - 0.5))]) },
     ]);
   }
 }
