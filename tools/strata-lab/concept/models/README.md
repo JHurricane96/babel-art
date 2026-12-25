@@ -188,7 +188,7 @@ versions, seeds 0 to 5 six habits, `h` the height; `landBudget(name)` the most t
 | `boardwalk` | planks on posts along x, `span` long, y 0 the water | 160 / 360 / 670 | over a channel, end to end over a bog |
 | `flatboat` | a flat boat, y 0 the water; seeds differ in who and what is in it | 510 / 1,100 / 3,300 | on still water |
 | `lotusbed` | pads and pink flowers standing out of the water, 0.9 m | 250 / 700 / 3,200 | still water to 2.5 m deep, in fields |
-| `giant` | a fallen tree as a way over a gorge, along x, `span` (34) from rim to rim and 5 m more each side, y 0 the rims; `giantWay(span)` its height underfoot | 380 / 1,680 / 7,500 | giant forest: one |
+| `giant` | a fallen tree, round and mossy, as a way over a gorge, along x, `span` (34) from rim to rim and 5 m more each side, y 0 the rims; `giantWay(span)` its height underfoot | 380 / 1,680 / 7,500 | giant forest: one |
 | `seastack` | a needle of white rock with turf on it, 23 to 60 m, y 0 the water, 3 m under it; `tint` | 690 / 3,230 / 7,700 | off sea cliffs, 40 to 190 m out |
 | `seaarch` | an arch of the same rock, 34 to 43 m high, its -x end to be set into the wall; `tint`. `free: 1`: 42 to 50 m, worn at both ends, stands in the water by itself (some 190 m out from a headland, seen from the rims beside it; one that is set into a headland is hidden from above by it) | 290 / 1,100 / 7,100 | one to a coast |
 | `thrift` | cushions with pink heads, 0.2 to 0.3 m; seed 3 pale (`painted-cover.ts`) | 80 / 290 / 1,490 | turf near the edge of sea cliffs, in drifts |

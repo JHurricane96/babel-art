@@ -55,6 +55,8 @@ export class Mesh {
   wnd: number[] = [];
   opn: number[] = [];
   idx: number[] = [];
+  /** Points of strokes that stand for a spray of leaves (`stroke`), by their index. */
+  cut = new Map<number, number>();
   /** `aloft`: a thing in the air, with no ground under it to keep its leaves above. */
   constructor(
     public kind: MeshKind,
@@ -76,6 +78,11 @@ export class Mesh {
   }
   quad(a: number, b: number, c: number, d: number) {
     this.idx.push(a, b, c, a, c, d);
+  }
+  /** A triangle that stands for a spray of leaves, from its foot (left, right) to its tip: whoever draws it may cut it into leaves near by. Its points must be its own. `id`: 0 to 62, which spray it is. */
+  stroke(left: number, tip: number, right: number, id: number) {
+    this.idx.push(left, tip, right);
+    [left, tip, right].forEach((v, i) => this.cut.set(v, i + 1 + 4 * (Math.floor(id) % 63)));
   }
   get tris() {
     return this.idx.length / 3;
@@ -143,6 +150,7 @@ export class Mesh {
       indices: new Uint32Array(this.idx),
       wind: new Float32Array(this.wnd),
       open: new Float32Array(this.opn),
+      ...(this.cut.size ? { cut: Uint8Array.from({ length: this.pos.length / 3 }, (_, i) => this.cut.get(i) ?? 0) } : {}),
       kind: this.kind,
     };
   }
