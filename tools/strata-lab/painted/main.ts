@@ -388,7 +388,7 @@ const under =
 /** How high the camera goes on the walk (glide.ts); and where the eye should be over the land in the next seconds, if we walk on as we do. */
 const glide = new Glide();
 const foreseen1 = () => groundAhead({ along, going, x: eye.x + origin.x, z: eye.z + origin.z }, wayEnd(), onWay, stridden, (x, z, at) => trodden(under(at), x, z) + eye.up + rise.now, (at) => comes(road1, marked(at)));
-const stridden = (at: number, v: number) => goes(road1, marked(at), stride(under(at), onWay, at, v, WALK * pace));
+const stridden = (at: number, v: number) => goes(road1, marked(at), stride(under(at), onWay, at, v, WALK * pace), WALK * pace);
 /** Whether the way is on the climb there, how near its top, and where one looks from there (road.ts). */
 const climbing = (at: number) => climbAt(road1, road1?.climbs ? markOf(stones, at) : 0);
 function pose(dt: number) {

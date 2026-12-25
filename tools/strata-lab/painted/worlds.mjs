@@ -38,8 +38,11 @@ if (!isMainThread) {
       land.climbs = climbs;
       ask({ type: "land", data: land });
       again();
+    }
+    // (the canyon's lookout is one too, with no path cut for it)
+    if (road.climbs?.length) {
       // (a view that lies beside a climb gives way to the one from its top: whoever began there came to the road beyond it, and never went up)
-      (road.climbs ?? []).forEach((_, nth) => {
+      road.climbs.forEach((_, nth) => {
         const { spot, from, to } = ask({ type: "top", road, nth });
         for (let i = spots.length - 1; i >= 0; i--) if (spots[i].at > from - 60 && spots[i].at < to + 60) spots.splice(i, 1);
         tops.push(spot);
