@@ -22,7 +22,7 @@ Agreed with the owner, 2026-12-24, so that no change goes past them:
 1. **Three versions** ([`vista-board.md`](vista-board.md)): finished work gathers in `vista-staging`; a batch goes onto the integration page (it was the test page) only when the owner asks for it; `main` takes it once they approve, and what is on `main` is on the open web by itself: https://jhurricane96.github.io/babel-art/vista/ .
    Fixes need no picture first: they add nothing new.
 2. **Small additions** (new animals, trees, things) come in one batch at a time, with pictures. The owner says yes or no to each before the next batch.
-3. **Big things** go one at a time through three stops, each with the owner's yes: an idea with concept pictures; one real place on the test page; the whole world.
+3. **Big things** go through three stops, each with the owner's yes: an idea with concept pictures; rough versions on a trial page; the whole world. What the owner has chosen from pictures is begun **side by side, not one after another** (2026-12-25: "the last time you just added all 12 initial biomes simultaneously, why do we have to do 1 at a time now?"), on a page of its own, so that nothing changes under them.
 4. The test page gets a **"What's new" list**: a button to go to each new thing, and a switch to leave it out (to be built). The regular preview and `main` change on the owner's word only.
 
 Who has what: the lead the plan, new countries and the test page; a second programmer all that pops, shadows and reflections; the
@@ -39,7 +39,7 @@ bison steppe. **Decided (2026-12-25, on the board, after closer pictures of seve
   as one country; glowing caverns.
 - *New kinds of place in countries we have:* sinkholes (dunes first, then the golden plains), waterfall steps, a forest walked along its branches, stone bridges, a ruined city, bison and white bluffs, hot springs.
 - *Wait for the civilizations:* the hill city, and the towns in the canyon, the sea cliffs and the islands.
-- *Open:* which comes first. Moor and sea cliffs ask least of what our land cannot do; islands with cliff paths, caverns and the branches all need a walk over other ground than the land itself.
+- *Begun (2026-12-25), side by side:* sea cliffs, great canyon, misty moor, flooded forest, on a trial day of their own (`painted/regions.ts`, `TRIAL`; `LANDS=new` before `worlds.mjs`, `warm.mjs`, `build.mjs`); the coast's land stands. And the walk over other ground than the land (the speed session). Moor and sea cliffs ask least of what our land cannot do; islands with cliff paths, caverns and the branches all need a walk over other ground than the land itself.
 **And the twelve we have?** (the owner). They need height too. Their own shapes now, high to low over 1 km: High peaks 498 m, Jungle towers 235,
 Fire land 213, Rice terraces 174, Red rock towers 118, Sand dunes 74, Flower hills 65, Red maple lakes 57, Blue ice 51, Giant forest 24, Golden
 plains 18, Mirror flats 0; and walls steeper than 45 degrees hardly anywhere but in the first two. The way keeps to gentle ground, so heights are
