@@ -14,7 +14,8 @@ import { BASE, NAMES, type Poses, W } from "./poses";
 export class Cast {
   tex: [THREE.DataTexture, THREE.DataTexture];
   form: THREE.Vector4;
-  constructor(public of: Poses) {
+  /** `upright`: it stands so on whatever slope, as people do. */
+  constructor(public of: Poses, readonly upright = false) {
     const make = (d: Uint16Array | Uint8Array, t: THREE.TextureDataType) => {
         const x = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, W, d.length / 4 / W, THREE.RGBAFormat, t);
         x.needsUpdate = true;
@@ -101,8 +102,10 @@ export class Band implements Figure {
     this.shade = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: facing.uniforms, vertexShader: `${decl} varying float z; void main(){ vec3 p, n, a; pose(false, p, n, a); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); z = gl_Position.z * 0.5 + 0.5; }`, fragmentShader: `varying float z; ${GRAIN} gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }` }));
     this.shade.frustumCulled = false;
   }
+  private upright = false;
   take(c: Cast) {
     this.cast = c;
+    this.upright = c.upright;
     const o = c.of;
     this.g.setAttribute("position", new THREE.BufferAttribute(o.pos, 3));
     this.g.setAttribute("color", new THREE.BufferAttribute(o.col, 3));
@@ -124,9 +127,9 @@ export class Band implements Figure {
     const l = 0.75 * size,
       up = (height(m.x + m.dx * l, m.z + m.dz * l) - height(m.x - m.dx * l, m.z - m.dz * l)) / (2 * l),
       over = (height(m.x + m.dz * 0.4, m.z - m.dx * 0.4) - height(m.x - m.dz * 0.4, m.z + m.dx * 0.4)) / 0.8;
-    // (the scene's z goes south)
-    this.X.set(m.dx, Math.max(-0.7, Math.min(0.7, up)), -m.dz).normalize();
-    this.Y.set(-0.5 * over * m.dz, 1, -0.5 * over * m.dx);
+    // (the scene's z goes south; and somebody who walks uphill leans into it a little)
+    this.X.set(m.dx, this.upright ? 0.12 * Math.max(-0.7, Math.min(0.7, up)) : Math.max(-0.7, Math.min(0.7, up)), -m.dz).normalize();
+    this.Y.set(this.upright ? 0 : -0.5 * over * m.dz, 1, this.upright ? 0 : -0.5 * over * m.dx);
     this.Z.crossVectors(this.X, this.Y).normalize();
     this.Y.crossVectors(this.Z, this.X);
     this.Q.setFromRotationMatrix(this.M.makeBasis(this.X, this.Y, this.Z)).toArray(out);
