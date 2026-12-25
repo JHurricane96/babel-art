@@ -1,23 +1,21 @@
 {
- "at": "2026-12-25 00:24:31",
- "parts": 10,
- "frames": 600,
+ "at": "2026-12-25 00:50:26",
+ "parts": 7,
+ "frames": 300,
  "fps": 30,
  "limit": 600,
- "commit": "8d35356e366b6863ab94faf0c132a5b14888438d",
+ "commit": "",
  "run": [
-  "tools/strata-lab/concept/stage/film.mjs",
-  "tools/strata-lab/concept/stage/scenes/flush.ts",
-  "{out}",
-  "--look=paint",
+  "tools/strata-lab/painted/walk.mjs",
+  "film",
+  "--seed=20261224",
   "--w=1920",
   "--h=1080",
-  "--fps=30",
-  "--from={from}",
-  "--secs={secs}",
-  "--jobs=1",
-  "--lead=0.4",
+  "--skip={from}",
+  "--s={secs}",
   "--crf=6",
-  "--view=walk"
+  "--out={out}",
+  "--at=19.2",
+  "--pace=1"
  ]
 }
