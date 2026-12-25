@@ -2124,9 +2124,13 @@ async function test() {
             const q = g2.createQuery()!;
             on = timing = true;
             g2.beginQuery(clock.TIME_ELAPSED_EXT, q);
-            const r = f.apply(o, a);
-            g2.endQuery(clock.TIME_ELAPSED_EXT);
-            on = timing = false;
+            let r: unknown;
+            try {
+              r = f.apply(o, a);
+            } finally {
+              g2.endQuery(clock.TIME_ELAPSED_EXT);
+              on = timing = false;
+            }
             asked.push([name, q]);
             return r;
           };
@@ -2135,8 +2139,11 @@ async function test() {
         undo = [timed(light, "follow", "farShadows"), timed(gusts, "draw", "gusts"), timed(dev, "run", "scene"), timed(style!, "draw", "brushes"), ...(light.storm ? [timed(light.storm, "step", "storm")] : [])];
       let timing = false;
       tell("Testing… the graphics chip");
-      for (let k = 0; k < 16; k++) await frame(), draw(1 / 30);
-      undo.forEach((u) => u());
+      try {
+        for (let k = 0; k < 16; k++) await frame(), draw(1 / 30);
+      } finally {
+        undo.forEach((u) => u());
+      }
       for (let k = 0; k < 40; k++) await frame();
       const sum: Record<string, number[]> = {};
       for (const [n, q] of asked) if (g2.getQueryParameter(q, g2.QUERY_RESULT_AVAILABLE)) (sum[n] ??= []).push(g2.getQueryParameter(q, g2.QUERY_RESULT) / 1e6);
@@ -2202,9 +2209,13 @@ async function test() {
     let whole = await time();
     for (const [i, [name, off, on]] of tries.entries()) {
       tell(`Testing… ${50 + Math.round((i / tries.length) * 25)}%`);
-      off();
-      parts[name] = await time();
-      on();
+      // (whatever goes wrong in a step: what it switched off comes back, or the page would stay without its ground, its brushes or its shadows)
+      try {
+        off();
+        parts[name] = await time();
+      } finally {
+        on();
+      }
       const after = await time();
       wholes[name] = s1((whole + after) / 2);
       whole = after;
