@@ -11,7 +11,7 @@ const DEEP = 3,
   CHALK = ["#a59c8a", "#d3cec0", "#e2ddcf", "#ece7da", "#f2eee3"].map(hex),
   WEED = [hex("#2f3626"), hex("#56653a"), hex("#7f8a52")],
   TURF = [hex("#6f8a46"), hex("#8ba353"), hex("#b0b26c")];
-const stoneOf = (tint?: unknown): V3[] => (tint === undefined ? CHALK : [mix(hex(String(tint)), hex("#4c4a44"), 0.4), tone(hex(String(tint)), 0.88), tone(hex(String(tint)), 0.97), hex(String(tint)), mix(hex(String(tint)), [1, 1, 1], 0.3)]);
+export const stoneOf = (tint?: unknown): V3[] => (tint === undefined ? CHALK : [mix(hex(String(tint)), hex("#4c4a44"), 0.4), tone(hex(String(tint)), 0.88), tone(hex(String(tint)), 0.97), hex(String(tint)), mix(hex(String(tint)), [1, 1, 1], 0.3)]);
 
 /** Stone over the sea: cracks down it, what the rain has washed from the turf, green where the tide comes, black at the water; turf where it is level at the top. */
 const seaworn =
