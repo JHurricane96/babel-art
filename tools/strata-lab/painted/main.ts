@@ -32,9 +32,9 @@ import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
-import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, climbBehind, climbPace, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
 import type { Day } from "./pack";
-import { Glide, LOOK, outlook } from "./glide";
+import { BEHIND, Glide, groundAhead, stride, trodden } from "./glide";
 import { type Spot, look, mean as meanOf, score } from "./survey";
 
 declare const WORKER_SOURCE: string;
@@ -375,38 +375,19 @@ let time = 0,
 /** A recording drawn again (`painted.be`): so high the camera stood. */
 let put1: number | undefined;
 /** Stand the camera where we are; it says which way it looks. */
-/** How high the ground is to whoever walks there: evened out over some metres, for nobody's head follows every bump. (x, z: in the world) */
-function trodden(x: number, z: number) {
-  const g = grids.height(x, z);
-  return Math.max(g, 0.4 * g + 0.15 * (grids.height(x + 6, z) + grids.height(x - 6, z) + grids.height(x, z + 6) + grids.height(x, z - 6)));
-}
+const under = (x: number, z: number) => grids.height(x, z);
 /** How high the camera goes on the walk (glide.ts); and where the eye should be over the land in the next seconds, if we walk on as we do. */
 const glide = new Glide();
-function foreseen1() {
-  const n = Math.round(outlook(going) / LOOK),
-    out: number[] = [];
-  let a = along,
-    v = going;
-  for (let i = 0; i < n; i++) {
-    v += (stride(a, v) - v) * (1 - Math.exp(-LOOK / 0.8));
-    a = Math.min(wayEnd(), a + v * LOOK);
-    // (the eye comes half a second behind)
-    out.push(trodden(...onWay(a - v * 0.5)) + eye.up + rise.now);
-  }
-  return out;
-}
-/** How fast one goes at a place of the way: slower uphill. By the rise over a few metres, and at speed over some more: a wall across the way is no hill. */
-function stride(at: number, v: number) {
-  const wide = Math.max(2, v * 0.25),
-    grade = (grids.height(...onWay(at + wide)) - grids.height(...onWay(at - wide))) / (2 * wide);
-  return (WALK * pace) / (1 + 5 * Math.max(0, grade) + 1.5 * Math.max(0, -grade));
-}
+const foreseen1 = () => groundAhead({ along, going, x: eye.x + origin.x, z: eye.z + origin.z }, wayEnd(), onWay, stridden, (x, z) => trodden(under, x, z) + eye.up + rise.now, (at) => climbBehind(climbing(at)));
+const stridden = (at: number, v: number) => climbPace(stride(under, onWay, at, v, WALK * pace), climbing(at));
+/** Whether the way is on the climb there, how near its top, and where one looks from there (road.ts). */
+const climbing = (at: number) => climbAt(road1, road1?.climb ? markOf(stones, at) : 0);
 function pose(dt: number) {
   const x = eye.x,
     z = eye.z,
     H = (dx: number, dz: number) => grids.height(x + origin.x + dx, z + origin.z + dz),
     ground = H(0, 0),
-    y = trodden(x + origin.x, z + origin.z) + eye.up + rise.now,
+    y = trodden(under, x + origin.x, z + origin.z) + eye.up + rise.now,
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
   cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined), -z);
@@ -1556,21 +1537,10 @@ function advance(dt: number) {
     if (walkOn) for (let i = 0; i < places.length; i++) if (places[i].at <= day()) here = i;
   }
 }
-/** On the climb (climb.ts): whether we are on it (0 to 1), and how near its top (0 to 1). */
-function climbing(): { on: number; top: number; az: number } {
-  const c = road1?.climb;
-  if (!c) return { on: 0, top: 0, az: 0 };
-  const m = markOf(stones, along);
-  const u = Math.max(0, Math.min(c.look.length - 1.001, ((m - c.from) / (c.to - c.from)) * (c.look.length - 1))),
-    i = Math.floor(u);
-  return { on: smooth(c.from - 40, c.from + 50, m) * (1 - smooth(c.to - 50, c.to + 40, m)), top: Math.exp(-(((m - c.top) / 26) ** 2)), az: c.look[i] + (c.look[i + 1] - c.look[i]) * (u - i) };
-}
 /** On along the way. */
 function walk(dt: number) {
-  const up1 = climbing(),
-    // (no faster up there than one can follow its bends, and slowly by the place one came for)
-    v0 = stride(along, going),
-    v = (v0 + (Math.min(v0, 15) - v0) * up1.on) * (1 - 0.7 * up1.top),
+  const up1 = climbing(along),
+    v = stridden(along, going),
     [px, pz] = onWay(along),
     dx = px - origin.x - eye.x,
     dz = pz - origin.z - eye.z,
@@ -1580,7 +1550,7 @@ function walk(dt: number) {
   going += ((clear ? v : 0) - going) * (1 - Math.exp(-dt / 0.8));
   if (!clear && off < 12) note("waiting");
   along = Math.min(wayEnd(), along + going * dt);
-  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / (0.5 - 0.25 * up1.on))), Math.max(20, v * 3) * dt) / off : 0;
+  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / climbBehind(up1))), Math.max(20, v * 3) * dt) / off : 0;
   eye.x += dx * k;
   eye.z += dz * k;
   rise.t += dt;
@@ -2162,9 +2132,13 @@ async function test() {
             const q = g2.createQuery()!;
             on = timing = true;
             g2.beginQuery(clock.TIME_ELAPSED_EXT, q);
-            const r = f.apply(o, a);
-            g2.endQuery(clock.TIME_ELAPSED_EXT);
-            on = timing = false;
+            let r: unknown;
+            try {
+              r = f.apply(o, a);
+            } finally {
+              g2.endQuery(clock.TIME_ELAPSED_EXT);
+              on = timing = false;
+            }
             asked.push([name, q]);
             return r;
           };
@@ -2173,8 +2147,11 @@ async function test() {
         undo = [timed(light, "follow", "farShadows"), timed(gusts, "draw", "gusts"), timed(dev, "run", "scene"), timed(style!, "draw", "brushes"), ...(light.storm ? [timed(light.storm, "step", "storm")] : [])];
       let timing = false;
       tell("Testing… the graphics chip");
-      for (let k = 0; k < 16; k++) await frame(), draw(1 / 30);
-      undo.forEach((u) => u());
+      try {
+        for (let k = 0; k < 16; k++) await frame(), draw(1 / 30);
+      } finally {
+        undo.forEach((u) => u());
+      }
       for (let k = 0; k < 40; k++) await frame();
       const sum: Record<string, number[]> = {};
       for (const [n, q] of asked) if (g2.getQueryParameter(q, g2.QUERY_RESULT_AVAILABLE)) (sum[n] ??= []).push(g2.getQueryParameter(q, g2.QUERY_RESULT) / 1e6);
@@ -2240,9 +2217,13 @@ async function test() {
     let whole = await time();
     for (const [i, [name, off, on]] of tries.entries()) {
       tell(`Testing… ${50 + Math.round((i / tries.length) * 25)}%`);
-      off();
-      parts[name] = await time();
-      on();
+      // (whatever goes wrong in a step: what it switched off comes back, or the page would stay without its ground, its brushes or its shadows)
+      try {
+        off();
+        parts[name] = await time();
+      } finally {
+        on();
+      }
       const after = await time();
       wholes[name] = s1((whole + after) / 2);
       whole = after;

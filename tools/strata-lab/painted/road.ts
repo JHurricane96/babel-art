@@ -1,10 +1,10 @@
 // The day's way as it is walked, found once for the whole day, and all that is built along it. So a day has one way, one row of houses, and the trees keep clear of the same lanes, whoever comes to it from
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
-import { hash2 } from "../vista/common";
+import { hash2, smooth } from "../vista/common";
 import type { Climb } from "../vista/bench";
 import { type Journey, append, cumulativeOf, pointAt, refine, tailOf, walls } from "../vista/journey";
 import { G, ground, uncut } from "../vista/land";
-import { cut } from "./glide";
+import { BEHIND, cut } from "./glide";
 import { site } from "./sites";
 import type { Spot } from "./survey";
 
@@ -62,6 +62,19 @@ export const firstTo = (places: { at: number }[], end: number) => whole(places[p
 export const whole = (to: number, end: number) => Math.min(end, Math.ceil(to / 2500) * 2500);
 /** Points to a sixteenth of a metre: so a road is the same to the last bit whether it was found just now or came with the day's file (pack.ts). */
 const even = (w: Way): Way => w.map(([x, z]) => [Math.round(x * 16) / 16, Math.round(z * 16) / 16]);
+/** At a metre of the road: whether it is on the climb there (0 to 1), how near its top (0 to 1), and which way one looks. */
+export function climbAt(R: Road | undefined, m: number): { on: number; top: number; az: number } {
+  const c = R?.climb;
+  if (!c || m < c.from - 40 || m > c.to + 40) return NOT;
+  const u = Math.max(0, Math.min(c.look.length - 1.001, ((m - c.from) / (c.to - c.from)) * (c.look.length - 1))),
+    i = Math.floor(u);
+  return { on: smooth(c.from - 40, c.from + 50, m) * (1 - smooth(c.to - 50, c.to + 40, m)), top: Math.exp(-(((m - c.top) / 26) ** 2)), az: c.look[i] + (c.look[i + 1] - c.look[i]) * (u - i) };
+}
+const NOT = { on: 0, top: 0, az: 0 };
+/** How fast one goes there who would go `v` elsewhere: no faster than one can follow its bends, and slowly by the place one came for. */
+export const climbPace = (v: number, c: { on: number; top: number }) => (v + (Math.min(v, 15) - v) * c.on) * (1 - 0.7 * c.top);
+/** And how far behind the way the eye comes (s): closer, or it would fly past the bends. */
+export const climbBehind = (c: { on: number }) => BEHIND - 0.25 * c.on;
 /** `climb`: the path up to a high place, which the road goes by (climb.ts). It is found on the land without it, and then led over it: so it is the same road before the path is cut and after. */
 export function road(j: Journey, total: number, places: Spot[], climb?: Climb): Road {
   const R = uncut(() => level(j, total));
