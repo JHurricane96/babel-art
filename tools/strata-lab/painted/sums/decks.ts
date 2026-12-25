@@ -6,7 +6,7 @@ import { cumulativeOf, pointAt } from "../../vista/journey";
 import { G, ground } from "../../vista/land";
 import { footing, roomOn, treads } from "../decks";
 import { Glide, groundAhead, stride, trodden } from "../glide";
-import { comes, dayOf, goes } from "../road";
+import { comes, dayOf, goes, lead, markOf, spur } from "../road";
 import { openDay } from "./opened";
 const DT = 1 / 30, UP = 4.6;
 export function decks(file, paces, blind = false) {
@@ -31,6 +31,12 @@ export function decks(file, paces, blind = false) {
       const ok = on > 0 && off < 0.6 * d.half && lo > 1.7 && hi < 9 && fast < d.pace + 0.3 && jolt < 0.05;
       say(ok, `${pace}x, ${start < 0 ? `from ${-start} m before it` : "set down on it"}: ${on.toFixed(1)} s on it, at most ${fast.toFixed(1)} m/s and ${off.toFixed(2)} m from its middle, the eye ${lo.toFixed(1)} to ${hi.toFixed(1)} m over it, no jolt over ${(100 * jolt).toFixed(1)} cm`);
     }
+    // whoever begins at a place beside the road before it goes over it, and whoever comes back from beyond
+    { const missed = []; for (const o of [-900, -500, -350, -250, -120, -60, 60, 120, 250, 350, 500, 900]) { const s = (o < 0 ? d.from : d.to) + o; if (s < 200 || s > end - 200) continue; const [ax, az] = onWay(s - 5), [bx, bz] = onWay(s + 5), l = Math.hypot(bx - ax, bz - az) || 1, side = [1, -1].map((k) => [(ax + bx) / 2 + ((bz - az) / l) * 30 * k, (az + bz) / 2 - ((bx - ax) / l) * 30 * k]).find(([x, z]) => (ground(x, z), G.level < ground(x, z)));
+        if (!side) continue; const p = { x: side[0], z: side[1], at: dayOf(R, s) }, u = spur(R, p); if (!u) continue; const led = lead(R, p, u), [mx, mz] = onWay(d.mid); let least = 1e9, where = 0;
+        for (let k = o < 0 ? 0 : -led.past; k < (o < 0 ? led.wayAt[led.wayAt.length - 1] - led.past : 0); k += least > 80 ? 10 : 0.5) { const [x, z] = pointAt(led.way, led.wayAt, k + led.past), v = Math.hypot(x - mx, z - mz); if (v < least) (least = v), (where = k); }
+        if (least > 1 || Math.abs(markOf(led.stones, where) - d.mid) > 5) missed.push(`${o} m (${least.toFixed(0)} m past it, and the road's metres ${Math.abs(markOf(led.stones, where) - d.mid).toFixed(0)} out)`); }
+      say(!missed.length, missed.length ? `missed by whoever begins at a place beside the road ${missed.join(", ")} from it: their lane goes past it, or does not know that it is on it` : "nobody misses it who begins at a place beside the road up to 900 m before or beyond it"); }
     // people (herds.ts, `Wayfarer`): a step at a time from one bank to the other
     { let most = 0, wide = 0, sunk = 0, was; for (let s = d.from - 12; s <= d.to + 12; s += 0.25) { const [ax, az] = onWay(s - 2.5), [bx, bz] = onWay(s + 2.5), [cx, cz] = onWay(s), l = Math.hypot(bx - ax, bz - az) || 1, side = 3.4 * roomOn(R, s), x = (ax + bx + 2 * cx) / 4 + ((bz - az) / l) * side, z = (az + bz + 2 * cz) / 4 - ((bx - ax) / l) * side, y = treads(blind ? undefined : R, x, z, H(x, z)), w = by(x, z);
       if (was !== undefined) most = Math.max(most, Math.abs(y - was)); was = y; if (s > d.from + 3 && s < d.to - 3) (wide = Math.max(wide, w.v)), (sunk = Math.max(sunk, w.y - y)); }
