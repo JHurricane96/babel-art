@@ -6,7 +6,8 @@ import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
 import { timberFlue } from "../concept/models/painted-timber";
 import { LANDS, turning } from "../concept/models/painted-lands";
-import type { MeshData, Params } from "../concept/models/types";
+import type { MeshData, Model, Params } from "../concept/models/types";
+import { isle } from "./island";
 import { hash2 } from "../vista/common";
 import { G, biomeAt, ground } from "../vista/land";
 
@@ -66,8 +67,10 @@ interface Part {
   on?: { at: number[]; axis: number[] };
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+/** Shapes that are the page's own: what one is to stand on. */
+const OWN: Record<string, Model> = { isle };
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
-  const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
+  const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(OWN[p.model] ?? LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
     n = all.reduce((a, { m }) => a + m.positions.length / 3, 0),
     o: Built = { pos: new Float32Array(n * 3), nor: new Int8Array(n * 4), col: new Uint16Array(n * 3), more: new Uint8Array(n * 4), idx: new Uint32Array(all.reduce((a, { m }) => a + (m.indices?.length ?? m.positions.length / 3), 0)) };
   let v = 0,
@@ -344,6 +347,11 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       const u = (i + 0.5) / n;
       parts.push({ model: BIOMES[biome]?.name === "Misty moor" ? "stonebridge" : "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
     }
+  } else if (kind === "isle") {
+    // (a floating island, `wide` metres across, its top at y: road.ts says where)
+    const [x, y, z, wide] = of!.split(",").map(Number);
+    parts.push({ model: "isle", seed, params: { wide }, x, y, z, fx: 1, fz: 0 });
+    taken.push([x, z, wide / 2]);
   } else if (kind === "trunk") {
     // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
     const [[ax, az], [bx, bz]] = [way[(way.length >> 1) - 1], way[(way.length >> 1) + 1]],
@@ -658,7 +666,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
-    floats: kind === "skystone",
+    floats: kind === "skystone" || kind === "isle",
     folk,
     flocks,
     mown,

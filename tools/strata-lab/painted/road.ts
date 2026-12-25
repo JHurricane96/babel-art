@@ -339,6 +339,17 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
     const [x, z] = pointAt(R.way, R.at, d.mid);
     out.push({ s: d.mid, seed: 1 + (Math.floor(Math.abs(x * 3.1 + z * 1.7)) % 60000), nth: 0, kind: "deck", as: d.site, x, z, r: (d.to - d.from) / 2 + 2 });
   }
+  // (on the trial day, in the plains before the canyon: a floating island, to look at for now, docs/strata-islands.md)
+  if (marksHere().length)
+    for (let m = 600; m < end - 600; m += 60) {
+      if (![-600, -300, 0, 300].every((o) => BIOMES[biomeAt(...pointAt(R.way, R.at, m + o))]?.name === "Golden plains")) continue;
+      const [ax, az] = pointAt(R.way, R.at, m - 8), [bx, bz] = pointAt(R.way, R.at, m + 8), l = Math.hypot(bx - ax, bz - az) || 1, wide = 120,
+        side = [1, -1].map((k): [number, number] => [(ax + bx) / 2 + ((bz - az) / l) * (wide / 2 + 60) * k, (az + bz) / 2 - ((bx - ax) / l) * (wide / 2 + 60) * k]).find(([x, z]) => R.way.every(([u, v]) => Math.hypot(u - x, v - z) > wide / 2 + 50));
+      if (!side) continue;
+      const [x, z] = side;
+      out.push({ s: m, seed: 7, nth: 0, kind: "isle", as: `isle:${x.toFixed(1)},${(ground(x, z) + 80).toFixed(1)},${z.toFixed(1)},${wide}`, x, z, r: wide / 2 });
+      break;
+    }
   const marks = out.length;
   let s = 160 + 200 * hash2(seed, 1, 827),
     nth = Math.floor(5 * hash2(seed, 3, 827)),
@@ -457,7 +468,7 @@ export function clearOf(R: Road, s: number): Way {
 const kept = new WeakMap<Road, Way>();
 
 /** How far off what is built is made (m), before it can well be made out: a house is some 8 m tall, 4 points of a picture 1080 high there; what is great 19 at most, 6 points; a floating rock 60 to 70, 10 points. */
-export const AFAR = (kind: string) => (kind === "skystone" ? 9000 : kind === "great" || kind === "mark" ? 4000 : 2400);
+export const AFAR = (kind: string) => (kind === "skystone" || kind === "isle" ? 9000 : kind === "great" || kind === "mark" ? 4000 : 2400);
 /** Whether something planned at `s` metres of the road is to stand there for somebody at x, z, so far (`mark`) along the road. With `by` it asks whether it is so by so many metres' grace: what stands there goes
  * only when that is no longer true. (One rule for both. They were two, the one by the road and the other by the way one had come: on the lane from a place to the road they contradicted each other at one
  * metre in 300, and something 700 m off and more was made, dropped and made again without end, and all far shadows drawn anew each time.) */
