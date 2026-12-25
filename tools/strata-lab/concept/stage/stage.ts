@@ -264,7 +264,7 @@ float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a 
 `;
 /** Sun through passing clouds, on any of three's Lambert materials (`sun.patches`). */
 function none3() { const t = new THREE.Data3DTexture(new Uint8Array([0, 255, 255, 0]), 1, 1, 1); t.needsUpdate = true; return t; }
-const SKYLIGHT = { clouds: { value: new THREE.Vector4() }, clear: { value: new THREE.Vector4() }, bodyT: { value: none3() as THREE.Texture }, bodyF: { value: new THREE.Vector4() }, bodyLo: { value: new THREE.Vector3() }, bodyBig: { value: new THREE.Vector3(1, 1, 1) }, bodySun: { value: new THREE.Vector3(0, 1, 0) } };
+const SKYLIGHT = { clouds: { value: new THREE.Vector4() }, clear: { value: new THREE.Vector4() }, bodyT: { value: none3() as THREE.Texture }, bodyF: { value: new THREE.Vector4() }, bodyLo: { value: new THREE.Vector3() }, bodyBig: { value: new THREE.Vector3(1, 1, 1) }, bodySun: { value: new THREE.Vector3(0, 1, 0) }, bodyLeak: { value: new THREE.Vector2() } };
 /** The gaps the sun comes in by (`sun.gates`). */
 const GATES = { gateA: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, gateB: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, gateN: { value: 0 }, gateRest: { value: 0 }, gateTop: { value: new THREE.Vector2(1e5, 2e5) }, gateSun: { value: new THREE.Vector2() } };
 export const GATE = `uniform vec4 gateA[6], gateB[6]; uniform int gateN; uniform float gateRest; uniform vec2 gateSun, gateTop;
