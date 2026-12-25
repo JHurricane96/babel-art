@@ -15,6 +15,15 @@ from a flicker to an era, so the wall rewards a glance from across the room and 
 watching. Variety comes from processes (geology, climate, life, history), not palettes. Every
 design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner, 2026-12-22).
 
+## The order of work now
+
+The owner, 2026-12-25, 10:11 UTC, with their yes to `main` (pull request 50, public since 10:26): "I'd like the next integration version to have the fix for rice terraces with the water, but apart from that I'd recommend focusing on
+the new biomes, verticality and the camera angles (i.e. new features) over fixing what we have now, as I think we're in a decent spot." So:
+
+1. **The next batch for integration waits for the rice terraces' water** (second programmer), and takes the grass and the road without dead ends along.
+2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
+3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
+
 ## How we work
 
 Agreed with the owner, 2026-12-24, so that no change goes past them:
@@ -39,7 +48,7 @@ bison steppe. **Decided (2026-12-25, on the board, after closer pictures of seve
   as one country; glowing caverns.
 - *New kinds of place in countries we have:* sinkholes (dunes first, then the golden plains), waterfall steps, a forest walked along its branches, stone bridges, a ruined city, bison and white bluffs, hot springs.
 - *Wait for the civilizations:* the hill city, and the towns in the canyon, the sea cliffs and the islands.
-- *Now: the second pass.* The owner walked all five on 25 December: moor and cliffs decent, flooded forest weak, canyon and islands "a bit meh", all to be populated properly. Who does what: [the second pass](strata-second-pass.md). The third pass is on the trial page since 08:50 UTC (forest with new trees and animals, the canyon's spring, a camera that looks aside). The islands are being made anew, larger and no two alike: [their plan](strata-floating-islands.md). Five new ideas for the forest are on the board.
+- *Now: the second pass.* The owner walked all five on 25 December: moor and cliffs decent, flooded forest weak, canyon and islands "a bit meh", all to be populated properly. Who does what: [the second pass](strata-second-pass.md). The fourth pass is on the trial page since 10:27 UTC: the islands made anew, larger and no two alike, with a party that leaps from stone to stone ([their plan](strata-floating-islands.md)); the forest and the canyon as in the third. Five new ideas for the forest are on the board.
 - *Begun (2026-12-25), side by side:* sea cliffs, great canyon, misty moor, flooded forest, on a trial day of their own (`painted/regions.ts`, `TRIAL`; `LANDS=new` before `worlds.mjs`, `warm.mjs`, `build.mjs`, and before a line for `fan.mjs`); all four can be walked, rough, on the page "Vista trial" (the owner's look: `items/four-new-countries`). Any day gives each its own land now: the way is chosen with 1.2 km of room beside it, free of the world's own water (nine days of nine), and rivers end at their borders. Before they go into the real days: popping, and the gate.
 - *The fifth:* floating islands and cliff paths can be walked, rough, on the same page since 25 December, 06:08 UTC (`aloft` in `painted/newlands.ts`, tops in `vista/aloft.ts`, bridges in `painted/decks.ts`; [plan and costs](strata-islands.md)): seven bridges, six islands. To come: what stands on them, the frame's time on the card, popping, a sea of cloud below (second programmer). Then the caverns, last. (`LANDS=four` leaves it out.)
 - *A rule learnt there:* what is made of land is 60 m across or lies low; anything narrower (standing stones) is a model, as the land is told every 16 m from some 300 m on.
@@ -51,7 +60,7 @@ e.g. we don't make golden plains hilly... Let's get concept art for all." So sti
 plateau with sand pouring over it in the dunes; a village on top of the flower hills; maple lakes at different heights joined by falls; a glacier's front and
 crevasses on the ice; a gorge crossed on a fallen trunk in the giant forest; one long cliff across the golden plains, which stay level; one tall island of rock in the mirror
 flats, which stay flat), and in the high five the walk itself going up.
-**The tunnel and the pass: yes to both (2026-12-25, 08:33 UTC, `road-height`).** Measures and notes: `recipes/road-height.md` on the concept session's branch; one of the two on a given day. They are built after the islands' party and the rice's edges, which the same people make.
+**The tunnel and the pass: yes to both (2026-12-25, 08:33 UTC, `road-height`).** Measures and notes: `recipes/road-height.md` on the concept session's branch; one of the two on a given day. The pass is begun (`pass` in `painted/newlands.ts`, "High pass"; on the trial day between the moor and the islands, 2.7 km up to a gap between two horns, down with the islands ahead; not on the trial page yet). The tunnel is next.
 
 **Climbs up and back are out (2026-12-25, on the owner's word).** They were built in all five high countries (`painted/climb.ts`, `vista/bench.ts`; switched off by `SPURS`), and the owner saw the film: "facing the back of a mountain
 and the entire screen is obscured. Backtracking is boring. It's confusing and unclear why we're moving off the path. ... Maybe if a route organically had to climb/go in to a tunnel (with the underground glowing caves for example) it would look better."
