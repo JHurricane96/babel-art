@@ -1,6 +1,6 @@
 # A thunderstorm that comes, goes over and leaves
 
-`scenes/squall.ts`: `--view=real` (50 s, real time: its rain is 900 m off, comes over the fields and takes the village, the trees and then us) and `--view=pass` (58 s, sped up some
+`scenes/squall.ts`: `--view=real` (52 s, real time: its rain is 900 m off, comes over the fields and takes the village, the trees and then us) and `--view=pass` (58 s, sped up some
 six times: all of it, from the darkening in the west to the light behind it). `-bare`: no grass, people or trees; `-film`: the storm at half the size. `stormbody.ts`.
 
 ## What the owner said
@@ -17,10 +17,14 @@ six times: all of it, from the darkening in the west to the light behind it). `-
    eyes are all read from it. The first drops one sees are at that edge, not on the screen. All of it is blown by one wind (`FALL`) and is of one grey.
 2. **Rain hides.** What says "rain" is that things behind it go: hills, then the mill, the village, single trees, each paler than the one before it. So put things at different distances
    along the way it comes. The veil is worked out along each look, up to what is seen there (`VEIL`, in the last step of a frame, which knows how far off everything is).
-3. **Rain far off is a shape, not strokes.** Tried and wrong: upright stripes all over the sky (a curtain), and an even grey (no rain at all). Right: single broad trails that hang from the
-   dark cloud, 300 to 700 m wide, soft at their sides, aloft a little ahead of where they come down, and between them **a bright strip of sky** low over the land (`TRAILS`). One of them
-   stands over the village and comes to us. No strokes farther off than some 100 m: nobody sees a drop there. They begin where one is in the rain.
-   And start with it 900 m away, not 300: from nearer it fills the sky from the first moment and nothing is seen to come.
+3. **Far rain is one shower that leans.** Tried and wrong, in this order: upright stripes all over the sky (a curtain); an even grey (no rain at all); five upright strips that ended
+   behind the hills. Of the last the owner said, 2026-12-25: "I'm confused by what the curtains are. Are they rain?" What says rain without a word:
+   - **It leans, all of it by the same wind.** A drop that comes down here was farther to windward up there, so the edges of the shower, all that is in it and the drops before our eyes have one slant (`FALL`, some 23 degrees).
+     Take care with the sign: for two tries the far rain stood upright or leaned against the near.
+   - **One great shower** (2 km wide), its edge not far to one side of us, so that there is bright sky beside it all the while (`TRAILS`). Not several of a size.
+   - **It hides the land.** It comes down on this side of the hills, and what is behind it goes. It stands in its own spray, and it frays into threads at its edge.
+   - **Short broken strokes, faint,** along its slant, where it is far (some 600 m and more); between there and 100 m next to none; then drops; then small crowns where they hit (`splashes`).
+   Begin with it 800 m away, not 300: from nearer it fills the sky from the first moment and nothing is seen to come.
 4. **The sky is full of weather.** The storm is the dark part of a cloudy day: heaps that grow and close up toward it, a high sheet over everything, a line of towers
    that goes on to both sides, torn cloud behind it. All of it is one body in one light and goes one way.
 5. **At its own pace.** 22 m/s in real time, as a fast one does. Sped up, not over some 110 m/s: faster, and its foot rushes over one's head.
