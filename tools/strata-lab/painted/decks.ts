@@ -127,19 +127,20 @@ export function roomOn(R: Decks, m: number) {
   for (const d of R?.decks ?? []) k = Math.min(k, smooth(10, 24, Math.max(d.from - m, m - d.to)));
   return k;
 }
-/** How much of their usual four metres to the side of the road people may go at a metre of it (0 to 1): as far as there is ground beside it, hardly lower or higher than the way itself, on both sides; and little by little, for nobody
+/** How much of their usual four metres to the side of the road people may go at a metre of it (0 to 1): as far as there is ground beside it, hardly lower or higher than the way itself, on their own side (1: the right as the road runs, -1: the left); and little by little, for nobody
  * jumps aside. (On terraces one walked in the air over a step, and at the edge of a cliff one stood aslant on it, 2026-12-25.) `kept`: what is known, by the metre; to be cleared when the land has changed. */
-export function shoulder(at: (s: number) => [number, number], height: (x: number, z: number) => number, kept: Map<number, number>, s: number): number {
+export function shoulder(at: (s: number) => [number, number], height: (x: number, z: number) => number, kept: Map<number, number>, s: number, side: number): number {
   const every = 3,
     here = (k: number) => {
-      let f = kept.get(k);
+      const key = 2 * k + (side > 0 ? 1 : 0);
+      let f = kept.get(key);
       if (f !== undefined) return f;
       const m = k * every, [ax, az] = at(m - 2.5), [bx, bz] = at(m + 2.5), [x, z] = at(m), l = Math.hypot(bx - ax, bz - az) || 1, h = height(x, z);
       for (f = 1; f > 0.05; f -= 0.2) {
         const far = 4.1 * f + 1;
-        if ([1, -1].every((side) => [0.5, 0.8, 1].every((q) => { const d = height(x + ((bz - az) / l) * far * q * side, z - ((bx - ax) / l) * far * q * side) - h; return d > -0.9 && d < 1.4; }))) break;
+        if ([0.5, 0.8, 1].every((q) => { const d = height(x + ((bz - az) / l) * far * q * side, z - ((bx - ax) / l) * far * q * side) - h; return d > -0.9 && d < 1.4; })) break;
       }
-      kept.set(k, (f = Math.max(0, f)));
+      kept.set(key, (f = Math.max(0, f)));
       return f;
     };
   let least = 1;
