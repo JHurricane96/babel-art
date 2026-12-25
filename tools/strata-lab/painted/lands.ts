@@ -162,7 +162,7 @@ const RULES: Record<string, Rule[]> = {
   "Jungle among limestone towers": [t("kapok", 110, 0.45, [26, 33], { steep: 0.7 }), l("heliconia", 8, 0.55, [1.6, 3.4], { patch: [22, 0.36], n: [1, 3], spread: 3 })],
 };
 Object.assign(RULES, {
-  "Sea cliffs": [t("krummholz", 60, 0.2, [1.6, 3.4])],
+  // (no krummholz on the cliffs until it is drawn anew: a bare stick stood up out of its crown, marked by the owner on 2026-12-25)
   "Great canyon": [PEAR(0.12)],
   // (where they stand is for `floodedAt` to say)
   "Flooded forest": [t("rootwood", 12.5, 0.72, [12, 16], { wet: true })],
