@@ -125,9 +125,11 @@ if (existsSync(join(from, "worlds.mjs")) && !args.includes("--make") && !/make|l
   const seed = opt("seed", "20261223"), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, "--days=1"], { encoding: "utf8" });
   day = readFileSync(join(said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), `${seed}.bin`)).toString("base64");
 }
+// (on GitHub's machines the packages lie by the version that is looked at, not by these checks: fan.mjs --of)
+const esbuild = () => createRequire(join(from, "build.mjs"))("esbuild");
 if (what.includes("jolts")) {
   // (the whole road of so many days, by arithmetic, with the page's own code: no page is opened. --days=3 --paces=1,6,30; --blind: with the look ahead as it was, which has to fail)
-  const { build } = await import("esbuild"), out = join(dir, "jolts.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), t0 = Date.now(); let bad = 0;
+  const { build } = esbuild(), out = join(dir, "jolts.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), t0 = Date.now(); let bad = 0;
   await build({ stdin: { contents: 'export { jolts } from "./sums/jolts";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
   const { jolts } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
   for (let k = 0; k < days; k++) {
@@ -235,7 +237,7 @@ try {
   }
   if (what.includes("sameland")) {
     // (a map and three figures were once worked out on land without the countries' shapes, and nothing said so: sums/opened.ts)
-    const { build } = await import("esbuild"), out = join(dir, "sums.mjs"), file = join(dir, "day.bin");
+    const { build } = esbuild(), out = join(dir, "sums.mjs"), file = join(dir, "day.bin");
     await build({ stdin: { contents: 'export * from "./sums/opened"; export { G, ground } from "../vista/land"; export { firstTo, plots, road } from "./road"; export { shaped } from "../vista/land";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
     writeFileSync(file, Buffer.from(day, "base64"));
     const sums = await import(out), d = sums.openDay(file), seed = Number(opt("seed", "20261223")), R = sums.road(d.journey, sums.firstTo(d.spots, d.end), d.spots.map(({ x, z, at }) => ({ x, z, at }))), Q = sums.plots(R, d.spots, seed);
