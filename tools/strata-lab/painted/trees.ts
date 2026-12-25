@@ -6,7 +6,7 @@ import { GROUND } from "../concept/models/painted-ground";
 import { ROCKS } from "../concept/models/painted-rocks";
 import { SHRUBS } from "../concept/models/painted-shrubs";
 import { TREE_KINDS } from "../vista/common";
-import { AUTUMN, LAND_NAMES, landParams, wideOf } from "./lands";
+import { AUTUMN, LAND_NAMES, REACHES, landParams, wideOf } from "./lands";
 import { LOW_NAMES, asMade, bloomOf } from "./low";
 import { LANDS } from "../concept/models/painted-lands";
 
@@ -18,7 +18,7 @@ export interface Grown {
   /** Leaf (1) or bark (0); how far the wind moves it (0 to 1); how open to the sky it is. */
   more: Uint8Array;
   idx: Uint32Array;
-  /** What each point becomes by the time the next version takes over (see `towards`): where it is then (2 is 32767); its normal, and how open to the sky; its colour,
+  /** What each point becomes by the time the next version takes over (see `towards`): where it is then (`REACHES` is 32767); its normal, and how open to the sky; its colour,
    * and how far the wind moves it. */
   to?: Int16Array;
   toNor?: Int8Array;
@@ -47,7 +47,7 @@ function towards(m: Grown, next: Grown) {
       const I = [next.idx[t * 3], next.idx[t * 3 + 1], next.idx[t * 3 + 2]],
         at = (q: ArrayLike<number>, w: number, e: number) => a * q[I[0] * w + e] + b * q[I[1] * w + e] + c * q[I[2] * w + e];
       for (let e = 0; e < 3; e++) {
-        to[v * 4 + e] = Math.round(32767 * Math.max(-1, Math.min(1, at(P, 3, e) / 2)));
+        to[v * 4 + e] = Math.round(32767 * Math.max(-1, Math.min(1, at(P, 3, e) / REACHES)));
         toNor[v * 4 + e] = Math.round(at(next.nor, 4, e));
         toCol[v * 4 + e] = Math.round(at(next.col, 3, e));
       }
@@ -155,7 +155,7 @@ function towards(m: Grown, next: Grown) {
     if (done[v[0]]) continue;
     // (a leaf that is not needed: it dwindles where it is, in its own colour)
     for (const p of v) {
-      for (let e = 0; e < 3; e++) (to[p * 4 + e] = Math.round((32767 * mid(m, t, e)) / 2)), (toNor[p * 4 + e] = m.nor[p * 4 + e]), (toCol[p * 4 + e] = m.col[p * 3 + e]);
+      for (let e = 0; e < 3; e++) (to[p * 4 + e] = Math.round(32767 * Math.max(-1, Math.min(1, mid(m, t, e) / REACHES)))), (toNor[p * 4 + e] = m.nor[p * 4 + e]), (toCol[p * 4 + e] = m.col[p * 3 + e]);
       (toNor[p * 4 + 3] = Math.round(m.more[p * 4 + 2] / 2.01)), (toCol[p * 4 + 3] = m.more[p * 4 + 1] * 257), (done[p] = 1);
     }
   }

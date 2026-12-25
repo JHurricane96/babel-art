@@ -5,8 +5,8 @@ import type { MeshData, Model } from "../concept/models/types";
 import { LANDS } from "../concept/models/painted-lands";
 import { BIOMES } from "../../../engine/strata/biomes";
 import type { Top } from "../vista/aloft";
-import { smooth, vnoise } from "../vista/common";
-import { tops } from "../vista/land";
+import { hash2, smooth, vnoise } from "../vista/common";
+import { G, ground, tops } from "../vista/land";
 
 type V3 = [number, number, number];
 const TAU = 6.283185307,
@@ -55,12 +55,19 @@ export const isle: Model = (_seed, P) => {
     for (let i = 0; i < tri.length; i += 3) face([of(tri[i]), of(tri[i + 1]), of(tri[i + 2])], 0.7, [0, 1, 0]);
   }
   const m: MeshData = { positions: Float32Array.from(pos), colors: Float32Array.from(col), normals: Float32Array.from(nor), open: Float32Array.from(open), kind: "solid" };
-  // the rock beneath: the artist's, hung under this edge. Tall blocks under the small ones, the other three by turns
-  const edge = Array.from({ length: 120 }, (_, i) => (i / 120) * TAU).map((a) => ({ r: t.rim(a), y: t.ground(t.x + Math.cos(a) * t.rim(a), t.z - Math.sin(a) * t.rim(a)).h - y0 })),
-    mean = edge.reduce((a, e) => a + e.y, 0) / 120,
-    rock = [LANDS.islebody((edge.reduce((a, e) => a + e.r, 0) < 56 * 120 ? 3 : k % 3) + 4 * (Math.floor(k / 3) & 1), { rim: edge.map((e) => e.r.toFixed(2)).join(","), high: edge.map((e) => (e.y - mean).toFixed(2)).join(","), detail: fine ? 2 : 1, turf: look.grass })].flat();
+  // the rock beneath: the artist's, hung under this edge. Which of its eight hangs where is chosen so that no two alike are neighbours; deep, the narrow ones up to three times as deep as wide, as far as the valley has room
+  const edge = Array.from({ length: 240 }, (_, i) => (i / 240) * TAU).map((a) => ({ r: t.rim(a), y: t.ground(t.x + Math.cos(a) * t.rim(a), t.z - Math.sin(a) * t.rim(a)).h - y0 })),
+    of = (f: (e: { r: number; y: number }) => number) => edge.reduce((a, e) => a + f(e), 0) / edge.length,
+    mean = of((e) => e.y),
+    wide = 2 * Math.sqrt(of((e) => e.r * e.r));
+  let room = 1e9;
+  for (let x = -t.reach; x <= t.reach; x += 14) for (let z = -t.reach; z <= t.reach; z += 14) if (t.inside(t.x + x, t.z + z) > 0) room = Math.min(room, y0 + mean - Math.max(ground(t.x + x, t.z + z), G.level) - 24);
+  const deep = Math.max(0.5 * wide, Math.min(room, wide * (1.35 + 1.1 * smooth(150, 60, wide) + 0.6 * hash2(k, 3, 958)))),
+    rock = [LANDS.islebody([3, 1, 2, 0, 5, 7, 7, 4, 2, 6, 3, 1, 5, 0, 7, 3, 4][k % 17], { rim: edge.map((e) => e.r.toFixed(2)).join(","), high: edge.map((e) => (e.y - mean).toFixed(2)).join(","), deep, detail: fine ? 2 : 1, turf: look.grass })].flat();
   for (const b of rock) for (let i = 1; i < b.positions.length; i += 3) b.positions[i] += mean;
   return [m, ...rock];
 };
+/** Whether a place is on a floating island, or so near its edge that it may not stand there. */
+export const aloftAt = (x: number, z: number) => tops().some((t) => t.inside(x, z) > -1e8);
 /** Whether anything `r` m wide has room at a place, as far as the islands are concerned: on one of them, or below and clear of them. */
 export const roomAloft = (x: number, z: number, r: number) => tops().every((t) => { const i = t.inside(x, z); return i < -1e8 || i > 1 + r; });

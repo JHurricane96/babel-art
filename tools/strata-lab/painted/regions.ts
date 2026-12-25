@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, canyon, coast, coastEdge, flood, floodWood, isleEdge, isleTop, moor, shoreAt } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, shoreAt } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -46,7 +46,10 @@ export const REGIONS: Region[] = [
   { name: "Floating islands", biomes: ["Floating islands", "Cloud valley"], zones: { [Z.ALPINE]: 1, [Z.OCEANIC]: 0.6, [Z.CONTINENTAL]: 0.5, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.SANDSTONE },
 ];
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
-const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["Sea cliffs", 6800], ["Flower hills", 1800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800], ["Red maple lakes", 1800], ["Floating islands", 6800]];
+/** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. */
+export type Trial = false | "new" | "four";
+const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["Flower hills", 1800], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Golden plains", 1800], ["Great canyon", 6800]];
+// (the islands in the morning, the wood in the water in the early afternoon, the canyon toward evening. In the evening all that stands on an island is black against the sky)
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
   if (i < 0) throw new Error(`no biome ${name}`);
@@ -120,17 +123,18 @@ export interface Route {
   led?: [number, number][];
 }
 /** Chooses the day: where on the world's journey it begins, and the order of the countries. */
-function choose(w: World2D, coarse: [number, number][], coarseAt: number[], trial = false): Route {
+function choose(w: World2D, coarse: [number, number][], coarseAt: number[], trial: Trial = false): Route {
   const n = w.n,
     all = coarseAt[coarseAt.length - 1],
-    orders = trial ? [TRIAL.map(([n]) => AT[n])] : ORDERS,
-    long = Math.min(trial ? TRIAL.reduce((a, [, m]) => a + m, 0) : DAY, all),
+    T = TRIAL.filter(([n]) => trial !== "four" || !(n === "Floating islands" || n === "Red maple lakes")),
+    orders = trial ? [T.map(([n]) => AT[n])] : ORDERS,
+    long = Math.min(trial ? T.reduce((a, [, m]) => a + m, 0) : DAY, all),
     seed = w.seed % 100000,
     STEP = 500,
     cell = (x: number, z: number) => Math.min(n - 1, Math.max(0, Math.floor(n - z / w.cell))) * n + Math.min(n - 1, Math.max(0, Math.floor(x / w.cell))),
     pts = Array.from({ length: Math.floor(all / STEP) + 1 }, (_, i) => pointAt(coarse, coarseAt, i * STEP)),
     zone = pts.map(([x, z]) => w.zone[cell(x, z)]),
-    share = REGIONS.map((r) => (trial ? (TRIAL.find(([n]) => n === r.name)?.[1] ?? 0) : LIES[r.name][1])),
+    share = REGIONS.map((r) => (trial ? (T.find(([n]) => n === r.name)?.[1] ?? 0) : LIES[r.name][1])),
     sum = (trial ? orders[0] : share.map((_, i) => i).slice(0, N12)).reduce((a, q) => a + share[q], 0),
     /** How well a country would do at a place of the way. */
     fits = REGIONS.map((r) => zone.map((z) => Math.min(1.2, r.zones[z] ?? 0))),
@@ -188,7 +192,7 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
   return best!;
 }
 /** The land of a day, in countries: the world as it was made, its journey, the day chosen on it, and the land under all of it readied. Changes `w`. */
-export function countries(w: World2D, trial = false): LandData {
+export function countries(w: World2D, trial: Trial = false): LandData {
   const L0 = landFromWorld(w);
   setLand(L0);
   shaped();
@@ -884,31 +888,34 @@ function islands(): Top[] {
     // (as high as the land has it at its middle, all of it: water lies level)
     ground(p.x, p.z);
     const base = S.level - ALOFT.water,
+      { edge, from } = isleOutline(k),
       of = (x: number, z: number): [number, number] => {
         if (!q.way) return [(x - p.x) * p.on[0] + (z - p.z) * p.on[1], (x - p.x) * p.out[0] + (z - p.z) * p.out[1]];
         o.way.ask(x, z);
         return [o.way.in(o.way.s) - q.s, o.way.d * o.side];
       },
-      to = (u: number, v: number): [number, number] => {
+      to = ([u, v]: [number, number]): [number, number] => {
         if (!q.way) return [p.x + u * p.on[0] + v * p.out[0], p.z + u * p.on[1] + v * p.out[1]];
         const e = placed("Floating islands", q.s + u, v)!;
         return [e.x, e.z];
-      };
-    return new Top(p.x, p.z, IDS[ALOFTS][0], Array.from({ length: 720 }, (_, i) => (i / 720) * 2 * Math.PI).map((a) => to(isleEdge(k, a) * Math.cos(a), isleEdge(k, a) * Math.sin(a))), (x, z) => {
+      },
+      [mx, mz] = to(from);
+    return new Top(mx, mz, IDS[ALOFTS][0], edge.map(to), function (x, z) {
       const [u, v] = of(x, z),
-        { h, level } = isleTop(k, q.s + u, q.d + v, x, z);
+        r = this.rim(Math.atan2(this.z - z, x - this.x)),
+        { h, level } = isleTop(k, q.s + u, q.d + v, x, z, this.inside(x, z), Math.hypot(x - this.x, z - this.z) / r);
       return { h: base + h, level: level > -1e8 ? base + level : -1e9 };
-    }, !!q.way);
+    }, !!q.way, p.on, q.kind, of);
   });
 }
 const FLOODED = AT["Flooded forest"] + 1;
-/** How thick the flooded forest stands at a place (0 to 1; -1: it is not there, or this is not it). */
+/** How thick the flooded forest stands at a place (0 to 1; -1: it is not there, or this is not it): none within 10 m of the way, or one walks through crowns some 8 m to each side (a mark of the owner's, 2026-12-25). */
 export function floodedAt(x: number, z: number) {
   const o = ways.get(FLOODED);
   if (!o) return -1;
   o.way.ask(x, z);
   const s = o.way.in(o.way.s);
-  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodWood({ x, z, s, d: o.way.d * o.side });
+  return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(10.5, 15, Math.abs(o.way.d));
 }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {

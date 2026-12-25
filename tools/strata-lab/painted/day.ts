@@ -101,11 +101,11 @@ export function between(a: Weather, b: Weather, t: number): Weather {
 const ease = (t: number) => t * t * (3 - 2 * t);
 export interface Moment { hour: number; look: Weather; /** How much of the storm stands in the sky, 0 to 1. */ storm: number }
 /** The light of a day, by how far through it one is (0 first light, 1 nightfall). */
-export function daylight(seed: number) {
+export function daylight(seed: number, /** No storm comes on it. */ calm = false) {
   const h = (k: number) => hash2(seed % 100000, k, 401),
     // most days have a storm somewhere past noon; some a grey spell in the other half
     events: { look: Weather; hour: number; wide: number }[] = [];
-  if (h(1) < 0.75) events.push({ look: STORM, hour: 13.2 + 3.6 * h(2), wide: 1.7 });
+  if (h(1) < 0.75 && !calm) events.push({ look: STORM, hour: 13.2 + 3.6 * h(2), wide: 1.7 });
   if (h(3) < 0.5 || !events.length) events.push({ look: GREY, hour: 9 + 2 * h(4), wide: 1.3 });
   const at = (hour: number): Moment => {
     let i = 0;

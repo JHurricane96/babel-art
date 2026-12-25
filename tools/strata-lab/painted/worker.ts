@@ -5,8 +5,9 @@ import { TREE_KINDS, hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt } from "../vista/journey";
 import { ALOFT } from "../vista/aloft";
-import { biomeAt, land, landFromWorld, onTop, setLand, shaped } from "../vista/land";
-import { roomAloft } from "./island";
+import { biomeAt, land, landFromWorld, onTop, setLand, shaped, tops } from "../vista/land";
+import { grove } from "./groves";
+import { aloftAt, roomAloft } from "./island";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
@@ -14,7 +15,8 @@ import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
 import { type Road, dayOf, firstTo, gorge, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
-import { countries as laid, shapeOf, withTables } from "./regions";
+import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regions";
+import { LONG } from "./newlands";
 import { countries, show } from "./show";
 import { WAITING, site } from "./sites";
 import { grown } from "./trees";
@@ -72,7 +74,7 @@ function work(job: any) {
     post({ ok: true });
   } else if (job.type === "world") {
     const w = generateWorld(job.seed, { n: job.n, progress: (f) => post({ progress: f }) }),
-      L = settled(job.regions ? laid(w, !!job.trial) : landFromWorld(w));
+      L = settled(job.regions ? laid(w, job.trial || false) : landFromWorld(w));
     setLand(L);
     if (L.region) withTables(L, L.region);
     post({ land: L });
@@ -94,9 +96,12 @@ function work(job: any) {
       k = Math.max(1, j.coarseAt.findIndex((s) => s > from)),
       coarse = [pointAt(j.coarse, j.coarseAt, from), ...j.coarse.slice(k)] as [number, number][],
       coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)],
-      // (a trial day ends where the last of its countries does)
-      parts = job.land.route?.parts;
-    post({ coarse, coarseAt, from, spots: job.spots ?? onTop(() => spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9))) });
+      // (a trial day ends where the last of its countries does; and one that is laid along the way ends with what is laid there, some 300 m on: the page goes 2 km beyond the last place. The islands were followed by 7 km of
+      // bare country, 2026-12-25)
+      parts = job.land.route?.parts,
+      last = parts && placed(REGIONS[parts[parts.length - 1].region].name, LONG, 0),
+      done = last ? coarseAt.reduce((a, s, i) => (Math.hypot(coarse[i][0] - last.x, coarse[i][1] - last.z) < a[0] ? [Math.hypot(coarse[i][0] - last.x, coarse[i][1] - last.z), s] : a), [1e9, 1e9])[1] - 1700 : 1e9;
+    post({ coarse, coarseAt, from, spots: job.spots ?? onTop(() => spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9, done))) });
   } else if (job.type === "spot") {
     post({ spot: onTop(() => spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built)) });
   } else if (job.type === "show") {
@@ -135,15 +140,25 @@ function work(job: any) {
         const at = (Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n + Math.round((T[i] - job.spec.x0) / job.spec.cell);
         // (on a part that is only sketched: as it will be)
         const q = exact?.(at);
-        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || !roomAloft(T[i], T[i + 2], 1 + 0.12 * T[i + 3])) continue;
+        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || aloftAt(T[i], T[i + 2])) continue;
         const o = native(q?.biome ?? b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
         few.push(T[i], T[i + 1], T[i + 2], o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3], o.kind, T[i + 5]);
       }
     const far = (x: number, z: number, r: number) => clear(way, x, z, r) && roomAloft(x, z, 0.4 * r),
       own = job.gi ? undefined : onTop(() => landsIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far, exact));
     for (const v of own?.tall ?? []) few.push(v);
+    // (what stands on the floating islands goes by their kind, groves.ts)
+    if (T) tops().forEach((t, k) => {
+      const g = grove(t, k), { x0, z0, cell, n } = job.spec;
+      for (let i = 0; i < g.length; i += 6) {
+        const c = Math.round((g[i] - x0) / cell), r = Math.round((g[i + 2] - z0) / cell);
+        if (r >= job.r0 && r < job.r1 && c >= 0 && c < n) few.push(...g.slice(i, i + 6));
+      }
+    });
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from([...onTop(() => lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far)), ...own!.low]);
+    for (let i = 0, l = b.corners ?? []; i < l.length; i += 4) (b.nrm[l[i] * 4] = l[i + 1]), (b.nrm[l[i] * 4 + 1] = l[i + 2]), (b.kind[l[i] * 2] = l[i + 3]);
+    delete b.corners;
     // (how much of its shape is lost with fewer points is asked of the land below: that is what is drawn with fewer)
     const lies = b.aloft ? under(b.h, b.aloft, job.spec.n) : b.h;
     if (b.aloft) for (let i = 0; i < b.aloft.length; i++) if (b.aloft[i]) b.kind[i * 2 + 1] === 255 ? (b.kind[i * 2] |= ALOFT) : (b.kind[i * 2 + 1] |= ALOFT);

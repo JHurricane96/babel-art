@@ -7,14 +7,18 @@ import { floodedAt } from "./regions";
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
-  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift"];
+  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift", "windthorn"];
 export const LAND_NAMES: Record<number, string> = Object.fromEntries(NAMES.map((n, i) => [400 + i, n]));
 const kindOf = (n: string) => 400 + NAMES.indexOf(n);
 /** Those that no wind moves, and what they are asked for besides. */
 export const isStiff = (kind: number) => ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "serac", "lichen-boulder", "mosshummock", "waterlily"].includes(LAND_NAMES[kind]),
   landParams = (kind: number): Record<string, string> => (["hoodoo", "arch"].includes(LAND_NAMES[kind]) ? { tint: "#b5623c" } : LAND_NAMES[kind] === "termite" ? { earth: "#a4552f" } : {});
-/** What reaches much further to the sides than up: it is made, and stands here, as if it were so many times as tall (trees.ts packs no point further out than twice the height). */
-const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, thrift: 3, waterlily: 8.5, drybush: 1.4, thicket: 1.1 };
+/** How far from its foot a point may lie, in heights of the plant, and still be packed. (It was 2; bilberry, fern, cottongrass, bluebells, moss and lilies reach up to 2.63, so their outermost leaves moved at each change of version. 4 to 9 mm fine on the tallest tree.) */
+export const REACHES = 3;
+/** What reaches much further to the sides than up: it is made, and stands here, as if it were so many times as tall (trees.ts packs no point further out than `REACHES` heights). */
+const WIDE: Record<string, number> = { spinifex: 1.3, cottongrass: 1.9, bluebell: 2.4, bracken: 1.6, poppy: 1.7, mosshummock: 3.9, thrift: 3, waterlily: 8.5, drybush: 1.4, thicket: 1.1, krummholz: 1.5, windthorn: 1.5 };
+/** Shaped by the wind, which comes from their -x: all of a slope are turned the same way (plants.ts), and they reach nearly three times their height to the sides. */
+export const isBent = (kind: number) => LAND_NAMES[kind] === "krummholz" || LAND_NAMES[kind] === "windthorn";
 export const wideOf = (kind: number) => WIDE[LAND_NAMES[kind]] ?? 1;
 /** How much further than others one keeps from its middle (m): a thicket is ten metres long. */
 const THICKET = kindOf("thicket");
@@ -135,7 +139,7 @@ const RULES: Record<string, Rule[]> = {
   "Frozen shore": [l("lichen-boulder", 26, 0.4, [0.9, 2])],
   "Pine and lichen woodland": [l("lichen-boulder", 30, 0.42, [0.9, 2.2])],
   "Larch ridge": [l("lichen-boulder", 34, 0.35, [0.9, 2.4]), t("krummholz", 12, 0.3, [1, 2.4], { patch: [50, 0.2], steep: 0.8 })],
-  "Treeline": [t("krummholz", 9, 0.5, [1, 2.6], { patch: [45, 0.45], steep: 0.8 }), l("lichen-boulder", 30, 0.35, [0.9, 2.4])],
+  "Treeline": [t("krummholz", 11, 0.5, [1, 2.6], { patch: [45, 0.45], steep: 0.8 }), l("lichen-boulder", 30, 0.35, [0.9, 2.4])],
   "Alpine meadow": [l("lichen-boulder", 40, 0.3, [0.9, 2.2])],
   "Scree slope": [l("lichen-boulder", 34, 0.3, [0.9, 2.4], { steep: 0.8 })],
   "Rocky desert": [t("saguaro", 26, 0.3, [3, 9]), t("organpipe", 46, 0.3, [2.6, 4.6]), PEAR(0.35), BARREL(0.3), ROCKS(0.22), ARCH(0.5)],
@@ -162,10 +166,11 @@ const RULES: Record<string, Rule[]> = {
   "Jungle among limestone towers": [t("kapok", 110, 0.45, [26, 33], { steep: 0.7 }), l("heliconia", 8, 0.55, [1.6, 3.4], { patch: [22, 0.36], n: [1, 3], spread: 3 })],
 };
 Object.assign(RULES, {
-  "Sea cliffs": [t("krummholz", 60, 0.2, [1.6, 3.4])],
+  // (low scrub the sea wind has cut, in patches; the bent pine that stood here read as a person in a cloak: two marks of the owner's, 2026-12-25)
+  "Sea cliffs": [t("windthorn", 11, 0.42, [0.8, 1.7], { patch: [70, 0.3], steep: 0.6 })],
   "Great canyon": [PEAR(0.12)],
   // (where they stand is for `floodedAt` to say)
-  "Flooded forest": [t("rootwood", 12.5, 0.72, [12, 16], { wet: true })],
+  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("mangrove", 9, 0.4, [3, 7], { wet: true, patch: [60, 0.3] })],
   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
   "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8]), t("thicket", 56, 0.5, [2.6, 4.3], { n: [1, 2], patch: [190, 0.6] })],
   "Jungle towers": [t("kapok", 130, 0.5, [26, 34], { steep: 0.6 }), t("bamboo", 10, 0.55, [6, 12], { patch: [60, 0.2], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
@@ -276,7 +281,7 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
             tall = q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
-          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : 2.4 + 0.28 * tall)) continue;
+          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
           // (and one in three of the termites' hills has a thicket at its side)
           if (q.of === "termite" && BIOMES[b]?.name === "Golden plains" && hash2(c, r, salt + 10) < 0.34) thicket(px + Math.cos(a) * 5.2, pz + Math.sin(a) * 5.2, Math.floor(6 * hash2(c, r, salt + 11)), u);

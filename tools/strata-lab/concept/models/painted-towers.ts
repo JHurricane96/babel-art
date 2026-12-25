@@ -113,7 +113,7 @@ const line = (ps: number[][], t: number) => {
 };
 /** One upright piece: where its foot is, how high it goes, how far its head stands off to the side; how thick it is at each share of its height (m, for the height it is told with); how much
  * thinner it is one way than the other, and turned how; its cap: from which share up, how far out, off to which side. */
-interface Standing { at: [number, number]; h: number; /** Fallen over towards -x by so much (radians), its beds with it. */ fell?: number; head: [number, number]; r: number[][]; flat?: number; turn?: number; bow?: number; cap?: { from: number; r: number[][]; off?: [number, number]; flat?: number; turn?: number; /** How it dips along x and z. */ tilt?: [number, number] } }
+interface Standing { at: [number, number]; h: number; /** Fallen over towards -x by so much (radians), its beds with it. */ fell?: number; head: [number, number]; r: number[][]; flat?: number; turn?: number; bow?: number; cap?: { from: number; r: number[][]; off?: [number, number]; flat?: number; turn?: number; /** How it dips along x and z. */ tilt?: [number, number]; /** How far its neck reaches up into it (share), 0.03. */ sunk?: number } }
 const STANDING: { h: number; of: Standing[] }[] = [
   // two necks, its cap pushed off its middle
   { h: 27, of: [{ at: [0, 0], h: 27, head: [1.1, -0.4], r: [[0, 6.6], [0.07, 5.3], [0.26, 4.5], [0.4, 3.9], [0.49, 2.5], [0.58, 3.5], [0.7, 3.2], [0.82, 2.2], [0.88, 2.4]], flat: 0.86, turn: 0.5, cap: { from: 0.865, r: [[0, 5], [0.12, 6], [0.8, 6.2], [1, 5.3]], off: [1.3, 0.4], flat: 0.74, tilt: [-0.1, 0.05], turn: 0.2 } }] },
@@ -123,7 +123,7 @@ const STANDING: { h: number; of: Standing[] }[] = [
     { at: [7.6, -0.8], h: 16, head: [0, 0.2], fell: 0.42, r: [[0, 2.5], [0.1, 2.6], [0.45, 2.3], [0.8, 2.1], [1, 1.3]], flat: 0.6, turn: 1.75, bow: 0 },
   ] },
   // a table: low, and its top far wider than its neck
-  { h: 13.5, of: [{ at: [0, 0], h: 13.5, head: [0.3, 0.2], r: [[0, 7.2], [0.12, 5.6], [0.35, 4.2], [0.55, 3], [0.7, 2.7], [0.78, 3.1]], flat: 0.9, turn: 1, cap: { from: 0.74, r: [[0, 6.2], [0.16, 7.5], [0.75, 7.9], [1, 6.8]], off: [1.7, -0.6], flat: 0.74, tilt: [-0.07, -0.05], turn: 2.2 } }] },
+  { h: 13.5, of: [{ at: [0, 0], h: 13.5, head: [1.5, 0.5], r: [[0, 7.2], [0.12, 5.6], [0.35, 4.1], [0.55, 2.8], [0.7, 2.6], [0.8, 3.1]], flat: 0.78, turn: 1, bow: 0.55, cap: { from: 0.74, r: [[0, 6.2], [0.16, 7.5], [0.75, 7.9], [1, 6.8]], off: [2.1, -0.9], flat: 0.7, tilt: [-0.17, -0.09], sunk: 0.05, turn: 2.2 } }] },
   // a fin: broad from one side, a blade from the other
   { h: 21, of: [{ at: [0, 0], h: 21, head: [-0.6, 0.2], r: [[0, 7.8], [0.08, 6.7], [0.35, 5.7], [0.6, 5.1], [0.76, 4.1], [0.84, 4.5]], flat: 0.34, turn: 0, bow: 0.5, cap: { from: 0.82, r: [[0, 5.8], [0.15, 6.6], [0.8, 6.4], [1, 5.2]], off: [-1.5, 0], flat: 0.44, tilt: [0.09, 0] } }] },
 ];
@@ -142,7 +142,7 @@ const rocktower: Model = (seed, P) => {
     };
   T.of.forEach((q, n) => {
     const before = m.pos.length;
-    const s = (v: number) => v * k, foot = -0.09 * T.h, end = q.cap ? q.h * (q.cap.from + 0.03) : q.h, tq = q.turn ?? 0,
+    const s = (v: number) => v * k, foot = -0.09 * T.h, end = q.cap ? q.h * (q.cap.from + (q.cap.sunk ?? 0.03)) : q.h, tq = q.turn ?? 0,
       axis = (y: number): V3 => { const t = clamp(y / s(q.h)), e = t ** 1.25; return [s((q.fell ? 0 : q.at[0]) + q.head[0] * e + 0.25 * Math.sin(t * 6 + ph)), y, s(q.at[1] + q.head[1] * e + (q.bow ?? 0.2) * Math.sin(t * 4 + ph * 1.3))]; },
       // its plan is a worn block's: longer one way than the other, with corners, and not the same all the way up
       plan = (a: number, y: number, flat: number, turn: number) => { const c = Math.cos(a - turn), z = Math.sin(a - turn), t = y / s(q.h); return (1 / Math.hypot(c, z / flat)) * (1 + 0.07 * Math.sin(3 * a + ph + 2 * t) + 0.05 * Math.sin(5 * a + ph * 2.1 - 3 * t) + 0.05 * Math.sin(2 * a + 9 * t + ph) + 0.03 * Math.sin(7 * a + 13 * t + ph * 1.4)); },

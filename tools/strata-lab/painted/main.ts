@@ -18,7 +18,7 @@ import { AIR, rough } from "../concept/stage/wind";
 import { type Box, Develop, Light, lit, skyMesh, SKY, SKYAT } from "./air";
 import { Air } from "./climes";
 import { type Moment, clock, daylight } from "./day";
-import { SPARE, Grids, OWN, terrain } from "./ground";
+import { LAND, SPARE, Grids, OWN, terrain } from "./ground";
 import { CRISP, LINES, LOW, Pictures, TREES } from "./cards";
 import { Recorder } from "./recorder";
 import { DayBar, stretches } from "./seek";
@@ -324,6 +324,7 @@ function shine() {
   const at = day();
   moment = weather === "day" ? light1.at(at / DAY()) : light1.fixed(weather);
   moment = { ...moment, look: clime.over(moment.look, moment.storm) };
+  LAND.waters.value.set(clime.now.water.r, clime.now.water.g, clime.now.water.b, clime.now.clear * (1 - 0.6 * moment.storm));
   // (a held light stands where it suits the place it was held at)
   light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
   // (lamps are lit toward evening, and when a storm makes it dark)
@@ -1649,7 +1650,8 @@ async function start() {
   const kept: Kept = { ...L, spots: places.slice() };
   if (!day && !saved && !Q.has("from")) setTimeout(() => void save("land", META, kept), 3000);
   dayLong = (places[places.length - 1]?.at ?? 1) + 2000;
-  light1 = daylight(SEED);
+  // (none on the day that shows the new countries: a storm stood over the flooded forest, and all its water was grey)
+  light1 = daylight(SEED, L.biome.includes(BIOMES.findIndex((b) => b.name === "Flooded forest")));
   moment = light1.fixed("noon");
   grids.rock(L.rock, L.n, L.cell);
   mark("places");
