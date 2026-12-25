@@ -329,9 +329,15 @@ export function isleOutline(k: number): { edge: [number, number][]; from: [numbe
 export const GREAT = { crag: [88, 172], high: 106, horn: [70, 276], tall: 224, lake: [-160, 172, 46], shore: 19.6 } as const;
 /** The steps that some islands rise in from the way: how high the ground is there, which step it is, and how far across it (0 to 1; its bank from 0.52 on). */
 const STEP = 5.2;
-function stepsAt(k: number, ds: number, dd: number) {
+export function stepsAt(k: number, ds: number, dd: number) {
   const up = ISLES[k].kind === "great" ? 21 * smooth(24, 108, dd + 34 * (vnoise(ds / 58 + 9, 1.5, 677) - 0.5) * smooth(14, 40, dd)) : 50 * smooth(14, 186, -dd + 30 * (vnoise(ds / 52 + 9, 1.5, 678) - 0.5) * smooth(14, 44, -dd)) * (0.72 + 0.5 * vnoise((ds + 500) / 120, 2.5, 659)), st = up / STEP, i = Math.floor(st);
   return { i, f: st - i, h: STEP * (i + smooth(0.52, 1, st - i)) };
+}
+/** The place on a step nearest to one asked for: a third of the way across its level part, where a house or somebody with a hoe can stand (m to the side of the way). */
+export function onStep(k: number, ds: number, dd: number) {
+  let best = dd, least = 1e9;
+  for (let e = -14; e <= 14; e++) { const { f } = stepsAt(k, ds, dd + e), w = Math.abs(f - 0.24) * 40 + Math.abs(e); if (w < least) (least = w), (best = dd + e); }
+  return best;
 }
 /** Streams that come down an island's steps, run over the way a hand deep and go out over the edge beyond (the owner, 2026-12-25: "where is the water coming from?"): where they cross the way, to which side they come from, how far off they begin. Level
  * water on every step, and between two steps a fall (what is seen of it is built: `burnfalls`). */
@@ -350,7 +356,7 @@ export function burnAt(k: number, ds: number, dd: number) {
 function mountain(ds: number, dd: number, x: number, z: number, inside: number) {
   const ribs = (px: number, py: number, salt: number) => { const u = ds - px, v = dd - py, D = Math.hypot(u, v), a = Math.atan2(v, u); return { D, w: 1 + 0.62 * (vnoise(Math.cos(a) * 1.7 + 9, Math.sin(a) * 1.7 + 4, salt) - 0.5) + 0.3 * (vnoise(Math.cos(a) * 4.6 + 9, Math.sin(a) * 4.6 + 4, salt + 1) - 0.5) }; },
     crest = 1 - Math.abs(2 * vnoise(x / 47, z / 47, 660) - 1), rough = 0.6 * crest + 0.4 * (1 - Math.abs(2 * vnoise(x / 19, z / 19, 661) - 1)) - 0.5,
-    H = ribs(...GREAT.horn, 662), t = H.D / (168 * H.w), horn = GREAT.tall * Math.max(0, 1 - t) ** 1.55 * (1 + 0.1 * smooth(0, 0.3, t)) + 40 * rough * smooth(0.02, 0.2, t) * smooth(1, 0.7, t),
+    H = ribs(...GREAT.horn, 662), t = H.D / (168 * H.w), horn = GREAT.tall * Math.max(0, 1 - t) ** 1.55 * (1 + 0.1 * smooth(0, 0.3, t)) + 66 * rough * smooth(0.05, 0.24, t) * smooth(1, 0.7, t),
     // (a second, lower tooth beside it)
     H2 = Math.hypot(ds - GREAT.horn[0] + 62, dd - GREAT.horn[1] - 8), tooth = 142 * Math.max(0, 1 - H2 / 96) ** 1.3,
     C = ribs(...GREAT.crag, 664), flank = 34 * smooth(150, 40, C.D) + 14 * rough * smooth(30, 60, C.D), wall = (GREAT.high - 34) * smooth(1.32, 0.86, C.D / (46 * C.w)),
@@ -358,15 +364,18 @@ function mountain(ds: number, dd: number, x: number, z: number, inside: number) 
   return lerp(Math.min(22, h), C.D < 40 ? lerp(GREAT.high, h, smooth(31, 40, C.D)) : h, smooth(6, 46, inside));
 }
 /** The country an island's top is painted and planted as, where that is another than its own: the gardens are a quilt of fields in flower, step by step; on the great island fields beside the stream and dark green under the crag. */
-export function isleLand(k: number, s: number, d: number): string | undefined {
+export function isleLand(k: number, s: number, d: number, x: number, z: number): string | undefined {
   const o = ISLES[k], ds = s - o.s, dd = d - o.d;
   if (o.kind === "gardens" && dd < -20) {
     const { i } = stepsAt(k, ds, dd); if (i < 1) return;
-    return ["Lavender hills", "Mustard hills", "Poppy hills", "Green hills", "Lavender hills", "Canyon gardens", "Mustard hills"][Math.floor(6.99 * hash2(i, Math.floor((ds + 400 + 23 * i + 9 * (vnoise(dd / 14, i, 673) - 0.5)) / (44 + 30 * hash2(i, 7, 674))), 675))];
+    // (each step has a flower of its own, and here and there a field of another: wherever every field was another one it was a rag rug)
+    const of = ["Lavender hills", "Mustard hills", "Lavender hills", "Poppy hills", "Green hills"], field = Math.floor((ds + 400 + 23 * i + 9 * (vnoise(dd / 14, i, 673) - 0.5)) / (70 + 50 * hash2(i, 7, 674))), r = hash2(i, field, 675);
+    return r < 0.66 ? of[(i - 1) % 5] : r < 0.86 ? "Green hills" : of[(i + 1) % 5];
   }
   if (o.kind !== "great" || dd < 26) return;
-  if (ds < -26 && dd < 112) return ["Mustard hills", "Green hills", "Poppy hills", "Green hills", "Lavender hills"][Math.floor(4.99 * hash2(stepsAt(k, ds, dd).i, Math.floor((ds + 400) / 48), 676))];
-  if (dd > 96) return "Canyon gardens";
+  if (ds < -70 && dd < 112) { const { i } = stepsAt(k, ds, dd), r = hash2(i, Math.floor((ds + 400 + 19 * i) / 82), 676); return r < 0.3 ? "Green hills" : ["Mustard hills", "Lavender hills", "Mustard hills", "Poppy hills", "Green hills"][Math.min(4, i)]; }
+  // (snow on the horn: seen from the meadow on)
+  if (dd > 150 && Math.hypot(ds - GREAT.horn[0], dd - GREAT.horn[1]) < 90 && mountain(ds, dd, x, z, 99) > 128 + 22 * (vnoise(x / 26, z / 26, 679) - 0.5)) return "High peaks";
 }
 /** How high an island's top is there (as `aloft`'s heights: from the way's height at the land's edge), and where water stands on it, or -1e9. */
 export function isleTop(k: number, s: number, d: number, x: number, z: number, /** How far in from its edge (m), and how far out from its middle (0 to 1 at the edge). */ inside: number, q: number): { h: number; level: number } {

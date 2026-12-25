@@ -2,7 +2,7 @@
 // know where they want them: `s` metres into the land (0 to 5000), `d` metres to the side its sea or gorge lies on. The road takes them up among all that is built (road.ts, `plots`).
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
-import { CANYON, COAST, DWELLINGS, GREAT, ISLES, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
+import { CANYON, COAST, DWELLINGS, GREAT, ISLES, onStep, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, placed } from "./regions";
@@ -29,8 +29,10 @@ export const ROPE = (rim: number, gap: number) => {
 export const SITS = { roof: [OVERHANG.s, overhangAt(0, 40)[1], OVERHANG.roof], spring: [CANYON.spring, -60, CANYON.bench] } as const;
 const sits = (model: string, [s, d, h]: readonly [number, number, number]): Piece => ({ model, s, d, to: "world", at: "rim", up: h - canyonWay(s) });
 /** The town at the foot of the great island's mountain: a house to each level place on its steps, their doors to the way and to the drop. */
-const GREATS = 2216;
-const town = (): Piece[] => ([[-62, 37, 1], [-40, 41, 0], [-16, 36, 2], [8, 40, 3], [30, 37, 1], [54, 42, 0], [82, 38, 2], [-52, 58, 3], [-26, 62, 1], [2, 58, 0], [26, 63, 2], [50, 60, 3], [76, 64, 1], [-34, 82, 0], [-6, 84, 2], [22, 83, 1], [48, 86, 3], [72, 84, 0], [104, 46, 3], [112, 70, 2]] as const).map(([ds, d, seed], i): Piece => ({ model: "timberhouse", seed, params: { lit: 0.25 + 0.5 * hash2(i, 3, 692) }, s: GREATS + ds + 5 * (hash2(i, 1, 692) - 0.5), d: d + 4 * (hash2(i, 2, 692) - 0.5), to: "out", round: Math.PI + 0.5 * (hash2(i, 4, 692) - 0.5) }));
+const GREATS = 2216, GARDENS = 3274;
+const town = (): Piece[] => ([[-62, 38, 1], [-40, 41, 0], [-16, 36, 2], [8, 40, 3], [30, 37, 1], [54, 42, 0], [82, 38, 2], [-52, 58, 3], [-26, 62, 1], [2, 58, 0], [26, 63, 2], [50, 60, 3], [76, 64, 1], [-34, 82, 0], [-6, 84, 2], [22, 83, 1], [48, 86, 3], [72, 84, 0], [104, 46, 3], [112, 70, 2]] as const).map(([ds, d, seed], i): Piece => { const u = ds + 5 * (hash2(i, 1, 692) - 0.5); return { model: "timberhouse", seed, params: { lit: 0.25 + 0.5 * hash2(i, 3, 692) }, s: GREATS + u, d: onStep(2, u, d), to: "out", round: Math.PI + 0.5 * (hash2(i, 4, 692) - 0.5) }; });
+/** Somebody on an island's steps, so many metres on from its middle and to the side of the way. */
+const who = (k: 2 | 5, model: string, ds: number, d: number, round = 0): Piece => ({ model, s: (k === 2 ? GREATS : GARDENS) + ds, d: Math.abs(d) > 20 ? onStep(k, ds, d) : d, to: "out", round });
 /** Pieces of rock that hang between the islands, from the size of a house to that of a table, clear of the islands, the bridges and the walls. */
 const loose = (): Piece[] => Array.from({ length: 120 }, (_, i): Piece => {
   const big = hash2(i, 1, 691) ** 1.8, s = 1240 + 2550 * hash2(i, 2, 691);
@@ -119,6 +121,9 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "hoist", seed: 0, params: { drop: 14 }, s: 1660, d: 10.6, to: "out" }],
     // the great island: the town on its steps, by thirds
     ...[0, 1, 2].map((t): Piece[] => town().filter((_, i) => i % 3 === t)),
+    // (and who lives there: at the well, with pails, before the doors, children on the green; in the fields)
+    [who(2, "folk-well", 16, 19, 2.6), who(2, "folk-pails", 2, 15, 1.2), who(2, "folk-pails-2", 36, 17.5, 4.1), who(2, "folk-child", -12, 14, 0.4), who(2, "folk-child-2", -14, 16, 1.2), who(2, "folk-sit", -34, 24, 3.4), who(2, "folk-tea", 60, 18, 3.1)],
+    [who(2, "folk-hoe", -84, 32, 0.8), who(2, "folk-hoe-2", -96, 50, 2.2), who(2, "folk-hoe", -128, 34, 1.6), who(2, "folk-hoe-2", -204, 30, 0.2)],
     [{ model: "windmill", seed: 2, params: { lit: 0.5 }, s: 2392, d: 86, to: "out", size: 1.25 }, { model: "hayrack", seed: 0, s: 2370, d: 60, round: 0.4 }, { model: "hayrack", seed: 1, s: 2402, d: 54, round: 1.2 }],
     [{ model: "castle", seed: 0, s: 2216 + GREAT.crag[0], d: GREAT.crag[1], to: "out", round: Math.PI, size: 1.35 }],
     [{ model: "ancient-oak", seed: 0, s: 2098, d: 92, size: 2.6 }],
@@ -131,6 +136,9 @@ const MARKS: Record<string, () => Piece[][]> = {
     // the hanging gardens: who tends them, and their bees
     [{ model: "timberhouse", seed: 2, params: { lit: 0.3 }, s: 3126, d: -58, to: "out" }, { model: "beehive", seed: 4, s: 3104, d: -42, to: "out" }, { model: "beehive", seed: 2, s: 3112, d: -38, to: "out" }, { model: "hayrack", seed: 1, s: 3146, d: -36, round: 0.3 }],
     [{ model: "timberhouse", seed: 0, params: { lit: 0.3 }, s: 3428, d: -74, to: "out", round: 0.3 }, { model: "timberhouse", seed: 3, params: { lit: 0.3 }, s: 3452, d: -52, to: "out", round: -0.2 }, { model: "beehive", seed: 1, s: 3408, d: -44, to: "out" }],
+    // (picking, step by step)
+    [who(5, "folk-hoe-2", -150, -27, 0.6), who(5, "folk-hoe", -132, -40, 2.1), who(5, "folk-pails", -112, -12, 1.5), who(5, "folk-hoe-2", -60, -30, 3.6)],
+    [who(5, "folk-hoe", 24, -28, 1.1), who(5, "folk-hoe-2", 44, -44, 2.7), who(5, "folk-sit-2", 66, -24, 1.4), who(5, "folk-child", 58, -15, 4.4), who(5, "folk-hoe", 108, -32, 0.3)],
     [{ model: "windmill", seed: 1, params: { lit: 0.4 }, s: 3268, d: -128, to: "out", size: 1.1 }],
     [{ model: "moorhut", seed: 1, params: { lit: 1 }, s: 3560, d: -36, to: "out" }],
     // (and lights on some that one only sees)
