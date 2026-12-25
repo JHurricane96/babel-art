@@ -1,28 +1,13 @@
 // "Show me": where on the day's way a thing can be looked at. The worker looks for a place that suits it (its own country, room for it, nothing in between) and says where
 // to stand and which way to look; the page goes there. Asked again, it goes to the next.
 import { BIOMES } from "../../../engine/strata/biomes";
-import { type Journey, cumulativeOf, pointAt, refine } from "../vista/journey";
+import { type Journey, pointAt } from "../vista/journey";
+import { type Road, dayOf, metreOf } from "./road";
 import { G, biomeAt, ground } from "../vista/land";
 import { belongs, site } from "./sites";
 import { type Spot, look, score } from "./survey";
 
-const SHORE = 0.45,
-  EYE = 4.6;
-/** The day's way as it is walked, made once: its points, how far along each is, and the same on the journey as planned. */
-let day: { of: number; p: [number, number][]; cum: number[]; at: number[] } | undefined;
-function fine(j: Journey, total: number) {
-  if (day?.of === j.coarse[1][0]) return day;
-  const p: [number, number][] = [j.coarse[0]],
-    at = [0];
-  for (let c = 0; c < total; c += 2500) {
-    const to = Math.min(total, c + 2500),
-      // (wading where there is no other way, as the walk does: without that nothing was found beyond the first such place)
-      w = refine(j, ...p[p.length - 1], to, SHORE) ?? refine(j, ...p[p.length - 1], to, SHORE, true);
-    if (!w || w.length < 2) continue;
-    w.slice(1).forEach((q, i) => (p.push(q), at.push(c + ((to - c) * (i + 1)) / (w.length - 1))));
-  }
-  return (day = { of: j.coarse[1][0], p, cum: cumulativeOf(p), at });
-}
+const EYE = 4.6;
 const wet = (x: number, z: number) => {
   const h = ground(x, z);
   return G.level > h;
@@ -61,18 +46,13 @@ export interface Wanted {
   /** High over low land. */
   over?: boolean;
 }
-export function show(j: Journey, total: number, o: Wanted, after: number): Shown | undefined {
-  const D = fine(j, total),
-    all = D.cum[D.cum.length - 1],
-    on = (s: number) => pointAt(D.p, D.cum, Math.max(0, Math.min(all, s))),
-    coarseAt = (s: number) => {
-      let i = 0;
-      while (i + 1 < D.cum.length && D.cum[i + 1] < s) i++;
-      return D.at[i];
-    },
+export function show(R: Road, total: number, o: Wanted, after: number): Shown | undefined {
+  const all = Math.min(R.at[R.at.length - 1], metreOf(R, total)),
+    on = (s: number) => pointAt(R.way, R.at, Math.max(0, Math.min(all, s))),
+    coarseAt = (s: number) => dayOf(R, s),
     stand = (s: number, az: number): Spot => {
       const [x, z] = on(s);
-      return { at: coarseAt(s), x, z, az, staged: false, biome: biomeAt(x, z), score: 0 };
+      return { at: coarseAt(s), x, z, az, staged: false, biome: biomeAt(x, z), score: 0, on: Math.max(0, Math.min(all, s)) };
     },
     step = o.stream ? 3 : 90,
     // (a little further on than the last one; round to the beginning after the end)

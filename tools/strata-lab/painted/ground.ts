@@ -10,7 +10,7 @@ import { AIR, GUST } from "../concept/stage/wind";
 import { floorOf, ownOf } from "./floors";
 import { GUSTS, NEARBY } from "./gusts";
 import type { Horizon } from "./horizon";
-import { BLOCK, STEPS, WADE } from "./wade";
+import { BLOCK, ROOT, STEPS, WADE, farther } from "./wade";
 
 const lin = (h: string) => new THREE.Color(h); // (three's colours are linear once parsed)
 const mix = (a: string, b: string, t: number) => lin(a).lerp(lin(b), t);
@@ -69,8 +69,6 @@ function tables() {
   t.needsUpdate = true;
   return t;
 }
-/** The largest patch (m): the whole world and more. */
-const ROOT = 131072;
 /** One laying of a grid: its numbers, and the same on the card. */
 export interface Laid {
   spec: GridSpec;
@@ -148,49 +146,18 @@ export class Grids {
     this.changes++;
   }
   /** A grid's next laying is whole: draw from it. */
-  swap(gi: number, spec: GridSpec) {
+  swap(gi: number, spec: GridSpec, /** For the far one: what a worker found out about it (`farther`); a fifth of a second's work, and to be done here if nobody has. */ world?: Float32Array[]) {
     const b = this.next[gi];
     if (b) (this.next[gi] = this.now[gi]), (this.now[gi] = b);
     this.now[gi].spec = { ...spec };
     this.tops.clear();
     if (gi < 2) this.now[gi].most = this.now[gi].off[2].reduce((a, v) => Math.max(a, v), 0);
-    else this.farOff();
+    else this.world = world ?? farther(this.now[2].heights, spec);
     Object.assign(GRIDS[gi], spec);
     this.place();
   }
-  /** The same for the far grid, whose points do not fall on the patches' own: for patches of 128 m between points, 256 and so on up. */
+  /** The same for the far grid (`farther` in wade.ts). */
   private world: Float32Array[] = [];
-  private farOff() {
-    const { heights: H, spec: g } = this.now[2],
-      X0 = (g.cell * g.n) / 2 - ROOT / 2,
-      at = (x: number, z: number) => {
-        const u = Math.min(g.n - 1.001, Math.max(0, x / g.cell)),
-          v = Math.min(g.n - 1.001, Math.max(0, z / g.cell)),
-          c = u | 0,
-          r = v | 0,
-          i = r * g.n + c;
-        return (H[i] * (1 - u + c) + H[i + 1] * (u - c)) * (1 - v + r) + (H[i + g.n] * (1 - u + c) + H[i + g.n + 1] * (u - c)) * (v - r);
-      };
-    this.world = [0, 1, 2, 3, 4, 5].map((j) => {
-      const sp = 128 << j,
-        m = ROOT / sp,
-        V = new Float32Array((m + 1) * (m + 1)),
-        out = new Float32Array((m / BLOCK) ** 2);
-      for (let r = 0; r <= m; r++) for (let c = 0; c <= m; c++) V[r * (m + 1) + c] = at(X0 + c * sp, X0 + r * sp);
-      for (let r = 0; r < g.n; r++)
-        for (let c = 0; c < g.n; c++) {
-          const u = (c * g.cell - X0) / sp,
-            v = (r * g.cell - X0) / sp,
-            a = u | 0,
-            b = v | 0,
-            i = b * (m + 1) + a,
-            off = Math.abs(H[r * g.n + c] - ((V[i] * (1 - u + a) + V[i + 1] * (u - a)) * (1 - v + b) + (V[i + m + 1] * (1 - u + a) + V[i + m + 2] * (u - a)) * (v - b))),
-            o = Math.floor(b / BLOCK) * (m / BLOCK) + Math.floor(a / BLOCK);
-          if (off > out[o]) out[o] = off;
-        }
-      return out;
-    });
-  }
   /** How wrong (m) a patch would be, from the origin at x, z and `s` metres wide, drawn as it is, in so many squares a side. */
   off = (x: number, z: number, s: number, squares = 32) => {
     const sp = s / squares,
@@ -615,5 +582,12 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
     wat.needsUpdate = true;
     return n;
   };
-  return { mesh, water, aim, tell };
+  /** For Test speed: the same land in one flat colour, to tell what its shape costs from what its colours do. */
+  let flat: THREE.ShaderMaterial | undefined;
+  const painted = mesh.material,
+    plain = (on: boolean) => {
+      flat ??= new THREE.ShaderMaterial({ uniforms: { ...LAND }, vertexShader: `${land}void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(placed(), 1.0); }`, fragmentShader: "void main() { gl_FragColor = vec4(0.16, 0.2, 0.07, 1.0); }" });
+      mesh.material = on ? (flat as unknown as typeof painted) : painted;
+    };
+  return { plain, mesh, water, aim, tell };
 }

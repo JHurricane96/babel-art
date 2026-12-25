@@ -231,6 +231,8 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Small things on open ground come up as one flies** at 30x from high up (stones and tufts 0.3 m high, from 140 m, some 10 points wide). Tried and left out, 2026-12-24: all that stands low from 1.25 times as far, coming in
   over twice the way, took 0.3 to 0.4 million triangles more in the giant forest and could hardly be told from what it is. The large bushes are there from 225 m on.
 - **Checks that fail for no fault of the page:** `casters` where a storm stands in the sky (27.7 km of 20261224: only the clouds move). `onward --patient` takes longer than a quarter of an hour on GitHub's machines.
+- **Faint patches that come at once in the flower hills** (painted page, 2026-12-25): at 14.2 km of 20261224, 7.9 and 11.3 m on, up to six squares of 8 points change by 8 of 255 in one frame (`walk.mjs onward
+  --at=14.2 --far=12 --patient`), the same in every version since b609091. The tester: poppies and white flowers 15 to 60 m and some 210 m off that fill in as one comes nearer.
 - **Small animals' shadows are fainter from far off** (painted page, 2026-12-24): six hares at 14.2 km of 20261224 darken the ground half as much seen from 250 m as from 60 m, and about three quarters as much from 170 m on
   (`walk.mjs company --at=14.2`). Probably because they are hardly larger than a point of the far shadows' picture. Nothing of it comes at once; larger animals are within a third all the way.
 - **Straight shores on the mirror flats** (painted page, `regions.ts`, 2026-12-24): the film of water is centimetres deep, and near the country's border the ground rises from the middles of a row of cells, so its shore is

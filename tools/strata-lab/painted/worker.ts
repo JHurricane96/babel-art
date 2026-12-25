@@ -3,18 +3,19 @@
 import { generateWorld } from "../../../engine/strata/world2d";
 import { TREE_KINDS, hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
-import { type Journey, planJourney, pointAt, refine } from "../vista/journey";
+import { type Journey, planJourney, pointAt } from "../vista/journey";
 import { landFromWorld, setLand, shaped } from "../vista/land";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
+import { firstTo, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf, withTables } from "./regions";
 import { countries, show } from "./show";
 import { WAITING, site } from "./sites";
 import { grown } from "./trees";
-import { WADE, coarser } from "./wade";
+import { WADE, coarser, farther } from "./wade";
 
 /** Of Vista's trees, how many stand here: few, so that each is seen (the owner: "like 10x" fewer). They keep together: a wood
  * is where many of its cells keep theirs, with clearings, not an even thinning. */
@@ -80,17 +81,18 @@ function work(job: any) {
       coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)];
     post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
   } else if (job.type === "spot") {
-    post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at) });
+    post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built) });
   } else if (job.type === "show") {
-    post({ shown: show({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wanted, job.after) });
+    post({ shown: show(job.road, job.total, job.wanted, job.after) });
   } else if (job.type === "countries") {
     post(countries({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wants));
-  } else if (job.type === "way") {
-    // the walk on from a point, in full detail, as far as `to` metres along the day's way
-    const j = { coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey;
-    // (over no wall, wherever there is a way round, nor through what is built already; `tail`: the end of the walk that it goes on from)
-    const firm = { tail: job.tail ?? [], avoid: job.avoid };
-    post({ way: refine(j, job.x, job.z, job.to, 0.45, false, firm) ?? refine(j, job.x, job.z, job.to, 0.45, true, firm) });
+  } else if (job.type === "road") {
+    // the day's way in full detail, and from its places to it; and what is built along it
+    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total ?? firstTo(job.places, job.coarseAt[job.coarseAt.length - 1]), job.places) });
+  } else if (job.type === "plots") {
+    post({ plots: plots(job.road, job.places, job.seed) });
+  } else if (job.type === "spur") {
+    post({ spur: spur(job.road, job.place) });
   } else if (job.type === "band") {
     const way: [number, number][] = job.way ?? [],
       b = buildBand(job.gi, job.r0, job.r1, job.spec, way, WADE, undefined, job.sketch),
@@ -113,6 +115,9 @@ function work(job: any) {
     b.trees = T && Float32Array.from(few);
     const low = job.gi ? undefined : Float32Array.from([...lowIn(job.spec, job.r0, job.r1, b.h, b.kind, b.nrm, WADE, far), ...own!.low]);
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(b.h, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
+  } else if (job.type === "farther") {
+    const world = farther(job.heights, job.spec);
+    post({ world }, world.map((o) => o.buffer));
   } else if (job.type === "site") {
     const o = site(job.way, job.seed, job.kind, false, job.nth, job.lane);
     post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);

@@ -327,8 +327,12 @@ export class Wood {
   }
   /** From where to where it becomes the next version: once the one before is gone, and done before the next begins to come in. (Below 0: that one has only the great movements of the wind.) */
   private becomes(m: { change: THREE.Vector3 }, lod: number) {
-    const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]];
-    m.change.set(Math.max(a * OVER[1], b * 0.27), lod === 2 || ((this.whole || (this.low && this.flats)) && lod) ? 0 : b * OVER[0], !lod ? 1 : this.low ? 0.89 : -1);
+    const [a, b] = [lod ? this.reach[lod - 1] : 0, this.reach[lod]],
+      // (a tree's middle version from nearly half its way on; later, a step near its end shows: `walk.mjs versions`. It began to turn into the last, which is smooth lumps, where the nearest had just ended: hardly a tree was ever itself, and from 78 to 120 m off crowns were
+      // smooth red shields that broke up into leaves as one came: the owner's films of 2026-12-24, `walk.mjs still --painted`. The nearest one, where it ends close by, from 12 of 72 m on: the slower it goes, the less
+      // is seen of it. Where it ends at 173 m that would only have more trees change at once: from 47)
+      from = this.low ? 0.27 : lod ? 0.47 : 0.167 + 0.103 * Math.min(1, Math.max(0, (this.further - 1) / 1.4));
+    m.change.set(Math.max(a * OVER[1], b * from), lod === 2 || ((this.whole || (this.low && this.flats)) && lod) ? 0 : b * OVER[0], !lod ? 1 : this.low ? 0.89 : -1);
   }
   /** From where to where (m) a version comes in, and goes out. */
   private bandOf(lod: number): [number, number, number, number] {
@@ -505,8 +509,8 @@ export class Wood {
       // (and by their middle ones, of all as far as the far shadows go: until one of those had come its shadow was thrown by the last, and when it came the shadow dissolved into another within a second or so,
       // wherever we stood. A check that has every shape made beforehand, as `?hold` does, never sees it)
       if (!low) want(id, 2, 0), want(id, 1, 0);
-      else if (!flats) want(id, 1, 0);
-      else if (e < LOW_CASTS + 24) want(id, 1, now);
+      // (a low thing's too, but first what is in view: asked for at once, all round, they kept 36 shapes in plain sight waiting at 30x)
+      else if (!flats || e < LOW_CASTS + 24) want(id, 1, now);
       if (isRock(kind)) want(kind * seeds, 0, 0);
     }
     return out;
@@ -518,7 +522,8 @@ export class Wood {
     for (let i = Math.floor((at.x - r) / TILE); i <= Math.floor((at.x + r) / TILE); i++) for (let j = Math.floor((at.z - r) / TILE); j <= Math.floor((at.z + r) / TILE); j++) for (const q of this.tiles.get(i * 4096 + j) ?? []) only.push(q);
     return this.wanted(this.T, at, half, ahead, false, only);
   }
-  has = (kind: number) => this.kinds.has(kind * this.seeds);
+  /** Whether one version of one shape of a kind is made. */
+  has = (kind: number, seed: number, lod: number) => !!this.kinds.get(kind * this.seeds + seed)?.meshes[lod];
   /** Make trees (places in the world) ready to stand here: by the tile they stand on, and what the card is told of each. Some milliseconds' work, for
    * frames of their own, once their kinds are made: `part` of `parts` of them, on to what the parts before have made. */
   sorted(trees: Float32Array, part = 0, parts = 1, so: Stand = { trees, tiles: new Map(), told: new Float32Array((trees.length / 6) * TOLD) }): Stand {

@@ -2,9 +2,8 @@
 import * as THREE from "three";
 import { EYE, flowing } from "../concept/stage/flow";
 import { AIR } from "../concept/stage/wind";
-import { hash2 } from "../vista/common";
 import { GRAIN, SHADE1, thinning } from "./plants";
-import { cut } from "./glide";
+import { type Plot, stands } from "./road";
 import type { Built, Site } from "./sites";
 import { SKY, lit } from "./air";
 
@@ -54,7 +53,9 @@ function upright(pos: ArrayLike<number>): [number, number] {
   return [low, high];
 }
 interface Work {
+  /** Metres along the way. */
   s: number;
+  plot?: Plot;
   site: Site;
   near: THREE.Mesh;
   far: THREE.Mesh;
@@ -80,20 +81,34 @@ export class Works {
   smoke = new Smoke();
   all: Work[] = [];
   on = true;
-  private next = 0;
-  /** How many great things we have come to: they take turns (sites.ts). */
-  private nth = 0;
+  /** All that is built along the day's road (road.ts), the same wherever one comes from, each known by where it stands (m along the road); and the stretch of road round a metre of it. */
+  plots: Plot[] = [];
+  stretch?: (mark: number) => [number, number][];
+  /** Where nothing may be built round it. */
+  lanes?: (mark: number) => [number, number][];
+  /** Those asked for before anything else was ready for them. */
+  private asked = new Map<number, Promise<Site | undefined>>();
   /** How far along the way streams have been looked for. */
-  private looked = 0;
+  private looked = -1e9;
   /** Told when something has been built, or is gone. */
   changed?: () => void;
   /** What is under the way there: whether it is water. */
   wet?: (x: number, z: number) => boolean;
-  private busy = false;
   private making = 0;
   /** Is there more to come within sight just now? */
-  awaits(w: { along: number; long: number }) {
-    return this.on && (this.busy || this.making > 0 || (w.long > 400 && this.next < w.along + 1700 && this.next + 80 < w.long));
+  awaits(w: { x: number; z: number; along: number; long: number; mark: (s: number) => number }) {
+    return this.on && (this.making > 0 || this.due(w.mark(w.along), w.x, w.z).length > 0 || (!!this.wet && w.long > 60 && this.looked < Math.min(w.long - 50, w.along + 600)));
+  }
+  /** What stands round about somebody so far along the road; and what of it does not yet, nor is on its way. */
+  private near = (mark: number, x: number, z: number) => this.plots.filter((q) => stands(q, mark, x, z));
+  private due = (mark: number, x: number, z: number) => this.near(mark, x, z).filter((q) => !this.coming.has(q.s) && !this.all.some((w) => w.plot?.s === q.s));
+  private coming = new Set<number>();
+  /** Somebody will be there soon, or may be (`perhaps`): have it made. */
+  expect(mark: number, x: number, z: number, perhaps = false) {
+    if (!this.on) return;
+    const near = this.near(mark, x, z);
+    if (!perhaps) for (const s of [...this.asked.keys()]) if (!near.some((q) => q.s === s)) this.asked.delete(s);
+    for (const q of near) if (!this.asked.has(q.s)) this.asked.set(q.s, this.make(this.stretch!(q.s), q.seed, q.as, q.nth, this.lanes!(q.s)));
   }
   /** What throws shadows beyond the sharp ones (Light.casters); and whether there is more of it than when this was last looked at. */
   casters?: THREE.Scene;
@@ -129,11 +144,10 @@ export class Works {
   }
   clear() {
     this.trip++;
-    this.busy = false;
+    this.coming.clear();
     for (const w of this.all) this.drop(w);
     this.all = [];
-    this.next = 0;
-    this.looked = 0;
+    this.looked = -1e9;
     this.smoke.from([]);
   }
   /** For a check: all that is on its way in is there. */
@@ -146,11 +160,10 @@ export class Works {
     for (const m of [w.near, w.far, ...w.turns]) this.group.remove(m), m.geometry.dispose(), (m.material as THREE.Material).dispose(), m.customDepthMaterial!.dispose(), (m.userData.moves as THREE.Material | undefined)?.dispose();
   }
   /** Have one made and stand it there. */
-  async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string, lane?: [number, number][]) {
+  async add(way: [number, number][], s: number, seed: number, now: number, soft: boolean, origin: { x: number; z: number }, kind?: string, plot?: Plot) {
     const my = this.trip;
     this.making++;
-    const site = await this.make(way, seed, kind, this.nth, lane).finally(() => void this.making--);
-    if (site?.kind === "great") this.nth++;
+    const site = await ((plot && this.asked.get(plot.s)) ?? this.make(way, seed, kind, plot?.nth ?? 0, plot && this.lanes!(plot.s))).finally(() => void this.making--);
     if (!site || my !== this.trip) return undefined;
     // (where nothing is shown yet, it is simply there)
     soft &&= this.seen();
@@ -166,7 +179,7 @@ export class Works {
       turns = site.turns.map((t) => drawn(t.built, { ...base, shown: { value: c }, spinAt: { value: new THREE.Vector4(...t.at, t.speed) }, spinAxis: { value: new THREE.Vector3(...t.axis) } }, true));
     for (const m of [near, far, ...turns]) await this.ready(m);
     if (my !== this.trip) return undefined;
-    const w: Work = { s, site, near, far, turns, shades: [fine > 2 * FINE ? near : far, ...turns].map((m) => {
+    const w: Work = { s, plot, site, near, far, turns, shades: [fine > 2 * FINE ? near : far, ...turns].map((m) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", m.geometry.getAttribute("position"));
       g.setIndex(m.geometry.index);
@@ -215,38 +228,31 @@ export class Works {
     for (const w of this.all) w.u.siteAt.value.set(w.site.x - o.x, w.site.y, o.z - w.site.z);
     this.smoke.from(this.all.flatMap((w) => w.site.smoke.map(([x, y, z]) => new THREE.Vector3(x, y, z).add(w.u.siteAt.value))));
   }
-  /** All of the walk that comes near a place of it, as far as it is known, and the line the eye takes there. */
-  private lane(w: { long: number; at: (s: number) => [number, number] }, s: number): [number, number][] {
-    const [x, z] = w.at(s),
-      out: [number, number][] = [];
-    let run: [number, number][] = [];
-    for (let a = 0; a <= w.long; a += 6) {
-      const p = w.at(a);
-      if (Math.hypot(p[0] - x, p[1] - z) < 420) run.push(p);
-      if (run.length && (Math.hypot(p[0] - x, p[1] - z) >= 420 || a + 6 > w.long)) out.push(...run, ...cut(run)), (run = []);
-    }
-    return out;
-  }
-  step(w: { now: number; x: number; z: number; along: number; long: number; at: (s: number) => [number, number] }, origin: { x: number; z: number }) {
+  /** `mark`: how far along the road one is, so many metres along the way; `of`: the other way about. */
+  step(w: { now: number; x: number; z: number; along: number; long: number; at: (s: number) => [number, number]; mark: (s: number) => number; of: (m: number) => number }, origin: { x: number; z: number }) {
     if (!this.on) return;
-    if (!this.next) (this.next = w.along + 160 + 200 * hash2(Math.floor(w.x), 1, 827)), (this.nth = Math.floor(5 * hash2(Math.floor(w.x), 3, 827)));
-    if (!this.busy && w.long > 400 && this.next < w.along + 1700 && this.next + 80 < w.long) {
-      const s = this.next,
-        my = this.trip,
-        seed = 1 + (Math.floor(Math.abs(w.at(s)[0] * 3.1 + w.at(s)[1] * 1.7)) % 60000);
-      this.busy = true;
-      void this.add(Array.from({ length: 31 }, (_, i) => w.at(s + (i - 15) * 6)), s, seed, w.now, true, origin, undefined, this.lane(w, s)).then((got) => {
-        if (my !== this.trip) return;
-        this.busy = false;
-        // (no room there: a little further on)
-        this.next = s + (got ? 260 + 420 * hash2(seed, 2, 827) : 90);
-      });
-    }
-    // streams that the way goes over: a bridge, while they are still some way off (or where we have been put by one)
+    // (one after another while there is a picture; before that all at once)
+    const here = w.mark(w.along),
+      seen = this.seen();
+    if (!seen || !this.coming.size)
+      for (const q of this.due(here, w.x, w.z).sort((a, b) => Math.abs(a.s - here) - Math.abs(b.s - here)).slice(0, seen ? 1 : undefined)) {
+        const my = this.trip;
+        this.coming.add(q.s);
+        void this.add(this.stretch!(q.s), w.of(q.s), q.seed, w.now, true, origin, q.as, q).then((got) => {
+          if (my !== this.trip) return;
+          this.coming.delete(q.s);
+          // (it was planned to stand there; were it not to be had after all, it is not asked for again)
+          if (!got) this.plots = this.plots.filter((p) => p.s !== q.s);
+        });
+      }
+    // streams that the way goes over: a bridge, while they are still some way off, or behind us, if we have come from elsewhere. (Looked for at every other metre of the road, so that it is the same
+    // bridge whoever comes to it)
     if (this.wet && w.long > 60) {
-      this.looked = Math.max(this.looked, w.along - 30);
+      if (this.looked > w.along + 1300) this.looked = -1e9;
+      this.looked = Math.max(this.looked, w.along - 500);
       const to = Math.min(w.long - 50, w.along + 620);
-      for (let n = 0; n < 60 && this.looked < to; n++, this.looked += 2) {
+      for (let n = 0; n < (seen ? 60 : 600) && this.looked < to; n++, this.looked += 2) {
+        this.looked += (2 - (w.mark(this.looked) % 2)) % 2;
         const a = this.looked,
           at = (s: number) => this.wet!(...w.at(s));
         if (!at(a) || at(a - 2)) continue;
@@ -255,12 +261,13 @@ export class Works {
         this.looked = b;
         // (unless there is one)
         const [mx, mz] = w.at((a + b) / 2);
-        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(Math.max(0, a - 3.8)), w.at(b + 2.2)], (a + b) / 2, Math.floor(a) + 7, w.now, true, origin, "bridge");
+        if (b - a > 2 && b < a + 48 && !this.all.some((q) => q.site.over && Math.hypot(q.site.x - mx, q.site.z - mz) < 16)) void this.add([w.at(a - 3.8), w.at(b + 2.2)], (a + b) / 2, Math.round(w.mark(a)) + 7, w.now, true, origin, "bridge");
       }
     }
     for (const q of this.all.slice()) {
       const d = Math.hypot(q.site.x - w.x, q.site.z - w.z);
-      if (d > 2600 || (q.s < w.along - 700 && d > 700)) {
+      // (what is planned along the road, by the road; a bridge, by the way one goes)
+      if (q.plot ? !stands(q.plot, here, w.x, w.z, 200) : d > 2600 || (q.s < w.along - 700 && d > 700)) {
         this.drop(q);
         this.all.splice(this.all.indexOf(q), 1);
         this.from(origin);

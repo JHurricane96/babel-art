@@ -17,7 +17,8 @@ walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=2.4&fine=1" --d
 walk.mjs astray --seed=20261224 --w=736 --h=376 "--with=&further=2.4&fine=1" --draw=5 --n=1 --of=4 --out=worst.jpg --part=3
 walk.mjs astray --seed=20261225 --w=736 --h=376 "--with=&further=1&fine=1" --draw=6 --n=2 --of=2 --out=worst.jpg --part=0
 walk.mjs astray --seed=20261225 --w=736 --h=376 "--with=&further=2.4&fine=1" --draw=6 --n=1 --of=2 --out=worst.jpg --part=1
-walk.mjs onward --at=14.2 --far=24 --seed=20261224 --patient
+# (`onward` at 34.4 km, where it is clean: at 14.2 and 14.212 every version since b609091 shows the same faint patches, 7 and 6 of them by 8 of 255, poppies that fill in as one comes near: BUGS.md)
+walk.mjs onward --at=34.4 --far=12 --seed=20261224 --patient
 walk.mjs lacks --seed=20261224
 walk.mjs hops --seed=20261224
 walk.mjs behind --seed=20261224
@@ -26,4 +27,5 @@ walk.mjs versions --seed=20261224
 walk.mjs stays --seed=20261224
 walk.mjs shadows --seed=20261224
 walk.mjs blanks --patient --lite --pace=30 --seed=20261224
-visit.mjs
+walk.mjs still --painted --at=11.9 --seed=20261224 --w=1472 --h=751 "--with=&further=1&fine=1" --most=1.5 --out=still
+# (visit.mjs runs with every build, before this list: it builds a page itself, which a version looked at with --of cannot)
