@@ -4,6 +4,7 @@
 // (The one before it, storm.ts, is a picture on one side of the sky: it can only stir where it is, and beside it lie clouds that are made another way.)
 import * as THREE from "three";
 import { rng, type V3 } from "../models/mesh";
+import { vnoise } from "../../vista/common";
 import type { Live } from "./flow";
 import { cells } from "./storm";
 import { AIR, VN3 } from "./wind";
@@ -12,32 +13,56 @@ import { AIR, VN3 } from "./wind";
 export interface Squall { to: number; front: (t: number) => number; base: number; top: number }
 /** A heap: how far ahead of the front line (behind it: less than 0), how far to the side, how high its middle is, how large (m). */
 interface Heap { u: number; w: number; y: number; r: number; /** Its height for its breadth. */ flat: number; /** It climbs: the height it climbs through (m), and where it is in that at first (0 to 1). */ high?: number; from?: number; /** Under this it is cut off flat. */ foot?: number; /** It is of the ice at the top. */ ice?: boolean }
-export interface Body extends Squall { colours: { /** Where the sun falls. */ sun: string; /** What the sky gives it, and what comes from below. */ sky: string; under: string; /** The air before it, far off. */ haze: string }; /** How far off all but a third of it is lost in the air (m). */ clear?: number; /** The seconds in which it grows to its full height. */ grows?: number; /** How fast it climbs (m/s). */ climb?: number; seed?: number; /** Lightning in it (ahead, side, up; m) and how bright, by the second. */ flash?: (t: number) => { at: V3; power: number }; /** How large a picture of it is made, for the size of what is shown (0.5). */ size?: number }
+export interface Body extends Squall { colours: { /** Where the sun falls. */ sun: string; /** What the sky gives it, and what comes from below. */ sky: string; under: string; /** The air before it, far off. */ haze: string }; /** How far off all but a third of it is lost in the air (m). */ clear?: number; /** Its rain: its colour in the dark under the cloud and low down where light comes in from the side, and how far one sees in it (m). */ rain?: { dark: string; light: string; sight: number }; /** The seconds in which it grows to its full height. */ grows?: number; /** How fast it climbs (m/s). */ climb?: number; seed?: number; /** Lightning in it (ahead, side, up; m) and how bright, by the second. */ flash?: (t: number) => { at: V3; power: number }; /** How large a picture of it is made, for the size of what is shown (0.5). */ size?: number }
 const rad = Math.PI / 180, clamp = (v: number) => Math.max(0, Math.min(1, v)), sm = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, num = (v: number) => v.toFixed(4), lin = (c: string) => new THREE.Color(c);
 export const wayOf = (o: { to: number }): [number, number] => [Math.sin(o.to * rad), -Math.cos(o.to * rad)];
 export const placeIn = (o: Squall, t: number, u: number, w: number, y: number): V3 => { const d = wayOf(o), f = o.front(t) + u; return [d[0] * f - d[1] * w, y, d[1] * f + d[0] * w]; };
 /** The front line bends back toward its ends. */
-const bow = (w: number) => -(w * w) / 11500;
+const bow = (w: number) => -(w * w) / 26000;
 
-/** The heaps of the storm and of the clouds round it. */
+/** The heaps of the storm and of the clouds round it. The storm is a line that goes on to both sides, tallest before us; before it the clouds grow larger and closer the nearer they are to it; behind it lies what it has left. */
 function heapsOf(o: Body): Heap[] {
-  const R = rng(o.seed ?? 3), H: Heap[] = [], B = o.base, span = o.top - B;
+  const R = rng(o.seed ?? 3), H: Heap[] = [], B = o.base, span = o.top - B, W = 5700;
   // towers: how far back, to the side, how wide, how high (of all it reaches)
-  const T: [number, number, number, number][] = [[-1050, -350, 820, 1], [-1500, 900, 700, 0.94], [-1000, 1850, 560, 0.72], [-1050, -1800, 600, 0.78], [-900, 2850, 430, 0.47], [-1000, -2950, 460, 0.5], [-520, -1050, 380, 0.42], [-500, 500, 400, 0.5], [-560, 1500, 330, 0.36], [-2300, -300, 760, 0.86], [-1250, 3560, 390, 0.31], [-1300, -3650, 380, 0.33]];
+  const T: [number, number, number, number][] = [[-1050, -350, 820, 1], [-1450, 900, 700, 0.94], [-1000, 1850, 560, 0.7], [-1050, -1800, 600, 0.8], [-1100, 2850, 560, 0.62], [-1100, -2950, 560, 0.6], [-520, -1050, 380, 0.42], [-500, 500, 400, 0.5], [-560, 1500, 330, 0.36], [-1200, 3900, 620, 0.74], [-1300, -4050, 640, 0.7], [-1250, 5000, 520, 0.5], [-1200, -5050, 520, 0.52]];
   for (const [u, w, wd, k] of T) { const high = span * k, n = Math.round(high / (wd * 0.17)); for (let i = 0; i < n; i++) { const a = i * 2.4 + R(), q = 0.72 * Math.sqrt(R()); H.push({ u: u + Math.cos(a) * q * wd, w: w + Math.sin(a) * q * wd, y: B + 60, r: wd * (0.98 - 0.5 * q + 0.16 * R()), flat: 0.8, high, from: (i + 0.6 * R()) / n }); } }
   // what they stand in: a bank of heaps, higher in the middle
-  for (let i = 0; i < 60; i++) { const w = (((i * 0.618) % 1) - 0.5) * 7000, e = 1 - Math.abs(w) / 3700; H.push({ u: bow(w) * 0.7 - 500 - 1300 * ((i * 0.7549) % 1), w, y: B + 260 + 820 * e * R(), r: 380 + 200 * R(), flat: 0.85 }); }
-  // the shelf, in two lips, and rags under it
-  for (let w = -4300; w < 4300; w += 190) { const j = 70 * (R() - 0.5), e = 1 - sm(2900, 4300, Math.abs(w)); H.push({ u: bow(w) + 260 + j, w, y: B - 90 + 26 * Math.sin(w / 800), r: (300 + 70 * R()) * (0.5 + 0.5 * e), flat: 0.36 }, { u: bow(w) - 60 + j, w: w + 90, y: B + 150, r: (420 + 90 * R()) * (0.5 + 0.5 * e), flat: 0.5 }); }
-  for (let i = 0; i < 26; i++) { const w = (R() - 0.5) * 6400; H.push({ u: bow(w) - 100 - 1500 * R(), w, y: B - 40 - 60 * R(), r: 260 + 160 * R(), flat: 0.4 }); }
+  for (let i = 0; i < 84; i++) { const w = (((i * 0.618) % 1) - 0.5) * 2 * W, e = 1 - 0.7 * (Math.abs(w) / W); H.push({ u: bow(w) * 0.7 - 500 - 1200 * ((i * 0.7549) % 1), w, y: B + 260 + 820 * e * R(), r: 380 + 200 * R(), flat: 0.85 }); }
+  // the shelf, in two lips, not alike along its length; and torn cloud under it and before it
+  for (let w = -W; w < W; w += 190) { const j = 70 * (R() - 0.5), e = 0.72 + 0.28 * Math.sin(w / 900 + 1) * Math.sin(w / 370); H.push({ u: bow(w) + 240 + j + 90 * Math.sin(w / 640), w, y: B - 70 + 34 * Math.sin(w / 800), r: (290 + 90 * R()) * e, flat: 0.36 }, { u: bow(w) - 60 + j, w: w + 90, y: B + 150, r: 400 + 110 * R(), flat: 0.5 }); }
+  for (let i = 0; i < 90; i++) { const w = (R() - 0.5) * 2 * W; H.push({ u: bow(w) + 700 - 1500 * R(), w, y: B - 30 - 110 * R(), r: 150 + 200 * R(), flat: 0.36 }); }
   // the ceiling, ragged toward its back
-  for (let u = -350; u > -3300; u -= 390) for (let w = -3900; w < 3900; w += 430) { const e = Math.abs(w) / 3900; if (e > 1 - 0.4 * (-u / 3300) ** 2 + 0.2 * (R() - 0.5) || (u < -2500 && R() < 0.35)) continue; H.push({ u: bow(w) * 0.8 + u + 160 * (R() - 0.5), w: w + 160 * (R() - 0.5), y: B + 170 + 60 * R(), r: 430 + 150 * R(), flat: 0.44 }); }
+  for (let u = -350; u > -2500; u -= 390) for (let w = -W; w < W; w += 430) { if (u < -1700 && R() < 0.35) continue; H.push({ u: bow(w) * 0.8 + u + 160 * (R() - 0.5), w: w + 160 * (R() - 0.5), y: B + 170 + 60 * R(), r: 430 + 150 * R(), flat: 0.44 }); }
   // the ice: from the towers' tops, streamed out to one side by the wind up there
-  for (let i = 0; i < 115; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / 115), u = -1300 + Math.cos(a) * q * (Math.cos(a) > 0 ? 1300 : 2700), w = Math.sin(a) * q * (Math.sin(a) > 0 ? 1500 : 5200) - 250, far = Math.max(0, -Math.sin(a)) * q; H.push({ u: u * (1 - 0.25 * far), w, y: o.top - 90 + 90 * q + 110 * far, r: 900 - 240 * q, flat: 0.34 - 0.17 * q - 0.06 * far, ice: true }); }
-  // white clouds before it and behind it, flat at the foot
-  for (let i = 0; i < 46; i++) { const back = i % 5 === 0, u = back ? -4300 - 3700 * R() : 1900 + 6300 * ((i * 0.618) % 1), w0 = ((i * 0.7549) % 1) - 0.5, w = back ? w0 * 10400 : Math.sign(w0) * (900 + 8400 * Math.abs(w0)), s = 170 + 210 * R() ** 1.7, foot = B * 1.12; for (let j = 0; j < 8; j++) { const a = j * 2.4 + R(), q = Math.sqrt((j + 0.2) / 8); H.push({ u: u + Math.cos(a) * q * s * 1.3, w: w + Math.sin(a) * q * s * 1.8, y: foot + s * (0.75 - 0.5 * q) * (0.6 + 0.6 * R()), r: s * (0.95 - 0.4 * q), flat: 0.8, foot }); } }
+  for (let i = 0; i < 115; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / 115), u = -1300 + Math.cos(a) * q * (Math.cos(a) > 0 ? 1900 : 2700), w = Math.sin(a) * q * (Math.sin(a) > 0 ? 2600 : 5200) - 250, far = Math.max(0, -Math.sin(a)) * q; H.push({ u: u * (1 - 0.25 * far), w, y: o.top - 90 + 90 * q + 110 * far, r: 900 - 240 * q, flat: 0.34 - 0.17 * q - 0.06 * far, ice: true }); }
+  // the clouds of the day before it: small and apart far off, large and nearly joined where it comes; and behind it, breaking up. All flat at the foot
+  const cloud = (u: number, w: number, s: number, foot: number, n = 8) => { for (let j = 0; j < n; j++) { const a = j * 2.4 + R(), q = Math.sqrt((j + 0.2) / n); H.push({ u: u + Math.cos(a) * q * s * 1.4, w: w + Math.sin(a) * q * s * 2, y: foot + s * (0.75 - 0.5 * q) * (0.6 + 0.6 * R()), r: s * (0.95 - 0.4 * q), flat: 0.8, foot }); } };
+  for (let i = 0; i < 92; i++) { const t = ((i * 0.618) % 1) ** 1.3, w = (((i * 0.7549) % 1) - 0.5) * 2 * W; cloud(850 + 7400 * t, w, lerpN(400, 190, t ** 0.7) * (0.65 + 0.6 * R()), B * (1.1 + 0.14 * R())); }
+  for (let i = 0; i < 52; i++) { const t = (i * 0.618) % 1, w = (((i * 0.7549) % 1) - 0.5) * 2 * W; cloud(-2700 - 5500 * t, w, lerpN(380, 200, t) * (0.7 + 0.6 * R()), B * (1.12 + 0.2 * R())); }
   return H;
 }
+const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Where it rains, and how hard (0 to 1), as a map that belongs to the storm: along (u) and across (w). There is only this one rain: what hangs far off as a veil, what comes over the fields and what falls before our eyes is read from it. */
+const RU = 128, RW = 232, RC = 35, RCW = 50, RU0 = -4000, RW0 = -5800, rains = new Map<number, { tex: THREE.DataTexture; at: (u: number, w: number) => number }>();
+export function rainOf(seed = 3) {
+  let m = rains.get(seed); if (m) return m; const D = new Uint8Array(RU * RW), n = (a: number, b: number, k: number) => vnoise(a + 900, b + 900, k + seed);
+  for (let c = 0; c < RW; c++) for (let a = 0; a < RU; a++) { const w = RW0 + c * RCW, u = RU0 + a * RC - bow(w), wob = 210 * (n(w / 620, 1, 1) - 0.5) + 110 * (n(w / 210, 2, 2) - 0.5) + 40 * (n(w / 80, u / 200, 3) - 0.5), front = sm(-200, -420, u + wob), back = sm(-2050, -1500, u + 2.2 * wob), core = 0.42 + 0.58 * sm(0.3, 0.68, 0.65 * n(w / 520, u / 420, 4) + 0.35 * n(w / 190, u / 170, 5)); D[c * RU + a] = 255 * front * back * core; }
+  const tex = new THREE.DataTexture(D, RU, RW, THREE.RedFormat); tex.minFilter = tex.magFilter = THREE.LinearFilter, (tex.needsUpdate = true);
+  m = { tex, at: (u, w) => { const x = Math.max(0, Math.min(RU - 1.001, (u - RU0) / RC)), z = Math.max(0, Math.min(RW - 1.001, (w - RW0) / RCW)), i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j; return ((D[j * RU + i] * (1 - f) + D[j * RU + i + 1] * f) * (1 - g) + (D[(j + 1) * RU + i] * (1 - f) + D[(j + 1) * RU + i + 1] * f) * g) / 255; } };
+  rains.set(seed, m); return m;
+}
+/** How the rain is blown as it falls (m/s): along the storm's way, to its side, and down. The veil leans by it too. */
+export const FALL = { along: 0.35, side: -2.7, down: 11.5 };
+const RAINMAP = `uniform sampler2D rainR; float rainMap(vec2 uw){ vec2 u = (uw - vec2(${num(RU0)}, ${num(RW0)})) / vec2(${num(RU * RC)}, ${num(RW * RCW)}); return min(min(u.x, 1.0 - u.x), min(u.y, 1.0 - u.y)) < 0.0 ? 0.0 : texture(rainR, u).r; }`;
+/** For the last step of a frame, which knows how far off everything is: the rain between the eye and what it sees. Needs \`bodyF\` and VN3. */
+export const VEIL = (base: number) => `${RAINMAP} uniform vec4 bodyF, rainFl; uniform vec3 rainC, rainL; uniform vec2 rainW; uniform float rainK, rainT, rainA;
+  float fallsAt(vec3 q){ float m = rainMap(q.xz); if (m < 0.003) return 0.0; float st = 0.6 * vn3(vec3((q.z + 0.12 * q.y) / 70.0, q.x / 150.0, (q.y + 9.0 * rainT) / 640.0)) + 0.4 * vn3(vec3((q.z + 0.12 * q.y) / 23.0, q.x / 60.0, (q.y + 9.0 * rainT) / 300.0 + 7.0)); return m * smoothstep(${num(base + 210)}, ${num(base - 90)}, q.y) * (0.45 + 1.1 * smoothstep(0.25, 0.75, st) + 1.3 * smoothstep(10.0, 0.0, q.y)); }
+  vec4 veil(vec3 eye, vec3 ray, float len, float jit){ float L1 = min(len, 9500.0); if (ray.y > 0.0004) L1 = min(L1, (${num(base + 210)} - eye.y) / ray.y); float T = 1.0; vec3 s = vec3(0.0); const int N = 40;
+    for (int i = 0; i < N; i++) { float f = (float(i) + jit) / float(N), t = L1 * f * f; vec3 p = eye + ray * t, q = vec3(dot(p.xz, bodyF.xy) - bodyF.z, p.y, p.z * bodyF.x - p.x * bodyF.y); float d = fallsAt(q); if (d <= 0.0) continue; float a = 1.0 - exp(-d * rainK * L1 * 2.0 * f / float(N)); vec3 fl = q - rainFl.xyz; vec3 c = mix(rainC, rainL, 0.12 + 0.62 * smoothstep(${num(base * 0.95)}, 0.0, q.y) + 0.26 * smoothstep(-900.0, -250.0, q.x) + 0.3 * smoothstep(12.0, 0.0, q.y)) * rainA + vec3(0.72, 0.8, 1.0) * rainFl.w * (0.32 * exp(-dot(fl, fl) / 400000.0) + 0.04); s += T * a * c; T *= 1.0 - a; if (T < 0.01) break; }
+    // (what falls shows as fine leaning strokes in it, slower the farther off)
+    float az = atan(ray.x, -ray.z), el = ray.y, lean = dot(rainW, vec2(cos(az), sin(az))), tex = 0.5 * vn3(vec3((az + lean * el) * 84.0, el * 6.0 + rainT * 0.3, 1.0)) + 0.32 * vn3(vec3((az + 1.15 * lean * el) * 220.0, el * 13.0 + rainT * 0.7, 5.0)) + 0.18 * vn3(vec3((az + 1.3 * lean * el) * 520.0, el * 26.0 + rainT * 1.5, 9.0)) - 0.5; float k = 1.0 - T; s *= 1.0 + 0.36 * tex * smoothstep(0.1, 0.8, k); T = clamp((T - 0.07) / 0.93, 0.0, 1.0) * (1.0 - 0.3 * tex * k);
+    return vec4(s, T); }`;
 
 /** The block: cells along, up and across; how large a cell is (m); where it begins. */
 const NU = 172, NY = 58, NW = 116, CU = 100, CY = 74, U0 = -8600, W0 = -5800;
@@ -57,12 +82,15 @@ export class StormBody {
   private made = -1;
   /** For the sky's shader (BODY) and for the land's (its shadow). */
   uniforms: Record<string, THREE.IUniform>;
+  /** For the last step of a frame (VEIL). */
+  veil: Record<string, THREE.IUniform>;
   shadow: Record<"bodyT" | "bodyF" | "bodyLo" | "bodyBig" | "bodySun", THREE.IUniform>;
   constructor(public o: Body, sd: THREE.Vector3) {
     this.heaps = heapsOf(o), (this.y0 = o.base - 380);
     const d = wayOf(o), b = (this.block = new THREE.Data3DTexture(this.out, NU, NY, NW)), C = o.colours;
     (b.format = THREE.RGBAFormat), (b.minFilter = b.magFilter = THREE.LinearFilter), (this.sun = [sd.x * d[0] + sd.z * d[1], sd.y, -sd.x * d[1] + sd.z * d[0]]);
     this.shadow = { bodyT: { value: b }, bodyF: { value: new THREE.Vector4(d[0], d[1], 0, 1) }, bodyLo: { value: new THREE.Vector3(U0, this.y0, W0) }, bodyBig: { value: new THREE.Vector3(NU * CU, NY * CY, NW * CU) }, bodySun: { value: sd } };
+    const rn = o.rain ?? { dark: "#55626c", light: "#96a2a6", sight: 240 }; this.veil = { rainR: { value: rainOf(o.seed).tex }, bodyF: this.shadow.bodyF, rainFl: { value: new THREE.Vector4() }, rainC: { value: lin(rn.dark) }, rainL: { value: lin(rn.light) }, rainK: { value: 1 / rn.sight }, rainW: { value: new THREE.Vector2(d[0] * FALL.along - d[1] * FALL.side, d[1] * FALL.along + d[0] * FALL.side).divideScalar(FALL.down) }, rainT: { value: 0 }, rainA: { value: 1 } };
     this.uniforms = { bodyPic: { value: this.to.texture }, bodyVP: { value: new THREE.Matrix4() } };
     this.m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       uniforms: { ...AIR, ...this.shadow, heapsT: { value: cells() }, inv: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() }, T: { value: 0 }, cs: { value: lin(C.sun) }, ck: { value: lin(C.sky) }, cu: { value: lin(C.under) }, ch: { value: lin(C.haze) }, flash: { value: new THREE.Vector4() }, dark: { value: 1 } },
@@ -80,9 +108,12 @@ export class StormBody {
           for (int i = 0; i < 190; i++) { if (t > t1 || left < 0.015) break; vec3 q = o0 + rr * t; vec4 g = texture(bodyT, q / bodyBig); q += bodyLo; float n, d = thick(q, g, t, n), dt = g.r < 0.03 ? 105.0 + 0.012 * t : 24.0 + 0.0055 * t;
             if (d > 0.003) { vec3 sq = vec3(dot(bodySun.xz, bodyF.xy), bodySun.y, bodySun.z * bodyF.x - bodySun.x * bodyF.y); float n1, n2; vec3 q1 = q + sq * (75.0 + 0.012 * t), q2 = q + sq * 260.0; float d1 = thick(q1, texture(bodyT, (q1 - bodyLo) / bodyBig), t, n1), d2 = thick(q2, texture(bodyT, (q2 - bodyLo) / bodyBig), t, n2);
               float n3, d3 = thick(q + vec3(0.0, 105.0, 0.0), texture(bodyT, (q + vec3(0.0, 105.0, 0.0) - bodyLo) / bodyBig), t, n3), low1 = smoothstep(${num(o.base)} + 420.0, ${num(o.base)} + 60.0, q.y), sky1 = mix(exp(-1.25 * d3), 1.0, low1), own1 = exp(-1.1 * d1 - 1.2 * d2), lit = g.g * (0.3 + 0.7 * own1) * mix(0.62, 1.0, smoothstep(0.02, 0.5, g.b)), open = g.b; vec3 col = cs * lit * silver + mix(cu, ck * (0.42 + 0.8 * sky1), max(open, 0.3 * (1.0 - low1))) * mix(0.42 + 0.8 * n, 0.07 + 1.85 * n * n, low1) * dark;
-              vec3 fl = q - flash.xyz; col += vec3(0.78, 0.85, 1.0) * flash.w * (exp(-dot(fl, fl) / 260000.0) * (0.5 + 2.6 * n * n) * 1.7 + exp(-dot(fl, fl) / 2400000.0) * (0.12 + 1.1 * n * n) + 0.02);
+              vec3 fl = q - flash.xyz; col += vec3(0.78, 0.85, 1.0) * flash.w * (exp(-dot(fl, fl) / 260000.0) * (0.4 + 2.2 * n * n) * 0.95 + exp(-dot(fl, fl) / 2400000.0) * (0.08 + 0.7 * n * n) + 0.02);
               float a = 1.0 - exp(-d * dt / 46.0); col = mix(ch, col, exp(-t / ${num(o.clear ?? 14000)})); sum += left * a * col; left *= 1.0 - a; }
             t += dt; }
+          // a high thin sheet over all of it, that goes along: thick where the storm is, in tatters before and behind
+          if (left > 0.02 && r.y > 0.006) { float ts = (5700.0 - eye.y) / r.y; vec3 q = own(eye + r * ts); float cov = q.x > 0.0 ? mix(0.5, 1.0, smoothstep(8500.0, 300.0, q.x)) : mix(1.0, 0.42, smoothstep(-2400.0, -8000.0, q.x)), f = 0.46 * vn3(vec3(q.x / 3100.0, q.z / 2100.0, 1.5)) + 0.28 * vn3(vec3(q.x / 1250.0 + 9.0, q.z / 760.0, 2.5)) + 0.16 * vn3(vec3(q.x / 560.0, q.z / 330.0 + 5.0, 3.5)) + 0.1 * vn3(vec3(q.x / 240.0, q.z / 150.0, 4.5)), a = smoothstep(1.02 - cov, 1.36 - cov, f) * 0.94, lt = smoothstep(0.75, 0.3, f) * (1.0 - 0.55 * smoothstep(3500.0, 200.0, abs(q.x + 900.0)));
+            vec3 col = ck * (0.72 + 0.3 * f) * mix(0.75, 1.0, dark) + cs * lt * (0.2 + 0.5 * pow(mu, 5.0)); col = mix(ch, col, exp(-ts / 30000.0)); sum += left * a * col; left *= 1.0 - a; }
           gl_FragColor = vec4(sum, 1.0 - left); }`,
     });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false, this.scene.add(q);
@@ -112,7 +143,7 @@ export class StormBody {
     const k = this.o.size ?? 0.5, W = Math.round(w * k), H = Math.round(h * k), u = this.m.uniforms; if (this.to.width !== W || this.to.height !== H) this.to.setSize(W, H);
     if (this.made !== t) this.fill(t), (this.made = t);
     this.shadow.bodyF.value.z = this.o.front(t), (u.T.value = t), (u.dark.value = dark), u.eye.value.copy(cam.position), u.inv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
-    const f = this.o.flash?.(t), rot = cam.matrixWorldInverse.clone().setPosition(0, 0, 0); if (f) u.flash.value.set(...f.at, f.power); this.uniforms.bodyVP.value.multiplyMatrices(cam.projectionMatrix, rot);
+    const f = this.o.flash?.(t), rot = cam.matrixWorldInverse.clone().setPosition(0, 0, 0); if (f) u.flash.value.set(...f.at, f.power), this.veil.rainFl.value.copy(u.flash.value); (this.veil.rainT.value = t), (this.veil.rainA.value = dark); this.uniforms.bodyVP.value.multiplyMatrices(cam.projectionMatrix, rot);
     const was = r.getRenderTarget(), dirty = r.shadowMap.needsUpdate; (r.shadowMap.needsUpdate = false), r.setRenderTarget(this.to), r.render(this.scene, this.flat), r.setRenderTarget(was), (r.shadowMap.needsUpdate = dirty);
   }
 }
@@ -122,19 +153,15 @@ vec3 bodied(vec3 r, vec3 c){ vec4 p = bodyVP * vec4(r, 1.0); if (p.w <= 0.0) ret
 /** For the land: how much of the sun gets through it. */
 export const BODYSHADE = `uniform highp sampler3D bodyT; uniform vec4 bodyF; uniform vec3 bodyLo, bodyBig, bodySun;
 float throughBody(vec3 p){ if (bodyF.w <= 0.0) return 1.0; vec3 q = p + bodySun * (bodyLo.y + 40.0 - p.y) / bodySun.y, b = vec3(dot(q.xz, bodyF.xy) - bodyF.z - bodyLo.x, 40.0, q.z * bodyF.x - q.x * bodyF.y - bodyLo.z) / bodyBig; if (min(b.x, b.z) < 0.0 || max(b.x, b.z) > 1.0) return 1.0; return mix(0.05, 1.0, smoothstep(0.08, 0.75, texture(bodyT, b).g)); }`;
-/** Rain that hangs from it in walls, one behind the other, thick here and thin there; its foot lags behind, as it does. */
-export function rainWalls(o: Squall & { at1: number[]; wide: number; /** How strong by the second (1). */ how?: (t: number) => number; colour: string; bright: string; strength: number }): Live {
-  const pos: number[] = [], idx: number[] = [], N = 90; o.at1.forEach((u, k) => { for (let i = 0; i <= N; i++) { const w = ((i / N) * 2 - 1) * o.wide; for (const h of [0, 1]) pos.push(u + bow(w) - (1 - h) * 210, w, h + 2 * k); } }); o.at1.forEach((_, k) => { for (let i = 0; i < N; i++) { const a = (k * (N + 1) + i) * 2; idx.push(a, a + 2, a + 3, a, a + 3, a + 1); } });
-  const g = new THREE.BufferGeometry(), d = wayOf(o), front = { value: 0 }, how = { value: 1 }; g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)), g.setIndex(idx);
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...AIR, front, how, colour: { value: lin(o.colour) }, bright: { value: lin(o.bright) } },
-    vertexShader: `uniform float front; varying vec3 q; varying vec3 w; void main() { float k = floor(position.z / 2.0), h = position.z - 2.0 * k, F = front + position.x, s = position.y; q = vec3(s, h, k); w = vec3(${num(d[0])} * F - ${num(d[1])} * s, h * ${num(o.base * 1.12)} - 30.0 * (1.0 - h), ${num(d[1])} * F + ${num(d[0])} * s); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
-    fragmentShader: `uniform float windT, how; uniform vec3 colour, bright; varying vec3 q, w; ${VN3} void main() { float n = 0.72 * vn3(vec3(q.x / 900.0, windT * 0.05, q.z * 7.0)) + 0.28 * vn3(vec3(q.x / 260.0, q.y * 0.4, q.z * 7.0 + 3.0)), st = vn3(vec3(q.x / 24.0 + q.y * 3.0, q.y * 2.2 + windT * 1.7, q.z * 5.0)), a = smoothstep(0.16, 0.74, n) * (0.55 + 0.7 * st) * ${num(o.strength)} * how * smoothstep(1.0, 0.78, q.y) * smoothstep(1.0, 0.72, abs(q.x) / ${num(o.wide)}) * smoothstep(250.0, 1500.0, distance(w, cameraPosition)) * smoothstep(200.0, 1150.0, abs(dot(w.xz - cameraPosition.xz, vec2(${num(d[0])}, ${num(d[1])})))); if (a < 0.004) discard; gl_FragColor = vec4(mix(colour, bright, (0.25 + 0.3 * st) * (1.0 - 0.75 * q.y)), min(a, 0.93)); }` });
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false, (mesh.renderOrder = 3); return { meshes: [mesh], tick(t) { front.value = o.front(t); how.value = o.how?.(t) ?? 1; } };
-}
-/** Rain round whoever looks: strokes that fall. `how`: how hard by the second (0 to 1). */
-export function downpour(o: { n: number; reach: number; colour: string; blow: [number, number]; how: (t: number) => number }): Live {
-  const R = rng(5), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)), g.setIndex([0, 1, 2, 0, 2, 3]), g.setAttribute("who", new THREE.InstancedBufferAttribute(Float32Array.from({ length: o.n * 4 }, () => R()), 4)), (g.instanceCount = o.n);
-  const u = { how: { value: 0 }, colour: { value: lin(o.colour) } }, m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...AIR, ...u }, vertexShader: `uniform float windT, how; attribute vec4 who; varying float a; void main() { float S = ${num(o.reach)}, fall = 17.0 + 7.0 * who.w; vec3 v = vec3(${num(o.blow[0])}, -fall, ${num(o.blow[1])}), c = vec3((who.x - 0.5) * 2.0 * S, 0.0, (who.z - 0.5) * 2.0 * S) + v * windT; vec3 b = vec3(2.0 * S, 18.0, 2.0 * S), e = cameraPosition; c.y += who.y * 18.0; c = mod(c - e + b * 0.5, b) - b * 0.5 + e; vec3 dir = normalize(v), to = normalize(c - e), side = normalize(cross(dir, to)); float far = distance(c, e); vec3 p = c + dir * position.y * (0.7 + 0.5 * who.w) + side * position.x * (0.003 + 0.0009 * far); a = step(who.w * 0.999, how) * smoothstep(S, S * 0.6, far) * smoothstep(1.0, 3.0, far) * 0.36; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`, fragmentShader: "uniform vec3 colour; varying float a; void main() { if (a < 0.01) discard; gl_FragColor = vec4(colour, a); }" }), mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false, (mesh.renderOrder = 6), (mesh.userData.unmirrored = true); return { meshes: [mesh], tick(t) { u.how.value = clamp(o.how(t)); mesh.visible = u.how.value > 0; } };
+/** The same rain close to, in single strokes: they are there only where the storm's own map of its rain says so (so the first are seen where its edge is, coming), as thin and as pale as the veil behind them. `reach`: how far round the eye (m). */
+export function drops(o: Squall & { seed?: number; n: number; reach: number; colour: string; long?: number; thin?: number; light: (t: number) => number }): Live {
+  const R = rng(5 + o.n), d = wayOf(o), g = new THREE.InstancedBufferGeometry(), S = o.reach, Y = Math.min(46, S * 0.9); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)), g.setIndex([0, 1, 2, 0, 2, 3]), g.setAttribute("who", new THREE.InstancedBufferAttribute(Float32Array.from({ length: o.n * 4 }, () => R()), 4)), (g.instanceCount = o.n);
+  const u = { front: { value: 0 }, how: { value: 1 }, colour: { value: lin(o.colour) }, rainR: { value: rainOf(o.seed).tex } }, m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...AIR, ...u },
+    vertexShader: `uniform float windT, front; attribute vec4 who; varying float a, pale; ${RAINMAP}
+      void main() { float k = 0.85 + 0.3 * who.w; vec3 v = vec3(${num(d[0] * FALL.along - d[1] * FALL.side)}, ${num(-FALL.down)}, ${num(d[1] * FALL.along + d[0] * FALL.side)}) * k, e = cameraPosition, b = vec3(${num(2 * S)}, ${num(Y)}, ${num(2 * S)}), c = who.xyz * b + v * windT; c = mod(c - e + b * 0.5, b) - b * 0.5 + e; vec3 dir = normalize(v + vec3(0.4 * (who.x - 0.5), 0.0, 0.4 * (who.z - 0.5))), side = normalize(cross(dir, normalize(c - e))); float far = distance(c, e), m = rainMap(vec2(dot(c.xz, vec2(${num(d[0])}, ${num(d[1])})) - front, c.z * ${num(d[0])} - c.x * ${num(d[1])}));
+        a = step(fract(who.w * 7.31) * 0.92 + 0.03, m) * step(${num(o.reach < 40 ? 1.6 : 18)}, far) * step(far, ${num(S)}); vec3 p = c + (dir * position.y * ${num(o.long ?? 0.75)} * k + side * position.x * (${num(0.0011 * (o.thin ?? 1))} + ${num(0.00042 * (o.thin ?? 1))} * far)) * a; pale = smoothstep(${num(S * 0.9)}, ${num(S * 0.12)}, far); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: "uniform vec3 colour; uniform float how; varying float a, pale; void main() { if (a < 0.5) discard; gl_FragColor = vec4(colour * how * mix(0.6, 0.88, pale), 1.0); }" }), mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false, (mesh.renderOrder = 6), (mesh.userData.unmirrored = true); return { meshes: [mesh], tick(t) { u.front.value = o.front(t), (u.how.value = o.light(t)); } };
 }
 /** The bow, across from the sun, on rain that is lit. */
 export function rainbow(o: { sun: V3; far: number; power: (t: number) => number; from: V3 }): Live {
@@ -152,6 +179,7 @@ export function stroke(o: { from: V3; to: V3; eye: V3; wide: number; seed: numbe
   const main = line(a, b, 0.17); band(main, o.wide, (u) => sm(0, 0.16, u));
   for (let i = 0; i < 6; i++) { const u = 0.2 + 0.5 * R(), p = main[Math.floor(u * (main.length - 1))], l = a.distanceTo(b) * (0.16 + 0.24 * R()) * (1.15 - u), s = R() < 0.5 ? -1 : 1, q = p.clone().addScaledVector(side, s * l * (0.4 + 0.5 * R())).addScaledVector(up, -l * (0.6 + 0.4 * R())); band(line(p, q, 0.16), o.wide * 0.42, (v) => 0.75 * (1 - v)); }
   const g = new THREE.BufferGeometry(), u = { on: { value: 0 } }; g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)), g.setAttribute("at", new THREE.Float32BufferAttribute(at, 3)), g.setIndex(idx);
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: u, vertexShader: "attribute vec3 at; varying vec3 q; void main() { q = at; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec3 q; uniform float on; void main() { float e = 1.0 - abs(q.x); gl_FragColor = vec4((q.z > 0.5 ? vec3(0.34, 0.45, 0.9) * 1.1 * e * e : vec3(15.0, 16.0, 19.0) * smoothstep(0.0, 0.6, e)) * q.y * on, 1.0); }" }), mesh = new THREE.Mesh(g, m);
-  mesh.frustumCulled = false, (mesh.renderOrder = 4); return { meshes: [mesh], tick(t) { u.on.value = o.on(t); mesh.visible = u.on.value > 0.004; } };
+  // (the line itself is at a place, so that rain before it dims it; its glow is not)
+  const part = (k: 0 | 1) => { const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: !k, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: u, vertexShader: "attribute vec3 at; varying vec3 q; void main() { q = at; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }", fragmentShader: `varying vec3 q; uniform float on; void main() { if (q.z ${k ? "<" : ">"} 0.5) discard; float e = 1.0 - abs(q.x); gl_FragColor = vec4(${k ? "vec3(0.34, 0.45, 0.9) * 1.1 * e * e" : "vec3(15.0, 16.0, 19.0) * smoothstep(0.0, 0.6, e)"} * q.y * on, 1.0); }` })); mesh.frustumCulled = false, (mesh.renderOrder = 4 + k); return mesh; }, both = [part(0), part(1)];
+  return { meshes: both, tick(t) { u.on.value = o.on(t); for (const q of both) q.visible = u.on.value > 0.004; } };
 }

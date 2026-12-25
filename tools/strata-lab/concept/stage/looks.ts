@@ -4,7 +4,7 @@
 //   paint  brushwork: patches of colour that follow the forms, with the bristles' relief
 //   pixel  drawn small, in a palette taken from the picture itself, and blown up square
 import * as THREE from "three";
-import { AIR, SWAY, VN3, rough } from "./wind";
+import { AIR, HUES, SWAY, VN3, rough } from "./wind";
 
 export type Look = "clean" | "ink" | "paint" | "pixel";
 export const LOOKS: Look[] = ["clean", "ink", "paint", "pixel"];
@@ -460,7 +460,7 @@ function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet,
     hair,
   );
   st.run(
-    `uniform sampler2D t, hair, ten, slow, dep; uniform vec2 e; uniform float clear; varying vec2 vUv; ${DIR}
+    `uniform sampler2D t, hair, ten, slow, dep; uniform vec2 e; uniform float clear, hues; varying vec2 vUv; ${DIR}
     void main(){ vec4 run = way(vUv), g = texture2D(slow, vUv); float bite = smoothstep(0.00002, 0.0009, run.w) * (0.4 + 0.6 * run.z);
       // the forms are known only roughly, some way round them: so the sky by a ridge or a crown took their edge for its own, and marks ran along it like an echo. There it is as
       // rough as the sky a little further from them is (and between two of them, not at all)
@@ -470,9 +470,9 @@ function paint(x: Scene, st: Steps, w: number, h: number, m?: Motion, wet?: Wet,
       vec2 o = e * 1.2 * vec2(-run.y, run.x); vec3 l = texture2D(t, vUv + o).rgb, r = texture2D(t, vUv - o).rgb; c = clamp(c + 0.8 * run.z * (2.0 * c - l - r), min(c, min(l, r)), max(c, max(l, r)));
       float y = dot(c, vec3(0.3, 0.6, 0.1));
       c *= 1.0 + bite * (0.13 * (a - 0.5) + 0.09 * (dy - dx)) + (1.0 - bite) * 0.05 * (g.a - 0.5);
-      c += vec3(0.056, 0.0, -0.056) * (g.b - 0.5) * smoothstep(0.0, 0.3, y);
+      c += vec3(0.056, 0.0, -0.056) * hues * (g.b - 0.5) * smoothstep(0.0, 0.3, y);
       gl_FragColor = vec4(mix(vec3(y), c, 1.08), 1.0); }`,
-    { t: done.texture, hair: hair.texture, ten: ten.texture, slow: slow.texture, e: pw.clone().multiplyScalar(ku), dep: x.depth, clear: clear ? 1 : 0 },
+    { t: done.texture, hair: hair.texture, ten: ten.texture, slow: slow.texture, e: pw.clone().multiplyScalar(ku), dep: x.depth, clear: clear ? 1 : 0, hues: HUES.value },
     out,
   );
   return out;

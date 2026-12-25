@@ -6,10 +6,10 @@ import * as THREE from "three";
 import type { MeshData } from "../models/types";
 import { MODELS } from "../models/index";
 import { Styler, twoTone, type Look } from "./looks";
-import { AIR, GUST, SWAY, bend } from "./wind";
+import { AIR, GUST, HUES, SWAY, VN3, bend } from "./wind";
 import { EYE, moves, type Live } from "./flow";
 import { STORM, StormSky, type Storm } from "./storm";
-import { BODY, BODYSHADE, StormBody, type Body } from "./stormbody";
+import { BODY, BODYSHADE, VEIL, StormBody, type Body } from "./stormbody";
 
 export type V3 = [number, number, number];
 export interface Put {
@@ -74,7 +74,7 @@ export interface Stage {
   /** How far bright things glow (1 is usual) and how dark corners get (1 is usual). */
   bloom?: number;
   ao?: number;
-  grade?: { exposure?: number; contrast?: number; saturation?: number; shadows?: string; lights?: string; vignette?: number };
+  grade?: { /** How far the paint's colour wanders between warm and cool (1). */ hues?: number; exposure?: number; contrast?: number; saturation?: number; shadows?: string; lights?: string; vignette?: number };
   build: (s: Cast) => void;
   /** What moves: made again for every frame of a film, `t` seconds in (a still has it at 0). */
   moving?: (s: Cast, t: number) => void;
@@ -84,7 +84,7 @@ export interface Stage {
   flash?: { at: (t: number) => number; az: number; el: number; color: string; power: number; /** Where in the storm (km from the camera). */ inside?: (t: number) => V3 };
   /** A film of it: how long, where the camera is at `t` seconds, and how hard the wind blows (0 to 1). The
    * land is made for where the camera starts, so it may walk some metres, not leave. */
-  film?: { secs: number; /** The light of the moment: how strong the sky's light is (1), how the eye adapts (1), and the colour of the air and of the sky (all as they are, if not said). */ light?: (t: number) => { ambient?: number; exposure?: number; air?: string | V3; /** How thick the air is, for what it is (1). */ thick?: number; /** How much of the air lies before the sky (sky). */ veil?: number; top?: string | V3; low?: string | V3 }; /** Slow motion: what second it is for all that moves (not the camera), `t` seconds into the film. */ clock?: (t: number) => number; camera: (t: number) => { at: V3; look: V3 }; /** (Or by the second.) */ wind?: number | ((t: number) => number); /** Which way it blows (x, z; +x and a little +z if not given). */ blow?: [number, number] };
+  film?: { secs: number; /** The light of the moment: how strong the sky's light is (1), how the eye adapts (1), and the colour of the air and of the sky (all as they are, if not said). */ light?: (t: number) => { /** How strong the sun is, of what it is (1). */ sun?: number; ambient?: number; exposure?: number; air?: string | V3; /** How thick the air is, for what it is (1). */ thick?: number; /** How much of the air lies before the sky (sky). */ veil?: number; top?: string | V3; low?: string | V3 }; /** Slow motion: what second it is for all that moves (not the camera), `t` seconds into the film. */ clock?: (t: number) => number; camera: (t: number) => { at: V3; look: V3 }; /** (Or by the second.) */ wind?: number | ((t: number) => number); /** Which way it blows (x, z; +x and a little +z if not given). */ blow?: [number, number] };
 }
 
 const deg = Math.PI / 180;
@@ -603,6 +603,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   renderer.setSize(w, h, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  HUES.value = s.grade?.hues ?? 1;
   const az = s.sun.az * deg,
     el = s.sun.el * deg,
     sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)),
@@ -712,7 +713,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
     for (const b of burning) b(t);
     if (s.sky.aurora) NORTH.auP.value = typeof s.sky.aurora.power === "number" ? s.sky.aurora.power : s.sky.aurora.power(t);
     const now1 = s.film?.light?.(t), su = (sky?.material as THREE.ShaderMaterial | undefined)?.uniforms;
-    if (now1) { hemi.intensity = s.ambient.power * (now1.ambient ?? 1); if (su) { if (now1.top) su.top.value.copy(lin(now1.top)); if (now1.low) su.low.value.copy(lin(now1.low)); } }
+    if (now1) { hemi.intensity = s.ambient.power * (now1.ambient ?? 1); sun.intensity = s.sun.power * (now1.sun ?? 1); if (su) { if (now1.top) su.top.value.copy(lin(now1.top)); if (now1.low) su.low.value.copy(lin(now1.low)); } }
     const f = s.flash?.at(t) ?? 0;
     if (bolt) bolt.intensity = f * s.flash!.power;
     storm?.draw(renderer, t, f, s.flash?.inside?.(t));
@@ -737,7 +738,7 @@ export function openStage(s: Stage, canvas: HTMLCanvasElement, w: number, h: num
   if (water) world.add(water);
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  const pipe = (w: number, h: number) => pipeline(renderer, { s, world, cam, sun, sunDir, look, reflM, fog, above, water, flat, half }, w, h, ss);
+  const pipe = (w: number, h: number) => pipeline(renderer, { s, world, cam, sun, sunDir, look, reflM, fog, above, water, flat, half, body }, w, h, ss);
   let moved: THREE.Mesh[] = [],
     last: number | undefined;
   /** Set the stage as it is `t` seconds into its film. */
@@ -771,10 +772,11 @@ interface Kit {
   water?: THREE.Mesh;
   flat: THREE.OrthographicCamera;
   half: { type: typeof THREE.HalfFloatType };
+  body?: StormBody;
 }
 /** Everything one frame of a given size needs. The last step (shade, air, shafts, glow, grade) is made
  * after the first drawing, since it reads the shadows. */
-function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, look, reflM, fog, above, water, flat, half }: Kit, w: number, h: number, ss: number) {
+function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, look, reflM, fog, above, water, flat, half, body }: Kit, w: number, h: number, ss: number) {
   const W = Math.round(w * ss),
     H = Math.round(h * ss),
     made: { dispose(): void }[] = [],
@@ -843,6 +845,7 @@ function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, l
     #include <packing>
     ${s.sun.gates ? `${GATE} float g1(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); } float vn3g(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(g1(i), g1(i+vec2(1,0)), f.x), mix(g1(i+vec2(0,1)), g1(i+vec2(1,1)), f.x), f.y); }` : ""} uniform sampler2D img, dep, shm, b0, b1, b2; uniform mat4 shM, inv, proj; uniform vec3 eye, sd, sc, ac, ag, gs, gl; uniform vec2 px;
     uniform float focus, skyAir, spread, skyLit, asky, dens, base, fall, start, k, far, bloom, ao, expo, con, sat, vig; varying vec2 vUv;
+    ${body ? `${VN3} ${VEIL(body.o.base)}` : ""}
     vec3 at(vec2 uv){ vec4 p = inv * vec4(uv * 2.0 - 1.0, texture2D(dep, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
     void main(){
       float D = texture2D(dep, vUv).r; bool sky = D >= 1.0;
@@ -864,6 +867,7 @@ function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, l
       if (sky) od *= asky;
       vec3 fog = mix(ac, ag, 0.75 * pow(mu, focus) + 0.15 * mu);
       c = mix(fog, c, exp(-min(od, 30.0)));
+      ${body ? "{ vec4 vl = veil(eye, ray, sky ? 9500.0 : length(p - eye), jit); c = c * vl.a + vl.rgb; }" : ""}
       if (k > 0.0) {
         // (through gaps, whose shafts are broad, fewer looks do: the brushes smooth out what is left)
         float lit = 0.0, ml = min(len, far * 1.3); const int N = ${s.sun.gates ? 22 : 64};
@@ -886,7 +890,7 @@ function pipeline(renderer: THREE.WebGLRenderer, { s, world, cam, sun, sunDir, l
       gl_FragColor = vec4(c + (jit - 0.5) / 255.0, 1.0);
     }`,
     {
-      ...(s.sun.gates ? GATES : {}), img: { value: main.texture }, dep: { value: main.depthTexture }, shm: { value: sun.shadow.map!.texture }, b0: { value: blurs[0] }, b1: { value: blurs[1] }, b2: { value: blurs[2] },
+      ...(s.sun.gates ? GATES : {}), ...(body ? { ...body.veil, rough: AIR.rough } : {}), img: { value: main.texture }, dep: { value: main.depthTexture }, shm: { value: sun.shadow.map!.texture }, b0: { value: blurs[0] }, b1: { value: blurs[1] }, b2: { value: blurs[2] },
       shM: { value: sun.shadow.matrix }, inv: { value: inv }, proj: { value: cam.projectionMatrix },
       eye: { value: cam.position }, sd: { value: sunDir }, sc: { value: lin(s.sun.color) }, ac: { value: lin(air.color) }, ag: { value: lin(air.glow ?? air.color) }, px: { value: new THREE.Vector2(1 / W, 1 / H) },
       gs: { value: lin(g.shadows ?? "#ffffff") }, gl: { value: lin(g.lights ?? "#ffffff") },

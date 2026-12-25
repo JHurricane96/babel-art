@@ -23,6 +23,8 @@ export const rough = () => {
   cube.needsUpdate = true;
   return cube;
 };
+/** How far the paint's colour wanders between warm and cool, of what is usual (1): less for grey weather, where it shows as patches. A stage sets it (`grade.hues`). */
+export const HUES = { value: 1 };
 export const VN3 = `uniform highp sampler3D rough;
 float vn3(vec3 p){ vec3 i = floor(p), f = p - i; return texture(rough, (i + f*f*(3.0-2.0*f) + 0.5) / 64.0).r; }`;
 
