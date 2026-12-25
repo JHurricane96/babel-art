@@ -179,7 +179,7 @@ const giantbones: Model = (seed, P) => {
     const z0 = 2.7,
       z1 = 4.4,
       c = WOOD[1];
-    for (const e of [-1, 1]) for (const z of [z0, z1]) stick(Y, at(x + e * w, -0.6, z + 0.1 * e), at(x + e * w * 0.94, y + (z === z1 ? 1.05 : 0), z), 0.1, 0.08, tone(c, 0.9 + 0.15 * h1(x + e + z)), { cut: WOOD[2] });
+    for (const e of [-1, 1]) for (const z of [z0, z1]) stick(Y, at(x + e * w, -1.8, z + 0.1 * e), at(x + e * w * 0.94, y + (z === z1 ? 1.05 : 0), z), 0.1, 0.08, tone(c, 0.9 + 0.15 * h1(x + e + z)), { cut: WOOD[2] });
     const boards = [1, 3, 6][detail];
     for (let i = 0; i < boards; i++) { const z = lerp(z0, z1, (i + 0.5) / boards); timber(Y, at(x - w * 1.12, y, z), at(x + w * (1.08 + 0.08 * h1(i + x)), y, z), ((z1 - z0) / boards) * 0.92 * k, 0.08, ramp(WOOD, 0.4 + 0.5 * h1(i * 3 + x))); }
     if (detail) {
