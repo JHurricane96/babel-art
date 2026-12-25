@@ -89,7 +89,7 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "castle", seed: 0, s: MOOR.castle[0], d: MOOR.castle[1], to: "out" }],
     // (the brook and the flooded forest's channels are bridged by works.ts, as every stream across the way is)
     // (peat is dug by the bog, and dries in rows; an old cutting further on; a hut by the brook; stones with lines cut into them, where ways part)
-    [{ model: "painted-peatcut", seed: 0, s: 1096, d: 26, to: "out", round: Math.PI }, { model: "painted-peatcut", seed: 1, s: 1110, d: 32, round: 0.4 }, { model: "painted-peatcut", seed: 3, s: 1084, d: 34, round: 0.2 }],
+    [{ model: "painted-peatcut", seed: 0, s: 1096, d: -20, to: "out", round: Math.PI }, { model: "painted-peatcut", seed: 1, s: 1110, d: -26, round: 0.4 }, { model: "painted-peatcut", seed: 3, s: 1084, d: -28, round: 0.2 }],
     [{ model: "painted-moorhut", seed: 0, s: 2390, d: -34, to: "out", round: 0.2 }, { model: "painted-peatcut", seed: 1, s: 2408, d: -40, round: 1.2 }],
     [{ model: "painted-waystone", seed: 0, s: 640, d: -6.5, to: "out" }], [{ model: "painted-waystone", seed: 1, s: 2860, d: 6.2, to: "out", round: Math.PI }], [{ model: "painted-waystone", seed: 2, s: 4420, d: -7, to: "out" }],
   ],
