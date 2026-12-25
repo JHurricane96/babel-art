@@ -248,4 +248,5 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Floating islands: a shadow on their rock changes in one frame** (25 December, trial day, 15.45 km, 3.3 m on: 14 places at once, the largest 40 squares by 28 of 255; not there with `--less=built`; `walk.mjs onward --at=15.45 --far=4.2`
   with `LANDS=new`). On the same rock some shadows have square steps (Floating islands s 1900, 46 degrees to the left; 9.33 km of the day before). Both look like one and the same cause: which islands throw a sharp shadow, and how fine it is
   so far off. For the second programmer, after the rice.
-- **Party on the large stone: the guide snaps round by 18 degrees in one frame** when the hand is given (`walk.mjs leaps`, 1x; standing still). Goes with the change to three adults.
+- **Party on the stones: one dashes for a frame when we slow down from 6x to 1x there** (`walk.mjs leaps`: 38 m/s in one frame, 36 allowed; the three adults, 25 December).
+- **The town in the canyon's wall is rather dark in the evening** (43.06 km of the trial day): lamps throw no light on the ground.
