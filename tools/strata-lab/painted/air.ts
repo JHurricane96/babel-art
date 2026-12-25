@@ -619,21 +619,31 @@ export interface Figure {
 }
 /** From the scene as drawn to the picture the brushes start from. */
 /** A sea of cloud in the low land, seen from above it: a rolling top that the line of sight meets on its way (or not, where a hill stands out of it). It thins to
- * nothing where the land behind comes near, so that a hill rises out of it softly. `sea`: how high it lies, how much of it there is, how high its billows are, and its drift. */
-const CLOUDSEA = `uniform vec4 sea; uniform vec2 here; ${VN3} float seaT;
-      float swell(vec2 w, float fine) { w += sea.w * vec2(1.7, 0.6); vec2 v = w + 160.0 * (vec2(vn3(vec3(w / 700.0, 141.0)), vn3(vec3(w / 700.0, 143.0))) - 0.5);
-        // (heaps: round above, with soft folds between: sharp ones look like cracks in paving)
-        float o = vn3(vec3(w / 2300.0, 129.0)), a = abs(2.0 * vn3(vec3(v / 640.0, 131.0)) - 1.0), b = abs(2.0 * vn3(vec3(v / 230.0, 133.0 + sea.w * 0.012)) - 1.0), c = abs(2.0 * vn3(vec3(v / 84.0, 137.0 + sea.w * 0.03)) - 1.0);
-        a = sqrt(a * a + 0.03) * 0.93; b = sqrt(b * b + 0.05) * 0.9; return 0.34 * o + 0.4 * a * (1.7 - 0.7 * a) + 0.18 * b * (1.6 - 0.6 * b) + 0.08 * mix(0.5, c, fine); }
+ * nothing where the land behind comes near, so that a hill rises out of it softly. `sea`: how high it lies, how much of it there is, how high its billows are, and its drift. `lair`: its
+ * middle, and from how far off it to where it thins out. Now and then it tears open, and one sees how deep it is. */
+const CLOUDSEA = `uniform vec4 sea, lair; uniform vec2 here; uniform sampler2D heap; ${VN3} float seaT;
+      float torn(vec2 w) { float t = sea.w * 0.006; vec2 v = w + 130.0 * (vec2(vn3(vec3(w / 310.0, 151.0 + t)), vn3(vec3(w / 310.0, 157.0 + t))) - 0.5); return vn3(vec3(v / 620.0, 161.0 + t)) + 0.2 * (vn3(vec3(v / 110.0, 163.0 + 2.0 * t)) - 0.5); }
+      // how high its top stands there (0 to 1), as one sees it who sees no less than s metres: here heaped, there a smooth sheet; the heaps of three sizes each go their own way, so it boils slowly
+      float swell(vec2 w, float s) { float t = sea.w; w += t * vec2(1.5, 0.5); vec2 v = w + 90.0 * (vec2(vn3(vec3(w / 700.0, 141.0)), vn3(vec3(w / 700.0, 143.0))) - 0.5);
+        float o = vn3(vec3(w / 1700.0, 129.0)), full = smoothstep(0.12, 0.5, vn3(vec3(v / 900.0, 127.0 + t * 0.002))), a = textureLod(heap, v / 2300.0, log2(s * 0.223)).r, b = textureLod(heap, (mat2(0.8, 0.6, -0.6, 0.8) * v + 0.5 * t) / 2050.0, log2(s * 0.25)).g, c = textureLod(heap, (v.yx - 0.7 * t) / 1500.0, log2(s * 0.341)).b;
+        return 0.22 * o + mix(0.3 + 0.1 * a, 0.46 * a + (0.3 + 0.7 * a) * (0.24 * b + 0.12 * c), full); }
       vec4 cloudsea(vec3 ray, float far, float mu) {
-        float up = eye.y - sea.x, A = sea.z, ta = max(0.0, (up - 0.5 * A) / -ray.y), tb = min((up + 0.5 * A) / -ray.y, 90000.0); if (ta > far || up < 0.5 * A) return vec4(0.0);
-        float fine = smoothstep(9000.0, 2000.0, ta), s = (tb - ta) / 14.0, was = 1e9, hit = tb;
-        for (int i = 1; i <= 14; i++) { float t = ta + s * float(i); vec3 q = eye + ray * t; float d = q.y - sea.x - A * (swell(q.xz + here, fine) - 0.5); if (d < 0.0) { hit = was > 1e8 ? t : t - s * -d / (was - d); break; } was = d; }
-        vec2 w = (eye + ray * hit).xz + here; float e = 10.0 + 0.008 * hit, h = swell(w, fine); vec2 g = vec2(swell(w + vec2(e, 0.0), fine), swell(w + vec2(0.0, e), fine)) - h;
-        vec3 n = normalize(vec3(-g.x * A * 1.5 / e, 1.0, -g.y * A * 1.5 / e)); float lit = smoothstep(-0.12, 0.62, dot(n, sd));
-        // (in the hollows the sky's light, on the billows' sunny side the sun's; toward the sun the thin edges shine through)
-        vec3 c = mix(ac * vec3(0.5, 0.62, 0.86), ag * vec3(1.12, 1.1, 1.08), lit) * (0.45 + 0.85 * smoothstep(0.2, 0.85, h)) + ag * 0.3 * pow(mu, 6.0) * (1.0 - h);
-        seaT = hit; return vec4(c, sea.y * (1.0 - exp(-max(0.0, far - hit) / 55.0))); }`;
+        float up = eye.y - sea.x, A = sea.z, ta = max(0.0, (up - 0.5 * A) / -ray.y), tb = min((up + 0.5 * A) / -ray.y, 60000.0); if (ta > far || up < 0.5 * A) return vec4(0.0);
+        const int N = 18; float s = (tb - ta) / float(N), was = 1e9, hit = tb, k = max(3.0, 0.7 * s);
+        for (int i = 1; i <= N; i++) { float t = ta + s * float(i); vec3 q = eye + ray * t; float d = q.y - sea.x - A * (swell(q.xz + here, k) - 0.5); if (d < 0.0) { hit = was > 1e8 ? t : t - s * -d / (was - d); break; } was = d; }
+        hit = min(hit, tb); vec3 at3 = eye + ray * hit; vec2 w = at3.xz + here; k = 3.0 + 0.0035 * hit; float e = 5.0 + 0.004 * hit, h = swell(w, k); vec2 g = (vec2(swell(w + vec2(e, 0.0), k), swell(w + vec2(0.0, e), k)) - h) * A / e;
+        vec2 to = sd.xz / max(0.05, length(sd.xz)); float rise = clamp(sd.y / max(0.05, length(sd.xz)), 0.25, 1.2), sh = 0.0; float down = smoothstep(0.25, 0.8, -ray.y); vec3 n = normalize(vec3(-(2.0 + 1.6 * down) * g.x, 1.0, -(2.0 + 1.6 * down) * g.y)); // (from above nothing but light and shade tells of heaps)
+        // (a heap throws its shade on the next one)
+        for (int i = 1; i <= 3; i++) { float r = 22.0 * float(i * i); sh = max(sh, (A * (swell(w + to * r, 24.0) - h) - rise * r) / (10.0 + 0.25 * r)); }
+        float open = torn(w), rim = smoothstep(0.5, 0.69, open), hollow = smoothstep(0.25, 0.72, h) * (1.0 - 0.6 * rim), lit = smoothstep(0.0, 1.0, 0.48 + 0.75 * dot(n.xz, to)) * (1.0 - 0.8 * clamp(sh, 0.0, 1.0)) * mix(0.45, 1.0, hollow);
+        float L = dot(ag, vec3(0.3, 0.55, 0.15)), M = dot(ac, vec3(0.3, 0.55, 0.15)); vec3 warm = mix(vec3(1.0, 0.94, 0.84) * L, ag, 0.4), cool = mix(vec3(0.40, 0.52, 0.80) * mix(M, L, 0.5), ac, 0.15);
+        vec3 c = mix(cool * mix(0.66, 1.0, hollow), warm * mix(1.0, 1.25, hollow), lit) + ag * 0.35 * pow(mu, 6.0) * (1.0 - 0.6 * hollow);
+        float fray = 24.0 + 80.0 * vn3(vec3(w / 46.0, at3.y / 46.0 + 3.0));
+        seaT = hit; return vec4(c, sea.y * (1.0 - 0.94 * smoothstep(0.68, 0.79, open)) * (1.0 - exp(-max(0.0, far - hit) / fray)) * (1.0 - smoothstep(lair.z, lair.w, distance(w, lair.xy))) * smoothstep(60000.0, 30000.0, hit)); }`;
+/** Heaps as a cloud's top has them: round ones, large and small, piled on one another, how high they stand (0 to 1). Three sizes of them (5, 13 and 31 across), in a picture that goes on over its edges. Drawn once. */
+const HEAPS = `varying vec2 vUv; vec4 rnd(vec2 c, float s) { return fract(sin(vec4(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)), dot(c, vec2(419.2, 371.9)), dot(c, vec2(73.3, 157.9))) + s) * 43758.5453); }
+      float heaps(float n, float s) { vec2 p = vUv * n, c = floor(p); float h = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = c + vec2(i, j); vec4 q = rnd(mod(o, n), s); float r = 0.5 + 0.62 * q.z * sqrt(q.z); vec2 d = (o + 0.15 + 0.7 * q.xy - p) / r; float b = r * sqrt(max(0.0, 1.0 - dot(d, d))) * (0.75 + 0.4 * q.w), t = clamp(0.5 + 0.5 * (b - h) / 0.12, 0.0, 1.0); h = mix(h, b, t) + 0.12 * t * (1.0 - t); } return h / 1.2; }
+      void main(){ gl_FragColor = vec4(heaps(5.0, 1.0), heaps(13.0, 2.0), heaps(31.0, 3.0), 1.0); }`;
 export class Develop {
   main: THREE.WebGLRenderTarget;
   out: THREE.WebGLRenderTarget;
@@ -641,6 +651,8 @@ export class Develop {
   private cut: Pass;
   private blur: Pass;
   private last: Pass;
+  private heap = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+  private piled = false;
   constructor(
     public w: number,
     public h: number,
@@ -661,7 +673,7 @@ export class Develop {
       ${CLOUDSEA}
       vec3 at(vec2 uv){ vec4 p = inv * vec4(uv * 2.0 - 1.0, texture2D(dep, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
       void main(){
-        float D = texture2D(dep, vUv).r; bool sky = D >= 1.0; vec3 c = texture2D(img, vUv).rgb, p = at(vUv), ray = p - eye; float len = length(ray); ray /= len; if (sky) len = 9000.0;
+        float D = texture2D(dep, vUv).r; bool sky = D >= 1.0; vec3 c = texture2D(img, vUv).rgb, p = at(vUv), ray = p - eye; float len = length(ray), whole = len; ray /= len; if (sky) len = 9000.0; gl_FragDepth = D;
         float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         if (!sky && len < 260.0) {
           vec3 a1 = at(vUv + vec2(px.x, 0.0)) - p, a2 = p - at(vUv - vec2(px.x, 0.0)), b1x = at(vUv + vec2(0.0, px.y)) - p, b2x = p - at(vUv - vec2(0.0, px.y));
@@ -669,7 +681,7 @@ export class Develop {
           for (int i = 0; i < N; i++) { float f = (float(i) + jit) / float(N), a = float(i) * 2.399963 + jit * 6.2831, R = 0.25 + 3.2 * f * f; vec2 o = vec2(cos(a), sin(a)) * R * proj[1][1] * 0.5 / len; o.x *= px.x / px.y; vec3 q = at(vUv + o) - p; float dd = dot(q, q); occ += max(0.0, dot(q, n) - 0.03 * sqrt(dd) - 0.002 * len) / (sqrt(dd) + 1e-3) * smoothstep(R * 2.2, R * 0.6, sqrt(dd)); }
           c *= pow(clamp(1.0 - 1.35 * occ / float(N), 0.0, 1.0), 1.1 * smoothstep(260.0, 160.0, len));
         }
-        float mu = max(dot(ray, sd), 0.0); if (sea.y > 0.003 && ray.y < -0.0005) { vec4 q = cloudsea(ray, sky ? 1e6 : len, mu); c = mix(c, q.rgb, q.a); if (q.a > 0.0) { len = mix(len, seaT, q.a); sky = sky && q.a < 0.5; } }
+        float mu = max(dot(ray, sd), 0.0); if (sea.y > 0.003 && ray.y < -0.0005) { vec4 q = cloudsea(ray, sky ? 1e6 : len, mu); c = mix(c, q.rgb, q.a); if (q.a > 0.0) { len = mix(len, seaT, q.a); sky = sky && q.a < 0.5; if (q.a > 0.5) { float z = proj[3][2] / (D * 2.0 - 1.0 + proj[2][2]) * seaT / whole; gl_FragDepth = clamp(0.5 + 0.5 * (proj[3][2] / z - proj[2][2]), 0.0, 1.0); } } }
         float L = max(0.0, len - start), dy = ray.y * L / fall, od = dens * exp(-(eye.y + ray.y * min(start, len) - base) / fall) * L * (abs(dy) < 1e-3 ? 1.0 : (1.0 - exp(-dy)) / dy); if (sky) od *= 0.22;
         c = mix(mix(ac, ag, 0.75 * pow(mu, 5.0) + 0.15 * mu), c, exp(-min(od, 30.0)));
         c += 0.8 * (0.55 * texture2D(b0, vUv).rgb + 0.6 * texture2D(b1, vUv).rgb);
@@ -679,8 +691,10 @@ export class Develop {
       {
         img: { value: this.main.texture }, dep: { value: this.main.depthTexture }, b0: { value: this.glow[0].a.texture }, b1: { value: this.glow[1].a.texture },
         inv: { value: new THREE.Matrix4() }, proj: { value: cam.projectionMatrix }, eye: { value: cam.position }, sd: SKY.sd, ac: { value: new THREE.Color() }, ag: { value: new THREE.Color() }, gs: { value: new THREE.Color() }, gl: { value: new THREE.Color() },
-        px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, here: AIR.here, rough: AIR.rough,
+        px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, lair: { value: new THREE.Vector4(0, 0, 1e9, 2e9) }, heap: { value: this.heap.texture }, here: AIR.here, rough: AIR.rough,
       },
+      // (it hands on how far off all is, the cloud with it: the brushes go by that, and drew the hidden hills' edges on it)
+      { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth },
     );
   }
   set(w: Weather, floor: number) {
@@ -690,8 +704,14 @@ export class Develop {
     u.con.value = w.grade.contrast, u.sat.value = w.grade.saturation, u.vig.value = w.grade.vignette;
   }
   /** The sea of cloud: how high it lies (m), how much there is of it (0: none), how high its billows are, the time. */
-  sea(h: number, k: number, high: number, time: number) {
+  sea(h: number, k: number, high: number, time: number, at?: { x: number; z: number; from: number; to: number }) {
+    if (k > 0.003 && !this.out.depthTexture) (this.out.depthBuffer = true), (this.out.depthTexture = new THREE.DepthTexture(this.out.width, this.out.height, THREE.FloatType)), this.out.dispose();
     this.last.m.uniforms.sea.value.set(h, k, high, time);
+    this.last.m.uniforms.lair.value.set(at?.x ?? 0, 131072 - (at?.z ?? 0), at?.from ?? 1e9, at?.to ?? 2e9);
+  }
+  /** How far off all is, for the brushes: with the cloud, where there is any. */
+  get depth(): THREE.DepthTexture {
+    return (this.last.m.uniforms.sea.value.y > 0.003 && this.out.depthTexture) || this.main.depthTexture!;
   }
   /** Draw nothing. */
   quiet = false;
@@ -730,6 +750,7 @@ export class Develop {
       this.blur.run(r, a);
       src = a.texture;
     });
+    if (!this.piled && this.last.m.uniforms.sea.value.y > 0) (this.piled = true), new Pass(HEAPS, {}).run(r, this.heap);
     this.last.m.uniforms.inv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
     this.last.run(r, this.out);
   }

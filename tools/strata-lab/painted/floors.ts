@@ -94,6 +94,7 @@ const F: Record<string, [Patch, Patch]> = {
   "Tidal sand": [["#93796a", 0.44, 26, 0], ["#cdb498", 0.3, 9, 0]],
   "Fjord": [["#789048", 0.36, 22, 1], ["#4a5662", 0.12, 9, 0]],
   "Great canyon": [["#e6cd9e", 0.34, 30, 0], ["#8c9464", 0.2, 12, 0.6]],
+  "Canyon gardens": [["#a4ac52", 0.34, 9, 1], ["#d9bb8c", 0.2, 6, 0]],
   // (heather in drifts, never everywhere, and dull: a pure violet is the lavender hills')
   "Misty moor": [["#7a4a70", 0.42, 19, 1], ["#8c8450", 0.3, 26, 1]],
   "Flooded forest": [["#7f8c50", 0.4, 14, 1], ["#a89468", 0.2, 9, 0]],
@@ -126,6 +127,7 @@ const OWNS: Record<string, Own> = {
   "Fjord": { stone: "#56636e", share: 1, bare: 0.45, pure: 0.6 },
   // (more than 1: in bands by height below the rim, ground.ts `bandsAt`)
   "Great canyon": { stone: "#dcb886", share: 2, bare: 0.12, ripples: 0.2 },
+  "Canyon gardens": { stone: "#dcb886", share: 2, bare: 0.12 },
   "Misty moor": { stone: "#7f828a", share: 0.8, bare: 0.5, pure: 0.7 },
   "Floating islands": { stone: "#c79a86", share: 1, bare: 0.4, pure: 0.6 },
   "Cloud valley": { stone: "#b8877a", share: 1, bare: 0.2 },

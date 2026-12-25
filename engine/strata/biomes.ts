@@ -335,6 +335,7 @@ export const BIOMES: BiomeDef[] = [
   b(Z.RAINFOREST, "Flooded forest", { ground: "soil", earth: "#8c7454", grass: "#7f8c50", leaf: "#4f8a3c", reeds: 0.25, tufts: 0.2, tall: 2, trees: "palm 1", bushes: "fern 1" }),
   b(Z.ALPINE, "Floating islands", { ground: "grass", grass: "#6f9a48", earth: "#b39a80", leaf: "#4a7038", bloom: "#e8a0a8", shrubs: 0.015, broad: 0.0015, pines: 0.003, flowers: 0.02, tufts: 0.6, tall: 2, trees: "stone pine 2, birch 1, pine 1", bushes: "heather 1" }),
   b(Z.OCEANIC, "Cloud valley", { ground: "moss", grass: "#3f6238", earth: "#5a5040", leaf: "#35563a", pines: 0.02, broad: 0.012, shrubs: 0.02, tufts: 0.3, tall: 2, trees: "spruce 3, pine 2, birch 1", bushes: "fern 1" }),
+  b(Z.STEPPE, "Canyon gardens", { ground: "grass", grass: "#86a24a", earth: "#d9bb8c", leaf: "#5f8a3a", bloom: "#e8a0a8", shrubs: 0.03, broad: 0, flowers: 0.03, tufts: 0.7, tall: 2, trees: "palm 1", bushes: "sage 1" }),
 ];
 
 /** A colour that stands for a biome on maps: its ground, its trees, or its grass. */

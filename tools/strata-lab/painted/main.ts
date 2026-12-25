@@ -11,7 +11,7 @@ import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, tops, worldSize } from "../vista/land";
-import { REGIONS, regionOf, rimOf, shapeOf } from "./regions";
+import { REGIONS, cloudUnder, regionOf, rimOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
@@ -317,6 +317,13 @@ const DAY = () => dayLong,
     return { az: a.az + (turn((b.az - a.az) * deg) / deg) * k, el: a.el + (b.el - a.el) * k };
   };
 /** What the light is now, and set it. */
+/** Which country a place lies in, over water too: the nearest land's. (Water belongs to none. On the bank through the flooded forest the eye hangs over it nearly all the way, and the light and the water stayed those of the
+ * country before, 2026-12-25.) */
+const countryAt = (x: number, z: number) => {
+  let b = grids.kind(x, z);
+  for (let r = 5; b === 255 && r < 170; r *= 1.7) for (let k = 0; b === 255 && k < 10; k++) b = grids.kind(x + r * Math.cos(k * 0.6283 + r), z + r * Math.sin(k * 0.6283 + r));
+  return b;
+};
 /** The light of the country we are in. */
 const clime = new Air();
 clime.on = !without("climes");
@@ -464,7 +471,7 @@ function draw(dt: number) {
   const here = watcher && { p: cam.position.clone(), q: cam.quaternion.clone() };
   if (watcher) cam.position.copy(watcher.p), cam.quaternion.copy(watcher.q), cam.updateMatrixWorld();
   dev!.run(renderer, scene, cam);
-  style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.main.depthTexture!, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
+  style!.draw({ renderer, world: scene, cam, mats: {}, sky, img: dev!.out.texture, depth: dev!.depth, W: dev!.out.width, H: dev!.out.height }, { png: false, flicker: false });
   if (here) cam.position.copy(here.p), cam.quaternion.copy(here.q), cam.updateMatrixWorld();
 }
 /** For a check: the wind, the clouds and the water stand still at this moment. */
@@ -598,7 +605,8 @@ function reorigin(far = 1200) {
   return true;
 }
 /** A sea of cloud at dawn, where we stand high over low land (air.ts): how high it lies and how much of it there is. It comes and goes over some ten seconds, and never comes up to us. */
-const sea = { on: !without("sea"), h: 0, k: 0 };
+/** And one that lies under a country at any hour (`under`): it is there by place, so nothing of it comes or goes as we walk. */
+const sea = { on: !without("sea"), h: 0, k: 0, under: undefined as ReturnType<typeof cloudUnder> };
 function clouds(dt: number, atOnce = false) {
   // (by where we stand: the camera is put there only when a frame is drawn)
   const y = under()(eye.x + origin.x, eye.z + origin.z) + eye.up + rise.now,
@@ -612,7 +620,12 @@ function clouds(dt: number, atOnce = false) {
   else sea.h += (h - sea.h) * (atOnce ? 1 : 1 - Math.exp(-dt / 14));
   const high = Math.min(130, 0.5 * up);
   sea.h = Math.min(sea.h, y - 28 - 0.5 * high);
-  dev?.sea(sea.h, sea.k, high, time);
+  const u = sea.under,
+    ramp = (v: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); },
+    off = u ? Math.hypot(eye.x + origin.x - u.x, eye.z + origin.z - u.z) : 1e9;
+  // (the hour's makes room for it, long before one could see both. By how high the eye is, too: where it hangs over the valley the ground below says nothing, and the cloud went out)
+  if (u && off < 12000) dev?.sea(u.h, sea.on ? ramp(off, 12000, 9500) * ramp(Math.max(y, cam.position.y) - u.h, 50, 90) : 0, 90, time, u);
+  else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
@@ -1340,7 +1353,7 @@ async function hop(at: number, mine: number): Promise<boolean> {
   stand({ x, z }, az, pitch);
   reorigin();
   here = lastPlace(at);
-  clime.go(grids.kind(x, z), 1);
+  clime.go(countryAt(x, z), 1);
   label(grids.kind(x, z), day());
   // (the light of that hour, and all that goes by where we stand, at once; the sky and its wind stay as they are)
   resets++;
@@ -1506,7 +1519,7 @@ function advance(dt: number) {
     light.lead(eye.x, eye.z, eye.yaw, 1 - Math.exp(-dt / 12));
     // (some 300 m from one country's light to the next one's; at a run no faster than in half a minute)
     const far = 1 - Math.exp(-Math.min(Math.hypot(eye.x - x0, eye.z - z0) / 130, dt / 9));
-    clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), far);
+    clime.go(countryAt(eye.x + origin.x, eye.z + origin.z), far);
     icy += ((nameOf(named) === "Blue ice" ? 1 : 0) - icy) * far;
     shine();
     if (ticks % 12 === 0) ahead = sunny({ x: eye.x + origin.x, z: eye.z + origin.z, az: eye.yaw }, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
@@ -1642,6 +1655,7 @@ async function start() {
   shaped(L.region && shapeOf(L, L.region));
   OWN.rimY.value = rimOf(L.route, ground);
   land.crown(tops());
+  sea.under = cloudUnder(ground);
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
@@ -1788,7 +1802,7 @@ let listed: (() => Promise<void>) | undefined,
   shows: Sight[] = [];
 if (typeof TRYING !== "undefined" && TRYING) {
   const row = $("new"),
-    light2 = () => (clime.go(grids.kind(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
+    light2 = () => (clime.go(countryAt(eye.x + origin.x, eye.z + origin.z), 1), shine(), dev?.set(moment.look, floor)),
     found = { sharp: true },
     SWITCHES: [string, () => boolean, (on: boolean) => void][] = typeof DIAGNOSING !== "undefined" && DIAGNOSING ? [
       ["Near shadows", () => found.sharp, (on) => ((found.sharp = on), light.reach(on ? (lite ? 50 : 80) : 4), sharpen(light.near), wood.anew(), low.anew())],
@@ -2370,7 +2384,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   sea,
   walker,
   about,
-  parts: { light, land, grass, grids, sky, cam, dev: () => dev },
+  parts: { light, land, grass, grids, sky, cam, herds, dev: () => dev },
   /** To try: how blades are shaded (plants.ts). */
   blade: BLADE.value,
   blade2: LEAN.value,

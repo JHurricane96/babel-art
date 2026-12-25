@@ -8,7 +8,7 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, shoreAt } from "./newlands";
+import { ALOFT, COAST, ISLES, LONG, type NewShape, aloft, aloftWay, canyon, coast, coastEdge, flood, floodStands, isleOutline, isleTop, moor, shoreAt, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
 
 const Z = ZONE;
@@ -39,7 +39,7 @@ export const REGIONS: Region[] = [
   { name: "High peaks", biomes: ["High peaks"], zones: { [Z.ALPINE]: 1.4, [Z.ICE]: 0.7, [Z.BOREAL]: 0.25, [Z.TUNDRA]: 0.5 }, keep: 0.6, rock: ROCK.GRANITE },
   // New ones (the owner, 2026-12-25), on trial: only in a day made with `trial`, and only along its way. After the twelve, for what is known by its number.
   { name: "Sea cliffs", biomes: ["Sea cliffs", "Tidal sand", "Fjord"], zones: { [Z.OCEANIC]: 1.1, [Z.CONTINENTAL]: 0.4, [Z.MEDITERRANEAN]: 0.4, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.LIMESTONE },
-  { name: "Great canyon", biomes: ["Great canyon"], zones: { [Z.DESERT]: 0.9, [Z.STEPPE]: 0.9, [Z.MEDITERRANEAN]: 0.5, [Z.SAVANNA]: 0.3 }, keep: "level", rock: ROCK.SANDSTONE },
+  { name: "Great canyon", biomes: ["Great canyon", "Canyon gardens"], zones: { [Z.DESERT]: 0.9, [Z.STEPPE]: 0.9, [Z.MEDITERRANEAN]: 0.5, [Z.SAVANNA]: 0.3 }, keep: "level", rock: ROCK.SANDSTONE },
   { name: "Misty moor", biomes: ["Misty moor"], zones: { [Z.OCEANIC]: 1.1, [Z.BOREAL]: 0.7, [Z.TUNDRA]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
   { name: "Flooded forest", biomes: ["Flooded forest"], zones: { [Z.RAINFOREST]: 1, [Z.MONSOON]: 0.9 }, keep: "level", rock: ROCK.MUDSTONE },
   // (cliff paths and floating islands, one land; and what lies below them)
@@ -877,7 +877,8 @@ export function placed(name: string, s: number, d: number): Placed | undefined {
   const [x, z, dx, dz] = o.way.spot(o.way.of(s)), out: [number, number] = [dz * o.side, -dx * o.side];
   return { x: x + out[0] * d, z: z + out[1] * d, on: [dx, dz], out, side: o.side };
 }
-const COASTS = AT["Sea cliffs"];
+const COASTS = AT["Sea cliffs"],
+  CANYONS = AT["Great canyon"];
 const ALOFTS = AT["Floating islands"];
 /** The floating islands, for whoever asks from on top of them (../vista/aloft.ts). Those on the way lie in its own measure, for their two ends are where the bridges want them; those one only sees keep their shape however the way bends. */
 function islands(): Top[] {
@@ -925,6 +926,14 @@ export function rimOf(route: Route | undefined, ground: (x: number, z: number) =
     from = p.to;
   }
   return -1e5;
+}
+/** So high over the land's edge (m): the islands' points nearly reach it, the deepest dip into it. (`ALOFT.cloud`, -205, left half of the valley to be seen.) */
+const CLOUD = -122;
+/** The sea of cloud under the floating islands: its middle, how high it lies, and how far from the middle it thins out (m). It is there by place, not by hour. To be asked once the land is set. */
+export function cloudUnder(ground: (x: number, z: number) => number) {
+  const mid = placed("Floating islands", LONG / 2, 0),
+    on = placed("Floating islands", 800, 0);
+  return mid && on && { x: mid.x, z: mid.z, h: ground(on.x, on.z) - aloftWay(800) + CLOUD, from: 3200, to: 5200 };
 }
 const SHAPES: Shape[] = [];
 for (const [n, f] of Object.entries<Shape>({ "Sand dunes": dunes, "Red rock towers": towers, "Mirror flats": mirror, "Golden plains": plains, "Jungle towers": karst, "Rice terraces": terraces, "Fire land": fire, "Blue ice": ice, "Flower hills": hills, "Giant forest": woods, "Red maple lakes": lakes, "High peaks": peaks, ...Object.fromEntries(Object.entries(BYWAY).map(([n, f]) => [n, byway(f)])) })) SHAPES[AT[n]] = f;
@@ -1230,6 +1239,11 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
           if (shoreAt(s, d)) return IDS[AT["Sea cliffs"]][1];
           if (s + 160 * (vnoise(x / 130, z / 130, 645) - 0.5) + 0.35 * Math.max(0, -d) > COAST.fjord[0] - 130) return IDS[AT["Sea cliffs"]][2];
         }
+      }
+      // (the gardens under the spring)
+      if (region[c] - 1 === CANYONS && depth[c] >= 2) {
+        const o = ways.get(region[c]);
+        if (o && (o.way.ask(x, z), springGreen(o.way.in(o.way.s), o.way.d * o.side, x, z) > 0.42)) return IDS[CANYONS][1];
       }
       // (the wood in the valley under the floating islands, and what is on the cliff paths. What is on the islands they say themselves: `islands`)
       if (region[c] - 1 === ALOFTS && depth[c] >= 2) {
