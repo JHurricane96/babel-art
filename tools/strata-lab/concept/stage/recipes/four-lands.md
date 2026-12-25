@@ -176,6 +176,19 @@ Animals: ibex on the ledges, mustangs on the plain: `BY: canyon: [[["ibex", 5, 1
 
 **The weakest point:** on the rim there is a plain to the left with nothing on it. Keep the way close to the edge, and the camera a little toward it.
 
+### Added for the second pass: the spring and the long overhang
+
+**The spring** (`SPRING`, `CANYON.spring` = 3240, was 2620). At 3240 and not further in, because the way is level only till 3350 and then climbs. A bay in the wall to the left, 236 m long and 116 m deep, its back wall upright.
+- Garden steps: five, each some 19 m deep, banks 3.6 to 4.2 m, from the way's height up to -99.6. `springGreen` says how green the ground is there. House, hut and palms: places in `SPRING`.
+- Water: it comes out at -59 on a ledge 28 m wide, falls 40 m into a pool 34 by 18 m (2.2 m deep), runs down in a bed 5 m wide with a fall at each bank, under the way (planks 11 m, `SPRINGPLANKS`), over the edge at d = 24 and down to the river.
+  `springWater(land)` gives its whole way as points. `canyon` returns the water's level there, else the river's.
+- Model, not land: the brow over the mouth, 38 m along, 13 high, 13 deep (`SPRING.brow`). Without it the ledge is a notch and no hollow.
+
+**The long overhang** (`OVERHANG`, s = 2290, in the far wall). 260 m long and not 150, because it is seen from 380 to 560 m away; at 150 it was a crack. In sight from the path from 1800 to 2260 without a break, always from above.
+- Land: two level floors (-97.5 for the back row, 18 m deep; -104 for the front, 30 m deep), an upright back wall, the drop before them. Above and below the wall stays as it grew.
+- Model: the roof, 260 m long, 44 m deep, 25 to 40 m thick, up to 19 m of room under it. `overhangRoof(ds, q)` gives its top and its underside everywhere, so it can be a mesh coloured by the ground's own shader, as the islands are.
+- `DWELLINGS`: 18 places with width and height; round ones are towers. A pier at 48 m and a highest point off the middle are there on purpose: an even bow with a row of houses in it looked like a mouth with teeth.
+
 ## 3. Misty moor
 
 **What it is in one look:** wide, low and quiet; brown and violet; black water that shows the sky; old stones. A rest between two loud lands, so let it be shorter than the others.
