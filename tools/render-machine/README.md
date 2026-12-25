@@ -103,6 +103,10 @@ Then, with the claude-artifacts tools:
    `desk/now` says `usedMB` of `ofMB`. **Never delete a job's document yourself:** its files stay behind and belong to nobody (440 MB of them after the first day). Mark only your own jobs, and not one the owner may still want to look at there: tell them, or send them the file. A file or parts uploaded for a job that was never
    sent belong to nobody: `delete_asset` them, or `db_write` `delete`, yourself.
 
+- **Films keep their quality, however long** (the owner's wish, 2026-12-25): 16 Mbit/s at 1920x1080, some 120 MB a minute. A file may have 32 MiB on claude.ai, so a film goes on in a further file after 28 MB, each begun
+  with a whole picture: `climb-1.mp4`, `climb-2.mp4`..., in order in `results`. Fetch them all, then join them without coding them again (the job's `log` has this line ready):
+  `for f in climb-1.mp4 climb-2.mp4; do echo "file '$f'"; done >list; ffmpeg -f concat -i list -c copy climb.mp4`. A film of one file is `climb.mp4` as before. See that there is room (`desk/now`), and mark the
+  job `clear` as soon as you have the files. `pack.mjs --secs=62` says beforehand what it will come to.
 - **How soon:** the page asks for jobs every five seconds, out of view too, and takes them in the order in which they came to it. Write the real time in `at` (`date -u`): it is only shown and sorted by, but
   invented times confuse whoever looks. (Before version 4,
   2026-12-24 03:32 UTC, one waited more than 40 s with nothing else going on, and one failed because its code could not be fetched at the first try.) One job is drawn at a time: most of a wait is the job before.
