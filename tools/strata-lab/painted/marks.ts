@@ -47,7 +47,9 @@ const MARKS: Record<string, () => Piece[][]> = {
   },
   "Great canyon": () => [
     // (its wall's face lies 1.5 m behind its middle; one sees it from the bench)
-    [{ model: "giantbones", seed: 0, params: { wall: 0 }, s: CANYON.bones, d: -17.2, up: -0.4 }],
+    [{ model: "giantbones", seed: 0, params: { wall: 0 }, s: CANYON.bones, d: -17.2, up: -0.4 },
+      // (and who digs them out)
+      { model: "folk-hoe", s: CANYON.bones - 11, d: -7.5, round: 2.4 }, { model: "folk-hoe-2", s: CANYON.bones + 5, d: -8.5, round: 1.7 }, { model: "folk-pails", s: CANYON.bones + 15, d: -6, round: 0.4 }],
     // (from the rim over to a piece of the plain that was left standing: newlands.ts, `CANYON.lookout`)
     ...[-1, 1].map((k): Piece[] => { const [ss, , gap, by] = CANYON.lookout, { span, sag, up, out } = ROPE(rimAt(ss + k * by), gap); return [{ model: "ropebridge", seed: 0, params: { span, sag }, up, s: ss + k * by, d: out(0), to: "out", at: "rim" }]; }),
     [{ model: "cairn", seed: 2, s: CANYON.lookout[0] + 14, d: rimAt(CANYON.lookout[0] + 14) + CANYON.lookout[2] + 33, size: 1.4 }],
@@ -80,7 +82,9 @@ const MARKS: Record<string, () => Piece[][]> = {
       // (further out: two more houses, and two more nets, one down and one up)
       { model: "stilthut", seed: 1, s: 2296, d: 84, to: "out", round: 3.4, at: "water" }, { model: "stilthut", seed: 0, s: 2352, d: 88, to: "out", round: 2.8, at: "water" }, { model: "levernet", seed: 1, params: { up: 0.1 }, s: 2436, d: 30, to: "out", round: 0.3, at: "water" }, { model: "levernet", seed: 2, params: { up: 0.9 }, s: 2222, d: 36, to: "out", round: -0.2, at: "water" },
       { model: "flatboat", seed: 2, s: 2338, d: 33, at: "water", round: 1.2, afloat: true }, { model: "flatboat", seed: 1, s: 2362, d: 43, at: "water", round: 2.6, afloat: true }] as Piece[],
-    [{ model: "drownedshrine", seed: 1, s: 1700, d: 26, to: "out", round: Math.PI, at: "water" }],
+    [{ model: "drownedshrine", seed: 1, s: 1700, d: 26, to: "out", round: Math.PI, at: "water" }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: 1690, d: 19, at: "water" }, { model: "polelantern", seed: 3, params: { lit: 1 }, s: 1713, d: 21, at: "water" }],
+    // (the lotus is harvested before the drowned stair)
+    [{ model: "lotusbed", seed: 3, s: 3622, d: 24, at: "water" }, { model: "lotusbed", seed: 4, s: 3646, d: 33, at: "water" }, { model: "lotusbed", seed: 5, s: 3672, d: 23, at: "water" }, { model: "flatboat", seed: 0, s: 3634, d: 29, round: 0.6, at: "water", afloat: true }, { model: "flatboat", seed: 1, s: 3660, d: 27, round: 2.3, at: "water", afloat: true }, { model: "flatboat", seed: 2, s: 3648, d: 45, round: 1.4, at: "water", afloat: true }],
   ],
   // (each island its own: newlands.ts, `ISLES`, whose middles lie on the way at 1835, 1989, 2229, 2505, 2723 and 2901 m. Doors look at the way; the orchard's steps and the lake lie on its other side)
   "Floating islands": () => [
