@@ -247,6 +247,14 @@ const hauling = (o: Own): Folk => {
   };
 };
 
+/** Where a staff's foot is over a walk: put down ahead, left behind, swung forward (once in two steps). */
+export const foot = (u: number, long: number): V3 => {
+  const p = ((u - 0.5) % 1 + 1) % 1,
+    half = 0.31 * long;
+  if (p < 0.62) return [0.34 + lerp(half, -half, p / 0.62), 0, 0.3];
+  const s = (p - 0.62) / 0.38;
+  return [0.34 + lerp(-half, half, s * s * (3 - 2 * s)), 0.13 * Math.sin(Math.PI * s), 0.3 + 0.05 * Math.sin(Math.PI * s)];
+};
 /** In a long robe, a tall staff in one hand: at the head of a caravan. Waiting, both hands on the staff. */
 const leading = (o: Own): Folk => {
   const rest = (u: number): Doing => {
@@ -256,14 +264,6 @@ const leading = (o: Own): Folk => {
       hip: [0.012 * on, 0.89 - 0.006 * on, 0.016 - 0.03 * on], bend: 0.1 + 0.08 * on, head: 0.03, turn: beats(u, [0, 0, 0.1, 0.1, 0.1, 0, 0, -0.16, -0.16, -0.16, 0, 0]), face: beats(u, [0, 0, 0.62, 0.62, 0.62, 0.1, 0.1, -0.85, -0.85, -0.85, 0, 0]),
       feet: [[0.05, 0.08, 0.12], [-0.06, 0.08, -0.12]], toes: [0, 0], hands: [[0.33, 1.2, 0.09], [0.32, 1.1, 0.03]],
     };
-  };
-  // where the staff's foot is over the walk: put down ahead, left behind, swung forward (once in two steps)
-  const foot = (u: number, long: number): V3 => {
-    const p = ((u - 0.5) % 1 + 1) % 1,
-      half = 0.31 * long;
-    if (p < 0.62) return [0.34 + lerp(half, -half, p / 0.62), 0, 0.3];
-    const s = (p - 0.62) / 0.38;
-    return [0.34 + lerp(-half, half, s * s * (3 - 2 * s)), 0.13 * Math.sin(Math.PI * s), 0.3 + 0.05 * Math.sin(Math.PI * s)];
   };
   return {
     ...o,

@@ -94,7 +94,7 @@ const ropebridge: Model = (seed, P) => {
 // ------------------------------------------------------------ the giant's bones
 
 /** Cream, ochre, lilac, sage, and the dark of a soft bed: the canyon's own bands. */
-const BANDS = ["#e8d2a2", "#d6a254", "#bd93a6", "#a3a181", "#805a62", "#dcb97c"].map(hex),
+const BANDS = ["#e2cda2", "#d3b78c", "#bda4a8", "#dac297", "#c4a593", "#e0c99c"].map(hex),
   BONE = colours("#a08a68", "#d8c6a0", "#efe4c8");
 /** They lie along x, seen from +z, in a piece of the wall 57 m long and 19 m high whose rim goes back 3 to 8 m: the wall's own face belongs at about z = -1.5; y 0 the ground before it. `long`: 46 m. */
 const giantbones: Model = (seed, P) => {
@@ -119,21 +119,22 @@ const giantbones: Model = (seed, P) => {
       const y = (i + f) * 1.9 - 40 - wave(x),
         hard = h1(i * 3.7 + ph),
         out = (hard - 0.5) * 1.5 * (f > 0.05 && f < 0.95 ? 1 : 0.25) + 0.35 * Math.sin(x * 0.5 + i * 1.3) * Math.sin(x * 0.21 + i) + (detail === 2 ? 0.22 * (h1(Math.floor(x / 2.6 + h1(i) * 3) * 1.7 + i * 7.1) - 0.5) : 0),
-        z = out * 0.7 - 0.15 - 0.4 * Math.exp(-(((x + 3) / 13) ** 2) - ((y - 8) / 6) ** 2),
+        z = out * 0.5 * smooth(1, 0.7, edge(x, y)) - 0.15 - 0.4 * Math.exp(-(((x + 3) / 13) ** 2) - ((y - 8) / 6) ** 2),
         e = edge(x, y);
-      return at(x, y, lerp(z, -3, smooth(0.84, 1, e)) - 5 * smooth(1, 1.12, e));
+      return at(x, y, lerp(z, -3, smooth(0.78, 1, e)) - 11 * clamp((e - 1) / 0.28) ** 1.4);
     },
-    xs = breaks(-31, 31, [7.8, 3.2, 1.35][detail]),
+    xs = breaks(-35, 35, [7, 3.5, 1.4][detail]),
     parts = [[0], [0, 0.5], [0, 0.14, 0.84]][detail];
   for (let i = 19; i < 32; i++) {
-    const col = mix(bands[Math.floor(6 * h1(i * 5.3 + Math.floor(ph)))], bands[(i + 6) % 6], 0.25);
+    // (a band is two or three beds thick, and at its ends it is the wall's own pale sand)
+    const col = mix(bands[Math.floor(6 * h1(Math.floor((i + 1) / 2.5) * 5.3 + Math.floor(ph)))], bands[i % 6], 0.18);
     for (let r = 0; r < parts.length; r++)
       for (let j = 0; j + 1 < xs.length; j++) {
         const f0 = parts[r],
           up = r + 1 < parts.length ? [i, parts[r + 1]] : [i + 1, 0],
           q = [face(xs[j], i, f0), face(xs[j + 1], i, f0), face(xs[j + 1], up[0], up[1]), face(xs[j], up[0], up[1])];
-        if (q.every((p) => edge((p[0] * flip) / k, p[1] / k) > 1.12)) continue;
-        facet(m, q, [0, 0, 1], (p) => tone(col, mottle(p, 5, ph) * (0.88 + 0.12 * smooth(-1, 3, p[1] / k))), (p) => clamp(0.75 + 0.3 * (p[2] / k)), 0.45);
+        if (q.every((p) => edge((p[0] * flip) / k, p[1] / k) > 1.28)) continue;
+        facet(m, q, [0, 0, 1], (p) => tone(mix(col, bands[0], 0.85 * smooth(0.6, 0.98, edge((p[0] * flip) / k, p[1] / k))), mottle(p, 5, ph) * (0.92 + 0.08 * smooth(-1, 3, p[1] / k))), (p) => clamp(0.75 + 0.3 * (p[2] / k)), 0.45);
       }
   }
   // ---- the bones

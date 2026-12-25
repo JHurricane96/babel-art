@@ -6,7 +6,7 @@ import { barky, broad } from "./painted-forms";
 import { bloom, floating, pad } from "./painted-cover";
 import { breaks, built, quad, sheet, stick, timber, turned, yard, type Yard } from "./painted-homes";
 import { colours, curve, dab, detailOf, h1, habitOf, mottle, r_ } from "./painted-kit";
-import type { MeshData, Model } from "./types";
+import type { MeshData, Model, Params } from "./types";
 
 const DEEP = 2.5;
 
@@ -243,13 +243,10 @@ function hooded(Y: Yard, w: Who) {
     if (Y.detail === 2) turned(Y, hand, [[0.03, -0.05], [0.04, 0], [0.02, 0.05]], 5, () => SKINS[1]);
   }
 }
-/** A flat boat for still water, 5 to 6.4 m long along x, its bow to +x: turned-up ends, three thwarts. `crew: 0` nobody aboard. */
-const flatboat: Model = (seed, P) => {
-  const Y = yard(seed, P),
-    habit = habitOf(seed),
-    L = [5.8, 5.2, 6.4, 5.4, 5, 6.2][habit],
+/** The boat itself, y 0 the water: how long and how wide it is. */
+export function flatHull(Y: Yard, habit: number, P: Params): { L: number; W: number } {
+  const L = [5.8, 5.2, 6.4, 5.4, 5, 6.2][habit],
     W = [1.32, 1.24, 1.46, 1.2, 1.18, 1.5][habit],
-    crew = Number(P.crew ?? 1),
     paint = hex(String(P.tint ?? ["#8a6a3c", "#6f5a44", "#7d5a3a", "#6a6252", "#8d7a4a", "#5f5a4c"][habit])),
     band = hex(["#c2a13c", "#a0522f", "#4f7a72", "#94815a", "#a8762c", "#8f3f32"][habit]),
     wood = colours("#5b4b3a", "#7f6a50", "#a38c6c"),
@@ -273,6 +270,14 @@ const flatboat: Model = (seed, P) => {
   for (let i = 0; i + 1 < ts.length; i++) quad(Y.m, [inner(ts[i], -1), inner(ts[i + 1], -1), inner(ts[i + 1], 1), inner(ts[i], 1)], UP, tone(wood[0], 0.86 + 0.2 * h1(i * 2.3)), 0.6);
   for (const t of [0, 1]) quad(Y.m, [side(t, 0, -1), side(t, 1, -1), side(t, 1, 1), side(t, 0, 1)], [2 * t - 1, 0.1, 0], tone(band, 0.9)), timber(Y, add(side(t, 1, -1), [0, 0.02, 0]), add(side(t, 1, 1), [0, 0.02, 0]), 0.12, 0.07, wood[2]);
   for (const t of [0.2, 0.5, 0.78]) { const p = side(t, 0.72, 1, 0.04); timber(Y, p, [p[0], p[1], -p[2]], 0.24, 0.045, tone(wood[2], 0.94)); }
+  return { L, W };
+}
+/** A flat boat for still water, 5 to 6.4 m long along x, its bow to +x: turned-up ends, three thwarts. `crew: 0` nobody aboard. */
+const flatboat: Model = (seed, P) => {
+  const Y = yard(seed, P),
+    habit = habitOf(seed),
+    crew = Number(P.crew ?? 1),
+    { L, W } = flatHull(Y, habit, P);
   const X = (t: number) => (t - 0.5) * L,
     pole = (a: V3, b: V3) => stick(Y, a, b, [0.034, 0.028, 0.024][Y.detail], [0.034, 0.028, 0.02][Y.detail], hex("#a3905f")),
     basket = (x: number, z: number, r: number, full: V3) => {
