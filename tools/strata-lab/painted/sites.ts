@@ -261,7 +261,12 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   if ((kind === "hamlet" || kind === "lone") && BIOMES[biome]?.name === "Great canyon") kind = "wayside";
   // (and no rock hangs before its wall, or in the fjord: each of these has a great thing of its own)
   if (kind === "skystone" && NO_SKYSTONE.has(BIOMES[biome]?.name ?? "")) return undefined;
-  if (kind === "mark") {
+  if (kind === "mark" && of!.startsWith("lookout:")) {
+    // (at the top of a climb: road.ts, `plots`. The land is seen toward its x)
+    const [q, az, x, z] = of!.split(":").slice(1).map(Number);
+    parts.push({ model: "painted-lookout", seed: q, params: {}, x, y: ground(x, z), z, fx: Math.sin(az), fz: Math.cos(az), fine: 2 });
+    taken.push([x, z, 2.4]);
+  } else if (kind === "mark") {
     const l = marksOf(of!);
     if (!l?.length) return undefined;
     for (const { r, ...p } of l) p.model.startsWith("folk-") ? folk.push({ kind: p.model, x: p.x, z: p.z, fx: p.fx, fz: p.fz }) : (parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]));

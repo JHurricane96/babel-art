@@ -333,6 +333,19 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
     while (out.some((q) => q.s === s)) s += 0.5;
     out.push({ s, seed: 1 + out.length, nth: 0, kind: "mark", as: `mark:${name}`, x, z, r: l.reduce((a, p) => Math.max(a, p.r + Math.hypot(p.x - x, p.z - z)), 0) });
   }
+  // (at the top of each climb something small that others left there, beside the path and toward the view: no two alike in a day. Not where a deck leads: that place has its own)
+  (R.climbs ?? []).forEach((c, k) => {
+    if (R.decks?.some((d) => d.mid > c.from && d.mid < c.to)) return;
+    const [x, z] = pointAt(R.way, R.at, c.top), h = ground(x, z), near = R.way.filter(([a, b]) => Math.hypot(a - x, b - z) < 40);
+    let best: [number, number] | undefined, least = 0.75;
+    for (let a = -5; a <= 5; a++) for (const r of [4.5, 5.5, 7]) {
+      const px = x + r * Math.sin(c.az + a * 0.26), pz = z + r * Math.cos(c.az + a * 0.26), lie = [[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].map(([p, q]) => ground(px + p, pz + q)),
+        v = Math.max(...lie) - Math.min(...lie) + 0.03 * Math.abs(a) + 0.02 * r;
+      if (v < least && Math.abs(lie[0] - h) < 1 && near.every(([p, q]) => Math.hypot(p - px, q - pz) > 3.4)) (least = v), (best = [px, pz]);
+    }
+    const first = Math.floor(4 * hash2(seed, 5, 877));
+    if (best) out.push({ s: c.top, seed: 1 + out.length, nth: 0, kind: "mark", as: `lookout:${((first + k) % 4) + 4 * (k & 1)}:${c.az.toFixed(3)}:${best[0].toFixed(2)}:${best[1].toFixed(2)}`, x: best[0], z: best[1], r: 2.4 });
+  });
   // (what one walks on is built too)
   for (const d of R.decks ?? []) {
     if (!d.site) continue;
