@@ -260,14 +260,24 @@ export const ISLES: readonly Aloft[] = [
   { s: 2634, d: 0, r: 62, h: 90, kind: "ruin", way: true }, { s: 2790, d: 0, r: 70, h: 90, kind: "ruin", way: true }, { s: 3274, d: 0, r: 350, h: 86, kind: "gardens", way: true },
   // and those one only sees, from a needle to a table: higher and lower, near and far, to both sides, none over another
   { s: 640, d: 210, r: 50, h: 128, kind: "wood" }, { s: 980, d: 340, r: 74, h: 190, kind: "meadow" }, { s: 1190, d: 190, r: 26, h: 96, kind: "rock" },
-  { s: 1480, d: -120, r: 17, h: 122, kind: "rock" }, { s: 1560, d: 230, r: 30, h: 22, kind: "rock" }, { s: 1700, d: -400, r: 150, h: 150, kind: "wood" }, { s: 1770, d: 420, r: 92, h: -34, kind: "lake" }, { s: 2010, d: -170, r: 34, h: 40, kind: "meadow" },
-  { s: 2170, d: 560, r: 58, h: 236, kind: "wood" }, { s: 2290, d: -330, r: 104, h: 132, kind: "lake" }, { s: 2520, d: -150, r: 22, h: 108, kind: "rock" }, { s: 2720, d: 230, r: 80, h: 158, kind: "orchard" }, { s: 2700, d: -260, r: 44, h: 10, kind: "wood" },
+  { s: 1480, d: -120, r: 17, h: 122, kind: "rock" }, { s: 1560, d: 230, r: 30, h: 22, kind: "rock" }, { s: 1560, d: -640, r: 150, h: 44, kind: "wood" }, { s: 1770, d: 420, r: 92, h: -34, kind: "lake" }, { s: 2010, d: -170, r: 34, h: 40, kind: "meadow" },
+  { s: 2170, d: 560, r: 58, h: 236, kind: "wood" }, { s: 3620, d: -640, r: 104, h: 132, kind: "lake" }, { s: 2520, d: -150, r: 22, h: 108, kind: "rock" }, { s: 2720, d: 230, r: 80, h: 158, kind: "orchard" }, { s: 2700, d: -260, r: 44, h: 10, kind: "wood" },
   { s: 2960, d: 340, r: 128, h: 30, kind: "lake" }, { s: 3130, d: 130, r: 28, h: -26, kind: "rock" }, { s: 3390, d: 250, r: 84, h: 128, kind: "meadow" }, { s: 3560, d: 120, r: 20, h: 112, kind: "rock" }, { s: 3300, d: -480, r: 70, h: 176, kind: "wood" }, { s: 3900, d: -230, r: 52, h: 96, kind: "wood" }, { s: 4130, d: -360, r: 90, h: 4, kind: "meadow" },
 ];
 /** The bridges: from where to where along the way (m), and how much each hangs through in its middle. */
 export const BRIDGES: readonly (readonly [number, number, number])[] = [[1290, 1338, 2.2], [1418, 1474, 2.6], [1854, 1916, 3.2], [2516, 2572, 2.8], [2696, 2720, 0.8], [2860, 2924, 3], [3624, 3740, 5]];
 /** How high the way goes: on the walls, on the islands, and (as a straight line, without its sag) on the bridges. */
 export const aloftWay = (s: number) => line([[0, 0], [420, 6], [1240, 62], [1290, 62], ...ISLES.filter((o) => o.way).flatMap((o): [number, number][] => [[o.s - o.r + 2, o.h], [o.s + o.r - 2, o.h]]), [3740, 80], [3790, 80], [4560, 6], [5000, 0]], s);
+/** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 2.1 to 3 m of
+ * air (the concept session's measure: at 5 m nobody believes the leap); in the middle a larger one, to wait for the last. */
+export const STONES: readonly { s: number; d: number; h: number; r: number }[] = (() => {
+  const [from, to] = BRIDGES[BRIDGES.length - 1], rest = 8, n = 17,
+    size = (i: number) => (i === rest ? 5.4 : 1.55 + 1.5 * hash2(i, 1, 681)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
+    lay = (air: number) => { const l: { s: number; d: number; h: number; r: number }[] = []; let s = from + 0.4 + air + size(0); for (let i = 0; i < n; i++) { if (i) { const g = size(i - 1) + size(i) + air * (0.88 + 0.24 * hash2(i, 2, 681)), e = side(i) - side(i - 1); s += Math.sqrt(g * g - e * e); } l.push({ s, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: size(i) }); } return l; };
+  // (so much air that the last is as far from the wall as they are from each other)
+  let lo = 0.5, hi = 6; for (let k = 0; k < 40; k++) { const air = (lo + hi) / 2, l = lay(air), e = l[n - 1]; if (e.s + e.r + air + 0.4 > to) hi = air; else lo = air; }
+  return lay(lo);
+})();
 /** How wide the shelf is on the side of the drop (m from the way): mostly a cart's width, here and there a green place where one can sit down; and wide pastures at both ends of the land. */
 const shelfAt = (s: number) => 6.2 + 5 * vnoise(s / 19, 3.5, 638) + 34 * smooth(0.6, 0.86, vnoise(s / 118, 1.5, 621)) + 150 * smooth(470, 90, s) + 150 * smooth(4510, 4890, s);
 /** From the rim down, as a share of the whole depth: the wall is upright for 200 m, with two broken ledges, and has a wooded slope of what has fallen at its foot. And from the foot of the upper wall up (m). A page that asks the land every 16 m must find it too: so no step is lower than 60 m. */

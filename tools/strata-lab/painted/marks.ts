@@ -141,9 +141,11 @@ const MARKS: Record<string, () => Piece[][]> = {
     [who(5, "folk-hoe", 24, -28, 1.1), who(5, "folk-hoe-2", 44, -44, 2.7), who(5, "folk-sit-2", 66, -24, 1.4), who(5, "folk-child", 58, -15, 4.4), who(5, "folk-hoe", 108, -32, 0.3)],
     [{ model: "windmill", seed: 1, params: { lit: 0.4 }, s: 3268, d: -128, to: "out", size: 1.1 }],
     [{ model: "moorhut", seed: 1, params: { lit: 1 }, s: 3560, d: -36, to: "out" }],
+    // the mountain that has come apart: seen from the first bridge on (the concept session's idea, 2026-12-25; it stands here so that one can judge it at its size, and goes again if the owner takes another)
+    [{ model: "cloven", s: 2720, d: -830, at: "air", up: -90 }],
     // (and lights on some that one only sees)
-    [{ model: "timberhouse", seed: 1, params: { lit: 0.6 }, s: 1690, d: -330, to: "out", round: 0.4 }, { model: "timberhouse", seed: 3, params: { lit: 0.6 }, s: 1722, d: -346, to: "out", round: 1 }, { model: "firetower", seed: 3, params: { lit: 1 }, s: 1752, d: -300, size: 1.5 }],
-    [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, s: 2246, d: -352, to: "out" }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, s: 2262, d: -378, to: "out", round: 0.7 }],
+    [{ model: "timberhouse", seed: 1, params: { lit: 0.6 }, s: 1548, d: -574, to: "out", round: 0.4 }, { model: "timberhouse", seed: 3, params: { lit: 0.6 }, s: 1584, d: -588, to: "out", round: 1 }, { model: "firetower", seed: 3, params: { lit: 1 }, s: 1614, d: -556, size: 1.5 }],
+    [{ model: "timberhouse", seed: 0, params: { lit: 0.6 }, s: 3576, d: -662, to: "out" }, { model: "timberhouse", seed: 2, params: { lit: 0.6 }, s: 3592, d: -688, to: "out", round: 0.7 }],
     [{ model: "castle", seed: 1, s: 2170, d: 560, size: 0.9 }],
     [{ model: "windmill", seed: 5, s: 2722, d: 214, to: "out", size: 1.2 }],
     [{ model: "ruin", seed: 1, s: 980, d: 326, size: 2 }],
@@ -175,6 +177,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { skystone: 0, canyonroof: 60, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { skystone: 0, cloven: 0, canyonroof: 60, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));
