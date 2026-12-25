@@ -10,7 +10,7 @@ import type { Moment } from "./herd";
 import { PEOPLE, type Poses } from "./poses";
 
 /** How much larger than life each is drawn (the owner: small animals must be seen; trees here are smaller than life, too). */
-const LARGE: Record<string, number> = { bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, "camel-rider": 1.2, "camel-rider-2": 1.2, "camel-pack": 1.2, "camel-pack-pale": 1.2, "camel-pack-dark": 1.2, "folk-leader": 1.2, dogteam: 1.15, "folk-hauler": 1.2, oryx: 1.4, muskox: 1.3, fox: 1.8, hare: 2.1, boar: 1.35, piglet: 1.6, heron: 1.6, seal: 1.3, "seal-pale": 1.3, flamingo: 1.6, sheep: 1.35, "sheep-brown": 1.35, goat: 1.35, "goat-tawny": 1.35, cow: 1.15, "cow-pied": 1.15, donkey: 1.2, "donkey-pack": 1.2, hen: 1.9, "hen-pale": 1.9, cock: 1.9, elephant: 1.1, giraffe: 1.05, bear: 1.45, "bear-white": 1.45, "bear-white-cub": 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
+const LARGE: Record<string, number> = { buffalo: 1.3, "buffalo-egret": 1.3, egret: 1.5, bison: 1.2, pronghorn: 1.55, gazelle: 1.6, wildebeest: 1.35, zebra: 1.35, stag: 1.45, hind: 1.4, caribou: 1.4, ibex: 1.6, camel: 1.2, "camel-rider": 1.2, "camel-rider-2": 1.2, "camel-pack": 1.2, "camel-pack-pale": 1.2, "camel-pack-dark": 1.2, "folk-leader": 1.2, dogteam: 1.15, "folk-hauler": 1.2, oryx: 1.4, muskox: 1.3, fox: 1.8, hare: 2.1, boar: 1.35, piglet: 1.6, heron: 1.6, seal: 1.3, "seal-pale": 1.3, flamingo: 1.6, sheep: 1.35, "sheep-brown": 1.35, goat: 1.35, "goat-tawny": 1.35, cow: 1.15, "cow-pied": 1.15, donkey: 1.2, "donkey-pack": 1.2, hen: 1.9, "hen-pale": 1.9, cock: 1.9, elephant: 1.1, giraffe: 1.05, bear: 1.45, "bear-white": 1.45, "bear-white-cub": 1.45, wolf: 1.7, "horse-bay": 1.35, "horse-dun": 1.35, "horse-grey": 1.35, "horse-black": 1.35, walker: 1.12 };
 const large = (kind0: string, kind = kind0.replace("-lying", "")) => LARGE[kind] ?? LARGE[kind.replace(/\d+$/, "")] ?? 1.3;
 /** A herd: kinds and how many of each, and how close they keep (m, for the first). */
 /** Where the waders by the water are flamingos as often as herons. */
@@ -20,6 +20,10 @@ export const HOT = new Set<number>([ZONE.SAVANNA, ZONE.DESERT, ZONE.MEDITERRANEA
 export type Group = [string, number, number][];
 const HERONS: Group = [["heron", 1, 3]],
   FLAMINGOS: Group = [["flamingo", 9, 26]],
+  /** In the flooded forest: white egrets in the shallows, and buffalo to their bellies in the water, now and then with an egret on its back. */
+  EGRETS: Group = [["egret", 2, 6]],
+  BUFFALO: Group = [["buffalo", 2, 4], ["buffalo-egret", 1, 1]],
+  BATHING: Group = [["buffalo-lying", 2, 4], ["buffalo", 1, 2]],
   ELEPHANTS: Group = [["elephant", 4, 10]],
   GIRAFFES: Group = [["giraffe", 2, 6]],
   // (each coat a kind of its own, so that no two stand together the same)
@@ -88,6 +92,8 @@ export function herdsOf(kind: string): { group?: Group; biomes: number[] } {
 export interface Ground {
   origin: { x: number; z: number };
   height: (x: number, z: number) => number;
+  /** How deep the water is there (m; `height` tells its surface). */
+  deep: (x: number, z: number) => number;
   /** The biome there (255: water, or too far off to say). */
   kind: (x: number, z: number) => number;
   /** Whether there is only a film of water, that one walks through. */
@@ -305,6 +311,8 @@ export class Herds {
     }
     return false;
   };
+  /** Egrets: on the bank or in the shallows. */
+  private wades = (x: number, z: number) => this.shore(x, z) || (this.shoal(x, z) && this.g.deep(x, z) < 0.6);
   /** Where flamingos stand: in the shallows, a few steps from the bank. */
   private shoal = (x: number, z: number) => {
     const { kind, height } = this.g;
@@ -316,6 +324,14 @@ export class Herds {
     }
     return false;
   };
+  /** Where a buffalo stands: in water to its belly. */
+  private ford = (x: number, z: number) => {
+    if (this.g.kind(x, z) !== 255) return false;
+    const deep = this.g.deep(x, z);
+    return deep > 0.42 && deep < 1.05 && !this.g.crowns(x, z, 3);
+  };
+  /** (Its feet are on the bed; where that lies a little deeper it stands higher than its feet.) */
+  private belly = (x: number, z: number) => this.g.height(x, z) - (this.g.kind(x, z) === 255 ? Math.min(0.68, this.g.deep(x, z)) : 0);
   /** (In the water they stand a little under it.) */
   private sunk = (x: number, z: number) => this.g.height(x, z) - (this.g.kind(x, z) === 255 ? 0.16 : 0);
   /** Have a kind made ready. */
@@ -406,7 +422,7 @@ export class Herds {
       const R = (i: number) => hash2(seed, i + 40 * k, 733),
         size = large(kind),
         n = least + Math.floor((most - least + 0.99) * R(1)),
-        apart = ({ bison: 3.3, camel: 4.2, oryx: 2.8, muskox: 2.6, ibex: 2.5, gazelle: 2.5, hare: 1.8, piglet: 0.75, fox: 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, "bear-white": 3.4, "bear-white-cub": 1.4, wolf: 2.4, sheep: 1.25, "sheep-brown": 1.25, goat: 1.6, "goat-tawny": 1.6, cow: 2.8, "cow-pied": 2.8, hen: 0.55, "hen-pale": 0.55, cock: 0.55 }[kind.replace(/(-pale|-pack)*-lying$/, "")] ?? 3) * size,
+        apart = ({ buffalo: 4.4, "buffalo-egret": 4.4, "buffalo-lying": 4.2, egret: 3.4, bison: 3.3, camel: 4.2, oryx: 2.8, muskox: 2.6, ibex: 2.5, gazelle: 2.5, hare: 1.8, piglet: 0.75, fox: 3, heron: 4, flamingo: 0.85, elephant: 5.4, giraffe: 6.5, bear: 3.4, "bear-white": 3.4, "bear-white-cub": 1.4, wolf: 2.4, sheep: 1.25, "sheep-brown": 1.25, goat: 1.6, "goat-tawny": 1.6, cow: 2.8, "cow-pied": 2.8, hen: 0.55, "hen-pale": 0.55, cock: 0.55 }[kind.replace(/(-pale|-pack)*-lying$/, "")] ?? 3) * size,
         a = R(2) * 6.283,
         // (the second kind stands beside the first, some among them)
         off = k ? apart * 3.2 : 0,
@@ -729,9 +745,21 @@ export class Herds {
             if (this.shoal(x, z)) (waders = FLAMINGOS), (bank = [x, z, bs]);
           }
         }
+        // (the flooded forest has its own)
+        if (BIOMES[biome]?.name === "Flooded forest") {
+          let at: [number, number, number] | undefined;
+          // (buffalo stand where the way's own bank goes down into the water as a flat beach, a few steps to the side)
+          if (R(221) < 0.6)
+            for (let k = 0; k < 40 && !at; k++) {
+              const s = Math.max(w.along + 40, s0 + (R(230 + k) - 0.5) * EVERY), [x0, z0] = w.at(s), [x1, z1] = w.at(s + 4), l = Math.hypot(x1 - x0, z1 - z0) || 1, d = (k % 2 ? 1 : -1) * (6 + 6 * R(280 + k)), x = x0 + ((z1 - z0) / l) * d, z = z0 - ((x1 - x0) / l) * d;
+              if (this.ford(x, z) && this.ford(x + 2, z) && this.ford(x - 2, z + 1)) at = [x, z, s];
+            }
+          if (at) (bank = at), (waders = R(222) < 0.35 ? BATHING : BUFFALO);
+          else if (bank) waders = EGRETS;
+        }
         if ((g && !ready(g)) || (bank && !ready(waders))) break; // (its kinds are being made)
         this.done.add(i);
-        if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, this.met1 || Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS ? this.shoal : this.shore);
+        if (bank) this.put(waders, bank[0], bank[1], bank[2], i, now, this.met1 || Math.hypot(bank[0] - w.x, bank[1] - w.z) > 90 || !this.inView(w, bank[0], bank[1]), i * 37 + 5, waders === FLAMINGOS ? this.shoal : waders === BUFFALO || waders === BATHING ? this.ford : waders === EGRETS ? this.wades : this.shore);
         if (!g) continue;
         if (GOERS.has(g)) {
           const from = [110, 75, 40].map((b) => w.at(Math.max(w.along, s0 - b))),
@@ -838,7 +866,7 @@ export class Herds {
       const come = h.soft ? 1 - Math.min(1, (now - h.since) / 3) : 0,
         go = h.until === undefined ? 0 : Math.min(1, (now - h.until) / 1.5),
         fade = Math.max(come, go);
-      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer ? this.g.tread : h.kind === "flamingo" ? this.sunk : this.g.height);
+      h.band.tell(h.herd.animals.map((a, i): Seen => ({ at: (t) => a.at(t), size: a.size, who: h.who[i], fade })), now, this.g.origin, h.herd instanceof Wayfarer ? this.g.tread : h.kind === "flamingo" || h.kind === "egret" ? this.sunk : h.kind.startsWith("buffalo") ? this.belly : this.g.height);
     }
   }
 }

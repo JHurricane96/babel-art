@@ -149,7 +149,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     return shoulder(onWay, (a, b) => grids.height(a, b), ground1.kept, s, side);
   },
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), ledge: (a, b) => grids.ledge(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), ledge: (a, b) => grids.ledge(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
@@ -343,7 +343,7 @@ function shine() {
   // (a held light stands where it suits the place it was held at)
   light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
   // (lamps are lit toward evening, and when a storm makes it dark)
-  LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
+  LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour + clime.now.dusk - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
   light.open(opened);
 }
 let held = { az: 0, el: 20 };

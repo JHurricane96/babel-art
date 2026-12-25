@@ -231,8 +231,8 @@ const FLAMINGO: Wader = {
 };
 
 // ---- The grey heron, 0.95 m with its neck up: slate back, pale neck streaked down the front, black crest and shoulder, a dagger of a bill.
-const HR = { back: hex("#777c82"), pale: hex("#b9b6ae"), dark: hex("#2f3237"), plume: hex("#9a9d9f"), leg: hex("#77705e"), bill: hex("#a08d5c") };
-const HERON: Wader = {
+const GREY = { back: hex("#777c82"), pale: hex("#b9b6ae"), dark: hex("#2f3237"), plume: hex("#9a9d9f"), leg: hex("#77705e"), bill: hex("#a08d5c") };
+const heron = (HR: typeof GREY): Wader => ({
   body: [
     [-0.27, 0.075, 0.014, 0.014, 0.014, HR.back],
     [-0.2, 0.085, 0.045, 0.036, 0.04, HR.back],
@@ -300,11 +300,14 @@ const HERON: Wader = {
     each([3, 6, 13][k.detail], (t, i) => k.lock(k.B(0.19 - 0.05 * h1(i), 0.115 - 0.02 * h1(i + 2), 0.06 * (t - 0.5)), [0.12 - 0.3 * h1(i + 4), -1, 0.4 * (t - 0.5)], 0.11 + 0.04 * k.R(), 0.0085 * size, tone(HR.pale, 0.88 + 0.2 * k.R()), 0.03));
     each([2, 5, 11][k.detail], (t, i) => k.lock(k.B(0.02 - 0.1 * h1(i), 0.178 - 0.02 * h1(i + 2), 0.09 * (t - 0.5)), sub(k.B(-1, -0.3, 0.3 * (t - 0.5)), k.B(0, 0, 0)), 0.17 + 0.05 * k.R(), 0.01 * size, tone(HR.plume, 0.95 + 0.2 * k.R()), 0.02, 0.15));
   },
-};
+});
+const HERON = heron(GREY),
+  // the egret, white all over, black legged, with a yellow bill and long plumes
+  EGRET = heron({ back: hex("#c6c4bc"), pale: hex("#d0cec6"), dark: hex("#b9b8b2"), plume: hex("#d6d4cc"), leg: hex("#34302f"), bill: hex("#a8862f") });
 
 /** Triangles, far, middle and near. */
 export const waderBudget = [660, 1400, 3500];
-const WADERS: Record<string, Wader> = { flamingo: FLAMINGO, heron: HERON, ...TAME_BIRDS };
+const WADERS: Record<string, Wader> = { flamingo: FLAMINGO, heron: HERON, egret: EGRET, ...TAME_BIRDS };
 export const WADING = Object.fromEntries(
   Object.entries(WADERS).map(([name, b]) => {
     const at = (clip: ClipName, u: number) => wade(b, clip, u, 0).mesh.positions,

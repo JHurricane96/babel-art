@@ -31,7 +31,7 @@ const sits = (model: string, [s, d, h]: readonly [number, number, number]): Piec
 /** Pieces of rock that hang between the islands, from the size of a house to that of a table, clear of the islands, the bridges and the walls. */
 const loose = (): Piece[] => Array.from({ length: 70 }, (_, i): Piece => {
   const big = hash2(i, 1, 691) ** 1.8, s = 1690 + 1370 * hash2(i, 2, 691);
-  return { model: "skystone", seed: 40 + i, params: { size: 3.2 + 12 * big, trees: big > 0.6 ? 1 : 0 }, s, d: (hash2(i, 3, 691) < 0.5 ? -1 : 1) * (30 + 120 * hash2(i, 4, 691) ** 1.4), at: "air", up: -58 + 105 * hash2(i, 5, 691), round: i };
+  return { model: "skystone", seed: 40 + i, params: { size: 3.2 + 12 * big, trees: big > 0.6 ? 1 : 0, isle: 1 }, s, d: (hash2(i, 3, 691) < 0.5 ? -1 : 1) * (30 + 120 * hash2(i, 4, 691) ** 1.4), at: "air", up: -58 + 105 * hash2(i, 5, 691), round: i };
 }).filter((p) => ISLES.every((o) => Math.hypot(p.s - o.s, p.d - o.d) > o.r * 1.25 + 2 * Number(p.params!.size))).slice(0, 30);
 /** Bananas and reeds on the garden steps, by the water and away from it, never in it nor by the house. */
 const garden = (): Piece[] => Array.from({ length: 90 }, (_, i): [number, number] => [-104 + 208 * hash2(i, 1, 671), -20 - 84 * hash2(i, 2, 671)]).filter(([a, d]) => springGreen(CANYON.spring + a, d, a, d) > 0.6 && Math.abs(a - springRun(d)) > 5 && Math.hypot(a - SPRING.house[0], d - SPRING.house[1]) > 11 && Math.hypot(a - SPRING.hut[0], d - SPRING.hut[1]) > 9)
@@ -100,6 +100,9 @@ const MARKS: Record<string, () => Piece[][]> = {
       // (further out: two more houses, and two more nets, one down and one up)
       { model: "stilthut", seed: 1, s: 2296, d: 84, to: "out", round: 3.4, at: "water" }, { model: "stilthut", seed: 0, s: 2352, d: 88, to: "out", round: 2.8, at: "water" }, { model: "levernet", seed: 1, params: { up: 0.1 }, s: 2436, d: 30, to: "out", round: 0.3, at: "water" }, { model: "levernet", seed: 2, params: { up: 0.9 }, s: 2222, d: 36, to: "out", round: -0.2, at: "water" },
       { model: "flatboat", seed: 2, s: 2338, d: 33, at: "water", round: 1.2, afloat: true }, { model: "flatboat", seed: 1, s: 2362, d: 43, at: "water", round: 2.6, afloat: true }] as Piece[],
+    // (their gardens float before the village, side by side, with lanes between them for a boat)
+    [...[0, 1, 2, 3, 4, 5].map((i): Piece => ({ model: "floatgarden", seed: i, s: 2452 + 5.6 * i + (i % 2), d: 34 + 3 * ((i * 2) % 3), to: "out", round: Math.PI / 2 + 0.05 * (i % 3), at: "water" })), { model: "flatboat", seed: 0, s: 2466.4, d: 30, round: 1.5, at: "water", afloat: true }],
+    [...[0, 1, 2, 3].map((i): Piece => ({ model: "floatgarden", seed: i + 2, s: 2176 + 5.8 * i, d: 46 + 2 * (i % 3), to: "out", round: Math.PI / 2 - 0.06 * (i % 2), at: "water" })), { model: "flatboat", seed: 1, s: 2184.7, d: 36, round: 1.7, at: "water", afloat: true }],
     [{ model: "drownedshrine", seed: 1, s: 1700, d: 26, to: "out", round: Math.PI, at: "water" }, { model: "polelantern", seed: 1, params: { lit: 1 }, s: 1690, d: 19, at: "water" }, { model: "polelantern", seed: 3, params: { lit: 1 }, s: 1713, d: 21, at: "water" }],
     // (the lotus is harvested before the drowned stair)
     [{ model: "lotusbed", seed: 3, s: 3622, d: 24, at: "water" }, { model: "lotusbed", seed: 4, s: 3646, d: 33, at: "water" }, { model: "lotusbed", seed: 5, s: 3672, d: 23, at: "water" }, { model: "flatboat", seed: 0, s: 3634, d: 29, round: 0.6, at: "water", afloat: true }, { model: "flatboat", seed: 1, s: 3660, d: 27, round: 2.3, at: "water", afloat: true }, { model: "flatboat", seed: 2, s: 3648, d: 45, round: 1.4, at: "water", afloat: true }],

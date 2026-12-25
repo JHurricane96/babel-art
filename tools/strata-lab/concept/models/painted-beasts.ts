@@ -1,5 +1,6 @@
 // The painted land's grazing animals: the steppe's and the savanna's here, those of the woods, the north, the mountains and
 // the desert in painted-beasts-far.ts. How they are built and move is in beast-kit.ts.
+import { WET_BEASTS } from "./painted-beasts-wet";
 import { clamp, hex, lerp, mix, rng, smooth, sub, tone, type V3 } from "./mesh";
 import { add, build, each, ears, frame, poseAt, tail, type Build, type ClipName, type Posed } from "./beast-kit";
 import { FAR_BEASTS } from "./painted-beasts-far";
@@ -289,9 +290,9 @@ export interface Beast {
   budget?: number[];
   pose(clip: ClipName, u: number, detail: number): Posed;
 }
-const STANDING: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...WASTE_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS, ...CARAVAN };
+const STANDING: Record<string, Build> = { bison: BISON, pronghorn: PRONGHORN, gazelle: GAZELLE, wildebeest: WILDEBEEST, zebra: ZEBRA, ...HORSES, ...FAR_BEASTS, ...WASTE_BEASTS, ...GREAT_BEASTS, ...TAME_BEASTS, ...WET_BEASTS, ...CARAVAN };
 /** Those that lie down where the others graze. */
-const RESTING = ["camel", "camel-pale", "camel-pack", "camel-pack-pale", "camel-pack-dark", "cow", "cow-pied", "sheep", "bison", "wildebeest", "hind", "caribou", "oryx", "muskox"];
+const RESTING = ["camel", "camel-pale", "camel-pack", "camel-pack-pale", "camel-pack-dark", "cow", "cow-pied", "sheep", "bison", "wildebeest", "hind", "caribou", "oryx", "muskox", "buffalo"];
 const BUILDS: Record<string, Build> = { ...STANDING, ...Object.fromEntries(RESTING.map((name) => [name + "-lying", { ...STANDING[name], rests: true }])) };
 export const BEASTS: Record<string, Beast> = Object.fromEntries(
   Object.entries(BUILDS).map(([name, b]) => {
