@@ -1,0 +1,278 @@
+// The way up. Once in the day the walk leaves the valley and climbs to a place high over it, with the land far below, and comes down to its road again. (The owner, 2026-12-24, of height in the countries we have: yes to
+// all; the High peaks first: "a way that climbs to a ledge".) The mountains were there; but the road looks for the easiest way through them, and never goes up. So here all the ground round the road is asked how it can
+// be climbed to, by somebody who goes no steeper than a path does; of what is reached that way the place is taken from which one looks down furthest over the land; and the path is cut into the mountainside
+// (vista/bench.ts), for a hillside too steep to stand on is where the views are. Found once, when the day's file is made (worlds.mjs): it takes some seconds. A page that finds no file has a day without a climb.
+import type { Climb } from "../vista/bench";
+import { pointAt } from "../vista/journey";
+import { G, biomeAt, ground, uncut } from "../vista/land";
+import { REGIONS, regionOf } from "./regions";
+import type { Road } from "./road";
+
+/** The countries that have one, for now. */
+const HIGH = ["High peaks"],
+  STEP = 12,
+  /** How far beside the road is looked (m). */
+  SIDE = 1100,
+  /** How steep the path may be, and the hillside it is cut into: steeper, and it would be a gallery. */
+  ALONG = 0.3,
+  ACROSS = 1.25,
+  /** Half the path's width, and that of the place at the top (m): the land is told every two metres. */
+  HALF = 2.7,
+  TOP = 6.5;
+type P2 = [number, number];
+interface Field {
+  x0: number;
+  z0: number;
+  w: number;
+  h: number;
+  H: Float32Array;
+  wet: Uint8Array;
+}
+/** The steps one can take on the lattice: to the eight around, and those between them two on. */
+const WAYS: [number, number, number][] = [];
+for (let dj = -2; dj <= 2; dj++)
+  for (let di = -2; di <= 2; di++) {
+    const [a, b] = [Math.abs(di), Math.abs(dj)];
+    if (Math.max(a, b) === 1 || (a === 2 && b === 1) || (a === 1 && b === 2)) WAYS.push([di, dj, Math.hypot(di, dj)]);
+  }
+
+/** What a bend costs, against so many metres of path: so it goes in long sweeps over the face of a mountain, with few bends, as paths do. (Without it the lattice's best way up is a staircase of small zigzags.) */
+const BEND = WAYS.map(([a, b]) => WAYS.map(([c, d]) => {
+  const t = Math.abs(Math.atan2(a * d - b * c, a * c + b * d));
+  return t < 0.1 ? 0 : 10 * t + 13 * t * t;
+}));
+/** From some places to all others within `most`, bends counted: what it costs, and the way there (from there back to where one came from). `dear`: ground that costs five times as much. */
+function sweep(F: Field, from: number[], most: number, dear?: Uint8Array): { cost: (k: number) => number; way: (k: number) => number[] } {
+  const { w, h, H, wet } = F,
+    n = WAYS.length,
+    // (a window round them)
+    R = Math.min(120, Math.ceil(most / STEP)),
+    fi = from.map((k) => k % w),
+    fj = from.map((k) => (k / w) | 0),
+    a0 = Math.max(3, Math.min(...fi) - R),
+    b0 = Math.max(3, Math.min(...fj) - R),
+    ww = Math.min(w - 4, Math.max(...fi) + R) - a0 + 1,
+    hh = Math.min(h - 4, Math.max(...fj) + R) - b0 + 1,
+    cost = new Float32Array(ww * hh * n).fill(1e9),
+    by = new Int32Array(ww * hh * n).fill(-1),
+    // (by whole metres: a list to each, and the lists one after another)
+    lists: number[][] = [],
+    put = (d: number, q: number) => (lists[d | 0] ??= []).push(q),
+    of = (i: number, j: number) => ((j - b0) * ww + i - a0) * n;
+  for (const k of from) for (let o = 0; o < n; o++) (cost[of(k % w, (k / w) | 0) + o] = 0), put(0, of(k % w, (k / w) | 0) + o);
+  for (let d = 0; d < Math.min(most, lists.length); d++)
+    for (let at = 0; lists[d] && at < lists[d].length; at++) {
+      const q = lists[d][at],
+        c = cost[q];
+      if ((c | 0) !== d) continue;
+      const o = q % n,
+        cell = (q - o) / n,
+        i = (cell % ww) + a0,
+        j = ((cell / ww) | 0) + b0,
+        k = j * w + i,
+        gx = (H[k + 1] - H[k - 1]) / (2 * STEP),
+        gz = (H[k + w] - H[k - w]) / (2 * STEP);
+      for (let p = 0; p < n; p++) {
+        const [di, dj, l] = WAYS[p],
+          ii = i + di,
+          jj = j + dj;
+        if (ii < a0 || jj < b0 || ii >= a0 + ww || jj >= b0 + hh) continue;
+        const t = jj * w + ii;
+        if (wet[t]) continue;
+        const up = Math.abs(H[t] - H[k]) / (l * STEP),
+          side = Math.abs(gx * -dj + gz * di) / l;
+        if (up > ALONG || side > ACROSS) continue;
+        const e = c + l * STEP * (1 + 2 * up + 1.2 * Math.max(0, side - 0.35)) * (dear?.[t] ? 5 : 1) + (c ? BEND[o][p] : 0),
+          z = of(ii, jj) + p;
+        if (e < cost[z] - 1e-3 && e < most) (cost[z] = e), (by[z] = q), put(e, z);
+      }
+    }
+  const best = (k: number) => {
+    const i = k % w,
+      j = (k / w) | 0;
+    if (i < a0 || j < b0 || i >= a0 + ww || j >= b0 + hh) return -1;
+    let m = of(i, j);
+    for (let o = 1; o < n; o++) if (cost[of(i, j) + o] < cost[m]) m = of(i, j) + o;
+    return m;
+  };
+  return {
+    cost: (k) => (best(k) < 0 ? 1e9 : cost[best(k)]),
+    way: (k) => {
+      const out: number[] = [];
+      for (let q = best(k); q >= 0; q = by[q]) {
+        const cell = Math.floor(q / n);
+        out.push((((cell / ww) | 0) + b0) * w + (cell % ww) + a0);
+      }
+      return out;
+    },
+  };
+}
+
+/** How far one looks down from a place, over the best sixth of the round (m), and which way that is; nothing where the land does not fall away at one's feet. */
+function outlook(x: number, z: number, y: number): { down: number; az: number } | undefined {
+  const falls = Array.from({ length: 12 }, (_, a) => y - ground(x + Math.sin((a * Math.PI) / 6) * 60, z + Math.cos((a * Math.PI) / 6) * 60));
+  if (!falls.some((f) => f > 28)) return;
+  const down = Array.from({ length: 24 }, (_, a) => {
+    const sx = Math.sin((a * Math.PI) / 12),
+      sz = Math.cos((a * Math.PI) / 12);
+    let ridge = -1e9,
+      sum = 0,
+      n = 0;
+    for (let r = 30; r < 2600; r *= 1.17) {
+      const g = ground(x + sx * r, z + sz * r),
+        up = (g - y - 1.7) / r;
+      // (what lies behind a ridge is not seen)
+      if (up >= ridge - 0.004 && r >= 150) (sum += y - g), n++;
+      ridge = Math.max(ridge, up);
+    }
+    return n > 3 ? sum / n : 0;
+  });
+  let best = 0,
+    az = 0;
+  for (let a = 0; a < 24; a++) {
+    const m = (down[a] + down[(a + 1) % 24] + down[(a + 2) % 24] + down[(a + 3) % 24]) / 4;
+    if (m > best && falls[Math.round((a + 1.5) / 2) % 12] > 22) (best = m), (az = ((a + 1.5) * Math.PI) / 12);
+  }
+  return best > 60 ? { down: best, az } : undefined;
+}
+/** The lattice's zigzag as a path: its corners rounded off, a point every 5 m. */
+function eased(w: P2[]): P2[] {
+  let p = w;
+  for (let go = 0; go < 4; go++) {
+    const q: P2[] = [p[0]];
+    for (let i = 0; i < p.length - 1; i++) {
+      const [a, b] = [p[i], p[i + 1]];
+      q.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+    }
+    p = [...q, p[p.length - 1]];
+    if (go) p = p.map((c, i) => (i && i < p.length - 1 ? [(p[i - 1][0] + 2 * c[0] + p[i + 1][0]) / 4, (p[i - 1][1] + 2 * c[1] + p[i + 1][1]) / 4] : c));
+  }
+  const at = [0];
+  for (let i = 1; i < p.length; i++) at.push(at[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  const n = Math.max(2, Math.round(at[at.length - 1] / 5));
+  return Array.from({ length: n + 1 }, (_, i) => pointAt(p, at, (at[at.length - 1] * i) / n));
+}
+/** A climb for this day, if there is one worth the way. `say`: what was looked at (sums/climbs.ts). */
+export function climb(R: Road, say?: (s: string) => void): Climb | undefined {
+  return uncut(() => find(R, say));
+}
+function find(R: Road, say?: (s: string) => void): Climb | undefined {
+  const end = R.at[R.at.length - 1],
+    // (not where the day begins, nor where it ends)
+    on: [number, number, number][] = [];
+  for (let s = 600; s < end - 2500; s += 24) {
+    const [x, z] = pointAt(R.way, R.at, s);
+    if (HIGH.includes(REGIONS[regionOf(biomeAt(x, z))]?.name ?? "")) on.push([x, z, s]);
+  }
+  if (on.length < 20) return void say?.("the road does not come through a high country");
+  const x0 = Math.min(...on.map((p) => p[0])) - SIDE,
+    z0 = Math.min(...on.map((p) => p[1])) - SIDE,
+    w = Math.ceil((Math.max(...on.map((p) => p[0])) + SIDE - x0) / STEP),
+    h = Math.ceil((Math.max(...on.map((p) => p[1])) + SIDE - z0) / STEP),
+    F: Field = { x0, z0, w, h, H: new Float32Array(w * h), wet: new Uint8Array(w * h) },
+    node = (x: number, z: number) => Math.round((z - z0) / STEP) * w + Math.round((x - x0) / STEP),
+    at = (k: number): P2 => [x0 + (k % w) * STEP, z0 + ((k / w) | 0) * STEP],
+    mark = new Map<number, number>();
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) (F.H[j * w + i] = ground(x0 + i * STEP, z0 + j * STEP)), (F.wet[j * w + i] = G.level > F.H[j * w + i] - 1.5 || G.river < G.rw * 3 + 60 ? 1 : 0);
+  for (const [x, z, s] of on) if (!F.wet[node(x, z)]) mark.set(node(x, z), s);
+  const first = sweep(F, [...mark.keys()], 3200),
+    seen: { k: number; down: number; az: number; worth: number }[] = [];
+  for (let j = 6; j < h - 6; j += 2)
+    for (let i = 6; i < w - 6; i += 2) {
+      const k = j * w + i,
+        c = first.cost(k);
+      if (c > 3000 || c < 250) continue;
+      const [x, z] = at(k),
+        v = outlook(x, z, F.H[k]);
+      if (!v) continue;
+      // (worth the way is how far one looks down, and how far one has come up: a brink right beside the road is no climb)
+      const way = first.way(k),
+        up = F.H[k] - F.H[way[way.length - 1]];
+      if (up > 50) seen.push({ k, ...v, worth: 0.6 * Math.min(v.down, 260) + Math.min(up, 190) - c / 25 });
+    }
+  seen.sort((a, b) => b.worth - a.worth);
+  const tried: number[] = [];
+  for (const v of seen) {
+    const [x, z] = at(v.k);
+    if (tried.length >= 60) break;
+    if (tried.some((k) => Math.hypot(at(k)[0] - x, at(k)[1] - z) < 60)) continue;
+    tried.push(v.k);
+    const c = path(R, F, v, mark, at, first, say);
+    if (typeof c !== "string") return c;
+    say?.(`not at ${x.toFixed(0)}, ${z.toFixed(0)} (${v.down.toFixed(0)} m down): ${c}`);
+  }
+  say?.(`none of ${tried.length} high places will do`);
+}
+/** A piece of path, from one end to the other. */
+interface Leg {
+  q: P2[];
+  y: number[];
+  at: number[];
+}
+/** Points on the lattice as a path one can build: rounded, evened out over some 12 m, never steeper than a path is, and never far from the ground; or why that cannot be. */
+function leg(points: P2[]): Leg | string {
+  const q = eased(points),
+    n = q.length,
+    g = q.map(([x, z]) => ground(x, z)),
+    y = g.slice(),
+    at = [0];
+  for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+  for (let go = 0; go < 12; go++) for (let i = 1; i < n - 1; i++) y[i] = 0.25 * y[i - 1] + 0.5 * y[i] + 0.25 * y[i + 1];
+  for (let go = 0; go < 3000; go++) {
+    let worst = 0;
+    for (let i = 1; i < n; i++) {
+      const o = Math.abs(y[i] - y[i - 1]) - 0.33 * (at[i] - at[i - 1]);
+      if (o <= 0) continue;
+      worst = Math.max(worst, o);
+      const t = (Math.sign(y[i] - y[i - 1]) * o) / 2;
+      if (i > 1) y[i - 1] += t;
+      if (i < n - 1) y[i] -= t;
+    }
+    if (worst < 0.004) break;
+  }
+  for (let i = 0; i < n; i++) if (Math.abs(y[i] - g[i]) > 6.5) return `it would lie ${(y[i] - g[i]).toFixed(1)} m over the land`;
+  const l = { q, y, at };
+  return close(l, l) ?? l;
+}
+/** Two legs, one above the other, need room for the slope between them. (Where they meet, at the top and in a bend, they may come together.) */
+function close(a: Leg, b: Leg): string | undefined {
+  for (let i = 0; i < a.q.length; i++)
+    for (let k = a === b ? i + 1 : 0; k < b.q.length; k++) {
+      const by = a === b ? b.at[k] - a.at[i] : a.at[a.at.length - 1] - a.at[i] + b.at[k],
+        up = Math.abs(b.y[k] - a.y[i]);
+      if (by < 45 || up < 1.2) continue;
+      const d = Math.hypot(b.q[k][0] - a.q[i][0], b.q[k][1] - a.q[i][1]);
+      if (d < 2 * HALF + up / 3.2) return `its legs lie ${d.toFixed(0)} m apart, one ${up.toFixed(0)} m over the other`;
+    }
+}
+/** The path up to one place and down again; or why there is none. */
+function path(R: Road, F: Field, v: { k: number; az: number }, mark: Map<number, number>, at: (k: number) => P2, first: ReturnType<typeof sweep>, say?: (s: string) => void): Climb | string {
+  const ways = first.way(v.k).reverse(),
+    s1 = mark.get(ways[0])!,
+    up = leg([pointAt(R.way, R.at, s1), ...ways.slice(1).map(at)]);
+  if (typeof up === "string") return up;
+  // down another way than up, if there is one: what lies within some 40 m of the way up costs five times as much, but for the last bit
+  const dear = new Uint8Array(F.w * F.h);
+  ways.forEach((k, i) => {
+    if (i < ways.length - 3) for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) if (di * di + dj * dj < 12) dear[k + dj * F.w + di] = 1;
+  });
+  const back = sweep(F, [v.k], 6000, dear);
+  let last = -1,
+    least = 1e9;
+  for (const [k, s] of mark) if (Math.abs(s - s1) > 60 && Math.abs(s - s1) < 2600 && back.cost(k) + 0.25 * Math.abs(s - s1) < least) (least = back.cost(k) + 0.25 * Math.abs(s - s1)), (last = k);
+  const s2 = last < 0 ? s1 : mark.get(last)!,
+    other = last < 0 ? "there is no other" : leg([...back.way(last).reverse().slice(0, -1).map(at), pointAt(R.way, R.at, s2)]),
+    apart = typeof other === "string" ? other : close(up, other),
+    turned = (l: Leg): Leg => ({ q: l.q.slice().reverse(), y: l.y.slice().reverse(), at: l.at.map((_, i) => l.at[l.at.length - 1] - l.at[l.at.length - 1 - i]) }),
+    // (else by the way one came)
+    down = apart === undefined ? (other as Leg) : turned(up),
+    // (the one that was found first may be the one to come down by)
+    [a, b] = apart === undefined && s2 < s1 ? [turned(down), turned(up)] : [up, down],
+    top = a.q.length - 1,
+    end = a.at[top],
+    wide = (m: number) => HALF + (TOP - HALF) * Math.max(0, 1 - Math.abs(m - end) / 16),
+    six = (n: number) => Math.round(n * 16) / 16,
+    all = [...a.q.map((q, i) => [...q, a.y[i], wide(a.at[i])]), ...b.q.slice(1).map((q, i) => [...q, b.y[i + 1], wide(end + b.at[i + 1])])].map((p) => p.map(six) as [number, number, number, number]);
+  if (apart !== undefined) say?.(`down by the way one came: ${apart}`);
+  return { path: all, top, az: Math.round(v.az * 1000) / 1000, from: Math.min(s1, apart === undefined ? s2 : s1), to: Math.max(s1, apart === undefined ? s2 : s1 + 1) };
+}

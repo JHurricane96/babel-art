@@ -1,8 +1,9 @@
 // The day's way as it is walked, found once for the whole day, and all that is built along it. So a day has one way, one row of houses, and the trees keep clear of the same lanes, whoever comes to it from
 // wherever. (Till 2026-12-24 each arrival looked for a way of its own: two of them ran up to 700 m apart past the same place, and the houses with them.)
 import { hash2 } from "../vista/common";
+import type { Climb } from "../vista/bench";
 import { type Journey, append, cumulativeOf, pointAt, refine, tailOf, walls } from "../vista/journey";
-import { G, ground } from "../vista/land";
+import { G, ground, uncut } from "../vista/land";
 import { cut } from "./glide";
 import { site } from "./sites";
 import type { Spot } from "./survey";
@@ -20,6 +21,8 @@ export interface Road {
   spurs: (Spur | undefined)[];
   /** So far along the day's walk it is found (m). */
   to: number;
+  /** Where it climbs to a high place and comes down again (climb.ts), m along it: from, the top, to; and which way one looks from there. */
+  climb?: { from: number; top: number; to: number; az: number };
 }
 export interface Spur {
   /** From where it leaves the road up to the place, and from the place to where it comes to it again. */
@@ -59,7 +62,31 @@ export const firstTo = (places: { at: number }[], end: number) => whole(places[p
 export const whole = (to: number, end: number) => Math.min(end, Math.ceil(to / 2500) * 2500);
 /** Points to a sixteenth of a metre: so a road is the same to the last bit whether it was found just now or came with the day's file (pack.ts). */
 const even = (w: Way): Way => w.map(([x, z]) => [Math.round(x * 16) / 16, Math.round(z * 16) / 16]);
-export function road(j: Journey, total: number, places: Spot[]): Road {
+/** `climb`: the path up to a high place, which the road goes by (climb.ts). It is found on the land without it, and then led over it: so it is the same road before the path is cut and after. */
+export function road(j: Journey, total: number, places: Spot[], climb?: Climb): Road {
+  const R = uncut(() => level(j, total));
+  if (climb && climb.to < R.at[R.at.length - 1]) over(R, climb);
+  R.spurs = places.map((p) => (p.on === undefined ? spur(R, p) : undefined));
+  return R;
+}
+/** Leads the road over the climb. */
+function over(R: Road, c: Climb) {
+  const up = c.path.map(([x, z]): [number, number] => [x, z]),
+    before = piece(R, 0, c.from),
+    after = piece(R, c.to, R.at[R.at.length - 1]),
+    was = R.knots,
+    way = even([...before.slice(0, -1), ...up, ...after.slice(1)]),
+    at = cumulativeOf(way),
+    a = at[before.length - 1],
+    b = at[before.length + up.length - 2],
+    // (what lies along the piece it takes the place of, lies along the climb)
+    of = (m: number) => (m <= c.from ? Math.min(m, a) : m >= c.to ? b + m - c.to : a + ((m - c.from) / (c.to - c.from)) * (b - a));
+  R.way = way;
+  R.at = at;
+  R.knots = was.map(([m, d]) => [of(m), d]);
+  R.climb = { from: a, top: at[before.length - 1 + c.top], to: b, az: c.az };
+}
+function level(j: Journey, total: number): Road {
   let way: Way = [pointAt(j.coarse, j.coarseAt, 0)],
     at = [0];
   const knots: [number, number][] = [[0, 0]];
@@ -80,9 +107,7 @@ export function road(j: Journey, total: number, places: Spot[]): Road {
   const ends = knots.map(([m]) => Math.max(0, at.findIndex((v) => v >= m - 1e-6)));
   way = even(way);
   at = cumulativeOf(way);
-  const R: Road = { way, at, knots: knots.map(([, d], i) => [at[ends[i]], d]), spurs: [], to: total };
-  R.spurs = places.map((p) => spur(R, p));
-  return R;
+  return { way, at, knots: knots.map(([, d], i) => [at[ends[i]], d]), spurs: [], to: total };
 }
 /** The piece of the road between two places on it. */
 export const piece = (R: Road, a: number, b: number): Way => [pointAt(R.way, R.at, a), ...R.way.filter((_, i) => R.at[i] > a + 0.5 && R.at[i] < b - 0.5), pointAt(R.way, R.at, b)];
@@ -124,7 +149,7 @@ export function spur(R: Road, p: { x: number; z: number; at: number }): Spur | u
         least = 1e9;
       for (const k of [1, 1.5, 0.7, 2.2, 3.2]) {
         const to = s + by * far * k;
-        if (to < ALONG || to > end - ALONG) continue;
+        if (to < ALONG || to > end - ALONG || (R.climb && to > R.climb.from - 20 && to < R.climb.to + 20)) continue;
         const w = refine(j, p.x, p.z, to, 1, false, { tail: [], tries: 20 }) ?? refine(j, p.x, p.z, to, 1, true, { tail: [], tries: 20 });
         if (!w || w.length < 2) continue;
         const l: Way = w.slice();
@@ -154,6 +179,11 @@ export function plots(R: Road, places: Spot[], seed: number): Plot[] {
     as: string | undefined,
     tries = 0;
   while (s + 80 < end) {
+    // (nobody builds on the climb, and nothing stands before the view from it)
+    if (R.climb && s > R.climb.from - 60 && s < R.climb.to + 60) {
+      s = R.climb.to + 60 + 1;
+      continue;
+    }
     const [x, z] = pointAt(R.way, R.at, s),
       own = 1 + (Math.floor(Math.abs(x * 3.1 + z * 1.7)) % 60000),
       near = clearOf(R, s),
@@ -184,7 +214,7 @@ export const stretch = (R: Road, s: number): Way => Array.from({ length: 31 }, (
 export const shut = (R: Road) => ({ ...R, at: undefined, way: steps(R.way), spurs: R.spurs.map((u) => (u ? { ...u, back: steps(u.back), on: steps(u.on) } : null)) });
 export const unshut = (o: ReturnType<typeof shut>): Road => {
   const way = points(o.way);
-  return { way, at: cumulativeOf(way), knots: o.knots, to: o.to, spurs: o.spurs.map((u) => (u ? { ...u, back: points(u.back), on: points(u.on) } : undefined)) };
+  return { way, at: cumulativeOf(way), knots: o.knots, to: o.to, ...(o.climb && { climb: o.climb }), spurs: o.spurs.map((u) => (u ? { ...u, back: points(u.back), on: points(u.on) } : undefined)) };
 };
 const steps = (w: Way) => w.flatMap(([x, z], i) => [Math.round((x - (w[i - 1]?.[0] ?? 0)) * 16), Math.round((z - (w[i - 1]?.[1] ?? 0)) * 16)]),
   points = (l: number[]): Way => {

@@ -1,0 +1,25 @@
+// @ts-nocheck (runs in Node, whose types this project does not have)
+// The day's climb by arithmetic (climb.ts): where it leaves the road and comes back, how high it goes, how steep and how wide it is, and whether the land really has the path in it.
+//   node worlds.mjs OUT --days=3 && npx tsx painted/sums/climbs.ts OUT 20261224 ... [--find: look for it anew, and say what was refused]
+import { setLand, ground, land, uncut } from "../../vista/land";
+import { cumulativeOf } from "../../vista/journey";
+import { climb } from "../climb";
+import { dayOf } from "../road";
+import { openDay } from "./opened";
+const args = process.argv.slice(2), [dir, ...days] = args.filter((a) => !a.startsWith("--"));
+for (const day of days) {
+  const { road: R } = openDay(dir, day), t0 = performance.now(), L = land(), c = args.includes("--find") ? climb(R, (s) => console.log(`   ${s}`)) : L.climb;
+  if (!c) { console.log(`     ${day}: no climb`); continue; }
+  setLand({ ...L, climb: c });
+  const P = c.path, at = cumulativeOf(P.map((p) => [p[0], p[1]])), y = P.map((p) => p[2]), top = c.top; let steep = 0, off = 0, side = 0, tilt = 0, bend = 0;
+  P.forEach(([x, z, h, w], i) => {
+    if (i) steep = Math.max(steep, Math.abs(h - y[i - 1]) / (at[i] - at[i - 1]));
+    off = Math.max(off, Math.abs(ground(x, z) - h)); side = Math.max(side, Math.abs(uncut(() => ground(x, z)) - h));
+    const turns = i > 2 && i < P.length - 3 ? Math.abs(Math.atan2(Math.sin(Math.atan2(P[i + 3][1] - z, P[i + 3][0] - x) - Math.atan2(z - P[i - 3][1], x - P[i - 3][0])), Math.cos(Math.atan2(P[i + 3][1] - z, P[i + 3][0] - x) - Math.atan2(z - P[i - 3][1], x - P[i - 3][0])))) : 0;
+    // (in a bend the edge of one leg is the middle of the next)
+    if (i && i < P.length - 1 && turns < 0.7) { const l = Math.hypot(P[i + 1][0] - P[i - 1][0], P[i + 1][1] - P[i - 1][1]), nx = -(P[i + 1][1] - P[i - 1][1]) / l, nz = (P[i + 1][0] - P[i - 1][0]) / l; for (const s of [-1, 1]) tilt = Math.max(tilt, Math.abs(ground(x + s * nx * (w - 0.4), z + s * nz * (w - 0.4)) - h)); }
+    if (i > 2 && i < P.length - 3) { const a = Math.atan2(z - P[i - 3][1], x - P[i - 3][0]), b = Math.atan2(P[i + 3][1] - z, P[i + 3][0] - x); bend = Math.max(bend, Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)))); }
+  });
+  const bad = steep > 0.36 || off > 0.3 || tilt > 1.6;
+  console.log(`${bad ? "BAD " : "ok  "} ${day}: leaves the road at ${(dayOf(R, c.from) / 1000).toFixed(2)} km, comes back at ${(dayOf(R, c.to) / 1000).toFixed(2)}; ${at[top].toFixed(0)} m up and ${(at.at(-1) - at[top]).toFixed(0)} m down, ${(y[top] - y[0]).toFixed(0)} m over where it leaves and ${(y[top] - y.at(-1)).toFixed(0)} over where it returns; steepest ${steep.toFixed(2)}, sharpest bend ${((bend * 180) / Math.PI).toFixed(0)} degrees within 30 m; cut or banked by ${side.toFixed(1)} m at most; the land is ${off.toFixed(2)} m off the path in its middle, ${tilt.toFixed(1)} at its edge; top at ${P[top][0]}, ${P[top][1]}, looking ${((c.az * 180) / Math.PI).toFixed(0)} degrees; ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+}

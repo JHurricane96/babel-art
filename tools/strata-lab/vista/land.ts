@@ -16,6 +16,7 @@
 // Vista's axes: x east, z north (the world map's rows run south, so they are turned over).
 import { BIOMES as BIOME_DEFS, ZONE } from "../../../engine/strata/biomes";
 import { WATER, type World2D } from "../../../engine/strata/world2d";
+import { Bench, type Climb } from "./bench";
 import { KIND, TREE_KINDS, TREE_OF, fbm, hash2, smooth, vnoise } from "./common";
 
 export interface Place {
@@ -44,6 +45,8 @@ export interface LandData {
   region?: Uint8Array;
   /** The day's way over it, if it has been chosen with the land (../painted/regions.ts, Route). */
   route?: { coarse: [number, number][]; coarseAt: number[]; from: number; parts: { region: number; to: number }[] };
+  /** A path cut into it, up to a high place of the day's walk (../painted/climb.ts). */
+  climb?: Climb;
   /** What setLand works out from the rest (kept with the land once worked out, so the threads it
    * is sent to need not work it out again). */
   derived?: { terr: Float32Array; mesa: Float32Array; bucketN: number; bucketStart: Int32Array; bucketList: Int32Array };
@@ -226,9 +229,21 @@ const BUCKET = 400;
 let bucketN = 0,
   bucketStart: Int32Array = new Int32Array(0),
   bucketList: Int32Array = new Int32Array(0);
+/** The path cut into this land, if there is one; and the land without it, for as long as something is worked out that has to come out the same with it and without (../painted/road.ts). */
+let bench: Bench | undefined;
+export function uncut<T>(f: () => T): T {
+  const was = bench;
+  bench = undefined;
+  try {
+    return f();
+  } finally {
+    bench = was;
+  }
+}
 /** Use this land (in each thread that asks). */
 export function setLand(d: LandData) {
   L = d;
+  bench = d.climb && new Bench(d.climb);
   WETTOP = new Float32Array(d.n * d.n).fill(-1e9);
   for (let i = 0; i < d.n * d.n; i++)
     if (d.wet[i] > -1e8) {
@@ -481,6 +496,7 @@ export function ground(x: number, z: number) {
   if (dr < rw) h = Math.min(h, lv - 0.3 - 1.8 * (1 - (dr / rw) ** 2));
   // (A river in a hollow below the water beside it would cut the bank, and that water stand over it.)
   if (bankB > 0 && h < bankH) h += (bankH - h) * bankB * smooth(0, 1, bankW - 0.3 - lv);
+  if (bench) h = bench.height(x, z, h);
   let level = -1e9;
   if (lake > -1e8 && h < lake) level = lake;
   if (sea && h < 0) level = Math.max(level, 0);

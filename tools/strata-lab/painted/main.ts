@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
-import { GRIDS, type GridSpec, hash2 } from "../vista/common";
+import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
@@ -1551,9 +1551,19 @@ function advance(dt: number) {
     if (walkOn) for (let i = 0; i < places.length; i++) if (places[i].at <= day()) here = i;
   }
 }
+/** On the climb (climb.ts): whether we are on it (0 to 1), and how near its top (0 to 1). */
+function climbing(): { on: number; top: number; az: number } {
+  const c = road1?.climb;
+  if (!c) return { on: 0, top: 0, az: 0 };
+  const m = markOf(stones, along);
+  return { on: smooth(c.from - 40, c.from + 50, m) * (1 - smooth(c.to - 50, c.to + 40, m)), top: Math.exp(-(((m - c.top) / 26) ** 2)), az: c.az };
+}
 /** On along the way. */
 function walk(dt: number) {
-  const v = stride(along, going),
+  const up1 = climbing(),
+    // (no faster up there than one can follow its bends, and slowly by the place one came for)
+    v0 = stride(along, going),
+    v = (v0 + (Math.min(v0, 15) - v0) * up1.on) * (1 - 0.7 * up1.top),
     [px, pz] = onWay(along),
     dx = px - origin.x - eye.x,
     dz = pz - origin.z - eye.z,
@@ -1563,11 +1573,13 @@ function walk(dt: number) {
   going += ((clear ? v : 0) - going) * (1 - Math.exp(-dt / 0.8));
   if (!clear && off < 12) note("waiting");
   along = Math.min(wayEnd(), along + going * dt);
-  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / 0.5)), Math.max(20, v * 3) * dt) / off : 0;
+  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / (0.5 - 0.25 * up1.on))), Math.max(20, v * 3) * dt) / off : 0;
   eye.x += dx * k;
   eye.z += dz * k;
   rise.t += dt;
-  if (rise.on && strides % 20 === 0 && pace < 20) lift();
+  // (up there one is high as it is)
+  if (up1.on > 0) rise.to = 0;
+  else if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
   rise.v += (0.05 * Math.max(-24, Math.min(24, rise.to - rise.now)) - 0.45 * rise.v) * dt;
@@ -1585,9 +1597,12 @@ function walk(dt: number) {
     const w = 0.9,
       // (from where the camera is: over a gorge that is high over the ground)
       up = grids.height(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
-    gaze.v += (w * w * turn(Math.atan2(ux, uz) + lean.now - gaze.yaw) - 2 * w * gaze.v) * dt;
+    // On the climb the way goes to and fro: whoever walks slowly looks where it goes, whoever is faster looks out over the land as it sinks away, and at the top so does everybody.
+    const out = up1.on * Math.max(up1.top, 0.9 * smooth(2.5, 8, going)),
+      to1 = Math.atan2(ux, uz) + lean.now;
+    gaze.v += (w * w * turn(to1 + turn(up1.az - to1) * out - gaze.yaw) - 2 * w * gaze.v) * dt;
     gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
-    gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) - gaze.pitch) - 2 * w * gaze.w) * dt;
+    gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) * (1 - out) - 0.07 * out - gaze.pitch) - 2 * w * gaze.w) * dt;
     gaze.yaw += gaze.v * dt;
     gaze.pitch += gaze.w * dt;
   }
