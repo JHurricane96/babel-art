@@ -106,7 +106,7 @@ function rimLand(s: number, d: number, x: number, z: number) {
 }
 // ---- The spring: a bay in the wall beside the way, where it is still level. Water breaks out of the wall 40 m up, falls into a pool, and runs down over five garden steps, under the way, over the edge and to the river.
 /** In metres from the bay's middle along the way (`ds`) and to the right of the way (`d`, all of it less than 0); heights as the canyon's. `steps`: where each bank begins (d) and how high the garden over it lies. */
-export const SPRING = { half: 118, back: -122, top: -99.6, mouth: -59, pool: [6, -104, 17, 9], steps: [[-17, -115.2], [-37, -111.6], [-57, -107.8], [-76, -103.8], [-93, -99.6]], /** Good level places: a house, a second, palms. */ house: [-34, -48], hut: [40, -68], palms: [[-52, -44], [-47, -50], [-20, -86], [58, -62], [30, -30], [-70, -64]],
+export const SPRING = { half: 118, back: -122, top: -99.6, mouth: -59, pool: [6, -104, 17, 9], steps: [[-17, -115.2], [-37, -111.6], [-57, -107.8], [-76, -103.8], [-93, -99.6]], /** Good level places: a house, a second, palms. */ house: [-34, -43], hut: [40, -68], palms: [[-52, -44], [-47, -50], [-20, -86], [58, -62], [30, -30], [-70, -64]],
   /** The rock over the mouth, a model: it hangs over the ledge the water comes out on, which makes a hollow of it. Its middle, and how long (along the way), high and deep it is (m). */ brow: { at: [6, -127], size: [38, 13, 13], foot: -47 } } as const;
 /** Where the water runs: metres from the bay's middle along the way, for a place `d` to the right of the way. */
 export const springRun = (d: number) => 6 + 13 * Math.sin((d + 104) / 21) * smooth(-104, -84, d);
