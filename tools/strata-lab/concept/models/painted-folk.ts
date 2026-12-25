@@ -131,7 +131,12 @@ const running = (u: number): Doing => {
 
 const WOOD = hex("#6d5a45"),
   IRON = hex("#4a4745");
-export const rod = (m: Mesh, k: Held, p: V3[], r: number, c: V3) => tube(m, { p, r: p.map(() => r * k.size), w: p.map(() => 0) }, [3, 4, 6][k.detail], () => c, {});
+export const rod = (m: Mesh, k: Held, p: V3[], r: number, c: V3) => {
+  // as thick at its end as it is all along (a tube this thin runs out in a point at its last ring, so that one lies just past the end)
+  const n = p.length - 1,
+    q = [...p, along(p[n], norm(sub(p[n], p[n - 1])), 0.004)];
+  tube(m, { p: q, r: q.map(() => r * k.size), w: q.map(() => 0) }, [3, 4, r < 0.021 ? 5 : 6][k.detail], () => c, {});
+};
 /** A draw hoe: a long handle, and a blade across its end, bent back toward whoever holds it. */
 function hoe(m: Mesh, k: Held, d: Doing) {
   const [a, b] = [k.at(...d.tool!.from), k.at(...d.tool!.to)],

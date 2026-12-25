@@ -7,11 +7,11 @@
 import * as THREE from "three";
 import { BIOMES } from "../../../engine/strata/biomes";
 import { FORMAT, load, save } from "../vista/cache";
-import { GRIDS, type GridSpec, hash2 } from "../vista/common";
+import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, worldSize } from "../vista/land";
-import { REGIONS, regionOf, shapeOf } from "./regions";
+import { REGIONS, regionOf, rimOf, shapeOf } from "./regions";
 import { EYE } from "../concept/stage/flow";
 import { BRUSH, FINE, Styler } from "../concept/stage/looks";
 import { AIR, rough } from "../concept/stage/wind";
@@ -32,7 +32,8 @@ import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
-import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, comes, goes, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import { footing, nearing, roomOn, spanned, treads } from "./decks";
 import type { Day } from "./pack";
 import { BEHIND, Glide, groundAhead, stride, trodden } from "./glide";
 import { type Spot, look, mean as meanOf, score } from "./survey";
@@ -138,7 +139,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   low = new Wood(light.casters, true, !lite, sheets[1]),
   life = new Life(),
   herds: Herds = new Herds(
-    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => works.tread(a, b, grids.height(a, b)), narrow: (s): number => works.narrow(s), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
+    { get origin() { return origin; }, height: (a, b) => grids.height(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s): number => Math.min(works.narrow(s), roomOn(road1, marked(s))), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
     (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
@@ -154,7 +155,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
 herds.on = !without("herds");
 works.on = !without("works");
 works.changed = life.changed = () => grass.mow([...works.all.flatMap((w) => w.site.mown), ...life.grazed].map((m) => ({ m, d: Math.hypot(m[0] - eye.x - origin.x, m[1] - eye.z - origin.z) })).sort((a, b) => a.d - b.d).map((q) => q.m));
-works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
+works.wet = (x, z) => grids.kind(x, z) === 255 && !grids.film(x, z) && !spanned(road1, x, z) && Math.abs(x - origin.x - eye.x) < 900 && Math.abs(z - origin.z - eye.z) < 900;
 motes.on = !without("motes");
 OWN.floors.value = without("floors") ? 0 : 1;
 let horizonOf = -1;
@@ -375,17 +376,24 @@ let time = 0,
 /** A recording drawn again (`painted.be`): so high the camera stood. */
 let put1: number | undefined;
 /** Stand the camera where we are; it says which way it looks. */
-const under = (x: number, z: number) => grids.height(x, z);
+/** How far along the road one is, so many metres along the way. */
+const marked = (at = along) => (road1 ? markOf(stones, at) : 0);
+/** How high one treads who walks the way, so many metres along it: on the land, or on what the road goes over there (decks.ts). */
+const under =
+  (at = along) =>
+  (x: number, z: number) =>
+    road1?.decks ? footing(road1, marked(at), x, z, grids.height(x, z)) : grids.height(x, z);
 /** How high the camera goes on the walk (glide.ts); and where the eye should be over the land in the next seconds, if we walk on as we do. */
 const glide = new Glide();
-const foreseen1 = () => groundAhead({ along, going, x: eye.x + origin.x, z: eye.z + origin.z }, wayEnd(), onWay, stridden, (x, z) => trodden(under, x, z) + eye.up + rise.now);
-const stridden = (at: number, v: number) => stride(under, onWay, at, v, WALK * pace);
+const foreseen1 = () => groundAhead({ along, going, x: eye.x + origin.x, z: eye.z + origin.z }, wayEnd(), onWay, stridden, (x, z, at) => trodden(under(at), x, z) + eye.up + rise.now, (at) => comes(road1, marked(at)));
+const stridden = (at: number, v: number) => goes(road1, marked(at), stride(under(at), onWay, at, v, WALK * pace));
+/** Whether the way is on the climb there, how near its top, and where one looks from there (road.ts). */
+const climbing = (at: number) => climbAt(road1, road1?.climb ? markOf(stones, at) : 0);
 function pose(dt: number) {
   const x = eye.x,
     z = eye.z,
-    H = (dx: number, dz: number) => grids.height(x + origin.x + dx, z + origin.z + dz),
-    ground = H(0, 0),
-    y = trodden(under, x + origin.x, z + origin.z) + eye.up + rise.now,
+    ground = under()(x + origin.x, z + origin.z),
+    y = trodden(under(), x + origin.x, z + origin.z) + eye.up + rise.now,
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
   cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined), -z);
@@ -431,7 +439,7 @@ function draw(dt: number) {
   land.aim(at, half(), Math.min(size.h, 1080) / (2 * Math.tan((cam.fov * deg) / 2)), grids, hill, fine); // (the brushes work at 1080 lines at most)
   // (the sharp shadows lie on the ground, half way between where we are and the middle of them)
   const reach = light.near * light.ahead,
-    level = levelled((grids.height(at.x + origin.x, at.z + origin.z) + grids.height(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
+    level = levelled((under()(at.x + origin.x, at.z + origin.z) + under()(at.x + origin.x + Math.sin(at.yaw) * reach, at.z + origin.z + Math.cos(at.yaw) * reach)) / 2);
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
   if (!wood.see(at, half(), hill, most) || frames < 4 || wood.swift || low.late(at)) low.see(at, half(), hill, most);
@@ -590,7 +598,7 @@ function reorigin(far = 1200) {
 const sea = { on: !without("sea"), h: 0, k: 0 };
 function clouds(dt: number, atOnce = false) {
   // (by where we stand: the camera is put there only when a frame is drawn)
-  const y = grids.height(eye.x + origin.x, eye.z + origin.z) + eye.up + rise.now,
+  const y = under()(eye.x + origin.x, eye.z + origin.z) + eye.up + rise.now,
     up = y - floor,
     dawn = weather === "dawn" ? 1 : weather === "day" ? Math.min(1, Math.max(0, (8.6 - moment.hour) / 1.3)) : 0,
     s = Math.min(1, Math.max(0, (up - 85) / 45)),
@@ -603,7 +611,7 @@ function clouds(dt: number, atOnce = false) {
   sea.h = Math.min(sea.h, y - 28 - 0.5 * high);
   dev?.sea(sea.h, sea.k, high, time);
 }
-const lowest = (x: number, z: number, az: number) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * 150, z + Math.cos(az) * k * 150)));
+const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.height(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
 const tiny = new THREE.WebGLRenderTarget(1, 1),
@@ -1425,7 +1433,7 @@ function lift() {
 /** What there is to look at besides the land, within sight: where, and how much it is worth. */
 function sights(x: number, z: number) {
   const out: { x: number; z: number; worth: number }[] = [],
-    y = grids.height(x, z) + eye.up,
+    y = under()(x, z) + eye.up,
     add = (tx: number, tz: number, top: number, near: number, far: number, worth: number) => {
       const d = Math.hypot(tx - x, tz - z);
       if (d < near || d > far) return;
@@ -1537,7 +1545,8 @@ function advance(dt: number) {
 }
 /** On along the way. */
 function walk(dt: number) {
-  const v = stridden(along, going),
+  const up1 = climbing(along),
+    v = stridden(along, going),
     [px, pz] = onWay(along),
     dx = px - origin.x - eye.x,
     dz = pz - origin.z - eye.z,
@@ -1547,11 +1556,14 @@ function walk(dt: number) {
   going += ((clear ? v : 0) - going) * (1 - Math.exp(-dt / 0.8));
   if (!clear && off < 12) note("waiting");
   along = Math.min(wayEnd(), along + going * dt);
-  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / BEHIND)), Math.max(20, v * 3) * dt) / off : 0;
+  const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / comes(road1, marked()))), Math.max(20, v * 3) * dt) / off : 0;
   eye.x += dx * k;
   eye.z += dz * k;
   rise.t += dt;
-  if (rise.on && strides % 20 === 0 && pace < 20) lift();
+  // (up there one is high as it is)
+  // (and on a trunk over a gorge one is to be on the trunk: it takes some 45 s to come down from over the trees)
+  if (up1.on > 0 || nearing(road1, marked(), 45 * going)) rise.to = 0;
+  else if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
   rise.v += (0.05 * Math.max(-24, Math.min(24, rise.to - rise.now)) - 0.45 * rise.v) * dt;
@@ -1569,9 +1581,12 @@ function walk(dt: number) {
     const w = 0.9,
       // (from where the camera is: over a gorge that is high over the ground)
       up = grids.height(tx, tz) + 4 - (cam.position.y - 0.45 * rise.now);
-    gaze.v += (w * w * turn(Math.atan2(ux, uz) + lean.now - gaze.yaw) - 2 * w * gaze.v) * dt;
+    // On the climb the way goes to and fro: whoever walks slowly looks where it goes, whoever is faster looks out over the land as it sinks away, and at the top so does everybody.
+    const out = up1.on * Math.max(up1.top, 0.9 * smooth(2.5, 8, going)),
+      to1 = Math.atan2(ux, uz) + lean.now;
+    gaze.v += (w * w * turn(to1 + turn(up1.az - to1) * out - gaze.yaw) - 2 * w * gaze.v) * dt;
     gaze.v = Math.max(-0.22, Math.min(0.22, gaze.v));
-    gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) - gaze.pitch) - 2 * w * gaze.w) * dt;
+    gaze.w += (w * w * (Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, d) - 0.02)) * (1 - out) - 0.07 * out - gaze.pitch) - 2 * w * gaze.w) * dt;
     gaze.yaw += gaze.v * dt;
     gaze.pitch += gaze.w * dt;
   }
@@ -1626,6 +1641,7 @@ async function start() {
   mark("world");
   setLand(L);
   shaped(L.region && shapeOf(L, L.region));
+  OWN.rimY.value = rimOf(L.route, ground);
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
@@ -2308,7 +2324,15 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   go,
   /** For the book: stand on the way, so many metres along it, and look where there is most to see. How long the way is. */
   stand: async (at: number) => {
-    const { spot } = await ask({ type: "spot", coarse: coarse.pts, coarseAt: coarse.at, at });
+    // (by the climb, on the road itself, as the day's bar takes one there: a view beside it lies in the valley, and a check would look past what it was sent to)
+    const R = await roads,
+      on = metreOf(R, at),
+      up = !!R.climb && on > R.climb.from - 400 && on < R.climb.to + 100,
+      { spot } = (await ask({ type: "spot", coarse: up ? R.way : coarse.pts, coarseAt: up ? R.at : coarse.at, at: up ? on : at })) as { spot: Spot };
+    if (up) {
+      const [bx, bz] = pointAt(R.way, R.at, on + 40);
+      Object.assign(spot, { at, on, az: Math.atan2(bx - spot.x, bz - spot.z) });
+    }
     await go(spot);
     return { at, biome: BIOMES[spot.biome].name, zone: BIOMES[spot.biome].zone };
   },
@@ -2438,7 +2462,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   recorder,
   where: () => {
     const x = eye.x + origin.x, z = eye.z + origin.z, p = onWay(along);
-    return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - grids.height(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
+    return { x, z, along, day: day(), end: wayEnd(), going, room: room(), up: cam.position.y - under()(x, z), off: Math.hypot(p[0] - x, p[1] - z), yaw: eye.yaw, pitch: eye.pitch };
   },
   pose,
   lean,

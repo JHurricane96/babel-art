@@ -1,5 +1,6 @@
 // What people have built beside the way, and what floats over it: the artist's houses, boats and rocks (../concept/models), chosen by the country and stood on the land by rule,
 // each site one mesh. Made by the worker; works.ts draws it. World metres: x east, z north.
+import { marksOf } from "./marks";
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
 import { flues } from "../concept/models/house";
@@ -252,7 +253,11 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
   const great = GREAT[BIOMES[biome]?.name ?? ""];
   if (kind === undefined && great && R(6) < 0.8) kind = "great";
   kind ??= R(0) < 0.035 ? "skystone" : R(0) < 0.46 ? "hamlet" : R(0) < 0.64 ? "lone" : "wayside";
-  if (kind === "skystone") {
+  if (kind === "mark") {
+    const l = marksOf(of!);
+    if (!l?.length) return undefined;
+    for (const { r, ...p } of l) parts.push({ ...p, fine: 2 }), taken.push([p.x, p.z, r]);
+  } else if (kind === "skystone") {
     const n = 1 + Math.floor(2.6 * R(1));
     for (let i = 0; i < n; i++) {
       const p = beside(way, 0.3 + 0.5 * R(10 + i), (R(20) < 0.5 ? -1 : 1) * (i ? -1 : 1) * (45 + 70 * R(30 + i))),
@@ -334,6 +339,11 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
       const u = (i + 0.5) / n;
       parts.push({ model: "plankbridge", seed: Math.floor(6 * R(1)), params: { span: l / n + 0.1 }, x: ax + (bx - ax) * u, y: deck, z: az + (bz - az) * u, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
     }
+  } else if (kind === "trunk") {
+    // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
+    const [[ax, az], [bx, bz]] = [way[(way.length >> 1) - 1], way[(way.length >> 1) + 1]],
+      l = Math.hypot(bx - ax, bz - az);
+    parts.push({ model: "giant", seed, params: { span: 34 }, x: mx, y: Number(of), z: mz, fx: (bx - ax) / l, fz: (bz - az) / l, size: 1, fine: 2 });
   } else if (kind === "great") {
     if (!great) return undefined;
     const names = Object.keys(great),

@@ -1,8 +1,14 @@
 // What tells one country from another, made to be painted, all in one table (README: Things of particular countries).
 import { COVER, COVER_BUDGET } from "./painted-cover";
+import { CANYON, CANYON_BUDGET } from "./painted-canyon";
+import { COAST, COAST_BUDGET } from "./painted-coast";
 import { DRY, dryBudget } from "./painted-dry";
 import { COLD, COLD_GROWN, coldBudget } from "./painted-cold";
+import { RUINS, RUIN_BUDGET } from "./painted-ruins";
+import { MOOR, MOOR_BUDGET } from "./painted-moor";
 import { DUNE_BUDGET, DUNE_THINGS } from "./painted-dunes";
+import { FLOOD, FLOOD_BUDGET, FLOOD_GROWN } from "./painted-flood";
+import { GIANT, GIANT_BUDGET } from "./painted-giant";
 import { HOMES, HOME_BUDGET } from "./painted-homes";
 import { ICE_BUDGET, ICE_THINGS } from "./painted-ice";
 import { WET, WET_GROWN, wetBudget } from "./painted-wet";
@@ -18,8 +24,8 @@ import { WORK, WORK_BUDGET } from "./painted-work";
 import type { Model } from "./types";
 export { turning } from "./painted-work";
 
-export const LANDS: Record<string, Model> = { ...DRY, ...WET, ...COLD, ...HOMES, ...WAYSIDE, ...WORK, ...COVER, ...ICE_THINGS, ...DUNE_THINGS, ...SHIPS, ...PLAINS, ...DROWNED, ...CAMPS, ...SLEDS, ...SNOWHOUSES, ...TIMBER };
+export const LANDS: Record<string, Model> = { ...DRY, ...WET, ...COLD, ...HOMES, ...WAYSIDE, ...WORK, ...COVER, ...ICE_THINGS, ...DUNE_THINGS, ...SHIPS, ...PLAINS, ...DROWNED, ...CAMPS, ...SLEDS, ...SNOWHOUSES, ...TIMBER, ...FLOOD, ...GIANT, ...COAST, ...CANYON, ...MOOR, ...RUINS };
 /** The most triangles of one, far, middle and near. */
-export const landBudget = (name: string): number[] => dryBudget(name) ?? wetBudget(name) ?? coldBudget(name) ?? HOME_BUDGET[name] ?? WAYSIDE_BUDGET[name] ?? WORK_BUDGET[name] ?? COVER_BUDGET[name] ?? ICE_BUDGET[name] ?? DUNE_BUDGET[name] ?? SHIP_BUDGET[name] ?? PLAINS_BUDGET[name] ?? DROWNED_BUDGET[name] ?? CAMP_BUDGET[name] ?? SLED_BUDGET[name] ?? SNOWHOUSE_BUDGET[name] ?? TIMBER_BUDGET[name];
+export const landBudget = (name: string): number[] => dryBudget(name) ?? wetBudget(name) ?? coldBudget(name) ?? HOME_BUDGET[name] ?? WAYSIDE_BUDGET[name] ?? WORK_BUDGET[name] ?? COVER_BUDGET[name] ?? ICE_BUDGET[name] ?? DUNE_BUDGET[name] ?? SHIP_BUDGET[name] ?? PLAINS_BUDGET[name] ?? DROWNED_BUDGET[name] ?? CAMP_BUDGET[name] ?? SLED_BUDGET[name] ?? SNOWHOUSE_BUDGET[name] ?? TIMBER_BUDGET[name] ?? FLOOD_BUDGET[name] ?? GIANT_BUDGET[name] ?? COAST_BUDGET[name] ?? CANYON_BUDGET[name] ?? MOOR_BUDGET[name] ?? RUIN_BUDGET[name];
 /** Those grown as the trees are, for the check that nothing of them floats. */
-export const LANDS_GROWN = { ...WET_GROWN, ...COLD_GROWN };
+export const LANDS_GROWN = { ...WET_GROWN, ...COLD_GROWN, ...FLOOD_GROWN };

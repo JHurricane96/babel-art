@@ -403,6 +403,15 @@ void ownAt(vec2 p, out vec4 st, out vec4 how, out float hot) { st = how = vec4(0
   for (int k = 0; k < 4; k++) { ivec2 o = clamp(i + ivec2(k & 1, k >> 1), ivec2(0), top); vec2 t = (fine ? texelFetch(k0, o, 0) : g == g1 ? texelFetch(k1, o, 0) : texelFetch(k2, o, 0)).rg * 255.0 + 0.5; float w = ((k & 1) == 1 ? u.x : 1.0 - u.x) * ((k >> 1) == 1 ? u.y : 1.0 - u.y); if (int(t.x) == ${K.LAVA}) hot += w; if (int(t.x) == ${K.STILL}) glass += w; if (int(t.y) != 255) { st += w * biome(int(t.y), 8); how += w * biome(int(t.y), 9); got += w; } }
   if (got > 0.0) { st /= got; how /= got; } }
 /** Which rock lies here. The world knows it by squares of some 200 m: their borders are bent and frayed, and one goes over into the next. */
+/** The great canyon's rock, by how far below its rim (m, less than 0): the same bands through both walls and all that stands between them. */
+uniform float rimY;
+vec3 bandsAt(float h) {
+  vec3 c = mix(vec3(0.93, 0.8, 0.55), vec3(0.86, 0.66, 0.42), smoothstep(-30.0, -40.0, h));
+  c = mix(c, mix(vec3(0.71, 0.47, 0.24), vec3(0.86, 0.68, 0.42), smoothstep(-46.0, -76.0, h)), smoothstep(-38.0, -45.0, h));
+  c = mix(c, vec3(0.34, 0.39, 0.29), smoothstep(-78.0, -92.0, h)); c = mix(c, vec3(0.57, 0.4, 0.43), smoothstep(-118.0, -123.0, h)); // (in the shade the sky adds its blue: lilac is told as nearly rose)
+ 
+  c = mix(c, mix(vec3(0.68, 0.42, 0.18), vec3(0.36, 0.42, 0.3), smoothstep(-200.0, -236.0, h)), smoothstep(-168.0, -190.0, h));
+  c = mix(c, mix(vec3(0.53, 0.27, 0.3), vec3(0.43, 0.21, 0.24), smoothstep(-266.0, -306.0, h)), smoothstep(-240.0, -262.0, h)); return mix(c, vec3(0.13, 0.09, 0.15), smoothstep(-306.0, -326.0, h)); }
 vec3 stoneAt(vec2 p) {
   ivec2 n = textureSize(rocks, 0); vec2 w = p + world.xy, f = vec2(w.x, world.z - w.y) / world.z * vec2(n) - 0.5;
   f += 1.15 * (vec2(vn3(vec3(w / 190.0, 71.0)), vn3(vec3(w / 190.0, 77.0))) - 0.5) + 0.5 * (vec2(vn3(vec3(w / 47.0, 73.0)), vn3(vec3(w / 47.0, 79.0))) - 0.5) + 0.16 * (vec2(vn3(vec3(w / 11.0, 75.0)), vn3(vec3(w / 11.0, 81.0))) - 0.5);
@@ -411,7 +420,7 @@ vec3 stoneAt(vec2 p) {
   return c; }`;
 
 /** What the ground is like, for other shaders (the grass asks it for its colour). */
-export const OWN = { alpine: { value: lin("#a8a56e") }, scree: { value: lin("#a49d93") }, snow: { value: lin("#e9eff4") }, shore: { value: lin("#b0a48a") }, wayC: { value: lin("#9a8466") }, /** Whether each country has its own floor. */ floors: { value: 1 }, /** For a check (walk.mjs dome): what goes by how far off a place is, or how small it is in the picture, takes it for so many times as much. */ lens: { value: 1 } };
+export const OWN = { /** How high the great canyon's rim lies. */ rimY: { value: -1e5 }, alpine: { value: lin("#a8a56e") }, scree: { value: lin("#a49d93") }, snow: { value: lin("#e9eff4") }, shore: { value: lin("#b0a48a") }, wayC: { value: lin("#9a8466") }, /** Whether each country has its own floor. */ floors: { value: 1 }, /** For a check (walk.mjs dome): what goes by how far off a place is, or how small it is in the picture, takes it for so many times as much. */ lens: { value: 1 } };
 export const groundShader = { code: GROUND, uniforms: OWN };
 
 /** The land's mesh. `near`: the camera (from the origin) and which way it looks; call `aim` each frame. `squares`: how many a side a patch has, 32 or 16. (With 16 one rough
@@ -458,7 +467,7 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       // rock in beds, uneven, wherever it is steep; the beds bend a little and stand out by turns
       vec4 oSt, oHow; float hot; ownAt(vP2, oSt, oHow, hot); float steep = length(nh) - oHow.x, fy = 1.2 * fwidth(vAt.y) / 5.2, close = 1.0 - smoothstep(150.0, 900.0, d), edge = 0.0, bf = 0.5; vec3 beds = vec3(0.3);
       // (all that only where rock shows)
-      if (steep > 0.42 || stonyAt(vP2)) { vec3 stone = mix(stoneAt(vP2), oSt.rgb, oSt.a); float yy = vAt.y + 0.05 * wp.x - 0.04 * wp.y + 9.0 * (vn3(vec3(wp / 300.0, 13.0)) - 0.5); yy += 2.2 * sin(yy / 6.3) + 1.5 * (vn3(vec3(wp / 17.0, vAt.y / 15.0)) - 0.5);
+      if (steep > 0.42 || stonyAt(vP2)) { vec3 stone = mix(stoneAt(vP2), oSt.rgb, min(1.0, oSt.a)); if (oSt.a > 1.0) stone = mix(stone, bandsAt(vAt.y - rimY + 7.0 * (vn3(vec3(wp / 140.0, 71.0)) - 0.5)), oSt.a - 1.0); float yy = vAt.y + 0.05 * wp.x - 0.04 * wp.y + 9.0 * (vn3(vec3(wp / 300.0, 13.0)) - 0.5); yy += 2.2 * sin(yy / 6.3) + 1.5 * (vn3(vec3(wp / 17.0, vAt.y / 15.0)) - 0.5);
       // (near by a bed's edge is broken, crumbles, and comes and goes along its length)
       float r1 = 0.0, r2 = 0.0, r3 = 0.0; if (close > 0.0) { r1 = vn3(vec3(wp / 5.0, vAt.y / 4.0)) - 0.5; r2 = vn3(vec3(wp / 1.6 + 9.0, vAt.y / 1.3)) - 0.5; r3 = vn3(vec3(wp / 0.55 + 3.0, vAt.y / 0.5)) - 0.5; yy += close * (3.4 * r1 + 1.5 * r2 + 0.45 * r3); }
       float bed = yy / 5.2, bi = floor(bed); bf = fract(bed); float bt = mix(vn3(vec3(bi * 3.7, 5.0, 0.5)), vn3(vec3((bi + 1.0) * 3.7, 5.0, 0.5)), smoothstep(0.86, 1.0, bf)); edge = smoothstep(0.78, 0.96, bf) * (1.0 - smoothstep(0.93, 1.0, bf)) * smoothstep(0.3, 0.7, vn3(vec3(wp / 14.0, bi * 1.7)));
@@ -466,6 +475,8 @@ vec3 lavaAt(vec2 w) { vec2 q = w + 3.0 * (vec2(vn3(vec3(w / 9.0, 201.0)), vn3(ve
       beds = mix(beds, stone, max(smoothstep(900.0, 4000.0, d) * 0.6, smoothstep(0.1, 0.34, fy))); // (beds too thin for a brush would be stripes)
       }
       vec3 c = groundAt(vP2, d, beds, grass, wetness); c = mix(c, beds, smoothstep(0.5, 0.68, steep + 0.12 * (vn3(vec3(wp * 0.4, 2.0)) - 0.5)) * (1.0 - wetness) * step(0.001, grass + 0.001)); grass *= 1.0 - smoothstep(0.45, 0.62, steep);
+      // (on the canyon's slopes lies what has come down from the bed above them)
+      if (oSt.a > 1.0) { float h = vAt.y - rimY; c = mix(c, bandsAt(h + 9.0 + 16.0 * (vn3(vec3(wp / 37.0, 72.0)) - 0.5)), 0.62 * (oSt.a - 1.0) * smoothstep(-6.0, -26.0, h) * (1.0 - wetness)); }
       // the grass changes in long drifts: straw, green, rust
       vec3 drift = c; if (grass > 0.0) { drift = drifts(c, wp); drift = mix(drift, headed(drift), seeding(wp)); drift = mix(drift, c, oHow.y); } // (as it looks from far off, where no blade is drawn)
       c = mix(c, drift, grass); grassy = grass * (1.0 - wetness);

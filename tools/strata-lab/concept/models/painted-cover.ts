@@ -26,6 +26,7 @@ export const COVER_BUDGET: Record<string, number[]> = {
   waterlily: [150, 270, 920],
   lotus: [140, 340, 1300],
   pampas: [120, 430, 2200],
+  thrift: [90, 300, 1500],
 };
 /** What each begins with: its version, its habit, its height, the way the wind blows, and numbers of its own. */
 function start(name: string, seed: number, P: Params, lo: number, hi: number) {
@@ -474,7 +475,7 @@ const pampas: Model = (seed, P) => {
 // ------------------------------------------------------------ still water (y 0 is its surface)
 
 /** One round leaf: `cup` how far its rim stands above its middle, `notch` whether it is slit to the stalk. */
-function pad(m: Mesh, c: V3, r: number, n: V3, turn: number, N: number, cup: number, notch: boolean, cs: V3[], v: number, wavy: number, wind: number, two: boolean) {
+export function pad(m: Mesh, c: V3, r: number, n: V3, turn: number, N: number, cup: number, notch: boolean, cs: V3[], v: number, wavy: number, wind: number, two: boolean) {
   const x = across(n, turn),
     z = norm(cross(n, x)),
     at = (a: number, q: number): V3 => along(c, x, Math.cos(a) * r * q, z, Math.sin(a) * r * q, n, r * (cup * q * q + wavy * q * q * Math.sin(3 * a + turn * 7))),
@@ -492,7 +493,7 @@ function pad(m: Mesh, c: V3, r: number, n: V3, turn: number, N: number, cup: num
   }
 }
 /** A many-petalled bloom on the water or over it: outer petals laid open, inner ones standing. */
-function waterbloom(m: Mesh, c: V3, dir: V3, r: number, detail: number, own: V3, tip: V3, turn: number, wind: number) {
+export function bloom(m: Mesh, c: V3, dir: V3, r: number, detail: number, own: V3, tip: V3, turn: number, wind: number) {
   const x = across(dir, turn),
     z = norm(cross(dir, x)),
     rows: [number, number, number][] = [[[4, 0.95, 0.5]], [[6, 1, 0.35], [4, 0.6, 0.8]], [[9, 1, 0.24], [8, 0.8, 0.62], [5, 0.5, 0.85]]][detail] as [number, number, number][];
@@ -514,7 +515,7 @@ function waterbloom(m: Mesh, c: V3, dir: V3, r: number, detail: number, own: V3,
   for (let i = 0; i < 3; i++) m.tri(e, m.v(along(c, x, Math.cos((i + 1) * 2.1) * 0.17 * r, z, Math.sin((i + 1) * 2.1) * 0.17 * r, dir, 0.16 * r), hex("#b07a22"), dir, wind, 1), m.v(along(c, x, Math.cos(i * 2.1) * 0.17 * r, z, Math.sin(i * 2.1) * 0.17 * r, dir, 0.16 * r), hex("#b07a22"), dir, wind, 1));
 }
 /** Pads that do not lie on each other: `n` of them, big ones first. */
-function floating(n: number, wide: number, size: (i: number) => number, ph: number) {
+export function floating(n: number, wide: number, size: (i: number) => number, ph: number) {
   const out: { c: V3; r: number }[] = [];
   for (let i = 0; out.length < n && i < n * 14; i++) {
     const r = size(out.length),
@@ -543,7 +544,7 @@ const waterlily: Model = (seed, P) => {
   for (let i = 0; i < blooms && m.tris + [12, 24, 52][detail] < most; i++) {
     const o = ps[(i * 3 + 1) % ps.length],
       a = way + i * 2.2;
-    waterbloom(m, add(o.c, add(flat(a, o.r * 1.02), [0, 0.1 * H, 0])), norm(add(UP, flat(a, 0.16))), H * (0.82 + 0.2 * h1(i + ph)), detail, own, tip, i * 1.3, 0);
+    bloom(m, add(o.c, add(flat(a, o.r * 1.02), [0, 0.1 * H, 0])), norm(add(UP, flat(a, 0.16))), H * (0.82 + 0.2 * h1(i + ph)), detail, own, tip, i * 1.3, 0);
   }
   return m.done();
 };
@@ -585,9 +586,55 @@ const lotus: Model = (seed, P) => {
       continue;
     }
     if (m.tris + s.m.tris + [12, 24, 52][detail] > most) break;
-    waterbloom(m, top, f, H * 0.15 * (0.9 + 0.25 * h1(i)), detail, own, tip, i * 1.3, 0.55);
+    bloom(m, top, f, H * 0.15 * (0.9 + 0.25 * h1(i)), detail, own, tip, i * 1.3, 0.55);
   }
   return [m.done(), s.m.done()];
 };
 
-export const COVER: Record<string, Model> = { spinifex, tussock, cottongrass, bluebell, bracken, poppy, mosshummock, waterlily, lotus, pampas };
+/** Thrift, on the turf over the sea: tight cushions of thin leaves, and pink heads on short bare stalks, close together. */
+const thrift: Model = (seed, P) => {
+  const { detail, habit, H, way, ph, most } = start("thrift", seed, P, 0.16, 0.26),
+    leaf = colours("#33422a", "#56683c", "#7d8a55"),
+    pink = habit === 3 ? colours("#b98a9a", "#dcb8c2", "#f0dfe2") : colours("#a84a78", "#d77fa4", "#efb3c8"),
+    m = new Mesh("solid"),
+    s = strokes(H),
+    many = [3, 5, 2, 4, 6, 3][habit],
+    hs = Array.from({ length: many }, (_, i) => {
+      const r = H * (i ? 0.9 + 0.9 * h1(i * 2.7 + ph) : 1.8);
+      return { c: i ? flat(way + i * GOLD, H * (1.4 + 0.8 * Math.sqrt(i))) : ([0, 0, 0] as V3), r, up: H * (0.36 + 0.16 * h1(i * 1.3 + ph)), t: i * 3.1 + ph };
+    }),
+    whole = hs.reduce((t, o) => t + o.r * o.r, 0);
+  for (const o of hs) mound(m, o.c, o.r, [5, 7, 10][detail], [1, 2, 3][detail], (a, q) => o.up * (1 - q ** 2.2) * (1 + 0.12 * Math.sin(2 * a + o.t)), (a, q) => ramp(leaf, 0.3 + 0.5 * (1 - q) + 0.12 * Math.sin(3 * a + o.t)), 0.04, (a) => (1 + 0.1 * Math.sin(2 * a + o.t)) * [1.12, 1.05, 1][detail]);
+  const per = [1, 2, 6][detail],
+    heads = Math.floor(((most - m.tris) * [0.9, 0.7, 0.72][detail]) / per),
+    blades = detail ? most - m.tris - heads * per - 8 : 0;
+  hs.forEach((o) => {
+    const part = (o.r * o.r) / whole,
+      on = (i: number, k: number, out: number): [V3, V3, number] => {
+        const a = i * GOLD + o.t,
+          q = out * Math.sqrt((i + 0.5) / k);
+        return [[o.c[0] + Math.cos(a) * o.r * q, o.up * (1 - q ** 2.2) * 0.95, o.c[2] + Math.sin(a) * o.r * q], norm([Math.cos(a) * q * 0.55, 1, Math.sin(a) * q * 0.55]), a];
+      };
+    for (let i = 0; i < Math.floor(blades * part); i++) {
+      const [p, n, a] = on(i, Math.floor(blades * part), 1);
+      s.dab(p, along(p, norm(add(n, flat(a + i, 0.5))), H * 0.26), flat(a + 1.57, 1), H * [0.1, 0.12, 0.045][detail], n, leaf[0], leaf[2]);
+    }
+    const k = Math.floor(heads * part);
+    for (let i = 0; i < k; i++) {
+      const [p, n, a] = on(i, k, 0.94),
+        L = H * (0.42 + 0.34 * h1(i * 3.1 + o.t)),
+        d = norm(add(n, flat(way, 0.16))),
+        c = along(p, d, L),
+        r = H * [0.265, 0.155, 0.135][detail] * (0.85 + 0.3 * h1(i * 5.7)),
+        v = 0.3 * (h1(i * 2.9) - 0.5);
+      // a round head: from afar a stroke of pink, near by a little dome on its stalk
+      if (!detail) { s.dab(along(c, d, -r), along(c, d, 0.6 * r), flat(a, 1), 2.4 * r, n, ramp(pink, 0.22 + v), ramp(pink, 0.62 + v)); continue; }
+      if (detail === 1) { for (const e of [0, 1.57]) s.dab(along(c, d, -0.5 * r), along(c, d, 1.2 * r), flat(a + e, 1), 2.2 * r, n, ramp(pink, 0.24 + v), ramp(pink, 0.7 + v)); continue; }
+      s.dab(p, along(c, d, -0.2 * r), flat(a, 1), H * 0.03, n, leaf[1], ramp(pink, 0.1));
+      for (let j = 0; j < 5; j++) { const b = a + (j / 5) * TAU, o2 = flat(b, 1); s.dab(along(c, o2, 0.95 * r, d, 0.3 * r), along(c, o2, -0.45 * r, d, (0.5 + 0.06 * j) * r), flat(b + 1.57, 1), 1.75 * r, norm(add(mul(d, 0.9), mul(o2, 0.7))), ramp(pink, 0.75 + v), ramp(pink, 0.15 + v)); }
+    }
+  });
+  return [m.done(), s.m.done()];
+};
+
+export const COVER: Record<string, Model> = { thrift, spinifex, tussock, cottongrass, bluebell, bracken, poppy, mosshummock, waterlily, lotus, pampas };

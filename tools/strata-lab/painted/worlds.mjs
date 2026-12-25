@@ -1,6 +1,7 @@
 // Make the worlds of the coming days, to lie beside the page: it follows from the date what a day's world is, and to make one takes a visitor's processor 12 s and a phone's longer
 // (the owner, 2026-12-23: "loading takes so long"). Those that are there already, made by the same code, are left as they are.
 //   node worlds.mjs OUT [--from=YYYYMMDD: yesterday] [--days=16] [--as=bin|json: raw bytes, or the same in base64 within a .json, for a place that serves no others] [--threads=3] [--tidy: take away those of other code]
+//   LANDS=new: the trial day, through the new countries (regions.ts, `TRIAL`), in a folder of its own. The same word before warm.mjs, walk.mjs or build.mjs has them take that day.
 // writes OUT/worlds/<hash of the code>/<day>.bin (some 0.4 MB each; 5 s a day with three threads). Then build the page with --worlds=OUT: it asks for no day that is not there.
 import { build } from "esbuild";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -23,13 +24,30 @@ if (!isMainThread) {
     };
   new Function("self", workerData)(self);
   parentPort.on("message", (seed) => {
-    const land = ask({ type: "world", seed, n: 512, regions: true }).land;
+    const land = ask({ type: "world", seed, n: 512, regions: true, trial: process.env.LANDS === "new" }).land;
     // (as the page does: the views are looked for on the land with its countries' own shapes)
     ask({ type: "land", data: land });
     const { spots, coarse, coarseAt } = ask({ type: "places", land, km: 40 });
     // (and its road, and what is built along that)
-    const { road } = ask({ type: "road", coarse, coarseAt, places: spots }),
-      { plots } = ask({ type: "plots", road, places: spots, seed });
+    let { road } = ask({ type: "road", coarse, coarseAt, places: spots });
+    const again = () => (road = ask({ type: "road", coarse, coarseAt, places: spots }).road);
+    // (a way up to a high place, if there is one worth it: it is cut into the land, the road goes by it, and it is a place of the day like the others)
+    const { climb } = ask({ type: "climb", road });
+    if (climb) {
+      land.climb = climb;
+      ask({ type: "land", data: land });
+      again();
+      if (road.climb) spots.push(ask({ type: "top", road }).spot), spots.sort((a, b) => a.at - b.at), again();
+    }
+    // (and a gorge across it in the giant forest, with a trunk to go over: it is cut into the land where the road is. The high place is known by its metre of the road, which may be another now)
+    const { gorge } = ask({ type: "gorge", road, places: spots });
+    if (gorge) {
+      land.gorge = gorge;
+      ask({ type: "land", data: land });
+      again();
+      for (const p of spots) if (p.on !== undefined && road.climb) p.on = road.climb.top;
+    }
+    const { plots } = ask({ type: "plots", road, places: spots, seed });
     parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots, road, plots } }).bytes, { level: 9 }), views: spots.length });
   });
 } else {

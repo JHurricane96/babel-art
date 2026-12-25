@@ -4,12 +4,13 @@ import { generateWorld } from "../../../engine/strata/world2d";
 import { TREE_KINDS, hash2 } from "../vista/common";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt } from "../vista/journey";
-import { landFromWorld, setLand, shaped } from "../vista/land";
+import { biomeAt, land, landFromWorld, setLand, shaped } from "../vista/land";
 import { begin, spot, spots } from "./survey";
 import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
-import { firstTo, plots, road, spur } from "./road";
+import { climb } from "./climb";
+import { type Road, dayOf, firstTo, gorge, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { countries as laid, shapeOf, withTables } from "./regions";
 import { countries, show } from "./show";
@@ -57,7 +58,7 @@ function work(job: any) {
     post({ ok: true });
   } else if (job.type === "world") {
     const w = generateWorld(job.seed, { n: job.n, progress: (f) => post({ progress: f }) }),
-      L = settled(job.regions ? laid(w) : landFromWorld(w));
+      L = settled(job.regions ? laid(w, !!job.trial) : landFromWorld(w));
     setLand(L);
     if (L.region) withTables(L, L.region);
     post({ land: L });
@@ -78,8 +79,10 @@ function work(job: any) {
       // (the journey from there on)
       k = Math.max(1, j.coarseAt.findIndex((s) => s > from)),
       coarse = [pointAt(j.coarse, j.coarseAt, from), ...j.coarse.slice(k)] as [number, number][],
-      coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)];
-    post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from)) });
+      coarseAt = [0, ...j.coarseAt.slice(k).map((s) => s - from)],
+      // (a trial day ends where the last of its countries does)
+      parts = job.land.route?.parts;
+    post({ coarse, coarseAt, from, spots: job.spots ?? spots((s) => pointAt(coarse, coarseAt, s), Math.min(job.km * 1000, all - from, parts ? parts[parts.length - 1].to : 1e9)) });
   } else if (job.type === "spot") {
     post({ spot: spot((s) => pointAt(job.coarse, job.coarseAt, s), job.at, job.built) });
   } else if (job.type === "show") {
@@ -88,7 +91,18 @@ function work(job: any) {
     post(countries({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total, job.wants));
   } else if (job.type === "road") {
     // the day's way in full detail, and from its places to it; and what is built along it
-    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total ?? firstTo(job.places, job.coarseAt[job.coarseAt.length - 1]), job.places) });
+    post({ road: road({ coarse: job.coarse, coarseAt: job.coarseAt, stops: [] } as Journey, job.total ?? firstTo(job.places, job.coarseAt[job.coarseAt.length - 1]), job.places, land().climb, land().gorge) });
+  } else if (job.type === "climb") {
+    // a path up to a high place, for a land that has none yet; and that place, once the road goes there (worlds.mjs)
+    post({ climb: climb(job.road) });
+  } else if (job.type === "gorge") {
+    // a gorge across the road, for the trunk to lie over (worlds.mjs)
+    post({ gorge: gorge(job.road, job.places) });
+  } else if (job.type === "top") {
+    const R = job.road as Road,
+      c = R.climb!,
+      [x, z] = pointAt(R.way, R.at, c.top);
+    post({ spot: { at: dayOf(R, c.top), x, z, az: c.az, staged: false, biome: biomeAt(x, z), score: 1, on: c.top } });
   } else if (job.type === "plots") {
     post({ plots: plots(job.road, job.places, job.seed) });
   } else if (job.type === "spur") {
