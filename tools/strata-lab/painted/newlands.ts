@@ -246,27 +246,38 @@ export const flood: NewShape = ({ x, z, base, s, d }) => {
   return { h: base + h, level: base };
 };
 // ---- Cliff paths and floating islands, one land -----------------------------------------------------------------------------------------------------------------------------
-/** Once it was one wall; its middle broke, and the pieces hang in the air. The way climbs along the wall, the drop to its right; where the wall ends, it goes over by six islands and seven bridges; and on along the wall where it begins again, the drop now to its left.
+/** Once it was one wall; its middle broke, and the pieces hang in the air. The way climbs along the wall, the drop to its right; where the wall ends, it goes over by six islands and seven bridges, two and a half kilometres of them (it was half that until 2026-12-25; the owner wanted them larger, no two alike, and awe-inspiring: docs/strata-floating-islands.md); and on along the wall where it begins again, the drop now to its left.
  *  Below: a wide valley of wooded hills, with cloud lying in it. Metres in; the rest in metres from the way's height at the land's edge. */
-export const ALOFT = { wall: [420, 1742], back: [3010, 4560], floor: -330, water: -338, cloud: -205 } as const;
+export const ALOFT = { wall: [420, 1290], back: [3740, 4560], floor: -330, water: -338, cloud: -205 } as const;
 /** Clefts in the wall that the way crosses on planks: from, to (metres in). The ground is gone there. */
-export const PLANKS: readonly (readonly [number, number])[] = [[905, 941], [1392, 1446], [3392, 3440], [3946, 3978]];
-export type IsleKind = "rock" | "meadow" | "orchard" | "lake" | "wood" | "ruin";
+export const PLANKS: readonly (readonly [number, number])[] = [[905, 941], [1136, 1180], [3946, 3978], [4236, 4276]];
+export type IsleKind = "rock" | "meadow" | "orchard" | "lake" | "wood" | "ruin" | "ridge" | "great" | "gardens";
 /** An island: where its middle is, how far it reaches (m), how high its top lies, what it is. Those on the way (`way`) have their middle on it, and their two ends just where the bridges want them. No island lies over another, or over a path. */
 export interface Aloft { s: number; d: number; r: number; h: number; kind: IsleKind; way?: true }
 export const ISLES: readonly Aloft[] = [
-  { s: 1835, d: 0, r: 46, h: 66, kind: "rock", way: true }, { s: 1989, d: 0, r: 64, h: 72, kind: "meadow", way: true }, { s: 2229, d: 0, r: 118, h: 80, kind: "orchard", way: true },
-  { s: 2505, d: 0, r: 96, h: 87, kind: "lake", way: true }, { s: 2723, d: 0, r: 70, h: 86, kind: "wood", way: true }, { s: 2901, d: 0, r: 52, h: 82, kind: "ruin", way: true },
-  // and those one only sees: higher and lower, near and far, to both sides
-  { s: 1560, d: 205, r: 44, h: 30, kind: "rock" }, { s: 1800, d: 178, r: 40, h: 150, kind: "wood" }, { s: 1935, d: -206, r: 62, h: 126, kind: "meadow" }, { s: 2030, d: 240, r: 84, h: 26, kind: "wood" }, { s: 2310, d: -290, r: 54, h: 188, kind: "rock" }, { s: 2330, d: 325, r: 104, h: 172, kind: "lake" },
-  { s: 2640, d: 262, r: 72, h: -20, kind: "meadow" }, { s: 2790, d: -252, r: 88, h: 36, kind: "orchard" }, { s: 2660, d: -470, r: 48, h: 152, kind: "wood" }, { s: 3160, d: -230, r: 42, h: 128, kind: "rock" }, { s: 3420, d: -290, r: 66, h: 24, kind: "wood" },
-  // (three over the meadow before the cliffs, so that one sees from the start where one is going. At the end: the first are known by their number)
-  { s: 640, d: 210, r: 50, h: 128, kind: "wood" }, { s: 980, d: 330, r: 66, h: 176, kind: "meadow" }, { s: 1290, d: 205, r: 42, h: 112, kind: "rock" },
+  // the way's own six, known by their number: a landing, a ridge, the great one, a temple's two halves, the hanging gardens
+  { s: 1378, d: 0, r: 40, h: 66, kind: "rock", way: true }, { s: 1664, d: 0, r: 190, h: 72, kind: "ridge", way: true }, { s: 2216, d: 0, r: 300, h: 84, kind: "great", way: true },
+  { s: 2634, d: 0, r: 62, h: 90, kind: "ruin", way: true }, { s: 2790, d: 0, r: 70, h: 90, kind: "ruin", way: true }, { s: 3274, d: 0, r: 350, h: 86, kind: "gardens", way: true },
+  // and those one only sees, from a needle to a table: higher and lower, near and far, to both sides, none over another
+  { s: 640, d: 210, r: 50, h: 128, kind: "wood" }, { s: 980, d: 340, r: 74, h: 190, kind: "meadow" }, { s: 1190, d: 190, r: 26, h: 96, kind: "rock" },
+  { s: 1500, d: 340, r: 17, h: 150, kind: "rock" }, { s: 1560, d: 230, r: 30, h: 22, kind: "rock" }, { s: 1560, d: -640, r: 150, h: 44, kind: "wood" }, { s: 1770, d: 420, r: 92, h: -34, kind: "lake" }, { s: 2010, d: -170, r: 34, h: 40, kind: "meadow" },
+  { s: 2170, d: 560, r: 58, h: 236, kind: "wood" }, { s: 3620, d: -640, r: 104, h: 132, kind: "lake" }, { s: 2520, d: -150, r: 22, h: 108, kind: "rock" }, { s: 2720, d: 230, r: 80, h: 158, kind: "orchard" }, { s: 2700, d: -260, r: 44, h: 10, kind: "wood" },
+  { s: 2960, d: 340, r: 128, h: 30, kind: "lake" }, { s: 3130, d: 130, r: 28, h: -26, kind: "rock" }, { s: 3390, d: 250, r: 84, h: 128, kind: "meadow" }, { s: 3560, d: 120, r: 20, h: 112, kind: "rock" }, { s: 3300, d: -480, r: 70, h: 176, kind: "wood" }, { s: 3900, d: -230, r: 52, h: 96, kind: "wood" }, { s: 4130, d: -360, r: 90, h: 4, kind: "meadow" },
 ];
 /** The bridges: from where to where along the way (m), and how much each hangs through in its middle. */
-export const BRIDGES: readonly (readonly [number, number, number])[] = [[1742, 1791, 2.2], [1879, 1927, 2.2], [2051, 2113, 3.2], [2345, 2411, 3.4], [2599, 2655, 2.8], [2791, 2851, 3], [2951, 3010, 3]];
+export const BRIDGES: readonly (readonly [number, number, number])[] = [[1290, 1338, 2.2], [1418, 1474, 2.6], [1854, 1916, 3.2], [2516, 2572, 2.8], [2696, 2720, 0.8], [2860, 2924, 3], [3624, 3740, 5]];
 /** How high the way goes: on the walls, on the islands, and (as a straight line, without its sag) on the bridges. */
-export const aloftWay = (s: number) => line([[0, 0], [420, 6], [1690, 62], [1742, 62], ...ISLES.filter((o) => o.way).flatMap((o): [number, number][] => [[o.s - o.r + 2, o.h], [o.s + o.r - 2, o.h]]), [3010, 80], [3062, 80], [4560, 6], [5000, 0]], s);
+export const aloftWay = (s: number) => line([[0, 0], [420, 6], [1240, 62], [1290, 62], ...ISLES.filter((o) => o.way).flatMap((o): [number, number][] => [[o.s - o.r + 2, o.h], [o.s + o.r - 2, o.h]]), [3740, 80], [3790, 80], [4560, 6], [5000, 0]], s);
+/** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 2.1 to 3 m of
+ * air (the concept session's measure: at 5 m nobody believes the leap); in the middle a larger one, to wait for the last. */
+export const STONES: readonly { s: number; d: number; h: number; r: number }[] = (() => {
+  const [from, to] = BRIDGES[BRIDGES.length - 1], rest = 8, n = 17,
+    size = (i: number) => (i === rest ? 5.4 : 1.55 + 1.5 * hash2(i, 1, 681)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
+    lay = (air: number) => { const l: { s: number; d: number; h: number; r: number }[] = []; let s = from + 0.4 + air + size(0); for (let i = 0; i < n; i++) { if (i) { const g = size(i - 1) + size(i) + air * (0.88 + 0.24 * hash2(i, 2, 681)), e = side(i) - side(i - 1); s += Math.sqrt(g * g - e * e); } l.push({ s, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: size(i) }); } return l; };
+  // (so much air that the last is as far from the wall as they are from each other)
+  let lo = 0.5, hi = 6; for (let k = 0; k < 40; k++) { const air = (lo + hi) / 2, l = lay(air), e = l[n - 1]; if (e.s + e.r + air + 0.4 > to) hi = air; else lo = air; }
+  return lay(lo);
+})();
 /** How wide the shelf is on the side of the drop (m from the way): mostly a cart's width, here and there a green place where one can sit down; and wide pastures at both ends of the land. */
 const shelfAt = (s: number) => 6.2 + 5 * vnoise(s / 19, 3.5, 638) + 34 * smooth(0.6, 0.86, vnoise(s / 118, 1.5, 621)) + 150 * smooth(470, 90, s) + 150 * smooth(4510, 4890, s);
 /** From the rim down, as a share of the whole depth: the wall is upright for 200 m, with two broken ledges, and has a wooded slope of what has fallen at its foot. And from the foot of the upper wall up (m). A page that asks the land every 16 m must find it too: so no step is lower than 60 m. */
@@ -277,7 +288,7 @@ export const aloftRiver = (s: number) => 380 - 800 * smooth(1500, 3300, s) + 84 
 export const valleyWood = (x: number, z: number) => smooth(0.3, 0.5, 0.65 * vnoise(x / 170, z / 170, 623) + 0.35 * vnoise(x / 52, z / 52, 624));
 /** The land below, and the walls. (The islands' tops: `isleTop`.) */
 export const aloft: NewShape = ({ x, z, base, s, d }) => {
-  const W = aloftWay(s), off = Math.abs(d), first = s < 2376, side = first ? d : -d, /* (more than 0: out over the drop) */ fray = 30 * (vnoise(x / 74, z / 74, 625) - 0.5) + 9 * (vnoise(x / 26, z / 26, 626) - 0.5), deepens = smooth(60, 560, s) * smooth(4940, 4440, s),
+  const W = aloftWay(s), off = Math.abs(d), first = s < 2515, side = first ? d : -d, /* (more than 0: out over the drop) */ fray = 30 * (vnoise(x / 74, z / 74, 625) - 0.5) + 9 * (vnoise(x / 26, z / 26, 626) - 0.5), deepens = smooth(60, 560, s) * smooth(4940, 4440, s),
     // where the wall breaks off: its broken end runs away from the way, back and forth (more than 0: before the break)
     end = (first ? ALOFT.wall[1] - s : s - ALOFT.back[0]) + smooth(12, 90, off) * (110 * (vnoise(d / 150, first ? 2.5 : 8.5, 634) - 0.62) + 0.7 * fray), v0 = side - shelfAt(s),
     // clefts in the wall: those the way crosses on planks go right through the shelf and up into the wall; between them it stands out in buttresses, a hundred metres and more apart
@@ -293,7 +304,7 @@ export const aloft: NewShape = ({ x, z, base, s, d }) => {
     const tall = (0.66 + 0.7 * smooth(0.3, 0.72, fbm(x / 420, z / 420, 628, 2))) * smooth(330, 680, s) * smooth(4680, 4340, s), u = Math.min(-6.5 - 3.5 * vnoise(s / 27, 5.5, 640) - side, end - 52, -cleft + 6), /* (the ledges lie higher here and lower there) */ low = 0.72 + 0.6 * vnoise(s / 240, first ? 1.5 : 6.5, 643);
     h = W + (u <= 0 ? 0 : Math.max(0, line(RISE, Math.max(0, u + 0.7 * fray * smooth(5, 40, u) - gully * smooth(10, 80, u))) * tall * lerp(low, 1, smooth(40, 230, u)) + 7 * (fbm(x / 90, z / 90, 629, 2) - 0.5) * smooth(0, 60, u))); }
   // what fell when it broke: stumps of the old wall below the islands, a little aside, their broken heads out of the cloud
-  if (s > 1650 && s < 3100) for (let k = 0; k < 6; k++) { const o = ISLES[k], /* (on the side where the river is not) */ sd = aloftRiver(o.s) > 0 ? -1 : 1, q = Math.hypot(s - o.s - (k % 2 ? 24 : -24), d - sd * (o.r + 74)) - (36 + 0.24 * o.r) + 0.7 * fray, H = -140 + 66 * hash2(k, 1, 631); if (q < 190) h = Math.max(h, q < 0 ? H + 26 * (vnoise(x / 46, z / 46, 632) - 0.5) : lerp(H, floor, line([[0, 0], [12, 0.5], [26, 0.56], [40, 0.82], [190, 1]], q))); }
+  if (s > 1200 && s < 3840) for (let k = 0; k < 6; k++) { const o = ISLES[k], /* (on the side where the river is not) */ sd = aloftRiver(o.s) > 0 ? -1 : 1, q = Math.hypot(s - o.s - (k % 2 ? 24 : -24), d - sd * (o.r + 74)) - (36 + 0.24 * o.r) + 0.7 * fray, H = -140 + 66 * hash2(k, 1, 631); if (q < 190) h = Math.max(h, q < 0 ? H + 26 * (vnoise(x / 46, z / 46, 632) - 0.5) : lerp(H, floor, line([[0, 0], [12, 0.5], [26, 0.56], [40, 0.82], [190, 1]], q))); }
   // the river, some 70 m wide, or it would be lost from up here; low banks beside it
   if (out > 60) h = Math.min(h, lerp(h, floor + 1.4 * Math.max(0, Math.abs(run) - 50), smooth(60, 110, out)));
   if (h < floor + 20) h = lerp(h, ALOFT.water - 7, smooth(52, 24, Math.abs(run) + 0.4 * fray) * smooth(0.96, 1, deepens));
@@ -305,13 +316,13 @@ export const aloft: NewShape = ({ x, z, base, s, d }) => {
 const isleEdge = (k: number, a: number) => { const o = ISLES[k]; return o.r * (1 + 0.62 * (vnoise(Math.cos(a) * 1.3 + 9 * k + 5, Math.sin(a) * 1.3 + 4, 641) - 0.42) + 0.16 * (vnoise(Math.cos(a) * 4 + 5 * k + 9, Math.sin(a) * 4 + 9, 642) - 0.5)); };
 /** Those on the way: how far they reach to its right and to its left (m). One walks along the edge: up there, in the middle of a meadow, it did not look like an island (the Vista lead, 2026-12-25). So one side is a
  * cliff's edge some steps from the path, with bites out of it that nearly come to one's feet, and the other as wide as what stands there needs it. */
-const REACHES: [right: number, left: number][] = [[15, 17], [12, 58], [13, 86], [94, 12], [11, 56], [42, 30]];
+const REACHES: [right: number, left: number][] = [[14, 18], [12, 34], [340, 15], [50, 18], [16, 46], [13, 215]];
 const NEAR = 20, /** half of what is left for the bridge at both ends */ END = 5;
 /** The edge to one side of the way (`side` 1: the right), `u` m on from the island's middle. */
 function isleSide(k: number, u: number, side: 1 | -1) {
   const { r } = ISLES[k], W = REACHES[k][side > 0 ? 0 : 1], left = r - Math.abs(u), salt = 7 * k + side;
   if (left <= 0) return END;
-  if (W > NEAR) { const t = Math.abs(u) / r; return END + (W - END) * (1 - t ** 2.6) ** (1 / 2.6) * (1 + 0.34 * (vnoise(u / 38 + 40, salt + 0.5, 641) - 0.5) + 0.16 * (vnoise(u / 11 + 40, salt + 0.5, 642) - 0.5)); }
+  if (W > NEAR) { const t = Math.abs(u) / r; /* (the great ones have capes and bays) */ const bays = W > 150 ? 1 + 0.5 * (vnoise(u / 105 + 40, salt + 7.5, 655) - 0.5) - (k === 5 ? 0.5 * Math.exp(-(((u - 60) / 74) ** 2)) : 0) : 1; const wide = Math.min(1, 90 / W), e = W > 150 ? 1.75 : 2.6; return END + (W - END) * (1 - t ** e) ** (1 / e) * bays * (1 + 0.34 * wide ** 0.4 * (vnoise(u / 38 + 40, salt + 0.5, 641) - 0.5) + 0.16 * wide * (vnoise(u / 11 + 40, salt + 0.5, 642) - 0.5)); }
   const w = W + 6 * (vnoise(u / 21 + 40, salt + 0.5, 641) - 0.5) + 2.4 * (vnoise(u / 6 + 40, salt + 0.5, 642) - 0.5);
   // (the bites: one to some forty metres)
   let bite = 0; for (let i = -3; i <= 3; i++) { const m = i * 41 + 26 * (hash2(k, i + 9, 652) - 0.5), wide = 4 + 3.5 * hash2(k, i + 9, 653); if (Math.abs(m) < r - 18) bite = Math.max(bite, (0.5 + 0.5 * hash2(k, i + 9, 654)) * Math.exp(-(((u - m) / wide) ** 2))); }
@@ -324,6 +335,58 @@ export function isleOutline(k: number): { edge: [number, number][]; from: [numbe
   const at = Array.from({ length: N + 1 }, (_, i) => o.r * Math.sin((i / N - 0.5) * Math.PI)), [a, b] = REACHES[k];
   return { edge: [...at.map((u): [number, number] => [u, isleSide(k, u, 1)]), ...at.reverse().map((u): [number, number] => [u, -isleSide(k, u, -1)])], from: [0, (a - b) / 2] };
 }
+/** On the great island (m on from its middle, m to the right of the way): the crag the castle stands on and how high its head is, the horn behind it, and its lake (how large, and how high its water lies over the way). */
+export const GREAT = { crag: [88, 172], high: 106, horn: [70, 276], tall: 224, lake: [-160, 172, 46], shore: 19.6 } as const;
+/** The steps that some islands rise in from the way: how high the ground is there, which step it is, and how far across it (0 to 1; its bank from 0.52 on). */
+const STEP = 5.2;
+export function stepsAt(k: number, ds: number, dd: number) {
+  const up = ISLES[k].kind === "great" ? 21 * smooth(24, 108, dd + 34 * (vnoise(ds / 58 + 9, 1.5, 677) - 0.5) * smooth(14, 40, dd)) : 50 * smooth(14, 186, -dd + 30 * (vnoise(ds / 52 + 9, 1.5, 678) - 0.5) * smooth(14, 44, -dd)) * (0.72 + 0.5 * vnoise((ds + 500) / 120, 2.5, 659)), st = up / STEP, i = Math.floor(st);
+  return { i, f: st - i, h: STEP * (i + smooth(0.52, 1, st - i)) };
+}
+/** The place on a step nearest to one asked for: a third of the way across its level part, where a house or somebody with a hoe can stand (m to the side of the way). */
+export function onStep(k: number, ds: number, dd: number) {
+  let best = dd, least = 1e9;
+  for (let e = -14; e <= 14; e++) { const { f } = stepsAt(k, ds, dd + e), w = Math.abs(f - 0.24) * 40 + Math.abs(e); if (w < least) (least = w), (best = dd + e); }
+  return best;
+}
+/** Streams that come down an island's steps, run over the way a hand deep and go out over the edge beyond (the owner, 2026-12-25: "where is the water coming from?"): where they cross the way, to which side they come from, how far off they begin. Level
+ * water on every step, and between two steps a fall (what is seen of it is built: `burnfalls`). */
+export const BURNS: Record<number, { at: number; from: 1 | -1; begin: number; half: number }> = { 2: { at: -164, from: 1, begin: 140, half: 3.4 }, 5: { at: -84, from: -1, begin: 176, half: 3 } };
+/** The middle of an island's stream (m on), so far to the side it comes from. */
+export const burnLine = (k: number, out: number) => BURNS[k].at + 9 * (vnoise(out / 24 + 30 * k, 3.5, 672) - 0.5) * smooth(0, 20, out);
+/** What an island's stream is at a place: how far off its middle, how high its water lies over the way (or -1e9, where it falls from step to step), and how high the step is it comes over. */
+export function burnAt(k: number, ds: number, dd: number) {
+  const b = BURNS[k]; if (!b) return undefined;
+  const out = dd * b.from; if (out > b.begin || out < -60) return undefined;
+  const c = burnLine(k, Math.max(0, out)), off = Math.abs(ds - c); if (off > b.half + 8) return undefined;
+  const st = stepsAt(k, c, Math.max(0, out) * b.from);
+  return { off, half: b.half, h: st.h, level: st.f < 0.5 ? Math.min(STEP * st.i - 0.12, ISLES[k].kind === "great" ? GREAT.shore : 1e9) : -1e9 };
+}
+/** The great island's mountain: a horn, and before it a crag with a level head. (No round hill: from afar that was a beehive.) */
+function mountain(ds: number, dd: number, x: number, z: number, inside: number) {
+  const ribs = (px: number, py: number, salt: number) => { const u = ds - px, v = dd - py, D = Math.hypot(u, v), a = Math.atan2(v, u); return { D, w: 1 + 0.62 * (vnoise(Math.cos(a) * 1.7 + 9, Math.sin(a) * 1.7 + 4, salt) - 0.5) + 0.3 * (vnoise(Math.cos(a) * 4.6 + 9, Math.sin(a) * 4.6 + 4, salt + 1) - 0.5) }; },
+    crest = 1 - Math.abs(2 * vnoise(x / 47, z / 47, 660) - 1), rough = 0.6 * crest + 0.4 * (1 - Math.abs(2 * vnoise(x / 19, z / 19, 661) - 1)) - 0.5,
+    H = ribs(...GREAT.horn, 662), t = H.D / (168 * H.w), horn = GREAT.tall * Math.max(0, 1 - t) ** 1.55 * (1 + 0.1 * smooth(0, 0.3, t)) + 66 * rough * smooth(0.05, 0.24, t) * smooth(1, 0.7, t),
+    // (a second, lower tooth beside it)
+    H2 = Math.hypot(ds - GREAT.horn[0] + 62, dd - GREAT.horn[1] - 8), tooth = 142 * Math.max(0, 1 - H2 / 96) ** 1.3,
+    C = ribs(...GREAT.crag, 664), flank = 34 * smooth(150, 40, C.D) + 14 * rough * smooth(30, 60, C.D), wall = (GREAT.high - 34) * smooth(1.32, 0.86, C.D / (46 * C.w)),
+    raw = Math.max(horn, tooth, flank + wall), bed = raw / 17, b = Math.floor(bed), h = lerp(raw, 17 * (b + smooth(0.25, 0.7, bed - b)), 0.42);
+  return lerp(Math.min(22, h), C.D < 40 ? lerp(GREAT.high, h, smooth(31, 40, C.D)) : h, smooth(6, 46, inside));
+}
+/** The country an island's top is painted and planted as, where that is another than its own: the gardens are a quilt of fields in flower, step by step; on the great island fields beside the stream and dark green under the crag. */
+export function isleLand(k: number, s: number, d: number, x: number, z: number): string | undefined {
+  const o = ISLES[k], ds = s - o.s, dd = d - o.d;
+  if (o.kind === "gardens" && dd < -20) {
+    const { i } = stepsAt(k, ds, dd); if (i < 1) return;
+    // (each step has a flower of its own, and here and there a field of another: wherever every field was another one it was a rag rug)
+    const of = ["Lavender hills", "Mustard hills", "Lavender hills", "Poppy hills", "Green hills"], field = Math.floor((ds + 400 + 23 * i + 9 * (vnoise(dd / 14, i, 673) - 0.5)) / (70 + 50 * hash2(i, 7, 674))), r = hash2(i, field, 675);
+    return r < 0.66 ? of[(i - 1) % 5] : r < 0.86 ? "Green hills" : of[(i + 1) % 5];
+  }
+  if (o.kind !== "great" || dd < 26) return;
+  if (ds < -70 && dd < 112) { const { i } = stepsAt(k, ds, dd), r = hash2(i, Math.floor((ds + 400 + 19 * i) / 82), 676); return r < 0.3 ? "Green hills" : ["Mustard hills", "Lavender hills", "Mustard hills", "Poppy hills", "Green hills"][Math.min(4, i)]; }
+  // (snow on the horn: seen from the meadow on)
+  if (dd > 150 && Math.hypot(ds - GREAT.horn[0], dd - GREAT.horn[1]) < 90 && mountain(ds, dd, x, z, 99) > 128 + 22 * (vnoise(x / 26, z / 26, 679) - 0.5)) return "High peaks";
+}
 /** How high an island's top is there (as `aloft`'s heights: from the way's height at the land's edge), and where water stands on it, or -1e9. */
 export function isleTop(k: number, s: number, d: number, x: number, z: number, /** How far in from its edge (m), and how far out from its middle (0 to 1 at the edge). */ inside: number, q: number): { h: number; level: number } {
   const o = ISLES[k], ds = s - o.s, dd = d - o.d, on = o.way ? smooth(22, 7, Math.abs(dd)) : 0, r = o.r; let h = 0, level = -1e9;
@@ -332,11 +395,28 @@ export function isleTop(k: number, s: number, d: number, x: number, z: number, /
   else if (o.kind === "meadow") h = roll(0.16 * r, 1.2 * r) + 0.07 * r * (1 - q * q);
   else if (o.kind === "orchard") { /* (on the side where there is room for it, behind the houses) */ const up = 0.15 * r * smooth(0.95, 0.15, o.way ? Math.hypot(ds - 0.6 * r, dd + 0.4 * r) / (0.4 * r) : Math.hypot(ds - 0.1 * r, dd - 0.45 * r) / (0.62 * r)); const st = up / 4.6, i = Math.floor(st); /* (each step 10 m and more deep, its bank 5 m: finer ones fray on a page that asks the land every 2 m) */ h = roll(0.05 * r, r) + 4.6 * (i + smooth(0.5, 1, st - i)); }
   else if (o.kind === "lake") { const m = Math.hypot(ds, (dd - 0.44 * r) * 1.15) / (0.42 * r) + 0.3 * (vnoise(x / 17, z / 17, 645) - 0.5); /* (in the lake and where it runs out, and not wherever the edge has crumbled) */ if (m < 1.3 || (dd > 0.5 * r && Math.abs(ds - 0.06 * r) < 8)) level = o.h - 0.5; h = roll(0.1 * r, r) + 1.2; h = lerp(h, -3.2, smooth(1.08, 0.72, m)); /* (its water goes over the edge, on the side away from the way) */ if (dd > 0.5 * r) h = lerp(h, -0.95, smooth(7, 3, Math.abs(ds - 0.06 * r))); }
+  else if (o.kind === "ridge") {
+    // a crest beside the way, broken into teeth, with the sky on its other side
+    const teeth = 0.45 + 0.9 * vnoise((ds + 400) / 26, 3.5, 656); h = roll(3, 40) + (20 + 9 * vnoise((ds + 400) / 80, 1.5, 657)) * teeth * smooth(-6.5, -15, dd) * smooth(-32, -22, dd) * smooth(r - 6, r - 60, Math.abs(ds));
+  } else if (o.kind === "great") {
+    // steps with a town on them by the way, a mountain with a castle behind it, a lake at the mountain's foot
+    const [lx, ly, lr] = GREAT.lake, foot = stepsAt(k, ds, dd).h, m = Math.hypot(ds - lx, dd - ly) / lr + 0.26 * (vnoise(x / 19, z / 19, 645) - 0.5);
+    h = foot + roll(2.2, 34) * smooth(16, 40, dd); h = Math.max(h, (mountain(ds, dd, x, z, inside) + 0.4 * foot) * smooth(44, 84, dd));
+    // (level ground about the lake, so that its water has a shore)
+    h = lerp(GREAT.shore + 1.3 + roll(1.5, 30), h, smooth(1.2, 1.7, m)); if (m < 1.2) level = o.h + GREAT.shore; h = lerp(h, GREAT.shore - 3.4, smooth(1.06, 0.74, m));
+  } else if (o.kind === "gardens") h = stepsAt(k, ds, dd).h + roll(1.2, 30) * smooth(14, 30, -dd);
   else if (o.kind === "wood") h = roll(0.2 * r, 0.9 * r) + 0.13 * r * (1 - q * q);
   else h = roll(0.08 * r, r) + 0.05 * r * smooth(0.8, 0.3, q);
   // the edge has crumbled: it falls by a man's height or two over the last steps, but not where a bridge begins
   h -= (1.2 + 3.4 * vnoise(x / 12, z / 12, 646)) * smooth(7, 0, inside) * (1 - on);
-  return { h: o.h + lerp(h, 0.12 * (vnoise(x / 5, z / 5, 647) - 0.5), on), level };
+  h = lerp(h, 0.12 * (vnoise(x / 5, z / 5, 647) - 0.5), on);
+  // its stream: a bed a hand deep in level pools, a chute where it falls from one step to the next
+  const burn = burnAt(k, ds, dd);
+  if (burn && level < -1e8) {
+    const wet = burn.level > -1e8, bed = wet ? burn.level - 0.3 : burn.h - 0.7;
+    h = lerp(bed, h, smooth(burn.half - 0.6, burn.half + (Math.abs(dd) < 12 ? 2.4 : 4.6), burn.off)); if (wet && burn.off < burn.half + 1.6) level = o.h + burn.level;
+  }
+  return { h: o.h + h, level };
 }
 /** To which side the land falls away right beside the way, `s` m into a country (1: the right; 0: to none): there one looks out, for it is what that land is about. (To the right as the way would lie unmirrored.) */
 export function openSide(name: string, s: number): 1 | -1 | 0 {

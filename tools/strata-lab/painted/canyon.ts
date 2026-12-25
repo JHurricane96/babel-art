@@ -1,5 +1,6 @@
 // What in the great canyon is no land, because it hangs over: the roof of the long overhang in the far wall, the brow over the mouth of the spring; and the spring's falls and the green beside them. Their shapes are the
 // concept session's (newlands.ts, `overhangRoof`, `SPRING`, `springWater`). Each is told in the world's own directions from a place in the canyon: x east, y up, z SOUTH, as the models are.
+import { hangings, type Wall } from "../concept/models/painted-hanging";
 import type { MeshData, Model, Params } from "../concept/models/types";
 import { type V3, Mesh, cross, hex, lerp, mix, norm, smooth, sub, tone, tube } from "../concept/models/mesh";
 import { PAINTED } from "../concept/models/painted-kinds";
@@ -102,13 +103,22 @@ export const canyonfalls: Model = (_s, P: Params) => {
     if (fine && drop > 1.5) for (let i = 0; i < 7; i++) { const a = i * 0.9, r = wide * (0.2 + 0.4 * h1(i + f * 3)), c = at(foot[0] + r * Math.cos(a), foot[1] + 0.4 * r * Math.sin(a) + 0.4, foot[2] - 0.1), t = (0.35 + 0.5 * h1(i * 2 + f)) * Math.min(1, 0.5 + drop / 12); tube(m, { p: [[c[0] - t, c[1], c[2]], [c[0], c[1] + 0.3 * t, c[2]], [c[0] + t, c[1], c[2]]], r: [0.05, 0.5 * t, 0.05], w: [0, 0, 0] }, 5, () => white, { open: 1 }); }
   });
   // the green that hangs from the wet rock on both sides of the mouth
-  const G = ["#5f9a40", "#8cc050", "#3f7a38"].map(hex), n = [30, 110, 190][fine], s = [2, 4, 6][fine];
-  for (let i = 0; i < n; i++) {
-    const e = (h1(i * 1.7) + h1(i * 3.3 + 1) - 1) * 21, l = 3 + 13 * h1(i * 5.1) ** 1.3, wide = (0.16 + 0.2 * h1(i * 2.9)) * [2.2, 1.3, 1][fine], c = G[i % 3], y = SPRING.mouth - 1 + (h1(i * 4.7) < 0.4 ? 11 : -11 * h1(i * 6.1)), d = -119.5 + 2 * h1(i * 8.3);
-    if (Math.abs(e - 1) < 4.6 && y < SPRING.mouth) continue;
-    const p = Array.from({ length: s + 1 }, (_, j): V3 => at(s0 + 6 + e + 0.3 * Math.sin(j + i), d + 0.8 * (j / s), y - l * (j / s)));
-    tube(green, { p, r: p.map((_, j) => wide * (1 - 0.8 * (j / s))), w: p.map((_, j) => 0.5 * (j / s)) }, 3, (j, k) => tone(c, 0.8 + 0.3 * h1(j * 3 + k + i)), { open: 0.9 });
-  }
+  // (moss and fern in cushions, from the edge the water comes out over, from two beds beside and under it, and from the brow of the rock above; how far back the wall stands at a height is asked of the land once, metre by metre)
+  const U0 = -34, U1 = 34, D0 = -150, D1 = -92, tall = Array.from({ length: U1 - U0 + 1 }, (_, i) => Array.from({ length: D1 - D0 + 1 }, (_, j) => lies(s0 + 6 + U0 + i, D0 + j))),
+    // (the outermost place that is as high as that)
+    back = (i: number, y: number) => { const c = tall[i]; for (let j = D1 - D0; j > 0; j--) if (c[j - 1] >= y) return D0 + j - 1 + (c[j - 1] - y) / Math.max(1e-6, c[j - 1] - c[j]); return D0; },
+    wallAt = (u: number, y: number) => { const x = Math.min(U1 - U0 - 1.001, Math.max(0, u - U0)), i = Math.floor(x); return lerp(back(i, y), back(i + 1, y), x - i); },
+    [bs, bd] = SPRING.brow.at, [bl, bh, bw] = SPRING.brow.size,
+    // (and of the brow, a model, by its own sum)
+    browAt = (u: number, y: number) => { const q = Math.min(1, Math.abs(u + 6 - bs) / (bl / 2)), v = Math.min(1, Math.abs(y - SPRING.brow.foot - bh / 2) / (bh / 2)); return bd - 2 + (bw / 2 + 3) * Math.max(0, 1 - q ** 2.86) ** 0.35 * Math.max(0, 1 - v * v) ** 0.35; },
+    wall = (on: (u: number, y: number) => number): Wall => (u, y) => { const d = on(u, y), e = 0.8, n = norm([-(on(u + e, y) - on(u - e, y)) / (2 * e), 0.15, 1]), a = at(s0 + 6 + u, d + 0.12, y), b = at(s0 + 6 + u + n[0], d + 0.12 + n[2], y + n[1]); return { p: a, n: norm(sub(b, a)) }; },
+    lip = SPRING.mouth, dip = (f: number, k: number) => (u: number) => k * (vnoise(u * 0.16, f, 689) - 0.5), long = (H: number, c: number, w: number) => (u: number) => H * (0.4 + 0.6 * smooth(1, 0.15, Math.abs(u - c) / w));
+  hangings(green, wall(wallAt), [
+    { from: -19, to: 21, y: (u) => lip - 0.6 + dip(3, 0.8)(u), long: long(14, 0, 20) },
+    { from: -29, to: -9, y: (u) => lip - 13 + dip(5, 3)(u), long: long(10, -16, 14) },
+    { from: 9, to: 31, y: (u) => lip - 10 + dip(7, 3)(u), long: long(12, 15, 16) },
+  ], { seed: 3, detail: fine, bare: (u, y) => Math.abs(u) < 6 && y < lip + 1, full: (u) => smooth(26, 8, Math.abs(u)), sunk: 0.7 }); // (thick by the water, thinner away from it; its edges in the rock)
+  hangings(green, wall(browAt), [{ from: -13, to: 13, y: (u) => SPRING.brow.foot + 2.6 + dip(9, 1)(u), long: long(6, 2, 15) }], { seed: 4, detail: fine, full: () => 0.8, sunk: 0.5 });
   return [m.done(), green.done()].filter((q): q is MeshData => q.positions.length > 0);
 };
 /** Lit windows in the dwellings under the overhang: seen from 380 m and more they carry them, for a window of the houses' own is less than a point there. They burn as all lamps do, toward evening. */

@@ -3,6 +3,7 @@
 # and beside it the general test (tester/). Put today's and tomorrow's day in. Twenty lines at most. A check that fails on the version the owner has as well is no news, but goes on the list of what is open.
 # Before it, by arithmetic and in a minute each, for the land itself, which no check that holds the page against a better drawing of the same land can judge; today's day and the four after it, against the owner's version:
 #   npx tsx tools/strata-lab/painted/tester/straight.ts DAYS 200 100      (shores as straight as a ruler; terrace walls may be)
+#   node tools/strata-lab/painted/walk.mjs touch --seed=DAY --days=2      (somebody, or the eye, goes through what is built)
 #   npx tsx tools/strata-lab/painted/tester/shores.ts DAYS                (water that stands above its shore; terraces may)
 #   npx tsx tools/strata-lab/painted/sums/breaks.ts DAY.bin,DAY.bin       (land that breaks off where it should slope: it is drawn as a row of teeth; only the water round the jungle towers may, for now)
 # (`onward` not at 27.7 km: a storm stands there on that day, and its lightning is sudden on purpose.)

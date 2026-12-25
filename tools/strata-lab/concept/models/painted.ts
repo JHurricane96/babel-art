@@ -778,7 +778,7 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
     // as it grows: from the end of each sprig's twig some twiglets, and along each its sprays of leaves, by turns to either side and one at the end. Every foot is on a twiglet
     const every = Math.floor((budget - wood.tris - fol.tris) / all.length),
       many = Math.max(3, Math.round(every / 8.5)),
-      on = Math.max(3, Math.min(9, Math.floor(every / many) - 1)),
+      on = Math.max(3, Math.min(9, Math.floor(every / many) - 2)),
       twig = mix(st.bark([0, h * 0.7, 0], 0.7, 1, 0.5), cols[1], 0.35);
     for (const m of all) {
       const foot = along(m.c, m.up, -m.under * 0.8),
@@ -796,7 +796,9 @@ export function draw(plan: Plan, level: number, season = 0): MeshData[] {
           lone = (low ? -0.16 : 0) + 0.24 * (e(4) - 0.5),
           w = 0.034 + 0.01 * e(5),
           c = tone(twig, 0.8 + 0.4 * e(6));
-        fol.tri(fol.v(along(foot, side, w), c, f, m.wind, 0.6), fol.v(end, c, f, clamp(m.wind + 0.3), 0.7), fol.v(along(foot, side, -w), c, f, m.wind, 0.6));
+        // (two blades across each other, and a little beyond the last leaf's foot: one alone was gone when seen from its edge, and the leaves on it hung in the air)
+        const tipped = along(end, go, 0.18 * len(sub(end, foot))), across = norm(cross(side, go));
+        for (const x of [side, across]) fol.tri(fol.v(along(foot, x, w), c, f, m.wind, 0.6), fol.v(tipped, c, f, clamp(m.wind + 0.3), 0.7), fol.v(along(foot, x, -w), c, f, m.wind, 0.6));
         for (let j = 0; j < on; j++) {
           const last = j === on - 1,
             q = (n: number) => h1(m.id * 0.0113 + i * 3.37 + j * 7.91 + n * 2.17),

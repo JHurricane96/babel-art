@@ -30,6 +30,11 @@ export class Looks {
   land() {
     (this.at = undefined), (this.free = this.now + 4), (this.last = this.now), this.seen.clear();
   }
+  /** Something happens on the way before us (birds go up): the view lets go of what it looks at and comes back, and stays there for so long (s). */
+  ahead(secs: number) {
+    if (this.at?.s) this.seen.set(this.at.s.id, [this.now, 0]);
+    (this.at = undefined), (this.free = Math.max(this.free, this.now + secs));
+  }
   /** What a thing is worth just now: nothing if it cannot be looked at for a while, or was just now. */
   private value(s: Thing, w: Looker) {
     const dx = s.x - w.x, dz = s.z - w.z, d = Math.hypot(dx, dz), b = turned(Math.atan2(dx, dz) - w.az), aside = d * Math.abs(Math.sin(b)), on = d * Math.cos(b);

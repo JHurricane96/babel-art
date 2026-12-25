@@ -9,14 +9,36 @@ import { SKY, lit } from "./air";
 
 /** How brightly windows glow, by the hour. */
 export const LAMP = { value: 0.3 };
-const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; uniform float hangs, lamp; uniform vec3 eyeAt; uniform vec4 spinAt; uniform vec3 spinAxis; varying vec2 vFade; varying float vGlow;
+const DECL = `attribute vec4 more; uniform vec3 siteAt; uniform vec4 shown; uniform float hangs, lamp; uniform vec3 eyeAt; uniform vec4 spinAt; uniform vec3 spinAxis; varying vec2 vFade; varying float vGlow, vPours; varying vec3 vRock;
     vec3 spun(vec3 v, float t) { float a = mod(spinAt.w * t, 6.2831853); return v * cos(a) + cross(spinAxis, v) * sin(a) + spinAxis * dot(spinAxis, v) * (1.0 - cos(a)); }
-    vec3 blown(vec3 q, float t) { if (more.x < 0.5 && more.y > 0.5) { vec2 w = q.xz + siteAt.xz; return vec3(0.0, 0.07 * sin(t * 1.1 + w.x * 0.22 + w.y * 0.1) + 0.05 * sin(t * 1.7 + w.y * 0.3), 0.0); } return more.x * more.y * 0.07 * (0.35 + gust) * vec3(sin(t * 2.6 + q.x * 0.9 + q.y), 0.5 * sin(t * 3.1 + q.z), sin(t * 2.2 + q.z * 0.8 + q.y)) + vec3(0.0, hangs * (0.55 * sin(t * 0.21 + siteAt.x * 0.01) + 0.2 * sin(t * 0.37)), 0.0); }`,
-  POSE = `{ float d = distance(siteAt.xz, eyeAt.xz); vFade = vec2(shown.x * smoothstep(shown.y - 20.0, shown.y, d + 0.01), shown.z > 0.0 ? smoothstep(shown.z - 20.0, shown.z, d) : 0.0); vGlow = more.w; }
+    vec3 blown(vec3 q, float t) { if (abs(more.x - 0.5) < 0.1) return more.y * more.y * (0.5 + 1.6 * gust) * vec3(blow.x + 0.35 * sin(t * 0.9 + q.y * 0.07), 0.0, blow.y + 0.35 * cos(t * 0.7 + q.y * 0.05)); if (more.x < 0.5 && more.y > 0.5) { vec2 w = q.xz + siteAt.xz; return vec3(0.0, 0.07 * sin(t * 1.1 + w.x * 0.22 + w.y * 0.1) + 0.05 * sin(t * 1.7 + w.y * 0.3), 0.0); } return more.x * more.y * 0.07 * (0.35 + gust) * vec3(sin(t * 2.6 + q.x * 0.9 + q.y), 0.5 * sin(t * 3.1 + q.z), sin(t * 2.2 + q.z * 0.8 + q.y)) + vec3(0.0, hangs * (0.55 * sin(t * 0.21 + siteAt.x * 0.01) + 0.2 * sin(t * 0.37)), 0.0); }`,
+  POSE = `{ float d = distance(siteAt.xz, eyeAt.xz); vFade = vec2(shown.x * smoothstep(shown.y - 20.0, shown.y, d + 0.01), shown.z > 0.0 ? smoothstep(shown.z - 20.0, shown.z, d) : 0.0); vGlow = more.w; vRock = position; vPours = abs(more.x - 0.5) < 0.1 ? more.y : -1.0; }
     n = normal; a = position + siteAt; p = a + blown(position, T);
     if (spinAt.w != 0.0) { n = spun(normal, T); p += spinAt.xyz + spun(position - spinAt.xyz, T) - position; }`,
   /** Nothing of it turns. */
   STILL = { spinAt: { value: new THREE.Vector4(0, 0, 0, 0) }, spinAxis: { value: new THREE.Vector3(1, 0, 0) } };
+/** The grain of the islands' rock, near by: thin layers that wave and thin out, and cracks down through them. Their beds are 5 to 20 m thick, each of one colour, and from 60 m they were patches as on a soldier's coat.
+ * Only where it is rock (more red than green), and none of it where it would be finer than a point or two. */
+const ROCK = `uniform float rocky; varying vec3 vRock;
+  float rk1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+  float rkN(float x) { float i = floor(x), f = x - i; return mix(rk1(i), rk1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+  float rk3(vec3 p) { vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); vec4 a = vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec3(1.0, 57.0, 113.0)); vec4 u = fract(sin(a) * 43758.5453), v = fract(sin(a + 113.0) * 43758.5453), w = mix(u, v, f.z); vec2 q = mix(w.xy, w.zw, f.y); return mix(q.x, q.y, f.x); }
+  vec3 rocked(vec3 c) {
+    float stone = smoothstep(0.0, 0.05, c.r - c.g) * step(0.5, rocky); if (stone <= 0.0) return c;
+    float y = vRock.y + 5.0 * rk3(vRock * vec3(0.05, 0.02, 0.05)), e = fwidth(vRock.y) + 0.3 * length(fwidth(vRock.xz)), fine = 1.0 - smoothstep(0.12, 0.4, e), broad = 1.0 - smoothstep(0.5, 1.6, e);
+    // where a layer runs out and another begins
+    float who = rk3(vRock * vec3(0.11, 0.05, 0.11) + 7.0), thin = rkN(y * 1.9 + 3.0 * floor(who * 3.0)), thick = rkN(y * 0.52 + 11.0);
+    float way = rk3(vec3(vRock.x * 0.42, vRock.y * 0.05, vRock.z * 0.42) + 31.0), crack = 1.0 - smoothstep(0.0, 0.05, abs(way - 0.5)), some = smoothstep(0.42, 0.62, rk3(vRock * 0.09 + 57.0));
+    return c * (1.0 + stone * (broad * 0.42 * (thick - 0.5) + fine * 0.34 * (thin - 0.5) - fine * 0.4 * crack * some)); }`;
+/** Water that falls. Such a mesh says instead of its colour where a point lies across the fall (red, 0 to 1) and how broad that is (green, in 32 m). It runs in strands, thin across and long downward, as fast as water falls:
+ * dark and like glass where it goes over the edge, white further down, with rock to be seen between them, more and more, till there is only spray. (All of it stood still, in one colour, like the rock it hung from: "frozen",
+ * the owner, 2026-12-25.) */
+const POURS = `if (vPours >= 0.0) { vec3 q = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition; float u = vColor.r, a = u * vColor.g * 32.0 + dot(here, vec2(0.031, 0.017)), fell = q.y + 10.0 * windT;
+    a += 0.7 * (vn3(vec3(a / 2.4, fell / 11.0, 31.0)) - 0.5);
+    float s1 = vn3(vec3(a / 1.5, fell / 15.0, 33.0)), s2 = vn3(vec3(a / 0.5, fell / 8.0, 35.0)), s3 = vn3(vec3(a / 0.19, fell / 3.6, 37.0)), body = 0.42 * s1 + 0.36 * s2 + 0.22 * s3,
+      side = smoothstep(0.0, 0.2, min(u, 1.0 - u) + 0.16 * (s2 - 0.5)), gone = mix(0.24, 0.66, pow(vPours, 0.65)) + 0.34 * (1.0 - side);
+    if (body + 0.07 * (grain - 0.5) < gone) discard;
+    diffuseColor.rgb = mix(mix(vec3(0.045, 0.16, 0.2), vec3(0.2, 0.36, 0.44), smoothstep(0.0, 0.1, vPours)), vec3(0.88, 0.95, 0.97), smoothstep(0.4, 0.62, body + 0.5 * smoothstep(0.02, 0.5, vPours) - 0.12 * (1.0 - smoothstep(0.0, 0.04, vPours)))); }`;
 /** Windows and lanterns give light of their own. */
 function glowing<M extends THREE.Material>(m: M): M {
   lit(m, [0.9, 2]);
@@ -24,10 +46,20 @@ function glowing<M extends THREE.Material>(m: M): M {
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
     const at = "#include <emissivemap_fragment>";
-    if (!sh.fragmentShader.includes(at)) throw new Error("three's emissive light is put in another way now");
-    sh.fragmentShader = `varying float vGlow; uniform float lamp;\n${sh.fragmentShader.replace("void main() {", GRAIN).replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * vec3(3.4, 1.9, 0.75); if (vGlow > 0.5) diffuseColor.rgb *= 0.25 + min(0.75, lamp);`)}`;
+    if (!sh.fragmentShader.includes(at) || !sh.fragmentShader.includes("#include <color_fragment>")) throw new Error("three's emissive light is put in another way now");
+    sh.fragmentShader = `varying float vGlow, vPours; uniform float lamp;\n${ROCK}\n${sh.fragmentShader.replace("void main() {", GRAIN).replace("#include <color_fragment>", `#include <color_fragment>\n diffuseColor.rgb = rocked(diffuseColor.rgb);\n${POURS}`).replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * vec3(3.4, 1.9, 0.75); if (vGlow > 0.5) diffuseColor.rgb *= 0.25 + min(0.75, lamp);`)}`;
   };
   return m;
+}
+/** Falling water throws no shadow: its sheets lay in one another's, in fine stripes. */
+function shadeless(m: THREE.Material) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    if (!sh.fragmentShader.includes("void main() {")) throw new Error("three's depth shader begins another way now");
+    sh.fragmentShader = `varying float vPours;\n${sh.fragmentShader.replace("void main() {", "void main() { if (vPours >= 0.0) discard;")}`;
+  };
+  m.customProgramCacheKey = () => key + "shadeless";
 }
 function drawn(b: Built, u: Record<string, THREE.IUniform>, turns = false) {
   const g = new THREE.BufferGeometry();
@@ -38,6 +70,7 @@ function drawn(b: Built, u: Record<string, THREE.IUniform>, turns = false) {
   g.setIndex(new THREE.BufferAttribute(b.idx, 1));
   const mesh = flowing(g, { decl: DECL, pose: POSE, tint: "vColor.rgb = color;", lit: glowing, uniforms: u });
   thinning(mesh.customDepthMaterial!);
+  shadeless(mesh.customDepthMaterial!);
   if (!turns) delete mesh.userData.moves; // (what sways here sways in place)
   mesh.userData.casts = true;
   return mesh;
@@ -136,7 +169,7 @@ export class Works {
   warm(on: boolean) {
     if (on) {
       const n = new Int8Array(12).fill(64);
-      this.dummy = drawn({ pos: new Float32Array(9), nor: n, col: new Uint16Array(9), more: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]) }, { siteAt: { value: new THREE.Vector3() }, hangs: { value: 0 }, lamp: LAMP, eyeAt: EYE, shown: { value: new THREE.Vector4(1, -30, 0, 0) }, ...STILL }, true);
+      this.dummy = drawn({ pos: new Float32Array(9), nor: n, col: new Uint16Array(9), more: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]) }, { siteAt: { value: new THREE.Vector3() }, hangs: { value: 0 }, lamp: LAMP, eyeAt: EYE, rocky: { value: 1 }, shown: { value: new THREE.Vector4(1, -30, 0, 0) }, ...STILL }, true);
       this.group.add(this.dummy);
     } else if (this.dummy) this.group.remove(this.dummy), this.dummy.geometry.dispose();
     this.smoke.mesh.visible = on;
@@ -167,7 +200,7 @@ export class Works {
     if (!site || my !== this.trip) return undefined;
     // (where nothing is shown yet, it is simply there)
     soft &&= this.seen();
-    const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE, ...STILL },
+    const base = { siteAt: { value: new THREE.Vector3() }, hangs: { value: site.floats ? 1 : 0 }, lamp: LAMP, eyeAt: EYE, rocky: { value: site.floats || site.kind === "isle" ? 1 : 0 }, ...STILL },
       [low, high] = upright(site.near.pos),
       // (a floating rock for good: its plain version has other crags and scraps for trees, and there is nothing behind it but the sky)
       fine = site.floats || site.still ? 1e4 : FINE * Math.max(1, (high - low) / HOUSE),

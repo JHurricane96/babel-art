@@ -8,8 +8,8 @@ import { ROCK, WATER, type World2D } from "../../../engine/strata/world2d";
 import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, shoreAt, aloftWay, springGreen } from "./newlands";
-import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, wander } from "../vista/land";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, shoreAt, aloftWay, springGreen } from "./newlands";
+import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 
 const Z = ZONE;
 export interface Region {
@@ -890,6 +890,8 @@ export function opensTo(x: number, z: number): 1 | -1 | 0 {
   }
   return 0;
 }
+/** The countries the islands' fields are painted as, by name. */
+const FIELD: Record<string, number> = Object.fromEntries(["Lavender hills", "Mustard hills", "Poppy hills", "Green hills", "High peaks"].map((n) => [n, id(n)]));
 /** The floating islands, for whoever asks from on top of them (../vista/aloft.ts). Those on the way lie in its own measure, for their two ends are where the bridges want them; those one only sees keep their shape however the way bends. */
 function islands(): Top[] {
   const o = ways.get(ALOFTS + 1);
@@ -916,7 +918,7 @@ function islands(): Top[] {
         r = this.rim(Math.atan2(this.z - z, x - this.x)),
         { h, level } = isleTop(k, q.s + u, q.d + v, x, z, this.inside(x, z), Math.hypot(x - this.x, z - this.z) / r);
       return { h: base + h, level: level > -1e8 ? base + level : -1e9 };
-    }, !!q.way, p.on, q.kind, of);
+    }, !!q.way, p.on, q.kind, of, q.kind === "great" || q.kind === "gardens" ? (x, z) => { const [u, v] = of(x, z), n = isleLand(k, q.s + u, q.d + v, x, z); return n ? FIELD[n] : undefined; } : undefined);
   });
 }
 const FLOODED = AT["Flooded forest"] + 1;
@@ -1325,7 +1327,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         case "Blue ice":
           return slope > 0.9 ? KIND.ROCK : KIND.SNOW;
         case "High peaks":
-          return slope > 0.92 + 0.3 * (vnoise(x / 40, z / 40, 351) - 0.5) ? KIND.ROCK : KIND.SNOW;
+          // (on the great floating island's horn it holds where it is steeper too: that is a needle, and would have none)
+          return slope > (tops().some((t) => t.inside(x, z) > 0) ? 2.1 : 0.92) + 0.3 * (vnoise(x / 40, z / 40, 351) - 0.5) ? KIND.ROCK : KIND.SNOW;
         case "Golden plains":
           return slope > 0.42 ? KIND.ROCK : -1;
         case "Jungle towers":

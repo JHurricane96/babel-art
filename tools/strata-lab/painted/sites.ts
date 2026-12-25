@@ -8,7 +8,9 @@ import { flues } from "../concept/models/house";
 import { timberFlue } from "../concept/models/painted-timber";
 import { LANDS, turning } from "../concept/models/painted-lands";
 import type { MeshData, Model, Params } from "../concept/models/types";
+import { burnfalls, chutes, outlets, pour } from "./falls";
 import { isle } from "./island";
+import { cloven } from "./cloven";
 import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree } from "./canyon";
 import { hash2 } from "../vista/common";
 import { G, biomeAt, ground, tops } from "../vista/land";
@@ -74,7 +76,7 @@ interface Part {
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** Shapes that are the page's own: what one is to stand on. */
-const OWN: Record<string, Model> = { isle, canyonroof, canyonbrow, canyonfalls, canyonlights, onetree };
+const OWN: Record<string, Model> = { isle, pour, burnfalls, cloven, canyonroof, canyonbrow, canyonfalls, canyonlights, onetree };
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
   const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(OWN[p.model] ?? LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
     n = all.reduce((a, { m }) => a + m.positions.length / 3, 0),
@@ -87,7 +89,8 @@ function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: numbe
       c = p.fx,
       s = -p.fz,
       e = p.size ?? 1,
-      leaf = m.kind === "foliage" ? 255 : 0,
+      // (falling water, half as much: works.ts, `POURS`. Its `wind` is how far down it has come)
+      leaf = m.kind === "foliage" ? 255 : m.kind === "water" ? 128 : 0,
       glow = m.kind === "emissive" ? 255 : 0,
       X = p.on?.axis,
       lay = (u: number, v: number, w: number, at: number[]): [number, number, number] => {
@@ -368,10 +371,17 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     const k = Number(of), t = tops()[k];
     if (!t) return undefined;
     parts.push({ model: "isle", seed, params: { k }, x: t.x, y: t.ground(t.x, t.z).h, z: t.z, fx: 1, fz: 0, fine: t.trodden ? 1 : 0 });
+    // (its stream falls from step to step)
+    if (chutes(k).length) parts.push({ model: "burnfalls", seed, params: { k }, x: t.x, y: t.ground(t.x, t.z).h, z: t.z, fx: 1, fz: 0, fine: 1 });
+    // (its water goes over the edge wherever it comes to it)
+    for (const [i, o] of outlets(t).entries()) parts.push({ model: "pour", seed: seed + i, params: { wide: o.wide, drop: o.y - Math.max(ground(o.x + 6 * o.out[0], o.z + 6 * o.out[1]), G.level) }, x: o.x, y: o.y, z: o.z, fx: o.out[0], fz: o.out[1], fine: t.trodden ? 1 : 0 });
   } else if (kind === "ropes") {
     // (a bridge the road goes over from one place to another that may lie higher: road.ts, `bridges`)
     const [ax, az, ya, bx, bz, yb, sag] = of!.split(",").map(Number), span = Math.hypot(bx - ax, bz - az);
     parts.push({ model: "ropebridge", seed, params: { span, sag }, x: (ax + bx) / 2, y: (ya + yb) / 2, z: (az + bz) / 2, fx: (bx - ax) / span, fz: (bz - az) / span, slope: (yb - ya) / span, fine: 2 });
+  } else if (kind === "stones") {
+    // (stones that hang free, to be leapt on: road.ts, `leapt`. For now small floating rocks that reach as far; their own models are to come)
+    of!.split(";").forEach((o, i) => { const [x, z, y, r] = o.split(",").map(Number), a = 2.4 * i; parts.push({ model: "skystone", seed: seed + i, params: { size: r / 0.84, trees: 0, isle: 1 }, x, y: y - 0.05 * r, z, fx: Math.cos(a), fz: Math.sin(a), fine: 2 }); });
   } else if (kind === "trunk") {
     // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
     const [[ax, az], [bx, bz]] = [way[(way.length >> 1) - 1], way[(way.length >> 1) + 1]],

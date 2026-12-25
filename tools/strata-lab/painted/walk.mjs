@@ -65,11 +65,12 @@
 //   decks   what the road goes over that is not the land, a trunk or a bridge: does the eye keep to it, at its height, slowly and without a jolt, at every pace and set down on it, and do people walk on it? By
 //           arithmetic, without a page (--days=3 --paces=1,6,30; --blind: as if nobody asked for it, which has to fail)
 //   looks   does the view turn to what one goes by and to where the land opens, or does it go straight ahead for minutes? By arithmetic (--days=1 --paces=1,6,30 --km=20 --ahead=150: the longest straight ahead, s; --blind)
+//   party   the camera that goes with the four who walk before us (?party): is it ever thrown about, or near the land, and are they in the picture? By arithmetic (--days=1 --paces=1,3,6 --from=KM --to=KM of the way)
 //   backs   does one walk into dead ends? How many metres of each day one goes back beside one's own way, by arithmetic, in seconds and without a page (--days=7 --most=300)
 //   jolts   is the camera ever thrown up or down on the walk, and does the view ever turn by jerks? The whole road of so many days, frame by frame, by arithmetic with the page's own code, in seconds and without a page (--days=3 --paces=1,6,30 --starts=4: from so many places some metres apart)
 //   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 or --at=km --pace=6 --s=30; --most=100 ms). And is anything built made more than once?
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|backs|looks|decks|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|backs|looks|party|decks|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -88,6 +89,14 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   dir = mkdtempSync(join(tmpdir(), "painted-")),
   t0 = Date.now(),
   since = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
+/** (a name nobody knows opened the page, looked at nothing and ended well: "through" stood in the lists for hours like that, 2026-12-25) */
+{
+  const known = new Set([...readFileSync(fileURLToPath(import.meta.url), "utf8").matchAll(/what\.includes\("([a-z0-9-]+)"\)/g)].map((m) => m[1])), odd = what.filter((w) => !known.has(w));
+  if (odd.length) {
+    console.log(`BAD  no check is called ${odd.join(", ")}`);
+    process.exit(2);
+  }
+}
 /** (`film --path`; read before the first page opens, so that it is packed with a job for the laptop) */
 const PATH = opt("path", "") ? JSON.parse(readFileSync(opt("path"), "utf8")) : null;
 let from = HERE, REC;
@@ -147,6 +156,20 @@ if (what.includes("decks")) {
   rmSync(dir, { recursive: true, force: true });
   process.exit(bad ? 1 : 0);
 }
+if (what.includes("touch")) {
+  // (does the way, or the eye over it, go through anything that is built? By arithmetic, on the meshes themselves: --days=1)
+  const { build } = esbuild(), out = join(dir, "touch.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)); let bad = 0;
+  await build({ stdin: { contents: 'export { touch } from "./sums/touch";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { touch } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`, { n, found } = touch(join(at, `${name}.bin`));
+    for (const f of found) bad++, console.log(`BAD  ${name}, ${f.km.toFixed(3)} km: ${f.what} (${f.of}), ${f.off.toFixed(2)} m off, ${f.up.toFixed(1)} m up`);
+    if (n && !found.length) console.log(`ok   ${name}: nobody goes through any of the ${n} things built beside the way`);
+    if (!n) bad++, console.log(`BAD  ${name}: nothing built was found, so nothing was looked at`);
+  }
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
 if (what.includes("looks")) {
   // (does the view turn to what one goes by, and to where the land opens? By arithmetic: --days=1 --paces=1,6,30 --km=20 --ahead=150: longer than so many seconds straight ahead without a break fail (between walls there is nothing to the side); --blind: ahead only, which has to fail)
   const { build } = esbuild(), out = join(dir, "looks.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), most = Number(opt("ahead", 150)); let bad = 0;
@@ -157,6 +180,21 @@ if (what.includes("looks")) {
     for (const r of looks(join(at, `${name}.bin`), opt("paces", "1,6,30").split(",").map(Number), args.includes("--blind"), Number(opt("km", 1e6)) * 1000)) {
       const ok = r.longest < most && r.hard < 2.5; if (!ok) bad++;
       console.log(`${ok ? "ok  " : "BAD "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km: turned to the side ${(100 * r.share).toFixed(0)}% of the time, straight ahead without a break ${r.longest.toFixed(0)} s at most (at ${r.where.toFixed(2)} km), by ${r.hard.toFixed(1)} degrees a second more or less from one frame to the next at most`);
+    }
+  }
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+if (what.includes("party")) {
+  // (the camera that goes with the four who walk before us, by arithmetic: is it ever thrown about, or near the land, and are they in the picture? --days=1 --paces=1,3,6 --from=KM --to=KM of the way)
+  const { build } = esbuild(), out = join(dir, "party.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)); let bad = 0;
+  await build({ stdin: { contents: 'export { party } from "./sums/party";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { party } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
+    for (const r of party(join(at, `${name}.bin`), opt("paces", "1,3,6").split(",").map(Number), Number(opt("from", 0)) * 1000, Number(opt("to", 1e6)) * 1000)) {
+      const ok = !r.jolts.length && r.seen > 0.97 && r.low > 1.95; if (!ok) bad++;
+      console.log(`${ok ? "ok  " : "BAD "} ${name}, ${r.pace}x, ${r.km.toFixed(1)} km: the four are in the picture ${(100 * r.seen).toFixed(1)}% of the time${r.lost.length ? ` (not at ${r.lost.slice(0, 6).map((v) => v.toFixed(2)).join(", ")} km)` : ""}; the camera is beside them for ${r.beside.toFixed(0)} s${r.low < 1e8 ? `, never nearer the land there than ${r.low.toFixed(1)} m (${r.lowAt.toFixed(2)} km)` : ""}, and goes ${r.fast.toFixed(1)} m/s at most; ${r.jolts.length} jolts${r.jolts.slice(0, 6).map((q) => `, at ${q.day.toFixed(3)} km by ${q.by.toFixed(1)} m/s in a frame`).join("")}`);
     }
   }
   rmSync(dir, { recursive: true, force: true });

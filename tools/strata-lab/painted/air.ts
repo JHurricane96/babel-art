@@ -107,6 +107,15 @@ export interface Box {
 const WOOD_DEEP = 5990;
 /** From which part of their half width the sharp shadows begin to give way to the far ones. */
 const GIVES = 0.6;
+/** What stands far off throws its shadow: `woods(where)`, how much sun is left there, from the two pictures of all that stands. (The land asks for it, and the sea of cloud.) */
+const WOODS = `float woodL(vec3 u, vec2 tile, float lift) { float s = 0.0; vec2 n = vec2(textureSize(woodT, 0)); for (int i = 0; i < 4; i++) s += step(u.z - lift, texture2D(woodT, (tile + u.xy) / vec2(2.0, 3.0) + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n).r); return 0.25 * s; }
+float wood1(vec3 u, vec2 tile) { return woodL(u, tile, tile.y < 0.5 ? woodLift.x : woodLift.y); }
+// (the further range; and both, by which of its pictures the nearer one is asked. A new picture comes in over the one before: when they changed at once, some shadow or other jumped every 24 m)
+// (toward the outer end of the further one they pale: they ended there at a line, some 1.1 km ahead, that went on by 45 m at a time)
+float wood0(vec3 w, float use) { vec3 v = (woodM[2 + int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = 2.0 * max(abs(v.x - 0.5), abs(v.y - 0.5)); return e < 0.98 ? mix(wood1(v, vec2(use, 1.0)), 1.0, smoothstep(0.7, 0.98, e)) : 1.0; }
+float wood2(vec3 w, float use) { vec3 u = (woodM[int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = max(abs(u.x - 0.5), abs(u.y - 0.5)) * 2.0, m = smoothstep(0.86, 0.97, e), s = 1.0;
+  if (m < 1.0) s = wood1(u, vec2(use, 0.0)); if (m > 0.0) { float t = wood0(w, woodOn.y); if (woodIn.y < 1.0) t = mix(wood0(w, 1.0 - woodOn.y), t, woodIn.y); s = mix(s, t, m); } return s; }
+float woods(vec3 w) { float s = wood2(w, woodOn.x); return woodIn.x < 1.0 ? mix(wood2(w, 1.0 - woodOn.x), s, woodIn.x) : s; }`;
 const SUNAT = `uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[6]; uniform vec4 figIn[2]; uniform vec4 woodOn; uniform vec2 woodIn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
 float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
@@ -115,23 +124,17 @@ float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(h
 float upright = 0.0; vec2 aside = vec2(0.0);
 float walls(float y, vec2 u, vec2 which, float over) { vec2 z = vec2(texture(hillsT, vec3(u, which.x)).g, texture(hillsT, vec3(u, which.y)).g); z = smoothstep(-5.0, 5.0, y - z); return mix(z.x, z.y, over); }
 float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
-float woodL(vec3 u, vec2 tile, float lift) { float s = 0.0; vec2 n = vec2(textureSize(woodT, 0)); for (int i = 0; i < 4; i++) s += step(u.z - lift, texture2D(woodT, (tile + u.xy) / vec2(2.0, 3.0) + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n).r); return 0.25 * s; }
-float wood1(vec3 u, vec2 tile) { return woodL(u, tile, tile.y < 0.5 ? woodLift.x : woodLift.y); }
+${WOODS}
 // (animals and people, in the third row: they move, so theirs are drawn anew every frame. Until they were, a herd had no shadow till it came into the sharp ones' square)
 float figure1(vec3 w, int i) { vec3 u = (woodM[4 + i] * vec4(w, 1.0)).xyz; vec4 g = i == 0 ? figIn[0] : figIn[1]; return all(greaterThan(u.xy, g.xy)) && all(lessThan(u.xy, g.zw)) ? woodL(u, vec2(float(i), 2.0), i == 0 ? woodLift.x : woodLift.y) : 1.0; }
 float figures(vec3 w) { vec2 u = abs((woodM[4] * vec4(w, 1.0)).xy - 0.5); float m = smoothstep(0.86, 0.97, 2.0 * max(u.x, u.y)); return mix(m < 1.0 ? figure1(w, 0) : 1.0, m > 0.0 ? figure1(w, 1) : 1.0, m); }
-// (the further range; and both, by which of its pictures the nearer one is asked. A new picture comes in over the one before: when they changed at once, some shadow or other jumped every 24 m)
-// (toward the outer end of the further one they pale: they ended there at a line, some 1.1 km ahead, that went on by 45 m at a time)
-float wood0(vec3 w, float use) { vec3 v = (woodM[2 + int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = 2.0 * max(abs(v.x - 0.5), abs(v.y - 0.5)); return e < 0.98 ? mix(wood1(v, vec2(use, 1.0)), 1.0, smoothstep(0.7, 0.98, e)) : 1.0; }
-float wood2(vec3 w, float use) { vec3 u = (woodM[int(use + 0.5)] * vec4(w, 1.0)).xyz; float e = max(abs(u.x - 0.5), abs(u.y - 0.5)) * 2.0, m = smoothstep(0.86, 0.97, e), s = 1.0;
-  if (m < 1.0) s = wood1(u, vec2(use, 0.0)); if (m > 0.0) { float t = wood0(w, woodOn.y); if (woodIn.y < 1.0) t = mix(wood0(w, 1.0 - woodOn.y), t, woodIn.y); s = mix(s, t, m); } return s; }
 float sunAt(vec3 w, float near) { vec2 p = vec2(w.x, -w.z); float k = 1.0, e1 = inside1(g1, p), e0 = inside1(g0, p); vec2 u1 = (p - g1.xy) / (g1.z * g1.w), u0 = (p - g0.xy) / (g0.z * g0.w);
   if (e1 > 0.0) { if (upright < 1.0) k = hills1(u1); if (upright > 0.0) k = mix(k, walls(w.y, u1 + 1.5 * aside / g1.w, layer.wy, turned.y), upright); k = mix(1.0, k, e1); }
   if (e0 > 0.0) { float h = upright < 1.0 ? hills0(u0) : 1.0; if (upright > 0.0) h = mix(h, walls(w.y, u0 + 4.0 * aside / g0.w, layer.zx, turned.x), upright); k = mix(k, h, e0); }
   // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
   if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
     float far = smoothstep(nearAt.w * ${GIVES.toFixed(2)}, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
-    if (far > 0.0) { float s = wood2(w, woodOn.x); if (woodIn.x < 1.0) s = mix(wood2(w, 1.0 - woodOn.x), s, woodIn.x); s = min(s, figures(w));
+    if (far > 0.0) { float s = min(woods(w), figures(w));
       near = mix(near, woodOn.w + (1.0 - woodOn.w) * s, far); } }
   k *= near; // (one goes over into the other. Both lay on the ground in full where they meet, and it went dark there and light again as one came nearer: the owner's films, 2026-12-24)
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
@@ -629,7 +632,8 @@ export interface Figure {
 /** A sea of cloud in the low land, seen from above it: a rolling top that the line of sight meets on its way (or not, where a hill stands out of it). It thins to
  * nothing where the land behind comes near, so that a hill rises out of it softly. `sea`: how high it lies, how much of it there is, how high its billows are, and its drift. `lair`: its
  * middle, and from how far off it to where it thins out. Now and then it tears open, and one sees how deep it is. */
-const CLOUDSEA = `uniform vec4 sea, lair; uniform vec2 here; uniform sampler2D heap; ${VN3} float seaT;
+const CLOUDSEA = `uniform vec4 sea, lair, woodOn; uniform vec2 here, woodIn, woodLift; uniform sampler2D heap, woodT; uniform mat4 woodM[6]; ${VN3} float seaT;
+${WOODS}
       float torn(vec2 w) { float t = sea.w * 0.006; vec2 v = w + 130.0 * (vec2(vn3(vec3(w / 310.0, 151.0 + t)), vn3(vec3(w / 310.0, 157.0 + t))) - 0.5); return vn3(vec3(v / 620.0, 161.0 + t)) + 0.2 * (vn3(vec3(v / 110.0, 163.0 + 2.0 * t)) - 0.5); }
       // how high its top stands there (0 to 1), as one sees it who sees no less than s metres: here heaped, there a smooth sheet; the heaps of three sizes each go their own way, so it boils slowly
       float swell(vec2 w, float s) { float t = sea.w; w += t * vec2(1.5, 0.5); vec2 v = w + 90.0 * (vec2(vn3(vec3(w / 700.0, 141.0)), vn3(vec3(w / 700.0, 143.0))) - 0.5);
@@ -644,6 +648,8 @@ const CLOUDSEA = `uniform vec4 sea, lair; uniform vec2 here; uniform sampler2D h
         // (a heap throws its shade on the next one)
         for (int i = 1; i <= 3; i++) { float r = 22.0 * float(i * i); sh = max(sh, (A * (swell(w + to * r, 24.0) - h) - rise * r) / (10.0 + 0.25 * r)); }
         float open = torn(w), rim = smoothstep(0.5, 0.69, open), hollow = smoothstep(0.25, 0.72, h) * (1.0 - 0.6 * rim), lit = smoothstep(0.0, 1.0, 0.48 + 0.75 * dot(n.xz, to)) * (1.0 - 0.8 * clamp(sh, 0.0, 1.0)) * mix(0.45, 1.0, hollow);
+        // (the islands' shadows lie on it, not black, for light goes about in a cloud)
+        if (woodOn.z > 0.5) lit *= mix(0.25, 1.0, woods(at3));
         float L = dot(ag, vec3(0.3, 0.55, 0.15)), M = dot(ac, vec3(0.3, 0.55, 0.15)); vec3 warm = mix(vec3(1.0, 0.94, 0.84) * L, ag, 0.4), cool = mix(vec3(0.40, 0.52, 0.80) * mix(M, L, 0.5), ac, 0.15);
         vec3 c = mix(cool * mix(0.66, 1.0, hollow), warm * mix(1.0, 1.25, hollow), lit) + ag * 0.35 * pow(mu, 6.0) * (1.0 - 0.6 * hollow);
         float fray = 24.0 + 80.0 * vn3(vec3(w / 46.0, at3.y / 46.0 + 3.0)), deep = max(0.0, far - hit); // (soft where something goes into it, and shut some 60 m further in, or sunlit rock down there shone through)
@@ -700,6 +706,7 @@ export class Develop {
         img: { value: this.main.texture }, dep: { value: this.main.depthTexture }, b0: { value: this.glow[0].a.texture }, b1: { value: this.glow[1].a.texture },
         inv: { value: new THREE.Matrix4() }, proj: { value: cam.projectionMatrix }, eye: { value: cam.position }, sd: SKY.sd, ac: { value: new THREE.Color() }, ag: { value: new THREE.Color() }, gs: { value: new THREE.Color() }, gl: { value: new THREE.Color() },
         px: { value: new THREE.Vector2(1 / w, 1 / h) }, dens: { value: 0 }, base: { value: 0 }, fall: { value: 1 }, start: { value: 0 }, con: { value: 1 }, sat: { value: 1 }, vig: { value: 0 }, sea: { value: new THREE.Vector4() }, lair: { value: new THREE.Vector4(0, 0, 1e9, 2e9) }, heap: { value: this.heap.texture }, here: AIR.here, rough: AIR.rough,
+        woodT: LIT.woodT, woodM: LIT.woodM, woodOn: LIT.woodOn, woodIn: LIT.woodIn, woodLift: { value: new THREE.Vector2(0.6 / WOOD_DEEP, 0.6 / WOOD_DEEP) },
       },
       // (it hands on how far off all is, the cloud with it: the brushes go by that, and drew the hidden hills' edges on it)
       { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth },

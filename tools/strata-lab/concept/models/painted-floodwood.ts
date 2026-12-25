@@ -110,12 +110,13 @@ function youngwood(g: Grow, habit: number): Style {
       g.hold(g.mass(add(on(y), add(mul(out, reach), [0, 0.03 * H, 0])), R, { up: norm(along(UP, out, 0.3)), out, long: 1.25, high: 0.6, under: 0.2, hang: 0.1, shade: g.r(-0.4, 0.7), rough: 0.36 }), { r: r * 0.4, from: [l], up: 0.4 });
     }
   }
-  const bark = barky(["#4a4335", "#6f6450", "#928670"]);
-  return { leaf: ["#2a4a22", "#558033", "#8cae4a", "#c3cf74"], accent: "#d0b45a", spray: { long: 0.3, wide: 0.8 }, bark: (p, u, k, n) => wet(bark(p, u, k, n), p, k), dab: 0.24, wide: 0.55, lift: 0.6, droop: 0, stray: 0.5, rim: 0.6, relief: 0.05, arms: 0, lumps: 8, puff: [0.34, 0.06], hem: 0.34, whole: 0.25, stout: 1.6 };
+  // (bark and leaf of the great ones they grow into, a little fresher)
+  const bark = barky(["#3b3429", "#5f5444", "#7f725e"]);
+  return { leaf: ["#264125", "#497436", "#7a9f49", "#b3c46a"], accent: "#c2ad55", spray: { long: 0.3, wide: 0.8 }, bark: (p, u, k, n) => wet(bark(p, u, k, n), p, k), dab: 0.24, wide: 0.55, lift: 0.6, droop: 0, stray: 0.5, rim: 0.6, relief: 0.05, arms: 0, lumps: 8, puff: [0.34, 0.06], hem: 0.34, whole: 0.25, stout: 1.6 };
 }
 /** They stand on thin legs, as the old ones do. */
 function legs(p: Plan, detail: number, seed: number): MeshData[] {
-  const R = rng(seed * 577 + 9), { h } = p, m = new Mesh("bark"), cs = colours("#2b251d", "#4e4435", "#74684f");
+  const R = rng(seed * 577 + 9), { h } = p, m = new Mesh("bark"), cs = colours("#211d18", "#3c342b", "#574c3e");
   YOUNG[habitOf(seed)].forEach(([x, z, k], s) => {
     const H = h * k, n = Math.round(4 + 4 * k), to = R() * TAU, c: V3 = [x * h, 0, z * h];
     for (let i = 0; i < n; i++) {

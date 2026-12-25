@@ -7,7 +7,7 @@ import { floodedAt } from "./regions";
 
 /** Numbered on from 400. (New ones at the end.) */
 const NAMES = ["saguaro", "organpipe", "candelabra", "pricklypear", "barrel", "hoodoo", "arch", "termite", "bamboo", "mangrove", "kapok", "heliconia", "serac", "lichen-boulder", "krummholz", "snow-spruce", "snow-fir", "snow-pine",
-  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift", "windthorn", "tallwood", "youngwood", "deadwood", "fallenwood", "flamewood"];
+  "spinifex", "tussock", "cottongrass", "bluebell", "bracken", "poppy", "mosshummock", "waterlily", "lotus", "pampas", "drybush", "deadstalks", "thicket", "rootwood", "thrift", "windthorn", "tallwood", "youngwood", "deadwood", "fallenwood", "flamewood", "cottonwood", "ledgejuniper", "halfwood"];
 /** The trees that stand in deep water: how tall each of the six is by itself (m), and how far it goes on under the water. */
 const FLOODED: Record<string, { h: number[]; under: number }> = {
   rootwood: { h: [16.1, 12.7, 17.4, 17.5, 16.1, 10.8], under: 2.4 }, tallwood: { h: [34, 30, 32, 39, 30, 28], under: 2.4 }, youngwood: { h: [4.6, 4.9, 4.2, 3.9, 5.8, 4.3], under: 1.2 },
@@ -173,9 +173,10 @@ const RULES: Record<string, Rule[]> = {
 Object.assign(RULES, {
   // (low scrub the sea wind has cut, in patches; the bent pine that stood here read as a person in a cloak: two marks of the owner's, 2026-12-25)
   "Sea cliffs": [t("windthorn", 11, 0.42, [0.8, 1.7], { patch: [70, 0.3], steep: 0.6 })],
-  "Great canyon": [PEAR(0.12)],
   // (where they stand is for `floodedAt` to say)
-  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("youngwood", 14, 0.6, [3, 6], { wet: true, n: [1, 3], spread: 6 }), t("tallwood", 118, 0.45, [28, 40], { wet: true }), t("deadwood", 131, 0.4, [8, 20], { wet: true }), t("fallenwood", 97, 0.4, [5, 10], { wet: true }), t("mangrove", 9, 0.25, [3, 7], { wet: true, patch: [70, 0.12] })],
+  "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("youngwood", 14, 0.6, [3, 6], { wet: true, n: [1, 3], spread: 6 }), t("tallwood", 118, 0.45, [28, 40], { wet: true }), t("deadwood", 131, 0.4, [8, 20], { wet: true }), t("fallenwood", 97, 0.4, [5, 10], { wet: true }), t("halfwood", 9, 0.5, [5, 10], { wet: true })],
+  "Great canyon": [PEAR(0.12), t("ledgejuniper", 46, 0.5, [3.4, 5.6], { patch: [230, 0.55] })],
+  "Canyon gardens": [t("cottonwood", 27, 0.6, [13, 18])],
   "Red rock towers": [t("saguaro", 34, 0.3, [3, 8]), PEAR(0.3), BARREL(0.2), ARCH(0.8)],
   "Golden plains": [t("termite", 60, 0.3, [1.6, 3.8]), t("thicket", 56, 0.5, [2.6, 4.3], { n: [1, 2], patch: [190, 0.6] })],
   "Jungle towers": [t("kapok", 130, 0.5, [26, 34], { steep: 0.6 }), t("bamboo", 10, 0.55, [6, 12], { patch: [60, 0.2], steep: 0.7 }), l("heliconia", 9, 0.5, [1.6, 3.4], { patch: [22, 0.3], n: [1, 3], spread: 3 })],
@@ -184,6 +185,8 @@ Object.assign(RULES, {
   "High peaks": [t("snow-spruce", 26, 0.5, [13, 24], { patch: [110, 0.34], steep: 0.6, snow: true }), t("snow-fir", 30, 0.45, [13, 22], { patch: [110, 0.34], steep: 0.6, snow: true }), t("serac", 260, 0.3, [3, 8], { n: [3, 8], spread: 14, steep: 0.8, snow: true })],
 } satisfies Record<string, Rule[]>);
 const byBiome = BIOMES.map((b) => [...(RULES[b.name] ?? []), ...(COVER[b.name] ?? [])]);
+// (a name that is not in the list had no number: the page stopped where the first of it was wanted, 24 km into a day)
+for (const r of byBiome.flat()) if (!Object.values(LAND_NAMES).includes(r.of)) throw new Error(`no kind ${r.of}: put it at the end of NAMES`);
 for (const k of [...Object.keys(RULES), ...Object.keys(COVER)]) if (!BIOMES.some((b) => b.name === k)) throw new Error(`no biome ${k}`);
 /** Trees that have turned are numbered 50 on from their kind. */
 export const AUTUMN = 50;
@@ -290,7 +293,7 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
             tall = q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u);
-          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
+          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : any.of === "halfwood" ? 4.5 : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
           // (and one in three of the termites' hills has a thicket at its side)
           if (q.of === "termite" && BIOMES[b]?.name === "Golden plains" && hash2(c, r, salt + 10) < 0.34) thicket(px + Math.cos(a) * 5.2, pz + Math.sin(a) * 5.2, Math.floor(6 * hash2(c, r, salt + 11)), u);

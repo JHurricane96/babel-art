@@ -170,7 +170,7 @@ function work(job: any) {
   } else if (job.type === "site") {
     // (a house on a floating island stands on that; the island itself, and a bridge, over the land)
     const make = () => site(job.way, job.seed, job.kind, false, job.nth, job.lane),
-      o = /^(isle|ropes)\b/.test(job.kind ?? "") ? make() : onTop(make);
+      o = /^(isle|ropes|stones)\b/.test(job.kind ?? "") ? make() : onTop(make);
     post({ site: o }, o ? [o.near, o.far, ...o.turns.map((t) => t.built)].flatMap((b) => [b.pos.buffer, b.nor.buffer, b.col.buffer, b.more.buffer, b.idx.buffer]) : []);
   } else if (job.type === "beast") {
     const b = posesOf(job.kind, job.detail);

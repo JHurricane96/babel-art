@@ -4,6 +4,7 @@
 import type { MeshData, Model } from "../concept/models/types";
 import { LANDS } from "../concept/models/painted-lands";
 import { BIOMES } from "../../../engine/strata/biomes";
+import { floorOf } from "./floors";
 import type { Top } from "../vista/aloft";
 import { hash2, smooth, vnoise } from "../vista/common";
 import { G, ground, tops } from "../vista/land";
@@ -49,8 +50,8 @@ export const isle: Model = (_seed, P) => {
     const { at, tri } = net(t, fine ? 4 : 7),
       of = (i: number) => {
         const least = [0, 1, 2, 3, 4, 5, 6, 7].reduce((y, d) => Math.min(y, t.ground(t.x + at[i * 3] + 3 * Math.cos(d * 0.785), t.z - at[i * 3 + 2] + 3 * Math.sin(d * 0.785)).h), at[i * 3 + 1]),
-          p: V3 = [at[i * 3], least - y0 - 0.5, at[i * 3 + 2]], q = Math.hypot(p[0], p[2]) / t.rim(Math.atan2(p[2], p[0]));
-        return { p, c: tone(mix(grass, earth, smooth(0.9, 0.99, q)), 0.9 + 0.2 * vnoise(p[0] / 5, p[2] / 5, 951)), o: 1 };
+          p: V3 = [at[i * 3], least - y0 - 0.5, at[i * 3 + 2]], own = t.land?.(t.x + p[0], t.z - p[2]), green = own === undefined ? grass : hex(floorOf(own)[0][0]), q = Math.hypot(p[0], p[2]) / t.rim(Math.atan2(p[2], p[0]));
+        return { p, c: tone(mix(green, earth, smooth(0.9, 0.99, q)), 0.9 + 0.2 * vnoise(p[0] / 5, p[2] / 5, 951)), o: 1 };
       };
     for (let i = 0; i < tri.length; i += 3) face([of(tri[i]), of(tri[i + 1]), of(tri[i + 2])], 0.7, [0, 1, 0]);
   }
