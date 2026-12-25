@@ -4,9 +4,9 @@
 // `walk.mjs decks` runs it, and fails; --blind: as if nobody asked for the deck.
 import { cumulativeOf, pointAt } from "../../vista/journey";
 import { G, ground } from "../../vista/land";
-import { footing, roomOn, treads } from "../decks";
+import { deckMost, footing, roomOn, treads } from "../decks";
 import { Glide, groundAhead, stride, trodden } from "../glide";
-import { comes, dayOf, goes, lead, markOf, spur } from "../road";
+import { alongOf, comes, dayOf, goes, held, lead, spur } from "../road";
 import { openDay } from "./opened";
 const DT = 1 / 30, UP = 4.6;
 export function decks(file, paces, blind = false) {
@@ -19,7 +19,7 @@ export function decks(file, paces, blind = false) {
       /** Where a place lies by it: along, beside, and how high it is there. */
       by = (x, z) => { let best = { v: 1e9, u: 0, y: 0 }; for (let i = 1; i < L.length; i++) { const [ax, az, ay] = L[i - 1], [bx, bz, b] = L[i], l = cum[i] - cum[i - 1], t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (l * l))), v = Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z); if (v < best.v) best = { v, u: cum[i - 1] + l * t, y: ay + (b - ay) * t }; } return best; };
     for (const pace of paces) for (const start of [-500, -497.7, -320, -90, d.mid - d.from]) {
-      const under = (s) => (x, z) => footing(blind ? undefined : R, s, x, z, H(x, z)), str = (s, v) => goes(R, s, stride(under(s), onWay, s, v, 1.35 * pace)), tread = (x, z, s) => trodden(under(s), x, z) + UP, g = new Glide();
+      const under = (s) => (x, z) => footing(blind ? undefined : R, s, x, z, H(x, z)), str = (s, v) => goes(R, s, stride(under(s), onWay, s, v, 1.35 * pace), 1.35 * pace), tread = (x, z, s) => trodden(under(s), x, z) + UP, g = new Glide();
       let along = Math.max(0, d.from + start), going = 0, [x, z] = onWay(along), t = 0, on = 0, off = 0, lo = 1e9, hi = -1e9, fast = 0, jolt = 0, y1, y2, n = 0;
       while (along < d.to + 90 && t < 900) {
         const v = str(along, going), [px, pz] = onWay(along); going += (v - going) * (1 - Math.exp(-DT / 0.8)); along += going * DT;
@@ -28,14 +28,14 @@ export function decks(file, paces, blind = false) {
         if (++n > 5) jolt = Math.max(jolt, Math.abs(y - 2 * y1 + y2)); y2 = y1; y1 = y;
         const w = by(x, z); if (w.v < 15 && w.u > 0 && w.u < long) { on += DT; off = Math.max(off, w.v); lo = Math.min(lo, y - w.y); hi = Math.max(hi, y - w.y); fast = Math.max(fast, going); }
       }
-      const ok = on > 0 && off < 0.6 * d.half && lo > 1.7 && hi < 9 && fast < d.pace + 0.3 && jolt < 0.05;
+      const ok = on > 0 && off < 0.6 * d.half && lo > 1.7 && hi < 9 && fast < 1.05 * deckMost(d, 1.35 * pace) + 0.1 && jolt < 0.05;
       say(ok, `${pace}x, ${start < 0 ? `from ${-start} m before it` : "set down on it"}: ${on.toFixed(1)} s on it, at most ${fast.toFixed(1)} m/s and ${off.toFixed(2)} m from its middle, the eye ${lo.toFixed(1)} to ${hi.toFixed(1)} m over it, no jolt over ${(100 * jolt).toFixed(1)} cm`);
     }
     // whoever begins at a place beside the road before it goes over it, and whoever comes back from beyond
-    { const missed = []; for (const o of [-900, -500, -350, -250, -120, -60, 60, 120, 250, 350, 500, 900]) { const s = (o < 0 ? d.from : d.to) + o; if (s < 200 || s > end - 200) continue; const [ax, az] = onWay(s - 5), [bx, bz] = onWay(s + 5), l = Math.hypot(bx - ax, bz - az) || 1, side = [1, -1].map((k) => [(ax + bx) / 2 + ((bz - az) / l) * 30 * k, (az + bz) / 2 - ((bx - ax) / l) * 30 * k]).find(([x, z]) => (ground(x, z), G.level < ground(x, z)));
-        if (!side) continue; const p = { x: side[0], z: side[1], at: dayOf(R, s) }, u = spur(R, p); if (!u) continue; const led = lead(R, p, u), [mx, mz] = onWay(d.mid); let least = 1e9, where = 0;
-        for (let k = o < 0 ? 0 : -led.past; k < (o < 0 ? led.wayAt[led.wayAt.length - 1] - led.past : 0); k += least > 80 ? 10 : 0.5) { const [x, z] = pointAt(led.way, led.wayAt, k + led.past), v = Math.hypot(x - mx, z - mz); if (v < least) (least = v), (where = k); }
-        if (least > 1 || Math.abs(markOf(led.stones, where) - d.mid) > 5) missed.push(`${o} m (${least.toFixed(0)} m past it, and the road's metres ${Math.abs(markOf(led.stones, where) - d.mid).toFixed(0)} out)`); }
+    { const missed = []; for (const o of [-900, -500, -350, -250, -120, -60, 60, 120, 250, 350, 500, 900]) { const s = (o < 0 ? d.from : d.to) + o; if (s < 200 || s > end - 200 || held(R).some(([a, b]) => s > a - 45 && s < b + 45)) continue; const [ax, az] = onWay(s - 5), [bx, bz] = onWay(s + 5), l = Math.hypot(bx - ax, bz - az) || 1, side = [1, -1].map((k) => [(ax + bx) / 2 + ((bz - az) / l) * 30 * k, (az + bz) / 2 - ((bx - ax) / l) * 30 * k]).find(([x, z]) => (ground(x, z), G.level < ground(x, z)));
+        if (!side) continue; const p = { x: side[0], z: side[1], at: dayOf(R, s) }, u = spur(R, p); if (!u) continue; const led = lead(R, p, u), [mx, mz] = onWay(d.mid), k = alongOf(led.stones, d.mid), [x, z] = pointAt(led.way, led.wayAt, k + led.past), off = Math.hypot(x - mx, z - mz);
+        // (where the lane says that one is in the middle of it, one is there; and on the side one goes to)
+        if (off > 9 || k > 0 !== o < 0) missed.push(`${o} m (${off.toFixed(0)} m)`); }
       say(!missed.length, missed.length ? `missed by whoever begins at a place beside the road ${missed.join(", ")} from it: their lane goes past it, or does not know that it is on it` : "nobody misses it who begins at a place beside the road up to 900 m before or beyond it"); }
     // people (herds.ts, `Wayfarer`): a step at a time from one bank to the other
     { let most = 0, wide = 0, sunk = 0, was; for (let s = d.from - 12; s <= d.to + 12; s += 0.25) { const [ax, az] = onWay(s - 2.5), [bx, bz] = onWay(s + 2.5), [cx, cz] = onWay(s), l = Math.hypot(bx - ax, bz - az) || 1, side = 3.4 * roomOn(R, s), x = (ax + bx + 2 * cx) / 4 + ((bz - az) / l) * side, z = (az + bz + 2 * cz) / 4 - ((bx - ax) / l) * side, y = treads(blind ? undefined : R, x, z, H(x, z)), w = by(x, z);

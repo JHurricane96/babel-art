@@ -4,8 +4,9 @@
 import { smooth } from "../vista/common";
 
 export interface Deck {
-  /** What it is, and how high it stands: `site` (sites.ts) makes it. */
+  /** What it is; and what `site` (sites.ts) is to build there, unless it stands there anyway (marks.ts). */
   kind: string;
+  site?: string;
   /** From where to where along the road one is on it, and where its middle is (m). */
   from: number;
   to: number;
@@ -14,8 +15,8 @@ export interface Deck {
   line: [number, number, number][];
   /** Half its width (m). */
   half: number;
-  /** No faster than this on it (m/s), at whatever pace. */
-  pace: number;
+  /** No faster than this on it (m/s): at 1x, and from 30x on; between them in between. */
+  pace: [number, number];
 }
 type Decks = { decks?: Deck[] } | undefined;
 /** Over so many metres at its ends one steps up on to it. */
@@ -78,11 +79,15 @@ export const spanned = (R: Decks, x: number, z: number) => treads(R, x, z, -1e6)
 export function onDeck(d: Deck, m: number) {
   return smooth(d.from - SLOWER, d.from - 25, m) * (1 - smooth(d.to + 5, d.to + FASTER, m));
 }
-/** How fast one goes there who would go `v` elsewhere. */
-export function deckPace(R: Decks, m: number, v: number) {
-  for (const d of R?.decks ?? []) if (v > d.pace && m > d.from - SLOWER && m < d.to + FASTER) v += (d.pace - v) * onDeck(d, m);
+/** How fast one goes there who would go `v` elsewhere, on level ground, where `own` is one's own pace (m/s: 1.35 at 1x). */
+export function deckPace(R: Decks, m: number, v: number, own = v) {
+  for (const d of R?.decks ?? []) {
+    const most = deckMost(d, own);
+    if (v > most && m > d.from - SLOWER && m < d.to + FASTER) v += (most - v) * onDeck(d, m);
+  }
   return v;
 }
+export const deckMost = (d: Deck, own: number) => d.pace[0] + (d.pace[1] - d.pace[0]) * Math.min(1, Math.max(0, Math.log(own / 1.35) / Math.log(30)));
 /** How much nearer behind the way than elsewhere the eye comes there (0 to 1), and how far to the side of it people may go (1: as elsewhere, 0: one behind the other). */
 export function closely(R: Decks, m: number) {
   let k = 0;
@@ -91,8 +96,9 @@ export function closely(R: Decks, m: number) {
 }
 /** Whether one comes to a deck within `by` metres of the road, or is on it. */
 export const nearing = (R: Decks, m: number, by: number) => !!R?.decks?.some((d) => m > d.from - SLOWER - by && m < d.to + FASTER);
+/** (By some metres before its ends already: whoever comes by a lane has the road's metres to within some eight, and one step beside a bridge there is nothing.) */
 export function roomOn(R: Decks, m: number) {
   let k = 1;
-  for (const d of R?.decks ?? []) k = Math.min(k, smooth(2, 16, Math.max(d.from - m, m - d.to)));
+  for (const d of R?.decks ?? []) k = Math.min(k, smooth(10, 24, Math.max(d.from - m, m - d.to)));
   return k;
 }
