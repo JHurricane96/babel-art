@@ -25,7 +25,8 @@ const line = (k: [number, number, number?][]) => {
 export const FRONT = line([[0, -2750, 50], [30, -1230], [46, -420], [56, 60], [66, 590], [82, 1620], [LASTS, 3230, 72]]);
 /** Lightning: when, and where (ahead of the front line, to the side, up; m). Those with a width strike down to the land where we see them, the others light the cloud. Never two within eleven seconds. */
 export const BOLTS: { t: number; at: [number, number, number]; line?: number }[] = [{ t: 11.4, at: [-420, 500, 1500] }, { t: 23.2, at: [-190, -420, 740], line: 9 }, { t: 37.5, at: [-180, 330, 740], line: 7 }, { t: 49.6, at: [-240, -260, 740], line: 3 }, { t: 62.8, at: [-900, -500, 700] }, { t: 74.4, at: [-1200, 300, 700] }, { t: 89, at: [-1500, -600, 760] }];
-const strike = (t: number, a: number) => [[0, 1], [0.1, 0.55], [0.19, 0.9]].reduce((m, [d, k]) => (t >= a + d ? Math.max(m, k * Math.exp(-(t - a - d) / 0.075)) : m), 0);
+/** (One flash and a flutter after it, not two: the film had 0.9 for the last. On the page nothing lights the whole picture twice within a second.) */
+const strike = (t: number, a: number) => [[0, 1], [0.1, 0.5], [0.19, 0.4]].reduce((m, [d, k]) => (t >= a + d ? Math.max(m, k * Math.exp(-(t - a - d) / 0.075)) : m), 0);
 /** How dark it is under it (0 to 1), how much of its light air is round us, and how much its sky has taken the day's place. */
 export const over = (t: number) => sm(-1500, 150, FRONT(t)) * (1 - sm(1700, 3000, FRONT(t))),
   near = (t: number) => sm(-4200, -900, FRONT(t)) * (1 - sm(1900, 3300, FRONT(t))),
