@@ -247,6 +247,6 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   let the ground rise along a line that wanders, and moves up to a metre of land along the border. (What it tells of the blue ice, 0.68 km, and the flower hills, 14.82 km of 20261224, are curves of a lead and of a river.)
 - **Crests beside gorges** (the same, 2026-12-24): where a river runs 35 to 100 m deep past a lake, the bank between them falls steeply. `pools.ts` still counts some twenty of them in five worlds as walls (102 before),
   none of them within 900 m of a way (`shores.ts`).
-- **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left; 9.33 km of the day). Suspect: such a rock lies outside the sharp shadows and has only the far ones,
-  whose points are metres wide. (That all sharp shadows there changed in one frame, 15.45 km, is mended: the square they lie in followed the ground, which ends at an island's edge. It now slides, `lain` in `main.ts`; 14 seams before, none after.)
+- **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left). Not to be seen there any more, on the version before the cure either (12.9 km). What was found close by is mended:
+  beside a drop only the far shadows lay at our feet, for the sharp ones' middle went half way down it (`foot` in `main.ts`; 13.5, 14.0 and 14.6 km). Strike this when nobody has seen steps on the rock again.
 - **Party on the large stone: the guide snaps round by 18 degrees in one frame** when the hand is given (`walk.mjs leaps`, 1x; standing still). Goes with the change to three adults.
