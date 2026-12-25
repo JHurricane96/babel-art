@@ -250,6 +250,69 @@ function bridges(R: Road) {
     ]);
   }
 }
+const BEYOND = 2500;
+/** A way as far as where it comes nearest to a place, in its last two thirds. */
+function upTo(w: Way | null, p?: [number, number]): Way | null {
+  if (!w || !p || w.length < 9) return w;
+  let least = 1e9, at = w.length - 1;
+  for (let i = Math.ceil(w.length / 3); i < w.length; i++) { const d = Math.hypot(w[i][0] - p[0], w[i][1] - p[1]); if (d < least) (least = d), (at = i); }
+  return w.slice(0, at + 1);
+}
+/** Two places of the road that lie so near each other (m), with so much of it between them, belong to a dead end, or to a loop for nothing: one steps across. Not up or down a slope steeper than this, nor over a wall or through
+ * water; and not longer a piece than this, which would leave out a country. */
+const ACROSS = 48,
+  BETWEEN = 90,
+  STEEP = 0.4,
+  LOOP = 7000,
+  /** A longer one than this is only left out if so much of it is a fold: a round through new country is worth its way. */
+  SHORT = 600,
+  FOLD = 0.5;
+/** How much of the road between two of its places is a fold (0 to 1): from there on, out and back side by side, each step out opposite one back. (A road that winds down a slope lies beside itself too, and goes on.) */
+function fold(way: Way, at: number[], i: number, k: number): number {
+  const a = at[i], b = at[k], half = (b - a) / 2, p = (m: number) => pointAt(way, at, m);
+  let t = 0;
+  for (; t < half - 8; t += 16) {
+    const [x, z] = p(a + t);
+    let near = false;
+    for (let u = Math.max(0, t - 96); u <= Math.min(b - a, t + 96) && !near; u += 16) { const [c, d] = p(b - u); near = Math.hypot(c - x, d - z) < 62; }
+    if (!near) break;
+  }
+  return Math.min(1, t / half);
+}
+function uncoiled(way: Way, knots: [number, number][], j: Journey | undefined, led: [number, number][]): Way {
+  // (a country that is laid along the way itself is left as it is)
+  const held = led.map(([a, b]) => [a, b].map((s) => pointAt(j!.coarse, j!.coarseAt, s)));
+  for (let go = 0; go < 60; go++) {
+    const at = cumulativeOf(way), cells = new Map<number, number[]>(), key = (x: number, z: number) => Math.floor(x / ACROSS) * 1e5 + Math.floor(z / ACROSS),
+      parts = held.map(([p, q]) => [p, q].map((o) => at[way.reduce((k, w, i) => (Math.hypot(w[0] - o[0], w[1] - o[1]) < Math.hypot(way[k][0] - o[0], way[k][1] - o[1]) ? i : k), 0)]));
+    way.forEach(([x, z], i) => { const k = key(x, z), l = cells.get(k); l ? l.push(i) : cells.set(k, [i]); });
+    // (the longest first: what lies in it goes with it)
+    let best: [number, number] | undefined, long = 0;
+    for (let i = 1; i < way.length - 2; i++) {
+      const [x, z] = way[i];
+      for (let a = -1; a <= 1; a++)
+        for (let b = -1; b <= 1; b++)
+          for (const k of cells.get(key(x + a * ACROSS, z + b * ACROSS)) ?? []) {
+            const all = at[k] - at[i], d = Math.hypot(way[k][0] - x, way[k][1] - z);
+            if (all < BETWEEN + 2 * d || all > LOOP || all - d <= long || d > ACROSS || k > way.length - 3 || parts.some(([p, q]) => at[k] > p - 40 && at[i] < q + 40)) continue;
+            if (Math.abs(ground(x, z) - ground(...way[k])) > STEEP * d + 1 || walls([way[i], way[k]]).length || [0.25, 0.5, 0.75].some((t) => { const h = ground(x + (way[k][0] - x) * t, z + (way[k][1] - z) * t); return G.level > h; })) continue;
+            if (all > SHORT && fold(way, at, i, k) < FOLD) continue;
+            (best = [i, k]), (long = all - d);
+          }
+    }
+    if (!best) break;
+    const [i, k] = best,
+      gone = way.slice(0, i + 1), a = at[i], b = at[k], d = Math.hypot(way[k][0] - way[i][0], way[k][1] - way[i][1]);
+    append(gone, way.slice(k));
+    // (the day's own metres go by it evenly)
+    for (let q = knots.length - 1; q > 0; q--) { if (knots[q][0] > a && knots[q][0] < b) knots.splice(q, 1); else if (knots[q][0] >= b) knots[q] = [knots[q][0] - (b - a) + d, knots[q][1]]; }
+    way = gone;
+  }
+  // (smoothing where it was joined has moved its metres a little)
+  const all = cumulativeOf(way), end = all[all.length - 1], was = knots[knots.length - 1][0];
+  knots.forEach((q, i) => (knots[i] = [(q[0] * end) / was, q[1]]));
+  return way;
+}
 function level(j: Journey, total: number): Road {
   let way: Way = [pointAt(j.coarse, j.coarseAt, 0)],
     at = [0];
@@ -262,9 +325,12 @@ function level(j: Journey, total: number): Road {
       [x, z] = way[way.length - 1],
       // (over no wall, if there is a way round; wading where there is no other way)
       firm = { tail: way.length > 1 ? tailOf(way) : [], closely: true },
+      // (each piece looks some way beyond its end, and is cut off where it goes by that. It had to come to just that point of the plan, wherever that lay: into a nook, and the next piece out of it again, at 5, 25, 35 km
+      // of the day: the owner, 2026-12-25, "sometimes we go into a dead end and backtrack")
+      past = on ? to : Math.min(total, to + BEYOND, ...led.map(([a]) => (a > c + 1 ? a : 1e9))),
       w = on
         ? Array.from({ length: Math.round((to - c) / 16) + 1 }, (_, i, n = Math.round((to - c) / 16)) => pointAt(j.coarse, j.coarseAt, c + ((to - c) * i) / n))
-        : (refine(j, x, z, to, SHORE, false, firm) ?? refine(j, x, z, to, SHORE, true, firm));
+        : upTo(refine(j, x, z, past, SHORE, false, firm) ?? refine(j, x, z, past, SHORE, true, firm), past > to ? pointAt(j.coarse, j.coarseAt, to) : undefined);
     c = to;
     if (!w || w.length < 2) continue;
     if (way.length < 2) way = w;
@@ -272,6 +338,9 @@ function level(j: Journey, total: number): Road {
     at = cumulativeOf(way);
     knots.push([at[at.length - 1], c]);
   }
+  // (and where it still goes in somewhere and comes out beside itself, it is not led in there)
+  way = uncoiled(way, knots, led.length ? j : undefined, led);
+  at = cumulativeOf(way);
   // (the knots are told by the points: how far along the road each piece ends)
   const ends = knots.map(([m]) => Math.max(0, at.findIndex((v) => v >= m - 1e-6)));
   way = even(way);

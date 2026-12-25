@@ -64,10 +64,11 @@
 //   welcome does whoever lives at a place stand there in its first picture? At every place of the day: who is there at first, who joins later, and does anybody join at once and in full view (--patient --with=&sketch, as on the page)
 //   decks   what the road goes over that is not the land, a trunk or a bridge: does the eye keep to it, at its height, slowly and without a jolt, at every pace and set down on it, and do people walk on it? By
 //           arithmetic, without a page (--days=3 --paces=1,6,30; --blind: as if nobody asked for it, which has to fail)
+//   backs   does one walk into dead ends? How many metres of each day one goes back beside one's own way, by arithmetic, in seconds and without a page (--days=7 --most=300)
 //   jolts   is the camera ever thrown up or down on the walk, and does the view ever turn by jerks? The whole road of so many days, frame by frame, by arithmetic with the page's own code, in seconds and without a page (--days=3 --paces=1,6,30 --starts=4: from so many places some metres apart)
 //   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 or --at=km --pace=6 --s=30; --most=100 ms). And is anything built made more than once?
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|decks|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|backs|decks|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -145,6 +146,21 @@ if (what.includes("decks")) {
   rmSync(dir, { recursive: true, force: true });
   process.exit(bad ? 1 : 0);
 }
+if (what.includes("backs")) {
+  // (how much of a day one walks back beside one's own way, by arithmetic: --days=7 --most=300: more metres a day than that fail)
+  const { build } = esbuild(), out = join(dir, "backs.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), most = Number(opt("most", 300)); let bad = 0, sum = 0;
+  await build({ stdin: { contents: 'export { backs } from "./sums/backs";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { backs } = await import(out), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`, r = backs(join(at, `${name}.bin`)), own = r.found.filter((q) => !q.meant), m = own.reduce((a, q) => a + q.back, 0);
+    sum += m; if (m > most) bad++;
+    console.log(`${m > most ? "BAD " : "ok  "} ${name}: of ${r.km.toFixed(1)} km one walks ${m} m back beside one's own way, in ${own.length} places${own.map((q) => `\n        ${q.day.toFixed(2)} km of the day, ${q.land}: ${q.back} m, ${q.deep.toFixed(0)} m deep`).join("")}`);
+  }
+  console.log(`${(sum / days).toFixed(0)} m a day`);
+  // (with `jolts` after it, in one line of the fixed list)
+  if (!what.includes("jolts")) { rmSync(dir, { recursive: true, force: true }); process.exit(bad ? 1 : 0); }
+  globalThis.worse = bad;
+}
 if (what.includes("jolts")) {
   // (the whole road of so many days, by arithmetic, with the page's own code: no page is opened. --days=3 --paces=1,6,30; --blind: with the look ahead and the turning as they were, which has to fail)
   const { build } = esbuild(), out = join(dir, "jolts.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), t0 = Date.now(); let bad = 0;
@@ -160,7 +176,7 @@ if (what.includes("jolts")) {
   }
   console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`);
   rmSync(dir, { recursive: true, force: true });
-  process.exit(bad ? 1 : 0);
+  process.exit(bad || globalThis.worse ? 1 : 0);
 }
 const browser = await createRequire(import.meta.url)("playwright").chromium.launch(LAUNCH);
 let bad = 0;
