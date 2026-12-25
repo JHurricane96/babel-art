@@ -28,3 +28,9 @@ What I advised there: yes to canyon, sea cliffs, flooded forest and moor; the fj
 (the canyon's town, the cleft, the island town, the fjord's hamlet) wait for civilizations, as the hill city does.
 
 Learned on the way: no animals that show only their heads (they become faces); no round dark hole over a fall (a hat); arches of single stones need both their directions given, or gaps open like teeth.
+
+## Decided by the owner, 2026-12-25
+
+"Yes: Great canyon, Sea cliffs, Flooded forest, Misty moor, Sinkholes, inside two lands we have, Floating islands and cliff paths, as one land. Maybe: none. No: Fjord." And: "i said no to fjord, that means you can merge it
+with sea cliffs"; "rename flooded forest to mangrove maybe? or keep it if that's too specific, I liked the stills and trust you here." The name stays: lotus, floating gardens and a lake do not go with mangroves, which stand
+in salt water. The trees keep their roots.
