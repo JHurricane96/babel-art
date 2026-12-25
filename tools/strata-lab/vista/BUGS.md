@@ -246,3 +246,6 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   `walk.mjs onward --at=14.2 --far=12.7 --seed=20261224 --patient --least=9 --out=NAME`. Cause not known. The nine single squares of `onward --at=14.2 --far=24` (by 5 to 6 of 255) are in staging as well.
 - **Small jumps at the maple lakes** (2026-12-25): `walk.mjs onward --at=11.7 --far=12 --seed=20261224 --patient` finds 16 seams in 12 m, the largest 12 squares of 8 points, by 20 of 255, at 3.4 m and 9.5 m, by itself. The same, to the
   square, with the trees' middle version before and after it was redrawn: not the crowns. Cause not known. The same at 34.2 km takes longer than GitHub's machines give it.
+- **A low step in the plains is a pink band of teeth** (painted page, 20261225, Golden plains, seen from 11.2 km, half right, 100 to 220 m off, and near by from beside the way): the land drops 2.2 m within 6 m along a long line
+  (heights every 6 m across it: 135.0, 137.1). On cells that size the steep ones and the flat ones take turns along the edge, so it is drawn as a row of even pink and yellow triangles, and no grass grows on the pink ones. In
+  vista-staging too (d4e44cb). Seen by the artist while trying the birds; a cure has to let the step rise over several cells, or draw its rock by the slope of the land and not of the cell.
