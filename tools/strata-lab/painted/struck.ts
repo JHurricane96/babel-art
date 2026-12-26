@@ -12,8 +12,8 @@ export class Struck {
     this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
       vertexShader: `attribute vec4 from, go; uniform float now; varying vec2 q; varying float age, much; void main() { q = position.xy; float t = now - from.w; age = t / (0.55 + 0.45 * abs(go.w)); much = abs(go.w); if (age <= 0.0 || age >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         // (thrown out fast, and held up by the air at once)
-        float s = 0.22 * (1.0 - exp(-t / 0.22)); vec4 p = viewMatrix * vec4(from.xyz + go.xyz * s + vec3(0.0, 0.05, 0.0), 1.0); float r = (0.07 + 0.34 * sqrt(age)) * (0.55 + 0.6 * much); p.xy += position.xy * vec2(1.25, 0.8) * r; gl_Position = projectionMatrix * p; }`,
-      fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, much; void main() { float a = smoothstep(1.0, 0.15, length(q)) * 0.34 * (0.4 + 0.6 * much) * smoothstep(0.0, 0.06, age) * pow(1.0 - age, 1.4); if (a < 0.004) discard; gl_FragColor = vec4((mix(low, top, 0.35) * (0.52 + 0.12 * q.y) + sc * 0.035) * vec3(1.08, 0.93, 0.74), a); }` }));
+        float s = 0.22 * (1.0 - exp(-t / 0.22)); vec4 p = viewMatrix * vec4(from.xyz + go.xyz * s + vec3(0.0, 0.05, 0.0), 1.0); float r = (0.09 + 0.42 * sqrt(age)) * (0.6 + 0.6 * much); p.xy += position.xy * vec2(1.25, 0.8) * r; gl_Position = projectionMatrix * p; }`,
+      fragmentShader: `uniform vec3 low, top, sc; varying vec2 q; varying float age, much; void main() { float a = smoothstep(1.0, 0.15, length(q)) * 0.62 * (0.45 + 0.55 * much) * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.3); if (a < 0.004) discard; gl_FragColor = vec4((low * (0.5 + 0.1 * q.y) + sc * 0.4) * vec3(1.0, 0.9, 0.76), a); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 12; this.mesh.visible = false;
   }
   /** `news`: who came down since last time (emptied). */

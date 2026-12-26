@@ -309,14 +309,19 @@ export const aloftWay = (s: number) => line([[-90, -RAISED], [1240, 62], [1290, 
 /** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 1.2 to 2.3 m of
  * air, now a hop, now a long leap with all one has (the owner, 2026-12-26: "the jump probably needs more effort put into it for a stronger leap, especially to cover longer distances during floating islands ... different jump strengths"); before a long
  * one a longer stone, to run up on; in the middle a large one, to wait for the last. (At 5 m nobody believed the leap.) */
-export const STONES: readonly { s: number; d: number; h: number; r: number }[] = (() => {
-  const [from, to] = BRIDGES[BRIDGES.length - 1], rest = 7, n = 14, /* (how wide each gap is against the others: before each stone, and after the last) */ wide = [0.85, 1.05, 0.68, 1.22, 0.8, 1.12, 0.7, 1.18, 1.22, 0.74, 1.08, 0.66, 1.2, 0.9, 0.6],
-    size = (i: number) => (i === rest ? 5.4 : 2.55 + 0.7 * hash2(i, 1, 681) + (wide[i + 1] > 1.1 ? 0.9 : 0)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
-    lay = (air: number) => { const l: { s: number; d: number; h: number; r: number }[] = []; let s = from + 0.4 + air * wide[0] + size(0); for (let i = 0; i < n; i++) { if (i) { const g = size(i - 1) + size(i) + air * wide[i], e = side(i) - side(i - 1); s += Math.sqrt(g * g - e * e); } l.push({ s, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: size(i) }); } return l; };
-  // (so much air that the last is as far from the wall as they are from each other)
-  let lo = 0.5, hi = 6; for (let k = 0; k < 40; k++) { const air = (lo + hi) / 2, l = lay(air), e = l[n - 1]; if (e.s + e.r + air * wide[n] + 0.4 > to) hi = air; else lo = air; }
-  return lay(lo);
-})();
+export const STONES = (/** (how long the gap is today: on most days this land lies shorter than it is planned, and the stones do not: 27 December's lay one in the other) */ long = BRIDGES[BRIDGES.length - 1][1] - BRIDGES[BRIDGES.length - 1][0]): { s: number; d: number; h: number; r: number }[] => {
+  const [from, to] = BRIDGES[BRIDGES.length - 1], k = long / (to - from), /* (how wide each gap is against the others: before each stone, and after the last) */ wide = [0.85, 1.05, 0.68, 1.22, 0.8, 1.12, 0.7, 1.18, 1.22, 0.74, 1.08, 0.66, 1.2, 0.9, 0.6],
+    of = (n: number) => {
+      const rest = n >> 1, w = (i: number) => (i === n ? 0.6 : wide[i % 14]), AIR = 1.86, size = (i: number, m: number) => m * (i === rest ? 5.4 : 2.55 + 0.7 * hash2(i, 1, 681) + (w(i + 1) > 1.1 ? 0.9 : 0)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
+        lay = (m: number) => { const l: { s: number; d: number; h: number; r: number }[] = []; let u = 0.4 + AIR * w(0) + size(0, m); for (let i = 0; i < n; i++) { if (i) { const g = size(i - 1, m) + size(i, m) + AIR * w(i), e = side(i) - side(i - 1); u += Math.sqrt(g * g - e * e); } const s = from + u / k; l.push({ s, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: size(i, m) }); } return { l, end: u + size(n - 1, m) + AIR * w(n) + 0.4 }; };
+      // (the stones so much larger or smaller that the last leap is as long as the others)
+      let lo = 0.3, hi = 3; for (let q = 0; q < 40; q++) { const m = (lo + hi) / 2; if (lay(m).end > long) hi = m; else lo = m; }
+      return { m: lo, l: lay(lo).l };
+    };
+  // (as many as need the least of that)
+  let best = of(1); for (let n = 2; n < 24; n++) { const o = of(n); if (Math.abs(Math.log(o.m)) < Math.abs(Math.log(best.m))) best = o; }
+  return best.l;
+};
 /** How wide the shelf is on the side of the drop (m from the way): mostly a cart's width, here and there a green place where one can sit down; and wide pastures at both ends of the land. */
 const shelfAt = (s: number) => 6.2 + 5 * vnoise(s / 19, 3.5, 638) + 34 * smooth(0.6, 0.86, vnoise(s / 118, 1.5, 621)) + 150 * smooth(470, 90, s) + 150 * smooth(4510, 4890, s);
 /** From the rim down, as a share of the whole depth: the wall is upright for 200 m, with two broken ledges, and has a wooded slope of what has fallen at its foot. And from the foot of the upper wall up (m). A page that asks the land every 16 m must find it too: so no step is lower than 60 m. */

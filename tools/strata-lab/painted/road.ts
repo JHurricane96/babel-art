@@ -246,7 +246,8 @@ function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "k
 function leapt(ends: [number, number], base: number, at: (s: number, d: number) => [number, number] | undefined, n: number, on: (k: number) => [number, number]): Deck["stones"] {
   const cm = (v: number) => Math.round(v * 100) / 100,
     edges = ends.map((m): [number, number, number, number] => { const [x, z] = at(m, 0)!; return [cm(x), cm(z), cm(onTop(() => ground(x, z))), 1.5]; }),
-    all = [edges[0], ...STONES.map((o): [number, number, number, number] => { const [x, z] = at(o.s, o.d)!; return [cm(x), cm(z), cm(base + o.h), o.r]; }), edges[1]],
+    /* (from the wall's edge to the island's: 2 m less than from edge to edge) */ long = Math.hypot(edges[1][0] - edges[0][0], edges[1][1] - edges[0][1]) * ((BRIDGES[BRIDGES.length - 1][1] - BRIDGES[BRIDGES.length - 1][0]) / (ends[1] - ends[0])),
+    all = [edges[0], ...STONES(long).map((o): [number, number, number, number] => { const [x, z] = at(o.s, o.d)!; return [cm(x), cm(z), cm(base + o.h), o.r]; }), edges[1]],
     line = Array.from({ length: n + 1 }, (_, i): [number, number, number] => {
       const [x, z] = on(i / n);
       let w = 0, y = 0;
