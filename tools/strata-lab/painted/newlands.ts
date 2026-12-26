@@ -161,6 +161,21 @@ export const DWELLINGS: readonly { ds: number; q: number; w: number; h: number; 
   ...[[-96, 6, 4], [-85, 9, 6], [-72, 8, 9], [-61, 10, 7], [-47, 9, 10], [-35, 8, 7], [-22, 11, 11], [-8, 9, 8], [4, 9, 12], [17, 10, 8], [30, 8, 10], [42, 9, 7], [55, 10, 9], [68, 8, 6], [80, 9, 7], [92, 7, 4]].map(([ds, w, h], i) => ({ ds, q: 40 + 2 * ((i * 7) % 3), w, h: Math.min(h, 0.86 * ((overhangRoof(ds, 38)?.under ?? -99) - OVERHANG.upper)), up: OVERHANG.upper })),
   ...[[-80, 6, 6, 0], [-66, 6, 11, 1], [-52, 8, 6, 0], [-28, 9, 7, 0], [-14, 7, 15, 1], [12, 8, 6, 0], [25, 6, 13, 1], [38, 9, 6, 0], [60, 7, 7, 0], [74, 6, 10, 1]].map(([ds, w, h, t], i) => ({ ds, q: 59 + (i % 3), w, h: Math.min(h, 0.86 * ((overhangRoof(ds, 57)?.under ?? -99) - OVERHANG.floor)), up: OVERHANG.floor, ...(t ? { round: true as const } : {}) })),
 ].filter((b) => b.h > 3 && Math.abs(b.ds - 48) > 11 + b.w / 2);
+// ---- The town in the canyon's own wall, through which the way goes: a hollow under an overhang, 180 m long. The street runs along the drop, a low wall beside it; one row of houses stands on the street, another on a step behind them, and the rock comes out over both and over the way.
+/** Its middle (metres in), half its length; where the step behind the first row begins (m to the side of the way) and how high it is; where the drop begins. `pier`: where the rock comes down to the ground between the houses (it parts the town in two; an even bow with a row of houses in it looks like a mouth with teeth). */
+export const TOWN = { s: CANYON.town, half: 92, step: 5.5, edge: 5.6, pier: [-34, -14] } as const;
+const townOpen = (ds: number) => Math.min(1, 1.3 * Math.sqrt(Math.max(0, 1 - (ds / TOWN.half) ** 2)));
+/** Where its back wall stands, and where the step begins (m to the side of the way). */
+export const townBack = (ds: number) => -26 - 17 * townOpen(ds) + 5 * (vnoise(ds / 36 + 40, 0.5, 671) - 0.5), townStep = (ds: number) => townBack(ds) + 16 * smooth(0.5, 0.75, townOpen(ds)) + 1.6 * (vnoise(ds / 17 + 40, 1.5, 672) - 0.5);
+/** How far back into the wall the rock over it begins. */
+export const TOWNFROM = -62;
+/** Its roof is no land but a model: how high its top and its underside lie at a place (over the canyon's 0, its rim), or nothing where there is none. Highest beyond the middle; its brow is broken, and ends some metres out over the way. */
+export function townRoof(ds: number, d: number): { top: number; under: number } | undefined {
+  const c = townOpen(ds), front = lerp(-27, 4.5, c ** 1.4) + 7 * (vnoise(ds / 23 + 40, 1.5, 673) - 0.5) + 2.4 * (vnoise(ds / 6 + 40, 2.5, 674) - 0.5), from = TOWNFROM; if (c <= 0 || d > front || d < from) return undefined;
+  const u = (d - from) / (front - from), brow = (front - d) / Math.max(1, front - from), pier = smooth(8.5, 5, Math.abs(ds - TOWN.pier[0]) + 3 * (vnoise(d / 6, 3.5, 675) - 0.5)) * smooth(TOWN.pier[1], TOWN.pier[1] - 5, d),
+    under = CANYON.bench + lerp(lerp(17, 22.5, smooth(-42, -4, d)) * (0.5 + 0.5 * c) * (0.92 + 0.2 * (ds / TOWN.half)) + 3 * (vnoise(ds / 21 + 40, d / 12, 676) - 0.5) + 1.2 * (vnoise(ds / 6 + 40, d / 5, 677) - 0.5), -1, pier), /* (the wall itself bulges out over it, bed upon bed: as a slab that lay on the wall it was a table with one leg, from across the gorge) */ wall = line([[-62, 72], [-57, 44], [-32, 27], [-26, 0]], d), bulge = line([[0, 29], [0.05, 36], [0.2, 41], [0.24, 48], [0.5, 53], [0.55, 60], [0.85, 65], [1, 73]], brow + 0.05 * (vnoise(ds / 13 + 40, 4.5, 678) - 0.5)), top = CANYON.bench + lerp(wall + 1.5, bulge + 9 * (vnoise(ds / 31 + 40, 0.5, 685) - 0.5) * smooth(0.02, 0.3, brow), smooth(0.25, 1, c)) + 2.6 * (vnoise(ds / 11 + 40, d / 7, 679) - 0.5);
+  return { top: lerp(Math.max(top, under + 5), under + 2.5, smooth(0.94, 1, u)), under };
+}
 export const canyon: NewShape = ({ x, z, base, s, d }) => {
   const W = canyonWay(s), off = Math.abs(d), rough = 8 * (vnoise(x / 34, z / 34, 533) - 0.5) + 4 * (vnoise(x / 11, z / 11, 534) - 0.5), wide = wideAt(s), rim = rimAt(s),
     // gullies run back into both walls, and spurs stand out between them
@@ -184,6 +199,10 @@ export const canyon: NewShape = ({ x, z, base, s, d }) => {
   if (s > CANYON.down[0] && s < CANYON.up[1] && d < 0 && d > -70) h = Math.max(h, Math.min(plain, W + 0.75 * Math.max(0, -d - 9)));
   // (where the beast's bones lie: a level floor and an upright wall, both going over into what is beside them; the artist's numbers)
   { const by = smooth(75, 33, Math.abs(s - CANYON.bones)); if (by > 0 && d < -7 && d > -60) h = Math.max(lerp(h, W, by * smooth(20, 17.5, -d)), W + 30 * smooth(17.2, 18.9, -d) * by); }
+  // the town: a level floor, a step in it, an upright back; and the drop comes close to the way
+  { const ds = s - TOWN.s, t = smooth(TOWN.half + 22, TOWN.half - 2, Math.abs(ds)); if (t > 0 && d > -80 && d < 60) {
+    /* (a point every 2 m: the land keeps so far behind the walls that are built before it, or its corners come through) */ const back = townBack(ds) - 1.7, step = townStep(ds) - 1.7, floor = W + (d < step ? TOWN.step * smooth(step, step - 1.6, d) : 0) + 0.15 * (vnoise(x / 4, z / 4, 679) - 0.5), wall = Math.min(plain, W + 34 + 1.5 * (vnoise(x / 9, z / 9, 680) - 0.5));
+    h = lerp(h, d < back ? Math.max(h, lerp(floor, wall, smooth(back, back - 2.6, d))) : d <= TOWN.edge ? floor : Math.min(h, W + line([[0, 0], [2.5, -9], [6, -34], [16, -50]], d - TOWN.edge)), t); } }
   // the bay with the spring; under the planks the water has its bed
   const bay = springBay(s, d, x, z, h), dry = bay && bay.level > -1e8 && d > -14 ? 0 : 1; if (bay) h = bay.h;
   h = lerp(h, W - 0.5 * bedAt(s, 0) + 0.15 * (vnoise(x / 5, z / 5, 539) - 0.5), smooth(lerp(s < CANYON.down[0] || s > CANYON.up[1] ? 14 : 34, 11, smooth(3, 9, Math.abs(h - W))), 6, off) * dry);

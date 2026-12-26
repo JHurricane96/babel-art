@@ -2,10 +2,11 @@
 #   node tools/strata-lab/painted/fan.mjs OUT tools/strata-lab/painted/gate.txt [--of=COMMIT]
 # and beside it the general test (tester/). Put today's and tomorrow's day in. Twenty lines at most. A check that fails on the version the owner has as well is no news, but goes on the list of what is open.
 # Before it, by arithmetic and in a minute each, for the land itself, which no check that holds the page against a better drawing of the same land can judge; today's day and the four after it, against the owner's version:
-#   npx tsx tools/strata-lab/painted/tester/straight.ts DAYS 200 100      (shores as straight as a ruler; terrace walls may be)
+#   npx tsx tools/strata-lab/painted/tester/straight.ts DAY,DAY 200 100     (shores as straight as a ruler; terrace walls may be)
 #   node tools/strata-lab/painted/walk.mjs touch --seed=DAY --days=2      (somebody, or the eye, goes through what is built)
 #   npx tsx tools/strata-lab/painted/sums/dry.ts DAY DAY ...              (the road under water in the rice: must be 0 m)
-#   npx tsx tools/strata-lab/painted/tester/shores.ts DAYS                (water that stands above its shore; terraces may)
+#   npx tsx tools/strata-lab/painted/sums/boughs.ts DAY DAY ...           (the eye, or whoever walks, goes through a tree's boughs: must be none)
+#   npx tsx tools/strata-lab/painted/tester/shores.ts DAY,DAY               (water that stands above its shore; terraces may)
 # (`onward` not at 27.7 km: a storm stands there on that day, and its lightning is sudden on purpose.)
 # `seams` is here since 2026-12-24: it had been there for days and would have shown trees hanging in the sky at every move of the origin, but nobody ran it.
 # (`further=2.4`: the finer trees as far off as on the owner's laptop. At 1, where our checks ran until 2026-12-24, trees change to plainer versions so near that whole kinds of fault cannot show.)

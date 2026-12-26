@@ -3,7 +3,7 @@
 import { G, ground } from "../vista/land";
 import type { Params } from "../concept/models/types";
 import { CAPS, CAVE, HUTS, LAMPS } from "./caves";
-import { CANYON, COAST, DWELLINGS, GREAT, ISLES, onRim, onStep, PASS, RIDGE, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
+import { CANYON, COAST, DWELLINGS, TOWN, GREAT, ISLES, onRim, onStep, PASS, RIDGE, aloftWay, FLOOD, MOOR, OVERHANG, SPRING, canyonWay, coastEdge, overhangAt, rimAt, springGreen, springRun } from "./newlands";
 import { hash2 } from "../vista/common";
 import { ropeWay } from "../concept/models/painted-canyon";
 import { type Placed, placed } from "./regions";
@@ -30,8 +30,11 @@ export const ROPE = (rim: number, gap: number) => {
     y = ropeWay(span, sag);
   return { span, sag, up, out: (k: number) => rim + gap / 2 + k * span, at: (u: number) => up + y(u) };
 };
+/** The houses of the town in the canyon's near wall: metres from its middle, metres to the side, which, how large (a round one is a tower). */
+const townHouses = (): Piece[] => ([[-77, -14.5, 1, 1.1], [-46, -16, 3, 1.25], [-19, -16.4, 0, 1.3], [-3, -17, 4, 1.2], [25, -16, 2, 1.25], [39.5, -17.4, 1, 1.3], [53, -15, -1, 1.55], [67, -15.4, 3, 1.15], [-52, -33.5, 4, 1.15], [-17, -34.4, 1, 1.2], [-3.5, -33, -1, 1.9], [23, -34.6, 0, 1.25], [36, -33.4, 3, 1.2], [49, -34.4, -1, 1.7], [60, -32.6, 1, 1.05]] as const)
+  .map(([ds, d, seed, size], i): Piece => (seed < 0 ? { model: "beehive", seed: 5, s: TOWN.s + ds, d, to: "out", size } : { model: "mudhouse", seed, params: { lit: 1, earth: ["#efdcb4", "#e2bf92", "#f2e2c2", "#d9a987"][i % 4] }, s: TOWN.s + ds, d, to: "out", round: 0.22 * (hash2(i, 5, 682) - 0.5), size }));
 /** Where the canyon's own models are told from: metres in, metres to the side, height over the rim. */
-export const SITS = { roof: [OVERHANG.s, overhangAt(0, 40)[1], OVERHANG.roof], spring: [CANYON.spring, -60, CANYON.bench] } as const;
+export const SITS = { town: [CANYON.town, -20, CANYON.bench + 20], roof: [OVERHANG.s, overhangAt(0, 40)[1], OVERHANG.roof], spring: [CANYON.spring, -60, CANYON.bench] } as const;
 const sits = (model: string, [s, d, h]: readonly [number, number, number]): Piece => ({ model, s, d, to: "world", at: "rim", up: h - canyonWay(s) });
 /** The town at the foot of the great island's mountain: a house to each level place on its steps, their doors to the way and to the drop. */
 const GREATS = 2216, GARDENS = 3274;
@@ -83,6 +86,13 @@ const MARKS: Record<string, () => Piece[][]> = {
     [sits("canyonfalls", SITS.spring), { ...sits("canyonbrow", SITS.spring) }, ...SPRING.palms.map(([a, d], i): Piece => ({ model: "onetree", seed: i, params: { kind: "palm", h: 9 + 5 * hash2(i, 4, 671) }, s: CANYON.spring + a, d, round: i * 2 })), ...garden(),
       { model: "mudhouse", seed: 2, params: { lit: 0.4 }, s: CANYON.spring + SPRING.house[0], d: SPRING.house[1], to: "out", round: 0.3 }, { model: "mudhouse", seed: 5, s: CANYON.spring + SPRING.hut[0], d: SPRING.hut[1], to: "out", round: -0.4 },
       { model: "folk-hoe", s: CANYON.spring - 24, d: -27, round: 1.1 }, { model: "folk-hoe-2", s: CANYON.spring + 34, d: -47, round: 2.4 }, { model: "folk-pails", s: CANYON.spring - 14, d: -31, round: 0.2 }],
+    // the town in the near wall, through which one walks (newlands.ts, `TOWN`): its roof and its walls; the houses on the street and on the step behind them, by halves; what hangs out over the drop; what goes on there
+    [sits("townvault", SITS.town), sits("townwork", SITS.town)],
+    ...[-1, 1].map((k) => townHouses().filter((p) => Math.sign(p.s - TOWN.s + 0.5) === k)),
+    ...([[-66, 1, 22], [57, 2, 30]] as const).map(([ds, seed, drop]): Piece[] => [{ model: "hoist", seed, params: { drop }, s: TOWN.s + ds, d: TOWN.edge + 3, to: "out", foot: 4.5 }]),
+    [...[-46, 14, 40].map((ds, i): Piece => ({ model: "flagline", seed: i, params: { span: 19 + 2 * i, sag: 0.08 }, s: TOWN.s + ds, d: -3.5, to: "out", round: 0.16 * (i - 1), up: 11.2 + 0.7 * i })), ...[-76, -19, 26, 49, 74].map((ds, i): Piece => ({ model: "polelantern", seed: i, params: { lit: 1 }, s: TOWN.s + ds, d: i % 2 ? 6.2 : -7.4, to: "out", round: i % 2 ? Math.PI : 0 })), ...[-60, -27, 6, 43, 70].map((ds, i): Piece => ({ model: "polelantern", seed: i + 2, params: { lit: 1 }, s: TOWN.s + ds, d: i < 1 || i > 3 ? -21 : -29.6, to: "out" })), { model: "washline", seed: 1, s: TOWN.s - 9.5, d: -26.8, up: 7.6 }, { model: "washline", seed: 3, s: TOWN.s + 46, d: -9.4, up: 4.1, size: 0.9 }],
+    [["folk-tea", -14, -8.4, 0.2], ["folk-sit", -47, -8.2, 0.4], ["folk-pails", -27, -6.2, 0.1], ["folk-child", 5, -7, 2.2], ["folk-child-2", 7, -8.4, 0.6], ["folk-well", 30, -8.8, 1.2], ["folk-sit-2", 41, 3.9, 3.3], ["folk-pails-2", 62, -6.4, 3], ["folk-tea", 20, -27.6, 0.3], ["folk-sit", -70, 3.8, 3]].map(([model, ds, d, round]): Piece => ({ model: String(model), s: TOWN.s + Number(ds), d: Number(d), to: "out", round: Number(round) })),
+    [["stall", -24, -8.6, 0], ["pots", -20.5, -7.6, 1], ["crates", 27, -8.2, 0.4], ["stall", 34.5, -8.4, 0], ["pots", 37.6, -7.8, 2], ["handcart", -52, -7.2, 1.3], ["pots", 65, -8.6, 0.5], ["crates", -71, -8, 0.2]].map(([model, ds, d, round], i): Piece => ({ model: String(model), seed: i, s: TOWN.s + Number(ds), d: Number(d), to: "out", round: Number(round), size: 1.15 })),
     // (the dwellings under the long overhang in the far wall, seen from the path across the gorge; lights in every one, for they are 380 m away and more)
     [sits("canyonroof", SITS.roof), sits("canyonlights", SITS.roof), ...DWELLINGS.map(({ ds, q, w, h, round }, i): Piece => { const [s, d] = overhangAt(ds, q); return round ? { model: "beehive", seed: 5, s, d, to: "out", round: Math.PI, size: h / 4.4 } : { model: "mudhouse", seed: h > 8 ? 2 : i % 5, params: { lit: 1, earth: ["#efdcb4", "#e6cba0", "#f2e2c2"][i % 3] }, s, d, to: "out", round: Math.PI + 0.24 * (hash2(i, 5, 671) - 0.5), size: Math.max(w / 6, h / 8) }; })],
   ],
@@ -216,6 +226,6 @@ export function marksOf(name: string): Stood[] | undefined {
   });
 }
 /** How far they reach (m): nothing else is built there, and nothing grows. */
-const REACH: Record<string, number> = { caveroof: 0, glowcaps: 2, skystone: 0, cloven: 0, canyonroof: 60, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, edgehouse: 5, kitepost: 1, flagline: 0, washline: 0, lookout: 2, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
+const REACH: Record<string, number> = { caveroof: 0, glowcaps: 2, skystone: 0, cloven: 0, canyonroof: 60, townvault: 88, townwork: 0, stall: 2, pots: 1, crates: 1, handcart: 1.5, canyonlights: 1, canyonbrow: 20, canyonfalls: 5, edgehouse: 5, kitepost: 1, flagline: 0, washline: 0, lookout: 2, onetree: 1.5, mudhouse: 6, seaarch: 30, seastack: 14, giantbones: 30, ropebridge: 20, rocktower: 14, "painted-peatcut": 5, "painted-moorhut": 6, "painted-waystone": 1, fjordhouse: 7, hayrack: 4, stilthut: 7, levernet: 6, polelantern: 1, fishtrap: 6, drownedshrine: 2, menhir: 1.6, trilithon: 3, ruin: 9, castle: 24, drownedstair: 30, sailboat: 5, firetower: 7, windmill: 7, timberhouse: 7, beehive: 3, shrine: 1.5, cairn: 2, flatboat: 4, lotusbed: 6 };
 /** All there are in this day, by name. */
 export const marksHere = (): string[] => Object.entries(MARKS).flatMap(([land, l]) => (placed(land, 0, 0) ? l().map((_, i) => `${land}/${i}`) : []));
