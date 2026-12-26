@@ -33,8 +33,8 @@ the new biomes, verticality and the camera angles (i.e. new features) over fixin
 2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
 3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
 
-4. **The speed programmer and the tester are paused** (the owner, 2026-12-25: "optimization work can be paused for now and testing can be paused. Once there's something compelling we can wake them up."). Nobody writes to them until
-   then: waking an idle session rereads its whole memory. The lead runs the fixed checks (`painted/gate.txt`) before anything goes to integration.
+4. **The speed programmer and the tester are awake for one pass each** (the owner, 2026-12-26, asked for optimization and testing "especially on the new biomes now"): the tester walks the trial day with all seven new countries, the speed programmer
+   takes the giant forest, then the slowest of the new countries (not the flooded forest: its ways in and out are new). Then both pause again: waking an idle session rereads its whole memory. The lead runs the fixed checks (`painted/gate.txt`) before anything goes to integration.
 5. **The party becomes three adults** (the owner, 10:32 UTC). Films of the camera work first (concept session), then a test page.
 
 ## How we work
