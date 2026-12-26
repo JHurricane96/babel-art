@@ -1175,6 +1175,8 @@ const scouted = { of: undefined as unknown, scout: undefined as Scout | undefine
 function meet(want: number) {
   if (!PARTYING || pace >= 20 || way.length < 2) return;
   party.step(time, 0, along, 0, wayEnd(), calls);
+  // (and they are in the first picture of a place: they joined a frame after it, and so softly, and one saw through them for two seconds. The tester, 2026-12-26)
+  herds.party = mates;
   const [x, z] = onWay(along);
   // (as high as it will be here, and not where we come from: it asks for room between the trees)
   cam.position.y = trodden(under(), x, z) + eye.up;

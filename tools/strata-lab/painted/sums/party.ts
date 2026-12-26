@@ -10,7 +10,7 @@ import { Scout, Shots } from "../shots";
 import { opensTo } from "../regions";
 import { clearOf, comes, dayOf, goes, stretch } from "../road";
 import { site } from "../sites";
-import { openDay } from "./opened";
+import { openDay, siteOf } from "./opened";
 const DT = 1 / 30, UP = 4.6, DEG = 180 / Math.PI, turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How far a place is from a triangle. */
 function off(p, a, b, c) {
@@ -28,7 +28,7 @@ function nearest(R, plots, track) {
   const said = [];
   for (const q of plots) {
     const l = track.filter(([x, , z]) => Math.hypot(x - q.x, z - q.z) < q.r + 40); if (!l.length) continue;
-    const it = site(stretch(R, q.s), q.seed, q.as, false, q.nth, clearOf(R, q.s)); if (!it?.near.pos.length) continue;
+    const it = siteOf(R, q); if (!it?.near.pos.length) continue;
     const P = it.near.pos, I = it.near.idx, pts = l.map(([x, y, z, m]) => [x - it.x, y - it.y, -(z - it.z), m]), lo = [0, 1, 2].map((k) => Math.min(...pts.map((p) => p[k])) - 4), hi = [0, 1, 2].map((k) => Math.max(...pts.map((p) => p[k])) + 4);
     let best = 1e9, at = 0;
     for (let i = 0; i < I.length; i += 3) {
@@ -47,7 +47,7 @@ export function party(file, paces, from = 0, to = 1e9, /** The camera asks nobod
     at = (i, j) => { const k = i * 1e6 + j; let h = kept.get(k); if (h === undefined) kept.set(k, (h = Math.max(onTop(() => ground(i * 2, j * 2)), G.level))); return h; },
     H = (x, z) => { const i = Math.floor(x / 2), j = Math.floor(z / 2), u = x / 2 - i, v = z / 2 - j; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
   const old = new Map((openDay(file).road.decks ?? []).filter((d) => d.stones).map((d) => [d.site, d.stones.site])); for (const q of plots) if (old.has(q.as)) q.as = old.get(q.as);
-  const houses = plots.filter((q) => q.kind !== "isle" && q.s > from - 200 && q.s < to + 200).flatMap((q) => (site(stretch(R, q.s), q.seed, q.as, false, q.nth, clearOf(R, q.s))?.clear ?? []).filter((o) => o[2] > 0.8));
+  const houses = plots.filter((q) => q.kind !== "isle" && q.s > from - 200 && q.s < to + 200).flatMap((q) => (siteOf(R, q)?.clear ?? []).filter((o) => o[2] > 0.8));
   const asked = { narrow: () => 1, rope: () => 0, stones: stonesAt, tread: H };
   for (const pace of paces) {
     const track = [];

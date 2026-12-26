@@ -5,14 +5,14 @@ import { G, ground, onTop } from "../../vista/land";
 import { footing } from "../decks";
 import { clearOf, dayOf, metreOf, stretch } from "../road";
 import { site } from "../sites";
-import { openDay } from "./opened";
+import { openDay, siteOf } from "./opened";
 /** The countries that have rock hanging over the way (their models lie by the country's name, marks.ts). */
 const LANDS = /Glowing caves|Great canyon/;
 export function roofs(file) {
   const { road: R, plots } = openDay(file), out = [];
   for (const q of plots) {
     if (!LANDS.test([q.as ?? q.kind].flat().join("+"))) continue;
-    const it = q.kind === "isle" ? undefined : site(stretch(R, q.s), q.seed, q.as, false, q.nth, clearOf(R, q.s));
+    const it = q.kind === "isle" ? undefined : siteOf(R, q);
     if (!it?.near.pos.length) continue;
     const P = it.near.pos, I = it.near.idx, T = [];
     // (what hangs well over the ground: no awning, and no wall)
