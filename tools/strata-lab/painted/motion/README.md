@@ -18,6 +18,7 @@ Each is steered, as if by keys: how fast, which way, stand, leap. Out of that co
 | `steer/check.ts` | By numbers, in a second: `npx tsx motion/steer/check.ts [a word of its name]`. Do the drawn shoe's corners go into the ground, does a standing foot slide or float, does any joint's push change from one picture to the next, is the knee like that of adults? |
 | `steer/keys.ts` | The same with keys pressed at random, as somebody who plays does: `npx tsx motion/steer/keys.ts SEED MINUTES`, `HILLS=1` over hills. **Run both after any change here; this one finds what the tidy cases miss.** |
 | `steer/three.ts` | The three of them, over stones, at five paces and with stops: does every foot come down on a stone, does any joint jump? `npx tsx motion/steer/three.ts`. |
+| `steer/day.ts` | The three on the road of a real day, over its ground, bridges and trunks: `npx tsx motion/steer/day.ts DAY.bin`. |
 | `looks/` | What to look at: `steer.js` one bare figure, `group.js` the three in their clothes. |
 | `view.ts`, `view.mjs` | A look at them by themselves, without the world, in seconds: `node motion/view.mjs OUT.png --js=FILE.js --strip=12 --cols=12`. |
 
