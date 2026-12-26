@@ -2,7 +2,7 @@
 // walk.mjs ask --js=tester/trim.js --seed=20261225 --w=480 --h=246 "--with=&further=2.4&fine=1". No value may differ, but for as many as two pictures drawn alike differ by (last figure: the grass grows by the clock).
 // Kilometres of the day, and for each how far one turns (radians) and walks (m) before each look.
 const PLACES = [2.9, 4.1, 4.74, 12.6, 38.8].map((km) => [km, [[0, 0], [0.4, 6], [0, 14], [0.01, 0.9], [-0.9, 8], [0.02, 0.3]]]);
-const rest = (t = 4) => new Promise((f) => setTimeout(f, t)), R = P.renderer, gl = R.getContext(), out = [], W = [P.wood(), P.low()], say = (s) => { out.push(s); console.error(s); };
+const rest = (t = 4) => new Promise((f) => setTimeout(f, t)), R = P.renderer, gl = R.getContext(), out = [], W = [P.wood(), P.low()], say = (s) => out.push(s);
 const G = P.parts.grass, tufts = () => G.rings.reduce((n, q) => n + q.g.instanceCount, 0), grassAll = () => { for (const q of G.rings) { const n = q.has.length * q.o.per; for (let i = 0; i < n; i++) q.pick.array[i] = i; q.g.instanceCount = n; q.pick.clearUpdateRanges(); q.pick.needsUpdate = true; } };
 const scene = P.parts.dev().main, all = Object.getPrototypeOf(W[0]).trim;
 const pic = () => { const w = scene.width, h = scene.height, a = new Uint8Array(w * h * 4), o = P.parts.dev().out; R.readRenderTargetPixels(o, 0, 0, w, h, a); return a; };
