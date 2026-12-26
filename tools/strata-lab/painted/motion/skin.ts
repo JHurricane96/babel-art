@@ -1,6 +1,6 @@
 // A body that hangs on a skeleton: the artist's model, made once with its arms and legs apart, and for each of its points which bones it goes with and how much. (stride.ts says where the bones are.)
 import { MEN, STOOD, cloakMesh, cloakOf, travellerOf } from "../../concept/models/travellers";
-import { BAGS, bagAt } from "../../concept/models/cloaks";
+import { BAGS, bagAt, girth } from "../../concept/models/cloaks";
 import type { Cut } from "./cloth";
 import { type Joint, type Pose, type V3 } from "./stride";
 export const BONES = ["pelvis", "waist", "chest", "head", "pack", "thigh0", "thigh1", "shin0", "shin1", "foot0", "foot1", "toe0", "toe1", "upper0", "upper1", "fore0", "fore1"] as const;
@@ -12,9 +12,20 @@ export interface Skin { pos: Float32Array; nor: Float32Array; col: Float32Array;
 export const CLOAK = 255;
 /** Where the bones are while it is hung up. */
 const hung = BONES.map((n): Joint => { const j = STOOD[n === "pack" ? "chest" : n]; return { p: j.p, r: j.d ? along(j.d) : STILL }; });
+const mixed = (a: number, b: number, t: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+/** How low the hood lies on somebody's cloak (metres over the hips), at an angle round them (radians from ahead): the edge of its collar if it is worn, or its bag on their back (as the artist draws them: travellers.ts, `cowl` and `wound`). */
+export function hemOf(name: string, a: number): number {
+  const o = MEN[name].has.hood, co = Math.cos(a), si = Math.abs(Math.sin(a)); if (o.up) return 0.515 - (0.04 + o.cape) * (1 - 0.85 * si ** 3) - 0.02 * Math.max(0, -co) - 0.012 * Math.max(0, co) + 0.012 * si;
+  const q = Math.max(0, Math.min(1, (Math.abs(a) - 0.72) / (2 * Math.PI - 1.44))), bag = mixed(0.16, 0.44, q) * mixed(0.84, 0.56, q) * (0.115 + o.peak); return 0.515 + 0.045 * mixed(0.12, 0.35, Math.min(q, 1 - q)) - 0.82 * bag - (0.028 + bag);
+}
+/** The points of a cloak that lie under the hood, and those just below it: they stay near the coat, so that the cloth comes out from under it and never through it (the owner, 2026-12-26: "the cape clipping through at the neck when fluttering"). */
+function lidOf(name: string, rest: number[], cols: number, broad: number): number[] {
+  // (so far over the hood's edge a point hangs; the first row that hangs well below it is the last. Not on the shoulders, where the cloak lies over the arms)
+  const over = (k: number) => { const h = rest[k * 3 + 1] - 0.9, [m, d, w] = girth(h); return h - hemOf(name, Math.atan2(rest[k * 3 + 2] / (w * broad), (rest[k * 3] - m) / d)); }, off = (k: number) => { const [m, d, w] = girth(rest[k * 3 + 1] - 0.9), x = rest[k * 3] - m, z = rest[k * 3 + 2], a = Math.atan2(z, x); return Math.hypot(x, z) - 1 / Math.hypot(Math.cos(a) / d, Math.sin(a) / (w * broad)); }, l: number[] = []; for (let k = 0; k < rest.length / 3; k++) if (off(k) < 0.05 && (over(k) > -0.03 || (k >= cols && over(k - cols) > -0.03))) l.push(k); return l;
+}
 /** What the cloth needs to know of a cloak, and of the bag under it. */
 export function cutOf(name: string, broad = 1): Cut {
-  const c = cloakOf(name), bags = BAGS[name].flatMap((b) => { const { c: m, w } = bagAt(b, broad), l = b.w - 0.3 * b.d; return [-0.75, 0, 0.75].flatMap((e) => [m[0] - w[0] * l, m[1] + e * b.h, m[2] - w[2] * l, m[0] + w[0] * l, m[1] + e * b.h, m[2] + w[2] * l, b.d + 0.01]); }); return { cols: c.cols, rows: c.rows, rest: c.rest, cut: c.cut, across: c.across, down: c.down, held: c.held, weight: c.weight, bags, broad };
+  const c = cloakOf(name), bags = BAGS[name].flatMap((b) => { const { c: m, w } = bagAt(b, broad), l = b.w - 0.3 * b.d; return [-0.75, 0, 0.75].flatMap((e) => [m[0] - w[0] * l, m[1] + e * b.h, m[2] - w[2] * l, m[0] + w[0] * l, m[1] + e * b.h, m[2] + w[2] * l, b.d + 0.01]); }); return { cols: c.cols, rows: c.rows, rest: c.rest, cut: c.cut, across: c.across, down: c.down, held: c.held, lid: lidOf(name, c.rest, c.cols, broad), weight: c.weight, bags, broad };
 }
 export function skinOf(name: string, detail: number): Skin {
   const { mesh, bones, bone: on, part: share } = travellerOf(name, detail), broad = MEN[name].broad,

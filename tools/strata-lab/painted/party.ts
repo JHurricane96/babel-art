@@ -82,7 +82,7 @@ class One {
     // (nobody leaps on to a stone where the one before them still stands, unless it is a long one and they have gone on over it)
     this.g.may = (g) => { const on = g.s1 * K, o = i ? party.all[i - 1] : undefined, s = o ? o.g.s * o.size : 1e9, v = !o || o.g.still ? 0 : (o.g.v * o.size) / o.w.slow; return s < on - 12 || (party.v > 2.2 ? s + 1.15 * v > on + (o?.g.still ? 2.6 : 1.6) : s + 1.4 * v > on + (o?.g.still ? 3 : 2)) ? 2 : 0; };
     this.g.m.manner = LIKE[i]; this.g.landed = (t, x, y, z, much, yaw) => void party.struck.push({ x: x * K, y: y * K, z: z * K, t, much: 0.35 + 0.65 * much, yaw });
-    this.w.gaze = (t) => this.gaze(t); this.w.arms = (t, side) => this.arms(t, side); this.w.grip = (t, side) => (this.party.asked?.hand ? this.grip(t, side) : undefined); this.g.until = () => { const q = this.party.row; return q && !q.left ? q.spots[i].s / K : undefined; };
+    this.w.gaze = (t) => this.gaze(t); this.w.arms = (t, side) => this.arms(t, side); this.w.grip = (t, side, ahead) => (this.party.asked?.hand ? this.grip(t, side, ahead) : undefined); this.g.until = () => { const q = this.party.row; return q && !q.left ? q.spots[i].s / K : undefined; };
     this.g.face = () => { const l = this.party.look, q = this.party.row; if (!l && q && !q.left) { const [dx, dz] = along(this.way, q.s, 3); return Math.atan2(dx, dz) + q.turn; } if (!l) return undefined; const m = this.g.m, to = Math.atan2(l.x / K - m.x, l.z / K - m.z); return to; };
   }
   /** Where the way is at a metre, and which way it goes there. */
@@ -109,12 +109,12 @@ class One {
     if (i === 0 && f === 0 && look?.from !== undefined && t > look.from - 0.1 && t < (look.to ?? 1e9) + 1) { const k = smooth(0, 0.8, t - look.from) * (1 - smooth(0, 1, t - (look.to ?? 1e9))); if (k > 0) return { much: k, arm: [82 + 2 * Math.sin(t * 1.3) + Math.sin(t * 3.1), 12, 14, 4] }; }
     return undefined;
   }
-  /** On a bridge of ropes each hand takes hold of its rope, stays there as the body goes by, and reaches on to take hold again. */
-  private grip(t: number, side: "right" | "left"): { much: number; at: V3 } | undefined {
+  /** On a bridge of ropes the hands lie on the ropes and swing along them as they swing by themselves: as calmly ahead as back, and with the step. (They took hold and reached on: more than twice as fast ahead as back. The owner, 2026-12-26: "when the arms are brought back forward they're faster for some reason".) */
+  private grip(t: number, side: "right" | "left", ahead: number): { much: number; at: V3 } | undefined {
     if (this.rope < 0.01) return undefined;
-    const K = this.size, k = side === "right" ? 1 : -1, m = this.g.metre(t) * K, long = 1.05, keeps = 0.7, x0 = 0.44, p = (((m / long + (k > 0 ? 0 : 0.5)) % 1) + 1) % 1, q = smooth(keeps, 1, p), x = p < keeps ? x0 - long * p : x0 - long * keeps + long * keeps * q, [ax, az] = this.at(m + x), [bx, bz] = this.at(m + x + 0.3), l = Math.hypot(bx - ax, bz - az) || 1, r = this.party.asked!.hand!(m + x), wx = ax + ((bz - az) / l) * k * r.out, wz = az - ((bx - ax) / l) * k * r.out, wy = this.ground(ax, az) + r.high + 0.02 + 0.07 * Math.sin(Math.PI * q),
+    const K = this.size, k = side === "right" ? 1 : -1, m = this.g.metre(t) * K, x = (0.24 + 0.9 * Math.max(-0.24, Math.min(0.24, ahead - 0.06))) * K, [ax, az] = this.at(m + x), [bx, bz] = this.at(m + x + 0.3), l = Math.hypot(bx - ax, bz - az) || 1, r = this.party.asked!.hand!(m + x), wx = ax + ((bz - az) / l) * k * r.out, wz = az - ((bx - ax) / l) * k * r.out, wy = this.ground(ax, az) + r.high + 0.02,
       h = this.w.hips(t), b = this.w.heading(t), dx = wx / K - h[0], dz = wz / K - h[2];
-    return { much: this.rope * (this.party.asked!.hand ? 1 : 0), at: [dx * Math.sin(b) + dz * Math.cos(b), wy / K - (h[1] - BODY.stand), dx * Math.cos(b) - dz * Math.sin(b)] };
+    return { much: this.rope * (this.party.asked!.hand ? 1 : 0), at: [x / K, wy / K - (h[1] - BODY.stand), dx * Math.cos(b) - dz * Math.sin(b)] };
   }
   /** They are there at once, and have been going like this for a while. */
   begin(now: number, s: number, v: number, l: Stones | undefined) {

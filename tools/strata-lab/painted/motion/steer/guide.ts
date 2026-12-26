@@ -21,7 +21,7 @@ export class Guide {
   /** Where along the way they are to come to a stand, if they are to. */ until?: () => number | undefined;
   gaze?: (t: number) => { much: number; right: number; up: number } | undefined;
   arms?: (t: number, side: "right" | "left") => { much: number; arm: Arm } | undefined;
-  grip?: (t: number, side: "right" | "left") => { much: number; at: V3 } | undefined;
+  /** `ahead`: how far ahead of the hips the hand is as it swings by itself. */ grip?: (t: number, side: "right" | "left", ahead: number) => { much: number; at: V3 } | undefined;
   /** How surely one is told to go on (for `still`). */ private asks = 0; private over?: Gap; private set?: 0 | 1; private metres: { t: number; s: number }[] = [];
   constructor(readonly seed: number, readonly size: number, private ground: (x: number, z: number) => number, private at: (s: number) => [number, number], public lane: (s: number) => number = () => 0) { this.slow = Math.sqrt(size); this.m = new Mover((x, z) => this.ground(x, z), seed); /* (half as fine as for the keys: nobody sees it, and there are three) */ this.m.struck = (x, y, z, much) => this.landed?.(this.t0 + this.m.t * this.slow, x, y, z, much, this.m.yaw); this.m.fine = 120; this.m.pull = 9.81 * size * 1.15; this.shown = new Drawn(this.m); this.shown.keeps = 1.6; }
   get v() { return this.m.v; }
@@ -87,7 +87,7 @@ export class Guide {
     const o = this.raw(t), look = this.gaze?.(t); let head = o.head; if (look && look.much > 0.001) { const r = head.r as M3, a = Math.atan2(r[0][2], r[0][0]), b = Math.asin(clamp(r[0][1], -1, 1)), k = look.much; head = { p: head.p, r: turned((a + (look.right - a) * k) / RAD, -(b + (look.up - b) * k) / RAD, Math.asin(clamp(r[1][2], -1, 1)) / RAD) }; }
     const upper = [...o.upper] as [Joint, Joint], fore = [...o.fore] as [Joint, Joint];
     for (const f of [0, 1] as const) {
-      const side = f ? "left" : "right", own = this.arms?.(t, side), hold = this.grip?.(t, side), z = f ? -1 : 1, sp = upper[f].p, C = o.chest.r as M3;
+      const side = f ? "left" : "right", own = this.arms?.(t, side), hold = this.grip?.(t, side, add(o.fore[f].p, by(o.fore[f].r as M3, [0, -BODY.fore, 0]))[0]), z = f ? -1 : 1, sp = upper[f].p, C = o.chest.r as M3;
       if (own && own.much > 0.001) { const [up, out, bend] = own.arm, d = unit([Math.sin(up * RAD), -Math.cos(up * RAD) * Math.cos(out * RAD), z * Math.sin(out * RAD)]), x0: V3 = unit([1, 0, -z * 0.3]), xu = unit(sub(x0, mul(d, dot(x0, d)))), fd = unit(add(mul(d, Math.cos(bend * RAD)), mul(xu, Math.sin(bend * RAD)))), frame = (q: V3, x: V3): M3 => { const y = mul(unit(by(C, q)), -1), u = unit(by(C, x)); return [u, y, cross(u, y)]; }, U = blend(upper[f].r as M3, frame(d, xu), own.much), W = blend(fore[f].r as M3, frame(fd, sub(mul(xu, Math.cos(bend * RAD)), mul(d, Math.sin(bend * RAD)))), own.much); upper[f] = { p: sp, r: U }; fore[f] = { p: add(sp, by(U, [0, -BODY.upper, 0])), r: W }; }
       if (hold && hold.much > 0.001) {
         // (the hand is there: elbow down and out)
