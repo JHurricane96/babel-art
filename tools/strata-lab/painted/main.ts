@@ -1537,7 +1537,8 @@ function label(biome: number, at: number, walking = false) {
   // (where two countries grow into one another it is still the first, until we have been a while in the next)
   if (biome >= 0 && biome !== 255 && (!walking || regionOf(biome) === regionOf(named) || ++other > 12)) (named = biome), (other = 0);
   else if (regionOf(biome) === regionOf(named)) other = 0;
-  $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(typeof DIAGNOSING !== "undefined" && DIAGNOSING ? 2 : 1)} km${typeof DIAGNOSING !== "undefined" && DIAGNOSING ? `, ${Math.round(eye.up + rise.now)} m up` : ""}${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
+  // (by the same name as the bar beside it: at a border, the ground underfoot may be of the next one a hundred metres sooner)
+  $("place").textContent = `${dayBar.land(at) || nameOf(named)}, ${(at / 1000).toFixed(typeof DIAGNOSING !== "undefined" && DIAGNOSING ? 2 : 1)} km${typeof DIAGNOSING !== "undefined" && DIAGNOSING ? `, ${Math.round(eye.up + rise.now)} m up` : ""}${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
 }
 
 // ---- Walking --------------------------------------------------------------------------------------------------

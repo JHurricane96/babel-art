@@ -125,6 +125,8 @@ export class DayBar {
     this.e.setAttribute("aria-valuetext", this.words(at));
   }
   private name = (region: number) => REGIONS[region]?.name ?? "";
+  /** What the bar calls the country there. */
+  land = (at: number) => this.name((this.list.find((q) => at < q.to) ?? this.list[this.list.length - 1])?.region ?? -1);
   private words(at: number) {
     const q = this.list.find((q) => at < q.to) ?? this.list[this.list.length - 1],
       hour = this.hour(at);
