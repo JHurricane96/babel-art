@@ -1,6 +1,8 @@
 // The artist's animals in all their poses, packed for the card (beasts.ts draws them). By itself, for the worker makes them.
 import { boar, fox, hare } from "../concept/models/creature";
+import { PARTY as TRAVELLERS } from "../concept/models/painted-party";
 import { walker } from "../concept/models/people";
+import { skinOf } from "./motion/skin";
 import type { MeshData, Model, Params } from "../concept/models/types";
 import { BEASTS, CLIPS, type ClipName } from "../concept/models/painted-beasts";
 
@@ -88,11 +90,11 @@ export interface Poses {
   col: Float32Array;
   flow: Float32Array;
   idx: Uint16Array;
+  /** It hangs on a skeleton, and has no poses. */
+  boned?: boolean;
 }
 export const W = 2048,
-  NAMES = Object.keys(CLIPS) as ClipName[],
-  BASE = NAMES.map((_, k) => NAMES.slice(0, k).reduce((s, c) => s + CLIPS[c].poses, 0)),
-  ALL = NAMES.reduce((s, c) => s + CLIPS[c].poses, 0);
+  NAMES = Object.keys(CLIPS) as ClipName[];
 const half = new Float32Array(1),
   bits = new Uint32Array(half.buffer);
 /** A number as a half float (those that come up here: under 100, and nothing smaller than a hundredth of a millimetre). */
@@ -102,11 +104,24 @@ function toHalf(v: number) {
     e = ((x >> 23) & 255) - 112;
   return e <= 0 ? (x >> 16) & 0x8000 : ((x >> 16) & 0x8000) | (e << 10) | ((x >> 13) & 0x3ff);
 }
+/** Every clip there is, as the card and the drawing count them. `base`: at which pose of its kind each begins. */
+const rows = (o: Record<string, { poses: number; loop: boolean }>) => { let base = 0; return Object.values(o).map((c) => ((base += c.poses), { poses: c.poses, loop: c.loop, base: base - c.poses })); };
+export const TABLE = rows(CLIPS);
+/** Somebody who hangs on a skeleton (motion/skin.ts): one pose only, the one it was hung up in; and after which way its points face there come, for each, which four bones it goes with, and how much with each (0..255). */
+function hung(kind: string, detail: number): Poses {
+  const b = skinOf(kind, detail), n = b.n, own = TRAVELLERS[kind], H = Math.ceil(n / W), H3 = Math.ceil((3 * n) / W), p = new Uint16Array(W * H * 4), f = new Uint8Array(W * H3 * 4), lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), far = (f: (...v: number[]) => number) => b.pos.reduce((a, v, i) => (i % 3 === 0 ? f(a, v) : a), 0);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < 3; j++) (p[i * 4 + j] = toHalf(b.pos[i * 3 + j])), (f[i * 4 + j] = Math.round(127.5 + 127.5 * b.nor[i * 3 + j]));
+    for (let j = 0; j < 4; j++) (f[(n + i) * 4 + j] = b.bone[i * 4 + j]), (f[(2 * n + i) * 4 + j] = Math.round(255 * b.part[i * 4 + j]));
+  }
+  return { kind, form: [far(Math.max), far(Math.min), 1.05, far(Math.max) * 0.72], gaits: { walk: own.walk, run: own.run }, n, p, f, pos: b.pos, col: Float32Array.from(b.col, lin), flow: new Float32Array(n * 2), idx: Uint16Array.from(b.idx), boned: true };
+}
 export function posesOf(kind: string, detail: number): Poses {
+  if (TRAVELLERS[kind]) return hung(kind, detail);
   const made = NAMES.flatMap((c) => Array.from({ length: CLIPS[c].poses }, (_, i) => kindOf(kind).pose(c, i / (CLIPS[c].loop ? CLIPS[c].poses : CLIPS[c].poses - 1), detail))),
     m0 = made[0].mesh,
     n = m0.positions.length / 3,
-    H = Math.ceil((n * ALL) / W),
+    H = Math.ceil((n * made.length) / W),
     p = new Uint16Array(W * H * 4),
     f = new Uint8Array(W * H * 4),
     lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);

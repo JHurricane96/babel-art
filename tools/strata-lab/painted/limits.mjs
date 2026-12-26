@@ -74,7 +74,7 @@ try {
   if (lite && !r.some((p) => /picture/.test(p.what))) bad++, console.log("BAD  no far tree's picture among them");
   if (!bad) console.log(`ok   ${r.length} programs; the most a pixel reads is ${most.pixel.n} textures, in ${most.what} (16 allowed), a corner ${Math.max(...r.map((p) => p.corner.n ?? 0))}`);
   // (one that could not be counted might be the one: say so, and which textures it names)
-  for (const p of uncounted) console.log(`     not counted: ${p.what}: ${(p.pixel.why ?? p.corner.why).replace(/\s+/g, " ").slice(0, 140)}`);
+  for (const p of uncounted) (bad++, console.log)(`BAD  does not compile: ${p.what}: ${(p.pixel.why ?? p.corner.why).replace(/\s+/g, " ").slice(0, 140)}`);
 } finally {
   await browser.close();
   rmSync(dir, { recursive: true, force: true });

@@ -2,7 +2,7 @@
 // it stands. The grass: placed by the card itself, on the world's own cells, wherever the ground is grassy; a small picture
 // holds a texel for every tuft in view, worked out again when the camera has moved on, and the blades read theirs from it.
 import * as THREE from "three";
-import { TREE_KINDS, hash2 } from "../vista/common";
+import { TREE_KINDS, hash2, vnoise } from "../vista/common";
 import { rng } from "../concept/models/mesh";
 import { flowing, EYE } from "../concept/stage/flow";
 import { blade } from "../concept/stage/leaves";
@@ -11,10 +11,11 @@ import { type Box, GRID, Pass, lit } from "./air";
 import { CLEARS, Cards, LEAVES, type Pictures, type Slot } from "./cards";
 import { HEADED, LAND, READ, SPARE, groundShader } from "./ground";
 import { BED_COLOURS, LOW_SEEDS, isRock, isStill } from "./low";
-import { roomOf, wideOf } from "./lands";
+import { REACHES, ROOTWOOD, isBent, roomOf, wideOf } from "./lands";
 import { GUSTS, NEARBY } from "./gusts";
 import { AUTUMN, isStiff } from "./lands";
 import { type Horizon, RISE } from "./horizon";
+import { sprayPicture } from "../concept/models/sprays";
 import type { Grown } from "./trees";
 
 /** Leaves out what has dissolved. */
@@ -44,6 +45,33 @@ function fading<M extends THREE.Material>(m: M): M {
     if (!sh.fragmentShader.includes(less)) throw new Error("the stage's leaves are lit another way now");
     sh.fragmentShader = sh.fragmentShader.replace(less, "reflectedLight.indirectDiffuse *= mix(1.1, 2.1, vOpen);").replace("void main() {", GRAIN);
   };
+  return m;
+}
+/** The leaves of a spray (../concept/models/sprays.ts): a stroke of a crown is cut into them, and each is light or dark by itself. */
+const SPRAY = (() => {
+  const levels = sprayPicture(),
+    t = new THREE.DataTexture(levels[0].data, levels[0].width, levels[0].height, THREE.RGFormat, THREE.UnsignedByteType);
+  t.mipmaps = levels as unknown as typeof t.mipmaps;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return { value: t };
+})();
+/** `soft`: a leaf's edge covers as many samples of a point as it covers of the point (as with the far trees, cards.ts); cut hard, thousands of thin leaves shimmered against the sky with every step. */
+function sprayed<M extends THREE.Material>(m: M, soft = false): M {
+  const was = m.onBeforeCompile,
+    key = m.customProgramCacheKey();
+  if (soft) m.alphaToCoverage = true;
+  m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r);
+    sh.uniforms.sprays = SPRAY;
+    if (!sh.fragmentShader.includes("void main() {")) throw new Error("a leaf's shader begins another way now");
+    sh.fragmentShader = `uniform sampler2D sprays; varying vec3 vSpray;\n${sh.fragmentShader.replace("void main() {", "void main() { float leafA = 1.0; vec2 leafy = texture2D(sprays, vec2((vSpray.z + clamp(vSpray.x, 0.02, 0.98)) * 0.125, vSpray.y)).rg; if (vSpray.z < -0.5) leafy = vec2(1.0, 0.5); else " + (soft ? "{ leafA = clamp((leafy.x - 0.5) / max(fwidth(leafy.x), 0.02) + 0.5, 0.0, 1.0); if (leafA < 0.1) discard; }" : "if (leafy.x < 0.5) discard;"))}`
+      .replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= 2.0 * leafy.y;" + (soft ? " diffuseColor.a *= leafA;" : ""));
+  };
+  m.customProgramCacheKey = () => `${key}sprayed${soft ? "soft" : ""}`;
   return m;
 }
 /** How far (m) a tree is drawn near, middling and far. */
@@ -84,7 +112,7 @@ export const PARTS = { value: 1 };
  * screen the other leaves out. `band`: from where to where (m) this version comes in, and goes out; each tree a little nearer or
  * further (`turn.w`). The brushes close over the grain of it. */
 const TREE = {
-  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue, more; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
+  decl: `attribute vec4 stand, turn, to, toNor, toCol; attribute vec3 hue; attribute vec4 more; varying vec3 vSpray; uniform vec4 band; uniform vec3 change; uniform float bends, sized, parts; uniform vec4 leaves4; uniform vec3 eyeAt; varying vec2 vFade; ${NEARBY}
     // As it goes further off a version becomes the next one, point by point (trees.ts, towards), and is just that when the next takes over: nothing is seen of it.
     // (change: from where to where, m, or never; how large the next one is drawn.)
     float becomes() {
@@ -103,7 +131,8 @@ const TREE = {
       float become = becomes(), calm = change.z < 0.0 ? 1.0 - become : 1.0; vec2 side = vec2(-blow.y, blow.x); vec3 o = vec3(0.0); o.xz = blow * top * (g * (0.7 + 0.42 * swing) + 0.12 * gust * swing) + calm * side * top * (0.12 * gust + 0.3 * g) * sin(pace * 0.83 * t + id * 17.0); o.y = -0.5 * dot(o.xz, o.xz) / H;
       float dip = calm * 0.06 * r * smoothstep(0.12, 0.35, h) * (0.25 * gust + g); o.y += dip * (sin(t * 1.75 + id * 20.0 + 2.0 * sin(2.0 * c + id * 6.0) + 0.1 * v.y) - 0.35 * g); o.xz += blow * dip * 0.6 * sin(t * 2.3 + id * 31.0 + 1.7 * sin(c + id * 9.0));
       return o + more.x * mix(more.y, toCol.w, become) * calm * 0.011 * H * (0.3 + g) * vec3(sin(t * 3.9 + id * 40.0 + v.y * 1.1 + v.x), 0.7 * sin(t * 3.1 + id * 40.0 + v.z), sin(t * 4.4 + id * 80.0 + v.x * 0.9)); }`,
-  pose: `float become = becomes(); vec3 q = mix(position, to.xyz * 2.0 * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, max(smoothstep(band.z, band.w, d / j), ${LEAVES("turn.z")})); }
+  pose: `{ float cut = floor(more.w * 255.0 + 0.5), corner = mod(cut, 4.0); vSpray = vec3(corner == 1.0 ? 0.0 : corner == 3.0 ? 1.0 : 0.5, corner == 2.0 ? 1.0 : 0.0, cut < 0.5 ? -1.0 : mod(floor(cut * 0.25), 8.0)); }
+    float become = becomes(); vec3 q = mix(position, to.xyz * ${REACHES.toFixed(1)} * abs(change.z), become), nq = mix(normal, toNor.xyz, become); { float d = distance(stand.xz, eyeAt.xz), j = band.w > 1400.0 ? 1.0 : turn.w * (sized > 0.5 ? ${SEEN_BY} : 1.0); vFade = vec2(band.y > 0.0 ? smoothstep(band.x, band.y, d / turn.w) : 1.0, max(smoothstep(band.z, band.w, d / j), ${LEAVES("turn.z")})); }
     vec3 v = vec3(turn.x * q.x + turn.y * q.z, q.y, -turn.y * q.x + turn.x * q.z) * stand.w; n = vec3(turn.x * nq.x + turn.y * nq.z, nq.y, -turn.y * nq.x + turn.x * nq.z);
     // (far off a trunk is thinner than a point of the picture, and crowns floated over the bright lake behind them: the owner, 2026-12-24. So there it is no thinner than a brush would make it.)
     if (band.w > 1400.0 && more.x < 0.5) v.xz += normalize(n.xz + 1e-4) * clamp((distance(stand.xz, eyeAt.xz) - 180.0) * 0.0009, 0.0, 0.06 * stand.w);
@@ -377,9 +406,10 @@ export class Wood {
     }
     const band = new THREE.Vector4(...this.bandOf(lod)),
       change = new THREE.Vector3(1, 0, 1),
-      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: fading, shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
+      mesh = flowing(g, { ...(lod < 2 ? TREE : this.low ? STOUT : AFAR), leafy: "mix(more.z, toNor.w, becomes())", tint: `vColor.rgb = mix(color, toCol.rgb, becomes()) * ${isRock(kind) ? "hue" : "mix(vec3(1.0), hue, more.x)"};`, lit: (m) => sprayed(fading(m), true), shadow: lod < 2, uniforms: { sized: { value: this.low && (lod === 2 || (this.whole && lod === 1)) ? 1 : 0 }, bends: { value: isStill(kind) || isStiff(kind) ? 0 : 1 }, band: { value: band }, change: { value: change }, eyeAt: EYE, parts: PARTS, leaves4: this.leaving, ...GUSTS } });
     delete mesh.userData.moves; // (they sway in place: the brushes keep to where they stand)
     thinning(mesh.customDepthMaterial!);
+    sprayed(mesh.customDepthMaterial!);
     // (the nearest first, trees before what stands low, all of it before the grass: what they hide is then not painted first. In the giant forest a point was painted 2.5 times, now 2.1)
     mesh.renderOrder = [-9, -5, -3][lod] + (this.low ? 1 : 0);
     const own: Kind["meshes"][number] = { mesh, g, band, change, count: 0, list: [], next: [] };
@@ -400,6 +430,7 @@ export class Wood {
       h.setIndex(g.index);
       h.instanceCount = 0;
       thinning(as.customDepthMaterial!);
+      sprayed(as.customDepthMaterial!);
       const own: Cast = (k.caster = { mesh: c, g: h, count: 0, list: [], next: [] });
       Object.assign(c, { frustumCulled: false, castShadow: true, customDepthMaterial: as.customDepthMaterial, onBeforeRender: () => void (h.instanceCount = 0), onBeforeShadow: () => void (h.instanceCount = own.list.length) });
       this.group.add(c);
@@ -540,7 +571,8 @@ export class Wood {
         c = Math.floor(trees[i]),
         r = Math.floor(trees[i + 2]),
         kind = trees[i + 4],
-        a = hash2(c, r, 6) * 6.2832,
+        // (what the wind has shaped is turned as its slope is)
+        a = isBent(kind) ? 9 * vnoise(trees[i] / 1500, trees[i + 2] / 1500, 611) + 0.5 * (hash2(c, r, 6) - 0.5) : hash2(c, r, 6) * 6.2832,
         t = hash2(c, r, 7),
         warm = hash2(c, r, 8);
       if (!clear.get(key)?.some(([a, b, r]) => Math.abs(trees[i] - a) < r && Math.abs(trees[i + 2] - b) < r)) (tiles.get(key) ?? tiles.set(key, []).get(key)!).push(i / 6);
@@ -557,6 +589,10 @@ export class Wood {
           l = 0.9 + 0.2 * warm,
           mix = (v: number, w: number) => l * Math.min(1.9, Math.max(0.5, 0.5 + (0.5 * w) / Math.max(0.01, v)));
         (told[o + 5] = mix(own.r, bed.r)), (told[o + 6] = mix(own.g, bed.g)), (told[o + 7] = mix(own.b, bed.b));
+      } else if (kind === ROOTWOOD) {
+        // (one shape far off and one green: so each has its own, some yellower, some bluer, one in ten turning)
+        const turns = hash2(c, r, 14) < 0.1;
+        (told[o + 5] = turns ? 2.1 : 0.62 + 1.0 * warm), (told[o + 6] = turns ? 1.02 : 0.76 + 0.42 * t), (told[o + 7] = turns ? 0.55 : 1.35 - 0.8 * warm);
       } else (told[o + 5] = 0.78 + 0.44 * warm), (told[o + 6] = 0.84 + 0.24 * t), (told[o + 7] = 0.8 + 0.25 * (1 - warm));
     }
     return so;
@@ -975,7 +1011,9 @@ interface Ring { near: number; to: number; size: number; per: number; blades: nu
 const RINGS: Ring[] = [
   // (all of these are up before we come within 18 m: when they came up from 36 m to 7, a walk of 3 m changed 2 to 3% of a meadow's picture, and that was the "dome" round us in the
   // grass, whatever the blades' shading; now 0 to 0.7%, for a third more of them and no more time on an RTX 3060)
-  { near: 30, to: 36, size: 4, per: 118, blades: 14, seg: 4, wide: 0.32, tall: 0.6 },
+  // (and the dense ones from 60 m on: within 30 m there are seven times as many blades as beyond, and when they all came up between 36 and 18 m, a second at the owner's pace, that was "a bit brighter (maybe
+  // fuller?) in a circle as I walk", 2026-12-25: 5 to 10% of a flower meadow's picture changed in that second, now 0.5 to 5)
+  { near: 30, to: 60, size: 4, per: 118, blades: 14, seg: 4, wide: 0.32, tall: 0.6 },
   { near: 30, to: 96, size: 8, per: 125, blades: 8, seg: 3, wide: 0.5, tall: 0.62 },
   { near: 70, to: 235, size: 24, per: 160, blades: 6, seg: 2, wide: 1.2, tall: 0.66 },
 ];
@@ -1113,9 +1151,11 @@ export class Grass {
       float rnd(vec2 c, float s) { c = mod(c, 1021.0); return fract(sin(dot(c, vec2(127.1, 311.7)) + s * 74.7) * 43758.5453); }
       void main(){ int id = int(gl_FragCoord.y) * ${COLS} + int(gl_FragCoord.x), tile = id / int(per); vec3 t3 = texelFetch(tiles, ivec2(tile & 255, tile >> 8), 0).rgb; int k = id - tile * int(per) + int(t3.z) * int(per); vec2 t = t3.xy, c = mod(t + world.xy / ring.z, 971.0) * 41.0 + vec2(float(k % 40), float(k / 40));
         vec2 p = (t + vec2(rnd(c, 1.0), rnd(c, 2.0))) * ring.z; float e = 0.7, h = landH(p), sx = (landH(p + vec2(e, 0.0)) - landH(p - vec2(e, 0.0))) / (2.0 * e), sz = (landH(p + vec2(0.0, e)) - landH(p - vec2(0.0, e))) / (2.0 * e), grass, wet;
-        vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = int(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).g * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
-        vec2 wp = p + world.xy; vec4 oS, oH; float oL; ownAt(p, oS, oH, oL); /* (of the colour the ground has there: where that is pure, blades with straw and pale heads among them were seen to come up) */ vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass) * (1.0 - oH.y); d = mix(mix(d, headed(d), heads), col, oH.y); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
+        vec3 col = groundAt(p, 10.0, vec3(0.3), grass, wet); int b = landOf(texelFetch(k0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).rg * 255.0 + 0.5); vec4 how = biome(b == 255 ? 0 : b, 3);
+        vec2 wp = p + world.xy; vec4 oS, oH; float oL; ownAt(p, oS, oH, oL); /* (of the colour the ground has there: where that is pure, blades with straw and pale heads among them were seen to come up) */ vec3 d = drifts(col, wp); float heads = seeding(wp) * smoothstep(0.4, 0.8, grass) * (1.0 - oH.y); /* (without its pale heads, they are on the blades; and as much of all that as the ground has: less under trees) */ d = mix(col, d, grass * (1.0 - oH.y)); d *= 0.86 + 0.28 * vn3(vec3(wp / 60.0, 3.0));
         float steep = length(vec2(sx, sz)), here = within(g0, p) && wet < 0.05 && steep < 0.8 ? smoothstep(0.35, 0.7, grass + 0.25 * (rnd(c, 3.0) - 0.5)) * mix(0.35, 1.0, how.w) : 0.0;
+        // (none in a field's water nor on the bare earth beside it; and on its rim they stand as high as that is, rims.ts)
+        if (within(g0, p) && texelFetch(n0, ivec2(floor((p - g0.xy) / g0.z + 0.5)), 0).b > 0.002) { float pd = poolAt(p); if (pd > -8.0) { here *= 1.0 - smoothstep(-0.95, -0.6, pd + 0.3 * (rnd(c, 9.0) - 0.5)); h += 0.19 * smoothstep(-2.5, -0.3, pd); } }
         float tall = tallest * (0.5 + 0.8 * vn3(vec3(wp / 9.0, 6.0))) * mix(0.55, 1.35, clamp(how.x + 0.3 * how.y, 0.0, 1.0)) * mix(0.72, 1.0, grass);
         // (kept short: grazed, hoed, trodden)
         for (int i = 0; i < ${MOWN}; i++) if (mown[i].w > 0.0) tall *= 1.0 - mown[i].w * (1.0 - smoothstep(0.72, 1.0, distance(wp, mown[i].xy) / mown[i].z + 0.14 * (rnd(c, 7.0) - 0.5)));
@@ -1127,7 +1167,8 @@ export class Grass {
     );
     this.rings = RINGS.map((r0, i) => {
       const o = { ...r0, per: Math.max(1, Math.round((r0.per * share) / SHARES)), wide: r0.wide * (share < 1 ? 1.3 : 1), thick: share < 1 ? 0.026 : 0.019 },
-        most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * SHARES * 0.8) + 60,
+        // (room for all that may be asked for. A check that looks on from behind asks for the nearest ring all round, 1906: with room for 1282 strips of it came and went as we walked, in `onward` only)
+        most = Math.ceil(((Math.PI * o.to * o.to) / (o.size * o.size)) * SHARES * (i ? 0.8 : 1.25)) + 60,
         rows = Math.ceil((most * o.per) / COLS),
         t = new THREE.DataTexture(new Float32Array(256 * Math.ceil(most / 256) * 4), 256, Math.ceil(most / 256), THREE.RGBAFormat, THREE.FloatType),
         to = new THREE.WebGLRenderTarget(COLS, rows, { count: 3, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }),
@@ -1153,7 +1194,7 @@ export class Grass {
             float far = distance(eyeAt, q), wide = max(${o.thick.toFixed(4)}, far * 0.0021 / fine) * // (about as wide as a brush's mark: so the grass covers the ground, and more of it coming up does not show)
               (plume > 0.5 ? mix(0.6, 1.15, smoothstep(0.45, 0.65, v)) : 1.0 - 0.55 * v);
             p = q + side * blade.x * wide; n = normalize(vec3(-more.x, 1.0, -more.y) + bladeB.x * vec3(-d.x * sin(ang), 0.0, -d.y * sin(ang))); a = r + vec3(0.0, h * v, 0.0); vGrass = mix(0.2, 1.0, smoothstep(0.0, 0.8, v));`,
-          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float rank = floor(more.w) * 0.001; more.w = fract(more.w); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = clamp(log(max(distance(tuft.xz, growAt.xz) / fine, 1.0) / bladeB.y) / log(bladeB.z / bladeB.y), 0.0, 1.0), v = blade.y, plume = step(position.z + 0.02, more.z), g = gHere = max(0.0, gustsAt(tuft.xz).x); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(mix(bladeA.x, bladeA.y, thin), mix(bladeA.z, bladeA.w, thin), smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, rank))); } // (a tuft comes up in the colour of the ground it stands on)`,
+          tint: `{ vec4 tuft = texelFetch(t0, mine(), 0), more = texelFetch(t1, mine(), 0); float rank = floor(more.w) * 0.001; more.w = fract(more.w); vec3 hue = texelFetch(t2, mine(), 0).rgb; float thin = clamp(log(max(distance(tuft.xz, growAt.xz) / fine, 1.0) / bladeB.y) / log(bladeB.z / bladeB.y), 0.0, 1.0), v = blade.y, plume = step(position.z + 0.02, more.z), g = gHere = max(0.0, gustsAt(tuft.xz).x); vec3 c = hue * (0.84 + 0.32 * fract(blade.z * 7.7 + more.w)) * mix(mix(bladeA.x, bladeA.y, thin), mix(bladeA.z, bladeA.w, thin), smoothstep(0.0, 0.85, v)); c = mix(c, 1.12 * headed(hue), plume * smoothstep(0.4, 0.7, v) * 0.42); c *= 1.0 + 0.5 * (g - 0.45 * gust) * (0.4 + 0.9 * v); /* (we see more of their light tips than of their feet, but for those right before us: a meadow was 2 to 7% lighter than its ground from 11 to 50 m off, and that disc walked along. With twice this it was up to 6% darker: ring.js) */ { float off = distance(tuft.xz, growAt.xz) / fine; c *= 1.0 - 0.1 * smoothstep(4.0, 16.0, off) * (1.0 - 0.35 * smoothstep(20.0, 34.0, off)) * (1.0 - smoothstep(46.0, 75.0, off)); } vColor.rgb = mix(hue, c, smoothstep(0.05, 0.9, grown(tuft.xz, rank))); } // (a tuft comes up in the colour of the ground it stands on)`,
         });
       delete mesh.userData.moves; // (it stands where it stands)
       this.group.add(mesh);

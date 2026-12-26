@@ -2,19 +2,19 @@
 // which clip it is in, and may be on its way from one into another. (After ../concept/stage/beasts.ts, whose numbers are written into its shader: here they are told to it, so
 // that all kinds share one, and one can come while we walk without a stop.)
 import * as THREE from "three";
-import { CLIPS } from "../concept/models/painted-beasts";
 import { APART, PULLED, flowing } from "../concept/stage/flow";
 import { type Figure, lit } from "./air";
 import type { Moment } from "./herd";
 import { mirrored } from "./mirror";
 import { GRAIN, thinning } from "./plants";
-import { BASE, NAMES, type Poses, W } from "./poses";
+import { type Poses, TABLE, W } from "./poses";
 
 /** A kind made ready for the card. */
 export class Cast {
   tex: [THREE.DataTexture, THREE.DataTexture];
   form: THREE.Vector4;
-  constructor(public of: Poses) {
+  /** `upright`: it stands so on whatever slope, as people do. */
+  constructor(public of: Poses, readonly upright = false) {
     const make = (d: Uint16Array | Uint8Array, t: THREE.TextureDataType) => {
         const x = new THREE.DataTexture(d as Uint8Array<ArrayBuffer>, W, d.length / 4 / W, THREE.RGBAFormat, t);
         x.needsUpdate = true;
@@ -45,6 +45,8 @@ function dissolving<M extends THREE.Material>(m: M): M {
   };
   return m;
 }
+/** Of how many bones a skeleton is at most; and what the bands without any have in the place of their picture. */
+const JOINTS = 17, NONE = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); NONE.needsUpdate = true;
 export class Band implements Figure {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;
@@ -62,7 +64,7 @@ export class Band implements Figure {
   /** How far any of its kind reaches from where it stands (m, before its size; with some room for how it moves). */
   private large = 0;
   cast?: Cast;
-  private u = { poseP: { value: null as THREE.Texture | null }, poseN: { value: null as THREE.Texture | null }, points: { value: 1 }, form: { value: new THREE.Vector4(1, -1, 1, 1) } };
+  private u = { poseP: { value: null as THREE.Texture | null }, poseN: { value: null as THREE.Texture | null }, points: { value: 1 }, boned: { value: 0 }, bones: { value: NONE as THREE.Texture | null }, form: { value: new THREE.Vector4(1, -1, 1, 1) } };
   constructor() {
     const g = this.g;
     for (const [k, c] of Object.entries(PER)) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(MOST * c), c).setUsage(THREE.DynamicDrawUsage));
@@ -74,21 +76,26 @@ export class Band implements Figure {
       smear: 0.75,
       pulls: true,
       uniforms: this.u,
-      decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; varying vec2 vFade; uniform highp sampler2D poseP, poseN; uniform int points; uniform vec4 form;
+      decl: `attribute vec4 s0, s1, s2, q0, q2, second, mine; attribute vec3 hue; attribute vec2 flow; attribute float fade; varying vec2 vFade; uniform highp sampler2D poseP, poseN; uniform highp sampler2D bones; uniform int points, boned; uniform vec4 form;
+        vec4 raw(highp sampler2D s, int k){ int i = k * points + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0); }
         vec3 turned(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
         vec3 key(highp sampler2D s, int k){ int i = k * points + gl_VertexID; return texelFetch(s, ivec2(i % ${W}, i / ${W}), 0).xyz; }
         // a clip's poses: where they start, how many, and whether they go round
-        ivec3 clipOf(int k){ ${NAMES.map((c, k) => `if (k == ${k}) return ivec3(${BASE[k]}, ${CLIPS[c].poses}, ${CLIPS[c].loop ? 1 : 0});`).join(" ")} return ivec3(0, 1, 0); }
+        ivec3 clipOf(int k){ ${TABLE.map((c, k) => `if (k == ${k}) return ivec3(${c.base}, ${c.poses}, ${c.loop ? 1 : 0});`).join(" ")} return ivec3(0, 1, 0); }
         int nth(ivec3 c, int i){ return c.x + (c.z == 1 ? (i + 4 * c.y) % c.y : clamp(i, 0, c.y - 1)); }
         void clipAt(int k, float u, out vec3 v, out vec3 m){ ivec3 c = clipOf(k); u = c.z == 1 ? fract(u) * float(c.y) : clamp(u, 0.0, 1.0) * float(c.y - 1); int i = int(floor(u)); float f = u - float(i);
           vec4 w = vec4(f * (-0.5 + f * (1.0 - 0.5 * f)), 1.0 + f * f * (-2.5 + 1.5 * f), f * (0.5 + f * (2.0 - 1.5 * f)), f * f * (-0.5 + 0.5 * f));
           v = w.x * key(poseP, nth(c, i - 1)) + w.y * key(poseP, nth(c, i)) + w.z * key(poseP, nth(c, i + 1)) + w.w * key(poseP, nth(c, i + 2)); m = mix(key(poseN, nth(c, i)), key(poseN, nth(c, i + 1)), f) * 2.0 - 1.0; }
         float phaseAt(float t){ return s0.w * (0.5 * (1.0 - t) * (2.0 - t)) + s1.w * (t * (2.0 - t)) + s2.w * (0.5 * t * (t - 1.0)); }
-        void body(float t, out vec3 v, out vec3 m){ float T = windT - t * ${APART.toFixed(3)}; clipAt(int(mine.z + 0.5), phaseAt(t), v, m); vec2 b = mix(second.xz, second.yw, 0.5 * t); if (b.y > 0.0) { vec3 v2, m2; clipAt(int(mine.w + 0.5), b.x, v2, m2); v = mix(v, v2, min(b.y, 1.0)); m = mix(m, m2, min(b.y, 1.0)); }
+        // (somebody on a skeleton: motion/skin.ts. The bones at a moment lie between where they are now, one step ago and two)
+        void hung(float t, out vec3 v, out vec3 m){ t = clamp(t, -0.5, 2.6); /* (after a long pause between two pictures "was" lies far back, and the body grew to the size of the land) */ vec3 p = key(poseP, 0), q = key(poseN, 0) * 2.0 - 1.0, at = vec3(0.5 * (1.0 - t) * (2.0 - t), t * (2.0 - t), 0.5 * t * (t - 1.0)); ivec4 b = ivec4(raw(poseN, 1) * 255.0 + 0.5); vec4 much = raw(poseN, 2); much /= dot(much, vec4(1.0)); vec4 X = vec4(0.0), Y = X, Z = X;
+          for (int j = 0; j < 4; j++) { if (much[j] <= 0.0) continue; for (int k = 0; k < 3; k++) { float w = much[j] * at[k]; int c = b[j] * 3; X += w * texelFetch(bones, ivec2(c, k), 0); Y += w * texelFetch(bones, ivec2(c + 1, k), 0); Z += w * texelFetch(bones, ivec2(c + 2, k), 0); } }
+          v = vec3(dot(X, vec4(p, 1.0)), dot(Y, vec4(p, 1.0)), dot(Z, vec4(p, 1.0))); m = normalize(vec3(dot(X.xyz, q), dot(Y.xyz, q), dot(Z.xyz, q))); }
+        void body(float t, out vec3 v, out vec3 m){ if (boned == 1) { hung(t, v, m); return; } float T = windT - t * ${APART.toFixed(3)}; clipAt(int(mine.z + 0.5), phaseAt(t), v, m); vec2 b = mix(second.xz, second.yw, 0.5 * t); if (b.y > 0.0) { vec3 v2, m2; clipAt(int(mine.w + 0.5), b.x, v2, m2); v = mix(v, v2, min(b.y, 1.0)); m = mix(m, m2, min(b.y, 1.0)); }
           m = normalize(m); float s = flow.x, d = flow.y * 6.2832, e = mine.x * 40.0, wild = 0.35 + 0.65 * clamp(length(s0.xyz - s2.xyz) / 0.5, 0.0, 1.0);
           v += wild * s * vec3(0.04 * sin(T * 12.0 - s * 5.0 + d), 0.13 * sin(T * 10.5 - s * 5.0 + d * 0.3 + e) + 0.05 * sin(T * 19.0 - s * 9.0 + d * 2.0), 0.17 * sin(T * 8.5 - s * 4.5 + d * 0.4 + e) + 0.06 * sin(T * 17.0 - s * 9.0 + d * 3.0));
           v.x -= smear * s * s * 0.16 * wild * (0.3 + 1.2 * fract(flow.y * 37.0)); }
-        ${PULLED({ front: "form.x", back: "form.y", mid: "form.z", head: "form.w", far: "1.00", wet: [3, 9], slow: [2, 8] })}`,
+        ${PULLED({ front: "form.x", back: "form.y", mid: "form.z", head: "form.w", far: "1.00", wet: [3, 9], slow: [2, 8], share: "(boned == 1 ? 0.42 * (1.0 - 0.75 * smoothstep(1.3, 1.5, rest.y)) * smoothstep(0.03, 0.5, rest.y) : 1.0)" /* (somebody who runs is not torn: head and boots keep their shape, the coat and the pack are drawn out a little) */ })}`,
       pose: `a = key(poseP, 0) + mine.x * 37.0; pulled(was, mine.y, a - mine.x * 37.0, mine.x, flow, p, n); /* (no wetter for it: wet paint tears open, and while a herd came its bodies were hollow, with only their outlines there: the owner, 2026-12-24) */ vFade = vec2(1.0 - fade, 0.0);`,
       tint: "vColor.rgb = color * hue * (0.86 + 0.22 * vn3(position * 3.1 + mine.x * 50.0) + 0.1 * vn3(position * 9.0 + mine.x * 50.0));",
     });
@@ -101,8 +108,11 @@ export class Band implements Figure {
     this.shade = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: facing.uniforms, vertexShader: `${decl} varying float z; void main(){ vec3 p, n, a; pose(false, p, n, a); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); z = gl_Position.z * 0.5 + 0.5; }`, fragmentShader: `varying float z; ${GRAIN} gl_FragColor = vec4(z, 0.0, 0.0, 1.0); }` }));
     this.shade.frustumCulled = false;
   }
+  private upright = false;
+  private frame?: THREE.DataTexture;
   take(c: Cast) {
     this.cast = c;
+    this.upright = c.upright;
     const o = c.of;
     this.g.setAttribute("position", new THREE.BufferAttribute(o.pos, 3));
     this.g.setAttribute("color", new THREE.BufferAttribute(o.col, 3));
@@ -110,6 +120,9 @@ export class Band implements Figure {
     this.g.setIndex(new THREE.BufferAttribute(o.idx, 1));
     (this.u.poseP.value = c.tex[0]), (this.u.poseN.value = c.tex[1]);
     this.u.points.value = o.n;
+    this.u.boned.value = o.boned ? 1 : 0;
+    if (o.boned && !this.frame) this.frame = new THREE.DataTexture(new Float32Array(JOINTS * 3 * 3 * 4), JOINTS * 3, 3, THREE.RGBAFormat, THREE.FloatType);
+    this.u.bones.value = o.boned ? this.frame! : NONE;
     this.large = 0;
     for (let i = 0; i < o.pos.length; i += 3) this.large = Math.max(this.large, 1.25 * Math.hypot(o.pos[i], o.pos[i + 1], o.pos[i + 2]));
     this.u.form.value.copy(c.form);
@@ -124,9 +137,9 @@ export class Band implements Figure {
     const l = 0.75 * size,
       up = (height(m.x + m.dx * l, m.z + m.dz * l) - height(m.x - m.dx * l, m.z - m.dz * l)) / (2 * l),
       over = (height(m.x + m.dz * 0.4, m.z - m.dx * 0.4) - height(m.x - m.dz * 0.4, m.z + m.dx * 0.4)) / 0.8;
-    // (the scene's z goes south)
-    this.X.set(m.dx, Math.max(-0.7, Math.min(0.7, up)), -m.dz).normalize();
-    this.Y.set(-0.5 * over * m.dz, 1, -0.5 * over * m.dx);
+    // (the scene's z goes south; and somebody who walks uphill leans into it a little)
+    this.X.set(m.dx, this.upright ? 0.12 * Math.max(-0.7, Math.min(0.7, up)) : Math.max(-0.7, Math.min(0.7, up)), -m.dz).normalize();
+    this.Y.set(this.upright ? 0 : -0.5 * over * m.dz, 1, this.upright ? 0 : -0.5 * over * m.dx);
     this.Z.crossVectors(this.X, this.Y).normalize();
     this.Y.crossVectors(this.Z, this.X);
     this.Q.setFromRotationMatrix(this.M.makeBasis(this.X, this.Y, this.Z)).toArray(out);
@@ -157,7 +170,7 @@ export class Band implements Figure {
         other = a.to?.[0] ?? (e.clip !== a.clip ? e.clip : e.to?.[0]),
         part = (s: Moment, c: number | undefined): [number, number] | undefined => (s.clip === c ? [s.u, 1 - (s.to && s.to[0] !== c ? s.to[2] : 0)] : s.to?.[0] === c ? [s.to![1], s.to![2]] : undefined),
         of = (s: Moment, c: number) => part(s, c)?.[0] ?? part(a, c)?.[0] ?? part(b, c)?.[0] ?? part(e, c)?.[0] ?? 0,
-        loop = (c: number) => CLIPS[NAMES[c]].loop,
+        loop = (c: number) => TABLE[c].loop,
         w1 = loop(a.clip) ? Math.floor(a.u) : 0,
         w2 = other !== undefined && loop(other) ? Math.floor(of(a, other)) : 0,
         share = (s: Moment) => {
@@ -165,10 +178,12 @@ export class Band implements Figure {
             q = part(s, other)?.[1] ?? 0;
           return m + q > 0 ? q / (m + q) : 0;
         };
-      this.stand(a, o.size, height, this.qa);
-      this.stand(e, o.size, height, this.qe);
+      const flat = a.bones ? () => 0 : height;
+      this.stand(a, o.size, flat, this.qa);
+      this.stand(e, o.size, flat, this.qe);
+      if (a.bones && this.frame) { [a, b, e].forEach((s, j) => (this.frame!.image.data as unknown as Float32Array).set(s.bones!, j * JOINTS * 12)); this.frame.needsUpdate = true; }
       const same = this.qa.reduce((s, v, j) => s + v * this.qe[j], 0) < 0 ? -1 : 1;
-      for (const [to, s] of [[arr.s0, a], [arr.s1, b], [arr.s2, e]] as const) (to[k * 4] = s.x - origin.x), (to[k * 4 + 1] = height(s.x, s.z)), (to[k * 4 + 2] = origin.z - s.z), (to[k * 4 + 3] = of(s, a.clip) - w1);
+      for (const [to, s] of [[arr.s0, a], [arr.s1, b], [arr.s2, e]] as const) (to[k * 4] = s.x - origin.x), (to[k * 4 + 1] = s.y ?? height(s.x, s.z)), (to[k * 4 + 2] = origin.z - s.z), (to[k * 4 + 3] = of(s, a.clip) - w1);
       for (let j = 0; j < 4; j++) (arr.q0[k * 4 + j] = this.qa[j]), (arr.q2[k * 4 + j] = this.qe[j] * same);
       arr.second.set(other === undefined ? [0, 0, 0, 0] : [of(a, other) - w2, of(e, other) - w2, share(a), share(e)], k * 4);
       const h = 0.9 + 0.2 * ((o.who * 7.31) % 1);

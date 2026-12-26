@@ -30,15 +30,17 @@ const m = (o: Partial<Mote>): Mote => ({ many: 1, size: 0.03, long: 1, fall: 0, 
   DUST = m({ many: 1, size: 0.016, long: 30, fall: 0.05, blown: 2.6, wander: 0.4, c: [0.85, 0.55, 0.3], solid: 0.22, high: 3.4 }),
   DOWN = m({ many: 0.16, size: 0.034, fall: 0.05, blown: 0.55, wander: 1.1, c: [1, 0.97, 0.86], solid: 0.85, high: 7 }),
   POLLEN = m({ many: 0.3, size: 0.018, fall: 0, blown: 0.25, wander: 0.9, c: [1, 0.86, 0.45], glow: 0.35, solid: 0.7, high: 9 }),
-  FLIES = m({ many: 0.22, size: 0.034, fall: 0, blown: 0.05, wander: 1.7, c: [0.95, 1, 0.35], glow: 5, solid: 1, high: 3.6 }),
-  RAIN = m({ many: 1, size: 0.016, long: 34, fall: 12, blown: 2.2, wander: 0, c: [0.7, 0.78, 0.88], solid: 0.5 });
+  FLIES = m({ many: 0.22, size: 0.034, fall: 0, blown: 0.05, wander: 1.7, c: [0.95, 1, 0.35], glow: 5, solid: 1, high: 3.6 });
+/** Whether a storm brings snow there: where it is cold, but for the high countries that are green (over the floating islands it snowed, and the white veil hid the storm's dark clouds, 2026-12-25). */
+const snowy = (b: { name: string; zone: number } | undefined) => !!b && (b.zone === ZONE.ICE || b.zone === ZONE.TUNDRA || b.zone === ZONE.ALPINE) && b.name !== "Floating islands" && b.name !== "Cloud valley";
 /** What there is in a country at an hour. `storm`: 0 to 1. */
 function airOf(biome: number, hour: number, storm: number): Mote {
   const b = BIOMES[biome];
   if (!b) return NONE;
   const z = b.zone,
     evening = hour > 17.6 || hour < 6.6;
-  if (storm > 0.55) return z === ZONE.ICE || z === ZONE.TUNDRA || z === ZONE.ALPINE ? SNOW : z === ZONE.DESERT ? DUST : RAIN;
+  // (rain is the storm's own: squall.ts)
+  if (storm > 0.55) return snowy(b) ? SNOW : z === ZONE.DESERT ? DUST : NONE;
   if (z === ZONE.ICE) return b.name === "Bare peaks through the ice" ? FLURRY : SNOW;
   if (b.name === "Snowfield" || b.name === "Frozen shore") return FLURRY;
   if (z === ZONE.TUNDRA) return { ...FLURRY, many: 0.14 };
@@ -52,10 +54,12 @@ const MOST = 900;
 export class Motes {
   mesh: THREE.Mesh;
   on = true;
+  /** What a storm brings here. */
+  falls: "rain" | "snow" | "sand" = "rain";
   private now = { ...NONE, c: [...NONE.c] as [number, number, number] };
   private to = NONE;
   private g = new THREE.InstancedBufferGeometry();
-  private u = { form: { value: new THREE.Vector4() }, goes: { value: new THREE.Vector4() }, c: { value: new THREE.Color() }, lights: { value: new THREE.Vector3() }, floor0: { value: 0 }, went: { value: new THREE.Vector3() } };
+  private u = { form: { value: new THREE.Vector4() }, goes: { value: new THREE.Vector4() }, c: { value: new THREE.Color() }, lights: { value: new THREE.Vector3() }, floor0: { value: 0 }, went: { value: new THREE.Vector3() }, near1: { value: new THREE.Vector2(2.4, 5) } };
   constructor() {
     this.g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     this.g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -71,11 +75,11 @@ export class Motes {
         side: THREE.DoubleSide,
         uniforms: { ...this.u, windT: AIR.windT, here: AIR.here, low: SKY.low, top: SKY.top, sc: SKY.sc },
         // form: size, length, wander, how solid; goes: how far it has gone (m, wrapped), height of the box it fills; lights: glow
-        vertexShader: `attribute vec4 who; uniform vec4 form, goes; uniform vec3 went, lights; uniform vec2 here; uniform float windT, floor0; varying vec2 q; varying float a, spark;
+        vertexShader: `attribute vec4 who; uniform vec4 form, goes; uniform vec3 went, lights; uniform vec2 here, near1; uniform float windT, floor0; varying vec2 q; varying float a, spark;
           void main() { const float B = 26.0; vec3 box = vec3(B, goes.w, B), cam = vec3(cameraPosition.x + mod(here.x, B), 0.0, cameraPosition.z + mod(here.y, B)); float t = windT, k = who.w * 6.2832;
             vec3 h = who.xyz * box + goes.xyz + form.z * vec3(sin(t * (0.5 + 0.5 * who.x) + k), 0.7 * sin(t * (0.4 + 0.5 * who.y) + k * 3.0), cos(t * (0.45 + 0.5 * who.z) + k * 2.0));
             vec3 r = vec3(mod(h.x - cam.x, B) - 0.5 * B, 0.0, mod(h.z - cam.z, B) - 0.5 * B), p = vec3(cameraPosition.x + r.x, floor0 + mod(h.y, box.y), cameraPosition.z + r.z);
-            float d = length(r.xz); a = smoothstep(0.5 * B, 0.36 * B, d) * smoothstep(2.4, 5.0, distance(p, cameraPosition)) * smoothstep(0.0, 0.6, mod(h.y, box.y) + (form.y > 20.0 ? 1.0 : 0.0)) * smoothstep(0.0, 0.1 * box.y, box.y - mod(h.y, box.y));
+            float d = length(r.xz); a = smoothstep(0.5 * B, 0.36 * B, d) * smoothstep(near1.x, near1.y, distance(p, cameraPosition)) * smoothstep(0.0, 0.6, mod(h.y, box.y) + (form.y > 20.0 ? 1.0 : 0.0)) * smoothstep(0.0, 0.1 * box.y, box.y - mod(h.y, box.y));
             spark = lights.x > 1.0 ? pow(max(0.0, sin(t * (1.1 + who.y) + k * 5.0)), 3.0) : 1.0;
             vec4 c = viewMatrix * vec4(p, 1.0); vec3 w = (viewMatrix * vec4(went, 0.0)).xyz; vec2 dir = length(w.xy) > 1e-4 ? normalize(w.xy) : vec2(0.0, 1.0); float s = form.x * (0.6 + 0.8 * who.y);
             c.xy += form.y > 1.5 ? dir * position.y * s * form.y + vec2(-dir.y, dir.x) * position.x * s : position.xy * s; q = position.xy; gl_Position = projectionMatrix * c; }`,
@@ -94,7 +98,7 @@ export class Motes {
   }
   /** A frame. `ground`: how high the land is where we stand; `at once`: we have been put somewhere else. */
   step(dt: number, biome: number, hour: number, storm: number, ground: number, eye: number, atOnce = false) {
-    if (biome !== 255) this.to = this.on ? airOf(biome, hour, storm) : NONE;
+    if (biome !== 255) (this.to = this.on ? airOf(biome, hour, storm) : NONE), (this.falls = snowy(BIOMES[biome]) ? "snow" : BIOMES[biome]?.zone === ZONE.DESERT ? "sand" : "rain");
     const n = this.now,
       b = this.to,
       // (one thing goes before the next comes)
@@ -115,6 +119,9 @@ export class Motes {
     this.u.form.value.set(n.size, n.long, n.wander, n.solid);
     this.u.c.value.setRGB(...n.c);
     this.u.lights.value.set(n.glow, 0, 0);
+    // (seeds and pollen only from some way off on: a few centimetres at arm's length were pale balls a dozen points wide, that crossed the sky)
+    if (n.fall < 0.5 && n.glow < 1 && n.long < 2) this.u.near1.value.set(7, 10.5);
+    else this.u.near1.value.set(2.4, 5);
     this.u.floor0.value = n.high > 12 ? Math.min(ground, eye - 8) - 1 : ground;
   }
 }

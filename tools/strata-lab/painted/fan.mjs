@@ -1,6 +1,7 @@
 // A list of checks shared out over GitHub's machines (twenty at a time, in software), one to each:
 //   node tools/strata-lab/painted/fan.mjs OUT LIST.txt [--of=COMMIT]
 // LIST.txt: a line for each, as after `node tools/strata-lab/painted/`, e.g.  walk.mjs astray --draw=7 --n=2 --part=3 --of=20
+// (LANDS=new before a line: on the trial day with the new countries, ../painted/regions.ts)
 // Their words come to OUT/N.txt, with the picture of any that is given --out=NAME.jpg. The branch one is on is pushed as it is; --of: another version is looked at, with the checks of this branch. It goes the way
 // of tools/render-machine/github/film.sh (its workflow, its draft release); one at a time from one branch.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, "../../.."), args = process.argv.slice(2), opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d, plain = args.filter((a) => !a.startsWith("--"));
 if (plain[0] === "part") {
   // (there: one of them. part.sh wants a film at --file, and gets a packet)
-  const n = Math.round(Number(opt("n"))), dir = mkdtempSync(join(tmpdir(), "fan-")), line = JSON.parse(Buffer.from(opt("list"), "base64").toString())[n], [script, ...rest] = line.match(/"[^"]*"|\S+/g).map((w) => w.replaceAll('"', ""));
+  const n = Math.round(Number(opt("n"))), dir = mkdtempSync(join(tmpdir(), "fan-")), line = JSON.parse(Buffer.from(opt("list"), "base64").toString())[n], [script, ...rest] = line.replace(/^LANDS=(\w+) +/, (_, l) => ((process.env.LANDS = l), "")).match(/"[^"]*"|\S+/g).map((w) => w.replaceAll('"', ""));
   const said = spawnSync("node", [join(HERE, script), ...rest.map((w) => (w.startsWith("--out=") ? `--out=${join(dir, w.slice(6))}` : w)), ...(existsSync("../tools/strata-lab/painted/fan.mjs") ? ["--root=."] : [])], { encoding: "utf8", maxBuffer: 2 ** 28, timeout: 1000e3 });
   writeFileSync(join(dir, "said.txt"), `$ ${line}\n${said.stdout}${said.stderr}${said.error ? `\n${said.error.message}` : ""}\nended with ${said.status}\n`);
   execFileSync("tar", ["-czf", resolve(opt("file")), "-C", dir, "."]);

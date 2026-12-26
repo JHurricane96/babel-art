@@ -8,6 +8,8 @@ export interface Gaits {
 }
 /** Where, which way (a unit), how fast; which clip and how far through it, and one it is going over into, with how much of that. */
 export interface Moment {
+  /** How high its feet are, if not on what is there (in the middle of a leap). */
+  y?: number;
   x: number;
   z: number;
   dx: number;
@@ -16,6 +18,8 @@ export interface Moment {
   clip: number;
   u: number;
   to?: [number, number, number];
+  /** Somebody who hangs on a skeleton: where its bones are (motion/skin.ts); then `clip` and `u` say nothing. */
+  bones?: Float32Array;
 }
 type Act = { t0: number; t1: number } & (
   | { is: "graze"; u0: number }

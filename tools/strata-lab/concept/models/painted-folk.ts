@@ -29,6 +29,8 @@ export interface Folk {
   run: [number, number];
   /** The length of the tool's handle (m). */
   handle?: number;
+  /** How far down what they work with goes, for who is in a boat (y 0 is the water). */
+  under?: number;
   at(clip: "walk" | "run" | "graze", u: number): Doing;
   /** Standing up from it, or lifting the head. */
   look: Doing;
@@ -117,7 +119,7 @@ function bound(ph: number, z: number): { foot: V3; toe: number } {
     v = [0, 1, 2].map((q) => 0.5 * (2 * G(0)[q] + (G(1)[q] - G(-1)[q]) * f + (2 * G(-1)[q] - 5 * G(0)[q] + 4 * G(1)[q] - G(2)[q]) * f * f + (3 * G(0)[q] - G(-1)[q] - 3 * G(1)[q] + G(2)[q]) * f ** 3));
   return { foot: [v[0], Math.max(v[1], 0.08 + 0.12 * Math.max(0, Math.sin(v[2]))), z], toe: v[2] };
 }
-const running = (u: number): Doing => {
+export const running = (u: number): Doing => {
   const [a, b] = [bound(u, 0.07), bound(u + 0.5, -0.07)],
     // bent at the elbows, each against the leg of its side
     hand = (ph: number, s: number): V3 => {
@@ -131,7 +133,12 @@ const running = (u: number): Doing => {
 
 const WOOD = hex("#6d5a45"),
   IRON = hex("#4a4745");
-export const rod = (m: Mesh, k: Held, p: V3[], r: number, c: V3) => tube(m, { p, r: p.map(() => r * k.size), w: p.map(() => 0) }, [3, 4, 6][k.detail], () => c, {});
+export const rod = (m: Mesh, k: Held, p: V3[], r: number, c: V3) => {
+  // as thick at its end as it is all along (a tube this thin runs out in a point at its last ring, so that one lies just past the end)
+  const n = p.length - 1,
+    q = [...p, along(p[n], norm(sub(p[n], p[n - 1])), 0.004)];
+  tube(m, { p: q, r: q.map(() => r * k.size), w: q.map(() => 0) }, [3, 4, r < 0.021 ? 5 : 6][k.detail], () => c, {});
+};
 /** A draw hoe: a long handle, and a blade across its end, bent back toward whoever holds it. */
 function hoe(m: Mesh, k: Held, d: Doing) {
   const [a, b] = [k.at(...d.tool!.from), k.at(...d.tool!.to)],
@@ -383,7 +390,7 @@ export const known = (people: Record<string, Folk>, budget = FOLK_BUDGET) => Obj
     let [front, rear, top] = [0, 0, 0];
     for (let i = 0; i < P.length; i += 3) (front = Math.max(front, P[i])), (rear = Math.min(rear, P[i])), (top = Math.max(top, P[i + 1]));
     const go = ([stride, seconds]: [number, number]) => ({ stride: stride * size, seconds });
-    return [name, { walk: go(f.walk), run: go(f.run), front, rear, middle: top * 0.6, head: front * 0.5, top, budget, pose: (clip: ClipName, u: number, detail: number) => pose(f, clip, u, detail) }];
+    return [name, { walk: go(f.walk), run: go(f.run), front, rear, middle: top * 0.6, head: front * 0.5, top, budget, under: f.under, pose: (clip: ClipName, u: number, detail: number) => pose(f, clip, u, detail) }];
   }),
 );
 export const FOLK = known(PEOPLE);

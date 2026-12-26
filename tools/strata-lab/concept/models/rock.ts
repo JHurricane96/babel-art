@@ -6,6 +6,7 @@
 // colour, moss takes the faces that look up, and the foot is dark where it meets the ground.
 
 import { Mesh, type V3, UP, along, clamp, cross, dot, hex, lerp, mix, mul, norm, rng, smooth, sub, tone } from "./mesh";
+import { looseRock } from "./painted-isles";
 import { birch, hash, jit, num, spruce } from "./tree";
 import type { MeshData, Model, Params } from "./types";
 
@@ -338,7 +339,10 @@ export const skystone: Model = (seed, P) => {
       z = r * Math.sin(th) + drift[2] * f * f;
     return [x, k === 0 ? topY(r * Math.cos(th), r * Math.sin(th)) : y, z];
   };
-  for (let k = 0; k < K; k++)
+  // (`isle`: beside the floating islands it is of their rock)
+  const isle = num(P, "isle", 0) > 0;
+  const own = isle ? looseRock(seed, { size, deep: D, detail, tip: [drift[0], drift[2]], rim, high: (a) => topY(rim(a) * Math.cos(a), rim(a) * Math.sin(a)) }) : undefined;
+  for (let k = 0; k < (isle ? 0 : K); k++)
     for (let i = 0; i < nT; i++) {
       const i1 = (i + 1) % nT,
         a = under(i, k),
@@ -371,7 +375,7 @@ export const skystone: Model = (seed, P) => {
 
   // blocks that hang under it, and pieces adrift round it
   const bed = tiltOf(R, 0.12);
-  const nHang = [2, 4, 6][detail];
+  const nHang = isle ? 0 : [2, 4, 6][detail];
   for (let i = 0; i < nHang; i++) {
     const th = R() * 6.283,
       d = size * (0.2 + 0.4 * R()),
@@ -379,7 +383,7 @@ export const skystone: Model = (seed, P) => {
       h = w * (1.6 + 1.6 * R());
     lump(m, seed * 53 + i, [d * Math.cos(th) + drift[0] * 0.1, -D * (0.32 + 0.2 * R()) - h * 0.3, d * Math.sin(th) + drift[2] * 0.1], [w, h, w * (0.7 + 0.3 * R())], S, { level: detail === 2 ? 2 : 1, bed, yaw: R() * 6.283, moss: 0, foot: 0, up: true });
   }
-  const nDrift = [3, 5, 8][detail];
+  const nDrift = isle ? 0 : [3, 5, 8][detail];
   for (let i = 0; i < nDrift; i++) {
     const th = R() * 6.283,
       d = size * (1.0 + 0.7 * R()),
@@ -457,6 +461,7 @@ export const skystone: Model = (seed, P) => {
   }
 
   const out: MeshData[] = [m.done(), fol.done()];
+  if (own) out.push(own.done());
   if (water.pos.length) out.push(water.done());
   // a few trees that came up with it
   if (num(P, "trees", 1) > 0) {
