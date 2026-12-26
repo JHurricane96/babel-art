@@ -7,7 +7,7 @@ HERE = __file__.rsplit("/", 1)[0]
 CLIPS = {
     # on foot: three people whose walk is nearest to what is measured on adults (scan.py)
     **{f"035_{n:02}": ("go", None, None, "r") for n in (2, 4, 6, 8, 10, 12, 13, 14, 16)},
-    "015_03": ("go", None, 2.75, "o"), "015_03b": ("go", 6.7, 9.2, "o"), "015_09": ("go", None, 2.5, "o"), "015_09b": ("go", 5.9, 8.6, "o"), "015_14": ("go", 6.95, 9.5, "o"),
+    "015_03": ("go", 13.3, 17.5, "o"), "015_03b": ("go", 33.6, 37.8, "o"), "015_09": ("go", 12.6, 16.9, "o"),
     "016_15": ("go", None, None, "b"), "016_58": ("go", None, None, "b"), "016_47": ("go", None, None, "b"), "016_21": ("go", None, None, "b"), "016_22": ("go", None, None, "b"), "016_25": ("go", None, None, "a"),
     # setting off, and coming to a stand
     "016_32": ("start", .2, None, "a"), "016_31": ("start", None, None, "a"), "010_04": ("start", .5, None, "a"), "016_33": ("stop", None, None, "a"), "016_34": ("stop", None, None, "a"),

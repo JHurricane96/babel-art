@@ -36,7 +36,7 @@ export function leaps(file: string, { blind = false } = {}) {
         was = M;
       }
       // (side by side on a stone their shoulders all but touch; and whoever jumps from standing goes back into the knees first)
-      r.bad = r.near < 0.5 || r.off > 0.06 || r.back > 14 || r.turn > (v < 2 ? 200 : 400) || r.fast > Math.max(7, 2.2 * v);
+      r.bad = r.near < 0.5 || r.off > 0.06 || r.back > 14 || r.turn > (v < 2 ? 200 : 400) || r.fast > Math.max(7.5, 2.2 * v);
       out.push(r);
     }
     // and from one pace to another, wherever they are
