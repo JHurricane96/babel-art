@@ -1386,7 +1386,8 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         // (in a level country a lake's bed comes up toward the border till it is as high as the shore: water ended there in the middle of a lake, in a wall)
         // (by the cells two deep in it and level all round, softened between their middles: so it is all the way up in every cell at the border, be it only one of another country)
         const in2 = (q: number) => (region[q] === here[k] ? deepIn[q] : 0),
-          deepens = LEVEL[here[k]] ? (in2(c) * (1 - fu) + in2(c + 1) * fu) * (1 - fv) + (in2(c + n) * (1 - fu) + in2(c + n + 1) * fu) * fv : 1,
+          // (but the way up to the pass begins 128 m under its country's level: taken for a lake's bed it was held up for 700 m and then fell down a wall, people and all: the owner, 2026-12-26)
+          deepens = LEVEL[here[k]] && here[k] - 1 !== PASSES ? (in2(c) * (1 - fu) + in2(c + 1) * fu) * (1 - fv) + (in2(c + n) * (1 - fu) + in2(c + n + 1) * fu) * fv : 1,
           bed = smooth(0, 1, deepens);
         // (each keeps to itself: what lies between two is narrow)
         w = smooth(0.12, 0.88, w);
