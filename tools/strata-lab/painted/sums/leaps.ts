@@ -7,7 +7,9 @@ import { PARTY, Party } from "../party";
 import { dayOf } from "../road";
 import { openDay } from "./opened";
 const DT = 1 / 30, smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, turned = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-export function leaps(file: string, { blind = false } = {}) {
+/** `only`: [which part, of how many], to share the work out. */
+export function leaps(file: string, { blind = false, only = [0, 1] } = {}) {
+  let nth = 0; const mine = () => nth++ % only[1] === only[0];
   const { road: R } = openDay(file), at = (s) => pointAt(R.way, R.at, Math.max(0, s)), out = [];
   for (const d of (R.decks ?? []).map(onStones).filter((q) => q.stones)) {
     const all = d.stones.all, [ax, az] = all[0], [bx, bz] = all[all.length - 1], long = (bx - ax) ** 2 + (bz - az) ** 2,
@@ -17,13 +19,16 @@ export function leaps(file: string, { blind = false } = {}) {
       // (how far beside the nearest stone a foot comes down; before the first and after the last there is ground)
       beside = (x, z) => { const f = (x - ax) * u[0] + (z - az) * u[1]; return f < all[0][3] || f > Math.sqrt(long) - all[all.length - 1][3] ? 0 : Math.max(0, Math.min(...all.map(([a, b, , r]) => Math.hypot(x - a, z - b) - r))); },
       feet = (p, r) => p.all.forEach((o) => { for (const c of o.w.contacts) { const k = beside(c.x * o.size, c.z * o.size); if (k > r.off) (r.off = k), (r.where = `${((c.x * o.size - ax) * u[0] + (c.z * o.size - az) * u[1]).toFixed(1)} m on`); } });
+    // is there air between them, and no more than one can leap? (27 December's lay one in the other: that land is laid shorter on most days, and they were not)
+    if (mine()) { const air = all.slice(1).map((q, i) => Math.hypot(q[0] - all[i][0], q[1] - all[i][1]) - q[3] - all[i][3]), least = Math.min(...air), most = Math.max(...air); out.push({ km, what: `${all.length - 2} stones, ${least.toFixed(2)} to ${most.toFixed(2)} m of air between them`, near: 9, turn: 0, back: 0, off: 0, fast: 0, behind: 0, stood: 0, bad: least < 1 || most > 3 }); }
     // over all of it at one pace
     for (const v of [1.15, 3, 6]) {
+      if (!mine()) continue;
       const p = new Party(at), r = { km, what: `at ${v} m/s`, near: 9, turn: 0, back: 0, off: 0, fast: 0, behind: 0, stood: 0 };
       let t = 0, was;
       for (let us = d.from - 60, u; us < d.to + 40; us += u * DT) {
         // (we go no faster over the stones than the page has us)
-        u = us > d.from - 22 && us < d.to ? deckMost(d, v) : v; t += DT; p.step(t, DT, us, u, 1e9, asked); feet(p, r);
+        u = (us > d.from - 22 && us < d.to ? deckMost(d, v) : v) * p.wait(us, v); t += DT; p.step(t, DT, us, u, 1e9, asked); feet(p, r);
         const M = PARTY.map((_, i) => p.one(i, t)); r.behind = Math.max(r.behind, Math.abs(p.s - p.mid() - 3)); if (p.all.some((o) => o.g.still)) r.stood += DT;
         M.forEach((m, i) => {
           for (let j = 0; j < i; j++) r.near = Math.min(r.near, Math.hypot(m.x - M[j].x, m.z - M[j].z));
@@ -40,12 +45,13 @@ export function leaps(file: string, { blind = false } = {}) {
     }
     // and from one pace to another, wherever they are
     for (const [v0, v1] of [[1.15, 0], [6, 0], [1.15, 6], [6, 1.15], [0, 1.15], [0, 0]]) {
+      if (!mine()) continue;
       const r = { km, what: v0 ? `from ${v0} to ${v1} m/s` : `put there standing${v1 ? `, then on at ${v1} m/s` : ""}`, places: 0, off: 0, going: 0, fast: 0 };
       for (let from = d.from - 22; from < d.to - 10; from += 3.4) {
         const p = new Party(at); let t = 0, us = from - 6 * v0, was; r.places++;
         const long = !v1 ? 780 : 480;
         for (let k = 0; k < long; k++) {
-          const v2 = k * DT < (v0 ? 6 : 2) ? v0 : v1, v = v2 > 0.3 && us > d.from - 22 && us < d.to ? deckMost(d, v2) : v2; us += v * DT; t += DT; p.step(t, DT, us, v, 1e9, asked); feet(p, r);
+          const v2 = k * DT < (v0 ? 6 : 2) ? v0 : v1, v = v2 > 0.3 && us > d.from - 22 && us < d.to ? deckMost(d, v2) : v2; /* (and we wait for them, as the page does) */ us += v * p.wait(us, v) * DT; t += DT; p.step(t, DT, us, v, 1e9, asked); feet(p, r);
           const M = PARTY.map((_, i) => p.one(i, t));
           if (was) M.forEach((m, i) => (r.fast = Math.max(r.fast, Math.hypot(m.x - was[i].x, m.z - was[i].z) / DT)));
           if (!v1 && k === long - 1) p.all.forEach((o, i) => { if (!o.g.still) r.going++, (r.goes = `${(r.goes ? `${r.goes}; ` : "")}the ${["first", "second", "third"][i]} at ${(o.g.s * o.size - d.from).toFixed(1)} m on, v ${o.g.v.toFixed(1)}, the first belongs at ${(p.s - d.from).toFixed(1)}`); });

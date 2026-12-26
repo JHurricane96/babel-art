@@ -118,8 +118,8 @@ class One {
   }
   /** They are there at once, and have been going like this for a while. */
   begin(now: number, s: number, v: number, l: Stones | undefined) {
-    this.take(l); const K = this.size, o = this.over, back = v > 0.3 && !(o && s - 7 * v < o.to && s > o.from) ? Math.min(6 * v, Math.max(0, s - 1)) : 0; let from = s - back; const g = o?.gaps.find((q) => from > q.s0 - 0.2 && from < q.s1 + 0.2); if (g) from = g.s1 + 0.3; this.g.gaps = this.gapsAfter(from);
-    /* (from a stand they come to that pace a little late) */ this.g.begin(now - (back ? back / v : 0.5), (from + (back ? 0.7 * v : 0)) / K);
+    this.take(l); const K = this.size, o = this.over, back = v > 0.3 && !(o && s - 7 * v < o.to && s > o.from) ? Math.min(6 * v, Math.max(0, s - 1)) : 0; let from = s - back + (back ? 0.7 * v : 0); /* (with both feet on a stone, and with room to run up) */ for (const g of o ? this.gapsAfter(-1e9) : []) if (from / K > g.s0 - this.g.runUp(g) && from / K < g.s1 + 0.35) from = (g.s1 + 0.4) * K; this.g.gaps = this.gapsAfter(from);
+    /* (from a stand they come to that pace a little late) */ this.g.begin(now - (back ? back / v : 0.5), from / K);
   }
   private gapsAfter(s: number): Gap[] { const K = this.size, d = BESIDE[this.i], p = (q: { x: number; y: number; z: number }, yaw: number) => ({ x: (q.x + Math.cos(yaw) * d) / K, y: q.y / K, z: (q.z - Math.sin(yaw) * d) / K }); return (this.over?.gaps ?? []).filter((g) => g.s0 > s - 0.05).map((g) => ({ s0: g.s0 / K, s1: g.s1 / K, a: p(g.a, g.yaw), b: p(g.b, g.yaw), yaw: g.yaw, before: g.before / K, after: g.after / K })); }
   take(l: Stones | undefined) { const o = l && overOf(l, this.way, (x, z) => this.party.asked!.tread(x, z)); if (o === this.over) return; this.over = o; this.g.gaps = this.gapsAfter(this.g.s * this.size); }

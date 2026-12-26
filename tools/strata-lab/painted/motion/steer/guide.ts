@@ -28,6 +28,8 @@ export class Guide {
   /** They stand, and are not about to go. */
   get still() { return this.m.rests && !this.m.leaping && this.asks < 0.06; }
   private place(s: number): { x: number; z: number; yaw: number } { const [ax, az] = this.at(s - 0.5), [bx, bz] = this.at(s + 0.5), [x, z] = this.at(s), yaw = Math.atan2(bx - ax + 1e-9, bz - az), l = this.lane(s), turn = Math.atan2(this.lane(s + 0.4) - this.lane(s - 0.4), 0.8); return { x: x + Math.cos(yaw) * l, z: z - Math.sin(yaw) * l, yaw: yaw + turn }; }
+  /** So far before a gap one stands who is to leap over it. */
+  runUp(g: Gap) { return clamp(0.62 * asks(g, this.m.pull).need, 0.35, Math.max(0.35, g.before - 0.35)); }
   /** They are there at once (a moment of the world, `t`), and stand. */
   begin(t: number, s: number) { const p = this.place(s); this.s = s; this.t0 = t - this.m.t * this.slow; this.m.aim = undefined; this.over = this.set = this.last = this.sure = undefined; this.m.level = undefined; this.m.gather = 0; this.m.put(p.x, p.z, p.yaw); this.shown.fresh(); this.metres = [{ t: t - 1, s }, { t, s }]; this.contacts = []; this.kept = []; this.began = true; }
   private own(t: number) { return (t - this.t0) / this.slow; }
@@ -38,7 +40,7 @@ export class Guide {
     const m = this.m, t = this.t0 + m.t * this.slow; while (this.gaps.length && !this.over && this.gaps[0].s1 <= this.s) this.gaps.shift();
     const g = this.gaps[0], /* (in real metres: the way's own are stretched where it bends toward the edge) */ left = g ? (g.s0 - this.s < 9 && !this.over ? this.toEdge(g) : g.s0 - this.s) : Infinity, /* (whoever is too near the edge to stop goes on) */ may = g && left < 6 ? (this.sure === g ? 2 : (this.may?.(g) ?? 2)) : 2, u = this.until?.(); let v = Math.max(0, want(t + 0.2 * this.slow, this.s)) * this.slow, rest = u === undefined ? Infinity : u - this.s;
     if (g && may && left < 0.476 * m.v + 0.85) this.sure = g;
-    if (g && !may) rest = Math.min(rest, left - /* (as far back as it takes to run up) */ clamp(0.62 * asks(g, m.pull).need, 0.35, Math.max(0.35, g.before - 0.35)));
+    if (g && !may) rest = Math.min(rest, left - this.runUp(g));
     else if (g && this.sure === g && !this.over) (v = Math.max(v, asks(g, m.pull).need)), (rest = Infinity);
     // (coming to a stand takes half a second and more: mover.ts)
     const stops = rest < 0.476 * m.v + 0.057 * Math.max(0, m.a) + (m.rests ? 0.22 : 0.02); if (rest < 5) v = stops ? 0 : clamp(0.9 + 0.9 * rest, 0, Math.max(v, 0.9)); { const l = this.last; m.level = g && !this.over && left < 1.4 + 0.45 * m.v ? g.a.y : l && this.s < l.s1 + 1.2 ? l.b.y : undefined; }
