@@ -4,10 +4,10 @@
 import { pointAt } from "../../vista/journey";
 import { G, ground, onTop } from "../../vista/land";
 import { footing, roomOn, shoulder } from "../decks";
-import { dayOf } from "../road";
+import { dayOf, metreOf } from "../road";
 import { openDay } from "./opened";
 export function steep(file, most = 0.7, lanes = [0, 2.8, 4.1, -2.8, -4.1]) {
-  const { road: R } = openDay(file), H = (x, z) => Math.max(onTop(() => ground(x, z)), G.level), at = (m) => pointAt(R.way, R.at, m), end = R.at[R.at.length - 1], kept = new Map(), found = [], OVER = 6, last = lanes.map(() => []);
+  const { road: R, spots } = openDay(file), H = (x, z) => Math.max(onTop(() => ground(x, z)), G.level), at = (m) => pointAt(R.way, R.at, m), /* (as far as one can walk: the bar's end) */ end = Math.min(R.at[R.at.length - 1], metreOf(R, spots[spots.length - 1].at + 2000)), kept = new Map(), found = [], OVER = 6, last = lanes.map(() => []);
   let worst = 0, where = 0;
   for (let m = 3; m < end - 3; m += 0.5) {
     const [ax, az] = at(m - 2.5), [bx, bz] = at(m + 2.5), [cx, cz] = at(m), l = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / l, uz = (bz - az) / l;
