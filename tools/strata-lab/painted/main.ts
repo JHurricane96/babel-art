@@ -518,7 +518,8 @@ function draw(dt: number) {
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
   if (!wood.see(at, half(), hill, most) || frames < 4 || wood.swift || low.late(at)) low.see(at, half(), hill, most);
-  grass.see(renderer, at, half(), rough(), grids.grassy);
+  wood.trim(watcher ? undefined : cam), low.trim(watcher ? undefined : cam);
+  grass.see(renderer, at, half(), rough(), grids.grassy, watcher ? undefined : cam);
   // (from the first picture of a place on, it takes its time over growing or being cut)
   grass.slow = true;
   gusts.draw(renderer, cam.position, lite ? 128 : 240);

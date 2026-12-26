@@ -132,10 +132,12 @@ float figures(vec3 w) { vec2 u = abs((woodM[4] * vec4(w, 1.0)).xy - 0.5); float 
 float sunAt(vec3 w, float near) { vec2 p = vec2(w.x, -w.z); float k = 1.0, e1 = inside1(g1, p), e0 = inside1(g0, p); vec2 u1 = (p - g1.xy) / (g1.z * g1.w), u0 = (p - g0.xy) / (g0.z * g0.w);
   if (e1 > 0.0) { if (upright < 1.0) k = hills1(u1); if (upright > 0.0) k = mix(k, walls(w.y, u1 + 1.5 * aside / g1.w, layer.wy, turned.y), upright); k = mix(1.0, k, e1); }
   if (e0 > 0.0) { float h = upright < 1.0 ? hills0(u0) : 1.0; if (upright > 0.0) h = mix(h, walls(w.y, u0 + 4.0 * aside / g0.w, layer.zx, turned.x), upright); k = mix(k, h, e0); }
+  // (behind a hill no more need be asked)
+  if (k <= 0.0) return 0.0;
   // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
   if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
     float far = smoothstep(nearAt.w * ${GIVES.toFixed(2)}, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
-    if (far > 0.0) { float s = min(woods(w), figures(w));
+    if (far > 0.0) { float s = woods(w); if (s > 0.0) s = min(s, figures(w));
       near = mix(near, woodOn.w + (1.0 - woodOn.w) * s, far); } }
   k *= near; // (one goes over into the other. Both lay on the ground in full where they meet, and it went dark there and light again as one came nearer: the owner's films, 2026-12-24)
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
