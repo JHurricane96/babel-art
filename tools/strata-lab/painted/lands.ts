@@ -30,6 +30,9 @@ export const wideOf = (kind: number) => WIDE[LAND_NAMES[kind]] ?? 1;
 /** How much further than others one keeps from its middle (m): a thicket is ten metres long. */
 const THICKET = kindOf("thicket");
 export const ROOTWOOD = kindOf("rootwood");
+/** How far (m) the boughs of the six shapes hang out at most at the height of the eye, 4.6 m up, whatever their size (a little more for the slimmest: the road through the water lies higher than their feet); measured on the shapes (`sums/boughs.ts` holds the road against them). All half-grown trees kept 4.5 m from the road, and the walk
+ * went through 54 of them on the trial day, one filled half the picture (29.01 km, 2026-12-25). */
+const HANGS: Record<string, number[]> = { halfwood: [7.2, 8.5, 5.6, 6.9, 7.8, 7], bamboo: [5, 3.9, 6.8, 6.3, 4.6, 5.2] };
 export const roomOf = (kind: number) => (kind === THICKET ? 3.6 : 0);
 interface Rule {
   of: string;
@@ -297,12 +300,15 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
           if ((q.float ? !sunk || deep < 0.12 || deep > (floodedAt(px, pz) >= 0 ? 3.6 : 1.7) : sunk && !(q.wet && deep < (q.of === "youngwood" ? 1.6 : FLOODED[q.of] ? 3.4 : 1))) || up > (q.steep ?? 0.5) || (ground === KIND.SNOW && !q.snow) || ground === KIND.PATH) continue;
           // (the first of a group the tallest, as a rule)
           const u = hash2(c * 31 + k, r, salt + 8),
-            seed = Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)),
+            seed0 = Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)),
+            // (where its boughs would hang into the road, the slimmest of its kind stands in its place, or none)
+            hangs = HANGS[q.of],
+            seed = hangs ? ([seed0, hangs.indexOf(Math.min(...hangs))].find((e) => clear(px, pz, hangs[e] + 1.1)) ?? -1) : seed0,
             // (in a field only as big as it has room for, leaves and all: a lily whose middle was in the water lay with half its leaves on the bank)
             room = q.float && ground === KIND.POOL ? (landAt(px, pz), G.shore) / (SPREAD[q.of][seed] * q.h[1]) : 1,
             tall = Math.min(1, room) * (q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u));
-          if (room < 0.45) continue;
-          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : any.of === "halfwood" ? 4.5 : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
+          if (seed < 0 || room < 0.45) continue;
+          if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : any.of === "halfwood" ? 4.5 : any.of === "serac" ? 0.7 + 1.02 * tall : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
           // (and one in three of the termites' hills has a thicket at its side)
           if (q.of === "termite" && BIOMES[b]?.name === "Golden plains" && hash2(c, r, salt + 10) < 0.34) thicket(px + Math.cos(a) * 5.2, pz + Math.sin(a) * 5.2, Math.floor(6 * hash2(c, r, salt + 11)), u);

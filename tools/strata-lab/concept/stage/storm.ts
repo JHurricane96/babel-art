@@ -38,7 +38,7 @@ export interface Storm {
 }
 /** Heaps of round cells inside a cube that repeats: big ones in red, all sizes together in green, small ones in blue. */
 let heaps: THREE.Data3DTexture | undefined;
-function cells() {
+export function cells() {
   if (heaps) return heaps;
   const N = 64,
     octave = (cellsAcross: number, seed: number) => {

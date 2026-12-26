@@ -11,6 +11,7 @@ import { GRIDS, type GridSpec, hash2, smooth } from "../vista/common";
 import { PART } from "../vista/grids";
 import { append, pointAt } from "../vista/journey";
 import { biomeAt, type LandData, ground, setLand, shaped, tops, worldSize } from "../vista/land";
+import { caveGlow, caveLight } from "./cavelight";
 import { REGIONS, regionOf, rimOf, opensTo, shapeOf, cloudUnder, placed } from "./regions";
 import { TOWN } from "./newlands";
 import { EYE } from "../concept/stage/flow";
@@ -32,6 +33,7 @@ import { type Asked, Escort, MIDDLE, PARTY, Party, type Stones } from "./party";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
 import { Motes } from "./motes";
+import { Squall, under as darkened } from "./squall";
 import { type Here, Life } from "./life";
 import { BLADE, Grass, LEAN, PARTS, Wood, SHADE, SHADE1, levelled, sharpen } from "./plants";
 import { Looks, type Thing, overDeck, worthOf } from "./looks";
@@ -160,7 +162,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   },
   herds: Herds = new Herds(
     { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), field: (a, b) => grids.flooded(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
-    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : 1 }).then((d) => d.beast),
+    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : /^walker-/.test(kind) ? 2 : 1 }).then((d) => d.beast),
     (t) => renderer.initTexture(t),
   ),
   works: Works = new Works(
@@ -170,6 +172,8 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
     (at) => { const seen = $("loading").hidden; wood.clearing(at, seen); low.clearing(at.map(([x, z, r]) => [x, z, r + 0.4]), seen); light.stale = true; grass.fresh(); },
   ),
   motes = new Motes(),
+  /** The thunderstorm. */
+  squall: Squall = new Squall(renderer, lite, 1200, (t, sun, stale) => ask({ type: "squall", t, sun }, stale).then((d) => d.squall)),
   horizon = new Horizon(),
   gusts = new Gusts();
 herds.on = !without("herds");
@@ -192,7 +196,9 @@ grass.slow = true;
 for (const o of [wood.group, low.group, grass.group, light.casters]) o.updateMatrixWorld = () => {};
 // (on a phone the land may be a little further from its true shape: 2 points of 324 lines, where a wall's 1080 have 1.3)
 if (lite) land.tell.px = Number(Q.get("px")) || 2;
-scene.add(light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, kites.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
+light.storm = squall;
+SKY.stormView.value = squall.view;
+scene.add(squall.group, light.sun, light.sun.target, light.hemi, light.flash, light.flash.target, land.mesh, land.water, grass.group, wood.group, low.group, kites.group, ...life.meshes, ...herds.bands.flatMap((b) => [b.mesh, b.mirror]), works.group, motes.mesh, sky); // (the birds by themselves: the brushes follow what moves, and look for it at the top)
 
 let origin = { x: 0, z: 0 },
   places: Spot[] = [],
@@ -277,7 +283,7 @@ function resize() {
   const k1 = Math.min(1, (FINE * over) / w),
     [dw, dh] = [Math.round(w * k1), Math.round(h * k1)];
   if (dev) dev.resize(dw, dh, w, h);
-  else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4));
+  else dev = new Develop(dw, dh, cam, w, h, Number(Q.get("samples") ?? 4), Number(Q.get("looks")) || (lite ? 8 : 14));
   dev.set(moment.look, floor);
   // The last strokes, the finish and the steadying are laid on 1440 lines at most, and the last step draws that as large as the screen is: at 3840x2160, looked at
   // side by side and unscaled, the two could not be told apart (2026-12-23).
@@ -349,10 +355,13 @@ clime.on = !without("climes");
 function shine() {
   const at = day();
   moment = weather === "day" ? light1.at(at / DAY()) : light1.fixed(weather);
-  moment = { ...moment, look: clime.over(moment.look, moment.storm) };
-  LAND.waters.value.set(clime.now.water.r, clime.now.water.g, clime.now.water.b, clime.now.clear * (1 - 0.6 * moment.storm));
+  const dark = squall.dark;
+  moment = { ...moment, storm: dark, look: clime.over(moment.look, dark) };
+  if (squall.shown) moment.look = darkened(moment.look, squall.t);
+  SKY.stormy1.value = squall.shown;
+  LAND.waters.value.set(clime.now.water.r, clime.now.water.g, clime.now.water.b, clime.now.clear * (1 - 0.6 * dark));
   // (a held light stands where it suits the place it was held at)
-  light.set(moment.look, weather === "day" ? sunAlong(at) : held, moment.storm);
+  light.set(moment.look, weather === "day" ? sunAlong(at) : held);
   // (lamps are lit toward evening, and when a storm makes it dark)
   LAMP.value = 0.02 + 1.6 * Math.max(moment.storm * 0.6, Math.min(1, Math.max(0, (moment.hour + clime.now.dusk - 17) / 1.8)), Math.min(1, Math.max(0, (7.4 - moment.hour) / 1.2)));
   light.open(opened);
@@ -371,12 +380,12 @@ function dress(az = eye.yaw, sun?: { az: number; el: number }) {
   // (at the place we have just come to it stands where it was reckoned with when its land was laid)
   suns = daySuns();
   if (weather !== "day") held = sun ?? (bound && bound.weather === weather && Math.hypot(bound.p.x - here1.x, bound.p.z - here1.z) < 3 ? bound.sun : sunFor(here1, light1.fixed(weather).look.sun.el, ground));
-  light.begin(skyAz, { x: eye.x, z: eye.z }, light1.fixed("storm").look.storm);
+  light.begin(skyAz, { x: eye.x, z: eye.z });
   shine();
+  storms(true);
   opened = ahead = sunny(here1, Math.atan2(light.dir.x, -light.dir.z), light.dir.y / Math.hypot(light.dir.x, light.dir.z));
   light.open(opened);
   light.hills();
-  light.storm?.whole(renderer, time);
   dev?.set(moment.look, floor);
   clouds(0, true);
   renderer.shadowMap.needsUpdate = true;
@@ -384,16 +393,23 @@ function dress(az = eye.yaw, sun?: { az: number; el: number }) {
 }
 const half = () => Math.atan(Math.tan((cam.fov * deg) / 2) * cam.aspect);
 
-/** Lightning: when, in a storm; each stroke flares, dies and flares again. */
-const flash = (t: number) => {
-  if (!light.storm || moment.storm < 0.5) return 0;
-  let k = 0;
-  for (const [every, at] of [[17, 4.4], [23, 13.3], [31, 21]]) {
-    const u = ((t - at) % every + every) % every;
-    for (const [d, a] of [[0, 1], [0.1, 0.55], [0.19, 0.9]]) if (u >= d) k = Math.max(k, a * Math.exp(-(u - d) / 0.075));
-  }
-  return k;
-};
+/** Has this day's storm been (or come up)? */
+let stormed = false,
+  /** How high the land is where we stand, by and by. */
+  under1 = 0;
+/** Up to which second of it birds have been sent. */
+let fled = 0;
+/** Does the storm come up now? The day's hour only says when it may; from then on it goes by its own clock, in seconds, however fast we walk. `anew`: we are somewhere else, or other weather was asked for. */
+function storms(anew = false) {
+  const due = light1.storm;
+  if (anew) {
+    (stormed = moment.hour - (due ?? 99) > 1), (under1 = grids.height(eye.x + origin.x, eye.z + origin.z)), squall.stop();
+    // (what comes down here is known at once: nothing is on its way yet)
+    motes.step(0, grids.kind(eye.x + origin.x, eye.z + origin.z), moment.hour, 0, under1, under1 + 4), (squall.falls = motes.falls);
+    // (asked for, it is there at once: its front stands before us)
+    if (weather === "storm") squall.begin(eye.yaw, light.dir, Number(Q.get("squall")) || 24), squall.whole(new THREE.Vector3(eye.x, under1 + 4, eye.z), under1, eye.yaw), shine();
+  } else if (!squall.running && (weather === "storm" || (weather === "day" && !stormed && due !== undefined && moment.hour >= due && moment.hour < due + 1))) (stormed = true), squall.begin(eye.yaw, light.dir);
+}
 /** How much we are on the frozen sea (0 to 1). */
 let icy = 0;
 let time = 0,
@@ -459,6 +475,7 @@ function draw(dt: number) {
   if (calm !== undefined) AIR.gust.value = 0;
   const fwd = pose(dt);
   EYE.value.copy(cam.position);
+  caveGlow(cavern, AIR.here.value, eye.x + origin.x, eye.z + origin.z, calm ?? time, cam);
   herds.tell(time);
   // (what stands where something is being built goes in some 2.5 s)
   wood.leave(dt / 2.5), low.leave(dt / 2.5);
@@ -477,7 +494,9 @@ function draw(dt: number) {
   // (and go up or down no faster than 8 m a second and a metre for each we go: where the middle of them came over the edge of a floating island they lay tens of metres lower in one frame, and every shadow on the rock changed)
   const reach = light.near * light.ahead,
     [px, pz] = [at.x + origin.x, at.z + origin.z],
-    lies1 = (under()(px, pz) + under()(px + Math.sin(at.yaw) * reach, pz + Math.cos(at.yaw) * reach)) / 2,
+    // (and never far above or below our feet: beside a drop of 400 m they lay half way down it, and at our feet were only the far ones, in squares a metre wide)
+    foot = under()(px, pz),
+    lies1 = foot + Math.max(-light.near / 4, Math.min(light.near / 4, (under()(px + Math.sin(at.yaw) * reach, pz + Math.cos(at.yaw) * reach) - foot) / 2)),
     gone = Math.hypot(px - lain.x, pz - lain.z),
     most1 = frames < 4 || !(gone < 40) ? Infinity : 8 * dt + gone,
     level = levelled(lies1 - lain.y > most1 ? lain.y + most1 : lain.y - lies1 > most1 ? lain.y - most1 : lies1);
@@ -489,9 +508,17 @@ function draw(dt: number) {
   // (from the first picture of a place on, it takes its time over growing or being cut)
   grass.slow = true;
   gusts.draw(renderer, cam.position, lite ? 128 : 240);
-  const f = flash(time);
-  light.flash.intensity = f * 2.2;
-  if (light.storm && moment.storm > 0) light.storm.step(renderer, time, lite ? 16 : 8, f);
+  storms();
+  if (light.storm?.running) {
+    under1 += (grids.height(eye.x + origin.x, eye.z + origin.z) - under1) * (1 - Math.exp(-dt / 2));
+    // (its picture is another one when its size has changed: read once at the start, the sky stood without a cloud on every quick machine)
+    SKY.storm.value = squall.texture;
+    squall.falls = motes.falls;
+    squall.step(calm === undefined ? dt : 0, cam.position, under1, eye.yaw);
+    // (it darkens and clears while we stand still, too)
+    shine(), dev?.set(moment.look, floor);
+  } else SKY.stormy1.value = 0;
+  light.flash.intensity = squall.struck * 2.2;
   // (more can throw a shadow now than when they were last drawn; but one drawing is ended first, or while much arrives none would be)
   if ((wood.cast || low.cast || works.cast) && !light.drawing) (light.stale = true), (wood.cast = low.cast = works.cast = false);
   // (on a phone every other frame: leaves sway so little in between that their shadows can wait)
@@ -659,6 +686,8 @@ function clouds(dt: number, atOnce = false) {
   if (u && off < 12000) dev?.sea(u.h, sea.on ? ramp(off, 12000, 9500) * ramp(Math.max(y, cam.position.y) - u.h, 50, 90) : 0, 90, time, u);
   else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
+/** The light in the glowing caves, where a day has them. */
+let cavern: ReturnType<typeof caveLight>;
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
@@ -1036,7 +1065,7 @@ async function foresee() {
     gust = AIR.gust.value;
   AIR.gust.value = Math.max(0.3, gust);
   works.warm(true);
-  motes.warm(true);
+  motes.warm(true), squall.warm(true);
   scene.add(...strange);
   scene.traverse((o) => o.userData.moves && !o.visible && (hid.push(o), (o.visible = true)));
   // (of the scene itself, what is not to be seen just now, too)
@@ -1058,7 +1087,7 @@ async function foresee() {
     for (const o of hid) o.visible = false;
     AIR.gust.value = gust;
     works.warm(false);
-    motes.warm(false);
+    motes.warm(false), squall.warm(false);
   }
   for (const { o, m, s, c, to } of noted) {
     await new Promise((f) => setTimeout(f, 0));
@@ -1117,7 +1146,7 @@ function atThem(p: { x: number; z: number }, [x, z]: number[], want: number) {
 }
 /** Which way one looks to have the party in the picture, from there: toward what there is to see (`want`, `tip`) so far as they stay in it (`most`, radians); from beside, it is them one looks at, a little below the middle. */
 function holding(x: number, y: number, z: number, want: number, tip: number, most: number) {
-  const mid = party.mid(stonesAt), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside,
+  const mid = party.mid(), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside,
     back = d < 40 ? az + Math.max(-most, Math.min(most, turn(want - az))) : want;
   return { yaw: back + turn(az - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + Math.max(-0.5, low + 0.06) * k, k };
 }
@@ -1125,11 +1154,11 @@ const lookout = (d: Deck) => opensTo(d.line[d.line.length >> 1][0], d.line[d.lin
 /** Come to a place: the party stands there already, and the camera a step beside the way as on the walk, for from straight behind each of them hides another. */
 function meet(want: number) {
   if (!PARTYING || pace >= 20 || way.length < 2) return;
-  party.step(time, 0, along, 0, wayEnd(), stonesAt);
+  party.step(time, 0, along, 0, wayEnd(), calls);
   const [x, z] = onWay(along);
   // (as high as it will be here, and not where we come from: it asks for room between the trees)
   cam.position.y = trodden(under(), x, z) + eye.up;
-  for (let i = 0; i < 100; i++) escort.step(0.1, marked(along), marked(party.mid(stonesAt)), WALK * pace, road1?.decks, free, lookout), escort.over(0.05, onWay, along);
+  for (let i = 0; i < 100; i++) escort.step(0.1, marked(along), marked(party.mid()), WALK * pace, road1?.decks, free, lookout), escort.over(0.05, onWay, along);
   [shot.x, shot.z] = escort.over(0, onWay, along);
   shot.up = escort.up;
   const x1 = x + shot.x, z1 = z + shot.z,
@@ -1267,7 +1296,7 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     warmed = true;
     herds.warm(cast!);
     ready(works.warm(true));
-    motes.warm(true);
+    motes.warm(true), squall.warm(true);
     for (const m of [wood.flatMesh, low.flatMesh]) if (m) ready(m);
     const hid = [land.water, wood.leaves!.mesh, ...life.meshes].map((m) => [m, m.visible] as const);
     for (const f of life.flocks) (f.g.instanceCount = 1), (f.u.more.value.w = 1);
@@ -1279,14 +1308,14 @@ async function travel(p: Spot, i: number): Promise<boolean> {
     life.ground.warm(false), life.gulls.warm(false), kites.warm(false);
     herds.warm();
     works.warm(false);
-    motes.warm(false);
+    motes.warm(false), squall.warm(false);
     draw(1 / 60);
     const px = new Uint8Array(4),
       done = () => renderer.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px);
     done();
     // How long does a frame take here? By that the page is set up, once and for good: how far off the finer trees and shrubs begin (were that changed on the way, all of
     // them would change at once), how fine the storm is, and on a slow machine how large the picture is to begin with.
-    light.stormPx = Number(Q.get("storm")) || 640;
+    squall.sized(Number(Q.get("storm")) || (lite ? 900 : 1200));
     if (!Q.has("hold")) {
       // (five on end, and only then waited for: a chip is slow to start on a single one, and on the walk it draws one while the next is prepared. And again until they get no faster: a card that was
       // asleep takes a while to wake. The owner's laptop took 28 ms a frame at first and 13 ever after, and was given the nearest trees for good, 2026-12-24)
@@ -1320,9 +1349,9 @@ async function travel(p: Spot, i: number): Promise<boolean> {
         further = sizer.far(t, empty, million);
         if (!Q.has("scale")) keep();
       }
-      light.stormPx = lite ? 640 : gauge > 17 ? 960 : gauge > 11 ? 1200 : 1600;
+      if (!lite && !Q.has("storm")) squall.sized(gauge > 17 ? 1200 : gauge > 11 ? 1600 : 2000);
     }
-    if (light.stormPx !== 640) dress();
+    storms(true);
     roomy(Number(Q.get("further")) || further);
     // (further off than was thought when the shapes were asked for: those that this asks for besides are waited for too)
     hopping = true;
@@ -1541,6 +1570,9 @@ const PARTYING = WITH_PARTY,
   calls: Asked = {
     narrow: (s, side) => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)),
     stones: (s) => stonesAt(s),
+    tread: (a, b) => treads(road1, a, b, works.tread(a, b, grids.height(a, b))),
+    // (as the model has them: concept/models/painted-canyon.ts, `grip`)
+    hand: (s) => { const m = marked(s), d = road1?.decks?.find((q) => /bridge/.test(q.kind) && m > q.from - 2 && m < q.to + 2), x = d ? Math.max(-1, Math.min(1, (2 * (m - d.mid)) / (d.to - d.from))) : 1; return { high: 1.02 - 0.12 * (1 - x * x), out: 0.68 }; },
     rope: (s) => { const m = marked(s); let k = 0; for (const d of road1?.decks ?? []) if (/bridge/.test(d.kind)) k = Math.max(k, smooth(d.from - 0.6, d.from + 0.8, m) * smooth(d.to + 0.6, d.to - 0.8, m)); return k; },
   },
   /** The gaps with stones on the road as it lies now (decks.ts), by the way. */
@@ -1557,7 +1589,7 @@ const PARTYING = WITH_PARTY,
     }
     return leaps.l.find((q) => s > q.from - 40 && s < q.to + 45)?.l;
   },
-  mates: Mate[] = PARTY.map((o, i) => ({ kind: o.kind, at: (t) => party.one(i, t, calls) }));
+  mates: Mate[] = PARTY.map((o, i) => ({ kind: o.kind, size: party.all[i].size, at: (t) => party.one(i, t) }));
 /** Whether a place lies in the town in the canyon's own wall, or just before its houses. */
 function inTown(x: number, z: number) {
   const o = placed("Great canyon", TOWN.s, -14);
@@ -1627,7 +1659,7 @@ function advance(dt: number) {
   else {
     if (!move(dt)) going = 0;
     // (they stand before us when we stand)
-    if (PARTYING && (pace < 20 || party.staged) && way.length > 1) party.step(time + dt, dt, along, 0, wayEnd(), stonesAt), (herds.party = mates);
+    if (PARTYING && (pace < 20 || party.staged) && way.length > 1) party.step(time + dt, dt, along, 0, wayEnd(), calls), (herds.party = mates);
   }
   // the view: along the way while walking, and what the viewer has turned from that
   aside.t += dt;
@@ -1646,7 +1678,18 @@ function advance(dt: number) {
     if (Math.abs(floorTo - floor) > 0.5) floor += (floorTo - floor) * (1 - Math.exp(-dt / 15));
     dev?.set(moment.look, floor);
   }
-  if (dt && places.length && moment) life.step(about()), herds.step(walker(), dt), works.step(walker(), origin), kites.step(works.on ? works.all : []);
+  if (dt && places.length && moment) {
+    const h = about();
+    // (before a storm: birds, then the herds, out from under it, past us and away, and all of them gone before the first drop, some 52 s on its clock. After that nobody flies till the worst is over)
+    if (squall.shown) {
+      (h.from = squall.goes + Math.PI), (h.hush = squall.dark > 0.75);
+      for (const t of [27, 33, 40]) if (squall.t >= t && fled < t && squall.t < t + 4) (fled = t), life.before(h);
+      // (they are off before its shade is over them, some 32 s on its clock)
+      herds.storm = squall.t < 53 ? squall.goes : undefined;
+      if (squall.t > 23 && squall.t < 53) herds.flee(walker(), squall.goes);
+    } else (fled = 0), (herds.storm = undefined);
+    life.step(h), herds.step(walker(), dt), works.step(walker(), origin), kites.step(works.on ? works.all : []);
+  }
   light.turn(dt / 3);
   clouds(dt, frames < 3);
   stream();
@@ -1717,8 +1760,8 @@ function walk(dt: number) {
     tip = Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02));
   const them = PARTYING && (pace < 20 || party.staged);
   if (them) {
-    party.step(time + dt, dt, along, going, wayEnd(), stonesAt);
-    escort.step(dt, marked(along), marked(party.mid(stonesAt)), going, road1?.decks, free, lookout);
+    party.step(time + dt, dt, along, going, wayEnd(), calls);
+    escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout);
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);
   herds.party = them ? mates : undefined;
   [shot.x, shot.z] = escort.over(dt, onWay, along);
@@ -1796,7 +1839,7 @@ async function start() {
   shaped(L.region && shapeOf(L, L.region));
   OWN.rimY.value = rimOf(L.route, ground);
   land.crown(tops());
-  sea.under = cloudUnder(ground);
+  (sea.under = cloudUnder(ground)), (cavern = caveLight(ground));
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
@@ -2591,7 +2634,7 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
     Object.assign(eye, { x: o.x - origin.x, z: o.z - origin.z, yaw: o.yaw, pitch: o.pitch });
     Object.assign(gaze, { yaw: o.yaw, pitch: o.pitch, v: 0, w: 0 });
     Object.assign(aside, { yaw: 0, pitch: 0, t: 9 });
-    going = o.going;
+    going = o.going ?? going;
     if (Math.abs(further - o.further) > 1e-4) roomy(o.further);
   },
   reorigin,
@@ -2631,10 +2674,10 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   /** Where a place of a country lies in the world: metres into it, metres to the side of the way (newlands.ts), and how high the land is there. */
   place: (land: string, s: number, d: number) => { const o = placed(land, s, d); return o && { x: o.x, z: o.z, y: grids.height(o.x, o.z) }; },
   /** How far along the way the middle of the party is, waits on the stones and all; and one of them at this moment. */
-  mid: () => party.mid(stonesAt),
-  mate: (i: number) => party.one(i, time, calls),
+  mid: () => party.mid(),
+  mate: (i: number) => party.one(i, time),
   /** Where the middle of the party is now. */
-  partyAt: (): [number, number] => onWay(party.mid(stonesAt)),
+  partyAt: (): [number, number] => onWay(party.mid()),
   escort,
   shot,
   rise,
@@ -2648,6 +2691,9 @@ function tune(o: { over?: number; samples?: number; laid?: number; clear?: numbe
   },
   /** Let it be as light as `at` metres along the day (undefined: as we are). */
   say: (at?: number) => ((said = at), shine(), dev?.set(moment.look, floor)),
+  /** The thunderstorm; and how high the land lies under it. */
+  squall,
+  under: () => under1,
   moment: () => ({ hour: moment.hour, look: moment.look.name, storm: moment.storm, sun: sunAlong(day()) }),
   /** What is in front of us, as the survey has it. */
   view: () => view(eye.x + origin.x, eye.z + origin.z, eye.yaw),

@@ -10,7 +10,7 @@ const SIZE = 32,
   FINE = 24,
   /** So many squares are asked for in one job, the nearest first: each job waits for a frame of ours before the next begins, and one for every square was sixty frames. */
   AT_ONCE = 8;
-interface Square { mesh?: THREE.Mesh; at?: THREE.InstancedBufferAttribute; x: number; z: number; fine: boolean; asked: boolean; here: boolean; next?: boolean }
+interface Square { mesh?: THREE.Mesh; at?: THREE.InstancedBufferAttribute; x: number; z: number; fine: boolean; asked: boolean; here: boolean; /** Its shape has come, and is put there with the next picture. */ got?: () => void }
 export class Edges {
   private all = new Map<string, Square>();
   private reach = 0;
@@ -23,6 +23,8 @@ export class Edges {
   aim(x: number, z: number, origin: { x: number; z: number }, dt: number, changes: number) {
     const go = dt > 0 && this.was ? Math.min(60, Math.hypot(x - this.was[0], z - this.was[1]) / dt) : 0;
     this.was = [x, z];
+    // (as a picture is drawn, not whenever a worker is done: so it is placed at once, and whoever compares two pictures sees the change: `walk.mjs own`)
+    for (const s of this.all.values()) s.got?.(), (s.got = undefined);
     // (another laying of the land may know of fields where the last had not come to yet)
     if (changes !== this.of) { this.of = changes; for (const s of this.all.values()) if (!s.mesh && !s.asked) s.here = false; }
     const ahead = FAR + 24 + Math.min(90, 1.5 * go), wanted = new Set<string>(), todo: [number, string, Square, boolean][] = [];
@@ -53,7 +55,7 @@ export class Edges {
       }
   }
   /** For a check: whether any is still to come. */
-  busy = () => [...this.all.values()].some((s) => s.asked);
+  busy = () => [...this.all.values()].some((s) => s.asked && !s.got);
   /** For a still picture: at once as wide as what is there. */
   settle() { this.reach = FAR; }
   /** The land is another one, or lies elsewhere. */
@@ -61,7 +63,7 @@ export class Edges {
   private drop(s: Square) { if (s.mesh) this.land.remove(s.mesh), s.mesh.geometry.dispose(); s.mesh = undefined; }
   private get(some: [number, string, Square, boolean][]) {
     for (const [, , s] of some) s.asked = true;
-    this.ask(some.map(([, , s, fine]) => [s.x, s.z, fine]), SIZE, () => some.every(([, key, s]) => this.all.get(key) !== s)).then((all) => some.forEach(([, key, s, fine], k) => { (s.asked = false), this.all.get(key) === s && this.put(s, all[k], fine); }), () => some.forEach(([, , s]) => (s.asked = false)));
+    this.ask(some.map(([, , s, fine]) => [s.x, s.z, fine]), SIZE, () => some.every(([, key, s]) => this.all.get(key) !== s)).then((all) => some.forEach(([, key, s, fine], k) => { s.got = () => { (s.asked = false), this.all.get(key) === s && this.put(s, all[k], fine); }; }), () => some.forEach(([, , s]) => (s.asked = false)));
   }
   private put(s: Square, b: Rim | undefined, fine: boolean) {
     this.drop(s);

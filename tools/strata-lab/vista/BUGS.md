@@ -231,8 +231,6 @@ defect it sees as known or new against this list; whoever fixes one removes it h
 - **Small things on open ground come up as one flies** at 30x from high up (stones and tufts 0.3 m high, from 140 m, some 10 points wide). Tried and left out, 2026-12-24: all that stands low from 1.25 times as far, coming in
   over twice the way, took 0.3 to 0.4 million triangles more in the giant forest and could hardly be told from what it is. The large bushes are there from 225 m on.
 - **Checks that fail for no fault of the page:** `casters` where a storm stands in the sky (27.7 km of 20261224: only the clouds move). `onward --patient` takes longer than a quarter of an hour on GitHub's machines.
-- **Faint patches that come at once in the flower hills** (painted page, 2026-12-25): at 14.2 km of 20261224, 7.9 and 11.3 m on, up to six squares of 8 points change by 8 of 255 in one frame (`walk.mjs onward
-  --at=14.2 --far=12 --patient`), the same in every version since b609091. The tester: poppies and white flowers 15 to 60 m and some 210 m off that fill in as one comes nearer.
 - **Small animals' shadows are fainter from far off** (painted page, 2026-12-24): six hares at 14.2 km of 20261224 darken the ground half as much seen from 250 m as from 60 m, and about three quarters as much from 170 m on
   (`walk.mjs company --at=14.2`). Probably because they are hardly larger than a point of the far shadows' picture. Nothing of it comes at once; larger animals are within a third all the way.
 - **Three single squares come at once at 35.1 km of 20261224** (painted page, 2026-12-25): up to 7 of 255, on foot, 12 m on (`walk.mjs onward --at=35.1 --far=12 --patient`). Mild; not compared with an earlier version.
@@ -251,6 +249,11 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   none of them within 900 m of a way (`shores.ts`).
 - **Party on the stones: one dashes for a frame when we slow down from 6x to 1x there** (`walk.mjs leaps`: 38 m/s in one frame, 36 allowed; the three adults, 25 December).
 - **The town in the canyon's wall is rather dark in the evening** (43.06 km of the trial day): lamps throw no light on the ground.
-- **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left; 9.33 km of the day). Suspect: such a rock lies outside the sharp shadows and has only the far ones,
-  whose points are metres wide. (That all sharp shadows there changed in one frame, 15.45 km, is mended: the square they lie in followed the ground, which ends at an island's edge. It now slides, `lain` in `main.ts`; 14 seams before, none after.)
-- **The meadow's light changes at once at 9.05 km of the trial day** (`walk.mjs onward --at=9.05`: 16 seams, the largest 7 squares by 12 of 255; 25 December). Not looked into.
+- **Small faint changes that are left** (25 December, `own` at 6x, 1920 wide, by 7 of 255 at most): the reeds along the dam in the flooded forest (31.0 km of the trial day, 371 squares in 81 of 90 frames; 33.0 km, 16), and under the red maples (26.5 km of 20261225, 26). The cause at the reeds is not known.
+- **The two far-shadow pictures differ at one place in the maple lakes** (27.7 km of 20261225, `kinds`: 4.3% of the ground, nearly all of it lighter in the further one; as on 60eae3c). Not looked at by eye.
+- **Square steps in some shadows on the floating islands' rock** (25 December, trial day: Floating islands s 1900, 46 degrees to the left). Not to be seen there any more, on the version before the cure either (12.9 km). What was found close by is mended:
+  beside a drop only the far shadows lay at our feet, for the sharp ones' middle went half way down it (`foot` in `main.ts`; 13.5, 14.0 and 14.6 km). Strike this when nobody has seen steps on the rock again.
+- **The canyon's land takes about a quarter longer to work out since the town** (`painted/sums/cost.ts`, trial day, three runs each in turn: 5.3 to 5.9 µs a point at 049d136, 6.6 to 7.3 at 45eee53; 25 December). Suspect: the flooded forest too (1.7 to 3.2 before, 2.5 to 3.1 now; the runs
+  scatter as much). The other countries are alike.
+- **A shore as straight as a ruler for 102 m, 49.76 km of 27 December, red maple lakes** (`tester/straight.ts 20261227 200 100`; suspect: just over the limit, by arithmetic, not looked at).
+- **One thin strip of a tree's shadow is missing for a second at 30x from 30 m up, in low sun** (36.31 km of 27 December, 161 m off; `astray --draw=6 --part=0` on that day, 4 of 10 looks; the same at bce11a3, before the storm). By then the further shadow picture was 18 m and 2.1 degrees of sun old.
