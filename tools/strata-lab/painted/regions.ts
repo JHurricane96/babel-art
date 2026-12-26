@@ -9,7 +9,7 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, caveIn, caves } from "./caves";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodDead, floodIn, floodStands, floodWood, WAYIN, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodDead, floodIn, floodYoung, floodStands, floodWood, WAYIN, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 import { STEP, bankOf, edgeOf } from "./wade";
 
@@ -1098,6 +1098,8 @@ export function floodEnd(x: number, z: number) {
   const s = o.way.in(o.way.s);
   return !WAYIN && (s < 40 || s > LONG - 40);
 }
+/** Whether half-grown trees may stand there. */
+export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o || !WAYIN) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }
 /** Where bare trunks stand in it (sketch B). */
 export function floodBare(x: number, z: number) { const o = ways.get(FLOODED); if (!o || !WAYIN) return 0; o.way.ask(x, z); return floodDead(o.way.in(o.way.s), o.way.d); }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */

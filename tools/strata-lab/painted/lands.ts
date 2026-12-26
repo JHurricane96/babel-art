@@ -3,7 +3,7 @@
 import { BIOMES } from "../../../engine/strata/biomes";
 import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
 import type { Point } from "../vista/grids";
-import { floodBare, floodedAt, floodEnd } from "./regions";
+import { floodBare, floodedAt, floodEnd, floodHalf } from "./regions";
 import { G, ground as landAt } from "../vista/land";
 
 /** Numbered on from 400. (New ones at the end.) */
@@ -275,6 +275,7 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
           const stand = any.edge ? floodBare(x, z) : floodedAt(x, z);
           if (any.of === "youngwood" ? stand > 0.55 || Math.max(stand, floodedAt(x + 9, z), floodedAt(x - 9, z), floodedAt(x, z + 9), floodedAt(x, z - 9)) < 0.12 : hash2(c, r, salt + 12) > stand * (any.of === "rootwood" ? 1 : 2.5)) continue;
         }
+        if (any.of === "halfwood" && !floodHalf(x, z)) continue;
         if (patchy !== undefined && patch(any.patch![0], x, z, salt) < patchy) continue;
         const i = at(x, z),
           water = land(i) === 255,
