@@ -40,5 +40,7 @@ if (process.argv[1]?.endsWith("steer/check.ts")) {
   go("jump at a walk", 7, (t, m) => { if (Math.abs(t - 3) < 0.01) m.leap(); return { v: 1.35, yaw: 0 }; }, 1.5);
   go("jump at a run", 7, (t, m) => { if (Math.abs(t - 3) < 0.01) m.leap(); return { v: 3.4, yaw: 0 }; }, 1.5);
   go("jump standing", 5, (t, m) => { if (Math.abs(t - 1) < 0.01) m.leap(); return { v: 0, yaw: 0 }; }, 0.3);
+  // (gathered for, and with all one has)
+  for (const [n, v] of [["walk", 1.35], ["run", 3.4], ["fast run", 4.4], ["stand", 0]] as const) go(`strong jump from a ${n}`, 7, (t, m) => { m.gather = t > 2.6 && t < 3 ? 1 : 0; if (Math.abs(t - 3) < 0.01) m.leap(1); return { v, yaw: 0 }; }, 1.5);
   for (const [v, k] of [[1, "walk"], [1.35, "walk"], [3.4, "run"]] as const) { const r = run("", 12, () => ({ v, yaw: 0 }), 4, false), a = stride(r.A, r.ph, 2), b = stride(r.A, r.ph, 0); console.log(`${v} m/s knee   ${a.map((x) => x.toFixed(0)).join(" ")}\n   adults   ${ADULT[k].knee.join(" ")}\n${v} m/s thigh  ${b.map((x) => x.toFixed(0)).join(" ")}\n   adults   ${ADULT[k].thigh.join(" ")}`); }
 }

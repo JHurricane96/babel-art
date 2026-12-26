@@ -39,11 +39,11 @@ button.go{background:var(--hot);border-color:var(--hot);color:var(--onhot)}
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="A bare figure on an open field. Arrow keys steer it, Shift runs, Space jumps."></canvas>
+<canvas id="view" tabindex="0" aria-label="A bare figure on an open field. Arrow keys steer it, Shift runs, Space jumps, and the longer it is held the stronger."></canvas>
 <header><h1>Walker test</h1><p id="hint">It walks by itself until you take over. Click the picture, then use the keys.</p></header>
 <div id="touch"><div id="stick"><div id="knob"></div></div><button id="leap" class="go">Jump</button></div>
 <div id="bar">
-<div id="keys"><span><kbd data-k="ArrowUp">↑</kbd><kbd data-k="ArrowLeft">←</kbd><kbd data-k="ArrowDown">↓</kbd><kbd data-k="ArrowRight">→</kbd>walk</span><span><kbd data-k="Shift">Shift</kbd>run</span><span><kbd data-k="Space">Space</kbd>jump</span><span>drag to look round</span></div>
+<div id="keys"><span><kbd data-k="ArrowUp">↑</kbd><kbd data-k="ArrowLeft">←</kbd><kbd data-k="ArrowDown">↓</kbd><kbd data-k="ArrowRight">→</kbd>walk</span><span><kbd data-k="Shift">Shift</kbd>run</span><span><kbd data-k="Space">Space</kbd>jump, hold for a strong one</span><span>drag to look round</span></div>
 <div class="set" role="group" aria-label="How fast time goes"><button id="t1" aria-pressed="true">Real time</button><button id="t2" aria-pressed="false">½</button><button id="t4" aria-pressed="false">¼</button></div>
 <button id="feet" aria-pressed="false">Look at the feet</button>
 <button id="mark">Mark a problem</button>
