@@ -30,8 +30,10 @@ export interface Plan { /** The foot that pushes off. */ by: 0 | 1; /** How high
 export const pushing = (on: number, v: number) => (on + 0.44) / Math.max(0.6, v);
 /** How far ahead of the hips one comes down. */
 export const reaches = (v: number, much: number) => { const land = gait(Math.max(1.4, v), 1); return clamp(0.26 * land.duty * land.T * v + 0.06 + 0.16 * much, 0.12, 0.38); };
-/** How much of all one has it takes to go up so fast, and back: a tenth of a metre for a skip, three for all one has. Farther is faster and flatter, not higher: who goes high hangs in the air, and looks as if they weighed nothing. */
-export const strength = (up: number, g: number) => clamp((up * up / (2 * g) - 0.1) / 0.2), upward = (much: number, g: number) => Math.sqrt(2 * g * (0.1 + 0.2 * Math.max(-0.2, much)));
+/** How much of all one has it takes to go up so fast, and back: eight centimetres for a skip, twenty-two for all one has (the owner, 2026-12-26: "a tad less floaty and more a long jump than a high jump"). Farther is faster and flatter, not higher: who goes high hangs in the air, and looks as if they weighed nothing. */
+/** (On to something higher they go higher, not faster.) */
+export const over = (up: number, rise: number, g: number) => Math.sqrt(up * up + 1.7 * g * Math.max(0, rise));
+export const strength = (up: number, g: number) => clamp((up * up / (2 * g) - 0.08) / 0.14), upward = (much: number, g: number) => Math.sqrt(2 * g * (0.08 + 0.14 * Math.max(-0.2, much)));
 /** What trunk and arms do beside, `t` after a leap began (it goes on for a while after they are down): how far the trunk leans (degrees), how much the arms leave their swing, and each one's way: ahead and up, elbow, out. First the arm on the side of the foot that pushes: it is thrown ahead and up; the other goes out for balance. */
 export function carries(l: { push: number; long: number; much: number }, t: number): { lean: number; free: number; arms: [number[], number[]] } | undefined {
   const T = l.push, L = l.long, m = l.much, E = L + 0.8 + 0.25 * m; if (t >= E) return undefined; const M = 0.5 * (T + L), K = (...k: [number, number, number][]) => along(k.map(([a, x, v]) => ({ t: a, s: [x, v, 0] as S3 })), t)[0];

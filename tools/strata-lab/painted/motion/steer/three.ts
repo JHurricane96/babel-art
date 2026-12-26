@@ -1,7 +1,7 @@
 // The three together (party.ts), over stones that lie as those between the islands do, at five paces, and stopping to look and setting off again: `npx tsx motion/steer/three.ts [a word of its name] [a moment to tell more of, of whom (0 to 2)]`, some 20 s. Does every foot come down on a stone, does any joint of theirs jump, does a foot go into the ground?
 import { Party, type Stones } from "../../party";
-const AIR = [2, 2.4, 1.5, 3.2, 2, 2.7, 1.7, 3, 3.2, 1.7, 2.5, 1.5, 3.1, 2.2, 1.3], N = AIR.length, D = 1 / 60, l: Stones = []; let s = 100; const h = (i: number) => (((Math.sin(i * 91.7) * 43758.5) % 1) + 1) % 1;
-for (let i = 0; i <= N; i++) { const end = i === 0 || i === N, r = end ? 1.5 : 2.25 + 0.7 * h(i) + (AIR[i] > 2.6 ? 0.9 : 0); if (i) s += l[i - 1].r + r + AIR[i - 1]; l.push({ x: end ? 0 : 2 * Math.sin(1.15 * i), z: s, y: end ? 0 : -0.4 * h(i + 20), r, s }); }
+const AIR = [1.3, 1.6, 1, 1.9, 1.2, 1.7, 1.1, 1.8, 1.9, 1.1, 1.6, 1, 1.8, 1.4, 0.9], N = AIR.length, D = 1 / 60, l: Stones = []; let s = 100; const h = (i: number) => (((Math.sin(i * 91.7) * 43758.5) % 1) + 1) % 1;
+for (let i = 0; i <= N; i++) { const end = i === 0 || i === N, r = end ? 1.5 : 2.25 + 0.7 * h(i) + (AIR[i] > 1.75 ? 0.9 : 0); if (i) s += l[i - 1].r + r + AIR[i - 1]; l.push({ x: end ? 0 : 2 * Math.sin(1.15 * i), z: s, y: end ? 0 : -0.4 * h(i + 20), r, s }); }
 const only = process.argv[2]; let bad = 0;
 for (const [name, pace, stops] of [["1.15 m/s", 1.15, false], ["2 m/s", 2, false], ["3 m/s", 3, false], ["4.5 m/s", 4.5, false], ["6 m/s", 6, false], ["walk and stop", 1.35, true], ["run and stop", 3.9, true]] as const) {
   if (only && !name.includes(only)) continue; const p = new Party((q) => [0, q]), asked = { narrow: () => 1, rope: () => 0, stones: (q: number) => (!stops && q > 60 && q < l[N].s + 45 ? l : undefined), tread: () => 0 }, seen: number[][][] = [[], [], []]; let us = stops ? 40 : 20, off = 0, where = "", push = 0, when = "", low = 0, near = 9;
