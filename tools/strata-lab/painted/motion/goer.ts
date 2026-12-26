@@ -1,6 +1,6 @@
 // Which recordings somebody goes by, step after step, along a way and at a wished pace (body.ts plays them).
 import { type Clip, DT, doing, near, rows } from "./people";
-import { type Piece, Walker } from "./body";
+import type { Walker } from "./body";
 import { BODY, type Gap, type V3 } from "./stride";
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x)), rnd = (a: number, b: number) => { const s = Math.sin(a * 91.3 + b * 47.77) * 43758.5453; return s - Math.floor(s); };
 const by = (r: [V3, V3, V3], v: V3): V3 => [r[0][0] * v[0] + r[1][0] * v[1] + r[2][0] * v[2], r[0][1] * v[0] + r[1][1] * v[1] + r[2][1] * v[2], r[0][2] * v[0] + r[1][2] * v[1] + r[2][2] * v[2]], add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -43,7 +43,9 @@ export class Goer {
   private n = 0; private yaw = 0; private cur?: { c: Clip; mirror: boolean; i: number }; private queue: Next[] = []; private metres: { t: number; s: number }[] = []; private used: string[] = []; private idle: Clip;
   constructor(readonly who: Walker, private people: People, private at: (s: number) => [number, number], /** Whose way of going is theirs (people/make.py). */ private own: string, public lane: (s: number) => number = () => 0) { this.idle = people.idles[who.seed % people.idles.length]; }
   private place(s: number): { x: number; z: number; yaw: number } { const [ax, az] = this.at(s - 0.5), [bx, bz] = this.at(s + 0.5), [x, z] = this.at(s), yaw = Math.atan2(bx - ax + 1e-9, bz - az), l = this.lane(s), turn = Math.atan2(this.lane(s + 0.4) - this.lane(s - 0.4), 0.8); return { x: x + Math.cos(yaw) * l, z: z - Math.sin(yaw) * l, yaw: yaw + turn }; }
-  begin(t: number, s: number, v = 0) { const p = this.place(s); (this.s = s), (this.v = v * this.who.slow), (this.still = true), (this.cur = undefined), (this.queue = []), (this.yaw = p.yaw), (this.metres = [{ t: t - 1, s }, { t, s }]); this.who.stand(t, p.x, p.z, p.yaw, this.idle, 5 + 60 * rnd(this.who.seed, 3)); }
+  begin(t: number, s: number, v = 0) { const p = this.place(s); (this.s = s), (this.v = v * this.who.slow), (this.still = true), (this.cur = undefined), (this.queue = []), (this.yaw = p.yaw), (this.metres = [{ t: t - 1, s }, { t, s }]); this.who.stand(t, p.x, p.z, p.yaw, this.idle, 5 + 60 * rnd(this.who.seed, 3));
+    // (whoever is put there under way goes on from a step that is about so fast: the first of it is a jumble, and long past when one sees them)
+    if (this.v > 0.5) { let best: Knot | undefined, cost = 1e9; for (const q of this.people.knots) { if (!q.step || !q.i || q.c.what !== "go") continue; const k = Math.abs(Math.log(this.v / q.step.own)) + (q.c.who === this.own ? 0 : q.c.who === "a" ? 0.1 : 0.3); if (k < cost) (cost = k), (best = q); } if (best) (this.still = false), (this.cur = { c: best.c, mirror: false, i: best.i }); } }
   get known() { return this.who.settled; }
   metre(t: number) { const M = this.metres; let i = 0; while (i < M.length - 2 && t > M[i + 1].t) i++; const a = M[i], b = M[Math.min(M.length - 1, i + 1)]; return b.t > a.t ? a.s + (b.s - a.s) * clamp((t - a.t) / (b.t - a.t)) : b.s; }
   plan(t: number, want: (t: number, s: number) => number) { for (let i = 0; i < 300 && this.known < t; i++) this.next(want); while (this.metres.length > 14 && this.metres[2].t < t - 3) this.metres.shift(); }
@@ -55,13 +57,13 @@ export class Goer {
     w.go({ c: o.c, mirror: o.mirror, f0: o.f0, f1: o.f1, T, i: o.i, j: o.j, to, at: o.at && { ...o.at }, reach: clamp(o.a, 0.8, 1.2), rests: o.rests }); (this.s = s1), (this.yaw = to.yaw); this.n++;
     if (o.yaw === undefined) this.v = (o.at ? this.v : (far / T) * w.slow) || this.v; this.metres.push({ t: w.pieces[w.pieces.length - 1].t1, s: s1 }); this.used.push(o.c.name); if (this.used.length > 7) this.used.shift(); this.cur = o.j >= 0 ? { c: o.c, mirror: o.mirror, i: o.j } : undefined;
   }
-  private fit(rho: number): [number, number] { return [clamp(rho ** 0.55, 0.62, 1.26), clamp(rho ** -0.45, 0.8, 1.3)]; }
+  private fit(rho: number): [number, number] { return [clamp(rho ** 0.55, 0.62, 1.42), clamp(rho ** -0.45, 0.72, 1.3)]; }
   /** How long the last step was, in pictures. */
   private get beat() { const p = this.who.pieces[this.who.pieces.length - 1]; return this.cur && p.i >= 0 ? (p.t1 - p.t0) / this.who.beat : 0; }
   /** All one can do from there with the next step, at a pace. `free`: whatever the pace. */
   private ways(p: Path, pace: number, steep: number, free = false, leaps = false): Path[] {
     const K = this.people.knots, out: Path[] = [], old = p.step ? (p.step.f1 - p.step.f0) * p.step.b : this.beat, go = (k: number, mirror: boolean, cost: number) => {
-      const q = K[k], e = q.step; if (!e) return; const o = this.people.leaps.get(q.c), l = Math.log(pace / e.own), rho = clamp(pace / e.own, 0.82, 1.24), [a, b] = this.fit(rho), T = e.f1 - e.f0;
+      const q = K[k], e = q.step; if (!e) return; const o = this.people.leaps.get(q.c), l = Math.log(pace / e.own), rho = clamp(pace / e.own, 0.82, /* (a sprint: nobody was recorded at one) */ pace > 5 ? 1.95 : 1.24), [a, b] = this.fit(rho), T = e.f1 - e.f0;
       const c = p.cost + cost + (free ? 0.1 : l * l < 0.5 ? 3 * l * l : 4.2 * Math.abs(l) - 1.47) + (q.c.who !== "a" && q.c.who !== this.own ? 0.35 : 0) + (q.c.what === "go" ? 0 : 0.06)  + (cost ? 0.07 * this.used.filter((n) => n === q.c.name).length : 0) + 0.5 * e.turn + (old ? 0.9 * Math.log((T * b) / old) ** 2 : 0) + 0.1 * rnd(this.n + p.n, k + (mirror ? 0.5 : 0));
       out.push({ k: k + 1, mirror, s: p.s + (e.far * a) / (1 + steep), cost: c, n: p.n + 1, v: (e.own * a) / b, before: p, step: { c: q.c, mirror, f0: e.f0, f1: e.f1, i: q.i, j: q.i + 1, a: a / (1 + steep), b: b / (1 + steep) } });
     }; go(p.k, p.mirror, 0); for (const n of leaps ? [...K[p.k].near, ...K[p.k].leaps] : K[p.k].near) go(n.k, p.mirror !== n.swap, n.cost); return out;
@@ -145,4 +147,3 @@ export class Goer {
     l.push({ c, mirror: p.mirror, f0: T[o.k].on, f1: T[o.l].on, i: o.k, j: o.l, a: (D + back) / o.far, b: clamp((D + back) / o.far, 0.9, 1.3) ** 0.4 / quick, at: this.goal(g, 1) }, ...this.after(c, p.mirror, o.l, g, o.both).map((e) => ({ ...e, b: e.b / quick }))); this.gaps.shift(); return l;
   }
 }
-export type { Piece };

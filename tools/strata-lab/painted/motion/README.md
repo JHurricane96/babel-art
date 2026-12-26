@@ -1,24 +1,30 @@
 # How the three travellers move
 
-Their movement is reckoned, not played. (Until 2026-12-25 they went round in 16 poses, the same at every step and for all three.)
+They move as recordings of real people do, put together step by step, and wear cloaks that are reckoned as cloth. (Until 2026-12-25 they went round in 16 poses; for a day every joint was reckoned by formula, and "looked like marionettes".)
 
 | file | what it is |
 |---|---|
-| `stride.ts` | `Walker`: a list of footfalls planned a second ahead (which foot, where, from when to when), and `pose(t)`, which says where every joint is at any moment. `Goer`: plans the footfalls along a way for a wished pace: walk, run, stop, turn on the spot, three kinds of leap, run-ups that fit. |
-| `skin.ts` | The artist's models (`concept/models/painted-party.ts`, `partyBody`) hung on that skeleton: which point goes with which bones. |
-| `../party.ts` | The three: how each of them moves (`MANNERS`), where each belongs, the stones, who waits for whom, where they look, what their hands do. |
-| `../beasts.ts` | Draws them: the card moves the points by the bones (`hung` in its shader). |
-| `check.ts` | By numbers, in seconds: `npx tsx motion/check.ts`. Feet that slide, knees, what jerks, and whether anything changes after it has begun. |
+| `people/` | The recordings. `rig.py` brings them on to our travellers' bones, `make.py` says which there are and packs them into `people.bin`. |
+| `people.ts` | Takes each apart into where the body goes and what it does on the way there. |
+| `body.ts` | `Walker`: the planned footfalls, the even way of the body between them, and the chain of recorded steps laid on to it; `pose(t)` says where every joint is at any moment. |
+| `goer.ts` | `Goer`: chooses the recorded steps along a way for a wished pace, some steps ahead: walk, run, set off, stop, turn, run up and leap. |
+| `cloth.ts` | `Cloth`: a cloak as a net of threads with weight, wind, and the body under it. The cut is the artist's (`concept/models/cloaks.ts`). |
+| `skin.ts` | The artist's models (`concept/models/painted-party.ts`, `partyBody`) hung on the skeleton: which point goes with which bones. |
+| `stride.ts` | The body's measures, and what a pose and a gap are. |
+| `../party.ts` | The three: where each belongs, the stones, who waits for whom, where they look. |
+| `../beasts.ts` | Draws them: the card moves the points by the bones (`hung` in its shader) and by the cloak's net (`clothed`). |
+| `check.ts` | By numbers, in seconds: `npx tsx motion/check.ts [a word of its name]`. Feet that slide, how hard any joint is pulled (more than some 700 m/s² is a jump; `SAY=700` says when and in which step), whether anything changes after it has begun. |
 | `view.ts`, `view.mjs` | A look at them by themselves, without the world, in seconds: `node motion/view.mjs OUT.png --js=FILE.js --strip=12 --cols=12`. |
 
 `walk.mjs leaps` (with `LANDS=new` for the new countries) takes them over the day's stones at every pace and through every change of pace: does each foot come down on a stone, do they keep off each other?
 
-Rules that keep it natural:
+Where the recordings come from: the motion capture database of Carnegie Mellon University (mocap.cs.cmu.edu), which "may be copied, modified, or redistributed without explicit permission", as Google DeepMind's dm_control hands it on (`rig.py` says how and from where). To choose others: fetch that file (477 MB), change the list in `make.py`, run it.
 
-- **A foot on the ground does not move.** It rolls over the heel, lies flat, and rolls over the ball. Everything else gives way to that.
-- **In the air nothing holds the body.** It flies as whatever is thrown does; how high follows from how far and how fast.
+What was learned:
+
+- **Look at the numbers before the picture.** The recordings' names were off by one after the head, and collar bones moved as upper arms; and their way was 17 % too short for their legs. Both showed at once in elbows that never bent more than 35 degrees and in jumps that fell with 8.4 m/s² instead of 9.8.
+- **From one recording to another only in step,** at a footfall, over a whole step, and only between moments that are alike in how the body stands and in how it moves. `People` reckons once how unlike each footfall is to each other.
+- **A foot on the ground does not move;** between two places the leg goes with the body, not from place to place, or a longer step tears it out behind.
+- **Who flies longer than the recording did falls as things fall,** and who hurries flies lower.
 - **Nothing changes after it has begun.** `Goer.plan(t)` settles everything up to `t`; the picture asks for now and for a moment ago.
-- **No two steps are the same:** length, time, width and swing differ a little at each, and by who it is.
 - Lengths are those of a body 1.75 m tall; `size` says how large it is in the world. Larger bodies move more slowly, by the root of their size.
-
-For a new gesture: an arm is four angles (swing ahead, out to the side, bend of the elbow, forearm inward); see `SHADE` and `HIP` in `party.ts`.

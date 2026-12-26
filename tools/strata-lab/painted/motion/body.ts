@@ -1,4 +1,4 @@
-// How somebody moves, put together from recordings of real people (people.ts). (Until 2026-12-26 every joint was reckoned, stride.ts; the owner: "they looked like marionettes. They need to be fluid and realistic, no choppy transitions, they need to have some weight too.")
+// How somebody moves, put together from recordings of real people (people.ts). (Until 2026-12-26 every joint was reckoned; the owner: "they looked like marionettes. They need to be fluid and realistic, no choppy transitions, they need to have some weight too.")
 //
 // `Walker` holds what is planned: where and when each foot comes down (`contacts`), the even way of the body between, and a chain of pieces, each a stretch of a recording from one footfall to the next. `pose(t)` lays what the recording does on to that way:
 //   from one recording to another the body goes over in step, half a step before a footfall to half a step after it, both seen at the same moment of the stride: nothing jumps, and there is no moment at which one can say here it changed;
@@ -7,7 +7,7 @@
 // `Goer` chooses the pieces: that which goes on by itself, if it goes as fast as it should; else the one that is most like the body just now, in how it stands and in how it moves.
 // Lengths are those of a body 1.75 m tall; `size` says how large it is in the world. A larger one moves more slowly, by the root of its size.
 import { type Clip, DT, type Doing, type Knot, type Way, doing, headAt, held, mixed, near, quint, rows, soft, wayAt } from "./people";
-import { BODY, type Gap, type Pose, type V3 } from "./stride";
+import { BODY, type Pose, type V3 } from "./stride";
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a: number, b: number, k: number) => a + (b - a) * k, add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a: V3) => Math.hypot(...a), norm = (a: V3): V3 => mul(a, 1 / (len(a) || 1));
 type M3 = [V3, V3, V3];
 const by = (r: M3, v: V3): V3 => [r[0][0] * v[0] + r[1][0] * v[1] + r[2][0] * v[2], r[0][1] * v[0] + r[1][1] * v[1] + r[2][1] * v[2], r[0][2] * v[0] + r[1][2] * v[1] + r[2][2] * v[2]];
@@ -135,11 +135,11 @@ export class Walker {
     const feet = ([0, 1] as const).map((f) => {
       const [p, n] = this.pair(f, d.gone[f]), u = clamp(d.gone[f] - p.nr), k = soft(0, 1, u), [ha, hb, hc] = held(u), nn = n ?? p, yaw = lerp(p.yaw, near(p.yaw, nn.yaw), k), slope = lerp(p.slope, nn.slope, k), s = Math.sin(yaw), c = Math.cos(yaw), a = d.ankle[f * 3], r = d.ankle[f * 3 + 2], up = d.ankle[f * 3 + 1],
         // (over an edge it goes high enough)
-        floor = ha * p.y + hb * nn.y + hc * Math.max(ground, nn.y > p.y ? lerp(p.y, nn.y, soft(0.05, 0.6, u)) : lerp(p.y, nn.y, soft(0.45, 1, u))), cs = Math.cos(slope), sn = Math.sin(slope), a1 = a * cs - up * sn, u1 = a * sn + up * cs, x = ha * p.x + hb * nn.x + hc * wx + s * a1 + c * r, z = ha * p.z + hb * nn.z + hc * wz + c * a1 - s * r, F = R(8 + f), low = Math.min(-F[0][1] * BODY.heel, F[0][1] * BODY.ball) - F[1][1] * BODY.ankle + up; return { x, y: floor + u1 + Math.max(0, -low), z, yaw, slope, p };
+        floor = ha * p.y + hb * nn.y + hc * Math.max(ground, nn.y > p.y ? lerp(p.y, nn.y, soft(0.05, 0.6, u)) : lerp(p.y, nn.y, soft(0.45, 1, u))), cs = Math.cos(slope), sn = Math.sin(slope), a1 = a * cs - up * sn, u1 = a * sn + up * cs, x = ha * p.x + hb * nn.x + hc * wx + s * a1 + c * r, z = ha * p.z + hb * nn.z + hc * wz + c * a1 - s * r, F = R(8 + f), low = Math.min(-F[0][1] * BODY.heel, F[0][1] * BODY.ball) - F[1][1] * BODY.ankle + up; return { x, y: floor + u1 + Math.max(0, -low), z, yaw, slope, p, n };
     });
     // the hips no higher than both standing legs reach
     let low = 0; const Q0 = R(0), own = [0, 1].map((f) => len(add(mul(R(4 + f)[1], BODY.thigh), mul(R(6 + f)[1], BODY.shin)))), hipAt = (f: 0 | 1, y: number): V3 => { const o = by(Q0, [0, 0, f ? -BODY.hip : BODY.hip]); return [H[0] + sh * o[0] + ch * o[2], y + o[1], H[2] + ch * o[0] - sh * o[2]]; };
-    for (const f of [0, 1] as const) { const q = feet[f], there = soft(q.p.on - 0.05, q.p.on + 0.05, t) * (q.p.lets === Infinity ? 1 : 1 - soft(q.p.lets, Math.max(q.p.off, q.p.lets + 0.12), t)); if (!(there > 0)) continue; const a = hipAt(f, H[1]), flat = Math.hypot(q.x - a[0], q.z - a[2]), end = Math.max(own[f], LEG * 0.965), most = Math.sqrt(Math.max(0.01, end * end - Math.min(flat, end - 0.02) ** 2)); low = Math.max(low, (a[1] - q.y - most) * there); }
+    for (const f of [0, 1] as const) { const q = feet[f], stands = (c: Contact) => soft(c.on - 0.09, c.on + 0.03, t) * (c.lets === Infinity ? 1 : 1 - soft(c.lets, Math.max(c.off, c.lets + 0.12), t)), there = Math.max(stands(q.p), q.n ? stands(q.n) : 0); if (!(there > 0)) continue; const a = hipAt(f, H[1]), flat = Math.hypot(q.x - a[0], q.z - a[2]), end = Math.max(own[f], LEG * 0.965), most = Math.sqrt(Math.max(0.01, end * end - Math.min(flat, end - 0.02) ** 2)); low = Math.max(low, (a[1] - q.y - most) * there); }
     H[1] -= clamp(low, 0, 0.35);
     const P: V3 = [0, BODY.stand, 0], at: V3 = [H[0], H[1] - BODY.stand, H[2]], stoop = 0.3 * this.careful, look = this.gaze?.(t), g = look?.much ?? 0, face: V3 = R(3)[0], yaw3 = Math.atan2(face[2], face[0]), up3 = Math.asin(clamp(face[1], -1, 1)), dw = look ? (look.right - yaw3) * g : 0, dp = look ? (look.up - up3) * g : 0;
     const pelvis = Q0, waist = swung(R(1), 0.12 * dw, 0.4 * stoop), chest = swung(R(2), 0.34 * dw, stoop - 0.1 * dp), headR = swung(R(3), dw, 0.35 * stoop - dp), wp = add(P, by(pelvis, [0, BODY.waist, 0])), cp = add(wp, by(waist, [0, BODY.chest - BODY.waist, 0])), np = add(cp, by(chest, [0, BODY.neck - BODY.chest, 0])), J = (p: V3, r: M3) => ({ p, r });
@@ -164,4 +164,3 @@ export class Walker {
 }
 /** From one turn over to another. */
 function blend(a: M3, b: M3, k: number): M3 { if (k >= 1) return b; const y = norm(add(mul(a[1], 1 - k), mul(b[1], k))), z0 = add(mul(a[2], 1 - k), mul(b[2], k)), z = norm(sub(z0, mul(y, dot(z0, y)))); return [cross(y, z), y, z]; }
-export type { Gap };
