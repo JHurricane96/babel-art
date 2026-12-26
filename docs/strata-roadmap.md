@@ -35,6 +35,8 @@ the new biomes, verticality and the camera angles (i.e. new features) over fixin
 
 4. **The speed programmer and the tester are paused** (the owner, 2026-12-25: "optimization work can be paused for now and testing can be paused. Once there's something compelling we can wake them up."). Nobody writes to them until
    then: waking an idle session rereads its whole memory. The lead runs the fixed checks (`painted/gate.txt`) before anything goes to integration.
+   Woken for one pass on 26 December, on the owner's yes: the same picture, value for value, 3 to 6 ms faster in the giant forest (43 to 37, 61 to 55 on their laptop) and 0.6 to 3.4 in the others (how: `painted/README.md`, "Only what is in the picture is drawn").
+   The forest is still the slowest. Left: the three travelers' cloaks and steps, 3 to 4 ms of the processor.
 5. **The party becomes three adults** (the owner, 10:32 UTC). Films of the camera work first (concept session), then a test page.
 
 ## How we work
