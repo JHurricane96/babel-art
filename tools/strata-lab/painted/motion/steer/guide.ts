@@ -41,7 +41,7 @@ export class Guide {
     else if (g && this.sure === g && !this.over) (v = Math.max(v, asks(g).need)), (rest = Infinity);
     // (coming to a stand takes half a second and more: mover.ts)
     const stops = rest < 0.476 * m.v + 0.057 * Math.max(0, m.a) + (m.rests ? 0.22 : 0.02); if (rest < 5) v = stops ? 0 : clamp(0.9 + 0.9 * rest, 0, Math.max(v, 0.9)); { const l = this.last; m.level = g && !this.over && left < 1.4 + 0.45 * m.v ? g.a.y : l && this.s < l.s1 + 1.2 ? l.b.y : undefined; }
-    this.asks = v; m.aim = undefined; m.quick = 1; if (!this.over) this.set = undefined; else if (this.over && !m.leaping && this.set !== undefined && m.t > this.since + 0.72) (this.over = this.set = undefined), this.gaps.shift(); let gather = 0.3 * this.careful, yaw: number;
+    this.asks = v; m.aim = undefined; m.quick = 1; if (!this.over) this.set = undefined; else if (this.over && !m.leaping && this.set !== undefined && m.t > this.since + 0.72) (this.over = this.set = undefined), this.gaps.shift(); let gather = 0.07 * this.careful, yaw: number;
     if (this.over) { yaw = this.over.yaw; if (!m.leaping && this.set === undefined) { this.over = undefined; this.gaps.shift(); } }
     else if (g && may && v > 0 && left < 8) {
       // the gap: how strong a leap it takes, how fast one has to be for it, and which footfall is the last before it

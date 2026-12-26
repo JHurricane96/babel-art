@@ -40,6 +40,8 @@ if (process.argv[1]?.endsWith("steer/check.ts")) {
   go("jump at a walk", 7, (t, m) => { if (Math.abs(t - 3) < 0.01) m.leap(); return { v: 1.35, yaw: 0 }; }, 1.5);
   go("jump at a run", 7, (t, m) => { if (Math.abs(t - 3) < 0.01) m.leap(); return { v: 3.4, yaw: 0 }; }, 1.5);
   go("jump standing", 5, (t, m) => { if (Math.abs(t - 1) < 0.01) m.leap(); return { v: 0, yaw: 0 }; }, 0.3);
+  // (up and down a slope a leg is as good as straight once in every stride: a knee that is bent all the time reads as a robot's)
+  for (const G of [0.1, 0.25, -0.1, -0.22]) if ("slope".includes(only) || only === "") { const m = new Mover((x, z) => G * z), d = new Drawn(m); let least = 99; for (let t = 0; t < 10; t += 1 / 60) { d.step(1 / 60, { v: 1.2, yaw: 0 }); if (t > 4) least = Math.min(least, d.pose().told.knee[0]); } console.log(`${least < 14 ? "ok  " : "BAD "} slope of ${100 * G} %: a knee bends by ${least.toFixed(0)} degrees at least`); }
   // (gathered for, and with all one has)
   for (const [n, v] of [["walk", 1.35], ["run", 3.4], ["fast run", 4.4], ["stand", 0]] as const) go(`strong jump from a ${n}`, 7, (t, m) => { m.gather = t > 2.6 && t < 3 ? 1 : 0; if (Math.abs(t - 3) < 0.01) m.leap(1); return { v, yaw: 0 }; }, 1.5);
   for (const [v, k] of [[1, "walk"], [1.35, "walk"], [3.4, "run"]] as const) { const r = run("", 12, () => ({ v, yaw: 0 }), 4, false), a = stride(r.A, r.ph, 2), b = stride(r.A, r.ph, 0); console.log(`${v} m/s knee   ${a.map((x) => x.toFixed(0)).join(" ")}\n   adults   ${ADULT[k].knee.join(" ")}\n${v} m/s thigh  ${b.map((x) => x.toFixed(0)).join(" ")}\n   adults   ${ADULT[k].thigh.join(" ")}`); }
