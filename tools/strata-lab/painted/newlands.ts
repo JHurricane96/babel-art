@@ -247,6 +247,8 @@ export const floodStands = (p: { x: number; z: number; s: number; d: number }) =
   // (and for a stretch they come close on both sides, so that one goes under them)
   const off = Math.abs(p.d), over = smooth(860, 930, p.s) * smooth(1640, 1560, p.s) * smooth(9, 11, off) * smooth(24, 19, off);
   best = best > 0 ? best * smooth(0.12, 0.3, floodWood(p)) : 0;
+  // (and none beyond its two ends, where the land is dry)
+  best *= smooth(-60, 130, p.s) * smooth(5050, 4860, p.s);
   return Math.max(best, over * (vnoise(p.s / 38, p.d > 0 ? 3.5 : 7.5, 588) > 0.36 ? 0.9 : 0));
 };
 /** Where planks lead over a channel, by its number: metres in. */

@@ -1049,6 +1049,14 @@ export function floodedAt(x: number, z: number) {
   const s = o.way.in(o.way.s);
   return s < -400 || s > LONG + 400 || Math.abs(o.way.d) > 2600 ? -1 : floodStands({ x, z, s, d: o.way.d * o.side }) * smooth(s > 880 && s < 1620 ? 8.5 : 10.5, s > 880 && s < 1620 ? 11 : 15, Math.abs(o.way.d));
 }
+/** Whether a place lies at one of the flooded forest's two ends, or beyond them. */
+export function floodEnd(x: number, z: number) {
+  const o = ways.get(FLOODED);
+  if (!o) return false;
+  o.way.ask(x, z);
+  const s = o.way.in(o.way.s);
+  return s < 40 || s > LONG - 40;
+}
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {
   let from = 0;

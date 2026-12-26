@@ -140,6 +140,8 @@ const MARKS: Record<string, () => Piece[][]> = {
     [{ model: "levernet", seed: 0, params: { up: 0.6 }, s: 1655, d: 66, to: "out", at: "water" }, { model: "flatboat", seed: 0, s: 1690, d: 62, round: 0.5, at: "water", afloat: true }, { model: "flatboat", seed: 2, s: 1622, d: 58, round: 2.1, at: "water", afloat: true }, { model: "flatboat", seed: 1, s: 1880, d: 40, round: 1.2, at: "water", afloat: true }],
     // on the island, under the hole in the roof, the one tree there is
     [{ model: "ancient-oak", seed: 1, s: (CAVE.hall[0] + CAVE.hall[1]) / 2 + 2, d: -25, size: 1.5 }, { model: "shrine", seed: 1, params: { lit: 1 }, s: (CAVE.hall[0] + CAVE.hall[1]) / 2 - 8, d: 14, to: "out", round: Math.PI }],
+    // lanterns along the ravine that leads up to the mouth, nearer to each other the nearer one is; and away from it on the other side
+    ...[[700, -850, 960], [-1050, 1130, -1200], [2350, -2440, 2560], [-2720, 2900]].map((l, t): Piece[] => l.map((m, i): Piece => ({ model: "polelantern", seed: (t + i) % 4, params: { lit: 1 }, s: Math.abs(m), d: m > 0 ? 4.4 : -4.4, round: i }))),
   ],
   "High pass": () => [
     // in the gap: the tower one has seen from the moor on, and the heap of stones whoever comes over adds one to
