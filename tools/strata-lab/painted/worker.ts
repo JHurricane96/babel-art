@@ -15,6 +15,7 @@ import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
+import { eased } from "./eased";
 import { type Road, dams, dayOf, firstTo, gorge, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regions";
@@ -127,6 +128,9 @@ function work(job: any) {
   } else if (job.type === "dams") {
     // a dry bank under the road through the rice (worlds.mjs)
     post({ dams: dams(job.road) });
+  } else if (job.type === "eased") {
+    // the land under the road, where that is too steep to walk (worlds.mjs)
+    post({ eased: eased(job.road, job.places) });
   } else if (job.type === "top") {
     const R = job.road as Road,
       c = R.climbs![job.nth],

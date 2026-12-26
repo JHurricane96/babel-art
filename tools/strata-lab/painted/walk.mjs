@@ -94,6 +94,8 @@ const HERE = dirname(fileURLToPath(import.meta.url)),
   dir = mkdtempSync(join(tmpdir(), "painted-")),
   t0 = Date.now(),
   since = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
+/** (--lands=new: as LANDS=new before the line, for where one can only say options: tools/render-machine/github) */
+if (opt("lands", "")) process.env.LANDS = opt("lands");
 /** (a name nobody knows opened the page, looked at nothing and ended well: "through" stood in the lists for hours like that, 2026-12-25) */
 {
   const known = new Set([...readFileSync(fileURLToPath(import.meta.url), "utf8").matchAll(/what\.includes\("([a-z0-9-]+)"\)/g)].map((m) => m[1])), odd = what.filter((w) => !known.has(w));
@@ -234,7 +236,7 @@ if (what.includes("leaps")) {
     const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`;
     const all = leaps(join(at, `${name}.bin`), { blind: args.includes("--blind") });
     if (!all.length) console.log(`ok   ${name}: no stones to leap over`);
-    for (const r of all) { if (r.bad) bad++; console.log(`${r.bad ? "BAD " : "ok  "} ${name}, ${r.km} km, ${r.what}: ${`feet ${r.off.toFixed(2)} m off a stone at most${r.where ? ` (${r.where})` : ""}, ` + (r.places ? `${r.places} places${r.going ? `, ${r.going} STILL GOING` : ""}` : `never nearer to each other than ${r.near.toFixed(2)} m, ${r.back} frames backward, turning by ${r.turn.toFixed(0)} degrees a second at most, up to ${r.behind.toFixed(1)} m from where they belong, one or the other stood for ${r.stood.toFixed(0)} s`)}; ${r.fast.toFixed(1)} m/s at most`); }
+    for (const r of all) { if (r.bad) bad++; console.log(`${r.bad ? "BAD " : "ok  "} ${name}, ${r.km} km, ${r.what}: ${`feet ${r.off.toFixed(2)} m off a stone at most${r.where ? ` (${r.where})` : ""}, ` + (r.places ? `${r.places} places${r.going ? `, ${r.going} STILL GOING (${r.goes})` : ""}` : `never nearer to each other than ${r.near.toFixed(2)} m, ${r.back} frames backward, turning by ${r.turn.toFixed(0)} degrees a second at most, up to ${r.behind.toFixed(1)} m from where they belong, one or the other stood for ${r.stood.toFixed(0)} s`)}; ${r.fast.toFixed(1)} m/s at most`); }
   }
   rmSync(dir, { recursive: true, force: true });
   process.exit(bad ? 1 : 0);
@@ -1351,9 +1353,10 @@ try {
     console.log(since());
   }
   if (what.includes("acts")) {
-    // films that are played (acts/*.js; their first line says where each is and how long), one after the other on one page: --names=walk,bridge,... (none: all) --out=PREFIX (PREFIX-walk.mp4 ...) --crf=17
+    // films that are played (acts/*.js; their first line says where each is and how long), one after the other on one page: --names=walk,bridge,... (none: all) --out=PREFIX (PREFIX-walk.mp4 ...) --crf=17 --fps=30 (60: to judge how somebody moves)
+    const F = Number(opt("fps", 30));
     for (const { name, km, secs, text } of ACTS) {
-      const count = Math.round(secs * 30), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", `${opt("out", "act")}-${name}.mp4`], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
+      const count = Math.round(secs * F), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(F), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", `${opt("out", "act")}-${name}.mp4`], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
       await page.evaluate(async ([km, code]) => {
         const P = painted, rest = () => new Promise((f) => setTimeout(f, 3)); P.acted?.();
         await P.stand(km * 1000); while (P.busy()) P.step(0), await rest(); P.walk(true, 1);
@@ -1365,12 +1368,12 @@ try {
       // (and, to look at without fetching the films: sixteen moments of each on a sheet, PREFIX-NAME.png, and which frames differ from the one before by far more than their neighbours do)
       const steps = [];
       for (let i = 0; i < count; i += 10) {
-        const part = await page.evaluate(async ([n, i, all]) => { const P = painted, c = document.getElementById("view"), out = [], S = (window.sheet1 = i ? window.sheet1 : Object.assign(document.createElement("canvas"), { width: 1920, height: 1080 })), T = (window.tiny1 = i ? window.tiny1 : Object.assign(document.createElement("canvas"), { width: 96, height: 54 })), tg = T.getContext("2d", { willReadFrequently: true }); for (let k = 0; k < n; k++) { P.step(1 / 30); P.draw(1 / 30); while (P.busy()) { P.step(0); await new Promise((f) => setTimeout(f, 3)); } tg.drawImage(c, 0, 0, 96, 54); const d = tg.getImageData(0, 0, 96, 54).data, was = i + k ? window.was1 : d; let m = 0; for (let j = 0; j < d.length; j++) m += Math.abs(d[j] - was[j]); window.was1 = d; (window.steps1 ??= []).push(m / (96 * 54 * 3)); const at = [...Array(16).keys()].findIndex((q) => Math.round((q * (all - 1)) / 15) === i + k); if (at >= 0) S.getContext("2d").drawImage(c, (at % 4) * 480, Math.floor(at / 4) * 270, 480, 270); out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); } const steps = window.steps1; window.steps1 = []; return { out, steps, sheet: i + n >= all ? S.toDataURL("image/png").split(",")[1] : undefined }; }, [Math.min(10, count - i), i, count]);
+        const part = await page.evaluate(async ([n, i, all, F]) => { const P = painted, c = document.getElementById("view"), out = [], S = (window.sheet1 = i ? window.sheet1 : Object.assign(document.createElement("canvas"), { width: 1920, height: 1080 })), T = (window.tiny1 = i ? window.tiny1 : Object.assign(document.createElement("canvas"), { width: 96, height: 54 })), tg = T.getContext("2d", { willReadFrequently: true }); for (let k = 0; k < n; k++) { P.step(1 / F); P.draw(1 / F); while (P.busy()) { P.step(0); await new Promise((f) => setTimeout(f, 3)); } tg.drawImage(c, 0, 0, 96, 54); const d = tg.getImageData(0, 0, 96, 54).data, was = i + k ? window.was1 : d; let m = 0; for (let j = 0; j < d.length; j++) m += Math.abs(d[j] - was[j]); window.was1 = d; (window.steps1 ??= []).push(m / (96 * 54 * 3)); const at = [...Array(16).keys()].findIndex((q) => Math.round((q * (all - 1)) / 15) === i + k); if (at >= 0) S.getContext("2d").drawImage(c, (at % 4) * 480, Math.floor(at / 4) * 270, 480, 270); out.push(c.toDataURL("image/jpeg", 0.95).split(",")[1]); await new Promise((f) => setTimeout(f, 0)); } const steps = window.steps1; window.steps1 = []; return { out, steps, sheet: i + n >= all ? S.toDataURL("image/png").split(",")[1] : undefined }; }, [Math.min(10, count - i), i, count, F]);
         steps.push(...part.steps); if (part.sheet) writeFileSync(`${opt("out", "act")}-${name}.png`, Buffer.from(part.sheet, "base64"));
         for (const j of part.out) ff.stdin.write(Buffer.from(j, "base64")) || (await new Promise((f) => ff.stdin.once("drain", f)));
       }
       ff.stdin.end(); await ended;
-      const odd = steps.map((v, i) => { const l = steps.slice(Math.max(1, i - 12), i + 13).sort((a, b) => a - b), mid = l[l.length >> 1]; return v > 2.5 * mid + 0.5 ? `${(i / 30).toFixed(1)} s (${v.toFixed(1)} among ${mid.toFixed(1)})` : ""; }).filter(Boolean);
+      const odd = steps.map((v, i) => { const l = steps.slice(Math.max(1, i - 12), i + 13).sort((a, b) => a - b), mid = l[l.length >> 1]; return v > 2.5 * mid + 0.5 ? `${(i / F).toFixed(1)} s (${v.toFixed(1)} among ${mid.toFixed(1)})` : ""; }).filter(Boolean);
       console.log(`${odd.length ? "look" : "ok  "} ${name}: ${odd.length ? `frames that stand out at ${odd.slice(0, 8).join(", ")}` : "no frame stands out"}`, since());
     }
   }
@@ -1381,7 +1384,7 @@ try {
     const fps = 30, count = Math.round(Number(opt("s", 8)) * fps), skip = Math.round(Number(opt("skip", 0)) * fps), lead = Number(opt("lead", 20)), file = opt("out", "walk.mp4"), ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", opt("crf", "17"), "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }), ended = new Promise((f) => ff.on("close", f));
     if (skip && args.includes("--day")) throw new Error("--day goes by the whole film: no --skip with it");
     mkdirSync(dirname(resolve(file)), { recursive: true });
-    await page.evaluate(async ([from, pace, still, up, at, weather, show, before, lead, high, glide, all, path, act]) => {
+    await page.evaluate(async ([from, pace, still, up, at, weather, show, before, lead, high, glide, all, path, act, skipped]) => {
       const P = painted, rest = () => new Promise((f) => setTimeout(f, 4));
       if (at >= 0) { await P.stand(at * 1000); for (let k = 0; P.busy() && k < 4000; k++) P.step(0), await rest(); }
       if (show) { let done; P.show(show).then(() => (done = true)); while (!done) P.step(0), await rest(); }
@@ -1392,7 +1395,7 @@ try {
       P.walk(!still, pace);
       // (--act=FILE.js[,FILE.js...]: a film that is played: their text, one after the other, gets P and says what happens at `t` seconds into the film (less than 0 in the run-up): `return (t, dt) => ({ x, y, z, yaw, pitch } or nothing)`, where the camera then is, in the world's metres; the walk itself goes on
       // underneath as if it knew nothing of it. tools/strata-lab/painted/acts/)
-      if (act) { const own = P.step, play = await new (Object.getPrototypeOf(async () => {}).constructor)("P", act)(P); let t = -before / 30, us; P.step = (dt) => { if (us) Object.assign(P.eye, us); own(dt); t += dt; const e = P.eye, c = dt ? (P.cam1 = play(t, dt)) : P.cam1; us = { x: e.x, z: e.z, yaw: e.yaw, pitch: e.pitch }; c ? P.be({ further: 2.4, going: P.where().going ?? 1.15, ...c }) : P.be(); }; }
+      if (act) { const own = P.step, play = await new (Object.getPrototypeOf(async () => {}).constructor)("P", act)(P); let t = (skipped - before) / 30, us; P.step = (dt) => { if (us) Object.assign(P.eye, us); own(dt); t += dt; const e = P.eye, c = dt ? (P.cam1 = play(t, dt)) : P.cam1; us = { x: e.x, z: e.z, yaw: e.yaw, pitch: e.pitch }; c ? P.be({ further: 2.4, going: P.where().going ?? 1.15, ...c }) : P.be(); }; }
       // (--glide=11.7,12.33,-0.2: straight from one place of the day to another, so high (--up) and tilted so, in the time of the whole film with its run-up: two versions then have the very same camera. At 30x
       // the page's own turns part by a little from run to run, and one film laid against another shows that and nothing else)
       if (glide) {
@@ -1415,7 +1418,7 @@ try {
         while (P.busy()) { P.step(0); await rest(); }
         if (i % 5 === 0) await rest();
       }
-    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0)), opt("glide", "") ? opt("glide").split(",").map(Number) : null, count / fps, PATH, ACT]);
+    }, [Number(opt("from", 0)), pace, args.includes("--still"), args.includes("--rise"), Number(opt("at", -1)), opt("weather", ""), opt("show", ""), 150 + skip, lead, Number(opt("up", 0)), opt("glide", "") ? opt("glide").split(",").map(Number) : null, count / fps, PATH, ACT, skip]);
     const whole = args.includes("--day") ? await page.evaluate(() => { const d = painted.round(118, 242); painted.say(0); painted.settle(); for (let k = 0; k < 12; k++) painted.draw(1 / 30); return d; }) : 0;
     for (let i = 0; i < count; i += 10) {
       const part = await page.evaluate(async ([n, i, all, whole]) => {

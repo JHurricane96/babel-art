@@ -9,11 +9,13 @@ const STEEP = 1.9,
    * and 4 m high (seen on the first pictures, 2026-12-25). */
   HOLLOW = 3.6,
   SOFT = 1.8,
+  /** How much higher (or lower) than the strip the land may be `o` m from its edge. */
   slope = (o: number) => STEEP * (Math.hypot(o, HOLLOW) - HOLLOW),
   /** The greater of two, gone over from one to the other within `k`; the lesser is -softly(-a, -b). */
   softly = (a: number, b: number, k: number) => (k < 1e-3 || Math.abs(a - b) >= k ? Math.max(a, b) : Math.max(a, b) + (k - Math.abs(a - b)) ** 2 / (4 * k)),
   /** The squares by which the points near one are found (m). */
   SQUARE = 16;
+export { slope as beside };
 export interface Climb {
   /** Points of the path, some 5 m apart: x, z, the height it has there, and half its width. */
   path: [number, number, number, number][];
@@ -32,7 +34,7 @@ export class Bench {
   private box: [number, number, number, number] = [1e9, 1e9, -1e9, -1e9];
   /** Which of them lie within reach of each square of the land. */
   private cells = new Map<number, Int32Array>();
-  constructor(readonly c: Climb) {
+  constructor(readonly c: Pick<Climb, "path">) {
     const P = c.path,
       all: number[] = [],
       lists = new Map<number, number[]>();

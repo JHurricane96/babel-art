@@ -9,7 +9,7 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, caveIn, caves } from "./caves";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, DROWNS, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 import { STEP, bankOf, edgeOf } from "./wade";
 
@@ -43,7 +43,7 @@ export const REGIONS: Region[] = [
   { name: "Sea cliffs", biomes: ["Sea cliffs", "Tidal sand", "Fjord"], zones: { [Z.OCEANIC]: 1.1, [Z.CONTINENTAL]: 0.4, [Z.MEDITERRANEAN]: 0.4, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.LIMESTONE },
   { name: "Great canyon", biomes: ["Great canyon", "Canyon gardens"], zones: { [Z.DESERT]: 0.9, [Z.STEPPE]: 0.9, [Z.MEDITERRANEAN]: 0.5, [Z.SAVANNA]: 0.3 }, keep: "level", rock: ROCK.SANDSTONE },
   { name: "Misty moor", biomes: ["Misty moor"], zones: { [Z.OCEANIC]: 1.1, [Z.BOREAL]: 0.7, [Z.TUNDRA]: 0.4 }, keep: "level", rock: ROCK.GRANITE },
-  { name: "Flooded forest", biomes: ["Flooded forest"], zones: { [Z.RAINFOREST]: 1, [Z.MONSOON]: 0.9 }, keep: "level", rock: ROCK.MUDSTONE },
+  { name: "Flooded forest", biomes: ["Flooded forest", "Water meadows"], zones: { [Z.RAINFOREST]: 1, [Z.MONSOON]: 0.9 }, keep: "level", rock: ROCK.MUDSTONE },
   // (cliff paths and floating islands, one land; and what lies below them)
   { name: "Floating islands", biomes: ["Floating islands", "Cloud valley"], zones: { [Z.ALPINE]: 1, [Z.OCEANIC]: 0.6, [Z.CONTINENTAL]: 0.5, [Z.BOREAL]: 0.4 }, keep: "level", rock: ROCK.SANDSTONE },
   // (the way over the mountains from one country into the next: its snow is that of the high peaks)
@@ -1096,8 +1096,10 @@ export function floodEnd(x: number, z: number) {
   if (!o) return false;
   o.way.ask(x, z);
   const s = o.way.in(o.way.s);
-  return s < 40 || s > LONG - 40;
+  return !DROWNS && (s < 40 || s > LONG - 40);
 }
+/** Whether half-grown trees may stand there. */
+export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o || !DROWNS) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {
   let from = 0;
@@ -1485,6 +1487,11 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
           if (shoreAt(s, d)) return IDS[AT["Sea cliffs"]][1];
           if (s + 160 * (vnoise(x / 130, z / 130, 645) - 0.5) + 0.35 * Math.max(0, -d) > COAST.fjord[0] - 130) return IDS[AT["Sea cliffs"]][2];
         }
+      }
+      // (the meadows at the flooded forest's two ends)
+      if (DROWNS && region[c] === FLOODED && depth[c] >= 1) {
+        const o = ways.get(region[c]);
+        if (o && (o.way.ask(x, z), floodIn(o.way.in(o.way.s)) + 120 * (vnoise(x / 70, z / 70, 593) - 0.5) < 740)) return IDS[FLOODED - 1][1];
       }
       // (the gardens under the spring)
       if (region[c] - 1 === CANYONS && depth[c] >= 2) {

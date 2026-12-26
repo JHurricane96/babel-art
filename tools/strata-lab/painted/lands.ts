@@ -3,7 +3,7 @@
 import { BIOMES } from "../../../engine/strata/biomes";
 import { type GridSpec, KIND, TREE_KINDS, hash2, vnoise } from "../vista/common";
 import type { Point } from "../vista/grids";
-import { floodedAt, floodEnd } from "./regions";
+import { floodedAt, floodEnd, floodHalf } from "./regions";
 import { G, ground as landAt } from "../vista/land";
 
 /** Numbered on from 400. (New ones at the end.) */
@@ -187,6 +187,7 @@ Object.assign(RULES, {
   // (low scrub the sea wind has cut, in patches; the bent pine that stood here read as a person in a cloak: two marks of the owner's, 2026-12-25)
   "Sea cliffs": [t("windthorn", 11, 0.42, [0.8, 1.7], { patch: [70, 0.3], steep: 0.6 })],
   // (where they stand is for `floodedAt` to say)
+  "Water meadows": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true })],
   "Flooded forest": [t("rootwood", 11.5, 0.8, [5, 20], { wet: true }), t("youngwood", 14, 0.6, [3, 6], { wet: true, n: [1, 3], spread: 6 }), t("tallwood", 118, 0.45, [28, 40], { wet: true }), t("deadwood", 131, 0.4, [8, 20], { wet: true }), t("fallenwood", 97, 0.4, [5, 10], { wet: true }), t("halfwood", 9, 0.5, [5, 10], { wet: true }),
     // (at its two ends, on dry land: a jungle that leads into it. The trees on stilts stood on there in the grass, one like the other: the owner, 2026-12-26)
     t("kapok", 76, 0.75, [20, 31], { edge: true }), t("bamboo", 11, 0.7, [6, 12], { patch: [52, 0.42], edge: true }), l("heliconia", 10, 0.75, [1.6, 3.4], { patch: [26, 0.5], n: [1, 4], spread: 3.4, edge: true })],
@@ -273,6 +274,7 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
           const stand = floodedAt(x, z);
           if (any.of === "youngwood" ? stand > 0.55 || Math.max(stand, floodedAt(x + 9, z), floodedAt(x - 9, z), floodedAt(x, z + 9), floodedAt(x, z - 9)) < 0.12 : hash2(c, r, salt + 12) > stand * (any.of === "rootwood" ? 1 : 2.5)) continue;
         }
+        if (any.of === "halfwood" && !floodHalf(x, z)) continue;
         if (patchy !== undefined && patch(any.patch![0], x, z, salt) < patchy) continue;
         const i = at(x, z),
           water = land(i) === 255,

@@ -14,6 +14,7 @@ import type { MeshData, Model, Params } from "../concept/models/types";
 import { burnfalls, chutes, outlets, pour } from "./falls";
 import { isle } from "./island";
 import { cloven } from "./cloven";
+import { laid } from "./leapstones";
 import { caveroof, glowcaps } from "./cavern";
 import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree, townvault, townwork } from "./canyon";
 import { hash2 } from "../vista/common";
@@ -389,10 +390,10 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     parts.push({ model: "ropebridge", seed, params: { span, sag }, x: (ax + bx) / 2, y: (ya + yb) / 2, z: (az + bz) / 2, fx: (bx - ax) / span, fz: (bz - az) / span, slope: (yb - ya) / span, fine: 2 });
   } else if (kind === "stones") {
     // (stones that hang free, to be leapt on: road.ts, `leapt`. The artist's eight, painted-isles.ts, each as long as this one reaches along the way, no two neighbours alike and the large one with turf on it; small floating rocks till they are there)
-    const all = of!.split(";").map((o) => o.split(",").map(Number)), own = "leapstone" in LANDS, HALF = [1.8, 1.3, 0.95, 2.05, 1.15, 1.55, 0.8, 1.45], ROW = [0, 5, 4, 1, 6, 7, 3, 2];
+    const all = of!.split(";").map((o) => o.split(",").map(Number)), own = "leapstone" in LANDS, lies = laid(all);
     all.forEach(([x, z, y, r], i) => {
-      const [ax, az] = all[Math.max(0, i - 1)], [bx, bz] = all[Math.min(all.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, k = r > 4 ? 3 : ROW[(i + (i > 8 ? 3 : 0)) % 8], a = 2.4 * i;
-      parts.push(own ? { model: "leapstone", seed: k, params: {}, x, y, z, fx: (bx - ax) / l, fz: (bz - az) / l, size: r / HALF[k] / 0.92, fine: 2 } : { model: "skystone", seed: seed + i, params: { size: r / 0.84, trees: 0, isle: 1 }, x, y: y - 0.05 * r, z, fx: Math.cos(a), fz: Math.sin(a), fine: 2 });
+      const q = lies[i], a = 2.4 * i;
+      parts.push(own ? { model: "leapstone", seed: q.k, params: {}, x, y, z, fx: q.fx, fz: q.fz, size: q.size, fine: 2 } : { model: "skystone", seed: seed + i, params: { size: r / 0.84, trees: 0, isle: 1 }, x, y: y - 0.05 * r, z, fx: Math.cos(a), fz: Math.sin(a), fine: 2 });
     });
   } else if (kind === "trunk") {
     // (what the road goes over: decks.ts, and road.ts, which has found its place and says how high its rims are)
