@@ -4,6 +4,7 @@
 import type { Deck } from "./decks";
 import { THREE as WHO } from "../concept/models/travellers";
 import type { Moment } from "./herd";
+import type { Strike } from "./struck";
 import { bonesOf } from "./motion/skin";
 import { Cloth, type Cut, breeze } from "./motion/cloth";
 import { Guide } from "./motion/steer/guide";
@@ -80,7 +81,7 @@ class One {
     this.w = this.g = new Guide(i + 3, K, (x, z) => this.ground(x * K, z * K) / K, (s) => { const [x, z] = this.at(s * K); return [x / K, z / K]; }, (s) => this.lane(s * K) / K);
     // (nobody leaps on to a stone where the one before them still stands, unless it is a long one and they have gone on over it)
     this.g.may = (g) => { const on = g.s1 * K, o = i ? party.all[i - 1] : undefined, s = o ? o.g.s * o.size : 1e9, v = !o || o.g.still ? 0 : (o.g.v * o.size) / o.w.slow; return s < on - 12 || (party.v > 2.2 ? s + 1.15 * v > on + (o?.g.still ? 2.6 : 1.6) : s + 1.4 * v > on + (o?.g.still ? 3 : 2)) ? 2 : 0; };
-    this.g.m.manner = LIKE[i];
+    this.g.m.manner = LIKE[i]; this.g.landed = (t, x, y, z, much, yaw) => void party.struck.push({ x: x * K, y: y * K, z: z * K, t, much: 0.35 + 0.65 * much, yaw });
     this.w.gaze = (t) => this.gaze(t); this.w.arms = (t, side) => this.arms(t, side); this.w.grip = (t, side) => (this.party.asked?.hand ? this.grip(t, side) : undefined); this.g.until = () => { const q = this.party.row; return q && !q.left ? q.spots[i].s / K : undefined; };
     this.g.face = () => { const l = this.party.look, q = this.party.row; if (!l && q && !q.left) { const [dx, dz] = along(this.way, q.s, 3); return Math.atan2(dx, dz) + q.turn; } if (!l) return undefined; const m = this.g.m, to = Math.atan2(l.x / K - m.x, l.z / K - m.z); return to; };
   }
@@ -141,6 +142,8 @@ export class Party {
   all: One[];
   private then?: number;
   constructor(at: Way) { this.all = PARTY.map((_, i) => new One(i, this, at)); }
+  /** Who came down from a leap, for the dust (struck.ts). */
+  struck: Strike[] = [];
   /** How windy it is (1: a fresh day). */
   wind = 1;
   /** One of them has their cloak on from now. */
