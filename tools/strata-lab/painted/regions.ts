@@ -9,7 +9,7 @@ import { KIND, fbm, hash2, hypot2, smooth, vnoise } from "../vista/common";
 import { planJourney, pointAt } from "../vista/journey";
 import { Top } from "../vista/aloft";
 import { CAVE, caveIn, caves } from "./caves";
-import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, floodDead, floodIn, floodYoung, floodStands, floodWood, WAYIN, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
+import { aloft, ALOFT, canyon, COAST, coast, coastEdge, flood, DROWNS, floodIn, floodYoung, floodStands, floodWood, isleLand, isleOutline, ISLES, isleTop, LONG, moor, type NewShape, openSide, pass, PASS, passRock, shoreAt, aloftWay, springGreen } from "./newlands";
 import { G, type LandData, RIVER, type Shaper, WANDER, baseAt, baseRound, ground, landFromWorld, setLand, shaped, tops, wander } from "../vista/land";
 import { STEP, bankOf, edgeOf } from "./wade";
 
@@ -1096,12 +1096,10 @@ export function floodEnd(x: number, z: number) {
   if (!o) return false;
   o.way.ask(x, z);
   const s = o.way.in(o.way.s);
-  return !WAYIN && (s < 40 || s > LONG - 40);
+  return !DROWNS && (s < 40 || s > LONG - 40);
 }
 /** Whether half-grown trees may stand there. */
-export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o || !WAYIN) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }
-/** Where bare trunks stand in it (sketch B). */
-export function floodBare(x: number, z: number) { const o = ways.get(FLOODED); if (!o || !WAYIN) return 0; o.way.ask(x, z); return floodDead(o.way.in(o.way.s), o.way.d); }
+export function floodHalf(x: number, z: number) { const o = ways.get(FLOODED); if (!o || !DROWNS) return true; o.way.ask(x, z); return floodYoung(o.way.in(o.way.s)); }
 /** How high the great canyon's rim lies (m; far below everything where there is none): its rock is coloured in bands from there down (ground.ts). To be asked once the land is set. */
 export function rimOf(route: Route | undefined, ground: (x: number, z: number) => number) {
   let from = 0;
@@ -1491,9 +1489,9 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         }
       }
       // (the meadows at the flooded forest's two ends)
-      if (WAYIN && region[c] === FLOODED && depth[c] >= 1) {
+      if (DROWNS && region[c] === FLOODED && depth[c] >= 1) {
         const o = ways.get(region[c]);
-        if (o && (o.way.ask(x, z), floodIn(o.way.in(o.way.s)) + 120 * (vnoise(x / 70, z / 70, 593) - 0.5) < (WAYIN === "A" ? 740 : WAYIN === "B" ? 420 : 430))) return IDS[FLOODED - 1][1];
+        if (o && (o.way.ask(x, z), floodIn(o.way.in(o.way.s)) + 120 * (vnoise(x / 70, z / 70, 593) - 0.5) < 740)) return IDS[FLOODED - 1][1];
       }
       // (the gardens under the spring)
       if (region[c] - 1 === CANYONS && depth[c] >= 2) {

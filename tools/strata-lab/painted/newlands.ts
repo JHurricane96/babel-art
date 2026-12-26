@@ -239,15 +239,15 @@ export const moor: NewShape = ({ x, z, base, s, d }) => {
 export const FLOOD = { lake: [1900, 2800], stair: [3650, 74, 27], /** The village on stilts: metres in, metres to the right. */ village: [2330, 44], channel: 270 } as const;
 /** How thick the wood stands at a place (0 to 1): it leaves the lake open, and lanes of water between its stands. */
 export const floodWood = (p: { x: number; z: number; s: number; d: number }) => { const o = Math.min(p.s - FLOOD.lake[0], FLOOD.lake[1] - p.s) + 90 * (vnoise(p.d / 130, 1.5, 571) - 0.5), lake = smooth(0, 60, o) * smooth(230, 170, Math.abs(p.d - 215) + 60 * (vnoise(p.s / 120, 2.5, 572) - 0.5)); /* (and the drowned stair stands free, with open water from the way to it) */ const by = smooth(38, 66, Math.hypot(p.s - FLOOD.stair[0], p.d - FLOOD.stair[1])) * (p.d > -4 && p.d < FLOOD.stair[1] ? smooth(26, 52, Math.abs(p.s - FLOOD.stair[0] + 0.5 * (p.d - FLOOD.stair[1]))) : 1), /* (nor does a tree stand among the huts, or between them and the way: they were hidden behind three) */ open = smooth(58, 92, Math.hypot(p.s - FLOOD.village[0], p.d - FLOOD.village[1])) * (p.d > -4 && p.d < FLOOD.village[1] ? smooth(80, 120, Math.abs(p.s - FLOOD.village[0])) : 1); return by * open * (1 - lake) * smooth(0.36, 0.5, 0.6 * vnoise(p.x / 120, p.z / 120, 573) + 0.4 * vnoise(p.x / 38, p.z / 38, 574)) * smooth(44, 86, Math.hypot(p.s - FLOOD.stair[0], p.d - FLOOD.stair[1])); };
-/** SKETCHES for the owner (26 December 2026): how one comes into it and out of it. A: a meadow that drowns, with single giants; B: dead, bare trunks in shallow water, then the wood; C: it lies 26 m lower, and one sees it from above. "": as it was. */
-export const WAYIN: string = "";
+/** The meadow that drowns: how one comes into it and goes out (the owner chose it from three, 26 December 2026: the wall of trees with one free lane through it was "shoehorned"). Ponds between the grass, then more and more water, single giants far apart in it, and
+ * the wood only behind them. On the trial day only until the owner has seen it there (`MEADOW`: build.mjs; in Node LANDS=new). */
+declare const MEADOW: boolean;
+export const DROWNS = typeof MEADOW !== "undefined" ? MEADOW : (globalThis as { process?: { env?: Record<string, string> } }).process?.env?.LANDS === "new";
 /** Metres in from the nearer of its two ends. */
 export const floodIn = (s: number) => Math.min(s, LONG - s);
 const GIANTS: readonly (readonly [number, number])[] = [[70, -190], [165, 118], [262, -84], [330, 205], [405, 62], [452, -165], [528, -48], [566, 128], [622, -122], [676, 44], [724, -62], [748, 160]];
-/** Where the bare trunks stand (B). */
-export const floodDead = (s: number, d: number) => { const u = floodIn(s); return WAYIN === "B" ? smooth(10, 110, u) * smooth(760, 600, u) * smooth(9, 14, Math.abs(d)) * smooth(520, 340, Math.abs(d)) : 0; };
-/** Where its half-grown trees may stand (0 or 1): not before the wood itself begins. */
-export const floodYoung = (s: number) => floodIn(s) > (WAYIN === "A" ? 760 : WAYIN === "B" ? 660 : WAYIN === "C" ? 520 : -1e9);
+/** Whether its half-grown trees may stand there: not before the wood itself begins. */
+export const floodYoung = (s: number) => !DROWNS || floodIn(s) > 760;
 /** Where a tree of it may stand (0 to 1): in stands some twenty to forty metres across, each of a few trees, with open water between them. (Its floor and its mud lie as if the wood were everywhere: `floodWood`. A tree every 12 m
  * all over was too dense for the owner, looked the same everywhere, and made the page slow: 2026-12-25.) */
 export const floodStands = (p: { x: number; z: number; s: number; d: number }) => {
@@ -257,7 +257,7 @@ export const floodStands = (p: { x: number; z: number; s: number; d: number }) =
   const off = Math.abs(p.d), over = smooth(860, 930, p.s) * smooth(1640, 1560, p.s) * smooth(9, 11, off) * smooth(24, 19, off);
   best = best > 0 ? best * smooth(0.12, 0.3, floodWood(p)) : 0;
   // (and none beyond its two ends, where the land is dry)
-  if (WAYIN) { const u = floodIn(p.s), [a, b] = WAYIN === "A" ? [720, 920] : WAYIN === "B" ? [640, 820] : [500, 620]; best *= smooth(a, b, u); if (WAYIN === "A") for (const [gu, gd] of GIANTS) best = Math.max(best, smooth(9.5, 6.5, Math.hypot(u - gu, p.d - (p.s < 2500 ? gd : -gd)))); if (WAYIN === "C") for (const [gu, gd] of [[120, 90], [210, -70], [300, 130], [390, -110]]) best = Math.max(best, 0 * gu * gd); }
+  if (DROWNS) { const u = floodIn(p.s); best *= smooth(720, 920, u); for (const [gu, gd] of GIANTS) best = Math.max(best, smooth(9.5, 6.5, Math.hypot(u - gu, p.d - (p.s < LONG / 2 ? gd : -gd)))); }
   else best *= smooth(-60, 130, p.s) * smooth(5050, 4860, p.s);
   return Math.max(best, over * (vnoise(p.s / 38, p.d > 0 ? 3.5 : 7.5, 588) > 0.36 ? 0.9 : 0));
 };
@@ -269,16 +269,14 @@ export const flood: NewShape = ({ x, z, base, s, d }) => {
   let h = -3.4 + 1.5 * wood + 1.1 * (fbm(x / 60, z / 60, 576, 2) - 0.5); const bank = 0.6 * vnoise(x / 90, z / 90, 577) + 0.4 * vnoise(x / 27, z / 27, 578); h = lerp(h, 0.35 + 0.3 * vnoise(x / 6, z / 6, 579), smooth(0.66, 0.74, bank) * smooth(0.2, 0.5, wood));
   // the drowned stair is built (the artist's `drownedstair`, marks.ts): the floor lies level and low under it
   h = lerp(h, -2.6, smooth(38, 31, Math.hypot(s - FLOOD.stair[0], d - FLOOD.stair[1])));
-  const u = floodIn(s); let drop = 0;
-  if (WAYIN === "A") { const t = smooth(-120, 780, u + 130 * (vnoise(d / 190, 3.5, 591) - 0.5)), m = lerp(1.7, -2.1, t) + 5.2 * (fbm(x / 64, z / 64, 592, 3) - 0.5); h = lerp(m, h, smooth(700, 960, u)); }
-  if (WAYIN === "B") { const t = smooth(-60, 330, u + 110 * (vnoise(d / 170, 3.5, 591) - 0.5)), m = lerp(1.3, -1.9, t) + 1.6 * (fbm(x / 52, z / 52, 592, 3) - 0.5); h = lerp(m, h, smooth(560, 860, u)); }
-  if (WAYIN === "C") { drop = 36 * smooth(60, 400, u + 70 * (vnoise(d / 240, 3.5, 591) - 0.5) * smooth(0, 90, u)); h = lerp(0.9 + 3 * (fbm(x / 90, z / 90, 592, 3) - 0.5) * smooth(0, 120, u), h, smooth(400, 520, u)); }
+  const u = floodIn(s);
+  if (DROWNS) { const t = smooth(-120, 780, u + 130 * (vnoise(d / 190, 3.5, 591) - 0.5)), m = lerp(1.7, -2.1, t) + 5.2 * (fbm(x / 64, z / 64, 592, 3) - 0.5); h = lerp(m, h, smooth(700, 960, u)); }
   // the bank one walks on, three to eight metres wide, its edges eaten away; a channel through it now and then
   const k = Math.floor(s / FLOOD.channel), m = Math.min(...[k - 1, k, k + 1].map((q) => Math.abs(s - floodPlanks(q) - 5 * Math.sin(d / 21)))), W = 0.5 + 0.16 * (vnoise(x / 4, z / 4, 580) - 0.5);
   // (it goes down into the water as a flat beach, and only then to the bottom: broken off steeply, its edge was a row of black holes)
   const out = off + 3.4 * (vnoise(x / 9, z / 9, 581) - 0.5) + 1.2 * (vnoise(x / 3, z / 3, 582) - 0.5);
-  h = Math.max(h, lerp(-0.85, W, smooth(8.2, 2.2, out)) - 2.4 * smooth(7.2, 14, out)); h = lerp(h, Math.min(h, -1.7), smooth(7.5, 4, m) * (WAYIN ? smooth(420, 520, u) : 1));
-  return { h: base + h - drop, level: WAYIN === "C" && drop < 35.6 ? -1e9 : base - (WAYIN === "C" ? 36 : 0) };
+  h = Math.max(h, lerp(-0.85, W, smooth(8.2, 2.2, out)) - 2.4 * smooth(7.2, 14, out)); h = lerp(h, Math.min(h, -1.7), smooth(7.5, 4, m) * (DROWNS ? smooth(420, 520, u) : 1));
+  return { h: base + h, level: base };
 };
 // ---- Cliff paths and floating islands, one land -----------------------------------------------------------------------------------------------------------------------------
 /** Once it was one wall; its middle broke, and the pieces hang in the air. The way climbs along the wall, the drop to its right; where the wall ends, it goes over by six islands and seven bridges, two and a half kilometres of them (it was half that until 2026-12-25; the owner wanted them larger, no two alike, and awe-inspiring: docs/strata-floating-islands.md); and on along the wall where it begins again, the drop now to its left.
