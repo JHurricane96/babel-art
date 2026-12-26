@@ -61,7 +61,9 @@ export class Goer {
     w.go({ c: o.c, mirror: o.mirror, f0: o.f0, f1: o.f1, T, i: o.i, j: o.j, to, at: o.at && { ...o.at }, reach: clamp(o.a, 0.8, 1.2), rests: o.rests }); (this.s = s1), (this.yaw = to.yaw); this.n++;
     if (o.yaw === undefined) this.v = (o.at ? this.v : (far / T) * w.slow) || this.v; this.metres.push({ t: w.pieces[w.pieces.length - 1].t1, s: s1 }); this.used.push(o.c.name); if (this.used.length > 7) this.used.shift(); this.cur = o.j >= 0 ? { c: o.c, mirror: o.mirror, i: o.j } : undefined;
   }
-  private fit(rho: number): [number, number] { return [clamp(rho ** 0.55, 0.62, 1.42), clamp(rho ** -0.45, 0.72, 1.3)]; }
+  /** Longer steps, and slower ones, than somebody else at the same pace (1.04), or shorter and quicker: or people who go together fall into step like soldiers. */
+  tempo = 1;
+  private fit(rho: number): [number, number] { return [clamp(rho ** 0.55, 0.62, 1.42) * this.tempo, clamp(rho ** -0.45, 0.72, 1.3) * this.tempo]; }
   /** How long the last step was, in pictures. */
   private get beat() { const p = this.who.pieces[this.who.pieces.length - 1]; return this.cur && p.i >= 0 ? (p.t1 - p.t0) / this.who.beat : 0; }
   /** All one can do from there with the next step, at a pace. `free`: whatever the pace. */

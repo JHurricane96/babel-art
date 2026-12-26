@@ -82,6 +82,7 @@ class One {
     this.g = new Goer(this.w, people, (s) => { const [x, z] = this.at(s * K); return [x / K, z / K]; }, LIKE[i], (s) => this.lane(s * K) / K);
     // (nobody leaps on to a stone where the one before them still stands, unless it is a long one and they have gone on over it)
     this.g.may = (g) => { const on = g.s1 * K, o = i ? party.all[i - 1] : undefined, s = o ? o.g.s * o.size : 1e9, v = !o || o.g.still ? 0 : (o.g.v * o.size) / o.w.slow; return s < on - 12 || (party.v > 2.2 ? s + 1.15 * v > on + (o?.g.still ? 2.6 : 1.6) : s + 1.4 * v > on + (o?.g.still ? 3 : 2)) ? 2 : 0; };
+    this.g.tempo = [1, 0.955, 1.045][i];
     this.w.gaze = (t) => this.gaze(t); this.w.arms = (t, side) => this.arms(t, side); this.w.grip = (t, side) => (this.party.asked?.hand ? this.grip(t, side) : undefined); this.g.until = () => { const q = this.party.row; return q && !q.left ? q.spots[i].s / K : undefined; };
     this.g.face = () => { const l = this.party.look, q = this.party.row; if (!l && q && !q.left) { const [dx, dz] = along(this.way, q.s, 3); return Math.atan2(dx, dz) + q.turn; } if (!l) return undefined; const h = this.w.last, to = Math.atan2(l.x / K - h[0], l.z / K - h[1]); return to; };
   }
