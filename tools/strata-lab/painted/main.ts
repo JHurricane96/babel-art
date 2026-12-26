@@ -30,6 +30,9 @@ import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
 import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
+import { People } from "./motion/goer";
+import { unpack as recordings } from "./motion/people";
+import RECORDED from "./motion/people/people.bin";
 import { Scout, Shots } from "./shots";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
@@ -164,7 +167,7 @@ const pictures = (of: typeof TREES) => (lite && !without("cards") ? new Pictures
   },
   herds: Herds = new Herds(
     { get origin() { return origin; }, height: (a, b) => grids.height(a, b), deep: (a, b) => grids.deep(a, b), kind: (a, b) => grids.kind(a, b), film: (a, b) => grids.film(a, b), field: (a, b) => grids.flooded(a, b), filmy: () => grids.filmy(), pool: (a, b) => grids.pool(a, b, eye.x + origin.x, eye.z + origin.z), here: () => named, crowns: (a, b, r) => wood.crowns(a, b, r), tread: (a, b): number => treads(road1, a, b, works.tread(a, b, grids.height(a, b))), narrow: (s, side): number => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)), leaps: (s) => { const l = stonesAt(s); return !!l && s > l[0].s - 4 && s < l[l.length - 1].s + 4; }, /* (nor in the town under the canyon's rock: horses galloped through its street) */ ledge: (a, b) => grids.ledge(a, b) || inTown(a, b), homes: () => (works.on ? works.all.map((w) => w.site) : []) },
-    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : /^walker-/.test(kind) ? 2 : 1 }).then((d) => d.beast),
+    (kind) => ask({ type: "beast", kind, detail: lite ? 0 : /^walker-/.test(kind) ? 2 : 1 }).then((d) => { if (d.beast.cloak) party.dress(kind, d.beast.cloak); return d.beast; }),
     (t) => renderer.initTexture(t),
   ),
   works: Works = new Works(
@@ -1585,7 +1588,7 @@ let named1 = 0;
 const PARTYING = WITH_PARTY,
   shot = { x: 0, z: 0, up: 0 },
   escort = new Shots(),
-  party = new Party(onWay),
+  party = new Party(onWay, new People(WITH_PARTY ? recordings(RECORDED.slice().buffer) : [])),
   /** (Single file over a bridge, with a hand on its rope.) */
   calls: Asked = {
     narrow: (s, side) => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)),
@@ -1786,6 +1789,8 @@ function walk(dt: number) {
     tip = Math.max(-0.26, Math.min(0.2, 0.6 * Math.atan2(up, Math.max(20, Math.hypot(tx - origin.x - eye.x, tz - origin.z - eye.z))) - 0.02));
   const them = PARTYING && (pace < 20 || party.staged);
   if (them) {
+    // (their cloaks blow in the wind that is in the grass and the trees, a storm's too)
+    party.wind = 0.45 + 0.95 * AIR.gust.value;
     party.step(time + dt, dt, along, going, wayEnd(), calls);
     escort.step(dt, marked(along), marked(party.mid()), going, road1?.decks, free, lookout, scout(), eye.up);
   } else if (escort.right || escort.on) escort.step(dt, 0, 0, going, undefined, free, () => 0);

@@ -12,6 +12,6 @@ return (t, dt) => {
   // (what they look after is the horses that are nearest before them)
   const [dx, dz] = heads(s, 20), near = all().map((q) => ({ q, f: (q.x - e.x) * dx + (q.z - e.z) * dz, d: Math.hypot(q.x - e.x, q.z - e.z) })).filter((q) => q.d < 90).sort((a, b) => a.d - b.d).slice(0, 8), m = near.length ? { x: near.reduce((k, q) => k + q.q.x, 0) / near.length, z: near.reduce((k, q) => k + q.q.z, 0) / near.length } : { x: e.x + dx * 40, z: e.z + dz * 40 };
   const seen = { x: evenly("mx", m.x, dt || 1 / 30, 1.3), z: evenly("mz", m.z, dt || 1 / 30, 1.3) };
-  P.party.look = t > stop + 0.3 && t < go - 0.2 ? { ...seen, from: P.time() + (stop + 1.4 - t), to: P.time() + (stop + 4 - t) } : undefined;
+  P.party.look = t > stop && t < go - 0.2 ? { ...seen, from: P.time() + (stop + 1.4 - t), to: P.time() + (stop + 4 - t) } : undefined;
   return c;
 };

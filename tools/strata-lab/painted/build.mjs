@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { landCode } from "./code.mjs";
 const here = dirname(fileURLToPath(import.meta.url)),
   out = resolve(process.argv[2] ?? "painted.html"),
-  common = { bundle: true, format: "iife", target: "es2022", minify: true, write: false, legalComments: "none", logLevel: "error" },
+  common = { bundle: true, format: "iife", target: "es2022", minify: true, write: false, legalComments: "none", logLevel: "error", loader: { ".bin": "binary" } },
   open = process.argv.includes("--public"),
   // (--day=YYYYMMDD: this day and no other, whenever one comes: for a page on which new countries are tried)
   only = process.argv.find((a) => a.startsWith("--day="))?.slice(6),
