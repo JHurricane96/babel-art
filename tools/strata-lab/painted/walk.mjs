@@ -72,10 +72,11 @@
 //   jolts   is the camera ever thrown up or down on the walk, and does the view ever turn by jerks? The whole road of so many days, frame by frame, by arithmetic with the page's own code, in seconds and without a page (--days=3 --paces=1,6,30 --starts=4: from so many places some metres apart)
 //   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 or --at=km --pace=6 --s=30; --most=100 ms). And is anything built made more than once?
 //   ends    does the walk end where the bar does, and does "Walk" begin the day anew from there? Without drawing, some 20 s for each pace (--paces=1,6,30; LANDS=new for a trial day)
+//   steep   does the road go up or down a wall anywhere? On the road itself and where people walk beside it, by arithmetic, some 15 s a day (--days=1 --most=0.7 --high=4; LANDS=new for a trial day)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|backs|looks|party|leaps|decks|stalls|ends|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|backs|looks|party|leaps|decks|stalls|ends|steep|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -138,6 +139,8 @@ if (opt("as", "")) {
   execFileSync("tar", ["-x", "-C", old], { input: execFileSync("git", ["-C", root, "archive", opt("as"), "tools/strata-lab", "engine"], { maxBuffer: 2 ** 30 }) });
   symlinkSync(join(root, "node_modules"), join(old, "node_modules"));
   from = join(old, "tools/strata-lab/painted");
+  // (what a check reckons with and that version did not have yet goes along, to be used on that version's own land)
+  for (const f of readdirSync(join(HERE, "sums"))) if (!existsSync(join(from, "sums", f))) copyFileSync(join(HERE, "sums", f), join(from, "sums", f));
 }
 execFileSync("node", [join(from, "build.mjs"), join(dir, "p.html"), "--standalone", ...(what.includes("show") || what.includes("astray") || opt("show") ? ["--test", ...(opt("diagnose") ? ["--diagnose"] : [])] : [])]);
 // (the day's world is made once, and kept for the next check: it takes 12 s. --make: by the page itself)
@@ -173,6 +176,19 @@ if (what.includes("touch")) {
     for (const f of found) bad++, console.log(`BAD  ${name}, ${f.km.toFixed(3)} km: ${f.what} (${f.of}), ${f.off.toFixed(2)} m off, ${f.up.toFixed(1)} m up`);
     if (n && !found.length) console.log(`ok   ${name}: nobody goes through any of the ${n} things built beside the way`);
     if (!n) bad++, console.log(`BAD  ${name}: nothing built was found, so nothing was looked at`);
+  }
+  rmSync(dir, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+if (what.includes("steep")) {
+  // (does the road go up or down a wall anywhere? By arithmetic, on the road itself and where people walk beside it: --days=1 --most=0.7: metres up for each metre on; --high=4: a step no higher than so many metres is told, and does not fail)
+  const { build } = esbuild(), out = join(dir, "steep.mjs"), seed = opt("seed", "20261223"), days = Number(opt("days", 1)), most = Number(opt("most", 0.7)), high = Number(opt("high", 4)); let bad = 0;
+  await build({ stdin: { contents: 'export { steep } from "./sums/steep";', resolveDir: from, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, logLevel: "error" });
+  const { steep } = await import(`file://${out}`), said = execFileSync("node", [join(from, "worlds.mjs"), join(tmpdir(), "painted-worlds"), `--from=${seed}`, `--days=${days}`], { encoding: "utf8" }), at = said.trim().split("\n").pop().replace(/: \d+ days?,.*/, ""), first = new Date(`${seed.slice(0, 4)}-${seed.slice(4, 6)}-${seed.slice(6)}T12:00:00Z`);
+  for (let k = 0; k < days; k++) {
+    const d = new Date(first.getTime() + k * 864e5), name = `${d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate()}`, r = steep(join(at, `${name}.bin`), most), walls = r.found.filter((f) => f.high > high); if (walls.length) bad++;
+    console.log(`${walls.length ? "BAD " : "ok  "} ${name}, ${r.km.toFixed(1)} km: ${walls.length ? `the road goes over ${walls.length} wall${walls.length > 1 ? "s" : ""}` : "no wall on the road"}; the steepest is ${r.worst.toFixed(2)} m up or down for each metre, at ${r.where.toFixed(3)} km`);
+    for (const f of r.found) console.log(`       at ${f.km.toFixed(3)} km: ${f.high.toFixed(1)} m high, ${f.long.toFixed(0)} m long, ${f.most.toFixed(2)} at the steepest`);
   }
   rmSync(dir, { recursive: true, force: true });
   process.exit(bad ? 1 : 0);
