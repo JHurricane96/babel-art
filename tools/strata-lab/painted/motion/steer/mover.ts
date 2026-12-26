@@ -4,7 +4,7 @@
 // World: x east, y up, z north; a heading of 0 looks north and grows toward east. Metres of a body 1.75 m tall. In the body's own frame: x ahead, y up, z to the right.
 import { BODY, type Joint, type Pose, type V3 } from "../stride";
 import { type Gait, RAD, type S3, above, bump, clamp, clears, fades, gait, lerp, rolled, soft, stands, standsIn, tilts, toesUp, wave, way } from "./gaits";
-import { type Foot5, Hop, Leap, SETTLES, along, carries, pushing, reaches, settles, strength, upward } from "./leap";
+import { type Foot5, Hop, Leap, SETTLES, along, carries, pushing, reaches, settles, strength, over, upward } from "./leap";
 type M3 = [V3, V3, V3];
 const G = 9.81, LEG = BODY.thigh + BODY.shin, add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: V3): V3 => mul(a, 1 / (Math.hypot(...a) || 1)), cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const by = (r: M3, v: V3): V3 => [0, 1, 2].map((i) => r[0][i] * v[0] + r[1][i] * v[1] + r[2][i] * v[2]) as V3;
@@ -167,7 +167,7 @@ export class Mover {
     if (q0) {
       // (how far the hips have to go till they are as far behind the place as a foot comes down ahead)
       const lies = this.lie(q0.x, q0.z, this.yaw), far = s * (q0.x - this.x) + c * (q0.z - this.z), rise = q0.y - floor, need = (k: Leap) => far - k.ahead - v0 * k.long, gain = (k: Leap) => k.fly + 0.5 * k.push; aside = c * (q0.x - this.x) - s * (q0.z - this.z) - side * 0.05;
-      let up = upward(this.much, this.pull), more = 0; l = make(up, 0, rise, lies.pitch); for (let i = 0; i < 9; i++) { more = clamp(need(l) / gain(l), -0.45 * v0, 1.8); const left = need(l) - more * gain(l); up = clamp(up + (left > 0.02 ? left * 3 : more < 0.3 && left < 0 ? left * 3 : more > 1.3 ? 0.12 : 0), upward(-0.1, this.pull), upward(1.2, this.pull)); l = make(up, more, rise, lies.pitch); } more = need(l) / gain(l); l = make(up, more, rise, lies.pitch);
+      const up0 = over(upward(this.much, this.pull), rise, this.pull); let up = up0, more = 0; l = make(up, 0, rise, lies.pitch); for (let i = 0; i < 14; i++) { more = clamp(need(l) / gain(l), -0.45 * v0, 1.5); const left = need(l) - more * gain(l); up = clamp(up + (left > 0.02 ? left * 3 : more < 0.3 && left < 0 ? left * 3 : more > 1.2 ? 0.1 : 0), upward(-0.1, this.pull), 1.25 * up0); l = make(up, more, rise, lies.pitch); } more = need(l) / gain(l); l = make(up, more, rise, lies.pitch);
     } else { /* (they throw themselves ahead as well as up) */ const m = this.much, on = (0.25 + 0.55 * m) * soft(0.8, 2.4, this.v); l = make(upward(m, this.pull), on, 0, 0); /* (on to the ground as it is there) */ for (let i = 0; i < 3; i++) { const d = v0 * l.long + on * (l.fly + 0.5 * l.push) + l.ahead, q = this.lie(this.x + s * d, this.z + c * d, this.yaw); l = make(upward(m, this.pull), on, clamp(q.y - floor, -1.2, 0.5), q.pitch); } }
     const to = Math.floor(this.phase + (by ? 0 : 0.5) + 1e-9) + (by ? 1 : 0.5); let end = to; while (end < this.phase + 0.03) end++; while (end - this.phase > 1) end--; this.act = { l, t0: this.t, yaw: this.yaw, clock: [[this.phase, this.rate, 0], [end, 1 / land.T, 0]], y: floor, aside, more: l.p.more, went: [0, 0] }; this.swung = { push: l.push, long: l.long, much: l.much, t0: this.t, by }; return true;
   }

@@ -3,13 +3,13 @@
 import { type Arm, BODY, type Gap, type Joint, type Pose, type V3 } from "../stride";
 import { Drawn } from "./drawn";
 import { clamp, lerp, soft } from "./gaits";
-import { reaches, upward } from "./leap";
+import { over, reaches, upward } from "./leap";
 import { Mover, turned } from "./mover";
 type M3 = [V3, V3, V3];
 const TICK = 1 / 60, RAD = Math.PI / 180, add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: V3): V3 => mul(a, 1 / (Math.hypot(...a) || 1)), cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], near = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const by = (r: M3, v: V3): V3 => [0, 1, 2].map((i) => r[0][i] * v[0] + r[1][i] * v[1] + r[2][i] * v[2]) as V3, blend = (a: M3, b: M3, k: number): M3 => { const x = add(mul(a[0], 1 - k), mul(b[0], k)), y = unit(add(mul(a[1], 1 - k), mul(b[1], k))), u = unit(sub(x, mul(y, dot(x, y)))); return [u, y, cross(u, y)]; };
 /** How strong a leap a gap takes, and how fast one has to be for it (m/s). */
-const asks = (g: Gap, pull: number) => { const D = Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z), much = clamp((D - 0.8) / 1.7, 0.1, 1), F = (2.08 * upward(much, pull)) / pull; /* (the push itself adds to the speed) */ return { D, much, need: clamp((D - 0.42 - reaches(3, much)) / F - 0.3 - 0.6 * much, 1, 4.6) }; };
+const asks = (g: Gap, pull: number) => { const D = Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z), much = clamp((D - 0.8) / 1.7, 0.1, 1), rise = g.b.y - g.a.y, up = over(upward(much, pull), rise, pull), F = (1.04 * up + Math.sqrt(Math.max(0.5, up * up - 2 * pull * rise))) / pull; /* (the push itself adds to the speed) */ return { D, much, need: clamp((D - 0.42 - reaches(3, much)) / F - 0.3 - 0.6 * much, 1, 4.6) }; };
 export class Guide {
   readonly slow: number; readonly m: Mover; private shown: Drawn; private t0 = 0; private began = false;
   /** How far along the way they are; the gaps that are still to come; where each foot has come down. */
@@ -23,7 +23,7 @@ export class Guide {
   arms?: (t: number, side: "right" | "left") => { much: number; arm: Arm } | undefined;
   grip?: (t: number, side: "right" | "left") => { much: number; at: V3 } | undefined;
   /** How surely one is told to go on (for `still`). */ private asks = 0; private over?: Gap; private set?: 0 | 1; private metres: { t: number; s: number }[] = [];
-  constructor(readonly seed: number, readonly size: number, private ground: (x: number, z: number) => number, private at: (s: number) => [number, number], public lane: (s: number) => number = () => 0) { this.slow = Math.sqrt(size); this.m = new Mover((x, z) => this.ground(x, z), seed); /* (half as fine as for the keys: nobody sees it, and there are three) */ this.m.struck = (x, y, z, much) => this.landed?.(this.t0 + this.m.t * this.slow, x, y, z, much, this.m.yaw); this.m.fine = 120; this.m.pull = 9.81 * size * 1.05; this.shown = new Drawn(this.m); this.shown.keeps = 1.6; }
+  constructor(readonly seed: number, readonly size: number, private ground: (x: number, z: number) => number, private at: (s: number) => [number, number], public lane: (s: number) => number = () => 0) { this.slow = Math.sqrt(size); this.m = new Mover((x, z) => this.ground(x, z), seed); /* (half as fine as for the keys: nobody sees it, and there are three) */ this.m.struck = (x, y, z, much) => this.landed?.(this.t0 + this.m.t * this.slow, x, y, z, much, this.m.yaw); this.m.fine = 120; this.m.pull = 9.81 * size * 1.15; this.shown = new Drawn(this.m); this.shown.keeps = 1.6; }
   get v() { return this.m.v; }
   /** They stand, and are not about to go. */
   get still() { return this.m.rests && !this.m.leaping && this.asks < 0.06; }

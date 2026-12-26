@@ -32,8 +32,8 @@ export interface Asked { narrow(s: number, side: number): number; rope(s: number
 /** Over the stones they draw apart, so that no two stand on a small one: so much further behind each other, as a share of what it is elsewhere, from some way before the first to some way after the last. */
 const APART = 1.3,
   apart = (l: Stones | undefined, s: number) => (l ? 1 + APART * smooth(l[0].s - 38, l[0].s - 4, s) * smooth(l[l.length - 1].s + 30, l[l.length - 1].s + 3, s) : 1),
-  /** So near the edge of a stone the ankle stands for a leap (m): the ball of the foot is on it, the toes are over it. */
-  EDGE = 0.2;
+  /** So far in from the edge of a stone the ankle stands for a leap, and where they come down (m). (The owner, 2026-12-26: "sometimes the jump is right at the edge, when it should be a bit more on flat land. Similar issue with the landing.") */
+  EDGE = 0.5, INTO = 0.55;
 /** On the stones each keeps a little to one side, so that two have room on one if it comes to that (m to the right). */
 const BESIDE = [0.36, -0.38, 0];
 /** What is known of a gap with stones: from where to where each leap goes, and the way over them all, straight from one to the next. */
@@ -42,7 +42,7 @@ const known = new WeakMap<Stones, Over>();
 function overOf(l: Stones, way: Way, ground: (x: number, z: number) => number): Over {
   const was = known.get(l); if (was) return was;
   const n = l.length - 1, y = (i: number, x: number, z: number) => (i > 0 && i < n ? l[i].y : ground(x, z)),
-    gaps = l.slice(0, n).map((a, j) => { const b = l[j + 1], d = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, p = a.r - EDGE, q = d - b.r + EDGE, long = b.s - a.s, A = { x: a.x + ux * p, z: a.z + uz * p }, B = { x: a.x + ux * q, z: a.z + uz * q }; return { s0: a.s + (long * p) / d, s1: a.s + (long * q) / d, a: { ...A, y: y(j, A.x, A.z) }, b: { ...B, y: y(j + 1, B.x, B.z) }, yaw: Math.atan2(ux, uz), before: j ? 2 * (a.r - EDGE) : 9, after: j < n - 1 ? 2 * (b.r - EDGE) : 9 }; }),
+    gaps = l.slice(0, n).map((a, j) => { const b = l[j + 1], d = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, p = a.r - EDGE, q = d - b.r + INTO, long = b.s - a.s, A = { x: a.x + ux * p, z: a.z + uz * p }, B = { x: a.x + ux * q, z: a.z + uz * q }; return { s0: a.s + (long * p) / d, s1: a.s + (long * q) / d, a: { ...A, y: y(j, A.x, A.z) }, b: { ...B, y: y(j + 1, B.x, B.z) }, yaw: Math.atan2(ux, uz), before: j ? 2 * a.r - EDGE - INTO : 9, after: j < n - 1 ? 2 * b.r - EDGE - INTO : 9 }; }),
     first = gaps[0], last = gaps[n - 1], SOFT = 6;
   const at: Way = (s) => {
     if (s < first.s0) { const [x, z] = way(s), [ax, az] = way(first.s0), k = smooth(first.s0 - SOFT, first.s0, s); return [x + (first.a.x - ax) * k, z + (first.a.z - az) * k]; }
