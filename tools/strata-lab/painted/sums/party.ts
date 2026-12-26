@@ -57,7 +57,7 @@ export function party(file, paces, from = 0, to = 1e9, /** The camera asks nobod
     gaze.yaw = glance(x, z, (m) => onWay(from + m)).yaw;
     const free = (m, side, far) => { if (blind) return far; const [ax, az] = onWay(m - 6), [bx, bz] = onWay(m + 6), [cx, cz] = onWay(m), l = Math.hypot(bx - ax, bz - az) || 1, h = Math.max(under(m)(cx, cz) + 3, y - 1); let r = 0; for (let d = 1.5; d <= far; d += 1.5) { if (H(cx + ((bz - az) / l) * side * d, cz - ((bx - ax) / l) * side * d) > h - 2.6 || (houses.some(([a, b, q]) => (a - cx - ((bz - az) / l) * side * d) ** 2 + (b - cz + ((bx - ax) / l) * side * d) ** 2 < (q + 2) ** 2))) break; r = d; } return r; };
     while (along < end) {
-      const v = stridden(along, going), [px, pz] = onWay(along); going += (v - going) * (1 - Math.exp(-DT / 0.8)); along += going * DT; n++;
+      const v = stridden(along, going) * them.wait(along, going), [px, pz] = onWay(along); going += (v - going) * (1 - Math.exp(-DT / 0.8)); along += going * DT; n++;
       const off = Math.hypot(px - x, pz - z), k = off > 0 ? Math.min(off * (1 - Math.exp(-DT / behind(along))), Math.max(20, v * 3) * DT) / off : 0; x += (px - x) * k; z += (pz - z) * k;
       them.step(n * DT, DT, along, going, all, asked); escort.step(DT, along, them.mid(), going, R.decks, free, (m) => opensTo(...onWay(m)), scout, UP); if (escort.shot && escort.shot !== taken.at(-1)?.shot) taken.push({ shot: escort.shot, at: along });
       const [ox, oz] = escort.over(DT, onWay, along), cx = x + ox, cz = z + oz, base = glide.step(DT, tread(x, z, along), under(along)(x, z) + 1.7, going, groundAhead({ along, going, x, z }, end, onWay, stridden, tread, behind)); y = base + escort.up;
