@@ -46,7 +46,7 @@ function dissolving<M extends THREE.Material>(m: M): M {
   return m;
 }
 /** Of how many bones a skeleton is at most; and what the bands without any have in the place of their picture. */
-const JOINTS = 17, /** A cloak's net is at most so many rows (motion/cloth.ts). */ ROWS = 17, NONE = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); NONE.needsUpdate = true;
+const JOINTS = 17, /** A cloak's net is at most so many rows (motion/cloth.ts). */ ROWS = 24, NONE = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); NONE.needsUpdate = true;
 export class Band implements Figure {
   g = new THREE.InstancedBufferGeometry();
   mesh: THREE.Mesh;
