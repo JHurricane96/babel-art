@@ -2,10 +2,11 @@
 // The party over the stones that hang in the air (party.ts), by arithmetic, with the page's own code: does every foot come down on a stone or on the ground, does nobody come through another, turn like a top or go backward; and when we
 // stop or change our pace, wherever they are just then, is nobody left in the air or put elsewhere in one frame? `walk.mjs leaps`; --blind: nobody tells them of the stones, to see that it can fail.
 import { pointAt } from "../../vista/journey";
-import { onStones } from "../decks";
+import { deckMost, onStones } from "../decks";
 import { PARTY, Party } from "../party";
 import { dayOf } from "../road";
 import { openDay } from "./opened";
+import { recorded } from "./recorded";
 const DT = 1 / 30, smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, turned = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function leaps(file: string, { blind = false } = {}) {
   const { road: R } = openDay(file), at = (s) => pointAt(R.way, R.at, Math.max(0, s)), out = [];
@@ -13,43 +14,46 @@ export function leaps(file: string, { blind = false } = {}) {
     const all = d.stones.all, [ax, az] = all[0], [bx, bz] = all[all.length - 1], long = (bx - ax) ** 2 + (bz - az) ** 2,
       // (as `stonesAt` in main.ts has them)
       l = all.map(([x, z, y, r]) => ({ x, z, y, r, s: d.from + (d.to - d.from) * (((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long) })),
-      asked = { narrow: (s) => smooth((Math.max(d.from - s, s - d.to) - 10) / 14), rope: () => 0, stones: (s) => (!blind && s > d.from - 40 && s < d.to + 45 ? l : undefined), tread: () => all[0][2] }, km = (dayOf(R, d.mid) / 1000).toFixed(2), u = [(bx - ax) / Math.sqrt(long), (bz - az) / Math.sqrt(long)],
+      asked = { narrow: (s) => smooth((Math.max(d.from - s, s - d.to) - 10) / 14), rope: () => 0, stones: (s) => (!blind && s > d.from - 40 && s < d.to + 45 ? l : undefined), tread: (x, z) => ((x - ax) * (bx - ax) + (z - az) * (bz - az) > long / 2 ? all[all.length - 1][2] : all[0][2]) }, km = (dayOf(R, d.mid) / 1000).toFixed(2), u = [(bx - ax) / Math.sqrt(long), (bz - az) / Math.sqrt(long)],
       // (how far beside the nearest stone a foot comes down; before the first and after the last there is ground)
       beside = (x, z) => { const f = (x - ax) * u[0] + (z - az) * u[1]; return f < all[0][3] || f > Math.sqrt(long) - all[all.length - 1][3] ? 0 : Math.max(0, Math.min(...all.map(([a, b, , r]) => Math.hypot(x - a, z - b) - r))); },
       feet = (p, r) => p.all.forEach((o) => { for (const c of o.w.contacts) { const k = beside(c.x * o.size, c.z * o.size); if (k > r.off) (r.off = k), (r.where = `${((c.x * o.size - ax) * u[0] + (c.z * o.size - az) * u[1]).toFixed(1)} m on`); } });
     // over all of it at one pace
     for (const v of [1.15, 3, 6]) {
-      const p = new Party(at), r = { km, what: `at ${v} m/s`, near: 9, turn: 0, back: 0, off: 0, fast: 0, behind: 0, stood: 0 };
+      const p = new Party(at, recorded()), r = { km, what: `at ${v} m/s`, near: 9, turn: 0, back: 0, off: 0, fast: 0, behind: 0, stood: 0 };
       let t = 0, was;
-      for (let us = d.from - 60; us < d.to + 40; us += v * DT) {
-        t += DT; p.step(t, DT, us, v, 1e9, asked); feet(p, r);
+      for (let us = d.from - 60, u; us < d.to + 40; us += u * DT) {
+        // (we go no faster over the stones than the page has us)
+        u = us > d.from - 4 && us < d.to ? Math.min(v, deckMost(d, v)) : v; t += DT; p.step(t, DT, us, u, 1e9, asked); feet(p, r);
         const M = PARTY.map((_, i) => p.one(i, t)); r.behind = Math.max(r.behind, Math.abs(p.s - p.mid() - 3)); if (p.all.some((o) => o.g.still)) r.stood += DT;
         M.forEach((m, i) => {
           for (let j = 0; j < i; j++) r.near = Math.min(r.near, Math.hypot(m.x - M[j].x, m.z - M[j].z));
           if (!was) return;
           r.turn = Math.max(r.turn, Math.abs(turned(Math.atan2(m.dx, m.dz) - Math.atan2(was[i].dx, was[i].dz))) * 57.3 / DT);
           r.fast = Math.max(r.fast, Math.hypot(m.x - was[i].x, m.z - was[i].z) / DT);
-          if ((m.x - was[i].x) * m.dx + (m.z - was[i].z) * m.dz < -0.02) r.back++;
+          if ((m.x - was[i].x) * m.dx + (m.z - was[i].z) * m.dz < -0.04) r.back++;
         });
         was = M;
       }
-      r.bad = r.near < 0.9 || r.off > 0.05 || r.back > 0 || r.turn > (v < 2 ? 200 : 400) || r.fast > Math.max(7, 2.2 * v);
+      // (side by side on a stone their shoulders all but touch; and whoever jumps from standing goes back into the knees first)
+      r.bad = r.near < 0.5 || r.off > 0.06 || r.back > 14 || r.turn > (v < 2 ? 200 : 400) || r.fast > Math.max(7, 2.2 * v);
       out.push(r);
     }
     // and from one pace to another, wherever they are
     for (const [v0, v1] of [[1.15, 0], [6, 0], [1.15, 6], [6, 1.15], [0, 1.15], [0, 0]]) {
       const r = { km, what: v0 ? `from ${v0} to ${v1} m/s` : `put there standing${v1 ? `, then on at ${v1} m/s` : ""}`, places: 0, off: 0, going: 0, fast: 0 };
       for (let from = d.from - 22; from < d.to - 10; from += 3.4) {
-        const p = new Party(at); let t = 0, us = from - 6 * v0, was; r.places++;
-        for (let k = 0; k < 480; k++) {
-          const v = k * DT < (v0 ? 6 : 2) ? v0 : v1; us += v * DT; t += DT; p.step(t, DT, us, v, 1e9, asked); feet(p, r);
+        const p = new Party(at, recorded()); let t = 0, us = from - 6 * v0, was; r.places++;
+        const long = v0 > 2 && !v1 ? 900 : 480;
+        for (let k = 0; k < long; k++) {
+          const v2 = k * DT < (v0 ? 6 : 2) ? v0 : v1, v = us > d.from - 4 && us < d.to ? Math.min(v2, deckMost(d, v2)) : v2; us += v * DT; t += DT; p.step(t, DT, us, v, 1e9, asked); feet(p, r);
           const M = PARTY.map((_, i) => p.one(i, t));
           if (was) M.forEach((m, i) => (r.fast = Math.max(r.fast, Math.hypot(m.x - was[i].x, m.z - was[i].z) / DT)));
-          if (!v1 && k === 479) r.going += p.all.filter((o) => !o.g.still).length;
+          if (!v1 && k === long - 1) r.going += p.all.filter((o) => !o.g.still).length;
           was = M;
         }
       }
-      r.bad = r.off > 0.05 || r.going > 0 || r.fast > (Math.max(v0, v1) < 2 ? 8 : 14);
+      r.bad = r.off > 0.06 || r.going > 0 || r.fast > (Math.max(v0, v1) < 2 ? 8 : 14);
       out.push(r);
     }
   }

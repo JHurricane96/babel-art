@@ -20,6 +20,8 @@ export interface Moment {
   to?: [number, number, number];
   /** Somebody who hangs on a skeleton: where its bones are (motion/skin.ts); then `clip` and `u` say nothing. */
   bones?: Float32Array;
+  /** And how their cloak lies (motion/cloth.ts): each point of its net, three numbers. */
+  cloth?: Float32Array;
 }
 type Act = { t0: number; t1: number } & (
   | { is: "graze"; u0: number }

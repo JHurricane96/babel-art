@@ -40,6 +40,8 @@ export class Cloth {
   }
   /** It hangs on somebody at once, as on one who stands. */
   seat(t: number, o: Pose) { shapeOf(o, this.cut.bags, this.is); const S = this.is, L = this.local, P = this.P; for (let k = 0; k < this.n * 3; k += 3) for (let e = 0; e < 3; e++) P[k + e] = S[24 + e] + S[27 + e] * L[k] + S[30 + e] * L[k + 1] + S[33 + e] * L[k + 2]; this.Q.set(P); this.now = t; this.due = 0; this.kept = [{ t, P: P.slice() }]; }
+  /** Whoever wears it is somewhere else at once: it hangs on them anew. */
+  lost() { this.now = NaN; }
   /** On to a moment. `pose`: how the body is at any moment till then; `wind`: how the air goes there (m/s of the body's metres, east, up, north). After a long pause it is only the last of it that is reckoned. */
   step(to: number, pose: (t: number) => Pose, wind: (t: number) => V3, most = 0.5) {
     if (!(this.now <= to) || to - this.now > 4) this.seat(to - most, pose(to - most)); if (to - this.now > most) { const o = pose(to - most); this.seat(to - most, o); }

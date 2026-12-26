@@ -119,7 +119,8 @@ export function deckPace(R: Decks, m: number, v: number, own = v) {
   }
   return v;
 }
-export const deckMost = (d: Deck, own: number) => d.pace[0] + (d.pace[1] - d.pace[0]) * Math.min(1, Math.max(0, Math.log(own / 1.35) / Math.log(30)));
+/* (over the stones no faster than people can leap from one to the next: motion/goer.ts; from 12 m/s on there is nobody with us) */
+export const deckMost = (d: Deck, own: number) => Math.min(d.kind === "stones" && own < 12 ? 1.15 + 0.58 * Math.max(0, own - 1.15) : 1e9, d.pace[0] + (d.pace[1] - d.pace[0]) * Math.min(1, Math.max(0, Math.log(own / 1.35) / Math.log(30))));
 /** How much nearer behind the way than elsewhere the eye comes there (0 to 1), and how far to the side of it people may go (1: as elsewhere, 0: one behind the other). */
 export function closely(R: Decks, m: number) {
   let k = 0;
