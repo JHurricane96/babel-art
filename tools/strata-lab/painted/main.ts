@@ -30,9 +30,6 @@ import { type Held, LEAST, Sizer } from "./sizer";
 import { Gusts } from "./gusts";
 import { type Group, HOT, Herds, type Mate, type Walker, herdsOf } from "./herds";
 import { type Asked, MIDDLE, PARTY, Party, type Stones } from "./party";
-import { People } from "./motion/goer";
-import { unpack as recordings } from "./motion/people";
-import RECORDED from "./motion/people/people.bin";
 import { Scout, Shots } from "./shots";
 import type { Shown, Wanted } from "./show";
 import { Horizon } from "./horizon";
@@ -1588,7 +1585,7 @@ let named1 = 0;
 const PARTYING = WITH_PARTY,
   shot = { x: 0, z: 0, up: 0 },
   escort = new Shots(),
-  party = new Party(onWay, new People(WITH_PARTY ? recordings(RECORDED.slice().buffer) : [])),
+  party = new Party(onWay),
   /** (Single file over a bridge, with a hand on its rope.) */
   calls: Asked = {
     narrow: (s, side) => Math.min(works.narrow(s), roomOn(road1, marked(s)), beside(s, side)),

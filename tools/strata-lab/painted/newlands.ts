@@ -304,14 +304,15 @@ export const BRIDGES: readonly (readonly [number, number, number])[] = [[1290, 1
 export const RAISED = 112;
 /** How high the way goes: up along the wall, on the islands, and (as a straight line, without its sag) on the bridges; and down. */
 export const aloftWay = (s: number) => line([[-90, -RAISED], [1240, 62], [1290, 62], ...ISLES.filter((o) => o.way).flatMap((o): [number, number][] => [[o.s - o.r + 2, o.h], [o.s + o.r - 2, o.h]]), [3740, 80], [3790, 80], [5110, -RAISED]], s);
-/** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 1.4 to 1.8 m of
- * air: a long stride of a grown man who walks on over them, and does not have to throw himself across (at 5 m nobody believed the leap, at 2.5 it looked like children playing); in the middle a larger one, to wait for the last. */
+/** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 1.4 to 3.3 m of
+ * air, now a hop, now a long leap with all one has (the owner, 2026-12-26: "the jump probably needs more effort put into it for a stronger leap, especially to cover longer distances during floating islands ... different jump strengths"); before a long
+ * one a longer stone, to run up on; in the middle a large one, to wait for the last. (At 5 m nobody believed the leap.) */
 export const STONES: readonly { s: number; d: number; h: number; r: number }[] = (() => {
-  const [from, to] = BRIDGES[BRIDGES.length - 1], rest = 8, n = 17,
-    size = (i: number) => (i === rest ? 5.4 : 1.95 + 1.5 * hash2(i, 1, 681)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
-    lay = (air: number) => { const l: { s: number; d: number; h: number; r: number }[] = []; let s = from + 0.4 + air + size(0); for (let i = 0; i < n; i++) { if (i) { const g = size(i - 1) + size(i) + air * (0.88 + 0.24 * hash2(i, 2, 681)), e = side(i) - side(i - 1); s += Math.sqrt(g * g - e * e); } l.push({ s, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: size(i) }); } return l; };
+  const [from, to] = BRIDGES[BRIDGES.length - 1], rest = 7, n = 14, /* (how wide each gap is against the others: before each stone, and after the last) */ wide = [0.8, 1.02, 0.62, 1.32, 0.84, 1.12, 0.7, 1.24, 1.36, 0.72, 1.06, 0.64, 1.3, 0.92, 0.5],
+    size = (i: number) => (i === rest ? 5.4 : 2.25 + 0.7 * hash2(i, 1, 681) + (wide[i + 1] > 1.1 ? 0.9 : 0)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
+    lay = (air: number) => { const l: { s: number; d: number; h: number; r: number }[] = []; let s = from + 0.4 + air * wide[0] + size(0); for (let i = 0; i < n; i++) { if (i) { const g = size(i - 1) + size(i) + air * wide[i], e = side(i) - side(i - 1); s += Math.sqrt(g * g - e * e); } l.push({ s, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: size(i) }); } return l; };
   // (so much air that the last is as far from the wall as they are from each other)
-  let lo = 0.5, hi = 6; for (let k = 0; k < 40; k++) { const air = (lo + hi) / 2, l = lay(air), e = l[n - 1]; if (e.s + e.r + air + 0.4 > to) hi = air; else lo = air; }
+  let lo = 0.5, hi = 6; for (let k = 0; k < 40; k++) { const air = (lo + hi) / 2, l = lay(air), e = l[n - 1]; if (e.s + e.r + air * wide[n] + 0.4 > to) hi = air; else lo = air; }
   return lay(lo);
 })();
 /** How wide the shelf is on the side of the drop (m from the way): mostly a cart's width, here and there a green place where one can sit down; and wide pastures at both ends of the land. */

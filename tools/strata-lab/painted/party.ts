@@ -5,9 +5,8 @@ import type { Deck } from "./decks";
 import { THREE as WHO } from "../concept/models/travellers";
 import type { Moment } from "./herd";
 import { bonesOf } from "./motion/skin";
-import { Walker } from "./motion/body";
 import { Cloth, type Cut, breeze } from "./motion/cloth";
-import { Goer, type People } from "./motion/goer";
+import { Guide } from "./motion/steer/guide";
 import { type Arm, BODY, type Gap, type V3 } from "./motion/stride";
 /** Who they are (concept/models/painted-party.ts): how far behind the first each goes (m), and how far to the side of the way. */
 export const PARTY = [
@@ -54,7 +53,7 @@ function overOf(l: Stones, way: Way, ground: (x: number, z: number) => number): 
     }
     return way(s);
   };
-  const o: Over = { from: first.s0 - SOFT, to: last.s1 + SOFT, gaps, at, y: (x, z) => { let best = 0, near = 0.35; for (let i = 1; i < n; i++) { const d = Math.hypot(x - l[i].x, z - l[i].z) - l[i].r; if (d < near) (near = d), (best = i); } return best ? l[best].y : undefined; } };
+  const o: Over = { from: first.s0 - SOFT, to: last.s1 + SOFT, gaps, at, /* (beyond a stone's edge there is nothing: as high as the stone that is nearest) */ y: (x, z) => { let best = 0, near = 1e9; for (let i = 0; i <= n; i++) { const d = Math.hypot(x - l[i].x, z - l[i].z) - l[i].r; if (d < near) (near = d), (best = i); } return best && best < n && near < 4 ? l[best].y : undefined; } };
   known.set(l, o); return o;
 }
 /** Side by side, to look at something (the owner, 2026-12-26: "it would be nice if they stopped together instead of in single file, so they actually seem like they're looking at the view"): so far from each other (m). */
@@ -69,28 +68,27 @@ const toward = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - 
 const own = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5453; return s - Math.floor(s); };
 /** From value to value, each held for a while (s), softly. */
 const held = (t: number, T: number, of: (n: number) => number, soft = 0.22) => { const k = Math.floor(t / T); return of(k - 1) + (of(k) - of(k - 1)) * smooth(0, soft, t / T - k); };
-/** Whose way of walking and running each of them has (motion/people/make.py: r, o and b are three people whose recordings go well with one another). */
-const LIKE = ["r", "o", "b"];
+/** How each of them walks and runs: longer and slower strides or shorter and quicker ones, how far the arms swing, how much the trunk turns, how upright it is (motion/steer/mover.ts). */
+const LIKE = [{ tempo: 1, arms: 1, twist: 1, lean: 0 }, { tempo: 1.05, arms: 0.78, twist: 1.25, lean: 1.6 }, { tempo: 0.95, arms: 1.14, twist: 0.85, lean: -1 }];
 /** One of them: who moves, along what, in metres of their own (a body of 1.75 m; the world's by `size`). */
 class One {
-  size: number; w: Walker; g: Goer; over?: Over; rope = 0;
+  size: number; /** Who moves (told as `w`), and what they are told (as `g`). */ w: Guide; g: Guide; over?: Over; rope = 0;
   /** Their cloak, once it is known (`Party.dress`). */
   cloth?: Cloth;
-  constructor(readonly i: number, private party: Party, private way: Way, people: People) {
+  constructor(readonly i: number, private party: Party, private way: Way) {
     const K = (this.size = (LARGE * WHO[PARTY[i].kind].tall) / 1.75);
-    this.w = new Walker(i + 3, K, (x, z) => this.ground(x * K, z * K) / K);
-    this.g = new Goer(this.w, people, (s) => { const [x, z] = this.at(s * K); return [x / K, z / K]; }, LIKE[i], (s) => this.lane(s * K) / K);
+    this.w = this.g = new Guide(i + 3, K, (x, z) => this.ground(x * K, z * K) / K, (s) => { const [x, z] = this.at(s * K); return [x / K, z / K]; }, (s) => this.lane(s * K) / K);
     // (nobody leaps on to a stone where the one before them still stands, unless it is a long one and they have gone on over it)
     this.g.may = (g) => { const on = g.s1 * K, o = i ? party.all[i - 1] : undefined, s = o ? o.g.s * o.size : 1e9, v = !o || o.g.still ? 0 : (o.g.v * o.size) / o.w.slow; return s < on - 12 || (party.v > 2.2 ? s + 1.15 * v > on + (o?.g.still ? 2.6 : 1.6) : s + 1.4 * v > on + (o?.g.still ? 3 : 2)) ? 2 : 0; };
-    this.g.tempo = [1, 0.955, 1.045][i];
+    this.g.m.manner = LIKE[i];
     this.w.gaze = (t) => this.gaze(t); this.w.arms = (t, side) => this.arms(t, side); this.w.grip = (t, side) => (this.party.asked?.hand ? this.grip(t, side) : undefined); this.g.until = () => { const q = this.party.row; return q && !q.left ? q.spots[i].s / K : undefined; };
-    this.g.face = () => { const l = this.party.look, q = this.party.row; if (!l && q && !q.left) { const [dx, dz] = along(this.way, q.s, 3); return Math.atan2(dx, dz) + q.turn; } if (!l) return undefined; const h = this.w.last, to = Math.atan2(l.x / K - h[0], l.z / K - h[1]); return to; };
+    this.g.face = () => { const l = this.party.look, q = this.party.row; if (!l && q && !q.left) { const [dx, dz] = along(this.way, q.s, 3); return Math.atan2(dx, dz) + q.turn; } if (!l) return undefined; const m = this.g.m, to = Math.atan2(l.x / K - m.x, l.z / K - m.z); return to; };
   }
   /** Where the way is at a metre, and which way it goes there. */
   where(s: number) { return this.at(s); }
   toward(s: number) { return along(this.way, s, 3); }
   private at(s: number): [number, number] { const o = this.over; return o && s > o.from && s < o.to ? o.at(s) : this.way(s); }
-  private ground(x: number, z: number) { return this.over?.y(x, z) ?? this.party.asked!.tread(x, z); }
+  private ground(x: number, z: number) { return this.over?.y(x, z) ?? this.party.asked?.tread(x, z) ?? 0; }
   private lane(s: number) { return this.beside(s, this.party.row); }
   /** Beside the way: where they walk, and toward where they stand in a row, and back from it. */
   beside(s: number, row: Row | undefined): number { const was = row?.before ? this.beside(s, row.before) : this.own(s); if (!row) return was; const q = row.spots[this.i], k = smooth(q.from, Math.max(q.from + 0.8, q.s - 0.4), s) * (1 - smooth(q.s + 0.4, q.s + LOOSE, s)); return was + (q.side - was) * k; }
@@ -120,7 +118,7 @@ class One {
   /** They are there at once, and have been going like this for a while. */
   begin(now: number, s: number, v: number, l: Stones | undefined) {
     this.take(l); const K = this.size, o = this.over, back = v > 0.3 && !(o && s - 7 * v < o.to && s > o.from) ? Math.min(6 * v, Math.max(0, s - 1)) : 0; let from = s - back; const g = o?.gaps.find((q) => from > q.s0 - 0.2 && from < q.s1 + 0.2); if (g) from = g.s1 + 0.3; this.g.gaps = this.gapsAfter(from);
-    this.g.begin(now - (back ? back / v : 0.5), from / K, back ? v / K : 0);
+    /* (from a stand they come to that pace a little late) */ this.g.begin(now - (back ? back / v : 0.5), (from + (back ? 0.7 * v : 0)) / K);
   }
   private gapsAfter(s: number): Gap[] { const K = this.size, d = BESIDE[this.i], p = (q: { x: number; y: number; z: number }, yaw: number) => ({ x: (q.x + Math.cos(yaw) * d) / K, y: q.y / K, z: (q.z - Math.sin(yaw) * d) / K }); return (this.over?.gaps ?? []).filter((g) => g.s0 > s - 0.05).map((g) => ({ s0: g.s0 / K, s1: g.s1 / K, a: p(g.a, g.yaw), b: p(g.b, g.yaw), yaw: g.yaw, before: g.before / K, after: g.after / K })); }
   take(l: Stones | undefined) { const o = l && overOf(l, this.way, (x, z) => this.party.asked!.tread(x, z)); if (o === this.over) return; this.over = o; this.g.gaps = this.gapsAfter(this.g.s * this.size); }
@@ -134,7 +132,7 @@ class One {
     this.kept.push({ t, m }); if (this.kept.length > 8) this.kept.shift(); return m;
   }
 }
-/** The three of them. Each moves by themselves (motion/goer.ts): what is told them is only how fast to go, and where along the way each belongs. */
+/** The three of them. Each moves by themselves (motion/steer/guide.ts): what is told them is only how fast to go, and where along the way each belongs. */
 export class Party {
   /** How far along the way the first of them should be, and how fast they go (m/s). */
   s = 0;
@@ -142,7 +140,7 @@ export class Party {
   asked?: Asked;
   all: One[];
   private then?: number;
-  constructor(at: Way, people: People) { this.all = PARTY.map((_, i) => new One(i, this, at, people)); }
+  constructor(at: Way) { this.all = PARTY.map((_, i) => new One(i, this, at)); }
   /** How windy it is (1: a fresh day). */
   wind = 1;
   /** One of them has their cloak on from now. */
@@ -178,8 +176,7 @@ export class Party {
       const at = this.own(i, this.s, l), K = o.size; if (fresh) o.forget(), o.begin(now, at, this.v, l); else o.take(l);
       const rope = asked.rope(o.g.metre(now) * K) * smooth(2.6, 1.6, this.v); (o.rope += (rope - o.rope) * (fresh ? 1 : 1 - Math.exp(-dt / 0.3))), (o.w.careful = o.rope);
       // (planned to a little after now: the drawing asks for now and for a moment ago, and whoever goes over ground that is still to come may be told something else by then)
-      o.w.forget(now - 1.5); o.g.runs = this.v > 2.2;
-      o.g.plan(now + 0.03, (t, s) => this.wants(i, t, s * K, now, l, end) / K); o.blow(now, fresh);
+      o.g.plan(now + 0.08, (t, s) => this.wants(i, t, s * K, now, l, end) / K); o.blow(now, fresh);
     });
   }
   /** Told to stop, they come to stand side by side: the first goes on for two or three steps, the others come up. And they set off together. */
