@@ -94,7 +94,10 @@ export const ASTRAY = async ([list, { secs, every, least, by, wait }]) => {
   const pic = (f) => { const c = document.createElement("canvas"); (c.width = W), (c.height = H); const im = new ImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W * 4; x++) im.data[y * W * 4 + x] = x % 4 === 3 ? 255 : f[(H - 1 - y) * W * 4 + x]; c.getContext("2d").putImageData(im, 0, 0); return c; };
   const till = async (p) => { let done = false, why; p.then(() => (done = true), (e) => ((done = true), (why = e.message))); for (let k = 0; k < 4000 && !done; k++) { P.step(1 / 33); if (k % 6 === 0) P.draw(6 / 33); await rest(8); } return why; };
   for (let k = 0; k < 400 && (!P.ready() || !P.sights().length); k++) await rest(50);
-  for (const { go, pace, up, turn } of list) {
+  // (a sight this day does not have: another one of its own instead, or nothing would have been looked at and it would have said ok, as on 2026-12-26)
+  const there = P.sights(), named = (go) => /^([\d.]+km|[+-]\d+)$/.test(go) || there.includes(go) ? go : there[[...go].reduce((n, c) => n * 31 + c.charCodeAt(0) >>> 0, 7) % there.length];
+  for (const { go: asked, pace, up, turn } of list) {
+    const go = named(asked);
     const m = /^([\d.]+)km$/.exec(go), said = await till(m ? P.seek(m[1] * 1000) : /^[+-]\d+$/.test(go) ? P.seek(P.where().day + Number(go)) : P.show(go));
     if (said) { out.push({ go, bad: 0, text: `${go}: ${said}` }); continue; }
     for (let k = 0; k < wait * 33; k++) { P.step(1 / 33); if (k % 2 === 0) P.draw(2 / 33); await rest(8); }
