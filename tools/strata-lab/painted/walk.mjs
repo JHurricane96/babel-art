@@ -1947,7 +1947,7 @@ try {
         for (const [name, w] of ways) for (const [id, k] of w.kinds) {
           const m = k.meshes[2], now = !!m && (w.asPictures.has(k) || (m.mesh.visible && m.g.instanceCount > 0)), key = name + id;
           // (it was there a frame ago, and still is on the list: then it has to be seen, one way or the other, and not both)
-          if (had.get(key) && m.list.length && !now) said.push(`${(P.where().day / 1000).toFixed(2)} km: ${name} ${id}, ${m.list.length} of them, not drawn at all`);
+          if (had.get(key) && (m.shown ?? m.list).length && !now) said.push(`${(P.where().day / 1000).toFixed(2)} km: ${name} ${id}, ${m.list.length} of them, not drawn at all`);
           if (m && w.asPictures.has(k) && m.mesh.visible && m.g.instanceCount) said.push(`${(P.where().day / 1000).toFixed(2)} km: ${name} ${id} drawn twice`);
           had.set(key, now);
         }

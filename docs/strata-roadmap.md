@@ -36,8 +36,10 @@ the new biomes, verticality and the camera angles (i.e. new features) over fixin
 2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
 3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
 
-4. **The speed programmer and the tester are awake for one pass each** (the owner, 2026-12-26, asked for optimization and testing "especially on the new biomes now"): the tester walks the trial day with all seven new countries, the speed programmer
-   takes the giant forest, then the slowest of the new countries (not the flooded forest: its ways in and out are new). Then both pause again: waking an idle session rereads its whole memory. The lead runs the fixed checks (`painted/gate.txt`) before anything goes to integration.
+4. **The speed programmer and the tester were woken for one pass each** (the owner, 2026-12-26, asked for optimization and testing "especially on the new biomes now"), and pause again after it: waking an idle session rereads its whole memory. The lead runs the fixed checks
+   (`painted/gate.txt`) before anything goes to integration, and says there what each of them does and does not look at. (On 26 December a version was offered before that list had run on it; the tester found that one crawled in it after every click on the bar.)
+   Speed: the same picture, value for value, 3 to 6 ms faster in the giant forest (43 to 37, 61 to 55 on their laptop) and 0.6 to 3.4 in the others (how: `painted/README.md`, "Only what is in the picture is drawn"). The forest is still the slowest.
+   Left: the three travelers' cloaks and steps, 3 to 4 ms of the processor. It goes into the version after the one with the travelers.
 5. **The party becomes three adults** (the owner, 10:32 UTC). Films of the camera work first (concept session), then a test page.
 
 ## How we work
