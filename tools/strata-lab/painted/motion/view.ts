@@ -3,6 +3,9 @@ import * as THREE from "three";
 import { Goer, PLAIN, type Manner, Walker } from "./stride";
 import { bonesOf, skinOf } from "./skin";
 import { PARTY, Party } from "../party";
+import { unpack } from "./people";
+import { Walker as Body } from "./body";
+import { Goer as Going, People } from "./goer";
 const canvas = document.createElement("canvas"), R = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }), S = new THREE.Scene(), C = new THREE.PerspectiveCamera(24, 2, 0.1, 200); document.body.append(canvas);
 S.background = new THREE.Color("#cfd8dc"); S.add(new THREE.HemisphereLight("#ffffff", "#8a8070", 2.2)); const sun = new THREE.DirectionalLight("#fff2dd", 2.4); sun.position.set(3, 6, 4); S.add(sun);
 const grid = new THREE.GridHelper(400, 400, "#7a8a6a", "#a9b59a"); S.add(grid); const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#b9c4a4" })); floor.position.y = -0.004; S.add(floor);
@@ -13,4 +16,4 @@ class Shown { mesh: THREE.Mesh; skin; constructor(public w: Pick<Walker, "pose" 
       // (the scene's z goes south)
       p[i * 3] = (o.at[0] + s * x + c * r) * z; p[i * 3 + 1] = (o.at[1] + y) * z; p[i * 3 + 2] = -(o.at[2] + c * x - s * r) * z; q[i * 3] = s * a + c * e; q[i * 3 + 1] = b; q[i * 3 + 2] = -(c * a - s * e); }
     P.needsUpdate = Q.needsUpdate = true; return o; } }
-Object.assign(window, { floor, grid, THREE, S, C, R, canvas, Shown, Walker, Goer, PLAIN, PARTY, Party, K, size(w: number, h: number) { R.setSize(w, h, false); C.aspect = w / h; C.updateProjectionMatrix(); }, look(from: [number, number, number], to: [number, number, number], fov = 24) { C.fov = fov; C.position.set(...from); C.lookAt(...to); C.updateProjectionMatrix(); }, draw() { R.render(S, C); } }); export type { Manner };
+Object.assign(window, { unpack, Body, Going, People, floor, grid, THREE, S, C, R, canvas, Shown, Walker, Goer, PLAIN, PARTY, Party, K, size(w: number, h: number) { R.setSize(w, h, false); C.aspect = w / h; C.updateProjectionMatrix(); }, look(from: [number, number, number], to: [number, number, number], fov = 24) { C.fov = fov; C.position.set(...from); C.lookAt(...to); C.updateProjectionMatrix(); }, draw() { R.render(S, C); } }); export type { Manner };
