@@ -21,7 +21,7 @@ function shapeOf(o: Pose, bags: number[], to: Shape): Shape {
   return to;
 }
 export class Cloth {
-  readonly n: number; private P: Float64Array; private Q: Float64Array; private F: Float64Array; private A: Int32Array; private B: Int32Array; private L: Float64Array; private pull: Float64Array; private push: Float64Array; private far: Float64Array; private top: Int32Array; private fast: Uint8Array; private lid: Uint8Array; /** So high over the hips a point may rise, seen from the chest (m): near the collar a heavy cloth hangs, and flutters farther down (it flapped up over the hood's edge). */ private most: Float64Array; private local: Float64Array;
+  readonly n: number; private P: Float64Array; private Q: Float64Array; private F: Float64Array; private A: Int32Array; private B: Int32Array; private L: Float64Array; private pull: Float64Array; private push: Float64Array; private far: Float64Array; private top: Int32Array; private fast: Uint8Array; /** The square of the length from which on a thread does nothing. */ private slack: Float64Array; /** Round each bar the box that nothing is out of and yet touches it. */ private box = new Float64Array(0); private lid: Uint8Array; /** So high over the hips a point may rise, seen from the chest (m): near the collar a heavy cloth hangs, and flutters farther down (it flapped up over the hood's edge). */ private most: Float64Array; private local: Float64Array;
   /** Until when it is reckoned. */
   now = NaN; private due = 0; private kept: { t: number; P: Float64Array }[] = []; private was: Shape; private is: Shape; private mid: Shape;
   /** Air against a bit of cloth: how much its square of speed moves it. */
@@ -36,6 +36,7 @@ export class Cloth {
       for (let i = 0; i < C; i++) { const p = j * C + i; if (j + 1 < R) { if (i + 1 < C) tie(i, j, i + 1, j + 1, flat(p, p + C + 1), 0.25, 0.006); if (i) tie(i, j, i - 1, j + 1, flat(p, p + C - 1), 0.25, 0.006); } if (i + 2 < C) tie(i, j, i + 2, j, cut.across[p] + cut.across[p + 1], 0, 0.012); if (j + 2 < R) tie(i, j, i, j + 2, cut.down[p] + cut.down[p + C], 0, 0.12); }
     }
     (this.A = Int32Array.from(a)), (this.B = Int32Array.from(b)), (this.L = Float64Array.from(l)), (this.pull = Float64Array.from(u)), (this.push = Float64Array.from(v));
+    this.slack = Float64Array.from(l, (x, q) => (u[q] ? Infinity : x * x * (1 + 1e-9)));
     // nothing gets further from what holds it than the cloth is long
     (this.far = new Float64Array(N)), (this.top = new Int32Array(N)); for (let i = 0; i < C; i++) { let hold = i, d = 0; for (let j = 0; j < R; j++) { const p = j * C + i; if (j) d += cut.down[p - C]; if (this.fast[p]) (hold = p), (d = 0); (this.top[p] = hold), (this.far[p] = d * 1.02); } }
     this.local = Float64Array.from(cut.rest, (x, k) => (k % 3 === 1 ? x - HIPS - BODY.chest : x)); const m = 36 + (BARS - 1 + Math.ceil(cut.bags.length / 7)) * 7; (this.was = new Float64Array(m)), (this.is = new Float64Array(m)), (this.mid = new Float64Array(m));
@@ -54,7 +55,7 @@ export class Cloth {
     }
   }
   private move(h: number, t: number, wind: V3, part: number) {
-    const { P, Q, F, A, B, L, fast, local, cut } = this, S = this.mid, C = cut.cols, R = cut.rows, N3 = this.n * 3, V = this.is, W = this.was; F.fill(0);
+    const { P, Q, F, A, B, L, pull, push, slack, fast, local, cut } = this, S = this.mid, C = cut.cols, R = cut.rows, N3 = this.n * 3, V = this.is, W = this.was; F.fill(0);
     // what holds it goes with the chest
     for (let q = 0; q < cut.held.length; q++) { const k = cut.held[q] * 3; for (let e = 0; e < 3; e++) (Q[k + e] = P[k + e]), (P[k + e] = S[24 + e] + S[27 + e] * local[k] + S[30 + e] * local[k + 1] + S[33 + e] * local[k + 2]); }
     // the air
@@ -64,13 +65,14 @@ export class Cloth {
       const wx = wind[0] - (P[a] + P[c] - Q[a] - Q[c]) / (2 * h), wy = wind[1] - (P[a + 1] + P[c + 1] - Q[a + 1] - Q[c + 1]) / (2 * h), wz = wind[2] - (P[a + 2] + P[c + 2] - Q[a + 2] - Q[c + 2]) / (2 * h), across = wx * nx + wy * ny + wz * nz, all = Math.sqrt(wx * wx + wy * wy + wz * wz);
       // (never more than stops it against the air within a step; and the air itself comes in waves that run down along the cloth)
       const s = this.far[j * C + i], u = i / (C - 1), run = 0.65 * U * t, g = Math.min(1, s / 0.6) * (0.6 * Math.sin(k1 * (s - run) + 5.3 * u + this.seed) + 0.4 * Math.sin(k2 * (s - run) - 7.1 * u + 2.3 * this.seed)), f = Math.max(-0.5 / h, Math.min(0.5 / h, this.air * all)) * across + beat * g;
-      for (const k of [a, b, c, d]) (F[k] += 0.25 * f * nx), (F[k + 1] += 0.25 * f * ny), (F[k + 2] += 0.25 * f * nz);
+      const ox = 0.25 * f * nx, oy = 0.25 * f * ny, oz = 0.25 * f * nz;
+      (F[a] += ox), (F[a + 1] += oy), (F[a + 2] += oz), (F[b] += ox), (F[b + 1] += oy), (F[b + 2] += oz), (F[c] += ox), (F[c + 1] += oy), (F[c + 2] += oz), (F[d] += ox), (F[d + 1] += oy), (F[d + 2] += oz);
     }
     const fall = 9.81 / this.size, keep = 1 - 0.25 * h;
     for (let k = 0; k < N3; k += 3) { if (fast[k / 3]) continue; for (let e = 0; e < 3; e++) { const p = P[k + e], v = (p - Q[k + e]) * keep; (Q[k + e] = p), (P[k + e] = p + v + (F[k + e] - (e === 1 ? fall : 0)) * h * h); } }
     for (let n = 0; n < TURNS; n++) {
       for (let q = 0; q < A.length; q++) {
-        const a = A[q] * 3, b = B[q] * 3, dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], r = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9, over = r - L[q], s = over > 0 ? this.pull[q] : this.push[q]; if (!s) continue; const wa = fast[A[q]] ? 0 : 1, wb = fast[B[q]] ? 0 : 1; if (!(wa + wb)) continue;
+        const a = A[q] * 3, b = B[q] * 3, dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], r2 = dx * dx + dy * dy + dz * dz; /* (slack, and holds nothing when it is pulled) */ if (r2 > slack[q]) continue; const r = Math.sqrt(r2) || 1e-9, over = r - L[q], s = over > 0 ? pull[q] : push[q]; if (!s) continue; const wa = fast[A[q]] ? 0 : 1, wb = fast[B[q]] ? 0 : 1; if (!(wa + wb)) continue;
         const g = ((over / r) * s) / (wa + wb), ga = g * wa, gb = g * wb; (P[a] += dx * ga), (P[a + 1] += dy * ga), (P[a + 2] += dz * ga), (P[b] -= dx * gb), (P[b + 1] -= dy * gb), (P[b + 2] -= dz * gb);
       }
       for (let i = C; i < this.n; i++) { if (fast[i]) continue; const a = this.top[i] * 3, k = i * 3, dx = P[k] - P[a], dy = P[k + 1] - P[a + 1], dz = P[k + 2] - P[a + 2], r2 = dx * dx + dy * dy + dz * dz, m = this.far[i]; if (r2 > m * m) { const g = m / Math.sqrt(r2); (P[k] = P[a] + dx * g), (P[k + 1] = P[a + 1] + dy * g), (P[k + 2] = P[a + 2] + dz * g); } }
@@ -80,6 +82,9 @@ export class Cloth {
   /** Out of the body, and a little along with it. */
   private out(part: number) {
     const { P, Q, fast, lid, most, cut } = this, S = this.mid, V = this.is, W = this.was, RUB = 0.1;
+    // (most points are far from most bars: which, is asked first, and changes nothing in what comes out)
+    if (this.box.length !== S.length) this.box = new Float64Array(S.length); const X = this.box;
+    for (let o = 36; o < S.length; o += 7) { const m = S[o + 6] + GAP + 1e-6; for (let e = 0; e < 3; e++) { const a = S[o + e], b = S[o + 3 + e]; (X[o + e] = Math.min(a, b) - m), (X[o + 3 + e] = Math.max(a, b) + m); } }
     for (let i = cut.cols; i < this.n; i++) {
       if (fast[i]) continue; const k = i * 3; let x = P[k], y = P[k + 1], z = P[k + 2], mx = 0, my = 0, mz = 0, hit = false;
       if (most[i] < 9) { const high = (x - S[24]) * S[30] + (y - S[25]) * S[31] + (z - S[26]) * S[32] + BODY.chest - most[i]; if (high > 0) (x -= S[30] * high), (y -= S[31] * high), (z -= S[32] * high), (mx = V[24] - W[24]), (my = V[25] - W[25]), (mz = V[26] - W[26]), (hit = true); }
@@ -94,6 +99,7 @@ export class Cloth {
         break;
       }
       for (let o = 36; o < S.length; o += 7) {
+        if (x < X[o] || x > X[o + 3] || z < X[o + 2] || z > X[o + 5] || y < X[o + 1] || y > X[o + 4]) continue;
         const ex = S[o + 3] - S[o], ey = S[o + 4] - S[o + 1], ez = S[o + 5] - S[o + 2], gx = x - S[o], gy = y - S[o + 1], gz = z - S[o + 2], r = S[o + 6] + GAP, t = Math.max(0, Math.min(1, (gx * ex + gy * ey + gz * ez) / (ex * ex + ey * ey + ez * ez || 1))), dx = gx - ex * t, dy = gy - ey * t, dz = gz - ez * t, l2 = dx * dx + dy * dy + dz * dz;
         if (l2 < r * r && l2 > 1e-12) { const g = r / Math.sqrt(l2) - 1; (x += dx * g), (y += dy * g), (z += dz * g), (hit = true); const w = 1 - t; (mx = (V[o] - W[o]) * w + (V[o + 3] - W[o + 3]) * t), (my = (V[o + 1] - W[o + 1]) * w + (V[o + 4] - W[o + 4]) * t), (mz = (V[o + 2] - W[o + 2]) * w + (V[o + 5] - W[o + 5]) * t); }
       }

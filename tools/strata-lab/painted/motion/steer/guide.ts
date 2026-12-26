@@ -51,7 +51,7 @@ export class Guide {
       const { much, need } = asks(g, m.pull), most = need + 1; m.eager = 1.3; if (left < 0.6 + 1.5 * need) v = Math.max(v, need + 0.15); if (left < Math.max(3.6, 1.8 + 1.4 * m.v)) v = Math.min(v, most, need + 0.8);
       // so many steps are left to the edge, all as long as each other and as near as can be to their own: quicker or slower ones make up for the rest
       const ux = Math.sin(g.yaw), uz = Math.cos(g.yaw), to = (q: { x: number; z: number }) => ux * (g.a.x - q.x) + uz * (g.a.z - q.z), was = this.contacts[this.contacts.length - 1], stood = m.rests ? undefined : was, R = stood ? to(stood) : left, own = Math.max(0.42, 0.5 * m.g.T * Math.max(m.v, 0.75 * Math.min(v, m.v + 0.9)));
-      if (stood && R < 0.36 * own && R > -0.12 && m.feet[was.foot].down) this.go(g, much);
+      if (stood && R < 0.36 * own && /* (whoever has stepped a little past it leaps from there) */ R > -0.42 && m.feet[was.foot].down) this.go(g, much);
       else if (R < 4.6 * own) {
         const n = this.steps && this.steps.g === g && this.steps.of === was ? this.steps.n : Math.max(1, Math.round(R / own)), L = R / n, f = (m.rests || !was ? undefined : 1 - was.foot) as 0 | 1 | undefined; this.steps = { g, of: was, n }; m.quick = clamp((0.5 * m.g.T * Math.max(0.5, m.v)) / L, 0.76, 1.5);
         if (f !== undefined && !m.feet[f].down) { const k = R - L, nx = uz, nz = -ux, side = (f ? -0.045 : 0.045) + (nx * (m.x - g.a.x) + nz * (m.z - g.a.z)) * ((n - 1) / n); m.aim = { f, x: g.a.x - ux * k + nx * side, z: g.a.z - uz * k + nz * side }; if (n === 1) this.set = f; }
