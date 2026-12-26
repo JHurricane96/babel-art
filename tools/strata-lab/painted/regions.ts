@@ -186,6 +186,8 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
         const [px, pz] = pts[i - 1], [nx, nz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(nx - px, nz - pz) || 1, x = pts[i][0] + (1200 * side * (nz - pz)) / l, z = pts[i][1] - (1200 * side * (nx - px)) / l;
         for (let j = Math.floor(from / STEP); j < Math.min(pts.length, (from + long) / STEP); j++) if ((j < i0 || j > i1) && Math.hypot(pts[j][0] - x, pts[j][1] - z) < 1200) { bad++; break; }
         // (nor a lake or a sea of the world's own: it keeps its water and its shore, and the country has no land there)
+        // (nor may the way come back beside it, on either side: on 27 December it did 2.5 km off, and the giant forest took 900 m out of the middle of the pass: the road fell 170 m there and rose again)
+        for (let j = Math.floor(from / STEP); j < Math.min(pts.length, (from + long) / STEP); j++) if (Math.abs(j - i) * STEP > 5000 && Math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]) < 2600) { bad++; break; }
         const out = [-600, 0, 600, 1200, 1800].some((d) => { const c = cell(pts[i][0] + (d * side * (nz - pz)) / l, pts[i][1] - (d * side * (nx - px)) / l); return w.lake[c] > 0 || w.sea[c]; });
         if (out) bad++;
       }
@@ -204,7 +206,11 @@ function choose(w: World2D, coarse: [number, number][], coarseAt: number[], tria
       for (let b = a + 14; b <= i1; b += 3) if (Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < 3600) back++;
       for (let k = 0; k < 8; k++) if (w.lake[cell(pts[a][0] + 900 * Math.cos(k * 0.785), pts[a][1] + 900 * Math.sin(k * 0.785))] > 0 || w.sea[cell(pts[a][0] + 900 * Math.cos(k * 0.785), pts[a][1] + 900 * Math.sin(k * 0.785))]) wet++;
     }
-    const base = -0.08 * back - 0.012 * wet;
+    // (nor where the way folds back along its own line: one walks the same land twice. On 27 December it did so for 3 km right after the pass, and 34 of 46 such places to begin were free of it: every day has many. The old days of twelve
+    // countries keep theirs)
+    let folds = 0;
+    if (trial !== "twelve") for (let a = i0; a <= i1; a++) for (let b = a + 4; b <= i1; b++) if (Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) < 600) { folds++; break; }
+    const base = -0.08 * back - 0.012 * wet - 0.6 * folds;
     for (let o = 0; o < orders.length; o++) {
       const order = orders[o], long = longs[o];
       let at = 0,
@@ -335,18 +341,23 @@ function settle(w: World2D, route: Route): Uint8Array {
   const kind = new Int8Array(K).fill(-1),
     there = (k: number) => highs[k].length > 0,
     pts = Array.from({ length: Math.floor((route.parts[route.parts.length - 1].to + 3000) / 200) }, (_, i) => pointAt(route.coarse, route.coarseAt, Math.min(route.coarseAt[route.coarseAt.length - 1], route.from + i * 200))),
-    far = new Float32Array(K).fill(1e9);
+    far = new Float32Array(K).fill(1e9),
+    partAt = (m: number) => route.parts.find((p) => p.to >= m) ?? route.parts[route.parts.length - 1],
+    /** By how much (m) nearer a stretch of the way counts: what is laid along it keeps the land about its own way, at its borders (the flooded forest lost 850 m of its road there, the islands 700) and where the way comes back not far off. */
+    before = pts.map((_, i) => (BYWAY[REGIONS[partAt(i * 200).region].name] ? 1000 : 0));
   for (let k = 0; k < K; k++) {
     if (!there(k)) continue;
     const x = X(k % (m + 1), Math.floor(k / (m + 1))) * w.cell,
       z = (n - Y(k % (m + 1), Math.floor(k / (m + 1)))) * w.cell;
-    let at = 0;
+    let at = 0,
+      least = 1e9;
     pts.forEach(([a, b], i) => {
       const d = Math.hypot(a - x, b - z);
-      if (d < far[k]) (far[k] = d), (at = i * 200);
+      if (d < far[k]) far[k] = d;
+      if (d - before[i] < least) (least = d - before[i]), (at = i * 200);
     });
     // along the way: as the day has it
-    if (far[k] < 2700) kind[k] = (route.parts.find((p) => p.to >= at) ?? route.parts[route.parts.length - 1]).region;
+    if (far[k] < 2700) kind[k] = partAt(at).region;
   }
   // (off the cliffs the sea goes on to where one sees no further: another country began behind it, 2.7 km out, and it was a broad river)
   let begun1 = 0;
@@ -963,7 +974,7 @@ class Along {
 /** Those of them that are not told for 5000 m. */
 const TOLD: Record<string, number | undefined> = { "High pass": PASS.long, "Glowing caves": CAVE.long };
 /** The countries laid along the way: their shapes, asked by where along it one is and how far beside it. */
-const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass, "Glowing caves": caves };
+export const BYWAY: Record<string, NewShape> = { "Sea cliffs": coast, "Great canyon": canyon, "Misty moor": moor, "Flooded forest": flood, "Floating islands": aloft, "High pass": pass, "Glowing caves": caves };
 /** How high the sea stands by the cliffs, once it has been asked for (what is sand there goes by it). */
 let SEA: number | undefined;
 const seaAt = () => {
