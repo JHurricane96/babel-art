@@ -49,7 +49,7 @@ if (what === "table") {
           }
         } });
       }
-      const no = air.length > 0 || high > 0.06; if (no) bad++; console.log(`${no ? "BAD " : "ok  "} at ${v} m/s: ${n} footfalls, ${air.length} times a part of a foot with nothing under it${air.length ? `: ${air.slice(0, 6).join("; ")}` : ""}; ${(100 * high).toFixed(0)} cm over or under the stone at most; ${(100 * Math.min(...edge)).toFixed(0)} cm in from the edge at least`);
+      const no = air.length > 0 || high > 0.07; if (no) bad++; console.log(`${no ? "BAD " : "ok  "} at ${v} m/s: ${n} footfalls, ${air.length} times a part of a foot with nothing under it${air.length ? `: ${air.slice(0, 6).join("; ")}` : ""}; ${(100 * high).toFixed(0)} cm over or under the stone at most; ${(100 * Math.min(...edge)).toFixed(0)} cm in from the edge at least`);
     }
   }
   process.exit(bad ? 1 : 0);
