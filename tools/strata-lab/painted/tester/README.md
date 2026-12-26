@@ -54,6 +54,12 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 | `turn.js` | the view turned quickly: what comes into it late |
 | `spots.js` | a picture from places of the day toward places of the world, as `shores.ts` names them; from 60 m up too |
 | `shores.ts` | by arithmetic, no page: where standing water lies higher than the dry land right beside it, along a day's way (30 s a day) |
+| `views.js` | whole pictures at places of the day, to look at by eye: `[km, up, aside, pace, pitch, weather]` each |
+| `frames.js` | frame after frame at a place, walked up to or jumped to, twelve on a sheet, and how much changed from each to the next |
+| `pace.js` | after a jump: metres walked in each second, at each pace (found the walk that crawled, 2026-12-26) |
+| `underfoot.ts` | by arithmetic, no page: which country's ground lies under the way and beside it: `[LANDS=new] npx tsx .../underfoot.ts DAY FROM_KM TO_KM [step] [side]` |
+
+(`truth.js`: until 26 December, a stretch at the page's own height that came after a raised one was looked at from the raised one's height. Mended; words on such stretches of 24 to 26 December hold for 45 m up.)
 
 **What has fooled these looks, so far**
 
