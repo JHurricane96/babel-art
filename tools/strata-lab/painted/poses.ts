@@ -1,6 +1,6 @@
 // The artist's animals in all their poses, packed for the card (beasts.ts draws them). By itself, for the worker makes them.
 import { boar, fox, hare } from "../concept/models/creature";
-import { PARTY as TRAVELLERS } from "../concept/models/painted-party";
+import { THREE as TRAVELLERS } from "../concept/models/travellers";
 import { walker } from "../concept/models/people";
 import { CLOAK, skinOf } from "./motion/skin";
 import type { Cut } from "./motion/cloth";

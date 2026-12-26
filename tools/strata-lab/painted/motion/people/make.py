@@ -30,7 +30,7 @@ def quats(R):
 def main(file, out):
     f = h5py.File(file, "r"); head, data = [], []; says = []
     for name, (what, a, b, who) in CLIPS.items():
-        c = tidy(clip(f, "CMU_" + name[:6])); walks = what == "go" and np.ptp(c["hips"][:, [0, 2]], 0).max() / (len(c["hips"]) * c["dt"]) < 1.75; swing(c, ARMS.get(name[:3], 1) if walks else 1); c, ev = step(c); dt = c["dt"]; n = len(c["hips"]); i, j = int((a or 0) / dt), min(n, int(b / dt) if b else n)
+        c = tidy(clip(f, "CMU_" + name[:6])); walks = what == "go" and np.ptp(c["hips"][:, [0, 2]], 0).max() / (len(c["hips"]) * c["dt"]) < 1.75; swing(c, ARMS.get(name[:3], 1) if walks else 1); c, ev = step(c, walks); dt = c["dt"]; n = len(c["hips"]); i, j = int((a or 0) / dt), min(n, int(b / dt) if b else n)
         far = c["hips"][j - 1] - c["hips"][i]; go = np.hypot(far[0], far[2]) > .6; h = np.arctan2(far[2], far[0]) if go else np.arctan2(c["R"][i, 0, 2, 0], c["R"][i, 0, 0, 0]); Y = np.array([[np.cos(h), 0, np.sin(h)], [0, 1, 0], [-np.sin(h), 0, np.cos(h)]])  # (each goes along x)
         o = c["hips"][i] * [1, 0, 1]; hips = (c["hips"] - o) @ Y.T; feet = (c["feet"] - o) @ Y.T; toes = (c["toes"] - o) @ Y.T; R = Y @ c["R"]; T = []
         for foot, on, off in ev:

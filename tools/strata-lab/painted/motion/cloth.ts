@@ -2,13 +2,13 @@
 // A net of points in the world: threads that hold when they are pulled and give way when they are pushed together, a weight, the air that every bit of it has to push aside (so that it comes after the body, fills, and beats), and the body under it: trunk, arms and legs
 // push it out and carry it along. Nobody says what it should look like.
 // Lengths are those of a body 1.75 m tall, times the world's seconds. `step` takes it on to a moment, `at` says how it lies, seen from the body, at one just gone by.
+import { COAT } from "../../concept/models/cloaks";
 import { BODY, type Pose, type V3 } from "./stride";
 /** What is needed of a cloak (cloaks.ts, `cloakOf`). */
 export interface Cut { cols: number; rows: number; rest: number[]; cut: number[]; across: number[]; down: number[]; held: number[]; weight: number; /** What hangs at the hip, as bars: from, to (as `rest`), how thick. */ bags: number[]; broad: number }
 /** The hips are so high in `rest`. */
 const HIPS = 0.9, H = 1 / 180, TURNS = 3, KEEP = 1 / 60;
-/** The coat: height over the hips, middle, half as deep, half as wide. */
-const COAT = [[-0.12, 0, 0.158, 0.2], [0.02, 0, 0.15, 0.188], [0.15, 0, 0.142, 0.19], [0.3, 0.004, 0.146, 0.206], [0.43, 0.002, 0.136, 0.215], [0.5, 0, 0.122, 0.17], [0.55, 0, 0.1, 0.115], [0.62, 0, 0.09, 0.092]], GAP = 0.018;
+const GAP = 0.018;
 const BARS = 11;
 /** Where the body is at a moment, in the world: three frames of the trunk (where, and where its x, y and z go: twelve numbers each), then bars (from, to, how thick: seven each). */
 type Shape = Float64Array;
@@ -16,7 +16,7 @@ function shapeOf(o: Pose, bags: number[], to: Shape): Shape {
   const s = Math.sin(o.yaw), c = Math.cos(o.yaw), turn = (v: V3, k: number, w = 1) => { to[k] = s * v[0] + c * v[2] + w * o.at[0]; to[k + 1] = v[1] + w * o.at[1]; to[k + 2] = c * v[0] - s * v[2] + w * o.at[2]; };
   [o.pelvis, o.waist, o.chest].forEach((j, i) => { turn(j.p, i * 12); for (let a = 0; a < 3; a++) turn(j.r[a], i * 12 + 3 + a * 3, 0); });
   let k = 36; const bar = (p: V3, q: V3, r: number) => { turn(p, k), turn(q, k + 3), (to[k + 6] = r), (k += 7); }, on = (j: { p: V3; r: [V3, V3, V3] }, x: number, y: number, z: number): V3 => [0, 1, 2].map((a) => j.p[a] + j.r[0][a] * x + j.r[1][a] * y + j.r[2][a] * z) as V3;
-  for (const f of [0, 1]) { const e = f ? -1 : 1; bar(on(o.chest, 0, BODY.shoulder[1] - BODY.chest + 0.03, 0.03 * e), o.upper[f].p, 0.07), bar(o.upper[f].p, o.fore[f].p, 0.072), bar(o.fore[f].p, on(o.fore[f], 0, -0.27, 0), 0.062), bar(o.thigh[f].p, o.shin[f].p, 0.088), bar(o.shin[f].p, on(o.shin[f], 0, -0.34, 0), 0.066); }
+  for (const f of [0, 1]) { const e = f ? -1 : 1; bar(on(o.chest, 0, BODY.shoulder[1] - BODY.chest + 0.03, 0.03 * e), o.upper[f].p, 0.07), bar(o.upper[f].p, o.fore[f].p, 0.072), bar(o.fore[f].p, on(o.fore[f], 0, -0.27, 0), 0.062), bar(o.thigh[f].p, o.shin[f].p, 0.095), bar(o.shin[f].p, on(o.shin[f], 0, -0.34, 0), 0.066); }
   for (let i = 0; i < bags.length; i += 7) bar(on(o.pelvis, bags[i], bags[i + 1] - HIPS, bags[i + 2]), on(o.pelvis, bags[i + 3], bags[i + 4] - HIPS, bags[i + 5]), bags[i + 6]);
   return to;
 }

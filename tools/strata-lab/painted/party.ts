@@ -2,7 +2,7 @@
 // Vista." docs/strata-floating-islands.md.) From behind as a rule, along the way itself, for the eye goes there some metres up anyway; beside a bridge, out over what it goes over, while they cross it. One shot goes over into the other
 // slowly, and nothing is ever cut. Behind `?party` until the owner has seen it. Arithmetic only: metres of the world, x east, z north; seconds.
 import type { Deck } from "./decks";
-import { PARTY as WHO } from "../concept/models/painted-party";
+import { THREE as WHO } from "../concept/models/travellers";
 import type { Moment } from "./herd";
 import { bonesOf } from "./motion/skin";
 import { Walker } from "./motion/body";

@@ -18,7 +18,7 @@ export class Bare {
   private parts: { m: THREE.Mesh; of: (o: Pose) => { p: V3; r: M3 } }[] = [];
   constructor(scene: THREE.Scene, readonly size: number, colour: string, other = colour) {
     const mat = (c: string) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, side: THREE.DoubleSide }), A = mat(colour), B = mat(other), add = (g: THREE.BufferGeometry, m: THREE.Material, of: (o: Pose) => { p: V3; r: M3 }) => { const x = new THREE.Mesh(g, m); x.matrixAutoUpdate = false; x.frustumCulled = false; x.castShadow = true; scene.add(x); this.parts.push({ m: x, of }); };
-    add(block([[-0.11, 0, 0.05, 0.07], [-0.07, 0, 0.1, 0.15], [0, 0, 0.115, 0.165], [0.07, 0, 0.1, 0.15], [0.14, 0.005, 0.09, 0.135]]), A, (o) => o.pelvis); add(block([[-0.03, 0.005, 0.088, 0.133], [0.06, 0.005, 0.09, 0.135], [0.14, 0.005, 0.1, 0.15], [0.2, 0.005, 0.11, 0.16]]), A, (o) => o.waist);
+    add(block([[-0.11, 0, 0.05, 0.07], [-0.07, 0, 0.1, 0.15], [0, 0, 0.115, 0.165], [0.07, 0, 0.1, 0.15], [0.14, 0.005, 0.09, 0.135]]), A, (o) => o.pelvis); add(block([[-0.03, 0.005, 0.088, 0.133], [0.06, 0.005, 0.09, 0.135], [0.13, 0.005, 0.092, 0.142], [0.17, 0.005, 0.085, 0.13]]), A, (o) => o.waist);
     add(block([[-0.03, 0.005, 0.1, 0.152], [0.05, 0.01, 0.118, 0.172], [0.12, 0.008, 0.12, 0.185], [0.175, 0, 0.1, 0.18], [0.215, -0.005, 0.07, 0.12], [0.24, -0.005, 0.055, 0.06], [0.3, 0.005, 0.05, 0.052]]), A, (o) => o.chest);
     add(block([[0.0, 0.0, 0.048, 0.05], [0.04, 0.012, 0.055, 0.052], [0.075, 0.025, 0.08, 0.06], [0.12, 0.02, 0.095, 0.072], [0.17, 0.012, 0.1, 0.077], [0.215, 0.008, 0.09, 0.07], [0.245, 0.004, 0.055, 0.045]]), A, (o) => o.head);
     for (const f of [0, 1] as const) {
