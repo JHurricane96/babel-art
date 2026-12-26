@@ -1,4 +1,4 @@
-// The cloaks of the three travellers (painted-party.ts). Each is cut flat, as a tailor would, laid round the neck of one who stands still, and let fall: its folds are those of the cloth and nobody drew them.
+// The cloaks of the three travellers (travellers.ts). Each is cut flat, as a tailor would, laid round the neck of one who stands still, and let fall: its folds are those of the cloth and nobody drew them.
 // Who moves the cloth (../../painted/motion) starts from `rest`, keeps the lengths `across` and `down` (and those of `cut` from corner to corner), and holds the points `held` to the chest.
 //
 // Everything in metres of a body 1.75 m tall: x ahead, y up (the hips at 0.9), z to their right. A cloak is a grid: columns from its left front edge round the back to its right front edge, rows from the collar down.
@@ -54,18 +54,16 @@ interface Cut {
 
 // ---- The body under it.
 
-/** The coat in rows: height over the hips, middle, half as deep, half as wide (people.ts, `coatTop`). */
-const COAT = [
-    [-0.12, 0, 0.158, 0.2],
-    [0.02, 0, 0.15, 0.188],
-    [0.15, 0, 0.142, 0.19],
-    [0.3, 0.004, 0.146, 0.206],
-    [0.43, 0.002, 0.136, 0.215],
-    [0.5, 0, 0.122, 0.17],
-    [0.55, 0, 0.1, 0.115],
-    [0.62, 0, 0.09, 0.092],
-  ],
-  coat = (y: number) => {
+/** The bones of the three (travellers.ts), a grown man's: hip joint to the side, thigh, shin, ankle over the ground, from the ankle back to the heel and ahead to the ball, shoulder joint from the hips, upper arm, forearm to the middle of the hand, and up the back: waist, chest, neck. */
+export const MAN = { hip: 0.092, thigh: 0.435, shin: 0.425, ankle: 0.08, heel: 0.062, ball: 0.135, shoulder: [-0.015, 0.462, 0.186] as V3, upper: 0.305, fore: 0.335, waist: 0.12, chest: 0.3, neck: 0.56 };
+/** The coat in rows: height over the hips, middle, how far to the front, to the back, half as wide. */
+export const TORSO = [
+  [-0.17, 0, 0.142, 0.15, 0.206], [-0.1, -0.002, 0.13, 0.148, 0.199], [-0.02, -0.002, 0.117, 0.133, 0.184], [0.06, 0, 0.108, 0.111, 0.166], [0.11, 0.002, 0.106, 0.103, 0.16], [0.18, 0.002, 0.111, 0.107, 0.166], [0.27, 0, 0.124, 0.116, 0.181],
+  [0.36, -0.003, 0.132, 0.122, 0.192], [0.42, -0.007, 0.125, 0.12, 0.195], [0.47, -0.012, 0.104, 0.109, 0.184], [0.505, -0.014, 0.084, 0.094, 0.146], [0.535, -0.014, 0.07, 0.078, 0.1], [0.56, -0.012, 0.063, 0.07, 0.074], [0.59, -0.01, 0.06, 0.066, 0.066],
+];
+/** The same as the cloth feels it: height, middle, half as deep, half as wide. */
+export const COAT = TORSO.map(([y, x, f, b, w]) => [y, x + (f - b) / 2, (f + b) / 2, w]);
+const coat = (y: number) => {
     let i = 0;
     while (i < COAT.length - 2 && y > COAT[i + 1][0]) i++;
     const [a, b] = [COAT[i], COAT[i + 1]], t = clamp((y - a[0]) / (b[0] - a[0]));
@@ -73,17 +71,17 @@ const COAT = [
   };
 /** How the coat is at a height over the hips: its middle, half as deep, half as wide. */
 export const girth = (y: number): [number, number, number] => { const [, m, d, w] = coat(y); return [m, d, w]; };
-const JOINT: V3 = [-0.012, HIPS + 0.469, 0.172],
+const JOINT: V3 = [MAN.shoulder[0], HIPS + MAN.shoulder[1], MAN.shoulder[2]],
   sided = (p: V3, s: number): V3 => [p[0], p[1], p[2] * s];
 /** Shoulders, arms a little out, legs. */
 const LIMBS: Bar[] = [1, -1].flatMap((s): Bar[] => {
-  const elbow: V3 = [-0.075, HIPS + 0.207, 0.29], wrist: V3 = [0.05, HIPS - 0.08, 0.27];
+  const elbow: V3 = [-0.07, HIPS + 0.17, 0.25], wrist: V3 = [0.02, HIPS - 0.145, 0.265];
   return [
-    [[-0.005, HIPS + 0.5, 0.03 * s], sided(JOINT, s), 0.072],
-    [sided(JOINT, s), sided(elbow, s), 0.076],
-    [sided(elbow, s), sided(wrist, s), 0.07],
-    [[0, HIPS - 0.02, 0.095 * s], [0.01, HIPS - 0.42, 0.13 * s], 0.095],
-    [[0.01, HIPS - 0.42, 0.13 * s], [-0.02, 0.08, 0.15 * s], 0.07],
+    [[-0.012, HIPS + 0.49, 0.06 * s], sided(JOINT, s), 0.058],
+    [sided(JOINT, s), sided(elbow, s), 0.066],
+    [sided(elbow, s), sided(wrist, s), 0.058],
+    [[0, HIPS - 0.02, 0.092 * s], [0.01, HIPS - 0.43, 0.12 * s], 0.1],
+    [[0.01, HIPS - 0.43, 0.12 * s], [-0.02, 0.05, 0.135 * s], 0.075],
   ];
 });
 /** Point k of P out of the body and what hangs on it, `gap` m off; true if it was in it. */
@@ -171,12 +169,12 @@ const worn = (c: V3, o: { u: number; h: number; s: number }, dust: V3, up: numbe
 };
 /** Both front corners rounded away: `near` m long at the edge, `far` in the middle. */
 const cutaway = (near: number, far: number, by = 0.26) => (q: number) => lerp(near, far, smooth(0, by, Math.min(q, 1 - q)) ** 0.8);
-/** The bag at the hip, as cloth feels it: how far round (radians from ahead, to their right positive), how high over the hips its middle is, half its width, height and depth. */
+/** What hangs at the hip (the bag; then a gourd), as cloth feels it: how far round (radians from ahead, to their right positive), how high over the hips its middle is, half its width, height and depth. */
 export interface Bag { a: number; y: number; w: number; h: number; d: number }
 export const BAGS: Record<string, Bag[]> = {
   "walker-red": [{ a: -2.25, y: -0.07, w: 0.125, h: 0.1, d: 0.042 }],
-  "walker-ochre": [{ a: 2.2, y: -0.08, w: 0.15, h: 0.125, d: 0.052 }],
-  "walker-blue": [{ a: 1.85, y: -0.08, w: 0.105, h: 0.08, d: 0.036 }],
+  "walker-ochre": [{ a: 2.35, y: -0.08, w: 0.14, h: 0.125, d: 0.052 }, { a: -2.3, y: -0.12, w: 0.04, h: 0.07, d: 0.05 }],
+  "walker-blue": [{ a: 2.3, y: -0.08, w: 0.105, h: 0.08, d: 0.036 }],
 };
 /** Where a bag is: its middle, outward, along. */
 export function bagAt(b: Bag, broad = 1): { c: V3; o: V3; w: V3 } {
@@ -188,19 +186,19 @@ const CUTS: Record<string, Cut> = {
   // long, wide, to the middle of the calf, clasped under the throat; a dark border with one pale thread over it
   "walker-red": {
     cols: 23, rows: 17, round: [-0.62, 0.62 - 2 * Math.PI], off: 0.016, high: (a) => lerp(0.475, 0.565, smooth(0.5, 1.5, Math.abs(a > -Math.PI ? a : a + 2 * Math.PI))),
-    fan: 2.2, folds: 1.7, long: cutaway(0.5, 1.1), weight: 1.1, under: 3, bags: barsOf("walker-red"), lining: hex("#5b2622"),
+    fan: 2.7, folds: 1.7, long: cutaway(0.5, 1.1), weight: 1.1, under: 3, bags: barsOf("walker-red", 0.98), lining: hex("#5b2622"),
     dye: (o) => { const c = worn(MADDER, o, hex("#8d7258"), 0.3); return o.h < 0.075 ? tone(c, 0.62) : o.h < 0.092 ? mix(c, hex("#d8b98a"), 0.75) : c; },
   },
   // broad and heavy, to the knee, off an old blanket: two dark woven stripes along the hem
   "walker-ochre": {
     cols: 23, rows: 14, round: [-0.85, 0.85 - 2 * Math.PI], off: 0.02, high: (a) => lerp(0.47, 0.56, smooth(0.7, 1.6, Math.abs(a > -Math.PI ? a : a + 2 * Math.PI))),
-    fan: 1.7, folds: 1.45, long: cutaway(0.42, 0.93), broad: 1.07, weight: 1.5, bags: barsOf("walker-ochre", 1.07), lining: hex("#77592c"),
+    fan: 2.15, folds: 1.45, long: cutaway(0.42, 0.93), broad: 1.09, weight: 1.5, bags: barsOf("walker-ochre", 1.09), lining: hex("#77592c"),
     dye: (o) => { const c = worn(OCHRE, o, hex("#8f7a5c"), 0.22); return (o.h > 0.05 && o.h < 0.082) || (o.h > 0.115 && o.h < 0.17) ? mix(c, hex("#4d3524"), 0.85) : c; },
   },
   // light and short, over the left shoulder and pinned on the right one: that arm is free, the hem runs up toward it; a pale border all round
   "walker-blue": {
     cols: 25, rows: 13, round: [1.02, 1.12 - 2 * Math.PI], off: 0.016, high: (a) => lerp(0.44, 0.56, smooth(0.55, 1.7, -a) * smooth(-5.3, -4.5, a) + 0.45 * smooth(0.2, 1.02, a) + 0.45 * smooth(-4.7, -5.16, a) * 1),
-    fan: 1.7, folds: 1.6, long: (q) => lerp(0.1, 0.74, smooth(0.16, 0.5, q)) - 0.2 * smooth(0.62, 1, q), weight: 0.72, band: 0.2, bags: barsOf("walker-blue"), lining: hex("#23406a"),
+    fan: 1.95, folds: 1.6, long: (q) => lerp(0.1, 0.74, smooth(0.16, 0.5, q)) - 0.2 * smooth(0.62, 1, q), weight: 0.72, band: 0.2, bags: barsOf("walker-blue", 0.96), lining: hex("#23406a"),
     dye: (o) => { const c = worn(WOAD, o, hex("#77756c"), 0.16); return Math.min(o.h, o.e) < 0.034 ? mix(c, hex("#a9b7bd"), 0.62) : c; },
   },
 };
@@ -233,5 +231,7 @@ export function cloakMesh(c: Cloak, fine = 3): MeshData {
     const id = P.map((row, j) => row.map((p, i) => { const g = norm(cross(sub(P[Math.min(nv, j + 1)][i], P[Math.max(0, j - 1)][i]), sub(row[Math.min(nu, i + 1)], row[Math.max(0, i - 1)]))); return m.v(along(p, g, s > 0 ? 0.003 : -0.003), (s > 0 ? c.tint : c.lining)(i / nu, j / nv), mul(g, s), 0, 1); }));
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) s > 0 ? m.quad(id[j][i], id[j + 1][i], id[j + 1][i + 1], id[j][i + 1]) : m.quad(id[j][i], id[j][i + 1], id[j + 1][i + 1], id[j + 1][i]);
   }
+  // (a triangle keeps its side whatever way it is folded in `rest`: it is drawn in other folds)
+  for (let t = 0; t < m.idx.length; t += 3) m.wound.add(t);
   return m.done();
 }

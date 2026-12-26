@@ -785,7 +785,7 @@ function limb(m: Mesh, j: [V3, V3, V3], rad: [number, number, number], nv: numbe
 }
 
 /** A hand past the cuff, its fingers curled by `curl` radians: a mitten shape, and fingers where it is seen near. */
-function hand(m: Mesh, at: V3, d: V3, sd: number, curl: number, k: number, c: V3, detail: number) {
+export function hand(m: Mesh, at: V3, d: V3, sd: number, curl: number, k: number, c: V3, detail: number) {
   const W: V3 = norm(cross(d, UP)),
     s = Math.hypot(...cross(d, UP)) < 0.2 ? ([1, 0, 0] as V3) : W,
     up = norm(cross(s, d)),
