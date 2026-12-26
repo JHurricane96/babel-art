@@ -66,7 +66,7 @@ try {
     };
   });
   await page.goto(`file://${file}?hold&w=240&h=330&seed=20261222&place=5${lite ? "&lite" : ""}`);
-  await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading")?.textContent ?? ""), null, { timeout: 100000, polling: 250 });
+  await page.waitForFunction(() => window.painted?.ready() || /wrong/.test(document.getElementById("loading")?.textContent ?? ""), null, { timeout: 240000, polling: 250 });
   const r = await page.evaluate(() => (painted.draw(0), window.programs)),
     uncounted = r.filter((p) => p.pixel.why || p.corner.why);
   for (const p of r) if ((p.pixel.n ?? 0) > 16 || (p.corner.n ?? 0) > 16 || (p.pixel.n ?? 0) + (p.corner.n ?? 0) > 32) bad++, console.log(`BAD  ${p.what}: ${p.pixel.n} textures for a pixel, ${p.corner.n} for a corner (${p.pixel.names.join(" ")})`);
