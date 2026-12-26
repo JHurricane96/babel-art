@@ -257,3 +257,4 @@ defect it sees as known or new against this list; whoever fixes one removes it h
   scatter as much). The other countries are alike.
 - **A shore as straight as a ruler for 102 m, 49.76 km of 27 December, red maple lakes** (`tester/straight.ts 20261227 200 100`; suspect: just over the limit, by arithmetic, not looked at).
 - **One thin strip of a tree's shadow is missing for a second at 30x from 30 m up, in low sun** (36.31 km of 27 December, 161 m off; `astray --draw=6 --part=0` on that day, 4 of 10 looks; the same at bce11a3, before the storm). By then the further shadow picture was 18 m and 2.1 degrees of sun old.
+- **An animal stands among the three travellers, perhaps through one of them, before the caves** (36.32 km of the trial day, 1x, some 14 to 21 s on from 36.30; suspect, seen in small pictures only: `acts/shots.strip.js`, FROM = 36300; 26 December). Grazing herds are not told where the three walk.
