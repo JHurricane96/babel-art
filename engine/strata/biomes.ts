@@ -339,7 +339,7 @@ export const BIOMES: BiomeDef[] = [
   b(Z.ALPINE, "High meadows", { ground: "grass", grass: "#76914c", earth: "#8b8478", leaf: "#3f5f3a", bloom: "#6f5fc4", shrubs: 0.02, broad: 0, pines: 0.004, flowers: 0.03, tufts: 0.6, tall: 1, trees: "spruce 3, pine 1", bushes: "heather 1" }),
   b(Z.OCEANIC, "Cavern woods", { ground: "moss", grass: "#54733e", earth: "#6b6355", leaf: "#3d5f3c", pines: 0.045, broad: 0.014, shrubs: 0.09, logs: 0.006, tufts: 0.4, tall: 2, trees: "spruce 4, birch 1, pine 2", bushes: "fern 4" }),
   b(Z.OCEANIC, "Glowing caves", { ground: "soil", earth: "#6d6878", grass: "#4b7c86", leaf: "#4b7c86", tufts: 0, tall: 1, bushes: "" }),
-  b(Z.MONSOON, "Water meadows", { ground: "grass", grass: "#86a04c", earth: "#8c7454", leaf: "#4f8a3c", bloom: "#e6c6dc", flowers: 0.02, reeds: 0.12, shrubs: 0.004, broad: 0, tufts: 0.7, tall: 2, trees: "palm 1", bushes: "fern 1" }),
+  b(Z.MONSOON, "Water meadows", { ground: "grass", grass: "#86a04c", earth: "#8c7454", leaf: "#4f8a3c", bloom: "#e6c6dc", flowers: 0.05, reeds: 0.16, shrubs: 0.004, broad: 0, tufts: 0.7, tall: 2, trees: "palm 1", bushes: "fern 1" }),
 ];
 
 /** A colour that stands for a biome on maps: its ground, its trees, or its grass. */
