@@ -71,8 +71,9 @@
 //   backs   does one walk into dead ends? How many metres of each day one goes back beside one's own way, by arithmetic, in seconds and without a page (--days=7 --most=300)
 //   jolts   is the camera ever thrown up or down on the walk, and does the view ever turn by jerks? The whole road of so many days, frame by frame, by arithmetic with the page's own code, in seconds and without a page (--days=3 --paces=1,6,30 --starts=4: from so many places some metres apart)
 //   stalls  does the page hold still for a moment while it lays the land after coming to a place? Its own work a frame, without the drawing, for so many seconds of a walk; what took long is named (--place=1 or --at=km --pace=6 --s=30; --most=100 ms). And is anything built made more than once?
+//   ends    does the walk end where the bar does, and does "Walk" begin the day anew from there? Without drawing, some 20 s for each pace (--paces=1,6,30; LANDS=new for a trial day)
 //   time    walks in real time, drawing: how long each frame takes, and which are late (only means something on a real card)
-//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|backs|looks|party|leaps|decks|stalls|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
+//   node walk.mjs way|seams|pops|first|lacks|blanks|hidden|clouds|versions|storm|book|herds|sites|birds|skies|find|light|land|grass|look|film|parts|same|echo|triangles|passes|late|test|welcome|jolts|backs|looks|party|leaps|decks|stalls|ends|time... [--seed=YYYYMMDD] [--place=N] [--pace=6] [--km=3] [--w=] [--h=] [--s=60] [--out=PATH] [--lite: as on a phone] [--patient: the choosing spread over frames, as on the page] [--as=COMMIT: the page as it was there, to measure what a change does]
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -2304,6 +2305,23 @@ try {
       }, [Number(opt("place", 1)), Number(opt("pace", 6)), Number(opt("s", 30)), most, Number(opt("at", 0))]);
     tell(!r.out.length, `the page's own work takes at most ${r.long.toFixed(0)} ms a frame, in ${r.n} frames${r.whole ? `, all laid after ${(r.whole / 1000).toFixed(0)} s` : " (NOT ALL LAID YET: --s= longer)"}; over ${most}: ${r.out.join("; ") || "none"}`);
     tell(!r.again.length, `what is built is made once: ${r.again.length ? `made again and again: ${r.again.join(", ")}` : "nothing made twice"}`);
+  }
+  if (what.includes("ends")) {
+    for (const pace of String(opt("paces", "1,6,30")).split(",").map(Number)) {
+      const r = await page.evaluate(async (pace) => {
+        const P = painted, rest = () => new Promise((f) => setTimeout(f, 1)), long = P.long(), v = 1.35 * pace;
+        await P.stand(long - Math.max(12, 5 * v)); P.walk(true, pace);
+        const at0 = P.day(); let most = 0, secs = 0, fastest = 0;
+        // (so long that who does not stop goes well past it; what has to load meanwhile is waited for, and does not count)
+        for (let k = 0, n = Math.round(25 / (1 / 30)); k < n; k++) { const w = P.where(); if (w.room < 320) { P.step(0); await rest(); if (++secs < 3000) k--; continue; } P.step(1 / 30); fastest = Math.max(fastest, P.where().going); most = Math.max(most, P.day()); if (k % 10 === 0) await rest(); }
+        const end = P.where(), still = P.still(), bar = Number(document.getElementById("day").getAttribute("aria-valuenow")), says = document.getElementById("walk").textContent;
+        document.getElementById("walk").click(); let after = P.day(); const t = performance.now();
+        while (performance.now() - t < 60000 && ((after = P.day()) > 500 || P.aim() !== undefined)) { P.step(1 / 30); await new Promise((f) => setTimeout(f, 20)); }
+        return { long, at0, most, day: P.day(), end: end.day, going: end.going, walking: still.walking, says, bar, after, fastest };
+      }, pace);
+      const ok = Math.abs(r.end - r.long) < 3 && r.most < r.long + 1 && r.going < 0.01 && !r.walking && r.after < 500;
+      tell(ok, `at ${pace}x from ${(r.at0 / 1000).toFixed(3)} km: the bar ends at ${(r.long / 1000).toFixed(3)} km, the walk ${r.walking ? `goes on past ${(r.end / 1000).toFixed(3)} km` : `ends at ${(r.end / 1000).toFixed(3)} km`} (${r.going.toFixed(2)} m/s then, ${r.fastest.toFixed(1)} at most; the button says ${r.says}); pressed again, one is at ${(r.after / 1000).toFixed(3)} km`);
+    }
   }
   if (what.includes("time")) {
     const r = await page.evaluate(async ([pace, s]) => {

@@ -1402,6 +1402,8 @@ async function travel(p: Spot, i: number): Promise<boolean> {
 }
 // ---- Seeking --------------------------------------------------------------------------------------------------
 // By the bar under the picture and the buttons beside it (seek.ts), to any metre of the day. A little way on or back lies there already, and is but a step (`hop`); further off is gone to as to a place.
+/** Where the walk ends, along the way (m). */
+const goal = () => Math.min(wayEnd() - 40, wayTo(dayTo()) ?? Infinity);
 /** Where we are being taken to, along the day (m), until we are there: whoever presses again means from there. */
 let aim: number | undefined,
   hopping = false;
@@ -1715,7 +1717,7 @@ function advance(dt: number) {
     while (completing && patient && performance.now() - t < Math.min(250, Math.max(3, 0.14 * pulse)) && (chores.length || arrived.length)) (chores.shift() ?? arrived.shift())!();
     if (sweeping >= 0 || !c) sweep();
   }
-  if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && road1!.to < dayEnd() - 1) void find().catch(fail);
+  if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && road1!.to < Math.min(dayEnd(), dayLong + 5000) - 1) void find().catch(fail);
   // (nothing to do for a second, and we stand and look: the next place, then)
   // (and let go of if we set out before it is whole)
   if (walkOn && fore && !fore.done && queue.length) (fore = fore.whole ? fore : undefined), purge();
@@ -1746,7 +1748,10 @@ function walk(dt: number) {
     dz = pz - origin.z - eye.z,
     off = Math.hypot(dx, dz);
   // (set out or stop within a second or two, not at once; wait where there is no land yet, or if we have strayed)
-  const clear = room() > 300 && along < wayEnd() - 40 && off < Math.max(12, v * 1.2);
+  // (and come to a halt where the bar ends: one went on for as long as there was land, 20 km past it, the owner, 2026-12-26. There the walk is over, and who walks on begins the day anew)
+  const last = goal(),
+    clear = room() > 300 && along + 0.8 * going < last && off < Math.max(12, v * 1.2);
+  if (along > last - 2 && going < 0.3 && aim === undefined) (walkOn = false), (going = 0), shown();
   going += ((clear ? v : 0) - going) * (1 - Math.exp(-dt / 0.8));
   if (!clear && off < 12) note("waiting");
   along = Math.min(wayEnd(), along + going * dt);
@@ -1939,6 +1944,7 @@ press("walk", () => {
   walkOn = frozen || !walkOn;
   freeze(false);
   shown();
+  if (walkOn && way.length > 1 && along > goal() - 4) void seek(0).catch(fail);
 });
 /** Stop everything, so that the page takes no more of the machine than a picture would: no frame is asked for, and the workers are given nothing more to do. Or go on. */
 function freeze(on: boolean) {
