@@ -6,7 +6,6 @@ import { deckMost, onStones } from "../decks";
 import { PARTY, Party } from "../party";
 import { dayOf } from "../road";
 import { openDay } from "./opened";
-import { recorded } from "./recorded";
 const DT = 1 / 30, smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, turned = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function leaps(file: string, { blind = false } = {}) {
   const { road: R } = openDay(file), at = (s) => pointAt(R.way, R.at, Math.max(0, s)), out = [];
@@ -20,7 +19,7 @@ export function leaps(file: string, { blind = false } = {}) {
       feet = (p, r) => p.all.forEach((o) => { for (const c of o.w.contacts) { const k = beside(c.x * o.size, c.z * o.size); if (k > r.off) (r.off = k), (r.where = `${((c.x * o.size - ax) * u[0] + (c.z * o.size - az) * u[1]).toFixed(1)} m on`); } });
     // over all of it at one pace
     for (const v of [1.15, 3, 6]) {
-      const p = new Party(at, recorded()), r = { km, what: `at ${v} m/s`, near: 9, turn: 0, back: 0, off: 0, fast: 0, behind: 0, stood: 0 };
+      const p = new Party(at), r = { km, what: `at ${v} m/s`, near: 9, turn: 0, back: 0, off: 0, fast: 0, behind: 0, stood: 0 };
       let t = 0, was;
       for (let us = d.from - 60, u; us < d.to + 40; us += u * DT) {
         // (we go no faster over the stones than the page has us)
@@ -43,7 +42,7 @@ export function leaps(file: string, { blind = false } = {}) {
     for (const [v0, v1] of [[1.15, 0], [6, 0], [1.15, 6], [6, 1.15], [0, 1.15], [0, 0]]) {
       const r = { km, what: v0 ? `from ${v0} to ${v1} m/s` : `put there standing${v1 ? `, then on at ${v1} m/s` : ""}`, places: 0, off: 0, going: 0, fast: 0 };
       for (let from = d.from - 22; from < d.to - 10; from += 3.4) {
-        const p = new Party(at, recorded()); let t = 0, us = from - 6 * v0, was; r.places++;
+        const p = new Party(at); let t = 0, us = from - 6 * v0, was; r.places++;
         const long = !v1 ? 780 : 480;
         for (let k = 0; k < long; k++) {
           const v2 = k * DT < (v0 ? 6 : 2) ? v0 : v1, v = v2 > 0.3 && us > d.from - 22 && us < d.to ? deckMost(d, v2) : v2; us += v * DT; t += DT; p.step(t, DT, us, v, 1e9, asked); feet(p, r);

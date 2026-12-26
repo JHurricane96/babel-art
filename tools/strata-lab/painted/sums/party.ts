@@ -11,7 +11,6 @@ import { opensTo } from "../regions";
 import { clearOf, comes, dayOf, goes, stretch } from "../road";
 import { site } from "../sites";
 import { openDay } from "./opened";
-import { recorded } from "./recorded";
 const DT = 1 / 30, UP = 4.6, DEG = 180 / Math.PI, turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How far a place is from a triangle. */
 function off(p, a, b, c) {
@@ -53,7 +52,7 @@ export function party(file, paces, from = 0, to = 1e9, /** The camera asks nobod
   for (const pace of paces) {
     const track = [];
     const most = 1.35 * pace, under = (s) => (x, z) => footing(R, s, x, z, H(x, z)), stridden = (s, v) => goes(R, s, stride(under(s), onWay, s, v, most), most), behind = (s) => comes(R, s), tread = (x, z, s) => trodden(under(s), x, z) + UP,
-      glide = new Glide(), gaze = new Gaze(), them = new Party(onWay, recorded()), escort = new Shots(), scout = new Scout(onWay, (m) => { const [a, b] = onWay(m); return footing(R, m, a, b, H(a, b)); }, H), taken = [], end = Math.min(all - 60, to);
+      glide = new Glide(), gaze = new Gaze(), them = new Party(onWay), escort = new Shots(), scout = new Scout(onWay, (m) => { const [a, b] = onWay(m); return footing(R, m, a, b, H(a, b)); }, H), taken = [], end = Math.min(all - 60, to);
     let along = from, going = 0, [x, z] = onWay(from), n = 0, was, v0, seen = 0, low = 1e9, lowAt = 0, fast = 0, y = under(from)(x, z) + UP, beside = 0; const jolts = [], lost = [], hidden = []; let asked1 = 0, hid = 0;
     gaze.yaw = glance(x, z, (m) => onWay(from + m)).yaw;
     const free = (m, side, far) => { if (blind) return far; const [ax, az] = onWay(m - 6), [bx, bz] = onWay(m + 6), [cx, cz] = onWay(m), l = Math.hypot(bx - ax, bz - az) || 1, h = Math.max(under(m)(cx, cz) + 3, y - 1); let r = 0; for (let d = 1.5; d <= far; d += 1.5) { if (H(cx + ((bz - az) / l) * side * d, cz - ((bx - ax) / l) * side * d) > h - 2.6 || (houses.some(([a, b, q]) => (a - cx - ((bz - az) / l) * side * d) ** 2 + (b - cz + ((bx - ax) / l) * side * d) ** 2 < (q + 2) ** 2))) break; r = d; } return r; };

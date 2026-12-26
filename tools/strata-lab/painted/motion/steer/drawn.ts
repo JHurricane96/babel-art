@@ -10,18 +10,22 @@ const by = (r: M3, v: V3): V3 => [0, 1, 2].map((i) => r[0][i] * v[0] + r[1][i] *
 const PARTS = (o: Pose): Joint[] => [o.pelvis, o.waist, o.chest, o.head, o.thigh[0], o.thigh[1], o.shin[0], o.shin[1], o.foot[0], o.foot[1], o.toe[0], o.toe[1], o.upper[0], o.upper[1], o.fore[0], o.fore[1]];
 interface Moment { t: number; at: V3; yaw: number; r: M3[]; /** The ankles in the world. */ ank: [V3, V3]; down: [boolean, boolean] }
 export class Drawn {
+  /** How long what was is kept (s). */ keeps = 0.1;
   private seen: Moment[] = []; /** How surely each foot stands (1: it does). */ stood: [number, number] = [1, 1];
   constructor(readonly m: Mover) { this.fresh(); }
   /** After somebody was put somewhere else. */
   fresh() { this.seen = []; const a = this.moment(); for (let t = -2 * HALF - 2 * H; t < -1e-9; t += H) this.seen.push({ ...a, t: a.t + t }); this.seen.push(a); }
   private moment(): Moment { const m = this.m, o = m.pose(), s = Math.sin(o.yaw), c = Math.cos(o.yaw), w = (p: V3): V3 => [o.at[0] + s * p[0] + c * p[2], o.at[1] + p[1], o.at[2] + c * p[0] - s * p[2]]; return { t: m.t, at: o.at, yaw: o.yaw, r: PARTS(o).map((j) => j.r as M3), ank: [w(o.foot[0].p), w(o.foot[1].p)], down: [m.feet[0].down, m.feet[1].down] }; }
-  step(dt: number, wish: Wish) { const n = Math.max(1, Math.round(dt / H)); for (let i = 0; i < n; i++) this.m.step(dt / n, wish), this.seen.push(this.moment()); while (this.seen.length > 3 && this.seen[1].t < this.m.t - 2 * HALF) this.seen.shift(); }
-  pose(): Pose {
-    const S = this.seen, now = this.m.t - HALF; let sum = 0, yaw = 0; const at: V3 = [0, 0, 0], R: number[][] = PARTS_N.map(() => [0, 0, 0, 0, 0, 0]), stood: [number, number] = [0, 0];
-    for (let i = 0; i < S.length; i++) { const q = S[i], u = (q.t - now) / HALF; if (Math.abs(u) >= 1) continue; const w = (1 + Math.cos(Math.PI * u)) * ((i + 1 < S.length ? S[i + 1].t : q.t + H) - (i ? S[i - 1].t : q.t - H)); sum += w; yaw += w * q.yaw; for (let k = 0; k < 3; k++) at[k] += w * q.at[k]; for (let j = 0; j < R.length; j++) { const [x, y] = q.r[j], o = R[j]; for (let k = 0; k < 3; k++) (o[k] += w * x[k]), (o[k + 3] += w * y[k]); } for (const f of [0, 1]) if (q.down[f]) stood[f] += w; }
+  step(dt: number, wish: Wish) { const n = Math.max(1, Math.round(dt / H)); for (let i = 0; i < n; i++) this.m.step(dt / n, wish), this.seen.push(this.moment()); while (this.seen.length > 3 && this.seen[1].t < this.m.t - 2 * HALF - this.keeps) this.seen.shift(); }
+  /** Until when one can ask (the mover's own time). */
+  get known() { return this.m.t - HALF; }
+  pose(at_ = this.known): Pose {
+    const S = this.seen, now = Math.max(S[0].t + HALF, Math.min(this.known, at_)); let sum = 0, yaw = 0; const at: V3 = [0, 0, 0], R: number[][] = PARTS_N.map(() => [0, 0, 0, 0, 0, 0]), stood: [number, number] = [0, 0];
+    let first = 0; { let a = 0, b = S.length - 1; while (a < b) { const c = (a + b) >> 1; if (S[c].t < now - HALF) a = c + 1; else b = c; } first = a; }
+    for (let i = first; i < S.length; i++) { const q = S[i]; if (q.t > now + HALF) break; const u = (q.t - now) / HALF; if (Math.abs(u) >= 1) continue; const w = (1 + Math.cos(Math.PI * u)) * ((i + 1 < S.length ? S[i + 1].t : q.t + H) - (i ? S[i - 1].t : q.t - H)); sum += w; yaw += w * q.yaw; for (let k = 0; k < 3; k++) at[k] += w * q.at[k]; for (let j = 0; j < R.length; j++) { const [x, y] = q.r[j], o = R[j]; for (let k = 0; k < 3; k++) (o[k] += w * x[k]), (o[k + 3] += w * y[k]); } for (const f of [0, 1]) if (q.down[f]) stood[f] += w; }
     for (let k = 0; k < 3; k++) at[k] /= sum; yaw /= sum; this.stood = [stood[0] / sum, stood[1] / sum]; const r = R.map((o) => square([o[0], o[1], o[2]], [o[3], o[4], o[5]]));
     // the moment itself, for the feet that stand
-    let i = 1; while (i < S.length - 1 && S[i].t < now) i++; const a = S[i - 1], b = S[i], k = clamp((now - a.t) / Math.max(1e-6, b.t - a.t)), s = Math.sin(yaw), c = Math.cos(yaw), own = (w: V3): V3 => { const x = w[0] - at[0], z = w[2] - at[2]; return [s * x + c * z, w[1] - at[1], c * x - s * z]; };
+    let i = Math.max(1, first); while (i < S.length - 1 && S[i].t < now) i++; const a = S[i - 1], b = S[i], k = clamp((now - a.t) / Math.max(1e-6, b.t - a.t)), s = Math.sin(yaw), c = Math.cos(yaw), own = (w: V3): V3 => { const x = w[0] - at[0], z = w[2] - at[2]; return [s * x + c * z, w[1] - at[1], c * x - s * z]; };
     const J = (p: V3, q: M3): Joint => ({ p, r: q }), P: V3 = [0, BODY.stand, 0], wp = add(P, by(r[0], [0, BODY.waist, 0])), cp = add(wp, by(r[1], [0, BODY.chest - BODY.waist, 0])), np = add(cp, by(r[2], [0, BODY.neck - BODY.chest, 0])), DEG = 180 / Math.PI;
     const o = { at, yaw, pelvis: J(P, r[0]), waist: J(wp, r[1]), chest: J(cp, r[2]), head: J(np, r[3]), pack: J(cp, r[2]), thigh: [], shin: [], foot: [], toe: [], upper: [], fore: [], told: { thigh: [0, 0], knee: [0, 0], tilt: [0, 0] } } as unknown as Pose & Record<"thigh" | "shin" | "foot" | "toe" | "upper" | "fore", Joint[]>;
     for (const f of [0, 1] as const) {
