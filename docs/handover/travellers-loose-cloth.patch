@@ -1,0 +1,31 @@
+diff --git a/tools/strata-lab/painted/motion/cloth.ts b/tools/strata-lab/painted/motion/cloth.ts
+index 5e386bb..60ca86f 100644
+--- a/tools/strata-lab/painted/motion/cloth.ts
++++ b/tools/strata-lab/painted/motion/cloth.ts
+@@ -2,7 +2,7 @@
+ // A net of points in the world: threads that hold when they are pulled and give way when they are pushed together, a weight, the air that every bit of it has to push aside (so that it comes after the body, fills, and beats), and the body under it: trunk, arms and legs
+ // push it out and carry it along. Nobody says what it should look like.
+ // Lengths are those of a body 1.75 m tall, times the world's seconds. `step` takes it on to a moment, `at` says how it lies, seen from the body, at one just gone by.
+-import { COAT } from "../../concept/models/cloaks";
++import { COAT, LOOSE } from "../../concept/models/cloaks";
+ import { BODY, type Pose, type V3 } from "./stride";
+ /** What is needed of a cloak (cloaks.ts, `cloakOf`). */
+ export interface Cut { cols: number; rows: number; rest: number[]; cut: number[]; across: number[]; down: number[]; held: number[]; weight: number; /** What hangs at the hip, as bars: from, to (as `rest`), how thick. */ bags: number[]; broad: number }
+@@ -16,7 +16,7 @@ function shapeOf(o: Pose, bags: number[], to: Shape): Shape {
+   const s = Math.sin(o.yaw), c = Math.cos(o.yaw), turn = (v: V3, k: number, w = 1) => { to[k] = s * v[0] + c * v[2] + w * o.at[0]; to[k + 1] = v[1] + w * o.at[1]; to[k + 2] = c * v[0] - s * v[2] + w * o.at[2]; };
+   [o.pelvis, o.waist, o.chest].forEach((j, i) => { turn(j.p, i * 12); for (let a = 0; a < 3; a++) turn(j.r[a], i * 12 + 3 + a * 3, 0); });
+   let k = 36; const bar = (p: V3, q: V3, r: number) => { turn(p, k), turn(q, k + 3), (to[k + 6] = r), (k += 7); }, on = (j: { p: V3; r: [V3, V3, V3] }, x: number, y: number, z: number): V3 => [0, 1, 2].map((a) => j.p[a] + j.r[0][a] * x + j.r[1][a] * y + j.r[2][a] * z) as V3;
+-  for (const f of [0, 1]) { const e = f ? -1 : 1; bar(on(o.chest, 0, BODY.shoulder[1] - BODY.chest + 0.03, 0.03 * e), o.upper[f].p, 0.07), bar(o.upper[f].p, o.fore[f].p, 0.072), bar(o.fore[f].p, on(o.fore[f], 0, -0.27, 0), 0.062), bar(o.thigh[f].p, o.shin[f].p, 0.095), bar(o.shin[f].p, on(o.shin[f], 0, -0.34, 0), 0.066); }
++  for (const f of [0, 1]) { const e = f ? -1 : 1; bar(on(o.chest, 0, BODY.shoulder[1] - BODY.chest + 0.03, 0.03 * e), o.upper[f].p, LOOSE.shoulder), bar(o.upper[f].p, o.fore[f].p, LOOSE.upper), bar(o.fore[f].p, on(o.fore[f], 0, -0.36, 0), LOOSE.fore), bar(o.thigh[f].p, o.shin[f].p, LOOSE.thigh), bar(o.shin[f].p, on(o.shin[f], 0, -0.34, 0), LOOSE.shin); }
+   for (let i = 0; i < bags.length; i += 7) bar(on(o.pelvis, bags[i], bags[i + 1] - HIPS, bags[i + 2]), on(o.pelvis, bags[i + 3], bags[i + 4] - HIPS, bags[i + 5]), bags[i + 6]);
+   return to;
+ }
+@@ -83,7 +83,7 @@ export class Cloth {
+       if (fast[i]) continue; const k = i * 3; let x = P[k], y = P[k + 1], z = P[k + 2], mx = 0, my = 0, mz = 0, hit = false;
+       // the trunk: seen from the part of it that is as high as the point
+       for (let f = 2; f >= 0; f--) {
+-        const o = f * 12, gx = x - S[o], gy = y - S[o + 1], gz = z - S[o + 2], ly = gx * S[o + 6] + gy * S[o + 7] + gz * S[o + 8]; if (f && ly < 0) continue; const h = ly + (f === 2 ? BODY.chest : f ? BODY.waist : 0); if (h < -0.14 || h > 0.62) break;
++        const o = f * 12, gx = x - S[o], gy = y - S[o + 1], gz = z - S[o + 2], ly = gx * S[o + 6] + gy * S[o + 7] + gz * S[o + 8]; if (f && ly < 0) continue; const h = ly + (f === 2 ? BODY.chest : f ? BODY.waist : 0); if (h < COAT[0][0] || h > 0.62) break;
+         let e = 0; while (e < COAT.length - 2 && h > COAT[e + 1][0]) e++; const a = COAT[e], b = COAT[e + 1], t = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0]))), m = a[1] + (b[1] - a[1]) * t, lx = gx * S[o + 3] + gy * S[o + 4] + gz * S[o + 5] - m, lz = gx * S[o + 9] + gy * S[o + 10] + gz * S[o + 11], dx = a[2] + (b[2] - a[2]) * t + GAP, dz = (a[3] + (b[3] - a[3]) * t) * cut.broad + GAP, q = (lx / dx) ** 2 + (lz / dz) ** 2;
+         if (q < 1 && q > 1e-9) { const g = 1 / Math.sqrt(q) - 1, ax = lx * g, az = lz * g; (x += S[o + 3] * ax + S[o + 9] * az), (y += S[o + 4] * ax + S[o + 10] * az), (z += S[o + 5] * ax + S[o + 11] * az), (mx = V[o] - W[o]), (my = V[o + 1] - W[o + 1]), (mz = V[o + 2] - W[o + 2]), (hit = true); } break;
+       }
