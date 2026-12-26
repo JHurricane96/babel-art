@@ -50,6 +50,8 @@ export interface Stance {
   toes: [number, number];
   /** Where each hand closes. */
   hands: [V3, V3];
+  /** How far each hand is closed: 1.6 (if not given) a fist round something, 0.45 hanging open. The points stay the same ones, so that one can go over into the other. */
+  curl?: [number, number];
 }
 export interface Worker {
   stance: Stance;
@@ -598,7 +600,7 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
   const hands: V3[] = [],
     ref = W?.across ?? Z;
   /** An arm in its sleeve, from the shoulder over the elbow to the wrist, and its hand. */
-  const sleeve = (i: number, top: V3, el: V3, hd: V3, holds: boolean) => {
+  const sleeve = (i: number, top: V3, el: V3, hd: V3, holds: boolean, curl = holds ? 1.6 : 0.55) => {
     const d = norm(sub(hd, el));
     if (detail === 0) loft(m, [ring(top, 0.056, 0.058), ring(el, 0.05, 0.05), ring(hd, 0.042, 0.042, fur ?? undefined)], sides, ref, plain(coat), coat);
     else {
@@ -609,7 +611,7 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
       if (fur) loft(m, [ring(c0, 0.05, 0.05, tone(fur, 0.7)), ring(along(c0, d, 0.012), 0.068, 0.068), ring(along(c1, d, -0.02), 0.072, 0.072), ring(along(c1, d, 0.012), 0.046, 0.046, tone(fur, 0.6))], sides, ref, (_i, a, c) => tone(c, 0.9 + 0.2 * hash(seed, Math.round(a * 40), 3)), fur);
       else loft(m, [ring(c0, 0.05, 0.05, tone(coat, 0.6)), ring(along(c0, d, 0.006), 0.06, 0.06), ring(c1, 0.059, 0.059), ring(along(c1, d, 0.008), 0.042, 0.042, tone(coat, 0.35))], sides, ref, plain(tone(coat, 1.12)), tone(coat, 1.12));
     }
-    hand(m, hd, d, i ? -1 : 1, holds ? 1.6 : 0.55, k, tone(skin, 0.92), detail);
+    hand(m, hd, d, i ? -1 : 1, curl, k, tone(skin, 0.92), detail);
   };
   let staffHand: [number, number] | null = null,
     lampHand: [number, number] | null = null;
@@ -622,7 +624,7 @@ function person(seed: number, P: Params, W?: Worker): { out: MeshData[]; hands: 
       const arm = armOf(S, bent!, i);
       short = Math.max(short, arm.short * k);
       hands.push(P3(...arm.grip));
-      sleeve(i, P3(...arm.top), P3(...arm.elbow), P3(...arm.wrist), true);
+      sleeve(i, P3(...arm.top), P3(...arm.elbow), P3(...arm.wrist), true, S.curl?.[i]);
       continue;
     }
     if (sit) t = [a[0] + 0.3, hipY + 0.1];
