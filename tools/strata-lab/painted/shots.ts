@@ -176,7 +176,7 @@ export class Shots {
   land() { this.on = this.right = this.up = this.beside = this.x = this.z = this.vx = this.vz = this.lift = this.lifts = 0; this.v.fill(0); this.look = { on: 0, right: 0, up: 1.2 }; this.deck = this.shot = undefined; this.hand = 1; this.kept = 99; this.quiet = 9; }
   /** `us`, `them`: how far along the road we and the middle of them are (m); `v`: how fast we go; `free`: how far to a side (1: right) of a place of the road the camera may go without running into something (m); `open`: to which side of a place of the
    * road there is more to see. `high`: how high the walk has the camera over the road (m). */
-  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, room: (m: number, side: number, most: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6, /** They stand at a viewpoint. */ vista?: Vista) {
+  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, room: (m: number, side: number, most: number, /** So much higher than now it may go for it (m). */ lift?: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6, /** They stand at a viewpoint. */ vista?: Vista) {
     // (two metres of air between it and what stands there: beside the last gap of the islands it went by a rock with none, and sailed 27 m up over it)
     const free = (m: number, side: number, most: number) => Math.min(most, Math.max(0, room(m, side, most + 3) - 2));
     const early = 2.2 * v, d = decks?.find((q) => q.to - q.from > 12 && them > q.from - early && them < q.to - Math.min(4, 0.1 * (q.to - q.from))), pace = Math.max(0.5, v);
@@ -186,9 +186,10 @@ export class Shots {
     // (beside a bridge, out over what it goes over, while they cross it. Whoever is over it in a few seconds stays behind, a little to the side: out and round and back again would be a fairground)
     if (vista) {
       // (behind them as they look out, on the side away from it: they stand at the edge of the picture, and it lies beyond them. Where there is no room there it stays on the way right behind them, and looks out all the same: it is the view one has come for, and not them)
-      const far = free(them - 5, -vista.side, 7), off = 1.08;
+      // (the land mostly rises on that side: it goes up over it, `over1`)
+      const far = Math.min(7, Math.max(0, room(them - 5, -vista.side, 10, 3.5) - 2)), off = 1.08;
       (this.shot = undefined), (this.quiet = 0), (this.back = false);
-      (on = them - 7.5 - us), (right = -vista.side * far), (up = 3.6 - high), (beside = 1), (look = { on: -7.5 + 45 * Math.cos(off), right: vista.side * (45 * Math.sin(off) - far), up: -2.5 });
+      (on = them - 7.5 - us), (right = -vista.side * far), (up = 3.6 - high), (beside = 1), (look = { on: -7.5 + 45 * Math.cos(off), right: vista.side * (45 * Math.sin(off) - far), up: 0.4 });
     } else if (d) {
       (this.shot = undefined), (this.quiet = 0);
       const long = (d.to - d.from) / pace, q = smooth(6, 15, long), most = d.kind === "stones" ? 12 : 11, want = 4 + (most - 4) * q, far = Math.min(want, ...[0, 1.5, 3, 4.5].map((t) => free(Math.min(us + this.on + t * v + (t ? 2 : 0), d.to + 22), this.side, most)));

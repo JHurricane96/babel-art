@@ -1634,8 +1634,8 @@ function inTown(x: number, z: number) {
   return !!o && Math.hypot(x - o.x, z - o.z) < TOWN.half + 12;
 }
 /** How far to a side of a place of the road (m along it) the camera may go, as high as it is now: well over the ground, and into no tree. */
-function free(m: number, side: number, most: number) {
-  const s = alongOf(stones, m), [ax, az] = onWay(s - 6), [bx, bz] = onWay(s + 6), [x, z] = onWay(s), l = Math.hypot(bx - ax, bz - az) || 1, y = Math.max(under(s)(x, z) + 3, cam.position.y - 1);
+function free(m: number, side: number, most: number, /** So much higher than now it may go. */ lift = 0) {
+  const s = alongOf(stones, m), [ax, az] = onWay(s - 6), [bx, bz] = onWay(s + 6), [x, z] = onWay(s), l = Math.hypot(bx - ax, bz - az) || 1, y = Math.max(under(s)(x, z) + 3, cam.position.y - 1) + lift;
   // (and into no house: over the low ones it may go, but there is nothing to see from there)
   const near = works.all.filter(({ site: w }) => w.kind !== "isle" && Math.hypot(w.x - x, w.z - z) < w.r + most + 6).flatMap(({ site: w }) => w.clear.filter((o) => o[2] > 0.8));
   let far = 0;
