@@ -172,7 +172,7 @@ export class Party {
     const over = !!this.all[i].over;
     let w = v > 0.12 ? (off < (v > 2.2 ? -9 : -2.2) ? 0 : v * (1 + 0.05 * Math.sin(t * 0.31 + 2.1 * i)) + Math.max(-(v > 2.2 ? 0.36 : 0.55) * v, Math.min((over ? 0.6 : 0.45) * v + 0.35, 0.5 * off))) : off > 0.9 ? Math.min(off > 5 ? 3 : 1.35, 0.6 * off) : 0;
     // (on the stones there is no room to go side by side)
-    if (over && i) { const room = this.all[i - 1].g.s * this.all[i - 1].size - s; if (room > -1 && room < 2.2) w *= Math.max(0, Math.min(1, (room - 1.2) / 1)); }
+    if (over && i) { const room = this.all[i - 1].g.s * this.all[i - 1].size - s; if (room > -1 && room < 3.2) w *= Math.max(0, Math.min(1, (room - 2.1) / 1.1)); }
     return Math.min(w, Math.max(1.2 * v, 8.6));
   }
   /** How far along one of them should be, when the first is there. */
