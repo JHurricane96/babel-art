@@ -342,19 +342,15 @@ function settle(w: World2D, route: Route): Uint8Array {
     there = (k: number) => highs[k].length > 0,
     pts = Array.from({ length: Math.floor((route.parts[route.parts.length - 1].to + 3000) / 200) }, (_, i) => pointAt(route.coarse, route.coarseAt, Math.min(route.coarseAt[route.coarseAt.length - 1], route.from + i * 200))),
     far = new Float32Array(K).fill(1e9),
-    partAt = (m: number) => route.parts.find((p) => p.to >= m) ?? route.parts[route.parts.length - 1],
-    /** By how much (m) nearer a stretch of the way counts: what is laid along it keeps the land about its own way, at its borders (the flooded forest lost 850 m of its road there, the islands 700) and where the way comes back not far off. */
-    before = pts.map((_, i) => (BYWAY[REGIONS[partAt(i * 200).region].name] ? 1000 : 0));
+    partAt = (m: number) => route.parts.find((p) => p.to >= m) ?? route.parts[route.parts.length - 1];
   for (let k = 0; k < K; k++) {
     if (!there(k)) continue;
     const x = X(k % (m + 1), Math.floor(k / (m + 1))) * w.cell,
       z = (n - Y(k % (m + 1), Math.floor(k / (m + 1)))) * w.cell;
-    let at = 0,
-      least = 1e9;
+    let at = 0;
     pts.forEach(([a, b], i) => {
       const d = Math.hypot(a - x, b - z);
-      if (d < far[k]) far[k] = d;
-      if (d - before[i] < least) (least = d - before[i]), (at = i * 200);
+      if (d < far[k]) (far[k] = d), (at = i * 200);
     });
     // along the way: as the day has it
     if (far[k] < 2700) kind[k] = partAt(at).region;
@@ -400,6 +396,32 @@ function settle(w: World2D, route: Route): Uint8Array {
     if (own !== undefined) blob[k] = blob[own];
     else (blob[k] = size.length), size.push(0);
     size[blob[k]]++;
+  }
+  // Beside the way itself (some 900 m) each country has just the stretch the day gives it; only further off do its borders go by the pieces. (Those are 1.5 km wide: the flooded forest had lost 850 m of its own road to its neighbour, the islands 700, and
+  // on 27 December 2026, where the way came back 2.5 km off, the giant forest had taken 900 m out of the middle of the pass, and the road fell 170 m there.)
+  {
+    const R = 900 / w.cell, near = new Float32Array(N).fill(1e9), own = new Int32Array(N).fill(-1);
+    pts.forEach(([a, b], i) => {
+      const u = a / w.cell, v = n - b / w.cell;
+      for (let y = Math.max(0, Math.floor(v - R - 2)); y <= Math.min(n - 1, v + R + 2); y++)
+        for (let x = Math.max(0, Math.floor(u - R - 2)); x <= Math.min(n - 1, u + R + 2); x++) {
+          const d = Math.hypot(x + 0.5 + 2.4 * (vnoise(x / 6, y / 6, seed + 13) - 0.5) - u, y + 0.5 + 2.4 * (vnoise(x / 6, y / 6, seed + 14) - 0.5) - v);
+          if (d < R && d < near[y * n + x]) (near[y * n + x] = d), (own[y * n + x] = partAt(i * 200).region);
+        }
+    });
+    for (let c = 0; c < N; c++) {
+      if (own[c] < 0 || wet(c) || kind[piece[c]] === own[c]) continue;
+      // (it joins the nearest piece of its country, and lies as high as that)
+      let best = 4000 / w.cell, k1 = -1;
+      const gi = Math.floor((c % n) / P), gj = Math.floor(Math.floor(c / n) / P);
+      for (let j = Math.max(0, gj - 3); j <= Math.min(m, gj + 3); j++)
+        for (let i = Math.max(0, gi - 3); i <= Math.min(m, gi + 3); i++) {
+          const k = j * (m + 1) + i, d = Math.hypot(X(i, j) - (c % n), Y(i, j) - Math.floor(c / n));
+          if (there(k) && kind[k] === own[c] && d < best) (best = d), (k1 = k);
+        }
+      if (k1 >= 0) piece[c] = k1;
+    }
+    for (let c = 0; c < N; c++) for (const d of [1, n]) if (c + d < N && piece[c] !== piece[c + d]) touch[piece[c]].add(piece[c + d]), touch[piece[c + d]].add(piece[c]);
   }
   const at = new Uint8Array(N);
   for (let c = 0; c < N; c++) if (!wet(c)) at[c] = kind[piece[c]] + 1;
@@ -822,10 +844,11 @@ const fire: Shape = (x, z, base) => {
       if (Math.abs(off) * d < wide + 20) S.hot = true;
     }
   });
-  round(x, z, 610, 296, 0.45, 2, (_dx, _dz, d, dice) => {
+  round(x, z, 610, 296, 0.45, 2, (dx, dz, d, dice) => {
     const R = 70 + 70 * dice(0),
       H = 22 + 40 * dice(1);
-    if (d < R) cone = Math.max(cone, d < R * 0.2 ? H * 0.62 - H * 0.3 * (1 - (d / (R * 0.2)) ** 2) : H * (1 - (d - R * 0.2) / (R * 0.8)) ** 1.25 * 0.94);
+    // (none on the way itself: it went straight over one, 60 m up a slope of 1.6 and down again, 29 December 2026, 26.16 km)
+    if (d < R && offWay(x - dx, z - dz) > R + 45) cone = Math.max(cone, d < R * 0.2 ? H * 0.62 - H * 0.3 * (1 - (d / (R * 0.2)) ** 2) : H * (1 - (d - R * 0.2) / (R * 0.8)) ** 1.25 * 0.94);
   });
   h += cone;
   if (runs) {
@@ -847,7 +870,7 @@ const fire: Shape = (x, z, base) => {
   }
   return base + h;
 };
-/** The day's way through the ice (world metres), and how far the middle of a block lies from it: one right by it stood before the camera like a wall. */
+/** The day's way through the ice and the fire land (world metres), and how far the middle of a block or a cone lies from it: one right by it stood before the camera like a wall. */
 let icyWay: [number, number][] = [];
 const fromWay = new Map<number, number>();
 function offWay(cx: number, cz: number) {
@@ -1200,7 +1223,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         r = L.route!;
       ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a, TOLD[REGIONS[p.region].name]), side: sideOf(L.seed, p.region) });
     }
-    if (p.region === AT["Blue ice"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
+    if (p.region === AT["Blue ice"] || p.region === AT["Fire land"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
     if (p.region === AT["Sand dunes"])
       for (const u of [0.36, 0.72]) {
         const s = L.route!.from + begun + (p.to - begun) * u,

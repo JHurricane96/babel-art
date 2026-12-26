@@ -63,6 +63,12 @@ if (!isMainThread) {
       land.dams = dams;
       ask({ type: "land", data: land });
     }
+    // (and eased under it wherever it is still too steep to walk)
+    const { eased } = ask({ type: "eased", road, places: spots });
+    if (eased.length) {
+      land.eased = eased;
+      ask({ type: "land", data: land });
+    }
     const { plots } = ask({ type: "plots", road, places: spots, seed });
     parentPort.postMessage({ seed, file: deflateRawSync(ask({ type: "pack", day: { land, spots, road, plots } }).bytes, { level: 9 }), views: spots.length });
   });
