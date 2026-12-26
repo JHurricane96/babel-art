@@ -163,6 +163,8 @@ export class Party {
   seen = 0;
   /** So far before whoever walks at `v` they go. */
   static lead = (v: number) => 17 + 0.6 * Math.min(v, 8.5);
+  /** What part of our pace (1: all) we go at, so that they are not left behind: over the stones between the islands they need longer than we do at 3x, and we were 70 m past them, into the rock, while they still leapt. */
+  wait(us: number, going: number) { if (this.then === undefined) return 1; const lag = Party.lead(going) - MIDDLE - (this.mid() - us); return lag < 5 ? 1 : 1 - 0.85 * smooth(5, 17, lag); }
   /** We are somewhere else at once. */
   land() { this.then = undefined; }
   /** `going`: how fast we go; 0 and they come to a stand where they are, and wait till we have come up. */
