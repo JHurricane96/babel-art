@@ -36,4 +36,6 @@ walk.mjs blanks --patient --lite --pace=30 --seed=20261224
 walk.mjs still --painted --at=11.9 --seed=20261224 --w=1472 --h=751 "--with=&further=1&fine=1" --most=1.5 --out=still
 # And after a jump, how far one gets in each second: some 1.3 m at 1x and 8 m at 6x. (2026-12-26: a version was offered in which one crawled at a seventh of that after every click on the bar; every check had said ok, for none asked how far it had come: "3 m on at 6x".)
 #   node tools/strata-lab/painted/tester/run.mjs pace '{"at":[[10,1],[10,6],[24,3]]}' --seed=DAY
+# And whether anything pops up in the walker's own view. BY ITSELF, never with other checks in one go: after them it sees nothing and says ok (2026-12-26: 0 squares where there were 1158). `astray` looks only at the ground's shadows, not at what pops up.
+#   walk.mjs own --at=7.5,14.2,22.5,30.5 --pace=6 --s=4 --patient --seed=DAY      (hold it against the version the owner has: some faint squares there are in every one)
 # (visit.mjs runs with every build, before this list: it builds a page itself, which a version looked at with --of cannot)

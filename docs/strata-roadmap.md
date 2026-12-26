@@ -27,8 +27,8 @@ the new biomes, verticality and the camera angles (i.e. new features) over fixin
    islands (one goes up and down again), the walk ends where the bar ends, the view stays under a roof of rock, no road like a wall. Beside the road each country has just the stretch the day gives it (`sums/own.ts`), and no day folds back along its own way.
    Checked on the owner's laptop, which is the first choice for whatever draws (their word, 26 December). As fast as `main`. `main` waits until the camera is on the integration page too (the owner, 26 December, 11:37 UTC).
    **On `vista-staging` since 26 December, waiting for "Bring it in" (`items/camera-batch`): the three travelers and their camera on every day** ("probably good enough to include in the integration page, but we should keep improving the animations", 12:46 UTC), with the owner's four points of that
-   note, feet on the rock as it is drawn (`painted/leapstones.ts`, `sums/solid.ts`), cloaks drawn to the hem, and no steep road any more (`painted/eased.ts`). They cost 1 to 3 ms a picture on the laptop.
-   **For the trial page:** the flooded forest's ways in and out as "the meadow that drowns", which the owner chose from three sketches (`DROWNS` in `newlands.ts`; `LANDS=new` only until they have seen it).
+   note, feet on the rock as it is drawn (`painted/leapstones.ts`, `sums/solid.ts`), cloaks drawn to the hem, and no steep road any more (`painted/eased.ts`). They cost 1 to 3 ms a picture on the laptop; the speed pass, in the same version, gives 1 to 6 back.
+   **On the trial page since 26 December, 14:58 UTC (`items/flood-ways` asks):** the flooded forest's ways in and out as "the meadow that drowns", which the owner chose from three sketches (`DROWNS` in `newlands.ts`; `LANDS=new` only until they have seen it).
    **What comes first now** (the owner, 26 December, 00:37 UTC): how the three move ("fluid and realistic, no choppy transitions, they need to have some weight too", cloaks that flutter) "and good camera angles next, before looking too closely at the new
    biomes, so this is becoming a blocker". Movement: the concept session. The camera in the page: the lead, in `painted/shots.ts` (class `Shots`, in place of `Escort`): it looks at the land ahead and takes six shots by itself, after the films: out over a ledge, up where the land falls away, low
    under a wall, along beside them, close, high; one at a time, with a rest behind them between. `walk.mjs party` holds it against the whole road (trial day: no jolt at 1x, 3x and 6x) and prints where it takes which; `acts/shots.look.js` draws one of each. The owner
@@ -36,8 +36,10 @@ the new biomes, verticality and the camera angles (i.e. new features) over fixin
 2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
 3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
 
-4. **The speed programmer and the tester are awake for one pass each** (the owner, 2026-12-26, asked for optimization and testing "especially on the new biomes now"): the tester walks the trial day with all seven new countries, the speed programmer
-   takes the giant forest, then the slowest of the new countries (not the flooded forest: its ways in and out are new). Then both pause again: waking an idle session rereads its whole memory. The lead runs the fixed checks (`painted/gate.txt`) before anything goes to integration.
+4. **The speed programmer and the tester were woken for one pass each** (the owner, 2026-12-26, asked for optimization and testing "especially on the new biomes now"), and pause again after it: waking an idle session rereads its whole memory. The lead runs the fixed checks
+   (`painted/gate.txt`) before anything goes to integration, and says there what each of them does and does not look at. (On 26 December a version was offered before that list had run on it; the tester found that one crawled in it after every click on the bar.)
+   Speed: the same picture, value for value, 3 to 6 ms faster in the giant forest (43 to 37, 61 to 55 on their laptop) and 0.6 to 3.4 in the others (how: `painted/README.md`, "Only what is in the picture is drawn"). The forest is still the slowest.
+   Left: the three travelers' cloaks and steps, 3 to 4 ms of the processor. It is in the version with the travelers.
 5. **The party becomes three adults** (the owner, 10:32 UTC). Films of the camera work first (concept session), then a test page.
 
 ## How we work

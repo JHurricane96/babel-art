@@ -108,8 +108,11 @@ export interface Box {
 const WOOD_DEEP = 5990;
 /** From which part of their half width the sharp shadows begin to give way to the far ones. */
 const GIVES = 0.6;
+// (On Windows every look into a picture is made for a small square of points at once, to tell which of its smaller versions to take; so one that stands behind an `if` is made whatever the `if` says, unless the shader names
+// the version itself. None of these has smaller ones: `textureLod(..., 0.0)` gives the same, and what need not be asked is not. In the giant forest 2 to 4 ms of 35.)
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll(/texture2D\( (\w+), uv(\.xy)? \)/g, "textureLod( $1, uv$2, 0.0 )");
 /** What stands far off throws its shadow: `woods(where)`, how much sun is left there, from the two pictures of all that stands. (The land asks for it, and the sea of cloud.) */
-const WOODS = `float woodL(vec3 u, vec2 tile, float lift) { float s = 0.0; vec2 n = vec2(textureSize(woodT, 0)); for (int i = 0; i < 4; i++) s += step(u.z - lift, texture2D(woodT, (tile + u.xy) / vec2(2.0, 3.0) + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n).r); return 0.25 * s; }
+const WOODS = `float woodL(vec3 u, vec2 tile, float lift) { float s = 0.0; vec2 n = vec2(textureSize(woodT, 0)); for (int i = 0; i < 4; i++) s += step(u.z - lift, textureLod(woodT, (tile + u.xy) / vec2(2.0, 3.0) + (vec2(float(i & 1), float(i >> 1)) - 0.5) * 1.2 / n, 0.0).r); return 0.25 * s; }
 float wood1(vec3 u, vec2 tile) { return woodL(u, tile, tile.y < 0.5 ? woodLift.x : woodLift.y); }
 // (the further range; and both, by which of its pictures the nearer one is asked. A new picture comes in over the one before: when they changed at once, some shadow or other jumped every 24 m)
 // (toward the outer end of the further one they pale: they ended there at a line, some 1.1 km ahead, that went on by 45 m at a time)
@@ -119,12 +122,12 @@ float wood2(vec3 w, float use) { vec3 u = (woodM[int(use + 0.5)] * vec4(w, 1.0))
 float woods(vec3 w) { float s = wood2(w, woodOn.x); return woodIn.x < 1.0 ? mix(wood2(w, 1.0 - woodOn.x), s, woodIn.x) : s; }`;
 const SUNAT = `${PAST} uniform sampler2D woodT; uniform highp sampler2DArray hillsT; uniform vec4 layer; uniform vec2 turned; uniform mat4 woodM[6]; uniform vec4 figIn[2]; uniform vec4 woodOn; uniform vec2 woodIn; uniform vec2 woodLift; uniform vec3 nearX, nearY; uniform vec4 passing, nearAt, gap; uniform vec4 g0, g1;
 float inside1(vec4 g, vec2 p) { vec2 f = (p - g.xy) / (g.z * g.w); vec2 e = smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f); return e.x * e.y; }
-float hills1(vec2 u) { return mix(texture(hillsT, vec3(u, layer.w)).r, texture(hillsT, vec3(u, layer.y)).r, turned.y); }
+float hills1(vec2 u) { return mix(textureLod(hillsT, vec3(u, layer.w), 0.0).r, textureLod(hillsT, vec3(u, layer.y), 0.0).r, turned.y); }
 // (a wall is all but upright: one point of the grid has its foot and its rim, lit or not as a whole, and the shade on it had steps for an edge. A wall some way off goes by how high up the shade reaches, asked a
 // little out from it, or it would stand in its own light. The ground says where that is (how much, and which way is out); all else goes by its place)
 float upright = 0.0; vec2 aside = vec2(0.0);
-float walls(float y, vec2 u, vec2 which, float over) { vec2 z = vec2(texture(hillsT, vec3(u, which.x)).g, texture(hillsT, vec3(u, which.y)).g); z = smoothstep(-5.0, 5.0, y - z); return mix(z.x, z.y, over); }
-float hills0(vec2 u) { return mix(texture(hillsT, vec3(u, layer.z)).r, texture(hillsT, vec3(u, layer.x)).r, turned.x); }
+float walls(float y, vec2 u, vec2 which, float over) { vec2 z = vec2(textureLod(hillsT, vec3(u, which.x), 0.0).g, textureLod(hillsT, vec3(u, which.y), 0.0).g); z = smoothstep(-5.0, 5.0, y - z); return mix(z.x, z.y, over); }
+float hills0(vec2 u) { return mix(textureLod(hillsT, vec3(u, layer.z), 0.0).r, textureLod(hillsT, vec3(u, layer.x), 0.0).r, turned.x); }
 ${WOODS}
 // (animals and people, in the third row: they move, so theirs are drawn anew every frame. Until they were, a herd had no shadow till it came into the sharp ones' square)
 float figure1(vec3 w, int i) { vec3 u = (woodM[4 + i] * vec4(w, 1.0)).xyz; vec4 g = i == 0 ? figIn[0] : figIn[1]; return all(greaterThan(u.xy, g.xy)) && all(lessThan(u.xy, g.zw)) ? woodL(u, vec2(float(i), 2.0), i == 0 ? woodLift.x : woodLift.y) : 1.0; }
@@ -132,12 +135,15 @@ float figures(vec3 w) { vec2 u = abs((woodM[4] * vec4(w, 1.0)).xy - 0.5); float 
 float sunAt(vec3 w, float near) { vec2 p = vec2(w.x, -w.z); float k = 1.0, e1 = inside1(g1, p), e0 = inside1(g0, p); vec2 u1 = (p - g1.xy) / (g1.z * g1.w), u0 = (p - g0.xy) / (g0.z * g0.w);
   if (e1 > 0.0) { if (upright < 1.0) k = hills1(u1); if (upright > 0.0) k = mix(k, walls(w.y, u1 + 1.5 * aside / g1.w, layer.wy, turned.y), upright); k = mix(1.0, k, e1); }
   if (e0 > 0.0) { float h = upright < 1.0 ? hills0(u0) : 1.0; if (upright > 0.0) h = mix(h, walls(w.y, u0 + 4.0 * aside / g0.w, layer.zx, turned.x), upright); k = mix(k, h, e0); }
+  // (behind a hill no more need be asked)
+  if (k <= 0.0) return 0.0;
   // (beyond the sharp ones: all that stands there, in two pictures, one of some hundred metres round what we look at and one as far as woods are seen)
   if (woodOn.z > 0.5) { vec3 o = w - nearAt.xyz; // (what lies outside the sharp picture as the sun sees it, too: from high up the ground below did, and had no shadows at all)
     float far = smoothstep(nearAt.w * ${GIVES.toFixed(2)}, nearAt.w * 0.99, max(max(abs(o.x), abs(o.z)), max(abs(dot(o, nearX)), abs(dot(o, nearY)))));
-    if (far > 0.0) { float s = min(woods(w), figures(w));
+    if (far > 0.0) { float s = woods(w); if (s > 0.0) s = min(s, figures(w));
       near = mix(near, woodOn.w + (1.0 - woodOn.w) * s, far); } }
   k *= near; // (one goes over into the other. Both lay on the ground in full where they meet, and it went dark there and light again as one came nearer: the owner's films, 2026-12-24)
+  if (k <= 0.0) return 0.0;
   vec2 q = (w.xz + here - blow * windT * passing.z) / passing.x; float c = 0.64 * vn3(vec3(q, passing.w)) + 0.36 * vn3(vec3(q * 2.3 + 7.0, passing.w + 4.0 + windT * 0.02));
   c += gap.w * exp(-dot(w.xz - gap.xy, w.xz - gap.xy) / (gap.z * gap.z));
   if (squall.w > 0.0) k *= pastStorm(w.xz - cameraPosition.xz);

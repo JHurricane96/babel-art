@@ -9,9 +9,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { type Journey, pointAt } from "../../vista/journey";
-import { setLand, shaped } from "../../vista/land";
+import { onTop, setLand, shaped } from "../../vista/land";
 import { type Day, unpack } from "../pack";
 import { shapeOf, withTables } from "../regions";
+import { clearOf, stretch } from "../road";
+import { site } from "../sites";
 
 /** The day's journey as the page has it, from where the day begins; and how far it goes (m). */
 export interface Opened extends Day {
@@ -38,3 +40,7 @@ export function openDay(file: string, day?: string): Opened {
     journey: Journey = { coarse: [pointAt(r.coarse, r.coarseAt, from), ...r.coarse.slice(k)], coarseAt: [0, ...r.coarseAt.slice(k).map((s) => s - from)], stops: [] };
   return { ...d, journey, end: journey.coarseAt[journey.coarseAt.length - 1] };
 }
+
+/** What stands at one of a day's places, as the page has it built (worker.ts, `aloft`): what is on the floating islands stands on top of them. (Asked without that it stood 380 m lower, in the valley, and `touch` said nobody walks through anything there: a gate stood across the way with
+ * its two pillars one behind the other, and the picture went black for four seconds. The tester, 2026-12-26.) */
+export const siteOf = (R, q) => { const make = () => site(stretch(R, q.s), q.seed, q.as, false, q.nth, clearOf(R, q.s)); return /^(isle|ropes|stones)\b/.test(q.as ?? q.kind) ? make() : onTop(make); };

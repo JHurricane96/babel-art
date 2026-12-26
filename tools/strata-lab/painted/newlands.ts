@@ -246,7 +246,7 @@ declare const MEADOW: boolean;
 export const DROWNS = typeof MEADOW !== "undefined" ? MEADOW : (globalThis as { process?: { env?: Record<string, string> } }).process?.env?.LANDS === "new";
 /** Metres in from the nearer of its two ends. */
 export const floodIn = (s: number) => Math.min(s, LONG - s);
-const GIANTS: readonly (readonly [number, number])[] = [[70, -190], [165, 118], [262, -84], [330, 205], [405, 62], [452, -165], [528, -48], [566, 128], [622, -122], [676, 44], [724, -62], [748, 160]];
+const GIANTS: readonly (readonly [number, number])[] = [[-262, 74], [-148, -58], [-40, 92], [96, -76], [188, 66], [262, -84], [330, 205], [405, 62], [452, -165], [528, -48], [566, 128], [622, -122], [676, 44], [724, -62], [748, 160]];
 /** Whether its half-grown trees may stand there: not before the wood itself begins. */
 export const floodYoung = (s: number) => !DROWNS || floodIn(s) > 760;
 /** Where a tree of it may stand (0 to 1): in stands some twenty to forty metres across, each of a few trees, with open water between them. (Its floor and its mud lie as if the wood were everywhere: `floodWood`. A tree every 12 m
@@ -271,7 +271,11 @@ export const flood: NewShape = ({ x, z, base, s, d }) => {
   // the drowned stair is built (the artist's `drownedstair`, marks.ts): the floor lies level and low under it
   h = lerp(h, -2.6, smooth(38, 31, Math.hypot(s - FLOOD.stair[0], d - FLOOD.stair[1])));
   const u = floodIn(s);
-  if (DROWNS) { const t = smooth(-120, 780, u + 130 * (vnoise(d / 190, 3.5, 591) - 0.5)), m = lerp(1.7, -2.1, t) + 5.2 * (fbm(x / 64, z / 64, 592, 3) - 0.5); h = lerp(m, h, smooth(700, 960, u)); }
+  if (DROWNS) {
+    // (ponds from the very first metres on, some of them right beside the way: without them it was half a kilometre of lawn before the first water)
+    const t = smooth(-120, 780, u + 130 * (vnoise(d / 190, 3.5, 591) - 0.5)), m = lerp(1.7, -2.1, t) + 5.2 * (fbm(x / 64, z / 64, 592, 3) - 0.5), pond = smooth(0.54, 0.68, vnoise(x / 44, z / 44, 594) + 0.1 * (vnoise(x / 11, z / 11, 595) - 0.5)) * smooth(-10, 70, u);
+    h = lerp(lerp(m, Math.min(m, -1.1), pond), h, smooth(700, 960, u));
+  }
   // the bank one walks on, three to eight metres wide, its edges eaten away; a channel through it now and then
   const k = Math.floor(s / FLOOD.channel), m = Math.min(...[k - 1, k, k + 1].map((q) => Math.abs(s - floodPlanks(q) - 5 * Math.sin(d / 21)))), W = 0.5 + 0.16 * (vnoise(x / 4, z / 4, 580) - 0.5);
   // (it goes down into the water as a flat beach, and only then to the bottom: broken off steeply, its edge was a row of black holes)

@@ -144,6 +144,8 @@ const COVER: Record<string, Rule[]> = {
   "High meadows": [TUSSOCK(0.25), MOSS(0.2)],
   "Misty moor": [COTTON(0.5), TUSSOCK(0.5), BRACKEN(0.3), MOSS(0.15)],
   "Flooded forest": [LOTUS(0.9), LILIES(0.8)],
+  // (and where its ends are dry, for water cannot stand between two countries: white tufts and high plumes, or it is a lawn)
+  "Water meadows": [LOTUS(0.9), LILIES(0.8), drift("cottongrass", 0.75, [0.5, 0.85], [4, 12], 0.42), l("pampas", 23, 0.42, [1.7, 2.7], { n: [2, 6], spread: 5, patch: [60, 0.5], near: 290 })],
   "Floating islands": [TUSSOCK(0.35)],
 };
 const RULES: Record<string, Rule[]> = {
