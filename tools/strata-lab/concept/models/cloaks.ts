@@ -44,6 +44,8 @@ interface Cut {
   weight: number;
   /** Rows that lie under something stiff in the middle of the back (a hood), and are fast there too, with the collar's. */
   under?: number;
+  /** The band over the chest is fast with its first three rows as far as this (q), so that it does not fold up under the chin. */
+  band?: number;
   bags: Bar[];
   /** `h`: metres from the hem, `e`: metres from the nearer front edge, `s`: metres along the collar's line from the middle of the back. */
   dye(o: { u: number; v: number; h: number; e: number; s: number }): V3;
@@ -198,7 +200,7 @@ const CUTS: Record<string, Cut> = {
   // light and short, over the left shoulder and pinned on the right one: that arm is free, the hem runs up toward it; a pale border all round
   "walker-blue": {
     cols: 25, rows: 13, round: [1.02, 1.12 - 2 * Math.PI], off: 0.016, high: (a) => lerp(0.44, 0.56, smooth(0.55, 1.7, -a) * smooth(-5.3, -4.5, a) + 0.45 * smooth(0.2, 1.02, a) + 0.45 * smooth(-4.7, -5.16, a) * 1),
-    fan: 1.7, folds: 1.6, long: (q) => lerp(0.13, 0.74, smooth(0.14, 0.5, q)) - 0.2 * smooth(0.62, 1, q), weight: 0.72, bags: barsOf("walker-blue"), lining: hex("#23406a"),
+    fan: 1.7, folds: 1.6, long: (q) => lerp(0.1, 0.74, smooth(0.16, 0.5, q)) - 0.2 * smooth(0.62, 1, q), weight: 0.72, band: 0.2, bags: barsOf("walker-blue"), lining: hex("#23406a"),
     dye: (o) => { const c = worn(WOAD, o, hex("#77756c"), 0.16); return Math.min(o.h, o.e) < 0.034 ? mix(c, hex("#a9b7bd"), 0.62) : c; },
   },
 };
@@ -214,7 +216,7 @@ export function cloakOf(name: string, seconds = 5, wind?: (t: number) => V3): Cl
     },
     o: Cloak = {
       cols: n, rows: R, rest: P, cut: Array.from({ length: R }, (_, j) => cut.map((q) => q[j]).flat()).flat(), across: [], down: [], colour: [], tint: dye,
-      lining: (u, v) => tone(mix(c.lining, dye(u, v), 0.25), 0.9 + 0.1 * Math.sin(u * 47)), held: Array.from({ length: n * 3 }, (_, k) => k).filter((k) => k < n || (c.under ?? 0) > Math.floor(k / n) && Math.abs((k % n) / (n - 1) - 0.5) < 0.22), weight: c.weight,
+      lining: (u, v) => tone(mix(c.lining, dye(u, v), 0.25), 0.9 + 0.1 * Math.sin(u * 47)), held: Array.from({ length: n * 3 }, (_, k) => k).filter((k) => k < n || (c.under ?? 0) > Math.floor(k / n) && Math.abs((k % n) / (n - 1) - 0.5) < 0.22 || (k % n) / (n - 1) < (c.band ?? 0)), weight: c.weight,
     };
   const far = (A: number[], p: number, q: number, w: number) => Math.hypot(...Array.from({ length: w }, (_, e) => A[p * w + e] - A[q * w + e])), long = (p: number, q: number) => Math.max(far(o.cut, p, q, 2), 0.985 * far(P, p, q, 3));
   for (let j = 0; j < R; j++) for (let i = 0; i < n; i++) { const p = j * n + i; o.colour.push(...dye(i / (n - 1), j / (R - 1))); o.across.push(i + 1 < n ? long(p, p + 1) : 0); o.down.push(j + 1 < R ? long(p, p + n) : 0); }
