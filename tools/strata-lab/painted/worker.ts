@@ -1,7 +1,9 @@
 // The painted page's worker: makes the day's world and land, finds its places, and builds bands of the grids (as Vista's
 // does, ../vista/worker.ts), with few trees left of the many Vista grows.
 import { generateWorld } from "../../../engine/strata/world2d";
-import { TREE_KINDS, hash2 } from "../vista/common";
+import { BIOMES } from "../../../engine/strata/biomes";
+import { KIND, TREE_KINDS, hash2 } from "../vista/common";
+import { rimIn } from "./rims";
 import { buildBand } from "../vista/grids";
 import { type Journey, planJourney, pointAt } from "../vista/journey";
 import { ALOFT } from "../vista/aloft";
@@ -13,7 +15,8 @@ import { landsIn, native } from "./lands";
 import { lowIn } from "./low";
 import { pack, settled, unpack } from "./pack";
 import { climbs } from "./climb";
-import { type Road, dayOf, firstTo, gorge, plots, road, spur } from "./road";
+import { eased } from "./eased";
+import { type Road, dams, dayOf, firstTo, gorge, plots, road, spur } from "./road";
 import { posesOf } from "./poses";
 import { REGIONS, countries as laid, placed, shapeOf, withTables } from "./regions";
 import { LONG } from "./newlands";
@@ -21,15 +24,20 @@ import { countries, show } from "./show";
 import { WAITING, site } from "./sites";
 import { grown } from "./trees";
 import { WADE, coarser, farther } from "./wade";
+import { filler } from "../concept/stage/stormfill";
+import { SHAPE } from "./squallshape";
 
+/** The wood in the ravine before the glowing caves: a thick one, unlike all others. */
+const DEEP = BIOMES.findIndex((b) => b.name === "Cavern woods");
 /** Of Vista's trees, how many stand here: few, so that each is seen (the owner: "like 10x" fewer). They keep together: a wood
  * is where many of its cells keep theirs, with clearings, not an even thinning. */
-export const keeps = (x: number, z: number, wood: number) => {
+export const keeps = (x: number, z: number, wood: number, more = 1) => {
   const c = Math.floor(x / 2),
     r = Math.floor(z / 2);
-  return hash2(c, r, 77) < (wood ? 0.1 : 0.3);
+  return hash2(c, r, 77) < (wood ? 0.1 : 0.3) * more;
 };
 
+let cloud: { key: string; fill: (t: number) => Uint8Array } | undefined;
 /** The land under floating islands, as far as it matters how rough it is: straight across from one side to the other, row by row. */
 function under(h: Float32Array, aloft: Uint8Array, n: number) {
   const o = h.slice();
@@ -117,6 +125,12 @@ function work(job: any) {
   } else if (job.type === "gorge") {
     // a gorge across the road, for the trunk to lie over (worlds.mjs)
     post({ gorge: gorge(job.road, job.places) });
+  } else if (job.type === "dams") {
+    // a dry bank under the road through the rice (worlds.mjs)
+    post({ dams: dams(job.road) });
+  } else if (job.type === "eased") {
+    // the land under the road, where that is too steep to walk (worlds.mjs)
+    post({ eased: eased(job.road, job.places) });
   } else if (job.type === "top") {
     const R = job.road as Road,
       c = R.climbs![job.nth],
@@ -140,7 +154,7 @@ function work(job: any) {
         const at = (Math.round((T[i + 2] - job.spec.z0) / job.spec.cell) - job.r0) * job.spec.n + Math.round((T[i] - job.spec.x0) / job.spec.cell);
         // (on a part that is only sketched: as it will be)
         const q = exact?.(at);
-        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || aloftAt(T[i], T[i + 2])) continue;
+        if (!keeps(T[i], T[i + 2], q?.more().woods ?? b.nrm[at * 4 + 3] ?? 0, ((q?.biome ?? b.kind[at * 2 + 1] ?? 255) & (ALOFT - 1)) === DEEP ? 3.4 : 1) || !clear(way, T[i], T[i + 2], 4.5 + (T[i + 4] === WILLOW ? 0.85 : 0.52) * T[i + 3]) || aloftAt(T[i], T[i + 2])) continue;
         const o = native(q?.biome ?? b.kind[at * 2 + 1] ?? 255, T[i + 4], T[i], T[i + 2]);
         few.push(T[i], T[i + 1], T[i + 2], o.h ? o.h[0] + (o.h[1] - o.h[0]) * hash2(Math.floor(T[i]), Math.floor(T[i + 2]), 343) : T[i + 3], o.kind, T[i + 5]);
       }
@@ -163,7 +177,20 @@ function work(job: any) {
     const lies = b.aloft ? under(b.h, b.aloft, job.spec.n) : b.h;
     if (b.aloft) for (let i = 0; i < b.aloft.length; i++) if (b.aloft[i]) b.kind[i * 2 + 1] === 255 ? (b.kind[i * 2] |= ALOFT) : (b.kind[i * 2 + 1] |= ALOFT);
     delete b.aloft;
+    // (what is planted has asked how deep the water is: from here on a pool's points and the dry ones say how far off its edge is)
+    if (b.shore) for (let i = 0; i < b.shore.length; i++) if (b.kind[i * 2 + 1] !== 255 || b.kind[i * 2] === KIND.POOL) b.nrm[i * 4 + 2] = b.shore[i];
+    delete b.shore;
     post({ band: { ...b, low, off: job.gi < 2 ? coarser(lies, job.spec.n, job.across ? job.spec.cell : 0) : undefined } }, [b.h.buffer, b.nrm.buffer, b.kind.buffer, b.road.buffer, ...(b.trees ? [b.trees.buffer] : []), ...(low ? [low.buffer] : [])]);
+  } else if (job.type === "squall") {
+    // (the storm's cells at one second: some tenth of a second's work. What fills them is kept for as long as the sun stands there)
+    const t0 = performance.now(),
+      key = job.sun.join();
+    if (!cloud || cloud.key !== key) cloud = { key, fill: filler(SHAPE, job.sun) };
+    const data = cloud.fill(job.t).slice();
+    post({ squall: { data, ms: performance.now() - t0 } }, [data.buffer]);
+  } else if (job.type === "rim") {
+    const rims = job.squares.map(([x0, z0, fine]: [number, number, boolean]) => rimIn(x0, z0, job.size, fine ? 1 : 2, fine));
+    post({ rims }, rims.flatMap((r: ReturnType<typeof rimIn>) => (r ? [r.pos.buffer, r.nor.buffer, r.idx.buffer] : [])));
   } else if (job.type === "farther") {
     const world = farther(job.heights, job.spec);
     post({ world }, world.map((o) => o.buffer));

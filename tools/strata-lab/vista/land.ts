@@ -49,8 +49,12 @@ export interface LandData {
   route?: { coarse: [number, number][]; coarseAt: number[]; from: number; parts: { region: number; to: number }[]; led?: [number, number][] };
   /** Paths cut into it, each up to a high place of the day's walk (../painted/climb.ts). */
   climbs?: Climb[];
+  /** Where the road goes up or down too steeply, the land is eased under it (../painted/eased.ts): paths, as the climbs have. */
+  eased?: Climb["path"][];
   /** A gorge cut into it across the road, for a trunk to lie over (../painted/road.ts). */
   gorge?: Gorge;
+  /** Where its road goes through the rice (world metres, piece by piece): a dry bank lies under it there (../painted/regions.ts, `cutInto`). */
+  dams?: [number, number][][];
   /** What setLand works out from the rest (kept with the land once worked out, so the threads it
    * is sent to need not work it out again). */
   derived?: { terr: Float32Array; mesa: Float32Array; bucketN: number; bucketStart: Int32Array; bucketList: Int32Array };
@@ -207,6 +211,8 @@ export interface Shaper {
   level: number;
   lava: boolean;
   glass: boolean;
+  /** How far (m) a place lies inside the edge of a pool whose shore is known as a line (below 0: outside it, by so much); -1e9: there is none. */
+  shore: number;
   /** Too near lava to go. */
   hot: boolean;
   /** Whether a place lies so deep in a country that all of its shape is that country's. */
@@ -277,7 +283,7 @@ export function onTop<T>(f: () => T): T {
 /** Use this land (in each thread that asks). */
 export function setLand(d: LandData) {
   L = d;
-  benches = (d.climbs ?? []).map((c) => new Bench(c));
+  benches = [...(d.climbs ?? []), ...(d.eased ?? []).map((path) => ({ path }))].map((c) => new Bench(c));
   gorge = d.gorge && new Cut(d.gorge);
   WETTOP = new Float32Array(d.n * d.n).fill(-1e9);
   for (let i = 0; i < d.n * d.n; i++)
@@ -342,7 +348,7 @@ export const worldSize = () => (L ? L.n * L.cell : 0);
 /** How far (m) a river wanders from the straight pieces it is kept as (setLand's buckets allow for it). */
 const MEANDER = 62;
 /** What the last ground() call learnt besides the height. */
-export const G = { level: -1e9, river: 1e9, rw: 0, lake: false, sea: false, rough: 0, lava: false, glass: false, hot: false };
+export const G = { level: -1e9, river: 1e9, rw: 0, lake: false, sea: false, rough: 0, lava: false, glass: false, hot: false, shore: -1e9 };
 
 const cr = (p0: number, p1: number, p2: number, p3: number, t: number) =>
   p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
@@ -383,6 +389,19 @@ function lin(A: Float32Array, n: number, u: number, v: number) {
 
 /** The world's own height at a point, with none of the relief that is added to it. */
 export const baseAt = (x: number, z: number) => cubic(L!.h, L!.n, x / L!.cell - 0.5, L!.n - z / L!.cell - 0.5);
+/** The same there, `d` metres on along x, and `d` metres on along z, into `out`: to the bit what `baseAt` gives, for little more than one of them. */
+export function baseRound(x: number, z: number, d: number, out: Float64Array) {
+  const A = L!.h, n = L!.n, c = L!.cell, u = x / c - 0.5, v = n - z / c - 0.5, u1 = (x + d) / c - 0.5, v1 = n - (z + d) / c - 0.5, iu = Math.floor(u), iv = Math.floor(v), one = Math.floor(u1) === iu;
+  const x0 = clampI(iu - 1, n), x1 = clampI(iu, n), x2 = clampI(iu + 1, n), x3 = clampI(iu + 2, n);
+  let a = 0, b = 0, e = 0, f = 0, a1 = 0, b1 = 0, e1 = 0, f1 = 0;
+  for (let k = 0; k < 4; k++) {
+    const y = clampI(iv - 1 + k, n) * n, p = A[y + x0], q = A[y + x1], r = A[y + x2], s = A[y + x3], g = cr(p, q, r, s, u - iu), g1 = one ? cr(p, q, r, s, u1 - iu) : 0;
+    if (k === 0) (a = g), (a1 = g1); else if (k === 1) (b = g), (b1 = g1); else if (k === 2) (e = g), (e1 = g1); else (f = g), (f1 = g1);
+  }
+  out[0] = cr(a, b, e, f, v - iv);
+  out[1] = one ? cr(a1, b1, e1, f1, v - iv) : cubic(A, n, u1, v);
+  out[2] = Math.floor(v1) === iv ? cr(a, b, e, f, v1 - iv) : cubic(A, n, u, v1);
+}
 /** The bank where a lake's or the sea's reach ends (see ground), into BANK: how much the land at
  * (u, v) rises to the water's level (0 to 1), and that level. False where none reaches. */
 const BANK = new Float64Array(2);
@@ -567,6 +586,8 @@ function sharp(x: number, z: number) {
   G.lava = !!own && shaper!.lava;
   G.glass = !!own && shaper!.glass;
   G.hot = !!shaper && shaper.hot;
+  // (and none on what stands higher than the water there, a way's bank)
+  G.shore = !shaper ? -1e9 : own ? shaper.shore : Math.min(shaper.shore, -0.05);
   G.level = level;
   G.river = dr;
   G.rw = rw;

@@ -74,7 +74,7 @@ const HERONS: Group = [["heron", 1, 3]],
     "Bog": "caribou", "Pine and lichen woodland": "caribou", "Fen and reedbed": "deer", "River meadow": "meadow", "Heath and moor": "meadow", "Limestone grassland": "meadow", "Bracken and bluebell glades": "meadow", "Sea cliffs and coastal grass": "ibex", "Prairie": "prairie", "Dense scrub": "ibex", "Bare limestone and herbs": "ibex", "Oleander gully": "ibex", "Steppe in flower": "sage",
     "Grass steppe": "bison", "Sagebrush": "sage", "Salt steppe": "gazelle", "Silt bluffs and ravines": "sage", "Riverside poplars": "bison", "Dune sea": "camel", "Rocky desert": "ibex", "Gravel plain": "dry", "Slickrock canyons": "ibex", "Badlands": "ibex", "Salt pan": "",
     "Dry wash with acacias": "dry", "Oasis": "camel",
-    "Sand dunes": "dunes", "Red rock towers": "mustangs", "Mirror flats": "white", "Golden plains": "savanna", "Jungle towers": "monsoon", "Rice terraces": "paddy", "Fire land": "ash", "Blue ice": "ice", "Poppy hills": "meadow", "Lavender hills": "meadow", "Mustard hills": "meadow", "Green hills": "meadow", "Giant forest": "boreal", "Red maple lakes": "deer", "High peaks": "alpine", "High meadows": "alpine", "Cavern woods": "deer", "Glowing caves": "", "Sea cliffs": "coast", "Tidal sand": "tide", "Fjord": "fjord", "Great canyon": "canyon", "Canyon gardens": "", "Misty moor": "moor", "Flooded forest": "flood", "Floating islands": "coast", "Cloud valley": "", "Gallery forest": "", "Ice sheet": "", "Frozen coast": "",
+    "Sand dunes": "dunes", "Red rock towers": "mustangs", "Mirror flats": "white", "Golden plains": "savanna", "Jungle towers": "monsoon", "Rice terraces": "paddy", "Fire land": "ash", "Blue ice": "ice", "Poppy hills": "meadow", "Lavender hills": "meadow", "Mustard hills": "meadow", "Green hills": "meadow", "Giant forest": "boreal", "Red maple lakes": "deer", "High peaks": "alpine", "High meadows": "alpine", "Cavern woods": "deer", "Glowing caves": "", "Sea cliffs": "coast", "Tidal sand": "tide", "Fjord": "fjord", "Great canyon": "canyon", "Canyon gardens": "", "Misty moor": "moor", "Flooded forest": "flood", "Water meadows": "flood", "Floating islands": "coast", "Cloud valley": "", "Gallery forest": "", "Ice sheet": "", "Frozen coast": "",
   },
   ZONES: Partial<Record<number, string>> = { [ZONE.TUNDRA]: "caribou", [ZONE.BOREAL]: "boreal", [ZONE.ALPINE]: "alpine", [ZONE.OCEANIC]: "deer", [ZONE.CONTINENTAL]: "deer", [ZONE.MEDITERRANEAN]: "deer", [ZONE.SAVANNA]: "savanna", [ZONE.MONSOON]: "monsoon", [ZONE.RAINFOREST]: "jungle", [ZONE.ICE]: "" };
 /** Those that go by, and do not stand about; and who comes in their place where one of them was met but now, or finds no way. */
@@ -98,6 +98,8 @@ export interface Ground {
   kind: (x: number, z: number) => number;
   /** Whether there is only a film of water, that one walks through. */
   film: (x: number, z: number) => boolean;
+  /** Whether that is in a rice field's water. */
+  field: (x: number, z: number) => boolean;
   /** The level (m) of the film that somebody at a place is mirrored in, for us: where they stand, or on the way from there to us. */
   pool: (x: number, z: number) => number | undefined;
   /** Whether there is any round about. */
@@ -166,7 +168,7 @@ class Wayfarer implements Company {
   }
 }
 /** One of the party that walks before us (party.ts), who go where the walk itself has them. */
-export interface Mate { kind: string; at(t: number): Moment }
+export interface Mate { kind: string; size: number; at(t: number): Moment }
 class Member implements Company {
   animals: Company["animals"];
   home = { x: 0, z: 0 };
@@ -316,6 +318,8 @@ export class Herds {
     const h = this.g.height(x, z);
     return !this.g.ledge(x, z) && [r / 2, r].every((d) => Array.from({ length: 8 }, (_, k) => k * 0.785).every((a) => Math.abs(this.g.height(x + d * Math.cos(a), z + d * Math.sin(a)) - h) < 0.35 + 0.75 * d));
   };
+  /** Whether there is no rice field's water within `r` metres: whoever looks out over the fields stands on a bank. (Four stood in the middle of one beside the road's new dry bank, 2026-12-25.) */
+  private dry = (x: number, z: number, r: number) => !this.g.field(x, z) && [0.5 * r, r].every((d) => Array.from({ length: 8 }, (_, k) => k * 0.785).every((a) => !this.g.field(x + d * Math.cos(a), z + d * Math.sin(a))));
   /** Where a wader stands: dry, with water within a few steps. */
   private shore = (x: number, z: number) => {
     const { kind, height } = this.g;
@@ -715,7 +719,7 @@ export class Herds {
             // (on ground that stands up from what lies behind it, so that they are seen against the view)
             up = this.g.height(x, z),
             // (and all of them in the picture: not under its lower edge, where the land falls away before us)
-            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.firm(x, z, 3.2) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
+            v = !this.free(x, z) || !this.free(x + 2, z + 1) || !this.firm(x, z, 3.2) || !this.dry(x, z, 3.2) || this.g.crowns(x, z, 5) > 0 || (here + 4.6 - up) / d > 0.3 || !this.seen(w.x, w.z, x, z, 0.8) ? 0 : 1 + 0.09 * Math.max(-6, Math.min(3, up - here)) + 0.05 * Math.min(8, up - this.g.height(w.x + Math.sin(a) * (d + 30), w.z + Math.cos(a) * (d + 30))) - this.all.filter((h) => Math.hypot(h.herd.home.x - x, h.herd.home.z - z) < 14).length;
           if (v > most) (most = v), (best = [x, z, side]);
         }
         if (best)
@@ -840,7 +844,7 @@ export class Herds {
       for (const o of this.party) {
         const band = this.free1()!;
         band.take(this.want(o.kind)!);
-        this.all.push({ site: -9, s: w.along, herd: new Member(o, large("walker"), now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
+        this.all.push({ site: -9, s: w.along, herd: new Member(o, o.size, now), band, kind: o.kind, who: [hash2(this.all.length, 5, 727)], since: now, next: Infinity, soft: this.met1 });
       }
     const kept: Stand[] = [];
     for (const h of this.all) {
@@ -871,9 +875,19 @@ export class Herds {
     this.n++;
     void dt;
   }
+  /** Where a storm that is coming goes to (radians, from north toward east): nobody then runs toward it, whatever made them run. (The first film of it: horses shied from us, straight at the dark.) */
+  storm?: number;
+  private before(h: Stand, w: Walker, to: number) {
+    for (let k = 0; k < 9; k++) {
+      const a = to + (k % 2 ? 1 : -1) * 0.17 * Math.ceil(k / 2), l = 84 + 24 * hash2(k, h.site, 73);
+      if (h.herd.run!(Math.sin(a) * l, Math.cos(a) * l, w.now)) return (h.next = w.now + 90), true;
+    }
+    return false;
+  }
   /** Away with them, some sixty metres or more: across before us, or away from us. */
   off(h: Stand, w: Walker, across: boolean) {
     if (!h.herd.run) return false;
+    if (this.storm !== undefined) return this.before(h, w, this.storm);
     const from = Math.atan2(h.herd.home.x - w.x, h.herd.home.z - w.z),
       side = Math.sin(from - w.yaw) > 0 ? -1 : 1;
     for (let k = 0; k < 9; k++) {
@@ -883,6 +897,15 @@ export class Herds {
     }
     return false;
   }
+  /** A storm goes `to` there (radians, from north toward east): all that run free run before it, away from it, herd after herd and as often as it takes until the rain is there. */
+  flee(w: Walker, to: number) {
+    for (const h of this.all) {
+      if (!h.herd.run || h.of || h.until !== undefined || w.now < (this.fled.get(h) ?? 0)) continue;
+      if (!this.fled.has(h)) { this.fled.set(h, w.now + 4 * hash2(h.site, 3, 71)); continue; }
+      this.fled.set(h, w.now + (this.before(h, w, to) ? 8 : 2)), (h.next = w.now + 90);
+    }
+  }
+  private fled = new WeakMap<Stand, number>();
   private inView(w: Walker, x: number, z: number) {
     const a = Math.atan2(x - w.x, z - w.z) - w.yaw;
     return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < w.half + 0.12;

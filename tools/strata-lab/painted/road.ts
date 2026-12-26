@@ -144,6 +144,17 @@ export const gorge = (R: Road, places: Spot[]): Gorge | undefined => {
     };
   return gorgeAt(R, ground, dry, (s, x, z) => s > 300 && s < last - 300 && !R.climbs?.some((c) => s > c.from - 300 && s < c.to + 300) && BIOMES[biomeAt(x, z)]?.name === "Giant forest" && places.every((p) => Math.hypot(p.x - x, p.z - z) > 200) && ground(x, z) > 24);
 };
+/** Where a road that is known goes through the rice, and 40 m before and after: whoever grows it walks on a bank between the fields, and so does the road. (Once, when the day's file is made, as the gorge: 2.6 km of the road of 20261225 lay
+ * under two fingers' breadth of water, the Vista lead, 2026-12-25.) */
+export function dams(R: Road): [number, number][][] {
+  const out: [number, number][][] = [], rice = (s: number) => { const [x, z] = pointAt(R.way, R.at, s); return BIOMES[biomeAt(x, z)]?.name === "Rice terraces"; }, end = R.at[R.at.length - 1];
+  let last = -1e9, a = -1;
+  for (let s = 0; s <= end + 20; s += 10) {
+    if (s <= end && rice(s)) (last = s), a < 0 && (a = Math.max(0, s - 40));
+    else if (a >= 0 && (s - last > 80 || s > end)) out.push(piece(R, a, Math.min(end, last + 40)).map(([x, z]): [number, number] => [Math.round(x * 16) / 16, Math.round(z * 16) / 16])), (a = -1);
+  }
+  return out;
+}
 /** Where along the road one is nearest to a place; nothing if it goes by further off than `most`. */
 function nearestOn(R: Road, x: number, z: number, most: number) {
   let s = 0,
@@ -235,7 +246,8 @@ function lay(R: Road, a: number, b: number, path: Way, over: { is: Pick<Deck, "k
 function leapt(ends: [number, number], base: number, at: (s: number, d: number) => [number, number] | undefined, n: number, on: (k: number) => [number, number]): Deck["stones"] {
   const cm = (v: number) => Math.round(v * 100) / 100,
     edges = ends.map((m): [number, number, number, number] => { const [x, z] = at(m, 0)!; return [cm(x), cm(z), cm(onTop(() => ground(x, z))), 1.5]; }),
-    all = [edges[0], ...STONES.map((o): [number, number, number, number] => { const [x, z] = at(o.s, o.d)!; return [cm(x), cm(z), cm(base + o.h), o.r]; }), edges[1]],
+    /* (from the wall's edge to the island's: 2 m less than from edge to edge) */ long = Math.hypot(edges[1][0] - edges[0][0], edges[1][1] - edges[0][1]) * ((BRIDGES[BRIDGES.length - 1][1] - BRIDGES[BRIDGES.length - 1][0]) / (ends[1] - ends[0])),
+    all = [edges[0], ...STONES(long).map((o): [number, number, number, number] => { const [x, z] = at(o.s, o.d)!; return [cm(x), cm(z), cm(base + o.h), o.r]; }), edges[1]],
     line = Array.from({ length: n + 1 }, (_, i): [number, number, number] => {
       const [x, z] = on(i / n);
       let w = 0, y = 0;

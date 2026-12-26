@@ -153,6 +153,22 @@ function peaksOf(E: Edge, size: number, deep: number, ph: number): Point[] {
   return out;
 }
 
+/** A blade of grass from its foot up `p`, `w` half as broad at the foot: three-sided and closed. (The page turns the light of what is seen from behind round, and flat blades were black there: thorns against the sky, the
+ * concept session, 2026-12-25.) It is lit as the turf is it grows from (`nl`), darker at the foot, paler toward the tip. */
+function blade(m: Mesh, p: V3[], w: number, side: V3, nl: V3, c: V3, wind: number, foot = 0.8, tip = 1.22) {
+  const n = p.length - 1, way = norm(sub(p[n], p[0])), face = norm(cross(way, side));
+  let was: number[] | undefined;
+  const from = m.idx.length;
+  p.forEach((v, i) => {
+    const f = i / n, t = tone(c, lerp(foot, tip, f ** 0.8)), W = w * (1 - 0.45 * f);
+    if (i === n) { const top = m.v(v, t, nl, wind, 1); for (let k = 0; k < 3; k++) m.tri(was![k], was![(k + 1) % 3], top); return; }
+    const x = [along(v, side, -W), along(v, side, W), along(v, face, 0.8 * W)].map((q) => m.v(q, t, nl, wind * f * f, 0.8 + 0.2 * f));
+    if (was) for (let k = 0; k < 3; k++) m.quad(was[k], was[(k + 1) % 3], x[(k + 1) % 3], x[k]);
+    was = x;
+  });
+  for (let t = from; t < m.idx.length; t += 3) m.wound.add(t);
+}
+
 /** The turf's edge where one walks close by it, between the corners `Q` where `fine`: earth in a rounded, crumbled lip under the grass, grass that stands along it and hangs over it blade by blade, thin roots below.
  * `rows`: the plainer lip's own points (from the edge itself, down and back in), which it follows, and meets at both ends of a stretch. */
 function fringe(m: Mesh, o: { Q: V3[]; n: V3[]; rows: V3[][]; fine: boolean[]; turf: V3; ph: number }) {
@@ -178,16 +194,12 @@ function fringe(m: Mesh, o: { Q: V3[]; n: V3[]; rows: V3[][]; fine: boolean[]; t
     last ??= column(0, fine[(k + N - 1) % N] ? 1 : 0);
     for (let i = 1; i <= n; i++) { const c = column(i / n, i < n || fine[q] ? 1 : 0); for (let j = 0; j + 1 < c.length; j++) m.quad(last[j], last[j + 1], c[j + 1], c[j]); last = c; }
     // grass: in tufts of unlike size, some standing up along the edge, most leaning out and over it
-    const flat = (p: V3[], w: number, side: V3, nl: V3, c: V3, wind: number, dark: number) => {
-      let u: [number, number] | undefined;
-      p.forEach((v, i) => { const f = i / (p.length - 1), t = tone(c, lerp(dark, 1.12, f)), W = w * (1 - 0.35 * f); if (i === p.length - 1) { m.tri(u![0], m.v(v, t, nl, wind, 1), u![1]); return; } const x: [number, number] = [m.v(along(v, side, -W), t, nl, wind * f * f, 0.75 + 0.25 * f), m.v(along(v, side, W), t, nl, wind * f * f, 0.75 + 0.25 * f)]; if (u) m.quad(u[0], x[0], x[1], u[1]); u = x; });
-    };
     for (let s = 0.4 * h1(k * 3.7 + ph), i = 0; s < L; i++) {
       const e = (x: number) => h1(k * 5.3 + i * 7.9 + x * 3.1 + ph), u = s / L, out = n0(u), side: V3 = [-out[2], 0, out[0]], big = 0.6 + 0.85 * e(1) ** 1.5, c = mix(mix(turf, MOSS, 0.6 * e(2)), STRAW, 0.5 * e(3) ** 3), root = add(add(mix(a, b, u), mul(out, -0.12 + 0.42 * e(4))), [0, -0.02, 0]);
-      for (let g = 0, G1 = 4 + Math.round(5 * e(5)); g < G1; g++) {
-        const f = (x: number) => h1(k * 5.3 + i * 7.9 + g * 13.1 + x * 3.7 + ph), stands = f(1) < 0.3, l = big * (0.45 + 0.5 * f(2)), fan = (g / Math.max(1, G1 - 1) - 0.5) * 1.3 + 0.4 * (f(3) - 0.5), way = norm(add(out, mul(side, fan))), foot = along(root, side, 0.12 * fan + 0.05 * (f(4) - 0.5)),
-          p = stands ? [foot, along(along(foot, UP, 0.62 * l), way, 0.12 * l), along(along(foot, UP, 0.95 * l), way, 0.45 * l)] : [0, 0.3, 0.62, 1].map((t) => along(along(foot, UP, l * (0.3 * t - 1.1 * t * t)), way, 0.72 * l * (1 - (1 - t) ** 1.7)));
-        flat(p, 0.02 + 0.02 * f(5), norm(add(side, mul(out, -fan * 0.6))), norm(add(mul(way, 0.6), [0, 1, 0])), tone(c, 0.86 + 0.3 * f(6)), 0.3, 0.72);
+      for (let g = 0, G1 = 4 + Math.round(4 * e(5)); g < G1; g++) {
+        const f = (x: number) => h1(k * 5.3 + i * 7.9 + g * 13.1 + x * 3.7 + ph), stands = f(1) < 0.3, l = big * (stands ? 0.22 + 0.26 * f(2) : 0.4 + 0.5 * f(2)), fan = (g / Math.max(1, G1 - 1) - 0.5) * 1.3 + 0.4 * (f(3) - 0.5), way = norm(add(out, mul(side, fan))), foot = along(root, side, 0.12 * fan + 0.05 * (f(4) - 0.5)),
+          p = stands ? [foot, along(along(foot, UP, 0.62 * l), way, 0.12 * l), along(along(foot, UP, 0.95 * l), way, 0.45 * l)] : (f(7) < 0.35 ? [0, 0.3, 0.62, 1] : [0, 0.42, 1]).map((t) => along(along(foot, UP, l * (0.3 * t - 1.1 * t * t)), way, 0.72 * l * (1 - (1 - t) ** 1.7)));
+        blade(m, p, 0.011 + 0.01 * f(5), norm(add(side, mul(out, -fan * 0.6))), norm(add(mul(way, 0.3), [0, 1, 0])), tone(c, 0.9 + 0.26 * f(6)), 0.3);
       }
       s += 0.14 + 0.26 * e(6);
     }
@@ -200,8 +212,8 @@ function fringe(m: Mesh, o: { Q: V3[]; n: V3[]; rows: V3[][]; fine: boolean[]; t
     }
     for (let i = 0; i < Math.round(L * 2.2); i++) {
       const e = (x: number) => h1(k * 9.7 + i * 6.1 + x * 4.3 + ph), u = e(1), out = n0(u), side: V3 = [-out[2], 0, out[0]], r = lower(u, 0.15 + 0.85 * e(2)), l = 0.2 + 1.25 * e(3) ** 2.4, x = 0.9 * (e(4) - 0.5), c = tone(mix(ROOT, EARTH[1], 0.6 * e(7)), 0.75 + 0.3 * e(8)), w = 0.009 + 0.012 * e(6), P = (t: number): V3 => along(along(along(r, UP, -l * t), out, 0.05 + 0.13 * Math.sin(2.6 * t) * e(5) - 0.08 * (1 - t)), side, l * (x * t * t + 0.07 * Math.sin(t * 6 + 6 * e(9)) * t));
-      flat([0, 0.3, 0.65, 1].map(P), w, side, out, c, 0.1, 1);
-      if (l > 0.6) flat([0.4, 0.7, 0.95].map((t) => along(P(t), side, (t - 0.4) * l * (x > 0 ? -0.55 : 0.55))), 0.7 * w, side, out, c, 0.1, 1);
+      blade(m, [0, 0.3, 0.65, 1].map(P), w, side, out, c, 0.1, 1, 1.12);
+      if (l > 0.6) blade(m, [0.4, 0.7, 0.95].map((t) => along(P(t), side, (t - 0.4) * l * (x > 0 ? -0.55 : 0.55))), 0.7 * w, side, out, c, 0.1, 1, 1.12);
     }
   }
 }
@@ -399,13 +411,18 @@ const leapstone: Model = (seed, P) => {
   const low = Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU, p = at(a, 1), t = green ? 0.1 + 0.16 * h1(i * 3.3 + ph) : 0.05, [x, z] = edge(a); return [m.v([p[0] * 1.012, p[1] - t, p[2] * 1.012], green ? tone(mix(TURF, ROOT, 0.5), 0.78) : tone(LIGHT[k % 5], 0.85), norm([p[0], -0.1, p[2]]), 0, 0.8), m.v([x * 0.97, p[1] - t - 0.03, z * 0.97], tone(ROOT, 0.6), norm([p[0], -1, p[2]]), 0, 0.5)]; });
   for (let i = 0; i < n; i++) { const q = (i + 1) % n; m.quad(id[rings - 1][i], id[rings - 1][q], low[q][0], low[i][0]); m.quad(low[i][0], low[q][0], low[q][1], low[i][1]); }
   // grass, most at the edge and hanging over it; in the bare ones a tuft or two out of a crack; and roots
-  const blades = Math.round([0, 26, 120][detail] * (green ? 1 : 0.16) * ((long + wide) / 6)), tuft = TAU * h1(ph + 5);
-  for (let i = 0; i < blades; i++) {
-    const e = (q: number) => h1(i * 4.7 + q * 3.3 + ph), a = green ? TAU * e(1) : tuft + (i % 2 ? 2.4 : 0) + 0.5 * (e(1) - 0.5), over = e(2) < 0.6, p = at(a, over ? 0.97 : 0.55 + 0.4 * e(3)), o: V3 = [Math.cos(a), 0, Math.sin(a)], side: V3 = [-o[2], 0, o[0]], l = (over ? 0.2 : 0.13) + 0.2 * e(4) ** 2, w = detail === 2 ? 0.045 + 0.05 * e(5) : 0.12, tip = add(p, add(mul(o, over ? 0.55 * l : 0.3 * l * (e(6) - 0.3)), [0.25 * l, over ? -0.6 * l : l, 0.4 * l * (e(7) - 0.5)])), c = tone(mix(TURF, e(8) < 0.3 ? hex("#b5a765") : MOSS, 0.6 * e(9)), 0.85 + 0.3 * e(10)), nl = norm(add(mul(o, over ? 0.8 : 0.2), [0, 1, 0]));
-    m.stroke(m.v(along(p, side, -w), tone(c, 0.75), nl, 0, 0.8), m.v(tip, c, nl, 0.5, 1), m.v(along(p, side, w), tone(c, 0.75), nl, 0, 0.8), i);
+  // (they are laid half as large again and more in the page, so the blades are fine: tufts of six to ten, no two alike)
+  const tufts = Math.round([0, 11, 46][detail] * (green ? 1 : 0.1) * ((long + wide) / 6)), crack = TAU * h1(ph + 5);
+  for (let i = 0; i < tufts; i++) {
+    const e = (q: number) => h1(i * 4.7 + q * 3.3 + ph), a = green ? TAU * ((i + 0.9 * e(1)) / tufts) * 3 : crack + (i % 2 ? 2.4 : 0) + 0.5 * (e(1) - 0.5), over = e(2) < 0.6, root = at(a, over ? 0.965 : 0.6 + 0.35 * e(3)), big = 0.7 + 0.8 * e(4) ** 1.6, c = mix(mix(TURF, MOSS, 0.5 * e(9)), hex("#b5a765"), 0.45 * e(8) ** 3), n1 = detail === 2 ? 6 + Math.floor(5 * e(10)) : 3;
+    for (let g = 0; g < n1; g++) {
+      const f = (q: number) => h1(i * 4.7 + g * 11.3 + q * 5.1 + ph), b = a + 1.5 * ((g + 0.5) / n1 - 0.5) + 0.5 * (f(1) - 0.5), way: V3 = [Math.cos(b), 0, Math.sin(b)], side: V3 = [-way[2], 0, way[0]], p = add(root, [0.1 * (f(2) - 0.5), -0.01, 0.1 * (f(3) - 0.5)]), l = big * (over ? 0.15 + 0.13 * f(4) : 0.09 + 0.12 * f(4)), hangs = over && f(5) < 0.65,
+        path: V3[] = hangs ? [p, along(along(p, way, 0.5 * l), UP, 0.1 * l), along(along(p, way, 0.85 * l), UP, -0.6 * l)] : [p, along(along(p, way, 0.12 * l), UP, 0.6 * l), along(along(p, way, (0.3 + 0.4 * f(6)) * l), UP, l)];
+      blade(m, detail === 2 && (hangs || f(7) < 0.5) ? path : [path[0], path[2]], detail === 2 ? 0.0065 + 0.005 * f(8) : 0.014, side, norm(add(mul(way, 0.22), UP)), tone(c, 0.9 + 0.26 * f(9)), 0.5);
+    }
   }
   if (detail && green) for (let i = 0; i < 3 * detail; i++) { const a = TAU * h1(i * 5.1 + ph), l = Math.min(0.55 * deep, 0.25 + 0.6 * h1(i * 2.7 + ph) ** 2), s = detail === 2 ? 5 : 2, [x, z] = edge(a), y = high(a), p = Array.from({ length: s + 1 }, (_, j): V3 => { const q = j / s, b = a + 0.25 * Math.sin(q * 5 + i) * q; return [x * 1.04 + 0.04 * (b - a), y - l * q, z * 1.04 + 0.12 * (b - a)]; }); tube(m, { p, r: p.map((_, j) => lerp(0.022, 0.004, j / s)), w: p.map((_, j) => 0.3 * (j / s)) }, 3, (j, q) => tone(ROOT, 0.8 + 0.3 * h1(j * 3 + q * 5 + i)), { open: 0.85 }); }
   return m.done();
 };
-export const ISLES_BUDGET: Record<string, number[]> = { islebody: [2600, 9000, 66000], leapstone: [140, 620, 3000] };
+export const ISLES_BUDGET: Record<string, number[]> = { islebody: [2600, 9000, 66000], leapstone: [140, 760, 5200] };
 export const ISLES: Record<string, Model> = { islebody, leapstone };

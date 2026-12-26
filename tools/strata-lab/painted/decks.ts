@@ -115,11 +115,13 @@ export function onDeck(d: Deck, m: number) {
 export function deckPace(R: Decks, m: number, v: number, own = v) {
   for (const d of R?.decks ?? []) {
     const most = deckMost(d, own);
-    if (v > most && m > d.from - SLOWER && m < d.to + FASTER) v += (most - v) * onDeck(d, m);
+    // (and over the stones at a brisk walk, however slowly one strolls elsewhere: who leaps carries on, or stands and waits after every one)
+    if ((v > most || (d.kind === "stones" && own < 12 && v > 0.3)) && m > d.from - SLOWER && m < d.to + FASTER) v += (most - v) * onDeck(d, m);
   }
   return v;
 }
-export const deckMost = (d: Deck, own: number) => d.pace[0] + (d.pace[1] - d.pace[0]) * Math.min(1, Math.max(0, Math.log(own / 1.35) / Math.log(30)));
+/* (over the stones no faster than people can leap from one to the next: motion/steer/guide.ts; from 12 m/s on there is nobody with us) */
+export const deckMost = (d: Deck, own: number) => (d.kind === "stones" && own < 12 ? 2.1 + 0.46 * Math.max(0, own - 1.35) : d.pace[0] + (d.pace[1] - d.pace[0]) * Math.min(1, Math.max(0, Math.log(own / 1.35) / Math.log(30))));
 /** How much nearer behind the way than elsewhere the eye comes there (0 to 1), and how far to the side of it people may go (1: as elsewhere, 0: one behind the other). */
 export function closely(R: Decks, m: number) {
   let k = 0;

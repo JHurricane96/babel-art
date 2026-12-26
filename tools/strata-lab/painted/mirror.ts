@@ -25,7 +25,7 @@ export function mirrored(mesh: THREE.Mesh): THREE.Mesh {
         fragmentShader: `${READ} ${VN3} ${groundShader.code} uniform mat4 projectionMatrix; uniform vec3 low, top, sd, sc; varying vec3 vN, vW, vCol; varying float vH, vGone;
           void main(){ if (vW.y > vH || cameraPosition.y < vH + 0.1) discard;
             vec3 r = vW - cameraPosition, g = cameraPosition + r * (cameraPosition.y - vH) / (cameraPosition.y - vW.y); vec2 q = vec2(g.x, -g.z);
-            if (!within(g0, q) || bedAt(q).y < 0.01) discard;
+            if (!within(g0, q) || (bedAt(q).y < 0.01 && poolAt(q) < 0.1)) discard;
             // It is there wherever that water is, near the figure or not; and it goes softly: with the figure itself, where the water lies at another level, and toward the end of what is known of it. (A whole herd had none till one of them came within 5 m of the film, and then all had: the owner, 2026-12-24.)
             { vec2 e = min(q - g0.xy, g0.xy + g0.z * g0.w - q); float gone = max(max(vGone, smoothstep(0.06, 0.25, abs(landH(q) - vH))), 1.0 - smoothstep(4.0, 60.0, min(e.x, e.y))); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < gone) discard; } vec4 st, how; float hot; ownAt(q, st, how, hot); if (glass < 0.5) discard;
             // (a little nearer than the water, or it would be in it; and what lies deeper gives way to what does not)

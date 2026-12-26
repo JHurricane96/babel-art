@@ -3,6 +3,7 @@
 import { marksOf } from "./marks";
 import { towerFire } from "../concept/models/painted-headland";
 import { lightFire } from "../concept/models/painted-lighttower";
+import type { Tied } from "./kites";
 import { edgeFlue } from "../concept/models/painted-overhang";
 import { BIOMES, ZONE } from "../../../engine/strata/biomes";
 import { MODELS } from "../concept/models";
@@ -13,8 +14,8 @@ import type { MeshData, Model, Params } from "../concept/models/types";
 import { burnfalls, chutes, outlets, pour } from "./falls";
 import { isle } from "./island";
 import { cloven } from "./cloven";
-import { caveroof } from "./cavern";
-import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree } from "./canyon";
+import { caveroof, glowcaps } from "./cavern";
+import { canyonbrow, canyonfalls, canyonlights, canyonroof, onetree, townvault, townwork } from "./canyon";
 import { hash2 } from "../vista/common";
 import { G, biomeAt, ground, tops } from "../vista/land";
 
@@ -42,6 +43,8 @@ export interface Site {
   clear: [number, number, number][];
   /** Chimneys, from the middle. */
   smoke: [number, number, number][];
+  /** Kites that are tied to a post here (kites.ts), from the middle. */
+  kites?: Tied[];
   /** It hangs in the air. */
   floats: boolean;
   /** One shape at any distance, though it does not float up and down. */
@@ -79,7 +82,7 @@ interface Part {
 }
 const srgb = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** Shapes that are the page's own: what one is to stand on. */
-const OWN: Record<string, Model> = { caveroof, isle, pour, burnfalls, cloven, canyonroof, canyonbrow, canyonfalls, canyonlights, onetree };
+const OWN: Record<string, Model> = { caveroof, glowcaps, isle, pour, burnfalls, cloven, canyonroof, townvault, townwork, canyonbrow, canyonfalls, canyonlights, onetree };
 function merge(parts: Part[], detail: (p: Part) => number, ox: number, oy: number, oz: number): Built {
   const all: { m: MeshData; p: Part }[] = parts.flatMap((p) => [(OWN[p.model] ?? LANDS[p.model] ?? MODELS[p.model])(p.seed, { ...p.params, detail: detail(p) })].flat().map((m) => ({ m, p }))),
     n = all.reduce((a, { m }) => a + m.positions.length / 3, 0),
@@ -183,6 +186,8 @@ const HOMES: Record<string, Home> = {
   log: { model: "logcabin", params: [{}], r: 4.6, steep: 1.3, along: 15, extras: ["barrel", "crates", "handcart"], n: [1, 4] },
   // (on stone feet that go two metres down: they stand on a slope as others on the level)
   timber: { model: "timberhouse", params: [{ snow: 1, lit: 0.3 }], r: 5, steep: 3.2, along: 15, extras: ["barrel", "crates"], n: [3, 6], many: 12, mid: true },
+  // (the same without snow, for green meadows: under the high pass they stood snowed in among flowers, 27 December 2026)
+  meadowhouse: { model: "timberhouse", params: [{ lit: 0.3 }], r: 5, steep: 3.2, along: 15, extras: ["barrel", "crates"], n: [3, 6], many: 12, mid: true },
   stilt: { model: "house", params: [{ shape: "stilt", roof: "thatch" }, { shape: "stilt", roof: "shingle" }], r: 3.8, steep: 2.4, along: 12, extras: ["creels", "washing", "netrack", "pots"] },
   town: { model: "townhouse", params: [{}], r: 3.4, steep: 2.6, along: 8.6, extras: ["pots", "handcart", "stall", "crates", "pots"], row: 5.2 },
 };
@@ -198,7 +203,7 @@ const HOME: Partial<Record<number, string[]>> = {
   };
 /** The regions' own (regions.ts): what people build is part of what one knows a country by. */
 const OWN_HOME: Record<string, string[]> = {
-    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"], "High meadows": ["timber", "log"], "Cavern woods": ["log"],
+    "Poppy hills": ["cottage"], "Lavender hills": ["cottage"], "Mustard hills": ["cottage"], "Green hills": ["cottage"], "Fire land": ["hide"], "Blue ice": ["hide"], "Mirror flats": ["ger"], "Red maple lakes": ["log", "cottage"], "Giant forest": ["log"], "High peaks": ["timber", "timber", "log"], "High meadows": ["meadowhouse", "log"], "Cavern woods": ["log"],
   },
   homesOf = (biome: number) => (OWN_HOME[BIOMES[biome]?.name ?? ""] ?? HOME[BIOMES[biome]?.zone ?? -1]),
   milled = (biome: number) => /^(Poppy|Lavender|Mustard|Green) hills$/.test(BIOMES[biome]?.name ?? "");
@@ -703,6 +708,7 @@ export function site(way: [number, number][], seed: number, kind?: string, plan 
     }),
     clear: taken.map(([a, b, c]) => [a, b, c + 1.2]),
     smoke: smoke.map(([a, b, c]) => [a - x, b - y, -(c - z)]),
+    kites: parts.filter((p) => p.model === "kitepost").map((p) => ({ at: [p.x - x, p.y - y, -(p.z - z)], seed: p.seed, long: Number(p.params?.long ?? 42), size: p.size ?? 1 })),
     floats: kind === "skystone",
     still: kind === "isle" || undefined,
     folk,

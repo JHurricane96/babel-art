@@ -47,7 +47,7 @@ function glowing<M extends THREE.Material>(m: M): M {
     was.call(m, sh, r);
     const at = "#include <emissivemap_fragment>";
     if (!sh.fragmentShader.includes(at) || !sh.fragmentShader.includes("#include <color_fragment>")) throw new Error("three's emissive light is put in another way now");
-    sh.fragmentShader = `varying float vGlow, vPours; uniform float lamp;\n${ROCK}\n${sh.fragmentShader.replace("void main() {", GRAIN).replace("#include <color_fragment>", `#include <color_fragment>\n diffuseColor.rgb = rocked(diffuseColor.rgb);\n${POURS}`).replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * vec3(3.4, 1.9, 0.75); if (vGlow > 0.5) diffuseColor.rgb *= 0.25 + min(0.75, lamp);`)}`;
+    sh.fragmentShader = `varying float vGlow, vPours; uniform float lamp;\n${ROCK}\n${sh.fragmentShader.replace("void main() {", GRAIN).replace("#include <color_fragment>", `#include <color_fragment>\n diffuseColor.rgb = rocked(diffuseColor.rgb);\n${POURS}`).replace(at, `${at}\n totalEmissiveRadiance += vGlow * lamp * (vColor.b > vColor.r * 1.5 ? vColor * 2.4 : vec3(3.4, 1.9, 0.75)); if (vGlow > 0.5) diffuseColor.rgb *= 0.25 + min(0.75, lamp);`)}`;
   };
   return m;
 }

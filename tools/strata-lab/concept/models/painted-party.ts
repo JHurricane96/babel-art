@@ -1,4 +1,6 @@
-// The party of four that walks before us, seen from behind and a little above, 12 to 25 m off (the concept session's
+// Travellers who walk before us and what they do on the way. (The three grown men the owner chose on 2026-12-25 are in travellers.ts.)
+//
+// Here: a party of four, set aside for now, that walks before us, seen from behind and a little above, 12 to 25 m off (the concept session's
 // choice, 2026-12-25): each has another outline, so that one knows them before any colour. The guide, tall and narrow in a
 // long red cloak, a lantern on the staff; the bearer, broad under a frame of baggage higher than the head; the child with a
 // kite on the back and a scarf that never hangs still; the old one, small, bent, under a flat straw hat, a basket on the arm.
@@ -9,7 +11,7 @@
 // pushes off and the foot that lands stay where they are put.
 import { reach } from "./creature";
 import { Mesh, type V3, add, along, clamp, cross, dot, hex, lerp, mix, mul, norm, smooth, sub, tone } from "./mesh";
-import { type Held, worker } from "./people";
+import { type Held, type Stance, worker } from "./people";
 import { type Doing, beats, mixD, plain, rod, running, walking, wave } from "./painted-folk";
 import type { MeshData, Params } from "./types";
 
@@ -77,7 +79,7 @@ const from = (table: [number, number][]) => (u: number) => {
   return lerp(a[1], b[1], smooth(0, 1, clamp((u - a[0]) / (b[0] - a[0]))));
 };
 /** Both sides of a sheet of cloth, lit by how it hangs; `out`: which way its right side looks (none: it turns as it likes). */
-function both(m: Mesh, nu: number, nv: number, p: (i: number, j: number) => V3, out: ((i: number, j: number) => V3) | null, col: (i: number, j: number) => V3, lining = 0.5) {
+export function both(m: Mesh, nu: number, nv: number, p: (i: number, j: number) => V3, out: ((i: number, j: number) => V3) | null, col: (i: number, j: number) => V3, lining = 0.5) {
   const P = Array.from({ length: nv + 1 }, (_, j) => Array.from({ length: nu + 1 }, (_, i) => p(i, j)));
   for (const s of [1, -1]) {
     const id = P.map((row, j) =>
@@ -162,7 +164,7 @@ const WOOD = hex("#6d5a45"),
   STRAW = hex("#cdb06a"),
   IRON = hex("#3b3634");
 /** A turned thing: rings of a radius at a height along `up` from `c`. */
-function turned(m: Mesh, c: V3, up: V3, rows: [r: number, y: number, col: V3][], n: number) {
+export function turned(m: Mesh, c: V3, up: V3, rows: [r: number, y: number, col: V3][], n: number) {
   const x = norm(cross(up, [0.31, 0.12, 1])),
     z = cross(x, up),
     P = (i: number, j: number): V3 => { const a = (i / n) * Math.PI * 2; return along(along(c, up, rows[j][1]), x, Math.cos(a) * rows[j][0], z, Math.sin(a) * rows[j][0]); };
@@ -170,7 +172,7 @@ function turned(m: Mesh, c: V3, up: V3, rows: [r: number, y: number, col: V3][],
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) m.quad(id[j][i], id[j + 1][i], id[j + 1][i + 1], id[j][i + 1]);
 }
 /** A box with its middle at `c`, half as long as the three given ways. */
-function crate(m: Mesh, c: V3, a: V3, b: V3, e: V3, col: V3, soft = 0) {
+export function crate(m: Mesh, c: V3, a: V3, b: V3, e: V3, col: V3, soft = 0) {
   for (const [n, p, q] of [[a, b, e], [b, e, a], [e, a, b]]) for (const s of [1, -1]) {
     const o = add(c, mul(n, s)), w = norm(mul(n, s)), id = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([f, g]) => { const r = add(add(o, mul(p, f * (1 - soft))), mul(q, g * (1 - soft))); return m.v(r, tone(col, 0.9 + 0.1 * f * g + 0.12 * w[1]), norm(add(w, mul(norm(sub(r, c)), soft * 3))), 0, 1); });
     m.quad(id[0], id[1], id[2], id[3]);
@@ -189,9 +191,8 @@ const staff = (hand: V3, foot: V3): Pick<Doing, "tool"> => { const w = norm(sub(
 // ---- The four.
 
 const still = (o: Partial<Stand> = {}): Stand => ({ hip: [0, 0.888, 0], bend: 0.07, head: 0.02, turn: 0, face: 0, feet: [[0.05, 0.08, 0.11], [-0.05, 0.08, -0.11]], toes: [0, 0], hands: [[0.05, 0.8, 0.26], [0.03, 0.8, -0.26]], ...o });
-/** A leap's stance: from its keys, evenly curved, and the feet on the ground where they stand. */
-function leaping(L: Leap, u: number): Stand {
-  const K = L.keys;
+/** A stance from keys, evenly curved between them. */
+function keyed(K: Key[], u: number): Stand {
   let i = 0;
   while (i < K.length - 2 && u > K[i + 1][0]) i++;
   const flat = (k: Key) => [...k[1], k[2], k[3], k[4], ...k[5], ...k[6], ...k[7], ...k[8]],
@@ -204,6 +205,11 @@ function leaping(L: Leap, u: number): Stand {
     [s, t] = [slope(i), slope(i + 1)],
     v = p.map((_, e) => { const f2 = f * f, f3 = f2 * f; return (2 * f3 - 3 * f2 + 1) * p[e] + (f3 - 2 * f2 + f) * h * s[e] + (3 * f2 - 2 * f3) * q[e] + (f3 - f2) * h * t[e]; }),
     d: Stand = { hip: [v[0], v[1], 0], bend: v[2], head: v[3], turn: v[4], face: 0, feet: [[v[5], v[6], 0.1], [v[8], v[9], -0.1]], toes: [v[7], v[10]], hands: [[v[11], v[12], v[13]], [v[14], v[15], v[16]]] };
+  return d;
+}
+/** A leap's stance: from its keys, and the feet on the ground where they stand. */
+function leaping(L: Leap, u: number): Stand {
+  const d = keyed(L.keys, u);
   // (on its toes, a foot turns about its ball, which stays)
   const plant = (e: number, x: number, toe: number) => { const c = Math.cos(toe), n = Math.sin(toe), px = toe > 0 ? 0.165 : -0.085, py = -0.075; d.feet[e] = [x + px - (px * c + py * n), 0.08 + py - (py * c - px * n), d.feet[e][2]]; d.toes[e] = toe; };
   if (u <= UP) { const s = u / UP; L.from.forEach((e, j) => plant(e, L.off - 0.1 * j - L.push * L.going(s), 0.95 * smooth(0.45, 1, s))); }
@@ -456,6 +462,23 @@ const LAG = {
     const L = from([[0, 1.25], [0.2, 1.3], [0.32, 1.15], [0.48, 1.5], [0.6, 1.85], [0.7, 2.0], [0.8, 1.45], [0.9, 1.05], [1, 1.2]]);
     return (v: number): number => k * (act === "leap" ? L(clamp(u - 0.06 * v)) + 0.14 * Math.sin(9 * u - 5 * v) : act === "run" ? 1.22 + 0.2 * Math.sin(4 * Math.PI * u - 4.5 * v) : act === "walk" ? 0.42 + 0.22 * v + 0.16 * Math.sin(4 * Math.PI * u - 3.6 * v) : 0.2 + 0.3 * v + 0.16 * Math.sin(2 * Math.PI * u - 3 * v));
   },
+};
+// ---- Three plain grown people. The same leap in its course, each with other arms, another landing: one strides over and goes on, one comes down deep and steadies himself with both arms, one flies, arms up.
+
+/** A stride over a gap: the left foot pushes, the right one lands. `arms`: where the hands are at each of the nine keys, right and left; `deep` how far the knees give when landing. */
+const stride = (o: Pick<Leap, "up" | "down" | "high" | "on"> & { arms: [V3, V3][]; deep: number; tuck?: number }): Leap => {
+  const q = o.tuck ?? 0, e = o.deep, legs: [number, [number, number], number, number, number, [number, number, number], [number, number, number]][] = [
+    [0, [0, 0.865], 0.15, 0.05, 0.1, [-0.34, 0.2, 0.9], [0.27, 0.08, 0]],
+    [0.12, [0, 0.82], 0.2, 0.05, 0.05, [0.02, 0.32, 0.6], [0, 0.08, 0]],
+    [0.25, [0, 0.9], 0.11, 0, -0.1, [0.46, 0.34 + q, 0], [-0.33, 0.17, 0.95]],
+    [0.42, [0, 0.92], 0.08, 0, -0.12, [0.56, 0.34 + q, -0.1], [-0.46, 0.33 + q, 1.1]],
+    [0.58, [0, 0.91], 0.12, 0.03, -0.04, [0.52, 0.24 + 0.4 * q, -0.2], [-0.42, 0.34 + q, 1.05]],
+    [0.68, [0, 0.8], 0.17, 0.05, 0, [0.42, 0.08, -0.15], [-0.36, 0.28 + 0.6 * q, 0.95]],
+    [0.79, [0, 0.76 - e], 0.24 + 1.6 * e, 0.04, 0.02, [0.1, 0.08, 0], [-0.22, 0.27, 0.8]],
+    [0.9, [0, 0.83 - 0.5 * e], 0.17 + 0.8 * e, 0.04, -0.05, [-0.14, 0.08, 0], [0.16, 0.2, 0.1]],
+    [1, [0, 0.875], 0.1, 0.03, -0.1, [-0.25, 0.1, 0.3], [0.3, 0.08, -0.1]],
+  ];
+  return { off: 0.27, push: 0.58, land: 0.42, from: [1], to: [0], going: (s) => s, stopping: brake, ...o, keys: legs.map((l, i): Key => [...l, ...o.arms[i]]) };
 };
 const WHO: Record<string, Traveller> = { "party-guide": guide, "party-old": old, "party-bearer": bearer, "party-child": child };
 /** Triangles, far, middle and near. */

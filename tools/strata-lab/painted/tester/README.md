@@ -14,6 +14,7 @@ node tools/strata-lab/painted/tester/run.mjs sweep '{"at":[1.7,5,10.2]}' --pack=
 | `feet.js` | one animal of a herd from near by, its sharp shadow drawn as it is, without bias, and finer: where a gap between feet and shadow comes from |
 | `arriving.js` | herds that have just come, at a quarter, a half, three quarters of their coming, large: solid or hollow, and whether they come in view |
 | `turn.js` | the view turned quickly: what comes into it late |
+| `trim.js` | is anything missing now that only what lies inside the picture is drawn (trees, low things, tufts of grass): the same moment drawn so and whole, value for value |
 | `spots.js` | a picture from places of the day toward places of the world, as `shores.ts` names them; from 60 m up too |
 | `shores.ts` | by arithmetic, no page: where standing water lies higher than the dry land right beside it, along a day's way (30 s a day) |
 
