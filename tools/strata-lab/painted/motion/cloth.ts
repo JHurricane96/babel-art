@@ -5,7 +5,7 @@
 import { COAT, LOOSE } from "../../concept/models/cloaks";
 import { BODY, type Pose, type V3 } from "./stride";
 /** What is needed of a cloak (cloaks.ts, `cloakOf`). */
-export interface Cut { cols: number; rows: number; rest: number[]; cut: number[]; across: number[]; down: number[]; held: number[]; /** Points that lie under a hood (skin.ts, `lidOf`). */ lid?: number[]; /** Whether an edge of it hangs free over the back (pinned on one shoulder). */ edged?: boolean; weight: number; /** What hangs at the hip, as bars: from, to (as `rest`), how thick. */ bags: number[]; broad: number }
+export interface Cut { cols: number; rows: number; rest: number[]; cut: number[]; across: number[]; down: number[]; held: number[]; /** Points that lie under a hood (skin.ts, `lidOf`). */ lid?: number[]; weight: number; /** What hangs at the hip, as bars: from, to (as `rest`), how thick. */ bags: number[]; broad: number }
 /** The hips are so high in `rest`. */
 const HIPS = 0.9, H = 1 / 180, TURNS = 3, KEEP = 1 / 60;
 const GAP = 0.018, /** So far off the coat the cloth may be under a hood, whose collar lies 36 mm off it and more. */ LID = 0.028;
@@ -21,14 +21,13 @@ function shapeOf(o: Pose, bags: number[], to: Shape): Shape {
   return to;
 }
 export class Cloth {
-  readonly n: number; private P: Float64Array; private Q: Float64Array; private F: Float64Array; private A: Int32Array; private B: Int32Array; private L: Float64Array; private pull: Float64Array; private push: Float64Array; private far: Float64Array; private top: Int32Array; private fast: Uint8Array; /** The square of the length from which on a thread does nothing. */ private slack: Float64Array; /** Round each bar the box that nothing is out of and yet touches it. */ private box = new Float64Array(0); private lid: Uint8Array; /** So high over the hips a point may rise, seen from the chest (m): near the collar a heavy cloth hangs, and flutters farther down (it flapped up over the hood's edge). */ private most: Float64Array; private local: Float64Array;
+  readonly n: number; private P: Float64Array; private Q: Float64Array; private F: Float64Array; private A: Int32Array; private B: Int32Array; private L: Float64Array; private pull: Float64Array; private push: Float64Array; private far: Float64Array; private top: Int32Array; private fast: Uint8Array; /** The square of the length from which on a thread does nothing. */ private slack: Float64Array; /** Round each bar the box that nothing is out of and yet touches it. */ private box = new Float64Array(0); private lid: Uint8Array; private local: Float64Array;
   /** Until when it is reckoned. */
   now = NaN; private due = 0; private kept: { t: number; P: Float64Array }[] = []; private was: Shape; private is: Shape; private mid: Shape;
   /** Air against a bit of cloth: how much its square of speed moves it. */
   private air: number;
   constructor(readonly cut: Cut, readonly size: number, private seed: number) {
-    const { cols: C, rows: R } = cut, N = (this.n = C * R), a: number[] = [], b: number[] = [], l: number[] = [], u: number[] = [], v: number[] = []; (this.P = new Float64Array(N * 3)), (this.Q = new Float64Array(N * 3)), (this.F = new Float64Array(N * 3)), (this.fast = new Uint8Array(N)), (this.air = (0.6 * 1.15 * size) / (0.46 * cut.weight)); for (const k of cut.held) this.fast[k] = 1; this.lid = new Uint8Array(N); for (const k of cut.lid ?? []) this.lid[k] = 1; this.most = new Float64Array(N).fill(9);
-    if (cut.lid && cut.edged) for (let i = 0; i < C; i++) { if (Math.abs(Math.atan2(cut.rest[i * 3 + 2], cut.rest[i * 3])) < 1.3) continue; let s = 0; for (let j = 1; j < R; j++) { const k = j * C + i; s = this.fast[k] || this.lid[k] ? 0 : s + cut.down[k - C]; if (s < 0.4) this.most[k] = cut.rest[k * 3 + 1] - HIPS + 0.006 + 3 * s * s; } }
+    const { cols: C, rows: R } = cut, N = (this.n = C * R), a: number[] = [], b: number[] = [], l: number[] = [], u: number[] = [], v: number[] = []; (this.P = new Float64Array(N * 3)), (this.Q = new Float64Array(N * 3)), (this.F = new Float64Array(N * 3)), (this.fast = new Uint8Array(N)), (this.air = (0.6 * 1.15 * size) / (0.46 * cut.weight)); for (const k of cut.held) this.fast[k] = 1; this.lid = new Uint8Array(N); for (const k of cut.lid ?? []) this.lid[k] = 1;
     const tie = (i: number, j: number, i2: number, j2: number, long: number, pull: number, push: number) => { if (i2 < 0 || i2 >= C || j2 >= R) return; a.push(j * C + i), b.push(j2 * C + i2), l.push(long), u.push(pull), v.push(push); }, flat = (p: number, q: number) => Math.hypot(cut.cut[p * 2] - cut.cut[q * 2], cut.cut[p * 2 + 1] - cut.cut[q * 2 + 1]);
     for (let j = 0; j < R; j++) {
       for (let i = 0; i < C; i++) if (j) tie(i, j - 1, i, j, cut.down[(j - 1) * C + i], 1, 0.35);
@@ -81,13 +80,12 @@ export class Cloth {
   }
   /** Out of the body, and a little along with it. */
   private out(part: number) {
-    const { P, Q, fast, lid, most, cut } = this, S = this.mid, V = this.is, W = this.was, RUB = 0.1;
+    const { P, Q, fast, lid, cut } = this, S = this.mid, V = this.is, W = this.was, RUB = 0.1;
     // (most points are far from most bars: which, is asked first, and changes nothing in what comes out)
     if (this.box.length !== S.length) this.box = new Float64Array(S.length); const X = this.box;
     for (let o = 36; o < S.length; o += 7) { const m = S[o + 6] + GAP + 1e-6; for (let e = 0; e < 3; e++) { const a = S[o + e], b = S[o + 3 + e]; (X[o + e] = Math.min(a, b) - m), (X[o + 3 + e] = Math.max(a, b) + m); } }
     for (let i = cut.cols; i < this.n; i++) {
       if (fast[i]) continue; const k = i * 3; let x = P[k], y = P[k + 1], z = P[k + 2], mx = 0, my = 0, mz = 0, hit = false;
-      if (most[i] < 9) { const high = (x - S[24]) * S[30] + (y - S[25]) * S[31] + (z - S[26]) * S[32] + BODY.chest - most[i]; if (high > 0) (x -= S[30] * high), (y -= S[31] * high), (z -= S[32] * high), (mx = V[24] - W[24]), (my = V[25] - W[25]), (mz = V[26] - W[26]), (hit = true); }
       // the trunk: seen from the part of it that is as high as the point
       for (let f = 2; f >= 0; f--) {
         const o = f * 12, gx = x - S[o], gy = y - S[o + 1], gz = z - S[o + 2], ly = gx * S[o + 6] + gy * S[o + 7] + gz * S[o + 8]; if (f && ly < 0) continue; const h = ly + (f === 2 ? BODY.chest : f ? BODY.waist : 0); if (h < COAT[0][0] || h > 0.62) break;
