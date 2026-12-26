@@ -2,6 +2,7 @@
 // Two of them go by the way: the sea and the canyon lie beside it. So a place is told by where along the way it lies and how far off it: `s` metres into the land (0 to LONG), `d` metres to its right (less than 0: left).
 // Nothing within 7 m of the way is steep: it stays the way's own height, give or take a hand.
 import { fbm, hash2, smooth, vnoise } from "../vista/common";
+import { laid, solid } from "./leapstones";
 
 export const LONG = 5000;
 export interface At { x: number; z: number; base: number; s: number; d: number }
@@ -290,18 +291,23 @@ export const aloftWay = (s: number) => line([[0, 0], [420, 6], [1240, 62], [1290
 /** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 1.2 to 2.3 m of
  * air, now a hop, now a long leap with all one has (the owner, 2026-12-26: "the jump probably needs more effort put into it for a stronger leap, especially to cover longer distances during floating islands ... different jump strengths"); before a long
  * one a longer stone, to run up on; in the middle a large one, to wait for the last. (At 5 m nobody believed the leap.) */
-export const STONES = (/** (how long the gap is today: on most days this land lies shorter than it is planned, and the stones do not: 27 December's lay one in the other) */ long = BRIDGES[BRIDGES.length - 1][1] - BRIDGES[BRIDGES.length - 1][0]): { s: number; d: number; h: number; r: number }[] => {
-  const [from, to] = BRIDGES[BRIDGES.length - 1], k = long / (to - from), /* (how wide each gap is against the others: before each stone, and after the last) */ wide = [0.85, 1.05, 0.68, 1.22, 0.8, 1.12, 0.7, 1.18, 1.22, 0.74, 1.08, 0.66, 1.2, 0.9, 0.6],
-    of = (n: number) => {
-      const rest = n >> 1, w = (i: number) => (/* (the island's edge lies a little farther on) */ i === n ? 0.1 : wide[i % 14]), AIR = 1.5, size = (i: number, m: number) => m * (i === rest ? 5.4 : 2.55 + 0.7 * hash2(i, 1, 681) + (w(i + 1) > 1.1 ? 0.9 : 0)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
-        lay = (m: number) => { const l: { s: number; d: number; h: number; r: number }[] = []; let u = 0.4 + AIR * w(0) + size(0, m); for (let i = 0; i < n; i++) { if (i) { const g = size(i - 1, m) + size(i, m) + AIR * w(i), e = side(i) - side(i - 1); u += Math.sqrt(g * g - e * e); } const s = from + u / k; l.push({ s, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: size(i, m) }); } return { l, end: u + size(n - 1, m) + AIR * w(n) + 0.4 }; };
+export const STONES = (/** How long the gap is today, from edge to edge (m): on most days this land lies shorter than it is planned, and the stones do not (27 December's lay one in the other); and to which hand its right side is. */ long: number, hand: 1 | -1 = 1): { u: number; d: number; h: number; r: number }[] => {
+  const [from, to] = BRIDGES[BRIDGES.length - 1], /* (how wide each gap is against the others: before each stone, and after the last) */ wide = [0.85, 1.05, 0.68, 1.22, 0.8, 1.12, 0.7, 1.18, 1.22, 0.74, 1.08, 0.66, 1.2, 0.9], AIR = 1.26,
+    of = (n: number, /** by the stones as they are drawn, which are not round */ truly = false) => {
+      const rest = n >> 1, w = (i: number) => AIR * (i === n ? 0.85 : wide[i % 14]), size = (i: number, m: number) => m * (i === rest ? 5.4 : 2.55 + 0.7 * hash2(i, 1, 681) + (w(i + 1) > 1.38 ? 0.9 : 0)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
+        lay = (m: number) => {
+          const R = Array.from({ length: n }, (_, i) => size(i, m)), U: number[] = [], row = (g: (i: number) => number, after: number) => { let u = 0; for (let i = 0; i < n; i++) { const e = i ? side(i) - side(i - 1) : 0, d = g(i); u += Math.sqrt(Math.max(0.1, d * d - e * e)); U[i] = u; } return u + after; };
+          let end = row((i) => (i ? R[i - 1] : 0) + R[i] + w(i), R[n - 1] + w(n));
+          if (truly) for (let k = 0; k < 4; k++) { const L = laid(U.map((u, i) => [u, hand * side(i), 0, R[i]])), way = (i: number, j: number) => { const x = U[j] - U[i], z = hand * (side(j) - side(i)), l = Math.hypot(x, z); return solid(L[i], x / l, z / l, true); }; end = row((i) => (i ? way(i - 1, i) + way(i, i - 1) : solid(L[0], -1, 0, true)) + w(i), solid(L[n - 1], 1, 0, true) + w(n)); }
+          return { l: U.map((u, i) => { const s = from + (u * (to - from)) / long; return { u, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: R[i] }; }), end };
+        };
       // (the stones so much larger or smaller that the last leap is as long as the others)
-      let lo = 0.3, hi = 3; for (let q = 0; q < 40; q++) { const m = (lo + hi) / 2; if (lay(m).end > long) hi = m; else lo = m; }
+      let lo = 0.4, hi = 2.5; for (let q = 0; q < (truly ? 14 : 30); q++) { const m = (lo + hi) / 2; if (lay(m).end > long) hi = m; else lo = m; }
       return { m: lo, l: lay(lo).l };
     };
   // (as many as need the least of that)
-  let best = of(1); for (let n = 2; n < 24; n++) { const o = of(n); if (Math.abs(Math.log(o.m)) < Math.abs(Math.log(best.m))) best = o; }
-  return best.l;
+  let n = 1, best = of(1).m; for (let k = 2; k < 24; k++) { const m = of(k).m; if (Math.abs(Math.log(m / 1.05)) < Math.abs(Math.log(best / 1.05))) (n = k), (best = m); }
+  return of(n, true).l;
 };
 /** How wide the shelf is on the side of the drop (m from the way): mostly a cart's width, here and there a green place where one can sit down; and wide pastures at both ends of the land. */
 const shelfAt = (s: number) => 6.2 + 5 * vnoise(s / 19, 3.5, 638) + 34 * smooth(0.6, 0.86, vnoise(s / 118, 1.5, 621)) + 150 * smooth(470, 90, s) + 150 * smooth(4510, 4890, s);

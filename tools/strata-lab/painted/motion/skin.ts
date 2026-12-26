@@ -25,7 +25,7 @@ function lidOf(name: string, rest: number[], cols: number, broad: number): numbe
 }
 /** What the cloth needs to know of a cloak, and of the bag under it. */
 export function cutOf(name: string, broad = 1): Cut {
-  const c = cloakOf(name), bags = BAGS[name].flatMap((b) => { const { c: m, w } = bagAt(b, broad), l = b.w - 0.3 * b.d; return [-0.75, 0, 0.75].flatMap((e) => [m[0] - w[0] * l, m[1] + e * b.h, m[2] - w[2] * l, m[0] + w[0] * l, m[1] + e * b.h, m[2] + w[2] * l, b.d + 0.01]); }); return { cols: c.cols, rows: c.rows, rest: c.rest, cut: c.cut, across: c.across, down: c.down, held: c.held, lid: lidOf(name, c.rest, c.cols, broad), weight: c.weight, bags, broad };
+  const c = cloakOf(name), bags = BAGS[name].flatMap((b) => { const { c: m, w } = bagAt(b, broad), l = b.w - 0.3 * b.d; return [-0.75, 0, 0.75].flatMap((e) => [m[0] - w[0] * l, m[1] + e * b.h, m[2] - w[2] * l, m[0] + w[0] * l, m[1] + e * b.h, m[2] + w[2] * l, b.d + 0.01]); }); return { cols: c.cols, rows: c.rows, rest: c.rest, cut: c.cut, across: c.across, down: c.down, held: c.held, lid: lidOf(name, c.rest, c.cols, broad), edged: MEN[name].has.clasp === "pin", weight: c.weight, bags, broad };
 }
 export function skinOf(name: string, detail: number): Skin {
   const { mesh, bones, bone: on, part: share } = travellerOf(name, detail), broad = MEN[name].broad,

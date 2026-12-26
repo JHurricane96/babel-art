@@ -13,7 +13,7 @@ const asks = (g: Gap, pull: number) => { const D = Math.hypot(g.b.x - g.a.x, g.b
 export class Guide {
   readonly slow: number; readonly m: Mover; private shown: Drawn; private t0 = 0; private began = false;
   /** How far along the way they are; the gaps that are still to come; where each foot has come down. */
-  s = 0; gaps: Gap[] = []; contacts: { x: number; z: number; foot: 0 | 1 }[] = [];
+  s = 0; gaps: Gap[] = []; contacts: { x: number; z: number; yaw: number; foot: 0 | 1 }[] = [];
   /** Told of each landing: when, where (body metres), how hard, which way they go. */ landed?: (t: number, x: number, y: number, z: number, much: number, yaw: number) => void;
   /** How careful they go: stooped, and with bent knees (0 to 1). */ careful = 0;
   may?: (g: Gap) => 0 | 1 | 2;
@@ -63,7 +63,7 @@ export class Guide {
     if (v < 0.05 && m.v < 0.3) { const f = this.face?.(t); yaw = f ?? this.place(this.s).yaw; if (m.rests && Math.abs(near(m.yaw, yaw) - m.yaw) < 0.12) yaw = m.yaw; }
     m.gather = gather; const was = [m.feet[0].down, m.feet[1].down], x = m.x, z = m.z, p = this.place(this.s); this.shown.step(TICK, { v, yaw });
     for (const f of [0, 1] as const) if (m.feet[f].down && !was[f]) {
-      this.contacts.push({ x: m.feet[f].x, z: m.feet[f].z, foot: f }); if (this.set === f && this.leaping && !this.over) this.go(this.leaping.g, this.leaping.much); }
+      this.contacts.push({ x: m.feet[f].x, z: m.feet[f].z, yaw: m.feet[f].yaw, foot: f }); if (this.set === f && this.leaping && !this.over) this.go(this.leaping.g, this.leaping.much); }
     if (this.set !== undefined && this.over && m.leaping) this.set = undefined;
     { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); void x, z; this.s += clamp((m.x - p.x) * s + (m.z - p.z) * c, -0.1, 0.4); } this.metres.push({ t: this.t0 + m.t * this.slow, s: this.s });
   }

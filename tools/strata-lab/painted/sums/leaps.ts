@@ -3,6 +3,7 @@
 // stop or change our pace, wherever they are just then, is nobody left in the air or put elsewhere in one frame? `walk.mjs leaps`; --blind: nobody tells them of the stones, to see that it can fail.
 import { pointAt } from "../../vista/journey";
 import { deckMost, onStones } from "../decks";
+import { laid, reach, solid } from "../leapstones";
 import { PARTY, Party } from "../party";
 import { dayOf } from "../road";
 import { openDay } from "./opened";
@@ -12,15 +13,15 @@ export function leaps(file: string, { blind = false, only = [0, 1] } = {}) {
   let nth = 0; const mine = () => nth++ % only[1] === only[0];
   const { road: R } = openDay(file), at = (s) => pointAt(R.way, R.at, Math.max(0, s)), out = [];
   for (const d of (R.decks ?? []).map(onStones).filter((q) => q.stones)) {
-    const all = d.stones.all, [ax, az] = all[0], [bx, bz] = all[all.length - 1], long = (bx - ax) ** 2 + (bz - az) ** 2,
+    const all = d.stones.all, /* (the stones as they are drawn) */ L = laid(all.slice(1, -1)), broad = (i, x, z) => { const l = Math.hypot(x, z); return i && i < all.length - 1 ? solid(L[i - 1], x / l, z / l, true) : 1.5; }, [ax, az] = all[0], [bx, bz] = all[all.length - 1], long = (bx - ax) ** 2 + (bz - az) ** 2,
       // (as `stonesAt` in main.ts has them)
       l = all.map(([x, z, y, r]) => ({ x, z, y, r, s: d.from + (d.to - d.from) * (((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long) })),
       asked = { narrow: (s) => smooth((Math.max(d.from - s, s - d.to) - 10) / 14), rope: () => 0, stones: (s) => (!blind && s > d.from - 40 && s < d.to + 45 ? l : undefined), tread: (x, z) => ((x - ax) * (bx - ax) + (z - az) * (bz - az) > long / 2 ? all[all.length - 1][2] : all[0][2]) }, km = (dayOf(R, d.mid) / 1000).toFixed(2), u = [(bx - ax) / Math.sqrt(long), (bz - az) / Math.sqrt(long)],
       // (how far beside the nearest stone a foot comes down; before the first and after the last there is ground)
-      beside = (x, z) => { const f = (x - ax) * u[0] + (z - az) * u[1]; return f < all[0][3] || f > Math.sqrt(long) - all[all.length - 1][3] ? 0 : Math.max(0, Math.min(...all.map(([a, b, , r]) => Math.hypot(x - a, z - b) - r))); },
+      beside = (x, z) => { const f = (x - ax) * u[0] + (z - az) * u[1]; return f < all[0][3] || f > Math.sqrt(long) - all[all.length - 1][3] ? 0 : Math.max(0, Math.min(...L.map((q) => Math.hypot(x - q.x, z - q.z) - reach(q, x - q.x, z - q.z)))); },
       feet = (p, r) => p.all.forEach((o) => { for (const c of o.w.contacts) { const k = beside(c.x * o.size, c.z * o.size); if (k > r.off) (r.off = k), (r.where = `${((c.x * o.size - ax) * u[0] + (c.z * o.size - az) * u[1]).toFixed(1)} m on`); } });
     // is there air between them, and no more than one can leap? (27 December's lay one in the other: that land is laid shorter on most days, and they were not)
-    if (mine()) { const air = all.slice(1).map((q, i) => Math.hypot(q[0] - all[i][0], q[1] - all[i][1]) - q[3] - all[i][3]), least = Math.min(...air), most = Math.max(...air); out.push({ km, what: `${all.length - 2} stones, ${least.toFixed(2)} to ${most.toFixed(2)} m of air between them`, near: 9, turn: 0, back: 0, off: 0, fast: 0, behind: 0, stood: 0, bad: least < 0.8 || most > 2.5 }); }
+    if (mine()) { const air = all.slice(1).map((q, i) => Math.hypot(q[0] - all[i][0], q[1] - all[i][1]) - broad(i, q[0] - all[i][0], q[1] - all[i][1]) - broad(i + 1, all[i][0] - q[0], all[i][1] - q[1])), least = Math.min(...air), most = Math.max(...air); out.push({ km, what: `${all.length - 2} stones, ${least.toFixed(2)} to ${most.toFixed(2)} m of air between them`, near: 9, turn: 0, back: 0, off: 0, fast: 0, behind: 0, stood: 0, bad: least < 0.8 || most > 2.5 }); }
     // over all of it at one pace
     for (const v of [1.15, 3, 6]) {
       if (!mine()) continue;
