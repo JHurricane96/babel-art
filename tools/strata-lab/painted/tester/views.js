@@ -3,6 +3,7 @@
 // Sheets of `per` pictures, two beside each other, `w` points wide each; what is said: how high the camera is above the land where the walker is, how long till the first picture.
 const o = { at: [], secs: 1.5, w: 1129, per: 6, name: "views", ...O }, c = document.getElementById("view"), out = [], got = [];
 // (by messages and not by the clock: in a tab out of view a browser lets a clock ring once a second only, and a second and a half of walking took a minute)
+if (o.weather) P.set({ weather: o.weather }); // ("storm": what falls is the country's own, rain, snow or sand)
 const ch = new MessageChannel(), calls = []; ch.port1.onmessage = () => calls.shift()?.(); const rest = async (n = 0) => { const t = performance.now(); do await new Promise((f) => { calls.push(f); ch.port2.postMessage(0); }); while (performance.now() - t < n); };
 for (const [km, up, aside = 0, pace = 1, pitch] of o.at) {
   const t0 = performance.now(); P.walk(false); P.eye.up = 1.7; void P.seek(km * 1000); for (let k = 0; k < 4000; k++) { await rest(5); if (k > 4 && P.ready() && P.aim() === undefined && Math.abs(P.where().day - km * 1000) < 200) break; }
