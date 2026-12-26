@@ -13,7 +13,7 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math
 interface Kind { at: Place; look: Place; room: number; least: number; most: number; rest: number }
 export const KINDS: Record<string, Kind> = {
   // out over the drop beside the road, and up: the wall, what lies under it, and the three small on their ledge
-  ledge: { at: { on: -18, right: 22, up: 8 }, look: { on: 18, right: 7, up: 0.8 }, room: 0.55, least: 15, most: 40, rest: 24 },
+  ledge: { at: { on: -18, right: 22, up: 8 }, look: { on: 12, right: 4, up: 0.8 }, room: 0.55, least: 15, most: 40, rest: 24 },
   // where the land falls away before them: up and back behind them, so that it lies there
   brow: { at: { on: -14.5, right: 5, up: 7 }, look: { on: 20, right: -6, up: 1 }, room: 0.6, least: 13, most: 24, rest: 24 },
   // under a wall or a mountain: low, from the side away from it, looking up along it over them
@@ -21,7 +21,7 @@ export const KINDS: Record<string, Kind> = {
   // open land: along beside them
   side: { at: { on: -1.5, right: 9.5, up: 2.5 }, look: { on: 1.6, right: 0, up: 1.5 }, room: 0.75, least: 13, most: 20, rest: 70 },
   // close behind them, low
-  close: { at: { on: -6.4, right: 2.7, up: 2.5 }, look: { on: 5, right: -0.8, up: 1.6 }, room: 0.5, least: 12, most: 20, rest: 70 },
+  close: { at: { on: -8.2, right: 2.7, up: 2.8 }, look: { on: 4, right: -0.6, up: 1.1 }, room: 0.5, least: 12, most: 20, rest: 70 },
   // further back and higher
   high: { at: { on: -14, right: 4.5, up: 6.8 }, look: { on: 14, right: -2, up: 1 }, room: 0.6, least: 12, most: 20, rest: 70 },
 };
