@@ -844,10 +844,11 @@ const fire: Shape = (x, z, base) => {
       if (Math.abs(off) * d < wide + 20) S.hot = true;
     }
   });
-  round(x, z, 610, 296, 0.45, 2, (_dx, _dz, d, dice) => {
+  round(x, z, 610, 296, 0.45, 2, (dx, dz, d, dice) => {
     const R = 70 + 70 * dice(0),
       H = 22 + 40 * dice(1);
-    if (d < R) cone = Math.max(cone, d < R * 0.2 ? H * 0.62 - H * 0.3 * (1 - (d / (R * 0.2)) ** 2) : H * (1 - (d - R * 0.2) / (R * 0.8)) ** 1.25 * 0.94);
+    // (none on the way itself: it went straight over one, 60 m up a slope of 1.6 and down again, 29 December 2026, 26.16 km)
+    if (d < R && offWay(x - dx, z - dz) > R + 45) cone = Math.max(cone, d < R * 0.2 ? H * 0.62 - H * 0.3 * (1 - (d / (R * 0.2)) ** 2) : H * (1 - (d - R * 0.2) / (R * 0.8)) ** 1.25 * 0.94);
   });
   h += cone;
   if (runs) {
@@ -869,7 +870,7 @@ const fire: Shape = (x, z, base) => {
   }
   return base + h;
 };
-/** The day's way through the ice (world metres), and how far the middle of a block lies from it: one right by it stood before the camera like a wall. */
+/** The day's way through the ice and the fire land (world metres), and how far the middle of a block or a cone lies from it: one right by it stood before the camera like a wall. */
 let icyWay: [number, number][] = [];
 const fromWay = new Map<number, number>();
 function offWay(cx: number, cz: number) {
@@ -1215,7 +1216,7 @@ export function shapeOf(L: LandData, region: Uint8Array): Shaper {
         r = L.route!;
       ways.set(p.region + 1, { way: new Along((s) => pointAt(r.coarse, r.coarseAt, r.from + a + s), p.to - a, TOLD[REGIONS[p.region].name]), side: sideOf(L.seed, p.region) });
     }
-    if (p.region === AT["Blue ice"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
+    if (p.region === AT["Blue ice"] || p.region === AT["Fire land"]) for (let s = begun - 200; s < p.to + 200; s += 20) icyWay.push(pointAt(L.route!.coarse, L.route!.coarseAt, L.route!.from + s));
     if (p.region === AT["Sand dunes"])
       for (const u of [0.36, 0.72]) {
         const s = L.route!.from + begun + (p.to - begun) * u,

@@ -33,6 +33,9 @@ export const ROOTWOOD = kindOf("rootwood");
 /** How far (m) the boughs of the six shapes hang out at most at the height of the eye, 4.6 m up, whatever their size (a little more for the slimmest: the road through the water lies higher than their feet); measured on the shapes (`sums/boughs.ts` holds the road against them). All half-grown trees kept 4.5 m from the road, and the walk
  * went through 54 of them on the trial day, one filled half the picture (29.01 km, 2026-12-25). */
 const HANGS: Record<string, number[]> = { halfwood: [7.2, 8.5, 5.6, 6.9, 7.8, 7], bamboo: [5, 3.9, 6.8, 6.3, 4.6, 5.2] };
+/** The same of the six trees on stilts between knee and just over the eye (0.5 to 5.8 m up), at 6, 8, ... 24 m of height. All of them kept 7.5 m from the road, and the eye went through one of 10 m and one of 18 m on 27 December 2026 (35.79 and 36.02 km). */
+const BOUGHS = [[5.2, 6.9, 8.6, 7.1, 5, 6.2, 6.9, 7.7, 8.5, 9.3], [7.1, 9.5, 9.8, 8.5, 9.9, 11.4, 12.8, 11, 12.1, 13.2], [4.3, 5.8, 3.3, 4, 4.6, 5.3, 5.9, 6.6, 7.9, 8.6], [5.2, 6.9, 8.7, 8.2, 7.1, 8, 8.7, 8.1, 8.9, 9.7], [6.6, 8.8, 9.8, 11.8, 9.5, 10.9, 12.3, 13.5, 11.1, 12.1], [5.5, 7.4, 9.2, 10.3, 11.1, 8.4, 9.4, 10.5, 11.5, 12.6]],
+  boughs = (seed: number, tall: number) => { const k = Math.max(0, Math.min(8.999, (tall - 6) / 2)), i = Math.floor(k); return Math.max(7.5, 0.8 + Math.max(BOUGHS[seed][i], BOUGHS[seed][i + 1])); };
 export const roomOf = (kind: number) => (kind === THICKET ? 3.6 : 0);
 interface Rule {
   of: string;
@@ -308,10 +311,11 @@ export function landsIn(s: GridSpec, r0: number, r1: number, h: Float32Array, ki
             seed0 = Math.floor(6 * hash2(c * 31 + (q.same ? 0 : k), r, salt + 9)),
             // (where its boughs would hang into the road, the slimmest of its kind stands in its place, or none)
             hangs = HANGS[q.of],
-            seed = hangs ? ([seed0, hangs.indexOf(Math.min(...hangs))].find((e) => clear(px, pz, hangs[e] + 1.1)) ?? -1) : seed0,
+            old = q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : 0,
+            seed = old ? ([seed0, 2, 0, 3].find((e) => clear(px, pz, boughs(e, old))) ?? -1) : hangs ? ([seed0, hangs.indexOf(Math.min(...hangs))].find((e) => clear(px, pz, hangs[e] + 1.1)) ?? -1) : seed0,
             // (in a field only as big as it has room for, leaves and all: a lily whose middle was in the water lay with half its leaves on the bank)
             room = q.float && ground === KIND.POOL ? (landAt(px, pz), G.shore) / (SPREAD[q.of][seed] * q.h[1]) : 1,
-            tall = Math.min(1, room) * (q.of === "rootwood" ? (6.5 + 14.5 * Math.min(1, Math.max(0, floodedAt(px, pz)) / 0.75)) * (0.84 + 0.3 * u) : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u));
+            tall = Math.min(1, room) * (old ? old : q.h[0] + (q.h[1] - q.h[0]) * (k ? u * 0.75 : 0.35 + 0.65 * u));
           if (seed < 0 || room < 0.45) continue;
           if (!clear(px, pz, any.of === "arch" ? tall * 1.3 : any.of === "kapok" ? 6 : any.of === "rootwood" ? 7.5 : any.of === "fallenwood" ? 13 : any.of === "tallwood" ? 9 : any.of === "youngwood" ? 4 : any.of === "halfwood" ? 4.5 : any.of === "serac" ? 0.7 + 1.02 * tall : isBent(id) ? 1.5 + 2.6 * tall : 2.4 + 0.28 * tall)) continue;
           const big = any.of === "hoodoo" || any.of === "arch" || any.of === "serac";
