@@ -6,6 +6,7 @@
 #   node tools/strata-lab/painted/walk.mjs touch --seed=DAY --days=2      (somebody, or the eye, goes through what is built)
 #   npx tsx tools/strata-lab/painted/sums/dry.ts DAY DAY ...              (the road under water in the rice: must be 0 m)
 #   npx tsx tools/strata-lab/painted/sums/boughs.ts DAY DAY ...           (the eye, or whoever walks, goes through a tree's boughs: must be none)
+# And on the owner's laptop, old against new: tester/place-time.js (how long a picture takes; its head says how, and that heat counts more than the version)
 #   npx tsx tools/strata-lab/painted/tester/shores.ts DAY,DAY               (water that stands above its shore; terraces may)
 # (`onward` not at 27.7 km: a storm stands there on that day, and its lightning is sudden on purpose.)
 # `seams` is here since 2026-12-24: it had been there for days and would have shown trees hanging in the sky at every move of the origin, but nobody ran it.
