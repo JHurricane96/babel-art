@@ -17,11 +17,12 @@ export class People {
     for (const c of clips) if (c.what === "leap" || c.what === "jump") { let best: Leap | undefined, air = 0; const T = c.touches; for (let l = 1; l < T.length; l++) { const before = T.slice(0, l).filter((q) => q.on < T[l].on - 6), k = before.length - 1; if (k < 0) continue; const off = Math.max(...before.map((q) => q.off)), a = T[l].on - off, two = c.what === "jump" && k > 0; if (a > air + 5) (air = a), (best = { k, l, far: Math.hypot(T[l].x - (two ? (T[k].x + T[k - 1].x) / 2 : T[k].x), T[l].z - (two ? (T[k].z + T[k - 1].z) / 2 : T[k].z)), both: !!T[l + 1] && T[l + 1].on - T[l].on < 7 && T[l + 1].foot !== T[l].foot, stood: two }); } if (best) this.leaps.set(c, best); }
     for (const c of clips) if (/go|start|stop|leap/.test(c.what)) {
       this.first.set(c, this.knots.length); const o = this.leaps.get(c), T = c.touches;
-      T.forEach((a, i) => { const b = T[i + 1], ok = b && a.foot !== b.foot && b.on - a.on >= 6 && b.on <= c.stands && b.on < c.n - 2 && (a.on > 0 || c.what === "go") && a.on >= c.sets - 1 && !(o && i === o.k), far = ok ? c.far(a.on, b.on) : 0, own = ok ? far / ((b.on - a.on) * DT) : 0; this.knots.push({ c, i, near: [], leaps: [], step: ok && own > 0.4 ? { f0: a.on, f1: b.on, far, own, turn: Math.abs(c.turns(a.on, b.on, false)) } : undefined }); });
+      T.forEach((a, i) => { const b = T[i + 1], ok = b && a.foot !== b.foot && b.on - a.on >= 6 && b.on <= c.stands && b.on < c.n - 2 && (a.on > 0 || c.what === "go" || (c.what === "leap" && b.on >= 9)) && a.on >= c.sets - 1 && !(o && i === o.k), far = ok ? c.far(a.on, b.on) : 0, own = ok ? far / ((b.on - a.on) * DT) : 0; this.knots.push({ c, i, near: [], leaps: [], step: ok && own > 0.4 ? { f0: a.on, f1: b.on, far, own, turn: Math.abs(c.turns(a.on, b.on, false)) } : undefined }); });
     }
     // how unlike each is to each, at the moment a foot comes down: in where hands, knees, ankles and head are, in how fast each goes, and in whether the other foot still stands
     const K = this.knots, like = [false, true].map((m) => K.map((k) => this.like(k.c, m, k.c.touches[k.i].on))), up = K.map((k) => { const n = k.c.count((1 - k.c.touches[k.i].foot) as 0 | 1, k.c.touches[k.i].on); return n - Math.floor(n) > 0.02; });
-    K.forEach((a, i) => { const all: Like[] = []; K.forEach((b, j) => { if (!b.step || (a.c === b.c && a.i === b.i)) return; const swap = a.c.touches[a.i].foot !== b.c.touches[b.i].foot, u = like[0][i], v = like[swap ? 1 : 0][j]; let s = 0; for (let q = 0; q < u.length; q++) s += (u[q] - v[q]) ** 2; /* (a foot that is to go on standing has to be where it stands there: else one sinks into a lunge) */ const g = ((1 - a.c.touches[a.i].foot) * 3 + 1) * 6, away = up[j] ? 0 : 6 * Math.abs(u[g] - v[g]); all.push({ k: j, swap, cost: 0.14 + away + 5.5 * Math.sqrt(s / (u.length / 6)) + (up[i] && !up[j] ? 1.1 : !up[i] && up[j] ? 0.35 : 0) }); }); const sorted = all.sort((p, q) => p.cost - q.cost), up1 = (k: number) => { const o = this.leaps.get(K[k].c); return !!o && K[k].i < o.k; }; a.near = sorted.filter((q) => !up1(q.k)).slice(0, 24), a.leaps = sorted.filter((q) => up1(q.k)).slice(0, 14); });
+    /* (the foot from which somebody leaps) */ const takes = (b: Knot) => { const o = this.leaps.get(b.c); return !!o && !o.stood && b.i === o.k; };
+    K.forEach((a, i) => { const all: Like[] = []; K.forEach((b, j) => { if (!(b.step || takes(b)) || (a.c === b.c && a.i === b.i)) return; const swap = a.c.touches[a.i].foot !== b.c.touches[b.i].foot, u = like[0][i], v = like[swap ? 1 : 0][j]; let s = 0; for (let q = 0; q < u.length; q++) s += (u[q] - v[q]) ** 2; /* (a foot that is to go on standing has to be where it stands there: else one sinks into a lunge) */ const g = ((1 - a.c.touches[a.i].foot) * 3 + 1) * 6, away = up[j] ? 0 : 6 * Math.abs(u[g] - v[g]); all.push({ k: j, swap, cost: 0.14 + away + 5.5 * Math.sqrt(s / (u.length / 6)) + (up[i] && !up[j] ? 1.1 : !up[i] && up[j] ? 0.35 : 0) }); }); const sorted = all.sort((p, q) => p.cost - q.cost), up1 = (k: number) => { const o = this.leaps.get(K[k].c); return !!o && K[k].i <= o.k; }; a.near = sorted.filter((q) => !up1(q.k)).slice(0, 24), a.leaps = sorted.filter((q) => up1(q.k)).slice(0, 18); });
   }
   knot(c: Clip, i: number) { return this.first.get(c)! + i; }
   /** How the body stands and moves at a picture: knees, ankles, hands, head and hips, and how fast each goes. */
@@ -38,6 +39,8 @@ export class Goer {
   s = 0; v = 0; still = true; gaps: Gap[] = []; runs = false;
   may?: (g: Gap) => 0 | 1 | 2;
   face?: (t: number) => number | undefined;
+  /** Where along the way they are to come to a stand, if they are to. */
+  until?: () => number | undefined;
   /** How fast they would like to go, whatever is in the way. */
   private hurry = 0;
   private n = 0; private yaw = 0; private cur?: { c: Clip; mirror: boolean; i: number }; private queue: Next[] = []; private metres: { t: number; s: number }[] = []; private used: string[] = []; private idle: Clip;
@@ -76,7 +79,9 @@ export class Goer {
     const w = this.who, now = w.settled === -Infinity ? 0 : w.pieces[w.pieces.length - 1].t1; while (this.gaps.length && this.gaps[0].s1 <= this.s + 0.6) this.gaps.shift();
     if (this.queue.length) { this.play(this.queue.shift()!); if (!this.queue.length && !this.cur) this.rest(); return; }
     const g = this.gaps[0], left = g ? g.s0 - this.s : Infinity, /* (nobody comes to an edge at full speed) */ wish = (this.hurry = Math.max(0, want(now + 0.3 * w.slow, this.s)) * w.slow), asks = Math.min(wish, 3.1 + 0.4 * Math.max(0, left - 4)), may = g && left < 6 ? (this.may?.(g) ?? 2) : 2;
+    const u = this.until?.(), rest = u === undefined ? undefined : u - this.s;
     if (this.still) {
+      if (rest !== undefined && rest > 0.3 && rest < 1.7 && !(left < rest + 0.3)) return this.nudge(Math.min(rest, 1.1));
       const edge = !!g && left < 0.42, to = asks < 0.25 ? this.face?.(now) : edge ? g.yaw : this.place(this.s + 0.6).yaw, off = to === undefined ? 0 : near(this.yaw, to) - this.yaw;
       if (Math.abs(off) > (asks < 0.25 ? 0.5 : edge ? 0.3 : 0.9)) return this.turn(this.yaw + off);
       if (asks < 0.25 || (edge && !may)) { w.wait(this.idle, 0.2); this.metres.push({ t: w.settled, s: this.s }); return; }
@@ -85,7 +90,8 @@ export class Goer {
     }
     const from = [this.here()];
     // to a leap, if one is near; or to a stand before it
-    if (g && left < Math.max(4.6, 2.1 * this.v)) { const must = left < Math.max(1.8, 0.6 * this.v) + 0.5, o = may ? this.leap(from, g, left, asks, may, must) : undefined; if (o) return this.follow(o); if (must) return this.stop(from, left - 0.2); }
+    if (g && left < Math.max(4.6, 2.1 * this.v)) { const must = left < Math.max(1.8, 0.6 * this.v) + 0.5, o = may ? this.leap(from, g, left, asks, may, must) : undefined; if (o) return this.follow(o); if (must) return this.stop(from, left - 0.2); /* (whoever has to wait does so some steps before the edge, for a run-up) */ if (!may && left < 1.5 + 0.9 * this.v) return this.stop(from, Math.max(0.3, left - 1.5)); }
+    if (rest !== undefined && rest < 1.15 + 1.25 * this.v && rest < left - 0.2) return this.stop(from, Math.max(0.25, rest), true);
     if (asks < 0.25) return this.stop(from, left - 0.2);
     const o = this.going(from, asks, left - 0.2); if (o) this.play(o[0]); else this.stop(from, left - 0.2);
   }
@@ -105,12 +111,12 @@ export class Goer {
   }
   /** A few small steps on, as one shifts from foot to foot. */
   private nudge(far: number) { this.shift(near(this.yaw, this.place(this.s + far).yaw) - this.yaw, Math.max(0.02, far), far > 0.5 ? 4 : 2 + (this.n % 2)); }
-  /** They come to a stand, `room` metres on at most. */
-  private stop(from: Path[], room: number) {
+  /** They come to a stand, `room` metres on at most; `there`: just so far on. */
+  private stop(from: Path[], room: number, there = false) {
     let L = from, best: Next[] | undefined, cost = 1e9; for (let i = 0; i < 4; i++) {
       for (const p of L) { const K = this.people.knots[p.k]; for (const [k, mirror, x] of [[p.k, p.mirror, 0] as const, ...K.near.map((n) => [n.k, p.mirror !== n.swap, n.cost] as const)]) {
         const q = this.people.knots[k], c = q.c, T = c.touches, last = T.length - 1; if (!/stop/.test(c.what) || q.i >= last || q.i < last - 4 || T[q.i].on < c.sets + 5) continue;
-        const rest = c.far(T[q.i].on, c.stands), all = p.s + rest, a = clamp(Math.min(1, room / all), 0.42, 1), w = p.cost + x + 3 * Math.log(a) ** 2 + (all * a > room + 0.05 ? 9 + all * a - room : 0) + 0.12 * (last - q.i) + 0.15 * rnd(this.n, k); if (w >= cost) continue; cost = w; const b = a < 0.8 ? 0.9 : 1;
+        const rest = c.far(T[q.i].on, c.stands), all = p.s + rest, a = clamp(there ? room / all : Math.min(1, room / all), there ? 0.6 : 0.42, there ? 1.18 : 1), w = p.cost + x + 3 * Math.log(a) ** 2 + (there ? 2.2 * Math.abs(room - all * a) : 0) + (all * a > room + 0.05 ? 9 + all * a - room : 0) + 0.12 * (last - q.i) + 0.15 * rnd(this.n, k); if (w >= cost) continue; cost = w; const b = a < 0.8 ? 0.9 : 1;
         best = this.steps(p).map((o) => ({ ...o, a: o.a * a, b: o.b * b })); for (let j = q.i; j < last; j++) best.push({ c, mirror, f0: T[j].on, f1: T[j + 1].on, i: j, j: j + 1, a, b }); best.push({ c, mirror, f0: T[last].on, f1: Math.max(T[last].on + 4, c.stands), i: last, j: -1, a, b: 1, rests: true });
       } }
       L = this.best(L.flatMap((p) => this.ways(p, Math.max(0.9, 0.75 * p.v), 0)), 12).filter((p) => p.cost < cost);
@@ -140,8 +146,9 @@ export class Goer {
   private leap(from: Path[], g: Gap, left: number, pace: number, may: 1 | 2, must: boolean): Next[] | undefined {
     const D = Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z), K = this.people.knots, goes = clamp(pace, 2.3, 3.8), /* (whoever is in a hurry does it all more quickly, and flies lower for it) */ quick = clamp(this.hurry / 3.2, 1, 1.45); let L = from, best: { p: Path; c: Clip; o: Leap; q: number; e: number } | undefined, cost = must ? 5.5 : 2.6;
     for (let i = 0; i < 7 && L.length; i++) {
-      for (const p of L) { const c = K[p.k].c, o = this.people.leaps.get(c); if (!o || o.stood || K[p.k].i !== o.k || (may < 2 && !o.both) || !(p.s > 0)) continue; // (they need not leap off from the very edge)
-        for (const e of [0, 0.12, 0.25, 0.4]) { const q = (left - e - c.set(o.k, p.mirror)[0]) / p.s, far = (D + e) / o.far; if (!(q > 0.7 && q < 1.4) || far > 1.42 || (e && e > g.before - 0.5)) continue; const w = p.cost / Math.sqrt(p.n) + 7 * Math.log(q) ** 2 + 5 * Math.log(far) ** 2 + (this.runs && o.both ? (c.what === "leap" && c.name < "076" ? 1.9 : 0.7) : 0) + 0.12 * this.used.filter((n) => n === c.name).length + 0.25 * rnd(this.n, c.n) + 0.1 * e; if (w < cost) (cost = w), (best = { p, c, o, q, e }); } }
+      // (into the recording of a leap some steps before it, or only as the foot comes down from which it is leapt)
+      for (const p of L.flatMap((p) => [p, ...K[p.k].leaps.filter((n) => K[n.k].i === this.people.leaps.get(K[n.k].c)!.k).map((n) => ({ ...p, k: n.k, mirror: p.mirror !== n.swap, cost: p.cost + n.cost }))])) { const c = K[p.k].c, o = this.people.leaps.get(c); if (!o || o.stood || K[p.k].i !== o.k || (may < 2 && !o.both) || !(p.s > 0)) continue; // (they need not leap off from the very edge)
+        for (const e of [0, 0.12, 0.25, 0.4]) { const q = (left - e - c.set(o.k, p.mirror)[0]) / p.s, far = (D + e) / o.far; if (!(q > 0.7 && q < 1.4) || far > 1.42 || (e && e > g.before - 0.5)) continue; const w = p.cost / Math.sqrt(p.n) + 14 * Math.log(q) ** 2 + 9 * Math.log(far) ** 2 + (this.runs && o.both ? (0.7) : 0) + 0.12 * this.used.filter((n) => n === c.name).length + 0.25 * rnd(this.n, c.n) + 0.1 * e; if (w < cost) (cost = w), (best = { p, c, o, q, e }); } }
       L = this.best(L.filter((p) => p.s < left).flatMap((p) => this.ways(p, goes, 0, false, true)).filter((p) => p.s < 1.35 * left), 60);
     }
     if (!best) return undefined; const { p, c, o, q, e: back } = best, T = c.touches, b = clamp(q, 0.8, 1.2) ** 0.4 / quick, l = this.steps(p).map((e) => ({ ...e, a: e.a * q, b: e.b * b })); if (l.length) l[l.length - 1].at = this.goal(g, 0, -back);

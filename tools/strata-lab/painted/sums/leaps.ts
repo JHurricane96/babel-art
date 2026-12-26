@@ -24,7 +24,7 @@ export function leaps(file: string, { blind = false } = {}) {
       let t = 0, was;
       for (let us = d.from - 60, u; us < d.to + 40; us += u * DT) {
         // (we go no faster over the stones than the page has us)
-        u = us > d.from - 4 && us < d.to ? Math.min(v, deckMost(d, v)) : v; t += DT; p.step(t, DT, us, u, 1e9, asked); feet(p, r);
+        u = us > d.from - 22 && us < d.to ? deckMost(d, v) : v; t += DT; p.step(t, DT, us, u, 1e9, asked); feet(p, r);
         const M = PARTY.map((_, i) => p.one(i, t)); r.behind = Math.max(r.behind, Math.abs(p.s - p.mid() - 3)); if (p.all.some((o) => o.g.still)) r.stood += DT;
         M.forEach((m, i) => {
           for (let j = 0; j < i; j++) r.near = Math.min(r.near, Math.hypot(m.x - M[j].x, m.z - M[j].z));
@@ -46,10 +46,10 @@ export function leaps(file: string, { blind = false } = {}) {
         const p = new Party(at, recorded()); let t = 0, us = from - 6 * v0, was; r.places++;
         const long = v0 > 2 && !v1 ? 900 : 480;
         for (let k = 0; k < long; k++) {
-          const v2 = k * DT < (v0 ? 6 : 2) ? v0 : v1, v = us > d.from - 4 && us < d.to ? Math.min(v2, deckMost(d, v2)) : v2; us += v * DT; t += DT; p.step(t, DT, us, v, 1e9, asked); feet(p, r);
+          const v2 = k * DT < (v0 ? 6 : 2) ? v0 : v1, v = v2 > 0.3 && us > d.from - 22 && us < d.to ? deckMost(d, v2) : v2; us += v * DT; t += DT; p.step(t, DT, us, v, 1e9, asked); feet(p, r);
           const M = PARTY.map((_, i) => p.one(i, t));
           if (was) M.forEach((m, i) => (r.fast = Math.max(r.fast, Math.hypot(m.x - was[i].x, m.z - was[i].z) / DT)));
-          if (!v1 && k === long - 1) r.going += p.all.filter((o) => !o.g.still).length;
+          if (!v1 && k === long - 1) p.all.forEach((o, i) => { if (!o.g.still) r.going++, (r.goes = `${(r.goes ? `${r.goes}; ` : "")}the ${["first", "second", "third"][i]} at ${(o.g.s * o.size - d.from).toFixed(1)} m on, v ${o.g.v.toFixed(1)}, the first belongs at ${(p.s - d.from).toFixed(1)}`); });
           was = M;
         }
       }

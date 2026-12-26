@@ -287,11 +287,11 @@ export const ISLES: readonly Aloft[] = [
 export const BRIDGES: readonly (readonly [number, number, number])[] = [[1290, 1338, 2.2], [1418, 1474, 2.6], [1854, 1916, 3.2], [2516, 2572, 2.8], [2696, 2720, 0.8], [2860, 2924, 3], [3624, 3740, 5]];
 /** How high the way goes: on the walls, on the islands, and (as a straight line, without its sag) on the bridges. */
 export const aloftWay = (s: number) => line([[0, 0], [420, 6], [1240, 62], [1290, 62], ...ISLES.filter((o) => o.way).flatMap((o): [number, number][] => [[o.s - o.r + 2, o.h], [o.s + o.r - 2, o.h]]), [3740, 80], [3790, 80], [4560, 6], [5000, 0]], s);
-/** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 2.1 to 3 m of
- * air (the concept session's measure: at 5 m nobody believes the leap); in the middle a larger one, to wait for the last. */
+/** The stones that hang free over the last gap, in the order one leaps them: how far along and to the side their middles are, how high their tops lie (as `aloftWay`), and how large they are (m from the middle). Between two of them 1.4 to 1.8 m of
+ * air: a long stride of a grown man who walks on over them, and does not have to throw himself across (at 5 m nobody believed the leap, at 2.5 it looked like children playing); in the middle a larger one, to wait for the last. */
 export const STONES: readonly { s: number; d: number; h: number; r: number }[] = (() => {
   const [from, to] = BRIDGES[BRIDGES.length - 1], rest = 8, n = 17,
-    size = (i: number) => (i === rest ? 5.4 : 1.55 + 1.5 * hash2(i, 1, 681)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
+    size = (i: number) => (i === rest ? 5.4 : 1.95 + 1.5 * hash2(i, 1, 681)), side = (i: number) => (i === rest ? 1.2 : 2.5 * Math.sin(1.15 * i + 0.4)),
     lay = (air: number) => { const l: { s: number; d: number; h: number; r: number }[] = []; let s = from + 0.4 + air + size(0); for (let i = 0; i < n; i++) { if (i) { const g = size(i - 1) + size(i) + air * (0.88 + 0.24 * hash2(i, 2, 681)), e = side(i) - side(i - 1); s += Math.sqrt(g * g - e * e); } l.push({ s, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: size(i) }); } return l; };
   // (so much air that the last is as far from the wall as they are from each other)
   let lo = 0.5, hi = 6; for (let k = 0; k < 40; k++) { const air = (lo + hi) / 2, l = lay(air), e = l[n - 1]; if (e.s + e.r + air + 0.4 > to) hi = air; else lo = air; }

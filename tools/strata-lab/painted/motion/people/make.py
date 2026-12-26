@@ -15,7 +15,7 @@ CLIPS = {
     **{f"035_{n}": ("go", None, None, "r") for n in (17, 18, 20, 21, 22, 24, 25, 26)}, "002_03": ("go", None, None, "o"), "016_36": ("go", None, None, "a"), "016_35": ("go", None, None, "b"), "016_40": ("go", None, None, "b"), "016_45": ("go", None, None, "a"), "016_46": ("go", None, None, "a"),
     "016_55": ("go", None, None, "a"), "016_56": ("go", None, None, "a"), "127_04": ("start", 1.35, None, "a"), "104_56": ("stop", None, None, "a"), "104_57": ("stop", None, None, "a"), "016_57": ("stop", None, None, "a"), "127_16": ("stop", None, None, "a"),
     # over a gap: out of a brisk walk and on (person 108, a grown man, hands low); and from standing, small. (Those of a dancer and an acrobat flew with arms and legs all about: "like children or childish cartoons")
-    "108_17": ("leap", None, None, "a"), "108_18": ("leap", None, None, "a"), "108_19": ("leap", None, None, "a"), "108_20": ("leap", None, None, "a"), "075_04": ("leap", 1.2, None, "a"),
+    "108_17": ("leap", None, None, "a"), "108_18": ("leap", None, None, "a"), "108_19": ("leap", None, None, "a"), "075_04": ("leap", 1.2, None, "a"), "056_06": ("leap", 35.5, 37.3, "a"),
     "016_05": ("jump", .3, 2.6, "a"), "016_06": ("jump", 1.2, 3.7, "a"),
     # standing and looking about, turning on the spot
     "082_08": ("idle", 0, 8.3, "a"), "075_06": ("idle", 6.6, 12, "a"), "077_02": ("idle", .1, 5.4, "a"), "069_16": ("turn", None, None, "a"),
