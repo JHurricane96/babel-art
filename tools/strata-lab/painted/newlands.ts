@@ -2,7 +2,7 @@
 // Two of them go by the way: the sea and the canyon lie beside it. So a place is told by where along the way it lies and how far off it: `s` metres into the land (0 to LONG), `d` metres to its right (less than 0: left).
 // Nothing within 7 m of the way is steep: it stays the way's own height, give or take a hand.
 import { fbm, hash2, smooth, vnoise } from "../vista/common";
-import { type Laid, laid, solid, stands } from "./leapstones";
+import { type Laid, apart, laid, solid, stands } from "./leapstones";
 
 export const LONG = 5000;
 export interface At { x: number; z: number; base: number; s: number; d: number }
@@ -320,7 +320,7 @@ export const STONES = (/** How long the gap is today, from edge to edge (m): on 
           const R = Array.from({ length: n }, (_, i) => size(i, m)), U: number[] = [], row = (g: (i: number) => number, after: number) => { let u = 0; for (let i = 0; i < n; i++) { const e = i ? side(i) - side(i - 1) : 0, d = g(i); u += Math.sqrt(Math.max(0.1, d * d - e * e)); U[i] = u; } return u + after; };
           let end = row((i) => (i ? R[i - 1] : 0) + R[i] + w(i), R[n - 1] + w(n));
           if (truly) for (let k = 0; k < 4; k++) { const L = laid(U.map((u, i) => [u, hand * side(i), 0, R[i]])), way = (i: number, j: number, f: (q: Laid, ux: number, uz: number) => number) => { const x = U[j] - U[i], z = hand * (side(j) - side(i)), l = Math.hypot(x, z); return f(L[i], x / l, z / l); }, rim = (q: Laid, ux: number, uz: number) => solid(q, ux, uz, true);
-            /* (from where they leap off to where they come down 1.4 m more than the air between two round stones would be, 2.4 to 3.2 m; and between the drawn ones, whose turf rolls down over the edge, three quarters of a metre of air at least) */ end = row((i) => (i ? Math.max(way(i - 1, i, stands) + way(i, i - 1, stands) + 1.36 + w(i), way(i - 1, i, rim) + way(i, i - 1, rim) + 0.75) : Math.max(stands(L[0], -1, 0) + 0.68 + w(0), rim(L[0], -1, 0) + 0.75)), Math.max(stands(L[n - 1], 1, 0) + 0.68 + w(n), rim(L[n - 1], 1, 0) + 0.75)); }
+            /* (from where they leap off to where they come down 1.4 m more than the air between two round stones would be, 2.4 to 3.2 m; and between the drawn ones, whose turf rolls down over the edge, a metre of air at least, or as much less, down to three quarters, as makes no leap longer than 3.5 m) */ end = row((i) => (i ? apart(way(i - 1, i, stands) + way(i, i - 1, stands), way(i - 1, i, rim) + way(i, i - 1, rim), w(i)) : apart(stands(L[0], -1, 0) - 0.68, rim(L[0], -1, 0), w(0))), apart(stands(L[n - 1], 1, 0) - 0.68, rim(L[n - 1], 1, 0), w(n))); }
           return { l: U.map((u, i) => { const s = from + (u * (to - from)) / long; return { u, d: side(i), h: aloftWay(s) - (i === rest ? 0.5 : 0.9 * hash2(i, 3, 681)), r: R[i] }; }), end };
         };
       // (the stones so much larger or smaller that the last leap is as long as the others)
