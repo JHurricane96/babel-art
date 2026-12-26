@@ -1005,6 +1005,13 @@ export function placed(name: string, s: number, d: number): Placed | undefined {
   const [x, z, dx, dz] = o.way.spot(o.way.of(s)), out: [number, number] = [dz * o.side, -dx * o.side];
   return { x: x + out[0] * d, z: z + out[1] * d, on: [dx, dz], out, side: o.side };
 }
+/** The other way round: how far into such a country a place lies, and how far to its side. */
+export function told(name: string, x: number, z: number): [s: number, d: number] | undefined {
+  const o = ways.get(AT[name] + 1);
+  if (!o) return;
+  o.way.ask(x, z);
+  return [o.way.in(o.way.s), o.way.d * o.side];
+}
 const COASTS = AT["Sea cliffs"],
   CANYONS = AT["Great canyon"];
 const ALOFTS = AT["Floating islands"],
