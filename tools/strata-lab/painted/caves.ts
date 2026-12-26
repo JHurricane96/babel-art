@@ -45,7 +45,7 @@ function floorAt(s: number, d: number, x: number, z: number, inside: number): nu
 /** The ravine that leads up to the ridge, and the one that leads away from it: how near the rock one is (0 at the country's edge, 1 where the road goes in or comes out), how wide its floor is to a side of the way (m), and how high its walls
  * stand. (The owner, 2026-12-26: "glowing caverns is great, but entrance and exit are plain": a meadow lay before it, and one saw the mouth from a kilometre off.) */
 export function ravine(s: number, d: number, x: number, z: number): { near: number; half: number; high: number } {
-  const near = s < MID ? smooth(40, CAVE.mouth - 90, s) : smooth(CAVE.long - 40, CAVE.out + 90, s), out = 46 * (vnoise(s / 85, Math.sign(d) * 3.5 + 9, 750) - 0.5) + 16 * (vnoise(x / 24, z / 24, 751) - 0.5);
+  const near = s < MID ? smooth(-250, CAVE.mouth - 90, s) : smooth(CAVE.long + 380, CAVE.out + 240, s), out = 46 * (vnoise(s / 85, Math.sign(d) * 3.5 + 9, 750) - 0.5) + 16 * (vnoise(x / 24, z / 24, 751) - 0.5);
   return { near, half: lerp(210, 40, near) + (s < MID && d < 0 ? 30 : 0) + out * lerp(1.6, 0.8, near), high: lerp(8, 96, near) * (0.75 + 0.5 * vnoise(s / 140, Math.sign(d) * 2.5 + 4, 752)) };
 }
 /** The river before the ridge: how far one is from its middle (m). It comes out of the mouth on the left. */
