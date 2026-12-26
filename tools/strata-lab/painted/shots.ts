@@ -159,11 +159,15 @@ export class Shots {
     }
     return Math.abs(this.x) + Math.abs(this.z) < 1e-3 && !this.right && !this.on ? [0, 0] : [this.x, this.z];
   }
+  /** Whether it has been told to go higher, and that is not over yet. */
+  get lifted() { return this.lift > 1e-3; }
+  /** How far it will have gone to the side by itself in `t` seconds (m, east and north), besides what the way does. */
+  drift(t: number): [number, number] { const k = Math.min(t, 1.6); return [this.vx * k, this.vz * k]; }
   private lift = 0;
   private lifts = 0;
-  /** How much higher than it is told it goes, for the land under it comes up: `need` is how much higher the land there and where it will be in the next seconds asks for. (Low out over an island's edge, it was thrown up when it came back over the grass.) */
-  over1(dt: number, need: number): number {
-    const w = 2.1, to = Math.max(0, need), n = Math.max(1, Math.ceil(dt * 60));
+  /** How much higher than it is told it goes, for the land under it comes up: `need` is how much higher the land there and where it will be in the next seconds asks for. (Behind them, the walk itself sees to that. Low out over an island's edge, it was thrown up when it came back over the grass.) */
+  over1(dt: number, need: number, v = 0): number {
+    const w = 2.1 + 0.22 * Math.min(8, v), to = Math.max(0, need) * smooth(0.6, 2.6, Math.hypot(this.x, this.z)), n = Math.max(1, Math.ceil(dt * 60));
     for (let i = 0; i < n; i++) (this.lifts += (w * w * (to - this.lift) - 2 * w * this.lifts) * (dt / n)), (this.lift = Math.max(0, this.lift + this.lifts * (dt / n)));
     return this.lift;
   }

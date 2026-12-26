@@ -24,7 +24,9 @@ the new biomes, verticality and the camera angles (i.e. new features) over fixin
    the halfway birds. Whether it goes to `main` is asked in `items/next-batch`. **Since 26 December, 00:43 UTC, the version after it is there too** (7f2c99b, tested as beb77b8): the thunderstorm (`painted/squall.ts`, its checks `tester/squall*.js`), the shadows beside deep drops and under the maples, a road clear of
    boughs (`sums/boughs.ts`). The three travellers' new movement (`painted/motion/`) is in the code, but shows only where they do (`?party`, `LANDS=new`).
    **What comes first now** (the owner, 26 December, 00:37 UTC): how the three move ("fluid and realistic, no choppy transitions, they need to have some weight too", cloaks that flutter) "and good camera angles next, before looking too closely at the new
-   biomes, so this is becoming a blocker". Movement: the concept session. The camera in the page: the lead.
+   biomes, so this is becoming a blocker". Movement: the concept session. The camera in the page: the lead, in `painted/shots.ts` (class `Shots`, in place of `Escort`): it looks at the land ahead and takes six shots by itself, after the films: out over a ledge, up where the land falls away, low
+   under a wall, along beside them, close, high; one at a time, with a rest behind them between. `walk.mjs party` holds it against the whole road (trial day: no jolt at 1x, 3x and 6x) and prints where it takes which; `acts/shots.look.js` draws one of each. The owner
+   sees it as a film together with the new movement.
 2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
 3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
 

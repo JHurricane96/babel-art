@@ -446,11 +446,11 @@ function pose(dt: number) {
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
   cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined) + shot.up, -z);
-  if (shot.x || shot.z) {
+  if (shot.x || shot.z || escort.lifted) {
     // (the land it will be over in the next seconds: the way goes on there, and it beside it)
     let need = -9;
-    for (let t = 0; t < 3; t += 0.5) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along); need = Math.max(need, grids.height(x + origin.x + a - c, z + origin.z + b - d) + 2.3 - cam.position.y); }
-    cam.position.y += escort.over1(dt, need);
+    for (let t = 0; t < 3; t += 0.25) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along), [e, f] = escort.drift(t); need = Math.max(need, grids.height(x + origin.x + a - c + e, z + origin.z + b - d + f) + 2.3 - cam.position.y); }
+    cam.position.y += escort.over1(dt, need, going);
     cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + 1.9);
   }
   landed = false;
