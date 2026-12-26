@@ -168,7 +168,8 @@ export class Shots {
   /** How much higher than it is told it goes, for the land under it comes up: `need` is how much higher the land there and where it will be in the next seconds asks for. (Behind them, the walk itself sees to that. Low out over an island's edge, it was thrown up when it came back over the grass.) */
   over1(dt: number, need: number, v = 0): number {
     const w = 2.1 + 0.22 * Math.min(8, v), to = Math.max(0, need) * smooth(0.6, 2.6, Math.hypot(this.x, this.z)), n = Math.max(1, Math.ceil(dt * 60));
-    for (let i = 0; i < n; i++) (this.lifts += (w * w * (to - this.lift) - 2 * w * this.lifts) * (dt / n)), (this.lift = Math.max(0, this.lift + this.lifts * (dt / n)));
+    // (never at once: a wall seen ahead for a moment, over an island's edge at 6x, threw it 5 m up and down again within half a second)
+    for (let i = 0; i < n; i++) (this.lifts += Math.max(-14, Math.min(14, w * w * (to - this.lift) - 2 * w * this.lifts)) * (dt / n)), (this.lift = Math.max(0, this.lift + this.lifts * (dt / n)));
     return this.lift;
   }
   /** The place it looks at, when the middle of the three is at metre `mid` of the way. */
