@@ -1,15 +1,22 @@
 {
- "at": "2026-12-25T23:50:25.856Z",
- "parts": 1,
- "frames": 1,
- "fps": 1,
- "limit": 1100,
- "commit": "bce11a3c3b592673bd0f801c61a8b6d1a2bf1dbf",
+ "at": "2026-12-26 01:52:50",
+ "parts": 20,
+ "frames": 510,
+ "fps": 30,
+ "limit": 600,
+ "commit": "",
  "run": [
-  "../tools/strata-lab/painted/fan.mjs",
-  "part",
-  "--n={from}",
-  "--file={out}",
-  "--list=WyJ3YWxrLm1qcyBhc3RyYXkgLS1zZWVkPTIwMjYxMjI3IC0tdz03MzYgLS1oPTM3NiBcIi0td2l0aD0mZnVydGhlcj0xJmZpbmU9MVwiIC0tZHJhdz02IC0tbj0yIC0tb2Y9MiAtLW91dD13b3JzdC5qcGcgLS1wYXJ0PTAiXQ=="
+  "tools/strata-lab/painted/walk.mjs",
+  "film",
+  "--lands=new",
+  "--seed=20261225",
+  "--act=acts/rig.js,acts/gait-run.js",
+  "--at=42.36",
+  "--w=1280",
+  "--h=720",
+  "--skip={from}",
+  "--s={secs}",
+  "--crf=8",
+  "--out={out}"
  ]
 }
