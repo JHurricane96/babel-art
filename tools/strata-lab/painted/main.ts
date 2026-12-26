@@ -1163,7 +1163,7 @@ function atThem(p: { x: number; z: number }, [x, z]: number[], want: number) {
 function holding(x: number, y: number, z: number, want: number, tip: number, most: number, /** Which way the way goes. */ ahead: number) {
   const mid = party.mid(), [mx, mz] = onWay(mid), d = Math.max(4, Math.hypot(mx - x, mz - z)), low = Math.atan2(under(mid)(mx, mz) + 1.2 - y, d), az = Math.atan2(mx - x, mz - z), k = escort.beside, [lx, ly, lz] = escort.aim(onWay, mid, (s) => under(s)(...onWay(s))), look = Math.atan2(lx - x, lz - z), tilt = Math.atan2(ly - y, Math.max(3, Math.hypot(lx - x, lz - z))),
     back = d < 40 ? within(az, want, most, ahead) : want;
-  return { yaw: back + turn(look - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + Math.max(-0.5, tilt) * k, k };
+  return { yaw: back + turn(look - back) * k, pitch: (d < 40 ? Math.min(tip, low + 0.26) : tip) * (1 - k) + /* (never so high that they are cut off below: on a hillside at a viewpoint it stands 4 m over them) */ Math.max(-0.5, Math.min(tilt, low + 0.21)) * k, k };
 }
 const lookout = (m: number) => opensTo(...onWay(alongOf(stones, m)));
 /** The land along the road, for the camera that goes with the three: as it really lies, for it looks further ahead than the fine land is made. */
@@ -1179,6 +1179,16 @@ function prospect(m: number, off: number): number | undefined {
   if (off) for (const q of [9, 18, 30, 46]) for (const o of [-0.25, 0.1]) {
     const u = x + Math.sin(az + o) * q, v = z + Math.cos(az + o) * q;
     if (wood.crowns(u, v, 3.5) > h + 0.02 * q || works.all.some(({ site: w }) => w.kind !== "isle" && w.clear.some(([e, f, g]) => (e - u) ** 2 + (f - v) ** 2 < (g + 2) ** 2))) return undefined;
+  }
+  // (and farther off a wood hides what the land would show: a clearing in the giant forest was taken for a viewpoint. Of the lines of sight to the skyline no more than a third may end in trees)
+  if (off) {
+    let shut = 0;
+    for (let i = 0; i < 7; i++) {
+      const a = az + (i - 3) * 0.15, s = Math.sin(a), c = Math.cos(a); let top = -1;
+      for (let q = 60; q < 1500; q *= 1.3) top = Math.max(top, (solid(x + s * q, z + c * q) - h - 2) / q);
+      for (const q of [70, 95, 125, 160, 200, 245]) if (wood.crowns(x + s * q, z + c * q, 9) > h + 2 + (top + 0.03) * q) { shut++; break; }
+    }
+    if (shut > 2) return undefined;
   }
   return score(meanOf([-0.28, 0, 0.28].map((o) => look(solid, x, z, az + o, 9000, 4.6))));
 }
