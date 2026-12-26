@@ -1,6 +1,6 @@
-// The travellers who walk before us and what they do on the way. First of all three plain grown people in a red, an ochre and a blue coat (`walker-red`, `walker-ochre`, `walker-blue`; the owner's choice, 2026-12-25), below.
+// Travellers who walk before us and what they do on the way. (The three grown men the owner chose on 2026-12-25 are in travellers.ts.)
 //
-// And a party of four, set aside for now, that walks before us, seen from behind and a little above, 12 to 25 m off (the concept session's
+// Here: a party of four, set aside for now, that walks before us, seen from behind and a little above, 12 to 25 m off (the concept session's
 // choice, 2026-12-25): each has another outline, so that one knows them before any colour. The guide, tall and narrow in a
 // long red cloak, a lantern on the staff; the bearer, broad under a frame of baggage higher than the head; the child with a
 // kite on the back and a scarf that never hangs still; the old one, small, bent, under a flat straw hat, a basket on the arm.
@@ -13,13 +13,9 @@ import { reach } from "./creature";
 import { Mesh, type V3, add, along, clamp, cross, dot, hex, lerp, mix, mul, norm, smooth, sub, tone } from "./mesh";
 import { type Held, type Stance, worker } from "./people";
 import { type Doing, beats, mixD, plain, rod, running, walking, wave } from "./painted-folk";
-import { BAGS, type Bag, HIPS, bagAt, cloakOf, girth } from "./cloaks";
 import type { MeshData, Params } from "./types";
-export { type Cloak, cloakMesh, cloakOf } from "./cloaks";
 
-export type Act = "walk" | "run" | "leap" | "wait" | "give" | "back" | "point" | "rope" | Rest;
-/** Only the three plain ones have this: `hold`, standing with the left hand on the rope beside them. */
-export type Rest = "hold";
+export type Act = "walk" | "run" | "leap" | "wait" | "give" | "back" | "point" | "rope";
 /** How many poses each act has, whether it goes round, and how long it takes (s; the walk and the run: see `PARTY[name].walk`, the leap: `leapAt`).
  * `give`, `back`, `point` go from standing to the held pose and stop there: played backwards they end. */
 export const PARTY_CLIPS: Record<Act, { poses: number; loop: boolean; seconds: number }> = {
@@ -31,7 +27,6 @@ export const PARTY_CLIPS: Record<Act, { poses: number; loop: boolean; seconds: n
   back: { poses: 8, loop: false, seconds: 0.7 },
   point: { poses: 8, loop: false, seconds: 0.6 },
   rope: { poses: 16, loop: true, seconds: 0 },
-  hold: { poses: 12, loop: true, seconds: 5 },
 };
 type Stand = Doing;
 /** One key of a leap: u, the hips x y, the bend, the head, the turn, the right foot x y toe, the left, the right hand x y z, the left. */
@@ -67,7 +62,7 @@ interface Traveller {
   rope: [number, number];
   leap: Leap;
   at(act: Act, u: number): Stand;
-  more(m: Mesh, k: Held, d: Stand, act: Act, u: number, budgeted: number): Hang | void;
+  more(m: Mesh, k: Held, d: Stand, act: Act, u: number, budgeted: number): void;
 }
 /** Of a leap's 0 to 1: up to here they push, up to there they fly. */
 const UP = 0.25,
@@ -84,7 +79,7 @@ const from = (table: [number, number][]) => (u: number) => {
   return lerp(a[1], b[1], smooth(0, 1, clamp((u - a[0]) / (b[0] - a[0]))));
 };
 /** Both sides of a sheet of cloth, lit by how it hangs; `out`: which way its right side looks (none: it turns as it likes). */
-function both(m: Mesh, nu: number, nv: number, p: (i: number, j: number) => V3, out: ((i: number, j: number) => V3) | null, col: (i: number, j: number) => V3, lining = 0.5) {
+export function both(m: Mesh, nu: number, nv: number, p: (i: number, j: number) => V3, out: ((i: number, j: number) => V3) | null, col: (i: number, j: number) => V3, lining = 0.5) {
   const P = Array.from({ length: nv + 1 }, (_, j) => Array.from({ length: nu + 1 }, (_, i) => p(i, j)));
   for (const s of [1, -1]) {
     const id = P.map((row, j) =>
@@ -169,7 +164,7 @@ const WOOD = hex("#6d5a45"),
   STRAW = hex("#cdb06a"),
   IRON = hex("#3b3634");
 /** A turned thing: rings of a radius at a height along `up` from `c`. */
-function turned(m: Mesh, c: V3, up: V3, rows: [r: number, y: number, col: V3][], n: number) {
+export function turned(m: Mesh, c: V3, up: V3, rows: [r: number, y: number, col: V3][], n: number) {
   const x = norm(cross(up, [0.31, 0.12, 1])),
     z = cross(x, up),
     P = (i: number, j: number): V3 => { const a = (i / n) * Math.PI * 2; return along(along(c, up, rows[j][1]), x, Math.cos(a) * rows[j][0], z, Math.sin(a) * rows[j][0]); };
@@ -177,7 +172,7 @@ function turned(m: Mesh, c: V3, up: V3, rows: [r: number, y: number, col: V3][],
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) m.quad(id[j][i], id[j + 1][i], id[j + 1][i + 1], id[j][i + 1]);
 }
 /** A box with its middle at `c`, half as long as the three given ways. */
-function crate(m: Mesh, c: V3, a: V3, b: V3, e: V3, col: V3, soft = 0) {
+export function crate(m: Mesh, c: V3, a: V3, b: V3, e: V3, col: V3, soft = 0) {
   for (const [n, p, q] of [[a, b, e], [b, e, a], [e, a, b]]) for (const s of [1, -1]) {
     const o = add(c, mul(n, s)), w = norm(mul(n, s)), id = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([f, g]) => { const r = add(add(o, mul(p, f * (1 - soft))), mul(q, g * (1 - soft))); return m.v(r, tone(col, 0.9 + 0.1 * f * g + 0.12 * w[1]), norm(add(w, mul(norm(sub(r, c)), soft * 3))), 0, 1); });
     m.quad(id[0], id[1], id[2], id[3]);
@@ -485,111 +480,7 @@ const stride = (o: Pick<Leap, "up" | "down" | "high" | "on"> & { arms: [V3, V3][
   ];
   return { off: 0.27, push: 0.58, land: 0.42, from: [1], to: [0], going: (s) => s, stopping: brake, ...o, keys: legs.map((l, i): Key => [...l, ...o.arms[i]]) };
 };
-/** Which of what they wear and carry goes with which bone, by the point it begins at: `back` is a strap that lies along the whole back, from the hips to the shoulders. */
-export type Hang = { from: number; bone: "chest" | "pelvis" | "back" }[];
-/** What is wound round the neck and lies on the cloak: a hood that is not worn (`deep` how far it hangs down the back), or a scarf. From `a` on the left round the back to `a` on the right. */
-function round(m: Mesh, k: Held, o: { c: V3; a: number; at: number; thick: number; tall: number; deep: number; dark: V3 }) {
-  const D = k.detail, [n, e] = [[8, 5], [16, 8], [34, 14]][D],
-    P = (i: number, j: number): V3 => {
-      const q = i / n, a = -lerp(o.a, 2 * Math.PI - o.a, q), t = (j / e) * 2 * Math.PI, bag = smooth(0.16, 0.44, q) * smooth(0.84, 0.56, q) * o.deep, end = smooth(0, 0.12, q) * smooth(1, 0.88, q) * 0.85 + 0.15,
-        tall = (o.tall + bag) * end, thick = (o.thick + 0.28 * bag) * end * (1 + 0.1 * Math.sin(q * 34 + 2 * t) + 0.08 * Math.sin(q * 57 - t)), u = o.at + 0.05 * smooth(0.12, 0.35, Math.min(q, 1 - q)) - 0.82 * bag + 0.006 * Math.sin(q * 23) + tall * Math.sin(t),
-        g = girth(u < 0.62 ? u : 0.62), r = 0.012 + thick * (1 + Math.cos(t)) * (1 - 0.35 * (Math.sin(t) > 0 ? Math.sin(t) : 0));
-      return k.spine(u, g[0] + (g[1] + r) * Math.cos(a), (g[2] + r) * Math.sin(a));
-    },
-    id = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: e }, (_, j) => {
-      const w = norm(cross(sub(P(Math.min(n, i + 0.5), j), P(Math.max(0, i - 0.5), j)), sub(P(i, j + 0.5), P(i, j - 0.5)))), t = (j / e) * 2 * Math.PI, q = i / n, bag = smooth(0.2, 0.42, q) * smooth(0.8, 0.58, q);
-      // (one looks into a hood from above: dark there)
-      const mouth = o.deep ? bag * smooth(1, 1.7, t) * smooth(3.4, 2.4, t) : 0;
-      return m.v(P(i, j), mix(tone(o.c, 0.94 + 0.07 * Math.sin(q * 34 + 2 * t)), o.dark, 0.85 * mouth), w, 0, 1);
-    }));
-  for (let i = 0; i < n; i++) for (let j = 0; j < e; j++) m.quad(id[i][j], id[i][(j + 1) % e], id[i + 1][(j + 1) % e], id[i + 1][j]);
-}
-/** A strap from one side of the bag over the other shoulder to its other side, on the coat. */
-function strap(m: Mesh, k: Held, b: Bag, broad: number, c: V3) {
-  const s = b.a < 0 ? 1 : -1, way: [number, number][] = [[-1.72, 0.02], [-1.15, 0.13], [-0.5, 0.25], [0.2, 0.36], [0.85, 0.455], [1.3, 0.525], [1.57, 0.552], [1.85, 0.525], [2.35, 0.455], [2.95, 0.35], [3.5, 0.22], [3.95, 0.08], [4.05, 0.03]], n = [6, 12, 30][k.detail],
-    P = Array.from({ length: n + 1 }, (_, i) => { const t = (i / n) * (way.length - 1), j = Math.min(way.length - 2, Math.floor(t)), [a, u] = [0, 1].map((e) => lerp(way[j][e], way[j + 1][e], t - j)), g = girth(u), r = 0.012; return k.spine(u, g[0] + (g[1] + r) * Math.cos(a), s * (g[2] * broad + r) * Math.sin(a)); }),
-    mid = k.spine(0.3), up = norm(sub(k.spine(0.5), k.spine(0.1))),
-    N = P.map((p) => { const o = sub(p, mid), y = dot(o, up); return norm(add(along(o, up, -y), mul(up, Math.max(0, y / k.size - 0.16) * 2))); });
-  both(m, 1, n, (i, j) => { const t = sub(P[Math.min(n, j + 1)], P[Math.max(0, j - 1)]); return along(P[j], norm(cross(t, N[j])), (i - 0.5) * 0.034 * k.size); }, (_i, j) => N[j], (_i, j) => tone(c, 0.95 + 0.06 * Math.sin(j * 2.1)), 0.7);
-}
-/** A soft bag with a flap, two pockets' worth deep; `roll`: a blanket strapped under it. */
-function satchel(m: Mesh, k: Held, b: Bag, broad: number, c: V3, roll?: V3) {
-  const { c: p, o, w } = bagAt(b, broad), D = k.detail, dark = tone(c, 0.7), lift = p[1] - HIPS, at = (x: number, y: number, z: number): V3 => { const q = add(p, add(mul(o, x), mul(w, z))); return k.spine(lift + y, q[0], q[2]); }, v = (x: number, y: number, z: number) => sub(at(x, y, z), at(0, 0, 0));
-  crate(m, at(0, 0, 0), v(b.d, 0, 0), v(0, b.h, 0), v(0, 0, b.w), c, 0.2);
-  // the flap, over its top and two thirds down its face
-  crate(m, at(0.006, b.h * 0.36, 0), v(b.d + 0.006, 0.004, 0), v(-0.006, b.h * 0.7, 0), v(0, 0, b.w * 1.03), dark, 0.14);
-  if (D) for (const z of [-0.45, 0.45]) { crate(m, at(b.d + 0.012, b.h * 0.05, z * b.w), v(0.006, 0, 0), v(0, b.h * 0.62, 0), v(0, 0, 0.011), tone(c, 0.5), 0.1); if (D > 1) crate(m, at(b.d + 0.02, -b.h * 0.4, z * b.w), v(0.004, 0, 0), v(0, 0.012, 0), v(0, 0, 0.015), hex("#a98c4f"), 0.2); }
-  if (roll) {
-    const r = 0.046, L = b.w * 1.25, y = -b.h - r * 0.9;
-    turned(m, at(0, y, -L), norm(v(0, 0, 1)), [[0.4, 0], [0.9, 0.02], [1, 0.12], [0.94, 0.3], [1, 0.5], [0.94, 0.7], [1, 0.88], [0.9, 0.98], [0.4, 1]].map(([f, q], i): [number, number, V3] => [f * r * k.size, 2 * L * q * k.size, tone(roll, i % 8 === 0 ? 0.6 : i % 2 ? 0.92 : 1.06)]), [5, 7, 12][D]);
-    if (D) for (const z of [-0.5, 0.5]) turned(m, at(0, y, z * L * 0.95), norm(v(0, 0, 1)), [[r * 1.06 * k.size, -0.009, dark], [r * 1.1 * k.size, 0, dark], [r * 1.06 * k.size, 0.009, dark]], [4, 6, 12][D]);
-  }
-}
-/** A gourd for water on a cord at the belt. */
-function gourd(m: Mesh, k: Held, a: number, broad: number) {
-  const { c, o } = bagAt({ a, y: -0.09, w: 0, h: 0, d: 0.045 }, broad), at = (y: number) => k.spine(-0.09 + y, c[0], c[2]), up = norm(sub(at(0.1), at(0))), r = (x: number) => x * k.size, C = hex("#a9743c");
-  turned(m, at(-0.075), up, [[0.004, 0], [0.034, 0.008], [0.05, 0.036], [0.05, 0.058], [0.034, 0.084], [0.02, 0.1], [0.026, 0.118], [0.022, 0.134], [0.012, 0.142]].map(([q, y], i): [number, number, V3] => [r(q), r(y), tone(C, 0.8 + 0.05 * i)]), [5, 7, 12][k.detail]);
-  turned(m, at(0.064), up, [[r(0.012), 0, hex("#5a4632")], [r(0.012), r(0.02), hex("#6d5a45")], [r(0.004), r(0.023), hex("#6d5a45")]], [3, 5, 8][k.detail]);
-  if (k.detail) rod(m, k, [k.spine(0.022, c[0], c[2]), k.spine(-0.03, c[0] + 0.03 * o[0], c[2] + 0.03 * o[2]), at(0.034)], 0.005, hex("#4d3b2a"));
-}
-interface Plain { seed: number; tall: number; broad?: number; wears: Params; walk: [number, number]; run: number; leap: Leap; waits: (u: number) => Partial<Stand>; /** What they have on over the coat and carry; the cloak itself is cloth (cloaks.ts). */ has: { bag: string; roll?: string; gourd?: number; hood?: string; scarf?: string; clasp: "cord" | "bar" | "pin" } }
-const traveller = (name: string, o: Plain): Traveller => {
-  return {
-    seed: o.seed, tall: o.tall, broad: o.broad, wears: { ...plain, head: "bare", jacket: 1, ...o.wears }, walk: o.walk, run: [1.55, o.run], rope: [0.72, 1.1], leap: o.leap,
-    at(act, u) {
-      if (act === "leap") return leaping(o.leap, u);
-      if (act === "run") return running(u);
-      if (act === "walk") return walking(u, o.walk[0], 0.09);
-      if (act === "rope") { const w = walking(u, 0.72, 0.09); return { ...w, bend: 0.13, head: 0.22, hands: [w.hands[0], along3(u, 0.72, -1)] }; }
-      if (act === "hold") return still({ hip: [0, 0.878, beats(u, [-0.03, -0.03, -0.035, -0.02, 0.01, 0.02, 0.02, 0.02, 0, -0.02, -0.03, -0.03])], bend: beats(u, [0.1, 0.1, 0.12, 0.2, 0.24, 0.22, 0.12, 0.08, 0.08, 0.08, 0.1, 0.1]), head: beats(u, [0.05, 0.05, 0.1, 0.42, 0.5, 0.46, 0.1, 0, 0, 0, 0.05, 0.05]), face: beats(u, [0, 0, -0.1, -0.3, -0.3, -0.2, 0.1, 0.5, 0.5, 0.45, 0, 0]), feet: [[0.1, 0.08, 0.14], [-0.1, 0.08, -0.14]], hands: [[0.06, 0.82, 0.28], [0.24, ROPE.y, -ROPE.z]] });
-      if (act === "wait") return still(o.waits(u));
-      if (act === "give") return mixD(still(), still({ hip: [0.02, 0.82, 0], bend: 0.3, head: 0.05, feet: [[0.25, 0.08, 0.12], [-0.2, 0.08, -0.11]], hands: [[0.64, 0.98, 0.1], [-0.02, 0.82, -0.3]] }), smooth(0, 1, u));
-      if (act === "back") return mixD(still(), still({ turn: 0.6, face: 1.4, feet: [[0.02, 0.08, 0.13], [0.04, 0.08, -0.12]], hands: [[-0.08, 0.84, 0.27], [0.16, 0.84, -0.22]] }), smooth(0, 1, u));
-      return mixD(still(), still({ hip: [0.02, 0.885, 0], bend: 0.05, head: -0.06, turn: -0.22, feet: [[0.12, 0.08, 0.11], [-0.1, 0.08, -0.11]], hands: [[0.66, 1.4, 0.12], [0, 0.82, -0.28]] }), smooth(0, 1, u));
-    },
-    more(m, k) {
-      const H = o.has, broad = o.broad ?? 1, hang: Hang = [], next = (bone: Hang[number]["bone"]) => hang.push({ from: m.pos.length / 3, bone }), bag = BAGS[name][0], C = cloakOf(name), end = (i: number): V3 => [C.rest[i * 3], C.rest[i * 3 + 1] - HIPS, C.rest[i * 3 + 2]], [l, r] = [end(0), end(C.cols - 1)], p = (q: V3, x = 0, y = 0) => k.spine(q[1] + y, q[0] + x, q[2]);
-      next("chest");
-      if (H.hood) round(m, k, { c: hex(H.hood), a: 0.72, at: 0.515, thick: 0.02, tall: 0.026, deep: 0.1, dark: C.lining(0.5, 0.2) });
-      if (H.scarf) round(m, k, { c: hex(H.scarf), a: 0.05, at: 0.53, thick: 0.028, tall: 0.036, deep: 0, dark: hex(H.scarf) });
-      // what holds the cloak: a cord from corner to corner, a bar of horn, a round pin
-      const disc = (q: V3, w: number) => { const n = norm(sub(p(q, 0.05), p(q))); turned(m, p(q, 0.004), n, [[w * 0.9 * k.size, 0, tone(BRONZE, 0.6)], [w * k.size, 0.006, BRONZE], [w * 0.75 * k.size, 0.011, tone(BRONZE, 1.25)], [0.002, 0.014, tone(BRONZE, 1.1)]], [5, 7, 14][k.detail]); };
-      if (H.clasp === "pin") disc(mix(l, r, 0.5), 0.034);
-      else { if (k.detail) rod(m, k, [p(l, 0.01), p(mix(l, r, 0.25), 0.024, -0.02), p(mix(l, r, 0.5), 0.028, -0.027), p(mix(l, r, 0.75), 0.024, -0.02), p(r, 0.01)], H.clasp === "bar" ? 0.011 : 0.007, H.clasp === "bar" ? hex("#a08f6c") : hex("#8a6f48")); disc(l, 0.02); disc(r, 0.02); }
-      next("back");
-      strap(m, k, bag, broad, tone(hex(H.bag), 0.62));
-      next("pelvis");
-      satchel(m, k, bag, broad, hex(H.bag), H.roll ? hex(H.roll) : undefined);
-      if (H.gourd !== undefined) gourd(m, k, H.gourd, broad);
-      return hang;
-    },
-  };
-};
-const BRONZE = hex("#8c7038");
-/** With each stride of a leap: what the hands do. */
-const RED: [V3, V3][] = [[[0.28, 0.98, 0.27], [-0.24, 0.93, -0.28]], [[0.08, 0.88, 0.32], [-0.02, 0.88, -0.32]], [[-0.28, 1.02, 0.4], [0.42, 1.2, -0.3]], [[-0.22, 1.2, 0.5], [0.48, 1.3, -0.36]], [[0.1, 1.22, 0.52], [0.42, 1.24, -0.42]], [[0.26, 1.08, 0.46], [0.3, 1.1, -0.46]], [[0.24, 0.9, 0.38], [0.26, 0.92, -0.4]], [[0.12, 0.88, 0.3], [0.04, 0.86, -0.3]], [[0.24, 0.92, 0.27], [-0.16, 0.9, -0.27]]],
-  OCHRE: [V3, V3][] = [[[0.24, 0.96, 0.28], [-0.2, 0.9, -0.3]], [[-0.1, 0.86, 0.36], [-0.16, 0.86, -0.36]], [[0.2, 1.16, 0.5], [0.3, 1.2, -0.48]], [[0.3, 1.34, 0.56], [0.36, 1.36, -0.54]], [[0.34, 1.3, 0.56], [0.36, 1.34, -0.56]], [[0.36, 1.14, 0.56], [0.36, 1.2, -0.56]], [[0.3, 0.66, 0.46], [0.24, 0.98, -0.58]], [[0.2, 0.74, 0.34], [0.12, 0.9, -0.44]], [[0.22, 0.9, 0.28], [-0.12, 0.88, -0.28]]],
-  BLUE: [V3, V3][] = [[[0.32, 1.1, 0.22], [-0.3, 1.0, -0.3]], [[0.02, 0.88, 0.36], [-0.12, 0.9, -0.36]], [[0.0, 1.46, 0.54], [0.2, 1.5, -0.5]], [[-0.04, 1.58, 0.56], [0.14, 1.62, -0.52]], [[0, 1.5, 0.6], [0.06, 1.52, -0.58]], [[0.02, 1.36, 0.58], [0.02, 1.32, -0.58]], [[-0.06, 0.98, 0.48], [0.1, 1.0, -0.48]], [[-0.1, 0.96, 0.33], [0.2, 1.0, -0.28]], [[-0.24, 1.0, 0.3], [0.3, 1.1, -0.21]]];
-const red = traveller("walker-red", {
-  seed: 12, tall: 1.77, wears: { coat: "#57483d", trousers: "#3d3530" }, walk: [1.02, 1.04], run: 0.66, has: { bag: "#7a5a3c", hood: "#83302a", clasp: "cord" },
-  leap: stride({ up: 0.3, down: 0.56, high: [0.1, 0.05], on: 0.64, deep: 0.02, arms: RED }),
-  // a hand at the brow, a long look
-  waits: (u) => { const h = beats(u, [0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0]); return { turn: beats(u, [0, 0, 0.05, 0.05, 0.1, 0.12, -0.06, -0.08, 0, 0, 0, 0]), face: beats(u, [0, 0.3, 0.3, 0, 0.2, 0.3, -0.25, -0.3, 0, 0, -0.3, 0]), head: beats(u, [0.02, 0.02, 0.1, 0.1, -0.06, -0.06, -0.06, -0.06, 0.02, 0.02, 0.02, 0.02]), hands: [[lerp(0.05, 0.2, h), lerp(0.8, 1.6, smooth(0, 1, h)), lerp(0.26, 0.12, h) + 0.1 * Math.sin(Math.PI * h)], [0.03, 0.8, -0.26]] }; },
-});
-const ochre = traveller("walker-ochre", {
-  seed: 31, tall: 1.72, broad: 1.07, wears: { coat: "#5f6048", trousers: "#4f4136", beard: 1 }, walk: [0.94, 1.0], run: 0.7, has: { bag: "#6a4a33", gourd: -1.5, scarf: "#5d4633", clasp: "bar" },
-  leap: stride({ up: 0.36, down: 0.86, high: [0.11, 0.05], on: 0.6, deep: 0.13, arms: OCHRE }),
-  // thumbs under the straps; from one foot to the other
-  waits: (u) => ({ hip: [0, 0.882, beats(u, [0.03, 0.03, 0.03, 0.03, 0.02, -0.03, -0.035, -0.035, -0.035, -0.03, 0.01, 0.03])], feet: [[0.06, 0.08, 0.14], [-0.04, 0.08, -0.14]], bend: beats(u, [0.08, 0.08, 0.08, 0.1, 0.1, 0.08, 0.08, 0.05, 0.05, 0.08, 0.08, 0.08]), face: beats(u, [0, 0, 0.5, 0.55, 0.3, 0, 0, 0, -0.45, -0.45, 0, 0]), head: beats(u, [0.02, 0.02, 0.05, 0.05, 0.14, 0.14, 0.02, -0.14, -0.1, 0, 0.02, 0.02]), hands: [[0.17, 1.15, 0.15], [0.17, 1.15, -0.15]] }),
-});
-const blue = traveller("walker-blue", {
-  seed: 5, tall: 1.66, broad: 0.96, wears: { coat: "#8d8570", trousers: "#474a52", kerchief: "#a89672" }, walk: [0.98, 0.96], run: 0.62, has: { bag: "#7c4b35", roll: "#8f8468", clasp: "pin" },
-  leap: stride({ up: 0.24, down: 0.44, high: [0.17, 0.08], on: 0.66, deep: 0.05, tuck: 0.1, arms: BLUE }),
-  // to the edge with the head: bends forward to see down, straightens, looks round for the others
-  waits: (u) => ({ hip: [beats(u, [0, 0, -0.08, -0.1, -0.1, -0.03, 0, 0, 0, 0, 0, 0]), beats(u, [0.888, 0.888, 0.84, 0.83, 0.83, 0.88, 0.888, 0.888, 0.888, 0.888, 0.888, 0.888]), beats(u, [0.02, 0.02, 0, 0, 0, 0, -0.03, -0.03, -0.03, -0.02, 0.02, 0.02])], bend: beats(u, [0.06, 0.08, 0.45, 0.58, 0.56, 0.16, 0.04, 0.05, 0.05, 0.05, 0.06, 0.06]), head: beats(u, [0, 0.1, 0.5, 0.65, 0.6, 0.1, -0.05, 0, 0, 0, 0, 0]), turn: beats(u, [0, 0, 0, 0, 0, 0, 0.1, 0.35, 0.35, 0.2, 0, 0]), face: beats(u, [0, 0, 0, -0.1, 0.15, 0, 0.3, 1, 1, 0.5, 0, 0]), hands: [[beats(u, [0.05, 0.08, 0.2, 0.24, 0.24, 0.12, 0.05, 0.02, 0.02, 0.04, 0.05, 0.05]), beats(u, [0.8, 0.78, 0.6, 0.56, 0.56, 0.74, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8]), 0.26], [beats(u, [0.03, 0.06, 0.18, 0.22, 0.22, 0.1, 0.03, 0.08, 0.08, 0.05, 0.03, 0.03]), beats(u, [0.8, 0.78, 0.6, 0.56, 0.56, 0.74, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8]), -0.26]] }),
-});
-
-const WHO: Record<string, Traveller> = { "walker-red": red, "walker-ochre": ochre, "walker-blue": blue, "party-guide": guide, "party-old": old, "party-bearer": bearer, "party-child": child };
+const WHO: Record<string, Traveller> = { "party-guide": guide, "party-old": old, "party-bearer": bearer, "party-child": child };
 /** Triangles, far, middle and near. */
 export const PARTY_BUDGET = [1100, 3500, 17500];
 
@@ -626,12 +517,4 @@ export function leapAt(name: string, t: number, gap: number, rise = 0): { u: num
 export function handed(gap: number, rise = 0) {
   const o = leapOf("party-old", gap, rise), k = old.tall / 1.75, g = guide.tall / 1.75, turn = (2 * Math.PI) / 3, [hx, hz] = [0.62 * g, -0.14 * g], c = Math.cos(turn), s = Math.sin(turn);
   return { x: o.lands + HAND[0] * k - (hx * c + hz * s), z: HAND[2] * k - (-hx * s + hz * c), turn, from: o.up + 0.55 * o.air, to: o.up + o.air + 0.52 * old.leap.down };
-}
-/** One of the three plain ones in a stance of somebody else's, with what they carry, as a mesh of 1.75 m body metres: what hangs on a skeleton (../../painted/motion/skin.ts). `packed`: from which point on it is no more the body but what is
- * on it, and `hang`: which bone each part of that goes with. Their cloak is `cloakOf(name)`. */
-export function partyBody(name: string, detail: number, d: Stance): { mesh: MeshData; packed: number; broad: number; hang: Hang } {
-  const t = WHO[name], k = t.tall / 1.75; let hang: Hang = [];
-  const make = (more: boolean) => worker(t.seed, { ...t.wears, height: t.tall, detail, gait: "stand" }, { stance: d, headed: t.headed, more: more ? (m, h) => void (hang = t.more(m, h, d, "walk", 0, detail) ?? []) : undefined }).mesh, mesh = make(true);
-  for (let i = 0; i < mesh.positions.length; i++) mesh.positions[i] /= k;
-  return { mesh, packed: make(false).positions.length / 3, broad: t.broad ?? 1, hang };
 }
