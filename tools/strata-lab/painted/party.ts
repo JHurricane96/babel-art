@@ -53,7 +53,7 @@ function overOf(l: Stones, way: Way, ground: (x: number, z: number) => number): 
     }
     return way(s);
   };
-  const o: Over = { from: first.s0 - SOFT, to: last.s1 + SOFT, gaps, at, y: (x, z) => { let best = 0, near = 0.35; for (let i = 1; i < n; i++) { const d = Math.hypot(x - l[i].x, z - l[i].z) - l[i].r; if (d < near) (near = d), (best = i); } return best ? l[best].y : undefined; } };
+  const o: Over = { from: first.s0 - SOFT, to: last.s1 + SOFT, gaps, at, /* (beyond a stone's edge there is nothing: as high as the stone that is nearest) */ y: (x, z) => { let best = 0, near = 1e9; for (let i = 0; i <= n; i++) { const d = Math.hypot(x - l[i].x, z - l[i].z) - l[i].r; if (d < near) (near = d), (best = i); } return best && best < n && near < 4 ? l[best].y : undefined; } };
   known.set(l, o); return o;
 }
 /** Side by side, to look at something (the owner, 2026-12-26: "it would be nice if they stopped together instead of in single file, so they actually seem like they're looking at the view"): so far from each other (m). */
@@ -132,7 +132,7 @@ class One {
     this.kept.push({ t, m }); if (this.kept.length > 8) this.kept.shift(); return m;
   }
 }
-/** The three of them. Each moves by themselves (motion/goer.ts): what is told them is only how fast to go, and where along the way each belongs. */
+/** The three of them. Each moves by themselves (motion/steer/guide.ts): what is told them is only how fast to go, and where along the way each belongs. */
 export class Party {
   /** How far along the way the first of them should be, and how fast they go (m/s). */
   s = 0;

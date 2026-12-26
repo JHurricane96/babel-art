@@ -28,7 +28,7 @@ export class Guide {
   get still() { return this.m.rests && !this.m.leaping && this.asks < 0.06; }
   private place(s: number): { x: number; z: number; yaw: number } { const [ax, az] = this.at(s - 0.5), [bx, bz] = this.at(s + 0.5), [x, z] = this.at(s), yaw = Math.atan2(bx - ax + 1e-9, bz - az), l = this.lane(s), turn = Math.atan2(this.lane(s + 0.4) - this.lane(s - 0.4), 0.8); return { x: x + Math.cos(yaw) * l, z: z - Math.sin(yaw) * l, yaw: yaw + turn }; }
   /** They are there at once (a moment of the world, `t`), and stand. */
-  begin(t: number, s: number) { const p = this.place(s); this.s = s; this.t0 = t - this.m.t * this.slow; this.m.aim = undefined; this.over = this.set = undefined; this.m.gather = 0; this.m.put(p.x, p.z, p.yaw); this.shown.fresh(); this.metres = [{ t: t - 1, s }, { t, s }]; this.contacts = []; this.kept = []; this.began = true; }
+  begin(t: number, s: number) { const p = this.place(s); this.s = s; this.t0 = t - this.m.t * this.slow; this.m.aim = undefined; this.over = this.set = this.last = this.sure = undefined; this.m.level = undefined; this.m.gather = 0; this.m.put(p.x, p.z, p.yaw); this.shown.fresh(); this.metres = [{ t: t - 1, s }, { t, s }]; this.contacts = []; this.kept = []; this.began = true; }
   private own(t: number) { return (t - this.t0) / this.slow; }
   metre(t: number) { const M = this.metres; let i = M.length - 1; while (i > 1 && M[i - 1].t > t) i--; const a = M[i - 1], b = M[i]; return a && b && b.t > a.t ? a.s + (b.s - a.s) * clamp((t - a.t) / (b.t - a.t)) : this.s; }
   /** Reckons on until every moment up to `t` is known. */
@@ -38,30 +38,38 @@ export class Guide {
     const g = this.gaps[0], /* (in real metres: the way's own are stretched where it bends toward the edge) */ left = g ? (g.s0 - this.s < 9 && !this.over ? this.toEdge(g) : g.s0 - this.s) : Infinity, /* (whoever is too near the edge to stop goes on) */ may = g && left < 6 ? (this.sure === g ? 2 : (this.may?.(g) ?? 2)) : 2, u = this.until?.(); let v = Math.max(0, want(t + 0.2 * this.slow, this.s)) * this.slow, rest = u === undefined ? Infinity : u - this.s;
     if (g && may && left < 0.476 * m.v + 0.85) this.sure = g;
     if (g && !may) rest = Math.min(rest, left - /* (as far back as it takes to run up) */ clamp(0.62 * asks(g).need, 0.35, Math.max(0.35, g.before - 0.35)));
+    else if (g && this.sure === g && !this.over) (v = Math.max(v, asks(g).need)), (rest = Infinity);
     // (coming to a stand takes half a second and more: mover.ts)
-    const stops = rest < 0.476 * m.v + 0.057 * Math.max(0, m.a) + (m.rests ? 0.22 : 0.02); if (rest < 5) v = stops ? 0 : clamp(0.9 + 0.9 * rest, 0, Math.max(v, 0.9)); this.asks = v; m.aim = undefined; m.quick = 1; const held = !this.over && this.set !== undefined && !m.feet[this.set].down; if (!this.over && !held) this.set = undefined; else if (this.over && !m.leaping && this.set !== undefined && m.t > this.since + 0.72) (this.over = this.set = undefined), this.gaps.shift(); let gather = 0.3 * this.careful, yaw: number;
+    const stops = rest < 0.476 * m.v + 0.057 * Math.max(0, m.a) + (m.rests ? 0.22 : 0.02); if (rest < 5) v = stops ? 0 : clamp(0.9 + 0.9 * rest, 0, Math.max(v, 0.9)); { const l = this.last; m.level = g && !this.over && left < 1.4 + 0.45 * m.v ? g.a.y : l && this.s < l.s1 + 1.2 ? l.b.y : undefined; }
+    this.asks = v; m.aim = undefined; m.quick = 1; if (!this.over) this.set = undefined; else if (this.over && !m.leaping && this.set !== undefined && m.t > this.since + 0.72) (this.over = this.set = undefined), this.gaps.shift(); let gather = 0.3 * this.careful, yaw: number;
     if (this.over) { yaw = this.over.yaw; if (!m.leaping && this.set === undefined) { this.over = undefined; this.gaps.shift(); } }
     else if (g && may && v > 0 && left < 8) {
       // the gap: how strong a leap it takes, how fast one has to be for it, and which footfall is the last before it
       const { D, much, need } = asks(g), most = Math.max(need, (D - 0.5) / 0.34); if (left < 0.6 + 1.5 * need) v = Math.max(v, need + 0.15); if (left < Math.max(3.6, 1.8 + 1.4 * m.v)) v = Math.min(v, most, need + 0.8);
-      const T = m.stride, falls = ([0, 1] as const).flatMap((f) => [0, 1, 2].map((k) => ({ f, t: m.comes(f) + k * T }))).filter((q) => q.t > 0.03).sort((a, b) => a.t - b.t).slice(0, 5).map((q) => { const go = 0.5 * (m.v + Math.min(v, m.v + 1.5 * q.t)) * q.t; return { ...q, go, off: left - go - m.ahead }; });
-      /* (a foot can be set farther ahead than it would come, but one that comes down under the body has no time to push) */ const bad = (q: { off: number }) => (q.off < 0 ? (-1.5 - 0.35 * m.v) * q.off : q.off); let best = falls[0]; for (const q of falls) if (bad(q) < bad(best) - 0.02) best = q; if (best !== falls[0] && falls[0].off < 0.12) best = falls[0];
-      if (left < 1.6 + 1.3 * m.v) { const r = clamp((left - m.ahead) / Math.max(0.1, best.go), 0.5, 1.8); v *= clamp(r ** 0.6, 0.74, 1.3); m.quick = clamp(r ** -0.5, 0.82, 1.24); } if (best.t < 0.5) gather = Math.max(gather, much > 0.2 ? 0.35 + 0.65 * much : 0);
-      // (once a foot is on its way there it stays with it)
-      if (held) m.aim = { f: this.set!, x: g.a.x, z: g.a.z };
-      else if (best === falls[0] && !m.feet[best.f].down && best.t < 0.62 && !m.rests) { const k = best.f; m.aim = { f: k, x: g.a.x, z: g.a.z }; if (this.set !== k) this.set = k; }
+      // so many steps are left to the edge, all as long as each other and as near as can be to their own: quicker or slower ones make up for the rest
+      const ux = Math.sin(g.yaw), uz = Math.cos(g.yaw), to = (q: { x: number; z: number }) => ux * (g.a.x - q.x) + uz * (g.a.z - q.z), was = this.contacts[this.contacts.length - 1], stood = m.rests ? undefined : was, R = stood ? to(stood) : left, own = Math.max(0.42, 0.5 * m.g.T * Math.max(m.v, 0.75 * Math.min(v, m.v + 0.9)));
+      if (stood && R < 0.36 * own && R > -0.12 && m.feet[was.foot].down) this.go(g, much);
+      else if (R < 4.6 * own) {
+        const n = this.steps && this.steps.g === g && this.steps.of === was ? this.steps.n : Math.max(1, Math.round(R / own)), L = R / n, f = (m.rests || !was ? undefined : 1 - was.foot) as 0 | 1 | undefined; this.steps = { g, of: was, n }; m.quick = clamp((0.5 * m.g.T * Math.max(0.5, m.v)) / L, 0.76, 1.5);
+        if (f !== undefined && !m.feet[f].down) { const k = R - L, nx = uz, nz = -ux, side = (f ? -0.045 : 0.045) + (nx * (m.x - g.a.x) + nz * (m.z - g.a.z)) * ((n - 1) / n); m.aim = { f, x: g.a.x - ux * k + nx * side, z: g.a.z - uz * k + nz * side }; if (n === 1) this.set = f; }
+        if (n <= 2) gather = Math.max(gather, much > 0.2 ? (n === 1 ? 0.35 + 0.65 * much : 0.3 * much) : 0);
+      }
       yaw = Math.atan2(g.a.x - m.x, g.a.z - m.z); if (left < 0.8) yaw = near(yaw, g.yaw) * 0.5 + yaw * 0.5; if (left < 0.45) yaw = g.yaw; if (left > 2) yaw = this.ahead();
       this.leaping = { much, g };
     } else yaw = this.ahead();
     if (v < 0.05 && m.v < 0.3) { const f = this.face?.(t); yaw = f ?? this.place(this.s).yaw; if (m.rests && Math.abs(near(m.yaw, yaw) - m.yaw) < 0.12) yaw = m.yaw; }
     m.gather = gather; const was = [m.feet[0].down, m.feet[1].down], x = m.x, z = m.z, p = this.place(this.s); this.shown.step(TICK, { v, yaw });
     for (const f of [0, 1] as const) if (m.feet[f].down && !was[f]) {
-      this.contacts.push({ x: m.feet[f].x, z: m.feet[f].z, foot: f }); if (this.set === f && this.leaping && !this.over) { m.aim = undefined; m.leap(this.leaping.much, this.leaping.g.b); this.over = this.leaping.g; this.since = m.t; } }
+      this.contacts.push({ x: m.feet[f].x, z: m.feet[f].z, foot: f }); if (this.set === f && this.leaping && !this.over) this.go(this.leaping.g, this.leaping.much); }
     if (this.set !== undefined && this.over && m.leaping) this.set = undefined;
     { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); void x, z; this.s += clamp((m.x - p.x) * s + (m.z - p.z) * c, -0.1, 0.4); } this.metres.push({ t: this.t0 + m.t * this.slow, s: this.s });
   }
   /** A gap they will leap over whatever comes. */ private sure?: Gap;
   private toEdge(g: Gap) { const x = g.a.x - this.m.x, z = g.a.z - this.m.z, d = Math.hypot(x, z), on = Math.sin(g.yaw) * x + Math.cos(g.yaw) * z; return on < 0 ? on : lerp(on, d, soft(0.5, 1.6, d)); }
+  private go(g: Gap, much: number) { const m = this.m; m.aim = undefined; m.leap(much, g.b); this.over = this.last = g; this.since = m.t; this.set ??= 0; }
+  /** How many steps are left to an edge, counted at each footfall. */
+  private steps?: { g: Gap; of: { x: number; z: number; foot: 0 | 1 } | undefined; n: number };
+  /** The gap they have leapt over last. */ private last?: Gap;
   private since = 0; private leaping?: { much: number; g: Gap };
   /** Toward the way a little ahead of them. */
   private ahead() { const m = this.m, q = this.place(this.s + 0.6 + 0.4 * m.v), dx = q.x - m.x, dz = q.z - m.z; return Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : q.yaw; }
