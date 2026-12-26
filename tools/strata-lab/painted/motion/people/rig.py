@@ -28,6 +28,8 @@ FROM = {"pelvis": "lhipjoint", "waist": "lowerback", "chest": "thorax", "head": 
 def smooth(x, sigma):
     if sigma <= 0: return x
     r = int(np.ceil(3 * sigma)); k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2); k /= k.sum(); y = np.concatenate([2 * x[:1] - x[r:0:-1], x, 2 * x[-1:] - x[-2:-r - 2:-1]]) if len(x) > r + 1 else x; return np.apply_along_axis(lambda v: np.convolve(v, k, "valid"), 0, y) if len(x) > r + 1 else x
+def about(z, a):  # a turn by a about z (n, 3): from down toward ahead, for a body whose right z is
+    K = np.zeros((len(z), 3, 3)); K[:, 0, 1], K[:, 0, 2], K[:, 1, 0], K[:, 1, 2], K[:, 2, 0], K[:, 2, 1] = -z[:, 2], z[:, 1], z[:, 2], -z[:, 0], -z[:, 1], z[:, 0]; a = np.broadcast_to(a, len(z))[:, None, None]; return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
 def fixed(R):  # back to a clean turn
     u, _, v = np.linalg.svd(R); return u @ v
 def clip(f, name, sigma=0.6):
@@ -37,6 +39,12 @@ def clip(f, name, sigma=0.6):
     def arm(part, f):  # (down along the bone, and to the right about the elbow's hinge, their x or against it, so that it bends the hand ahead)
         q = T @ Q[:, B[SIDE[f] + part]]; u, v = [-(T @ Q[:, B[SIDE[f] + k]])[:, :, 1] for k in ("humerus", "radius")]; y, z = q[:, :, 1], q[:, :, 0]; z = z * np.sign(np.sum(np.cross(u, v) * (T @ Q[:, B[SIDE[f] + "humerus"]])[:, :, 0])); return np.stack([np.cross(y, z), y, z], -1)
     R = np.stack([arm("humerus" if b[0] == "u" else "radius", int(b[-1])) if b[:-1] in ("upper", "fore") else T @ Q[:, B[FROM[b]]] @ REST.get(FROM[b], np.eye(3)).T @ base(b) for b in BONES], 1); R = fixed(np.stack([smooth(R[:, i].reshape(n, 9), sigma).reshape(n, 3, 3) for i in range(len(BONES))], 1))
+    # (in this fitted form everybody crouches: beside what is measured on adults who walk, thighs lean 5.6 degrees too far ahead and shins 7.5 too far back, for all people in it alike; even who stands has bent knees. Taken out, person 35's walk is within 2 to 4 degrees of the measurements: scan.py)
+    for part, a in (("thigh", -5.6), ("shin", 7.5)):
+        for g in (0, 1): i = BONES.index(f"{part}{g}"); z = R[:, i, :, 2]; R[:, i] = about(z, np.radians(a)) @ R[:, i]
+    # (and no knee bends the wrong way: at the least it is bent by some 3 degrees)
+    for g in (0, 1):
+        i, j = BONES.index(f"thigh{g}"), BONES.index(f"shin{g}"); z = R[:, i, :, 2]; t, u = -R[:, i, :, 1], -R[:, j, :, 1]; bend = np.degrees(np.arctan2(np.sum(np.cross(u, t) * z, 1), np.sum(t * u, 1))); more = np.radians(3 + 2 * np.logaddexp(0, (bend - 3) / 2) - bend) / 2; R[:, i] = about(z, more) @ R[:, i]; R[:, j] = about(R[:, j, :, 2], -more) @ R[:, j]
     hips = smooth((P[:, B["lfemur"]] + P[:, B["rfemur"]]) / 2 * k, sigma); feet = np.stack([smooth(P[:, B[s + "foot"]] * k, sigma * .6) for s in SIDE], 1); toes = np.stack([smooth(P[:, B[s + "toes"]] * k, sigma * .6) for s in SIDE], 1)
     return dict(name=name, hips=hips, R=R, feet=feet, toes=toes, dt=float(f[name].attrs["dt"]), k=k, P=P * k)
 def tidy(c):
@@ -67,18 +75,38 @@ def step(c):
         i, j = int(on + .25 * (off - on)), int(on + .7 * (off - on)); h = (c["hips"][j] - c["hips"][i])[[0, 2]]
         if off - on > 5 and np.hypot(*h) > .1: d = (S[j, f, 1] - S[i, f, 1])[[0, 2]]; num -= d @ h; den += h @ h
     k = 1 + (np.clip(num / den, .08, .26) if den else .17); c["stretch"] = k; H = c["hips"].copy(); H[:, [0, 2]] = H[0, [0, 2]] + (H[:, [0, 2]] - H[0, [0, 2]]) * k; H[:, 1] = y0 + (H[:, 1] - y0) * k
-    # up and down: whoever stands, stands on the ground; between, as it was thrown
-    low = (H[:, None, 1:2] + rel[:, :, 1:2] + (S[:, :, :, 1] - c["feet"][:, :, None, 1])).min(2); w = np.zeros(n); v = np.zeros(n)
-    for f, on, off in ev: g = np.minimum(1, np.minimum(np.arange(n) - on + 1, off + 1 - np.arange(n)) / 3).clip(0); v -= g * low[:, f]; w += g
-    t = np.flatnonzero(w > 0); H[:, 1] += smooth(np.interp(np.arange(n), t, v[t] / w[t])[:, None], 1.2)[:, 0]; c["hips"] = H; c["feet"] = H[:, None] + rel; S = soles(c)
+    # Ahead and aside: the body goes over the foot that stands, exactly as fast as the leg takes it (heel first, then ball); with both on the ground, by both; in the air evenly on. (The feet were moved to where they should stand instead, by up to 5 cm, and the knees had to take it.)
+    i = np.arange(n); V = np.zeros((n, 2)); w = np.zeros(n); P0 = H[:, None, None] + (S - c["hips"][:, None, None])
+    for f, on, off in ev: q = np.gradient(P0[:, f, 0][:, [0, 2]], axis=0); z = np.gradient(P0[:, f, 1][:, [0, 2]], axis=0); m = on + .42 * (off - on); u = soft((i - m + 2) / 4)[:, None]; g = np.minimum(1, np.minimum(i - on + 1, off + 1 - i) / 4).clip(0); V -= g[:, None] * (q * (1 - u) + z * u); w += g
+    t = np.flatnonzero(w > 0); W = np.stack([np.interp(i, t, V[t, e] / w[t]) for e in (0, 1)], 1); W = smooth(W, 1.0); go = np.concatenate([np.zeros((1, 2)), np.cumsum((W[1:] + W[:-1]) / 2, 0)]); H[:, [0, 2]] += go
+    # Up and down: whoever stands, stands on the ground; between, as it was thrown. With both on the ground it is the leg in front that counts, straight as it comes down: the one behind is bent already and can give.
+    sole = (S[:, :, :, 1] - c["feet"][:, :, None, 1]); low = (H[:, None, 1:2] + rel[:, :, 1:2] + sole).min(2); w = np.zeros(n); v = np.zeros(n); i = np.arange(n)
+    for f, on, off in ev: g = np.minimum(1, (i - on + 2) / 2).clip(0) * (1 - .97 * soft((i - on - .55 * (off - on)) / (.3 * (off - on)))) * (i <= off + 1); v -= g * low[:, f]; w += g
+    t = np.flatnonzero(w > 1e-6); H[:, 1] += smooth(np.interp(i, t, v[t] / w[t])[:, None], 1.2)[:, 0]; c["hips"] = H; c["feet"] = H[:, None] + rel; S = soles(c)
+    # the foot behind keeps its toes on the ground by the ankle, as people push off (some degrees more than recorded), and only what is left of it by the knee
+    for f in (0, 1):
+        d = np.zeros(n)
+        for _, on, off in (e for e in ev if e[0] == f): g = soft((i - on - .4 * (off - on)) / (.25 * (off - on))) * soft(1 - (i - off) / 5); d = np.maximum(d, g * np.where(i <= off, S[:, f, :, 1].min(1), S[min(off, n - 1), f, :, 1].min()).clip(0, .05))
+        d = smooth(d[:, None], 1.0)[:, 0]; F = R[:, b(f"foot{f}")]; back = about(F[:, :, 2], -np.arcsin((d / .17).clip(0, .3))); R[:, b(f"foot{f}")] = back @ F; R[:, b(f"toe{f}")] = about(F[:, :, 2], -np.arcsin((d / .17).clip(0, .3)) * .4) @ R[:, b(f"toe{f}")]
+    S = soles(c)
     # what is left of the sliding: held by the heel until the foot is flat, then by the ball
     for f in (0, 1):
         E = [e for e in ev if e[0] == f]; W = np.zeros((n, 3))
         for q, (_, on, off) in enumerate(E):
-            m = int(on + .42 * (off - on)); on, off = max(on, 0), min(off, n - 1); L = np.zeros((n, 3)); i = np.arange(n); a = S[m, f, 0] - S[:, f, 0]; z = S[m, f, 1] - S[:, f, 1]; L = np.where((i < m)[:, None], a, z); L[:, 1] = 0
+            m = int(on + .42 * (off - on)); on, off = max(on, 0), min(off, n - 1); L = np.zeros((n, 3)); i = np.arange(n); a = S[m, f, 0] - S[:, f, 0]; z = S[m, f, 1] - S[:, f, 1]; L = np.where((i < m)[:, None], a, z); L[:, 1] = -S[:, f, :, 1].min(1)
             up, down = 6 if q == 0 else min(6, max(1, (on - E[q - 1][2]) // 2)), 6 if q == len(E) - 1 else min(6, max(1, (E[q + 1][1] - off) // 2)); g = np.where(i < on, soft(1 - (on - i) / up), np.where(i > off, soft(1 - (i - off) / down), 1.0)); L = np.where((i < on)[:, None], L[on], np.where((i > off)[:, None], L[off], L)); W += L * g[:, None]
         c["feet"][:, f] += W; c.setdefault("held", []).append(float(np.hypot(W[:, 0], W[:, 2]).max()))
+    # and the legs so that the ankles are there, bent in the same plane as before
+    for f in (0, 1):
+        T, U = R[:, b(f"thigh{f}")], R[:, b(f"shin{f}")]; hip = H + R[:, 0] @ np.array([0, 0, HIP if f == 0 else -HIP]); e = c["feet"][:, f] - hip; l = np.linalg.norm(e, axis=1).clip(.2, (THIGH + SHIN) * .9995); m = unit(e); m0 = unit(-T[:, :, 1] * THIGH - U[:, :, 1] * SHIN); q = -T[:, :, 1]; q = q - m0 * np.sum(q * m0, 1, keepdims=True); q = q - m * np.sum(q * m, 1, keepdims=True); ah = -np.cross(m, unit(T[:, :, 2] + U[:, :, 2])); q = unit(q * 1.2 + .12 * ah)
+        a = np.arccos(((THIGH ** 2 + l * l - SHIN ** 2) / (2 * THIGH * l)).clip(-1, 1))[:, None]; t = m * np.cos(a) + q * np.sin(a); c["feet"][:, f] = hip + m * l[:, None]; u = unit(c["feet"][:, f] - hip - t * THIGH)
+        for d, k in ((t, f"thigh{f}"), (u, f"shin{f}")): z = R[:, b(k)][:, :, 2]; z = unit(z - d * np.sum(z * d, 1, keepdims=True)); R[:, b(k)] = np.stack([np.cross(-d, z), -d, z], -1)
     F = [R[:, b(f"foot{f}")] for f in (0, 1)]; c["toes"] = np.stack([c["feet"][:, f] + F[f][:, :, 0] * BALL - F[f][:, :, 1] * 0.069 for f in (0, 1)], 1); return c, ev
+def swing(c, k):
+    """The arms swing k times as far as they did, ahead and back, about where they hang on the whole."""
+    if k == 1: return
+    R = c["R"]; h = R[:, 0, :, 0] * [1, 0, 1]; h = unit(h); z = np.stack([-h[:, 2], np.zeros(len(h)), h[:, 0]], 1)
+    for f in (0, 1): u, w = BONES.index(f"upper{f}"), BONES.index(f"fore{f}"); d = -R[:, u, :, 1]; a = np.arctan2((d * h).sum(1), -d[:, 1]); r = about(z, (k - 1) * (a - a.mean())); R[:, u] = r @ R[:, u]; R[:, w] = r @ R[:, w]
 def touches(c):
     """When each foot comes down and leaves again: [foot, first, last picture], in the order they come down. A foot is down while its ankle or its toe joint is low and nearly at rest."""
     out = []; dt = c["dt"]; n = len(c["hips"])

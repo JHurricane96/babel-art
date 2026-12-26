@@ -30,7 +30,7 @@ export const run = (name: string, want: (t: number) => number, secs: number, o: 
   return { w, g };
 };
 /** Stones as on the way through the islands (body metres). */
-export const stones = (n = 12, first = 6, wide = 1.6): Gap[] => { const l: Gap[] = []; let s = first, y = 0; for (let i = 0; i < n; i++) { const D = wide + 0.35 * ((i * 7) % 5) / 4, up = [0, 0.15, -0.1, 0.2, -0.25][i % 5], on = 2.3 + ((i * 3) % 4) * 0.4; l.push({ s0: s, s1: s + D, a: { x: 0, y, z: s }, b: { x: 0, y: y + up, z: s + D }, yaw: 0, before: i ? 2.6 : 9, after: on }); s += D + on; y += up; } return l; };
+export const stones = (n = 12, first = 6, wide = 1.4): Gap[] => { const l: Gap[] = []; let s = first, y = 0; for (let i = 0; i < n; i++) { const D = wide + 0.25 * ((i * 7) % 5) / 4, up = [0, 0.15, -0.1, 0.2, -0.25][i % 5], on = 2.3 + ((i * 3) % 4) * 0.4; l.push({ s0: s, s1: s + D, a: { x: 0, y, z: s }, b: { x: 0, y: y + up, z: s + D }, yaw: 0, before: i ? 2.6 : 9, after: on }); s += D + on; y += up; } return l; };
 const only = process.argv[2]; if (process.argv[1]?.endsWith("check.ts")) {
   const v = (h: number) => h / Math.sqrt(1.3), start = performance.now();
   for (const [own, seed] of [["r", 3], ["o", 4], ["b", 5]] as const) for (const h of [1.05, 1.5, 3, 6]) run(`${own}, ${h} m/s`, () => v(h), 14, { own, seed });

@@ -15,9 +15,9 @@ const by = (r: M3, v: V3): V3 => [r[0][0] * v[0] + r[1][0] * v[1] + r[2][0] * v[
 const along = (d: V3, h: V3): M3 => { const y = mul(d, -1), z = norm(sub(h, mul(y, dot(h, y)))); return [cross(y, z), y, z]; };
 /** A turn, turned about the way up by `w` (to the right), and tipped ahead by `p`, in the frame it is told in. */
 const swung = (r: M3, w: number, p = 0): M3 => { const c = Math.cos(w), s = Math.sin(w), cp = Math.cos(p), sp = Math.sin(p); return r.map((v) => { const x = v[0] * cp + v[1] * sp, y = v[1] * cp - v[0] * sp; return [c * x - s * v[2], y, s * x + c * v[2]]; }) as M3; };
-/** Beyond as far as it was stretched in the recording (`own`) a leg gives way softly. */
-const ease = (l: number, own: number) => { const a = clamp(own, LEG * 0.93, LEG * 0.985); return l < a ? l : a + (LEG - a) * (1 - Math.exp((a - l) / (LEG - a))); };
-const LEG = (BODY.thigh + BODY.shin) * 0.9985, rnd = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+/** Beyond as far as it was stretched in the recording (`own`) a leg gives way softly; as far as that it is left alone. (It once began to give way at 0.985 of its length, and no knee was ever straighter than 16 degrees: "like humanoid robots". norm.ts) */
+const ease = (l: number, own: number) => { const a = clamp(own, LEG * 0.93, LEG * 0.9992); return l < a ? l : a + (LEG - a) * (1 - Math.exp((a - l) / (LEG - a))); };
+const LEG = (BODY.thigh + BODY.shin) * 0.9997, rnd = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 export interface Contact { foot: 0 | 1; /** The how manieth of this foot's. */ nr: number; on: number; off: number; /** From when on it begins to give way, before it goes. */ lets: number; x: number; y: number; z: number; yaw: number; slope: number }
 /** A stretch of a recording: pictures `f0` to `f1` between two moments; `i`: the footfall it begins with (-1: none); `mirror`: right for left. */
@@ -45,7 +45,7 @@ export class Walker {
   climb(ax: number, az: number, bx: number, bz: number) { const k = (this.ground(bx, bz) - this.ground(ax, az)) / (Math.hypot(bx - ax, bz - az) || 1); return Math.abs(k) > 1 ? 0 : k; }
   /** They stand there at once. */
   stand(t: number, x: number, z: number, yaw: number, idle: Clip, from = 0) {
-    (this.contacts = []), (this.pieces = []), (this.arcs = []), (this.over = [{ t: t - 9, x, z, rests: true }, { t, x, z, rests: true }]), (this.ways = [{ t: t - 9, yaw }]), (this.lies = []);
+    this.rises.clear(), (this.contacts = []), (this.pieces = []), (this.arcs = []), (this.over = [{ t: t - 9, x, z, rests: true }, { t, x, z, rests: true }]), (this.ways = [{ t: t - 9, yaw }]), (this.lies = []);
     for (const j of [0, 1]) { const c = idle.touches[j], [a, r, w] = idle.set(j, false); this.foot(c.foot, t - 9 + j * 0.1, x, z, yaw, a, r, w); } this.lie({ t: t - 9, y: this.ground(x, z) }); this.pieces.push({ c: idle, mirror: false, f0: from, f1: from + 0.5 / this.beat, t0: t - 0.5, t1: t, i: -1, j: -1, nr: [0, 0] }), this.count();
   }
   /** The last stretch ends with the footfalls we know of: counted so. */
@@ -84,7 +84,7 @@ export class Walker {
     const p = this.pieces[this.pieces.length - 1], O = this.over[this.over.length - 1], per = this.beat, from = p.c === idle ? p.f1 : idle.sets % 7, f1 = from + T / per; if (p.c === idle && f1 < idle.n - 20) (p.f1 = f1), (p.t1 += T); else this.pieces.push({ c: idle, mirror: p.c === idle ? p.mirror : rnd(this.seed, p.t1) > 0.5, f0: p.c === idle ? 4 : from, f1: (p.c === idle ? 4 : from) + T / per, t0: p.t1, t1: p.t1 + T, i: -1, j: -1, nr: [0, 0] }), this.count();
     const t = this.pieces[this.pieces.length - 1].t1, F = [this.lastOf(0)!, this.lastOf(1)!]; const Q = this.over[this.over.length - 2]; if (O.rests && Q?.rests && !mid && Math.hypot(Q.x - O.x, Q.z - O.z) < 1e-6) O.t = t; else this.pass(t, (F[0].x + F[1].x) / 2, (F[0].z + F[1].z) / 2, true); if (mid) this.lie({ t, y: (F[0].y + F[1].y) / 2, v: 0 });
   }
-  forget(t: number) { const cut = <T,>(l: T[], keep: number, old: (o: T) => boolean) => { while (l.length > keep && old(l[keep - 2])) l.shift(); }; cut(this.contacts, 8, (c) => c.off < t); cut(this.pieces, 4, (p) => p.t1 < t); cut(this.over, 6, (o) => o.t < t); cut(this.ways, 6, (o) => o.t < t); cut(this.lies, 8, (o) => o.t < t); this.arcs = this.arcs.filter((a) => a.t3 > t); }
+  forget(t: number) { for (const k of this.rises.keys()) if (k < t * 40 - 8) this.rises.delete(k);  const cut = <T,>(l: T[], keep: number, old: (o: T) => boolean) => { while (l.length > keep && old(l[keep - 2])) l.shift(); }; cut(this.contacts, 8, (c) => c.off < t); cut(this.pieces, 4, (p) => p.t1 < t); cut(this.over, 6, (o) => o.t < t); cut(this.ways, 6, (o) => o.t < t); cut(this.lies, 8, (o) => o.t < t); this.arcs = this.arcs.filter((a) => a.t3 > t); }
   /** Where the way ends that is planned so far. */
   get last(): [number, number] { const o = this.over[this.over.length - 1]; return [o.x, o.z]; }
   /** Where the body is on its even way, and which way it goes. */
@@ -129,18 +129,27 @@ export class Walker {
   arms?: (t: number, side: "right" | "left") => { much: number; arm: [number, number, number, number] } | undefined;
   /** Where a hand is to be instead (in the body's own frame about the ground under the hips: ahead, up, to the right). */
   grip?: (t: number, side: "right" | "left") => { much: number; at: V3 } | undefined;
-  pose(t: number): Pose {
-    const d = this.does(t), h = this.heading(t), sh = Math.sin(h), ch = Math.cos(h), H = this.hipsOf(d, t), R = (b: number) => rows(d.q, b * 4), told = { thigh: [0, 0], knee: [0, 0], tilt: [0, 0] } as Pose["told"], [wx, wz] = this.way(t), ground = this.under(t);
+  /** What all of the lower body goes by at a moment: the hips, both feet, and how much higher or lower the standing legs would have the hips than the recordings' height puts them. */
+  private stance(t: number) {
+    const d = this.does(t), h = this.heading(t), sh = Math.sin(h), ch = Math.cos(h), H = this.hipsOf(d, t), R = (b: number) => rows(d.q, b * 4), [wx, wz] = this.way(t), ground = this.under(t);
     // both feet: where they stand, or on the way from one place to the next
     const feet = ([0, 1] as const).map((f) => {
       const [p, n] = this.pair(f, d.gone[f]), u = clamp(d.gone[f] - p.nr), k = soft(0, 1, u), [ha, hb, hc] = held(u), nn = n ?? p, yaw = lerp(p.yaw, near(p.yaw, nn.yaw), k), slope = lerp(p.slope, nn.slope, k), s = Math.sin(yaw), c = Math.cos(yaw), a = d.ankle[f * 3], r = d.ankle[f * 3 + 2], up = d.ankle[f * 3 + 1],
         // (over an edge it goes high enough)
         floor = ha * p.y + hb * nn.y + hc * Math.max(ground, nn.y > p.y ? lerp(p.y, nn.y, soft(0.05, 0.6, u)) : lerp(p.y, nn.y, soft(0.45, 1, u))), cs = Math.cos(slope), sn = Math.sin(slope), a1 = a * cs - up * sn, u1 = a * sn + up * cs, x = ha * p.x + hb * nn.x + hc * wx + s * a1 + c * r, z = ha * p.z + hb * nn.z + hc * wz + c * a1 - s * r, F = R(8 + f), low = Math.min(-F[0][1] * BODY.heel, F[0][1] * BODY.ball) - F[1][1] * BODY.ankle + up; return { x, y: floor + u1 + Math.max(0, -low), z, yaw, slope, p, n };
     });
-    // the hips no higher than both standing legs reach
-    let low = 0; const Q0 = R(0), own = [0, 1].map((f) => len(add(mul(R(4 + f)[1], BODY.thigh), mul(R(6 + f)[1], BODY.shin)))), hipAt = (f: 0 | 1, y: number): V3 => { const o = by(Q0, [0, 0, f ? -BODY.hip : BODY.hip]); return [H[0] + sh * o[0] + ch * o[2], y + o[1], H[2] + ch * o[0] - sh * o[2]]; };
-    for (const f of [0, 1] as const) { const q = feet[f], stands = (c: Contact) => soft(c.on - 0.09, c.on + 0.03, t) * (c.lets === Infinity ? 1 : 1 - soft(c.lets, Math.max(c.off, c.lets + 0.12), t)), there = Math.max(stands(q.p), q.n ? stands(q.n) : 0); if (!(there > 0)) continue; const a = hipAt(f, H[1]), flat = Math.hypot(q.x - a[0], q.z - a[2]), end = Math.max(own[f], LEG * 0.965), most = Math.sqrt(Math.max(0.01, end * end - Math.min(flat, end - 0.02) ** 2)); low = Math.max(low, (a[1] - q.y - most) * there); }
-    H[1] -= clamp(low, 0, 0.35);
+    // The hips go as high as the standing legs carry them, each as straight as it was in the recording: over a step a finger's breadth shorter than the recorded one they would else hang so low that the knee is bent by ten degrees more, and that is what one sees.
+    // (with both on the ground, by the one that reaches less far)
+    const Q0 = R(0), own = [0, 1].map((f) => len(add(mul(R(4 + f)[1], BODY.thigh), mul(R(6 + f)[1], BODY.shin)))), hipAt = (f: 0 | 1, y: number): V3 => { const o = by(Q0, [0, 0, f ? -BODY.hip : BODY.hip]); return [H[0] + sh * o[0] + ch * o[2], y + o[1], H[2] + ch * o[0] - sh * o[2]]; }, stands = (c: Contact) => soft(c.on - 0.09, c.on + 0.03, t) * (c.lets === Infinity ? 1 : 1 - soft(c.lets, Math.max(c.off, c.lets + 0.12), t));
+    let all = 0, most = 0, sum = 0; for (const f of [0, 1] as const) { const q = feet[f], there = Math.max(stands(q.p), q.n ? stands(q.n) : 0); if (!(there > 0)) continue; const a = hipAt(f, H[1]), flat = Math.hypot(q.x - a[0], q.z - a[2]), end = Math.min(own[f], LEG), up = clamp(q.y + Math.sqrt(Math.max(0.01, end * end - Math.min(flat, end - 0.02) ** 2)) - a[1], -0.16, 0.06), w = there * Math.exp(-up / 0.008); (all += w), (sum += w * up), (most = Math.max(most, there)); }
+    return { d, h, sh, ch, H, R, feet, Q0, own, rise: all > 0 ? (sum / all) * most : 0 };
+  }
+  /** `rise`, asked every fortieth of a second once and gone through softly: else every start and end of a stance shook them. */
+  private rises = new Map<number, number>();
+  private rise(t: number) { const at = (k: number) => { let v = this.rises.get(k); if (v === undefined) this.rises.set(k, (v = this.stance(k / 40).rise)); return v; }, u = t * 40, k = Math.floor(u), f = u - k, g = 1 - f; return (g * g * g * at(k - 1) + (3 * f * f * f - 6 * f * f + 4) * at(k) + (3 * g * g * g - 6 * g * g + 4) * at(k + 1) + f * f * f * at(k + 2)) / 6; }
+  pose(t: number): Pose {
+    // (first: what a recording does is told in one place that the next asking writes over)
+    const up = this.rise(t), { d, h, sh, ch, H, R, feet, Q0, own } = this.stance(t), told = { thigh: [0, 0], knee: [0, 0], tilt: [0, 0] } as Pose["told"]; H[1] += up;
     const P: V3 = [0, BODY.stand, 0], at: V3 = [H[0], H[1] - BODY.stand, H[2]], stoop = 0.3 * this.careful, look = this.gaze?.(t), g = look?.much ?? 0, face: V3 = R(3)[0], yaw3 = Math.atan2(face[2], face[0]), up3 = Math.asin(clamp(face[1], -1, 1)), dw = look ? (look.right - yaw3) * g : 0, dp = look ? (look.up - up3) * g : 0;
     const pelvis = Q0, waist = swung(R(1), 0.12 * dw, 0.4 * stoop), chest = swung(R(2), 0.34 * dw, stoop - 0.1 * dp), headR = swung(R(3), dw, 0.35 * stoop - dp), wp = add(P, by(pelvis, [0, BODY.waist, 0])), cp = add(wp, by(waist, [0, BODY.chest - BODY.waist, 0])), np = add(cp, by(chest, [0, BODY.neck - BODY.chest, 0])), J = (p: V3, r: M3) => ({ p, r });
     const o: Pose = { at, yaw: h, pelvis: J(P, pelvis), waist: J(wp, waist), chest: J(cp, chest), head: J(np, headR), pack: J(cp, chest), thigh: [], shin: [], foot: [], toe: [], upper: [], fore: [], told } as unknown as Pose;
