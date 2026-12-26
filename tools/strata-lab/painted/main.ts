@@ -1756,7 +1756,8 @@ function walk(dt: number) {
   rise.t += dt;
   // (up there one is high as it is)
   // (and on a trunk over a gorge one is to be on the trunk: it takes some 45 s to come down from over the trees)
-  if (up1.on > 0 || nearing(road1, marked(), 45 * going)) rise.to = 0;
+  // (nor with the three before us: it rose 30 m over them at the pass, and they were gone from the picture for a minute and a half. The camera has shots of its own for that, shots.ts)
+  if (up1.on > 0 || (PARTYING && pace < 20) || nearing(road1, marked(), 45 * going)) rise.to = 0;
   else if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
