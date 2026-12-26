@@ -5,6 +5,7 @@ import { PARTY, Party } from "../party";
 import { unpack } from "./people";
 import { Cloth, breeze } from "./cloth";
 import { Bare, measured } from "./bare";
+import { Figure } from "./steer/figure";
 import { Mover } from "./steer/mover";
 import { Walker } from "./body";
 import { Goer, People } from "./goer";
@@ -26,4 +27,4 @@ class Shown { mesh: THREE.Mesh; skin; cloth: Cloth; wind = 1;
       // (the scene's z goes south)
       p[i * 3] = (o.at[0] + s * x + c * r) * z; p[i * 3 + 1] = (o.at[1] + y) * z; p[i * 3 + 2] = -(o.at[2] + c * x - s * r) * z; q[i * 3] = s * a + c * e; q[i * 3 + 1] = b; q[i * 3 + 2] = -(c * a - s * e); }
     P.needsUpdate = Q.needsUpdate = true; return o; } }
-Object.assign(window, { Mover, Bare, measured, Cloth, breeze, unpack, Body: Walker, Going: Goer, People, floor, grid, THREE, S, C, R, canvas, Shown, Walker, Goer, PARTY, Party, K, size(w: number, h: number) { R.setSize(w, h, false); C.aspect = w / h; C.updateProjectionMatrix(); }, look(from: [number, number, number], to: [number, number, number], fov = 24) { C.fov = fov; C.position.set(...from); C.lookAt(...to); C.updateProjectionMatrix(); }, draw() { R.render(S, C); } }); export type { Manner };
+Object.assign(window, { Figure, Mover, Bare, measured, Cloth, breeze, unpack, Body: Walker, Going: Goer, People, floor, grid, THREE, S, C, R, canvas, Shown, Walker, Goer, PARTY, Party, K, size(w: number, h: number) { R.setSize(w, h, false); C.aspect = w / h; C.updateProjectionMatrix(); }, look(from: [number, number, number], to: [number, number, number], fov = 24) { C.fov = fov; C.position.set(...from); C.lookAt(...to); C.updateProjectionMatrix(); }, draw() { R.render(S, C); } }); export type { Manner };

@@ -8,10 +8,11 @@ function knees(v: number, runs: boolean): { k: number[]; long: number } { const 
 function cost(r: Row, runs: boolean): number {
   drawAll(); const { k, long } = knees(Math.max(0.3, r[0]), runs); let e = 0; const big = Math.min(1, r[3]);
   if (!runs) for (let i = 0; i <= 20; i++) { const j = i / 2, a = Math.floor(j), w = KW[a] + (j - a) * ((KW[a + 1] ?? KW[a]) - KW[a]), want = 8 + (w - 8) * big; if (Number.isFinite(k[i])) e += (k[i] - want) ** 2; }
-  return e + 4e6 * Math.max(0, long - 0.9945) ** 2 + 3e5 * (r[7] ** 2 + r[8] ** 2) + 900 * (r[9] - 0.44) ** 2;
+  return e + 6e6 * Math.max(0, long - 0.9975) ** 2 + 3e5 * (r[7] ** 2 + r[8] ** 2) + 200 * (r[9] - 0.42) ** 2;
 }
 if (process.argv[2] !== "RUN") for (const r of WALK_ROWS) {
-  const at = [4, 5, 6, 7, 8, 9], d = [0.004, 0.004, 0.004, 0.0015, 0.0015, 0.02]; let best = cost(r, false); const first = best;
+  if (process.argv[3] && !process.argv[3].split(",").map(Number).includes(r[0])) continue;
+  const at = [4, 5, 6, 7, 8, 9], d = [0.004, 0.004, 0.004, 0.0015, 0.0015, 0.03]; let best = cost(r, false); const first = best;
   for (let round = 0; round < 26 && Math.max(...d.slice(0, 3)) > 1e-4; round++) for (let i = 0; i < at.length; i++) { const x = r[at[i]]; let hit = false; for (const s of [1, -1]) { r[at[i]] = x + s * d[i]; const c = cost(r, false); if (c < best) { (best = c), (hit = true), (d[i] *= 1.5); break; } r[at[i]] = x; } if (!hit) d[i] *= 0.5; }
   cost(r, false); const { k, long } = knees(Math.max(0.3, r[0]), false); console.log(`WALK [${r.map((x) => +x.toFixed(4)).join(", ")}],  // off ${first.toFixed(0)} -> ${best.toFixed(0)}, leg ${(100 * long).toFixed(1)} %; knee ${k.filter((_, i) => i % 2 === 0).map((x) => x.toFixed(0)).join(" ")}`);
 }

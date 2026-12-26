@@ -3,6 +3,7 @@
 // (The checks before asked two points inside of the shoe and how hard joints are pulled, and said "ok" while the owner saw feet in the ground and joints that jump.)
 import { ADULT } from "../adult";
 import { BODY, type Pose, type V3 } from "../stride";
+import { Drawn } from "./drawn";
 import { Mover, type Wish } from "./mover";
 /** The shoe as it is drawn (bare.ts): its sole from heel to ball, and the toes', against ankle and toe joint. */
 export const SOLE = [[-BODY.heel, -BODY.ankle], [-BODY.heel * 0.5, -BODY.ankle], [0.04, -BODY.ankle], [BODY.ball, -BODY.ankle]] as const, TOES = [[0, 0.069 - BODY.ankle], [0.072, 0.069 - BODY.ankle]] as const;
@@ -10,13 +11,13 @@ const DEG = 180 / Math.PI, ang = (d: V3) => Math.atan2(-d[0], d[1]) * DEG;
 const NAMES = ["thighR", "thighL", "kneeR", "kneeL", "footR", "footL", "armR", "armL", "elbowR", "chest", "hips up (cm)", "hips aside (cm)", "head (cm)"];
 const told = (o: Pose) => { const s = Math.sin(o.yaw), c = Math.cos(o.yaw); return [ang(o.thigh[0].r[1]), ang(o.thigh[1].r[1]), o.told.knee[0], o.told.knee[1], o.told.tilt[0], o.told.tilt[1], ang(o.upper[0].r[1]), ang(o.upper[1].r[1]), ang(o.fore[0].r[1]), ang(o.chest.r[1]), (o.at[1] + o.pelvis.p[1]) * 100, (c * o.at[0] - s * o.at[2]) * 100, (o.at[1] + o.head.p[1]) * 100]; };
 export function run(name: string, secs: number, wish: (t: number, m: Mover) => Wish, from = 1.5, say = true) {
-  const m = new Mover(), D = 1 / 60, A: number[][] = [], T: number[] = [], P: Pose[] = [], stood: [number, number, number, boolean][][] = [[], []], ph: number[] = []; let low = 0, lowAt = 0, under = 0, long = 0, longAt = 0, high = 0, highAt = 0;
+  const m = new Mover(), shown = new Drawn(m), D = 1 / 60, A: number[][] = [], T: number[] = [], P: Pose[] = [], stood: [number, number, number, boolean][][] = [[], []], ph: number[] = []; let low = 0, lowAt = 0, under = 0, long = 0, longAt = 0, high = 0, highAt = 0;
   for (let t = 0; t < secs; t += D) {
-    m.step(D, wish(t, m)); const o = m.pose(); T.push(t), P.push(o), A.push(told(o)), ph.push(m.phase); let l = 9;
+    shown.step(D, wish(t, m)); const o = shown.pose(); T.push(t), P.push(o), A.push(told(o)), ph.push(m.phase); let l = 9;
     for (const f of [0, 1] as const) { const F = o.foot[f], Q = o.toe[f], l0 = l; l = 9; for (const [x, y] of SOLE) l = Math.min(l, o.at[1] + F.p[1] + F.r[0][1] * x + F.r[1][1] * y); for (const [x, y] of TOES) l = Math.min(l, o.at[1] + Q.p[1] + Q.r[0][1] * x + Q.r[1][1] * y);
-      if (m.feet[f].down && !m.flying && l > high) (high = l), (highAt = t); l = Math.min(l, l0);
-      const s = Math.sin(o.yaw), c = Math.cos(o.yaw), w = (p: V3): [number, number, number] => [o.at[0] + s * p[0] + c * p[2], o.at[1] + p[1], o.at[2] + c * p[0] - s * p[2]], ball = w([0, 1, 2].map((i) => F.p[i] + F.r[0][i] * BODY.ball - F.r[1][i] * BODY.ankle) as V3), heel = w([0, 1, 2].map((i) => F.p[i] - F.r[0][i] * BODY.heel - F.r[1][i] * BODY.ankle) as V3), q = o.told.tilt[f] > 0.5 ? heel : ball; stood[f].push([q[0], q[1], q[2], m.feet[f].down && o.told.tilt[f] <= 0.5]);
-      const reach = Math.hypot(...[0, 1, 2].map((i) => m.feet[f].down ? o.foot[f].p[i] - o.thigh[f].p[i] : 0)); if (reach > long) (long = reach), (longAt = t); }
+      if (shown.stood[f] > 0.999 && l > high) (high = l), (highAt = t); l = Math.min(l, l0);
+      const s = Math.sin(o.yaw), c = Math.cos(o.yaw), w = (p: V3): [number, number, number] => [o.at[0] + s * p[0] + c * p[2], o.at[1] + p[1], o.at[2] + c * p[0] - s * p[2]], ball = w([0, 1, 2].map((i) => F.p[i] + F.r[0][i] * BODY.ball - F.r[1][i] * BODY.ankle) as V3), heel = w([0, 1, 2].map((i) => F.p[i] - F.r[0][i] * BODY.heel - F.r[1][i] * BODY.ankle) as V3), q = o.told.tilt[f] > 0.5 ? heel : ball; stood[f].push([q[0], q[1], q[2], shown.stood[f] > 0.999 && o.told.tilt[f] <= 0.5]);
+      const reach = Math.hypot(...[0, 1, 2].map((i) => shown.stood[f] > 0.999 ? o.foot[f].p[i] - o.thigh[f].p[i] : 0)); if (reach > long) (long = reach), (longAt = t); }
     if (l < low) (low = l), (lowAt = t); if (l < -0.002) under++;
   }
   // from a smooth curve through the moments around it
