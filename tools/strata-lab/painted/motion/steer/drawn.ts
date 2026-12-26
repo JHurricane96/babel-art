@@ -16,7 +16,7 @@ export class Drawn {
   /** After somebody was put somewhere else. */
   fresh() { this.seen = []; const a = this.moment(); for (let t = -2 * HALF - 2 * H; t < -1e-9; t += H) this.seen.push({ ...a, t: a.t + t }); this.seen.push(a); }
   private moment(): Moment { const m = this.m, o = m.pose(), s = Math.sin(o.yaw), c = Math.cos(o.yaw), w = (p: V3): V3 => [o.at[0] + s * p[0] + c * p[2], o.at[1] + p[1], o.at[2] + c * p[0] - s * p[2]]; return { t: m.t, at: o.at, yaw: o.yaw, r: PARTS(o).map((j) => j.r as M3), ank: [w(o.foot[0].p), w(o.foot[1].p)], down: [m.feet[0].down, m.feet[1].down] }; }
-  step(dt: number, wish: Wish) { const n = Math.max(1, Math.round(dt / H)); for (let i = 0; i < n; i++) this.m.step(dt / n, wish), this.seen.push(this.moment()); while (this.seen.length > 3 && this.seen[1].t < this.m.t - 2 * HALF - this.keeps) this.seen.shift(); }
+  step(dt: number, wish: Wish) { const n = Math.max(1, Math.round(dt * this.m.fine)); for (let i = 0; i < n; i++) this.m.step(dt / n, wish), this.seen.push(this.moment()); while (this.seen.length > 3 && this.seen[1].t < this.m.t - 2 * HALF - this.keeps) this.seen.shift(); }
   /** Until when one can ask (the mover's own time). */
   get known() { return this.m.t - HALF; }
   pose(at_ = this.known): Pose {

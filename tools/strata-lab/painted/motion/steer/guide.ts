@@ -22,7 +22,7 @@ export class Guide {
   arms?: (t: number, side: "right" | "left") => { much: number; arm: Arm } | undefined;
   grip?: (t: number, side: "right" | "left") => { much: number; at: V3 } | undefined;
   /** How surely one is told to go on (for `still`). */ private asks = 0; private over?: Gap; private set?: 0 | 1; private metres: { t: number; s: number }[] = [];
-  constructor(readonly seed: number, readonly size: number, private ground: (x: number, z: number) => number, private at: (s: number) => [number, number], public lane: (s: number) => number = () => 0) { this.slow = Math.sqrt(size); this.m = new Mover((x, z) => this.ground(x, z), seed); this.shown = new Drawn(this.m); this.shown.keeps = 1.6; }
+  constructor(readonly seed: number, readonly size: number, private ground: (x: number, z: number) => number, private at: (s: number) => [number, number], public lane: (s: number) => number = () => 0) { this.slow = Math.sqrt(size); this.m = new Mover((x, z) => this.ground(x, z), seed); /* (half as fine as for the keys: nobody sees it, and there are three) */ this.m.fine = 120; this.shown = new Drawn(this.m); this.shown.keeps = 1.6; }
   get v() { return this.m.v; }
   /** They stand, and are not about to go. */
   get still() { return this.m.rests && !this.m.leaping && this.asks < 0.06; }
