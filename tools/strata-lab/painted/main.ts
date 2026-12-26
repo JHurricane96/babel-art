@@ -42,6 +42,7 @@ import { Looks, type Thing, overDeck, worthOf } from "./looks";
 import { passes } from "./passes";
 import { LAMP, Works } from "./works";
 import { type Led, type Plot, type Road, type Spur, alongOf, clearOf, climbAt, comes, goes, lanes, lead, markOf, metreOf, stretch, whole } from "./road";
+import { Roofs } from "./roofs";
 import { type Deck, footing, nearing, onStones, roomOn, shoulder, spanned, treads } from "./decks";
 import type { Day } from "./pack";
 import { BEHIND, GAZE, Gaze, Glide, glance, groundAhead, stride, trodden } from "./glide";
@@ -448,13 +449,17 @@ function pose(dt: number) {
     fwd = new THREE.Vector3(Math.sin(eye.yaw) * Math.cos(eye.pitch), Math.sin(eye.pitch), -Math.cos(eye.yaw) * Math.cos(eye.pitch));
   if (landed) glide.land();
   cam.position.set(x, glide.step(dt, y, ground + 1.7, going, walkOn && !frozen ? foreseen1() : undefined) + shot.up, -z);
-  if (shot.x || shot.z) {
+  if (shot.x || shot.z || escort.lifted) {
     // (the land it will be over in the next seconds: the way goes on there, and it beside it)
     let need = -9;
-    for (let t = 0; t < 3; t += 0.5) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along); need = Math.max(need, grids.height(x + origin.x + a - c, z + origin.z + b - d) + 2.3 - cam.position.y); }
-    cam.position.y += escort.over1(dt, need);
+    for (let t = 0; t < 3; t += 0.25) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along), [e, f] = escort.drift(t); need = Math.max(need, grids.height(x + origin.x + a - c + e, z + origin.z + b - d + f) + 2.3 - cam.position.y); }
+    cam.position.y += escort.over1(dt, need, going);
     cam.position.y = Math.max(cam.position.y, grids.height(x + origin.x, z + origin.z) + 1.9);
   }
+  // (and under the rock that hangs over the way, however high the view had risen: down in good time before it, and up again behind it)
+  flying += ((walkOn ? Math.min(1, Math.max(0, (pace - 6) / 20)) : 0) - flying) * (landed ? 1 : 1 - Math.exp(-dt / 4));
+  const most = roofs?.over(x + origin.x, z + origin.z, flying) ?? Infinity;
+  if (cam.position.y > most - 4 && grids.height(x + origin.x, z + origin.z) + 1.7 < most) cam.position.y = Math.min(cam.position.y, most) - Math.max(0, 1 - Math.abs(cam.position.y - most) / 4) ** 2;
   landed = false;
   if (put1 !== undefined) cam.position.y = put1;
   cam.lookAt(cam.position.clone().add(fwd));
@@ -513,7 +518,8 @@ function draw(dt: number) {
   // (never both in one frame: each takes some milliseconds when it has to choose anew)
   const most = patient && frames > 3 ? 1.5 : Infinity;
   if (!wood.see(at, half(), hill, most) || frames < 4 || wood.swift || low.late(at)) low.see(at, half(), hill, most);
-  grass.see(renderer, at, half(), rough(), grids.grassy);
+  wood.trim(watcher ? undefined : cam), low.trim(watcher ? undefined : cam);
+  grass.see(renderer, at, half(), rough(), grids.grassy, watcher ? undefined : cam);
   // (from the first picture of a place on, it takes its time over growing or being cut)
   grass.slow = true;
   gusts.draw(renderer, cam.position, lite ? 128 : 240);
@@ -696,7 +702,7 @@ function clouds(dt: number, atOnce = false) {
   else dev?.sea(sea.h, sea.k * ramp(off, 12000, 14500), high, time);
 }
 /** The light in the glowing caves, where a day has them. */
-let cavern: ReturnType<typeof caveLight>;
+let cavern: ReturnType<typeof caveLight>, roofs: Roofs | undefined, /** Whether we go so fast that the view comes down before a roof from further off (0 to 1). */ flying = 0;
 const lowest = (x: number, z: number, az: number, step = clime.now.reach / 40) => Math.min(...Array.from({ length: 40 }, (_, k) => grids.land(x + Math.sin(az) * k * step, z + Math.cos(az) * k * step)));
 
 /** Get a shape on to the card before it is first seen: some are a megabyte, and several at once would hold up a frame. */
@@ -1169,6 +1175,8 @@ const scouted = { of: undefined as unknown, scout: undefined as Scout | undefine
 function meet(want: number) {
   if (!PARTYING || pace >= 20 || way.length < 2) return;
   party.step(time, 0, along, 0, wayEnd(), calls);
+  // (and they are in the first picture of a place: they joined a frame after it, and so softly, and one saw through them for two seconds. The tester, 2026-12-26)
+  herds.party = mates;
   const [x, z] = onWay(along);
   // (as high as it will be here, and not where we come from: it asks for room between the trees)
   cam.position.y = trodden(under(), x, z) + eye.up;
@@ -1404,6 +1412,8 @@ async function travel(p: Spot, i: number): Promise<boolean> {
 }
 // ---- Seeking --------------------------------------------------------------------------------------------------
 // By the bar under the picture and the buttons beside it (seek.ts), to any metre of the day. A little way on or back lies there already, and is but a step (`hop`); further off is gone to as to a place.
+/** Where the walk ends, along the way (m). */
+const goal = () => Math.min(wayEnd() - 40, wayTo(dayTo()) ?? Infinity);
 /** Where we are being taken to, along the day (m), until we are there: whoever presses again means from there. */
 let aim: number | undefined,
   hopping = false;
@@ -1532,7 +1542,8 @@ function label(biome: number, at: number, walking = false) {
   // (where two countries grow into one another it is still the first, until we have been a while in the next)
   if (biome >= 0 && biome !== 255 && (!walking || regionOf(biome) === regionOf(named) || ++other > 12)) (named = biome), (other = 0);
   else if (regionOf(biome) === regionOf(named)) other = 0;
-  $("place").textContent = `${nameOf(named)}, ${(at / 1000).toFixed(typeof DIAGNOSING !== "undefined" && DIAGNOSING ? 2 : 1)} km${typeof DIAGNOSING !== "undefined" && DIAGNOSING ? `, ${Math.round(eye.up + rise.now)} m up` : ""}${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
+  // (by the same name as the bar beside it: at a border, the ground underfoot may be of the next one a hundred metres sooner)
+  $("place").textContent = `${dayBar.land(at) || nameOf(named)}, ${(at / 1000).toFixed(typeof DIAGNOSING !== "undefined" && DIAGNOSING ? 2 : 1)} km${typeof DIAGNOSING !== "undefined" && DIAGNOSING ? `, ${Math.round(eye.up + rise.now)} m up` : ""}${weather === "day" && moment ? `, ${clock(moment.hour)}` : ""}`;
 }
 
 // ---- Walking --------------------------------------------------------------------------------------------------
@@ -1717,7 +1728,7 @@ function advance(dt: number) {
     while (completing && patient && performance.now() - t < Math.min(250, Math.max(3, 0.14 * pulse)) && (chores.length || arrived.length)) (chores.shift() ?? arrived.shift())!();
     if (sweeping >= 0 || !c) sweep();
   }
-  if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && road1!.to < dayEnd() - 1) void find().catch(fail);
+  if (way.length > 1 && !finding && !leaving && wayEnd() - along < 6000 && road1!.to < Math.min(dayEnd(), dayLong + 5000) - 1) void find().catch(fail);
   // (nothing to do for a second, and we stand and look: the next place, then)
   // (and let go of if we set out before it is whole)
   if (walkOn && fore && !fore.done && queue.length) (fore = fore.whole ? fore : undefined), purge();
@@ -1748,8 +1759,12 @@ function walk(dt: number) {
     dz = pz - origin.z - eye.z,
     off = Math.hypot(dx, dz);
   // (set out or stop within a second or two, not at once; wait where there is no land yet, or if we have strayed)
-  const clear = room() > 300 && along < wayEnd() - 40 && off < Math.max(12, v * 1.2);
-  going += ((clear ? v : 0) - going) * (1 - Math.exp(-dt / 0.8));
+  // (and come to a halt where the bar ends: one went on for as long as there was land, 20 km past it, the owner, 2026-12-26. There the walk is over, and who walks on begins the day anew)
+  const last = goal(),
+    clear = room() > 300 && along + 0.8 * going < last && off < Math.max(12, v * 1.2);
+  if (along > last - 2 && going < 0.3 && aim === undefined) (walkOn = false), (going = 0), shown();
+  // (`along`, as the three are told it (`party.step`), and not `marked(along)`, which counts from the day's start: after every jump they seemed kilometres behind, and one crawled at a seventh of the pace for good. The tester, 2026-12-26; tester/pace.js looks for it)
+  going += ((clear ? v * (PARTYING && pace < 20 ? party.wait(along, going) : 1) : 0) - going) * (1 - Math.exp(-dt / 0.8));
   if (!clear && off < 12) note("waiting");
   along = Math.min(wayEnd(), along + going * dt);
   const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / comes(road1, marked()))), Math.max(20, v * 3) * dt) / off : 0;
@@ -1758,7 +1773,8 @@ function walk(dt: number) {
   rise.t += dt;
   // (up there one is high as it is)
   // (and on a trunk over a gorge one is to be on the trunk: it takes some 45 s to come down from over the trees)
-  if (up1.on > 0 || nearing(road1, marked(), 45 * going)) rise.to = 0;
+  // (nor with the three before us: it rose 30 m over them at the pass, and they were gone from the picture for a minute and a half. The camera has shots of its own for that, shots.ts)
+  if (up1.on > 0 || (PARTYING && pace < 20) || nearing(road1, marked(), 45 * going) || roofs?.near(eye.x + origin.x, eye.z + origin.z, 45 * going + 30)) rise.to = 0;
   else if (rise.on && strides % 20 === 0 && pace < 20) lift();
   // (a spring with much drag: half a minute's movement has no jerk in it)
   // (and it pulls no harder over tall trees, 40 m up, than for 24: that would be a lift, not a gaze)
@@ -1858,7 +1874,7 @@ async function start() {
   shaped(L.region && shapeOf(L, L.region));
   OWN.rimY.value = rimOf(L.route, ground);
   land.crown(tops());
-  (sea.under = cloudUnder(ground)), (cavern = caveLight(ground));
+  (sea.under = cloudUnder(ground)), (cavern = caveLight(ground)), (roofs = new Roofs(ground));
   // (each worker gets it: a job apiece, all taken before any comes back)
   await Promise.all(workers.map(() => ask({ type: "land", data: L })));
   say("Finding places…");
@@ -1943,6 +1959,7 @@ press("walk", () => {
   walkOn = frozen || !walkOn;
   freeze(false);
   shown();
+  if (walkOn && way.length > 1 && along > goal() - 4) void seek(0).catch(fail);
 });
 /** Stop everything, so that the page takes no more of the machine than a picture would: no frame is asked for, and the workers are given nothing more to do. Or go on. */
 function freeze(on: boolean) {

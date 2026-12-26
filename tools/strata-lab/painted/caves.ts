@@ -42,6 +42,12 @@ function floorAt(s: number, d: number, x: number, z: number, inside: number): nu
   const dry = 0.1 + bumps * smooth(2, 7, off) + 3 * smooth(5, 0, inside), wet = s < MID ? smooth(4.4, 2.6, Math.abs(d - caveLine(s) + 11)) : 0;
   return lerp(lerp(dry, CAVE.lake - 1.6, wet), h, hall);
 }
+/** The ravine that leads up to the ridge, and the one that leads away from it: how near the rock one is (0 at the country's edge, 1 where the road goes in or comes out), how wide its floor is to a side of the way (m), and how high its walls
+ * stand. (The owner, 2026-12-26: "glowing caverns is great, but entrance and exit are plain": a meadow lay before it, and one saw the mouth from a kilometre off.) */
+export function ravine(s: number, d: number, x: number, z: number): { near: number; half: number; high: number } {
+  const near = s < MID ? smooth(-250, CAVE.mouth - 90, s) : smooth(CAVE.long + 380, CAVE.out + 240, s), out = 46 * (vnoise(s / 85, Math.sign(d) * 3.5 + 9, 750) - 0.5) + 16 * (vnoise(x / 24, z / 24, 751) - 0.5);
+  return { near, half: lerp(210, 40, near) + (s < MID && d < 0 ? 30 : 0) + out * lerp(1.6, 0.8, near), high: lerp(8, 96, near) * (0.75 + 0.5 * vnoise(s / 140, Math.sign(d) * 2.5 + 4, 752)) };
+}
 /** The river before the ridge: how far one is from its middle (m). It comes out of the mouth on the left. */
 export const riverOff = (s: number, d: number) => Math.abs(d + 11 + 27 * smooth(CAVE.mouth - 20, CAVE.mouth - 260, s) + 15 * Math.sin(s / 88) * smooth(CAVE.mouth - 60, CAVE.mouth - 300, s));
 /** How high the way lies: level up to the ridge and through it, then down into the next country. */
@@ -51,13 +57,15 @@ export const caves: NewShape = ({ x, z, base, s, d }) => {
   if (inside > 0 && s > CAVE.mouth - 30 && s < CAVE.out + 30) return { h: base + floorAt(s, d, x, z, inside), level: base + CAVE.lake };
   // the land before it and behind it: meadows that swell, higher away from the road
   const swell = 34 * (fbm(x / 330, z / 330, 732, 3) - 0.4) * smooth(50, 300, off) + 1.2 * (vnoise(x / 14, z / 14, 733) - 0.5) * smooth(4, 20, off);
-  let h = W + 0.8 + swell + 22 * smooth(90, 700, off);
+  // (its walls: a slope of what has fallen, a wall, a ledge with trees on it, and a wall again)
+  const { near, half, high } = ravine(s, d, x, z), up = off - half, wall = high * line([[0, 0], [0.22, 0.16], [0.34, 0.5], [0.56, 0.58], [0.68, 0.9], [1, 1]], up / lerp(190, 78, near));
+  let h = W + 0.8 + swell * lerp(1, 0.4, near) + 22 * smooth(90, 700, off) + wall;
   const r = riverOff(s, d); if (before > 0) h = lerp(h, Math.min(h, lerp(CAVE.lake - 2.2, h, smooth(8, 24, r))), before);
   h = lerp(h, W + 0.1, smooth(9, 2.4, off) * (s < CAVE.mouth || s > CAVE.out ? 1 : 0));
   // the ridge
   const rock = ridgeAt(s, d, x, z); if (rock > 0.5) h = Math.max(h, h * smooth(40, 0, rock) + rock);
   // (blocks at its foot)
-  { const C = 34, c = Math.floor(x / C), q = Math.floor(z / C), near = smooth(150, 30, Math.min(Math.abs(CAVE.mouth - s), Math.abs(s - CAVE.out))); if (hash2(c, q, 734) < 0.34 * near && off > 34 && r > 16) { const R = 2 + 5 * hash2(c, q, 735), o = Math.hypot(x - (c + 0.5) * C, z - (q + 0.5) * C) + 1.6 * (vnoise(x / 2.4, z / 2.4, 736) - 0.5); h += 0.9 * R * smooth(R, 0.5 * R, o); } }
+  { const C = 34, c = Math.floor(x / C), q = Math.floor(z / C), fell = Math.max(smooth(150, 30, Math.min(Math.abs(CAVE.mouth - s), Math.abs(s - CAVE.out))), 0.8 * near * smooth(40, 6, Math.abs(up))); if (hash2(c, q, 734) < 0.34 * fell && off > 30 && r > 16) { const R = 2 + 5 * hash2(c, q, 735), o = Math.hypot(x - (c + 0.5) * C, z - (q + 0.5) * C) + 1.6 * (vnoise(x / 2.4, z / 2.4, 736) - 0.5); h += 0.9 * R * smooth(R, 0.5 * R, o); } }
   return { h: base + h, level: r < 26 && before > 0.5 ? base + CAVE.lake : -1e9 };
 };
 /** The roof over a place in the cave, over the way's own height before the ridge: its upper side, which is the ridge's, and its lower one. Undefined where there is none: under the open sky, in the rock (from `lap` m on), and in the hole. */

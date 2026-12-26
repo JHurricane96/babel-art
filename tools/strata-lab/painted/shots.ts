@@ -10,20 +10,20 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math
   along = (at: Way, s: number, r: number): [number, number] => { const [ax, az] = at(s - r), [bx, bz] = at(s + r), l = Math.hypot(bx - ax, bz - az) || 1; return [(bx - ax) / l, (bz - az) / l]; };
 
 /** `right` is meant toward the shot's own side. `room`: so much of its way to the side it has to have, or it is not taken. `least`, `most`: how long it lasts (s). `rest`: how long it is quiet before it. */
-interface Kind { at: Place; look: Place; room: number; least: number; most: number; rest: number }
+interface Kind { at: Place; /** How far it drifts from its first moment to its last: half of it before `at`, half after. */ drift: Place; look: Place; room: number; least: number; most: number; rest: number }
 export const KINDS: Record<string, Kind> = {
   // out over the drop beside the road, and up: the wall, what lies under it, and the three small on their ledge
-  ledge: { at: { on: -18, right: 22, up: 8 }, look: { on: 12, right: 4, up: 0.8 }, room: 0.55, least: 15, most: 40, rest: 24 },
+  ledge: { at: { on: -16, right: 21, up: 7.6 }, drift: { on: 12, right: -5, up: -2.4 }, look: { on: 12, right: 4, up: 0.8 }, room: 0.55, least: 15, most: 40, rest: 24 },
   // where the land falls away before them: up and back behind them, so that it lies there
-  brow: { at: { on: -14.5, right: 5, up: 7 }, look: { on: 20, right: -6, up: 1 }, room: 0.6, least: 13, most: 24, rest: 24 },
+  brow: { at: { on: -14.5, right: 5, up: 7 }, drift: { on: -2, right: 1, up: 1.4 }, look: { on: 20, right: -6, up: 1 }, room: 0.6, least: 13, most: 24, rest: 24 },
   // under a wall or a mountain: low, from the side away from it, looking up along it over them
-  wall: { at: { on: -13, right: 6, up: 2.3 }, look: { on: 12, right: -5, up: 5.5 }, room: 0.6, least: 13, most: 26, rest: 45 },
+  wall: { at: { on: -13, right: 6, up: 2.3 }, drift: { on: 4, right: 0.6, up: 0 }, look: { on: 12, right: -5, up: 5.5 }, room: 0.6, least: 13, most: 26, rest: 45 },
   // open land: along beside them
-  side: { at: { on: -1.5, right: 9.5, up: 2.5 }, look: { on: 1.6, right: 0, up: 1.5 }, room: 0.75, least: 13, most: 20, rest: 70 },
+  side: { at: { on: -1.5, right: 9.5, up: 2.5 }, drift: { on: 6, right: 0, up: 0.2 }, look: { on: 1.6, right: 0, up: 1.5 }, room: 0.75, least: 13, most: 20, rest: 70 },
   // close behind them, low
-  close: { at: { on: -8.2, right: 2.7, up: 2.8 }, look: { on: 4, right: -0.6, up: 1.1 }, room: 0.5, least: 12, most: 20, rest: 70 },
+  close: { at: { on: -8.2, right: 2.7, up: 2.8 }, drift: { on: 1, right: 0, up: 0 }, look: { on: 4, right: -0.6, up: 1.1 }, room: 0.5, least: 12, most: 20, rest: 70 },
   // further back and higher
-  high: { at: { on: -14, right: 4.5, up: 6.8 }, look: { on: 14, right: -2, up: 1 }, room: 0.6, least: 12, most: 20, rest: 70 },
+  high: { at: { on: -14, right: 4.5, up: 6.8 }, drift: { on: -3, right: 0.8, up: 1.4 }, look: { on: 14, right: -2, up: 1 }, room: 0.6, least: 12, most: 20, rest: 70 },
 };
 const PLAIN = ["side", "close", "high"];
 export interface Shot { kind: string; side: 1 | -1; from: number; to: number }
@@ -89,7 +89,9 @@ export class Shots {
   land() { this.on = this.right = this.up = this.beside = this.x = this.z = this.vx = this.vz = this.lift = this.lifts = 0; this.v.fill(0); this.look = { on: 0, right: 0, up: 1.2 }; this.deck = this.shot = undefined; this.hand = 1; this.kept = 99; this.quiet = 9; }
   /** `us`, `them`: how far along the road we and the middle of them are (m); `v`: how fast we go; `free`: how far to a side (1: right) of a place of the road the camera may go without running into something (m); `open`: to which side of a place of the
    * road there is more to see. `high`: how high the walk has the camera over the road (m). */
-  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, free: (m: number, side: number, most: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6) {
+  step(dt: number, us: number, them: number, v: number, decks: Deck[] | undefined, room: (m: number, side: number, most: number) => number, open: (m: number) => number, scout?: Scout, high = 4.6) {
+    // (two metres of air between it and what stands there: beside the last gap of the islands it went by a rock with none, and sailed 27 m up over it)
+    const free = (m: number, side: number, most: number) => Math.min(most, Math.max(0, room(m, side, most + 3) - 2));
     const early = 2.2 * v, d = decks?.find((q) => q.to - q.from > 12 && them > q.from - early && them < q.to - Math.min(4, 0.1 * (q.to - q.from))), pace = Math.max(0.5, v);
     if (d && d !== this.deck) (this.side = Math.abs(this.right) > 2 ? Math.sign(this.right) : -(open(d.mid) || 1)), (this.back = false);
     this.deck = d;
@@ -97,7 +99,7 @@ export class Shots {
     // (beside a bridge, out over what it goes over, while they cross it. Whoever is over it in a few seconds stays behind, a little to the side: out and round and back again would be a fairground)
     if (d) {
       (this.shot = undefined), (this.quiet = 0);
-      const long = (d.to - d.from) / pace, q = smooth(6, 15, long), most = d.kind === "stones" ? 16 : 13, want = 4 + (most - 4) * q, far = Math.min(want, ...[0, 1.5, 3, 4.5].map((t) => free(Math.min(us + this.on + t * v + (t ? 2 : 0), d.to + 6), this.side, most)));
+      const long = (d.to - d.from) / pace, q = smooth(6, 15, long), most = d.kind === "stones" ? 16 : 13, want = 4 + (most - 4) * q, far = Math.min(want, ...[0, 1.5, 3, 4.5].map((t) => free(Math.min(us + this.on + t * v + (t ? 2 : 0), d.to + 22), this.side, most)));
       // (once it must come in, because the other side is near, it comes in for good)
       if (far < 0.75 * want && them > d.mid) this.back = true;
       if (far > 2 && !this.back) (right = this.side * far), (on = q * Math.max(0, them - us - 0.55 * far)), (up = -0.9 * q), (beside = q);
@@ -121,18 +123,18 @@ export class Shots {
         if (!s && this.quiet > 40) this.nth++;
       }
       if (s) {
-        const k = KINDS[s.kind], far = Math.min(k.at.right, ...[0, 1.5, 3, 4.5].map((t) => free(us + this.on + t * v, s!.side, k.at.right)));
+        const k = KINDS[s.kind], wide = k.at.right + 0.5 * Math.abs(k.drift.right), p = Math.max(-0.5, Math.min(0.5, (them - s.from) / Math.max(1, s.to - s.from) - 0.5)), far = Math.min(...[0, 1.5, 3, 4.5].map((t) => free(us + this.on + t * v, s!.side, wide)));
         // (it asks as it goes; and where it gets narrow for a while, that is the end of it)
         this.tight = far < k.room * k.at.right ? this.tight + dt : 0;
         if (this.tight > 0.4) this.shot = undefined;
-        else (this.quiet = 0), (on = them + k.at.on - us), (right = s.side * Math.max(far, 2)), (up = k.at.up - high), (beside = 1), (look = { on: k.look.on, right: k.look.right * s.side, up: k.look.up });
+        else (this.quiet = 0), (on = them + k.at.on + k.drift.on * p - us), (right = s.side * Math.max(2, Math.min(far, k.at.right + k.drift.right * p))), (up = k.at.up + k.drift.up * p - high), (beside = 1), (look = { on: k.look.on, right: k.look.right * s.side, up: k.look.up });
       }
     }
     // (from straight behind each would hide the next: a step to the side, wherever there is room; and where a tree is in the way on that side, to the other, and there for a while)
     if (!right) {
       if (Math.abs(this.right) > 3) this.hand = Math.sign(this.right);
-      const room = (s: number) => Math.min(free(us + this.on, s, 4.5), free(us + this.on + 3 * v, s, 4.5)) > 2.9, here = room(this.hand);
-      if (!here && this.kept > 12 && room(-this.hand)) (this.hand *= -1), (this.kept = 0);
+      const wide = (s: number) => Math.min(free(us + this.on, s, 4.5), free(us + this.on + 3 * v, s, 4.5)) > 2.9, here = wide(this.hand);
+      if (!here && this.kept > 12 && wide(-this.hand)) (this.hand *= -1), (this.kept = 0);
       if (here || !this.kept) right = this.hand * 2.6;
     }
     this.kept += dt;
@@ -159,12 +161,17 @@ export class Shots {
     }
     return Math.abs(this.x) + Math.abs(this.z) < 1e-3 && !this.right && !this.on ? [0, 0] : [this.x, this.z];
   }
+  /** Whether it has been told to go higher, and that is not over yet. */
+  get lifted() { return this.lift > 1e-3; }
+  /** How far it will have gone to the side by itself in `t` seconds (m, east and north), besides what the way does. */
+  drift(t: number): [number, number] { const k = Math.min(t, 1.6); return [this.vx * k, this.vz * k]; }
   private lift = 0;
   private lifts = 0;
-  /** How much higher than it is told it goes, for the land under it comes up: `need` is how much higher the land there and where it will be in the next seconds asks for. (Low out over an island's edge, it was thrown up when it came back over the grass.) */
-  over1(dt: number, need: number): number {
-    const w = 2.1, to = Math.max(0, need), n = Math.max(1, Math.ceil(dt * 60));
-    for (let i = 0; i < n; i++) (this.lifts += (w * w * (to - this.lift) - 2 * w * this.lifts) * (dt / n)), (this.lift = Math.max(0, this.lift + this.lifts * (dt / n)));
+  /** How much higher than it is told it goes, for the land under it comes up: `need` is how much higher the land there and where it will be in the next seconds asks for. (Behind them, the walk itself sees to that. Low out over an island's edge, it was thrown up when it came back over the grass.) */
+  over1(dt: number, need: number, v = 0): number {
+    const w = 2.1 + 0.22 * Math.min(8, v), to = Math.max(0, need) * smooth(0.6, 2.6, Math.hypot(this.x, this.z)), n = Math.max(1, Math.ceil(dt * 60));
+    // (never at once: a wall seen ahead for a moment, over an island's edge at 6x, threw it 5 m up and down again within half a second)
+    for (let i = 0; i < n; i++) (this.lifts += Math.max(-14, Math.min(14, w * w * (to - this.lift) - 2 * w * this.lifts)) * (dt / n)), (this.lift = Math.max(0, this.lift + this.lifts * (dt / n)));
     return this.lift;
   }
   /** The place it looks at, when the middle of the three is at metre `mid` of the way. */

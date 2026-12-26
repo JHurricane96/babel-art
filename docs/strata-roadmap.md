@@ -20,16 +20,26 @@ design must fit the mini PC (Radeon 780M), painted at a steady 30 fps (the owner
 The owner, 2026-12-25, 10:11 UTC, with their yes to `main` (pull request 50, public since 10:26): "I'd like the next integration version to have the fix for rice terraces with the water, but apart from that I'd recommend focusing on
 the new biomes, verticality and the camera angles (i.e. new features) over fixing what we have now, as I think we're in a decent spot." So:
 
-1. **On the integration page since 25 December, 22:37 UTC, on the owner's word** (bce11a3, tested as 1770b9e): the rice terraces anew with a dry bank for the road, the grass, the road without dead ends, a camera that looks aside, the fallen trunk,
-   the halfway birds. Whether it goes to `main` is asked in `items/next-batch`. **Since 26 December, 00:43 UTC, the version after it is there too** (7f2c99b, tested as beb77b8): the thunderstorm (`painted/squall.ts`, its checks `tester/squall*.js`), the shadows beside deep drops and under the maples, a road clear of
-   boughs (`sums/boughs.ts`). The three travellers' new movement (`painted/motion/`) is in the code, but shows only where they do (`?party`, `LANDS=new`).
+1. **In `main` since 26 December, 02:06 UTC, on the owner's word** (pull request 51, 78a49b4; the public page follows by itself): the thunderstorm (`painted/squall.ts`), the rice terraces anew with a dry bank for the road, the road without dead ends and clear of
+   boughs, a camera that looks aside, the fallen trunk, the halfway birds, shadows that stay at one's feet. The owner's speed test: "seems a bit slower now"; being measured, old against new, on their laptop.
+   **On the integration page since 26 December, 08:43 UTC, on the owner's word "Bring it in" (7dac1d6; `items/four-new-countries` asks for `main`): the new countries.** ("Let's add them to integration", then "hold off ... merge that into main then we can bring this".) Every day has three of the
+   seven among nine of the twelve (`mixed` in `regions.ts`; `LANDS=twelve`: as before; `LANDS=new`: the trial day). Mended first, all from the owner's note of 01:56 UTC: ways in and out of the flooded forest and the caves, the heights at the pass and the
+   islands (one goes up and down again), the walk ends where the bar ends, the view stays under a roof of rock, no road like a wall. Beside the road each country has just the stretch the day gives it (`sums/own.ts`), and no day folds back along its own way.
+   Checked on the owner's laptop, which is the first choice for whatever draws (their word, 26 December). As fast as `main`. `main` waits until the camera is on the integration page too (the owner, 26 December, 11:37 UTC).
+   **On `vista-staging` since 26 December, waiting for "Bring it in" (`items/camera-batch`): the three travelers and their camera on every day** ("probably good enough to include in the integration page, but we should keep improving the animations", 12:46 UTC), with the owner's four points of that
+   note, feet on the rock as it is drawn (`painted/leapstones.ts`, `sums/solid.ts`), cloaks drawn to the hem, and no steep road any more (`painted/eased.ts`). They cost 1 to 3 ms a picture on the laptop; the speed pass, in the same version, gives 1 to 6 back.
+   **On the trial page since 26 December, 14:58 UTC (`items/flood-ways` asks):** the flooded forest's ways in and out as "the meadow that drowns", which the owner chose from three sketches (`DROWNS` in `newlands.ts`; `LANDS=new` only until they have seen it).
    **What comes first now** (the owner, 26 December, 00:37 UTC): how the three move ("fluid and realistic, no choppy transitions, they need to have some weight too", cloaks that flutter) "and good camera angles next, before looking too closely at the new
-   biomes, so this is becoming a blocker". Movement: the concept session. The camera in the page: the lead.
+   biomes, so this is becoming a blocker". Movement: the concept session. The camera in the page: the lead, in `painted/shots.ts` (class `Shots`, in place of `Escort`): it looks at the land ahead and takes six shots by itself, after the films: out over a ledge, up where the land falls away, low
+   under a wall, along beside them, close, high; one at a time, with a rest behind them between. `walk.mjs party` holds it against the whole road (trial day: no jolt at 1x, 3x and 6x) and prints where it takes which; `acts/shots.look.js` draws one of each. The owner
+   sees it as a film together with the new movement.
 2. **New things go first:** the islands with their party, the pass, the tunnel, camera angles tied to places (from above at long crossings; the party small under a mountain; from below on the canyon's ledge; low beside them on the ridge).
 3. **Small faults in what we have go into `BUGS.md` and wait,** unless the owner points at one.
 
-4. **The speed programmer and the tester are paused** (the owner, 2026-12-25: "optimization work can be paused for now and testing can be paused. Once there's something compelling we can wake them up."). Nobody writes to them until
-   then: waking an idle session rereads its whole memory. The lead runs the fixed checks (`painted/gate.txt`) before anything goes to integration.
+4. **The speed programmer and the tester were woken for one pass each** (the owner, 2026-12-26, asked for optimization and testing "especially on the new biomes now"), and pause again after it: waking an idle session rereads its whole memory. The lead runs the fixed checks
+   (`painted/gate.txt`) before anything goes to integration, and says there what each of them does and does not look at. (On 26 December a version was offered before that list had run on it; the tester found that one crawled in it after every click on the bar.)
+   Speed: the same picture, value for value, 3 to 6 ms faster in the giant forest (43 to 37, 61 to 55 on their laptop) and 0.6 to 3.4 in the others (how: `painted/README.md`, "Only what is in the picture is drawn"). The forest is still the slowest.
+   Left: the three travelers' cloaks and steps, 3 to 4 ms of the processor. It is in the version with the travelers.
 5. **The party becomes three adults** (the owner, 10:32 UTC). Films of the camera work first (concept session), then a test page.
 
 ## How we work

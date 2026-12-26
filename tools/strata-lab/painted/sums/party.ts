@@ -10,7 +10,7 @@ import { Scout, Shots } from "../shots";
 import { opensTo } from "../regions";
 import { clearOf, comes, dayOf, goes, stretch } from "../road";
 import { site } from "../sites";
-import { openDay } from "./opened";
+import { openDay, siteOf } from "./opened";
 const DT = 1 / 30, UP = 4.6, DEG = 180 / Math.PI, turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How far a place is from a triangle. */
 function off(p, a, b, c) {
@@ -28,7 +28,7 @@ function nearest(R, plots, track) {
   const said = [];
   for (const q of plots) {
     const l = track.filter(([x, , z]) => Math.hypot(x - q.x, z - q.z) < q.r + 40); if (!l.length) continue;
-    const it = site(stretch(R, q.s), q.seed, q.as, false, q.nth, clearOf(R, q.s)); if (!it?.near.pos.length) continue;
+    const it = siteOf(R, q); if (!it?.near.pos.length) continue;
     const P = it.near.pos, I = it.near.idx, pts = l.map(([x, y, z, m]) => [x - it.x, y - it.y, -(z - it.z), m]), lo = [0, 1, 2].map((k) => Math.min(...pts.map((p) => p[k])) - 4), hi = [0, 1, 2].map((k) => Math.max(...pts.map((p) => p[k])) + 4);
     let best = 1e9, at = 0;
     for (let i = 0; i < I.length; i += 3) {
@@ -47,7 +47,7 @@ export function party(file, paces, from = 0, to = 1e9, /** The camera asks nobod
     at = (i, j) => { const k = i * 1e6 + j; let h = kept.get(k); if (h === undefined) kept.set(k, (h = Math.max(onTop(() => ground(i * 2, j * 2)), G.level))); return h; },
     H = (x, z) => { const i = Math.floor(x / 2), j = Math.floor(z / 2), u = x / 2 - i, v = z / 2 - j; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
   const old = new Map((openDay(file).road.decks ?? []).filter((d) => d.stones).map((d) => [d.site, d.stones.site])); for (const q of plots) if (old.has(q.as)) q.as = old.get(q.as);
-  const houses = plots.filter((q) => q.kind !== "isle" && q.s > from - 200 && q.s < to + 200).flatMap((q) => (site(stretch(R, q.s), q.seed, q.as, false, q.nth, clearOf(R, q.s))?.clear ?? []).filter((o) => o[2] > 0.8));
+  const houses = plots.filter((q) => q.kind !== "isle" && q.s > from - 200 && q.s < to + 200).flatMap((q) => (siteOf(R, q)?.clear ?? []).filter((o) => o[2] > 0.8));
   const asked = { narrow: () => 1, rope: () => 0, stones: stonesAt, tread: H };
   for (const pace of paces) {
     const track = [];
@@ -57,11 +57,11 @@ export function party(file, paces, from = 0, to = 1e9, /** The camera asks nobod
     gaze.yaw = glance(x, z, (m) => onWay(from + m)).yaw;
     const free = (m, side, far) => { if (blind) return far; const [ax, az] = onWay(m - 6), [bx, bz] = onWay(m + 6), [cx, cz] = onWay(m), l = Math.hypot(bx - ax, bz - az) || 1, h = Math.max(under(m)(cx, cz) + 3, y - 1); let r = 0; for (let d = 1.5; d <= far; d += 1.5) { if (H(cx + ((bz - az) / l) * side * d, cz - ((bx - ax) / l) * side * d) > h - 2.6 || (houses.some(([a, b, q]) => (a - cx - ((bz - az) / l) * side * d) ** 2 + (b - cz + ((bx - ax) / l) * side * d) ** 2 < (q + 2) ** 2))) break; r = d; } return r; };
     while (along < end) {
-      const v = stridden(along, going), [px, pz] = onWay(along); going += (v - going) * (1 - Math.exp(-DT / 0.8)); along += going * DT; n++;
+      const v = stridden(along, going) * them.wait(along, going), [px, pz] = onWay(along); going += (v - going) * (1 - Math.exp(-DT / 0.8)); along += going * DT; n++;
       const off = Math.hypot(px - x, pz - z), k = off > 0 ? Math.min(off * (1 - Math.exp(-DT / behind(along))), Math.max(20, v * 3) * DT) / off : 0; x += (px - x) * k; z += (pz - z) * k;
       them.step(n * DT, DT, along, going, all, asked); escort.step(DT, along, them.mid(), going, R.decks, free, (m) => opensTo(...onWay(m)), scout, UP); if (escort.shot && escort.shot !== taken.at(-1)?.shot) taken.push({ shot: escort.shot, at: along });
       const [ox, oz] = escort.over(DT, onWay, along), cx = x + ox, cz = z + oz, base = glide.step(DT, tread(x, z, along), under(along)(x, z) + 1.7, going, groundAhead({ along, going, x, z }, end, onWay, stridden, tread, behind)); y = base + escort.up;
-      const h = H(cx, cz), wide = Math.hypot(ox, oz) > 0.5; if (wide) { let need = -9; for (let t = 0; t < 3; t += 0.5) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along); need = Math.max(need, H(cx + a - c, cz + b - d) + 2.3 - y); } y = Math.max(y + escort.over1(DT, need), h + 1.9); }
+      const h = H(cx, cz), wide = Math.hypot(ox, oz) > 0.5; { let need = -9; for (let t = 0; t < 3; t += 0.25) { const [a, b] = onWay(along + going * t), [c, d] = onWay(along), [e, f] = escort.drift(t); need = Math.max(need, H(cx + a - c + e, cz + b - d + f) + 2.3 - y); } y += escort.over1(DT, need, going); if (wide) y = Math.max(y, h + 1.9); }
       const mid = them.mid(), [mx, mz] = onWay(mid), d = Math.hypot(mx - cx, mz - cz), az = Math.atan2(mx - cx, mz - cz), lo = Math.atan2(under(them.mid())(mx, mz) + 1.2 - y, d), { yaw } = glance(x, z, (m) => onWay(Math.min(all, along + m))), b = escort.beside, back = az + Math.max(-0.42, Math.min(0.42, turned(yaw - az)));
       const [lx, ly, lz] = escort.aim(onWay, mid, (s) => under(s)(...onWay(s))), look = Math.atan2(lx - cx, lz - cz), tilt = Math.atan2(ly - y, Math.max(3, Math.hypot(lx - cx, lz - cz)));
       gaze.step(DT, back + turned(look - back) * b, Math.min(0, lo + 0.26) * (1 - b) + Math.max(-0.5, tilt) * b, GAZE[0], () => 0, 0.22 + 0.22 * b * smooth(2, 7, going));
