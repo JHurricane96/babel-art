@@ -224,11 +224,11 @@ function wound(m: Mesh, D: number, on: On, o: { c: V3; a: number; at: number; th
 /** A strap from one side of the bag over the other shoulder to its other side, on the coat. */
 function strap(m: Mesh, D: number, on: On, b: Bag, broad: number, c: V3) {
   const s = b.a < 0 ? 1 : -1, half = (0.85 * b.w) / 0.17, near = Math.abs(b.a) - half, far = TURN - Math.abs(b.a) - half, top = b.y + b.h,
-    way = [[0, top - 0.01], [0.19, 0.13], [0.4, 0.25], [0.63, 0.36], [0.85, 0.44], [1, 0.505]].map(([q, u]): [number, number] => [lerp(-near, 1.3, q), u]).concat([[1.57, 0.528]], [[0, 0.505], [0.23, 0.445], [0.5, 0.35], [0.75, 0.22], [0.95, 0.09], [1, top - 0.01]].map(([q, u]): [number, number] => [lerp(1.85, far, q), u])), n = [6, 12, 30][D],
+    way = [[0, top - 0.01], [0.19, 0.13], [0.4, 0.25], [0.63, 0.36], [0.85, 0.44], [1, 0.505]].map(([q, u]): [number, number] => [lerp(-near, 1.3, q), u]).concat([[1.57, 0.528]], [[0, 0.505], [0.23, 0.445], [0.5, 0.35], [0.75, 0.22], [0.95, 0.09], [1, top - 0.01]].map(([q, u]): [number, number] => [lerp(1.85, far, q), u])), n = [14, 16, 30][D],
     where = (j: number) => { const t = (clamp(j, 0, n) / n) * (way.length - 1), i = Math.min(way.length - 2, Math.floor(t)), [a, u] = [0, 1].map((e) => lerp(way[i][e], way[i + 1][e], t - i)); return [u, s * a]; },
     { c: at, w } = bagAt(b, broad), corner = (k: number): V3 => add(at, add(mul(w, k * Math.sign(w[0]) * 0.86 * b.w), [0, b.h * 0.92, 0])),
     // (taut from the coat to the ends of the bag, which stand off it)
-    P = Array.from({ length: n + 1 }, (_, j) => { const [u, a] = where(j), q = j / n; return mix(mix(on(u, a, 0.0095), corner(1), smooth(0.13, 0, q)), corner(-1), smooth(0.87, 1, q)); }),
+    P = Array.from({ length: n + 1 }, (_, j) => { const [u, a] = where(j), q = j / n; return mix(mix(on(u, a, [0.022, 0.012, 0.0095][D]), corner(1), smooth(0.13, 0, q)), corner(-1), smooth(0.87, 1, q)); }),
     N = P.map((p, j) => { const [u, a] = where(j), g = norm(cross(sub(on(u, a + 0.09), on(u, a - 0.09)), sub(on(u + 0.02, a), on(u - 0.02, a)))); return dot(g, [p[0], u > 0.49 ? 0.2 : 0, p[2]]) < 0 ? mul(g, -1) : g; });
   both(m, 1, n, (i, j) => { const t = sub(P[Math.min(n, j + 1)], P[Math.max(0, j - 1)]); return along(P[j], norm(cross(t, N[j])), (i - 0.5) * 0.034); }, (_i, j) => N[j], (_i, j) => tone(c, 0.95 + 0.06 * Math.sin(j * 2.1)), 0.7);
 }
