@@ -54,7 +54,7 @@ export const REGIONS: Region[] = [
 /** The day on which the new ones are looked at: these, in this order, and how long each is (m). The moor has the sunrise, the canyon the low sun of the evening; what lies between them is short. */
 /** `four`: without the last, which cannot be walked yet (its bridges are being built): what the owner has to look at. */
 export type Trial = false | "new" | "four";
-const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["High pass", 5600], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Glowing caves", 5000], ["Great canyon", 6800], ["Red rock towers", 1800]];
+const TRIAL: [name: string, long: number][] = [["Misty moor", 6000], ["High pass", 6200], ["Floating islands", 6800], ["Red maple lakes", 1800], ["Sea cliffs", 6800], ["Rice terraces", 1800], ["Flooded forest", 6400], ["Glowing caves", 5000], ["Great canyon", 6800], ["Red rock towers", 1800]];
 // (the islands in the morning, the wood in the water in the early afternoon, the canyon in the late afternoon: at the very end of the day it lay in blue dusk, and nothing in its far wall could be made out. In the evening all that stands on an island is black against the sky)
 const id = (name: string) => {
   const i = BIOMES.findIndex((b) => b.name === name);
@@ -386,7 +386,8 @@ function settle(w: World2D, route: Route): Uint8Array {
       for (const q of touch[k]) {
         const d = lie[k] - lie[q],
           // (what is laid along the way lies about level with what is beside it: its water or its gorge cannot begin on a slope, and that took the first kilometre)
-          most = kind[k] === kind[q] ? 0 : BYWAY[REGIONS[Math.max(0, kind[k])].name] || BYWAY[REGIONS[Math.max(0, kind[q])].name] ? 24 : 95;
+          // (and nothing beside the islands lies lower than they begin: their cloud lies that low, and hung over the land there)
+          most = kind[k] === kind[q] ? 0 : kind[k] === ALOFTS ? 3 : BYWAY[REGIONS[Math.max(0, kind[k])].name] || BYWAY[REGIONS[Math.max(0, kind[q])].name] ? 24 : 95;
         if (there(k) && there(q) && d > most) (lie[k] -= 0.4 * (d - most)), (lie[q] += 0.4 * (d - most));
       }
     level();
