@@ -1760,7 +1760,8 @@ function walk(dt: number) {
   const last = goal(),
     clear = room() > 300 && along + 0.8 * going < last && off < Math.max(12, v * 1.2);
   if (along > last - 2 && going < 0.3 && aim === undefined) (walkOn = false), (going = 0), shown();
-  going += ((clear ? v * (PARTYING && pace < 20 ? party.wait(marked(along), going) : 1) : 0) - going) * (1 - Math.exp(-dt / 0.8));
+  // (`along`, as the three are told it (`party.step`), and not `marked(along)`, which counts from the day's start: after every jump they seemed kilometres behind, and one crawled at a seventh of the pace for good. The tester, 2026-12-26; tester/pace.js looks for it)
+  going += ((clear ? v * (PARTYING && pace < 20 ? party.wait(along, going) : 1) : 0) - going) * (1 - Math.exp(-dt / 0.8));
   if (!clear && off < 12) note("waiting");
   along = Math.min(wayEnd(), along + going * dt);
   const k = off > 0 ? Math.min(off * (1 - Math.exp(-dt / comes(road1, marked()))), Math.max(20, v * 3) * dt) / off : 0;
