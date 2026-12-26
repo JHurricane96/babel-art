@@ -29,7 +29,8 @@ interface Foot {
 export interface Wish { v: number; yaw: number }
 /** How far one leans into a bend (turning so fast, going so fast). */
 const leans = (w: number, v: number) => 0.8 * Math.atan(clamp((w * v) / G, -0.5, 0.5));
-const GH = 0.25, GT = 1, GB = 0.7;
+/** On a slope: so much quicker and shorter steps, and so much nearer to the body the feet, for each metre it goes up in one. (The hips are not lower for it: they were, and nobody's knee was ever straight on a bridge.) */
+const GT = 1, GB = 0.7;
 export class Mover {
   t = 0; x = 0; z = 0; yaw = 0; v = 0; a = 0; w = 0; phase = 0; rate = 0;
   /** How much they run, and how fast that changes. */ runs = 0; private runV = 0;
@@ -101,7 +102,7 @@ export class Mover {
     { const to = this.act || this.jump ? 0 : this.gather, k = 11; this.lowV += (k * k * (to - this.low) - 2 * k * this.lowV) * dt; this.low += this.lowV * dt; }
     { const to = this.rests ? 1 : 0, k = this.rests ? 5 : 8; this.stillV += (k * k * (to - this.still) - 2 * k * this.stillV) * dt; this.still += this.stillV * dt; }
     if (!this.act && !this.jump) { const k = 9; this.floorV += (k * k * (this.under(this.rests ? 0 : 2 / k) - this.floor) - 2 * k * this.floorV) * dt; this.floor += this.floorV * dt; const j = 7, to = this.rests ? 0 : clamp(this.floorV / Math.max(0.7, this.v), -0.35, 0.35); this.gradeV += (j * j * (to - this.grade) - 2 * j * this.gradeV) * dt; this.grade += this.gradeV * dt; }
-    const G0 = gait(this.v, clamp(this.runs)), up = 1 - clamp(this.still), g = (this.g = { ...G0, /* (up or down a slope: shorter steps, and lower) */ hips: G0.hips - GH * Math.abs(this.grade), T: G0.T * this.manner.tempo * (1 - GT * Math.abs(this.grade)), strike: G0.strike * up, off: G0.off * up }), turns = Math.abs(near(this.yaw, wish.yaw) - this.yaw);
+    const G0 = gait(this.v, clamp(this.runs)), up = 1 - clamp(this.still), g = (this.g = { ...G0, T: G0.T * this.manner.tempo * (1 - GT * Math.abs(this.grade)), strike: G0.strike * up, off: G0.off * up }), turns = Math.abs(near(this.yaw, wish.yaw) - this.yaw);
     // (a foot that stands turns on its ball once the body has turned far from it)
     if (!this.act) for (const o of this.feet) if (o.down) { const d = near(this.yaw, o.yaw) - this.yaw, far = Math.abs(d) - 0.7; if (far > 0) { const y = o.yaw - Math.sign(d) * far * (1 - Math.exp(-dt * 14)); (o.x += BODY.ball * (Math.sin(o.yaw) - Math.sin(y))), (o.z += BODY.ball * (Math.cos(o.yaw) - Math.cos(y))), (o.yaw = y); } }
     this.sinks(dt);
